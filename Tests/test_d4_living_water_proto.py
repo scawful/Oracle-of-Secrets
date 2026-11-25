@@ -1,0 +1,734 @@
+#!/usr/bin/env python3
+"""Compiled 65816 CPU verification for the D4 Zora Temple Living Water prototype.
+
+Exercises the real assembled Bank $6F / Bank $50 / Bank $2C / Bank $07 bytes
+under LakeSnes's 65816 CPU core without writing to any project or scratch files.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Tests"))
+
+from _lakesnes_cache import Cpu, find_lakesnes, load_lakesnes_lib  # noqa: E402
+from d4_compiled_fight_check import Fixture  # noqa: E402
+
+
+def _resolve_proto_artifacts() -> tuple[Path | None, Path | None]:
+    rom_env = os.environ.get("OOS_D4_PROTO_ROM")
+    sym_env = os.environ.get("OOS_D4_PROTO_SYM")
+    if rom_env and sym_env:
+        return Path(rom_env), Path(sym_env)
+    default_rom = ROOT / "Roms" / "oos168x.sfc"
+    default_sym = ROOT / "Roms" / "oos168x.sym"
+    if default_rom.is_file() and default_sym.is_file():
+        return default_rom, default_sym
+    return None, None
+
+
+def _load_labels(sym_path: Path) -> dict[str, int]:
+    labels = {
+        m[3]: int(m[1] + m[2], 16)
+        for m in re.finditer(r"(?m)^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$", sym_path.read_text())
+    }
+    labels.update(
+        {
+            name: int(val, 16)
+            for name, val in re.findall(r"(?m)^(\w+)\s*=\s*\$([0-9A-Fa-f]+)", (ROOT / "Core/symbols.asm").read_text())
+        }
+    )
+    return labels
+
+
+class D4LivingWaterProtoCompiledTest(unittest.TestCase):
+    lib = None
+    rom: bytes = b""
+    labels: dict[str, int] = {}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        rom_path, sym_path = _resolve_proto_artifacts()
+        if rom_path is None or sym_path is None or not rom_path.is_file() or not sym_path.is_file():
+            raise unittest.SkipTest("Set OOS_D4_PROTO_ROM and OOS_D4_PROTO_SYM (or build Roms/oos168x.sfc)")
+        lakesnes = find_lakesnes(root=ROOT)
+        if not lakesnes or not shutil.which("cc"):
+            raise unittest.SkipTest("LakeSnes checkout or C compiler unavailable")
+        cls.lib = load_lakesnes_lib(lakesnes=lakesnes, root=ROOT, cpu_cls=Cpu)
+        cls.rom = rom_path.read_bytes()
+        cls.labels = _load_labels(sym_path)
+
+    def _fresh(self) -> Fixture:
+        return Fixture(self.lib, self.rom, self.labels)
+
+    def _call_long_mx16(self, f: Fixture, name: str, x: int, limit: int = 2000) -> None:
+        cpu = f.cpu
+        cpu.mf = False
+        cpu.xf = False
+        cpu.x = x & 0xFFFF
+        address = f.addr(name)
+        assert address is not None, name
+        cpu.k = address >> 16
+        cpu.pc = address & 0xFFFF
+        sp = cpu.sp
+        f.put(sp, address >> 16)
+        f.put(sp - 1, 0x6F)
+        f.put(sp - 2, 0xFF)
+        cpu.sp -= 3
+        sentinel = (address & 0xFF0000) | 0x7000
+        for _ in range(limit):
+            if (cpu.k << 16 | cpu.pc) == sentinel:
+                self.assertFalse(f.bad_writes, f"unexpected writes: {f.bad_writes}")
+                self.assertEqual(cpu.sp, sp)
+                self.assertFalse(cpu.mf)
+                self.assertFalse(cpu.xf)
+                return
+            f.lib.cpu_runOpcode(f.p)
+        raise AssertionError((name, "instruction limit", f"{cpu.k:02X}:{cpu.pc:04X}"))
+
+    def _run_to_targets(
+        self,
+        f: Fixture,
+        entry_name: str,
+        targets: set[int],
+        *,
+        a: int = 0,
+        x: int = 0,
+        y: int = 0,
+        db: int = 0x2C,
+        m8: bool = True,
+        x8: bool = True,
+        sp_delta: int = 0,
+        limit: int = 5000,
+    ) -> int:
+        cpu = f.cpu
+        cpu.mf = m8
+        cpu.xf = x8
+        cpu.a = a & (0xFF if m8 else 0xFFFF)
+        cpu.x = x & (0xFF if x8 else 0xFFFF)
+        cpu.y = y & (0xFF if x8 else 0xFFFF)
+        cpu.db = db
+        address = f.addr(entry_name)
+        assert address is not None, entry_name
+        cpu.k = address >> 16
+        cpu.pc = address & 0xFFFF
+        sp = cpu.sp
+        for _ in range(limit):
+            cur = (cpu.k << 16) | cpu.pc
+            if cur in targets:
+                self.assertFalse(f.bad_writes, f"unexpected writes: {f.bad_writes}")
+                self.assertEqual(cpu.sp, sp + sp_delta, f"{entry_name} stack imbalance")
+                return cur
+            if cur in f.stubs:
+                f.stub(f.stubs[cur])
+            f.lib.cpu_runOpcode(f.p)
+        raise AssertionError((entry_name, "target not reached", f"{cpu.k:02X}:{cpu.pc:04X}"))
+
+    def test_select_room36_flooded_vs_drained(self) -> None:
+        p36 = ((0x1F & 0x7F) * 0x8000) + 3 * 0x36
+        flooded_ptr = int.from_bytes(self.rom[p36 : p36 + 3], "little")
+        drained_ptr = self.labels.get("Oracle_D4Water36Drained")
+
+        f = self._fresh()
+        try:
+            f.word(0x7E00A0, 0x0036)
+            f.put(0x7EF411, 0x00)
+            self._call_long_mx16(f, "D4LivingWater_SelectRoom36", x=0x36 * 3)
+            got_flooded = f.get(0xB7) | (f.get(0xB8) << 8) | (f.get(0xB9) << 16)
+            self.assertEqual(got_flooded, flooded_ptr)
+
+            f.word(0x7E00A0, 0x0036)
+            f.put(0x7EF411, 0x20)
+            self._call_long_mx16(f, "D4LivingWater_SelectRoom36", x=0x36 * 3)
+            got_drained = f.get(0xB7) | (f.get(0xB8) << 8) | (f.get(0xB9) << 16)
+            expected_drained = drained_ptr if drained_ptr is not None else flooded_ptr
+            self.assertEqual(got_drained, expected_drained)
+
+            # Unlisted room ($0037) falls back to base table pointer even with Drain bit set
+            p37 = ((0x1F & 0x7F) * 0x8000) + 3 * 0x37
+            ptr37 = int.from_bytes(self.rom[p37 : p37 + 3], "little")
+            f.word(0x7E00A0, 0x0037)
+            self._call_long_mx16(f, "D4LivingWater_SelectRoom36", x=0x37 * 3)
+            got37 = f.get(0xB7) | (f.get(0xB8) << 8) | (f.get(0xB9) << 16)
+            self.assertEqual(got37, ptr37)
+        finally:
+            f.close()
+
+    def test_is_water_reload_room_contract(self) -> None:
+        f = self._fresh()
+        try:
+            for room in (0x0025, 0x0026, 0x0027, 0x0036, 0x0018):
+                f.put(0x7E001B, 1)
+                f.word(0x7E00A0, room)
+                f.word(0x7E00A2, room)
+                f.call("D4LivingWater_IsWaterReloadRoom", long_return=True, m8=True)
+                self.assertTrue(f.cpu.c, f"room ${room:04X} should qualify")
+
+            for indoors, a0, a2 in ((1, 0x0037, 0x0037), (1, 0x0044, 0x0044), (1, 0x0036, 0x0026), (0, 0x0036, 0x0036)):
+                f.put(0x7E001B, indoors)
+                f.word(0x7E00A0, a0)
+                f.word(0x7E00A2, a2)
+                f.call("D4LivingWater_IsWaterReloadRoom", long_return=True, m8=True)
+                self.assertFalse(f.cpu.c, f"case {(indoors, a0, a2)} should not qualify")
+        finally:
+            f.close()
+
+    def test_tick_currents_still_pool_drain_and_reflood(self) -> None:
+        def setup_room36(x_px: int, y_px: int, *, state_5d: int, diving: int, water_flags: int = 0, btn_a: bool = False) -> Fixture:
+            f = self._fresh()
+            f.put(0x1B, 1)
+            f.put(0x10, 7)
+            f.put(0x11, 0)
+            f.word(0xA0, 0x0036)
+            f.word(0x22, x_px)
+            f.word(0x20, y_px)
+            f.put(0x5D, state_5d)
+            f.put(0x0AAB, diving)
+            f.put(0x7EF411, water_flags)
+            f.put(0xF6, 0x80 if btn_a else 0x00)
+            return f
+
+        # 1. East Moving Canal on surface sets southward current $82.
+        f = setup_room36(0x0180, 0x00A0, state_5d=4, diving=0)
+        try:
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7E0AB9), 0x82)
+        finally:
+            f.close()
+
+        # 2. East Moving Canal while Zora Diving bypasses current & clears stale $0AB9 (calm undertow).
+        f = setup_room36(0x0180, 0x00A0, state_5d=4, diving=1)
+        try:
+            f.put(0x7E0AB9, 0x82)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7E0AB9), 0x00)
+        finally:
+            f.close()
+
+        # 2b. Shallow wading ($5D=0, $0114=$09) in $0038 lower pool and $0036 east canal is camera-safe (no $0AB9, no $03F3, no post-scroll $20/$22 mutation).
+        for wroom, wx, wy in ((0x0038, 0x0080, 0x0170), (0x0036, 0x01C0, 0x00C0)):
+            f = setup_room36(wx, wy, state_5d=0, diving=0)
+            try:
+                f.word(0xA0, wroom)
+                f.put(0x0114, 0x09)
+                f.put(0x7E0AB9, 0x83)
+                f.put(0x7E03F3, 0x00)
+                f.call("D4LivingWater_Tick", long_return=True, m8=True)
+                self.assertEqual(f.get(0x7E0AB9), 0x00, f"room ${wroom:04X} wading must clear $0AB9")
+                self.assertEqual(f.get(0x7E03F3), 0x00, f"room ${wroom:04X} wading must not write $03F3")
+                self.assertEqual(f.get(0x22) | (f.get(0x23) << 8), wx)
+                self.assertEqual(f.get(0x20) | (f.get(0x21) << 8), wy)
+            finally:
+                f.close()
+
+        # 3. Center Still Pool surface swim clears stale $0AB9 to $00.
+        for sx, sy in ((0x0100, 0x0100), (0x0100, 0x0120)):
+            f = setup_room36(sx, sy, state_5d=4, diving=0)
+            try:
+                f.put(0x7E0AB9, 0x82)
+                f.call("D4LivingWater_Tick", long_return=True, m8=True)
+                self.assertEqual(f.get(0x7E0AB9), 0x00)
+            finally:
+                f.close()
+
+        # 3b. Unrelated room ($0006) does not have $0AB9 overwritten by D4LivingWater_Tick.
+        f = setup_room36(0x0100, 0x0100, state_5d=0, diving=0)
+        try:
+            f.word(0xA0, 0x0006)
+            f.put(0x7E0AB9, 0x83)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7E0AB9), 0x83)
+        finally:
+            f.close()
+
+        # 4. Underwater [A]-pull Drain Plug sets $30 ($20 drained | $10 raft weighted), latches $0642=1, resets dive, triggers $11=$15 reload.
+        f = setup_room36(0x00F8, 0x0154, state_5d=4, diving=1, water_flags=0x00, btn_a=True)
+        try:
+            f.put(0xEE, 1)
+            f.put(0x5E, 2)
+            f.put(0x4B, 0x0C)
+            f.put(0x0642, 0x00)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7EF411) & 0x30, 0x30)
+            self.assertEqual(f.get(0x0642), 0x01)
+            self.assertEqual(f.get(0x7E0AAB), 0x00)
+            self.assertEqual(f.get(0x5D), 0x00)
+            self.assertEqual(f.get(0xEE), 0x00)
+            self.assertEqual(f.get(0x5E), 0x00)
+            self.assertEqual(f.get(0x4B), 0x00)
+            self.assertEqual(f.get(0x012F), 0x1B)
+            self.assertEqual(f.get(0x012E), 0x38)
+            self.assertEqual(f.get(0xA2) | (f.get(0xA3) << 8), 0x0036)
+            self.assertEqual(f.get(0x11), 0x15)
+        finally:
+            f.close()
+
+        # 5. Dry rim Re-Flood valve clears $30 ($20 | $10), clears $0642=0, and triggers $11=$15 reload.
+        f = setup_room36(0x00B8, 0x00B4, state_5d=0, diving=0, water_flags=0x30, btn_a=True)
+        try:
+            f.put(0xEE, 0)
+            f.put(0x0642, 0x01)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7EF411) & 0x30, 0x00)
+            self.assertEqual(f.get(0x0642), 0x00)
+            self.assertEqual(f.get(0x012F), 0x25)
+            self.assertEqual(f.get(0x012E), 0x38)
+            self.assertEqual(f.get(0x11), 0x15)
+        finally:
+            f.close()
+
+        # 5b. Weighted raft latch holds $0642=1 on subsequent active ticks in $0036 while !D4Water_Raft36Weighted is set.
+        f = setup_room36(0x0100, 0x0100, state_5d=0, diving=0, water_flags=0x30, btn_a=False)
+        try:
+            f.put(0x0642, 0x00)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x0642), 0x01)
+        finally:
+            f.close()
+
+    def test_warden_order_a_and_protector_baby_reunion(self) -> None:
+        f = self._fresh()
+        try:
+            for name, v in (("SprState", 9), ("SprType", 0x11), ("SprSubtype", 3), ("SprHealth", 24), ("SprX", 128), ("SprY", 128), ("SprHitbox", 7)):
+                f.spr(name, v)
+            f.word(0x22, 128)
+            f.word(0x20, 128)
+
+            # Open-air charge timeout returns to .approach, never .vent.
+            f.spr("SprAction", 3)
+            f.spr("SprXSpeed", 16)
+            f.spr("SprYSpeed", 0)
+            f.spr("SprTimerA", 0)
+            f.blocked = False
+            f.step_delta = None
+            f.call("D4Warden_Main")
+            self.assertEqual((f.spr("SprAction"), f.spr("SprMiscB")), (1, 1))
+
+            # Wall/pillar crash sets 120f ($78) stun and 8px recoil.
+            f.spr("SprAction", 3)
+            f.spr("SprTimerA", 20)
+            f.blocked = True
+            f.spr("SprX", 208)
+            f.spr("SprXSpeed", 32)
+            f.spr("SprYSpeed", 0)
+            f.call("D4Warden_Main")
+            self.assertEqual((f.spr("SprAction"), f.spr("SprTimerA"), f.spr("SprX")), (9, 0x78, 200))
+
+            # Center relief valve triggers .vent ($78) with SprTimerC=$F0 cooldown.
+            f.spr("SprAction", 1)
+            f.spr("SprTimerA", 20)
+            f.spr("SprTimerC", 0)
+            f.word(0x22, 128)
+            f.word(0x20, 144)
+            f.put(0xF6, 0x80)
+            f.call("D4Warden_Main")
+            self.assertEqual((f.spr("SprAction"), f.spr("SprTimerA"), f.spr("SprTimerC")), (9, 0x78, 0xF0))
+
+            # Opening 16f stun flash writes bright ivory $5BBE to $7EC6A4.
+            f.put(0x10, 7)
+            f.put(0x11, 0)
+            f.spr("SprMiscG", 1)
+            f.spr("SprAction", 9)
+            f.spr("SprTimerA", 0x70)
+            f.call("D4Warden_UpdatePaletteCue")
+            self.assertEqual(f.get(0x7EC6A4) | (f.get(0x7EC6A5) << 8), 0x5BBE)
+
+            # Healing Princess clears Zora Baby follower (9 -> 0) and completes ZoraMaskQuestDone.
+            if f.addr("SongTint_Start"):
+                f.stubs[f.addr("SongTint_Start")] = "SongTint_Start"
+            f.spr("SprState", 0)
+            for name, v in (("SprState", 9), ("SprType", 0xB8), ("SprSubtype", 2), ("SprMiscA", 1)):
+                f.spr(name, v, slot=12)
+            f.put(0xFE, 1)
+            f.put(0x7EF3CC, 9)
+            f.call("D4Zora_ProtectorMain", x=12)
+            self.assertEqual((f.spr("SprAction", slot=12), f.spr("SprTimerD", slot=12)), (1, 96))
+            f.spr("SprTimerD", 0, slot=12)
+            f.call("D4Zora_ProtectorMain", x=12)
+            self.assertEqual(f.get(0x7EF302), 1)
+            self.assertEqual(f.get(0x7EF3CC), 0)
+            self.assertIn("Link_ReceiveItem", f.calls)
+        finally:
+            f.close()
+
+    def test_wave5_dive_lift_guard_and_baby_floor_parity(self) -> None:
+        f = self._fresh()
+        try:
+            f.cpu.db = 0x07
+            f.put(0x7EF379, 0xFF)
+            f.put(0x02E0, 0)
+            f.put(0x02B2, 0x02)  # Zora Mask form (not Minish $05)
+
+            f.put(0x0AAB, 0)
+            f.call("CheckForMinishLift", a=0x40, long_return=True, m8=True)
+            self.assertEqual(f.cpu.a & 0xFF, 0x40)
+
+            f.put(0x0AAB, 1)
+            f.call("CheckForMinishLift", a=0x40, long_return=True, m8=True)
+            self.assertEqual(f.cpu.a & 0xFF, 0x00)
+
+            # Overlapping coordinates on mismatched floors must return C=0.
+            f.cpu.db = 0x2C
+            f.spr("SprX", 100, slot=6)
+            f.spr("SprY", 100, slot=6)
+            f.spr("SprX", 100, slot=7)
+            f.spr("SprY", 100, slot=7)
+            f.spr("SprFloor", 0, slot=6)
+            f.spr("SprFloor", 1, slot=7)
+            f.cpu.y = 7
+            f.call("ZoraBaby_IsOnTopOfSprite", x=6, long_return=False, m8=True)
+            self.assertFalse(f.cpu.c)
+
+            f.spr("SprFloor", 1, slot=6)
+            f.cpu.y = 7
+            f.call("ZoraBaby_IsOnTopOfSprite", x=6, long_return=False, m8=True)
+            self.assertTrue(f.cpu.c)
+        finally:
+            f.close()
+
+    def test_room38_sluice_lever_calms_connected_river(self) -> None:
+        f = self._fresh()
+        try:
+            # 1. Press [A] on $0038 Aqueduct SE dry sluice deck (x=$0190, y=$0178) -> sets $80 & SFX3.1B/SFX2.38 without reload
+            f.put(0x1B, 1)
+            f.put(0x10, 7)
+            f.put(0x11, 0)
+            f.word(0xA0, 0x0038)
+            f.word(0x22, 0x0190)
+            f.word(0x20, 0x0178)
+            f.put(0x5D, 0)
+            f.put(0xEE, 0)
+            f.put(0x0AAB, 0)
+            f.put(0x7E0AB9, 0x83)
+            f.put(0x7EF411, 0x00)
+            f.put(0xF6, 0x80)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7EF411) & 0x80, 0x80)
+            self.assertEqual(f.get(0x7E0AB9), 0x00)
+            self.assertEqual(f.get(0x012F), 0x1B)
+            self.assertEqual(f.get(0x012E), 0x38)
+            self.assertEqual(f.get(0x11), 0x00)
+
+            # 2. Connected River zones across $0036, $0037, and $0038 East Waterfall calm while $80 set
+            for room, x_px, y_px in (
+                (0x0036, 0x0180, 0x00A0),
+                (0x0037, 0x00F0, 0x0130),
+                (0x0038, 0x01A8, 0x0080),
+            ):
+                f.word(0xA0, room)
+                f.word(0x22, x_px)
+                f.word(0x20, y_px)
+                f.put(0x5D, 4)
+                f.put(0xF6, 0x00)
+                f.put(0x7E0AB9, 0x82)
+                f.call("D4LivingWater_Tick", long_return=True, m8=True)
+                self.assertEqual(f.get(0x7E0AB9), 0x00, f"room ${room:04X} surface current should be calmed")
+
+            # Verify $0038 lower shallow wading pool remains static even when $80==0 (both $5D=0 wading and $5D=4 swim)
+            # while $0038 East Waterfall sets South $82 when uncalmed ($80==0).
+            f.put(0x7EF411, 0x00)
+            f.word(0xA0, 0x0038)
+            for test_5d in (0, 4):
+                f.word(0x22, 0x0080)
+                f.word(0x20, 0x0170)
+                f.put(0x5D, test_5d)
+                f.put(0x0114, 0x09)
+                f.put(0xF6, 0x00)
+                f.put(0x7E0AB9, 0x83)
+                f.put(0x7E03F3, 0x00)
+                f.call("D4LivingWater_Tick", long_return=True, m8=True)
+                self.assertEqual(f.get(0x7E0AB9), 0x00, f"$0038 lower pool $5D={test_5d} must stay calm")
+                self.assertEqual(f.get(0x7E03F3), 0x00)
+
+            f.word(0x22, 0x01A8)
+            f.word(0x20, 0x0080)
+            f.put(0x5D, 4)
+            f.put(0xF6, 0x00)
+            f.put(0x7E0AB9, 0x00)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7E0AB9), 0x82)
+            f.put(0x7EF411, 0x80)
+
+            # 3. Toggling [A] again on $0038 SE sluice (even with Human+Pegasus Boots $5D=$11) clears $80, resets $5D=0, and restores currents
+            f.word(0xA0, 0x0038)
+            f.word(0x22, 0x0190)
+            f.word(0x20, 0x0178)
+            f.put(0x5D, 0x11)
+            f.put(0x0372, 0x01)
+            f.put(0xF6, 0x80)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7EF411) & 0x80, 0x00)
+            self.assertEqual(f.get(0x5D), 0x00)
+            self.assertEqual(f.get(0x0372), 0x00)
+
+            f.word(0xA0, 0x0036)
+            f.word(0x22, 0x0180)
+            f.word(0x20, 0x00A0)
+            f.put(0x5D, 4)
+            f.put(0xF6, 0x00)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7E0AB9), 0x82)
+        finally:
+            f.close()
+
+    def test_dive_zone_table_gate_curtain_undercurrent_and_cansurface(self) -> None:
+        f = self._fresh()
+        try:
+            f.put(0x1B, 1)
+            f.put(0x10, 7)
+            f.put(0x11, 0)
+            f.put(0x0AAB, 1)
+
+            # 1. $0036 Sanctum Lip GATE hides diver ($4B=$0C) & blocks resurfacing while flooded; cleared once Plug36Drained ($20) set
+            f.word(0xA0, 0x0036)
+            f.word(0x22, 0x00F8)  # probe x = 0x0100 in [0x00D0, 0x0128)
+            f.word(0x20, 0x0100)  # probe y = 0x010C in [0x0100, 0x0118)
+            f.put(0x4B, 0x00)
+            f.put(0x7EF411, 0x00)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x4B), 0x0C)
+            f.call("D4DiveZone_CanSurface", long_return=True, m8=True)
+            self.assertFalse(f.cpu.c, "flooded $0036 lip should block surfacing")
+
+            f.put(0x7EF411, 0x20)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x4B), 0x00)
+            f.call("D4DiveZone_CanSurface", long_return=True, m8=True)
+            self.assertTrue(f.cpu.c, "drained $0036 lip should allow surfacing")
+
+            # 2. $0045 Aqueduct Overhead Bridge CURTAIN ($00E8..$0108, $0060..$00E0) sets $4B=$0C, !RootCurtainOverhead=1, and blocks resurfacing
+            f.word(0xA0, 0x0045)
+            f.word(0x22, 0x00F0)  # probe x = 0x00F8
+            f.word(0x20, 0x0080)  # probe y = 0x008C
+            f.put(0x4B, 0x00)
+            f.put(0x7E0ABA, 0x00)
+            f.put(0x7EF411, 0x00)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x4B), 0x0C)
+            self.assertEqual(f.get(0x7E0ABA), 0x01)
+            f.call("D4DiveZone_CanSurface", long_return=True, m8=True)
+            self.assertFalse(f.cpu.c, "$0045 bridge curtain should block surfacing")
+
+            # Swimming clear east/west of $0045 bridge clears $4B and !RootCurtainOverhead
+            f.word(0x22, 0x00B8)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x4B), 0x00)
+            self.assertEqual(f.get(0x7E0ABA), 0x00)
+
+            # 2b. $0044 Covered Dive Deck CURTAIN ($0148..$0188, $0160..$01CE) sets $4B=$0C, !RootCurtainOverhead=1
+            f.word(0xA0, 0x0044)
+            f.word(0x22, 0x0160)  # probe x = 0x0168
+            f.word(0x20, 0x0180)  # probe y = 0x018C
+            f.put(0x4B, 0x00)
+            f.put(0x7E0ABA, 0x00)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x4B), 0x0C)
+            self.assertEqual(f.get(0x7E0ABA), 0x01)
+            f.call("D4DiveZone_CanSurface", long_return=True, m8=True)
+            self.assertFalse(f.cpu.c, "$0044 covered dive deck should block surfacing")
+
+            # 3. $0037 Spillway UNDERCURRENT routes through camera-safe CONVEYOR $03F3=3 while diving ($0AAB=1, $5D=0),
+            #    leaves $22 untouched, stops when calm bit $80==1, and preserves DiveGate_Room37_Tick $4B=$0C.
+            f.word(0xA0, 0x0037)
+            f.word(0x22, 0x00F0)  # probe x = 0x00F8 in [0x0040, 0x0138)
+            f.word(0x20, 0x0130)  # probe y = 0x013C in [0x0118, 0x01C8)
+            f.put(0x5D, 0x00)     # dungeon dive runs LinkState_Default ($5D=0)
+            f.put(0x4B, 0x0C)     # simulated DiveGate_Room37_Tick barrier hide
+            f.put(0x7E03F3, 0x00)
+            f.put(0x7EF411, 0x00)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7E03F3), 0x03)
+            self.assertEqual(f.get(0x22) | (f.get(0x23) << 8), 0x00F0)
+            self.assertEqual(f.get(0x4B), 0x0C, "$0037 tick must preserve DiveGate $4B=$0C ownership")
+
+            f.put(0x7E03F3, 0x00)
+            f.put(0x7EF411, 0x80)
+            f.call("D4LivingWater_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7E03F3), 0x00)
+            self.assertEqual(f.get(0x22) | (f.get(0x23) << 8), 0x00F0)
+        finally:
+            f.close()
+
+    def test_save_follower_act1_persistence_and_post_rescue_clear(self) -> None:
+        f = self._fresh()
+        try:
+            keep_addr = 0x09F55E
+            clear_addr = 0x09F558
+            targets = {keep_addr, clear_addr}
+
+            # Unrescued Zora Baby ($09) indoors in Act 1 D4 rooms keeps $09 across save/death
+            for room in (0x0025, 0x0026, 0x0027, 0x0036, 0x0038, 0x0046):
+                f.put(0x7EF302, 0x00)
+                f.put(0x7E001B, 1)
+                f.word(0x7E00A0, room)
+                f.word(0x7E048E, 0x0000)
+                hit = self._run_to_targets(f, "D4Hub_SaveFollower", targets, a=0x09, db=0x09)
+                self.assertEqual(hit, keep_addr, f"room ${room:04X} should retain follower $09")
+
+            # After Princess rescued ($7EF302 & $01), even in $0046 & with ROM D4HubContacts=$02,$01, purge $09
+            f.put(0x7EF302, 0x01)
+            f.put(0x7E001B, 1)
+            f.word(0x7E00A0, 0x0046)
+            hit = self._run_to_targets(f, "D4Hub_SaveFollower", targets, a=0x09, db=0x09)
+            self.assertEqual(hit, clear_addr, "post-rescue save must purge stale Zora Baby")
+
+            # Non-Baby followers remain preserved regardless of Princess flag
+            f.put(0x7EF302, 0x01)
+            hit = self._run_to_targets(f, "D4Hub_SaveFollower", targets, a=0x01, db=0x09)
+            self.assertEqual(hit, keep_addr)
+        finally:
+            f.close()
+
+    def test_baby_outdoor_exit_only_clears_in_module09(self) -> None:
+        f = self._fresh()
+        try:
+            f.put(0x7EF3CC, 0x09)
+            f.put(0x7E012F, 0x00)
+            f.put(0x7E0010, 0x07)  # dungeon module -> ignore
+            f.call("D4LivingWater_BabyOutdoorExit", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7EF3CC), 0x09)
+            self.assertEqual(f.get(0x7E012F), 0x00)
+
+            f.put(0x7E0010, 0x09)  # active overworld -> clear & queue audio cue
+            f.call("D4LivingWater_BabyOutdoorExit", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7EF3CC), 0x00)
+            self.assertEqual(f.get(0x7E012F), 0x25)
+        finally:
+            f.close()
+
+    def test_diving_baby_bubble_oam_emission(self) -> None:
+        f = self._fresh()
+        try:
+            # Verify FollowerDraw_GateCheck routes $09 diving to D4LivingWater_DrawDivingBaby and emits 2 bubble OAM tiles
+            f.word(0x7E0FE2, 0x01D0)  # Region B OAM offset pointer initialized to $09D0
+            f.put(0x02F9, 0)
+            f.put(0x0AAB, 1)
+            f.put(0x7EF3CC, 0x09)
+            f.put(0x02CF, 0x02)
+            f.put(0x1A, 0x08)         # frame => bob=+2, cycle step=1 => CHR $D9
+            f.put(0x1A00 + 2, 0x80)
+            f.put(0x1A14 + 2, 0x00)
+            f.put(0x1A28 + 2, 0x70)
+            f.put(0x1A3C + 2, 0x00)
+            f.word(0xE8, 0x0020)      # cam Y => sy = 0x80 - 0x20 + 8 + 2 = 0x6A
+            f.word(0xE2, 0x0010)      # cam X => sx = 0x70 - 0x10 = 0x60
+
+            hit = self._run_to_targets(f, "FollowerDraw_GateCheck", {0x09A90C, 0x09A90D}, db=0x09)
+            self.assertEqual(hit, 0x09A90C)
+            self.assertEqual(f.get(0x7E09D0), 0x60)
+            self.assertEqual(f.get(0x7E09D1), 0x6A)
+            self.assertEqual(f.get(0x7E09D2), 0xD9)
+            self.assertEqual(f.get(0x7E09D3), 0x24)
+            self.assertEqual(f.get(0x7E09D4), 0x68)
+            self.assertEqual(f.get(0x7E09D5), 0x6A)
+            self.assertEqual(f.get(0x7E09D6), 0xD9)
+            self.assertEqual(f.get(0x7E09D7), 0x64)
+            self.assertEqual(f.get(0x7E0A94), 0x00)
+            self.assertEqual(f.get(0x7E0A95), 0x00)
+
+            # Non-Baby follower stays hidden while diving ($09D0 untouched)
+            f.put(0x7E09E0, 0xAA)
+            f.word(0x7E0FE2, 0x01E0)
+            f.put(0x7EF3CC, 0x01)
+            hit = self._run_to_targets(f, "FollowerDraw_GateCheck", {0x09A90C, 0x09A90D}, db=0x09)
+            self.assertEqual(hit, 0x09A90C)
+            self.assertEqual(f.get(0x7E09E0), 0xAA)
+        finally:
+            f.close()
+
+    def test_zora_quest_progression_dialogue_stages(self) -> None:
+        f = self._fresh()
+        try:
+            # 1. Stage ladder check
+            for crystals, mask_done, expected_stage in (
+                (0x00, 0x00, 0),
+                (0x04, 0x00, 1),
+                (0x24, 0x00, 2),
+                (0x24, 0x01, 3),
+            ):
+                f.put(0x7EF37A, crystals)
+                f.put(0x7EF302, mask_done)
+                f.call("D4Quest_GetZoraStage", long_return=True, m8=True)
+                self.assertEqual(f.cpu.a & 0xFF, expected_stage)
+
+            # 2. OW $1E River Zora Scout & SW $90 select placeholder $01A4 -> $01A5 -> $01A6 by progression stage
+            msg_addr = f.addr("Sprite_ShowSolicitedMessageIfPlayerFacing")
+            assert msg_addr is not None
+            for area, crystals, expected_id in (
+                (0x1E, 0x00, 0x01A4),
+                (0x1E, 0x04, 0x01A5),
+                (0x1E, 0x24, 0x01A6),
+                (0x90, 0x04, 0x01A5),
+            ):
+                f.put(0x7E001B, 0x00)
+                f.put(0x7E008A, area)
+                f.put(0x7EF37A, crystals)
+                hit = self._run_to_targets(f, "D4Quest_HandleSeaZoraDialogue", {msg_addr}, x=4, db=0x2C, sp_delta=-3)
+                self.assertEqual(hit, msg_addr)
+                got_id = ((f.cpu.y & 0xFF) << 8) | (f.cpu.a & 0xFF)
+                self.assertEqual(got_id, expected_id)
+        finally:
+            f.close()
+
+    def test_oosr_stair_override_room44_to_126(self) -> None:
+        tbl = self.labels["Oracle_OOSR_StairOverrides"]
+        pc = ((tbl >> 16) & 0x7F) * 0x8000 + (tbl & 0x7FFF)
+        rows = []
+        off = 0
+        while off < 70:
+            src = int.from_bytes(self.rom[pc + off : pc + off + 2], "little")
+            if src == 0xFFFF:
+                break
+            slot = self.rom[pc + off + 2]
+            dst = int.from_bytes(self.rom[pc + off + 3 : pc + off + 5], "little")
+            rows.append((src, slot, dst))
+            off += 5
+        if (0x0044, 0x01, 0x0126) in rows:
+            self.assertIn((0x0126, 0x01, 0x0044), rows)
+        end_addr = self.labels["Oracle_OOSR_Stairs_Bank6C_End"]
+        self.assertLessEqual(end_addr, 0x6CA000)
+
+        # Verify ExpandedRooms_LoadSpiralStair resolves 0x0126 slot 1 -> 0x0044 (hi byte cleared!)
+        f = self._fresh()
+        try:
+            f.word(0x7E00A0, 0x0126)
+            f.put(0x7EC001, 0x44)
+            f.call("ExpandedRooms_LoadSpiralStair", x=0, long_return=True, m8=True)
+            self.assertEqual(f.get(0xA0) | (f.get(0xA1) << 8), 0x0044)
+        finally:
+            f.close()
+
+    def test_dive_gate_room45_bridge_map_a_and_map_b(self) -> None:
+        f = self._fresh()
+        try:
+            f.put(0x1B, 1)
+            f.word(0xA0, 0x0045)
+            f.word(0x22, 0x00F0)  # probe x=0x00F8 (tile 31)
+            f.word(0x20, 0x0090)  # probe y=0x009C (tile 19)
+
+            # Surface ($0AAB=0): seals both Map B (y=12..27) and Map A underpass (y=17..23) as $02
+            f.put(0x0AAB, 0)
+            f.put(0x4B, 0x0C)
+            f.call("DiveGate_Room45_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7F3000 + 19 * 64 + 31), 0x02)
+            self.assertEqual(f.get(0x7F2000 + 19 * 64 + 31), 0x02)
+            self.assertEqual(f.get(0x4B), 0x00)
+
+            # Zora Diving ($0AAB=1): keeps Map B=$02, opens Map A=$00 underpass, hides diver ($4B=$0C)
+            f.put(0x0AAB, 1)
+            f.put(0x4B, 0x00)
+            f.call("DiveGate_Room45_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7F3000 + 19 * 64 + 31), 0x02)
+            self.assertEqual(f.get(0x7F2000 + 19 * 64 + 31), 0x00)
+            self.assertEqual(f.get(0x4B), 0x0C)
+        finally:
+            f.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

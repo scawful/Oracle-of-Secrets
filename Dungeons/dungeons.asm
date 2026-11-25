@@ -1,6 +1,7 @@
 ; Dungeons
 
   incsrc "Dungeons/d4_water_control.asm"
+  incsrc "Dungeons/d4_living_water.asm"
 
 incsrc "Dungeons/keyblock.asm"
 print  "End of keyblock.asm               ", pc

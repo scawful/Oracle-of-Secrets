@@ -48,7 +48,7 @@ CustomRoomCollision:
   REP #$30
   LDA.b $A0 : CMP.w #$0140 : BCS .plp_rtl
   ASL : ADC.b $A0 : TAX
-  LDA.l RoomPointer, X : BEQ .plp_rtl
+  LDA.l RoomPointer, X : BEQ .no_custom_col
 
   STA.b $08
 
@@ -104,6 +104,10 @@ CustomRoomCollision:
   PLD
   PLP
   RTL
+
+  .no_custom_col
+  LDA $B4 : CMP.w #$2000 : BNE .plp_rtl
+    JSL WaterGate_CheckRoomEntry
 
   .plp_rtl
   PLD

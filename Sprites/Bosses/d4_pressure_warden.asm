@@ -330,6 +330,9 @@ endif
   .healing
   LDA.w SprTimerD, X : BNE .done
   LDA.b #$01 : STA.l $7EF302
+  LDA.l $7EF3CC : CMP.b #$09 : BNE +
+    LDA.b #$00 : STA.l $7EF3CC
+  +
   PHX
   LDY.b #$0F : STZ.w $02E9
   JSL Link_ReceiveItem
@@ -381,7 +384,7 @@ D4Warden_Long:
   JSR D4Zora_Draw
   BRA .done
   .dying
-  JSR D4Warden_RestoreBaseDisplayPalettes
+  JSL D4Warden_RestoreBaseDisplayPalettes_Long
   REP #$20
   STZ.w $011A : STZ.w $011C
   SEP #$20
@@ -392,23 +395,6 @@ D4Warden_Long:
   PLB : RTL
 }
 
-D4Warden_RestoreBaseDisplayPalettes:
-{
-  LDA.l $7E0010 : CMP.b #$07 : BNE .skip
-  LDA.l $7E0011 : BNE .skip
-  PHX
-  REP #$20
-  LDX.b #$0C
-  .copy
-  LDA.l D4Zora_Palette_warden_armor, X : STA.l $7EC6A2, X
-  LDA.l D4Zora_Palette_warden_iron, X : STA.l $7EC6C2, X
-  DEX : DEX : BPL .copy
-  SEP #$20
-  PLX
-  .skip
-  RTS
-}
-
 ; Active-play palette cues:
 ; - .charge_brace ($02): pulse $7EC6C6 ($4E73 <-> $229B) every 4f.
 ; - SprAction >= $07: pulse $7EC6AE ($18D2 <-> $229B) every 4f; flash
@@ -416,53 +402,8 @@ D4Warden_RestoreBaseDisplayPalettes:
 ;   of .slam_recover ($08) and .vent ($09) before armor re-engages.
 D4Warden_UpdatePaletteCue:
 {
-  JSR D4Warden_RestoreBaseDisplayPalettes
-  LDA.l $7E0010 : CMP.b #$07 : BNE .done
-  LDA.l $7E0011 : BNE .done
-  LDA.w SprAction, X : CMP.b #$02 : BNE .check_vuln
-  LDA.w SprTimerA, X : AND.b #$04 : BNE .done
-  REP #$20
-  LDA.w #$229B : STA.l $7EC6C6
-  SEP #$20
-  .done
+  JSL D4Warden_UpdatePaletteCue_Long
   RTS
-  .check_vuln
-  CMP.b #$07 : BCC .done
-  CMP.b #$08 : BCC .pulse_armor
-  LDA.w SprTimerA, X : CMP.b #$0D : BCS .pulse_armor
-  AND.b #$02 : BNE .pulse_armor
-  PHX
-  REP #$20
-  LDA.w #$5BBE
-  LDX.b #$0A
-  .flash
-  STA.l $7EC6A4, X
-  STA.l $7EC6C4, X
-  DEX : DEX : BPL .flash
-  SEP #$20
-  PLX
-  RTS
-  .pulse_armor
-  LDA.w SprTimerA, X : AND.b #$04 : BNE .done
-  REP #$20
-  LDA.w #$229B : STA.l $7EC6AE
-  SEP #$20
-  RTS
-}
-
-; Carry set only in upper-left arena, excluding gallery and rescue room.
-D4Warden_LinkInArena:
-{
-  LDA.w SprFloor, X : CMP.b $EE : BNE .no
-  LDA.b $23 : AND.b #$01 : BNE .no
-  LDA.b $21 : AND.b #$01 : BNE .no
-  LDA.b $22 : CMP.b #$20 : BCC .no
-  CMP.b #$E0 : BCS .no
-  LDA.b $20 : CMP.b #$30 : BCC .no
-  CMP.b #$E0 : BCS .no
-  SEC : RTS
-  .no
-  CLC : RTS
 }
 
 D4Warden_SyncArmorBit:
@@ -491,17 +432,20 @@ D4Warden_Main:
   dw .dormant,.approach,.charge_brace,.charge,.slam_windup
   dw .slam_hold,.slam_strike,.slam_stuck,.slam_recover,.vent
   .dormant
-  JSR D4Warden_LinkInArena : BCC .dormant_done
+  JSL D4Warden_LinkInArena_Long : BCC .dormant_done
   JSR D4Warden_StartApproach
   .dormant_done
   RTS
   .approach
-  JSR D4Warden_LinkInArena : BCS .approach_active
+  JSL D4Warden_LinkInArena_Long : BCS .approach_active
   STZ.w SprAction, X
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
   RTS
   .approach_active
+  JSL D4Warden_CheckReliefValve : BCC +
+    JMP .enter_vent
+  +
   LDA.w SprMiscA, X : AND.b #$0F : BNE .walk
   JSL Sprite_DirectionToFacePlayer : TYA : STA.w SprMiscC, X
   LDA.b #$08 : JSL Sprite_ApplySpeedTowardsPlayer
@@ -531,6 +475,7 @@ D4Warden_Main:
   .done
   RTS
   .charge_brace
+  JSL D4Warden_CheckReliefValve : BCS .enter_vent
   LDA.b #$00 : JSR D4Warden_SelectCharge
   LDA.w SprTimerA, X : BEQ .start_charge
   RTS
@@ -543,9 +488,15 @@ D4Warden_Main:
   LDA.w SprTimerA, X : LSR #3 : AND.b #$01 : INC A
   JSR D4Warden_SelectCharge
   JSL Sprite_CheckDamageToPlayerSameLayer
+  JSL D4Warden_CheckReliefValve : BCS .enter_vent
   JSL Sprite_CheckTileCollision : BNE .wall_crash
   JSR D4Warden_MoveBounded : BCS .wall_crash
-  LDA.w SprTimerA, X : BEQ .enter_vent
+  LDA.w SprTimerA, X : BEQ .charge_miss
+  RTS
+  .charge_miss
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  JSR D4Warden_NextAttack
   RTS
   .wall_crash
   LDA.b #$09 : STA.w $012E
@@ -554,7 +505,7 @@ D4Warden_Main:
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
   LDA.b #$09 : STA.w SprAction, X
-  LDA.b #$38 : STA.w SprTimerA, X
+  LDA.b #$78 : STA.w SprTimerA, X
   LDA.b #$00 : JSR D4Warden_SelectVent
   RTS
   .slam_windup

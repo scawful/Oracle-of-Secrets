@@ -136,6 +136,9 @@ D4Water_PlayerControl:
     JSL DreamReturn_PlayerControl
   JSL D4Water_Tick
   JSL JabuWater_Tick
+if !ENABLE_D4_LIVING_WATER_ROOMS == 1
+  JSL D4LivingWater_Tick
+endif
   RTL
 
 D4Water_Tick:
@@ -153,7 +156,19 @@ D4Water_Tick:
   JMP .dam
   +
   CMP.w #$0026 : BEQ .collision_only
-  CMP.w #$0037 : BEQ .collision_only
+  CMP.w #$0037 : BNE +
+if !ENABLE_D4_LIVING_WATER_ROOMS == 1
+    JSL DiveGate_Room37_Tick
+    JMP .done
+else
+    JMP .collision_only
+endif
+  +
+if !ENABLE_D4_LIVING_WATER_ROOMS == 1
+  CMP.w #$0045 : BNE .done_near
+    JSL DiveGate_Room45_Tick
+    JMP .done
+endif
   .done_near
   JMP .done
   .collision_only
@@ -1141,42 +1156,19 @@ D4Hub_RecoverBeforeRoomLoad:
   RTL
 }
 
-;09F554: original A=follower, M8/X8/D0/DBR09. Preserve exact non-owned
-; CMP09 branch destinations; downstream LDA supplies its own A/N/Z.
+;09F554: original A=follower, M8/X8/D0/DBR09. Routed to Bank $6F D4LivingWater_SaveFollower
+; so D4 Act 1 custody persists across rooms while post-rescue purges cleanly.
 D4Hub_SaveFollower:
 {
-  PHA
-  ; Existing follower09 already proves companion custody, including a later
-  ; save in Room26 or elsewhere. ABI1 retains vanilla purge behavior.
-  LDA.l D4HubContacts : CMP.b #$02 : BNE .recover
-  LDA.l D4HubContacts+1 : CMP.b #$01 : BNE .recover
-  PLA : PHA : CMP.b #$09 : BEQ .owned
-  .recover
-  JSL D4Hub_RecoverStagedBaby : BCC .ordinary
-  .owned
-  PLA
-  JML $09F55E
-  .ordinary
-  PLA : CMP.b #$09 : BNE .keep
-  JML $09F558
-  .keep
-  JML $09F55E
+  JML D4LivingWater_SaveFollower
 }
 
-; Entry/exit: M8/X8, preserves X/Y/D/DBR. C=1 iff indoor Room $25 is
-; reloading itself in-place ($A0 == $0025 && $A2 == $0025).
+; Entry/exit: M8/X8, preserves X/Y/D/DBR. C=1 iff indoor Dam Spine room is
+; reloading itself in-place ($A0 == $A2).
 D4Water_IsRoom25Reload:
 {
-  LDA.l $7E001B : BEQ .no
-  REP #$20
-  LDA.l $7E00A0 : CMP.w #$0025 : BNE .no16
-  LDA.l $7E00A2 : CMP.w #$0025 : BNE .no16
-  SEP #$20
-  SEC : RTS
-  .no16
-  SEP #$20
-  .no
-  CLC : RTS
+  JSL D4LivingWater_IsWaterReloadRoom
+  RTS
 }
 
 ; $0296AC (Module07_15_01_ApplyMosaicAndFilter): M8/X8/D0 from JumpTableLocal.

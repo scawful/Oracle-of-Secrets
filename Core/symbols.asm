@@ -236,6 +236,12 @@ WardrobeMenu_Active       = $7EC9F1          ; 0=inactive, 1=Wardrobe BG3 menu o
 WardrobeMenu_Cursor       = $7EC9F2          ; highlighted outfit slot (0..8)
 WardrobeMenu_Status       = $7EC9F3          ; footer status (0=select prompt, 1=equipped)
 assert WardrobeMenu_Status+1 <= $7ECA00      ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
+; Safe dungeon room warp state (Menu/menu_debug.asm Bank $6E, shared with Util/item_cheat.asm).
+; Uses 5 volatile bytes ($7EC9F4-$7EC9F8) strictly below DungeonWeb_BurnedMask ($7ECA00).
+DebugMenu_SafeLandMode    = $7EC9F4          ; 0=off, 1/3/5=auto-land phases 0..2, 2/4/6=explicit-XY phases 0..2
+DebugMenu_SafeLandX       = $7EC9F5          ; word: explicit room-local X ($0000..$01FF) when mode=2
+DebugMenu_SafeLandY       = $7EC9F7          ; word: explicit room-local Y ($0000..$01FF) when mode=2
+assert DebugMenu_SafeLandY+2 <= $7ECA00      ; strictly inside $7EC9E1..$7EC9FF before DungeonWeb_BurnedMask ($7ECA00)
 
 ; Burnable doorway webs (Sprites/Objects/dungeon_web.asm). 16-bit per-room
 ; mask across all 320 underworld rooms ($000-$13F) in vanilla-free UNUSED_7EC900

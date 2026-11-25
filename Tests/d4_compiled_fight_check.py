@@ -368,12 +368,19 @@ def check(lib,rom,labels,candidate):
     speed_calls=len(f.speed_calls);f.direction=3
     f.call('D4Warden_Main');assert f.spr('SprMiscC')==0 and len(f.speed_calls)==speed_calls
     f.spr('SprTimerA',0);f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprTimerA'))==(3,64)
-    f.step_delta=None;f.blocked=True;f.spr('SprX',208);f.spr('SprXSpeed',32);f.spr('SprYSpeed',0)
-    f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprTimerA'))==(9,56)
+    # Order A: open-air timeout without collision returns to .approach, never .vent.
+    f.step_delta=None;f.blocked=False;f.spr('SprX',128);f.spr('SprXSpeed',16);f.spr('SprYSpeed',0);f.spr('SprTimerA',0)
+    f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprMiscB'))==(1,1)
+    # Wall/pillar crash enters .vent with 120f ($78) stun and 8px recoil.
+    f.spr('SprAction',3);f.spr('SprTimerA',20);f.blocked=True;f.spr('SprX',208);f.spr('SprXSpeed',32);f.spr('SprYSpeed',0)
+    f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprTimerA'))==(9,120)
     assert f.get(0x012E)==0x09 and f.spr('SprX')==200,'wall crash SFX and 8px recoil'
-    f.spr('SprTimerA',0);f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprMiscB'))==(1,1)
+    f.spr('SprTimerA',0);f.call('D4Warden_Main');assert (f.spr('SprAction'),f.spr('SprMiscB'))==(1,0)
+    # Order A: center floor steam relief valve triggers .vent ($78) and sets SprTimerC=$F0 cooldown.
+    fv=fresh();fv.spr('SprAction',1);fv.spr('SprTimerA',20);fv.word(0x22,128);fv.word(0x20,144);fv.put(0xF6,0x80)
+    fv.call('D4Warden_Main');assert (fv.spr('SprAction'),fv.spr('SprTimerA'),fv.spr('SprTimerC'))==(9,120,0xF0);fv.close()
     # Widened Slam distance gate ($50..$77 -> Slam, >= $78 -> Charge).
-    f.blocked=False;f.distance=0x77;f.spr('SprTimerA',0);f.call('D4Warden_Main');assert f.spr('SprAction')==4
+    f.blocked=False;f.spr('SprMiscB',1);f.distance=0x77;f.spr('SprTimerA',0);f.call('D4Warden_Main');assert f.spr('SprAction')==4
     for expected,timer in ((5,28),(6,4),(7,52),(8,16)):
         f.spr('SprTimerA',0);f.call('D4Warden_Main')
         assert (f.spr('SprAction'),f.spr('SprTimerA'))==(expected,timer)
@@ -398,6 +405,9 @@ def check(lib,rom,labels,candidate):
     fp.spr('SprTimerA',0x0C);fp.call('D4Warden_UpdatePaletteCue')
     assert (fp.get(0x7EC6A4)|(fp.get(0x7EC6A5)<<8))==0x5BBE
     assert (fp.get(0x7EC6A2)|(fp.get(0x7EC6A3)<<8))==0x0C63
+    # Immediate opening 16f bright ivory flash ($5BBE) at start of 120f stun (SprTimerA=$70 >= $68).
+    fp.spr('SprAction',9);fp.spr('SprTimerA',0x70);fp.call('D4Warden_UpdatePaletteCue')
+    assert (fp.get(0x7EC6A4)|(fp.get(0x7EC6A5)<<8))==0x5BBE
     fp.spr('SprAction',1);fp.call('D4Warden_UpdatePaletteCue')
     assert (fp.get(0x7EC6AE)|(fp.get(0x7EC6AF)<<8))==0x18D2;fp.close()
     # Fix 3A: East Shutter steam jet draws 2 H-flipped pieces at world ($0CD8, $0878) when UL-clamped.

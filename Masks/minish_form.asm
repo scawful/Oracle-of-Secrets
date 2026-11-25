@@ -119,6 +119,7 @@ if defined("FORM_ABILITIES_DEFINED")
 else
   PHA
   LDA.w $02E0 : BNE .no_lift ; bunny form
+  LDA.w $0AAB : BNE .no_lift ; diving Zora Link (!ZoraDiving)
   LDA.w $02B2 : CMP.b #$05 : BNE .return
   .no_lift
     PLA

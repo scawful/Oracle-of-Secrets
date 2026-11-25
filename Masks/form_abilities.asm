@@ -2179,6 +2179,7 @@ FormAbilities_MaskAbilityFlags:
 {
   PHA : PHY : PHX                       ; stack: 3,S = orig A, 2,S = Y, 1,S = X
   LDA.l $7E02E0 : BNE .bunny_state
+  LDA.l $7E0AAB : BNE .bunny_state      ; diving Zora Link (!ZoraDiving)
   LDA.l !Form_CurrentMask : CMP.b #$0F : BCS .unmasked
   TAX
   LDA.l FormAbilities_AbilityFlagsMask, X

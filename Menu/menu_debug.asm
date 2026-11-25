@@ -21,6 +21,13 @@
 ; =========================================================
 
 pushpc
+org $0296BA ; @hook module=Menu name=DebugMenu_RoomWarpHook kind=jml target=DebugMenu_RoomWarpHook_Long expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  assert read4($0296BA) == $01FEB022, "Module07_15_04 ApplyGrayscaleFixed_Incremental moved"
+  JML DebugMenu_RoomWarpHook_Long
+assert pc() == $0296BE
+pullpc
+
+pushpc
 org $6E8000 ; @manifest-org-bank=$6E
 DebugMenu_Bank6EStart:
 
@@ -1320,13 +1327,10 @@ DebugMenu_GameplayTick_Long:
 ; --- Op 3: Native Dungeon Room Fall (Submode $15, indoors only) ---
 .op3_uw_fall
   LDA.b $10 : CMP.b #$07 : BNE .done
-  LDA.b $A0 : STA.b $A2
-  LDA.l DebugMenu_TargetRoomLo : STA.b $A0
-  LDA.l DebugMenu_TargetRoomHi : STA.b $A1
-  LDA.b #$20 : STA.b $5C                ; fall timer
-  LDA.b #$01 : STA.b $5D                ; falling state
-  STZ.b $EE                             ; floor layer 0
-  LDA.b #$15 : STA.b $11                ; Submode $15: pit/fall transition
+  LDA.l DebugMenu_SafeLandMode : BNE +
+    LDA.b #$01 : STA.l DebugMenu_SafeLandMode
+  +
+  JSL DebugMenu_TriggerRoomWarp_Long
   BRA .done
 
 ; --- Op 4: Reload Message & Sprite Runtime Caches ---
@@ -1352,6 +1356,294 @@ DebugMenu_GameplayTick_Long:
   PLY : PLX : PLA
   PLP
   RTL
+}
+
+; =========================================================
+; DebugMenu_TriggerRoomWarp_Long
+; Safe dungeon room warp entry shared by Debug Console Op 3 & Util/item_cheat.asm.
+; Preconditions: $7E0010 == $07, DebugMenu_TargetRoomLo/Hi & DebugMenu_SafeLandMode set.
+; Exit: DBR, D, M/X, stack preserved.
+; =========================================================
+DebugMenu_TriggerRoomWarp_Long:
+{
+  PHP : PHB : PHD
+  PEA.w $0000 : PLD
+  PEA.w $7E7E : PLB : PLB
+  SEP #$30
+
+  ; Copy full 16-bit previous room $A0 -> $A2 so Underworld_AdjustCameraArbitrary
+  ; computes clean bank-aware deltas across dungeon superblocks ($00xx <-> $01xx).
+  LDA.b $A0 : STA.b $A2
+  LDA.b $A1 : STA.b $A3
+  LDA.l DebugMenu_TargetRoomLo : STA.b $A0
+  LDA.l DebugMenu_TargetRoomHi : STA.b $A1
+
+  ; Reset volatile player, transition, shutter/door, water/dive, and curtain state.
+  STZ.b $24 : STZ.b $25
+  STZ.b $4B : STZ.b $4D : STZ.b $4E
+  STZ.b $55 : STZ.b $57 : STZ.b $5B : STZ.b $5C : STZ.b $5D : STZ.b $5E
+  STZ.b $6C : STZ.b $B0 : STZ.b $EE
+  STZ.w $02E4 : STZ.w $0345 : STZ.w $0372 : STZ.w $03F3
+  STZ.w $0412 : STZ.w $0418 : STZ.w $0458 : STZ.w $045C : STZ.w $0468
+  STZ.w $0641 : STZ.w $0642 : STZ.w $068E : STZ.w $0690
+  STZ.w $0AAB : STZ.w $0AB9 : STZ.w $0ABA : STZ.w $0FFC
+
+  LDA.b #$15 : STA.b $11                ; Submode $15: Module07_15_WarpPad
+
+  PLD : PLB : PLP
+  RTL
+}
+
+; =========================================================
+; DebugMenu_RoomWarpHook_Long
+; Hooked at $0296BA (Module07_15_04_SyncRoomPropsAndBuildOverlay, M=8, X=8, DBR=$02).
+; Runs 3 phases when DebugMenu_SafeLandMode != 0:
+;   Phase 0 (mode 1/2 -> 3/4): Pause incremental sprite upload, PrepTransAuxGfx + BGC34 DMA.
+;   Phase 1 (mode 3/4 -> 5/6): Keep incremental sprite upload paused + BGC56 DMA.
+;   Phase 2 (mode 5/6 -> 0): Restore sprite tiles ($7F0000) via LoadNewSpriteGFXSet, restart $0412=0,
+;     run interior 3x3 COLMAPA/B auto-land (or explicit XY), sync quadrant, bounds, $0618..$061F, $99/$9A.
+; =========================================================
+DebugMenu_RoomWarpHook_Long:
+{
+  LDA.l DebugMenu_SafeLandMode : BNE .active
+  JSL $01FEB0                           ; ApplyGrayscaleFixed_Incremental (vanilla path)
+  JML $0296BE
+
+.active
+  CMP.b #$03 : BCS .not_phase0
+  ; --- Phase 0: pause incremental sprite upload so $7F0000 BG tiles don't go to SP VRAM ---
+  CLC : ADC.b #$02 : STA.l DebugMenu_SafeLandMode
+  LDA.b #$10 : STA.l $7E0412
+  STZ.b $19
+  PHB
+  LDA.b #$00 : PHA : PLB                ; Bank $00 mirror for PrepTransAuxGfx
+  JSL $00DF1A                           ; PrepTransAuxGfx
+  PLB
+  LDA.b #$09 : STA.b $17 : STA.l $7E0710 ; NMI_UpdateBGChar3and4
+  JML $0296EB
+
+.not_phase0
+  CMP.b #$05 : BCS .phase2
+  ; --- Phase 1: keep sprite incremental upload paused & queue BGC5/6 DMA ---
+  CLC : ADC.b #$02 : STA.l DebugMenu_SafeLandMode
+  LDA.b #$10 : STA.l $7E0412
+  STZ.b $19
+  LDA.b #$0A : STA.b $17 : STA.l $7E0710 ; NMI_UpdateBGChar5and6
+  JML $0296EB
+
+.phase2
+  PHA                                   ; preserve mode (5/6) across LoadNewSpriteGFXSet ($0C clobbered)
+  LDA.b #$00 : STA.l DebugMenu_SafeLandMode
+  PHB
+  LDA.b #$00 : PHA : PLB                ; Bank $00 for LoadNewSpriteGFXSet
+  JSL $00E031                           ; LoadNewSpriteGFXSet ($7E7800 -> $7F0000), returns SEP #$30
+  PLB                                   ; restore caller DBR=$02
+  PLA                                   ; A = saved mode (5/6)
+  PHB
+  PEA.w $7E7E : PLB : PLB               ; DBR=$7E for WRAM/bounds/water cleanup
+  STZ.w $0412                           ; restart Graphics_IncrementalVRAMUpload across steps $05..$0E
+  STZ.b $19
+  STA.b $0C                             ; $0C = mode (bit 0: 1=auto-land, 0=explicit XY)
+
+  LDA.b $0C : LSR A : BCS .auto_land
+    REP #$20
+    LDA.l DebugMenu_SafeLandX : AND.w #$01FF : STA.b $04
+    LDA.l DebugMenu_SafeLandY : AND.w #$01FF : STA.b $06
+    JMP .have_local_xy
+
+.auto_land
+  STZ.b $0D                             ; pass = 0 (dry), 1 (shallow $09), 2 (deep $08)
+.pass_loop
+  LDA.b #$26 : STA.b $02                ; ty = 38 down to 14 step -2
+.ty_loop
+  LDA.b #$12 : STA.b $00                ; tx = 18 up to 42 step +2
+.tx_loop
+  REP #$30                              ; M=16, X=16
+  LDA.b $02 : AND.w #$00FF
+  ASL #6
+  STA.b $0E
+  LDA.b $00 : AND.w #$00FF : ORA.b $0E
+  TAX
+  SEP #$20                              ; M=8, X=16
+  JSR DebugMenu_ChkWarpCell_Near
+  BCS .found_cell
+  SEP #$10                              ; M=8, X=8
+  LDA.b $00 : CLC : ADC.b #$02 : STA.b $00
+  CMP.b #$2C : BCC .tx_loop
+  LDA.b $02 : SEC : SBC.b #$02 : STA.b $02
+  CMP.b #$0E : BCS .ty_loop
+  INC.b $0D
+  LDA.b $0D : CMP.b #$03 : BCC .pass_loop
+
+  REP #$20 : SEP #$10
+  LDA.w #$00F8 : STA.b $04
+  LDA.w #$0138 : STA.b $06
+  BRA .have_local_xy
+
+.found_cell
+  REP #$20 : SEP #$10                   ; M=16, X=8
+  LDA.b $00 : AND.w #$00FF : ASL #3 : STA.b $04
+  LDA.b $02 : AND.w #$00FF : ASL #3 : STA.b $06
+
+.have_local_xy
+  ; 16-bit room world origin baseX ($08/$062C), baseY ($0A/$062E)
+  LDA.b $A0 : AND.w #$000F : ASL A : XBA
+  STA.b $08 : STA.w $062C
+  LDA.b $A0 : AND.w #$0FF0 : LSR A : LSR A : LSR A : XBA
+  STA.b $0A : STA.w $062E
+
+  LDA.b $08 : CLC : ADC.b $04 : STA.b $22
+  LDA.b $0A : CLC : ADC.b $06 : STA.b $20
+
+  SEP #$20                              ; M=8, X=8
+  LDA.b $05 : AND.b #$01 : STA.b $A9
+  LDA.b $07 : AND.b #$01 : ASL A : STA.b $AA
+  JSL $02B5DC                           ; Underworld_AdjustForRoomLayout -> M=8, X=8, DBR=$7E
+
+  REP #$20                              ; M=16, X=8
+  LDA.b $0A
+  LDX.b $AA : BEQ +
+    CLC : ADC.w #$0100
+  +
+  STA.b $0C
+  STA.w $0600
+  CLC : ADC.w #$0010 : STA.w $0604
+  LDA.b $0A : STA.w $0602
+  CLC : ADC.w #$0110 : STA.w $0606
+
+  LDA.b $08
+  LDX.b $A9 : BEQ +
+    CLC : ADC.w #$0100
+  +
+  STA.b $0E
+  STA.w $0608
+  STA.w $060C
+  LDA.b $08 : STA.w $060A
+  CLC : ADC.w #$0100 : STA.w $060E
+
+  STZ.w $0610
+  LDA.w #$0110 : STA.w $0612
+  STZ.w $0614
+  LDA.w #$0100 : STA.w $0616
+  LDA.w #$01F8 : STA.b $EC
+
+  ; Compute clamped room-local camera offsets cy_off ($00) and cx_off ($02)
+  LDA.b $06 : CMP.w #$0068 : BCS +
+    LDA.w #$0000 : BRA ++
+  +
+    SEC : SBC.w #$0068
+  ++
+  STA.b $00
+  STZ.b $0C
+  LDA.w #$0110 : STA.b $0E
+  LDA.b $A7 : AND.w #$00FF : BNE .clamp_y
+    LDA.b $AA : AND.w #$00FF : BNE +
+      LDA.w #$0010 : STA.b $0E
+      BRA .clamp_y
+    +
+      LDA.w #$0100 : STA.b $0C
+.clamp_y
+  LDA.b $00
+  CMP.b $0C : BCS + : LDA.b $0C : +
+  CMP.b $0E : BCC + : LDA.b $0E : +
+  STA.b $00
+
+  LDA.b $04 : CMP.w #$0078 : BCS +
+    LDA.w #$0000 : BRA ++
+  +
+    SEC : SBC.w #$0078
+  ++
+  STA.b $02
+  STZ.b $0C
+  LDA.w #$0100 : STA.b $0E
+  LDA.b $A6 : AND.w #$00FF : BNE .clamp_x
+    LDA.b $A9 : AND.w #$00FF : BNE +
+      STZ.b $0E
+      BRA .clamp_x
+    +
+      LDA.w #$0100 : STA.b $0C
+.clamp_x
+  LDA.b $02
+  CMP.b $0C : BCS + : LDA.b $0C : +
+  CMP.b $0E : BCC + : LDA.b $0E : +
+  STA.b $02
+
+  LDA.b $0A : CLC : ADC.b $00 : STA.b $E8 : STA.b $E6
+  LDA.b $08 : CLC : ADC.b $02 : STA.b $E2 : STA.b $E0
+
+  LDA.b $00 : CLC : ADC.w #$0078 : STA.w $0618
+  INC A : INC A : STA.w $061A
+  LDA.b $02 : CLC : ADC.w #$007F : STA.w $061C
+  INC A : INC A : STA.w $061E
+
+  SEP #$20                              ; M=8, X=8
+  LDA.b #$02 : STA.b $99
+  LDA.b #$B3
+  LDX.w $0414 : BEQ .set_9a
+    LDA.b #$32
+    CPX.b #$07 : BEQ .set_9a
+      LDA.b #$62
+.set_9a
+  STA.b $9A
+
+  STZ.b $5D
+  STZ.b $5E
+  STZ.b $EE
+  STZ.b $4B
+  STZ.w $02E4
+  STZ.w $0345
+  STZ.w $0372
+  STZ.w $03F3
+  STZ.w $0AAB
+  STZ.w $0AB9
+  STZ.w $0ABA
+  STZ.w $0FFC
+
+  PLB                                   ; restore DBR=$02
+  JSL $01FEB0
+  JML $0296BE
+}
+
+; =========================================================
+; DebugMenu_ChkWarpCell_Near
+; Checks 3x3 Tile8 block starting at tile index X against COLMAPA/B pass $0D.
+; Entry: M=8, X=16, X=ty*64+tx, $0D=pass (0=dry, 1=shallow $09, 2=deep $08).
+; Exit : C=1 if valid 3x3 landing cell, C=0 otherwise. Preserves M=8, X=16.
+; =========================================================
+DebugMenu_ChkWarpCell_Near:
+{
+  LDY.w #$0003
+.row_loop
+  JSR .chk_one : BCC .fail
+  INX
+  JSR .chk_one : BCC .fail
+  INX
+  JSR .chk_one : BCC .fail
+  REP #$20
+  TXA : CLC : ADC.w #62 : TAX
+  SEP #$20
+  DEY : BNE .row_loop
+  SEC
+  RTS
+.fail
+  CLC
+  RTS
+
+.chk_one
+  LDA.b $0D : BNE .not_p0
+    LDA.l $7F2000,X : BNE .one_fail
+    LDA.l $7F3000,X : CMP.b #$08 : BEQ .one_fail
+    SEC : RTS
+.not_p0
+  CMP.b #$01 : BNE .is_p2
+    LDA.l $7F2000,X : CMP.b #$09 : BNE .one_fail
+    LDA.l $7F3000,X : CMP.b #$08 : BEQ .one_fail
+    SEC : RTS
+.is_p2
+  LDA.l $7F3000,X : CMP.b #$08 : BNE .one_fail
+  SEC : RTS
+.one_fail
+  CLC : RTS
 }
 
 ; =========================================================

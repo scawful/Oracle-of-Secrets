@@ -247,6 +247,10 @@
       "source_set": "shared",
       "path": "Dungeons/d4_water_control.asm"
     },
+    "shared:Dungeons/d4_living_water.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/d4_living_water.asm"
+    },
     "shared:Items/special_soaring.asm": {
       "source_set": "shared",
       "path": "Items/special_soaring.asm"
@@ -3973,6 +3977,29 @@
         "org $6E8000 ; @manifest-org-bank=$6E",
         "DebugMenu_Bank6EStart:",
         "DebugMenu_Bank6EEnd:"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "d4_living_water_bank6f",
+      "owner": "D4 Zora Temple Living Water Engine & Warden Bank $6F Offload (Dungeons/d4_living_water.asm, $6FC000-$6FFFFF)",
+      "space": "snes_rom",
+      "base": 7323648,
+      "size": 16384,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Read-only 65816 Bank $6F tail slice ($6FC000-$6FFFFF, inside ColorSub reclaimed banks $6E-$7D, after AbyssGbcEnm <= $6FA7F2). Zero Bank $2B/$2C/$50 bloat.",
+      "reset": "Bounded by assert pc() <= $700000.",
+      "save": "Uses free WaterGateStates ($7EF411) bits $20/$40/$80 when ENABLE_D4_LIVING_WATER_ROOMS=1.",
+      "provenance": [
+        "shared:Dungeons/d4_living_water.asm"
+      ],
+      "anchors": [
+        "org $6FC000 ; @manifest-org-bank=$6F",
+        "D4LivingWater_Bank6FStart:",
+        "D4LivingWater_Bank6FEnd:"
       ],
       "aliases": []
     },

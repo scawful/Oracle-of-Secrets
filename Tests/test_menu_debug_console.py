@@ -41,6 +41,9 @@ DBG_TARGET_AREA = 0x7EC9ED
 DBG_TARGET_ROOM_LO = 0x7EC9EE
 DBG_TARGET_ROOM_HI = 0x7EC9EF
 DBG_LAST_MSG = 0x7EC9F0
+DBG_SAFE_LAND_MODE = 0x7EC9F4
+DBG_SAFE_LAND_X = 0x7EC9F5
+DBG_SAFE_LAND_Y = 0x7EC9F7
 
 
 def assemble_debug_console_fixture() -> tuple[bytes, dict[str, int]]:
@@ -52,7 +55,9 @@ def assemble_debug_console_fixture() -> tuple[bytes, dict[str, int]]:
         rom_path = td / "fixture.sfc"
         asm_path = td / "fixture.asm"
         sym_path = td / "fixture.sym"
-        rom_path.write_bytes(bytes(0x400000))
+        init_bytes = bytearray(0x400000)
+        init_bytes[0x0116BA:0x0116BE] = bytes([0x22, 0xB0, 0xFE, 0x01])
+        rom_path.write_bytes(bytes(init_bytes))
 
         asm_src = f"""lorom
 !DISABLE_ITEMS = 0
@@ -79,6 +84,9 @@ DebugMenu_TargetArea   = $7EC9ED
 DebugMenu_TargetRoomLo = $7EC9EE
 DebugMenu_TargetRoomHi = $7EC9EF
 DebugMenu_LastMsg      = $7EC9F0
+DebugMenu_SafeLandMode = $7EC9F4
+DebugMenu_SafeLandX    = $7EC9F5
+DebugMenu_SafeLandY    = $7EC9F7
 
 HudClockLastMinutes    = $7EC865
 P2_Magic               = $7FF400
@@ -87,10 +95,38 @@ struct TimeState $7EE000
   .Minutes: skip 1
 endstruct
 
-; Stub external hooks recording calls in $7E07F0..$7E07F5
+; Stub external hooks recording calls in $7E07F0..$7E07F9
+org $00DF1A
+Stub_PrepTransAuxGfx:
+  PHP : SEP #$20 : LDA.l $7E07F5 : INC : STA.l $7E07F5 : PLP : RTL
+
+org $00E031
+Stub_LoadNewSpriteGFXSet:
+  PHP : SEP #$20 : LDA.l $7E07FA : INC : STA.l $7E07FA : PLP : SEP #$30 : RTL
+
 org $00FC41
 Stub_LoadSprProps:
   PHP : SEP #$20 : LDA.l $7E07F1 : INC : STA.l $7E07F1 : PLP : RTL
+
+org $01FEB0
+Stub_ApplyGrayscaleFixed:
+  PHP : SEP #$20 : LDA.l $7E07F4 : INC : STA.l $7E07F4 : PLP : RTL
+
+org $0296BE
+Stub_RoomWarpResume:
+  PHP : SEP #$20 : LDA.l $7E07F8 : INC : STA.l $7E07F8 : PLP : RTL
+
+org $0296EB
+Stub_RoomWarpHold:
+  PHP : SEP #$20 : LDA.l $7E07F9 : INC : STA.l $7E07F9 : PLP : RTL
+
+org $02B5DC
+Stub_AdjustForRoomLayout:
+  SEP #$30
+  LDA.w $040E : ORA.b $A9 : ORA.b $AA : STA.b $A8
+  LDA.l $7E07F6 : STA.b $A6
+  LDA.l $7E07F7 : STA.b $A7
+  RTL
 
 org $09C499
 Stub_ReloadOwSpr:
@@ -385,6 +421,163 @@ class TestNativeDebugConsole(unittest.TestCase):
         c.w8(DBG_PENDING_OP, 5)
         c.call("DebugMenu_GameplayTick_Long")
         self.assertEqual(c.r8(0x7E07F3), 1)
+
+    def test_06_safe_room_warp_phases_and_camera(self) -> None:
+        c = self.cpu
+
+        def fill_colmap(a_val: int = 0x01, b_val: int = 0x00) -> None:
+            c.ram[0x12000:0x13000] = bytes([a_val]) * 4096
+            c.ram[0x13000:0x14000] = bytes([b_val]) * 4096
+
+        def set_cell3x3(tx: int, ty: int, a_val: int, b_val: int) -> None:
+            for dy in range(3):
+                for dx in range(3):
+                    idx = (ty + dy) * 64 + (tx + dx)
+                    c.ram[0x12000 + idx] = a_val
+                    c.ram[0x13000 + idx] = b_val
+
+        # 1. DebugMenu_TriggerRoomWarp_Long copies 16-bit $A0->$A2 and clears dirty state
+        c.w16(0x7E00A0, 0x0108)
+        c.w16(DBG_TARGET_ROOM_LO, 0x0126)
+        c.w8(0x7E005D, 0x04)
+        c.w8(0x7E005E, 0x02)
+        c.w8(0x7E00EE, 0x01)
+        c.w8(0x7E004B, 0x0C)
+        c.w8(0x7E00B0, 0x07)
+        c.w8(0x7E02E4, 0x01)
+        c.w8(0x7E0345, 0x01)
+        c.w8(0x7E0372, 0x01)
+        c.w16(0x7E03F3, 0x0003)
+        c.w16(0x7E0412, 0x0102)
+        c.w16(0x7E0418, 0x0003)
+        c.w16(0x7E045C, 0x0004)
+        c.w16(0x7E0641, 0x0101)
+        c.w16(0x7E068E, 0x0101)
+        c.w8(0x7E0AAB, 0x01)
+        c.w8(0x7E0AB9, 0x83)
+        c.w8(0x7E0ABA, 0x01)
+        c.w8(0x7E0FFC, 0x01)
+        c.call("DebugMenu_TriggerRoomWarp_Long")
+        self.assertEqual(c.r16(0x7E00A2), 0x0108)
+        self.assertEqual(c.r16(0x7E00A0), 0x0126)
+        self.assertEqual(c.r8(0x7E0011), 0x15)
+        for addr in (0x7E005D, 0x7E005E, 0x7E00EE, 0x7E004B, 0x7E00B0,
+                     0x7E02E4, 0x7E0345, 0x7E0372, 0x7E03F3, 0x7E0412,
+                     0x7E0418, 0x7E045C, 0x7E0641, 0x7E0642, 0x7E068E, 0x7E0690,
+                     0x7E0AAB, 0x7E0AB9, 0x7E0ABA, 0x7E0FFC):
+            self.assertEqual(c.r8(addr), 0, f"expected 0 at {addr:#x}")
+
+        # 2. Idle fast path (SafeLandMode == 0) -> vanilla $01FEB0 + $0296BE
+        c.reset_ram()
+        c.w8(DBG_SAFE_LAND_MODE, 0)
+        c.call("DebugMenu_RoomWarpHook_Long", db=0x02)
+        self.assertEqual(c.r8(0x7E07F4), 1)
+        self.assertEqual(c.r8(0x7E07F8), 1)
+        self.assertEqual(c.r8(0x7E07F5), 0)
+        self.assertEqual(c.r8(0x7E07F9), 0)
+        self.assertEqual(c.r8(0x7E0017), 0)
+        self.assertEqual(c.r8(0x7E0710), 0)
+
+        # 3. Phase 0 (1->3) and Phase 1 (3->5) pause incremental sprite upload ($0412=$10, $19=0)
+        c.w8(DBG_SAFE_LAND_MODE, 1)
+        c.w8(0x7E0019, 0x55)
+        c.call("DebugMenu_RoomWarpHook_Long", db=0x02)
+        self.assertEqual(c.r8(DBG_SAFE_LAND_MODE), 3)
+        self.assertEqual(c.r8(0x7E07F5), 1)   # PrepTransAuxGfx called
+        self.assertEqual(c.r8(0x7E07F9), 1)   # Hold at $0296EB
+        self.assertEqual(c.r8(0x7E0412), 0x10)
+        self.assertEqual(c.r8(0x7E0019), 0x00)
+        self.assertEqual(c.r8(0x7E0017), 0x09)
+        self.assertEqual(c.r8(0x7E0710), 0x09)
+
+        c.w8(0x7E0019, 0x66)
+        c.call("DebugMenu_RoomWarpHook_Long", db=0x02)
+        self.assertEqual(c.r8(DBG_SAFE_LAND_MODE), 5)
+        self.assertEqual(c.r8(0x7E07F5), 1)   # Not called again
+        self.assertEqual(c.r8(0x7E07F9), 2)
+        self.assertEqual(c.r8(0x7E0412), 0x10)
+        self.assertEqual(c.r8(0x7E0019), 0x00)
+        self.assertEqual(c.r8(0x7E0017), 0x0A)
+        self.assertEqual(c.r8(0x7E0710), 0x0A)
+
+        # 4a. Phase 2 Pass 0 (dry floor 3x3 at interior (20,36)) on 4-quadrant room 0x0126
+        fill_colmap(0x01, 0x00)
+        set_cell3x3(20, 36, 0x00, 0x00)
+        c.w16(0x7E00A0, 0x0126)
+        c.w8(0x7E07F6, 2)
+        c.w8(0x7E07F7, 2)
+        c.w8(0x7E07F4, 0)
+        c.w8(0x7E07F8, 0)
+        c.w8(0x7E07FA, 0)
+        c.w8(0x7E0414, 0x07)
+        c.w8(0x7E005E, 0x08)
+        c.w8(0x7E02E4, 0x01)
+        c.w8(0x7E0345, 0x01)
+        c.w8(0x7E0372, 0x01)
+        c.w8(0x7E0FFC, 0x01)
+        c.call("DebugMenu_RoomWarpHook_Long", db=0x02, max_steps=250000)
+        self.assertEqual(c.r8(DBG_SAFE_LAND_MODE), 0)
+        self.assertEqual(c.r8(0x7E07F4), 1)
+        self.assertEqual(c.r8(0x7E07F8), 1)
+        self.assertEqual(c.r8(0x7E07FA), 1)   # LoadNewSpriteGFXSet called
+        self.assertEqual(c.r8(0x7E0412), 0)
+        self.assertEqual(c.r8(0x7E0019), 0)
+        self.assertEqual(c.cpu.db, 0x02)
+        self.assertEqual(c.r16(0x7E062C), 0x0C00)
+        self.assertEqual(c.r16(0x7E062E), 0x2400)
+        self.assertEqual(c.r16(0x7E0022), 0x0CA0)
+        self.assertEqual(c.r16(0x7E0020), 0x2520)
+        self.assertEqual(c.r8(0x7E00A9), 0x00)
+        self.assertEqual(c.r8(0x7E00AA), 0x02)
+        self.assertEqual(c.r16(0x7E00E2), 0x0C28)
+        self.assertEqual(c.r16(0x7E00E8), 0x24B8)
+        self.assertEqual(c.r16(0x7E0618), 0x0130)
+        self.assertEqual(c.r16(0x7E061A), 0x0132)
+        self.assertEqual(c.r16(0x7E061C), 0x00A7)
+        self.assertEqual(c.r16(0x7E061E), 0x00A9)
+        self.assertEqual(c.r8(0x7E0099), 0x02)
+        self.assertEqual(c.r8(0x7E009A), 0x32)
+        for addr in (0x7E005E, 0x7E02E4, 0x7E0345, 0x7E0372, 0x7E0FFC):
+            self.assertEqual(c.r8(addr), 0, f"expected 0 at {addr:#x}")
+
+        # 4b. Phase 2 Pass 1 (shallow water $09 at (20,30))
+        fill_colmap(0x01, 0x00)
+        set_cell3x3(20, 30, 0x09, 0x00)
+        c.w8(DBG_SAFE_LAND_MODE, 5)
+        c.call("DebugMenu_RoomWarpHook_Long", db=0x02, max_steps=250000)
+        self.assertEqual(c.r16(0x7E0022), 0x0CA0)
+        self.assertEqual(c.r16(0x7E0020), 0x24F0)
+
+        # 4c. Phase 2 Pass 2 (deep water COLMAPB=$08 at (34,16))
+        fill_colmap(0x01, 0x00)
+        set_cell3x3(34, 16, 0x01, 0x08)
+        c.w8(DBG_SAFE_LAND_MODE, 5)
+        c.call("DebugMenu_RoomWarpHook_Long", db=0x02, max_steps=250000)
+        self.assertEqual(c.r16(0x7E0022), 0x0D10)
+        self.assertEqual(c.r16(0x7E0020), 0x2480)
+        self.assertEqual(c.r8(0x7E00A9), 0x01)
+        self.assertEqual(c.r8(0x7E00AA), 0x00)
+
+        # 4d. Explicit XY (0x0194, 0x0188) on locked single quadrant (A6=0, A7=0)
+        c.w8(0x7E07F6, 0)
+        c.w8(0x7E07F7, 0)
+        c.w8(0x7E0414, 0x00)
+        c.w16(DBG_SAFE_LAND_X, 0x0194)
+        c.w16(DBG_SAFE_LAND_Y, 0x0188)
+        c.w8(DBG_SAFE_LAND_MODE, 6)
+        c.call("DebugMenu_RoomWarpHook_Long", db=0x02)
+        self.assertEqual(c.r8(DBG_SAFE_LAND_MODE), 0)
+        self.assertEqual(c.r16(0x7E0022), 0x0D94)
+        self.assertEqual(c.r16(0x7E0020), 0x2588)
+        self.assertEqual(c.r8(0x7E00A9), 0x01)
+        self.assertEqual(c.r8(0x7E00AA), 0x02)
+        self.assertEqual(c.r16(0x7E00E2), 0x0D00)
+        self.assertEqual(c.r16(0x7E00E8), 0x2510)
+        self.assertLess(c.r16(0x7E0618), 0x0200)
+        self.assertLess(c.r16(0x7E061C), 0x0200)
+        self.assertEqual(c.r16(0x7E0618), 0x0188)
+        self.assertEqual(c.r16(0x7E061C), 0x017F)
+        self.assertEqual(c.r8(0x7E009A), 0xB3)
 
 
 if __name__ == "__main__":
