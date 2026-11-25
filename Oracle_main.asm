@@ -156,6 +156,7 @@ namespace Oracle
 
   if !DISABLE_ITEMS == 0
     %log_section("Items", !LOG_ITEMS)
+    incsrc "Items/rocs_cape.asm"
     incsrc "Items/all_items.asm"
     incsrc "Items/col21_items.asm"
     incsrc "Core/Generated/extended_receipts.asm"

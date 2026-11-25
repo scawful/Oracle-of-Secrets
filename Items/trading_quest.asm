@@ -437,9 +437,9 @@ TradingQuest_NmiMenuChr_Long:
   LDA.l $7E0116
   CMP.b #$22 : BEQ .jchr_active
   CMP.b #$23 : BEQ .jchr_active
-  RTL
+  BRL .done
 .jchr_active
-  LDA.l JournalIconChrCache : BEQ + : RTL : +
+  LDA.l JournalIconChrCache : BEQ + : BRL .done : +
   LDA.b #$01 : STA.l JournalIconChrCache
   REP #$10
   PHY
@@ -475,6 +475,9 @@ TradingQuest_NmiMenuChr_Long:
   PLY
   SEP #$30
 .done
+if defined("ROCS_CAPE_DEFINED")
+  JSL RocsCape_HudIconNmiUpload|$800000
+endif
   RTL
 }
 

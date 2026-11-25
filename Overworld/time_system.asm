@@ -294,6 +294,9 @@ endif
 if defined("FORM_HUD_ICONS_DEFINED")
     JSL FormHud_NmiUpload_Long|$800000
 endif
+if !DISABLE_ITEMS == 0 && !DISABLE_MENU == 0
+    JSL RocsCape_HudIconNmiUpload|$800000
+endif
 if defined("ENABLE_HORSE_FORM")
 if !ENABLE_HORSE_FORM == 1
     LDA.l Horse_HudState : BNE +

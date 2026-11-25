@@ -422,7 +422,9 @@ BunnySprint_Speed           = $7ECF84 ; Nonzero during Bunny X Long-Leap air boo
 MinishScurry_Timer          = $7ECF85 ; Minish B Scurry-Roll active frames (14 -> 0)
 MinishScurry_CD             = $7ECF86 ; Minish Scurry-Roll cooldown frames (20 -> 0)
 MinishScurry_Dir            = $7ECF87 ; LinkFaceDir ($2F) locked at Minish Scurry start
-; Reserved tail $7ECF88..$7ECF8F (8 B)
+ZoraSwipe_Timer             = $7ECF88 ; Zora B Fin Swipe melee active frames (10 -> 0)
+ZoraSwipe_CD                = $7ECF89 ; Zora B Fin Swipe cooldown frames (16 -> 0)
+; Reserved tail $7ECF8A..$7ECF8F (6 B)
 FormAbilities_WramEnd       = $7ECF90
 assert FormAbilities_WramEnd == $7ECF90 && FormAbilities_WramEnd <= $7ED000
 
@@ -757,6 +759,16 @@ FeatherFlip_Frame    = $7FF3F7 ; byte: active 16x16 flip frame index (0..14)
 FeatherFlip_Dir      = $7FF3F8 ; byte: latched takeoff facing ($00=U, $02=D, $04=L, $06=R)
 FeatherFlip_Active   = $7FF3F9 ; byte: 1=flip active & NMI/OAM armed, 0=native Link
 assert FeatherFlip_Active < $7FF400, "FeatherFlip WRAM block reached 2P PoC ($7FF400)"
+
+; Roc's Cape ($7EF34D == 2) volatile glide state ($7FF3FA-$7FF3FF, strictly < $7FF400).
+!ROCS_CAPE_WRAM_DEFINED = 1
+RocsCape_Timer       = $7FF3FA ; byte: remaining glide frames (0=inactive)
+RocsCape_Tick        = $7FF3FB ; byte: elapsed glide frames (1-based)
+RocsCape_State       = $7FF3FC ; byte: bit0=armed, bit1=gliding, bit2=released/used, bit3=dash/updraft, bit4=X-btn
+RocsCape_Dir         = $7FF3FD ; byte: latched takeoff facing ($00/$02/$04/$06)
+RocsCape_Frame       = $7FF3FE ; byte: 0..14 active cape glide frame
+RocsCape_UpdraftTmr  = $7FF3FF ; byte: cooldown frames before next updraft re-boost
+assert RocsCape_UpdraftTmr < $7FF400, "RocsCape WRAM block reached 2P PoC ($7FF400)"
 
 ; Current Song
 CurrentSong    = $030F

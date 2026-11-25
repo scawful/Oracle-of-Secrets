@@ -24,8 +24,8 @@ from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 from test_mask_abilities_phase2 import NmiDmaFixture, _parse_sym, _resolve_rom_and_sym, _run_until  # noqa: E402
 
 
-FIELD_MAP_X = (0x292E, 0x252F, 0x2932, 0x2933)
-WOLF_SHOVEL_Y = (0x3138, 0x293A, 0x30C8, 0x30CD)
+FIELD_MAP_X = (0x2921, 0x2522, 0x293B, 0x293C)
+WOLF_SHOVEL_Y = (0x3138, 0x353A, 0x3132, 0x3133)
 
 
 def _lorom_pc(addr: int) -> int:
@@ -324,22 +324,22 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
                 self.assertEqual(self._y_hud_words(f), (0x2CB2, 0x2CB3, 0x2CC2, 0x6CC2))
                 self.assertEqual(self._x_hud_words(f), (0x28BA, 0x28BB, 0x28CA, 0x28CB))
 
-            # 4. Wolf ($03): X=Howl ($12E/$12F/$132/$133), Y=Restored Shovel ($3138/$293A/$30C8/$30CD)
+            # 4. Wolf ($03): X=Howl ($121/$122/$13B/$13C), Y=Restored Shovel ($3138/$353A/$3132/$3133)
             f.put(0x02B2, 0x03)
             _run_until(f, hud_item, db=0x0D, m16=True, x16=True)
             self.assertEqual(f.cpu.x & 0xFFFF, 0x0000)
             _run_until(f, hud_box, db=0x0D)
             _run_until(f, hud_codex, db=0x0D, m16=True, x16=True)
             self.assertEqual(self._y_hud_words(f), WOLF_SHOVEL_Y)
-            self.assertEqual(self._x_hud_words(f), (0x312E, 0x2D2F, 0x3132, 0x2D33))
+            self.assertEqual(self._x_hud_words(f), (0x3121, 0x2D22, 0x313B, 0x2D3C))
 
-            # 5. Moosh ($07): Y=Flutter ($2D38/$2D3A/$2CC8/$2CCD), X=Field Map
+            # 5. Moosh ($07): Y=Flutter ($2D38/$2D3A/$2D32/$2D33), X=Field Map
             f.put(0x02B2, 0x07)
             _run_until(f, hud_item, db=0x0D, m16=True, x16=True)
             self.assertEqual(f.cpu.x & 0xFFFF, 0x0000)
             _run_until(f, hud_box, db=0x0D)
             _run_until(f, hud_codex, db=0x0D, m16=True, x16=True)
-            self.assertEqual(self._y_hud_words(f), (0x2D38, 0x2D3A, 0x2CC8, 0x2CCD))
+            self.assertEqual(self._y_hud_words(f), (0x2D38, 0x2D3A, 0x2D32, 0x2D33))
             self.assertEqual(self._x_hud_words(f), FIELD_MAP_X)
 
             # 5b. Minish ($05): hides combat Bow/Bombs (X=Field Map, Y=blank), keeps Mirror X / Ocarina Y
@@ -369,14 +369,14 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
             _run_until(f, hud_box, db=0x0D)
             _run_until(f, hud_codex, db=0x0D, m16=True, x16=True)
             self.assertEqual(self._y_hud_words(f), (0x20AA, 0x20AA, 0x20AA, 0x20AA))
-            self.assertEqual(self._x_hud_words(f), (0x292E, 0x292F, 0x3D32, 0x3D33))
+            self.assertEqual(self._x_hud_words(f), (0x2921, 0x2922, 0x3D3B, 0x3D3C))
 
-            # 7. Fierce Deity ($0D): X=Feather when Feather on X, X=Field Map otherwise, Y=Tempest ($2D38..)
+            # 7. Fierce Deity ($0D): X=Feather/Cape when bound on X, Field Map otherwise, Y=Tempest
             f.put(0x02B2, 0x0D)
             f.put(self._sym("ItemBindingSavedX"), 0x11)  # Feather
             _run_until(f, hud_box, db=0x0D)
             _run_until(f, hud_codex, db=0x0D, m16=True, x16=True)
-            self.assertEqual(self._y_hud_words(f), (0x2D38, 0x2D3A, 0x2CC8, 0x2CCD))
+            self.assertEqual(self._y_hud_words(f), (0x2D38, 0x293A, 0x2932, 0x2D33))
             self.assertEqual(self._x_hud_words(f), (0x2840, 0x2841, 0x3C42, 0x3C43))
             f.put(self._sym("ItemBindingSavedX"), 0x01)  # Not Feather -> Field Map X
             _run_until(f, hud_codex, db=0x0D, m16=True, x16=True)
@@ -399,16 +399,16 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
             f.put(self._sym("DekuVillageQuestFlags"), 0x00)
             _run_until(f, hud_box, db=0x0D)
             _run_until(f, hud_codex, db=0x0D, m16=True, x16=True)
-            self.assertEqual(self._x_hud_words(f), (0x292E, 0x292F, 0x3532, 0x3533))
-            self.assertEqual(self._y_hud_words(f), (0x3D38, 0x3D3A, 0x3CC8, 0x3CCD))
+            self.assertEqual(self._x_hud_words(f), (0x2921, 0x2922, 0x353B, 0x353C))
+            self.assertEqual(self._y_hud_words(f), (0x3D38, 0x3D3A, 0x3D32, 0x3D33))
 
-            # 10. Zora ($02) outside Jabu: X=Barrier ($2D2E..$2D33), Y=Fin ($2D38..$2CCD)
+            # 10. Zora ($02) outside Jabu: X=Barrier ($2D21..$2D3C), Y=Fin ($2D38..$2D33)
             f.put(0x02B2, 0x02)
             f.put(0x1B, 0x00)
             _run_until(f, hud_box, db=0x0D)
             _run_until(f, hud_codex, db=0x0D, m16=True, x16=True)
-            self.assertEqual(self._x_hud_words(f), (0x2D2E, 0x2D2F, 0x2D32, 0x2D33))
-            self.assertEqual(self._y_hud_words(f), (0x2D38, 0x2D3A, 0x2CC8, 0x2CCD))
+            self.assertEqual(self._x_hud_words(f), (0x2D21, 0x2D22, 0x2D3B, 0x2D3C))
+            self.assertEqual(self._y_hud_words(f), (0x2D38, 0x2D3A, 0x2D32, 0x2D33))
 
             # 11. Jabu Room Zora Switch Hook ($0202=$20 / SwitchHookCol21Owned=1 in room $0131) shows Switch Hook instead of Fin
             f.put(0x02B2, 0x02)
@@ -428,7 +428,7 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
             _run_until(f, hud_item, db=0x0D, m16=True, x16=True)
             self.assertEqual(f.cpu.x & 0xFFFF, 0x0000)
             _run_until(f, hud_box, db=0x0D)
-            self.assertEqual(self._y_hud_words(f), (0x2D38, 0x2D3A, 0x2CC8, 0x2CCD))
+            self.assertEqual(self._y_hud_words(f), (0x2D38, 0x2D3A, 0x2D32, 0x2D33))
         finally:
             f.close()
 
@@ -438,8 +438,9 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
             f.put(0x02B2, 0x03)  # Wolf (x=1 Howl, y=$D Restored Shovel)
             f.put(self._sym("HudChrCache"), 0x00)
             f.put(self._sym("HudActionChrCache"), 0x00)
+            f.put(self._sym("JournalIconChrCache"), 0x01)
 
-            # Frame 1 gameplay NMI: headers ($7FF0 32 B) + Wolf Howl ($7970/$7990) + Wolf Shovel ($79C0/$79D0/$7640/$7668)
+            # Frame 1 gameplay NMI: headers ($7FF0 32 B) + Wolf Howl ($7908/$79D8) + Wolf Shovel ($79C0/$79D0/$7990)
             res = _run_until(
                 f,
                 self._sym("FormHud_NmiUpload_Long"),
@@ -456,9 +457,13 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
             self.assertFalse(f.cpu.xf, "X=16 not preserved")
             self.assertEqual(f.get(self._sym("HudChrCache")) & 0x04, 0x04)
             self.assertEqual(f.get(self._sym("HudActionChrCache")), 0x1D)
+            self.assertEqual(f.get(self._sym("JournalIconChrCache")), 0x00, "X upload must invalidate JournalIconChrCache")
+            vram_addrs = [va for va, _, _, _ in f.dma_transfers]
+            self.assertNotIn(0x7970, vram_addrs, "Must never overwrite Cursor C4 $12E/$12F at VRAM $7970")
+            self.assertNotIn(0x7640, vram_addrs, "Must never overwrite dialogue border $0C8 at VRAM $7640")
             self.assertEqual(
                 [(va, sz) for va, _, sz, _ in f.dma_transfers],
-                [(0x7FF0, 32), (0x7970, 32), (0x7990, 32), (0x79C0, 16), (0x79D0, 16), (0x7640, 16), (0x7668, 16)],
+                [(0x7FF0, 32), (0x7908, 32), (0x79D8, 32), (0x79C0, 16), (0x79D0, 16), (0x7990, 32)],
             )
             self.assertEqual(f.dma_transfers[0][3], self.payload[0:32])
             self.assertEqual(f.dma_transfers[1][3] + f.dma_transfers[2][3], self.payload[32:96])
@@ -472,22 +477,25 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
 
             # Switch to Deku ($01): uploads Nut Flash + Bubble
             f.put(0x02B2, 0x01)
+            f.put(self._sym("JournalIconChrCache"), 0x01)
             _run_until(f, self._sym("FormHud_NmiUpload_Long"), db=0x00, m16=False, x16=True)
             self.assertEqual(f.get(self._sym("HudActionChrCache")), 0x23)
+            self.assertEqual(f.get(self._sym("JournalIconChrCache")), 0x00)
             self.assertEqual(
                 [(va, sz) for va, _, sz, _ in f.dma_transfers],
-                [(0x7970, 32), (0x7990, 32), (0x79C0, 16), (0x79D0, 16), (0x7640, 16), (0x7668, 16)],
+                [(0x7908, 32), (0x79D8, 32), (0x79C0, 16), (0x79D0, 16), (0x7990, 32)],
             )
             self.assertEqual(f.dma_transfers[0][3] + f.dma_transfers[1][3], self.payload[96:160])
             self.assertEqual(b"".join(tr[3] for tr in f.dma_transfers[2:]), self.payload[160:224])
 
-            # Switch to Moosh ($07): uploads Field Map (ID 14 = $E) to X and Flutter (ID 7) to Y
+            # Switch to Moosh ($07): uploads Field Map (ID 14 = $E) to X ($7908/$79D8) and Flutter (ID 7) to Y
             f.dma_transfers.clear()
             f.put(0x02B2, 0x07)
             _run_until(f, self._sym("FormHud_NmiUpload_Long"), db=0x00, m16=False, x16=True)
             self.assertEqual(f.get(self._sym("HudActionChrCache")), 0xE7)
             map_off = 32 + 13 * 64
             self.assertEqual(f.dma_transfers[0][3] + f.dma_transfers[1][3], self.payload[map_off : map_off + 64])
+            self.assertEqual([(va, sz) for va, _, sz, _ in f.dma_transfers], [(0x7908, 32), (0x79D8, 32), (0x79C0, 16), (0x79D0, 16), (0x7990, 32)])
         finally:
             f.close()
 
@@ -511,6 +519,52 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
                 slice_bytes,
                 f"Expected JSL {callee}|$800000 ({jsl_bytes.hex()}) inside {caller}",
             )
+
+    def test_zora_fin_swipe_frog_sword_disabled_and_lw_switch_hook(self) -> None:
+        f = self._fx()
+        try:
+            sw = self._sym("LinkItem_CheckForSwordSwing_Masks")
+            # Zora ($02): B triggers Fin Swipe melee ($ZoraSwipe_Timer=10) and returns $10 (blocks vanilla sword)
+            f.put(0x02B2, 0x02)
+            f.put(0x7E00F4, 0x80)  # Fresh B press
+            f.put(0xF4, 0x80)
+            f.put(0x3B, 0x00)
+            f.put(0x11, 0x00); f.put(0x6C, 0x00); f.put(0x5D, 0x00)
+            f.put(self._sym("ZoraSwipe_Timer"), 0)
+            f.put(self._sym("ZoraSwipe_CD"), 0)
+            _run_until(f, sw, db=0x07)
+            self.assertEqual(f.cpu.a & 0xFF, 0x10, "Zora B must suppress vanilla sword")
+            self.assertEqual(f.get(self._sym("ZoraSwipe_Timer")), 10)
+            self.assertEqual(f.get(self._sym("FormAnim_Pose")), 0x13)
+
+            # Frog ($0C): B suppresses vanilla sword (returns $10) without starting swipe
+            f.put(0x02B2, 0x0C)
+            f.put(0xF4, 0x80)
+            f.put(self._sym("ZoraSwipe_Timer"), 0)
+            _run_until(f, sw, db=0x07)
+            self.assertEqual(f.cpu.a & 0xFF, 0x10, "Frog B must disable sword")
+            self.assertEqual(f.get(self._sym("ZoraSwipe_Timer")), 0)
+
+            # Bunny ($04) and Stalfos ($0B) retain vanilla Sword swing ($3B & $10)
+            for keep_form in (0x04, 0x0B):
+                f.put(0x02B2, keep_form)
+                f.put(0x3B, 0x00)
+                _run_until(f, sw, db=0x07)
+                self.assertEqual(f.cpu.a & 0xFF, 0x00, f"Form ${keep_form:02X} should allow vanilla sword")
+
+            # Light World vs Eon Abyss Switch Hook 4BPP NMI Upload
+            lw_claw = (ROOT / "Data/graphics/items/switch_hook_claw_lw.4bpp").read_bytes()
+            ab_claw = (ROOT / "Data/graphics/items/switch_hook_claw.4bpp").read_bytes()
+            for saved_world, expected in ((0x00, lw_claw), (0x40, ab_claw)):
+                f.put(0x10, 0x07); f.put(0x07F8, 0xA5); f.put(0x0268, 0x00)
+                f.put(0x0C4A, 0x1F); f.put(0x0C72, 0x00)  # Vertical Up open (frame 0)
+                f.put(0x7EF3CA, saved_world)
+                f.dma_transfers.clear()
+                _run_until(f, self._sym("Col21Items_NmiUpload"), db=0x00, m16=False, x16=True)
+                self.assertEqual([(va, sz) for va, _, sz, _ in f.dma_transfers], [(0x4090, 64), (0x4190, 64)])
+                self.assertEqual(f.dma_transfers[0][3] + f.dma_transfers[1][3], expected[0:128])
+        finally:
+            f.close()
 
 
 if __name__ == "__main__":

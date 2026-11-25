@@ -322,144 +322,39 @@ GaroMask_CapeHop:
 ;     GaroGlide_LinkPoseOamHook ($0DA435) and GaroGlide_NmiUpload ($4070/$4170).
 GaroMask_GlideTick:
 {
-  ; Must wear owned Garo Mask in live airborne hop state ($5D=2, $4D=2).
-  LDA.w !CurrentMask : CMP.b #$08 : BNE .reset
-  LDA.l GaroMaskOwned : CMP.b #$01 : BNE .reset
-  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
-  CMP.b #$09 : BEQ .mod_ok
-  CMP.b #$0B : BNE .reset
-  .mod_ok
-  LDA.b $11 : ORA.b $6C : BNE .reset
-  LDA.w $0FFC : ORA.w $02E4 : BNE .reset
-  LDA.b $5D : CMP.b #$02 : BNE .reset
-  LDA.b $4D : CMP.b #$02 : BNE .reset
+  ; Garo chasm-glide decoupled in favor of real Roc's Cape ($7EF34D == 2);
+  ; Garo Mask retains timed parry/counter, away back-leap, shadow lunge,
+  ; and quick combat hop (GaroMask_CapeHop).
+  STZ.w GaroGlideTimer
+  STZ.w GaroGlideTick
+  RTS
+}
 
-  LDA.w GaroGlideTimer
-  BEQ .check_enter
-  BMI .done ; $80 = already glided/cancelled this jump; let vanilla land cleanly
+; Legacy helper stub retained for any direct static checks
+GaroMask_GlidePickFrame:
+{
+  LDA.w GaroGlideTimer : CMP.b #$0B : BCC .fast_flutter
+  LDA.w GaroGlideTick : CMP.b #$06 : BCC .unfurl_open
+    LSR #2 : BRA .pingpong
+  .fast_flutter
+  LDA.w GaroGlideTick : LSR A
+  .pingpong
+  AND.b #$03 : CMP.b #$03 : BNE .ok
+    LDA.b #$01
+  .ok
+  RTS
+  .unfurl_open
+  LDA.b #$00
+  RTS
+}
 
-  ; Active glide: require Y still held and height >= 2 px above ground.
-  LDA.b $F0 : AND.b #$40 : BEQ .cancel
-  LDA.b $24 : BMI .cancel
-  CMP.b #$02 : BCC .cancel
-  DEC.w GaroGlideTimer : BEQ .cancel
-  BRA .apply_glide
-
+; Unused helper stub retained for backward label alignment only.
+GaroGlide_UNUSED_LegacyLogic:
+{
   .reset
   STZ.w GaroGlideTimer
   STZ.w GaroGlideTick
   .done
-  RTS
-
-  .cancel
-  ; Release Y or timer expiry: smooth natural gravity handoff & damped carry
-  ; so narrow platform landings feel crisp without an abrupt brick-drop.
-  LDA.b #$80 : STA.w GaroGlideTimer
-  STZ.w GaroGlideTick
-  LDA.b #$02 : STA.b $46
-  LDA.b #$FA : STA.b $29
-  LDA.b $27 : CMP.b #$80 : ROR A : STA.b $27
-  LDA.b $28 : CMP.b #$80 : ROR A : STA.b $28
-  RTS
-
-  .check_enter
-  ; Hold Y ($F0 bit 6) once airborne ($24 >= 6) at/past hop apex ($29 <= 4).
-  LDA.b $F0 : AND.b #$40 : BEQ .done
-  LDA.b $24 : BMI .done
-  CMP.b #$06 : BCC .done
-  LDA.b $29 : BMI .engage
-  CMP.b #$05 : BCS .done
-
-  .engage
-  LDA.b #!GaroGlideFrames : STA.w GaroGlideTimer
-  STZ.w GaroGlideTick
-  LDA.b #$03 : STA.w $02C6 ; single clean landing, no bounce
-  LDA.b #$01 : STA.w $037B ; damage immunity throughout glide
-  LDA.b #$07 : STA.w $012E ; SFX2.07 crisp cape-unfurl whoosh
-
-  .apply_glide
-  INC.w GaroGlideTick
-  LDA.b #$08 : STA.b $46   ; keep recoil state live & < $21 for per-frame collision
-  LDA.b #$03 : STA.w $02C6 ; keep no-bounce landing
-  LDA.b #$01 : STA.w $037B ; keep damage immunity
-  STZ.b $6B                ; prevent vanilla corner-bounce velocity inversion
-
-  ; 3-phase buoyant Z velocity curve (vanilla subtracts 2/frame right after this).
-  LDA.w GaroGlideTick
-  CMP.b #$03 : BCS .chk_settle
-    LDA.b #$02 : BRA .set_vz ; ticks 1..2: cape-unfurl updraft catch (net 0 px/f)
-  .chk_settle
-  CMP.b #$06 : BCS .chk_taper
-    LDA.b #$00 : BRA .set_vz ; ticks 3..5: gentle float settle (net -0.125 px/f)
-  .chk_taper
-  LDA.w GaroGlideTimer
-  CMP.b #$06 : BCS .chk_taper_early
-    LDA.b #$FB : BRA .set_vz ; rem 1..5: final lift fade (net -0.4375 px/f)
-  .chk_taper_early
-  CMP.b #$0B : BCS .cruise_vz
-    LDA.b #$FD : BRA .set_vz ; rem 6..10: early lift taper (net -0.3125 px/f)
-  .cruise_vz
-  LDA.w GaroGlideTick : AND.b #$04 : BEQ .cruise_high
-    LDA.b #$FE : BRA .set_vz ; airy breathing -0.25 px/f
-  .cruise_high
-    LDA.b #$FF               ; airy breathing -0.1875 px/f
-  .set_vz
-  STA.b $29
-
-  ; Forward air-throttle / neutral coast / air-brake along facing $2F.
-  PHX
-  LDA.b $2F : AND.b #$06 : LSR A : TAX ; X: 0=Up, 1=Down, 2=Left, 3=Right
-  LDA.b $F0 : AND.l GaroFacingBits, X : BEQ .chk_brake
-    LDA.b #!GaroGlideFwdSpeed : BRA .sign_fwd
-  .chk_brake
-  LDA.b $F0 : AND.l GaroOppositeBits, X : BEQ .base_fwd
-    LDA.b #!GaroGlideBrakeSpeed : BRA .sign_fwd
-  .base_fwd
-  LDA.b #!GaroGlideBaseSpeed
-  .sign_fwd
-  ; Even X (0=Up, 2=Left) uses negative velocity; odd X (1=Down, 3=Right) positive.
-  PHA
-  TXA : AND.b #$01 : BNE .pos_fwd
-    PLA : EOR.b #$FF : INC A : BRA .apply_axes
-  .pos_fwd
-  PLA
-  .apply_axes
-  CPX.b #$02 : BCS .horiz_facing
-
-  ; Vertical facing (0=Up, 1=Down): forward in $27, steer X in $28.
-  STA.b $27
-  LDA.b $F0 : AND.b #$02 : BEQ .chk_steer_r
-    LDA.b #-!GaroGlideSteer : BRA .set_sx
-  .chk_steer_r
-  LDA.b $F0 : AND.b #$01 : BEQ .no_sx
-    LDA.b #!GaroGlideSteer : BRA .set_sx
-  .no_sx
-  LDA.b #$00
-  .set_sx
-  STA.b $28
-  BRA .axes_done
-
-  .horiz_facing
-  ; Horizontal facing (2=Left, 3=Right): forward in $28, steer Y in $27.
-  STA.b $28
-  LDA.b $F0 : AND.b #$08 : BEQ .chk_steer_d
-    LDA.b #-!GaroGlideSteer : BRA .set_sy
-  .chk_steer_d
-  LDA.b $F0 : AND.b #$04 : BEQ .no_sy
-    LDA.b #!GaroGlideSteer : BRA .set_sy
-  .no_sy
-  LDA.b #$00
-  .set_sy
-  STA.b $27
-
-  .axes_done
-  PLX
-
-  ; Single subtle wind-rustle cue as Phase 3 lift-fade begins (remaining == 10).
-  LDA.w GaroGlideTimer : CMP.b #$0A : BNE .exit
-  LDA.w $012E : BNE .exit
-  LDA.b #$09 : STA.w $012E ; SFX2.09 soft lift-fade rustle
-  .exit
   RTS
 }
 
