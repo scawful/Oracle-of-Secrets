@@ -38,6 +38,7 @@ if str(GEN_DIR) not in sys.path:
     sys.path.insert(0, str(GEN_DIR))
 
 import gen_wall_profiles as gwp  # noqa: E402
+import lz2  # noqa: E402
 import sheet_codec  # noqa: E402
 
 YAZE_SHEET_WIDTH = 128
@@ -60,6 +61,27 @@ OOSG_WORLD_COUNT = 4
 DUNGEON_WORLD_ID = 3
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 FLAG_RE = re.compile(r"^ENABLE_[A-Z0-9_]+$")
+
+# Core shared Light/Dark/Common overworld BG sheets ($00..$DE) that must never
+# be silently overwritten or repointed in base ROMs or graphics specs. Area-specific
+# or seasonal variants belong on isolated per-world OOSG slots ($DF-$FE) or existing
+# area-only sheets without clobbering common grass/water/terrain tiles.
+PROTECTED_GLOBAL_SHEETS: dict[int, tuple[str, str]] = {
+    0x3A: ("83bf42e23c6093d44097c175674d0d68cc033b0f9079f9de772f1e3931e760dd", "Light World Main BG1 (trees/cliffs/houses)"),
+    0x3B: ("59eb6ac6394bfc064630ca6239a9b94dd216c955e5150103deda6bf8aebf4f30", "Light World Main BG2 (shared paths/water/borders)"),
+    0x3C: ("ea9737d092606c0410de5eeca51c7f6ede58ed2999a8576ef10a4009f039b5a6", "Light World Main BG3 (shared ground/props)"),
+    0x3D: ("e19b9bbf241ed3af892e39e912c55deab53b241dcb67aa76a645be0a7b8f9758", "Light World Common Slot 3 (bridge/wood/caves)"),
+    0x3E: ("95ab46a61e61b99c243f10ba8bfdc6c07f5ddf5f37ba31309c91b422b5831d9f", "Light World Common Slot 6 (tall grass/bush/rock)"),
+    0x3F: ("e994afbe3a447e47134b62877a0c6ff2579b2a12d5984930241eec8012b2ef31", "Light World Common Slot 6 Alt"),
+    0x4D: ("48c3ed8712bd0fa6bfdf8684423a8d3c2b6194569a98f180261d7ed61424f46b", "Kalyxo/Ranch shared Slot 5 (fences/signs)"),
+    0x53: ("034330230e3125385c3196c3fc751394bb728a44b0f2b8164d9813884028636f", "Ranch/Kalyxo shared Slot 4 (barrels/roofs)"),
+    0x5A: ("6c332b0c5b2305591efedce899a6e19300069a51db3a4d2b81fef62bad2289ef", "Common Overworld Animated Water Frame 1 (Slot 7)"),
+    0x5B: ("25aebf79fcba4d6db5387327213bde111d1b1fd30c57e15ecc5fee5017259629", "Common Overworld Animated Water Frame 2 (Slot 7)"),
+    0x96: ("357b603eb806db036d63b44c21301134dae4ee20f62aca19481bb78c2bfda2a5", "Dark World/Special Common Slot 6 (DW bush/rock)"),
+}
+
+PC_VAN_SHEET_PTRS = (0x004F80, 0x00505F, 0x00513E)
+PC_B23_SHEET_PTRS = (0x11FD00, 0x11FE00, 0x11FF00)
 
 
 def _add_violation(
@@ -1295,10 +1317,26 @@ def check_oosg_specs(
                     )
                 else:
                     declared_sheets.add(gid)
+                    if gid in PROTECTED_GLOBAL_SHEETS and not s.get("allow_shared_global"):
+                        _, role = PROTECTED_GLOBAL_SHEETS[gid]
+                        _add_violation(
+                            violations,
+                            "protected_global_sheet",
+                            f"sheet_{gid:02X}",
+                            f"dungeon_bg_sheets.json claims protected shared global sheet ${gid:02X} ({role}) without allow_shared_global=true",
+                        )
             seen_tiles: set[tuple[int, int]] = set()
             for p in dbg.get("patches") or []:
                 pname = str(p.get("name") or "?")
                 sid = gwp.hx(p.get("sheet"))
+                if sid is not None and sid in PROTECTED_GLOBAL_SHEETS and not p.get("allow_shared_global"):
+                    _, role = PROTECTED_GLOBAL_SHEETS[sid]
+                    _add_violation(
+                        violations,
+                        "protected_global_sheet",
+                        pname,
+                        f"patch {pname} targets protected shared global sheet ${sid:02X} ({role}); isolate to OOSG $DF-$FE instead",
+                    )
                 if sid not in declared_sheets:
                     _add_violation(
                         violations,
@@ -1339,13 +1377,78 @@ def check_oosg_specs(
     return {f"world_{w}_sheets": len(sids) for w, sids in sorted(world_sheets.items())}
 
 
-def validate_repo(root: Path) -> dict[str, Any]:
+def _read_global_sheet_snes(rom: bytes, ptrs: tuple[int, int, int], sid: int) -> int:
+    return (rom[ptrs[0] + sid] << 16) | (rom[ptrs[1] + sid] << 8) | rom[ptrs[2] + sid]
+
+
+def check_rom_protected_global_sheets(
+    rom_path: Path,
+    violations: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Verify core shared global BG sheets ($00..$DE) are uncorrupted in base ROM."""
+    if not rom_path.is_file():
+        _add_violation(
+            violations,
+            "protected_global_sheet",
+            rom_path.name,
+            f"ROM not found for global-sheet verification: {rom_path}",
+        )
+        return {"checked_sheets": 0}
+
+    rom = rom_path.read_bytes()
+    has_b23 = len(rom) >= 0x120000 and any(rom[0x11FD00 + i] for i in range(0xDF))
+    checked = 0
+    for sid, (expected_sha, role) in sorted(PROTECTED_GLOBAL_SHEETS.items()):
+        tables: list[tuple[str, tuple[int, int, int]]] = [("VAN", PC_VAN_SHEET_PTRS)]
+        if has_b23:
+            tables.append(("B23", PC_B23_SHEET_PTRS))
+        for tbl_name, ptrs in tables:
+            snes = _read_global_sheet_snes(rom, ptrs, sid)
+            pc = ((snes >> 16) & 0x7F) * 0x8000 + ((snes & 0xFFFF) - 0x8000)
+            if (snes & 0xFFFF) < 0x8000 or pc < 0 or pc >= len(rom):
+                _add_violation(
+                    violations,
+                    "protected_global_sheet",
+                    f"sheet_{sid:02X}",
+                    f"{tbl_name} pointer for protected shared global sheet ${sid:02X} ({role}) is invalid: ${snes:06X}",
+                )
+                continue
+            try:
+                raw, _ = lz2.decompress(rom[pc:], max_output=0x600)
+            except Exception as exc:  # noqa: BLE001
+                _add_violation(
+                    violations,
+                    "protected_global_sheet",
+                    f"sheet_{sid:02X}",
+                    f"{tbl_name} protected shared global sheet ${sid:02X} ({role}) at ${snes:06X} failed LZ2 decode: {exc}",
+                )
+                continue
+            actual_sha = hashlib.sha256(raw[:0x600]).hexdigest()
+            if len(raw) < 0x600 or actual_sha != expected_sha:
+                _add_violation(
+                    violations,
+                    "protected_global_sheet",
+                    f"sheet_{sid:02X}",
+                    f"{tbl_name} protected shared global sheet ${sid:02X} ({role}) modified/clobbered at ${snes:06X} "
+                    f"(sha256={actual_sha[:12]} != expected {expected_sha[:12]}); "
+                    "keep common water/grass/terrain sheets intact and isolate new art to OOSG $DF-$FE",
+                )
+        checked += 1
+    return {"checked_sheets": checked}
+
+
+def validate_repo(root: Path, *, rom_path: Path | None = None) -> dict[str, Any]:
     root = root.resolve()
     violations: list[dict[str, Any]] = []
 
     manifest_summary = check_manifest_and_mc_kits(root, violations)
     kit_summary, kit_oosg_claims = check_kits_and_wall_profiles(root, violations)
     oosg_summary = check_oosg_specs(root, kit_oosg_claims, violations)
+    rom_summary = (
+        check_rom_protected_global_sheets(rom_path.resolve(), violations)
+        if rom_path is not None
+        else {"checked_sheets": 0}
+    )
 
     return {
         "ok": len(violations) == 0,
@@ -1353,6 +1456,7 @@ def validate_repo(root: Path) -> dict[str, Any]:
         "summary": {
             **manifest_summary,
             **kit_summary,
+            **rom_summary,
             "oosg_world_claims": oosg_summary,
         },
         "violations": violations,
@@ -1362,10 +1466,11 @@ def validate_repo(root: Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="Repository root directory")
+    parser.add_argument("--rom", type=Path, default=None, help="Optional base/project ROM to verify protected shared global sheets ($00..$DE)")
     parser.add_argument("--json", action="store_true", help="Emit structured JSON report")
     args = parser.parse_args(argv)
 
-    report = validate_repo(args.root)
+    report = validate_repo(args.root, rom_path=args.rom)
     if args.json:
         print(json.dumps(report, indent=2))
     else:

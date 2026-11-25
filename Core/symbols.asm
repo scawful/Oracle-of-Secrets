@@ -477,6 +477,12 @@ MinishHop_FlipActive        = $7ECFC9 ; 1B: 1 while portal jump FeatherFlip/Form
 MinishHop_WramEnd           = $7ECFCA
 assert MinishHop_WramEnd <= $7ED000
 
+; Roc's Cape NMI mantle dirty-cache tag ($7ECFCA, strictly < $7ED000)
+!ROCS_CAPE_MANTLE_TAG_DEFINED = 1
+RocsCape_MantleUploadedTag  = $7ECFCA ; 1B: 0=invalid/dirty, $80|frame=uploaded to $4070
+RocsCape_MantleWramEnd      = $7ECFCB
+assert RocsCape_MantleWramEnd <= $7ED000
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1
@@ -1532,7 +1538,7 @@ SpriteSFX_QueueSFX3WithPan = $0DBB8A
 ; and $7F5800+ (ANC_7F5800 / Items/goldstar.asm).
 ; =========================================================
 !NMI_ARBITER_WRAM_DEFINED = 1
-!NMI_VBLANK_BUDGET        = 3072    ; $0C00 B total VBlank DMA budget per frame
+!NMI_VBLANK_BUDGET        = 2560    ; $0A00 B total VBlank DMA budget per frame
 
 !Slot1Owner_None          = $00
 !Slot1Owner_HylianGuard   = $01

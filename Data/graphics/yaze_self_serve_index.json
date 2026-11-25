@@ -1678,8 +1678,8 @@
     {
       "id": "editable.goron_villager_cast",
       "name": "goron_villager_cast",
-      "category": "yaze_editable.editable_4bpp",
-      "target_area": "oracle",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
       "paths": {
         "manifest": "Data/graphics/yaze_editable_manifest.json"
       },

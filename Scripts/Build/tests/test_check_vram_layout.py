@@ -343,6 +343,37 @@ class CheckVramLayoutTests(unittest.TestCase):
                 report["violations"],
             )
 
+    def test_protected_global_sheet_spec_guard_and_rom_check(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._build_fixture_repo(root)
+            (root / "Data/graphics/dungeon_bg_sheets.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "start": "0x5D8000",
+                        "capacity": 8192,
+                        "sheets": [{"global_sheet": "0x3E", "base_sha256": "0" * 64}],
+                        "patches": [
+                            {
+                                "name": "clobber_grass",
+                                "kind": "tile_8x8",
+                                "sheet": "0x3E",
+                                "tile": "0x0C",
+                                "rows": ["11111111"] * 8,
+                            }
+                        ],
+                    },
+                    indent=2,
+                )
+            )
+            report = cvl.validate_repo(root)
+            self.assertFalse(report["ok"])
+            self.assertTrue(
+                any(v["check"] == "protected_global_sheet" and "$3E" in v["message"] for v in report["violations"]),
+                report["violations"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

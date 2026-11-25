@@ -477,48 +477,46 @@ endif
   BRL .not_mounted_exit
 
   .restore_npc
-  LDA.w Horse_NpcUploadedFrame&$FFFF : CMP.b #$FF : BEQ .not_mounted_exit
+  LDA.w Horse_NpcUploadedFrame&$FFFF : CMP.b #$FF : BNE + : BRL .not_mounted_exit : +
     JSR Horse_RestoreNpcCells
     BRL .replay_skip_anim
 
   .npc_rows_budget
   ; Never stack 1KB NPC upload on the same NMI as Horse_RestoreItemCells.
   LDA.b $04 : BEQ + : BRL .replay_skip_anim : +
-  ; Native DMA0/1 are already mode1->VRAM. Two channels concatenate the
-  ; first-four and last-four 256-byte rows; a second burst emits their bottoms.
-  ; Hardware increments both source addresses and VRAM between bursts.
+if defined("NMI_ARBITER_DEFINED")
+  JSL Horse_NpcDmaStaged_Long|$800000
+  BRA .replay_skip_anim
+else
   LDA.b #HorseGraphics>>16 : STA.w $4304 : STA.w $4314
-if defined("HORSE_NPC_NS_TAILS")
-  LDA.w Horse_NpcFrame&$FFFF
-  CMP.b #12 : BEQ .npc_north
-  CMP.b #13 : BEQ .npc_south
+  if defined("HORSE_NPC_NS_TAILS")
+    LDA.w Horse_NpcFrame&$FFFF
+    CMP.b #12 : BEQ .npc_north
+    CMP.b #13 : BEQ .npc_south
+      LDX.w #HorseGraphics+!Horse_NpcHeadOffset : STX.w $4302
+      LDX.w #HorseNpcTail : STX.w $4312
+      BRA .npc_dma
+    .npc_north
+      LDX.w #HorseGraphics+$0A80 : STX.w $4302
+      LDX.w #HorseNpcNorthTail : STX.w $4312
+      BRA .npc_dma
+    .npc_south
+      LDX.w #HorseGraphics : STX.w $4302
+      LDX.w #HorseNpcSouthTail : STX.w $4312
+    .npc_dma
+  else
     LDX.w #HorseGraphics+!Horse_NpcHeadOffset : STX.w $4302
     LDX.w #HorseNpcTail : STX.w $4312
-    BRA .npc_dma
-  .npc_north
-    LDX.w #HorseGraphics+$0A80 : STX.w $4302
-    LDX.w #HorseNpcNorthTail : STX.w $4312
-    BRA .npc_dma
-  .npc_south
-    LDX.w #HorseGraphics : STX.w $4302
-    LDX.w #HorseNpcSouthTail : STX.w $4312
-  .npc_dma
-else
-  LDX.w #HorseGraphics+!Horse_NpcHeadOffset : STX.w $4302
-  LDX.w #HorseNpcTail : STX.w $4312
-endif
+  endif
   LDX.w #$0100 : STX.w $4305 : STX.w $4315
   LDY.w #$5000 : STY.w $2116
   LDA.b #3 : STA.w $420B
   STX.w $4305 : STX.w $4315
   STA.w $420B
-  ; Native prefix set DMA1 bank $7E; preserve it for subsequent native consumers.
   LDA.b #$7E : STA.w $4314
   LDA.w Horse_NpcFrame&$FFFF : STA.w Horse_NpcUploadedFrame&$FFFF
-if defined("NMI_ARBITER_DEFINED")
-  REP #$20 : LDA.w #1024 : JSL NmiArbiter_ForceSpend : SEP #$20
-endif
   BRA .replay_skip_anim
+endif
 
   .not_mounted_exit
   LDA.b $04 : BNE .replay_skip_anim
@@ -542,9 +540,13 @@ endif
   LDA.b #$7E : STA.w $4304
   LDX.w $0ADC : STX.w $4302
   BCS .replay_done
+if defined("NMI_ARBITER_DEFINED")
+  JSL Horse_AnimBgEmitStaged_Long|$800000
+else
   LDX.w $0134 : STX.w $2116
   LDX.w #$0400 : STX.w $4305
   LDA.b #1 : STA.w $420B
+endif
   .replay_done
   ; Preserve Nmi_CustomDmaUsed set by MidframeGuards_NmiDispatch ($008B25) this VBlank
   ; so NmiArbiter_RunSlot1 keeps yielding on contending custom DMA frames.

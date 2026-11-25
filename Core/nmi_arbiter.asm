@@ -225,7 +225,7 @@ NmiArbiter_TrySpendAnimBg:
   PHP : REP #$20 : PHA
   LDA.l Slot1_ArbiterActive : AND.w #$00FF : BEQ .grant
   LDA.l Nmi_CustomDmaUsed : AND.w #$00FF : BNE .yield
-  LDA.w #$0400
+  LDA.w #$0200
   JSL NmiArbiter_TrySpend|$800000 : BCS .yield
   .grant
   PLA : PLP
@@ -233,7 +233,9 @@ NmiArbiter_TrySpendAnimBg:
 
   .yield
   SEP #$20
-  LDA.b #$00 : STA.l Horse_AnimCacheValid
+  LDA.l Horse_AnimCacheValid : CMP.b #$5B : BEQ +
+    LDA.b #$00 : STA.l Horse_AnimCacheValid
+  +
   LDA.l VBlank_YieldMask : ORA.b #$01 : STA.l VBlank_YieldMask
   REP #$20
   LDA.l NmiArbiter_AnimYieldCnt : INC : STA.l NmiArbiter_AnimYieldCnt
@@ -730,6 +732,77 @@ SaveMenu_PostRenderText:
   LDA.b #$00 : STA.l $7E0710
   RTL
 }
+
+; Entry: M=8, X=16, DBR=$00, $4304=#$7E, $4302=$0ADC.
+; Emits animated-tile replay ($0ADC->$0134) across two 512 B VBlank stages.
+Horse_AnimBgEmitStaged_Long:
+{
+  LDA.l Horse_AnimCacheValid : CMP.b #$5B : BEQ .anim_half1
+    LDX.w $0134 : STX.w $2116
+    LDX.w #$0200 : STX.w $4305
+    LDA.b #1 : STA.w $420B
+    LDA.b $11 : BNE .done
+    LDA.b #$5B : STA.l Horse_AnimCacheValid
+  .done
+    RTL
+  .anim_half1
+    REP #$20
+    LDA.w $0ADC : CLC : ADC.w #$0200 : STA.w $4302
+    LDA.w $0134 : CLC : ADC.w #$0100 : STA.w $2116
+    SEP #$20
+    LDX.w #$0200 : STX.w $4305
+    LDA.b #1 : STA.w $420B
+    LDX.w $0ADC : STX.w $4302
+    LDA.b #$5A : STA.l Horse_AnimCacheValid
+    RTL
+}
+
+if defined("HORSE_NPC_NS_TAILS") && defined("Horse_NpcHeadOffset")
+; Entry: M=8, X=16, DBR=$00. Preserves M=8, X=16, DBR=$00.
+; Uploads parked Ranch NPC cells ($5000..$51FF) across two 512 B VBlank stages.
+Horse_NpcDmaStaged_Long:
+{
+  LDA.l Nmi_CustomDmaUsed : BEQ + : RTL : +
+  REP #$20 : LDA.w #512 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+  BCC + : RTL : +
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+  LDA.b #HorseGraphics>>16 : STA.w $4304 : STA.w $4314
+  LDA.l Horse_NpcFrame
+  CMP.b #12 : BEQ .npc_north
+  CMP.b #13 : BEQ .npc_south
+    LDX.w #HorseGraphics+!Horse_NpcHeadOffset
+    LDY.w #HorseNpcTail
+    BRA .npc_dma
+  .npc_north
+    LDX.w #HorseGraphics+$0A80
+    LDY.w #HorseNpcNorthTail
+    BRA .npc_dma
+  .npc_south
+    LDX.w #HorseGraphics
+    LDY.w #HorseNpcSouthTail
+  .npc_dma
+  LDA.l Horse_NpcFrame : ORA.b #$80
+  CMP.l Horse_NpcUploadedFrame : BEQ .npc_half1
+    STX.w $4302 : STY.w $4312
+    LDX.w #$0100 : STX.w $4305 : STX.w $4315
+    LDY.w #$5000 : STY.w $2116
+    LDA.b #3 : STA.w $420B
+    LDA.l Horse_NpcFrame : ORA.b #$80 : STA.l Horse_NpcUploadedFrame
+    BRA .npc_done
+  .npc_half1
+    REP #$20
+    TXA : CLC : ADC.w #$0100 : STA.w $4302
+    TYA : CLC : ADC.w #$0100 : STA.w $4312
+    SEP #$20
+    LDX.w #$0100 : STX.w $4305 : STX.w $4315
+    LDY.w #$5100 : STY.w $2116
+    LDA.b #3 : STA.w $420B
+    LDA.l Horse_NpcFrame : STA.l Horse_NpcUploadedFrame
+  .npc_done
+  LDA.b #$7E : STA.w $4314
+  RTL
+}
+endif
 
 !NMI_ARBITER_CODE_END_DEFINED = 1
 NmiArbiter_Bank68End:

@@ -1686,14 +1686,20 @@ Horse_AnimBgShouldSkip:
     RTL
 
   .steady
-  LDA.l Horse_AnimCacheValid : CMP.b #$5A : BNE .miss
+  LDA.l Horse_AnimCacheValid
+  CMP.b #$5A : BEQ .check_keys
+  CMP.b #$5B : BNE .miss
+  .check_keys
   REP #$20
   LDA.w $0ADC : CMP.l Horse_AnimCacheSrc  : BNE .miss_16
   LDA.w $0134 : CMP.l Horse_AnimCacheVram : BNE .miss_16
   LDA.w $0FC0 : CMP.l Horse_AnimCacheSet  : BNE .miss_16
   SEP #$20
   LDA.b $8A   : CMP.l Horse_AnimCacheArea : BNE .miss
-  LDA.b $10   : CMP.l Horse_AnimCacheMod  : BEQ .skip
+  LDA.b $10   : CMP.l Horse_AnimCacheMod  : BNE .miss
+  LDA.l Horse_AnimCacheValid : CMP.b #$5A : BEQ .skip
+  CLC
+  RTL
 
   .miss
   REP #$20
@@ -1704,7 +1710,11 @@ Horse_AnimBgShouldSkip:
   SEP #$20
   LDA.b $8A   : STA.l Horse_AnimCacheArea
   LDA.b $10   : STA.l Horse_AnimCacheMod
+if defined("NMI_ARBITER_DEFINED")
+  LDA.b #$00  : STA.l Horse_AnimCacheValid
+else
   LDA.b #$5A  : STA.l Horse_AnimCacheValid
+endif
   CLC
   RTL
 }

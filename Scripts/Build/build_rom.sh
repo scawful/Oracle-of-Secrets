@@ -363,10 +363,10 @@ echo "[*] Validating overlay Tile16 pins..."
 run_check overlay_tile16 "$(check_required overlay_tile16 1)" python3 "$repo_root/Scripts/Build/check_overlay_tile16.py" \
   --rom "$base_rom"
 
-# Validate ROM-free graphics manifest, 3BPP/4BPP indices, wall-kit slots, and OOSG layouts.
+# Validate ROM-free graphics manifest, 3BPP/4BPP indices, wall-kit slots, OOSG layouts, and protected shared global sheets.
 echo "[*] Validating VRAM and graphics layout..."
 run_check vram_layout "$(check_required vram_layout 1)" python3 "$repo_root/Scripts/Build/check_vram_layout.py" \
-  --root "$repo_root"
+  --root "$repo_root" --rom "$base_rom"
 
 current_stage="output_snapshot"
 snapshot_build_outputs

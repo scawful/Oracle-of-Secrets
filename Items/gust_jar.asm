@@ -2107,10 +2107,19 @@ endif
     .jar_dma
     LDX.w #$4070
     JSR .upload_16x16
+    if defined("ROCS_CAPE_MANTLE_TAG_DEFINED")
+      LDA.b #$00 : STA.l RocsCape_MantleUploadedTag
+    endif
 
   ; --- Slot 2: Minish Cap Wind FX -> VRAM $4090/$4190 (OAM $09/$0A/$19/$1A) ---
   ; Skipped if bit 2 is clear AND another $0109 item ($5D/$0301/$037A/$0308) is active.
   .slot2
+  if defined("NMI_ARBITER_DEFINED")
+    ; When a HUD/palette/scroll tick ($15/$16/$17) is also running this VBlank,
+    ; defer Slot 2 (128 B wind FX) by 1 frame so Gust Jar does not stack 256 B
+    ; on top of the 356 B HUD DMA and overshoot scanline 0 by 1 line.
+    LDA.b $15 : ORA.b $16 : ORA.b $17 : BNE .restore_dma
+  endif
   LDA.w !GustJarFlags : BIT.b #$04 : BNE .slot2_go
   LDA.b $5D : ORA.w $0301 : ORA.w $037A : ORA.w $0308 : BNE .restore_dma
   .slot2_go

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Canonical SNES 3bpp Slot-6 art packer for Lyra Sea Currents & Rough Water.
 
-Packs ONLY the common Slot-6 sea-current / rough-water tiles (0x0C..0x0F,
-0x1C..0x1F) into Sheet 0x3E and Sheet 0x96 strictly inside Bank $5C
-PC 0x2E6400..0x2E7000 (between Courage <= 0x2E6220 and Deku >= 0x2E7000),
-writes the 8 unpinned Tile16 definitions (0x7F4..0x7F7 Strong Currents,
-0x818..0x81B Rough Water N/S/W/E), and reseals OOSOW192 CRCs.
+Packs ONLY the isolated World-2 Slot-6 sea-current / rough-water sheets (0x0C..0x0F,
+0x1C..0x1F) into World-2 OOSG Sheet 0xF2 ($3E base) and Sheet 0xED ($96 base)
+strictly inside Bank $5C PC 0x2E6400..0x2E7000 (between Courage <= 0x2E6220
+and Deku >= 0x2E7000), updates OOSOW192 Slot 6 on Lyra current maps only, writes
+the 8 unpinned Tile16 definitions, and reseals OOSOW192 CRCs.
 
-Zero writes to Bank $23, $B5/$BD, Sheet 0xFA/0xFB, or water-edge sheets
-(0xF3/0xF4/0x47/0x5B).
+Never modifies global 0x3E/0x96 or any existing common water sheets/tiles.
 """
 from __future__ import annotations
 
@@ -276,25 +275,50 @@ def reseal_lyra_directory_crcs(rom: bytearray) -> None:
     lnl.read_native_directory(bytes(rom), experimental_page_tile16=(revision == 5))
 
 
-def apply_art_to_rom(rom: bytearray, base_rom: bytes | None = None) -> dict[str, object]:
-    """Patch Slot-6 Sheet 0x3E/0x96 and 8 Tile16 definitions into mutable ROM buffer."""
+PROTECTED_GLOBAL_SHEETS = frozenset({
+    0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x4D, 0x53, 0x5A, 0x5B, 0x96,
+})
+
+
+def apply_art_to_rom(
+    rom: bytearray,
+    base_rom: bytes | None = None,
+    *,
+    targets: tuple[tuple[int, int], ...] = (),
+) -> dict[str, object]:
+    """Patch explicit isolated World-2 Slot-6 OOSG sheets without touching global $3E/$96 or Sky sheets.
+
+    Callers must pass explicit conflict-free destination OOSG sheets (>= 0xDF) in `targets`;
+    refusing protected globals and Sky-occupied sheets prevents accidental cross-map clobbering.
+    """
+    if not targets:
+        raise ValueError(
+            "Refusing to patch Lyra currents without explicit collision-free destination OOSG sheet IDs "
+            "(global $3E/$96 and Sky $ED/$F2 are protected)."
+        )
     src_rom = bytes(base_rom) if base_rom is not None else bytes(rom)
 
     cursor_5c = BANK5C_PACK_START
     packed_5c: dict[int, tuple[int, int]] = {}
-    for sid in (0x3E, 0x96):
-        tiles = _decode_3bpp_sheet(src_rom, sid)
+    for dest_sid, base_sid in targets:
+        if dest_sid in PROTECTED_GLOBAL_SHEETS or dest_sid < 0xDF:
+            raise ValueError(
+                f"Refusing to overwrite protected/shared global sheet 0x{dest_sid:02X}"
+            )
+        tiles = _decode_3bpp_sheet(src_rom, base_sid)
         for cell_idx, px in SLOT6_CELLS.items():
             tiles[cell_idx] = list(px)
         comp = lz2.compress(encode_3bpp_sheet(tiles))
         if cursor_5c + len(comp) > BANK5C_PACK_END:
             raise RuntimeError(
-                f"Bank $5C overflow packing Sheet 0x{sid:02X}: {cursor_5c + len(comp):#x} > {BANK5C_PACK_END:#x}"
+                f"Bank $5C overflow packing Sheet 0x{dest_sid:02X}: {cursor_5c + len(comp):#x} > {BANK5C_PACK_END:#x}"
             )
         rom[cursor_5c : cursor_5c + len(comp)] = comp
-        _write_sheet_ptr(rom, sid, _pc_to_snes(cursor_5c))
-        packed_5c[sid] = (cursor_5c, len(comp))
+        _write_sheet_ptr(rom, dest_sid, _pc_to_snes(cursor_5c))
+        packed_5c[dest_sid] = (cursor_5c, len(comp))
         cursor_5c += len(comp)
+    if cursor_5c < BANK5C_PACK_END:
+        rom[cursor_5c:BANK5C_PACK_END] = b"\x00" * (BANK5C_PACK_END - cursor_5c)
 
     t16_defs = build_tile16_definitions()
     for tid, words in t16_defs.items():

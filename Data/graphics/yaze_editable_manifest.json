@@ -7172,6 +7172,7 @@
     },
     {
       "id": "goron_villager_cast",
+      "category": "npcs",
       "label": "Goron Villager Cast (Bank $64 Slot 1 SP-6: Elder, MM Kalyxo, Veteran/Darmani, Young Goron, Curled Boulder + Dust)",
       "compiled_4bpp": "Data/graphics/npcs/goron_villager_cast.4bpp",
       "compiled_extra": [],
@@ -10892,7 +10893,7 @@
             "offset": 4096,
             "hex": "0x1000",
             "palette": "citadel_slate_p5_low",
-            "label": "Sheet $F4 \u2014 OW Slot 6 LOW (Foundation)"
+            "label": "Sheet $F4 \u2014 Area $06 Glacia Foundation (6 custom tiles on $3E bush/rock base; Area $06 only)"
           }
         ]
       },

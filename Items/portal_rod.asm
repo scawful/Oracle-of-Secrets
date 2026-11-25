@@ -1193,7 +1193,32 @@ PortalRod_NmiUpload:
 
 .mod_ok
   PHX : PHY
-  LDA.b #$00 : PHA ; local byte 1, S = dma_ran flag
+  LDA.b #$00
+  PHA ; 3,S = has_open (0 or 1)
+  PHA ; 2,S = bolt_blk (0, $07, or $08)
+  PHA ; 1,S = dma_ran  (0 or 1)
+
+  ; Single-pass 16-slot scan: check SprType (#$03) first so idle slots skip in 5 insns.
+  LDX.w #$000F
+.spr_scan
+  LDA.w SprType, X : CMP.b #$03 : BNE .spr_next
+  LDA.w SprState, X : CMP.b #$09 : BNE .spr_next
+    LDA.w SprSubtype, X : CMP.b #$01 : BEQ .found_open
+                          CMP.b #$02 : BNE .chk_shot
+    .found_open
+      LDA.b #$01 : STA 3, S
+      BRA .spr_next
+    .chk_shot
+      LDA 2, S : BNE .spr_next
+      LDA.w SprAction, X : CMP.b #!PortalShotAction : BNE .spr_next
+        LDA.w SprMiscC, X : AND.b #$03 : CMP.b #$02 : BCC .bolt_v
+          LDA.b #$07 : BRA .save_bolt
+        .bolt_v
+          LDA.b #$08
+        .save_bolt
+          STA 2, S
+.spr_next
+  DEX : BPL .spr_scan
 
   ; --- Slot 1: Held 3-prong hilt -> $4070/$4170 (only while aiming, Gust Jar idle) ---
   LDA.l Portal_AimState : BEQ .slot2
@@ -1203,9 +1228,14 @@ PortalRod_NmiUpload:
     LDA.l PortalRod_DirToHiltBlock, X
     LDX.w #$4070
     JSR .dma_rod_block
+    if defined("ROCS_CAPE_MANTLE_TAG_DEFINED")
+      LDA.b #$00 : STA.l RocsCape_MantleUploadedTag
+    endif
 
 .slot2
   ; --- Slot 2: Bloom / Bolt / Reticle / Prong Flare -> $4090/$4190 ---
+  ; Skip Portal_IsSlot09Free completely on idle frames when nothing wants Slot 2.
+  LDA.l Portal_BloomTimer : ORA 2, S : ORA.l Portal_AimState : BEQ .slot3
   JSR Portal_IsSlot09Free : BCS + : BRL .slot3 : +
   LDA.l Portal_BloomTimer : BEQ .chk_bolt
     ; 12..9 -> stage 0, 8..5 -> stage 1, 4..1 -> stage 2 -> blocks 9..11
@@ -1217,22 +1247,12 @@ PortalRod_NmiUpload:
     BRA .slot3
 
 .chk_bolt
-  LDX.w #$000F
-.bolt_scan
-  LDA.w SprState, X : CMP.b #$09 : BNE .bolt_next
-  LDA.w SprType, X  : CMP.b #$03 : BNE .bolt_next
-  LDA.w SprAction, X : CMP.b #!PortalShotAction : BNE .bolt_next
-    LDA.w SprMiscC, X : AND.b #$03 : CMP.b #$02 : BCC .bolt_v
-      LDA.b #$07 : BRA .bolt_dma ; H-bolt
-    .bolt_v
-      LDA.b #$08               ; V-bolt
-    .bolt_dma
+  LDA 2, S : BEQ .chk_reticle
     LDX.w #$4090
     JSR .dma_rod_block
     BRA .slot3
-.bolt_next
-  DEX : BPL .bolt_scan
 
+.chk_reticle
   ; Hold Aim (>= 10f): reticle_valid (5) / reticle_invalid (6)
   LDA.l Portal_AimState : CMP.b #$01 : BNE .chk_flare
   LDA.l Portal_AimHoldFrames : CMP.b #10 : BCC .flare_dma
@@ -1256,14 +1276,7 @@ PortalRod_NmiUpload:
 
 .slot3
   ; --- Slot 3: Steady open portals (blocks 12..14) or vanilla $EE restore -> $4EE0/$4FE0 ---
-  LDX.w #$000F
-.open_scan
-  LDA.w SprState, X : CMP.b #$09 : BNE .open_next
-  LDA.w SprType, X  : CMP.b #$03 : BNE .open_next
-  LDA.w SprSubtype, X : CMP.b #$01 : BEQ .has_open
-                        CMP.b #$02 : BEQ .has_open
-.open_next
-  DEX : BPL .open_scan
+  LDA 3, S : BNE .has_open
 
   ; No live open portals: restore vanilla $EE once if cached tag != #$FF.
   LDA.l Portal_VramLastOpen : CMP.b #$FF : BEQ .finish
@@ -1300,7 +1313,8 @@ PortalRod_NmiUpload:
 
 .finish
   PLA ; pop dma_ran
-  BEQ .done
+  PLX ; pop bolt_blk + has_open (X=16)
+  CMP.b #$00 : BEQ .done
     LDA.b #$01
 if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
     STA.l Nmi_CustomDmaUsed
@@ -1346,8 +1360,13 @@ endif
   LDA.w #$0040 : STA.w $4305
   SEP #$20
   LDA.b #$01 : STA.w $420B
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20
+    LDA.w #128 : JSL NmiArbiter_ForceSpend|$800000
+    SEP #$20
+  endif
   ; Mark caller's stack local dma_ran = 1 (above RTS 2B return address -> 3, S)
-  STA 3, S
+  LDA.b #$01 : STA 3, S
   RTS
 }
 

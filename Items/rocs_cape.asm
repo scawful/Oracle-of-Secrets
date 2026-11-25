@@ -25,6 +25,10 @@
 !ROCS_CAPE_FRAME_COUNT = 15
 !ROCS_CAPE_BASE_FRAMES = 34
 !ROCS_CAPE_BOOST_FRAMES = 52
+if not(defined("ROCS_CAPE_MANTLE_TAG_DEFINED"))
+  !ROCS_CAPE_MANTLE_TAG_DEFINED = 1
+  RocsCape_MantleUploadedTag = $7ECFCA
+endif
 
 pushpc
 org $65B000 ; @manifest-org-bank=$65
@@ -81,6 +85,7 @@ RocsCape_Clear:
   STA.l RocsCape_Dir
   STA.l RocsCape_Frame
   STA.l RocsCape_UpdraftTmr
+  STA.l RocsCape_MantleUploadedTag
   PLA : PLP
   RTL
 }
@@ -738,7 +743,7 @@ endif
     LDA.b #$00
   +
   ORA 1, S
-  CMP.l !FlipRoll_UploadedTag : BEQ .cache_hit_pop
+  CMP.l !FlipRoll_UploadedTag : BNE + : JMP .cache_hit_pop : +
     STA.l !FlipRoll_UploadedTag
     AND.b #$0F
     XBA                                 ; B = frame index (A lo=0 => frame*256 in 16-bit)
@@ -769,11 +774,22 @@ endif
     SEP #$20
     LDX.w #$0080 : STX.w $4305
     LDA.b #$01 : STA.w $420B
+if defined("NMI_ARBITER_DEFINED")
+    REP #$20
+    LDA.w #$0100 : JSL NmiArbiter_ForceSpend|$800000
+    SEP #$20
+endif
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+    LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
     BRA .cache_hit
 
 .cache_hit_pop
   PLA
 .cache_hit
+if defined("NMI_ARBITER_DEFINED")
+  JSL NmiArbiter_CreditLinkSavings|$800000
+endif
   LDY.w #$4050 : STY.w $2116
   LDX.w #$0040
   JML $008A5C
@@ -783,30 +799,32 @@ endif
 ; RocsCape_MantleNmiUpload (JSL/RTL chained from GustJar_NmiUpload)
 ; Streams 128 B billowing crimson mantle (64B->$4070 + 64B->$4170 = CHR $07)
 ; for MC Link & Fierce Deity glides; skips GBC ($06/$3B) & inactive glides.
+; Dirty-cached via RocsCape_MantleUploadedTag ($80|wave_frame) so steady frames
+; avoid redundant VBlank DMA; clears tag when inactive or slot $4070 is reused.
 ; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
 ; Exit:  preserves A, X, Y, P, DBR; restores $4304=#$7E & $4302=$0ADC cleanly.
 ; ------------------------------------------------------------------------------
 RocsCape_MantleNmiUpload:
 {
   PHP : SEP #$20 : PHA
-  JSL RocsCape_IsActive : BCC .exit_fast
+  JSL RocsCape_IsActive : BCC .exit_invalidate
   JSR RocsCape_ClassifySheet_Near
   CMP.b #$40 : BEQ .sheet_ok
-  CMP.b #$50 : BNE .exit_fast
+  CMP.b #$50 : BNE .exit_invalidate
 .sheet_ok
-  LDA.b $11 : BNE .exit_fast
+  LDA.b $11 : BNE .exit_invalidate
   LDA.b $10
   CMP.b #$07 : BEQ .upload
   CMP.b #$09 : BEQ .upload
   CMP.b #$0B : BEQ .upload
+.exit_invalidate
+  LDA.l RocsCape_MantleUploadedTag : BEQ .exit_fast
+    LDA.b #$00 : STA.l RocsCape_MantleUploadedTag
 .exit_fast
   PLA : PLP
   RTL
 
 .upload
-  SEP #$20 : REP #$10
-  PHX : PHY
-
   JSR RocsCape_ComputeMantleWave_Near
   PHA
   LDA.l RocsCape_Dir : AND.b #$04 : BNE .side_frame
@@ -814,6 +832,18 @@ RocsCape_MantleNmiUpload:
 .side_frame
   PLA
 .have_frame
+  PHA
+  ORA.b #$80
+  CMP.l RocsCape_MantleUploadedTag : BNE .do_upload
+    PLA
+    PLA : PLP
+    RTL
+
+.do_upload
+  STA.l RocsCape_MantleUploadedTag
+  PLA
+  SEP #$20 : REP #$10
+  PHX : PHY
   REP #$20
   AND.w #$00FF : ASL #7
   CLC : ADC.w #RocsCape_MantleGfx : TAY
@@ -836,6 +866,15 @@ RocsCape_MantleNmiUpload:
   LDA.w #$0040 : STA.l $004305
   SEP #$20
   LDA.b #$01 : STA.l $00420B
+
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #128 : JSL NmiArbiter_ForceSpend|$800000
+  SEP #$20
+endif
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
 
   LDA.b #$7E : STA.l $004304
   REP #$20
