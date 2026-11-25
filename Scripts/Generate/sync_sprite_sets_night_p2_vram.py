@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Scripts" / "Proposals"))
 import stage_post_b1_night_vram_and_pits as st  # noqa: E402
 
-DEFAULT_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc")
+DEFAULT_ROM = ROOT / "Roms/oos168.sfc"
 OUT_JSON = ROOT / "Data/overworld/sprite_sets_night_p2_vram.json"
 OUT_ASM = ROOT / "Data/overworld/sprite_sets_night_p2_vram.asm"
 
@@ -45,9 +45,13 @@ def emit(rom: Path) -> tuple[dict, str]:
     maps_meta = []
     base_snap = bytearray(rom.read_bytes())
     for m in st.NIGHT_CONTENTION_MAPS:
+        ptr_pc = st.OW_SPR_PTRS_EXPANDED[2] + m * 2
+        ptr_table_snes = pc_to_snes(ptr_pc)
         ptr16, list_pc = st._decode_ow_sprite_list_pc(base_snap, m, 2)
         list_snes = pc_to_snes(list_pc)
         patched = st._read_ow_sprite_entries(base, list_pc)
+        term_pc = list_pc + len(patched) * 3
+        term_snes = pc_to_snes(term_pc)
         maps_meta.append(
             {
                 "map_id": f"0x{m:02X}",
@@ -61,6 +65,14 @@ def emit(rom: Path) -> tuple[dict, str]:
             }
         )
         asm_lines.append(f"; Map ${m:02X} p2 ($09:{ptr16:04X} / PC ${list_pc:06X})")
+        asm_lines.append(
+            f'assert read2(${ptr_table_snes:06X}) == ${ptr16:04X}, '
+            f'"Map ${m:02X} p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"'
+        )
+        asm_lines.append(
+            f'assert read1(${term_snes:06X}) == $FF, '
+            f'"Map ${m:02X} p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"'
+        )
         asm_lines.append(f"org ${list_snes:06X}")
         for _, y, x, sid in patched:
             asm_lines.append(f"  db ${y:02X}, ${x:02X}, ${sid:02X}")

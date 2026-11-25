@@ -1324,18 +1324,34 @@ class TestHylianGuard(unittest.TestCase):
             {f"0x{m:02X}" for m in st.NIGHT_CONTENTION_MAPS},
         )
 
-        # Asar org must be SNES LoROM ($09CFC0), never the unheadered PC ($04CFC0).
+        # Asar org must be SNES LoROM ($09CFC0), never the unheadered PC ($04CFC0),
+        # and each Bank $09 list org must be preceded by pointer + $FF terminator guards.
         org_addrs = [int(m.group(1), 16) for m in re.finditer(r"^org \$([0-9A-Fa-f]{6})\s*$", asm, re.M)]
         expected_orgs = [int(m["list_snes"], 16) for m in doc["maps"]] + [
             int(doc["map_2f_p0_spr_pal"]["snes"], 16)
         ]
         self.assertEqual(org_addrs, expected_orgs)
+        ptr_guards: list[tuple[int, int]] = []
+        term_guards: list[int] = []
         for m in doc["maps"]:
+            map_id = int(m["map_id"], 16)
+            ptr16 = int(m["ptr_snes"].split(":")[1], 16)
+            ptr_table_snes = sync.pc_to_snes(st.OW_SPR_PTRS_EXPANDED[2] + map_id * 2)
             list_pc = int(m["list_pc"], 16)
             list_snes = int(m["list_snes"], 16)
+            term_snes = sync.pc_to_snes(list_pc + len(m["entries"]) * 3)
             self.assertEqual(list_snes, sync.pc_to_snes(list_pc))
             self.assertNotEqual(list_snes, list_pc)
             self.assertEqual(list_snes >> 16, 0x09)
+            ptr_guard = f"assert read2(${ptr_table_snes:06X}) == ${ptr16:04X}"
+            term_guard = f"assert read1(${term_snes:06X}) == $FF"
+            org_line = f"org ${list_snes:06X}"
+            self.assertIn(ptr_guard, asm)
+            self.assertIn(term_guard, asm)
+            self.assertLess(asm.index(ptr_guard), asm.index(org_line))
+            self.assertLess(asm.index(term_guard), asm.index(org_line))
+            ptr_guards.append((ptr_table_snes, ptr16))
+            term_guards.append(term_snes)
 
         pal = doc["map_2f_p0_spr_pal"]
         self.assertEqual(pal["value"], "0x13")
@@ -1343,7 +1359,54 @@ class TestHylianGuard(unittest.TestCase):
         self.assertIn(f"org ${int(pal['snes'], 16):06X}", asm)
         self.assertIn("db $13", asm)
 
-        rom_path = Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc")
+        # Verify Asar enforces both Bank $09 pointer-table and $FF terminator preimage guards.
+        asar = shutil.which("asar")
+        if not asar:
+            raise AssertionError("asar binary required")
+        with tempfile.TemporaryDirectory(prefix="oos-night-p2-guards-") as tmp:
+            td = Path(tmp)
+            stub_asm = td / "apply.asm"
+            stub_rom = td / "test.sfc"
+            stub_asm.write_text(
+                'lorom\norg $008000\nincsrc "Data/overworld/sprite_sets_night_p2_vram.asm"\n',
+                encoding="utf-8",
+            )
+            seed = bytearray(0x400000)
+            for ptr_snes, ptr16 in ptr_guards:
+                pc = lorom_pc(ptr_snes)
+                seed[pc:pc + 2] = ptr16.to_bytes(2, "little")
+            for term_snes in term_guards:
+                seed[lorom_pc(term_snes)] = 0xFF
+
+            stub_rom.write_bytes(seed)
+            ok = subprocess.run(
+                [asar, "--no-title-check", "-I" + str(root), str(stub_asm), str(stub_rom)],
+                cwd=str(root), capture_output=True, text=True, errors="replace",
+            )
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+            bad_ptr = bytearray(seed)
+            first_ptr_pc = lorom_pc(ptr_guards[0][0])
+            bad_ptr[first_ptr_pc] ^= 0x01
+            stub_rom.write_bytes(bad_ptr)
+            fail_ptr = subprocess.run(
+                [asar, "--no-title-check", "-I" + str(root), str(stub_asm), str(stub_rom)],
+                cwd=str(root), capture_output=True, text=True, errors="replace",
+            )
+            self.assertNotEqual(fail_ptr.returncode, 0)
+
+            bad_term = bytearray(seed)
+            bad_term[lorom_pc(term_guards[0])] = 0x00
+            stub_rom.write_bytes(bad_term)
+            fail_term = subprocess.run(
+                [asar, "--no-title-check", "-I" + str(root), str(stub_asm), str(stub_rom)],
+                cwd=str(root), capture_output=True, text=True, errors="replace",
+            )
+            self.assertNotEqual(fail_term.returncode, 0)
+
+        rom_path = root / "Roms/oos168.sfc"
+        if not rom_path.is_file():
+            self.skipTest(f"RO base ROM not present: {rom_path}")
         expected_doc, expected_asm = sync.emit(rom_path)
         self.assertEqual(doc, expected_doc)
         self.assertEqual(asm, expected_asm)
