@@ -23,7 +23,7 @@ SCRATCH = Path.home() / "src/hobby/oracle-of-secrets-scratch"
 DEFAULT_SEED = SCRATCH / "claude-d8-boss-20261116/fixture.srm"
 COMMON_SRM = Path.home() / "src/hobby/oracle-of-secrets/Roms/SaveStates/oos168x/oos168x.srm"
 
-# WRAM mirrors (same map as dungeon_smoke)
+# WRAM mirrors (same map as dungeon_smoke, plus pit-fall state)
 M = dict(
     module=0x7E0010,
     sub=0x7E0011,
@@ -45,6 +45,8 @@ M = dict(
     follower=0x7EF3CC,
     link_x=0x7E0022,
     link_y=0x7E0020,
+    slip=0x7E005B,
+    linkdo=0x7E005D,
     hearts=0x7EF36D,
 )
 
@@ -94,6 +96,8 @@ class Client:
             frame=self.b(M["frame"]),
             link_x=self.w16(M["link_x"]),
             link_y=self.w16(M["link_y"]),
+            slip=self.b(M["slip"]),
+            linkdo=self.b(M["linkdo"]),
             hearts=self.b(M["hearts"]),
         )  # indoors used by fortress_exit_safe
 
@@ -112,7 +116,8 @@ def fmt(s: dict) -> str:
     return (
         f"mod {s['module']:02X}/{s['sub']:02X} room {s['room']:03X} "
         f"dung {s['dungeon']:02X} bright {s['bright']:02X} "
-        f"xy=({s['link_x']:04X},{s['link_y']:04X}) hearts={s.get('hearts', 0):02X}"
+        f"xy=({s['link_x']:04X},{s['link_y']:04X}) slip={s.get('slip', 0):02X} "
+        f"do={s.get('linkdo', 0):02X} hearts={s.get('hearts', 0):02X}"
     )
 
 
@@ -203,6 +208,50 @@ def no_boss_warp(room: int) -> bool:
     return room != 0x02
 
 
+def is_pit_transition(s: dict) -> bool:
+    """True when WRAM reflects actual pit slip/fall state ($5B >= 2 or $5D == LinkState_Pits)."""
+    return s.get("slip", 0) >= 2 or s.get("linkdo", 0) == 0x01
+
+
+def probe_pit_walk(c: Client, moves: list[tuple[str, int]], settle_s: float = 2.0) -> tuple[bool, dict, str]:
+    """Walk Link toward a pit and require real pit entry/damage without warping to $0002."""
+    initial = c.state()
+    hearts0 = initial["hearts"]
+    samples: list[dict] = [initial]
+
+    for direction, frames in moves:
+        hold(c, direction, frames)
+        samples.append(c.state())
+
+    settle_end = time.time() + settle_s
+    while time.time() < settle_end:
+        samples.append(c.state())
+        time.sleep(0.25)
+
+    # If still mid-fall/submode transition, wait for pit recovery or warp outcome to settle.
+    wait_end = time.time() + 4.0
+    s = c.state()
+    samples.append(s)
+    while (s["sub"] != 0 or is_pit_transition(s)) and time.time() < wait_end:
+        time.sleep(0.25)
+        s = c.state()
+        samples.append(s)
+
+    min_hearts = min(sample["hearts"] for sample in samples)
+    damaged = s["hearts"] < hearts0 or min_hearts < hearts0
+    pit_observed = any(is_pit_transition(sample) for sample in samples)
+    rooms_seen = sorted({sample["room"] for sample in samples})
+    no_boss_ever = no_boss_warp(s["room"]) and all(no_boss_warp(r) for r in rooms_seen)
+    alive = s["module"] != 0x12
+
+    ok = (damaged or pit_observed) and no_boss_ever and alive
+    detail = (
+        f"{fmt(s)} hearts {hearts0:02X}->{s['hearts']:02X} min={min_hearts:02X} "
+        f"pit_observed={pit_observed} damaged={damaged} rooms={[f'0x{r:03X}' for r in rooms_seen]}"
+    )
+    return ok, s, detail
+
+
 def exit_overworld(c: Client, room: int) -> dict:
     """Module-$08 underworld exit (suite_runner / dungeon_smoke pattern)."""
     c("pause")
@@ -230,50 +279,64 @@ def static_rom_checks(rom: Path) -> dict[str, dict]:
     def pc(addr: int) -> int:
         return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
 
+    def _static(ok: bool, detail: str) -> dict:
+        return {
+            "ok": bool(ok),
+            "status": "static_ok" if ok else "fail",
+            "verification": "static",
+            "detail": detail,
+        }
+
     tile_base = pc(0x0E9659)
     checks = {
-        "tile_055_pit": {
-            "ok": data[tile_base + 0x55] == 0x20,
-            "detail": f"UnderworldTileTypes[$055]={data[tile_base + 0x55]:02X} (want $20)",
-        },
-        "tile_07C_pit": {
-            "ok": data[tile_base + 0x7C] == 0x20,
-            "detail": f"UnderworldTileTypes[$07C]={data[tile_base + 0x7C]:02X} (want $20)",
-        },
-        "fortress_exit_0b": {
-            "ok": data[0x01637D : 0x01637F] == bytes([0xD4, 0x02]),
-            "detail": f"PC 0x01637D={data[0x01637D:0x01637F].hex()} (want d402)",
-        },
-        "room_0109_not_dark": {
-            "ok": (data[0x1110FE] & 0x01) == 0,
-            "detail": f"Rm $0109 hdr0={data[0x1110FE]:02X}",
-        },
-        "holewarp_af": {
-            "ok": data[0x110C1B] == 0xAF,
-            "detail": f"Rm $00AF holewarp={data[0x110C1B]:02X}",
-        },
-        "holewarp_bf": {
-            "ok": data[0x110CFB] == 0xBF,
-            "detail": f"Rm $00BF holewarp={data[0x110CFB]:02X}",
-        },
+        "tile_055_pit": _static(
+            data[tile_base + 0x55] == 0x20,
+            f"UnderworldTileTypes[$055]={data[tile_base + 0x55]:02X} (want $20)",
+        ),
+        "tile_07C_pit": _static(
+            data[tile_base + 0x7C] == 0x20,
+            f"UnderworldTileTypes[$07C]={data[tile_base + 0x7C]:02X} (want $20)",
+        ),
+        "fortress_exit_0b": _static(
+            data[0x01637D : 0x01637F] == bytes([0xD4, 0x02]),
+            f"PC 0x01637D={data[0x01637D:0x01637F].hex()} (want d402)",
+        ),
+        "room_0109_not_dark": _static(
+            (data[0x1110FE] & 0x01) == 0,
+            f"Rm $0109 hdr0={data[0x1110FE]:02X}",
+        ),
+        "holewarp_af": _static(
+            data[0x110C1B] == 0xAF,
+            f"Rm $00AF holewarp={data[0x110C1B]:02X}",
+        ),
+        "holewarp_bf": _static(
+            data[0x110CFB] == 0xBF,
+            f"Rm $00BF holewarp={data[0x110CFB]:02X}",
+        ),
     }
     # RoomsWithPitDamage_Ext at SNES $33:F860 (67 words) — must list AF/BF.
     table_pc = (0x33 & 0x7F) * 0x8000 + (0xF860 & 0x7FFF)
     words = [data[a] | data[a + 1] << 8 for a in range(table_pc, table_pc + 67 * 2, 2)]
-    checks["af_in_pit_damage_ext"] = {
-        "ok": 0xAF in words,
-        "detail": f"Oracle_RoomsWithPitDamage_Ext has AF={0xAF in words} (n={len(words)})",
-    }
-    checks["bf_in_pit_damage_ext"] = {
-        "ok": 0xBF in words,
-        "detail": f"Oracle_RoomsWithPitDamage_Ext has BF={0xBF in words}",
-    }
+    checks["af_in_pit_damage_ext"] = _static(
+        0xAF in words,
+        f"Oracle_RoomsWithPitDamage_Ext has AF={0xAF in words} (n={len(words)})",
+    )
+    checks["bf_in_pit_damage_ext"] = _static(
+        0xBF in words,
+        f"Oracle_RoomsWithPitDamage_Ext has BF={0xBF in words}",
+    )
     # P0-1 readiness: custom collision pointer for Rm $0032 (gated base-ROM write).
     cc = data[0x128090 + 0x32 * 3 : 0x128090 + 0x32 * 3 + 3]
+    has_cc = cc != b"\x00\x00\x00"
     checks["room_0032_collision_ptr"] = {
-        "ok": True,  # informational — null ptr is the known gated gap
-        "detail": f"Rm $0032 custom collision ptr={cc.hex()} (000000=gated yaze/base-ROM apply)",
-        "informational": True,
+        "ok": has_cc,
+        "status": "static_ok" if has_cc else "staged_rom_required",
+        "verification": "static",
+        "staged_rom_required": not has_cc,
+        "detail": (
+            f"Rm $0032 custom collision ptr={cc.hex()} "
+            f"({'present' if has_cc else '000000=staged_rom_required (base-ROM yaze collision apply gated)'})"
+        ),
     }
     return checks
 
@@ -300,21 +363,43 @@ def run(rom: Path, out_dir: Path, seed: Path | None = None) -> dict:
         "rom_sha256": hashlib.sha256(rom.read_bytes()).hexdigest(),
         "seed": str(seed),
         "checks": {},
+        "gated_checks": [],
         "session_id": None,
         "bookmarks": [],
     }
 
-    def check(name: str, ok: bool, detail: str) -> bool:
-        result["checks"][name] = {"ok": bool(ok), "detail": detail}
-        print(f"  {'PASS' if ok else 'FAIL'}: {name} — {detail}", flush=True)
+    def check(
+        name: str,
+        ok: bool,
+        detail: str,
+        *,
+        verification: str = "runtime",
+        status: str | None = None,
+        staged_rom_required: bool = False,
+    ) -> bool:
+        resolved_status = status or (("runtime_ok" if verification == "runtime" else "static_ok") if ok else "fail")
+        entry: dict = {
+            "ok": bool(ok),
+            "status": resolved_status,
+            "verification": verification,
+            "detail": detail,
+        }
+        if staged_rom_required:
+            entry["staged_rom_required"] = True
+        result["checks"][name] = entry
+        print(f"  {resolved_status.upper()}: {name} — {detail}", flush=True)
         return ok
 
-    # Static contracts first (lava tiles, fortress exit, holewarp, dark bit)
+    # Static contracts first (lava tiles, fortress exit, holewarp, dark bit, collision ptr)
     for name, info in static_rom_checks(rom).items():
-        key = f"static_{name}"
-        check(key, info["ok"], info["detail"])
-        if info.get("informational"):
-            result["checks"][key]["informational"] = True
+        check(
+            f"static_{name}",
+            info["ok"],
+            info["detail"],
+            verification=info["verification"],
+            status=info["status"],
+            staged_rom_required=bool(info.get("staged_rom_required", False)),
+        )
 
     with NativeSession(OWNER, "dng01-softlock-proof", out_dir / "session", deadline=300) as session:
         result["session_id"] = session.instance
@@ -352,18 +437,9 @@ def run(rom: Path, out_dir: Path, seed: Path | None = None) -> dict:
             check("af_loaded", s["module"] == 0x07 and s["room"] == 0xAF, fmt(s))
             shot(c, out_dir / "02_af_before.png")
             result["bookmarks"].append({"label": "AF pit room", "room": "0xAF", "provenance": "warp"})
-            hearts0 = c.state()["hearts"]
-            for _ in range(5):
-                hold(c, "down", 35)
-                hold(c, "right", 25)
-            time.sleep(2.0)
-            s = c.state()
-            # Done criterion: 0 warps to Kydreeok $0002 (adjacent room OK; pit-damage stay OK)
-            check(
-                "af_pit_no_holewarp",
-                no_boss_warp(s["room"]) and s["module"] != 0x12,
-                f"{fmt(s)} hearts {hearts0:02X}->{s['hearts']:02X}",
-            )
+            af_moves = [("down", 35), ("right", 25)] * 5
+            af_ok, _s, af_detail = probe_pit_walk(c, af_moves)
+            check("af_pit_no_holewarp", af_ok, af_detail)
             shot(c, out_dir / "03_af_after.png")
 
             heal(c)
@@ -371,17 +447,9 @@ def run(rom: Path, out_dir: Path, seed: Path | None = None) -> dict:
             check("bf_loaded", s["module"] == 0x07 and s["room"] == 0xBF, fmt(s))
             shot(c, out_dir / "04_bf_before.png")
             result["bookmarks"].append({"label": "BF pit room", "room": "0xBF", "provenance": "warp"})
-            hearts0 = c.state()["hearts"]
-            for _ in range(5):
-                hold(c, "down", 35)
-                hold(c, "left", 25)
-            time.sleep(2.0)
-            s = c.state()
-            check(
-                "bf_pit_no_holewarp",
-                no_boss_warp(s["room"]) and s["module"] != 0x12,
-                f"{fmt(s)} hearts {hearts0:02X}->{s['hearts']:02X}",
-            )
+            bf_moves = [("down", 35), ("left", 25)] * 5
+            bf_ok, _s, bf_detail = probe_pit_walk(c, bf_moves)
+            check("bf_pit_no_holewarp", bf_ok, bf_detail)
             shot(c, out_dir / "05_bf_after.png")
 
             # 3. Potion shop $0109 — must be lit
@@ -397,7 +465,8 @@ def run(rom: Path, out_dir: Path, seed: Path | None = None) -> dict:
             shot(c, out_dir / "06_potion_shop.png")
             result["bookmarks"].append({"label": "Potion shop 0109", "room": "0x109", "provenance": "warp"})
 
-            # 4. Shrine of Power $0073 — load for lava-corner tile coverage (Exit $0B is OW static)
+            # 4. Shrine of Power $0073 — load for lava-corner tile coverage.
+            #    Note: Fortress $4B Exit $0B is an OW exit-table byte check (static_fortress_exit_0b).
             heal(c)
             # Re-enter D5 first so stair-load stays in module $07 (avoid leftover $10 hang)
             enter_dungeon(c, 0x34)
@@ -411,14 +480,8 @@ def run(rom: Path, out_dir: Path, seed: Path | None = None) -> dict:
             )
             shot(c, out_dir / "07_shrine_73.png")
             result["bookmarks"].append({"label": "Shrine room 73", "room": "0x73", "provenance": "warp"})
-            # Fortress $4B Exit $0B softlock is the door_type_1 word — covered by static_fortress_exit_0b.
-            check(
-                "fortress_exit_0b_runtime_proxy",
-                result["checks"]["static_fortress_exit_0b"]["ok"],
-                "OW Exit $0B door_type_1=$02D4 verified on candidate (no UW exit-table row for $073)",
-            )
 
-            # 5. D3 $0032 — enter D3 then stair; motion probe (collision apply still gated)
+            # 5. D3 $0032 — enter D3 then stair; motion probe (collision apply may be gated)
             heal(c)
             enter_dungeon(c, 0x2B)  # Kalyxo Castle main
             s = stair_to_room(c, 0x32)
@@ -445,22 +508,27 @@ def run(rom: Path, out_dir: Path, seed: Path | None = None) -> dict:
                 if abs(after["link_x"] - before["link_x"]) + abs(after["link_y"] - before["link_y"]) > 4:
                     moved_any = True
                     break
-            # Informational: full walkability needs gated custom-collision payload.
-            result["checks"]["d3_32_motion_probe"] = {
-                "ok": True,
-                "detail": f"moved_any={moved_any} {fmt(c.state())}",
-                "informational": True,
-            }
-            print(
-                f"  INFO: d3_32_motion_probe — moved_any={moved_any} (P0-1 collision apply gated)",
-                flush=True,
+            has_cc = bool(result["checks"]["static_room_0032_collision_ptr"]["ok"])
+            probe_ok = bool(moved_any)
+            probe_staged_req = (not probe_ok) and (not has_cc)
+            probe_status = "runtime_ok" if probe_ok else ("staged_rom_required" if probe_staged_req else "fail")
+            check(
+                "d3_32_motion_probe",
+                probe_ok,
+                f"moved_any={moved_any} {fmt(c.state())}",
+                verification="runtime",
+                status=probe_status,
+                staged_rom_required=probe_staged_req,
             )
             shot(c, out_dir / "10_d3_32_probe.png")
 
         except Exception as error:  # noqa: BLE001
             check("error", False, f"{type(error).__name__}: {error}")
 
-    required = [c for c in result["checks"].values() if not c.get("informational")]
+    result["gated_checks"] = [
+        name for name, entry in result["checks"].items() if entry.get("staged_rom_required")
+    ]
+    required = [c for c in result["checks"].values() if not c.get("staged_rom_required")]
     result["status"] = "PASS" if required and all(c.get("ok") for c in required) else "FAIL"
     (out_dir / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     print(result["status"], flush=True)
