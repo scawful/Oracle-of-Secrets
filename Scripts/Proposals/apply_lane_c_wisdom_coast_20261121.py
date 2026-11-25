@@ -10,7 +10,7 @@ non-repo, non-.yazeproj disposable directory (or `--dry-run` with 0 writes):
        `Slot 3 -> $F4` (`W2` sapphire courtyard kit), plus `Aux2 = $20`, `bg = $3886`
   2. SW $90/$98 map layout 100% structurally untouched (fixes only runtime `sprGfx = $8E`)
   3. Ferry endpoints & tile locks (`$30 (48,23) $0FC0/$02CD`, `$99 (23,19) $085E/$02C3`)
-  4. `Overworld/special_overworld/edge_guard.asm` invariants (`$91=!EG_D`, `$92=!EG_U`,
+  4. `Overworld/special_overworld/edge_guard.asm` invariants (`$91=!EG_R|!EG_D`, `$92=!EG_L|!EG_U`,
      `$93=!EG_NONE`, `$8A=!EG_ALL`, `$99=!EG_R|!EG_L|!EG_D|!EG_U`)
   5. `W1` (`MCGFX/LakeHylia1/2` Temple of Droplets) explicitly retired from Shrine of
      Wisdom and routed strictly to Snowpeak / Glacier (`OW $02-$07`, `SW $BE-$BF`)
@@ -70,8 +70,8 @@ FERRY_TILE_LOCKS = {
 EDGE_GUARD_REQUIRED = {
     0x8A: "!EG_ALL",
     0x90: "!EG_D",
-    0x91: "!EG_D",
-    0x92: "!EG_U",
+    0x91: "!EG_R|!EG_D",  # 411f8c11: wide $91/$92 internal seam open
+    0x92: "!EG_L|!EG_U",
     0x93: "!EG_NONE",
     0x98: "!EG_ALL",
     0x99: "!EG_R|!EG_L|!EG_D|!EG_U",

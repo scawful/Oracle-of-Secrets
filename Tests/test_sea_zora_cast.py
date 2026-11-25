@@ -761,8 +761,8 @@ class SeaZoraCastTests(unittest.TestCase):
             proposal.validate_safe_write_target(ROOT / "staged_out")
         contracts = proposal.verify_source_contracts()
         self.assertEqual(contracts["w1_glacier_disposition"]["assigned_to"], ["OW $02-$07", "SW $BE-$BF"])
-        self.assertEqual(contracts["edge_guard_invariants"]["0x91"], "!EG_D")
-        self.assertEqual(contracts["edge_guard_invariants"]["0x92"], "!EG_U")
+        self.assertEqual(contracts["edge_guard_invariants"]["0x91"], "!EG_R|!EG_D")
+        self.assertEqual(contracts["edge_guard_invariants"]["0x92"], "!EG_L|!EG_U")
         self.assertEqual(contracts["sea_zora_cast_4bpp_bytes"], 2048)
         self.assertTrue(contracts["docks_e6_synced"])
 

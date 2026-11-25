@@ -12,6 +12,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 if str(ROOT / "Scripts/Generate") not in sys.path:
     sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 
@@ -73,6 +75,12 @@ Menu_Quest_Number3_Long:
   RTL
 MenuMap_DrawTopFooter_Long:
   RTL
+
+; wayward_villager.asm ChurchCast_Draw deps (Core/ram.asm, shrine_caretaker.asm), as in test_goron_villager_cast
+INDOORS     = $1B
+ROOM        = $A0
+ROOMH       = $A1
+ChurchCast_Gfx = $008000
 
 org $308000
 incsrc "Core/sprite_new_table.asm"

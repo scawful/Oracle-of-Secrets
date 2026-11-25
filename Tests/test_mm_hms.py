@@ -142,6 +142,7 @@ INDOORS     = $1B
 ROOM        = $A0
 ROOMH       = $A1
 ChurchCast_Gfx = $008000
+PALB_SPR5A  = $7EC4A0 ; hylian_guard.asm palette base (Core/ram.asm)
 
 ; Minimal vanilla JumpTableLocal at $008781 (no Bank $2C guard needed)
 org $008781
@@ -218,6 +219,13 @@ def build_test_rom() -> tuple[bytes, dict[str, int], dict[str, list[int]], str]:
         buf[lorom_pc(0x05BD83)] = 0x0D
         buf[lorom_pc(0x05BD84)] = 0x85
         buf[lorom_pc(0x05BD85)] = 0x06
+        # hylian_guard.asm vanilla preimages (parry/contact JSLs, tile property lookup),
+        # as in test_goron_villager_cast.
+        buf[lorom_pc(0x05CBE9):lorom_pc(0x05CBED)] = bytes([0x22, 0x5E, 0xEB, 0x06])
+        buf[lorom_pc(0x05CC6E):lorom_pc(0x05CC72)] = bytes([0x22, 0x5E, 0xEB, 0x06])
+        buf[lorom_pc(0x05CBF6):lorom_pc(0x05CBFA)] = bytes([0x22, 0x21, 0xF1, 0x06])
+        buf[lorom_pc(0x05CC7B):lorom_pc(0x05CC7F)] = bytes([0x22, 0x21, 0xF1, 0x06])
+        buf[lorom_pc(0x06E812):lorom_pc(0x06E819)] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
         rom.write_bytes(buf)
         res = subprocess.run(
             [asar, "--no-title-check", "-I" + str(ROOT), "--symbols=wla",
