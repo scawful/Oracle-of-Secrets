@@ -1,0 +1,212 @@
+{
+  "schema": "oos-sprite-sets-night-p2-vram/v1",
+  "rationale": "Night p2 roster edits; clears HylianGuard+Wolfos Slot-1 conflicts on five maps.",
+  "castle_quest_maps": [
+    "0x1A",
+    "0x1B",
+    "0x1C"
+  ],
+  "coast_night_maps": [
+    "0x32",
+    "0x35"
+  ],
+  "map_2f_p0_spr_pal": {
+    "pc": "0x007B70",
+    "snes": "0x00FB70",
+    "value": "0x13",
+    "status": "applied"
+  },
+  "maps": [
+    {
+      "map_id": "0x1A",
+      "phase": 2,
+      "ptr_snes": "$09:CFC0",
+      "list_pc": "0x04CFC0",
+      "list_snes": "0x09CFC0",
+      "before_sprite_ids": [
+        "0xA9",
+        "0x05",
+        "0xCC",
+        "0xCD",
+        "0xEB"
+      ],
+      "after_sprite_ids": [
+        "0xA9",
+        "0xCC",
+        "0xCC",
+        "0xCD",
+        "0xEB"
+      ],
+      "entries": [
+        {
+          "y": 18,
+          "x": 47,
+          "id": "0xA9"
+        },
+        {
+          "y": 14,
+          "x": 10,
+          "id": "0xCC"
+        },
+        {
+          "y": 17,
+          "x": 6,
+          "id": "0xCC"
+        },
+        {
+          "y": 20,
+          "x": 17,
+          "id": "0xCD"
+        },
+        {
+          "y": 8,
+          "x": 6,
+          "id": "0xEB"
+        }
+      ]
+    },
+    {
+      "map_id": "0x1B",
+      "phase": 2,
+      "ptr_snes": "$09:CFD0",
+      "list_pc": "0x04CFD0",
+      "list_snes": "0x09CFD0",
+      "before_sprite_ids": [
+        "0x41",
+        "0xA9"
+      ],
+      "after_sprite_ids": [
+        "0xCC",
+        "0xA9"
+      ],
+      "entries": [
+        {
+          "y": 25,
+          "x": 26,
+          "id": "0xCC"
+        },
+        {
+          "y": 18,
+          "x": 15,
+          "id": "0xA9"
+        }
+      ]
+    },
+    {
+      "map_id": "0x1C",
+      "phase": 2,
+      "ptr_snes": "$09:CFD7",
+      "list_pc": "0x04CFD7",
+      "list_snes": "0x09CFD7",
+      "before_sprite_ids": [
+        "0x41",
+        "0x05",
+        "0xCC"
+      ],
+      "after_sprite_ids": [
+        "0xCC",
+        "0xCC",
+        "0xCC"
+      ],
+      "entries": [
+        {
+          "y": 19,
+          "x": 15,
+          "id": "0xCC"
+        },
+        {
+          "y": 15,
+          "x": 8,
+          "id": "0xCC"
+        },
+        {
+          "y": 28,
+          "x": 25,
+          "id": "0xCC"
+        }
+      ]
+    },
+    {
+      "map_id": "0x32",
+      "phase": 2,
+      "ptr_snes": "$09:D08E",
+      "list_pc": "0x04D08E",
+      "list_snes": "0x09D08E",
+      "before_sprite_ids": [
+        "0x41",
+        "0x41",
+        "0x55",
+        "0x55",
+        "0x58"
+      ],
+      "after_sprite_ids": [
+        "0x41",
+        "0x41",
+        "0x55",
+        "0x55",
+        "0x58"
+      ],
+      "entries": [
+        {
+          "y": 13,
+          "x": 19,
+          "id": "0x41"
+        },
+        {
+          "y": 4,
+          "x": 16,
+          "id": "0x41"
+        },
+        {
+          "y": 25,
+          "x": 6,
+          "id": "0x55"
+        },
+        {
+          "y": 25,
+          "x": 27,
+          "id": "0x55"
+        },
+        {
+          "y": 22,
+          "x": 18,
+          "id": "0x58"
+        }
+      ]
+    },
+    {
+      "map_id": "0x35",
+      "phase": 2,
+      "ptr_snes": "$09:D0C0",
+      "list_pc": "0x04D0C0",
+      "list_snes": "0x09D0C0",
+      "before_sprite_ids": [
+        "0xBA",
+        "0x41",
+        "0xCC"
+      ],
+      "after_sprite_ids": [
+        "0xBA",
+        "0x41",
+        "0xCC"
+      ],
+      "entries": [
+        {
+          "y": 5,
+          "x": 18,
+          "id": "0xBA"
+        },
+        {
+          "y": 14,
+          "x": 10,
+          "id": "0x41"
+        },
+        {
+          "y": 24,
+          "x": 21,
+          "id": "0xCC"
+        }
+      ]
+    }
+  ]
+}
