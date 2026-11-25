@@ -91,6 +91,8 @@ SRAM_BOW        = 0x7EF340
 SRAM_FLUTE      = 0x7EF34C
 SRAM_CUSTOM_RODS = 0x7EF351
 SRAM_SWORD      = 0x7EF359
+SRAM_CRYSTALS   = 0x7EF37A
+CRYSTAL_D6_GORON_MINES = 0x01
 SRAM_BYRNA_OWNED = 0x7EF3AC
 SRAM_SKY_SOAR   = 0x7EF3B2
 SRAM_SWORD_FLAGS = 0x7EF3BD
@@ -839,9 +841,21 @@ class PostB1CompiledFullRomTests(unittest.TestCase):
             self.assertEqual(cpu.get16(MSG_ID_LO), 0x00D8)
             self.assertEqual(cpu.get(SRAM_SWORD_FLAGS), 0x00)
 
-            # 7a. Smith State 0 hook: rescued + Broken Greatblade unequipped ($81) -> reforges ($85) without clobbering equipped sword
+            # 6b. Smith State 0 hook: rescued + Broken Greatblade ($81) WITHOUT D6 ($7EF37A & $01 == 0)
+            #     -> vanilla rescued dialog ($00D8) and preserves SRAM_SWORD_FLAGS == $81
             cpu.clear_ram()
             cpu.put(SRAM_ABYSS_FLAGS, 0x20)
+            cpu.put(SRAM_CRYSTALS, 0x00)
+            cpu.put(SRAM_SWORD_FLAGS, 0x81)
+            self._setup_talk(cpu, syh=0x00, spr_type=0x1A, spr_nbroam=0x82, spr_bump=0x07)
+            cpu.call(smith_entry, x=2, db=0x06, long_call=False)
+            self.assertEqual(cpu.get16(MSG_ID_LO), 0x00D8)
+            self.assertEqual(cpu.get(SRAM_SWORD_FLAGS), 0x81)
+
+            # 7a. Smith State 0 hook: rescued + D6 + Broken Greatblade unequipped ($81) -> reforges ($85) without clobbering equipped sword
+            cpu.clear_ram()
+            cpu.put(SRAM_ABYSS_FLAGS, 0x20)
+            cpu.put(SRAM_CRYSTALS, cpu.get(SRAM_CRYSTALS) | CRYSTAL_D6_GORON_MINES)
             cpu.put(SRAM_SWORD_FLAGS, 0x81)
             cpu.put(SRAM_SWORD, 0x01)
             self._setup_talk(cpu, syh=0x00, spr_type=0x1A, spr_nbroam=0x82, spr_bump=0x07)
@@ -851,13 +865,16 @@ class PostB1CompiledFullRomTests(unittest.TestCase):
             self.assertEqual(reforged & 0x87, 0x85, f"Expected reforged unequipped ($85), got ${reforged:02X}")
             self.assertEqual(cpu.get(SRAM_SWORD), 0x01)
 
-            # 7b. Smith State 0 hook: rescued + Broken Greatblade equipped ($83) -> sets $87 AND upgrades $7EF359=3
+            # 7b. Smith State 0 hook: rescued + D6 + Broken Greatblade equipped ($83) -> sets $87 AND upgrades $7EF359=3
+            #     Allow ~285k cycles for DecompressSwordGraphics_Long + Palettes_Load_Sword + AbyssGbc_ItemsFx sync.
             cpu.clear_ram()
             cpu.put(SRAM_ABYSS_FLAGS, 0x20)
+            cpu.put(SRAM_CRYSTALS, cpu.get(SRAM_CRYSTALS) | CRYSTAL_D6_GORON_MINES)
             cpu.put(SRAM_SWORD_FLAGS, 0x83)
             cpu.put(SRAM_SWORD, 0x01)
             self._setup_talk(cpu, syh=0x00, spr_type=0x1A, spr_nbroam=0x82, spr_bump=0x07)
-            cpu.call(smith_entry, x=2, db=0x06, long_call=False)
+            cpu.call(smith_entry, x=2, db=0x06, long_call=False, limit=400000)
+            self.assertEqual(cpu.bad_writes, [])
             self.assertEqual(cpu.get16(MSG_ID_LO), 0x00DE)
             self.assertEqual(cpu.get(SRAM_SWORD_FLAGS) & 0x87, 0x87)
             self.assertEqual(cpu.get(SRAM_SWORD), 0x03, "Equipped HeavySword_Reforge must upgrade active sword to Lv3")

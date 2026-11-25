@@ -69,6 +69,7 @@ PREIMAGES = {
     0x07A879: bytes([0x64, 0x67, 0x22, 0x45, 0xE2, 0x07]),    # STZ $67 : JSL $07E245
     0x07A882: bytes([0xA9, 0x03, 0x85, 0x5D]),                # LDA #$03 : STA $5D
     0x07A8CA: bytes([0xA9, 0x00, 0x85, 0x5D]),                # LDA #$00 : STA $5D
+    0x06B404: bytes([0xAF, 0xC9, 0xF3, 0x7E, 0x29, 0x20, 0xF0, 0x11]),  # Smith state 0 check
 }
 
 
@@ -264,20 +265,22 @@ class HeavySwordHurricaneCompiledCpuTest(unittest.TestCase):
         assert lib is not None
         cls.lib = lib
 
-        # Create minimal 2 MiB LoROM seeded with exact vanilla preimages
-        raw = bytearray(0x200000)
+        # Create minimal 4 MiB LoROM seeded with exact vanilla preimages (supports Bank $6A wiring)
+        raw = bytearray(0x400000)
         for addr, payload in PREIMAGES.items():
             pc = snes_to_pc(addr)
             raw[pc : pc + len(payload)] = payload
         image = work / "fixture.sfc"
         image.write_bytes(raw)
 
-        # Assemble real Menu/menu_sword_slots.asm + Items/heavy_sword.asm in Bank $2B
+        # Assemble real Menu/menu_sword_slots.asm + Items/heavy_sword.asm in Bank $2B / Bank $6A
         asm_path = work / "harness.asm"
         asm_path.write_text(
             f"""lorom
 Sword                      = $7EF359
 Armor                      = $7EF35B
+Crystals                   = $7EF37A
+!Crystal_D6_GoronMines     = $01
 SwordStoryBlade            = $7EF3BC
 SwordSlotFlags             = $7EF3BD
 !SwordSlot_HeavyOwned      = $01
@@ -287,6 +290,8 @@ SwordSlotFlags             = $7EF3BD
 HeavySword_HurricaneActive = $7FF3D0
 HeavySword_HurricaneRevs   = $7FF3D1
 HeavySword_DizzyTimer      = $7FF3D2
+SprYH                      = $0D20
+Sprite_ShowSolicitedMessage = $05E1A7
 Tunic_SetWorn              = $2B8000
 
 org $2BC000

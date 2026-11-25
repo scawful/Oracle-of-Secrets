@@ -46,7 +46,7 @@ LinkItem_RestoredByrna:
 ; without changing the saved logical selection. Out: Z set only for Byrna.
 Byrna_IsSelected:
 {
-  LDA.w $0303 : CMP.b #$0D : BNE .return
+  LDA.l $7E0303 : CMP.b #$0D : BNE .return
   %SelectedItem()
   CMP.b #$1B
   .return
@@ -67,11 +67,23 @@ pullpc
 ; Decouple Item $18 (Cane of Byrna) receipt from CustomRods ($7EF351).
 ; Item $18 writes $01 to ByrnaOwned ($7EF3AC), leaving Maple's
 ; Fishing Rod (1) -> Portal Rod (2) upgrade path on $7EF351 intact.
-; Note: Bank $2B is frozen; only the 2-byte Bank $09 table slot changes.
+; Note: Bank $2B is frozen; only Bank $09/$08 receipt slots are updated.
+; Out-of-lease follow-ups: Core/messages.org $0079 still holds Fishing Rod
+; copy (must restore Byrna copy once approved), and base Roms/oos168.sfc
+; Spike Cave $0117 chest needs Jabu $0134 relocation staged.
 ; =========================================================
+!BYRNA_RECEIPT_MSG = $0079 ; placeholder until Core/messages.org restores Byrna text
+
 pushpc
+assert read1($09841C) == $07 && read1($0984B4) == $02, "Item $18 held GFX/pal ($09:841C/$09:84B4) moved"
+assert read1($098598) == $01, "Item $18 SRAM value at $09:8598 moved"
 assert read2($098518) == $F351, "Item $18 SRAM target at $09:8518 moved"
 org $098518 ; @hook module=Items name=Byrna_Item18SramTarget kind=data protected_size=2
   dw ByrnaOwned&$FFFF
 assert pc() == $09851A
+
+assert read2($08C30D) == $0079, "Item $18 message slot at $08:C30D moved"
+org $08C30D ; @hook module=Items name=Byrna_Item18MessageId kind=data protected_size=2
+  dw !BYRNA_RECEIPT_MSG
+assert pc() == $08C30F
 pullpc
