@@ -786,8 +786,9 @@ def patch_sandbox_asm(sandbox_src: Path) -> dict:
             r"(\d+)( name=RoomsWithPitDamageExt)(\n  assert [^\n]+)",
             shrink_slot, pit_txt,
         )
-        if count != 3:
-            raise ValueError("Could not resize all three legacy sky pit hook annotations")
+        # Pre-DNG-01 had 3 AF/BF flag branches; shipped AF/BF leaves one assert branch.
+        if count < 1:
+            raise ValueError("Could not resize legacy sky pit hook annotations")
     pit_path.write_text(pit_txt, encoding="utf-8")
     return {
         "sandbox_src": str(sandbox_src),
