@@ -11,13 +11,13 @@
 ;          the Abyss: storm bit set, Story2_KydrogEncounter set (Kydrog's
 ;          banishment, Sprites/Bosses/kydrog.asm) and saved world
 ;          $7EF3CA = $00 (light world): the first light world arrival
-;          after the banishment, whatever the exit. Today that is the DW $6A
-;          warp tile (mirror-warp path, MirrorWarp_Initialize $02B236 sets
-;          $7EF3CA to $00); scawful's sword warp home (decisions.org) will
-;          replace it and needs no change here as long as it sets $7EF3CA. Checked by every reader below, so any route
-;          back (portal, continue in the light world) ends the storm. A
-;          failed warp (mirror bonk) also ends it; no visible effect, since
-;          the storm never shows in the Abyss.
+;          after the banishment, whatever the exit. Primary intro escape is
+;          Girl Maku on $5A -> LW $2A (AbyssIntro_ReturnHome_Step sets
+;          SavedWorld=$00; decisions.org 2026-11-22). MirrorWarp_Initialize
+;          $02B236 and DW $6A pads also clear it. Checked by every reader
+;          below, so any route back (portal, continue in the light world)
+;          ends the storm. A failed warp (mirror bonk) also ends it; no
+;          visible effect, since the storm never shows in the Abyss.
 ;          Playtest 2026-09-26 (scawful): "rain dismisses when we meet
 ;          farore" - the storm now lasts through the Farore beat and the
 ;          Abyss and ends when Link is back on Kalyxo.
