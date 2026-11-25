@@ -366,6 +366,105 @@
       "bg_key": "alpha",
       "credit": "scawful Zelda/Graphics New Tileset (v2)",
       "notes": "16x16 dungeon eye/cyclops block from NEW Dungeons (v2).png"
+    },
+    {
+      "id": "mc_hyruletown_mossy_minish_arch",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Hyrule Town.gif",
+      "category": "arch",
+      "family": "minish-cap",
+      "box": [244, 1158, 50, 44],
+      "bg_key": null,
+      "credit": "Nintendo / Capcom (Maps - Hyrule Town.gif)",
+      "notes": "Minish Cap Hyrule Town mossy stone brick wall with Minish arch (cataloged for later use)"
+    },
+    {
+      "id": "mc_int2_wooden_stool_portal",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/MCGFX/Interior2.png",
+      "category": "prop",
+      "family": "minish-cap",
+      "box": [72, 144, 16, 16],
+      "bg_key": "corner",
+      "credit": "Nintendo / Capcom (MCGFX Interior2.png)",
+      "notes": "Minish Cap indoor wooden stool portal (16x16, cataloged for later use)"
+    },
+    {
+      "id": "mc_int2_indoor_stump_portal",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/MCGFX/Interior2.png",
+      "category": "prop",
+      "family": "minish-cap",
+      "box": [88, 144, 16, 16],
+      "bg_key": "corner",
+      "credit": "Nintendo / Capcom (MCGFX Interior2.png)",
+      "notes": "Minish Cap indoor star-cracked stump portal (16x16, cataloged for later use)"
+    },
+    {
+      "id": "mc_int2_overturned_cup_portal",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/MCGFX/Interior2.png",
+      "category": "prop",
+      "family": "minish-cap",
+      "box": [104, 144, 16, 16],
+      "bg_key": "corner",
+      "credit": "Nintendo / Capcom (MCGFX Interior2.png)",
+      "notes": "Minish Cap indoor overturned ceramic cup portal (16x16, cataloged for later use)"
+    },
+    {
+      "id": "mc_forest1_hollow_log_hole",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/MCGFX/Forest1.png",
+      "category": "overworld",
+      "family": "minish-cap",
+      "box": [192, 72, 16, 24],
+      "bg_key": null,
+      "credit": "Nintendo / Capcom (MCGFX Forest1.png)",
+      "notes": "Minish Cap overworld forest hollow log with Minish arch entrance"
+    },
+    {
+      "id": "mc_ranch1_hollow_log_hole",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/MCGFX/Ranch1.png",
+      "category": "overworld",
+      "family": "minish-cap",
+      "box": [48, 40, 48, 16],
+      "bg_key": null,
+      "credit": "Nintendo / Capcom (MCGFX Ranch1.png)",
+      "notes": "Minish Cap overworld fallen hollow log with Minish arch entrance (48x16)"
+    },
+    {
+      "id": "mc_pot_portal_upright_mamacafe",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Mama's Cafe.png",
+      "category": "prop",
+      "family": "minish-cap",
+      "box": [94, 190, 30, 30],
+      "bg_key": "corner",
+      "credit": "Nintendo / Capcom (Maps - Mama's Cafe.png)",
+      "notes": "Minish Cap upright blue/white ceramic Minish pot portal"
+    },
+    {
+      "id": "mc_pot_portal_overturned_stockwell",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Stockwell's Shop.png",
+      "category": "prop",
+      "family": "minish-cap",
+      "box": [178, 42, 30, 28],
+      "bg_key": null,
+      "credit": "Nintendo / Capcom (Maps - Stockwell's Shop.png)",
+      "notes": "Minish Cap overturned blue/white ceramic star-crack Minish pot portal"
+    },
+    {
+      "id": "mc_cave2_power_block_32x32",
+      "root": "ref",
+      "sheet": "sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishCave2.png",
+      "category": "block",
+      "family": "minish-cap",
+      "box": [400, 48, 32, 32],
+      "bg_key": null,
+      "credit": "Nintendo / Capcom (SePH _MC Style/MinishCave2.png)",
+      "notes": "Minish Cap 32x32 green-beveled glowing cyan dungeon block (Power Glove large block candidate)"
     }
   ],
   "spriters_mc_sheets": [
@@ -804,7 +903,45 @@
         "z2_crystal_switch_blue",
         "z2_crystal_switch_red",
         "z2_statue_gargoyle_front",
-        "z2_statue_cyclops_block"
+        "z2_statue_cyclops_block",
+        "mc_hyruletown_mossy_minish_arch",
+        "mc_int2_wooden_stool_portal",
+        "mc_int2_indoor_stump_portal",
+        "mc_int2_overturned_cup_portal",
+        "mc_forest1_hollow_log_hole",
+        "mc_ranch1_hollow_log_hole",
+        "mc_pot_portal_upright_mamacafe",
+        "mc_cave2_power_block_32x32"
+      ]
+    },
+    {
+      "pack": "mc_minish_portals_and_holes",
+      "type": "whole_images",
+      "items": [
+        {
+          "id": "minish.mc-mtcrenal-rock-portal",
+          "name": "MC Mt. Crenel Rock Portal (32x32)",
+          "root": "ref",
+          "sheet": "exports/minish-cap/curated/mc_mtcrenal_rock_portal_32x32.png",
+          "group": "MC Minish Portals & Holes",
+          "category": "prop",
+          "material": "mc-rock-portal",
+          "game": "The Legend of Zelda: The Minish Cap",
+          "credit": "Nintendo / Capcom (mt_crenal_base.bmp gridless)",
+          "notes": "Clean gridless 32x32 Minish Cap pale blue-grey star-cracked Rock Portal"
+        },
+        {
+          "id": "minish.mc-pot-portal-overturned-stockwell",
+          "name": "MC Overturned Star-Crack Pot Portal (32x32)",
+          "root": "ref",
+          "sheet": "exports/minish-cap/curated/mc_pot_portal_overturned_stockwell_32x32.png",
+          "group": "MC Minish Portals & Holes",
+          "category": "prop",
+          "material": "mc-pot-portal",
+          "game": "The Legend of Zelda: The Minish Cap",
+          "credit": "Nintendo / Capcom (Maps - Stockwell's Shop.png)",
+          "notes": "Clean isolated 32x32 overturned blue/white ceramic star-crack Minish pot portal"
+        }
       ]
     }
   ]
