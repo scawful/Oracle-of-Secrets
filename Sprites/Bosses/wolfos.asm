@@ -3,12 +3,12 @@
 ;
 ; 3-Variant Hierarchy (auto-detected in Prep or selected via SprSubtype):
 ;   Variant 1 — Standard Enemy Wolfos (Oracle Cobalt Blue / Royal Indigo, Pal 5):
-;     - Default combat Wolfos outside Kalyxo Castle ($0B, $1A..$1C) & Snowpeak ($03..$07)
+;     - Default combat Wolfos outside Kalyxo Castle ($0B, $1B) & Snowpeak ($03..$07)
 ;       and in all indoor/dungeon rooms other than Wolfos Cave ($0120).
-;     - 30 HP, 1 heart contact damage, normal death & prize drop (never despawns on WolfMask).
+;     - 16 HP, 1 heart contact damage, normal death & prize drop (never despawns on WolfMask).
 ;     - Explicit override: SprSubtype = $03.
 ;   Variant 2 — Castle Mask-Quest Wolfos (Steel-Grey / Gold, Pal 5 — matches Wolf Mask $CC):
-;     - Auto-detected on Kalyxo Castle ($0B) & Castle Quest areas ($1A..$1C), or SprSubtype = $04.
+;     - Auto-detected on Kalyxo Castle ($0B) & Castle Courtyard ($1B), or SprSubtype = $04.
 ;     - 30 effective HP (+20 overkill buffer); subdues -> Song of Healing -> Wolf Mask ($7EF358);
 ;       despawns permanently once WolfMask != 0.
 ;   Variant 3 — Ice Wolfos (White / Lavender-Ice / Gold-Eyed, Pal 6):
@@ -176,16 +176,44 @@ Sprite_Wolfos_Long:
   ; Guard SP-5/SP-6 against hourly TimeSystem_UpdatePalettes / Aux3 clobbers.
   JSR Wolfos_SyncPalette
 
-  ; Skip body draw during vanilla dying poof (SprState == $06), or while
-  ; ice_wolfos.4bpp is actively streaming across VBlanks ($80..$8F).
+  ; Rescue Castle Quest Wolfos if a massive hit (e.g. Quake/Silver Arrow)
+  ; pushed HP <= 0 into vanilla SpriteModule_Die ($06), or a hit while stunned
+  ; ($0B) dropped HP below SubdueHP while Sprite_CheckActive skipped Main.
+  LDA.w SprMiscA, X : BIT.b #!WolfosFlag_Quest : BEQ .no_quest_rescue
+    LDA.w SprAction, X : CMP.b #!WolfosAct_Subdued : BCS .no_quest_rescue
+      LDA.w SprState, X : CMP.b #$06 : BEQ .do_quest_rescue
+      CMP.b #$0B : BNE .no_quest_rescue
+      LDA.w SprHealth, X : CMP.b #!Wolfos_SubdueHP : BCS .no_quest_rescue
+      .do_quest_rescue
+      LDA.b #$09 : STA.w SprState, X
+      LDA.b #$03 : STA.w SprNbrOAM, X ; Revert NormalMob_TimeToDie += 4
+      STZ.w SprDeath, X
+      STZ.w SprRecoil, X
+      LDA.b #$01 : STA.w SprHealth, X
+      JSR Sprite_Wolfos_CheckIfDefeated
+  .no_quest_rescue
+
+  ; Re-arm Wolfos VRAM stream if invalidated ($00 by Korok/House/area unload),
+  ; and skip body draw until VRAM is fully resident (Wolfos_VramState == $01)
+  ; or during vanilla dying poof (SprState == $06).
   LDA.w SprState, X : CMP.b #$06 : BEQ .dying
-  LDA.l Wolfos_VramState : BMI .dying
+  LDA.l Wolfos_VramState : BNE .vram_checked
+    JSR Wolfos_ApplyGraphics
+    LDA.l Wolfos_VramState
+  .vram_checked
+  CMP.b #$01 : BNE .dying
     JSR Sprite_Wolfos_Draw
   .dying
   JSL Sprite_CheckActive : BCC .inactive
     JSR Sprite_Wolfos_CheckIfDefeated
     JSR Sprite_Wolfos_Main
+    PLB
+    RTL
   .inactive
+  ; Never leave frontal sword guard stuck ON while stunned ($0B).
+  LDA.w SprState, X : CMP.b #$0B : BNE .ret_inactive
+    JSR Wolfos_GuardOff
+  .ret_inactive
   PLB
   RTL
 
@@ -370,7 +398,6 @@ endif
     LDA.w SprHealth, X : BEQ .done
     CMP.b #!Wolfos_EnrageHP+1 : BCS .done
       LDA.w SprMiscA, X : ORA.b #!WolfosFlag_Enraged : STA.w SprMiscA, X
-      LDA.b #$18 : STA.w SprTimerE, X
       LDA.b #$26 : JSL Sound_SetSfx3PanLong ; Fierce enrage howl
       LDA.b #$0F : JSL Sound_SetSfx2PanLong ; Frost burst chime
       JSR Wolfos_SpawnFrostBurst
@@ -384,6 +411,15 @@ endif
 
 Sprite_Wolfos_Main:
 {
+  ; Continuous Phase 2 Frost Enrage visual cue (subtle periodic frost shimmer)
+  LDA.w SprMiscA, X : BIT.b #!WolfosFlag_Enraged : BEQ .dispatch
+    LDA.w SprAction, X : CMP.b #!WolfosAct_Subdued : BCS .dispatch
+      LDA.b $1A : AND.b #$0F : BNE .dispatch
+        LDA.b #$12 : STA.b $08
+        LDA.b #$04 : STA.b $09
+        LDA.b #$05 : JSL BossKit_FxAtSprite
+
+  .dispatch
   LDA.w SprAction, X
   JSL JumpTableLocal
 
@@ -407,10 +443,6 @@ Sprite_Wolfos_Main:
 ; ---------------------------------------------------------
 Wolfos_Act_Stalk:
 {
-  JSR Wolfos_GuardOff
-  JSR Wolfos_ProcessCombatDamage : BCC + : RTS : +
-  JSL Sprite_CheckDamageToPlayerSameLayer
-
   JSR Wolfos_ComputeDeltaToPlayer ; A = clamped Manhattan dist ($00..$FF)
   STA.b $0C
   LDA.w SprMiscB, X : BIT.b #!WolfosMiscB_Aggro : BNE .already_aggro
@@ -421,6 +453,9 @@ Wolfos_Act_Stalk:
   LDA.b $0C : CMP.b #!Wolfos_DisengageRange : BCC .engaged
     LDA.w SprMiscB, X : AND.b #($FF^!WolfosMiscB_Aggro) : STA.w SprMiscB, X
   .calm_idle
+  JSR Wolfos_GuardOff
+  JSR Wolfos_ProcessCombatDamage : BCC + : RTS : +
+  JSL Sprite_CheckDamageToPlayerSameLayer
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
   JSR Wolfos_SyncWalkFrame
@@ -428,7 +463,14 @@ Wolfos_Act_Stalk:
 
   .engaged
   JSR Wolfos_FacePlayerSmooth
-  JSR Wolfos_CheckTriggerGuard : BCS .done
+  ; Evaluate frontal Guard BEFORE ProcessCombatDamage so frame-1 close slashes clink!
+  JSR Wolfos_CheckTriggerGuard : BCC .no_guard
+    JSR Wolfos_ProcessCombatDamage
+    RTS
+  .no_guard
+  JSR Wolfos_GuardOff
+  JSR Wolfos_ProcessCombatDamage : BCC + : RTS : +
+  JSL Sprite_CheckDamageToPlayerSameLayer
 
   JSR Wolfos_ComputeDeltaToPlayer ; A = clamped Manhattan dist
   CMP.b #$38 : BCS .check_circle
@@ -482,15 +524,17 @@ Wolfos_Act_Stalk:
 ; ---------------------------------------------------------
 Wolfos_Act_Circle:
 {
+  JSR Wolfos_FacePlayerSmooth
+  ; Evaluate frontal Guard BEFORE ProcessCombatDamage so frame-1 close slashes clink!
+  JSR Wolfos_CheckTriggerGuard : BCC .no_guard
+    JSR Wolfos_ProcessCombatDamage
+    RTS
+  .no_guard
   JSR Wolfos_GuardOff
   JSR Wolfos_ProcessCombatDamage : BCC .not_hit
     RTS
   .not_hit
   JSL Sprite_CheckDamageToPlayerSameLayer
-  JSR Wolfos_FacePlayerSmooth
-  JSR Wolfos_CheckTriggerGuard : BCC .no_guard
-    RTS
-  .no_guard
 
   JSR Wolfos_ComputeDeltaToPlayer ; A = clamped Manhattan dist
   STA.b $0C                       ; Pass current dist to ApplyCircleVelocity
@@ -1465,6 +1509,11 @@ Wolfos_SpawnIceShard:
   LDA.b #!WolfosSub_IceShard : STA.w SprSubtype, Y
   LDA.b #$00 : STA.w SprAction, Y
   TXA : STA.w SprMiscA, Y              ; Parent Wolfos slot
+  ; Sprite_SpawnDynamically copies parent SprMiscC (which Wolfos uses as prev_hp)!
+  ; Overwrite SprMiscC ($0DE0,Y) with facing 0=R,1=L,2=D,3=U so vanilla shield
+  ; blocking ($06F19F Sprite_ToLink_Directions_opposing2) works in all 4 dirs!
+  LDA.w SprMiscE, X : STA.w SprMiscC, Y
+  LDA.w SprFloor, X : STA.w SprFloor, Y ; Inherit parent collision layer
   LDA.b #$00 : STA.w SprNbrOAM, Y      ; 1 OAM tile (compact 8x8)
   LDA.b #$45 : STA.w SprHitbox, Y      ; Statis=1 (bit 6) + compact 8x4 hitbox $05
   LDA.b #$01 : STA.w SprHealth, Y
@@ -1550,6 +1599,8 @@ Wolfos_IceShard_Main:
   JSL Sprite_Move
   JSL Sprite_CheckTileCollision : BNE .burst
   JSL Sprite_CheckDamageToPlayerSameLayer : BCS .burst
+  ; Shield block sets SprState=0 and returns CLC; exit cleanly without extra burst.
+  LDA.w SprState, X : BEQ .done
 
   ; Leave frosty sparkle trail every 8 frames
   LDA.w SprTimerA, X : AND.b #$07 : BNE .done
@@ -1570,6 +1621,9 @@ Wolfos_IceShard_Main:
 ; Child Ice Shard Compact 8x8 Draw (ice_wolfos.4bpp n=1 tiles $88/$89/$98!)
 Wolfos_IceShard_Draw:
 {
+  LDA.l Wolfos_VramState : CMP.b #$01 : BEQ +
+    RTS
+  +
   JSL Sprite_PrepOamCoord : BCC .on_screen
     RTS
   .on_screen
@@ -1622,9 +1676,10 @@ Wolfos_SetStdDamageTable:
     DEX : BPL .loop
   PLX
   RTS
-  ;    BA   D1   D2   D3   D4   HM   AR   HS   BM   SA   PD   FR   IR   BB   ET   QU
+  ;    BA   D1   D2   D3   D4   S5   AR   HS   BM   SA   PD   FR   IR   BB   ET   QU
+  ; Note: Hammer uses class $03 (D3/8 HP at $06ED78); $05 is Gold Sword Spin ($10).
   .tbl
-  db $03, $01, $01, $01, $01, $03, $00, $01, $01, $02, $00, $04, $04, $01, $03, $01
+  db $03, $01, $01, $01, $01, $01, $00, $01, $01, $02, $00, $04, $04, $01, $03, $01
 }
 
 Wolfos_SetIceDamageTable:
@@ -1636,10 +1691,10 @@ Wolfos_SetIceDamageTable:
     DEX : BPL .loop
   PLX
   RTS
-  ;    BA   D1   D2   D3   D4   HM   AR   HS   BM   SA   PD   FR   IR   BB   ET   QU
+  ;    BA   D1   D2   D3   D4   S5   AR   HS   BM   SA   PD   FR   IR   BB   ET   QU
   ; FR=$05 (16 HP melt!), BB=$02 (64 HP!), IR=$00 & ET=$00 (Ice Immune!)
   .tbl
-  db $03, $01, $01, $01, $01, $03, $00, $01, $01, $02, $00, $05, $00, $02, $00, $01
+  db $03, $01, $01, $01, $01, $01, $00, $01, $01, $02, $00, $05, $00, $02, $00, $01
 }
 
 ; =========================================================
