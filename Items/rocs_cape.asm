@@ -799,8 +799,9 @@ endif
 ; RocsCape_MantleNmiUpload (JSL/RTL chained from GustJar_NmiUpload)
 ; Streams 128 B billowing crimson mantle (64B->$4070 + 64B->$4170 = CHR $07)
 ; for MC Link & Fierce Deity glides; skips GBC ($06/$3B) & inactive glides.
-; Dirty-cached via RocsCape_MantleUploadedTag ($80|wave_frame) so steady frames
-; avoid redundant VBlank DMA; clears tag when inactive or slot $4070 is reused.
+; Runs after vanilla $008A5C/$008AA2 (which overwrite $4070/$4170 every frame
+; with Shield/aux tiles), so active glides must re-upload every frame (mirroring
+; GaroGlide_NmiUpload); records $80|wave_frame in RocsCape_MantleUploadedTag.
 ; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
 ; Exit:  preserves A, X, Y, P, DBR; restores $4304=#$7E & $4302=$0ADC cleanly.
 ; ------------------------------------------------------------------------------
@@ -834,12 +835,6 @@ RocsCape_MantleNmiUpload:
 .have_frame
   PHA
   ORA.b #$80
-  CMP.l RocsCape_MantleUploadedTag : BNE .do_upload
-    PLA
-    PLA : PLP
-    RTL
-
-.do_upload
   STA.l RocsCape_MantleUploadedTag
   PLA
   SEP #$20 : REP #$10

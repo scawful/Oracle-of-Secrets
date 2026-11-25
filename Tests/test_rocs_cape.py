@@ -465,6 +465,12 @@ class TestRocsCape(unittest.TestCase):
                 )
                 self.assertEqual(fx.hw_regs[0x4304], 0x7E)
                 self.assertEqual(fx.hw_regs[0x4302] | (fx.hw_regs[0x4303] << 8), 0x1234)
+                # Steady frame (same tick / wave) must still re-upload $4070/$4170 because
+                # vanilla $008A5C/$008AA2 overwrite $4070/$4170 every NMI with Shield/aux tiles.
+                fx.dma_transfers.clear()
+                fx.put(ROCS_TICK, rtick + 1)
+                fx.run_jsl("RocsCape_MantleNmiUpload", db=0x00, mf=True, xf=False)
+                self.assertEqual([(t[0], t[2]) for t in fx.dma_transfers], [(0x4070, 64), (0x4170, 64)])
 
     def test_is_active_preserves_m16_accumulator_and_shield_wire(self) -> None:
         fx = self.make_fx()
