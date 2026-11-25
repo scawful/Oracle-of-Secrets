@@ -24,11 +24,19 @@
 ;   4: StrollDown
 ;
 ; MESSAGES:
-;   0x1D - Generic Korok greeting
+;   $001D - Generic Korok greeting (non-Cove / unmatched home)
+;   $01F0..$01F4 - SW $81 Cove lore placeholders (Hide-and-Seek indices 0..4)
+;     Final spoken text still awaits scawful OK; IDs stay as placeholders.
+;
+; NIGHT / PHASE-2 PARITY (decisions.org, 2026-09-26):
+;   Map $81 phase-2 OW sprite pointer must equal phase-1 (shared list).
+;   Expanded tables: OW_SPR_PTRS_EXPANDED[1/2] + $81*2 (PC $1417BA for phase-2).
+;   Child maps $82/$89/$8A stay empty ($C881); the 2x2 large area loads from $81.
 ;
 ; GRAPHICS:
 ;   Uses custom sprite sheets loaded via ApplyKorokSpriteSheets
 ;   Flag $0AA5 tracks if sheets are loaded
+;   Packed frame props carry OBJ palette 3 ($27 / hflip $67) for all variants
 ;
 ; MOVEMENT:
 ;   KorokPolishWalkSpeed = 4, leash 16px from the home stashed in Prep
@@ -40,9 +48,7 @@
 ;   - Korok minigame: single special map (beat sheet, 2026-02-12 ruling)
 ;
 ; TODO:
-;   - Implement Korok minigame tracking
-;   - Add unique dialogue per variant
-;   - Add hide-and-seek reward system
+;   - Korok music minigame / Heart Piece (Q-OOS-01) beyond Hide-and-Seek
 ; =========================================================
 
 !SPRID              = Sprite_Korok
@@ -518,6 +524,10 @@ macro Korok_F3(dx2, dy2, c2, p2, dx1, dy1, c1, p1, dx0, dy0, c0, p0)
   db <dx0>, (<dy0>)&$FF, <c0>, <p0>
 endmacro
 
+; Shared draw: honor Sprite_PrepOamCoord Carry (C=1 = off-screen). Returning
+; SEC skips Sprite_DrawShadow in Sprite_Korok_Long so 9-bit X cannot wrap a
+; ghost tile onto the opposite edge. Palette/chr come from the packed tables
+; (no per-variant AND #$F1 : ORA #$06 override).
 Sprite_Korok_DrawMakar:
   LDY.b #$00
   BRA Korok_DrawShared
