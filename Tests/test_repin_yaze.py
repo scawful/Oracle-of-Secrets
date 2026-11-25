@@ -59,7 +59,8 @@ class RepinYazeTest(unittest.TestCase):
         self.old_yaze_sha = _write_exec(self.old_q / "yaze.app/Contents/MacOS/yaze", "#!/bin/sh\necho old-yaze\n")
         self.old_z3ed_sha = _write_exec(self.old_q / "z3ed", "#!/bin/sh\necho old-z3ed\n")
 
-        self.new_yaze_sha = _write_exec(self.new_q / "yaze.app/Contents/MacOS/yaze", "#!/bin/sh\necho new-yaze\n")
+        # A healthy yaze keeps running after a headless start; the gate stops it.
+        self.new_yaze_sha = _write_exec(self.new_q / "yaze.app/Contents/MacOS/yaze", "#!/bin/sh\nexec sleep 30\n")
         self.new_z3ed_sha = _write_exec(
             self.new_q / "z3ed",
             "#!/usr/bin/env python3\n"
@@ -135,10 +136,12 @@ class RepinYazeTest(unittest.TestCase):
             test_rom=self.test_rom,
             test_manifest=self.good_manifest,
             dry_run=True,
+            startup_seconds=0.5,
             home_dir=self.fake_home,
         )
         self.assertTrue(dry["dry_run"])
         self.assertEqual(dry["graphics_doctor"]["status"], "passed")
+        self.assertEqual(dry["startup_check"]["status"], "passed")
         self.assertEqual(self.launcher.read_bytes(), before_launcher_bytes)
         self.assertEqual(os.readlink(self.yaze_link), str(self.old_q / "yaze.app"))
         self.assertFalse((self.new_q / "yaze.sha256").exists())
@@ -156,6 +159,7 @@ class RepinYazeTest(unittest.TestCase):
             test_rom=self.test_rom,
             test_manifest=self.good_manifest,
             dry_run=False,
+            startup_seconds=0.5,
             home_dir=self.fake_home,
         )
         self.assertFalse(applied["dry_run"])
@@ -192,6 +196,27 @@ class RepinYazeTest(unittest.TestCase):
                 test_manifest=self.bad_manifest,
                 home_dir=self.fake_home,
             )
+        self.assertEqual(os.readlink(self.yaze_link), str(self.old_q / "yaze.app"))
+        self.assertEqual(os.readlink(self.z3ed_link), str(self.old_q / "z3ed"))
+
+    def test_yaze_that_dies_at_startup_refuses_repin(self):
+        # 2026-11-24: 653d076f7 aborted in ThemeManager::Get() on first open.
+        _write_exec(self.new_q / "yaze.app/Contents/MacOS/yaze", "#!/bin/sh\necho theme init\nkill -ABRT $$\n")
+        before_launcher_bytes = self.launcher.read_bytes()
+        with self.assertRaisesRegex(ry.RepinError, r"(?s)did not survive headless startup \(signal SIGABRT.*theme init"):
+            ry.repin(
+                qualified_dir=self.new_q,
+                launcher=self.launcher,
+                z3ed_link=self.z3ed_link,
+                yaze_link=self.yaze_link,
+                rollback_dir=self.rollback_dir,
+                lock_script=LOCK_SCRIPT,
+                stamp=True,
+                skip_manifest_check=True,
+                startup_seconds=5,
+                home_dir=self.fake_home,
+            )
+        self.assertEqual(self.launcher.read_bytes(), before_launcher_bytes)
         self.assertEqual(os.readlink(self.yaze_link), str(self.old_q / "yaze.app"))
         self.assertEqual(os.readlink(self.z3ed_link), str(self.old_q / "z3ed"))
 
@@ -246,6 +271,7 @@ class RepinYazeTest(unittest.TestCase):
                 "--stamp",
                 "--dry-run",
                 "--skip-manifest-check",
+                "--startup-seconds", "0.5",
                 "--launcher", str(self.launcher),
                 "--z3ed-link", str(self.z3ed_link),
                 "--yaze-link", str(self.yaze_link),

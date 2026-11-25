@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Atomic Oracle yaze/z3ed repin helper with checksum, lock, doctor, and rollback gates.
+"""Atomic Oracle yaze/z3ed repin helper with checksum, lock, doctor, startup, and rollback gates.
 
 Keeps Open Oracle.command, ~/.local/bin/z3ed, and ~/.yaze/oracle/yaze.app pinned
 to the same qualified directory while preserving --editor_control=true.
@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -35,6 +36,8 @@ DEFAULT_ROLLBACK_DIR = Path("~/.yaze/rollbacks").expanduser()
 DEFAULT_LOCK_SCRIPT = Path(__file__).resolve().with_name("project_rom_lock.py")
 
 YAZE_REL_BIN = Path("yaze.app/Contents/MacOS/yaze")
+# A qualified yaze must still be running this long after a headless start.
+DEFAULT_STARTUP_SECONDS = 8.0
 SHA256_RE = re.compile(r"^([0-9a-fA-F]{64})\b")
 PINNED_APP_RE = re.compile(
     r"^(?P<prefix>\s*oracle_app=)(?!.*nightly/current).*yaze\.app/Contents/MacOS/yaze\s*$",
@@ -225,6 +228,47 @@ def run_graphics_doctor(
     }
 
 
+def run_startup_check(yaze_bin: Path, seconds: float = DEFAULT_STARTUP_SECONDS) -> dict[str, Any]:
+    """Start yaze headless with scratch settings and refuse a build that exits.
+
+    Headless mode skips the macOS app delegate (no window, no Dock icon) but still
+    runs Controller::OnEntry and EditorManager::Initialize, where a startup crash
+    happens. HOME and YAZE_APP_DATA_DIR point at a temporary folder so the check
+    never reads or writes the user's settings.
+    """
+    with tempfile.TemporaryDirectory(prefix="repin-yaze-startup-") as data:
+        log_path = Path(data) / "startup.log"
+        env = dict(os.environ, HOME=data, YAZE_APP_DATA_DIR=data)
+        with log_path.open("wb") as log:
+            proc = subprocess.Popen(
+                [str(yaze_bin), "--headless", "--startup_welcome=hide"],
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+            try:
+                rc = proc.wait(timeout=seconds)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+                return {"status": "passed", "mode": "headless", "seconds": seconds}
+        tail = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-8:]
+    if rc < 0:
+        try:
+            how = f"signal {signal.Signals(-rc).name}"
+        except ValueError:
+            how = f"signal {-rc}"
+    else:
+        how = f"exit {rc}"
+    detail = "\n".join(tail).strip() or "(no output)"
+    raise RepinError(f"yaze did not survive headless startup ({how} within {seconds:g}s):\n{detail}")
+
+
 def _format_launcher_app_expr(yaze_bin: Path, home_dir: Path | None = None) -> str:
     home = (home_dir or Path.home()).resolve()
     resolved = yaze_bin.resolve()
@@ -321,6 +365,8 @@ def repin(
     test_rom: Path | None = None,
     test_manifest: Path | None = None,
     skip_manifest_check: bool = False,
+    skip_startup_check: bool = False,
+    startup_seconds: float = DEFAULT_STARTUP_SECONDS,
     dry_run: bool = False,
     home_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -339,6 +385,12 @@ def repin(
         doctor_result = run_graphics_doctor(qinfo["z3ed_bin"], test_rom, test_manifest)
     else:
         doctor_result = {"status": "skipped", "reason": "no --test-rom/--test-manifest provided"}
+
+    startup_result: dict[str, Any]
+    if skip_startup_check:
+        startup_result = {"status": "skipped", "reason": "--skip-startup-check"}
+    else:
+        startup_result = run_startup_check(qinfo["yaze_bin"], startup_seconds)
 
     launcher_path = launcher.expanduser()
     if not launcher_path.is_file():
@@ -383,6 +435,7 @@ def repin(
             "qualified_dir": str(qinfo["qualified_dir"]),
             "stamped": qinfo["stamped"],
             "graphics_doctor": doctor_result,
+            "startup_check": startup_result,
             "before": before,
             "after": planned_after,
             "rollback_dir": None,
@@ -440,6 +493,7 @@ def repin(
         "qualified_dir": str(qinfo["qualified_dir"]),
         "stamped": qinfo["stamped"],
         "graphics_doctor": doctor_result,
+        "startup_check": startup_result,
         "before": before,
         "after": actual_after,
         "rollback_dir": str(rb_dir),
@@ -454,6 +508,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--test-rom", type=Path, default=None, help="ROM path for z3ed graphics-doctor preflight")
     ap.add_argument("--test-manifest", type=Path, default=None, help="Manifest path for z3ed graphics-doctor preflight")
     ap.add_argument("--skip-manifest-check", action="store_true", help="Skip z3ed graphics-doctor preflight")
+    ap.add_argument("--skip-startup-check", action="store_true", help="Skip the headless yaze startup check")
+    ap.add_argument(
+        "--startup-seconds",
+        type=float,
+        default=DEFAULT_STARTUP_SECONDS,
+        help="Seconds yaze must stay running after a headless start (default %(default)s)",
+    )
     ap.add_argument("--dry-run", action="store_true", help="Validate and show planned changes without writing")
     ap.add_argument("--launcher", type=Path, default=DEFAULT_LAUNCHER)
     ap.add_argument("--z3ed-link", type=Path, default=DEFAULT_Z3ED_LINK)
@@ -476,6 +537,8 @@ def main(argv: list[str] | None = None) -> int:
             test_rom=args.test_rom,
             test_manifest=args.test_manifest,
             skip_manifest_check=args.skip_manifest_check,
+            skip_startup_check=args.skip_startup_check,
+            startup_seconds=args.startup_seconds,
             dry_run=args.dry_run,
         )
     except RepinError as exc:
@@ -488,6 +551,7 @@ def main(argv: list[str] | None = None) -> int:
         mode_tag = "DRY-RUN" if result["dry_run"] else "REPINNED"
         print(f"[{mode_tag}] qualified={result['qualified_dir']}")
         print(f"  graphics-doctor: {result['graphics_doctor']}")
+        print(f"  startup-check: {result['startup_check']}")
         print(f"  launcher: {result['before']['launcher']['sha256']} -> {result['after']['launcher']['sha256']}")
         print(
             f"  yaze.app: {result['before']['yaze_link']['binary_sha256']} -> "
