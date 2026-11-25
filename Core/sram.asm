@@ -588,6 +588,8 @@ ReservedSave            = $7EF3CB
 
 ; ---------------------------------------------------------
 ; Player Name ($7EF3D9-3E4) - US 6 characters, 16-bit each
+; MQ-09 audit: keep these exact offsets; file-menu + save copy
+; assume the vanilla US 12-byte name block ending at $7EF3E4.
 ; ---------------------------------------------------------
 PlayerName1L            = $7EF3D9
 PlayerName1H            = $7EF3DA
@@ -601,15 +603,18 @@ PlayerName5L            = $7EF3E1
 PlayerName5H            = $7EF3E2
 PlayerName6L            = $7EF3E3
 PlayerName6H            = $7EF3E4
+assert PlayerName1L == $7EF3D9 && PlayerName6H == $7EF3E4, "PlayerName block drifted"
 
 ; ---------------------------------------------------------
 ; Valid Save Marker ($7EF3E5-3E6) - fixed $55AA signature
-; (Actual SRAM checksum lives at $7EF4FE-4FF)
+; (Actual inverse checksum lives at $7EF4FE-4FF = SaveInverseChecksum*)
+; SaveChecksum* is a legacy alias for the $55AA marker, NOT the word sum.
 ; ---------------------------------------------------------
 SaveValidMarkerL        = $7EF3E5
 SaveValidMarkerH        = $7EF3E6
 SaveChecksumL           = SaveValidMarkerL
 SaveChecksumH           = SaveValidMarkerH
+assert SaveValidMarkerL == $7EF3E5 && SaveValidMarkerH == $7EF3E6, "SaveValidMarker drifted"
 
 ; ---------------------------------------------------------
 ; Games Played Per Dungeon ($7EF3E7-3FF, indexed by $040C)
@@ -638,9 +643,10 @@ GamesCurrentSegment     = $7EF403
 DeathsMaxed             = $7EF405
 DeathCountTotal         = $7EF405
 
-; Inverse checksum
+; Inverse checksum (word sum target $5A5A; not the $55AA marker)
 SaveInverseChecksumL    = $7EF4FE
 SaveInverseChecksumH    = $7EF4FF
+assert SaveInverseChecksumL == $7EF4FE, "SaveInverseChecksum drifted"
 
 ; =========================================================
 ; 9. FOLLOWER SYSTEM ($7EF3CC-D3)
