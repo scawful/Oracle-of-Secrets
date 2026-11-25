@@ -14,6 +14,11 @@ import time
 import unittest
 from unittest.mock import patch
 
+import sys as _sys
+from pathlib import Path as _Path
+_REPO_ROOT = str(_Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in _sys.path:
+    _sys.path.insert(0, _REPO_ROOT)  # allow `python3 Tests/<file>.py` as well as -m unittest
 from Scripts.QA import campaign_series as series
 
 

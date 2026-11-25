@@ -14,6 +14,11 @@ from unittest.mock import patch
 
 from PIL import Image
 
+import sys as _sys
+from pathlib import Path as _Path
+_REPO_ROOT = str(_Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in _sys.path:
+    _sys.path.insert(0, _REPO_ROOT)  # allow `python3 Tests/<file>.py` as well as -m unittest
 from Scripts.QA.campaign_model import (
     ACTIONS, CampaignModelError, chat_json, choose_action, choose_action_from_text,
 )

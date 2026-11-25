@@ -25,6 +25,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import sys as _sys
+from pathlib import Path as _Path
+_REPO_ROOT = str(_Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in _sys.path:
+    _sys.path.insert(0, _REPO_ROOT)  # allow `python3 Tests/<file>.py` as well as -m unittest
 from Tests.test_menu_journal_submenu import JournalCpu, decode_tile, load_lakesnes, parse_sym
 
 ROOT = Path(__file__).resolve().parents[1]

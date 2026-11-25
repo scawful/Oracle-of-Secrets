@@ -61,6 +61,11 @@ if str(ROOT / "Scripts/Generate") not in sys.path:
     sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 
 import pack_wardrobe_sheets as packer  # noqa: E402
+import sys as _sys
+from pathlib import Path as _Path
+_REPO_ROOT = str(_Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in _sys.path:
+    _sys.path.insert(0, _REPO_ROOT)  # allow `python3 Tests/<file>.py` as well as -m unittest
 from Tests.test_menu_journal_submenu import (  # noqa: E402
     JournalCpu,
     decode_tile,

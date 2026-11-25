@@ -10,6 +10,11 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
+import sys as _sys
+from pathlib import Path as _Path
+_REPO_ROOT = str(_Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in _sys.path:
+    _sys.path.insert(0, _REPO_ROOT)  # allow `python3 Tests/<file>.py` as well as -m unittest
 from Scripts.QA import campaign_vision as vision
 from Scripts.QA.campaign_model import CampaignModelError
 
