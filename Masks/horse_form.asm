@@ -382,31 +382,10 @@ endif
 }
 
 ; Restores vanilla $0351 hoof/stride FX while mounted (cleared by OW loaders otherwise).
+; Body lives in Masks/horse_mounted_helpers.asm ($53D000-$53E000) to keep $538000-$53D000 roomy.
 HorseForm_SyncTussleReaction:
 {
-  LDA.l Horse_State : BNE .clear
-  LDA.b $5D : CMP.b #$02 : BNE .clear
-  LDA.b $F0 : AND.b #$0F : BEQ .clear
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0006 : STA.b $02
-  LDA.b $20 : CLC : ADC.w #$000D : STA.b $00
-  SEP #$20
-  JSL Horse_GetTileAttr
-  CMP.b #$40 : BEQ .grass
-  CMP.b #$48 : BEQ .grass
-  CMP.b #$0C : BEQ .shallow
-  CMP.b #$1C : BEQ .shallow
-  LDA.b #$00 : BRA .store
-  .grass
-  LDA.b #$02 : BRA .store
-  .shallow
-  LDA.b #$01
-  .store
-  STA.w $0351
-  RTS
-  .clear
-  STZ.w $0351
-  RTS
+  JMP HorseForm_SyncTussleReaction_Impl
 }
 
 ; ---------------------------------------------------------

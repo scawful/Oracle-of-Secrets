@@ -254,6 +254,61 @@ Horse_TryBDismount:
   CLC
   RTS
 }
+
+; Restores vanilla $0351 hoof/stride FX while mounted, grounded, and moving
+; (cleared by OW loaders otherwise), querying Link's hoof tile via Horse_QueryTileAt.
+; Entry/Exit: M=8, X=8 (preserves A/X/Y/DBR/P and DP $04/$0A/$0C).
+HorseForm_SyncTussleReaction_Impl:
+{
+  PHP : PHB
+  REP #$30
+  PHA : PHX : PHY
+  SEP #$30
+  LDA.b #$00 : PHA : PLB              ; DBR=$00 mirrors WRAM $0000..$1FFF
+
+  LDA.w !HorseHelpers_CurrentMask : CMP.b #!HorseHelpers_MaskId : BNE .clear
+  LDA.b $1B : ORA.b $5D : ORA.b $4D : BNE .clear
+  LDA.l Horse_State : ORA.l Horse_JumpTimer : BNE .clear
+  LDA.b $25 : BMI .chk_neg_z
+    LDA.b $24 : BNE .clear
+    BRA .chk_move
+  .chk_neg_z
+  LDA.b $24 : CMP.b #$F0 : BCC .clear
+  .chk_move
+  LDA.b $F0 : AND.b #$0F : BEQ .clear
+
+  REP #$20
+  LDA.b $04 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0C
+  LDA.b $20 : CLC : ADC.w #$000D : STA.b $0A
+  SEP #$20
+  JSR Horse_QueryTileAt
+  TAX
+  REP #$20
+  PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $04
+  SEP #$20
+  TXA
+  CMP.b #$40 : BEQ .grass             ; Overworld ThickGrass (Tile16 $037E)
+  CMP.b #$04 : BEQ .grass             ; Vanilla ThickGrass fallback
+  CMP.b #$09 : BEQ .shallow           ; Overworld ShallowWater (e.g. $02C4)
+  LDA.b #$00 : BRA .store
+  .grass
+  LDA.b #$02 : BRA .store
+  .shallow
+  LDA.b #$01
+  .store
+  STA.w $0351
+  BRA .done
+
+  .clear
+  STZ.w $0351
+
+  .done
+  REP #$30
+  PLY : PLX : PLA
+  PLB : PLP
+  RTS
+}
 HorseMountedHelpers_End:
 
 ; =========================================================
@@ -560,7 +615,7 @@ HorseClearance_TryNudge:
   .step_x : dw $FFFF, $0001, $0000, $0000
   .step_y : dw $0000, $0000, $FFFF, $0001
   .flank_x: dw $FFFA, $0015, $0008, $0008
-  .flank_y: dw $000A, $000A, $FFF6, $0013
+  .flank_y: dw $000A, $000A, $FFF8, $0013
   .foot_x : dw $0002, $000D, $0008, $0008
   .foot_y : dw $000C, $000C, $0008, $0016
 }
