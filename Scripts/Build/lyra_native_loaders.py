@@ -620,8 +620,54 @@ def require_native_runtime_resources(image):
             'this Build cannot publish revision4 source as runnable output')
 
 
+# Overworld/abyss_tile16_bank.asm (OOST v1) hooks every Tile16 reader above with
+# a JSL to a Bank $6A helper. Each helper ends in a non-Abyss ".world0" path that
+# must keep reading dictionary 400. These decoders find that path and return its
+# operand so verify_dictionary_readers() checks the same binding as before.
+ABYSS_HELPER_SCAN = 64
+
+
+def _jsl_target_pc(image, address):
+    at = pc(address)
+    require(at + 3 <= len(image) and image[at - 1] == 0x22,
+            f'Native dictionary reader opcode changed at {address:06X}')
+    target = pc(int.from_bytes(image[at:at + 3], 'little'))
+    require(0 <= target < len(image) - ABYSS_HELPER_SCAN,
+            f'Abyss Tile16 reader target outside ROM at {address:06X}')
+    return target
+
+
+def _abyss_world0_long_operand(image, address):
+    """AbyssTile16_ReadN: last "LDA.l long,X : RTL" (BF lo hi bank 6B)."""
+    target = _jsl_target_pc(image, address)
+    body = image[target:target + ABYSS_HELPER_SCAN]
+    hits = [i for i in range(len(body) - 4) if body[i] == 0xBF and body[i + 4] == 0x6B]
+    require(len(hits) == 3,
+            f'Abyss Tile16 reader at {address:06X} is not an OOST v1 ReadN helper')
+    return int.from_bytes(body[hits[-1] + 1:hits[-1] + 4], 'little')
+
+
+def _abyss_world0_word_operand(image, address, offset):
+    """AbyssTile16_FullN replaces "LDA.w abs,Y : STA.l $7F20x0,X" (7 bytes)
+    with "JSL : NOP #3"; its world0 tail is "B9 lo hi 9F dest 6B"."""
+    at = pc(address)
+    require(image[at + 3:at + 6] == b'\xEA\xEA\xEA',
+            f'Native Tile16 word reader disagrees at {address:06X}')
+    target = _jsl_target_pc(image, address)
+    body = image[target:target + ABYSS_HELPER_SCAN]
+    dest = 0x7F2000 if offset in (0, 2) else 0x7F2040
+    tail = bytes([0x9F]) + dest.to_bytes(3, 'little') + bytes([0x6B])
+    hits = [i for i in range(len(body) - 7) if body[i] == 0xB9 and body[i + 3:i + 8] == tail]
+    require(len(hits) == 1,
+            f'Abyss Tile16 word reader at {address:06X} is not an OOST v1 FullN helper')
+    return int.from_bytes(body[hits[0] + 1:hits[0] + 3], 'little')
+
+
 def verify_dictionary_readers(image, entries):
     """Bind the first producer to all56 existing dictionary operand sites.
+
+    A site may instead hold the OOST v1 Abyss Tile16 JSL; its non-Abyss path is
+    decoded and bound to the same dictionary operand.
 
     Locations below are operand addresses, with their opcode immediately
     before them. Compare mapped addresses so legitimate FastROM aliases work.
@@ -633,9 +679,17 @@ def verify_dictionary_readers(image, entries):
     readers = tuple((400, address, offset) for address, offset in TILE16_LONG_READERS)
     for entry_id, address, offset in readers + TILE32_LONG_READERS:
         at = pc(address)
-        require(at + 3 <= len(image) and image[at - 1] == 0xBF,
-                f'Native dictionary reader opcode changed at {address:06X}')
-        actual = int.from_bytes(image[at:at + 3], 'little')
+        require(at + 3 <= len(image) and image[at - 1] in (0xBF, 0x22),
+                f'Native dictionary reader opcode changed at {address:06X}'
+                f' (found {image[at - 1:at + 3].hex(" ").upper() if at <= len(image) else "EOF"})')
+        if image[at - 1] == 0x22:
+            # Overworld/abyss_tile16_bank.asm replaces this LDA.l with a same-size
+            # JSL whose non-Abyss path must read the same dictionary entry.
+            require(entry_id == 400,
+                    f'Native dictionary reader opcode changed at {address:06X}')
+            actual = _abyss_world0_long_operand(image, address)
+        else:
+            actual = int.from_bytes(image[at:at + 3], 'little')
         require(pc(actual) == pc(entries[entry_id][0] + offset),
                 f'Native dictionary reader operand disagrees at {address:06X}')
     target = entries[400][0]
@@ -646,9 +700,13 @@ def verify_dictionary_readers(image, entries):
                 f'Native Tile16 bank reader disagrees at {address:06X}')
     for address, offset in TILE16_WORD_READERS:
         at = pc(address)
-        require(at + 2 <= len(image) and image[at - 1] == 0xB9
-                and int.from_bytes(image[at:at + 2], 'little')
-                == ((target + offset) & 0xFFFF),
+        if at - 1 < len(image) and image[at - 1] == 0x22:
+            operand = _abyss_world0_word_operand(image, address, offset)
+        else:
+            require(at + 2 <= len(image) and image[at - 1] == 0xB9,
+                    f'Native Tile16 word reader disagrees at {address:06X}')
+            operand = int.from_bytes(image[at:at + 2], 'little')
+        require(operand == ((target + offset) & 0xFFFF),
                 f'Native Tile16 word reader disagrees at {address:06X}')
 
 

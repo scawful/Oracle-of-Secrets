@@ -318,6 +318,80 @@ class Revision3DirectoryEncodingTest(unittest.TestCase):
             image[N.pc(address)] |= 0x80
         self.assertIn('!SPECIAL_OVERWORLD_NATIVE = 1', N.reader_constants(bytes(image)))
 
+    def _abyss_hooked_image(self):
+        """Patch every Tile16 reader with the OOST v1 Abyss JSL form.
+
+        Helper bodies mirror the Overworld/abyss_tile16_bank.asm macros byte for
+        byte except branch displacements, which the verifier does not read.
+        """
+        image = bytearray(self.installed_image())
+        base = 0x428000
+        helpers = {}
+
+        def put(body):
+            snes = base + sum(len(b) for b in helpers.values())
+            helpers[snes] = body
+            image[N.pc(snes):N.pc(snes) + len(body)] = body
+            return snes
+
+        def long(op, addr):
+            return bytes([op]) + addr.to_bytes(3, 'little')
+
+        guard = (long(0xAF, 0x7E008A) + bytes([0x29, 0xC0, 0, 0x49, 0x40, 0, 0xD0, 0])
+                 + long(0xAF, 0x7E001B) + bytes([0x29, 0xFF, 0, 0xD0, 0])
+                 + long(0xAF, 0x0FFF16) + bytes([0x89, 1, 0, 0xF0, 0]))
+        read = {q: put(guard + bytes([0x8A, 0x89, 0, 0x40, 0xD0, 0])
+                       + long(0xBF, 0xE4C000 + q) + b'\x6B'
+                       + long(0xBF, 0xE7C000 + q) + b'\x6B'
+                       + long(0xBF, 0xBD8000 + q) + b'\x6B')
+                for q in (0, 2, 4, 6)}
+
+        def full(q, dest):
+            store = long(0x9F, dest)
+            return put(guard + bytes([0xDA, 0xBB, 0x8A, 0x89, 0, 0x40, 0xD0, 0])
+                       + long(0xBF, 0xE4C000 + q) + bytes([0x80, 0])
+                       + long(0xBF, 0xE7C000 + q) + b'\xFA' + store + b'\x48\x68\x6B'
+                       + bytes([0xB9]) + (0x8000 + q).to_bytes(2, 'little') + store + b'\x6B')
+
+        for address, offset in N.TILE16_LONG_READERS:
+            at = N.pc(address)
+            image[at - 1:at + 3] = long(0x22, read[offset])
+        for address, offset in N.TILE16_WORD_READERS:
+            at = N.pc(address)
+            dest = 0x7F2000 if offset in (0, 2) else 0x7F2040
+            image[at - 1:at + 6] = long(0x22, full(offset, dest)) + b'\xEA\xEA\xEA'
+        return image, read
+
+    def test_dictionary_readers_accept_abyss_tile16_jsl_form(self):
+        image, _ = self._abyss_hooked_image()
+        self.assertIn('!SPECIAL_OVERWORLD_NATIVE = 1', N.reader_constants(bytes(image)))
+
+    def test_abyss_tile16_jsl_form_must_keep_dictionary_binding(self):
+        image, read = self._abyss_hooked_image()
+        cases = {}
+        wrong = bytearray(image)  # world0 fallback reads the wrong quadrant
+        body_pc = N.pc(read[0])
+        fallback = bytes(wrong[body_pc:body_pc + 64]).rfind(b'\xBF')
+        wrong[body_pc + fallback + 1] ^= 0x02
+        cases['operand'] = wrong
+        word_at = N.pc(N.TILE16_WORD_READERS[0][0])
+        nop = bytearray(image)
+        nop[word_at + 3] = 0x00
+        cases['nop'] = nop
+        tile32 = bytearray(image)
+        t_at = N.pc(N.TILE32_LONG_READERS[0][1])
+        tile32[t_at - 1:t_at + 3] = bytes([0x22]) + read[0].to_bytes(3, 'little')
+        cases['tile32'] = tile32
+        dest = bytearray(image)
+        dest_target = int.from_bytes(dest[word_at:word_at + 3], 'little')
+        tail = bytes(dest[N.pc(dest_target):N.pc(dest_target) + 64]).rfind(b'\x9F')
+        dest[N.pc(dest_target) + tail + 2] ^= 0x01
+        cases['dest'] = dest
+        for name, case in cases.items():
+            with self.subTest(case=name):
+                with self.assertRaises(ValueError):
+                    N.reader_constants(bytes(case))
+
     def test_build_rejects_payload_mirror_or_call_changes(self):
         # Build-verification fixture supplies five actual four-byte call bindings.
         # Helper bodies are synthetic here: no engine or terrain proof is claimed.
