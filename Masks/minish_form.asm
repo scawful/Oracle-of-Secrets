@@ -5,6 +5,12 @@
 ; =========================================================
 
 ; Overworld Collision Tables
+assert read2($07DA2C) == $DC50 && read2($07DA2E) == $DC50 && read2($07DA30) == $DC50
+org $07DA2C
+  dw LinkState_CheckOWStumpHopRim ; Tile ID 01 OW
+  dw LinkState_CheckOWStumpHopRim ; Tile ID 02 OW
+  dw LinkState_CheckOWStumpHopRim ; Tile ID 03 OW
+
 org $07DAF2
   dw LinkState_CheckForMinishForm ; Tile ID 64
   dw LinkState_CheckMinishTile    ; Tile ID 65
@@ -25,12 +31,25 @@ org $07D8B0
 org $078427 : JSR $9BAA ; Link_HandleAPress ; @hook module=Masks name=$9BAA kind=jsr target=$9BAA
 
 pullpc
-; Walk onto the portal to shrink or grow (MinishPortal_Tick, bank $3A).
-; Leave it before another transformation; no Y, R or D-pad release is required.
+; Overworld solid $01/$02/$03 becomes passable ONLY while leaping over a stump rim
+; (MinishHop_Kind == 0 && MinishHop_State == 2); normal collisions stay intact.
+; Entry: M=16, X=16, DBR=$07.
+LinkState_CheckOWStumpHopRim:
+{
+  LDA.l MinishHop_State : AND.w #$00FF
+  CMP.w #$0002 : BNE .solid
+  LDA.l MinishHop_Kind : AND.w #$00FF
+  BNE .solid
+    RTS
+  .solid
+  JMP $DC50
+}
+
+; Walk onto the portal to shrink or grow: both UW ($27/$64) and OW ($64) route
+; into the unified multi-directional portal hop engine.
 LinkState_CheckForMinishForm:
 {
   LDA.b $1B : AND.w #$00FF : BEQ .old_portal
-  LDA.b RoomIndex : CMP.w #$0005 : BNE .old_portal
     JSL MinishPot_Contact
     RTS
   .old_portal
@@ -42,9 +61,10 @@ LinkState_CheckForMinishForm:
 
 ; =========================================================
 
+; Tile $27 is a solid hookshot block; any room with a nearby $64 pot cluster
+; yields during hop launch/flight/dismount, while unrelated $27 stays solid.
 LinkState_CheckForMinishPotRim:
 {
-  LDA.b RoomIndex : CMP.w #$0005 : BNE .solid
   JSL MinishPot_Contact : BCC .solid
   JMP $DDE5 ; native hookshot detection, no solid response while using a pot
   .solid
@@ -112,6 +132,7 @@ endif
 }
 
 print  "End of Masks/minish_form.asm      ", pc
+assert pc() <= $07FA80, "Masks/minish_form.asm overlapped Items/all_items.asm at $07FA80"
 pushpc
 
 org $079C32 ; @hook module=Masks

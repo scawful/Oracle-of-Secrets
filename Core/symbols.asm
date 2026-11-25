@@ -453,6 +453,22 @@ Portal_ExitDir              = $7ECFBD ; 1B: resolved exit dir (0..3) set by Port
 Portal_WramV2End            = $7ECFBE
 assert Portal_WramV2End <= $7ED000
 
+; Unified Multi-Directional Minish Portal Engine WRAM ($7ECFBE..$7ECFC9, 12 bytes)
+!MINISH_HOP_WRAM_DEFINED    = 1
+MinishHop_WramStart         = $7ECFBE
+assert MinishHop_WramStart == Portal_WramV2End
+MinishHop_State             = $7ECFBE ; 1B: 0=idle, 1=queued, 2=jumping_flip, 3=windup_spin, 4=post_settle
+MinishHop_Timer             = $7ECFBF ; 1B: state countdown / safety timeout
+MinishHop_TargetX           = $7ECFC0 ; 2B: centered pot/stump target X
+MinishHop_TargetY           = $7ECFC2 ; 2B: centered pot/stump target Y
+MinishHop_Kind              = $7ECFC4 ; 1B: 0=OW stump/portal, 1=UW pot/pad
+MinishHop_AreaStamp         = $7ECFC5 ; 2B: $8A (OW) or RoomIndex (UW)
+MinishHop_OrigDir           = $7ECFC7 ; 1B: Link facing ($2F) prior to spin windup
+MinishHop_SpinPhase         = $7ECFC8 ; 1B: spin sub-step / sparkle phase counter
+MinishHop_FlipActive        = $7ECFC9 ; 1B: 1 while portal jump FeatherFlip/FormAnim flip is active
+MinishHop_WramEnd           = $7ECFCA
+assert MinishHop_WramEnd <= $7ED000
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1

@@ -126,6 +126,13 @@ FormAbilities_ClearAll:
     STA.l FormAbilities_WramStart, X
     DEX
     BPL -
+if defined("MINISH_HOP_WRAM_DEFINED")
+  LDX.b #(MinishHop_WramEnd-MinishHop_WramStart-1)
+  -
+    STA.l MinishHop_WramStart, X
+    DEX
+    BPL -
+endif
   LDA.b #$FF : STA.l FormAnim_Pose
   LDA.b $1B : EOR.b $8A : EOR.b $A0 : STA.l FormAction_AreaKey
   PLX
@@ -983,7 +990,11 @@ FormAnim_PoseOamHook:
   .after_z
 
   LDA.l FormAnim_Pose : CMP.b #$FF : BEQ .after_pose
-  LDA.l $7E02E0 : BNE .after_pose
+if defined("MINISH_HOP_WRAM_DEFINED")
+  LDA.l MinishHop_State : CMP.b #$02 : BEQ +
+endif
+    LDA.l $7E02E0 : BNE .after_pose
+  +
   LDA.b $5D : CMP.b #$0A : BEQ .after_pose
     LDA.l FormAnim_Pose : TAY
     LDA.l FormAnim_Frame : STA.b $02
@@ -1555,7 +1566,8 @@ FormAbilities_HandleBButton:
     BRL .exit
 
   .do_minish_scurry
-    ; Preserve Shrine of Origins hop gap ($40/$60) and Pot transitions cleanly
+    ; Preserve Shrine of Origins hop gap ($40/$60), Pot transitions, and Portal engine cleanly
+    LDA.l MinishHop_State : BNE .minish_abort
     LDA.l MinishPortalTimer : AND.b #$F0
     CMP.b #$40 : BEQ .minish_abort
     CMP.b #$60 : BEQ .minish_abort

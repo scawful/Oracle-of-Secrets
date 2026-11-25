@@ -67,6 +67,13 @@ endif
   .clear_glide_gust
   STZ.w $0271, X
   DEX : BPL .clear_glide_gust
+if defined("MINISH_HOP_WRAM_DEFINED")
+  LDA.b #$00
+  LDX.b #(MinishHop_WramEnd-MinishHop_WramStart-1)
+  .clear_minish_hop
+  STA.l MinishHop_WramStart, X
+  DEX : BPL .clear_minish_hop
+endif
   PLX
   RTL
 }
@@ -2012,6 +2019,12 @@ endif
 
 MinishPortal_Maintain:
 {
+  ; Preserve Origins stepping stones ($60..$66) cleanly.
+  LDA.w MinishPortalTimer : AND.b #$F0 : CMP.b #$60 : BEQ .ordinary
+  LDA.l MinishHop_State : BEQ .chk_legacy_40
+    JSL MinishHop_Maintain
+    RTL
+  .chk_legacy_40
   LDA.w MinishPortalTimer : AND.b #$E0 : CMP.b #$40 : BNE .ordinary
     JSL MinishPot_AdvanceHop
     RTL
@@ -2025,7 +2038,7 @@ MinishPortal_Maintain:
     RTL
   .sample
   JSR MinishPortal_CanAct : BCC .exit
-  LDA.w MinishPortalTimer : BPL .exit
+  LDA.w MinishPortalTimer : BPL .try_pre_probe
   ; An older save state can contain the former $FF latch. Keep it latched.
   CMP.b #$FF : BNE .count_absence
     LDA.b #$80 : STA.w MinishPortalTimer
@@ -2034,16 +2047,22 @@ MinishPortal_Maintain:
     JSL MinishPot_StillOnPot : BCS .still_here
     BRA .age
   .outdoors_absence
-  JSR MinishPortal_StillOnPortal : BCC .age
-  .still_here
-    LDA.b #$80 : STA.w MinishPortalTimer
-    RTL
+  JSR MinishPortal_StillOnPortal : BCS .still_here
+  JSL MinishHop_StillNearTarget : BCS .still_here
   .age
   INC.w MinishPortalTimer
   LDA.w MinishPortalTimer : CMP.b #$84 : BCC .exit
     STZ.w MinishPortalTimer
+    JSL MinishHop_ClearLatchTarget
   .exit
   RTL
+  .still_here
+    LDA.b #$80 : STA.w MinishPortalTimer
+    RTL
+  .try_pre_probe
+  LDA.w MinishPortalTimer : BNE .exit
+    JSL MinishHop_ProbePreCollision
+    RTL
 }
 
 MinishPortal_GetTileType = $00882E
@@ -2167,6 +2186,25 @@ MinishPortal_ReadQuadrant:
 MinishPortal_Tick:
 {
   PHX : PHY
+  ; False-positive guard: $8A == $90 (Zora arch) & $8A == $AD (Kydrog ship) reuse Tile8 0x01D.
+  LDA.b $1B : BNE .legacy_contact
+  LDA.b $8A
+  CMP.b #$90 : BEQ .exit
+  CMP.b #$AD : BEQ .exit
+  LDA.l MinishHop_State : BNE .exit
+  JSR MinishPortal_CanAct : BCC .exit
+  LDA.b $1A : CMP.w MinishPortalFrame : BEQ .exit
+  STA.w MinishPortalFrame
+
+  LDA.w !CurrentMask : BEQ .ow_contact
+  CMP.b #$05 : BEQ .ow_contact           ; Minish: grow
+  CMP.b #$06 : BNE .exit                 ; GBC: shrink; other forms do nothing
+  .ow_contact
+  LDA.w MinishPortalTimer : BMI .refresh
+    JSL MinishHop_QueueOWFromTick
+    BRA .exit
+
+  .legacy_contact
   JSR MinishPortal_CanAct : BCC .exit
   LDA.b $1A : CMP.w MinishPortalFrame : BEQ .exit
   STA.w MinishPortalFrame

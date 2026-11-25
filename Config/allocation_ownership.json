@@ -5052,6 +5052,43 @@
         "symbol": "D3Prison_ExitMessage",
         "bank00_mirror": false
       }
+    },
+    {
+      "id": "minish_portal_hop_wram_7ecfbe",
+      "owner": "Unified Multi-Directional Minish Portal Engine WRAM ($7ECFBE-$7ECFC9)",
+      "space": "wram",
+      "base": 8310718,
+      "size": 12,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 12-byte WRAM block inside UNUSED_7EC900 immediately after Portal_WramV2End ($7ECFBE): MinishHop_State ($7ECFBE), MinishHop_Timer ($7ECFBF), MinishHop_TargetX ($7ECFC0..$7ECFC1), MinishHop_TargetY ($7ECFC2..$7ECFC3), MinishHop_Kind ($7ECFC4), MinishHop_AreaStamp ($7ECFC5..$7ECFC6), MinishHop_OrigDir ($7ECFC7), MinishHop_SpinPhase ($7ECFC8), MinishHop_FlipActive ($7ECFC9).",
+      "reset": "Cleared by StartupMasks, FormAbilities_ClearAll, and automatically on area/room/module change.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/minish_portal_engine.asm",
+        "shared:Masks/form_abilities.asm"
+      ],
+      "aliases": [
+        "MinishHop_State             = $7ECFBE",
+        "MinishHop_Timer             = $7ECFBF",
+        "MinishHop_TargetX           = $7ECFC0",
+        "MinishHop_TargetY           = $7ECFC2",
+        "MinishHop_Kind              = $7ECFC4",
+        "MinishHop_AreaStamp         = $7ECFC5",
+        "MinishHop_OrigDir           = $7ECFC7",
+        "MinishHop_SpinPhase         = $7ECFC8",
+        "MinishHop_FlipActive        = $7ECFC9"
+      ],
+      "anchors": [
+        "MinishHop_WramStart         = $7ECFBE",
+        "MinishHop_WramEnd           = $7ECFCA"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MinishHop_State",
+        "bank00_mirror": false
+      }
     }
   ],
   "lifetime_aliases": [],
