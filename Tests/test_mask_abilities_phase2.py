@@ -812,6 +812,15 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
         self.assertEqual(len(mc_frog_bytes), 28672)
         self.assertEqual(mc_frog_bytes, packed_frog_bytes)
 
+        bunny_pal_addr = self._sym("bunny_palette")
+        bunny_pal_pc = ((bunny_pal_addr >> 16) & 0x7F) * 0x8000 + (bunny_pal_addr & 0x7FFF)
+        bunny_pal_words = [
+            int.from_bytes(self.rom[bunny_pal_pc + i * 2 : bunny_pal_pc + i * 2 + 2], "little")
+            for i in range(16)
+        ]
+        self.assertEqual(bunny_pal_words[4], 0x275E)
+        self.assertEqual(bunny_pal_words[8], 0x0E58)
+
         wolf_cells = decode_4bpp_cells(wolf_bytes)
         for col in range(6):
             nz = sum(1 for y in range(16) for x in range(16) if wolf_cells[22][col][y][x] != 0)

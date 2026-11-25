@@ -15,13 +15,12 @@ pixel-converted frames from Capcom's full Minish Cap Link sprite sheet
        into Wolf Link's Side Dig (`R03C7`, `R05C5`, `R02C7`), Down Dig (`R22C0..2`),
        Up Dig (`R22C3..5`), and Pounce swipe (`R15C4..6`).
   2. Bunny Link (`Masks/gfx/bunny_link.4bpp`):
-     - Preserves Bunny Link's pink bunny heads/ears and fluffy white cotton tail.
+     - Preserves Bunny Link's bunny heads/ears and fluffy white cotton tail.
      - Remaps MC Link body proportions and Capcom MC Roll/Jump poses into
-       `bunny_palette` (sage tunic, pink paws, peach accents, brown boots).
+       `bunny_palette` (sage tunic, golden-yellow Bunny Hood fur/paws, brown boots).
   3. Frog Mask (`Data/graphics/link/mc_frog.4bpp` -> `02_frog.4bpp` Bank `$7C`):
-     - Upgrades the Frog Mask heads to crisp Capcom Minish-Cap-style proportions
-       derived from Capcom's MC Frog dome silhouette (`B74 #7`), preserving
-       `FrogTongue` mouth anchor alignment and Frog's `$7C:F000` SP-7 palette.
+     - Preserves the original Frog Mask heads from `02_frog.4bpp` (`b56edda8c`),
+       keeping `FrogTongue` mouth anchor alignment and Frog's `$7C:F000` SP-7 palette.
      - Remaps MC Link bodies into Frog's cool teal tunic, chartreuse/olive hands,
        and brown boots.
 
@@ -53,8 +52,8 @@ WOLF_SP7_PALETTE = (
     0x4650, 0x362A, 0x3F4E, 0x162B, 0x318A, 0x39CC, 0x1CE7, 0x76D1,
 )
 BUNNY_SP7_PALETTE = (
-    0x0000, 0x7FFF, 0x2F7D, 0x19B5, 0x3A9C, 0x14A5, 0x19FD, 0x14B6,
-    0x55BB, 0x362A, 0x3F4E, 0x162B, 0x22D0, 0x2E5A, 0x1970, 0x7616,
+    0x0000, 0x7FFF, 0x2F7D, 0x19B5, 0x275E, 0x14A5, 0x19FD, 0x14B6,
+    0x0E58, 0x362A, 0x3F4E, 0x162B, 0x22D0, 0x2E5A, 0x1970, 0x7616,
 )
 FROG_SP7_PALETTE = (
     0x0000, 0x7FFF, 0x237E, 0x11B7, 0x369E, 0x14A5, 0x01FF, 0x1078,
@@ -85,12 +84,12 @@ MC_TO_BUNNY_LUT: dict[int, int] = {
     0: 0,
     1: 1,   # White highlight / tail
     2: 2,   # Gold belt / buckle
-    3: 8,   # Pink bunny paws / fur
-    4: 4,   # Warm peach paw/face highlight
+    3: 8,   # Golden-ochre bunny paws / fur shadow
+    4: 4,   # Bright golden-yellow bunny fur highlight
     5: 5,   # Charcoal outline
     6: 2,   # Gold trim
     7: 14,  # Dark brown boot sole
-    8: 8,   # Bunny pink accent
+    8: 8,   # Golden-ochre bunny fur accent
     9: 9,   # Tunic darkest shadow (sage)
     10: 10, # Tunic bright highlight
     11: 9,  # Tunic mid-dark -> sage
@@ -230,115 +229,6 @@ UP_TAIL_CELLS = [
     (19, 3), (19, 4), (19, 5), (19, 6), (19, 7),
     (12, 3), (12, 4), (12, 5),
 ]
-
-# Crisp Minish-Cap-styled Frog heads grounded in Capcom B74 #7 dome silhouette
-# Palette roles: 5=outline, b=11(mid olive), c=12(bright lime), 9=9(deep emerald),
-# 2=2(gold jaw), 4=4(cream jaw highlight), 1=1(white eye), 8=8(pink cheek), 7=7(mouth red)
-def _parse_ascii(rows: list[str]) -> list[list[int]]:
-    cmap = {".": 0}
-    for ch in "123456789abcdef":
-        cmap[ch] = int(ch, 16)
-    if len(rows) != 16 or any(len(r) != 16 for r in rows):
-        raise ValueError("Expected 16x16 ASCII grid")
-    return [[cmap[ch] for ch in r] for r in rows]
-
-
-FROG_HEAD_DOWN = _parse_ascii([
-    "................",
-    "................",
-    "................",
-    "....555..555....",
-    "...511b55b115...",
-    "...5155cc5515...",
-    "..5ccbbbbbbcc5..",
-    ".5cccccccccccc5.",
-    ".5cbbbbbbbbbbc5.",
-    ".58bb422224bb85.",
-    "..5b22444422b5..",
-    "..594225522495..",
-    "...5599999955...",
-    ".....555555.....",
-    "................",
-    "................",
-])
-
-FROG_HEAD_DOWN_OPEN = _parse_ascii([
-    "................",
-    "................",
-    "................",
-    "....555..555....",
-    "...511b55b115...",
-    "...5155cc5515...",
-    "..5ccbbbbbbcc5..",
-    ".5cccccccccccc5.",
-    ".5cbbbbbbbbbbc5.",
-    ".58bb422224bb85.",
-    "..5b27788772b5..",
-    "..594777777495..",
-    "...5599999955...",
-    ".....555555.....",
-    "................",
-    "................",
-])
-
-FROG_HEAD_SLEEP = _parse_ascii([
-    "................",
-    "................",
-    "................",
-    "................",
-    "....555..555....",
-    "...5ccb55bcc5...",
-    "..555bbccbb555..",
-    ".5cccccccccccc5.",
-    ".5cbbbbbbbbbbc5.",
-    ".58bb422224bb85.",
-    "..5b22444422b5..",
-    "..594222222495..",
-    "...5599999955...",
-    ".....555555.....",
-    "................",
-    "................",
-])
-
-# Side head facing RIGHT; snout/mouth edge at x=12..14, y=9..11 aligns with FrogTongue (+12, +8)
-FROG_HEAD_SIDE = _parse_ascii([
-    "................",
-    "................",
-    "................",
-    "......555.555...",
-    ".....5cc55b115..",
-    "...55ccc55b515..",
-    "..5bcccccccccc5.",
-    "..5bbbbbbbbbbb5.",
-    "..5bb4bbbbbb85..",
-    "..59b22242225...",
-    "...592255525....",
-    "....5999995.....",
-    ".....55555......",
-    "................",
-    "................",
-    "................",
-])
-
-# Up head extended cleanly down to y=14 so neck meets Up body R02C1 with 0 gap
-FROG_HEAD_UP = _parse_ascii([
-    "................",
-    "................",
-    "................",
-    "....555..555....",
-    "...5cc5555cc5...",
-    "..5bccccccccb5..",
-    ".5bbccccccccbb5.",
-    ".5bbbbbbbbbbbb5.",
-    ".5bbbbbbbbbbbb5.",
-    "..59bbbbbbbb95..",
-    "..599bbbbbb995..",
-    "...5999999995...",
-    "....55999955....",
-    ".....555555.....",
-    "................",
-    "................",
-])
 
 
 def decode_4bpp_cells(data: bytes) -> list[list[list[list[int]]]]:
@@ -678,81 +568,10 @@ def build_frog_sheet(
     frog_orig_cells: list[list[list[list[int]]]],
 ) -> bytes:
     frog = apply_mc_bodies(frog_orig_cells, mc_cells, MC_TO_FROG_LUT)
-
-    # Upgrade all Frog head cells to crisp Minish-Cap-styled Frog heads (derived from B74 #7 dome proportions)
-    head_map: dict[tuple[int, int], list[list[int]]] = {
-        (0, 0): FROG_HEAD_SIDE,
-        (0, 1): FROG_HEAD_DOWN,
-        (0, 2): FROG_HEAD_UP,
-        (0, 3): FROG_HEAD_DOWN_OPEN,
-        (0, 4): FROG_HEAD_DOWN,
-        (0, 5): FROG_HEAD_SLEEP,
-        (0, 6): FROG_HEAD_SLEEP,
-        (0, 7): FROG_HEAD_DOWN_OPEN,
-        (1, 7): FROG_HEAD_SIDE,
-        (4, 2): FROG_HEAD_SIDE,
-        (4, 3): FROG_HEAD_DOWN,
-        (4, 4): FROG_HEAD_UP,
-        (4, 7): FROG_HEAD_DOWN,
-        (6, 5): FROG_HEAD_SIDE,
-        (6, 6): FROG_HEAD_DOWN,
-        (7, 7): FROG_HEAD_DOWN,
-        (8, 3): FROG_HEAD_UP,
-        (8, 4): FROG_HEAD_DOWN,
-        (8, 7): FROG_HEAD_SIDE,
-        (9, 0): FROG_HEAD_DOWN,
-        (9, 1): FROG_HEAD_SIDE,
-        (9, 7): FROG_HEAD_DOWN_OPEN,
-        (10, 0): FROG_HEAD_UP,
-        (10, 1): FROG_HEAD_UP,
-        (10, 3): FROG_HEAD_SIDE,
-        (10, 4): FROG_HEAD_SIDE,
-        (11, 1): FROG_HEAD_DOWN,
-        (11, 5): FROG_HEAD_DOWN,
-        (11, 6): FROG_HEAD_SIDE,
-        (11, 7): FROG_HEAD_SIDE,
-        (20, 0): FROG_HEAD_DOWN,
-        (20, 1): FROG_HEAD_SIDE,
-        (20, 2): FROG_HEAD_UP,
-        (23, 1): FROG_HEAD_UP,
-        (25, 0): FROG_HEAD_UP,
-        (25, 2): FROG_HEAD_DOWN_OPEN,
-        (25, 3): FROG_HEAD_SIDE,
-        (25, 5): FROG_HEAD_DOWN,
-        (26, 1): FROG_HEAD_UP,
-        (26, 4): FROG_HEAD_SIDE,
-    }
-    for (r, c), head in head_map.items():
-        frog[r][c] = [row[:] for row in head]
-
-    # Combo head tops on R05 C0..C4
-    for c, head in [
-        (0, FROG_HEAD_SIDE),
-        (1, FROG_HEAD_UP),
-        (2, FROG_HEAD_DOWN),
-        (3, FROG_HEAD_SIDE),
-        (4, FROG_HEAD_UP),
-    ]:
-        for y in range(13):
-            frog[5][c][y] = head[y][:]
-
-    # Falling tilted Frog sprite on R04 C5/C6 cleanly derived from FROG_HEAD_DOWN
-    frog[4][5] = [row[:] for row in FROG_HEAD_DOWN]
-    frog[4][6] = [[FROG_HEAD_DOWN[y][x] if y < 12 else 0 for x in range(16)] for y in range(16)]
-
-    # Tall Prayer / Bow combo halves (R17 C1, C2 and R18 C1, C2)
-    for y in range(13):
-        frog[17][1][y] = FROG_HEAD_DOWN[y][:]
-    for y in range(11):
-        frog[17][2][y] = FROG_HEAD_SIDE[y + 2][:] if y + 2 < 16 else [0] * 16
-    for y in range(8, 16):
-        frog[18][1][y] = FROG_HEAD_DOWN[y - 5][:]
-        frog[18][2][y] = FROG_HEAD_SIDE[y - 5][:]
-
-    # Switch-pull head top on R24 C6 bottom half
-    for y in range(8, 16):
-        frog[24][6][y] = FROG_HEAD_UP[y - 5][:]
-
+    # Keep original Frog heads across Pose $21 slots instead of residual pearlless-bunny heads
+    frog[25][5] = [r[:] for r in frog_orig_cells[0][1]]
+    frog[26][1] = [r[:] for r in frog_orig_cells[0][2]]
+    frog[26][4] = [r[:] for r in frog_orig_cells[0][0]]
     return encode_4bpp_cells(frog)
 
 
