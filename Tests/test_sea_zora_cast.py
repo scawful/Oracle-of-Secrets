@@ -99,6 +99,7 @@ incsrc "Config/feature_flags.asm"
 incsrc "Config/module_flags.asm"
 !DISABLE_ITEMS = 0
 !SPECIAL_OVERWORLD_NATIVE = 0
+!OOS_UNITTEST_HYLIAN_GUARD = 1
 incsrc "Core/sram.asm"
 incsrc "Core/structs.asm"
 incsrc "Core/symbols.asm"
@@ -137,6 +138,7 @@ EonJabu_Route                   = $30FE80
 EonJabu_ElderTalk               = $30FE84
 EonJabu_PrepareVillageActor     = $30FE88
 EonJabu_ResidentTalk            = $30FE8C
+KORL_GrantUnlock                = $30FE90
 
 org $30FE40 : CLC : RTL
 org $30FE50 : CLC : RTL
@@ -150,6 +152,7 @@ org $30FE80 : CLC : RTL
 org $30FE84 : CLC : RTL
 org $30FE88 : CLC : RTL
 org $30FE8C : CLC : RTL
+org $30FE90 : RTL
 
 org $308000
 incsrc "Core/sprite_new_table.asm"

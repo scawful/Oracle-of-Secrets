@@ -191,6 +191,9 @@ org $06F864
   RTL
 org $0791B3
   RTL
+org $0791B4
+KORL_GrantUnlock:
+  RTL
 org $0DBA80
   RTL
 org $1EF4F3

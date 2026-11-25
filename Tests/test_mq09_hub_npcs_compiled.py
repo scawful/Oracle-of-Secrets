@@ -172,6 +172,7 @@ org $0DBA71 : LDA.l $7E1FFA : RTL ; GetRandomInt (deterministic test seed)
 org $1BC97C : STA.l $7E2000, X : RTL ; Overworld_DrawMap16_Persist
 org $1EF4F3 : RTL ; Sprite_PlayerCantPassThrough
 org $058008 : RTL ; Sprite_SpawnSparkleGarnish
+org $30FE90 : AbyssIntro_ReturnHome_Step: RTL
 
 ; Real Core/progression.asm (GetCrystalCount, UpdateMapIcon, SelectReactionMessage)
 incsrc "Core/progression.asm"

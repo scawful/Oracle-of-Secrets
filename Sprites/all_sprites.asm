@@ -263,9 +263,9 @@ incsrc "Sprites/Objects/root_nexus_devices.asm"
 ; Sprites/NPCs/lyra_talker.asm is included from Items/all_items.asm
 ; (bank $2B): banks $30 and $32 are full.
 
-assert pc() <= $310000, "Bank $30 sprite code crossed its LoROM executable boundary"
+assert pc() <= $30FC80, "Bank $30 sprite code reached KydrogBoss tail at $30FC80"
 assert pc() >= $308000, "Bank $30 sprite code left its bank (org without pushpc/pullpc?)"
-print "Bank30 Free Space: ", dec($310000-pc()), " bytes"
+print "Bank30 Free Space: ", dec($30FC80-pc()), " bytes"
 
 %log_end("Bank 30", !LOG_SPRITES)
 
