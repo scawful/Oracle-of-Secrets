@@ -470,7 +470,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Literal 1:1 MC Master Carpenter Mutoh (mc_npc2.png Band 26 c0/c1, LW SP4)",
+      "donor_source": "Literal 1:1 MC Red-Headband Overalls Carpenter (minish_npcs_01.png r5c9/r5c10, LW SP4)",
       "size_px": [
         16,
         24
@@ -513,7 +513,7 @@
           "y": "$0AC0"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Master Carpenter Mutoh.",
+      "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Red-Headband Overalls Carpenter.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -1612,21 +1612,58 @@
       "placements": []
     },
     {
-      "npc_id": "mc_carpenter_mutoh",
-      "label": "Master Carpenter Mutoh (MC Variant Sheet)",
+      "npc_id": "mc_ingo",
+      "label": "Ingo (Literal 1:1 MC Ranch NPC)",
       "sprite_id": "$30",
       "subtype": -1,
       "subtype_hex": "",
       "subtype_const": "",
       "active": false,
       "pack_id": -1,
-      "asset_id": "mc_carpenter_mutoh",
-      "editable_png": "Data/graphics/npcs/mc_carpenter_mutoh_editable.png",
-      "compiled_4bpp": "Data/graphics/npcs/mc_carpenter_mutoh.4bpp",
+      "asset_id": "mc_ingo",
+      "editable_png": "Data/graphics/npcs/mc_ingo_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mc_ingo.4bpp",
       "bank": "",
       "donor_source": "mc_npc2.png Bands 25-26 (20x26 Front Stand, 20x28 Stride, 18x27 Side, 20x28 Back)",
       "size_px": [
         20,
+        28
+      ],
+      "oam_slots": 8,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0019"
+      ],
+      "schedule": [],
+      "notes": "Standalone 1:1 MC Ingo 4-pose Ranch NPC sheet quantized to Universal LW SP4 for Yaze.",
+      "status": "catalog",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
+    },
+    {
+      "npc_id": "mc_carpenters",
+      "label": "Minish Cap Carpenters (Mutoh + Crew)",
+      "sprite_id": "$30",
+      "subtype": -1,
+      "subtype_hex": "",
+      "subtype_const": "",
+      "active": false,
+      "pack_id": -1,
+      "asset_id": "mc_carpenters",
+      "editable_png": "Data/graphics/npcs/mc_carpenters_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mc_carpenters.4bpp",
+      "bank": "",
+      "donor_source": "mc_workmen.png Mutoh (20x26, 20x27) + Beam Workman (26x27) & minish_npcs_01.png r6c9 Overalls Crew (18x28)",
+      "size_px": [
+        26,
         28
       ],
       "oam_slots": 8,
@@ -1637,44 +1674,7 @@
         "$0019"
       ],
       "schedule": [],
-      "notes": "Standalone 1:1 MC Master Carpenter Mutoh 4-pose donor sheet registered for Yaze.",
-      "status": "catalog",
-      "region": "wayward_village",
-      "world_scope": "LW",
-      "room_scope": "",
-      "quest_ids": [],
-      "sram_flags": [],
-      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
-      "source_asm": "Sprites/NPCs/wayward_villager.asm",
-      "placements": []
-    },
-    {
-      "npc_id": "mc_carpenter_bros",
-      "label": "Carpenter Brothers (Green & Purple Saw Variants)",
-      "sprite_id": "$30",
-      "subtype": -1,
-      "subtype_hex": "",
-      "subtype_const": "",
-      "active": false,
-      "pack_id": -1,
-      "asset_id": "mc_carpenter_bros",
-      "editable_png": "Data/graphics/npcs/mc_carpenter_bros_editable.png",
-      "compiled_4bpp": "Data/graphics/npcs/mc_carpenter_bros.4bpp",
-      "bank": "",
-      "donor_source": "mc_npc2.png Bands 27-28 (20x31 Green Front, 19x31 Green Walk, 20x31 Purple Front, 19x31 Purple Walk)",
-      "size_px": [
-        20,
-        31
-      ],
-      "oam_slots": 8,
-      "npc_role": "quest",
-      "trade_step": -1,
-      "trade_give_step": -1,
-      "message_ids": [
-        "$0019"
-      ],
-      "schedule": [],
-      "notes": "Standalone 1:1 MC Green & Purple Hat Carpenter Brothers 4-pose donor sheet registered for Yaze.",
+      "notes": "Standalone 1:1 Minish Cap Carpenters sheet (Boss Mutoh x2 + Timber Beam Workman + Red-Headband Overalls Crew) quantized to Universal LW SP4.",
       "status": "catalog",
       "region": "wayward_village",
       "world_scope": "LW",

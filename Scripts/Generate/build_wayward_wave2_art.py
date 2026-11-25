@@ -2,7 +2,7 @@
 """Generate, verify, and Yaze round-trip the 4BPP Wayward Village Wave 2 NPC art:
   - Pack Peddler ($30 Sub $02): 32x32 1:1 MC Curio-Pack Peddler (mc_npc2.png Band 24, H-flip + 1px bob)
   - Postman ($30 Sub $03): 16x24 1:1 MC Courier (mc_npc2.png Band 11 c3/c5, 2 stride frames, H-flip L/R)
-  - Master Carpenter ($30 Sub $04): 16x24 1:1 MC Mutoh (mc_npc2.png Band 26 c0/c1, 2 stance frames, H-flip)
+  - Master Carpenter ($30 Sub $04): 16x24 1:1 MC Red-Headband Overalls Carpenter (minish_npcs_01.png r5c9/r5c10, 2 stride frames, H-flip)
   - Anju ($30 Sub $06): 16x24 1:1 MC Cucco Keeper (mc_npc2.png Band 18 c0/c1, Stand + Wave, H-flip L/R)
   - Sweet Granny ($30 Sub $0B): 16x24 1:1 MC Granny (mc_npc2.png Band 8 c0, untouched 16x21 in 16x24)
   - Wise Staff Elder ($30 Sub $0F & $07 Sub $01 Room $119): 16x24 1:1 MC Staff Elder (mc_npc2.png Band 44 c0/c1)
@@ -55,41 +55,41 @@ LEGEND: dict[str, int] = {
     "B": 8, "W": 9, "r": 10, "g": 11, "m": 12, "K": 13, "y": 14, "o": 15,
 }
 
-# 1:1 Capcom Minish Cap (mc_npc2.png Bands 24, 11, 26, 18, 8, 44) quantized to Universal LW SP4
+# 1:1 Capcom Minish Cap (mc_npc2.png Bands 24, 11, 18, 8, 44 & minish_npcs_01.png r5c9/r5c10) quantized to Universal LW SP4
 # Packed into 128x32 (16 x 16x16 blocks, Slot 1 CHR $40-$7F).
 BUILTIN_SHEET_ASCII: tuple[str, ...] = (
-    "..kkkkkk................kkkkkk.......bbb.............bbb.............bbbb............bbbb..............rrrr............rrrr.....",
-    ".uwwwwwukkkkbbbbbbbbkkkkuwwwwwu....bwwwlb..........bwwwlb..........bbbbbbbb........bbbbbbbb..........llccccr.........llccccr....",
-    ".uwwwwwwwwwbboooooobbwwwwwwwwwu....blllloob........blllloob.......kbbbbbbpbb.k....kbbbbbbpbb.k.....rlwwlccccr......rlwwlccccr...",
-    ".kwwwwwwwwwboooooooobwwwwwwwwwk....lboooyyoob......lboooyyoob....kbbbbbppppbkk...kbbbbbppppbkk...rccclwwcccccr...rccclwwcccccr..",
-    ".kwwwwwwwuubboooooobbuuwwwwwwwk...ooyyyyyyyylo....ooyyyyyyyylo...kbbbkkbpppbk....kbbbkkbpppbk...cccccclwlccccr..cccccclwlccccr..",
-    "..kkkkkkkkooobbbbbboookkkkkkkk...ooyyyyyyyyylo...ooyyyyyyyyylo...kbbkbbbbkpkk....kbbkbbbbkpkk...rccrcccllccccr..rccrcccllccccr..",
-    ".....booyyyoyyyyyyyyoyyyoob......lbyyyyyylllyo...lbyyyyyylllyo...kbbbkkkbbkbk....kbbbkkkbbkbk....rcprccllccccr...rcprccllccccr..",
-    "...bbboyyyoyyyyyyyyyyoyyyobbb....oobblllloyyoob..oobblllloyyoob..kkkkbpppkppk....kkkkbpppkppk....rcpprcrlccccr...rcpprcrlccccr..",
-    "..boooyyyyyyyuuuuuuyyyyyyyooob...boyyyyyyyoobbb..boyyyyyyyoobbb..kpppbppwbpppb...kpppbppwbpppb....rcpprcrkkccr....rcpprcrkkccr..",
-    ".kboooyyyyyuulllllluuyyyyyooobk..kbooooooobbpbb..kbooooooobbpbb...kppbbppwbpbb....kppbbppwbpbb...bpupppccppkccr..kpkpppccppkccr.",
-    ".booooyyyyulllllllllluyyyyoooob..kbbbbbbbppppk...kbbbbbbbppppk....bkbbppppbkk.....bkbbppppbkk....bplwpprppkcccr.kpwlwpprppkcccr.",
-    "kbooobyyyyulllllllllluyyyybooobk..kbkpppbpppbpk...kbkpppbpppbpk..uubkbpppbbbkuu..uubkbpppbbbkuu..kpppprrckrccrk.kwkppprrckrccrk.",
-    "kbobboyyyuulllllllllluuyyyobbobk..kbbkpppbppppk...kbbkpppbppppk.ulwbbkbpbbpbkwluulwbbkbpbbpbkwlu..kpprcccccrrk....kpprcccccrrk..",
-    "kbbbbyyyyuuuulllllluuuuyyyybbbbk.kbbbkkkpppbpbk..kbbbkkkpppbpbk.kwwwbpkbbbpbwwwkkwwwbpkbbbpbwwwk...bcbkrrrrkk......bcbkrrrrkk...",
-    "kbbboyyuuuuuuuuuuuuuuuuuuyyobbbk.....kbbkkpppk.......kbbkkpppk..kwlwubpkkpbuwlwkkwlwubpkkpbuwlwk.....kpkkkk..........kpkkkk.....",
-    ".kbooooulkuuuuuuuuuuuukluoooobk......bkookkkk........bkookkkk...kwwwwwluulwwwwwkkwwwwwluulwwwwwk....krrrllr.........krrrllr.....",
-    "booooooulukuuuuuuuuuukuluoooooob.....okyykook...uwuwwwwwwwwwwuwu....lrrklwk.....................kkkk............kbglwwbbwwlkgg..",
-    "boooooooullkkuuuuuukklluooooooob.....kkoybkyk....uuuwuwwwwuwuuu.....lrrkcpck....................kboo............koggbkllkbkggk..",
-    "koooooooklllukkkkkkulllkoooooook....bbobookokk.....uukuuukyuu......uulllkppk....................kboo............kbgkkllwlkgkk...",
-    "kboooooobkullllllllllukboooooobk.....kokppkkbok....bkkuukrrk.......uuulluuku..........llll......kbo.............kbkkgkklwkkgg...",
-    ".kboooobbybokuuuuuukobybboooobk.....kbkkppkbook.....rpppkrk.......ulwllllllluk......llwwwwll....bok..bbbb.......kbgggkllbkkkgg..",
-    "..kbooobbykoobbbbbbookybbooobk......kobbkkkkkk........kwwk........ulllwllwluu......lwwwwwwwwl...kokboppppob.....kogkkkkllkkk....",
-    "...bbbbobooooooppoooooobobbbb........kook............kuuuuk.......uuwwwwwwuu......lwwwwwwwwwwl..kbbppppppppb....kbkbbbkklkk.....",
-    "..bpppbobbopoooooooopobbobpppb........kk.............kkku..........uullluuu.......lwwwwllwwwwl..kbppppppppppo...kkkobk..........",
-    ".bpppooobkppppooooppppkbooopppb......koyokook...uwuwwwwwwwwwwuwu.bbbkkbbbbkkbbb..blwwwlpplwwwlb.kbpppppppppppk..kbgbblwwlbblk...",
-    "..bopookkooppppppppppookkoopob.......kyykkkyk....uuuwuwwwwuwuuu...kkkkooookkkk..pbllllppppllllbpkopppppppppppbbbkoglwwbbwwlkgg..",
-    ".....koobboooooooooooobbook.........bbookoook......uukuuurruu.....koolkkkklook..kppllppppppllppkkbppppppppppbpookbgkbkllkbkggk..",
-    "....bbppobooooobboooooboppbb.........bppkokk.......bkkuukkrk.....ukoowllllwoobu..kpkppppppppkpk.kbppppppppppobk.kbkkkllwlkkkk...",
-    "...bbbopopookboooobkoopopobbb........kppkkpkk......krbpppkku.....uubowwwwwlokuu..lkklllpplllkkl.kbopllppllpobk..kbkkgkllwlk.....",
-    ".....boopook..kbbk..koopoob...........kkkbbook.......kwwuk.......uuublwwwlbbuuu.lwlbpbppppbpblwlkookwwkkwwkok...kogkklllbbkgg...",
-    "......book............koob..............kboook......kuuuuk........uuukbbbkuuuu..lwwkppppppppkwwlkbkbwwbbwwbklk..kbkkkkllbkkkgg..",
-    ".......kk..............kk................kkkk.......kkkuu...........uuuuuuuu....blllkbppppbklllbkblbblwwlbblk...kkkkkkkkbbbk....",
+    "..kkkkkk................kkkkkk.......bbb.............bbb............bbbbbbbbb.......bbbbbbbbb..........rrrr............rrrr.....",
+    ".uwwwwwukkkkbbbbbbbbkkkkuwwwwwu....bwwwlb..........bwwwlb.........bbbbbbbbbbbbb...bbbbbbbbbbbbb......llccccr.........llccccr....",
+    ".uwwwwwwwwwbboooooobbwwwwwwwwwu....blllloob........blllloob.....bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...rlwwlccccr......rlwwlccccr...",
+    ".kwwwwwwwwwboooooooobwwwwwwwwwk....lboooyyoob......lboooyyoob...bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.rccclwwcccccr...rccclwwcccccr..",
+    ".kwwwwwwwuubboooooobbuuwwwwwwwk...ooyyyyyyyylo....ooyyyyyyyylo..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccccclwlccccr..cccccclwlccccr..",
+    "..kkkkkkkkooobbbbbboookkkkkkkk...ooyyyyyyyyylo...ooyyyyyyyyylo..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrccrcccllccccr..rccrcccllccccr..",
+    ".....booyyyoyyyyyyyyoyyyoob......lbyyyyyylllyo...lbyyyyyylllyo..kbbbbbbbbbbbbppkkbbbbbbbbbbbbppk.rcprccllccccr...rcprccllccccr..",
+    "...bbboyyyoyyyyyyyyyyoyyyobbb....oobblllloyyoob..oobblllloyyoob..rrppppppppprrr..rrppppppppprrr..rcpprcrlccccr...rcpprcrlccccr..",
+    "..boooyyyyyyyuuuuuuyyyyyyyooob...boyyyyyyyoobbb..boyyyyyyyoobbb..rrrrrrrrrrrrpk..rrrrrrrrrrrrpk...rcpprcrkkccr....rcpprcrkkccr..",
+    ".kboooyyyyyuulllllluuyyyyyooobk..kbooooooobbpbb..kbooooooobbpbb.krbbbbbbbbbbbpk.krbbbbbbbbbbbpk..bpupppccppkccr..kpkpppccppkccr.",
+    ".booooyyyyulllllllllluyyyyoooob..kbbbbbbbppppk...kbbbbbbbppppk..rbrbbbkkkkpkbbk.rbrbbbkkkkpkbbk..bplwpprppkcccr.kpwlwpprppkcccr.",
+    "kbooobyyyyulllllllllluyyyybooobk..kbkpppbpppbpk...kbkpppbpppbpk.rbrbbkpppkppkkpkrbrbbkpppkppkkpk.kpppprrckrccrk.kwkppprrckrccrk.",
+    "kbobboyyyuulllllllllluuyyyobbobk..kbbkpppbppppk...kbbkpppbppppk..kbbbbkppppppbpk.kbbbbkppppppbpk..kpprcccccrrk....kpprcccccrrk..",
+    "kbbbbyyyyuuuulllllluuuuyyyybbbbk.kbbbkkkpppbpbk..kbbbkkkpppbpbk...kkbppkkpppppbk..kkbppkkpppppbk...bcbkrrrrkk......bcbkrrrrkk...",
+    "kbbboyyuuuuuuuuuuuuuuuuuuyyobbbk.....kbbkkpppk.......kbbkkpppk.....kkkkokbpppbk....kkkkokbpppbk......kpkkkk..........kpkkkk.....",
+    ".kbooooulkuuuuuuuuuuuukluoooobk......bkookkkk........bkookkkk.....kbblllbkkbbkb...koblllbkkbbkb.....krrrllr.........krrrllr.....",
+    "booooooulukuuuuuuuuuukuluoooooob.....okyykook.....kbblllbooooob.....lrrklwk.....................kkkk............kbglwwbbwwlkgg..",
+    "boooooooullkkuuuuuukklluooooooob.....kkoybkyk.....kbbllllooooob.....lrrkcpck....................kboo............koggbkllkbkggk..",
+    "koooooooklllukkkkkkulllkoooooook....bbobookokk....kokbpppkboobk....uulllkppk....................kboo............kbgkkllwlkgkk...",
+    "kboooooobkullllllllllukboooooobk.....kokppkkbok...kbbkbpppbbbk.....uuulluuku..........llll......kbo.............kbkkgkklwkkgg...",
+    ".kboooobbybokuuuuuukobybboooobk.....kbkkppkbook...kbbobkppbkbbk...ulwllllllluk......llwwwwll....bok..bbbb.......kbgggkllbkkkgg..",
+    "..kbooobbykoobbbbbbookybbooobk......kobbkkkkkk....kbbbbkkkkkkk....ulllwllwluu......lwwwwwwwwl...kokboppppob.....kogkkkkllkkk....",
+    "...bbbbobooooooppoooooobobbbb........kook..........kbbbbk.........uuwwwwwwuu......lwwwwwwwwwwl..kbbppppppppb....kbkbbbkklkk.....",
+    "..bpppbobbopoooooooopobbobpppb........kk............kkkk...........uullluuu.......lwwwwllwwwwl..kbppppppppppo...kkkobk..........",
+    ".bpppooobkppppooooppppkbooopppb......koyokook.....koblllbooooob..bbbkkbbbbkkbbb..blwwwlpplwwwlb.kbpppppppppppk..kbgbblwwlbblk...",
+    "..bopookkooppppppppppookkoopob.......kyykkkyk.....koblllbooooob...kkkkooookkkk..pbllllppppllllbpkopppppppppppbbbkoglwwbbwwlkgg..",
+    ".....koobboooooooooooobbook.........bbookoook.....kokpppkbooook...koolkkkklook..kppllppppppllppkkbppppppppppbpookbgkbkllkbkggk..",
+    "....bbppobooooobboooooboppbb.........bppkokk......kbkbppbkoobk...ukoowllllwoobu..kpkppppppppkpk.kbppppppppppobk.kbkkkllwlkkkk...",
+    "...bbbopopookboooobkoopopobbb........kppkkpkk.......kkbppkkk.....uubowwwwwlokuu..lkklllpplllkkl.kbopllppllpobk..kbkkgkllwlk.....",
+    ".....boopook..kbbk..koopoob...........kkkbbook.......kkkkbbk.....uuublwwwlbbuuu.lwlbpbppppbpblwlkookwwkkwwkok...kogkklllbbkgg...",
+    "......book............koob..............kboook.......kbbbbbk......uuukbbbkuuuu..lwwkppppppppkwwlkbkbwwbbwwbklk..kbkkkkllbkkkgg..",
+    ".......kk..............kk................kkkk.........kkkkk.........uuuuuuuu....blllkbppppbklllbkblbblwwlbblk...kkkkkkkkbbbk....",
 )
 
 

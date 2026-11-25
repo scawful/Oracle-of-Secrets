@@ -12146,15 +12146,15 @@
       }
     },
     {
-      "id": "mc_carpenter_mutoh",
+      "id": "mc_ingo",
       "category": "npcs",
       "active": false,
-      "label": "Master Carpenter Mutoh (Literal 1:1 MC Variant Sheet)",
-      "compiled_4bpp": "Data/graphics/npcs/mc_carpenter_mutoh.4bpp",
+      "label": "Ingo (Literal 1:1 MC Ranch NPC)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_ingo.4bpp",
       "compiled_extra": [],
-      "editable_png": "Data/graphics/npcs/mc_carpenter_mutoh_editable.png",
-      "yaze_4bpp_bin": "Data/graphics/npcs/mc_carpenter_mutoh_yaze_4bpp.bin",
-      "yaze_pal": "Data/graphics/npcs/mc_carpenter_mutoh_yaze_palette.pal",
+      "editable_png": "Data/graphics/npcs/mc_ingo_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_ingo_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_ingo_yaze_palette.pal",
       "companion_pals": {},
       "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
       "palette_spec": {
@@ -12201,15 +12201,15 @@
       }
     },
     {
-      "id": "mc_carpenter_bros",
+      "id": "mc_carpenters",
       "category": "npcs",
       "active": false,
-      "label": "Carpenter Brothers (Literal 1:1 MC Green & Purple Saw Carpenters)",
-      "compiled_4bpp": "Data/graphics/npcs/mc_carpenter_bros.4bpp",
+      "label": "Minish Cap Carpenters (Literal 1:1 Mutoh + Crew)",
+      "compiled_4bpp": "Data/graphics/npcs/mc_carpenters.4bpp",
       "compiled_extra": [],
-      "editable_png": "Data/graphics/npcs/mc_carpenter_bros_editable.png",
-      "yaze_4bpp_bin": "Data/graphics/npcs/mc_carpenter_bros_yaze_4bpp.bin",
-      "yaze_pal": "Data/graphics/npcs/mc_carpenter_bros_yaze_palette.pal",
+      "editable_png": "Data/graphics/npcs/mc_carpenters_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_carpenters_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/npcs/mc_carpenters_yaze_palette.pal",
       "companion_pals": {},
       "generator_script": "Scripts/Generate/build_mc_npc_donors_art.py",
       "palette_spec": {
@@ -12227,7 +12227,7 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "1:1 Literal MC Donor (mc_npc2.png Bands 27-28 (20x31 Green Front, 19x31 Green Walk, 20x31 Purple Front, 19x31 Purple Walk))"
+            "label": "1:1 Literal MC Donor (mc_workmen.png Mutoh (20x26, 20x27) + Beam Workman (26x27) & minish_npcs_01.png r6c9 Crew (18x28))"
           }
         ]
       },
