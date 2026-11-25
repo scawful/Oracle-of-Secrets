@@ -141,6 +141,9 @@ Sprite_Mermaid_Main:
   ; Song of Secrets quest grant placeholder until scawful approves dedicated text
   ; (see song_dialogue_alignment_proposals.md #10).
   !LibrarianMsg_TeachSongOfSecrets = $01A2
+  ; Documented placeholder message ID pending scawful/ridoyie copy
+  ; (matches Items/book_of_secrets.asm !BookMsg_D8_SkyTower):
+  !LibrarianMsg_ScrollD8           = $023D
 
   LibrarianHandler:
   {
@@ -176,7 +179,7 @@ endif
         RTS
       +
 
-      ; If all 7 scrolls are translated
+      ; If all 8 scrolls are translated
       JSR Librarian_CheckForAllMaps : BCC ++
         %ShowSolicitedMessage($01A3)
         RTS
@@ -256,6 +259,7 @@ endif
         db !Scroll_D5_GlaciaEstate
         db !Scroll_D6_GoronMines
         db !Scroll_D7_DragonShip
+        db !Scroll_D8_SkyTower
       .scroll_bits_end
     }
 
@@ -264,10 +268,10 @@ endif
       %PlayAnimation(0,1,16)
 
       PHX
-      LDY.b #$01
       LDA.w SprMiscG, X
       STA.l PrevScroll
       ASL A : TAX
+      LDA.w .scroll_messages+1, X : TAY
       LDA.w .scroll_messages, X
       JSL Sprite_ShowMessageUnconditional
       PLX
@@ -284,6 +288,7 @@ endif
         dw $019D
         dw $019E
         dw $019F
+        dw !LibrarianMsg_ScrollD8
     }
 
     Librarian_FinishTranslation:
@@ -315,7 +320,7 @@ endif
 
 Librarian_CheckForAllMaps:
 {
-  LDA.l Scrolls : CMP.b #$7F : BEQ .all_scrolls
+  LDA.l Scrolls : CMP.b #$FF : BEQ .all_scrolls
   CLC
   RTS
   .all_scrolls

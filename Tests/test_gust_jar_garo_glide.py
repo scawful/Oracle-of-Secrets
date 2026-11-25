@@ -3,7 +3,7 @@
   1. Garo Mask Roc's Cape Glide (Masks/garo_mask.asm) + Garo regression checks
   2. Gust Jar (Items/gust_jar.asm) on logical item $1D ($7EF3AE) for Y & X
   3. Switch Hook Hookshot-trade gate preservation (Items/switch_hook.asm)
-  4. Book of Secrets ownership fix (Items/book_of_secrets.asm:56 -> $7EF34E)
+  4. Book of Secrets L-toggle retirement (Dungeon_RevealSecrets removed; LinkItem_BookOfSecrets in Bank $2B)
 
 Executes real Asar-assembled 65816 bytes on Lakesnes' CPU core.
 """
@@ -74,6 +74,8 @@ def _assemble_suite(folder: Path) -> tuple[bytes, dict[str, int]]:
     put_rom(0x08832D, bytes.fromhex("8E A0 0F BD 4A 0C"))
     # Vanilla Sprite_ExecuteSingle_Long ($0684DA) stubbed by Q323Fixture (RTL = $6B)
     put_rom(0x0684DA, bytes.fromhex("6B"))
+    # Vanilla Sprite_ShowMessageUnconditional ($05E219): STA $1CF0 : STY $1CF1 : RTL
+    put_rom(0x05E219, bytes.fromhex("8DF01C8CF11C6B"))
     # Preimages asserted by Items/bombchu.asm
     put_rom(0x098127, bytes.fromhex("AF 43 F3 7E"))
     put_rom(0x098133, bytes.fromhex("8F 43 F3 7E"))
@@ -122,7 +124,7 @@ BombchuAmmo = $7EF3B1
 GoldstarInventoryVersion = $7EF3AA
 ItemBindingButton = $7E02B6
 GameState = $7EF3C5
-CameraCache = $7E0618
+CameraCache = $0632
 Link_CancelDash = ${STUB_CANCEL_DASH:06X}
 Sprite_IceBlock = $D5
 Sprite_SwapDiamond = $D6
@@ -164,6 +166,16 @@ Overworld_OperateCameraScroll_Long = $028053
 SpriteSFX_QueueSFX2WithPan = $028053
 Sprite_GetTileAttr = $028053
 Mask_LoadSp7PaletteTimed = $028053
+Sprite_ShowMessageUnconditional = $05E219
+ScrollsFound = $7EF3BF
+!Scroll_D1_MushroomGrotto = $01
+!Scroll_D2_TailPalace = $02
+!Scroll_D3_KalyxoCastle = $04
+!Scroll_D4_ZoraTemple = $08
+!Scroll_D5_GlaciaEstate = $10
+!Scroll_D6_GoronMines = $20
+!Scroll_D7_DragonShip = $40
+!Scroll_D8_SkyTower = $80
 
 ; Test-only SelectedItem helper: returns TestSelectedItem ($7E0260) if nonzero else $0202
 org ${STUB_SELECTED_ITEM:06X}
@@ -1514,32 +1526,107 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
         self.assertEqual(fx.get(0x07F8), 0xA5)
 
     # =========================================================================
-    # DELIVERABLE 3: BOOK OF SECRETS OWNERSHIP FIX ($7EF34E)
+    # DELIVERABLE 3: BOOK OF SECRETS L-TOGGLE RETIREMENT (MQ-06)
     # =========================================================================
 
-    def test_book_of_secrets_checks_7ef34e_not_feather_7ef34d(self):
-        # 1. Owning ONLY Roc's Feather ($7EF34D=1, $7EF34E=0) + holding L indoors -> BG2 stays ON!
+    def _run_book_hook(self, fx: Q323Fixture, limit: int = 200) -> None:
+        c = fx.cpu
+        c.mf = c.xf = True
+        c.db = 0x07
+        c.dp = 0
+        sp = c.sp
+        entry = self.labels["LinkItem_BookOfSecrets"]
+        c.k, c.pc = entry >> 16, entry & 0xFFFF
+        for _ in range(limit):
+            pc = (c.k << 16) | c.pc
+            if pc == 0x07A493:
+                self.assertEqual(c.sp, sp, "LinkItem_BookOfSecrets stack imbalance")
+                self.assertTrue(c.mf)
+                self.assertTrue(c.xf)
+                self.assertEqual(fx.bad_writes, [], f"bad writes: {fx.bad_writes}")
+                return
+            fx.lib.cpu_runOpcode(fx.p)
+        raise AssertionError(f"LinkItem_BookOfSecrets did not reach $07A493 (stuck at {pc:#08x})")
+
+    def test_book_of_secrets_retires_l_toggle_and_keeps_bank2b_bridge_hook(self):
+        # 1. Dungeon_RevealSecrets is retired from both source and assembled symbols.
+        book_src = (ROOT / "Items" / "book_of_secrets.asm").read_text(encoding="utf-8")
+        self.assertNotIn("Dungeon_RevealSecrets", book_src)
+        self.assertNotIn("Dungeon_RevealSecrets", self.labels)
+
+        # 2. LinkItem_BookOfSecrets assembles in Bank $2B and preserves pushpc/pullpc
+        #    pairing so subsequent Bank $2B items (SwitchHook_Init) also land in Bank $2B.
+        book_addr = self.labels["LinkItem_BookOfSecrets"]
+        switch_addr = self.labels["SwitchHook_Init"]
+        self.assertEqual(book_addr >> 16, 0x2B)
+        self.assertGreaterEqual(book_addr, 0x2B8800)
+        self.assertEqual(switch_addr >> 16, 0x2B)
+        self.assertGreater(switch_addr, book_addr)
+
+        # 3. Vanilla $07A484 hook encodes NOP + JML LinkItem_BookOfSecrets.
+        hook_pc = ((0x07A484 >> 16) & 0x7F) * 0x8000 + (0x07A484 & 0x7FFF)
+        expected_hook = bytes([
+            0xEA,
+            0x5C,
+            book_addr & 0xFF,
+            (book_addr >> 8) & 0xFF,
+            (book_addr >> 16) & 0xFF,
+        ])
+        self.assertEqual(self.rom[hook_pc:hook_pc + 5], expected_hook)
+
+        # 4. Compiled CPU check: OW $1B with idle $04C6 starts castle bridge ($04C6=2)
+        #    and sets reading pose ($037A=$20) ONLY inside moat-approach bounds or $02ED.
         fx = self.make_fx()
-        fx.put(0x1B, 1)         # Indoors
-        fx.put(0x7EF34D, 1)     # Roc's Feather owned
-        fx.put(0x7EF34E, 0)     # Book of Secrets NOT owned
-        fx.put(0xF2, 0x20)      # L held
-        fx.put(0x1C, 0x15)      # BG2 currently off -> must be forced ON ($02)
-        fx.run_jsl("Dungeon_RevealSecrets")
-        self.assertEqual(fx.get(0x1C) & 0x02, 0x02, "Feather alone must NOT peel BG2")
+        fx.put(0x8A, 0x1B)
+        fx.put(0x04C6, 0x00)
+        fx.put(0xB0, 0x05)
+        fx.put(0xC8, 0x07)
+        fx.set_word(0x22, 0x06F0)
+        fx.set_word(0x20, 0x06E0)
+        fx.set_word(0x0618, 0x1234)
+        self._run_book_hook(fx)
+        self.assertEqual(fx.get(0x04C6), 0x02)
+        self.assertEqual(fx.get(0x037A), 0x20)
+        self.assertEqual(fx.get(0xB0), 0x00)
+        self.assertEqual(fx.get(0xC8), 0x00)
+        self.assertEqual(fx.word16(0x0632), 0x1234)
 
-        # 2. Owning Book of Secrets ($7EF34E=1, $7EF34D=0) + holding L indoors -> peels BG2 OFF!
-        fx.put(0x7EF34D, 0)
-        fx.put(0x7EF34E, 1)
-        fx.put(0x1C, 0x17)      # BG2 currently on
-        fx.put(0xF2, 0x20)      # L held
-        fx.run_jsl("Dungeon_RevealSecrets")
-        self.assertEqual(fx.get(0x1C) & 0x02, 0x00, "Book of Secrets + L indoors must disable BG2")
+        # $02ED plaque flag also allows activation on $1B even outside coord box.
+        fx_plaque = self.make_fx()
+        fx_plaque.put(0x8A, 0x1B)
+        fx_plaque.put(0x04C6, 0x00)
+        fx_plaque.put(0x02ED, 0x01)
+        fx_plaque.set_word(0x22, 0x0620)
+        fx_plaque.set_word(0x20, 0x07A0)
+        self._run_book_hook(fx_plaque)
+        self.assertEqual(fx_plaque.get(0x04C6), 0x02)
+        self.assertEqual(fx_plaque.get(0x037A), 0x20)
 
-        # 3. Releasing L restores BG2 ON!
-        fx.put(0xF2, 0x00)
-        fx.run_jsl("Dungeon_RevealSecrets")
-        self.assertEqual(fx.get(0x1C) & 0x02, 0x02, "Releasing L must re-enable BG2")
+        # 5. Away from moat on $1B, outside $1B, or when overlay already active,
+        #    $04C6 is untouched and away-from-plaque falls back to soft SFX3.$20.
+        fx_far = self.make_fx()
+        fx_far.put(0x8A, 0x1B)
+        fx_far.put(0x04C6, 0x00)
+        fx_far.set_word(0x22, 0x0620)
+        fx_far.set_word(0x20, 0x07A0)
+        self._run_book_hook(fx_far)
+        self.assertEqual(fx_far.get(0x04C6), 0x00)
+        self.assertEqual(fx_far.get(0x012F), 0x20)
+
+        fx2 = self.make_fx()
+        fx2.put(0x8A, 0x23)
+        fx2.put(0x04C6, 0x00)
+        self._run_book_hook(fx2)
+        self.assertEqual(fx2.get(0x04C6), 0x00)
+        self.assertEqual(fx2.get(0x012F), 0x20)
+
+        fx3 = self.make_fx()
+        fx3.put(0x8A, 0x1B)
+        fx3.put(0x04C6, 0x01)
+        fx3.set_word(0x22, 0x06F0)
+        fx3.set_word(0x20, 0x06E0)
+        self._run_book_hook(fx3)
+        self.assertEqual(fx3.get(0x04C6), 0x01)
 
 
 if __name__ == "__main__":
