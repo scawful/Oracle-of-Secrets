@@ -140,6 +140,11 @@ LinkItem_JumpFeather:
 
     ; Arm Minish Cap somersault flip (16-bit MC Link only; GBC/Masks/Mounts bypass!)
     JSR FeatherFlip_Start
+if defined("MINECART_WAVE2_BANK6C")
+    LDA.b $35 : BEQ .no_cart_dismount
+      JSL Minecart_OnPlayerFeatherJump
+    .no_cart_dismount
+endif
   .cant_use_it
   RTL
 }

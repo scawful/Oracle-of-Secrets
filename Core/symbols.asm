@@ -1541,6 +1541,11 @@ Slot1_TransferBytes       = $7E0238 ; 2B: requested byte budget for active Slot-
 Slot1_ArbiterSpare        = $7E023A ; 6B reserved ($7E023A..$7E023F)
 assert Slot1_ArbiterSpare+6 <= $7E0268, "NMI arbiter LowRAM collided with switch_hook ($0268)"
 
+SwitchRam_Start           = $7E0240 ; 32B ($7E0240..$7E025F): D6 minecart switch channels 0..31
+SwitchRam_End             = $7E0260
+assert Slot1_ArbiterSpare+6 <= SwitchRam_Start, "NMI arbiter LowRAM overlapped SwitchRam ($0240)"
+assert SwitchRam_End <= $7E0268, "SwitchRam overlapped switch_hook ($0268)"
+
 Slot1_LaneVramMirror      = $7F5F02 ; 12B ($7F5F02..$7F5F0D): per-owner stage/state mirror
 Slot1_LaneAreaCache       = $7F5F0E ; 12B ($7F5F0E..$7F5F19): per-owner last area/room key
 NmiArbiter_YieldCount     = $7F5F1A ; 2B: cumulative Slot-1 yields (P2 mutex or budget overrun)

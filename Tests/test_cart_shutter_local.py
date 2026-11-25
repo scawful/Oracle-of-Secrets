@@ -156,7 +156,7 @@ def word(memory, address, value):
 
 def room(closed=True, key_open=True, link=(0x0E40, 0x1280), mounted=False, **extra):
     m = {0x1B: 1, 0xEE: 0, 0x35: int(mounted), 0x36: 0xA5, 0x07EA: 3,
-         0x0230: 0xA5, 0x0231: 1, 0x0232: 0x5A, 0x11: 0, 0x12F: 0x66}
+         0x0240: 0xA5, 0x0241: 1, 0x0242: 0x5A, 0x11: 0, 0x12F: 0x66}
     for address, value in ((0xA0, 0x97), (0x0400, 0x4000 if key_open else 0),
                            (0x0468, int(closed)), (0x068E, 0xA55A), (0x0690, 0x3CC3),
                            (0x22, link[0]), (0x20, link[1])):
@@ -183,7 +183,7 @@ class LocalCartShutter(unittest.TestCase):
         machine = Machine(memory, y=0x5A)
         self.assertEqual(machine.run(self.code, self.labels), "$01CC5A")
         self.assertEqual((machine.y, machine.sp, machine.p & 0x30), (0x5A, 0x01FB, 0x30))
-        self.assertLessEqual(set(machine.writes), {0x0231, 0x0468, 0x0469, 0x068E,
+        self.assertLessEqual(set(machine.writes), {0x0241, 0x0468, 0x0469, 0x068E,
                             0x068F, 0x0690, 0x0691, 0x012F, 0x11})
         self.assertNotIn(0x36, machine.reads)
         return machine
@@ -293,12 +293,12 @@ class LocalCartShutter(unittest.TestCase):
 
     def test_only_locked_keydoor_resets_selector1(self):
         m = self.execute(room(key_open=False))
-        self.assertEqual(m.writes, {0x0231: 0})
-        self.assertEqual((m.memory[0x0230], m.memory[0x0232]), (0xA5, 0x5A))
+        self.assertEqual(m.writes, {0x0241: 0})
+        self.assertEqual((m.memory[0x0240], m.memory[0x0242]), (0xA5, 0x5A))
         for flags in (0x4000, 0xC000, 0xFFFF):
             memory = room(); word(memory, 0x0400, flags)
             self.assertFalse(self.execute(memory).writes)
-        memory = room(key_open=False); memory[0x0231] = 0
+        memory = room(key_open=False); memory[0x0241] = 0
         self.assertFalse(self.execute(memory).writes)
 
     def test_gateway_scopes_exact_room_word_and_retains_legacy_elsewhere(self):
@@ -329,7 +329,7 @@ class LocalCartShutter(unittest.TestCase):
         start = lines.index("if !ENABLE_MINECART_CART_SHUTTERS") + 1
         lines = lines[start:lines.index("endif", start)] + ["JML $01CC5A"]
         code, labels = program(lines)
-        for room_id, group, flags, writes in ((0x97, 1, 0, {0x0231: 0}),
+        for room_id, group, flags, writes in ((0x97, 1, 0, {0x0241: 0}),
                                              (0x97, 0, 0, {}), (0x77, 1, 0, {}),
                                              (0x197, 1, 0, {}), (0x97, 1, 0x4000, {})):
             m = room(); word(m, 0xA0, room_id); word(m, 0x0400, flags)
