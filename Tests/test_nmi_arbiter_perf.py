@@ -596,6 +596,14 @@ TradingQuest_Start_Long    = $30FE6C
 Horse_CarrotFullChr        = $538000
 Horse_CarrotEmptyChr       = $538020
 SpriteDamage_HitPlayer     = $069348
+ChurchCast_Gfx             = $6B8000
+INDOORS                    = $1B
+ROOMH                      = $A1
+ROOM                       = $A0
+RocsCape_HudIconNmiUpload  = $30FE70
+
+org $30FE70
+  RTL
 
 ; Mock Korok NMI tail target (256 B DMA when Korok_VramState in $80..$97)
 !KOROK_NMI_DEFINED = 1
@@ -694,7 +702,11 @@ incsrc "Core/nmi_arbiter.asm"
     base[lorom_pc(0x008B5C) : lorom_pc(0x008B67)] = bytes([0xA2, 0x00, 0x04, 0x8E, 0x05, 0x43, 0xA9, 0x01, 0x8D, 0x0B, 0x42])
     # $00FA06: STZ $16 : STZ $0710 (Module0E_0B_SaveMenu tail hook preimage)
     base[lorom_pc(0x00FA06) : lorom_pc(0x00FA0B)] = bytes([0x64, 0x16, 0x9C, 0x10, 0x07])
-    # $05 Bank vanilla Guard draw hooks
+    # $05 Bank vanilla Guard draw hooks + parry/contact JSL preimages
+    base[lorom_pc(0x05CBE9) : lorom_pc(0x05CBE9) + 4] = bytes([0x22, 0x5E, 0xEB, 0x06])
+    base[lorom_pc(0x05CBF6) : lorom_pc(0x05CBF6) + 4] = bytes([0x22, 0x21, 0xF1, 0x06])
+    base[lorom_pc(0x05CC6E) : lorom_pc(0x05CC6E) + 4] = bytes([0x22, 0x5E, 0xEB, 0x06])
+    base[lorom_pc(0x05CC7B) : lorom_pc(0x05CC7B) + 4] = bytes([0x22, 0x21, 0xF1, 0x06])
     base[lorom_pc(0x05CCD8) : lorom_pc(0x05CCD8) + 5] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
     base[lorom_pc(0x05D195) : lorom_pc(0x05D195) + 5] = bytes([0xA0, 0x0C, 0x20, 0x60, 0xB1])
     base[lorom_pc(0x05BD81) : lorom_pc(0x05BD81) + 5] = bytes([0xBD, 0xC0, 0x0D, 0x85, 0x06])
@@ -908,12 +920,12 @@ class TestNmiArbiterPerf(unittest.TestCase):
         self.assertEqual(r1["mandatory"], 1824)
         self.assertEqual(fx.get(HG_VRAM_STATE), 0x81, "Slot-1 stage 0 should advance $80->$81")
         self.assertEqual(r1["spent"], 1824 + 256)
-        self.assertEqual(r1["budget_rem"], 3072 - (1824 + 256))
+        self.assertEqual(r1["budget_rem"], 2560 - (1824 + 256))
         self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x00, "Yielded AnimBG must clear Horse_AnimCacheValid")
-        self.assertLessEqual(r1["spent"], 3072)
+        self.assertLessEqual(r1["spent"], 2560)
 
         # Scenario 2: Crowded Priority-1 frame ($15=1 CGRAM 512 + $16=1 HUD 356 + $17=$03 Scroll 256).
-        # Mandatory = 1824 + 512 + 356 + 256 = 2948 B -> rem = 124 B < 256 B!
+        # Mandatory = 1824 + 512 + 356 + 256 = 2948 B -> over 2560 B budget!
         # Slot-1 stage 1 MUST yield (leaving HG_VRAM_STATE == $81), then resume cleanly next clear frame!
         r2 = self._run_simulated_vblank(fx, cgram15=1, hud16=1, mode17=3)
         self.assertEqual(r2["mandatory"], 2948)
@@ -930,44 +942,46 @@ class TestNmiArbiterPerf(unittest.TestCase):
             self.assertEqual(fx.get(HG_VRAM_STATE), expected)
         self.assertEqual(fx.get(SLOT1_STAGE), 0x00)
 
-        # Scenario 3: Now Slot-1 is resident (0 B), new AnimBG src (1,024 B) runs on steady frame!
-        # Mandatory 1824 + 1024 = 2848 B <= 3072 B!
+        # Scenario 3: Now Slot-1 is resident (0 B), new AnimBG src (2x 512 B staged) completes across 2 steady frames!
+        # Mandatory 1824 + 512 = 2336 B <= 2560 B!
         fx.put16(0x0ADC, 0xB000)
         fx.put(HORSE_ANIM_VALID, 0x00)
-        r3 = self._run_simulated_vblank(fx)
-        self.assertEqual(r3["spent"], 1824 + 1024)
-        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5A, "AnimBG should complete and mark cache valid")
-        self.assertTrue(any(vm == 0x3800 and sz == 1024 for vm, _, _, sz, _ in fx.dma_writes))
+        r3_0 = self._run_simulated_vblank(fx)
+        self.assertEqual(r3_0["spent"], 1824 + 512)
+        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5B, "AnimBG half 0 should mark cache $5B")
+        self.assertTrue(any(vm == 0x3800 and sz == 512 for vm, _, _, sz, _ in fx.dma_writes))
+        r3_1 = self._run_simulated_vblank(fx)
+        self.assertEqual(r3_1["spent"], 1824 + 512)
+        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5A, "AnimBG half 1 should complete and mark cache valid")
+        self.assertTrue(any(vm == 0x3900 and sz == 512 for vm, _, _, sz, _ in fx.dma_writes))
 
     def test_horse_link_credit_and_korl_docked_budget_yield(self):
         fx = self.make_fx()
         # Scenario A: Steady mounted Horse with $16=1 HUD (356 B) + Horse_PalLoaded=$81 (+832 B savings!).
-        # Unmounted would yield AnimBG (1248 - 356 = 892 B < 1024 B);
-        # Mounted +832 B Link credit -> 1,724 B >= 1,024 B -> AnimBG SUCCEEDS cleanly!
+        # Unmounted would yield AnimBG (2560 - 1824 - 356 = 380 B < 512 B);
+        # Mounted +832 B Link credit -> 1,212 B >= 512 B -> AnimBG SUCCEEDS cleanly across 2 stages!
         fx.put(HORSE_FRAME, 6)
         fx.put(HORSE_UPLOADED, 6)  # steady 0 B mounted DMA
         fx.put(HORSE_PAL_LOADED, 0x81)
         fx.put(0x02B2, 0x09)  # Horse Mask
         fx.put16(0x0ADC, 0xC000)
         fx.put(HORSE_ANIM_VALID, 0x00)
-        # Frame 1 (cold HudChrCache): HUD uploads 32 B Moon CHR via ForceSpend -> 1824+356-832+1024+32 = 2,404 B!
+        # Frame 1 (cold HudChrCache): HUD uploads 32 B Moon CHR via ForceSpend -> 1824+356-832+512+32 = 1,892 B!
         r = self._run_simulated_vblank(fx, hud16=1)
         self.assertEqual(fx.get(VBLANK_LINK_ADJ) & 0x01, 0x01)
         # Idempotent double credit check
         rem_before = fx.get16(VBLANK_BUDGET_REM)
         fx.run_jsl("NmiArbiter_CreditLinkSavings", mf=True, xf=False)
         self.assertEqual(fx.get16(VBLANK_BUDGET_REM), rem_before)
-        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5A, "Link +832 B credit should let AnimBG fit alongside HUD")
-        self.assertEqual(r["spent"], 1824 + 356 - 832 + 1024 + 32)  # 2,404 B <= 3,072 B!
-        self.assertLessEqual(r["spent"], 3072)
+        self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5B, "Link +832 B credit should let AnimBG half 0 fit alongside HUD")
+        self.assertEqual(r["spent"], 1824 + 356 - 832 + 512 + 32)  # 1,892 B <= 2,560 B!
+        self.assertLessEqual(r["spent"], 2560)
         self.assertEqual(fx.get(0x7EC87A) & 0x03, 0x02)  # HudChrCache cached Moon
 
-        # Frame 2 (warm HudChrCache at $7EC87A): 0 B CHR delta -> exact 2,372 B <= 3,072 B!
+        # Frame 2 (warm HudChrCache at $7EC87A): AnimBG half 1 completes (0 B CHR delta -> 1,860 B <= 2,560 B)!
         fx.put(HORSE_PAL_LOADED, 0x81)
-        fx.put16(0x0ADC, 0xD000)
-        fx.put(HORSE_ANIM_VALID, 0x00)
         r_warm = self._run_simulated_vblank(fx, hud16=1)
-        self.assertEqual(r_warm["spent"], 1824 + 356 - 832 + 1024)  # 2,372 B <= 3,072 B!
+        self.assertEqual(r_warm["spent"], 1824 + 356 - 832 + 512)  # 1,860 B <= 2,560 B!
         self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x5A)
 
         # Scenario B: KORL Docked Boat 516 B VRAM save yields when budget < 516 B, then succeeds when clear!

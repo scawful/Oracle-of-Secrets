@@ -121,6 +121,13 @@ NewSprPrepFunction     = $068004
 NewSprRoutinesLong     = $308000
 NewSprPrepRoutinesLong = $308300
 
+SavedWorld             = $7EF3CA
+ItemBindingButton      = $7E02B6
+BombchuSlot            = $7E07F1
+BombchuDirection       = $7E07F2
+BombchuFloor           = $7E07F7
+BombchuFollowing       = $7E07FD
+
 Link_CheckNewY_ButtonPress       = ${STUB_CHECK_NEW_Y:06X}
 LinkItem_EvaluateMagicCost       = ${STUB_EVAL_MAGIC:06X}
 Refund_Magic                     = ${STUB_REFUND_MAGIC:06X}

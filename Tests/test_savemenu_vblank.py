@@ -5,6 +5,7 @@ All LakeSNES cycle/VBlank/DMA metrics are labeled `unconfirmed_lakesnes_pending_
 """
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import unittest
@@ -18,7 +19,17 @@ if str(QA_DIR) not in sys.path:
 import lakesnes_gauntlet as lg  # noqa: E402
 import scenarios as sc  # noqa: E402
 
-RO_BASE_ROM = Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc")
+PROJECT_BUNDLE_ROM = Path(
+    "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"
+)
+RO_BASE_ROM = Path(
+    os.environ.get("OOS_BASE_ROM")
+    or (
+        str(PROJECT_BUNDLE_ROM)
+        if PROJECT_BUNDLE_ROM.is_file()
+        else "/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc"
+    )
+)
 WRAM_FRAME_B0 = 0x7E00B0
 WRAM_SKIPOAM = 0x7E0710
 

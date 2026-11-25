@@ -53,8 +53,8 @@ LOCKED_COMPILED_SHA256 = {
     "tap_roll": "fbaa8fc3b791084f4f2b34a7196a526c3e757dc97f20b6bf3515ed89673858dd",
     "deku_flower": "b24792a83f37f567e4aeb3230e694ca62e664fca63e046e237462bd0e7ce88da",
     "deku_baba": "6361e9dfbcca3d12e125642fd4e1e9cf1a2b0bcbde969233d08a9adbef42ee59",
-    "wayward_wave1": "dc81c8fbfb95a7d06aa06ee8e2b16b64db1a613ad630c85706a906fae0414b17",
-    "wayward_wave2": "509eedffbe63bff0aa03428ecf2c2d5fbc3e6e01ac0e9a66b6a570e588ec625a",
+    "wayward_wave1": "2b8ff039bb9179268f602c5cd55ff1669596fa503783dc76bc86908d4989ab92",
+    "wayward_wave2": "91be6f40777aac72df74c78f2860c1d3e82b0a30ee45cf9021cce7165beda5e1",
     "hylian_guard": "4cd80fbc7f09c5e478e102edca7a0f5549908bc1647dcc1c486cfb17873f3475",
 }
 

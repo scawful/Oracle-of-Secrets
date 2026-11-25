@@ -717,7 +717,13 @@ def _print_list(manifest: dict[str, Any], root: Path, category: str | None = Non
             page_summary = f"{pages}p ({page_hexes[0]}..{page_hexes[-1]})"
         ok, _ = check_asset(entry, root=root)
         status = "IN SYNC" if ok else "STALE"
-        pal_label = entry["palette_spec"].get("primary") or Path(entry["palette_spec"]["col_file"]).parent.name + ".col"
+        ps = entry.get("palette_spec", {})
+        pal_label = (
+            ps.get("primary")
+            or (Path(ps["col_file"]).parent.name + ".col" if ps.get("col_file") else None)
+            or ps.get("label")
+            or "custom"
+        )
         if entry.get("companion_pals"):
             pal_label += "+" + "+".join(entry["companion_pals"].keys())
         print(f"{entry['id']:<24} {cat:<9} {csize:>9} {f'{w}x{h}':>9} {page_summary:<22} {status:<9} {pal_label}")

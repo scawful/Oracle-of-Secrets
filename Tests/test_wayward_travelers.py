@@ -160,6 +160,10 @@ HandleIndoorCameraAndDoors = $30FE1C
 Link_CancelDash = $30FE20
 Sprite_Move = $30FE24
 Wolfos_NmiUpload = $30FE28
+ChurchCast_Gfx = $6B8000
+INDOORS = $1B
+ROOMH = $A1
+ROOM = $A0
 
 ; Bank $1A stub for ChickenLady's local JSR Sprite_CheckIfActive_Bank1A ($1AF954)
 org $1AF954

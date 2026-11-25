@@ -119,6 +119,8 @@ org $5EF000
         refill_block = extract_block(ts_src, "Refill_MaybeSetHudDirty:", "pushpc")
         hud_asm = f"""lorom
 incsrc "Config/feature_flags.asm"
+!DISABLE_ITEMS = 0
+!DISABLE_MENU  = 0
 incsrc "Core/symbols.asm"
 struct TimeState $7EE000
   .Hours:   skip 1
@@ -126,6 +128,10 @@ struct TimeState $7EE000
   .Speed:   skip 1
 endstruct
 org $348000
+RocsCape_HudIconNmiUpload:
+  RTL
+TradingQuest_NmiHudChr_Long:
+  RTL
 {hud_block}
 {refill_block}
 TestRefillEntry:
