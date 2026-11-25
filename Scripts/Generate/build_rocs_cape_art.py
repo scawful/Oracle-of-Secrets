@@ -15,8 +15,8 @@ Each 256-byte Link pose matches FeatherFlip / TapRoll VRAM-contiguous 2-burst DM
 Each 128-byte cape_mantle.4bpp frame matches Region-B CHR $07 split-row DMA:
   +$00..$3F ( 64 B): Top row (TL 32B + TR 32B) -> VRAM $4070..$408F
   +$40..$7F ( 64 B): Bot row (BL 32B + BR 32B) -> VRAM $4170..$418F
-  Frames 0..2: Side two-piece billowing white/cobalt cape (facing Left -> dx=+8, dy=+2;
-               H-flipped at dx=-8 for Right).
+  Frames 0..2: Side two-piece billowing white/cobalt cape (facing Left -> dx=+10, dy=+2;
+               H-flipped at dx=-10 for Right).
   Frames 3..5: Down symmetric diagonal wing-fins half (twin pair at dx=-8 / dx=+8 H-flipped, dy=+5).
   Frames 6..8: Up symmetric 3-lobed manta-wing cloak half (twin pair at dx=-8 / dx=+8 H-flipped, dy=+7).
 
@@ -1092,9 +1092,9 @@ def _composite_in_game(
         if "side" in spec.name:
             mgrid = _dec_16x16_rowmajor(mantle_b[m_sub * 128:(m_sub + 1) * 128])
             if hflip_right:
-                draw_16(mgrid, -8, 2 + bob, "mantle", hflip=True)
+                draw_16(mgrid, -10, 2, "mantle", hflip=True)
             else:
-                draw_16(mgrid, 8, 2 + bob, "mantle", hflip=False)
+                draw_16(mgrid, 10, 2, "mantle", hflip=False)
         elif "down" in spec.name:
             mgrid = _dec_16x16_rowmajor(mantle_b[(3 + m_sub) * 128:(4 + m_sub) * 128])
             draw_16(mgrid, -8, 5 + bob, "mantle", hflip=False)

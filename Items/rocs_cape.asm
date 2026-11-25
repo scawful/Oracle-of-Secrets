@@ -567,7 +567,7 @@ RocsCape_DrawMantleOam_Near:
   LDA.b $06 : STA.b $02
   SEP #$30
 
-  LDA.b $65 : AND.b #$30 : ORA.b #$04 : STA.b $04 ; BG prio | SP-2 (LW/DW/Mail invariant high-half)
+  LDA.b $0C : AND.b #$30 : ORA.b #$04 : STA.b $04 ; Match Link BG prio | SP-2 (LW/DW/Mail invariant high-half)
   JSR RocsCape_ComputeMantleWave_Near : TAX
   LDA.l RocsCape_MantleBobTbl, X : STA.b $06
   LDA.l RocsCape_Dir : AND.b #$06 : STA.b $08
@@ -579,18 +579,18 @@ RocsCape_DrawMantleOam_Near:
   LDA.b #$04 : JSL $0DBA84 ; 1 OAM slot strictly behind Link
   LDY.b #$00 : LDX.b #$00
   LDA.b $08 : CMP.b #$04 : BNE .side_right
-    ; Facing Left: cape flows Right (+8, +2+bob, normal)
-    LDA.b #$08 : STA.b $0A
-    LDA.b #$02 : CLC : ADC.b $06 : STA.b $0B
+    ; Facing Left: cape trails cleanly behind cap & boots (+10, +2, normal)
+    LDA.b #$0A : STA.b $0A
+    LDA.b #$02 : STA.b $0B
     LDA.b #$07 : STA.b $0C
     LDA.b $04  : STA.b $0D
     LDA.b #$02 : STA.b $0E
     JSR .emit_slot
     BRL .exit
 .side_right
-    ; Facing Right: cape flows Left (-8, +2+bob, H-flipped)
-    LDA.b #-8  : STA.b $0A
-    LDA.b #$02 : CLC : ADC.b $06 : STA.b $0B
+    ; Facing Right: cape trails cleanly behind cap & boots (-10, +2, H-flipped)
+    LDA.b #-10 : STA.b $0A
+    LDA.b #$02 : STA.b $0B
     LDA.b #$07 : STA.b $0C
     LDA.b $04  : ORA.b #$40 : STA.b $0D
     LDA.b #$02 : STA.b $0E

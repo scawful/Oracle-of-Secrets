@@ -570,6 +570,49 @@ class TestRocsCape(unittest.TestCase):
         fx_mc.run_jsl("Test_DrawPoseOuter", db=0x0D, mf=True, xf=True)
         self.assertNotEqual([fx_mc.get(0x0820 + i) for i in range(8)], [0xAA] * 8)
 
+    def test_draw_pose_mantle_priority_and_side_offsets(self) -> None:
+        # Test all 4 glide directions across MC Link:
+        # Mantle OAM slot from Region B ($0DBA84 -> $0830 in harness) must strictly follow
+        # Link Tile0/Tile1 ($0820/$0824), carry matching BG priority ($0C & $30),
+        # and trail Side L/R at (+10/-10, +2).
+        cases = [
+            # (facing, frame, expected_mantle_coords) -> BaseSX=120, BaseSY=98
+            (0x00, 12, [(112, 105), (128, 105)]),  # Up: twin wings (-8,+7) / (+8,+7) at tick=0 bob=0
+            (0x02, 7,  [(112, 103), (128, 103)]),  # Down: twin wings (-8,+5) / (+8,+5)
+            (0x04, 2,  [(130, 100)]),              # Side Left: (+10, +2) no H-flip
+            (0x06, 2,  [(110, 100)]),              # Side Right: (-10, +2) H-flipped
+        ]
+        for facing, frame, exp_coords in cases:
+            with self.subTest(facing=hex(facing)):
+                fx = self.make_fx()
+                fx.setup_link(facing=facing, mask=0x00)
+                fx.put(0xBC, 0x10)
+                fx.put(0x5D, 0x02); fx.put(0x4D, 0x02)
+                fx.put(ROCS_STATE, 0x02); fx.put(ROCS_TIMER, 30); fx.put(ROCS_TICK, 0)
+                fx.put(ROCS_DIR, facing); fx.put(ROCS_FRAME, frame)
+                fx.put(FLIP_ROLL_TAG, 0x40)
+                fx.word(0x22, 120); fx.word(0x20, 98); fx.word(0xE2, 0); fx.word(0xE8, 0); fx.put(0x24, 0); fx.put(0x25, 0)
+                # Verify $0347 priority bits propagate cleanly to Mantle ($10 | $20 = $30)
+                fx.put(0x65, 0x20); fx.put(0x0347, 0x1E)
+                fx.put(0x72, 0x00); fx.put(0x04, 0x00); fx.word(0x0352, 0x0000)
+
+                fx.run_jsl("Test_DrawPoseOuter", db=0x0D, mf=True, xf=True)
+
+                link_off = 0x20  # seeded in $06A000 + $0352=0
+                link_attr0 = fx.get(0x0800 + link_off + 3)
+                self.assertEqual(link_attr0 & 0x30, 0x30)
+
+                for i, (mx, my) in enumerate(exp_coords):
+                    m_off = 0x30 + i * 4  # stub $0DBA84 returns $0830
+                    self.assertGreater(m_off, link_off + 4, "Mantle OAM slot must follow Link Tile0/Tile1")
+                    self.assertEqual(fx.get(0x0800 + m_off), mx)
+                    self.assertEqual(fx.get(0x0800 + m_off + 1), my)
+                    self.assertEqual(fx.get(0x0800 + m_off + 2), 0x07)
+                    m_attr = fx.get(0x0800 + m_off + 3)
+                    self.assertEqual(m_attr & 0x3F, 0x34)  # matching prio $30 | SP-2 ($04)
+                    expected_hflip = 0x40 if (facing == 0x06 or i == 1) else 0x00
+                    self.assertEqual(m_attr & 0x40, expected_hflip)
+
 
 if __name__ == "__main__":
     unittest.main()
