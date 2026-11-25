@@ -545,8 +545,10 @@ RocsCape_ComputeMantleWave_Near:
 RocsCape_MantleBobTbl:
   db $00, $FF, $01
 
-; Draws 16x16 SP-2 high-half White/Blue & Gold Roc's Cape mantle (CHR $07, Region B $0DBA84)
-; strictly behind MC Link & Fierce Deity ($00/$0D). Skipped on GBC ($06/$3B).
+; Draws 16x16 SP-2 high-half White/Blue & Gold Roc's Cape mantle (CHR $07):
+;   - Down ($02): Region B ($0DBA84) strictly behind MC Link & Fierce Deity ($00/$0D).
+;   - Up ($00) & Side ($04/$06): Region A ($0DBA80) strictly in front of Link's back/heel.
+; Skipped on GBC ($06/$3B).
 ; Entry: M=8, X=16, DBR=$0D; $0A/$0B = BaseSX16, $06/$07 = BaseSY16.
 ; Preserves X, Y, M/X, DBR, DP $00..$0E.
 RocsCape_DrawMantleOam_Near:
@@ -576,11 +578,11 @@ RocsCape_DrawMantleOam_Near:
   BRL .up_down
 
 .side
-  LDA.b #$04 : JSL $0DBA84 ; 1 OAM slot strictly behind Link
+  LDA.b #$04 : JSL $0DBA80 ; 1 Region-A OAM slot strictly in front of Link's heel
   LDY.b #$00 : LDX.b #$00
   LDA.b $08 : CMP.b #$04 : BNE .side_right
-    ; Facing Left: cape trails cleanly behind cap & boots (+10, +2, normal)
-    LDA.b #$0A : STA.b $0A
+    ; Facing Left: cape wraps snugly over crimson heel, feather rises behind cap (+11, +2, normal)
+    LDA.b #$0B : STA.b $0A
     LDA.b #$02 : STA.b $0B
     LDA.b #$07 : STA.b $0C
     LDA.b $04  : STA.b $0D
@@ -588,8 +590,8 @@ RocsCape_DrawMantleOam_Near:
     JSR .emit_slot
     BRL .exit
 .side_right
-    ; Facing Right: cape trails cleanly behind cap & boots (-10, +2, H-flipped)
-    LDA.b #-10 : STA.b $0A
+    ; Facing Right: cape wraps snugly over crimson heel, feather rises behind cap (-11, +2, H-flipped)
+    LDA.b #-11 : STA.b $0A
     LDA.b #$02 : STA.b $0B
     LDA.b #$07 : STA.b $0C
     LDA.b $04  : ORA.b #$40 : STA.b $0D
@@ -598,14 +600,17 @@ RocsCape_DrawMantleOam_Near:
     BRL .exit
 
 .up_down
-  LDA.b #$08 : JSL $0DBA84 ; 2 symmetric OAM slots strictly behind Link
+  LDA.b $08 : BNE .down
+    ; Facing Up ($00): Region A ($0DBA80) strictly in front of Link's back/torso at fixed +7
+    LDA.b #$08 : JSL $0DBA80
+    LDA.b #$07 : STA.b $09
+    BRA .emit_wings
+.down
+    ; Facing Down ($02): Region B ($0DBA84) strictly behind Link at +5 + bob
+    LDA.b #$08 : JSL $0DBA84
+    LDA.b #$05 : CLC : ADC.b $06 : STA.b $09
+.emit_wings
   LDY.b #$00 : LDX.b #$00
-  LDA.b #$07
-  LDX.b $08 : BEQ +
-    LDA.b #$05
-  +
-  CLC : ADC.b $06 : STA.b $09
-  LDX.b #$00
 
   ; Left wing (-8, base_y, normal)
   LDA.b #-8  : STA.b $0A

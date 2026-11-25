@@ -83,16 +83,26 @@ ItemBindingButton = $7FF5C2
 HudChrCache = $7EC87A
 NmiArbiter_ForceSpend = $008000
 
-; Minimal stubs for FeatherFlip / TapRoll / Link_ResetSwimmingState / OAM_AllocateFromRegionB
+; Minimal stubs for FeatherFlip / TapRoll / Link_ResetSwimmingState / OAM_AllocateFromRegionA & B
 org $008000 : RTL
 org $07983A : RTL
+org $0DBA80
+  JML Test_StubRegionA
 org $0DBA84
+  JML Test_StubRegionB
+org $5F8000
+Test_StubRegionA:
+  REP #$20
+  LDA.w #$0810 : STA.b $90
+  LDA.w #$0A24 : STA.b $92
+  SEP #$20
+  RTL
+Test_StubRegionB:
   REP #$20
   LDA.w #$0830 : STA.b $90
   LDA.w #$0A2C : STA.b $92
   SEP #$20
   RTL
-org $5F8000
 TapRoll_IsActive: CLC : RTL
 TapRoll_LinkDmaPrefix:
   LDA.b #$FF : STA.l !FlipRoll_UploadedTag
@@ -571,18 +581,19 @@ class TestRocsCape(unittest.TestCase):
         self.assertNotEqual([fx_mc.get(0x0820 + i) for i in range(8)], [0xAA] * 8)
 
     def test_draw_pose_mantle_priority_and_side_offsets(self) -> None:
-        # Test all 4 glide directions across MC Link:
-        # Mantle OAM slot from Region B ($0DBA84 -> $0830 in harness) must strictly follow
-        # Link Tile0/Tile1 ($0820/$0824), carry matching BG priority ($0C & $30),
-        # and trail Side L/R at (+10/-10, +2).
+        # Test directional OAM priority across MC Link:
+        #   - Down ($02): Region B ($0DBA84 -> $0830) strictly BEHIND Link ($0820/$0824)
+        #   - Up ($00) & Side ($04/$06): Region A ($0DBA80 -> $0810) strictly IN FRONT OF Link ($0820/$0824)
+        #   - All directions inherit Link's BG priority ($0C & $30)
+        #   - Side L/R wrap snugly behind crimson heel at (+11/-11, +2)
         cases = [
-            # (facing, frame, expected_mantle_coords) -> BaseSX=120, BaseSY=98
-            (0x00, 12, [(112, 105), (128, 105)]),  # Up: twin wings (-8,+7) / (+8,+7) at tick=0 bob=0
-            (0x02, 7,  [(112, 103), (128, 103)]),  # Down: twin wings (-8,+5) / (+8,+5)
-            (0x04, 2,  [(130, 100)]),              # Side Left: (+10, +2) no H-flip
-            (0x06, 2,  [(110, 100)]),              # Side Right: (-10, +2) H-flipped
+            # (facing, frame, expected_m_base, behind_link, expected_mantle_coords) -> BaseSX=120, BaseSY=98
+            (0x00, 12, 0x10, False, [(112, 105), (128, 105)]),  # Up: Region A IN FRONT at (-8,+7) / (+8,+7)
+            (0x02, 7,  0x30, True,  [(112, 103), (128, 103)]),  # Down: Region B BEHIND at (-8,+5) / (+8,+5)
+            (0x04, 2,  0x10, False, [(131, 100)]),              # Side Left: Region A IN FRONT at (+11, +2)
+            (0x06, 2,  0x10, False, [(109, 100)]),              # Side Right: Region A IN FRONT at (-11, +2) H-flipped
         ]
-        for facing, frame, exp_coords in cases:
+        for facing, frame, m_base, behind_link, exp_coords in cases:
             with self.subTest(facing=hex(facing)):
                 fx = self.make_fx()
                 fx.setup_link(facing=facing, mask=0x00)
@@ -603,8 +614,11 @@ class TestRocsCape(unittest.TestCase):
                 self.assertEqual(link_attr0 & 0x30, 0x30)
 
                 for i, (mx, my) in enumerate(exp_coords):
-                    m_off = 0x30 + i * 4  # stub $0DBA84 returns $0830
-                    self.assertGreater(m_off, link_off + 4, "Mantle OAM slot must follow Link Tile0/Tile1")
+                    m_off = m_base + i * 4
+                    if behind_link:
+                        self.assertGreater(m_off, link_off + 4, "Down mantle must follow Link Tile0/Tile1")
+                    else:
+                        self.assertLess(m_off, link_off, "Up/Side mantle must precede Link Tile0/Tile1")
                     self.assertEqual(fx.get(0x0800 + m_off), mx)
                     self.assertEqual(fx.get(0x0800 + m_off + 1), my)
                     self.assertEqual(fx.get(0x0800 + m_off + 2), 0x07)

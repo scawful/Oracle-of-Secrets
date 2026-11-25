@@ -12,21 +12,22 @@ Each 256-byte Link pose matches FeatherFlip / TapRoll VRAM-contiguous 2-burst DM
   +$00..$7F (128 B): Tile 0 Top (TL 32B, TR 32B) + Tile 1 Top (TL 32B, TR 32B) -> $4000..$403F
   +$80..$FF (128 B): Tile 0 Bot (BL 32B, BR 32B) + Tile 1 Bot (BL 32B, BR 32B) -> $4100..$413F
 
-Each 128-byte cape_mantle.4bpp frame matches Region-B CHR $07 split-row DMA:
+Each 128-byte cape_mantle.4bpp frame matches Region-A/B CHR $07 split-row DMA:
   +$00..$3F ( 64 B): Top row (TL 32B + TR 32B) -> VRAM $4070..$408F
   +$40..$7F ( 64 B): Bot row (BL 32B + BR 32B) -> VRAM $4170..$418F
-  Frames 0..2: Side two-piece billowing white/cobalt cape (facing Left -> dx=+10, dy=+2;
-               H-flipped at dx=-10 for Right).
-  Frames 3..5: Down symmetric diagonal wing-fins half (twin pair at dx=-8 / dx=+8 H-flipped, dy=+5).
-  Frames 6..8: Up symmetric 3-lobed manta-wing cloak half (twin pair at dx=-8 / dx=+8 H-flipped, dy=+7).
+  Frames 0..2: Side two-piece billowing white/cobalt cape (Region A in front of Link's heel,
+               facing Left -> dx=+11, dy=+2; H-flipped at dx=-11 for Right).
+  Frames 3..5: Down symmetric diagonal wing-fins half (Region B behind Link, dx=-8 / dx=+8 H-flipped, dy=+5+bob).
+  Frames 6..8: Up symmetric 3-lobed manta-wing cloak half (Region A in front of Link's torso,
+               dx=-8 / dx=+8 H-flipped, dy=+7).
 
 Art provenance:
-  - MC Link poses (MC_SIDE / MC_DOWN / MC_UP) and Region-B mantle frames (`cape_mantle.4bpp`)
+  - MC Link poses (MC_SIDE / MC_DOWN / MC_UP) and mantle frames (`cape_mantle.4bpp`)
     are deterministically converted via color-LUT from Capcom GBA Minish Cap Roc's Cape frames
     (`mc_link_rocs_cape_strip.png`, `Down` F02..F04, `Side` F07..F09, `Up` F12..F14):
       * Down/Up capes are 100% H-symmetric left-half -> mirrored right-half across dx=+7.5.
-      * Up back torso pixels strictly covered across all bob offsets (-1, 0, +1) are masked
-        transparent so SP-2 `UP_WING` drapes cleanly under Link's green cap and above his boots.
+      * Up uses full unmasked Capcom back frames with Region A `UP_WING` in front so zero
+        tunic/shoulder pixels show while Link's cap stays cleanly above and boots below.
   - Fierce Deity poses derive 1:1 from MC Link poses following `build_mc_fierce_deity.py`:
     blue eyes -> glowing white, boot rows -> gunmetal boots, plus cheek warpaint under eyes.
   - GBC Link poses (`cape_glide_gbc.4bpp`) adapt Capcom's exact 16x16 Oracle of Seasons
@@ -285,11 +286,11 @@ MC_UP_CRUISE_A = [
     ".bsdkdggggdkdsb.",
     ".kbydkdggdkdybk.",
     ".kLLLdkkkkdLLLk.",
-    "................",
-    "................",
-    "................",
-    "...k........k...",
-    "...kff....ffk...",
+    "..kLLkbbbbkLLk..",
+    "...kkkkkkkkkk...",
+    "....ktsttstk....",
+    "...kbffssffbk...",
+    "...kfffbbfffk...",
     "..ktfffkkffftk..",
     "..ksfftkktffsk..",
     "...kssk..kssk...",
@@ -307,11 +308,11 @@ MC_UP_CRUISE_B = [
     ".tsdkdGGGGdkdst.",
     ".kbydkgGGgkdytk.",
     ".kLLdkdggdkdLLk.",
-    ".......dd.......",
-    "................",
-    "................",
-    "................",
-    "...kfff..fffk...",
+    "..kLLdkddkdLLk..",
+    "...kbkkkkkkbk...",
+    "....ktfttftk....",
+    "....kffssffk....",
+    "...kfffbbfffk...",
     "..ktfffkkffftk..",
     "..ksfftkktffsk..",
     "...kssk..kssk...",
@@ -329,36 +330,16 @@ MC_UP_CRUISE_C = [
     ".kbtkdGGGGdktbk.",
     ".ktLdkgGGgkdLtk.",
     "..kLLkdGGdkLLk..",
-    "......kddk......",
-    ".......kk.......",
-    "................",
-    "................",
-    "...tfff..ffft...",
+    "...kLgkddkgLk...",
+    "....ktfkkftk....",
+    "....kffssffk....",
+    "...kfffbbfffk...",
+    "..ktfffkkffftk..",
     "..ksfftkktffsk..",
     "...kssk..kssk...",
     "....kk....kk....",
 ]
-MC_UP_TAPER = [
-    "......dggd......",
-    "....kGGGGGGk....",
-    "...kgGGGGGGgk...",
-    "...kGGGGGGGGk...",
-    "..kdgGGGGGGgdk..",
-    ".tdkgGGGGGGgkdt.",
-    "bffdkGGGGGGkdffb",
-    ".tsdkgGGGGgkdst.",
-    ".kbtkdGGGGdktbk.",
-    ".ktLdkgGGgkdLtk.",
-    "..kLLkdGGdkLLk..",
-    "......kddk......",
-    ".......kk.......",
-    "................",
-    "...k........k...",
-    "..ktfff..ffftk..",
-    "..ksfftkktffsk..",
-    "...kssk..kssk...",
-    "....kk....kk....",
-]
+MC_UP_TAPER = MC_UP_CRUISE_C
 SIDE_MANTLE_0 = [
     "................",
     "........kb......",
@@ -618,37 +599,10 @@ def verify_against_mc_strip(strip_path: Path) -> None:
                 c[dy + y][x] = full[y][x]
         return ["".join(r) for r in c]
 
-    up_wings_chk = [ext_wing(idx, 2) for idx in (12, 13, 14)]
-
-    def mask_up(rows: list[str], wis: tuple[int, ...]) -> list[str]:
-        out = [list(r) for r in rows]
-        h, w = len(out), len(out[0])
-        for y in range(11, min(16, h)):
-            for x in range(w):
-                ok = True
-                for wi in wis:
-                    fw = [up_wings_chk[wi][r] + up_wings_chk[wi][r][::-1] for r in range(16)]
-                    for bob in (-1, 0, 1):
-                        wy, wx = y - (7 + bob), 8 + x
-                        if not (0 <= wy < 16 and 0 <= wx < 32 and fw[wy][wx] != "."):
-                            ok = False
-                            break
-                    if not ok:
-                        break
-                if ok:
-                    out[y][x] = "."
-        return ["".join(r) for r in out]
-
-    assert MC_SIDE_CRUISE_A == ext(7, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
-    assert MC_SIDE_CRUISE_B == ext(8, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
-    assert MC_SIDE_CRUISE_C == ext(9, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
-    assert MC_DOWN_CRUISE_A == clamp2(ext(2, 0, 33, CAPCOM_MC_LINK_RGB_MAP), (0, 0), (1, 3))
-    assert MC_DOWN_CRUISE_B == clamp2(ext(3, 0, 33, CAPCOM_MC_LINK_RGB_MAP), (0, 0), (2, 2))
-    assert MC_DOWN_CRUISE_C == clamp2(ext(4, 0, 33, CAPCOM_MC_LINK_RGB_MAP), (0, 0), (2, 2))
-    assert MC_UP_CRUISE_A == mask_up(ext(12, 0, 33, CAPCOM_MC_LINK_RGB_MAP), (0,))
-    assert MC_UP_CRUISE_B == mask_up(ext(13, 0, 33, CAPCOM_MC_LINK_RGB_MAP), (1,))
-    assert MC_UP_CRUISE_C == mask_up(ext(14, 0, 33, CAPCOM_MC_LINK_RGB_MAP), (2,))
-    assert MC_UP_TAPER == mask_up(ext(14, 0, 33, CAPCOM_MC_LINK_RGB_MAP), (0, 1, 2))
+    assert MC_UP_CRUISE_A == ext(12, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
+    assert MC_UP_CRUISE_B == ext(13, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
+    assert MC_UP_CRUISE_C == ext(14, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
+    assert MC_UP_TAPER == ext(14, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
     for i, idx in enumerate((7, 8, 9)):
         assert MANTLE_SPECS[i] == ext_side_mantle(idx)
     for i, idx in enumerate((2, 3, 4)):
@@ -1064,7 +1018,7 @@ def _composite_in_game(
     hflip_right: bool = False,
 ) -> list[list[tuple[str, int]]]:
     """Composite a 40x32 scene centered around BaseSX/BaseSY at canvas (12, 6):
-    Region B mantle (SP-2) drawn FIRST behind Link Tile 1 and Tile 0 (SP-7)!
+    Down uses Region B mantle BEHIND Link; Side & Up use Region A mantle IN FRONT of Link.
     """
     W, H = 40, 32
     ox0, oy0 = 12, 6
@@ -1084,27 +1038,32 @@ def _composite_in_game(
                 if 0 <= cx < W:
                     canvas[cy][cx] = (layer, v)
 
-    # 1. Region B Mantle (strictly behind Link, rendered with SP-2)
-    if mantle_b is not None:
+    def draw_mantle() -> None:
+        if mantle_b is None:
+            return
         m_sub = (0, 0, 1, 2, 2)[f_idx % 5]
         bobs = (0, -1, 1)
         bob = bobs[m_sub]
         if "side" in spec.name:
             mgrid = _dec_16x16_rowmajor(mantle_b[m_sub * 128:(m_sub + 1) * 128])
             if hflip_right:
-                draw_16(mgrid, -10, 2, "mantle", hflip=True)
+                draw_16(mgrid, -11, 2, "mantle", hflip=True)
             else:
-                draw_16(mgrid, 10, 2, "mantle", hflip=False)
+                draw_16(mgrid, 11, 2, "mantle", hflip=False)
         elif "down" in spec.name:
             mgrid = _dec_16x16_rowmajor(mantle_b[(3 + m_sub) * 128:(4 + m_sub) * 128])
             draw_16(mgrid, -8, 5 + bob, "mantle", hflip=False)
             draw_16(mgrid, 8, 5 + bob, "mantle", hflip=True)
         else:
             mgrid = _dec_16x16_rowmajor(mantle_b[(6 + m_sub) * 128:(7 + m_sub) * 128])
-            draw_16(mgrid, -8, 7 + bob, "mantle", hflip=False)
-            draw_16(mgrid, 8, 7 + bob, "mantle", hflip=True)
+            draw_16(mgrid, -8, 7, "mantle", hflip=False)
+            draw_16(mgrid, 8, 7, "mantle", hflip=True)
 
-    # 2. Region A Link Tile 1 then Tile 0 (SP-7)
+    # Down: Region B mantle strictly behind Link
+    if "down" in spec.name:
+        draw_mantle()
+
+    # Link Tile 1 then Tile 0 (SP-7)
     t0, t1 = _dec_pair(link256)
     dx0, dy0, dx1, dy1 = spec.oam_offsets
     if hflip_right:
@@ -1112,6 +1071,11 @@ def _composite_in_game(
         dx1 = -dx1
     draw_16(t1, dx1, dy1, "link", hflip=hflip_right)
     draw_16(t0, dx0, dy0, "link", hflip=hflip_right)
+
+    # Side & Up: Region A mantle strictly in front of Link
+    if "down" not in spec.name:
+        draw_mantle()
+
     return canvas
 
 
