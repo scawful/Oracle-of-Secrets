@@ -377,6 +377,8 @@ pullpc
 incsrc "Menu/menu_sword_slots.asm"
 incsrc "Menu/menu_tunic.asm"
 incsrc "Items/heavy_sword.asm"
+; Canonical KORL_Unlocked ($7EF439) writers (MECH-04 / P0-6).
+incsrc "Items/korl_unlock.asm"
 
 ; Menu cursor memory, page-edge crossing, map return, tunic popup (bank $2D full).
 incsrc "Menu/menu_cursor_flow.asm"

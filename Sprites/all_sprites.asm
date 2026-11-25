@@ -485,6 +485,11 @@ incsrc "Sprites/Objects/dungeon_web.asm"
 incsrc "Sprites/Objects/lily_pad.asm"
 %log_end("lily_pad", !LOG_SPRITES)
 
+; Lyra Sea ($A0-$BF) dock-map predicates for King of Red Lions mooring (MECH-04).
+%log_start("korl_sea_dock", !LOG_SPRITES)
+incsrc "Sprites/Objects/korl_sea_dock.asm"
+%log_end("korl_sea_dock", !LOG_SPRITES)
+
 ; Workspace NPCs (Minish Cap Punching Goron $F2 sub2 -> native 3BPP $FA,
 ; GBC World Tingle $22 WORLDFLAG!=0 -> native 3BPP $FB, Custom Green Great
 ; Fairy $C8 -> native 3BPP $AC/spr39): Bank $32, 0 bytes Bank $2B, 0 custom NMI DMA.

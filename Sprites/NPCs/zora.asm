@@ -208,8 +208,8 @@ Zora_HandleDialogue:
     STZ.w SprMiscE, X
     LDA.l Flippers : BNE .no_pending
     ; Permanent in-game KORL unlock once Zora Flippers are obtained
-    ; (KORL_Unlocked = $7EF439, !KORL_Flag_Unlocked = $01; masks load after sprites).
-    LDA.l $7EF439 : ORA.b #$01 : STA.l $7EF439
+    ; (canonical writer: Items/korl_unlock.asm -> KORL_Unlocked $7EF439 bit 0).
+    JSL KORL_GrantUnlock
     LDY.b #$1E : STZ.w $02E9
     PHX : JSL Link_ReceiveItem : PLX
     RTS

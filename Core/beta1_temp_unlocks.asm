@@ -190,8 +190,8 @@ Beta1_CheckKorlDocksMooring: ; [BETA1_TEMP_REMOVE_FOR_1_0]
     SEP #$30
     LDA.b #$00 : PHA : PLB            ; KORL_InitDockedMoored requires DBR=$00
     JSR KORL_InitDockedMoored
-    LDA.l KORL_Unlocked : BIT.b #!KORL_Flag_Unlocked : BNE .done
-      ORA.b #!KORL_Flag_Unlocked : STA.l KORL_Unlocked
+    ; Canonical permanent bit writer (Items/korl_unlock.asm).
+    JSL KORL_GrantUnlock
   .done
   RTS
 }

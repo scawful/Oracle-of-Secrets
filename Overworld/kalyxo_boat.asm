@@ -368,13 +368,12 @@ Boat_Arrive:
   RTS
 }
 
-; M8. Grants permanent KORL_Unlocked ($7EF439 |= #$01) once Zora Flippers ($7EF356)
+; M8. Grants permanent KORL_Unlocked ($7EF439 bit 0) once Zora Flippers ($7EF356)
 ; are owned, so ferry crossings after earning Flippers persist the boat unlock.
+; Canonical writer lives in Items/korl_unlock.asm (KORL_SyncFromFlippers).
 Boat_SyncKorlUnlock:
 {
-  LDA.l $7EF356 : BEQ .no_flippers
-    LDA.l $7EF439 : ORA.b #$01 : STA.l $7EF439
-  .no_flippers
+  JSL KORL_SyncFromFlippers
   RTS
 }
 
