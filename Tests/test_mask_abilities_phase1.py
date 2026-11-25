@@ -336,7 +336,7 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
         sfx_pan = 0x0DBB67
 
         # Sword-capable forms MUST reach $079CF6 (never blocked by .no_sword fix)
-        for form in (0x00, 0x02, 0x04, 0x06, 0x08, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E):
+        for form in (0x00, 0x04, 0x06, 0x08, 0x0A, 0x0B, 0x0D, 0x0E):
             with self.subTest(sword_form=hex(form)):
                 f = self._fx()
                 try:
@@ -357,7 +357,8 @@ class MaskAbilitiesPhase1Tests(unittest.TestCase):
                     f.close()
 
         # Swordless forms MUST exit cleanly without triggering $3A bit 7 or $50 bit 0
-        for form in (0x01, 0x03, 0x05, 0x07):
+        # ($02 Zora uses Fin Swipe melee B; $0C Frog uses Elastic Tongue Lash / sword disabled)
+        for form in (0x01, 0x02, 0x03, 0x05, 0x07, 0x0C):
             with self.subTest(swordless_form=hex(form)):
                 f = self._fx()
                 try:
