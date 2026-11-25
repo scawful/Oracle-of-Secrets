@@ -101,10 +101,39 @@ def _sidecar_valid(previews_dir: Path, rev_sha256: str) -> bool:
     return False
 
 
-def _packet_has_direct_preview(packet_path: str) -> bool:
+def resolve_queue_path(raw: str, project_path: Path | None = None) -> Path:
+    """Resolve proposal-queue paths the same way yaze stores them.
+
+    ``z3ed proposal-offer --copy-packet`` writes project-relative paths such as
+    ``.workspace/proposals/packets/<id>/r1``. Resolve those against the
+    ``.yazeproj`` directory (``project_path.parent``), not the caller's CWD.
+    Absolute paths stay absolute.
+    """
+    text = (raw or "").strip()
+    if not text:
+        return Path()
+    p = Path(text).expanduser()
+    if p.is_absolute():
+        return p
+    roots: list[Path] = []
+    if project_path is not None:
+        roots.append(project_path.parent)
+    roots.append(Path.cwd())
+    for root in roots:
+        candidate = (root / p).resolve()
+        if candidate.exists():
+            return candidate
+    if project_path is not None:
+        return (project_path.parent / p).resolve()
+    return (Path.cwd() / p).resolve()
+
+
+def _packet_has_direct_preview(
+    packet_path: str, project_path: Path | None = None
+) -> bool:
     if not packet_path:
         return False
-    p = Path(packet_path)
+    p = resolve_queue_path(packet_path, project_path)
     pdir = p if p.is_dir() else p.parent
     if not pdir.is_dir():
         return False
@@ -119,12 +148,16 @@ def _packet_has_direct_preview(packet_path: str) -> bool:
     return False
 
 
-def entry_has_preview(entry: dict[str, Any], previews_dir: Path) -> bool:
+def entry_has_preview(
+    entry: dict[str, Any],
+    previews_dir: Path,
+    project_path: Path | None = None,
+) -> bool:
     rev_sha = str(entry.get("revision_sha256") or "")
     if _sidecar_valid(previews_dir, rev_sha):
         return True
     pp = str(entry.get("packet_path") or entry.get("candidate_rom_path") or "").strip()
-    return _packet_has_direct_preview(pp)
+    return _packet_has_direct_preview(pp, project_path)
 
 
 def load_queue_entries(queue_file: Path) -> list[dict[str, Any]]:
@@ -135,7 +168,13 @@ def load_queue_entries(queue_file: Path) -> list[dict[str, Any]]:
     return [r for r in rows if isinstance(r, dict)]
 
 
-def run_audit(queue_file: Path, previews_dir: Path, boards_dir: Path, live_rom: Path) -> dict[str, Any]:
+def run_audit(
+    queue_file: Path,
+    previews_dir: Path,
+    boards_dir: Path,
+    live_rom: Path,
+    project_path: Path | None = None,
+) -> dict[str, Any]:
     entries = load_queue_entries(queue_file)
     live_sha = sha256_file(live_rom) if live_rom.is_file() else ""
 
@@ -154,7 +193,9 @@ def run_audit(queue_file: Path, previews_dir: Path, boards_dir: Path, live_rom: 
             stale_base_ids.append(eid)
         if base and cand and base == cand:
             same_base_cand_ids.append(eid)
-        if st in WAITING_STATES and not entry_has_preview(e, previews_dir):
+        if st in WAITING_STATES and not entry_has_preview(
+            e, previews_dir, project_path
+        ):
             missing_preview_ids.append(eid)
 
     current_answered: dict[str, list[str]] = {"looks_good": [], "needs_changes": [], "other": []}
@@ -203,12 +244,16 @@ def run_audit(queue_file: Path, previews_dir: Path, boards_dir: Path, live_rom: 
     }
 
 
-def _packet_graphics_entrance(entry: dict[str, Any], cand_path: Path) -> int | None:
+def _packet_graphics_entrance(
+    entry: dict[str, Any],
+    cand_path: Path,
+    project_path: Path | None = None,
+) -> int | None:
     """Read graphics_entrance_slot from packet proposal.json when present."""
     candidates: list[Path] = []
     pp = str(entry.get("packet_path") or "").strip()
     if pp:
-        p = Path(pp)
+        p = resolve_queue_path(pp, project_path)
         candidates.append((p if p.is_dir() else p.parent) / "proposal.json")
     candidates.append(cand_path.parent.parent / "proposal.json")
     for cfg in candidates:
@@ -299,7 +344,7 @@ def run_render_missing_previews(
         st = str(e.get("state") or "queued")
         if st not in WAITING_STATES:
             continue
-        if entry_has_preview(e, previews_dir):
+        if entry_has_preview(e, previews_dir, project_path):
             continue
 
         rev_sha = str(e.get("revision_sha256") or "").strip().lower()
@@ -317,7 +362,7 @@ def run_render_missing_previews(
         if not cand_raw:
             skipped.append({"id": eid, "reason": "missing candidate_rom_path"})
             continue
-        cand_path = Path(cand_raw)
+        cand_path = resolve_queue_path(cand_raw, project_path)
         if not cand_path.is_file():
             skipped.append({"id": eid, "reason": f"candidate_rom_path not found: {cand_raw}"})
             continue
@@ -328,7 +373,7 @@ def run_render_missing_previews(
         base_raw = str(e.get("baseline_rom_path") or "").strip()
         base_path: Path | None = None
         if base_raw:
-            bp = Path(base_raw)
+            bp = resolve_queue_path(base_raw, project_path)
             same_sha = (
                 str(e.get("baseline_sha256") or "").strip().lower()
                 == str(e.get("candidate_sha256") or "").strip().lower()
@@ -348,7 +393,11 @@ def run_render_missing_previews(
             })
             continue
 
-        graphics_entrance = _packet_graphics_entrance(e, cand_path) if kind == "room" else None
+        graphics_entrance = (
+            _packet_graphics_entrance(e, cand_path, project_path)
+            if kind == "room"
+            else None
+        )
         with tempfile.TemporaryDirectory() as tmp_str:
             tmp_dir = Path(tmp_str)
             jobs: list[tuple[str, Path]] = [("Candidate", cand_path)]
@@ -512,6 +561,7 @@ def run_check_admission(
     live_rom: Path,
     target_id: str,
     allow_blank_sketchpad: bool = False,
+    project_path: Path | None = None,
 ) -> dict[str, Any]:
     entries = load_queue_entries(queue_file)
     live_sha = sha256_file(live_rom) if live_rom.is_file() else ""
@@ -538,7 +588,7 @@ def run_check_admission(
             reasons.append(f"stale_base ({base[:8]} != live {live_sha[:8]})")
         if base and cand and base == cand and not allow_blank_sketchpad:
             reasons.append("same_base_cand (baseline_sha256 == candidate_sha256)")
-        has_prev = entry_has_preview(e, previews_dir)
+        has_prev = entry_has_preview(e, previews_dir, project_path)
         rb_id = str(e.get("review_board_id") or "").strip()
         if not has_prev and rb_id:
             bj = boards_dir / rb_id / "board.json"
@@ -593,7 +643,9 @@ def main(argv: list[str] | None = None) -> int:
     do_audit = args.audit or not (args.render_missing_previews or args.extract_taste or args.check_admission is not None)
     out: dict[str, Any] = {}
     if do_audit:
-        out["audit"] = run_audit(queue_file, previews_dir, boards_dir, live_rom)
+        out["audit"] = run_audit(
+            queue_file, previews_dir, boards_dir, live_rom, project_path=project_path
+        )
     if args.render_missing_previews:
         out["render"] = run_render_missing_previews(
             queue_file, previews_dir, project_path, live_rom, args.z3ed, dry_run=args.dry_run, limit=args.limit
@@ -602,7 +654,13 @@ def main(argv: list[str] | None = None) -> int:
         out["taste"] = run_extract_taste(ledger_file, boards_dir, since=args.since)
     if args.check_admission is not None:
         out["admission"] = run_check_admission(
-            queue_file, previews_dir, boards_dir, live_rom, args.check_admission, allow_blank_sketchpad=args.allow_blank_sketchpad
+            queue_file,
+            previews_dir,
+            boards_dir,
+            live_rom,
+            args.check_admission,
+            allow_blank_sketchpad=args.allow_blank_sketchpad,
+            project_path=project_path,
         )
 
     if args.json:
