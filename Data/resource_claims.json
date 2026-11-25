@@ -39,30 +39,21 @@
       "mode": "exclusive"
     },
     {
-      "id": "w2-oosg-lyra-loh-fa",
+      "id": "w2-oosg-lyra-loh-ed",
       "surface": "oosg_sheet",
-      "resource": "oosg:w2:0xFA",
+      "resource": "oosg:w2:0xED",
       "owner": "agy/lyra-q245-q246-20261124",
       "allowed_branches": ["agy/lyra-q245-q246-20261124", "master"],
-      "label": "Lyra Q245 LOH animated water frame 0/1 ($5A clone, anim=$FB)",
+      "label": "Lyra Q245 LOH animated water + frame sheet (repointed onto freed World-2 slot $ED; avoids live $FA/$FB)",
       "mode": "exclusive"
     },
     {
-      "id": "w2-oosg-lyra-loh-fb",
+      "id": "w2-oosg-lyra-loh-f2",
       "surface": "oosg_sheet",
-      "resource": "oosg:w2:0xFB",
+      "resource": "oosg:w2:0xF2",
       "owner": "agy/lyra-q245-q246-20261124",
       "allowed_branches": ["agy/lyra-q245-q246-20261124", "master"],
-      "label": "Lyra Q245 LOH animated water frame 2 ($5B clone, anim=$FB)",
-      "mode": "exclusive"
-    },
-    {
-      "id": "w2-oosg-lyra-loh-fc",
-      "surface": "oosg_sheet",
-      "resource": "oosg:w2:0xFC",
-      "owner": "agy/lyra-q245-q246-20261124",
-      "allowed_branches": ["agy/lyra-q245-q246-20261124", "master"],
-      "label": "Lyra Q245 LOH Slot-4 sand lip clone ($47 clone, tiles $2A/$2B/$3A/$3B)",
+      "label": "Lyra Q245 LOH Slot-4 sand lip clone ($47 clone, tiles $2A/$2B/$3A/$3B; repointed onto freed World-2 slot $F2; avoids live $FC; leaves $EE untouched)",
       "mode": "exclusive"
     },
     {

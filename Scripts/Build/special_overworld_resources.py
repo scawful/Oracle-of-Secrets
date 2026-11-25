@@ -790,3 +790,256 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
         result['source_attributes'] = attributes
     result['plan_sha256'] = _sha(_json_bytes(result))
     return result
+
+
+# ---------------------------------------------------------------------------
+# Per-Area Opt-In 4BPP Sea Zora `bg4` -> SharedGraphics22B Compilation
+# ---------------------------------------------------------------------------
+
+EXTENDED_BG_VRAM_WORD_MIN = 0x2000
+EXTENDED_BG_VRAM_WORD_SPLIT = 0x4000
+EXTENDED_BG_VRAM_WORD_LIMIT = 0x5000
+SEA_ZORA_BG4_DEFAULT_START_CH = 512
+SHARED_GRAPHICS_22B_HEADER_SIZE = 22
+SHARED_GRAPHICS_NORMAL_RECORD_SIZE = 7
+SHARED_GRAPHICS_STAGING_RECORD_SIZE = 8
+
+
+def load_bg4_resource_pack(pack_dir):
+    """Load and authenticate one Codex Sea Zora `bg4` pack directory.
+
+    Accepts either `<asset>/bg4` or `<asset>` containing `bg4/`, validates
+    `catalog.json` (schema v2, `snes4bpp` SHA-256 + byte counts), `.pal` files,
+    and `formation.json` character/palette counts without mutating any ROM state.
+    """
+    pack_path = Path(pack_dir)
+    if (pack_path / 'bg4' / 'catalog.json').is_file():
+        pack_path = pack_path / 'bg4'
+    catalog_path = pack_path / 'catalog.json'
+    formation_path = pack_path / 'formation.json'
+    _require(catalog_path.is_file() and formation_path.is_file(),
+             f'BG4_PACK_MISSING_METADATA:{pack_path}')
+    catalog = json.loads(catalog_path.read_text(encoding='utf-8'))
+    formation = json.loads(formation_path.read_text(encoding='utf-8'))
+    _require(type(catalog) is dict and catalog.get('schema_version') == 2,
+             f'BG4_CATALOG_UNSUPPORTED:{catalog_path}')
+    _require(type(formation) is dict and type(formation.get('resources')) is list,
+             f'BG4_FORMATION_UNSUPPORTED:{formation_path}')
+
+    palettes = {}
+    for group in formation.get('palette_groups', []):
+        pname = group.get('logical_palette')
+        words = group.get('BGR555_words')
+        _require(type(pname) is str and pname and type(words) is list and len(words) == 16,
+                 f'BG4_PALETTE_GROUP_INVALID:{formation_path}')
+        norm_words = tuple(0 if w is None else int(w) & 0x7FFF for w in words)
+        pal_file = pack_path / f'{pname}.pal'
+        _require(pal_file.is_file(), f'BG4_PAL_MISSING:{pal_file}')
+        pal_raw = pal_file.read_bytes()
+        _require(len(pal_raw) == 32, f'BG4_PAL_SIZE_INVALID:{pal_file}')
+        disk_words = struct.unpack('<16H', pal_raw)
+        _require(disk_words == norm_words, f'BG4_PAL_MISMATCH:{pal_file}')
+        palettes[pname] = dict(words=norm_words, raw_bytes=pal_raw)
+
+    cat_resources = catalog.get('resources', {})
+    resources = []
+    for entry in formation['resources']:
+        rid = entry.get('resource_id')
+        chars = entry.get('characters')
+        byte_count = entry.get('bytes')
+        pal_name = entry.get('logical_palette')
+        _require(type(rid) is str and rid in cat_resources,
+                 f'BG4_RESOURCE_UNDECLARED:{rid}')
+        meta = cat_resources[rid]
+        _require(meta.get('format') == 'snes4bpp', f'BG4_FORMAT_INVALID:{rid}')
+        _require(type(chars) is int and chars > 0 and byte_count == chars * 32
+                 and meta.get('byte_count') == byte_count,
+                 f'BG4_BYTE_COUNT_MISMATCH:{rid}')
+        rel_bin = Path(meta.get('path', ''))
+        _require(not rel_bin.is_absolute() and '..' not in rel_bin.parts,
+                 f'BG4_PATH_INVALID:{rel_bin}')
+        bin_path = (pack_path / rel_bin).resolve()
+        _require(bin_path.parent == pack_path.resolve() and bin_path.is_file(),
+                 f'BG4_BIN_MISSING:{bin_path}')
+        raw_4bpp = bin_path.read_bytes()
+        _require(len(raw_4bpp) == byte_count and _sha(raw_4bpp) == meta.get('sha256'),
+                 f'BG4_BIN_SHA_OR_LEN_MISMATCH:{bin_path}')
+        _require(pal_name in palettes, f'BG4_RESOURCE_PALETTE_MISSING:{pal_name}')
+        resources.append(dict(
+            resource_id=rid,
+            characters=chars,
+            byte_count=byte_count,
+            logical_palette=pal_name,
+            raw_4bpp=raw_4bpp,
+            sha256=meta['sha256'],
+        ))
+
+    return dict(
+        asset_id=pack_path.parent.name if pack_path.name == 'bg4' else pack_path.name,
+        pack_dir=str(pack_path),
+        resources=resources,
+        palettes=palettes,
+        formation=formation,
+    )
+
+
+def compile_area_4bpp_bg4_records(
+    area_id,
+    pack_dirs,
+    *,
+    start_ch=SEA_ZORA_BG4_DEFAULT_START_CH,
+    source_base_address=0x4E8000,
+    vram_word_limit=EXTENDED_BG_VRAM_WORD_LIMIT,
+    area_count=192,
+    directory_origin=None,
+):
+    """Compile selected `bg4` packs into opt-in `SharedGraphics22B` records for one Special OW area.
+
+    Only `area_id` (`$80..$BF`) receives populated transfer records; all other
+    areas keep `0x0000` directory entries so unrelated maps stay untouched/3bpp.
+    Extended tiles (`ch >= 512`, VRAM `$4000..$4FFF`) emit blanked DMA
+    `normal_records` (7 B) and leave `staging_records` empty (`0` B) so WRAM
+    `DECOMPB` (`$7F:4000+`) is never touched.
+    """
+    _require(type(area_id) is int and 0x80 <= area_id < 0xC0,
+             f'AREA_ID_NOT_SPECIAL_OVERWORLD:{area_id}')
+    _require(type(start_ch) is int and 0 <= start_ch,
+             f'START_CH_INVALID:{start_ch}')
+    _require(type(area_count) is int and area_id < area_count <= 256,
+             f'AREA_COUNT_INVALID:{area_count}')
+    _require(EXTENDED_BG_VRAM_WORD_MIN < vram_word_limit <= EXTENDED_BG_VRAM_WORD_LIMIT,
+             f'VRAM_LIMIT_INVALID:{vram_word_limit}')
+    _require(type(source_base_address) is int and 0x8000 <= (source_base_address & 0xFFFF) <= 0xFFFF,
+             f'SOURCE_BASE_INVALID:{source_base_address}')
+    _require(bool(pack_dirs), 'BG4_PACKS_EMPTY')
+
+    packs = [load_bg4_resource_pack(p) for p in pack_dirs]
+    payload = bytearray()
+    allocations = []
+    normal_records = []
+    cur_ch = start_ch
+    cur_src = source_base_address
+
+    for pack in packs:
+        for res in pack['resources']:
+            raw = res['raw_4bpp']
+            chars = res['characters']
+            vram_word = EXTENDED_BG_VRAM_WORD_MIN + cur_ch * 16
+            end_vram = vram_word + len(raw) // 2
+            _require(vram_word >= EXTENDED_BG_VRAM_WORD_MIN and end_vram <= vram_word_limit,
+                     f'BG4_VRAM_OVERFLOW:ch={cur_ch}..{cur_ch + chars} '
+                     f'vram=${vram_word:04X}..${end_vram:04X} limit=${vram_word_limit:04X}')
+            allocations.append(dict(
+                asset_id=pack['asset_id'],
+                resource_id=res['resource_id'],
+                logical_palette=res['logical_palette'],
+                ch_start=cur_ch,
+                ch_count=chars,
+                vram_word_address=vram_word,
+                byte_count=len(raw),
+                palette_words=list(pack['palettes'][res['logical_palette']]['words']),
+            ))
+            # Split across LoROM $xx:FFFF bank boundaries if payload crosses 32 KiB ROM bank end.
+            remaining = raw
+            rec_vram = vram_word
+            while remaining:
+                bank_room = 0x10000 - (cur_src & 0xFFFF)
+                if bank_room <= 1:
+                    cur_src = ((cur_src >> 16) + 1) << 16 | 0x8000
+                    bank_room = 0x8000
+                chunk_len = min(len(remaining), bank_room & ~1)
+                _require(chunk_len > 0 and chunk_len % 2 == 0, 'BG4_CHUNK_ALIGN_ERROR')
+                chunk = remaining[:chunk_len]
+                payload_offset = len(payload)
+                payload.extend(chunk)
+                normal_records.append(dict(
+                    source_address=cur_src,
+                    payload_offset=payload_offset,
+                    vram_word_address=rec_vram,
+                    byte_count=chunk_len,
+                ))
+                remaining = remaining[chunk_len:]
+                rec_vram += chunk_len // 2
+                cur_src += chunk_len
+                if (cur_src & 0xFFFF) == 0:
+                    cur_src = ((cur_src >> 16)) << 16 | 0x8000
+            cur_ch += chars
+
+    if directory_origin is None:
+        directory_origin = ((source_base_address & 0xFF0000) | 0x8000)
+    _require((directory_origin & 0xFFFF) >= 0x8000, 'DIRECTORY_ORIGIN_INVALID')
+
+    profile_offset = area_count * 2
+    normal_offset = profile_offset + SHARED_GRAPHICS_22B_HEADER_SIZE
+    staging_offset = normal_offset + len(normal_records) * SHARED_GRAPHICS_NORMAL_RECORD_SIZE
+    total_dir_bytes = staging_offset
+    _require((directory_origin & 0xFFFF) + total_dir_bytes <= 0x10000,
+             'TRANSFER_DIRECTORY_BANK_CROSSING')
+
+    directory_blob = bytearray(area_count * 2)
+    struct.pack_into('<H', directory_blob, area_id * 2,
+                     (directory_origin + profile_offset) & 0xFFFF)
+
+    header = bytearray(SHARED_GRAPHICS_22B_HEADER_SIZE)
+    normal_ptr = (directory_origin + normal_offset) & 0xFFFF if normal_records else 0
+    struct.pack_into('<HHBB', header, 0, len(normal_records), normal_ptr, 0, 3)
+    struct.pack_into('<HH', header, 13, 0, 0)
+    directory_blob.extend(header)
+    for rec in normal_records:
+        directory_blob.extend(rec['source_address'].to_bytes(3, 'little'))
+        directory_blob.extend(struct.pack('<HH', rec['vram_word_address'], rec['byte_count']))
+
+    return dict(
+        schema='yaze.special-overworld-bg4-area.v1',
+        area_id=area_id,
+        start_ch=start_ch,
+        end_ch=cur_ch,
+        total_characters=cur_ch - start_ch,
+        total_bytes=len(payload),
+        area_count=area_count,
+        directory_origin=directory_origin,
+        source_base_address=source_base_address,
+        allocations=allocations,
+        normal_records=normal_records,
+        staging_records=[],
+        payload_bytes=bytes(payload),
+        payload_sha256=_sha(bytes(payload)),
+        directory_bytes=bytes(directory_blob),
+        directory_sha256=_sha(bytes(directory_blob)),
+    )
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description='Special Overworld opt-in 4BPP BG4 compiler helper')
+    sub = ap.add_subparsers(dest='command', required=True)
+    c4 = sub.add_parser('compile-bg4', help='Compile Sea Zora bg4 packs into SharedGraphics22B records for one area')
+    c4.add_argument('--area', required=True, type=lambda s: int(s, 0), help='Target Special OW area ID ($80..$BF)')
+    c4.add_argument('--pack', action='append', required=True, dest='packs', help='Path to <asset>/bg4 directory (repeatable)')
+    c4.add_argument('--start-ch', type=lambda s: int(s, 0), default=SEA_ZORA_BG4_DEFAULT_START_CH)
+    c4.add_argument('--source-addr', type=lambda s: int(s, 0), default=0x4E8000)
+    c4.add_argument('--directory-origin', type=lambda s: int(s, 0), default=0x4E8000)
+    c4.add_argument('--json-out', type=Path, default=None)
+    args = ap.parse_args(argv)
+    if args.command == 'compile-bg4':
+        compiled = compile_area_4bpp_bg4_records(
+            args.area,
+            args.packs,
+            start_ch=args.start_ch,
+            source_base_address=args.source_addr,
+            directory_origin=args.directory_origin,
+        )
+        summary = {
+            k: v for k, v in compiled.items()
+            if k not in ('payload_bytes', 'directory_bytes')
+        }
+        summary['normal_records_count'] = len(compiled['normal_records'])
+        if args.json_out is not None:
+            args.json_out.parent.mkdir(parents=True, exist_ok=True)
+            args.json_out.write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
+        print(json.dumps(summary, indent=2))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

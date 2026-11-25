@@ -65,7 +65,7 @@ BANK70_START = 0x708000
 BANK70_END = 0x710000
 BANK70_MAX_BYTES = BANK70_END - BANK70_START
 
-TARGET_3BPP_SHEETS = (0x83, 0x84, 0x88, 0x8B, 0x8E, 0x9B, 0xA1, 0xB0, 0xBC)
+TARGET_3BPP_SHEETS = (0x83, 0x84, 0x88, 0x8B, 0x8C, 0x8E, 0x9B, 0xA1, 0xB0, 0xBC)
 
 # Authentic Dark World / Eon Abyss Universal OAM Palettes from base ROM $1BD290 (16 BGR555 words each, idx 0 = $0000).
 DW_SP_WORDS: dict[str, tuple[int, ...]] = {
@@ -953,11 +953,17 @@ def _overlay_sheet_0xbc(grid: list[list[int]], _src: Path, gbc: Path) -> None:
         _paste_block(grid, col * 16, row * 16, _map_rgba_to_indices(rgba, cmap))
 
 
+def _overlay_sheet_0x8c(grid: list[list[int]], _src: Path, _gbc: Path) -> None:
+    """Sheet $8C (rel $19): Eon Abyss exclusive OW copy, rehomed verbatim to Bank $70."""
+    _ = (grid, _src, _gbc)
+
+
 SHEET_OVERLAYS: dict[int, Callable[[list[list[int]], Path, Path], None]] = {
     0x83: _overlay_sheet_0x83,
     0x84: _overlay_sheet_0x84,
     0x88: _overlay_sheet_0x88,
     0x8B: _overlay_sheet_0x8b,
+    0x8C: _overlay_sheet_0x8c,
     0x8E: _overlay_sheet_0x8e,
     0x9B: _overlay_sheet_0x9b,
     0xA1: _overlay_sheet_0xa1,
@@ -970,6 +976,7 @@ SHEET_PREVIEW_PALETTES: dict[int, str] = {
     0x84: "dw_sp2",
     0x88: "dw_sp2",
     0x8B: "dw_sp2",
+    0x8C: "dw_sp1",
     0x8E: "dw_sp1",
     0x9B: "dw_sp4",
     0xA1: "dw_sp4",
@@ -1398,7 +1405,7 @@ def cmd_build(base_rom: Path, sources_dir: Path, gbc_dir: Path) -> None:
         "asm_sha256": _sha256(asm_text.encode()),
     }
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"[+] Built 9 3BPP sheets ({total_lz2}B Bank $70) + 4 4BPP kits under {DATA_DIR}")
+    print(f"[+] Built {len(TARGET_3BPP_SHEETS)} 3BPP sheets ({total_lz2}B Bank $70) + 4 4BPP kits under {DATA_DIR}")
 
 
 def cmd_from_png(target: Path | None) -> None:
@@ -1537,7 +1544,7 @@ def cmd_check() -> None:
         raise AssertionError("abyss_gbc_enemies_data.asm drift")
 
     print(
-        f"[+] abyss_gbc_enemies --check OK: 9 3BPP sheets ({total_lz2}B / {BANK70_MAX_BYTES}B Bank $70) "
+        f"[+] abyss_gbc_enemies --check OK: {len(TARGET_3BPP_SHEETS)} 3BPP sheets ({total_lz2}B / {BANK70_MAX_BYTES}B Bank $70) "
         "+ 4 Yaze 4BPP kits verified bit-exact."
     )
 

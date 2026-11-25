@@ -5,7 +5,7 @@ Verifies:
   1. Generator & Yaze PNG round-trip parity (`build_abyss_gbc_enemies.py --check` &
      `--from-png --check`), Bank $6F/$70 size budgets, and zero bytes in Bank $2B/$2C/$69/$6B.
   2. Compiled 65816 execution (Asar + LakeSNES):
-     - `GfxSheet_GetPtr_Spr` / `SprCA` remap `$83,$84,$88,$8B,$8E,$9B,$A1,$B0,$BC` to Bank $70
+     - `GfxSheet_GetPtr_Spr` / `SprCA` remap `$83,$84,$88,$8B,$8C,$8E,$9B,$A1,$B0,$BC` to Bank $70
        strictly when `WORLDFLAG ($7EF3CA) == #$40` (BOTH Outdoors `$1B=0` AND Indoors `$1B=1`).
      - Indoors (`$1B=1`), all 7 existing indoor sheets (`$8F,$91,$92,$93,$98,$9A,$9F`) still
        delegate cleanly to `Oracle_AbyssGbc_SprTail` (Bank `$69/$6B` intact).
@@ -48,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GEN_SCRIPT = ROOT / "Scripts" / "Generate" / "build_abyss_gbc_enemies.py"
 DATA_DIR = ROOT / "Data" / "graphics" / "editable" / "abyss_gbc_enemies"
 
-TARGET_3BPP_SHEETS = (0x83, 0x84, 0x88, 0x8B, 0x8E, 0x9B, 0xA1, 0xB0, 0xBC)
+TARGET_3BPP_SHEETS = (0x83, 0x84, 0x88, 0x8B, 0x8C, 0x8E, 0x9B, 0xA1, 0xB0, 0xBC)
 INDOOR_EXISTING_SHEETS = (0x8F, 0x91, 0x92, 0x93, 0x98, 0x9A, 0x9F)
 SPR_OFFSET = 0x73
 
@@ -504,6 +504,29 @@ class AbyssGbcEnemiesCompiled65816Tests(unittest.TestCase):
                 dp = 0x00C8 if func == "GfxSheet_GetPtr_SprCA" else 0x0000
                 ptr = h.r8(dp) | (h.r8(dp + 1) << 8) | (h.r8(dp + 2) << 16)
                 self.assertEqual(ptr, expected_in, f"Indoor Bank $69/$6B broke for 0x{isid:02X}")
+
+    def test_0x8c_remaps_strictly_in_eon_abyss(self) -> None:
+        h = self._new()
+        sid = 0x8C
+        rel = sid - SPR_OFFSET  # $19
+        expected_bank70 = self._labels["Oracle_AbyssGbcEnm_Sheet_8C"]
+        baseline_bank23 = self._baseline_ptr(sid)
+        for func in ("GfxSheet_GetPtr_Spr", "GfxSheet_GetPtr_SprCA"):
+            dp = 0x00C8 if func == "GfxSheet_GetPtr_SprCA" else 0x0000
+            for ind in (0, 1):
+                h.w8(0x7E001B, ind)
+                h.w8(0x7EF3CA, 0x40)
+                h.call_jsl(func, y=rel, db=0x00, m8=True, x8=True)
+                ptr = h.r8(dp) | (h.r8(dp + 1) << 8) | (h.r8(dp + 2) << 16)
+                self.assertEqual(ptr, expected_bank70, f"{func} $8C failed in Abyss ind={ind}")
+                self.assertEqual(h.cpu.a & 0xFF, 0x70)
+            for wrl in (0x00, 0x80):
+                for ind in (0, 1):
+                    h.w8(0x7E001B, ind)
+                    h.w8(0x7EF3CA, wrl)
+                    h.call_jsl(func, y=rel, db=0x00, m8=True, x8=True)
+                    ptr = h.r8(dp) | (h.r8(dp + 1) << 8) | (h.r8(dp + 2) << 16)
+                    self.assertEqual(ptr, baseline_bank23, f"{func} $8C leaked world=0x{wrl:02X}")
 
     def test_variants_despawn_outside_abyss(self) -> None:
         h = self._new()

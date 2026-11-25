@@ -170,7 +170,7 @@ AbyssGbcEnm_SprTail:
   LDA.l AbyssGbcEnm_SheetMap, X
   BEQ .fallback
 
-  ; idx in 1..9 -> (idx - 1) * 3 byte index into AbyssGbcEnm_Ptrs
+  ; idx in 1..10 -> (idx - 1) * 3 byte index into AbyssGbcEnm_Ptrs
   REP #$20
   AND.w #$00FF
   DEC A

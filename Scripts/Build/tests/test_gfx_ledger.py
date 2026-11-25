@@ -40,6 +40,23 @@ class BankChecks(unittest.TestCase):
             errs = g.check_relocation_partition(g.REPO_ROOT, allocation_regions=bad)
             self.assertTrue(errs, f"expected relocation overlap error for {bad}")
 
+    def test_bank43_partition_and_sheet_overrides_overflow_guard(self):
+        self.assertEqual(
+            g.source_conflicts(g.BANK_CLAIMS, [("Core/Generated/source_sprite_sheets/sheet_overrides.asm", 154, 0x43)]),
+            [],
+        )
+        self.assertEqual(g.check_bank43_partition(g.REPO_ROOT), [])
+        bad_menu = g.check_bank43_partition(
+            g.REPO_ROOT,
+            bank43_entries=[("Core/Generated/menu_icons/menu_icon_overrides.asm", 10, 0x43A000)],
+        )
+        self.assertTrue(bad_menu, "menu_icon_overrides.asm crossing into $43A000 must fail")
+        bad_sheet = g.check_bank43_partition(
+            g.REPO_ROOT,
+            bank43_entries=[("Core/Generated/source_sprite_sheets/sheet_overrides.asm", 154, 0x439000)],
+        )
+        self.assertTrue(bad_sheet, "sheet_overrides.asm below $43A000 must fail")
+
 
 class Classify(unittest.TestCase):
     def test_off_limits_beats_owner(self):
@@ -226,7 +243,8 @@ class AsmAndJsonLoaders(unittest.TestCase):
         self.assertIn(0xE3, claims[0])
         self.assertIn(0xF7, claims[1])
         self.assertIn(0xEB, claims[2])
-        self.assertNotIn(0xE3, claims[2])
+        self.assertNotIn(0xED, claims[2])
+        self.assertNotIn(0xF2, claims[2])
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

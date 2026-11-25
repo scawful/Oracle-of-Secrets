@@ -11,10 +11,10 @@ AbyssGbcEnm_Bank70Start:
 
 ; Global Sheet ID -> 1-based overlay table index ($80..$FF, 128 bytes)
 AbyssGbcEnm_SheetMap:
-  db $00, $00, $00, $01, $02, $00, $00, $00, $03, $00, $00, $04, $00, $00, $05, $00 ; $80-$8F
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $06, $00, $00, $00, $00 ; $90-$9F
-  db $00, $07, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $A0-$AF
-  db $08, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $09, $00, $00, $00 ; $B0-$BF
+  db $00, $00, $00, $01, $02, $00, $00, $00, $03, $00, $00, $04, $05, $00, $06, $00 ; $80-$8F
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $07, $00, $00, $00, $00 ; $90-$9F
+  db $00, $08, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $A0-$AF
+  db $09, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $0A, $00, $00, $00 ; $B0-$BF
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $C0-$CF
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $D0-$DF
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00 ; $E0-$EF
@@ -25,6 +25,7 @@ AbyssGbcEnm_Ptrs:
   dl AbyssGbcEnm_Sheet_84
   dl AbyssGbcEnm_Sheet_88
   dl AbyssGbcEnm_Sheet_8B
+  dl AbyssGbcEnm_Sheet_8C
   dl AbyssGbcEnm_Sheet_8E
   dl AbyssGbcEnm_Sheet_9B
   dl AbyssGbcEnm_Sheet_A1
@@ -35,6 +36,7 @@ AbyssGbcEnm_Sheet_83: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_83.
 AbyssGbcEnm_Sheet_84: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_84.lz2"
 AbyssGbcEnm_Sheet_88: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_88.lz2"
 AbyssGbcEnm_Sheet_8B: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_8b.lz2"
+AbyssGbcEnm_Sheet_8C: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_8c.lz2"
 AbyssGbcEnm_Sheet_8E: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_8e.lz2"
 AbyssGbcEnm_Sheet_9B: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_9b.lz2"
 AbyssGbcEnm_Sheet_A1: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_a1.lz2"
