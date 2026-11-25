@@ -136,7 +136,9 @@ D8Farore_OverlayBuffer:
   LDA.l D8Farore_Tiles+$0340,X : STA.l $7F1600,X
   DEX : DEX : BPL .row13
 .done
-  PLY : PLX : PLA : PLP : RTL
+  PLY : PLX : PLA : PLP
+  JSL IceBlock_OverlayBuffer
+  RTL
 }
 
 D8Farore_InitializeTilesets:
@@ -167,7 +169,9 @@ D8Farore_OverlayVram:
   TYA : CLC : ADC.w #$0040 : TAY
   INX : INX : CPX.w #$001C : BNE .row
 .done
-  REP #$30 : PLY : PLX : PLA : PLP : RTL
+  REP #$30 : PLY : PLX : PLA : PLP
+  JSL IceBlock_OverlayVram
+  RTL
 }
 
 ; M8, A=original char/property, preserves P/X/Y/DBR. These are draw helpers,

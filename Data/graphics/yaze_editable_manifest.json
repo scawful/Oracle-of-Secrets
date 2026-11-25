@@ -10978,6 +10978,69 @@
         "dma_budget": "1x 3BPP OOSG W0 sheet ($E7 in Bank $23, Area $03-$07)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "mc_ice_block",
+      "category": "items",
+      "label": "Minish Cap Temple of Droplets Pushable Ice Block (16x24, 4BPP SP2)",
+      "compiled_4bpp": "Data/graphics/sprites/mc_ice_block.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_ice_block/mc_ice_block_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_ice_block/mc_ice_block_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_ice_block/mc_ice_block_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_ice_block_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import mc_ice_block --from-png",
+      "palette_spec": {
+        "primary": "lw_sp2_universal",
+        "label": "Universal OAM SP2 ($25, Page 1)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Minish Cap Ice Block (16x24, 6 tiles -> GFX_C6 $E8/$E9/$F8/$F9/$E0/$F0)"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "ice_block_16x24",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 24,
+            "palette": "primary"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          11,
+          12,
+          13
+        ],
+        "dma_budget": "192 B (6x 4BPP tiles overlaid on GFX_C6 blank slots $E8/$E9/$F8/$F9/$E0/$F0 during room load)",
+        "strict_gutters": true
+      }
     }
   ]
 }

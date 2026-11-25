@@ -31,7 +31,7 @@
 !D5_ACTIVE_ICE_CHUTES = (!ENABLE_D5_BF_PIT_RESET|!ENABLE_D5_AF_PIT_RESET|!ENABLE_D5_GLACIA_CHUTES)
 
 !SPRID              = $D5
-!NbrTiles           = 03  ; OAM slots - 1: the draw writes 4 tiles
+!NbrTiles           = 05  ; OAM slots - 1: the draw writes 6 tiles (16x24 Minish Cap cube)
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 00  ; Number of Health the sprite have
@@ -70,8 +70,11 @@ Sprite_IceBlock_Long:
 
   LDA.w SprMiscC, X : BEQ .not_being_pushed
     STZ.w SprMiscC, X
-    STZ.b LinkSpeedTbl
-    STZ.b $48 ; Clear push actions bitfield
+    ; Keep Link's push state alive while this block or any active sibling is pushed.
+    LDA.w SprTimerA, X : BNE .not_being_pushed
+    JSL IceBlock_AnyOtherPushed_Long : BCS .not_being_pushed
+      STZ.b LinkSpeedTbl
+      STZ.b $48 ; Clear push actions bitfield
   .not_being_pushed
 
   LDA.w SprTimerA, X : BEQ .retain_momentum
@@ -80,7 +83,7 @@ Sprite_IceBlock_Long:
     LDA.b #$04 : STA.b LinkSpeedTbl ; Slipping into pit speed
   .retain_momentum
 
-  JSR Sprite_IceBlock_Draw
+  JSR IceBlock_DrawAllSorted
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_IceBlock_Main
   .SpriteIsNotActive
@@ -161,6 +164,12 @@ elseif !D5_ACTIVE_ICE_CHUTES == 1
   JSR IceBlock_IsPitRoom : BEQ .no_damage
 endif
   JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
+    ; Guard non-chute sword reset if a sibling $D5/$1C occupies our cached spawn.
+    LDA.w SprMiscD, X : STA.b $00
+    LDA.w SprMiscF, X : STA.b $01
+    LDA.w SprMiscE, X : STA.b $02
+    LDA.w SprMiscG, X : STA.b $03
+    JSL IceBlock_FindOverlappingSibling_Long : BCS .no_damage
 if !D5_ACTIVE_ICE_CHUTES == 1
   .reset_feedback
     ; Poof at the old location before restoring the cached spawn. Both native
@@ -212,6 +221,7 @@ if !D5_ACTIVE_ICE_CHUTES == 1 && !ENABLE_D5_GLACIA_CHUTES == 0
     JSR IceBlock_StopAtRail
   .no_rail_stop
 endif
+  JSL IceBlock_CheckSiblingCollision_Long
 
   ; If link is in contact, register a push with the sprite
   ; Must be pushing from correct side for the direction
@@ -220,6 +230,8 @@ endif
     JSR IceBlock_ValidatePushSide : BCC .wrong_direction
 
     LDA.w SprMiscA, X : BNE .check_facing
+      ; Refuse fresh push if a sibling $D5/$1C sits flush ahead in direction $26.
+      JSL IceBlock_IsBlockedAhead_Long : BCS .wrong_direction
       ; No direction cached - lock to current facing
       LDA.b $26 : STA.w SprMiscA, X
       JSR Sprite_ApplyPush
@@ -567,7 +579,10 @@ IceBlock_PitStep:
   LDA.b $20 : SEC : SBC.w SprCachedY : CLC : ADC.w #$0020
   CMP.w #$0041 : BCC .occupied
   .clear
+  LDA.w SprCachedX : STA.b $00
+  LDA.w SprCachedY : STA.b $02
   SEP #$20
+  JSL IceBlock_FindOverlappingSibling_Long : BCS .occupied
   STZ.w SprMiscB, X
   JSL Sprite_SpawnPoofGarnish
   LDA.b #$13 : JSL SpriteSFX_QueueSFX3WithPan
@@ -711,10 +726,10 @@ Sprite_IceBlock_Draw:
 if !D5_ACTIVE_ICE_CHUTES == 1
   LDA.w SprMiscB, X : BEQ .visible
     LDA.w SprTimerC, X : BNE .sink
-      ; This sprite reserves four deferred entries. Hide them explicitly;
+      ; This sprite reserves six deferred entries. Hide them explicitly;
       ; an early return alone leaves the preceding sink frame in OAM.
       JSL Sprite_OAM_AllocateDeferToPlayer
-      LDY.b #$0D
+      LDY.b #$15
       LDA.b #$F0
       .hide_returning
       STA ($90), Y
@@ -784,17 +799,17 @@ endif
   .start_index
   db $00
   .nbr_of_tiles
-  db 3
+  db 5
   .x_offsets
-  dw 0, 8, 0, 8
+  dw 0, 8, 0, 8, 0, 8
   .y_offsets
-  dw 0, 0, 8, 8
+  dw -8, -8, 0, 0, 8, 8
   .chr
-  db $E9, $E9, $E9, $E9
+  db $E8, $E9, $F8, $F9, $E0, $F0
   .properties
-  db $24, $64, $A4, $E4
+  db $25, $25, $25, $25, $25, $25
   .sizes
-  db $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00
 }
 
 ; =========================================================
@@ -842,10 +857,21 @@ IceBlock_CF_ReadHoldSwitch:
   RTL
 }
 
-; Prep: place the block and its sword-reset cache on the goal.
+; Prep: place the block and its sword-reset cache on the goal, unless another
+; active $D5 block already occupies the goal spot.
 IceBlock_CF_LoadSolved:
 {
   JSR IceBlock_CF_IsSolved : BCC .done
+  TXA : STA.b $0E
+  LDY.b #$0F
+.check_goal_occ
+  CPY.b $0E : BEQ .next_goal
+  LDA.w SprState, Y : BEQ .next_goal
+  LDA.w SprType, Y : CMP.b #$D5 : BNE .next_goal
+  LDA.w SprX, Y : CMP.b #!IceBlockCF_GoalX : BNE .next_goal
+  LDA.w SprY, Y : CMP.b #!IceBlockCF_GoalY : BEQ .done
+.next_goal
+  DEY : BPL .check_goal_occ
     LDA.b #!IceBlockCF_GoalX : STA.w SprX, X : STA.w SprMiscD, X
     LDA.b #!IceBlockCF_GoalY : STA.w SprY, X : STA.w SprMiscE, X
     LDA.b #((!IceBlockCF_Room&$0F)*2) : STA.w SprXH, X : STA.w SprMiscF, X
@@ -906,4 +932,100 @@ IceBlock_CF_MarkSolved:
     SEP #$20
   .done
   RTS
+}
+
+; =========================================================
+; Y-Sorted Multi-Block Draw (Bank $3A local)
+; =========================================================
+
+; M8/X8. Highest active $D5 slot draws all active $D5 slots south-to-north so
+; 16x24 blocks overlap cleanly when stacked vertically.
+IceBlock_DrawAllSorted:
+{
+  LDA.w SprState, X : CMP.b #$09 : BEQ .active
+    JMP Sprite_IceBlock_Draw
+.active
+  TXA : STA.b $0E
+  LDY.b #$0F
+.check_higher
+  CPY.b $0E : BEQ .is_highest : BCC .is_highest
+  LDA.w SprState, Y : CMP.b #$09 : BNE .next_higher
+  LDA.w SprType, Y : CMP.b #$D5 : BNE .next_higher
+    RTS
+.next_higher
+  DEY : BPL .check_higher
+
+.is_highest
+  PHX
+  STZ.b $0A : STZ.b $0B ; drawn bitmask across slots 0..15
+.select_next
+  LDA.b #$FF : STA.b $0E ; best slot ($FF = none)
+  STZ.b $0C : STZ.b $0D ; best 16-bit Y
+  LDY.b #$0F
+.scan
+  LDA.w SprState, Y : CMP.b #$09 : BNE .skip
+  LDA.w SprType, Y : CMP.b #$D5 : BNE .skip
+  TYA : AND.b #$07 : TAX
+  LDA.w .bit8, X
+  CPY.b #$08 : BCS .chk_hi
+    BIT.b $0A : BNE .skip
+    BRA .cmp_y
+.chk_hi
+    BIT.b $0B : BNE .skip
+.cmp_y
+  LDA.b $0E : BMI .take
+  LDA.w SprYH, Y : CMP.b $0D
+  BCC .skip
+  BNE .take
+  LDA.w SprY, Y : CMP.b $0C
+  BCC .skip
+.take
+  STY.b $0E
+  LDA.w SprY, Y : STA.b $0C
+  LDA.w SprYH, Y : STA.b $0D
+.skip
+  DEY : BPL .scan
+
+  LDY.b $0E : BMI .finished
+  LDA.b $0A : ORA.b $0B : PHA
+  TYA : AND.b #$07 : TAX
+  LDA.w .bit8, X
+  CPY.b #$08 : BCS .set_hi
+    ORA.b $0A : STA.b $0A
+    BRA .draw_one
+.set_hi
+    ORA.b $0B : STA.b $0B
+.draw_one
+  PLA : TAY
+  LDA.b $0A : PHA
+  LDA.b $0B : PHA
+  LDA.w SprSlot : PHA
+  LDX.b $0E
+  STX.w SprSlot
+  JSL Sprite_Get_16_bit_Coords
+  TYA : BNE .need_oam
+  LDA.w $0FB3 : BEQ .have_oam
+.need_oam
+  LDA.b #$18
+  LDY.w $0FB3 : BEQ .alloc_a
+  LDY.w SprFloor, X : BEQ .alloc_d
+    JSL OAM_AllocateFromRegionF
+    BRA .have_oam
+.alloc_d
+    JSL OAM_AllocateFromRegionD
+    BRA .have_oam
+.alloc_a
+    JSL OAM_AllocateFromRegionA
+.have_oam
+  JSR Sprite_IceBlock_Draw
+  PLA : STA.w SprSlot
+  PLA : STA.b $0B
+  PLA : STA.b $0A
+  JMP .select_next
+.finished
+  PLX
+  JSL Sprite_Get_16_bit_Coords
+  RTS
+.bit8
+  db $01, $02, $04, $08, $10, $20, $40, $80
 }
