@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "id": "lyra_sea",
+  "name": "Lyra Sea Ship Hull (H1..H7) & LOH Cove Donor Pack",
+  "target_area": "Lyra Sea ($91,$99,$9A,$9B,$A1,$AB,$B5,$BD)",
+  "recommended_yaze_workflow": "Overworld -> Project Graphics & Graphics -> Image Import & Palette -> Presets (Lyra Sea)",
+  "invariants": {
+    "map_99_slot4": "STRICTLY preserve 0xE5 (Harbor Docks); do NOT overwrite Slot 4 on $99.",
+    "ship_sheets": "Map $B5 uses Slot 0=$FA and Slot 3=$FB; do not confuse with $3A/$3D water/rock maps."
+  },
+  "q245_tile16_ids": [
+    "0x074D",
+    "0x074E",
+    "0x074F",
+    "0x0750",
+    "0x0751",
+    "0x0752",
+    "0x0753",
+    "0x0754",
+    "0x0755",
+    "0x0756",
+    "0x0758",
+    "0x0759",
+    "0x075A",
+    "0x075B",
+    "0x075C",
+    "0x075F",
+    "0x0760",
+    "0x0763",
+    "0x0764",
+    "0x076D",
+    "0x079F",
+    "0x07A0"
+  ],
+  "q246_ship_hull_fixes": [
+    {
+      "id": "0x07F1",
+      "quads": [
+        "0x1DE4",
+        "0x1DE4",
+        "0x1DE4",
+        "0x5DC0"
+      ],
+      "note": "Q246 H7 $BD(20,15) bow tile"
+    },
+    {
+      "id": "0x07F9",
+      "quads": [
+        "0x48F8",
+        "0xDC12",
+        "0x48F8",
+        "0x4813"
+      ],
+      "note": "Deconflict $B5 ship railing from Glacia 0x0E53"
+    },
+    {
+      "id": "0x07FA",
+      "quads": [
+        "0x48F8",
+        "0x4813",
+        "0x48F8",
+        "0x4813"
+      ],
+      "note": "Deconflict $B5 ship hull side from Glacia 0x0E6B"
+    },
+    {
+      "id": "0x07FB",
+      "quads": [
+        "0x081F",
+        "0x0820",
+        "0x081F",
+        "0x0820"
+      ],
+      "note": "Deconflict $B5 cabin trim W from Glacia 0x0E6D"
+    },
+    {
+      "id": "0x07FD",
+      "quads": [
+        "0x4820",
+        "0x481F",
+        "0x4820",
+        "0x481F"
+      ],
+      "note": "Deconflict $B5 cabin trim E from Glacia 0x0E6F"
+    },
+    {
+      "id": "0x0DD9",
+      "quads": [
+        "0x1DE4",
+        "0x1DE4",
+        "0xBC00",
+        "0x1DE4"
+      ],
+      "note": "Q246 H1 $B5(19,14) rail corner prio+tile"
+    },
+    {
+      "id": "0x0E24",
+      "quads": [
+        "0xBC0E",
+        "0x1DE4",
+        "0xBC0F",
+        "0xBC00"
+      ],
+      "note": "Q246 H2 $B5(20,15) quarterdeck prio"
+    },
+    {
+      "id": "0x0E81",
+      "quads": [
+        "0xC825",
+        "0xC823",
+        "0x4825",
+        "0x4823"
+      ],
+      "note": "Q246 H3 $B5(20,21) stbd gunwale vf=0"
+    },
+    {
+      "id": "0x0E8B",
+      "quads": [
+        "0x0806",
+        "0x0806",
+        "0x08C3",
+        "0x08C2"
+      ],
+      "note": "Q246 H4 $B5(17,23) deck step clean prio"
+    },
+    {
+      "id": "0x0DD8",
+      "quads": [
+        "0x6809",
+        "0x1C08",
+        "0x680B",
+        "0xDC0A"
+      ],
+      "note": "Q246 H5 $B5(18,14) upper cabin port mirror"
+    },
+    {
+      "id": "0x0DDE",
+      "quads": [
+        "0x680B",
+        "0xC8F6",
+        "0x680B",
+        "0xC8F6"
+      ],
+      "note": "Q246 H5 $B5(18,15..16) rail prio mirror"
+    },
+    {
+      "id": "0x0E67",
+      "quads": [
+        "0x4814",
+        "0xE8F6",
+        "0xA815",
+        "0xA8FA"
+      ],
+      "note": "Q246 H5 $B5(18,17) rail base prio mirror"
+    }
+  ],
+  "stamps": [
+    {
+      "file": "currents_slot6.png",
+      "width": 32,
+      "height": 16,
+      "tile8_grid": [
+        4,
+        2
+      ],
+      "mode": "RGBA",
+      "role": "animated_currents",
+      "notes": "Lyra currents slot 6 patch (32x16)"
+    },
+    {
+      "file": "gF3_loh_water_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "loh_water_oosg_sheet",
+      "notes": "Extracted read-only from agy-lyra-q245-q246-20261124 (138cefd3); World-2 $F3/$F4/$F6 untouched."
+    },
+    {
+      "file": "gF4_loh_anim_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "loh_water_oosg_sheet",
+      "notes": "Extracted read-only from agy-lyra-q245-q246-20261124 (138cefd3); World-2 $F3/$F4/$F6 untouched."
+    },
+    {
+      "file": "gF6_loh_sand47_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "loh_water_oosg_sheet",
+      "notes": "Extracted read-only from agy-lyra-q245-q246-20261124 (138cefd3); World-2 $F3/$F4/$F6 untouched."
+    },
+    {
+      "file": "ship_slot0_FA_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "ship_hull_oosg_sheet",
+      "notes": "Map $B5 Slot 0 OOSG $FA ship hull/deck sheet (Bank $23 read-only)"
+    },
+    {
+      "file": "ship_slot3_FB_editable.png",
+      "width": 128,
+      "height": 40,
+      "tile8_grid": [
+        16,
+        5
+      ],
+      "mode": "P",
+      "role": "ship_hull_oosg_sheet",
+      "notes": "Map $B5 Slot 3 OOSG $FB ship cabin/masts sheet (Bank $23 read-only)"
+    },
+    {
+      "file": "ship_hull_b5_stamp_192x272.png",
+      "width": 192,
+      "height": 272,
+      "tile8_grid": [
+        24,
+        34
+      ],
+      "tile16_grid": [
+        12,
+        17
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 12,
+      "role": "ship_hull_stamp",
+      "notes": "Map $B5 Dragon Ship lower deck & bow stamp (x=10..21, y=0..16, 12x17 Tile16s rendered w/ OOSG $FA/$FB)"
+    },
+    {
+      "file": "ship_hull_full_ad_b5_192x544.png",
+      "width": 192,
+      "height": 544,
+      "tile8_grid": [
+        24,
+        68
+      ],
+      "tile16_grid": [
+        12,
+        34
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 25,
+      "role": "ship_hull_stamp",
+      "notes": "Full tall Dragon Ship stamp ($AD y=14..31 + $B5 y=0..15, 12x34 Tile16s = 192x544 px)"
+    },
+    {
+      "file": "loh_q245_q246_tile16_catalog_128x64.png",
+      "width": 128,
+      "height": 64,
+      "tile8_grid": [
+        16,
+        8
+      ],
+      "tile16_grid": [
+        8,
+        4
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 16,
+      "role": "tile16_catalog_stamp",
+      "notes": "8x4 Tile16 grid: 22 Q245 LOH water/cliff tiles (0x74D..0x7A0), H7/deconflicted 0x7F1/0x7F9..0x7FB, and 7 Q246 H1..H5 hull fixes"
+    },
+    {
+      "file": "loh_cove_sample_192x160.png",
+      "width": 192,
+      "height": 160,
+      "tile8_grid": [
+        24,
+        20
+      ],
+      "tile16_grid": [
+        12,
+        10
+      ],
+      "mode": "P",
+      "unique_opaque_colors": 7,
+      "role": "loh_cove_stamp",
+      "notes": "12x10 LOH Cove Tile16 formation combining cliff collars, sand lips (0x74D..0x75F), and 0x763 shimmer"
+    }
+  ]
+}

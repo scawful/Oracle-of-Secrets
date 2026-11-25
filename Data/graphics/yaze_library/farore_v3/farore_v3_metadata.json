@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "farore_v3",
+  "name": "Farore Sprite Art v3 (Neck Fix + side_v11 One-Bun)",
+  "target_area": "Playable Farore Mask + D8 Follower ($CB / farore_d8_low)",
+  "recommended_yaze_workflow": "Graphics -> Image Import / Scratch Pad -> Save 4bpp .bin",
+  "neck_gap_fix": {
+    "tile": "$8C back-step body",
+    "before_rows": "r03..r13 (1-row transparent neck gap beneath $8A hdy=-1 head)",
+    "after_rows": "r02..r12 (0-row neck gap; continuous collarbone + neck join)",
+    "side_frames": "side_v11 one-bun head + SHIFT=3 NPC body stand + stride A/B"
+  },
+  "preview": {
+    "file": "farore_v3_preview.png",
+    "width": 1120,
+    "height": 568
+  },
+  "editable_assets": [
+    {
+      "id": "farore_link_v3",
+      "png": "Data/graphics/editable/farore_v3/farore_link_v3_editable.png",
+      "yaze_4bpp": "Data/graphics/editable/farore_v3/farore_link_v3_yaze_4bpp.bin",
+      "raw_4bpp": "Data/graphics/editable/farore_v3/farore_link_v3.4bpp",
+      "pal": "Data/graphics/editable/farore_v3/farore_link_v3_yaze_palette.pal",
+      "manifest": "Data/graphics/yaze_editable_manifest.json"
+    },
+    {
+      "id": "farore_d8_v3",
+      "png": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_editable.png",
+      "yaze_4bpp": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_yaze_4bpp.bin",
+      "raw_4bpp": "Data/graphics/editable/farore_d8_v3/farore_d8_v3.4bpp",
+      "pal": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_yaze_palette.pal",
+      "manifest": "Data/graphics/yaze_editable_manifest.json"
+    }
+  ],
+  "notes": "Live Masks/gfx/farore_link.4bpp and Sprites/NPCs/Data/farore_d8_low.4bpp kept unchanged so existing CI hash gates stay green until scawful promotes v3."
+}

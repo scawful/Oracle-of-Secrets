@@ -1,0 +1,131 @@
+{
+  "offset_tile16": [
+    3,
+    2
+  ],
+  "source_footprint": [
+    4,
+    5
+  ],
+  "overlapping_foreground_pixels": 131,
+  "palette_row": 3,
+  "index_to_rgb": {
+    "6": [
+      66,
+      123,
+      66
+    ],
+    "1": [
+      41,
+      41,
+      41
+    ],
+    "5": [
+      41,
+      107,
+      66
+    ],
+    "7": [
+      41,
+      90,
+      49
+    ],
+    "3": [
+      156,
+      123,
+      82
+    ],
+    "2": [
+      99,
+      82,
+      49
+    ],
+    "4": [
+      189,
+      156,
+      107
+    ]
+  },
+  "new_3bpp_characters": 5,
+  "uncompressed_bytes": 120,
+  "same_shapes_4bpp_bytes": 160,
+  "contacts": [
+    {
+      "formation_xy": [
+        3,
+        2
+      ],
+      "existing_same_palette_visual": false,
+      "four_characters": [
+        {
+          "loaded_character": 41,
+          "flip": 1
+        },
+        {
+          "new_character": 0,
+          "flip": 0
+        },
+        {
+          "loaded_character": 56,
+          "flip": 1
+        },
+        {
+          "new_character": 1,
+          "flip": 1
+        }
+      ]
+    },
+    {
+      "formation_xy": [
+        3,
+        3
+      ],
+      "existing_same_palette_visual": false,
+      "four_characters": [
+        {
+          "new_character": 2,
+          "flip": 0
+        },
+        {
+          "loaded_character": 5,
+          "flip": 0
+        },
+        {
+          "new_character": 3,
+          "flip": 3
+        },
+        {
+          "loaded_character": 40,
+          "flip": 0
+        }
+      ]
+    },
+    {
+      "formation_xy": [
+        3,
+        4
+      ],
+      "existing_same_palette_visual": false,
+      "four_characters": [
+        {
+          "new_character": 4,
+          "flip": 1
+        },
+        {
+          "loaded_character": 41,
+          "flip": 0
+        },
+        {
+          "loaded_character": 230,
+          "flip": 0
+        },
+        {
+          "loaded_character": 56,
+          "flip": 0
+        }
+      ]
+    }
+  ],
+  "source": "Courage palms and loaded $A6 static/animated characters",
+  "scope": "Art study with unassigned character and Tile16 destinations; collision and priority need review when bound."
+}

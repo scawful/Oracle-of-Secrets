@@ -11085,26 +11085,162 @@
           }
         ],
         "blocks": [
-          {"name": "side0_unfurl", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side1_cruiseA", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side2_cruiseB", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side3_cruiseC", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side4_taper", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down0_unfurl", "src_offset": 1280, "sheet_x": 0, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down1_cruiseA", "src_offset": 1536, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down2_cruiseB", "src_offset": 1792, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down3_cruiseC", "src_offset": 2048, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down4_taper", "src_offset": 2304, "sheet_x": 0, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up0_unfurl", "src_offset": 2560, "sheet_x": 0, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up1_cruiseA", "src_offset": 2816, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up2_cruiseB", "src_offset": 3072, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up3_cruiseC", "src_offset": 3328, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up4_taper", "src_offset": 3584, "sheet_x": 0, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+          {
+            "name": "side0_unfurl",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side1_cruiseA",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side2_cruiseB",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side3_cruiseC",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side4_taper",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down0_unfurl",
+            "src_offset": 1280,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down1_cruiseA",
+            "src_offset": 1536,
+            "sheet_x": 32,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down2_cruiseB",
+            "src_offset": 1792,
+            "sheet_x": 64,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down3_cruiseC",
+            "src_offset": 2048,
+            "sheet_x": 96,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down4_taper",
+            "src_offset": 2304,
+            "sheet_x": 0,
+            "sheet_y": 48,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up0_unfurl",
+            "src_offset": 2560,
+            "sheet_x": 0,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up1_cruiseA",
+            "src_offset": 2816,
+            "sheet_x": 32,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up2_cruiseB",
+            "src_offset": 3072,
+            "sheet_x": 64,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up3_cruiseC",
+            "src_offset": 3328,
+            "sheet_x": 96,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up4_taper",
+            "src_offset": 3584,
+            "sheet_x": 0,
+            "sheet_y": 80,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 3840,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
         "dma_budget": "256 B/frame (128 B top -> $4000, 128 B bot -> $4100 via RocsCape_LinkDmaPrefix)",
         "strict_gutters": true
       }
@@ -11123,7 +11259,24 @@
       "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import cape_glide_fd --from-yaze-4bpp",
       "palette_spec": {
         "primary": "fd_sp7_lunar_teal",
-        "bgr555_words": [0, 32767, 32733, 14868, 20186, 5219, 27414, 6299, 30149, 8355, 28529, 15782, 23211, 22096, 11560, 32750],
+        "bgr555_words": [
+          0,
+          32767,
+          32733,
+          14868,
+          20186,
+          5219,
+          27414,
+          6299,
+          30149,
+          8355,
+          28529,
+          15782,
+          23211,
+          22096,
+          11560,
+          32750
+        ],
         "label": "Fierce Deity SP-7 (Lunar Teal & Gunmetal Boots)",
         "editable_palette": false
       },
@@ -11153,26 +11306,162 @@
           }
         ],
         "blocks": [
-          {"name": "side0_unfurl", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side1_cruiseA", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side2_cruiseB", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side3_cruiseC", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side4_taper", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down0_unfurl", "src_offset": 1280, "sheet_x": 0, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down1_cruiseA", "src_offset": 1536, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down2_cruiseB", "src_offset": 1792, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down3_cruiseC", "src_offset": 2048, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down4_taper", "src_offset": 2304, "sheet_x": 0, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up0_unfurl", "src_offset": 2560, "sheet_x": 0, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up1_cruiseA", "src_offset": 2816, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up2_cruiseB", "src_offset": 3072, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up3_cruiseC", "src_offset": 3328, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up4_taper", "src_offset": 3584, "sheet_x": 0, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+          {
+            "name": "side0_unfurl",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side1_cruiseA",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side2_cruiseB",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side3_cruiseC",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side4_taper",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down0_unfurl",
+            "src_offset": 1280,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down1_cruiseA",
+            "src_offset": 1536,
+            "sheet_x": 32,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down2_cruiseB",
+            "src_offset": 1792,
+            "sheet_x": 64,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down3_cruiseC",
+            "src_offset": 2048,
+            "sheet_x": 96,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down4_taper",
+            "src_offset": 2304,
+            "sheet_x": 0,
+            "sheet_y": 48,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up0_unfurl",
+            "src_offset": 2560,
+            "sheet_x": 0,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up1_cruiseA",
+            "src_offset": 2816,
+            "sheet_x": 32,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up2_cruiseB",
+            "src_offset": 3072,
+            "sheet_x": 64,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up3_cruiseC",
+            "src_offset": 3328,
+            "sheet_x": 96,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up4_taper",
+            "src_offset": 3584,
+            "sheet_x": 0,
+            "sheet_y": 80,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 3840,
-        "allowed_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
         "dma_budget": "256 B/frame (128 B top -> $4000, 128 B bot -> $4100 via RocsCape_LinkDmaPrefix)",
         "strict_gutters": true
       }
@@ -11220,26 +11509,158 @@
           }
         ],
         "blocks": [
-          {"name": "side0_unfurl", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side1_cruiseA", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side2_cruiseB", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side3_cruiseC", "src_offset": 768, "sheet_x": 96, "sheet_y": 0, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "side4_taper", "src_offset": 1024, "sheet_x": 0, "sheet_y": 16, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down0_unfurl", "src_offset": 1280, "sheet_x": 0, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down1_cruiseA", "src_offset": 1536, "sheet_x": 32, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down2_cruiseB", "src_offset": 1792, "sheet_x": 64, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down3_cruiseC", "src_offset": 2048, "sheet_x": 96, "sheet_y": 32, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "down4_taper", "src_offset": 2304, "sheet_x": 0, "sheet_y": 48, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up0_unfurl", "src_offset": 2560, "sheet_x": 0, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up1_cruiseA", "src_offset": 2816, "sheet_x": 32, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up2_cruiseB", "src_offset": 3072, "sheet_x": 64, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up3_cruiseC", "src_offset": 3328, "sheet_x": 96, "sheet_y": 64, "width": 32, "height": 16, "palette": "primary"},
-          {"name": "up4_taper", "src_offset": 3584, "sheet_x": 0, "sheet_y": 80, "width": 32, "height": 16, "palette": "primary"}
+          {
+            "name": "side0_unfurl",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side1_cruiseA",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side2_cruiseB",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side3_cruiseC",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side4_taper",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down0_unfurl",
+            "src_offset": 1280,
+            "sheet_x": 0,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down1_cruiseA",
+            "src_offset": 1536,
+            "sheet_x": 32,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down2_cruiseB",
+            "src_offset": 1792,
+            "sheet_x": 64,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down3_cruiseC",
+            "src_offset": 2048,
+            "sheet_x": 96,
+            "sheet_y": 32,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "down4_taper",
+            "src_offset": 2304,
+            "sheet_x": 0,
+            "sheet_y": 48,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up0_unfurl",
+            "src_offset": 2560,
+            "sheet_x": 0,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up1_cruiseA",
+            "src_offset": 2816,
+            "sheet_x": 32,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up2_cruiseB",
+            "src_offset": 3072,
+            "sheet_x": 64,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up3_cruiseC",
+            "src_offset": 3328,
+            "sheet_x": 96,
+            "sheet_y": 64,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up4_taper",
+            "src_offset": 3584,
+            "sheet_x": 0,
+            "sheet_y": 80,
+            "width": 32,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 3840,
-        "allowed_indices": [0, 1, 2, 5, 6, 7, 8, 9, 10, 11, 14],
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          14
+        ],
         "dma_budget": "256 B/frame (128 B top -> $4000, 128 B bot -> $4100 via RocsCape_LinkDmaPrefix)",
         "strict_gutters": true
       }
@@ -11275,17 +11696,73 @@
           }
         ],
         "blocks": [
-          {"name": "side_wave0", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "side_wave1", "src_offset": 128, "sheet_x": 16, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "side_wave2", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "frontback_wave0", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "frontback_wave1", "src_offset": 512, "sheet_x": 64, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "frontback_wave2", "src_offset": 640, "sheet_x": 80, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "side_wave0",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_wave1",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_wave2",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "frontback_wave0",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "frontback_wave1",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "frontback_wave2",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 768,
-        "allowed_indices": [0, 2, 5, 6, 7, 13, 14],
+        "allowed_indices": [
+          0,
+          2,
+          5,
+          6,
+          7,
+          13,
+          14
+        ],
         "dma_budget": "128 B/frame (64 B -> $4070, 64 B -> $4170 = CHR $07 Region B behind Link)",
         "strict_gutters": true
       }
@@ -11321,16 +11798,349 @@
           }
         ],
         "blocks": [
-          {"name": "v_open", "src_offset": 0, "sheet_x": 0, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "v_clamp", "src_offset": 128, "sheet_x": 16, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "h_open", "src_offset": 256, "sheet_x": 32, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"},
-          {"name": "h_clamp", "src_offset": 384, "sheet_x": 48, "sheet_y": 0, "width": 16, "height": 16, "palette": "primary"}
+          {
+            "name": "v_open",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "v_clamp",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "h_open",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "h_clamp",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
         ]
       },
       "guardrails": {
         "max_bytes": 512,
-        "allowed_indices": [0, 2, 3, 6, 8, 9, 11, 12, 13, 14, 15],
+        "allowed_indices": [
+          0,
+          2,
+          3,
+          6,
+          8,
+          9,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
         "dma_budget": "128 B/frame streamed to Switch Hook OAM CHR slots during LW Switch Hook flight",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "farore_link_v3",
+      "category": "masks",
+      "label": "Farore Playable Form v3 Candidate (side_v11 One-Bun + Fixed $8C Neck)",
+      "compiled_4bpp": "Data/graphics/editable/farore_v3/farore_link_v3.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_v3/farore_link_v3_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_v3/farore_link_v3_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/farore_v3/farore_link_v3_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_v3_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_link_v3 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "farore_mask",
+        "label": "Farore SP-7 (Masks/farore_form.asm; Slots 1..7 = Live Follower Aux[03])",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 448,
+        "compiled_bytes": 28672,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Page 1 (y=32..63)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Page 2 (y=64..95)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Page 3 (y=96..127)"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Page 4 (y=128..159)"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Page 5 (y=160..191)"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Page 6 (y=192..223)"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Page 7 (y=224..255)"
+          },
+          {
+            "offset": 16384,
+            "hex": "0x4000",
+            "palette": "primary",
+            "label": "Page 8 (y=256..287)"
+          },
+          {
+            "offset": 18432,
+            "hex": "0x4800",
+            "palette": "primary",
+            "label": "Page 9 (y=288..319)"
+          },
+          {
+            "offset": 20480,
+            "hex": "0x5000",
+            "palette": "primary",
+            "label": "Page 10 (y=320..351)"
+          },
+          {
+            "offset": 22528,
+            "hex": "0x5800",
+            "palette": "primary",
+            "label": "Page 11 (y=352..383)"
+          },
+          {
+            "offset": 24576,
+            "hex": "0x6000",
+            "palette": "primary",
+            "label": "Page 12 (y=384..415)"
+          },
+          {
+            "offset": 26624,
+            "hex": "0x6800",
+            "palette": "primary",
+            "label": "Page 13 (y=416..447)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 28672,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "28672 B linear 4BPP (14 Yaze page(s), candidate v3 for Bank $61)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "farore_d8_v3",
+      "category": "npcs",
+      "label": "Farore D8 Follower v3 Candidate (Fixed $8C Back-Step Neck + side_v11 Frames)",
+      "compiled_4bpp": "Data/graphics/editable/farore_d8_v3/farore_d8_v3.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/farore_d8_v3/farore_d8_v3_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_farore_v3_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import farore_d8_v3 --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "farore_mask",
+        "label": "Farore SP-7 (Slots 1..7 = Aux3[$03] OBJ5 + Slot 9 = Lime Shine for side_v11)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1408,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Page 0 (y=0..31: 11x 16x16 blocks)"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "npc_A8_front_head",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "npc_AA_front_stand",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "npc_AC_back_stand",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "npc_86_side_legacy",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "npc_88_front_step",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "npc_8A_back_head",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "npc_8C_back_step_fixed",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_v11_head",
+            "src_offset": 896,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_v11_stand",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_v11_stride_a",
+            "src_offset": 1152,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_v11_stride_b",
+            "src_offset": 1280,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1408,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "1,408 B (11x 16x16 blocks; 1 Yaze page)",
         "strict_gutters": true
       }
     }
