@@ -497,8 +497,8 @@ Sprite_Minecart_Main:
   {
     %PlayAnimation(2,3,8)
     LDA.b #-!MinecartSpeed : STA.w SprYSpeed, X
-    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ .coast
-    JSL Minecart_TryMidRideFeatherJump : BCS .coast
+    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ Minecart_MoveNorth_Coast
+    JSL Minecart_TryMidRideFeatherJump : BCS Minecart_MoveNorth_Coast
 
     JSR InitMovement
     JSR D6Cart_ApproachSpeed
@@ -520,7 +520,7 @@ Sprite_Minecart_Main:
 
     RTS
 
-    .coast
+    Minecart_MoveNorth_Coast:
     JSR D6Cart_ApproachSpeed
     JSL Sprite_MoveVert
     JSR HandleTileDirections
@@ -563,8 +563,8 @@ Sprite_Minecart_Main:
   {
     %PlayAnimation(2,3,8)
     LDA.b #!MinecartSpeed : STA.w SprYSpeed, X
-    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ .coast
-    JSL Minecart_TryMidRideFeatherJump : BCS .coast
+    LDA.w SprMiscG, X : CMP.b #!MinecartCoastFlag : BEQ Minecart_MoveSouth_Coast
+    JSL Minecart_TryMidRideFeatherJump : BCS Minecart_MoveSouth_Coast
 
     JSR InitMovement
 
@@ -585,7 +585,7 @@ Sprite_Minecart_Main:
 
     RTS
 
-    .coast
+    Minecart_MoveSouth_Coast:
     JSL Sprite_MoveVert
     JSR HandleTileDirections
     RTS
@@ -1665,7 +1665,7 @@ Minecart_CheckOtherCartCollision:
     SEP #$20
     JSR Minecart_SetDirectionSouth
     %GotoAction(4)
-    BRA .bounced
+    JMP .bounced
 
 .not_north
   CMP.b #$01 : BNE .not_east
