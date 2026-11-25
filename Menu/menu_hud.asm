@@ -770,7 +770,7 @@ org $0DF859
 ; Roc's Feather (L1) / Roc's Cape (L2)
 org $0DF731
   dw $2840, $2841, $3C42, $3C43 ; Roc's Feather (L1)
-  dw $2440, $2441, $2442, $2443 ; Roc's Cape (L2, Pal 1 on VRAM $7200..$721F)
+  dw $2C40, $2C41, $2C42, $2C43 ; Roc's Cape (L2, Pal 3 on VRAM $7200..$721F)
 assert pc() <= $0DF741, "HudItems Feather/Cape spilled into Book slot ($0DF741)"
 
 ; Bottles

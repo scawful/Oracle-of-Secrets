@@ -414,15 +414,31 @@ class TestRocsCape(unittest.TestCase):
         self.assertEqual([(t[0], t[2]) for t in fx.dma_transfers], [(0x7200, 64)])
         self.assertEqual(fx.dma_transfers[0][3], l1_bin)
 
-        # Verify compiled $0DF731 L2 entry + JumpFeatherGFX use $2440..$2443
+        # Verify compiled $0DF731 L2 entry + JumpFeatherGFX use $2C40..$2C43 (Pal 3 Blue/White/Black)
         txt_hud = (ROOT / "Menu/menu_hud.asm").read_text(encoding="utf-8")
         txt_tbl = (ROOT / "Menu/menu_gfx_table.asm").read_text(encoding="utf-8")
-        self.assertIn("dw $2440, $2441, $2442, $2443", txt_hud)
-        self.assertIn("dw $2440, $2441, $2442, $2443", txt_tbl)
+        self.assertIn("dw $2C40, $2C41, $2C42, $2C43", txt_hud)
+        self.assertIn("dw $2C40, $2C41, $2C42, $2C43", txt_tbl)
+        self.assertEqual(
+            icon_bin,
+            (ROOT / "Data/graphics/items/rocs_cape_variants/a_mc_blue.2bpp").read_bytes(),
+        )
 
     def test_mantle_nmi_upload_for_mc_and_fd_skips_gbc_and_restores_4304(self) -> None:
         mantle_bin = (ROOT / "Data/graphics/link/cape_mantle.4bpp").read_bytes()
         self.assertEqual(len(mantle_bin), 6 * 128)
+        # Verify SP-2 OAM wiring + strict high-half index invariance (no indices 1..8/10)
+        cape_asm = (ROOT / "Items/rocs_cape.asm").read_text(encoding="utf-8")
+        self.assertIn("ORA.b #$04 : STA.b $04", cape_asm)
+        for t in range(len(mantle_bin) // 32):
+            off = t * 32
+            for y in range(8):
+                b0, b1 = mantle_bin[off + 2 * y], mantle_bin[off + 2 * y + 1]
+                b2, b3 = mantle_bin[off + 16 + 2 * y], mantle_bin[off + 16 + 2 * y + 1]
+                for x in range(8):
+                    bit = 7 - x
+                    px = ((b0 >> bit) & 1) | (((b1 >> bit) & 1) << 1) | (((b2 >> bit) & 1) << 2) | (((b3 >> bit) & 1) << 3)
+                    self.assertIn(px, {0, 9, 11, 12, 13, 14, 15})
 
         # Inactive -> 0 DMA transfers
         fx0 = self.make_fx()

@@ -9,10 +9,10 @@
 ; =============================================================================
 
 !OOSI_BASE     = $4C
-!OOSI_COUNT    = 17
-!OOSI_END      = $5D
+!OOSI_COUNT    = 18
+!OOSI_END      = $5E
 !OOSI_GFX_BASE = $39
-!OOSI_GFX_END  = $4A
+!OOSI_GFX_END  = $4B
 
 ; Named receipt ID constants for ASM callers (chests, NPCs, pickups)
 OOSI_Receipt_Bombchu = $4C ; Bombchu
@@ -32,6 +32,7 @@ OOSI_Receipt_WhispRing = $59 ; Whisp Ring
 OOSI_Receipt_HalfMagic = $5A ; Half Magic
 OOSI_Receipt_QuarterMagic = $5B ; Quarter Magic
 OOSI_Receipt_PortalRod = $5C ; Portal Rod
+OOSI_Receipt_RocsCape = $5D ; Roc's Cape
 
 pushpc
 if defined("COL21_ITEMS_DEFINED")
@@ -55,30 +56,30 @@ assert pc() == $69E010
 ; =============================================================================
 OOSI_TablesStart:
 OOSI_OffsetY_Tbl:
-  db $FC, $FC, $00, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC
+  db $FC, $FC, $00, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC, $FC
 OOSI_OffsetX_Tbl:
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 OOSI_Gfx_Tbl:
-  db $39, $3A, $3B, $3C, $3D, $3E, $3F, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49
+  db $39, $3A, $3B, $3C, $3D, $3E, $3F, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $4A
 OOSI_Width_Tbl:
-  db $02, $02, $00, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02
+  db $02, $02, $00, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02
 OOSI_Prop_Tbl:
-  db $02, $01, $00, $02, $02, $02, $02, $01, $02, $02, $02, $02, $01, $02, $02, $02, $01
+  db $02, $01, $00, $02, $02, $02, $02, $01, $02, $02, $02, $02, $01, $02, $02, $02, $01, $02
 OOSI_Value_Tbl:
-  db $01, $01, $00, $01, $01, $01, $01, $01, $01, $01, $01, $01, $02, $04, $01, $02, $01
+  db $01, $01, $00, $01, $01, $01, $01, $01, $01, $01, $01, $01, $02, $04, $01, $02, $01, $02
 OOSI_WriteMode_Tbl:
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $02, $02, $02, $01, $01, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $02, $02, $02, $01, $01, $00, $00
 OOSI_Overflow_Tbl:
-  db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+  db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
 OOSI_SramAddr_Tbl:
-  dw $F3AD, $F3AE, $F340, $F45A, $F45B, $F45C, $F45D, $F466, $F467, $F468, $F351, $F469, $F469, $F469, $F37B, $F37B, $F3A6
+  dw $F3AD, $F3AE, $F340, $F45A, $F45B, $F45C, $F45D, $F466, $F467, $F468, $F351, $F469, $F469, $F469, $F37B, $F37B, $F3A6, $F34D
 OOSI_Message_Tbl:
-  dw $01BD, $021A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $01BD, $021A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
 
 ; 16-bit Bank $69 pointers for held-item GFX selectors [$39..OOSI_GFX_END-1]
 ; ($FFFF marks passthrough slots like $3B Slingshot handled by Items/slingshot.asm)
 OOSI_ArtAddr_Tbl:
-  dw OOSI_Art_Bombchu, OOSI_Art_GustJar, $FFFF, OOSI_Art_ClockworkBeetle, OOSI_Art_SwitchHookCol21, OOSI_Art_LensOfTruth, OOSI_Art_TempestHarp, OOSI_Art_StalfosMask, OOSI_Art_FrogMask, OOSI_Art_FierceDeityMask, OOSI_Art_FishingRod, OOSI_Art_ManaRing, OOSI_Art_ChargeRing, OOSI_Art_WhispRing, OOSI_Art_HalfMagic, OOSI_Art_QuarterMagic, OOSI_Art_PortalRod
+  dw OOSI_Art_Bombchu, OOSI_Art_GustJar, $FFFF, OOSI_Art_ClockworkBeetle, OOSI_Art_SwitchHookCol21, OOSI_Art_LensOfTruth, OOSI_Art_TempestHarp, OOSI_Art_StalfosMask, OOSI_Art_FrogMask, OOSI_Art_FierceDeityMask, OOSI_Art_FishingRod, OOSI_Art_ManaRing, OOSI_Art_ChargeRing, OOSI_Art_WhispRing, OOSI_Art_HalfMagic, OOSI_Art_QuarterMagic, OOSI_Art_PortalRod, OOSI_Art_RocsCape
 
 ; =============================================================================
 ; 2. TABLE-DRIVEN RECEIPT READER DISPATCHER (EXACT LEGACY ABI)
@@ -261,6 +262,8 @@ OOSI_Art_QuarterMagic: ; GFX $48
   incbin "../../Data/graphics/item_receipts/quarter_magic.4bpp":$00..$80
 OOSI_Art_PortalRod: ; GFX $49
   incbin "../../Data/graphics/item_receipts/portal_rod.4bpp":$00..$80
+OOSI_Art_RocsCape: ; GFX $4A
+  incbin "../../Data/graphics/item_receipts/rocs_cape.4bpp":$00..$80
 OOSI_ArtBlobEnd:
 assert (OOSI_ArtBlob>>16) == $69 && ((OOSI_ArtBlobEnd-1)>>16) == $69, "OOSI 4BPP art blob escaped Bank $69"
 

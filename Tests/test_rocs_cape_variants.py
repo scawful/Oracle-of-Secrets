@@ -154,7 +154,7 @@ class TestRocsCapeVariants(unittest.TestCase):
                 pal_words = kit.decode_bgr555_pal(p_pal.read_bytes())
                 self.assertEqual(tuple(pal_words), kit.BUILTIN_PALETTES_BGR555[sspec.palette_key])
 
-    def test_05_manifest_contract_and_live_icon_untouched(self) -> None:
+    def test_05_manifest_contract_and_wired_variant_a_parity(self) -> None:
         manifest_path = VARIANTS_DIR / "manifest.json"
         self.assertTrue(manifest_path.is_file())
         mf = json.loads(manifest_path.read_text())
@@ -164,6 +164,7 @@ class TestRocsCapeVariants(unittest.TestCase):
 
         hud_by_id = {entry["id"]: entry for entry in mf["hud_2bpp_variants"]}
         self.assertEqual(set(hud_by_id), {"A", "B", "C", "D", "E", "F"})
+        self.assertEqual(curr_sha, hud_by_id["A"]["sha256"])
         self.assertEqual(hud_by_id["A"]["tilemap_words_hex"], ["$2C40", "$2C41", "$2C42", "$2C43"])
         self.assertEqual(hud_by_id["B"]["tilemap_words_hex"], ["$2440", "$2441", "$2442", "$2443"])
         self.assertTrue(hud_by_id["B"]["drop_in_jump_feather_l2"])

@@ -4,7 +4,7 @@
   "generator": "Scripts/Generate/build_rocs_cape_icon_variants.py",
   "references": {
     "current_rocs_cape_2bpp": "Data/graphics/items/rocs_cape.2bpp",
-    "current_rocs_cape_2bpp_sha256": "c1629a83402e59f6c9bd52e3c930d07424f02b405ef1ee3857d6db5224d63068",
+    "current_rocs_cape_2bpp_sha256": "dd3c39192a22ce1f7efa2e06299567beb9a995f9b1d64218b489ff16998187cb",
     "mc_reference_source": "Custom _ Edited - The Legend of Zelda Customs - Items - Items (The Minish Cap-Style).png (Z11 row 3 col 7)",
     "oos_reference_source": "Custom _ Edited - The Legend of Zelda Customs - Items - Items (The Minish Cap-Style).png (Z7 row 5 col 2) & GBC OoS HUD & Gear L-2"
   },

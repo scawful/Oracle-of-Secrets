@@ -11669,7 +11669,7 @@
     {
       "id": "cape_mantle",
       "category": "player",
-      "label": "Roc's Cape Crimson & Gold Billowing Mantle (6 frames, 16x16 4BPP SP-7)",
+      "label": "Roc's Cape Minish Cap White/Blue & Gold Billowing Mantle (6 frames, 16x16 4BPP SP-2)",
       "compiled_4bpp": "Data/graphics/link/cape_mantle.4bpp",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/cape_mantle/cape_mantle_editable.png",
@@ -11679,8 +11679,8 @@
       "generator_script": "Scripts/Generate/build_rocs_cape_art.py",
       "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import cape_mantle --from-yaze-4bpp",
       "palette_spec": {
-        "primary": "sp7_green_mail",
-        "label": "Link SP-7 Crimson/Gold Mantle (non-mail indices 2, 5, 6, 7, 14)",
+        "primary": "lw_sp2_universal",
+        "label": "Universal SP-2 High-Half (indices 9, 11..15 LW/DW/Mail invariant)",
         "editable_palette": false
       },
       "tile_layout": {
@@ -11757,12 +11757,12 @@
         "max_bytes": 768,
         "allowed_indices": [
           0,
-          2,
-          5,
-          6,
-          7,
+          9,
+          11,
+          12,
           13,
-          14
+          14,
+          15
         ],
         "dma_budget": "128 B/frame (64 B -> $4070, 64 B -> $4170 = CHR $07 Region B behind Link)",
         "strict_gutters": true

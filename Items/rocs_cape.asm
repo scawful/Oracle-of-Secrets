@@ -519,7 +519,7 @@ RocsCape_DrawPose:
   LDA.l RocsCape_Tile1Y, X : STA.b $09
   JSR RocsCape_EmitOamSlot_Near
 
-  ; Region B billowing crimson mantle (MC Link & Fierce Deity; skip GBC form)
+  ; Region B billowing Minish Cap White/Blue & Gold mantle (MC Link & Fierce Deity; skip GBC form)
   JSR RocsCape_DrawMantleOam_Near
 
 .finish_oam
@@ -542,7 +542,7 @@ RocsCape_ComputeMantleWave_Near:
 RocsCape_MantleBobTbl:
   db $00, $FF, $01
 
-; Draws 16x16 SP-7 crimson/gold Roc's Cape mantle (CHR $07, Region B $0DBA84)
+; Draws 16x16 SP-2 high-half White/Blue & Gold Roc's Cape mantle (CHR $07, Region B $0DBA84)
 ; strictly behind MC Link & Fierce Deity ($00/$0D). Skipped on GBC ($06/$3B).
 ; Entry: M=8, X=16, DBR=$0D; $0A/$0B = BaseSX16, $06/$07 = BaseSY16.
 ; Preserves X, Y, M/X, DBR, DP $00..$0E.
@@ -564,7 +564,7 @@ RocsCape_DrawMantleOam_Near:
   LDA.b $06 : STA.b $02
   SEP #$30
 
-  LDA.b $65 : AND.b #$30 : ORA.b #$0E : STA.b $04 ; BG prio | SP-7
+  LDA.b $65 : AND.b #$30 : ORA.b #$04 : STA.b $04 ; BG prio | SP-2 (LW/DW/Mail invariant high-half)
   JSR RocsCape_ComputeMantleWave_Near : TAX
   LDA.l RocsCape_MantleBobTbl, X : STA.b $06
   LDA.l RocsCape_Dir : AND.b #$06 : STA.b $08
