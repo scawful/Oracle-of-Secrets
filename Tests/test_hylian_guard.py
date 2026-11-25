@@ -73,6 +73,7 @@ incsrc "Util/macros.asm"
 incsrc "Config/feature_flags.asm"
 incsrc "Config/module_flags.asm"
 !DISABLE_ITEMS = 0
+!OOS_UNITTEST_HYLIAN_GUARD = 1
 
 incsrc "Core/structs.asm"
 incsrc "Core/sram.asm"
@@ -1300,6 +1301,63 @@ class TestHylianGuard(unittest.TestCase):
         self.assertEqual(h.calls, ["Guard_ParrySwordAttacks", "Guard_ParrySwordAttacks"])
         self.assertEqual(h.parry_points, [(24, 7), (17, 7)])
         self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_16_night_p2_roster_source_contract(self) -> None:
+        """Night p2 VRAM roster uses LoROM orgs and clears Slot-1 contention (data path)."""
+        import json
+        import re
+        import sys
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        sys.path.insert(0, str(root / "Scripts" / "Proposals"))
+        sys.path.insert(0, str(root / "Scripts" / "Generate"))
+        import stage_post_b1_night_vram_and_pits as st  # noqa: E402
+        import sync_sprite_sets_night_p2_vram as sync  # noqa: E402
+
+        doc = json.loads((root / "Data/overworld/sprite_sets_night_p2_vram.json").read_text(encoding="utf-8"))
+        asm = (root / "Data/overworld/sprite_sets_night_p2_vram.asm").read_text(encoding="utf-8")
+        self.assertEqual(doc["schema"], "oos-sprite-sets-night-p2-vram/v1")
+        map_ids = {m["map_id"] for m in doc["maps"]}
+        self.assertEqual(
+            map_ids,
+            {f"0x{m:02X}" for m in st.NIGHT_CONTENTION_MAPS},
+        )
+
+        # Asar org must be SNES LoROM ($09CFC0), never the unheadered PC ($04CFC0).
+        org_addrs = [int(m.group(1), 16) for m in re.finditer(r"^org \$([0-9A-Fa-f]{6})\s*$", asm, re.M)]
+        expected_orgs = [int(m["list_snes"], 16) for m in doc["maps"]] + [
+            int(doc["map_2f_p0_spr_pal"]["snes"], 16)
+        ]
+        self.assertEqual(org_addrs, expected_orgs)
+        for m in doc["maps"]:
+            list_pc = int(m["list_pc"], 16)
+            list_snes = int(m["list_snes"], 16)
+            self.assertEqual(list_snes, sync.pc_to_snes(list_pc))
+            self.assertNotEqual(list_snes, list_pc)
+            self.assertEqual(list_snes >> 16, 0x09)
+
+        pal = doc["map_2f_p0_spr_pal"]
+        self.assertEqual(pal["value"], "0x13")
+        self.assertEqual(int(pal["snes"], 16), sync.pc_to_snes(int(pal["pc"], 16)))
+        self.assertIn(f"org ${int(pal['snes'], 16):06X}", asm)
+        self.assertIn("db $13", asm)
+
+        rom_path = Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc")
+        expected_doc, expected_asm = sync.emit(rom_path)
+        self.assertEqual(doc, expected_doc)
+        self.assertEqual(asm, expected_asm)
+
+        staged = bytearray(rom_path.read_bytes())
+        st.apply_night_vram_fixes(staged)
+        st.apply_map_2f_palette_parity(staged)
+        self.assertEqual(staged[st.MAP_2F_P0_PAL_PC], st.MAP_2F_TARGET_PAL)
+        sys.path.insert(0, str(root / "Scripts" / "Validate"))
+        import check_spriteset_slot_ownership as so  # noqa: E402
+
+        rep = so.scan_spriteset_slot_ownership(bytes(staged))
+        night = [c["key"] for c in rep["conflicts"] if c["kind"] == "night_hylianguard_vs_wolfos_slot1"]
+        self.assertEqual(night, [])
 
 
 if __name__ == "__main__":

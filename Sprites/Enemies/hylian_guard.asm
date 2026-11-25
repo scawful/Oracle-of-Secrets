@@ -46,6 +46,9 @@
 ; ==============================================================================
 
 !HYLIAN_GUARD_NMI_UPLOAD = 1
+if not(defined("OOS_UNITTEST_HYLIAN_GUARD"))
+  !OOS_UNITTEST_HYLIAN_GUARD = 0
+endif
 
 if not(defined("HYLIAN_GUARD_WRAM_DEFINED"))
   HylianGuard_VramState  = $7F57D8 ; 0=idle, $80..$87=8-stage NMI DMA, $01=live
@@ -1044,3 +1047,8 @@ print "Hylian Guard end PC: ", pc, " (", dec(HylianGuard_CodeEnd-HylianGuard_Cod
 assert pc() <= $5EF000, "HylianGuard Bank $5E slice crossed HorseBank5EHelpers at $5EF000"
 
 pullpc
+
+; Source-owned Night p2 sprite roster (SPR-07 / beta audit P1-2). Skipped in LakeSnes unit harness.
+if !OOS_UNITTEST_HYLIAN_GUARD == 0
+  incsrc "Data/overworld/sprite_sets_night_p2_vram.asm"
+endif
