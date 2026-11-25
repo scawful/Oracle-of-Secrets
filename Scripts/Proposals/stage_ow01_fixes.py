@@ -44,9 +44,20 @@ ENT_ID_PC = 0x0DBB73
 # Live authoring seam recipes use physical screen_grid 32x32 coords (z3ed --map).
 # Prefer leased-map edits; neighbor maps need --allow-neighbor-maps.
 LIVE_SEAM_TILE_EDITS: list[dict[str, Any]] = [
-    # 0x98 <-> 0x99 @ y=30: $98 east is solid 0x1EA; match on leased $99 west.
-    {"id": "seam-98-99-y30", "map": 0x99, "x": 0, "y": 30, "before": 0x827, "after": 0x1EA,
-     "why": "Clear walkable_into_solid on $98<$99 at row 30 (lease map $99)."},
+    # 0x98 <-> 0x99 @ y=30:
+    # - Live authoring ROM: $98 east is solid 0x1EA, $99 west is 0x827 -> patch $99 to 0x1EA.
+    # - Base ROM (oos168.sfc): $98 east is 0x2C3 and $99 west is 0x2C3 (already clean).
+    {
+        "id": "seam-98-99-y30",
+        "map": 0x99,
+        "x": 0,
+        "y": 30,
+        "before": 0x827,
+        "after": 0x1EA,
+        "clean_tiles": (0x2C3,),
+        "pair": (0x98, 31, 30),
+        "why": "Clear walkable_into_solid on $98<$99 at row 30 (lease map $99).",
+    },
 ]
 
 # Neighbor-map recipes (Integrator / --allow-neighbor-maps). Not applied by default.
@@ -253,12 +264,63 @@ def plan_base_arrival_fixes(rom: bytes) -> list[dict[str, Any]]:
     return edits
 
 
+def read_tile16(ctx: cos.OverworldContext, map_id: int, x: int, y: int) -> int:
+    """Read Tile16 ID at (x, y) in area coordinates matching z3ed overworld-get-tile."""
+    _parent, _sz, grid = ctx.area_grid(map_id)
+    if 0 <= y < len(grid) and 0 <= x < len(grid[0]):
+        return grid[y][x]
+    sgrid = ctx.screen_grid(map_id)
+    return sgrid[y][x]
+
+
+def filter_tile_edits(
+    ctx: cos.OverworldContext,
+    edits: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Filter tile edit recipes against current ROM tiles.
+
+    Skips edits whose target tile already holds ``after`` or an explicitly
+    declared already-clean tile (``clean_tiles``, matching ``pair`` if given).
+    """
+    needed: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    for ed in edits:
+        cur = read_tile16(ctx, ed["map"], ed["x"], ed["y"])
+        after = int(ed["after"])
+        clean_tiles = {int(v) for v in ed.get("clean_tiles", ())}
+        if cur == after:
+            skipped.append({
+                "id": ed["id"],
+                "map": f"0x{ed['map']:02X}",
+                "x": ed["x"],
+                "y": ed["y"],
+                "tile16": f"0x{cur:03X}",
+                "reason": "already_target",
+            })
+            continue
+        if cur in clean_tiles:
+            pair = ed.get("pair")
+            if pair is None or read_tile16(ctx, *pair) == cur:
+                skipped.append({
+                    "id": ed["id"],
+                    "map": f"0x{ed['map']:02X}",
+                    "x": ed["x"],
+                    "y": ed["y"],
+                    "tile16": f"0x{cur:03X}",
+                    "reason": "already_clean",
+                })
+                continue
+        needed.append(ed)
+    return needed, skipped
+
+
 def build_plan(rom: bytes, *, allow_neighbor: bool) -> dict[str, Any]:
     ctx = cos.OverworldContext(rom)
     focus = cos.audit_ow01_focus(rom)
-    tile_edits = list(LIVE_SEAM_TILE_EDITS)
+    raw_tile_edits = list(LIVE_SEAM_TILE_EDITS)
     if allow_neighbor:
-        tile_edits.extend(NEIGHBOR_SEAM_TILE_EDITS)
+        raw_tile_edits.extend(NEIGHBOR_SEAM_TILE_EDITS)
+    tile_edits, skipped_tile_edits = filter_tile_edits(ctx, raw_tile_edits)
     # Only keep alcove base recipe when Windmill is still flat.
     alcove_edits: list[dict[str, Any]] = []
     for a in focus["alcove_findings"]:
@@ -279,6 +341,7 @@ def build_plan(rom: bytes, *, allow_neighbor: bool) -> dict[str, Any]:
         "special_seam_errors": focus["special_seam_errors"],
         "alcove_findings": focus["alcove_findings"],
         "tile_edits": tile_edits,
+        "skipped_tile_edits": skipped_tile_edits,
         "alcove_tile_edits": alcove_edits,
         "pool_parent_sync": plan_pool_parent_sync(rom),
         "base_arrival_fixes": plan_base_arrival_fixes(rom),
@@ -343,6 +406,46 @@ def apply_arrival_fixes(rom: bytearray, edits: list[dict[str, Any]]) -> int:
     return n
 
 
+def _probe_tile_id(z3ed: str, rom_path: Path, ed: dict[str, Any]) -> int:
+    probe = subprocess.run(
+        [
+            z3ed,
+            "overworld-get-tile",
+            f"--rom={rom_path}",
+            f"--map=0x{ed['map']:02X}",
+            f"--x={ed['x']}",
+            f"--y={ed['y']}",
+            "--format=json",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if probe.returncode != 0 or "{" not in probe.stdout:
+        raise RuntimeError(
+            f"z3ed overworld-get-tile failed for {ed['id']} "
+            f"map=0x{ed['map']:02X} ({ed['x']},{ed['y']}) "
+            f"(rc={probe.returncode}): stdout={probe.stdout!r} stderr={probe.stderr!r}"
+        )
+    try:
+        doc = json.loads(probe.stdout[probe.stdout.index("{"):])
+        node = doc["Overworld Tile"] if isinstance(doc.get("Overworld Tile"), dict) else doc
+        raw_tid: Any = None
+        for key in ("tile_id", "tile", "tile16", "Tile16"):
+            if key in node and node[key] is not None:
+                raw_tid = node[key]
+                break
+        if raw_tid is None:
+            raise KeyError(f"missing tile_id key in {sorted(node.keys())}")
+        return int(str(raw_tid), 0)
+    except (json.JSONDecodeError, ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError(
+            f"unexpected z3ed overworld-get-tile JSON for {ed['id']} "
+            f"map=0x{ed['map']:02X} ({ed['x']},{ed['y']}): {exc}; "
+            f"stdout={probe.stdout!r} stderr={probe.stderr!r}"
+        ) from exc
+
+
 def apply_tile_edits(rom_path: Path, edits: list[dict[str, Any]], *, dry_run: bool) -> int:
     if not edits:
         return 0
@@ -357,35 +460,20 @@ def apply_tile_edits(rom_path: Path, edits: list[dict[str, Any]], *, dry_run: bo
         if dry_run:
             print(f"  plan {ed['id']}: {' '.join(args[1:])}")
             continue
-        # Optional before-guard via readback when z3ed has no --expect.
-        if ed.get("before") is not None:
-            probe = subprocess.run(
-                [z3ed, "overworld-get-tile", f"--rom={rom_path}",
-                 f"--map=0x{ed['map']:02X}", f"--x={ed['x']}", f"--y={ed['y']}",
-                 "--format=json"],
-                capture_output=True, text=True, check=False,
+        cur = _probe_tile_id(z3ed, rom_path, ed)
+        after = int(ed["after"])
+        clean_tiles = {int(v) for v in ed.get("clean_tiles", ())}
+        if cur == after:
+            print(f"  ok   {ed['id']} already 0x{after:03X}")
+            continue
+        if cur in clean_tiles:
+            print(f"  ok   {ed['id']} already clean (0x{cur:03X})")
+            continue
+        if ed.get("before") is not None and cur != int(ed["before"]):
+            raise RuntimeError(
+                f"{ed['id']} map=0x{ed['map']:02X} ({ed['x']},{ed['y']}) "
+                f"reads 0x{cur:03X}, expected before 0x{int(ed['before']):03X}"
             )
-            if probe.returncode == 0 and "{" in probe.stdout:
-                try:
-                    doc = json.loads(probe.stdout[probe.stdout.index("{"):])
-                    node = doc.get("Overworld Tile") if isinstance(doc.get("Overworld Tile"), dict) else doc
-                    cur = int(str(
-                        node.get("tile_id")
-                        or node.get("tile")
-                        or node.get("tile16")
-                        or node.get("Tile16")
-                        or "0"
-                    ), 0)
-                    if cur == int(ed["after"]):
-                        print(f"  ok   {ed['id']} already 0x{ed['after']:03X}")
-                        continue
-                    if cur != int(ed["before"]):
-                        raise RuntimeError(
-                            f"{ed['id']} map=0x{ed['map']:02X} ({ed['x']},{ed['y']}) "
-                            f"reads 0x{cur:03X}, expected before 0x{int(ed['before']):03X}"
-                        )
-                except (json.JSONDecodeError, ValueError, KeyError, TypeError):
-                    pass
         args.append("--write")
         r = subprocess.run(args, capture_output=True, text=True, check=False)
         if r.returncode != 0:
@@ -393,7 +481,7 @@ def apply_tile_edits(rom_path: Path, edits: list[dict[str, Any]], *, dry_run: bo
                 f"z3ed overworld-set-tile failed for {ed['id']} "
                 f"(rc={r.returncode}): {r.stderr or r.stdout}"
             )
-        print(f"  edit {ed['id']} map=0x{ed['map']:02X} ({ed['x']},{ed['y']}) -> 0x{ed['after']:03X}")
+        print(f"  edit {ed['id']} map=0x{ed['map']:02X} ({ed['x']},{ed['y']}) -> 0x{after:03X}")
         changed += 1
     return changed
 

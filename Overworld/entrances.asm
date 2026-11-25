@@ -334,8 +334,9 @@ endif
   ; Door face $FE6/$FE7/$FE8 at row 6 with walkable mouth $FEB/$FEC on row 7.
   ; Centering under $FE7 puts Y on the dark arch and Y+2 on east jamb $FE8
   ; ($01A4/$01A4). Accept center-aligned X and resolve to the registered left cell.
-OW01_WindmillCenter:
+#OW01_WindmillCenter:
   LDA.w $040A : CMP.w #$0063 : BNE .not_windmill_center
+    CPY.w #$0360 : BNE .not_windmill_center
     LDA.b $00 : CMP.w #$01A4 : BNE .not_windmill_center
     LDA.b $02 : CMP.w #$01A4 : BNE .not_windmill_center
     LDA.b $22 : AND.w #$000F : CMP.w #$0008 : BCS .windmill_reject
