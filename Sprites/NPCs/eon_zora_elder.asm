@@ -5,7 +5,17 @@
 ;   - EON_JABU_QUEST: EonJabu_ElderTalk owns solicited talk; SprAction syncs
 ;     Idle / Surprised / WithRod from EonJabuQuest (was animation-only).
 ;   - No Jabu build: shrine-location guide via existing messages $01AB /
-;     $01AC / $01BD (Power / Wisdom / Courage-area). No new dialogue text.
+;     $01AC / $01BD / $01AF (Power / Wisdom / Courage / all 3). No new text.
+
+if not(defined("Pendant_Wisdom"))
+  !Pendant_Wisdom = $01
+endif
+if not(defined("Pendant_Power"))
+  !Pendant_Power = $02
+endif
+if not(defined("Pendant_Courage"))
+  !Pendant_Courage = $04
+endif
 
 Sprite_EonZoraElder_Main:
 {
@@ -28,8 +38,24 @@ Sprite_EonZoraElder_Main:
     RTS
 }
 
+; Carry set iff X is the underwater village Elder (OW $7D at $0B40,$0E80).
+EonZoraElder_IsVillagePlacement:
+{
+  LDA.b $1B : BNE .no
+  LDA.b $8A : CMP.b #$7D : BNE .no
+  LDA.w SprSubtype, X : CMP.b #$02 : BCS .no
+  LDA.w SprXH, X : CMP.b #$0B : BNE .no
+  LDA.w SprX, X : AND.b #$F0 : CMP.b #$40 : BNE .no
+  LDA.w SprYH, X : CMP.b #$0E : BNE .no
+  LDA.w SprY, X : AND.b #$F0 : CMP.b #$80 : BNE .no
+  SEC : RTS
+  .no
+  CLC : RTS
+}
+
 EonZoraElder_Dispatch:
 {
+  JSR EonZoraElder_IsVillagePlacement : BCC .done
   if defined("EON_JABU_QUEST")
     JSR EonZoraElder_SyncActionFromQuest
     JSL EonJabu_ElderTalk
@@ -37,9 +63,11 @@ EonZoraElder_Dispatch:
     STZ.w SprAction, X
     JSR EonZoraElder_ShrineGuide
   endif
+  .done
   RTS
 }
 
+if defined("EON_JABU_QUEST")
 ; Map Jabu quest stage -> Idle($00) / Surprised($01) / WithRod($02).
 EonZoraElder_SyncActionFromQuest:
 {
@@ -57,7 +85,7 @@ EonZoraElder_SyncActionFromQuest:
     LDA.b #$01 : STA.w SprAction, X
     RTS
 }
-
+else
 ; Solicit shrine hints from missing pendants (no-Jabu builds only).
 ; Reuses shipped message IDs — dialogue rewrite remains gated.
 EonZoraElder_ShrineGuide:
@@ -70,11 +98,14 @@ EonZoraElder_ShrineGuide:
     %ShowSolicitedMessage($01AC)
     RTS
   .have_wisdom
-  LDA.l Pendants : AND.b #!Pendant_Courage : BNE .done
+  LDA.l Pendants : AND.b #!Pendant_Courage : BNE .have_courage
     %ShowSolicitedMessage($01BD)
-  .done
+    RTS
+  .have_courage
+  %ShowSolicitedMessage($01AF)
   RTS
 }
+endif
 
 ; 0-1: Idle
 ;   2: Surprised

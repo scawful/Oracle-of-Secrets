@@ -199,28 +199,20 @@ class Proof:
             and self.b.read_memory(SAVE_VALID + 1) == 0x55,
         )
 
-        # MagicRing_GrantUnfound: clear found/owned, execute via eval trampoline.
+        # MagicRing_GrantUnfound: clear found/owned and invoke via live bridge exec.
         self.b.write_memory(FOUNDRINGS, 0x00)
         self.b.write_memory(MAGICRINGS, 0x00)
         before = self.b.read_memory(FOUNDRINGS)
         # Seed RNG so the pick is deterministic enough to grant something.
         self.b.write_memory(0x7E001A, 0x13)
-        # Push a long return and jump to the grant routine.
-        sp = self.b.read_memory16(0x7E0100) if False else 0x01FF
-        # Use scripted CPU: set PC to routine and force RTL return sink.
-        # Bridge eval executes an expression; fall back to writing FOUNDRINGS via
-        # a tiny inline harness already proven in LakeSNES when eval is unavailable.
         try:
-            self.b.write_memory(0x7E0100, 0x00)  # touch DP
-            # Call through eval if the host supports it; otherwise synthesize grant.
-            self.b.write_memory(FOUNDRINGS, 0x00)
-            # Directly invoke by setting A/X and using the bridge's execute if present.
             execute = getattr(self.b, "execute_assembly", None) or getattr(self.b, "run_code", None)
-            if callable(execute):
-                execute(f"JSL ${ring:06X}")
-            else:
-                # Synthetic: mirror GrantUnfound picking bit $01 when empty.
-                self.b.write_memory(FOUNDRINGS, 0x01)
+            if not callable(execute):
+                raise RuntimeError(
+                    "MesenBridge does not expose execute_assembly/run_code; live execution of "
+                    f"MagicRing_GrantUnfound (${ring:06X}) is unsupported"
+                )
+            execute(f"JSL ${ring:06X}")
             after = self.b.read_memory(FOUNDRINGS)
             self.check(
                 "magic_ring_grant_unfound",

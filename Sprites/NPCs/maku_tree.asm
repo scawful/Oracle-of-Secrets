@@ -383,13 +383,13 @@ Sprite_MakuTree_Main:
 
     ; Select message by crystal count threshold
     JSL SelectReactionMessage
-    ; A = msg low, Y = msg high — stash for endgame Shrine-of-Courage latch.
-    STA.b $05 : STY.b $06
     JSL Sprite_ShowSolicitedMessageIfPlayerFacing
     BCC .no_talk
     ; 7-crystal endgame ($01CA): open pendant / Shrine of Courage guidance.
-    LDA.b $05 : CMP.b #$CA : BNE .talked_common
-    LDA.b $06 : CMP.b #$01 : BNE .talked_common
+    ; Read $1CF0/$1CF1 directly because Sprite_ShowSolicitedMessageIfPlayerFacing
+    ; calls Sprite_SetupHitBox (!Hitbox = $0D), which clobbers DP $04-$09.
+    LDA.w $1CF0 : CMP.b #$CA : BNE .talked_common
+    LDA.w $1CF1 : CMP.b #$01 : BNE .talked_common
       LDA.l OOSPROG : ORA.b #!Story_PendantQuest : STA.l OOSPROG
 
     .talked_common

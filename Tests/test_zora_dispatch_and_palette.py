@@ -99,6 +99,10 @@ ROOM         = $7E00A0
 WORLDFLAG    = $7E0FFF
 Flippers     = $7EF356
 Crystals     = $7EF37A
+Pendants     = $7EF374
+!Pendant_Wisdom  = $01
+!Pendant_Power   = $02
+!Pendant_Courage = $04
 struct TimeState $7EE000
 {
   .Hours: skip 1
