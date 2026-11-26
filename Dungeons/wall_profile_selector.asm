@@ -84,7 +84,7 @@ WallSel_Common:
     JMP .fallback
   +
   ASL : PHA                      ; [class*2]
-  LDA.b $A0 : CMP.w #$0140 : BCC +
+  LDA.b $A0 : CMP.w #$0150 : BCC +
     JMP .fallback_pop
   +
   CMP.w #$00AC : BNE .not_abyss_ac
@@ -277,7 +277,7 @@ WallSel_HeaderGfx:
   INY : LDA.b [$0D],Y : STA.l $7E0AA2
   PHX : PHP
   REP #$30
-  LDA.b $A0 : CMP.w #$0140 : BCS .done
+  LDA.b $A0 : CMP.w #$0150 : BCS .done
   CMP.w #$00AC : BNE .check_profile
     SEP #$20
     LDA.b #$00 : STA.l $7FF397      ; Clear Twinrova_GfxUploaded on every room $AC load

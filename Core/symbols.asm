@@ -490,6 +490,25 @@ Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px
 Lens_HdmaTableEnd           = $7ED200
 assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
+; Minish interior/OOSR return stack context ($7ED200..$7ED20F, 16 B) inside
+; UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
+!MINISH_WARPS_WRAM_DEFINED  = 1
+MinishReturn_WramStart      = $7ED200
+MinishReturn_Ctx            = $7ED200 ; 16-byte return context block
+MinishReturn_Valid          = $7ED200 ; 1B: 0 = empty, 1 = active caller snapshot
+MinishReturn_Mode           = $7ED201 ; 1B: saved $10 MODE ($09 OW, $07 UW, etc.)
+MinishReturn_Indoors        = $7ED202 ; 1B: saved $1B INDOORS (0 = OW, 1 = UW)
+MinishReturn_Facing         = $7ED203 ; 1B: saved $2F Link facing ($00/$02/$04/$06)
+MinishReturn_AreaOrRoom     = $7ED204 ; 2B: saved $8A (low byte) when OW, $A0 when UW
+MinishReturn_X              = $7ED206 ; 2B: saved $22 Link X
+MinishReturn_Y              = $7ED208 ; 2B: saved $20 Link Y
+MinishReturn_ScrollX        = $7ED20A ; 2B: saved $E2 Camera X
+MinishReturn_ScrollY        = $7ED20C ; 2B: saved $E8 Camera Y
+MinishReturn_Layer          = $7ED20E ; 1B: saved $EE Link layer
+MinishReturn_SavedWorld     = $7ED20F ; 1B: saved $7EF3CA SavedWorld (0=LW, $40=DW)
+MinishReturn_WramEnd        = $7ED210
+assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
+
 ; Map page: the map request made on the page, run once by Menu_Exit.
 ; Separate conditional owner after the horse tail. $7E1EFE is Horse_AnchorArea
 ; when park-anywhere is on (the menu cleared her park on every open), so this
