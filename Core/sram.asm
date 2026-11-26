@@ -341,7 +341,7 @@ Boots                   = $7EF355   ; 1=Pegasus Shoes (also needs Ability bit)
 Flippers                = $7EF356   ; 1=Have
 MoonPearl               = $7EF357   ; 1=Have
 WolfMask                = $7EF358   ; 1=Have
-Sword                   = $7EF359   ; 1=Fighter, 2=Master, 3=Tempered, 4=Golden
+Sword                   = $7EF359   ; 1=Fighter, 2=Meadow, 3=Greatblade/Tempered, 4=Master
 Shield                  = $7EF35A   ; 1=Fighter, 2=Fire, 3=Mirror
 Armor                   = $7EF35B   ; 0=Green, 1=Blue, 2=Red
 
@@ -890,7 +890,7 @@ ItemBindingSavedX       = $7EF3BB
 ; receipt destination, vanilla new-file clear, five-page save + checksum.
 ; Bit7 clear = old save: Menu/menu_equipment.asm SwordSlots_Sync migrates it
 ; (story := Sword if 1..4), never granting the heavy sword.
-SwordStoryBlade    = $7EF3BC  ; 0 none, 1 Meadow, 2+ Master levels
+SwordStoryBlade    = $7EF3BC  ; 0 none, 1 Fighter, 2-3 Meadow, 4 Master
 SwordSlotFlags     = $7EF3BD  ; bit0 heavy owned, bit1 heavy equipped,
                               ; bit2 heavy reforged (clear = broken), bits3-5
                               ; worn tunic (0 follow Armor, 1-3 green/blue/red;
