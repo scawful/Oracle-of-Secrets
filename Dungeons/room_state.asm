@@ -51,6 +51,13 @@ org $01C4A8 ; @hook module=Dungeons name=RoomState_OnShuttersOpened kind=jsl tar
   NOP #2
 assert pc() == $01C4AE
 
+; RoomTag_SwitchTrigger_HoldDoor: persist HoldDoor open ($0468 = 0) for mode-2 rooms.
+assert read4($01C57E) == $9C04688E && read2($01C582) == $068E, "HoldDoor switch site moved"
+org $01C57E ; @hook module=Dungeons name=RoomState_OnHoldDoorChange kind=jsl target=RoomState_OnHoldDoorChange expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16
+  JSL RoomState_OnHoldDoorChange
+  NOP #2
+assert pc() == $01C584
+
 ; Restore the solved floor after drawing objects, before the room is uploaded.
 assert read3($01889C) == $042CAD && read3($01889F) == $042E8D, "Room object draw tail moved"
 org $01889C ; @hook module=Dungeons name=RoomState_RestoreStarFloor kind=jsl target=RoomState_RestoreStarFloor expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16
@@ -157,6 +164,21 @@ RoomState_MarkSolved:
   RTL
 }
 
+; Test whether room in A (16-bit) has its solved bit set.
+; Preserves A, X, and P width bits; returns Carry set iff solved.
+RoomState_TestRoom_Long:
+{
+  PHP : REP #$30 : PHA : PHX
+  JSR RoomState_TestRoom
+  PLX : PLA
+  BCC .clear
+  PLP : SEC
+  RTL
+  .clear
+  PLP : CLC
+  RTL
+}
+
 ; ---------------------------------------------------------
 ; Hook bodies
 ; ---------------------------------------------------------
@@ -249,6 +271,23 @@ RoomState_OnShuttersOpened:
   LDA.b $A0 : JSR RoomState_SetRoom
   .done
   PLX
+  RTL
+}
+
+; $01C57E, RoomTag_SwitchTrigger_HoldDoor, M16 X16. Replaces STX $0468 : STZ $068E.
+; When X == 0 (shutters open) in a mode-2 room, mark room solved in RoomSolvedBits.
+RoomState_OnHoldDoorChange:
+{
+  STX.w $0468
+  STZ.w $068E
+  CPX.w #$0000 : BNE .done
+  PHX
+  LDA.b $A0 : JSR RoomState_ModeOf
+  AND.w #$000F : CMP.w #$0002 : BNE .pop_done
+  LDA.b $A0 : JSR RoomState_SetRoom
+  .pop_done
+  PLX
+  .done
   RTL
 }
 

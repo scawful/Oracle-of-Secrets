@@ -196,6 +196,18 @@ DungeonWeb_ClearAll:
 ; Entry: M=8, X=8, X = sprite slot (via NewSprPrepTable)
 Sprite_DungeonWeb_Prep:
 {
+  LDA.b $1B : BEQ .not_blind_maiden_prep
+  LDA.b $A1 : BNE .not_blind_maiden_prep
+  LDA.b $A0 : CMP.b #$BB : BNE .not_blind_maiden_prep
+    LDA.b #$81 : STA.w $0E40, X
+    LDA.b #$4F : STA.w $0E60, X
+    LDA.b #$0F : STA.w $0F50, X
+    LDA.b #$03 : STA.w $0F60, X
+    STZ.w $0BE0, X
+    STZ.w $0CAA, X
+    PEA $8014
+    JML $06899C
+.not_blind_maiden_prep
   PHB : PHK : PLB
 
   ; Keep doorway webs alive when >64px off camera in 2x2 rooms (clear bit 6)
@@ -309,6 +321,13 @@ DungeonWeb_MarkBurnedLong:
 ; Entry: M=8, X=8, X = sprite slot (via NewSprTable)
 Sprite_DungeonWeb_Long:
 {
+  LDA.b $1B : BEQ .not_blind_maiden
+  LDA.b $A1 : BNE .not_blind_maiden
+  LDA.b $A0 : CMP.b #$BB : BNE .not_blind_maiden
+    PHB : LDA.b #$1E : PHA : PLB
+    PEA $E8F6
+    JML $1EE8B6
+.not_blind_maiden
   PHB : PHK : PLB
   JSR Sprite_DungeonWeb_Draw
   JSL Sprite_CheckActive : BCC .return

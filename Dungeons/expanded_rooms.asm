@@ -287,6 +287,22 @@ OOSR2_WriteRoomFlags:
   RTL
 }
 
+;------------------------------------------------------------------------------
+; ExpandedRooms_SyncRoomCopy
+; Hooked at $02:8A6F, $02:8CF5, $02:9202, $02:9431 replacing M=8
+; `LDA.b $A0 : STA.w $048E` (5 bytes: A5 A0 8D 8E 04), which truncated
+; high byte $A1 when transitioning into expanded rooms >= $0100/$0128.
+; Entry/Exit: M=8, X preserved, $048E/$048F = $A0/$A1, A(low) = $A0 (N/Z set).
+;------------------------------------------------------------------------------
+ExpandedRooms_SyncRoomCopy:
+{
+  PHP : REP #$20
+  LDA.b $A0 : STA.l $7E048E
+  PLP
+  LDA.b $A0
+  RTL
+}
+
 OOSR2_Bank6C_End:
 print "OOSR2 Core Bank6C Free Space ($6CB000): ", dec($6CB000-OOSR2_Bank6C_End), " bytes"
 assert pc() <= $6CB000, "OOSR2 Core exceeded $6C:A800..$6C:AFFF slice"
@@ -637,5 +653,26 @@ assert read4($07D146) == $7EC000AF && read2($07D14A) == $A085, "Warp tile $7EC00
 org $07D146 ; @hook module=Dungeons name=ExpandedRooms_LoadHoleWarp_Tile kind=jsl target=ExpandedRooms_LoadHoleWarp expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
   JSL ExpandedRooms_LoadHoleWarp : NOP #2
 assert pc() == $07D14C
+
+; Ensure 16-bit $048E/$048F stays synchronized with $A0/$A1 across M=8 transitions
+assert read4($028A6F) == $8E8DA0A5 && read1($028A73) == $04, "Door room-copy bytes at $02:8A6F moved"
+org $028A6F ; @hook module=Dungeons name=ExpandedRooms_SyncRoomCopy_Door kind=jsl target=ExpandedRooms_SyncRoomCopy expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
+  JSL ExpandedRooms_SyncRoomCopy : NOP
+assert pc() == $028A74
+
+assert read4($028CF5) == $8E8DA0A5 && read1($028CF9) == $04, "Warp room-copy bytes at $02:8CF5 moved"
+org $028CF5 ; @hook module=Dungeons name=ExpandedRooms_SyncRoomCopy_Warp kind=jsl target=ExpandedRooms_SyncRoomCopy expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
+  JSL ExpandedRooms_SyncRoomCopy : NOP
+assert pc() == $028CFA
+
+assert read4($029202) == $8E8DA0A5 && read1($029206) == $04, "Spiral stair room-copy bytes at $02:9202 moved"
+org $029202 ; @hook module=Dungeons name=ExpandedRooms_SyncRoomCopy_Spiral kind=jsl target=ExpandedRooms_SyncRoomCopy expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
+  JSL ExpandedRooms_SyncRoomCopy : NOP
+assert pc() == $029207
+
+assert read4($029431) == $8E8DA0A5 && read1($029435) == $04, "Straight stair room-copy bytes at $02:9431 moved"
+org $029431 ; @hook module=Dungeons name=ExpandedRooms_SyncRoomCopy_Straight kind=jsl target=ExpandedRooms_SyncRoomCopy expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
+  JSL ExpandedRooms_SyncRoomCopy : NOP
+assert pc() == $029436
 
 pullpc
