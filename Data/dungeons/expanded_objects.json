@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "rom_header_snes": "0x739000",
+  "opcode": "0xF7",
+  "objects": [
+    {
+      "id": "0x001",
+      "slug": "minecart.cart_stop",
+      "display_name": "Cart Stop Bumper",
+      "category": "minecart",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 2,
+      "height_tiles": 2,
+      "default_param": 4,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "north",
+            "label": "North ($B7)",
+            "collision_tile": "0xB7"
+          },
+          {
+            "value": 1,
+            "name": "south",
+            "label": "South ($B8)",
+            "collision_tile": "0xB8"
+          },
+          {
+            "value": 2,
+            "name": "west",
+            "label": "West ($B9)",
+            "collision_tile": "0xB9"
+          },
+          {
+            "value": 3,
+            "name": "east",
+            "label": "East ($BA)",
+            "collision_tile": "0xBA"
+          },
+          {
+            "value": 4,
+            "name": "auto",
+            "label": "Auto-Orient",
+            "collision_tile": "auto_stop"
+          },
+          {
+            "value": 5,
+            "name": "bumper_solid",
+            "label": "Solid Bumper (Behind Stop)",
+            "collision_tile": "0x01"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/cart_stop.bin",
+        "variants": {
+          "north": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin",
+            "v_flip": false
+          },
+          "south": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin",
+            "v_flip": true
+          },
+          "west": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin",
+            "h_flip": false
+          },
+          "east": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin",
+            "h_flip": true
+          },
+          "auto": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin"
+          },
+          "bumper_solid": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin"
+          }
+        }
+      },
+      "collision": {
+        "kind": "auto_cart_stop",
+        "footprint_tiles": [2, 2],
+        "base_tile": "0xB7"
+      },
+      "tileset_hint": {
+        "wall_kits": ["d6_goron_faceted"],
+        "tile_ids": ["0x0DF", "0x0EB", "0x0F5", "0x0FB"],
+        "palette_row": 5
+      },
+      "resident_fingerprints": {
+        "format": "oos.uw-resident-art.v1",
+        "material": "d6_goron_faceted",
+        "logical_artwork": "minecart.cart_stop",
+        "state": "stationary",
+        "facing": "N",
+        "source_hash": "f6c9555ecba5d4aef6ed0d2ca0c0571bf0e48d82f7be59f2adc84ab214000a01",
+        "palette_ownership": {
+          "palette_row": 5,
+          "half": "high",
+          "wall_kit": "d6_goron_faceted"
+        },
+        "sha256_by_character": {
+          "0DF": "b95803af887108742a3533efc47e6f9e933d6b31ffbce383531730fa8feee805",
+          "0EB": "0efd4e959977021d59306d2fd291fe70574b98700ea4f0f9f8fe8ba2d00f6b3c",
+          "0F5": "a218e0e879e4ac6c016f3122beda9ff68df3e042ba20524c44c1e7ced9833bcf",
+          "0FB": "b6994a531e4146cd540cc7121bfeded5488959a725d6c86beadda43104fa9299"
+        }
+      },
+      "tags": ["minecart", "stop_bumper", "end_node"]
+    }
+  ]
+}

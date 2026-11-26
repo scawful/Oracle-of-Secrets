@@ -23,6 +23,10 @@
 ;   corners, junctions, and switches on top.
 ; =============================================================================
 
+if not(defined("OOSR_ROOM_COUNT"))
+  !OOSR_ROOM_COUNT = $0150
+endif
+
 pushpc
 
 assert read4($01B955) == $00C6B285 && read2($01B959) == $9FD0, "Underworld collision loop tail moved"
@@ -153,14 +157,15 @@ MinecartTrack_ApplyCollision:
   LDA.b $0C : PHA : LDA.b $0E : PHA
   LDA.b $B7 : PHA : LDA.b $B8 : PHA
 
-  LDA.b $A0 : CMP.w #$0128 : BCC +
+  LDA.b $A0 : CMP.w #!OOSR_ROOM_COUNT : BCC +
     BRL .exit_pop
 +
   ASL : CLC : ADC.b $A0 : TAX
 
-  ; Same object stream the room draw used, including the D4 water-state streams.
+  ; Same object stream the room draw used, including D4 water-state and OOSR v2 streams.
   ; $B7-$B9 are saved above and restored at .exit_pop.
   JSL D4Water_SelectObjects
+  JSL OOSR2_SelectObjects
   LDA.b $B7 : STA.b $00
   LDA.b $B8 : STA.b $01
 
@@ -169,7 +174,7 @@ MinecartTrack_ApplyCollision:
   PLB
   PLB
 
-  STZ.b $04                 ; layer = 0
+  STZ.b $04                 ; layer = 0; bit 15 = deferred auto-stop flag
   LDA.w #$2000 : STA.b $06  ; layer 0 base ($7F2000)
   LDY.w #$0002              ; skip floor + layout bytes
 
@@ -182,11 +187,20 @@ MinecartTrack_ApplyCollision:
   INY #2
   LDA.b [$00],Y : AND.w #$00FF
   INY
+  CMP.w #$00F7 : BEQ .expanded_obj             ; Type 1 $F7 (5-byte expanded object)
   CMP.w #$00F8 : BCS .stream_next              ; Type 3 (b2 >= $F8)
   SEC : SBC.w #$0057
   CMP.w #$0004 : BCS .stream_next
   PHY
   JSR MinecartTrack_StampObject
+  PLY
+  BRA .stream_next
+
+.expanded_obj
+  LDA.b [$00],Y
+  INY #2
+  PHY
+  JSL ExpandedObj_StampCollisionEntry
   PLY
   BRA .stream_next
 
@@ -206,13 +220,18 @@ MinecartTrack_ApplyCollision:
   INY #2
 .next_layer
   INC.b $04
-  LDA.b $04 : CMP.w #$0003 : BCS .exit_pop
+  LDA.b $04 : AND.w #$00FF
+  CMP.w #$0003 : BCS .finish_layers
   CMP.w #$0001 : BNE .layer2_base
   LDA.w #$3000 : STA.b $06  ; layer 1 base ($7F3000)
   BRA .stream_next
 .layer2_base
   LDA.w #$2000 : STA.b $06  ; layer 2 base ($7F2000)
   BRA .stream_next
+
+.finish_layers
+  LDA.b $04 : BPL .exit_pop
+  JSL ExpandedObj_ResolveAutoStop
 
 .exit_pop
   PLA : STA.b $B8 : PLA : STA.b $B7

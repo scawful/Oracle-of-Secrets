@@ -2891,6 +2891,24 @@ def generate_manifest(
                 for wid, wname, wsel in world_specs
             ],
         }
+    expanded_objects_rel = Path("Data/dungeons/expanded_objects.json")
+    expanded_objects_spec = root / expanded_objects_rel
+    if expanded_objects_spec.is_file() and defines.get("DISABLE_DUNGEON", 0) == 0:
+        manifest["expanded_objects"] = {
+            "schema_version": 1,
+            "header_magic": "OOSO",
+            "header_snes": "0x739000",
+            "opcode": "0xF7",
+            "catalog_path": _source_manifest_path(
+                root,
+                manifest_root,
+                expanded_objects_rel,
+                require_relative=explicit_manifest_root,
+            ),
+            "catalog_sha256": hashlib.sha256(
+                expanded_objects_spec.read_bytes()
+            ).hexdigest(),
+        }
     dungeon_bg_spec = root / "Data/graphics/dungeon_bg_sheets.json"
     has_dungeon_bg_sheets = (
         dungeon_bg_spec.is_file() and defines.get("DISABLE_DUNGEON", 0) == 0

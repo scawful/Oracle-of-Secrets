@@ -1719,6 +1719,13 @@ Tempest_BgmDucked     = $7F5FFF ; 1 when Tempest Harp ducked BGM ($F2 -> $F3)
 Col21_WramEnd         = $7F6000
 assert Col21_WramStart == $7F5FC2 && Col21_WramEnd == $7F6000
 
+; Expanded Doors runtime slot shadow table (OOSD v1, $7F5FA3..$7F5FB2, 16B).
+; Strictly between Horse_ArrowVramLoaded ($7F5FA2) and Col21_WramStart ($7F5FC2).
+ExpandedDoor_WramStart = $7F5FA3
+ExpandedDoor_SlotType  = $7F5FA3 ; 16B ($7F5FA3..$7F5FB2): per-slot door type ($00=vanilla, $80..$FE=OOSD)
+ExpandedDoor_WramEnd   = $7F5FB3
+assert ExpandedDoor_WramStart > $7F5FA2 && ExpandedDoor_WramEnd <= Col21_WramStart, "ExpandedDoor WRAM escaped $7F5FA3..$7F5FB2"
+
 ; World-aware Overworld Maple Event transient WRAM ($7F5A58..$7F5A88 inside UNUSED_7F5A58..$7F5AFF).
 !MAPLE_EVENT_WRAM_DEFINED = 1
 MapleEvent_VramState     = $7F5A58 ; 1B: 0=idle, $80..$87=8x256B NMI stages, $01=live ($5400-$57FF)

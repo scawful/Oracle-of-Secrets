@@ -498,6 +498,14 @@
     "shared:Core/Generated/source_sprite_sheets/sheet_overrides.asm": {
       "source_set": "shared",
       "path": "Core/Generated/source_sprite_sheets/sheet_overrides.asm"
+    },
+    "shared:Dungeons/Objects/expanded_objects.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/Objects/expanded_objects.asm"
+    },
+    "shared:Dungeons/Objects/minecart_track_objects.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/Objects/minecart_track_objects.asm"
     }
   },
   "claims": [
@@ -5118,6 +5126,104 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "MinishHop_State",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "ooso_expanded_objects_bank73",
+      "owner": "First-class Expanded Objects engine, OOSO binary table, and CartStop payloads (Bank $73 $739000-$73CFFF)",
+      "space": "snes_rom",
+      "base": 7573504,
+      "size": 16384,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Compiled Bank $73 slice ($73:9000..$73:CFFF, 16 KiB) via Dungeons/Objects/expanded_objects.asm; zero bytes in Bank $2C/$2B.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $73D000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Dungeons/Objects/expanded_objects.asm",
+        "shared:Dungeons/Objects/object_handler.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $739000",
+        "assert pc() <= $73D000",
+        "OOSO_Header:",
+        "ExpandedObj_Dispatch:"
+      ]
+    },
+    {
+      "id": "oosd_expanded_doors_bank73",
+      "owner": "Reserved OOSD Expanded Doors Bank $73 slice ($73D000-$73DFFF, Phase 4)",
+      "space": "snes_rom",
+      "base": 7589888,
+      "size": 4096,
+      "status": "proposed",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Proposed Bank $73 slice ($73:D000..$73:DFFF, 4 KiB) strictly between OOSO ($73:9000..$73:CFFF) and D3Prison ($73:E000..$73:FFFF).",
+      "reset": "Immutable ROM; OOSO slice bounded strictly below $73D000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Dungeons/Objects/expanded_objects.asm",
+        "shared:Core/symbols.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "assert pc() <= $73D000",
+        "ExpandedDoor_WramStart = $7F5FA3"
+      ]
+    },
+    {
+      "id": "ooso_objf7_bridge",
+      "owner": "Type-1 opcode $F7 pointer ($0183EE) and dead-code Bank $01 bridge ExpandedObj_Bridge ($01B19E..$01B1A2)",
+      "space": "snes_rom",
+      "base": 111006,
+      "size": 5,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "5-byte JSL/RTS bridge placed in dead vanilla UNREACHABLE_01B19E ($01B19E..$01B1A2), paired with 2-byte Type-1 table slot $0183EE (object $F7).",
+      "reset": "Preimage-asserted at assembly time; bounded by assert pc() <= $01B1A4.",
+      "save": "ROM bridge only.",
+      "provenance": [
+        "shared:Dungeons/Objects/expanded_objects.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $01B19E",
+        "ExpandedObj_Bridge:"
+      ]
+    },
+    {
+      "id": "oosd_door_slot_wram",
+      "owner": "Expanded Doors per-slot type shadow table WRAM ($7F5FA3-$7F5FB2)",
+      "space": "wram",
+      "base": 8347555,
+      "size": 16,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 16-byte WRAM slice in vanilla-free UNUSED_7F5F02 ($7F5FA3..$7F5FB2), strictly between Horse_ArrowVramLoaded ($7F5FA2) and Col21_WramStart ($7F5FC2).",
+      "reset": "Populated per room load as doorway slots 0..15 register; $00=vanilla, $80..$FE=OOSD.",
+      "save": "Volatile WRAM; not saved.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "aliases": [
+        "ExpandedDoor_SlotType  = $7F5FA3"
+      ],
+      "anchors": [
+        "ExpandedDoor_WramStart = $7F5FA3",
+        "ExpandedDoor_SlotType  = $7F5FA3",
+        "ExpandedDoor_WramEnd   = $7F5FB3"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "ExpandedDoor_WramStart",
         "bank00_mirror": false
       }
     }

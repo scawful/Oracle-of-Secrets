@@ -217,9 +217,13 @@ def _bin_quad(name: str) -> tuple[int, int, int, int]:
 
 
 def _seed_vanilla_for_track_asm(rom: bytearray) -> None:
-    """Seed only the exact ROM assertions expected by MinecartTrack assembly."""
+    """Seed only the exact ROM assertions expected by MinecartTrack and ExpandedObj assembly."""
     # $01:82AE..$01:82B5 -> four vanilla $01:971A RTS pointers
     rom[0x0082AE:0x0082B6] = bytes.fromhex("1A971A971A971A97")
+    # $01:83EE..$01:83EF -> vanilla $8AA3 (RoomDraw_Nothing_B)
+    rom[0x0083EE:0x0083F0] = bytes.fromhex("A38A")
+    # $01:B19E..$01:B1A3 -> dead UNREACHABLE_01B19E preimage
+    rom[0x00B19E:0x00B1A4] = bytes.fromhex("AAA907008004")
     # $01:B955..$01:B95A -> STA $B2 : DEC $00 : BNE $B8FA
     rom[0x00B955:0x00B95B] = bytes.fromhex("85B2C600D09F")
     # $01:874B -> LDA.l $298000 (fallback room object table pointer)
@@ -271,6 +275,8 @@ class CompiledMinecartTrackAsmTests(unittest.TestCase):
 incsrc "{(ROOT / 'Util' / 'macros.asm').as_posix()}"
 incsrc "{(ROOT / 'Core' / 'symbols.asm').as_posix()}"
 
+!OOSR_ROOM_COUNT = $0150
+
 org $0182AE
   dw TrackObject_Dispatch
 org $0182B0
@@ -285,14 +291,17 @@ TrackObject_Dispatch:
   JSL MinecartTrack_Draw
   RTS
 
-; Lightweight D4Water_SelectObjects stub preserving X/Y/DBR while returning $29:8000[X]
+; Lightweight D4Water_SelectObjects & OOSR2_SelectObjects stubs preserving X/Y/DBR
 org $01F200
 D4Water_SelectObjects:
   LDA.l $298000,X : STA.b $B7
   LDA.l $298001,X : STA.b $B8
   RTL
+OOSR2_SelectObjects:
+  RTL
 
 incsrc "{(ROOT / 'Dungeons' / 'Objects' / 'minecart_track_objects.asm').as_posix()}"
+incsrc "{(ROOT / 'Dungeons' / 'Objects' / 'expanded_objects.asm').as_posix()}"
 """,
             encoding="utf-8",
         )
