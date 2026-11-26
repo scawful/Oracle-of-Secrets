@@ -158,6 +158,9 @@ namespace Oracle
     %log_section("Items", !LOG_ITEMS)
     incsrc "Items/rocs_cape.asm"
     incsrc "Items/all_items.asm"
+    if !DISABLE_DUNGEON == 0
+      incsrc "Dungeons/sky_elevation.asm"
+    endif
     incsrc "Items/col21_items.asm"
     incsrc "Core/Generated/extended_receipts.asm"
     if defined("SpecialSoaring_Count") && defined("FEATHER_FLIP_DEFINED")

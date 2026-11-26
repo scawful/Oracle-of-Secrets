@@ -167,14 +167,22 @@ SkyRoom_LoadRoom:
   PHP
   REP #$30
   PHA : PHX : PHY
-  ; Open-air Sky Tower rooms (v3 board): every room with a sky opening.
-  ; $A6, $96 and the B1 rooms ($8C $9B $9C $9D) stay enclosed and are not listed.
+  if defined("SKY_ELEV_WRAM_DEFINED")
+    SEP #$20
+    LDA.l Elev_Flags : AND.b #$04 : STA.l Elev_Flags ; preserve only ascent_pending across load
+    LDA.b #$00 : STA.l Elev_UpdraftZ : STA.l Elev_LayerGrace
+    REP #$20
+  endif
+  ; Open-air Sky Tower & Wind Tribe rooms: every room with a sky opening.
   LDA.b $A0
   JSR SkyRoom_Classify
   BNE + : BRL .done : +
   JSR SkyRoom_ArmLayer
   CMP.w #$0001 : BEQ + : BRL .done : +
 
+  if defined("SKY_ELEV_DEFINED")
+    JSL SkyElev_FillRoomBG1
+  else
   PHB
   SEP #$20 : LDA.b #$7E : PHA : PLB : REP #$20
 
@@ -236,11 +244,13 @@ SkyRoom_LoadRoom:
     CPX.w #SkyRoom_CloudsEnd-SkyRoom_Clouds : BCC .cloud
 
   PLB
+  endif
   .done
   PLY : PLX : PLA
   PLP
   RTL
 
+  if not(defined("SKY_ELEV_DEFINED"))
   ; Y = BG1 buffer offset; word at 3,S (under the return address).
   ; Only stamp clouds onto plain sky ($1D00), preserving blank ($01E9) and floor-backed pipes.
   .stamp
@@ -248,6 +258,7 @@ SkyRoom_LoadRoom:
     LDA 3,S : STA.w $4000,Y
     ..skip
     RTS
+  endif
 }
 
 ; A = room id. Returns A = 1 open, 2 enclosed, 0 neither. X clobbered. M=16.
@@ -333,11 +344,11 @@ SkyRoom_Subscreen:
   db $00, $01, $01, $FF, $01, $01, $01, $01
 
 SkyRoom_List:
-  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7
+  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7, $012E, $013B
 SkyRoom_List_end:
 
 SkyRoom_Enclosed:
-  dw $008C, $0090, $0091, $0092, $009B, $009C, $009D
+  dw $0090, $0091, $0092
 SkyRoom_Enclosed_end:
 
 ; Vanilla pit-lip chars $1DA-$1DF -> sunlit Sky sandstone cliff chars (Pal 3 HIGH).

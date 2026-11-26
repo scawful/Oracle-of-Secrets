@@ -1649,6 +1649,24 @@ D8Farore_Reserved       = $7F5FA1
 D8Farore_WramEnd        = $7F5FA2
 assert D8Farore_WramEnd <= $7F5FA2, "D8Farore/SkyD8 WRAM escaped $7F5F92..$7F5FA1"
 
+; Sky Elevation & Hera-Parallax Engine volatile runtime WRAM ($7F5FB3..$7F5FBA, 8 B).
+; Strictly past Horse_ArrowVramLoaded ($7F5FA2) and planned OOSD slot table ($7F5FA3..$7F5FB2),
+; strictly below Col21_WramStart ($7F5FC2). Leaves $7F5FBB..$7F5FC1 (7 B) free.
+!SKY_ELEV_WRAM_DEFINED  = 1
+if !DISABLE_DUNGEON == 0 && !DISABLE_ITEMS == 0
+  !SKY_ELEV_DEFINED     = 1
+endif
+Elev_WramStart          = $7F5FB3
+Elev_Flags              = $7F5FB3 ; bit0=updraft_boosted, bit1=dual_tier_sky, bit2=ascent_pending, bit3=forced_drop_E3, bit4=cloud_riding, bit5=parallax_sky_active
+Elev_UpdraftZ           = $7F5FB4 ; sustained updraft upward-lift frame counter (0..16)
+Elev_LayerGrace         = $7F5FB5 ; anti-oscillation cooldown frames after $EE flip or vent launch
+Elev_ShaftDstRoom       = $7F5FB6 ; 2B: 16-bit target room ID ($0000..$014F) for active ascent shaft
+Elev_ShaftDstX          = $7F5FB8 ; 1B: destination Tile8 X (0..63) on shaft arrival
+Elev_ShaftDstY          = $7F5FB9 ; 1B: destination Tile8 Y (0..63) on shaft arrival
+Elev_ShaftDstEE         = $7F5FBA ; 1B: destination $EE layer (0=upper, 1=lower)
+Elev_WramEnd            = $7F5FBB
+assert Elev_WramStart == $7F5FB3 && Elev_WramEnd <= $7F5FC2, "SkyElevation WRAM escaped $7F5FB3..$7F5FC1"
+
 ; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
 ; Exclusive 52-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FF5),
 ; strictly after Horse_ArrowVramLoaded (< $7F5FC2) and strictly below DMGTABLE ($7F6000).

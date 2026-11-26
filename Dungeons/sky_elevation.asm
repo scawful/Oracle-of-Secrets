@@ -1,0 +1,824 @@
+; ==============================================================================
+; Sky Elevation Engine + Tower of Hera-Style Parallaxing Pit Masking (Bank $65)
+; ==============================================================================
+; Owns:
+;   1. Tower of Hera-style half-rate BG1 sky/cloud parallax masked cleanly
+;      behind BG2 pit cutouts ($1E9 + cliff lips $1DA-$1DF) with zero door-scroll
+;      axis drift ($02:BB7B UnderworldSyncBG1and2Scroll -> BG1 = BG2 >> 1).
+;   2. SkyRoom_DualTierList BG1 preserve guard ($4000,Y != $0000 && != $01E9)
+;      so Dual-Tier Open-Sky rooms keep authored Layer-2 BG1 decks + subscreen
+;      sky clouds in empty chasm cells (Astra Zora Invariant 100% preserved).
+;   3. Custom UW tile types $E0..$E3 (Bank $07:D998..$D99F + bridges $07:FFC0..$FFD3):
+;        $E0 = UpdraftGust  (boosts Roc's Cape to $24 >= $1A; auto-launches on foot)
+;        $E1 = UpdraftShaft (vertical room-up launch via Elev_AscentTable)
+;        $E2 = CloudLedge   (pass-through upper cloud floor)
+;        $E3 = ForcedDropPit (bypasses RoomsWithPitDamage_Ext at $07:94A5)
+;   4. Intra-room $EE elevation promotion (1->0 when $24 >= $1A + Map A clear)
+;      and safe upper-to-lower drop probe (0->1 at $07:8867 & $07:9427 when
+;      Map B below is walkable).
+;   5. Inverse ascent-shaft room transitions ($02:8EC7 INC $A4, $07:9520 pop-up).
+;   6. Roc's Cape Lv2 chest upgrade hook ($09:863E: item $21 in $012E or when
+;      $7EF34D >= 1 upgrades $7EF34D -> $02 without touching Bank $2B).
+;
+; Resource budget:
+;   - 0 B in Bank $2B or Bank $2C (all code/tables in Bank $65 tail past
+;     RocsCape_Bank65End, strictly < $660000).
+;   - 8 volatile WRAM bytes at $7F5FB3..$7F5FBA (Core/symbols.asm).
+;   - 20 B Bank $07 bridges at $07:FFC0..$07:FFD3 (past HotFloor $07:FFA0..$FFBF).
+;
+; DBR INVARIANT: Bank $65 (>= $40) does NOT mirror $0000-$1FFF or hardware I/O.
+; Never run PHK : PLB here; access WRAM/SRAM/ROM tables via 24-bit .l or DP .b.
+; ==============================================================================
+
+!SKY_ELEV_Z_PROMOTE     = $1A   ; 26 px — strictly above Roc's Feather $15 (21.3 px) apex
+!SKY_ELEV_Z_CEILING     = $26   ; 38 px — sustained updraft climb ceiling
+!SKY_ELEV_UPDRAFT_HOLD  = $0E   ; 14 frames of strong upward lift on vent catch/launch
+!SKY_ELEV_GRACE_FRAMES  = $10   ; 16 frames anti-oscillation cooldown
+
+; Elev_Flags ($7F5FB3) bit definitions
+!ElevFlag_UpdraftBoost  = $01
+!ElevFlag_DualTierSky   = $02
+!ElevFlag_AscentPending = $04
+!ElevFlag_ForcedDropE3  = $08
+!ElevFlag_CloudRiding   = $10
+!ElevFlag_ParallaxSky   = $20
+
+pushpc
+
+; ==============================================================================
+; Vanilla & Oracle Hook Sites (Banks $02, $07, $09, $1D)
+; ==============================================================================
+
+; 1. UnderworldSyncBG1and2Scroll ($02:BB7B, 13 bytes) — Hera half-rate parallax
+assert read4($02BB7B) == $E2A520C2 && read4($02BB7F) == $E8A5E085, "UnderworldSyncBG1and2Scroll bytes moved"
+assert read4($02BB83) == $20E2E685 && read1($02BB87) == $60, "UnderworldSyncBG1and2Scroll tail moved"
+org $02BB7B ; @hook module=Dungeons name=SkyElev_SyncOrParallaxBG1 kind=jsl target=SkyElev_SyncOrParallaxBG1 expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=13
+  JSL SkyElev_SyncOrParallaxBG1
+  SEP #$20
+  RTS
+  NOP #6
+assert pc() == $02BB88
+
+; 2. Module07_07_0F_FallingFadeIn ($02:8EC7, 7 bytes) — floor INC $A4 on ascent
+assert read4($028EC7) == $01A9A4C6 && read3($028ECB) == $04A08D, "Module07_07_0F DEC $A4 site moved"
+org $028EC7 ; @hook module=Dungeons name=SkyElev_FloorCounter kind=jsl target=SkyElev_FloorCounter expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=7
+  JSL SkyElev_FloorCounter
+  NOP #3
+assert pc() == $028ECE
+
+; 3. Link_HandleRecoilVelocity pit trigger ($07:8867, 8 bytes, past $07:885F)
+assert read4($078867) == $5D8501A9 && read4($07886B) == $5E8504A9, "Link_HandleRecoilVelocity pit trigger moved"
+org $078867 ; @hook module=Dungeons name=SkyElev_OnRecoilPitFall kind=jsl target=SkyElev_OnRecoilPitFall expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=8
+  JSL SkyElev_OnRecoilPitFall
+  NOP #4
+assert pc() == $07886F
+
+; 4. DetermineConsequencesOfFalling entry ($07:9427, 4 bytes) — walk-off drop
+assert read4($079427) == $46645064, "DetermineConsequencesOfFalling entry moved"
+org $079427 ; @hook module=Dungeons name=SkyElev_OnWalkPitFall kind=jml target=SkyElev_OnWalkPitFall expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JML SkyElev_OnWalkPitFall
+assert pc() == $07942B
+
+; 5. Pit damage table dispatch ($07:94A5) is wired directly from
+;    Dungeons/sky_pit_damage.asm (JML SkyElev_PitRule -> D6HubGate_PitRule)
+;    to keep one canonical org site per address for check_org_overlap.py.
+
+; 6. HandleUnderworldLandingFromPit ($07:9520, 7 bytes) — upward pop on ascent
+assert read4($079520) == $22AB4B8B && read3($079524) == $0DA18E, "HandleUnderworldLandingFromPit entry moved"
+org $079520 ; @hook module=Dungeons name=SkyElev_LandingFromShaft kind=jml target=SkyElev_LandingFromShaft expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=7
+  JML SkyElev_LandingFromShaft
+  NOP #3
+assert pc() == $079527
+
+; 7. AncillaAdd_ItemReceipt SRAM write ($09:863E) is wired directly from
+;    Items/goldstar.asm (JSL RocsCape_ItemReceiptUpgrade -> ItemReceipt_KeepGoldstar)
+;    to keep one canonical org site per address for check_org_overlap.py.
+
+; 8. Custom UW tile type vectors $E0..$E3 ($07:D998..$07:D99F) & sprite class ($1D:F6CF+$E0..$E3)
+assert read4($07D998) == $DC54DC54 && read4($07D99C) == $DC54DC54, "UW tile vectors $E0..$E3 already occupied"
+org $07D7D8+($E0*2) ; @hook module=Dungeons name=SkyElev_TileVectors kind=data protected_size=8
+  dw SkyElev_Bridge_UpdraftGust    ; $E0
+  dw SkyElev_Bridge_UpdraftShaft   ; $E1
+  dw SkyElev_Bridge_CloudLedge     ; $E2
+  dw SkyElev_Bridge_ForcedDropPit  ; $E3
+assert pc() == $07D9A0
+
+org $1DF6CF+$E0 ; @hook module=Dungeons name=SkyElev_SpriteTileClass kind=data protected_size=4
+  db $00, $00, $00, $00            ; $E0..$E3 walkable/passable for sprites
+assert pc() == $1DF7B3
+
+; 9. Bank $07 Tile-Behavior Bridges ($07:FFC0..$07:FFD3, 20 B strictly past HotFloor $07:FFA0..$FFBF)
+for sky_b7_chk = $07FFC0..$07FFD4
+  assert read1(!sky_b7_chk) == $FF || read1(!sky_b7_chk) == $00, "Bank $07:FFC0..$FFD3 bridge slot is not free"
+endfor
+org $07FFC0 ; @hook module=Dungeons name=SkyElev_Bank07Bridges kind=code protected_size=20
+SkyElev_Bridge_UpdraftGust:
+  JSL SkyElev_TileUpdraftGust
+  RTS
+SkyElev_Bridge_UpdraftShaft:
+  JSL SkyElev_TileUpdraftShaft
+  RTS
+SkyElev_Bridge_CloudLedge:
+  JSL SkyElev_TileCloudLedge
+  RTS
+SkyElev_Bridge_ForcedDropPit:
+  JSL SkyElev_TileForcedDropPit
+  RTS
+assert pc() == $07FFD4
+
+; ==============================================================================
+; Bank $65 Tail Code & Tables (strictly after RocsCape_Bank65End, < $660000)
+; ==============================================================================
+org RocsCape_Bank65End ; @manifest-org-bank=$65
+SkyElev_Bank65Start:
+
+; ------------------------------------------------------------------------------
+; SkyRoom_DualTierList — rooms with BOTH authored Layer-2 BG1 lower deck AND
+; open-sky subscreen clouds in empty chasm cells (kept 1:1 scroll-synced).
+; ------------------------------------------------------------------------------
+SkyRoom_DualTierList:
+  dw $FFFF
+
+; ------------------------------------------------------------------------------
+; Elev_AscentTable — 8-byte entries for $E1 UpdraftShaft room-up launches:
+;   dw src_room_16 : db src_tx, src_ty : dw dst_room_16 : db dst_tx, dst_ty_ee
+;   (dst_ty_ee: bits 0..5 = dst Tile8 Y 0..63, bit 7 = dst $EE layer)
+; Terminated by dw $FFFF.
+; ------------------------------------------------------------------------------
+Elev_AscentTable:
+  dw $00F7 : db 14, 10 : dw $012E : db 10, 34  ; Wind Tribe 1F -> 2F ($012E, $EE=0)
+  dw $012E : db 28,  8 : dw $013B : db 28, 52  ; Wind Tribe 2F -> 3F ($013B, $EE=0)
+  dw $FFFF
+
+; ------------------------------------------------------------------------------
+; SkyElev_SyncOrParallaxBG1 (JSL from $02:BB7B UnderworldSyncBG1and2Scroll)
+; Entry: X=8, any M, D=$0000. Exit: M=16 (caller runs SEP #$20 : RTS).
+; For Parallax Open-Sky rooms (Elev_Flags & $20 && $1B != 0):
+;   BG1HOFS ($E0) = BG2HOFS ($E2) >> 1  (exact 0.5x Tower of Hera parallax)
+;   BG1VOFS ($E6) = BG2VOFS ($E8) >> 1
+; For all other rooms: exact vanilla 1:1 sync ($E0=$E2, $E6=$E8).
+; ------------------------------------------------------------------------------
+SkyElev_SyncOrParallaxBG1:
+{
+  SEP #$20
+  LDA.b $1B : BEQ .sync
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_ParallaxSky : BEQ .sync
+    REP #$20
+    LDA.b $E2 : LSR A : STA.b $E0
+    LDA.b $E8 : LSR A : STA.b $E6
+    RTL
+.sync
+  REP #$20
+  LDA.b $E2 : STA.b $E0
+  LDA.b $E8 : STA.b $E6
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_FillRoomBG1 (JSL from SkyRoom_LoadRoom in Dungeons/sky_room_sky.asm)
+; Entry: M=16, X=16, D=$0000, $A0 = current open-sky room ID.
+; Exit : M=16, X=16, DBR preserved.
+;   Mode D (DualTierSky): remaps BG2 cliff lips; preserves authored BG1 lower
+;     tiles ($4000,Y != $0000 && != $01E9); fills only open-sky chasm cells
+;     with $1D00 + SkyRoom_Clouds; keeps 1:1 scroll sync.
+;   Mode P (Parallax Open-Sky, default when no floor-seated Slot-6 pipes):
+;     remaps BG2 cliff lips; fills ALL 4,096 cells of $7E4000 with $1D00 +
+;     full 64x64 periodic SkyRoom_Clouds; sets ElevFlag_ParallaxSky ($20) and
+;     initializes $E0/$0120 = $E2>>1, $E6/$0124 = $E8>>1 for Hera parallax!
+;   Mode F (Floor-Seated Pipe room): falls back to exact SkyRoom_BlankOrPipe
+;     1:1 selective fill so floor-seated rounded pipe mouths never slide.
+; ------------------------------------------------------------------------------
+SkyElev_FillRoomBG1:
+{
+  PHB
+  SEP #$20 : LDA.b #$7E : PHA : PLB : REP #$20
+
+  ; 1. Check SkyRoom_DualTierList
+  LDX.w #$0000
+.chk_dual
+  LDA.l SkyRoom_DualTierList,X : CMP.w #$FFFF : BEQ .not_dual
+  CMP.b $A0 : BEQ .do_dual
+  INX #2
+  BRA .chk_dual
+
+.do_dual
+  SEP #$20
+  LDA.l Elev_Flags : ORA.b #!ElevFlag_DualTierSky : AND.b #($FF-!ElevFlag_ParallaxSky) : STA.l Elev_Flags
+  REP #$20
+  LDY.w #$1FFE
+.dual_cell
+  LDA.w $2000,Y : AND.w #$03FF : CMP.w #$01E9 : BEQ .dual_sky
+  CMP.w #$01DA : BCC .dual_crack
+  CMP.w #$01E0 : BCS .dual_bg2_solid
+    JSR SkyElev_RemapCliffAtY
+    BRA .dual_sky
+.dual_crack
+  JSR SkyElev_IsSkyCrackChar : BCS .dual_sky
+.dual_bg2_solid
+  ; BG2 is solid here: preserve authored BG1 lower floor if present; else $01E9
+  LDA.w $4000,Y : BEQ .dual_put_blank
+  CMP.w #$01E9 : BNE .dual_keep
+.dual_put_blank
+  LDA.w #$01E9 : STA.w $4000,Y
+  BRA .dual_keep
+.dual_sky
+  ; BG2 is pit/sky here: preserve authored BG1 lower deck if present; else $1D00 sky!
+  LDA.w $4000,Y : BEQ .dual_put_sky
+  CMP.w #$01E9 : BNE .dual_keep
+.dual_put_sky
+  LDA.w #$1D00 : STA.w $4000,Y
+.dual_keep
+  DEY : DEY : BPL .dual_cell
+  JSR SkyElev_StampClouds
+  PLB
+  RTL
+
+.not_dual
+  ; 2. Scan BG2 ($7E2000) for any floor-seated Slot-6 pipe ($0180..$01A7).
+  ;    Also remap BG2 cliff-lips ($1DA..$1DF) in the same pass!
+  LDX.w #$0000                   ; X != 0 iff any floor-seated pipe found
+  LDY.w #$1FFE
+.scan_bg2
+  LDA.w $2000,Y : AND.w #$03FF
+  CMP.w #$01DA : BCC .chk_pipe
+  CMP.w #$01E0 : BCS .scan_next
+    PHX
+    JSR SkyElev_RemapCliffAtY
+    PLX
+    BRA .scan_next
+.chk_pipe
+  CMP.w #$0180 : BCC .scan_next
+  CMP.w #$01A8 : BCS .scan_next
+    ; Slot-6 pipe present: test if floor-seated via SkyRoom_BlankOrPipe
+    PHX
+    JSL SkyRoom_BlankOrPipe
+    PLX
+    CMP.w #$1D00 : BEQ .scan_next
+    CMP.w #$01E9 : BEQ .scan_next
+      LDX.w #$0001               ; floor-seated pipe needs 1:1 BG1 backing
+.scan_next
+  DEY : DEY : BPL .scan_bg2
+
+  TXA : BNE .do_pipe_1to1
+
+  ; 3. Mode P — Pure Tower of Hera Parallax Open-Sky!
+  ;    Fill ALL 4,096 cells of $7E4000 with $1D00, stamp full 64x64 clouds,
+  ;    arm ElevFlag_ParallaxSky, and initialize BG1 scroll to BG2 >> 1.
+  SEP #$20
+  LDA.l Elev_Flags : ORA.b #!ElevFlag_ParallaxSky : STA.l Elev_Flags
+  REP #$20
+  LDY.w #$1FFE
+  LDA.w #$1D00
+.fill_all_sky
+  STA.w $4000,Y
+  DEY : DEY : BPL .fill_all_sky
+  JSR SkyElev_StampClouds
+
+  LDA.b $E2 : LSR A : STA.b $E0 : STA.l $7E0120
+  LDA.b $E8 : LSR A : STA.b $E6 : STA.l $7E0124
+  PLB
+  RTL
+
+.do_pipe_1to1
+  ; Mode F — Legacy 1:1 selective fill for rooms with floor-seated Slot-6 pipes.
+  SEP #$20
+  LDA.l Elev_Flags : AND.b #($FF-!ElevFlag_ParallaxSky) : STA.l Elev_Flags
+  REP #$20
+  LDY.w #$1FFE
+.pipe_cell
+  LDA.w $2000,Y : AND.w #$03FF : CMP.w #$01E9 : BEQ .pipe_sky
+  JSR SkyElev_IsSkyCrackChar : BCS .pipe_sky
+  JSL SkyRoom_BlankOrPipe : BRA .pipe_put
+.pipe_sky
+  LDA.w #$1D00
+.pipe_put
+  STA.w $4000,Y
+  DEY : DEY : BPL .pipe_cell
+  JSR SkyElev_StampClouds
+  PLB
+  RTL
+}
+
+; Near helper (DBR=$7E, M=16, X=16): A = BG2 char ($1DA..$1DF), Y = offset.
+; Remaps vanilla pit-lip char at $2000,Y to sunlit sandstone cliff char. Clobbers A, X.
+SkyElev_RemapCliffAtY:
+{
+  SEC : SBC.w #$01DA : ASL : TAX
+  LDA.w $2000,Y : BPL .keep_v
+  CPX.w #$000A : BNE .keep_v
+    AND.w #$6000 : ORA.w #$0CF9 : STA.w $2000,Y
+    RTS
+.keep_v
+  AND.w #$E000 : ORA.l SkyRoom_CliffRemap,X : STA.w $2000,Y
+  RTS
+}
+
+; Near helper (M=16): A = BG2 char ($0000..$03FF). Returns C=1 if sky crack / remapped cliff.
+SkyElev_IsSkyCrackChar:
+{
+  CMP.w #$00C7 : BCC .no
+  CMP.w #$00CB : BCC .yes
+  CMP.w #$00D4 : BCC .no
+  CMP.w #$00DC : BCC .yes
+  CMP.w #$00E9 : BCC .no
+  CMP.w #$00EB : BCC .yes
+  CMP.w #$00F9 : BEQ .yes
+.no
+  CLC : RTS
+.yes
+  SEC : RTS
+}
+
+; Near helper (DBR=$7E, M=16, X=16): Stamps all 4 quadrant copies of SkyRoom_Clouds
+; onto any $7E4000 cell holding plain sky ($1D00).
+SkyElev_StampClouds:
+{
+  LDX.w #$0000
+.loop
+  LDA.l SkyRoom_Clouds+2,X : AND.w #$003F : ORA.w #$1D00 : PHA
+  LDA.l SkyRoom_Clouds+2,X : AND.w #$00C0 : XBA : ORA 1,S : STA 1,S
+  LDA.l SkyRoom_Clouds,X : TAY
+  JSR .stamp
+  TYA : CLC : ADC.w #$0040 : TAY : JSR .stamp
+  TYA : CLC : ADC.w #$0FC0 : TAY : JSR .stamp
+  TYA : CLC : ADC.w #$0040 : TAY : JSR .stamp
+  PLA
+  INX #3
+  CPX.w #SkyRoom_CloudsEnd-SkyRoom_Clouds : BCC .loop
+  RTS
+.stamp
+  LDA.w $4000,Y : CMP.w #$1D00 : BNE ..skip
+  LDA 3,S : STA.w $4000,Y
+..skip
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_ProbeCenter_Near
+; Computes 16-bit collision cell offset in X ($0000..$0FFF) for Link's center.
+; Entry: M=8, X=8.
+; Exit : M=8, X=16, X = cell offset ($0000..$0FFF) in Map A ($7F2000) / Map B ($7F3000).
+; Preserves Y, $02..$0F, DBR.
+; ------------------------------------------------------------------------------
+SkyElev_ProbeCenter_Near:
+{
+  REP #$30
+  LDA.b $22 : CLC : ADC.w #$0008 : AND.w #$01FF : LSR #3 : PHA
+  LDA.b $20 : CLC : ADC.w #$000C : AND.w #$01F8 : ASL #3
+  CLC : ADC 1,S : TAX
+  PLA
+  SEP #$20
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_IsSolidTile_Near (M=8) — C=1 iff tile A is solid wall ($01/$02/$03/$26/$43).
+; ------------------------------------------------------------------------------
+SkyElev_IsSolidTile_Near:
+{
+  CMP.b #$01 : BEQ .solid
+  CMP.b #$02 : BEQ .solid
+  CMP.b #$03 : BEQ .solid
+  CMP.b #$26 : BEQ .solid
+  CMP.b #$43 : BEQ .solid
+  CLC : RTS
+.solid
+  SEC : RTS
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_TriggerUpdraft_Near (M=8, X=8)
+; Shared launch/boost handler for $E0 UpdraftGust (both on-foot and mid-air).
+; ------------------------------------------------------------------------------
+SkyElev_TriggerUpdraft_Near:
+{
+  LDA.l $7EF34D : CMP.b #$02 : BCS + : RTS : + ; requires Roc's Cape Lv2
+  LDA.l Elev_Flags : ORA.b #!ElevFlag_UpdraftBoost : STA.l Elev_Flags
+
+  ; Case 1: Already gliding with Roc's Cape -> extend to 52f & strong Z lift
+  JSL RocsCape_IsActive : BCC .not_gliding
+    LDA.l RocsCape_UpdraftTmr : BNE .already_boosted
+      JSL RocsCape_ApplyUpdraftBoost
+      LDA.b #!SKY_ELEV_UPDRAFT_HOLD : STA.l Elev_UpdraftZ
+      LDA.b #$0C : STA.b $29
+  .already_boosted
+    RTS
+
+.not_gliding
+  ; Case 2: Airborne jump ($5D=$02, $4D=$02) -> auto-catch into boosted cape glide
+  LDA.b $5D : CMP.b #$02 : BNE .chk_ground
+  LDA.b $4D : CMP.b #$02 : BNE .chk_ground
+    BRA .engage_launch
+
+.chk_ground
+  ; Case 3: Walking/standing on $E0 ($5D=$00, $24=$00) -> auto-launch updraft boost!
+  LDA.b $5D : BNE .ret
+  LDA.l Elev_LayerGrace : BNE .ret
+  LDA.b $11 : ORA.b $6C : BNE .ret
+  LDA.l $7E02E4 : ORA.l $7E0FFC : BNE .ret
+    LDA.b #!SKY_ELEV_GRACE_FRAMES : STA.l Elev_LayerGrace
+    LDA.b #$02 : STA.b $5D : STA.b $4D
+    LDA.b #$20 : STA.b $46
+    LDA.b #$03 : STA.l $7E02C6
+    STZ.b $6B : STZ.b $30 : STZ.b $31
+    LDA.b #$06 : STA.b $24
+    STZ.b $25
+
+.engage_launch
+  if defined("FEATHER_FLIP_WRAM_DEFINED")
+    LDA.b #$00
+    STA.l FeatherFlip_Active
+    STA.l FeatherFlip_Timer
+  endif
+  LDA.b #$24 : STA.b $29 : STA.l $7E02C7
+  LDA.b $2F : STA.l RocsCape_Dir
+  ; Arm & engage boosted cape glide; keep X-button bit if X is currently held
+  LDA.b #$0A
+  BIT.b $F2 : BVC +
+    ORA.b #$10
+  +
+  STA.l RocsCape_State
+  LDA.b #!ROCS_CAPE_BOOST_FRAMES : STA.l RocsCape_Timer
+  LDA.b #$01 : STA.l RocsCape_Tick
+  LDA.b #$18 : STA.l RocsCape_UpdraftTmr
+  LDA.b #!SKY_ELEV_UPDRAFT_HOLD : STA.l Elev_UpdraftZ
+  LDA.b #$21 : STA.l $7E012E     ; SFX2.$21 updraft whoosh
+.ret
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_TileUpdraftGust ($E0) — called from Bank $07 bridge (M=16, X=16).
+; ------------------------------------------------------------------------------
+SkyElev_TileUpdraftGust:
+{
+  PHP : REP #$30 : PHA : PHX : PHY
+  SEP #$30
+  LDA.b $10 : CMP.b #$07 : BNE .done
+  LDA.b $11 : BNE .done
+  JSR SkyElev_TriggerUpdraft_Near
+.done
+  REP #$30 : PLY : PLX : PLA : PLP
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_TryAscentShaft_Near (M=8, X=8)
+; Scans Elev_AscentTable for current room $A0 near Link's Tile8 center; if found
+; and Roc's Cape ($7EF34D >= 2) is owned, initiates inverse vertical ascent!
+; ------------------------------------------------------------------------------
+SkyElev_TryAscentShaft_Near:
+{
+  LDA.l $7EF34D : CMP.b #$02 : BCC .ret_early
+  LDA.b $10 : CMP.b #$07 : BNE .ret_early
+  LDA.b $11 : BNE .ret_early
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_AscentPending : BEQ .begin_scan
+.ret_early
+  RTS
+
+.begin_scan
+  REP #$30
+  LDX.w #$0000
+.scan
+  LDA.l Elev_AscentTable,X : CMP.w #$FFFF : BEQ .done_m16
+  CMP.b $A0 : BNE .next
+    ; Match found for room $A0 — load destination & trigger Module07_07 ascent
+    LDA.l Elev_AscentTable+4,X : STA.l Elev_ShaftDstRoom
+    SEP #$20
+    LDA.l Elev_AscentTable+6,X : STA.l Elev_ShaftDstX
+    LDA.l Elev_AscentTable+7,X : PHA
+    AND.b #$3F : STA.l Elev_ShaftDstY
+    PLA : ASL A : LDA.b #$00 : ROL A : STA.l Elev_ShaftDstEE
+
+    ; Save current room flags (OOSR v2 safe)
+    REP #$30
+    LDA.b $A0 : ASL A : TAX
+    LDA.l $7E0402 : LSR #4 : PHA
+    LDA.l $7E0400 : AND.w #$F000 : ORA.l $7E0408
+    ORA 1,S
+    JSL OOSR2_WriteRoomFlags
+    PLA
+
+    ; Set destination room & arm Module07_07 inverse ascent
+    LDA.b $A0 : STA.b $A2
+    LDA.l Elev_ShaftDstRoom : STA.b $A0
+    SEP #$30
+    LDA.l Elev_Flags : ORA.b #!ElevFlag_AscentPending : STA.l Elev_Flags
+    LDA.b #$21 : STA.l $7E012E   ; rising wind SFX
+    LDA.b #$07 : STA.b $11       ; Module07_07_FallingTransition
+    STZ.b $B0 : STZ.b $5B
+    JSL RocsCape_Clear
+    RTS
+.next
+  TXA : CLC : ADC.w #$0008 : TAX
+  BRL .scan
+.done_m16
+  SEP #$30
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_TileUpdraftShaft ($E1) — called from Bank $07 bridge (M=16, X=16).
+; ------------------------------------------------------------------------------
+SkyElev_TileUpdraftShaft:
+{
+  PHP : REP #$30 : PHA : PHX : PHY
+  SEP #$30
+  JSR SkyElev_TryAscentShaft_Near
+  REP #$30 : PLY : PLX : PLA : PLP
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_TileCloudLedge ($E2) — pass-through upper cloud floor (walkable on $EE=0).
+; ------------------------------------------------------------------------------
+SkyElev_TileCloudLedge:
+  RTL
+
+; ------------------------------------------------------------------------------
+; SkyElev_TileForcedDropPit ($E3) — pit + bypass RoomsWithPitDamage_Ext at $07:94A5.
+; ------------------------------------------------------------------------------
+SkyElev_TileForcedDropPit:
+{
+  PHP : SEP #$20
+  LDA.l $7E02F5 : BNE .skip
+    LDA.l Elev_Flags : ORA.b #!ElevFlag_ForcedDropE3 : STA.l Elev_Flags
+    REP #$20
+    LDA.b $0A : TSB.b $59
+.skip
+  PLP
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_FrameTick (JSL from RocsCape_FrameTick in Bank $65)
+; Entry/Exit: preserves A, X, Y, P, DBR.
+; Runs every gameplay frame:
+;   1. Ticks Elev_LayerGrace & Elev_UpdraftZ.
+;   2. While airborne indoors, probes tile under Link for $E0/$E1 (since vanilla
+;      LinkState_Recoil skips TileDetect_MainHandler while $24 > 0!).
+;   3. Handles intra-room $EE promotion (1 -> 0) when updraft-boosted & $24 >= $1A
+;      and Map A 4-corner footprint is clear of solid walls.
+; ------------------------------------------------------------------------------
+SkyElev_FrameTick:
+{
+  PHP : REP #$30 : PHA : PHX : PHY
+  SEP #$30
+  LDA.b $10 : CMP.b #$07 : BNE .exit_near
+  LDA.b $11 : BNE .exit_near
+  LDA.b $1B : BEQ .exit_near
+
+  LDA.l Elev_LayerGrace : BEQ + : DEC A : STA.l Elev_LayerGrace : +
+
+  ; Clear airborne-only elevation latches once grounded
+  LDA.b $5D : CMP.b #$02 : BEQ .airborne
+    LDA.l Elev_Flags : AND.b #($FF-!ElevFlag_UpdraftBoost) : STA.l Elev_Flags
+    LDA.b #$00 : STA.l Elev_UpdraftZ
+.exit_near
+    BRL .exit
+
+.airborne
+  LDA.l Elev_UpdraftZ : BEQ + : DEC A : STA.l Elev_UpdraftZ : +
+
+  ; Probe current layer collision cell under Link while gliding/jumping
+  JSR SkyElev_ProbeCenter_Near   ; M=8, X=16, X = cell offset ($0000..$0FFF)
+  LDA.b $EE : BEQ .read_map_a
+    LDA.l $7F3000,X : BRA .have_tile
+.read_map_a
+  LDA.l $7F2000,X
+.have_tile
+  SEP #$10
+  CMP.b #$E0 : BNE .not_e0
+    JSR SkyElev_TriggerUpdraft_Near
+    BRA .chk_promote
+.not_e0
+  CMP.b #$E1 : BNE .chk_promote
+    JSR SkyElev_TryAscentShaft_Near
+    BRL .exit
+
+.chk_promote
+  ; Intra-room $EE promotion (1 -> 0) in dual-tier rooms when updraft-boosted
+  ; and height $24 >= $1A (26 px, strictly > Roc's Feather $15 max apex).
+  LDA.b $EE : CMP.b #$01 : BNE .exit
+  LDA.l Elev_LayerGrace : BNE .exit
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_UpdraftBoost : BEQ .exit
+  ; Require dual-tier room ($0414 == 3 or ElevFlag_DualTierSky)
+  BIT.b #!ElevFlag_DualTierSky : BNE .tier_ok
+  LDA.l $7E0414 : CMP.b #$03 : BNE .exit
+.tier_ok
+  LDA.b $24 : BMI .exit
+  CMP.b #!SKY_ELEV_Z_PROMOTE : BCC .exit
+
+  ; 4-corner Map A ($7F2000) clearance check so Link never clips into upper walls
+  JSR SkyElev_CheckMapAClear_Near : BCC .exit
+    STZ.b $EE
+    LDA.b #!SKY_ELEV_GRACE_FRAMES : STA.l Elev_LayerGrace
+    LDA.b #$21 : STA.l $7E012E   ; promotion chime/whoosh
+
+.exit
+  REP #$30 : PLY : PLX : PLA : PLP
+  RTL
+}
+
+; Near helper (M=8, X=8): probes 4 hitbox corners on Map A ($7F2000).
+; Returns C=1 iff all 4 corners are non-solid (safe to promote $EE=1 -> 0).
+SkyElev_CheckMapAClear_Near:
+{
+  LDY.b #$00
+.corner
+  REP #$30
+  TYX
+  LDA.l SkyElev_CornerDX,X : AND.w #$00FF
+  CLC : ADC.b $22 : AND.w #$01FF : LSR #3 : PHA
+  LDA.l SkyElev_CornerDY,X : AND.w #$00FF
+  CLC : ADC.b $20 : AND.w #$01F8 : ASL #3
+  CLC : ADC 1,S : TAX
+  PLA
+  SEP #$20
+  LDA.l $7F2000,X
+  SEP #$10
+  JSR SkyElev_IsSolidTile_Near : BCS .blocked
+  INY : CPY.b #$04 : BCC .corner
+  SEC : RTS
+.blocked
+  CLC : RTS
+}
+
+SkyElev_CornerDX: db 2, 13, 2, 13
+SkyElev_CornerDY: db 8,  8, 19, 19
+
+; ------------------------------------------------------------------------------
+; SkyElev_TryUpperDrop_Near (M=8, X=8)
+; Called when Link on $EE=0 hits a Map A pit ($20). In dual-tier rooms, probes
+; Map B ($7F3000) below: if walkable/safe, cancels pit death and drops cleanly
+; to $EE=1 with Roc's Cape armed! Returns C=1 if dropped safely, C=0 if true pit.
+; ------------------------------------------------------------------------------
+SkyElev_TryUpperDrop_Near:
+{
+  LDA.b $1B : BEQ .no
+  LDA.b $EE : BNE .no
+  LDA.l Elev_LayerGrace : BNE .no
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_ForcedDropE3 : BNE .no
+  BIT.b #!ElevFlag_DualTierSky : BNE .dual_ok
+  LDA.l $7E0414 : CMP.b #$03 : BNE .no
+.dual_ok
+  JSR SkyElev_ProbeCenter_Near   ; M=8, X=16, X = cell offset
+  LDA.l $7F3000,X
+  SEP #$10
+  CMP.b #$20 : BEQ .no           ; open sky void below -> real pit
+  CMP.b #$E3 : BEQ .no           ; forced drop chute below -> real pit
+  JSR SkyElev_IsSolidTile_Near : BCS .no
+
+  ; Walkable lower deck below -> soft drop to $EE=1!
+  LDA.b #$01 : STA.b $EE
+  LDA.b #!SKY_ELEV_GRACE_FRAMES : STA.l Elev_LayerGrace
+  LDA.b #$02 : STA.b $5D : STA.b $4D
+  LDA.b #$14 : STA.b $24
+  STZ.b $25
+  LDA.b #$FE : STA.b $29
+  LDA.b #$0C : STA.b $46
+  STZ.b $5A : STZ.b $5B : STZ.b $5C : STZ.b $59
+  ; Arm Roc's Cape if Lv2 owned so holding Y/X mid-drop glides out smoothly
+  LDA.l $7EF34D : CMP.b #$02 : BCC .no_cape_arm
+    LDA.b #$01 : STA.l RocsCape_State
+    LDA.b $2F  : STA.l RocsCape_Dir
+.no_cape_arm
+  LDA.b #$20 : STA.l $7E012E     ; SFX2.$20 ledge hop whoosh
+  SEC : RTS
+.no
+  CLC : RTS
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_OnRecoilPitFall (JSL from $07:8867, replaces LDA #$01:STA $5D:LDA #$04:STA $5E)
+; Entry/Exit: M=8, X=8, D=$0000.
+; ------------------------------------------------------------------------------
+SkyElev_OnRecoilPitFall:
+{
+  PHX : PHY
+  JSR SkyElev_TryUpperDrop_Near : BCS .dropped
+    LDA.b #$01 : STA.b $5D
+    LDA.b #$04 : STA.b $5E
+.dropped
+  PLY : PLX
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_OnWalkPitFall (JML from $07:9427 DetermineConsequencesOfFalling)
+; Entry: M=8, X=8. Drops safely to $EE=1 if upper deck over lower floor;
+; else replays STZ $50 : STZ $46 and resumes at $07:942B.
+; ------------------------------------------------------------------------------
+SkyElev_OnWalkPitFall:
+{
+  PHX : PHY
+  JSR SkyElev_TryUpperDrop_Near : BCC .real_pit
+    PLY : PLX
+    JML $079426                  ; RTS out of DetermineConsequencesOfFalling
+.real_pit
+  PLY : PLX
+  STZ.b $50
+  STZ.b $46
+  JML $07942B
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_PitRule (JML from $07:94A5, chains to D6HubGate_PitRule)
+; Entry: M=16, X=16. If ElevFlag_ForcedDropE3 ($08) is set, clears it and jumps
+; directly to $07:94B4 (ExpandedRooms_LoadHoleWarp), bypassing pit-damage reset.
+; ------------------------------------------------------------------------------
+SkyElev_PitRule:
+{
+  SEP #$20
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_ForcedDropE3 : BEQ .normal
+    AND.b #($FF-!ElevFlag_ForcedDropE3) : STA.l Elev_Flags
+    REP #$20
+    JML $0794B4                  ; skip RoomsWithPitDamage_Ext -> holewarp
+.normal
+  REP #$20
+  JML D6HubGate_PitRule
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_FloorCounter (JSL from $02:8EC7, replaces DEC $A4 : LDA #$01 : STA $04A0)
+; Entry/Exit: M=8, X=8. Increments floor $A4 on upward ascent shaft; else DEC $A4.
+; ------------------------------------------------------------------------------
+SkyElev_FloorCounter:
+{
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_AscentPending : BEQ .down
+    INC.b $A4 : BRA .finish
+.down
+  DEC.b $A4
+.finish
+  LDA.b #$01 : STA.l $7E04A0
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_LandingFromShaft (JML from $07:9520 HandleUnderworldLandingFromPit)
+; Entry: M=8, X=8. On upward ascent shaft, places Link at Elev_ShaftDst(X,Y,EE)
+; and pops him gently upward out of the destination vent; else normal pit land.
+; ------------------------------------------------------------------------------
+SkyElev_LandingFromShaft:
+{
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_AscentPending : BEQ .vanilla
+    AND.b #($FF-!ElevFlag_AscentPending) : STA.l Elev_Flags
+    ; Set Link position inside destination room (preserving room quadrant bits)
+    REP #$20
+    LDA.b $22 : AND.w #$FE00 : STA.b $00
+    LDA.l Elev_ShaftDstX : AND.w #$003F : ASL #3 : ORA.b $00 : STA.b $22
+    LDA.b $20 : AND.w #$FE00 : STA.b $00
+    LDA.l Elev_ShaftDstY : AND.w #$003F : ASL #3 : ORA.b $00 : STA.b $20
+    SEP #$20
+    LDA.l Elev_ShaftDstEE : STA.b $EE
+    STZ.b $4B                    ; visible
+    LDA.b #$02 : STA.b $5D : STA.b $4D
+    LDA.b #$20 : STA.b $24 : STZ.b $25
+    LDA.b #$04 : STA.b $29
+    LDA.b #$10 : STA.b $46
+    STZ.b $5A : STZ.b $5B
+    LDA.b #!SKY_ELEV_GRACE_FRAMES : STA.l Elev_LayerGrace
+    STZ.b $11                    ; finish Module07_07 -> normal player control
+    STZ.b $B0
+    LDA.b #$21 : STA.l $7E012E   ; arrival gust whoosh
+    RTL
+.vanilla
+  PHB
+  LDA.b #$07 : PHA : PLB         ; match vanilla PHK : PLB in Bank $07!
+  JSL $0DA18E                    ; LinkOAM_Main
+  JML $079527
+}
+
+; ------------------------------------------------------------------------------
+; RocsCape_ItemReceiptUpgrade (JSL from $09:863E, chains to ItemReceipt_KeepGoldstar)
+; Entry: M=8, X=8, A = .sram_value (N flag live), Y = item ID, [$00] = SRAM target.
+; When Y == $21 (Roc's Feather / Cape receipt -> $7EF34D):
+;   - If in Wind Tribe 2F ($012E) OR Link already owns Roc's Feather ($7EF34D >= 1),
+;     writes #$02 (Roc's Cape Lv2!) to [$00] and returns cleanly.
+;   - Otherwise chains to ItemReceipt_KeepGoldstar (writes #$01 Roc's Feather Lv1).
+; 0 B Bank $2B delta!
+; ------------------------------------------------------------------------------
+RocsCape_ItemReceiptUpgrade:
+{
+  BMI .chain                     ; preserve negative-sentinel skip in ItemReceipt_KeepGoldstar
+  CPY.b #$21 : BNE .chain
+  PHA
+  LDA.l $7E00A1 : CMP.b #$01 : BNE .chk_owned
+  LDA.l $7E00A0 : CMP.b #$2E : BEQ .grant_cape
+.chk_owned
+  LDA.l $7EF34D : BNE .grant_cape
+  PLA
+.chain
+  JML ItemReceipt_KeepGoldstar
+
+.grant_cape
+  PLA
+  LDA.b #$02
+  STA.b [$00]
+  RTL
+}
+
+SkyElev_Bank65End:
+print "Bank65 SkyElevation End:         ", pc, " (", dec($660000-pc()), " B free in bank, used ", dec(SkyElev_Bank65End-SkyElev_Bank65Start), " B)"
+assert pc() <= $660000, "Dungeons/sky_elevation.asm exceeded Bank $65 ($65FFFF)"
+pullpc
