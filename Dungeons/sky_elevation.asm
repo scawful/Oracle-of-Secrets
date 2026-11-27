@@ -32,7 +32,7 @@
 
 !SKY_ELEV_Z_PROMOTE     = $1A   ; 26 px — strictly above Roc's Feather $15 (21.3 px) apex
 !SKY_ELEV_Z_CEILING     = $26   ; 38 px — sustained updraft climb ceiling
-!SKY_ELEV_UPDRAFT_HOLD  = $0E   ; 14 frames of strong upward lift on vent catch/launch
+!SKY_ELEV_UPDRAFT_HOLD  = $12   ; 18 frames of strong upward lift on vent catch/launch
 !SKY_ELEV_GRACE_FRAMES  = $10   ; 16 frames anti-oscillation cooldown
 
 ; Elev_Flags ($7F5FB3) bit definitions
@@ -409,7 +409,7 @@ SkyElev_TriggerUpdraft_Near:
     LDA.l RocsCape_UpdraftTmr : BNE .already_boosted
       JSL RocsCape_ApplyUpdraftBoost
       LDA.b #!SKY_ELEV_UPDRAFT_HOLD : STA.l Elev_UpdraftZ
-      LDA.b #$0C : STA.b $29
+      LDA.b #$18 : STA.b $29
   .already_boosted
     RTS
 

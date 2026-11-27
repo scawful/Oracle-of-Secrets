@@ -324,7 +324,7 @@ RocsCape_FrameTick:
   if defined("SKY_ELEV_WRAM_DEFINED")
     LDA.l Elev_UpdraftZ : BEQ .chk_updraft_tmr
       LDA.b $24 : CMP.b #$26 : BCS .hold_ceiling
-        LDA.b #$0C : STA.b $29 : BRA .z_done
+        LDA.b #$18 : STA.b $29 : BRA .z_done
     .hold_ceiling
       LDA.b #$00 : STA.b $29 : BRA .z_done
   .chk_updraft_tmr
