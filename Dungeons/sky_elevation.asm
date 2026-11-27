@@ -500,7 +500,7 @@ SkyElev_SnapCamWithBase_Near:
 
   ; X scroll = clamp($22 - $0078, $0608[+2], $060C[+2])
   SEP #$10
-  LDA.b $A6 : AND.b #$02 : TAX
+  LDA.b $A6 : AND.w #$0002 : TAX
   LDA.b $22 : CMP.w #$0078 : BCC .use_xmin
     SEC : SBC.w #$0078
     CMP.l $7E0608,X : BCS +
@@ -513,7 +513,7 @@ SkyElev_SnapCamWithBase_Near:
   STA.b $E2 : STA.l $7E011E
 
   ; Y scroll = clamp($20 - $0060, $0600[+2], $0604[+2])
-  LDA.b $A7 : AND.b #$02 : TAX
+  LDA.b $A7 : AND.w #$0002 : TAX
   LDA.b $20 : CMP.w #$0060 : BCC .use_ymin
     SEC : SBC.w #$0060
     CMP.l $7E0600,X : BCS +
