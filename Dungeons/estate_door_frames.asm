@@ -68,14 +68,25 @@ pullpc
 %estate_door_body(MoveWest,$01FC57,$01FC7F,2,1)
 %estate_door_body(MoveEast,$01FD15,$01FD3D,3,1)
 
-EstateDoor_IsEstate:
+EstateDoor_GetStyle:
   PHX
-  LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BEQ .no
-  LDA.b $A0 : SEC : SBC.w #$009E : CMP.w #$0040 : BCS .no
+  LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BEQ .none
+  LDA.b $A0
+  CMP.w #$012F : BEQ .cave12f
+  SEC : SBC.w #$009E : CMP.w #$0040 : BCS .none
   TAX
-  LDA.l GlaciaCave_RoomStyle,X : PLX : AND.w #$00FF : CMP.w #$0082 : RTS
-.no
-  LDA.w #$0001 : PLX : CMP.w #$0000 : RTS
+  LDA.l GlaciaCave_RoomStyle,X
+  PLX
+  AND.w #$00FF
+  RTS
+.cave12f
+  PLX
+  LDA.w #$0081
+  RTS
+.none
+  PLX
+  LDA.w #$0000
+  RTS
 
 macro estate_save_dp()
   LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
@@ -127,7 +138,7 @@ EstateDoor_RestoreTerrain:
   PHA : PHY
   LDA.l !EstateDoor_Count : BNE + : JMP .return
 +
-  JSR EstateDoor_IsEstate : BEQ + : JMP .return
+  JSR EstateDoor_GetStyle : BNE + : JMP .return
 +
   %estate_save_dp()
   STZ.b $00
@@ -165,7 +176,7 @@ EstateDoor_RestoreTerrain:
   PLY : PLA : LDX.w $0432 : RTL
 
 EstateDoor_Finish:
-  PHA : JSR EstateDoor_IsEstate : BEQ + : PLA : RTS
+  PHA : JSR EstateDoor_GetStyle : BNE + : PLA : RTS
 + PLA
   ; Source and destination registers differ between the room loader and redraw.
   PHX : PHY : PHA
@@ -190,6 +201,17 @@ EstateDoor_Finish:
   LDA.w #6 : STA.b $0A : LDA.w #4
 .height
   STA.b $0C
+  JSR EstateDoor_GetStyle : CMP.w #$0082 : BEQ .estate_lookup
+  LDX.w #0
+.cave_lookup
+  LDA.l CaveDoor_PatternLookup,X : CMP.w #$FFFF : BNE + : JMP .done
++
+  CMP.b $04 : BEQ .cave_found
+  INX #4 : BRA .cave_lookup
+.cave_found
+  LDA.l CaveDoor_PatternLookup+2,X : TAX
+  BRA .do_stamp
+.estate_lookup
   LDX.w #0
 .lookup
   LDA.l EstateDoor_PatternLookup,X : CMP.w #$FFFF : BNE + : JMP .done
@@ -198,14 +220,21 @@ EstateDoor_Finish:
   INX #4 : BRA .lookup
 .found
   LDA.l EstateDoor_PatternLookup+2,X : TAX
-  JSR EstateDoor_Stamp : BCC .done
+.do_stamp
+  JSR EstateDoor_Stamp : BCS + : JMP .done
++
   ; For a breakable wall, the room-facing pair of cells belongs to walking
   ; floor in both states. The native door attributes still gate the throat.
   TXA : SEC : SBC.w #48
   CMP.w #EstateArt_Sealed_N : BEQ .northLip : CMP.w #EstateArt_Blasted_N : BEQ .northLip
+  CMP.w #CaveArt_Sealed_N : BEQ .northLip : CMP.w #CaveArt_Blasted_N : BEQ .northLip
   CMP.w #EstateArt_Sealed_S : BEQ .southLip : CMP.w #EstateArt_Blasted_S : BEQ .southLip
+  CMP.w #CaveArt_Sealed_S : BEQ .southLip : CMP.w #CaveArt_Blasted_S : BEQ .southLip
   CMP.w #EstateArt_Sealed_W : BEQ .westLip : CMP.w #EstateArt_Blasted_W : BEQ .westLip
-  CMP.w #EstateArt_Sealed_E : BEQ .eastLip : CMP.w #EstateArt_Blasted_E : BNE .done
+  CMP.w #CaveArt_Sealed_W : BEQ .westLip : CMP.w #CaveArt_Blasted_W : BEQ .westLip
+  CMP.w #EstateArt_Sealed_E : BEQ .eastLip : CMP.w #EstateArt_Blasted_E : BEQ .eastLip
+  CMP.w #CaveArt_Sealed_E : BEQ .eastLip : CMP.w #CaveArt_Blasted_E : BEQ + : JMP .done
++
 .eastLip
   LDX.b $04 : LDA.w #$00EC
   STA.l !EstateDoor_Records-96+32,X : STA.l !EstateDoor_Records-96+48,X : BRA .done
@@ -269,7 +298,7 @@ EstateDoor_GrandExitVanilla:
   NOP
 pullpc
 EstateDoor_GrandExit:
-  JSR EstateDoor_IsEstate : BEQ .estate
+  JSR EstateDoor_GetStyle : CMP.w #$0082 : BEQ .estate
   LDY.w #$2656 : LDA.w #10 : JML $019DA2
 .estate
   LDA.b $08 : PHA
@@ -286,4 +315,52 @@ EstateDoor_GrandExit:
   PLA : PLY : PLX : PLP
   JML $01AAD6
 
+; Spiral staircases (0x0138 UP / 0x0139 DOWN): run vanilla 4x3 copy + priority
+; writes, then upgrade to 6x4 Minish Cap frames in Estate ($82) & Caves ($81/$89).
+pushpc
+assert read3($01A563) == $0004A9 && read3($01A566) == $8D8020 && read1($01A583) == $60
+org $01A563 ; @hook module=Dungeons name=EstateDoor_SpiralStair kind=jml target=EstateDoor_SpiralStair expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=11
+  JML EstateDoor_SpiralStair
+EstateDoor_SpiralStairVanilla:
+  LDA.w #$0004 : JSR $8D80 : RTL
+assert pc() <= $01A583
+pullpc
+
+EstateDoor_SpiralStair:
+  PHX                              ; preserve #$1148 (UP) / #$1160 (DOWN)
+  JSL EstateDoor_SpiralStairVanilla
+  LDX.b $08 : DEX : DEX
+  LDA.l $7E2000,X : ORA.w #$2000 : STA.l $7E2000,X
+  LDA.l $7E200A,X : ORA.w #$2000 : STA.l $7E200A,X
+  JSR EstateDoor_GetStyle : BNE +
+  PLX : JML $01A583
++
+  ; Act 1 guard for $00DC (52,36) ($08 == #$1268) when $00AF is unsolved so
+  ; GlaciaProto_CopyDCWallSeal stays sealed cleanly with zero jamb bleed.
+  TAY
+  LDA.b $A0 : CMP.w #$00DC : BNE .pick
+  LDA.b $08 : CMP.w #$1268 : BNE .pick
+  LDA.w #$00AF : JSL RoomState_TestRoom_Long : BCS .pick
+  PLX : JML $01A583
+.pick
+  PLA                              ; A = #$1148 (UP) or #$1160 (DOWN)
+  CPY.w #$0082 : BEQ .estate_stair
+  CMP.w #$1148 : BEQ +
+  LDX.w #CaveArt_StairDown_N : BRA .do_stamp
++ LDX.w #CaveArt_StairUp_N : BRA .do_stamp
+.estate_stair
+  CMP.w #$1148 : BEQ +
+  LDX.w #EstateArt_StairDown_N : BRA .do_stamp
++ LDX.w #EstateArt_StairUp_N
+.do_stamp
+  %estate_save_dp()
+  LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
+  LDA.b $08 : DEC : DEC : STA.b $08
+  LDA.w #6 : STA.b $0A : LDA.w #4 : STA.b $0C
+  LDA.w #0 : STA.b $06
+  JSR EstateDoor_Stamp
+  %estate_restore_dp()
+  JML $01A583
+
 incsrc "Dungeons/Data/mc_kits/glacia_estate_timber/estate_door_patterns.asm"
+incsrc "Dungeons/Data/mc_kits/glacia_droplets_cave/cave_door_patterns.asm"
