@@ -63,6 +63,34 @@ Impa_SetSpawnPointFlag:
   RTL
 }
 
+; Progression-aware Hall of Secrets hint dispatch for Impa (Room $0012).
+; Mirrors MakuTreeReactionTable via Core/progression.asm SelectReactionMessage.
+; Entry: M=8, X=8, DBR=$05 (from Zelda_AtSanctuary $05EE15), X = sprite slot.
+; Exit:  A = message lo, Y = message hi; X, DBR, M/X preserved for
+;        Sprite_ShowSolicitedMessage ($05EE38) and Impa_SetSpawnPointFlag ($05EE46).
+Impa_SelectSanctuaryMessage:
+{
+  REP #$20
+  LDA.w #ImpaSanctuaryReactionTable : STA.b $00
+  SEP #$20
+  LDA.b #ImpaSanctuaryReactionTable>>16 : STA.b $02
+  JSL SelectReactionMessage
+  RTL
+}
+
+; Descending crystal-count thresholds (db threshold : dw msg_id).
+; Uses safe existing/placeholder message IDs until scawful approves the exact
+; new Hall of Secrets text drafted in maku_impa_dialogue_drafts.md.
+ImpaSanctuaryReactionTable:
+  db $07 : dw $0027 ; 7+ essences: Master Sword / Shrine of Courage endgame (draft tier 7)
+  db $06 : dw $0026 ; 6 essences:  post-D6 -> Kydrog's Dragon Ship (draft tier 6)
+  db $05 : dw $0026 ; 5 essences:  post-D5 -> Goron Mines / Desert (draft tier 5)
+  db $04 : dw $0026 ; 4 essences:  post-D4 -> Glacia Estate (draft tier 4)
+  db $03 : dw $0026 ; 3 essences:  post-D3 -> Kalyxo Docks & Sea Zora (draft tier 3)
+  db $02 : dw $0026 ; 2 essences:  post-D2 -> Kalyxo Castle garrison unrest (draft tier 2)
+  db $01 : dw $01CB ; 1 essence:   post-D1 -> Toto Ranch & Magic Powder (draft tier 1)
+  db $00 : dw $001E ; 0 essences:  post-Abyss greeting + Toadstool Woods/Grotto (draft tier 0)
+
 ; Record follower join in Part00Flags so dying before the village hole retains Impa.
 ; M = 8, X = 8. Called from Zelda_BecomeFollower ($05ED50).
 Impa_SetFollowerAndFlag:
@@ -73,6 +101,16 @@ Impa_SetFollowerAndFlag:
 }
 
 pushpc
+
+; Zelda_AtSanctuary ($05EE06 table / $05EE0C entry):
+; Replace vanilla pendant/MapIcon selector ($05EE15-$05EE37) with progression-aware
+; Hall of Secrets dispatch while preserving face-Link ($05EE0C-$05EE14),
+; Sprite_ShowSolicitedMessage ($05EE38), and Impa_SetSpawnPointFlag ($05EE46).
+assert read4($05EE15) == $74AF00A0 || read1($05EE15) == $22, "Zelda_AtSanctuary selector bytes moved"
+org $05EE15 ; @hook module=Sprites name=Impa_SelectSanctuaryMessage kind=jsl target=Impa_SelectSanctuaryMessage expected_m=8 expected_x=8 protected_size=7
+  JSL Impa_SelectSanctuaryMessage
+  JMP.w $EE38 ; continue at vanilla JSL Sprite_ShowSolicitedMessage ($05EE38)
+assert pc() == $05EE1C
 
 ; Zelda_AtSanctuary
 org $05EE46 : JSL Impa_SetSpawnPointFlag ; @hook module=Sprites name=Impa_SetSpawnPointFlag kind=jsl target=Impa_SetSpawnPointFlag
