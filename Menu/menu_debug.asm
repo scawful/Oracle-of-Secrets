@@ -1583,6 +1583,8 @@ DebugMenu_RoomWarpHook_Long:
     LDA.b #$32
     CPX.b #$07 : BEQ .set_9a
       LDA.b #$62
+      CPX.b #$04 : BEQ .set_9a
+        LDA.b #$20
 .set_9a
   STA.b $9A
 

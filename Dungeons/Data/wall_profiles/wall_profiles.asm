@@ -36,7 +36,7 @@
 ; group d6_goron_lower -> d6_goron_faceted: 069 0A8 0A9 0B8 0B9 0C8 0D7 0D8 0D9 0DA
 ; group d4_zora -> d4_zora_dark: 006 016 018 025 026 027 028 034 035 036 037 038 044 045 046 10B
 ; group d8_aether_spire -> d8_spire_marble: 090 091 092 093 094 095 096 0A0 0A6 0A7 0B0
-; group wind_tribe_temple -> d8_aether_sandstone: 0F7
+; group wind_tribe_temple -> d8_aether_sandstone: 0F7 12E 13B
 ; group hyrule_castle -> castle_beam: 001 050 051 052 060 061 062
 ; group hall_of_secrets_timber -> hos_timber_a: 012 022
 ; group d3_kalyxo_prison -> castle_beam: 054 064 065
@@ -86,8 +86,8 @@ WallSel_RoomProfile:
   db $00, $00, $00, $00, $06, $06, $04, $0B, $00, $00, $00, $00, $00, $00, $00, $00
   db $06, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $0A, $00, $00, $00, $00
   db $06, $00, $04, $00, $00, $00, $05, $04, $00, $00, $00, $00, $06, $00, $00, $00
-  db $00, $00, $00, $04, $00, $04, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $04, $00, $04, $00, $00, $00, $00, $00, $00, $00, $00, $0B, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $0B, $00, $00, $00, $00
 ; Abyss-only ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
 ; Kept outside WallSel_RoomProfile so WSR1/Yaze keeps shared LW rooms vanilla.
 !WALLSEL_ABYSS_SHARED_COUNT = 7
@@ -1350,8 +1350,8 @@ WallSel_RoomSyncStyle:
   db $00, $00, $00, $00, $00, $00, $00, $86, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $85, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $86, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $86, $00, $00, $00, $00
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.
 WallSel_GetSyncStyle:
   PHP : REP #$30

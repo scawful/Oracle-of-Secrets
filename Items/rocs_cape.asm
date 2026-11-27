@@ -287,7 +287,11 @@ RocsCape_FrameTick:
   BRA .apply_glide
 
 .tick_glide
+  if defined("SKY_ELEV_WRAM_DEFINED")
+    LDA.l Elev_UpdraftZ : BNE .skip_btn_chk
+  endif
   JSR RocsCape_CheckHeldButton_Near : BEQ .cancel_glide
+.skip_btn_chk
   LDA.b $24 : BMI .cancel_glide
   CMP.b #$02 : BCC .cancel_glide
   LDA.l RocsCape_Timer : BEQ .cancel_glide
@@ -317,6 +321,14 @@ RocsCape_FrameTick:
   STZ.b $6B
 
   ; Z-velocity curve ($29; Link_HandleChangeInZVelocity subtracts 2/f when $46>0)
+  if defined("SKY_ELEV_WRAM_DEFINED")
+    LDA.l Elev_UpdraftZ : BEQ .chk_updraft_tmr
+      LDA.b $24 : CMP.b #$26 : BCS .hold_ceiling
+        LDA.b #$18 : STA.b $29 : BRA .z_done
+    .hold_ceiling
+      LDA.b #$00 : STA.b $29 : BRA .z_done
+  .chk_updraft_tmr
+  endif
   LDA.l RocsCape_UpdraftTmr : CMP.b #$14 : BCC .no_updraft_lift
     LDA.b #$02 : STA.b $29 : BRA .z_done
 .no_updraft_lift
@@ -398,6 +410,9 @@ RocsCape_FrameTick:
   PLA
 
 .done
+  if defined("SKY_ELEV_DEFINED")
+    JSL SkyElev_FrameTick
+  endif
   PLY : PLX : PLA : PLP
   RTL
 }
