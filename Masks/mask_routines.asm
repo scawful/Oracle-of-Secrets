@@ -1988,6 +1988,9 @@ if !DISABLE_ITEMS == 0
 if defined("COL21_ITEMS_DEFINED")
   JSL Col21Items_FrameTick|$800000
 endif
+if defined("MIRROR_SHIELD_LIGHT_DEFINED")
+  JSL MirrorLight_FrameTick|$800000
+endif
 endif
   JSL DekuStick_Main
 if defined("CONSUMABLE_HARVEST_DEFINED")
