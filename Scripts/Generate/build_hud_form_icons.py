@@ -15,7 +15,7 @@ Generates Menu/gfx/hud_form_icons.2bpp (928 bytes total):
        6  Bunny X       : Sprint Leap (Pal 2 white/tan hood ears + Pal 7 emerald leap arc)
        7  Moosh Y       : Flutter (Pal 3 spread wings + downward flutter wisps)
        8  Garo Y        : Twin Blade Parry (Pal 4 crossed steel blades + Pal 5 gold hilts)
-       9  Stalfos Y     : Bone Toss (Pal 2 chunky ivory/tan femur bone)
+       9  Goron Y       : Goron Roll (Pal 2 spiked rolling boulder silhouette)
       10  Frog Y        : Tongue Lash (Pal 1 curled crimson/white spiral tongue)
       11  FD Y          : Astral Helix Tempest (Pal 3 bold double-helix cyclone)
       12  Wolf Y alt    : Claw Dig (Pal 4 silver claws + Pal 2 earth mound)
@@ -286,25 +286,25 @@ ACTION_ICONS_GRID16: list[tuple[int, str, tuple[int, int, int, int], list[str]]]
     ),
     (
         9,
-        "stalfos_bone",
+        "goron_roll",
         (2, 2, 2, 2),
-        [  # Chunky ivory femur bone tilted diagonally (Pal 2) on opaque black
-            "3333333333333333",
-            "3332233333333333",
-            "3322223333333333",
-            "3222122333333333",
-            "3221322233333333",
-            "3333312223333333",
-            "3333331222333333",
-            "3333333122233333",
-            "3333333312223333",
-            "3333333331222333",
-            "3333333333122323",
-            "3333333333321222",
-            "3333333333221222",
-            "3333333333322223",
-            "3333333333332233",
-            "3333333333333333",
+        [  # Spiked Goron rolling ball silhouette (Pal 2) on opaque black
+            "3333333233333333",
+            "3323332223332333",
+            "3322321112322333",
+            "3332111111123333",
+            "3321112221112333",
+            "3221121112112233",
+            "2211111311111223",
+            "3311123332111333",
+            "3311111311111333",
+            "2211121112111223",
+            "3221112221112233",
+            "3321111111112333",
+            "3332111111123333",
+            "3322321112322333",
+            "3323332223332333",
+            "3333333233333333",
         ],
     ),
     (

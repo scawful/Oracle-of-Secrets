@@ -201,22 +201,22 @@
     "source": "items/equip_masks_rings.2bpp",
     "tiles": [
       {
-        "name": "stalfos_mask_tl",
+        "name": "goron_mask_tl",
         "tile": "0x01C",
         "base_sha256": "778dcba8793ccbc4d0030e7860c47bf4929185e78959cd626066469b47712bc8"
       },
       {
-        "name": "stalfos_mask_tr",
+        "name": "goron_mask_tr",
         "tile": "0x028",
         "base_sha256": "fec7ebb2f7e176be3869f29cadb20f536e92828767a4af2273f330be682f9111"
       },
       {
-        "name": "stalfos_mask_bl",
+        "name": "goron_mask_bl",
         "tile": "0x02D",
         "base_sha256": "b6ce4f895796168ce2e36936100daeff4a3acf275f22b06cd8affddad5c71771"
       },
       {
-        "name": "stalfos_mask_br",
+        "name": "goron_mask_br",
         "tile": "0x030",
         "base_sha256": "c3ccc4d8084d7577081d67efb849faee30ec54c1de5301c5d767f7414282e7d9"
       },

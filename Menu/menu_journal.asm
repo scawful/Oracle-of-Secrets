@@ -1173,7 +1173,7 @@ Journal_EvalEntry_Near:
   BRL .sp_classify
 
 .sp_masks
-  ; Count all 9 masks: Deku, Zora, Wolf, Bunny, Stone, Garo, Stalfos, Frog, Fierce Deity
+  ; Count all 9 masks: Deku, Zora, Wolf, Bunny, Stone, Garo, Goron, Frog, Fierce Deity
   STZ.b $0D
   LDA.l DekuMask             : BEQ + : INC.b $0D : +
   LDA.l ZoraMask             : BEQ + : INC.b $0D : +
@@ -1181,7 +1181,7 @@ Journal_EvalEntry_Near:
   LDA.l BunnyHood            : BEQ + : INC.b $0D : +
   LDA.l StoneMask            : BEQ + : INC.b $0D : +
   LDA.l GaroMaskOwned        : CMP.b #$01 : BNE + : INC.b $0D : +
-  LDA.l StalfosMaskOwned     : CMP.b #$01 : BNE + : INC.b $0D : +
+  LDA.l GoronMaskOwned       : CMP.b #$01 : BNE + : INC.b $0D : +
   LDA.l FrogMaskOwned        : CMP.b #$01 : BNE + : INC.b $0D : +
   LDA.l FierceDeityMaskOwned : CMP.b #$01 : BNE + : INC.b $0D : +
   LDA.b #$09 : STA.b $0E
