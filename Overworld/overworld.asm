@@ -56,7 +56,7 @@ org $01C769 : LDA.w SprState, X : CMP.b #$02
 ; $01EE). Bases staged by Scripts/Generate/stage_toadstool_corridor.py carry
 ; the grassy canopy trail Tile16 $07F9 (fringe char $018); older bases keep
 ; the dark tree-door Tile16 $0247.
-if read2($3D8000+($07F9*8))&$01FF == $0018
+if (read2($3D8000+($07F9*8))&$01FF) == $0018
   !MakuArchTriggerChar = $0018
 else
   !MakuArchTriggerChar #= read2($3D8000+($0247*8))&$01FF
