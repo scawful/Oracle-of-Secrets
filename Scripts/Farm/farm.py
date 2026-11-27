@@ -11,7 +11,7 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
   farm.py deploy --host mm
       Copy farm_host.py and host.json to the host.
   farm.py status [--host mm]
-      Slots busy per host.
+      Slots busy per host; hosts are asked in parallel, 10 s each.
   farm.py submit --host mm|auto --owner NAME --purpose TEXT --rom ROM
                  [--battery SRM [--stop D3] | --bookmark BOOKMARK.json] [--file PATH ...] [--deadline 600] [--stall 120] [--retries 1]
                  [--run-dir DIR] [--realtime] [--priority high|normal|low|N] -- CMD ARG ...
@@ -66,6 +66,11 @@ DEFAULT_HOSTS = {
     },
 }
 SSH_NOISE = ("post-quantum", "store now", "may need to be upgraded", "openssh.com/pq")
+# `status` asks every host at once and gives each STATUS_TIMEOUT seconds. A host
+# that accepts TCP and then stalls in key exchange never trips ConnectTimeout,
+# so the keepalive options and the subprocess timeout bound the wait instead.
+STATUS_TIMEOUT = 10
+STATUS_SSH_OPTS = ("-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=1")
 
 _spec = importlib.util.spec_from_file_location("session_records", HERE.parent / "Agents" / "session_records.py")
 records = importlib.util.module_from_spec(_spec)
@@ -89,8 +94,8 @@ def quiet(text: str) -> str:
                      if not any(n in l.lower() for n in SSH_NOISE))
 
 
-def ssh(h: dict, args: list, timeout: float = 120, check: bool = True, stream_to=None):
-    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", h["ssh"]]
+def ssh(h: dict, args: list, timeout: float = 120, check: bool = True, stream_to=None, opts=()):
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", *opts, h["ssh"]]
     if h.get("wsl"):
         cmd += ["wsl", "-d", h["wsl"], "--"]
     cmd += [str(a) for a in args]
@@ -128,14 +133,21 @@ def cmd_deploy(args) -> int:
     return 0
 
 
+def status_line(name: str, h: dict) -> str:
+    try:
+        return quiet(ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "status"],
+                         timeout=STATUS_TIMEOUT, opts=STATUS_SSH_OPTS).stdout)
+    except (RuntimeError, subprocess.TimeoutExpired) as error:
+        return f"{name}: unreachable ({error})"
+
+
 def cmd_status(args) -> int:
-    for name, h in hosts().items():
-        if args.host and name != args.host:
-            continue
-        try:
-            print(quiet(ssh(h, [h["python"], f"{h['farm_home']}/bin/farm_host.py", "status"], timeout=30).stdout))
-        except (RuntimeError, subprocess.TimeoutExpired) as error:
-            print(f"{name}: unreachable ({error})")
+    chosen = {name: h for name, h in hosts().items() if not args.host or name == args.host}
+    # All hosts at once, printed in config order: one stalled host costs
+    # STATUS_TIMEOUT, not the sum of every host's wait.
+    with ThreadPoolExecutor(max_workers=max(1, len(chosen))) as pool:
+        for line in pool.map(status_line, chosen, chosen.values()):
+            print(line)
     return 0
 
 

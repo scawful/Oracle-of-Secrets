@@ -329,5 +329,40 @@ class SubmitRecordTests(unittest.TestCase):
                 os.environ.pop("OOS_NATIVE_SESSIONS_DIR", None)
 
 
+class StatusTests(unittest.TestCase):
+    def test_hosts_asked_in_parallel_with_bounded_timeout(self):
+        import contextlib
+        import io
+        import time
+        farm = load("farm_test9", REPO / "Scripts/Farm/farm.py")
+        farm.hosts = lambda: {n: {"ssh": n, "python": "python3", "farm_home": "/f"} for n in ("mm", "eva-02", "slow")}
+        calls = []
+
+        def fake_status_ssh(h, args, timeout=120, check=True, stream_to=None, opts=()):
+            calls.append((h["ssh"], timeout, tuple(opts)))
+            time.sleep(0.5)
+            if h["ssh"] == "eva-02":  # stalls in key exchange until the subprocess timeout
+                raise subprocess.TimeoutExpired(["ssh", "eva-02"], timeout)
+            return subprocess.CompletedProcess([], 0, f"{h['ssh']}: 0/8 slots busy\n", "")
+
+        farm.ssh = lambda h, args, **kw: fake_status_ssh(h, args, **kw)
+        for host, want in ((None, ["mm", "eva-02", "slow"]), ("mm", ["mm"])):
+            calls.clear()
+            out = io.StringIO()
+            start = time.monotonic()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(farm.cmd_status(farm.main.__globals__["argparse"].Namespace(host=host)), 0)
+            self.assertLess(time.monotonic() - start, 1.2)  # three 0.5 s hosts at once, not 1.5 s in a row
+            lines = out.getvalue().splitlines()
+            self.assertEqual([line.split(":")[0] for line in lines], want)  # config order, not finish order
+            self.assertEqual(sorted(c[0] for c in calls), sorted(want))
+            for _, timeout, opts in calls:
+                self.assertEqual(timeout, farm.STATUS_TIMEOUT)
+                self.assertIn("ServerAliveInterval=5", opts)
+                self.assertIn("ServerAliveCountMax=1", opts)
+        self.assertTrue(out.getvalue().startswith("mm: 0/8 slots busy"))
+        self.assertEqual(farm.STATUS_TIMEOUT, 10)
+
+
 if __name__ == "__main__":
     unittest.main()
