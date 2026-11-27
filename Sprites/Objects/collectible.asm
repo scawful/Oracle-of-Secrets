@@ -42,6 +42,10 @@ AbyssIntro_TerminateInteractives = $09AC6B ; Ancilla_TerminateSelectInteractives
 SwordWarp_VictorySpinLong       = AbyssIntro_VictorySpinLong
 SwordWarp_TerminateInteractives = AbyssIntro_TerminateInteractives
 !SwordWarp_CacheRoom = !AbyssIntro_CacheRoom
+; Direct ROM entry points for in-scene Fighter Sword + Shield sync on pickup.
+!SwordShield_DecompressSwordGfx  = $00D2C8
+!SwordShield_DecompressShieldGfx = $00D308
+!SwordShield_PalettesLoadSword   = $1BED03
 
 Sprite_Collectible_Long:
 {
@@ -183,6 +187,7 @@ Sprite_Collectible_Main:
     JSL Sprite_CheckDamageToPlayer : BCC +
       LDY.b #$00 : STZ $02E9
       JSL Link_ReceiveItem
+      JSR SwordShield_SyncEquippedGear
       ; Items only (decisions.org 2026-11-22). Girl Maku on $5A sends Link home.
       STZ.w SprState, X
     +
@@ -228,6 +233,27 @@ Sprite_Collectible_Main:
     RTS
   }
 
+}
+
+; Sync Fighter Sword + world Shield (DW GBC Wooden Shield / LW Fighter Shield)
+; immediately on pickup. AncillaAdd_ItemReceipt ($09:877A) skips Decompress*
+; and Palettes_Load_* for ITEMGET $00 ($02D8=$00, $72=$06), which leaves in-scene
+; tiles, palette, and SwordStoryBlade stale now that Sprite $52 stays in OW $58.
+; Entry: M/X=8, DP=$0000; preserves X/Y/DBR/P.
+SwordShield_SyncEquippedGear:
+{
+  PHP : SEP #$30 : PHB : PHX : PHY
+  LDA.b #$00 : PHA : PLB
+  JSL !SwordShield_DecompressSwordGfx
+  JSL !SwordShield_DecompressShieldGfx
+  JSL !SwordShield_PalettesLoadSword
+if !DISABLE_ITEMS == 0
+  JSL ShieldWorld_SyncBoth
+  JSL SwordSlots_Sync
+endif
+  INC.b $16
+  PLY : PLX : PLB : PLP
+  RTS
 }
 
 ; -------------------------------------------------------

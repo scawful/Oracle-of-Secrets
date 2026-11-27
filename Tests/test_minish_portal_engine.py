@@ -7,8 +7,8 @@ Exercises real Asar-assembled ROM bytes from minish_proto.sfc / Roms/oos168x.sfc
   2. FeatherFlip_StartExternal / FeatherFlip_ClearExternal ($02C6 bypass for MinishHop),
      Human + Fierce Deity eligibility, and GBC/Minish Pose $1B tumble flip across
      FormAbilities_FrameTick and FormAnim_PoseOamHook (even when $02E0 == 1 pre-Pearl).
-  3. Backward compatibility with Shrine of Origins ($05 <-> $F7, GBC $5D == $17 pre-Pearl,
-     Origins_PlatformFrame $60..$66 coexistence, AreaStamp / module cancellation).
+  3. Backward compatibility with Shrine of Origins pots ($05, GBC $5D == $17 pre-Pearl),
+     retired $00F7 hop frame, $014C-only Pearl receipt, AreaStamp / module cancellation).
   4. Universal Underworld 0x011C & custom $64 detection across rooms (Mushroom Grotto
      0x09/0x0A/0x2A/0x2B, adjacent pots Rm 0x06A separation, Rm 0x065 COLMAPB layer 2,
      Rm 0x054 custom 2x2 $64, and unrelated $27 hookshot block staying solid).
@@ -320,7 +320,11 @@ class MinishPortalEngineTests(unittest.TestCase):
                 self.assertEqual(cpu.get(MINISH_HOP_STATE), 0x01)
                 self.assertEqual((cpu.get16(MINISH_HOP_TARGET_X), cpu.get16(MINISH_HOP_TARGET_Y)), (exp_x, exp_y))
 
-            # Origins_PlatformFrame ($60..$66) still works undisturbed in Room $F7
+            # Origins_PlatformFrame is a retired no-op ($00F7 returned to Wind Tribe Temple):
+            # no $60..$66 hop timer is armed in $00F7.
+            for name in ("Origins_HopBand", "Origins_HopEnd"):
+                self.assertNotIn(f"Oracle_{name}", self.labels)
+                self.assertNotIn(name, self.labels)
             cpu.put(MINISH_HOP_STATE, 0x00)
             cpu.put(MINISH_PORTAL_TMR, 0x00)
             cpu.word(ROOM_INDEX, 0x00F7)
@@ -331,7 +335,27 @@ class MinishPortalEngineTests(unittest.TestCase):
             cpu.word(LINK_X, 0x0F48)
             cpu.call("MinishPortal_Maintain", db=0x3A, long_call=True, m8=True, x8=True)
             cpu.call("Origins_PlatformFrame", db=0x62, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x60)  # $0F48 -> slot X=0 -> $60
+            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x00)
+
+            # ShrinePearl_Receipt clears bunny/Minish graphics ONLY in OOSR $014C (not $00F7).
+            cpu.add_stub(cpu.sym("ResetToLinkGraphics"), "ResetToLinkGraphics")
+            for room_id, want_reset in ((0x00F7, False), (0x014C, True)):
+                cpu.stub_hits.clear()
+                cpu.put(0x7E0056, 0x01)
+                cpu.put(INDOORS, 0x01)
+                cpu.word(ROOM_INDEX, room_id)
+                cpu.put(CURRENT_MASK, 0x05)
+                cpu.put(0x7EF357, 0x01)  # MoonPearl
+                cpu.put(0x7EF3CA, 0x40)  # SavedWorld
+                cpu.put(BUNNY_02E0, 0x01)
+                cpu.call("ShrinePearl_Receipt", db=0x09, y=0x1F, long_call=True, m8=True, x8=True)
+                self.assertEqual(cpu.get(0x7E0056), 0x00)
+                if want_reset:
+                    self.assertEqual(cpu.get(BUNNY_02E0), 0x00)
+                    self.assertIn("ResetToLinkGraphics", cpu.stub_hits)
+                else:
+                    self.assertEqual(cpu.get(BUNNY_02E0), 0x01)
+                    self.assertNotIn("ResetToLinkGraphics", cpu.stub_hits)
 
             # AreaStamp mismatch mid-hop cancels cleanly & disarms flip/pose
             cpu.word(ROOM_INDEX, 0x0005)

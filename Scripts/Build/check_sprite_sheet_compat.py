@@ -579,14 +579,16 @@ def _resolve_sprite_requirement(
 
     if sid == 0x52 and scope == "ow":
         if context_id == 0x58:
-            return ("Collectible_SwordShield", 3, {0x84}, None)
+            # Sprite_SwordShield_Draw draws $EC/$EF/$FC/$FF from Sheet 0x8E (OW $58 SS 0x13 Slot 3).
+            return ("Collectible_SwordShield", 3, {0x8E}, None)
         if context_id in {0x5E, 0xB0, 0xB1, 0xB8, 0xB9}:
             return ("Collectible_RockSirloin", 2, {0x8A, 0x8B}, None)
         return ("Collectible_Pineapple", 3, {0x84}, None)
 
     if sid == 0x9E:
-        if scope == "ow" and context_id in {0x50, 0x80}:
-            # OW $50 runs GirlMaku_Draw via GirlMaku DMA; SW $80 MakuTree uses BG map geometry.
+        gm_area = contracts.get("girl_maku_area", 0x5A)
+        if scope == "ow" and context_id in {gm_area, 0x80}:
+            # OW !GirlMakuArea ($5A) runs GirlMaku_Draw via GirlMaku DMA; SW $80 MakuTree uses BG map geometry.
             return None
 
     if sid == 0x07:
@@ -737,6 +739,7 @@ def _get_sea_zora_cast_ow_areas(contracts: dict[str, Any] | None = None) -> set[
 def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
     """Parse runtime VRAM / sheet override specs directly from ASM files (with safe fallback)."""
     contracts: dict[str, Any] = {
+        "girl_maku_area": 0x5A,
         "girl_maku_vram": [0x5000, 0x5200, 0x5C00, 0x5CC0, 0x5D00, 0x5DC0],
         "girl_maku_slots": {0, 1, 2, 3},
         "kydrog_stalfos_slots": [(0, 0xBB), (1, 0x80)],
@@ -745,6 +748,12 @@ def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
         "korok_slots": {0, 1, 2},
         "sea_zora_cast_ow_areas": _parse_sea_zora_cast_ow_areas(root),
     }
+
+    sym_path = root / "Core" / "symbols.asm"
+    if sym_path.exists():
+        m_gm_area = re.search(r"!GirlMakuArea\s*=\s*\$([0-9A-Fa-f]{2})", sym_path.read_text(encoding="utf-8", errors="ignore"))
+        if m_gm_area:
+            contracts["girl_maku_area"] = int(m_gm_area.group(1), 16)
 
     gm_path = root / "Overworld" / "girl_maku_gfx.asm"
     if gm_path.exists():
@@ -829,11 +838,12 @@ def _detect_runtime_vram_collisions(
     eff_sheets = _compute_effective_sheets(sheets, scope, context_id, spr_gfx, spr_ids, contracts)
     writers: list[dict[str, Any]] = []
 
-    # 1. Overworld $50: GirlMaku_BlankedGraphics / GirlMaku_ScrollSprites
-    if scope == "ow" and context_id == 0x50:
+    # 1. Overworld !GirlMakuArea ($5A): GirlMaku_BlankedGraphics / GirlMaku_ScrollSprites
+    gm_area = contracts.get("girl_maku_area", 0x5A)
+    if scope == "ow" and context_id == gm_area:
         writers.append({
             "writer": "GirlMaku_BlankedGraphics/ScrollSprites (Overworld/girl_maku_gfx.asm)",
-            "trigger_sprite": "0x9E" if 0x9E in spr_ids else "area_hook_0x50",
+            "trigger_sprite": "0x9E" if 0x9E in spr_ids else f"area_hook_0x{gm_area:02X}",
             "slots": {sl: None for sl in contracts["girl_maku_slots"]},
             "tiles": None,
             "targets": [f"0x{x:04X}" for x in contracts["girl_maku_vram"]],

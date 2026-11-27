@@ -79,9 +79,13 @@ SPR_FLOOR = 0x0F20
 
 # SRAM / extended WRAM
 SWORD = 0x7EF359
+SHIELD = 0x7EF35A
 MOON_PEARL = 0x7EF357
 CRYSTALS = 0x7EF37A
+SWORD_STORY_BLADE = 0x7EF3BC
+SWORD_SLOT_FLAGS = 0x7EF3BD
 EON_OWL_FLAGS = 0x7EF3A7
+HUD_REDRAW = 0x0016
 STORY_PROGRESS2 = 0x7EF3C6
 SAVED_WORLD = 0x7EF3CA
 OVERWORLD_MUSIC_CACHE = 0x7EC900
@@ -132,6 +136,8 @@ Ocarina_SongLearned_Long         = $3EFE40
 Ocarina_GrantSong_Long           = $3EFE50
 Ocarina_SongLearned_Bank6A       = $6AF000
 SkyWatchLog_GrantFromGarrisonOwl = $6AF010
+ShieldWorld_SyncBoth             = $3EFE60
+Tunic_SetWorn                    = $2BFF80
 
 org JumpTableLocal
   REP #$30
@@ -155,6 +161,9 @@ incsrc "Sprites/NPCs/eon_owl.asm"
 
 org $348000
 incsrc "Overworld/storm.asm"
+
+org $2B8000
+incsrc "Menu/menu_sword_slots.asm"
 }
 namespace off
 """
@@ -319,12 +328,23 @@ class Str01Harness:
             h.received_items.append((item_id, receipt_flag))
             if item_id == 0x00:
                 h.put(SWORD, max(1, h.get(SWORD)))
+                h.put(SHIELD, max(1, h.get(SHIELD)))
 
         def _song_learned(h: Str01Harness):
             h.cpu.c = h.song_learned
 
         def _nop(h: Str01Harness):
             pass
+
+        def _raw_stub(addr: int, name: str):
+            self.stubs[addr] = name
+            self.stub_handlers[name] = _nop
+
+        _raw_stub(0x00D2C8, "DecompressSwordGraphics_Long")
+        _raw_stub(0x00D308, "DecompressShieldGraphics_Long")
+        _raw_stub(0x1BED03, "Palettes_Load_Sword_Long")
+        self.add_stub("ShieldWorld_SyncBoth", _nop)
+        self.add_stub("Tunic_SetWorn", _nop)
 
         self.add_stub("Sprite_CheckActive", _check_active)
         self.add_stub("Sprite_Move", _nop)
@@ -445,7 +465,7 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         h.put(SPR_FLOOR + slot, 0x00)
         h.put(LINK_FLOOR, 0x00)
         h.set_spr_pos(slot, 0x0200, 0x0200)
-        # Just south of Girl Maku's push box (BoxB=+8, TalkPad=+6 -> dy=+10 talks without blocking)
+        # Just south of Girl Maku's push box (BoxB=+8, TalkPad=+12 -> dy=+10 talks without blocking)
         h.set_link_pos(0x01F8, 0x01FA)
         h.put(MODE, 0x09)
         h.put(SAVED_WORLD, 0x40)
@@ -567,6 +587,26 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertEqual(h.get16(OW_CACHE_MIRROR + 0x08), 0x0AB0)
         self.assertEqual(h.get16(OW_CACHE_MIRROR + 0x0A), 0x0530)
 
+    def test_girl_maku_front_approach_talk_band(self) -> None:
+        # Link walking straight up stops with feet at dy=+16 (root tiles block him).
+        # The talk band (BoxB+TalkPad = 20) must include that spot; dy=+20 stays far.
+        slot = 3
+        for feet_dy, dx, want in ((16, 0, [0x0233]), (19, 0, [0x0233]), (20, 0, []),
+                                  (16, -67, [0x0233]), (16, 68, [])):
+            with self.subTest(feet_dy=feet_dy, dx=dx):
+                h = self.make()
+                self.addCleanup(h.close)
+                self._setup_girl_maku(h, slot=slot)
+                h.put(SAVED_WORLD, 0x00)
+                h.put(SWORD, 0x01)
+                # $04 = $22+8-SprX, $06 = $20+16-SprY; sprite origin is (0x200, 0x200).
+                h.set_link_pos(0x0200 + dx - 8, 0x0200 + feet_dy - 16)
+                h.put(JOY_NEW_A, 0x80)
+                h.call_jsr("GirlMaku_Interact", bank=0x30, x=slot)
+                self.assertEqual(h.messages, want)
+                # Outside the push-out box (BoxB=8): no drag offsets applied.
+                self.assertEqual(h.get16(0x0B7E), 0x0000)
+
     def test_girl_maku_try_talk_and_return_home_gating(self) -> None:
         slot = 3
 
@@ -646,12 +686,26 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertEqual(h.get(SPR_ACTION + slot), 0x02)
         self.assertEqual(h.received_items, [])
 
-        # Contact -> Link_ReceiveItem(Y=0, $02E9=0), SprState cleared to 0, SprAction NOT set to 4.
+        # Contact -> Link_ReceiveItem(Y=0, $02E9=0), immediate Sword/Shield/slot sync,
+        # SprState cleared to 0, SprAction NOT set to 4.
         h.damage_to_player_hit = True
         h.put(ITEM_RECEIPT_FLAG, 0x5A)
+        h.put(HUD_REDRAW, 0x00)
         h.call_jsl("Sprite_Collectible_Long", x=slot, db=0x19)
         self.assertEqual(h.received_items, [(0x00, 0x00)])
         self.assertEqual(h.get(SWORD), 0x01)
+        self.assertEqual(h.get(SHIELD), 0x01)
+        self.assertEqual(h.get(SWORD_STORY_BLADE), 0x01)
+        self.assertEqual(h.get(SWORD_SLOT_FLAGS) & 0x80, 0x80)
+        self.assertEqual(h.get(HUD_REDRAW), 0x01)
+        sync_calls = [c[0] for c in h.calls]
+        for expected_fn in (
+            "DecompressSwordGraphics_Long",
+            "DecompressShieldGraphics_Long",
+            "Palettes_Load_Sword_Long",
+            "ShieldWorld_SyncBoth",
+        ):
+            self.assertIn(expected_fn, sync_calls)
         self.assertEqual(h.get(SPR_STATE + slot), 0x00)
         self.assertEqual(h.get(SPR_ACTION + slot), 0x02)
         self.assertNotEqual(h.get(SPR_ACTION + slot), 0x04)
@@ -689,8 +743,20 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         h.call_jsl("Sprite_EonOwl_Prep", x=slot, db=0x14)
         self.assertEqual(h.get(SPR_STATE + slot), 0x00)
 
-        # Legacy map $50 is NOT gated by the second-Abyss-appearance check.
-        h.put(AREA_INDEX, 0x50)
+        # Legacy map $50 (Owl $0A still placed there until the layout lane moves it
+        # to $5A) keeps the same gate: no sword + not talked spawns, otherwise despawns.
+        for sword, flags, want in ((0x00, 0x00, 0x09), (0x01, 0x00, 0x00),
+                                   (0x00, EON_OWL_SWORD_TALKED, 0x00)):
+            with self.subTest(area=0x50, sword=sword, flags=flags):
+                h.put(AREA_INDEX, 0x50)
+                h.put(SWORD, sword)
+                h.put(EON_OWL_FLAGS, flags)
+                h.put(SPR_STATE + slot, 0x09)
+                h.call_jsl("Sprite_EonOwl_Prep", x=slot, db=0x14)
+                self.assertEqual(h.get(SPR_STATE + slot), want)
+
+        # Unrelated map ($2A) is never gated by the sword/talked check.
+        h.put(AREA_INDEX, 0x2A)
         h.put(SWORD, 0x01)
         h.put(EON_OWL_FLAGS, EON_OWL_SWORD_TALKED)
         h.put(SPR_STATE + slot, 0x09)
@@ -713,15 +779,28 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertEqual(h.get(SPR_TIMERA + slot), 0xC0)
         self.assertEqual(h.get(SPR_ACTION + slot), 0x02)
 
-        # On legacy $50, EonOwl_IntroDialogue shows $00E6 without setting EonOwl_SwordTalked.
+        # On an unrelated map ($2A), EonOwl_IntroDialogue shows $00E6 without setting EonOwl_SwordTalked.
         h = self.make()
         self.addCleanup(h.close)
-        h.put(AREA_INDEX, 0x50)
+        h.put(AREA_INDEX, 0x2A)
         h.put(SPR_STATE + slot, 0x09)
         h.put(SPR_ACTION + slot, 0x01)
         h.call_jsl("Sprite_EonOwl_Long", x=slot, db=0x14)
         self.assertEqual(h.messages, [0x00E6])
         self.assertEqual(h.get(EON_OWL_FLAGS), 0x00)
+
+        # Talking on legacy $50 also sets EonOwl_SwordTalked (no respawn loop).
+        h = self.make()
+        self.addCleanup(h.close)
+        h.put(AREA_INDEX, 0x50)
+        h.put(SPR_STATE + slot, 0x09)
+        h.put(SPR_ACTION + slot, 0x00)
+        h.set_spr_pos(slot, 0x0200, 0x0200)
+        h.set_link_pos(0x0210, 0x0210)
+        h.call_jsl("Sprite_EonOwl_Long", x=slot, db=0x14)
+        h.call_jsl("Sprite_EonOwl_Long", x=slot, db=0x14)
+        self.assertEqual(h.messages, [0x00E6])
+        self.assertEqual(h.get(EON_OWL_FLAGS) & EON_OWL_SWORD_TALKED, EON_OWL_SWORD_TALKED)
 
     def test_storm_clear_keys_on_saved_world_compiled(self) -> None:
         h = self.make()
@@ -743,6 +822,42 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertTrue(h.cpu.c)
         self.assertEqual(h.get(STORY_PROGRESS2) & STORY2_PART0_STORM, 0x00)
         self.assertEqual(h.get(OVERWORLD_MUSIC_CACHE + 0x2A), 0x07)
+
+    def test_sword_tier_menu_names_and_empty_guard_compiled(self) -> None:
+        tile_to_char = {
+            0x2550: "A", 0x2551: "B", 0x2552: "C", 0x2553: "D", 0x2554: "E",
+            0x2555: "F", 0x2556: "G", 0x2557: "H", 0x2558: "I", 0x255A: "K",
+            0x255B: "L", 0x255C: "M", 0x255D: "N", 0x255E: "O", 0x2561: "R",
+            0x2562: "S", 0x2563: "T", 0x2564: "U", 0x2566: "W", 0x20F5: "_",
+        }
+        # 1. master's labels (Menu/menu_sword_slots.asm, unchanged by this lane):
+        #    1=FIGHTER_SWORD_, 2-3=MEADOW_BLADE__, 4=MASTER_SWORD__.
+        for sb, want in (
+            (1, "FIGHTER_SWORD_"),
+            (2, "MEADOW_BLADE__"),
+            (3, "MEADOW_BLADE__"),
+            (4, "MASTER_SWORD__"),
+        ):
+            with self.subTest(story_blade=sb):
+                h = self.make()
+                self.addCleanup(h.close)
+                h.put(SWORD_STORY_BLADE, sb)
+                h.put(SWORD_SLOT_FLAGS, 0x80)
+                h.call_jsl("SwordSlots_Name", x=0x30, db=0x2D)
+                got = "".join(tile_to_char[h.get16(0x7E1692 + i * 2)] for i in range(14))
+                self.assertEqual(got, want)
+
+        # 2. Unarmed (Sword=0) blocks both sword slots cleanly without corrupting stack/select.
+        for slot in (24, 25):
+            h = self.make()
+            self.addCleanup(h.close)
+            h.put(SWORD, 0x00)
+            h.put(SWORD_STORY_BLADE, 0x01)
+            h.put(SWORD_SLOT_FLAGS, 0x81)
+            h.call_jsl("SwordSlots_Variant", a=slot, db=0x2D)
+            self.assertEqual(h.cpu.a & 0xFF, 0x00)
+            h.call_jsl("SwordSlots_Select", a=slot, db=0x2D)
+            self.assertEqual(h.get(SWORD), 0x00)
 
     def test_abyss_return_vortex_6c_lifecycle_hooks_present(self) -> None:
         # Runtime 65816 LakeSnes coverage for $6C lives in Tests/test_special_ow_quality.py.

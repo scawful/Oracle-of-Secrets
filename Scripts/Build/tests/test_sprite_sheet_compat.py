@@ -165,25 +165,25 @@ class TestSpriteSheetCompat(unittest.TestCase):
         missing = [sid for sid in range(0xF3) if sid not in covered]
         self.assertEqual(missing, [])
 
-    def test_ow50_girlmaku_vs_eon_owl_caught(self):
+    def test_ow5a_girlmaku_vs_eon_owl_caught(self):
         # Case A: Static mismatch (SS 0x0B puts 0x84 in Slot 3 instead of 0xB5) + runtime collision
         b = SyntheticRomBuilder()
-        b.set_ow_meta(0x50, 1, 0x0B)
-        b.set_ow_sprites(0x50, 1, [(16, 22, 0x0A), (4, 16, 0x9E)])
+        b.set_ow_meta(0x5A, 1, 0x0B)
+        b.set_ow_sprites(0x5A, 1, [(16, 22, 0x0A), (4, 16, 0x9E)])
         rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
-        self.assertTrue(any(m["map_id"] == "0x50" and m["sprite_id"] == "0x0A" for m in rep["ow_sheet_mismatches"]))
+        self.assertTrue(any(m["map_id"] == "0x5A" and m["sprite_id"] == "0x0A" for m in rep["ow_sheet_mismatches"]))
         self.assertTrue(any(
-            c["map_id"] == "0x50" and c["victim_sprite_id"] == "0x0A" and c["colliding_slot"] == 3
+            c["map_id"] == "0x5A" and c["victim_sprite_id"] == "0x0A" and c["colliding_slot"] == 3
             for c in rep["ow_runtime_vram_collisions"]
         ))
 
         # Case B: Even with static SS 0x0C (Slot 3 = 0xB5), GirlMaku Slot 3 writes ($5C00/$5CC0/$5D00/$5DC0) collide
         b2 = SyntheticRomBuilder()
-        b2.set_ow_meta(0x50, 1, 0x0C)
-        b2.set_ow_sprites(0x50, 1, [(16, 22, 0x0A), (4, 16, 0x9E)])
+        b2.set_ow_meta(0x5A, 1, 0x0C)
+        b2.set_ow_sprites(0x5A, 1, [(16, 22, 0x0A), (4, 16, 0x9E)])
         rep2 = cssc.scan_rom_sprite_compat(bytes(b2.rom), root=ROOT)
-        self.assertEqual([m for m in rep2["ow_sheet_mismatches"] if m["map_id"] == "0x50"], [])
-        cols = [c for c in rep2["ow_runtime_vram_collisions"] if c["map_id"] == "0x50"]
+        self.assertEqual([m for m in rep2["ow_sheet_mismatches"] if m["map_id"] == "0x5A"], [])
+        cols = [c for c in rep2["ow_runtime_vram_collisions"] if c["map_id"] == "0x5A"]
         self.assertEqual(len(cols), 1)
         self.assertEqual(cols[0]["victim_sprite_id"], "0x0A")
         self.assertEqual(cols[0]["colliding_slot"], 3)
@@ -238,24 +238,23 @@ class TestSpriteSheetCompat(unittest.TestCase):
 
     def test_ow58_pikit_likelike_vs_ss07_and_ss13(self):
         # Note: DW maps $40-$7F share a single OW_SPR_GFX slot across phases 1 and 2.
-        # Bad b68 config: SS 0x07 (Slot 3 = 0x84) + 0xAA Pikit -> caught!
+        # Bad b68 config: SS 0x07 (Slot 3 = 0x84) + 0xAA Pikit + 0x52 SwordShield -> both caught!
         b_bad = SyntheticRomBuilder()
         b_bad.set_ow_meta(0x58, 1, 0x07)
-        b_bad.set_ow_sprites(0x58, 1, [(10, 10, 0xAA)])
+        b_bad.set_ow_sprites(0x58, 1, [(10, 10, 0xAA), (12, 12, 0x52)])
         rep_bad = cssc.scan_rom_sprite_compat(bytes(b_bad.rom), root=ROOT)
-        self.assertIn(
-            ("0x58", 1, "0xAA"),
-            {(m["map_id"], m["phase"], m["sprite_id"]) for m in rep_bad["ow_sheet_mismatches"]},
-        )
+        bad_keys = {(m["map_id"], m["phase"], m["sprite_id"]) for m in rep_bad["ow_sheet_mismatches"]}
+        self.assertIn(("0x58", 1, "0xAA"), bad_keys)
+        self.assertIn(("0x58", 1, "0x52"), bad_keys)
 
-        # Good Pikit config: SS 0x13 (Slot 3 = 0x8E), bad SwordShield 0x52 -> 0xAA passes, 0x52 caught!
+        # Good config: SS 0x13 (Slot 3 = 0x8E) satisfies both 0xAA Pikit and 0x52 SwordShield ($EC/$EF/$FC/$FF).
         b_good = SyntheticRomBuilder()
         b_good.set_ow_meta(0x58, 2, 0x13)
         b_good.set_ow_sprites(0x58, 2, [(10, 10, 0xAA), (12, 12, 0x52)])
         rep_good = cssc.scan_rom_sprite_compat(bytes(b_good.rom), root=ROOT)
         mm_keys = {(m["map_id"], m["phase"], m["sprite_id"]) for m in rep_good["ow_sheet_mismatches"]}
         self.assertNotIn(("0x58", 2, "0xAA"), mm_keys)
-        self.assertIn(("0x58", 2, "0x52"), mm_keys)
+        self.assertNotIn(("0x58", 2, "0x52"), mm_keys)
 
     def test_eon_owl_arrival_sheet_and_slot0_collision(self):
         # Valid OW $40 with SS 0x18 (ArrivalSheet maps Slot 0 -> 0xB5 for 0x0A, 0x62->0xAA, 0x59/0x5A->0xA9, 0xB8->0xCA)
