@@ -156,12 +156,15 @@ class OOSR16BitStairsTests(unittest.TestCase):
         for rid in (0x12E, 0x135, 0x13C, 0x13F):
             struct.pack_into("<H", staged, hdr_tbl_pc + rid * 2, 0xB680)
 
-        # Also write slot 3 (4th entry, after 3 defaults) in OOSR_StairOverrides:
+        # Also write 2 custom overrides after all existing entries in OOSR_StairOverrides:
         #   (0x0045, slot=4 [Straight UP]) -> 0x013F
         #   (0x013F, slot=3 [Straight DOWN]) -> 0x0045
         tbl_pc = snes_to_pc(self.labels["Oracle_OOSR_StairOverrides"])
-        struct.pack_into("<HBH", staged, tbl_pc + 3 * 5, 0x0045, 4, 0x013F)
-        struct.pack_into("<HBH", staged, tbl_pc + 4 * 5, 0x013F, 3, 0x0045)
+        slot = 0
+        while struct.unpack_from("<H", staged, tbl_pc + slot * 5)[0] != 0xFFFF:
+            slot += 1
+        struct.pack_into("<HBH", staged, tbl_pc + slot * 5, 0x0045, 4, 0x013F)
+        struct.pack_into("<HBH", staged, tbl_pc + (slot + 1) * 5, 0x013F, 3, 0x0045)
 
         c = self._cpu(bytes(staged))
         try:
@@ -201,6 +204,67 @@ class OOSR16BitStairsTests(unittest.TestCase):
             c.run_until(0x02B711, {0x02B717}, x=0x0A, y=0x22, db=0x02, m8=True, x8=True)
             self.assertEqual(c.get16(0x7E00A0), 0x0045)
             self.assertEqual((c.cpu.a & 0xFF, c.cpu.x & 0xFF, c.cpu.y & 0xFF, c.cpu.sp), (0x45, 0x0A, 0x22, 0x01FF))
+
+            # 4. Glacia D5 staged spiral overrides ($00CC stair1 -> $012F, $00BB stair0 -> $012F)
+            struct.pack_into("<H", staged, hdr_tbl_pc + 0x12F * 2, 0xB744)
+        finally:
+            c.close()
+
+        c2 = self._cpu(bytes(staged))
+        try:
+            for src, x_idx, want_dst in ((0x00CC, 1, 0x012F), (0x00BB, 0, 0x012F)):
+                c2.clear_ram()
+                c2.word(0x7E00A0, src)
+                c2.put(0x7EC001 + x_idx, 0x77)
+                c2.run_until(0x01C3D0, {0x01C3D6}, x=x_idx, y=0x55, db=0x01, m8=True, x8=True)
+                self.assertEqual(c2.get16(0x7E00A0), want_dst, f"Glacia src=${src:03X} x={x_idx}")
+        finally:
+            c2.close()
+
+    def test_04_lakesnes_expanded_rooms_load_sprite_y_base(self) -> None:
+        """lakesnes-indicative pending Mesen confirmation: verify $09:C29F Y-base for vanilla, stairs, and Ent/$2x."""
+        c = self._cpu()
+        try:
+            cases = [
+                # Vanilla < $0128: ignores $7E:0021 bit 5, exact (rid >> 3) & $FE
+                (0x0015, 0x03, 0x02),
+                (0x00CC, 0x19, 0x18),
+                (0x0102, 0x20, 0x20),
+                (0x0115, 0x23, 0x22),
+                (0x0127, 0x25, 0x24),
+                # Expanded $0128..$014F entered via < $0100 spiral/special stairs ($21 = $04..$09 -> bit 5 == 0)
+                (0x0128, 0x05, 0x04),
+                (0x012E, 0x05, 0x04),
+                (0x012F, 0x04, 0x04),
+                (0x012F, 0x05, 0x04),
+                (0x0135, 0x07, 0x06),
+                (0x013B, 0x06, 0x06),
+                (0x013C, 0x07, 0x06),
+                (0x0145, 0x09, 0x08),
+                (0x014F, 0x09, 0x08),
+                # Expanded $0128..$014F entered via Entrance / $2x scroll ($21 = $25..$29 -> bit 5 == $20)
+                (0x0128, 0x25, 0x24),
+                (0x0130, 0x27, 0x26),
+                (0x0134, 0x27, 0x26),
+                (0x0140, 0x29, 0x28),
+                (0x014F, 0x29, 0x28),
+                # >= $0150 sentinel: falls back to vanilla
+                (0x0150, 0x0B, 0x2A),
+            ]
+            for room_id, vscroll_hi, want_0fb1 in cases:
+                c.clear_ram()
+                c.word(0x7E048E, room_id)
+                c.put(0x7E0021, vscroll_hi)
+                c.run_until(0x09C29F, {0x09C2A9}, a=room_id, x=0x1337, y=0x2468, db=0x09, m8=False, x8=False)
+                self.assertEqual(
+                    c.get(0x7E0FB1), want_0fb1,
+                    f"rm=${room_id:03X} $21=${vscroll_hi:02X}",
+                )
+                self.assertEqual(
+                    (bool(c.cpu.mf), bool(c.cpu.xf), c.cpu.x & 0xFF, c.cpu.y & 0xFF, c.cpu.db, c.cpu.sp),
+                    (True, True, 0x37, 0x68, 0x09, 0x01FF),
+                    f"ABI mismatch for rm=${room_id:03X}",
+                )
         finally:
             c.close()
 

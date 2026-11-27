@@ -8,9 +8,7 @@
  "sync_style": "0x89",
  "rooms": [
   "09E",
-  "09F",
-  "0AE",
-  "0AF"
+  "09F"
  ],
  "expanded_palette": {
   "copy_of": "0x08",
@@ -97,5 +95,5 @@
    }
   ]
  },
- "note": "B2 Deep Ice House Red Ice kit ($9E,$9F,$AE,$AF): shares private row $18 & GlaciaCave Slot0/2/5/Anim5D sheets from glacia_cave_art17 while routing sync_style $89 through WallSel_LoadExpandedPal for unified crimson-ruby BG1/BG2 rock, deep garnet lower floor (fl1=1), pale ivory-rose marble doors, and sparkling crimson-rose $5D ice."
+ "note": "B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17)."
 }

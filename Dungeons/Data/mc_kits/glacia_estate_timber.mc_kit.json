@@ -13,7 +13,8 @@
     "0BD",
     "0CB",
     "0CC",
-    "0DB"
+    "0DB",
+    "0DC"
   ],
   "isolated_sibling_kits": [
     "glacia_cave_art17"
@@ -60,16 +61,16 @@
       ]
     },
     {
-      "role": "Row 3 HIGH - Shaded Obsidian Slate Floor (monotonic R<=G<B)",
+      "role": "Row 3 HIGH - Cool Frosted Silver-Slate Floor (monotonic, high contrast vs Pal 5 HI walls)",
       "first": 23,
       "words": [
-        "$1042",
-        "$2084",
-        "$28E6",
-        "$3928",
-        "$49AB",
-        "$51ED",
-        "$6EF2"
+        "$20C5",
+        "$3569",
+        "$4E0E",
+        "$5A71",
+        "$66D4",
+        "$6F15",
+        "$7778"
       ]
     },
     {
@@ -125,7 +126,7 @@
       ]
     },
     {
-      "role": "Row 7 HIGH - Crimson Damask Carpet ($0C6) & Nocturnal Ceiling ($0E1)",
+      "role": "Row 7 HIGH - Crimson Damask Carpet ($0C6) & Frosted Light-Blue Ceiling ($3C15)",
       "first": 83,
       "words": [
         "$0C26",
@@ -133,8 +134,8 @@
         "$146F",
         "$20B4",
         "$2E9A",
-        "$24C4",
-        "$3507"
+        "$7756",
+        "$7FBA"
       ]
     }
   ],

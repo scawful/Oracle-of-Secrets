@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "name": "glacia_d5_fire_rod_proto",
+  "description": "Data manifest for Glacia Estate (D5) Fire-Rod-driven prototype using dynamic z3ed dungeon-stream-plan allocations.",
+  "reference_baseline_sha256": "9a6e9c5ae0a50ff9bfa3203f41bb595fa90b7210135c1c61e6489433faa0b3c1",
+  "preserved_codex_fixtures": {
+    "0x0CB": {"doors": [{"dir": "East", "pos": 6, "type": "0x2E"}]},
+    "0x0CC": {"doors": [{"dir": "West", "pos": 0, "type": "0x2E"}], "notes": "Preserve (26,10)/(26,18) diagonal corner"}
+  },
+  "allocation_strategy": {
+    "0x012F_header": "dynamic Bank $22 free-scan past highest active room header ($22:8000 / $22:FE00)",
+    "0x012F_sprites": "dynamic z3ed dungeon-stream-plan --kind=sprites (Bank $09, disjoint from OOSR tables/streams)",
+    "0x012F_pots": "dynamic z3ed dungeon-stream-plan --kind=pot_items (Bank $5C, disjoint from OOSR streams)",
+    "cow_objects": "dynamic in-place overwrite when <= orig_len else z3ed dungeon-stream-plan --kind=objects (Bank $29 / FastROM $A9)"
+  },
+  "kTorchData": {
+    "base_snes": "0x04F36A",
+    "len_snes": "0x0188C1",
+    "expected_len": 82,
+    "append_rooms": [
+      {"room": "0x0CC", "torches": [{"x": 51, "y": 46, "lit": false}]},
+      {"room": "0x12F", "torches": [{"x": 14, "y": 8, "lit": false}]}
+    ]
+  },
+  "rooms_note": "Exact object, door, sprite, pot, and header transforms executed by Scripts/Proposals/stage_d5_fire_rod_proto.py."
+}

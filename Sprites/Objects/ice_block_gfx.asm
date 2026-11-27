@@ -285,3 +285,113 @@ IceBlock_CheckSiblingCollision_Long:
   PLB
   RTL
 }
+
+; Cross-floor drop (D5 B1 $00CE -> B2 $00AF) using persistent RMFLG0CE bit $1000.
+; Keeps room $00CE active unconditionally across feature profiles so dropping
+; the NE B1 ice block into a $20 pit removes it from B1 and reveals the
+; subtype-1 sibling in B2 $00AF.
+IceBlock_CrossFloorPrep_Long:
+{
+  PHB
+  LDA.b #$00 : PHA : PLB
+  STZ.w SprMiscB, X
+  STZ.w SprTimerC, X
+  LDA.b $A1 : BNE .done
+  LDA.b $A0
+  CMP.b #$CE : BEQ .room_ce
+  CMP.b #$AF : BNE .done
+    ; In $00AF, subtype 1 is the block dropped from $00CE above.
+    LDA.w SprSubtype, X : CMP.b #$01 : BNE .done
+    LDA.l RMFLG0CE+1 : AND.b #$10 : BNE .done
+      STZ.w SprState, X
+      BRA .done
+  .room_ce
+    LDA.l RMFLG0CE+1 : AND.b #$10 : BEQ .ce_active
+      STZ.w SprState, X
+      BRA .done
+  .ce_active
+    LDA.w SprDefl, X : ORA.b #$04 : STA.w SprDefl, X
+  .done
+  PLB
+  RTL
+}
+
+; In room $00CE, temporarily allow pit collision passthrough ($08) so a sliding
+; ice block moves over $20 pit edges until its center enters the pit.
+IceBlock_CE_ChuteCollision_Long:
+{
+  PHB
+  LDA.b #$00 : PHA : PLB
+  LDA.b $A1 : BNE .normal
+  LDA.b $A0 : CMP.b #$CE : BNE .normal
+    LDA.w SprDefl, X : PHA
+    ORA.b #$08 : STA.w SprDefl, X
+    PHX
+    JSL Sprite_CheckTileCollision
+    PLX
+    PLA : STA.w SprDefl, X
+    PLB
+    RTL
+  .normal
+  PHX
+  JSL Sprite_CheckTileCollision
+  PLX
+  PLB
+  RTL
+}
+
+; Handles falling into $20 pit tiles in $00CE. Returns C=1 while falling or on drop.
+IceBlock_CE_PitDrop_Long:
+{
+  PHB
+  LDA.b #$00 : PHA : PLB
+  LDA.b $A1 : BNE .not_ce
+  LDA.b $A0 : CMP.b #$CE : BNE .not_ce
+  LDA.w SprState, X : BEQ .not_ce
+  LDA.w SprMiscB, X : BNE .falling
+    LDA.w SprY, X : CLC : ADC.b #$08 : STA.b $00
+    LDA.w SprYH, X : ADC.b #$00 : STA.b $01
+    LDA.w SprX, X : CLC : ADC.b #$08 : STA.b $02
+    LDA.w SprXH, X : ADC.b #$00 : STA.b $03
+    PHX
+    LDA.w SprFloor, X
+    JSL Sprite_GetTileAttr
+    PLX
+    LDA.w $0FA5 : CMP.b #$20 : BEQ .start_fall
+  .not_ce
+    CLC
+    PLB
+    RTL
+  .start_fall
+    LDA.b #$01 : STA.w SprMiscB, X
+    LDA.b #$10 : STA.w SprTimerC, X
+    STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
+    STZ.w SprXRound, X : STZ.w SprYRound, X
+    STZ.w SprMiscA, X
+    LDA.w SprTimerA, X : BEQ .no_link_unlock
+      STZ.w SprTimerA, X
+      JSL IceBlock_AnyOtherPushed_Long : BCS .no_link_unlock
+        STZ.b $48
+        STZ.b LinkSpeedTbl
+  .no_link_unlock
+    PHX
+    LDA.b #$20 : JSL SpriteSFX_QueueSFX2WithPan
+    PLX
+    SEC
+    PLB
+    RTL
+  .falling
+    LDA.w SprTimerC, X : BNE .waiting
+      LDA.w $0401 : ORA.b #$10 : STA.w $0401
+      LDA.l RMFLG0CE+1 : ORA.b #$10 : STA.l RMFLG0CE+1
+      PHX
+      JSL Sprite_SpawnPoofGarnish
+      LDA.b #$1B : JSL SpriteSFX_QueueSFX3WithPan
+      PLX
+      STZ.w SprState, X
+      STZ.w SprMiscB, X
+  .waiting
+    SEC
+    PLB
+    RTL
+}
