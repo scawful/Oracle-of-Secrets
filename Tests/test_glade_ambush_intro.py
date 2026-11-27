@@ -639,6 +639,9 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(len(spawned_slots), 4, "Must spawn 4 flanking Stalfos")
             for idx in spawned_slots:
                 self.assertEqual(fx.ram[0x0E40 + idx], 0x05)
+                self.assertEqual(fx.ram[0x0D10 + idx], 0x78, "Stalfos must spawn single-file at X=$78")
+                self.assertTrue(fx.ram[0x0CAA + idx] & 0x80, "Stalfos SprDefl offscreen persist must be set")
+                self.assertTrue(fx.ram[0x0F60 + idx] & 0x20, "Stalfos !Persist bit 5 must be set")
 
             fx.ram[0x0DF0 + kslot] = 0
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
@@ -646,17 +649,35 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x0D80 + kslot], 4, "Enters Kydrog_MarchNorth")
 
             # March north cycles frames 1..3 (boss 9..11) until Y <= $0174 (south of
-            # Link/Farore at $0150), then holds north-facing frame 1 (boss 9)
+            # Link/Farore at $0150), then holds north-facing frame 1 (boss 9).
+            # Drive the 4 Stalfos alongside Kydrog and confirm they stay X=$78 in the trees.
+            stal_main = self._a_labels["Call_KydrogStal_Main"]
+
+            def _step_stalfos() -> None:
+                for idx in spawned_slots:
+                    fx.call_jsl(stal_main, x=idx, db=0x3B)
+                    sy = fx.ram[0x0D00 + idx] | (fx.ram[0x0D20 + idx] << 8)
+                    if sy >= 0x01A8:
+                        self.assertEqual(
+                            fx.ram[0x0D10 + idx],
+                            0x78,
+                            f"Stalfos {idx} wandered off X=$78 inside trees at Y=${sy:04X}",
+                        )
+
             seen_frames = set()
+            end_tick = 0
             for tick in range(160):
+                end_tick = tick
                 fx.ram[0x1A] = tick
                 fx.call_jsl(main_fn, x=kslot, db=0x3B)
+                _step_stalfos()
                 if fx.ram[0x0D80 + kslot] == 4:
                     seen_frames.add(fx.ram[0x0D90 + kslot])
                 else:
                     break
             self.assertEqual(seen_frames, {1, 2, 3}, "March north must cycle WalkNorth frames 9/10/11")
             self.assertEqual(fx.ram[0x0D80 + kslot], 5, "Must enter ConfrontAndTalk on arrival")
+            self.assertEqual(fx.ram[0x0DF0 + kslot], 60, "Must allow 60f settle before msg $21")
             self.assertEqual(fx.ram[0x0D90 + kslot], 1, "Must stop facing north at Link (boss frame 9)")
             self.assertEqual(fx.ram[0x0D00 + kslot], 0x74)
             self.assertEqual(fx.ram[0x0D20 + kslot], 0x01, "Must stop south of Link at Y=$0174")
@@ -678,9 +699,11 @@ class GladeAmbushIntroTests(unittest.TestCase):
                 self.assertEqual(fx.ram[0x0800 + 2], expected_first_tile)
                 self.assertEqual(fx.ram[0x0800 + (expected_count - 1) * 4 + 3] & 0x0F, 0x09)
                 self.assertEqual(fx.ram[0x0800 + expected_count * 4 + 2], 0xFF)
+            fx.ram[0x0D90 + kslot] = 1
 
             # Verify KydrogStal_Draw OAM output uses Slot 3 (+$80 shifted $C0..$E4)
             stal_draw = self._a_labels["Call_KydrogStal_Draw"]
+            saved_frame0 = fx.ram[0x0D90 + 4]
             fx.ram[0x0D90 + 4] = 2  # front pose
             fx.write_w(0x90, 0x0840)
             fx.write_w(0x92, 0x0A30)
@@ -688,10 +711,32 @@ class GladeAmbushIntroTests(unittest.TestCase):
             stal_tiles = {fx.ram[0x0840 + i * 4 + 2] for i in range(5)}
             self.assertIn(0xC0, stal_tiles)
             self.assertIn(0xC6, stal_tiles)
+            fx.ram[0x0D90 + 4] = saved_frame0
+
+            # Drive the 60f settle window; all 4 Stalfos must clear the trees and reach their posts
+            for s_tick in range(1, 61):
+                fx.ram[0x1A] = (end_tick + s_tick) & 0xFF
+                if fx.ram[0x0DF0 + kslot] > 0:
+                    fx.ram[0x0DF0 + kslot] -= 1
+                _step_stalfos()
+                if fx.ram[0x0DF0 + kslot] > 0:
+                    fx.call_jsl(main_fn, x=kslot, db=0x3B)
+
+            expected_posts = [
+                (76, 0x0174, 4),
+                (164, 0x0174, 3),
+                (92, 0x0194, 5),
+                (148, 0x0194, 5),
+            ]
+            for idx, (gx, gy, gpose) in zip(spawned_slots, expected_posts):
+                actual_x = fx.ram[0x0D10 + idx]
+                actual_y = fx.ram[0x0D00 + idx] | (fx.ram[0x0D20 + idx] << 8)
+                self.assertEqual((actual_x, actual_y), (gx, gy), f"Stalfos {idx} missed post")
+                self.assertEqual(fx.ram[0x0D90 + idx], gpose, f"Stalfos {idx} wrong guard pose")
 
             # Confront -> msg $21 -> Encircle -> Mosaic -> WarpPlayerAway -> Abyss $40
             self.assertEqual(fx.get(0x7EF303), 0x01, "March keeps InCutScene set")
-            fx.ram[0x0DF0 + kslot] = 0
+            self.assertEqual(fx.ram[0x0DF0 + kslot], 0)
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.ram[0x1FF2], 1, "Message $21 must fire")
             self.assertEqual(fx.get(0x7EF303), 0x00, "InCutScene must be clear so the text box can close")

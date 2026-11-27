@@ -250,7 +250,7 @@ Sprite_Kydrog_Main:
     ; Stop SOUTH of Link & Farore (Y=$0150), still facing NORTH toward them
     ; (WalkBackward frame 9 on 0x43), blocking the southern path.
     LDA.b #$01 : STA.w SprFrame, X
-    LDA.b #20 : STA.w SprTimerA, X
+    LDA.b #60 : STA.w SprTimerA, X
     %GotoAction(5)
     RTS
 
@@ -852,6 +852,8 @@ KydrogAmbush_SpawnStalfos:
   JSL Sprite_SpawnDynamically : BMI .no_slot
     LDA.b #$01 : STA.w SprSubtype, Y
     LDA.b #$05 : STA.w $0E40, Y ; 6 OAM slots per Stalfos
+    LDA.w SprDefl, Y : ORA.b #$80 : STA.w SprDefl, Y
+    LDA.w $0F60, Y : ORA.b #$20 : STA.w $0F60, Y ; !Persist bit 5 so offscreen south Stalfos stay active
     TXA : STA.w SprMiscB, Y ; parent Kydrog slot
     LDA.b #$05 : STA.w SprFrame, Y ; start marching north
     LDA.b $EE : STA.w SprFloor, Y
@@ -870,12 +872,12 @@ KydrogAmbush_SpawnStalfos:
   .no_slot
   RTS
 
-  ; 0=NW flank, 1=NE flank, 2=SW close, 3=SE close (all goals Y in $01xx)
-  .start_x    db 108, 148, 100, 156
-  .start_y_lo db $EC, $EC, $04, $04 ; $01EC=492, $0204=516
-  .start_y_hi db $01, $01, $02, $02
-  .goal_x     db  76, 180,  92, 164
-  .goal_y     db $44, $44, $78, $78 ; $0144=324, $0178=376
+  ; 0=NW flank, 1=NE flank, 2=SW close, 3=SE close (single file X=$78 through south tree gap)
+  .start_x    db $78, $78, $78, $78
+  .start_y_lo db $F4, $08, $1C, $30 ; $01F4=500, $0208=520, $021C=540, $0230=560
+  .start_y_hi db $01, $02, $02, $02
+  .goal_x     db  76, 164,  92, 148
+  .goal_y     db $74, $74, $94, $94 ; $0174=372 (flanks), $0194=404 (rear pair, clear of south trees)
   .pose       db   4,   3,   5,   5 ; final inward poses: east, west, north, north
 }
 
@@ -1012,16 +1014,24 @@ KydrogPatrol_Main:
 ; (goal_x in SprMiscD, goal_y_lo in SprMiscE with YH=$01), then hold pose SprMiscC.
 KydrogStal_Main:
 {
-  ; Step Y north toward $0100 | SprMiscE
+  ; Step Y north at 1.5 px/f (-2 even $1A, -1 odd $1A) toward $0100 | SprMiscE
   LDA.w SprYH, X : XBA : LDA.w SprY, X
   REP #$20
   STA.b $00
   LDA.w SprMiscE, X : AND.w #$00FF : ORA.w #$0100
+  STA.b $02
   CMP.b $00 : BCS .y_arrived
-    LDA.b $00 : DEC A
+    LDA.b $1A : LSR : LDA.b $00 ; LDA preserves Carry from LSR
+    BCS +
+      DEC A
+    +
+    DEC A
+    CMP.b $02 : BCS +
+      LDA.b $02 ; clamp cleanly at goal_y
+    +
     SEP #$20
     STA.w SprY, X : XBA : STA.w SprYH, X
-    ; Also nudge X horizontally once inside clearing (Y < $01A8)
+    ; Stay strictly single-file (X=$78) until completely past southern trees (Y < $01A8)
     LDA.w SprYH, X : CMP.b #$01 : BNE .march_pose
     LDA.w SprY, X : CMP.b #$A8 : BCS .march_pose
       LDA.w SprX, X : CMP.w SprMiscD, X : BEQ .march_pose
