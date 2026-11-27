@@ -36,6 +36,9 @@
 
 Sprite_LeverSwitch_Long:
 {
+  JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
+    JML $1E8B11
+  .not_d8_pipe
   PHB : PHK : PLB
   JSR Sprite_LeverSwitch_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -48,7 +51,11 @@ Sprite_LeverSwitch_Long:
 ; =========================================================
 
 Sprite_LeverSwitch_Prep:
+  JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
+    JML SkyElev_D8Pipe_PrepLong
+  .not_d8_pipe
   JML D9Actor_PrepDispatch
+
 Sprite_LeverSwitch_Prep_Ordinary:
 {
   PHB : PHK : PLB

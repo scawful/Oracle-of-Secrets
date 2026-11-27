@@ -1048,7 +1048,7 @@ SkyElev_InitRoom0096_Near:
     DEX #2
     BPL .clr_map_a
 
-  ; Stamp 14x8 BG2 Solar Mother Manta (tiles $0140..$0177, priority 1, BG pal 5 -> $3400 / $7400 H-flip)
+  ; Stamp 14x8 BG2 Solar Mother Manta (tiles $0140..$0177, priority 0 behind Link OAM, BG pal 5 -> $1400 / $5400 H-flip)
   LDA.w #$0140 : STA.b $00              ; row base tile index
   LDA.w #$0E32 : STA.b $02              ; row 28, col 25 offset in $7E2000
   LDA.w #$0000 : STA.b $04              ; row 0..7
@@ -1058,9 +1058,9 @@ SkyElev_InitRoom0096_Near:
       TYA : ASL A : CLC : ADC.b $02 : STA.b $06
       LDA.b $02 : CLC : ADC.w #26 : SEC : SBC.b $06 : CLC : ADC.b $02 : STA.b $08
       TYA : CLC : ADC.b $00
-      LDX.b $06 : ORA.w #$3400 : STA.w $2000, X
+      LDX.b $06 : ORA.w #$1400 : STA.w $2000, X
       AND.w #$03FF
-      LDX.b $08 : ORA.w #$7400 : STA.w $2000, X
+      LDX.b $08 : ORA.w #$5400 : STA.w $2000, X
       INY : CPY.w #$0007 : BCC .manta_col
     LDA.b $00 : CLC : ADC.w #$0007 : STA.b $00
     LDA.b $02 : CLC : ADC.w #$0080 : STA.b $02
@@ -1178,6 +1178,68 @@ SkyElev_TickD8A0Bridge_Near:
 .col_row_off
   dw $050C, $054C, $058C, $05CC, $060C, $064C, $068C, $06CC
   dw $070C, $074C, $078C, $07CC, $080C, $084C
+}
+
+; Shared D8 Sky-Pipe room gate + vanilla pipe property initializer for sprites $AE/$AF/$B0/$B1.
+; Lives in Bank $65 to avoid Bank $30-$32 duplication and keep $30 under $30F800.
+SkyElev_D8Pipe_IsActiveRoomLong:
+{
+  JSR SkyElev_D8Pipe_IsActiveRoomNear
+  RTL
+}
+
+SkyElev_D8Pipe_IsActiveRoomNear:
+{
+  LDA.b $1B : BEQ .no
+  LDA.b $A1 : BNE .no
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .no
+  LDA.b $A0
+  CMP.b #$91 : BEQ .yes
+  CMP.b #$94 : BEQ .yes
+  CMP.b #$95 : BEQ .yes
+  CMP.b #$A0 : BEQ .yes
+  CMP.b #$A6 : BEQ .yes
+  CMP.b #$A7 : BEQ .yes
+  CMP.b #$B0 : BEQ .yes
+  .no
+  CLC
+  RTS
+  .yes
+  SEC
+  RTS
+}
+
+SkyElev_D8SeaUrchin_Long:
+{
+  JSR SkyElev_D8Pipe_IsActiveRoomNear : BCC .ordinary
+    JML $1E8B11
+  .ordinary
+  JML Sprite_SeaUrchin_Long
+}
+
+SkyElev_D8SeaUrchin_Prep:
+{
+  JSR SkyElev_D8Pipe_IsActiveRoomNear : BCC .ordinary
+    JML SkyElev_D8Pipe_PrepLong
+  .ordinary
+  JML Sprite_SeaUrchin_Prep
+}
+
+SkyElev_D8Pipe_PrepLong:
+{
+  PHB
+  LDA.b #$7E : PHA : PLB
+  LDA.b #$80 : STA.w SprNbrOAM, X
+               STA.w SprDefl, X
+  LDA.b #$C3 : STA.w SprGfxProps, X
+  LDA.b #$03 : STA.w $0F50, X
+  LDA.b #$1B : STA.w SprHitbox, X
+  STZ.w SprHealth, X
+  STZ.w SprBump, X
+  STZ.w $0B6B, X
+  STZ.w $0BE0, X
+  PLB
+  RTL
 }
 
 SkyElev_Bank65End:

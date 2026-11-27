@@ -111,19 +111,19 @@ MirrorLight_Bank70Start:
 ; Offset +23..+24: dw gate_mask (16-bit flag/door mask)
 ; Offset +25..+31: 7 reserved pad bytes (0)
 MirrorLight_RoomTable:
-  ; Entry 0: D8 $0090 1F Entrance Foyer (SE quadrant, quad_top=32 -> spans tx=31->32..48)
-  dw $0090 : db $01, $01, $00, $00, 45, 46, 0, 0
+  ; Entry 0: D8 $0090 1F Entrance Foyer (Open Sky Case 3 OAM Sun-Crystal; receptor above SE right sky vista)
+  dw $0090 : db $03, $01, $03, $00, 45, 46, 0, 0
+  dw $01B0, $0158, $0164, $018C : db ($016C>>1), ($0194>>1), $00 : dw $0000, $0000
+  db $00, $00, $00, $00, $00, $00, $00
+
+  ; Entry 1: D8 $0091 1F East Sky Gallery (Open Sky Case 3 OAM Sun-Crystal; SE plaza & E8 Shutter)
+  dw $0091 : db $03, $02, $03, $00, 45, 46, 0, 0
   dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1), $00 : dw $0000, $0000
   db $00, $00, $00, $00, $00, $00, $00
 
-  ; Entry 1: D8 $0091 1F Shutter Hall (SE quadrant, quad_top=32, East 0x18 Shutter at tx=58,ty=47)
-  dw $0091 : db $01, $02, $00, $00, 45, 46, 0, 0
-  dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1), $00 : dw $0000, $0000
-  db $00, $00, $00, $00, $00, $00, $00
-
-  ; Entry 2: D8 $0092 1F Mirror Shield Big Chest Chamber (NE quadrant, quad_top=0)
-  dw $0092 : db $01, $04, $00, $00, 46, 22, 0, 0
-  dw $0138, $00B8, $016C, $0194 : db ($00AC>>1), ($00D4>>1), $00 : dw $0000, $0000
+  ; Entry 2: D8 $0092 1F Mirror Shield Big Chest Sanctuary (Open Sky Case 3 OAM Sun-Crystal)
+  dw $0092 : db $03, $04, $03, $00, 46, 22, 0, 0
+  dw $0138, $00A8, $016C, $0194 : db ($00AC>>1), ($00D4>>1), $00 : dw $0000, $0000
   db $00, $00, $00, $00, $00, $00, $00
 
   ; Entry 3: D8 $0093 B1 Fractured Spire — First Open-Sky Room (Case 3 OAM Sun-Crystal)

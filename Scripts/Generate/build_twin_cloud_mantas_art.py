@@ -451,10 +451,10 @@ PUFF_A_16 = [
     "................",
 ]
 
-# Cell 33: Cloud Armor Puff B — scalloped billowing cloud puff variant
+# Cell 33: Cloud Armor Puff B — continuous rounded cumulus puff variant
 PUFF_B_16 = [
-    "....2222..222...",
-    "..22CC1122CC12..",
+    "....22222222....",
+    "..22CC11111C22..",
     ".2CC1111CC111C2.",
     ".2C1111CCCC11CD2",
     "2CC111CCCCCCCBD2",

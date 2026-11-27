@@ -442,8 +442,8 @@
     {
       "global_sheet": "0xF1",
       "source": "sky_tower/spire_slot5_surrounds_F1.txt",
-      "decoded_sha256": "467b0668638c495c927e11d2be92a3439288156f5eecdb1706a7c17b4af98c84",
-      "why": "Aether Spire D8 Slot 5 (sync_style $88): Sheet $22 preserving chests/statues/switches + fluted marble door surrounds ($140-$171) and Rm $90 South Fancy Exit columns ($14C-$17F).",
+      "decoded_sha256": "6cdb845a262447c319c6692bf86c49551f84ffe7ab1d5d4091ba3bcb5df15fcd",
+      "why": "Aether Spire D8 Slot 5 (sync_style $88): Sheet $22 preserving chests/statues/switches + fluted marble door surrounds ($140-$171), Rm $90 columns ($14C-$17F), PoW $124 gold medallion ($14A-$17B) & banners ($142-$163).",
       "flag": "ENABLE_SKY_ROOM_SKY",
       "worlds": [
         3

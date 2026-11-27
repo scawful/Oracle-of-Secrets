@@ -64,6 +64,9 @@ KITS_DIR = REPO / "Dungeons/Data/kits"
 MC_DONOR_DIR = Path(
     "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style"
 )
+MC_POW_DIR = Path(
+    "/Users/scawful/Zelda/ReferenceLibrary/exports/yaze-minish-catalog/pages"
+)
 
 D8_ROOMS: tuple[int, ...] = (0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0xA0, 0xA6, 0xA7, 0xB0)
 D8_WALL_CLASSES: tuple[int, ...] = (
@@ -786,6 +789,81 @@ def build_door_sheets(
     s5(0x0C, s_door[3][0])                             # $14C bright alabaster parapet
     s5(0x0D, vflip_tile(dn_sur[0][0]))                 # $14D fluted column capital
     s5(0x0F, vflip_tile(dn_arch[0][1]))                # $14F inner arch capital
+
+    # -----------------------------------------------------------------------
+    # 9. Minish Cap Palace of Winds 4x4 Ceremonial Winged/Swirl Crest ($14A-$17B)
+    #    Used by 0x0124 (p=5 GOLD_PIPES_7) and 0x0129 (p=2 WALL_MARBLE_7).
+    # -----------------------------------------------------------------------
+    pow_u = Image.open(MC_POW_DIR / "mc-palaceofwinds-upper/source.png").convert("RGB")
+    assert_no_magenta(pow_u, 0, 96, 2, 4, "PoW_medallion_left_2x4")
+    med_crop = pow_u.crop((0, 96, 16, 128))
+    med_tiles: list[list[list[list[int]]]] = []
+    for ty in range(4):
+        row_t: list[list[list[int]]] = []
+        for tx in range(2):
+            p8 = med_crop.crop((tx * 8, ty * 8, (tx + 1) * 8, (ty + 1) * 8)).load()
+            t8 = [[1] * 8 for _ in range(8)]
+            for y in range(8):
+                for x in range(8):
+                    r, g_c, b = p8[x, y]
+                    lum = 0.299 * r + 0.587 * g_c + 0.114 * b
+                    if lum < 95:
+                        t8[y][x] = 1
+                    elif lum < 155:
+                        t8[y][x] = 3
+                    elif lum < 179:
+                        t8[y][x] = 5
+                    else:
+                        t8[y][x] = 7
+            row_t.append(t8)
+        med_tiles.append(row_t)
+    for row_idx, loc_a in enumerate((0x0A, 0x1A, 0x2A, 0x3A)):
+        s5(loc_a, med_tiles[row_idx][0])
+        s5(loc_a + 1, med_tiles[row_idx][1])
+
+    # -----------------------------------------------------------------------
+    # 10. Minish Cap Palace of Winds Wind-Swirl Tapestry Banner (0x003A/0x003B)
+    #     Row 0 (y=64..71): $142/$143 (p=2 alabaster-marble cornice)
+    #     Row 1 (y=72..79): $162/$163 (p=4 sapphire cloth + gold wind-swirls)
+    #     Row 2 (y=80..87): $152/$153 (p=4 sapphire cloth + gold wind-swirls)
+    # -----------------------------------------------------------------------
+    pow_l = Image.open(MC_POW_DIR / "mc-palaceofwinds-lower/source.png").convert("RGB")
+    assert_no_magenta(pow_l, 144, 64, 2, 3, "PoW_banner_left_2x3")
+    ban_top = crop_gate_tiles(pow_l, 144, 64, 2, 1, preserve_bright_keyhole=False)[0]
+    s5(0x02, ban_top[0])  # $142 marble top cornice outer
+    s5(0x03, ban_top[1])  # $143 marble top cornice inner
+
+    ban_crop = pow_l.crop((144, 72, 160, 88))
+    ban_body: list[list[list[list[int]]]] = []
+    for ty in range(2):
+        row_t = []
+        for tx in range(2):
+            p8 = ban_crop.crop((tx * 8, ty * 8, (tx + 1) * 8, (ty + 1) * 8)).load()
+            t8 = [[1] * 8 for _ in range(8)]
+            for y in range(8):
+                for x in range(8):
+                    r, g_c, b = p8[x, y]
+                    lum = 0.299 * r + 0.587 * g_c + 0.114 * b
+                    # Row 4 LO: c1=$14A7 dark, c2/c3=bronze trim, c4=gold, c5=royal sapphire cloth, c7=white highlight
+                    if r > 220 and g_c > 210 and lum >= 200:
+                        t8[y][x] = 7
+                    elif r > g_c + 20 and g_c > 120 and lum >= 145:
+                        t8[y][x] = 4
+                    elif r > g_c + 18 and b > g_c - 6 and lum < 145 and lum >= 88:
+                        t8[y][x] = 5
+                    elif lum < 68:
+                        t8[y][x] = 1
+                    elif lum < 105:
+                        t8[y][x] = 2
+                    else:
+                        t8[y][x] = 3
+            row_t.append(t8)
+        ban_body.append(row_t)
+    # Note Class 0x03A draws Row 1 = $162/$163 and Row 2 = $152/$153!
+    s5(0x22, ban_body[0][0])  # $162 upper wind-swirl crest outer
+    s5(0x23, ban_body[0][1])  # $163 upper wind-swirl crest inner
+    s5(0x12, ban_body[1][0])  # $152 lower wind-swirl crest outer
+    s5(0x13, ban_body[1][1])  # $153 lower wind-swirl crest inner
 
     return {
         "slot0_tiles": slot0,

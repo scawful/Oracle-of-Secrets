@@ -71,7 +71,7 @@ Manta_InitArenaAndTwins:
   LDA.w SprYH, X : AND.b #$FE : STA.l Manta_OriginY+1
 
   ; Initial Solar Mother Manta 0 right beneath arrival ($0080,$0094 matches OrbitPos(0)); Gale Manta 1 wingman ($00C8,$0060);
-  ; Buoyant Cloud-Puff spring pad on West open sky ($0040,$0094).
+  ; Buoyant Cloud-Puff spring pad on West open sky ($002C,$00A4) clear of Gale wingman.
   REP #$20
   LDA.l Manta_OriginX : CLC : ADC.w #$0080
   STA.l Manta_X+0 : STA.l Manta_MotherPrevX
@@ -83,8 +83,8 @@ Manta_InitArenaAndTwins:
   LDA.l Manta_OriginY : CLC : ADC.w #$0060
   STA.l Manta_Y+2 : STA.l Manta_GalePrevY
 
-  LDA.l Manta_OriginX : CLC : ADC.w #$0040 : STA.l Manta_CloudPadX
-  LDA.l Manta_OriginY : CLC : ADC.w #$0094 : STA.l Manta_CloudPadY
+  LDA.l Manta_OriginX : CLC : ADC.w #$002C : STA.l Manta_CloudPadX
+  LDA.l Manta_OriginY : CLC : ADC.w #$00A4 : STA.l Manta_CloudPadY
   SEP #$20
 
   LDA.b #$05
@@ -946,14 +946,14 @@ Manta_SyncOpenSkyFrame:
     LDA.l Manta_SkyScrollY : INC A : STA.l Manta_SkyScrollY
   +
 
-  ; Buoyant Cloud-Puff Pad gently floats on West open sky ($0040,$0094)
+  ; Buoyant Cloud-Puff Pad gently floats on West open sky ($002C,$00A4)
   LDA.b $1A : AND.w #$003F : TAY
   LDA.w Manta_PuffOrbitY, Y : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
   CMP.w #$8000 : ROR A
   STA.b $00
-  CLC : ADC.l Manta_OriginX : CLC : ADC.w #$0040 : STA.l Manta_CloudPadX
+  CLC : ADC.l Manta_OriginX : CLC : ADC.w #$002C : STA.l Manta_CloudPadX
   LDA.b $00
-  CLC : ADC.l Manta_OriginY : CLC : ADC.w #$0094 : STA.l Manta_CloudPadY
+  CLC : ADC.l Manta_OriginY : CLC : ADC.w #$00A4 : STA.l Manta_CloudPadY
 
   LDA.l Manta_Sanctuary : AND.w #$00FF : BNE .hide_mother
   LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .hide_mother
@@ -1003,7 +1003,7 @@ Manta_UpdateRidePhysics:
   LDA.b $20 : SEC : SBC.l Manta_OriginY : CMP.w #$00D8 : BCC .bounds_ok
   .snap_to_mother
     LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
-    LDA.l Manta_Y+0 : SEC : SBC.w #$000C : STA.b $20
+    LDA.l Manta_Y+0 : SEC : SBC.w #$0010 : STA.b $20
     BRA .bounds_ok
   .exit_sync
   BRL .store_prev
@@ -1094,13 +1094,13 @@ Manta_UpdateRidePhysics:
     LDA.l Manta_HP+0 : BEQ .buoy_gale
       REP #$20
       LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
-      LDA.l Manta_Y+0 : SEC : SBC.w #$000C : STA.b $20
+      LDA.l Manta_Y+0 : SEC : SBC.w #$0010 : STA.b $20
       BRA .buoy_z
     .buoy_gale
     LDA.l Manta_HP+1 : BEQ .buoy_pad
       REP #$20
       LDA.l Manta_X+2 : SEC : SBC.w #$0008 : STA.b $22
-      LDA.l Manta_Y+2 : SEC : SBC.w #$000C : STA.b $20
+      LDA.l Manta_Y+2 : SEC : SBC.w #$0010 : STA.b $20
       BRA .buoy_z
     .buoy_pad
     REP #$20
@@ -1253,22 +1253,28 @@ Manta_DrawMotherDorsalEye:
   RTS
 }
 
-; Draws the West open-sky Buoyant Cloud-Puff spring pad (2 x 16x16 cloud halves)
+; Draws the West open-sky Buoyant Cloud-Puff spring pad (48x32 full closed-outline SP-3 cumulus island)
 Manta_DrawCloudPad:
 {
   REP #$20
-  LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #16 : STA.b $04
-  LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+  LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #24 : STA.b $04
+  LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #12 : STA.b $06
   SEP #$20
-  LDA.b #!MTile_SancTL : STA.b $08
-  LDA.b #!MProp_SancLeft : STA.b $0C
-  JSR Manta_EmitOam16
+  LDA.b #!MTile_SancTL : STA.b $08 : LDA.b #$17 : STA.b $0C : JSR Manta_EmitOam16
+  REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
+  LDA.b #!MTile_SancTC : STA.b $08 : LDA.b #$17 : STA.b $0C : JSR Manta_EmitOam16
+  REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
+  LDA.b #!MTile_SancTL : STA.b $08 : LDA.b #$57 : STA.b $0C : JSR Manta_EmitOam16
+
   REP #$20
-  LDA.b $04 : CLC : ADC.w #16 : STA.b $04
+  LDA.b $04 : SEC : SBC.w #32 : STA.b $04
+  LDA.b $06 : CLC : ADC.w #16 : STA.b $06
   SEP #$20
-  LDA.b #!MTile_SancTL : STA.b $08
-  LDA.b #!MProp_SancRight : STA.b $0C
-  JSR Manta_EmitOam16
+  LDA.b #!MTile_SancBL : STA.b $08 : LDA.b #$17 : STA.b $0C : JSR Manta_EmitOam16
+  REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
+  LDA.b #!MTile_SancBC : STA.b $08 : LDA.b #$17 : STA.b $0C : JSR Manta_EmitOam16
+  REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
+  LDA.b #!MTile_SancBL : STA.b $08 : LDA.b #$57 : STA.b $0C : JSR Manta_EmitOam16
   RTS
 }
 
@@ -1310,8 +1316,8 @@ Manta_DrawActivePuffs:
     LDA.l Manta_PuffMask, X : AND.b $0F : BEQ .next
     LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRA .next : +
 
-    LDA.b #!MProp_Solar : CPX.b #$00 : BEQ + : LDA.b #!MProp_Gale : +
-    STA.b $0C
+    ; Render all 6 armor puffs as clean white/sky-blue SP-3 cumulus behind Link ($17).
+    LDA.b #$17 : STA.b $0C
     TYX
     LDA.l Manta_PuffMode, X : CMP.b #$01 : BNE .not_pulled
       LDA.b #!MTile_PuffPull : BRA .tile_ok
