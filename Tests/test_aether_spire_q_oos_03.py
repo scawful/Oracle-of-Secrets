@@ -22,12 +22,13 @@ WIND_TRIBE_TEMPLE_ROOMS = {0xF7}
 SANDSTONE_ROOMS = WIND_TRIBE_TEMPLE_ROOMS
 MARBLE_SPIRE_ROOMS = D8_ROOMS
 PROTECTED_NON_D8 = {0x8C, 0x9C, 0xCA, 0x69, 0x77, 0x78, 0x79, 0x87, 0x88, 0x89, 0x73, 0x74, 0x75, 0x76}
-SLOT4_USED_0E_LOCALS = {0x08, 0x0C, 0x18, 0x20, 0x21, 0x26, 0x27, 0x28, 0x2C, 0x30, 0x31, 0x38, 0x3C}
+SLOT4_USED_0E_LOCALS = {0x06, 0x07, 0x08, 0x0C, 0x16, 0x17, 0x18, 0x20, 0x21, 0x26, 0x27, 0x28, 0x2C, 0x30, 0x31, 0x38, 0x3C}
+MIRROR_LIGHT_0E_LOCALS = {0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x39, 0x3A, 0x3B, 0x3D}
 SLOT4_CLOUD_LOCALS = (
-    set(range(0x00, 0x08))
+    set(range(0x00, 0x06))
     | set(range(0x09, 0x0C))
-    | set(range(0x0D, 0x18))
-    | set(range(0x19, 0x1C))
+    | set(range(0x0D, 0x16))
+    | set(range(0x19, 0x20))
 )
 PIPE_TILES = (
     set(range(0x00, 0x0E))
@@ -40,6 +41,7 @@ class AetherSpireQOOSSheetTests(unittest.TestCase):
     def test_slot4_cloud_locals_avoid_all_used_0e_tiles(self):
         self.assertEqual(len(SLOT4_CLOUD_LOCALS), 25)
         self.assertEqual(SLOT4_CLOUD_LOCALS & SLOT4_USED_0E_LOCALS, set())
+        self.assertEqual(SLOT4_CLOUD_LOCALS & MIRROR_LIGHT_0E_LOCALS, set())
         rows = [
             (int(m.group(1), 16), int(m.group(2), 16))
             for line in SKY_DATA.splitlines()
@@ -49,6 +51,7 @@ class AetherSpireQOOSSheetTests(unittest.TestCase):
         used_locals = {tb & 0x3F for _, tb in rows}
         self.assertTrue(used_locals.issubset(SLOT4_CLOUD_LOCALS), sorted(used_locals - SLOT4_CLOUD_LOCALS))
         self.assertEqual(used_locals & SLOT4_USED_0E_LOCALS, set())
+        self.assertEqual(used_locals & MIRROR_LIGHT_0E_LOCALS, set())
 
     def test_secondary_group0a_slots_and_bank33_guards(self):
         self.assertRegex(SKY_ASM, r"org \$00DDC0[^\n]*\n\s*db \$EB")
@@ -230,8 +233,8 @@ class SkyRoomPipeBackingTests(unittest.TestCase):
             bg2[cloud_cell - 2] = 0x10FD
 
         bg1 = sky_mod.fill_bg1(bg2)
-        # Open-sky pipe corner gets PLAIN_SKY or a Slot-4 cloud tile ($100..$11B)
-        self.assertTrue(0x0100 <= (bg1[sky_cell] & 0x03FF) <= 0x011B, hex(bg1[sky_cell]))
+        # Open-sky pipe corner gets PLAIN_SKY or a Slot-4 cloud tile ($100..$11F)
+        self.assertTrue(0x0100 <= (bg1[sky_cell] & 0x03FF) <= 0x011F, hex(bg1[sky_cell]))
         # Floor-seated pipe corner copies exact-parity floor word ($10FC)
         self.assertEqual(bg1[floor_pipe_cell], 0x10FC)
         # Floor-seated pipe at cloud coordinate is NOT overwritten by Pass 2 cloud stamp

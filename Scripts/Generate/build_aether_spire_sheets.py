@@ -5,11 +5,12 @@ Solves Q-OOS-03 (Slot-4 rolling BG1 clouds + Slot-6 Sheet $16 golden pipes coexi
 and builds the D8 Palace-of-Winds Sandstone Slot-1 wall kit using OOSG v1 World-3:
 
   1. World-3 $EB (Slot 4, BG $100-$13F, LOW palette half):
-     - Starts from base ROM Sheet $0E, preserving all 13 live-verified D8/$8C/$9C
-       used Slot-4 tiles ($08,$0C,$18,$20,$21,$26,$27,$28,$2C,$30,$31,$38,$3C)
-       plus all remaining 26 untouched tiles bit-for-bit.
+     - Starts from base ROM Sheet $0E with Data/graphics/dungeon_bg_sheets.json 0x0E
+       patches applied, preserving all 17 live-verified D8/$8C/$9C used Slot-4 tiles
+       ($06,$07,$08,$0C,$16,$17,$18,$20,$21,$26,$27,$28,$2C,$30,$31,$38,$3C)
+       plus all remaining 22 untouched tiles bit-for-bit.
      - Packs all 25 rolling BG1 cloud tiles ($00..$18 from sky-clouds-EA.txt)
-       into 25 verified-free Slot-4 locals ($00..$07, $09..$0B, $0D..$17, $19..$1B).
+       into 25 verified-free Slot-4 locals ($00..$05, $09..$0B, $0D..$15, $19..$1F).
      - Remaps Dungeons/sky_room_sky_data.asm (370 cells, 1110 B) to those exact locals.
 
   2. World-3 $ED (Slot 6, BG $180-$1BF, LOW palette half):
@@ -47,6 +48,7 @@ from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "Scripts/Generate"))
+import dungeon_bg_overrides as dbg  # noqa: E402
 import gen_wall_profiles as gw  # noqa: E402
 import lz2  # noqa: E402
 import sheet_codec  # noqa: E402
@@ -67,22 +69,38 @@ D8_WALL_CLASSES: tuple[int, ...] = (
     0x100, 0x101, 0x102, 0x103, 0x104, 0x105, 0x106, 0x107,
 )
 
-# Live LakeSNES 13-room census ($90..$96,$A0,$A6,$A7,$B0 + $8C,$9C):
-# Exact used Slot-4 ($100..$13F) local indices (13 used, 51 free).
+# Live LakeSNES 13-room census ($90..$96,$A0,$A6,$A7,$B0 + $8C,$9C) + open Big Chest:
+# Exact used Slot-4 ($100..$13F) local indices (17 used, 47 free).
 SLOT4_USED_LOCALS: frozenset[int] = frozenset({
-    0x08, 0x0C, 0x18, 0x20, 0x21, 0x26, 0x27, 0x28, 0x2C, 0x30, 0x31, 0x38, 0x3C,
+    0x06, 0x07, 0x08, 0x0C, 0x16, 0x17, 0x18,
+    0x20, 0x21, 0x26, 0x27, 0x28, 0x2C, 0x30, 0x31, 0x38, 0x3C,
+})
+MIRROR_LIGHT_SLOT4_LOCALS: frozenset[int] = frozenset({
+    0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x39, 0x3A, 0x3B, 0x3D,
 })
 
 # Exact mapping of SkyRoom_Clouds source indices ($00..$18 from sky-clouds-EA.txt)
-# into 25 guaranteed-free Slot-4 locals ($00..$07, $09..$0B, $0D..$17, $19..$1B).
+# into 25 guaranteed-free Slot-4 locals ($00..$05, $09..$0B, $0D..$15, $19..$1F),
+# keeping open-chest tiles $06,$07,$16,$17 untouched and avoiding MirrorLight locals.
 CLOUD_SRC_TO_SLOT4: dict[int, int] = {
-    **{i: i for i in range(0x00, 0x08)},          # 0x00..0x07 -> 0x00..0x07 (0x00 = plain sky)
+    **{i: i for i in range(0x00, 0x06)},          # 0x00..0x05 -> 0x00..0x05 (0x00 = plain sky)
+    0x06: 0x1C,                                   # 0x06 -> 0x1C (displaced off open chest TL 0x06)
+    0x07: 0x1D,                                   # 0x07 -> 0x1D (displaced off open chest TR 0x07)
     **{i: i + 1 for i in range(0x08, 0x0B)},      # 0x08..0x0A -> 0x09..0x0B (skips used 0x08)
-    **{i: i + 2 for i in range(0x0B, 0x16)},      # 0x0B..0x15 -> 0x0D..0x17 (skips used 0x0C)
+    **{i: i + 2 for i in range(0x0B, 0x14)},      # 0x0B..0x13 -> 0x0D..0x15 (skips used 0x0C)
+    0x14: 0x1E,                                   # 0x14 -> 0x1E (displaced off open chest ML 0x16)
+    0x15: 0x1F,                                   # 0x15 -> 0x1F (displaced off open chest MR 0x17)
     **{i: i + 3 for i in range(0x16, 0x19)},      # 0x16..0x18 -> 0x19..0x1B (skips used 0x18)
+}
+PREVIOUS_SLOT4_CLOUD_RELOC: dict[int, int] = {
+    0x06: 0x1C,
+    0x07: 0x1D,
+    0x16: 0x1E,
+    0x17: 0x1F,
 }
 assert len(CLOUD_SRC_TO_SLOT4) == 25
 assert not (set(CLOUD_SRC_TO_SLOT4.values()) & SLOT4_USED_LOCALS)
+assert not (set(CLOUD_SRC_TO_SLOT4.values()) & MIRROR_LIGHT_SLOT4_LOCALS)
 
 # Slot-1 ($040..$07F) preserved range ($078..$07F -> locals $38..$3F; live census uses $078,$079).
 SLOT1_FREE_CELLS: tuple[int, ...] = tuple(range(0x040, 0x078))
@@ -220,9 +238,24 @@ def load_mc_sandstone_tiles() -> dict[int, list[list[int]]]:
 
 
 def build_slot4_clouds_grid(base: bytes) -> list[list[int]]:
-    g0e = base_sheet_grid(base, 0x0E)
+    raw0e, _ = dbg._decode_3bpp_sheet(base, 0x0E)
+    spec = dbg.read_spec(REPO / dbg.SPEC)
+    entry0e = next(e for e in spec["sheets"] if dbg.number(e["global_sheet"]) == 0x0E)
+    digest0e = hashlib.sha256(raw0e).hexdigest()
+    if digest0e != entry0e["base_sha256"]:
+        raise ValueError(f"sheet $0E: base sheet changed ({digest0e})")
+    out = sheet_codec.sheet_to_grid(raw0e)
+    for patch in spec["patches"]:
+        if dbg.number(patch["sheet"]) != 0x0E:
+            continue
+        if patch["kind"] != "tile_8x8":
+            raise ValueError(f"{patch['name']}: unsupported 0x0E patch kind {patch['kind']!r}")
+        tile = dbg.number(patch["tile"])
+        expected = dbg._parse_rows(patch["expected_rows"], 8, 8, f"{patch['name']}.expected_rows")
+        if dbg._tile_slice(out, tile) != expected:
+            raise ValueError(f"{patch['name']}: base tile $0E:${tile:02X} pixels do not match audited baseline")
+        dbg._set_tile(out, tile, dbg._parse_rows(patch["rows"], 8, 8, f"{patch['name']}.rows"))
     gea = sheet_codec.text_to_grid(LEGACY_EA_TXT.read_text(encoding="utf-8"))
-    out = [list(row) for row in g0e]
     for src_tid, dst_tid in sorted(CLOUD_SRC_TO_SLOT4.items()):
         assert dst_tid not in SLOT4_USED_LOCALS, f"Slot-4 collision on local 0x{dst_tid:02X}"
         copy_tile(gea, src_tid, out, dst_tid)
@@ -313,8 +346,8 @@ def build_remapped_sky_data_asm(existing_asm: str) -> str:
             flips = tb & 0xC0
             tid = tb & 0x3F
             if already_slot4:
-                assert tid in SLOT4_TO_CLOUD_SRC, f"Invalid Slot-4 cloud tile 0x{tid:02X}"
-                new_tid = tid
+                new_tid = PREVIOUS_SLOT4_CLOUD_RELOC.get(tid, tid)
+                assert new_tid in SLOT4_TO_CLOUD_SRC, f"Invalid Slot-4 cloud tile 0x{tid:02X}"
             else:
                 assert tid in CLOUD_SRC_TO_SLOT4, f"Unexpected legacy $EA cloud tile 0x{tid:02X}"
                 new_tid = CLOUD_SRC_TO_SLOT4[tid]
@@ -324,7 +357,7 @@ def build_remapped_sky_data_asm(existing_asm: str) -> str:
     header = [
         "; GENERATED by Scripts/Generate/build_aether_spire_sheets.py (Q-OOS-03 Slot-4 $EB). Do not hand-edit.",
         "; v3d cloud lattice remapped from legacy Slot-6 $EA ($00..$18) into verified-free Slot-4 $EB locals",
-        "; ($00..$07, $09..$0B, $0D..$17, $19..$1B), freeing Slot 6 ($ED) for vanilla Sheet $16 pipe skyways.",
+        "; ($00..$05, $09..$0B, $0D..$15, $19..$1F), freeing Slot 6 ($ED) for vanilla Sheet $16 pipe skyways.",
         "!SKY_ROOM_COLOR1 = $7EAF",
         "!SKY_ROOM_COLOR2 = $7FD3",
         "!SKY_ROOM_COLOR3 = $7FF7",

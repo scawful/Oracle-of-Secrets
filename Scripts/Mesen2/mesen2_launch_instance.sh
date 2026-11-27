@@ -207,6 +207,19 @@ if [[ "${ROM_BASE}" == *test* || "${ROM_BASE}" == "oos91x" || "${ROM_BASE}" =~ ^
   exit 1
 fi
 
+# Inside an owned native session, refuse a ROM built before the test floor or
+# one whose owner's last runs on these exact bytes all failed
+# (Scripts/Agents/rom_guard.py; overrides need a reason in the environment).
+if [[ -n "${OOS_NATIVE_SESSION_RECORD_ID:-}${OOS_NATIVE_SESSION_INSTANCE:-}" ]]; then
+  guard_rc=0
+  python3 "${ROOT_DIR}/Scripts/Agents/rom_guard.py" check --rom "${ROM_PATH}" || guard_rc=$?
+  if [[ "${guard_rc}" -eq 4 ]]; then
+    exit 4
+  elif [[ "${guard_rc}" -ne 0 ]]; then
+    echo "rom_guard: check could not run (rc ${guard_rc}); launching anyway." >&2
+  fi
+fi
+
 # Inside `native_session.py run` a profile without --home lives in the run folder,
 # so it is kept with the receipt and teardown can trim its runtime libraries;
 # otherwise each run left a folder in Mesen2-instances (427 by 2026-11-24).

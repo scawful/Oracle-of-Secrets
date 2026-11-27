@@ -129,6 +129,8 @@ class SwarmHealthTests(unittest.TestCase):
                     bundle_dir=bundle,
                     leases_file=root / "none.json",
                     build_mode_file=root / "none_mode",
+                    codex_sessions_dir=root / "no-codex",
+                    brain_dir=root / "no-brain",
                     ps_output="",
                 )
             self.assertEqual(snap["schema"], "oos.swarm_health.v1")
@@ -234,6 +236,8 @@ class SwarmHealthTests(unittest.TestCase):
                     leases_file=root / "none.json",
                     build_mode_file=root / "none_mode",
                     runway_state_file=state_path,
+                    codex_sessions_dir=root / "no-codex",
+                    brain_dir=root / "no-brain",
                     usage_data=_usage_payload(0.0159, 0.887, 0.0),
                     include_quota=True,
                     ps_output="",

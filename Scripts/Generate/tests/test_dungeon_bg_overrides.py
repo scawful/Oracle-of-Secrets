@@ -36,6 +36,7 @@ class DungeonBgOverridesTest(unittest.TestCase):
         sheet_configs = {
             0x07: 0x028000,
             0x09: 0x038000,
+            0x0E: 0x078000,
             0x1C: 0x068000,
             0x1F: 0x048000,
             0x22: 0x058000,
@@ -97,6 +98,7 @@ class DungeonBgOverridesTest(unittest.TestCase):
         _, items = self.build()
         touched = {
             0x07: {0x12, 0x13, 0x2B, 0x3B},
+            0x0E: {0x06, 0x07, 0x16, 0x17, 0x20, 0x21, 0x26, 0x27, 0x30, 0x31},
             0x1C: {0x30, 0x31, 0x32, 0x33},
             0x1F: {0x33},
             0x22: {0x33},
@@ -123,7 +125,7 @@ class DungeonBgOverridesTest(unittest.TestCase):
         _, items = self.build()
         source = dbg.generated_files(items)[Path('bg_sheet_overrides.asm')].decode()
         owned = len(dbg.SHEETS) * 3
-        self.assertEqual(owned, 12)
+        self.assertEqual(owned, 15)
         self.assertEqual(source.count('protected_size=1'), owned)
         self.assertEqual(source.count('assert read1('), owned)
         self.assertEqual(source.count('assert pc() =='), owned)

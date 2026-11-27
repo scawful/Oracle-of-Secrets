@@ -533,6 +533,28 @@ def cmd_bookmark(args) -> int:
     return 0
 
 
+def farm_hint_line(owner: str, purpose: str, farm=None) -> str | None:
+    """One log line naming farm hosts with free slots, or None when none are free."""
+    if farm is None:
+        spec = importlib.util.spec_from_file_location("oos_farm", REPO / "Scripts" / "Farm" / "farm.py")
+        farm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(farm)
+    free = []
+    for name, host in farm.hosts().items():
+        status = farm.host_status(host)
+        if not status:
+            continue
+        slots = status.get("slots") or []
+        idle = sum(1 for slot in slots if not slot.get("busy"))
+        if idle:
+            free.append(f"{name} {idle}/{len(slots)} free")
+    if not free:
+        return None
+    return (f"local Mesen lane busy; farm has {', '.join(free)}. A driver that takes {{socket}} and {{rom}} "
+            f"can run there now: Scripts/Farm/farm.py submit --host auto --owner {owner} "
+            f"--purpose {purpose!r} --rom ROM [--file DRIVER] -- python3 {{inputs}}/DRIVER {{socket}} {{out}}")
+
+
 class NativeSession:
     def __init__(self, owner: str, purpose: str, run_dir, deadline: float = 600.0,
                  wait: float = 3600.0, poll: float = 10.0, term_wait: float = TERM_WAIT,
@@ -559,6 +581,7 @@ class NativeSession:
         self._saved_handlers: dict = {}
         self._deferred: list[int] = []
         self._closed = False
+        self._farm_hinted = False
 
     def log(self, message: str) -> None:
         line = f"{_now()} [{self.instance}] {message}"
@@ -566,6 +589,24 @@ class NativeSession:
         with self.log_path.open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
         print(line, file=sys.stderr, flush=True)
+
+    def _lock_log(self, message: str) -> None:
+        """Lock-wait log. On the first "lock busy" of a Mesen lane, report idle farm
+        slots once (on 2026-11-26, 60 of 148 failed runs first queued here while
+        all 14 farm slots were idle). OOS_FARM_HINT=0 turns the check off."""
+        self.log(message)
+        if (message == "lock busy" and self.lane == "mesen" and not self._farm_hinted
+                and os.getenv("OOS_FARM_HINT", "1") != "0"):
+            self._farm_hinted = True
+            threading.Thread(target=self._farm_hint, name="farm-hint", daemon=True).start()
+
+    def _farm_hint(self) -> None:
+        try:
+            line = farm_hint_line(self.owner, self.purpose)
+        except Exception as error:  # noqa: BLE001 - a hint must never break the wait
+            line = f"farm hint unavailable: {type(error).__name__}"
+        if line:
+            self.log(line)
 
     def _raise_for(self, signum, _frame):
         raise SessionInterrupted(f"signal {signal.Signals(signum).name}", 128 + signum)
@@ -598,7 +639,7 @@ class NativeSession:
             if not self.nested:
                 self.token = heavy_lock.acquire(self.owner, f"{self.purpose} [{self.instance}]",
                                                 pid=os.getpid(), wait=self.wait, poll=self.poll,
-                                                log=self.log, lane=self.lane)
+                                                log=self._lock_log, lane=self.lane)
                 if self.token is None:
                     raise SessionInterrupted(f"{self.lane} lock not free before the wait ran out", 3)
                 self.log(f"{self.lane} lock acquired")
@@ -644,6 +685,7 @@ class NativeSession:
         if home is None:
             launch_env[RUN_DIR_ENV] = str(self.run_dir.resolve())
         launch_env["OOS_NATIVE_SESSION_OWNER_PID"] = str(os.getpid())
+        launch_env[RECORD_ENV] = self.record_id  # rom_guard.py reads the owner from this record
         since = time.time()
         with (self.run_dir / f"launch-{self._launches}.log").open("w") as out:
             subprocess.run(cmd, cwd=REPO, stdout=out, stderr=out, check=True, timeout=timeout,

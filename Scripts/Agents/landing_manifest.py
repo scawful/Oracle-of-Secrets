@@ -28,6 +28,9 @@ DEFAULT_TRIALS_DIR = Path(
 DEFAULT_BUNDLE = Path(
     "~/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj"
 ).expanduser()
+DEFAULT_HOLDS_FILE = Path(
+    "~/.context/projects/oracle-of-secrets/scratchpad/handoffs/multi_swarm_qa_2026-11-26/BRANCH_HOLDS.json"
+).expanduser()
 DEFAULT_OUT_MD = Path(
     "~/.context/projects/oracle-of-secrets/scratchpad/operations/LANDING_MANIFEST.md"
 ).expanduser()
@@ -36,7 +39,116 @@ DEFAULT_OUT_JSON = Path(
 ).expanduser()
 
 SCHEMA_ID = "oos.landing_manifest.v1"
+CLEANUP_AUDIT_SCHEMA_ID = "oos.cleanup_audit.v1"
 TIER_ORDER = ("SAFE_TO_MERGE_NOW", "NEEDS_1_SAFETY_FIX", "PARK_SAFELY")
+INACTIVE_HOLD_STATUSES = frozenset(
+    {"RELEASED", "CLEARED", "LANDED", "INACTIVE", "NONE", "MERGED", "DONE", "RESOLVED"}
+)
+
+
+def _normalize_repo_name(repo: str | None) -> str:
+    low = (repo or "").strip().lower()
+    if low in ("", "*"):
+        return "*"
+    if low in ("oos", "oracle", "oracle-of-secrets"):
+        return "oracle"
+    return low
+
+
+def load_branch_holds(holds_file: Path | None = None) -> tuple[list[dict[str, Any]], str | None]:
+    """Load active branch holds from --holds-file, OOS_BRANCH_HOLDS, or default AFS path."""
+    import os
+
+    explicit = holds_file is not None
+    if holds_file is not None:
+        resolved = holds_file.expanduser()
+    elif os.environ.get("OOS_BRANCH_HOLDS", "").strip():
+        resolved = Path(os.environ["OOS_BRANCH_HOLDS"].strip()).expanduser()
+        explicit = True
+    else:
+        resolved = DEFAULT_HOLDS_FILE
+
+    if not resolved.is_file():
+        if explicit:
+            raise FileNotFoundError(f"branch holds file not found: {resolved}")
+        return [], None
+
+    raw = json.loads(resolved.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"branch holds JSON must be an object: {resolved}")
+
+    entries: list[dict[str, Any]] = []
+    container = raw.get("holds")
+    if isinstance(container, dict):
+        for branch_name, meta in container.items():
+            rec = dict(meta) if isinstance(meta, dict) else {"reason": str(meta)}
+            rec["branch"] = str(rec.get("branch") or branch_name)
+            entries.append(rec)
+    elif isinstance(container, list):
+        for meta in container:
+            if isinstance(meta, dict) and meta.get("branch"):
+                entries.append(dict(meta))
+    elif isinstance(raw.get("branches"), dict):
+        for branch_name, meta in raw["branches"].items():
+            rec = dict(meta) if isinstance(meta, dict) else {"reason": str(meta)}
+            rec["branch"] = str(rec.get("branch") or branch_name)
+            entries.append(rec)
+    else:
+        ignored = {"schema", "generated_at", "owner", "updated_at", "notes"}
+        for branch_name, meta in raw.items():
+            if branch_name in ignored:
+                continue
+            rec = dict(meta) if isinstance(meta, dict) else {"reason": str(meta)}
+            rec["branch"] = str(rec.get("branch") or branch_name)
+            entries.append(rec)
+
+    active: list[dict[str, Any]] = []
+    for rec in entries:
+        status = str(rec.get("status", "HOLD")).strip().upper()
+        if status in INACTIVE_HOLD_STATUSES:
+            continue
+        active.append(
+            {
+                "branch": str(rec.get("branch", "")).strip(),
+                "repo": _normalize_repo_name(rec.get("repo")),
+                "sha": rec.get("sha"),
+                "status": status or "HOLD",
+                "target_tier": rec.get("target_tier") or "NEEDS_1_SAFETY_FIX",
+                "reason": str(rec.get("reason") or "explicit branch hold").strip(),
+                "lane": rec.get("lane"),
+                "blockers": list(rec.get("blockers") or []),
+            }
+        )
+    return active, str(resolved)
+
+
+def _match_branch_hold(
+    branch_holds: list[dict[str, Any]] | dict[str, Any] | None,
+    *,
+    repo_key: str,
+    branch: str,
+) -> dict[str, Any] | None:
+    if not branch_holds:
+        return None
+    repo_norm = _normalize_repo_name(repo_key)
+    candidates: list[dict[str, Any]] = []
+    if isinstance(branch_holds, list):
+        candidates = branch_holds
+    elif isinstance(branch_holds, dict):
+        if branch in branch_holds:
+            val = branch_holds[branch]
+            rec = dict(val) if isinstance(val, dict) else {"reason": str(val)}
+            rec.setdefault("branch", branch)
+            candidates = [rec]
+    for rec in candidates:
+        if rec.get("branch") != branch:
+            continue
+        rec_repo = _normalize_repo_name(rec.get("repo"))
+        if rec_repo in ("*", repo_norm):
+            status = str(rec.get("status", "HOLD")).strip().upper()
+            if status not in INACTIVE_HOLD_STATUSES:
+                return rec
+    return None
 NOISE_TOKENS = frozenset({"agy", "trial", "report", "2026", "11", "24", "23", "v1", "v2", "v5", "v6", "and", "of", "the"})
 
 # Map known adversarial trial folders to canonical slug token sets in branch names
@@ -212,6 +324,7 @@ def inspect_repo_branches(
     repo_key: str,
     recent_days: int = 4,
     trial_defects: list[dict[str, Any]] | None = None,
+    branch_holds: list[dict[str, Any]] | dict[str, Any] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Inspect all unmerged `agy/*` branches in one git repo and classify Tier A/B/C."""
@@ -305,6 +418,13 @@ def inspect_repo_branches(
             reasons.append("touches Core/messages.org (canon dialogue approval required)")
         if "do not merge" in subj_low or "provisional" in subj_low:
             reasons.append("explicit provisional/do-not-merge subject hold")
+        hold_entry = _match_branch_hold(branch_holds, repo_key=repo_key, branch=branch)
+        if hold_entry is not None:
+            hold_reason = hold_entry.get("reason") or "explicit branch hold"
+            hold_sha = str(hold_entry.get("sha") or "")
+            if hold_sha and not hold_sha.startswith(row["sha"]) and not row["sha"].startswith(hold_sha[:7]):
+                hold_reason = f"{hold_reason} (HEAD moved since hold)"
+            reasons.append(f"BRANCH_HOLD: {hold_reason}")
 
         if reasons:
             tier = "NEEDS_1_SAFETY_FIX"
@@ -324,6 +444,8 @@ def inspect_repo_branches(
             "subject": row["subject"],
             "tier": tier,
             "reasons": reasons,
+            "held": hold_entry is not None,
+            "hold": hold_entry,
             "categories": cats,
             "files_count": len(changed_files),
             "worktree": wt,
@@ -352,17 +474,29 @@ def build_manifest(
     yaze_repo: Path = DEFAULT_YAZE_REPO,
     trials_dir: Path = DEFAULT_TRIALS_DIR,
     bundle_dir: Path = DEFAULT_BUNDLE,
+    holds_file: Path | None = None,
     recent_days: int = 4,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Build complete Tier A/B/C landing manifest across Oracle and Yaze."""
     now_dt = now or datetime.now(timezone.utc)
     defects = collect_trial_defects(trials_dir)
+    branch_holds, resolved_holds_file = load_branch_holds(holds_file)
     oos_data = inspect_repo_branches(
-        oos_repo, repo_key="oracle", recent_days=recent_days, trial_defects=defects, now=now_dt
+        oos_repo,
+        repo_key="oracle",
+        recent_days=recent_days,
+        trial_defects=defects,
+        branch_holds=branch_holds,
+        now=now_dt,
     )
     yaze_data = inspect_repo_branches(
-        yaze_repo, repo_key="yaze", recent_days=recent_days, trial_defects=[], now=now_dt
+        yaze_repo,
+        repo_key="yaze",
+        recent_days=recent_days,
+        trial_defects=[],
+        branch_holds=branch_holds,
+        now=now_dt,
     )
 
     all_branches = oos_data["branches"] + yaze_data["branches"]
@@ -377,6 +511,8 @@ def build_manifest(
         "recent_days": recent_days,
         "bundle_dir": str(bundle_dir),
         "trials_dir": str(trials_dir),
+        "holds_file": resolved_holds_file,
+        "active_holds_count": len(branch_holds),
         "trial_defects": defects,
         "counts": counts,
         "counts_by_repo": counts_by_repo,
@@ -388,6 +524,251 @@ def build_manifest(
     }
 
 
+def _parse_iso_dt(raw: str) -> datetime | None:
+    text = raw.strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def _detect_base_branch(repo: Path) -> str:
+    for cand in ("master", "main"):
+        proc = _git(repo, ["rev-parse", "--verify", f"refs/heads/{cand}"])
+        if proc.returncode == 0:
+            return cand
+    return "HEAD"
+
+
+def _inspect_repo_cleanup(repo: Path, *, repo_key: str, now_dt: datetime) -> dict[str, Any]:
+    if not repo.is_dir():
+        return {
+            "repo_key": repo_key,
+            "exists": False,
+            "base_ref": None,
+            "counts": {},
+            "branches": [],
+            "clean_zero_ahead_worktrees": [],
+        }
+    chk = _git(repo, ["rev-parse", "--is-inside-work-tree"])
+    if chk.returncode != 0:
+        return {
+            "repo_key": repo_key,
+            "exists": False,
+            "base_ref": None,
+            "counts": {},
+            "branches": [],
+            "clean_zero_ahead_worktrees": [],
+        }
+
+    base_ref = _detect_base_branch(repo)
+    wt_by_branch, _ = collect_worktree_map(repo)
+    refs_proc = _git(
+        repo,
+        [
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--format=%(refname:short)|%(objectname:short)|%(committerdate:iso-strict)|%(subject)",
+            "refs/heads/",
+        ],
+    )
+    raw_rows: list[tuple[str, str, str, str]] = []
+    for line in refs_proc.stdout.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split("|", 3)
+        if len(parts) < 4:
+            continue
+        branch, sha, committer_iso, subject = parts
+        if branch == base_ref:
+            continue
+        raw_rows.append((branch, sha, committer_iso, subject))
+
+    def _inspect_one_branch(item: tuple[str, str, str, str]) -> dict[str, Any]:
+        branch, sha, committer_iso, subject = item
+        ab_proc = _git(repo, ["rev-list", "--left-right", "--count", f"{base_ref}...{branch}"])
+        behind = ahead = 0
+        if ab_proc.returncode == 0:
+            ab = ab_proc.stdout.strip().split()
+            if len(ab) == 2:
+                behind, ahead = int(ab[0]), int(ab[1])
+
+        cherry_landed_cnt = 0
+        cherry_unlanded_cnt = 0
+        if ahead > 0:
+            cherry_proc = _git(repo, ["cherry", base_ref, branch])
+            if cherry_proc.returncode == 0:
+                for cline in cherry_proc.stdout.splitlines():
+                    if cline.startswith("- "):
+                        cherry_landed_cnt += 1
+                    elif cline.startswith("+ "):
+                        cherry_unlanded_cnt += 1
+        cherry_landed = ahead == 0 or (cherry_landed_cnt > 0 and cherry_unlanded_cnt == 0)
+
+        commit_dt = _parse_iso_dt(committer_iso)
+        age_days = (
+            max(0.0, (now_dt - commit_dt).total_seconds() / 86400.0)
+            if commit_dt is not None
+            else 0.0
+        )
+        stale_14d = age_days > 14.0
+        stale_7d = age_days > 7.0
+        wt = wt_by_branch.get(branch)
+        clean_zero_wt = bool(wt and not wt["dirty"] and ahead == 0)
+
+        tags: list[str] = []
+        if ahead > 0 and cherry_landed:
+            tags.append("squash_or_cherry_landed")
+        if clean_zero_wt:
+            tags.append("clean_zero_ahead_worktree")
+        elif ahead == 0:
+            tags.append("zero_ahead_branch")
+        if stale_14d:
+            tags.append("stale_14d")
+        elif stale_7d:
+            tags.append("stale_7d")
+        if wt and wt["dirty"]:
+            tags.append("dirty_worktree")
+
+        if ahead > 0 and cherry_landed:
+            category = "squash_or_cherry_landed"
+        elif clean_zero_wt:
+            category = "clean_zero_ahead_worktree"
+        elif ahead == 0:
+            category = "zero_ahead_branch"
+        elif stale_14d:
+            category = "stale_14d"
+        elif stale_7d:
+            category = "stale_7d"
+        else:
+            category = "active_unmerged"
+
+        return {
+            "repo_key": repo_key,
+            "branch": branch,
+            "sha": sha,
+            "committed_at": committer_iso,
+            "age_days": round(age_days, 2),
+            "ahead": ahead,
+            "behind": behind,
+            "cherry_landed": cherry_landed,
+            "cherry_landed_count": cherry_landed_cnt,
+            "cherry_unlanded_count": cherry_unlanded_cnt,
+            "stale_7d": stale_7d,
+            "stale_14d": stale_14d,
+            "clean_zero_ahead_worktree": clean_zero_wt,
+            "worktree": wt,
+            "category": category,
+            "tags": tags,
+            "subject": subject,
+        }
+
+    branches: list[dict[str, Any]] = []
+    if raw_rows:
+        with ThreadPoolExecutor(max_workers=min(12, len(raw_rows))) as pool:
+            branches = list(pool.map(_inspect_one_branch, raw_rows))
+
+    clean_zero_wts: list[dict[str, Any]] = []
+    counts: dict[str, int] = {
+        "squash_or_cherry_landed": 0,
+        "clean_zero_ahead_worktree": 0,
+        "zero_ahead_branch": 0,
+        "stale_14d": 0,
+        "stale_7d": 0,
+        "active_unmerged": 0,
+    }
+    for row in branches:
+        cat = row["category"]
+        counts[cat] = counts.get(cat, 0) + 1
+        wt = row.get("worktree")
+        if row["clean_zero_ahead_worktree"] and wt:
+            clean_zero_wts.append({"branch": row["branch"], "path": wt["path"]})
+
+    return {
+        "repo_key": repo_key,
+        "exists": True,
+        "base_ref": base_ref,
+        "total_branches": len(branches),
+        "counts": counts,
+        "branches": branches,
+        "clean_zero_ahead_worktrees": clean_zero_wts,
+    }
+
+
+def build_cleanup_audit(
+    *,
+    oos_repo: Path = DEFAULT_OOS_REPO,
+    yaze_repo: Path = DEFAULT_YAZE_REPO,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Perform read-only cleanup classification across unmerged branches and worktrees."""
+    now_dt = now or datetime.now(timezone.utc)
+    oracle_audit = _inspect_repo_cleanup(oos_repo, repo_key="oracle", now_dt=now_dt)
+    yaze_audit = _inspect_repo_cleanup(yaze_repo, repo_key="yaze", now_dt=now_dt)
+
+    totals: dict[str, int] = {}
+    for key in (
+        "squash_or_cherry_landed",
+        "clean_zero_ahead_worktree",
+        "zero_ahead_branch",
+        "stale_14d",
+        "stale_7d",
+        "active_unmerged",
+    ):
+        totals[key] = oracle_audit["counts"].get(key, 0) + yaze_audit["counts"].get(key, 0)
+
+    return {
+        "schema": CLEANUP_AUDIT_SCHEMA_ID,
+        "generated_at": now_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "read_only": True,
+        "counts": totals,
+        "repos": {
+            "oracle": oracle_audit,
+            "yaze": yaze_audit,
+        },
+    }
+
+
+def render_cleanup_audit_text(audit: dict[str, Any]) -> str:
+    """Render concise human-readable read-only branch/worktree cleanup audit."""
+    c = audit["counts"]
+    lines = [
+        f"[CleanupAudit] generated_at={audit['generated_at']} read_only={audit['read_only']}",
+        (
+            f"  Totals: cherry_landed={c.get('squash_or_cherry_landed', 0)} "
+            f"clean_0ahead_wt={c.get('clean_zero_ahead_worktree', 0)} "
+            f"0ahead_branch={c.get('zero_ahead_branch', 0)} "
+            f"stale>14d={c.get('stale_14d', 0)} "
+            f"stale>7d={c.get('stale_7d', 0)} "
+            f"active={c.get('active_unmerged', 0)}"
+        ),
+    ]
+    for rk in ("oracle", "yaze"):
+        repo_data = audit["repos"][rk]
+        if not repo_data.get("exists"):
+            lines.append(f"  - {rk}: repo unavailable")
+            continue
+        lines.append(
+            f"  - {rk} (base={repo_data['base_ref']}): {repo_data['total_branches']} unmerged branch(es)"
+        )
+        interesting = [b for b in repo_data["branches"] if b["category"] != "active_unmerged"]
+        for b in interesting[:25]:
+            wt_note = f" wt={b['worktree']['path']}" if b.get("worktree") else ""
+            lines.append(
+                f"      [{b['category']}] {b['branch']} ({b['sha']}, +{b['ahead']}/-{b['behind']}, {b['age_days']}d{wt_note})"
+            )
+        if len(interesting) > 25:
+            lines.append(f"      ... and {len(interesting) - 25} more (use --json for full list)")
+    return "\n".join(lines)
+
+
 def render_markdown(manifest: dict[str, Any]) -> str:
     """Render concise Tier A/B/C Markdown manifest with Yaze editability checklist."""
     c = manifest["counts"]
@@ -395,7 +776,7 @@ def render_markdown(manifest: dict[str, Any]) -> str:
     lines = [
         "# Oracle & Yaze Landing Manifest (Zero-Token Branch Census)",
         "",
-        f"Generated: `{manifest['generated_at']}` | Recency window: last `{manifest['recent_days']}` day(s)",
+        f"Generated: `{manifest['generated_at']}` | Recency window: last `{manifest['recent_days']}` day(s) | Active branch holds: `{manifest.get('active_holds_count', 0)}`",
         "",
         "## Summary",
         f"- **Tier A (`SAFE_TO_MERGE_NOW`):** `{c['SAFE_TO_MERGE_NOW']}` (Oracle: `{cr['oracle']['SAFE_TO_MERGE_NOW']}`, Yaze: `{cr['yaze']['SAFE_TO_MERGE_NOW']}`) — compiles/clean on branch, ready for Integrator Yaze round-trip check & hand-polish.",
@@ -476,6 +857,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--yaze-repo", type=Path, default=DEFAULT_YAZE_REPO)
     ap.add_argument("--trials-dir", type=Path, default=DEFAULT_TRIALS_DIR)
     ap.add_argument("--bundle", type=Path, default=DEFAULT_BUNDLE)
+    ap.add_argument(
+        "--holds-file",
+        type=Path,
+        default=None,
+        help="Optional JSON branch holds file (defaults to OOS_BRANCH_HOLDS or AFS BRANCH_HOLDS.json)",
+    )
+    ap.add_argument(
+        "--cleanup-audit",
+        action="store_true",
+        help="Run read-only branch/worktree cleanup audit (cherry-landed, clean 0-ahead, >7d/>14d stale)",
+    )
     ap.add_argument("--recent-days", type=int, default=4)
     ap.add_argument("--out-md", type=Path, default=DEFAULT_OUT_MD)
     ap.add_argument("--out-json", type=Path, default=DEFAULT_OUT_JSON)
@@ -483,11 +875,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="Emit manifest JSON to stdout")
     args = ap.parse_args(argv)
 
+    if args.cleanup_audit:
+        audit = build_cleanup_audit(
+            oos_repo=args.oos_repo.expanduser(),
+            yaze_repo=args.yaze_repo.expanduser(),
+        )
+        if args.json:
+            print(json.dumps(audit, indent=2))
+        else:
+            print(render_cleanup_audit_text(audit))
+        return 0
+
     manifest = build_manifest(
         oos_repo=args.oos_repo.expanduser(),
         yaze_repo=args.yaze_repo.expanduser(),
         trials_dir=args.trials_dir.expanduser(),
         bundle_dir=args.bundle.expanduser(),
+        holds_file=args.holds_file,
         recent_days=args.recent_days,
     )
     md_text = render_markdown(manifest)
@@ -506,7 +910,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"[LandingManifest] TierA(SAFE)={c['SAFE_TO_MERGE_NOW']} "
             f"[oos={cr['oracle']['SAFE_TO_MERGE_NOW']}, yaze={cr['yaze']['SAFE_TO_MERGE_NOW']}] | "
-            f"TierB(FIX/WIP)={c['NEEDS_1_SAFETY_FIX']} | TierC(PARK)={c['PARK_SAFELY']}"
+            f"TierB(FIX/WIP)={c['NEEDS_1_SAFETY_FIX']} | TierC(PARK)={c['PARK_SAFELY']} | Holds={manifest['active_holds_count']}"
         )
         if args.write:
             print(f"Wrote: {args.out_md.expanduser()}")

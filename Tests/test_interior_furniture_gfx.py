@@ -168,7 +168,7 @@ class DungeonBgSheetInvariants(unittest.TestCase):
         self.assertEqual(self.spec["start"], "0x5D8000")
         self.assertEqual(self.spec["capacity"], 8192)
         ids = [entry["global_sheet"] for entry in self.spec["sheets"]]
-        self.assertEqual(ids, ["0x07", "0x1F", "0x22", "0x1C"])
+        self.assertEqual(ids, ["0x07", "0x1F", "0x22", "0x1C", "0x0E"])
         for entry in self.spec["sheets"]:
             self.assertRegex(entry["base_sha256"], r"^[0-9a-f]{64}$")
 

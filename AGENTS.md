@@ -53,6 +53,7 @@ python3 Scripts/Agents/native_session.py run --lane mesen --owner "$AGENT_NAME" 
 Use the episode's own deadline and a fresh receipt directory. Launch through
 `Scripts/Mesen2/mesen2_launch_instance.sh --headless` inside the driver. The
 runner checks child exit before reporting success; its receipt is `$RUN_DIR/session.log`.
+Owned launches and `farm.py submit` run `Scripts/Agents/rom_guard.py`: a ROM built before the AFS test floor, or after 3 straight failures on the same bytes, is refused (exit 4). After shared engine fixes land, the integrator runs `rom_guard.py floor --set <commit> --reason <text>`.
 Static ROM profiling uses bounded CLI calls and needs no emulator.
 **Batch-First Testing:** Micro-chunks run code + fast static/unit tests only (skip private authoring builds, `check_zscream_overlap.py`, and headless Mesen2 per chunk unless debugging a runtime bug). One Integrator reviews diffs first, batches vetted commits, then runs **one** combined build + overlap + playtest check.
 

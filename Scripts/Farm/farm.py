@@ -30,6 +30,9 @@ built-in default: "mm" = Medical Mechanica WSL Ubuntu, 8 slots.
       checking it was made on --rom. With --stop (or a bookmark's own stop)
       the battery is checked against the item map (save_audit.py) first; a
       failing save is refused (exit 2) before anything is sent.
+      Scripts/Agents/rom_guard.py checks --rom first: a ROM built before the
+      test floor, or one this owner's last 3 jobs/sessions all failed on, is
+      refused (exit 4) unless OOS_ALLOW_STALE_ROM / OOS_ALLOW_REPEAT_RUN give a reason.
 
 Exit code: the job's final exit code (3 when no slot came free in --wait).
 """
@@ -67,6 +70,9 @@ SSH_NOISE = ("post-quantum", "store now", "may need to be upgraded", "openssh.co
 _spec = importlib.util.spec_from_file_location("session_records", HERE.parent / "Agents" / "session_records.py")
 records = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(records)
+_spec = importlib.util.spec_from_file_location("rom_guard", HERE.parent / "Agents" / "rom_guard.py")
+rom_guard = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rom_guard)
 
 
 def hosts() -> dict:
@@ -340,6 +346,11 @@ def cmd_submit(args) -> int:
     except (OSError, ValueError, KeyError) as error:
         print(f"submit: save refused: {error}", file=sys.stderr)
         return 2
+    # Same pre-launch guard as a local owned session: test floor and repeat failures.
+    guard_code, guard_entry = rom_guard.evaluate(Path(args.rom), args.owner)
+    if guard_code:
+        print("submit: refused by Scripts/Agents/rom_guard.py (see above)", file=sys.stderr)
+        return guard_code
     job_id = records.new_session_id(args.owner, args.purpose)
     local = Path(args.run_dir or Path.home() / ".context/projects/oracle-of-secrets/scratchpad/farm_runs" / job_id)
     (local / "inputs").mkdir(parents=True, exist_ok=True)
@@ -373,6 +384,7 @@ def cmd_submit(args) -> int:
             args.host = picked
         records.start(job_id, owner=args.owner, purpose=args.purpose, lane=f"farm:{args.host}",
                       run_dir=local, deadline=args.deadline, pid=os.getpid())
+        rom_guard.remember(job_id, guard_entry)
     h = all_hosts[args.host]
     log(f"host {args.host}" + (" (auto: " + ", ".join(
         f"{n} {'down' if s is None else str(sum(1 for x in s['slots'] if x['busy'])) + '/' + str(len(s['slots']))}"

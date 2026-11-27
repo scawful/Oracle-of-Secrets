@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -33,6 +34,23 @@ PROTECTED_ROOT_NAMES = ("AGENTS.md", "CLAUDE.md", "README.md", "Makefile", "CMak
                         ".gitignore", ".gitattributes", ".editorconfig")
 FLAG_ASSIGNMENT = re.compile(r"^\s*!(ENABLE_\w+|DISABLE_\w+|DEBUG)\s*=\s*(.*?)\s*$")
 LITERAL = re.compile(r"(?:\$[0-9a-fA-F]+|0[xX][0-9a-fA-F]+|[0-9]+)\Z")
+
+
+def git_state(root: Path) -> dict:
+    """The commit the build started from, for Scripts/Agents/rom_guard.py's
+    test-floor check. `dirty` means tracked source differed from that commit."""
+    def git(*args: str) -> str | None:
+        try:
+            proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return proc.stdout.strip() if proc.returncode == 0 else None
+    commit = git("rev-parse", "HEAD")
+    if commit is None:
+        return {"status": "unavailable"}
+    status = git("status", "--porcelain", "--untracked-files=no")
+    return {"commit": commit, "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
+            "dirty": None if status is None else bool(status)}
 
 
 def now() -> str:
@@ -232,7 +250,7 @@ def run(args: argparse.Namespace) -> int:
                    "requested_profile": args.requested_profile,
                    "assembler_requested": args.assembler, "last_stage": "init",
                    "checks": [], "artifacts": {}, "tools": {}, "snapshots": {},
-                   "initial_profile": profile(root),
+                   "initial_profile": profile(root), "git": git_state(root),
                    "evidence_scope": "Recorded inputs and check outcomes only; no implicit runtime or release qualification."}
         try:
             receipt["base_rom"] = identity(args.base_rom)
