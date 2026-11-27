@@ -217,18 +217,14 @@ SkyD8_CrystalTilemap:
 
 ; Entry $00F959 (JSL caller's return on the stack), M=8 X=8, after the
 ; native death-count, key and room-flag saves. Boss-room list $00F92D has no
-; $96, so Sky does not search it: exit room $90 (entrance $29's room; exit
-; entry $42 -> $7A/$83, or $87 with the Sky route enabled). X only feeds
-; CPX #$03 at $00F9BF; $04 selects
-; the crystal victory (module $16, song fade).
-; Exit: $00F96A (A = $A0 = $90) or $00F95D (legacy, X=$0C, A=$A0).
+; $96, so Sky routes directly into SkyD8_LyraSeaDropExit (Bank $6A) to seed
+; the OW $A4 Lyra Sea cache + King of Red Lions catch and run module $16.
+; Exit: SkyD8_LyraSeaDropExit (Sky $0096) or $00F95D (legacy, X=$0C, A=$A0).
 SkyD8_BossExit:
 {
   LDA.b $A1 : BNE .legacy
   LDA.b $A0 : CMP.b #$96 : BNE .legacy
-    LDA.b #$90 : STA.b $A0
-    LDX.b #$04
-    JML $00F96A
+    JML SkyD8_LyraSeaDropExit
   .legacy
   LDX.b #$0C
   LDA.b $A0

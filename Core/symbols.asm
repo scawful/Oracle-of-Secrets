@@ -1588,15 +1588,55 @@ MidframeGuards_WramBase  = $7F5F22
 Wolfos_VramState         = $7F5F22 ; $00=idle, $80..$8F=16 VBlank 256B stages, $01=loaded
 Wolfos_LastArea          = $7F5F23 ; Cached $8A world area for Wolfos art residency
 Wolfos_LastInd           = $7F5F24 ; Cached $1B indoor flag for Wolfos art residency
-D8Boss_NmiState          = $7F5F25 ; $00=idle, $80..$93=Stage3(20x256B), $01=Stage3 done, $C0..$C8=Death(9 stages), $02=Death done
+D8Boss_NmiState          = $7F5F25 ; $00=idle, reserved cleanly for D8 boss GFX sync
 Goldstar_NmiPending      = $7F5F26 ; $00=idle, $01=queue 64B directional handle/link DMA ($41E0/$40E0)
 Goldstar_HandleSrc       = $7F5F27 ; 2B ($7F5F27..$7F5F28): 16-bit ROM offset (GFX_D6A0/C0)
 Slingshot_NmiPending     = $7F5F29 ; $00=idle, $01=upload pebble+drop DMA, $02=restore bow+arrow DMA
 Slingshot_VramTier       = $7F5F2A ; $00=dirty/uninit, $01=Slingshot VRAM+$7E9800, $02=Full Bow
 Slingshot_PrevBowTmp     = $7F5F2B ; Pre-receipt $7EF340 scratch across AncillaAdd_ItemReceipt
 Slingshot_PebbleTimers   = $7F5F2C ; 10B ($7F5F2C..$7F5F35): per-ancilla pebble range countdown
-MidframeGuards_WramEnd   = $7F5F36
+!SKYD8_LYRA_DROP_DEFINED = 1
+SkyD8_LyraDropPending    = $7F5F36 ; $00=idle, $A4=land mounted on KORL in Lyra Sea OW $A4
+MidframeGuards_WramEnd   = $7F5F37
 assert MidframeGuards_WramEnd <= $7F5F42, "Midframe NMI WRAM exceeded $7F5F22..$7F5F41"
+
+; Twin Cloud Mantas ($C3, Room $0096) runtime state ($7ED400..$7ED477), strictly
+; after MirrorLight_HdmaTableEnd ($7ED400) and strictly below $7EE000.
+!TWIN_MANTAS_WRAM_DEFINED = 1
+Manta_OriginX            = $7ED400 ; 2B: room $0096 base X (SprX & $FE00)
+Manta_OriginY            = $7ED402 ; 2B: room $0096 base Y (SprY & $FE00)
+Manta_BlowTimer          = $7ED404 ; 1B: intro blowout / death sub-timer
+Manta_Phase2             = $7ED405 ; 1B: 0=both alive, 1=one defeated -> survivor enraged
+Manta_Sanctuary          = $7ED406 ; 1B: 1=Sanctuary Cloud active beneath Link
+Manta_FrameFlags         = $7ED407 ; 1B: bit0=blowout committed to SkyQuestFlags
+Manta_X                  = $7ED408 ; 4B (2 words: Solar Manta 0, Gale Manta 1)
+Manta_Y                  = $7ED40C ; 4B (2 words)
+Manta_State              = $7ED410 ; 2B (0=Orbit, 1=Charge, 2=Staggered, 3=Hurt, 4=Recover, 5=Dead)
+Manta_HP                 = $7ED412 ; 2B (per-Manta HP: 5 -> 0)
+Manta_PuffMask           = $7ED414 ; 2B (bits 0..2 = 3 Cloud Armor puffs per Manta)
+Manta_Timer              = $7ED416 ; 2B (per-Manta state countdown)
+Manta_Angle              = $7ED418 ; 2B (orbit / flap phase accumulator)
+Manta_Flash              = $7ED41A ; 2B (hit/stun flash countdown)
+Manta_TargetDeck         = $7ED41C ; 2B (0=DeckA SW, 1=DeckB N, 2=DeckC E)
+Manta_StunHits           = $7ED41E ; 2B (sword strikes landed during current stagger)
+Manta_PuffMode           = $7ED420 ; 6B (6 puffs: 0=orbit, 1=Gust-pulled, 2=popped)
+Manta_PuffX              = $7ED426 ; 12B (6 words)
+Manta_PuffY              = $7ED432 ; 12B (6 words)
+Manta_OrbState           = $7ED43E ; 3B (3 orbs: 0=free, 1=enemy, 2=Mirror-reflected)
+Manta_OrbOwner           = $7ED441 ; 3B (firing Manta 0/1)
+Manta_OrbX               = $7ED444 ; 6B (3 words)
+Manta_OrbY               = $7ED44A ; 6B (3 words)
+Manta_OrbVX              = $7ED450 ; 3B (signed px/f X velocity)
+Manta_OrbVY              = $7ED453 ; 3B (signed px/f Y velocity)
+Manta_DraftTmr           = $7ED456 ; 2B (2 wing-draft gale eddies)
+Manta_DraftX             = $7ED458 ; 4B (2 words)
+Manta_DraftY             = $7ED45C ; 4B (2 words)
+Manta_DebrisX            = $7ED460 ; 8B (4 blowout debris shards, words)
+Manta_DebrisY            = $7ED468 ; 8B (4 words)
+Manta_DebrisVX           = $7ED470 ; 4B (signed px/f)
+Manta_DebrisVY           = $7ED474 ; 4B (signed px/f)
+TwinMantas_WramEnd       = $7ED478
+assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
 ; inside the post-Beta-1 block $7F5F62..$7F5F81 cleared by CrescentThieves_OnFileLoad).

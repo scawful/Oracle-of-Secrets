@@ -412,6 +412,18 @@ KORL_FrameTick:
   LDA.b #$00 : PHA : PLB
   JSL KORL_EnsureInit
 
+  ; Sky D8 Victory Drop -> catch Link aboard King of Red Lions on Lyra Sea OW $A4
+  if defined("SKYD8_LYRA_DROP_DEFINED")
+    LDA.l SkyD8_LyraDropPending : CMP.b #$A4 : BNE .no_sky_drop
+    LDA.b $1B : BNE .no_sky_drop
+    LDA.b $8A : CMP.b #$A4 : BNE .no_sky_drop
+    LDA.b $10 : CMP.b #$09 : BNE .no_sky_drop
+      LDA.b #$00 : STA.l SkyD8_LyraDropPending
+      LDA.l KORL_Unlocked : ORA.b #!KORL_Flag_Unlocked : STA.l KORL_Unlocked
+      JSL KORL_Mount
+    .no_sky_drop
+  endif
+
   LDA.l KORL_Cooldown : BEQ +
     DEC : STA.l KORL_Cooldown
   +
