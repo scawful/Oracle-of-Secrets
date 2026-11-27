@@ -1852,6 +1852,38 @@ def _bounded_before_native_authoring_metadata(
     return True
 
 
+def _bounded_before_oost(root, hook, physical, start, end, defines):
+    """Verify the terminal assembly bound on a known lower-half emitter."""
+    source, _, line = hook.source.rpartition(":")
+    bounds = {
+        ("Sprites/NPCs/goron_villager_cast.asm", 0x648000): 0x64A000,
+        ("Dungeons/Data/kits/kits.asm", 0x64A000): 0x64C000,
+        ("Sprites/NPCs/sea_zora_cast.asm", 0x678000): 0x67B800,
+        ("Sprites/NPCs/sky_wind_tribe.asm", 0x679610): 0x67A000,
+        ("Sprites/NPCs/sky_loomi.asm", 0x67A000): 0x67AC00,
+        ("Sprites/NPCs/running_man_4bpp.asm", 0x67AC00): 0x67B800,
+        ("Overworld/courage_island_gate.asm", 0x67B800): 0x67C000,
+    }
+    limit = bounds.get((source, physical))
+    if limit is None or start not in (0x324000, 0x33C000) or end != start + 0x4000:
+        return False
+    if physical >> 16 != _pc_to_snes(start) >> 16 or _snes_to_pc(limit) > start:
+        return False
+    last = ""
+    for index, text, _ in _iter_active_lines((root / source).read_text().splitlines(), defines or {}):
+        if index < int(line):
+            continue
+        code = text.partition(";")[0].strip()
+        if code == "pullpc" or re.match(r"org\s+", code):
+            break
+        # The generated kit checks the next sheet ID before its next org.
+        if re.fullmatch(r'assert \$[0-9A-F]{2} < !GfxSheet_Rows, "[^"]*"', code):
+            continue
+        if code:
+            last = code
+    return bool(re.fullmatch(rf'assert pc\(\) <= \${limit:06X}(?:, "[^"]*")?', last))
+
+
 def _bounded_before_native_page_tile16(root, hook, physical, start, end, defines):
     """Admit only the existing semantic code's enforced bound before table413."""
     source = hook.source.rpartition(":")[0]
@@ -1954,6 +1986,26 @@ def _native_editor_ranges(
         start = lyra_native_loaders.pc(entry[0])
         ranges.append(("native_overworld_page_tile16", start, start + entry[1] * width))
     return ranges
+
+
+def _oost_editor_ranges(data: bytes) -> list[tuple[str, int, int]]:
+    """Grant the two split tables only for the project's supported OOST v1 layout."""
+    header = data[0x7FF10:0x7FF30]
+    if header[:4] != b"OOST":
+        return []
+    # The active flag can vary. Every other byte, including the pointers,
+    # must match Overworld/abyss_tile16_bank.asm before granting ownership.
+    expected = bytes.fromhex(
+        "4f4f5354 0100 0400 0010 0300 00803d00 00c06400 00803d00 00c06700 00000000")
+    if header == expected:
+        return []
+    if header != expected[:6] + b"\x05" + expected[7:]:
+        raise ManifestGenerationError("Unsupported OOST World 1 Tile16 layout")
+    regions = [("oost_world1_lo", 0x324000, 0x328000),
+               ("oost_world1_hi", 0x33C000, 0x340000)]
+    for name, start, end in regions:
+        _require_rom_span(data, start, end - start, name)
+    return regions
 
 
 def derive_editor_managed_regions(
@@ -2075,6 +2127,7 @@ def derive_editor_managed_regions(
             CUSTOM_COLLISION_DATA_END_PC,
         ),
     ]
+    named_regions.extend(_oost_editor_ranges(data))
     named_regions.extend(_native_editor_ranges(
         dev_rom_path, experimental_page_tile16=experimental_page_tile16))
     _validate_disjoint_named_ranges(named_regions, "editor-managed regions")
@@ -2118,6 +2171,8 @@ def _validate_expanded_hooks_disjoint_from_editor_regions(
             hook_bank_end = hook_bank_start + 0x8000
             region_segment_start = max(region_start, hook_bank_start)
             region_segment_end = min(region_end, hook_bank_end)
+            if _bounded_before_oost(root, hook, physical, region_start, region_end, semantic_defines):
+                continue
             if _bounded_before_native_authoring_metadata(
                 root, hook, physical, region_start, region_end
             ):

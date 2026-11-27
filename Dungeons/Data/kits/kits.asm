@@ -767,14 +767,14 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $87 : dl WallSel_ExpandedPal_hos_timber_a
   db $85 : dl WallSel_ExpandedPal_zora_dark_v10
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
-org $64C000
+org $64A000
 WallSel_KitRemap_d3_kalyxo_throne_059_slot3:  ; d3_kalyxo_throne_059 slot 3
   incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot3.lz2"
 WallSel_KitRemap_d3_kalyxo_throne_059_slot5:  ; d3_kalyxo_throne_059 slot 5
   incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot5.lz2"
 WallSel_KitRemap_d3_kalyxo_throne_059_slot6:  ; d3_kalyxo_throne_059 slot 6
   incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot6.lz2"
-assert pc() <= $64F000, "bank $64 kit streams exceeded $64C000-$64EFFF"
+assert pc() <= $64C000, "bank $64 kit streams exceeded $64A000-$64BFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>16

@@ -331,10 +331,16 @@ Slot1_LegacyWram7FAddr:
   else
     dw $0000
   endif
+  if defined("SKY_LOOMI_WRAM_DEFINED")
+    assert (SkyLoomi_VramState>>16) == $7F
+    dw SkyLoomi_VramState&$FFFF         ; 9 = SkyLoomi ($7F5AD8)
+  else
+    dw $0000
+  endif
 assert pc()-Slot1_LegacyWram7FAddr == !Slot1Owner_Count*2
 
 Slot1_ChunkBytes:
-  dw 0, 256, 256, 256, 256, 256, 256, 256, 256
+  dw 0, 256, 256, 256, 256, 256, 256, 256, 256, 256
 assert pc()-Slot1_ChunkBytes == !Slot1Owner_Count*2
 
 ; ---------------------------------------------------------
@@ -499,7 +505,7 @@ NmiArbiter_RunSlot1:
 
 .owner_ready
   SEP #$20
-  BRA .have_owner
+  BRL .have_owner
 
 .scan_legacy
   ; Fallback: unrolled 6-lane legacy *_VramState check in FastROM $E8 (M=8, X=16)
@@ -542,6 +548,11 @@ NmiArbiter_RunSlot1:
   if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
     LDA.l AbyssGbcEnm_VariantsVramState : BPL +
       LDX.w #8 : BRL .adopt_legacy
+    +
+  endif
+  if defined("SKY_LOOMI_WRAM_DEFINED")
+    LDA.l SkyLoomi_VramState : BPL +
+      LDX.w #9 : BRL .adopt_legacy
     +
   endif
   BRL .idle_chain_korok
@@ -644,7 +655,8 @@ endif
   dw .call_mmhms
   dw .call_mapleevent
   dw .call_abyss_enm
-  dw .call_none, .call_none, .call_none, .call_none, .call_none, .call_none, .call_none
+  dw .call_sky_loomi
+  dw .call_none, .call_none, .call_none, .call_none, .call_none, .call_none
 
 .call_guard
 if defined("HYLIAN_GUARD_NMI_UPLOAD")
@@ -705,6 +717,14 @@ endif
 .call_abyss_enm
 if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
   JSL AbyssGbcEnm_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_sky_loomi
+if defined("SKY_LOOMI_NMI_UPLOAD") && !SKY_LOOMI_NMI_UPLOAD == 1
+  JSL SkyLoomi_ArbiterStage
   JMP .after_stage
 else
   BRA .call_none

@@ -98,6 +98,15 @@ ApplyKorokSpriteSheets:
   if defined("GLACIA_WITCHES_WRAM_DEFINED")
     STA.l GlaciaWitches_VramState
   endif
+  if defined("WIND_TRIBE_WRAM_DEFINED")
+    STA.l WindTribe_VramState
+  endif
+  if defined("SKY_LOOMI_WRAM_DEFINED")
+    STA.l SkyLoomi_VramState
+  endif
+  if defined("RUNNING_MAN_WRAM_DEFINED")
+    STA.l RunningMan_VramState
+  endif
   if defined("NMI_ARBITER_DEFINED")
     JSL Slot1_InvalidateAll|$800000
   endif
@@ -196,6 +205,15 @@ Korok_NmiUpload:
   endif
   if defined("GLACIA_WITCHES_WRAM_DEFINED")
     STA.l GlaciaWitches_VramState
+  endif
+  if defined("WIND_TRIBE_WRAM_DEFINED")
+    STA.l WindTribe_VramState
+  endif
+  if defined("SKY_LOOMI_WRAM_DEFINED")
+    STA.l SkyLoomi_VramState
+  endif
+  if defined("RUNNING_MAN_WRAM_DEFINED")
+    STA.l RunningMan_VramState
   endif
   if defined("NMI_ARBITER_DEFINED")
     JSL Slot1_InvalidateAll|$800000

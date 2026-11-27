@@ -1591,7 +1591,8 @@ SpriteSFX_QueueSFX3WithPan = $0DBB8A
 !Slot1Owner_MmHms         = $06     ; Held post-Beta-1 registration slot
 !Slot1Owner_MapleEvent    = $07     ; World-aware Overworld Maple Event (MC LW / GBC Abyss)
 !Slot1Owner_AbyssGbcEnm   = $08     ; Lane 7 Eon Abyss GBC Enemy variants ($47/$49/$4D/$B4)
-!Slot1Owner_Count         = $09
+!Slot1Owner_SkyLoomi      = $09     ; Sky Loomi ($2F) 4BPP NMI sheet -> Slot 1 ($5400..$57FF)
+!Slot1Owner_Count         = $0A
 assert !Slot1Owner_Count <= 12, "Slot1_Lane* arrays hold at most 12 owners (0..11)"
 
 Slot1_ActiveOwner         = $7E022C ; 1B: 0=none, 1..8=registered Slot-1 owner ID
@@ -1833,3 +1834,24 @@ assert LwSquirrel_PalC7+2 <= $7F5B00, "LwSquirrel WRAM overlapped TEXTDECOMP ($7
 !COL21_SLOT09_DIRTY_DEFINED = 1
 Col21_Slot09Dirty  = $7F5AD4
 assert Col21_Slot09Dirty < $7F5B00, "Col21_Slot09Dirty overlapped TEXTDECOMP ($7F5B00)"
+
+; Wind Tribe ($3E) Slot-2 linear 4BPP NMI VRAM cache ($7F5AD5..$7F5AD7 inside UNUSED_7F5A58..$7F5AFF)
+!WIND_TRIBE_WRAM_DEFINED = 1
+WindTribe_VramState = $7F5AD5 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5800..$5BFF, $01=live
+WindTribe_LastArea  = $7F5AD6 ; 1B: cached $8A overworld area or $A0 room low byte
+WindTribe_LastInd   = $7F5AD7 ; 1B: cached $00 outdoors or ($80|($A1&$01)) indoors
+assert WindTribe_LastInd+1 <= $7F5B00, "WindTribe WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; Sky Loomi ($2F) Slot-1 linear 4BPP NMI VRAM cache ($7F5AD8..$7F5ADA inside UNUSED_7F5A58..$7F5AFF)
+!SKY_LOOMI_WRAM_DEFINED = 1
+SkyLoomi_VramState  = $7F5AD8 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5400..$57FF, $01=live
+SkyLoomi_LastArea   = $7F5AD9 ; 1B: cached $8A overworld area or $A0 room low byte
+SkyLoomi_LastInd    = $7F5ADA ; 1B: cached $00 outdoors or ($80|($A1&$01)) indoors
+assert SkyLoomi_LastInd+1 <= $7F5B00, "SkyLoomi WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; Running Man ($74) Slot-3 linear 4BPP NMI VRAM cache ($7F5ADB..$7F5ADD inside UNUSED_7F5A58..$7F5AFF)
+!RUNNING_MAN_WRAM_DEFINED = 1
+RunningMan_VramState = $7F5ADB ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5C00..$5FFF, $01=live
+RunningMan_LastArea  = $7F5ADC ; 1B: cached $8A overworld area
+RunningMan_LastInd   = $7F5ADD ; 1B: cached $00 outdoors
+assert RunningMan_LastInd+1 <= $7F5B00, "RunningMan WRAM overlapped TEXTDECOMP ($7F5B00)"

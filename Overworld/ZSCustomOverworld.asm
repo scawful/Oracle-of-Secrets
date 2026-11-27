@@ -6818,6 +6818,15 @@ Sprite_LoadGfxProperties_Interupt:
       if defined("GLACIA_WITCHES_WRAM_DEFINED")
         LDA.b #$00 : STA.l Oracle_GlaciaWitches_VramState
       endif
+      if defined("WIND_TRIBE_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_WindTribe_VramState
+      endif
+      if defined("SKY_LOOMI_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_SkyLoomi_VramState
+      endif
+      if defined("RUNNING_MAN_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_RunningMan_VramState
+      endif
       if defined("NMI_ARBITER_DEFINED")
         LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll|$800000
       endif

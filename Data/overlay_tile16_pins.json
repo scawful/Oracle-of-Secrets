@@ -49,14 +49,14 @@
    ]
   },
   "0DF": {
-   "def": "f929fa29eb29ef09",
+   "def": "f929fa29eb29ee09",
    "users": [
     "ZoraTemple_EntranceAnimation",
     "ov1E"
    ]
   },
   "0E0": {
-   "def": "fa69f969ef49eb69",
+   "def": "fa69f969ee49eb69",
    "users": [
     "ZoraTemple_EntranceAnimation",
     "ov1E"
@@ -107,18 +107,18 @@
   "192": {
    "def": "0f190f190f190f19",
    "users": [
-    "ov5E"
+    "ov4B"
    ]
   },
   "196": {
    "def": "0f1d0f1d0f1d0f1d",
    "users": [
     "Fortress_EntranceAnimation",
-    "ov5E"
+    "ov4B"
    ]
   },
   "205": {
-   "def": "ef49ec499c08fb49",
+   "def": "ee49ec499c08fb49",
    "users": [
     "ZoraTemple_EntranceAnimation",
     "ov1E"
@@ -134,7 +134,7 @@
    ]
   },
   "223": {
-   "def": "ec09ef09fb099c48",
+   "def": "ec09ee09fb099c48",
    "users": [
     "ZoraTemple_EntranceAnimation",
     "ov1E"
@@ -182,7 +182,7 @@
    ]
   },
   "2D5": {
-   "def": "62086408dddd4a08",
+   "def": "6208640886c94a08",
    "users": [
     "ZoraTemple_EntranceAnimation",
     "ov1E"
@@ -361,7 +361,7 @@
    ]
   },
   "730": {
-   "def": "630862484a08dd9d",
+   "def": "630862484a088689",
    "users": [
     "ZoraTemple_EntranceAnimation",
     "ov1E"
@@ -1158,21 +1158,21 @@
    "def": "0f190f191f151f15",
    "users": [
     "Fortress_EntranceAnimation",
-    "ov5E"
+    "ov4B"
    ]
   },
   "9A2": {
    "def": "0f191f150f191f15",
    "users": [
     "Fortress_EntranceAnimation",
-    "ov5E"
+    "ov4B"
    ]
   },
   "9A3": {
    "def": "1f150f191f150f19",
    "users": [
     "Fortress_EntranceAnimation",
-    "ov5E"
+    "ov4B"
    ]
   },
   "9C1": {
@@ -2290,37 +2290,37 @@
   "E96": {
    "def": "d188d288d3880608",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E97": {
    "def": "c8d0c9d006080608",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E9A": {
    "def": "2ee8306831683268",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E9B": {
    "def": "30282ea832283128",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E9C": {
    "def": "2ba8d5882d282c08",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E9D": {
    "def": "d288d28806080608",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   }
  }

@@ -12287,6 +12287,54 @@
         "dma_budget": "2048 B 1-page Yaze-editable 4BPP donor pack",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "mc_running_man_4bpp",
+      "category": "npcs",
+      "active": true,
+      "compiled_4bpp": "Data/graphics/npcs/mc_running_man_4bpp.4bpp",
+      "yaze_4bpp_bin": "Data/graphics/npcs/mc_running_man_4bpp.4bpp",
+      "editable_png": "Data/graphics/npcs/mc_running_man_4bpp_editable.png",
+      "yaze_pal": "Data/graphics/npcs/mc_running_man_4bpp_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_mc_running_man_4bpp.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Running Man ($74, LW OW $00 Slot 3 $C0..$FF, Down0..2 / Up0..1 / Side0..2 facing right)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 8-stage NMI Slot 3 ($5C00..$5FFF, 256 B/f, 0 B CGRAM DMA)",
+        "strict_gutters": true
+      }
     }
   ]
 }

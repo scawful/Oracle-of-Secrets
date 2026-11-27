@@ -8,7 +8,7 @@
   "tile16_bank_pc": "0x324000+0x33C000",
   "tile16_bank_lo_pc": "0x324000",
   "tile16_bank_hi_pc": "0x33C000",
-  "source_rom_sha256": "b83fc8329bcb458ce02bca0eff7c525dbd087ce430d8cb16967f6fc6e5d2915c",
+  "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
   "oost_world1_active": false,
   "locked_gfx_invariants": {
     "slot_0_default": "0x42",
@@ -17,7 +17,13 @@
     },
     "slot_1_locked": "0x43",
     "slot_2_locked": "0x44",
-    "slot_6_locked": "0x3F",
+    "slot_6_default": "0x3F",
+    "slot_6_exceptions": {
+      "0x63": "0xF8",
+      "0x64": "0xF8",
+      "0x6B": "0xF8",
+      "0x6C": "0xF8"
+    },
     "slot_7_default": "0x59",
     "portal_64_only_chr": "0x01D",
     "portal_64_allowed_band": [
@@ -117,9 +123,9 @@
   ],
   "summary": {
     "total_abyss_tile16s": 634,
-    "abyss_only_unpinned": 542,
-    "abyss_only_pinned": 67,
-    "shared_with_other_worlds": 25,
+    "abyss_only_unpinned": 536,
+    "abyss_only_pinned": 68,
+    "shared_with_other_worlds": 30,
     "full_65_hazards": 3,
     "mixed_65_hazards": 17,
     "portal_64_tiles": 1
@@ -6625,7 +6631,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 11,
       "dw_maps_count": 2,
-      "shared_with_other_worlds": false,
+      "shared_with_other_worlds": true,
       "migrated_from_legacy_ids": [
         "0x239"
       ]
@@ -9573,7 +9579,7 @@
       "yaze_label": "Water: 0x2C6 (deep_water)",
       "tile8_quads": [
         {
-          "chr": "0x1FE",
+          "chr": "0x1E4",
           "pal": 7,
           "prio": 0,
           "hflip": false,
@@ -9587,7 +9593,7 @@
           "vflip": false
         },
         {
-          "chr": "0x1FE",
+          "chr": "0x1E4",
           "pal": 7,
           "prio": 0,
           "hflip": false,
@@ -9858,7 +9864,7 @@
           "vflip": false
         },
         {
-          "chr": "0x1FE",
+          "chr": "0x1E4",
           "pal": 7,
           "prio": 0,
           "hflip": false,
@@ -10467,14 +10473,14 @@
           "vflip": true
         },
         {
-          "chr": "0x1FE",
+          "chr": "0x1E4",
           "pal": 7,
           "prio": 0,
           "hflip": false,
           "vflip": false
         },
         {
-          "chr": "0x1FE",
+          "chr": "0x1E4",
           "pal": 7,
           "prio": 0,
           "hflip": false,
@@ -11733,7 +11739,7 @@
           "vflip": false
         },
         {
-          "chr": "0x1C9",
+          "chr": "0x1FE",
           "pal": 7,
           "prio": 0,
           "hflip": true,
@@ -11747,7 +11753,7 @@
           "vflip": false
         },
         {
-          "chr": "0x1CB",
+          "chr": "0x1EF",
           "pal": 7,
           "prio": 0,
           "hflip": true,
@@ -11756,9 +11762,9 @@
       ],
       "tile_types_4quads": [
         "0x08",
-        "0x02",
         "0x08",
-        "0x02"
+        "0x08",
+        "0x00"
       ],
       "walkable_gbc_link": false,
       "walkable_minish_only": false,
@@ -20263,7 +20269,7 @@
           "vflip": false
         },
         {
-          "chr": "0x1FE",
+          "chr": "0x1E4",
           "pal": 7,
           "prio": 0,
           "hflip": false,
@@ -20277,7 +20283,7 @@
           "vflip": true
         },
         {
-          "chr": "0x1FE",
+          "chr": "0x1E4",
           "pal": 7,
           "prio": 0,
           "hflip": false,
@@ -20445,7 +20451,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 1,
       "dw_maps_count": 1,
-      "shared_with_other_worlds": true,
+      "shared_with_other_worlds": false,
       "migrated_from_legacy_ids": [
         "0x75D"
       ]
@@ -20514,7 +20520,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 1,
       "dw_maps_count": 1,
-      "shared_with_other_worlds": true,
+      "shared_with_other_worlds": false,
       "migrated_from_legacy_ids": [
         "0x75E"
       ]
@@ -23210,7 +23216,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 1,
       "dw_maps_count": 1,
-      "shared_with_other_worlds": false,
+      "shared_with_other_worlds": true,
       "migrated_from_legacy_ids": [
         "0x8C6"
       ]
@@ -23280,7 +23286,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 1,
       "dw_maps_count": 1,
-      "shared_with_other_worlds": false,
+      "shared_with_other_worlds": true,
       "migrated_from_legacy_ids": [
         "0x8C7"
       ]
@@ -23347,7 +23353,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 1,
       "dw_maps_count": 1,
-      "shared_with_other_worlds": false,
+      "shared_with_other_worlds": true,
       "migrated_from_legacy_ids": [
         "0x8CB"
       ]
@@ -23414,7 +23420,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 1,
       "dw_maps_count": 1,
-      "shared_with_other_worlds": false,
+      "shared_with_other_worlds": true,
       "migrated_from_legacy_ids": [
         "0x8D3"
       ]
@@ -23481,7 +23487,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 1,
       "dw_maps_count": 1,
-      "shared_with_other_worlds": false,
+      "shared_with_other_worlds": true,
       "migrated_from_legacy_ids": [
         "0x8D4"
       ]
@@ -23548,7 +23554,7 @@
       "world_scope": "abyss_world1",
       "dw_usage_count": 1,
       "dw_maps_count": 1,
-      "shared_with_other_worlds": false,
+      "shared_with_other_worlds": true,
       "migrated_from_legacy_ids": [
         "0x8D5"
       ]
@@ -30368,7 +30374,7 @@
       "yaze_label": "Water: 0xC7C (deep_water)",
       "tile8_quads": [
         {
-          "chr": "0x1C8",
+          "chr": "0x1F7",
           "pal": 7,
           "prio": 0,
           "hflip": true,
@@ -30382,7 +30388,7 @@
           "vflip": false
         },
         {
-          "chr": "0x1CA",
+          "chr": "0x1FF",
           "pal": 7,
           "prio": 0,
           "hflip": true,
@@ -30397,9 +30403,9 @@
         }
       ],
       "tile_types_4quads": [
-        "0x02",
+        "0x00",
         "0x08",
-        "0x02",
+        "0x00",
         "0x08"
       ],
       "walkable_gbc_link": false,
@@ -30562,35 +30568,35 @@
     },
     {
       "tile16_id": "0xC80",
-      "proposed_clean_id": "0x157",
-      "category": "cliffs_ledges_caves",
-      "subcategory": "cliff_or_ledge",
-      "name": "abyss_cliff_or_ledge_c80",
-      "yaze_label": "Cliff: 0xC80 (cliff_or_ledge)",
+      "proposed_clean_id": "0x210",
+      "category": "water_streams_falls",
+      "subcategory": "deep_water",
+      "name": "abyss_deep_water_c80",
+      "yaze_label": "Water: 0xC80 (deep_water)",
       "tile8_quads": [
         {
-          "chr": "0x1C8",
+          "chr": "0x1F7",
           "pal": 7,
           "prio": 0,
           "hflip": false,
           "vflip": false
         },
         {
-          "chr": "0x1C9",
+          "chr": "0x1FE",
           "pal": 7,
           "prio": 0,
           "hflip": false,
           "vflip": false
         },
         {
-          "chr": "0x1CA",
+          "chr": "0x1FF",
           "pal": 7,
           "prio": 0,
           "hflip": false,
           "vflip": false
         },
         {
-          "chr": "0x1CB",
+          "chr": "0x1EF",
           "pal": 7,
           "prio": 0,
           "hflip": false,
@@ -30598,10 +30604,10 @@
         }
       ],
       "tile_types_4quads": [
-        "0x02",
-        "0x02",
-        "0x02",
-        "0x02"
+        "0x00",
+        "0x08",
+        "0x00",
+        "0x00"
       ],
       "walkable_gbc_link": false,
       "walkable_minish_only": false,
@@ -30897,7 +30903,7 @@
     },
     {
       "tile16_id": "0xCA0",
-      "proposed_clean_id": "0x158",
+      "proposed_clean_id": "0x157",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_ca0",
@@ -31034,7 +31040,7 @@
     },
     {
       "tile16_id": "0xCA6",
-      "proposed_clean_id": "0x159",
+      "proposed_clean_id": "0x158",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_ca6",
@@ -31238,7 +31244,7 @@
     },
     {
       "tile16_id": "0xCA9",
-      "proposed_clean_id": "0x15A",
+      "proposed_clean_id": "0x159",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_ca9",
@@ -31509,7 +31515,7 @@
     },
     {
       "tile16_id": "0xCBA",
-      "proposed_clean_id": "0x15B",
+      "proposed_clean_id": "0x15A",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_cba",
@@ -31579,7 +31585,7 @@
     },
     {
       "tile16_id": "0xCBB",
-      "proposed_clean_id": "0x15C",
+      "proposed_clean_id": "0x15B",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_cbb",
@@ -31646,7 +31652,7 @@
     },
     {
       "tile16_id": "0xCBC",
-      "proposed_clean_id": "0x15D",
+      "proposed_clean_id": "0x15C",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_cbc",
@@ -31786,7 +31792,7 @@
     },
     {
       "tile16_id": "0xCBE",
-      "proposed_clean_id": "0x15E",
+      "proposed_clean_id": "0x15D",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_cbe",
@@ -31856,7 +31862,7 @@
     },
     {
       "tile16_id": "0xCBF",
-      "proposed_clean_id": "0x15F",
+      "proposed_clean_id": "0x15E",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_cbf",
@@ -32931,7 +32937,7 @@
     },
     {
       "tile16_id": "0xD00",
-      "proposed_clean_id": "0x160",
+      "proposed_clean_id": "0x15F",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_d00",
@@ -32999,7 +33005,7 @@
     },
     {
       "tile16_id": "0xD01",
-      "proposed_clean_id": "0x161",
+      "proposed_clean_id": "0x160",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_d01",
@@ -33137,7 +33143,7 @@
     },
     {
       "tile16_id": "0xD06",
-      "proposed_clean_id": "0x162",
+      "proposed_clean_id": "0x161",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_d06",
@@ -33205,7 +33211,7 @@
     },
     {
       "tile16_id": "0xD07",
-      "proposed_clean_id": "0x163",
+      "proposed_clean_id": "0x162",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_d07",
@@ -33413,7 +33419,7 @@
     },
     {
       "tile16_id": "0xD13",
-      "proposed_clean_id": "0x164",
+      "proposed_clean_id": "0x163",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_d13",
@@ -33481,7 +33487,7 @@
     },
     {
       "tile16_id": "0xD14",
-      "proposed_clean_id": "0x165",
+      "proposed_clean_id": "0x164",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_d14",
@@ -33549,7 +33555,7 @@
     },
     {
       "tile16_id": "0xD17",
-      "proposed_clean_id": "0x166",
+      "proposed_clean_id": "0x165",
       "category": "cliffs_ledges_caves",
       "subcategory": "solid_terrain",
       "name": "abyss_solid_terrain_d17",
@@ -33756,7 +33762,7 @@
     },
     {
       "tile16_id": "0xD1F",
-      "proposed_clean_id": "0x167",
+      "proposed_clean_id": "0x166",
       "category": "cliffs_ledges_caves",
       "subcategory": "solid_terrain",
       "name": "abyss_solid_terrain_d1f",
@@ -33963,7 +33969,7 @@
     },
     {
       "tile16_id": "0xD25",
-      "proposed_clean_id": "0x168",
+      "proposed_clean_id": "0x167",
       "category": "cliffs_ledges_caves",
       "subcategory": "solid_terrain",
       "name": "abyss_solid_terrain_d25",
@@ -34030,7 +34036,7 @@
     },
     {
       "tile16_id": "0xD27",
-      "proposed_clean_id": "0x169",
+      "proposed_clean_id": "0x168",
       "category": "cliffs_ledges_caves",
       "subcategory": "solid_terrain",
       "name": "abyss_solid_terrain_d27",
@@ -40744,7 +40750,7 @@
     },
     {
       "tile16_id": "0xE66",
-      "proposed_clean_id": "0x16A",
+      "proposed_clean_id": "0x169",
       "category": "cliffs_ledges_caves",
       "subcategory": "cliff_or_ledge",
       "name": "abyss_cliff_or_ledge_e66",

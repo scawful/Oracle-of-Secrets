@@ -505,6 +505,15 @@ Underworld_LoadRoom_ExitHook:
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
   JSL Ocarina_ResetState_Long
 endif
+if defined("WIND_TRIBE_WRAM_DEFINED")
+  LDA.b #$00 : STA.l WindTribe_VramState
+endif
+if defined("SKY_LOOMI_WRAM_DEFINED")
+  LDA.b #$00 : STA.l SkyLoomi_VramState
+endif
+if defined("RUNNING_MAN_WRAM_DEFINED")
+  LDA.b #$00 : STA.l RunningMan_VramState
+endif
   LDA.b $A0
   CMP.b #$27 : BEQ .do_watergate
   CMP.b #$25 : BNE .skip_watergate

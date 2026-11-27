@@ -78,7 +78,7 @@ PRIVATE_PALETTES = {0x1A: 0x0924, 0x22: 0x0BF4, 0x24: 0x0CA8, 0x26: 0x0D5C}
 KIT_SHEETS = frozenset(range(0xF3, 0xFF)) - {0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC}  # $F5 is Sky slot 1; $F6 is the map $22 pit sheet; $F7/$F8 are the Abyss $63 windmill; $F9 is the Shrine of Power door 5 sheet; $FA-$FC are Lyra/Tail OW sheets; $F3/$F4 remain Glacia-owned.
 KIT_SHEET_ORG, KIT_SHEET_END = 0x458000, 0x45F000
 REMAP_BANK_ORG, REMAP_BANK_END = 0x638000, 0x63C000
-SYNC_BANK_ORG, SYNC_BANK_END = 0x64C000, 0x64F000
+SYNC_BANK_ORG, SYNC_BANK_END = 0x64A000, 0x64C000
 VERDICTS = ("routed", "partial", "words_only", "in_base")
 
 

@@ -36,6 +36,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
+import mc_lw_sp4_style as mc_style  # noqa: E402
 import yaze_4bpp_kit as kit  # noqa: E402
 
 OUT_DIR = ROOT / "Data/graphics/npcs"
@@ -95,10 +96,45 @@ BUILTIN_SHEET_ASCII: tuple[str, ...] = (
 
 def builtin_sheet_grid() -> list[list[int]]:
     assert len(BUILTIN_SHEET_ASCII) == SHEET_H
-    grid: list[list[int]] = []
+    raw: list[list[int]] = []
     for row in BUILTIN_SHEET_ASCII:
         assert len(row) == SHEET_W
-        grid.append([LEGEND[ch] for ch in row])
+        raw.append([LEGEND[ch] for ch in row])
+
+    grid = [r[:] for r in raw]
+
+    def _copy_rect(dst_x: int, dst_y: int, patch: list[list[int]], src_y: int = 0, h: int | None = None) -> None:
+        hh = len(patch) if h is None else h
+        w = len(patch[0])
+        for yy in range(hh):
+            grid[dst_y + yy][dst_x : dst_x + w] = patch[src_y + yy][:]
+
+    def _get_rect(x0: int, y0: int, w: int, h: int) -> list[list[int]]:
+        return [raw[y0 + yy][x0 : x0 + w] for yy in range(h)]
+
+    def _harm_16x24(tx: int, ty: int, bx: int, by: int, **kw) -> None:
+        joined = _get_rect(tx, ty, 16, 16) + _get_rect(bx, by, 16, 8)
+        out = mc_style.harmonize_wayward_pose(joined, **kw)
+        _copy_rect(tx, ty, out, 0, 16)
+        _copy_rect(bx, by, out, 16, 8)
+
+    # Pack Peddler (32x32 at x=0..31)
+    _copy_rect(0, 0, mc_style.harmonize_wayward_pose(_get_rect(0, 0, 32, 32)))
+    # Postman F0 ($44+$64) & F1 ($46+$74)
+    _harm_16x24(32, 0, 32, 16)
+    _harm_16x24(48, 0, 32, 24)
+    # Master Carpenter F0 ($48+$66) & F1 ($4A+$76)
+    _harm_16x24(64, 0, 48, 16)
+    _harm_16x24(80, 0, 48, 24)
+    # Anju Stand ($4C+$68) & Wave ($4E+$68) — 2-tone coral/crimson hair + #292929 ink
+    _harm_16x24(96, 0, 64, 16, enrich_red_hair=True)
+    _harm_16x24(112, 0, 64, 16, enrich_red_hair=True)
+    # Sweet Granny ($6A+$78)
+    _harm_16x24(80, 16, 64, 24)
+    # Wise Staff Elder F0 ($6C+$6E) & F1 ($6C+$7E) — remove stray olive green puddle + #292929 ink
+    _harm_16x24(96, 16, 112, 16, replace_stray_green=True)
+    _harm_16x24(96, 16, 112, 24, replace_stray_green=True)
+
     return grid
 
 

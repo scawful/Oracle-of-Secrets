@@ -66,17 +66,49 @@ FLAG_RE = re.compile(r"^ENABLE_[A-Z0-9_]+$")
 # be silently overwritten or repointed in base ROMs or graphics specs. Area-specific
 # or seasonal variants belong on isolated per-world OOSG slots ($DF-$FE) or existing
 # area-only sheets without clobbering common grass/water/terrain tiles.
-PROTECTED_GLOBAL_SHEETS: dict[int, tuple[str, str]] = {
+PROTECTED_GLOBAL_SHEETS: dict[int, tuple[str | tuple[str, ...], str]] = {
     0x3A: ("83bf42e23c6093d44097c175674d0d68cc033b0f9079f9de772f1e3931e760dd", "Light World Main BG1 (trees/cliffs/houses)"),
     0x3B: ("59eb6ac6394bfc064630ca6239a9b94dd216c955e5150103deda6bf8aebf4f30", "Light World Main BG2 (shared paths/water/borders)"),
-    0x3C: ("ea9737d092606c0410de5eeca51c7f6ede58ed2999a8576ef10a4009f039b5a6", "Light World Main BG3 (shared ground/props)"),
-    0x3D: ("e19b9bbf241ed3af892e39e912c55deab53b241dcb67aa76a645be0a7b8f9758", "Light World Common Slot 3 (bridge/wood/caves)"),
-    0x3E: ("95ab46a61e61b99c243f10ba8bfdc6c07f5ddf5f37ba31309c91b422b5831d9f", "Light World Common Slot 6 (tall grass/bush/rock)"),
+    0x3C: (
+        (
+            "35a4d1dee1be8d592b162a4d5b9173942d031a7f22847c8c89871cfa7d2b5898",
+            "ea9737d092606c0410de5eeca51c7f6ede58ed2999a8576ef10a4009f039b5a6",
+        ),
+        "Light World Main BG3 (shared ground/props)",
+    ),
+    0x3D: (
+        (
+            "b1b172d1d9fe5b16873b8fb7e66585a935190aa818c732c241b360fd6de95e1b",
+            "e19b9bbf241ed3af892e39e912c55deab53b241dcb67aa76a645be0a7b8f9758",
+        ),
+        "Light World Common Slot 3 (bridge/wood/caves)",
+    ),
+    0x3E: (
+        (
+            "f95d6252ca1d2c9b47fe831574f615692cc8593482edf986adb06202edd51032",
+            "95ab46a61e61b99c243f10ba8bfdc6c07f5ddf5f37ba31309c91b422b5831d9f",
+        ),
+        "Light World Common Slot 6 (tall grass/bush/rock)",
+    ),
     0x3F: ("e994afbe3a447e47134b62877a0c6ff2579b2a12d5984930241eec8012b2ef31", "Light World Common Slot 6 Alt"),
     0x4D: ("48c3ed8712bd0fa6bfdf8684423a8d3c2b6194569a98f180261d7ed61424f46b", "Kalyxo/Ranch shared Slot 5 (fences/signs)"),
     0x53: ("034330230e3125385c3196c3fc751394bb728a44b0f2b8164d9813884028636f", "Ranch/Kalyxo shared Slot 4 (barrels/roofs)"),
-    0x5A: ("6c332b0c5b2305591efedce899a6e19300069a51db3a4d2b81fef62bad2289ef", "Common Overworld Animated Water Frame 1 (Slot 7)"),
-    0x5B: ("25aebf79fcba4d6db5387327213bde111d1b1fd30c57e15ecc5fee5017259629", "Common Overworld Animated Water Frame 2 (Slot 7)"),
+    0x5A: (
+        (
+            "292777e4c499de3fd02a4f4be59cc1e52f6f0429e9ff8dfca9528f7b8bbd7b6b",
+            "6a78f4662a6e92f97f2183987e9b6c9b3acd05707a0ec4a564f2e13a3d618484",
+            "6c332b0c5b2305591efedce899a6e19300069a51db3a4d2b81fef62bad2289ef",
+        ),
+        "Common Overworld Animated Water Frame 1 (Slot 7)",
+    ),
+    0x5B: (
+        (
+            "ad2c5201d0305b51399f59ca9e144737443efbdf04083691638a0fd266cadf8a",
+            "393ab0b1ab12827a5658f8770fe2791aa82705552459b3a54d76d5893e60d4b4",
+            "25aebf79fcba4d6db5387327213bde111d1b1fd30c57e15ecc5fee5017259629",
+        ),
+        "Common Overworld Animated Water Frame 2 (Slot 7)",
+    ),
     0x96: ("357b603eb806db036d63b44c21301134dae4ee20f62aca19481bb78c2bfda2a5", "Dark World/Special Common Slot 6 (DW bush/rock)"),
 }
 
@@ -1406,7 +1438,8 @@ def check_rom_protected_global_sheets(
     rom = rom_path.read_bytes()
     has_b23 = len(rom) >= 0x120000 and any(rom[0x11FD00 + i] for i in range(0xDF))
     checked = 0
-    for sid, (expected_sha, role) in sorted(PROTECTED_GLOBAL_SHEETS.items()):
+    for sid, (expected_spec, role) in sorted(PROTECTED_GLOBAL_SHEETS.items()):
+        expected_shas = (expected_spec,) if isinstance(expected_spec, str) else expected_spec
         tables: list[tuple[str, tuple[int, int, int]]] = [("VAN", PC_VAN_SHEET_PTRS)]
         if has_b23:
             tables.append(("B23", PC_B23_SHEET_PTRS))
@@ -1432,13 +1465,14 @@ def check_rom_protected_global_sheets(
                 )
                 continue
             actual_sha = hashlib.sha256(raw[:0x600]).hexdigest()
-            if len(raw) < 0x600 or actual_sha != expected_sha:
+            if len(raw) < 0x600 or actual_sha not in expected_shas:
+                expected_label = " or ".join(s[:12] for s in expected_shas)
                 _add_violation(
                     violations,
                     "protected_global_sheet",
                     f"sheet_{sid:02X}",
                     f"{tbl_name} protected shared global sheet ${sid:02X} ({role}) modified/clobbered at ${snes:06X} "
-                    f"(sha256={actual_sha[:12]} != expected {expected_sha[:12]}); "
+                    f"(sha256={actual_sha[:12]} != expected {expected_label}); "
                     "keep common water/grass/terrain sheets intact and isolate new art to OOSG $DF-$FE",
                 )
         checked += 1

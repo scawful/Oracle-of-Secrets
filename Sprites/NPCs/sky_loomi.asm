@@ -53,6 +53,14 @@
 !ImpervSwordHammer  = 01
 !Boss               = 00
 
+!SKY_LOOMI_NMI_UPLOAD = 1
+if not(defined("SKY_LOOMI_WRAM_DEFINED"))
+  !Slot1Owner_SkyLoomi = $09
+  SkyLoomi_VramState   = $7F5AD8
+  SkyLoomi_LastArea    = $7F5AD9
+  SkyLoomi_LastInd     = $7F5ADA
+endif
+
 %Set_Sprite_Properties(Sprite_Loomi_Prep, Sprite_Loomi_Long)
 
 ; Returns Carry SET if current screen/room is an authorized Sky/Temple Loomi location.
@@ -90,6 +98,9 @@ Sprite_Loomi_Prep:
     PLB : RTL
 
   .allowed
+  if !SKY_LOOMI_NMI_UPLOAD == 1
+    JSL SkyLoomi_EnsureVramLoaded
+  endif
   ; If SprSubtype was already set nonzero (e.g. dynamic spawner/test), honor it.
   LDA.w SprSubtype, X : BNE .have_subtype
 
@@ -171,6 +182,9 @@ Sprite_Loomi_Long:
     PLB : RTL
 
   .allowed
+  if !SKY_LOOMI_NMI_UPLOAD == 1
+    JSL SkyLoomi_EnsureVramLoaded
+  endif
   JSR Sprite_Loomi_Draw
   BCS .skip_shadow
     ; Ground subtypes ($00-$03, $07-$08) draw vanilla small shadow
@@ -376,3 +390,272 @@ Sprite_Loomi_Draw:
   db $02, $02
   db $02, $00, $00, $02
 }
+
+if !SKY_LOOMI_NMI_UPLOAD == 1
+pushpc
+org $67A000 ; @manifest-org-bank=$67
+if defined("WindTribe_Bank67End")
+  assert WindTribe_Bank67End <= $67A000, "WindTribe overlapped SkyLoomi Bank $67 slice ($67A000)"
+endif
+
+SkyLoomi_Bank67Start:
+
+; -----------------------------------------------------------------------------
+; SkyLoomi_EnsureVramLoaded
+; Registers Slot-1 ownership ($5400..$57FF) for Sky Loomi ($2F) and arms the
+; 8-stage 4BPP NMI stream on room/area entry or incremental VRAM overlap.
+; Preserves full 16-bit A, X, Y, caller P, and DBR. Pure stack+Long (0 DP writes).
+; -----------------------------------------------------------------------------
+SkyLoomi_EnsureVramLoaded:
+{
+  PHP
+  REP #$30
+  PHA : PHX : PHY
+  SEP #$30
+
+  LDA.b INDOORS : BNE .indoors
+    LDA.b #$00 : TAY                       ; Y = ind_key ($00 outdoors)
+    LDA.b OWSCR : TAX                      ; X = area
+    BRA .got_key
+.indoors
+  LDA.b $A1 : AND.b #$01 : ORA.b #$80 : TAY
+  LDA.b $A0 : TAX                          ; X = room low byte
+
+.got_key
+  REP #$30
+  TXA : AND.w #$00FF
+  PHA
+  TYA : AND.w #$00FF : XBA
+  ORA 1, S : TAX                           ; X = (ind << 8) | area
+  PLA
+
+if defined("NMI_ARBITER_DEFINED")
+  LDY.w #$0000                             ; substate = 0
+  SEP #$20
+  LDA.b #!Slot1Owner_SkyLoomi
+  JSL Slot1_Acquire|$800000
+  BCC .check_reload
+    REP #$20
+    TXA
+    SEP #$20
+    STA.l SkyLoomi_LastArea
+    XBA
+    STA.l SkyLoomi_LastInd
+    BRA .done
+.check_reload
+  SEP #$20
+  LDA.b $19 : BNE .rearm
+  LDA.l $7E0412 : BEQ .done
+  CMP.b #$10 : BCC .rearm
+  BRA .done
+.rearm
+  LDA.b #$80
+  STA.l SkyLoomi_VramState
+  STA.l Slot1_Stage
+  STA.l Slot1_LaneVramMirror+!Slot1Owner_SkyLoomi
+  REP #$20
+  TXA
+  SEP #$20
+  STA.l SkyLoomi_LastArea
+  XBA
+  STA.l SkyLoomi_LastInd
+else
+  SEP #$30
+  LDA.b $19 : BNE .arm_local
+  LDA.l $7E0412 : BEQ +
+  CMP.b #$10 : BCC .arm_local
++
+  LDA.l SkyLoomi_VramState : BEQ .arm_local
+  REP #$20 : TXA : SEP #$20
+  CMP.l SkyLoomi_LastArea : BNE .arm_local
+  XBA
+  CMP.l SkyLoomi_LastInd : BNE .arm_local
+  BRA .done
+.arm_local
+  REP #$20 : TXA : SEP #$20
+  STA.l SkyLoomi_LastArea
+  XBA
+  STA.l SkyLoomi_LastInd
+  LDA.b #$80 : STA.l SkyLoomi_VramState
+endif
+
+.done
+  REP #$30
+  PLY : PLX : PLA
+  PLP
+  RTL
+}
+
+; Verify active Sky/Temple location & cached key (M=8, X=16, DBR=$00).
+; Returns Carry SET if valid, Carry CLEAR if caller should abort.
+SkyLoomi_CheckCtx:
+{
+  LDA.b INDOORS : BNE .check_uw
+    LDA.l SkyLoomi_LastInd : BNE .bad
+    LDA.b OWSCR : CMP.l SkyLoomi_LastArea : BNE .bad
+    CMP.b #$84 : BCC .bad
+    CMP.b #$88 : BCC .ok
+    CMP.b #$8C : BCC .bad
+    CMP.b #$90 : BCS .bad
+.ok
+    SEC : RTS
+.check_uw
+  LDA.b $A1 : AND.b #$01 : ORA.b #$80
+  CMP.l SkyLoomi_LastInd : BNE .bad
+  LDA.b $A0 : CMP.l SkyLoomi_LastArea : BNE .bad
+  REP #$20
+  LDA.b $A0
+  CMP.w #$00F7 : BEQ .ok16
+  CMP.w #$0065 : BEQ .ok16
+  CMP.w #$0129 : BCC .bad16
+  CMP.w #$012E : BCC .ok16
+.bad16
+  SEP #$20
+.bad
+  CLC : RTS
+.ok16
+  SEP #$20
+  SEC : RTS
+}
+
+; Stream one 256-byte linear chunk -> Slot 1 ($5400 + s*$80) (M=8, X=16, DBR=$00).
+SkyLoomi_DmaOneStage:
+{
+  PHX : PHY
+  LDA.b #$80 : STA.w $2115
+  LDA.b #SkyLoomi_GfxStart>>16 : STA.w $4304
+
+  REP #$20
+  LDA.w #$1801 : STA.w $4300
+  LDA.l SkyLoomi_VramState : AND.w #$0007
+  XBA                                      ; s << 8 ($0000..$0700)
+  PHA
+  CLC : ADC.w #SkyLoomi_GfxStart&$FFFF : STA.w $4302
+  PLA
+  LSR A                                    ; s << 7 ($0000..$0380)
+  CLC : ADC.w #$5400 : STA.w $2116
+  LDA.w #$0100 : STA.w $4305               ; 256 B linear burst
+  SEP #$20
+  LDA.b #$01 : STA.w $420B
+
+  LDA.l SkyLoomi_VramState : INC A
+  CMP.b #$88 : BCC +
+    LDA.b #$01                             ; Stage 7 complete -> live!
+  +
+  STA.l SkyLoomi_VramState
+if defined("NMI_ARBITER_DEFINED")
+  STA.l Slot1_LaneVramMirror+!Slot1Owner_SkyLoomi
+  BPL .stage_done
+    STA.l Slot1_Stage
+    BRA .stage_sync_end
+.stage_done
+  PHA
+  LDA.b #$00 : STA.l Slot1_Stage
+  PLA
+.stage_sync_end
+endif
+
+  ; Restore animated BG DMA defaults for $008B5C
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+  PLY : PLX
+  RTS
+}
+
+; -----------------------------------------------------------------------------
+; SkyLoomi_NmiUpload
+; Priority-2 MidframeGuards NMI entry (M=8, X=16, DBR=$00).
+; Exit: M=8, X=16, DBR=$00, $4304=#$7E, $4302=$0ADC; Carry SET if DMA ran.
+; -----------------------------------------------------------------------------
+SkyLoomi_NmiUpload:
+{
+  SEP #$20
+  REP #$10
+
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_SkyLoomi : BNE .abort_near
+endif
+  JSR SkyLoomi_CheckCtx : BCC .abort_near
+
+  LDA.l SkyLoomi_VramState
+  BPL .idle_near
+  CMP.b #$88 : BCS .abort_near
+  LDA.b $19 : BNE .yield_near
+  LDA.w $0412 : BEQ +
+  CMP.b #$10 : BCC .yield_near
++
+  BRA .check_budget
+.abort_near
+  JMP .abort
+.idle_near
+  JMP .idle
+.yield_near
+  JMP .yield
+.check_budget
+
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #256
+  JSL NmiArbiter_TrySpend|$800000
+  SEP #$20
+  BCC +
+    JMP .yield
+  +
+endif
+
+  JSR SkyLoomi_DmaOneStage
+  SEC
+  RTL
+
+.abort
+  LDA.b #$00 : STA.l SkyLoomi_VramState
+.yield
+.idle
+  CLC
+  RTL
+}
+
+; -----------------------------------------------------------------------------
+; SkyLoomi_ArbiterStage
+; Priority-3 NmiArbiter_RunSlot1 entry (M=8, X=16, DBR=$00; 256 B already spent).
+; Exit: A = updated SkyLoomi_VramState (M=8, X=16, DBR=$00).
+; -----------------------------------------------------------------------------
+SkyLoomi_ArbiterStage:
+{
+  SEP #$20
+  REP #$10
+  JSR SkyLoomi_CheckCtx : BCC .abort
+  LDA.l SkyLoomi_VramState
+  BPL .ret_state
+  CMP.b #$88 : BCS .abort
+  LDA.b $19 : BNE .ret_state
+  LDA.w $0412 : BEQ +
+  CMP.b #$10 : BCC .ret_state
++
+  JSR SkyLoomi_DmaOneStage
+if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
+  LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+endif
+.ret_state
+  LDA.l SkyLoomi_VramState
+  RTL
+.abort
+  LDA.b #$00 : STA.l SkyLoomi_VramState
+  RTL
+}
+
+; 2,048 bytes: 128x32 linear 4BPP sheet -> Slot 1 CHR $40..$7F ($5400..$57FF)
+SkyLoomi_GfxStart:
+  incbin "Data/graphics/npcs/sky_loomi_4bpp.4bpp"
+SkyLoomi_GfxEnd:
+
+assert SkyLoomi_GfxEnd-SkyLoomi_GfxStart == $0800, "SkyLoomi 4BPP GFX must be 2048 bytes (128x32 linear)"
+assert (SkyLoomi_GfxStart>>16) == ((SkyLoomi_GfxEnd-1)>>16), "SkyLoomi GFX DMA source crossed bank"
+
+SkyLoomi_Bank67End:
+print "SkyLoomi Bank $67 end PC: ", pc, " (", dec(SkyLoomi_Bank67End-SkyLoomi_Bank67Start), " bytes)"
+assert pc() <= $67AC00, "SkyLoomi exceeded Bank $67 slice ($67A000..$67ABFF before RunningMan)"
+pullpc
+endif

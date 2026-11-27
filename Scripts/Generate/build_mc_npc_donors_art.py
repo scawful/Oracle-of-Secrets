@@ -32,6 +32,7 @@ GEN_DIR = Path(__file__).resolve().parent
 if str(GEN_DIR) not in sys.path:
     sys.path.insert(0, str(GEN_DIR))
 
+import mc_lw_sp4_style as mc_style  # noqa: E402
 import yaze_4bpp_kit as kit  # noqa: E402
 
 DEFAULT_MC_DIR = (
@@ -652,6 +653,11 @@ def build_donor_sheet_grid(spec: DonorSpec, imgs: dict[str, Image.Image], bands:
             )
         if w > 32 or h > 32:
             raise ValueError(f"{spec.asset_id} pose {slot_idx} exceeds 32x32: {w}x{h}")
+        crop = mc_style.harmonize_wayward_pose(
+            crop,
+            enrich_red_hair=(spec.asset_id == "mc_donor_09_blue_skirt_girl"),
+            replace_stray_green=(spec.asset_id in ("mc_donor_18_staff_elder", "mc_donor_07_bonnet_cook", "mc_donor_10_orange_pigtails")),
+        )
         ox = slot_idx * 32 + (32 - w) // 2
         oy = 32 - h  # Bottom-align cleanly in the 32px Yaze cell
         _blit(sheet, crop, ox, oy)
@@ -663,7 +669,7 @@ def build_wayward_mc_cast_grid(
     *,
     root: Path = ROOT,
 ) -> tuple[kit.Grid, bytes]:
-    """Build 128x32 Slot-1 Pack 2 (Talon + MC Elder + untouched Wave2 Anju/SweetGranny)."""
+    """Build 128x32 Slot-1 Pack 2 (Talon + MC Elder + unified Wave2 Anju/SweetGranny)."""
     wave2_path = root / "Data/graphics/npcs/wayward_wave2.4bpp"
     wave2_raw = wave2_path.read_bytes()
     if len(wave2_raw) != 2048:
@@ -673,18 +679,19 @@ def build_wayward_mc_cast_grid(
 
     # 1. Literal 1:1 Talon Front (19x25 tight) at x=0..23, y=0..31 -> centered at x=2, feet at y=30
     talon_f, tfw, tfh = _extract_grid_cell(imgs["minish_npcs_01.png"], 1, 2, strip_rpg_shadow=True)
-    _blit(sheet, talon_f, (24 - tfw) // 2, 31 - tfh)
+    _blit(sheet, mc_style.harmonize_wayward_pose(talon_f), (24 - tfw) // 2, 31 - tfh)
 
     # 2. Literal 1:1 Talon Side (17x24 tight) at x=24..47, y=0..31 -> x=24+3=27..43, feet at y=30
     talon_s, tsw, tsh = _extract_grid_cell(imgs["minish_npcs_01.png"], 0, 3, strip_rpg_shadow=True)
-    _blit(sheet, talon_s, 24 + (24 - tsw) // 2, 31 - tsh)
+    _blit(sheet, mc_style.harmonize_wayward_pose(talon_s), 24 + (24 - tsw) // 2, 31 - tsh)
 
     # 3. Literal 1:1 MC Elder Front F0 (16x21 tight) -> top at (48,0), bot 8px at (48,16..23)
     eld_f0, ef0w, ef0h = _extract_grid_cell(imgs["minish_npcs_03.png"], 7, 2, strip_rpg_shadow=True)
-    _blit(sheet, eld_f0, 48 + (16 - ef0w) // 2, 24 - ef0h)
+    _blit(sheet, mc_style.harmonize_wayward_pose(eld_f0), 48 + (16 - ef0w) // 2, 24 - ef0h)
 
     # 4. Literal 1:1 MC Elder Front F1 (16x20 tight) -> top 16x16 at (64,0..15), bot 16x8 at (48,24..31)
     eld_f1, ef1w, ef1h = _extract_grid_cell(imgs["minish_npcs_03.png"], 6, 2, strip_rpg_shadow=True)
+    eld_f1 = mc_style.harmonize_wayward_pose(eld_f1)
     f1_y0 = 24 - ef1h
     ox1 = 64 + (16 - ef1w) // 2
     for yy in range(ef1h):
@@ -700,6 +707,7 @@ def build_wayward_mc_cast_grid(
 
     # 5. Literal 1:1 MC Elder Side (16x20 tight) -> top 16x16 at (80,0..15), bot 16x8 at (112,16..23)
     eld_s, esw, esh = _extract_grid_cell(imgs["minish_npcs_03.png"], 6, 3, strip_rpg_shadow=True)
+    eld_s = mc_style.harmonize_wayward_pose(eld_s)
     es_y0 = 24 - esh
     oxs = 80 + (16 - esw) // 2
     for yy in range(esh):

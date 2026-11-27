@@ -272,7 +272,7 @@ pullpc
     !ABYSS_GBC_ITEMS_FX_NMI_UPLOAD = 1
   endif
   !ABYSS_MINIBOSS_NMI_UPLOAD = 1
-  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD")
+  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD")
     pushpc
     org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
       assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -309,6 +309,15 @@ pullpc
       endif
       if defined("GLACIA_WITCHES_NMI_UPLOAD")
         LDA.l GlaciaWitches_VramState : BMI .check_module
+      endif
+      if defined("WIND_TRIBE_NMI_UPLOAD")
+        LDA.l WindTribe_VramState : BMI .check_module
+      endif
+      if defined("SKY_LOOMI_NMI_UPLOAD")
+        LDA.l SkyLoomi_VramState : BMI .check_module
+      endif
+      if defined("RUNNING_MAN_NMI_UPLOAD")
+        LDA.l RunningMan_VramState : BMI .check_module
       endif
     .vanilla_continue
       LDA.w $0AF4 : BNE .bird
@@ -361,6 +370,27 @@ pullpc
       if defined("GLACIA_WITCHES_NMI_UPLOAD")
         LDA.l GlaciaWitches_VramState : BPL +
           JSL GlaciaWitches_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_wind_tribe
+      if defined("WIND_TRIBE_NMI_UPLOAD")
+        LDA.l WindTribe_VramState : BPL +
+          JSL WindTribe_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_sky_loomi
+      if defined("SKY_LOOMI_NMI_UPLOAD")
+        LDA.l SkyLoomi_VramState : BPL +
+          JSL SkyLoomi_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_running_man
+      if defined("RUNNING_MAN_NMI_UPLOAD")
+        LDA.l RunningMan_VramState : BPL +
+          JSL RunningMan_NmiUpload|$800000
           BCS .done_custom_dma
         +
       endif

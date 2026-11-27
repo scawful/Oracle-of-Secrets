@@ -2515,6 +2515,46 @@ class EditorManagedRegionsTest(unittest.TestCase):
             ],
         )
 
+    def test_oost_split_world1_ownership_requires_active_canonical_tables(self) -> None:
+        rom = self.fixture.write_dev_rom(rom_size=0x400000)
+        data = bytearray(rom.read_bytes())
+        header = bytes.fromhex(
+            "4f4f5354 0100 0400 0010 0300 00803d00 00c06400 00803d00 00c06700 00000000")
+        data[0x7FF10:0x7FF30] = header
+        rom.write_bytes(data)
+        fallback = derive_editor_managed_regions(rom)
+        data[0x7FF16] = 5
+        rom.write_bytes(data)
+        self.assertEqual(derive_editor_managed_regions(rom), fallback + [
+            {"start": "0x64C000", "end": "0x658000"},
+            {"start": "0x67C000", "end": "0x688000"},
+        ])
+        data[0x7FF22] = 0x65
+        rom.write_bytes(data)
+        with self.assertRaisesRegex(ManifestGenerationError, "Unsupported OOST"):
+            derive_editor_managed_regions(rom)
+
+    def test_oost_bounds_reject_unbounded_or_overlapping_kit(self) -> None:
+        path = "Dungeons/Data/kits/kits.asm"
+        regions = [{"start": "0x64C000", "end": "0x658000"}]
+        for org, tail, ok in [
+            (0x64A000, 'assert pc() <= $64C000, "kit limit"', True),
+            (0x64C000, 'assert pc() <= $64F000, "old placement"', False),
+            (0x64A000, 'assert pc() <= $64C000, "kit limit"\ndb $01', False),
+            (0x64A000, 'if 0\nassert pc() <= $64C000\nendif', False),
+        ]:
+            with self.subTest(org=org, tail=tail):
+                self.fixture.write_text(path, f"org ${org:06X}\ndb $01\n{tail}\npullpc\n")
+                hook = HookEntry(org, "kit", "data", None, path + ":1")
+                def validate():
+                    _validate_expanded_hooks_disjoint_from_editor_regions(
+                        [hook], regions, self.fixture.root)
+                if ok:
+                    validate()
+                else:
+                    with self.assertRaises(ManifestGenerationError):
+                        validate()
+
     def test_native_authoring_table_is_exact_editor_managed_range(self) -> None:
         rom_path = self.fixture.write_dev_rom()
         self.assertNotIn(

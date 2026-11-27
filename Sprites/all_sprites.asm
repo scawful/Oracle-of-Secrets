@@ -569,6 +569,12 @@ incsrc "Sprites/NPCs/sky_loomi.asm"
 incsrc "Sprites/NPCs/sky_wind_tribe.asm"
 %log_end("sky_wind_tribe", !LOG_SPRITES)
 
+; Running Man ($74, LW OW $00 Slot 3): MC 4BPP linear sprite sheet + OAM override.
+; Bank $67 (after SkyLoomi_Bank67End); 0 bytes in Bank $2B / Bank $32; 0 custom palette DMA.
+%log_start("running_man_4bpp", !LOG_SPRITES)
+incsrc "Sprites/NPCs/running_man_4bpp.asm"
+%log_end("running_man_4bpp", !LOG_SPRITES)
+
 ; Light World Koume & Kotake ($2E): Bank $6D ($6DCB00+); 0 B in Bank $32/$2B.
 %log_start("glacia_lw_witches", !LOG_SPRITES)
 incsrc "Sprites/NPCs/glacia_lw_witches.asm"

@@ -829,7 +829,11 @@ def build_catalog_payload(rom: bytes) -> dict[str, Any]:
             "slot_0_exceptions": {"0x5A": "0xF3"},
             "slot_1_locked": "0x43",
             "slot_2_locked": "0x44",
-            "slot_6_locked": "0x3F",
+            "slot_6_default": "0x3F",
+            "slot_6_exceptions": {
+                f"0x{m:02X}": f"0x{slots[6]:02X}" for m, slots in map_slots.items()
+                if slots[6] != 0x3F
+            },
             "slot_7_default": "0x59",
             "portal_64_only_chr": "0x01D",
             "portal_64_allowed_band": ["0x4C0", "0x4FF"],
