@@ -231,6 +231,10 @@
       "source_set": "shared",
       "path": "Sprites/all_sprites.asm"
     },
+    "shared:Overworld/weather_dynamic.asm": {
+      "source_set": "shared",
+      "path": "Overworld/weather_dynamic.asm"
+    },
     "shared:Overworld/weather_system.asm": {
       "source_set": "shared",
       "path": "Overworld/weather_system.asm"
@@ -3551,6 +3555,61 @@
         "org $6DD880",
         "Farore_Bank6DGladeStart:"
       ]
+    },
+    {
+      "id": "weather_dynamic_bank6d_6dd400",
+      "owner": "Phase 2 dynamic weather engine, biome table and rain sprite-swap table in the Bank $6D gap after GlaciaWitches",
+      "space": "snes_rom",
+      "base": 7197696,
+      "size": 1024,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled ROM code/data in fixed LoROM Bank $6D slot $6DD400-$6DD7FF (assert before the Phase 1 weather helper at $6DD800).",
+      "reset": "Build owns this slot; no runtime ROM writes.",
+      "save": "No SRAM format change; state lives in volatile WRAM $7ECFF1-$7ECFF6.",
+      "provenance": [
+        "shared:Overworld/overworld.asm",
+        "shared:Overworld/weather_dynamic.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6DD400",
+        "Weather_Bank6DDynamicStart:",
+        "Weather_Bank6DDynamicEnd:"
+      ]
+    },
+    {
+      "id": "weather_dynamic_wram_7ecff1",
+      "owner": "Phase 2 dynamic weather state ($7ECFF1-$7ECFF6)",
+      "space": "wram",
+      "base": 8310769,
+      "size": 6,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile 6-byte WRAM block after the SkyArc MirrorLight/SkyD8Gate reservation ($7ECFCB-$7ECFF0): Weather_Current ($7ECFF1), Weather_Target ($7ECFF2), Weather_Source ($7ECFF3), Weather_HoursLeft ($7ECFF4), Weather_LastHour ($7ECFF5), Weather_OverlaySubState ($7ECFF6).",
+      "reset": "Weather_Validate resets out-of-range values (power-on garbage) to Clear with a 4-hour first roll; Song of Storms dismissal resets to Clear.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Overworld/weather_dynamic.asm"
+      ],
+      "aliases": [
+        "Weather_Current             = $7ECFF1",
+        "Weather_Target              = $7ECFF2",
+        "Weather_Source              = $7ECFF3",
+        "Weather_HoursLeft           = $7ECFF4",
+        "Weather_LastHour            = $7ECFF5",
+        "Weather_OverlaySubState     = $7ECFF6"
+      ],
+      "anchors": [
+        "Weather_Current             = $7ECFF1",
+        "Weather_WramEnd             = $7ECFF7"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Weather_Current",
+        "bank00_mirror": false
+      }
     },
     {
       "id": "boss_raw_graphics_bank54",
