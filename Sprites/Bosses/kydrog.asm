@@ -393,25 +393,22 @@ Sprite_Kydrog_Main:
   }
   endif
 
+  !AbyssLanding_Reload = $04 ; AbyssLanding state: reload OW $40 via module $08
   Kydrog_WarpPlayerAway:
   {
     ; TODO: Trigger "Abyss" background effect here (BG3 mosaic or HDMA scanlines)
     ;       to emphasize the banishment sequence.
     
     if !ENABLE_GLADE_AMBUSH == 1
-      ; Abyss landing camera pan retired so Link lands cleanly on OW $40.
-      LDA.b #$00 : STA.l AbyssLanding
       ; Action 6 locked InCutScene; module $15 shows Impa's telepathy text,
       ; which the $0083F8 input clamp would make impossible to close.
-      STA.l $7EF303
+      LDA.b #$00 : STA.l $7EF303
       STZ.w $0FFC
-      ; Module15_01 runs Overworld_LoadGFXAndScreenSize ($02AB08) on $8A
-      ; before the exit data for room $20 sets $8A=$40. Vanilla enters from
-      ; the underworld with a real overworld area in $8A; here $8A is SW $80
-      ; (small), so OW $40 (large) was built with small-area properties and
-      ; landed garbled. Pre-set the destination area.
-      LDA.b #$40 : STA.b $8A : STA.w $040A
-      STZ.b $8B : STZ.w $040B
+      ; Module $15 is vanilla's underworld (Aga) warp; started from SW $80 it
+      ; lands on OW $40 with a garbled tilemap (also on master). Arm a reload:
+      ; KydrogLanding_Tick reloads OW $40 through module $08 (cave-exit path,
+      ; exit data of room $20) on the first module $09 frame.
+      LDA.b #!AbyssLanding_Reload : STA.l AbyssLanding
     endif
 
     ; Put us in the Dark World.
@@ -894,15 +891,26 @@ KydrogArrival_ShiftCamera:
   RTS
 }
 
-; Abyss landing. Kydrog_WarpPlayerAway keeps AbyssLanding=0 so Link lands on
-; area $40 cleanly; this tick only disarms stale pan state from legacy b68 saves.
+; Abyss landing. Kydrog_WarpPlayerAway arms !AbyssLanding_Reload; on the first
+; module $09 frame this reloads OW $40 through module $08 (the cave-exit load
+; with room $20 exit data) because module $15 from SW $80 leaves the tilemap
+; garbled. States 1-3 are stale pan state from legacy b68 saves: disarm them.
 KydrogLanding_Tick:
 {
   PHP
   SEP #$30
   LDA.l AbyssLanding : BEQ .idle
   LDA.b $10 : CMP.b #$09 : BNE .idle
-  LDA.l AbyssLanding : CMP.b #$02 : BCC .disarm
+  LDA.l AbyssLanding : CMP.b #!AbyssLanding_Reload : BNE .legacy
+    LDA.b $11 : BNE .idle
+    LDA.b #$00 : STA.l AbyssLanding
+    LDA.b #$20 : STA.b $A0 : STZ.b $A1 ; exit data of room $20 -> OW $40
+    STZ.b $13                          ; dark, like a cave exit; module $10 fades in
+    STZ.b $11 : STZ.b $B0
+    LDA.b #$08 : STA.b $10
+    BRA .idle
+  .legacy
+  CMP.b #$02 : BCC .disarm
     STZ.b $4B
     STZ.b $95
     STZ.w $02E4

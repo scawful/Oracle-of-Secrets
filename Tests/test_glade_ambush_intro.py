@@ -693,10 +693,29 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x10], 0x15)
             self.assertEqual(fx.ram[0xA0], 0x20)
             self.assertEqual(fx.get(0x7EF303), 0x00, "InCutScene must be clear for module $15 telepathy text")
-            self.assertEqual(fx.ram[0x8A], 0x40, "Module15_01 must load OW $40 (large) GFX/size, not SW $80")
-            self.assertEqual(fx.ram[0x040A], 0x40)
             self.assertEqual(fx.ram[0x0FFC], 0x00)
+            self.assertEqual(fx.ram[0x02B8], 0x04, "Warp arms the OW $40 module $08 reload")
+
+            # First module $09 frame on OW $40: reload through module $08 with
+            # room $20 exit data (cave-exit path), then disarm.
+            tick_fn = self._a_labels["KydrogLanding_Tick"]
+            fx.ram[0x10] = 0x09
+            fx.ram[0x11] = 0x01  # mid-submodule: wait
+            fx.call_jsl(tick_fn)
+            self.assertEqual(fx.ram[0x10], 0x09)
+            self.assertEqual(fx.ram[0x02B8], 0x04)
+            fx.ram[0x11] = 0x00
+            fx.ram[0x13] = 0x0F
+            fx.ram[0xA0] = 0x00
+            fx.call_jsl(tick_fn)
+            self.assertEqual(fx.ram[0x10], 0x08)
+            self.assertEqual(fx.ram[0x11], 0x00)
+            self.assertEqual(fx.ram[0xA0], 0x20)
+            self.assertEqual(fx.ram[0xA1], 0x00)
+            self.assertEqual(fx.ram[0x13], 0x00)
             self.assertEqual(fx.ram[0x02B8], 0x00)
+            fx.call_jsl(tick_fn)  # disarmed: no second reload
+            self.assertEqual(fx.ram[0x10], 0x08)
         finally:
             fx.close()
 
