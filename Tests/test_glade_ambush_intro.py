@@ -271,6 +271,7 @@ def _assemble_glade_actors_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "org $06E416 : RTL\n"   # Sprite_PrepOamCoord
         "org $06EA12 : RTL\n"   # Sprite_ApplySpeedTowardsPlayer
         "org $06F864 : RTL\n"   # Sprite_OAM_AllocateDeferToPlayer
+        "org $099EFC : INC.w $1FF3 : RTL\n"  # Follower_Initialize stub
         "org $1DF65D : LDY.b #$01 : RTL\n"   # Sprite_SpawnDynamically stub (overridden per-test)
         "org $08B000\n"
         "Sprite_CheckActive: SEC : RTL\n"
@@ -519,17 +520,32 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x49], 0x00)
             self.assertEqual(fx.ram[0x0D80 + slot], 7, "Farore waits peacefully for A-press")
 
-            # 4. Talking (A-press) beside Farore cues KydrogNPC (slot 2)
+            # 4. Talking (A-press) beside Farore cues KydrogNPC (slot 2) and stages Link + Impa
             kslot = 2
             fx.ram[0x0DD0 + kslot] = 0x09
             fx.ram[0x0E20 + kslot] = 0x7B  # Sprite_KydrogNPC
             fx.ram[0x0EB0 + kslot] = 0x00
+            fx.put(0x7EF3CC, 0x01)         # Impa follower active
+            fx.ram[0x02CF] = 0x07
+            fx.ram[0x02D3] = 0x09
+            fx.ram[0x02F9] = 0x01
             fx.write_w(0x22, 0x0078)
             fx.write_w(0x20, 0x0160)
             fx.ram[0xF6] = 0x80  # A button pressed
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x0EB0 + kslot], 0x01, "Farore must trigger Kydrog ambush")
             self.assertEqual(fx.ram[0x0D80 + slot], 8)
+            self.assertEqual(fx.read_w(0x22), 0x0088, "Link must stand at $0088 between Farore and Impa")
+            self.assertEqual(fx.read_w(0x20), 0x0150)
+            self.assertEqual(fx.ram[0x1A00], 0x50)
+            self.assertEqual(fx.ram[0x1A14], 0x01)
+            self.assertEqual(fx.ram[0x1A28], 0x9C)
+            self.assertEqual(fx.ram[0x1A3C], 0x00)
+            self.assertEqual(fx.ram[0x1A50], 0x00)
+            self.assertEqual(fx.ram[0x1A64], 0x09)
+            self.assertEqual(fx.ram[0x02CF], 0x00)
+            self.assertEqual(fx.ram[0x02D3], 0x00)
+            self.assertEqual(fx.ram[0x02F9], 0x00)
             # Link frozen via $02E4/$0FFC only; InCutScene stays 0 because the
             # $0083F8 input clamp would make message $21 impossible to close.
             self.assertEqual(fx.get(0x7EF303), 0x00)
@@ -537,12 +553,18 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x0FFC], 0x01)
 
             # 5. Arrival hand-off: Link gets control on the first SW $80 frame,
-            # even at the south edge and before Farore reaches the tree.
+            # even at the south edge and before Farore reaches the tree, and stale
+            # OW $2A follower coordinates trigger Follower_Initialize ($099EFC).
             fx.ram[0x0D80 + slot] = 6
             fx.put(0x7EF303, 0x01)
             fx.ram[0x02E4] = 0x01
             fx.ram[0x0FFC] = 0x01
             fx.ram[0x49] = 0x08
+            fx.ram[0x1FF3] = 0x00
+            fx.put(0x7EF3CC, 0x01)
+            fx.ram[0x1A3C] = 0x05  # stale OW $2A XH
+            fx.ram[0x1A14] = 0x0A  # stale OW $2A YH
+            fx.ram[0x02F9] = 0x01  # FLWNODRAW set
             fx.write_w(0x20, 0x01F0)  # south edge of SW $80
             fx.ram[0x0D00 + slot] = 0xE0
             fx.ram[0x0D20 + slot] = 0x01  # Farore still walking (Y=$01E0)
@@ -552,6 +574,14 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x49], 0x00)
             self.assertEqual(fx.ram[0x02E4], 0x00)
             self.assertEqual(fx.ram[0x0FFC], 0x00)
+            self.assertEqual(fx.ram[0x1FF3], 0x01, "Stale OW $2A follower coords must sync via Follower_Initialize")
+            self.assertEqual(fx.ram[0x02F9], 0x00, "FLWNODRAW must clear after SW $80 follower sync")
+
+            # Once synced inside SW $80 bounds, next frame must not re-run Follower_Initialize
+            fx.ram[0x1A3C] = 0x00
+            fx.ram[0x1A14] = 0x01
+            fx.call_jsl(far_main, x=slot, db=0x31)
+            self.assertEqual(fx.ram[0x1FF3], 0x01, "Follower_Initialize must not re-fire once synced on SW $80")
         finally:
             fx.close()
 

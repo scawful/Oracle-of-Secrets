@@ -426,6 +426,16 @@ Farore_SW80_FollowPlayer_Long:
     STZ.b $49
     LDA.b #$00 : STA.l InCutScene : STA.w $02E4 : STA.w $0FFC
   .link_free
+  ; Sync follower ring buffer onto SW $80 (LoadSpecialOverworld skips Follower_Initialize).
+  LDA.l $7EF3CC : BEQ .follower_synced
+    LDA.w $1A3C : CMP.b #$02 : BCS .do_sync_follower
+    LDA.w $1A14 : CMP.b #$03 : BCC .follower_synced
+  .do_sync_follower
+    PHX
+    JSL $099EFC ; vanilla Follower_Initialize (M=8, X=8; copies $20-$23, $2F, $EE)
+    PLX
+    STZ.w $02F9 ; FLWNODRAW = 0 so Impa draws immediately
+  .follower_synced
 
   %PlayAnimation(3, 4, 8)
   LDA.w SprYH, X : XBA : LDA.w SprY, X
@@ -481,17 +491,25 @@ Farore_SW80_WaitForKydrog_Long:
   RTL
 
 .trigger_ambush
-  ; Position Link & Farore side-by-side below Maku Tree so the south lane
-  ; X=$0080 (128) is open for Kydrog and flanking Stalfos to march north.
+  ; Position Farore ($006C), Link ($0088), and Impa ($009C) across the clearing
+  ; below the Maku Tree so the south lane X=$0080 (128) is open for Kydrog and
+  ; flanking Stalfos to march north.
   ; Freeze Link with $02E4/$0FFC only: InCutScene would clamp all input
   ; ($0083F8) and Kydrog clears it again before message $21.
   LDA.b #$01 : STA.w $02E4 : STA.w $0FFC
   STZ.b $49
   LDA.b #$02 : STA.b $2F ; Link faces south
   REP #$20
-  LDA.w #$0090 : STA.b $22 ; Link X = 144 ($0090)
+  LDA.w #$0088 : STA.b $22 ; Link X = 136 ($0088)
   LDA.w #$0150 : STA.b $20 ; Link Y = 336 ($0150)
   SEP #$20
+  LDA.l $7EF3CC : CMP.b #$01 : BNE .no_impa_stage
+    STZ.w $02CF : STZ.w $02D3 : STZ.w $02D0 : STZ.w $02D6 : STZ.w $02F9
+    LDA.b #$50 : STA.w $1A00 : LDA.b #$01 : STA.w $1A14 ; Impa Y = $0150 (336)
+    LDA.b #$9C : STA.w $1A28 : STZ.w $1A3C              ; Impa X = $009C (156)
+    STZ.w $1A50                                         ; altitude 0
+    LDA.b #$09 : STA.w $1A64                            ; prio 2 ($08) | face south ($01)
+  .no_impa_stage
 
   LDY.b #$0F
   .find_kydrog
