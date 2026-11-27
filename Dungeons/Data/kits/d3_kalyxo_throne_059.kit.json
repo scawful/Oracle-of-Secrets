@@ -18,7 +18,7 @@
    "remap_from": "0x06",
    "copy_of": "0x06",
    "source": "d3_kalyxo_throne_059.slot3.txt",
-   "decoded_sha256": "2711308c99883367cc1ad18281cbc81b37fdee7f0676fed4c11b379493c969d5"
+   "decoded_sha256": "3f2613c4690fc29eb11adcf44c81df6d62dfdeff39e09b2c5974d650e2d4e5cc"
   },
   {
    "slot": 5,
@@ -26,7 +26,7 @@
    "remap_from": "0x1F",
    "copy_of": "0x1F",
    "source": "d3_kalyxo_throne_059.slot5.txt",
-   "decoded_sha256": "66e082777feb8bdb362aba7e5f54312bff22782ee4266d0dcbd347c807cd941c"
+   "decoded_sha256": "2f57665e4a0aad2bf5c65f87b1d3a22080a724afb57f6c6c4fcc52acbd5c5138"
   },
   {
    "slot": 6,
