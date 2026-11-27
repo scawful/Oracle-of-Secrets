@@ -147,6 +147,11 @@ endif
   STA.w SprFrame, X
   ; Seed hover/wave phase from X tile so nearby Loomi bob naturally out of sync
   LDA.w SprX, X : LSR #2 : STA.w SprMiscC, X
+  ; Sprite_Loomi_Long draws (Sprite_PrepOamCoord) before Sprite_CheckActive, and
+  ; vanilla PrepOamCoord ($06E485) kills a sprite >$40 px horizontally offscreen
+  ; unless $0CAA bit 7 is set (!Persist only covers vertical). Room $013F places
+  ; the Emissary 384 px east of the SW arrival camera, so deactivate instead.
+  LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
   ; Lakitu Cloud-Riders ($04..$06) suppress ground shadow ($0E60 bit 4 = 0)
   TYA : CMP.b #$04 : BCC .ground
   CMP.b #$07 : BCS .ground
