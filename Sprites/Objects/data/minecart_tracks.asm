@@ -55,7 +55,7 @@
   ;     5    0xA8  (14,44)         (14, 44)   B7 STOP_S
   ;     6    0xB8  (14, 2)         (14,  2)   B7 STOP_S
   ;     7    0xB8  (14,50)         (14, 50)   B8 STOP_N   (arrival stop; no cart in room)
-  ;     8    0xB9  (12,50)         (12, 50)   B9 STOP_E   (north dock (34,12) B7)
+  ;     8    0xB9  (12,50)         (12, 50)   B9 STOP_E   (D0 (28,22) -> NE (46,22) BA / NW (16,22) B9)
   ;     9    0x78  (18,46)         (18, 46)   B9 STOP_E
   ;    10    0x89  (14,34)         (14, 34)   B8 STOP_N
   ;    11    0xDA  (52,10)         (52, 10)   B7 STOP_S

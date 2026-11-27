@@ -11,9 +11,9 @@
 ; a base-table edit cannot drift from this copy.
 
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  !PIT_DAMAGE_EXT_WORDS = 73
+  !PIT_DAMAGE_EXT_WORDS = 74
 else
-  !PIT_DAMAGE_EXT_WORDS = (68+!ENABLE_D5_AF_PIT_RESET+!ENABLE_D5_BF_PIT_RESET)
+  !PIT_DAMAGE_EXT_WORDS = (69+!ENABLE_D5_AF_PIT_RESET+!ENABLE_D5_BF_PIT_RESET)
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -65,19 +65,19 @@ endif
 
 pushpc
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=146 name=RoomsWithPitDamageExt
-  for glacia_pit_byte = $33F860..$33F8F2
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=148 name=RoomsWithPitDamageExt
+  for glacia_pit_byte = $33F860..$33F8F4
     assert read1(!glacia_pit_byte) == 0, "Extended Glacia pit table slot in bank $33 is not free"
   endfor
 elseif !ENABLE_D5_AF_PIT_RESET == 1 && !ENABLE_D5_BF_PIT_RESET == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=140 name=RoomsWithPitDamageExt
-  assert read4($33F860) == 0 && read4($33F8E0) == 0 && read4($33F8E4) == 0 && read4($33F8E8) == 0, "Extended pit-damage table slot in bank $33 is not free"
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=142 name=RoomsWithPitDamageExt
+  assert read4($33F860) == 0 && read4($33F8E2) == 0 && read4($33F8E6) == 0 && read4($33F8EA) == 0, "Extended pit-damage table slot in bank $33 is not free"
 elseif !ENABLE_D5_AF_PIT_RESET == 1 || !ENABLE_D5_BF_PIT_RESET == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=138 name=RoomsWithPitDamageExt
-  assert read4($33F860) == 0 && read4($33F8E0) == 0 && read4($33F8E4) == 0 && read2($33F8E8) == 0, "Extended pit-damage table slot in bank $33 is not free"
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=140 name=RoomsWithPitDamageExt
+  assert read4($33F860) == 0 && read4($33F8E2) == 0 && read4($33F8E6) == 0 && read2($33F8EA) == 0, "Extended pit-damage table slot in bank $33 is not free"
 else
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=136 name=RoomsWithPitDamageExt
-  assert read4($33F860) == 0 && read4($33F8E0) == 0 && read4($33F8E4) == 0, "Extended pit-damage table slot in bank $33 is not free"
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=138 name=RoomsWithPitDamageExt
+  assert read4($33F860) == 0 && read4($33F8E2) == 0 && read4($33F8E6) == 0, "Extended pit-damage table slot in bank $33 is not free"
 endif
 RoomsWithPitDamage_Ext:
   ; base ROM table (oos168 $00:990C..$00:9972), order preserved
@@ -91,7 +91,7 @@ RoomsWithPitDamage_Ext:
   ; D6 (Core/patches.asm $00997A/$00997C)
   dw $0097, $00B8
   dw $0079  ; Goron Mines NE hall has walk-in pits and no room below.
-  dw $0099, $00A8, $00DA  ; Goron Mines SE supply berth, B1 NW survey room, B2 undercut haul.
+  dw $0099, $00A8, $00D9, $00DA  ; Goron Mines SE supply berth, B1 NW survey room, B2 blast adit, B2 undercut haul.
   ; One room list serves Link's room-entry recovery and the ice-block test.
 if !ENABLE_D5_GLACIA_CHUTES == 1
 Glacia_PitRooms:
