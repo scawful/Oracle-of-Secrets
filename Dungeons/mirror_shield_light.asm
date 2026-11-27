@@ -109,6 +109,12 @@ MirrorLight_RoomTable:
   ;   Sun Receptor straight West at tx=39, ty=23 -> room (312, 184) = ($0138, $00B8), clearing lower-left torch!
   dw $0092 : db $01, $04, 40, 14 : dw $0138, $00B8, $016C, $0194 : db ($00AC>>1), ($00D4>>1)
 
+  ; Entry 3: D8 $0093 B1 Fractured Spire — First Open-Sky Room (Case 3: preserves CGADSUB=$20 & Hera parallax!)
+  ;   OAM Radiant Sun-Crystal Emitter at NW Sun-Altar Dais mosaic (29,17) -> center ($00F4, $0098)
+  ;   Catchable sun-pool: x=$00E0..$0108 (center $00F4), y=$0084..$00AC (center $0098)
+  ;   Fires EAST across 8-Tile8 open-sky chasm into NE Spire Carved Sun-Emblem Receptor ($0164, $0098) -> opens East Shutter!
+  dw $0093 : db $03, $08,  0,  0 : dw $0164, $0098, $00E0, $0108 : db ($0084>>1), ($00AC>>1)
+
   dw $FFFF
 
 ; 12x12 BG1 Tilemap Stamp (144 words = 288 B, Pal 7 LOW = $1C00 | char)
@@ -480,6 +486,9 @@ MirrorLight_IsCellBlocked:
   CMP.b #$24 : BEQ .pass        ; $24 floor switch
   CMP.b #$25 : BEQ .pass        ; $25 floor switch
   CMP.b #$3B : BEQ .pass        ; $3B star tile / passable floor
+  CMP.b #$E0 : BCC .chk_glass   ; $E0..$E3 custom Sky Elevation tiles (Updraft/CloudLedge/Drop)
+  CMP.b #$E4 : BCC .pass
+.chk_glass
   CMP.b #$26 : BNE .blocked     ; $26 scoped D8 Aether-Glass (solid body, light-pass!)
     ; Scope $26 light-pass strictly to D8 spire rooms ($0090..$00B0) per Codex Q3
     LDA.b $A1 : BNE .blocked
@@ -942,16 +951,17 @@ MirrorLight_RenderOam:
   SEP #$30
   LDA.b #$7E : PHA : PLB
 
-  ; Allocate 28 OAM sprites ($70 bytes) from Region A ($0DBA80, limit $0171 = 80+ slots,
+  ; Allocate 36 OAM sprites ($90 bytes) from Region A ($0DBA80, limit $0171 = 80+ slots,
   ; zero overflow into Region D/sprites — Region C $0DBA88 caps at $0031 = 12 sprites!):
   ;   Slots 0..3:  16x16 Carved Sun-Emblem Receptor (tile $34 mirrored 4 ways)
-  ;   Slot  4:     8-ray Shield Catch-Flare starburst (tile $35)
-  ;   Slots 5..26: Up to 22 zero-gap continuous 8x8 beam strips ($24 H / $25 V, 176 px)
-  ;   Slot  27:    8-ray Impact Starburst (tile $35)
-  LDA.b #$70
+  ;   Slots 4..8:  (Case 3 Open-Sky only) OAM Radiant Sun-Crystal Emitter on Sun-Altar Dais
+  ;   Slot  +1:    8-ray Shield Catch-Flare starburst (tile $35)
+  ;   Slots ..34:  Up to 25 zero-gap continuous 8x8 beam strips ($24 H / $25 V, 200 px)
+  ;   Slot  35:    8-ray Impact Starburst (tile $35)
+  LDA.b #$90
   JSL !MirrorLight_OamAllocA
-  LDX.b #$00                    ; X = OAM slot index (0..27)
-  LDY.b #$00                    ; Y = OAM byte offset (0..108)
+  LDX.b #$00                    ; X = OAM slot index (0..35)
+  LDY.b #$00                    ; Y = OAM byte offset (0..140)
 
   ; Compute room pixel base = ($E2 & $FE00, $E8 & $FE00) -> convert room-local (rx,ry)
   ; directly to screen (sx, sy): sx = rx - ($E2 & $01FF), sy = ry - ($E8 & $01FF)!
@@ -982,7 +992,7 @@ MirrorLight_RenderOam:
   LDA.b #$32 : STA.b $0F        ; Pal 1 carved silver-marble + blazing sun-gold (solved!)
 
 .rec_draw
-  JSR MirrorLight_RoomToScreen : BCC .chk_beam
+  JSR MirrorLight_RoomToScreen : BCC .chk_emitter
   LDA.b $04 : STA.b $0D         ; save rec_sx
   LDA.b $05 : STA.b $0E         ; save rec_sy
 
@@ -1009,6 +1019,66 @@ MirrorLight_RenderOam:
   LDA.b $0E : STA.b $05
   LDA.b $0F : ORA.b #$C0 : STA.b $06
   LDA.b #$34 : JSR MirrorLight_EmitOam8
+
+  ; --- A2. Case-3 Open-Sky OAM Radiant Sun-Crystal Emitter (zero BG1 cloud conflict!) ---
+  ; Placed at center of the Sun-Altar Dais: cx = (pool_xmin+pool_xmax)>>1, cy = ymin_div2+ymax_div2.
+  ; Idle: blazing central golden starburst + 4 breathing diagonal corona rays.
+  ; Active (Link standing on dais): 4 corner altar sparkles framing Link while shield flares!
+.chk_emitter
+  LDA.l MirrorLight_Mode : CMP.b #$03 : BEQ + : BRL .chk_beam : +
+  LDA.l MirrorLight_RoomIdx : CMP.b #$FF : BNE + : BRL .chk_beam : +
+  ASL #4 : PHX : TAX
+  REP #$20
+  LDA.l MirrorLight_RoomTable+10, X : CLC : ADC.l MirrorLight_RoomTable+12, X : LSR A : STA.b $00
+  LDA.l MirrorLight_RoomTable+14, X : AND.w #$00FF : STA.b $02
+  LDA.l MirrorLight_RoomTable+15, X : AND.w #$00FF : CLC : ADC.b $02 : STA.b $02
+  SEP #$20
+  PLX
+
+  JSR MirrorLight_RoomToScreen : BCS + : BRL .chk_beam : +
+  LDA.b $04 : STA.b $0D         ; emit_sx
+  LDA.b $05 : STA.b $0E         ; emit_sy
+
+  ; Pulsing corona radius: 7..9 px when idle, 11 px framing altar when Link is catching light
+  LDA.l MirrorLight_Active : BNE .emit_active
+    ; Center blazing solar core ($35, shimmering HV-flip)
+    LDA.b $0D : SEC : SBC.b #$04 : STA.b $04
+    LDA.b $0E : SEC : SBC.b #$04 : STA.b $05
+    LDA.b #$32 : STA.b $06
+    LDA.b $1A : AND.b #$04 : BEQ +
+      LDA.b #$F2 : STA.b $06
++
+    LDA.b #$35 : JSR MirrorLight_EmitOam8
+    LDA.b $1A : LSR #3 : AND.b #$03 : CLC : ADC.b #$06 : STA.b $0F ; radius 6..9 px
+    LDA.b #$35 : STA.b $0C      ; golden starburst corona rays
+    BRA .emit_corona
+
+.emit_active
+    LDA.b #$0B : STA.b $0F      ; 11 px corner frame around Link on dais
+    LDA.b #$8D : STA.b $0C      ; clean golden altar sparkles
+
+.emit_corona
+  ; 4 symmetrical diagonal corona flares around (emit_sx, emit_sy)
+  LDA.b #$32 : STA.b $06
+  ; NW flare
+  LDA.b $0D : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $04
+  LDA.b $0E : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $05
+  LDA.b $0C : JSR MirrorLight_EmitOam8
+  ; NE flare
+  LDA.b $0D : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $04
+  LDA.b $0E : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $05
+  LDA.b #$72 : STA.b $06
+  LDA.b $0C : JSR MirrorLight_EmitOam8
+  ; SW flare
+  LDA.b $0D : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $04
+  LDA.b $0E : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $05
+  LDA.b #$B2 : STA.b $06
+  LDA.b $0C : JSR MirrorLight_EmitOam8
+  ; SE flare
+  LDA.b $0D : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $04
+  LDA.b $0E : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $05
+  LDA.b #$F2 : STA.b $06
+  LDA.b $0C : JSR MirrorLight_EmitOam8
 
   ; --- B. Draw Mirror Shield Catch-Flare + Continuous Golden Light Beam ---
 .chk_beam
@@ -1037,7 +1107,7 @@ MirrorLight_RenderOam:
   LDA.l MirrorLight_LenPx : STA.b $0E            ; $0E = max dist
 
 .seg_loop
-  CPX.b #27 : BCC + : BRL .impact_flare : + ; reserve slot 27 for impact burst
+  CPX.b #35 : BCC + : BRL .impact_flare : + ; reserve slot 35 for impact burst
   LDA.b $0D : CMP.b $0E : BCC + : BRL .impact_flare : +
 
   ; Compute world point = Origin + dist * unit(dir)
@@ -1085,7 +1155,7 @@ MirrorLight_RenderOam:
 
 .impact_flare
   ; Final slot: radiant 8-ray impact starburst ($35) at (EndX, EndY)
-  CPX.b #28 : BCS .pad_rest
+  CPX.b #36 : BCS .pad_rest
   REP #$20
   LDA.l MirrorLight_EndXLo : STA.b $00
   LDA.l MirrorLight_EndYLo : STA.b $02
@@ -1101,7 +1171,7 @@ MirrorLight_RenderOam:
 
 .pad_rest
   ; Hide all unused allocated OAM slots cleanly offscreen ($F0)
-  CPX.b #28 : BCS .done_oam
+  CPX.b #36 : BCS .done_oam
   LDA.b #$F0 : STA.b $05
   LDA.b #$35 : JSR MirrorLight_EmitOam8
   BRA .pad_rest
