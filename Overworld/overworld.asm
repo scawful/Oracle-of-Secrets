@@ -12,11 +12,11 @@ org $1AFBD7 : db $00
 ; storm; other interiors keep the old no-write behavior (scawful, 2026-09-25
 ; & 2026-11-27).
 pushpc
-; Phase 2 dynamic weather: $6DD400-$6DD7FF (after GlaciaWitches, which ends
-; near $6DD3D3; check_org_overlap guards the boundary).
+; Phase 2 dynamic weather: $6DD400-$6DD77F (after GlaciaWitches, before
+; Wayward_CheckR7Doors_Long at $6DD780; check_org_overlap guards boundaries).
 org $6DD400 ; @manifest-org-bank=$6D
 incsrc "Overworld/weather_dynamic.asm"
-assert pc() <= $6DD800, "Overworld/weather_dynamic.asm exceeded Bank $6D slice ($6DD400-$6DD7FF)"
+assert pc() <= $6DD780, "Overworld/weather_dynamic.asm exceeded Bank $6D slice ($6DD400-$6DD77F)"
 org $6DD800 ; @manifest-org-bank=$6D
 incsrc "Overworld/weather_system.asm"
 assert pc() <= $6DD880, "Overworld/weather_system.asm exceeded Bank $6D slice ($6DD800-$6DD87F)"

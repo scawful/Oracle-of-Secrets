@@ -394,6 +394,9 @@ endif
     CPY.w #$0958 : BEQ .no_door
   .not_docks_boat_doors
 
+  ; Wayward Village ($23) R7 P4 doors: MC cottages ($44, $46) and Stone Civic Hall ($42).
+  JSL Wayward_CheckR7Doors_Long : BCS .enter_found
+
   ; Size of ValidDoorTypes
   LDX.w #$006A
 
@@ -889,3 +892,36 @@ pullpc
 ; 0x7E - OW
 ; 0x7F - OW
 ; 0x80 - OW
+
+pushpc
+org $6DD780 ; @manifest-org-bank=$6D
+; Input: M=16, X=16, Y=entrance cell offset ($7E2000 index).
+; Note: .check_right_neighbor loads $00/$02 from Y+2 (wall beside 1-tile cottages),
+; so inspect cell Y's own Tile16 in $7E2000 directly.
+; Output: C=1 if Wayward Village ($23) R7 P4 cottage/hall doorway matches
+; (normalizing Y=$145C -> $145A); C=0 otherwise (preserves Y).
+Wayward_CheckR7Doors_Long:
+{
+  LDA.l $7E040A : CMP.w #$0023 : BNE .miss
+    CPY.w #$154A : BEQ .cottage
+    CPY.w #$148C : BEQ .cottage
+    CPY.w #$145A : BEQ .hall_left
+    CPY.w #$145C : BNE .miss
+      TYX : LDA.l $7E2000, X : CMP.w #$0F99 : BNE .miss
+      LDY.w #$145A
+      SEC
+      RTL
+.hall_left
+    TYX : LDA.l $7E2000, X : CMP.w #$0F98 : BNE .miss
+      SEC
+      RTL
+.cottage
+    TYX : LDA.l $7E2000, X : CMP.w #$066C : BNE .miss
+      SEC
+      RTL
+.miss
+  CLC
+  RTL
+}
+assert pc() <= $6DD800, "Wayward_CheckR7Doors_Long exceeded Bank $6D slice ($6DD780-$6DD7FF)"
+pullpc

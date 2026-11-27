@@ -11,37 +11,37 @@ MagicBeanSpot_SramLow:
 
 ; Home soil world pixel coordinates per spot:
 ;   0: $0240, $00D0 (576, 208) OW $00 (Toto Ranch)
-;   1: $0BA0, $0AC0 (2976, 2752) OW $2D (Tail Pond)
+;   1: $0BB0, $0B00 (2992, 2816) OW $2D (Tail Pond)
 ;   2: $0B90, $05C0 (2960, 1472) OW $15 (Mountainside)
 ;   3: $0740, $0E30 (1856, 3632) OW $33 (Loom Beach)
 MagicBeanSpot_HomeXLo:
-  db $40, $A0, $90, $40
+  db $40, $B0, $90, $40
 MagicBeanSpot_HomeXHi:
   db $02, $0B, $0B, $07
 MagicBeanSpot_HomeYLo:
-  db $D0, $C0, $C0, $30
+  db $D0, $00, $C0, $30
 MagicBeanSpot_HomeYHi:
-  db $00, $0A, $05, $0E
+  db $00, $0B, $05, $0E
 
 ; Spot 0: OW $00 (576,208) -> (996,420) [+420, +212] (Toto Ranch)
-; Spot 1: OW $2D (2976,2752) -> (2720,2656) [-256, -96] (Tail Pond)
+; Spot 1: OW $2D (2992,2816) -> (2752,2656) [-240, -160] (Tail Pond)
 ; Spot 2: OW $15 (2960,1472) -> (2896,1104) [-64, -368] (Mountainside)
 ; Spot 3: OW $33 (1856,3632) -> (2064,3152) [+208, -480] (Loom Beach)
 MagicBean_LegXSpeed:
   db $0C, $18, $18
-  db $F0, $E8, $F8
+  db $F0, $E8, $FA
   db $F8, $00, $F8
   db $08, $08, $10
 
 MagicBean_LegYSpeed:
   db $FC, $0E, $0E
-  db $F0, $FC, $FC
+  db $F0, $FC, $EB
   db $E8, $E8, $EC
   db $E8, $E8, $E8
 
 MagicBean_LegTimers:
   db $30, $80, $80
-  db $30, $70, $50
+  db $30, $70, $40
   db $40, $80, $40
   db $60, $80, $60
 

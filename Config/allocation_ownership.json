@@ -3561,10 +3561,10 @@
       "owner": "Phase 2 dynamic weather engine, biome table and rain sprite-swap table in the Bank $6D gap after GlaciaWitches",
       "space": "snes_rom",
       "base": 7197696,
-      "size": 1024,
+      "size": 896,
       "status": "shared",
       "condition": {},
-      "lifetime": "Compiled ROM code/data in fixed LoROM Bank $6D slot $6DD400-$6DD7FF (assert before the Phase 1 weather helper at $6DD800).",
+      "lifetime": "Compiled ROM code/data in fixed LoROM Bank $6D slot $6DD400-$6DD77F (assert before Wayward_CheckR7Doors_Long at $6DD780).",
       "reset": "Build owns this slot; no runtime ROM writes.",
       "save": "No SRAM format change; state lives in volatile WRAM $7ECFF1-$7ECFF6.",
       "provenance": [
@@ -3576,6 +3576,26 @@
         "org $6DD400",
         "Weather_Bank6DDynamicStart:",
         "Weather_Bank6DDynamicEnd:"
+      ]
+    },
+    {
+      "id": "wayward_r7_doors_bank6d_6dd780",
+      "owner": "Wayward Village ($23) R7 P4 cottage/civic hall door matcher helper off Bank $34",
+      "space": "snes_rom",
+      "base": 7198592,
+      "size": 128,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled ROM helper in fixed LoROM Bank $6D slot $6DD780-$6DD7FF (assert before Phase 1 weather helper at $6DD800).",
+      "reset": "Build owns this slot; no runtime ROM writes.",
+      "save": "No SRAM/WRAM ownership; called via JSL from Overworld/entrances.asm.",
+      "provenance": [
+        "shared:Overworld/entrances.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6DD780",
+        "Wayward_CheckR7Doors_Long:"
       ]
     },
     {

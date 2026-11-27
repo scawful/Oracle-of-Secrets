@@ -21,12 +21,12 @@
       "name": "Tail Pond",
       "parent_map": "0x2D",
       "sram_low": "0xC0",
-      "home_x": 2976,
-      "home_y": 2752,
+      "home_x": 2992,
+      "home_y": 2816,
       "legs": [
         { "x_speed": -16, "y_speed": -16, "timer": 48, "drag_dir": 2 },
         { "x_speed": -24, "y_speed": -4, "timer": 112, "drag_dir": 2 },
-        { "x_speed": -8, "y_speed": -4, "timer": 80, "drag_dir": 2 }
+        { "x_speed": -6, "y_speed": -21, "timer": 64, "drag_dir": 2 }
       ]
     },
     {
