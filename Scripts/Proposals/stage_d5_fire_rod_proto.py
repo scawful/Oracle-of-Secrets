@@ -911,11 +911,12 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
     pcd = serialize_room_stream(rm_cd["hdr2"], [new_l0_cd, rm_cd["lists"][1], rm_cd["lists"][2]], cd_doors, rm_cd["has_f0ff"])
     room_reports.append(alloc.write_room(0x00CD, pcd, rm_cd["pc"], rm_cd["orig_len"]))
 
-    # $0AF: Clamp [66] 0x00C0 (16,55) sz=15 -> 13
+    # $0AF: Clamp 0x00C0 (16,55) sz=15 -> 13 (idx 66 on editable_A, 67 on live .yazeproj/rom)
     rm_af = parse_room_stream(buf, 0x00AF)
-    assert dec_obj(rm_af["lists"][0][66]) == (0x00C0, 16, 55)
+    af_c0_idxs = [i for i, rec in enumerate(rm_af["lists"][0]) if dec_obj(rec) == (0x00C0, 16, 55)]
+    assert len(af_c0_idxs) == 1, f"Expected one 0x00C0 (16,55) in $00AF, got {af_c0_idxs}"
     new_l0_af = list(rm_af["lists"][0])
-    new_l0_af[66] = enc_obj(0x00C0, 16, 55, 13)
+    new_l0_af[af_c0_idxs[0]] = enc_obj(0x00C0, 16, 55, 13)
     paf = serialize_room_stream(rm_af["hdr2"], [new_l0_af, rm_af["lists"][1], rm_af["lists"][2]], rm_af["doors"], rm_af["has_f0ff"])
     room_reports.append(alloc.write_room(0x00AF, paf, rm_af["pc"], rm_af["orig_len"]))
 
