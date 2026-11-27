@@ -571,8 +571,8 @@
           "0x1AD",
           "0x1AE",
           "0x1AF",
-          "0x1B0",
-          "0x1B1"
+          "0x1D0",
+          "0x1D1"
         ],
         "palette_row": 2
       },
@@ -645,10 +645,10 @@
           "oosg_w3_e3_minish_slot6"
         ],
         "tile_ids": [
-          "0x1B2",
-          "0x1B3",
-          "0x1B4",
-          "0x1B5"
+          "0x1D2",
+          "0x1D3",
+          "0x1D4",
+          "0x1D5"
         ],
         "palette_row": 3
       },
@@ -723,10 +723,10 @@
           "oosg_w3_e3_minish_slot6"
         ],
         "tile_ids": [
-          "0x1B6",
-          "0x1B7",
-          "0x1B8",
-          "0x1B9"
+          "0x1D6",
+          "0x1D7",
+          "0x1D8",
+          "0x1D9"
         ],
         "palette_row": 6
       },
@@ -801,12 +801,12 @@
           "oosg_w3_e3_minish_slot6"
         ],
         "tile_ids": [
-          "0x1BA",
-          "0x1BB",
-          "0x1BC",
-          "0x1BD",
-          "0x1BE",
-          "0x1BF"
+          "0x1DA",
+          "0x1DB",
+          "0x1DC",
+          "0x1DD",
+          "0x1DE",
+          "0x1DF"
         ],
         "palette_row": 2
       },

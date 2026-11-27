@@ -249,6 +249,9 @@ Test_PatternGrid_PreserveFF:
         self.assertEqual(fp_doc["format"], "oos.uw-resident-art.v1")
         self.assertEqual(fp_doc["palette_ownership"]["half"], "low")
         fp_chars = set(fp_doc["sha256_by_character"].keys())
+        self.assertEqual(len(fp_chars), 63)
+        slot6_anim_protected = {f"{ch:03X}" for ch in range(0x1B0, 0x1D0)}
+        self.assertEqual(fp_chars & slot6_anim_protected, set())
 
         for eid in range(0x010, 0x018):
             obj = by_id[eid]
@@ -268,6 +271,10 @@ Test_PatternGrid_PreserveFF:
             self.assertEqual(legacy, 0xFFFF)
             self.assertEqual(entry_flags, 0x01)
 
+            hint_chars = {f"{int(tid, 16):03X}" for tid in obj["tileset_hint"]["tile_ids"]}
+            self.assertEqual(hint_chars & slot6_anim_protected, set())
+            used_chars: set[str] = set()
+
             # Verify PatternGrid binary payload at aux_ptr matches JSON grid
             aux_pc = _snes_to_pc(aux_snes)
             gw, gh = self.base_rom_bytes[aux_pc], self.base_rom_bytes[aux_pc + 1]
@@ -286,7 +293,10 @@ Test_PatternGrid_PreserveFF:
                 decoded = _decode_custom_object_bin(bin_bytes)
                 for word in decoded.values():
                     if word:
-                        self.assertIn(f"{word & 0x3FF:03X}", fp_chars)
+                        ch = f"{word & 0x3FF:03X}"
+                        self.assertNotIn(ch, slot6_anim_protected)
+                        self.assertIn(ch, fp_chars)
+                        used_chars.add(ch)
             else:
                 self.assertEqual(draw_kind, 2)
                 variants = obj["assets"]["variants"]
@@ -306,7 +316,11 @@ Test_PatternGrid_PreserveFF:
                     decoded = _decode_custom_object_bin(bin_bytes)
                     for word in decoded.values():
                         if word:
-                            self.assertIn(f"{word & 0x3FF:03X}", fp_chars)
+                            ch = f"{word & 0x3FF:03X}"
+                            self.assertNotIn(ch, slot6_anim_protected)
+                            self.assertIn(ch, fp_chars)
+                            used_chars.add(ch)
+            self.assertEqual(used_chars, hint_chars)
 
     def test_02_cart_stop_001_remains_intact(self) -> None:
         cart_bin = (ROOT / "Dungeons" / "Objects" / "Data" / "cart_stop.bin").read_bytes()
