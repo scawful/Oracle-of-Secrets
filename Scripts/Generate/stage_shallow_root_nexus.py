@@ -389,8 +389,8 @@ def stage_shallow_root_nexus(buf: bytearray) -> dict[str, Any]:
     #   - $AD Rideable Lily Pad (sub=0) on north edge of root-spring water channel
     #   - $66 Stretch-Mushroom (sub=0, Red Gust-Jar stretch) on south bank facing exit terrace
     spr_135 = [
-        p2._sp(0xB7, 14, 9, sub=0),   # Dungeon Web (horizontal 32x16, Gust-Jar shreddable)
-        p2._sp(0xAD, 15, 13, sub=0),  # Rideable Lily Pad on water channel
+        p2._sp(0xB7, 9, 8, sub=0),    # Dungeon Web (horizontal 32x16, centered north of spring)
+        p2._sp(0xAD, 9, 13, sub=0),   # Rideable Lily Pad floating in center of 0x00C8 water channel
         p2._sp(0x66, 15, 22, sub=0),  # Stretch-Mushroom (Red, ready for @mushroom-4bpp)
     ]
     rm135_spr_info = alloc09.write_room_sprites(ROOM_ROOT_HUB, 0x01, spr_135)
