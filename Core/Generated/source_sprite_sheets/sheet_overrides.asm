@@ -175,6 +175,11 @@ if !ENABLE_SKY_OVERWORLD_GRAPHICS
 SourceGlobalSheet_FE_sky_overworld_graphics: incbin "sheets/gFE_sky_overworld_graphics.bin"
   assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
 endif
+if !ENABLE_D3_PRISON_SEQUENCE
+  org $43AEEA
+SourceGlobalSheet_FC_d3_prison_sequence: incbin "sheets/gFC_d3_prison_sequence.bin"
+  assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
+endif
 if not(defined("GfxSheet_TableDone"))
   error "sheet_overrides.asm must follow Core/gfx_sheet_table.asm"
 endif
@@ -758,5 +763,14 @@ org $5DFCDF ; @hook module=Core kind=data protected_size=1
   db $AA
 org $5DFD5F ; @hook module=Core kind=data protected_size=1
   db $F4
+endif
+; Global $FC [world 3:Dungeon] (sprite-relative $89): [ENABLE_D3_PRISON_SEQUENCE] Kalyxo Castle room $54 Slot 3 (spr $89, W3 Dungeon only): Armos Knight ($1D) preserving all 58 native Armos tiles with room $54 reclaimed Blade tiles in verified-empty slots $CE-$CF/$DE-$DF/$EE-$EF; leaves OOSG W3 $E3-$E6 untouched.
+if !ENABLE_D3_PRISON_SEQUENCE
+org $5DFC7D ; @hook module=Core kind=data protected_size=1
+  db $C3
+org $5DFCFD ; @hook module=Core kind=data protected_size=1
+  db $AE
+org $5DFD7D ; @hook module=Core kind=data protected_size=1
+  db $EA
 endif
 pullpc

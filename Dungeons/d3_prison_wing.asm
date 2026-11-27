@@ -34,13 +34,18 @@ D3Prison_WingEntranceAllowed:
 }
 
 ; Predicate for the exact room80<->55 pad pair, never holes or stairs.
+; Unlocked once !CastleAmbush_HasBeenCaptured ($01) or !CastleAmbush_HasEscaped ($02)
+; is set so captured prisoners can reach the Vault ($80), while outside Ent 0x32
+; stays gated on !CastleAmbush_HasEscaped ($02) in D3Prison_WingEntranceAllowed.
 ; Native DP=0. Preserve A/X/Y/DB and P except C; C=1 permits the warp.
 D3Prison_WingWarpAllowed:
 {
   PHP
   SEP #$20
   PHA
-  JSL D3Prison_WingIsOpen : BCS .allowed
+  LDA.l CastleAmbushFlags
+  AND.b #!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped
+  BNE .allowed
   LDA.l $7E001B : CMP.b #$01 : BNE .allowed
   LDA.l $7E040C : CMP.b #$10 : BNE .allowed
   LDA.l $7E00A1 : BNE .allowed
