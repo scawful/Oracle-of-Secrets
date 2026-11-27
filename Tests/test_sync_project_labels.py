@@ -262,8 +262,8 @@ def test_sprite_and_item_receipt_population(tmp_path: Path) -> None:
     assert sprites[0] == "Raven"
 
     receipts = _parse_section_map(synced, "labels_item_receipt")
-    assert len(receipts) == 93
-    assert set(receipts.keys()) == set(range(93))
+    assert len(receipts) == 94
+    assert set(receipts.keys()) == set(range(94))
     assert receipts[20] == "Ocarina"
     assert receipts[29] == "Book of Secrets"
     assert receipts[33] == "Roc's Feather"
@@ -275,6 +275,7 @@ def test_sprite_and_item_receipt_population(tmp_path: Path) -> None:
     assert receipts[81] == "Lens of Truth"
     assert receipts[82] == "Tempest Harp"
     assert receipts[92] == "Portal Rod"
+    assert receipts[93] == "Roc's Cape"
 
     diff_md = diff_file.read_text(encoding="utf-8")
     assert "`77` (`0x4D`): `Switch Hook` -> **`Gust Jar`**" in diff_md
@@ -386,7 +387,7 @@ def test_live_project_read_only_smoke_if_present() -> None:
     )
     assert res1.after_counts["labels_overworld_map"] == 192
     assert res1.after_counts["labels_sprite"] == 256
-    assert res1.after_counts["labels_item_receipt"] == 93
+    assert res1.after_counts["labels_item_receipt"] == 94
     assert res1.after_counts["labels_room"] == 336
     assert res1.after_counts["labels_entrance"] >= 136
     assert res1.after_counts["labels_item"] >= 91
