@@ -33,6 +33,12 @@ endif
 
 !GORON_SPIKE_CHARGE_FRAMES = 36
 !GORON_SPIKE_MP_INTERVAL   = 16
+!GORON_SWITCH_RAM          = $0240 ; SwitchRam in Sprites/Objects/mineswitch.asm & switch_track.asm
+!GORON_SPR_FRAME           = $0D90 ; SprFrame in Core/symbols.asm
+!GORON_SPR_MISCB           = $0DB0 ; SprMiscB in Core/symbols.asm
+!GORON_SPR_TIMERC          = $0E10 ; SprTimerC in Core/symbols.asm
+!GORON_SPR_SUBTYPE         = $0E30 ; SprSubtype in Core/symbols.asm
+!GORON_SPR_TIMERE          = $0F10 ; SprTimerE in Core/symbols.asm
 
 pushpc
 org $7BF020 ; @manifest-org-bank=$7B
@@ -192,16 +198,38 @@ endif
   ; 2. Check all active sprites in room/area
   LDY.b #$0F
 .scan
+  LDA.w SprType, Y
+  CMP.b #$54 : BEQ .use_boss_box
+  CMP.b #$92 : BNE .use_std_box
+.use_boss_box
+  JSR Goron_HitBossPoint_Near
+  BRA .hit_check_done
+.use_std_box
   JSL ExtraMasks_HitSpritePoint_Long|$800000
+.hit_check_done
   BCC .next
     LDA.w SprType, Y
-    CMP.b #$1E : BNE .not_sw
+    CMP.b #$1E : BNE .not_csw
       JSL ExtraMasks_FlipCrystalSwitch_Long|$800000
       BRA .next
-.not_sw
+.not_csw
+    CMP.b #$AF : BNE .not_msw
+      JSR Goron_HitMineswitch_Near
+      BRA .next
+.not_msw
     CMP.b #$D8 : BCS .next
     LDA.w SprNbrOAM, Y : BMI .next
     LDA.w SprGfxProps, Y : BIT.b #$40 : BNE .next
+    LDA.w SprType, Y
+    CMP.b #$54 : BNE .not_lanmola
+      JSR Goron_HitLanmola_Near
+      BCS .next
+      BRA .normal_enemy
+.not_lanmola
+    CMP.b #$92 : BNE .normal_enemy
+      JSR Goron_HitDodongo_Near
+      BCS .next
+.normal_enemy
     LDA.w SprRecoil, Y : BNE .next          ; already recovering (1 hit per strike window)
       LDA.b 1, S : STA.b $06                ; restore caller recoil dir
       LDA.b 2, S                            ; damage
@@ -213,6 +241,68 @@ endif
 
   PLA : PLA
   RTS
+}
+
+; Room $78 surfacing Lanmolas (Action $06): Spiked Roll ($03) staggers into Action $07;
+; unspiked punch/roll tinks harmlessly to block bypass damage. Returns C=1 if handled.
+Goron_HitLanmola_Near:
+{
+  LDA.b $1B : BEQ .normal
+  LDA.b $A1 : BNE .normal
+  LDA.b $A0 : CMP.b #$78 : BNE .normal
+  LDA.w SprAction, Y : CMP.b #$06 : BNE .normal
+    LDA.l Goron_RollState : CMP.b #$03 : BNE Goron_ArmoredTink_Near
+      LDA.w !GORON_SPR_TIMERE, Y : BNE .handled
+      LDA.b #$07 : STA.w SprAction, Y
+      LDA.b #$30 : STA.w !GORON_SPR_TIMERC, Y
+      LDA.b #$60 : STA.w !GORON_SPR_TIMERE, Y
+      LDA.b #$10 : STA.w SprRecoil, Y
+      LDA.w SprHealth, Y : CMP.b #$03 : BCC .sfx
+        SEC : SBC.b #$02 : STA.w SprHealth, Y
+.sfx
+      LDA.b #$21 : STA.w $012F
+      LDA.b #$08 : STA.w $012E
+.handled
+    SEC : RTS
+.normal
+  CLC : RTS
+}
+
+Goron_ArmoredTink_Near:
+{
+  LDA.b #$05 : STA.w $012E
+  SEC : RTS
+}
+
+; King Dodongo ($92): while masked (SprMiscB < 3), only Spiked Roll ($03) clashes &
+; chips skull armor (HP -= 2 clamped >= $08); Punch/unspiked Roll tinks harmlessly.
+; Returns C=1 if handled (armored/clashed), C=0 if unmasked normal damage applies.
+Goron_HitDodongo_Near:
+{
+  LDA.w !GORON_SPR_MISCB, Y : CMP.b #$03 : BCS .normal
+    LDA.w SprRecoil, Y : BNE .handled
+    LDA.l Goron_RollState : CMP.b #$03 : BNE Goron_ArmoredTink_Near
+      LDA.w SprHealth, Y : CMP.b #$09 : BCC .hp_kept
+        SEC : SBC.b #$02
+        CMP.b #$08 : BCS .hp_set
+          LDA.b #$08
+.hp_set
+        STA.w SprHealth, Y
+.hp_kept
+      LDA.b #$18 : STA.w SprRecoil, Y
+      LDA.b #$21 : STA.w $012F
+      LDA.b #$05 : STA.w $012E
+      LDA.b #$04 : STA.l Goron_RollState
+      LDA.b #10  : STA.l Goron_RollTimer
+      LDA.b #$00 : STA.l Goron_StallCount : STA.l Goron_SpikeMpTimer
+      LDA.b $22  : STA.l Goron_PrevX
+      LDA.b $20  : STA.l Goron_PrevY
+      LDA.b #$10 : STA.l $7E031F
+      LDA.b #$02 : STA.l $7E011C : LDA.b #$00 : STA.l $7E011D
+.handled
+    SEC : RTS
+.normal
+  CLC : RTS
 }
 
 ; Compute 16-bit target point ahead of Link ($22/$20 + Goron_HitOffX/Y[dir]) into $00/$02.
@@ -249,7 +339,7 @@ Goron_YActionTick:
     CMP.b #$09 : BEQ +
     CMP.b #$0B : BNE .force_cancel
   +
-    LDA.b $11 : ORA.b $6C : ORA.b $5D : BNE .force_cancel
+    LDA.b $35 : ORA.b $11 : ORA.b $6C : ORA.b $5D : BNE .force_cancel
     BRA .after_area_chk
 .force_cancel
     JSR Goron_CancelRoll_Near
@@ -266,6 +356,7 @@ Goron_YActionTick:
 ; --- STATE 0: Idle / Walk — press Y to begin 8-frame Curl ---
 .state_idle
   LDA.l Goron_PunchTimer : BEQ + : BRL .done : +
+  LDA.b $35 : BEQ + : BRL .done : +
   LDA.b $F4 : AND.b #$40 : BNE + : BRL .done : +
   LDA.b #$40 : TRB.b $F4
   LDA.b $11 : ORA.b $6C : ORA.b $5D : BEQ + : BRL .done : +
@@ -878,6 +969,185 @@ Goron_LinkDmaPrefix:
 
   JML $008ADB                               ; invariants: M=8, X=16, DBR=$00, X=$0040, DMA banks=$7E
 }
+
+Goron_HitBossPoint_Near:
+{
+  LDA.w SprState, Y : CMP.b #$09 : BNE .miss
+  LDA.w SprPause, Y : ORA.w SprDeath, Y : BNE .miss
+  LDA.w SprFloor, Y : CMP.b $EE : BNE .miss
+
+  LDA.w SprX, Y : STA.b $04 : LDA.w SprXH, Y : STA.b $05
+  REP #$20
+  LDA.b $04 : CLC : ADC.w #$0008 : SEC : SBC.b $00
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #24 : BCS .miss_sep
+  SEP #$20
+
+  LDA.w SprY, Y : STA.b $04 : LDA.w SprYH, Y : STA.b $05
+  REP #$20
+  LDA.b $04 : CLC : ADC.w #$0008 : SEC : SBC.b $02
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #24 : BCS .miss_sep
+  SEP #$20
+  SEC : RTS
+.miss_sep
+  SEP #$20
+.miss
+  CLC : RTS
+}
+
+Goron_HitMineswitch_Near:
+{
+  ; Exclude stationary Bombchu targets ($D7, $D9, and $97 (9,20) north-shutter target).
+  LDA.b $1B : BEQ .eligible
+  LDA.b $A1 : BNE .eligible
+  LDA.b $A0
+  CMP.b #$D7 : BEQ .skip
+  CMP.b #$D9 : BEQ .skip
+  CMP.b #$97 : BNE .eligible
+    LDA.w !GORON_SPR_SUBTYPE, Y : ORA.w SprFloor, Y : BNE .eligible
+    LDA.w SprXH, Y : CMP.b #$0E : BNE .eligible
+    LDA.w SprX, Y  : CMP.b #$90 : BNE .eligible
+    LDA.w SprYH, Y : CMP.b #$13 : BNE .eligible
+    LDA.w SprY, Y  : CMP.b #$40 : BNE .eligible
+.skip
+    RTS
+
+.eligible
+  LDA.w SprTimerA, Y : BNE .done
+  LDA.w SprAction, Y
+  BEQ .off_to_on
+  CMP.b #$01 : BEQ .on_to_off
+  CMP.b #$02 : BEQ .speed_to_on
+  CMP.b #$03 : BEQ .speed_to_off
+.done
+  RTS
+
+.off_to_on
+  LDA.w !GORON_SPR_SUBTYPE, Y : TAX
+  LDA.b #$01 : STA.w !GORON_SWITCH_RAM, X
+  STA.w SprAction, Y : STA.w !GORON_SPR_FRAME, Y
+  BRA .finish_sfx
+
+.on_to_off
+  LDA.w !GORON_SPR_SUBTYPE, Y : TAX
+  LDA.b #$00 : STA.w !GORON_SWITCH_RAM, X
+  STA.w SprAction, Y : STA.w !GORON_SPR_FRAME, Y
+  BRA .finish_sfx
+
+.speed_to_on
+  LDA.b #$01 : STA.b $36
+  LDA.b #$03 : STA.w SprAction, Y
+  BRA .finish_sfx
+
+.speed_to_off
+  STZ.b $36
+  LDA.b #$02 : STA.w SprAction, Y
+
+.finish_sfx
+  LDA.b #$10 : STA.w SprTimerA, Y
+  LDA.b #$25 : STA.w $012F
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; D6HotFloor_OnRoomLoad
+; Called at the end of CustomRoomCollision so Goron Mines embers ($DE) stamp
+; strictly onto walkable ($00) tiles in verified zones ($99/$B9/$DA/$C8),
+; preserving all tracks ($B0..$D3), walls, doors, statues, and chests.
+; ABI-transparent: preserves A/X/Y/D/DBR/P across M=8 or M=16 callers.
+; ------------------------------------------------------------------------------
+D6HotFloor_OnRoomLoad:
+{
+  PHP
+  PHB : PHK : PLB
+  REP #$30
+  PHA : PHX : PHY : PHD
+  PEA $0000 : PLD
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
+  SEP #$20
+
+  LDA.b $1B : BNE + : .early_exit: BRL .exit : + ; Indoors only
+  LDA.l $7E0FFF : BNE .early_exit    ; Light World Dungeons only (exclude DW/Eon $40+)
+  LDA.b $A1 : BNE .early_exit        ; Rooms $0000..$00FF
+
+  LDA.b $A0
+  LDX.w #$0000
+.find_room
+  LDA.w D6HotFloor_RoomIds, X
+  CMP.b #$FF : BEQ .early_exit
+  CMP.b $A0  : BEQ .found
+  INX
+  BRA .find_room
+
+.found
+  REP #$20
+  TXA : ASL A : TAX
+  LDA.w D6HotFloor_RoomRectPtrs, X
+  TAY
+  SEP #$20
+
+.rect_loop
+  LDA.w $0000, Y : CMP.b #$FF : BEQ .early_exit
+  REP #$20
+  AND.w #$003F : STA.b $00
+  LDA.w $0001, Y : AND.w #$003F : ASL #6 : CLC : ADC.b $00 : STA.b $00
+  SEP #$20
+  LDA.w $0002, Y : STA.b $02
+  LDA.w $0003, Y : STA.b $03
+
+.row_loop
+  LDX.b $00
+  LDA.b $02 : STA.b $04
+.col_loop
+  LDA.l $7F2000, X : BNE .skip_col
+    LDA.b #$DE : STA.l $7F2000, X
+.skip_col
+  INX
+  DEC.b $04 : BNE .col_loop
+
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0040 : STA.b $00
+  SEP #$20
+  DEC.b $03 : BNE .row_loop
+
+  INY : INY : INY : INY
+  BRA .rect_loop
+
+.exit
+  REP #$30
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  PLD : PLY : PLX : PLA
+  PLB
+  PLP
+  RTL
+}
+
+D6HotFloor_RoomIds:
+  db $99, $B9, $DA, $C8, $FF
+D6HotFloor_RoomRectPtrs:
+  dw D6HotFloor_Rects_99
+  dw D6HotFloor_Rects_B9
+  dw D6HotFloor_Rects_DA
+  dw D6HotFloor_Rects_C8
+
+D6HotFloor_Rects_99:
+  db 42, 46, 12,  8
+  db $FF
+D6HotFloor_Rects_B9:
+  db 48,  9,  4,  5
+  db $FF
+D6HotFloor_Rects_DA:
+  db 10, 45, 12,  2
+  db 10, 51, 12,  2
+  db 10, 47,  2,  4
+  db 20, 47,  2,  4
+  db $FF
+D6HotFloor_Rects_C8:
+  db 38, 39, 18,  2
+  db 38, 56,  6,  2
+  db 50, 56,  6,  2
+  db $FF
 
 Goron_Bank7BEnd:
 print "Bank7B Goron Mask End:            ", pc, " (", dec($7C0000-pc()), " B free in Bank $7B, used ", dec(Goron_Bank7BEnd-Goron_Bank7BStart), " B)"
