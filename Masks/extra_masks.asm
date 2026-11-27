@@ -1173,7 +1173,18 @@ Stalfos_FacingToDir8:
 ; Preserves A/X/Y/DBR/P.
 ExtraMasks_FrameTick:
 {
-  PHP : REP #$30 : PHA : PHX : PHY : PHB
+  PHP : REP #$20 : PHA : SEP #$20
+  ; Fast idle exit before PHX/PHY/PHB when unequipped (RingSlot1 == 0 == Prev) and all timers/FX idle.
+  LDA.l RingSlot1 : ORA.l Ring_PrevEquipped : BNE .full
+  LDA.l $7E02B2 : CMP.b #!MaskID_Stalfos : BEQ .full
+  LDA.l StalfosBone_Cooldown : ORA.l FrogTongue_Cooldown : ORA.l HelixTempest_BurstTimer
+  ORA.l Ring_ActiveFlashTimer : ORA.l Ring_SfxCooldown : ORA.l Ring_BlastBurstTimer
+  ORA.l Ring_ChargeReadyChime : ORA.l StalfosBone_Active : ORA.l FrogTongue_State
+  ORA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer : ORA.l HelixTempest_Timer : BNE .full
+  REP #$20 : PLA : PLP
+  RTL
+.full
+  REP #$10 : PHX : PHY : PHB
   SEP #$30
   LDA.b #$7E : PHA : PLB
 

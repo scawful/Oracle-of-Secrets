@@ -423,14 +423,14 @@ def _semantic_compiled_readers(source, compiled, entries, symbols, protected, so
                  and compiled[native.pc(table):native.pc(table)+513] == expected,
                  'NATIVE_BUILD_SOURCE_ATTRIBUTES_TABLE_MISMATCH')
         _require(legacy == sky + 5 and compiled[native.pc(sky):native.pc(sky)+5]
-                 == b'\x08\x5C' + wrapper.to_bytes(3, 'little'),
+                 == b'\x08\x5C' + (wrapper | 0x800000).to_bytes(3, 'little'),
                  'NATIVE_BUILD_SOURCE_ATTRIBUTES_DISPATCH_MISMATCH')
         for site in (0x00886E, 0x1BBEFD, 0x1BBF2A, 0x1BC04E):
             _require(compiled[native.pc(site):native.pc(site)+4]
-                     == b'\x22' + sky.to_bytes(3, 'little'),
+                     == b'\x22' + (sky | 0x800000).to_bytes(3, 'little'),
                      'NATIVE_BUILD_SOURCE_ATTRIBUTES_CALLER_MISMATCH')
 
-    def hook(site, name, length):
+    def hook(site, name, length, *, fastrom=False):
         target = _symbol(symbols, name)
         _require(first <= target < end, 'NATIVE_BUILD_SEMANTIC_TARGET_OUTSIDE_CODE:' + name)
         targets[name] = target
@@ -438,7 +438,8 @@ def _semantic_compiled_readers(source, compiled, entries, symbols, protected, so
         _require((site & 0xFFFF) + length <= 0x10000
                  and all(at >= limit or at + length <= start for start, limit, _ in protected),
                  'NATIVE_BUILD_SEMANTIC_HOOK_OVERLAPS_SAVED_SOURCE')
-        expected = b'\x22' + target.to_bytes(3, 'little') + b'\xEA' * (length - 4)
+        call_target = target | 0x800000 if fastrom else target
+        expected = b'\x22' + call_target.to_bytes(3, 'little') + b'\xEA' * (length - 4)
         _require(compiled[at:at + length] == expected,
                  f'NATIVE_BUILD_SEMANTIC_HOOK_MISMATCH:{site:06X}')
         hooks.append(dict(site=site, target=target, symbol=name, length=length))
@@ -449,7 +450,7 @@ def _semantic_compiled_readers(source, compiled, entries, symbols, protected, so
         _require(original[:len(prefix)] == prefix and original[len(prefix)] == 0xBF
                  and native.pc(int.from_bytes(original[-3:], 'little')) == native.pc(entries[400][0]),
                  f'NATIVE_BUILD_SEMANTIC_SOURCE_PREIMAGE_MISMATCH:{site:06X}')
-        hook(site, name, length)
+        hook(site, name, length, fastrom=True)
         normalized.append((at, at + length))
     entrance = _symbol(symbols, 'Oracle_Overworld_UseEntrance')
     entrance_end = _symbol(symbols, 'Oracle_Lyra_SemanticEntranceConsumersEnd', exclusive_end=True)

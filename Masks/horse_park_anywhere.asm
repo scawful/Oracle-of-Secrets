@@ -73,17 +73,17 @@ HorseForm_MaintainParkedNpc_Long:
   LDA.b $8A : CMP.l Horse_AnchorArea : BEQ + : BRL .leave_keep_park : +
   ; On parked map: Ranch uses sheet/actor gates; off-Ranch uses SlotsBusy only.
   LDA.b $8A : BNE .off_ranch_gates
-  JSL Horse_RanchProfileReady : BCS + : PLB : PLP : RTL : +
-  JSL Horse_RanchActorsSafe : BCS + : PLB : PLP : RTL : +
+  JSL Horse_RanchProfileReady|$800000 : BCS + : PLB : PLP : RTL : +
+  JSL Horse_RanchActorsSafe|$800000 : BCS + : PLB : PLP : RTL : +
   BRA .spawn_scan
   .off_ranch_gates
-  JSL Horse_ParkedBusy : BCC + : PLB : PLP : RTL : +
+  JSL Horse_ParkedBusy|$800000 : BCC + : PLB : PLP : RTL : +
   BRA .spawn_scan
 
   .ranch_default
   LDA.b $8A : BEQ + : BRL .leave_clear : +
-  JSL Horse_RanchProfileReady : BCS + : PLB : PLP : RTL : +
-  JSL Horse_RanchActorsSafe : BCS + : PLB : PLP : RTL : +
+  JSL Horse_RanchProfileReady|$800000 : BCS + : PLB : PLP : RTL : +
+  JSL Horse_RanchActorsSafe|$800000 : BCS + : PLB : PLP : RTL : +
 
   .spawn_scan
   PHX : PHY

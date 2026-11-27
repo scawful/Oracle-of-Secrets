@@ -80,21 +80,21 @@ Lyra_SemanticSourceWord:
     TXA : CMP.w #$0080 : BCC .restore
     CMP.w #!SPECIAL_OVERWORLD_SEMANTIC_CAPACITY : BCS .restore
     SEC : SBC.w #$0080 : ASL : TAX
-    LDA.l Lyra_SemanticPageStart, X
-    CMP.l Lyra_SemanticPageStart+2, X : BCS .restore
+    LDA.l Lyra_SemanticPageStart|$800000, X
+    CMP.l Lyra_SemanticPageStart+2|$800000, X : BCS .restore
     PHA ; low
-    LDA.l Lyra_SemanticPageStart+2, X : PHA ; high
+    LDA.l Lyra_SemanticPageStart+2|$800000, X : PHA ; high
     TYA : LSR : LSR : LSR : PHA ; local ID
     ; stack: id($01), high($03), low($05), nativeword($07), nativeY($09), nativeX($0B), P($0D)
 .search:
     LDA $05,S : CMP $03,S : BCS .missing
     CLC : ADC $03,S : LSR : PHA ; midpoint ($01,S); id=$03, high=$05, low=$07, word=$09, Y=$0B
     ASL : ASL : PHA : ASL : CLC : ADC $01,S : TAX : PLA
-    LDA.l !SPECIAL_OVERWORLD_SEMANTIC_ROWS+2, X
+    LDA.l (!SPECIAL_OVERWORLD_SEMANTIC_ROWS+2)|$800000, X
     CMP $03,S : BCC .higher : BNE .lower
     TXA : CLC : ADC.w #$0004 : PHA
     LDA $0D,S : AND.w #$0006 : CLC : ADC $01,S : TAX : PLA
-    LDA.l !SPECIAL_OVERWORLD_SEMANTIC_ROWS, X
+    LDA.l (!SPECIAL_OVERWORLD_SEMANTIC_ROWS)|$800000, X
     STA $09,S
     PLA ; mid
 .missing:
@@ -117,33 +117,55 @@ if !SPECIAL_OVERWORLD_RESIDENT_ENABLED == 1
 assert !SPECIAL_OVERWORLD_SEMANTIC_CAPACITY == !SPECIAL_OVERWORLD_RESIDENT_END
 assert !SPECIAL_OVERWORLD_SEMANTIC_CODE_END <= !LYRA_CURRENT_RESIDENT_CODE_BASE || !SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE >= !LYRA_CURRENT_RESIDENT_CODE_END
 Lyra_SemanticCollisionWord:
-    ; Fast exit when indoors ($1B != 0), outside resident pages [$80, $BF],
-    ; or when parent[$8A] and all 4 possible quadrants have zero record413 rows.
+    ; Ultra-fast no-PHP exits for LW (< $40), Eon Abyss ($40..$7F), and indoors ($1B != 0).
+    ; Only LDA/AND/EOR/TXA execute before PHP so C/V/D/I/M/X stay untouched; final LDA supplies N/Z.
+    LDA.l $7E008A : AND.w #$00C0 : BEQ .fast_world0
+    EOR.w #$0040 : BNE .upper_range
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    LDA.l $7E001B : AND.w #$00FF : BNE .fast_world0
+    LDA.l (!OOST_META_ADDR+$06)|$800000 : AND.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .fast_world0
+    TXA : AND.w #$4000 : BNE .w1_hi
+    LDA.l !OOST_WORLD1_LO_FAST, X
+    RTL
+.w1_hi:
+    LDA.l !OOST_WORLD1_HI_BASE_FAST, X
+    RTL
+endif
+.fast_world0:
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    LDA.l !OOST_WORLD0_MAP16_FAST, X
+else
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X
+endif
+    RTL
+.upper_range:
+    ; Exclude $C0..$FF (where ($8A & $C0) == $C0 -> EOR #$0040 == $0080 != $00C0).
+    EOR.w #$00C0 : BNE .fast_world0
+    LDA.l $7E001B : AND.w #$00FF : BNE .fast_world0
     PHP
-    LDA.l $7E001B : AND.w #$00FF : BNE .fast_native
     LDA.l $7E008A : AND.w #$00FF
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .fast_native
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .fast_native
     CLD : PHX : TAX
-    LDA.l !LYRA_CURRENT_TABLE_parent, X : AND.w #$00FF
+    LDA.l !LYRA_CURRENT_TABLE_parent|$800000, X : AND.w #$00FF
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .fast_native_x
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .fast_native_x
     SEC : SBC.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : TAX
-    LDA.l Lyra_SemanticQuadNonEmpty, X : AND.w #$00FF : BEQ .fast_native_x
+    LDA.l Lyra_SemanticQuadNonEmpty|$800000, X : AND.w #$00FF : BEQ .fast_native_x
     PLX
     PHD : PHX : PHY
     PEA.w $0000 : PLD
-    LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS, X : PHA
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X : PHA
     TXA : TAY
     LDA.b $00 : SEC : SBC.l $7E0708 : AND.l $7E070A
     ASL : ASL : ASL : PHA
     LDA.b $02 : SEC : SBC.l $7E070C : AND.l $7E070E
     ORA $01,S : STA $01,S : PLA
     CMP.w #$2000 : BCS .restore
-    JSL Lyra_ResidentPhysicalPageLong
+    JSL Lyra_ResidentPhysicalPageLong|$800000
     BCC .restore
     TAX : PLA
-    JSL Lyra_SemanticSourceWord
+    JSL Lyra_SemanticSourceWord|$800000
     PHA
 .restore:
     PLA : PLY : PLX : PLD : PLP
@@ -153,12 +175,7 @@ Lyra_SemanticCollisionWord:
     PLX
 .fast_native:
     PLP
-if defined("ABYSS_TILE16_BANK_ACTIVE")
-    JML AbyssTile16_Read0|$800000
-else
-    LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS, X
-    RTL
-endif
+    BRL .fast_world0
 Lyra_SemanticCollisionWord_End:
 
 ; Explicit foreground query: A=raw terrain byte offset, X=Tile16*8+quadrant*2.
@@ -173,23 +190,23 @@ Lyra_SemanticTerrainSourceWord:
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .fast_native
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .fast_native
     CLD : PHX : TAX
-    LDA.l !LYRA_CURRENT_TABLE_parent, X : AND.w #$00FF
+    LDA.l !LYRA_CURRENT_TABLE_parent|$800000, X : AND.w #$00FF
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .fast_native_x
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .fast_native_x
     SEC : SBC.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : TAX
-    LDA.l Lyra_SemanticQuadNonEmpty, X : AND.w #$00FF : BEQ .fast_native_x
+    LDA.l Lyra_SemanticQuadNonEmpty|$800000, X : AND.w #$00FF : BEQ .fast_native_x
     PLX
     PLA
     PHD : PHX : PHY : PHA
     PEA.w $0000 : PLD
-    LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS, X : PHA
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X : PHA
     TXA : TAY
     LDA $03,S : CMP.w #$2000 : BCS .restore
     BIT.w #$0001 : BNE .restore
-    JSL Lyra_ResidentPhysicalPageLong
+    JSL Lyra_ResidentPhysicalPageLong|$800000
     BCC .restore
     TAX : PLA
-    JSL Lyra_SemanticSourceWord
+    JSL Lyra_SemanticSourceWord|$800000
     PHA
 .restore:
     PLA : STA $01,S : PLA
@@ -204,7 +221,7 @@ Lyra_SemanticTerrainSourceWord:
 if defined("ABYSS_TILE16_BANK_ACTIVE")
     JML AbyssTile16_Read0|$800000
 else
-    LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS, X
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X
     RTL
 endif
 Lyra_SemanticTerrainSourceWord_End:
@@ -216,7 +233,7 @@ macro SemanticEntranceWord(name, quadrant, delta)
     PHP : PHX : PHY : CLD
     TXA : CLC : ADC.w #<quadrant> : TAX
     TYA : CLC : ADC.w #<delta>
-    JSL Lyra_SemanticTerrainSourceWord
+    JSL Lyra_SemanticTerrainSourceWord|$800000
     PLY : PLX : PLP
     PHA : PLA
     RTL
@@ -239,14 +256,14 @@ Lyra_SemanticTileActionWord:
     LDA.b $00 : AND.w #$0008 : LSR : LSR : TSB.b $06
     LDA.b $02 : AND.w #$0001 : ORA.b $06 : ASL : TAX
     LDA $01,S
-    JSL Lyra_SemanticTerrainSourceWord
+    JSL Lyra_SemanticTerrainSourceWord|$800000
     STA $01,S : PLA
     RTL
 Lyra_SemanticHammerWord:
     PHX
     ASL : ASL : ASL : TAX
     LDA $01,S
-    JSL Lyra_SemanticTerrainSourceWord
+    JSL Lyra_SemanticTerrainSourceWord|$800000
     STA $01,S : PLA
     RTL
 Lyra_SemanticLiftWord:
@@ -256,7 +273,7 @@ Lyra_SemanticLiftWord:
     LDA.b $00 : LSR : LSR : LSR : AND.w #$0001
     ORA.b $06 : ASL : TAX
     LDA $01,S
-    JSL Lyra_SemanticTerrainSourceWord
+    JSL Lyra_SemanticTerrainSourceWord|$800000
     STA $01,S : PLA
     RTL
 Lyra_SemanticActionWords_End:
@@ -277,15 +294,15 @@ Lyra_SourceTileType:
     LDA.l $7E001B : AND.w #$00FF : BNE .legacy
     LDA.l $7E008A : CMP.w #$0090 : BNE .legacy
     LDA.l $7E040A : CMP.w #$0090 : BNE .legacy
-    LDA.l !LYRA_CURRENT_TABLE_parent+$0090 : AND.w #$00FF
+    LDA.l (!LYRA_CURRENT_TABLE_parent+$0090)|$800000 : AND.w #$00FF
     CMP.w #$0090 : BNE .legacy
-    LDA.l !LYRA_CURRENT_TABLE_area_size+$0090 : AND.w #$00FF
+    LDA.l (!LYRA_CURRENT_TABLE_area_size+$0090)|$800000 : AND.w #$00FF
     BNE .legacy
     PLP
-    LDA.l Lyra_SourceTileTypes90, X
+    LDA.l Lyra_SourceTileTypes90|$800000, X
     RTL
 .legacy:
-    JML Oracle_Lyra_SourceTileTypeLegacy
+    JML Oracle_Lyra_SourceTileTypeLegacy|$800000
 Lyra_SourceTileType_End:
 assert defined("SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_TABLE_BASE")
 assert !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_TABLE_BASE >= !SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE
@@ -380,17 +397,17 @@ pushpc
 ; mask and SkyTileType/H-flip continuation retain their original ownership.
 assert read4($008864) == ((!LYRA_CURRENT_MAP16_DEFINITIONS<<8)|$BF) || read4($008864) == (((!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)<<8)|$BF), "Semantic collision source read moved"
 org $008864 ; @hook module=Overworld kind=jsl target=Lyra_SemanticCollisionWord expected_m=16 expected_x=16 protected_size=4
-    JSL Lyra_SemanticCollisionWord
+    JSL Lyra_SemanticCollisionWord|$800000
 assert pc() == $008868
 ; Active vanilla special-transition callers retain GetMap16Tile Y=raw offset
 ; and X=Tile16*8. The dormant special_areas.asm is not an active caller.
 assert read4($0EDE4E) == ((!LYRA_CURRENT_MAP16_DEFINITIONS<<8)|$BF) || read4($0EDE4E) == (((!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)<<8)|$BF), "Semantic special transition source read moved"
 org $0EDE4E ; @hook module=Overworld kind=jsl target=Lyra_SemanticEntrance0 expected_m=16 expected_x=16 protected_size=4
-    JSL Lyra_SemanticEntrance0
+    JSL Lyra_SemanticEntrance0|$800000
 assert pc() == $0EDE52
 assert read4($0EDEE8) == ((!LYRA_CURRENT_MAP16_DEFINITIONS<<8)|$BF) || read4($0EDEE8) == (((!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)<<8)|$BF), "Semantic special transition source read moved"
 org $0EDEE8 ; @hook module=Overworld kind=jsl target=Lyra_SemanticEntrance0 expected_m=16 expected_x=16 protected_size=4
-    JSL Lyra_SemanticEntrance0
+    JSL Lyra_SemanticEntrance0|$800000
 assert pc() == $0EDEEC
 assert read1($1BBEDF) == $0A, "Semantic action prefix moved"
 assert read1($1BBEE0) == $0A, "Semantic action prefix moved"
@@ -416,7 +433,7 @@ assert read1($1BBEF3) == $0A, "Semantic action prefix moved"
 assert read1($1BBEF4) == $AA, "Semantic action prefix moved"
 assert read4($1BBEF5) == ((!LYRA_CURRENT_MAP16_DEFINITIONS<<8)|$BF) || read4($1BBEF5) == (((!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)<<8)|$BF), "Semantic action source read moved"
 org $1BBEDF ; @hook module=Overworld kind=jsl target=Lyra_SemanticTileActionWord expected_m=16 expected_x=16 protected_size=26
-    JSL Lyra_SemanticTileActionWord : NOP #22
+    JSL Lyra_SemanticTileActionWord|$800000 : NOP #22
 assert pc() == $1BBEF9
 assert read1($1BBF1E) == $0A, "Semantic action prefix moved"
 assert read1($1BBF1F) == $0A, "Semantic action prefix moved"
@@ -424,7 +441,7 @@ assert read1($1BBF20) == $0A, "Semantic action prefix moved"
 assert read1($1BBF21) == $AA, "Semantic action prefix moved"
 assert read4($1BBF22) == ((!LYRA_CURRENT_MAP16_DEFINITIONS<<8)|$BF) || read4($1BBF22) == (((!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)<<8)|$BF), "Semantic action source read moved"
 org $1BBF1E ; @hook module=Overworld kind=jsl target=Lyra_SemanticHammerWord expected_m=16 expected_x=16 protected_size=8
-    JSL Lyra_SemanticHammerWord : NOP #4
+    JSL Lyra_SemanticHammerWord|$800000 : NOP #4
 assert pc() == $1BBF26
 assert read1($1BC027) == $0A, "Semantic action prefix moved"
 assert read1($1BC028) == $0A, "Semantic action prefix moved"
@@ -453,7 +470,7 @@ assert read1($1BC03E) == $0A, "Semantic action prefix moved"
 assert read1($1BC03F) == $AA, "Semantic action prefix moved"
 assert read4($1BC040) == ((!LYRA_CURRENT_MAP16_DEFINITIONS<<8)|$BF) || read4($1BC040) == (((!LYRA_CURRENT_MAP16_DEFINITIONS|$800000)<<8)|$BF), "Semantic action source read moved"
 org $1BC027 ; @hook module=Overworld kind=jsl target=Lyra_SemanticLiftWord expected_m=16 expected_x=16 protected_size=29
-    JSL Lyra_SemanticLiftWord : NOP #25
+    JSL Lyra_SemanticLiftWord|$800000 : NOP #25
 assert pc() == $1BC044
 pullpc
 endif

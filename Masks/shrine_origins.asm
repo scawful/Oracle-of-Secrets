@@ -180,14 +180,16 @@ Origins_BeginWarp:
 ; chamber. The pot uses $40-$54 and the regular portal uses $80-$83.
 Origins_PlatformFrame:
 {
-  PHB : PEA.w $0000 : PLB : PLB
-  PHP : SEP #$30
-  LDA.b $10 : CMP.b #$07 : BNE .inactive
-  LDA.b $A1 : BNE .inactive
-  LDA.b RoomIndex : CMP.b #$F7 : BEQ .in_room
-  .inactive
-  PLP : PLB
+  PHP : SEP #$20
+  LDA.b $10 : CMP.b #$07 : BNE .fast_inactive
+  LDA.b $A1 : BNE .fast_inactive
+  LDA.b RoomIndex : CMP.b #$F7 : BEQ .in_room_enter
+.fast_inactive
+  PLP
   RTL
+.in_room_enter
+  PHB : PEA.w $0000 : PLB : PLB
+  SEP #$30
   .in_room
   LDA.w MinishPortalTimer : AND.b #$F0 : CMP.b #$60 : BNE .try_start
     LDA.b $4D : CMP.b #$02 : BNE .finish
@@ -229,7 +231,7 @@ Origins_PlatformFrame:
   .restore_a
   SEP #$20
   .done
-  PLP : PLB
+  PLB : PLP
   RTL
 }
 

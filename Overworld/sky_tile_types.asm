@@ -33,16 +33,47 @@ endmacro
 
 SkyTileType:
 {
-  PHP
 if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
+  PHP
   assert !SPECIAL_OVERWORLD_NATIVE == 1 && !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
   ; Reuse this exact four-caller ABI. The wrapper owns the already-pushed P;
   ; route1 keeps Sky dispatch; route0 retains the original vanilla read.
-  JML Lyra_SourceTileType
+  JML Lyra_SourceTileType|$800000
   #Lyra_SourceTileTypeLegacy:
+  LDA.l $7E001B : AND.w #$00FF : BEQ + : BRL .vanilla_table : +
+  LDA.l $7E008A : AND.w #$00FF
+  CMP.w #$0080 : BCS .upper
+  CPX.w #$0153 : BEQ + : BRL .vanilla_table : +
+  AND.w #$00FE : CMP.w #$002E : BEQ .swamp_bog_water
+  BRL .vanilla_table
+.upper
+endif
+if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 0
+  ; Fast no-PHP exit for Light World & Eon Abyss (< $80, except Swamp bog $0153)
+  ; and indoors ($1B != 0). Uses FastROM $8E9459; LDA supplies N/Z, preserves C/V/D/I.
+  LDA.l $7E008A : AND.w #$0080 : BEQ .fast_lower
+  LDA.l $7E001B : AND.w #$00FF : BEQ .need_p
+.fast_vanilla
+  LDA.l $8E9459, X
+  RTL
+.fast_lower
+  TXA : EOR.w #$0153 : BNE .fast_vanilla
+  LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla
+  LDA.l $7E008A : AND.w #$00FE : CMP.w #$002E : BNE .fast_vanilla
+  LDA.w #$0008
+  RTL
+.need_p
+  PHP
+  LDA.l $7E008A : AND.w #$00FF
 endif
 if !ENABLE_SKY_OVERWORLD_ROUTE == 1
-  %SkyTileType_BranchIfSky(.sky, .vanilla)
+  CMP.w #$0084 : BCC .sky_miss
+  CMP.w #$0088 : BCC .sky
+  CMP.w #$008C : BCC .sky_miss
+  CMP.w #$0090 : BCS .vanilla
+  BRL .sky
+.sky_miss
+  BRL .vanilla_table
 .sky
 if !SPECIAL_OVERWORLD_NATIVE == 1
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
@@ -52,51 +83,58 @@ if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
   CMP.w #$008C : BCC .current
   CMP.w #$008F : BCS .current
   PHA : PHX : TAX
-  LDA.l !LYRA_CURRENT_TABLE_parent, X : AND.w #$00FF
+  LDA.l !LYRA_CURRENT_TABLE_parent|$800000, X : AND.w #$00FF
   CMP 3,S : BNE .bridge_default
-  LDA.l !LYRA_CURRENT_TABLE_area_size, X : AND.w #$00FF
+  LDA.l !LYRA_CURRENT_TABLE_area_size|$800000, X : AND.w #$00FF
   BNE .bridge_default
   PLX : PLA
   CMP.w #$008C : BNE .bridge_page
   PLP
-  LDA.l SkyTileTypes_WestLanding, X
+  LDA.l SkyTileTypes_WestLanding|$800000, X
   RTL
 .bridge_page
   TXA : AND.w #$FFFE
   CMP.w #$001C : BEQ .bridge_01c
   CMP.w #$0080 : BEQ .bridge_080
-  BRA .current
+  BRL .current
 .bridge_default
   PLX : PLA
-  BRA .current
+  BRL .current
 .bridge_01c
   PLP
-  LDA.l SkyTileTypes_Bridge01C-$001C, X
+  LDA.l (SkyTileTypes_Bridge01C-$001C)|$800000, X
   RTL
 .bridge_080
   PLP
-  LDA.l SkyTileTypes_Bridge080-$0080, X
+  LDA.l (SkyTileTypes_Bridge080-$0080)|$800000, X
   RTL
 endif
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 0
   ; $8C is the retained small west landing, not a child quadrant. The
   ; newer Sky material table belongs to the other selected Sky pages.
   CMP.w #$008C : BNE .current
-  LDA.l !LYRA_CURRENT_TABLE_parent+$008C : AND.w #$00FF
+  LDA.l (!LYRA_CURRENT_TABLE_parent+$008C)|$800000 : AND.w #$00FF
   CMP.w #$008C : BNE .current
-  LDA.l !LYRA_CURRENT_TABLE_area_size+$008C : AND.w #$00FF
+  LDA.l (!LYRA_CURRENT_TABLE_area_size+$008C)|$800000 : AND.w #$00FF
   BNE .current
   PLP
-  LDA.l SkyTileTypes_WestLanding, X
+  LDA.l SkyTileTypes_WestLanding|$800000, X
   RTL
 endif
 .current
 endif
   PLP
-  LDA.l SkyTileTypes, X
+  LDA.l SkyTileTypes|$800000, X
   RTL
 endif
 .vanilla
+  ; $1B == 0 and ($8A & $FF) >= $80 are already guaranteed here.
+  ; Non-$90..$BF areas cannot hit Seashore $90, Swamp $A8/$A9, or Lyra currents.
+  CMP.w #$0090 : BCC .vanilla_far
+  CMP.w #$00C0 : BCC .in_sw_range
+.vanilla_far
+  BRL .vanilla_table
+.in_sw_range
 if !ENABLE_SKY_OVERWORLD_ROUTE == 1
 if !SPECIAL_OVERWORLD_NATIVE == 1
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
@@ -104,11 +142,10 @@ if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
   ; 5->3 for visuals, shifting stairs ($10B/$16A -> $00B/$0EA), courtyard stone
   ; walkway ($148 -> $0C8), and lawn corners ($11D -> $01D) onto solid/Minish
   ; vanilla entries. All four chars are 100% disjoint on $90/$98.
-  LDA.l $7E001B : AND.w #$00FF : BNE .vanilla_read
-  LDA.l $7E008A : AND.w #$00FF : CMP.w #$0090 : BNE .vanilla_read
-  LDA.l !LYRA_CURRENT_TABLE_parent+$0090 : AND.w #$00FF
+  CMP.w #$0090 : BNE .check_swamp_upper
+  LDA.l (!LYRA_CURRENT_TABLE_parent+$0090)|$800000 : AND.w #$00FF
   CMP.w #$0090 : BNE .vanilla_read
-  LDA.l !LYRA_CURRENT_TABLE_area_size+$0090 : AND.w #$00FF
+  LDA.l (!LYRA_CURRENT_TABLE_area_size+$0090)|$800000 : AND.w #$00FF
   CMP.w #$0003 : BNE .vanilla_read
   CPX.w #$000B : BEQ .seashore90_stairs
   CPX.w #$00EA : BEQ .seashore90_stairs
@@ -126,18 +163,11 @@ if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
 endif
 endif
 endif
-  ; Deku Swamp bog surface (Tile8 $0153, t16=0x0A45 on OW $2E/$2F and SW $A8/$A9):
-  ; vanilla $0E9459 marks $0153 as solid $02, blocking Deku Flower hover across the
-  ; swamp lagoon. Map $0153 -> $08 (Deep Water) exclusively on the 4 Deku Swamp maps
-  ; so walking respects the bog (splash/swim, zero stuck-in-solid) while Deku Hover
-  ; glides cleanly across it.
+.check_swamp_upper
+  ; Deku Swamp bog surface (Tile8 $0153 on upper SW $A8/$A9; $2E/$2F handled in fast_lower).
   CPX.w #$0153 : BNE .check_lyra_currents
-  LDA.l $7E001B : AND.w #$00FF : BNE .to_vanilla
-  LDA.l $7E008A : AND.w #$00FF
-  CMP.w #$002E : BEQ .swamp_bog_water
-  CMP.w #$002F : BEQ .swamp_bog_water
-  CMP.w #$00A8 : BEQ .swamp_bog_water
-  CMP.w #$00A9 : BNE .to_vanilla
+  LDA.l $7E008A : AND.w #$00FE
+  CMP.w #$00A8 : BNE .to_vanilla
 .swamp_bog_water
   PLP
   LDA.w #$0008
@@ -147,34 +177,18 @@ endif
   ; Special Overworld ($90-$BF) common Slot-6 sea currents & rough water:
   ;   $018C..$018F -> Rough Water N/S/W/E ($6C..$6F)
   ;   $019C..$019F -> Strong Sea Currents N/S/W/E ($68..$6B)
-  ; Outdoors only ($1B == 0); preserves X, Y, DP, DB, SP, P & $7D, and sets N/Z.
+  ; ($1B == 0 and $90 <= $8A < $C0 already guaranteed above).
   TXA
   CMP.w #$018C : BCC .to_vanilla
   CMP.w #$01A0 : BCS .to_vanilla
   AND.w #$000F
   CMP.w #$000C : BCC .to_vanilla
-  LDA.l $7E001B : AND.w #$00FF : BNE .to_vanilla
-  LDA.l $7E008A : AND.w #$00FF
-  CMP.w #$0090 : BCC .to_vanilla
-  CMP.w #$00C0 : BCS .to_vanilla
   TXA
-  BIT.w #$0010 : BNE .strong_current
-    AND.w #$0003
-    BEQ .rw_n : CMP.w #$0001 : BEQ .rw_s : CMP.w #$0002 : BEQ .rw_w
-    PLP : LDA.w #$006F : RTL
-  .rw_n: PLP : LDA.w #$006C : RTL
-  .rw_s: PLP : LDA.w #$006D : RTL
-  .rw_w: PLP : LDA.w #$006E : RTL
-  .to_vanilla
-    BRL .vanilla_table
-  .strong_current
-    AND.w #$0003
-    BEQ .sc_n : CMP.w #$0001 : BEQ .sc_s : CMP.w #$0002 : BEQ .sc_w
-    PLP : LDA.w #$006B : RTL
-  .sc_n: PLP : LDA.w #$0068 : RTL
-  .sc_s: PLP : LDA.w #$0069 : RTL
-  .sc_w: PLP : LDA.w #$006A : RTL
-
+  AND.w #$0010 : BEQ .rough_water
+  TXA : AND.w #$0003 : PLP : ORA.w #$0068 : RTL
+.rough_water
+  TXA : AND.w #$0003 : PLP : ORA.w #$006C : RTL
+.to_vanilla
 .vanilla_table
   PLP
   LDA.l $0E9459, X
@@ -308,26 +322,26 @@ endif ; Sky-only tables and dig behavior
 pushpc
 assert read4($00886E) == $0E9459BF, "GetTileType table read moved"
 org $00886E ; @hook module=Overworld name=SkyTileType_GetTileType kind=jsl target=SkyTileType expected_m=16 expected_x=16 protected_size=4
-  JSL SkyTileType
+  JSL SkyTileType|$800000
 assert pc() == $008872
 assert read4($1BBEFD) == $0E9459BF, "TileAction table read moved"
 org $1BBEFD ; @hook module=Overworld name=SkyTileType_TileAction kind=jsl target=SkyTileType expected_m=16 expected_x=16 protected_size=4
-  JSL SkyTileType
+  JSL SkyTileType|$800000
 assert pc() == $1BBF01
 assert read4($1BBF2A) == $0E9459BF, "HammerSFX table read moved"
 org $1BBF2A ; @hook module=Overworld name=SkyTileType_HammerSFX kind=jsl target=SkyTileType expected_m=16 expected_x=16 protected_size=4
-  JSL SkyTileType
+  JSL SkyTileType|$800000
 assert pc() == $1BBF2E
 assert read4($1BC04E) == $0E9459BF, "SmashRockPile table read moved"
 org $1BC04E ; @hook module=Overworld name=SkyTileType_SmashRockPile kind=jsl target=SkyTileType expected_m=16 expected_x=16 protected_size=4
-  JSL SkyTileType
+  JSL SkyTileType|$800000
 assert pc() == $1BC052
 if !ENABLE_SKY_OVERWORLD_ROUTE == 1
 assert read4($1BBE3E) == $29037AAD, "TileInteract_DashLift dig gate moved"
 assert read4($1BBE42) == $01C900FF, "TileInteract_DashLift dig gate tail moved"
 assert read3($1BBE46) == $F2D000, "TileInteract_DashLift dig branch moved"
 org $1BBE3E ; @hook module=Overworld name=SkyTileType_GuardVoidDig kind=jml target=SkyTileType_GuardVoidDig expected_m=16 expected_x=16 protected_size=11
-  JML SkyTileType_GuardVoidDig
+  JML SkyTileType_GuardVoidDig|$800000
   NOP #7
 assert pc() == $1BBE49
 endif

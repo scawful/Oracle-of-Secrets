@@ -1956,7 +1956,7 @@ LinkMain_FrameHook:
   PHA : PHX : PHY : PHB
   %m8()
 if defined("TAIL_POND_WITCHES_DEFINED")
-  JSL TailPond_RestoreForm
+  JSL TailPond_RestoreForm|$800000
 endif
   ; Universal anti-stuck DekuFloating guard: if damage, ledge-hop, or a transition
   ; exited LinkState $0A outside DekuHover_CancelCleanup, clear DekuFloating cleanly.
@@ -1964,24 +1964,24 @@ endif
   LDA.b $5D : CMP.b #$0A : BEQ +
     STZ.b DekuFloating
   +
-  JSL MinishPortal_Maintain
-  JSL Origins_PlatformFrame
+  JSL MinishPortal_Maintain|$800000
+  JSL Origins_PlatformFrame|$800000
 if defined("MINISH_WARPS_DEFINED")
-  JSL MinishWarp_Tick
+  JSL MinishWarp_Tick|$800000
 endif
 if !ENABLE_HORSE_FORM == 1
-  JSL HorseForm_FrameTick
+  JSL HorseForm_FrameTick|$800000
 endif
 if !ENABLE_BETA1_TEMP_UNLOCKS == 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
-  JSL Beta1_TempUnlocks_Tick ; [BETA1_TEMP_REMOVE_FOR_1_0]
+  JSL Beta1_TempUnlocks_Tick|$800000 ; [BETA1_TEMP_REMOVE_FOR_1_0]
 endif ; [BETA1_TEMP_REMOVE_FOR_1_0]
 if defined("KORL_MOUNT_DEFINED")
-  JSL KORL_FrameTick
+  JSL KORL_FrameTick|$800000
 endif
 if defined("COURAGE_GATE_DEFINED")
   JSL CourageGate_FrameTick|$800000
 endif
-  JSL GaroMask_FrameTick
+  JSL GaroMask_FrameTick|$800000
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_FrameTick|$800000
 endif
@@ -1989,28 +1989,28 @@ if defined("FORM_ABILITIES_DEFINED")
   JSL FormAbilities_FrameTick|$800000
 endif
 if defined("MERMAID_FORM_DEFINED")
-  JSL Mermaid_Maintain
+  JSL Mermaid_Maintain|$800000
 endif
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
-  JSL Ocarina_FrameTick_Long
+  JSL Ocarina_FrameTick_Long|$800000
 endif
 if defined("WARDROBE_DEFINED")
   JSL Wardrobe_CheckRoomTrigger|$800000
 endif
 if !DISABLE_ITEMS == 0
-  JSL GustJar_FrameTick
-  JSL FeatherFlip_FrameTick
-  JSL TapRoll_FrameTick
+  JSL GustJar_FrameTick|$800000
+  JSL FeatherFlip_FrameTick|$800000
+  JSL TapRoll_FrameTick|$800000
 if defined("COL21_ITEMS_DEFINED")
   JSL Col21Items_FrameTick|$800000
 endif
 endif
-  JSL DekuStick_Main
+  JSL DekuStick_Main|$800000
 if defined("CONSUMABLE_HARVEST_DEFINED")
-  JSL ConsumableHarvest_FrameTick
+  JSL ConsumableHarvest_FrameTick|$800000
 endif
 if defined("MAPLE_EVENT_NMI_DEFINED")
-  JSL MapleEvent_FrameTick
+  JSL MapleEvent_FrameTick|$800000
 endif
   PLB
   %m16()
@@ -2037,11 +2037,11 @@ MinishPortal_Maintain:
   ; Preserve Origins stepping stones ($60..$66) cleanly.
   LDA.w MinishPortalTimer : AND.b #$F0 : CMP.b #$60 : BEQ .ordinary
   LDA.l MinishHop_State : BEQ .chk_legacy_40
-    JSL MinishHop_Maintain
+    JSL MinishHop_Maintain|$800000
     RTL
   .chk_legacy_40
   LDA.w MinishPortalTimer : AND.b #$E0 : CMP.b #$40 : BNE .ordinary
-    JSL MinishPot_AdvanceHop
+    JSL MinishPot_AdvanceHop|$800000
     RTL
   .ordinary
   ; CapePoof freezes input, but vanilla finish-up still applies velocity.
@@ -2059,16 +2059,16 @@ MinishPortal_Maintain:
     LDA.b #$80 : STA.w MinishPortalTimer
   .count_absence
   LDA.b $1B : BEQ .outdoors_absence
-    JSL MinishPot_StillOnPot : BCS .still_here
+    JSL MinishPot_StillOnPot|$800000 : BCS .still_here
     BRA .age
   .outdoors_absence
   JSR MinishPortal_StillOnPortal : BCS .still_here
-  JSL MinishHop_StillNearTarget : BCS .still_here
+  JSL MinishHop_StillNearTarget|$800000 : BCS .still_here
   .age
   INC.w MinishPortalTimer
   LDA.w MinishPortalTimer : CMP.b #$84 : BCC .exit
     STZ.w MinishPortalTimer
-    JSL MinishHop_ClearLatchTarget
+    JSL MinishHop_ClearLatchTarget|$800000
   .exit
   RTL
   .still_here

@@ -535,20 +535,23 @@ MinishPot_Speed:
 ; Entry/Exit: M=8, X=8, preserves X, Y, P, DBR.
 MinishHop_ProbePreCollision:
 {
-  PHB : PEA.w $0000 : PLB : PLB
-  PHP : SEP #$30 : PHX : PHY
-
-  LDA.b $F0 : AND.b #$0F : BEQ .exit_fast
-  LDA.l MinishHop_State : BNE .exit_fast
-  LDA.w MinishPortalTimer : BNE .exit_fast
-  LDA.w !CurrentMask : BEQ .form_chk
+  PHP : SEP #$20
+  LDA.b $F0 : AND.b #$0F : BEQ .exit_none
+  LDA.l MinishHop_State : BNE .exit_none
+  LDA.l $7E0000+MinishPortalTimer : BNE .exit_none
+  LDA.l $7E02B2 : BEQ .form_chk
   CMP.b #$05 : BEQ .form_chk
-  CMP.b #$06 : BNE .exit_fast
-  .form_chk
-  JSL MinishPortal_CanAct_Long : BCC .exit_fast
+  CMP.b #$06 : BEQ .form_chk
+.exit_none
+  PLP
+  RTL
+.form_chk
+  PHB : PEA.w $0000 : PLB : PLB
+  SEP #$30 : PHX : PHY
+  JSL MinishPortal_CanAct_Long|$800000 : BCC .exit_fast
   BRA .form_ok
   .exit_fast
-  PLY : PLX : PLP : PLB
+  PLY : PLX : PLB : PLP
   RTL
 
   .form_ok
@@ -566,7 +569,7 @@ MinishHop_ProbePreCollision:
     PLA : STA.b $0A : PLA : STA.b $08 : PLA : STA.b $06
     PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
     SEP #$30
-    PLY : PLX : PLP : PLB
+    PLY : PLX : PLB : PLP
     RTL
 
   .uw_probe
@@ -578,7 +581,7 @@ MinishHop_ProbePreCollision:
   PLA : STA.b $0A : PLA : STA.b $08 : PLA : STA.b $06
   PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
   SEP #$30
-  PLY : PLX : PLP : PLB
+  PLY : PLX : PLB : PLP
   RTL
 }
 
