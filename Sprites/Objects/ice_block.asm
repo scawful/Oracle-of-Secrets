@@ -175,30 +175,7 @@ endif
 .try_reset
     ; Guard reset against solved $00CF and against sibling/Link spawn overlap.
     JSR IceBlock_CF_IsSolved : BCS .no_damage
-    LDA.w SprMiscD, X : STA.b $00
-    LDA.w SprMiscF, X : STA.b $01
-    LDA.w SprMiscE, X : STA.b $02
-    LDA.w SprMiscG, X : STA.b $03
-    JSL IceBlock_FindOverlappingSibling_Long : BCS .no_damage
-    JSL IceBlock_LinkAtSpawn_Long : BCS .no_damage
-  .reset_feedback
-    ; Poof at the old location before restoring the cached spawn. Both native
-    ; helpers preserve X; SFX3 keeps the short reset cue separate from the slash.
-    JSL Sprite_SpawnPoofGarnish
-    LDA.b #$13 : JSL SpriteSFX_QueueSFX3WithPan ; native object toss cue
-    LDA.w SprTimerA, X : ORA.w SprMiscC, X : BEQ .no_link_unlock
-      JSL IceBlock_AnyOtherPushed_Long : BCS .no_link_unlock
-        STZ.b $48
-        STZ.b LinkSpeedTbl
-    .no_link_unlock
-    LDA.w SprMiscD, X : STA.w SprX, X
-    LDA.w SprMiscE, X : STA.w SprY, X
-    LDA.w SprMiscF, X : STA.w SprXH, X
-    LDA.w SprMiscG, X : STA.w SprYH, X
-    STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
-    STZ.w SprXRound, X : STZ.w SprYRound, X
-    STZ.w SprTimerA, X : STZ.w SprMiscA, X : STZ.w SprMiscC, X
-    JSL Sprite_Get_16_bit_Coords
+    JSL IceBlock_PerformReset_Long
   .no_damage
 
   JSR IceBlock_CF_LiftGoalPot
@@ -739,28 +716,21 @@ Sprite_IceBlock_Draw:
 {
   JSL Sprite_PrepOamCoord
   LDA.w $0F00, X : BEQ .on_screen_oam
+    ; This sprite reserves six deferred entries. Hide them explicitly when
+    ; offscreen or returning from a pit; an early return leaves stale OAM.
+  .hide_oam
     JSL Sprite_OAM_AllocateDeferToPlayer
     LDY.b #$15
     LDA.b #$F0
-    .hide_offscreen
+    .hide_loop
     STA ($90), Y
     DEY : DEY : DEY : DEY
-    BPL .hide_offscreen
+    BPL .hide_loop
     RTS
   .on_screen_oam
 if !D5_ACTIVE_ICE_CHUTES == 1
   LDA.w SprMiscB, X : BEQ .visible
-    LDA.w SprTimerC, X : BNE .sink
-      ; This sprite reserves six deferred entries. Hide them explicitly;
-      ; an early return alone leaves the preceding sink frame in OAM.
-      JSL Sprite_OAM_AllocateDeferToPlayer
-      LDY.b #$15
-      LDA.b #$F0
-      .hide_returning
-      STA ($90), Y
-      DEY : DEY : DEY : DEY
-      BPL .hide_returning
-      RTS
+    LDA.w SprTimerC, X : BEQ .hide_oam
     .sink
     LDA.b #$10 : SEC : SBC.w SprTimerC, X : LSR A
     CLC : ADC.b $02 : STA.b $02
