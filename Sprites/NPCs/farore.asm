@@ -147,8 +147,13 @@ endif
     JSR Sprite_HyruleDream_Prep
     JMP .PlayIntro
   .outdoors
-  LDA.l $7EF300 : BEQ .PlayIntro
+  LDA.l $7EF300 : BEQ .alive
     STZ.w SprState, X ; Kill the sprite
+    BRA .PlayIntro
+  .alive
+  LDA.b $8A : CMP.b #$80 : BNE .PlayIntro
+    LDA.b #$03 : STA.w SprFrame, X
+    LDA.b #$08 : STA.w SprTimerB, X
   .PlayIntro
   PLB
   RTL
@@ -207,6 +212,8 @@ Sprite_Farore_Main:
     RTS
 
     .maku_area
+    LDA.b #$03 : STA.w SprFrame, X
+    LDA.b #$08 : STA.w SprTimerB, X
     %GotoAction(6)
     RTS
   }
@@ -242,6 +249,8 @@ Sprite_Farore_Main:
   Farore_ProceedWithCutscene:
   {
     LDA.w SprTimerA, X : BNE ++
+      LDA.b #$03 : STA.w SprFrame, X
+      LDA.b #$08 : STA.w SprTimerB, X
       %GotoAction(5)
     ++
     RTS
@@ -399,6 +408,7 @@ Farore_FollowNorthToGlade_Long:
   .x_ok16
   SEP #$20
   .x_centered
+  %StartOnFrame(3)
   %PlayAnimation(3, 4, 8)
 
   LDA.b #$15
@@ -437,10 +447,11 @@ Farore_SW80_FollowPlayer_Long:
     STZ.w $02F9 ; FLWNODRAW = 0 so Impa draws immediately
   .follower_synced
 
+  %StartOnFrame(3)
   %PlayAnimation(3, 4, 8)
   LDA.w SprYH, X : XBA : LDA.w SprY, X
   REP #$20
-  CMP.w #$0152 : BCC .arrived_glade
+  CMP.w #$00EA : BCC .arrived_glade
     SEP #$20
     LDA.b #$EC : STA.w SprYSpeed, X
     STZ.w SprXSpeed, X
@@ -451,14 +462,14 @@ Farore_SW80_FollowPlayer_Long:
   SEP #$20
   STZ.w SprYSpeed, X
   STZ.w SprXSpeed, X
-  LDA.b #$50 : STA.w SprY, X : LDA.b #$01 : STA.w SprYH, X
+  LDA.b #$E8 : STA.w SprY, X : LDA.b #$00 : STA.w SprYH, X
   LDA.b #$6C : STA.w SprX, X : LDA.b #$00 : STA.w SprXH, X
   LDA.b #$02 : STA.b $B6
   ; Guarantee Link is free once Farore reaches the Maku Tree (~2 s walk),
   ; even if the walk-in never crossed Y=$01D4.
   STZ.b $49
   LDA.b #$00 : STA.l InCutScene : STA.w $02E4 : STA.w $0FFC
-  %PlayAnimation(0, 0, 8)
+  STZ.w SprFrame, X : STZ.w SprTimerB, X
   %GotoAction(7)
   RTL
 }
@@ -478,7 +489,7 @@ Farore_SW80_WaitForKydrog_Long:
   LDA.b $22 : SEC : SBC.w #$006C
   BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #$0024 : BCS .far
-  LDA.b $20 : SEC : SBC.w #$0150
+  LDA.b $20 : SEC : SBC.w #$00E8
   BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #$0028 : BCS .far
     SEP #$20
@@ -491,22 +502,22 @@ Farore_SW80_WaitForKydrog_Long:
   RTL
 
 .trigger_ambush
-  ; Position Farore ($006C), Link ($0088), and Impa ($009C) across the clearing
-  ; below the Maku Tree so the south lane X=$0080 (128) is open for Kydrog and
-  ; flanking Stalfos to march north.
+  ; Position Farore ($006C), Link ($0084), and Impa ($009A) across the clearing
+  ; directly below the Maku Tree (Y=$00E8) so the Maku Tree stays visible and
+  ; the south lane is open for Kydrog and single-file Stalfos to march north.
   ; Freeze Link with $02E4/$0FFC only: InCutScene would clamp all input
   ; ($0083F8) and Kydrog clears it again before message $21.
   LDA.b #$01 : STA.w $02E4 : STA.w $0FFC
   STZ.b $49
   LDA.b #$02 : STA.b $2F ; Link faces south
   REP #$20
-  LDA.w #$0088 : STA.b $22 ; Link X = 136 ($0088)
-  LDA.w #$0150 : STA.b $20 ; Link Y = 336 ($0150)
+  LDA.w #$0084 : STA.b $22 ; Link X = 132 ($0084)
+  LDA.w #$00E8 : STA.b $20 ; Link Y = 232 ($00E8)
   SEP #$20
   LDA.l $7EF3CC : CMP.b #$01 : BNE .no_impa_stage
     STZ.w $02CF : STZ.w $02D3 : STZ.w $02D0 : STZ.w $02D6 : STZ.w $02F9
-    LDA.b #$50 : STA.w $1A00 : LDA.b #$01 : STA.w $1A14 ; Impa Y = $0150 (336)
-    LDA.b #$9C : STA.w $1A28 : STZ.w $1A3C              ; Impa X = $009C (156)
+    LDA.b #$E8 : STA.w $1A00 : STZ.w $1A14              ; Impa Y = $00E8 (232)
+    LDA.b #$9A : STA.w $1A28 : STZ.w $1A3C              ; Impa X = $009A (154)
     STZ.w $1A50                                         ; altitude 0
     LDA.b #$09 : STA.w $1A64                            ; prio 2 ($08) | face south ($01)
   .no_impa_stage
@@ -520,10 +531,100 @@ Farore_SW80_WaitForKydrog_Long:
     .next_slot
     DEY : BPL .find_kydrog
   .cued
-  %PlayAnimation(0, 0, 8)
+  STZ.w SprFrame, X : STZ.w SprTimerB, X
   %GotoAction(8)
   RTL
 }
+
+if !ENABLE_GLADE_AMBUSH == 1
+; Smooth vertical overworld camera pan during SW $80 Kydrog ambush (tail-called
+; from SpecialOverworld_NormalizeModule09 at $02A5D3 before OverworldHandleTransitions
+; -> OverworldHandleMapScroll -> PPU scroll copy -> Sprite_Main -> LinkOAM_Main).
+; GladeCameraTargetY ($7E02B9) holds target_y_cam / 2 (0 = off).
+GladeAmbush_TickCameraPan_Long:
+{
+  LDA.l GladeCameraTargetY : BNE +
+    RTL
+  +
+  LDA.b $10 : CMP.b #$09 : BNE .clear_and_exit
+  LDA.b $11 : BNE .clear_and_exit
+  LDA.b $8A : CMP.b #$80 : BEQ .active
+.clear_and_exit
+  LDA.b #$00 : STA.l GladeCameraTargetY
+  RTL
+
+.active
+  PHB
+  LDA.b #$02 : PHA : PLB
+  REP #$20
+  LDA.l GladeCameraTargetY : AND.w #$00FF : ASL A : STA.b $0C
+  STZ.b $04
+  LDA.w #$0002 : STA.b $02
+
+.step
+  LDA.b $E8 : CMP.b $0C : BNE +
+    BRL .done_steps
+  +
+  BCC .step_south
+
+.step_north
+  CMP.w $0600 : BNE +
+    STZ.w $0624 : STZ.w $0626
+    BRL .done_steps
+  +
+  DEC A : STA.b $E8
+  DEC.b $04
+  LDA.w $061A : DEC A : STA.w $061A
+  INC A : INC A : STA.w $0618
+  LDA.w $0624 : INC A : STA.w $0624
+  CMP.w #$0010 : BMI .north_no_stripe
+    SEC : SBC.w #$0010 : STA.w $0624
+    LDA.w $0416 : ORA.w #$0008 : STA.w $0416
+  .north_no_stripe
+  LDA.w #$0000 : SEC : SBC.w $0624 : STA.w $0626
+  BRA .next_step
+
+.step_south
+  CMP.w $0602 : BNE +
+    STZ.w $0624 : STZ.w $0626
+    BRA .done_steps
+  +
+  INC A : STA.b $E8
+  INC.b $04
+  LDA.w $061A : INC A : STA.w $061A
+  INC A : INC A : STA.w $0618
+  LDA.w $0626 : INC A : STA.w $0626
+  CMP.w #$0010 : BMI .south_no_stripe
+    SEC : SBC.w #$0010 : STA.w $0626
+    LDA.w $0416 : ORA.w #$0004 : STA.w $0416
+  .south_no_stripe
+  LDA.w #$0000 : SEC : SBC.w $0626 : STA.w $0624
+
+.next_step
+  DEC.b $02 : BEQ +
+    BRL .step
+  +
+
+.done_steps
+  LDA.b $04 : STA.w $069E
+  BEQ .exit
+  LDX.b $8C : CPX.b #$97 : BEQ .exit
+  CPX.b #$9D : BEQ .exit
+  STZ.b $00
+  LSR A : ROR.b $00
+  CMP.w #$7000 : BCC +
+    ORA.w #$F000
+  +
+  STA.b $06
+  LDA.w $0622 : CLC : ADC.b $00 : STA.w $0622
+  LDA.b $E6 : ADC.b $06 : STA.b $E6
+
+.exit
+  SEP #$30
+  PLB
+  RTL
+}
+endif
 
 assert pc() <= $6DE000, "Farore Bank $6D glade helpers crossed reserved $6DE000"
 pullpc
@@ -605,7 +706,7 @@ endif
     dw -8, 4
     dw -8, 4
     dw 4, -8
-    dw -8, 4
+    dw 4, -8
     dw 4, -7
     dw -8, 4
     dw 4, -7
@@ -613,7 +714,7 @@ endif
     db $A8, $AA
     db $A8, $88
     db $AA, $A8
-    db $8A, $8C
+    db $8C, $8A
     db $8C, $8A
     db $8A, $AC
     db $AA, $86

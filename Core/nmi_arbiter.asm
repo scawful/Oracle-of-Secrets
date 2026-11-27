@@ -125,6 +125,9 @@ NmiArbiter_BeginVBlank:
   STY.w VBlank_FrameSpent&$FFFF
   LDA.w #!NMI_VBLANK_BUDGET
   SEC : SBC.w VBlank_MandatoryBytes&$FFFF
+  BCS +
+    LDA.w #$0000
+  +
   STA.w VBlank_BudgetRem&$FFFF
 
   SEP #$20
@@ -143,9 +146,9 @@ NmiArbiter_Mode17Bytes:
   dw 0                                  ; $06 NMI_TilemapNothing
   dw 2048                               ; $07 NMI_UpdateLoadLightWorldMap
   dw 1024                               ; $08 NMI_UpdateBG2Left
-  dw 1024, 1024, 1024, 2048, 1024       ; $09..$0D BGChar / Subscreen halves
-  dw 1024, 1024, 1024, 1024             ; $0E..$11 BGChar0..3
-  dw 1024, 1024, 1024                   ; $12..$14 ObjChar0/2/3
+  dw 1024, 1024, 1024, 4096, 4096       ; $09..$0D BGChar / Subscreen halves ($0C/$0D = 4096 B)
+  dw 4096, 4096, 4096, 4096             ; $0E..$11 BGChar0..3 (MirrorWarp 4096 B each)
+  dw 2048, 2048, 2048                   ; $12..$14 ObjChar0/2/3 (2048 B each)
   dw 2048                               ; $15 NMI_UploadDarkWorldMap
   dw 512                                ; $16 NMI_UploadGameOverText
   dw 512, 512                           ; $17..$18 PegTiles / StarTiles

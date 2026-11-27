@@ -26,7 +26,7 @@ Covers:
        Maku Tree ($9E) premature trigger, and keeps squirrels/birds calm.
      - Thunder + quake ($011C) startle critters outward; lightning blackout calls
        KydrogAmbush_LoadStalfosArt (Slot 0=$48, Slot 3=$0D; Slot 1 0x43 & Slot 2 0x55
-       intact), spawns 4 southern flanking Stalfos, marches Kydrog north using
+       intact), spawns 2 southern flanking Stalfos, marches Kydrog north using
        0x43 WalkBackward frames 9-11 (-$40), pivots south to WalkForward frame 0
        for msg $21, encircles, and banishes Link cleanly to the Eon Abyss.
 """
@@ -270,7 +270,7 @@ def _assemble_glade_actors_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "org $06DC5C : RTL\n"   # Shadow
         "org $06E416 : RTL\n"   # Sprite_PrepOamCoord
         "org $06EA12 : RTL\n"   # Sprite_ApplySpeedTowardsPlayer
-        "org $06F864 : RTL\n"   # Sprite_OAM_AllocateDeferToPlayer
+        "org $06F864 : INC.w $1FF4 : RTL\n"  # Sprite_OAM_AllocateDeferToPlayer (must stay uncalled by Kydrog43/Stalfos)
         "org $099EFC : INC.w $1FF3 : RTL\n"  # Follower_Initialize stub
         "org $1DF65D : LDY.b #$01 : RTL\n"   # Sprite_SpawnDynamically stub (overridden per-test)
         "org $08B000\n"
@@ -505,20 +505,68 @@ class GladeAmbushIntroTests(unittest.TestCase):
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x49], 0x08, "Centered on (17,6) -> march north")
 
-            # 3. Arrival in SW $80: Farore enters Action 6 and frees Link past Y=$01D4
+            # Verify ProceedWithCutscene (Action 4 -> Action 5) preloads SprFrame=3, SprTimerB=8
+            fx.ram[0x8A] = 0x2A
+            fx.ram[0x0D80 + slot] = 4
+            fx.ram[0x0DE0 + slot] = 0  # not used
+            fx.ram[0x0DF0 + slot] = 0  # SprTimerA == 0
+            fx.ram[0x0D90 + slot] = 0
+            fx.ram[0x0E00 + slot] = 0
+            fx.call_jsl(far_main, x=slot, db=0x31)
+            self.assertEqual(fx.ram[0x0D80 + slot], 5)
+            self.assertEqual(fx.ram[0x0D90 + slot], 3, "Action 4->5 must initialize back-facing Frame 3 before Draw")
+            self.assertEqual(fx.ram[0x0E00 + slot], 8)
+
+            # 3. Arrival in SW $80: Sprite_Farore_Prep AND IntroStart.maku_area both pre-seed
+            # SprFrame=3, SprTimerB=8 before Action 6's first Draw so frame 0 never flashes south.
+            far_prep = self._a_labels["Sprite_Farore_Prep"]
+            fx.ram[0x8A] = 0x80
+            fx.ram[0x1B] = 0x00
+            fx.put(0x7EF300, 0x00)
+            fx.ram[0x0DD0 + slot] = 0x09
+            fx.ram[0x0D90 + slot] = 0
+            fx.ram[0x0E00 + slot] = 0
+            fx.call_jsl(far_prep, x=slot, db=0x31)
+            self.assertEqual(fx.ram[0x0D90 + slot], 3, "Sprite_Farore_Prep on SW $80 must start on Frame 3")
+            self.assertEqual(fx.ram[0x0E00 + slot], 8)
+
             fx.ram[0x8A] = 0x80
             fx.ram[0x0D80 + slot] = 0
             fx.put(0x7EF303, 0x01)
             fx.ram[0x49] = 0x08
             fx.write_w(0x20, 0x01C8)  # inside glade
-            fx.ram[0x0D00 + slot] = 0x50
-            fx.ram[0x0D20 + slot] = 0x01  # Farore arrived at (108, 336)
+            fx.ram[0x0D90 + slot] = 0
+            fx.ram[0x0E00 + slot] = 0  # SprTimerB
+            fx.ram[0x0D00 + slot] = 0x40
+            fx.ram[0x0D20 + slot] = 0x01  # Farore walking north (Y=$0140)
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x0D80 + slot], 6)
+            self.assertEqual(fx.ram[0x0D90 + slot], 3, "IntroStart.maku_area must set Frame 3 before Action 6's first Draw")
+            self.assertEqual(fx.ram[0x0E00 + slot], 8)
+            fx.call_jsl(far_main, x=slot, db=0x31)
+            self.assertEqual(fx.ram[0x0D80 + slot], 6)
+            self.assertIn(fx.ram[0x0D90 + slot], (3, 4), "Walking north in SW $80 must stay on walk-up frames 3/4")
+            fx.ram[0x0D00 + slot] = 0xE8
+            fx.ram[0x0D20 + slot] = 0x00  # Farore arrived at (108, 232) below Maku Tree
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.get(0x7EF303), 0x00, "Link must be free during SW $80 peace beat")
             self.assertEqual(fx.ram[0x49], 0x00)
+            self.assertEqual(fx.ram[0x0D90 + slot], 0, "Farore must immediately face south (Frame 0) on arrival")
+            self.assertEqual(fx.ram[0x0E00 + slot], 0)
             self.assertEqual(fx.ram[0x0D80 + slot], 7, "Farore waits peacefully for A-press")
+
+            # Also verify OW $2A Action 5 walking north starts on walk-up frame 3/4
+            fx.ram[0x8A] = 0x2A
+            fx.ram[0x0D80 + slot] = 5
+            fx.ram[0x0D90 + slot] = 0
+            fx.ram[0x0E00 + slot] = 0
+            fx.write_w(0x22, 0x0518)
+            fx.call_jsl(far_main, x=slot, db=0x31)
+            self.assertIn(fx.ram[0x0D90 + slot], (3, 4), "Walking north in OW $2A must use walk-up frames 3/4")
+            fx.ram[0x8A] = 0x80
+            fx.ram[0x0D80 + slot] = 7
+            fx.ram[0x0D90 + slot] = 0
+            fx.put(0x7EF303, 0x00)
 
             # 4. Talking (A-press) beside Farore cues KydrogNPC (slot 2) and stages Link + Impa
             kslot = 2
@@ -530,16 +578,16 @@ class GladeAmbushIntroTests(unittest.TestCase):
             fx.ram[0x02D3] = 0x09
             fx.ram[0x02F9] = 0x01
             fx.write_w(0x22, 0x0078)
-            fx.write_w(0x20, 0x0160)
+            fx.write_w(0x20, 0x00F4)
             fx.ram[0xF6] = 0x80  # A button pressed
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x0EB0 + kslot], 0x01, "Farore must trigger Kydrog ambush")
             self.assertEqual(fx.ram[0x0D80 + slot], 8)
-            self.assertEqual(fx.read_w(0x22), 0x0088, "Link must stand at $0088 between Farore and Impa")
-            self.assertEqual(fx.read_w(0x20), 0x0150)
-            self.assertEqual(fx.ram[0x1A00], 0x50)
-            self.assertEqual(fx.ram[0x1A14], 0x01)
-            self.assertEqual(fx.ram[0x1A28], 0x9C)
+            self.assertEqual(fx.read_w(0x22), 0x0084, "Link must stand at $0084 between Farore and Impa")
+            self.assertEqual(fx.read_w(0x20), 0x00E8)
+            self.assertEqual(fx.ram[0x1A00], 0xE8)
+            self.assertEqual(fx.ram[0x1A14], 0x00)
+            self.assertEqual(fx.ram[0x1A28], 0x9A)
             self.assertEqual(fx.ram[0x1A3C], 0x00)
             self.assertEqual(fx.ram[0x1A50], 0x00)
             self.assertEqual(fx.ram[0x1A64], 0x09)
@@ -657,18 +705,27 @@ class GladeAmbushIntroTests(unittest.TestCase):
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.ram[0x0D80 + kslot], 9)
 
-            # Action 9 phases 0 -> 1 -> wait -> Action 4 (MarchNorth)
+            # Action 9 phases 0 -> 1 -> wait -> Action 10 (PanDownToSouth) -> Action 4 (MarchNorth)
+            # Pre-seed overworld sprite proximity cache ($7FDF80) with off-screen bird ($5A=$59+1)
+            # and squirrel ($5B=$5A+1) entries that would otherwise re-spawn during pan-down.
+            fx.put(0x7FDF80 + 0x01A2, 0x5A)
+            fx.put(0x7FDF80 + 0x01A4, 0x5B)
+            fx.put(0x7FDF80 + 0x00D7, 0x9F)  # non-critter (Maku $9E+1) stays untouched
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.ram[0x13], 0x00)  # brief blackout start
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.ram[0x0DD0 + 1], 0x00, "Animals must be cleared at swap")
             self.assertEqual(fx.ram[0x0DD0 + 2], 0x00)
+            self.assertEqual(fx.get(0x7FDF80 + 0x01A2), 0x00, "Bird spawn entry must be scrubbed")
+            self.assertEqual(fx.get(0x7FDF80 + 0x01A4), 0x00, "Squirrel spawn entry must be scrubbed")
+            self.assertEqual(fx.get(0x7FDF80 + 0x00D7), 0x9F, "Non-animal spawn entry must stay intact")
             self.assertEqual(fx.ram[0x0DE0 + kslot], 0x01, "Kydrog must switch to Slot 1 (0x43) art")
-            self.assertEqual(fx.ram[0x0D00 + kslot], 0xDC)
-            self.assertEqual(fx.ram[0x0D20 + kslot], 0x01)  # starts at south Y=$01DC (476)
-            self.assertEqual(len(spawned_slots), 4, "Must spawn 4 flanking Stalfos")
+            self.assertEqual(fx.ram[0x0D10 + kslot], 0x7C)
+            self.assertEqual(fx.ram[0x0D00 + kslot], 0xEC)
+            self.assertEqual(fx.ram[0x0D20 + kslot], 0x01)  # starts at south Y=$01EC (492)
+            self.assertEqual(len(spawned_slots), 2, "Must spawn 2 flanking Stalfos")
             for idx in spawned_slots:
-                self.assertEqual(fx.ram[0x0E40 + idx], 0x05)
+                self.assertEqual(fx.ram[0x0E40 + idx], 0x85)
                 self.assertEqual(fx.ram[0x0D10 + idx], 0x78, "Stalfos must spawn single-file at X=$78")
                 self.assertTrue(fx.ram[0x0CAA + idx] & 0x80, "Stalfos SprDefl offscreen persist must be set")
                 self.assertTrue(fx.ram[0x0F60 + idx] & 0x20, "Stalfos !Persist bit 5 must be set")
@@ -676,11 +733,9 @@ class GladeAmbushIntroTests(unittest.TestCase):
             fx.ram[0x0DF0 + kslot] = 0
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.ram[0x13], 0x0F)
-            self.assertEqual(fx.ram[0x0D80 + kslot], 4, "Enters Kydrog_MarchNorth")
+            self.assertEqual(fx.ram[0x0D80 + kslot], 10, "Enters Kydrog_PanDownToSouth")
+            self.assertEqual(fx.ram[0x02B9], 0x90, "Must set GladeCameraTargetY = $90 ($0120)")
 
-            # March north cycles frames 1..3 (boss 9..11) until Y <= $0174 (south of
-            # Link/Farore at $0150), then holds north-facing frame 1 (boss 9).
-            # Drive the 4 Stalfos alongside Kydrog and confirm they stay X=$78 in the trees.
             stal_main = self._a_labels["Call_KydrogStal_Main"]
 
             def _step_stalfos() -> None:
@@ -694,27 +749,50 @@ class GladeAmbushIntroTests(unittest.TestCase):
                             f"Stalfos {idx} wandered off X=$78 inside trees at Y=${sy:04X}",
                         )
 
+            # While Action 10 holds for camera pan ($E8 < $011E), Stalfos wait at south mouth
+            fx.write_w(0xE8, 0x0080)
+            fx.ram[0x0DF0 + kslot] = 60
+            fx.call_jsl(main_fn, x=kslot, db=0x3B)
+            _step_stalfos()
+            self.assertEqual(fx.ram[0x0D80 + kslot], 10)
+            self.assertEqual(fx.ram[0x0D00 + spawned_slots[0]], 0x00)
+            self.assertEqual(fx.ram[0x0D20 + spawned_slots[0]], 0x02)
+
+            # Camera reaches $0120 -> transitions to Action 4 (Kydrog_MarchNorth)
+            fx.write_w(0xE8, 0x0120)
+            fx.call_jsl(main_fn, x=kslot, db=0x3B)
+            self.assertEqual(fx.ram[0x0D80 + kslot], 4, "Enters Kydrog_MarchNorth once camera panned south")
+
+            # March north cycles frames 1..3 (boss 9..11) until Y <= $0110 (south of
+            # Link/Farore/Impa at $00E8), driving GladeCameraTargetY $90 -> $38 ($0070).
             seen_frames = set()
+            seen_targets = []
             end_tick = 0
-            for tick in range(160):
+            for tick in range(220):
                 end_tick = tick
                 fx.ram[0x1A] = tick
                 fx.call_jsl(main_fn, x=kslot, db=0x3B)
                 _step_stalfos()
                 if fx.ram[0x0D80 + kslot] == 4:
                     seen_frames.add(fx.ram[0x0D90 + kslot])
+                    seen_targets.append(fx.ram[0x02B9])
                 else:
                     break
             self.assertEqual(seen_frames, {1, 2, 3}, "March north must cycle WalkNorth frames 9/10/11")
+            self.assertEqual(seen_targets[0], 0x90, "Must hold south camera while Stalfos emerge")
+            self.assertLess(seen_targets[-1], 0x90, "Must pan camera north alongside Kydrog")
             self.assertEqual(fx.ram[0x0D80 + kslot], 5, "Must enter ConfrontAndTalk on arrival")
+            self.assertEqual(fx.ram[0x02B9], 0x38, "Must ease camera to $0070 Maku Tree framing")
             self.assertEqual(fx.ram[0x0DF0 + kslot], 60, "Must allow 60f settle before msg $21")
             self.assertEqual(fx.ram[0x0D90 + kslot], 1, "Must stop facing north at Link (boss frame 9)")
-            self.assertEqual(fx.ram[0x0D00 + kslot], 0x74)
-            self.assertEqual(fx.ram[0x0D20 + kslot], 0x01, "Must stop south of Link at Y=$0174")
-            self.assertEqual(fx.read_w(0x011C), 0x0000, "No camera pan offset")
+            self.assertEqual(fx.ram[0x0D00 + kslot], 0x10)
+            self.assertEqual(fx.ram[0x0D20 + kslot], 0x01, "Must stop south of Link at Y=$0110")
+            self.assertEqual(fx.read_w(0x011C), 0x0000, "No quake pan offset")
 
             # Verify KydrogBossSheet43_Draw OAM output on WalkNorth frame 2 (boss 10, 15 tiles)
-            # and WalkForward/South frame 0 (boss 0, 11 tiles) uses Slot 1 (-$40 shifted $40..$73).
+            # and WalkForward/South frame 0 (boss 0, 11 tiles) uses Slot 1 (-$40 shifted $40..$73)
+            # without calling Sprite_OAM_AllocateDeferToPlayer (avoids 48 B Region C overflow).
+            fx.ram[0x1FF4] = 0
             draw_fn = self._a_labels["Call_Kydrog_Draw"]
             for frame, expected_count, expected_first_tile in ((2, 15, 0x49), (0, 11, 0x47)):
                 fx.ram[0x0D90 + kslot] = frame
@@ -732,6 +810,7 @@ class GladeAmbushIntroTests(unittest.TestCase):
             fx.ram[0x0D90 + kslot] = 1
 
             # Verify KydrogStal_Draw OAM output uses Slot 3 (+$80 shifted $C0..$E4)
+            # without calling Sprite_OAM_AllocateDeferToPlayer.
             stal_draw = self._a_labels["Call_KydrogStal_Draw"]
             saved_frame0 = fx.ram[0x0D90 + 4]
             fx.ram[0x0D90 + 4] = 2  # front pose
@@ -741,9 +820,10 @@ class GladeAmbushIntroTests(unittest.TestCase):
             stal_tiles = {fx.ram[0x0840 + i * 4 + 2] for i in range(5)}
             self.assertIn(0xC0, stal_tiles)
             self.assertIn(0xC6, stal_tiles)
+            self.assertEqual(fx.ram[0x1FF4], 0, "Kydrog43 & Stalfos draws must not allocate Region C/B OAM")
             fx.ram[0x0D90 + 4] = saved_frame0
 
-            # Drive the 60f settle window; all 4 Stalfos must clear the trees and reach their posts
+            # Drive the 60f settle window; both Stalfos must clear the trees and reach their posts
             for s_tick in range(1, 61):
                 fx.ram[0x1A] = (end_tick + s_tick) & 0xFF
                 if fx.ram[0x0DF0 + kslot] > 0:
@@ -753,10 +833,8 @@ class GladeAmbushIntroTests(unittest.TestCase):
                     fx.call_jsl(main_fn, x=kslot, db=0x3B)
 
             expected_posts = [
-                (76, 0x0174, 4),
-                (164, 0x0174, 3),
-                (92, 0x0194, 5),
-                (148, 0x0194, 5),
+                (88, 0x0114, 4),
+                (152, 0x0114, 3),
             ]
             for idx, (gx, gy, gpose) in zip(spawned_slots, expected_posts):
                 actual_x = fx.ram[0x0D10 + idx]
@@ -769,6 +847,7 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x0DF0 + kslot], 0)
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.ram[0x1FF2], 1, "Message $21 must fire")
+            self.assertEqual(fx.ram[0x02B9], 0x00, "GladeCameraTargetY must clear at msg $21")
             self.assertEqual(fx.get(0x7EF303), 0x00, "InCutScene must be clear so the text box can close")
             self.assertEqual(fx.ram[0x02E4], 0x01, "Link stays frozen during msg $21")
             self.assertEqual(fx.ram[0x0D90 + kslot], 1, "Kydrog keeps facing north at Link")
@@ -789,6 +868,10 @@ class GladeAmbushIntroTests(unittest.TestCase):
                 if fx.ram[0x0D80 + kslot] == 3:
                     break
             self.assertEqual(fx.ram[0x0D80 + kslot], 3)
+            fx.ram[0x1D] = 0x01
+            fx.ram[0x9A] = 0x72
+            fx.ram[0x95] = 0xF3
+            fx.write_w(0x011C, 0xFFFE)
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.get(0x7EF3CA), 0x40)
             self.assertEqual(fx.get(0x7EF300), 0x01)
@@ -797,45 +880,234 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0xA0], 0x20)
             self.assertEqual(fx.get(0x7EF303), 0x00, "InCutScene must be clear for module $15 telepathy text")
             self.assertEqual(fx.ram[0x0FFC], 0x00)
-            self.assertEqual(fx.ram[0x02B8], 0x04, "Warp arms the OW $40 module $08 reload")
+            self.assertEqual(fx.ram[0x1D], 0x00, "Warp clears SW $80 subscreen flag before Module $15")
+            self.assertEqual(fx.ram[0x9A], 0x00, "Warp clears SW $80 CGADSUB flag before Module $15")
+            self.assertEqual(fx.ram[0x95], 0x00, "Warp clears mosaic register")
+            self.assertEqual(fx.read_w(0x011C), 0x0000, "Warp clears quake offset")
+            self.assertEqual(fx.ram[0x02B8], 0x00, "Warp relies on clean Module $15 without AbyssLanding_Reload")
 
-            # First module $09 frame on OW $40: reload through module $08 with
-            # room $20 exit data (cave-exit path), then disarm.
+            # Landing on OW $40 in Module $09 leaves AbyssLanding idle and Module $09 untouched
             tick_fn = self._a_labels["KydrogLanding_Tick"]
             fx.ram[0x10] = 0x09
-            fx.ram[0x11] = 0x01  # mid-submodule: wait
-            fx.call_jsl(tick_fn)
-            self.assertEqual(fx.ram[0x10], 0x09)
-            self.assertEqual(fx.ram[0x02B8], 0x04)
             fx.ram[0x11] = 0x00
             fx.ram[0x13] = 0x0F
-            fx.ram[0xA0] = 0x00
             fx.call_jsl(tick_fn)
-            self.assertEqual(fx.ram[0x10], 0x08)
-            self.assertEqual(fx.ram[0x11], 0x00)
-            self.assertEqual(fx.ram[0xA0], 0x20)
-            self.assertEqual(fx.ram[0xA1], 0x00)
-            self.assertEqual(fx.ram[0x13], 0x00)
+            self.assertEqual(fx.ram[0x10], 0x09)
+            self.assertEqual(fx.ram[0x13], 0x0F)
             self.assertEqual(fx.ram[0x02B8], 0x00)
-            fx.call_jsl(tick_fn)  # disarmed: no second reload
-            self.assertEqual(fx.ram[0x10], 0x08)
         finally:
             fx.close()
 
     def test_structural_sheet_slot_contracts(self) -> None:
         kydrog_src = (ROOT / "Sprites" / "Bosses" / "kydrog.asm").read_text(encoding="utf-8")
+        farore_src = (ROOT / "Sprites" / "NPCs" / "farore.asm").read_text(encoding="utf-8")
+        ts_src = (ROOT / "Overworld" / "time_system.asm").read_text(encoding="utf-8")
+        arb_src = (ROOT / "Core" / "nmi_arbiter.asm").read_text(encoding="utf-8")
+
         art_block = kydrog_src.split("KydrogAmbush_LoadStalfosArt:", 1)[1].split("}", 1)[0]
         self.assertIn("db $48, $0D", art_block)
         self.assertIn("db $50, $5C", art_block, "Must swap Slot 0 & Slot 3, leaving Slot 1 (0x43) intact")
         self.assertNotIn("db $50, $54", art_block)
 
         stal_block = kydrog_src.split("KydrogStal_Draw:", 1)[1].split("endif", 1)[0]
+        self.assertNotIn("Sprite_OAM_AllocateDeferToPlayer", stal_block)
         for tile in ("$C0", "$C2", "$C4", "$C6", "$CE", "$E4"):
             self.assertIn(tile, stal_block, f"Stalfos Slot 3 (+$80) tile {tile} missing")
 
         boss43_block = kydrog_src.split("KydrogBossSheet43_Draw:", 1)[1].split("}", 1)[0]
+        self.assertNotIn("Sprite_OAM_AllocateDeferToPlayer", boss43_block)
         for tile in ("$47", "$49", "$59", "$4E", "$69", "$73"):
             self.assertIn(tile, boss43_block, f"Kydrog 0x43 Slot 1 (-$40) tile {tile} missing")
+
+        spawn_block = kydrog_src.split("KydrogAmbush_SpawnStalfos:", 1)[1].split("}", 1)[0]
+        self.assertIn(".goal_x     db  88, 152", spawn_block)
+        self.assertIn(".start_y_lo db $00, $1C", spawn_block)
+        swap_block = kydrog_src.split("Kydrog_AmbushLightningSwap:", 1)[1].split("}", 1)[0]
+        self.assertIn("CMP.b #$02", swap_block)
+
+        # Farore walk-up frames: %StartOnFrame(3) before walk-up loops + Frame 3 head ($8A) in front of body ($8C)
+        follow_2a = farore_src.split("Farore_FollowNorthToGlade_Long:", 1)[1].split("}", 1)[0]
+        self.assertLess(follow_2a.index("%StartOnFrame(3)"), follow_2a.index("%PlayAnimation(3, 4, 8)"))
+        follow_80 = farore_src.split("Farore_SW80_FollowPlayer_Long:", 1)[1].split("}", 1)[0]
+        self.assertLess(follow_80.index("%StartOnFrame(3)"), follow_80.index("%PlayAnimation(3, 4, 8)"))
+        draw_far = farore_src.split("Sprite_Farore_Draw:", 1)[1]
+        y_off_tbl = draw_far.rsplit(".y_offsets", 1)[1].split(".properties", 1)[0]
+        self.assertIn("dw 4, -8", y_off_tbl)
+        self.assertIn("db $8C, $8A", y_off_tbl)
+
+        hud_block = ts_src.split("HUD_NMIUpload:", 1)[1].split("HudChrContext", 1)[0]
+        self.assertIn("CMP.b #$15 : BEQ .skip_extra", hud_block)
+        self.assertIn("LDA.b $17 : CMP.b #$0C : BCC .not_overlay", hud_block)
+        self.assertIn("4096, 4096, 4096, 4096", arb_src)
+        self.assertIn("BCS +", arb_src.split("VBlank_BudgetRem&$FFFF", 2)[1])
+
+    def test_glade_ambush_tick_camera_pan(self) -> None:
+        pan_fn = self._a_labels["GladeAmbush_TickCameraPan_Long"]
+        self.assertLessEqual(pan_fn, 0x6DE000, "GladeAmbush_TickCameraPan_Long must stay below $6DE000")
+        fx = TraceFixture(self._lib, self._a_rom, self._a_labels)
+        try:
+            # 1. Idle (GladeCameraTargetY == 0): leaves $E8 and $0416 untouched
+            fx.ram[0x10] = 0x09
+            fx.ram[0x11] = 0x00
+            fx.ram[0x8A] = 0x80
+            fx.ram[0x8C] = 0x9D
+            fx.write_w(0x0600, 0x0000)
+            fx.write_w(0x0602, 0x0120)
+            fx.write_w(0xE8, 0x0070)
+            fx.write_w(0x061A, 0x00F4)
+            fx.write_w(0x0618, 0x00F6)
+            fx.write_w(0x0416, 0x0000)
+            fx.ram[0x02B9] = 0x00
+            fx.call_jsl(pan_fn, db=0x02)
+            self.assertEqual(fx.read_w(0xE8), 0x0070)
+            self.assertEqual(fx.read_w(0x0416), 0x0000)
+
+            # 2. Pan south to $0120 ($02B9 = $90): steps 2 px/f, triggers $0416 |= $0004 every 16 px
+            fx.ram[0x02B9] = 0x90
+            fx.write_w(0x0624, 0xFFFD)  # -3 (pre-existing north offset from walking north)
+            fx.write_w(0x0626, 0x0003)  # +3
+            south_stripes = 0
+            for _ in range(100):
+                fx.write_w(0x0416, 0x0000)
+                fx.call_jsl(pan_fn, db=0x02)
+                if fx.read_w(0x0416) & 0x0004:
+                    south_stripes += 1
+                self.assertEqual(fx.read_w(0x0416) & 0x0008, 0, "North bit must stay clear while panning south")
+                if fx.read_w(0xE8) == 0x0120:
+                    break
+            self.assertEqual(fx.read_w(0xE8), 0x0120)
+            self.assertGreaterEqual(south_stripes, 10)
+            # Re-running at target must keep $E8 clamped at $0120 with no extra stripes
+            fx.write_w(0x0416, 0x0000)
+            fx.call_jsl(pan_fn, db=0x02)
+            self.assertEqual(fx.read_w(0xE8), 0x0120)
+            self.assertEqual(fx.read_w(0x0416), 0x0000)
+
+            # 3. Reverse pan back north to $0070 ($02B9 = $38): negative $0624 must NOT trigger spurious north stripe
+            fx.ram[0x02B9] = 0x38
+            fx.write_w(0x0624, 0xFFFB)  # -5 after south pan
+            fx.write_w(0x0626, 0x0005)  # +5
+            fx.write_w(0x0416, 0x0000)
+            fx.call_jsl(pan_fn, db=0x02)
+            self.assertEqual(fx.read_w(0xE8), 0x011E)
+            self.assertEqual(fx.read_w(0x0416), 0x0000, "Signed BMI must not misfire stripe when $0624 < 0")
+            north_stripes = 0
+            for _ in range(100):
+                fx.write_w(0x0416, 0x0000)
+                fx.call_jsl(pan_fn, db=0x02)
+                if fx.read_w(0x0416) & 0x0008:
+                    north_stripes += 1
+                self.assertEqual(fx.read_w(0x0416) & 0x0004, 0)
+                if fx.read_w(0xE8) == 0x0070:
+                    break
+            self.assertEqual(fx.read_w(0xE8), 0x0070)
+            self.assertGreaterEqual(north_stripes, 10)
+
+            # 4. Area guard: leaving SW $80 clears GladeCameraTargetY immediately
+            fx.ram[0x8A] = 0x2A
+            fx.ram[0x02B9] = 0x90
+            fx.call_jsl(pan_fn, db=0x02)
+            self.assertEqual(fx.ram[0x02B9], 0x00)
+            self.assertEqual(fx.read_w(0xE8), 0x0070)
+        finally:
+            fx.close()
+
+    def test_mirror_warp_nmi_budget_clamp_and_hud_skip(self) -> None:
+        ts_src = (ROOT / "Overworld" / "time_system.asm").read_text(encoding="utf-8")
+        hud_start = ts_src.index("HUD_NMIUpload:")
+        hud_end = ts_src.index("if defined(\"ENABLE_HORSE_FORM\")", ts_src.index("HUD_StripAndMoonTiles:"))
+        hud_slice = ts_src[hud_start:hud_end]
+
+        nmi_dir = Path(self._temp_dir.name) / "nmi_warp"
+        nmi_dir.mkdir(parents=True, exist_ok=True)
+        image = bytearray(b"\xFF" * 0x400000)
+        image[_snes_to_pc(0x0089E0):_snes_to_pc(0x0089E7)] = bytes([0xC2, 0x10, 0xA9, 0x80, 0x8D, 0x15, 0x21])
+        image[_snes_to_pc(0x00FA06):_snes_to_pc(0x00FA0B)] = bytes([0x64, 0x16, 0x9C, 0x10, 0x07])
+        rom_path = nmi_dir / "nmi_warp.sfc"
+        rom_path.write_bytes(image)
+        asm_path = nmi_dir / "nmi_warp.asm"
+        asm_path.write_text(
+            "lorom\n"
+            'incsrc "Util/macros.asm"\n'
+            "!DISABLE_ITEMS = 1\n"
+            "!DISABLE_MENU = 1\n"
+            "!ENABLE_HORSE_FORM = 0\n"
+            "!NMI_ARBITER_DEFINED = 1\n"
+            'incsrc "Core/structs.asm"\n'
+            'incsrc "Core/sram.asm"\n'
+            'incsrc "Core/symbols.asm"\n'
+            "InCutScene = $7EF303\n"
+            'incsrc "Core/nmi_arbiter.asm"\n'
+            "org $348000\n"
+            f"{hud_slice}\n"
+            "assert pc() <= $34C000\n",
+            encoding="utf-8",
+        )
+        nmi_rom, nmi_labels = _run_asar(asm_path, rom_path)
+
+        # Trap DMAs ($420B writes) cleanly inside a minimal TraceFixture wrapper
+        dma_sizes: list[int] = []
+
+        class DmaFixture(TraceFixture):
+            def __init__(self, *a, **kw):
+                self._sz = 0
+                super().__init__(*a, **kw)
+
+            def write(self, adr: int, val: int) -> None:
+                lo = adr & 0xFFFF
+                if lo == 0x4305:
+                    self._sz = (self._sz & 0xFF00) | (val & 0xFF)
+                elif lo == 0x4306:
+                    self._sz = (self._sz & 0x00FF) | ((val & 0xFF) << 8)
+                elif lo == 0x420B and (val & 1):
+                    dma_sizes.append(self._sz)
+                super().write(adr, val)
+
+        fx = DmaFixture(self._lib, nmi_rom, nmi_labels)
+        try:
+            begin_vb = nmi_labels["NmiArbiter_BeginVBlank"]
+            hud_nmi = nmi_labels["HUD_NMIUpload"]
+
+            # 1. NmiArbiter_BeginVBlank with $17=$0C (4,096 B MirrorWarp): VBlank_BudgetRem clamps to 0 (not $Fxxx)
+            fx.ram[0x0710] = 0x0C
+            fx.ram[0x17] = 0x0C
+            fx.ram[0x16] = 0x01
+            fx.call_jsl(begin_vb, db=0x00)
+            self.assertEqual(fx.read_w(0x0236), 0x0000, "VBlank_BudgetRem must clamp to 0 on MirrorWarp overflow")
+            self.assertGreaterEqual(fx.read_w(0x0234), 4096)
+
+            # 2. HUD_NMIUpload on $10=$15 (Module 15) emits only top rows 0-4 DMA (skips bottom row-26 + CHR DMAs)
+            dma_sizes.clear()
+            fx.ram[0x10] = 0x15
+            fx.ram[0x17] = 0x00
+            fx.put(0x7EC87A, 0x03)
+            fx.put(0x7EC9D7, 0x01)
+            fx.call_jsl(hud_nmi, db=0x00, x16=True)
+            self.assertEqual(len(dma_sizes), 1, "Module $15 HUD_NMIUpload must skip extra row-26 & CHR DMAs")
+            self.assertEqual(fx.get(0x7EC87A), 0x00)
+
+            # 3. HUD_NMIUpload on $10=$09, $17=$0D also skips extra DMAs cleanly
+            dma_sizes.clear()
+            fx.ram[0x10] = 0x09
+            fx.ram[0x17] = 0x0D
+            fx.put(0x7EC87A, 0x03)
+            fx.call_jsl(hud_nmi, db=0x00, x16=True)
+            self.assertEqual(len(dma_sizes), 1, "$17 >= $0C HUD_NMIUpload must skip extra row-26 & CHR DMAs")
+            self.assertEqual(fx.get(0x7EC87A), 0x00)
+
+            # 4. Normal Module $09 ($17=$00) reloads A=$10 cleanly for HudChrContext & runs full HUD DMAs
+            dma_sizes.clear()
+            fx.ram[0x10] = 0x09
+            fx.ram[0x17] = 0x00
+            fx.ram[0x11] = 0x00
+            fx.put(0x7EC73A, 0x6F)
+            fx.put(0x7EC87A, 0x00)
+            fx.put(0x7EC87B, 0x09)
+            fx.put(0x7EE000, 12)
+            fx.call_jsl(hud_nmi, db=0x00, x16=True)
+            self.assertEqual(len(dma_sizes), 5, "Normal OW $09 frame must still upload all 5 HUD DMAs")
+        finally:
+            fx.close()
 
 
 if __name__ == "__main__":

@@ -76,6 +76,7 @@ base off
 ; item binding bytes end at $7E02B7. The $7E1E70 block has no room: the ferry
 ; block starts at $7E1ECB. Not persistent; no bulk owner clears it.
 AbyssLanding = $7E02B8 ; state (0 off, 1 armed, 2 mosaic, 3 pan); +1 = camera rows left
+GladeCameraTargetY = AbyssLanding+1 ; SW $80 ambush smooth Y_cam target / 2 (0 = off; $38=$0070, $90=$0120)
 assert AbyssLanding+2 <= $7E02C0
 
 ; Menu cursor flow (Menu/menu_cursor_flow.asm; Items in

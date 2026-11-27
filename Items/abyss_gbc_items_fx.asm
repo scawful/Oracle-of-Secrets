@@ -452,6 +452,17 @@ AbyssGbc_ItemsFx_SyncCommon:
   INX : CPX.b #$10 : BCC .save_dp
   LDA.b $C8 : PHA : LDA.b $C9 : PHA : LDA.b $CA : PHA : LDA.b $CB : PHA
 
+  ; Preserve NMI_HandleArbitraryTilemap VRAM target table ($7F4000..$7F407F)
+  ; across DecompressSwordGraphics / LoadItemGFX (which decompress to $7F4000..$7F4BFF).
+  ; Safe scratch $7F4CC0..$7F4D3F sits above Slingshot backup ($7F4C00..$7F4CBF) and below $7F5000.
+  REP #$30
+  LDX.w #$0000
+.save_vram_tbl
+  LDA.l $7F4000, X : STA.l $7F4CC0, X
+  INX : INX
+  CPX.w #$0080 : BCC .save_vram_tbl
+  SEP #$30
+
   ; Sync GFX_SWORD ($7E9000..$7E92FF)
   JSL $00D2C8                           ; DecompressSwordGraphics (exits via our hook)
 
@@ -492,6 +503,13 @@ AbyssGbc_ItemsFx_SyncCommon:
   LDA.b #$A6 : STA.l AbyssGbc_ItemsFx_WramTag
 
 .skip_items
+  REP #$30
+  LDX.w #$0000
+.rest_vram_tbl
+  LDA.l $7F4CC0, X : STA.l $7F4000, X
+  INX : INX
+  CPX.w #$0080 : BCC .rest_vram_tbl
+  SEP #$30
   PLA : STA.b $CB : PLA : STA.b $CA : PLA : STA.b $C9 : PLA : STA.b $C8
   LDX.b #$0F
 .rest_dp
@@ -517,6 +535,8 @@ AbyssGbc_ItemsFx_OnPalettesLoadSwordExit:
     BRA .done
 .sync_full
   JSL AbyssGbc_ItemsFx_SyncSwordAndItemWRAM
+  LDA.l $7E0010 : CMP.b #$15 : BNE .done
+    LDA.b #$80 : STA.l AbyssGbc_ItemsFx_NmiPending
 .done
   SEP #$30
   INC.b $15
