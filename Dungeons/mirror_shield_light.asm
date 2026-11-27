@@ -95,69 +95,63 @@ MirrorLight_Bank70Start:
 ; Offset +15:    db pool_ymax_div2 (room-local Y max >> 1)
 MirrorLight_RoomTable:
   ; Entry 0: D8 $0090 1F Entrance Foyer (SE quadrant)
-  ;   Shaft stamps tx=41..50, ty=38..49 -> Floor Pool tx=45..48, ty=46..49 (x=$168..$187, y=$170..$18F)
+  ;   12x12 shaft stamps tx=39..50, ty=38..49 -> Floor Pool tx=45..48, ty=46..49 (x=$168..$187, y=$170..$18F)
   ;   Sun Receptor straight East at tx=54, ty=47 -> room (432, 376) = ($01B0, $0178)
-  dw $0090 : db $01, $01, 41, 38 : dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1)
+  dw $0090 : db $01, $01, 39, 38 : dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1)
 
   ; Entry 1: D8 $0091 1F Shutter Hall (SE quadrant, real East 0x18 Shutter at tx=58,ty=47!)
-  ;   Shaft stamps tx=41..50, ty=38..49 -> Floor Pool tx=45..48, ty=46..49
+  ;   12x12 shaft stamps tx=39..50, ty=38..49 -> Floor Pool tx=45..48, ty=46..49
   ;   Sun Receptor straight East at tx=54, ty=47 -> room (432, 376) = ($01B0, $0178)
-  dw $0091 : db $01, $02, 41, 38 : dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1)
+  dw $0091 : db $01, $02, 39, 38 : dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1)
 
   ; Entry 2: D8 $0092 1F Mirror Shield Big Chest Chamber (NE quadrant, clear corridor below dais torches)
-  ;   Shaft stamps tx=42..51, ty=14..25 -> Floor Pool tx=46..49, ty=22..25 (x=$170..$18F, y=$0B0..$0CF)
+  ;   12x12 shaft stamps tx=40..51, ty=14..25 -> Floor Pool tx=46..49, ty=22..25 (x=$170..$18F, y=$0B0..$0CF)
   ;   Sun Receptor straight West at tx=39, ty=23 -> room (312, 184) = ($0138, $00B8), clearing lower-left torch!
-  dw $0092 : db $01, $04, 42, 14 : dw $0138, $00B8, $016C, $0194 : db ($00AC>>1), ($00D4>>1)
+  dw $0092 : db $01, $04, 40, 14 : dw $0138, $00B8, $016C, $0194 : db ($00AC>>1), ($00D4>>1)
 
   dw $FFFF
 
-; 10x12 BG1 Tilemap Stamp (120 words, Pal 7 LOW = $1C00 | char)
-; Diagonal golden sunlight cone falling from upper-left (0,0) into a rounded
-; 4x4 luminous floor sun-pool at cols 4..7, rows 8..11!
+; 12x12 BG1 Tilemap Stamp (144 words = 288 B, Pal 7 LOW = $1C00 | char)
+; Smooth 45-degree diagonal golden sunlight shaft (rows 2..7, exact +1 col/row)
+; pouring seamlessly into a rounded 4x4 luminous floor sun-pool at cols 6..9, rows 8..11!
 ; Uses ONLY verified-free Slot-4 $EB locals $32..$37, $39..$3B, $3D
 ; (0 overlap with SLOT4_USED_LOCALS or SkyRoom_Clouds).
 !ML_B  = $01E9 ; blank transparent BG1 cell
-!ML_UL = $1D32 ; soft upper-left shaft feather
-!ML_BD = $1D33 ; diagonal shaft body
-!ML_CR = $1D34 ; bright diagonal shaft core
-!ML_LR = $1D35 ; soft lower-right shaft feather
-!ML_MT = $1D3B ; sunlit dust-mote shimmer shaft
-!ML_NW = $1D36 ; floor sun-pool NW corner
-!ML_NE = $5D36 ; floor sun-pool NE corner (H-flip)
-!ML_SW = $9D36 ; floor sun-pool SW corner (V-flip)
-!ML_SE = $DD36 ; floor sun-pool SE corner (HV-flip)
-!ML_TN = $1D37 ; floor sun-pool North edge
-!ML_TS = $9D37 ; floor sun-pool South edge (V-flip)
+!ML_DL = $1D32 ; 45-deg left diagonal feather edge
+!ML_B1 = $1D33 ; 45-deg left-inner shaft body
+!ML_CR = $1D34 ; 45-deg bright solar core
+!ML_B2 = $1D35 ; 45-deg right-inner shaft body
+!ML_DR = $1D3B ; 45-deg right diagonal feather edge
+!ML_MT = $1D3D ; 45-deg left-inner shaft with sunlit dust motes
+!ML_SW = $9D36 ; floor sun-pool SW rounded corner (V-flip)
+!ML_SE = $DD36 ; floor sun-pool SE rounded corner (HV-flip)
+!ML_TS = $9D37 ; floor sun-pool South rounded edge (V-flip)
 !ML_LW = $1D39 ; floor sun-pool West edge
 !ML_RE = $5D39 ; floor sun-pool East edge (H-flip)
 !ML_PC = $1D3A ; floor sun-pool radiant solar center core
-!ML_HL = $1D3D ; subtle soft floor halo feather
 
 MirrorLight_ShaftStamp:
-  ; Row 0 (ty+0): ceiling aperture entry
-  dw !ML_UL, !ML_BD, !ML_CR, !ML_LR, !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
-  ; Row 1 (ty+1)
-  dw !ML_B,  !ML_UL, !ML_BD, !ML_CR, !ML_LR, !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
-  ; Row 2 (ty+2)
-  dw !ML_B,  !ML_UL, !ML_MT, !ML_CR, !ML_BD, !ML_LR, !ML_B,  !ML_B,  !ML_B,  !ML_B
+  ; Row 0..1 (ty+0..1): clear North wall cornice / HUD headroom
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
+  ; Row 2 (ty+2): smooth 45-deg shaft entry
+  dw !ML_DL, !ML_B1, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
   ; Row 3 (ty+3)
-  dw !ML_B,  !ML_B,  !ML_UL, !ML_BD, !ML_CR, !ML_BD, !ML_LR, !ML_B,  !ML_B,  !ML_B
+  dw !ML_B,  !ML_DL, !ML_MT, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
   ; Row 4 (ty+4)
-  dw !ML_B,  !ML_B,  !ML_UL, !ML_CR, !ML_MT, !ML_CR, !ML_LR, !ML_B,  !ML_B,  !ML_B
+  dw !ML_B,  !ML_B,  !ML_DL, !ML_B1, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
   ; Row 5 (ty+5)
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_UL, !ML_BD, !ML_CR, !ML_BD, !ML_LR, !ML_B,  !ML_B
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_DL, !ML_MT, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B,  !ML_B
   ; Row 6 (ty+6)
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_UL, !ML_CR, !ML_MT, !ML_CR, !ML_LR, !ML_B,  !ML_B
-  ; Row 7 (ty+7): shaft flare meeting floor pool
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_HL, !ML_BD, !ML_CR, !ML_CR, !ML_BD, !ML_HL, !ML_B
-  ; Row 8 (ty+8): floor sun-pool top row (cols 4..7)
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_HL, !ML_NW, !ML_TN, !ML_TN, !ML_NE, !ML_HL, !ML_B
-  ; Row 9 (ty+9): floor sun-pool core upper
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_HL, !ML_LW, !ML_PC, !ML_PC, !ML_RE, !ML_HL, !ML_B
-  ; Row 10 (ty+10): floor sun-pool core lower
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_HL, !ML_LW, !ML_PC, !ML_PC, !ML_RE, !ML_HL, !ML_B
-  ; Row 11 (ty+11): floor sun-pool bottom row
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_SW, !ML_TS, !ML_TS, !ML_SE, !ML_B,  !ML_B
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_DL, !ML_B1, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B
+  ; Row 7 (ty+7): shaft pouring seamlessly into floor sun-pool cols 6..9
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_DL, !ML_B1, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B
+  ; Row 8..10 (ty+8..10): floor sun-pool glowing body (cols 6..9)
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_LW, !ML_PC, !ML_PC, !ML_RE, !ML_B,  !ML_B
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_LW, !ML_PC, !ML_PC, !ML_RE, !ML_B,  !ML_B
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_LW, !ML_PC, !ML_PC, !ML_RE, !ML_B,  !ML_B
+  ; Row 11 (ty+11): floor sun-pool rounded south edge
+  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_SW, !ML_TS, !ML_TS, !ML_SE, !ML_B,  !ML_B
 
 MirrorLight_BlankWord:
   dw $01E9
@@ -279,16 +273,16 @@ MirrorLight_PopulateBg1Buffer:
   STA.w $4000, Y
   DEY : DEY : BPL .clr_loop
 
-  ; Pass 2: Stamp 10x12 MirrorLight_ShaftStamp at (shaft_tx, shaft_ty)
+  ; Pass 2: Stamp 12x12 MirrorLight_ShaftStamp at (shaft_tx, shaft_ty)
   ; base_off = (shaft_ty * 64 + shaft_tx) * 2 = (shaft_ty << 7) + (shaft_tx << 1)
   LDA.b $01 : AND.w #$00FF : ASL #7 : STA.b $02
   LDA.b $00 : AND.w #$00FF : ASL A  : CLC : ADC.b $02 : TAY ; Y = row start in $7E4000
 
-  LDX.w #$0000                  ; X = read cursor in MirrorLight_ShaftStamp (0..238)
+  LDX.w #$0000                  ; X = read cursor in MirrorLight_ShaftStamp (0..286)
   LDA.w #$000C : STA.b $04      ; 12 rows
 .row_loop
   PHY
-  LDA.w #$000A : STA.b $06      ; 10 cols
+  LDA.w #$000C : STA.b $06      ; 12 cols
 .col_loop
   LDA.l MirrorLight_ShaftStamp, X
   CMP.w #$01E9 : BEQ .skip_blank
@@ -759,27 +753,41 @@ MirrorLight_NmiUpload:
   BRL .stage2_5_clear
 
 .stage1_tiles
-  ; Upload 10 4bpp skylight tiles (320 B total) from Bank $70 -> VRAM $3320/$3390/$33D0
+  ; Upload 10 4bpp BG1 skylight tiles (320 B) -> VRAM $3320/$3390/$33D0
+  ; plus 4 4bpp OBJ beam/emblem tiles (128 B) -> verified-empty OBJ $4240/$4340 ($24/$25/$34/$35)
+  ; Total Stage-1 VBlank DMA = 448 B (zero conflict with Item Receipt $40E0/$41E0 or D8 sprites).
   LDA.b #$01 : STA.w $4300      ; 2-reg write ($2118/$2119), incrementing source
   LDA.b #$18 : STA.w $4301
   LDA.b #(MirrorLight_Gfx4bpp>>16) : STA.w $4304
 
-  ; Chunk A: 6 tiles ($132..$137 = 192 B) -> VRAM $3320
+  ; Chunk A: 6 BG1 tiles ($132..$137 = 192 B) -> VRAM $3320
   LDX.w #$3320 : STX.w $2116
   LDX.w #(MirrorLight_Gfx4bpp) : STX.w $4302
   LDX.w #$00C0 : STX.w $4305
   LDA.b #$01 : STA.w $420B
 
-  ; Chunk B: 3 tiles ($139..$13B = 96 B) -> VRAM $3390
+  ; Chunk B: 3 BG1 tiles ($139..$13B = 96 B) -> VRAM $3390
   LDX.w #$3390 : STX.w $2116
   LDX.w #(MirrorLight_Gfx4bpp+$00C0) : STX.w $4302
   LDX.w #$0060 : STX.w $4305
   LDA.b #$01 : STA.w $420B
 
-  ; Chunk C: 1 tile ($13D = 32 B) -> VRAM $33D0
+  ; Chunk C: 1 BG1 tile ($13D = 32 B) -> VRAM $33D0
   LDX.w #$33D0 : STX.w $2116
   LDX.w #(MirrorLight_Gfx4bpp+$0120) : STX.w $4302
   LDX.w #$0020 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+  ; Chunk D: 2 OBJ beam tiles ($24 H-beam, $25 V-beam = 64 B) -> VRAM $4240
+  LDX.w #$4240 : STX.w $2116
+  LDX.w #(MirrorLight_ObjGfx4bpp) : STX.w $4302
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+  ; Chunk E: 2 OBJ emblem/flare tiles ($34 Sun-Emblem NW, $35 Starburst = 64 B) -> VRAM $4340
+  LDX.w #$4340 : STX.w $2116
+  LDX.w #(MirrorLight_ObjGfx4bpp+$0040) : STX.w $4302
+  LDX.w #$0040 : STX.w $4305
   LDA.b #$01 : STA.w $420B
 
   LDA.b #$02 : STA.l MirrorLight_NmiStage
@@ -834,7 +842,7 @@ MirrorLight_NmiUpload:
   LDA.b $00 : AND.w #$001F : CLC : ADC.b $02 : STA.b $02 ; $02 = exact VRAM word addr of row 0
   SEP #$20
 
-  ; Stream 12 rows x 20 bytes (10 tiles/row) from MirrorLight_ShaftStamp -> VRAM
+  ; Stream 12 rows x 24 bytes (12 tiles/row) from MirrorLight_ShaftStamp -> VRAM
   LDA.b #$01 : STA.w $4300
   LDA.b #$18 : STA.w $4301
   LDA.b #(MirrorLight_ShaftStamp>>16) : STA.w $4304
@@ -847,8 +855,8 @@ MirrorLight_NmiUpload:
   SEP #$20
   STX.w $4302
   REP #$20
-  TXA : CLC : ADC.w #$0014 : TAX ; +20 bytes (next stamp row)
-  LDA.w #$0014 : STA.w $4305
+  TXA : CLC : ADC.w #$0018 : TAX ; +24 bytes (next 12-tile stamp row)
+  LDA.w #$0018 : STA.w $4305
   SEP #$20
   LDA.b #$01 : STA.w $420B
   DEY : BNE .stamp_row
@@ -897,11 +905,15 @@ MirrorLight_RenderOam:
   SEP #$30
   LDA.b #$7E : PHA : PLB
 
-  ; Allocate 20 OAM sprites ($50 bytes) from top-priority Region C ($0DBA88)
-  LDA.b #$50
+  ; Allocate 28 OAM sprites ($70 bytes) from top-priority Region C ($0DBA88):
+  ;   Slots 0..3:  16x16 Carved Sun-Emblem Receptor (tile $34 mirrored 4 ways)
+  ;   Slot  4:     8-ray Shield Catch-Flare starburst (tile $35)
+  ;   Slots 5..26: Up to 22 zero-gap continuous 8x8 beam strips ($24 H / $25 V, 176 px)
+  ;   Slot  27:    8-ray Impact Starburst (tile $35)
+  LDA.b #$70
   JSL !MirrorLight_OamAllocC
-  LDX.b #$00                    ; X = OAM slot index (0..19)
-  LDY.b #$00                    ; Y = OAM byte offset (0..76)
+  LDX.b #$00                    ; X = OAM slot index (0..27)
+  LDY.b #$00                    ; Y = OAM byte offset (0..108)
 
   ; Compute room pixel base = ($E2 & $FE00, $E8 & $FE00) -> convert room-local (rx,ry)
   ; directly to screen (sx, sy): sx = rx - ($E2 & $01FF), sy = ry - ($E8 & $01FF)!
@@ -910,7 +922,7 @@ MirrorLight_RenderOam:
   LDA.b $E8 : AND.w #$01FF : STA.b $0A ; cam_local_y
   SEP #$20
 
-  ; --- A. Draw Sun Receptor (4 OAM sprites forming a 16x16 crystalline sun dial) ---
+  ; --- A. Draw 16x16 Carved Sun-Emblem Receptor (4 mirrored 8x8 quadrants of tile $34) ---
   LDA.l MirrorLight_RoomIdx : CMP.b #$FF : BNE + : BRL .chk_beam : +
   ASL #4 : PHX : TAX
   REP #$20
@@ -920,54 +932,51 @@ MirrorLight_RenderOam:
   LDA.l MirrorLight_RoomTable+3, X : STA.b $0C ; solved_bit
   PLX
 
-  ; Choose Receptor palette: solved -> bright gold ($32); charging -> pulsing ($32/$34);
-  ; idle -> cool sapphire-indigo ($34) so state transition is unmistakable!
+  ; Choose Receptor palette: solved -> radiant marble & blazing gold ($32);
+  ; charging -> pulsing ($32/$34); idle -> antique bronze & cool sapphire ($34)!
   LDA.l MirrorLight_SolvedMask : BIT.b $0C : BNE .rec_gold
   LDA.l MirrorLight_Charge : BEQ .rec_idle
     LDA.b $1A : AND.b #$02 : BNE .rec_gold
 .rec_idle
-  LDA.b #$34 : STA.b $06        ; Pal 2 cool cyan/indigo (unlit crystal)
+  LDA.b #$34 : STA.b $0F        ; Pal 2 antique bronze + cool sapphire (unlit)
   BRA .rec_draw
 .rec_gold
-  LDA.b #$32 : STA.b $06        ; Pal 1 radiant sunlit gold (charging / solved!)
+  LDA.b #$32 : STA.b $0F        ; Pal 1 carved silver-marble + blazing sun-gold (solved!)
 
 .rec_draw
-  ; Draw 4 corner tiles around (receptor_x, receptor_y): (-8,-8), (+0,-8), (-8,+0), (+0,+0)
-  ; Center orb (8x8 $B7 starburst) + 3 orbiting sparkles ($8D)
   JSR MirrorLight_RoomToScreen : BCC .chk_beam
   LDA.b $04 : STA.b $0D         ; save rec_sx
   LDA.b $05 : STA.b $0E         ; save rec_sy
 
-  ; Sprite 0: Center crystal core ($B7, 8x8)
-  LDA.b $0D : SEC : SBC.b #$04 : STA.b $04
-  LDA.b $0E : SEC : SBC.b #$04 : STA.b $05
-  LDA.b #$B7 : JSR MirrorLight_EmitOam8
+  ; Quadrant NW: (rec_sx - 8, rec_sy - 8), normal
+  LDA.b $0D : SEC : SBC.b #$08 : STA.b $04
+  LDA.b $0E : SEC : SBC.b #$08 : STA.b $05
+  LDA.b $0F : STA.b $06
+  LDA.b #$34 : JSR MirrorLight_EmitOam8
 
-  ; Sprites 1..3: Crown glint triad around receptor (pulsing radius when solved/charging)
-  LDA.b #$07 : STA.b $0F
-  LDA.l MirrorLight_SolvedMask : BIT.b $0C : BNE .rec_pulse
-  LDA.l MirrorLight_Charge : BEQ .rec_ring
-.rec_pulse
-  LDA.b $1A : LSR A : AND.b #$03 : CLC : ADC.b #$06 : STA.b $0F
-.rec_ring
-  ; Top glint
-  LDA.b $0D : SEC : SBC.b #$04 : STA.b $04
-  LDA.b $0E : SEC : SBC.b $0F : STA.b $05
-  LDA.b #$8D : JSR MirrorLight_EmitOam8
-  ; Left glint
-  LDA.b $0D : SEC : SBC.b $0F : STA.b $04
-  LDA.b $0E : STA.b $05
-  LDA.b #$8D : JSR MirrorLight_EmitOam8
-  ; Right glint
-  LDA.b $0D : CLC : ADC.b $0F : SEC : SBC.b #$06 : STA.b $04
-  LDA.b $0E : STA.b $05
-  LDA.b #$8D : JSR MirrorLight_EmitOam8
+  ; Quadrant NE: (rec_sx, rec_sy - 8), H-flip ($40)
+  LDA.b $0D : STA.b $04
+  LDA.b $0E : SEC : SBC.b #$08 : STA.b $05
+  LDA.b $0F : ORA.b #$40 : STA.b $06
+  LDA.b #$34 : JSR MirrorLight_EmitOam8
 
-  ; --- B. Draw Mirror Shield Catch-Flare + Reflected Light Beam (when Active == 1) ---
+  ; Quadrant SW: (rec_sx - 8, rec_sy), V-flip ($80)
+  LDA.b $0D : SEC : SBC.b #$08 : STA.b $04
+  LDA.b $0E : STA.b $05
+  LDA.b $0F : ORA.b #$80 : STA.b $06
+  LDA.b #$34 : JSR MirrorLight_EmitOam8
+
+  ; Quadrant SE: (rec_sx, rec_sy), HV-flip ($C0)
+  LDA.b $0D : STA.b $04
+  LDA.b $0E : STA.b $05
+  LDA.b $0F : ORA.b #$C0 : STA.b $06
+  LDA.b #$34 : JSR MirrorLight_EmitOam8
+
+  ; --- B. Draw Mirror Shield Catch-Flare + Continuous Golden Light Beam ---
 .chk_beam
   LDA.l MirrorLight_Active : BNE + : BRL .pad_rest : +
 
-  ; Shield Catch-Flare at (OriginX, OriginY)
+  ; Shield Catch-Flare starburst ($35) at (OriginX, OriginY)
   REP #$20
   LDA.l MirrorLight_OriginXLo : STA.b $00
   LDA.l MirrorLight_OriginYLo : STA.b $02
@@ -975,18 +984,22 @@ MirrorLight_RenderOam:
   JSR MirrorLight_RoomToScreen : BCC .beam_segs
     LDA.b $04 : SEC : SBC.b #$04 : STA.b $04
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
-    LDA.b #$32 : STA.b $06      ; golden-white flash
-    LDA.b #$B7 : JSR MirrorLight_EmitOam8
+    LDA.b #$32
+    BIT.b $1A : BVC +           ; subtle scintillation via HV-flip
+      EOR.b #$C0
++
+    STA.b $06
+    LDA.b #$35 : JSR MirrorLight_EmitOam8
 
 .beam_segs
-  ; Step 12 px along MirrorLight_Dir up to MirrorLight_LenPx (max 14 beam sprites)
-  LDA.l MirrorLight_Dir : AND.b #$06 : STA.b $0C ; dir offset 0,2,4,6
-  ; Animated phase offset (0..7 px) flowing along beam direction at 2 px/frame!
-  LDA.b $1A : ASL A : AND.b #$07 : STA.b $0D     ; $0D = current dist along beam
+  ; Tile continuous 8x8 glowing beam strips ($24 H / $25 V) every 8 px (ZERO GAPS!)
+  ; starting at dist=4 up to MirrorLight_LenPx (max 22 segments = 176 px).
+  LDA.l MirrorLight_Dir : AND.b #$06 : STA.b $0C ; dir offset 0=U, 2=D, 4=L, 6=R
+  LDA.b #$04 : STA.b $0D                         ; $0D = current dist along beam (starts at 4)
   LDA.l MirrorLight_LenPx : STA.b $0E            ; $0E = max dist
 
 .seg_loop
-  CPX.b #19 : BCC + : BRL .impact_flare : + ; reserve slot 19 for impact burst
+  CPX.b #27 : BCC + : BRL .impact_flare : + ; reserve slot 27 for impact burst
   LDA.b $0D : CMP.b $0E : BCC + : BRL .impact_flare : +
 
   ; Compute world point = Origin + dist * unit(dir)
@@ -1012,21 +1025,29 @@ MirrorLight_RenderOam:
   JSR MirrorLight_RoomToScreen : BCC .seg_next
     LDA.b $04 : SEC : SBC.b #$04 : STA.b $04
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
-    ; Alternate bright core ($B7, Pal 1 gold $32) and shimmer halo ($8D, Pal 0 white $30)
-    TXA : EOR.b $1A : AND.b #$01 : BNE .seg_halo
+    ; Horizontal ($0C >= 4) uses $24 (V-flip ripple); Vertical ($0C < 4) uses $25 (H-flip ripple)
+    LDA.b $0C : CMP.b #$04 : BCC .seg_vert
       LDA.b #$32 : STA.b $06
-      LDA.b #$B7 : JSR MirrorLight_EmitOam8
+      LDA.b $1A : LSR A : STA.b $0F
+      TXA : EOR.b $0F : AND.b #$01 : BEQ +
+        LDA.b #$B2 : STA.b $06  ; Pal 1 + V-flip shimmer ripple
++
+      LDA.b #$24 : JSR MirrorLight_EmitOam8
       BRA .seg_next
-.seg_halo
-      LDA.b #$30 : STA.b $06
-      LDA.b #$8D : JSR MirrorLight_EmitOam8
+.seg_vert
+      LDA.b #$32 : STA.b $06
+      LDA.b $1A : LSR A : STA.b $0F
+      TXA : EOR.b $0F : AND.b #$01 : BEQ +
+        LDA.b #$72 : STA.b $06  ; Pal 1 + H-flip shimmer ripple
++
+      LDA.b #$25 : JSR MirrorLight_EmitOam8
 .seg_next
-  LDA.b $0D : CLC : ADC.b #$0C : STA.b $0D ; step +12 px
+  LDA.b $0D : CLC : ADC.b #$08 : STA.b $0D ; step +8 px (continuous zero-gap beam!)
   BCS + : BRL .seg_loop : +
 
 .impact_flare
-  ; Final slot: impact burst at (EndX, EndY)
-  CPX.b #20 : BCS .pad_rest
+  ; Final slot: radiant 8-ray impact starburst ($35) at (EndX, EndY)
+  CPX.b #28 : BCS .pad_rest
   REP #$20
   LDA.l MirrorLight_EndXLo : STA.b $00
   LDA.l MirrorLight_EndYLo : STA.b $02
@@ -1035,13 +1056,16 @@ MirrorLight_RenderOam:
     LDA.b $04 : SEC : SBC.b #$04 : STA.b $04
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
     LDA.b #$32 : STA.b $06
-    LDA.b #$B7 : JSR MirrorLight_EmitOam8
+    LDA.b $1A : AND.b #$02 : BEQ +
+      LDA.b #$F2 : STA.b $06    ; shimmering HV-flip starburst
++
+    LDA.b #$35 : JSR MirrorLight_EmitOam8
 
 .pad_rest
   ; Hide all unused allocated OAM slots cleanly offscreen ($F0)
-  CPX.b #20 : BCS .done_oam
+  CPX.b #28 : BCS .done_oam
   LDA.b #$F0 : STA.b $05
-  LDA.b #$8D : JSR MirrorLight_EmitOam8
+  LDA.b #$35 : JSR MirrorLight_EmitOam8
   BRA .pad_rest
 
 .done_oam
@@ -1098,49 +1122,70 @@ MirrorLight_EmitOam8:
 ;   color 6 = 0110b -> bp0=0, bp1=1, bp2=1, bp3=0
 ; Note: bp3 is always $00; bp2 is the union mask of all lit pixels (colors 4|5|6)!
 MirrorLight_Gfx4bpp:
-  ; Tile 0 -> $132 (!ML_UL): Soft upper-left diagonal shaft feather (color 4 diagonal edge)
-  db $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00
-  db $03,$00, $07,$00, $0F,$00, $1F,$00, $3F,$00, $7F,$00, $7F,$00, $FF,$00
+  ; Tile 0 -> $132 (!ML_DL): Smooth 45-deg left diagonal feather edge (C4->C5)
+  db $07, $00, $03, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $FF, $00, $7F, $00, $3F, $00, $1F, $00, $0F, $00, $07, $00, $03, $00, $01, $00
 
-  ; Tile 1 -> $133 (!ML_BD): Golden diagonal shaft body (colors 4 & 5 diagonal rays)
-  db $3C,$00, $1E,$00, $0F,$00, $87,$00, $C3,$00, $E1,$00, $F0,$00, $78,$00
-  db $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00
+  ; Tile 1 -> $133 (!ML_B1): Smooth 45-deg left-inner shaft body (C4->C5->C6)
+  db $E0, $1F, $F0, $0F, $F8, $07, $FC, $03, $7E, $01, $3F, $00, $1F, $00, $0F, $00
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
 
-  ; Tile 2 -> $134 (!ML_CR): Bright diagonal shaft core (C5 base + C6 diagonal highlight)
-  ; bp0 = ~C6_mask (so C5 where 1, C6 where bp1=1), bp1 = C6_mask, bp2 = $FF, bp3 = $00
-  db $CF,$30, $E7,$18, $F3,$0C, $F9,$06, $7C,$83, $3E,$C1, $9F,$60, $CF,$30
-  db $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00
+  ; Tile 2 -> $134 (!ML_CR): Smooth 45-deg bright solar core (C5->C6->C5)
+  db $07, $F8, $03, $FC, $01, $FE, $00, $FF, $00, $FF, $00, $FF, $80, $7F, $C0, $3F
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
 
-  ; Tile 3 -> $135 (!ML_LR): Soft lower-right diagonal shaft feather (color 4)
-  db $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00
-  db $FF,$00, $FE,$00, $FC,$00, $F8,$00, $F0,$00, $E0,$00, $C0,$00, $80,$00
+  ; Tile 3 -> $135 (!ML_B2): Smooth 45-deg right-inner shaft body (C6->C5->C4)
+  db $E0, $00, $F0, $00, $F8, $00, $FC, $00, $7E, $80, $3F, $C0, $1F, $E0, $0F, $F0
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
 
-  ; Tile 4 -> $136 (!ML_NW): Floor sun-pool rounded NW corner (C4 rim, C5 interior)
-  db $00,$00, $00,$00, $03,$00, $0F,$00, $1F,$00, $3F,$00, $3F,$00, $7F,$00
-  db $03,$00, $0F,$00, $1F,$00, $3F,$00, $7F,$00, $7F,$00, $FF,$00, $FF,$00
+  ; Tile 4 -> $136 (!ML_NW): Floor sun-pool rounded corner (V/HV-flip -> SW/SE)
+  db $00, $00, $00, $00, $03, $00, $0F, $00, $1C, $03, $38, $07, $30, $0F, $18, $07
+  db $00, $00, $07, $00, $1F, $00, $3F, $00, $7F, $00, $FF, $00, $FF, $00, $FF, $00
 
-  ; Tile 5 -> $137 (!ML_TN): Floor sun-pool North edge (C4 soft top rim, C5 body)
-  db $00,$00, $00,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00
-  db $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00
+  ; Tile 5 -> $137 (!ML_TN): Floor sun-pool rounded edge (V-flip -> TS)
+  db $00, $00, $00, $00, $00, $00, $FF, $00, $FF, $00, $00, $FF, $00, $FF, $00, $FF
+  db $00, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
 
-  ; Tile 6 -> $139 (!ML_LW): Floor sun-pool West edge (C4 soft left rim, C5 body)
-  db $3F,$00, $3F,$00, $3F,$00, $3F,$00, $3F,$00, $3F,$00, $3F,$00, $3F,$00
-  db $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00
+  ; Tile 6 -> $139 (!ML_LW): Floor sun-pool West edge (H-flip -> RE, blends row 7 -> row 8)
+  db $18, $07, $18, $07, $18, $07, $18, $07, $18, $07, $18, $07, $18, $07, $18, $07
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
 
-  ; Tile 7 -> $13A (!ML_PC): Floor sun-pool radiant solar center core (C5 + C6 sunburst)
-  db $C3,$3C, $81,$7E, $00,$FF, $00,$FF, $00,$FF, $00,$FF, $81,$7E, $C3,$3C
-  db $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00
+  ; Tile 7 -> $13A (!ML_PC): Floor sun-pool radiant solar center core (solid luminous C6)
+  db $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
 
-  ; Tile 8 -> $13B (!ML_MT): Sunlit dust-mote shimmer shaft (C4 + C5 + C6 sparkling motes)
-  db $55,$20, $AA,$00, $55,$04, $AA,$00, $55,$40, $AA,$00, $55,$08, $AA,$00
-  db $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00, $FF,$00
+  ; Tile 8 -> $13B (!ML_DR): Smooth 45-deg right diagonal feather edge (C5->C4)
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $80, $00, $C0, $00
+  db $00, $00, $80, $00, $C0, $00, $E0, $00, $F0, $00, $F8, $00, $FC, $00, $FE, $00
 
-  ; Tile 9 -> $13D (!ML_HL): Subtle floor halo feather (sparse C4 dither)
-  db $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00, $00,$00
-  db $55,$00, $00,$00, $AA,$00, $00,$00, $55,$00, $00,$00, $AA,$00, $00,$00
+  ; Tile 9 -> $13D (!ML_MT): Smooth 45-deg left-inner shaft with sunlit floating dust motes
+  db $E0, $1F, $F0, $0F, $F8, $07, $FC, $03, $5E, $21, $3F, $00, $1D, $02, $0F, $00
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
 
 MirrorLight_Gfx4bppEnd:
 assert MirrorLight_Gfx4bppEnd-MirrorLight_Gfx4bpp == 320, "MirrorLight_Gfx4bpp must be 10 tiles"
+
+; 4 custom 4bpp OBJ tiles (128 B) uploaded in Stage 1 to verified-empty OBJ Page 0
+; VRAM $4240 ($24/$25) and $4340 ($34/$35) using universal OBJ Pal 1 ($32) & Pal 2 ($34).
+MirrorLight_ObjGfx4bpp:
+  ; OBJ $24 ($4240): Continuous horizontal glowing golden light beam (8x6px, zero gap)
+  db $00, $00, $99, $FF, $20, $DF, $FF, $00, $FF, $00, $04, $FB, $99, $FF, $00, $00
+  db $00, $00, $FF, $00, $DF, $00, $00, $00, $00, $00, $FB, $00, $FF, $00, $00, $00
+
+  ; OBJ $25 ($4250): Continuous vertical glowing golden light beam (6x8px, zero gap)
+  db $5A, $66, $18, $66, $38, $46, $5A, $66, $5A, $66, $1C, $62, $18, $66, $5A, $66
+  db $66, $00, $66, $00, $46, $00, $66, $00, $66, $00, $62, $00, $66, $00, $66, $00
+
+  ; OBJ $34 ($4340): Carved 16x16 Sun-Emblem Receptor NW quadrant (mirrored 4 ways)
+  db $3F, $00, $41, $3F, $BE, $73, $BC, $6F, $B8, $6F, $B1, $6E, $B3, $5C, $C7, $78
+  db $3F, $00, $7F, $3E, $FF, $70, $FF, $60, $FF, $60, $FE, $60, $FC, $40, $F8, $00
+
+  ; OBJ $35 ($4350): Radiant 8-ray Shield Catch-Flare & Impact Starburst
+  db $00, $18, $4A, $52, $18, $24, $3C, $C3, $3C, $C3, $18, $24, $52, $4A, $00, $18
+  db $18, $00, $52, $00, $24, $00, $C3, $00, $C3, $00, $24, $00, $4A, $00, $18, $00
+
+MirrorLight_ObjGfx4bppEnd:
+assert MirrorLight_ObjGfx4bppEnd-MirrorLight_ObjGfx4bpp == 128, "MirrorLight_ObjGfx4bpp must be 4 tiles"
 
 ; 2048-byte (1024-word) blank $01E9 tilemap quadrant for incrementing DMAP0=$01 BG1 clears.
 MirrorLight_BlankQuad:
