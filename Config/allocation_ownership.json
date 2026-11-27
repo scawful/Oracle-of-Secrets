@@ -19,6 +19,10 @@
       "source_set": "shared",
       "path": "Masks/mask_routines.asm"
     },
+    "shared:Masks/goron_mask.asm": {
+      "source_set": "shared",
+      "path": "Masks/goron_mask.asm"
+    },
     "shared:Masks/mermaid_form.asm": {
       "source_set": "shared",
       "path": "Masks/mermaid_form.asm"
