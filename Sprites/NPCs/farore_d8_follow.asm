@@ -72,7 +72,7 @@ D8Farore_Follow:
     STA.b $00
     LDA.b $20 : SEC : SBC.b $0A : BPL + : EOR.w #$FFFF : INC : +
     CMP.b $00 : BCS + : LDA.b $00 : +
-    CMP.w #$0015
+    CMP.w #$0022
     SEP #$20
     BCS .follow_check_idle
     JSR D8Farore_ProbeSpriteOnPlate : BCC .talk_npc
@@ -89,7 +89,7 @@ D8Farore_Follow:
     STZ.w SprMiscA,X
     LDA.b #$18 : STA.l D8Farore_HoldTouchGrace
     LDY.b #$00 : LDA.b #$70
-    JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+    JSL Sprite_ShowMessageUnconditional
     JMP .done
 
   .follow_check_idle

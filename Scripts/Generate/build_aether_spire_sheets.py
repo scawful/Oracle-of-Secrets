@@ -385,6 +385,37 @@ def build_kit_json_doc(sand: dict[str, Any], base_sha: str, ec_sha: str) -> dict
     walls_words = [f"${w:04X}" for w in sand["walls_row5_7"]]
     floor_words = [f"${w:04X}" for w in SKY_FLOOR_COLORS]
     sky_words = [f"${w:04X}" for w in SKY_ROOM_COLORS]
+    remaps: list[dict[str, Any]] = []
+    e3_p = SKY_DIR / "wind_tribe_slot0_stairs_E3.txt"
+    e4_p = SKY_DIR / "wind_tribe_slot2_stairs_E4.txt"
+    if e3_p.is_file():
+        remaps.append({
+            "slot": 0,
+            "remap_from": "0x0A",
+            "oosg_sheet": "0xE3",
+            "world": 3,
+            "source": "Data/graphics/sky_tower/wind_tribe_slot0_stairs_E3.txt",
+            "decoded_sha256": sheet_sha(sheet_codec.text_to_grid(e3_p.read_text(encoding="utf-8"))),
+        })
+    remaps.append({
+        "slot": 1,
+        "remap_from": "0x01",
+        "oosg_sheet": "0xEC",
+        "world": 3,
+        "source": "Data/graphics/sky_tower/sky_slot1_sandstone_EC.txt",
+        "decoded_sha256": ec_sha,
+    })
+    if e4_p.is_file():
+        e4_sha = sheet_sha(sheet_codec.text_to_grid(e4_p.read_text(encoding="utf-8")))
+        for rf in ("0xE8", "0x15"):
+            remaps.append({
+                "slot": 2,
+                "remap_from": rf,
+                "oosg_sheet": "0xE4",
+                "world": 3,
+                "source": "Data/graphics/sky_tower/wind_tribe_slot2_stairs_E4.txt",
+                "decoded_sha256": e4_sha,
+            })
     return {
         "kit": "d8_aether_sandstone",
         "inventory_id": "D8SP",
@@ -400,16 +431,7 @@ def build_kit_json_doc(sand: dict[str, Any], base_sha: str, ec_sha: str) -> dict
         "base_palette": "0x1C",
         "private_row": None,
         "sheets": [],
-        "oosg_remaps": [
-            {
-                "slot": 1,
-                "remap_from": "0x01",
-                "oosg_sheet": "0xEC",
-                "world": 3,
-                "source": "Data/graphics/sky_tower/sky_slot1_sandstone_EC.txt",
-                "decoded_sha256": ec_sha,
-            }
-        ],
+        "oosg_remaps": remaps,
         "char_map": {},
         "in_place": [],
         "tile_types": sand["tile_types"],

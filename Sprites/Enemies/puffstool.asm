@@ -35,6 +35,10 @@
 Sprite_Puffstool_Long:
 {
   PHB : PHK : PLB
+  JSR Puffstool_IsD8Pipe : BCC .not_d8_pipe
+    PLB
+    JML $1E8B11
+  .not_d8_pipe
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
   LDA.w SprState, X : CMP.b #$06 : BNE .draw
@@ -55,6 +59,19 @@ Sprite_Puffstool_Long:
 Sprite_Puffstool_Prep:
 {
   PHB : PHK : PLB
+  JSR Puffstool_IsD8Pipe : BCC .not_d8_pipe
+    LDA.b #$80 : STA.w SprNbrOAM, X
+                 STA.w SprDefl, X
+    LDA.b #$C3 : STA.w SprGfxProps, X
+    LDA.b #$03 : STA.w $0F50, X
+    LDA.b #$1B : STA.w SprHitbox, X
+    STZ.w SprHealth, X
+    STZ.w SprBump, X
+    STZ.w $0B6B, X
+    STZ.w $0BE0, X
+    PLB
+    RTL
+  .not_d8_pipe
   LDA.l Sword : BEQ +
     DEC A
   +
@@ -66,6 +83,27 @@ Sprite_Puffstool_Prep:
 
   .health
     db $04, $08, $0A, $10
+}
+
+; Returns C=1 iff current indoors room is a non-Abyss D8 horizontal pipe room.
+Puffstool_IsD8Pipe:
+{
+  LDA.b $1B : BEQ .no
+  LDA.b $A1 : BNE .no
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .no
+  LDA.b $A0
+  CMP.b #$94 : BEQ .yes
+  CMP.b #$95 : BEQ .yes
+  CMP.b #$A0 : BEQ .yes
+  CMP.b #$A6 : BEQ .yes
+  CMP.b #$A7 : BEQ .yes
+  CMP.b #$B0 : BEQ .yes
+  .no
+  CLC
+  RTS
+  .yes
+  SEC
+  RTS
 }
 
 ; =========================================================

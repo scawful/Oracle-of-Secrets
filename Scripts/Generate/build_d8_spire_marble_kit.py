@@ -72,6 +72,23 @@ D8_WALL_CLASSES: tuple[int, ...] = (
 )
 SLOT1_FREE_CELLS: tuple[int, ...] = tuple(range(0x040, 0x078))
 
+# Vanilla Blockset 0x0D (set 06, $0E936A..$0E9393) Slot-6 Pipe Tile Types ($180..$1A9):
+# Maps D8 Slot-6 $ED gold pipe tiles to ALTTP pipe collision/traversal ($B0..$BE)
+# via WallSel_SyncStyleTileAttr so Sprite $AE-$B1 pipes work natively in D8 ($88).
+D8_PIPE_TILE_TYPES: dict[str, str] = {
+    "180": "0xB1", "181": "0xB2", "182": "0xB3", "183": "0xB4",
+    "184": "0xB5", "185": "0xB1", "186": "0xB0", "187": "0x02",
+    "188": "0xBE", "189": "0x02", "18A": "0x02", "18B": "0x02",
+    "18C": "0x02", "18D": "0x02", "18E": "0xB7", "18F": "0xB8",
+    "190": "0xB0", "191": "0xB2", "192": "0xB3", "193": "0xB4",
+    "194": "0xB5", "195": "0x02", "196": "0xB0", "197": "0x02",
+    "198": "0x00", "199": "0x02", "19A": "0xB1", "19B": "0xBE",
+    "19C": "0x00", "19D": "0xBD", "19E": "0xB9", "19F": "0xBA",
+    "1A0": "0x02", "1A1": "0x02", "1A2": "0xB1", "1A3": "0xB0",
+    "1A4": "0x02", "1A5": "0x00", "1A6": "0x00", "1A7": "0x00",
+    "1A8": "0xBD", "1A9": "0xBC",
+}
+
 # ---------------------------------------------------------------------------
 # Celestial Alabaster-Ivory Marble + Royal Sapphire + Burnished Gold (BGR555)
 # ---------------------------------------------------------------------------
@@ -570,32 +587,34 @@ def build_door_sheets(
     s0(0x12, dn_lock[2][2])  # $012 sapphire-steel lockplate + silver keyhole bottom
 
     # -----------------------------------------------------------------------
-    # 3. N/S Big Key Boss Door ($1E, Rm $A6) — minish_dungeon_01.png (416, 160)
+    # 3. N/S Big Key Boss Door ($1E, Rm $A6 SW->NW) — Chained Boss Seal ($001/$011)
     # -----------------------------------------------------------------------
-    # High-contrast boss door: deep navy-steel plate (1..2), gleaming chains & medallion (5..7),
-    # sharp dark keyhole core (1) so the boss seal reads unmistakably in Room $A6!
-    dbk_crop = md01.crop((416 + 16, 160 + 8, 416 + 24, 160 + 24)).convert("RGB")
-    dbk_tiles: list[list[list[int]]] = []
-    for ty in range(2):
-        g = [[1] * 8 for _ in range(8)]
-        for y in range(8):
-            for x in range(8):
-                r, gr, b = dbk_crop.getpixel((x, ty * 8 + y))
-                lum = 0.299 * r + 0.587 * gr + 0.114 * b
-                is_gold = (r > b + 35) and (gr > b + 20) and (lum > 70)
-                if is_gold:
-                    g[y][x] = 7 if lum > 155 else (6 if lum > 110 else 5)
-                elif lum < 45:
-                    g[y][x] = 1
-                elif lum < 110:
-                    g[y][x] = 2
-                elif lum < 175:
-                    g[y][x] = 3
-                else:
-                    g[y][x] = 4
-        dbk_tiles.append(g)
-    s0(0x01, dbk_tiles[0])  # $001 chained medallion boss seal top
-    s0(0x11, dbk_tiles[1])  # $011 chained medallion boss seal bottom
+    # Self-contained symmetric 16x16 left-half (8x16 mirrored via $4801/$4811 in
+    # SpireArt_Bigkey_N): deep sapphire-navy steel panel (1..3), diagonal chains
+    # from all 4 corners (1 outline + 5..6 chain link), centered octagonal boss
+    # crest (4..7) and crisp centered keyhole slot along x=7|8. Zero color-0 holes.
+    dbk_top = [
+        [1, 1, 2, 2, 1, 1, 1, 1],
+        [6, 1, 2, 2, 2, 2, 2, 2],
+        [5, 6, 1, 2, 1, 1, 1, 1],
+        [2, 1, 6, 5, 1, 7, 7, 6],
+        [2, 2, 1, 5, 6, 5, 5, 4],
+        [3, 3, 2, 1, 5, 4, 1, 1],
+        [2, 2, 2, 1, 4, 4, 1, 1],
+        [2, 2, 2, 1, 4, 3, 2, 1],
+    ]
+    dbk_bot = [
+        [3, 3, 2, 1, 4, 4, 2, 1],
+        [2, 2, 2, 1, 5, 4, 2, 1],
+        [2, 2, 1, 5, 4, 5, 5, 4],
+        [2, 1, 6, 5, 1, 3, 4, 3],
+        [5, 6, 1, 2, 1, 1, 1, 1],
+        [6, 1, 2, 2, 2, 2, 2, 2],
+        [2, 2, 3, 3, 3, 3, 3, 3],
+        [1, 1, 1, 1, 1, 1, 1, 1],
+    ]
+    s0(0x01, dbk_top)  # $001 chained medallion boss seal top
+    s0(0x11, dbk_bot)  # $011 chained medallion boss seal bottom
 
     # -----------------------------------------------------------------------
     # 4. N/S Double-Sided Shutter ($18, Rm $96 / $A0) — minish_castle_03.png (376, 128)
@@ -859,7 +878,7 @@ def build_kit_json(
         ],
         "char_map": {},
         "in_place": [],
-        "tile_types": wall_pack["tile_types"],
+        "tile_types": dict(sorted({**wall_pack["tile_types"], **D8_PIPE_TILE_TYPES}.items())),
         "palette": None,
         "expanded_palette": {
             "copy_of": "0x04",

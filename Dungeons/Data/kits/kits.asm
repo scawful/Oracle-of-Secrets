@@ -406,47 +406,68 @@ WallSel_RemapBg:
 .next_row_3
   PHX : JSL Oracle_WallSel_GetSyncStyle : PLX
   CMP.b #$86 : BNE .oosg_next_0
-  CPX.w #$0001 : BNE .oosg_next_0
+  CPX.w #$000A : BNE .oosg_next_0
+  LDA.l GfxSheet_WindowLow+$64  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$64 : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$64 : STA.b $CA
+  RTL
+.oosg_next_0
+  CMP.b #$86 : BNE .oosg_next_1
+  CPX.w #$0001 : BNE .oosg_next_1
   LDA.l GfxSheet_WindowLow+$6D  : STA.b $C8
   LDA.l GfxSheet_WindowHigh+$6D : STA.b $C9
   LDA.l GfxSheet_WindowBank+$6D : STA.b $CA
   RTL
-.oosg_next_0
-  CMP.b #$88 : BNE .oosg_next_1
-  CPX.w #$000A : BNE .oosg_next_1
+.oosg_next_1
+  CMP.b #$86 : BNE .oosg_next_2
+  CPX.w #$00E8 : BNE .oosg_next_2
+  LDA.l GfxSheet_WindowLow+$65  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$65 : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$65 : STA.b $CA
+  RTL
+.oosg_next_2
+  CMP.b #$86 : BNE .oosg_next_3
+  CPX.w #$0015 : BNE .oosg_next_3
+  LDA.l GfxSheet_WindowLow+$65  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh+$65 : STA.b $C9
+  LDA.l GfxSheet_WindowBank+$65 : STA.b $CA
+  RTL
+.oosg_next_3
+  CMP.b #$88 : BNE .oosg_next_4
+  CPX.w #$000A : BNE .oosg_next_4
   LDA.l GfxSheet_WindowLow+$6F  : STA.b $C8
   LDA.l GfxSheet_WindowHigh+$6F : STA.b $C9
   LDA.l GfxSheet_WindowBank+$6F : STA.b $CA
   RTL
-.oosg_next_1
-  CMP.b #$88 : BNE .oosg_next_2
-  CPX.w #$0001 : BNE .oosg_next_2
+.oosg_next_4
+  CMP.b #$88 : BNE .oosg_next_5
+  CPX.w #$0001 : BNE .oosg_next_5
   LDA.l GfxSheet_WindowLow+$70  : STA.b $C8
   LDA.l GfxSheet_WindowHigh+$70 : STA.b $C9
   LDA.l GfxSheet_WindowBank+$70 : STA.b $CA
   RTL
-.oosg_next_2
-  CMP.b #$88 : BNE .oosg_next_3
-  CPX.w #$00E8 : BNE .oosg_next_3
+.oosg_next_5
+  CMP.b #$88 : BNE .oosg_next_6
+  CPX.w #$00E8 : BNE .oosg_next_6
   LDA.l GfxSheet_WindowLow+$71  : STA.b $C8
   LDA.l GfxSheet_WindowHigh+$71 : STA.b $C9
   LDA.l GfxSheet_WindowBank+$71 : STA.b $CA
   RTL
-.oosg_next_3
-  CMP.b #$88 : BNE .oosg_next_4
-  CPX.w #$0015 : BNE .oosg_next_4
+.oosg_next_6
+  CMP.b #$88 : BNE .oosg_next_7
+  CPX.w #$0015 : BNE .oosg_next_7
   LDA.l GfxSheet_WindowLow+$71  : STA.b $C8
   LDA.l GfxSheet_WindowHigh+$71 : STA.b $C9
   LDA.l GfxSheet_WindowBank+$71 : STA.b $CA
   RTL
-.oosg_next_4
-  CMP.b #$88 : BNE .oosg_next_5
-  CPX.w #$0022 : BNE .oosg_next_5
+.oosg_next_7
+  CMP.b #$88 : BNE .oosg_next_8
+  CPX.w #$0022 : BNE .oosg_next_8
   LDA.l GfxSheet_WindowLow+$72  : STA.b $C8
   LDA.l GfxSheet_WindowHigh+$72 : STA.b $C9
   LDA.l GfxSheet_WindowBank+$72 : STA.b $CA
   RTL
-.oosg_next_5
+.oosg_next_8
 .done
   RTL
 assert read2($1BEC59) == $04EC, "kit d6_goron_faceted expanded palette source $0E offset moved"
@@ -674,7 +695,10 @@ WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
   db $1C, $13 : dl WallSel_KitRemap_hos_timber_a_slot2
   db $1C, $07 : dl WallSel_KitRemap_hos_timber_a_slot3
 WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/entry
+  db $86, $0A, $E3, $03
   db $86, $01, $EC, $03
+  db $86, $E8, $E4, $03
+  db $86, $15, $E4, $03
   db $88, $0A, $EE, $03
   db $88, $01, $EF, $03
   db $88, $E8, $F0, $03

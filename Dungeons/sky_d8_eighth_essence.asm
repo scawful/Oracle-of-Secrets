@@ -90,6 +90,12 @@ SkyD8_EssenceSpawn:
     LDA.l SkyD8_SocketLowTop, X  : STA.l $7F1DC0, X
     LDA.l SkyD8_SocketLowBot, X  : STA.l $7F1FC0, X
     DEX : DEX : BPL .copy_crystal_gfx
+  ; Pack sculpted 64x32 Sanctuary Cloud ($C0..$C7 top / $D0..$D7 bottom) into unused Sheet $55 rows
+  LDX.w #$00FE
+  .copy_sanct_cloud_gfx
+    LDA.l SkyD8_SanctCloudTop, X : STA.l $7F1800, X
+    LDA.l SkyD8_SanctCloudBot, X : STA.l $7F1A00, X
+    DEX : DEX : BPL .copy_sanct_cloud_gfx
   SEP #$30
 
   ; Palettes_Load_SpriteAux1 ($1BECC5): load Farore colors into OBJ5 target ($7EC4A2).
@@ -124,7 +130,7 @@ SkyD8_EssenceSpawn:
     LDA.l SkyD8_EssPal6, X
     STA.l $7EC4C0, X
     STA.l $7EC6C0, X
-    LDA.l D8Boss_SolarPal, X
+    LDA.l SkyD8_SanctCloudPal, X
     STA.l $7EC460, X
     STA.l $7EC660, X
     DEX : DEX : BPL .copy_pal_46
@@ -319,7 +325,7 @@ SkyD8_EssenceDraw:
     REP #$30
     LDX.w #$001E
     .p3_pal
-      LDA.l D8Boss_SolarPal, X
+      LDA.l SkyD8_SanctCloudPal, X
       STA.l $7EC460, X
       STA.l $7EC660, X
       DEX #2
@@ -550,9 +556,9 @@ SkyD8_CloudDX:
 SkyD8_CloudDY:
   db   8,   8,   8,   8,  24,  24,  24,  24
 SkyD8_CloudChr:
-  db $8C, $8E, $8E, $8C, $A0, $A2, $A2, $A0
+  db $C0, $C2, $C2, $C0, $C4, $C6, $C6, $C4
 SkyD8_CloudProps:
-  db $37, $37, $77, $77, $37, $37, $77, $77
+  db $27, $27, $67, $67, $27, $27, $67, $67
 
 ; Entry from SkyD8_BossExit ($00F959) for Sky Room $0096 (M=8, X=8).
 ; Seeds the native Module08 exit cache ($7EC140-$7EC171) for Lyra Sea OW $A4
@@ -723,40 +729,50 @@ SkyD8_DrawLyraLoomiDrop:
   PLA                                   ; discard timer
   LDY.w #$01FC
 
-  ; 1. Farore Upper ($E8, SP-5 $3B) at (X_base, LinkY - 12 - FaroreUp)
+  ; Emit back-to-front (DEY #4 -> lower OAM slot draws IN FRONT):
+  ; 1. Cumulus Cloud Left Puff ($C2, SP-4 $39) under Farore
   REP #$20
-  LDA.b $0E : STA.b $04
-  LDA.b $02 : SEC : SBC.w #$000C : SEC : SBC.b $0A : STA.b $06
+  LDA.b $0E : INC : STA.b $04
+  LDA.b $02 : SEC : SBC.w #$0002 : SEC : SBC.b $0C : STA.b $06
   SEP #$20
-  LDA.b #$E8 : STA.b $08
-  LDA.b #$3B : STA.b $09
+  LDA.b #$C2 : STA.b $08
+  LDA.b #$39 : STA.b $09
   JSR .emit16
 
-  ; 2. Farore Lower ($EA, SP-5 $3B) at (X_base, LinkY - FaroreUp)
+  ; 2. Cumulus Cloud Right Puff ($C2, SP-4 H-flip $79) under Loomi
+  REP #$20
+  LDA.b $0E : CLC : ADC.w #13 : STA.b $04
+  LDA.b $02 : SEC : SBC.w #$0002 : SEC : SBC.b $0C : STA.b $06
+  SEP #$20
+  LDA.b #$C2 : STA.b $08
+  LDA.b #$79 : STA.b $09
+  JSR .emit16
+
+  ; 3. Farore Lower ($EA, SP-5 $3B) at (X_base, LinkY - 1 - FaroreUp)
   REP #$20
   LDA.b $0E : STA.b $04
-  LDA.b $02 : SEC : SBC.b $0A : STA.b $06
+  LDA.b $02 : DEC : SEC : SBC.b $0A : STA.b $06
   SEP #$20
   LDA.b #$EA : STA.b $08
   LDA.b #$3B : STA.b $09
   JSR .emit16
 
-  ; 3. Cloud-Rider Loomi ($C0, SP-6 $3D) at (X_base + 14, LinkY - 14 - LoomiUp)
+  ; 4. Farore Upper ($E8, SP-5 $3B) at (X_base, LinkY - 13 - FaroreUp)
   REP #$20
-  LDA.b $0E : CLC : ADC.w #14 : STA.b $04
-  LDA.b $02 : SEC : SBC.w #14 : SEC : SBC.b $0C : STA.b $06
+  LDA.b $0E : STA.b $04
+  LDA.b $02 : SEC : SBC.w #13 : SEC : SBC.b $0A : STA.b $06
+  SEP #$20
+  LDA.b #$E8 : STA.b $08
+  LDA.b #$3B : STA.b $09
+  JSR .emit16
+
+  ; 5. Cloud-Rider Loomi ($C0, SP-6 $3D) LAST (frontmost slot, unobstructed face)
+  REP #$20
+  LDA.b $0E : CLC : ADC.w #15 : STA.b $04
+  LDA.b $02 : SEC : SBC.w #16 : SEC : SBC.b $0C : STA.b $06
   SEP #$20
   LDA.b #$C0 : STA.b $08
   LDA.b #$3D : STA.b $09
-  JSR .emit16
-
-  ; 4. Fluffy Cumulus Cloud ($C2, SP-4 $39) at (X_base + 11, LinkY - 2 - LoomiUp)
-  REP #$20
-  LDA.b $0E : CLC : ADC.w #11 : STA.b $04
-  LDA.b $02 : SEC : SBC.w #$0002 : SEC : SBC.b $0C : STA.b $06
-  SEP #$20
-  LDA.b #$C2 : STA.b $08
-  LDA.b #$39 : STA.b $09
   JSR .emit16
   PLY
   RTL
@@ -801,6 +817,45 @@ SkyD8_LoomiSp5Pal:
   incbin "Data/graphics/sprites/gF7_loomi_sp5_green.pal"
 SkyD8_LoomiCloudPal:
   incbin "Data/graphics/sprites/gF7_loomi_sp2_cloud.pal"
+
+SkyD8_SanctCloudTop:
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $01, $0B, $07
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $03
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $01, $03, $FC, $FC, $C0
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $C0, $FF
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $FF, $FF, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $FF, $00, $FF
+  db $3F, $1F, $20, $1F, $30, $0F, $10, $0F, $14, $0B, $17, $08, $13, $00, $11, $01
+  db $1F, $00, $1F, $00, $1F, $00, $0F, $00, $0F, $08, $0F, $08, $0F, $00, $0E, $00
+  db $FF, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $FF, $00, $FF, $00, $FF, $00
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
+  db $FF, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $FF, $00, $FF, $00, $CF, $00
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
+  db $FC, $FC, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $FF, $00, $FF, $00, $FF, $00
+  db $FC, $03, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
+
+SkyD8_SanctCloudBot:
+  db $00, $00, $00, $00, $02, $01, $0B, $07, $1C, $0C, $20, $10, $2F, $1F, $3F, $1F
+  db $00, $00, $00, $00, $00, $00, $03, $03, $0C, $0F, $10, $1F, $1F, $10, $1F, $00
+  db $1C, $0C, $30, $10, $23, $E3, $CF, $CF, $1F, $1F, $3F, $3F, $FF, $FF, $FF, $FF
+  db $0C, $0F, $10, $1F, $23, $3C, $CF, $F0, $1F, $E0, $3F, $C0, $FF, $00, $FF, $00
+  db $00, $00, $03, $03, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+  db $00, $FF, $03, $FC, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
+  db $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+  db $00, $FF, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
+  db $0E, $06, $0F, $03, $03, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $10, $10, $21, $21, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $EF, $00, $DE, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $84, $84, $38, $38, $FE, $CE, $CF, $01, $01, $00, $00, $00, $00, $00, $00, $00
+  db $7B, $00, $C7, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $21, $21, $42, $42, $85, $85, $FF, $FE, $FE, $00, $00, $00, $00, $00, $00, $00
+  db $DE, $00, $BD, $00, $7A, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+
+SkyD8_SanctCloudPal:
+  dw $0000, $2CA5, $4948, $620C, $72B0, $7B35, $7F99, $7FDD, $7FFF, $6BDF, $4F5E, $36BB, $2A17, $7B51, $7FD8, $7FFF
 
 SkyD8_EssenceEnd:
 print "Bank6A SkyD8 8th Essence End:    ", pc, " (used ", dec(SkyD8_EssenceEnd-SkyD8_EssenceStart), " B / 4096 B)"

@@ -14,7 +14,7 @@
 ; profile 11 d8_aether_sandstone: 12 classes, source ROM 7338991e, base 7338991e, kit d8_aether_sandstone
 ; profile 12 castle_beam: 8 classes, source ROM d1a9ff2c, base 3ba772b6
 ; profile 13 hos_timber_a: 36 classes, source ROM ce99348d, base ce99348d, kit hos_timber_a
-; profile 14 d8_spire_marble: 12 classes, source ROM 9a46f300, base 9a46f300, kit d8_spire_marble
+; profile 14 d8_spire_marble: 12 classes, source ROM bd071cef, base bd071cef, kit d8_spire_marble
 ; profile 15 glacia_cave_b2_red: 37 classes, source ROM 63809fc2, base 5d6b461b, kit glacia_cave_b2_red
 ; group d1 -> d1_grotto_floor: 009 00A 00B 019 01A 01B 02A 02B 031 03A 03B 04A 04B 05A 05B 06A
 ; group d1_shrine23_extra -> d1_grotto_floor: 007 017 032 033 043 053 063
@@ -799,7 +799,7 @@ WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   dl WallSel_ProfileBlockset
   dl WallSel_ProfilePalette
   dl WallSel_KitHighPalette
-  db 14, 6, 6
+  db 14, 9, 6
   dl WallSel_ProfileSyncStyle
   pushns
   namespace off
@@ -1272,23 +1272,20 @@ WallSel_SyncStyleTileAttr:
 .sync_tt_next_0
   CMP.b #$88 : BEQ + : BRL .sync_tt_next_1 : +
   LDA.b #$00
-  STA.l $7EFE00+$043
-  STA.l $7EFE00+$04A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05F
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
-  STA.l $7EFE00+$068
-  STA.l $7EFE00+$069
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06C
+  STA.l $7EFE00+$198
+  STA.l $7EFE00+$19C
+  STA.l $7EFE00+$1A5
+  STA.l $7EFE00+$1A6
+  STA.l $7EFE00+$1A7
   LDA.b #$01
   STA.l $7EFE00+$040
   STA.l $7EFE00+$041
+  STA.l $7EFE00+$043
   STA.l $7EFE00+$044
   STA.l $7EFE00+$045
   STA.l $7EFE00+$047
   STA.l $7EFE00+$048
+  STA.l $7EFE00+$04A
   STA.l $7EFE00+$04B
   STA.l $7EFE00+$04C
   STA.l $7EFE00+$04E
@@ -1301,14 +1298,35 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$055
   STA.l $7EFE00+$056
   STA.l $7EFE00+$059
+  STA.l $7EFE00+$05B
   STA.l $7EFE00+$05C
   STA.l $7EFE00+$05D
+  STA.l $7EFE00+$05F
   STA.l $7EFE00+$060
   STA.l $7EFE00+$061
+  STA.l $7EFE00+$066
+  STA.l $7EFE00+$067
+  STA.l $7EFE00+$068
+  STA.l $7EFE00+$069
+  STA.l $7EFE00+$06A
+  STA.l $7EFE00+$06C
   STA.l $7EFE00+$06D
   STA.l $7EFE00+$06E
   STA.l $7EFE00+$070
   STA.l $7EFE00+$071
+  LDA.b #$02
+  STA.l $7EFE00+$187
+  STA.l $7EFE00+$189
+  STA.l $7EFE00+$18A
+  STA.l $7EFE00+$18B
+  STA.l $7EFE00+$18C
+  STA.l $7EFE00+$18D
+  STA.l $7EFE00+$195
+  STA.l $7EFE00+$197
+  STA.l $7EFE00+$199
+  STA.l $7EFE00+$1A0
+  STA.l $7EFE00+$1A1
+  STA.l $7EFE00+$1A4
   LDA.b #$04
   STA.l $7EFE00+$042
   STA.l $7EFE00+$046
@@ -1324,6 +1342,44 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$065
   STA.l $7EFE00+$06B
   STA.l $7EFE00+$06F
+  LDA.b #$B0
+  STA.l $7EFE00+$186
+  STA.l $7EFE00+$190
+  STA.l $7EFE00+$196
+  STA.l $7EFE00+$1A3
+  LDA.b #$B1
+  STA.l $7EFE00+$180
+  STA.l $7EFE00+$185
+  STA.l $7EFE00+$19A
+  STA.l $7EFE00+$1A2
+  LDA.b #$B2
+  STA.l $7EFE00+$181
+  STA.l $7EFE00+$191
+  LDA.b #$B3
+  STA.l $7EFE00+$182
+  STA.l $7EFE00+$192
+  LDA.b #$B4
+  STA.l $7EFE00+$183
+  STA.l $7EFE00+$193
+  LDA.b #$B5
+  STA.l $7EFE00+$184
+  STA.l $7EFE00+$194
+  LDA.b #$B7
+  STA.l $7EFE00+$18E
+  LDA.b #$B8
+  STA.l $7EFE00+$18F
+  LDA.b #$B9
+  STA.l $7EFE00+$19E
+  LDA.b #$BA
+  STA.l $7EFE00+$19F
+  LDA.b #$BC
+  STA.l $7EFE00+$1A9
+  LDA.b #$BD
+  STA.l $7EFE00+$19D
+  STA.l $7EFE00+$1A8
+  LDA.b #$BE
+  STA.l $7EFE00+$188
+  STA.l $7EFE00+$19B
   RTS
 .sync_tt_next_1
   RTS

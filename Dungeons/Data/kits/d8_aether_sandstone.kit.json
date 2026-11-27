@@ -27,12 +27,36 @@
  "sheets": [],
  "oosg_remaps": [
   {
+   "slot": 0,
+   "remap_from": "0x0A",
+   "oosg_sheet": "0xE3",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/wind_tribe_slot0_stairs_E3.txt",
+   "decoded_sha256": "54decc38e398b04150104fd1563e49398c862390cd3030b3077d2f514b5a7c2f"
+  },
+  {
    "slot": 1,
    "remap_from": "0x01",
    "oosg_sheet": "0xEC",
    "world": 3,
    "source": "Data/graphics/sky_tower/sky_slot1_sandstone_EC.txt",
    "decoded_sha256": "9ee544c33406d92728dc3522b5a7849b21efce74ee0f0dc39fbc3c083b39a705"
+  },
+  {
+   "slot": 2,
+   "remap_from": "0xE8",
+   "oosg_sheet": "0xE4",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/wind_tribe_slot2_stairs_E4.txt",
+   "decoded_sha256": "8ef47839cf6494f399ae89d3d144922e7b5501fa0bedbb83d76e7a5c2305e0c1"
+  },
+  {
+   "slot": 2,
+   "remap_from": "0x15",
+   "oosg_sheet": "0xE4",
+   "world": 3,
+   "source": "Data/graphics/sky_tower/wind_tribe_slot2_stairs_E4.txt",
+   "decoded_sha256": "8ef47839cf6494f399ae89d3d144922e7b5501fa0bedbb83d76e7a5c2305e0c1"
   }
  ],
  "char_map": {},
