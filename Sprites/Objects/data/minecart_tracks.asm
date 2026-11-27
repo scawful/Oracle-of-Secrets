@@ -47,7 +47,7 @@
   ;
   ;   Track  Room  Stop tile       Tile(X,Y)  Stop type
   ;   ─────  ────  ──────────────  ─────────  ─────────
-  ;     0    0x98  (50,48)         (50, 48)   BA STOP_W   ✓ verified ($98<->$97)
+  ;     0    0x98  (44,48)         (44, 48)   BA STOP_W   ✓ verified ($98<->$97 Scawful-097)
   ;     1    retired             —          —          merged into Track 0
   ;     2    retired             —          —          merged into Track 3
   ;     3    0x88  (44,26)         (44, 26)   BA STOP_W   ✓ verified ($88/$87/$77/$97N)
@@ -71,7 +71,7 @@
   assert .TrackStartingRoomsEnd-.TrackStartingRooms == $20*2, "Minecart Rooms table must contain 32 words"
 
   .TrackStartingX
-  dw $1190, $0000, $0000, $1160  ; Tracks 0-3  (T1/T2 retired -> $0000)
+  dw $1160, $0000, $0000, $1160  ; Tracks 0-3  (T0: 0x98 t44, T1/T2 retired -> $0000)
   dw $0E80, $1070, $1070, $1070  ; Tracks 4-7  (0x77 t16, 0xA8 t14, 0xB8 t14 x2)
   dw $1260, $1090, $1270, $15A0  ; Tracks 8-11 (0xB9 t12, 0x78 t18, 0x89 t14, 0xDA t52)
   dw $1260, $11C0, $1270, $0000  ; Tracks 12-15(0xD9 t12, D8 SE t56, 0x79 t14, T15 retired)
