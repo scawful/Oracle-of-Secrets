@@ -502,18 +502,18 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x02E4], 0x01)
             self.assertEqual(fx.ram[0x0FFC], 0x01)
 
-            # 5. Walk-in safety: if Link never crosses Y=$01D4, Farore's arrival
-            # at the Maku Tree still releases him.
+            # 5. Arrival hand-off: Link gets control on the first SW $80 frame,
+            # even at the south edge and before Farore reaches the tree.
             fx.ram[0x0D80 + slot] = 6
             fx.put(0x7EF303, 0x01)
             fx.ram[0x02E4] = 0x01
             fx.ram[0x0FFC] = 0x01
             fx.ram[0x49] = 0x08
-            fx.write_w(0x20, 0x01F0)  # stuck south of the release line
-            fx.ram[0x0D00 + slot] = 0x50
-            fx.ram[0x0D20 + slot] = 0x01
+            fx.write_w(0x20, 0x01F0)  # south edge of SW $80
+            fx.ram[0x0D00 + slot] = 0xE0
+            fx.ram[0x0D20 + slot] = 0x01  # Farore still walking (Y=$01E0)
             fx.call_jsl(far_main, x=slot, db=0x31)
-            self.assertEqual(fx.ram[0x0D80 + slot], 7)
+            self.assertEqual(fx.ram[0x0D80 + slot], 6, "Farore keeps walking to the tree")
             self.assertEqual(fx.get(0x7EF303), 0x00)
             self.assertEqual(fx.ram[0x49], 0x00)
             self.assertEqual(fx.ram[0x02E4], 0x00)
@@ -686,6 +686,8 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.get(0x7EF3C6) & 0x04, 0x04)
             self.assertEqual(fx.ram[0x10], 0x15)
             self.assertEqual(fx.ram[0xA0], 0x20)
+            self.assertEqual(fx.get(0x7EF303), 0x00, "InCutScene must be clear for module $15 telepathy text")
+            self.assertEqual(fx.ram[0x0FFC], 0x00)
             self.assertEqual(fx.ram[0x02B8], 0x00)
         finally:
             fx.close()

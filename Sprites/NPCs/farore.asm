@@ -414,19 +414,13 @@ Farore_FollowNorthToGlade_Long:
 Farore_SW80_FollowPlayer_Long:
 {
   ; SW $80 Peaceful Beat Entry:
-  ; Release Link once inside the south glade mouth (Y <= $01D4) so he can walk
-  ; freely under canopy sunbeams while Farore walks ahead to (108, 336).
+  ; Hand Link control as soon as he arrives (natively, $49 auto-move does not
+  ; walk Link on SW $80), so he can walk freely under the canopy sunbeams while
+  ; Farore walks ahead to (108, 336).
   LDA.b #$01 : STA.b $B6
   LDA.l InCutScene : BEQ .link_free
-    REP #$20
-    LDA.b $20 : CMP.w #$01D4 : BCS .step_into_glade
-      SEP #$20
-      STZ.b $49
-      LDA.b #$00 : STA.l InCutScene : STA.w $02E4 : STA.w $0FFC
-      BRA .link_free
-    .step_into_glade
-      SEP #$20
-      LDA.b #$08 : STA.b $49
+    STZ.b $49
+    LDA.b #$00 : STA.l InCutScene : STA.w $02E4 : STA.w $0FFC
   .link_free
 
   %PlayAnimation(3, 4, 8)

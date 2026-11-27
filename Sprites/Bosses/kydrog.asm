@@ -401,6 +401,10 @@ Sprite_Kydrog_Main:
     if !ENABLE_GLADE_AMBUSH == 1
       ; Abyss landing camera pan retired so Link lands cleanly on OW $40.
       LDA.b #$00 : STA.l AbyssLanding
+      ; Action 6 locked InCutScene; module $15 shows Impa's telepathy text,
+      ; which the $0083F8 input clamp would make impossible to close.
+      STA.l $7EF303
+      STZ.w $0FFC
     endif
 
     ; Put us in the Dark World.
