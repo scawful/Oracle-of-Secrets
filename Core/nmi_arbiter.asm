@@ -723,11 +723,11 @@ else
 endif
 
 .call_sky_loomi
-if defined("SKY_LOOMI_NMI_UPLOAD") && !SKY_LOOMI_NMI_UPLOAD == 1
-  JSL SkyLoomi_ArbiterStage
-  JMP .after_stage
-else
-  BRA .call_none
+if defined("SKY_LOOMI_NMI_UPLOAD")
+  if !SKY_LOOMI_NMI_UPLOAD == 1
+    JSL SkyLoomi_ArbiterStage
+    JMP .after_stage
+  endif
 endif
 
 .call_none
