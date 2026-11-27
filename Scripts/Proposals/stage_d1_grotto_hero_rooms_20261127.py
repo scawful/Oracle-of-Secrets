@@ -12,8 +12,18 @@ Edits (editable OOSR v1 base ROM, z3ed dry-run -> write -> readback):
     quadrant, tag2 4 shutter) and spriteset 26 (slot 0 sheet `$1F`, shared by
     Keese/Stalfos/Puffstool) are unchanged.
 
+  * Room 0x01A (upper stair room): ceiling `0x0C0` at (2,58) size 2 (4x12, rows
+    58..69) -> size 0 (4x4, rows 58..61). This fixes the `ceiling_oob_wrap`
+    and draw-trace errors. The rows it no longer draws (62..63) are already
+    covered, so the z3ed render is pixel-identical.
+
 The script refuses the live project ROM and anything under a `Roms/` folder,
-and fails if any byte outside the two rooms' streams changes.
+and fails if any byte outside the three rooms' streams changes.
+
+--manifest is only used by z3ed's sprite writer; all writes stay in place.
+Provenance: a copy of the git-ignored main-checkout `Roms/hack_manifest.json`
+(sha256 78216ca3...dcac686, Nov 24). Its allocation regions are stale for the
+current project ROM, so never use it for writes that grow a stream.
 
 Usage:
   python3 Scripts/Proposals/stage_d1_grotto_hero_rooms_20261127.py \
@@ -36,9 +46,11 @@ LIVE_PROJECT_ROM = Path(
 DEFAULT_Z3ED = Path("/Users/scawful/.local/yaze/dev/current/z3ed")
 
 ROOM_1B = 0x1B
-BLOCK_EDITS = [  # (stream_index, x, y, size_before, size_after)
-    (38, 9, 29, 1, 0),
-    (37, 9, 31, 1, 0),
+# (room, stream_index, object_id, x, y, size_before, size_after)
+OBJECT_EDITS = [
+    (0x1B, 38, 0x05E, 9, 29, 1, 0),
+    (0x1B, 37, 0x05E, 9, 31, 1, 0),
+    (0x1A, 17, 0x0C0, 2, 58, 2, 0),
 ]
 ROOM_3B = 0x3B
 SPRITES_3B_BEFORE = [
@@ -101,23 +113,37 @@ def guarded_write(cmd: list[str], rom: Path) -> None:
         raise RuntimeError(f"write did not change ROM: {' '.join(cmd)}")
 
 
+def object_preimage_ok(z3ed: str, rom: Path, after: bool = False) -> bool:
+    cache: dict[int, list[dict]] = {}
+    for room, idx, oid, x, y, size_before, size_after in OBJECT_EDITS:
+        objs = cache.setdefault(room, objects(z3ed, rom, room))
+        got = obj_key(objs[idx])
+        want = size_after if after else size_before
+        if (got["id"], got["x"], got["y"], got["size"]) != (oid, x, y, want):
+            return False
+    return True
+
+
 def stage(z3ed: str, rom: Path, manifest: Path) -> dict:
     original = rom.read_bytes()
 
-    objs = objects(z3ed, rom, ROOM_1B)
-    edits = []
-    for idx, x, y, size_before, size_after in BLOCK_EDITS:
-        before = obj_key(objs[idx])
-        if (before["id"], before["x"], before["y"], before["size"]) != (0x05E, x, y, size_before):
-            raise RuntimeError(f"0x1B object[{idx}] preimage mismatch: {before}")
-        edits.append({"op": "replace", "index": idx, "before": before,
-                      "object": {**before, "size": size_after}})
-    plan = {"version": 1, "room": ROOM_1B, "rom_sha256": sha(rom), "edits": edits}
-    with tempfile.NamedTemporaryFile("w", suffix=".plan.json", delete=False) as handle:
-        json.dump(plan, handle)
-        plan_path = handle.name
-    guarded_write([z3ed, "dungeon-apply-object-plan", f"--rom={rom}", f"--room=0x{ROOM_1B:02X}",
-                   f"--object-plan={plan_path}", f"--manifest={manifest}", "--format=json"], rom)
+    for room in sorted({e[0] for e in OBJECT_EDITS}, reverse=True):
+        objs = objects(z3ed, rom, room)
+        edits = []
+        for r, idx, oid, x, y, size_before, size_after in OBJECT_EDITS:
+            if r != room:
+                continue
+            before = obj_key(objs[idx])
+            if (before["id"], before["x"], before["y"], before["size"]) != (oid, x, y, size_before):
+                raise RuntimeError(f"0x{room:02X} object[{idx}] preimage mismatch: {before}")
+            edits.append({"op": "replace", "index": idx, "before": before,
+                          "object": {**before, "size": size_after}})
+        plan = {"version": 1, "room": room, "rom_sha256": sha(rom), "edits": edits}
+        with tempfile.NamedTemporaryFile("w", suffix=".plan.json", delete=False) as handle:
+            json.dump(plan, handle)
+            plan_path = handle.name
+        guarded_write([z3ed, "dungeon-apply-object-plan", f"--rom={rom}", f"--room=0x{room:02X}",
+                       f"--object-plan={plan_path}", f"--manifest={manifest}", "--format=json"], rom)
 
     if sprites(z3ed, rom, ROOM_3B) != SPRITES_3B_BEFORE:
         raise RuntimeError("0x3B sprite preimage mismatch")
@@ -130,11 +156,8 @@ def stage(z3ed: str, rom: Path, manifest: Path) -> dict:
                        "--format=json"], rom)
 
     # Cold readback.
-    after_objs = objects(z3ed, rom, ROOM_1B)
-    for idx, x, y, _, size_after in BLOCK_EDITS:
-        got = obj_key(after_objs[idx])
-        if (got["id"], got["x"], got["y"], got["size"]) != (0x05E, x, y, size_after):
-            raise RuntimeError(f"0x1B readback mismatch at {idx}: {got}")
+    if not object_preimage_ok(z3ed, rom, after=True):
+        raise RuntimeError("object readback mismatch")
     if sprites(z3ed, rom, ROOM_3B) != SPRITES_3B_AFTER:
         raise RuntimeError("0x3B sprite readback mismatch")
 
@@ -142,7 +165,7 @@ def stage(z3ed: str, rom: Path, manifest: Path) -> dict:
     changed = [i for i in range(len(final)) if final[i] != original[i]]
     if not changed or len(changed) > MAX_CHANGED_BYTES:
         raise RuntimeError(f"unexpected changed byte count {len(changed)} (stream relocation?)")
-    return {"changed_bytes": len(changed), "first": hex(changed[0]), "last": hex(changed[-1]),
+    return {"changed_bytes": len(changed), "changed_pcs": [hex(i) for i in changed],
             "rom_sha256": sha(rom)}
 
 
@@ -158,12 +181,10 @@ def main() -> int:
         print(f"refusing to edit {rom}: use a private scratch copy", file=sys.stderr)
         return 2
     if not args.apply:
-        objs = objects(args.z3ed, rom, ROOM_1B)
-        ok_1b = all((obj_key(objs[i])["x"], obj_key(objs[i])["y"], obj_key(objs[i])["size"]) == (x, y, sb)
-                    for i, x, y, sb, _ in BLOCK_EDITS)
+        ok_obj = object_preimage_ok(args.z3ed, rom)
         ok_3b = sprites(args.z3ed, rom, ROOM_3B) == SPRITES_3B_BEFORE
-        print(json.dumps({"mode": "check", "room_0x1B_preimage": ok_1b, "room_0x3B_preimage": ok_3b}))
-        return 0 if ok_1b and ok_3b else 1
+        print(json.dumps({"mode": "check", "object_preimage": ok_obj, "room_0x3B_preimage": ok_3b}))
+        return 0 if ok_obj and ok_3b else 1
     print(json.dumps({"mode": "apply", **stage(args.z3ed, rom, args.manifest)}))
     return 0
 
