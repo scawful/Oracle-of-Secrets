@@ -8,9 +8,16 @@ org $1AFBBF : db $0B ; Heart Index
 org $1AFBC7 : db $0B ; Heart Index
 org $1AFBD7 : db $00
 
-; Remove beginning rain inside rooms (UnderworldAdjustRainSFX).
-; Also with !ENABLE_PART0_STORM: interiors stay silent (scawful, 2026-09-25).
-org $02838C : LDA.l GameState : CMP.b #$00
+; Boat rooms ($00AB/$00E9) keep muffled indoor rain SFX during Part 0 storm;
+; all other interiors stay silent (scawful, 2026-09-25 & 2026-11-27).
+pushpc
+org $6DF000 ; @manifest-org-bank=$6D
+incsrc "Overworld/weather_system.asm"
+assert pc() <= $6DF800, "Overworld/weather_system.asm exceeded Bank $6D slice ($6DF000-$6DF7FF)"
+pullpc
+org $02838C ; @hook module=Overworld name=Weather_UnderworldRainSFX kind=jml target=Weather_UnderworldRainSFX expected_m=8 expected_x=8 protected_size=6
+  JML Weather_UnderworldRainSFX : NOP #2
+assert pc() == $028392
 
 ; Phase-00 outdoor ambience still comes from LightWorldAmbiance, independently
 ; of Pool_EnableBeginningRain. Its high nibble is SFX1; preserve the base ROM's
