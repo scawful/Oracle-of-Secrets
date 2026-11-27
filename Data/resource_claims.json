@@ -94,6 +94,15 @@
       ],
       "label": "Shared Zora/KORL sea current direction latch ($0AB9) — shared read-only contract with Mask Abilities P2",
       "mode": "shared_contract"
+    },
+    {
+      "id": "w0-oosg-grotto-mushroom-fc",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xFC",
+      "owner": "ow-toadstool / mushroom-tiles",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $10 Mushroom Grotto house: World-0 slot-3 clone of sheet $3D (Data/graphics/grotto_mushroom/gFC.txt)",
+      "mode": "exclusive"
     }
   ]
 }
