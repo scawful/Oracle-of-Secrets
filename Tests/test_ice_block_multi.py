@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_expanded_rooms_and_entrances as ere  # noqa: E402
 import test_post_b1_progression_and_fixes as pb1  # noqa: E402
 from test_bosses_sfx_polish import get_lakesnes_lib  # noqa: E402
 
@@ -54,33 +55,18 @@ def _compile_or_load_rom(tmpdir: Path) -> tuple[bytes, dict[str, int]]:
     if not base_rom or not asar:
         raise unittest.SkipTest("No built ROM, Yaze base ROM, or Asar available")
 
-    out_sfc = tmpdir / "mc_ice_test.sfc"
-    out_sym = tmpdir / "mc_ice_test.sym"
-    shadow = tmpdir / "src"
-    shadow.mkdir()
-    for p in ROOT.iterdir():
-        if p.name in (".git", ".cache", "Roms"):
-            continue
-        (shadow / p.name).symlink_to(p)
-    (shadow / "Roms").mkdir()
-    shutil.copyfile(base_rom, out_sfc)
-    res = subprocess.run(
-        [
-            asar,
-            "--no-title-check",
-            "-I" + str(shadow),
-            "--symbols=wla",
-            f"--symbols-path={out_sym}",
-            str(shadow / "Oracle_main.asm"),
-            str(out_sfc),
-        ],
-        cwd=str(shadow),
-        capture_output=True,
-        text=True,
+    project_yaze = (
+        ere.DEFAULT_YAZE_PROJECT
+        if (base_rom == pb1.LIVE_YAZE_ROM and ere.DEFAULT_YAZE_PROJECT.is_file())
+        else None
     )
-    if res.returncode != 0:
-        raise AssertionError(f"Asar compile failed:\n{res.stdout}\n{res.stderr}")
-    return out_sfc.read_bytes(), pb1.parse_wla_symbols(out_sym)
+    out_sfc, _, labels, _ = ere.build_assembled_rom(
+        tmpdir / "ice_build",
+        base_rom,
+        Path(asar),
+        project_yaze=project_yaze,
+    )
+    return out_sfc.read_bytes(), labels
 
 
 class IceBlockMultiTests(unittest.TestCase):

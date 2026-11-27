@@ -96,6 +96,25 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     struct.pack_into("<H", image, _snes_to_pc(0x1BEE74), 0x21C2)
     image[_snes_to_pc(0x1BEE76)] = 0xAE
     struct.pack_into("<H", image, _snes_to_pc(0x1BEE77), 0x0AB6)
+    # Seed vanilla Bank $01 hook bytes expected by Dungeons/estate_door_frames.asm
+    for snes_addr, raw_bytes in (
+        (0x01A97F, b"\xC6\x0E\xD0\xE5"),
+        (0x01AAD2, b"\xC6\x0E\xD0\xE5"),
+        (0x01AB94, b"\xC6\x0E\xD0\xE0"),
+        (0x01AC36, b"\xC6\x0E\xD0\xE0"),
+        (0x01FB06, b"\xC6\x0E\xD0\xDF"),
+        (0x01FBBD, b"\xC6\x0E\xD0\xDF"),
+        (0x01FC7B, b"\xC6\x0E\xD0\xD8"),
+        (0x01FD39, b"\xC6\x0E\xD0\xD8"),
+        (0x0187EE, b"\xA2\x1E\x00\x9C\x60\x04"),
+        (0x01B967, b"\xC2\x30\xAE\x32\x04"),
+        (0x01A9DB, b"\xA0\x56\x26"),
+        (0x01A9E1, b"\x4C\xA2\x9D"),
+        (0x01A563, b"\xA9\x04\x00\x20\x80\x8D"),
+    ):
+        pc = _snes_to_pc(snes_addr)
+        image[pc : pc + len(raw_bytes)] = raw_bytes
+    image[_snes_to_pc(0x01A583)] = 0x60
 
     rom_path = folder / "abyss_fixture.sfc"
     rom_path.write_bytes(image)
@@ -103,6 +122,11 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     asm_path = folder / "harness.asm"
     asm_path.write_text(
         "lorom\n"
+        # Minimal RoomState_TestRoom_Long stub used by EstateDoor_SpiralStair
+        "org $2C8E00\n"
+        "RoomState_TestRoom_Long:\n"
+        "  CLC\n"
+        "  RTL\n"
         # Minimal vanilla Palettes_Load_UnderworldSet body at $1BEE79:
         # writes sentinel word $2468 across aux BG rows 2-7 ($7EC342..$7EC3FE),
         # then exits via SEP #$30 : RTL just like vanilla $1BEEA7.
@@ -704,9 +728,9 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             f.close()
 
     def test_d5_glacia_caves_81_and_estate_82_remap_and_sync(self) -> None:
-        estate_rooms = (0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB)
-        b1_blue_rooms = (0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF, 0x0DC, 0x0DD)
-        b2_red_rooms = (0x09E, 0x09F, 0x0AE, 0x0AF)
+        estate_rooms = (0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB, 0x0DC)
+        b1_blue_rooms = (0x0AE, 0x0AF, 0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF, 0x0DD)
+        b2_red_rooms = (0x09E, 0x09F)
         f = self._new_fixture()
         try:
             for room in estate_rooms:
@@ -756,14 +780,14 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             _run_call(f, "AbyssGbc_GetStyle", long_return=False, m8=True, x8=True)
             self.assertEqual(f.cpu.a & 0xFF, 0x00)
 
-            # Door transition $CC ($82 Estate) <-> $DC ($81 Blue) <-> $AF ($89 Red) reloads BG & refreshes $5D
+            # Door transition $CC ($82 Estate) <-> $DD ($81 Blue) <-> $9E ($89 Red) reloads BG & refreshes $5D
             f.put(0x00A1, 0x00)
             f.put(0x00A0, 0xCC)
             f.put(0x7F5408, 0x00)
             _run_call(f, "AbyssGbc_FullLoadEntry", long_return=True, m8=True, x8=True)
             self.assertEqual(f.get(0x7F5408), 0x82)
 
-            f.put(0x00A0, 0xDC)
+            f.put(0x00A0, 0xDD)
             f.put(0x0013, 0x0F)
             f.put(0x0AA1, 0x00)
             f.put(0x0270, 0x00)
@@ -774,7 +798,7 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             self.assertEqual(f.get(0x0013), 0x0F)
             self.assertEqual(f.get(0x7F5408), 0x81)
 
-            f.put(0x00A0, 0xAF)
+            f.put(0x00A0, 0x9E)
             f.put(0x0270, 0x00)
             f.put(0x0271, 0x00)
             _run_call(f, "AbyssGbc_SyncStyle", long_return=True, m8=True, x8=True)

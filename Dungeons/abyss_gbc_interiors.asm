@@ -63,7 +63,16 @@ AbyssGbc_RemapBg:
   ; Light-World D5 Glacia Caves ($81) and Glacia Estate House ($82):
   ;   $81: MC pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27) + Anim $5D ice floor.
   ;   $82: MC frozen-timber doors, bombable planks & house pilasters (Slot 0/2/5); $5D stays vanilla.
-  LDA.l $7E00A1 : BEQ + : RTL : +
+  LDA.l $7E00A1 : BEQ .lw_low_bank
+    REP #$20
+    LDA.l $7E00A0 : CMP.w #$012F
+    SEP #$20
+    BEQ .glacia_12f
+    RTL
+  .glacia_12f
+    PHX
+    BRA .glacia_cave_sheets
+.lw_low_bank
   LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCC +
     if defined("SHRINE_POWER_LAVA_ANIM")
       if !SHRINE_POWER_LAVA_ANIM == 1
@@ -77,6 +86,7 @@ AbyssGbc_RemapBg:
   LDA.l GlaciaCave_RoomStyle,X : BNE + : JMP .pop_early : +
   CMP.b #$82 : BNE + : JMP .estate : +
   CMP.b #$81 : BEQ + : CMP.b #$89 : BEQ + : JMP .pop_early : +
+.glacia_cave_sheets
   LDA 1,S                       ; sheet ID (low byte of the pushed X)
   CMP.b #$61 : BEQ .glacia_s0
   CMP.b #$14 : BEQ .glacia_s2
@@ -238,6 +248,13 @@ AbyssGbc_GetStyle:
   TAX
   LDA.l GlaciaCave_RoomStyle,X : BNE .glacia_hit
 .wallsel_sync
+  REP #$20
+  LDA.l $7E00A0 : CMP.w #$012F
+  SEP #$20
+  BNE +
+    LDA.b #$81
+    RTS
+  +
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
       JSL WallSel_GetSyncStyle
@@ -268,10 +285,10 @@ AbyssGbc_GetStyle:
 
 ; 64-byte style table for rooms $009E-$00DD ($81 = Glacia B1 Blue Caves, $89 = B2 Red Caves, $82 = Glacia Estate, $00 = other).
 GlaciaCave_RoomStyle:
-  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F B2 red; $AC,$AD estate)
-  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF B2 red; $BB-$BD estate)
+  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F B2 red non-puzzle; $AC,$AD estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF ice-puzzle blue; $BB-$BD estate)
   db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $BE-$CD ($BE,$BF,$CD B1 blue; $CB,$CC estate)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $81, $81 ; $CE-$DD ($CE,$CF,$DC,$DD B1 blue; $DB estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $CE-$DD ($CE,$CF,$DD B1 blue; $DB,$DC estate)
 
 ; Replaces REP #$30 : LDA.w #$2000 : STA.w VMADDR at $00E219. Every full BG
 ; sheet load passes here, so the recorded style always matches VRAM.
@@ -356,6 +373,7 @@ org $45C000
 GlaciaEstate_Slot0_61: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
 GlaciaEstate_Slot2_14: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
 GlaciaEstate_Slot5_27: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot5.lz2"
-assert pc() <= $45F000, "Glacia Estate door/pilaster sheets bank $45 overrun"
+incsrc "Dungeons/estate_door_frames.asm"
+assert pc() <= $45F000, "Estate door art and draw routines exceed bank $45 allocation"
 
 pullpc

@@ -1117,16 +1117,22 @@ def render_kits() -> str:
         E(f"; ---- kit {k['kit']} -> profile {pid} {k['profile']} ----")
         for r in (r for r in range(ROOM_COUNT) if room_profile[r] == pid):
             if r >= OOSR2_ROOM_BASE:
-                h = f"($220000|read2($22FE00+${(r - OOSR2_ROOM_BASE) * 2:02X}))"
+                ptr = f"read2($22FE00+${(r - OOSR2_ROOM_BASE) * 2:02X})"
             else:
-                h = f"($220000|read2($228000+${r * 2:03X}))"
+                ptr = f"read2($228000+${r * 2:03X})"
+            h = f"($220000|{ptr})"
             conds = []
             if k["_row"] is not None or sk is not None:
                 conds.append(f"read1({h}+2) == ${base_bs:02X}")
             if base_pal is not None:
                 conds.append(f"read1($0ED460+(read1({h}+1)*4)) == ${base_pal:02X}")
             if conds:
-                E(f"assert {' && '.join(conds)}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
+                if r >= 0x128:
+                    E(f"if {ptr} >= $8000")
+                    E(f"  assert {' && '.join(conds)}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
+                    E("endif")
+                else:
+                    E(f"assert {' && '.join(conds)}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
         if k["_row"] is not None:
             row_a = AA2_ROWS + k["_row"] * 4
             src_a = AA2_ROWS + base_bs * 4

@@ -14,11 +14,16 @@ DUNGEONS_ASM = ROOT / "Dungeons" / "dungeons.asm"
 DUNGEONS_JSON = ROOT / "Docs" / "Dev" / "Planning" / "dungeons.json"
 ROOM_LIMIT = 0x110
 OWNERS = {"D4", "D5", "D6"}
-# D5 Glacia Timber Estate rooms use custom MC frozen-timber door arches & pilasters
-# (style $82 in Dungeons/abyss_gbc_interiors.asm); enabling stone stalagmite
-# door_surrounds ($009F32) on them smashes Slot 5 timber ornaments & slices 0x003A gargoyles.
-GLACIA_ESTATE_TIMBER_ROOMS = frozenset(
-    {0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
+# All D5 Glacia rooms < $0110 (Estate $82, Blue Caves $81, Red Caves $89) use full
+# 6x4 Minish Cap door frames in Dungeons/estate_door_frames.asm, so legacy stone
+# DSR2 door_surrounds ($009F32) stay off on every D5 room to prevent surround clash.
+GLACIA_MC_DOOR_FRAME_ROOMS = frozenset(
+    {
+        0x09E, 0x09F, 0x0AC, 0x0AD, 0x0AE, 0x0AF,
+        0x0BB, 0x0BC, 0x0BD, 0x0BE, 0x0BF,
+        0x0CB, 0x0CC, 0x0CD, 0x0CE, 0x0CF,
+        0x0DB, 0x0DC, 0x0DD,
+    }
 )
 # D8 Aether Spire (11 exclusive rooms, sync_style $88, d8_spire_marble) skins Slot 5
 # $140-$171 with matching fluted Celestial Marble door surrounds (World-3 $F1), while
@@ -83,12 +88,12 @@ class DoorSurroundPolicyTest(unittest.TestCase):
                 for room, own in owners.items()
                 if own <= OWNERS and len(own) == 1 and room < ROOM_LIMIT
             }
-            - GLACIA_ESTATE_TIMBER_ROOMS
+            - GLACIA_MC_DOOR_FRAME_ROOMS
         ) | D8_AETHER_SPIRE_ROOMS
         got = {i for i, byte in enumerate(enabled) if byte}
         self.assertEqual(got, expected)
-        for estate_room in sorted(GLACIA_ESTATE_TIMBER_ROOMS):
-            self.assertNotIn(estate_room, got)
+        for mc_room in sorted(GLACIA_MC_DOOR_FRAME_ROOMS):
+            self.assertNotIn(mc_room, got)
         self.assertIn(0x10B, got)  # D4 dam entrance
         self.assertNotIn(0x00, got)
         self.assertNotIn(0x012, got)
