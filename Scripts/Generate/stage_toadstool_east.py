@@ -1,22 +1,38 @@
 #!/usr/bin/env python3
-"""Stage Toadstool Woods East (OW $22) + the Snowpeak Swordsmiths (OW $04) on a
+"""Stage Toadstool Woods East (OW $22) + the Snowpeak Swordsmiths (OW $03) on a
 PRIVATE ROM copy.
 
 Sections (--sections, default all):
-  smithy04  OW $04 Mount Snowpeak SW clearing: cut the Swordsmiths' forge door
-            into the lower cliff face at cols 15..16, rows 16..17, using
-            Snowpeak's own cliff-door formation (the same Tile16s as entrance
-            $1F at cols 19..20): door $0DFB/$0DFC over $0E03/$0E04, doorstep
-            $0757/$0729 with $07B3 lantern posts, plus a $078C stump-and-block
-            set beside it. The $22 smithy house Tile16s do not render on $04
-            (their front gable and chimney read sheet $64 in slot 4; $04 loads
-            $37 there), so the house is not copied.
-            Entrance $64 (row 99, room $0121) moves from $22 tile $048E to $04
-            tile $081E (cols 15, row 16). Room $0121 has no UnderworldExitData
-            row (single-entrance house): the exit restores the cached entrance
-            properties, so Link leaves in front of the new door with no exit
-            table write. The probed right cell ($0DFC) BL/BR chars match the
-            existing ValidDoorTypesExpanded pair already used by entrance $1F.
+  smithy03  OW $03 Mount Snowpeak east pocket (scawful pick B, 2026-11-27): the
+            freestanding $22 Swordsmiths lodge (house cols 4..11, rows 2..10 on
+            $22) moves to $03 cols 22..29, rows 16..24, door $00FB/$00FC at
+            (25..26,24) opening onto the dirt trail. Two trees and the bushes and
+            rocks under the body become snow ($0034); the 5x3 pocket above the
+            chimney is plain snow. 71 cells, layout from
+            .scratch/smithy-plans/report.json (candidate "03").
+            Graphics (Fix A through a clone): Snowpeak slot 4 loads the new
+            world-0 OOSG sheet $EC instead of $37. $EC = $37 plus the 20 non-blank chars
+            of $64 (the lodge's log gable, chimney cap and roof trim): 13 keep
+            their index, 7 move to blank $37 indices (RELOC below) because their
+            native index is used by the $37 horizon/bridge art. The 10 lodge
+            Tile16s that read a moved char are re-pointed in place
+            (REPOINT_IDS); after glade22 they are used on $03 only (asserted).
+            The slot-4 byte changes on all five maps that load $37 ($03-$07),
+            not just $03: when only $03 differs, every $03<->$04 crossing turns
+            into a mosaic fade-out/reload instead of a scroll (Mesen2, 2026-11-27,
+            headless_runs/integrate-r3-20261127/scroll_03_04). $EC only fills
+            chars that are blank in $37 and unused by $03-$07 (grids, overlay
+            streams; asserted), so $04-$07 render byte-identical with it.
+            `--isolate-03` writes $03 only (accepts the mosaic crossing).
+            Sheet source: Data/graphics/snowpeak_smithy/gEC.txt (`--emit-sheet`
+            rewrites it) + the source_sprite_sheets.json entry. Writes the slot-4
+            byte $37->$EC in each ZS pool row (PC $14049C/$1404A4/$1404AC/$1404B4/
+            $1404BC) and Lyra directory gfx row (directory CRCs resealed).
+            Entrance $64 (row 99, room $0121) moves from $22 tile $048E to $03
+            tile $0BB2 (col 25, row 23; door cells one row below). Room $0121
+            has no UnderworldExitData row: the exit restores the cached entrance,
+            so no exit table write. Needs glade22 in the same run or already
+            applied (the house must be gone from $22 before the re-points).
   glade22   OW $22 -> Toadstool Woods East. Removes the smithy house, yard
             fences and chimney smoke (the $D1 entry at (7,3), phases 1/2, becomes a
             Puffstool $B1 at (12,7), in place), then repaints
@@ -56,33 +72,191 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Scripts/Build"))
+sys.path.insert(0, str(ROOT / "Scripts/Tools"))
+sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 import check_overworld_seams as cos  # noqa: E402
 
 LIVE_PROJECT_ROM = Path.home() / "Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"
 PINNED_Z3ED = Path.home() / ".yaze/qualified/c3281ef0e2e28389fb985bd39c84cf1bfe4b8b5d/z3ed"
 
 # ---------------------------------------------------------------------------
-# smithy04
+# smithy03
 # ---------------------------------------------------------------------------
-SMITHY04 = [
-    # forge door in the lower cliff face (00C9 wall row / 00E3 footing row)
-    (0x04, 15, 16, 0x00C9, 0x0DFB), (0x04, 16, 16, 0x00C9, 0x0DFC),
-    (0x04, 15, 17, 0x00E3, 0x0E03), (0x04, 16, 17, 0x00E3, 0x0E04),
-    # doorstep + lantern posts (bushes cleared)
-    (0x04, 14, 18, 0x0036, 0x07B3), (0x04, 15, 18, 0x0036, 0x0757),
-    (0x04, 16, 18, 0x0036, 0x0729), (0x04, 17, 18, 0x0034, 0x07B3),
-    (0x04, 15, 19, 0x0036, 0x0034),
-    # stump-and-block set beside the forge ($04's own 3x2 stump stamp, $04 (11..13,4..5))
-    (0x04, 16, 20, 0x0034, 0x078C), (0x04, 17, 20, 0x0034, 0x078D), (0x04, 18, 20, 0x0034, 0x0656),
-    (0x04, 16, 21, 0x0034, 0x008E), (0x04, 17, 21, 0x0034, 0x008F), (0x04, 18, 21, 0x0034, 0x0654),
-]
+# (map, x, y, before, after); generated from .scratch/smithy-plans/cand03_fixed.changes.json
+# against the 68f81c68 lineage ($03 is not touched by any earlier stager).
+SMITHY03 = [(0x03, x, y, b, a) for x, y, b, a in [
+    (23, 13, 0x074D, 0x0034), (24, 13, 0x074E, 0x0034), (25, 13, 0x074F, 0x0034), (26, 13, 0x0750, 0x0034),
+    (23, 14, 0x0751, 0x00E1), (24, 14, 0x0753, 0x0034), (25, 14, 0x0755, 0x0034), (26, 14, 0x0759, 0x0034),
+    (23, 15, 0x075A, 0x0034), (24, 15, 0x075B, 0x0034), (25, 15, 0x075C, 0x0034), (26, 15, 0x075F, 0x0034),
+    (23, 16, 0x0763, 0x0034), (24, 16, 0x0764, 0x06EB), (25, 16, 0x076D, 0x06EC), (26, 16, 0x079F, 0x071E),
+    (27, 16, 0x01E8, 0x071C),
+    (24, 17, 0x0034, 0x06F3), (25, 17, 0x0034, 0x06F4), (26, 17, 0x021B, 0x06F5), (27, 17, 0x01E8, 0x070D),
+    (24, 18, 0x0034, 0x0718), (25, 18, 0x0034, 0x0719), (26, 18, 0x01E8, 0x0713), (27, 18, 0x0034, 0x0715),
+    (22, 19, 0x021B, 0x0700), (23, 19, 0x01E8, 0x0726), (24, 19, 0x01E8, 0x06F8), (25, 19, 0x01E8, 0x06F9),
+    (26, 19, 0x0034, 0x0711), (27, 19, 0x0034, 0x0701), (28, 19, 0x0034, 0x0727), (29, 19, 0x0034, 0x071A),
+    (22, 20, 0x0034, 0x06FE), (23, 20, 0x0034, 0x06FF), (24, 20, 0x0034, 0x070E), (25, 20, 0x0034, 0x070F),
+    (26, 20, 0x0034, 0x06FC), (27, 20, 0x0034, 0x0723), (28, 20, 0x00E1, 0x06FA), (29, 20, 0x0034, 0x06F1),
+    (22, 21, 0x0034, 0x0706), (23, 21, 0x0034, 0x0707), (24, 21, 0x0034, 0x0716), (25, 21, 0x074D, 0x0717),
+    (26, 21, 0x074E, 0x0704), (27, 21, 0x074F, 0x0705), (28, 21, 0x0750, 0x0702), (29, 21, 0x0034, 0x06FD),
+    (21, 22, 0x01E8, 0x0034), (22, 22, 0x01E8, 0x0724), (23, 22, 0x0036, 0x070A), (24, 22, 0x01E8, 0x070C),
+    (25, 22, 0x0751, 0x0714), (26, 22, 0x0753, 0x0708), (27, 22, 0x0755, 0x0712), (28, 22, 0x0759, 0x072A),
+    (29, 22, 0x01E8, 0x06FB),
+    (22, 23, 0x0036, 0x0724), (23, 23, 0x01E8, 0x0709), (24, 23, 0x0036, 0x0720), (25, 23, 0x075A, 0x0721),
+    (26, 23, 0x075B, 0x0722), (27, 23, 0x075C, 0x0725), (28, 23, 0x075F, 0x0709), (29, 23, 0x0034, 0x06FB),
+    (24, 24, 0x0034, 0x070B), (25, 24, 0x0763, 0x00FB), (26, 24, 0x0764, 0x00FC), (27, 24, 0x076D, 0x0710),
+    (28, 24, 0x079F, 0x0034),
+]]
+SMITHY_MAP = 0x03
+SMITHY_DOOR = ((25, 24, 0x00FB), (26, 24, 0x00FC))
 
 ENT_ROW = 99                      # vanilla entrance row for entrance $64
 ENT_SCREEN_PC = 0x0DB96F + ENT_ROW * 2
 ENT_TILE_PC = 0x0DBA71 + ENT_ROW * 2
 ENT_ID_PC = 0x0DBB73 + ENT_ROW
 ENT_BEFORE = (0x0022, 0x048E, 0x64)
-ENT_AFTER = (0x0004, ((16 << 6) | 15) << 1, 0x64)   # $081E = col 15, row 16
+ENT_AFTER = (0x0003, ((23 << 6) | 25) << 1, 0x64)   # $0BB2 = col 25, row 23
+
+# $03-only slot-4 clone of $37 (OOSG world 0).
+SMITHY_SHEET_ID = 0xEC
+SMITHY_SLOT = 4
+SMITHY_BASE_SHEET = 0x37
+HOUSE_SRC_SHEET = 0x64
+SMITHY_SHEET_TXT = ROOT / "Data/graphics/snowpeak_smithy/gEC.txt"
+SNOWPEAK_GFX_ROW = bytes([0xE7, 0x2D, 0x3C, 0xFF, 0x37, 0x2E, 0xFF, 0x5B])
+SLOT4_ROWS = {0x03: SNOWPEAK_GFX_ROW, 0x04: SNOWPEAK_GFX_ROW, 0x05: SNOWPEAK_GFX_ROW,
+              0x06: bytes([0xE7, 0x2D, 0x3C, 0xE8, 0x37, 0xE9, 0xF4, 0x5B]),   # Glacia $06 custom slots 3/5/6
+              0x07: SNOWPEAK_GFX_ROW}
+SMITHY_SLOT_PC = 0x140480 + SMITHY_MAP * 8 + SMITHY_SLOT   # $14049C, ZS pool row the game reads
+LYRA_GFX_FAMILY = 6
+RELOC = {0x10B: 0x101, 0x10D: 0x10A, 0x11D: 0x10F, 0x12C: 0x11F,
+         0x12D: 0x12A, 0x13B: 0x13A, 0x13D: 0x13F}
+REPOINT_IDS = (0x6EB, 0x6EC, 0x6F4, 0x6F5, 0x713, 0x715, 0x718, 0x719, 0x71C, 0x71E)
+
+
+def smithy_sheet_chars(rom: bytes) -> list[tuple[int, ...]]:
+    import scene_intent_common as sic
+    sh = sic.decode_sheet_chars(rom, [SMITHY_BASE_SHEET, HOUSE_SRC_SHEET])
+    out, src = list(sh[SMITHY_BASE_SHEET]), sh[HOUSE_SRC_SHEET]
+    used = [0x100 + i for i, t in enumerate(src) if any(t)]
+    if len(used) != 20:
+        sys.exit(f"sheet ${HOUSE_SRC_SHEET:02X} has {len(used)} non-blank chars, expected 20")
+    for c in used:
+        d = RELOC.get(c, c)
+        if any(out[d - 0x100]):
+            sys.exit(f"sheet ${SMITHY_BASE_SHEET:02X} char ${d:03X} is not blank")
+        out[d - 0x100] = src[c - 0x100]
+    return out
+
+
+def chars_to_grid(chars: list[tuple[int, ...]]) -> list[list[int]]:
+    grid = [[0] * 128 for _ in range(32)]
+    for i, t in enumerate(chars):
+        for y in range(8):
+            for x in range(8):
+                grid[(i // 16) * 8 + y][(i % 16) * 8 + x] = t[y * 8 + x]
+    return grid
+
+
+def smithy_sheet_check(rom: bytes, emit: bool) -> str:
+    """Return the decoded sha256 of $EC; (re)write gEC.txt when emit, else require it current."""
+    import hashlib
+    import sheet_codec
+    grid = chars_to_grid(smithy_sheet_chars(rom))
+    raw = sheet_codec.grid_to_sheet(grid)
+    digest = hashlib.sha256(raw).hexdigest()
+    if emit:
+        SMITHY_SHEET_TXT.parent.mkdir(parents=True, exist_ok=True)
+        moved = " ".join(f"${a:03X}->${b:03X}" for a, b in RELOC.items())
+        SMITHY_SHEET_TXT.write_text(
+            f"# OOSG world-0 sheet ${SMITHY_SHEET_ID:02X}: OW $03 slot-4 copy of sheet ${SMITHY_BASE_SHEET:02X} plus the 20\n"
+            f"# non-blank chars of sheet ${HOUSE_SRC_SHEET:02X} (Swordsmiths lodge gable/chimney); moved: {moved}.\n"
+            "# Generated by Scripts/Generate/stage_toadstool_east.py --emit-sheet; do not hand-edit.\n"
+            + sheet_codec.grid_to_text(grid))
+        print(f"wrote {SMITHY_SHEET_TXT.relative_to(ROOT)} (decoded_sha256 {digest})")
+    if not SMITHY_SHEET_TXT.exists() or sheet_codec.grid_to_sheet(sheet_codec.text_to_grid(SMITHY_SHEET_TXT.read_text())) != raw:
+        sys.exit(f"{SMITHY_SHEET_TXT.relative_to(ROOT)} is missing or stale; run with --emit-sheet")
+    spec = json.loads((ROOT / "Data/graphics/source_sprite_sheets.json").read_text())
+    entry = [e for e in spec["sheets"] if e.get("global_sheet", "").upper() == f"0X{SMITHY_SHEET_ID:02X}"
+             and 0 in e.get("worlds", []) and not e.get("flag")]
+    if not entry or entry[0]["decoded_sha256"] != digest:
+        sys.exit(f"source_sprite_sheets.json world-0 ${SMITHY_SHEET_ID:02X} entry missing or decoded_sha256 != {digest}")
+    return digest
+
+
+def smithy_target_chars() -> set[int]:
+    return {RELOC.get(c, c) for c in (0x102, 0x103, 0x10B, 0x10C, 0x10D, 0x112, 0x113, 0x11B, 0x11C, 0x11D,
+                                      0x120, 0x121, 0x12B, 0x12C, 0x12D, 0x130, 0x131, 0x13B, 0x13C, 0x13D)}
+
+
+def slot4_safety(ctx: cos.OverworldContext, rom: bytes, maps) -> list[str]:
+    """Maps that will load $EC must not draw any of the 20 filled chars (lodge cells excepted)."""
+    import check_tile16_pins as ctp
+    lodge = {t for _m, _x, _y, _b, t in SMITHY03}
+    refs = ctp.extract_overlay_stream_refs(rom)
+    bad = []
+    for m in maps:
+        tids = {t for row in ctx.screen_grid(m) for t in row}
+        if m == SMITHY_MAP:
+            tids -= lodge
+        tids |= {t for t, users in refs.items() if f"ov{m:02X}" in users}
+        hit = sorted({w & 0x3FF for t in tids for w in ctx.tile16_words(m, t)} & smithy_target_chars())
+        if hit:
+            bad.append(f"${m:02X} draws $EC-filled chars " + " ".join(f"${c:03X}" for c in hit))
+    return bad
+
+
+def smithy_repoints(ctx: cos.OverworldContext) -> list[dict]:
+    defs, ids = [], []
+    for tid in REPOINT_IDS:
+        ws = ctx.tile16_words(SMITHY_MAP, tid)
+        nw = tuple((w & ~0x3FF) | RELOC[w & 0x3FF] if (w & 0x3FF) in RELOC else w for w in ws)
+        if nw == ws:
+            sys.exit(f"Tile16 ${tid:03X} reads no relocated char (already re-pointed?)")
+        defs.append({"id": f"0x{tid:03X}", "quads": [f"0x{w:04X}" for w in nw]})
+        ids.append(tid)
+    house = {t for _m, _x, _y, _b, t in SMITHY03}
+    for tid in sorted(house - set(REPOINT_IDS)):
+        if any((w & 0x3FF) in RELOC for w in ctx.tile16_words(SMITHY_MAP, tid)):
+            sys.exit(f"lodge Tile16 ${tid:03X} reads a relocated char but is not in REPOINT_IDS")
+    return defs
+
+
+def repoint_users(ctx: cos.OverworldContext) -> dict[int, list[int]]:
+    users: dict[int, list[int]] = {}
+    for m in range(0xC0):
+        try:
+            g = ctx.screen_grid(m)
+        except Exception:
+            continue
+        hit = sorted({t for row in g for t in row} & set(REPOINT_IDS))
+        if hit:
+            users[m] = hit
+    return users
+
+
+def write_slot_byte(rom: bytearray, m: int, slot: int, before: int, after: int, row: bytes) -> list[str]:
+    """ZS pool row byte + Lyra directory gfx row byte (CRC resealed)."""
+    import struct
+    import lyra_native_loaders as lnl
+    pc = 0x140480 + m * 8 + slot
+    out = []
+    if rom[pc - slot:pc - slot + 8] != row:
+        sys.exit(f"${m:02X} ZS gfx row @PC {pc - slot:06X} is {rom[pc - slot:pc - slot + 8].hex()}, expected {row.hex()}")
+    capacity, bank, entries = lnl.read_native_directory(bytes(rom), experimental_page_tile16=True)
+    lyra_pc = lnl.pc(entries[LYRA_GFX_FAMILY][0]) + m * 8 + slot
+    if rom[lyra_pc - slot:lyra_pc - slot + 8] != row:
+        sys.exit(f"${m:02X} Lyra gfx row @PC {lyra_pc - slot:06X} differs from {row.hex()}")
+    rom[pc] = after
+    out.append(f"PC 0x{pc:06X} ${m:02X} slot-{slot} sheet (ZS pool) ${before:02X}->${after:02X}")
+    rom[lyra_pc] = after
+    revision = struct.unpack_from("<H", rom, lnl.DIRECTORY_PC + 8)[0]
+    sealed = lnl._encode_native_directory(bytes(rom), [(eid, a, r) for eid, (a, r) in entries.items()],
+                                          tail_actor_bank=bank, capacity=capacity, revision=revision)
+    rom[lnl.DIRECTORY_PC:lnl.DIRECTORY_PC + len(sealed)] = sealed
+    lnl.read_native_directory(bytes(rom), experimental_page_tile16=True)  # CRC re-check
+    out.append(f"PC 0x{lyra_pc:06X} ${m:02X} slot-{slot} sheet (Lyra directory) ${before:02X}->${after:02X}; "
+               f"directory resealed at PC 0x{lnl.DIRECTORY_PC:06X}")
+    return out
 
 
 def entrance_patch(rom: bytearray) -> list[str]:
@@ -95,8 +269,8 @@ def entrance_patch(rom: bytearray) -> list[str]:
         sys.exit(f"entrance row {ENT_ROW} drift: got screen {scr:04X} tile {tile:04X} id {eid:02X}")
     rom[ENT_SCREEN_PC:ENT_SCREEN_PC + 2] = ENT_AFTER[0].to_bytes(2, "little")
     rom[ENT_TILE_PC:ENT_TILE_PC + 2] = ENT_AFTER[1].to_bytes(2, "little")
-    return [f"PC 0x{ENT_SCREEN_PC:06X}..0x{ENT_SCREEN_PC + 1:06X} entrance screen $0022->$0004",
-            f"PC 0x{ENT_TILE_PC:06X}..0x{ENT_TILE_PC + 1:06X} entrance tile $048E->$081E"]
+    return [f"PC 0x{ENT_SCREEN_PC:06X}..0x{ENT_SCREEN_PC + 1:06X} entrance screen $0022->$0003",
+            f"PC 0x{ENT_TILE_PC:06X}..0x{ENT_TILE_PC + 1:06X} entrance tile $048E->$0BB2"]
 
 
 def check_no_room_0121_exit(rom: bytes) -> None:
@@ -324,11 +498,34 @@ def retarget_smoke(rom: bytearray) -> list[str]:
     return done
 
 
+# $03 phase-1 Thunder Ghost $CD stands at (27,19), inside the lodge body; move it
+# (same list slot, same length) to open snow east of the lodge.
+GHOST_OLD = (19, 27, 0xCD)   # (y, x, id)
+GHOST_NEW = (18, 30, 0xCD)
+
+
+def retarget_ghost(rom: bytearray) -> list[str]:
+    import check_tile16_pins as ctp
+    ptr = ctp.read_u16(rom, SPRITE_PTR_TABLES[1] + SMITHY_MAP * 2)
+    p = ctp.snes_to_pc(0x090000 | ptr)
+    while rom[p] != 0xFF:
+        entry = (rom[p], rom[p + 1], rom[p + 2])
+        if entry == GHOST_NEW:
+            return []
+        if entry == GHOST_OLD:
+            rom[p:p + 3] = bytes(GHOST_NEW)
+            return [f"PC 0x{p:06X}..0x{p + 2:06X} $03 phase 1 sprite $CD (27,19) -> (30,18) (was inside the lodge)"]
+        p += 3
+    sys.exit("$03 phase 1: Thunder Ghost entry (27,19,$CD) not found")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--sections", default="smithy04,glade22,check29")
+    ap.add_argument("--sections", default="smithy03,glade22,check29")
+    ap.add_argument("--emit-sheet", action="store_true", help="(re)write Data/graphics/snowpeak_smithy/gEC.txt")
+    ap.add_argument("--isolate-03", action="store_true", help="load $EC on $03 only (mosaic $03<->$04 crossing)")
     args = ap.parse_args()
     guard(args.out)
     sections = args.sections.split(",")
@@ -339,8 +536,22 @@ def main() -> int:
     ctx = cos.OverworldContext(base, ROOT)
     edits: list[tuple] = []
     if "smithy04" in sections:
+        sys.exit("smithy04 (the $04 cliff door) was rejected 2026-11-27; use smithy03")
+    if "smithy03" in sections:
         check_no_room_0121_exit(base)
-        edits += SMITHY04
+        smithy_sheet_check(base, args.emit_sheet)
+        slot_maps = (SMITHY_MAP,) if args.isolate_03 else tuple(SLOT4_ROWS)
+        for m in slot_maps:
+            pc = 0x140480 + m * 8 + SMITHY_SLOT
+            if base[pc] != SMITHY_BASE_SHEET:
+                sys.exit(f"${m:02X} slot-4 byte @PC {pc:06X} is {base[pc]:02X}, expected 37")
+        unsafe = slot4_safety(ctx, base, slot_maps)
+        if unsafe:
+            sys.exit("slot-4 $EC safety:\n  " + "\n  ".join(unsafe))
+        if "glade22" not in sections and ctx.screen_grid(0x22)[2][6] == 0x06EB:
+            sys.exit("smithy03 needs glade22 (the $22 lodge must be removed before the re-points)")
+        repoint_defs = smithy_repoints(ctx)
+        edits += SMITHY03
     if "glade22" in sections:
         exp = glade22_expected_before()
         g = ctx.screen_grid(0x22)
@@ -370,11 +581,22 @@ def main() -> int:
             print("set-tiles:", {k: info.get(k) for k in ("verified_grid", "bytes_outside_save_ranges", "readback_mismatches")})
             if not info.get("verified_grid") or int(info.get("readback_mismatches", -1)) != 0:
                 sys.exit("set-tiles safety check failed")
+        if "smithy03" in sections:
+            dp = Path(td) / "repoint.json"
+            dp.write_text(json.dumps(repoint_defs))
+            tmp = Path(td) / "repoint.sfc"
+            r = run_json([z3ed, "overworld-tile16-define", f"--rom={args.out}", f"--defs={dp}", f"--out={tmp}"])
+            print("tile16-define (re-point):", {k: r.get(k) for k in ("problem_count", "lyra_layout", "defined")})
+            shutil.copyfile(tmp, args.out)
+            report.append("re-pointed Tile16 " + " ".join(d["id"] for d in repoint_defs) + " in place")
     rom = bytearray(args.out.read_bytes())
     if "glade22" in sections:
         report += retarget_smoke(rom)
-    if "smithy04" in sections:
+    if "smithy03" in sections:
         report += entrance_patch(rom)
+        report += retarget_ghost(rom)
+        for m in slot_maps:
+            report += write_slot_byte(rom, m, SMITHY_SLOT, SMITHY_BASE_SHEET, SMITHY_SHEET_ID, SLOT4_ROWS[m])
     args.out.write_bytes(rom)
     for t in SPRITE_PTR_TABLES:
         if rom[t:t + 0x140] != base[t:t + 0x140]:
@@ -384,15 +606,27 @@ def main() -> int:
     for m, x, y, _b, after in edits:
         if out.screen_grid(m)[y][x] != after:
             sys.exit(f"readback ${m:02X} ({x},{y}) != {after:04X}")
-    if "smithy04" in sections:
+    if "smithy03" in sections:
         ents = [e for e in out.read_entrances() if e["entrance_id"] == 0x64]
-        if [(e["map_id"], e["local_tile_x"], e["local_tile_y"]) for e in ents] != [(0x04, 15, 16)]:
+        if [(e["map_id"], e["local_tile_x"], e["local_tile_y"]) for e in ents] != [(0x03, 25, 23)]:
             sys.exit(f"entrance $64 readback wrong: {ents}")
-        right = out.tile16_words(0x04, out.screen_grid(0x04)[16][16])
-        ref = out.tile16_words(0x04, out.screen_grid(0x04)[16][20])
-        if (right[2] & 0x1FF, right[3] & 0x1FF) != (ref[2] & 0x1FF, ref[3] & 0x1FF):
-            sys.exit("smithy door right cell chars differ from entrance $1F's door")
-        report.append("entrance $64 -> $04 (15,16); door chars match entrance $1F")
+        g3 = out.screen_grid(SMITHY_MAP)
+        if any(g3[y][x] != t for x, y, t in SMITHY_DOOR):
+            sys.exit("smithy door cells are not $00FB/$00FC at (25..26,24)")
+        for d in repoint_defs:
+            if list(out.tile16_words(SMITHY_MAP, int(d["id"], 16))) != [int(w, 16) for w in d["quads"]]:
+                sys.exit(f"re-point readback mismatch for Tile16 {d['id']}")
+        users = repoint_users(out)
+        if set(users) != {SMITHY_MAP}:
+            sys.exit("re-pointed lodge Tile16s are used outside $03: "
+                     + ", ".join(f"${m:02X}:{[hex(t) for t in v]}" for m, v in users.items()))
+        if any(rom[0x140480 + m * 8 + SMITHY_SLOT] != SMITHY_SHEET_ID for m in slot_maps):
+            sys.exit("slot-4 byte readback wrong")
+        unsafe = slot4_safety(out, bytes(rom), slot_maps)
+        if unsafe:
+            sys.exit("slot-4 $EC safety after staging:\n  " + "\n  ".join(unsafe))
+        report.append(f"entrance $64 -> $03 (25,23), door (25..26,24); re-pointed IDs used only on $03; slot 4 = "
+                      f"${SMITHY_SHEET_ID:02X} on " + " ".join(f"${m:02X}" for m in slot_maps))
     if "check29" in sections:
         report += check29(out)
     # z3ed writes *_backup_* copies next to the ROM; drop the ones this run made.
@@ -405,6 +639,18 @@ def main() -> int:
     print("cells changed:", {f"${m:02X}": n for m, n in sorted(by_map.items())})
     for line in report:
         print(" -", line)
+    final = args.out.read_bytes()
+    print("PC ranges written (differing bytes merged across gaps <= $400; z3ed map repacks included):")
+    spans: list[list[int]] = []
+    for k in range(len(final)):
+        if final[k] != base[k]:
+            if spans and k - spans[-1][1] <= 0x400:
+                spans[-1][1] = k
+                spans[-1][2] += 1
+            else:
+                spans.append([k, k, 1])
+    for a, b, n in spans:
+        print(f"  {a:06X}-{b:06X} ({n} B differ)")
     print(f"staged -> {args.out}")
     return 0
 

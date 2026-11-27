@@ -3,10 +3,10 @@
 
 Sections (run with --sections, default all approved ones):
   arch2a   OW $2A Forest Glade: replace the 1-gap dark Maku tree-door
-           ($0246/$0247 at cols 17..18, row 6) with a 4-tile grassy trail that
-           runs north under a canopy fringe (no dark box) into SW $80. One new
-           Tile16 (FADE $07F9) reuses the existing lip foliage + shaded grass
-           chars, so no sheet or palette changes.
+           ($0246/$0247 at cols 17..18, row 6) with a rounded dappled glade
+           hollow under a raised canopy crown, the dirt trail running straight
+           into its shade pool (scawful pick: canopy-previews C + A). Two new
+           Tile16s ($07F9/$07F7) reuse existing shadow-kit chars.
   telegraph2a  twin stumps + leaf trail on the $2A west lane into $29.
   ne2a     open $2A NE (cols 24..25) north through the canopy into $22.
 
@@ -18,9 +18,9 @@ Safety:
 
 Trigger contract (Overworld/overworld.asm $0EDE29 table + vanilla $0EDE49):
   the probe reads the top-left Tile8 char (AND $01FF) of the Tile16 under
-  (Link X+8, Link Y+12). FADE's top-left char is the $2A table entry
-  (overworld.asm derives it from Tile16 $07F9 at build time), so cols 16..19
-  all fire (x=$0500-$053F). Farore_AlignX2A_Long's POSX=$0518 and
+  (Link X+8, Link Y+12). The shade-pool top-left char ($0BF) is the $2A
+  table entry (overworld.asm derives it from Tile16 $07F9 at build time), so
+  cols 17..18 fire (Link X $0508-$0527). Farore_AlignX2A_Long's POSX=$0518 and
   SW80_MakuReturnCache X=$0518 stay inside the trail. main() asserts no other
   Tile16 with a walkable bottom on $2A shares that char.
 """
@@ -47,39 +47,45 @@ def door_char(ctx: cos.OverworldContext) -> int:
 
 
 def tile16_defs(ctx: cos.OverworldContext) -> list[dict]:
-    lip_l, lip_r = ctx.tile16_words(0x2A, 0x0244)[0], ctx.tile16_words(0x2A, 0x0244)[1]
-    bl = br = ctx.tile16_words(0x2A, 0x0034)[0]  # plain trail grass, no drip notches
+    # Shade-pool chars come from the $23/$2C pal-5 shadow kit already loaded on $2A.
+    def S(ch: int, h: int = 0, v: int = 0) -> int:
+        return 0x1400 | ch | (0x4000 if h else 0) | (0x8000 if v else 0)
     return [
-        # FADE: canopy fringe (the old door lip foliage) over trail grass. Its
-        # top-left char ($018 in current bases) is the $2A trigger char; no
-        # other walkable Tile16 on $2A uses it (asserted in main()).
-        {"id": "0x7F9", "quads": [f"0x{lip_l:04X}", f"0x{lip_r:04X}", f"0x{bl:04X}", f"0x{br:04X}"]},
+        # POOL_L / POOL_R: dappled shade pool under the raised canopy crown. Their
+        # top-left char ($0BF) is the $2A trigger char; all quarters walkable.
+        {"id": "0x7F9", "quads": [f"0x{w:04X}" for w in (S(0xBF), S(0xBF), S(0xBD, 1, 1), S(0xBC, 0, 1))]},
+        {"id": "0x7F7", "quads": [f"0x{w:04X}" for w in (S(0xBF), S(0xBF), S(0xBC, 0, 1), S(0xBD, 0, 1))]},
     ]
 
 
-FADE = 0x07F9
-TRIGGER_TILE16 = FADE
+POOL_L, POOL_R = 0x07F9, 0x07F7
+TRIGGER_TILES = (POOL_L, POOL_R)
+TRIGGER_TILE16 = POOL_L
+TRIGGER_CHAR = 0x00BF
 
 # (map, x, y, before, after)
-# Lane edges keep the 3-column tree-group phase of the authored pockets: a left
-# edge replaces a group's last column, a right edge sits before a group start
-# (area_set_kit ADJ-NOVEL). Trail interior = cols 14..18, edges at 13 and 19.
+# scawful 2026-11-27 pick: hybrid of canopy-previews C (rounded dappled glade
+# hollow under a raised crown) and A (the dirt trail runs straight into it).
 ARCH2A = [
-    # row 5: close the old lip back into plain canopy
-    (0x2A, 17, 5, 0x0244, 0x004E), (0x2A, 18, 5, 0x0245, 0x004F),
-    # row 6: grassy trail runs under a 5-tile canopy fringe
-    (0x2A, 13, 6, 0x0071, 0x022F), (0x2A, 14, 6, 0x00B6, FADE),
-    (0x2A, 15, 6, 0x00AF, FADE), (0x2A, 16, 6, 0x022F, FADE),
-    (0x2A, 17, 6, 0x0246, FADE), (0x2A, 18, 6, 0x0247, FADE),
-    # rows 7..9: widen the approach lane to cols 14..18 (col 19 edges stay)
-    (0x2A, 13, 7, 0x001E, 0x0076), (0x2A, 14, 7, 0x001C, 0x0034),
-    (0x2A, 15, 7, 0x001D, 0x0034), (0x2A, 16, 7, 0x0076, 0x0034),
-    (0x2A, 13, 8, 0x00D6, 0x00D9), (0x2A, 14, 8, 0x004E, 0x0034),
-    (0x2A, 15, 8, 0x004F, 0x0241), (0x2A, 16, 8, 0x00D9, 0x0034),
-    (0x2A, 17, 8, 0x0034, 0x0240),
-    (0x2A, 14, 9, 0x009B, 0x0034), (0x2A, 15, 9, 0x009C, 0x0034),
-    (0x2A, 16, 9, 0x0095, 0x003A), (0x2A, 18, 9, 0x0034, 0x0240),
-    (0x2A, 13, 9, 0x022F, 0x00B9),
+    # row 5: raised keystone crown over the hollow
+    (0x2A, 17, 5, 0x0244, 0x009B), (0x2A, 18, 5, 0x0245, 0x009C),
+    # row 6: curved shoulders + shade pool (trigger cols 17..18, X $0508-$0527)
+    (0x2A, 16, 6, 0x022F, 0x0095), (0x2A, 17, 6, 0x0246, POOL_L),
+    (0x2A, 18, 6, 0x0247, POOL_R), (0x2A, 19, 6, 0x0250, 0x009A),
+    # canopy caps above the moved alcove walls (smooths both shoulder seams)
+    (0x2A, 15, 6, 0x00AF, 0x022F), (0x2A, 20, 6, 0x00AF, 0x0250),
+    # rows 7..9: alcove walls at cols 15/20, flowers + leaves, dirt trail 17..18
+    (0x2A, 15, 7, 0x001D, 0x0076), (0x2A, 16, 7, 0x0076, 0x00E1),
+    (0x2A, 17, 7, 0x0034, 0x00A9), (0x2A, 18, 7, 0x0034, 0x0179),
+    (0x2A, 19, 7, 0x0089, 0x0034), (0x2A, 20, 7, 0x001C, 0x0089),
+    (0x2A, 15, 8, 0x004F, 0x00D9), (0x2A, 16, 8, 0x00D9, 0x0240),
+    (0x2A, 17, 8, 0x0034, 0x00A9), (0x2A, 18, 8, 0x0034, 0x0179),
+    (0x2A, 19, 8, 0x00F1, 0x00E1), (0x2A, 20, 8, 0x004E, 0x00F1),
+    (0x2A, 15, 9, 0x009C, 0x0095), (0x2A, 16, 9, 0x0095, 0x0034),
+    (0x2A, 17, 9, 0x0034, 0x00A9), (0x2A, 18, 9, 0x0034, 0x0179),
+    (0x2A, 19, 9, 0x009A, 0x0241), (0x2A, 20, 9, 0x009B, 0x009A),
+    # row 10: the existing dirt patch's top edge becomes trail interior
+    (0x2A, 17, 10, 0x009E, 0x00A9), (0x2A, 18, 10, 0x017C, 0x0179),
 ]
 
 # Vertical tree-lane grammar used by the authored $2A pockets (cols 3..7):
@@ -216,9 +222,11 @@ def main() -> int:
     if "arch2a" in args.sections.split(","):
         out = cos.OverworldContext(args.out.read_bytes(), ROOT)
         trig = out.tile16_words(0x2A, TRIGGER_TILE16)[0] & 0x01FF
+        if trig != TRIGGER_CHAR:
+            sys.exit(f"$2A trigger char ${trig:03X} != expected ${TRIGGER_CHAR:03X} (update overworld.asm)")
         g = out.screen_grid(0x2A)
         clash = sorted({t for row in g for t in row
-                        if t != TRIGGER_TILE16 and out.tile16_words(0x2A, t)[0] & 0x01FF == trig
+                        if t not in TRIGGER_TILES and out.tile16_words(0x2A, t)[0] & 0x01FF == trig
                         and "walkable" in out.tile16_quadrant_classes(0x2A, t)[2:]})
         if clash:
             sys.exit(f"$2A trigger char ${trig:03X} also on walkable Tile16s {[hex(t) for t in clash]}")
