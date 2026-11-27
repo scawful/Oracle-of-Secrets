@@ -80,6 +80,7 @@ if defined("MINISH_WARPS_WRAM_DEFINED")
   .clear_minish_return
   STA.l MinishReturn_WramStart, X
   DEX : BPL .clear_minish_return
+  LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   PLX
   RTL
@@ -190,7 +191,8 @@ if defined("POST_B1_WRAM_DEFINED")
   STA.l FaroreSwap_PartnerReady
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold
+  LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !ZoraDiving
   LDA $02B2 : BEQ .still_link
@@ -230,7 +232,8 @@ if defined("WARDROBE_WRAM_DEFINED")
   LDA.b #$00 : STA.l WardrobeMenu_Active
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold
+  LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !CurrentMask
   LDA.b #$10 : STA.w !LinkGraphics

@@ -490,11 +490,11 @@ Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px
 Lens_HdmaTableEnd           = $7ED200
 assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
-; Minish interior/OOSR return stack context ($7ED200..$7ED22F, 48 B) inside
+; Minish interior/OOSR return stack context ($7ED200..$7ED235, 54 B) inside
 ; UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
 !MINISH_WARPS_WRAM_DEFINED  = 1
 MinishReturn_WramStart      = $7ED200
-MinishReturn_Ctx            = $7ED200 ; 48-byte return context block
+MinishReturn_Ctx            = $7ED200 ; 54-byte return context block
 MinishReturn_Valid          = $7ED200 ; 1B: 0 = empty, 1 = active caller snapshot
 MinishReturn_Mode           = $7ED201 ; 1B: saved $10 MODE ($09 OW, $07 UW, etc.)
 MinishReturn_Indoors        = $7ED202 ; 1B: saved $1B INDOORS (0 = OW, 1 = UW)
@@ -513,7 +513,10 @@ MinishReturn_OwBoundsX1     = $7ED216 ; 2B: saved $061C -> $7EC152 camera X max
 MinishReturn_OwBounds0      = $7ED218 ; 8B: saved $0600..$0606 -> $7EC154..$7EC15A
 MinishReturn_OwBounds1      = $7ED220 ; 8B: saved $0610..$0616 -> $7EC15C..$7EC162
 MinishReturn_OwBounds2      = $7ED228 ; 8B: saved $0624..$062A -> $7EC16A..$7EC170
-MinishReturn_WramEnd        = $7ED230
+MinishReturn_OwMainGfx      = $7ED230 ; 4B: saved $0AA0..$0AA3 -> $7EC164..$7EC167
+MinishReturn_ExitHold       = $7ED234 ; 1B: $01 suppresses immediate re-trigger until leaving bbox
+MinishReturn_PendingFacing  = $7ED235 ; 1B: $FF = none; $00/$02/$04/$06 restored on first OW $09 frame
+MinishReturn_WramEnd        = $7ED236
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
