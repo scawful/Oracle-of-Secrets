@@ -66,7 +66,7 @@ endif
 
 !MirrorLight_MagicWord  = $4D4C ; "ML"
 !MirrorLight_ChargeMax  = 24    ; 24 frames sustained light to solve receptor
-!MirrorLight_OamAllocC  = $0DBA88 ; vanilla OAM_AllocateFromRegionC
+!MirrorLight_OamAllocA  = $0DBA80 ; vanilla OAM_AllocateFromRegionA (limit $0171, 80+ slots)
 
 ; BG Pal 7 LOW C4..C6 (CGRAM $74..$76, WRAM $7EC3E8..$7EC3ED / $7EC5E8..$7EC5ED)
 ; Tuned additive warm-gold ramp so BG2 marble veins/cracks shine through cleanly.
@@ -253,6 +253,41 @@ MirrorLight_LoadPalette:
   SEP #$20
   INC.b $15
   LDA.b #$01 : STA.l MirrorLight_PalLoaded
+  RTS
+}
+
+; Stage 4 custom 4bpp OBJ tiles (128 B) into $7EBD40..$7EBDBF, which vanilla
+; NMI_UpdateLinkGraphics ($008AF3/$008B19) automatically DMAs every VBlank into
+; OBJ VRAM $4240 ($24 H-beam, $25 V-beam) & $4340 ($34 Sun-Emblem, $35 Starburst)
+; at ZERO extra VBlank DMA cost!
+; In/Out: M8/X8, DBR=$7E. Preserves X, Y.
+MirrorLight_LoadObjTiles:
+{
+  PHX
+  LDX.b #$7E
+  REP #$20
+.copy
+  LDA.l MirrorLight_ObjGfx4bpp, X
+  STA.l $7EBD40, X
+  DEX : DEX : BPL .copy
+  SEP #$20
+  PLX
+  RTS
+}
+
+; Clear $7EBD40..$7EBDBF back to $00 when leaving a light room.
+; In/Out: M8/X8, DBR=$7E. Preserves X, Y.
+MirrorLight_ClearObjTiles:
+{
+  PHX
+  LDX.b #$7E
+  REP #$20
+  LDA.w #$0000
+.zero
+  STA.l $7EBD40, X
+  DEX : DEX : BPL .zero
+  SEP #$20
+  PLX
   RTS
 }
 
@@ -633,10 +668,15 @@ MirrorLight_FrameTick:
   LDA.b $A0 : STA.l MirrorLight_RoomLo
   LDA.b $A1 : STA.l MirrorLight_RoomHi
 
-  JSR MirrorLight_FindRoom : BCS + : BRL .done : +
+  JSR MirrorLight_FindRoom : BCS .matched_room
+    JSR MirrorLight_ClearObjTiles
+    BRL .done
+.matched_room
   STA.l MirrorLight_RoomIdx
   ; X = entry byte offset
   LDA.l MirrorLight_RoomTable+2, X : STA.l MirrorLight_Mode
+  JSR MirrorLight_LoadObjTiles
+  LDA.l MirrorLight_Mode
   CMP.b #$01 : BNE .chk_mode2_init
     ; Case 1: Enclosed single-tier skylight room ($0090-$0092)
     JSR MirrorLight_PopulateBg1Buffer
@@ -651,6 +691,14 @@ MirrorLight_FrameTick:
 
 .same_room
   LDA.l MirrorLight_Mode : BNE + : BRL .done : +
+  ; Guard $7EBD40..$7EBDBF OBJ staging buffer (first word of $34 Sun-Emblem == $003F)
+  REP #$20
+  LDA.l $7EBD80 : CMP.w #$003F
+  SEP #$20
+  BEQ .obj_ok
+    JSR MirrorLight_LoadObjTiles
+.obj_ok
+  LDA.l MirrorLight_Mode
   CMP.b #$01 : BNE .chk_mode2_tick
     ; Detect any same-room reload (warp-room, pit respawn, stairs): Underworld_LoadRoom
     ; overwrites $7E4000 with vanilla BG1 tilemap, clearing our $01E9 blank fill!
@@ -710,6 +758,7 @@ MirrorLight_FrameTick:
     LDA.b #$00 : STA.l MirrorLight_Active : STA.l MirrorLight_PalLoaded
     BRA .done
 .full_clear
+  JSR MirrorLight_ClearObjTiles
   JSR MirrorLight_ResetRoomState
   LDA.b #$FF : STA.l MirrorLight_RoomLo : STA.l MirrorLight_RoomHi
 
@@ -753,9 +802,9 @@ MirrorLight_NmiUpload:
   BRL .stage2_5_clear
 
 .stage1_tiles
-  ; Upload 10 4bpp BG1 skylight tiles (320 B) -> VRAM $3320/$3390/$33D0
-  ; plus 4 4bpp OBJ beam/emblem tiles (128 B) -> verified-empty OBJ $4240/$4340 ($24/$25/$34/$35)
-  ; Total Stage-1 VBlank DMA = 448 B (zero conflict with Item Receipt $40E0/$41E0 or D8 sprites).
+  ; Upload 10 4bpp BG1 skylight tiles (320 B total) from Bank $70 -> VRAM $3320/$3390/$33D0
+  ; (The 4 custom OBJ tiles $24/$25/$34/$35 live in $7EBD40..$7EBDBF and are streamed
+  ; into OBJ VRAM $4240/$4340 automatically every frame by vanilla NMI_UpdateLinkGraphics!)
   LDA.b #$01 : STA.w $4300      ; 2-reg write ($2118/$2119), incrementing source
   LDA.b #$18 : STA.w $4301
   LDA.b #(MirrorLight_Gfx4bpp>>16) : STA.w $4304
@@ -776,18 +825,6 @@ MirrorLight_NmiUpload:
   LDX.w #$33D0 : STX.w $2116
   LDX.w #(MirrorLight_Gfx4bpp+$0120) : STX.w $4302
   LDX.w #$0020 : STX.w $4305
-  LDA.b #$01 : STA.w $420B
-
-  ; Chunk D: 2 OBJ beam tiles ($24 H-beam, $25 V-beam = 64 B) -> VRAM $4240
-  LDX.w #$4240 : STX.w $2116
-  LDX.w #(MirrorLight_ObjGfx4bpp) : STX.w $4302
-  LDX.w #$0040 : STX.w $4305
-  LDA.b #$01 : STA.w $420B
-
-  ; Chunk E: 2 OBJ emblem/flare tiles ($34 Sun-Emblem NW, $35 Starburst = 64 B) -> VRAM $4340
-  LDX.w #$4340 : STX.w $2116
-  LDX.w #(MirrorLight_ObjGfx4bpp+$0040) : STX.w $4302
-  LDX.w #$0040 : STX.w $4305
   LDA.b #$01 : STA.w $420B
 
   LDA.b #$02 : STA.l MirrorLight_NmiStage
@@ -905,13 +942,14 @@ MirrorLight_RenderOam:
   SEP #$30
   LDA.b #$7E : PHA : PLB
 
-  ; Allocate 28 OAM sprites ($70 bytes) from top-priority Region C ($0DBA88):
+  ; Allocate 28 OAM sprites ($70 bytes) from Region A ($0DBA80, limit $0171 = 80+ slots,
+  ; zero overflow into Region D/sprites — Region C $0DBA88 caps at $0031 = 12 sprites!):
   ;   Slots 0..3:  16x16 Carved Sun-Emblem Receptor (tile $34 mirrored 4 ways)
   ;   Slot  4:     8-ray Shield Catch-Flare starburst (tile $35)
   ;   Slots 5..26: Up to 22 zero-gap continuous 8x8 beam strips ($24 H / $25 V, 176 px)
   ;   Slot  27:    8-ray Impact Starburst (tile $35)
   LDA.b #$70
-  JSL !MirrorLight_OamAllocC
+  JSL !MirrorLight_OamAllocA
   LDX.b #$00                    ; X = OAM slot index (0..27)
   LDY.b #$00                    ; Y = OAM byte offset (0..108)
 
