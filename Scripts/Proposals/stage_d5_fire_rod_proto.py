@@ -454,11 +454,21 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
     rm_cc = parse_room_stream(buf, 0x00CC)
     l0 = rm_cc["lists"][0]
     cc_remove = {7, 9, 10, 12, 16, 17, 18, 19, 29, 30, 31, 32, 34, 35, 36, 46, 71, 72, 73, 74}
-    # Assert key removed indices match dump before pruning
+    # Assert key indices match dump before pruning
     assert dec_obj(l0[39])[0] == 0x062 and dec_obj(l0[39])[1:] == (58, 28)
+    assert dec_obj(l0[45]) == (0x00B6, 8, 6)
     assert dec_obj(l0[52])[0] == 0x139 and dec_obj(l0[52])[1:] == (9, 6)
     assert dec_obj(l0[74])[0] == 0xFB1 and dec_obj(l0[74])[1:] == (26, 32)
-    new_l0 = [enc_obj(0x0062, 58, 28, 4) if i == 39 else rec for i, rec in enumerate(l0) if i not in cc_remove]
+    new_l0 = []
+    for i, rec in enumerate(l0):
+        if i in cc_remove:
+            continue
+        if i == 39:
+            new_l0.append(enc_obj(0x0062, 58, 28, 4))
+        elif i == 45:
+            new_l0.append(enc_obj(0x00B6, 9, 6, 2))
+        else:
+            new_l0.append(rec)
     new_l0.extend([
         # Shifted chest dais (+10, +3), with (43,37) clear of 0x00DC (33..42)
         enc_obj(0x00DC, 33, 36, 0),
@@ -836,7 +846,7 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
                 enc_obj(0x0000, 16, 60, 2),
             ])
     new_l0.extend([
-        enc_obj(0x00B6, 8, 6, 3),
+        enc_obj(0x00B6, 9, 6, 2),
         enc_obj(0x0102, 16, 6),
         enc_obj(0x0138, 9, 6),   # re-draw NW stair above carpet/pilaster
         enc_obj(0x00B6, 52, 36, 2), # clear y=39 stair sill under 0x139 for Estate $82

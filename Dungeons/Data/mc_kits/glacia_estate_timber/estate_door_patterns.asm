@@ -88,7 +88,7 @@ EstateArt_Movingshutter_S:
 EstateArt_Movingshutter_W:
   dw $6810, $0811, $4812, $C813
   dw $E816, $8817, $881B, $C81C
-  dw $681D, $081E, $C82A, $483F
+  dw $681D, $081E, $C82A, $4830
   dw $681D, $881E, $482A, $483A
   dw $6816, $0817, $081B, $481C
   dw $E810, $8811, $C812, $4813
@@ -112,7 +112,7 @@ EstateArt_Movingkey_S:
 EstateArt_Movingkey_W:
   dw $6810, $0811, $4812, $C813
   dw $E816, $8817, $881B, $C81C
-  dw $681D, $081E, $888B, $483F
+  dw $681D, $081E, $888B, $4830
   dw $681D, $881E, $488C, $483A
   dw $6816, $0817, $081B, $481C
   dw $E810, $8811, $C812, $4813
@@ -126,7 +126,7 @@ EstateArt_Movingkey_E:
 EstateArt_Sealed_N:
   dw $A8CB, $E8C1, $A8CB, $E8C1, $A8CB, $E8C1
   dw $08D2, $C8C7, $08D2, $C8C7, $08D2, $C8C7
-  dw $C8D3, $C8C8, $082D, $C82E, $C8D3, $C8C8
+  dw $C8D3, $C8C8, $082D, $C82B, $C8D3, $C8C8
   dw $C8D4, $C8CA, $4832, $C834, $C8D4, $C8CA
 EstateArt_Sealed_S:
   dw $48D4, $48CA, $0837, $8838, $48D4, $48CA
@@ -136,7 +136,7 @@ EstateArt_Sealed_S:
 EstateArt_Sealed_W:
   dw $E8DA, $88DB, $C8E0, $08E1
   dw $68E2, $08E3, $C8E4, $C8E5
-  dw $E8DA, $88DB, $C83E, $C840
+  dw $E8DA, $88DB, $C82C, $C840
   dw $68E2, $08E3, $C841, $C842
   dw $E8DA, $88DB, $C8E0, $08E1
   dw $68E2, $08E3, $C8E4, $C8E5
