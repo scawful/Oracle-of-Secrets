@@ -1855,3 +1855,17 @@ RunningMan_VramState = $7F5ADB ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> 
 RunningMan_LastArea  = $7F5ADC ; 1B: cached $8A overworld area
 RunningMan_LastInd   = $7F5ADD ; 1B: cached $00 outdoors
 assert RunningMan_LastInd+1 <= $7F5B00, "RunningMan WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; MC Stretch-Mushroom ($32) Slot-2 linear 4BPP NMI VRAM cache ($7F5ADE..$7F5AE0 inside UNUSED_7F5A58..$7F5AFF)
+!STRETCH_MUSHROOM_WRAM_DEFINED = 1
+StretchMushroom_VramState = $7F5ADE ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5800..$5BFF, $01=live
+StretchMushroom_LastArea  = $7F5ADF ; 1B: cached $8A overworld area or $A0 room low byte
+StretchMushroom_LastInd   = $7F5AE0 ; 1B: cached $00 outdoors or ($80|($A1&$01)) indoors
+assert StretchMushroom_LastInd+1 <= $7F5B00, "StretchMushroom WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; Puffstool ($B1) Slot-3 linear 4BPP NMI VRAM cache ($7F5AE1..$7F5AE3 inside UNUSED_7F5A58..$7F5AFF)
+!PUFFSTOOL_WRAM_DEFINED = 1
+Puffstool_VramState = $7F5AE1 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5C00..$5FFF, $01=live
+Puffstool_LastArea  = $7F5AE2 ; 1B: cached $8A overworld area or $A0 room low byte
+Puffstool_LastInd   = $7F5AE3 ; 1B: cached $00 outdoors or ($80|($A1&$01)) indoors
+assert Puffstool_LastInd+1 <= $7F5B00, "Puffstool WRAM overlapped TEXTDECOMP ($7F5B00)"

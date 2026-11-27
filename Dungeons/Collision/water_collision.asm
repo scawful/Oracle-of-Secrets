@@ -514,6 +514,12 @@ endif
 if defined("RUNNING_MAN_WRAM_DEFINED")
   LDA.b #$00 : STA.l RunningMan_VramState
 endif
+if defined("STRETCH_MUSHROOM_WRAM_DEFINED")
+  LDA.b #$00 : STA.l StretchMushroom_VramState
+endif
+if defined("PUFFSTOOL_WRAM_DEFINED")
+  LDA.b #$00 : STA.l Puffstool_VramState
+endif
   LDA.b $A0
   CMP.b #$27 : BEQ .do_watergate
   CMP.b #$25 : BNE .skip_watergate

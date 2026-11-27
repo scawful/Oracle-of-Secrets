@@ -555,6 +555,10 @@ incsrc "Sprites/NPCs/running_man_epona.asm"
 incsrc "Sprites/Enemies/anti_kirby.asm"
 %log_end("anti_kirby", !LOG_SPRITES)
 
+%log_start("stretch_mushroom", !LOG_SPRITES)
+incsrc "Sprites/Objects/stretch_mushroom.asm"
+%log_end("stretch_mushroom", !LOG_SPRITES)
+
 %log_start("puffstool", !LOG_SPRITES)
 incsrc "Sprites/Enemies/puffstool.asm"
 %log_end("puffstool", !LOG_SPRITES)

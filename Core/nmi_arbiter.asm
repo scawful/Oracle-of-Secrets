@@ -381,8 +381,16 @@ Slot1_InvalidateAll:
 
   ; Reset active Slot-1 header if keep_owner == 0 or keep_owner != Slot1_ActiveOwner
   SEP #$20
-  TYA : BEQ .clear_header
+  TYA : BEQ .clear_all_global
   CMP.l Slot1_ActiveOwner : BEQ .done
+  BRA .clear_header
+  .clear_all_global
+    if defined("STRETCH_MUSHROOM_WRAM_DEFINED")
+      LDA.b #$00 : STA.l StretchMushroom_VramState
+    endif
+    if defined("PUFFSTOOL_WRAM_DEFINED")
+      LDA.b #$00 : STA.l Puffstool_VramState
+    endif
   .clear_header
     LDA.b #$00
     STA.l Slot1_ActiveOwner
