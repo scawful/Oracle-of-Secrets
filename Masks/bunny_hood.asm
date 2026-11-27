@@ -67,6 +67,9 @@ endif
 if !ENABLE_HORSE_FORM == 1
   CMP.b #$09 : BEQ .horse
 endif
+if defined("GORON_MASK_DEFINED")
+  CMP.b #$0B : BEQ .goron
+endif
   BRA .end
 
 .bunny
@@ -86,6 +89,11 @@ if !ENABLE_HORSE_FORM == 1
 .horse
   JSL HorseSpeed_GetSubVel|$800000
   RTL
+endif
+
+if defined("GORON_MASK_DEFINED")
+.goron
+  JML Goron_GetSubVel|$800000
 endif
 
   .end

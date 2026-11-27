@@ -118,8 +118,12 @@ Mermaid_LinkDmaPrefix:
     LDA.b #$FF
     STA.l Mermaid_UploadedFrame
     STA.l !FlipRoll_UploadedTag
+if defined("GORON_MASK_DEFINED")
+    JML Goron_LinkDmaPrefix
+else
     LDY.w #$4100 : STY.w $2116
     JML $008A12
+endif
 
 .active
   ; Map $2F & $06 (0=Up, 2=Down, 4=Left, 6=Right) -> base 0, 2, 4, 4.

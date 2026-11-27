@@ -4601,7 +4601,7 @@
       "size": 5,
       "status": "shared",
       "condition": {},
-      "lifetime": "Persistent per-file inside FreeBlock_Dreams ($7EF466..$7EF46A, strictly after Col21 $7EF45A..$7EF465): StalfosMaskOwned ($7EF466), FrogMaskOwned ($7EF467), FierceDeityMaskOwned ($7EF468), FOUNDRINGS_EX ($7EF469), MAGICRINGS_EX ($7EF46A).",
+      "lifetime": "Persistent per-file inside FreeBlock_Dreams ($7EF466..$7EF46A, strictly after Col21 $7EF45A..$7EF465): GoronMaskOwned ($7EF466), FrogMaskOwned ($7EF467), FierceDeityMaskOwned ($7EF468), FOUNDRINGS_EX ($7EF469), MAGICRINGS_EX ($7EF46A).",
       "reset": "Vanilla new-file clear ($0CC321) zeros $7EF466..$7EF46A.",
       "save": "Covered by vanilla five-page save, backup and checksum ($00897B/$00899C).",
       "provenance": [
@@ -4610,7 +4610,7 @@
       ],
       "aliases": [],
       "anchors": [
-        "StalfosMaskOwned            = $7EF466",
+        "GoronMaskOwned              = $7EF466",
         "FrogMaskOwned               = $7EF467",
         "FierceDeityMaskOwned        = $7EF468",
         "FOUNDRINGS_EX               = $7EF469",
@@ -4618,7 +4618,7 @@
       ],
       "binding": {
         "source": "shared:Core/sram.asm",
-        "symbol": "StalfosMaskOwned",
+        "symbol": "GoronMaskOwned",
         "bank00_mirror": false
       }
     },
@@ -4658,7 +4658,7 @@
       "size": 48,
       "status": "shared",
       "condition": {},
-      "lifetime": "Volatile 48-byte WRAM block inside UNUSED_7EC900 for Stalfos Bone Toss, Frog Tongue Lash, Fierce Deity Helix Beam/Tempest/SwordActive, and Mana Ring regen timer.",
+      "lifetime": "Volatile 48-byte WRAM block inside UNUSED_7EC900 for Goron Link punch/roll/spikes ($7ECF00-$7ECF08 + $7ECF4B-$7ECF4F), Frog Tongue Lash, Fierce Deity Helix Beam/Tempest/SwordActive, and Mana Ring regen timer.",
       "reset": "Cleared by ExtraMasks_ClearAll on StartupMasks, ResetToLinkGraphics, GameOver, and SaveAndQuit.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
@@ -4956,21 +4956,22 @@
     },
     {
       "id": "equip_extra_mask_sheet_bank7b",
-      "owner": "Extra Transformation Mask #7 (Stalfos) 4BPP sheet + SP-7 palette ($7B8000-$7BF01F)",
+      "owner": "Extra Transformation Mask #7 (Goron Link) 54x 32x32 4BPP frames ($7B8000-$7BEFFF), SP-7 palette ($7BF000-$7BF01F), and Goron Mask form code ($7BF020-$7BFFFF)",
       "space": "snes_rom",
       "base": 8093696,
       "size": 32768,
       "status": "shared",
       "condition": {},
-      "lifetime": "Dedicated 32 KiB ROM Bank $7B ($7B8000..$7BFFFF) via Core/Generated/extra_mask_sheets.asm.",
+      "lifetime": "Dedicated 32 KiB ROM Bank $7B ($7B8000..$7BFFFF) via Core/Generated/extra_mask_sheets.asm and Masks/goron_mask.asm.",
       "reset": "Immutable ROM.",
       "save": "Not persisted.",
       "provenance": [
-        "shared:Core/Generated/extra_mask_sheets.asm"
+        "shared:Core/Generated/extra_mask_sheets.asm",
+        "shared:Masks/goron_mask.asm"
       ],
       "aliases": [],
       "anchors": [
-        "ExtraMaskSheet_01_stalfos:"
+        "ExtraMaskSheet_01_goron:"
       ]
     },
     {

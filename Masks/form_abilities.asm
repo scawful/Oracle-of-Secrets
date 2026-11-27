@@ -372,6 +372,10 @@ FormAbilities_CutBushAt:
   RTS
 }
 
+FormAbilities_CutBushAt_Long:
+  JSR FormAbilities_CutBushAt
+  RTL
+
 ; Cut bushes/grass at 4 cardinal points around Link during Deku Spin.
 FormAbilities_SpinCutFoliage:
 {

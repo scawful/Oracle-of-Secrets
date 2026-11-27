@@ -1,6 +1,6 @@
 ; Functional Equipment: slots 0-5 legacy masks, 6-11 legacy rings, 12-17 songs,
 ; 18-23 supplies, 24 story blade, 25 heavy sword, 26-28 green/blue/red tunic
-; (GEAR band, row 0), 29-31 Row-3 Masks (Stalfos, Frog, Fierce Deity), 32-34
+; (GEAR band, row 0), 29-31 Row-3 Masks (Goron, Frog, Fierce Deity), 32-34
 ; Row-3 Rings (Mana, Charge, Whisp). 35 slots ($23).
 ; Bands, top to bottom: GEAR (swords left, owned tunics right), 3x3 MASKS | 3x3 RINGS.
 ; No group labels; one empty tile row between bands holds the full cursor box.
@@ -192,7 +192,7 @@ Menu_Equipment_Move:
 ;   Row 0 (Gear):  Story(24), Heavy(25), Green(26), Blue(27), Red(28)
 ;   Row 1 (Top):   Deku(0), Zora(1), Wolf(2) | Power(6), Armor(7), Heart(8)
 ;   Row 2 (Mid):   Bunny(3), Stone(4), Garo(5) | Light(9), Blast(10), Steadfast(11)
-;   Row 3 (Bot):   Stalfos(29), Frog(30), FierceDeity(31) | Mana(32), Charge(33), Whisp(34)
+;   Row 3 (Bot):   Goron(29), Frog(30), FierceDeity(31) | Mana(32), Charge(33), Whisp(34)
 Menu_Equipment_VisualOrder:
   db 24,25,26,27,28
   db 0,1,2,6,7,8
@@ -462,7 +462,7 @@ Menu_Equipment_Gfx:
   dw SwordGFX,SwordGFX,TunicGFX,TunicGFX,TunicGFX
 ; E2 3x3 layout (DrawMenuItem adds +4,+4):
 ;   Gear (row 10): Story (10,7), Heavy (10,11) | Green (10,18), Blue (10,21), Red (10,24)
-;   Masks 3x3 (rows 14, 17, 20; cols 6,9,12): Deku,Zora,Wolf / Bunny,Stone,Garo / Stalfos,Frog,FD
+;   Masks 3x3 (rows 14, 17, 20; cols 6,9,12): Deku,Zora,Wolf / Bunny,Stone,Garo / Goron,Frog,FD
 ;   Rings 3x3 (rows 14, 17, 20; cols 18,21,24): Power,Armor,Heart / Light,Blast,Steadfast / Mana,Charge,Whisp
 Menu_Equipment_Pos:
   dw menu_offset(10,2),menu_offset(10,5),menu_offset(10,8),menu_offset(13,2),menu_offset(13,5),menu_offset(13,8)
@@ -472,6 +472,6 @@ Menu_Equipment_Pos:
   dw menu_offset(19,14),menu_offset(19,17),menu_offset(19,20)
   dw menu_offset(6,3),menu_offset(6,7)                       ; story (10,7), heavy (10,11)
   dw menu_offset(6,14),menu_offset(6,17),menu_offset(6,20)   ; green (10,18), blue (10,21), red (10,24)
-  dw menu_offset(16,2),menu_offset(16,5),menu_offset(16,8)   ; 29..31: Stalfos, Frog, Fierce Deity (row 20)
+  dw menu_offset(16,2),menu_offset(16,5),menu_offset(16,8)   ; 29..31: Goron, Frog, Fierce Deity (row 20)
   dw menu_offset(16,14),menu_offset(16,17),menu_offset(16,20) ; 32..34: Mana, Charge, Whisp (row 20)
 assert menu_offset(6,7) == !HEAVY_ICON_POS, "SwordSlots_MarkerSlot recolors the heavy icon at menu_offset(6,7)"
