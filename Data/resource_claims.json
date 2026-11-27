@@ -146,6 +146,42 @@
       "allowed_branches": ["master", "agy/toadstool-4bpp-actors-20261127"],
       "label": "6B transient 4BPP NMI VRAM cache for Stretch-Mushroom (Slot 2) and Puffstool (Slot 3)",
       "mode": "exclusive"
+    },
+    {
+      "id": "w0-oosg-grotto-mushroom-ed",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xED",
+      "owner": "ow-toadstool / mushroom-tiles",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $10 Mushroom Grotto house: World-0 slot-3 clone of sheet $3D (Data/graphics/grotto_mushroom/gED.txt)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w0-oosg-grotto-mushroom-ea",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xEA",
+      "owner": "ow-toadstool / integrate-r3",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $10 Mushroom Grotto dressing: World-0 slot-4 clone of sheet $57 (Data/graphics/grotto_mushroom/gEA.txt)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w0-oosg-grotto-mushroom-eb",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xEB",
+      "owner": "ow-toadstool / integrate-r3",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $10 Mushroom Grotto dressing: World-0 slot-5 clone of sheet $4C (Data/graphics/grotto_mushroom/gEB.txt)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w0-oosg-snowpeak-smithy-ec",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xEC",
+      "owner": "ow-toadstool / integrate-r3",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $03 Snowpeak Swordsmiths lodge: World-0 slot-4 clone of sheet $37 (Data/graphics/snowpeak_smithy/gEC.txt)",
+      "mode": "exclusive"
     }
   ]
 }

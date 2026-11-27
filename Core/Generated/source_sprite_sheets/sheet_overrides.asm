@@ -47,134 +47,138 @@ SourceGlobalSheet_F4_w0: incbin "sheets/gF4_w0.bin"
 SourceGlobalSheet_E7_w0: incbin "sheets/gE7_w0.bin"
 SourceGlobalSheet_F5: incbin "sheets/gF5.bin"
 SourceGlobalSheet_F6_w3: incbin "sheets/gF6_w3.bin"
+SourceGlobalSheet_ED: incbin "sheets/gED.bin"
+SourceGlobalSheet_EA: incbin "sheets/gEA.bin"
+SourceGlobalSheet_EB: incbin "sheets/gEB.bin"
+SourceGlobalSheet_EC: incbin "sheets/gEC.bin"
 assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44923E
+  org $44A1A4
 SourceGlobalSheet_E8_sky_overworld_graphics: incbin "sheets/gE8_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44961E
+  org $44A584
 SourceGlobalSheet_E9_sky_overworld_graphics: incbin "sheets/gE9_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $449AD9
+  org $44AA3F
 SourceGlobalSheet_E8_sky_room_sky: incbin "sheets/gE8_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44A032
+  org $44AF98
 SourceGlobalSheet_EA_sky_overworld_graphics: incbin "sheets/gEA_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44A3A7
+  org $44B30D
 SourceGlobalSheet_EA_sky_room_sky: incbin "sheets/gEA_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44A63B
+  org $44B5A1
 SourceGlobalSheet_EB_sky_overworld_graphics: incbin "sheets/gEB_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44AA30
+  org $44B996
 SourceGlobalSheet_EC_sky_overworld_graphics: incbin "sheets/gEC_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44AE25
+  org $44BD8B
 SourceGlobalSheet_EE_sky_overworld_graphics: incbin "sheets/gEE_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44B110
+  org $44C076
 SourceGlobalSheet_EF_sky_overworld_graphics: incbin "sheets/gEF_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44B57F
+  org $44C4E5
 SourceGlobalSheet_F0_sky_overworld_graphics: incbin "sheets/gF0_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44B8E1
+  org $44C847
 SourceGlobalSheet_F1_sky_overworld_graphics: incbin "sheets/gF1_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44BC3D
+  org $44CBA3
 SourceGlobalSheet_F5_sky_overworld_graphics: incbin "sheets/gF5_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44C041
+  org $44CFA7
 SourceGlobalSheet_EB_sky_room_sky: incbin "sheets/gEB_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44C3E7
+  org $44D34D
 SourceGlobalSheet_EC_sky_room_sky: incbin "sheets/gEC_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44C809
+  org $44D76F
 SourceGlobalSheet_ED_sky_room_sky: incbin "sheets/gED_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44CB72
+  org $44DAD8
 SourceGlobalSheet_EE_sky_room_sky: incbin "sheets/gEE_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44CF23
+  org $40FB95
 SourceGlobalSheet_EF_sky_room_sky: incbin "sheets/gEF_sky_room_sky.bin"
-  assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
+  assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44D38E
+  org $40F762
 SourceGlobalSheet_F0_sky_room_sky: incbin "sheets/gF0_sky_room_sky.bin"
-  assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
+  assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44D7C1
+  org $40F2C3
 SourceGlobalSheet_F1_sky_room_sky: incbin "sheets/gF1_sky_room_sky.bin"
-  assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
-endif
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44DC60
-SourceGlobalSheet_DF_sky_overworld_graphics: incbin "sheets/gDF_sky_overworld_graphics.bin"
-  assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
-endif
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $40FC1A
-SourceGlobalSheet_E0_sky_overworld_graphics: incbin "sheets/gE0_sky_overworld_graphics.bin"
-  assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
-endif
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $40F8EA
-SourceGlobalSheet_E1_sky_overworld_graphics: incbin "sheets/gE1_sky_overworld_graphics.bin"
-  assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
-endif
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $40F606
-SourceGlobalSheet_E2_sky_overworld_graphics: incbin "sheets/gE2_sky_overworld_graphics.bin"
-  assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
-endif
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $40F1DC
-SourceGlobalSheet_FD_sky_overworld_graphics: incbin "sheets/gFD_sky_overworld_graphics.bin"
   assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
   org $43A000
+SourceGlobalSheet_DF_sky_overworld_graphics: incbin "sheets/gDF_sky_overworld_graphics.bin"
+  assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
+endif
+if !ENABLE_SKY_OVERWORLD_GRAPHICS
+  org $43A34F
+SourceGlobalSheet_E0_sky_overworld_graphics: incbin "sheets/gE0_sky_overworld_graphics.bin"
+  assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
+endif
+if !ENABLE_SKY_OVERWORLD_GRAPHICS
+  org $43A735
+SourceGlobalSheet_E1_sky_overworld_graphics: incbin "sheets/gE1_sky_overworld_graphics.bin"
+  assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
+endif
+if !ENABLE_SKY_OVERWORLD_GRAPHICS
+  org $43AA65
+SourceGlobalSheet_E2_sky_overworld_graphics: incbin "sheets/gE2_sky_overworld_graphics.bin"
+  assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
+endif
+if !ENABLE_SKY_OVERWORLD_GRAPHICS
+  org $43AD49
+SourceGlobalSheet_FD_sky_overworld_graphics: incbin "sheets/gFD_sky_overworld_graphics.bin"
+  assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
+endif
+if !ENABLE_SKY_OVERWORLD_GRAPHICS
+  org $43B173
 SourceGlobalSheet_FE_sky_overworld_graphics: incbin "sheets/gFE_sky_overworld_graphics.bin"
   assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
 endif
 if !ENABLE_D3_PRISON_SEQUENCE
-  org $43A3F6
+  org $43B569
 SourceGlobalSheet_FC_d3_prison_sequence: incbin "sheets/gFC_d3_prison_sequence.bin"
   assert pc() <= $43C000, "New global sheets crossed bank $43 overflow slot"
 endif
@@ -305,13 +309,13 @@ else
 endif
 org $5DFCE9 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
-  db $9A
+  db $AA
 else
   db $97
 endif
 org $5DFD69 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
-  db $D9
+  db $3F
 else
   db $BF
 endif
@@ -532,229 +536,257 @@ org $5DFCF7 ; @hook module=Core kind=data protected_size=1
   db $8D
 org $5DFD77 ; @hook module=Core kind=data protected_size=1
   db $6C
+; Global $ED [world 0:LW] (sprite-relative $7A): OW $10 slot-3 copy of sheet $3D with 43 Minish Cap mushroom-house chars (D1 Mushroom Grotto door, entrance 0x26) and 14 mushroom-dress chars; chars $0D4/$0FE/$0F4-$0F6 kept; generated by Scripts/Generate/stage_grotto_mushroom.py + stage_grotto_mushroom_dress.py.
+org $5DFC0E ; @hook module=Core kind=data protected_size=1
+  db $C4
+org $5DFC8E ; @hook module=Core kind=data protected_size=1
+  db $92
+org $5DFD0E ; @hook module=Core kind=data protected_size=1
+  db $3E
+; Global $EA [world 0:LW] (sprite-relative $77): OW $10 slot-4 copy of sheet $57 with 8 Minish Cap mushroom-dress chars ($104/$105/$114/$115/$11D/$11E/$128/$12F; none drawn by $10 or its $9E canopy overlay); every other map keeps $57; generated by Scripts/Generate/stage_grotto_mushroom_dress.py.
+org $5DFC0B ; @hook module=Core kind=data protected_size=1
+  db $C4
+org $5DFC8B ; @hook module=Core kind=data protected_size=1
+  db $96
+org $5DFD0B ; @hook module=Core kind=data protected_size=1
+  db $87
+; Global $EB [world 0:LW] (sprite-relative $78): OW $10 slot-5 copy of sheet $4C with 6 Minish Cap mushroom-dress chars ($153/$158/$15B/$15E/$16F/$17D; none drawn by $10 or its $9E canopy overlay); every other map keeps $4C; generated by Scripts/Generate/stage_grotto_mushroom_dress.py.
+org $5DFC0C ; @hook module=Core kind=data protected_size=1
+  db $C4
+org $5DFC8C ; @hook module=Core kind=data protected_size=1
+  db $9B
+org $5DFD0C ; @hook module=Core kind=data protected_size=1
+  db $24
+; Global $EC [world 0:LW] (sprite-relative $79): OW $03 slot-4 copy of sheet $37 plus the 20 sheet-$64 chars of the Swordsmiths lodge (log gable, chimney cap; 7 moved to blank $37 indices); $04-$07 keep $37; generated by Scripts/Generate/stage_toadstool_east.py.
+org $5DFC0D ; @hook module=Core kind=data protected_size=1
+  db $C4
+org $5DFC8D ; @hook module=Core kind=data protected_size=1
+  db $9F
+org $5DFD0D ; @hook module=Core kind=data protected_size=1
+  db $AE
 ; Global $E8 [world 2:Special] (sprite-relative $75): [ENABLE_SKY_OVERWORLD_GRAPHICS] Korok Cove KC-1 Slot 5 HIGH ($81/$82/$89/$8A): literal Capcom Minish Cap Golden Acorn Shrine, Horizontal Log Bridge, Timber Pier, and forest ground tiles.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC49 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCC9 ; @hook module=Core kind=data protected_size=1
-  db $92
+  db $A1
 org $5DFD49 ; @hook module=Core kind=data protected_size=1
-  db $3E
+  db $A4
 endif
 ; Global $E9 [world 2:Special] (sprite-relative $76): [ENABLE_SKY_OVERWORLD_GRAPHICS] Korok Cove KC-1 Slot 3 HIGH ($81/$82/$89/$8A): preserves all 6 live $3D locals ($14/$16/$26/$2B/$36/$3B); packs Hollow Stump, Lily/Lotus pads, Deepwood Ivy Stone, Lantern, and Clover Canopy.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4A ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCA ; @hook module=Core kind=data protected_size=1
-  db $96
+  db $A5
 org $5DFD4A ; @hook module=Core kind=data protected_size=1
-  db $1E
+  db $84
 endif
 ; Global $EA [world 2:Special] (sprite-relative $77): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 3 HIGH ($87 Aeranima Tower Bank A): preserves 10 retained Turtle-Rock gED.txt locals + Aeranima Tower HI chars.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4B ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCB ; @hook module=Core kind=data protected_size=1
-  db $A0
+  db $AF
 org $5DFD4B ; @hook module=Core kind=data protected_size=1
-  db $32
+  db $98
 endif
 ; Global $EA [world 3:Dungeon] (sprite-relative $77): [ENABLE_SKY_ROOM_SKY] Sky room sky layer: legacy 1B with tiles 00-18 replaced by the picked candidate-A cloud chars (scawful 2026-11-10 'Sky in $A0'); 30-3F kept; binding is flag-gated.
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6B ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCEB ; @hook module=Core kind=data protected_size=1
-  db $A3
+  db $B3
 org $5DFD6B ; @hook module=Core kind=data protected_size=1
-  db $A7
+  db $0D
 endif
 ; Global $EB [world 2:Special] (sprite-relative $78): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared slot 0 (HIGH): preserves all 41 used Sky chars + $1D; packs 22 Wind Tribe Ramp B chars (Wind Crest, Steps, Threshold, Bridges, Pylon) in free locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4C ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCC ; @hook module=Core kind=data protected_size=1
-  db $A6
+  db $B5
 org $5DFD4C ; @hook module=Core kind=data protected_size=1
-  db $3B
+  db $A1
 endif
 ; Global $EC [world 2:Special] (sprite-relative $79): [ENABLE_SKY_OVERWORLD_GRAPHICS] Selected Revision03 Sky material binding; page-local definitions preserve the shared dictionary; private composition.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4D ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCD ; @hook module=Core kind=data protected_size=1
-  db $AA
+  db $B9
 org $5DFD4D ; @hook module=Core kind=data protected_size=1
-  db $30
+  db $96
 endif
 ; Global $EE [world 2:Special] (sprite-relative $7B): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky port slot 4 (be8a E2): pack86 rim art; proposal only.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4F ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCF ; @hook module=Core kind=data protected_size=1
-  db $AE
+  db $BD
 org $5DFD4F ; @hook module=Core kind=data protected_size=1
-  db $25
+  db $8B
 endif
 ; Global $EF [world 2:Special] (sprite-relative $7C): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky slot 5 (HIGH): preserves all 41 used Sky chars; packs 23 Wind Tribe Ramp B chars (5<->6 swapped for $87 Row 7 HI) in free locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC50 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD0 ; @hook module=Core kind=data protected_size=1
-  db $B1
+  db $C0
 org $5DFD50 ; @hook module=Core kind=data protected_size=1
-  db $10
+  db $76
 endif
 ; Global $F0 [world 2:Special] (sprite-relative $7D): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared static slot 6 (LOW): preserves all 18 $87 $F0 chars + 14 $3E Sky chars; adds 9 static $0094 Wind Tribe Blue-Sky Cloud Bank chars + void.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC51 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD1 ; @hook module=Core kind=data protected_size=1
-  db $B5
+  db $C4
 org $5DFD51 ; @hook module=Core kind=data protected_size=1
-  db $7F
+  db $E5
 endif
 ; Global $F1 [world 2:Special] (sprite-relative $7E): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared slot 7 (LOW): preserves 18 used $59 top locals + $23 void + 7 $F1 cliff corners; packs 24 static Wind Tribe Ramp A chars (terraces, collars, bollards, Soaring pad, Wind-Birds).
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC52 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD2 ; @hook module=Core kind=data protected_size=1
-  db $B8
+  db $C8
 org $5DFD52 ; @hook module=Core kind=data protected_size=1
-  db $E1
+  db $47
 endif
 ; Global $F5 [world 2:Special] (sprite-relative $82): [ENABLE_SKY_OVERWORLD_GRAPHICS] Consolidated Sky slot-1 material variant ($84-$87, $8C-$8F, $94; merges $F2's 4 unique $87 s1 locals $00/$07/$1A/$36 with zero pixel conflicts, freeing World-2 $F2); F5 removed from wall-kit eligibility; F3/F4 remain Glacia-owned.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC56 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD6 ; @hook module=Core kind=data protected_size=1
-  db $BC
+  db $CB
 org $5DFD56 ; @hook module=Core kind=data protected_size=1
-  db $3D
+  db $A3
 endif
 ; Global $EB [world 3:Dungeon] (sprite-relative $78): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Q-OOS-03 Slot 4: Sheet $0E with Option A Big Chest tiles ($06-$07,$16-$17,$20-$21,$26-$27,$30-$31) + 17 preserved D8/$8C/$9C chars + 25 SkyRoom BG1 cloud tiles in verified-free locals $00-$05,$09-$0B,$0D-$15,$19-$1F.
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6C ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCEC ; @hook module=Core kind=data protected_size=1
-  db $C0
+  db $CF
 org $5DFD6C ; @hook module=Core kind=data protected_size=1
-  db $41
+  db $A7
 endif
 ; Global $EC [world 3:Dungeon] (sprite-relative $79): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 1: Sheet $01 preserving $078-$07F + 56 Minish Cap Palace-of-Winds Sandstone wall/corner glyphs in $040-$077 (D8-room-scoped via WallSel sync_style $86).
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6D ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCED ; @hook module=Core kind=data protected_size=1
-  db $C3
+  db $D3
 org $5DFD6D ; @hook module=Core kind=data protected_size=1
-  db $E7
+  db $4D
 endif
 ; Global $ED [world 3:Dungeon] (sprite-relative $7A): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Q-OOS-03 Slot 6: Sheet $1B preserving $28-$3F + 34 vanilla Sheet $16 pipe tiles ($00-$27, index 7 matted to 0) coexisting with Slot-4 $EB clouds.
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6E ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCEE ; @hook module=Core kind=data protected_size=1
-  db $C8
+  db $D7
 org $5DFD6E ; @hook module=Core kind=data protected_size=1
-  db $09
+  db $6F
 endif
 ; Global $EE [world 3:Dungeon] (sprite-relative $7B): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 0 (sync_style $88): Sheet $0A preserving $015 void + literal Minish Cap Celestial Marble whole-family doors ($00/$18/$1C/$1E/$02/$A6 NE arch).
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC6F ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCEF ; @hook module=Core kind=data protected_size=1
-  db $CB
+  db $DA
 org $5DFD6F ; @hook module=Core kind=data protected_size=1
-  db $72
+  db $D8
 endif
 ; Global $EF [world 3:Dungeon] (sprite-relative $7C): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 1 (sync_style $88): Sheet $01 preserving $078-$07F + 50 literal minish_castle_03.png Celestial Ivory-Marble ashlar wall & corner glyphs in $040-$077.
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC70 ; @hook module=Core kind=data protected_size=1
-  db $C4
+  db $C0
 org $5DFCF0 ; @hook module=Core kind=data protected_size=1
-  db $CF
+  db $FB
 org $5DFD70 ; @hook module=Core kind=data protected_size=1
-  db $23
+  db $95
 endif
 ; Global $F0 [world 3:Dungeon] (sprite-relative $7D): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 2 (sync_style $88): World-3 $E8 + literal Minish Cap marble door lintels, keystone crests, and seamless marble bombable walls ($2E).
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC71 ; @hook module=Core kind=data protected_size=1
-  db $C4
+  db $C0
 org $5DFCF1 ; @hook module=Core kind=data protected_size=1
-  db $D3
+  db $F7
 org $5DFD71 ; @hook module=Core kind=data protected_size=1
-  db $8E
+  db $62
 endif
 ; Global $F1 [world 3:Dungeon] (sprite-relative $7E): [ENABLE_SKY_ROOM_SKY] Aether Spire D8 Slot 5 (sync_style $88): Sheet $22 preserving chests/statues/switches + fluted marble door surrounds ($140-$171) and Rm $90 South Fancy Exit columns ($14C-$17F).
 if !ENABLE_SKY_ROOM_SKY
 org $5DFC72 ; @hook module=Core kind=data protected_size=1
-  db $C4
+  db $C0
 org $5DFCF2 ; @hook module=Core kind=data protected_size=1
-  db $D7
+  db $F2
 org $5DFD72 ; @hook module=Core kind=data protected_size=1
-  db $C1
+  db $C3
 endif
 ; Global $DF [world 2:Special] (sprite-relative $6C): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 3 HIGH ($84-$86, $8C-$8F): Minish Cap cloud-cradled cliffs, cumulus bellies, sculpted clouds, inner corners ($8DC/$8F4), sky bridges, and $8C slim bollard; preserves all 9 gED.txt Wind Tribe Ramp B locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC40 ; @hook module=Core kind=data protected_size=1
-  db $C4
+  db $C3
 org $5DFCC0 ; @hook module=Core kind=data protected_size=1
-  db $DC
+  db $A0
 org $5DFD40 ; @hook module=Core kind=data protected_size=1
-  db $60
+  db $00
 endif
 ; Global $E0 [world 2:Special] (sprite-relative $6D): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 4 HIGH ($86 Loomi Sky Village): Azure/Coral/Mint 4x4 Mushroom Cottages, 3x3 Ceramic Pot House, 2x2 Clovers, Blossom Bushes, Stepping Path, Fence, and Signpost.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC41 ; @hook module=Core kind=data protected_size=1
-  db $C0
+  db $C3
 org $5DFCC1 ; @hook module=Core kind=data protected_size=1
-  db $FC
+  db $A3
 org $5DFD41 ; @hook module=Core kind=data protected_size=1
-  db $1A
+  db $4F
 endif
 ; Global $E1 [world 2:Special] (sprite-relative $6E): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 4 HIGH ($84+$85 Wind Tribe Temple & Basin): modular 6x5/8x5 sandstone Temple Facade, stepped Wind Shrine basin rim & $22 stairs, plaza pavers, pillars, and 2x2 Wind Altar.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC42 ; @hook module=Core kind=data protected_size=1
-  db $C0
+  db $C3
 org $5DFCC2 ; @hook module=Core kind=data protected_size=1
-  db $F8
+  db $A7
 org $5DFD42 ; @hook module=Core kind=data protected_size=1
-  db $EA
+  db $35
 endif
 ; Global $E2 [world 2:Special] (sprite-relative $6F): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 7 LOW ($87 Aether Spire): preserves gF1.txt $00..$1F (anim=$59 DMA guard) + $23 void + $27 snow; packs snow-cliff cumulus skirts, bellies, and 4x8 south stairs in $20..$3F.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC43 ; @hook module=Core kind=data protected_size=1
-  db $C0
+  db $C3
 org $5DFCC3 ; @hook module=Core kind=data protected_size=1
-  db $F6
+  db $AA
 org $5DFD43 ; @hook module=Core kind=data protected_size=1
-  db $06
+  db $65
 endif
 ; Global $FD [world 2:Special] (sprite-relative $8A): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 4 HIGH ($87 Aeranima Tower Bank B): dedicated $87 Aeranima Tower HI chars (walls, balconies, turrets, crown, grand stairs).
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC5E ; @hook module=Core kind=data protected_size=1
-  db $C0
+  db $C3
 org $5DFCDE ; @hook module=Core kind=data protected_size=1
-  db $F1
+  db $AD
 org $5DFD5E ; @hook module=Core kind=data protected_size=1
-  db $DC
+  db $49
 endif
 ; Global $FE [world 2:Special] (sprite-relative $8B): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 5 HIGH ($87 Aeranima Tower Bank C): preserves 7 retained Turtle-Rock gEF.txt locals + remaining Aeranima Tower HI chars.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC5F ; @hook module=Core kind=data protected_size=1
   db $C3
 org $5DFCDF ; @hook module=Core kind=data protected_size=1
-  db $A0
+  db $B1
 org $5DFD5F ; @hook module=Core kind=data protected_size=1
-  db $00
+  db $73
 endif
 ; Global $FC [world 3:Dungeon] (sprite-relative $89): [ENABLE_D3_PRISON_SEQUENCE] Kalyxo Castle room $54 Slot 3 (spr $89, W3 Dungeon only): Armos Knight ($1D) preserving all 58 native Armos tiles with room $54 reclaimed Blade tiles in verified-empty slots $CE-$CF/$DE-$DF/$EE-$EF; leaves OOSG W3 $E3-$E6 untouched.
 if !ENABLE_D3_PRISON_SEQUENCE
 org $5DFC7D ; @hook module=Core kind=data protected_size=1
   db $C3
 org $5DFCFD ; @hook module=Core kind=data protected_size=1
-  db $A3
+  db $B5
 org $5DFD7D ; @hook module=Core kind=data protected_size=1
-  db $F6
+  db $69
 endif
 pullpc
