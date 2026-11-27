@@ -161,7 +161,7 @@ GirlMaku_Interact:
 }
 
 ; After msg $0233 closes, if Link still holds the Abyss lock (SavedWorld=$40)
-; and has the sword, drive AbyssIntro_ReturnHome_Step (spin/flash -> LW $2A).
+; and has the sword, drive AbyssIntro_ReturnHome_Step (spin/flash -> Old Maku Grove $80).
 ; SprMiscE: 1 = wait for message close, 2 = FSM running (keeps Interact here
 ; while SprMiscB is still 0 during the spin wait).
 GirlMaku_ReturnHome:

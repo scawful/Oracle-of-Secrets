@@ -150,6 +150,9 @@ org JumpTableLocal
   SEP #$30
   RTL
 
+org $2D8000
+incsrc "Overworld/village_bar_exit.asm"
+
 org $30A000
 incsrc "Sprites/NPCs/maku_tree.asm"
 
@@ -582,10 +585,14 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertEqual(h.get(LINK_DAMAGE_LOCK), 0x00)
         self.assertEqual(h.get(FORCE_SPIN), 0x00)
         self.assertEqual(h.get(SPR_STATE + slot), 0x00)
-        # Cached LW $2A coordinates (Y=$0AB0, X=$0530, Area=$002A)
-        self.assertEqual(h.get16(OW_CACHE_MIRROR + 0x00), 0x002A)
-        self.assertEqual(h.get16(OW_CACHE_MIRROR + 0x08), 0x0AB0)
-        self.assertEqual(h.get16(OW_CACHE_MIRROR + 0x0A), 0x0530)
+        # Enter the western grove facing north. Walking out still returns to the Glade.
+        self.assertEqual(h.get16(OW_CACHE_MIRROR), 0x0080)
+        self.assertEqual(h.get16(OW_CACHE_MIRROR + 0x08), 0x0108)
+        self.assertEqual(h.get16(OW_CACHE_MIRROR + 0x0A), 0x0070)
+        self.assertEqual(h.get16(0x0696), 0xFFFF)
+        self.assertEqual(h.get16(0x7EC100), 0x002A)
+        self.assertEqual(h.get16(0x7EC108), 0x0A63)
+        self.assertEqual(h.get16(0x7EC10A), 0x0518)
 
     def test_girl_maku_front_approach_talk_band(self) -> None:
         # Link walking straight up stops with feet at dy=+16 (root tiles block him).
@@ -686,9 +693,15 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertEqual(h.get(SPR_ACTION + slot), 0x02)
         self.assertEqual(h.received_items, [])
 
+        # Contact before Dream-Root leaves both items in the forest.
+        h.damage_to_player_hit = True
+        h.call_jsl("Sprite_Collectible_Long", x=slot, db=0x19)
+        self.assertEqual(h.received_items, [])
+        self.assertEqual((h.get(SWORD), h.get(SHIELD), h.get(SPR_STATE + slot)), (0, 0, 9))
+
+        h.put(MOON_PEARL, 1)
         # Contact -> Link_ReceiveItem(Y=0, $02E9=0), immediate Sword/Shield/slot sync,
         # SprState cleared to 0, SprAction NOT set to 4.
-        h.damage_to_player_hit = True
         h.put(ITEM_RECEIPT_FLAG, 0x5A)
         h.put(HUD_REDRAW, 0x00)
         h.call_jsl("Sprite_Collectible_Long", x=slot, db=0x19)
