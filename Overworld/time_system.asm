@@ -539,13 +539,15 @@ TimeSystem_IncrementTime:
 
   .increase_hours
   LDA #$00 : STA.l TimeState.Minutes
-  LDA.l TimeState.Hours : INC A : STA.l TimeState.Hours
-  CMP #$18 : BPL .reset_hours ; hours = 24 ?
-    SEC : RTS
-
-  .reset_hours
-  JSR CheckForDailyQuests
-  LDA.b #$00 : STA.l TimeState.Hours
+  LDA.l TimeState.Hours : INC A
+  CMP #$18 : BMI .store_hours ; hours < 24 ?
+    JSR CheckForDailyQuests ; Magic Bean growth only; does not read Hours
+    LDA.b #$00
+  .store_hours
+  STA.l TimeState.Hours
+  ; Dynamic weather hour rollover (Overworld/weather_dynamic.asm). Runs here
+  ; so every caller (COLORSUB stage paths too) ticks once per new hour.
+  JSL Weather_HourTick
   SEC : RTS
 }
 

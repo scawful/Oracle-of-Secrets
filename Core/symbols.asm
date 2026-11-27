@@ -483,6 +483,18 @@ RocsCape_MantleUploadedTag  = $7ECFCA ; 1B: 0=invalid/dirty, $80|frame=uploaded 
 RocsCape_MantleWramEnd      = $7ECFCB
 assert RocsCape_MantleWramEnd <= $7ED000
 
+; Dynamic weather (Overworld/weather_dynamic.asm), $7ECFF1..$7ECFF6, after the
+; SkyArc MirrorLight/SkyD8Gate reservation ($7ECFCB..$7ECFF0), strictly < $7ED000.
+; Volatile: garbage is reset to Clear by Weather_Validate on first use.
+Weather_Current             = $7ECFF1 ; 1B: effective tier here (0 Clear,1 Overcast,2 Rain,3 Storm)
+Weather_Target              = $7ECFF2 ; 1B: global ambient tier rolled on hour rollover
+Weather_Source              = $7ECFF3 ; 1B: 0 ambient, 1 story, 2 Song of Storms
+Weather_HoursLeft           = $7ECFF4 ; 1B: in-game hours until the next ambient roll (0-6)
+Weather_LastHour            = $7ECFF5 ; 1B: last TimeState.Hours seen by Weather_HourTick
+Weather_OverlaySubState     = $7ECFF6 ; 1B: sync tag (Source<<4 | Current) from the last resolve
+Weather_WramEnd             = $7ECFF7
+assert Weather_Current == $7ECFF1 && Weather_WramEnd <= $7ED000
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1

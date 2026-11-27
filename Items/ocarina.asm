@@ -464,21 +464,17 @@ OcarinaEffect_SummonStorms:
   ; FIRST: Check if rain is already active - always allow dismissal
   ; This must come before area checks so you can dismiss from any area
   LDA.l $7EE00E : BNE .dismiss_storms
+  ; Ambient rain here (dynamic weather, not story-locked) is dismissable too.
+  JSL Weather_IsAmbientRainHere_Long : BCS .dismiss_storms
 
   ; Area checks only apply when trying to SUMMON rain
   LDA.w $8A : CMP.b #$00 : BNE +
                 JMP .check_for_magic_bean
               +
-              CMP.b #$2E : BEQ .jump_error_beep  ; Zora areas already have rain
-              CMP.b #$2F : BEQ .jump_error_beep
-    ; Check for areas which should not be allowed to have rain
-    CMP.b #$05 : BEQ .jump_error_beep
-    CMP.b #$06 : BEQ .jump_error_beep
-    CMP.b #$07 : BEQ .jump_error_beep
-    CMP.b #$10 : BEQ .jump_error_beep
-    CMP.b #$18 : BEQ .jump_error_beep
-    CMP.b #$28 : BEQ .jump_error_beep
-    CMP.b #$29 : BNE .no_error_beep
+  ; Biome rules (Weather_BiomeClass, Overworld/weather_dynamic.asm) refuse the
+  ; same light world areas as the old list: $05-$07 alpine, $10/$18 arid,
+  ; $28/$29 sheltered, $2E/$2F Zora permanent rain. Areas $40+ stay allowed.
+  JSL Weather_CanSummonHere : BCS .no_error_beep
 
   .jump_error_beep
     JMP .error_beep
@@ -489,6 +485,8 @@ OcarinaEffect_SummonStorms:
   JMP .summon_storms
 
   .dismiss_storms
+      ; Clear dynamic weather too: 4 in-game hours of guaranteed sun.
+      JSL Weather_OnSongDismiss
       ; Check for Zora Temple Waterfall area — show first-time hint
       LDA.w $8A : CMP.b #$1E : BNE .normal_dismiss
         LDA.l ZoraWaterfallHint : BNE .skip_waterfall_hint
@@ -547,6 +545,7 @@ OcarinaEffect_SummonStorms:
     .summon_storms
     ; Set the flag first so the reload routine sees it
     LDA #$01 : STA $7EE00E
+    JSL Weather_OnSongSummon ; Song of Storms owns the sky until dismissed
     ; Trigger overlay reload - will load rain due to $7EE00E flag
     JSL Overworld_ReloadSubscreenOverlayAndAdvance_long
     ; Set up visibility and color math

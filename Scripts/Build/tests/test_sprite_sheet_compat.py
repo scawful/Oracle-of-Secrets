@@ -190,30 +190,47 @@ class TestSpriteSheetCompat(unittest.TestCase):
         self.assertIn("0x5C00", cols[0]["vram_targets"])
 
     def test_sw80_kydrog_stalfos_art_preserves_kydrog_farore_and_flags_slot3_regression(self):
-        # Live converged kydrog.asm uses Slot 0 + Slot 1 ($50, $54), leaving Kydrog (0x7B Slot 3),
-        # Farore (0x73 Slot 2), and glade animals (0x59/0x5A Slot 3) intact; a Slot 1 sprite collides.
+        # Landed kydrog.asm swaps Slot 0 + Slot 3 ($50, $5C). Kydrog (0x7B) switches to Slot 1 sheet $43
+        # (KydrogBossSheet43_Draw), glade animals (0x59/0x5A) are removed by KydrogAmbush_ClearAnimals
+        # first, Farore (0x73) keeps Slot 2 $55, and Slot 1 BlueSoldier (0x41) is untouched. Any other
+        # Slot 3 sprite on SW $80 (Cucco 0x0B) is still flagged.
+        contracts = cssc.parse_runtime_vram_contracts(ROOT)
+        self.assertEqual(contracts["kydrog_ambush_area"], 0x80)
+        self.assertEqual(contracts["kydrog_ambush_draw"], (1, 0xB6))
+        self.assertEqual(contracts["kydrog_ambush_cleared"], {0x59, 0x5A})
+
         b = SyntheticRomBuilder()
         b.set_ow_meta(0x80, 1, 0x0C)
-        b.set_ow_sprites(0x80, 1, [(16, 8, 0x7B), (30, 7, 0x73), (17, 4, 0x59), (26, 11, 0x5A), (12, 12, 0x41)])
+        b.set_ow_sprites(0x80, 1, [
+            (16, 8, 0x7B), (30, 7, 0x73), (17, 4, 0x59), (26, 11, 0x5A), (12, 12, 0x41), (20, 20, 0x0B),
+        ])
         rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
         cols = [c for c in rep["ow_runtime_vram_collisions"] if c["map_id"] == "0x80"]
-        victims = {c["victim_sprite_id"] for c in cols}
-        self.assertEqual(victims, {"0x41"})
-        self.assertNotIn("0x7B", victims)
-        self.assertNotIn("0x73", victims)
+        self.assertEqual({(c["victim_sprite_id"], c["colliding_slot"]) for c in cols}, {("0x0B", 3)})
 
-        # If kydrog.asm regresses back to Slot 3 ($5C), Kydrog (0x7B) + animals (0x59/0x5A) are flagged, not Farore.
-        legacy_contracts = cssc.parse_runtime_vram_contracts(ROOT)
-        legacy_contracts["kydrog_stalfos_slots"] = [(0, 0xBB), (3, 0x80)]
-        with mock.patch.object(cssc, "parse_runtime_vram_contracts", return_value=legacy_contracts):
-            rep_reg = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
-        reg_victims = {
-            c["victim_sprite_id"] for c in rep_reg["ow_runtime_vram_collisions"] if c["map_id"] == "0x80"
-        }
-        self.assertIn("0x7B", reg_victims)
-        self.assertIn("0x59", reg_victims)
-        self.assertIn("0x5A", reg_victims)
-        self.assertNotIn("0x73", reg_victims)
+        # Without the Cucco the landed ambush is clean.
+        b.set_ow_sprites(0x80, 1, [(16, 8, 0x7B), (30, 7, 0x73), (17, 4, 0x59), (26, 11, 0x5A), (12, 12, 0x41)])
+        rep_clean = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        self.assertEqual([c for c in rep_clean["ow_runtime_vram_collisions"] if c["map_id"] == "0x80"], [])
+
+        def victims_with(**overrides):
+            patched = dict(contracts, **overrides)
+            with mock.patch.object(cssc, "parse_runtime_vram_contracts", return_value=patched):
+                r = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+            return {c["victim_sprite_id"] for c in r["ow_runtime_vram_collisions"] if c["map_id"] == "0x80"}
+
+        # Regression: swap writes Slot 1 -> Kydrog's ambush art and the Slot 1 soldier are hit, not Farore.
+        reg1 = victims_with(kydrog_stalfos_slots=[(0, 0xBB), (1, 0x80)])
+        self.assertIn("0x7B", reg1)
+        self.assertIn("0x41", reg1)
+        self.assertNotIn("0x73", reg1)
+        # Regression: swap writes Slot 2 -> Farore is hit.
+        self.assertIn("0x73", victims_with(kydrog_stalfos_slots=[(0, 0xBB), (2, 0x80)]))
+        # Regression: ClearAnimals dropped -> Slot 3 birds/squirrels are hit again.
+        reg_animals = victims_with(kydrog_ambush_cleared=set())
+        self.assertEqual(reg_animals, {"0x59", "0x5A"})
+        # Ambush sheet not loaded in Kydrog's draw slot -> Kydrog flagged.
+        self.assertEqual(victims_with(kydrog_ambush_draw=(1, 0xBC)), {"0x7B"})
 
     def test_ow2a_soldier_0x80_skeleton_rejected_and_intropatrol_scoped(self):
         b = SyntheticRomBuilder()
@@ -353,7 +370,7 @@ class TestSpriteSheetCompat(unittest.TestCase):
     def test_runtime_vram_asm_parser_reads_repo_contracts(self):
         contracts = cssc.parse_runtime_vram_contracts(ROOT)
         self.assertEqual(contracts["girl_maku_slots"], {0, 1, 2, 3})
-        self.assertEqual(contracts["kydrog_stalfos_slots"], [(0, 0xBB), (1, 0x80)])
+        self.assertEqual(contracts["kydrog_stalfos_slots"], [(0, 0xBB), (3, 0x80)])
         self.assertEqual(contracts["eon_owl_arrival"], {"area": 0x40, "spriteset": 0x18, "slot": 0, "sheet": 0xB5})
         self.assertEqual(contracts["wolfos_slots"], {2, 3})
 
@@ -377,6 +394,93 @@ class TestSpriteSheetCompat(unittest.TestCase):
                 rc_dirty = cssc.main(["--rom", str(dirty_path), "--strict"])
             self.assertEqual(rc_clean, 0)
             self.assertEqual(rc_dirty, 1)
+
+    # --- Weather_SpriteSwapTable validator (weather_swap_unbacked) ---
+
+    @staticmethod
+    def _weather_text(table_body: str, terminate: bool = True) -> str:
+        real = (ROOT / cssc.WEATHER_ASM_REL).read_text(encoding="utf-8")
+        prefix = real[:real.index("Weather_SpriteSwapTable:")]
+        return (
+            prefix + "Weather_SpriteSwapTable:\n" + table_body
+            + ("  db $FF\n" if terminate else "") + "\nWeather_Validate:\n  RTS\n"
+        )
+
+    @staticmethod
+    def _octorok_rom() -> SyntheticRomBuilder:
+        b = SyntheticRomBuilder()
+        # OW $00 (TEMPERATE) ph1: SS $04 Slot 2 = $7F -> Octorok -> Octoballoon is backed.
+        b.set_ow_meta(0x00, 1, 0x04)
+        b.set_ow_sprites(0x00, 1, [(10, 10, 0x08)])
+        return b
+
+    def test_weather_swap_real_table_passes(self):
+        spec = cssc.load_weather_swap_spec(ROOT)
+        self.assertTrue(spec["present"])
+        self.assertEqual(spec["errors"], [])
+        self.assertEqual(len(spec["biome_class"]), 0xC0)
+        self.assertEqual(
+            [(e["req_sheet"], e["src"], e["dst"], e["min_tier"]) for e in spec["entries"]],
+            [(0x7F, 0x08, 0x0F, 2), (0x8B, 0x08, 0x0F, 2)],
+        )
+        rep = cssc.scan_rom_sprite_compat(bytes(self._octorok_rom().rom), root=ROOT)
+        self.assertTrue(rep["weather_swap_table_present"])
+        self.assertEqual(rep["summary"]["weather_swap_unbacked"], 0)
+        self.assertEqual(rep["weather_swap_unbacked"], [])
+
+    def test_weather_swap_area_missing_dst_sheet(self):
+        b = self._octorok_rom()
+        # $7F loaded in Slot 3: the ASM swap fires (sheet is loaded) but Octoballoon needs it in Slot 2.
+        b.set_spriteset(0x30, [0xBB, 0xBC, 0xBD, 0x7F])
+        b.set_ow_meta(0x01, 2, 0x30)            # TEMPERATE -> flagged
+        b.set_ow_sprites(0x01, 2, [(10, 10, 0x08)])
+        b.set_ow_meta(0x2E, 2, 0x30)            # NONE (Zora permanent rain) -> never swaps
+        b.set_ow_sprites(0x2E, 2, [(10, 10, 0x08)])
+        rep = cssc.scan_rom_sprite_compat(bytes(b.rom), root=ROOT)
+        found = rep["weather_swap_unbacked"]
+        self.assertEqual(rep["summary"]["weather_swap_unbacked"], 1)
+        self.assertEqual(
+            [(f["kind"], f["map_id"], f["phase"], f["dst_sprite"], f["required_slot"]) for f in found],
+            [("area_missing_dst_sheet", "0x01", 2, "0x0F", 2)],
+        )
+
+    def test_weather_swap_req_sheet_cannot_back_dst(self):
+        # $84 is not a Cucco sheet; also an unknown dst ($F5 overlord range).
+        spec = cssc.parse_weather_swap_asm(self._weather_text(
+            "  db $84, $08, $0B, $02\n  db $7F, $08, $F5, $03\n"
+        ))
+        self.assertEqual(spec["errors"], [])
+        rep = cssc.scan_rom_sprite_compat(bytes(self._octorok_rom().rom), root=ROOT, weather_spec=spec)
+        kinds = [(f["kind"], f.get("dst_sprite")) for f in rep["weather_swap_unbacked"]]
+        self.assertIn(("req_sheet_cannot_back_dst", "0x0B"), kinds)
+        self.assertIn(("unknown_sprite", "0xF5"), kinds)
+
+    def test_weather_swap_malformed_and_unterminated(self):
+        spec = cssc.parse_weather_swap_asm(self._weather_text(
+            "  db $7F, $08, $0F\n  db $7F, $08, $0F, $01\n", terminate=False
+        ))
+        kinds = sorted(e["kind"] for e in spec["errors"])
+        self.assertEqual(kinds, ["malformed_entry", "unterminated_table"])
+        rep = cssc.scan_rom_sprite_compat(bytes(self._octorok_rom().rom), root=ROOT, weather_spec=spec)
+        out = sorted(f["kind"] for f in rep["weather_swap_unbacked"])
+        self.assertEqual(out, ["malformed_entry", "malformed_entry", "unterminated_table"])
+        self.assertEqual(rep["summary"]["weather_swap_unbacked"], 3)
+
+        # Strict mode fails on a weather finding alone.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rom_path = Path(tmpdir) / "weather.sfc"
+            rom_path.write_bytes(bytes(self._octorok_rom().rom))
+            with mock.patch.object(cssc, "load_weather_swap_spec", return_value=spec), \
+                    redirect_stdout(io.StringIO()):
+                self.assertEqual(cssc.main(["--rom", str(rom_path), "--strict"]), 1)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(cssc.main(["--rom", str(rom_path), "--strict"]), 0)
+
+    def test_weather_swap_absent_file_is_skipped(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            spec = cssc.load_weather_swap_spec(Path(tmpdir))
+        self.assertFalse(spec["present"])
+        self.assertEqual(cssc.validate_weather_swaps(spec, []), [])
 
 
 if __name__ == "__main__":

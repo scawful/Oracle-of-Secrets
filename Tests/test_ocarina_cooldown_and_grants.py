@@ -301,6 +301,21 @@ Sprite_CheckIfActive_Bank1A = $1AF954
         + maple_chunk
         + "\n"
         + lib_chunk
+        + "\norg $3AFE80\n"
+        + "Weather_IsAmbientRainHere_Long:\n  CLC\n  RTL\n"
+        + "Weather_OnSongDismiss:\nWeather_OnSongSummon:\n  RTL\n"
+        + "Weather_CanSummonHere:\n"
+        + "  LDA.w $8A\n"
+        + "  CMP.b #$05 : BEQ .deny\n"
+        + "  CMP.b #$06 : BEQ .deny\n"
+        + "  CMP.b #$07 : BEQ .deny\n"
+        + "  CMP.b #$10 : BEQ .deny\n"
+        + "  CMP.b #$18 : BEQ .deny\n"
+        + "  CMP.b #$28 : BEQ .deny\n"
+        + "  CMP.b #$29 : BEQ .deny\n"
+        + "  CMP.b #$2E : BEQ .deny\n"
+        + "  CMP.b #$2F : BEQ .deny\n"
+        + "  SEC\n  RTL\n.deny\n  CLC\n  RTL\n"
         + "\n}\n"
     )
 

@@ -1596,7 +1596,7 @@ ActivateSubScreen:
     ; Part 0 storm: the saved storm bit (StoryProgress2 bit 7), light world
     ; only, replaces Pool_EnableBeginningRain + GameState < 2
     ; (Overworld/storm.asm). Keeps M/X and X; clobbers A.
-    JSL Oracle_Part0Storm_CarryClearIfStorm : BCS .noRain
+    JSL Oracle_Weather_CarryClearIfRain : BCS .noRain ; story, Song of Storms or ambient rain
         BRA .turnOn
         
     .noRain
@@ -2406,7 +2406,7 @@ Overworld_ReloadSubscreenOverlay_Interupt:
     ; Part 0 storm: rain overlay and rain sound follow the saved storm bit
     ; (StoryProgress2 bit 7, Overworld/storm.asm) instead of GameState < 2.
     ; Light world only; keeps M/X and X (the overlay ID); clobbers A.
-    JSL Oracle_Part0Storm_CarryClearIfStorm : BCS .noRain
+    JSL Oracle_Weather_CarryClearIfRain : BCS .noRain ; story, Song of Storms or ambient rain
     .setRainOverlay
         ; Load the rain overlay and SFX1.01 rain sound effect.
         LDX.w #$009F
@@ -3081,7 +3081,7 @@ RainAnimation:
     LDA.b $8C : CMP.b #$9F : BEQ .rainOverlaySet
         ; Backup: if Song of Storms flag is set, rain should still animate
         ; even if $8C was momentarily cleared during a transition.
-        LDA.l $7EE00E : BNE .rainOverlaySet
+        JSL Oracle_Weather_IsRainSfxActive : BCS .rainOverlaySet ; Song of Storms or ambient rain (same 6 bytes)
         ; Check the progress indicator.
         LDA.l $7EF3C5 : CMP.b #$02 : BRA .skipMovement
             .rainOverlaySet
@@ -4045,7 +4045,7 @@ LoadAmbientSound:
     LDX.b $8A
 
     ; Check if Song of Storms rain is active
-    LDA.l $7EE00E : BEQ .noSongOfStorms
+    JSL Oracle_Weather_IsRainSfxActive : BCC .noSongOfStorms ; Song of Storms or ambient rain (same 6 bytes)
         LDA.b #$01 : STA.w $012D  ; Rain SFX
         BRA .disableRainSound
     .noSongOfStorms
@@ -7010,7 +7010,7 @@ Docks_ShouldHideSubscreen:
 
     ; Explicit weather still uses the normal overlay path.
     LDA.l $7EE00E : BNE .keep_overlay ; Song of Storms
-    JSL Oracle_Part0Storm_CarryClearIfStorm : BCC .keep_overlay
+    JSL Oracle_Weather_CarryClearIfRain : BCC .keep_overlay ; story, Song of Storms or ambient rain
 
     .hide_overlay
     PLP
