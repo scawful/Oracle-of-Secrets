@@ -82,6 +82,7 @@ Sprite_Caromadillo = $49 ; Eon Abyss Red Caromadillo armadillo (walk patrol -> s
 Sprite_TheyGhost = $4D ; Eon Abyss They / Ghost spectral ambusher (floating pursuit -> phase vanish -> drop ambush; Mister Mike)
 Sprite_MapleEvent = $EA ; World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)
 Sprite_GlaciaWitches = $2E ; Light World Koume & Kotake Glacia Estate Courtyard interception (Bank $6D; Slot 2 $A0-$A6 NMI streamer; universal LW SP3/SP4)
+Sprite_StretchMushroom = $32 ; Minish Cap Stretch-Mushroom Red/Orange 4-way (Hand-grab A+pull or Gust Jar -> 3-4 tile chasm launch; Slot 2 $80-$9F LW SP4)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)
@@ -133,6 +134,16 @@ Sprite_GlaciaWitches = $2E ; Light World Koume & Kotake Glacia Estate Courtyard 
 !Sub_Wayward_WiseElder = $0F ; $30 Wise Staff Elder [Any / Room $119]
 !Sub_Wayward_Talon = $10 ; $30 Talon (MC Ranch Owner) [LW / OW $00/$23]
 !Sub_Wayward_McElder = $11 ; $30 MC Elder (Village Elder) [LW / OW $23]
+!Sub_StretchMushroom_Red = $00 ; $32 Stretch-Mushroom (Red 4-Way)
+!Sub_StretchMushroom_Blue = $01 ; $32 Stretch-Mushroom (Blue 4-Way)
+!Sub_StretchMushroom_RedUp = $02 ; $32 Stretch-Mushroom (Red Up)
+!Sub_StretchMushroom_BlueUp = $03 ; $32 Stretch-Mushroom (Blue Up)
+!Sub_StretchMushroom_RedLeft = $04 ; $32 Stretch-Mushroom (Red Left)
+!Sub_StretchMushroom_BlueLeft = $05 ; $32 Stretch-Mushroom (Blue Left)
+!Sub_StretchMushroom_RedRight = $06 ; $32 Stretch-Mushroom (Red Right)
+!Sub_StretchMushroom_BlueRight = $08 ; $32 Stretch-Mushroom (Blue Right)
+!Sub_StretchMushroom_RedDown = $09 ; $32 Stretch-Mushroom (Red Down)
+!Sub_StretchMushroom_BlueDown = $0A ; $32 Stretch-Mushroom (Blue Down)
 !Sub_RiverZora_Walk = $00 ; $34 River Zora (Coral-Teal Walk)
 !Sub_RiverZora_Swim = $01 ; $34 River Zora (Coral-Teal Swim)
 !Sub_RiverZora_JadeWalk = $02 ; $34 River Zora (Swamp Jade Walk)

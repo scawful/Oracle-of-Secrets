@@ -319,6 +319,12 @@ pullpc
       if defined("RUNNING_MAN_NMI_UPLOAD")
         LDA.l RunningMan_VramState : BMI .check_module
       endif
+      if defined("STRETCH_MUSHROOM_NMI_UPLOAD")
+        LDA.l StretchMushroom_VramState : BMI .check_module
+      endif
+      if defined("PUFFSTOOL_NMI_UPLOAD")
+        LDA.l Puffstool_VramState : BMI .check_module
+      endif
     .vanilla_continue
       LDA.w $0AF4 : BNE .bird
         JML $008B50
@@ -334,7 +340,7 @@ pullpc
       if defined("GOLDSTAR_NMI_UPLOAD")
         LDA.l Goldstar_NmiPending : BEQ .try_wolfos
           JSR Goldstar_NmiUpload
-          BRA .done_custom_dma
+          BRL .done_custom_dma
       endif
     .try_wolfos
       if defined("WOLFOS_NMI_UPLOAD")
@@ -391,6 +397,20 @@ pullpc
       if defined("RUNNING_MAN_NMI_UPLOAD")
         LDA.l RunningMan_VramState : BPL +
           JSL RunningMan_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_stretch_mushroom
+      if defined("STRETCH_MUSHROOM_NMI_UPLOAD")
+        LDA.l StretchMushroom_VramState : BPL +
+          JSL StretchMushroom_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_puffstool
+      if defined("PUFFSTOOL_NMI_UPLOAD")
+        LDA.l Puffstool_VramState : BPL +
+          JSL Puffstool_NmiUpload|$800000
           BCS .done_custom_dma
         +
       endif

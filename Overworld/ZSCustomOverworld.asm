@@ -6827,6 +6827,12 @@ Sprite_LoadGfxProperties_Interupt:
       if defined("RUNNING_MAN_WRAM_DEFINED")
         LDA.b #$00 : STA.l Oracle_RunningMan_VramState
       endif
+      if defined("STRETCH_MUSHROOM_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_StretchMushroom_VramState
+      endif
+      if defined("PUFFSTOOL_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_Puffstool_VramState
+      endif
       if defined("NMI_ARBITER_DEFINED")
         LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll|$800000
       endif

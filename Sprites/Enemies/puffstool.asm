@@ -1,6 +1,7 @@
 ; =========================================================
 
 !SPRID              = Sprite_Puffstool
+!PUFFSTOOL_NMI_UPLOAD = 1
 !NbrTiles           = 06  ; 4 death poof + max 2 body + 1 shadow (allocates 7 slots)
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
@@ -35,6 +36,7 @@
 Sprite_Puffstool_Long:
 {
   PHB : PHK : PLB
+  JSL Puffstool_EnsureVramLoaded|$800000
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
   LDA.w SprState, X : CMP.b #$06 : BNE .draw
@@ -61,6 +63,7 @@ Sprite_Puffstool_Prep:
   TAY
   LDA.w .health, Y : STA.w SprHealth, X
   LDA.b #$80 : STA.w SprDefl, X
+  JSL Puffstool_EnsureVramLoaded|$800000
   PLB
   RTL
 
@@ -217,7 +220,12 @@ Sprite_Puffstool_Draw:
     INY
     LDA .chr, X : STA ($90), Y
     INY
-    LDA .properties, X : EOR $08 : STA ($90), Y
+    LDA.l Puffstool_VramState : CMP.b #$01 : BEQ .use_4bpp_prop
+      LDA .properties, X : BRA .write_prop
+    .use_4bpp_prop
+      LDA .properties_4bpp, X
+    .write_prop
+    EOR $08 : STA ($90), Y
     PHY
     TYA : LSR #2 : TAY
     LDA .sizes, X : ORA $0F : STA ($92), Y
@@ -283,6 +291,21 @@ Sprite_Puffstool_Draw:
     db $33
     db $33
     db $33
+  ; 4BPP Universal LW SP4 ($39 normal, $79 H-flipped) once 8-stage NMI stream completes
+  ; (0 B custom CGRAM DMA; vanilla .properties above runs as zero-flicker 3BPP fallback)
+  .properties_4bpp
+    db $39, $39
+    db $39, $39
+    db $39, $39
+    db $39, $39
+    db $39, $39
+    db $79, $79
+    db $79, $79
+    db $39
+    db $39
+    db $39
+    db $39
+    db $39
   .sizes
     db $02, $02
     db $02, $02
@@ -297,3 +320,157 @@ Sprite_Puffstool_Draw:
     db $02
     db $00
 }
+
+; ==============================================================================
+; Bank $68 Slot-3 8-Stage Metered NMI 4BPP VRAM Streamer ($5C00..$5FFF)
+; Upgrades Puffstool ($C0..$FF) to 14-color 4BPP on Universal LW SP4 (0 B CGRAM)
+; while keeping vanilla 3BPP g$AE as zero-flicker fallback during the 8f upload.
+; Hardware Constraint: Bank $68 (>=$40) does NOT mirror LowRAM/IO — keep DBR=$00!
+; ==============================================================================
+pushpc
+org $68E000 ; @manifest-org-bank=$68
+if defined("StretchMushroom_Bank68End")
+  assert StretchMushroom_Bank68End <= $68E000, "StretchMushroom overlapped Puffstool Bank $68 slice ($68E000)"
+endif
+
+Puffstool_Bank68Start:
+
+; Arms 8-stage 4BPP Slot-3 DMA on room/area entry or invalidation.
+; Preserves full 16-bit A, X, Y, caller P, and DBR.
+Puffstool_EnsureVramLoaded:
+{
+  PHP
+  REP #$30
+  PHA : PHX : PHY
+  SEP #$30
+
+  LDA.l $7E001B : BNE .indoors
+    LDY.b #$00
+    LDA.l $7E008A : TAX
+    BRA .got_key
+.indoors
+  LDA.l $7E00A1 : AND.b #$01 : ORA.b #$80 : TAY
+  LDA.l $7E00A0 : TAX
+
+.got_key
+  ; Defer/re-arm across vanilla Graphics_IncrementalVRAMUpload ($19 / $0412)
+  LDA.l $7E0019 : BNE .arm
+  LDA.l $7E0412 : BEQ +
+  CMP.b #$10 : BCC .arm
++
+  LDA.l Puffstool_VramState : BEQ .arm
+  TXA : CMP.l Puffstool_LastArea : BNE .arm
+  TYA : CMP.l Puffstool_LastInd : BNE .arm
+.done
+  REP #$30
+  PLY : PLX : PLA
+  PLP
+  RTL
+
+.arm
+  TXA : STA.l Puffstool_LastArea
+  TYA : STA.l Puffstool_LastInd
+  LDA.b #$80 : STA.l Puffstool_VramState
+  BRA .done
+}
+
+; Called from MidframeGuards_NmiDispatch ($008B25) when Puffstool_VramState < 0.
+; Entry: M=8, X=16, DBR=$00, VMAIN=$80, DMA0=$1801.
+; Exit : M=8, X=16, DBR=$00, $4304=#$7E, $4302=$0ADC; Carry SET if DMA ran.
+Puffstool_NmiUpload:
+{
+  SEP #$20
+  REP #$10
+
+  ; Verify live context matches cached area/room
+  LDA.b $1B : BNE .chk_uw
+    LDA.l Puffstool_LastInd : BNE .abort_near
+    LDA.b $8A : CMP.l Puffstool_LastArea : BNE .abort_near
+    BRA .ctx_ok
+.chk_uw
+  LDA.b $A1 : AND.b #$01 : ORA.b #$80
+  CMP.l Puffstool_LastInd : BNE .abort_near
+  LDA.b $A0 : CMP.l Puffstool_LastArea : BNE .abort_near
+
+.ctx_ok
+  LDA.l Puffstool_VramState
+  BPL .idle_near
+  CMP.b #$88 : BCS .abort_near
+  ; Defer across vanilla Graphics_IncrementalVRAMUpload ($19 / $0412)
+  LDA.b $19 : BNE .yield_near
+  LDA.w $0412 : BEQ +
+  CMP.b #$10 : BCC .yield_near
++
+  BRA .check_budget
+.abort_near
+  JMP .abort
+.idle_near
+  JMP .idle
+.yield_near
+  JMP .yield
+
+.check_budget
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20
+    LDA.w #256
+    JSL NmiArbiter_TrySpend|$800000
+    SEP #$20
+    BCC +
+      JMP .yield
+    +
+  endif
+
+  PHX : PHY
+  LDA.b #$80 : STA.w $2115
+  LDA.b #Puffstool_GfxStart>>16 : STA.w $4304
+
+  ; Stage s = Puffstool_VramState & #$07 (0..7)
+  ; DMA source = Puffstool_GfxStart + (s * 256), VRAM word = $5C00 + (s * 128)
+  REP #$20
+  LDA.w #$1801 : STA.w $4300
+  LDA.l Puffstool_VramState : AND.w #$0007
+  XBA                                      ; s << 8 ($0000..$0700)
+  PHA
+  CLC : ADC.w #Puffstool_GfxStart&$FFFF : STA.w $4302
+  PLA
+  LSR A                                    ; s << 7 ($0000..$0380)
+  CLC : ADC.w #$5C00 : STA.w $2116
+  LDA.w #$0100 : STA.w $4305               ; 256 B linear burst
+  SEP #$20
+  LDA.b #$01 : STA.w $420B
+
+  LDA.l Puffstool_VramState : INC A
+  CMP.b #$88 : BCC +
+    LDA.b #$01                             ; Stage 7 complete -> live!
+  +
+  STA.l Puffstool_VramState
+
+  ; Restore animated BG DMA defaults for $008B5C
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+  PLY : PLX
+  SEC
+  RTL
+
+.abort
+  LDA.b #$00 : STA.l Puffstool_VramState
+.yield
+.idle
+  CLC
+  RTL
+}
+
+; 2,048 bytes: 128x32 linear 4BPP sheet -> Slot 3 CHR $C0..$FF ($5C00..$5FFF)
+Puffstool_GfxStart:
+  incbin "Data/graphics/enemies/puffstool_4bpp.4bpp"
+Puffstool_GfxEnd:
+
+assert Puffstool_GfxEnd-Puffstool_GfxStart == $0800, "Puffstool 4BPP GFX must be 2048 bytes"
+assert (Puffstool_GfxStart>>16) == ((Puffstool_GfxEnd-1)>>16), "Puffstool GFX crossed bank"
+
+Puffstool_Bank68End:
+print "Puffstool Bank $68 end PC: ", pc, " (", dec(Puffstool_Bank68End-Puffstool_Bank68Start), " bytes)"
+assert pc() <= $68F000, "Puffstool exceeded Bank $68 slice ($68E000..$68EFFF before colorsub_lut)"
+pullpc

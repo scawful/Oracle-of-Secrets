@@ -94,6 +94,36 @@
       ],
       "label": "Shared Zora/KORL sea current direction latch ($0AB9) — shared read-only contract with Mask Abilities P2",
       "mode": "shared_contract"
+    },
+    {
+      "id": "rom-bank-68-toadstool-4bpp-actors",
+      "surface": "rom_bank",
+      "resource": "rom:bank$68:$68C000-$68EFFF",
+      "owner": "Slice 3A: MC Stretch-Mushroom ($32) & 4BPP Puffstool ($B1) NMI streamers + 4BPP sheets",
+      "start": "0x344000",
+      "end": "0x347000",
+      "allowed_branches": ["master", "agy/toadstool-4bpp-actors-20261127"],
+      "label": "Bank $68 ($68C000..$68DFFF Stretch-Mushroom Slot-2 4BPP; $68E000..$68EFFF Puffstool Slot-3 4BPP before colorsub_lut at $68F000)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "wram-toadstool-4bpp-vram-cache",
+      "surface": "wram",
+      "resource": "wram:$7F5ADE-$7F5AE3",
+      "owner": "StretchMushroom & Puffstool 4BPP NMI VRAM state cache",
+      "aliases": [
+        "StretchMushroom_VramState",
+        "StretchMushroom_LastArea",
+        "StretchMushroom_LastInd",
+        "Puffstool_VramState",
+        "Puffstool_LastArea",
+        "Puffstool_LastInd"
+      ],
+      "start": "0x7F5ADE",
+      "end": "0x7F5AE4",
+      "allowed_branches": ["master", "agy/toadstool-4bpp-actors-20261127"],
+      "label": "6B transient 4BPP NMI VRAM cache for Stretch-Mushroom (Slot 2) and Puffstool (Slot 3)",
+      "mode": "exclusive"
     }
   ]
 }
