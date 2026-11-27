@@ -212,31 +212,21 @@ Sprite_Kydrog_Main:
   }
 
   if !ENABLE_GLADE_AMBUSH == 1
-  ; Action 4: Kydrog storms in from the SOUTH (Y $01DC -> $0128) marching
-  ; north with WalkBackward frames 9-11 on 0x43, flanked by Stalfos pirates.
+  ; Action 4: Kydrog storms in from the SOUTH (Y $01DC -> $0174) marching
+  ; north with WalkBackward frames 9-11 on 0x43, flanked by Stalfos pirates,
+  ; and stops south of Link & Farore still facing north.
   Kydrog_MarchNorth:
   {
     LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.l $7EF303
     STZ.b $49
-    ; Smooth camera pan: start +32px south ($0020) when Y>$0170, then ease to 0.
-    LDA.w SprYH, X : XBA : LDA.w SprY, X
+    ; No camera pan: $011C stays 0 (Link's OAM ignores $011C, and SW $80 has
+    ; no rows below the screen). Kydrog walks in from below the visible edge.
     REP #$20
-    CMP.w #$0170 : BCC .pan_return
-      LDA.w $011C : CMP.w #$0020 : BCS .pan_ok
-        INC A : INC A : STA.w $011C
-      BRA .pan_ok
-    .pan_return
-      LDA.w $011C : BEQ .pan_ok : BMI .pan_zero
-        DEC A : STA.w $011C
-      BRA .pan_ok
-      .pan_zero
-        STZ.w $011C
-    .pan_ok
 
     ; Step north ~1.5 px/frame (-2 on even frames, -1 on odd), 16-bit safe
     LDA.w SprYH, X : AND.w #$00FF : XBA : STA.b $00
     LDA.w SprY, X : AND.w #$00FF : ORA.b $00
-    CMP.w #$0129 : BCC .arrived_north
+    CMP.w #$0175 : BCC .arrived_north
       STA.b $00
       LDA.b $1A : LSR : LDA.b $00 ; LDA preserves Carry from LSR
       BCS +
@@ -256,9 +246,10 @@ Sprite_Kydrog_Main:
     .arrived_north
     SEP #$20
     STZ.w $011C : STZ.w $011D
-    LDA.b #$28 : STA.w SprY, X : LDA.b #$01 : STA.w SprYH, X ; Y = $0128 (296)
-    ; Pivot SOUTH to confront Link & Farore using WalkForward frame 0 (0x43 -$40)
-    STZ.w SprFrame, X
+    LDA.b #$74 : STA.w SprY, X : LDA.b #$01 : STA.w SprYH, X ; Y = $0174 (372)
+    ; Stop SOUTH of Link & Farore (Y=$0150), still facing NORTH toward them
+    ; (WalkBackward frame 9 on 0x43), blocking the southern path.
+    LDA.b #$01 : STA.w SprFrame, X
     LDA.b #20 : STA.w SprTimerA, X
     %GotoAction(5)
     RTS
@@ -269,9 +260,13 @@ Sprite_Kydrog_Main:
   ; Action 5: Kydrog faces south toward Link & Farore and delivers msg $21.
   Kydrog_ConfrontAndTalk:
   {
-    STZ.w SprFrame, X ; WalkForward frame 0 (facing south)
+    LDA.b #$01 : STA.w SprFrame, X ; WalkBackward frame 9 (facing north at Link)
     LDA.w SprTimerA, X : BNE .wait
       LDA.b #$28 : STA.w $012F ; SFX3.$28 dramatic reveal
+      ; The $0083F8 input clamp zeroes $F0-$FA while InCutScene != 0, so the
+      ; text box could never close. $02E4/$0FFC keep Link frozen; action 6
+      ; sets InCutScene again once the text closes.
+      LDA.b #$00 : STA.l $7EF303
       %ShowUnconditionalMessage($21)
       LDA.b #32 : STA.w SprTimerA, X
       LDA.b #$02 : STA.b $B6
@@ -284,7 +279,7 @@ Sprite_Kydrog_Main:
   Kydrog_EncircleAndCharge:
   {
     LDA.b $10 : CMP.b #$0E : BEQ .wait ; wait until dialogue closes
-    STZ.w SprFrame, X
+    LDA.b #$01 : STA.w SprFrame, X
     LDA.w SprTimerA, X : BNE .wait
       LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.l $7EF303
       STZ.w SprMiscB, X ; mosaic size 0..15
@@ -583,7 +578,7 @@ KydrogBossSheet43_Draw:
   db  0,-16,$49,$39,$02,  8,-16,$49,$79,$00,  8,-8,$59,$79,$00,  0,  0,$69,$39,$00
   db  8,  0,$69,$79,$00,  0,  4,$4D,$39,$00,  0,12,$5D,$39,$00,  8,  4,$4D,$79,$00
   db  8, 12,$5D,$79,$00, -8,  4,$4C,$39,$00, -8,12,$5C,$39,$00, -8, -4,$43,$39,$00
-  db 16,  4,$61,$79,$00, 16, 12,$71,$79,$00, 16,-4,$42,$79,$00
+  db 16,  4,$61,$79,$00, 16, 12,$71,$79,$00, 16,-4,$42,$39,$00
 
   .north11 ; boss frame 11 (WalkBackward C, 11 tiles)
   db 11

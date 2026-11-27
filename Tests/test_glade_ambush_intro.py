@@ -204,7 +204,7 @@ def _assemble_weather_and_storm_module(folder: Path) -> tuple[bytes, dict[str, i
         "org $07F439 : CLC : RTL\n"
         "org $02838C\n"
         "  JML Weather_UnderworldRainSFX : NOP #2\n"
-        "org $6DF000\n"
+        "org $6DD800\n"
         'incsrc "Overworld/weather_system.asm"\n'
         "org $34C000\n"
         'incsrc "Overworld/music_cache.asm"\n'
@@ -337,27 +337,28 @@ class GladeAmbushIntroTests(unittest.TestCase):
                 fx.write(0x012D, 0x99)
                 fx.call_jsl(0x02838C)
                 self.assertEqual(fx.read(0x012D), 0x03, f"Room ${room:04X} must play SFX1=$03")
-                self.assertEqual(fx.get(self._w_labels["Weather_Current"]), 0x03)
 
-            # Non-boat interiors (Link's House $0104, cave $010E, dungeon $0027) -> $05 silent
+            # Non-boat interiors (Link's House $0104, cave $010E, dungeon $0027):
+            # SFX1 untouched, matching master's skipped vanilla write.
             for room in (0x0104, 0x010E, 0x0027, 0x0012):
                 fx.put(0x7EF3C5, 0x00)
                 fx.put(0x7EF3C6, 0x90)
                 fx.put(0x7EF30F, 0x00)
                 fx.write_w(0xA0, room)
-                fx.write(0x012D, 0x01)
+                fx.write(0x012D, 0x99)
                 fx.call_jsl(0x02838C)
-                self.assertEqual(fx.read(0x012D), 0x05, f"Non-boat room ${room:04X} must stay silent")
-                self.assertEqual(fx.get(self._w_labels["Weather_Current"]), 0x00)
+                self.assertEqual(fx.read(0x012D), 0x99, f"Non-boat room ${room:04X} must not touch SFX1")
 
-            # Post-boat exit (!Part00_BoatExited) or GameState>=2 -> $00AB/$00E9 silent too
-            for gs, p00 in ((0x00, 0x20), (0x02, 0x00)):
+            # Post-boat exit, GameState>=2 (e.g. Song of Storms rain) or no storm:
+            # SFX1 untouched even in $00AB/$00E9.
+            for gs, story2, p00 in ((0x00, 0x90, 0x20), (0x02, 0x90, 0x00), (0x02, 0x10, 0x00), (0x00, 0x10, 0x00)):
                 fx.put(0x7EF3C5, gs)
-                fx.put(0x7EF3C6, 0x90)
+                fx.put(0x7EF3C6, story2)
                 fx.put(0x7EF30F, p00)
                 fx.write_w(0xA0, 0x00E9)
+                fx.write(0x012D, 0x01)
                 fx.call_jsl(0x02838C)
-                self.assertEqual(fx.read(0x012D), 0x05)
+                self.assertEqual(fx.read(0x012D), 0x01, "Post-intro interior loads must not touch SFX1")
         finally:
             fx.close()
 
@@ -495,7 +496,28 @@ class GladeAmbushIntroTests(unittest.TestCase):
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x0EB0 + kslot], 0x01, "Farore must trigger Kydrog ambush")
             self.assertEqual(fx.ram[0x0D80 + slot], 8)
-            self.assertEqual(fx.get(0x7EF303), 0x01)
+            # Link frozen via $02E4/$0FFC only; InCutScene stays 0 because the
+            # $0083F8 input clamp would make message $21 impossible to close.
+            self.assertEqual(fx.get(0x7EF303), 0x00)
+            self.assertEqual(fx.ram[0x02E4], 0x01)
+            self.assertEqual(fx.ram[0x0FFC], 0x01)
+
+            # 5. Walk-in safety: if Link never crosses Y=$01D4, Farore's arrival
+            # at the Maku Tree still releases him.
+            fx.ram[0x0D80 + slot] = 6
+            fx.put(0x7EF303, 0x01)
+            fx.ram[0x02E4] = 0x01
+            fx.ram[0x0FFC] = 0x01
+            fx.ram[0x49] = 0x08
+            fx.write_w(0x20, 0x01F0)  # stuck south of the release line
+            fx.ram[0x0D00 + slot] = 0x50
+            fx.ram[0x0D20 + slot] = 0x01
+            fx.call_jsl(far_main, x=slot, db=0x31)
+            self.assertEqual(fx.ram[0x0D80 + slot], 7)
+            self.assertEqual(fx.get(0x7EF303), 0x00)
+            self.assertEqual(fx.ram[0x49], 0x00)
+            self.assertEqual(fx.ram[0x02E4], 0x00)
+            self.assertEqual(fx.ram[0x0FFC], 0x00)
         finally:
             fx.close()
 
@@ -589,7 +611,8 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x13], 0x0F)
             self.assertEqual(fx.ram[0x0D80 + kslot], 4, "Enters Kydrog_MarchNorth")
 
-            # March north cycles frames 1..3 (boss 9..11) until Y <= $0128, then pivots south frame 0
+            # March north cycles frames 1..3 (boss 9..11) until Y <= $0174 (south of
+            # Link/Farore at $0150), then holds north-facing frame 1 (boss 9)
             seen_frames = set()
             for tick in range(160):
                 fx.ram[0x1A] = tick
@@ -600,8 +623,10 @@ class GladeAmbushIntroTests(unittest.TestCase):
                     break
             self.assertEqual(seen_frames, {1, 2, 3}, "March north must cycle WalkNorth frames 9/10/11")
             self.assertEqual(fx.ram[0x0D80 + kslot], 5, "Must enter ConfrontAndTalk on arrival")
-            self.assertEqual(fx.ram[0x0D90 + kslot], 0, "Must pivot south (WalkForward frame 0)")
-            self.assertEqual(fx.read_w(0x011C), 0x0000)
+            self.assertEqual(fx.ram[0x0D90 + kslot], 1, "Must stop facing north at Link (boss frame 9)")
+            self.assertEqual(fx.ram[0x0D00 + kslot], 0x74)
+            self.assertEqual(fx.ram[0x0D20 + kslot], 0x01, "Must stop south of Link at Y=$0174")
+            self.assertEqual(fx.read_w(0x011C), 0x0000, "No camera pan offset")
 
             # Verify KydrogBossSheet43_Draw OAM output on WalkNorth frame 2 (boss 10, 15 tiles)
             # and WalkForward/South frame 0 (boss 0, 11 tiles) uses Slot 1 (-$40 shifted $40..$73).
@@ -631,15 +656,23 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertIn(0xC6, stal_tiles)
 
             # Confront -> msg $21 -> Encircle -> Mosaic -> WarpPlayerAway -> Abyss $40
+            self.assertEqual(fx.get(0x7EF303), 0x01, "March keeps InCutScene set")
             fx.ram[0x0DF0 + kslot] = 0
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.ram[0x1FF2], 1, "Message $21 must fire")
+            self.assertEqual(fx.get(0x7EF303), 0x00, "InCutScene must be clear so the text box can close")
+            self.assertEqual(fx.ram[0x02E4], 0x01, "Link stays frozen during msg $21")
+            self.assertEqual(fx.ram[0x0D90 + kslot], 1, "Kydrog keeps facing north at Link")
             self.assertEqual(fx.ram[0x0D80 + kslot], 6)
 
-            fx.ram[0x10] = 0x09
+            fx.ram[0x10] = 0x0E  # text box still open: wait
             fx.ram[0x0DF0 + kslot] = 0
             fx.call_jsl(main_fn, x=kslot, db=0x3B)
+            self.assertEqual(fx.ram[0x0D80 + kslot], 6)
+            fx.ram[0x10] = 0x09
+            fx.call_jsl(main_fn, x=kslot, db=0x3B)
             self.assertEqual(fx.ram[0x0D80 + kslot], 7)
+            self.assertEqual(fx.get(0x7EF303), 0x01, "Action 6 re-locks InCutScene after the text closes")
 
             for step in range(40):
                 fx.ram[0x1A] = step * 2

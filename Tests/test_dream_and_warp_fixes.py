@@ -846,11 +846,12 @@ class DreamAndWarpFixesTests(unittest.TestCase):
         finally:
             fx.close()
 
-        # 3. Glade ambush Stalfos sheet $0D must load into Slot 1 ($54), NOT Slot 3 ($5C Kydrog)
+        # 3. Glade ambush lightning swap loads Slot 0 ($50) and Slot 3 ($5C, Stalfos $0D)
+        # and must leave Slot 1 ($54, KydrogBoss sheet $43) intact.
         kydrog_src = (ROOT / "Sprites" / "Bosses" / "kydrog.asm").read_text(encoding="utf-8")
         art_block = kydrog_src.split("KydrogAmbush_LoadStalfosArt:", 1)[1].split("}", 1)[0]
-        self.assertIn("db $50, $54", art_block)
-        self.assertNotIn("db $50, $5C", art_block)
+        self.assertIn("db $50, $5C", art_block)
+        self.assertNotIn("db $50, $54", art_block)
 
     def test_kydrog_landing_tick_cleans_up_legacy_pan_state(self) -> None:
         tick_fn = self._warp_labels["KydrogLanding_Tick"]

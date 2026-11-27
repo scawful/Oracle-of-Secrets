@@ -242,7 +242,6 @@ Sprite_Farore_Main:
   Farore_ProceedWithCutscene:
   {
     LDA.w SprTimerA, X : BNE ++
-      LDA.b #$B4 : STA.w SprTimerB, X
       %GotoAction(5)
     ++
     RTS
@@ -253,6 +252,7 @@ Sprite_Farore_Main:
     JSL Farore_FollowNorthToGlade_Long
     RTS
 
+if !ENABLE_GLADE_AMBUSH == 1
   ; 06
   MakuArea_FaroreFollowPlayer:
     JSL Farore_SW80_FollowPlayer_Long
@@ -262,6 +262,27 @@ Sprite_Farore_Main:
   MakuArea_FaroreWaitForKydrog:
     JSL Farore_SW80_WaitForKydrog_Long
     RTS
+else
+  ; 06 (legacy Kydrog cutscene drives Link; unchanged from master)
+  MakuArea_FaroreFollowPlayer:
+  {
+    %PlayAnimation(3, 4, 8)
+
+    LDA.b #$15
+    JSL Sprite_ApplySpeedTowardsPlayer
+    JSL Sprite_MoveVert
+
+    %GotoAction(6)
+    RTS
+  }
+
+  ; 07
+  MakuArea_FaroreWaitForKydrog:
+  {
+    %PlayAnimation(5, 5, 8)
+    RTS
+  }
+endif
 
   ; 08
   MakuArea_FaroreWatchAmbush:
@@ -271,13 +292,15 @@ Sprite_Farore_Main:
   }
 }
 
-; Relocate extended $2A/SW $80 glade helpers into unused Bank $2A tail
-; ($2AF800-$2AFFFF, well past Ganondorf end ~$2AE2B5) so Bank $30 stays well
-; below $30F800 (KydrogBoss tail) and Bank $37NpcTail stays untouched. Low WRAM
-; mirrors identically in Bank $2A and DBR=$30; every external call uses JSL.
+; Extended $2A/SW $80 glade helpers live in Bank $6D ($6DD880-$6DDFFF), the
+; free gap after GlaciaWitches (ends ~$6DD3D3) and the weather helper
+; ($6DD800), below the reserved $6DE000-$6DFFFF (Data/resource_claims.json).
+; Bank $30 must stay below $30F800 (KydrogBoss tail). The helpers never PHK/PLB:
+; DBR stays $30 (low WRAM mirror) from Sprite_Farore_Long, and every external
+; call uses JSL.
 pushpc
-org $2AF800
-Farore_Bank2AGladeStart:
+org $6DD880 ; @manifest-org-bank=$6D
+Farore_Bank6DGladeStart:
 
 Farore_WalkUp2A_Long:
 {
@@ -423,6 +446,10 @@ Farore_SW80_FollowPlayer_Long:
   LDA.b #$50 : STA.w SprY, X : LDA.b #$01 : STA.w SprYH, X
   LDA.b #$6C : STA.w SprX, X : LDA.b #$00 : STA.w SprXH, X
   LDA.b #$02 : STA.b $B6
+  ; Guarantee Link is free once Farore reaches the Maku Tree (~2 s walk),
+  ; even if the walk-in never crossed Y=$01D4.
+  STZ.b $49
+  LDA.b #$00 : STA.l InCutScene : STA.w $02E4 : STA.w $0FFC
   %PlayAnimation(0, 0, 8)
   %GotoAction(7)
   RTL
@@ -458,7 +485,9 @@ Farore_SW80_WaitForKydrog_Long:
 .trigger_ambush
   ; Position Link & Farore side-by-side below Maku Tree so the south lane
   ; X=$0080 (128) is open for Kydrog and flanking Stalfos to march north.
-  LDA.b #$01 : STA.l InCutScene : STA.w $02E4 : STA.w $0FFC
+  ; Freeze Link with $02E4/$0FFC only: InCutScene would clamp all input
+  ; ($0083F8) and Kydrog clears it again before message $21.
+  LDA.b #$01 : STA.w $02E4 : STA.w $0FFC
   STZ.b $49
   LDA.b #$02 : STA.b $2F ; Link faces south
   REP #$20
@@ -480,7 +509,7 @@ Farore_SW80_WaitForKydrog_Long:
   RTL
 }
 
-assert pc() <= $2B0000, "Farore Bank $2A glade helpers overflowed $2AF800-$2AFFFF"
+assert pc() <= $6DE000, "Farore Bank $6D glade helpers crossed reserved $6DE000"
 pullpc
 
 Sprite_Farore_Draw:

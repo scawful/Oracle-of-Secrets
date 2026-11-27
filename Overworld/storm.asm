@@ -52,8 +52,7 @@
 ; Replaces "LDA.l GameState : CMP.b #$02" in front of a vanilla BCS, so the
 ; storm takes the old "GameState < 2" path. Clobbers A (low byte).
 ; Keeps the caller's M/X and X. DB is not used.
-!Part00_BoatExited = $20 ; bit 5 in Part00Flags ($7EF30F): boat $00E9 exited -> skies clear
-
+; !Part00_BoatExited (Part00Flags bit 5) is defined in Core/sram.asm.
 Part0Storm_CarryClearIfStorm:
 {
   PHP
