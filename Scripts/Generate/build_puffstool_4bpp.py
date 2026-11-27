@@ -193,24 +193,29 @@ def upgrade_3bpp_to_4bpp(g3: Sequence[Sequence[int]]) -> list[list[int]]:
                 elif v in (3, 4):
                     g4[y][x] = 12
 
-    # 4. Remaining unused g$AE tiles (cols 10..15 top, cols 12..15 bottom): map cleanly to LW SP4 safe indices
-    for y in range(32):
-        for x in range(80, 128):
-            if y >= 16 and x < 96:
-                continue  # already handled `$EA`
-            v = g3[y][x]
-            if v == 2:
-                g4[y][x] = 10
-            elif v == 3:
-                g4[y][x] = 11
-            elif v == 4:
-                g4[y][x] = 12
-            elif v == 6:
-                g4[y][x] = 14
-            elif v == 7:
-                g4[y][x] = 15
+    # Pack strictly into Slot 3 LOW HALF (y=0..15, CHR $C0..$DF = 1,024 B = 4 NMI stages).
+    # High half (y=16..31, CHR $E0..$FF, VRAM $5E00..$5FFF) stays 100% untouched so
+    # co-resident CrystalSwitch ($1E @ $E4), SpikeBlock ($8A @ $E6/$E8), and Room $123
+    # Ravio/Shopkeeper ($BB @ $E0/$EA) are NEVER clobbered in any spriteset!
+    packed = [[0] * 128 for _ in range(32)]
 
-    return g4
+    def blit(src_x: int, src_y: int, dst_x: int, dst_y: int, w: int, h: int) -> None:
+        for dy in range(h):
+            for dx in range(w):
+                packed[dst_y + dy][dst_x + dx] = g4[src_y + dy][src_x + dx]
+
+    blit(0, 0, 0, 0, 16, 16)       # $C0 (16x16): Walk 0 Cap
+    blit(16, 0, 16, 0, 16, 16)     # $C2 (16x16): Walk 1 Cap
+    blit(32, 0, 32, 0, 16, 16)     # $C4 (16x16): Walk 2 Cap
+    blit(0, 16, 48, 0, 16, 8)      # $C6/$C7 (2x 8x8): Walk 0 Feet
+    blit(16, 16, 48, 8, 16, 8)     # $D6/$D7 (2x 8x8): Walk 1 Feet
+    blit(48, 8, 64, 0, 16, 16)     # $C8 (16x16): Stunned / Flipped
+    blit(64, 0, 80, 0, 16, 16)     # $CA (16x16): Spore Cloud M
+    blit(64, 16, 96, 0, 16, 16)    # $CC (16x16): Spore Cloud S
+    blit(32, 16, 112, 0, 16, 8)    # $CE/$CF (2x 8x8): Walk 2 Feet
+    blit(56, 24, 112, 8, 8, 8)     # $DE (8x8): Tiny Spore Projectile
+
+    return packed
 
 
 def _validate_grid(grid: Sequence[Sequence[int]]) -> None:
@@ -221,6 +226,8 @@ def _validate_grid(grid: Sequence[Sequence[int]]) -> None:
         for x, v in enumerate(row):
             if not (0 <= v <= 15) or v in FORBIDDEN_INDICES:
                 raise ValueError(f"Invalid/forbidden 4BPP index {v} at ({x},{y})")
+            if y >= 16 and v != 0:
+                raise ValueError(f"High-half Slot-3 pixel non-zero at ({x},{y}) — must stay empty for $1E/$8A/$BB!")
             if v:
                 used.add(v)
     missing = REQUIRED_HIGH_HALF - used
@@ -298,26 +305,26 @@ def build_proof_board(out_path: Path, *, base_rom: Path = DEFAULT_BASE_ROM, root
 
     dr.rectangle([0, 0, W, 44], fill=(24, 34, 52, 255))
     dr.text((14, 8), "PUFFSTOOL ($B1) 4BPP BEFORE / AFTER PROOF BOARD (D1 SIGNATURE ENEMY - 11/15 ROOMS)", fill=(255, 224, 128), font=f)
-    dr.text((14, 24), "Slot 3 ($5C00-$5FFF, 256 B/f x 8f, $19/$0412 deferred) | 0 B CGRAM on lw_sp4_universal | 100% silhouette & behavior preserved", fill=(176, 210, 242), font=f)
+    dr.text((14, 24), "Slot 3 LOW HALF ONLY ($5C00-$5DFF, 256 B/f x 4f, $19/$0412 deferred) | 0 B CGRAM on lw_sp4_universal | $E0-$FF untouched ($1E/$8A/$BB safe)", fill=(176, 210, 242), font=f)
 
-    # Pose comparison cards (4x zoom)
+    # Pose comparison cards (4x zoom): (label, 3bpp_pieces, 4bpp_lowhalf_pieces)
     cards = [
-        ("Walk Frame 0", [(4, 8, 0x10, 16), (4, 0, 0x00, 16)]),
-        ("Walk Frame 1", [(4, 8, 0x12, 16), (4, 0, 0x02, 16)]),
-        ("Walk Frame 2", [(4, 8, 0x14, 16), (4, 0, 0x04, 16)]),
-        ("Stunned/Flipped", [(4, 8, 0x16, 16)]),
-        ("Spore Cloud L", [(4, 8, 0x2A, 16)]),
-        ("Spore Cloud M", [(4, 8, 0x08, 16)]),
-        ("Spore Cloud S", [(4, 8, 0x28, 16)]),
+        ("Walk Frame 0", [(4, 8, 0x10, 16), (4, 0, 0x00, 16)], [(4, 16, 0x06, 8), (12, 16, 0x07, 8), (4, 0, 0x00, 16)]),
+        ("Walk Frame 1", [(4, 8, 0x12, 16), (4, 0, 0x02, 16)], [(4, 16, 0x16, 8), (12, 16, 0x17, 8), (4, 0, 0x02, 16)]),
+        ("Walk Frame 2", [(4, 8, 0x14, 16), (4, 0, 0x04, 16)], [(4, 16, 0x0E, 8), (12, 16, 0x0F, 8), (4, 0, 0x04, 16)]),
+        ("Stunned/Flipped", [(4, 8, 0x16, 16)], [(4, 8, 0x08, 16)]),
+        ("Spore Cloud L", [(4, 8, 0x2A, 16)], [(4, 8, 0x0A, 16)]),
+        ("Spore Cloud M", [(4, 8, 0x08, 16)], [(4, 8, 0x0A, 16)]),
+        ("Spore Cloud S", [(4, 8, 0x28, 16)], [(4, 8, 0x0C, 16)]),
     ]
-    for ci, (label, pieces) in enumerate(cards):
+    for ci, (label, p3, p4) in enumerate(cards):
         bx = 16 + ci * 134
         by = 58
         dr.rectangle([bx, by, bx + 126, by + 278], fill=(24, 32, 42, 255), outline=(66, 94, 134, 255))
         dr.text((bx + 8, by + 6), label, fill=(238, 246, 255), font=f)
 
-        im3 = _render_frame(g3, "sp1_universal", pieces).resize((96, 128), Image.Resampling.NEAREST)
-        im4 = _render_frame(g4, "lw_sp4_universal", pieces).resize((96, 128), Image.Resampling.NEAREST)
+        im3 = _render_frame(g3, "sp1_universal", p3).resize((96, 128), Image.Resampling.NEAREST)
+        im4 = _render_frame(g4, "lw_sp4_universal", p4).resize((96, 128), Image.Resampling.NEAREST)
         # Draw D1 dark stone floor tile backdrop behind sprites
         dr.rectangle([bx + 15, by + 24, bx + 111, by + 136], fill=(38, 42, 54, 255))
         board.alpha_composite(im3, (bx + 15, by + 20))

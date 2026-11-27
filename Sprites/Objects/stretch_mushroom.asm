@@ -1,5 +1,5 @@
 ; ==============================================================================
-; Sprites/Objects/stretch_mushroom.asm — Minish Cap Stretch-Mushroom ($32)
+; Sprites/Objects/stretch_mushroom.asm — Minish Cap Stretch-Mushroom ($66)
 ; ==============================================================================
 ; Interactive 4-direction catapult mushroom ripped from Capcom's Minish Cap
 ; (Sonikku's Mushroom.png) in 4BPP NMI-streamed Slot 2 ($5800..$5BFF, CHR $80-$BF)

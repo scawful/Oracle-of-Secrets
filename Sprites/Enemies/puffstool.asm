@@ -2,7 +2,7 @@
 
 !SPRID              = Sprite_Puffstool
 !PUFFSTOOL_NMI_UPLOAD = 1
-!NbrTiles           = 06  ; 4 death poof + max 2 body + 1 shadow (allocates 7 slots)
+!NbrTiles           = 07  ; 4 death poof + max 3 body (16x16 cap + 2x 8x8 feet) + 1 shadow (8 slots)
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 0   ; Number of Health the sprite have
@@ -42,7 +42,7 @@ Sprite_Puffstool_Long:
   LDA.w SprState, X : CMP.b #$06 : BNE .draw
     LDA.w SprTimerA, X : CMP.b #$0A : BCC .dying
   .draw
-  JSR Sprite_Puffstool_Draw : BCS .dying
+  JSL Sprite_Puffstool_Draw_Long|$800000 : BCS .dying
     JSL Sprite_DrawShadow
   .dying
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -178,153 +178,12 @@ Puffstool_SpawnSpores:
 
 ; =========================================================
 
-Sprite_Puffstool_Draw:
-{
-  JSL Sprite_PrepOamCoord : BCC .on_screen
-    SEC
-    RTS
-  .on_screen
-  LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
-    JSL Sprite_OAM_AllocateDeferToPlayer
-  .alloc_done
-  LDA.w SprGfx, X : CLC : ADC.w SprFrame, X : CMP.b #$0C : BCC .frame_ok
-    LDA.b #$00
-  .frame_ok
-  TAY
-  LDA.w .start_index, Y : STA $06
-  LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
-    LDA.w SprFlash, X : ASL A : BRA .apply_flash
-  .dying_flash
-    LDA.w SprFlash, X
-  .apply_flash
-  AND.b #$0E : STA $08
-  PHX
-  LDX .nbr_of_tiles, Y
-  LDY.b #$00
-  .nextTile
-    PHX
-    TXA : CLC : ADC $06
-    PHA
-    ASL A : TAX
-    REP #$20
-    LDA $00 : CLC : ADC .x_offsets, X : STA ($90), Y
-    AND.w #$0100 : STA $0E
-    INY
-    LDA $02 : CLC : ADC .y_offsets, X : STA ($90), Y
-    CLC : ADC #$0010 : CMP.w #$0100
-    SEP #$20
-    BCC .on_screen_y
-      LDA.b #$F0 : STA ($90), Y : STA $0E
-    .on_screen_y
-    PLX
-    INY
-    LDA .chr, X : STA ($90), Y
-    INY
-    LDA.l Puffstool_VramState : CMP.b #$01 : BEQ .use_4bpp_prop
-      LDA .properties, X : BRA .write_prop
-    .use_4bpp_prop
-      LDA .properties_4bpp, X
-    .write_prop
-    EOR $08 : STA ($90), Y
-    PHY
-    TYA : LSR #2 : TAY
-    LDA .sizes, X : ORA $0F : STA ($92), Y
-    PLY : INY
-    PLX : DEX : BPL .nextTile
-  PLX
-  CLC
-  RTS
-
-  .start_index
-    db $00, $02, $04, $06, $08, $0A, $0C, $0E, $0F, $10, $11, $12
-  .nbr_of_tiles
-    db 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0
-  .x_offsets
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0
-    dw 0
-    dw 0
-    dw 0
-    dw 4
-  .y_offsets
-    dw -8, 0
-    dw 0, -8
-    dw 0, -8
-    dw 0, -8
-    dw 0, -8
-    dw 0, -8
-    dw 0, -8
-    dw 0
-    dw 0
-    dw 0
-    dw 0
-    dw 4
-  .chr
-    db $C0, $D0
-    db $D2, $C2
-    db $D4, $C4
-    db $D2, $C2
-    db $D0, $C0
-    db $D2, $C2
-    db $D4, $C4
-    db $D6
-    db $EA
-    db $C8
-    db $E8
-    db $F7
-  .properties
-    db $33, $33
-    db $33, $33
-    db $33, $33
-    db $33, $33
-    db $33, $33
-    db $73, $73
-    db $73, $73
-    db $3D
-    db $33
-    db $33
-    db $33
-    db $33
-  ; 4BPP Universal LW SP4 ($39 normal, $79 H-flipped) once 8-stage NMI stream completes
-  ; (0 B custom CGRAM DMA; vanilla .properties above runs as zero-flicker 3BPP fallback)
-  .properties_4bpp
-    db $39, $39
-    db $39, $39
-    db $39, $39
-    db $39, $39
-    db $39, $39
-    db $79, $79
-    db $79, $79
-    db $39
-    db $39
-    db $39
-    db $39
-    db $39
-  .sizes
-    db $02, $02
-    db $02, $02
-    db $02, $02
-    db $02, $02
-    db $02, $02
-    db $02, $02
-    db $02, $02
-    db $02
-    db $02
-    db $02
-    db $02
-    db $00
-}
-
 ; ==============================================================================
-; Bank $68 Slot-3 8-Stage Metered NMI 4BPP VRAM Streamer ($5C00..$5FFF)
-; Upgrades Puffstool ($C0..$FF) to 14-color 4BPP on Universal LW SP4 (0 B CGRAM)
-; while keeping vanilla 3BPP g$AE as zero-flicker fallback during the 8f upload.
+; Bank $68 Slot-3 Low-Half 4-Stage Metered NMI 4BPP VRAM Streamer ($5C00..$5DFF)
+; + Relocated Sprite_Puffstool_Draw_Long (frees ~200 B in tight Bank $32!)
+; Upgrades Puffstool ($C0..$DF) to 14-color 4BPP on Universal LW SP4 (0 B CGRAM)
+; while leaving Slot-3 High Half ($E0..$FF, $5E00..$5FFF) 100% untouched for
+; co-resident CrystalSwitch ($1E), SpikeBlock ($8A), and Room $123 Ravio ($BB)!
 ; Hardware Constraint: Bank $68 (>=$40) does NOT mirror LowRAM/IO — keep DBR=$00!
 ; ==============================================================================
 pushpc
@@ -334,6 +193,141 @@ if defined("StretchMushroom_Bank68End")
 endif
 
 Puffstool_Bank68Start:
+
+; Bank $68 Draw Routine (DBR=$00, tables read via .l; returns Carry SET if off-screen)
+Sprite_Puffstool_Draw_Long:
+{
+  PHB : LDA.b #$00 : PHA : PLB
+  ; Hide cleanly during the 4-frame (66 ms) low-half Slot-3 NMI DMA so 3BPP
+  ; props never draw over half-streamed 4BPP chars.
+  LDA.l Puffstool_VramState : CMP.b #$01 : BEQ .vram_ready
+    PLB : CLC : RTL
+  .vram_ready
+  JSL Sprite_PrepOamCoord|$800000 : BCC .on_screen
+    PLB : SEC : RTL
+  .on_screen
+  LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
+    JSL Sprite_OAM_AllocateDeferToPlayer|$800000
+  .alloc_done
+  LDA.w SprGfx, X : CLC : ADC.w SprFrame, X : CMP.b #$0C : BCC .frame_ok
+    LDA.b #$00
+  .frame_ok
+  PHX : TAX
+  LDA.l .start_index, X : STA.b $06
+  LDA.l .nbr_of_tiles, X : STA.b $07
+  PLX
+  LDA.w SprState, X : CMP.b #$06 : BEQ .dying_flash
+    LDA.w SprFlash, X : ASL A : BRA .apply_flash
+  .dying_flash
+    LDA.w SprFlash, X
+  .apply_flash
+  AND.b #$0E : STA.b $08
+  PHX
+  LDX.b $07
+  LDY.b #$00
+  .nextTile
+    PHX
+    TXA : CLC : ADC.b $06
+    PHA
+    ASL A : TAX
+    REP #$20
+    LDA.b $00 : CLC : ADC.l .x_offsets, X : STA.b ($90), Y
+    AND.w #$0100 : STA.b $0E
+    INY
+    LDA.b $02 : CLC : ADC.l .y_offsets, X : STA.b ($90), Y
+    CLC : ADC.w #$0010 : CMP.w #$0100
+    SEP #$20
+    BCC .on_screen_y
+      LDA.b #$F0 : STA.b ($90), Y : STA.b $0E
+    .on_screen_y
+    PLX
+    INY
+    LDA.l .chr, X : STA.b ($90), Y
+    INY
+    LDA.l .properties, X : EOR.b $08 : STA.b ($90), Y
+    PHY
+    TYA : LSR #2 : TAY
+    LDA.l .sizes, X : ORA.b $0F : STA.b ($92), Y
+    PLY : INY
+    PLX : DEX : BPL .nextTile
+  PLX
+  PLB
+  CLC
+  RTL
+
+  ; Low-half Slot-3 4BPP layout ($C0..$DF, VRAM $5C00..$5DFF ONLY — leaves $E0..$FF
+  ; 100% untouched for co-resident CrystalSwitch $1E, SpikeBlock $8A, and Room $123 Ravio $BB!):
+  .start_index
+    db $00, $03, $06, $09, $0C, $0F, $12, $15, $16, $17, $18, $19
+  .nbr_of_tiles
+    db 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0
+  .x_offsets
+    dw 0, 0, 8      ; Frame 0 (walk 0)
+    dw 0, 0, 8      ; Frame 1 (walk 1)
+    dw 0, 0, 8      ; Frame 2 (walk 2)
+    dw 0, 0, 8      ; Frame 3 (walk 1)
+    dw 0, 0, 8      ; Frame 4 (walk 0)
+    dw 0, 0, 8      ; Frame 5 (walk 1 H-flip)
+    dw 0, 0, 8      ; Frame 6 (walk 2 H-flip)
+    dw 0            ; Frame 7 (stunned)
+    dw 0            ; Frame 8 (spore L)
+    dw 0            ; Frame 9 (spore M)
+    dw 0            ; Frame 10 (spore S)
+    dw 4            ; Frame 11 (spore dot)
+  .y_offsets
+    dw -8, 8, 8     ; Frame 0
+    dw -8, 8, 8     ; Frame 1
+    dw -8, 8, 8     ; Frame 2
+    dw -8, 8, 8     ; Frame 3
+    dw -8, 8, 8     ; Frame 4
+    dw -8, 8, 8     ; Frame 5
+    dw -8, 8, 8     ; Frame 6
+    dw 0            ; Frame 7
+    dw 0            ; Frame 8
+    dw 0            ; Frame 9
+    dw 0            ; Frame 10
+    dw 4            ; Frame 11
+  .chr
+    db $C0, $C6, $C7 ; Frame 0 (Walk 0 cap + L/R feet)
+    db $C2, $D6, $D7 ; Frame 1 (Walk 1 cap + L/R feet)
+    db $C4, $CE, $CF ; Frame 2 (Walk 2 cap + L/R feet)
+    db $C2, $D6, $D7 ; Frame 3 (Walk 1)
+    db $C0, $C6, $C7 ; Frame 4 (Walk 0)
+    db $C2, $D7, $D6 ; Frame 5 (Walk 1 H-flipped: R foot at x=0, L foot at x=8)
+    db $C4, $CF, $CE ; Frame 6 (Walk 2 H-flipped: R foot at x=0, L foot at x=8)
+    db $C8           ; Frame 7 (Stunned / Flipped)
+    db $CA           ; Frame 8 (Spore Cloud L, H-flipped)
+    db $CA           ; Frame 9 (Spore Cloud M)
+    db $CC           ; Frame 10 (Spore Cloud S)
+    db $DE           ; Frame 11 (Tiny Spore Projectile)
+  ; 4BPP Universal LW SP4 ($39 normal, $79 H-flipped; 0 B custom CGRAM DMA)
+  .properties
+    db $39, $39, $39
+    db $39, $39, $39
+    db $39, $39, $39
+    db $39, $39, $39
+    db $39, $39, $39
+    db $79, $79, $79
+    db $79, $79, $79
+    db $39
+    db $79
+    db $39
+    db $39
+    db $39
+  .sizes
+    db $02, $00, $00
+    db $02, $00, $00
+    db $02, $00, $00
+    db $02, $00, $00
+    db $02, $00, $00
+    db $02, $00, $00
+    db $02, $00, $00
+    db $02
+    db $02
+    db $02
+    db $02
+    db $00
+}
 
 ; Arms 8-stage 4BPP Slot-3 DMA on room/area entry or invalidation.
 ; Preserves full 16-bit A, X, Y, caller P, and DBR.
@@ -395,7 +389,7 @@ Puffstool_NmiUpload:
 .ctx_ok
   LDA.l Puffstool_VramState
   BPL .idle_near
-  CMP.b #$88 : BCS .abort_near
+  CMP.b #$84 : BCS .abort_near
   ; Defer across vanilla Graphics_IncrementalVRAMUpload ($19 / $0412)
   LDA.b $19 : BNE .yield_near
   LDA.w $0412 : BEQ +
@@ -424,24 +418,24 @@ Puffstool_NmiUpload:
   LDA.b #$80 : STA.w $2115
   LDA.b #Puffstool_GfxStart>>16 : STA.w $4304
 
-  ; Stage s = Puffstool_VramState & #$07 (0..7)
+  ; Stage s = Puffstool_VramState & #$03 (0..3 -> low half $5C00..$5DFF ONLY!)
   ; DMA source = Puffstool_GfxStart + (s * 256), VRAM word = $5C00 + (s * 128)
   REP #$20
   LDA.w #$1801 : STA.w $4300
-  LDA.l Puffstool_VramState : AND.w #$0007
-  XBA                                      ; s << 8 ($0000..$0700)
+  LDA.l Puffstool_VramState : AND.w #$0003
+  XBA                                      ; s << 8 ($0000..$0300)
   PHA
   CLC : ADC.w #Puffstool_GfxStart&$FFFF : STA.w $4302
   PLA
-  LSR A                                    ; s << 7 ($0000..$0380)
+  LSR A                                    ; s << 7 ($0000..$0180)
   CLC : ADC.w #$5C00 : STA.w $2116
   LDA.w #$0100 : STA.w $4305               ; 256 B linear burst
   SEP #$20
   LDA.b #$01 : STA.w $420B
 
   LDA.l Puffstool_VramState : INC A
-  CMP.b #$88 : BCC +
-    LDA.b #$01                             ; Stage 7 complete -> live!
+  CMP.b #$84 : BCC +
+    LDA.b #$01                             ; Stage 3 complete -> live!
   +
   STA.l Puffstool_VramState
 
@@ -462,12 +456,13 @@ Puffstool_NmiUpload:
   RTL
 }
 
-; 2,048 bytes: 128x32 linear 4BPP sheet -> Slot 3 CHR $C0..$FF ($5C00..$5FFF)
+; 1,024 bytes: Low-half 128x16 linear 4BPP sheet -> Slot 3 CHR $C0..$DF ($5C00..$5DFF ONLY)
+; High half ($E0..$FF, $5E00..$5FFF) is NEVER written (preserves $1E/$8A/$BB!)
 Puffstool_GfxStart:
-  incbin "Data/graphics/enemies/puffstool_4bpp.4bpp"
+  incbin "Data/graphics/enemies/puffstool_4bpp.4bpp":0..$400
 Puffstool_GfxEnd:
 
-assert Puffstool_GfxEnd-Puffstool_GfxStart == $0800, "Puffstool 4BPP GFX must be 2048 bytes"
+assert Puffstool_GfxEnd-Puffstool_GfxStart == $0400, "Puffstool low-half 4BPP GFX must be 1024 bytes"
 assert (Puffstool_GfxStart>>16) == ((Puffstool_GfxEnd-1)>>16), "Puffstool GFX crossed bank"
 
 Puffstool_Bank68End:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for Slice 3A: MC Stretch-Mushroom ($32), 4BPP Puffstool ($B1), and Impa/Zelda 4BPP prep."""
+"""Unit tests for Slice 3A: MC Stretch-Mushroom ($66), 4BPP Puffstool ($B1), and Impa/Zelda 4BPP prep."""
 from __future__ import annotations
 
 import csv
@@ -37,7 +37,7 @@ class TestToadstool4bppActors(unittest.TestCase):
             rows = [r for r in csv.DictReader(fh) if r["name"] == "Sprite_StretchMushroom"]
         self.assertGreaterEqual(len(rows), 10, "Expected Red/Blue 4-way + 4-dir anchored subtypes")
         ids = {r["id"] for r in rows}
-        self.assertEqual(ids, {"$32"})
+        self.assertEqual(ids, {"$66"})
         subtypes = {r["subtype"] for r in rows}
         self.assertIn("$00", subtypes)
         self.assertIn("$01", subtypes)
@@ -45,7 +45,7 @@ class TestToadstool4bppActors(unittest.TestCase):
         self.assertNotIn("$0F", subtypes, "Subtype $0F is an Overlord encoding hazard")
 
         ids_asm = (ROOT / "Sprites" / "sprite_registry_ids.asm").read_text(encoding="utf-8")
-        self.assertIn("Sprite_StretchMushroom = $32", ids_asm)
+        self.assertIn("Sprite_StretchMushroom = $66", ids_asm)
         self.assertIn("!Sub_StretchMushroom_Red = $00", ids_asm)
         self.assertIn("!Sub_StretchMushroom_Blue = $01", ids_asm)
 
@@ -80,9 +80,14 @@ class TestToadstool4bppActors(unittest.TestCase):
         # Gameplay state machine preserved
         for label in ("Puffstool_Walking:", "Puffstool_Stunned:", "Puffstool_Spores:", "Puffstool_SpawnSpores:"):
             self.assertIn(label, src)
-        # Zero-flicker fallback + 4BPP universal SP4 properties
-        self.assertIn(".properties_4bpp", src)
-        self.assertIn("db $39, $39", src)
+        # Low-half Slot 3 ($5C00..$5DFF, 1024 B = 4 stages) so $E0..$FF stays untouched ($1E/$8A/$BB safe)
+        self.assertIn("CMP.b #$84 : BCS .abort_near", src)
+        self.assertIn('incbin "Data/graphics/enemies/puffstool_4bpp.4bpp":0..$400', src)
+        self.assertIn("Puffstool_VramState : CMP.b #$01 : BEQ .vram_ready", src)
+        self.assertIn("db $39, $39, $39", src)
+        # Never reference high-half Slot-3 CHR ($E0..$FF) in Puffstool OAM table
+        chr_block = src.split(".chr", 1)[1].split(".properties", 1)[0]
+        self.assertIsNone(re.search(r"\$[EF][0-9A-F]", chr_block), "Puffstool must draw strictly from low-half $C0..$DF")
 
     def test_vram_clear_hooks_and_resource_claims(self) -> None:
         for rel in (

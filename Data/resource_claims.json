@@ -99,11 +99,11 @@
       "id": "rom-bank-68-toadstool-4bpp-actors",
       "surface": "rom_bank",
       "resource": "rom:bank$68:$68C000-$68EFFF",
-      "owner": "Slice 3A: MC Stretch-Mushroom ($32) & 4BPP Puffstool ($B1) NMI streamers + 4BPP sheets",
+      "owner": "Slice 3A: MC Stretch-Mushroom ($66) & 4BPP Puffstool ($B1) NMI streamers + 4BPP sheets",
       "start": "0x344000",
       "end": "0x347000",
       "allowed_branches": ["master", "agy/toadstool-4bpp-actors-20261127"],
-      "label": "Bank $68 ($68C000..$68DFFF Stretch-Mushroom Slot-2 4BPP; $68E000..$68EFFF Puffstool Slot-3 4BPP before colorsub_lut at $68F000)",
+      "label": "Bank $68 ($68C000..$68DFFF Stretch-Mushroom Slot-2 4BPP; $68E000..$68EFFF Puffstool Slot-3 low-half $5C00-$5DFF 4BPP before colorsub_lut at $68F000)",
       "mode": "exclusive"
     },
     {
