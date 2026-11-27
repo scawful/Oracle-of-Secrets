@@ -475,6 +475,14 @@
       "source_set": "shared",
       "path": "Masks/minish_portal_engine.asm"
     },
+    "shared:Masks/minish_warps.asm": {
+      "source_set": "shared",
+      "path": "Masks/minish_warps.asm"
+    },
+    "shared:Dungeons/Collision/custom_collision.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/Collision/custom_collision.asm"
+    },
     "shared:Items/abyss_gbc_items_fx.asm": {
       "source_set": "shared",
       "path": "Items/abyss_gbc_items_fx.asm"
@@ -5224,6 +5232,98 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "ExpandedDoor_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "minish_warps_return_wram_7ed200",
+      "owner": "Minish Door / OOSR Return Stack Context WRAM ($7ED200-$7ED20F)",
+      "space": "wram",
+      "base": 8311296,
+      "size": 16,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "16-byte WRAM return context immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200), MinishReturn_Mode ($7ED201), MinishReturn_Indoors ($7ED202), MinishReturn_Facing ($7ED203), MinishReturn_AreaOrRoom ($7ED204..$7ED205), MinishReturn_X ($7ED206..$7ED207), MinishReturn_Y ($7ED208..$7ED209), MinishReturn_ScrollX ($7ED20A..$7ED20B), MinishReturn_ScrollY ($7ED20C..$7ED20D), MinishReturn_Layer ($7ED20E), MinishReturn_SavedWorld ($7ED20F).",
+      "reset": "Cleared by StartupMasks and on Game Over / Save & Quit; preserved across room transitions while entering/exiting Minish interiors.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/minish_warps.asm",
+        "shared:Masks/mask_routines.asm"
+      ],
+      "aliases": [
+        "MinishReturn_Ctx            = $7ED200",
+        "MinishReturn_Valid          = $7ED200",
+        "MinishReturn_Mode           = $7ED201",
+        "MinishReturn_Indoors        = $7ED202",
+        "MinishReturn_Facing         = $7ED203",
+        "MinishReturn_AreaOrRoom     = $7ED204",
+        "MinishReturn_X              = $7ED206",
+        "MinishReturn_Y              = $7ED208",
+        "MinishReturn_ScrollX        = $7ED20A",
+        "MinishReturn_ScrollY        = $7ED20C",
+        "MinishReturn_Layer          = $7ED20E",
+        "MinishReturn_SavedWorld     = $7ED20F"
+      ],
+      "anchors": [
+        "MinishReturn_WramStart      = $7ED200",
+        "MinishReturn_WramEnd        = $7ED210"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MinishReturn_Ctx",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "minish_warps_bank62",
+      "owner": "Bank $62 Minish Door Warps & Return Stack ($62A800-$62BFBF)",
+      "space": "snes_rom",
+      "base": 6465536,
+      "size": 6080,
+      "status": "shared",
+      "condition": {
+        "DISABLE_MASKS": 0
+      },
+      "lifetime": "Immutable ROM code and MinishDoor_WarpTable in Bank $62 ($62A800-$62BFBF), strictly above Shrine of Origins ($62:8000-$62:9704) / stage_shrine_origins headroom and strictly below OOSR2_CustomCollisionPtrs ($62BFC0) and ship_c3_somaria_chest ($62C000).",
+      "reset": "Immutable ROM; bounded by assert pc() <= $62BFC0.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Masks/all_masks.asm",
+        "shared:Masks/minish_warps.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $62A800 ; @manifest-org-bank=$62",
+        "MinishWarps_Bank62Start:",
+        "MinishDoor_WarpTable:",
+        "MinishWarps_Bank62End:"
+      ]
+    },
+    {
+      "id": "oosr2_custom_collision_ptrs_bank62",
+      "owner": "OOSR v2 Room ($0140..$014F) Custom Collision Pointer Table ($62BFC0-$62BFEF)",
+      "space": "snes_rom",
+      "base": 6471616,
+      "size": 48,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Immutable 48-byte 16-entry 24-bit pointer table for OOSR v2 rooms $0140..$014F (initialized to $000000), strictly above Bank $62 Masks/Minish payload ($62BFC0) and below ship_c3_somaria_chest ($62C000).",
+      "reset": "Immutable ROM; bounded by assert pc() == $62BFF0.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Dungeons/Collision/custom_collision.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $62BFC0 ; @manifest-org-bank=$62",
+        "OOSR2_CustomCollisionPtrs:"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/Collision/custom_collision.asm",
+        "symbol": "OOSR2_CustomCollisionPtrs",
         "bank00_mirror": false
       }
     }

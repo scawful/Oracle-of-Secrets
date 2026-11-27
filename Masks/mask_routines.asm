@@ -74,6 +74,13 @@ if defined("MINISH_HOP_WRAM_DEFINED")
   STA.l MinishHop_WramStart, X
   DEX : BPL .clear_minish_hop
 endif
+if defined("MINISH_WARPS_WRAM_DEFINED")
+  LDA.b #$00
+  LDX.b #(MinishReturn_WramEnd-MinishReturn_WramStart-1)
+  .clear_minish_return
+  STA.l MinishReturn_WramStart, X
+  DEX : BPL .clear_minish_return
+endif
   PLX
   RTL
 }
@@ -182,6 +189,9 @@ if defined("POST_B1_WRAM_DEFINED")
   STA.l FaroreSwap_Active
   STA.l FaroreSwap_PartnerReady
 endif
+if defined("MINISH_WARPS_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MinishReturn_Valid
+endif
   STZ.w !ZoraDiving
   LDA $02B2 : BEQ .still_link
     CMP.b #$06 : BEQ .gbc_link
@@ -218,6 +228,9 @@ if defined("KORL_MOUNT_DEFINED")
 endif
 if defined("WARDROBE_WRAM_DEFINED")
   LDA.b #$00 : STA.l WardrobeMenu_Active
+endif
+if defined("MINISH_WARPS_WRAM_DEFINED")
+  LDA.b #$00 : STA.l MinishReturn_Valid
 endif
   STZ.w !CurrentMask
   LDA.b #$10 : STA.w !LinkGraphics
@@ -1953,6 +1966,9 @@ endif
   +
   JSL MinishPortal_Maintain
   JSL Origins_PlatformFrame
+if defined("MINISH_WARPS_DEFINED")
+  JSL MinishWarp_Tick
+endif
 if !ENABLE_HORSE_FORM == 1
   JSL HorseForm_FrameTick
 endif
