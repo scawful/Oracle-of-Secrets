@@ -362,6 +362,34 @@ class GladeAmbushIntroTests(unittest.TestCase):
         finally:
             fx.close()
 
+    def test_floor_indicator_keeps_boat_rain_and_silences_other_1f_rooms(self) -> None:
+        fn = self._w_labels["Weather_FloorIndicatorSFX1"]
+        fx = TraceFixture(self._lib, self._w_rom, self._w_labels)
+        try:
+            cases = (
+                # (room, GameState, StoryProgress2, Part00Flags, expected SFX1)
+                (0x00E9, 0x00, 0x90, 0x10, 0x03),  # spiral-stair entry into the cabin
+                (0x00AB, 0x00, 0x90, 0x10, 0x03),
+                (0x00FD, 0x00, 0x90, 0x10, 0x05),  # under-village cave stays silent
+                (0x0104, 0x00, 0x90, 0x10, 0x05),
+                (0x00E9, 0x00, 0x90, 0x30, 0x05),  # boat already exited
+                (0x00E9, 0x00, 0x10, 0x10, 0x05),  # no Part 0 storm
+            )
+            for room, gs, story2, p00, want in cases:
+                fx.put(0x7EF3C5, gs)
+                fx.put(0x7EF3C6, story2)
+                fx.put(0x7EF30F, p00)
+                fx.write_w(0xA0, room)
+                fx.write(0x012D, 0x99)
+                fx.call_jsl(fn, x=0x1234, x16=True, db=0x0A)
+                self.assertEqual(fx.read(0x012D), want, f"room ${room:04X} p00=${p00:02X} story2=${story2:02X}")
+                self.assertEqual(fx.cpu.x, 0x1234, "X (16-bit) must be preserved")
+                self.assertEqual(fx.cpu.db, 0x0A, "DBR must be preserved")
+                self.assertTrue(fx.cpu.mf, "M must return 8-bit")
+                self.assertFalse(fx.cpu.xf, "X must stay 16-bit")
+        finally:
+            fx.close()
+
     # -----------------------------------------------------------------------
     # 2. Boat-Exit Clearing Preserves Part 0 Edge & Boat Guards
     # -----------------------------------------------------------------------

@@ -363,6 +363,7 @@ HUD_NMIUpload = $2B8010
 Ocarina_ValidSong_Long = $2B8014
 DreamWisdom_HUDHidden = $2B8018
 TradingQuest_NmiMenuChr_Long = $2B801C
+Weather_FloorIndicatorSFX1 = $2B8020
 Menu_AddressIndex = $0DF000
 {chr(10).join(cleaned_lines)}
 """
