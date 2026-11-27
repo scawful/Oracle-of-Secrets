@@ -1,27 +1,30 @@
-# Shrine of Origins
+# Shrine of Origins (Moon Pearl Relocated -> `OOSR $014C`)
 
-**Type:** Shrine
-**Room ID(s):** `$05` (Main Gallery), `$F7` (Pearl Chamber)
-**Entrance ID(s):** TBD
-**Overworld Location:** TBD
-**Reward:** Moon Pearl (item `$1F`, via Caretaker Elder `$16` in Room `$F7`)
+> **Canon Update (`decisions.org` 2026-11-26 — Option 1):**
+> - **Moon Pearl (`$1F`)** moves from `$00F7` / `$0005` into **Girl Maku's Dream-Root (`OW $5A <-> OOSR $014C`)** so `ShrinePearl_Receipt` (`$09:8642`) now triggers only in **`RoomIndex == #$014C`**.
+> - **`Room $00F7` (`Ent $71`)** returns cleanly to **`0x28: Wind Tribe Temple`** (`Masks/shrine_origins.asm` room-tag/hop-gap captures and `Sprites/NPCs/shrine_caretaker.asm` `$00F7` intercept retired; Graveyard Church `$011A` Secrets Seal trade preserved).
+> - **`Room $0005` (`Ent $76`)** stays available as an optional **Temporal Pyramid vault** (`stage_shrine_origins.py` kept only as a historical prototype reference; active chest relocation replaces `05 00 1F` -> `4C 01 1F` or optional `$0005` reward in ROM staging).
+
+**Type:** Shrine / Sanctuary
+**Active Pearl Room:** `OOSR $014C` (Girl Maku Dream-Root, via `OW $5A`)
+**Retired Room Handback:** `$00F7` -> `0x28: Wind Tribe Temple`
+**Optional Vault:** `$0005` (`Ent $76`, Temporal Pyramid vault)
+**Reward:** Moon Pearl (item `$1F`, via Dream-Root chest `4C 01 1F` in `$014C`)
 **Boss:** None
 
 ---
 
 ## Overview
 
-The Shrine of Origins uses a two-room flow (`$05 <-> $F7`) in the SE quadrant of Room `$F7`.
-Runtime hooks and handlers live in Bank `$62` low half (`$628000..$62BFFF`):
+The legacy two-room flow (`$05 <-> $F7`) is retired. Current runtime state:
 
-- **`Masks/minish_shrine_pots.asm` (`$07D826`, `$07D8A0`)**: Detects contact on the three `$11C` pot rims (`MinishPot_ProbeStarts`) in any D-pad direction (`$F0 & $0F`), queues next-frame takeoff (`MinishPortalTimer` `$40/$42/$44` -> `$50/$52/$54`), launches and steers toward pot mouth center, toggles Minish form (`$05`), and rearms via rim overlap (`MinishPot_StillOnPot`).
-- **`Masks/shrine_origins.asm` (`$0287C5`, `$098642`, `LinkMain_FrameHook`)**:
-  - `Origins_TinyHole` warps Minish Link from Room `$05` into Room `$F7` SE quadrant.
-  - `Origins_PlatformFrame` handles `$6C` water-gap hops across rows `47..51`, cols `43..44` & `51..52` (`MinishPortalTimer` `$60..$66`).
-  - `ShrinePearl_Receipt` (`$098642`) clears the bunny flag (`$02E0`) and transforms Link upon receiving item `$1F` while in Room `$F7`.
-  - `Origins_TinyReturn` (Minish pre-Pearl return) and `Origins_NorthReturn` (post-Pearl north corridor return into Room `$05` NW gallery) warp back to Room `$05`.
-- **`Sprites/NPCs/shrine_caretaker.asm` (`$05F0DB`)**: Repurposes the vanilla Elder sprite (`$16`) inside Room `$F7` to grant item `$1F` when Link faces and presses A before `MoonPearl` is set.
-- **`Core/patches.asm`**: Dynamic room-ID chest table scan replacing hardcoded indices affected when Room `$05`'s legacy Moon Pearl chest entry is compacted out.
+- **`Masks/shrine_origins.asm` (`$098642`)**: `ShrinePearl_Receipt` clears the bunny flag (`$02E0`) and restores Link graphics when item `$1F` is received in `RoomIndex == $014C` only. The `$0287C5` room-tag hook (`Origins_TinyHole`, `Origins_TinyReturn`, `Origins_NorthReturn`) are removed; `$0287C5` is vanilla `JSL $01C2FD`. `Origins_PlatformFrame` is a bare `RTL` kept because `Masks/mask_routines.asm` still calls it; the `$6C` hop-gap logic and its `Origins_HopBand`/`Origins_HopEnd` tables are gone.
+- **`Masks/minish_form.asm` (`$07D8B0`)**: `LinkState_CheckOriginsHopGap` is removed; tile `$6C` is vanilla solid (`$DC50`) everywhere.
+- **`Masks/minish_portal_engine.asm`**: `MinishPot_Contact` still handles `$11C` pot-rim hops in Room `$05` and every other room (Minish lane owns this file).
+- **`Sprites/NPCs/shrine_caretaker.asm` (`$05F0DB`)**: The Elder in `$00F7` falls through to vanilla dialogue (no `$1F` grant). Only the Graveyard Church `$011A` Secrets Seal -> Bottle `$16` trade runs custom code.
+- **`Core/patches.asm`**: Dynamic room-ID chest table scan stays, so compacting Room `$05`'s legacy Pearl chest out of the table does not shift other chests.
+
+Open layout steps (private ROM only, Minish/layout lane): build OOSR `$014C`, add chest `4C 01 1F`, wire the `$5A <-> $014C` entrance, and decide the `$0005` vault reward that replaces chest `05 00 1F`.
 
 ---
 

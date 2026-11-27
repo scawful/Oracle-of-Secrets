@@ -140,7 +140,9 @@ ApplyPaletteFilter = $00E914
 !GirlMaku_BoxR    = 56
 !GirlMaku_BoxT    = -60
 !GirlMaku_BoxB    = 8
-!GirlMaku_TalkPad = 6
+; TalkPad 12: Link walking straight up stops at feet dy=+16 (root tiles block
+; him), so the talk band must reach past BoxB+16. Push-out box is unchanged.
+!GirlMaku_TalkPad = 12
 !GirlMaku_PushMax = 4
 
 GirlMaku_Interact:

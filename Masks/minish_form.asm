@@ -23,9 +23,6 @@ org $07D826
 org $07D8A0
   dw LinkState_CheckForMinishForm
   dw LinkState_CheckMinishTile
-assert read2($07D8B0) == $DC50
-org $07D8B0
-  dw LinkState_CheckOriginsHopGap
 
 ; LinkState_Bunny.not_moving
 org $078427 : JSR $9BAA ; Link_HandleAPress ; @hook module=Masks name=$9BAA kind=jsr target=$9BAA
@@ -69,16 +66,6 @@ LinkState_CheckForMinishPotRim:
   JMP $DDE5 ; native hookshot detection, no solid response while using a pot
   .solid
   JMP $DDE1 ; native TileBehavior_Hookshottables
-}
-
-; Tile $6C is normally solid. In the Pearl room, a running hop can cross it.
-LinkState_CheckOriginsHopGap:
-{
-  LDA.b RoomIndex : CMP.w #$00F7 : BNE .solid
-  LDA.w MinishPortalTimer : AND.w #$00F0 : CMP.w #$0060 : BNE .solid
-  RTS
-  .solid
-  JMP $DC50
 }
 
 ; Tile $65. A full 16x16 platform (every quadrant $65) still lets Minish and

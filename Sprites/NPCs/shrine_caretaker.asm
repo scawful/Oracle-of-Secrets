@@ -1,4 +1,4 @@
-; The elder ($16) awards the Moon Pearl in $00F7 and redeems the Seal in $011A.
+; The elder ($16) redeems the Secrets Seal in $011A (Room $00F7 returned to Wind Tribe Temple).
 ; Vanilla has already drawn the elder and checked sprite activity here.
 ; Placed in Bank $62 low half ($628000..$62BFFF); inherits Bank $05's WRAM-mirrored DBR.
 pushpc
@@ -20,12 +20,8 @@ ShrineCaretaker_Elder:
   ; Preserve the stock barrier's input registers and carry on the shared path.
   PHP : PHA
   LDA.b INDOORS : BEQ .vanilla
-  LDA.b ROOMH : BEQ .low_room
-  CMP.b #$01 : BNE .vanilla
+  LDA.b ROOMH : CMP.b #$01 : BNE .vanilla
   LDA.b ROOM : CMP.b #$1A : BEQ .custom
-  BRA .vanilla
-.low_room
-  LDA.b ROOM : CMP.b #$F7 : BEQ .custom
 .vanilla
   PLA : PLP
   JSL Sprite_BehaveAsBarrier
@@ -44,11 +40,6 @@ ShrineCaretaker_Elder:
   LDA.l ShrineCaretaker_Facing, X
   PLX
   CMP.b DIR : BNE .animate
-
-  LDA.b ROOMH : BNE .church
-  LDA.l MoonPearl : BNE .animate
-  LDY.b #$1F  ; Moon Pearl receipt and message.
-  BRA .give
 
 .church
   LDA.l TradingQuestStep : CMP.b #!TradeStep_SecretsSeal : BNE .animate
