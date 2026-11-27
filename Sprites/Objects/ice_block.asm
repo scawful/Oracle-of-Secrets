@@ -110,6 +110,7 @@ Sprite_IceBlock_Prep:
   LDA.b #$80 : STA.w SprDefl, X
   JSR IceBlock_CF_LoadSolved
   JSL Sprite_Get_16_bit_Coords
+  JSL IceBlock_CrossFloorPrep_Long
 if !D5_ACTIVE_ICE_CHUTES == 1
   STZ.w SprMiscB, X
   STZ.w SprTimerC, X
@@ -141,6 +142,10 @@ endif
 ; =========================================================
 Sprite_IceBlock_Main:
 {
+  JSL IceBlock_CE_PitDrop_Long
+  BCC +
+    RTS
+  +
 if !D5_ACTIVE_ICE_CHUTES == 1
 if !ENABLE_D5_GLACIA_CHUTES == 1
   ; An old room's actor can survive into the scroll. Its $0642 pressure and
@@ -160,30 +165,40 @@ endif
 
   JSR Statue_BlockSprites
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  LDA.w SprAction,X : BNE .no_damage
+  LDA.w SprAction,X : BNE .check_firerod
 elseif !D5_ACTIVE_ICE_CHUTES == 1
-  JSR IceBlock_IsPitRoom : BEQ .no_damage
+  JSR IceBlock_IsPitRoom : BEQ .check_firerod
 endif
-  JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
-    ; Guard non-chute sword reset if a sibling $D5/$1C occupies our cached spawn.
+  JSL Sprite_CheckDamageFromPlayer : BCS .try_reset
+.check_firerod
+  JSL IceBlock_CheckFireRodReset_Long : BCC .no_damage
+.try_reset
+    ; Guard reset against solved $00CF and against sibling/Link spawn overlap.
+    JSR IceBlock_CF_IsSolved : BCS .no_damage
     LDA.w SprMiscD, X : STA.b $00
     LDA.w SprMiscF, X : STA.b $01
     LDA.w SprMiscE, X : STA.b $02
     LDA.w SprMiscG, X : STA.b $03
     JSL IceBlock_FindOverlappingSibling_Long : BCS .no_damage
-if !D5_ACTIVE_ICE_CHUTES == 1
+    JSL IceBlock_LinkAtSpawn_Long : BCS .no_damage
   .reset_feedback
     ; Poof at the old location before restoring the cached spawn. Both native
     ; helpers preserve X; SFX3 keeps the short reset cue separate from the slash.
     JSL Sprite_SpawnPoofGarnish
     LDA.b #$13 : JSL SpriteSFX_QueueSFX3WithPan ; native object toss cue
-endif
+    LDA.w SprTimerA, X : ORA.w SprMiscC, X : BEQ .no_link_unlock
+      JSL IceBlock_AnyOtherPushed_Long : BCS .no_link_unlock
+        STZ.b $48
+        STZ.b LinkSpeedTbl
+    .no_link_unlock
     LDA.w SprMiscD, X : STA.w SprX, X
     LDA.w SprMiscE, X : STA.w SprY, X
     LDA.w SprMiscF, X : STA.w SprXH, X
     LDA.w SprMiscG, X : STA.w SprYH, X
     STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
-    STZ.w SprTimerA, X : STZ.w SprMiscA, X
+    STZ.w SprXRound, X : STZ.w SprYRound, X
+    STZ.w SprTimerA, X : STZ.w SprMiscA, X : STZ.w SprMiscC, X
+    JSL Sprite_Get_16_bit_Coords
   .no_damage
 
   JSR IceBlock_CF_LiftGoalPot
@@ -207,9 +222,15 @@ endif
   .ordinary_collision
 endif
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  JSR IceBlock_CheckChuteCollision
+  LDA.b $A1 : BNE .ce_use_chute_col
+  LDA.b $A0 : CMP.b #$CE : BNE .ce_use_chute_col
+    JSL IceBlock_CE_ChuteCollision_Long
+    BRA .ce_after_col
+  .ce_use_chute_col
+    JSR IceBlock_CheckChuteCollision
+  .ce_after_col
 else
-  JSL Sprite_CheckTileCollision
+  JSL IceBlock_CE_ChuteCollision_Long
 endif
   ; ----udlr , u = up, d = down, l = left, r = right
   LDA.w SprCollision, X : AND.b #$0F : BEQ +
@@ -717,6 +738,16 @@ endif
 Sprite_IceBlock_Draw:
 {
   JSL Sprite_PrepOamCoord
+  LDA.w $0F00, X : BEQ .on_screen_oam
+    JSL Sprite_OAM_AllocateDeferToPlayer
+    LDY.b #$15
+    LDA.b #$F0
+    .hide_offscreen
+    STA ($90), Y
+    DEY : DEY : DEY : DEY
+    BPL .hide_offscreen
+    RTS
+  .on_screen_oam
 if !D5_ACTIVE_ICE_CHUTES == 1
   LDA.w SprMiscB, X : BEQ .visible
     LDA.w SprTimerC, X : BNE .sink

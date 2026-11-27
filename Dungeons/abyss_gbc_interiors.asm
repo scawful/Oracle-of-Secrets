@@ -63,7 +63,16 @@ AbyssGbc_RemapBg:
   ; Light-World D5 Glacia Caves ($81) and Glacia Estate House ($82):
   ;   $81: MC pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27) + Anim $5D ice floor.
   ;   $82: MC frozen-timber doors, bombable planks & house pilasters (Slot 0/2/5); $5D stays vanilla.
-  LDA.l $7E00A1 : BEQ + : RTL : +
+  LDA.l $7E00A1 : BEQ .lw_low_bank
+    REP #$20
+    LDA.l $7E00A0 : CMP.w #$012F
+    SEP #$20
+    BEQ .glacia_12f
+    RTL
+  .glacia_12f
+    PHX
+    BRA .glacia_cave_sheets
+.lw_low_bank
   LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCC +
     if defined("SHRINE_POWER_LAVA_ANIM")
       if !SHRINE_POWER_LAVA_ANIM == 1
@@ -77,6 +86,7 @@ AbyssGbc_RemapBg:
   LDA.l GlaciaCave_RoomStyle,X : BNE + : JMP .pop_early : +
   CMP.b #$82 : BNE + : JMP .estate : +
   CMP.b #$81 : BEQ + : CMP.b #$89 : BEQ + : JMP .pop_early : +
+.glacia_cave_sheets
   LDA 1,S                       ; sheet ID (low byte of the pushed X)
   CMP.b #$61 : BEQ .glacia_s0
   CMP.b #$14 : BEQ .glacia_s2
@@ -238,6 +248,13 @@ AbyssGbc_GetStyle:
   TAX
   LDA.l GlaciaCave_RoomStyle,X : BNE .glacia_hit
 .wallsel_sync
+  REP #$20
+  LDA.l $7E00A0 : CMP.w #$012F
+  SEP #$20
+  BNE +
+    LDA.b #$81
+    RTS
+  +
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
       JSL WallSel_GetSyncStyle

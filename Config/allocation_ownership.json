@@ -243,6 +243,18 @@
       "source_set": "shared",
       "path": "Sprites/Objects/ice_block.asm"
     },
+    "shared:Sprites/Objects/ice_block_gfx.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Objects/ice_block_gfx.asm"
+    },
+    "shared:Items/crescent_thieves.asm": {
+      "source_set": "shared",
+      "path": "Items/crescent_thieves.asm"
+    },
+    "shared:Dungeons/glacia_proto_gates.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/glacia_proto_gates.asm"
+    },
     "shared:Dungeons/d4_water_control.asm": {
       "source_set": "shared",
       "path": "Dungeons/d4_water_control.asm"
@@ -2247,6 +2259,30 @@
       ],
       "anchors": [
         "org $3AA000"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "glacia_proto_bank6b",
+      "owner": "Bank $6B Post-Beta-1 Quest Custody + Eon Jabu GFX + Ice Block GFX + Glacia D5 Fire-Rod Proto ($6BA000-$6BBFFF)",
+      "space": "snes_rom",
+      "base": 7053312,
+      "size": 8192,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Bounded Bank $6B slice ($6BA000-$6BBFFF, 8 KiB) strictly before Wayward MC Cast at $6BC000 and asserted via GlaciaProto_Bank6BEnd <= $6BC000 and Bank6B_FreeSpaceStart <= $6BC000.",
+      "reset": "Immutable compiled ROM; no runtime allocation or SRAM format changes.",
+      "save": "No new SRAM format; reuses existing $7EF220+/$7EF15A RoomSolvedBits and RAM room state.",
+      "provenance": [
+        "shared:Oracle_main.asm",
+        "shared:Items/crescent_thieves.asm",
+        "shared:Sprites/Objects/ice_block_gfx.asm",
+        "shared:Dungeons/glacia_proto_gates.asm"
+      ],
+      "anchors": [
+        "org $6BA000",
+        "GlaciaProto_Bank6BEnd:",
+        "Bank6B_FreeSpaceStart:"
       ],
       "aliases": []
     },

@@ -156,6 +156,9 @@ assert read1(($220000|read2($228000+$19C))+2) == $0B && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$19E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$19E))+1)*4)) == $08, "room $0CF header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$1B8))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B8))+1)*4)) == $08, "room $0DC header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$1BA))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1BA))+1)*4)) == $08, "room $0DD header no longer matches kit glacia_cave_art17"
+if read2($228000+$25E) >= $8000
+  assert read1(($220000|read2($228000+$25E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$25E))+1)*4)) == $08, "room $12F header no longer matches kit glacia_cave_art17"
+endif
 assert read1($00DDC3) == $0B, "kit glacia_cave_art17 slot 3 source is not sheet $0B"
 assert read1($00DDC6) == $1D, "kit glacia_cave_art17 slot 6 source is not sheet $1D"
 pushpc
