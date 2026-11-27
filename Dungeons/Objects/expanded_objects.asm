@@ -31,7 +31,7 @@ assert pc() <= $01B1A4
 org $739000 ; @manifest-org-bank=$73
 assert read4($739000) == $00000000 || read4($739000) == $FFFFFFFF, "Bank $73 OOSO slot preimage is non-empty"
 
-OOSO_EntryCount = 2
+OOSO_EntryCount = $0018         ; 24 entries: $000..$017 ($002..$00F reserved null)
 
 OOSO_Header:
   db "OOSO"                     ; +0x00: magic
@@ -60,6 +60,120 @@ OOSO_Entries:
   dl $000000                    ; aux_ptr unused
   dw $FFFF                      ; legacy_alias = none
 
+  ; Entries $002..$00F: Reserved null slots (14 x 16B) ahead of Minish Slice 2 ($010..$017)
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $002
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $003
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $004
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $005
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $006
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $007
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $008
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $009
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $00A
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $00B
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $00C
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $00D
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $00E
+  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $00F
+
+  ; Entry $010: minish.pot_portal_overturned (4x4, PatternGrid $27 rim + $64 core)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $04                   ; width_tiles = 4, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_PotPortalOverturned_Bin
+  dl Minish_Portal_PatternGrid_4x4
+  dw $FFFF
+
+  ; Entry $011: minish.pot_portal_upright (4x4, PatternGrid $27 rim + $64 core)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $04                   ; width_tiles = 4, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_PotPortalUpright_Bin
+  dl Minish_Portal_PatternGrid_4x4
+  dw $FFFF
+
+  ; Entry $012: minish.rock_portal (4x4, PatternGrid $27 rim + $64 core)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $04                   ; width_tiles = 4, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_RockPortal_Bin
+  dl Minish_Portal_PatternGrid_4x4
+  dw $FFFF
+
+  ; Entry $013: minish.wall_arch (4x3 N/S, OrientedVariants + PatternGrid $01/$65)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $03                   ; width_tiles = 4, height_tiles = 3
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $02                        ; variant_count = 2 (0=north_wall, 1=south_wall)
+  db $00                        ; reserved
+  dl Minish_WallArchNS_VariantTable
+  dl Minish_WallArchNS_PatternGrid
+  dw $FFFF
+
+  ; Entry $014: minish.wall_arch_ew (3x4 E/W, OrientedVariants + PatternGrid $01/$65)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $03, $04                   ; width_tiles = 3, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $02                        ; variant_count = 2 (0=west_wall, 1=east_wall)
+  db $00                        ; reserved
+  dl Minish_WallArchEW_VariantTable
+  dl Minish_WallArchEW_PatternGrid
+  dw $FFFF
+
+  ; Entry $015: minish.floor_grate (3x3, PatternGrid $65)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $03, $03                   ; width_tiles = 3, height_tiles = 3
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_FloorGrate_Bin
+  dl Minish_FloorGrate_PatternGrid
+  dw $FFFF
+
+  ; Entry $016: minish.tiny_switch (2x2, OrientedVariants + PatternGrid $65)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $02, $02                   ; width_tiles = 2, height_tiles = 2
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $02                        ; variant_count = 2 (0=unpressed, 1=pressed)
+  db $00                        ; reserved
+  dl Minish_TinySwitch_VariantTable
+  dl Minish_TinySwitch_PatternGrid
+  dw $FFFF
+
+  ; Entry $017: minish.root_crevice (4x3, PatternGrid $65)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $03                   ; width_tiles = 4, height_tiles = 3
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_RootCrevice_Bin
+  dl Minish_RootCrevice_PatternGrid
+  dw $FFFF
+
+assert pc() == $739010+(OOSO_EntryCount*16)
+
 CartStop_VariantTable:
   dl CartStop_Bin : db $00      ; param 0: north ($B7)
   dl CartStop_Bin : db $02      ; param 1: south ($B8, V-flip)
@@ -70,6 +184,74 @@ CartStop_VariantTable:
 
 CartStop_Bin:
   incbin Data/cart_stop.bin
+
+Minish_WallArchNS_VariantTable:
+  dl Minish_WallArchNS_Bin : db $00 ; param 0: north_wall
+  dl Minish_WallArchNS_Bin : db $02 ; param 1: south_wall (V-flip)
+
+Minish_WallArchEW_VariantTable:
+  dl Minish_WallArchEW_Bin : db $00 ; param 0: west_wall
+  dl Minish_WallArchEW_Bin : db $01 ; param 1: east_wall (H-flip)
+
+Minish_TinySwitch_VariantTable:
+  dl Minish_TinySwitchUp_Bin   : db $00 ; param 0: unpressed
+  dl Minish_TinySwitchDown_Bin : db $00 ; param 1: pressed
+
+Minish_PotPortalOverturned_Bin:
+  incbin Data/minish/pot_portal_overturned.bin
+Minish_PotPortalUpright_Bin:
+  incbin Data/minish/pot_portal_upright.bin
+Minish_RockPortal_Bin:
+  incbin Data/minish/rock_portal.bin
+Minish_WallArchNS_Bin:
+  incbin Data/minish/wall_arch_ns.bin
+Minish_WallArchEW_Bin:
+  incbin Data/minish/wall_arch_ew.bin
+Minish_FloorGrate_Bin:
+  incbin Data/minish/floor_grate.bin
+Minish_TinySwitchUp_Bin:
+  incbin Data/minish/tiny_switch_up.bin
+Minish_TinySwitchDown_Bin:
+  incbin Data/minish/tiny_switch_down.bin
+Minish_RootCrevice_Bin:
+  incbin Data/minish/root_crevice.bin
+
+Minish_Portal_PatternGrid_4x4:
+  db 4, 4
+  db $27, $27, $27, $27
+  db $27, $64, $64, $27
+  db $27, $64, $64, $27
+  db $27, $27, $27, $27
+
+Minish_WallArchNS_PatternGrid:
+  db 4, 3
+  db $01, $01, $01, $01
+  db $01, $65, $65, $01
+  db $01, $65, $65, $01
+
+Minish_WallArchEW_PatternGrid:
+  db 3, 4
+  db $01, $01, $01
+  db $01, $65, $65
+  db $01, $65, $65
+  db $01, $01, $01
+
+Minish_FloorGrate_PatternGrid:
+  db 3, 3
+  db $65, $65, $65
+  db $65, $65, $65
+  db $65, $65, $65
+
+Minish_TinySwitch_PatternGrid:
+  db 2, 2
+  db $65, $65
+  db $65, $65
+
+Minish_RootCrevice_PatternGrid:
+  db 4, 3
+  db $65, $65, $65, $65
+  db $65, $65, $65, $65
+  db $65, $65, $65, $65
 
 ; =============================================================================
 ; ExpandedObj_Dispatch

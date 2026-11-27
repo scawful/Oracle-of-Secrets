@@ -120,8 +120,9 @@ OOSR2_SelectObjects:
 incsrc "{(ROOT / 'Dungeons' / 'Objects' / 'minecart_track_objects.asm').as_posix()}"
 incsrc "{(ROOT / 'Dungeons' / 'Objects' / 'expanded_objects.asm').as_posix()}"
 
-; Synthetic test-only OOSO extensions at $73A000..$73A800 (used only by Test 3/4 extra entries)
-org $73A000
+; Synthetic test-only OOSO extensions at $73B000..$73B800 (used only by Test 3/4 extra entries)
+assert pc() <= $73B000, "expanded_objects.asm exceeded synthetic test slot $73B000"
+org $73B000
 Test_BytecodeTilemap_ZeroSkip:
   ; 3x2 tilemap with zero words at (1,0) and (0,1), declared width=0/height=0
   dw $8003, $0101, $0000, $0102
@@ -205,7 +206,7 @@ Test_ParametricHandler:
         pc_hdr = _snes_to_pc(0x739000)
         self.assertEqual(self.base_rom_bytes[pc_hdr : pc_hdr + 4], b"OOSO")
         ver, count, stride, flags = struct.unpack_from("<HHHH", self.base_rom_bytes, pc_hdr + 4)
-        self.assertEqual((ver, count, stride, flags), (1, 2, 16, 1))
+        self.assertEqual((ver, count, stride, flags), (1, 24, 16, 1))
         table_ptr = int.from_bytes(self.base_rom_bytes[pc_hdr + 12 : pc_hdr + 15], "little")
         self.assertEqual(table_ptr, 0x739010)
         self.assertEqual(self.base_rom_bytes[pc_hdr + 15], 0)
@@ -308,8 +309,8 @@ Test_ParametricHandler:
                 finally:
                     h.close()
 
-        # Invalid expanded IDs (0x000 and 0x002 >= OOSO_EntryCount) MUST still advance $BA += 2 and preserve state
-        for bad_id in (0x000, 0x002, 0xFFF):
+        # Invalid or reserved null expanded IDs (0x000, reserved 0x002, and >= OOSO_EntryCount) MUST still advance $BA += 2 and preserve state
+        for bad_id in (0x000, 0x002, 0x018, 0xFFF):
             with self.subTest(bad_id=hex(bad_id)):
                 h = self._harness()
                 try:
@@ -560,7 +561,7 @@ Test_ParametricHandler:
         self.assertEqual(obj_doc["schema_version"], 1)
         self.assertEqual(obj_doc["rom_header_snes"], "0x739000")
         self.assertEqual(obj_doc["opcode"], "0xF7")
-        self.assertEqual(len(obj_doc["objects"]), 1)
+        self.assertEqual(len(obj_doc["objects"]), 9)
         cs = obj_doc["objects"][0]
         self.assertEqual(cs["id"], "0x001")
         self.assertEqual(cs["slug"], "minecart.cart_stop")
