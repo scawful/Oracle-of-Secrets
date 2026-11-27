@@ -177,6 +177,11 @@ namespace Oracle
     print "*** MENU DISABLED ***"
   endif
 
+  ; Finale cutscenes (Lane B: Bank $6D, decoupled from Ganondorf Bank $2A)
+  if !DISABLE_SPRITES == 0 && !DISABLE_ITEMS == 0
+    incsrc "Core/finale_cutscenes.asm"
+  endif
+
   ; RC opening sequence
     incsrc "Core/Cutscene/opening.asm"
 
