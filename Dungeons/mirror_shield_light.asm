@@ -104,10 +104,10 @@ MirrorLight_RoomTable:
   ;   Sun Receptor straight East at tx=54, ty=47 -> room (432, 376) = ($01B0, $0178)
   dw $0091 : db $01, $02, 41, 38 : dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1)
 
-  ; Entry 2: D8 $0092 1F Mirror Shield Big Chest Chamber (NE quadrant, clear corridor south of dais)
-  ;   Shaft stamps tx=42..51, ty=11..22 -> Floor Pool tx=46..49, ty=19..22 (x=$170..$18F, y=$098..$0B7)
-  ;   Sun Receptor straight West at tx=39, ty=20 -> room (312, 160) = ($0138, $00A0)
-  dw $0092 : db $01, $04, 42, 11 : dw $0138, $00A0, $016C, $0194 : db ($0094>>1), ($00BC>>1)
+  ; Entry 2: D8 $0092 1F Mirror Shield Big Chest Chamber (NE quadrant, clear corridor below dais torches)
+  ;   Shaft stamps tx=42..51, ty=14..25 -> Floor Pool tx=46..49, ty=22..25 (x=$170..$18F, y=$0B0..$0CF)
+  ;   Sun Receptor straight West at tx=39, ty=23 -> room (312, 184) = ($0138, $00B8), clearing lower-left torch!
+  dw $0092 : db $01, $04, 42, 14 : dw $0138, $00B8, $016C, $0194 : db ($00AC>>1), ($00D4>>1)
 
   dw $FFFF
 
@@ -441,7 +441,7 @@ MirrorLight_IsCellBlocked:
   SEP #$10
   PLX
 
-  BEQ .pass                     ; $00 normal floor
+  CMP.b #$00 : BEQ .pass        ; $00 normal floor (explicit CMP because PLX clobbers Z!)
   CMP.b #$20 : BEQ .pass        ; $20 pit / open sky
   CMP.b #$08 : BEQ .pass        ; $08 deep water
   CMP.b #$09 : BEQ .pass        ; $09 shallow water
@@ -651,13 +651,18 @@ MirrorLight_FrameTick:
   BRA .same_room
 
 .same_room
-  LDA.l MirrorLight_Mode : BEQ .done
+  LDA.l MirrorLight_Mode : BNE + : BRL .done : +
   CMP.b #$01 : BNE .chk_mode2_tick
-    ; Re-assert Case-1 PPU registers & palette (recovers cleanly after pause menu / Lens / warp)
+    ; Re-assert Case-1 PPU registers & verify live CGRAM mirror wasn't clobbered
     JSR MirrorLight_EnforceCase1Ppu
-    LDA.l MirrorLight_PalLoaded : BNE +
+    LDA.l MirrorLight_PalLoaded : BEQ .reload_pal
+    REP #$20
+    LDA.l $7EC3E8 : CMP.w #!MirrorLight_Col4
+    SEP #$20
+    BEQ .pal_ok
+.reload_pal
       JSR MirrorLight_LoadPalette
-    +
+.pal_ok
     JSR MirrorLight_TickRaycast
     BRA .done
 
@@ -679,8 +684,15 @@ MirrorLight_FrameTick:
   BRA .done
 
 .transition_hold
-  ; Keep beam extinguished during room scroll/shutter submodule transitions
+  ; Keep beam extinguished during submodule transitions. For real room reloads/warps
+  ; (anything other than $05 shutter-open or $16 peg-toggle), invalidate cached RoomLo/Hi
+  ; so same-room reloads (e.g. warp-room 0x0090 from $0090) cleanly re-init BG1 & palette!
   LDA.b #$00 : STA.l MirrorLight_Active
+  LDA.b $11
+  CMP.b #$05 : BEQ .done
+  CMP.b #$16 : BEQ .done
+    LDA.b #$FF : STA.l MirrorLight_RoomLo : STA.l MirrorLight_RoomHi
+    LDA.b #$00 : STA.l MirrorLight_NmiStage : STA.l MirrorLight_PalLoaded
   BRA .done
 
 .leave
@@ -762,15 +774,17 @@ MirrorLight_NmiUpload:
 
 .stage2_5_clear
   ; Stages 2, 3, 4, 5 -> clear BG1 VRAM quadrants $1000, $1400, $1800, $1C00 to $01E9
-  ; using Fixed-Source DMA0 (DMAP0=$09 -> $2118/$2119, 2048 B = 1024 words).
-  SEC : SBC.b #$02 : ASL A : TAX ; X = 0, 2, 4, 6
-  LDA.b #$09 : STA.w $4300      ; fixed source ($08) | 2-reg write ($01)
-  LDA.b #$18 : STA.w $4301
-  LDA.b #(MirrorLight_BlankWord>>16) : STA.w $4304
-  LDY.w #MirrorLight_BlankWord : STY.w $4302
+  ; using incrementing DMA0 (DMAP0=$01 -> $2118/$2119) from MirrorLight_BlankQuad (2048 B
+  ; of $01E9 words; fixed-source DMAP=$09 would duplicate the low byte as $E9E9!).
+  SEC : SBC.b #$02
   REP #$20
+  AND.w #$00FF : ASL A : TAX    ; X = 0, 2, 4, 6 (16-bit masked so B never leaks!)
   LDA.l MirrorLight_QuadVramBases, X : STA.w $2116
   SEP #$20
+  LDA.b #$01 : STA.w $4300      ; incrementing 2-reg write ($2118/$2119)
+  LDA.b #$18 : STA.w $4301
+  LDA.b #(MirrorLight_BlankQuad>>16) : STA.w $4304
+  LDY.w #MirrorLight_BlankQuad : STY.w $4302
   LDY.w #$0800 : STY.w $4305    ; 2048 bytes (32x32 tilemap quadrant)
   LDA.b #$01 : STA.w $420B
 
@@ -783,29 +797,28 @@ MirrorLight_NmiUpload:
   LDA.l MirrorLight_RoomIdx : CMP.b #$FF : BNE + : BRL .finish_nmi : +
   REP #$20
   LDA.b $00 : PHA : LDA.b $02 : PHA
+  LDA.l MirrorLight_RoomIdx : AND.w #$00FF : ASL #4 : TAX ; 16-bit masked X!
   SEP #$20
-  LDA.l MirrorLight_RoomIdx : ASL #4 : TAX
   LDA.l MirrorLight_RoomTable+4, X : STA.b $00 ; shaft_tx (0..54)
   LDA.l MirrorLight_RoomTable+5, X : STA.b $01 ; shaft_ty (0..52)
 
-  ; Compute VRAM screen base: $1000 | ((tx>=32)<<10) | ((ty>=32)<<11)
+  ; Compute VRAM screen base strictly in $02: $1000 | ((tx>=32)<<10) | ((ty>=32)<<11)
+  ; (Never ORA into A while A holds $00/$01!)
   REP #$20
-  LDA.w #$1000
+  LDA.w #$1000 : STA.b $02
   SEP #$20
   LDA.b $00 : CMP.b #32 : BCC .tx_lo
     SEC : SBC.b #32 : STA.b $00
-    REP #$20 : ORA.w #$0400 : SEP #$20
+    REP #$20 : LDA.b $02 : ORA.w #$0400 : STA.b $02 : SEP #$20
 .tx_lo
   LDA.b $01 : CMP.b #32 : BCC .ty_lo
     SEC : SBC.b #32 : STA.b $01
-    REP #$20 : ORA.w #$0800 : SEP #$20
+    REP #$20 : LDA.b $02 : ORA.w #$0800 : STA.b $02 : SEP #$20
 .ty_lo
   REP #$20
-  ; vram_row_addr = screen_base + (local_ty * 32) + local_tx
-  STA.b $02
-  LDA.b $01 : AND.w #$001F : ASL #5 : CLC : ADC.b $02
-  STA.b $02
-  LDA.b $00 : AND.w #$001F : CLC : ADC.b $02 : STA.b $02 ; $02 = VRAM word addr of row 0
+  ; vram_row_addr = screen_base($02) + (local_ty * 32) + local_tx
+  LDA.b $01 : AND.w #$001F : ASL #5 : CLC : ADC.b $02 : STA.b $02
+  LDA.b $00 : AND.w #$001F : CLC : ADC.b $02 : STA.b $02 ; $02 = exact VRAM word addr of row 0
   SEP #$20
 
   ; Stream 12 rows x 20 bytes (10 tiles/row) from MirrorLight_ShaftStamp -> VRAM
@@ -1115,6 +1128,12 @@ MirrorLight_Gfx4bpp:
 
 MirrorLight_Gfx4bppEnd:
 assert MirrorLight_Gfx4bppEnd-MirrorLight_Gfx4bpp == 320, "MirrorLight_Gfx4bpp must be 10 tiles"
+
+; 2048-byte (1024-word) blank $01E9 tilemap quadrant for incrementing DMAP0=$01 BG1 clears.
+MirrorLight_BlankQuad:
+  fillword $01E9 : fill $0800
+MirrorLight_BlankQuadEnd:
+assert MirrorLight_BlankQuadEnd-MirrorLight_BlankQuad == $0800, "MirrorLight_BlankQuad must be 2048 B"
 
 MirrorLight_Bank70End:
 assert pc() <= $70F000, "MirrorLight Bank $70 exceeded $70F000 cap"
