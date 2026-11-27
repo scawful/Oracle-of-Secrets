@@ -1,0 +1,227 @@
+; Native door records still own room transitions, locks, room flags and animation.
+; Material-specific Minish Cap door frames provide the full visible footprint
+; (6x4 N/S, 4x6 W/E) over native door records while keeping dynamic terrain
+; restoration ($7FB900..$7FD900) and state transitions intact.
+;
+; Currently active material:
+;   D8 Aether Spire (d8_spire_marble, sync_style $88): 11 exclusive rooms
+;   ($0090-$0096, $00A0, $00A6, $00A7, $00B0; skipped in Eon Abyss $7EF3CA==$40).
+; Glacia Estate ($82) keeps a clean disabled stub until its 15835393f slot
+; sheets converge onto master.
+!EstateDoor_Records = $7FB900
+!EstateDoor_Count = $7FD900
+assert !EstateDoor_Records+$2000 == !EstateDoor_Count
+assert !EstateDoor_Count+2 < $7FDD80 ; before PALSAVE, above the storybook buffer
+
+
+macro estate_door_end(name, site, again, done, face, moving)
+  pushpc
+  assert read2(<site>) == $0EC6 && read1(<site>+2) == $D0
+  assert ((<site>+4+read1(<site>+3)-$100)&$FFFFFF) == <again>
+  org <site>
+    JML EstateDoor_<name>
+  pullpc
+EstateDoor_<name>:
+  DEC.b $0E
+  BEQ +
+  JML <again>
++ PHP : PHA : PHX : PHY
+  LDA.w #<face>+(4*<moving>)
+  JSR EstateDoor_Finish
+  PLY : PLX : PLA : PLP
+  JML <done>
+endmacro
+
+%estate_door_end(North, $01A97F,$01A968,$01A983,0,0)
+%estate_door_end(South, $01AAD2,$01AABB,$01AAD6,1,0)
+%estate_door_end(West,  $01AB94,$01AB78,$01AB98,2,0)
+%estate_door_end(East,  $01AC36,$01AC1A,$01AC3A,3,0)
+%estate_door_end(MoveNorth,$01FB06,$01FAE9,$01FB0A,0,1)
+%estate_door_end(MoveSouth,$01FBBD,$01FBA0,$01FBC1,1,1)
+%estate_door_end(MoveWest, $01FC7B,$01FC57,$01FC7F,2,1)
+%estate_door_end(MoveEast, $01FD39,$01FD15,$01FD3D,3,1)
+
+; Returns Zero Flag CLEAR (A=0) when active for current room (D8 $88), Zero Flag SET when inactive.
+; Preserves X. M=16.
+EstateDoor_IsActive:
+  LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BEQ .off
+  LDA.b $A0
+  CMP.w #$0090 : BCC .check_a0
+  CMP.w #$0097 : BCC .on
+.check_a0
+  CMP.w #$00A0 : BEQ .on
+  CMP.w #$00A6 : BEQ .on
+  CMP.w #$00A7 : BEQ .on
+  CMP.w #$00B0 : BEQ .on
+.off
+  ; Callers use `BEQ +` when active (Z=1), so return Z=0 here when inactive.
+  LDA.w #$0001 : CMP.w #$0000 : RTS
+.on
+  LDA.w #$0000 : RTS
+
+macro estate_save_dp()
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA
+endmacro
+macro estate_restore_dp()
+  PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08 : PLA : STA.b $06
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+endmacro
+
+pushpc
+assert read3($0187EE) == $001EA2 && read3($0187F1) == $04609C
+org $0187EE ; @hook module=Dungeons name=DoorFrame_ClearTerrain kind=jsl target=EstateDoor_ClearTerrain protected_size=6
+  JSL EstateDoor_ClearTerrain : NOP #2
+assert read2($01B967) == $30C2 && read3($01B969) == $0432AE
+org $01B967 ; @hook module=Dungeons name=DoorFrame_RestoreTerrain kind=jsl target=EstateDoor_RestoreTerrain protected_size=5
+  JSL EstateDoor_RestoreTerrain : NOP
+pullpc
+EstateDoor_ClearTerrain:
+  PHA : LDA.w #0 : STA.l !EstateDoor_Count : PLA
+  LDX.w #$001E : STZ.w $0460 : RTL
+
+EstateDoor_FindTerrain:
+  ; $08 is relative to the native plane, $00 is its tilemap base.
+  LDA.b $00 : CLC : ADC.b $08 : SEC : SBC.w #$2000 : STA.b $04
+  LDX.w #0
+.search
+  CPX.w #$2000 : BCS .full
+  TXA : CMP.l !EstateDoor_Count : BEQ .new
+  LDA.l !EstateDoor_Records,X : CMP.b $04 : BEQ .found
+  TXA : CLC : ADC.w #$0100 : TAX : BRA .search
+.new
+  TXA : CLC : ADC.w #$0100 : STA.l !EstateDoor_Count
+  LDA.b $04 : STA.l !EstateDoor_Records,X
+  LDA.b $0A : STA.l !EstateDoor_Records+2,X
+  LDA.b $0C : STA.l !EstateDoor_Records+4,X
+  LDA.w #$FFFF : BRA .ready
+.found
+  LDA.w #0
+.ready
+  STA.b $06
+  TXA : CLC : ADC.w #8 : STA.b $04
+  SEC : RTS
+.full
+  CLC : RTS
+
+EstateDoor_RestoreTerrain:
+  REP #$30
+  PHA : PHY
+  LDA.l !EstateDoor_Count : BNE + : JMP .return
++
+  JSR EstateDoor_IsActive : BEQ + : JMP .return
++
+  %estate_save_dp()
+  STZ.b $00
+.record
+  LDX.b $00
+  LDA.l !EstateDoor_Records,X : STA.b $08
+  LDA.l !EstateDoor_Records+2,X : STA.b $0A
+  LDA.l !EstateDoor_Records+4,X : STA.b $0C
+  TXA : CLC : ADC.w #8 : STA.b $04
+.row
+  LDA.b $08 : STA.b $02 : LDY.b $0A
+.cell
+  ; A later authored object remains the final writer at this cell.
+  LDX.b $04 : LDA.l !EstateDoor_Records+2,X
+  LDX.b $02 : CMP.l $7E2000,X : BNE .next
+  LDX.b $04 : LDA.l !EstateDoor_Records,X
+  STA.b $06 : AND.w #$03FF : TAX
+  LDA.l $7EFE00,X : AND.w #$00FF
+  CMP.w #$0010 : BCC .write : CMP.w #$001C : BCS .write
+  PHA : LDA.b $06 : XBA : LSR #6 : AND.w #3 : ORA $01,S : STA $01,S : PLA
+.write
+  PHA : LDA.b $02 : LSR : TAX : PLA
+  SEP #$20 : STA.l $7F2000,X : REP #$20
+.next
+  INC.b $02 : INC.b $02
+  LDA.b $04 : CLC : ADC.w #4 : STA.b $04
+  DEY : BNE .cell
+  LDA.b $08 : CLC : ADC.w #$0080 : STA.b $08
+  DEC.b $0C : BNE .row
+  LDA.b $00 : CLC : ADC.w #$0100 : STA.b $00
+  CMP.l !EstateDoor_Count : BCS + : JMP .record
++
+  %estate_restore_dp()
+.return
+  PLY : PLA : LDX.w $0432 : RTL
+
+EstateDoor_Finish:
+  PHA : JSR EstateDoor_IsActive : BEQ + : PLA : RTS
++ PLA
+  ; Source and destination registers differ between the room loader and redraw.
+  PHX : PHY : PHA
+  %estate_save_dp()
+  LDA $0F,S : STA.b $06
+  CMP.w #$0004 : BCS .moving
+  LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
+  LDA $13,S : SEC : SBC.w #$0018 : STA.b $04
+  LDA $11,S : BRA .origin
+.moving
+  STZ.b $00 : LDA.w #$007E : STA.b $02
+  LDA.w #$2000 : STA.b $00
+  LDA $11,S : SEC : SBC.w #$0018 : STA.b $04
+  LDA $13,S
+.origin
+  LDX.b $06
+  PHX : PHA : TXA : ASL : TAX : PLA
+  CLC : ADC.l EstateDoor_Origins,X : STA.b $08
+  PLX : TXA : AND.w #$0002 : BEQ .vertical
+  LDA.w #4 : STA.b $0A : LDA.w #6 : BRA .height
+.vertical
+  LDA.w #6 : STA.b $0A : LDA.w #4
+.height
+  STA.b $0C
+  LDX.w #0
+.lookup
+  LDA.l SpireDoor_PatternLookup,X : CMP.w #$FFFF : BNE + : JMP .done
++
+  CMP.b $04 : BEQ .found
+  INX #4 : BRA .lookup
+.found
+  LDA.l SpireDoor_PatternLookup+2,X : TAX
+  JSR EstateDoor_Stamp
+.done
+  %estate_restore_dp()
+  PLA : PLY : PLX : RTS
+
+; Relative to the native post-copy cursor. Horizontal faces have a 32px
+; depth, vertical faces a 48px span. Dynamic east already adds +2 on store.
+EstateDoor_Origins:
+  dw $FFF6,$FFF6,$FF7A,$FF78,$FFF6,$FFF6,$FF7A,$FF7A
+
+EstateDoor_Stamp:
+  ; The signed roomward sample offset is fixed for this physical face.
+  LDA.b $06 : AND.w #3 : ASL : PHX : TAX
+  LDA.l EstateDoor_FloorOffset,X : PLX : PHA
+  PHX : JSR EstateDoor_FindTerrain : PLX : BCS .row : PLA : CLC : RTS
+.row
+  LDY.b $08 : LDA.b $0A : PHA
+.col
+  PHX : LDX.b $04
+  LDA.b $06 : BNE .capture
+  LDA.b [$00],Y : CMP.l !EstateDoor_Records+2,X : BEQ .paint
+.capture
+  LDA.b [$00],Y : STA.l !EstateDoor_Records,X
+.paint
+  PLX : LDA.l $450000,X : CMP.w #$FFFF : BNE .store
+  ; Each source is two tile8s inside the room, preserving the local repeat
+  ; phase. Both stack words are 16-bit (column counter, then sample offset).
+  TYA : CLC : ADC $03,S : PHY : TAY : LDA.b [$00],Y : PLY
+.store
+  STA.b [$00],Y
+  PHX : LDX.b $04 : STA.l !EstateDoor_Records+2,X
+  TXA : CLC : ADC.w #4 : STA.b $04 : PLX
+  INX #2 : INY #2
+  PLA : DEC : BEQ .next
+  PHA : BRA .col
+.next
+  LDA.b $08 : CLC : ADC.w #$0080 : STA.b $08
+  DEC.b $0C : BEQ + : JMP .row
++
+  PLA : SEC : RTS
+
+EstateDoor_FloorOffset:
+  dw $0100,$FF00,$0004,$FFFC
+
+incsrc "Dungeons/Data/mc_kits/d8_spire_marble/spire_door_patterns.asm"

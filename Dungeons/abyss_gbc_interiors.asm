@@ -356,6 +356,7 @@ org $45C000
 GlaciaEstate_Slot0_61: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
 GlaciaEstate_Slot2_14: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
 GlaciaEstate_Slot5_27: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot5.lz2"
-assert pc() <= $45F000, "Glacia Estate door/pilaster sheets bank $45 overrun"
+incsrc "Dungeons/estate_door_frames.asm"
+assert pc() <= $45F000, "Estate door art and draw routines exceed bank $45 allocation"
 
 pullpc

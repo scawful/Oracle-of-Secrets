@@ -20,9 +20,9 @@ OWNERS = {"D4", "D5", "D6"}
 GLACIA_ESTATE_TIMBER_ROOMS = frozenset(
     {0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
 )
-# D8 Aether Spire (11 exclusive rooms, sync_style $88, d8_spire_marble) skins Slot 5
-# $140-$171 with matching fluted Celestial Marble door surrounds (World-3 $F1), while
-# siblings $8C/$9C and Room $00F7 Wind Tribe Temple stay off.
+# D8 Aether Spire (11 exclusive rooms, sync_style $88, d8_spire_marble) uses full
+# 6x4 / 4x6 native MC fluted marble door frames in Dungeons/estate_door_frames.asm,
+# so DSR2 door_surrounds stays off ($00) to avoid double-stamping behind them.
 D8_AETHER_SPIRE_ROOMS = frozenset(
     {0x090, 0x091, 0x092, 0x093, 0x094, 0x095, 0x096, 0x0A0, 0x0A6, 0x0A7, 0x0B0}
 )
@@ -67,8 +67,7 @@ class DoorSurroundPolicyTest(unittest.TestCase):
         self.assertTrue(enabled)
         for room in enabled:
             self.assertEqual(_enabled()[room], 0x01)
-            if room in D8_AETHER_SPIRE_ROOMS:
-                continue
+            self.assertNotIn(room, D8_AETHER_SPIRE_ROOMS)
             own = owners.get(room, set())
             self.assertTrue(own, f"room ${room:03X} is enabled but not in dungeons.json")
             self.assertTrue(own <= OWNERS, f"room ${room:03X} belongs to {sorted(own)}")
@@ -77,18 +76,17 @@ class DoorSurroundPolicyTest(unittest.TestCase):
     def test_every_exclusive_d4_d5_d6_room_in_window_is_enabled(self):
         owners = _owners()
         enabled = _enabled()
-        expected = (
-            {
-                room
-                for room, own in owners.items()
-                if own <= OWNERS and len(own) == 1 and room < ROOM_LIMIT
-            }
-            - GLACIA_ESTATE_TIMBER_ROOMS
-        ) | D8_AETHER_SPIRE_ROOMS
+        expected = {
+            room
+            for room, own in owners.items()
+            if own <= OWNERS and len(own) == 1 and room < ROOM_LIMIT
+        } - GLACIA_ESTATE_TIMBER_ROOMS
         got = {i for i, byte in enumerate(enabled) if byte}
         self.assertEqual(got, expected)
         for estate_room in sorted(GLACIA_ESTATE_TIMBER_ROOMS):
             self.assertNotIn(estate_room, got)
+        for d8_room in sorted(D8_AETHER_SPIRE_ROOMS):
+            self.assertNotIn(d8_room, got)
         self.assertIn(0x10B, got)  # D4 dam entrance
         self.assertNotIn(0x00, got)
         self.assertNotIn(0x012, got)
