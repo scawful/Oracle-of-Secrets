@@ -351,8 +351,6 @@ CustomObjectHandler2:
       incbin Data/sky_crack_fissure.bin
     .SkyCrackDiag
       incbin Data/sky_crack_diag.bin
-    .CartStop
-      incbin Data/cart_stop.bin
 }
 
 ; Bank $2C cursor after the object handler. together_warp_tag.asm orgs here.
@@ -360,6 +358,9 @@ ObjectHandler_CodeResume = pc()
 
 ; Resizable straight minecart track objects ($57-$5A, Bank $6C + Bank $01 hook, pushpc/pullpc isolated)
 incsrc "Dungeons/Objects/minecart_track_objects.asm"
+
+; First-class expanded objects ($F7, OOSO @ $73:9000 + Bank $01 hook, pushpc/pullpc isolated)
+incsrc "Dungeons/Objects/expanded_objects.asm"
 
 ; Item ID 22B
 org $00A9AC

@@ -32,7 +32,7 @@ Base-ROM, room, collision, and sheet edits are staged deterministically by `Scri
 - Removes `(0x0005, False, 0x1F)` from the chest table and compacts `$01:E96E` / `$01:EBF6`.
 - Removes legacy Pearl pedestal/chest objects (`3d 42 f9`, `bf d0 f9`) from Room `$05` and inserts the `$ec,$40,$35` portal hole object while adjusting the Room `$05` door pointer by `-3`.
 - Updates Room `$F7` header (`00 07 06 13` -> `00 05 01 10`), Caretaker Elder sprite (`00 05 17 d6 ff` -> `00 15 1c 16 ff`), custom collision (`$25:D400`, `700` explicit tiles across rows `34..58`, cols `34..61`, using `$6C` across the two hop gaps), and relocated Room `$F7` object/door stream (`two-room` default or `west-vestibule` study).
-- Optional `--include-side-door-art` compresses the 5 Palace side-door characters (`0A:09`, `0A:0A`, `01:39`, `15:0A`, `15:0B`) into `$62:9000` (`$E2:9000`, `PC 0x311000`, inside the Bank `$62` low-half allocation).
+- Optional `--include-side-door-art` compresses the 5 Palace side-door characters (`0A:09`, `0A:0A`, `01:39`, `15:0A`, `15:0B`) into `$62:9800` (`$E2:9800`, PC `0x311800`). The 4,096-byte slot ends immediately before the Minish warp code at `$62:A800`.
 
 ---
 

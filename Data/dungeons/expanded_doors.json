@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "rom_header_snes": "0x73D000",
+  "reserved_range": ["0x80", "0x85"],
+  "doors": []
+}
