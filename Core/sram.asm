@@ -1171,6 +1171,14 @@ GlaciaWitchesFlags            = $7EF483
   !GlaciaWitches_MountainDone  = $02 ; bit 1 - OW $07 Snow Mountain path ambush seen
 assert GlaciaWitchesFlags+1 <= $7EF49F, "GlaciaWitches SRAM overlapped $7EF49F"
 
+!SKY_QUEST_SRAM_DEFINED       = 1
+SkyQuestFlags                 = $7EF484
+  !SkyQuest_Rescued4F         = $01 ; bit 0 - 4F $013F Loomi rescued -> return vent unlocked + moved to $0129
+  !SkyQuest_HarpGifted        = $02 ; bit 1 - $0129 Loomi Temple ceremony granted Tempest Harp ($7EF45D=1)
+  !SkyQuest_D8GateOpen        = $04 ; bit 2 - OW $87 Ent 0x29 Wind-Bell seal shattered by Tempest Harp
+  !SkyQuest_BossBlowoutDone   = $08 ; bit 3 - D8 $0096 Twin Cloud Mantas intro blowout completed
+assert SkyQuestFlags+1 <= $7EF49F, "SkyQuest SRAM overlapped $7EF49F"
+
 ; =========================================================
 ; Jabu offering route & OOA water level state.
 ; Exact signatures keep unrelated old-save values inert.

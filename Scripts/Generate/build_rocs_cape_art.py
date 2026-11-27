@@ -5,33 +5,36 @@ Outputs:
   Data/graphics/link/cape_glide_mc.4bpp  (3,840 B = 15 x 256 B Link poses)
   Data/graphics/link/cape_glide_fd.4bpp  (3,840 B = 15 x 256 B Fierce Deity poses)
   Data/graphics/link/cape_glide_gbc.4bpp (3,840 B = 15 x 256 B GBC Link poses)
-  Data/graphics/link/cape_mantle.4bpp    (  768 B =  6 x 128 B Region-B cape mantle, CHR $07)
+  Data/graphics/link/cape_mantle.4bpp    (1,152 B =  9 x 128 B Region-B cape mantle, CHR $07)
   Data/graphics/items/rocs_cape.2bpp     (   64 B =  4 x 8x8 2BPP TL/TR/BL/BR icon)
 
 Each 256-byte Link pose matches FeatherFlip / TapRoll VRAM-contiguous 2-burst DMA:
   +$00..$7F (128 B): Tile 0 Top (TL 32B, TR 32B) + Tile 1 Top (TL 32B, TR 32B) -> $4000..$403F
   +$80..$FF (128 B): Tile 0 Bot (BL 32B, BR 32B) + Tile 1 Bot (BL 32B, BR 32B) -> $4100..$413F
 
-Each 128-byte cape_mantle.4bpp frame matches Region-B CHR $07 split-row DMA:
+Each 128-byte cape_mantle.4bpp frame matches Region-A/B CHR $07 split-row DMA:
   +$00..$3F ( 64 B): Top row (TL 32B + TR 32B) -> VRAM $4070..$408F
   +$40..$7F ( 64 B): Bot row (BL 32B + BR 32B) -> VRAM $4170..$418F
-  Frames 0..2: Side streaming crimson/gold cape (facing Left -> flows Right at dx=+8;
-               H-flipped at dx=-8 for Right).
-  Frames 3..5: Symmetric spread crimson wing half (x=15 tucked behind center torso;
-               Down/Up twin pair at dx=-8 normal, dx=+8 H-flipped).
+  Frames 0..2: Side two-piece billowing white/cobalt cape (Region A in front of Link's shoulder/torso,
+               facing Left -> dx=0, dy=+1; H-flipped around Link centerline at dx=0, dy=+1 for Right).
+  Frames 3..5: Down symmetric diagonal wing-fins half (Region B behind Link, dx=-8 / dx=+8 H-flipped, dy=+1+bob).
+  Frames 6..8: Up symmetric 3-lobed manta-wing cloak half (Region A in front of Link's torso,
+               dx=-8 / dx=+8 H-flipped, dy=+7).
 
 Art provenance:
-  - MC Link poses (MC_SIDE / MC_DOWN / MC_UP) adapt the authentic 1:1 Minish Cap
-    Link head/cap/face/tunic proportions from `build_feather_flip_art.py` (`DOWN_0_TUCK`,
-    `SIDE_0_TUCK`, `UP_0_TUCK`, sourced from Devis0r's `mc_jumping_link.png`).
+  - MC Link poses (MC_SIDE / MC_DOWN / MC_UP) and mantle frames (`cape_mantle.4bpp`)
+    are deterministically converted via color-LUT from Capcom GBA Minish Cap Roc's Cape frames
+    (`mc_link_rocs_cape_strip.png`, `Down` F02..F04, `Side` F07..F09, `Up` F12..F14):
+      * Down/Up capes are 100% H-symmetric left-half -> mirrored right-half across dx=+7.5.
+      * Up uses full unmasked Capcom back frames with Region A `UP_WING` in front so zero
+        tunic/shoulder pixels show while Link's cap stays cleanly above and boots below.
   - Fierce Deity poses derive 1:1 from MC Link poses following `build_mc_fierce_deity.py`:
-    blue eyes -> glowing white, boot rows -> gunmetal boots (preserving crimson cape!),
-    plus crimson/cobalt cheek warpaint on clear face-visible frames.
+    blue eyes -> glowing white, boot rows -> gunmetal boots, plus cheek warpaint under eyes.
   - GBC Link poses (`cape_glide_gbc.4bpp`) adapt Capcom's exact 16x16 Oracle of Seasons
     `Glide` sprites (Down, Up, Side Left) with the cape tinted crimson/gold in `GameboyLinkPalette`.
 
 Usage:
-  python3 Scripts/Generate/build_rocs_cape_art.py [--check] [--preview OUT.png]
+  python3 Scripts/Generate/build_rocs_cape_art.py [--check] [--preview OUT.png] [--verify-mc-strip PATH]
 """
 from __future__ import annotations
 
@@ -46,47 +49,83 @@ OUT_FD = ROOT / "Data/graphics/link/cape_glide_fd.4bpp"
 OUT_GBC = ROOT / "Data/graphics/link/cape_glide_gbc.4bpp"
 OUT_MANTLE = ROOT / "Data/graphics/link/cape_mantle.4bpp"
 OUT_ICON = ROOT / "Data/graphics/items/rocs_cape.2bpp"
+OUT_RECEIPT = ROOT / "Data/graphics/item_receipts/rocs_cape.4bpp"
 
 FRAME_COUNT = 15
 BYTES_PER_FRAME = 256
-MANTLE_FRAMES = 6
+MANTLE_FRAMES = 9
 BYTES_PER_MANTLE = 128
 EXPECTED_4BPP_SIZE = FRAME_COUNT * BYTES_PER_FRAME
 EXPECTED_MANTLE_SIZE = MANTLE_FRAMES * BYTES_PER_MANTLE
 EXPECTED_2BPP_SIZE = 64
+EXPECTED_RECEIPT_SIZE = 128
+
+# 16x16 SP-2 high-half Blue/White/Gold Roc's Cape chest-receipt icon (matches cape_mantle.4bpp).
+RECEIPT_SP2_GRID: list[str] = [
+    "................",
+    ".....kkkkkk.....",
+    "....klwwwwlk....",
+    "....kwkkkkwk....",
+    "...kwwoyyowwk...",
+    "...kwwwwwwwwk...",
+    "..klwwwllwwwlk..",
+    "..kwwwwkkwwwwk..",
+    ".kllwwlkklwwllk.",
+    ".kllwwbkkbwwllk.",
+    ".klwwlkbbklwwlk.",
+    ".klwlbkbbkblwlk.",
+    ".kblbkkbbkkblbk.",
+    ".kbkbk.kk.kbkbk.",
+    "..k.k......k.k..",
+    "................",
+]
 
 # Link SP-7 Mail palette indices ($1BD308): exact match to build_feather_flip_art.py
 MC_LEGEND: dict[str, int] = {
     ".": 0,   # transparent
-    "w": 1,   # #FFFFFF white eye highlight
+    "w": 1,   # #FFFFFF white eye highlight & Minish Cap cape collar/drape
     "y": 2,   # #E6E600 / #F6DE41 bright blonde hair / cape clasp gold
     "s": 3,   # #D5B48B mid skin / ear shade
     "f": 4,   # #FFE6BD light skin highlight
     "k": 5,   # #292929 ALTTP charcoal outline
-    "o": 6,   # #DEAC52 warm gold hair / cape trim
-    "r": 7,   # #C51820 Minish Cap crimson boots & Roc's Cape body (Mail-invariant!)
+    "o": 6,   # #DEAC52 warm gold hair / cape clasp & trim
+    "r": 7,   # #C51820 Minish Cap crimson boots (Mail-invariant; converted to gunmetal on FD)
     "u": 8,   # #3152FF bright blue eyes
     "d": 9,   # Mail tunic darkest crease
     "L": 10,  # Mail tunic bright highlight
     "g": 11,  # Mail tunic mid-dark shade
     "G": 12,  # Mail tunic primary fill
     "t": 13,  # #A47B41 / #E69452 tan leather / belt / brown
-    "b": 14,  # #8B5A29 dark brown belt / deep cape fold shadow
+    "b": 14,  # #8B5A29 dark brown belt / deep fold shadow
+}
+
+# Region-B Cape Mantle SP-2 High-Half Palette ($1BD236 LW / $1BD2AE DW, OAM attr $04):
+# Uses strictly indices 0 (transparent) and {9, 11, 12, 13, 14, 15} — ZERO indices 1..8!
+# Guarantees 100% Light World / Dark World / Dungeon / Red Mail palette invariance.
+MANTLE_ALLOWED_INDICES: frozenset[int] = frozenset({9, 11, 12, 13, 14, 15})
+MANTLE_SP2_LEGEND: dict[str, int] = {
+    ".": 0,   # transparent
+    "w": 9,   # #FFFFFF crisp white upper cloak
+    "b": 11,  # #526BAD cobalt blue lower wing / deep shadow
+    "l": 12,  # #94ADEF sky blue mid wing / wind fold
+    "k": 13,  # #292929 ALTTP charcoal outline
+    "y": 14,  # #FFB552 gold clasp / shoulder trim
+    "o": 15,  # #BD6329 dark gold clasp shade
 }
 
 # GameboyLinkPalette (Masks/gbc_form.asm:27)
 GBC_LEGEND: dict[str, int] = {
     ".": 0,   # transparent
-    "w": 1,   # $7FFF white
+    "w": 1,   # $7FFF white (Roc's Cape main cloak)
     "y": 2,   # $237E gold clasp / trim
     "k": 5,   # $14A5 GBC charcoal outline & eyes
-    "o": 6,   # $01FF gold-orange trim
-    "r": 7,   # $1078 crimson Roc's Cape fill
+    "o": 6,   # $01FF gold-orange trim / fold shade
+    "r": 7,   # $1078 crimson accent
     "f": 8,   # $46FF GBC peach skin / hair / boots
     "G": 9,   # $22A2 GBC tunic green (recolors with Mail)
     "L": 10,  # $3B68 bright GBC green
     "d": 11,  # $0A4A dark GBC green
-    "b": 14,  # $1571 deep brown / dark cape fold shadow
+    "b": 14,  # $1571 deep brown / dark fold shadow
 }
 
 
@@ -110,465 +149,516 @@ class CapeFrameSpec:
 
 
 # =========================================================================
-# 1. MINISH CAP LINK GLIDE POSES (0..14) — Authentic 1:1 Devis0r Head/Cap/Body
+# 1. CAPCOM GBA MINISH CAP LINK GLIDE POSES (0..14) — Deterministic LUT Extraction
+#    Source: mc_link_rocs_cape_strip.png (Side F07..F09, Down F02..F04, Up F12..F14)
 #    Must match RocsCape_Tile0X/Y & RocsCape_Tile1X/Y in Items/rocs_cape.asm!
-#      Side (0..4): anchor=(-1, +1), t0=(0,0), t1=(2,5) -> T0(-1,+1), T1(+1,+6)
-#      Down (5..9): anchor=( 0,  0), t0=(0,0), t1=(0,6) -> T0( 0, 0), T1( 0,+6)
-#      Up (10..14): anchor=(-1, +2), t0=(0,0), t1=(2,4) -> T0(-1,+2), T1(+1,+6)
 # =========================================================================
 
-# Side Base (18w x 21h): preserves SIDE_0_TUCK head/cap/eyes/ear verbatim in rows 0..11,
-# tucks crimson shoulder collar + gold clasp behind neck/shoulder into SIDE_MANTLE,
-# raises front hand forward onto cape strap, and tucks boots lightly midair!
-MC_SIDE_BASE = [
-    "....tbgGGGg.......",  # 00
-    "..tsyyGGGGGGg.....",  # 01
-    ".tyyyssGGGGGGgd...",  # 02
-    "tyystyyGGGGGgggd..",  # 03
-    "bysbsyyyGGGggggd..",  # 04
-    ".bbsstyyggggggggd.",  # 05
-    "..ksfsyytggggggggk",  # 06
-    "..kbkfytbdgddddggk",  # 07
-    ".ksuwftsbsffdkkdgk",  # 08
-    ".ksuwfbykfftkk.kdk",  # 09
-    "..ksffbykstkk...k.",  # 10
-    "...kssbykyrk......",  # 11 <- gold clasp (y) & crimson cape collar (r)
-    "....kbsbgkrrk.....",  # 12
-    "..kgkLLkgkrrk.....",  # 13 <- arms forward + cape shoulder join
-    ".kffkLLLkgbrk.....",  # 14
-    "..kkfLkkbgGrk.....",  # 15
-    "....kskgGGGGk.....",  # 16
-    "....kGkgGGggk.....",  # 17
-    "....kggggbkk......",  # 18
-    ".....krrkrrk......",  # 19 <- tucked midair boots
-    ".....kkkkkkk......",  # 20
+CAPCOM_MC_LINK_RGB_MAP: dict[tuple[int, int, int], str] = {
+    (0, 0, 1): "k",
+    (16, 120, 40): "d",
+    (64, 160, 40): "g",
+    (16, 248, 8): "G",
+    (184, 248, 160): "L",
+    (248, 248, 0): "y",
+    (216, 168, 80): "o",
+    (248, 224, 184): "f",
+    (208, 176, 136): "s",
+    (160, 120, 64): "t",
+    (112, 64, 32): "b",
+    (216, 40, 40): "r",
+    (120, 16, 40): "b",
+    (48, 80, 248): "u",
+    (248, 248, 248): "w",
+}
+
+CAPCOM_MC_CAPE_RGB_MAP: dict[tuple[int, int, int], str] = {
+    (248, 248, 248): "w",
+    (208, 216, 232): "w",
+    (160, 176, 192): "l",
+    (112, 136, 144): "l",
+    (72, 208, 248): "l",
+    (40, 160, 240): "l",
+    (32, 104, 200): "b",
+    (24, 48, 144): "k",
+}
+
+MC_SIDE_CRUISE_A = [
+    "...tyytGGGGgdd..........",
+    ".tyyyyyGGGGGGGggdd......",
+    "byyytbttGGGGGGGgggdd....",
+    ".btbboyyGGGGGGggggggddk.",
+    "...bsoyyyGGgggggggggggkk",
+    "...ksstytdgggggddkkkkk..",
+    "...kbkftobdgdddkk.......",
+    "..ksuwfbyksffkk.........",
+    "..ksuwfbykffskgkkkkk....",
+    "...ksffbyksskbGGobkbk...",
+    "....kssbokkkgbGGfrsktk..",
+    "...kkkkkkddgGbGGfrsskk..",
+    "..kffLLLLLtggbGgtbrssk..",
+    "..kffLLLLLkdyyGkkkbrrk..",
+    "...kkkkkkk.kkkgk..kkk...",
+    "..............k.........",
 ]
-
-MC_SIDE_0_UNFURL = MC_SIDE_BASE
-MC_SIDE_1_CRUISE_A = [
-    "....tbgGGGg.......",
-    "..tsyyGGGGGGg.....",
-    ".tyyyssGGGGGGgd...",
-    "tyystyyGGGGGgggd..",
-    "bysbsyyyGGGggggd..",
-    ".bbsstyyggggggggd.",
-    "..ksfsyytggggggggk",
-    "..kbkfytbdgddddggk",
-    ".ksuwftsbsffdkkdgk",
-    ".ksuwfbykfftkk.kdk",
-    "..ksffbykstkk...k.",
-    "...kssbykyork.....",
-    "....kbsbgkrrk.....",
-    ".kffkLLkgkrrk.....",
-    "..kkfLLLkgbrk.....",
-    "....kLkkbgGrk.....",
-    "....kskgGGGGk.....",
-    "....kGkggGggk.....",
-    ".....kgggbkk......",
-    ".....krrk.krrk....",
-    ".....kkkk.kkkk....",
+MC_SIDE_CRUISE_B = [
+    "....tbGGGgdd.........",
+    "..tyyyGGGGGGggdd.....",
+    ".tyysttGGGGGGGggdk...",
+    "tyytyyyGGGGGGggggdk..",
+    "btbbsyyyGGGGggggggdk.",
+    "..bsstytdggggggggggk.",
+    "..kbkftobdgddddkkkkdk",
+    ".ksuwfbyksffkkk....kk",
+    ".ksuwfbykffskdgkkkk..",
+    "..ksffbyksskbGGsbkbk.",
+    "...kssbokkkgbGGfrsktk",
+    "..kkkkkkddgGbGGfrsskk",
+    ".kffLLLLLtggbGgtbrssk",
+    ".kffLLLLLkdyyggkkbrrk",
+    "..kkkkkkk.kkkkk..kkk.",
 ]
-MC_SIDE_2_CRUISE_B = [
-    "....tbgGGGg.......",
-    "..tsyyGGGGGGg.....",
-    ".tyyyssGGGGGGgd...",
-    "tyystyyGGGGGgggd..",
-    "bysbsyyyGGGggggd..",
-    ".bbsstyyggggggggd.",
-    "..ksfsyytggggggggk",
-    "..kbkfytbdgddddggk",
-    ".ksuwftsbsffdkkdgk",
-    ".ksuwfbykfftkk.kdk",
-    "..ksffbykstkk...k.",
-    "...kssbykyrk......",
-    "....kbsbgkrrk.....",
-    "..kffLLkgkrrk.....",
-    "...kkLLLkgbbrk....",
-    "....kLkkbgGGrrk...",
-    "....kskgGGGGkk....",
-    "....kGkgGGGkk.....",
-    ".....kggbbk.......",
-    "......krrkkrrk....",
-    "......kkkkkkkk....",
+MC_SIDE_CRUISE_C = [
+    "....tbGGGGgd.........",
+    "..tyyyGGGGGGgdd......",
+    ".tyyyotGGGGGGGgd.....",
+    "tyyytyyGGGGGGgggd....",
+    "bytbsyyyGGGGgggggd...",
+    ".bkssyytdgggggggggk..",
+    "..kbkftobdgdddddgggk.",
+    ".ksuwfbyksffkdkkkdgdk",
+    ".ksuwfbykffskkdkkkkk.",
+    "..ksffbyksskdbGsbkbk.",
+    "...kssbokkkdgbGfrsktk",
+    "..kkkkbkddggbGGfrsskk",
+    ".kffLLLLLtggbGgtbrssk",
+    ".kffLLLLLkdyyggkkkrrk",
+    "..kkkkkkk.kkkkk...kk.",
 ]
-MC_SIDE_3_CRUISE_C = MC_SIDE_1_CRUISE_A
-MC_SIDE_4_TAPER = [
-    "....tbgGGGg.......",
-    "..tsyyGGGGGGg.....",
-    ".tyyyssGGGGGGgd...",
-    "tyystyyGGGGGgggd..",
-    "bysbsyyyGGGggggd..",
-    ".bbsstyyggggggggd.",
-    "..ksfsyytggggggggk",
-    "..kbkfytbdgddddggk",
-    ".ksuwftsbsffdkkdgk",
-    ".ksuwfbykfftkk.kdk",
-    "..ksffbykstkk...k.",
-    "...kssbykyrk......",
-    "....kbsbgkrrk.....",
-    "...kgkLLkgbrk.....",
-    "..kykLLLkgkkk.....",
-    "..kkffLkkbgGk.....",
-    "..kksfkgGGGgk.....",
-    "..kGkkgGGGgk......",
-    "...kggGGgkk.......",
-    "...krrbbk.........",
-    "....kkkk..........",
+MC_DOWN_CRUISE_A = [
+    "......kggggk......",
+    ".....kgGGGGgk.....",
+    "....kgGGGGGGgk....",
+    "....kgGGGGGGGk....",
+    "...kgGGGGGGGGGk...",
+    "..kgGGGGGGGGGGgk..",
+    "..kgGtyyyyyytGgk..",
+    "tsbbtyyyyyyyytbbt.",
+    "bfftyyoyyyyyyytfb.",
+    ".bsbybyyyyotyytsb.",
+    "..btooyyyotsttyb..",
+    "..kybooyobsssbyk..",
+    "..kobkbobssbkbok..",
+    "...kkwubsfbuwkk...",
+    "..kLkfuwffwufkLk..",
+    "..kLktfffffftkLk..",
+    ".ksffkbssssbkffsk.",
+    ".kfffk.kkkk.kfffk.",
+    "..kkk........kkk..",
 ]
-
-# Down Base (16w x 22h): preserves DOWN_0_TUCK authentic MC Link head/face/eyes verbatim
-# in rows 0..12, adds gold shoulder clasps (yo) + crimson cape tuck behind raised sleeves,
-# and hovers cleanly in front of Region-B WING_MANTLE!
-MC_DOWN_0_UNFURL = [
-    "......kggk......",  # 00
-    "....kdGGGGdk....",  # 01
-    "...kgGGGGGGgk...",  # 02
-    "..kgtyyyyyytgk..",  # 03
-    "..ktyyyyyyyytk..",  # 04
-    "btbsyyyyyytyybtb",  # 05
-    "bfsyysyyystsytfb",  # 06
-    "ktsytyyyytstttsk",  # 07
-    "kbbtyyyystfstybk",  # 08
-    ".kybsyystbfsbyk.",  # 09
-    ".kytbssbbsbktyk.",  # 10
-    ".ksbwubsfbuwbsk.",  # 11
-    "rkbfuwffwufbk..r",  # 12 <- Wait! symmetric collar hints on rows 12..14 below:
-    "kkLLyffffffyLLkk",  # 13 <- clasp & outspread hands
-    "kfLLroosssoorLLf",  # 14 -> wait: keep length 16 & outlined! Fixed below
-    "kffLkdggggdkLffk",
-    "kkkdgbbyybbgdkkk",
-    "..kgGGgyygGGgk..",
-    "...kkgGGGGgkk...",
-    "..krbkkkkkkbrk..",
-    "..krrbk..kbrrk..",
-    "...kkk....kkk...",
-]
-# Fix row 12 & 14 cleanly with crisp outlines:
-MC_DOWN_0_UNFURL = [
-    "......kggk......",  # 00
-    "....kdGGGGdk....",  # 01
-    "...kgGGGGGGgk...",  # 02
-    "..kgtyyyyyytgk..",  # 03
-    "..ktyyyyyyyytk..",  # 04
-    "btbsyyyyyytyybtb",  # 05
-    "bfsyysyyystsytfb",  # 06
-    "ktsytyyyytstttsk",  # 07
-    "kbbtyyyystfstybk",  # 08
-    ".kybsyystbfsbyk.",  # 09
-    ".kytbssbbsbktyk.",  # 10
-    ".ksbwubsfbuwbsk.",  # 11
-    "kkbfuwffwufbkk..",  # 12
-    "kfLLyffffffyLLfk",  # 13
-    "kffLrbbssbbrLffk",  # 14
-    ".kkkrdggggdrkkk.",  # 15
-    "..krdgbyybgdrk..",  # 16
-    "..kgGGgyygGGgk..",  # 17
-    "...kkgGGGGgkk...",  # 18
-    "..krbkkkkkkbrk..",  # 19
-    "..krrbk..kbrrk..",  # 20
-    "...kkk....kkk...",  # 21
-]
-# Fix symmetry on row 12 & 13:
-MC_DOWN_0_UNFURL[12] = ".kbfuwffwufbfk.."
-MC_DOWN_0_UNFURL[12] = "kkbfuwffwufbfkkk"[:16]
-MC_DOWN_0_UNFURL[12] = "kkbfuwffwufbkfkk"  # Wait keep pure symmetry around x=7.5:
-MC_DOWN_0_UNFURL[12] = "k.kbfuwffwufbk.k"
-MC_DOWN_0_UNFURL[12] = ".kkbfuwffwufbkk."
-MC_DOWN_0_UNFURL[13] = "kfLLyffffffyLLfk"
-MC_DOWN_0_UNFURL[14] = "kffLrbbssbbrLffk"
-
-MC_DOWN_1_CRUISE_A = list(MC_DOWN_0_UNFURL)
-MC_DOWN_1_CRUISE_A[15] = ".kkkrrggggdrrkk."
-MC_DOWN_1_CRUISE_A[16] = ".krrdgbyybgdrrk."
-MC_DOWN_1_CRUISE_A[19] = "..krkkkkkkkkrrk."
-MC_DOWN_1_CRUISE_A[20] = "..krrk....krrk.."
-
-MC_DOWN_2_CRUISE_B = list(MC_DOWN_0_UNFURL)
-MC_DOWN_2_CRUISE_B[13] = "kffLyffffffyLffk"
-MC_DOWN_2_CRUISE_B[14] = ".kffroosssoorffk"
-MC_DOWN_2_CRUISE_B[15] = "..krrdggggrrdk.."
-MC_DOWN_2_CRUISE_B[16] = ".krrdgbyybgdrrk."
-MC_DOWN_2_CRUISE_B[19] = "...krbkkkkbrk..."
-MC_DOWN_2_CRUISE_B[20] = "...krrk..krrk..."
-MC_DOWN_2_CRUISE_B[21] = "...kkkk..kkkk..."
-
-MC_DOWN_3_CRUISE_C = MC_DOWN_1_CRUISE_A
-MC_DOWN_4_TAPER = [
-    "......kggk......",
-    "....kdGGGGdk....",
-    "...kgGGGGGGgk...",
-    "..kgtyyyyyytgk..",
-    "..ktyyyyyyyytk..",
-    "btbsyyyyyytyybtb",
-    "bfsyysyyystsytfb",
-    "ktsytyyyytstttsk",
-    "kbbtyyyystfstybk",
-    ".kybsyystbfsbyk.",
-    ".kytbssbbsbktyk.",
-    ".ksbwubsfbuwbsk.",
-    "..kbfuwffwufbk..",
-    "kkLLtfffffftLLkk",
-    "kfLLbbssssbbLLfk",
-    "kffLkdggggdkLffk",
-    "kkkdgbbyybbgdkkk",
-    "..kgGGgyygGGgk..",
-    "...kkgGGGGgkk...",
-    "..krbkkkkkkbrk..",
-    "..krrbk..kbrrk..",
-    "...kkk....kkk...",
-]
-
-# Up Base (18w x 20h): preserves UP_0_TUCK authentic MC Link green pointed cap + ears
-# verbatim in rows 0..10, drapes crimson/gold Roc's Cape cleanly over shoulders & back
-# across rows 11..17 joining Region-B WING_MANTLE, with red boots below!
-MC_UP_0_UNFURL = [
-    ".......kttttb.....",  # 00
-    "......kGGGGGytb...",  # 01
-    ".....kGGGGGGGytb..",  # 02
-    "....kGGGGGGGGgob..",  # 03
-    "...kgGGGGGGGGgk...",  # 04
-    "...kggGGGGGGggk...",  # 05
-    ".tsdggGGGGGGggdst.",  # 06
-    "bffdgggGGGGgggdffb",  # 07
-    ".btdgkgGGGGgkgdtb.",  # 08
-    "..bbdkggGGggkdbb..",  # 09
-    "..kybkdggggdkbyk..",  # 10
-    "..kktykrrrrkytkk..",  # 11 <- crimson cape shoulders behind nape
-    ".kfLkyrrrrrryklfk.".replace("l", "L"),  # 12 <- gold clasps + outstretched sleeves
-    ".ksLLkrrrrrrkLLsk.",  # 13
-    "..kkkrbrrrrbrkdk..",  # 14 <- clean crimson cloak + fold shadows across back
-    "...krrbrrrrbbrk...",  # 15
-    "...krbrrrrrrbrk...",  # 16
-    "...kbrrrrrrrrbk...",  # 17
-    "....krrrkkrrrk....",  # 18
-    ".....kkk..kkk.....",  # 19
-]
-
-MC_UP_1_CRUISE_A = list(MC_UP_0_UNFURL)
-MC_UP_1_CRUISE_A[14] = "..kkkrbbrrbbbkdk.."
-MC_UP_1_CRUISE_A[15] = "..krrbrrrrrrbrrk.."
-MC_UP_1_CRUISE_A[16] = "..krrbbrrrrbbbrk.."
-MC_UP_1_CRUISE_A[17] = "...kbrrrrrrrrbk..."
-
-MC_UP_2_CRUISE_B = list(MC_UP_0_UNFURL)
-MC_UP_2_CRUISE_B[13] = ".kfLLkrrrrrrkLLfk."
-MC_UP_2_CRUISE_B[14] = ".ksskrbrrrrbrkssk."
-MC_UP_2_CRUISE_B[15] = "..krrbrrrrrrbrrk.."
-MC_UP_2_CRUISE_B[16] = "..krrbbrrrrbbbrk.."
-MC_UP_2_CRUISE_B[17] = "...kkkrrrrrrkkk..."
-MC_UP_2_CRUISE_B[18] = "....krrk..krrk...."
-
-MC_UP_3_CRUISE_C = MC_UP_1_CRUISE_A
-MC_UP_4_TAPER = [
-    ".......kttttb.....",
-    "......kGGGGGytb...",
-    ".....kGGGGGGGytb..",
-    "....kGGGGGGGGgob..",
+MC_DOWN_CRUISE_B = [
+    "......kggggk......",
+    ".....kgGGGGgk.....",
+    "....kgGGGGGGgk....",
     "...kgGGGGGGGGgk...",
-    "...kggGGGGGGggk...",
-    ".tsdggGGGGGGggdst.",
-    "bffdgggGGGGgggdffb",
-    ".btdgkgGGGGgkgdtb.",
-    "..bbdkggGGggkdbb..",
-    "..kybkdggggdkbyk..",
-    "..kktykrrrrkytkk..",
-    ".kfLkkkkrrkkkkLfk.",
-    ".ksLLdkrrrrkdLLsk.",
-    "..kkkbkrrrrkbkkk..",
-    "...kGGbrrrrbGGk...",
-    "...kgGrrrrrrGgk...",
-    "...kbkggggggkbk...",
-    "....krrrkkrrrk....",
-    ".....kkk..kkk.....",
+    "...kgGGGGGGGGgk...",
+    "..kgGtyyyyyytGgk..",
+    "tsbbtyyyyyyyytbbst",
+    "bfftoyyyyyyyyytffb",
+    ".bsbyyoyyyyttytsb.",
+    "..bbybyyyyosfbyb..",
+    "..kyboyyyobsstyk..",
+    "..kokbooobsbkkok..",
+    "...kkwuobsbuwkk...",
+    "..kLkfuwffwufkLk..",
+    "..kLktfffffftkLk..",
+    ".ksffkbssssbkffsk.",
+    "..kffk.kkkk.kfffk.",
+    "..kkk........kkk..",
 ]
-
-MC_SPECS: list[CapeFrameSpec] = [
-    CapeFrameSpec("mc_side0_unfurl",  MC_SIDE_0_UNFURL,   -1, 1, (0, 0), (2, 5)),
-    CapeFrameSpec("mc_side1_cruiseA", MC_SIDE_1_CRUISE_A, -1, 1, (0, 0), (2, 5)),
-    CapeFrameSpec("mc_side2_cruiseB", MC_SIDE_2_CRUISE_B, -1, 1, (0, 0), (2, 5)),
-    CapeFrameSpec("mc_side3_cruiseC", MC_SIDE_3_CRUISE_C, -1, 1, (0, 0), (2, 5)),
-    CapeFrameSpec("mc_side4_taper",   MC_SIDE_4_TAPER,    -1, 1, (0, 0), (2, 5)),
-    CapeFrameSpec("mc_down0_unfurl",  MC_DOWN_0_UNFURL,    0, 0, (0, 0), (0, 6)),
-    CapeFrameSpec("mc_down1_cruiseA", MC_DOWN_1_CRUISE_A,  0, 0, (0, 0), (0, 6)),
-    CapeFrameSpec("mc_down2_cruiseB", MC_DOWN_2_CRUISE_B,  0, 0, (0, 0), (0, 6)),
-    CapeFrameSpec("mc_down3_cruiseC", MC_DOWN_3_CRUISE_C,  0, 0, (0, 0), (0, 6)),
-    CapeFrameSpec("mc_down4_taper",   MC_DOWN_4_TAPER,     0, 0, (0, 0), (0, 6)),
-    CapeFrameSpec("mc_up0_unfurl",    MC_UP_0_UNFURL,     -1, 2, (0, 0), (2, 4)),
-    CapeFrameSpec("mc_up1_cruiseA",   MC_UP_1_CRUISE_A,   -1, 2, (0, 0), (2, 4)),
-    CapeFrameSpec("mc_up2_cruiseB",   MC_UP_2_CRUISE_B,   -1, 2, (0, 0), (2, 4)),
-    CapeFrameSpec("mc_up3_cruiseC",   MC_UP_3_CRUISE_C,   -1, 2, (0, 0), (2, 4)),
-    CapeFrameSpec("mc_up4_taper",     MC_UP_4_TAPER,      -1, 2, (0, 0), (2, 4)),
+MC_DOWN_CRUISE_C = [
+    ".......kddk.......",
+    "......kggggk......",
+    ".....kgGGGGgk.....",
+    "....kgGGGGGGgk....",
+    "...kgGGGGGGGGgk...",
+    "...kgtyyyyyytgk...",
+    "tsbgtyyyyyyyytbbst",
+    "bffbyytyyyyyyytffb",
+    ".bsyyoyyyyyotytsb.",
+    "..bbtyyyyyotsbyb..",
+    "..kyboyyyybsftyk..",
+    "..kybboyyotbkbyk..",
+    "...bbwuobtbuwbb...",
+    "..kLkfuwffwufkLk..",
+    "..kLktfffffftkLk..",
+    ".ksffkbssssbkffsk.",
+    "..kffk.kkkk.kfffk.",
+    "..kkk........kkk..",
 ]
-
-
-# =========================================================================
-# 2. REGION-B BILLOWING CRIMSON ROC'S CAPE MANTLE (6 x 128 B = 768 B -> CHR $07)
-#    Modeled directly after Scripts/Generate/build_garo_glide_cape_art.py silhouettes,
-#    authored in Link SP-7 crimson/gold/brown (`r`=7, `t`=13, `b`=14, `y`=2, `o`=6, `k`=5).
-# =========================================================================
+MC_UP_CRUISE_A = [
+    "......boyyb.....",
+    ".....kGGGGyb....",
+    "....kGGGGGGyk...",
+    "...kGGGGGGGGdk..",
+    "..kgGGGGGGGGgk..",
+    "..kggGGGGGGggk..",
+    ".tkdggGGGGggdkt.",
+    "bffkdggGGggdkffb",
+    ".bsdkdggggdkdsb.",
+    ".kbydkdggdkdybk.",
+    ".kLLLdkkkkdLLLk.",
+    "..kLLkbbbbkLLk..",
+    "...kkkkkkkkkk...",
+    "....ktsttstk....",
+    "...kbffssffbk...",
+    "...kfffbbfffk...",
+    "..ktfffkkffftk..",
+    "..ksfftkktffsk..",
+    "...kssk..kssk...",
+    "....kk....kk....",
+]
+MC_UP_CRUISE_B = [
+    "......boob......",
+    ".....bGGGGb.....",
+    "....kGGGGGGk....",
+    "...kgGGGGGGgk...",
+    "...kgGGGGGGgk...",
+    "..kggGGGGGGggk..",
+    ".tkgdGGGGGGdgkt.",
+    "bffdkgGGGGgkdffb",
+    ".tsdkdGGGGdkdst.",
+    ".kbydkgGGgkdytk.",
+    ".kLLdkdggdkdLLk.",
+    "..kLLdkddkdLLk..",
+    "...kbkkkkkkbk...",
+    "....ktfttftk....",
+    "....kffssffk....",
+    "...kfffbbfffk...",
+    "..ktfffkkffftk..",
+    "..ksfftkktffsk..",
+    "...kssk..kssk...",
+    "....kk....kk....",
+]
+MC_UP_CRUISE_C = [
+    "......dggd......",
+    "....kGGGGGGk....",
+    "...kgGGGGGGgk...",
+    "...kGGGGGGGGk...",
+    "..kdgGGGGGGgdk..",
+    ".tdkgGGGGGGgkdt.",
+    "bffdkGGGGGGkdffb",
+    ".tsdkgGGGGgkdst.",
+    ".kbtkdGGGGdktbk.",
+    ".ktLdkgGGgkdLtk.",
+    "..kLLkdGGdkLLk..",
+    "...kLgkddkgLk...",
+    "....ktfkkftk....",
+    "....kffssffk....",
+    "...kfffbbfffk...",
+    "..ktfffkkffftk..",
+    "..ksfftkktffsk..",
+    "...kssk..kssk...",
+    "....kk....kk....",
+]
+MC_UP_TAPER = MC_UP_CRUISE_C
 SIDE_MANTLE_0 = [
     "................",
-    "......kkkkk.....",
-    "...kkkooorrrkk..",
-    ".kkooorrrbrrrrkk",
-    "korrrrbbbrrroork",
-    "krrrrbbrrrrbrryk",
-    "krrrbbrrrrbbrryk",
-    "krrbbrrrrbbrryk.",
-    "krrbyyrrbbbyyok.",
-    "kbyyoorryyyook..",
-    "kyookkrrrrook...",
-    ".kkk..kkkk......",
-    "................",
-    "................",
-    "................",
-    "................",
+    ".........kb.....",
+    "........lwlk....",
+    "........wwwb....",
+    ".......lwwwl....",
+    "........wwwlbk..",
+    "............wlk.",
+    "..........lbbbk.",
+    "........lwwlb...",
+    ".......lwwwwl...",
+    ".......wwwwwlbbk",
+    "......wwwwwwwwwb",
+    ".....lwwwwwwwwlk",
+    ".....lwwwwwwwwk.",
+    ".....lwwwwwwll..",
+    "......llllll....",
 ]
-
 SIDE_MANTLE_1 = [
-    "................",
-    "................",
-    "....kkkkkk......",
-    "..kkooorrrkkk...",
-    "kkooorrbbbrookk.",
-    "krrrrbbrrrrroork",
-    "krrrbbrrrrbbrryk",
-    "krrbbrrrrbbrryk.",
-    "krrbrrrrbbrrryk.",
-    "kbyyyrrbbbyyrok.",
-    "kbooorryyyookk..",
-    ".kkkkrrrrrook...",
-    ".....kkkk.......",
-    "................",
-    "................",
-    "................",
+    "...........k....",
+    ".........llk....",
+    "........lwwb....",
+    ".......lwwwl....",
+    ".........wwl....",
+    "..........wb....",
+    "............lk..",
+    "...........llk..",
+    "........llwwwlk.",
+    "......lwwwwwwlk.",
+    "....lwwwwwwwwb..",
+    "....wwwwwwwwlk..",
+    "....wwwwwwwwwlk.",
+    "....wwwwwwwwwwbk",
+    "....llwwwwwwlbk.",
+    "........llllk...",
 ]
-
 SIDE_MANTLE_2 = [
     "................",
     "................",
-    ".....kkkk.......",
-    "..kkkrorookk....",
-    "kkorrrrbbbrrrkk.",
-    "krrrbbrrrrrrookk",
-    "krrbbrrrrbbrrryk",
-    "krrbrrrrbbrrryk.",
-    "kbbrrrrrbbrrryk.",
-    "kbyyyrrbbbyrook.",
-    "kbooorryyyookk..",
-    ".kkkkooorrkk....",
+    "...........kk...",
+    ".........lwwl...",
+    "........lwwwl...",
+    ".........wwwb...",
+    "..........wwk...",
+    "...........l....",
+    "............wk..",
+    ".......lllllwwlk",
+    ".....llwwwwwwwlk",
+    "....lwwwwwwwwwb.",
+    "....wwwwwwwwwbk.",
+    "....wwwwwwwwwwl.",
+    "....lllwwwwwwwlk",
+    "........lllllkk.",
+]
+DOWN_WING_0 = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    ".....kkblll.....",
+    ".....bwwwwwl....",
+    "....kblwllll....",
+    ".kblwwwww.......",
+    "klwwwwwwww......",
+    ".kwwwwwwwwl.....",
+    "....lllwwww.....",
+    "................",
+    "................",
+    "................",
+]
+DOWN_WING_1 = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "......kbbb......",
+    "......bwwwl.....",
+    "......lwwwl.....",
+    ".kbblwwwwwl.....",
+    "klwwwwwllll.....",
+    ".lwwwwwwl.......",
+    "...lwwwww.......",
+    ".....lwwwl......",
+    ".........l......",
+    "................",
+]
+DOWN_WING_2 = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    ".......kk.......",
+    "......klllk.....",
+    "......bwwww.....",
+    "...kblwwwwwl....",
+    "...lwwwwwwwl....",
+    "....lwwwllll....",
+    ".....lwwwl......",
+    ".......lww......",
+    ".........ll.....",
+    "................",
+]
+UP_WING_0 = [
+    "................",
+    "................",
+    "........lllll...",
+    "....llwwwwwwwwll",
+    ".klwwwwwwwwwwwwl",
+    "kkbbllwwwwwwwwww",
+    "....kkblwwwwwwww",
+    ".......blllbbblw",
+    ".......kkk..kkbl",
+    "..............kk",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+]
+UP_WING_1 = [
+    "................",
+    "................",
+    "...........ll...",
+    "........llwwwll.",
+    ".....llwwwwwwwwl",
+    "...lwwwwwwwwwwww",
+    "..kllwwwwwwwwwww",
+    ".kkkkkbbbwwwllbb",
+    ".........bbkkkkb",
+    ".........b.....k",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+]
+UP_WING_2 = [
+    "................",
+    "................",
+    "...........ll...",
+    ".........lwwwl..",
+    "......llwwwwwwl.",
+    "....llwwwwwwwwwl",
+    "...lwwwwwwwwwwww",
+    "..kbbbbbklwwwlbw",
+    ".........llbkkkb",
+    "..........k....k",
+    "................",
+    "................",
     "................",
     "................",
     "................",
     "................",
 ]
 
-# Left half of symmetric 32px wingspan (x=15 tucked cleanly behind center shoulders).
-# Drawn behind Link: Left normal at dx=-8, Right H-flipped at dx=+8!
-WING_MANTLE_0 = [
-    ".........kkkkk..",
-    "......kkkooorrkk",
-    "....kkooorrrrrrk",
-    "..kkooorbbrrrrrr",
-    ".korrrrbbrrrrbbr",
-    "krrrrbbrrrrbbrrr",
-    "krrrbbrrrrbbrrrb",
-    "krrbbrrrrbbrrrbb",
-    "krrbrrrrbbrrrbb.",
-    "kbbyyrrbbbrrbbbr",
-    "kyooyybbbrrbbbyy",
-    ".kkooooyyyyyyooo",
-    "...kkkkoooooookk",
-    ".......kkkkkkk..",
-    "................",
-    "................",
+MC_SPECS: list[CapeFrameSpec] = [
+    CapeFrameSpec("mc_side0_unfurl",  MC_SIDE_CRUISE_A, -4, 2, (0, 0), (8, 0)),
+    CapeFrameSpec("mc_side1_cruiseA", MC_SIDE_CRUISE_A, -4, 2, (0, 0), (8, 0)),
+    CapeFrameSpec("mc_side2_cruiseB", MC_SIDE_CRUISE_B, -3, 2, (0, 0), (5, 0)),
+    CapeFrameSpec("mc_side3_cruiseC", MC_SIDE_CRUISE_C, -3, 2, (0, 0), (5, 0)),
+    CapeFrameSpec("mc_side4_taper",   MC_SIDE_CRUISE_C, -3, 2, (0, 0), (5, 0)),
+    CapeFrameSpec("mc_down0_unfurl",  MC_DOWN_CRUISE_A, -1, 1, (0, 0), (1, 3)),
+    CapeFrameSpec("mc_down1_cruiseA", MC_DOWN_CRUISE_A, -1, 1, (0, 0), (1, 3)),
+    CapeFrameSpec("mc_down2_cruiseB", MC_DOWN_CRUISE_B, -1, 1, (0, 0), (2, 2)),
+    CapeFrameSpec("mc_down3_cruiseC", MC_DOWN_CRUISE_C, -1, 1, (0, 0), (2, 2)),
+    CapeFrameSpec("mc_down4_taper",   MC_DOWN_CRUISE_C, -1, 1, (0, 0), (2, 2)),
+    CapeFrameSpec("mc_up0_unfurl",    MC_UP_CRUISE_A,    0, 0, (0, 0), (0, 4)),
+    CapeFrameSpec("mc_up1_cruiseA",   MC_UP_CRUISE_A,    0, 0, (0, 0), (0, 4)),
+    CapeFrameSpec("mc_up2_cruiseB",   MC_UP_CRUISE_B,    0, 0, (0, 0), (0, 4)),
+    CapeFrameSpec("mc_up3_cruiseC",   MC_UP_CRUISE_C,    0, 0, (0, 0), (0, 3)),
+    CapeFrameSpec("mc_up4_taper",     MC_UP_TAPER,       0, 0, (0, 0), (0, 3)),
 ]
 
-WING_MANTLE_1 = [
-    "................",
-    "........kkkkkk..",
-    ".....kkkooorrrkk",
-    "...kkooorbbrrrrk",
-    ".kkorrrrbbrrrrrr",
-    "korrrrbbrrrrbbrr",
-    "krrrbbrrrrbbrrrb",
-    "krrbbrrrrbbrrrbb",
-    "krbrrrrbbrrrbbbr",
-    "kbbrrrbbbrrbbbrr",
-    "kyyyrrrbbbrrbbby",
-    ".kooyyyyyyyyyyoo",
-    "..kkooooooooookk",
-    "....kkkkkkkkkk..",
-    "................",
-    "................",
-]
-
-WING_MANTLE_2 = [
-    "................",
-    "................",
-    ".......kkkkkk...",
-    "....kkkooorrrkk.",
-    "..kkooorbbrrrrkk",
-    ".korrrrbbrrrrbbr",
-    "krrrrbbrrrrbbrrr",
-    "krrrbbrrrrbbrrrb",
-    "krrbbrrrrbbrrrbb",
-    "kbbrrrbbbrrbbbrr",
-    "kbyyrrrbbbrrbbby",
-    "kyoooyyyyyyyyyoo",
-    ".kkoooooooooookk",
-    "...kkkkkkkkkkk..",
-    "................",
-    "................",
-]
-# Normalize unused lines from WING_MANTLE_0 (row 8 had 15 chars due to trailing dot):
-WING_MANTLE_0[8] = "krbrrrrbbrrrbbbr"
-WING_MANTLE_0[9] = "kbbyyrrbbbrrbbbr"
-
+# =========================================================================
+# 2. REGION-B MINISH CAP ICE-WHITE/COBALT MANTLE (9 x 128 B = 1,152 B -> CHR $07)
+#    Strictly SP-2 high-half indices {9, 11, 12, 13} (zero warm gold, zero 1..8/10)
+#    for 100% Light World / Dark World / Dungeon / Red Mail / Bunny palette invariance.
+# =========================================================================
 MANTLE_SPECS = [
     SIDE_MANTLE_0, SIDE_MANTLE_1, SIDE_MANTLE_2,
-    WING_MANTLE_0, WING_MANTLE_1, WING_MANTLE_2,
+    DOWN_WING_0,   DOWN_WING_1,   DOWN_WING_2,
+    UP_WING_0,     UP_WING_1,     UP_WING_2,
 ]
+
+
+def verify_against_mc_strip(strip_path: Path) -> None:
+    """Deterministically re-extract Capcom GBA frames from mc_link_rocs_cape_strip.png and assert 1:1 parity."""
+    from PIL import Image
+    im = Image.open(strip_path).convert("RGBA")
+    px = im.load()
+
+    cols = [any(px[x, y][3] > 0 for y in range(im.height)) for x in range(im.width)]
+    boxes: list[tuple[int, int]] = []
+    s = None
+    for i, v in enumerate(cols):
+        if v and s is None:
+            s = i
+        elif not v and s is not None:
+            boxes.append((s, i))
+            s = None
+    if s is not None:
+        boxes.append((s, len(cols)))
+    assert len(boxes) == 15, f"Expected 15 strip spans, found {len(boxes)}"
+
+    def ext(idx: int, y_min: int, y_max: int, rgb_map: dict[tuple[int, int, int], str]) -> list[str]:
+        cx0, cx1 = boxes[idx]
+        pts = [(x, y) for y in range(y_min, y_max) for x in range(cx0, cx1) if px[x, y][3] > 0]
+        x0, x1 = min(x for x, _ in pts), max(x for x, _ in pts) + 1
+        y0, y1 = min(y for _, y in pts), max(y for _, y in pts) + 1
+        return [
+            "".join("." if px[x, y][3] == 0 else rgb_map[px[x, y][:3]] for x in range(x0, x1))
+            for y in range(y0, y1)
+        ]
+
+    def clamp2(rows: list[str], t0: tuple[int, int], t1: tuple[int, int]) -> list[str]:
+        h, w = len(rows), len(rows[0])
+        g = [list(r) for r in rows]
+        x0, y0 = t0; x1, y1 = t1
+        cov = lambda x, y: (x0 <= x < x0 + 16 and y0 <= y < y0 + 16) or (x1 <= x < x1 + 16 and y1 <= y < y1 + 16)
+        for y in range(h):
+            for x in range(w):
+                if g[y][x] != "." and not cov(x, y):
+                    ch = g[y][x]; g[y][x] = "."
+                    for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                        if 0 <= nx < w and 0 <= ny < h and cov(nx, ny):
+                            if ch in ("k", "b", "t") and g[ny][nx] not in (".", "k", "b"):
+                                g[ny][nx] = "k" if ch == "k" else ch
+                            break
+        return ["".join(r) for r in g]
+
+    def ext_side_mantle(idx: int, dx0: int) -> list[str]:
+        cx0, cx1 = boxes[idx]
+        c = [list("." * 16) for _ in range(16)]
+        for y in range(36, 52):
+            for x in range(cx0, cx1):
+                if px[x, y][3] == 0:
+                    continue
+                ch = CAPCOM_MC_CAPE_RGB_MAP[px[x, y][:3]]
+                c[y - 36][(x - cx0) + dx0] = ch
+        if idx == 7:
+            # Close 1px enclosed pinhole in row 7 (lbk.k -> lbbbk.) so zero bg leaks behind cap
+            c[7][12] = "b"
+            c[7][13] = "b"
+            c[7][14] = "k"
+            c[7][15] = "."
+        return ["".join(r) for r in c]
+
+    def ext_wing(idx: int, dy: int) -> list[str]:
+        rows = ext(idx, 33, 57, CAPCOM_MC_CAPE_RGB_MAP)
+        h, w = len(rows), len(rows[0])
+        pl = (32 - w) // 2
+        full = ["." * pl + r + "." * (32 - w - pl) for r in rows]
+        c = [list("." * 16) for _ in range(16)]
+        for y in range(h):
+            for x in range(16):
+                assert full[y][x] == full[y][31 - x]
+                c[dy + y][x] = full[y][x]
+        return ["".join(r) for r in c]
+
+    assert MC_UP_CRUISE_A == ext(12, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
+    assert MC_UP_CRUISE_B == ext(13, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
+    assert MC_UP_CRUISE_C == ext(14, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
+    assert MC_UP_TAPER == ext(14, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
+    for i, (idx, dx0) in enumerate(((7, -4), (8, -3), (9, -3))):
+        assert MANTLE_SPECS[i] == ext_side_mantle(idx, dx0)
+    for i, idx in enumerate((2, 3, 4)):
+        assert MANTLE_SPECS[3 + i] == ext_wing(idx, 6)
+    for i, idx in enumerate((12, 13, 14)):
+        assert MANTLE_SPECS[6 + i] == ext_wing(idx, 2)
 
 
 # =========================================================================
 # 3. AUTHENTIC CAPCOM ORACLE OF SEASONS GBC GLIDE POSES (0..14 -> Tile 0)
 #    Exact 16x16 silhouettes extracted from Oracle of Seasons Link sheet,
-#    preserving green cap/tunic/face/hands and recoloring billowing cape in crimson/gold.
+#    preserving green cap/tunic/face/hands and recoloring billowing cape white/gold.
 # =========================================================================
 
-# Exact OOS Side Left Glide (`x=1332..1347, y=38..53`), cape tinted crimson (`r`/`b`/`y`):
-GBC_SIDE_BASE = [
-    "...........kkk..",  # 00
-    "k...kkkkk.kkrrrr",  # 01 <- Wait: exact row 1: `k...kkkkk.kkkkkk` (trim right edge to cape!)
-    "kkkkGfGGGkkkrrrk",
-    "kkffkGffGGkrrrk.",
-    "kkkffkGGkkrryrk.",
-    ".kkGffkkkkrrrk..",
-    "..kkkGkGkGrrrk..",
-    "kkfkfkkfkGrrkk..",
-    "kffkffkfkkkkrrk.",
-    ".kkkkkkkkGfGkrrk",
-    ".kffkGGGGGfGkbbk",
-    ".kffkGGGGGfGkGfk",
-    "..kkkkGGGGfGkkGk",
-    "......kkGGfGk.kk",
-    "........kkkkk...",
-    "................",
-]
-# Align exact length=16 & clean crimson cape behind Link's back (x=10..15):
 GBC_SIDE_0 = [
     "...........kkk..",
     "k...kkkkk.kkkkkk",
-    "kkkkGfGGGkkrrrbk",
-    "kkffkGffGGkrrrk.",
-    "kkkffkGGkkrrryk.",
-    ".kkGffkkkkrrrk..",
-    "..kkkGkGkGrrrk..",
-    "kkfkfkkfkGrrkk..",
-    "kffkffkfkkkkrrk.",
-    ".kkkkkkkkGfGkrrk",
-    ".kffkGGGGGfGkbbk",
+    "kkkkGfGGGkkwwwok",
+    "kkffkGffGGkwwwk.",
+    "kkkffkGGkkwwwyk.",
+    ".kkGffkkkkwwwk..",
+    "..kkkGkGkGwwwk..",
+    "kkfkfkkfkGwwkk..",
+    "kffkffkfkkkkwwk.",
+    ".kkkkkkkkGfGkwwk",
+    ".kffkGGGGGfGkook",
     ".kffkGGGGGfGkGfk",
     "..kkkkGGGGfGkkGk",
     "......kkGGfGk.kk",
@@ -584,35 +674,35 @@ def _swap_rows(rows: list[str], pairs: list[tuple[int, str]]) -> list[str]:
 
 
 GBC_SIDE_1 = _swap_rows(GBC_SIDE_0, [
-    (2, "kkkkGfGGGkkrrrrk"),
-    (3, "kkffkGffGGkrrrbk"),
-    (8, "kffkffkfkkkkbbk."),
-    (9, ".kkkkkkkkGfGkryk"),
+    (2, "kkkkGfGGGkkwwwwk"),
+    (3, "kkffkGffGGkwwwok"),
+    (8, "kffkffkfkkkkoop."),
+    (9, ".kkkkkkkkGfGkwyk"),
 ])
+GBC_SIDE_1[8] = "kffkffkfkkkkoow."
+GBC_SIDE_1[8] = "kffkffkfkkkkoop.".replace("p", "k")
 GBC_SIDE_2 = _swap_rows(GBC_SIDE_0, [
-    (2, "kkkkGfGGGkkryrrk"),
-    (3, "kkffkGffGGkrrrrk"),
-    (4, "kkkffkGGkkrrbkk."),
-    (9, ".kkkkkkkkGfGkrbk"),
-    (10, ".kffkGGGGGfGkbkk"),
+    (2, "kkkkGfGGGkkwywwk"),
+    (3, "kkffkGffGGkwwwwk"),
+    (4, "kkkffkGGkkwwokk."),
+    (9, ".kkkkkkkkGfGkwok"),
+    (10, ".kffkGGGGGfGkokk"),
 ])
 GBC_SIDE_3 = GBC_SIDE_1
 GBC_SIDE_4 = _swap_rows(GBC_SIDE_0, [
-    (2, "kkkkGfGGGkkrrkk."),
-    (3, "kkffkGffGGkrrrk."),
-    (9, ".kkkkkkkkGfGkbrk"),
+    (2, "kkkkGfGGGkkwwkk."),
+    (3, "kkffkGffGGkwwwk."),
+    (9, ".kkkkkkkkGfGkowk"),
     (10, ".kffkGGGGGfGkkk."),
 ])
 
-# Exact OOS Down Glide (`x=1298..1313, y=38..53`), keeping Link's head/cap/hands/boots
-# intact (`k`, `G`, `f`) and coloring the billowing lower wing flaps & upper collar in crimson (`r`/`b`):
 GBC_DOWN_0 = [
     "....kk....kk....",
     "k..kGGk..kGGk..k",
     "kkkkffkkkkffkkkk",
     "kfkkkfkGGkfkkkfk",
     "kGffGkkkkkkGffGk",
-    ".kffrkGGGGkrffk.",
+    ".kffwkGGGGkwffk.",
     ".kGkkGGffGGkkGk.",
     "..kfkGGffGGkfk..",
     "..kfkkkGGkkkfk..",
@@ -620,49 +710,25 @@ GBC_DOWN_0 = [
     "..kGGkkkkkkGGk..",
     ".kGkfGkkkkGfkGk.",
     ".kkkGfkffkfGkkk.",
-    ".krrkGffffGkrrk.",
-    ".kbbkkkkkkkkbbk.",
+    ".kwwkGffffGkwwk.",
+    ".kookkkkkkkkook.",
     "..kk........kk..",
 ]
 GBC_DOWN_1 = _swap_rows(GBC_DOWN_0, [
-    (13, ".krrkGffffGkrrk."),
-    (14, ".kyrkkkkkkkkryk."),
+    (13, ".kwwkGffffGkwwk."),
+    (14, ".kywkkkkkkkkwyk."),
 ])
 GBC_DOWN_2 = _swap_rows(GBC_DOWN_0, [
-    (12, ".kkkrrkffkrrkkk."),
-    (13, ".kbbkGffffGkbbk."),
+    (12, ".kkkwwkffkwwkkk."),
+    (13, ".kookGffffGkook."),
     (14, "..kkk.kkkk.kkk.."),
 ])
 GBC_DOWN_3 = GBC_DOWN_1
 GBC_DOWN_4 = _swap_rows(GBC_DOWN_0, [
-    (13, ".kbrkGffffGkrbk."),
+    (13, ".kowkGffffGkwok."),
     (14, "..kkkkkkkkkkkk.."),
 ])
 
-# Exact OOS Up Glide (`x=1315..1330, y=38..53`), keeping top raised hands/cap (`rows 0..6`)
-# and bottom feet/rim, coloring the broad billowing cape across Link's back in crimson/gold (`r`/`b`/`y`):
-GBC_UP_0 = [
-    "..kk.kkkkkk.kk..",
-    ".kffkkyrrrkkffk.",
-    ".kffkGrrrrGkffk.",
-    ".kkkkkGrrGkkkkk.",
-    ".kGGkGGrrGGkGGk.",
-    "..kGkGGGGGGkGk..",
-    "..kGkkkkkkkkGk..",
-    "...kkGrrrrGkk...",
-    "..kGrrrrrrrrGk..",
-    ".kGrrrrkkrrrrGk.",
-    ".krrrrGkkGrrrrk.",
-    "kGrrGkkrrkkGrrGk",
-    "krkkkfkGGkfkkkfk",
-    "kkkkffkkkkffkkkk",
-    "k..kffk..kffk..k",
-    "....kk....kk....",
-]
-# Wait: compare GBC_UP_0 vs GBC_UP_GLIDE we dumped! Look at GBC_UP_GLIDE rows 0..15:
-# Row 0..5 was green cap/hands, Row 7..12 was wide cape (`GffffffffGk`, `kffffGkkGffffk`),
-# Row 13..15 (`k..kGGk..kGGk..k`) are Link's two hands holding the wide corners / feet!
-# Let's make sure the green cap/skin accents match GBC_UP_GLIDE accurately while cape dome is crimson `r`/`b`:
 GBC_UP_0 = [
     "..kk.kkkkkk.kk..",
     ".kffkkffffkkffk.",
@@ -671,30 +737,30 @@ GBC_UP_0 = [
     ".kGGkGGffGGkGGk.",
     "..kGkGGGGGGkGk..",
     "..kGkkkkkkkkGk..",
-    "...kkGrrrrGkk...",
-    "..kGrrrrrrrrGk..",
-    ".kGrrrrkkrrrrGk.",
-    ".krrrbGkkGbrrrk.",
-    "kGrrGkkrrkkGrrGk",
-    "krkkkfkGGkfkkkfk",
-    "kkkkrfkkkkfrkkkk",
+    "...kkGwwwwGkk...",
+    "..kGwwwwwwwwGk..",
+    ".kGwwwwkkwwwwGk.",
+    ".kwwwoGkkGowwwk.",
+    "kGwwGkkwwkkGwwGk",
+    "kwkkkfkGGkfkkkfk",
+    "kkkkwfkkkkfwkkkk",
     "k..kGGk..kGGk..k",
     "....kk....kk....",
 ]
 GBC_UP_1 = _swap_rows(GBC_UP_0, [
-    (8, "..kGrrbrrbrrGk.."),
-    (9, ".kGrrrrkkrrrrGk."),
-    (10, ".krrryGkkGyrrrk."),
+    (8, "..kGwwowwowwGk.."),
+    (9, ".kGwwwwkkwwwwGk."),
+    (10, ".kwwwyGkkGywwwk."),
 ])
 GBC_UP_2 = _swap_rows(GBC_UP_0, [
-    (8, "..kGrrrrrrrrGk.."),
-    (9, ".kGrrbdkkdbrrGk."),
-    (10, ".kbbbbGkkGbbbbk."),
+    (8, "..kGwwwwwwwwGk.."),
+    (9, ".kGwwodkkdowwGk."),
+    (10, ".kooooGkkGooook."),
 ])
 GBC_UP_3 = GBC_UP_1
 GBC_UP_4 = _swap_rows(GBC_UP_0, [
-    (9, ".kGrrrrkkrrrrGk."),
-    (10, ".kbrrrGkkGrrrbk."),
+    (9, ".kGwwwwkkwwwwGk."),
+    (10, ".kowwwGkkGwwwok."),
 ])
 
 GBC_SPECS: list[CapeFrameSpec] = [
@@ -716,23 +782,24 @@ GBC_SPECS: list[CapeFrameSpec] = [
 ]
 
 # =========================================================================
-# 4. 2BPP ROC'S CAPE HUD/MENU ICON (16x16 -> 4 x 8x8 TL/TR/BL/BR)
+# 4. 2BPP ROC'S CAPE HUD/MENU ICON (16x16 -> 4 x 8x8 TL/TR/BL/BR, Variant A Pal 3)
+#    3 = #000000 bg/outline, 2 = #FFFFFF white, 1 = #4A73D6 cobalt blue
 # =========================================================================
 ROCS_CAPE_2BPP_ICON = [
     "3333333333333333",
     "3333333333333333",
-    "3333322332233333",
-    "3333112222113333",
-    "3331211331111333",
-    "3312111111111133",
-    "3312111111111133",
-    "3121113111131113",
-    "3111131111113113",
-    "3111131111113113",
-    "3111311131111213",
-    "3311311131112133",
-    "3331311331111333",
-    "3333333333333333",
+    "3333322222233333",
+    "3333323333233333",
+    "3333221111223333",
+    "3333222112223333",
+    "3332222332222333",
+    "3332222332222333",
+    "3312222332222133",
+    "3312221331222133",
+    "3312213113122133",
+    "3311213113121133",
+    "3311133113311133",
+    "3313133333313133",
     "3333333333333333",
     "3333333333333333",
 ]
@@ -780,11 +847,11 @@ def split_two_tiles(spec: CapeFrameSpec, grid: list[list[int]], single_tile: boo
 def convert_mc_grid_to_fd(spec: CapeFrameSpec, mc_grid: list[list[int]]) -> list[list[int]]:
     """Derive Fierce Deity pose 1:1 from MC pose:
     - Blue eyes (8) -> glowing blank white eyes (1).
-    - Bottom boot rows ONLY (y >= h-3) red shoes (7) -> gunmetal boots (14);
-      crimson cape collar / shoulder / back mantle keeps crimson index 7!
-    - Cheek crimson (7) & cobalt (8) warpaint on Down & Side heads.
+    - Bottom boot rows ONLY (y >= h-3) red shoes (7) -> gunmetal boots (14).
+    - Cheek crimson (7) & cobalt (8) warpaint dynamically anchored to eye coordinates.
     """
     h, w = len(mc_grid), len(mc_grid[0])
+    eye_pts = [(x, y) for y in range(h) for x in range(w) if mc_grid[y][x] == 8]
     out = [list(r) for r in mc_grid]
     boot_start_y = h - 3
     for y in range(h):
@@ -795,16 +862,23 @@ def convert_mc_grid_to_fd(spec: CapeFrameSpec, mc_grid: list[list[int]]) -> list
             elif v == 7 and y >= boot_start_y:
                 out[y][x] = 14
 
-    if "down" in spec.name:
-        # Exact MC Link Down cheeks matching build_mc_fierce_deity.py (preserve outer chin outline)
-        out[12][4] = 7
-        out[12][11] = 8
-    elif "side" in spec.name:
-        # Exact MC Link Side cheek warpaint under eye
-        if out[10][3] in (3, 4):
-            out[10][3] = 7
-        if out[10][4] in (3, 4):
-            out[10][4] = 8
+    if eye_pts:
+        y_bot = max(y for _, y in eye_pts)
+        if "down" in spec.name:
+            lx = min(x for x, _ in eye_pts)
+            rx = max(x for x, _ in eye_pts)
+            if lx - 1 >= 0 and out[y_bot][lx - 1] in (3, 4):
+                out[y_bot][lx - 1] = 7
+            if rx + 1 < w and out[y_bot][rx + 1] in (3, 4):
+                out[y_bot][rx + 1] = 8
+        elif "side" in spec.name:
+            ex = min(x for x, _ in eye_pts)
+            cy = y_bot + 1
+            if cy < h:
+                if ex + 1 < w and out[cy][ex + 1] in (3, 4):
+                    out[cy][ex + 1] = 7
+                if ex + 2 < w and out[cy][ex + 2] in (3, 4):
+                    out[cy][ex + 2] = 8
     return out
 
 
@@ -889,8 +963,25 @@ def build_all_bytes() -> tuple[bytes, bytes, bytes, bytes, bytes]:
     mantle_out = bytearray()
     for i, mrows in enumerate(MANTLE_SPECS):
         assert len(mrows) == 16 and all(len(r) == 16 for r in mrows), f"mantle[{i}] must be 16x16"
-        mg = parse_rows(mrows, MC_LEGEND, f"mantle_{i}")
+        mg = parse_rows(mrows, MANTLE_SP2_LEGEND, f"mantle_{i}")
+        for y, row in enumerate(mg):
+            for x, val in enumerate(row):
+                if val != 0:
+                    assert val in MANTLE_ALLOWED_INDICES, (
+                        f"mantle_{i} ({x},{y}) index {val} violates SP-2 high-half invariance "
+                        f"{sorted(MANTLE_ALLOWED_INDICES)}"
+                    )
         mantle_out += encode_16x16_rowmajor(mg)
+
+    # Extra defense-in-depth: decode every tile of cape_mantle.4bpp and assert zero indices 1..8/10
+    for f in range(MANTLE_FRAMES):
+        fgrid = _dec_16x16_rowmajor(bytes(mantle_out[f * BYTES_PER_MANTLE:(f + 1) * BYTES_PER_MANTLE]))
+        for y, row in enumerate(fgrid):
+            for x, val in enumerate(row):
+                if val != 0:
+                    assert val in MANTLE_ALLOWED_INDICES, (
+                        f"cape_mantle frame {f} ({x},{y})={val} outside SP-2 high-half {sorted(MANTLE_ALLOWED_INDICES)}"
+                    )
 
     assert len(ROCS_CAPE_2BPP_ICON) == 16 and all(len(r) == 16 for r in ROCS_CAPE_2BPP_ICON)
     icon_grid = [[int(ch) for ch in row] for row in ROCS_CAPE_2BPP_ICON]
@@ -907,6 +998,19 @@ def build_all_bytes() -> tuple[bytes, bytes, bytes, bytes, bytes]:
     assert len(mantle_out) == EXPECTED_MANTLE_SIZE
     assert len(icon_bytes) == EXPECTED_2BPP_SIZE
     return bytes(mc_out), bytes(fd_out), bytes(gbc_out), bytes(mantle_out), icon_bytes
+
+
+def build_receipt_bytes() -> bytes:
+    """Build 128 B 16x16 SP-2 White/Cobalt/Gold Roc's Cape receipt sprite."""
+    assert len(RECEIPT_SP2_GRID) == 16 and all(len(r) == 16 for r in RECEIPT_SP2_GRID)
+    grid = parse_rows(RECEIPT_SP2_GRID, MANTLE_SP2_LEGEND, "rocs_cape_receipt")
+    for y, row in enumerate(grid):
+        for x, val in enumerate(row):
+            if val != 0:
+                assert val in MANTLE_ALLOWED_INDICES, f"receipt ({x},{y})={val} outside SP-2 high-half"
+    out = encode_16x16_rowmajor(grid)
+    assert len(out) == EXPECTED_RECEIPT_SIZE
+    return out
 
 
 def _dec_tile_4bpp(raw: bytes) -> list[list[int]]:
@@ -955,15 +1059,15 @@ def _composite_in_game(
     mantle_b: bytes | None,
     f_idx: int,
     hflip_right: bool = False,
-) -> list[list[int]]:
+) -> list[list[tuple[str, int]]]:
     """Composite a 40x32 scene centered around BaseSX/BaseSY at canvas (12, 6):
-    Region B mantle drawn FIRST behind Link Tile 1 and Tile 0!
+    Down uses Region B mantle BEHIND Link; Side & Up use Region A mantle IN FRONT of Link.
     """
     W, H = 40, 32
     ox0, oy0 = 12, 6
-    canvas = [[0] * W for _ in range(H)]
+    canvas: list[list[tuple[str, int]]] = [[("link", 0) for _ in range(W)] for _ in range(H)]
 
-    def draw_16(grid16: list[list[int]], dx: int, dy: int, hflip: bool = False) -> None:
+    def draw_16(grid16: list[list[int]], dx: int, dy: int, layer: str, hflip: bool = False) -> None:
         for y in range(16):
             cy = oy0 + dy + y
             if not (0 <= cy < H):
@@ -975,33 +1079,46 @@ def _composite_in_game(
                     continue
                 cx = ox0 + dx + x
                 if 0 <= cx < W:
-                    canvas[cy][cx] = v
+                    canvas[cy][cx] = (layer, v)
 
-    # 1. Region B Mantle (strictly behind Link)
-    if mantle_b is not None:
-        m_sub = (f_idx % 5) % 3
+    def draw_mantle() -> None:
+        if mantle_b is None:
+            return
+        m_sub = (0, 0, 1, 2, 2)[f_idx % 5]
         bobs = (0, -1, 1)
         bob = bobs[m_sub]
         if "side" in spec.name:
             mgrid = _dec_16x16_rowmajor(mantle_b[m_sub * 128:(m_sub + 1) * 128])
             if hflip_right:
-                draw_16(mgrid, -8, 5 + bob, hflip=True)
+                draw_16(mgrid, 0, 1, "mantle", hflip=True)
             else:
-                draw_16(mgrid, 8, 5 + bob, hflip=False)
-        else:
+                draw_16(mgrid, 0, 1, "mantle", hflip=False)
+        elif "down" in spec.name:
             mgrid = _dec_16x16_rowmajor(mantle_b[(3 + m_sub) * 128:(4 + m_sub) * 128])
-            base_y = (5 if "down" in spec.name else 7) + bob
-            draw_16(mgrid, -8, base_y, hflip=False)
-            draw_16(mgrid, 8, base_y, hflip=True)
+            draw_16(mgrid, -8, 1 + bob, "mantle", hflip=False)
+            draw_16(mgrid, 8, 1 + bob, "mantle", hflip=True)
+        else:
+            mgrid = _dec_16x16_rowmajor(mantle_b[(6 + m_sub) * 128:(7 + m_sub) * 128])
+            draw_16(mgrid, -8, 7, "mantle", hflip=False)
+            draw_16(mgrid, 8, 7, "mantle", hflip=True)
 
-    # 2. Region A Link Tile 1 then Tile 0
+    # Down: Region B mantle strictly behind Link
+    if "down" in spec.name:
+        draw_mantle()
+
+    # Link Tile 1 then Tile 0 (SP-7)
     t0, t1 = _dec_pair(link256)
     dx0, dy0, dx1, dy1 = spec.oam_offsets
     if hflip_right:
         dx0 = -dx0
         dx1 = -dx1
-    draw_16(t1, dx1, dy1, hflip=hflip_right)
-    draw_16(t0, dx0, dy0, hflip=hflip_right)
+    draw_16(t1, dx1, dy1, "link", hflip=hflip_right)
+    draw_16(t0, dx0, dy0, "link", hflip=hflip_right)
+
+    # Side & Up: Region A mantle strictly in front of Link
+    if "down" not in spec.name:
+        draw_mantle()
+
     return canvas
 
 
@@ -1055,9 +1172,18 @@ def write_preview(out_path: Path, mc_b: bytes, fd_b: bytes, gbc_b: bytes, mantle
         11: (82, 148, 16, 255),
         14: (139, 90, 41, 255),
     }
+    mantle_sp2_pal = {
+        0: (28, 34, 48, 255),
+        9: (255, 255, 255, 255),
+        11: (82, 107, 173, 255),
+        12: (148, 173, 239, 255),
+        13: (41, 41, 41, 255),
+        14: (255, 181, 82, 255),
+        15: (189, 99, 41, 255),
+    }
     hud_pal = {
         0: (16, 16, 24, 255),
-        1: (197, 0, 0, 255),
+        1: (74, 115, 214, 255),
         2: (255, 255, 255, 255),
         3: (0, 0, 0, 255),
     }
@@ -1069,13 +1195,18 @@ def write_preview(out_path: Path, mc_b: bytes, fd_b: bytes, gbc_b: bytes, mantle
     img = Image.new("RGBA", (cols * cell_w * scale, rows * cell_h * scale), (28, 34, 48, 255))
     px = img.load()
 
-    def blit_cell(grid: list[list[int]], pal: dict[int, tuple[int, int, int, int]], gx: int, gy: int) -> None:
+    def blit_cell(grid: list[list[tuple[str, int]]] | list[list[int]], link_pal: dict[int, tuple[int, int, int, int]], gx: int, gy: int) -> None:
         h, w = len(grid), len(grid[0])
         ox = gx * cell_w + (cell_w - w) // 2
         oy = gy * cell_h + (cell_h - h) // 2
         for y in range(h):
             for x in range(w):
-                c = pal[grid[y][x]]
+                cell = grid[y][x]
+                if isinstance(cell, tuple):
+                    layer, idx = cell
+                    c = (mantle_sp2_pal if layer == "mantle" else link_pal)[idx]
+                else:
+                    c = link_pal[cell]
                 for sy in range(scale):
                     for sx in range(scale):
                         px[(ox + x) * scale + sx, (oy + y) * scale + sy] = c
@@ -1128,9 +1259,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--preview", type=Path)
+    ap.add_argument("--verify-mc-strip", type=Path, help="Verify embedded frames match Capcom mc_link_rocs_cape_strip.png")
     args = ap.parse_args()
 
+    if args.verify_mc_strip:
+        verify_against_mc_strip(args.verify_mc_strip)
+        print(f"OK: all MC/mantle grids verified 1:1 against {args.verify_mc_strip}")
+
     mc_b, fd_b, gbc_b, mantle_b, icon_b = build_all_bytes()
+    receipt_b = build_receipt_bytes()
 
     targets = [
         (OUT_MC, mc_b),
@@ -1138,6 +1275,7 @@ def main() -> int:
         (OUT_GBC, gbc_b),
         (OUT_MANTLE, mantle_b),
         (OUT_ICON, icon_b),
+        (OUT_RECEIPT, receipt_b),
     ]
     if args.check:
         for p, expected in targets:
@@ -1148,7 +1286,7 @@ def main() -> int:
             if actual != expected:
                 print(f"DRIFT: {p} ({len(actual)} != {len(expected)})", file=sys.stderr)
                 return 1
-        print("OK: cape_glide_{mc,fd,gbc}.4bpp + cape_mantle.4bpp + rocs_cape.2bpp match generator 100%")
+        print("OK: cape_glide_{mc,fd,gbc}.4bpp + cape_mantle.4bpp + rocs_cape.{2bpp,4bpp} match generator 100%")
     else:
         for p, data in targets:
             p.parent.mkdir(parents=True, exist_ok=True)

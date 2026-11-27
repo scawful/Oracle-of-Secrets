@@ -156,7 +156,8 @@ SkyRoom_DualTierList:
 Elev_AscentTable:
   dw $00F7 : db 14, 10 : dw $012E : db 10, 34  ; Wind Tribe 1F -> 2F ($012E, $EE=0)
   dw $012E : db 28,  8 : dw $013B : db 28, 12  ; Wind Tribe 2F -> 3F ($013B North Balcony, $EE=0)
-  dw $013B : db 49, 15 : dw $012E : db 14, 38  ; Wind Tribe 3F -> 2F SW dais (until 4F room claimed)
+  dw $013B : db 49, 15 : dw $013F : db 12, 48  ; Wind Tribe 3F -> 4F Rescue Peak ($013F SW, $EE=0)
+  dw $013F : db 49, 19 : dw $00F7 : db 15, 42  ; 4F NE 1-way rescue vent -> 1F ($00F7, $EE=0)
   dw $FFFF
 
 ; ------------------------------------------------------------------------------
@@ -401,7 +402,7 @@ SkyElev_IsSolidTile_Near:
 ; ------------------------------------------------------------------------------
 SkyElev_TriggerUpdraft_Near:
 {
-  LDA.l $7EF34D : CMP.b #$02 : BCS + : RTS : + ; requires Roc's Cape Lv2
+  JSR RocsCape_ContextEligible_Near : BCS + : RTS : +
   LDA.l Elev_Flags : ORA.b #!ElevFlag_UpdraftBoost : STA.l Elev_Flags
 
   ; Case 1: Already gliding with Roc's Cape -> extend to 52f & strong Z lift
@@ -473,9 +474,78 @@ SkyElev_TileUpdraftGust:
 }
 
 ; ------------------------------------------------------------------------------
+; SkyElev_SnapCamWithBase_Near (M=8, X=8, $04=room_base_x, $06=room_base_y)
+; Updates $A9/$AA, $0600..$060E, $E2/$011E, $E8/$0122, $E0/$0120, $E6/$0124, $0618..$061E
+; to match destination quadrant & clamped camera centered on ($22, $20). Preserves Y.
+; ------------------------------------------------------------------------------
+SkyElev_SnapCamWithBase_Near:
+{
+  LDA.l Elev_ShaftDstX : LSR #5 : AND.b #$01 : STA.b $A9
+  LDA.l Elev_ShaftDstY : LSR #4 : AND.b #$02 : STA.b $AA
+
+  REP #$20
+  LDA.b $A9 : AND.w #$0001 : XBA : STA.b $08 ; qx_off = $0000 or $0100
+  LDA.b $AA : AND.w #$0002 : LSR A : XBA : STA.b $0A ; qy_off = $0000 or $0100
+
+  ; Horizontal bounds $0608..$060E
+  LDA.b $04 : STA.l $7E060A
+  CLC : ADC.w #$0100 : STA.l $7E060E
+  LDA.b $04 : CLC : ADC.b $08 : STA.l $7E0608 : STA.l $7E060C
+
+  ; Vertical bounds $0600..$0606
+  LDA.b $06 : STA.l $7E0602
+  CLC : ADC.w #$0110 : STA.l $7E0606
+  LDA.b $06 : CLC : ADC.b $0A : STA.l $7E0600
+  CLC : ADC.w #$0010 : STA.l $7E0604
+
+  ; X scroll = clamp($22 - $0078, $0608[+2], $060C[+2])
+  SEP #$10
+  LDA.b $A6 : AND.b #$02 : TAX
+  LDA.b $22 : CMP.w #$0078 : BCC .use_xmin
+    SEC : SBC.w #$0078
+    CMP.l $7E0608,X : BCS +
+.use_xmin:
+    LDA.l $7E0608,X
++
+    CMP.l $7E060C,X : BCC +
+    LDA.l $7E060C,X
++
+  STA.b $E2 : STA.l $7E011E
+
+  ; Y scroll = clamp($20 - $0060, $0600[+2], $0604[+2])
+  LDA.b $A7 : AND.b #$02 : TAX
+  LDA.b $20 : CMP.w #$0060 : BCC .use_ymin
+    SEC : SBC.w #$0060
+    CMP.l $7E0600,X : BCS +
+.use_ymin:
+    LDA.l $7E0600,X
++
+    CMP.l $7E0604,X : BCC +
+    LDA.l $7E0604,X
++
+  STA.b $E8 : STA.l $7E0122
+
+  ; BG1 scroll sync (1:1 or 0.5x when ElevFlag_ParallaxSky set)
+  SEP #$20
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_ParallaxSky : REP #$20 : BEQ .bg1_sync
+    LDA.b $E2 : LSR A : STA.b $E0 : STA.l $7E0120
+    LDA.b $E8 : LSR A : STA.b $E6 : STA.l $7E0124
+    BRA .triggers
+.bg1_sync
+  LDA.b $E2 : STA.b $E0 : STA.l $7E0120
+  LDA.b $E8 : STA.b $E6 : STA.l $7E0124
+
+.triggers
+  LDA.b $E8 : AND.w #$01FF : CLC : ADC.w #$006E : STA.l $7E0618 : INC #2 : STA.l $7E061A
+  LDA.b $E2 : AND.w #$01FF : CLC : ADC.w #$007E : STA.l $7E061C : INC #2 : STA.l $7E061E
+  SEP #$30
+  RTS
+}
+
+; ------------------------------------------------------------------------------
 ; SkyElev_TryAscentShaft_Near (M=8, X=8)
-; Scans Elev_AscentTable for current room $A0 near Link's Tile8 center; if found
-; and Roc's Cape ($7EF34D >= 2) is owned, initiates inverse vertical ascent!
+; Scans Elev_AscentTable for current room $A0 matching Link's Tile8 center
+; (tx, ty within +/- 2 Tile8 of src_tx, src_ty); initiates inverse vertical ascent!
 ; ------------------------------------------------------------------------------
 SkyElev_TryAscentShaft_Near:
 {
@@ -488,11 +558,30 @@ SkyElev_TryAscentShaft_Near:
 
 .begin_scan
   REP #$30
+  LDA.b $22 : CLC : ADC.w #$0008 : AND.w #$01FF : LSR #3 : STA.b $00 ; tx
+  LDA.b $20 : CLC : ADC.w #$0010 : AND.w #$01FF : LSR #3 : STA.b $02 ; ty
   LDX.w #$0000
 .scan
   LDA.l Elev_AscentTable,X : CMP.w #$FFFF : BNE + : BRL .done_m16 : +
   CMP.b $A0 : BEQ + : BRL .next : +
-    ; Match found for room $A0 — load destination & trigger Module07_07 ascent
+  ; Match (src_tx, src_ty) within +/- 2 Tile8
+  LDA.l Elev_AscentTable+2,X : AND.w #$00FF
+  SEC : SBC.b $00 : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0003 : BCC + : BRL .next : +
+  LDA.l Elev_AscentTable+3,X : AND.w #$00FF
+  SEC : SBC.b $02 : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0003 : BCC + : BRL .next : +
+  ; 4F $013F return vent unlocks only after rescuing 4F NPC
+  LDA.b $A0 : CMP.w #$013F : BNE .matched
+    if defined("SKY_QUEST_SRAM_DEFINED")
+      SEP #$20
+      LDA.l SkyQuestFlags : BIT.b #!SkyQuest_Rescued4F
+      REP #$20
+      BNE .matched
+      BRL .next
+    endif
+.matched
+    ; Match found — load destination & trigger Module07_07 ascent
     LDA.l Elev_AscentTable+4,X : STA.l Elev_ShaftDstRoom
     SEP #$20
     LDA.l Elev_AscentTable+6,X : STA.l Elev_ShaftDstX
@@ -509,20 +598,22 @@ SkyElev_TryAscentShaft_Near:
     JSL OOSR2_WriteRoomFlags
     PLA
 
-    ; Set destination room, pre-position room-local XY so Module07_07 centers
-    ; camera & quadrant VRAM on (Elev_ShaftDstX, Elev_ShaftDstY), & arm ascent.
+    ; Set destination room and position in source-room base so Module07_07
+    ; Underworld_AdjustCameraArbitrary ($02A2F0) shifts Link, camera & bounds
+    ; cleanly to the destination room & quadrant during fade-in!
     LDA.b $A0 : STA.b $A2
     LDA.l Elev_ShaftDstRoom : STA.b $A0
-    LDA.b $22 : AND.w #$FE00 : STA.b $00
-    LDA.l Elev_ShaftDstX : AND.w #$003F : ASL #3 : ORA.b $00 : STA.b $22
-    LDA.b $20 : AND.w #$FE00 : STA.b $00
-    LDA.l Elev_ShaftDstY : AND.w #$003F : ASL #3 : ORA.b $00 : STA.b $20
+    LDA.b $22 : AND.w #$FE00 : STA.b $04
+    LDA.l Elev_ShaftDstX : AND.w #$003F : ASL #3 : ORA.b $04 : STA.b $22
+    LDA.b $20 : AND.w #$FE00 : STA.b $06
+    LDA.l Elev_ShaftDstY : AND.w #$003F : ASL #3 : ORA.b $06 : STA.b $20
     SEP #$30
+    JSR SkyElev_SnapCamWithBase_Near
     LDA.l Elev_Flags : ORA.b #!ElevFlag_AscentPending : STA.l Elev_Flags
     LDA.b #$21 : STA.l $7E012E   ; rising wind SFX
     LDA.b #$07 : STA.b $11       ; Module07_07_FallingTransition
     STZ.b $B0 : STZ.b $5B
-    JSL RocsCape_Clear
+    JSL RocsCape_Clear|$800000
     RTS
 .next
   TXA : CLC : ADC.w #$0008 : TAX
@@ -795,16 +886,26 @@ SkyElev_FloorCounter:
 ; ------------------------------------------------------------------------------
 SkyElev_LandingFromShaft:
 {
-  LDA.l Elev_Flags : BIT.b #!ElevFlag_AscentPending : BEQ .vanilla
+  LDA.l Elev_Flags : BIT.b #!ElevFlag_AscentPending : BNE +
+    BRL .vanilla
+  +
     AND.b #($FF-!ElevFlag_AscentPending) : STA.l Elev_Flags
-    ; Set Link position inside destination room (preserving room quadrant bits)
+    ; Compute exact destination room base from $A0 and snap quadrant/camera!
     REP #$20
-    LDA.b $22 : AND.w #$FE00 : STA.b $00
-    LDA.l Elev_ShaftDstX : AND.w #$003F : ASL #3 : ORA.b $00 : STA.b $22
-    LDA.b $20 : AND.w #$FE00 : STA.b $00
-    LDA.l Elev_ShaftDstY : AND.w #$003F : ASL #3 : ORA.b $00 : STA.b $20
+    LDA.b $A0 : AND.w #$000F : XBA : ASL A : STA.b $04
+    LDA.l Elev_ShaftDstX : AND.w #$003F : ASL #3 : ORA.b $04 : STA.b $22
+    LDA.b $A0 : AND.w #$FFF0 : ASL #5 : STA.b $06
+    LDA.l Elev_ShaftDstY : AND.w #$003F : ASL #3 : ORA.b $06 : STA.b $20
     SEP #$20
     LDA.l Elev_ShaftDstEE : STA.b $EE
+    LDA.l Elev_ShaftDstX : LSR #5 : AND.b #$01 : STA.b $A9
+    LDA.l Elev_ShaftDstY : LSR #4 : AND.b #$02 : STA.b $AA
+    JSL $02B5DC                    ; Underworld_AdjustForRoomLayout ($A8/$A6/$A7)
+    REP #$20
+    LDA.b $A0 : AND.w #$000F : XBA : ASL A : STA.b $04
+    LDA.b $A0 : AND.w #$FFF0 : ASL #5 : STA.b $06
+    SEP #$20
+    JSR SkyElev_SnapCamWithBase_Near
     STZ.b $4B                    ; visible
     LDA.b #$02 : STA.b $5D : STA.b $4D
     LDA.b #$20 : STA.b $24 : STZ.b $25
@@ -856,8 +957,8 @@ RocsCape_ItemReceiptUpgrade:
 ; RocsCape_ItemReceiptGfx (JSL from $09:87A0, replaces JSL WriteTo4BPPBuffer_item_gfx)
 ; Entry: M=8, X=8, A = $72 (item GFX ID), $02D8 = item receipt ID.
 ; When $02D8 == #$21 AND $7EF34D >= #$02 (upgraded to Roc's Cape Lv2), copies our
-; 128-byte 4BPP red Roc's Cape icon into $7EBD40..$7EBDBF (rendered with SP-1
-; crimson/gold palette via prop[$21] == $01); otherwise chains to $00:D4ED.
+; 128-byte 4BPP SP-2 White/Cobalt/Gold Roc's Cape icon into $7EBD40..$7EBDBF
+; (rendered with SP-2 palette via BombchuReceipt_Prop == $02); else chains $00:D4ED.
 ; ------------------------------------------------------------------------------
 RocsCape_ItemReceiptGfx:
 {
@@ -879,18 +980,10 @@ RocsCape_ItemReceiptGfx:
   JML $00D4ED
 }
 
-; 16x16 (4 x 8x8 TL/TR/BL/BR = 128 B) 4BPP Minish Cap Red Roc's Cape receipt sprite
-; Authored for ALTTP SP-1 (.sprite_00 @ $1BD218): 2=#C83010 crimson, B=#B02828 ruby,
-; 7=#F87030 scarlet highlight, 6=#F8C820 gold clasp, 1=#F8F8F8 glint, 8=#000000 outline.
+; 16x16 (4 x 8x8 TL/TR/BL/BR = 128 B) 4BPP Minish Cap White/Cobalt/Gold Roc's Cape receipt sprite
+; Generated deterministically by Scripts/Generate/build_rocs_cape_art.py (SP-2 high-half).
 RocsCape_Receipt4bpp:
-  db $00, $00, $00, $00, $00, $0C, $10, $1F, $19, $18, $39, $3D, $33, $3F, $62, $7F
-  db $00, $00, $00, $0E, $0C, $13, $1F, $20, $18, $26, $38, $43, $30, $43, $60, $82
-  db $00, $00, $00, $00, $00, $30, $08, $F8, $08, $98, $84, $BC, $C4, $FC, $22, $FE
-  db $00, $00, $00, $70, $30, $C8, $F8, $04, $88, $64, $00, $C6, $00, $C6, $00, $23
-  db $46, $7F, $06, $7F, $0E, $7D, $1C, $7B, $0C, $3B, $01, $01, $00, $00, $00, $00
-  db $40, $86, $00, $86, $02, $8C, $04, $98, $04, $48, $00, $7B, $00, $03, $00, $00
-  db $32, $FE, $32, $FE, $72, $EE, $7A, $EE, $7C, $EC, $80, $80, $00, $00, $00, $00
-  db $00, $33, $00, $33, $10, $63, $10, $6B, $10, $6E, $00, $DE, $00, $C0, $00, $00
+  incbin "Data/graphics/item_receipts/rocs_cape.4bpp"
 assert pc()-RocsCape_Receipt4bpp == $0080, "RocsCape_Receipt4bpp must be 128 B (16x16 4BPP)"
 
 SkyElev_Bank65End:

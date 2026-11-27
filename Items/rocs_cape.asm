@@ -39,25 +39,28 @@ RocsCape_Bank65Start:
 
 ; Per-frame OAM offsets (15 frames: 0..4 Side Left, 5..9 Down Front, 10..14 Up Back)
 ; Matching Scripts/Generate/build_rocs_cape_art.py frame specs verbatim:
-;   Side (0..4): Tile0=(-1,+1), Tile1=(+1,+6)
-;   Down (5..9): Tile0=( 0, 0), Tile1=( 0,+6)
-;   Up (10..14): Tile0=(-1,+2), Tile1=(+1,+6)
+;   Side 0..1 (F07 24x16): Tile0=(-4,+2), Tile1=(+4,+2)
+;   Side 2..4 (F08/F09 21x15): Tile0=(-3,+2), Tile1=(+2,+2)
+;   Down 5..6 (F02 18x19): Tile0=(-1,+1), Tile1=( 0,+4)
+;   Down 7..9 (F03/F04 18x18): Tile0=(-1,+1), Tile1=(+1,+3)
+;   Up 10..12 (F12/F13 16x20): Tile0=( 0, 0), Tile1=( 0,+4)
+;   Up 13..14 (F14 16x19): Tile0=( 0, 0), Tile1=( 0,+3)
 RocsCape_Tile0X:
-  db $FF, $FF, $FF, $FF, $FF ; 0..4 Side (-1)
-  db $00, $00, $00, $00, $00 ; 5..9 Down ( 0)
-  db $FF, $FF, $FF, $FF, $FF ; 10..14 Up (-1)
+  db $FC, $FC, $FD, $FD, $FD ; 0..4 Side (-4,-4,-3,-3,-3)
+  db $FF, $FF, $FF, $FF, $FF ; 5..9 Down (-1)
+  db $00, $00, $00, $00, $00 ; 10..14 Up (0)
 RocsCape_Tile0Y:
-  db $01, $01, $01, $01, $01 ; 0..4 Side (+1)
-  db $00, $00, $00, $00, $00 ; 5..9 Down ( 0)
-  db $02, $02, $02, $02, $02 ; 10..14 Up (+2)
+  db $02, $02, $02, $02, $02 ; 0..4 Side (+2)
+  db $01, $01, $01, $01, $01 ; 5..9 Down (+1)
+  db $00, $00, $00, $00, $00 ; 10..14 Up (0)
 RocsCape_Tile1X:
-  db $01, $01, $01, $01, $01 ; 0..4 Side (+1)
-  db $00, $00, $00, $00, $00 ; 5..9 Down ( 0)
-  db $01, $01, $01, $01, $01 ; 10..14 Up (+1)
+  db $04, $04, $02, $02, $02 ; 0..4 Side (+4,+4,+2,+2,+2)
+  db $00, $00, $01, $01, $01 ; 5..9 Down (0,0,+1,+1,+1)
+  db $00, $00, $00, $00, $00 ; 10..14 Up (0)
 RocsCape_Tile1Y:
-  db $06, $06, $06, $06, $06 ; 0..4 Side (+6)
-  db $06, $06, $06, $06, $06 ; 5..9 Down (+6)
-  db $06, $06, $06, $06, $06 ; 10..14 Up (+6)
+  db $02, $02, $02, $02, $02 ; 0..4 Side (+2)
+  db $04, $04, $03, $03, $03 ; 5..9 Down (+4,+4,+3,+3,+3)
+  db $04, $04, $04, $03, $03 ; 10..14 Up (+4,+4,+4,+3,+3)
 
 ; Frame base offset indexed by (RocsCape_Dir >> 1): 0=Up(10), 2=Down(5), 4=Left(0), 6=Right(0)
 RocsCape_DirBaseFrame:
@@ -226,7 +229,20 @@ RocsCape_TryDekuFlowerUpdraft:
 ; ------------------------------------------------------------------------------
 RocsCape_FrameTick:
 {
-  PHP : SEP #$30 : PHA : PHX : PHY
+  PHP : REP #$20 : PHA
+  ; Fast idle exit before X/Y saves when all 7 volatile Roc's Cape bytes are already 0.
+  LDA.l RocsCape_Timer : ORA.l RocsCape_State : ORA.l RocsCape_Frame : BNE .active_entry
+  SEP #$20
+  LDA.l RocsCape_MantleUploadedTag : BNE .active_entry8
+  if defined("SKY_ELEV_DEFINED")
+    JSL SkyElev_FrameTick
+  endif
+  REP #$20 : PLA : PLP
+  RTL
+.active_entry
+  SEP #$20
+.active_entry8
+  SEP #$10 : PHX : PHY
   ; Frozen during $0E menu overlay
   LDA.b $10 : CMP.b #$0E : BNE + : BRL .done : +
 
@@ -241,7 +257,7 @@ RocsCape_FrameTick:
   LDA.b $4D : CMP.b #$02 : BNE .clear_and_done
   JSR RocsCape_ContextEligible_Near : BCS .eligible
 .clear_and_done
-  JSL RocsCape_Clear
+  JSL RocsCape_Clear|$800000
   BRL .done
 
 .eligible
@@ -413,7 +429,9 @@ RocsCape_FrameTick:
   if defined("SKY_ELEV_DEFINED")
     JSL SkyElev_FrameTick
   endif
-  PLY : PLX : PLA : PLP
+  PLY : PLX
+  REP #$20 : PLA
+  PLP
   RTL
 }
 
@@ -534,7 +552,7 @@ RocsCape_DrawPose:
   LDA.l RocsCape_Tile1Y, X : STA.b $09
   JSR RocsCape_EmitOamSlot_Near
 
-  ; Region B billowing crimson mantle (MC Link & Fierce Deity; skip GBC form)
+  ; Region B billowing Minish Cap White/Blue & Gold mantle (MC Link & Fierce Deity; skip GBC form)
   JSR RocsCape_DrawMantleOam_Near
 
 .finish_oam
@@ -557,8 +575,10 @@ RocsCape_ComputeMantleWave_Near:
 RocsCape_MantleBobTbl:
   db $00, $FF, $01
 
-; Draws 16x16 SP-7 crimson/gold Roc's Cape mantle (CHR $07, Region B $0DBA84)
-; strictly behind MC Link & Fierce Deity ($00/$0D). Skipped on GBC ($06/$3B).
+; Draws 16x16 SP-2 high-half White/Blue & Gold Roc's Cape mantle (CHR $07):
+;   - Down ($02): Region B ($0DBA84) strictly behind MC Link & Fierce Deity ($00/$0D).
+;   - Up ($00) & Side ($04/$06): Region A ($0DBA80) strictly in front of Link's back/heel.
+; Skipped on GBC ($06/$3B).
 ; Entry: M=8, X=16, DBR=$0D; $0A/$0B = BaseSX16, $06/$07 = BaseSY16.
 ; Preserves X, Y, M/X, DBR, DP $00..$0E.
 RocsCape_DrawMantleOam_Near:
@@ -579,7 +599,7 @@ RocsCape_DrawMantleOam_Near:
   LDA.b $06 : STA.b $02
   SEP #$30
 
-  LDA.b $65 : AND.b #$30 : ORA.b #$0E : STA.b $04 ; BG prio | SP-7
+  LDA.b $0C : AND.b #$30 : ORA.b #$04 : STA.b $04 ; Match Link BG prio | SP-2 (LW/DW/Mail invariant high-half)
   JSR RocsCape_ComputeMantleWave_Near : TAX
   LDA.l RocsCape_MantleBobTbl, X : STA.b $06
   LDA.l RocsCape_Dir : AND.b #$06 : STA.b $08
@@ -588,36 +608,33 @@ RocsCape_DrawMantleOam_Near:
   BRL .up_down
 
 .side
-  LDA.b #$04 : JSL $0DBA84 ; 1 OAM slot strictly behind Link
+  LDA.b #$04 : JSL $0DBA80 ; 1 Region-A OAM slot strictly in front of Link's shoulder/torso
   LDY.b #$00 : LDX.b #$00
-  LDA.b $08 : CMP.b #$04 : BNE .side_right
-    ; Facing Left: cape flows Right (+8, +5+bob, normal)
-    LDA.b #$08 : STA.b $0A
-    LDA.b #$05 : CLC : ADC.b $06 : STA.b $0B
-    LDA.b #$07 : STA.b $0C
-    LDA.b $04  : STA.b $0D
-    LDA.b #$02 : STA.b $0E
-    JSR .emit_slot
-    BRL .exit
-.side_right
-    ; Facing Right: cape flows Left (-8, +5+bob, H-flipped)
-    LDA.b #-8  : STA.b $0A
-    LDA.b #$05 : CLC : ADC.b $06 : STA.b $0B
-    LDA.b #$07 : STA.b $0C
-    LDA.b $04  : ORA.b #$40 : STA.b $0D
-    LDA.b #$02 : STA.b $0E
-    JSR .emit_slot
-    BRL .exit
+  LDA.b #$00 : STA.b $0A   ; dx = 0 (mirrors around Link centerline x=+7.5 to dx=0 when H-flipped)
+  LDA.b #$01 : STA.b $0B   ; dy = +1
+  LDA.b #$07 : STA.b $0C
+  LDA.b $08 : CMP.b #$04 : BEQ .side_left
+    LDA.b $04 : ORA.b #$40 : BRA .side_attr ; Facing Right: H-flipped at (0, +1)
+.side_left
+    LDA.b $04                               ; Facing Left: normal at (0, +1)
+.side_attr
+  STA.b $0D
+  LDA.b #$02 : STA.b $0E
+  JSR .emit_slot
+  BRL .exit
 
 .up_down
-  LDA.b #$08 : JSL $0DBA84 ; 2 symmetric OAM slots strictly behind Link
+  LDA.b $08 : BNE .down
+    ; Facing Up ($00): Region A ($0DBA80) strictly in front of Link's back/torso at fixed +7
+    LDA.b #$08 : JSL $0DBA80
+    LDA.b #$07 : STA.b $09
+    BRA .emit_wings
+.down
+    ; Facing Down ($02): Region B ($0DBA84) strictly behind Link at +1 + bob
+    LDA.b #$08 : JSL $0DBA84
+    LDA.b #$01 : CLC : ADC.b $06 : STA.b $09
+.emit_wings
   LDY.b #$00 : LDX.b #$00
-  LDA.b #$07
-  LDX.b $08 : BEQ +
-    LDA.b #$05
-  +
-  CLC : ADC.b $06 : STA.b $09
-  LDX.b #$00
 
   ; Left wing (-8, base_y, normal)
   LDA.b #-8  : STA.b $0A
@@ -843,10 +860,14 @@ RocsCape_MantleNmiUpload:
 .upload
   JSR RocsCape_ComputeMantleWave_Near
   PHA
-  LDA.l RocsCape_Dir : AND.b #$04 : BNE .side_frame
-    PLA : CLC : ADC.b #$03 : BRA .have_frame
-.side_frame
-  PLA
+  LDA.l RocsCape_Dir : AND.b #$06
+  BEQ .up_frame
+  CMP.b #$02 : BEQ .down_frame
+    PLA : BRA .have_frame
+.down_frame
+  PLA : CLC : ADC.b #$03 : BRA .have_frame
+.up_frame
+  PLA : CLC : ADC.b #$06
 .have_frame
   PHA
   ORA.b #$80
@@ -1083,7 +1104,7 @@ assert (RocsCape_GbcGfx>>16) == ((RocsCape_GbcGfxEnd-1)>>16), "RocsCape_GbcGfx c
 RocsCape_MantleGfx:
   incbin "Data/graphics/link/cape_mantle.4bpp"
 RocsCape_MantleGfxEnd:
-assert RocsCape_MantleGfxEnd-RocsCape_MantleGfx == $0300, "cape_mantle.4bpp must be 6 x 128B (768B)"
+assert RocsCape_MantleGfxEnd-RocsCape_MantleGfx == $0480, "cape_mantle.4bpp must be 9 x 128B (1152B)"
 assert (RocsCape_MantleGfx>>16) == ((RocsCape_MantleGfxEnd-1)>>16), "RocsCape_MantleGfx crossed Bank $65"
 
 RocsCape_Icon2bpp:

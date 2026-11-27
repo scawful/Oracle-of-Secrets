@@ -483,6 +483,47 @@ RocsCape_MantleUploadedTag  = $7ECFCA ; 1B: 0=invalid/dirty, $80|frame=uploaded 
 RocsCape_MantleWramEnd      = $7ECFCB
 assert RocsCape_MantleWramEnd <= $7ED000
 
+; Mirror Shield Light-Beam & Color-Math Engine WRAM ($7ECFCB..$7ECFED + HDMA $7ED300..$7ED3FF)
+if not(defined("MIRROR_SHIELD_LIGHT_WRAM_DEFINED"))
+  !MIRROR_SHIELD_LIGHT_WRAM_DEFINED = 1
+  MirrorLight_WramStart       = $7ECFCB
+  MirrorLight_Magic           = $7ECFCB ; 2B: $4D4C ("ML") cold-init sentinel
+  MirrorLight_RoomLo          = $7ECFCD ; 1B: cached room low byte ($A0)
+  MirrorLight_RoomHi          = $7ECFCE ; 1B: cached room high byte ($A1)
+  MirrorLight_Mode            = $7ECFCF ; 1B: 0=off, 1=Case1, 2=Case2, 3=Case3
+  MirrorLight_Active          = $7ECFD0 ; 1B: 0=off, 1=Mirror Shield catching & reflecting light
+  MirrorLight_Dir             = $7ECFD1 ; 1B: beam direction (0=N, 2=S, 4=W, 6=E)
+  MirrorLight_LenPx           = $7ECFD2 ; 1B: raycast length in pixels (0..240)
+  MirrorLight_EndXLo          = $7ECFD3 ; 2B: beam impact room-local X
+  MirrorLight_EndXHi          = $7ECFD4
+  MirrorLight_EndYLo          = $7ECFD5 ; 2B: beam impact room-local Y
+  MirrorLight_EndYHi          = $7ECFD6
+  MirrorLight_HitKind         = $7ECFD7 ; 1B: 0=none, 1=wall, 2=receptor
+  MirrorLight_Charge          = $7ECFD8 ; 1B: receptor charge frames (0..24)
+  MirrorLight_SolvedMask      = $7ECFD9 ; 1B: cached solved mask synced with $7EF000,X / OOSR2
+  MirrorLight_NmiStage        = $7ECFDA ; 1B: NMI DMA stage (0,1,2..5,6..7,8,$80)
+  MirrorLight_PalLoaded       = $7ECFDB ; 1B: 1 when BG Pal 7 LOW C4..C6 synced
+  MirrorLight_HdmaActive      = $7ECFDC ; 1B: 1 while Case-2 HDMA Ch4 ($10) armed
+  MirrorLight_RoomIdx         = $7ECFDD ; 1B: matched MirrorLight_RoomTable index ($FF=none)
+  MirrorLight_OriginXLo       = $7ECFDE ; 2B: beam origin room-local X
+  MirrorLight_OriginXHi       = $7ECFDF
+  MirrorLight_OriginYLo       = $7ECFE0 ; 2B: beam origin room-local Y
+  MirrorLight_OriginYHi       = $7ECFE1
+  MirrorLight_Flags           = $7ECFE2 ; 1B: flags
+  MirrorLight_SourceLit       = $7ECFE3 ; 1B: 1 when current skylight/window gate is open
+  MirrorLight_PrevSrcLit      = $7ECFE4 ; 1B: last rendered SourceLit state
+  MirrorLight_QuadTop         = $7ECFE5 ; 1B: 0 or 32 (pool_ty & $20)
+  MirrorLight_Case2SavedValid = $7ECFE6 ; 1B: 1 if PPU $98/$99/$9A/$9C/$9D/$9E saved
+  MirrorLight_Case2SavedPpu   = $7ECFE7 ; 6B: saved $98, $99, $9A, $9C, $9D, $9E
+  MirrorLight_ObjUploaded     = $7ECFED ; 1B: 1 when static OBJ $DF & $FA..$FD are loaded
+  MirrorLight_WramEnd         = $7ECFEE
+  assert MirrorLight_WramEnd <= $7ED000, "MirrorLight WRAM overlapped Lens_HdmaTable ($7ED000)"
+
+  MirrorLight_HdmaTable       = $7ED300 ; 256B Case-2 Window-1 HDMA Ch4 table
+  MirrorLight_HdmaTableEnd    = $7ED400
+  assert MirrorLight_HdmaTable >= $7ED300 && MirrorLight_HdmaTableEnd <= $7EE000
+endif
+
 ; Lens of Truth circular HDMA Window 1 (WH0/WH1) Direct HDMA table ($7ED000..$7ED1FF, 512 B)
 ; inside vanilla-free UNUSED_7EC900, strictly after ExtraMask_WramEnd and below $7EE000.
 !LENS_HDMA_WRAM_DEFINED     = 1
@@ -1666,6 +1707,16 @@ Elev_ShaftDstY          = $7F5FB9 ; 1B: destination Tile8 Y (0..63) on shaft arr
 Elev_ShaftDstEE         = $7F5FBA ; 1B: destination $EE layer (0=upper, 1=lower)
 Elev_WramEnd            = $7F5FBB
 assert Elev_WramStart == $7F5FB3 && Elev_WramEnd <= $7F5FC2, "SkyElevation WRAM escaped $7F5FB3..$7F5FC1"
+
+; OW $87 Ent 0x29 D8 Tempest Harp Seal & Sky Quest Ceremony WRAM ($7F5FBB..$7F5FBD, 3 B)
+; Strictly after Elev_WramEnd ($7F5FBB) and below Col21_WramStart ($7F5FC2).
+!SKY_D8_GATE_WRAM_DEFINED = 1
+SkyD8Gate_WramStart     = $7F5FBB
+SkyD8Gate_ShatterTmr    = $7F5FBB ; 1B: shatter FX countdown (0=idle, >0 counting down)
+SkyD8Gate_BeatPending   = $7F5FBC ; 1B: 1 when Farore post-unseal reaction beat triggers
+SkyD8Gate_CeremonyTmr   = $7F5FBD ; 1B: 4F rescue sparkle / Harp celebration halo timer
+SkyD8Gate_WramEnd       = $7F5FBE
+assert SkyD8Gate_WramStart == Elev_WramEnd && SkyD8Gate_WramEnd <= $7F5FC2, "SkyD8Gate WRAM overlapped Col21"
 
 ; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
 ; Exclusive 52-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FF5),

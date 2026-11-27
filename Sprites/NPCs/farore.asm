@@ -110,6 +110,12 @@ endif
   JSR Sprite_Farore_Draw
   JSR Farore_DrawOutdoorShadow
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+if defined("SKY_D8_GATE_DEFINED")
+    LDA.b OWSCR : CMP.b #$87 : BNE .normal_outdoor
+      JSL SkyD8Gate_FaroreMain|$800000
+      BRA .SpriteIsNotActive
+  .normal_outdoor
+endif
     JSR Sprite_Farore_Main
   .SpriteIsNotActive
   PLB
@@ -147,6 +153,7 @@ endif
     JSR Sprite_HyruleDream_Prep
     JMP .PlayIntro
   .outdoors
+  LDA.b OWSCR : CMP.b #$87 : BEQ .PlayIntro
   LDA.l $7EF300 : BEQ .PlayIntro
     STZ.w SprState, X ; Kill the sprite
   .PlayIntro

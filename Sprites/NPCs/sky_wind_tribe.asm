@@ -64,6 +64,7 @@ Sprite_WindTribe_IsAllowedLocation:
     LDA.b $A0
     CMP.w #$00F7 : BEQ .yes16    ; Wind Tribe Temple 1F Sanctuary
     CMP.w #$0065 : BEQ .yes16    ; Optional Wind Tribe 2F Observatory
+    CMP.w #$013F : BEQ .yes16    ; Wind Tribe 4F Rescue Peak
     CMP.w #$0129 : BCC .no16
     CMP.w #$012E : BCC .yes16    ; OOSR Sky Interiors
   .no16
@@ -182,6 +183,9 @@ Sprite_WindTribe_Main:
   JSL Sprite_PlayerCantPassThrough
   JSL Sprite_DirectionToFacePlayer ; Y = 0:Right, 1:Left, 2:Down, 3:Up
   LDA.w .dir_map, Y : STA.w SprAction, X
+if defined("SKY_D8_GATE_DEFINED")
+  JSL SkyWindTribe_Interact|$800000
+endif
   RTS
 
   .dir_map

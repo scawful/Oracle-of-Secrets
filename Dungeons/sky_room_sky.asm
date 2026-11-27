@@ -339,16 +339,20 @@ SkyRoom_ArmLayer:
   RTS
 }
 
+pushpc
+org $33FB00 ; @hook module=Dungeons kind=data protected_size=80 name=SkyRoomTables
+assert read4($33FB00) == 0 && read4($33FB40) == 0, "SkyRoomTables slot in bank $33 is not free"
+
 ; Vanilla Underworld_SubscreenEnable ($02894C). $FF -> TM $17, TS $00.
 SkyRoom_Subscreen:
   db $00, $01, $01, $FF, $01, $01, $01, $01
 
 SkyRoom_List:
-  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7, $012E, $013B
+  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7, $012E, $013B, $013F
 SkyRoom_List_end:
 
 SkyRoom_Enclosed:
-  dw $0090, $0091, $0092
+  dw $008C, $0090, $0091, $0092, $009B, $009C, $009D
 SkyRoom_Enclosed_end:
 
 ; Vanilla pit-lip chars $1DA-$1DF -> sunlit Sky sandstone cliff chars (Pal 3 HIGH).
@@ -361,3 +365,5 @@ SkyRoom_CliffRemap:
   dw $0CDB ; $1DE -> $0DB west/east cliff edge
   dw $0CEA ; $1DF (V=0) -> $0EA top-outer convex cliff corner
 SkyRoom_CliffRemap_end:
+assert pc() <= $33FB50, "SkyRoomTables exceeded $33FB00..$33FB50"
+pullpc

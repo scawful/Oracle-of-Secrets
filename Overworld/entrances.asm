@@ -259,19 +259,45 @@ endif
 
   .facing_up_door_checks
 if !ENABLE_SKY_OVERWORLD_ROUTE == 1
-  ; The selected stone arch is already open. Require its map, trigger cell,
-  ; recessed arch depth ($20 - $0708 <= $00E2 so Link steps INTO row 14's
-  ; walkable bottom rather than triggering 8px early on row 15), and
-  ; original dictionary pair before taking the normal registration lookup.
-  ; Source graphics may remap rendered words while retaining these Tile16 IDs.
-  LDA.w $040A : CMP.w #$0087 : BNE .scan_door_types
-  CPY.w #$071E : BNE .scan_door_types
-  LDA.b $00 : CMP.w #$01AD : BNE .scan_door_types
-  LDA.b $02 : CMP.w #$01AE : BNE .scan_door_types
-  LDA.b $20 : SEC : SBC.w $0708 : CMP.w #$00E3 : BCC .sky87_enter
-    BRL .no_door
-  .sky87_enter
-  JMP FindEntrance
+  ; OW $87 Ent 0x29 (mpos=$049E left Tile16 $025F, mpos=$04A0 right Tile16 $0264).
+  ; Sealed until Tempest Harp Act 3 unseals !SkyQuest_D8GateOpen in SkyQuestFlags ($7EF484).
+  LDA.w $040A : CMP.w #$0087 : BNE .not_sky87_gate
+    CPY.w #$049E : BEQ .sky87_left_pair
+    CPY.w #$04A0 : BNE .not_sky87_gate
+      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0264 : BNE .not_sky87_gate
+      DEY : DEY
+      BRA .sky87_gate_state
+    .sky87_left_pair
+      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$025F : BEQ .sky87_gate_state
+      LDA.b $00 : CMP.w #$0109 : BNE .not_sky87_gate
+      LDA.b $02 : CMP.w #$0114 : BNE .not_sky87_gate
+    .sky87_gate_state
+if defined("SKY_QUEST_SRAM_DEFINED")
+      LDA.l SkyQuestFlags : AND.w #$00FF : BIT.w #!SkyQuest_D8GateOpen : BNE .sky87_enter
+        SEP #$20
+        LDA.w $04B8 : BNE .sky87_blocked
+          LDA.b #$01 : STA.w $04B8
+          LDA.b #$3C : STA.w $012E ; SFX2.3C sealed chime (throttled per bump)
+        .sky87_blocked
+        BRL .message_received
+    .sky87_enter
+endif
+      JMP FindEntrance
+  .not_sky87_gate
+
+  ; OW $84 Loomi Temple entrance (Ent #127 eid=0x87 -> $0129, mpos=$039E/$03A0, $0D87/$0D88).
+  LDA.w $040A : CMP.w #$0084 : BNE .scan_door_types
+    CPY.w #$039E : BEQ .sky84_left_pair
+    CPY.w #$03A0 : BNE .scan_door_types
+      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D88 : BNE .scan_door_types
+      DEY : DEY
+      JMP FindEntrance
+    .sky84_left_pair
+      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D87 : BEQ .sky84_enter
+      LDA.b $00 : CMP.w #$00BF : BNE .scan_door_types
+      LDA.b $02 : CMP.w #$00BE : BNE .scan_door_types
+    .sky84_enter
+      JMP FindEntrance
   .scan_door_types
 endif
 

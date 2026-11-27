@@ -311,6 +311,10 @@
       "source_set": "shared",
       "path": "Dungeons/dungeons.asm"
     },
+    "shared:Dungeons/sky_d8_gate.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/sky_d8_gate.asm"
+    },
     "shared:Masks/horse_form.asm": {
       "source_set": "shared",
       "path": "Masks/horse_form.asm"
@@ -498,6 +502,18 @@
     "shared:Core/Generated/source_sprite_sheets/sheet_overrides.asm": {
       "source_set": "shared",
       "path": "Core/Generated/source_sprite_sheets/sheet_overrides.asm"
+    },
+    "shared:Dungeons/sky_elevation.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/sky_elevation.asm"
+    },
+    "shared:Dungeons/mirror_shield_light.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/mirror_shield_light.asm"
+    },
+    "shared:Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm": {
+      "source_set": "shared",
+      "path": "Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm"
     }
   },
   "claims": [
@@ -5118,6 +5134,253 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "MinishHop_State",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_quest_flags_sram_7ef484",
+      "owner": "Wind Tribe & Loomi Sky Quest Progression SRAM ($7EF484)",
+      "space": "save_buffer",
+      "base": 8320132,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file inside FreeBlock_Dreams ($7EF484, right after GlaciaWitchesFlags $7EF483 and strictly below $7EF49F): SkyQuestFlags ($01=Rescued4F, $02=HarpGifted, $04=D8GateOpen, $08=BossBlowoutDone).",
+      "reset": "Vanilla new-file clear ($0CC321) zeros $7EF484.",
+      "save": "Saved in SRAM page 7E:F000..7E:F4FF.",
+      "provenance": [
+        "shared:Core/sram.asm"
+      ],
+      "aliases": [
+        "!SkyQuest_Rescued4F         = $01",
+        "!SkyQuest_HarpGifted        = $02",
+        "!SkyQuest_D8GateOpen        = $04",
+        "!SkyQuest_BossBlowoutDone   = $08"
+      ],
+      "anchors": [
+        "SkyQuestFlags                 = $7EF484"
+      ],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "SkyQuestFlags",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_elevation_wram_7f5fb3",
+      "owner": "Sky Elevation & Hera-Parallax Engine WRAM ($7F5FB3-$7F5FBA)",
+      "space": "wram",
+      "base": 8347571,
+      "size": 8,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 8-byte WRAM block inside UNUSED_7F5F02 ($7F5FB3..$7F5FBA): Elev_Flags, Elev_UpdraftZ, Elev_LayerGrace, Elev_ShaftDstRoom (2B), Elev_ShaftDstX, Elev_ShaftDstY, Elev_ShaftDstEE.",
+      "reset": "Cleared on module/room changes and pit landing.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/sky_elevation.asm"
+      ],
+      "aliases": [
+        "Elev_Flags              = $7F5FB3",
+        "Elev_UpdraftZ           = $7F5FB4",
+        "Elev_LayerGrace         = $7F5FB5",
+        "Elev_ShaftDstRoom       = $7F5FB6",
+        "Elev_ShaftDstX          = $7F5FB8",
+        "Elev_ShaftDstY          = $7F5FB9",
+        "Elev_ShaftDstEE         = $7F5FBA"
+      ],
+      "anchors": [
+        "Elev_WramStart          = $7F5FB3",
+        "Elev_WramEnd            = $7F5FBB"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Elev_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "mirror_shield_light_wram_7ecfcb",
+      "owner": "Mirror Shield Light-Beam & Color-Math Runtime WRAM ($7ECFCB-$7ECFED)",
+      "space": "wram",
+      "base": 8310731,
+      "size": 35,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Volatile 35-byte runtime WRAM block inside UNUSED_7EC900 strictly after RocsCape_MantleWramEnd ($7ECFCB) and below Lens_HdmaTable ($7ED000).",
+      "reset": "Cold-initialized via $4D4C sentinel and cleared on room/module exit.",
+      "save": "Volatile WRAM; solved room secrets persist via $7EF000,X / OOSR2.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/mirror_shield_light.asm"
+      ],
+      "aliases": [
+        "MirrorLight_Magic           = $7ECFCB",
+        "MirrorLight_SolvedMask      = $7ECFD9",
+        "MirrorLight_NmiStage        = $7ECFDA",
+        "MirrorLight_SourceLit       = $7ECFE3",
+        "MirrorLight_Case2SavedPpu   = $7ECFE7",
+        "MirrorLight_ObjUploaded     = $7ECFED"
+      ],
+      "anchors": [
+        "MirrorLight_WramStart       = $7ECFCB",
+        "MirrorLight_WramEnd         = $7ECFEE"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MirrorLight_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "mirror_shield_light_hdma_7ed300",
+      "owner": "Mirror Shield Light Case-2 Window-1 HDMA Ch4 Table ($7ED300-$7ED3FF)",
+      "space": "wram",
+      "base": 8311552,
+      "size": 256,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "256-byte direct Window-1 HDMA Channel 4 table strictly past MinishReturn_Ctx ($7ED200..$7ED20F) and below TimeState ($7EE000).",
+      "reset": "Cleared/disabled when leaving Case-2 rooms or when Lens/Tempest/Lamp owns HDMA.",
+      "save": "Volatile WRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/mirror_shield_light.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "MirrorLight_HdmaTable       = $7ED300",
+        "MirrorLight_HdmaTableEnd    = $7ED400"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MirrorLight_HdmaTable",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "abyss_gbc_enemies_bank70",
+      "owner": "Eon Abyss GBC Enemy Compressed 3BPP Sheets ($708000-$70BFFF)",
+      "space": "snes_rom",
+      "base": 7372800,
+      "size": 16384,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only 65816 Bank $70 low-half ($708000-$70BFFF) for LZ2 compressed GBC enemy sprite sheets; Bank $6E-$7D reclaimed region.",
+      "reset": "Bounded by assert pc() <= $70C000.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $708000",
+        "AbyssGbcEnm_Bank70Start:",
+        "AbyssGbcEnm_Bank70End:"
+      ],
+      "binding": {
+        "source": "shared:Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm",
+        "symbol": "AbyssGbcEnm_Bank70Start",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "mirror_shield_light_bank70",
+      "owner": "D8 Mirror Shield Light-Beam & Color-Math Engine ($70C000-$70DFFF)",
+      "space": "snes_rom",
+      "base": 7389184,
+      "size": 8192,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Read-only 65816 Bank $70 slice ($70C000-$70DFFF) strictly after AbyssGbcEnm ($708000-$70BFFF) and below SkyD8Gate ($70E000-$70EFFF). 0 B Bank $2B/$2C delta.",
+      "reset": "Bounded by assert pc() <= $70E000.",
+      "save": "ROM code and tables.",
+      "provenance": [
+        "shared:Dungeons/mirror_shield_light.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $70C000",
+        "MirrorLight_Bank70Start:",
+        "MirrorLight_Bank70End:"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/mirror_shield_light.asm",
+        "symbol": "MirrorLight_Bank70Start",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_d8_gate_wram_7f5fbb",
+      "owner": "Sky Quest Ceremony & OW $87 Tempest Harp Gate WRAM ($7F5FBB-$7F5FBD)",
+      "space": "wram",
+      "base": 8347579,
+      "size": 3,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 3-byte WRAM block inside UNUSED_7F5F02 strictly after Elev_WramEnd ($7F5FBB) and below Col21_WramStart ($7F5FC2).",
+      "reset": "Auto-decays to 0 per frame tick.",
+      "save": "Volatile WRAM; gate unseal & quest beats persist in SkyQuestFlags ($7EF484) and TempestHarpOwned ($7EF45D).",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/sky_d8_gate.asm"
+      ],
+      "aliases": [
+        "SkyD8Gate_ShatterTmr    = $7F5FBB",
+        "SkyD8Gate_BeatPending   = $7F5FBC",
+        "SkyD8Gate_CeremonyTmr   = $7F5FBD"
+      ],
+      "anchors": [
+        "SkyD8Gate_WramStart     = $7F5FBB",
+        "SkyD8Gate_WramEnd       = $7F5FBE"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SkyD8Gate_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_d8_gate_bank70",
+      "owner": "Sky Quest Progression & OW $87 Tempest Harp Gate Engine ($70E000-$70EFFF)",
+      "space": "snes_rom",
+      "base": 7397376,
+      "size": 4096,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Read-only 65816 Bank $70 tail slice ($70E000-$70EFFF) strictly after MirrorLight ($70C000-$70DFFF). 0 B Bank $2B/$2C delta.",
+      "reset": "Bounded by assert pc() <= $70F000.",
+      "save": "ROM code and tables.",
+      "provenance": [
+        "shared:Dungeons/sky_d8_gate.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $70E000",
+        "SkyD8Gate_Bank70Start:",
+        "SkyD8Gate_Bank70End:"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/sky_d8_gate.asm",
+        "symbol": "SkyD8Gate_Bank70Start",
         "bank00_mirror": false
       }
     }

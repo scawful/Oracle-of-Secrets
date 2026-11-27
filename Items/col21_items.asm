@@ -1466,6 +1466,9 @@ Col21_TickTempest:
   LDA.b #$01 : STA.w $012F      ; SFX3.01 (MagicBat_SpawnLightning) thunderbolt crash
   LDA.b #$02 : JSR Col21_SetTempestShake
   JSR Col21_SetTempestFlash
+if defined("SKY_D8_GATE_DEFINED")
+  JSL SkyD8Gate_OnTempestStrike|$800000
+endif
 
 .rad_calc
   ; Strike radius & damage: 96px/8dmg normal, 120px/10dmg wet or rain storm.
@@ -1570,6 +1573,9 @@ Col21Items_FrameTick:
   JSR Col21_TickLens
   JSR Lens_MaintainChestGameState
   JSR Col21_TickTempest
+if defined("SKY_D8_GATE_DEFINED")
+  JSL SkyD8Gate_FrameTick|$800000
+endif
 
   REP #$30 : PLY : PLX : PLB : PLP
   RTL

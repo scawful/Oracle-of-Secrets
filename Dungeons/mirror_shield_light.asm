@@ -12,7 +12,8 @@
 ;   - Case 2 (Dual-Tier Enclosed Rooms, TM=$17, TS=$00):
 ;       Window-1 HDMA Ch4 ($10) at $7ED300..$7ED3FF using HDMA Transfer Mode 1
 ;       ($01 -> $2126/$2127 WH0/WH1) with explicit run-length spans + $00
-;       terminator, guarded per-frame by Lens_Active==0 && $0458==0 && ($9B&$80)==0.
+;       terminator, guarded by Lens_Active==0 && Tempest_State==0 && $0458==0 && ($9B&$80)==0,
+;       saving/restoring PPU $98/$99/$9A/$9C/$9D/$9E cleanly.
 ;   - Case 3 (Dual-Tier Open-Sky Rooms, e.g. $0093-$0096/$00A0/$00A6/$00A7/$00B0):
 ;       Preserves CGWSEL=$02, CGADSUB=$20 cleanly (zero cloud bleed); supports
 ;       OAM Sun-Crystal emitters & viewport-clipped OAM reflected beams.
@@ -28,33 +29,39 @@
 
 if not(defined("MIRROR_SHIELD_LIGHT_WRAM_DEFINED"))
   !MIRROR_SHIELD_LIGHT_WRAM_DEFINED = 1
-  ; Exclusive 24-byte volatile runtime slice strictly after RocsCape_MantleUploadedTag ($7ECFCA)
+  ; Exclusive volatile runtime slice strictly after RocsCape_MantleUploadedTag ($7ECFCA)
   ; and strictly below Lens_HdmaTable ($7ED000). Zero touch to $7F5F82..$7F5FC1.
-  MirrorLight_WramStart   = $7ECFCB
-  MirrorLight_Magic       = $7ECFCB ; 2B: $4D4C ("ML") cold-init sentinel
-  MirrorLight_RoomLo      = $7ECFCD ; 1B: cached room low byte ($A0)
-  MirrorLight_RoomHi      = $7ECFCE ; 1B: cached room high byte ($A1)
-  MirrorLight_Mode        = $7ECFCF ; 1B: 0=off, 1=Case1(BG1 $22), 2=Case2(Win1 HDMA4), 3=Case3(OAM Sky)
-  MirrorLight_Active      = $7ECFD0 ; 1B: 0=off, 1=Mirror Shield catching & reflecting light
-  MirrorLight_Dir         = $7ECFD1 ; 1B: beam direction (0=N, 2=S, 4=W, 6=E)
-  MirrorLight_LenPx       = $7ECFD2 ; 1B: raycast length in pixels (0..240)
-  MirrorLight_EndXLo      = $7ECFD3 ; 2B: beam impact room-local X
-  MirrorLight_EndXHi      = $7ECFD4
-  MirrorLight_EndYLo      = $7ECFD5 ; 2B: beam impact room-local Y
-  MirrorLight_EndYHi      = $7ECFD6
-  MirrorLight_HitKind     = $7ECFD7 ; 1B: 0=none, 1=wall, 2=receptor
-  MirrorLight_Charge      = $7ECFD8 ; 1B: receptor charge frames (0..24)
-  MirrorLight_SolvedMask  = $7ECFD9 ; 1B: bit0=$90, bit1=$91, bit2=$92 solved latch
-  MirrorLight_NmiStage    = $7ECFDA ; 1B: 0=idle, 1=tiles, 2..5=clear BG1 VRAM, 6=stamp shaft, $80=live
-  MirrorLight_PalLoaded   = $7ECFDB ; 1B: 1 when BG Pal 7 LOW C4..C6 synced
-  MirrorLight_HdmaActive  = $7ECFDC ; 1B: 1 while Case-2 HDMA Ch4 ($10) is armed
-  MirrorLight_RoomIdx     = $7ECFDD ; 1B: matched MirrorLight_RoomTable index ($FF=none)
-  MirrorLight_OriginXLo   = $7ECFDE ; 2B: beam origin room-local X (Link shield)
-  MirrorLight_OriginXHi   = $7ECFDF
-  MirrorLight_OriginYLo   = $7ECFE0 ; 2B: beam origin room-local Y (Link shield)
-  MirrorLight_OriginYHi   = $7ECFE1
-  MirrorLight_Flags       = $7ECFE2 ; 1B: bit0=shutter open pending/done, bit1=mode2 test
-  MirrorLight_WramEnd     = $7ECFE3
+  MirrorLight_WramStart       = $7ECFCB
+  MirrorLight_Magic           = $7ECFCB ; 2B: $4D4C ("ML") cold-init sentinel
+  MirrorLight_RoomLo          = $7ECFCD ; 1B: cached room low byte ($A0)
+  MirrorLight_RoomHi          = $7ECFCE ; 1B: cached room high byte ($A1)
+  MirrorLight_Mode            = $7ECFCF ; 1B: 0=off, 1=Case1(BG1 $22), 2=Case2(Win1 HDMA4), 3=Case3(OAM Sky)
+  MirrorLight_Active          = $7ECFD0 ; 1B: 0=off, 1=Mirror Shield catching & reflecting light
+  MirrorLight_Dir             = $7ECFD1 ; 1B: beam direction (0=N, 2=S, 4=W, 6=E)
+  MirrorLight_LenPx           = $7ECFD2 ; 1B: raycast length in pixels (0..240)
+  MirrorLight_EndXLo          = $7ECFD3 ; 2B: beam impact room-local X
+  MirrorLight_EndXHi          = $7ECFD4
+  MirrorLight_EndYLo          = $7ECFD5 ; 2B: beam impact room-local Y
+  MirrorLight_EndYHi          = $7ECFD6
+  MirrorLight_HitKind         = $7ECFD7 ; 1B: 0=none, 1=wall, 2=receptor
+  MirrorLight_Charge          = $7ECFD8 ; 1B: receptor charge frames (0..24)
+  MirrorLight_SolvedMask      = $7ECFD9 ; 1B: cached solved mask synced with $7EF000,X / OOSR2
+  MirrorLight_NmiStage        = $7ECFDA ; 1B: 0=idle, 1=tiles, 2..5=clear, 6..7=shaft, 8=restore OBJ, $80=live
+  MirrorLight_PalLoaded       = $7ECFDB ; 1B: 1 when BG Pal 7 LOW C4..C6 synced
+  MirrorLight_HdmaActive      = $7ECFDC ; 1B: 1 while Case-2 HDMA Ch4 ($10) is armed
+  MirrorLight_RoomIdx         = $7ECFDD ; 1B: matched MirrorLight_RoomTable index ($FF=none)
+  MirrorLight_OriginXLo       = $7ECFDE ; 2B: beam origin room-local X (Link shield)
+  MirrorLight_OriginXHi       = $7ECFDF
+  MirrorLight_OriginYLo       = $7ECFE0 ; 2B: beam origin room-local Y (Link shield)
+  MirrorLight_OriginYHi       = $7ECFE1
+  MirrorLight_Flags           = $7ECFE2 ; 1B: flags
+  MirrorLight_SourceLit       = $7ECFE3 ; 1B: 1 when current skylight/window gate is open
+  MirrorLight_PrevSrcLit      = $7ECFE4 ; 1B: last rendered SourceLit state
+  MirrorLight_QuadTop         = $7ECFE5 ; 1B: 0 or 32 (pool_ty & $20)
+  MirrorLight_Case2SavedValid = $7ECFE6 ; 1B: 1 if PPU $98/$99/$9A/$9C/$9D/$9E saved
+  MirrorLight_Case2SavedPpu   = $7ECFE7 ; 6B: saved $98, $99, $9A, $9C, $9D, $9E
+  MirrorLight_ObjUploaded     = $7ECFED ; 1B: 1 when static OBJ $DF & $FA..$FD are loaded
+  MirrorLight_WramEnd         = $7ECFEE
   assert MirrorLight_WramEnd <= $7ED000, "MirrorLight WRAM overlapped Lens_HdmaTable ($7ED000)"
 
   ; Mode-2 Window-1 HDMA Ch4 direct table ($7ED300..$7ED3FF, 256 B) strictly past
@@ -80,48 +87,53 @@ org $70C000 ; @manifest-org-bank=$70
 MirrorLight_Bank70Start:
 
 ; =============================================================================
-; 1. ROOM CONFIGURATION TABLE (16 BYTES PER ENTRY, TERMINATED BY $FFFF)
+; 1. ROOM CONFIGURATION TABLE (32 BYTES PER ENTRY, TERMINATED BY $FFFF)
 ; =============================================================================
-; Offset +0..+1: dw room_id
-; Offset +2:     db mode (1=Case1 BG1 add $22, 2=Case2 Win1 HDMA4, 3=Case3 Sky OAM)
-; Offset +3:     db solved_bit (bitmask in MirrorLight_SolvedMask)
-; Offset +4:     db shaft_tx (top-left Tile8 X of 10x12 BG1 diagonal shaft stamp)
-; Offset +5:     db shaft_ty (top-left Tile8 Y of 10x12 BG1 diagonal shaft stamp)
-; Offset +6..+7: dw receptor_x (room-local pixel X of Sun Receptor center, 0..511)
-; Offset +8..+9: dw receptor_y (room-local pixel Y of Sun Receptor center, 0..511)
-; Offset +10..11: dw pool_xmin (room-local catchable sun-pool X min)
-; Offset +12..13: dw pool_xmax (room-local catchable sun-pool X max)
-; Offset +14:    db pool_ymin_div2 (room-local Y min >> 1)
-; Offset +15:    db pool_ymax_div2 (room-local Y max >> 1)
+; Offset +0..+1:   dw room_id
+; Offset +2:       db mode (1=Case1 BG1 add $22, 2=Case2 Win1 HDMA4, 3=Case3 Sky OAM)
+; Offset +3:       db solved_bit (bitmask in MirrorLight_SolvedMask)
+; Offset +4:       db source_kind (0=CeilingSkylight45 from quad_top, 1=NorthWallWindow45,
+;                                  2=NorthWallWindowVert, 3=Case3SunCrystalOam)
+; Offset +5:       db shaft_layer (0=$EE==0 COLMAPA, 1=$EE==1 COLMAPB, 2=both tiers)
+; Offset +6:       db pool_tx (0..60, Tile8 top-left of 4x4 floor sun-pool)
+; Offset +7:       db pool_ty (4..60, Tile8 top-left of 4x4 floor sun-pool)
+; Offset +8:       db src_tx (0..63, window aperture X for source_kind 1/2)
+; Offset +9:       db src_ty (0..63, window aperture Y >= quad_top for source_kind 1/2)
+; Offset +10..+11: dw receptor_x (0..511)
+; Offset +12..+13: dw receptor_y (0..511)
+; Offset +14..+15: dw pool_xmin (0..511)
+; Offset +16..+17: dw pool_xmax (0..511)
+; Offset +18:      db pool_ymin_div2 (0..255)
+; Offset +19:      db pool_ymax_div2 (0..255)
+; Offset +20:      db gate_kind (0=AlwaysLit, 1=Room0403, 2=BlastWall_0400_068C,
+;                                3=Door0402, 4=LinkedRoomSram)
+; Offset +21..+22: dw gate_param (linked room ID for gate_kind==4, else 0)
+; Offset +23..+24: dw gate_mask (16-bit flag/door mask)
+; Offset +25..+31: 7 reserved pad bytes (0)
 MirrorLight_RoomTable:
-  ; Entry 0: D8 $0090 1F Entrance Foyer (SE quadrant)
-  ;   12x12 shaft stamps tx=39..50, ty=38..49 -> Floor Pool tx=45..48, ty=46..49 (x=$168..$187, y=$170..$18F)
-  ;   Sun Receptor straight East at tx=54, ty=47 -> room (432, 376) = ($01B0, $0178)
-  dw $0090 : db $01, $01, 39, 38 : dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1)
+  ; Entry 0: D8 $0090 1F Entrance Foyer (SE quadrant, quad_top=32 -> spans tx=31->32..48)
+  dw $0090 : db $01, $01, $00, $00, 45, 46, 0, 0
+  dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1), $00 : dw $0000, $0000
+  db $00, $00, $00, $00, $00, $00, $00
 
-  ; Entry 1: D8 $0091 1F Shutter Hall (SE quadrant, real East 0x18 Shutter at tx=58,ty=47!)
-  ;   12x12 shaft stamps tx=39..50, ty=38..49 -> Floor Pool tx=45..48, ty=46..49
-  ;   Sun Receptor straight East at tx=54, ty=47 -> room (432, 376) = ($01B0, $0178)
-  dw $0091 : db $01, $02, 39, 38 : dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1)
+  ; Entry 1: D8 $0091 1F Shutter Hall (SE quadrant, quad_top=32, East 0x18 Shutter at tx=58,ty=47)
+  dw $0091 : db $01, $02, $00, $00, 45, 46, 0, 0
+  dw $01B0, $0178, $0164, $018C : db ($016C>>1), ($0194>>1), $00 : dw $0000, $0000
+  db $00, $00, $00, $00, $00, $00, $00
 
-  ; Entry 2: D8 $0092 1F Mirror Shield Big Chest Chamber (NE quadrant, clear corridor below dais torches)
-  ;   12x12 shaft stamps tx=40..51, ty=14..25 -> Floor Pool tx=46..49, ty=22..25 (x=$170..$18F, y=$0B0..$0CF)
-  ;   Sun Receptor straight West at tx=39, ty=23 -> room (312, 184) = ($0138, $00B8), clearing lower-left torch!
-  dw $0092 : db $01, $04, 40, 14 : dw $0138, $00B8, $016C, $0194 : db ($00AC>>1), ($00D4>>1)
+  ; Entry 2: D8 $0092 1F Mirror Shield Big Chest Chamber (NE quadrant, quad_top=0)
+  dw $0092 : db $01, $04, $00, $00, 46, 22, 0, 0
+  dw $0138, $00B8, $016C, $0194 : db ($00AC>>1), ($00D4>>1), $00 : dw $0000, $0000
+  db $00, $00, $00, $00, $00, $00, $00
 
-  ; Entry 3: D8 $0093 B1 Fractured Spire — First Open-Sky Room (Case 3: preserves CGADSUB=$20 & Hera parallax!)
-  ;   OAM Radiant Sun-Crystal Emitter at NW Sun-Altar Dais mosaic (29,17) -> center ($00F4, $0098)
-  ;   Catchable sun-pool: x=$00E0..$0108 (center $00F4), y=$0084..$00AC (center $0098)
-  ;   Fires EAST across 8-Tile8 open-sky chasm into NE Spire Carved Sun-Emblem Receptor ($0164, $0098) -> opens East Shutter!
-  dw $0093 : db $03, $08,  0,  0 : dw $0164, $0098, $00E0, $0108 : db ($0084>>1), ($00AC>>1)
+  ; Entry 3: D8 $0093 B1 Fractured Spire — First Open-Sky Room (Case 3 OAM Sun-Crystal)
+  dw $0093 : db $03, $08, $03, $00,  0,  0, 0, 0
+  dw $0164, $0098, $00E0, $0108 : db ($0084>>1), ($00AC>>1), $00 : dw $0000, $0000
+  db $00, $00, $00, $00, $00, $00, $00
 
   dw $FFFF
 
-; 12x12 BG1 Tilemap Stamp (144 words = 288 B, Pal 7 LOW = $1C00 | char)
-; Smooth 45-degree diagonal golden sunlight shaft (rows 2..7, exact +1 col/row)
-; pouring seamlessly into a rounded 4x4 luminous floor sun-pool at cols 6..9, rows 8..11!
-; Uses ONLY verified-free Slot-4 $EB locals $32..$37, $39..$3B, $3D
-; (0 overlap with SLOT4_USED_LOCALS or SkyRoom_Clouds).
+; BG1 tilemap constants (Pal 7 LOW = $1C00 | char) using verified-free Slot-4 $EB locals $32..$3D.
 !ML_B  = $01E9 ; blank transparent BG1 cell
 !ML_DL = $1D32 ; 45-deg left diagonal feather edge
 !ML_B1 = $1D33 ; 45-deg left-inner shaft body
@@ -136,37 +148,18 @@ MirrorLight_RoomTable:
 !ML_RE = $5D39 ; floor sun-pool East edge (H-flip)
 !ML_PC = $1D3A ; floor sun-pool radiant solar center core
 
-MirrorLight_ShaftStamp:
-  ; Row 0..1 (ty+0..1): clear North wall cornice / HUD headroom
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
-  ; Row 2 (ty+2): smooth 45-deg shaft entry
-  dw !ML_DL, !ML_B1, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
-  ; Row 3 (ty+3)
-  dw !ML_B,  !ML_DL, !ML_MT, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
-  ; Row 4 (ty+4)
-  dw !ML_B,  !ML_B,  !ML_DL, !ML_B1, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B
-  ; Row 5 (ty+5)
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_DL, !ML_MT, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B,  !ML_B
-  ; Row 6 (ty+6)
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_DL, !ML_B1, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B,  !ML_B
-  ; Row 7 (ty+7): shaft pouring seamlessly into floor sun-pool cols 6..9
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_DL, !ML_B1, !ML_CR, !ML_B2, !ML_DR, !ML_B,  !ML_B
-  ; Row 8..10 (ty+8..10): floor sun-pool glowing body (cols 6..9)
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_LW, !ML_PC, !ML_PC, !ML_RE, !ML_B,  !ML_B
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_LW, !ML_PC, !ML_PC, !ML_RE, !ML_B,  !ML_B
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_LW, !ML_PC, !ML_PC, !ML_RE, !ML_B,  !ML_B
-  ; Row 11 (ty+11): floor sun-pool rounded south edge
-  dw !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_B,  !ML_SW, !ML_TS, !ML_TS, !ML_SE, !ML_B,  !ML_B
-
-MirrorLight_BlankWord:
-  dw $01E9
+; 4x4 rounded floor sun-pool pattern (rows 0..3 x cols 0..3 = 16 words)
+MirrorLight_FloorPool4x4:
+  dw !ML_LW, !ML_PC, !ML_PC, !ML_RE
+  dw !ML_LW, !ML_PC, !ML_PC, !ML_RE
+  dw !ML_LW, !ML_PC, !ML_PC, !ML_RE
+  dw !ML_SW, !ML_TS, !ML_TS, !ML_SE
 
 ; =============================================================================
 ; 2. WRAM COLD-INIT & CLEANUP HELPERS
 ; =============================================================================
 
-; Ensure MirrorLight WRAM ($7ECFCB..$7ECFE2) is cold-initialized once.
+; Ensure MirrorLight WRAM ($7ECFCB..$7ECFED) is cold-initialized once.
 ; In/Out: M8/X8, preserves X, Y, DBR.
 MirrorLight_EnsureInit:
 {
@@ -190,17 +183,27 @@ MirrorLight_EnsureInit:
   RTS
 }
 
-; Disable Case-2 HDMA Ch4 ($10) cleanly if active (M8/X8, DBR=$7E).
+; Disable Case-2 HDMA Ch4 ($10) and restore PPU $98/$99/$9A/$9C/$9D/$9E (M8/X8, DBR=$7E).
 MirrorLight_DisableHdmaCh4:
 {
-  LDA.l MirrorLight_HdmaActive : BEQ .done
+  LDA.l MirrorLight_HdmaActive : BEQ .chk_restore
     LDA.b #$10 : TRB.b $9B
     LDA.b #$00 : STA.l MirrorLight_HdmaActive
+.chk_restore
+  LDA.l MirrorLight_Case2SavedValid : BEQ .done
+    LDA.l MirrorLight_Case2SavedPpu+0 : STA.b $98
+    LDA.l MirrorLight_Case2SavedPpu+1 : STA.b $99
+    LDA.l MirrorLight_Case2SavedPpu+2 : STA.b $9A
+    LDA.l MirrorLight_Case2SavedPpu+3 : STA.b $9C
+    LDA.l MirrorLight_Case2SavedPpu+4 : STA.b $9D
+    LDA.l MirrorLight_Case2SavedPpu+5 : STA.b $9E
+    LDA.b #$00 : STA.l MirrorLight_Case2SavedValid
 .done
   RTS
 }
 
 ; Clear active beam/room state when leaving a skylight room or non-gameplay mode.
+; Preserves SolvedMask (synced from $7EF000,X) and ObjUploaded (checked for Stage 8).
 ; In/Out: M8/X8, DBR=$7E.
 MirrorLight_ResetRoomState:
 {
@@ -214,6 +217,9 @@ MirrorLight_ResetRoomState:
   STA.l MirrorLight_NmiStage
   STA.l MirrorLight_PalLoaded
   STA.l MirrorLight_Flags
+  STA.l MirrorLight_SourceLit
+  STA.l MirrorLight_PrevSrcLit
+  STA.l MirrorLight_QuadTop
   LDA.b #$FF
   STA.l MirrorLight_RoomIdx
   RTS
@@ -223,33 +229,174 @@ MirrorLight_ResetRoomState:
 ; 3. ROOM LOOKUP & CASE-1 / CASE-2 SETUP
 ; =============================================================================
 
-; Lookup current room ($A0/$A1) in MirrorLight_RoomTable.
+; Lookup current room ($A0/$A1) in 32-byte MirrorLight_RoomTable.
 ; In:  M8/X8, DBR=$7E.
-; Out: C=1 matched (A = entry index 0..N, X = byte offset = idx*16); C=0 not found.
+; Out: C=1 matched (A = entry index 0..N); C=0 not found.
 MirrorLight_FindRoom:
 {
-  LDX.b #$00
-  LDY.b #$00
+  REP #$30
+  LDX.w #$0000
+  LDY.w #$0000
 .loop
-  REP #$20
   LDA.l MirrorLight_RoomTable, X
   CMP.w #$FFFF : BEQ .not_found
   CMP.b $A0 : BEQ .found
-  SEP #$20
-  TXA : CLC : ADC.b #$10 : TAX
+  TXA : CLC : ADC.w #$0020 : TAX
   INY
   BRA .loop
 .found
-  SEP #$20
   TYA
+  SEP #$30
   SEC : RTS
 .not_found
-  SEP #$20
+  SEP #$30
   CLC : RTS
 }
 
+; Open shutters in the current room immediately when solved or re-entered solved.
+; Preserves X, Y. In/Out: M8, X unchanged, DBR=$7E.
+MirrorLight_OpenRoomShutters:
+{
+  LDA.w $0468 : BEQ .done
+    STZ.b $AE
+    LDA.b $AF : CMP.b #$24 : BNE +
+      STZ.b $AF
++
+    REP #$20
+    STZ.w $0468
+    STZ.w $068E
+    STZ.w $0690
+    SEP #$20
+    LDA.b #$25 : STA.w $012F
+    LDA.b #$05 : STA.b $11
+.done
+  RTS
+}
+
+; Read persistent 16-bit room flags ($7EF000,X or OOSR2) for room A ($A0/$A1).
+; In:  M8/X16, DBR=$7E. Out: M16/X16, A = 16-bit flags. Preserves X, Y.
+MirrorLight_ReadRoomFlags16:
+{
+  PHX
+  REP #$30
+  LDA.b $A0 : ASL A : TAX
+  if defined("OOSR_VERSION")
+    JSL OOSR2_ReadRoomFlags
+  else
+    CPX.w #$0250 : BCC +
+      LDA.w #$0000 : BRA .done
++
+    LDA.l $7EF000, X
+  endif
+.done
+  PLX
+  RTS
+}
+
+; Persist room secret flag bit $0400 ($0403 & #$40) to $7EF000,X / OOSR2.
+; In/Out: M8, X unchanged, DBR=$7E. Preserves X, Y.
+MirrorLight_PersistRoomSolved:
+{
+  PHP : REP #$30 : PHX : PHA
+  LDA.b $A0 : ASL A : TAX
+  if defined("OOSR_VERSION")
+    JSL OOSR2_ReadRoomFlags
+    ORA.w #$0400
+    JSL OOSR2_WriteRoomFlags
+  else
+    CPX.w #$0250 : BCS .skip
+      LDA.l $7EF000, X
+      ORA.w #$0400
+      STA.l $7EF000, X
+  .skip
+  endif
+  PLA : PLX : PLP
+  RTS
+}
+
+; Sync MirrorLight_SolvedMask's solved_bit with persistent room SRAM ($7EF000,X / OOSR2).
+; If solved in SRAM on room re-entry, keep $0403 & #$40 set and open any closed shutters.
+; If NOT solved in SRAM, clear stale solved_bit in MirrorLight_SolvedMask.
+; In:  M8/X16, X = room table offset (idx * 32), DBR=$7E.
+; Out: M8/X16, preserves X, Y.
+MirrorLight_SyncRoomSolved:
+{
+  LDA.l MirrorLight_RoomTable+3, X : PHA ; 1,S = solved_bit (8-bit)
+  JSR MirrorLight_ReadRoomFlags16        ; M16/X16, A = persistent room flags
+  AND.w #$0400 : BEQ .not_solved
+    SEP #$20
+    PLA
+    ORA.l MirrorLight_SolvedMask : STA.l MirrorLight_SolvedMask
+    LDA.w $0403 : ORA.b #$40 : STA.w $0403
+    JMP MirrorLight_OpenRoomShutters
+.not_solved
+  SEP #$20
+  PLA
+  EOR.b #$FF : AND.l MirrorLight_SolvedMask : STA.l MirrorLight_SolvedMask
+  RTS
+}
+
+; Evaluate room light gate (gate_kind 0..4) for current RoomIdx entry.
+; In:  M8/X16, X = room table offset (idx * 32), DBR=$7E.
+; Out: M8/X16, A = 1 (lit) or 0 (blocked). Preserves X, Y.
+MirrorLight_EvalGate:
+{
+  LDA.l MirrorLight_RoomTable+20, X
+  BEQ .always_lit
+  CMP.b #$01 : BEQ .room_0403
+  CMP.b #$02 : BEQ .blast_wall
+  CMP.b #$03 : BEQ .door_0402
+  CMP.b #$04 : BEQ .linked_sram
+.unlit
+  LDA.b #$00 : RTS
+.always_lit
+  LDA.b #$01 : RTS
+
+.room_0403
+  REP #$20
+  LDA.w $0403 : AND.w #$00FF
+  AND.l MirrorLight_RoomTable+23, X
+  BRA .ret_nz
+
+.blast_wall
+  REP #$20
+  LDA.w $0400 : ORA.w $068C
+  AND.l MirrorLight_RoomTable+23, X
+  BRA .ret_nz
+
+.door_0402
+  REP #$20
+  LDA.w $0402
+  AND.l MirrorLight_RoomTable+23, X
+.ret_nz
+  BEQ .ret_zero
+    SEP #$20 : LDA.b #$01 : RTS
+.ret_zero
+  SEP #$20 : LDA.b #$00 : RTS
+
+.linked_sram
+  PHX
+  REP #$20
+  LDA.l MirrorLight_RoomTable+23, X : PHA ; 1,S = gate_mask
+  LDA.l MirrorLight_RoomTable+21, X : ASL A : TAX
+  if defined("OOSR_VERSION")
+    JSL OOSR2_ReadRoomFlags
+  else
+    CPX.w #$0250 : BCC +
+      LDA.w #$0000 : BRA .g4_masked
++
+    LDA.l $7EF000, X
+  .g4_masked
+  endif
+  AND 1,S
+  BEQ .g4_zero
+    PLA : SEP #$20 : PLX : LDA.b #$01 : RTS
+.g4_zero
+  PLA : SEP #$20 : PLX : LDA.b #$00 : RTS
+}
+
 ; Write BG Pal 7 LOW C4..C6 = CGRAM $74..$76 ($7EC3E8..$7EC3ED & $7EC5E8..$7EC5ED).
-; In/Out: M8/X8, DBR=$7E. Preserves X, Y.
+; In/Out: M8/X8/X16 preserved, DBR=$7E. Preserves X, Y.
 MirrorLight_LoadPalette:
 {
   REP #$20
@@ -262,49 +409,36 @@ MirrorLight_LoadPalette:
   RTS
 }
 
-; Stage 4 custom 4bpp OBJ tiles (128 B) into $7EBD40..$7EBDBF, which vanilla
-; NMI_UpdateLinkGraphics ($008AF3/$008B19) automatically DMAs every VBlank into
-; OBJ VRAM $4240 ($24 H-beam, $25 V-beam) & $4340 ($34 Sun-Emblem, $35 Starburst)
-; at ZERO extra VBlank DMA cost!
-; In/Out: M8/X8, DBR=$7E. Preserves X, Y.
-MirrorLight_LoadObjTiles:
+; Write word A to $7E4000 at (col=$0E, row=$04) if 0 <= col < 64 && 0 <= row < 64.
+; In:  M16/X16, DBR=$7E, A=tile word, $04=row, $0E=col. Clobbers Y.
+MirrorLight_PlotBg1Word:
 {
-  PHX
-  LDX.b #$7E
-  REP #$20
-.copy
-  LDA.l MirrorLight_ObjGfx4bpp, X
-  STA.l $7EBD40, X
-  DEX : DEX : BPL .copy
-  SEP #$20
-  PLX
+  PHA
+  LDA.b $04 : CMP.w #$0040 : BCS .skip
+  LDA.b $0E : CMP.w #$0040 : BCS .skip
+  LDA.b $04 : ASL #7 : STA.b $08
+  LDA.b $0E : ASL A : ORA.b $08 : TAY
+  PLA
+  STA.w $4000, Y
+  RTS
+.skip
+  PLA
   RTS
 }
 
-; Clear $7EBD40..$7EBDBF back to $00 when leaving a light room.
-; In/Out: M8/X8, DBR=$7E. Preserves X, Y.
-MirrorLight_ClearObjTiles:
-{
-  PHX
-  LDX.b #$7E
-  REP #$20
-  LDA.w #$0000
-.zero
-  STA.l $7EBD40, X
-  DEX : DEX : BPL .zero
-  SEP #$20
-  PLX
-  RTS
-}
-
-; Populate $7E4000 (BG1 buffer) with blank $01E9 everywhere, then stamp the
-; 10x12 diagonal sunlight shaft + floor sun-pool at (shaft_tx, shaft_ty).
-; In:  M8/X8, X = byte offset into MirrorLight_RoomTable, DBR=$7E.
-; Out: M8/X8, DBR=$7E. Clobbers $00..$07, A, X, Y.
+; Procedurally populate $7E4000 (BG1 buffer) with blank $01E9 everywhere, then
+; build diagonal/vertical skylight/window shaft from quad_top (or src_ty) to pool_ty,
+; ending in the rounded 4x4 floor sun-pool at (pool_tx, pool_ty) when SourceLit != 0.
+; In:  M8, X16, X = RoomIdx * 32 into MirrorLight_RoomTable, DBR=$7E.
+; Out: M8, X preserved? (Note: caller re-derives X if needed). Clobbers $00..$0F, A, X, Y.
 MirrorLight_PopulateBg1Buffer:
 {
-  LDA.l MirrorLight_RoomTable+4, X : STA.b $00 ; shaft_tx (0..54)
-  LDA.l MirrorLight_RoomTable+5, X : STA.b $01 ; shaft_ty (0..52)
+  LDA.l MirrorLight_RoomTable+4, X  : STA.b $0A ; source_kind (0..3)
+  LDA.l MirrorLight_RoomTable+6, X  : STA.b $00 ; pool_tx
+  LDA.l MirrorLight_RoomTable+7, X  : STA.b $02 ; pool_ty
+  AND.b #$20 : STA.l MirrorLight_QuadTop
+  LDA.l MirrorLight_RoomTable+8, X  : STA.b $0C ; src_tx
+  LDA.l MirrorLight_RoomTable+9, X  : STA.b $06 ; src_ty
 
   ; Pass 1: Clear all 4096 cells of $7E4000..$7E5FFF to blank $01E9
   REP #$30
@@ -314,38 +448,94 @@ MirrorLight_PopulateBg1Buffer:
   STA.w $4000, Y
   DEY : DEY : BPL .clr_loop
 
-  ; Pass 2: Stamp 12x12 MirrorLight_ShaftStamp at (shaft_tx, shaft_ty)
-  ; base_off = (shaft_ty * 64 + shaft_tx) * 2 = (shaft_ty << 7) + (shaft_tx << 1)
-  LDA.b $01 : AND.w #$00FF : ASL #7 : STA.b $02
-  LDA.b $00 : AND.w #$00FF : ASL A  : CLC : ADC.b $02 : TAY ; Y = row start in $7E4000
+  SEP #$20
+  LDA.l MirrorLight_SourceLit : BNE + : BRL .exit_m8 : +
+  LDA.b $0A : CMP.b #$03 : BCC + : BRL .exit_m8 : +
 
-  LDX.w #$0000                  ; X = read cursor in MirrorLight_ShaftStamp (0..286)
-  LDA.w #$000C : STA.b $04      ; 12 rows
-.row_loop
-  PHY
-  LDA.w #$000C : STA.b $06      ; 12 cols
-.col_loop
-  LDA.l MirrorLight_ShaftStamp, X
-  CMP.w #$01E9 : BEQ .skip_blank
-    STA.w $4000, Y
-.skip_blank
+  ; Expand 8-bit parameters cleanly to 16-bit
+  REP #$20
+  LDA.b $00 : AND.w #$00FF : STA.b $00 ; pool_tx
+  LDA.b $02 : AND.w #$00FF : STA.b $02 ; pool_ty
+  LDA.b $0C : AND.w #$00FF : STA.b $0C ; src_tx
+  LDA.b $06 : AND.w #$00FF : STA.b $06 ; src_ty
+  LDA.b $0A : AND.w #$00FF : STA.b $0A ; source_kind
+
+  ; Determine start_r -> $04: quad_top for CeilingSkylight45 (0), src_ty for Window (1/2)
+  LDA.b $0A : BNE .win_start
+    LDA.l MirrorLight_QuadTop : AND.w #$00FF : STA.b $04
+    BRA .chk_shaft_rows
+.win_start
+  LDA.b $06 : STA.b $04
+
+.chk_shaft_rows
+  LDA.b $04 : CMP.b $02 : BCC .shaft_loop
+  BRL .draw_pool
+
+.shaft_loop
+  LDA.b $0A : CMP.w #$0002 : BEQ .vert_row
+
+  ; Diagonal 45-deg shaft slice: col_base = pool_tx - (pool_ty - r)
+  LDA.b $02 : SEC : SBC.b $04 : STA.b $0E
+  LDA.b $00 : SEC : SBC.b $0E : STA.b $0E ; $0E = col_base (signed)
+
+  LDA.w #!ML_DL : JSR MirrorLight_PlotBg1Word
+  INC.b $0E
+  ; Odd rows use sunlit dust mote tile (!ML_MT), keeping row (pool_ty - 1) solid !ML_B1
+  LDA.b $02 : DEC A : CMP.b $04 : BEQ .use_b1
+  LDA.b $04 : BIT.w #$0001 : BEQ .use_b1
+    LDA.w #!ML_MT : BRA +
+.use_b1
+  LDA.w #!ML_B1
++
+  JSR MirrorLight_PlotBg1Word
+  INC.b $0E
+  LDA.w #!ML_CR : JSR MirrorLight_PlotBg1Word
+  INC.b $0E
+  LDA.w #!ML_B2 : JSR MirrorLight_PlotBg1Word
+  INC.b $0E
+  LDA.w #!ML_DR : JSR MirrorLight_PlotBg1Word
+  BRA .next_shaft_row
+
+.vert_row
+  ; Straight-south Blind-style window column at col = (src_tx ? src_tx : pool_tx)
+  LDA.b $0C : BNE + : LDA.b $00 : + : STA.b $0E
+  LDA.w #!ML_LW : JSR MirrorLight_PlotBg1Word : INC.b $0E
+  LDA.w #!ML_PC : JSR MirrorLight_PlotBg1Word : INC.b $0E
+  LDA.w #!ML_PC : JSR MirrorLight_PlotBg1Word : INC.b $0E
+  LDA.w #!ML_RE : JSR MirrorLight_PlotBg1Word
+
+.next_shaft_row
+  INC.b $04
+  LDA.b $04 : CMP.b $02 : BCS .draw_pool
+  BRL .shaft_loop
+
+.draw_pool
+  ; Stamp 4x4 rounded floor sun-pool at (pool_tx..+3, pool_ty..+3)
+  LDX.w #$0000
+  LDA.b $02 : STA.b $04         ; $04 = pool_ty + dr
+  LDA.w #$0004 : STA.b $06      ; 4 rows
+.pool_row
+  LDA.b $00 : STA.b $0E         ; $0E = pool_tx + dc
+  LDA.w #$0004 : STA.b $0A      ; 4 cols
+.pool_col
+  LDA.l MirrorLight_FloorPool4x4, X
+  JSR MirrorLight_PlotBg1Word
   INX : INX
-  INY : INY
-  DEC.b $06 : BNE .col_loop
-  PLY
-  TYA : CLC : ADC.w #$0080 : TAY ; next row (+64 tiles = +128 B)
-  DEC.b $04 : BNE .row_loop
+  INC.b $0E
+  DEC.b $0A : BNE .pool_col
+  INC.b $04
+  DEC.b $06 : BNE .pool_row
 
-  SEP #$30
+  SEP #$20
+.exit_m8
   RTS
 }
 
 ; Enforce Case-1 S-PPU2 registers (TM=$16, TS=$01, CGWSEL=$02, CGADSUB=$22, COLDATA=$0000)
-; and lock BG1 scroll 1:1 to BG2 ($0414=$06) unless Lens of Truth or Lamp owns PPU.
-; In/Out: M8/X8, DBR=$7E.
+; and lock BG1 scroll 1:1 to BG2 ($0414=$06) unless Lens of Truth, Tempest Harp, or Lamp owns PPU.
+; In/Out: M8/X8 or X16 preserved, DBR=$7E.
 MirrorLight_EnforceCase1Ppu:
 {
-  ; Respect Lens of Truth ($7F5FE2), Tempest Harp ($7F5FD1), and Dark-Room Lamp ($0458).
   if defined("COL21_ITEMS_DEFINED")
     LDA.l Lens_Active : ORA.l Tempest_State : BNE .skip
   endif
@@ -358,7 +548,6 @@ MirrorLight_EnforceCase1Ppu:
     LDA.b #$20 : STA.b $9C      ; COLDATA R=0
     LDA.b #$40 : STA.b $9D      ; COLDATA G=0
     LDA.b #$80 : STA.b $9E      ; COLDATA B=0 (transparent BG1 $01E9 adds +0!)
-    ; Sync BG1 scroll directly to BG2 scroll
     REP #$20
     LDA.b $E2 : STA.b $E0 : STA.w $0120
     LDA.b $E8 : STA.b $E6 : STA.w $0124
@@ -372,18 +561,31 @@ MirrorLight_EnforceCase1Ppu:
 ; =============================================================================
 ; Builds a diagonal trapezoidal Window-1 sunlight shaft targeting $2126/$2127
 ; (WH0/WH1) via HDMA Transfer Mode 1 ($01) with explicit run-length spans and
-; $00 terminator. Strictly guarded by Lens_Active==0 && $0458==0 && ($9B&$80)==0.
-; In:  M8/X8, DBR=$7E, $00=top_left_x, $01=width_px, $02=top_y, $03=height_px (<=96).
-; Out: M8/X8, DBR=$7E.
+; $00 terminator. Guarded by Lens_Active==0 && Tempest_State==0 && $0458==0 && ($9B&$80)==0.
+; Saves pre-Case-2 $98/$99/$9A/$9C/$9D/$9E and restores cleanly on disable/abort.
+; Splits repeat blocks at <= 127 lines inside $7ED300..$7ED3FF (supports height > 96).
+; In:  M8/X8 or X16, DBR=$7E, $00=top_left_x, $01=width_px, $02=top_y, $03=height_px.
+; Out: M8, X preserved? (restores caller X width). Clobbers $04..$08.
 MirrorLight_ApplyCase2Hdma:
 {
-  ; Mandatory hardware coexistence guard: never contend with Lens (Ch5) or Lamp/Iris (Ch7).
   if defined("COL21_ITEMS_DEFINED")
-    LDA.l Lens_Active : BEQ + : BRL .abort : +
+    LDA.l Lens_Active : ORA.l Tempest_State : BEQ + : BRL .abort : +
   endif
   LDA.w $0458 : BEQ + : BRL .abort : +
   LDA.b $9B : BIT.b #$80 : BEQ + : BRL .abort : +
 
+  ; Snapshot pre-Case-2 PPU mirrors once before enabling Window-1 color math
+  LDA.l MirrorLight_Case2SavedValid : BNE .saved_ok
+    LDA.b $98 : STA.l MirrorLight_Case2SavedPpu+0
+    LDA.b $99 : STA.l MirrorLight_Case2SavedPpu+1
+    LDA.b $9A : STA.l MirrorLight_Case2SavedPpu+2
+    LDA.b $9C : STA.l MirrorLight_Case2SavedPpu+3
+    LDA.b $9D : STA.l MirrorLight_Case2SavedPpu+4
+    LDA.b $9E : STA.l MirrorLight_Case2SavedPpu+5
+    LDA.b #$01 : STA.l MirrorLight_Case2SavedValid
+.saved_ok
+
+  PHP
   REP #$10
   LDX.w #$0000
 
@@ -401,31 +603,49 @@ MirrorLight_ApplyCase2Hdma:
     LDA.b #$00 : STA.l MirrorLight_HdmaTable, X : INX
 
 .emit_body
-  ; 2. Continuous per-scanline diagonal shaft (count <= 96 < 127; bit 7 = repeat mode).
+  ; 2. Per-scanline diagonal shaft (supports heights > 96; chunks <= 127 lines
+  ;    while strictly reserving 4 bytes at tail for $01/$FF/$00/$00 terminator).
   LDA.b $03 : BEQ .emit_footer
-  CMP.b #$61 : BCC + : LDA.b #$60 : STA.b $03 : +
+  STA.b $07                     ; $07 = remaining lines
+  LDA.b #$00 : STA.b $04        ; $04 = global row counter 0..height-1
+.chunk_loop
+  ; Remaining buffer room for pairs: max_pairs = (256 - 4 - 1 - X) >> 1
+  REP #$20
+  TXA : EOR.w #$FFFF : CLC : ADC.w #$00FC ; 251 - X
+  BMI .emit_footer16
+  LSR A
+  SEP #$20
+  BEQ .emit_footer
+  CMP.b #$80 : BCC + : LDA.b #$7F : + ; cap at 127 lines per HDMA repeat chunk
+  CMP.b $07 : BCC + : LDA.b $07 : +   ; min(rem, max_chunk)
+  BEQ .emit_footer
+  STA.b $08                     ; $08 = chunk line count (1..127)
+  PHA
+  LDA.b $07 : SEC : SBC.b $08 : STA.b $07
+  PLA
   ORA.b #$80 : STA.l MirrorLight_HdmaTable, X : INX
 
-  LDA.b #$00 : STA.b $04        ; row counter 0..height-1
 .row
-  ; left = clamp(top_left_x + (row >> 1), 0..254)
   LDA.b $04 : LSR A : CLC : ADC.b $00
   BCC + : LDA.b #$FE : +
   STA.b $05 : STA.l MirrorLight_HdmaTable, X : INX
-  ; right = clamp(left + width_px, left..255)
   LDA.b $05 : CLC : ADC.b $01
   BCC + : LDA.b #$FF : +
   STA.l MirrorLight_HdmaTable, X : INX
   INC.b $04
-  LDA.b $04 : CMP.b $03 : BCC .row
+  DEC.b $08 : BNE .row
+  LDA.b $07 : BNE .chunk_loop
+  BRA .emit_footer
 
+.emit_footer16
+  SEP #$20
 .emit_footer
   ; 3. Close Window 1 below shaft (1 scanline WH0=$FF, WH1=$00) + $00 HDMA terminator!
   LDA.b #$01 : STA.l MirrorLight_HdmaTable, X : INX
   LDA.b #$FF : STA.l MirrorLight_HdmaTable, X : INX
   LDA.b #$00 : STA.l MirrorLight_HdmaTable, X : INX
   STA.l MirrorLight_HdmaTable, X
-  SEP #$10
+  PLP
 
   ; Program HDMA Channel 4 ($004340..$004344): Mode 1 ($01) -> $2126 (WH0) / $2127 (WH1).
   LDA.b #$01 : STA.l $004340
@@ -459,24 +679,28 @@ MirrorLight_OriginOffY: dw $0002, $0014, $000C, $000C ; U, D, L, R
 MirrorLight_StepDX:     dw $0000, $0000, $FFF8, $0008 ; 0, 0, -8, +8
 MirrorLight_StepDY:     dw $FFF8, $0008, $0000, $0000 ; -8, +8, 0, 0
 
-; Test if room-local pixel (bx=$04/$05, by=$06/$07) is blocked by COLMAPA ($7F2000).
+; Test if room-local pixel (bx=$04/$05, by=$06/$07) is blocked by COLMAPA ($7F2000) or COLMAPB ($7F3000) per $EE.
 ; Passable to light: $00 floor, $20 pit/sky, $08/$09 water, $0C/$1C mask,
-; $23-$25 switches, and scoped D8 Aether-Glass ($26, rooms $0090..$00B0).
-; In:  M8/X8, DBR=$7E, $04/$05=bx(0..511), $06/$07=by(0..511).
+; $23-$25 switches, $3B star tile, $E0-$E3 Sky Elevation tiles, and scoped D8 Aether-Glass ($26, $0090..$00B0).
+; In:  M8, X8/X16, DBR=$7E, $04/$05=bx(0..511), $06/$07=by(0..511).
 ; Out: C=1 blocked, C=0 passable. Preserves X, Y.
 MirrorLight_IsCellBlocked:
 {
-  PHX
-  REP #$30
+  PHP : REP #$30 : PHX
   ; tile_index = ((by & $01F8) << 3) | ((bx & $01F8) >> 3)
   LDA.b $06 : AND.w #$01F8 : ASL #3 : STA.b $08
   LDA.b $04 : AND.w #$01F8 : LSR #3 : ORA.b $08 : TAX
   SEP #$20
-  LDA.l $7F2000, X
-  SEP #$10
+  LDA.b $EE : BNE .colmap_b
+    LDA.l $7F2000, X
+    BRA .got_tile
+.colmap_b
+    LDA.l $7F3000, X
+.got_tile
   PLX
-
-  CMP.b #$00 : BEQ .pass        ; $00 normal floor (explicit CMP because PLX clobbers Z!)
+  ; Restore M/X width (still 8-bit A, X back to caller width before PLP) is handled by PLP below;
+  ; keep M=8 here so 8-bit CMP checks match tile values cleanly.
+  CMP.b #$00 : BEQ .pass        ; $00 normal floor
   CMP.b #$20 : BEQ .pass        ; $20 pit / open sky
   CMP.b #$08 : BEQ .pass        ; $08 deep water
   CMP.b #$09 : BEQ .pass        ; $09 shallow water
@@ -490,20 +714,20 @@ MirrorLight_IsCellBlocked:
   CMP.b #$E4 : BCC .pass
 .chk_glass
   CMP.b #$26 : BNE .blocked     ; $26 scoped D8 Aether-Glass (solid body, light-pass!)
-    ; Scope $26 light-pass strictly to D8 spire rooms ($0090..$00B0) per Codex Q3
     LDA.b $A1 : BNE .blocked
     LDA.b $A0 : CMP.b #$90 : BCC .blocked
     CMP.b #$B1 : BCC .pass
 .blocked
-  SEC : RTS
+  PLP : SEC : RTS
 .pass
-  CLC : RTS
+  PLP : CLC : RTS
 }
 
 ; Per-frame Mirror Shield raycast & Sun Receptor update (M8/X8, DBR=$7E).
 ; Entry: MirrorLight_RoomIdx != $FF.
 MirrorLight_TickRaycast:
 {
+  LDA.l MirrorLight_SourceLit : BNE + : BRL .extinguish : +
   ; Require Mirror Shield ($7EF35A == 3), Human form ($02B2 == 0), grounded ($5D == 0),
   ; not swinging sword ($3C == 0).
   LDA.l $7EF35A : CMP.b #$03 : BEQ + : BRL .extinguish : +
@@ -511,33 +735,43 @@ MirrorLight_TickRaycast:
   LDA.b $5D : BEQ + : BRL .extinguish : +
   LDA.b $3C : BEQ + : BRL .extinguish : +
 
-  ; Load room table byte offset into X (= RoomIdx * 16).
-  LDA.l MirrorLight_RoomIdx : ASL #4 : TAX
+  ; Load 32-byte room table byte offset into 16-bit X (= RoomIdx * 32).
+  REP #$30
+  LDA.l MirrorLight_RoomIdx : AND.w #$00FF : ASL #5 : TAX
+  SEP #$20
+
+  ; Gate pool catch on shaft_layer (0=$EE==0, 1=$EE==1, 2=both tiers)
+  LDA.l MirrorLight_RoomTable+5, X
+  CMP.b #$02 : BEQ .layer_ok
+  CMP.b $EE : BEQ .layer_ok
+    BRL .extinguish_sep30
+.layer_ok
 
   ; Check whether Link center (room-local X+8, Y+12) stands inside this room's sun-pool.
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : AND.w #$01FF : STA.b $00 ; link_cx
   LDA.b $20 : CLC : ADC.w #$000C : AND.w #$01FF : STA.b $02 ; link_cy
 
-  ; Bounds check against room table sun-pool rect
+  ; Bounds check against 32-byte room table sun-pool rect
   LDA.b $00
-  CMP.l MirrorLight_RoomTable+10, X : BCS + : BRL .extinguish16 : +
-  CMP.l MirrorLight_RoomTable+12, X : BCC + : BRL .extinguish16 : +
+  CMP.l MirrorLight_RoomTable+14, X : BCS + : BRL .extinguish16 : +
+  CMP.l MirrorLight_RoomTable+16, X : BCC + : BRL .extinguish16 : +
   LDA.b $02 : LSR A
   SEP #$20
-  CMP.l MirrorLight_RoomTable+14, X : BCS + : BRL .extinguish : +
-  CMP.l MirrorLight_RoomTable+15, X : BCC + : BRL .extinguish : +
+  CMP.l MirrorLight_RoomTable+18, X : BCS + : BRL .extinguish_sep30 : +
+  CMP.l MirrorLight_RoomTable+19, X : BCC + : BRL .extinguish_sep30 : +
 
   ; Link IS in the skylight sun-pool with Mirror Shield equipped!
   LDA.b #$01 : STA.l MirrorLight_Active
   ; Load receptor (rx, ry) into ($0A, $0C) and save solved_bit in $01 while X = room offset
   REP #$20
-  LDA.l MirrorLight_RoomTable+6, X : STA.b $0A
-  LDA.l MirrorLight_RoomTable+8, X : STA.b $0C
+  LDA.l MirrorLight_RoomTable+10, X : STA.b $0A
+  LDA.l MirrorLight_RoomTable+12, X : STA.b $0C
   SEP #$20
   LDA.l MirrorLight_RoomTable+3, X : STA.b $01 ; $01 = solved_bit
 
-  ; Now switch X to dir index (0=U, 2=D, 4=L, 6=R) for 24-bit ADC.l ..., X!
+  ; Now switch to M8/X8 and load dir index (0=U, 2=D, 4=L, 6=R) for 24-bit ADC.l ..., X!
+  SEP #$10
   LDA.b $2F : AND.b #$06 : STA.l MirrorLight_Dir : TAX
 
   ; Compute beam origin at Link's Mirror Shield (room-local 0..511)
@@ -553,7 +787,6 @@ MirrorLight_TickRaycast:
   STA.b $0F                     ; $0F = hit_kind (0=max, 1=wall, 2=receptor)
 
 .step_loop
-  ; Advance (bx, by) by 8 px along dir X
   REP #$20
   LDA.b $04 : CLC : ADC.l MirrorLight_StepDX, X : STA.b $04
   CMP.w #$0200 : BCS .hit_wall16
@@ -572,7 +805,7 @@ MirrorLight_TickRaycast:
   SEP #$20
   LDA.b $0E : CLC : ADC.b #$08 : STA.b $0E
 
-  ; Check COLMAPA wall collision (passing floor/$20/water/scoped $26 glass)
+  ; Check COLMAPA/B wall collision (per $EE, passing floor/$20/water/$E0-$E3/scoped $26 glass)
   JSR MirrorLight_IsCellBlocked : BCS .hit_wall
 
   LDA.b $0E : CMP.b #240 : BCC .step_loop
@@ -581,7 +814,6 @@ MirrorLight_TickRaycast:
 .hit_receptor16
   SEP #$20
   LDA.b $0E : CLC : ADC.b #$08 : STA.b $0E
-  ; Snap beam endpoint neatly to receptor center
   REP #$20
   LDA.b $0A : STA.b $04
   LDA.b $0C : STA.b $06
@@ -607,36 +839,24 @@ MirrorLight_TickRaycast:
     LDA.l MirrorLight_Charge
     CMP.b #!MirrorLight_ChargeMax : BCS .already_max
       INC A : STA.l MirrorLight_Charge
-      ; Subtle rising crystalline tick every 8 frames while charging
       AND.b #$07 : BNE .chk_solve
         LDA.b #$31 : STA.w $012E ; SFX2.31 crystalline shimmer
 .chk_solve
       LDA.l MirrorLight_Charge : CMP.b #!MirrorLight_ChargeMax : BCC .done
-        ; Just reached full charge -> latch solved bit + reward!
+        ; Just reached full charge -> latch solved bit + persist $7EF000,X + reward!
         LDA.l MirrorLight_SolvedMask : BIT.b $01 : BNE .already_max
           ORA.b $01 : STA.l MirrorLight_SolvedMask
           LDA.w $0403 : ORA.b #$40 : STA.w $0403 ; room secret latch
+          JSR MirrorLight_PersistRoomSolved
           LDA.b #$1B : STA.w $012F               ; SFX3.1B secret solved chime!
-          ; If this room has closed shutter doors ($0468 != 0, e.g. $0091 East Shutter),
-          ; neutralize RoomTag1 (e.g. $24 SomariaSocketDoor which re-closes $0468 each frame)
-          ; and slam shutters open immediately via vanilla Module07 Submodule $05!
-          LDA.w $0468 : BEQ .already_max
-            STZ.b $AE
-            LDA.b $AF : CMP.b #$24 : BNE +
-              STZ.b $AF
-+
-            REP #$20
-            STZ.w $0468
-            STZ.w $068E
-            STZ.w $0690
-            SEP #$20
-            LDA.b #$25 : STA.w $012F             ; SFX3.25 shutter slam
-            LDA.b #$05 : STA.b $11               ; trigger Underworld shutter open
+          JSR MirrorLight_OpenRoomShutters
 .already_max
   RTS
 
 .extinguish16
   SEP #$20
+.extinguish_sep30
+  SEP #$10
 .extinguish
   LDA.b #$00
   STA.l MirrorLight_Active
@@ -670,7 +890,7 @@ MirrorLight_FrameTick:
   ; Detect room entry / room change ($A0/$A1)
   LDA.b $A0 : CMP.l MirrorLight_RoomLo : BNE .room_changed
   LDA.b $A1 : CMP.l MirrorLight_RoomHi : BNE .room_changed
-  BRA .same_room
+  BRL .same_room
 
 .room_changed
   JSR MirrorLight_ResetRoomState
@@ -678,35 +898,63 @@ MirrorLight_FrameTick:
   LDA.b $A1 : STA.l MirrorLight_RoomHi
 
   JSR MirrorLight_FindRoom : BCS .matched_room
-    JSR MirrorLight_ClearObjTiles
+    ; Left into a non-light room: restore vanilla static OBJ tiles if previously loaded
+    LDA.l MirrorLight_ObjUploaded : BEQ +
+      LDA.b #$08 : STA.l MirrorLight_NmiStage
++
     BRL .done
 .matched_room
   STA.l MirrorLight_RoomIdx
-  ; X = entry byte offset
+  REP #$30
+  AND.w #$00FF : ASL #5 : TAX   ; X = room table offset (16-bit)
+  SEP #$20                      ; M8, X16
   LDA.l MirrorLight_RoomTable+2, X : STA.l MirrorLight_Mode
-  JSR MirrorLight_LoadObjTiles
+  JSR MirrorLight_SyncRoomSolved
+  JSR MirrorLight_EvalGate
+  STA.l MirrorLight_SourceLit
+  STA.l MirrorLight_PrevSrcLit
+  SEP #$30
+
   LDA.l MirrorLight_Mode
   CMP.b #$01 : BNE .chk_mode2_init
-    ; Case 1: Enclosed single-tier skylight room ($0090-$0092)
+    ; Case 1: Enclosed single-tier skylight/window room
+    REP #$10
+    LDA.l MirrorLight_RoomIdx
+    REP #$20 : AND.w #$00FF : ASL #5 : TAX : SEP #$20
     JSR MirrorLight_PopulateBg1Buffer
+    SEP #$10
     JSR MirrorLight_LoadPalette
     JSR MirrorLight_EnforceCase1Ppu
-    LDA.b #$01 : STA.l MirrorLight_NmiStage ; arm VBlank NMI DMA stages 1..6
+    LDA.b #$01 : STA.l MirrorLight_NmiStage ; arm VBlank NMI Stages 1..7
     BRA .same_room
 
 .chk_mode2_init
-  ; Case 2 or Case 3 init handled per-frame below
-  BRA .same_room
+  ; Case 2 / Case 3: ensure static OBJ tiles ($FA..$FD & $DF) upload in Stage 1
+  LDA.l MirrorLight_ObjUploaded : BNE .same_room
+    LDA.b #$01 : STA.l MirrorLight_NmiStage
 
 .same_room
   LDA.l MirrorLight_Mode : BNE + : BRL .done : +
-  ; Guard $7EBD40..$7EBDBF OBJ staging buffer (first word of $34 Sun-Emblem == $003F)
-  REP #$20
-  LDA.l $7EBD80 : CMP.w #$003F
+
+  ; Live gate polling (supports bombing exploding walls or dynamic shutters/switches)
+  REP #$30
+  LDA.l MirrorLight_RoomIdx : AND.w #$00FF : ASL #5 : TAX
   SEP #$20
-  BEQ .obj_ok
-    JSR MirrorLight_LoadObjTiles
-.obj_ok
+  JSR MirrorLight_EvalGate
+  STA.l MirrorLight_SourceLit
+  CMP.l MirrorLight_PrevSrcLit : BEQ .gate_unchanged
+    STA.l MirrorLight_PrevSrcLit
+    LDA.l MirrorLight_Mode : CMP.b #$01 : BNE .gate_not_m1
+      JSR MirrorLight_PopulateBg1Buffer
+      LDA.b #$02 : STA.l MirrorLight_NmiStage ; re-clear & re-stream BG1 Stages 2..7
+      BRA .gate_unchanged
+.gate_not_m1
+    LDA.l MirrorLight_SourceLit : BNE .gate_unchanged
+      SEP #$10
+      JSR MirrorLight_DisableHdmaCh4
+.gate_unchanged
+  SEP #$30
+
   LDA.l MirrorLight_Mode
   CMP.b #$01 : BNE .chk_mode2_tick
     ; Detect any same-room reload (warp-room, pit respawn, stairs): Underworld_LoadRoom
@@ -717,7 +965,6 @@ MirrorLight_FrameTick:
     BEQ .bg1_ok
       BRL .room_changed
 .bg1_ok
-    ; Re-assert Case-1 PPU registers & verify live CGRAM mirror wasn't clobbered
     JSR MirrorLight_EnforceCase1Ppu
     LDA.l MirrorLight_PalLoaded : BEQ .reload_pal
     REP #$20
@@ -728,17 +975,21 @@ MirrorLight_FrameTick:
       JSR MirrorLight_LoadPalette
 .pal_ok
     JSR MirrorLight_TickRaycast
-    BRA .done
+    BRL .done
 
 .chk_mode2_tick
   CMP.b #$02 : BNE .mode3_tick
     ; Case 2 (Dual-Tier Enclosed): dynamic screen-anchored Window-1 HDMA Ch4
-    LDA.l MirrorLight_RoomIdx : ASL #4 : TAX
-    LDA.b #$48 : STA.b $00      ; default screen top_left_x
-    LDA.b #$28 : STA.b $01      ; width 40 px
-    LDA.b #$38 : STA.b $02      ; top_y 56
-    LDA.b #$48 : STA.b $03      ; height 72 scanlines
-    JSR MirrorLight_ApplyCase2Hdma
+    LDA.l MirrorLight_SourceLit : BEQ .mode2_skip_hdma
+      LDA.b #$48 : STA.b $00      ; default screen top_left_x
+      LDA.b #$28 : STA.b $01      ; width 40 px
+      LDA.b #$38 : STA.b $02      ; top_y 56
+      LDA.b #$48 : STA.b $03      ; height 72 scanlines
+      JSR MirrorLight_ApplyCase2Hdma
+      BRA .mode2_ray
+.mode2_skip_hdma
+    JSR MirrorLight_DisableHdmaCh4
+.mode2_ray
     JSR MirrorLight_TickRaycast
     BRA .done
 
@@ -748,9 +999,6 @@ MirrorLight_FrameTick:
   BRA .done
 
 .transition_hold
-  ; Keep beam extinguished during submodule transitions. For real room reloads/warps
-  ; (anything other than $05 shutter-open or $16 peg-toggle), invalidate cached RoomLo/Hi
-  ; so same-room reloads (e.g. warp-room 0x0090 from $0090) cleanly re-init BG1 & palette!
   LDA.b #$00 : STA.l MirrorLight_Active
   LDA.b $11
   CMP.b #$05 : BEQ .done
@@ -760,16 +1008,15 @@ MirrorLight_FrameTick:
   BRA .done
 
 .leave
-  ; Non-dungeon module (Overworld, Pause Menu $0E, Title): cleanly release Ch4 HDMA.
-  ; On Pause Menu ($0E), invalidate PalLoaded/RoomLo so menu close refreshes Case-1 PPU.
   JSR MirrorLight_DisableHdmaCh4
   LDA.b $10 : CMP.b #$0E : BNE .full_clear
     LDA.b #$00 : STA.l MirrorLight_Active : STA.l MirrorLight_PalLoaded
     BRA .done
 .full_clear
-  JSR MirrorLight_ClearObjTiles
   JSR MirrorLight_ResetRoomState
   LDA.b #$FF : STA.l MirrorLight_RoomLo : STA.l MirrorLight_RoomHi
+  LDA.l MirrorLight_ObjUploaded : BEQ .done
+    LDA.b #$08 : STA.l MirrorLight_NmiStage
 
 .done
   REP #$30 : PLY : PLX : PLB : PLP
@@ -782,17 +1029,18 @@ MirrorLight_FrameTick:
 ; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
 ; Exit:  A, X, Y, P, DBR preserved; $4304=$7E, $4302=$0ADC restored cleanly.
 ;
-; Stage 1: Upload 10 pre-baked 4bpp skylight tiles (320 B total) to verified-free
-;          Slot-4 $EB VRAM locals $32..$37 ($3320), $39..$3B ($3390), $3D ($33D0).
-; Stage 2..5: Fixed-source DMA0 ($09) clears BG1 VRAM quadrants $1000/$1400/$1800/$1C00
-;          to blank $01E9 (2048 B/frame, 100% inside VBlank, zero forced blanking).
-; Stage 6: Upload the 10x12 diagonal sunlight shaft rows (240 B) directly into
-;          the active BG1 VRAM quadrant so VRAM matches $7E4000 bit-for-bit!
+; Stage 1: Upload 128 B OBJ ($FA..$FD -> $4FA0) + 32 B sparkle ($DF -> $4DF0) cleanly
+;          outside $7EBD40 (GFX_ITEMGET), plus 320 B BG1 skylight tiles ($3320/$3390/$33D0)
+;          when Mode == 1.
+; Stage 2..5: DMA0 clears BG1 VRAM quadrants $1000/$1400/$1800/$1C00 to blank $01E9.
+; Stage 6..7: Quadrant-safe non-blank horizontal span streamer from $7E4000 -> VRAM
+;             for rows quad_top..+15 (Stage 6) and quad_top+16..+31 (Stage 7).
+; Stage 8: Restore exact vanilla 4bpp OBJ bytes ($FA..$FD -> $4FA0, $DF -> $4DF0) on exit.
 MirrorLight_NmiUpload:
 {
-  ; Ultra-fast idle check when inactive or already live ($00 or $80)
   LDA.l MirrorLight_NmiStage : BEQ .fast_exit
   BMI .fast_exit
+  CMP.b #$08 : BEQ .run
   LDA.l $7E0010 : CMP.b #$07 : BEQ .run
 .fast_exit
   RTL
@@ -801,21 +1049,43 @@ MirrorLight_NmiUpload:
   PHP : PHB : PHA
   REP #$10 : PHX : PHY
   SEP #$20
-  LDA.b #$00 : PHA : PLB        ; DBR=$00 for fast PPU/DMA0 writes ($2115/$2116/$4300/$420B)
-
+  LDA.b #$00 : PHA : PLB        ; DBR=$00 for fast PPU/DMA0 writes
+  if defined("NMI_ARBITER_DEFINED")
+    LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+  endif
   LDA.b #$80 : STA.w $2115      ; VMAIN increment by 1 word after high byte
 
   LDA.l MirrorLight_NmiStage
   CMP.b #$01 : BEQ .stage1_tiles
-  CMP.b #$06 : BCC + : BRL .stage6_shaft : +
+  CMP.b #$08 : BNE + : BRL .stage8_restore_obj : +
+  CMP.b #$06 : BNE + : BRL .stage6_half : +
+  CMP.b #$07 : BNE + : BRL .stage7_half : +
   BRL .stage2_5_clear
 
 .stage1_tiles
-  ; Upload 10 4bpp BG1 skylight tiles (320 B total) from Bank $70 -> VRAM $3320/$3390/$33D0
-  ; (The 4 custom OBJ tiles $24/$25/$34/$35 live in $7EBD40..$7EBDBF and are streamed
-  ; into OBJ VRAM $4240/$4340 automatically every frame by vanilla NMI_UpdateLinkGraphics!)
-  LDA.b #$01 : STA.w $4300      ; 2-reg write ($2118/$2119), incrementing source
+  ; Upload custom static OBJ tiles: $FA..$FD (128 B -> $4FA0) and $DF sparkle (32 B -> $4DF0)
+  LDA.b #$01 : STA.w $4300
   LDA.b #$18 : STA.w $4301
+  LDA.b #(MirrorLight_ObjGfx4bpp>>16) : STA.w $4304
+
+  LDX.w #$4FA0 : STX.w $2116
+  LDX.w #MirrorLight_ObjGfx4bpp : STX.w $4302
+  LDX.w #$0080 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+  LDX.w #$4DF0 : STX.w $2116
+  LDX.w #MirrorLight_SparkleGfx4bpp : STX.w $4302
+  LDX.w #$0020 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+  LDA.b #$01 : STA.l MirrorLight_ObjUploaded
+
+  ; Only Mode 1 (Case 1 BG1 light shaft) uploads BG1 tiles and clears BG1 VRAM
+  LDA.l MirrorLight_Mode : CMP.b #$01 : BEQ .stage1_bg1
+    LDA.b #$80 : STA.l MirrorLight_NmiStage
+    BRL .restore_dma
+
+.stage1_bg1
   LDA.b #(MirrorLight_Gfx4bpp>>16) : STA.w $4304
 
   ; Chunk A: 6 BG1 tiles ($132..$137 = 192 B) -> VRAM $3320
@@ -840,82 +1110,53 @@ MirrorLight_NmiUpload:
   BRL .restore_dma
 
 .stage2_5_clear
-  ; Stages 2, 3, 4, 5 -> clear BG1 VRAM quadrants $1000, $1400, $1800, $1C00 to $01E9
-  ; using incrementing DMA0 (DMAP0=$01 -> $2118/$2119) from MirrorLight_BlankQuad (2048 B
-  ; of $01E9 words; fixed-source DMAP=$09 would duplicate the low byte as $E9E9!).
   SEC : SBC.b #$02
   REP #$20
-  AND.w #$00FF : ASL A : TAX    ; X = 0, 2, 4, 6 (16-bit masked so B never leaks!)
+  AND.w #$00FF : ASL A : TAX
   LDA.l MirrorLight_QuadVramBases, X : STA.w $2116
   SEP #$20
-  LDA.b #$01 : STA.w $4300      ; incrementing 2-reg write ($2118/$2119)
+  LDA.b #$01 : STA.w $4300
   LDA.b #$18 : STA.w $4301
   LDA.b #(MirrorLight_BlankQuad>>16) : STA.w $4304
   LDY.w #MirrorLight_BlankQuad : STY.w $4302
-  LDY.w #$0800 : STY.w $4305    ; 2048 bytes (32x32 tilemap quadrant)
+  LDY.w #$0800 : STY.w $4305
   LDA.b #$01 : STA.w $420B
 
   LDA.l MirrorLight_NmiStage : INC A : STA.l MirrorLight_NmiStage
   BRL .restore_dma
 
-.stage6_shaft
-  ; Stage 6: Upload the 10x12 diagonal shaft rows (240 B total) directly to the
-  ; exact BG1 VRAM quadrant containing (shaft_tx, shaft_ty). Preserve DP $00..$03!
-  LDA.l MirrorLight_RoomIdx : CMP.b #$FF : BNE + : BRL .finish_nmi : +
-  REP #$20
-  LDA.b $00 : PHA : LDA.b $02 : PHA
-  LDA.l MirrorLight_RoomIdx : AND.w #$00FF : ASL #4 : TAX ; 16-bit masked X!
-  SEP #$20
-  LDA.l MirrorLight_RoomTable+4, X : STA.b $00 ; shaft_tx (0..54)
-  LDA.l MirrorLight_RoomTable+5, X : STA.b $01 ; shaft_ty (0..52)
+.stage6_half
+  LDA.l MirrorLight_QuadTop
+  JSR MirrorLight_RunBg1HalfUpload
+  LDA.b #$07 : STA.l MirrorLight_NmiStage
+  BRL .restore_dma
 
-  ; Compute VRAM screen base strictly in $02: $1000 | ((tx>=32)<<10) | ((ty>=32)<<11)
-  ; (Never ORA into A while A holds $00/$01!)
-  REP #$20
-  LDA.w #$1000 : STA.b $02
-  SEP #$20
-  LDA.b $00 : CMP.b #32 : BCC .tx_lo
-    SEC : SBC.b #32 : STA.b $00
-    REP #$20 : LDA.b $02 : ORA.w #$0400 : STA.b $02 : SEP #$20
-.tx_lo
-  LDA.b $01 : CMP.b #32 : BCC .ty_lo
-    SEC : SBC.b #32 : STA.b $01
-    REP #$20 : LDA.b $02 : ORA.w #$0800 : STA.b $02 : SEP #$20
-.ty_lo
-  REP #$20
-  ; vram_row_addr = screen_base($02) + (local_ty * 32) + local_tx
-  LDA.b $01 : AND.w #$001F : ASL #5 : CLC : ADC.b $02 : STA.b $02
-  LDA.b $00 : AND.w #$001F : CLC : ADC.b $02 : STA.b $02 ; $02 = exact VRAM word addr of row 0
-  SEP #$20
+.stage7_half
+  LDA.l MirrorLight_QuadTop : CLC : ADC.b #$10
+  JSR MirrorLight_RunBg1HalfUpload
+  LDA.b #$80 : STA.l MirrorLight_NmiStage
+  BRL .restore_dma
 
-  ; Stream 12 rows x 24 bytes (12 tiles/row) from MirrorLight_ShaftStamp -> VRAM
+.stage8_restore_obj
   LDA.b #$01 : STA.w $4300
   LDA.b #$18 : STA.w $4301
-  LDA.b #(MirrorLight_ShaftStamp>>16) : STA.w $4304
-  LDX.w #MirrorLight_ShaftStamp
-  LDY.w #$000C                  ; 12 rows
-.stamp_row
-  REP #$20
-  LDA.b $02 : STA.w $2116
-  CLC : ADC.w #$0020 : STA.b $02 ; advance +32 words (next VRAM row)
-  SEP #$20
-  STX.w $4302
-  REP #$20
-  TXA : CLC : ADC.w #$0018 : TAX ; +24 bytes (next 12-tile stamp row)
-  LDA.w #$0018 : STA.w $4305
-  SEP #$20
+  LDA.b #(MirrorLight_VanillaObjRestore>>16) : STA.w $4304
+
+  LDX.w #$4FA0 : STX.w $2116
+  LDX.w #MirrorLight_VanillaObjRestore : STX.w $4302
+  LDX.w #$0080 : STX.w $4305
   LDA.b #$01 : STA.w $420B
-  DEY : BNE .stamp_row
 
-  REP #$20
-  PLA : STA.b $02 : PLA : STA.b $00
-  SEP #$20
+  LDX.w #$4DF0 : STX.w $2116
+  LDX.w #(MirrorLight_VanillaObjRestore+$0080) : STX.w $4302
+  LDX.w #$0020 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
 
-.finish_nmi
-  LDA.b #$80 : STA.l MirrorLight_NmiStage
+  LDA.b #$00
+  STA.l MirrorLight_ObjUploaded
+  STA.l MirrorLight_NmiStage
 
 .restore_dma
-  ; Restore vanilla DMA0 defaults expected by GustJar_NmiUpload / Bombchu_NmiUpload
   LDA.b #$01 : STA.w $4300
   LDA.b #$18 : STA.w $4301
   LDA.b #$7E : STA.w $4304
@@ -926,6 +1167,84 @@ MirrorLight_NmiUpload:
   RTL
 }
 
+; Save DP $00..$0B and stream 16 rows (start_row = A .. +15) across West/East VRAM quadrants.
+; In: M8, X16, DBR=$00, A=start_row (0, 16, 32, 48). Out: M8, X16, DBR=$00.
+MirrorLight_RunBg1HalfUpload:
+{
+  PHA
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
+  LDA.b $06 : PHA : LDA.b $08 : PHA : LDA.b $0A : PHA
+  SEP #$20
+  LDA 13,S                      ; saved A = start_row (above 6 words = 12 bytes -> offset 13,S)
+  REP #$30
+  AND.w #$00FF : STA.b $00      ; $00 = current row r
+  CLC : ADC.w #$0010 : STA.b $02 ; $02 = end row
+  SEP #$20
+
+.row_loop
+  REP #$20
+  LDA.b $00 : ASL #7 : CLC : ADC.w #$4000 : STA.b $04 ; West WRAM offset in $7E
+  LDA.b $00 : AND.w #$001F : ASL #5 : CLC : ADC.w #$1000
+  LDX.b $00 : CPX.w #$0020 : BCC + : ORA.w #$0800 : +
+  STA.b $06                     ; West VRAM base
+  JSR MirrorLight_UploadBg1HalfRow
+
+  REP #$20
+  LDA.b $04 : CLC : ADC.w #$0040 : STA.b $04 ; East WRAM (+$40 B = +32 tiles)
+  LDA.b $06 : ORA.w #$0400 : STA.b $06 ; East VRAM (+$0400 words)
+  JSR MirrorLight_UploadBg1HalfRow
+
+  REP #$20
+  INC.b $00
+  LDA.b $00 : CMP.b $02 : BCC .row_loop
+
+  PLA : STA.b $0A : PLA : STA.b $08 : PLA : STA.b $06
+  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$20
+  PLA
+  RTS
+}
+
+; Scan a single 32-tile half-row at ($7E:$04) and DMA non-blank span [c_min..c_max] to VRAM ($06).
+; In: M16, X16, DBR=$00. Out: M8, X16. Clobbers $08, $0A, A, X, Y.
+MirrorLight_UploadBg1HalfRow:
+{
+  LDX.b $04
+  LDY.w #$0000
+.find_min
+  LDA.l $7E0000, X
+  CMP.w #$01E9 : BNE .got_min
+  INX : INX
+  INY
+  CPY.w #$0020 : BCC .find_min
+  SEP #$20
+  RTS                           ; entire half-row blank -> 0 bytes DMA
+
+.got_min
+  STY.b $08                     ; $08 = c_min (0..31)
+  LDA.b $04 : CLC : ADC.w #$003E : TAX ; end of half-row (+62 B)
+  LDY.w #$001F
+.find_max
+  LDA.l $7E0000, X
+  CMP.w #$01E9 : BNE .got_max
+  DEX : DEX
+  DEY
+  BRA .find_max                 ; guaranteed >= c_min
+
+.got_max
+  STY.b $0A                     ; $0A = c_max (c_min..31)
+  LDA.b $06 : CLC : ADC.b $08 : STA.w $2116
+  LDA.b $08 : ASL A : CLC : ADC.b $04 : STA.w $4302
+  LDA.b $0A : SEC : SBC.b $08 : INC A : ASL A : STA.w $4305
+  SEP #$20
+  LDA.b #$01 : STA.w $4300
+  LDA.b #$18 : STA.w $4301
+  LDA.b #$7E : STA.w $4304
+  LDA.b #$01 : STA.w $420B
+  RTS
+}
+
 MirrorLight_QuadVramBases:
   dw $1000, $1400, $1800, $1C00
 
@@ -933,10 +1252,11 @@ MirrorLight_QuadVramBases:
 ; 8. POST-ANCILLA OAM RENDERER (RECEPTOR + CATCH FLARE + REFLECTED BEAM)
 ; =============================================================================
 ; Called from GustJar_LinkPoseOamHook (M8/X8, DBR=$0D).
-; Preserves $00..$0F, DBR, M8/X8. Budget: <= 20 OAM slots, viewport-clipped!
+; Preserves $00..$0F, DBR, M8/X8. Budget: <= 36 OAM slots, viewport-clipped!
+; Uses dedicated static OBJ tiles $FA (H-beam), $FB (V-beam), $FC (Receptor),
+; $FD (Catch/Impact starburst), $DF (Altar sparkle). Zero touch to $7EBD40!
 MirrorLight_RenderOam:
 {
-  ; Ultra-fast idle check (~16 cycles outside D8 light rooms)
   LDA.l MirrorLight_Magic : CMP.b #(!MirrorLight_MagicWord&$FF) : BNE .fast_exit
   LDA.l MirrorLight_Mode : BEQ .fast_exit
   LDA.l $7E0010 : CMP.b #$07 : BEQ .draw_start
@@ -951,37 +1271,28 @@ MirrorLight_RenderOam:
   SEP #$30
   LDA.b #$7E : PHA : PLB
 
-  ; Allocate 36 OAM sprites ($90 bytes) from Region A ($0DBA80, limit $0171 = 80+ slots,
-  ; zero overflow into Region D/sprites — Region C $0DBA88 caps at $0031 = 12 sprites!):
-  ;   Slots 0..3:  16x16 Carved Sun-Emblem Receptor (tile $34 mirrored 4 ways)
-  ;   Slots 4..8:  (Case 3 Open-Sky only) OAM Radiant Sun-Crystal Emitter on Sun-Altar Dais
-  ;   Slot  +1:    8-ray Shield Catch-Flare starburst (tile $35)
-  ;   Slots ..34:  Up to 25 zero-gap continuous 8x8 beam strips ($24 H / $25 V, 200 px)
-  ;   Slot  35:    8-ray Impact Starburst (tile $35)
   LDA.b #$90
   JSL !MirrorLight_OamAllocA
   LDX.b #$00                    ; X = OAM slot index (0..35)
   LDY.b #$00                    ; Y = OAM byte offset (0..140)
 
-  ; Compute room pixel base = ($E2 & $FE00, $E8 & $FE00) -> convert room-local (rx,ry)
-  ; directly to screen (sx, sy): sx = rx - ($E2 & $01FF), sy = ry - ($E8 & $01FF)!
   REP #$20
   LDA.b $E2 : AND.w #$01FF : STA.b $08 ; cam_local_x
   LDA.b $E8 : AND.w #$01FF : STA.b $0A ; cam_local_y
   SEP #$20
 
-  ; --- A. Draw 16x16 Carved Sun-Emblem Receptor (4 mirrored 8x8 quadrants of tile $34) ---
+  ; --- A. Draw 16x16 Carved Sun-Emblem Receptor (4 mirrored 8x8 quadrants of tile $FC) ---
   LDA.l MirrorLight_RoomIdx : CMP.b #$FF : BNE + : BRL .chk_beam : +
-  ASL #4 : PHX : TAX
-  REP #$20
-  LDA.l MirrorLight_RoomTable+6, X : STA.b $00 ; receptor_x
-  LDA.l MirrorLight_RoomTable+8, X : STA.b $02 ; receptor_y
+  PHX                           ; save 8-bit OAM slot X
+  REP #$30
+  AND.w #$00FF : ASL #5 : TAX   ; X16 = room table offset
+  LDA.l MirrorLight_RoomTable+10, X : STA.b $00 ; receptor_x
+  LDA.l MirrorLight_RoomTable+12, X : STA.b $02 ; receptor_y
   SEP #$20
-  LDA.l MirrorLight_RoomTable+3, X : STA.b $0C ; solved_bit
-  PLX
+  LDA.l MirrorLight_RoomTable+3, X : STA.b $0C  ; solved_bit
+  SEP #$10
+  PLX                           ; restore 8-bit OAM slot X
 
-  ; Choose Receptor palette: solved -> radiant marble & blazing gold ($32);
-  ; charging -> pulsing ($32/$34); idle -> antique bronze & cool sapphire ($34)!
   LDA.l MirrorLight_SolvedMask : BIT.b $0C : BNE .rec_gold
   LDA.l MirrorLight_Charge : BEQ .rec_idle
     LDA.b $1A : AND.b #$02 : BNE .rec_gold
@@ -1000,65 +1311,62 @@ MirrorLight_RenderOam:
   LDA.b $0D : SEC : SBC.b #$08 : STA.b $04
   LDA.b $0E : SEC : SBC.b #$08 : STA.b $05
   LDA.b $0F : STA.b $06
-  LDA.b #$34 : JSR MirrorLight_EmitOam8
+  LDA.b #$FC : JSR MirrorLight_EmitOam8
 
   ; Quadrant NE: (rec_sx, rec_sy - 8), H-flip ($40)
   LDA.b $0D : STA.b $04
   LDA.b $0E : SEC : SBC.b #$08 : STA.b $05
   LDA.b $0F : ORA.b #$40 : STA.b $06
-  LDA.b #$34 : JSR MirrorLight_EmitOam8
+  LDA.b #$FC : JSR MirrorLight_EmitOam8
 
   ; Quadrant SW: (rec_sx - 8, rec_sy), V-flip ($80)
   LDA.b $0D : SEC : SBC.b #$08 : STA.b $04
   LDA.b $0E : STA.b $05
   LDA.b $0F : ORA.b #$80 : STA.b $06
-  LDA.b #$34 : JSR MirrorLight_EmitOam8
+  LDA.b #$FC : JSR MirrorLight_EmitOam8
 
   ; Quadrant SE: (rec_sx, rec_sy), HV-flip ($C0)
   LDA.b $0D : STA.b $04
   LDA.b $0E : STA.b $05
   LDA.b $0F : ORA.b #$C0 : STA.b $06
-  LDA.b #$34 : JSR MirrorLight_EmitOam8
+  LDA.b #$FC : JSR MirrorLight_EmitOam8
 
-  ; --- A2. Case-3 Open-Sky OAM Radiant Sun-Crystal Emitter (zero BG1 cloud conflict!) ---
-  ; Placed at center of the Sun-Altar Dais: cx = (pool_xmin+pool_xmax)>>1, cy = ymin_div2+ymax_div2.
-  ; Idle: blazing central golden starburst + 4 breathing diagonal corona rays.
-  ; Active (Link standing on dais): 4 corner altar sparkles framing Link while shield flares!
+  ; --- A2. Case-3 Open-Sky OAM Radiant Sun-Crystal Emitter (when SourceLit != 0) ---
 .chk_emitter
+  LDA.l MirrorLight_SourceLit : BNE + : BRL .chk_beam : +
   LDA.l MirrorLight_Mode : CMP.b #$03 : BEQ + : BRL .chk_beam : +
   LDA.l MirrorLight_RoomIdx : CMP.b #$FF : BNE + : BRL .chk_beam : +
-  ASL #4 : PHX : TAX
-  REP #$20
-  LDA.l MirrorLight_RoomTable+10, X : CLC : ADC.l MirrorLight_RoomTable+12, X : LSR A : STA.b $00
-  LDA.l MirrorLight_RoomTable+14, X : AND.w #$00FF : STA.b $02
-  LDA.l MirrorLight_RoomTable+15, X : AND.w #$00FF : CLC : ADC.b $02 : STA.b $02
-  SEP #$20
-  PLX
+  PHX                           ; save 8-bit OAM slot X
+  REP #$30
+  AND.w #$00FF : ASL #5 : TAX   ; X16 = room table offset
+  LDA.l MirrorLight_RoomTable+14, X : CLC : ADC.l MirrorLight_RoomTable+16, X : LSR A : STA.b $00
+  LDA.l MirrorLight_RoomTable+18, X : AND.w #$00FF : STA.b $02
+  LDA.l MirrorLight_RoomTable+19, X : AND.w #$00FF : CLC : ADC.b $02 : STA.b $02
+  SEP #$30
+  PLX                           ; restore 8-bit OAM slot X
 
   JSR MirrorLight_RoomToScreen : BCS + : BRL .chk_beam : +
   LDA.b $04 : STA.b $0D         ; emit_sx
   LDA.b $05 : STA.b $0E         ; emit_sy
 
-  ; Pulsing corona radius: 7..9 px when idle, 11 px framing altar when Link is catching light
   LDA.l MirrorLight_Active : BNE .emit_active
-    ; Center blazing solar core ($35, shimmering HV-flip)
+    ; Center blazing solar core ($FD, shimmering HV-flip)
     LDA.b $0D : SEC : SBC.b #$04 : STA.b $04
     LDA.b $0E : SEC : SBC.b #$04 : STA.b $05
     LDA.b #$32 : STA.b $06
     LDA.b $1A : AND.b #$04 : BEQ +
       LDA.b #$F2 : STA.b $06
 +
-    LDA.b #$35 : JSR MirrorLight_EmitOam8
+    LDA.b #$FD : JSR MirrorLight_EmitOam8
     LDA.b $1A : LSR #3 : AND.b #$03 : CLC : ADC.b #$06 : STA.b $0F ; radius 6..9 px
-    LDA.b #$35 : STA.b $0C      ; golden starburst corona rays
+    LDA.b #$FD : STA.b $0C      ; golden starburst corona rays
     BRA .emit_corona
 
 .emit_active
     LDA.b #$0B : STA.b $0F      ; 11 px corner frame around Link on dais
-    LDA.b #$8D : STA.b $0C      ; clean golden altar sparkles
+    LDA.b #$DF : STA.b $0C      ; clean golden altar sparkles ($DF static VRAM $4DF0!)
 
 .emit_corona
-  ; 4 symmetrical diagonal corona flares around (emit_sx, emit_sy)
   LDA.b #$32 : STA.b $06
   ; NW flare
   LDA.b $0D : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $04
@@ -1084,7 +1392,7 @@ MirrorLight_RenderOam:
 .chk_beam
   LDA.l MirrorLight_Active : BNE + : BRL .pad_rest : +
 
-  ; Shield Catch-Flare starburst ($35) at (OriginX, OriginY)
+  ; Shield Catch-Flare starburst ($FD) at (OriginX, OriginY)
   REP #$20
   LDA.l MirrorLight_OriginXLo : STA.b $00
   LDA.l MirrorLight_OriginYLo : STA.b $02
@@ -1093,34 +1401,31 @@ MirrorLight_RenderOam:
     LDA.b $04 : SEC : SBC.b #$04 : STA.b $04
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
     LDA.b #$32
-    BIT.b $1A : BVC +           ; subtle scintillation via HV-flip
+    BIT.b $1A : BVC +
       EOR.b #$C0
 +
     STA.b $06
-    LDA.b #$35 : JSR MirrorLight_EmitOam8
+    LDA.b #$FD : JSR MirrorLight_EmitOam8
 
 .beam_segs
-  ; Tile continuous 8x8 glowing beam strips ($24 H / $25 V) every 8 px (ZERO GAPS!)
-  ; starting at dist=4 up to MirrorLight_LenPx (max 22 segments = 176 px).
-  LDA.l MirrorLight_Dir : AND.b #$06 : STA.b $0C ; dir offset 0=U, 2=D, 4=L, 6=R
-  LDA.b #$04 : STA.b $0D                         ; $0D = current dist along beam (starts at 4)
-  LDA.l MirrorLight_LenPx : STA.b $0E            ; $0E = max dist
+  ; Tile continuous 8x8 glowing beam strips ($FA H / $FB V) every 8 px (ZERO GAPS!)
+  LDA.l MirrorLight_Dir : AND.b #$06 : STA.b $0C
+  LDA.b #$04 : STA.b $0D
+  LDA.l MirrorLight_LenPx : STA.b $0E
 
 .seg_loop
-  CPX.b #35 : BCC + : BRL .impact_flare : + ; reserve slot 35 for impact burst
+  CPX.b #35 : BCC + : BRL .impact_flare : +
   LDA.b $0D : CMP.b $0E : BCC + : BRL .impact_flare : +
 
-  ; Compute world point = Origin + dist * unit(dir)
   REP #$20
   LDA.l MirrorLight_OriginXLo : STA.b $00
   LDA.l MirrorLight_OriginYLo : STA.b $02
-  LDA.b $0D : AND.w #$00FF : STA.b $04           ; temp dist16
+  LDA.b $0D : AND.w #$00FF : STA.b $04
   SEP #$20
   LDA.b $0C
   BEQ .dir_up
   CMP.b #$02 : BEQ .dir_down
   CMP.b #$04 : BEQ .dir_left
-  ; Right (+X)
   REP #$20 : LDA.b $00 : CLC : ADC.b $04 : STA.b $00 : SEP #$20 : BRA .seg_emit
 .dir_left
   REP #$20 : LDA.b $00 : SEC : SBC.b $04 : STA.b $00 : SEP #$20 : BRA .seg_emit
@@ -1133,28 +1438,26 @@ MirrorLight_RenderOam:
   JSR MirrorLight_RoomToScreen : BCC .seg_next
     LDA.b $04 : SEC : SBC.b #$04 : STA.b $04
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
-    ; Horizontal ($0C >= 4) uses $24 (V-flip ripple); Vertical ($0C < 4) uses $25 (H-flip ripple)
     LDA.b $0C : CMP.b #$04 : BCC .seg_vert
       LDA.b #$32 : STA.b $06
       LDA.b $1A : LSR A : STA.b $0F
       TXA : EOR.b $0F : AND.b #$01 : BEQ +
-        LDA.b #$B2 : STA.b $06  ; Pal 1 + V-flip shimmer ripple
+        LDA.b #$B2 : STA.b $06
 +
-      LDA.b #$24 : JSR MirrorLight_EmitOam8
+      LDA.b #$FA : JSR MirrorLight_EmitOam8
       BRA .seg_next
 .seg_vert
       LDA.b #$32 : STA.b $06
       LDA.b $1A : LSR A : STA.b $0F
       TXA : EOR.b $0F : AND.b #$01 : BEQ +
-        LDA.b #$72 : STA.b $06  ; Pal 1 + H-flip shimmer ripple
+        LDA.b #$72 : STA.b $06
 +
-      LDA.b #$25 : JSR MirrorLight_EmitOam8
+      LDA.b #$FB : JSR MirrorLight_EmitOam8
 .seg_next
-  LDA.b $0D : CLC : ADC.b #$08 : STA.b $0D ; step +8 px (continuous zero-gap beam!)
+  LDA.b $0D : CLC : ADC.b #$08 : STA.b $0D
   BCS + : BRL .seg_loop : +
 
 .impact_flare
-  ; Final slot: radiant 8-ray impact starburst ($35) at (EndX, EndY)
   CPX.b #36 : BCS .pad_rest
   REP #$20
   LDA.l MirrorLight_EndXLo : STA.b $00
@@ -1165,15 +1468,14 @@ MirrorLight_RenderOam:
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
     LDA.b #$32 : STA.b $06
     LDA.b $1A : AND.b #$02 : BEQ +
-      LDA.b #$F2 : STA.b $06    ; shimmering HV-flip starburst
+      LDA.b #$F2 : STA.b $06
 +
-    LDA.b #$35 : JSR MirrorLight_EmitOam8
+    LDA.b #$FD : JSR MirrorLight_EmitOam8
 
 .pad_rest
-  ; Hide all unused allocated OAM slots cleanly offscreen ($F0)
   CPX.b #36 : BCS .done_oam
   LDA.b #$F0 : STA.b $05
-  LDA.b #$35 : JSR MirrorLight_EmitOam8
+  LDA.b #$FD : JSR MirrorLight_EmitOam8
   BRA .pad_rest
 
 .done_oam
@@ -1222,13 +1524,6 @@ MirrorLight_EmitOam8:
 ; =============================================================================
 ; 9. PRE-BAKED 4BPP SKYLIGHT SHAFT & FLOOR SUN-POOL TILES (10 TILES = 320 B)
 ; =============================================================================
-; Uses ONLY color indices 0 (transparent), 4 (soft golden haze), 5 (shaft body),
-; and 6 (solar core) in BG Pal 7 LOW (CGRAM $74..$76).
-; In SNES 4bpp planar format:
-;   color 4 = 0100b -> bp0=0, bp1=0, bp2=1, bp3=0
-;   color 5 = 0101b -> bp0=1, bp1=0, bp2=1, bp3=0
-;   color 6 = 0110b -> bp0=0, bp1=1, bp2=1, bp3=0
-; Note: bp3 is always $00; bp2 is the union mask of all lit pixels (colors 4|5|6)!
 MirrorLight_Gfx4bpp:
   ; Tile 0 -> $132 (!ML_DL): Smooth 45-deg left diagonal feather edge (C4->C5)
   db $07, $00, $03, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -1273,27 +1568,53 @@ MirrorLight_Gfx4bpp:
 MirrorLight_Gfx4bppEnd:
 assert MirrorLight_Gfx4bppEnd-MirrorLight_Gfx4bpp == 320, "MirrorLight_Gfx4bpp must be 10 tiles"
 
-; 4 custom 4bpp OBJ tiles (128 B) uploaded in Stage 1 to verified-empty OBJ Page 0
-; VRAM $4240 ($24/$25) and $4340 ($34/$35) using universal OBJ Pal 1 ($32) & Pal 2 ($34).
+; 4 custom 4bpp OBJ tiles (128 B) uploaded in Stage 1 to static Page-0 OBJ VRAM
+; $4FA0..$4FDF ($FA/$FB/$FC/$FD) using universal OBJ Pal 1 ($32) & Pal 2 ($34).
 MirrorLight_ObjGfx4bpp:
-  ; OBJ $24 ($4240): Continuous horizontal glowing golden light beam (8x6px, zero gap)
+  ; OBJ $FA ($4FA0): Continuous horizontal glowing golden light beam (8x6px, zero gap)
   db $00, $00, $99, $FF, $20, $DF, $FF, $00, $FF, $00, $04, $FB, $99, $FF, $00, $00
   db $00, $00, $FF, $00, $DF, $00, $00, $00, $00, $00, $FB, $00, $FF, $00, $00, $00
 
-  ; OBJ $25 ($4250): Continuous vertical glowing golden light beam (6x8px, zero gap)
+  ; OBJ $FB ($4FB0): Continuous vertical glowing golden light beam (6x8px, zero gap)
   db $5A, $66, $18, $66, $38, $46, $5A, $66, $5A, $66, $1C, $62, $18, $66, $5A, $66
   db $66, $00, $66, $00, $46, $00, $66, $00, $66, $00, $62, $00, $66, $00, $66, $00
 
-  ; OBJ $34 ($4340): Carved 16x16 Sun-Emblem Receptor NW quadrant (mirrored 4 ways)
+  ; OBJ $FC ($4FC0): Carved 16x16 Sun-Emblem Receptor NW quadrant (mirrored 4 ways)
   db $3F, $00, $41, $3F, $BE, $73, $BC, $6F, $B8, $6F, $B1, $6E, $B3, $5C, $C7, $78
   db $3F, $00, $7F, $3E, $FF, $70, $FF, $60, $FF, $60, $FE, $60, $FC, $40, $F8, $00
 
-  ; OBJ $35 ($4350): Radiant 8-ray Shield Catch-Flare & Impact Starburst
+  ; OBJ $FD ($4FD0): Radiant 8-ray Shield Catch-Flare & Impact Starburst
   db $00, $18, $4A, $52, $18, $24, $3C, $C3, $3C, $C3, $18, $24, $52, $4A, $00, $18
   db $18, $00, $52, $00, $24, $00, $C3, $00, $C3, $00, $24, $00, $4A, $00, $18, $00
 
 MirrorLight_ObjGfx4bppEnd:
 assert MirrorLight_ObjGfx4bppEnd-MirrorLight_ObjGfx4bpp == 128, "MirrorLight_ObjGfx4bpp must be 4 tiles"
+
+; OBJ $DF ($4DF0): Clean 4-point golden altar sparkle (32 B, replaces CHR $8D)
+MirrorLight_SparkleGfx4bpp:
+  db $18, $00, $00, $18, $3C, $18, $BD, $7E, $BD, $7E, $3C, $18, $00, $18, $18, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+assert pc()-MirrorLight_SparkleGfx4bpp == 32, "MirrorLight_SparkleGfx4bpp must be 32 B"
+
+; Exact vanilla 4bpp restore bytes extracted from oos168.sfc GFX_7A ($119A00)
+; for Stage 8 room exit: tiles $FA..$FD (128 B -> $4FA0) + $DF (32 B -> $4DF0).
+MirrorLight_VanillaObjRestore:
+  ; $FA (GFX_7A+$3A)
+  db $05, $06, $0D, $06, $1E, $07, $37, $0B, $38, $00, $00, $00, $00, $00, $00, $00
+  db $06, $00, $0E, $00, $17, $00, $2F, $00, $38, $00, $00, $00, $00, $00, $00, $00
+  ; $FB (GFX_7A+$3B)
+  db $A0, $60, $B0, $60, $78, $E0, $EC, $D0, $1C, $00, $00, $00, $00, $00, $00, $00
+  db $60, $00, $70, $00, $E8, $00, $F4, $00, $1C, $00, $00, $00, $00, $00, $00, $00
+  ; $FC (GFX_7A+$3C)
+  db $3D, $06, $05, $06, $06, $07, $0F, $03, $0E, $00, $0A, $04, $06, $00, $00, $00
+  db $3E, $00, $06, $00, $07, $00, $0B, $00, $0A, $00, $0E, $00, $06, $00, $00, $00
+  ; $FD (GFX_7A+$3D)
+  db $BC, $60, $A0, $60, $60, $E0, $F0, $C0, $70, $00, $50, $20, $60, $00, $00, $00
+  db $7C, $00, $60, $00, $E0, $00, $D0, $00, $50, $00, $70, $00, $60, $00, $00, $00
+  ; $DF (GFX_7A+$1F)
+  db $00, $00, $00, $00, $04, $00, $40, $00, $00, $00, $00, $00, $08, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+assert pc()-MirrorLight_VanillaObjRestore == 160, "MirrorLight_VanillaObjRestore must be 160 B"
 
 ; 2048-byte (1024-word) blank $01E9 tilemap quadrant for incrementing DMAP0=$01 BG1 clears.
 MirrorLight_BlankQuad:
@@ -1302,6 +1623,6 @@ MirrorLight_BlankQuadEnd:
 assert MirrorLight_BlankQuadEnd-MirrorLight_BlankQuad == $0800, "MirrorLight_BlankQuad must be 2048 B"
 
 MirrorLight_Bank70End:
-assert pc() <= $70F000, "MirrorLight Bank $70 exceeded $70F000 cap"
+assert pc() <= $70E000, "MirrorLight Bank $70 exceeded $70DFFF cap"
 print "MirrorLight Bank $70 end:         ", pc
 pullpc
