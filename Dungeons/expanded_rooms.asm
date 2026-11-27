@@ -430,8 +430,11 @@ OOSR_StairOverrides:
   dw $00FD : db $03 : dw $013C ; Intro Docks (0x0FD stair2 -> 0x13C; preserves stair0/1 $ED)
   dw $0022 : db $02 : dw $0135 ; HoS Root Nexus (0x022 stair1 -> 0x135; preserves stair0 $12)
   dw $0065 : db $01 : dw $012E ; Wind Tribe Temple (0x065 stair0 -> 0x12E; preserves hole $66)
-  ; 12 reserved expansion slots + terminator (62 bytes)
-  fillbyte $FF : fill 62
+  dw $012E : db $02 : dw $013B ; Wind Tribe 2F -> 3F (0x12E stair1 -> 0x13B; preserves stair0 $F7)
+  dw $013B : db $01 : dw $012E ; Wind Tribe 3F -> 2F (0x13B stair0 -> 0x12E)
+  dw $013B : db $00 : dw $012E ; Wind Tribe 3F hole -> 2F (0x13B hole -> 0x12E safety)
+  ; 9 reserved expansion slots + terminator (47 bytes)
+  fillbyte $FF : fill 47
 
 OOSR_Stairs_Bank6C_End:
 print "OOSR Stairs Bank6C Free Space ($6CA000): ", dec($6CA000-OOSR_Stairs_Bank6C_End), " bytes"

@@ -94,6 +94,12 @@ assert pc() == $079527
 ;    Items/goldstar.asm (JSL RocsCape_ItemReceiptUpgrade -> ItemReceipt_KeepGoldstar)
 ;    to keep one canonical org site per address for check_org_overlap.py.
 
+; 7b. AncillaAdd_ItemReceipt 4BPP GFX load ($09:87A0, 4 bytes) — red Roc's Cape receipt
+assert read4($0987A0) == $00D4ED22, "AncillaAdd_ItemReceipt WriteTo4BPPBuffer_item_gfx moved"
+org $0987A0 ; @hook module=Items name=RocsCape_ItemReceiptGfx kind=jsl target=RocsCape_ItemReceiptGfx expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL RocsCape_ItemReceiptGfx
+assert pc() == $0987A4
+
 ; 8. Custom UW tile type vectors $E0..$E3 ($07:D998..$07:D99F) & sprite class ($1D:F6CF+$E0..$E3)
 assert read4($07D998) == $DC54DC54 && read4($07D99C) == $DC54DC54, "UW tile vectors $E0..$E3 already occupied"
 org $07D7D8+($E0*2) ; @hook module=Dungeons name=SkyElev_TileVectors kind=data protected_size=8
@@ -137,6 +143,7 @@ SkyElev_Bank65Start:
 ; open-sky subscreen clouds in empty chasm cells (kept 1:1 scroll-synced).
 ; ------------------------------------------------------------------------------
 SkyRoom_DualTierList:
+  dw $013B                       ; Wind Tribe 3F (Cloud-Tier Gallery: BG1 lower deck + BG2 upper tier)
   dw $FFFF
 
 ; ------------------------------------------------------------------------------
@@ -147,7 +154,8 @@ SkyRoom_DualTierList:
 ; ------------------------------------------------------------------------------
 Elev_AscentTable:
   dw $00F7 : db 14, 10 : dw $012E : db 10, 34  ; Wind Tribe 1F -> 2F ($012E, $EE=0)
-  dw $012E : db 28,  8 : dw $013B : db 28, 52  ; Wind Tribe 2F -> 3F ($013B, $EE=0)
+  dw $012E : db 28,  8 : dw $013B : db 28, 12  ; Wind Tribe 2F -> 3F ($013B North Balcony, $EE=0)
+  dw $013B : db 49, 15 : dw $012E : db 14, 38  ; Wind Tribe 3F -> 2F SW dais (until 4F room claimed)
   dw $FFFF
 
 ; ------------------------------------------------------------------------------
@@ -196,7 +204,7 @@ SkyElev_FillRoomBG1:
   ; 1. Check SkyRoom_DualTierList
   LDX.w #$0000
 .chk_dual
-  LDA.l SkyRoom_DualTierList,X : CMP.w #$FFFF : BEQ .not_dual
+  LDA.l SkyRoom_DualTierList,X : CMP.w #$FFFF : BNE + : BRL .not_dual : +
   CMP.b $A0 : BEQ .do_dual
   INX #2
   BRA .chk_dual
@@ -230,6 +238,19 @@ SkyElev_FillRoomBG1:
 .dual_keep
   DEY : DEY : BPL .dual_cell
   JSR SkyElev_StampClouds
+  ; Mirror custom collision $E0 (UpdraftGust) from Map A ($7F2000) into Map B
+  ; ($7F3000) wherever Map B is walkable floor (not $20 pit, not solid wall),
+  ; because CustomRoomCollision ($2C:FE00) writes exclusively to Map A ($7F2000).
+  SEP #$20
+  LDX.w #$0FFF
+.mirror_e0
+  LDA.l $7F2000,X : CMP.b #$E0 : BNE .mirror_next
+  LDA.l $7F3000,X : CMP.b #$20 : BEQ .mirror_next
+  JSR SkyElev_IsSolidTile_Near : BCS .mirror_next
+    LDA.b #$E0 : STA.l $7F3000,X
+.mirror_next
+  DEX : BPL .mirror_e0
+  REP #$20
   PLB
   RTL
 
@@ -364,7 +385,7 @@ SkyElev_ProbeCenter_Near:
 {
   REP #$30
   LDA.b $22 : CLC : ADC.w #$0008 : AND.w #$01FF : LSR #3 : PHA
-  LDA.b $20 : CLC : ADC.w #$000C : AND.w #$01F8 : ASL #3
+  LDA.b $20 : CLC : ADC.w #$0010 : AND.w #$01F8 : ASL #3
   CLC : ADC 1,S : TAX
   PLA
   SEP #$20
@@ -416,7 +437,8 @@ SkyElev_TriggerUpdraft_Near:
   LDA.l Elev_LayerGrace : BNE .ret
   LDA.b $11 : ORA.b $6C : BNE .ret
   LDA.l $7E02E4 : ORA.l $7E0FFC : BNE .ret
-    LDA.b #!SKY_ELEV_GRACE_FRAMES : STA.l Elev_LayerGrace
+    ; Keep Elev_LayerGrace at 0 here so $EE 1->0 promotion fires immediately as soon
+    ; as $24 crosses !SKY_ELEV_Z_PROMOTE ($1A) instead of waiting 16 frames!
     LDA.b #$02 : STA.b $5D : STA.b $4D
     LDA.b #$20 : STA.b $46
     LDA.b #$03 : STA.l $7E02C6
@@ -480,8 +502,8 @@ SkyElev_TryAscentShaft_Near:
   REP #$30
   LDX.w #$0000
 .scan
-  LDA.l Elev_AscentTable,X : CMP.w #$FFFF : BEQ .done_m16
-  CMP.b $A0 : BNE .next
+  LDA.l Elev_AscentTable,X : CMP.w #$FFFF : BNE + : BRL .done_m16 : +
+  CMP.b $A0 : BEQ + : BRL .next : +
     ; Match found for room $A0 — load destination & trigger Module07_07 ascent
     LDA.l Elev_AscentTable+4,X : STA.l Elev_ShaftDstRoom
     SEP #$20
@@ -499,9 +521,14 @@ SkyElev_TryAscentShaft_Near:
     JSL OOSR2_WriteRoomFlags
     PLA
 
-    ; Set destination room & arm Module07_07 inverse ascent
+    ; Set destination room, pre-position room-local XY so Module07_07 centers
+    ; camera & quadrant VRAM on (Elev_ShaftDstX, Elev_ShaftDstY), & arm ascent.
     LDA.b $A0 : STA.b $A2
     LDA.l Elev_ShaftDstRoom : STA.b $A0
+    LDA.b $22 : AND.w #$FE00 : STA.b $00
+    LDA.l Elev_ShaftDstX : AND.w #$003F : ASL #3 : ORA.b $00 : STA.b $22
+    LDA.b $20 : AND.w #$FE00 : STA.b $00
+    LDA.l Elev_ShaftDstY : AND.w #$003F : ASL #3 : ORA.b $00 : STA.b $20
     SEP #$30
     LDA.l Elev_Flags : ORA.b #!ElevFlag_AscentPending : STA.l Elev_Flags
     LDA.b #$21 : STA.l $7E012E   ; rising wind SFX
@@ -817,6 +844,47 @@ RocsCape_ItemReceiptUpgrade:
   STA.b [$00]
   RTL
 }
+
+; ------------------------------------------------------------------------------
+; RocsCape_ItemReceiptGfx (JSL from $09:87A0, replaces JSL WriteTo4BPPBuffer_item_gfx)
+; Entry: M=8, X=8, A = $72 (item GFX ID), $02D8 = item receipt ID.
+; When $02D8 == #$21 AND $7EF34D >= #$02 (upgraded to Roc's Cape Lv2), copies our
+; 128-byte 4BPP red Roc's Cape icon into $7EBD40..$7EBDBF (rendered with SP-1
+; crimson/gold palette via prop[$21] == $01); otherwise chains to $00:D4ED.
+; ------------------------------------------------------------------------------
+RocsCape_ItemReceiptGfx:
+{
+  PHP
+  SEP #$20
+  PHA
+  LDA.l $7E02D8 : CMP.b #$21 : BNE .vanilla
+  LDA.l $7EF34D : CMP.b #$02 : BCC .vanilla
+    PLA
+    REP #$30 : PHA : PHX : PHY
+    LDX.w #$007E
+  .copy
+    LDA.l RocsCape_Receipt4bpp,X : STA.l $7EBD40,X
+    DEX : DEX : BPL .copy
+    PLY : PLX : PLA : PLP
+    RTL
+.vanilla
+  PLA : PLP
+  JML $00D4ED
+}
+
+; 16x16 (4 x 8x8 TL/TR/BL/BR = 128 B) 4BPP Minish Cap Red Roc's Cape receipt sprite
+; Authored for ALTTP SP-1 (.sprite_00 @ $1BD218): 2=#C83010 crimson, B=#B02828 ruby,
+; 7=#F87030 scarlet highlight, 6=#F8C820 gold clasp, 1=#F8F8F8 glint, 8=#000000 outline.
+RocsCape_Receipt4bpp:
+  db $00, $00, $00, $00, $00, $0C, $10, $1F, $19, $18, $39, $3D, $33, $3F, $62, $7F
+  db $00, $00, $00, $0E, $0C, $13, $1F, $20, $18, $26, $38, $43, $30, $43, $60, $82
+  db $00, $00, $00, $00, $00, $30, $08, $F8, $08, $98, $84, $BC, $C4, $FC, $22, $FE
+  db $00, $00, $00, $70, $30, $C8, $F8, $04, $88, $64, $00, $C6, $00, $C6, $00, $23
+  db $46, $7F, $06, $7F, $0E, $7D, $1C, $7B, $0C, $3B, $01, $01, $00, $00, $00, $00
+  db $40, $86, $00, $86, $02, $8C, $04, $98, $04, $48, $00, $7B, $00, $03, $00, $00
+  db $32, $FE, $32, $FE, $72, $EE, $7A, $EE, $7C, $EC, $80, $80, $00, $00, $00, $00
+  db $00, $33, $00, $33, $10, $63, $10, $6B, $10, $6E, $00, $DE, $00, $C0, $00, $00
+assert pc()-RocsCape_Receipt4bpp == $0080, "RocsCape_Receipt4bpp must be 128 B (16x16 4BPP)"
 
 SkyElev_Bank65End:
 print "Bank65 SkyElevation End:         ", pc, " (", dec($660000-pc()), " B free in bank, used ", dec(SkyElev_Bank65End-SkyElev_Bank65Start), " B)"
