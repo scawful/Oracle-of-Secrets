@@ -587,7 +587,8 @@ def check_kits_and_wall_profiles(
             types_raw = k.get("tile_types") or {}
             in_place_raw = k.get("in_place") or []
 
-            if (sheets or cmap_raw) and row is None:
+            has_direct_sheets = any(s.get("sheet") is not None for s in sheets)
+            if row is None and (cmap_raw or has_direct_sheets or (sheets and sync_st is None)):
                 _add_violation(
                     violations,
                     "kit_layout",
@@ -660,12 +661,19 @@ def check_kits_and_wall_profiles(
                 else:
                     sync_owners[sync_st] = stem
 
-            if stream_bank is not None and stream_bank != 0x63:
+            if stream_bank is not None and stream_bank not in (0x63, 0x64):
                 _add_violation(
                     violations,
                     "kit_layout",
                     stem,
                     f"{kf.name}: unsupported stream_bank ${stream_bank:02X}",
+                )
+            if stream_bank == 0x64 and sync_st is None:
+                _add_violation(
+                    violations,
+                    "kit_layout",
+                    stem,
+                    f"{kf.name}: stream_bank $64 requires sync_style",
                 )
 
             cmap = {int(c, 16): int(n, 16) for c, n in cmap_raw.items()}

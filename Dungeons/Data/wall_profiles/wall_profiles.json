@@ -85,6 +85,12 @@
    "name": "glacia_cave_b2_red",
    "words": "glacia_cave_b2_red.words.json",
    "kit": "glacia_cave_b2_red"
+  },
+  {
+   "id": 16,
+   "name": "d3_kalyxo_throne_059",
+   "words": "castle_beam.words.json",
+   "kit": "d3_kalyxo_throne_059"
   }
  ],
  "groups": [
@@ -412,6 +418,14 @@
     "054",
     "064",
     "065"
+   ]
+  },
+  {
+   "name": "d3_kalyxo_throne_059",
+   "kind": "room_group",
+   "profile": "d3_kalyxo_throne_059",
+   "rooms": [
+    "059"
    ]
   }
  ]

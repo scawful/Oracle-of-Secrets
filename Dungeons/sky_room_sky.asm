@@ -337,7 +337,9 @@ SkyRoom_List:
 SkyRoom_List_end:
 
 SkyRoom_Enclosed:
-  dw $008C, $0090, $0091, $0092, $009B, $009C, $009D
+  ; Room $0059 (Kalyxo Castle Royal Throne Hall) uses header bg2=6 (TM=$16, TS=$01,
+  ; CGADSUB=$20) for its paired-arch subscreen underlay across all door/stair loads.
+  dw $008C, $0090, $0091, $0092, $009B, $009C, $009D, $0059
 SkyRoom_Enclosed_end:
 
 ; Vanilla pit-lip chars $1DA-$1DF -> sunlit Sky sandstone cliff chars (Pal 3 HIGH).

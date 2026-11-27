@@ -4,6 +4,7 @@
 ; asar evaluates left to right without precedence: keep the parentheses.
 
 ; d1_grotto_floor (N1) [routed]: Palette only: D1 grass floor (chars 0EE/0EF/0FE/0FF body, 0AC-0AF fringe, row 3) in the overworld main green $2669 with its dark shade $19C6. Walls, walkways and water keep palette $10.
+; d3_kalyxo_throne_059 (D3KT) [routed]: Room $059 Royal Throne Hall: sync_style $8A Bank-$64 remaps for Slot 3/5/6 (arch stones + lowered crest, zero $DF-$FE W3 sheets consumed, 0x1AC moved to free 0x182) + expanded_palette (royal blue carpet, warm gray-violet stone floor, arch/crest gold & lavender ramps; preserves Row 6 LO chests & south eye rug).
 ; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors — Ash & Ochre
 ; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors — Ash & Ochre
 ; d8_aether_sandstone (D8SP) [routed]: D8 Aether Spire Palace-of-Winds Sandstone kit (OOSG World-3 $EC Slot-1, sync_style $86). Relocates 56 mc_sandstone glyphs into free Slot-1 cells $040..$077 (preserving $078..$07F, 100% of Slot-3 $E9 sky cracks/cliffs/floors, Slot-4 $EB clouds, and Slot-6 $ED pipes). Consumes 0 PRIVATE_ROWS, 0 PRIVATE_PALETTES, and 0 B Bank $2B; AbyssGbc_SyncStyle guarantees full 8-slot reload and palette restore across D8 <-> $8C/$9C/$CA boundaries.
@@ -86,6 +87,12 @@ org $1BE328 ; @hook module=Dungeons kind=data protected_size=180
   dw read2($1BDD7C), read2($1BDD7E), read2($1BDD80), read2($1BDD82), read2($1BDD84), read2($1BDD86)
 assert pc() == $1BE3DC, "kit palette must be exactly 90 words"
 pullpc
+
+; ---- kit d3_kalyxo_throne_059 -> profile 16 d3_kalyxo_throne_059 ----
+assert read1(($220000|read2($228000+$0B2))+2) == $02 && read1($0ED460+(read1(($220000|read2($228000+$0B2))+1)*4)) == $00, "room $059 header no longer matches kit d3_kalyxo_throne_059"
+assert read1($00DD9F) == $06, "kit d3_kalyxo_throne_059 slot 3 source is not sheet $06"
+assert read1($00DDA1) == $1F, "kit d3_kalyxo_throne_059 slot 5 source is not sheet $1F"
+assert read1($00DDA2) == $18, "kit d3_kalyxo_throne_059 slot 6 source is not sheet $18"
 
 ; ---- kit d6_goron_faceted -> profile 9 d6_goron_faceted ----
 assert read1(($220000|read2($228000+$0D2))+2) == $04 && read1($0ED460+(read1(($220000|read2($228000+$0D2))+1)*4)) == $0E, "room $069 header no longer matches kit d6_goron_faceted"
@@ -308,7 +315,7 @@ WallSel_KitRemap_d6_goron_timber_slot3:  ; d6_goron_timber slot 3
   incbin "Dungeons/Data/kits/d6_goron_timber.slot3.lz2"
 WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
   incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
-; ---- kit-row & sync-style OOSG sheet remaps (preserves Bank $45/$63 budget) ----
+; ---- kit-row & sync-style OOSG sheet remaps (preserves Bank $45/$63/$64 budget) ----
 WallSel_RemapBg:
   LDA.l $7E001B : BNE .in_uw
   RTL
@@ -462,8 +469,46 @@ WallSel_RemapBg:
   LDA.l GfxSheet_WindowBank+$72 : STA.b $CA
   RTL
 .oosg_next_5
+  CMP.b #$8A : BNE .sync_next_0
+  CPX.w #$0006 : BNE .sync_next_0
+  LDA.b #WallSel_KitRemap_d3_kalyxo_throne_059_slot3&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot3>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot3>>16)&$FF : STA.b $CA
+  RTL
+.sync_next_0
+  CMP.b #$8A : BNE .sync_next_1
+  CPX.w #$001F : BNE .sync_next_1
+  LDA.b #WallSel_KitRemap_d3_kalyxo_throne_059_slot5&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot5>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot5>>16)&$FF : STA.b $CA
+  RTL
+.sync_next_1
+  CMP.b #$8A : BNE .sync_next_2
+  CPX.w #$0018 : BNE .sync_next_2
+  LDA.b #WallSel_KitRemap_d3_kalyxo_throne_059_slot6&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot6>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot6>>16)&$FF : STA.b $CA
+  RTL
+.sync_next_2
 .done
   RTL
+assert read2($1BEC4B) == $0000, "kit d3_kalyxo_throne_059 expanded palette source $00 offset moved"
+WallSel_ExpandedPal_d3_kalyxo_throne_059:
+  dw read2($1BD734), read2($1BD736), read2($1BD738), read2($1BD73A), read2($1BD73C), $5EAF
+  dw $4DE8, read2($1BD742), read2($1BD744), read2($1BD746), read2($1BD748), read2($1BD74A)
+  dw read2($1BD74C), $5EAF, $4DE8, read2($1BD752), read2($1BD754), read2($1BD756)
+  dw read2($1BD758), read2($1BD75A), read2($1BD75C), read2($1BD75E), read2($1BD760), read2($1BD762)
+  dw $4E32, $4E32, read2($1BD768), $3DAE, read2($1BD76C), read2($1BD76E)
+  dw read2($1BD770), read2($1BD772), read2($1BD774), read2($1BD776), read2($1BD778), read2($1BD77A)
+  dw read2($1BD77C), read2($1BD77E), $416D, $2994, $3A17, $5AFB
+  dw $6F9E, $77BE, $66B6, read2($1BD78E), read2($1BD790), read2($1BD792)
+  dw read2($1BD794), read2($1BD796), read2($1BD798), read2($1BD79A), read2($1BD79C), read2($1BD79E)
+  dw read2($1BD7A0), read2($1BD7A2), read2($1BD7A4), read2($1BD7A6), read2($1BD7A8), read2($1BD7AA)
+  dw read2($1BD7AC), read2($1BD7AE), read2($1BD7B0), read2($1BD7B2), read2($1BD7B4), read2($1BD7B6)
+  dw read2($1BD7B8), read2($1BD7BA), $20C7, $290A, $3D8D, $66B6
+  dw $2190, $2A98, $3F5E, $20C7, $290A, $41AD
+  dw $5632, $66B7, $7B5D, $7FBE, read2($1BD7D8), read2($1BD7DA)
+  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), $3527, read2($1BD7E4), read2($1BD7E6)
 assert read2($1BEC59) == $04EC, "kit d6_goron_faceted expanded palette source $0E offset moved"
 WallSel_ExpandedPal_d6_goron_faceted:
   dw $14A5, $1CE7, $252A, $2D6D, $31AF, $3A12
@@ -569,7 +614,7 @@ WallSel_ExpandedPal_zora_dark_v10:
 ; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.
 WallSel_LoadExpandedPal:
   TYA
-  CMP.b #$84 : BNE .ep_next_0
+  CMP.b #$8A : BNE .ep_next_0
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -578,7 +623,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_0
-  LDA.l WallSel_ExpandedPal_d6_goron_faceted,X
+  LDA.l WallSel_ExpandedPal_d3_kalyxo_throne_059,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_0
@@ -586,7 +631,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_0
   SEP #$30 : PLY : RTL
 .ep_next_0
-  CMP.b #$86 : BNE .ep_next_1
+  CMP.b #$84 : BNE .ep_next_1
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -595,7 +640,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_1
-  LDA.l WallSel_ExpandedPal_d8_aether_sandstone,X
+  LDA.l WallSel_ExpandedPal_d6_goron_faceted,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_1
@@ -603,7 +648,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_1
   SEP #$30 : PLY : RTL
 .ep_next_1
-  CMP.b #$88 : BNE .ep_next_2
+  CMP.b #$86 : BNE .ep_next_2
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -612,7 +657,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_2
-  LDA.l WallSel_ExpandedPal_d8_spire_marble,X
+  LDA.l WallSel_ExpandedPal_d8_aether_sandstone,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_2
@@ -620,7 +665,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_2
   SEP #$30 : PLY : RTL
 .ep_next_2
-  CMP.b #$89 : BNE .ep_next_3
+  CMP.b #$88 : BNE .ep_next_3
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -629,7 +674,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_3
-  LDA.l WallSel_ExpandedPal_glacia_cave_b2_red,X
+  LDA.l WallSel_ExpandedPal_d8_spire_marble,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_3
@@ -637,7 +682,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_3
   SEP #$30 : PLY : RTL
 .ep_next_3
-  CMP.b #$87 : BNE .ep_next_4
+  CMP.b #$89 : BNE .ep_next_4
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -646,7 +691,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_4
-  LDA.l WallSel_ExpandedPal_hos_timber_a,X
+  LDA.l WallSel_ExpandedPal_glacia_cave_b2_red,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_4
@@ -654,7 +699,7 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_4
   SEP #$30 : PLY : RTL
 .ep_next_4
-  CMP.b #$85 : BNE .ep_next_5
+  CMP.b #$87 : BNE .ep_next_5
   PHY : REP #$30
   LDX.w #$0000
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
@@ -663,7 +708,7 @@ WallSel_LoadExpandedPal:
   PHY
   LDA.w #$000E : STA.b $06
 .ep_col_5
-  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  LDA.l WallSel_ExpandedPal_hos_timber_a,X
   PHX : TYX : STA.l $7EC300,X : PLX
   INX #2 : INY #2
   DEC.b $06 : BPL .ep_col_5
@@ -671,6 +716,23 @@ WallSel_LoadExpandedPal:
   DEC.b $08 : BPL .ep_row_5
   SEP #$30 : PLY : RTL
 .ep_next_5
+  CMP.b #$85 : BNE .ep_next_6
+  PHY : REP #$30
+  LDX.w #$0000
+  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
+  LDA.w #$0005 : STA.b $08
+.ep_row_6
+  PHY
+  LDA.w #$000E : STA.b $06
+.ep_col_6
+  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
+  PHX : TYX : STA.l $7EC300,X : PLX
+  INX #2 : INY #2
+  DEC.b $06 : BPL .ep_col_6
+  PLA : CLC : ADC.w #$0020 : TAY
+  DEC.b $08 : BPL .ep_row_6
+  SEP #$30 : PLY : RTL
+.ep_next_6
   RTL
 ; ---- WSR2 read-only remap & expanded-palette metadata tables ----
 WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
@@ -697,6 +759,7 @@ WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/en
   db $88, $15, $F0, $03
   db $88, $22, $F1, $03
 WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
+  db $8A : dl WallSel_ExpandedPal_d3_kalyxo_throne_059
   db $84 : dl WallSel_ExpandedPal_d6_goron_faceted
   db $86 : dl WallSel_ExpandedPal_d8_aether_sandstone
   db $88 : dl WallSel_ExpandedPal_d8_spire_marble
@@ -704,6 +767,14 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $87 : dl WallSel_ExpandedPal_hos_timber_a
   db $85 : dl WallSel_ExpandedPal_zora_dark_v10
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
+org $64C000
+WallSel_KitRemap_d3_kalyxo_throne_059_slot3:  ; d3_kalyxo_throne_059 slot 3
+  incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot3.lz2"
+WallSel_KitRemap_d3_kalyxo_throne_059_slot5:  ; d3_kalyxo_throne_059 slot 5
+  incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot5.lz2"
+WallSel_KitRemap_d3_kalyxo_throne_059_slot6:  ; d3_kalyxo_throne_059 slot 6
+  incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot6.lz2"
+assert pc() <= $64F000, "bank $64 kit streams exceeded $64C000-$64EFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>16

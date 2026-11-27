@@ -7,6 +7,7 @@
 ;   b2: $F7                       (Type-1 slot $01:83EE -> ExpandedObj_Bridge)
 ;   b3: expanded_id[7:0]          (0x001..0xFFF; 0x000 = invalid no-op)
 ;   b4: [ flags[3:0] | id[11:8] ] flags: 1=H_FLIP, 2=V_FLIP, 4=BOTH_BGS, 8=NO_COL
+;   entry_flags bits: 0=allow_hv_flip, 1=both_bgs, 2=ora_0300, 3=ext8_param, 4=bg2_underlay ($10)
 ;
 ; Exclusive resources:
 ;   - Bank $01 ($0183EE 2B, $01B19E..$01B1A2 5B dead UNREACHABLE_01B19E)
@@ -60,9 +61,31 @@ OOSO_Entries:
   dl $000000                    ; aux_ptr unused
   dw $FFFF                      ; legacy_alias = none
 
-  ; Entries $002..$00F: Reserved null slots (14 x 16B) ahead of Minish Slice 2 ($010..$017)
-  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $002
-  db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $003
+  ; Entry $002: kalyxo.paired_arch (12x8 N/S faces, OrientedVariants + BG2_UNDERLAY, no collision)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $11                        ; entry_flags = bit 0 (allow_hv_flip) | bit 4 (bg2_underlay)
+  db $0C, $08                   ; width_tiles = 12, height_tiles = 8
+  db $00                        ; collision_kind = 0 (custom collision / walls own collision)
+  db $00                        ; collision_arg = 0
+  db $02                        ; variant_count = 2 (0=upper_arch, 1=lower_arch)
+  db $00                        ; reserved
+  dl Kalyxo_PairedArch_VariantTable
+  dl $000000
+  dw $FFFF
+
+  ; Entry $003: kalyxo.royal_crest (12x4 lowered winged crest, BytecodeTilemap + BG2_UNDERLAY)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $11                        ; entry_flags = bit 0 (allow_hv_flip) | bit 4 (bg2_underlay)
+  db $0C, $04                   ; width_tiles = 12, height_tiles = 4
+  db $00                        ; collision_kind = 0
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Kalyxo_RoyalCrest_Bin
+  dl $000000
+  dw $FFFF
+
+  ; Entries $004..$00F: Reserved null slots (12 x 16B) ahead of Minish Slice 2 ($010..$017)
   db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $004
   db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $005
   db $00, $00, $00, $00, $00, $00, $00, $00 : dl $000000 : dl $000000 : dw $FFFF ; $006
@@ -184,6 +207,17 @@ CartStop_VariantTable:
 
 CartStop_Bin:
   incbin Data/cart_stop.bin
+
+Kalyxo_PairedArch_VariantTable:
+  dl Kalyxo_UpperArch_Bin : db $00 ; param 0: upper_arch (south-facing)
+  dl Kalyxo_LowerArch_Bin : db $00 ; param 1: lower_arch (north-facing)
+
+Kalyxo_UpperArch_Bin:
+  incbin Data/kalyxo/upper_arch.bin
+Kalyxo_LowerArch_Bin:
+  incbin Data/kalyxo/lower_arch.bin
+Kalyxo_RoyalCrest_Bin:
+  incbin Data/kalyxo/royal_crest.bin
 
 Minish_WallArchNS_VariantTable:
   dl Minish_WallArchNS_Bin : db $00 ; param 0: north_wall
@@ -431,7 +465,8 @@ ExpandedObj_Dispatch:
 +
   PLA : STA.b $06               ; $06 = ora_mask temporarily
 
-  ; Push both_bgs and ora_mask before width/height bounds scan (which uses $06/$08/$0A)
+  ; Push bg2_underlay, both_bgs, and ora_mask before width/height bounds scan
+  LDA.b $0A : AND.w #$0010 : PHA ; stack +2 = bg2_underlay (entry_flags bit 4)
   LDA.b $08 : PHA               ; stack +2 = both_bgs
   LDA.b $06 : PHA               ; stack +2 = ora_mask
 
@@ -449,6 +484,7 @@ ExpandedObj_Dispatch:
   ;   3,S = height_tiles
   ;   5,S = ora_mask
   ;   7,S = both_bgs
+  ;   9,S = bg2_underlay
   PHX                           ; 3,S = height_tiles
   LDA.b $0A : PHA               ; 1,S = width_tiles
 
@@ -458,7 +494,9 @@ ExpandedObj_Dispatch:
 
 .seg_loop
   LDA.b [$0C],Y
-  BEQ .pass_done
+  BNE +
+  BRL .pass_done
++
   INY : INY
   STA.b $0A                     ; rem_hdr
   LDA.b $06 : STA.b $08         ; cur_tile_off = cur_seg_off
@@ -496,6 +534,13 @@ ExpandedObj_Dispatch:
   TXA : ASL                     ; dest_x * 2
   ORA $01,S
   TAY                           ; Y = dest_offset
+  LDA $0F,S : BEQ .write_fg     ; 15,S = bg2_underlay (5+4+2 = 11 -> +4 = 15)
+  LDA.b $BF : CMP.w #$2000 : BNE .write_fg
+    TYX
+    LDA.b [$BF],Y               ; native BG1 tile word before overwrite
+    AND.w #$DFFF                ; strip BG1 priority bit so BG2 sits behind Link
+    STA.l $7E4000,X
+.write_fg
   LDA $05,S                     ; final tile word (1+2+2 = 5,S)
   STA.b [$BF],Y
   PLA                           ; pop row_off
@@ -518,7 +563,7 @@ ExpandedObj_Dispatch:
   BRL .draw_pass
 
 .draw_cleanup
-  PLA : PLA : PLA : PLA
+  PLA : PLA : PLA : PLA : PLA
 
 .done
   PLA : STA.b $BF

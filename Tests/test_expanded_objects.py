@@ -309,8 +309,8 @@ Test_ParametricHandler:
                 finally:
                     h.close()
 
-        # Invalid or reserved null expanded IDs (0x000, reserved 0x002, and >= OOSO_EntryCount) MUST still advance $BA += 2 and preserve state
-        for bad_id in (0x000, 0x002, 0x018, 0xFFF):
+        # Invalid or reserved null expanded IDs (0x000, reserved 0x004, and >= OOSO_EntryCount) MUST still advance $BA += 2 and preserve state
+        for bad_id in (0x000, 0x004, 0x018, 0xFFF):
             with self.subTest(bad_id=hex(bad_id)):
                 h = self._harness()
                 try:
@@ -561,7 +561,7 @@ Test_ParametricHandler:
         self.assertEqual(obj_doc["schema_version"], 1)
         self.assertEqual(obj_doc["rom_header_snes"], "0x739000")
         self.assertEqual(obj_doc["opcode"], "0xF7")
-        self.assertEqual(len(obj_doc["objects"]), 9)
+        self.assertEqual(len(obj_doc["objects"]), 11)
         cs = obj_doc["objects"][0]
         self.assertEqual(cs["id"], "0x001")
         self.assertEqual(cs["slug"], "minecart.cart_stop")
@@ -604,6 +604,65 @@ Test_ParametricHandler:
             self.assertEqual(eo["opcode"], "0xF7")
             self.assertEqual(eo["catalog_path"], "Data/dungeons/expanded_objects.json")
             self.assertEqual(eo["catalog_sha256"], hashlib.sha256(obj_path.read_bytes()).hexdigest())
+
+    def test_06_kalyxo_bg2_underlay_draws_and_clears_prio(self) -> None:
+        h = self._harness()
+        try:
+            ptr_f7 = int.from_bytes(self.base_rom_bytes[0x0083EE:0x0083F0], "little")
+            # Fill BG1 ($7E2000) with priority-1 sentinel 0x28EE, BG2 ($7E4000) with 0xFFFF
+            for cell in range(64 * 64):
+                h.put16(0x7E2000 + cell * 2, 0x28EE)
+                h.put16(0x7E4000 + cell * 2, 0xFFFF)
+
+            spc = tdtp.TRACKS.snes_to_pc(0x2A8000)
+            upper_bin = (ROOT / "Dungeons" / "Objects" / "Data" / "kalyxo" / "upper_arch.bin").read_bytes()
+            lower_bin = (ROOT / "Dungeons" / "Objects" / "Data" / "kalyxo" / "lower_arch.bin").read_bytes()
+            crest_bin = (ROOT / "Dungeons" / "Objects" / "Data" / "kalyxo" / "royal_crest.bin").read_bytes()
+
+            def decode_rows(blob: bytes) -> list[list[int]]:
+                rows, off = [], 0
+                while off < len(blob):
+                    hdr = struct.unpack_from("<H", blob, off)[0]
+                    off += 2
+                    if hdr == 0:
+                        break
+                    cnt = hdr & 0x1F
+                    rows.append(list(struct.unpack_from(f"<{cnt}H", blob, off)))
+                    off += cnt * 2
+                return rows
+
+            cases = (
+                (26, 26, 0x002, 0, decode_rows(upper_bin)),
+                (26, 35, 0x002, 1, decode_rows(lower_bin)),
+                (26, 3,  0x003, 0, decode_rows(crest_bin)),
+            )
+            for ox, oy, eid, param, grid in cases:
+                stream = encode_expanded_object(ox, oy, eid, param=param, flags=0x8)
+                h.rom[spc : spc + len(stream)] = stream
+                h.put16(0xB2, (param >> 2) & 3)
+                h.put16(0xB4, param & 3)
+                h.put16(0xB7, 0x8000)
+                h.put8(0xB9, 0x2A)
+                h.put16(0xBA, 0x0003)
+                h.put16(0xBF, 0x2000)
+                h.put8(0xC1, 0x7E)
+                h.cpu.x = 0x1234
+                h.cpu.y = (oy * 64 + ox) * 2
+                h.run_rts(0x01, ptr_f7)
+                self.assertEqual(h.get16(0xBA), 0x0005)
+                self.assertEqual(h.cpu.x, 0x1234)
+                for r, row in enumerate(grid):
+                    for c, exp_w in enumerate(row):
+                        off = ((oy + r) * 64 + (ox + c)) * 2
+                        if exp_w != 0:
+                            self.assertNotEqual(exp_w & 0x3FF, 0x1AC)
+                            self.assertEqual(h.get16(0x7E2000 + off), exp_w)
+                            self.assertEqual(h.get16(0x7E4000 + off), 0x08EE)  # 0x28EE & 0xDFFF
+                        else:
+                            self.assertEqual(h.get16(0x7E2000 + off), 0x28EE)
+                            self.assertEqual(h.get16(0x7E4000 + off), 0xFFFF)
+        finally:
+            h.close()
 
 
 class ShadowRomBuildTests(unittest.TestCase):

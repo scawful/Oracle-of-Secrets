@@ -126,6 +126,126 @@
       ]
     },
     {
+      "id": "0x002",
+      "slug": "kalyxo.paired_arch",
+      "display_name": "Kalyxo Castle Paired Passage Arch",
+      "category": "kalyxo",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 12,
+      "height_tiles": 8,
+      "default_param": 0,
+      "entry_flags": 17,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "upper_arch",
+            "label": "Upper Passage Arch (South-Facing)"
+          },
+          {
+            "value": 1,
+            "name": "lower_arch",
+            "label": "Lower Passage Arch (North-Facing)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/kalyxo/upper_arch.bin",
+        "variants": {
+          "upper_arch": {
+            "file": "Dungeons/Objects/Data/kalyxo/upper_arch.bin",
+            "h_flip": false,
+            "v_flip": false
+          },
+          "lower_arch": {
+            "file": "Dungeons/Objects/Data/kalyxo/lower_arch.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "none",
+        "footprint_tiles": [
+          12,
+          8
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "d3_kalyxo_throne_059"
+        ],
+        "palette_rows": [
+          2,
+          3,
+          4,
+          6,
+          7
+        ]
+      },
+      "tags": [
+        "kalyxo",
+        "d3",
+        "arch",
+        "bg2_underlay"
+      ]
+    },
+    {
+      "id": "0x003",
+      "slug": "kalyxo.royal_crest",
+      "display_name": "Kalyxo Royal Throne Winged Crest",
+      "category": "kalyxo",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 12,
+      "height_tiles": 4,
+      "default_param": 0,
+      "entry_flags": 17,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Royal Winged Crest"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/kalyxo/royal_crest.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/kalyxo/royal_crest.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "none",
+        "footprint_tiles": [
+          12,
+          4
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "d3_kalyxo_throne_059"
+        ],
+        "palette_rows": [
+          4,
+          6,
+          7
+        ]
+      },
+      "tags": [
+        "kalyxo",
+        "d3",
+        "crest",
+        "bg2_underlay"
+      ]
+    },
+    {
       "id": "0x010",
       "slug": "minish.pot_portal_overturned",
       "display_name": "Minish Overturned Pot Portal",

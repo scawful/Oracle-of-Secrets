@@ -233,16 +233,16 @@ Test_PatternGrid_PreserveFF:
         self.assertGreaterEqual(self.labels["ExpandedObj_Dispatch"], 0x739000)
         self.assertLessEqual(self.labels["ExpandedObj_Bank73_End"], 0x73D000)
 
-        # Reserved gap slots $002..$00F must be clean null sentinels
+        # Reserved gap slots $004..$00F must be clean null sentinels ($002-$003 are Kalyxo arch/crest)
         pc_entries = _snes_to_pc(0x739010)
-        for gap_id in range(0x002, 0x010):
+        for gap_id in range(0x004, 0x010):
             off = pc_entries + gap_id * 16
             self.assertEqual(self.base_rom_bytes[off], 0)
             self.assertEqual(self.base_rom_bytes[off + 4], 0)
 
         doc = json.loads((ROOT / "Data" / "dungeons" / "expanded_objects.json").read_text(encoding="utf-8"))
         by_id = {int(o["id"], 16): o for o in doc["objects"]}
-        self.assertEqual(sorted(by_id.keys()), [0x001, 0x010, 0x011, 0x012, 0x013, 0x014, 0x015, 0x016, 0x017])
+        self.assertEqual(sorted(by_id.keys()), [0x001, 0x002, 0x003, 0x010, 0x011, 0x012, 0x013, 0x014, 0x015, 0x016, 0x017])
 
         fp_path = ROOT / "Dungeons" / "Objects" / "Data" / "minish" / "resident_fingerprints.json"
         fp_doc = json.loads(fp_path.read_text(encoding="utf-8"))
