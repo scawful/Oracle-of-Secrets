@@ -229,7 +229,7 @@ HorseForm_ConstrainGroundInput:
   .edge_x
   dw $0000,$0000,$FFFA,$0015
   .edge_y
-  dw $FFF6,$0013,$0000,$0000
+  dw $FFF8,$0013,$0000,$0000
   .along
   dw $0003,$0008,$000C,$0012
 }

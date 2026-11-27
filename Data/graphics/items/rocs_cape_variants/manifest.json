@@ -1,0 +1,335 @@
+{
+  "schema_version": 1,
+  "target_dir": "Data/graphics/items/rocs_cape_variants",
+  "generator": "Scripts/Generate/build_rocs_cape_icon_variants.py",
+  "references": {
+    "current_rocs_cape_2bpp": "Data/graphics/items/rocs_cape.2bpp",
+    "current_rocs_cape_2bpp_sha256": "dd3c39192a22ce1f7efa2e06299567beb9a995f9b1d64218b489ff16998187cb",
+    "mc_reference_source": "Custom _ Edited - The Legend of Zelda Customs - Items - Items (The Minish Cap-Style).png (Z11 row 3 col 7)",
+    "oos_reference_source": "Custom _ Edited - The Legend of Zelda Customs - Items - Items (The Minish Cap-Style).png (Z7 row 5 col 2) & GBC OoS HUD & Gear L-2"
+  },
+  "hud_palettes_rgb": {
+    "pal_1": {
+      "bg3_attr_base": "$2440",
+      "colors": {
+        "0": "transparent",
+        "1": "#C60000",
+        "2": "#FFFFFF",
+        "3": "#000000"
+      }
+    },
+    "pal_2": {
+      "bg3_attr_base": "$2840",
+      "colors": {
+        "0": "transparent",
+        "1": "#E7AD00",
+        "2": "#FFFFFF",
+        "3": "#000000"
+      }
+    },
+    "pal_3": {
+      "bg3_attr_base": "$2C40",
+      "colors": {
+        "0": "transparent",
+        "1": "#4A73D6",
+        "2": "#FFFFFF",
+        "3": "#000000"
+      }
+    },
+    "pal_6": {
+      "bg3_attr_base": "$3840",
+      "colors": {
+        "0": "transparent",
+        "1": "#000073",
+        "2": "#FFFFFF",
+        "3": "#C60000"
+      }
+    }
+  },
+  "hud_2bpp_variants": [
+    {
+      "id": "A",
+      "slug": "a_mc_blue",
+      "kind": "2bpp_hud_menu",
+      "label": "MC Faithful White/Blue (pal 3)",
+      "file": "a_mc_blue.2bpp",
+      "bytes": 64,
+      "sha256": "dd3c39192a22ce1f7efa2e06299567beb9a995f9b1d64218b489ff16998187cb",
+      "bg3_palettes": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "tilemap_words_hex": [
+        "$2C40",
+        "$2C41",
+        "$2C42",
+        "$2C43"
+      ],
+      "menu_gfx_table_dw": "dw $2C40, $2C41, $2C42, $2C43",
+      "drop_in_jump_feather_l2": false
+    },
+    {
+      "id": "B",
+      "slug": "b_mc_crimson",
+      "kind": "2bpp_hud_menu",
+      "label": "MC Faithful Crimson/White (pal 1 drop-in)",
+      "file": "b_mc_crimson.2bpp",
+      "bytes": 64,
+      "sha256": "dd3c39192a22ce1f7efa2e06299567beb9a995f9b1d64218b489ff16998187cb",
+      "bg3_palettes": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "tilemap_words_hex": [
+        "$2440",
+        "$2441",
+        "$2442",
+        "$2443"
+      ],
+      "menu_gfx_table_dw": "dw $2440, $2441, $2442, $2443",
+      "drop_in_jump_feather_l2": true
+    },
+    {
+      "id": "C",
+      "slug": "c_mc_gold_blue",
+      "kind": "2bpp_hud_menu",
+      "label": "MC Split-Palette Gold Clasp + Blue Wings (pal 2/3)",
+      "file": "c_mc_gold_blue.2bpp",
+      "bytes": 64,
+      "sha256": "dd3c39192a22ce1f7efa2e06299567beb9a995f9b1d64218b489ff16998187cb",
+      "bg3_palettes": [
+        2,
+        2,
+        3,
+        3
+      ],
+      "tilemap_words_hex": [
+        "$2840",
+        "$2841",
+        "$2C42",
+        "$2C43"
+      ],
+      "menu_gfx_table_dw": "dw $2840, $2841, $2C42, $2C43",
+      "drop_in_jump_feather_l2": false
+    },
+    {
+      "id": "D",
+      "slug": "d_mc_gold_crimson",
+      "kind": "2bpp_hud_menu",
+      "label": "MC Split-Palette Gold Clasp + Crimson Wings (pal 2/1)",
+      "file": "d_mc_gold_crimson.2bpp",
+      "bytes": 64,
+      "sha256": "dd3c39192a22ce1f7efa2e06299567beb9a995f9b1d64218b489ff16998187cb",
+      "bg3_palettes": [
+        2,
+        2,
+        1,
+        1
+      ],
+      "tilemap_words_hex": [
+        "$2840",
+        "$2841",
+        "$2442",
+        "$2443"
+      ],
+      "menu_gfx_table_dw": "dw $2840, $2841, $2442, $2443",
+      "drop_in_jump_feather_l2": false
+    },
+    {
+      "id": "E",
+      "slug": "e_mc_navy_crimson",
+      "kind": "2bpp_hud_menu",
+      "label": "MC 3-Color Navy/White/Crimson (pal 6)",
+      "file": "e_mc_navy_crimson.2bpp",
+      "bytes": 64,
+      "sha256": "1ceb766722c28544ca807e61e1a94ed9e06d9a64951ecf86e7ebe5e7e8c0c3ab",
+      "bg3_palettes": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "tilemap_words_hex": [
+        "$3840",
+        "$3841",
+        "$3842",
+        "$3843"
+      ],
+      "menu_gfx_table_dw": "dw $3840, $3841, $3842, $3843",
+      "drop_in_jump_feather_l2": false
+    },
+    {
+      "id": "F",
+      "slug": "f_oos_tall_crimson",
+      "kind": "2bpp_hud_menu",
+      "label": "Oracle of Seasons Tall Flowing Cloak (pal 1)",
+      "file": "f_oos_tall_crimson.2bpp",
+      "bytes": 64,
+      "sha256": "ea32a766ca52c5f74d58011c9fad58d0ae16b582b1ac8b83647df1d95fc6cfed",
+      "bg3_palettes": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "tilemap_words_hex": [
+        "$2440",
+        "$2441",
+        "$2442",
+        "$2443"
+      ],
+      "menu_gfx_table_dw": "dw $2440, $2441, $2442, $2443",
+      "drop_in_jump_feather_l2": true
+    }
+  ],
+  "sprite_4bpp_variants": [
+    {
+      "id": "S1",
+      "group_id": "S1",
+      "slug": "s1_mc_blue",
+      "kind": "4bpp_sprite_receipt",
+      "label": "MC 1:1 Faithful White/Blue + Gold Clasp (SP-2)",
+      "file": "s1_mc_blue.4bpp",
+      "bytes": 128,
+      "sha256": "6da2ce9f5b36f4c92558fd849c0fcd40690171d6762192b94e548b69213edcea",
+      "palette_key": "lw_sp2_universal",
+      "global_sprites_row": 1,
+      "oam_palette_bits": "$04",
+      "oam_attr_prio2": "$24",
+      "item_receipt_prop": 2,
+      "used_indices": [
+        0,
+        9,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "yaze_editable": {
+        "editable_png": "s1_mc_blue_editable.png",
+        "yaze_4bpp_bin": "s1_mc_blue_yaze_4bpp.bin",
+        "yaze_pal": "s1_mc_blue_yaze_palette.pal"
+      }
+    },
+    {
+      "id": "S2",
+      "group_id": "S2",
+      "slug": "s2_mc_crimson",
+      "kind": "4bpp_sprite_receipt",
+      "label": "MC Silhouette Crimson/White + Gold Clasp (SP-4)",
+      "file": "s2_mc_crimson.4bpp",
+      "bytes": 128,
+      "sha256": "b25299cf5c400071a573cd2d833da5d09eb91b939e8e18bc435214809f4240b9",
+      "palette_key": "lw_sp4_universal",
+      "global_sprites_row": 3,
+      "oam_palette_bits": "$08",
+      "oam_attr_prio2": "$28",
+      "item_receipt_prop": 4,
+      "used_indices": [
+        0,
+        9,
+        10,
+        13,
+        14,
+        15
+      ],
+      "yaze_editable": {
+        "editable_png": "s2_mc_crimson_editable.png",
+        "yaze_4bpp_bin": "s2_mc_crimson_yaze_4bpp.bin",
+        "yaze_pal": "s2_mc_crimson_yaze_palette.pal"
+      }
+    },
+    {
+      "id": "S3",
+      "group_id": "S3",
+      "slug": "s3_mc_silver",
+      "kind": "4bpp_sprite_receipt",
+      "label": "MC Silhouette Crimson + Silver Feather Trim (SP-1)",
+      "file": "s3_mc_silver.4bpp",
+      "bytes": 128,
+      "sha256": "b49b5ab1aeb9089449f4425cadc0c6ae7db2f83e654872cae017b5f7f06b46de",
+      "palette_key": "sp1_universal",
+      "global_sprites_row": 0,
+      "oam_palette_bits": "$02",
+      "oam_attr_prio2": "$22",
+      "item_receipt_prop": 1,
+      "used_indices": [
+        0,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "yaze_editable": {
+        "editable_png": "s3_mc_silver_editable.png",
+        "yaze_4bpp_bin": "s3_mc_silver_yaze_4bpp.bin",
+        "yaze_pal": "s3_mc_silver_yaze_palette.pal"
+      }
+    },
+    {
+      "id": "S4_red",
+      "group_id": "S4",
+      "slug": "s4_hero_red",
+      "kind": "4bpp_sprite_receipt",
+      "label": "Hero Spread Billowing Cape Crimson/Gold (SP-4)",
+      "file": "s4_hero_red.4bpp",
+      "bytes": 128,
+      "sha256": "9feda95a4bcca807dba9c330e6ab2ab9f6058e11ec4e922891f1d80e1b476a31",
+      "palette_key": "lw_sp4_universal",
+      "global_sprites_row": 3,
+      "oam_palette_bits": "$08",
+      "oam_attr_prio2": "$28",
+      "item_receipt_prop": 4,
+      "used_indices": [
+        0,
+        9,
+        10,
+        13,
+        14,
+        15
+      ],
+      "yaze_editable": {
+        "editable_png": "s4_hero_red_editable.png",
+        "yaze_4bpp_bin": "s4_hero_red_yaze_4bpp.bin",
+        "yaze_pal": "s4_hero_red_yaze_palette.pal"
+      }
+    },
+    {
+      "id": "S4_blue",
+      "group_id": "S4",
+      "slug": "s4_hero_blue",
+      "kind": "4bpp_sprite_receipt",
+      "label": "Hero Spread Billowing Cape White/Blue (SP-2)",
+      "file": "s4_hero_blue.4bpp",
+      "bytes": 128,
+      "sha256": "128f424a90135e5f554ca1d0a6d633056c3aec9755ab8dc67aafa0fec34fa834",
+      "palette_key": "lw_sp2_universal",
+      "global_sprites_row": 1,
+      "oam_palette_bits": "$04",
+      "oam_attr_prio2": "$24",
+      "item_receipt_prop": 2,
+      "used_indices": [
+        0,
+        9,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "yaze_editable": {
+        "editable_png": "s4_hero_blue_editable.png",
+        "yaze_4bpp_bin": "s4_hero_blue_yaze_4bpp.bin",
+        "yaze_pal": "s4_hero_blue_yaze_palette.pal"
+      }
+    }
+  ]
+}

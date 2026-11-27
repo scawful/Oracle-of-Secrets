@@ -49,7 +49,9 @@ DIAG = list(range(0x009, 0x015))  # 5-word diagonal columns, appended last
 CARPET_TRIM = [0x034, 0x071]
 EXTRA_WALL_PROPS = [0x05D, 0x090, 0x091, 0x0B6, 0x0B7, 0x0E1]
 CLASSES = SUB1 + SUB2 + DIAG + CARPET_TRIM + EXTRA_WALL_PROPS  # keep existing class indices stable
-ROOM_COUNT = 0x140
+ROOM_COUNT = 0x150
+OOSR2_ROOM_BASE = 0x140
+OOSR2_ROOM_HEADERS = 0x22FE00
 OBJ_TABLE_PC = 0x1B52  # PC of $00:9B52 (RoomDrawObjectData) in a headerless LoROM
 
 MAIN_GROUPS = 0x00E073     # 8 sheets per main blockset ($0AA1)
@@ -121,6 +123,8 @@ def class_words(d: bytes, base: bytes, obj: int) -> list[int]:
 
 
 def room_header(d: bytes, room: int) -> int:
+    if room >= OOSR2_ROOM_BASE:
+        return snes_pc(0x220000 | rom_word(d, snes_pc(OOSR2_ROOM_HEADERS) + (room - OOSR2_ROOM_BASE) * 2))
     return snes_pc(0x220000 | rom_word(d, snes_pc(ROOM_HEADERS) + room * 2))
 
 
@@ -1051,7 +1055,7 @@ def render() -> str:
     E("; Entry/exit M=8 X=8 -> A = sync style for room $A0.")
     E("WallSel_GetSyncStyle:")
     E("  PHP : REP #$30")
-    E("  LDA.l $7E00A0 : CMP.w #$0140 : BCS .none")
+    E(f"  LDA.l $7E00A0 : CMP.w #${ROOM_COUNT:04X} : BCS .none")
     E("  TAX")
     E("  SEP #$20")
     E("  LDA.l WallSel_RoomSyncStyle,X")
@@ -1112,7 +1116,10 @@ def render_kits() -> str:
         pid = pid_of[k["profile"]]
         E(f"; ---- kit {k['kit']} -> profile {pid} {k['profile']} ----")
         for r in (r for r in range(ROOM_COUNT) if room_profile[r] == pid):
-            h = f"($220000|read2($228000+${r * 2:03X}))"
+            if r >= OOSR2_ROOM_BASE:
+                h = f"($220000|read2($22FE00+${(r - OOSR2_ROOM_BASE) * 2:02X}))"
+            else:
+                h = f"($220000|read2($228000+${r * 2:03X}))"
             conds = []
             if k["_row"] is not None or sk is not None:
                 conds.append(f"read1({h}+2) == ${base_bs:02X}")
@@ -1381,14 +1388,19 @@ def verify_palette_ownership(data: bytes) -> dict:
     """
     index = snes_pc(PAL_INDEX)
     headers = snes_pc(ROOM_HEADERS)
+    oosr2_headers = snes_pc(OOSR2_ROOM_HEADERS)
     if len(data) < max(index + max(PRIVATE_PALETTES) + 2,
-                       headers + ROOM_COUNT * 2):
+                       headers + min(ROOM_COUNT, OOSR2_ROOM_BASE) * 2,
+                       oosr2_headers + max(0, ROOM_COUNT - OOSR2_ROOM_BASE) * 2):
         raise ValueError("ROM is too short for wall-kit palette ownership")
     for pid, expected in PRIVATE_PALETTES.items():
         if rom_word(data, index + pid) != expected:
             raise ValueError(f"private palette ${pid:02X} offset moved")
     for room in range(ROOM_COUNT):
-        pointer = rom_word(data, headers + room * 2)
+        if room >= OOSR2_ROOM_BASE:
+            pointer = rom_word(data, oosr2_headers + (room - OOSR2_ROOM_BASE) * 2)
+        else:
+            pointer = rom_word(data, headers + room * 2)
         if pointer < 0x8000:
             if room >= 0x128 and pointer == 0x0000:
                 continue

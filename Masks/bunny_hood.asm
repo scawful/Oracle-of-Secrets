@@ -32,8 +32,8 @@ UpdateBunnyPalette:
 ; =========================================================
 
 bunny_palette:
-  dw $7BDE, $7FFF, $2F7D, $19B5, $3A9C, $14A5, $19FD, $14B6
-  dw $55BB, $362A, $3F4E, $162B, $22D0, $2E5A, $1970, $7616
+  dw $7BDE, $7FFF, $2F7D, $19B5, $275E, $14A5, $19FD, $14B6
+  dw $0E58, $362A, $3F4E, $162B, $22D0, $2E5A, $1970, $7616
   dw $6565, $7271, $2AB7, $477E, $1997, $14B5, $459B, $69F2
   dw $7AB8, $2609, $19D8, $3D95, $567C, $1890, $52F6, $2357, $0000
 
@@ -49,7 +49,7 @@ org $07E330 ; @hook module=Masks
 
 pullpc
 Link_CheckForBunnyRun:
-  JSL LinkState_BunnyHoodRun
+  JSL LinkState_BunnyHoodRun|$800000
   RTS
 pushpc
 
@@ -59,30 +59,40 @@ org $20AF20
 LinkState_BunnyHoodRun:
 {
   CPX.b #$11 : BCS .end    ; speed value upper bound check
+  LDA.w !CurrentMask : BEQ .end
+  CMP.b #$04 : BEQ .bunny
 if defined("FORM_ABILITIES_DEFINED")
-  LDA.w !CurrentMask : CMP.b #$07 : BNE +
-    LDA.l Moosh_State : CMP.b #$04 : BNE .end
-      LDA.b #$2C
-      CLC
-      RTL
-  +
+  CMP.b #$07 : BEQ .moosh
 endif
 if !ENABLE_HORSE_FORM == 1
-  LDA.w !CurrentMask : CMP.b #$09 : BNE +
-    JSL HorseSpeed_GetSubVel
-    RTL
-  +
+  CMP.b #$09 : BEQ .horse
 endif
-  LDA.w !CurrentMask : CMP.b #$04 : BNE .end
-        LDA.l BunnySpeedTable, X ; load new speed values
-        CLC
-        RTL
+  BRA .end
+
+.bunny
+  LDA.l BunnySpeedTable|$800000, X ; load new speed values
+  CLC
+  RTL
+
+if defined("FORM_ABILITIES_DEFINED")
+.moosh
+  LDA.l Moosh_State : CMP.b #$04 : BNE .end
+    LDA.b #$2C
+    CLC
+    RTL
+endif
+
+if !ENABLE_HORSE_FORM == 1
+.horse
+  JSL HorseSpeed_GetSubVel|$800000
+  RTL
+endif
 
   .end
 if defined("TAP_ROLL_WRAM_DEFINED")
   if !DISABLE_ITEMS == 0
     LDA.l TapRoll_Active : BEQ .not_roll
-      JML TapRoll_GetSubVel
+      JML TapRoll_GetSubVel|$800000
     .not_roll
   endif
 endif

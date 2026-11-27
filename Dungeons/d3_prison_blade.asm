@@ -7,7 +7,8 @@ if !ENABLE_D3_PRISON_SEQUENCE == 1 && !DISABLE_SPRITES == 0
 !D3Prison_BladeMarker = $D3
 !D3Prison_BladeMarker2 = $54
 !D3Prison_BladeX = $0880
-!D3Prison_BladeY = $0A80
+!D3Prison_BladeY = $0B80
+!D3Prison_BladeArmosSheet = $89 ; OOSG W3 $FC - $73 (sprites/gFC_d3_blade_armos.txt)
 
 ; End-of-list room loader, M8/X8, DP0. Preserve caller registers, DB and P;
 ; in particular $02 is the native room-list allocator's next free slot.
@@ -109,7 +110,7 @@ D3Prison_BladeMain:
   LDA.w $02B2 : BNE .done           ; untransformed Link can take the blade
   JSL $07F4D0 : BCS .done           ; native CheckIfLinkIsBusy
 
-  ; The plinth's collision stops Link at Y=$0A90. Use his top/center, not
+  ; The plinth's collision stops Link at Y=$0B90. Use his top/center, not
   ; his feet (which are another 16px lower), and only admit the south front.
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008
@@ -152,21 +153,29 @@ D3Prison_BladeRoomEligible:
 ; Entered M8/X8, DB=$00, X=sprite slot.
 ; $05DF75 requires DB in $00-$3F/$80-$BF to touch LowRAM ($0090, $0800 OAM,
 ; $0CFE) AND reads ($08),Y using caller DB, so copy .tiles onto the Bank $00
-; stack while keeping DB=$00.
+; stack while keeping DB=$00. Uses gFC_d3_blade_armos ($89) free slots
+; ($CE-$CF/$DE-$DF/$EE-$EF) when Armos+Blade owns Slot 3, or Sheet $36's layout.
 D3Prison_BladeDraw:
 {
   LDA.b #$06 : STA.b $06
   STZ.b $07
+  LDA.l $7EC2FF : CMP.b #!D3Prison_BladeArmosSheet
   REP #$30
   PHX
+  BEQ .use_armos
+    LDX.w #$002E : BRA +
+  .use_armos
+    LDX.w #$005E
+  +
   TSC : SEC : SBC.w #$0030 : TCS
   INC A : STA.b $08
-  LDX.w #$002E
+  LDY.w #$002E
   .copy
     LDA.l .tiles, X
-    TXY
     STA ($08), Y
-    DEX : DEX : BPL .copy
+    DEX : DEX
+    DEY : DEY
+    BPL .copy
   LDA $31, S : TAX
   SEP #$30
   JSL $05DF75 ; SpriteDraw_Tabulated_player_deferred
@@ -182,22 +191,40 @@ D3Prison_BladeDraw:
   dw  0,  0 : db $D4, $00, $00, $00
   dw -8,  8 : db $E0, $00, $00, $00
   dw  0,  8 : db $F0, $00, $00, $00
+  ; Same 6-cell geometry mapped onto OOSG W3 $FC (spr $89) free slots ($CE-$EF).
+  .tiles_armos
+  dw -8, -8 : db $CE, $00, $00, $00
+  dw  0, -8 : db $CF, $00, $00, $00
+  dw -8,  0 : db $DE, $00, $00, $00
+  dw  0,  0 : db $DF, $00, $00, $00
+  dw -8,  8 : db $EE, $00, $00, $00
+  dw  0,  8 : db $EF, $00, $00, $00
 }
+assert D3Prison_BladeDraw_tiles_armos-D3Prison_BladeDraw_tiles == $0030, "BladeDraw Armos tile table offset mismatch"
 
 ; ABI: M8, X/Y16, DB00, A=requested slot3 sheet. Preserve P/X/Y/DB, return
 ; selected A and perform the displaced STA.l $7EC2FF.
+; Routes room $54 Armos Slot 3 ($1D) onto source-backed OOSG W3 $FC (spr $89)
+; so native Armos Knights stay intact alongside the reclaimed Blade sprite tiles;
+; preserves legacy $52 -> $36 fallback on SprSet $61.
 D3Prison_BladeSheet:
 {
   PHP : PHA
-  CMP.b #$52 : BNE .native
   LDA.b $1B : CMP.b #$01 : BNE .native
   LDA.b $A1 : BNE .native
   LDA.b $A0 : CMP.b #$54 : BNE .native
   LDA.w $040C : CMP.b #$10 : BNE .native
+  LDA $01, S
+  CMP.b #$1D : BNE .check_legacy
+    PLA
+    LDA.b #!D3Prison_BladeArmosSheet
+    BRA .store
+  .check_legacy
+  CMP.b #$52 : BNE .native
   LDA.w $0AA3 : CMP.b #$61 : BNE .native
-  PLA
-  LDA.b #$36
-  BRA .store
+    PLA
+    LDA.b #$36
+    BRA .store
   .native
   PLA
   .store
@@ -207,6 +234,7 @@ D3Prison_BladeSheet:
 }
 
 pushpc
+assert read4($0588D6) == $1AC910A5, "Unexpected MasterSword_Main prologue"
 org $0588D6 ; @hook module=Dungeons name=D3Prison_BladeDispatch kind=jml target=D3Prison_BladeDispatch expected_m=8 expected_x=8
   JML D3Prison_BladeDispatch
 assert pc() == $0588DA

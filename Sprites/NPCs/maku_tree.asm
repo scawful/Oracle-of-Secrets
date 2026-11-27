@@ -12,6 +12,8 @@
 ;
 ; TRIGGER: Spawns at Maku Tree area (LW 0x2A) after intro sequence
 ;   - Plays Maku Song on entry if OOSPROG2 bit 2 is set
+; Girl Maku (OW $5A): after the sword, her magic sends Link home to LW $2A
+;   (decisions.org 2026-11-22; AbyssIntro_ReturnHome_Step in collectible.asm).
 ;
 ; STATES:
 ;   0: Handler - Check if met before, branch accordingly
@@ -25,7 +27,7 @@
 ;   0x1C5 - 1+ crystals: calm encouragement
 ;   0x1C6 - 3+ crystals: senses deeper threat
 ;   0x1C7 - 5+ crystals: urgency rising
-;   0x1CA - 7 crystals: endgame (retarget to Shrine of Courage; TO-BUILD)
+;   0x1CA - 7 crystals: endgame; sets !Story_PendantQuest (Shrine of Courage)
 ;   0x1C8/0x1C9 - used by impa_hints.asm (not Maku)
 ;   0x1CB - Village Elder post-D1 ranch hint (not Maku)
 ;   0x1BC - !MakuSeed_Message: Seed receipt at 8 essences (text approved
@@ -112,6 +114,8 @@ Sprite_MakuTree_Prep:
   LDA.b $1B : BNE .old_tree
   LDA.b $8A : CMP.b #!GirlMakuArea : BNE .old_tree
     LDA.b #($80|(!GirlMakuFaceCount-1)) : STA.w SprNbrOAM, X
+    STZ.w SprMiscB, X
+    STZ.w SprMiscE, X
     BRA .done
   .old_tree
   ; Play the Maku Song
@@ -142,10 +146,37 @@ ApplyPaletteFilter = $00E914
 GirlMaku_Interact:
 {
   LDA.b $EE : CMP.w SprFloor, X : BNE .done
+  ; SprMiscB != 0, or pending-after-talk (SprMiscE), runs the shared home warp.
+  LDA.w SprMiscB, X : ORA.w SprMiscE, X : BEQ .idle
+    JSR GirlMaku_ReturnHome
+    RTS
+  .idle
   JSR GirlMaku_LinkOffset
   JSR GirlMaku_BlockLink
   JSR GirlMaku_TryTalk
   .done
+  RTS
+}
+
+; After msg $0233 closes, if Link still holds the Abyss lock (SavedWorld=$40)
+; and has the sword, drive AbyssIntro_ReturnHome_Step (spin/flash -> LW $2A).
+; SprMiscE: 1 = wait for message close, 2 = FSM running (keeps Interact here
+; while SprMiscB is still 0 during the spin wait).
+GirlMaku_ReturnHome:
+{
+  LDA.w SprMiscE, X : CMP.b #$01 : BNE .step
+    LDA.b $10 : CMP.b #$0E : BEQ .wait
+    LDA.l SavedWorld : CMP.b #$40 : BNE .cancel
+    LDA.l Sword : BEQ .cancel
+      STZ.w SprMiscB, X
+      LDA.b #$02 : STA.w SprMiscE, X
+      BRA .step
+    .cancel
+    STZ.w SprMiscE, X
+    .wait
+    RTS
+  .step
+  JSL AbyssIntro_ReturnHome_Step
   RTS
 }
 
@@ -222,6 +253,7 @@ GirlMaku_BlockLink:
 
 ; Talk when A is pressed just outside the footprint. The vanilla solicited
 ; check uses the small !Hitbox at her origin, which Link can no longer reach.
+; Placeholder msg $0233 (dialogue gated). With sword + Abyss lock, arm return.
 GirlMaku_TryTalk:
 {
   LDA.b $F6 : BPL .done
@@ -235,6 +267,9 @@ GirlMaku_TryTalk:
   SEP #$20
   %ShowUnconditionalMessage($0233)
   LDA.b #$40 : STA.w $0F10, X
+  LDA.l SavedWorld : CMP.b #$40 : BNE .done
+  LDA.l Sword : BEQ .done
+    LDA.b #$01 : STA.w SprMiscE, X
   RTS
   .far
   SEP #$20
@@ -372,7 +407,7 @@ Sprite_MakuTree_Main:
       LDA.l MakuTreeQuest : AND.b #!MakuTree_HasSeed : BNE .reaction
         %ShowSolicitedMessage(!MakuSeed_Message) : BCC .no_talk
         LDA.l MakuTreeQuest : ORA.b #!MakuTree_HasSeed : STA.l MakuTreeQuest
-        BRA .talked
+        BRA .talked_common
     .reaction
 
     ; Set up 24-bit pointer to reaction table
@@ -383,11 +418,16 @@ Sprite_MakuTree_Main:
 
     ; Select message by crystal count threshold
     JSL SelectReactionMessage
-    ; A = msg low, Y = msg high
     JSL Sprite_ShowSolicitedMessageIfPlayerFacing
     BCC .no_talk
+    ; 7-crystal endgame ($01CA): open pendant / Shrine of Courage guidance.
+    ; Read $1CF0/$1CF1 directly because Sprite_ShowSolicitedMessageIfPlayerFacing
+    ; calls Sprite_SetupHitBox (!Hitbox = $0D), which clobbers DP $04-$09.
+    LDA.w $1CF0 : CMP.b #$CA : BNE .talked_common
+    LDA.w $1CF1 : CMP.b #$01 : BNE .talked_common
+      LDA.l OOSPROG : ORA.b #!Story_PendantQuest : STA.l OOSPROG
 
-    .talked
+    .talked_common
     JSL UpdateMapIcon
     LDA.l $7EF3D6 : ORA.b #$02 : STA.l $7EF3D6
 
@@ -399,7 +439,7 @@ Sprite_MakuTree_Main:
   ; Format: db threshold : dw message_id
   ; First entry where crystal_count >= threshold wins.
   MakuTreeReactionTable:
-    db $07 : dw $01CA  ; 7 crystals → endgame
+    db $07 : dw $01CA  ; 7 crystals → endgame (Shrine of Courage latch)
     db $05 : dw $01C7  ; 5+ → urgency
     db $03 : dw $01C6  ; 3+ → mid-game
     db $01 : dw $01C5  ; 1+ → early

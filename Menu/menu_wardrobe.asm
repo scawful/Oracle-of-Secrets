@@ -198,19 +198,24 @@ endif
 ; ---------------------------------------------------------
 Wardrobe_CheckRoomTrigger:
 {
-  PHP : REP #$30 : PHA : PHX : PHY : PHB
-  SEP #$30
+  PHP : REP #$20 : PHA : SEP #$20
 
   ; Fast-path exit outside Link's House ($1B != 0, $10 == $07, $11 == 0, Room $0104)
-  LDA.b $1B : BEQ .exit_early
-  LDA.b $10 : CMP.b #$07 : BNE .exit_early
-  LDA.b $11 : BNE .exit_early
-  LDA.b $A0 : CMP.b #!WRD_HOUSE_ROOM_LO : BNE .exit_early
-  LDA.b $A1 : CMP.b #!WRD_HOUSE_ROOM_HI : BNE .exit_early
+  LDA.b $1B : BEQ .fast_exit
+  LDA.b $10 : CMP.b #$07 : BNE .fast_exit
+  LDA.b $11 : BNE .fast_exit
+  LDA.b $A0 : CMP.b #!WRD_HOUSE_ROOM_LO : BNE .fast_exit
+  LDA.b $A1 : CMP.b #!WRD_HOUSE_ROOM_HI : BNE .fast_exit
 
   ; Must be facing UP ($2F == 0) with a new A button press ($F6 bit 7)
-  LDA.b $2F : BNE .exit_early
-  LDA.b $F6 : BPL .exit_early
+  LDA.b $2F : BNE .fast_exit
+  LDA.b $F6 : BMI .in_range
+.fast_exit
+  REP #$20 : PLA : PLP
+  RTL
+.in_range
+  REP #$10 : PHX : PHY : PHB
+  SEP #$30
   BRA .chk_state
 .exit_early
   BRL .done_near

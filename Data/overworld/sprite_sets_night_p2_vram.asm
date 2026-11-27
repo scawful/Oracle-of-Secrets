@@ -1,0 +1,120 @@
+; SPR-07 Night Phase (p2) sprite roster + Map $2F p0 spr_pal parity (P1-2 / P1-3).
+; Source: Data/overworld/sprite_sets_night_p2_vram.json (apply via hylian_guard.asm incsrc).
+; org addresses are SNES LoROM (Asar), not unheadered PC offsets.
+
+pushpc
+if read2($2896EC) == $CF03
+  ; Profile: yazeproj_rev5 (Map $1A p2 anchor $CF03)
+  ; Map $1A p2 ($09:CF03 / PC $04CF03)
+  assert read2($2896EC) == $CF03, "Map $1A p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CF12) == $FF, "Map $1A p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CF03
+    db $12, $2F, $A9
+    db $11, $06, $CD
+    db $14, $11, $CC
+    db $07, $16, $A9
+    db $0E, $0A, $CC
+    db $FF
+
+  ; Map $1B p2 ($09:CF13 / PC $04CF13)
+  assert read2($2896EE) == $CF13, "Map $1B p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CF19) == $FF, "Map $1B p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CF13
+    db $19, $1A, $CC
+    db $12, $0F, $A9
+    db $FF
+
+  ; Map $1C p2 ($09:CF1A / PC $04CF1A)
+  assert read2($2896F0) == $CF1A, "Map $1C p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CF29) == $FF, "Map $1C p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CF1A
+    db $13, $0F, $CC
+    db $0F, $08, $A9
+    db $1C, $19, $CD
+    db $19, $16, $A9
+    db $13, $16, $CC
+    db $FF
+
+  ; Map $32 p2 ($09:CFDA / PC $04CFDA)
+  assert read2($28971C) == $CFDA, "Map $32 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CFEC) == $FF, "Map $32 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CFDA
+    db $0D, $13, $41
+    db $04, $10, $41
+    db $19, $06, $55
+    db $19, $1B, $55
+    db $16, $12, $58
+    db $04, $16, $CC
+    db $FF
+
+  ; Map $35 p2 ($09:D006 / PC $04D006)
+  assert read2($289722) == $D006, "Map $35 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09D015) == $FF, "Map $35 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09D006
+    db $05, $12, $BA
+    db $0E, $0A, $41
+    db $18, $15, $58
+    db $0D, $13, $58
+    db $0D, $04, $CD
+    db $FF
+
+  ; Map $2F p0 spr_pal parity ($01->$13) @ PC $007B70 / SNES $00FB70
+  org $00FB70
+    db $13
+elseif read2($2896EC) == $CFC0
+  ; Profile: base_oos168 (Map $1A p2 anchor $CFC0)
+  ; Map $1A p2 ($09:CFC0 / PC $04CFC0)
+  assert read2($2896EC) == $CFC0, "Map $1A p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CFCF) == $FF, "Map $1A p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CFC0
+    db $12, $2F, $A9
+    db $0E, $0A, $CC
+    db $11, $06, $CC
+    db $14, $11, $CD
+    db $08, $06, $EB
+    db $FF
+
+  ; Map $1B p2 ($09:CFD0 / PC $04CFD0)
+  assert read2($2896EE) == $CFD0, "Map $1B p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CFD6) == $FF, "Map $1B p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CFD0
+    db $19, $1A, $CC
+    db $12, $0F, $A9
+    db $FF
+
+  ; Map $1C p2 ($09:CFD7 / PC $04CFD7)
+  assert read2($2896F0) == $CFD7, "Map $1C p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09CFE0) == $FF, "Map $1C p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09CFD7
+    db $13, $0F, $CC
+    db $0F, $08, $CC
+    db $1C, $19, $CC
+    db $FF
+
+  ; Map $32 p2 ($09:D08E / PC $04D08E)
+  assert read2($28971C) == $D08E, "Map $32 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09D09D) == $FF, "Map $32 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09D08E
+    db $0D, $13, $41
+    db $04, $10, $41
+    db $19, $06, $55
+    db $19, $1B, $55
+    db $16, $12, $58
+    db $FF
+
+  ; Map $35 p2 ($09:D0C0 / PC $04D0C0)
+  assert read2($289722) == $D0C0, "Map $35 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
+  assert read1($09D0C9) == $FF, "Map $35 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
+  org $09D0C0
+    db $05, $12, $BA
+    db $0E, $0A, $41
+    db $18, $15, $CC
+    db $FF
+
+  ; Map $2F p0 spr_pal parity ($01->$13) @ PC $007B70 / SNES $00FB70
+  org $00FB70
+    db $13
+else
+  error "Unknown Map $1A p2 Bank $09 pointer; regenerate sprite_sets_night_p2_vram.asm"
+endif
+pullpc

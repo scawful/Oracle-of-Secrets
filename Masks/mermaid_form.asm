@@ -53,8 +53,19 @@ Mermaid_Maintain:
 {
   PHP
   SEP #$20
-  JSL Mermaid_IsUnderwaterArea
+  ; Fast exit outside Abyss (< $40 or >= $80 or indoors) unless restoring from Mermaid ($0E).
+  LDA.b $1B : BNE .chk_restore_only
+  LDA.b $8A
+  CMP.b #$40 : BCC .chk_restore_only
+  CMP.b #$80 : BCS .chk_restore_only
+  JSL Mermaid_IsUnderwaterArea|$800000
   BCC .not_underwater
+  BRA .in_water
+.chk_restore_only
+  LDA.w !CurrentMask : CMP.b #!MERMAID_FORM_ID : BEQ .not_underwater
+  PLP
+  RTL
+.in_water
 
   LDA.w !CurrentMask
   CMP.b #!MERMAID_FORM_ID : BEQ .ensure_gbc_sheet

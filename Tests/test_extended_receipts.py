@@ -145,22 +145,23 @@ class ExtendedReceiptsOOSITests(unittest.TestCase):
             self._run_main_sram_write(c, 0x4D)
             self.assertEqual(c.get(0x7EF3AE), 1)
 
-            # 2. All set_val extended items ($4F..$55, $5C)
+            # 2. All set_val extended items ($4F..$55, $5C, $5D)
             set_cases = (
-                (0x4F, 0x7EF45A),  # Clockwork Beetle
-                (0x50, 0x7EF45B),  # Switch Hook (Col 21)
-                (0x51, 0x7EF45C),  # Lens of Truth
-                (0x52, 0x7EF45D),  # Tempest Harp
-                (0x53, 0x7EF466),  # Stalfos Mask
-                (0x54, 0x7EF467),  # Frog Mask
-                (0x55, 0x7EF468),  # Fierce Deity Mask
-                (0x5C, 0x7EF3A6),  # Portal Rod
+                (0x4F, 0x7EF45A, 1),  # Clockwork Beetle
+                (0x50, 0x7EF45B, 1),  # Switch Hook (Col 21)
+                (0x51, 0x7EF45C, 1),  # Lens of Truth
+                (0x52, 0x7EF45D, 1),  # Tempest Harp
+                (0x53, 0x7EF466, 1),  # Stalfos Mask
+                (0x54, 0x7EF467, 1),  # Frog Mask
+                (0x55, 0x7EF468, 1),  # Fierce Deity Mask
+                (0x5C, 0x7EF3A6, 1),  # Portal Rod
+                (0x5D, 0x7EF34D, 2),  # Roc's Cape (Level 2)
             )
-            for item_id, sram_addr in set_cases:
+            for item_id, sram_addr, expected_val in set_cases:
                 c.clear_ram()
                 c.put(0x7EF3A7, 0xA5)
                 self._run_main_sram_write(c, item_id)
-                self.assertEqual(c.get(sram_addr), 1, f"item=${item_id:02X} -> ${sram_addr:06X}")
+                self.assertEqual(c.get(sram_addr), expected_val, f"item=${item_id:02X} -> ${sram_addr:06X}")
 
             # 3. max_val: Fishing Rod ($56 -> $7EF351) upgrades 0->1, NEVER downgrades 2->1
             for init_val, want in ((0, 1), (1, 1), (2, 2)):

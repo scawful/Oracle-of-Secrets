@@ -341,7 +341,7 @@ Boots                   = $7EF355   ; 1=Pegasus Shoes (also needs Ability bit)
 Flippers                = $7EF356   ; 1=Have
 MoonPearl               = $7EF357   ; 1=Have
 WolfMask                = $7EF358   ; 1=Have
-Sword                   = $7EF359   ; 1=Fighter, 2=Master, 3=Tempered, 4=Golden
+Sword                   = $7EF359   ; 1=Fighter, 2=Meadow, 3=Greatblade/Tempered, 4=Master
 Shield                  = $7EF35A   ; 1=Fighter, 2=Fire, 3=Mirror
 Armor                   = $7EF35B   ; 0=Green, 1=Blue, 2=Red
 
@@ -588,6 +588,8 @@ ReservedSave            = $7EF3CB
 
 ; ---------------------------------------------------------
 ; Player Name ($7EF3D9-3E4) - US 6 characters, 16-bit each
+; MQ-09 audit: keep these exact offsets; file-menu + save copy
+; assume the vanilla US 12-byte name block ending at $7EF3E4.
 ; ---------------------------------------------------------
 PlayerName1L            = $7EF3D9
 PlayerName1H            = $7EF3DA
@@ -601,15 +603,18 @@ PlayerName5L            = $7EF3E1
 PlayerName5H            = $7EF3E2
 PlayerName6L            = $7EF3E3
 PlayerName6H            = $7EF3E4
+assert PlayerName1L == $7EF3D9 && PlayerName6H == $7EF3E4, "PlayerName block drifted"
 
 ; ---------------------------------------------------------
 ; Valid Save Marker ($7EF3E5-3E6) - fixed $55AA signature
-; (Actual SRAM checksum lives at $7EF4FE-4FF)
+; (Actual inverse checksum lives at $7EF4FE-4FF = SaveInverseChecksum*)
+; SaveChecksum* is a legacy alias for the $55AA marker, NOT the word sum.
 ; ---------------------------------------------------------
 SaveValidMarkerL        = $7EF3E5
 SaveValidMarkerH        = $7EF3E6
 SaveChecksumL           = SaveValidMarkerL
 SaveChecksumH           = SaveValidMarkerH
+assert SaveValidMarkerL == $7EF3E5 && SaveValidMarkerH == $7EF3E6, "SaveValidMarker drifted"
 
 ; ---------------------------------------------------------
 ; Games Played Per Dungeon ($7EF3E7-3FF, indexed by $040C)
@@ -638,9 +643,10 @@ GamesCurrentSegment     = $7EF403
 DeathsMaxed             = $7EF405
 DeathCountTotal         = $7EF405
 
-; Inverse checksum
+; Inverse checksum (word sum target $5A5A; not the $55AA marker)
 SaveInverseChecksumL    = $7EF4FE
 SaveInverseChecksumH    = $7EF4FF
+assert SaveInverseChecksumL == $7EF4FE, "SaveInverseChecksum drifted"
 
 ; =========================================================
 ; 9. FOLLOWER SYSTEM ($7EF3CC-D3)
@@ -890,7 +896,7 @@ ItemBindingSavedX       = $7EF3BB
 ; receipt destination, vanilla new-file clear, five-page save + checksum.
 ; Bit7 clear = old save: Menu/menu_equipment.asm SwordSlots_Sync migrates it
 ; (story := Sword if 1..4), never granting the heavy sword.
-SwordStoryBlade    = $7EF3BC  ; 0 none, 1 Meadow, 2+ Master levels
+SwordStoryBlade    = $7EF3BC  ; 0 none, 1 Fighter, 2-3 Meadow, 4 Master
 SwordSlotFlags     = $7EF3BD  ; bit0 heavy owned, bit1 heavy equipped,
                               ; bit2 heavy reforged (clear = broken), bits3-5
                               ; worn tunic (0 follow Armor, 1-3 green/blue/red;

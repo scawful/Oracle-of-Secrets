@@ -391,7 +391,17 @@ TapRoll_IsActive:
 ; =========================================================
 TapRoll_FrameTick:
 {
-  PHP : REP #$30 : PHA : PHX : PHY : SEP #$30
+  PHP : REP #$20 : PHA
+  ; Fast idle exit before PHX/PHY when initialized & neither rolling nor arming.
+  LDA.l TapRoll_Marker : CMP.w #!TAP_ROLL_MAGIC : BNE .full
+  SEP #$20
+  LDA.l TapRoll_State : ORA.l TapRoll_Active : BNE .full8
+  REP #$20 : PLA : PLP
+  RTL
+.full
+  SEP #$20
+.full8
+  REP #$10 : PHX : PHY : SEP #$30
 
   ; Cold-boot garbage guard
   LDA.l TapRoll_Marker   : CMP.b #(!TAP_ROLL_MAGIC&$FF) : BNE .clear_and_exit

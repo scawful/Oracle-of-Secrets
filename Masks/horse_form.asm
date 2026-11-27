@@ -381,6 +381,13 @@ endif
   RTL
 }
 
+; Restores vanilla $0351 hoof/stride FX while mounted (cleared by OW loaders otherwise).
+; Body lives in Masks/horse_mounted_helpers.asm ($53D000-$53E000) to keep $538000-$53D000 roomy.
+HorseForm_SyncTussleReaction:
+{
+  JMP HorseForm_SyncTussleReaction_Impl
+}
+
 ; ---------------------------------------------------------
 ; Per-Frame Hook from LinkMain_FrameHook (M=8, X/Y preserved by caller)
 ; ---------------------------------------------------------
@@ -389,7 +396,12 @@ HorseForm_FrameTick:
   PHP : PHB
   SEP #$30
   LDA.b #$00 : PHA : PLB              ; DBR=$00 mirrors WRAM & calls Sprite_SpawnDynamically safely
-  JSL HorseForm_EnsureInit
+  REP #$20
+  LDA.l Horse_Marker : CMP.w #!Horse_MagicMarker
+  SEP #$20
+  BEQ +
+    JSL HorseForm_EnsureInit|$800000
+  +
 
   LDA.l Horse_DismountCooldown : BEQ +
     DEC : STA.l Horse_DismountCooldown
@@ -401,10 +413,11 @@ HorseForm_FrameTick:
     DEC : STA.l Horse_JumpCooldown
   +
 
-  JSL HorseGame_Tick
-  LDA.l HorseGame_State
-  CMP.b #$01 : BEQ .minigame_freeze
-  CMP.b #$03 : BNE +
+  LDA.l HorseGame_State : BEQ +
+    JSL HorseGame_Tick|$800000
+    LDA.l HorseGame_State
+    CMP.b #$01 : BEQ .minigame_freeze
+    CMP.b #$03 : BNE +
   .minigame_freeze
     PLB : PLP
     RTL
@@ -413,10 +426,10 @@ HorseForm_FrameTick:
   LDA.w !CurrentMask : CMP.b #!Horse_MaskId : BEQ .mounted
     ; Clear stale mount state and keep Ranch Epona NPC active on Toto Ranch.
     LDA.l Horse_State : BEQ +
-      JSL HorseForm_ClearState
+      JSL HorseForm_ClearState|$800000
     +
     LDA.l Horse_HudState : BEQ +
-      JSL Horse_SyncCarrotHud
+      JSL Horse_SyncCarrotHud|$800000
     +
     JSR HorseForm_MaintainRanchNpc
     PLB : PLP
@@ -430,7 +443,7 @@ HorseForm_FrameTick:
   .force_silent_dismount_near
   BRL .force_silent_dismount
   .outdoor_ok
-  JSL Horse_SlotsBusy : BCS .force_silent_dismount_near
+  JSL Horse_SlotsBusy|$800000 : BCS .force_silent_dismount_near
   LDA.b $5D : CMP.b #$04 : BEQ .force_ranch_dismount_near
   LDA.b $4D : CMP.b #$04 : BEQ .force_ranch_dismount_near
   LDA.b $5B : CMP.b #$02 : BCC .outdoor_dry
@@ -493,6 +506,7 @@ endif
     JSR HorseForm_CheckFenceJump
     JSR HorseForm_ConstrainGroundInput
     JSR HorseForm_TrampleBushes
+    JSR HorseForm_SyncTussleReaction
     JSL HorseForm_PlayHoofBeat_Impl
     JSL HorseCharge_Tick_Long
   .skip_triggers
@@ -517,7 +531,12 @@ endif
 HorseForm_MaintainRanchNpc:
 {
 if !ENABLE_HORSE_PARK_ANYWHERE == 1
-  JSL HorseForm_MaintainParkedNpc_Long
+  ; Fast exit when off Ranch, no parked anchor, and no stale NPC/anchor state to clear.
+  LDA.l Horse_HasAnchor : ORA.l Horse_NpcActive : ORA.l Horse_AnchorArea : BNE .call_park
+  LDA.b $1B : ORA.b $8A : BEQ .call_park
+    RTS
+  .call_park
+  JSL HorseForm_MaintainParkedNpc_Long|$800000
   RTS
 else
   LDA.b $1B : ORA.b $8A : BEQ + : BRL .not_ranch : +

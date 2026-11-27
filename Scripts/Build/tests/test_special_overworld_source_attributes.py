@@ -216,7 +216,7 @@ class SourceAttributeKernelTest(unittest.TestCase):
         # an RTL observation boundary using the maintained assembly seam.
         for site in (0x00886E,0x1BBEFD,0x1BBF2A,0x1BC04E):
             at=K.R.N.pc(site)
-            self.assertEqual(a.image[at:at+4],b'\x22'+a.labels['Oracle_SkyTileType'].to_bytes(3,'little'))
+            self.assertEqual(a.image[at:at+4],b'\x22'+(a.labels['Oracle_SkyTileType']|0x800000).to_bytes(3,'little'))
             for ch in (0x1C,0x1D,0x80,0x81,0x1FF):
                 ram=self.ram();r,out,b=a.call(site,x=ch,p=0xCD,ram=ram)
                 self.assertEqual(r['registers']['a'],int.from_bytes(attrs[ch:ch+2],'little'))
@@ -232,12 +232,12 @@ class SourceAttributeKernelTest(unittest.TestCase):
                 self.assertEqual('Oracle_SkyTileTypes' in a.labels,bool(route))
                 at=K.R.N.pc(0x1BBE3E)
                 if route:
-                    self.assertEqual(a.image[at:at+4],b'\x5C'+a.labels['Oracle_SkyTileType_GuardVoidDig'].to_bytes(3,'little'))
+                    self.assertEqual(a.image[at:at+4],b'\x5C'+(a.labels['Oracle_SkyTileType_GuardVoidDig']|0x800000).to_bytes(3,'little'))
                 else:
                     self.assertEqual(a.image[at:at+len(dig)],dig)
                 for site in (0x00886E,0x1BBEFD,0x1BBF2A,0x1BC04E):
                     at=K.R.N.pc(site)
-                    expected=(b'\x22'+a.labels['Oracle_SkyTileType'].to_bytes(3,'little')
+                    expected=(b'\x22'+(a.labels['Oracle_SkyTileType']|0x800000).to_bytes(3,'little')
                               if route or enabled else preimage)
                     self.assertEqual(a.image[at:at+4],expected)
                     for ch in (0x1C,0x1D,0x80,0x81,0x1FF):
@@ -279,9 +279,9 @@ class SourceAttributeCompiledSealTest(unittest.TestCase):
                        Lyra_SourceTileTypes90=0x518300,Lyra_SourceTileTypes90_End=0x518501,
                        Oracle_SkyTileType=0x348000,Oracle_Lyra_SourceTileTypeLegacy=0x348005)
         self.image[K.R.N.pc(0x518300):K.R.N.pc(0x518501)]=self.raw
-        self.image[K.R.N.pc(0x348000):K.R.N.pc(0x348005)]=b'\x08\x5C'+(0x5180F0).to_bytes(3,'little')
+        self.image[K.R.N.pc(0x348000):K.R.N.pc(0x348005)]=b'\x08\x5C'+(0x5180F0|0x800000).to_bytes(3,'little')
         for site in (0x00886E,0x1BBEFD,0x1BBF2A,0x1BC04E):
-            self.image[K.R.N.pc(site):K.R.N.pc(site)+4]=b'\x22'+(0x348000).to_bytes(3,'little')
+            self.image[K.R.N.pc(site):K.R.N.pc(site)+4]=b'\x22'+(0x348000|0x800000).to_bytes(3,'little')
         _,_,self.entries=K.R.N.read_native_directory(self.fixture.source,experimental_page_tile16=True)
 
     def verify(self,image=None,row=None):

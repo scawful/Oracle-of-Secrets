@@ -332,6 +332,26 @@
       "overflow_id": "0xFF",
       "message_id": "0xFFFF",
       "notes": "Fortress of Secrets (0x05C BIG) signature item; separate slot from Fishing Rod."
+    },
+    {
+      "id": "0x5D",
+      "name": "Roc's Cape",
+      "symbol": "RocsCape",
+      "sram_symbol": "RocsFeather",
+      "sram_addr": "0x7EF34D",
+      "write_mode": "set_val",
+      "value": 2,
+      "gfx_id": "0x4A",
+      "gfx_kind": "raw_4bpp",
+      "gfx_source": "Data/graphics/item_receipts/rocs_cape.4bpp",
+      "gfx_offset": 0,
+      "prop": 2,
+      "width": 2,
+      "offset_x": "0x00",
+      "offset_y": "0xFC",
+      "overflow_id": "0xFF",
+      "message_id": "0xFFFF",
+      "notes": "Minish Cap White/Blue Roc's Cape Level 2 receipt (S1, SP-2 prop=2); message held at $FFFF until writer approval."
     }
   ]
 }

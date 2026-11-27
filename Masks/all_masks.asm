@@ -70,6 +70,7 @@ assert GaroLungeTimer == $07FF
 !EXTRA_MASKS_DEFINED = 1
 !MERMAID_FORM_DEFINED = 1
 !FORM_ABILITIES_DEFINED = 1
+!MINISH_WARPS_DEFINED = 1
 
 incsrc "Masks/mask_routines.asm"
 
@@ -179,14 +180,17 @@ assert pc() <= $620000, "Farore Form exceeded Bank $61"
 print "End of Masks/farore_form.asm      ", pc
 
 pushpc
-; Shrine of Origins ($05 <-> $F7) & Unified Minish Portal Engine: exclusive Bank $62 low half ($628000..$62BFFF).
+; Shrine of Origins ($05 <-> $F7) & Unified Minish Portal Engine: Bank $62 low half ($628000..$6297FF).
 org $628000 ; @manifest-org-bank=$62
   incsrc "Masks/minish_portal_engine.asm"
   incsrc "Masks/shrine_origins.asm"
   incsrc "Sprites/NPCs/shrine_caretaker.asm"
-assert pc() <= $62C000, "Shrine of Origins exceeded Bank $62 low half ($628000-$62BFFF)"
+assert pc() <= $629800, "Shrine of Origins overlaps the side-door art slot ($629800-$62A7FF)"
 print "End of Shrine of Origins (Bank $62)", pc
 pullpc
+
+; Minish Door / Crevice Warps own $62A800..$62BFBF (strictly below OOSR2_CustomCollisionPtrs at $62BFC0).
+incsrc "Masks/minish_warps.asm"
 
 ; Extra 3x3 Equipment Masks (#7 Stalfos $7B, #8 Frog $7C, #9 Fierce Deity $7D)
 ; and Extra Rings (#7 Mana, #8 Charge, #9 Whisp) runtime in Bank $6C:D000..$6C:FFFF.

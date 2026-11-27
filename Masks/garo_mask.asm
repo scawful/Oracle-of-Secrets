@@ -27,6 +27,11 @@ GaroGlideTick  = $0272 ; active glide frame counter (phase/wave/bob/streak caden
 ; full register/flags preservation. Keep local lunge/glide JSRs in this bank.
 GaroMask_FrameTick:
 {
+  LDA.w GaroCooldown : BNE .active_tick
+  LDA.w !CurrentMask : CMP.b #$08 : BEQ .active_tick
+  LDA.w GaroLungeTimer : ORA.w GaroGuardTimer : ORA.w GaroCounterTimer : ORA.w GaroGlideTimer : ORA.w GaroGlideTick : BNE .active_tick
+  RTL
+.active_tick
   ; The cooldown also runs while inactive: a leap is vanilla recoil, which
   ; fails CanAct for its whole flight, and its cooldown must outlast it.
   LDA.w GaroCooldown : BEQ +
@@ -34,8 +39,9 @@ GaroMask_FrameTick:
   +
   JSR GaroMask_LungeTick
   JSR GaroMask_GlideTick
-  JSL GaroMask_CanAct : BCS .active
-  JSL GaroMask_Clear
+  JSL GaroMask_CanAct|$800000 : BCS .active
+  LDA.w GaroGuardTimer : ORA.w GaroCounterTimer : BEQ .done
+    JSL GaroMask_Clear|$800000
   BRA .done
   .active
   LDA.w GaroGuardTimer : BEQ +

@@ -28,7 +28,8 @@
 ;   SprTimerB - %PlayAnimation frame timer
 ; =========================================================
 
-!D5_ACTIVE_ICE_CHUTES = (!ENABLE_D5_BF_PIT_RESET|!ENABLE_D5_AF_PIT_RESET|!ENABLE_D5_GLACIA_CHUTES)
+; AF/BF pit rooms always active (DNG-01); GLACIA_CHUTES adds the five-bay chute path.
+!D5_ACTIVE_ICE_CHUTES = 1
 
 !SPRID              = $D5
 !NbrTiles           = 05  ; OAM slots - 1: the draw writes 6 tiles (16x24 Minish Cap cube)
@@ -430,17 +431,10 @@ if !ENABLE_D5_GLACIA_CHUTES == 1
   .inside
     PLX : LDA.b #$00 : RTS
 else
+  ; Shipped AF/BF pit rooms (DNG-01)
   LDA.b $A0
-if !ENABLE_D5_BF_PIT_RESET == 1
-  CMP.b #$BF
-if !ENABLE_D5_AF_PIT_RESET == 1
-  BEQ .matching_low
-  CMP.b #$AF
-endif
-else
-  CMP.b #$AF
-endif
-  BNE .done
+  CMP.b #$BF : BEQ .matching_low
+  CMP.b #$AF : BNE .done
   .matching_low
     LDA.b $A1
   .done

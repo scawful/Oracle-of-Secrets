@@ -758,6 +758,10 @@ DungeonWeb_CheckGustJar:
   JSR DungeonWeb_InGustCone : BCC .calm
   LDA.w !WebGustCharge : CMP.b #$60 : BCS .rip
   CMP.b #$08 : BCC .calm
+    ; Stretch: latch shake + one-shot SFX2.$09 (same crisp inhale as Gust Jar start)
+    LDA.w SprMiscB, X : BNE .stretching
+      LDA.b #$09 : STA.w $012E
+.stretching
     LDA.b #$01 : STA.w SprMiscB, X
     RTS
 .calm

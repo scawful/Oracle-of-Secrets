@@ -144,7 +144,12 @@ Beta1_TempUnlocks_Tick: ; [BETA1_TEMP_REMOVE_FOR_1_0]
   SEP #$30
 
 if defined("KORL_MOUNT_DEFINED")
-  JSL KORL_EnsureInit
+  REP #$20
+  LDA.l KORL_Marker : CMP.w #!KORL_MagicMarker
+  SEP #$20
+  BEQ +
+    JSL KORL_EnsureInit|$800000
+  +
   JSR Beta1_CheckKorlDocksMooring
 endif
   JSR Beta1_EvalUnlockRules
@@ -463,10 +468,8 @@ Beta1_EvalUnlockRules: ; [BETA1_TEMP_REMOVE_FOR_1_0]
     STA.l $7E0000, X
 
   .next
-  REP #$20
-  TYA : CLC : ADC.w #$0008 : TAY
-  SEP #$20
-  BRL .loop
+  INY #8
+  BRA .loop
 
   .done
   SEP #$30

@@ -12,7 +12,7 @@
 ; vanilla white fade (Module19_0D) ends.
 ;
 ; Seed art: Items/gfx/magic_bean.bin tiles 0,1 (top) and 8,9 (bottom).
-; Included from Sprites/Bosses/ganondorf.asm (bank $2A).
+; Included from Core/finale_cutscenes.asm (bank $6D, decoupled from Ganondorf boss bank $2A).
 
 !FinaleSeed_RaiseFrames = $A0
 !FinaleSeed_Oam         = $09F0        ; OAM slot 124

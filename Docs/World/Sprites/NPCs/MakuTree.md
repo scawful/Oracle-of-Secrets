@@ -15,4 +15,4 @@ Link retains his current and maximum health through the first briefing. The D1 e
 
 ## Girl Maku Tree
 
-The `$5A` branch checks collision against the tree’s full footprint. Pressing A at the perimeter shows message `$0233`. The two Maku Trees use separate interaction paths.
+The `$5A` branch checks collision against the tree’s full footprint. Pressing A at the perimeter shows message `$0233` (dialogue gated). When Link still holds the Abyss lock (`SavedWorld == $40`) and has the sword, that talk arms `AbyssIntro_ReturnHome_Step` (spin / flash / Module `$08` reload onto LW `$2A`), which clears `SavedWorld` so the Part 0 storm and respawn lock end. Sword pickup on `$58` is items only. The two Maku Trees use separate interaction paths.

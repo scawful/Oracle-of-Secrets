@@ -337,7 +337,19 @@ FeatherFlip_IsActive:
 ; Preserves A, X, Y, P, DBR.
 FeatherFlip_FrameTick:
 {
-  PHP : REP #$30 : PHA : PHX : PHY : SEP #$30
+  PHP : REP #$20 : PHA
+  ; Fast idle exit before saving X/Y when initialized & inactive; tail-call RocsCape cleanly.
+  LDA.l FeatherFlip_Marker : CMP.w #!FEATHER_FLIP_MAGIC : BNE .full
+  SEP #$20
+  LDA.l FeatherFlip_Timer : ORA.l FeatherFlip_Active : BNE .full
+  REP #$20 : PLA : PLP
+if defined("ROCS_CAPE_DEFINED")
+  JML RocsCape_FrameTick|$800000
+else
+  RTL
+endif
+.full
+  REP #$30 : PHX : PHY : SEP #$30
   ; Cold-init marker safely if uninitialized
   LDA.l FeatherFlip_Marker   : CMP.b #(!FEATHER_FLIP_MAGIC&$FF) : BNE .clear_and_exit
   LDA.l FeatherFlip_Marker+1 : CMP.b #(!FEATHER_FLIP_MAGIC>>8)  : BNE .clear_and_exit
@@ -360,7 +372,7 @@ FeatherFlip_FrameTick:
 
   .done
 if defined("ROCS_CAPE_DEFINED")
-  JSL RocsCape_FrameTick
+  JSL RocsCape_FrameTick|$800000
 endif
   REP #$30 : PLY : PLX : PLA : PLP
   RTL

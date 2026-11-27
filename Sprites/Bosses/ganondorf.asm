@@ -1567,8 +1567,7 @@ ApplyGanondorfPalette:
   RTL
 }
 
-; Triforce room: Link raises the Maku Seed before the credits.
-incsrc "../../Core/finale_seed_raise.asm"
+; Finale Maku Seed raise cutscene decoupled to Core/finale_cutscenes.asm (Bank $6D).
 
   incsrc "ganon_beast.asm"
 

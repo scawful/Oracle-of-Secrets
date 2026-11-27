@@ -28,6 +28,11 @@
 ;   0x187/0x188/0x189/0x18B, 0x033 - Toto Ranch milk sale on later visits
 ;           (BottleMan's texts, replaces 0x10E)
 ;
+; D5 CURSE LIFT (shipped; ENABLE_RANCH_MILK retired):
+;   Live $7EF37A & !Crystal_D5_GlaciaEstate gates milk sales and the
+;   auto SideQuest2_RanchGirl latch. Epona's Song still grants with the
+;   Ocarina (early access). No comment-only Twinrova check remains.
+;
 ; FLAGS WRITTEN:
 ;   SideQuestProg2 |= 0x01 - Ranch Girl revealed (Ocarina given)
 ;   $7EF34C = 1 - Ocarina obtained (Lv1)

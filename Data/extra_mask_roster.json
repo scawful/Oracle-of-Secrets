@@ -19,8 +19,8 @@
       "slug": "frog",
       "name": "FROG MASK",
       "bank": "0x7C",
-      "source_kind": "zspr",
-      "source_path": "/Users/scawful/Zelda/froglink.4.zspr"
+      "source_kind": "mc_frog",
+      "source_path": "Data/graphics/link/mc_frog.4bpp"
     },
     {
       "id": 3,

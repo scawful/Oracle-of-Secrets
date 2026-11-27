@@ -81,41 +81,17 @@ HeavySword_ShieldLevel:
 }
 
 ; Grants the Broken Greatblade (owned, not reforged; plus the initialized
-; bit after an old-save sync). Not wired to the smith's partner: the text is
-; a draft. Any M/X; keeps A/X/Y.
+; bit after an old-save sync). Wired to Lupo Mountain OW $5E Goron via
+; HeavySword_LupoGoronTalk. Any M/X/DBR/DP; keeps A/X/Y/P/DBR/DP.
 HeavySword_GrantBroken:
-{
-  PHP : SEP #$30 : PHA
-  LDA.l SwordSlotFlags : BMI +
-  JSL SwordSlots_Sync
-+
-  LDA.l SwordSlotFlags : AND.b #!SwordSlot_HeavyReforged^$FF
-  ORA.b #!SwordSlot_HeavyOwned|!SwordSlot_Initialized
-  STA.l SwordSlotFlags
-  PLA : PLP
-  RTL
-}
+  JML HeavySword_GrantBroken_Bank6A
 
 ; The smiths reforge the Greatblade: sets the reforged bit and, while the
 ; heavy slot is equipped, raises Sword to the reforged level and reloads its
-; tiles/palette. Not wired to the smiths. Any M/X, DP=$0000; keeps A/X/Y.
+; tiles/palette. Wired to Smith state 0 via HeavySword_SmithState0Hook.
+; Any M/X/DBR/DP; keeps A/X/Y/P/DBR/DP and SwordSlots DP scratch.
 HeavySword_Reforge:
-{
-  PHP : SEP #$30 : PHA : PHX : PHY
-  LDA.l SwordSlotFlags : BMI +
-  JSL SwordSlots_Sync
-+
-  LDA.l SwordSlotFlags
-  ORA.b #!SwordSlot_HeavyOwned|!SwordSlot_HeavyReforged|!SwordSlot_Initialized
-  STA.l SwordSlotFlags
-  AND.b #!SwordSlot_HeavyEquipped : BEQ +
-  LDA.b #!HEAVY_SWORD_LEVEL : STA.l Sword
-  JSL SwordSlots_ExitReload
-  LDA.b #$01 : STA.b $15              ; upload the new sword palette at NMI
-+
-  PLY : PLX : PLA : PLP
-  RTL
-}
+  JML HeavySword_Reforge_Bank6A
 
 ; Carry set = Reforged Heavy Sword (Goronblade) is actively equipped.
 ; Broken Heavy Blade (!SwordSlot_HeavyReforged == 0) and Story Blade return CLC.
@@ -367,10 +343,12 @@ org $078102 ; @hook module=Items name=HeavySword_ControlFrameHook kind=jsl targe
 pullpc
 
 ; =========================================================
-; Post-Beta-1 Wiring (Bank $6A, zero bytes added to Bank $2B)
+; Post-Beta-1 Wiring (Bank $6A, shrinks Bank $2B footprint)
+; - HeavySword_GrantBroken_Bank6A / HeavySword_Reforge_Bank6A (ABI/DP-safe).
 ; - Lupo Mountain (OW $5E north Goron) broken Greatblade gift,
 ;   gated on Abyss beach smith partner rescue ($7EF3C9 & $20).
-; - Smiths Hut (Rm $0121) Dwarven Swordsmith reforge of Broken Greatblade.
+; - Smiths Hut (Rm $0121) Dwarven Swordsmith reforge of Broken Greatblade,
+;   gated on beach rescue ($7EF3C9 & $20) AND D6 Goron Mines ($7EF37A & $01).
 ; =========================================================
 !HEAVY_SWORD_RESCUE_GATE_MSG = $01B0 ; placeholder until final story binding
 !HEAVY_SWORD_GRANT_MSG       = $01B2 ; placeholder until final story binding
@@ -385,9 +363,85 @@ org $06B404 ; @hook module=Items name=HeavySword_SmithState0Hook kind=jml target
 assert pc() == $06B40C
 
 org $6A8000
-; Called from Sprites/NPCs/goron.asm EonGoron_Main (M=8, X=8, X=sprite slot).
+; Hardened GrantBroken implementation in Bank $6A.
+; Entry: any M/X/DBR/DP. Preserves 16-bit A/X/Y, P, DBR, and DP.
+HeavySword_GrantBroken_Bank6A:
+{
+  PHP
+  REP #$30
+  PHA : PHX : PHY
+  PHB : PHD
+  PEA.w $0000 : PLD
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+
+  LDA.l SwordSlotFlags : BMI +
+  JSL SwordSlots_Sync
+  SEP #$30
++
+  LDA.l SwordSlotFlags : AND.b #!SwordSlot_HeavyReforged^$FF
+  ORA.b #!SwordSlot_HeavyOwned|!SwordSlot_Initialized
+  STA.l SwordSlotFlags
+
+  PLD : PLB
+  REP #$30
+  PLY : PLX : PLA
+  PLP
+  RTL
+}
+
+; Hardened Reforge implementation in Bank $6A.
+; Preserves 16-bit A/X/Y, P, DBR, DP, and DP scratch ($00-$07, $C8-$CD)
+; across SwordSlots_ExitReload (DecompressSwordGraphics / Palettes_Load_Sword).
+HeavySword_Reforge_Bank6A:
+{
+  PHP
+  REP #$30
+  PHA : PHX : PHY
+  PHB : PHD
+  PEA.w $0000 : PLD
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+
+  LDA.l SwordSlotFlags : BMI +
+  JSL SwordSlots_Sync
+  SEP #$30
++
+  LDA.l SwordSlotFlags
+  ORA.b #!SwordSlot_HeavyOwned|!SwordSlot_HeavyReforged|!SwordSlot_Initialized
+  STA.l SwordSlotFlags
+  AND.b #!SwordSlot_HeavyEquipped : BEQ .done
+
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $C8 : PHA : LDA.b $CA : PHA : LDA.b $CC : PHA
+  SEP #$30
+
+  LDA.b #!HEAVY_SWORD_LEVEL : STA.l Sword
+  JSL SwordSlots_ExitReload
+  SEP #$30
+  LDA.b #$01 : STA.b $15              ; upload the new sword palette at NMI
+
+  REP #$20
+  PLA : STA.b $CC : PLA : STA.b $CA : PLA : STA.b $C8
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+
+.done
+  PLD : PLB
+  REP #$30
+  PLY : PLX : PLA
+  PLP
+  RTL
+}
+
+; Called from Sprites/NPCs/goron.asm EonGoron_Main (X=sprite slot).
 HeavySword_LupoGoronTalk:
 {
+  PHP : PHB : PHD
+  PEA.w $0000 : PLD
+  SEP #$30
+  LDA.b #$00 : PHA : PLB              ; ensure $0000-$1FFF WRAM mirror (SprYH)
+
   LDA.b $8A : CMP.b #$5E : BNE .default_talk
   LDA.w SprYH, X : CMP.b #$07 : BCS .default_talk
 
@@ -400,35 +454,39 @@ HeavySword_LupoGoronTalk:
   LDY.b #(!HEAVY_SWORD_GRANT_MSG>>8)
   LDA.b #(!HEAVY_SWORD_GRANT_MSG&$FF)
   JSL Sprite_ShowSolicitedMessage
-  BCC .done
+  BCC .exit
     JSL HeavySword_GrantBroken
-  .done
-  RTL
+    BRA .exit
 
   .need_rescue
   LDY.b #(!HEAVY_SWORD_RESCUE_GATE_MSG>>8)
   LDA.b #(!HEAVY_SWORD_RESCUE_GATE_MSG&$FF)
-  JSL Sprite_ShowSolicitedMessage
-  RTL
+  BRA .show_and_exit
 
   .already_owned
   LDY.b #(!HEAVY_SWORD_GRANTED_MSG>>8)
   LDA.b #(!HEAVY_SWORD_GRANTED_MSG&$FF)
-  JSL Sprite_ShowSolicitedMessage
-  RTL
+  BRA .show_and_exit
 
   .default_talk
   LDY.b #$01
   LDA.b #$B0
+
+  .show_and_exit
   JSL Sprite_ShowSolicitedMessage
+
+  .exit
+  PLD : PLB : PLP
   RTL
 }
 
 ; Hooks Rm $0121 Sprite_Smith ($06:B404, M=8, X=8, X=sprite slot).
-; Preserves vanilla Smith flows while adding Broken Greatblade -> L3 reforge.
+; Preserves vanilla Smith flows while adding Broken Greatblade -> L3 reforge
+; gated on both beach rescue ($7EF3C9 & $20) and D6 clear (Crystals & $01).
 HeavySword_SmithState0Hook:
 {
   LDA.l $7EF3C9 : AND.b #$20 : BEQ .not_rescued
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BEQ .vanilla_rescued
   LDA.l SwordSlotFlags
   AND.b #!SwordSlot_HeavyOwned|!SwordSlot_HeavyReforged
   CMP.b #!SwordSlot_HeavyOwned
