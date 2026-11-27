@@ -231,6 +231,14 @@
       "source_set": "shared",
       "path": "Sprites/all_sprites.asm"
     },
+    "shared:Overworld/weather_system.asm": {
+      "source_set": "shared",
+      "path": "Overworld/weather_system.asm"
+    },
+    "shared:Sprites/NPCs/farore.asm": {
+      "source_set": "shared",
+      "path": "Sprites/NPCs/farore.asm"
+    },
     "shared:Sprites/NPCs/eon_owl.asm": {
       "source_set": "shared",
       "path": "Sprites/NPCs/eon_owl.asm"
@@ -3519,6 +3527,29 @@
         "org $37F200",
         "Bank37NpcTail_CodeStart:",
         "Bank37NpcTail_CodeEnd:"
+      ]
+    },
+    {
+      "id": "glade_intro_bank6d_6dd800",
+      "owner": "Glade ambush intro: weather boat-rain hook + Farore $2A/SW $80 glade helpers in the Bank $6D gap after GlaciaWitches",
+      "space": "snes_rom",
+      "base": 7198720,
+      "size": 2048,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Compiled ROM code in fixed LoROM Bank $6D slot $6DD800-$6DDFFF: Weather_UnderworldRainSFX at $6DD800-$6DD87F, Farore helpers from $6DD880 (assert below reserved $6DE000).",
+      "reset": "Build owns this slot; no runtime ROM writes.",
+      "save": "No SRAM format change beyond Part00Flags bit 5 (!Part00_BoatExited, Core/sram.asm).",
+      "provenance": [
+        "shared:Overworld/overworld.asm",
+        "shared:Overworld/weather_system.asm",
+        "shared:Sprites/NPCs/farore.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6DD800",
+        "org $6DD880",
+        "Farore_Bank6DGladeStart:"
       ]
     },
     {
