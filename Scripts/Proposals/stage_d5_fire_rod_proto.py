@@ -742,43 +742,98 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
     room_reports.append(alloc.write_room(0x00BE, be_payload, rm_be["pc"], rm_be["orig_len"]))
 
     # ------------------------------------------------------------------
-    # 6. Room $00DC: Return stair (52,36) 0x139 + Option B2 throat cut + chest move + hygiene
+    # 6. Room $00DC: Return stair (52,36) 0x139, finished Estate walls,
+    #    revised Estate furniture (carpets, bookcases, barrels), and
+    #    puzzle anti-bypass blocks at (28,43) & (38,43).
     # ------------------------------------------------------------------
     rm_dc = parse_room_stream(buf, 0x00DC)
     l0 = rm_dc["lists"][0]
     assert dec_obj(l0[48])[0] == 0xF99 and dec_obj(l0[48])[1:] == (54, 40)
     assert dec_obj(l0[92])[0] == 0x138 and dec_obj(l0[92])[1:] == (9, 6)
-    dc_remove = {13, 14, 18, 19, 25, 26, 29, 30, 33, 36, 49, 58, 59, 70, 71, 73, 75, 81}
+    dc_remove = {
+        1, 6, 10, 11, 13, 14, 15, 18, 19, 25, 26, 29, 30, 33, 36,
+        40, 41, 46, 47, 49, 50, 54, 55, 57, 58, 59, 62, 63, 65,
+        66, 67, 68, 69, 70, 71, 72, 74, 75, 76, 77, 81, 84, 85, 88,
+        111, 112,
+    }
     new_l0 = []
     for i, rec in enumerate(l0):
         if i in dc_remove:
             continue
         if i == 8:
-            new_l0.append(enc_obj(0x0062, 40, 53, 2))
-        elif i == 41:
-            new_l0.append(enc_obj(0x005E, 24, 43, 0))
+            # East leg of right south pier (40,53..58) matching y=58 south wall
+            new_l0.append(enc_obj(0x0062, 40, 53, 3))
+        elif i == 20:
+            # West-peninsula inner wall behind corners [021] (20,28) and [020] (20,41), plus centered pilaster
+            new_l0.append(enc_obj(0x0061, 20, 32, 5))
+            new_l0.append(rec)
+            new_l0.append(enc_obj(0x0090, 20, 33, 2))
         elif i == 48:
+            # Relocated Small Key chest beside divider spur; keep carpet under chest area cleanly
+            new_l0.append(enc_obj(0x0033, 50, 45, 1))
+            new_l0.append(enc_obj(0x0034, 50, 44, 4))
+            new_l0.append(enc_obj(0x0034, 52, 49, 2))
+            new_l0.append(enc_obj(0x0071, 49, 45, 0))
             new_l0.append(enc_obj(0x0F99, 48, 41))
-        elif i == 57:
+        elif i == 56:
+            # Align right south pier outer SE corner & close south edge across y=60..61
+            new_l0.append(enc_obj(0x0061, 48, 53, 3))
+            new_l0.append(enc_obj(0x0090, 48, 53, 1))
+            new_l0.append(enc_obj(0x0101, 48, 58))
             new_l0.append(enc_obj(0x00C0, 44, 53, 1))
-        elif i == 67:
-            new_l0.append(enc_obj(0x00C0, 16, 53, 1))
-        elif i == 68:
+            new_l0.append(enc_obj(0x0000, 44, 60, 2))
+        elif i == 92:
+            # NW stair landing carpet + center gallery library alcoves + anti-bypass row at y=43
+            new_l0.append(enc_obj(0x0070, 9, 10, 3))
+            new_l0.append(enc_obj(0x0071, 8, 10, 12))
+            new_l0.append(enc_obj(0x0071, 13, 10, 12))
+            new_l0.append(enc_obj(0x0FDC, 24, 22))
+            new_l0.append(enc_obj(0x0FDC, 34, 22))
+            new_l0.append(enc_obj(0x0129, 30, 22))
+            new_l0.append(enc_obj(0x005E, 24, 43, 0))
+            new_l0.append(enc_obj(0x005E, 28, 43, 0))
             new_l0.append(enc_obj(0x005E, 34, 43, 0))
+            new_l0.append(enc_obj(0x005E, 38, 43, 0))
+            new_l0.append(enc_obj(0x00BC, 6, 56, 0))
+            new_l0.append(enc_obj(0x0FDE, 8, 56))
+            new_l0.append(enc_obj(0x00BC, 10, 56, 0))
         else:
             new_l0.append(rec)
-        # Insert clean Option B2 throat (y=32..35 continuous wall + 0x102 (58,32), y=36..39 floor -> (52,36) stair, y=40..43 solid 0x0002 rim)
+        # Keep return bay & Option B2 throat (y=32..35 continuous wall, y=36..39 open floor + sealed 0x139, y=40..43 finished spur)
         if i == 32:
             new_l0.extend([
                 enc_obj(0x0106, 40, 32),
                 enc_obj(0x0001, 44, 32, 7),
                 enc_obj(0x0102, 58, 32),
+                enc_obj(0x00B7, 46, 28, 3),
                 enc_obj(0x00C4, 44, 36, 4),
                 enc_obj(0x0001, 52, 36, 4),
                 enc_obj(0x0062, 58, 36, 11),
-                enc_obj(0x0002, 40, 40, 4),
+                enc_obj(0x005E, 40, 40, 0),
+                enc_obj(0x005E, 40, 42, 0),
+                enc_obj(0x0FDC, 42, 40),
             ])
-    new_l0.append(enc_obj(0x0139, 52, 36))  # slot 1 -> $00AE
+        elif i == 64:
+            # Close left south pier cleanly flush with y=58..61 continuous south wall
+            new_l0.extend([
+                enc_obj(0x0062, 12, 53, 3),
+                enc_obj(0x0061, 20, 53, 3),
+                enc_obj(0x0103, 12, 58),
+                enc_obj(0x0101, 20, 58),
+                enc_obj(0x0103, 40, 58),
+                enc_obj(0x0002, 24, 58, 8),
+                enc_obj(0x00B7, 26, 58, 5),
+                enc_obj(0x00C0, 16, 53, 1),
+                enc_obj(0x0000, 16, 60, 2),
+            ])
+    new_l0.extend([
+        enc_obj(0x00B6, 8, 6, 3),
+        enc_obj(0x00B7, 10, 28, 2),
+        enc_obj(0x0102, 16, 6),
+        enc_obj(0x0138, 9, 6),   # re-draw NW stair above carpet/pilaster
+        enc_obj(0x00B6, 52, 36, 2), # clear y=39 stair sill under 0x139 for Estate $82
+        enc_obj(0x0139, 52, 36), # slot 1 -> $00AE
+    ])
     dc_payload = serialize_room_stream(rm_dc["hdr2"], [new_l0, rm_dc["lists"][1], rm_dc["lists"][2]], rm_dc["doors"], rm_dc["has_f0ff"])
     room_reports.append(alloc.write_room(0x00DC, dc_payload, rm_dc["pc"], rm_dc["orig_len"]))
     hdr_pc, hdr = read_header(buf, 0x00DC)

@@ -285,10 +285,10 @@ AbyssGbc_GetStyle:
 
 ; 64-byte style table for rooms $009E-$00DD ($81 = Glacia B1 Blue Caves, $89 = B2 Red Caves, $82 = Glacia Estate, $00 = other).
 GlaciaCave_RoomStyle:
-  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F B2 red; $AC,$AD estate)
-  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF B2 red; $BB-$BD estate)
+  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F B2 red non-puzzle; $AC,$AD estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF ice-puzzle blue; $BB-$BD estate)
   db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $BE-$CD ($BE,$BF,$CD B1 blue; $CB,$CC estate)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $81, $81 ; $CE-$DD ($CE,$CF,$DC,$DD B1 blue; $DB estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $CE-$DD ($CE,$CF,$DD B1 blue; $DB,$DC estate)
 
 ; Replaces REP #$30 : LDA.w #$2000 : STA.w VMADDR at $00E219. Every full BG
 ; sheet load passes here, so the recorded style always matches VRAM.
@@ -373,6 +373,7 @@ org $45C000
 GlaciaEstate_Slot0_61: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
 GlaciaEstate_Slot2_14: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
 GlaciaEstate_Slot5_27: incbin "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot5.lz2"
-assert pc() <= $45F000, "Glacia Estate door/pilaster sheets bank $45 overrun"
+incsrc "Dungeons/estate_door_frames.asm"
+assert pc() <= $45F000, "Estate door art and draw routines exceed bank $45 allocation"
 
 pullpc

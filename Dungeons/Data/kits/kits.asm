@@ -19,7 +19,7 @@
 ;   blocked object 116: not a selector class: the candidate draws other words in rooms 0CE
 ;   blocked object 117: not a selector class: the candidate draws other words in rooms 0CE
 ;   blocked object FE7: not a selector class: the candidate draws other words in rooms 0AE
-; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Deep Ice House Red Ice kit ($9E,$9F,$AE,$AF): shares private row $18 & GlaciaCave Slot0/2/5/Anim5D sheets from glacia_cave_art17 while routing sync_style $89 through WallSel_LoadExpandedPal for unified crimson-ruby BG1/BG2 rock, deep garnet lower floor (fl1=1), pale ivory-rose marble doors, and sparkling crimson-rose $5D ice.
+; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17).
 ; glacia_estate_timber (N8) [routed]: Glacia Estate Citadel Upper v4 (MC DarkCastle1 gothic stone + calm ToD2 ice trim, protected 0x0032 logs/furnace/chairs on Pal 2 LOW, obsidian floor on Row3 HI, MC Link's House hearth/crates/barrels & Hyrule Library bookcases on Row2 LO/Pal2 LO, crimson carpet+night ceiling on Row7 HI).
 ; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (row $1C, sync $87, Bank $45, zero $DF-$FE sheets consumed).
 ; zora_dark_v10 (N2) [routed]: D4 Zora Temple dark completion-v10 walls (N2). Relocates 4 high-palette Slot-0 tiles (01E/01F/022/032 -> 0C8/0D4/0D5/0D6) into free Slot-3 cells and updates 0C1/0D2 in place. Uses WallSel Row $19 + Palette $1A + WallSel_RemapBg Slot-3 redirect ($08 -> Bank $45 stream) so 0 global $DF-$FE sheet IDs are consumed and Kalyxo Castle (blk=$01) + Zora Chambers ($105) have 0 px bleed.
@@ -149,12 +149,13 @@ assert pc() == $1BE10C, "kit palette must be exactly 90 words"
 pullpc
 
 ; ---- kit glacia_cave_art17 -> profile 3 glacia_cave_art17 ----
+assert read1(($220000|read2($228000+$15C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15C))+1)*4)) == $08, "room $0AE header no longer matches kit glacia_cave_art17"
+assert read1(($220000|read2($228000+$15E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15E))+1)*4)) == $08, "room $0AF header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$17C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$17C))+1)*4)) == $08, "room $0BE header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$17E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$17E))+1)*4)) == $08, "room $0BF header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$19A))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$19A))+1)*4)) == $08, "room $0CD header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$19C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$19C))+1)*4)) == $08, "room $0CE header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$19E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$19E))+1)*4)) == $08, "room $0CF header no longer matches kit glacia_cave_art17"
-assert read1(($220000|read2($228000+$1B8))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B8))+1)*4)) == $08, "room $0DC header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$1BA))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1BA))+1)*4)) == $08, "room $0DD header no longer matches kit glacia_cave_art17"
 if read2($228000+$25E) >= $8000
   assert read1(($220000|read2($228000+$25E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$25E))+1)*4)) == $08, "room $12F header no longer matches kit glacia_cave_art17"
@@ -189,8 +190,6 @@ pullpc
 ; ---- kit glacia_cave_b2_red -> profile 15 glacia_cave_b2_red ----
 assert read1(($220000|read2($228000+$13C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$13C))+1)*4)) == $08, "room $09E header no longer matches kit glacia_cave_b2_red"
 assert read1(($220000|read2($228000+$13E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$13E))+1)*4)) == $08, "room $09F header no longer matches kit glacia_cave_b2_red"
-assert read1(($220000|read2($228000+$15C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15C))+1)*4)) == $08, "room $0AE header no longer matches kit glacia_cave_b2_red"
-assert read1(($220000|read2($228000+$15E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15E))+1)*4)) == $08, "room $0AF header no longer matches kit glacia_cave_b2_red"
 
 ; ---- kit glacia_estate_timber -> profile 2 glacia_frozen_timber ----
 assert read1(($220000|read2($228000+$158))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$158))+1)*4)) == $08, "room $0AC header no longer matches kit glacia_estate_timber"
@@ -201,6 +200,8 @@ assert read1(($220000|read2($228000+$17A))+2) == $0B && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$196))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$196))+1)*4)) == $08, "room $0CB header no longer matches kit glacia_estate_timber"
 assert read1(($220000|read2($228000+$198))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$198))+1)*4)) == $08, "room $0CC header no longer matches kit glacia_estate_timber"
 assert read1(($220000|read2($228000+$1B6))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B6))+1)*4)) == $08, "room $0DB header no longer matches kit glacia_estate_timber"
+assert read1(($220000|read2($228000+$1B8))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B8))+1)*4)) == $08, "room $0DC header no longer matches kit glacia_estate_timber"
+assert read1($00E0CC) == $01, "kit glacia_estate_timber slot 1 source is not sheet $01"
 assert read1($00DDC3) == $0B, "kit glacia_estate_timber slot 3 source is not sheet $0B"
 assert read1($00DDC6) == $1D, "kit glacia_estate_timber slot 6 source is not sheet $1D"
 pushpc
@@ -224,7 +225,7 @@ org $1BE490 ; @hook module=Dungeons kind=data protected_size=180
   dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
   dw read2($1BDA94), read2($1BDA96), read2($1BDA98), $2082, $38E4, $5165
   dw $6628, $6A69, $72ED, $7B73, read2($1BDAA8), $0C26
-  dw $104B, $146F, $20B4, $2E9A, $24C4, $3507
+  dw $104B, $146F, $20B4, $2E9A, $7756, $7FBA
 assert pc() == $1BE544, "kit palette must be exactly 90 words"
 pullpc
 
@@ -271,6 +272,8 @@ WallSel_KitSheet_FD:  ; glacia_cave_art17 slot 3
   incbin "Dungeons/Data/kits/glacia_cave_art17.slot3.lz2"
 WallSel_KitSheet_F4:  ; glacia_cave_art17 slot 6
   incbin "Dungeons/Data/kits/glacia_cave_art17.slot6.lz2"
+WallSel_KitRemap_glacia_estate_timber_slot1:  ; glacia_estate_timber slot 1
+  incbin "Dungeons/Data/kits/glacia_estate_timber.slot1.lz2"
 WallSel_KitSheet_FE:  ; glacia_estate_timber slot 3
   incbin "Dungeons/Data/kits/glacia_estate_timber.slot3.lz2"
 WallSel_KitSheet_F3:  ; glacia_estate_timber slot 6
@@ -311,102 +314,111 @@ WallSel_RemapBg:
   RTL
 .in_uw
   LDA.l $7E0AA2
-  CMP.b #$19 : BNE .next_row_0
-  CPX.w #$0002 : BNE .next_0_0
+  CMP.b #$17 : BNE .next_row_0
+  CPX.w #$0001 : BNE .next_0_0
+  LDA.b #WallSel_KitRemap_glacia_estate_timber_slot1&$FF : STA.b $C8
+  LDA.b #(WallSel_KitRemap_glacia_estate_timber_slot1>>8)&$FF : STA.b $C9
+  LDA.b #(WallSel_KitRemap_glacia_estate_timber_slot1>>16)&$FF : STA.b $CA
+  RTL
+.next_0_0
+  RTL
+.next_row_0
+  CMP.b #$19 : BNE .next_row_1
+  CPX.w #$0002 : BNE .next_1_0
   LDA.b #WallSel_KitRemap_d6_goron_timber_slot0&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot0>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot0>>16)&$FF : STA.b $CA
   RTL
-.next_0_0
-  CPX.w #$0003 : BNE .next_0_1
+.next_1_0
+  CPX.w #$0003 : BNE .next_1_1
   LDA.b #WallSel_KitRemap_d6_goron_timber_slot1&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot1>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot1>>16)&$FF : STA.b $CA
   RTL
-.next_0_1
-  CPX.w #$0012 : BNE .next_0_2
+.next_1_1
+  CPX.w #$0012 : BNE .next_1_2
   LDA.b #WallSel_KitRemap_d6_goron_timber_slot2&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot2>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot2>>16)&$FF : STA.b $CA
   RTL
-.next_0_2
-  CPX.w #$0009 : BNE .next_0_3
+.next_1_2
+  CPX.w #$0009 : BNE .next_1_3
   LDA.b #WallSel_KitRemap_d6_goron_timber_slot3&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot3>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot3>>16)&$FF : STA.b $CA
   RTL
-.next_0_3
-  CPX.w #$0029 : BNE .next_0_4
+.next_1_3
+  CPX.w #$0029 : BNE .next_1_4
   LDA.b #WallSel_KitRemap_d6_goron_timber_slot5&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot5>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_timber_slot5>>16)&$FF : STA.b $CA
   RTL
-.next_0_4
+.next_1_4
   RTL
-.next_row_0
-  CMP.b #$1A : BNE .next_row_1
-  CPX.w #$0002 : BNE .next_1_0
+.next_row_1
+  CMP.b #$1A : BNE .next_row_2
+  CPX.w #$0002 : BNE .next_2_0
   LDA.b #WallSel_KitRemap_d6_goron_faceted_slot0&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot0>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot0>>16)&$FF : STA.b $CA
   RTL
-.next_1_0
-  CPX.w #$0003 : BNE .next_1_1
+.next_2_0
+  CPX.w #$0003 : BNE .next_2_1
   LDA.b #WallSel_KitRemap_d6_goron_faceted_slot1&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot1>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot1>>16)&$FF : STA.b $CA
   RTL
-.next_1_1
-  CPX.w #$0012 : BNE .next_1_2
+.next_2_1
+  CPX.w #$0012 : BNE .next_2_2
   LDA.b #WallSel_KitRemap_d6_goron_faceted_slot2&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot2>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot2>>16)&$FF : STA.b $CA
   RTL
-.next_1_2
-  CPX.w #$0009 : BNE .next_1_3
+.next_2_2
+  CPX.w #$0009 : BNE .next_2_3
   LDA.b #WallSel_KitRemap_d6_goron_faceted_slot3&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot3>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot3>>16)&$FF : STA.b $CA
   RTL
-.next_1_3
-  CPX.w #$0029 : BNE .next_1_4
+.next_2_3
+  CPX.w #$0029 : BNE .next_2_4
   LDA.b #WallSel_KitRemap_d6_goron_faceted_slot5&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot5>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot5>>16)&$FF : STA.b $CA
   RTL
-.next_1_4
+.next_2_4
   RTL
-.next_row_1
-  CMP.b #$1B : BNE .next_row_2
-  CPX.w #$0008 : BNE .next_2_0
+.next_row_2
+  CMP.b #$1B : BNE .next_row_3
+  CPX.w #$0008 : BNE .next_3_0
   LDA.b #WallSel_KitRemap_zora_dark_v10_slot3&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_zora_dark_v10_slot3>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_zora_dark_v10_slot3>>16)&$FF : STA.b $CA
   RTL
-.next_2_0
+.next_3_0
   RTL
-.next_row_2
-  CMP.b #$1C : BNE .next_row_3
-  CPX.w #$0061 : BNE .next_3_0
+.next_row_3
+  CMP.b #$1C : BNE .next_row_4
+  CPX.w #$0061 : BNE .next_4_0
   LDA.b #WallSel_KitRemap_hos_timber_a_slot0&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_hos_timber_a_slot0>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_hos_timber_a_slot0>>16)&$FF : STA.b $CA
   RTL
-.next_3_0
-  CPX.w #$0013 : BNE .next_3_1
+.next_4_0
+  CPX.w #$0013 : BNE .next_4_1
   LDA.b #WallSel_KitRemap_hos_timber_a_slot2&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_hos_timber_a_slot2>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_hos_timber_a_slot2>>16)&$FF : STA.b $CA
   RTL
-.next_3_1
-  CPX.w #$0007 : BNE .next_3_2
+.next_4_1
+  CPX.w #$0007 : BNE .next_4_2
   LDA.b #WallSel_KitRemap_hos_timber_a_slot3&$FF : STA.b $C8
   LDA.b #(WallSel_KitRemap_hos_timber_a_slot3>>8)&$FF : STA.b $C9
   LDA.b #(WallSel_KitRemap_hos_timber_a_slot3>>16)&$FF : STA.b $CA
   RTL
-.next_3_2
+.next_4_2
   RTL
-.next_row_3
+.next_row_4
   PHX : JSL Oracle_WallSel_GetSyncStyle : PLX
   CMP.b #$86 : BNE .oosg_next_0
   CPX.w #$0001 : BNE .oosg_next_0
@@ -662,6 +674,7 @@ WallSel_LoadExpandedPal:
   RTL
 ; ---- WSR2 read-only remap & expanded-palette metadata tables ----
 WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
+  db $17, $01 : dl WallSel_KitRemap_glacia_estate_timber_slot1
   db $19, $02 : dl WallSel_KitRemap_d6_goron_timber_slot0
   db $19, $03 : dl WallSel_KitRemap_d6_goron_timber_slot1
   db $19, $12 : dl WallSel_KitRemap_d6_goron_timber_slot2

@@ -13,7 +13,8 @@
     "0BD",
     "0CB",
     "0CC",
-    "0DB"
+    "0DB",
+    "0DC"
   ],
   "isolated_sibling_kits": [
     "glacia_cave_art17"
@@ -125,7 +126,7 @@
       ]
     },
     {
-      "role": "Row 7 HIGH - Crimson Damask Carpet ($0C6) & Nocturnal Ceiling ($0E1)",
+      "role": "Row 7 HIGH - Crimson Damask Carpet ($0C6) & Frosted Light-Blue Ceiling ($3C15)",
       "first": 83,
       "words": [
         "$0C26",
@@ -133,8 +134,8 @@
         "$146F",
         "$20B4",
         "$2E9A",
-        "$24C4",
-        "$3507"
+        "$7756",
+        "$7FBA"
       ]
     }
   ],

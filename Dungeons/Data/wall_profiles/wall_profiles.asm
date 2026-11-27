@@ -18,9 +18,9 @@
 ; profile 15 glacia_cave_b2_red: 37 classes, source ROM 63809fc2, base 5d6b461b, kit glacia_cave_b2_red
 ; group d1 -> d1_grotto_floor: 009 00A 00B 019 01A 01B 02A 02B 031 03A 03B 04A 04B 05A 05B 06A
 ; group d1_shrine23_extra -> d1_grotto_floor: 007 017 032 033 043 053 063
-; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC
-; group glacia_cave_b1 -> glacia_cave_art17: 0BE 0BF 0CD 0CE 0CF 0DC 0DD 12F
-; group glacia_cave_b2 -> glacia_cave_b2_red: 09E 09F 0AE 0AF
+; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC 0DC
+; group glacia_cave_b1 -> glacia_cave_art17: 0BE 0BF 0CD 0CE 0CF 0DD 12F 0AE 0AF
+; group glacia_cave_b2 -> glacia_cave_b2_red: 09E 09F
 ; group abyss_gbc_fortress_finale -> abyss_gbc_ee_p5: 00C 01C 04C 05C 06B 06D 04D 05D 06C 07B 07C 07D 08B 08C 08D 09B 09C 09D 002
 ; group abyss_gbc_origins -> abyss_gbc_ee_p5: 005
 ; group abyss_gbc_volcanic -> abyss_gbc_ee_p5: 004 013 014 015 023 024
@@ -78,10 +78,10 @@ WallSel_RoomProfile:
   db $00, $00, $00, $00, $00, $00, $00, $08, $08, $08, $00, $04, $04, $04, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $08, $08, $08, $00, $04, $04, $04, $00, $00
   db $0E, $0E, $0E, $0E, $0E, $0E, $0E, $08, $08, $08, $00, $04, $04, $04, $0F, $0F
-  db $0E, $00, $00, $00, $00, $00, $0E, $0E, $09, $09, $00, $00, $02, $02, $0F, $0F
+  db $0E, $00, $00, $00, $00, $00, $0E, $0E, $09, $09, $00, $00, $02, $02, $03, $03
   db $0E, $00, $00, $00, $00, $00, $00, $00, $09, $09, $00, $02, $02, $02, $03, $03
   db $00, $00, $00, $00, $00, $00, $00, $00, $09, $06, $00, $02, $02, $03, $03, $03
-  db $04, $04, $04, $00, $00, $00, $00, $09, $09, $09, $09, $02, $03, $03, $00, $00
+  db $04, $04, $04, $00, $00, $00, $00, $09, $09, $09, $09, $02, $02, $03, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $06, $06, $04, $0B, $00, $00, $00, $00, $00, $00, $00, $00
   db $06, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $0A, $00, $00, $00, $00
@@ -270,22 +270,22 @@ WallSel_Data:  ; 3777 words
   dw $D4DA, $54E2, $D4DA, $54E2, $94DB, $14E3, $94DB, $14E3
   dw $D4E0, $D4E4, $D4E0, $D4E4, $94E0, $94E4, $94E0, $94E4
   dw $D4DB, $54E3, $D4DB, $54E3, $94DA, $14E2, $94DA, $14E2
-  dw $D4EB, $54F0, $D4DA, $54E2, $D4F1, $D4F2, $94DB, $14E3
-  dw $D4C1, $D4C7, $D4C8, $D4F3, $94CB, $14D2, $D4D3, $D4D4
-  dw $D4E2, $54DA, $D4F0, $54EB, $94E3, $14DB, $54F2, $54F1
-  dw $54F3, $54C8, $54C7, $54C1, $54D4, $54D3, $94D2, $14CB
-  dw $D4CB, $54D2, $94D3, $94D4, $94C1, $94C7, $94C8, $94F3
-  dw $94F1, $94F2, $D4DB, $54E3, $94EB, $14F0, $94DA, $14E2
-  dw $14D4, $14D3, $D4D2, $54CB, $14F3, $14C8, $14C7, $14C1
-  dw $D4E3, $54DB, $14F2, $14F1, $94E2, $14DA, $94F0, $14EB
-  dw $D4DA, $54E2, $D4C8, $D4CA, $D4F4, $54F5, $D4D3, $D4D4
-  dw $D4FB, $D4C8, $D4C8, $D4CA, $14E1, $D4E5, $D4E5, $D4D4
-  dw $54CA, $54C8, $D4E2, $54DA, $54D4, $54D3, $D4F5, $54F4
-  dw $54CA, $54C8, $54C8, $54FB, $54D4, $54E5, $54E5, $94E1
-  dw $54E1, $94E5, $94E5, $94D4, $94FB, $94C8, $94C8, $94CA
-  dw $94F4, $14F5, $94D3, $94D4, $94DA, $14E2, $94C8, $94CA
-  dw $54CA, $5580, $D4E2, $54DA, $54D4, $54D3, $D581, $55A9
-  dw $54CA, $54C8, $5580, $54C7, $54D4, $55AA, $54E5, $94E1
+  dw $D4EB, $54F0, $D4DA, $54E2, $D4F1, $D4F2, $9444, $14E3
+  dw $D4C1, $5446, $54F3, $D448, $94CB, $14D2, $D458, $9580
+  dw $D4E2, $54DA, $D4F0, $54EB, $94E3, $1444, $54F2, $54F1
+  dw $5448, $D4F3, $D446, $54C1, $1580, $5458, $94D2, $14CB
+  dw $D4CB, $54D2, $9458, $D580, $94C1, $1446, $14F3, $9448
+  dw $94F1, $94F2, $D444, $54E3, $94EB, $14F0, $94DA, $14E2
+  dw $5580, $1458, $D4D2, $54CB, $1448, $94F3, $9446, $14C1
+  dw $D4E3, $5444, $14F2, $14F1, $94E2, $14DA, $94F0, $14EB
+  dw $D4F4, $55A9, $D4C8, $D4CA, $15AA, $54F5, $9470, $D4D4
+  dw $D4E4, $5471, $94FB, $D447, $14E1, $D4E5, $D449, $9581
+  dw $54CA, $54C8, $D5A9, $54F4, $54D4, $1470, $D4F5, $95AA
+  dw $5447, $14FB, $D471, $54E4, $1581, $5449, $54E5, $94E1
+  dw $54E1, $94E5, $9449, $D581, $94E4, $1471, $D4FB, $9447
+  dw $55AA, $14F5, $D470, $94D4, $94F4, $15A9, $94C8, $94CA
+  dw $5581, $1449, $D4E2, $54DA, $1447, $54FB, $9471, $14E4
+  dw $54CA, $5470, $94F5, $D5AA, $54D4, $14D3, $95A9, $14F4
   dw $15A8, $15A7, $15A6, $1591, $1590, $9590, $9591, $95A6
   dw $95A7, $95A8, $55A8, $55A7, $55A6, $5591, $5590, $D590
   dw $D591, $D5A6, $D5A7, $D5A8, $1148, $1168, $1158, $0CAD
@@ -800,7 +800,7 @@ WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   dl WallSel_ProfileBlockset
   dl WallSel_ProfilePalette
   dl WallSel_KitHighPalette
-  db 14, 6, 6
+  db 15, 6, 6
   dl WallSel_ProfileSyncStyle
   pushns
   namespace off
@@ -890,10 +890,14 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$0AE : STA.l $7EFE00+$0AE
   LDA.l read3($0E97F6)-$C0+$0AF : STA.l $7EFE00+$0AF
   RTS
-WallSel_KitPatch0:  ; glacia_estate_timber: 37 chars
+WallSel_KitPatch0:  ; glacia_estate_timber: 45 chars
   LDA.b #$00
   STA.l $7EFE00+$190
   LDA.b #$01
+  STA.l $7EFE00+$044
+  STA.l $7EFE00+$046
+  STA.l $7EFE00+$047
+  STA.l $7EFE00+$049
   STA.l $7EFE00+$0C1
   STA.l $7EFE00+$0C7
   STA.l $7EFE00+$0CA
@@ -917,18 +921,22 @@ WallSel_KitPatch0:  ; glacia_estate_timber: 37 chars
   STA.l $7EFE00+$0F4
   STA.l $7EFE00+$0F5
   STA.l $7EFE00+$180
+  STA.l $7EFE00+$181
   STA.l $7EFE00+$1A7
   STA.l $7EFE00+$1A8
+  STA.l $7EFE00+$1A9
+  STA.l $7EFE00+$1AA
   LDA.b #$04
+  STA.l $7EFE00+$048
+  STA.l $7EFE00+$058
+  STA.l $7EFE00+$070
+  STA.l $7EFE00+$071
   STA.l $7EFE00+$0C8
   STA.l $7EFE00+$0D3
   STA.l $7EFE00+$0E0
   STA.l $7EFE00+$0E4
   STA.l $7EFE00+$0F3
   STA.l $7EFE00+$0FB
-  STA.l $7EFE00+$181
-  STA.l $7EFE00+$1A9
-  STA.l $7EFE00+$1AA
   LDA.b #$10
   STA.l $7EFE00+$191
   LDA.b #$18
@@ -1343,10 +1351,10 @@ WallSel_RoomSyncStyle:
   db $00, $00, $00, $00, $00, $00, $00, $83, $83, $83, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $83, $83, $83, $00, $00, $00, $00, $00, $00
   db $88, $88, $88, $88, $88, $88, $88, $83, $83, $83, $00, $00, $00, $00, $89, $89
-  db $88, $00, $00, $00, $00, $00, $88, $88, $84, $84, $00, $00, $00, $00, $89, $89
+  db $88, $00, $00, $00, $00, $00, $88, $88, $84, $84, $00, $00, $00, $00, $81, $81
   db $88, $00, $00, $00, $00, $00, $00, $00, $84, $84, $00, $00, $00, $00, $81, $81
   db $00, $00, $00, $00, $00, $00, $00, $00, $84, $00, $00, $00, $00, $81, $81, $81
-  db $00, $00, $00, $00, $00, $00, $00, $84, $84, $84, $84, $00, $81, $81, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $84, $84, $84, $84, $00, $00, $81, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $86, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $85, $00, $00, $00, $00
