@@ -88,6 +88,19 @@ class TestShallowRootNexusStager(unittest.TestCase):
         self.assertEqual(edits2["entrance_87"]["prev_room"], "0x0135")
         self.assertEqual(edits2["room_0022_chest"]["item"], "0x4D")
 
+        # 6. Bank $A7 tail claim in Data/resource_claims.json covers 0x0022 and 0x0135 streams
+        import json
+        claims = json.loads((ROOT / "Data/resource_claims.json").read_text(encoding="utf-8"))["claims"]
+        a7_claims = [c for c in claims if c.get("id") == "rom-bank-a7-shallow-root-nexus"]
+        self.assertEqual(len(a7_claims), 1)
+        start = int(a7_claims[0]["start"], 16)
+        end = int(a7_claims[0]["end"], 16)
+        for key in ("room_0022_objects", "room_0135_objects"):
+            pc = int(edits[key]["pc"], 16)
+            n = edits[key]["bytes"]
+            self.assertGreaterEqual(pc, start)
+            self.assertLessEqual(pc + n, end)
+
 
 if __name__ == "__main__":
     unittest.main()

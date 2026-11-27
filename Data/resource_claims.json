@@ -90,6 +90,17 @@
       "mode": "exclusive"
     },
     {
+      "id": "rom-bank-a7-shallow-root-nexus",
+      "surface": "rom_bank",
+      "resource": "rom:bank$A7:$A7F61B",
+      "owner": "maku-story (Act I Shallow Root Nexus 0x0022 & 0x0135)",
+      "start": "0x13F61B",
+      "end": "0x13F700",
+      "allowed_branches": ["master", "agy/maku-mouth-impa-20261127"],
+      "label": "Bank $A7 tail ($A7:F61B-$A7:F6FF, 229 B; PC 0x13F61B-0x13F700) for Room 0x0022 (0x13F61B-0x13F66A) and Room 0x0135 (0x13F66B-0x13F695) object streams staged by stage_shallow_root_nexus.py",
+      "mode": "exclusive"
+    },
+    {
       "id": "wram-sea-current-dir",
       "surface": "wram",
       "resource": "wram:$7E0AB9",
