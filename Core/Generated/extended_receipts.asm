@@ -64,7 +64,7 @@ OOSI_Gfx_Tbl:
 OOSI_Width_Tbl:
   db $02, $02, $00, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02
 OOSI_Prop_Tbl:
-  db $02, $01, $00, $02, $02, $02, $02, $01, $02, $02, $02, $02, $01, $02, $02, $02, $01, $02
+  db $02, $02, $00, $02, $02, $02, $02, $01, $02, $02, $02, $02, $01, $02, $02, $02, $01, $02
 OOSI_Value_Tbl:
   db $01, $01, $00, $01, $01, $01, $01, $01, $01, $01, $01, $01, $02, $04, $01, $02, $01, $02
 OOSI_WriteMode_Tbl:
@@ -74,7 +74,7 @@ OOSI_Overflow_Tbl:
 OOSI_SramAddr_Tbl:
   dw $F3AD, $F3AE, $F340, $F45A, $F45B, $F45C, $F45D, $F466, $F467, $F468, $F351, $F469, $F469, $F469, $F37B, $F37B, $F3A6, $F34D
 OOSI_Message_Tbl:
-  dw $01BD, $021A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $01BD, $FFFF, $FFFF, $FFFF, $021A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
 
 ; 16-bit Bank $69 pointers for held-item GFX selectors [$39..OOSI_GFX_END-1]
 ; ($FFFF marks passthrough slots like $3B Slingshot handled by Items/slingshot.asm)
@@ -233,7 +233,7 @@ OOSI_ArtBlob:
 OOSI_Art_Bombchu: ; GFX $39
   incbin "../../Data/graphics/items/bombchu_world.4bpp":$00..$80
 OOSI_Art_GustJar: ; GFX $3A
-  incbin "../../Data/graphics/items/switch_hook_receipt.4bpp":$00..$80
+  incbin "../../Data/graphics/item_receipts/gust_jar.4bpp":$00..$80
 OOSI_Art_ClockworkBeetle: ; GFX $3C
   incbin "../../Data/graphics/items/clockwork_beetle.4bpp":$00..$80
 OOSI_Art_SwitchHookCol21: ; GFX $3D

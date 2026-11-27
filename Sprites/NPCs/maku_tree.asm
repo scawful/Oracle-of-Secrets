@@ -276,9 +276,17 @@ GirlMaku_BlockLink:
   RTS
 }
 
+; Girl Maku ($5A) message slots (safe existing placeholder $0233 until scawful
+; approves expanded-bank allocation). Post-Sword Abyss return delivers scawful's
+; locked verbatim Essence line right before warping Link home:
+;   "The eight Essences keep the Abyss sealed. Their light is fading."
+!GirlMaku_MsgIntro          = $0233
+!GirlMaku_MsgReturnEssences = $0233
+
 ; Talk when A is pressed just outside the footprint. The vanilla solicited
 ; check uses the small !Hitbox at her origin, which Link can no longer reach.
-; Placeholder msg $0233 (dialogue gated). With sword + Abyss lock, arm return.
+; With sword + Abyss lock (SavedWorld=$40), select the post-Sword Essence
+; message and arm GirlMaku_ReturnHome; otherwise show the pre-Sword greeting.
 GirlMaku_TryTalk:
 {
   LDA.b $F6 : BPL .done
@@ -290,11 +298,15 @@ GirlMaku_TryTalk:
   LDA.b $06 : SEC : SBC.w #(((!GirlMaku_BoxT)-!GirlMaku_TalkPad)&$FFFF)
   CMP.w #(!GirlMaku_BoxB-(!GirlMaku_BoxT)+!GirlMaku_TalkPad+!GirlMaku_TalkPad) : BCS .far
   SEP #$20
-  %ShowUnconditionalMessage($0233)
-  LDA.b #$40 : STA.w $0F10, X
-  LDA.l SavedWorld : CMP.b #$40 : BNE .done
-  LDA.l Sword : BEQ .done
+  LDA.l SavedWorld : CMP.b #$40 : BNE .intro_msg
+  LDA.l Sword : BEQ .intro_msg
+    %ShowUnconditionalMessage(!GirlMaku_MsgReturnEssences)
+    LDA.b #$40 : STA.w $0F10, X
     LDA.b #$01 : STA.w SprMiscE, X
+    RTS
+  .intro_msg
+  %ShowUnconditionalMessage(!GirlMaku_MsgIntro)
+  LDA.b #$40 : STA.w $0F10, X
   RTS
   .far
   SEP #$20
@@ -361,8 +373,12 @@ GirlMaku_SelectFace:
 {
   LDA.b $10 : CMP.b #$0E : BNE .idle
   LDA.b $11 : CMP.b #$02 : BNE .idle
-  LDA.w $1CF0 : CMP.b #$33 : BNE .idle
-  LDA.w $1CF1 : CMP.b #$02 : BNE .idle
+  LDA.w $1CF0 : CMP.b #(!GirlMaku_MsgIntro&$FF) : BNE .chk_return_msg
+  LDA.w $1CF1 : CMP.b #((!GirlMaku_MsgIntro>>8)&$FF) : BEQ .animate_talk
+  .chk_return_msg
+  LDA.w $1CF0 : CMP.b #(!GirlMaku_MsgReturnEssences&$FF) : BNE .idle
+  LDA.w $1CF1 : CMP.b #((!GirlMaku_MsgReturnEssences>>8)&$FF) : BNE .idle
+  .animate_talk
     LDA.b $1A : AND.b #$30 : LSR #4 : TAY
     LDA.w .greeting, Y
     RTS

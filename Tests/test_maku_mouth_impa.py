@@ -414,6 +414,68 @@ class MakuMouthImpaTests(unittest.TestCase):
                 self.assertEqual(f.get(0x7EF3D6) & 0x04, 0x04, "Impa_SetSpawnPointFlag ($7EF3D6 |= $04) preserved")
                 self.assertEqual(f.get(0x7EF3D6) & 0x02, 0x02, "Prior OOSPROG bits preserved")
 
+    def test_girl_maku_pre_vs_post_sword_and_face_anim(self) -> None:
+        maku_src = (ROOT / "Sprites/NPCs/maku_tree.asm").read_text(encoding="utf-8")
+        self.assertIn("!GirlMaku_MsgIntro", maku_src)
+        self.assertIn("!GirlMaku_MsgReturnEssences", maku_src)
+        self.assertIn(
+            "The eight Essences keep the Abyss sealed. Their light is fading.",
+            maku_src,
+        )
+        maku_long = self.labels["Oracle_Sprite_MakuTree_Long"]
+        slot = 2
+
+        # Pre-Sword on Abyss $5A: shows !GirlMaku_MsgIntro ($0233), does NOT arm return warp (SprMiscE == 0)
+        f = self._fresh()
+        f.put(0x1B, 0x00)
+        f.put(0x8A, 0x5A)
+        f.put(0x7EF3CA, 0x40)      # SavedWorld = Abyss ($40)
+        f.put(0x7EF359, 0x00)      # Sword = 0 (pre-Sword)
+        f.put(0x0D10 + slot, 0x80) # SprX = $0080
+        f.put(0x0D30 + slot, 0x00)
+        f.put(0x0D00 + slot, 0x80) # SprY = $0080
+        f.put(0x0D20 + slot, 0x00)
+        f.put(0x22, 0x78); f.put(0x23, 0x00) # Link right in front of Girl Maku talk pad
+        f.put(0x20, 0x80); f.put(0x21, 0x00)
+        f.put(0xF6, 0x80)          # A pressed
+        _run_jsl(f, maku_long, x=slot, db=0x30)
+        self.assertEqual(self._rd16(f, 0x1CF0), 0x0233)
+        self.assertEqual(f.get(0x0EB0 + slot), 0x00, "Pre-Sword must not arm return warp")
+
+        # Post-Sword on Abyss $5A: shows !GirlMaku_MsgReturnEssences ($0233) AND arms SprMiscE = 1
+        f2 = self._fresh()
+        f2.put(0x1B, 0x00)
+        f2.put(0x8A, 0x5A)
+        f2.put(0x7EF3CA, 0x40)      # SavedWorld = Abyss ($40)
+        f2.put(0x7EF359, 0x01)      # Sword = 1 (post-Sword)
+        f2.put(0x0D10 + slot, 0x80)
+        f2.put(0x0D30 + slot, 0x00)
+        f2.put(0x0D00 + slot, 0x80)
+        f2.put(0x0D20 + slot, 0x00)
+        f2.put(0x22, 0x78); f2.put(0x23, 0x00)
+        f2.put(0x20, 0x80); f2.put(0x21, 0x00)
+        f2.put(0xF6, 0x80)
+        _run_jsl(f2, maku_long, x=slot, db=0x30)
+        self.assertEqual(self._rd16(f2, 0x1CF0), 0x0233)
+        self.assertEqual(f2.get(0x0EB0 + slot), 0x01, "Post-Sword with Abyss lock must arm return warp")
+
+    def test_gust_jar_4d_vs_switch_hook_50_oosi_no_collision(self) -> None:
+        import json
+        reg = json.loads((ROOT / "Data/items/extended_receipts.json").read_text(encoding="utf-8"))
+        by_id = {int(r["id"], 16): r for r in reg["receipts"]}
+        self.assertEqual(by_id[0x4D]["symbol"], "GustJar")
+        self.assertEqual(by_id[0x4D]["sram_symbol"], "GustJarOwned")
+        self.assertEqual(int(by_id[0x4D]["message_id"], 16), 0xFFFF)
+        self.assertEqual(by_id[0x4D]["prop"], 2)
+        self.assertEqual(by_id[0x4D]["gfx_output"], "Data/graphics/item_receipts/gust_jar.4bpp")
+        self.assertEqual(by_id[0x50]["symbol"], "SwitchHookCol21")
+        self.assertEqual(int(by_id[0x50]["message_id"], 16), 0x021A)
+
+        gust_art = (ROOT / "Data/graphics/item_receipts/gust_jar.4bpp").read_bytes()
+        switch_art = (ROOT / "Data/graphics/items/switch_hook_receipt.4bpp").read_bytes()
+        self.assertEqual(len(gust_art), 128)
+        self.assertNotEqual(gust_art, switch_art, "Gust Jar $4D art must not equal legacy Switch Hook art")
+
 
 if __name__ == "__main__":
     unittest.main()
