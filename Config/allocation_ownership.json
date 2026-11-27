@@ -514,6 +514,14 @@
     "shared:Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm": {
       "source_set": "shared",
       "path": "Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm"
+    },
+    "shared:Masks/korl_mount.asm": {
+      "source_set": "shared",
+      "path": "Masks/korl_mount.asm"
+    },
+    "shared:Sprites/Bosses/d8_boss_draw.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/d8_boss_draw.asm"
     }
   },
   "claims": [
@@ -5323,17 +5331,17 @@
       }
     },
     {
-      "id": "sky_d8_gate_wram_7f5fbb",
-      "owner": "Sky Quest Ceremony & OW $87 Tempest Harp Gate WRAM ($7F5FBB-$7F5FBD)",
+      "id": "sky_d8_gate_wram_7ecfee",
+      "owner": "Sky Quest Ceremony & OW $87 Tempest Harp Gate WRAM ($7ECFEE-$7ECFF0)",
       "space": "wram",
-      "base": 8347579,
+      "base": 8310766,
       "size": 3,
       "status": "shared",
       "condition": {
         "DISABLE_DUNGEON": 0,
         "DISABLE_ITEMS": 0
       },
-      "lifetime": "Volatile 3-byte WRAM block inside UNUSED_7F5F02 strictly after Elev_WramEnd ($7F5FBB) and below Col21_WramStart ($7F5FC2).",
+      "lifetime": "Volatile 3-byte WRAM block inside UNUSED_7EC900 strictly after MirrorLight_WramEnd ($7ECFEE) and strictly below Lens_HdmaTable ($7ED000), leaving $7F5FBB..$7F5FC1 free for ExpandedArch OOSD 0x81.",
       "reset": "Auto-decays to 0 per frame tick.",
       "save": "Volatile WRAM; gate unseal & quest beats persist in SkyQuestFlags ($7EF484) and TempestHarpOwned ($7EF45D).",
       "provenance": [
@@ -5341,17 +5349,85 @@
         "shared:Dungeons/sky_d8_gate.asm"
       ],
       "aliases": [
-        "SkyD8Gate_ShatterTmr    = $7F5FBB",
-        "SkyD8Gate_BeatPending   = $7F5FBC",
-        "SkyD8Gate_CeremonyTmr   = $7F5FBD"
+        "SkyD8Gate_ShatterTmr    = $7ECFEE",
+        "SkyD8Gate_BeatPending   = $7ECFEF",
+        "SkyD8Gate_CeremonyTmr   = $7ECFF0"
       ],
       "anchors": [
-        "SkyD8Gate_WramStart     = $7F5FBB",
-        "SkyD8Gate_WramEnd       = $7F5FBE"
+        "SkyD8Gate_WramStart     = $7ECFEE",
+        "SkyD8Gate_WramEnd       = $7ECFF1"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "SkyD8Gate_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_d8_lyra_drop_pending_7f5f36",
+      "owner": "Sky D8 Victory Lyra Sea KORL Drop Handoff WRAM ($7F5F36)",
+      "space": "wram",
+      "base": 8347446,
+      "size": 1,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_MASKS": 0
+      },
+      "lifetime": "Volatile 1-byte WRAM handoff inside MidframeGuards slice ($7F5F36, after Slingshot_PebbleTimers $7F5F2C..$7F5F35 and below MidframeGuards_WramEnd $7F5F37): armed to $A4 by SkyD8_LyraSeaDropExit and consumed by KORL_FrameTick on arrival in OW $A4.",
+      "reset": "Cleared to $00 by KORL_FrameTick upon mounting King of Red Lions in Lyra Sea OW $A4.",
+      "save": "Volatile WRAM; KORL unlock persists in KORL_Unlocked ($7EF439).",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/sky_d8_eighth_essence.asm",
+        "shared:Masks/korl_mount.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "SkyD8_LyraDropPending    = $7F5F36",
+        "MidframeGuards_WramEnd   = $7F5F37"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SkyD8_LyraDropPending",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "twin_cloud_mantas_wram_7ed400",
+      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED477)",
+      "space": "wram",
+      "base": 8311808,
+      "size": 120,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Volatile 120-byte WRAM block inside UNUSED_7EC900 strictly after MirrorLight_HdmaTableEnd ($7ED400) and strictly below $7EE000.",
+      "reset": "Zero-initialized by Manta_InitArenaAndTwins on Room $0096 boss prep.",
+      "save": "Volatile WRAM; blowout completion persists in SkyQuestFlags ($7EF484) and boss defeat in room flags.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Bosses/d8_boss.asm",
+        "shared:Sprites/Bosses/d8_boss_draw.asm"
+      ],
+      "aliases": [
+        "Manta_OriginY            = $7ED402",
+        "Manta_X                  = $7ED408",
+        "Manta_Y                  = $7ED40C",
+        "Manta_State              = $7ED410",
+        "Manta_HP                 = $7ED412",
+        "Manta_PuffMask           = $7ED414",
+        "Manta_OrbState           = $7ED43E",
+        "Manta_DebrisVY           = $7ED474"
+      ],
+      "anchors": [
+        "Manta_OriginX            = $7ED400",
+        "TwinMantas_WramEnd       = $7ED478"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Manta_OriginX",
         "bank00_mirror": false
       }
     },

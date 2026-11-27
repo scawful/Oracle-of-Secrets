@@ -70,7 +70,7 @@ Sprite_DesertGaro = $57 ; Desert Garo NPC (hooks vanilla Desert Statue $57 on OW
 Sprite_Impa = $76 ; Sheikah intro guide / Hall of Secrets sage (hooks vanilla Zelda $76)
 Sprite_Octoboss = $A2 ; D2/Abyss Octoboss (hooks vanilla Kholdstare $A2 at $1E:9518)
 Sprite_Pedestal = $B3 ; Magic Pedestal Plaque (hooks vanilla $B3 at $1E:E05F)
-Sprite_D8SkyBoss = $C3 ; D8 Sky Temple 3-stage Somaria boss (d8_boss.asm locally equates Sprite_D8Boss=$C3)
+Sprite_D8SkyBoss = $C3 ; D8 Sky Temple Twin Cloud Mantas boss (Solar Gold + Gale Azure; Hardware Option A)
 Sprite_GreatFairy = $C8 ; Green Great Fairy vanilla Fairy Fountain / Wishing Pond wrapper (hooks $06:BFF4 & $1D:C5D0)
 Sprite_Goron = $F2 ; Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)
 Sprite_WaywardVillager = $30 ; Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1; Ranch<->Wayward traveler)

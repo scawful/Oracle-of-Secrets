@@ -36,6 +36,10 @@
 !SkyD8_FaroreAux1    = $03   ; Farore Aux1 OBJ5 palette
 !SkyD8_EssenceHintMsg = $013B ; Existing Fortress barrier line pending final text
 SkyD8_Bank00RTL      = $00E33A
+if not(defined("SKYD8_LYRA_DROP_DEFINED"))
+  !SKYD8_LYRA_DROP_DEFINED = 1
+  SkyD8_LyraDropPending = $7F5F36
+endif
 
 assert read1($00E33A) == $6B, "SkyD8 Bank $00 RTL trampoline moved"
 assert read1($00E772) == $B9 || read1($00E772) == $5C || read1($00E772) == $22, "SkyD8 Decompress_sprite_arbitrary moved"
@@ -136,9 +140,10 @@ SkyD8_EssenceSpawn:
 
   PLB
   PLY : PLX
-  ; Configure maiden slot properties ($0F50=OBJ5 page1, $0E40=9 -> 10 OAM slots).
+  ; Configure maiden slot properties ($0F50=OBJ5 page1, $0E40=17 -> 18 OAM slots:
+  ; 10 for 7+1 essences & Farore + 8 for 64x32 Sanctuary Cloud).
   LDA.b #$0B : STA.w $0F50, Y
-  LDA.b #$09 : STA.w $0E40, Y
+  LDA.b #$11 : STA.w $0E40, Y
   JML $1ECDAD
 }
 
@@ -163,11 +168,11 @@ SkyD8_EssenceDraw:
     JML $1ECE26
 
   .ceremony_active
-  ; Allocate 10 OAM entries ($28 bytes) from Region A ($0DBA80) and hide initially.
+  ; Allocate 18 OAM entries ($48 bytes) from Region A ($0DBA80) and hide initially.
   PHX
-  LDA.b #$28 : JSL $0DBA80
+  LDA.b #$48 : JSL $0DBA80
   SEP #$30
-  LDY.b #$25
+  LDY.b #$45
   LDA.b #$F0
   .clear_y
     STA.b ($90), Y
@@ -334,6 +339,7 @@ SkyD8_EssenceDraw:
   +
 
   .stage_gate
+  JSR SkyD8_DrawSanctuaryCloud
   PLX                                   ; restore maiden sprite slot X
   LDA.w $0D80, X : CMP.b #$05 : BNE .normal_cutscene
   LDA.l SkyD8_RingPhase : CMP.b #$03 : BCC .hold_cutscene
@@ -520,6 +526,82 @@ SkyD8_EssPal6:
   dw $0000, $418A, $6ED2, $766B, $7F73, $0000, $7FFF, $7FDC
   ; SP-6 HIGH ($7EC6D0): D3 Sapphire - literal PaletteData_environment_04 (tile $24, props $3C)
   dw $0000, $7FFF, $0000, $5907, $6E0E, $0000, $7FBB, $7672
+
+; Draws 64x32 H-mirrored Sanctuary Cloud (CHR $8C/$8E/$A0/$A2, SP-3 priority 2)
+; in OAM slots 10..17 beneath Link's boots (($00,$01), ($02,$03)). M/X=8, DBR=$00.
+SkyD8_DrawSanctuaryCloud:
+{
+  LDY.b #$00
+  .loop
+    PHY
+    REP #$20
+    TYX
+    LDA.l SkyD8_CloudDX, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    CLC : ADC.b $00 : STA.b $04
+    LDA.l SkyD8_CloudDY, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    CLC : ADC.b $02 : STA.b $06
+    SEP #$20
+    LDA.l SkyD8_CloudChr, X : STA.b $08
+    LDA.l SkyD8_CloudProps, X : PHA
+    TYA : CLC : ADC.b #10 : TAY
+    PLA
+    JSR SkyD8_WriteCustomTileSlot
+    PLY
+    INY : CPY.b #$08 : BCC .loop
+  RTS
+}
+
+SkyD8_CloudDX:
+  db -24,  -8,   8,  24, -24,  -8,   8,  24
+SkyD8_CloudDY:
+  db   8,   8,   8,   8,  24,  24,  24,  24
+SkyD8_CloudChr:
+  db $8C, $8E, $8E, $8C, $A0, $A2, $A2, $A0
+SkyD8_CloudProps:
+  db $27, $27, $67, $67, $27, $27, $67, $67
+
+; Entry from SkyD8_BossExit ($00F959) for Sky Room $0096 (M=8, X=8).
+; Seeds the native Module08 exit cache ($7EC140-$7EC171) for Lyra Sea OW $A4
+; tile (14,25) = world ($08E0,$0990), arms SkyD8_LyraDropPending for
+; KORL_FrameTick to catch Link aboard King of Red Lions, sets unused exit room
+; $017F (>= $0124 so LoadCachedEntranceProperties runs cleanly), and continues
+; into vanilla Crystal exit fade (Module $16 -> Module $08) via $00F96A.
+SkyD8_LyraSeaDropExit:
+{
+  PHP : PHB
+  SEP #$30
+  LDA.b #$A4 : STA.l SkyD8_LyraDropPending
+  REP #$30
+  LDX.w #$0030
+  .copy_cache
+    LDA.l SkyD8_LyraDrop_Cache, X : STA.l $7EC140, X
+    DEX #2 : BPL .copy_cache
+  LDA.w #$0000
+  STA.w $0696
+  STA.w $0698
+  SEP #$30
+  LDA.b #$7F : STA.b $A0
+  LDA.b #$01 : STA.b $A1
+  PLB : PLP
+  LDX.b #$04
+  LDA.b #$7F
+  JML $00F96A
+}
+
+; Native $32-byte exit cache consumed by LoadCachedEntranceProperties ($02E5D4)
+; for Lyra Sea OW $A4 Small 32x32, tile (14,25) -> world ($08E0,$0990).
+SkyD8_LyraDrop_Cache:
+  dw $00A4, $0016               ; Area $A4, main/subscreen
+  dw $0918, $0868               ; Clamped Scroll Y ($0918), Scroll X ($0868)
+  dw $0990, $08E0               ; Link Y ($0990 = 2448), X ($08E0 = 2272)
+  dw $00A4, $08CC               ; Area $A4, tilemap origin
+  dw $09AF, $08E7               ; Camera triggers Y/X
+  dw $0800, $091E, $0800, $0900 ; Small 32x32 camera bounds $0600-$0606
+  dw $0800, $0AE0, $0800, $0B00 ; Small 32x32 trans targets $0610-$0616
+  dw $2000, $0000               ; Graphics bytes $0AA0-$0AA3 (reloaded by Pool)
+  dw $0000                      ; Unused cache word
+  dw $0000, $0000, $0000, $0000 ; Fresh scroll modifiers
+assert pc()-SkyD8_LyraDrop_Cache == $32
 
 SkyD8_EssenceEnd:
 assert pc() <= $6AF000, "Bank $6A SkyD8 8th Essence exceeded $6AE000-$6AEFFF"

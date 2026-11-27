@@ -221,6 +221,19 @@ Overworld_ResolvePitDestination:
   RTL
 }
 
+; Returned from Bank $2B (Items/all_items.asm) once custom_gfx DMA blobs moved to $57/$59.
+incsrc "Overworld/richard_quest.asm"
+if !SPECIAL_OVERWORLD_NATIVE == 1
+incsrc "Overworld/special_overworld/edge_guard.asm"
+endif
+incsrc "Overworld/village_bar_exit.asm"
+pushpc
+; Keep Bank $34 pre-$34BC00 headroom comfortable by hosting Liftables and Bank-$34
+; JSL helpers in unused Bank $6C ($6C:A000..$6C:A7FF, between OOSX $6C:9800..$6C:99FF
+; and ExpandedRooms $6C:A800).
+org $6CA000 ; @manifest-org-bank=$6C
+  incsrc "Overworld/liftables_palette_fix.asm"
+
 ; Compact 16x16 overworld pit trigger (OW $30 East Boat H1-B open square drop hole
 ; at cols 43..44, rows 24..25 -> 0x1EE inner pixels X=[$02B8..$02C7], Y=[$0D88..$0D97]).
 ; Vanilla $07:885F requires all 4 TileDetect_BigArea corners ($59&$0F == #$0F) inside
@@ -307,18 +320,7 @@ Overworld_ClampScrollTarget:
   RTL
 }
 
-; Returned from Bank $2B (Items/all_items.asm) once custom_gfx DMA blobs moved to $57/$59.
-incsrc "Overworld/richard_quest.asm"
-if !SPECIAL_OVERWORLD_NATIVE == 1
-incsrc "Overworld/special_overworld/edge_guard.asm"
-endif
-incsrc "Overworld/village_bar_exit.asm"
-pushpc
-; Keep Bank $34 pre-$34BC00 headroom comfortable by hosting Liftables in unused Bank $6C
-; ($6C:A000..$6C:A7FF, between OOSX $6C:9800..$6C:99FF and ColorSub LUT $6C:C000).
-org $6CA000 ; @manifest-org-bank=$6C
-  incsrc "Overworld/liftables_palette_fix.asm"
-  assert pc() <= $6CA800, "Liftables palette fix exceeded Bank $6C slice ($6CA000-$6CA7FF)"
+  assert pc() <= $6CA800, "Liftables/Bank6C overworld slice exceeded $6CA000-$6CA7FF"
 pullpc
 incsrc "Overworld/courage_island_gate.asm"
 

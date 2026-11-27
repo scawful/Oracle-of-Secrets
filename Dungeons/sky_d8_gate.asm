@@ -59,11 +59,11 @@ if not(defined("SKY_D8_GATE_WRAM_DEFINED"))
   !SKY_D8_GATE_WRAM_DEFINED = 1
   TempestHarpOwned          = $7EF45D
   Tempest_State             = $7F5FD1
-  SkyD8Gate_WramStart       = $7F5FBB
-  SkyD8Gate_ShatterTmr      = $7F5FBB
-  SkyD8Gate_BeatPending     = $7F5FBC
-  SkyD8Gate_CeremonyTmr     = $7F5FBD
-  SkyD8Gate_WramEnd         = $7F5FBE
+  SkyD8Gate_WramStart       = $7ECFEE
+  SkyD8Gate_ShatterTmr      = $7ECFEE
+  SkyD8Gate_BeatPending     = $7ECFEF
+  SkyD8Gate_CeremonyTmr     = $7ECFF0
+  SkyD8Gate_WramEnd         = $7ECFF1
 endif
 
 ; OW $87 Ent 0x29 geometry & interaction constants (audit #13)
