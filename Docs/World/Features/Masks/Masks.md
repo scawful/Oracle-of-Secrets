@@ -24,7 +24,7 @@ Reference for Link's transformation masks, forms, and Wardrobe outfits on `maste
 | `$08` | **Garo Mask** | Slot 6 | `GaroMaskOwned` (`$7EF3AF`) | Yes (+ 6f cape glide) | **Placed:** Desert Garo duel (`OW $36`) + Song of Healing (`Sprites/NPCs/garo.asm`) |
 | `$09` | **Epona Mount** | Mount | `SideQuestProg2` `$01` | Mounted | **Placed:** Unlocked on permanent Ranch Girl Magic Powder cure (`Sprites/NPCs/ranch_girl.asm`) |
 | `$0A` | **Playable Farore** | Story | Context | Yes | Story / partnership form (`Masks/farore_form.asm`) |
-| `$0B` | **Goron Mask** | Slot 7 | `GoronMaskOwned` (`$7EF466`) | Yes (32×32 Punch + Spiked Roll) | **Unplaced** (`Masks/goron_mask.asm`, Bank `$7B`, ochre HUD `$28xx`) |
+| `$0B` | **Goron Mask** | Slot 7 | `GoronMaskOwned` (`$7EF466`) | No (32×32 Punch + Spiked Roll) | **Unplaced** (`Masks/goron_mask.asm`, Bank `$7B`, ochre HUD `$28xx`) |
 | `$0C` | **Frog Mask** | Slot 8 | `FrogMaskOwned` (`$7EF467`) | Yes (+ Tongue Lash) | **Unplaced** (`Masks/extra_masks.asm`, Bank `$7C`, mouth-anchored elastic tongue) |
 | `$0D` | **Fierce Deity Mask** | Slot 9 | `FierceDeityMaskOwned` (`$7EF468`) | Yes (+ 8 MP Helix Spin) | **Unplaced** (`Masks/extra_masks.asm`, Bank `$7D`, 360° Helix Tempest Spin + 4 radial beams) |
 
