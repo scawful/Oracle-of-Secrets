@@ -11669,7 +11669,7 @@
     {
       "id": "cape_mantle",
       "category": "player",
-      "label": "Roc's Cape Crimson & Gold Billowing Mantle (6 frames, 16x16 4BPP SP-7)",
+      "label": "Roc's Cape Minish Cap Ice-White/Cobalt Mantle (9 frames, 16x16 4BPP SP-2)",
       "compiled_4bpp": "Data/graphics/link/cape_mantle.4bpp",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/cape_mantle/cape_mantle_editable.png",
@@ -11679,21 +11679,21 @@
       "generator_script": "Scripts/Generate/build_rocs_cape_art.py",
       "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import cape_mantle --from-yaze-4bpp",
       "palette_spec": {
-        "primary": "sp7_green_mail",
-        "label": "Link SP-7 Crimson/Gold Mantle (non-mail indices 2, 5, 6, 7, 14)",
+        "primary": "lw_sp2_universal",
+        "label": "Universal SP-2 High-Half (indices 9, 11..15 LW/DW/Mail invariant)",
         "editable_palette": false
       },
       "tile_layout": {
         "kind": "block_map",
         "sheet_width": 128,
         "sheet_height": 32,
-        "compiled_bytes": 768,
+        "compiled_bytes": 1152,
         "pages": [
           {
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Mantle Wave Frames (Side wave0..2 + Front/Back wave0..2, 16x16 each)"
+            "label": "Mantle Wave Frames (Side 0..2 + Down 0..2 + Up 0..2, 16x16 each)"
           }
         ],
         "blocks": [
@@ -11725,7 +11725,7 @@
             "palette": "primary"
           },
           {
-            "name": "frontback_wave0",
+            "name": "down_wave0",
             "src_offset": 384,
             "sheet_x": 48,
             "sheet_y": 0,
@@ -11734,7 +11734,7 @@
             "palette": "primary"
           },
           {
-            "name": "frontback_wave1",
+            "name": "down_wave1",
             "src_offset": 512,
             "sheet_x": 64,
             "sheet_y": 0,
@@ -11743,10 +11743,37 @@
             "palette": "primary"
           },
           {
-            "name": "frontback_wave2",
+            "name": "down_wave2",
             "src_offset": 640,
             "sheet_x": 80,
             "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up_wave0",
+            "src_offset": 768,
+            "sheet_x": 96,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up_wave1",
+            "src_offset": 896,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "up_wave2",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
             "width": 16,
             "height": 16,
             "palette": "primary"
@@ -11754,15 +11781,15 @@
         ]
       },
       "guardrails": {
-        "max_bytes": 768,
+        "max_bytes": 1152,
         "allowed_indices": [
           0,
-          2,
-          5,
-          6,
-          7,
+          9,
+          11,
+          12,
           13,
-          14
+          14,
+          15
         ],
         "dma_budget": "128 B/frame (64 B -> $4070, 64 B -> $4170 = CHR $07 Region B behind Link)",
         "strict_gutters": true

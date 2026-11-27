@@ -83,16 +83,26 @@ ItemBindingButton = $7FF5C2
 HudChrCache = $7EC87A
 NmiArbiter_ForceSpend = $008000
 
-; Minimal stubs for FeatherFlip / TapRoll / Link_ResetSwimmingState / OAM_AllocateFromRegionB
+; Minimal stubs for FeatherFlip / TapRoll / Link_ResetSwimmingState / OAM_AllocateFromRegionA & B
 org $008000 : RTL
 org $07983A : RTL
+org $0DBA80
+  JML Test_StubRegionA
 org $0DBA84
+  JML Test_StubRegionB
+org $5F8000
+Test_StubRegionA:
+  REP #$20
+  LDA.w #$0810 : STA.b $90
+  LDA.w #$0A24 : STA.b $92
+  SEP #$20
+  RTL
+Test_StubRegionB:
   REP #$20
   LDA.w #$0830 : STA.b $90
   LDA.w #$0A2C : STA.b $92
   SEP #$20
   RTL
-org $5F8000
 TapRoll_IsActive: CLC : RTL
 TapRoll_LinkDmaPrefix:
   LDA.b #$FF : STA.l !FlipRoll_UploadedTag
@@ -414,15 +424,31 @@ class TestRocsCape(unittest.TestCase):
         self.assertEqual([(t[0], t[2]) for t in fx.dma_transfers], [(0x7200, 64)])
         self.assertEqual(fx.dma_transfers[0][3], l1_bin)
 
-        # Verify compiled $0DF731 L2 entry + JumpFeatherGFX use $2440..$2443
+        # Verify compiled $0DF731 L2 entry + JumpFeatherGFX use $2C40..$2C43 (Pal 3 Blue/White/Black)
         txt_hud = (ROOT / "Menu/menu_hud.asm").read_text(encoding="utf-8")
         txt_tbl = (ROOT / "Menu/menu_gfx_table.asm").read_text(encoding="utf-8")
-        self.assertIn("dw $2440, $2441, $2442, $2443", txt_hud)
-        self.assertIn("dw $2440, $2441, $2442, $2443", txt_tbl)
+        self.assertIn("dw $2C40, $2C41, $2C42, $2C43", txt_hud)
+        self.assertIn("dw $2C40, $2C41, $2C42, $2C43", txt_tbl)
+        self.assertEqual(
+            icon_bin,
+            (ROOT / "Data/graphics/items/rocs_cape_variants/a_mc_blue.2bpp").read_bytes(),
+        )
 
     def test_mantle_nmi_upload_for_mc_and_fd_skips_gbc_and_restores_4304(self) -> None:
         mantle_bin = (ROOT / "Data/graphics/link/cape_mantle.4bpp").read_bytes()
-        self.assertEqual(len(mantle_bin), 6 * 128)
+        self.assertEqual(len(mantle_bin), 9 * 128)
+        # Verify SP-2 OAM wiring + strict high-half index invariance (no indices 1..8/10)
+        cape_asm = (ROOT / "Items/rocs_cape.asm").read_text(encoding="utf-8")
+        self.assertIn("ORA.b #$04 : STA.b $04", cape_asm)
+        for t in range(len(mantle_bin) // 32):
+            off = t * 32
+            for y in range(8):
+                b0, b1 = mantle_bin[off + 2 * y], mantle_bin[off + 2 * y + 1]
+                b2, b3 = mantle_bin[off + 16 + 2 * y], mantle_bin[off + 16 + 2 * y + 1]
+                for x in range(8):
+                    bit = 7 - x
+                    px = ((b0 >> bit) & 1) | (((b1 >> bit) & 1) << 1) | (((b2 >> bit) & 1) << 2) | (((b3 >> bit) & 1) << 3)
+                    self.assertIn(px, {0, 9, 11, 12, 13, 14, 15})
 
         # Inactive -> 0 DMA transfers
         fx0 = self.make_fx()
@@ -442,10 +468,12 @@ class TestRocsCape(unittest.TestCase):
         fx_gbc.run_jsl("RocsCape_MantleNmiUpload", db=0x00, mf=True, xf=False)
         self.assertEqual(fx_gbc.dma_transfers, [])
 
-        # Side MC & Down FD -> 2 x 64B DMA into $4070 & $4170 matching cape_mantle.4bpp + restores $4304=$7E
+        # Side, Down, and Up -> 2 x 64B DMA into $4070 & $4170 matching directional cape_mantle.4bpp + restores $4304=$7E
         for mask, bc_val, rdir, rtick, exp_frame in (
             (0x00, 0x10, 0x04, 4, 1),  # Side Left tick=4 -> wave 1 -> frame 1
             (0x0D, 0x7D, 0x02, 8, 5),  # Down FD tick=8 -> wave 2 -> frame 3+2 = 5
+            (0x00, 0x10, 0x00, 0, 6),  # Up MC tick=0 -> wave 0 -> frame 6+0 = 6
+            (0x0D, 0x7D, 0x00, 8, 8),  # Up FD tick=8 -> wave 2 -> frame 6+2 = 8
         ):
             with self.subTest(mask=hex(mask), rdir=hex(rdir), exp_frame=exp_frame):
                 fx = self.make_fx()
@@ -551,6 +579,53 @@ class TestRocsCape(unittest.TestCase):
         fx_mc.put(0x72, 0x22); fx_mc.put(0x04, 0x00); fx_mc.word(0x0352, 0x0000)
         fx_mc.run_jsl("Test_DrawPoseOuter", db=0x0D, mf=True, xf=True)
         self.assertNotEqual([fx_mc.get(0x0820 + i) for i in range(8)], [0xAA] * 8)
+
+    def test_draw_pose_mantle_priority_and_side_offsets(self) -> None:
+        # Test directional OAM priority across MC Link:
+        #   - Down ($02): Region B ($0DBA84 -> $0830) strictly BEHIND Link ($0820/$0824)
+        #   - Up ($00) & Side ($04/$06): Region A ($0DBA80 -> $0810) strictly IN FRONT OF Link ($0820/$0824)
+        #   - All directions inherit Link's BG priority ($0C & $30)
+        #   - Side L/R wrap snugly behind crimson heel at (+11/-11, +2)
+        cases = [
+            # (facing, frame, expected_m_base, behind_link, expected_mantle_coords) -> BaseSX=120, BaseSY=98
+            (0x00, 12, 0x10, False, [(112, 105), (128, 105)]),  # Up: Region A IN FRONT at (-8,+7) / (+8,+7)
+            (0x02, 7,  0x30, True,  [(112, 103), (128, 103)]),  # Down: Region B BEHIND at (-8,+5) / (+8,+5)
+            (0x04, 2,  0x10, False, [(131, 100)]),              # Side Left: Region A IN FRONT at (+11, +2)
+            (0x06, 2,  0x10, False, [(109, 100)]),              # Side Right: Region A IN FRONT at (-11, +2) H-flipped
+        ]
+        for facing, frame, m_base, behind_link, exp_coords in cases:
+            with self.subTest(facing=hex(facing)):
+                fx = self.make_fx()
+                fx.setup_link(facing=facing, mask=0x00)
+                fx.put(0xBC, 0x10)
+                fx.put(0x5D, 0x02); fx.put(0x4D, 0x02)
+                fx.put(ROCS_STATE, 0x02); fx.put(ROCS_TIMER, 30); fx.put(ROCS_TICK, 0)
+                fx.put(ROCS_DIR, facing); fx.put(ROCS_FRAME, frame)
+                fx.put(FLIP_ROLL_TAG, 0x40)
+                fx.word(0x22, 120); fx.word(0x20, 98); fx.word(0xE2, 0); fx.word(0xE8, 0); fx.put(0x24, 0); fx.put(0x25, 0)
+                # Verify $0347 priority bits propagate cleanly to Mantle ($10 | $20 = $30)
+                fx.put(0x65, 0x20); fx.put(0x0347, 0x1E)
+                fx.put(0x72, 0x00); fx.put(0x04, 0x00); fx.word(0x0352, 0x0000)
+
+                fx.run_jsl("Test_DrawPoseOuter", db=0x0D, mf=True, xf=True)
+
+                link_off = 0x20  # seeded in $06A000 + $0352=0
+                link_attr0 = fx.get(0x0800 + link_off + 3)
+                self.assertEqual(link_attr0 & 0x30, 0x30)
+
+                for i, (mx, my) in enumerate(exp_coords):
+                    m_off = m_base + i * 4
+                    if behind_link:
+                        self.assertGreater(m_off, link_off + 4, "Down mantle must follow Link Tile0/Tile1")
+                    else:
+                        self.assertLess(m_off, link_off, "Up/Side mantle must precede Link Tile0/Tile1")
+                    self.assertEqual(fx.get(0x0800 + m_off), mx)
+                    self.assertEqual(fx.get(0x0800 + m_off + 1), my)
+                    self.assertEqual(fx.get(0x0800 + m_off + 2), 0x07)
+                    m_attr = fx.get(0x0800 + m_off + 3)
+                    self.assertEqual(m_attr & 0x3F, 0x34)  # matching prio $30 | SP-2 ($04)
+                    expected_hflip = 0x40 if (facing == 0x06 or i == 1) else 0x00
+                    self.assertEqual(m_attr & 0x40, expected_hflip)
 
 
 if __name__ == "__main__":
