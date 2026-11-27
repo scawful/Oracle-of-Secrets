@@ -743,18 +743,31 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
 
     # ------------------------------------------------------------------
     # 6. Room $00DC: Return stair (52,36) 0x139, finished Estate walls,
-    #    revised Estate furniture (carpets, bookcases, barrels), and
-    #    puzzle anti-bypass blocks at (28,43) & (38,43).
+    #    revised Estate furniture (carpets, bookcases, barrels),
+    #    puzzle anti-bypass blocks at (28,43) & (38,43), and Cave wall ice
+    #    flair cleanup (preserving only the two 0x00B6 spiral-stair sills).
     # ------------------------------------------------------------------
     rm_dc = parse_room_stream(buf, 0x00DC)
     l0 = rm_dc["lists"][0]
     assert dec_obj(l0[48])[0] == 0xF99 and dec_obj(l0[48])[1:] == (54, 40)
     assert dec_obj(l0[92])[0] == 0x138 and dec_obj(l0[92])[1:] == (9, 6)
+    for flair_idx, flair_id, flair_xy in (
+        (4, 0x091, (58, 13)),
+        (73, 0x091, (40, 53)),
+        (78, 0x0B6, (6, 41)),
+        (79, 0x0B6, (16, 41)),
+        (80, 0x0B7, (6, 58)),
+        (82, 0x090, (2, 45)),
+        (91, 0x090, (2, 20)),
+        (96, 0x090, (2, 12)),
+        (97, 0x091, (16, 15)),
+    ):
+        assert dec_obj(l0[flair_idx]) == (flair_id, *flair_xy)
     dc_remove = {
-        1, 6, 10, 11, 13, 14, 15, 18, 19, 25, 26, 29, 30, 33, 36,
+        1, 4, 6, 10, 11, 13, 14, 15, 18, 19, 25, 26, 29, 30, 33, 36,
         40, 41, 46, 47, 49, 50, 54, 55, 57, 58, 59, 62, 63, 65,
-        66, 67, 68, 69, 70, 71, 72, 74, 75, 76, 77, 81, 84, 85, 88,
-        111, 112,
+        66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80,
+        81, 82, 84, 85, 88, 91, 96, 97, 111, 112,
     }
     new_l0 = []
     for i, rec in enumerate(l0):
@@ -764,10 +777,9 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
             # East leg of right south pier (40,53..58) matching y=58 south wall
             new_l0.append(enc_obj(0x0062, 40, 53, 3))
         elif i == 20:
-            # West-peninsula inner wall behind corners [021] (20,28) and [020] (20,41), plus centered pilaster
+            # West-peninsula inner wall behind corners [021] (20,28) and [020] (20,41)
             new_l0.append(enc_obj(0x0061, 20, 32, 5))
             new_l0.append(rec)
-            new_l0.append(enc_obj(0x0090, 20, 33, 2))
         elif i == 48:
             # Relocated Small Key chest beside divider spur; keep carpet under chest area cleanly
             new_l0.append(enc_obj(0x0033, 50, 45, 1))
@@ -778,7 +790,6 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
         elif i == 56:
             # Align right south pier outer SE corner & close south edge across y=60..61
             new_l0.append(enc_obj(0x0061, 48, 53, 3))
-            new_l0.append(enc_obj(0x0090, 48, 53, 1))
             new_l0.append(enc_obj(0x0101, 48, 58))
             new_l0.append(enc_obj(0x00C0, 44, 53, 1))
             new_l0.append(enc_obj(0x0000, 44, 60, 2))
@@ -805,7 +816,6 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
                 enc_obj(0x0106, 40, 32),
                 enc_obj(0x0001, 44, 32, 7),
                 enc_obj(0x0102, 58, 32),
-                enc_obj(0x00B7, 46, 28, 3),
                 enc_obj(0x00C4, 44, 36, 4),
                 enc_obj(0x0001, 52, 36, 4),
                 enc_obj(0x0062, 58, 36, 11),
@@ -822,13 +832,11 @@ def apply_all(raw: bytes, *, z3ed_bin: Path | None = None) -> tuple[bytes, dict[
                 enc_obj(0x0101, 20, 58),
                 enc_obj(0x0103, 40, 58),
                 enc_obj(0x0002, 24, 58, 8),
-                enc_obj(0x00B7, 26, 58, 5),
                 enc_obj(0x00C0, 16, 53, 1),
                 enc_obj(0x0000, 16, 60, 2),
             ])
     new_l0.extend([
         enc_obj(0x00B6, 8, 6, 3),
-        enc_obj(0x00B7, 10, 28, 2),
         enc_obj(0x0102, 16, 6),
         enc_obj(0x0138, 9, 6),   # re-draw NW stair above carpet/pilaster
         enc_obj(0x00B6, 52, 36, 2), # clear y=39 stair sill under 0x139 for Estate $82

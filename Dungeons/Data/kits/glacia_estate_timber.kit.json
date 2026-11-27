@@ -26,7 +26,7 @@
    "sheet": "0xFE",
    "copy_of": "0x0B",
    "source": "glacia_estate_timber.slot3.txt",
-   "decoded_sha256": "e7abc0a3f131be7fe0cd2fa16edb5ec42b898185443ac2cedd234f84ec55386e"
+   "decoded_sha256": "a73e7be349579dda3bb56d2bcf3c8b2461a1d40416dce720b6f9fc4038a93797"
   },
   {
    "slot": 6,
@@ -258,13 +258,13 @@
    {
     "first": 23,
     "words": [
-     "$1042",
-     "$2084",
-     "$28E6",
-     "$3928",
-     "$49AB",
-     "$51ED",
-     "$6EF2"
+     "$20C5",
+     "$3569",
+     "$4E0E",
+     "$5A71",
+     "$66D4",
+     "$6F15",
+     "$7778"
     ]
    },
    {
