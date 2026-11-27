@@ -381,6 +381,13 @@ endif
   RTL
 }
 
+; Restores vanilla $0351 hoof/stride FX while mounted (cleared by OW loaders otherwise).
+; Body lives in Masks/horse_mounted_helpers.asm ($53D000-$53E000) to keep $538000-$53D000 roomy.
+HorseForm_SyncTussleReaction:
+{
+  JMP HorseForm_SyncTussleReaction_Impl
+}
+
 ; ---------------------------------------------------------
 ; Per-Frame Hook from LinkMain_FrameHook (M=8, X/Y preserved by caller)
 ; ---------------------------------------------------------
@@ -493,6 +500,7 @@ endif
     JSR HorseForm_CheckFenceJump
     JSR HorseForm_ConstrainGroundInput
     JSR HorseForm_TrampleBushes
+    JSR HorseForm_SyncTussleReaction
     JSL HorseForm_PlayHoofBeat_Impl
     JSL HorseCharge_Tick_Long
   .skip_triggers

@@ -73,6 +73,7 @@ incsrc "Util/macros.asm"
 incsrc "Config/feature_flags.asm"
 incsrc "Config/module_flags.asm"
 !DISABLE_ITEMS = 0
+!OOS_UNITTEST_HYLIAN_GUARD = 1
 
 incsrc "Core/structs.asm"
 incsrc "Core/sram.asm"
@@ -1300,6 +1301,153 @@ class TestHylianGuard(unittest.TestCase):
         self.assertEqual(h.calls, ["Guard_ParrySwordAttacks", "Guard_ParrySwordAttacks"])
         self.assertEqual(h.parry_points, [(24, 7), (17, 7)])
         self.assertEqual(h.illegal_bank_accesses, [])
+
+    def test_16_night_p2_roster_source_contract(self) -> None:
+        """Night p2 VRAM roster uses dual-profile LoROM orgs and clears Slot-1 contention."""
+        import json
+        import re
+        import sys
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        sys.path.insert(0, str(root / "Scripts" / "Proposals"))
+        sys.path.insert(0, str(root / "Scripts" / "Generate"))
+        import stage_post_b1_night_vram_and_pits as st  # noqa: E402
+        import sync_sprite_sets_night_p2_vram as sync  # noqa: E402
+
+        doc = json.loads((root / "Data/overworld/sprite_sets_night_p2_vram.json").read_text(encoding="utf-8"))
+        asm = (root / "Data/overworld/sprite_sets_night_p2_vram.asm").read_text(encoding="utf-8")
+        self.assertEqual(doc["schema"], "oos-sprite-sets-night-p2-vram/v1")
+        profiles = doc.get("profiles", {})
+        self.assertEqual(set(profiles.keys()), {"yazeproj_rev5", "base_oos168"})
+        self.assertEqual(profiles["yazeproj_rev5"]["anchor_ptr16"], "0xCF03")
+        self.assertEqual(profiles["base_oos168"]["anchor_ptr16"], "0xCFC0")
+
+        anchor_snes = sync.pc_to_snes(st.OW_SPR_PTRS_EXPANDED[2] + sync.ANCHOR_MAP * 2)
+        branch_if = f"if read2(${anchor_snes:06X}) == $CF03"
+        branch_elseif = f"elseif read2(${anchor_snes:06X}) == $CFC0"
+        branch_else = 'error "Unknown Map $1A p2 Bank $09 pointer; regenerate sprite_sets_night_p2_vram.asm"'
+        self.assertIn(branch_if, asm)
+        self.assertIn(branch_elseif, asm)
+        self.assertIn(branch_else, asm)
+        self.assertLess(asm.index(branch_if), asm.index(branch_elseif))
+        self.assertLess(asm.index(branch_elseif), asm.index(branch_else))
+
+        # Verify every org in ASM is SNES LoROM ($09xxxx / $00FB70) across both profiles.
+        org_addrs = [int(m.group(1), 16) for m in re.finditer(r"^\s*org \$([0-9A-Fa-f]{6})\s*$", asm, re.M)]
+        expected_orgs: list[int] = []
+        profile_checks: list[tuple[str, list[tuple[int, int]], list[int]]] = []
+        for pname in ("yazeproj_rev5", "base_oos168"):
+            pdoc = profiles[pname]
+            map_ids = {m["map_id"] for m in pdoc["maps"]}
+            self.assertEqual(map_ids, {f"0x{m:02X}" for m in st.NIGHT_CONTENTION_MAPS})
+            expected_orgs.extend(int(m["list_snes"], 16) for m in pdoc["maps"])
+            expected_orgs.append(int(pdoc["map_2f_p0_spr_pal"]["snes"], 16))
+            ptr_guards: list[tuple[int, int]] = []
+            term_guards: list[int] = []
+            for m in pdoc["maps"]:
+                map_id = int(m["map_id"], 16)
+                ptr16 = int(m["ptr_snes"].split(":")[1], 16)
+                ptr_table_snes = sync.pc_to_snes(st.OW_SPR_PTRS_EXPANDED[2] + map_id * 2)
+                list_pc = int(m["list_pc"], 16)
+                list_snes = int(m["list_snes"], 16)
+                term_snes = sync.pc_to_snes(list_pc + len(m["entries"]) * 3)
+                self.assertEqual(list_snes, sync.pc_to_snes(list_pc))
+                self.assertNotEqual(list_snes, list_pc)
+                self.assertEqual(list_snes >> 16, 0x09)
+                ptr_guard = f"assert read2(${ptr_table_snes:06X}) == ${ptr16:04X}"
+                term_guard = f"assert read1(${term_snes:06X}) == $FF"
+                org_line = f"org ${list_snes:06X}"
+                self.assertIn(ptr_guard, asm)
+                self.assertIn(term_guard, asm)
+                self.assertLess(asm.index(ptr_guard), asm.index(org_line))
+                self.assertLess(asm.index(term_guard), asm.index(org_line))
+                ptr_guards.append((ptr_table_snes, ptr16))
+                term_guards.append(term_snes)
+            pal = pdoc["map_2f_p0_spr_pal"]
+            self.assertEqual(pal["value"], "0x13")
+            self.assertEqual(int(pal["snes"], 16), sync.pc_to_snes(int(pal["pc"], 16)))
+            self.assertIn(f"org ${int(pal['snes'], 16):06X}", asm)
+            profile_checks.append((pname, ptr_guards, term_guards))
+        self.assertEqual(org_addrs, expected_orgs)
+        self.assertIn("db $13", asm)
+
+        # Verify Asar enforces both profiles + unknown-anchor error + secondary ptr & $FF terminator drift.
+        asar = shutil.which("asar")
+        if not asar:
+            raise AssertionError("asar binary required")
+        with tempfile.TemporaryDirectory(prefix="oos-night-p2-guards-") as tmp:
+            td = Path(tmp)
+            stub_asm = td / "apply.asm"
+            stub_rom = td / "test.sfc"
+            stub_asm.write_text(
+                'lorom\norg $008000\nincsrc "Data/overworld/sprite_sets_night_p2_vram.asm"\n',
+                encoding="utf-8",
+            )
+            for _pname, ptr_guards, term_guards in profile_checks:
+                seed = bytearray(0x400000)
+                for ptr_snes, ptr16 in ptr_guards:
+                    pc = lorom_pc(ptr_snes)
+                    seed[pc:pc + 2] = ptr16.to_bytes(2, "little")
+                for term_snes in term_guards:
+                    seed[lorom_pc(term_snes)] = 0xFF
+
+                stub_rom.write_bytes(seed)
+                ok = subprocess.run(
+                    [asar, "--no-title-check", "-I" + str(root), str(stub_asm), str(stub_rom)],
+                    cwd=str(root), capture_output=True, text=True, errors="replace",
+                )
+                self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+                # Anchor drift ($2896EC) -> else error
+                bad_anchor = bytearray(seed)
+                bad_anchor[lorom_pc(ptr_guards[0][0])] ^= 0x01
+                stub_rom.write_bytes(bad_anchor)
+                fail_anchor = subprocess.run(
+                    [asar, "--no-title-check", "-I" + str(root), str(stub_asm), str(stub_rom)],
+                    cwd=str(root), capture_output=True, text=True, errors="replace",
+                )
+                self.assertNotEqual(fail_anchor.returncode, 0)
+
+                # Secondary pointer drift ($2896EE) -> assert read2 failure inside active branch
+                bad_ptr = bytearray(seed)
+                bad_ptr[lorom_pc(ptr_guards[1][0])] ^= 0x01
+                stub_rom.write_bytes(bad_ptr)
+                fail_ptr = subprocess.run(
+                    [asar, "--no-title-check", "-I" + str(root), str(stub_asm), str(stub_rom)],
+                    cwd=str(root), capture_output=True, text=True, errors="replace",
+                )
+                self.assertNotEqual(fail_ptr.returncode, 0)
+
+                # Terminator drift ($FF cleared) -> assert read1 failure
+                bad_term = bytearray(seed)
+                bad_term[lorom_pc(term_guards[0])] = 0x00
+                stub_rom.write_bytes(bad_term)
+                fail_term = subprocess.run(
+                    [asar, "--no-title-check", "-I" + str(root), str(stub_asm), str(stub_rom)],
+                    cwd=str(root), capture_output=True, text=True, errors="replace",
+                )
+                self.assertNotEqual(fail_term.returncode, 0)
+
+        yaze_rom = sync.resolve_yaze_rom()
+        base_rom = sync.resolve_base_rom()
+        if yaze_rom is None or base_rom is None:
+            self.skipTest("Both live .yazeproj/rom and base oos168.sfc required for dual parity check")
+        expected_doc, expected_asm = sync.emit_dual(yaze_rom, base_rom)
+        self.assertEqual(doc, expected_doc)
+        self.assertEqual(asm, expected_asm)
+
+        sys.path.insert(0, str(root / "Scripts" / "Validate"))
+        import check_spriteset_slot_ownership as so  # noqa: E402
+
+        for rom_cand in (yaze_rom, base_rom):
+            staged = bytearray(rom_cand.read_bytes())
+            st.apply_night_vram_fixes(staged)
+            st.apply_map_2f_palette_parity(staged)
+            self.assertEqual(staged[st.MAP_2F_P0_PAL_PC], st.MAP_2F_TARGET_PAL)
+            rep = so.scan_spriteset_slot_ownership(bytes(staged))
+            night = [c["key"] for c in rep["conflicts"] if c["kind"] == "night_hylianguard_vs_wolfos_slot1"]
+            self.assertEqual(night, [], f"Night conflict remained on {rom_cand}")
 
 
 if __name__ == "__main__":

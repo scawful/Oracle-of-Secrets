@@ -882,6 +882,9 @@ def audit_asm_cached_landings(
         text = soar_asm.read_text(encoding="utf-8", errors="replace")
         if "SpecialSoaring_Caches:" in text:
             body = text.split("SpecialSoaring_Caches:", 1)[1]
+            # Stop before AbyssSoaring_Caches so indices stay Special-only (0..N-1).
+            if "AbyssSoaring_Caches:" in body:
+                body = body.split("AbyssSoaring_Caches:", 1)[0]
             row_re = re.compile(
                 r"dw\s+\$([0-9A-Fa-f]{4}),\s*\$0016,\s*\$[0-9A-Fa-f]{4},\s*\$[0-9A-Fa-f]{4},\s*\$([0-9A-Fa-f]{4}),\s*\$([0-9A-Fa-f]{4})"
             )
@@ -890,6 +893,17 @@ def audit_asm_cached_landings(
                 wy = int(m.group(2), 16)
                 wx = int(m.group(3), 16)
                 targets.append((f"SpecialSoaring_Cache[{idx}]", area, wx, wy))
+        # Abyss soaring pins (separate label; include as AbyssSoaring_Cache[i]).
+        if "AbyssSoaring_Caches:" in text:
+            body = text.split("AbyssSoaring_Caches:", 1)[1]
+            row_re = re.compile(
+                r"dw\s+\$([0-9A-Fa-f]{4}),\s*\$0016,\s*\$[0-9A-Fa-f]{4},\s*\$[0-9A-Fa-f]{4},\s*\$([0-9A-Fa-f]{4}),\s*\$([0-9A-Fa-f]{4})"
+            )
+            for idx, m in enumerate(row_re.finditer(body)):
+                area = int(m.group(1), 16)
+                wy = int(m.group(2), 16)
+                wx = int(m.group(3), 16)
+                targets.append((f"AbyssSoaring_Cache[{idx}]", area, wx, wy))
 
     for label, area, wx, wy in targets:
         if area >= ctx.capacity:
@@ -925,6 +939,167 @@ def audit_asm_cached_landings(
                 "quadrant_classes": list(q),
             })
     return findings
+
+
+
+# ---------------------------------------------------------------------------
+# OW-01 focus helpers (Special-OW seams, alcoves, child-quadrant, LW $31)
+# ---------------------------------------------------------------------------
+
+OW01_LEASED_MAPS = {0x31, 0x33, 0x60, 0x63, 0x88, 0x91, 0x99, 0xA6, 0xB0}
+OW01_ALCOVE_TARGETS: list[tuple[int, int, str]] = [
+    (0x91, 0x81, "W2-02 Wisdom Shrine"),
+    (0xB0, 0x05, "W2-03 Power Door NE"),
+    (0xB0, 0x03, "W2-03 Power Door NW"),
+    (0xB0, 0x0B, "W2-04 Power Cave West"),
+    (0xB0, 0x09, "W2-05 Power Mid Temple"),
+    (0xA6, 0x0C, "W2-06 Courage Shrine"),
+    (0x63, 0x33, "W2-06 DW Windmill"),
+]
+
+# Historical Special-OW error seams from PREP/base (oracle.org Beta-2 batch).
+OW01_SPECIAL_SEAM_PAIRS: list[tuple[int, int]] = [
+    (0x8A, 0x92), (0x98, 0x99), (0x98, 0xA0), (0x99, 0xA1), (0xA8, 0xA9),
+    (0x1F, 0x98), (0x27, 0xA0), (0x2F, 0xA8), (0x37, 0xB0), (0x3F, 0xB8),
+]
+
+
+def alcove_is_recessed(ctx: OverworldContext, map_id: int, cx: int, cy: int) -> dict[str, Any]:
+    """2-row recessed alcove: trigger row + walkable/shallow mouth on cy+1."""
+    parent, _sz, grid = ctx.area_grid(map_id)
+    h, w = len(grid), len(grid[0])
+    if not (0 <= cy < h and 0 <= cx < w):
+        return {"recessed": False, "reason": "trigger_oob", "tile": [cx, cy]}
+    tid = grid[cy][cx]
+    if cy + 1 >= h:
+        return {"recessed": False, "reason": "no_south_row", "trigger_tile16": f"0x{tid:03X}"}
+    below = grid[cy + 1][cx]
+    q_below = ctx.tile16_quadrant_classes(parent, below)
+    mouth = any(c in ("walkable", "shallow_water") for c in q_below)
+    return {
+        "recessed": bool(mouth),
+        "reason": "ok" if mouth else "flat_wall_south_solid",
+        "trigger_tile16": f"0x{tid:03X}",
+        "mouth_tile16": f"0x{below:03X}",
+        "mouth_quadrants": list(q_below),
+        "tile": [cx, cy],
+    }
+
+
+def audit_ow01_alcoves(ctx: OverworldContext) -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    by_key = {(e["map_id"], e["entrance_id"]): e for e in ctx.read_entrances()}
+    for map_id, eid, label in OW01_ALCOVE_TARGETS:
+        ent = by_key.get((map_id, eid))
+        if ent is None:
+            findings.append({
+                "kind": "alcove_entrance_missing",
+                "severity": "error",
+                "label": label,
+                "map_id": f"0x{map_id:02X}",
+                "entrance_id": f"0x{eid:02X}",
+            })
+            continue
+        info = alcove_is_recessed(ctx, map_id, ent["local_tile_x"], ent["local_tile_y"])
+        if not info["recessed"]:
+            findings.append({
+                "kind": "alcove_flat_wall",
+                "severity": "error",
+                "label": label,
+                "map_id": f"0x{map_id:02X}",
+                "entrance_id": f"0x{eid:02X}",
+                "room_id": f"0x{ent['room_id']:04X}",
+                **info,
+            })
+        else:
+            findings.append({
+                "kind": "alcove_recessed_ok",
+                "severity": "info",
+                "label": label,
+                "map_id": f"0x{map_id:02X}",
+                "entrance_id": f"0x{eid:02X}",
+                "room_id": f"0x{ent['room_id']:04X}",
+                **info,
+            })
+    return findings
+
+
+def audit_pool_vs_native_parents(ctx: OverworldContext) -> list[dict[str, Any]]:
+    """P1-1: Pool ActualScreenID_New must match native parent for SW $A0-$BF."""
+    findings: list[dict[str, Any]] = []
+    if "parent" not in ctx.native_tables:
+        return [{"kind": "native_parent_missing", "severity": "error"}]
+    pool_pc = 0x140998  # $288998 ActualScreenID_New
+    native_pc = ctx.native_tables["parent"]
+    for m in range(0xA0, 0xC0):
+        pool_p = ctx.rom[pool_pc + m]
+        native_p = ctx.rom[native_pc + m]
+        if pool_p != native_p:
+            findings.append({
+                "kind": "pool_parent_mismatch",
+                "severity": "error",
+                "map_id": f"0x{m:02X}",
+                "pool_parent": f"0x{pool_p:02X}",
+                "native_parent": f"0x{native_p:02X}",
+            })
+    return findings
+
+
+def audit_lw31_warp_corners(ctx: OverworldContext) -> dict[str, Any]:
+    """Static check: LW $31 must have zero OverworldTileTypes $4B warp quadrants."""
+    ott = 0x71459
+    parent, _sz, grid = ctx.area_grid(0x31)
+    warps: list[dict[str, Any]] = []
+    tile16_pc = ctp.tile16_table_pc(ctx.rom)
+    for y, row in enumerate(grid):
+        for x, tid in enumerate(row):
+            off = tile16_pc + tid * 8
+            for qi in range(4):
+                word = ctp.read_u16(ctx.rom, off + qi * 2)
+                ch = word & 0x1FF
+                tt = ctx.rom[ott + ch]
+                if tt == 0x4B:
+                    warps.append({"tile": [x, y], "tile16": f"0x{tid:03X}", "quad": qi, "char": f"0x{ch:03X}"})
+    return {
+        "kind": "lw31_warp_corners",
+        "map_id": "0x31",
+        "warp_quadrant_count": len(warps),
+        "ok": len(warps) == 0,
+        "warps": warps[:32],
+    }
+
+
+def audit_ow01_focus(rom: bytes, *, root: Path = ROOT) -> dict[str, Any]:
+    """Focused OW-01 report: special seams of interest, alcoves, P1-1, LW $31."""
+    full = audit_overworld_seams(rom, region="all", root=root)
+    ctx = OverworldContext(rom, root=root)
+    pair_set = {(a, b) for a, b in OW01_SPECIAL_SEAM_PAIRS} | {(b, a) for a, b in OW01_SPECIAL_SEAM_PAIRS}
+    special_errors = [
+        s for s in full["seam_errors"]
+        if (s["map_a_int"], s["map_b_int"]) in pair_set
+        or s["map_a_int"] >= 0x80
+        or s["map_b_int"] >= 0x80
+    ]
+    alcoves = audit_ow01_alcoves(ctx)
+    pool = audit_pool_vs_native_parents(ctx)
+    lw31 = audit_lw31_warp_corners(ctx)
+    flat = [a for a in alcoves if a.get("kind") == "alcove_flat_wall"]
+    return {
+        "focus": "OW-01",
+        "special_seam_error_count": len(special_errors),
+        "special_seam_errors": special_errors,
+        "alcove_findings": alcoves,
+        "alcove_flat_count": len(flat),
+        "pool_parent_mismatches": pool,
+        "pool_parent_mismatch_count": len(pool),
+        "lw31_warp_corners": lw31,
+        "exit_findings": full["exit_findings"],
+        "entrance_findings": full["entrance_findings"],
+        "cached_landing_findings": full["cached_landing_findings"],
+        "exit_error_count": full["exit_error_count"],
+        "entrance_error_count": full["entrance_error_count"],
+        "cached_landing_error_count": full["cached_landing_error_count"],
+    }
 
 
 def audit_overworld_seams(
@@ -1048,9 +1223,45 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-json", type=Path, help="Write full structured JSON report to path")
     ap.add_argument("--out-md", type=Path, help="Write Markdown summary report to path")
     ap.add_argument("--strict", action="store_true", help="Exit 1 when any error-severity finding exists")
+    ap.add_argument(
+        "--ow01-focus",
+        action="store_true",
+        help="OW-01 focused report (special seams of interest, W2 alcoves, P1-1 pool parents, LW $31 warps)",
+    )
     args = ap.parse_args(argv)
 
     rom = sic.load_rom_bytes(args.rom)
+    if args.ow01_focus:
+        report = audit_ow01_focus(rom)
+        if args.out_json:
+            args.out_json.parent.mkdir(parents=True, exist_ok=True)
+            args.out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(
+            f"[*] OW-01 Focus: special_seams={report['special_seam_error_count']} "
+            f"flat_alcoves={report['alcove_flat_count']} "
+            f"pool_parent_mismatches={report['pool_parent_mismatch_count']} "
+            f"lw31_warps={report['lw31_warp_corners']['warp_quadrant_count']} "
+            f"exits={report['exit_error_count']} ents={report['entrance_error_count']} "
+            f"cached={report['cached_landing_error_count']}"
+        )
+        for s in report["special_seam_errors"][:20]:
+            print(f"  [SEAM] {s['map_a']}<->{s['map_b']} ({s['axis']}): {s['error_tile_count']} tiles")
+        for a in report["alcove_findings"]:
+            if a["kind"] != "alcove_recessed_ok":
+                print(f"  [ALCOVE] {a['label']} {a['kind']} map={a.get('map_id')}")
+        if report["pool_parent_mismatch_count"]:
+            print(f"  [P1-1] {report['pool_parent_mismatch_count']} Pool vs native parent mismatches on $A0-$BF")
+        print(f"  [LW31] warp_quadrants={report['lw31_warp_corners']['warp_quadrant_count']} ok={report['lw31_warp_corners']['ok']}")
+        has_errors = (
+            report["special_seam_error_count"] > 0
+            or report["alcove_flat_count"] > 0
+            or report["pool_parent_mismatch_count"] > 0
+            or not report["lw31_warp_corners"]["ok"]
+            or report["exit_error_count"] > 0
+            or report["entrance_error_count"] > 0
+            or report["cached_landing_error_count"] > 0
+        )
+        return 1 if (args.strict and has_errors) else 0
     report = audit_overworld_seams(rom, region=args.region, maps=args.maps)
 
     if args.out_json:

@@ -440,11 +440,11 @@ CheckForNextPhase:
 }
 
 ; =========================================================
-; Expanded Sprite Bank $30 tail ($30F800-$30FFFF; WRAM-mirroring < $40)
-; Keeps Bank $31 headroom free while housing full phase/intervention/spirit logic.
+; Expanded Sprite Bank $30 tail ($30FC80-$30FFFF; WRAM-mirroring < $40)
+; Keeps Bank $31 headroom free while staying clear of Bank $30 sprite stream.
 ; =========================================================
 pushpc
-org $30F800
+org $30FC80
 
 ; Entry: M=8, X=8, DBR=$31, X = Kydrog slot.
 KydrogBoss_CheckIfDeadLong:
