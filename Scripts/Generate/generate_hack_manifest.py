@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 # Shared source parsing (define evaluation, active-line filtering)
-from dungeon_room_layout import RoomLayout
+from dungeon_room_layout import RoomLayout, V2_BASE
 from asm_source import (
     DEFINE_ANY_ASSIGN_RE,
     _load_global_defines,
@@ -165,9 +165,8 @@ POT_VANILLA_BANK = 0x01
 POT_EXPANDED_BANK = 0x5C
 POT_EXPANDED_DATA_START_PC = 0x2E0000
 POT_EXPANDED_DATA_END_PC = 0x2E7FFE
-# The 23 pad words after the 296-room table are never rewritten by an editor
-# repack. In the expanded layout they point at a reserved FFFF at $5C:FFFE,
-# which sits outside the allocation region.
+# The legacy bank migration reserves these words for empty streams. OOSR
+# reuses them as room pointers once the pot data has moved out of bank $01.
 POT_PAD_WORDS_PC = POT_POINTER_TABLE_PC + 296 * 2
 POT_PAD_WORD_COUNT = 23
 POT_EXPANDED_PAD_SENTINEL_PC = 0x2E7FFE
@@ -1521,12 +1520,20 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
         )
 
     pot_bank = _read_pot_item_bank(data)
-    pot_table_size = DUNGEON_ROOM_COUNT * 2
+    try:
+        pot_count = min(RoomLayout.read(data).count, V2_BASE)
+    except ValueError as exc:
+        raise ManifestGenerationError(str(exc)) from exc
+    if pot_count not in (DUNGEON_ROOM_COUNT, V2_BASE):
+        raise ManifestGenerationError(f"Unsupported pot-item table capacity: {pot_count}")
+    if pot_count > DUNGEON_ROOM_COUNT and pot_bank == POT_VANILLA_BANK:
+        raise ManifestGenerationError("Expanded pot-item pointer table overlaps bank $01 pot data")
+    pot_table_size = pot_count * 2
     _require_rom_span(
         data, POT_POINTER_TABLE_PC, pot_table_size, "pot-item pointer table"
     )
     pot_pointers_pc: list[int] = []
-    for room_id in range(DUNGEON_ROOM_COUNT):
+    for room_id in range(pot_count):
         pointer_low = _read_u16(
             data,
             POT_POINTER_TABLE_PC + room_id * 2,
@@ -1543,8 +1550,8 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
                 f"Pot-item pointer for room 0x{room_id:03X}",
             )
         )
-    pot_regions = (POT_DATA_REGIONS_BY_BANK[pot_bank],)
-    _validate_regions(data, "pot_items", pot_regions, pot_regions)
+    pot_allocation_regions = (POT_DATA_REGIONS_BY_BANK[pot_bank],)
+    pot_regions = pot_allocation_regions
     pot_reserved_ranges: list[tuple[str, int, int]] = []
     if pot_bank == POT_EXPANDED_BANK:
         _require_rom_span(
@@ -1559,24 +1566,28 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
                 f"0x{POT_EXPANDED_PAD_SENTINEL_PC:X} is {sentinel.hex().upper()}, "
                 "expected FFFF"
             )
-        sentinel_word = 0x8000 + (POT_EXPANDED_PAD_SENTINEL_PC & 0x7FFF)
-        for slot in range(POT_PAD_WORD_COUNT):
-            pad_word = _read_u16(
-                data, POT_PAD_WORDS_PC + slot * 2, f"pot-item pad word {slot}"
-            )
-            if pad_word != sentinel_word:
-                raise ManifestGenerationError(
-                    f"pot-item pad word {slot} at PC "
-                    f"0x{POT_PAD_WORDS_PC + slot * 2:X} is 0x{pad_word:04X}, "
-                    f"expected 0x{sentinel_word:04X}"
+        if pot_count == V2_BASE:
+            pot_regions = ((POT_EXPANDED_DATA_START_PC, POT_EXPANDED_PAD_SENTINEL_PC + 2),)
+        else:
+            sentinel_word = 0x8000 + (POT_EXPANDED_PAD_SENTINEL_PC & 0x7FFF)
+            for slot in range(POT_PAD_WORD_COUNT):
+                pad_word = _read_u16(
+                    data, POT_PAD_WORDS_PC + slot * 2, f"pot-item pad word {slot}"
                 )
-        pot_reserved_ranges.append(
-            (
-                "pot_items.pad_sentinel",
-                POT_EXPANDED_PAD_SENTINEL_PC,
-                POT_EXPANDED_PAD_SENTINEL_PC + 2,
+                if pad_word != sentinel_word:
+                    raise ManifestGenerationError(
+                        f"pot-item pad word {slot} at PC "
+                        f"0x{POT_PAD_WORDS_PC + slot * 2:X} is 0x{pad_word:04X}, "
+                        f"expected 0x{sentinel_word:04X}"
+                    )
+            pot_reserved_ranges.append(
+                (
+                    "pot_items.pad_sentinel",
+                    POT_EXPANDED_PAD_SENTINEL_PC,
+                    POT_EXPANDED_PAD_SENTINEL_PC + 2,
+                )
             )
-        )
+    _validate_regions(data, "pot_items", pot_regions, pot_allocation_regions)
     for room_id, pointer_pc in enumerate(pot_pointers_pc):
         if not _pointer_pc_in_regions(pointer_pc, pot_regions):
             raise ManifestGenerationError(
@@ -1588,7 +1599,9 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
             "pot_items",
             room_id,
             pointer_pc,
-            _dungeon_stream_parse_limit(pointer_pc, pot_regions),
+            (POT_EXPANDED_PAD_SENTINEL_PC + 2
+             if pointer_pc == POT_EXPANDED_PAD_SENTINEL_PC
+             else _dungeon_stream_parse_limit(pointer_pc, pot_allocation_regions)),
         )
 
     stream_data_regions = {
@@ -1648,7 +1661,7 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
                 for index, (start, end) in enumerate(OBJECT_ALLOCATION_REGIONS_PC)
             ],
             ("sprites.allocation_regions[0]", *sprite_regions[0]),
-            ("pot_items.allocation_regions[0]", *pot_regions[0]),
+            ("pot_items.allocation_regions[0]", *pot_allocation_regions[0]),
         ],
         "dungeon stream allocation ranges",
     )
@@ -1681,13 +1694,13 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
         },
         "pot_items": {
             "pointer_table": f"0x{_pc_to_snes(POT_POINTER_TABLE_PC):06X}",
-            "pointer_count": DUNGEON_ROOM_COUNT,
+            "pointer_count": pot_count,
             "pointer_encoding": "bank16",
             "pointer_bank": f"0x{pot_bank:02X}",
             "strategy": "repack_all",
             "data_regions": [_editor_range(start, end) for start, end in pot_regions],
             "allocation_regions": [
-                _editor_range(start, end) for start, end in pot_regions
+                _editor_range(start, end) for start, end in pot_allocation_regions
             ],
         },
     }

@@ -53,6 +53,7 @@ from generate_hack_manifest import (  # noqa: E402
     scan_bank_ownership,
     scan_room_tags,
 )
+from dungeon_room_layout import METADATA_PC, V2_BASE, V2_COUNT
 from generate_hooks_json import HookEntry, scan_hooks, scan_org_directives  # noqa: E402
 import generate_hooks_json  # noqa: E402
 from asm_source import (  # noqa: E402
@@ -2355,6 +2356,38 @@ class DungeonStreamRegionsTest(unittest.TestCase):
                 "allocation_regions": [{"start": "0x5C8000", "end": "0x5CFFFE"}],
             },
         )
+
+    def test_expanded_pot_slots_include_real_cellar_and_empty_sentinel(self) -> None:
+        rom = self.fixture.write_dev_rom(pot_bank=POT_EXPANDED_BANK)
+        data = bytearray(rom.read_bytes())
+        data[METADATA_PC : METADATA_PC + 4] = b"OOSR"
+        data[ROOM_HEADER_POINTER_PC - 1] = 0xBF
+        data[METADATA_PC + 18 : METADATA_PC + 20] = V2_BASE.to_bytes(2, "little")
+        data[METADATA_PC + 20 : METADATA_PC + 24] = (0x228000).to_bytes(4, "little")
+        final_slot = POT_POINTER_TABLE_PC + 2 * (V2_BASE - 1)
+        data[final_slot : final_slot + 2] = bytes.fromhex("FE FF")
+        cellar_slot = POT_POINTER_TABLE_PC + 2 * 0x12F
+        data[cellar_slot : cellar_slot + 2] = bytes.fromhex("2D 89")
+        cellar = POT_EXPANDED_DATA_START_PC + 0x92D
+        data[cellar : cellar + 8] = bytes.fromhex("CC 1A 0C D0 1A 0C FF FF")
+
+        for version, count in ((1, V2_BASE), (2, V2_COUNT)):
+            with self.subTest(version=version):
+                data[METADATA_PC + 4 : METADATA_PC + 8] = (
+                    version.to_bytes(2, "little") + count.to_bytes(2, "little")
+                )
+                rom.write_bytes(data)
+                pots = derive_dungeon_stream_regions(rom)["pot_items"]
+                self.assertEqual(pots["pointer_count"], V2_BASE)
+                self.assertEqual(pots["data_regions"][0]["end"], "0x5D8000")
+                self.assertEqual(pots["allocation_regions"][0]["end"], "0x5CFFFE")
+
+        # The last room must be checked too. No stream may borrow the sentinel
+        # as its own terminator when it starts inside the allocation pool.
+        data[final_slot : final_slot + 2] = bytes.fromhex("FB FF")
+        rom.write_bytes(data)
+        with self.assertRaisesRegex(ManifestGenerationError, "room 0x13F"):
+            derive_dungeon_stream_regions(rom)
 
     def test_pot_bank_loader_mismatches_fail_closed(self) -> None:
         cases = {
