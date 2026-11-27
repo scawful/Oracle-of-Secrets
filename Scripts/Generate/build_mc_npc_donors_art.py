@@ -12,7 +12,8 @@ LW SP4 (ROM $1BD272), and emits Yaze-editable 4BPP/PNG/BIN/PAL packs under
       SweetGranny ($0B) blocks so all 4 coexist coherently on OW $23.
   - 21 individual Yaze-editable MC donor sheets (`128x32` linear 4BPP, 2,048 B):
       mc_talon, mc_elder (active=True),
-      mc_woman, mc_donor_01_blonde_woman .. mc_donor_18_staff_elder (active=False).
+      mc_woman, mc_donor_01_blonde_woman .. mc_donor_18_staff_elder,
+      mc_ingo, mc_carpenters (active=False).
 """
 from __future__ import annotations
 
@@ -33,8 +34,10 @@ if str(GEN_DIR) not in sys.path:
 
 import yaze_4bpp_kit as kit  # noqa: E402
 
-DEFAULT_MC_DIR = Path(
-    "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style"
+DEFAULT_MC_DIR = (
+    Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style")
+    if Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style").is_dir()
+    else Path("/Users/scawful/Zelda/ReferenceLibrary/organized/minish-cap/sprites/seph_mc_style")
 )
 MANIFEST_PATH = ROOT / "Data/graphics/yaze_editable_manifest.json"
 OUT_NPC_DIR = ROOT / "Data/graphics/npcs"
@@ -189,6 +192,8 @@ def _extract_band_cell(
     *,
     strip_disk_colors: frozenset[tuple[int, int, int]] = frozenset(),
     strip_bottom_disk_outside_outline: bool = False,
+    strip_bot_edge_rows: int = 0,
+    strip_edge_colors: frozenset[tuple[int, int, int]] = frozenset(),
 ) -> tuple[kit.Grid, int, int]:
     rgba = im.convert("RGBA")
     bg = rgba.getpixel((0, 0))
@@ -206,6 +211,17 @@ def _extract_band_cell(
             if p[:3] in strip_disk_colors:
                 continue
             fg[yy][xx] = p[:3]
+
+    if strip_bot_edge_rows > 0 and strip_edge_colors:
+        min_y = max(0, h - strip_bot_edge_rows)
+        for yy in range(min_y, h):
+            for xx in range(w):
+                if fg[yy][xx] not in strip_edge_colors:
+                    continue
+                has_l = any(fg[yy][k] is not None and fg[yy][k] not in strip_edge_colors for k in range(0, xx))
+                has_r = any(fg[yy][k] is not None and fg[yy][k] not in strip_edge_colors for k in range(xx + 1, w))
+                if yy >= h - 2 or not (has_l and has_r):
+                    fg[yy][xx] = None
 
     if strip_bottom_disk_outside_outline:
         # Remove flat green/teal puddle outside the dark outline on the lowest rows (e.g. Band 44 Elder)
@@ -236,6 +252,69 @@ def _extract_band_cell(
     return grid, tw, th
 
 
+def _quantize_workman_to_lw_sp4(rgb: tuple[int, int, int]) -> int:
+    """Quantize mc_workmen.png pixels cleanly: white mustache, dark charcoal outlines, crisp vests."""
+    r, g, b = rgb
+    hi, lo = max(r, g, b), min(r, g, b)
+    if hi <= 84 or (hi <= 112 and (hi - lo) <= 10):
+        return 5
+    if lo >= 150 and (hi - lo) <= 12:
+        return 1
+    return quantize_rgb_to_lw_sp4(rgb)
+
+
+def _reoutline_outer_brown(grid: kit.Grid) -> kit.Grid:
+    """Re-ink 4-connected perimeter dark-brown (3) silhouette pixels to charcoal (5)."""
+    h, w = len(grid), len(grid[0])
+    out = [row[:] for row in grid]
+    for y in range(h):
+        for x in range(w):
+            if grid[y][x] != 3:
+                continue
+            touch_bg = any(
+                not (0 <= x + dx < w and 0 <= y + dy < h) or grid[y + dy][x + dx] == 0
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))
+            )
+            if touch_bg:
+                out[y][x] = 5
+    return out
+
+
+def _extract_workman_box(im: Image.Image, box: tuple[int, int, int, int]) -> tuple[kit.Grid, int, int]:
+    """Extract literal 1:1 carpenter/Mutoh frame from mc_workmen.png stripping floor puddle shadow."""
+    rgba = im.convert("RGBA")
+    bg = rgba.getpixel((0, 0))
+    px = rgba.load()
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    fg: list[list[tuple[int, int, int] | None]] = [[None] * w for _ in range(h)]
+    for yy in range(h):
+        for xx in range(w):
+            p = px[x0 + xx, y0 + yy]
+            if p == bg or p[3] == 0 or p[:3] == (64, 136, 112):
+                continue
+            fg[yy][xx] = p[:3]
+    for yy in range(max(0, h - 4), h):
+        has_color = any(
+            fg[yy][xx] is not None and fg[yy][xx] not in ((32, 32, 32), (72, 40, 24))
+            for xx in range(w)
+        )
+        if not has_color:
+            for xx in range(w):
+                fg[yy][xx] = None
+    xs = [xx for yy in range(h) for xx in range(w) if fg[yy][xx] is not None]
+    ys = [yy for yy in range(h) for xx in range(w) if fg[yy][xx] is not None]
+    tx0, tx1, ty0, ty1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1
+    tw, th = tx1 - tx0, ty1 - ty0
+    grid = kit.new_grid(tw, th, 0)
+    for yy in range(th):
+        for xx in range(tw):
+            rgb = fg[ty0 + yy][tx0 + xx]
+            if rgb is not None:
+                grid[yy][xx] = _quantize_workman_to_lw_sp4(rgb)
+    return _reoutline_outer_brown(grid), tw, th
+
+
 def _blit(dst: kit.Grid, src: kit.Grid, ox: int, oy: int) -> None:
     sh = len(src)
     sw = len(src[0]) if sh else 0
@@ -263,6 +342,8 @@ class DonorSpec:
     poses: tuple[tuple[int, ...], ...]
     strip_colors: frozenset[tuple[int, int, int]] = frozenset()
     strip_bot_disk: bool = False
+    strip_bot_edge_rows: int = 0
+    strip_edge_colors: frozenset[tuple[int, int, int]] = frozenset()
 
 
 DONOR_SPECS: tuple[DonorSpec, ...] = (
@@ -480,6 +561,33 @@ DONOR_SPECS: tuple[DonorSpec, ...] = (
         poses=((44, 0), (44, 1), (44, 2), (44, 5)),
         strip_bot_disk=True,
     ),
+    DonorSpec(
+        asset_id="mc_ingo",
+        donor_num=None,
+        label="Ingo (Literal 1:1 MC Ranch NPC)",
+        source_file="mc_npc2.png",
+        active=False,
+        source_desc="mc_npc2.png Bands 25-26 (20x26 Front Stand, 20x28 Stride, 18x27 Side, 20x28 Back)",
+        pose_kind="band",
+        poses=((25, 2), (25, 0), (26, 0), (25, 5)),
+        strip_bot_edge_rows=6,
+        strip_edge_colors=frozenset({(120, 88, 88), (32, 112, 96)}),
+    ),
+    DonorSpec(
+        asset_id="mc_carpenters",
+        donor_num=None,
+        label="Minish Cap Carpenters (Literal 1:1 Mutoh + Crew)",
+        source_file="mc_workmen.png",
+        active=False,
+        source_desc="mc_workmen.png Mutoh (20x26, 20x27) + Beam Workman (26x27) & minish_npcs_01.png r6c9 Crew (18x28)",
+        pose_kind="mixed",
+        poses=(
+            ("workmen", 5, 31, 25, 61),
+            ("workmen", 53, 32, 73, 63),
+            ("workmen", 4, 167, 30, 198),
+            ("grid", 9, 6),
+        ),
+    ),
 )
 
 WAYWARD_MC_CAST_BLOCKS: tuple[tuple[str, int, int, int, int, int], ...] = (
@@ -505,7 +613,7 @@ WAYWARD_MC_CAST_BLOCKS: tuple[tuple[str, int, int, int, int, int], ...] = (
 
 def _load_source_images(mc_dir: Path) -> tuple[dict[str, Image.Image], list[tuple[int, int, list[tuple[int, int, int, int]]]]]:
     imgs: dict[str, Image.Image] = {}
-    for fn in ("minish_npcs_01.png", "minish_npcs_02.png", "minish_npcs_03.png", "MinishNPCs.png", "mc_npc2.png"):
+    for fn in ("minish_npcs_01.png", "minish_npcs_02.png", "minish_npcs_03.png", "MinishNPCs.png", "mc_npc2.png", "mc_workmen.png"):
         p = mc_dir / fn
         if not p.is_file():
             raise FileNotFoundError(f"Missing Minish Cap donor PNG: {p}")
@@ -520,7 +628,15 @@ def build_donor_sheet_grid(spec: DonorSpec, imgs: dict[str, Image.Image], bands:
     im = imgs[spec.source_file]
     strip_grid_shadow = spec.source_file in ("minish_npcs_01.png", "minish_npcs_02.png", "minish_npcs_03.png")
     for slot_idx, pose in enumerate(spec.poses[:4]):
-        if spec.pose_kind == "grid":
+        if spec.pose_kind == "mixed":
+            kind = pose[0]
+            if kind == "workmen":
+                crop, w, h = _extract_workman_box(imgs["mc_workmen.png"], pose[1:])
+            elif kind == "grid":
+                crop, w, h = _extract_grid_cell(imgs["minish_npcs_01.png"], pose[1], pose[2], strip_rpg_shadow=True)
+            else:
+                raise ValueError(f"Unknown mixed pose kind {kind!r}")
+        elif spec.pose_kind == "grid":
             col, row = pose
             crop, w, h = _extract_grid_cell(im, col, row, strip_rpg_shadow=strip_grid_shadow)
         else:
@@ -531,6 +647,8 @@ def build_donor_sheet_grid(spec: DonorSpec, imgs: dict[str, Image.Image], bands:
                 cell_idx,
                 strip_disk_colors=spec.strip_colors,
                 strip_bottom_disk_outside_outline=spec.strip_bot_disk,
+                strip_bot_edge_rows=spec.strip_bot_edge_rows,
+                strip_edge_colors=spec.strip_edge_colors,
             )
         if w > 32 or h > 32:
             raise ValueError(f"{spec.asset_id} pose {slot_idx} exceeds 32x32: {w}x{h}")
@@ -739,7 +857,12 @@ def update_manifest(manifest_path: Path = MANIFEST_PATH) -> int:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     new_entries = _manifest_entries()
     new_ids = {e["id"] for e in new_entries}
-    kept = [e for e in manifest["assets"] if e["id"] not in new_ids]
+    retired_ids = {"mc_carpenter_mutoh", "mc_carpenter_bros"}
+    kept = [
+        e for e in manifest["assets"]
+        if e["id"] not in new_ids and e["id"] not in retired_ids
+        and e.get("generator_script") != "Scripts/Generate/build_mc_npc_donors_art.py"
+    ]
     manifest["assets"] = kept + new_entries
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return len(new_entries)
