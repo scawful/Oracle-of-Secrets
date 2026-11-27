@@ -287,10 +287,12 @@ def run_proof(rom_path: Path, out_dir: Path, shot_dir: Path) -> dict:
         wait_until(b, lambda: b.read_memory(MOD) in (7, 9) and b.read_memory(SUB) == 0, 1800, 16, "gameplay")
         stage("gameplay")
 
-        # 1. Load SW $80 south of Old Maku Tree at tile (7, 16) -> (112, 256)
-        warp_sw80(b, 7, 16)
+        # 1. Load SW $80 south of Old Maku Tree (0x9E at (112,224)) at tile (7, 19) -> (112, 304)
+        # so dist=80 >= $34 and Link approaches naturally before pan starts.
+        warp_sw80(b, 7, 19)
         maku_slot = find_sprite(b, 0x9E)
         assert maku_slot is not None, "Sprite_MakuTree ($9E) not active on SW $80"
+        assert b.read_memory(GLADE_CAM_Y) == 0, f"Pan should not start before approach, got {b.read_memory(GLADE_CAM_Y):02X}"
         sealed_tiles = [
             b.read_memory16(MOUTH_TL),
             b.read_memory16(MOUTH_TR),
@@ -310,9 +312,12 @@ def run_proof(rom_path: Path, out_dir: Path, shot_dir: Path) -> dict:
             lambda: b.read_memory(GLADE_CAM_Y) == 0x1A,
             240, 2, "Maku camera pan start", buttons="Up",
         )
+        # SprMiscC ($0DE0+slot) stores the exact saved pre-talk camY >> 1 at trigger time.
+        saved_cam_y = b.read_memory(0x7E0DE0 + maku_slot) * 2
         cam_y_pre_pan = b.read_memory16(CAM_Y)
+        metrics["cam_y_saved_at_trigger"] = saved_cam_y
         metrics["cam_y_pre_pan"] = cam_y_pre_pan
-        stage(f"pan-started camY=${cam_y_pre_pan:04X} target=$0034")
+        stage(f"pan-started saved=${saved_cam_y:04X} camY=${cam_y_pre_pan:04X} target=$0034")
 
         # Wait for smooth pan arrival + message $0020 opening ($10 == $0E)
         wait_until(
@@ -368,11 +373,14 @@ def run_proof(rom_path: Path, out_dir: Path, shot_dir: Path) -> dict:
         owflg80 = b.read_memory(OWFLG80)
         assert (owflg80 & 0x21) == 0x21, f"Expected OWFLG80 bit $20 & $01 set, got ${owflg80:02X}"
         cam_y_returned = b.read_memory16(CAM_Y)
+        assert abs(cam_y_returned - saved_cam_y) <= 2, (
+            f"Expected camY to return to saved ${saved_cam_y:04X}, got ${cam_y_returned:04X}"
+        )
         metrics["mouth_open_tiles"] = [f"0x{x:04X}" for x in open_tiles]
         metrics["owflg80_after"] = f"0x{owflg80:02X}"
         metrics["cam_y_returned"] = cam_y_returned
         cap("maku_04_mouth_open_pan_back.png")
-        stage(f"mouth-open-complete camY=${cam_y_returned:04X} owflg80=${owflg80:02X}")
+        stage(f"mouth-open-complete camY=${cam_y_returned:04X} (saved=${saved_cam_y:04X}) owflg80=${owflg80:02X}")
 
         # 4. Walk naturally north into Maku's open mouth -> Room $0012 (Hall of Secrets)!
         # Nudge Link's X onto the mouth centerline (116..126) then walk Up.

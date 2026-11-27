@@ -79,6 +79,17 @@
       "mode": "exclusive"
     },
     {
+      "id": "rom-bank-34-maku-mouth-overlay",
+      "surface": "rom_bank",
+      "resource": "rom:bank$34:$34EE00",
+      "owner": "maku-story (Slice 1 Maku Mouth-Open Overlay)",
+      "start": "0x1A6E00",
+      "end": "0x1A7000",
+      "allowed_branches": ["master", "agy/maku-mouth-impa-20261127"],
+      "label": "Bank $34 tail ($34:EE00-$34:EFFF, 512 B) for Overworld_AnimateEntrance_Dispatch + MakuTree_MouthOpenAnimation (between GustJar $34:ECE1 and MirrorShield $34:F000; integrator should tighten Items/gust_jar.asm assert to $34EE00)",
+      "mode": "exclusive"
+    },
+    {
       "id": "wram-sea-current-dir",
       "surface": "wram",
       "resource": "wram:$7E0AB9",
