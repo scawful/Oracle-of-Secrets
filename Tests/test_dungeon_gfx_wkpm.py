@@ -65,7 +65,7 @@ class TimberKettleLowSlot(unittest.TestCase):
         spec = json.loads(SPEC.read_text())
         self.assertEqual(
             [entry["global_sheet"] for entry in spec["sheets"]],
-            ["0x07", "0x1F", "0x22", "0x1C"],
+            ["0x07", "0x1F", "0x22", "0x1C", "0x0E"],
         )
         kettle = next(p for p in spec["patches"] if p["name"] == "timber_kettle")
         self.assertEqual(kettle["sheet"], "0x1C")
@@ -88,7 +88,7 @@ class TimberKettleLowSlot(unittest.TestCase):
         self.assertTrue(payload["checked"])
         self.assertEqual(
             [row["global_sheet"] for row in payload["sheets"]],
-            ["07", "1F", "22", "1C"],
+            ["07", "1F", "22", "1C", "0E"],
         )
 
 

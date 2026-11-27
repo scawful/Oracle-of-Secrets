@@ -382,8 +382,8 @@
     {
       "global_sheet": "0xEB",
       "source": "sky_tower/sky_slot4_clouds_EB.txt",
-      "decoded_sha256": "8df3c1f3a0c24d635d4d260f4d4f2c54a69133da6d10b8cd53597f0d2b81dc1e",
-      "why": "Aether Spire D8 Q-OOS-03 Slot 4: Sheet $0E preserving all 13 used D8/$8C/$9C chars + 25 SkyRoom BG1 cloud tiles in verified-free locals $00-$07,$09-$0B,$0D-$17,$19-$1B.",
+      "decoded_sha256": "e0da3abdfd48077948cb71aa8d808122f1b6c4889e4a9e19fb1bf90a7c298131",
+      "why": "Aether Spire D8 Q-OOS-03 Slot 4: Sheet $0E with Option A Big Chest tiles ($06-$07,$16-$17,$20-$21,$26-$27,$30-$31) + 17 preserved D8/$8C/$9C chars + 25 SkyRoom BG1 cloud tiles in verified-free locals $00-$05,$09-$0B,$0D-$15,$19-$1F.",
       "flag": "ENABLE_SKY_ROOM_SKY",
       "worlds": [
         3

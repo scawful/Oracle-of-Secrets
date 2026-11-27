@@ -1019,7 +1019,7 @@ class ReachableSourceTest(unittest.TestCase):
         self.fixture.write_text("Data/graphics/dungeon_bg/kettle_3L.txt",
                                 (REPO_ROOT / "Data/graphics/dungeon_bg/kettle_3L.txt").read_text())
         manifest_with_bg = generate_manifest(self.fixture.root)
-        self.assertTrue({"0x07", "0x1F", "0x22"}.issubset(
+        self.assertTrue({"0x07", "0x1F", "0x22", "0x1C", "0x0E"}.issubset(
             manifest_with_bg["graphics_sheet_regions"]["reserved_sheets"]))
         # Expanded 4 MiB dev ROMs partition Yaze graphics relocation into dedicated shared Bank $5D
         # slices ($5DA000-$5DBFFF 8 KiB + $5DE000-$5DFBFF 7 KiB = 15 KiB), excluding $5DC000-$5DDFFF
