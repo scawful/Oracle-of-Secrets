@@ -2005,7 +2005,7 @@ Col21_DrawLensOam:
 .scan_hidden
   LDA.b #$0F : STA.b $0D
 .h_loop
-  CPX.b #$06 : BCS .h_done
+  CPX.b #$06 : BCC + : JMP .h_done : +
   PHX : LDX.b $0D
   LDA.w SprState, X : CMP.b #$09 : BEQ .h_chk
   CMP.b #$0B : BNE .h_next
@@ -2019,7 +2019,10 @@ Col21_DrawLensOam:
   CMP.b #$CD : BEQ .h_range     ; Thunder Ghost
   CMP.b #$9B : BEQ .h_range     ; Wizzrobe
   CMP.b #$C1 : BEQ .h_range     ; Dark Link
-  CMP.b #$83 : BNE .h_next      ; Shiro
+  CMP.b #$83 : BEQ .h_range     ; Shiro
+  CMP.b #$F2 : BNE .h_next      ; Goron Cast: Darmani Spirit ($05 / Role $09) only
+  LDA.w $0E30, X : CMP.b #$05 : BNE .h_next
+  LDA.w $0DB0, X : CMP.b #$09 : BNE .h_next
 .h_range
   JSL Lens_IsSpriteRevealed
   BCC .h_next
@@ -2032,7 +2035,7 @@ Col21_DrawLensOam:
 .h_next
   PLX
 .h_step
-  DEC.b $0D : BPL .h_loop
+  DEC.b $0D : BMI + : JMP .h_loop : +
 
 .h_pad
   CPX.b #$06 : BCS .h_done
