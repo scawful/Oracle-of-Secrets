@@ -405,6 +405,13 @@ Sprite_Kydrog_Main:
       ; which the $0083F8 input clamp would make impossible to close.
       STA.l $7EF303
       STZ.w $0FFC
+      ; Module15_01 runs Overworld_LoadGFXAndScreenSize ($02AB08) on $8A
+      ; before the exit data for room $20 sets $8A=$40. Vanilla enters from
+      ; the underworld with a real overworld area in $8A; here $8A is SW $80
+      ; (small), so OW $40 (large) was built with small-area properties and
+      ; landed garbled. Pre-set the destination area.
+      LDA.b #$40 : STA.b $8A : STA.w $040A
+      STZ.b $8B : STZ.w $040B
     endif
 
     ; Put us in the Dark World.

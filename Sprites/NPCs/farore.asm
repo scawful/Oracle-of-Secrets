@@ -348,14 +348,17 @@ Farore_AlignX2A_Long:
   LDA.w SprTimerB, X : BEQ .timeout
   LDA.b #WALKSPEED : NOP : STA.b $57
 
-  ; Align 16-bit POSX cleanly to X=$0514 (centered on 17,6 doorway path).
+  ; Align 16-bit POSX to $0518 (+/-1). The doorway Tile16s $0246 (17,6) and
+  ; $0247 (18,6) leave a 16 px walkable gap at x=$0518..$0527; at POSX=$0518
+  ; Link fits between the walls and POSX+8=$0520 lands in col 18, whose
+  ; top-left Tile8 $01EF is the vanilla special-OW trigger ($0EDE49).
   REP #$20
-  LDA.b $22 : SEC : SBC.w #$0514
+  LDA.b $22 : SEC : SBC.w #$0518
   BPL .pos_dx
     EOR.w #$FFFF : INC A
   .pos_dx
-  CMP.w #$0006 : BCC .aligned_x
-  LDA.b $22 : CMP.w #$0514 : BCC .walk_right
+  CMP.w #$0002 : BCC .aligned_x
+  LDA.b $22 : CMP.w #$0518 : BCC .walk_right
     SEP #$20
     LDA.b #$02 : STA.b $49
     RTL
@@ -379,16 +382,17 @@ Farore_FollowNorthToGlade_Long:
 {
   LDA #$01 : STA InCutScene
   LDA.b #WALKSPEED : NOP : STA.b $57
-  ; Guide Link north ($49=$08) while keeping POSX centered inside [$0510..$051C]
-  ; so Link cleanly enters the (17,6)/(18,6) Maku Tree doorway ($0246/$01EF).
+  ; Guide Link north ($49=$08) while keeping POSX inside [$0518..$0519], the
+  ; doorway gap between $0246 (17,6) and $0247 (18,6) that reaches the $01EF
+  ; trigger Tile8 (see Farore_AlignX2A_Long).
   LDA.b #$08 : STA.b $49
   REP #$20
-  LDA.b $22 : CMP.w #$0510 : BCS .not_too_left
+  LDA.b $22 : CMP.w #$0518 : BCS .not_too_left
     SEP #$20
     LDA.b #$01 : STA.b $49
     BRA .x_centered
   .not_too_left
-  CMP.w #$051D : BCC .x_ok16
+  CMP.w #$051A : BCC .x_ok16
     SEP #$20
     LDA.b #$02 : STA.b $49
     BRA .x_centered

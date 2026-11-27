@@ -17,7 +17,7 @@ Covers:
   3. Farore $2A Handoff & SW $80 Peaceful Beat (Sprites/NPCs/farore.asm):
      - South ($32) entry does not freeze Link prematurely or push him west into trees.
      - East ($2B) approach clears signpost (20,14) via 16-bit POSY ($0AC8), then
-       aligns POSX to $0514 and guides Link north through doorway (17,6).
+       aligns POSX to $0518 and guides Link north through the (17,6)/(18,6) gap.
      - SW $80 arrival releases Link (InCutScene=0, $49=0, $02E4=0, $0FFC=0) while
        Farore walks to (108, 336); pressing A beside Farore cues KydrogNPC.
   4. SW $80 Peaceful Beat, Thunder Scatter, Slot 0/3 Swap & South Ambush
@@ -451,22 +451,28 @@ class GladeAmbushIntroTests(unittest.TestCase):
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x49], 0x08, "Must walk NORTH to $0AC8 above signpost")
 
-            # Once Y reaches $0AC8 -> Action 2 aligns X west toward $0514
+            # Once Y reaches $0AC8 -> Action 2 aligns X west toward $0518
             fx.write_w(0x20, 0x0AC8)
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x0D80 + slot], 2)
             fx.call_jsl(far_main, x=slot, db=0x31)
-            self.assertEqual(fx.ram[0x49], 0x02, "Must walk LEFT toward $0514")
+            self.assertEqual(fx.ram[0x49], 0x02, "Must walk LEFT toward $0518")
+            fx.write_w(0x22, 0x051A)
+            fx.call_jsl(far_main, x=slot, db=0x31)
+            self.assertEqual(fx.ram[0x0D80 + slot], 2, "$051A is outside the +/-1 doorway window")
+            fx.write_w(0x22, 0x0519)
+            fx.call_jsl(far_main, x=slot, db=0x31)
+            self.assertEqual(fx.ram[0x0D80 + slot], 3, "$0519 is inside the doorway gap -> greeting")
 
             # FaroreFollowPlayer (Action 5): drifts left/right to stay aligned inside $0510..$051C
             fx.ram[0x0D80 + slot] = 5
-            fx.write_w(0x22, 0x0508)
+            fx.write_w(0x22, 0x0517)
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x49], 0x01, "Too far left of (17,6) door -> nudge right")
-            fx.write_w(0x22, 0x0524)
+            fx.write_w(0x22, 0x051A)
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x49], 0x02, "Too far right of (17,6) door -> nudge left")
-            fx.write_w(0x22, 0x0514)
+            fx.write_w(0x22, 0x0518)
             fx.call_jsl(far_main, x=slot, db=0x31)
             self.assertEqual(fx.ram[0x49], 0x08, "Centered on (17,6) -> march north")
 
@@ -687,6 +693,8 @@ class GladeAmbushIntroTests(unittest.TestCase):
             self.assertEqual(fx.ram[0x10], 0x15)
             self.assertEqual(fx.ram[0xA0], 0x20)
             self.assertEqual(fx.get(0x7EF303), 0x00, "InCutScene must be clear for module $15 telepathy text")
+            self.assertEqual(fx.ram[0x8A], 0x40, "Module15_01 must load OW $40 (large) GFX/size, not SW $80")
+            self.assertEqual(fx.ram[0x040A], 0x40)
             self.assertEqual(fx.ram[0x0FFC], 0x00)
             self.assertEqual(fx.ram[0x02B8], 0x00)
         finally:
