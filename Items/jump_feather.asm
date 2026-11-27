@@ -165,7 +165,8 @@ CheckIfJumpingForSpikeDamage:
 if defined("EXTRA_MASKS_DEFINED")
   LDA.l RingSlot1 : CMP.b #!RingID_Whisp : BEQ .airborne
 endif
-    LDA.w .spike_floor_damage, Y : STA.w $0373
+    ; Bank $5F has no $0000-$1FFF WRAM mirror in LoROM; use 24-bit $7E0373.
+    LDA.w .spike_floor_damage, Y : STA.l $7E0373
   .airborne
   PLB
   RTL
