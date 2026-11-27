@@ -36,8 +36,277 @@ DEFAULT_BUILD_MODE_FILE = Path("~/.config/oos/build_mode").expanduser()
 DEFAULT_RUNWAY_STATE_FILE = Path(
     "~/.context/projects/oracle-of-secrets/scratchpad/operations/runway_state.json"
 ).expanduser()
+DEFAULT_CODEX_SESSIONS_DIR = Path("~/.codex/sessions").expanduser()
+DEFAULT_BRAIN_DIR = Path("~/.gemini/antigravity/brain").expanduser()
 DEFAULT_BOARD_URL = "http://127.0.0.1:55260/api/review-items"
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:8080/api/v1/health"
+
+CODEX_COMPACTION_WARN = 5
+CODEX_RECENT_HOURS = 48
+SWARM_ACTIVE_HOURS = 4
+LIAISON_SILENT_MINUTES = 45
+TRANSCRIPT_BLOAT_MB = 25.0
+CLAUDE_PARALLEL_ADVISORY = 4
+
+
+def _count_codex_compactions(rollout_path: Path) -> tuple[int, str]:
+    """Count `{"type": "compacted"}` lines in a Codex rollout JSONL file."""
+    compactions = 0
+    session_id = rollout_path.stem
+    try:
+        with rollout_path.open("r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if "compacted" not in line and "session_meta" not in line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                typ = obj.get("type")
+                if typ == "compacted":
+                    compactions += 1
+                elif typ == "session_meta":
+                    payload = obj.get("payload")
+                    if isinstance(payload, dict) and payload.get("id"):
+                        session_id = str(payload["id"])
+    except OSError:
+        return 0, session_id
+    return compactions, session_id
+
+
+def _parse_iso_ts(raw: str | None) -> float | None:
+    if not raw or not isinstance(raw, str):
+        return None
+    val = raw.strip()
+    if val.endswith("Z"):
+        val = val[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(val)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+
+
+def _last_transcript_activity_ts(transcript_path: Path) -> float | None:
+    if not transcript_path.is_file():
+        return None
+    try:
+        stat = transcript_path.stat()
+    except OSError:
+        return None
+    return stat.st_mtime
+
+
+def _is_claude_model(model_name: str) -> bool:
+    low = model_name.lower()
+    return any(tok in low for tok in ("claude", "sonnet", "opus", "haiku"))
+
+
+def _is_flash_model(model_name: str) -> bool:
+    return "flash" in model_name.lower()
+
+
+def collect_session_hygiene(
+    *,
+    codex_sessions_dir: Path = DEFAULT_CODEX_SESSIONS_DIR,
+    brain_dir: Path = DEFAULT_BRAIN_DIR,
+    now: datetime | None = None,
+    codex_recent_hours: int = CODEX_RECENT_HOURS,
+    swarm_active_hours: int = SWARM_ACTIVE_HOURS,
+    compaction_warn_threshold: int = CODEX_COMPACTION_WARN,
+    liaison_silent_minutes: int = LIAISON_SILENT_MINUTES,
+    transcript_bloat_mb: float = TRANSCRIPT_BLOAT_MB,
+    claude_parallel_threshold: int = CLAUDE_PARALLEL_ADVISORY,
+) -> dict[str, Any]:
+    """Inspect Codex compactions and Antigravity swarm hygiene without mutating state."""
+    now_dt = now or datetime.now(timezone.utc)
+    now_ts = now_dt.timestamp()
+    codex_cutoff_ts = now_ts - codex_recent_hours * 3600
+    swarm_cutoff_ts = now_ts - swarm_active_hours * 3600
+
+    codex_sessions: list[dict[str, Any]] = []
+    codex_warnings: list[dict[str, Any]] = []
+    if codex_sessions_dir.is_dir():
+        for rollout in sorted(codex_sessions_dir.rglob("*.jsonl")):
+            if not rollout.is_file():
+                continue
+            try:
+                mtime = rollout.stat().st_mtime
+            except OSError:
+                continue
+            if mtime < codex_cutoff_ts:
+                continue
+            compactions, session_id = _count_codex_compactions(rollout)
+            short_id = session_id[:8] if len(session_id) > 8 else session_id
+            entry = {
+                "session_id": session_id,
+                "short_id": short_id,
+                "path": str(rollout),
+                "compactions": compactions,
+                "age_minutes": round(max(0.0, now_ts - mtime) / 60.0, 1),
+            }
+            codex_sessions.append(entry)
+            if compactions >= compaction_warn_threshold:
+                codex_warnings.append(entry)
+
+    codex_warnings.sort(key=lambda r: (-int(r["compactions"]), r["short_id"]))
+
+    silent_liaisons: list[dict[str, Any]] = []
+    bloated_transcripts: list[dict[str, Any]] = []
+    claude_heavy_swarms: list[dict[str, Any]] = []
+    advisories: list[str] = []
+    active_swarms_count = 0
+
+    if brain_dir.is_dir():
+        for conv_dir in sorted(brain_dir.iterdir()):
+            if not conv_dir.is_dir():
+                continue
+            transcript = conv_dir / ".system_generated" / "logs" / "transcript.jsonl"
+            if transcript.is_file():
+                try:
+                    size_bytes = transcript.stat().st_size
+                except OSError:
+                    size_bytes = 0
+                size_mb = size_bytes / (1024 * 1024)
+                if size_mb > transcript_bloat_mb:
+                    bloated_transcripts.append(
+                        {
+                            "conversation_id": conv_dir.name,
+                            "short_id": conv_dir.name[:8],
+                            "path": str(transcript),
+                            "size_bytes": size_bytes,
+                            "size_mb": round(size_mb, 2),
+                        }
+                    )
+
+            members_file = conv_dir / ".system_generated" / "swarm" / "members.json"
+            if not members_file.is_file():
+                continue
+            try:
+                members_data = json.loads(members_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(members_data, dict):
+                continue
+            members = members_data.get("members")
+            if not isinstance(members, dict):
+                continue
+
+            board_file = conv_dir / ".system_generated" / "swarm" / "board.jsonl"
+            swarm_title = str(members_data.get("title") or conv_dir.name[:8])
+
+            activity_candidates: list[float] = []
+            try:
+                activity_candidates.append(members_file.stat().st_mtime)
+            except OSError:
+                pass
+            if board_file.is_file():
+                try:
+                    activity_candidates.append(board_file.stat().st_mtime)
+                except OSError:
+                    pass
+            coord_transcript = conv_dir / ".system_generated" / "logs" / "transcript.jsonl"
+            coord_ts = _last_transcript_activity_ts(coord_transcript)
+            if coord_ts is not None:
+                activity_candidates.append(coord_ts)
+
+            live_workers: list[tuple[str, dict[str, Any], float | None]] = []
+            for m_name, m_info in members.items():
+                if not isinstance(m_info, dict):
+                    continue
+                if m_info.get("killed"):
+                    continue
+                desired = str(m_info.get("desired_state") or "").upper()
+                phase = str(m_info.get("phase") or "").upper()
+                if desired == "KILLED" or phase == "KILLED":
+                    continue
+                if str(m_info.get("role") or "").lower() == "coordinator" or m_name == "coordinator":
+                    continue
+                w_cid = str(m_info.get("conversation_id") or "")
+                w_ts = None
+                if w_cid:
+                    w_ts = _last_transcript_activity_ts(
+                        brain_dir / w_cid / ".system_generated" / "logs" / "transcript.jsonl"
+                    )
+                if w_ts is not None:
+                    activity_candidates.append(w_ts)
+                live_workers.append((m_name, m_info, w_ts))
+
+            if not live_workers or not activity_candidates:
+                continue
+            latest_swarm_ts = max(activity_candidates)
+            if latest_swarm_ts < swarm_cutoff_ts:
+                continue
+
+            active_swarms_count += 1
+
+            # Detect earliest board/coordinator signal for swarms where liaison never wrote a log
+            swarm_origin_ts: float | None = None
+            if board_file.is_file():
+                try:
+                    first_line = board_file.read_text(encoding="utf-8", errors="replace").splitlines()[:1]
+                    if first_line:
+                        first_obj = json.loads(first_line[0])
+                        swarm_origin_ts = _parse_iso_ts(first_obj.get("time"))
+                except (OSError, json.JSONDecodeError, TypeError):
+                    swarm_origin_ts = None
+
+            claude_count = 0
+            flash_count = 0
+            for m_name, m_info, w_ts in live_workers:
+                model_str = str(m_info.get("applied_model") or m_info.get("model") or "")
+                if _is_claude_model(model_str):
+                    claude_count += 1
+                if _is_flash_model(model_str):
+                    flash_count += 1
+
+                if "liaison" in m_name.lower():
+                    ref_ts = w_ts if w_ts is not None else swarm_origin_ts
+                    if ref_ts is None:
+                        continue
+                    silent_mins = max(0.0, now_ts - ref_ts) / 60.0
+                    # Flag only if silent > threshold AND other swarm activity happened more recently
+                    if silent_mins > liaison_silent_minutes and (latest_swarm_ts - ref_ts) > 60:
+                        silent_liaisons.append(
+                            {
+                                "swarm_id": conv_dir.name,
+                                "swarm_title": swarm_title,
+                                "member": m_name,
+                                "conversation_id": m_info.get("conversation_id"),
+                                "silent_minutes": round(silent_mins, 1),
+                            }
+                        )
+
+            if claude_count >= claude_parallel_threshold and flash_count == 0:
+                rec = {
+                    "swarm_id": conv_dir.name,
+                    "swarm_title": swarm_title,
+                    "claude_workers": claude_count,
+                    "flash_workers": flash_count,
+                }
+                claude_heavy_swarms.append(rec)
+                advisories.append(
+                    f"active swarm {swarm_title} ({conv_dir.name[:8]}) has {claude_count} parallel Claude worker(s) and 0 Gemini Flash"
+                )
+
+    for b in bloated_transcripts:
+        advisories.append(
+            f"transcript {b['short_id']} is {b['size_mb']} MB (>{transcript_bloat_mb:g} MB)"
+        )
+
+    return {
+        "codex_sessions_scanned": len(codex_sessions),
+        "codex_high_compaction": codex_warnings,
+        "active_swarms": active_swarms_count,
+        "silent_liaisons": silent_liaisons,
+        "bloated_transcripts": bloated_transcripts,
+        "claude_heavy_swarms": claude_heavy_swarms,
+        "advisories": advisories,
+    }
 
 LOCK_SLOT_MAP = {
     "heavy": [Path("/tmp/oos-heavy.lock"), Path("/tmp/oos-heavy.lock.1"), Path("/tmp/oos-heavy.lock.2")],
@@ -565,6 +834,9 @@ def collect_swarm_health(
     leases_file: Path = DEFAULT_LEASES_FILE,
     build_mode_file: Path = DEFAULT_BUILD_MODE_FILE,
     runway_state_file: Path = DEFAULT_RUNWAY_STATE_FILE,
+    codex_sessions_dir: Path = DEFAULT_CODEX_SESSIONS_DIR,
+    brain_dir: Path = DEFAULT_BRAIN_DIR,
+    now: datetime | None = None,
     board_url: str = DEFAULT_BOARD_URL,
     gateway_url: str = DEFAULT_GATEWAY_URL,
     ps_output: str | None = None,
@@ -572,7 +844,7 @@ def collect_swarm_health(
     include_quota: bool = False,
 ) -> dict[str, Any]:
     """Assemble the complete read-only swarm health snapshot."""
-    leases = collect_lane_leases(leases_file)
+    leases = collect_lane_leases(leases_file, now=now)
     locks = collect_heavy_locks(build_mode_file)
     runaways = detect_runaway_processes(ps_output)
     worktrees = {
@@ -588,6 +860,11 @@ def collect_swarm_health(
         runway_state_file=runway_state_file,
         usage_data=usage_data,
         include_quota=include_quota,
+    )
+    session_hygiene = collect_session_hygiene(
+        codex_sessions_dir=codex_sessions_dir,
+        brain_dir=brain_dir,
+        now=now,
     )
 
     warnings: list[str] = []
@@ -612,10 +889,18 @@ def collect_swarm_health(
         warnings.append(
             f"gateway :8080 rom_sha1 {gw['gateway_rom_sha1'][:8]} != live bundle {gw['live_rom_sha1'][:8]}"
         )
+    for item in session_hygiene["codex_high_compaction"]:
+        warnings.append(
+            f"codex session {item['short_id']} reached {item['compactions']} compactions (>={CODEX_COMPACTION_WARN})"
+        )
+    for item in session_hygiene["silent_liaisons"]:
+        warnings.append(
+            f"active swarm {item['swarm_title']} {item['member']} silent {item['silent_minutes']}m (>{LIAISON_SILENT_MINUTES}m)"
+        )
 
     return {
         "schema": "oos.swarm_health.v1",
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "healthy": len(warnings) == 0,
         "warnings": warnings,
         "leases": leases,
@@ -624,6 +909,7 @@ def collect_swarm_health(
         "worktrees": worktrees,
         "services": services,
         "runway": runway,
+        "session_hygiene": session_hygiene,
     }
 
 
@@ -686,6 +972,18 @@ def render_text(snapshot: dict[str, Any]) -> str:
         )
         if rw.get("band") in ("AMBER", "RED"):
             lines.append(f"  RunwayAdvisory: {rw.get('advisory')}")
+    hyg = snapshot.get("session_hygiene")
+    if isinstance(hyg, dict):
+        lines.append(
+            f"  SessionHygiene: codex={hyg.get('codex_sessions_scanned', 0)} "
+            f"compactions>={CODEX_COMPACTION_WARN}={len(hyg.get('codex_high_compaction') or [])} "
+            f"active_swarms={hyg.get('active_swarms', 0)} "
+            f"silent_liaisons={len(hyg.get('silent_liaisons') or [])} "
+            f"bloated>{TRANSCRIPT_BLOAT_MB:g}MB={len(hyg.get('bloated_transcripts') or [])} "
+            f"claude>={CLAUDE_PARALLEL_ADVISORY}_no_flash={len(hyg.get('claude_heavy_swarms') or [])}"
+        )
+        for adv in hyg.get("advisories") or []:
+            lines.append(f"  SessionAdvisory: {adv}")
     for w in snapshot["warnings"]:
         lines.append(f"  WARN: {w}")
     return "\n".join(lines)
@@ -701,6 +999,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--leases-file", type=Path, default=Path(os.environ.get("OOS_LANE_LEASES", str(DEFAULT_LEASES_FILE))).expanduser())
     parser.add_argument("--build-mode-file", type=Path, default=Path(os.environ.get("OOS_BUILD_MODE_FILE", str(DEFAULT_BUILD_MODE_FILE))).expanduser())
     parser.add_argument("--runway-state", type=Path, default=Path(os.environ.get("OOS_RUNWAY_STATE_FILE", str(DEFAULT_RUNWAY_STATE_FILE))).expanduser())
+    parser.add_argument("--codex-sessions-dir", type=Path, default=DEFAULT_CODEX_SESSIONS_DIR)
+    parser.add_argument("--brain-dir", type=Path, default=DEFAULT_BRAIN_DIR)
     parser.add_argument("--no-quota", action="store_true", help="Skip live `agy -p /usage` quota probe.")
     parser.add_argument("--board-url", default=DEFAULT_BOARD_URL)
     parser.add_argument("--gateway-url", default=DEFAULT_GATEWAY_URL)
@@ -713,6 +1013,8 @@ def main(argv: list[str] | None = None) -> int:
         leases_file=args.leases_file.expanduser(),
         build_mode_file=args.build_mode_file.expanduser(),
         runway_state_file=args.runway_state.expanduser(),
+        codex_sessions_dir=args.codex_sessions_dir.expanduser(),
+        brain_dir=args.brain_dir.expanduser(),
         board_url=args.board_url,
         gateway_url=args.gateway_url,
         include_quota=not args.no_quota,
