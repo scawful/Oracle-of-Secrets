@@ -232,7 +232,7 @@ class SourceAttributeKernelTest(unittest.TestCase):
                 self.assertEqual('Oracle_SkyTileTypes' in a.labels,bool(route))
                 at=K.R.N.pc(0x1BBE3E)
                 if route:
-                    self.assertEqual(a.image[at:at+4],b'\x5C'+a.labels['Oracle_SkyTileType_GuardVoidDig'].to_bytes(3,'little'))
+                    self.assertEqual(a.image[at:at+4],b'\x5C'+(a.labels['Oracle_SkyTileType_GuardVoidDig']|0x800000).to_bytes(3,'little'))
                 else:
                     self.assertEqual(a.image[at:at+len(dig)],dig)
                 for site in (0x00886E,0x1BBEFD,0x1BBF2A,0x1BC04E):

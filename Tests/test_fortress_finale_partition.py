@@ -45,7 +45,7 @@ class FortressFinalePartitionContractTests(unittest.TestCase):
         cutscenes = (ROOT / "Core" / "finale_cutscenes.asm").read_text(encoding="utf-8")
         self.assertIn("org $6DE000", cutscenes)
         self.assertIn('incsrc "Core/finale_seed_raise.asm"', cutscenes)
-        self.assertIn("assert pc() <= $6E0000", cutscenes)
+        self.assertIn("assert pc() <= $6DF800", cutscenes)
 
         oracle_main = (ROOT / "Oracle_main.asm").read_text(encoding="utf-8")
         self.assertIn('incsrc "Core/finale_cutscenes.asm"', oracle_main)

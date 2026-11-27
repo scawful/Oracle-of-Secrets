@@ -490,11 +490,11 @@ Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px
 Lens_HdmaTableEnd           = $7ED200
 assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
-; Minish interior/OOSR return stack context ($7ED200..$7ED20F, 16 B) inside
+; Minish interior/OOSR return stack context ($7ED200..$7ED22F, 48 B) inside
 ; UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
 !MINISH_WARPS_WRAM_DEFINED  = 1
 MinishReturn_WramStart      = $7ED200
-MinishReturn_Ctx            = $7ED200 ; 16-byte return context block
+MinishReturn_Ctx            = $7ED200 ; 48-byte return context block
 MinishReturn_Valid          = $7ED200 ; 1B: 0 = empty, 1 = active caller snapshot
 MinishReturn_Mode           = $7ED201 ; 1B: saved $10 MODE ($09 OW, $07 UW, etc.)
 MinishReturn_Indoors        = $7ED202 ; 1B: saved $1B INDOORS (0 = OW, 1 = UW)
@@ -506,7 +506,14 @@ MinishReturn_ScrollX        = $7ED20A ; 2B: saved $E2 Camera X
 MinishReturn_ScrollY        = $7ED20C ; 2B: saved $E8 Camera Y
 MinishReturn_Layer          = $7ED20E ; 1B: saved $EE Link layer
 MinishReturn_SavedWorld     = $7ED20F ; 1B: saved $7EF3CA SavedWorld (0=LW, $40=DW)
-MinishReturn_WramEnd        = $7ED210
+MinishReturn_OwTilemapIdx   = $7ED210 ; 2B: saved $1C -> $7EC142 OW tilemap/BG index
+MinishReturn_OwOffset       = $7ED212 ; 2B: saved $84 -> $7EC14E OW VRAM offset
+MinishReturn_OwBoundsX0     = $7ED214 ; 2B: saved $0618 -> $7EC150 camera X min
+MinishReturn_OwBoundsX1     = $7ED216 ; 2B: saved $061C -> $7EC152 camera X max
+MinishReturn_OwBounds0      = $7ED218 ; 8B: saved $0600..$0606 -> $7EC154..$7EC15A
+MinishReturn_OwBounds1      = $7ED220 ; 8B: saved $0610..$0616 -> $7EC15C..$7EC162
+MinishReturn_OwBounds2      = $7ED228 ; 8B: saved $0624..$062A -> $7EC16A..$7EC170
+MinishReturn_WramEnd        = $7ED230
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.

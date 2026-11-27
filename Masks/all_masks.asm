@@ -70,6 +70,7 @@ assert GaroLungeTimer == $07FF
 !EXTRA_MASKS_DEFINED = 1
 !MERMAID_FORM_DEFINED = 1
 !FORM_ABILITIES_DEFINED = 1
+!MINISH_WARPS_DEFINED = 1
 
 incsrc "Masks/mask_routines.asm"
 

@@ -44,7 +44,7 @@ if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
   LDA.l $7E008A : AND.w #$00FF
   CMP.w #$0080 : BCS .upper
   CPX.w #$0153 : BEQ + : BRL .vanilla_table : +
-  AND.w #$00FE : CMP.w #$002E : BEQ .swamp_bog_water
+  AND.w #$00FE : CMP.w #$002E : BNE + : BRL .swamp_bog_water : +
   BRL .vanilla_table
 .upper
 endif
@@ -59,7 +59,7 @@ if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 0
 .fast_lower
   TXA : EOR.w #$0153 : BNE .fast_vanilla
   LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla
-  LDA.l $7E008A : AND.w #$00FE : CMP.w #$002E : BNE .fast_vanilla
+  LDA.l $7E008A : AND.w #$00FE : EOR.w #$002E : BNE .fast_vanilla
   LDA.w #$0008
   RTL
 .need_p

@@ -4,18 +4,25 @@
 ; Lives in Bank $62 low half ($628000..$62BFBF), strictly below
 ; OOSR2_CustomCollisionPtrs ($62BFC0..$62BFEF) and ship_c3_somaria_chest ($62C000).
 ;
-; WRAM Return Context (`MinishReturn_Ctx`, 16 B at $7ED200..$7ED20F in symbols.asm):
-;   +0  MinishReturn_Valid      (1B: 0 = empty, 1 = active caller snapshot)
-;   +1  MinishReturn_Mode       (1B: saved $10 MODE)
-;   +2  MinishReturn_Indoors    (1B: saved $1B INDOORS)
-;   +3  MinishReturn_Facing     (1B: saved $2F facing direction)
-;   +4  MinishReturn_AreaOrRoom (2B: $8A&$FF on OW, $A0 on UW)
-;   +6  MinishReturn_X          (2B: saved $22)
-;   +8  MinishReturn_Y          (2B: saved $20)
-;   +10 MinishReturn_ScrollX    (2B: saved $E2)
-;   +12 MinishReturn_ScrollY    (2B: saved $E8)
-;   +14 MinishReturn_Layer      (1B: saved $EE)
-;   +15 MinishReturn_SavedWorld (1B: saved $7EF3CA)
+; WRAM Return Context (`MinishReturn_Ctx`, 48 B at $7ED200..$7ED22F in symbols.asm):
+;   +0  MinishReturn_Valid         (1B: 0 = empty, 1 = active caller snapshot)
+;   +1  MinishReturn_Mode          (1B: saved $10 MODE)
+;   +2  MinishReturn_Indoors       (1B: saved $1B INDOORS)
+;   +3  MinishReturn_Facing        (1B: saved $2F facing direction)
+;   +4  MinishReturn_AreaOrRoom    (2B: $8A&$FF on OW, $A0 on UW)
+;   +6  MinishReturn_X             (2B: saved $22)
+;   +8  MinishReturn_Y             (2B: saved $20)
+;   +10 MinishReturn_ScrollX       (2B: saved $E2)
+;   +12 MinishReturn_ScrollY       (2B: saved $E8)
+;   +14 MinishReturn_Layer         (1B: saved $EE)
+;   +15 MinishReturn_SavedWorld    (1B: saved $7EF3CA)
+;   +16 MinishReturn_OwTilemapIdx  (2B: saved $1C -> $7EC142)
+;   +18 MinishReturn_OwOffset      (2B: saved $84 -> $7EC14E)
+;   +20 MinishReturn_OwBoundsX0    (2B: saved $0618 -> $7EC150)
+;   +22 MinishReturn_OwBoundsX1    (2B: saved $061C -> $7EC152)
+;   +24 MinishReturn_OwBounds0     (8B: saved $0600..$0606 -> $7EC154..$7EC15A)
+;   +32 MinishReturn_OwBounds1     (8B: saved $0610..$0616 -> $7EC15C..$7EC162)
+;   +40 MinishReturn_OwBounds2     (8B: saved $0624..$062A -> $7EC16A..$7EC170)
 ;
 ; MinishDoor_WarpTable format (16 B per entry, $FFFF-terminated):
 ;   +0  src_mode_flags   (1B: $01=OW, $02=UW, $04=reserved OOSM)
@@ -32,7 +39,9 @@
 ;   +15 dest_dir         (1B: dest facing; $FF keeps current/saved direction)
 ; =============================================================================
 
-!MINISH_WARPS_DEFINED    = 1
+if not(defined("MINISH_WARPS_DEFINED"))
+  !MINISH_WARPS_DEFINED  = 1
+endif
 !MINISH_WARP_END         = $FFFF
 !MINISH_WARP_ENTRY_SIZE  = 16
 !MINISH_WARP_SRC_OW      = $01
@@ -107,6 +116,22 @@ MinishWarp_PushReturnCtx:
   LDA.l $7EF3CA : STA.l MinishReturn_SavedWorld
   REP #$20
   LDA.b $1B : AND.w #$00FF : BNE .uw_src
+    LDA.b $1C : STA.l MinishReturn_OwTilemapIdx
+    LDA.b $84 : STA.l MinishReturn_OwOffset
+    LDA.w $0618 : STA.l MinishReturn_OwBoundsX0
+    LDA.w $061C : STA.l MinishReturn_OwBoundsX1
+    LDA.w $0600 : STA.l MinishReturn_OwBounds0+0
+    LDA.w $0602 : STA.l MinishReturn_OwBounds0+2
+    LDA.w $0604 : STA.l MinishReturn_OwBounds0+4
+    LDA.w $0606 : STA.l MinishReturn_OwBounds0+6
+    LDA.w $0610 : STA.l MinishReturn_OwBounds1+0
+    LDA.w $0612 : STA.l MinishReturn_OwBounds1+2
+    LDA.w $0614 : STA.l MinishReturn_OwBounds1+4
+    LDA.w $0616 : STA.l MinishReturn_OwBounds1+6
+    LDA.w $0624 : STA.l MinishReturn_OwBounds2+0
+    LDA.w $0626 : STA.l MinishReturn_OwBounds2+2
+    LDA.w $0628 : STA.l MinishReturn_OwBounds2+4
+    LDA.w $062A : STA.l MinishReturn_OwBounds2+6
     LDA.b $8A : AND.w #$00FF
     BRA .store_src
 .uw_src
@@ -162,17 +187,36 @@ MinishWarp_RestoreReturnCtx:
   LDA.l MinishReturn_Y : STA.b $20
   LDA.l MinishReturn_ScrollX : STA.b $E2 : STA.b $E0
   LDA.l MinishReturn_ScrollY : STA.b $E8 : STA.b $E6
-  LDA.l MinishReturn_Indoors : AND.w #$00FF : BNE .restore_uw
+  LDA.l MinishReturn_Indoors : AND.w #$00FF : BEQ + : BRL .restore_uw : +
 
-  ; Overworld return: populate $7EC140 exit cache & $8A/$040A, trigger $10=$08.
+  ; Overworld return: populate full $7EC140-$7EC170 exit cache & $8A/$040A,
+  ; set $A0 = #$0151 OW sentinel (ExpandedRooms_CheckSkipExitY skips -$0010),
+  ; and trigger Module $08.
+  LDA.w #$0151 : STA.b $A0
   LDA.l MinishReturn_AreaOrRoom : AND.w #$00FF
   STA.w $040A
   STA.l $7EC140
   STA.l $7EC14C
+  LDA.l MinishReturn_OwTilemapIdx : STA.b $1C : STA.l $7EC142
   LDA.b $E8 : STA.l $7EC144
   LDA.b $E2 : STA.l $7EC146
   LDA.b $20 : STA.l $7EC148
   LDA.b $22 : STA.l $7EC14A
+  LDA.l MinishReturn_OwOffset : STA.b $84 : STA.l $7EC14E
+  LDA.l MinishReturn_OwBoundsX0 : STA.w $0618 : STA.l $7EC150
+  LDA.l MinishReturn_OwBoundsX1 : STA.w $061C : STA.l $7EC152
+  LDA.l MinishReturn_OwBounds0+0 : STA.w $0600 : STA.l $7EC154
+  LDA.l MinishReturn_OwBounds0+2 : STA.w $0602 : STA.l $7EC156
+  LDA.l MinishReturn_OwBounds0+4 : STA.w $0604 : STA.l $7EC158
+  LDA.l MinishReturn_OwBounds0+6 : STA.w $0606 : STA.l $7EC15A
+  LDA.l MinishReturn_OwBounds1+0 : STA.w $0610 : STA.l $7EC15C
+  LDA.l MinishReturn_OwBounds1+2 : STA.w $0612 : STA.l $7EC15E
+  LDA.l MinishReturn_OwBounds1+4 : STA.w $0614 : STA.l $7EC160
+  LDA.l MinishReturn_OwBounds1+6 : STA.w $0616 : STA.l $7EC162
+  LDA.l MinishReturn_OwBounds2+0 : STA.w $0624 : STA.l $7EC16A
+  LDA.l MinishReturn_OwBounds2+2 : STA.w $0626 : STA.l $7EC16C
+  LDA.l MinishReturn_OwBounds2+4 : STA.w $0628 : STA.l $7EC16E
+  LDA.l MinishReturn_OwBounds2+6 : STA.w $062A : STA.l $7EC170
   SEP #$20
   LDA.w $040A : STA.b $8A
   STZ.b $8B
@@ -219,21 +263,26 @@ MinishWarp_RestoreReturnCtx:
 MinishWarp_CheckAndTrigger:
 {
   PHP
+  REP #$20
+  PHA
   SEP #$20
   LDA.l $7E02B2 : CMP.b #$05 : BEQ .is_minish
+    REP #$20
+    PLA
     PLP
     CLC
     RTL
 .is_minish
   REP #$20
   LDA.l MinishDoor_WarpTable : CMP.w #!MINISH_WARP_END : BNE .has_entries
+    PLA
     PLP
     CLC
     RTL
 .has_entries
   PHB : PEA.w $0000 : PLB : PLB
   REP #$30
-  PHA : PHX : PHY : PHD
+  PHX : PHY : PHD
   LDA.w #$0000 : TCD
   LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
 
@@ -340,8 +389,9 @@ MinishWarp_CheckAndTrigger:
 .found
   REP #$30
   PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
-  PLD : PLY : PLX : PLA
+  PLD : PLY : PLX
   PLB
+  PLA
   PLP
   SEC
   RTL
@@ -349,8 +399,9 @@ MinishWarp_CheckAndTrigger:
 .not_found
   REP #$30
   PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
-  PLD : PLY : PLX : PLA
+  PLD : PLY : PLX
   PLB
+  PLA
   PLP
   CLC
   RTL
@@ -367,19 +418,27 @@ MinishWarp_CheckAndTrigger:
 MinishWarp_PreserveMaskOnLoad:
 {
   PHP
+  REP #$20
+  PHA
   SEP #$20
   LDA.l $7E02B2 : CMP.b #$05 : BEQ .preserve
+    REP #$20
+    PLA
     PLP
     JML $0FFD22 ; Link_CheckIfBunny
 .preserve
-  LDA.b #$00 : STA.l $7E02E0 : STA.l $7E0056
-  LDA.b #$05 : STA.l $7E02B2
-  LDA.b #$39 : STA.l $7E00BC
+  REP #$30
   PHX : PHY : PHB
   PEA.w $0000 : PLB : PLB
   SEP #$30
+  LDA.b #$00 : STA.l $7E02E0 : STA.l $7E0056
+  LDA.b #$05 : STA.l $7E02B2
+  LDA.b #$39 : STA.l $7E00BC
   JSL Palette_ArmorAndGloves
-  PLB : PLY : PLX
+  PLB
+  REP #$30
+  PLY : PLX
+  PLA
   PLP
   RTL
 }

@@ -538,7 +538,7 @@ MinishHop_ProbePreCollision:
   PHP : SEP #$20
   LDA.b $F0 : AND.b #$0F : BEQ .exit_none
   LDA.l MinishHop_State : BNE .exit_none
-  LDA.l $7E0000+MinishPortalTimer : BNE .exit_none
+  LDA.l MinishPortalTimer : BNE .exit_none
   LDA.l $7E02B2 : BEQ .form_chk
   CMP.b #$05 : BEQ .form_chk
   CMP.b #$06 : BEQ .form_chk
