@@ -167,12 +167,12 @@ class McDungeonKitGlaciaC1Test(unittest.TestCase):
         # Bombable W/E planks/cracks ($092/$0BC) distinct from W/E key ($005) and shutters ($036)
         self.assertNotEqual(s2[0x12], s2[0x08])
         self.assertNotEqual(s2[0x3C], s2[0x0A])
-        # Diagonal coping $1A8 uses Row 7 HIGH (pal 7) across 009..014 so roof pixels match $3C15
+        # Diagonal coping $1A8 uses Row 5 HIGH (pal 5) Gothic Citadel trim across 009..014
         ewords = json.loads(ESTATE_WORDS_PATH.read_text(encoding="utf-8"))["classes"]
         for cid in ("009", "00A", "00B", "00C", "00D", "00E", "00F", "010", "011", "012", "013", "014"):
-            match_1a8 = [int(w.lstrip("$"), 16) for w in ewords[cid] if (int(w.lstrip("$"), 16) & 0x3FF) == 0x09C]
-            self.assertEqual(len(match_1a8), 1, f"Expected one $09C($1A8) in {cid}")
-            self.assertEqual((match_1a8[0] >> 10) & 7, 7, f"Diagonal {cid} $1A8 must use pal=7 (Row 7 HI)")
+            match_1a8 = [int(w.lstrip("$"), 16) for w in ewords[cid] if (int(w.lstrip("$"), 16) & 0x3FF) == 0x1A8]
+            self.assertEqual(len(match_1a8), 1, f"Expected one $1A8 in {cid}")
+            self.assertEqual((match_1a8[0] >> 10) & 7, 5, f"Diagonal {cid} $1A8 must use pal=5 (Row 5 HI)")
 
     def test_editable_png_roundtrip_is_bit_exact(self) -> None:
         spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
