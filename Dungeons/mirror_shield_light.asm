@@ -580,8 +580,13 @@ MirrorLight_TickRaycast:
           LDA.w $0403 : ORA.b #$40 : STA.w $0403 ; room secret latch
           LDA.b #$1B : STA.w $012F               ; SFX3.1B secret solved chime!
           ; If this room has closed shutter doors ($0468 != 0, e.g. $0091 East Shutter),
-          ; slam them open immediately via vanilla Module07 Submodule $05!
+          ; neutralize RoomTag1 (e.g. $24 SomariaSocketDoor which re-closes $0468 each frame)
+          ; and slam shutters open immediately via vanilla Module07 Submodule $05!
           LDA.w $0468 : BEQ .already_max
+            STZ.b $AE
+            LDA.b $AF : CMP.b #$24 : BNE +
+              STZ.b $AF
++
             REP #$20
             STZ.w $0468
             STZ.w $068E
@@ -653,6 +658,14 @@ MirrorLight_FrameTick:
 .same_room
   LDA.l MirrorLight_Mode : BNE + : BRL .done : +
   CMP.b #$01 : BNE .chk_mode2_tick
+    ; Detect any same-room reload (warp-room, pit respawn, stairs): Underworld_LoadRoom
+    ; overwrites $7E4000 with vanilla BG1 tilemap, clearing our $01E9 blank fill!
+    REP #$20
+    LDA.l $7E4000 : CMP.w #$01E9
+    SEP #$20
+    BEQ .bg1_ok
+      BRL .room_changed
+.bg1_ok
     ; Re-assert Case-1 PPU registers & verify live CGRAM mirror wasn't clobbered
     JSR MirrorLight_EnforceCase1Ppu
     LDA.l MirrorLight_PalLoaded : BEQ .reload_pal
