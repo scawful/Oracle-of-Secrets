@@ -519,10 +519,10 @@ MinishWarp_PreserveMaskOnLoad_DW:
 ; Placed after code so future/test entries expand cleanly toward $62BFC0 without overwriting routines.
 MinishDoor_WarpTable:
   ; West foundation of the Yesterwind mill; return on its paved apron.
-  %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0063,92,94,12,14,$00,!MINISH_WARP_DST_OOSR,$014B,$16E8,$29A0,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0063,94,95,14,15,$00,!MINISH_WARP_DST_OOSR,$014B,$16E8,$29A0,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014B,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
   ; Left root at Girl Maku. Keep the doorway outside her talk/push box.
-  %MinishWarpEntry(!MINISH_WARP_SRC_OW,$005A,24,26,20,22,$00,!MINISH_WARP_DST_OOSR,$014C,$18E8,$29A0,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_OW,$005A,28,29,10,11,$00,!MINISH_WARP_DST_OOSR,$014C,$18E8,$29A0,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014C,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
   dw !MINISH_WARP_END
 

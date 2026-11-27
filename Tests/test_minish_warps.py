@@ -408,7 +408,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.close()
 
     def test_abyss_entrances_and_restored_dream_root_exit(self):
-        for area, room, tx, ty in ((0x63, 0x14B, 93, 13), (0x5A, 0x14C, 25, 21)):
+        for area, room, tx, ty in ((0x63, 0x14B, 94, 14), (0x5A, 0x14C, 28, 10)):
             with self.subTest(area=area):
                 cpu = self._cpu()
                 try:
