@@ -98,11 +98,15 @@ MinishWarp_Tick:
     LDA.b #$FF : STA.l MinishReturn_PendingFacing
 .table_chk
   REP #$20
-  LDA.l MinishDoor_WarpTable : CMP.w #!MINISH_WARP_END : BEQ .done
+  LDA.l MinishDoor_WarpTable : CMP.w #!MINISH_WARP_END : BEQ .empty_done
   JSL MinishWarp_CheckAndTrigger
 .done
   PLP
   RTL
+.empty_done
+  SEP #$20
+  LDA.b #$00 : STA.l MinishReturn_ExitHold
+  BRA .done
 }
 
 ; -----------------------------------------------------------------------------
@@ -348,32 +352,30 @@ MinishWarp_CheckAndTrigger:
   AND.w #$00FF : BIT.b $00 : BEQ .next_entry
   LDA.l MinishDoor_WarpTable+1, X : CMP.b $02 : BNE .next_entry
   SEP #$20
-  LDA.l MinishDoor_WarpTable+7, X
-  CMP.b #!MINISH_WARP_ANY_DIR : BEQ .dir_ok
-  CMP.b $2F : BNE .next_entry
-.dir_ok
   LDA.b $04 : CMP.l MinishDoor_WarpTable+3, X : BCC .next_entry
   LDA.l MinishDoor_WarpTable+4, X : CMP.b $04 : BCC .next_entry
   LDA.b $06 : CMP.l MinishDoor_WarpTable+5, X : BCC .next_entry
   LDA.l MinishDoor_WarpTable+6, X : CMP.b $06 : BCC .next_entry
 
   LDA.l MinishDoor_WarpTable+8, X
-  CMP.b #!MINISH_WARP_DST_OOSR : BEQ .chk_hold_oosr
-  CMP.b #!MINISH_WARP_DST_RETURN : BEQ .chk_hold_return
-  ; !MINISH_WARP_DST_OOSM (2) reserved for future MODE=$1C engine; skip cleanly.
+  CMP.b #!MINISH_WARP_DST_OOSR : BEQ .active_entry
+  CMP.b #!MINISH_WARP_DST_RETURN : BNE .next_entry
+    LDA.l MinishReturn_Valid : BEQ .next_entry
+.active_entry
+  LDA.l MinishReturn_ExitHold : BNE .suppressed_far
+
+  LDA.l MinishDoor_WarpTable+7, X
+  CMP.b #!MINISH_WARP_ANY_DIR : BEQ .dir_ok
+  CMP.b $2F : BNE .next_entry
+.dir_ok
+  LDA.l MinishDoor_WarpTable+8, X
+  CMP.b #!MINISH_WARP_DST_RETURN : BEQ .trigger_return
+  BRA .trigger_oosr
 
 .next_entry
   REP #$20
   TXA : CLC : ADC.w #!MINISH_WARP_ENTRY_SIZE : TAX
   BRA .scan_loop
-
-.chk_hold_oosr
-  LDA.l MinishReturn_ExitHold : BNE .suppressed_far
-  BRA .trigger_oosr
-
-.chk_hold_return
-  LDA.l MinishReturn_Valid : BEQ .next_entry
-  LDA.l MinishReturn_ExitHold : BEQ .trigger_return
 
 .suppressed_far
   JMP .suppressed

@@ -421,6 +421,8 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                 self.assertEqual(cpu.get(MINISH_RETURN_VALID), 0x00)
                 self.assertEqual(cpu.get(IN_GAME_MODE), 0x09)
                 self.assertEqual(cpu.get(LINK_DIR), 0x04)
+                if mask == 0x05:
+                    self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x00)
 
                 for m8_flag, x8_flag in ((True, True), (False, False)):
                     cpu.put(CURRENT_MASK, mask)
@@ -808,6 +810,63 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
 
             cpu.word(LINK_X, ow_x)
             cpu.call("LinkMain_FrameHook", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+            self.assertEqual(cpu.get(INDOORS), 0x01)
+            self.assertEqual(cpu.get16(ROOM_INDEX), 0x0140)
+            self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x01)
+
+            # 4c) Directional doorway (req_dir=$04) with Link returned facing $06 inside bbox:
+            #     must keep ExitHold=1 even while facing != req_dir, stay suppressed on turning to $04,
+            #     re-arm only when stepping outside bbox, then trigger on stepping back in facing $04.
+            dir_table = (
+                _pack_warp_entry(
+                    src_flags=0x01, src_id=0x0028,
+                    tx_min=10, tx_max=11, ty_min=20, ty_max=21,
+                    req_dir=0x04, dst_kind=0x00, dst_id=0x0140,
+                    dst_x=0x0100, dst_y=0x2980, dst_dir=0x00,
+                )
+                + _pack_warp_entry(
+                    src_flags=0x02, src_id=0x0140,
+                    tx_min=15, tx_max=17, ty_min=25, ty_max=27,
+                    req_dir=0xFF, dst_kind=0x01, dst_id=0x0000,
+                    dst_x=0xFFFF, dst_y=0xFFFF, dst_dir=0x06,
+                )
+                + b"\xFF\xFF"
+            )
+            cpu.rom[table_pc : table_pc + len(dir_table)] = dir_table
+
+            cpu.clear_state()
+            cpu.put(MINISH_RETURN_PENDING_FACING, 0xFF)
+            cpu.put(MINISH_RETURN_EXIT_HOLD, 0x01)
+            cpu.put(CURRENT_MASK, 0x05)
+            cpu.put(IN_GAME_MODE, 0x09)
+            cpu.put(INDOORS, 0x00)
+            cpu.word(OW_AREA, 0x0028)
+            cpu.word(OW_BGSY, 0x0400)
+            cpu.word(OW_BGSX, 0x0000)
+            cpu.word(LINK_X, ow_x)
+            cpu.word(LINK_Y, ow_y)
+            cpu.put(LINK_DIR, 0x06)  # returned facing != req_dir (0x04), still inside bbox
+
+            cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x09)
+            self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x01)
+
+            # Turning to $04 without leaving bbox must stay suppressed!
+            cpu.put(LINK_DIR, 0x04)
+            cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x09)
+            self.assertEqual(cpu.get(INDOORS), 0x00)
+            self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x01)
+
+            # Stepping outside bbox clears ExitHold=0; stepping back in facing $04 triggers!
+            cpu.word(LINK_X, 20 * 8)
+            cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x09)
+            self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x00)
+
+            cpu.word(LINK_X, ow_x)
+            cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
             self.assertEqual(cpu.get(INDOORS), 0x01)
             self.assertEqual(cpu.get16(ROOM_INDEX), 0x0140)
