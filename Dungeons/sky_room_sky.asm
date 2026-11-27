@@ -47,7 +47,7 @@ assert read4($33F400) == 0 && read4($33F800) == 0, "Sky cloud table slot in bank
 incsrc "Dungeons/sky_room_sky_data.asm"
 assert pc() <= $33F860, "Sky cloud table collided with RoomsWithPitDamageExt ($33F860)"
 
-; Q-OOS-03 pipe-backing helper in Bank $33 free tail past RoomsWithPitDamageExt ($33F860..$33F8EC).
+; Q-OOS-03 pipe-backing helper in Bank $33 free tail past RoomsWithPitDamageExt ($33F860..$33F8F2).
 org $33F980 ; @hook module=Dungeons kind=code protected_size=192 name=SkyRoomPipeBacking
 assert read4($33F980) == 0 && read4($33FA00) == 0, "SkyRoomPipeBacking slot in bank $33 is not free"
 
