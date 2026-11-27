@@ -42,6 +42,7 @@
 !ElevFlag_ForcedDropE3  = $08
 !ElevFlag_CloudRiding   = $10
 !ElevFlag_ParallaxSky   = $20
+!ElevFlag_ColBMirrored  = $40
 
 pushpc
 
@@ -238,19 +239,6 @@ SkyElev_FillRoomBG1:
 .dual_keep
   DEY : DEY : BPL .dual_cell
   JSR SkyElev_StampClouds
-  ; Mirror custom collision $E0 (UpdraftGust) from Map A ($7F2000) into Map B
-  ; ($7F3000) wherever Map B is walkable floor (not $20 pit, not solid wall),
-  ; because CustomRoomCollision ($2C:FE00) writes exclusively to Map A ($7F2000).
-  SEP #$20
-  LDX.w #$0FFF
-.mirror_e0
-  LDA.l $7F2000,X : CMP.b #$E0 : BNE .mirror_next
-  LDA.l $7F3000,X : CMP.b #$20 : BEQ .mirror_next
-  JSR SkyElev_IsSolidTile_Near : BCS .mirror_next
-    LDA.b #$E0 : STA.l $7F3000,X
-.mirror_next
-  DEX : BPL .mirror_e0
-  REP #$20
   PLB
   RTL
 
@@ -594,6 +582,25 @@ SkyElev_FrameTick:
   LDA.b $10 : CMP.b #$07 : BNE .exit_near
   LDA.b $11 : BNE .exit_near
   LDA.b $1B : BEQ .exit_near
+
+  ; Lazy one-shot Map A -> Map B $E0 mirror for DualTierSky rooms.
+  ; Runs on the first gameplay frame (STRICTLY AFTER CustomRoomCollision $01:B95B
+  ; has finished populating $7F2000 with custom $E0 tiles).
+  LDA.l Elev_Flags
+  BIT.b #!ElevFlag_DualTierSky : BEQ .mirror_done
+  BIT.b #!ElevFlag_ColBMirrored : BNE .mirror_done
+    ORA.b #!ElevFlag_ColBMirrored : STA.l Elev_Flags
+    REP #$10
+    LDX.w #$0FFF
+  .mirror_e0
+    LDA.l $7F2000,X : CMP.b #$E0 : BNE .mirror_next
+    LDA.l $7F3000,X : CMP.b #$20 : BEQ .mirror_next
+    JSR SkyElev_IsSolidTile_Near : BCS .mirror_next
+      LDA.b #$E0 : STA.l $7F3000,X
+  .mirror_next
+    DEX : BPL .mirror_e0
+    SEP #$10
+.mirror_done
 
   LDA.l Elev_LayerGrace : BEQ + : DEC A : STA.l Elev_LayerGrace : +
 
