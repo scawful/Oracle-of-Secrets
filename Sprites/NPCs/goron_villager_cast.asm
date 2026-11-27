@@ -74,15 +74,20 @@
 ; [PROVISIONAL DRAFT] lines live in AFS awaiting scawful approval.
 !D6Msg_ForemanEntry          = $01E0
 !D6Msg_ForemanHasHammer      = $01E1
+!D6Msg_ForemanGoronMask      = $01E2 ; Safe verified placeholder ID until scawful approves dialogue
 !D6Msg_ForemanCleared        = $01E4
 !D6Msg_B2CrewNeedHammer      = $01B1
 !D6Msg_B2CrewHasHammer       = $01E2
+!D6Msg_B2CrewGoronMask       = $01E1 ; Safe verified placeholder ID until scawful approves dialogue
 !D6Msg_B2CrewCleared         = $01E4
-!GoronMsg_OutsideMinesOpen    = $01E2
-!GoronMsg_OutsideMinesHammer  = $01E1
-!GoronMsg_OutsideMinesCleared = $01E4
-!GoronMsg_ElderHasHammer      = $01E1
-!GoronMsg_ElderD6Cleared      = $01E4
+!GoronMsg_OutsideMinesOpen      = $01E2
+!GoronMsg_OutsideMinesHammer    = $01E1
+!GoronMsg_OutsideMinesGoronMask = $01B2 ; Safe verified placeholder ID until scawful approves dialogue
+!GoronMsg_OutsideMinesCleared   = $01E4
+!GoronMsg_ElderHasHammer        = $01E1
+!GoronMsg_ElderGoronMask        = $01E2 ; Safe verified placeholder ID until scawful approves dialogue
+!GoronMsg_ElderD6Cleared        = $01E4
+!GoronMsg_TrainerGoronMask      = $01E1 ; Safe verified placeholder ID until scawful approves dialogue
 !GoronMsg_DesertGuideHasHammer = $01E1
 !GoronMsg_DesertGuideD6Cleared = $01E4
 
@@ -397,9 +402,13 @@ GoronCast_PunchTalkHook:
   SEP #$30
 
   LDA.w SprMiscB, X : CMP.b #!GoronRole_PunchTrainer : BNE .default_punch
+    LDA.l $7E02B2 : CMP.b #$0B : BEQ .trainer_goron_mask
     LDA.l Gloves : BEQ .no_glove
       %ShowSolicitedMessage(!GoronMsg_TrainerHasGlove)
       PLB : RTL
+.trainer_goron_mask
+    %ShowSolicitedMessage(!GoronMsg_TrainerGoronMask)
+    PLB : RTL
 .no_glove
     %ShowSolicitedMessage(!GoronMsg_TrainerNoGlove)
     PLB : RTL
@@ -459,7 +468,9 @@ GoronCast_D6CrewMainHook:
 
   STZ.w SprFrame, X
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .calm_bob
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .fast_bob
   LDA.l Hammer : BEQ .calm_bob
+.fast_bob
     LDA.b $1A : LSR #4 : AND.b #$01 : BRA .set_bob
 .calm_bob
   LDA.b $1A : LSR #5 : AND.b #$01
@@ -470,9 +481,13 @@ GoronCast_D6CrewMainHook:
 
   ; B2 Deep Rail Crew ($D7 / $D9)
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .b2_cleared
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .b2_goron_mask
   LDA.l Hammer : BNE .b2_hammer
     %ShowSolicitedMessage(!D6Msg_B2CrewNeedHammer)
     PLB : RTL
+.b2_goron_mask
+  %ShowSolicitedMessage(!D6Msg_B2CrewGoronMask)
+  PLB : RTL
 .b2_hammer
   %ShowSolicitedMessage(!D6Msg_B2CrewHasHammer)
   PLB : RTL
@@ -482,9 +497,13 @@ GoronCast_D6CrewMainHook:
 
 .entry_foreman
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .foreman_cleared
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .foreman_goron_mask
   LDA.l Hammer : BNE .foreman_hammer
     %ShowSolicitedMessage(!D6Msg_ForemanEntry)
     PLB : RTL
+.foreman_goron_mask
+  %ShowSolicitedMessage(!D6Msg_ForemanGoronMask)
+  PLB : RTL
 .foreman_hammer
   %ShowSolicitedMessage(!D6Msg_ForemanHasHammer)
   PLB : RTL
@@ -503,9 +522,13 @@ GoronCast_OutsideMinesTalk:
   SEP #$30
 
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .goron_mask
   LDA.l Hammer : BNE .hammer
     %ShowSolicitedMessage(!GoronMsg_OutsideMinesOpen)
     PLB : RTL
+.goron_mask
+  %ShowSolicitedMessage(!GoronMsg_OutsideMinesGoronMask)
+  PLB : RTL
 .hammer
   %ShowSolicitedMessage(!GoronMsg_OutsideMinesHammer)
   PLB : RTL
@@ -610,10 +633,14 @@ GoronCast_ShowRoleMessage:
 
 .role_elder
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .elder_d6_cleared
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .elder_goron_mask
   LDA.l Hammer : BNE .elder_hammer
   LDA.l $7EF280+$36 : AND.b #$20 : BNE .elder_post
     %ShowSolicitedMessage(!GoronMsg_ElderPreMines)
     RTS
+.elder_goron_mask
+  %ShowSolicitedMessage(!GoronMsg_ElderGoronMask)
+  RTS
 .elder_post
   %ShowSolicitedMessage(!GoronMsg_ElderPostMines)
   RTS
