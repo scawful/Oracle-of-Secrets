@@ -24,6 +24,14 @@
 ; =========================================================
 
 pushpc
+org $00F870 ; @hook module=Sprites name=Manta_FinishNmiScroll kind=jml target=Manta_FinishNmiScroll expected_m=16 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+assert read4($00F870) == $E201248D && read2($00F874) == $6B20, "Unexpected bytes at $00:F870 NMI scroll tail"
+JML Manta_FinishNmiScroll
+NOP #2
+assert pc() == $00F876
+pullpc
+
+pushpc
 org $2EB800
 D8Boss_CodeStart:
 
@@ -166,6 +174,20 @@ Sprite_D8Boss_Prep:
   %BossPrep_ExitIfDefeated()
   PHB : PHK : PLB
   JSR Manta_InitArenaAndTwins
+  ; Stage twin_cloud_mantas.4bpp into $7F0000..$7F1FFF so Module07_07's
+  ; Graphics_IncrementalVRAMUpload ($0412=$00..$0F) streams boss art instead
+  ; of overwriting VRAM $5000..$5FFF with vanilla spriteset 45.
+  PHX
+  REP #$30
+  LDX.w #$1FFE
+  .stage_sheet
+    LDA.l D8Boss_SheetGfx, X
+    STA.l $7F0000, X
+    DEX #2
+    BPL .stage_sheet
+  SEP #$30
+  JSL D8Boss_LoadGfx
+  PLX
   JSR D8Boss_LoadPalettes
   PLB
   RTL
@@ -219,6 +241,7 @@ Manta_ActionExplode:
   LDA.b #$04 : STA.w SprState, X
   STZ.w SprFrame, X
   STZ.w SprFlash, X
+  STZ.w $0D90, X
   LDA.b #$FF : STA.w SprTimerA, X : STA.w SprDeath, X
   STZ.w $012F
   LDA.b #$22 : JSL SpriteSFX_QueueSFX3WithPan
@@ -245,6 +268,14 @@ D8Boss_LoadGfx:
   LDX.b #(D8Boss_SheetGfx>>16) : STX.w $4304
   LDA.w #$2000 : STA.w $4305
   LDX.b #$01 : STX.w $420B
+
+  ; Upload BG2 Solar Mother Manta 4BPP ($0700 B = 56 tiles -> BG2 CHR $2000 + $0140*$10 = VRAM $3400, clear of $3B00 animated tiles)
+  LDA.w #$3400 : STA.w $2116
+  LDA.w #D8Boss_SolarBg2Gfx : STA.w $4302
+  LDX.b #(D8Boss_SolarBg2Gfx>>16) : STX.w $4304
+  LDA.w #$0700 : STA.w $4305
+  LDX.b #$01 : STX.w $420B
+
   LDX.b $13 : STX.w $2100
   SEP #$20
   LDA.b #$00 : STA.l D8Boss_NmiState
@@ -254,7 +285,7 @@ D8Boss_LoadGfx:
   RTL
 }
 
-; Loads both CGRAM rows: SP-6 ($7EC4C0/$7EC6C0 Solar Gold) & SP-3 ($7EC460/$7EC660 Gale Azure).
+; Loads SP-6 ($7EC4C0/$7EC6C0), SP-3 ($7EC460/$7EC660), and BG2 Row 5 ($7EC3A0/$7EC5A0 Solar Mother).
 D8Boss_LoadPalettes:
 {
   PHX
@@ -267,6 +298,9 @@ D8Boss_LoadPalettes:
     LDA.l D8Boss_GalePal, X
     STA.l $7EC460, X
     STA.l $7EC660, X
+    LDA.l D8Boss_SolarBg2Pal, X
+    STA.l $7EC3A0, X
+    STA.l $7EC5A0, X
     DEX #2
     CPX.b #$02 : BCS .loop
   SEP #$20
@@ -300,6 +334,39 @@ D8Boss_GalePal:
   incbin "twin_cloud_mantas_gale.pal"
 D8Boss_GalePalEnd:
 assert D8Boss_GalePalEnd-D8Boss_GalePal == $0020
+
+D8Boss_SolarBg2Gfx:
+  incbin "solar_manta_bg2.4bpp"
+D8Boss_SolarBg2GfxEnd:
+assert D8Boss_SolarBg2GfxEnd-D8Boss_SolarBg2Gfx == $0700
+
+D8Boss_SolarBg2Pal:
+  incbin "solar_manta_bg2.pal"
+D8Boss_SolarBg2PalEnd:
+assert D8Boss_SolarBg2PalEnd-D8Boss_SolarBg2Pal == $0020
+
+; Entry from $00:F871 (M=16, X=8, DBR=$00): finishes BG1/BG2 NMI scroll shadows.
+; While in $0096 with Manta_Bg2ScrollActive == 1, locks BG2 to Manta_Bg2Hofs/Vofs
+; (hosting Solar Mother Manta 0) and BG1 to endless drifting Manta_SkyScrollX/Y.
+Manta_FinishNmiScroll:
+{
+  STA.w $0124
+  LDA.l Manta_Bg2ScrollActive : AND.w #$00FF : BEQ .done
+  LDA.b $1B : AND.w #$00FF : BEQ .clear_done
+  LDA.b $A0 : CMP.w #$0096 : BNE .clear_done
+    LDA.l Manta_Bg2Hofs  : CLC : ADC.w $011A : STA.w $011E
+    LDA.l Manta_Bg2Vofs  : CLC : ADC.w $011C : STA.w $0122
+    LDA.l Manta_SkyScrollX : CLC : ADC.w $011A : STA.w $0120
+    LDA.l Manta_SkyScrollY : CLC : ADC.w $011C : STA.w $0124
+    BRA .done
+  .clear_done
+  SEP #$20
+  LDA.b #$00 : STA.l Manta_Bg2ScrollActive
+  RTL
+.done
+  SEP #$20
+  RTL
+}
 
 incsrc "d8_boss_draw.asm"
 

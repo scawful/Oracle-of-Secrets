@@ -154,9 +154,9 @@ SkyRoom_DualTierList:
 ; Terminated by dw $FFFF.
 ; ------------------------------------------------------------------------------
 Elev_AscentTable:
-  dw $00F7 : db 14, 10 : dw $012E : db 10, 34  ; Wind Tribe 1F -> 2F ($012E, $EE=0)
   dw $012E : db 28,  8 : dw $013B : db 28, 12  ; Wind Tribe 2F -> 3F ($013B North Balcony, $EE=0)
   dw $013B : db 49, 15 : dw $013F : db 12, 48  ; Wind Tribe 3F -> 4F Rescue Peak ($013F SW, $EE=0)
+  dw $013F : db 10, 46 : dw $013B : db 46, 16  ; 4F SW return vent -> 3F ($013B NE, $EE=0)
   dw $013F : db 49, 19 : dw $00F7 : db 15, 42  ; 4F NE 1-way rescue vent -> 1F ($00F7, $EE=0)
   dw $FFFF
 
@@ -202,6 +202,20 @@ SkyElev_FillRoomBG1:
 {
   PHB
   SEP #$20 : LDA.b #$7E : PHA : PLB : REP #$20
+
+  ; Reset per-room D8 $00A0 bridge & $0096 BG2 Mother Manta state cleanly (never clobber LoomiDropTmr)
+  SEP #$20
+  LDA.b #$00
+  STA.l D8A0_BridgeState
+  STA.l Manta_Bg2ScrollActive
+  REP #$20
+
+  ; Special wall-free endless-sky boss chamber ($0096): BG2 hosts 112x64 Solar Mother Manta
+  LDA.b $A0 : CMP.w #$0096 : BNE +
+    JSR SkyElev_InitRoom0096_Near
+    PLB
+    RTL
+  +
 
   ; 1. Check SkyRoom_DualTierList
   LDX.w #$0000
@@ -403,6 +417,18 @@ SkyElev_IsSolidTile_Near:
 SkyElev_TriggerUpdraft_Near:
 {
   JSR RocsCape_ContextEligible_Near : BCS + : RTS : +
+
+  ; In D8 $00A0 West Wing (tx < 24), NW updraft (14,15) requires Farore holding Resonance Plate (8,12)
+  LDA.b $A0 : CMP.b #$A0 : BNE .allow_updraft
+  LDA.b $A1 : BNE .allow_updraft
+    REP #$20
+    LDA.b $22 : AND.w #$01FF : CMP.w #$00C0
+    SEP #$20
+    BCS .allow_updraft
+    LDA.l D8Farore_HoldActive : BNE .allow_updraft
+      RTS
+  .allow_updraft
+
   LDA.l Elev_Flags : ORA.b #!ElevFlag_UpdraftBoost : STA.l Elev_Flags
 
   ; Case 1: Already gliding with Roc's Cape -> extend to 52f & strong Z lift
@@ -571,8 +597,10 @@ SkyElev_TryAscentShaft_Near:
   LDA.l Elev_AscentTable+3,X : AND.w #$00FF
   SEC : SBC.b $02 : BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #$0003 : BCC + : BRL .next : +
-  ; 4F $013F return vent unlocks only after rescuing 4F NPC
+  ; 4F $013F NE 1-way rescue vent (tx >= 40) unlocks only after rescuing 4F NPC;
+  ; SW backtrack vent (tx < 40) is always active to return to 3F $013B.
   LDA.b $A0 : CMP.w #$013F : BNE .matched
+    LDA.l Elev_AscentTable+2,X : AND.w #$00FF : CMP.w #40 : BCC .matched
     if defined("SKY_QUEST_SRAM_DEFINED")
       SEP #$20
       LDA.l SkyQuestFlags : BIT.b #!SkyQuest_Rescued4F
@@ -673,6 +701,7 @@ SkyElev_FrameTick:
   LDA.b $10 : CMP.b #$07 : BNE .exit_near
   LDA.b $11 : BNE .exit_near
   LDA.b $1B : BEQ .exit_near
+  JSR SkyElev_TickD8A0Bridge_Near
 
   ; Lazy one-shot Map A -> Map B $E0 mirror for DualTierSky rooms.
   ; Runs on the first gameplay frame (STRICTLY AFTER CustomRoomCollision $01:B95B
@@ -985,6 +1014,171 @@ RocsCape_ItemReceiptGfx:
 RocsCape_Receipt4bpp:
   incbin "Data/graphics/item_receipts/rocs_cape.4bpp"
 assert pc()-RocsCape_Receipt4bpp == $0080, "RocsCape_Receipt4bpp must be 128 B (16x16 4BPP)"
+
+; ------------------------------------------------------------------------------
+; SkyElev_InitRoom0096_Near (DBR=$7E, M=16, X=16 on entry and exit)
+; Initializes Wall-Free Endless Sky Boss Arena ($0096) for Option A1:
+;   - BG1 ($7E:4000): $1D00 open sky + full 64x64 SkyRoom_Clouds
+;   - BG2 ($7E:2000): $01E9 transparent blank + 14x8 Solar Mother Manta at cols 25..38, rows 28..35
+;   - Map A ($7F:2000): 0x00 across room (Manta_UpdateRidePhysics owns aerial footing)
+; ------------------------------------------------------------------------------
+SkyElev_InitRoom0096_Near:
+{
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA : LDA.b $08 : PHA
+
+  LDX.w #$1FFE
+  LDA.w #$1D00
+  .fill_bg1
+    STA.w $4000, X
+    DEX #2
+    BPL .fill_bg1
+  JSR SkyElev_StampClouds
+
+  LDX.w #$1FFE
+  LDA.w #$01E9
+  .fill_bg2
+    STA.w $2000, X
+    DEX #2
+    BPL .fill_bg2
+
+  LDX.w #$0FFE
+  LDA.w #$0000
+  .clr_map_a
+    STA.l $7F2000, X
+    DEX #2
+    BPL .clr_map_a
+
+  ; Stamp 14x8 BG2 Solar Mother Manta (tiles $0140..$0177, priority 1, BG pal 5 -> $3400 / $7400 H-flip)
+  LDA.w #$0140 : STA.b $00              ; row base tile index
+  LDA.w #$0E32 : STA.b $02              ; row 28, col 25 offset in $7E2000
+  LDA.w #$0000 : STA.b $04              ; row 0..7
+  .manta_row
+    LDY.w #$0000                        ; col 0..6
+    .manta_col
+      TYA : ASL A : CLC : ADC.b $02 : STA.b $06
+      LDA.b $02 : CLC : ADC.w #26 : SEC : SBC.b $06 : CLC : ADC.b $02 : STA.b $08
+      TYA : CLC : ADC.b $00
+      LDX.b $06 : ORA.w #$3400 : STA.w $2000, X
+      AND.w #$03FF
+      LDX.b $08 : ORA.w #$7400 : STA.w $2000, X
+      INY : CPY.w #$0007 : BCC .manta_col
+    LDA.b $00 : CLC : ADC.w #$0007 : STA.b $00
+    LDA.b $02 : CLC : ADC.w #$0080 : STA.b $02
+    INC.b $04 : LDA.b $04 : CMP.w #$0008 : BCC .manta_row
+
+  SEP #$20
+  LDA.b #$01 : STA.l Manta_Bg2ScrollActive
+  REP #$20
+  LDA.w #$0088 : STA.l Manta_Bg2Hofs : STA.l Manta_Bg2Vofs
+  LDA.w #$0000 : STA.l Manta_SkyScrollX : STA.l Manta_SkyScrollY
+
+  PLA : STA.b $08 : PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; SkyElev_TickD8A0Bridge_Near (M=8, X=8 on entry and exit)
+; Triggers when Link steps onto $00A0 SW Switch (14,34) while grounded:
+; clears Map A collision x=12..17, y=20..33, writes floor1 bridge into $7E2000,
+; and pushes 10 live NMI stripes ($7E1002/$14=1) for rows y=22..31.
+; ------------------------------------------------------------------------------
+SkyElev_TickD8A0Bridge_Near:
+{
+  LDA.b $A0 : CMP.b #$A0 : BNE .bail
+  LDA.b $A1 : BNE .bail
+  LDA.l D8A0_BridgeState : BNE .bail
+  LDA.b $5B : ORA.b $24 : BNE .bail
+
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : AND.w #$01FF
+  CMP.w #$0068 : BCC .bail_m8
+  CMP.w #$0088 : BCS .bail_m8
+  LDA.b $20 : CLC : ADC.w #$0010 : AND.w #$01FF
+  CMP.w #$0108 : BCC .bail_m8
+  CMP.w #$0128 : BCS .bail_m8
+
+  ; Require sufficient headroom inside $7E:1002..$7E:10FE NMI stripe buffer
+  LDA.l $7E1000 : CMP.w #$0050 : BCC .proceed
+.bail_m8
+  SEP #$30
+.bail
+  RTS
+.proceed
+
+  SEP #$20
+  LDA.b #$01 : STA.l D8A0_BridgeState
+  LDA.b #$2B : STA.l $7E012E          ; Puzzle chime SFX2.$2B
+
+  REP #$30
+  PHX : PHY : PHB
+  PHK : PLB                           ; DBR = Bank $65 for .col_row_off table
+  LDY.w #$0000
+  .col_row
+    LDX.w .col_row_off, Y
+    LDA.w #$0000
+    STA.l $7F2000, X
+    STA.l $7F2002, X
+    STA.l $7F2004, X
+    INY #2
+    CPY.w #28 : BCC .col_row
+  PLB
+
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA : LDA.b $0E : PHA
+
+  ; Sample clean ivory floor1 2x2 from SW deck (12..13, 40..41) -> $7E3418/1A, $7E3498/9A
+  LDA.l $7E3418 : STA.b $00
+  LDA.l $7E341A : STA.b $02
+  LDA.l $7E3498 : STA.b $04
+  LDA.l $7E349A : STA.b $06
+
+  LDA.l $7E1000 : TAX                  ; X = $7E1002 append cursor
+  LDA.w #$02CC : STA.b $08             ; BG2 VRAM word addr y=22, col=12
+  LDA.w #$0B18 : STA.b $0A             ; $7E2000 offset y=22, col=12
+  LDY.w #$0000
+  .bridge_row
+    TYA : AND.w #$0001 : BNE .odd_row
+      LDA.b $00 : STA.b $0C
+      LDA.b $02 : STA.b $0E
+      BRA .write_row
+    .odd_row
+      LDA.b $04 : STA.b $0C
+      LDA.b $06 : STA.b $0E
+    .write_row
+    PHX
+    LDX.b $0A
+    LDA.b $0C : STA.l $7E2000, X : STA.l $7E2004, X : STA.l $7E2008, X
+    LDA.b $0E : STA.l $7E2002, X : STA.l $7E2006, X : STA.l $7E200A, X
+    PLX
+
+    LDA.b $08 : XBA : STA.l $7E1002, X
+    LDA.w #$0B00 : STA.l $7E1004, X
+    LDA.b $0C : STA.l $7E1006, X : STA.l $7E100A, X : STA.l $7E100E, X
+    LDA.b $0E : STA.l $7E1008, X : STA.l $7E100C, X : STA.l $7E1010, X
+
+    TXA : CLC : ADC.w #$0010 : TAX
+    LDA.b $08 : CLC : ADC.w #$0020 : STA.b $08
+    LDA.b $0A : CLC : ADC.w #$0080 : STA.b $0A
+    INY : CPY.w #10 : BCC .bridge_row
+
+  LDA.w #$FFFF : STA.l $7E1002, X
+  TXA : STA.l $7E1000
+  SEP #$20
+  LDA.b #$01 : STA.b $14
+  REP #$20
+
+  PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  PLY : PLX
+.done_m8
+  SEP #$30
+.done
+  RTS
+
+.col_row_off
+  dw $050C, $054C, $058C, $05CC, $060C, $064C, $068C, $06CC
+  dw $070C, $074C, $078C, $07CC, $080C, $084C
+}
 
 SkyElev_Bank65End:
 print "Bank65 SkyElevation End:         ", pc, " (", dec($660000-pc()), " B free in bank, used ", dec(SkyElev_Bank65End-SkyElev_Bank65Start), " B)"

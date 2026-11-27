@@ -165,13 +165,12 @@ FaroreSwap_IsSceneEligible:
 
   ; Require partner-active scene: explicit override, live Farore NPC, or D8 pre-crystal.
   ; FaroreSwap_PartnerReady is valid ONLY inside D8 so it can never leak elsewhere.
-  ; Solo D8 rooms $0096 (Boss) and $00B0 (Vault) forbid L-swap unless overridden.
+  ; Solo D8 boss room $0096 forbids L-swap unless overridden.
   LDA.l FaroreSwap_AllowOverride : BNE .yes
   JSL LinkGraphics_IsD8 : BCC .check_partner
   LDA.b $A1 : BNE .partner_ok
   LDA.b $A0
   CMP.b #$96 : BEQ .no
-  CMP.b #$B0 : BEQ .no
   .partner_ok
   JSR FaroreSwap_FindPartnerSlot : BCS .yes
   LDA.l FaroreSwap_PartnerReady  : BNE .yes

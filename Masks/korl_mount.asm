@@ -421,7 +421,16 @@ KORL_FrameTick:
       LDA.b #$00 : STA.l SkyD8_LyraDropPending
       LDA.l KORL_Unlocked : ORA.b #!KORL_Flag_Unlocked : STA.l KORL_Unlocked
       JSL KORL_Mount
+      JSL SkyD8_LyraLoomiDropInit
     .no_sky_drop
+
+    ; Tick active Loomi-delivers-Farore animation & incremental Slot 3 VRAM DMA on OW $A4
+    LDA.b $1B : BNE .no_loomi_tick
+    LDA.b $8A : CMP.b #$A4 : BNE .no_loomi_tick
+    LDA.b $10 : CMP.b #$09 : BNE .no_loomi_tick
+    LDA.l SkyD8_LoomiDropTmr : BEQ .no_loomi_tick
+      JSL SkyD8_LyraLoomiDropTick
+    .no_loomi_tick
   endif
 
   LDA.l KORL_Cooldown : BEQ +
@@ -1350,6 +1359,16 @@ KORL_DrawPlayerOam_Long:
     JSR KORL_EmitRider
 
   .clear_unused
+  SEP #$20
+  ; Render Cloud-Rider Loomi flying Farore down beside KORL during OW $A4 D8 finale
+  if defined("SKYD8_LYRA_DROP_DEFINED")
+    LDA.b $1B : BNE +
+    LDA.b $8A : CMP.b #$A4 : BNE +
+    LDA.l SkyD8_LoomiDropTmr : BEQ +
+      JSL SkyD8_DrawLyraLoomiDrop
+    +
+  endif
+
   ; Clear remaining player OAM slots up to 12 entries (48 bytes).
   REP #$30
   TYA : SEC : SBC.w $0352 : CMP.w #48 : BCS .exit

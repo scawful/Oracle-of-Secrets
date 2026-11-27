@@ -1686,7 +1686,21 @@ Manta_DebrisX            = $7ED460 ; 8B (4 blowout debris shards, words)
 Manta_DebrisY            = $7ED468 ; 8B (4 words)
 Manta_DebrisVX           = $7ED470 ; 4B (signed px/f)
 Manta_DebrisVY           = $7ED474 ; 4B (signed px/f)
-TwinMantas_WramEnd       = $7ED478
+Manta_MotherPrevX        = $7ED478 ; 2B: previous Solar Mother Manta X (BG2 carry delta)
+Manta_MotherPrevY        = $7ED47A ; 2B: previous Solar Mother Manta Y
+Manta_GalePrevX          = $7ED47C ; 2B: previous Gale Azure Manta X (OAM carry delta)
+Manta_GalePrevY          = $7ED47E ; 2B: previous Gale Azure Manta Y
+Manta_SkyScrollX         = $7ED480 ; 2B: endless BG1 SkyRoom_Clouds scroll X
+Manta_SkyScrollY         = $7ED482 ; 2B: endless BG1 SkyRoom_Clouds scroll Y
+Manta_Bg2Hofs            = $7ED484 ; 2B: $0096 BG2 Solar Mother Manta HOFS shadow
+Manta_Bg2Vofs            = $7ED486 ; 2B: $0096 BG2 Solar Mother Manta VOFS shadow
+Manta_Bg2ScrollActive    = $7ED488 ; 1B: 1 while $0096 Option A1 BG2 Manta + endless BG1 sky active
+Manta_RideState          = $7ED489 ; 1B: 0=free, 1=riding Mother, 2=riding Gale, 3=cloud pad
+D8A0_BridgeState         = $7ED48A ; 1B: 1 after $00A0 SW bridge switch pressed (persistent per room visit)
+SkyD8_LoomiDropTmr       = $7ED48B ; 1B: Ow $A4 Loomi flies Farore down countdown (120 -> 0)
+Manta_CloudPadX          = $7ED48C ; 2B: emergency Buoyant Cloud-Puff spring pad X
+Manta_CloudPadY          = $7ED48E ; 2B: emergency Buoyant Cloud-Puff spring pad Y
+TwinMantas_WramEnd       = $7ED490
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,

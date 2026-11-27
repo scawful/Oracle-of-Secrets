@@ -50,9 +50,13 @@ Manta_InitArenaAndTwins:
   .clr
     STA.l Manta_OriginX, X
     INX #2
-    CPX.b #$78 : BCC .clr
+    CPX.b #$80 : BCC .clr             ; clears $7ED400..$7ED47F (preserves $7ED480..$7ED48B!)
+  STA.l Manta_CloudPadX
+  STA.l Manta_CloudPadY
   SEP #$20
   PLX
+  LDA.b #$00 : STA.l Manta_RideState
+  LDA.b #$01 : STA.l Manta_Bg2ScrollActive
 
   LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
   STZ.w SprAction, X
@@ -66,12 +70,21 @@ Manta_InitArenaAndTwins:
   LDA.w SprXH, X : AND.b #$FE : STA.l Manta_OriginX+1
   LDA.w SprYH, X : AND.b #$FE : STA.l Manta_OriginY+1
 
-  ; Initial Manta 0 (Solar Gold) & Manta 1 (Gale Azure) above center chasm.
+  ; Initial Solar Mother Manta 0 right beneath arrival ($0080,$0094 matches OrbitPos(0)); Gale Manta 1 wingman ($00C8,$0060);
+  ; Buoyant Cloud-Puff spring pad on West open sky ($0040,$0094).
   REP #$20
-  LDA.l Manta_OriginX : CLC : ADC.w #$0098 : STA.l Manta_X+0
-  LDA.l Manta_OriginX : CLC : ADC.w #$0168 : STA.l Manta_X+2
-  LDA.l Manta_OriginY : CLC : ADC.w #$00C8 : STA.l Manta_Y+0
-  STA.l Manta_Y+2
+  LDA.l Manta_OriginX : CLC : ADC.w #$0080
+  STA.l Manta_X+0 : STA.l Manta_MotherPrevX
+  LDA.l Manta_OriginY : CLC : ADC.w #$0094
+  STA.l Manta_Y+0 : STA.l Manta_MotherPrevY
+
+  LDA.l Manta_OriginX : CLC : ADC.w #$00C8
+  STA.l Manta_X+2 : STA.l Manta_GalePrevX
+  LDA.l Manta_OriginY : CLC : ADC.w #$0060
+  STA.l Manta_Y+2 : STA.l Manta_GalePrevY
+
+  LDA.l Manta_OriginX : CLC : ADC.w #$0040 : STA.l Manta_CloudPadX
+  LDA.l Manta_OriginY : CLC : ADC.w #$0094 : STA.l Manta_CloudPadY
   SEP #$20
 
   LDA.b #$05
@@ -83,103 +96,48 @@ Manta_InitArenaAndTwins:
   LDA.b #$80 : STA.l Manta_Angle+1
   LDA.b #60 : STA.l Manta_Timer+0
   LDA.b #92 : STA.l Manta_Timer+1
-  LDA.b #44 : STA.l Manta_BlowTimer
+  LDA.b #12 : STA.l Manta_BlowTimer
   LDA.b #!MACT_IntroSeal : STA.w SprAction, X
   RTS
 }
 
 ; ---------------------------------------------------------
-; Action 0 -> 1: Intro Blowout Sequence
+; Action 0 -> 1: Quick Aerial Cloud-Gust Arrival onto Manta 0 Back
 ; ---------------------------------------------------------
 
 Manta_RunIntroSeal:
 {
-  LDA.l Manta_BlowTimer : BEQ .trigger_blowout
+  JSR Manta_SyncOpenSkyFrame
+  JSR Manta_UpdateRidePhysics
+
+  LDA.l Manta_BlowTimer : BEQ .trigger_combat
     DEC : STA.l Manta_BlowTimer
-    CMP.b #22 : BCS .wait
-      LDA.b #$06 : STA.l BossKit_Quake
-      LDA.l Manta_BlowTimer : CMP.b #21 : BNE .wait
-        LDA.b #$2D : STA.w $012E ; low rumble SFX2.$2D
+    CMP.b #11 : BNE +
+      JSR D8Boss_LoadPalettes
+      LDA.b #11
+    +
+    CMP.b #10 : BNE .wait
+      LDA.b #$2D : STA.w $012E ; low wind rumble SFX2.$2D
     .wait
     RTS
 
-  .trigger_blowout
+  .trigger_combat
   LDA.l SkyQuestFlags : ORA.b #!SkyQuest_BossBlowoutDone : STA.l SkyQuestFlags
-  LDA.b #$28 : STA.l BossKit_Quake
-  LDA.b #$0C : STA.w $012E ; explosion SFX2.$0C
-
-  ; Initialize 4 radial shattering marble debris shards from center chasm ($100, $108)
-  PHX
-  LDY.b #$00
-  .init_shard
-    TYA : ASL A : TAX
-    REP #$20
-    LDA.l Manta_OriginX : CLC : ADC.w #$0100 : STA.l Manta_DebrisX, X
-    LDA.l Manta_OriginY : CLC : ADC.w #$0108 : STA.l Manta_DebrisY, X
-    SEP #$20
-    TYX
-    LDA.w .vx, Y : STA.l Manta_DebrisVX, X
-    LDA.w .vy, Y : STA.l Manta_DebrisVY, X
-    INY : CPY.b #$04 : BCC .init_shard
-  PLX
-
-  LDA.b #40 : STA.l Manta_BlowTimer
-  LDA.b #!MACT_Blowout : STA.w SprAction, X
+  LDA.b #$0C : STA.w $012E
+  LDA.b #!MACT_Combat : STA.w SprAction, X
   RTS
-
-.vx: db -3,  3, -2,  2
-.vy: db -4, -4, -2, -2
 }
 
 Manta_RunBlowout:
 {
-  PHX
-  LDY.b #$00
-  .move_shard
-    TYX
-    LDA.l Manta_DebrisVX, X
-    PHA
-    TYA : ASL A : TAX
-    PLA
-    REP #$20
-    AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-    CLC : ADC.l Manta_DebrisX, X : STA.l Manta_DebrisX, X
-    SEP #$20
-
-    TYX
-    LDA.l Manta_DebrisVY, X
-    PHA
-    TYA : ASL A : TAX
-    PLA
-    REP #$20
-    AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-    CLC : ADC.l Manta_DebrisY, X : STA.l Manta_DebrisY, X
-    SEP #$20
-
-    LDA.b $1A : AND.b #$01 : BNE .no_grav
-      TYX
-      LDA.l Manta_DebrisVY, X : CMP.b #$06 : BEQ .no_grav : BPL .no_grav
-        INC : STA.l Manta_DebrisVY, X
-    .no_grav
-    INY : CPY.b #$04 : BCC .move_shard
-  PLX
-
-  LDA.l Manta_Angle+0 : CLC : ADC.b #$02 : STA.l Manta_Angle+0
-  LDA.l Manta_Angle+1 : CLC : ADC.b #$02 : STA.l Manta_Angle+1
-  LDA.b #$00 : JSR Manta_UpdateOrbitPos
-  LDA.b #$01 : JSR Manta_UpdateOrbitPos
-  JSR Manta_UpdatePuffOrbitPositions
-
-  LDA.l Manta_BlowTimer : BEQ .done_blow
-    DEC : STA.l Manta_BlowTimer
-    RTS
-  .done_blow
+  JSR Manta_SyncOpenSkyFrame
+  JSR Manta_UpdateRidePhysics
   LDA.b #!MACT_Combat : STA.w SprAction, X
   RTS
 }
 
 ; ---------------------------------------------------------
-; Action 2: Full Twin Cloud Mantas Combat Loop
+; Action 2: Full Option A1 Twin Cloud Mantas Combat Loop
 ; ---------------------------------------------------------
 
 Manta_RunCombat:
@@ -190,6 +148,8 @@ Manta_RunCombat:
   JSR Manta_UpdatePuffs
   JSR Manta_UpdateOrbs
   JSR Manta_UpdateWingDrafts
+  JSR Manta_SyncOpenSkyFrame
+  JSR Manta_UpdateRidePhysics
   JSR Manta_CheckSwordAndContact
 
   LDA.l Manta_HP+0 : ORA.l Manta_HP+1 : BNE .continue
@@ -292,7 +252,7 @@ Manta_TickOne:
     PLX : RTS
 }
 
-; Update Manta_X[i], Manta_Y[i] on smooth aerial figure-8 over $0096 chasm. A = 0/1.
+; Update Manta_X[i], Manta_Y[i] gliding inside the 256x224 NW open-sky viewport. A = 0/1.
 Manta_UpdateOrbitPos:
 {
   PHX : PHY
@@ -302,13 +262,25 @@ Manta_UpdateOrbitPos:
 
   REP #$20
   LDA.w Manta_OrbitDX, Y : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-  CLC : ADC.w #$0100 : ADC.l Manta_OriginX : STA.l Manta_X, X
+  CMP.w #$8000 : ROR A                  ; signed dx/2 (-52..+52)
+  CPX.b #$00 : BEQ .x_scaled
+    STA.b $00
+    CMP.w #$8000 : ROR A                ; signed dx/4
+    CLC : ADC.b $00                     ; Gale wingman: wide 3/4*dx (-78..+78)
+  .x_scaled
+  CLC : ADC.w #$0080 : ADC.l Manta_OriginX : STA.l Manta_X, X
   SEP #$20
 
   TYA : ASL A : AND.b #$3F : TAY
   REP #$20
   LDA.w Manta_OrbitDY, Y : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-  CLC : ADC.w #$00E0 : ADC.l Manta_OriginY : STA.l Manta_Y, X
+  CMP.w #$8000 : ROR A                  ; signed dy/2 (-28..+28)
+  CPX.b #$00 : BEQ .y_scaled
+    STA.b $00
+    CMP.w #$8000 : ROR A
+    CLC : ADC.b $00                     ; Gale wingman: (-42..+42)
+  .y_scaled
+  CLC : ADC.w #$0078 : ADC.l Manta_OriginY : STA.l Manta_Y, X
   SEP #$20
   PLY : PLX
   RTS
@@ -950,6 +922,7 @@ Manta_CheckSwordAndContact:
 
 Manta_RunSanctuary:
 {
+  JSR Manta_SyncOpenSkyFrame
   LDA.l Manta_BlowTimer : BEQ .to_explode
     DEC : STA.l Manta_BlowTimer
     RTS
@@ -959,7 +932,196 @@ Manta_RunSanctuary:
 }
 
 ; =========================================================
-; Unified Hardware Option A OAM Renderer (Sprite_D8Boss_Draw)
+; Unified Hardware Option A1 Sync & Ride Physics
+; =========================================================
+
+Manta_SyncOpenSkyFrame:
+{
+  REP #$20
+  LDA.l Manta_OriginX : STA.b $E2
+  LDA.l Manta_OriginY : STA.b $E8
+
+  LDA.l Manta_SkyScrollX : INC A : STA.l Manta_SkyScrollX
+  LDA.b $1A : AND.w #$0001 : BNE +
+    LDA.l Manta_SkyScrollY : INC A : STA.l Manta_SkyScrollY
+  +
+
+  ; Buoyant Cloud-Puff Pad gently floats on West open sky ($0040,$0094)
+  LDA.b $1A : AND.w #$003F : TAY
+  LDA.w Manta_PuffOrbitY, Y : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+  CMP.w #$8000 : ROR A
+  STA.b $00
+  CLC : ADC.l Manta_OriginX : CLC : ADC.w #$0040 : STA.l Manta_CloudPadX
+  LDA.b $00
+  CLC : ADC.l Manta_OriginY : CLC : ADC.w #$0094 : STA.l Manta_CloudPadY
+
+  LDA.l Manta_Sanctuary : AND.w #$00FF : BNE .hide_mother
+  LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .hide_mother
+    LDA.l Manta_X+0 : SEC : SBC.l Manta_OriginX : STA.b $00
+    LDA.w #$0100 : SEC : SBC.b $00 : STA.l Manta_Bg2Hofs
+    LDA.l Manta_Y+0 : SEC : SBC.l Manta_OriginY : STA.b $02
+    LDA.w #$0100 : SEC : SBC.b $02 : STA.l Manta_Bg2Vofs
+    BRA .commit_scroll
+  .hide_mother
+  LDA.w #$0000 : STA.l Manta_Bg2Hofs
+  LDA.w #$0180 : STA.l Manta_Bg2Vofs
+  .commit_scroll
+  LDA.l Manta_Bg2Hofs    : CLC : ADC.l $7E011A : STA.l $7E011E
+  LDA.l Manta_Bg2Vofs    : CLC : ADC.l $7E011C : STA.l $7E0122
+  LDA.l Manta_SkyScrollX : CLC : ADC.l $7E011A : STA.l $7E0120
+  LDA.l Manta_SkyScrollY : CLC : ADC.l $7E011C : STA.l $7E0124
+  SEP #$20
+  RTS
+}
+
+Manta_UpdateRidePhysics:
+{
+  LDA.b $10 : CMP.b #$07 : BNE .exit_sync
+  LDA.b $11 : BNE .exit_sync
+
+  ; Clear Map A/B once after Module07_07_11_CacheRoomAndSetMusic rebuilds $7F2000 from $01E9
+  LDA.l $7F240F : BEQ .col_clean
+    PHX
+    REP #$30
+    LDX.w #$0FFE
+    LDA.w #$0000
+    .clr_sky_col
+      STA.l $7F2000, X
+      STA.l $7F3000, X
+      DEX #2
+      BPL .clr_sky_col
+    SEP #$30
+    PLX
+    STZ.b $59 : STZ.b $5A : STZ.b $5B : STZ.b $5E
+    LDA.b $5D : CMP.b #$01 : BNE .col_clean
+      STZ.b $5D
+  .col_clean
+
+  ; If Link entered $0096 via a warp outside the NW viewport, place onto Manta 0 back cleanly.
+  REP #$20
+  LDA.b $22 : SEC : SBC.l Manta_OriginX : CMP.w #$00F8 : BCS .snap_to_mother
+  LDA.b $20 : SEC : SBC.l Manta_OriginY : CMP.w #$00D8 : BCC .bounds_ok
+  .snap_to_mother
+    LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
+    LDA.l Manta_Y+0 : SEC : SBC.w #$000C : STA.b $20
+    BRA .bounds_ok
+  .exit_sync
+  BRL .store_prev
+
+  .bounds_ok
+  ; Clamp Link inside NW sky viewport bounds [+$14..+$E4, +$1C..+$C4]
+  LDA.b $22 : SEC : SBC.l Manta_OriginX
+  BPL + : LDA.l Manta_OriginX : CLC : ADC.w #$0014 : STA.b $22 : BRA .y_clamp : +
+  CMP.w #$0014 : BCS + : LDA.l Manta_OriginX : CLC : ADC.w #$0014 : STA.b $22 : BRA .y_clamp : +
+  CMP.w #$00E4 : BCC .y_clamp
+    LDA.l Manta_OriginX : CLC : ADC.w #$00E4 : STA.b $22
+  .y_clamp
+  LDA.b $20 : SEC : SBC.l Manta_OriginY
+  BPL + : LDA.l Manta_OriginY : CLC : ADC.w #$001C : STA.b $20 : BRA .clamped : +
+  CMP.w #$001C : BCS + : LDA.l Manta_OriginY : CLC : ADC.w #$001C : STA.b $20 : BRA .clamped : +
+  CMP.w #$00C4 : BCC .clamped
+    LDA.l Manta_OriginY : CLC : ADC.w #$00C4 : STA.b $20
+  .clamped
+
+  SEP #$20
+  LDA.l Manta_Sanctuary : BEQ + : BRL .store_prev : +
+  LDA.b #$00 : STA.l Manta_RideState
+  LDA.b $5B : BEQ + : BRL .store_prev : +
+  LDA.b $24 : BMI + : CMP.b #$06 : BCC + : BRL .store_prev : +
+
+  ; Compute Link center ($00 = X+8, $02 = Y+12)
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.b $20 : CLC : ADC.w #$000C : STA.b $02
+
+  ; 1. Mother Manta 0 ride check (|dx| <= 48, |dy| <= 26 vs Manta_MotherPrev)
+  LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .chk_gale
+  LDA.b $00 : SEC : SBC.l Manta_MotherPrevX : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #49 : BCS .chk_gale
+  LDA.b $02 : SEC : SBC.l Manta_MotherPrevY : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #27 : BCS .chk_gale
+    LDA.l Manta_X+0 : SEC : SBC.l Manta_MotherPrevX
+    CLC : ADC.b $22 : STA.b $22
+    LDA.l Manta_Y+0 : SEC : SBC.l Manta_MotherPrevY
+    CLC : ADC.b $20 : STA.b $20
+    SEP #$20
+    LDA.b #$01 : STA.l Manta_RideState
+    BRL .store_prev
+
+  .chk_gale
+  ; 2. Gale Azure Manta 1 ride check (|dx| <= 30, |dy| <= 18 vs Manta_GalePrev)
+  LDA.l Manta_HP+1 : AND.w #$00FF : BEQ .chk_pad
+  LDA.b $00 : SEC : SBC.l Manta_GalePrevX : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #31 : BCS .chk_pad
+  LDA.b $02 : SEC : SBC.l Manta_GalePrevY : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #19 : BCS .chk_pad
+    LDA.l Manta_X+2 : SEC : SBC.l Manta_GalePrevX
+    CLC : ADC.b $22 : STA.b $22
+    LDA.l Manta_Y+2 : SEC : SBC.l Manta_GalePrevY
+    CLC : ADC.b $20 : STA.b $20
+    SEP #$20
+    LDA.b #$02 : STA.l Manta_RideState
+    BRL .store_prev
+
+  .chk_pad
+  ; 3. Buoyant Cloud-Puff Spring Pad (|dx| <= 22, |dy| <= 18) -> launch updraft!
+  LDA.b $00 : SEC : SBC.l Manta_CloudPadX : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #23 : BCS .open_sky_fall
+  LDA.b $02 : SEC : SBC.l Manta_CloudPadY : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #19 : BCS .open_sky_fall
+    SEP #$20
+    LDA.b #$03 : STA.l Manta_RideState
+    LDA.b #$0C : STA.b $24
+    LDA.l Elev_Flags : ORA.b #$01 : STA.l Elev_Flags ; !ElevFlag_UpdraftBoost
+    LDA.b #$21 : STA.w $012F
+    BRL .store_prev
+
+  .open_sky_fall
+  SEP #$20
+  LDA.w SprAction, X : CMP.b #!MACT_Combat : BEQ + : BRL .store_prev : +
+  LDA.b $24 : BEQ .do_open_sky_fall
+  CMP.b #$FF : BEQ .do_open_sky_fall
+    BRL .store_prev
+  .do_open_sky_fall
+    ; Wind-parachute rescue: half-heart penalty if HP > 4 and not invulnerable, buoy back onto living Manta!
+    LDA.w $031F : BNE .buoy_back
+      LDA.l CurrentHealth : CMP.b #$05 : BCC .no_hp_pen
+        SEC : SBC.b #$04 : STA.l CurrentHealth
+      .no_hp_pen
+      LDA.b #$3C : STA.w $031F
+      LDA.b #$26 : STA.w $012E
+    .buoy_back
+    LDA.l Manta_HP+0 : BEQ .buoy_gale
+      REP #$20
+      LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
+      LDA.l Manta_Y+0 : SEC : SBC.w #$000C : STA.b $20
+      BRA .buoy_z
+    .buoy_gale
+    LDA.l Manta_HP+1 : BEQ .buoy_pad
+      REP #$20
+      LDA.l Manta_X+2 : SEC : SBC.w #$0008 : STA.b $22
+      LDA.l Manta_Y+2 : SEC : SBC.w #$000C : STA.b $20
+      BRA .buoy_z
+    .buoy_pad
+    REP #$20
+    LDA.l Manta_CloudPadX : SEC : SBC.w #$0008 : STA.b $22
+    LDA.l Manta_CloudPadY : SEC : SBC.w #$000C : STA.b $20
+    .buoy_z
+    SEP #$20
+    LDA.b #$18 : STA.b $24
+
+  .store_prev
+  REP #$20
+  LDA.l Manta_X+0 : STA.l Manta_MotherPrevX
+  LDA.l Manta_Y+0 : STA.l Manta_MotherPrevY
+  LDA.l Manta_X+2 : STA.l Manta_GalePrevX
+  LDA.l Manta_Y+2 : STA.l Manta_GalePrevY
+  SEP #$20
+  RTS
+}
+
+; =========================================================
+; Unified Hardware Option A1 OAM Renderer (Sprite_D8Boss_Draw)
 ; =========================================================
 
 Sprite_D8Boss_Draw:
@@ -977,18 +1139,15 @@ Sprite_D8Boss_Draw:
 
   LDA.w SprAction, X
   CMP.b #!MACT_IntroSeal : BEQ .draw_intro_seal
-  CMP.b #!MACT_Blowout   : BEQ .draw_blowout
+  CMP.b #!MACT_Blowout   : BEQ .draw_intro_seal
   CMP.b #!MACT_Sanctuary : BEQ .draw_sanctuary
   CMP.b #!MACT_Explode   : BEQ .done_tramp
   BRL .draw_combat
 
   .draw_intro_seal
-    JSR Manta_DrawCrackedFloor
-    BRA .done_tramp
-
-  .draw_blowout
-    JSR Manta_DrawDebrisAndBlast
     JSR Manta_DrawBothMantas
+    JSR Manta_DrawCloudPad
+    JSR Manta_DrawActivePuffs
     .done_tramp
     PLY : PLX
     RTS
@@ -1000,6 +1159,7 @@ Sprite_D8Boss_Draw:
 
   .draw_combat
     JSR Manta_DrawBothMantas
+    JSR Manta_DrawCloudPad
     JSR Manta_DrawActivePuffs
     JSR Manta_DrawActiveOrbs
     JSR Manta_DrawActiveDrafts
@@ -1019,9 +1179,15 @@ Manta_DrawOneManta:
   PHX
   TAX
   LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : PLX : RTS : +
+  CPX.b #$00 : BNE .draw_oam_gale
+    ; Mother Manta 0 body is rendered natively on BG2: emit its Dorsal Weakpoint Eye / Stun Core!
+    PLX
+    JMP Manta_DrawMotherDorsalEye
+
+  .draw_oam_gale
   JSR Manta_PickPoseTile
   STA.b $0A
-  LDA.b #!MProp_Solar : CPX.b #$00 : BEQ + : LDA.b #!MProp_Gale : +
+  LDA.b #!MProp_Gale
   PHA
   LDA.l Manta_Flash, X : BEQ .no_flash
     LDA.b $1A : AND.b #$02 : BEQ .no_flash
@@ -1050,6 +1216,59 @@ Manta_DrawOneManta:
     JSR Manta_EmitOam16
     INX : CPX.b #$08 : BCC .piece
   PLX
+  RTS
+}
+
+; Draws Solar Mother Manta 0's glowing Dorsal Weakpoint Eye / Stun indicator directly over BG2 body.
+Manta_DrawMotherDorsalEye:
+{
+  LDA.l Manta_HP+0 : BEQ .done
+  REP #$20
+  LDA.l Manta_X+0 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
+  LDA.l Manta_Y+0 : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+  SEP #$20
+  LDA.b #!MTile_OrbA
+  PHA
+  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BNE +
+    PLA : LDA.b #!MTile_OrbRefl : BRA .eye_tile
+  +
+  CMP.b #!MState_Hurt : BNE +
+    PLA : LDA.b #!MTile_Blast : BRA .eye_tile
+  +
+  PLA
+  .eye_tile
+  STA.b $08
+  LDA.b #!MProp_Solar
+  PHA
+  LDA.l Manta_Flash+0 : BEQ +
+    LDA.b $1A : AND.b #$02 : BEQ +
+      PLA : LDA.b #!MProp_Flash : BRA .props_ready
+  +
+  PLA
+  .props_ready
+  AND.b #$CF : ORA.b #$10              ; prio 1 behind Link's boots while clearly visible on back
+  STA.b $0C
+  JSR Manta_EmitOam16
+  .done
+  RTS
+}
+
+; Draws the West open-sky Buoyant Cloud-Puff spring pad (2 x 16x16 cloud halves)
+Manta_DrawCloudPad:
+{
+  REP #$20
+  LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #16 : STA.b $04
+  LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+  SEP #$20
+  LDA.b #!MTile_SancTL : STA.b $08
+  LDA.b #!MProp_SancLeft : STA.b $0C
+  JSR Manta_EmitOam16
+  REP #$20
+  LDA.b $04 : CLC : ADC.w #16 : STA.b $04
+  SEP #$20
+  LDA.b #!MTile_SancTL : STA.b $08
+  LDA.b #!MProp_SancRight : STA.b $0C
+  JSR Manta_EmitOam16
   RTS
 }
 
@@ -1283,8 +1502,8 @@ Manta_SancChr:      db !MTile_SancTL, !MTile_SancTC, !MTile_SancTC, !MTile_SancT
 Manta_SancProps:    db !MProp_SancLeft, !MProp_SancLeft, !MProp_SancRight, !MProp_SancRight
                     db !MProp_SancLeft, !MProp_SancLeft, !MProp_SancRight, !MProp_SancRight
 
-Manta_DeckLocalX:   dw $0090, $00D8, $0180
-Manta_DeckLocalY:   dw $0180, $0098, $0178
+Manta_DeckLocalX:   dw $0054, $0080, $00AC
+Manta_DeckLocalY:   dw $008E, $005C, $008E
 
 Manta_SwordOffX:    dw   0,   0, -18,  18
 Manta_SwordOffY:    dw -18,  20,   0,   0

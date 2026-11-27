@@ -124,6 +124,9 @@ SkyD8_EssenceSpawn:
     LDA.l SkyD8_EssPal6, X
     STA.l $7EC4C0, X
     STA.l $7EC6C0, X
+    LDA.l D8Boss_SolarPal, X
+    STA.l $7EC460, X
+    STA.l $7EC660, X
     DEX : DEX : BPL .copy_pal_46
   SEP #$30
   INC.b $15
@@ -309,32 +312,23 @@ SkyD8_EssenceDraw:
   .draw_end_2
   JMP .stage_gate
 
-  ; --- Phase 3: Farore stands beside Link (sheet $55 tiles $E8/$EA, props $3B) ---
+  ; --- Phase 3: Link claims 8th Essence solo atop Sky Cloud Platform ---
+  ; (Farore joins Link later via Loomi descent in OW $A4 once caught by KORL!)
   .phase3
-  REP #$20
-  LDA.b $00
-  CMP.w #$00DC : BCC .farore_right
-    SEC : SBC.w #$0014 : BRA .farore_x_set
-  .farore_right
-  CLC : ADC.w #$0014
-  .farore_x_set
-  STA.b $04
-  LDA.b $02 : SEC : SBC.w #$0008 : STA.b $06
-  SEP #$20
-  LDY.b #$00
-  LDA.b #$E8 : STA.b $08
-  LDA.b #$3B
-  JSR SkyD8_WriteCustomTileSlot
-
-  REP #$20
-  LDA.b $02 : CLC : ADC.w #$0004 : STA.b $06
-  SEP #$20
-  LDY.b #$01
-  LDA.b #$EA : STA.b $08
-  LDA.b #$3B
-  JSR SkyD8_WriteCustomTileSlot
-
-  LDA.l SkyD8_RingTimer : CMP.b #$FF : BEQ +
+  LDA.l SkyD8_RingTimer : BNE .p3_pal_ok
+    REP #$30
+    LDX.w #$001E
+    .p3_pal
+      LDA.l D8Boss_SolarPal, X
+      STA.l $7EC460, X
+      STA.l $7EC660, X
+      DEX #2
+      BPL .p3_pal
+    SEP #$30
+    INC.b $15
+    LDA.b #$00
+  .p3_pal_ok
+  CMP.b #$FF : BEQ +
     INC : STA.l SkyD8_RingTimer
   +
 
@@ -558,7 +552,7 @@ SkyD8_CloudDY:
 SkyD8_CloudChr:
   db $8C, $8E, $8E, $8C, $A0, $A2, $A2, $A0
 SkyD8_CloudProps:
-  db $27, $27, $67, $67, $27, $27, $67, $67
+  db $37, $37, $77, $77, $37, $37, $77, $77
 
 ; Entry from SkyD8_BossExit ($00F959) for Sky Room $0096 (M=8, X=8).
 ; Seeds the native Module08 exit cache ($7EC140-$7EC171) for Lyra Sea OW $A4
@@ -603,6 +597,212 @@ SkyD8_LyraDrop_Cache:
   dw $0000, $0000, $0000, $0000 ; Fresh scroll modifiers
 assert pc()-SkyD8_LyraDrop_Cache == $32
 
+; ------------------------------------------------------------------------------
+; OW $A4 Post-D8 Victory Finale: Cloud-Rider Loomi Flies Farore Down to KORL
+; ------------------------------------------------------------------------------
+
+; JSL from KORL_FrameTick right when KORL_Mount catches Link on Lyra Sea OW $A4.
+; Entry: M=8, X=8. Exits: M=8, X=8.
+SkyD8_LyraLoomiDropInit:
+{
+  PHB : PHX : PHY
+  PEA $0000 : PLB : PLB
+
+  ; Decompress Farore sheet $55 -> $7E7800, convert -> $7F1800 (OBJ Slot 3: tiles $C0..$FF)
+  STZ.b $00
+  LDA.b #$78 : STA.b $01
+  LDA.b #$7E : STA.b $02
+  LDY.b #!SkyD8_FaroreSheet
+  PHK : PEA.w .decoded-1
+  PEA.w SkyD8_Bank00RTL-1
+  JML $00E772
+  .decoded
+
+  LDA.b #$7E : STA.b $02 : STA.b $05
+  REP #$31
+  LDA.w #$7800 : LDX.w #$1800 : LDY.w #$0040
+  PHK : PEA.w .converted-1
+  PEA.w SkyD8_Bank00RTL-1
+  JML $00DFB8
+  .converted
+
+  ; Overlay Cloud-Rider Loomi ($C0/$D0) & White Cloud ($C2/$D2) into Slot 3 ($7F1800)
+  REP #$30
+  LDX.w #$007E
+  .copy_gfx
+    LDA.l SkyD8_LoomiDrop4bpp, X     : STA.l $7F1800, X
+    LDA.l SkyD8_LoomiDrop4bpp+$80, X : STA.l $7F1A00, X
+    DEX : DEX : BPL .copy_gfx
+  SEP #$30
+
+  ; Load Farore Aux1 palette $03 -> OBJ SP-5 ($7EC4A2/$7EC6A2) cleanly
+  LDA.w $0AAD : PHA
+  LDA.w $0AA8 : PHA
+  LDA.w $0AA9 : PHA
+  LDA.b #!SkyD8_FaroreAux1 : STA.w $0AAD
+  STZ.w $0AA8
+  STZ.w $0AA9
+  JSL $1BECC5
+  PLA : STA.w $0AA9
+  PLA : STA.w $0AA8
+  PLA : STA.w $0AAD
+
+  ; Load authentic Loomi emerald (SP-6: $7EC4C0/$7EC6C0) & cloud (SP-4: $7EC480/$7EC680)
+  REP #$30
+  LDX.w #$001E
+  .copy_pal
+    LDA.l SkyD8_LoomiSp5Pal, X
+    STA.l $7EC4C0, X
+    STA.l $7EC6C0, X
+    LDA.l SkyD8_LoomiCloudPal, X
+    STA.l $7EC480, X
+    STA.l $7EC680, X
+    DEX : DEX : BPL .copy_pal
+  SEP #$30
+  INC.b $15
+
+  LDA.b #$0C : STA.w $0412
+  LDA.b #!SkyD8_FaroreSheet : STA.l LASTSPRSET3
+  LDA.b #$78 : STA.l SkyD8_LoomiDropTmr ; 120-frame descent & departure arc
+
+  PLY : PLX : PLB
+  RTL
+}
+
+; JSL from KORL_FrameTick while SkyD8_LoomiDropTmr != 0 on OW $A4.
+; Entry/Exit: M=8, X=8. Ticks incremental $5800 VRAM upload ($0412) & countdown.
+SkyD8_LyraLoomiDropTick:
+{
+  LDA.w $0412 : CMP.b #$0C : BCC .no_vram
+  CMP.b #$10 : BCS .no_vram
+  LDA.b $16 : ORA.b $14 : BNE .no_vram
+    PHX
+    JSL $00DEFF
+    PLX
+  .no_vram
+  LDA.l SkyD8_LoomiDropTmr : BEQ .done
+    CMP.b #46 : BNE +
+      LDA.b #$2B : STA.w $012E          ; Cheerful arrival sparkle when Farore sets down
+    +
+    DEC : STA.l SkyD8_LoomiDropTmr
+  .done
+  RTL
+}
+
+; JSL from KORL_DrawPlayerOam_Long right before .clear_unused.
+; Entry/Exit: M=8, X=16, DBR=$00, Y = $0800 OAM cursor, DP $00/$02 = Link screen X/Y.
+SkyD8_DrawLyraLoomiDrop:
+{
+  LDA.w $0412 : CMP.b #$10 : BCS + : RTL : +
+  LDA.l SkyD8_LoomiDropTmr : BNE + : RTL : +
+
+  PHY
+  ; Phase B (119..45): Loomi & Farore descend together to (LinkX+20, LinkY-4)
+  ; Phase C (44..1):  Farore rests beside Link on the waves; Loomi soars back up!
+  PHA                                   ; push raw timer
+  CMP.b #45 : BCC .departing
+    SEC : SBC.b #45                     ; 0..74 above KORL
+    REP #$20
+    AND.w #$00FF : ASL A                ; 0..148 px above landing
+    STA.b $0A                           ; Farore Y offset above landing
+    STA.b $0C                           ; Loomi Y offset above landing
+    BRA .offsets_ready
+
+  .departing
+  LDA.b #45 : SEC : SBC 1,S             ; 1..44 departure
+  REP #$20
+  AND.w #$00FF
+  STA.b $0A : ASL A : CLC : ADC.b $0A   ; 3*(45-tmr) soar speed
+  STA.b $0C                           ; Loomi rises upward
+  LDA.w #$0000 : STA.b $0A              ; Farore stays landed beside KORL!
+
+  .offsets_ready
+  ; Common landing anchor: X_base = LinkScreenX + 20, Y_base = LinkScreenY
+  LDA.b $00 : CLC : ADC.w #20 : STA.b $0E
+  SEP #$20
+  PLA                                   ; discard timer
+  LDY.w #$01FC
+
+  ; 1. Farore Upper ($E8, SP-5 $3B) at (X_base, LinkY - 12 - FaroreUp)
+  REP #$20
+  LDA.b $0E : STA.b $04
+  LDA.b $02 : SEC : SBC.w #$000C : SEC : SBC.b $0A : STA.b $06
+  SEP #$20
+  LDA.b #$E8 : STA.b $08
+  LDA.b #$3B : STA.b $09
+  JSR .emit16
+
+  ; 2. Farore Lower ($EA, SP-5 $3B) at (X_base, LinkY - FaroreUp)
+  REP #$20
+  LDA.b $0E : STA.b $04
+  LDA.b $02 : SEC : SBC.b $0A : STA.b $06
+  SEP #$20
+  LDA.b #$EA : STA.b $08
+  LDA.b #$3B : STA.b $09
+  JSR .emit16
+
+  ; 3. Cloud-Rider Loomi ($C0, SP-6 $3D) at (X_base + 14, LinkY - 14 - LoomiUp)
+  REP #$20
+  LDA.b $0E : CLC : ADC.w #14 : STA.b $04
+  LDA.b $02 : SEC : SBC.w #14 : SEC : SBC.b $0C : STA.b $06
+  SEP #$20
+  LDA.b #$C0 : STA.b $08
+  LDA.b #$3D : STA.b $09
+  JSR .emit16
+
+  ; 4. Fluffy Cumulus Cloud ($C2, SP-4 $39) at (X_base + 11, LinkY - 2 - LoomiUp)
+  REP #$20
+  LDA.b $0E : CLC : ADC.w #11 : STA.b $04
+  LDA.b $02 : SEC : SBC.w #$0002 : SEC : SBC.b $0C : STA.b $06
+  SEP #$20
+  LDA.b #$C2 : STA.b $08
+  LDA.b #$39 : STA.b $09
+  JSR .emit16
+  PLY
+  RTL
+
+  ; Emits one 16x16 OAM entry by scanning downward from Y ($01FC..$0100) for an unused
+  ; $F0 slot so all 4 sprites render without colliding with KORL's 9 OAM slots. Returns M=8, X=16.
+  .emit16
+  .find_slot
+  CPY.w #$0100 : BCC .skip_slot
+  LDA.w $0801, Y : CMP.b #$F0 : BEQ .slot_ok
+    DEY #4
+    BRA .find_slot
+  .slot_ok
+  REP #$20
+  LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .skip_slot
+  LDA.b $04 : CMP.w #$0100 : BCC .x_ok
+  CMP.w #$FFF1 : BCC .skip_slot
+    LDA.w #$0003 : BRA .do_write
+  .x_ok
+    LDA.w #$0002
+  .do_write
+  PHA                                   ; push 16-bit ext byte ($02 or $03)
+  SEP #$20
+  LDA.b $04 : STA.w $0800, Y
+  LDA.b $06 : STA.w $0801, Y
+  LDA.b $08 : STA.w $0802, Y
+  LDA.b $09 : STA.w $0803, Y
+  REP #$20
+  TYA : LSR #2 : TAX
+  SEP #$20
+  PLA : STA.w $0A20, X : PLA            ; low byte stored, pull high byte cleanly!
+  DEY #4
+  RTS
+  .skip_slot
+  SEP #$20
+  RTS
+}
+
+SkyD8_LoomiDrop4bpp:
+  incbin "Data/graphics/sprites/sky_d8_loomi_drop.4bpp"
+SkyD8_LoomiSp5Pal:
+  incbin "Data/graphics/sprites/gF7_loomi_sp5_green.pal"
+SkyD8_LoomiCloudPal:
+  incbin "Data/graphics/sprites/gF7_loomi_sp2_cloud.pal"
+
 SkyD8_EssenceEnd:
+print "Bank6A SkyD8 8th Essence End:    ", pc, " (used ", dec(SkyD8_EssenceEnd-SkyD8_EssenceStart), " B / 4096 B)"
 assert pc() <= $6AF000, "Bank $6A SkyD8 8th Essence exceeded $6AE000-$6AEFFF"
 pullpc

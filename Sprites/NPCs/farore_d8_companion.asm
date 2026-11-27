@@ -21,8 +21,9 @@ D8Farore_Presence:
   CMP.w #$0090 : BCC .absent
   CMP.w #$0096 : BCC .follow
   CMP.w #$00A0 : BEQ .follow
+  CMP.w #$00B0 : BEQ .follow
   CMP.w #$00A7 : BEQ .follow
-  CMP.w #$00A6 : BEQ .wait
+  CMP.w #$00A6 : BEQ .follow
 .absent
   SEP #$20 : LDA.b #$00 : RTL
 .none
@@ -68,6 +69,7 @@ D8Farore_Stage:
   STZ.w SprMiscB,X
   LDA.b #$FF : STA.w $0BC0,X ; no room kill/death bit
   STZ.w $0CBA,X             ; no key drop
+  STZ.w $0F10,X             ; clear NPC talk cooldown
   INX : STX.b $02
 .done
   PLB : REP #$30 : PLY : PLX : PLA : PLP : RTL
@@ -125,8 +127,7 @@ D8Farore_Frame:
   JSR D8Farore_TryPlace
   BRA .restore
 .placed
-  ; All accepted non-wait rooms follow; A6 remains at its admitted anchor.
-  LDA.b $A0 : CMP.b #$A6 : BEQ .restore
+  ; Follow Link in all active D8 partner rooms (including $00A6 summit).
   JSL D8Farore_Follow
 .restore
   REP #$20

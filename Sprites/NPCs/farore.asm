@@ -59,7 +59,7 @@
 !Damage             = 0   ; (08 is a whole heart), 04 is half heart
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
-!SmallShadow        = 01  ; 01 = small shadow, 00 = no shadow
+!SmallShadow        = 00  ; 00 = standard 16x16 oval shadow ($6C) matching Link
 !Shadow             = 01  ; 00 = don't draw shadow, 01 = draw a shadow
 !Palette            = 0   ; Unused in this template (can be 0 to 7)
 !Hitbox             = 0   ; 00 to 31, can be viewed in sprite draw tool
@@ -126,14 +126,14 @@ Farore_DrawOutdoorShadow:
 {
   PHP
   REP #$20
-  LDA.b $00 : CLC : ADC.w #$0004
+  LDA.b $00
   CMP.w #$0100 : BCC .visible_x
   CMP.w #$FFF9 : BCC .done
 .visible_x
   STA.b $00
   SEP #$20
   LDA.b #$0A
-  JSL $06DC5C ; native SpriteDraw_Shadow_custom_long (small shadow $38 at X+4, Y+11)
+  JSL $06DC5C ; native SpriteDraw_Shadow_custom_long (full 16x16 oval at X+0, Y+10)
 .done
   PLP
   RTS

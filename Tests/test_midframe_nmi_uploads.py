@@ -206,6 +206,10 @@ pullpc
         rom[lorom_pc(ADDR_NMI_8B25) : lorom_pc(ADDR_NMI_8B25) + 5] = bytes.fromhex(
             "ADF40AF026"
         )
+        # Preimage asserted at $00F870: STA.w $0124 : SEP #$20 : RTL
+        rom[lorom_pc(0x00F870) : lorom_pc(0x00F870) + 6] = bytes.fromhex(
+            "8D2401E2206B"
+        )
         rom_path.write_bytes(rom)
 
         src_path = tmp / "main.asm"
@@ -662,7 +666,9 @@ class TestMidframeNmiUploads(unittest.TestCase):
 
     def test_d8boss_loadgfx_restores_inidispq_and_clears_nmi_state(self) -> None:
         sheet_expected = (ROOT / "Sprites/Bosses/twin_cloud_mantas.4bpp").read_bytes()
+        bg2_expected = (ROOT / "Sprites/Bosses/solar_manta_bg2.4bpp").read_bytes()
         self.assertEqual(len(sheet_expected), 8192)
+        self.assertEqual(len(bg2_expected), 1792)
         for shadow in (0x06, 0x0F, 0x80):
             h = self.make()
             h.put(INIDISPQ, shadow)
@@ -672,11 +678,15 @@ class TestMidframeNmiUploads(unittest.TestCase):
             h.call_jsl("D8Boss_LoadGfx")
             self.assertEqual(h.inidisp_writes, [0x80, shadow])
             self.assertEqual(h.get(D8BOSS_NMI_STATE), 0x00)
-            self.assertEqual(len(h.dma_transfers), 1)
+            self.assertEqual(len(h.dma_transfers), 2)
             vmadd, _, count = h.dma_transfers[0]
             self.assertEqual(vmadd, 0x5000)
             self.assertEqual(count, 8192)
             self.assertEqual(bytes(h.vram[0xA000:0xC000]), sheet_expected)
+            vmadd2, _, count2 = h.dma_transfers[1]
+            self.assertEqual(vmadd2, 0x3400)
+            self.assertEqual(count2, 1792)
+            self.assertEqual(bytes(h.vram[0x6800:0x6F00]), bg2_expected)
 
         # Non-boss room ($95) is a clean no-op
         h2 = self.make()
