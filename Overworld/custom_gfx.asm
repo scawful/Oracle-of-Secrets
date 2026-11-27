@@ -86,30 +86,7 @@ ApplyKorokSpriteSheets:
   SEP #$20
   LDA.b #KorokSpriteSheets>>16 : STA.w $4304
   LDA.b #$01 : STA.w $420B
-  STA.l Korok_VramState
-  STA.l $7E0AA5
-  LDA.b #$00 : STA.l DekuLeaf_VramState
-  if defined("DYNAMIC_VRAM_WRAM_DEFINED")
-    STA.l DekuBaba_VramState
-  endif
-  if defined("MIDFRAME_NMI_WRAM_DEFINED")
-    STA.l Wolfos_VramState
-  endif
-  if defined("GLACIA_WITCHES_WRAM_DEFINED")
-    STA.l GlaciaWitches_VramState
-  endif
-  if defined("WIND_TRIBE_WRAM_DEFINED")
-    STA.l WindTribe_VramState
-  endif
-  if defined("SKY_LOOMI_WRAM_DEFINED")
-    STA.l SkyLoomi_VramState
-  endif
-  if defined("RUNNING_MAN_WRAM_DEFINED")
-    STA.l RunningMan_VramState
-  endif
-  if defined("NMI_ARBITER_DEFINED")
-    JSL Slot1_InvalidateAll|$800000
-  endif
+  JSR Korok_CommitSheetUpload
   PLB
   PLP
   RTL
@@ -194,6 +171,15 @@ Korok_NmiUpload:
   PLB
   .mark_ready
   LDA.b #$01
+  JSR Korok_CommitSheetUpload
+  PLP
+  RTL
+}
+
+; Both the forced-blank DMA and the last NMI stage publish the same state.
+; A=$01, M=8. Long WRAM accesses support either caller's data bank.
+Korok_CommitSheetUpload:
+{
   STA.l Korok_VramState
   STA.l $7E0AA5
   LDA.b #$00 : STA.l DekuLeaf_VramState
@@ -218,8 +204,7 @@ Korok_NmiUpload:
   if defined("NMI_ARBITER_DEFINED")
     JSL Slot1_InvalidateAll|$800000
   endif
-  PLP
-  RTL
+  RTS
 }
 
 ; Relocated from Bank $34 Overworld code stream to dedicated upper asset banks
