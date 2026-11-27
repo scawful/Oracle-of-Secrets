@@ -75,27 +75,26 @@ endmacro
 
 ; -----------------------------------------------------------------------------
 ; MinishWarp_Tick (called once per frame from LinkMain_FrameHook)
-; Fast early-out (~26 cycles when !CurrentMask != #$05, and immediate exit
-; when MinishDoor_WarpTable starts with $FFFF).
+; A restored Dream-Root visitor can still use the return passage.
 ; Entry: M=8, X/Y/DBR preserved.
 ; -----------------------------------------------------------------------------
 MinishWarp_Tick:
 {
   PHP
   SEP #$20
-  LDA.l $7E02B2 : CMP.b #$05 : BNE .done
-  LDA.l $7E0010
-  CMP.b #$09 : BEQ .chk_ow_ctrl
-  CMP.b #$07 : BNE .done
-  LDA.l $7E005D : BNE .done
+  LDA.l $7E0011 : BNE .done
   LDA.l $7E02E4 : BNE .done
-  BRA .table_chk
-.chk_ow_ctrl
-  LDA.l $7E005D : BNE .done
-  LDA.l $7E02E4 : BNE .done
-  LDA.l MinishReturn_PendingFacing : BMI .table_chk
+  LDA.l $7E005D : BEQ .controlled
+  CMP.b #$17 : BNE .done
+.controlled
+  LDA.l $7E0010 : CMP.b #$07 : BEQ .table_chk
+  CMP.b #$09 : BNE .done
+  LDA.l MinishReturn_ExitHold : BEQ .check_small
+  LDA.l MinishReturn_PendingFacing : BMI .check_small
     STA.l $7E002F
     LDA.b #$FF : STA.l MinishReturn_PendingFacing
+.check_small
+  LDA.l $7E02B2 : CMP.b #$05 : BNE .done
 .table_chk
   REP #$20
   LDA.l MinishDoor_WarpTable : CMP.w #!MINISH_WARP_END : BEQ .empty_done
@@ -287,13 +286,21 @@ MinishWarp_CheckAndTrigger:
   REP #$20
   PHA
   SEP #$20
-  LDA.l $7E02B2 : CMP.b #$05 : BEQ .is_minish
+  LDA.l $7E02B2 : CMP.b #$05 : BEQ .eligible
+  ; Pearl receipt restores GBC Link before he reaches the return arch.
+  CMP.b #$06 : BNE .ineligible
+  LDA.l MinishReturn_Valid : BEQ .ineligible
+  LDA.l $7E001B : BEQ .ineligible
+  LDA.l MoonPearl : BEQ .ineligible
+  REP #$20
+  LDA.l $7E00A0 : CMP.w #$014C : BEQ .eligible
+.ineligible
     REP #$20
     PLA
     PLP
     CLC
     RTL
-.is_minish
+.eligible
   REP #$20
   LDA.l MinishDoor_WarpTable : CMP.w #!MINISH_WARP_END : BNE .has_entries
     SEP #$20
@@ -508,9 +515,15 @@ MinishWarp_PreserveMaskOnLoad_DW:
   RTL
 }
 
-; Phase 1 ships with an empty $FFFF-terminated 16 B/entry table (zero unapproved live warps).
+; Bounds use the standing center in local Tile8 units. Up=$00, Down=$02.
 ; Placed after code so future/test entries expand cleanly toward $62BFC0 without overwriting routines.
 MinishDoor_WarpTable:
+  ; West foundation of the Yesterwind mill; return on its paved apron.
+  %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0063,92,94,12,14,$00,!MINISH_WARP_DST_OOSR,$014B,$16E8,$29A0,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014B,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
+  ; Left root at Girl Maku. Keep the doorway outside her talk/push box.
+  %MinishWarpEntry(!MINISH_WARP_SRC_OW,$005A,24,26,20,22,$00,!MINISH_WARP_DST_OOSR,$014C,$18E8,$29A0,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014C,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
   dw !MINISH_WARP_END
 
 MinishWarps_Bank62End:

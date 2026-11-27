@@ -288,9 +288,12 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             addr = self._sym(fn)
             self.assertTrue(start <= addr < end, f"{fn}=${addr:06X} outside [{start:06X}, {end:06X})")
 
-        # Phase 1 ships with empty $FFFF-terminated MinishDoor_WarpTable
+        # Two outdoor approaches and their return passages precede the terminator.
         table_pc = _snes_to_pc(self._sym("MinishDoor_WarpTable"))
-        self.assertEqual(self.rom_bytes[table_pc : table_pc + 2], b"\xFF\xFF")
+        rows = [self.rom_bytes[table_pc+i*16:table_pc+(i+1)*16] for i in range(4)]
+        self.assertEqual([(r[0], int.from_bytes(r[1:3], "little"), r[7], r[8]) for r in rows],
+                         [(1, 0x63, 0, 0), (2, 0x14B, 2, 1), (1, 0x5A, 0, 0), (2, 0x14C, 2, 1)])
+        self.assertEqual(self.rom_bytes[table_pc+64:table_pc+66], b"\xFF\xFF")
 
         # Compiled LinkMain_FrameHook must wire JSL MinishWarp_Tick|$800000
         frame_hook_pc = _snes_to_pc(self._sym("LinkMain_FrameHook"))
@@ -404,10 +407,51 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
         finally:
             cpu.close()
 
+    def test_abyss_entrances_and_restored_dream_root_exit(self):
+        for area, room, tx, ty in ((0x63, 0x14B, 93, 13), (0x5A, 0x14C, 25, 21)):
+            with self.subTest(area=area):
+                cpu = self._cpu()
+                try:
+                    cpu.clear_state()
+                    cpu.put(IN_GAME_MODE, 9)
+                    cpu.word(OW_AREA, area)
+                    ox = (area & 7) * 512
+                    oy = ((area & 63) >> 3) * 512
+                    cpu.word(OW_BGSX, ox//8)
+                    cpu.word(OW_BGSY, oy)
+                    x, y = ox+tx*8-8, oy+ty*8-16
+                    cpu.word(LINK_X, x)
+                    cpu.word(LINK_Y, y)
+                    cpu.put(CURRENT_MASK, 6)
+                    cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 9)
+                    cpu.put(CURRENT_MASK, 5)
+                    cpu.put(LINK_STATE, 0x17)
+                    cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get16(ROOM_INDEX), room)
+                    self.assertEqual(cpu.get(MINISH_RETURN_VALID), 1)
+                    cpu.put(IN_GAME_SUBMODE, 0)
+                    cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0)
+                    cpu.word(LINK_X, (room & 15)*512 + 29*8-8)
+                    cpu.word(LINK_Y, (room >> 4)*512 + 56*8-16)
+                    cpu.put(LINK_DIR, 2)
+                    if room == 0x14C:
+                        cpu.put(CURRENT_MASK, 6)
+                        cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
+                        self.assertEqual(cpu.get(MINISH_RETURN_VALID), 1)
+                        cpu.put(MOON_PEARL, 1)
+                    cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 8)
+                    self.assertEqual(cpu.get16(EXIT_CACHE_AREA), area)
+                    self.assertEqual((cpu.get16(EXIT_CACHE_X), cpu.get16(EXIT_CACHE_Y)), (x, y))
+                finally:
+                    cpu.close()
+
     def test_c_minish_warps_table_return_stack_and_preserve_65816(self) -> None:
         cpu = self._cpu()
         try:
-            # 1) Empty shipped table + fast-out MinishWarp_Tick (non-Minish and Minish)
+            # 1) Away from an entrance, neither form warps.
             for mask in (0x00, 0x06, 0x05):
                 cpu.clear_state()
                 cpu.put(MINISH_RETURN_PENDING_FACING, 0xFF)
@@ -751,6 +795,10 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             self.assertEqual(cpu.get(MINISH_RETURN_VALID), 0x01)
             self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x01)
 
+            # A room transition cannot clear the latch. The first settled frame can.
+            cpu.call("LinkMain_FrameHook", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 1)
+            cpu.put(IN_GAME_SUBMODE, 0)
             # Frame 2: Inside $0140 at spawn (outside Entry 1 bbox) -> clears ExitHold=0
             cpu.call("LinkMain_FrameHook", db=0x07, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
