@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tests"))
 sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
 
+from test_abyss_gbc_interiors import seed_abyss_hook_sites  # noqa: E402
 from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 import audit_wall_kit_combos as aw  # noqa: E402
@@ -101,6 +102,10 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     # Aux group table ($00DD97 + blk*4): blk $01 -> [08, ...], blk $03 -> [07, ...], blk $04 -> [09, 27, 29, C1], blk $0B -> [0B, 27, 29, 1D]
     image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
     image[_snes_to_pc(0x00DDA3)] = 0x07
+    # Blockset $02 supplies the throne kit. The estate kit reads main slot 1.
+    image[_snes_to_pc(0x00DD9F)] = 0x06
+    image[_snes_to_pc(0x00DDA1):_snes_to_pc(0x00DDA3)] = bytes([0x1F, 0x18])
+    image[_snes_to_pc(0x00E0CC)] = 0x01
     image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
 
@@ -112,6 +117,7 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         image[_snes_to_pc(0x00D13E) + sid] = addr & 0xFF
 
     # Vanilla palette index ($1BEC4F..$1BEC72) + base palette words
+    struct.pack_into("<H", image, _snes_to_pc(0x1BEC4B), 0x0000)  # pal $00
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC4F), 0x0168)  # pal $04
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC53), 0x02D0)  # pal $08
     struct.pack_into("<H", image, _snes_to_pc(0x1BEC55), 0x0384)  # pal $0A
@@ -125,9 +131,8 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     for i in range(90):
         struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
 
-    # Seed 296 clean dummy room headers at $228000 / $220000 + palette set table at $0ED460
-    # pal_set 0->02, 1->08, 2->0E, 3->10, 4->0A, 5->16
-    for ps, pid in ((0, 0x02), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16)):
+    # Seed the expanded room header table and its palette selectors.
+    for ps, pid in ((0, 0x02), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x00)):
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
     d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
                 0x02A, 0x02B, 0x031, 0x032, 0x033, 0x03A, 0x03B, 0x043,
@@ -138,13 +143,15 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
                    0x035, 0x036, 0x037, 0x038, 0x044, 0x045, 0x046, 0x10B}
     hos_rooms = {0x012, 0x022}
     d6_all = set(D6_F1_ROOMS) | set(D6_LOWER_ROOMS)
-    for r in range(0x128):
+    for r in range(0x150):
         hdr_off = 0x8400 + r * 4
         struct.pack_into("<H", image, _snes_to_pc(0x228000) + r * 2, hdr_off)
         if r in d6_all:
             ps, blk = 2, 0x04
-        elif r in glacia_all:
+        elif r in glacia_all or r == 0x12F:
             ps, blk = 1, 0x0B
+        elif r == 0x059:
+            ps, blk = 6, 0x02
         elif r in d1_rooms:
             ps, blk = 3, 0x05
         elif r in d4_zora_all:
@@ -156,15 +163,7 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         image[_snes_to_pc(0x220000 | hdr_off) + 1] = ps
         image[_snes_to_pc(0x220000 | hdr_off) + 2] = blk
 
-    # abyss_gbc_interiors.asm vanilla hook assertions
-    struct.pack_into("<I", image, _snes_to_pc(0x00E219), 0x00A930C2)
-    struct.pack_into("<I", image, _snes_to_pc(0x00E21D), 0x21168D20)
-    struct.pack_into("<I", image, _snes_to_pc(0x028A63), 0x00D6F922)
-    struct.pack_into("<I", image, _snes_to_pc(0x028CED), 0x00D66E22)
-    struct.pack_into("<I", image, _snes_to_pc(0x02940F), 0x00D66E22)
-    struct.pack_into("<H", image, _snes_to_pc(0x1BEE74), 0x21C2)
-    image[_snes_to_pc(0x1BEE76)] = 0xAE
-    struct.pack_into("<H", image, _snes_to_pc(0x1BEE77), 0x0AB6)
+    seed_abyss_hook_sites(image)
 
     rom_path = folder / "d6_fixture.sfc"
     rom_path.write_bytes(image)
@@ -174,6 +173,8 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "lorom\n"
         "!DISABLE_SPRITES = 0\n"
         "!DISABLE_DUNGEON = 0\n"
+        "!ENABLE_D3_PRISON_SEQUENCE = 0\n"
+        "org $2C8E00 : RoomState_TestRoom_Long: CLC : RTL\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
         "Dungeon_LoadCustomTileAttr = $0E9430\n"
         "org $0E9430 : RTL\n"

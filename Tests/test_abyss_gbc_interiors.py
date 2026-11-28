@@ -82,11 +82,7 @@ def _snes_to_pc(addr: int) -> int:
     return ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
 
 
-def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
-    """Compile the actual Dungeons/abyss_gbc_interiors.asm + abyss_gbc.asm into a 4MB LoROM image."""
-    folder.mkdir(parents=True, exist_ok=True)
-    image = bytearray(b"\xFF" * 0x400000)
-
+def seed_abyss_hook_sites(image: bytearray) -> None:
     # Seed exact vanilla hook assertion bytes expected by Dungeons/abyss_gbc_interiors.asm
     struct.pack_into("<I", image, _snes_to_pc(0x00E219), 0x00A930C2)
     struct.pack_into("<I", image, _snes_to_pc(0x00E21D), 0x21168D20)
@@ -115,6 +111,14 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         pc = _snes_to_pc(snes_addr)
         image[pc : pc + len(raw_bytes)] = raw_bytes
     image[_snes_to_pc(0x01A583)] = 0x60
+
+
+def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
+    """Compile the actual Dungeons/abyss_gbc_interiors.asm + abyss_gbc.asm into a 4MB LoROM image."""
+    folder.mkdir(parents=True, exist_ok=True)
+    image = bytearray(b"\xFF" * 0x400000)
+
+    seed_abyss_hook_sites(image)
 
     rom_path = folder / "abyss_fixture.sfc"
     rom_path.write_bytes(image)
