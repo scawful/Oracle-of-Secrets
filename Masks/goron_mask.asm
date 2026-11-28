@@ -183,15 +183,16 @@ Goron_HitAtPoint_Near:
   ; 1. Cut Overworld tall grass / bushes in strike zone
 if defined("FORM_ABILITIES_DEFINED")
   REP #$20
-  LDA.b $00 : PHA : LDA.b $02 : PHA
-  ; FormAbilities_CutBushAt expects $00 = Y16, $02 = X16
-  PLA : STA.b $00
-  PLA : STA.b $02
+  ; Keep the world point on the stack. The bush probe uses Y,X and
+  ; converts its input coordinates to a map index in direct page.
+  LDA.b $00 : PHA
+  LDA.b $02 : PHA : STA.b $00
+  LDA 3,S : STA.b $02
   SEP #$20
   JSL FormAbilities_CutBushAt_Long|$800000
-  ; Restore X16->$00, Y16->$02 from swapped values
   REP #$20
-  LDA.b $00 : PHA : LDA.b $02 : STA.b $00 : PLA : STA.b $02
+  PLA : STA.b $02
+  PLA : STA.b $00
   SEP #$20
 endif
 

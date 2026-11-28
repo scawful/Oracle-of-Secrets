@@ -90,6 +90,8 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     vasu_appraise_body = _extract_brace_block(ROOT / "Sprites/NPCs/vasu.asm", "Vasu_AppraiseRing")
     grant_unfound_body = _extract_brace_block(ROOT / "Items/magic_rings.asm", "MagicRing_GrantUnfound")
 
+    cut_bush_body = _extract_brace_block(ROOT / "Masks/form_abilities.asm", "FormAbilities_CutBushAt")
+
     rom_path = folder / "fixture.sfc"
     rom_path.write_bytes(image)
     asm = folder / "fixture.asm"
@@ -184,8 +186,16 @@ VanillaLinkDmaTail_Stub:
 org $0DAA18
 LinkOAM_RunFinalAdjustments:
   RTL
+org $1BBD7A
+Test_OverworldTileAction:
+  RTL
+!Form_OWTileAct = Test_OverworldTileAction
 org $6EE300
+FormAbilities_CutBushAt:
+{{{cut_bush_body}
+}}
 FormAbilities_CutBushAt_Long:
+  JSR FormAbilities_CutBushAt
   RTL
 
 incsrc "{(ROOT / 'Core/Generated/extra_mask_sheets.asm').as_posix()}"
@@ -461,6 +471,23 @@ class TestEquipMasksAndRings(unittest.TestCase):
             fx.run_jsl("ExtraMasks_ApplyPalette", a=mask_id, db=0x3A)
             self.assertEqual(fx.get(0xBC), exp_bank)
             self.assertEqual(fx.sp7_calls, [(exp_bank, 0xF000)])
+
+    def test_goron_overworld_punch_keeps_its_world_position(self):
+        for facing, dx, dy in ((0, 0, -18), (2, 0, 16), (4, -16, 0), (6, 16, 0)):
+            with self.subTest(facing=facing):
+                fx = self.make_fx()
+                x, y = 0x0CF0, 0x0DD0
+                fx.setup_link(mask=0x0B, x=x, y=y, facing=facing, module=9, indoors=0)
+                fx.put(0x7EF466, 1)
+                fx.place_sprite(0, 0x41, x + dx, y + dy, hp=12)
+                fx.place_sprite(1, 0x41, x - dx, y - dy, hp=12)
+                fx.put(0xF4, 0x80)
+                fx.run_jsl("Goron_HandleBButton")
+                fx.put(0xF4, 0)
+                for _ in range(14):
+                    fx.run_jsl("ExtraMasks_FrameTick")
+                self.assertEqual(fx.get(0x0E50), 8)
+                self.assertEqual(fx.get(0x0E51), 12)
 
     def test_goron_mask_punch_combo_roll_spikes_and_bonk(self):
         fx = self.make_fx()
