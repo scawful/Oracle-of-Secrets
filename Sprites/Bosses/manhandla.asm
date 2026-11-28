@@ -1,6 +1,13 @@
 ; =========================================================
 ; Manhandla / Big ChuChu Sprite
 
+!D1BOSS_GFX_NMI_UPLOAD = 1
+if not(defined("D1BOSS_GFX_WRAM_DEFINED"))
+  !D1BOSS_GFX_WRAM_DEFINED = 1
+  D1BossGfx_VramState  = $7F5AFB
+  D1BossGfx_LoadedRoom = $7F5AFC
+endif
+
 !SPRID              = Sprite_Manhandla
 !NbrTiles           = 09  ; Up to 10 OAM slots (Manhandla frame 11 uses 10; BigChuchu uses 9)
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
@@ -35,6 +42,7 @@ Sprite_Manhandla_Long:
 {
   %BossLong_DefeatedRemnant()
   PHB : PHK : PLB
+  JSL D1BossGfx_EnsureLoaded
   JSR Sprite_Manhandla_CheckForNextPhaseOrDeath
   ; Spore Orbs ($0A) draw via Sprite_BigChuchu_Draw ($88/$A8).
   ; Light World 0x05A Body/Buds/Core are 100% Full-Scale Manhandla (no Big ChuChu swap!).
@@ -76,7 +84,7 @@ Sprite_Manhandla_Prep:
   TXA : STA.w SprMiscA, X
   LDA.b #$80 : STA.w SprHealth, X
   LDA.w SprSubtype, X : STA.w SprAction, X
-  JSL Manhandla_PrepGfxIfRoom5A
+  JSL D1BossGfx_ResetOnPrep
   PLB
   RTL
 }
@@ -1365,15 +1373,15 @@ SpawnBackManhandlaHead:
 ApplyManhandlaPalette:
 {
   REP #$20 ;Set A in 16bit mode
-  ; note, this uses adresses like 7EC300 and not 7EC500 because the game
-  ; will fade the colors into 7EC500 based on the colors found in 7EC300
-  LDA #$7FFF : STA $7EC5E2 ;BG2
-  LDA #$08D9 : STA $7EC5E4
-  LDA #$1E07 : STA $7EC5E6
-  LDA #$4ACA : STA $7EC5E8
-  LDA #$14A5 : STA $7EC5EA
-  LDA #$133F : STA $7EC5EC
-  LDA #$19DF : STA $7EC5EE
+  ; Write both backup ($7EC3E2) and live ($7EC5E2) SP-7 rows so room fade-ins
+  ; and active-frame transitions keep Manhandla/Giant ChuChu colors intact.
+  LDA #$7FFF : STA $7EC3E2 : STA $7EC5E2 ;BG2
+  LDA #$08D9 : STA $7EC3E4 : STA $7EC5E4
+  LDA #$1E07 : STA $7EC3E6 : STA $7EC5E6
+  LDA #$4ACA : STA $7EC3E8 : STA $7EC5E8
+  LDA #$14A5 : STA $7EC3EA : STA $7EC5EA
+  LDA #$133F : STA $7EC3EC : STA $7EC5EC
+  LDA #$19DF : STA $7EC3EE : STA $7EC5EE
   INC $15
   SEP #$20 ;Set A in 8bit mode
   RTL
@@ -1397,6 +1405,8 @@ ApplyGiantChuchuGraphics:
   LDX #$01 : STX $420B
   SEP #$30
   LDA.b $13 : STA.w $2100
+  LDA.b #$3B : STA.l D1BossGfx_LoadedRoom
+  LDA.b #$01 : STA.l D1BossGfx_VramState
   PLX
   PLP
   RTL
@@ -1424,24 +1434,116 @@ ApplyManhandlaGraphics:
   LDX   #$01 : STX $420B                  ; Do the DMA
   SEP #$30
   LDA.b $13 : STA.w $2100                 ; Restore mirrored INIDISP ($13)
+  LDA.b #$5A : STA.l D1BossGfx_LoadedRoom
+  LDA.b #$01 : STA.l D1BossGfx_VramState
   PLX
   PLP
   RTL
 }
 
-; Called from Sprite_Manhandla_Prep so non-scroll room loads (SUB=$0E spiral
-; stairs, SUB=$07 chute/fall, entrance/reload) load $5000-$5FFF & Room $5A pal.
-Manhandla_PrepGfxIfRoom5A:
+; Reset Light World D1 Boss/Miniboss VRAM stream state when a $003B/$005A sprite preps
+; so non-scroll entries re-arm cleanly after Underworld_LoadRoom finishes Spriteset 26 DMA.
+D1BossGfx_ResetOnPrep:
 {
-  PHP : SEP #$30 : PHX : PHY
-  LDA.w SprSubtype, X : BNE .done
+  PHP : SEP #$20 : PHA
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .done
   LDA.b $A1 : BNE .done
-  LDA.b $A0 : CMP.b #$5A : BNE .done
-    JSL ApplyManhandlaGraphics
-    JSL ApplyManhandlaPalette
+  LDA.b $A0 : CMP.b #$3B : BEQ .reset
+  CMP.b #$5A : BNE .done
+  .reset
+    LDA.b #$00 : STA.l D1BossGfx_VramState
   .done
-  PLY : PLX : PLP
+  PLA : PLP
+  RTL
+}
+
+; Arm NMI VBlank DMA stream once active display ($11 == 0) begins in Light World $003B/$005A.
+D1BossGfx_EnsureLoaded:
+{
+  PHP : REP #$30 : PHA : PHX : PHY
+  SEP #$30
+  LDA.b $11 : BNE .done
+  LDA.b $1B : BEQ .done
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .done
+  LDA.b $A1 : BNE .done
+  LDA.b $A0
+  CMP.b #$3B : BEQ .room_ok
+  CMP.b #$5A : BNE .done
+  .room_ok
+  PHA
+  LDA.l D1BossGfx_VramState : BEQ .arm_pop
+  PLA
+  CMP.l D1BossGfx_LoadedRoom : BEQ .done
+  BRA .arm
+  .arm_pop
+  PLA
+  .arm
+  STA.l D1BossGfx_LoadedRoom
+  CMP.b #$3B : BEQ .arm_3b
+    LDA.b #$80 ; $005A: 32 x 256 B stages ($5000..$5FFF)
+    BRA .store_state
+  .arm_3b
+    LDA.b #$90 ; $003B: 16 x 256 B stages ($5800..$5FFF)
+  .store_state
+  STA.l D1BossGfx_VramState
+  JSL ApplyManhandlaPalette
+  .done
+  REP #$30 : PLY : PLX : PLA : PLP
+  RTL
+}
+
+; Called from MidframeGuards_NmiDispatch ($008B25) when D1BossGfx_VramState < 0.
+; Streams 256 B/frame under NmiArbiter budget into VRAM $5000..$5FFF.
+; Exit: Carry set if DMA ran (sets Nmi_CustomDmaUsed), Carry clear otherwise.
+D1BossGfx_NmiUpload:
+{
+  PHP : PHB : PHK : PLB
+  SEP #$30
+  LDA.l D1BossGfx_VramState : BPL .yield
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .abort
+  LDA.b $1B : BEQ .abort
+  LDA.b $A1 : BNE .abort
+  LDA.b $A0 : CMP.l D1BossGfx_LoadedRoom : BEQ .room_ok
+  .abort
+    LDA.b #$00 : STA.l D1BossGfx_VramState
+  .yield
+    PLB : PLP : CLC : RTL
+
+  .room_ok
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20
+    LDA.w #256
+    JSL NmiArbiter_TrySpend|$800000
+    SEP #$20
+    BCS .yield
+  endif
+
+  LDA.b #$80 : STA.l $2115
+  REP #$30
+  PHX : PHY
+  LDA.l D1BossGfx_VramState : AND.w #$001F
+  XBA : TAX ; X = stage * $100
+  LSR A : CLC : ADC.w #$5000 : STA.l $2116
+  TXA : CLC : ADC.w #ManhandlaGraphics : STA.l $4302
+  LDA.w #$1801 : STA.l $4300
+  LDA.w #$0100 : STA.l $4305
+  SEP #$20
+  LDA.b #ManhandlaGraphics>>16 : STA.l $4304
+  LDA.b #$01 : STA.l $420B
+  ; Restore vanilla DMA0 defaults ($7E:0ADC).
+  LDA.b #$7E : STA.l $4304
+  REP #$20
+  LDA.w #$0ADC : STA.l $4302
+  SEP #$20
+  LDA.l D1BossGfx_VramState : INC A
+  CMP.b #$A0 : BCC .more
+    LDA.b #$01
+  .more
+  STA.l D1BossGfx_VramState
+  REP #$30
+  PLY : PLX
+  PLB : PLP
+  SEC
   RTL
 }
 

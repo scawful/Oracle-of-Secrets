@@ -1907,3 +1907,9 @@ Kydrog4bpp_LastLocHi   = $7F5AF8 ; 1B: cached $00 (outdoors) or ($80|$A1) (indoo
 Kydrog4bpp_PalApplied  = $7F5AF9 ; 1B: 0=vanilla/restored, 1=Kydrog SP-4 loaded in PALB/PAL
 Kydrog4bpp_StageEnd    = $7F5AFA ; 1B: exclusive NMI end stage ($88 for Mode 1, $98 for Mode 2)
 assert Kydrog4bpp_StageEnd+1 <= $7F5B00, "Kydrog4bpp WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; D1 Light World Boss/Miniboss ($003B Giant ChuChu / $005A Manhandla) NMI VRAM stream ($7F5AFB..$7F5AFC)
+!D1BOSS_GFX_WRAM_DEFINED = 1
+D1BossGfx_VramState    = $7F5AFB ; 1B: 0=idle, $80..$9F=256B/f NMI DMA ($5000..$5FFF), $01=live
+D1BossGfx_LoadedRoom   = $7F5AFC ; 1B: cached $A0 ($3B or $5A)
+assert D1BossGfx_LoadedRoom+1 <= $7F5B00, "D1BossGfx WRAM overlapped TEXTDECOMP ($7F5B00)"
