@@ -1855,3 +1855,21 @@ RunningMan_VramState = $7F5ADB ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> 
 RunningMan_LastArea  = $7F5ADC ; 1B: cached $8A overworld area
 RunningMan_LastInd   = $7F5ADD ; 1B: cached $00 outdoors
 assert RunningMan_LastInd+1 <= $7F5B00, "RunningMan WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; King Dodongo ($92, Room $00C8) Slot-2 4BPP NMI VRAM cache + SP-5 palette guard ($7F5AF0..$7F5AF3)
+!KING_DODONGO_WRAM_DEFINED = 1
+KingDodongo_VramState  = $7F5AF0 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5800..$5BFF, $01=live
+KingDodongo_LastRoomLo = $7F5AF1 ; 1B: cached $A0 room low ($C8)
+KingDodongo_LastRoomHi = $7F5AF2 ; 1B: cached $A1 room high ($00)
+KingDodongo_PalApplied = $7F5AF3 ; 1B: 0=default/restored, 1=Volcanic SP-5 loaded in PALB/PAL
+assert KingDodongo_PalApplied+1 <= $7F5AF5, "KingDodongo WRAM overflowed reserved partition"
+
+; Captain Kydrog ($7B NPC / $CB D7 Boss) 4BPP NMI VRAM cache + SP-4 palette guard ($7F5AF5..$7F5AFA)
+!KYDROG_4BPP_WRAM_DEFINED = 1
+Kydrog4bpp_VramState   = $7F5AF5 ; 1B: 0=idle, $80..$97=256B/f NMI DMA stages, $01=live
+Kydrog4bpp_Mode        = $7F5AF6 ; 1B: 0=none, 1=NPC Slot1 (spr43 -> $5400), 2=D7 Boss Slots1..3 ($5400..$5FFF)
+Kydrog4bpp_LastLocLo   = $7F5AF7 ; 1B: cached $8A (outdoors) or $A0 (indoors)
+Kydrog4bpp_LastLocHi   = $7F5AF8 ; 1B: cached $00 (outdoors) or ($80|$A1) (indoors)
+Kydrog4bpp_PalApplied  = $7F5AF9 ; 1B: 0=vanilla/restored, 1=Kydrog SP-4 loaded in PALB/PAL
+Kydrog4bpp_StageEnd    = $7F5AFA ; 1B: exclusive NMI end stage ($88 for Mode 1, $98 for Mode 2)
+assert Kydrog4bpp_StageEnd+1 <= $7F5B00, "Kydrog4bpp WRAM overlapped TEXTDECOMP ($7F5B00)"

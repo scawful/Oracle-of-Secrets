@@ -107,7 +107,9 @@ ApplyKorokSpriteSheets:
   if defined("RUNNING_MAN_WRAM_DEFINED")
     STA.l RunningMan_VramState
   endif
-  if defined("NMI_ARBITER_DEFINED")
+  if defined("KYDROG_NMI_UPLOAD")
+    JSL Kydrog4bpp_OnCustomGfxAndSlot1|$800000
+  elseif defined("NMI_ARBITER_DEFINED")
     JSL Slot1_InvalidateAll|$800000
   endif
   PLB
@@ -215,7 +217,9 @@ Korok_NmiUpload:
   if defined("RUNNING_MAN_WRAM_DEFINED")
     STA.l RunningMan_VramState
   endif
-  if defined("NMI_ARBITER_DEFINED")
+  if defined("KYDROG_NMI_UPLOAD")
+    JSL Kydrog4bpp_OnCustomGfxAndSlot1|$800000
+  elseif defined("NMI_ARBITER_DEFINED")
     JSL Slot1_InvalidateAll|$800000
   endif
   PLP

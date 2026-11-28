@@ -272,7 +272,7 @@ pullpc
     !ABYSS_GBC_ITEMS_FX_NMI_UPLOAD = 1
   endif
   !ABYSS_MINIBOSS_NMI_UPLOAD = 1
-  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD")
+  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD")
     pushpc
     org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
       assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -319,6 +319,12 @@ pullpc
       if defined("RUNNING_MAN_NMI_UPLOAD")
         LDA.l RunningMan_VramState : BMI .check_module
       endif
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KingDodongo_VramState : BMI .check_module
+      endif
+      if defined("KYDROG_NMI_UPLOAD")
+        LDA.l Kydrog4bpp_VramState : BMI .check_module
+      endif
     .vanilla_continue
       LDA.w $0AF4 : BNE .bird
         JML $008B50
@@ -334,19 +340,19 @@ pullpc
       if defined("GOLDSTAR_NMI_UPLOAD")
         LDA.l Goldstar_NmiPending : BEQ .try_wolfos
           JSR Goldstar_NmiUpload
-          BRA .done_custom_dma
+          BRL .done_custom_dma
       endif
     .try_wolfos
       if defined("WOLFOS_NMI_UPLOAD")
         LDA.l Wolfos_VramState : BPL .try_d8boss
           JSR Wolfos_NmiUpload
-          BCS .done_custom_dma
+          BCC + : BRL .done_custom_dma : +
       endif
     .try_d8boss
       if defined("D8BOSS_NMI_UPLOAD")
         LDA.l D8Boss_NmiState : BPL .try_slingshot
           JSR D8Boss_NmiUpload
-          BCS .done_custom_dma
+          BCC + : BRL .done_custom_dma : +
       endif
     .try_slingshot
       if defined("SLINGSHOT_NMI_UPLOAD")
@@ -391,6 +397,20 @@ pullpc
       if defined("RUNNING_MAN_NMI_UPLOAD")
         LDA.l RunningMan_VramState : BPL +
           JSL RunningMan_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_king_dodongo
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KingDodongo_VramState : BPL +
+          JSL KingDodongo_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_kydrog
+      if defined("KYDROG_NMI_UPLOAD")
+        LDA.l Kydrog4bpp_VramState : BPL +
+          JSL Kydrog4bpp_NmiUpload|$800000
           BCS .done_custom_dma
         +
       endif

@@ -514,6 +514,20 @@ endif
 if defined("RUNNING_MAN_WRAM_DEFINED")
   LDA.b #$00 : STA.l RunningMan_VramState
 endif
+if defined("KING_DODONGO_WRAM_DEFINED")
+  LDA.l KingDodongo_PalApplied : BEQ +
+    JSL KingDodongo_RestorePalette|$800000
+  +
+  LDA.b #$00 : STA.l KingDodongo_VramState
+endif
+if defined("KYDROG_4BPP_WRAM_DEFINED")
+  LDA.l Kydrog4bpp_PalApplied : BEQ +
+    JSL Kydrog4bpp_RestorePalette|$800000
+  +
+  LDA.b #$00
+  STA.l Kydrog4bpp_VramState
+  STA.l Kydrog4bpp_Mode
+endif
   LDA.b $A0
   CMP.b #$27 : BEQ .do_watergate
   CMP.b #$25 : BNE .skip_watergate

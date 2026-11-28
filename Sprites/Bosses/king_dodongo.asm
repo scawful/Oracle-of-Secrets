@@ -7,6 +7,7 @@
 KingDodongo_NewHealthSystem:
 {
   PHB : PHK : PLB
+  JSL KingDodongo_EnsureLoaded|$800000
   LDA.w SprHealth,X
   LSR A
   LSR A
