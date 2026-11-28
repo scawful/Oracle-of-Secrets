@@ -90,6 +90,8 @@ Sprite_BounceFromTileCollision = $32F00C
 Sprite_CheckIfRecoiling = $32F010
 Sprite_MoveAltitude = $32F014
 BigChuchu_CheckGustInhale_Long = $32F018
+ApplyGiantChuchuGraphics = $32F01C
+ApplyManhandlaPalette = $32F020
 NewMainSprFunction = $06FFF8
 NewSprPrepFunction = $068EB9
 org $308000
@@ -146,9 +148,13 @@ org $328000
             ("Sound_SetSfx2PanLong", lambda fx: fx.sfx2.append(fx.cpu.a & 0xFF)),
             ("Sound_SetSfx3PanLong", lambda fx: fx.sfx3.append(fx.cpu.a & 0xFF)),
             ("BigChuchu_CheckGustInhale_Long", lambda fx: setattr(fx.cpu, "c", False)),
+            ("ApplyGiantChuchuGraphics", None),
+            ("ApplyManhandlaPalette", None),
         ):
             h.add_stub(h.addr(name), name, fn)
         h.add_stub(0x800000 | h.addr("BigChuchu_CheckGustInhale_Long"), "BigChuchu_CheckGustInhale_Long", lambda fx: setattr(fx.cpu, "c", False))
+        h.add_stub(0x800000 | h.addr("ApplyGiantChuchuGraphics"), "ApplyGiantChuchuGraphics", None)
+        h.add_stub(0x800000 | h.addr("ApplyManhandlaPalette"), "ApplyManhandlaPalette", None)
         return h
 
     def test_regular_helmet_chuchu_gust_jar_pops_helmet(self) -> None:

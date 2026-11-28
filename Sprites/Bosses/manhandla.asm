@@ -76,6 +76,7 @@ Sprite_Manhandla_Prep:
   TXA : STA.w SprMiscA, X
   LDA.b #$80 : STA.w SprHealth, X
   LDA.w SprSubtype, X : STA.w SprAction, X
+  JSL Manhandla_PrepGfxIfRoom5A
   PLB
   RTL
 }
@@ -1425,6 +1426,22 @@ ApplyManhandlaGraphics:
   LDA.b $13 : STA.w $2100                 ; Restore mirrored INIDISP ($13)
   PLX
   PLP
+  RTL
+}
+
+; Called from Sprite_Manhandla_Prep so non-scroll room loads (SUB=$0E spiral
+; stairs, SUB=$07 chute/fall, entrance/reload) load $5000-$5FFF & Room $5A pal.
+Manhandla_PrepGfxIfRoom5A:
+{
+  PHP : SEP #$30 : PHX : PHY
+  LDA.w SprSubtype, X : BNE .done
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .done
+  LDA.b $A1 : BNE .done
+  LDA.b $A0 : CMP.b #$5A : BNE .done
+    JSL ApplyManhandlaGraphics
+    JSL ApplyManhandlaPalette
+  .done
+  PLY : PLX : PLP
   RTL
 }
 

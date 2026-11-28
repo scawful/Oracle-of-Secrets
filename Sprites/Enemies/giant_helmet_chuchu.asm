@@ -163,6 +163,14 @@ Sprite_GiantChuchu_Prep:
     STZ.w SprMiscG, X                   ; Gust inhale tug accumulator
     LDA.b #$38 : STA.w SprTimerD, X
     STZ.w SprFrame, X
+    ; Ensure Slots 2-3 ($5800-$5FFF) & Room $3B palette load even on non-scroll
+    ; entries (staircase SUB=$0E, pit fall SUB=$07, entrance/reload).
+    LDA.l $7EF3CA : CMP.b #$40 : BEQ .skip_lw_gfx
+    LDA.b $A1 : BNE .skip_lw_gfx
+    LDA.b $A0 : CMP.b #$3B : BNE .skip_lw_gfx
+      JSL ApplyGiantChuchuGraphics
+      JSL ApplyManhandlaPalette
+    .skip_lw_gfx
     PLB
     RTL
   .sub_prop
