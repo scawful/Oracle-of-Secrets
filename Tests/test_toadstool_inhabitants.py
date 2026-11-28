@@ -261,8 +261,8 @@ class ToadstoolInhabitantsCompiledTests(unittest.TestCase):
             _run_at(f, self.labels["VillageCat_Prep"], long_return=True, db=0x06, x=0)
             self.assertEqual(f.cpu.y & 0xFF, 0x03, "Expected Cat action Y=$03 for Room $00F2")
 
-            f.put(0x0D80, 0x03)  # SprAction = Cat
-            f.put(0x0DC0, 0x00)  # SprFrame = 0
+            f.put(0x0E80, 0x03)  # Storyteller variant ($0E80,X, set at $06:8CAE / read at $06:AF1A)
+            f.put(0x0DC0, 0x00)  # SprGfx = 0 ($0DC0,X)
             f.put(0x0AA3, 0x45)  # UW ss=5 (loads 0xC0 in slot 1)
             _run_at(f, self.labels["VillageCat_Draw"], long_return=True, db=0x06, x=0)
             self.assertEqual(f.cpu.c, 0, "Expected C=0 native 0xC0 sitting-cat draw for $0AA3=$45")
