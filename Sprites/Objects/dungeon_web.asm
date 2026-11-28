@@ -74,11 +74,7 @@ if !DISABLE_MASKS == 0
   !GoronRubbleEnabled = 1
 endif
 endif
-if defined("GoronRubbleEnabled")
-  %Set_Sprite_Properties(Sprite_DungeonWeb_Prep, Sprite_DungeonBarrier_Long)
-else
-  %Set_Sprite_Properties(Sprite_DungeonWeb_Prep, Sprite_DungeonWeb_Long)
-endif
+%Set_Sprite_Properties(Sprite_DungeonWeb_Prep, MinecartGate_Dispatch)
 
 ; ------------------------------------------------------------------------------
 ; Hooks (vanilla banks $00 and $02)
@@ -181,23 +177,6 @@ endif
   RTL
 }
 
-; Clears all 640 bytes ($0280) of DungeonWeb_BurnedMask ($7ECA00-$7ECC7F).
-; Entry: any M/X/DBR; preserves A, X, Y, DBR, P.
-DungeonWeb_ClearAll:
-{
-  PHP
-  REP #$30
-  PHA : PHX
-  LDA.w #$0000
-  LDX.w #$027E
-.clear_loop
-  STA.l DungeonWeb_BurnedMask, X
-  DEX : DEX : BPL .clear_loop
-  PLX : PLA
-  PLP
-  RTL
-}
-
 ; ==============================================================================
 ; Sprite Prep & Main Dispatch
 ; ==============================================================================
@@ -217,14 +196,8 @@ Sprite_DungeonWeb_Prep:
     PEA $8014
     JML $06899C
 .not_blind_maiden_prep
-  PHB : PHK : PLB
-
-  ; Keep doorway webs alive when >64px off camera in 2x2 rooms (clear bit 6)
-  LDA.w SprDefl, X : AND.b #$BF : STA.w SprDefl, X
-
-  ; Ignore arrows, Hookshot, bombs, boomerang, Ice Rod, Somaria, and Byrna
-  LDA.b #$01 : STA.w SprBulletproof, X
-
+  JML MinecartGate_PrepOrWeb
+.web_prep
   ; Cache subtype (0 = 32x16, 1 = 16x32, 2 = 32x16 sky web) in SprMiscC.
   ; Subtype 3+ collapses to a horizontal doorway so unknown values stay solid.
   LDA.w SprSubtype, X : AND.b #$03

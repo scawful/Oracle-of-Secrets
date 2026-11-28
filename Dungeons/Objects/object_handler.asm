@@ -11,12 +11,10 @@ org $018262 ; Object ID 0x31 ; @hook module=Dungeons
 org $018264 ; Object ID 0x32 ; @hook module=Dungeons
   dw ExpandedObject2
 
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 ; Object 0x6E -> ExpandedObject3 (D3 prison table / Minish wall hole)
 org $0182DC ; Object ID 0x6E ; @hook module=Dungeons name=ExpandedObject3_TableEntry kind=data protected_size=2
   assert read2($0182DC) == $90F8, "Object 0x6E pointer preimage changed"
   dw ExpandedObject3
-endif
 
 org $0182A8 ; Object ID 0x54 ; @hook module=Dungeons
   dw SpriteBodyObjects
@@ -65,7 +63,6 @@ org $01B53C ; @hook module=Dungeons
 
 assert pc() <= $01B558
 
-if !ENABLE_D3_PRISON_SEQUENCE == 1
   ; Orphaned 5B RoomDraw_WeirdUglyPot slot (replaced at $018650 by HeavyPot).
   assert read4($01B30B) == $801212A9 && read1($01B30F) == $2A, "RoomDraw_WeirdUglyPot preimage changed"
   org $01B30B ; @hook module=Dungeons name=ExpandedObject3 kind=rtl target=CustomObjectHandler3
@@ -73,7 +70,6 @@ if !ENABLE_D3_PRISON_SEQUENCE == 1
     JSL CustomObjectHandler3
     RTS
   assert pc() == $01B310
-endif
 
 ; The removed InitHeavyPot occupied $2C8000-$2C8016. Keep all following
 ; custom object routines/data at their existing addresses.

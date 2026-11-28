@@ -9,10 +9,10 @@
 | Metric | Count |
 |---|---:|
 | Tracked Custom / Hooked Sprite IDs | 71 |
-| Total Tracked Sprite + Subtype / World Entries | 215 |
+| Total Tracked Sprite + Subtype / World Entries | 217 |
 | Multi-Variant / Multi-World / Parameterized IDs | 45 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 165 |
+| Named ASM Subtype Constants (`!Sub_*`) | 167 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -45,7 +45,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$86` (134) | Deku Baba (Kalyxo Bush) / Deku Stick Drop | `subtype` | `$00` Deku Baba (Kalyxo Bush) (`!Sub_DekuBaba_Enemy`)<br>`$01` Deku Stick Drop (`!Sub_DekuBaba_StickDrop`) |
 | `$9C` (156) | Pig Moblin (Green Fortress Guard / Blue Elite Captain) | `subtype` | `$00` Pig Moblin (Green Fortress Guard) (`!Sub_PigMoblin_Green`)<br>`$01` Pig Moblin (Blue Elite Captain) (`!Sub_PigMoblin_Blue`) |
 | `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`)<br>`$04` Deku Butler (Village) (`!Sub_DekuScrub_VillageButler`)<br>`$05` Deku Princess (Village) (`!Sub_DekuScrub_VillagePrincess`)<br>`$06` Deku Citizen (Village) (`!Sub_DekuScrub_Citizen`)<br>`$07` Deku Merchant (Village) (`!Sub_DekuScrub_Merchant`)<br>`$08` Deku Scout (Village) (`!Sub_DekuScrub_Scout`) |
-| `$A3` (163) | Minecart (Route Index) | `subtype_parameter` | `*` Minecart (Route Index) [UW] |
+| `$A3` (163) | Minecart / Ore Wagon (Track 19) | `subtype_parameter` | `*` Minecart / Ore Wagon (Track 19) [UW] |
 | `$A9` (169) | Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more) | `subtype` | `$00` Wolfos (Auto-Detect) (`!Sub_Wolfos_Auto`)<br>`$01` Wolfos (Ice Roving) (`!Sub_Wolfos_IceRoving`)<br>`$02` Wolfos (Alpha Ice Mini-Boss) (`!Sub_Wolfos_IceAlpha`)<br>`$03` Wolfos (Standard Blue) (`!Sub_Wolfos_StdBlue`)<br>`$04` Wolfos (Quest Grey) (`!Sub_Wolfos_QuestGrey`)<br>`$80` Wolfos Frost Shard (Projectile) (`!Sub_Wolfos_IceShard`) |
 | `$AB` (171) | Cheep-Cheep (Lyra Sea) / Blooper (Lyra Sea) | `subtype`, `room_or_area` | `$00` Cheep-Cheep (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_CheepCheep`)<br>`$01` Blooper (Lyra Sea) [Lyra Sea / D4 Water] (`!Sub_LyraSea_Blooper`) |
 | `$AE` (174) | Sea Urchin (Kalyxo / Eon Abyss) | `world` | `$00` Sea Urchin (Kalyxo) [LW]<br>`$00` Sea Urchin (Eon Abyss) [Eon] |
@@ -53,7 +53,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$B0` (176) | Switch Track (Channel Index) | `subtype_parameter` | `*` Switch Track (Channel Index) [UW] |
 | `$B1` (177) | Puffstool / Puffstool Spore (Projectile) | `subtype` | `$00` Puffstool (`!Sub_Puffstool_Default`)<br>`$01` Puffstool Spore (Projectile) (`!Sub_Puffstool_Spore`) |
 | `$B4` (180) | Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more) | `subtype`, `world` | `$00` Night Poe (Nighttime OW) (`!Sub_NightPoe_NightOW`)<br>`$01` Night Poe (Always Active) (`!Sub_NightPoe_Always`)<br>`$02` Sharp (Abyss Poe Composer) [Eon] (`!Sub_NightPoe_Sharp`)<br>`$03` Flat (Abyss Poe Composer) [Eon] (`!Sub_NightPoe_Flat`)<br>`$04` Poe Blue Flame Orb [Eon] (`!Sub_NightPoe_BlueOrb`)<br>`$05` Poe Crimson Flame Orb [Eon] (`!Sub_NightPoe_CrimsonOrb`)<br>`$06` Poe Emerald Flame Orb [Eon] (`!Sub_NightPoe_EmeraldOrb`) |
-| `$B7` (183) | Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+2 more) | `subtype`, `world`, `room_or_area` | `$00` Dungeon Web (Horizontal 32x16) [UW] (`!Sub_DungeonWeb_Horiz`)<br>`$01` Dungeon Web (Vertical 16x32) [UW] (`!Sub_DungeonWeb_Vert`)<br>`$02` Dungeon Web (Sky 32x16) (`!Sub_DungeonWeb_Sky`)<br>`$03` Punchable Rubble [UW] (`!Sub_GoronRubble`)<br>`$04` Ore Wagon Rubble [UW / Room $099] (`!Sub_OreWagonRubble`) |
+| `$B7` (183) | Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+4 more) | `subtype`, `world`, `room_or_area` | `$00` Dungeon Web (Horizontal 32x16) [UW] (`!Sub_DungeonWeb_Horiz`)<br>`$01` Dungeon Web (Vertical 16x32) [UW] (`!Sub_DungeonWeb_Vert`)<br>`$02` Dungeon Web (Sky 32x16) (`!Sub_DungeonWeb_Sky`)<br>`$03` Loose Rubble (Legacy Sprite) [UW] (`!Sub_GoronRubble`)<br>`$04` Ore Wagon Wedge [UW / Room $099] (`!Sub_OreWagonRubble`)<br>`$05` Minecart Gate (East-West Rail) [UW] (`!Sub_MinecartGateEW`)<br>`$06` Minecart Gate (North-South Rail) [UW] (`!Sub_MinecartGateNS`) |
 | `$B8` (184) | Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Zora Princess (Legacy Room $0105) [LW / Room $0105]<br>`$00` Sea Zora (Kalyxo / Lyra) [LW] (`!Sub_Zora_Sea`)<br>`$00` Eon Zora (Abyss) [Eon] (`!Sub_Zora_Sea`)<br>`$01` Eon Zora Elder [LW] (`!Sub_Zora_EonElder`)<br>`$02` D4 Zora Protector (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4Protector`)<br>`$03` D4 Living Zora Princess (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4LivingPrincess`)<br>`$04` D4 Refuge River Witness [UW / Room $0105] (`!Sub_Zora_RefugeRiverWitness`)<br>`$05` D4 Refuge Sea Caretaker [UW / Room $0105] (`!Sub_Zora_RefugeCaretaker`)<br>`$06` D4 Refuge Sea Water Keeper [UW / Room $0105] (`!Sub_Zora_RefugeWaterKeeper`) |
 | `$BE` (190) | Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss) | `subtype`, `room_or_area` | `$00` Big Tektite (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_BigTektite`)<br>`$01` GBC Dodongo (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_GbcDodongo`)<br>`$02` GBC Kholdstare (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_GbcKholdstare`)<br>`$03` GBC Gleeok (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_Gleeok`) |
 | `$C1` (193) | Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase) | `subtype` | `$00` Dark Link (Boss) [UW] (`!Sub_DarkLink_Boss`)<br>`$01` Dark Link (Sword Hitbox Child) [UW] (`!Sub_DarkLink_SwordChild`)<br>`$05` Dark Link (Ganon Shadow Phase) [UW] (`!Sub_DarkLink_GanonShadow`) |
@@ -185,7 +185,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$07` | `!Sub_DekuScrub_Merchant` | `Any` | Any | Deku Merchant (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-1; golden-bloom vendor granting Deku-kin supply gift ($7EF456 bit 4) |
 | `$A0` | 160 | `Sprite_DekuScrubNPCs` | `$08` | `!Sub_DekuScrub_Scout` | `Any` | Any | Deku Scout (Village) | Slot 2 Sheet $B8 ($84-$BF) Universal SP-3; crimson-blossom scout; Canopy Perch (tx>=36 & ty<=11) latches TrialWon ($7EF456 bit 2) |
 | `$A2` | 162 | `Sprite_Octoboss` | `$00` | — | `Any` | Any | Octoboss | Overrides vanilla $A2; drops Quake Medallion if defeated without $7EF349 |
-| `$A3` | 163 | `Sprite_Minecart` | `*` | — | `UW` | Any | Minecart (Route Index) | Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache |
+| `$A3` | 163 | `Sprite_Minecart` | `*` | — | `UW` | Any | Minecart / Ore Wagon (Track 19) | Room $099 track 19 is the loaded ore wagon. Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache |
 | `$A4` | 164 | `Sprite_PolsVoice` | `$00` | — | `UW` | Any | Pols Voice | Relocated to Bank $35 tail |
 | `$A8` | 168 | `Sprite_AntiKirby` | `$00` | — | `Eon` | Any | Anti Kirby | Sucks Link in and steals shield level in SprSubtype at runtime |
 | `$A9` | 169 | `Sprite_Wolfos` | `$00` | `!Sub_Wolfos_Auto` | `Any` | Any | Wolfos (Auto-Detect) | OW $03-$07=Ice; OW $0B/$1A-$1C=Quest Grey; Room $0120=Alpha Ice; else Standard Blue |
@@ -215,8 +215,10 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$00` | `!Sub_DungeonWeb_Horiz` | `UW` | Any | Dungeon Web (Horizontal 32x16) | Burnable (Lit Stick/Fire Rod/Lamp) and Gust Jar shreddable; OBJ Pal 1; persists in $7ECA00 |
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$01` | `!Sub_DungeonWeb_Vert` | `UW` | Any | Dungeon Web (Vertical 16x32) | Two stacked 16x16 solid cells; burnable and Gust Jar shreddable |
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$02` | `!Sub_DungeonWeb_Sky` | `Any` | Any | Dungeon Web (Sky 32x16) | Overworld persistence indexed by area $8A; burnable and Gust Jar shreddable |
-| `$B7` | 183 | `Sprite_DungeonWeb` | `$03` | `!Sub_GoronRubble` | `UW` | Any | Punchable Rubble | One solid cell; Goron punch scatters stone fragments; cleared for the dungeon visit |
-| `$B7` | 183 | `Sprite_DungeonWeb` | `$04` | `!Sub_OreWagonRubble` | `UW` | Room $099 | Ore Wagon Rubble | Punch to release the track 19 wagon; permanently clear after riding |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$03` | `!Sub_GoronRubble` | `UW` | Any | Loose Rubble (Legacy Sprite) | Use dungeon object $6E size 2 for new loose piles; retained for earlier rooms |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$04` | `!Sub_OreWagonRubble` | `UW` | Room $099 | Ore Wagon Wedge | Punch to release the track 19 wagon; permanently clear after riding |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$05` | `!Sub_MinecartGateEW` | `UW` | Any | Minecart Gate (East-West Rail) | Place centered on a straight track in a narrow opening; requires Spr $0F in dynamic slot 1 |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$06` | `!Sub_MinecartGateNS` | `UW` | Any | Minecart Gate (North-South Rail) | Place centered on a straight track in a narrow opening; requires Spr $0F in dynamic slot 1 |
 | `$B8` | 184 | `Sprite_ZoraPrincess` | `$00` | — | `LW` | Room $0105 | Zora Princess (Legacy Room $0105) | Room $0105 only; Slot 3 $C9/$E7; hidden when !ENABLE_D4_ZORA_REDESIGN=1 |
 | `$B8` | 184 | `Sprite_SeaZora` | `$00` | `!Sub_Zora_Sea` | `LW` | Default | Sea Zora (Kalyxo / Lyra) | Slot 3 $C9/$E7; OW $90 uses LyraTempleZora ($E7); Room $009A keeper gifts Flippers |
 | `$B8` | 184 | `Sprite_SeaZora` | `$00` | `!Sub_Zora_Sea` | `Eon` | Default | Eon Zora (Abyss) | Auto-selected when WORLDFLAG != 0 (except Room $009A); requires Slot 1 sheet $CA |
@@ -400,8 +402,10 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_DungeonWeb_Horiz` | `$00` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Horizontal 32x16) | UW |
 | `!Sub_DungeonWeb_Vert` | `$01` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Vertical 16x32) | UW |
 | `!Sub_DungeonWeb_Sky` | `$02` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Sky 32x16) | Any |
-| `!Sub_GoronRubble` | `$03` | `$B7` (`Sprite_DungeonWeb`) | Punchable Rubble | UW |
-| `!Sub_OreWagonRubble` | `$04` | `$B7` (`Sprite_DungeonWeb`) | Ore Wagon Rubble | UW / Room $099 |
+| `!Sub_GoronRubble` | `$03` | `$B7` (`Sprite_DungeonWeb`) | Loose Rubble (Legacy Sprite) | UW |
+| `!Sub_OreWagonRubble` | `$04` | `$B7` (`Sprite_DungeonWeb`) | Ore Wagon Wedge | UW / Room $099 |
+| `!Sub_MinecartGateEW` | `$05` | `$B7` (`Sprite_DungeonWeb`) | Minecart Gate (East-West Rail) | UW |
+| `!Sub_MinecartGateNS` | `$06` | `$B7` (`Sprite_DungeonWeb`) | Minecart Gate (North-South Rail) | UW |
 | `!Sub_Zora_Sea` | `$00` | `$B8` (`Sprite_SeaZora`) | Sea Zora (Kalyxo / Lyra) | LW |
 | `!Sub_Zora_EonElder` | `$01` | `$B8` (`Sprite_SeaZora`) | Eon Zora Elder | LW |
 | `!Sub_Zora_D4Protector` | `$02` | `$B8` (`Sprite_SeaZora`) | D4 Zora Protector (Room $0046) | UW / Room $0046 |

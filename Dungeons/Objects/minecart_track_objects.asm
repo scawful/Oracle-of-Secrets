@@ -133,6 +133,7 @@ MinecartTrack_LoopTail:
   JML $01B8FA
 .loop_done:
   LDA.b $B4 : CMP.w #$2000 : BNE .done
+  JSL LooseRubble_PrimeCollision
   LDA.l MinecartTrack_Magic : CMP.w #$5452 : BNE .done
   LDA.b $A0 : CMP.l MinecartTrack_RoomTag : BNE .disarm
   JSL MinecartTrack_ApplyCollision

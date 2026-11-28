@@ -413,6 +413,13 @@ Sprite_Minecart_Main:
       JSR Minecart_SetFacingFromMiscB
   .startKnown
 
+  JSL LooseRubble_CartAhead : BCC .dispatch
+  ; Park on this side of the rock. The ordinary release clears riding,
+  ; resets the camera drag and returns the cart to its facing wait state.
+  LDA.b #$0A : STA.w $012E
+  STZ.w SprTimerD,X
+  JMP Minecart_Release
+.dispatch
   LDA.w SprAction, X
   JSL UseImplicitRegIndexedLocalJumpTable
 
@@ -525,7 +532,7 @@ Sprite_Minecart_Main:
     JSL Minecart_TryMidRideFeatherJump : BCS Minecart_MoveNorth_Coast
 
     JSR InitMovement
-    JSR D6Cart_ApproachSpeed
+    JSL D6Cart_ApproachSpeed
 
     JSL Sprite_MoveVert
 
@@ -545,7 +552,7 @@ Sprite_Minecart_Main:
     RTS
 
     Minecart_MoveNorth_Coast:
-    JSR D6Cart_ApproachSpeed
+    JSL D6Cart_ApproachSpeed
     JSL Sprite_MoveVert
     JSR HandleTileDirections
     RTS
@@ -561,7 +568,7 @@ Sprite_Minecart_Main:
     JSL Minecart_TryMidRideFeatherJump : BCS .coast
 
     JSR InitMovement
-    JSR D6Cart_HaulSpeed
+    JSL D6Cart_HaulSpeed
 
     JSL Sprite_MoveHoriz
 
@@ -575,7 +582,7 @@ Sprite_Minecart_Main:
     RTS
 
     .coast
-    JSR D6Cart_HaulSpeed
+    JSL D6Cart_HaulSpeed
     JSL Sprite_MoveHoriz
     JSR HandleTileDirections
     RTS
@@ -625,7 +632,7 @@ Sprite_Minecart_Main:
     JSL Minecart_TryMidRideFeatherJump : BCS .coast
 
     JSR InitMovement
-    JSR D6Cart_HaulSpeed
+    JSL D6Cart_HaulSpeed
 
     JSL Sprite_MoveHoriz
 
@@ -639,7 +646,7 @@ Sprite_Minecart_Main:
     RTS
 
     .coast
-    JSR D6Cart_HaulSpeed
+    JSL D6Cart_HaulSpeed
     JSL Sprite_MoveHoriz
     JSR HandleTileDirections
     RTS
@@ -669,57 +676,6 @@ Sprite_Minecart_Main:
 }
 
 ; =========================================================
-
-; Pilot lane speeds in signed 4.4 px/frame. Outside the marked straight or
-; approach the calling movement action has already loaded the ordinary speed.
-!D6CartHaulSpeed = 56            ; 3.5 px/frame
-!D6CartApproachSpeed = 48        ; 3 px/frame
-
-; Horizontal rail in $87, row 26, columns 20 through 37. Either direction
-; gets an uninterrupted straight. The station and the junction have 6
-; ordinary-speed tiles at their ends. Coordinates are world pixels.
-D6Cart_HaulSpeed:
-{
-  LDA.b $1B : BEQ .done
-  REP #$20
-  LDA.b $A0 : CMP.w #$0087 : BNE .restore
-  LDA.w SprCachedY : AND.w #$FFF8 : CMP.w #$10D0 : BNE .restore
-  LDA.w SprCachedX : CMP.w #$0EA0 : BCC .restore
-  CMP.w #$0F30 : BCS .restore
-  SEP #$20
-  LDA.w SprXSpeed, X : BMI .west
-  LDA.b #!D6CartHaulSpeed : BRA .set
-  .west
-  LDA.b #-!D6CartHaulSpeed
-  .set
-  STA.w SprXSpeed, X
-  RTS
-
-  .restore
-  SEP #$20
-  .done
-  RTS
-}
-
-; Northbound approach in $77, column 44, rows 38 through 48. The slow
-; approach includes the whole decision cell. The exit arm returns to 4.
-D6Cart_ApproachSpeed:
-{
-  LDA.b $1B : BEQ .done
-  REP #$20
-  LDA.b $A0 : CMP.w #$0077 : BNE .restore
-  LDA.w SprCachedX : AND.w #$FFF8 : CMP.w #$0F60 : BNE .restore
-  LDA.w SprCachedY : CMP.w #$0F30 : BCC .restore
-  CMP.w #$0F88 : BCS .restore
-  SEP #$20
-  LDA.b #-!D6CartApproachSpeed : STA.w SprYSpeed, X
-  RTS
-
-  .restore
-  SEP #$20
-  .done
-  RTS
-}
 
 HandlePlayerCameraAndMoveCart:
 {
@@ -2520,6 +2476,58 @@ Minecart_OnPlayerFeatherJump:
 
   .done
   PLY : PLX : PLB
+  RTL
+}
+
+incsrc "Sprites/Objects/minecart_gate.asm"
+; Pilot lane speeds in signed 4.4 px/frame. Outside the marked straight or
+; approach the calling movement action has already loaded the ordinary speed.
+!D6CartHaulSpeed = 56            ; 3.5 px/frame
+!D6CartApproachSpeed = 48        ; 3 px/frame
+
+; Horizontal rail in $87, row 26, columns 20 through 37. Either direction
+; gets an uninterrupted straight. The station and the junction have 6
+; ordinary-speed tiles at their ends. Coordinates are world pixels.
+D6Cart_HaulSpeed:
+{
+  LDA.b $1B : BEQ .done
+  REP #$20
+  LDA.b $A0 : CMP.w #$0087 : BNE .restore
+  LDA.w SprCachedY : AND.w #$FFF8 : CMP.w #$10D0 : BNE .restore
+  LDA.w SprCachedX : CMP.w #$0EA0 : BCC .restore
+  CMP.w #$0F30 : BCS .restore
+  SEP #$20
+  LDA.w SprXSpeed, X : BMI .west
+  LDA.b #!D6CartHaulSpeed : BRA .set
+  .west
+  LDA.b #-!D6CartHaulSpeed
+  .set
+  STA.w SprXSpeed, X
+  RTL
+
+  .restore
+  SEP #$20
+  .done
+  RTL
+}
+
+; Northbound approach in $77, column 44, rows 38 through 48. The slow
+; approach includes the whole decision cell. The exit arm returns to 4.
+D6Cart_ApproachSpeed:
+{
+  LDA.b $1B : BEQ .done
+  REP #$20
+  LDA.b $A0 : CMP.w #$0077 : BNE .restore
+  LDA.w SprCachedX : AND.w #$FFF8 : CMP.w #$0F60 : BNE .restore
+  LDA.w SprCachedY : CMP.w #$0F30 : BCC .restore
+  CMP.w #$0F88 : BCS .restore
+  SEP #$20
+  LDA.b #-!D6CartApproachSpeed : STA.w SprYSpeed, X
+  RTL
+
+  .restore
+  SEP #$20
+  .done
   RTL
 }
 

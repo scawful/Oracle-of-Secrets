@@ -538,6 +538,15 @@ MinishReturn_OwMainGfx      = $7ED230 ; 4B: saved $0AA0..$0AA3 -> $7EC164..$7EC1
 MinishReturn_ExitHold       = $7ED234 ; 1B: $01 suppresses immediate re-trigger until leaving bbox
 MinishReturn_PendingFacing  = $7ED235 ; 1B: $FF = none; $00/$02/$04/$06 restored on first OW $09 frame
 MinishReturn_WramEnd        = $7ED236
+
+; One bit per native interactive slot in each of 512 dungeon rooms, per visit.
+; Both a cracked face and a cleared space survive an interior room transition.
+LooseRubble_VisitMask       = $7ED300
+LooseRubble_VisitBytes      = $0400
+assert LooseRubble_VisitMask >= MinishReturn_WramEnd
+LooseRubble_CrackedMask     = LooseRubble_VisitMask+LooseRubble_VisitBytes
+LooseRubble_RoomAttrs       = LooseRubble_CrackedMask+LooseRubble_VisitBytes ; 16 slots x 4 cells
+assert LooseRubble_RoomAttrs+$40 <= $7EE000
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.

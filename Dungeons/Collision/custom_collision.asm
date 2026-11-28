@@ -119,6 +119,9 @@ if !DISABLE_MASKS == 0
 endif
 
   .plp_rtl
+  LDA.b $B4 : CMP.w #$2000 : BNE +
+    JSL LooseRubble_CaptureAttrs
+  +
   PLD
   PLP
   RTL

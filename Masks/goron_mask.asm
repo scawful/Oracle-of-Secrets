@@ -693,6 +693,7 @@ Goron_FrameTick:
     CMP.b #$08 : BCS .select_frame
       ; Active strike frames 7..4 (hit damage scales up on right-hand combo follow-up!)
       LDA.l Goron_PunchDir : JSR Goron_ProjectAhead_Near
+      JSL LooseRubble_Punch
       LDA.l Goron_PunchHand : AND.b #$01 : BEQ .dmg_first
         LDA.b #$06 : BRA .apply_punch_hit
 .dmg_first

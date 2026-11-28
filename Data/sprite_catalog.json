@@ -4,10 +4,10 @@
   "generated_from": "Sprites/registry.csv",
   "summary": {
     "base_sprite_ids": 71,
-    "total_entries": 215,
+    "total_entries": 217,
     "multi_variant_ids": 45,
     "parameterized_ids": 3,
-    "subtype_constants": 165
+    "subtype_constants": 167
   },
   "sprites": {
     "$03": {
@@ -2007,7 +2007,7 @@
       "asm_names": [
         "Sprite_Minecart"
       ],
-      "yaze_label": "Minecart (Route Index)",
+      "yaze_label": "Minecart / Ore Wagon (Track 19)",
       "group": "minecart",
       "paths": [
         "Sprites/Objects/minecart.asm"
@@ -2023,10 +2023,10 @@
           "subtype_hex": "*",
           "world_scope": "UW",
           "room_scope": "Any",
-          "display_label": "Minecart (Route Index)",
+          "display_label": "Minecart / Ore Wagon (Track 19)",
           "subtype_const": "",
           "notes": "D6 rideable minecart (subtype = route/track index 0..N)",
-          "placement_notes": "Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache"
+          "placement_notes": "Room $099 track 19 is the loaded ore wagon. Parameterized subtype = MinecartTrackData route index (NOT character subtype); persists via !MinecartTrackCache"
         }
       ]
     },
@@ -2545,11 +2545,12 @@
       "asm_names": [
         "Sprite_DungeonWeb"
       ],
-      "yaze_label": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+2 more)",
+      "yaze_label": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+4 more)",
       "group": "dungeon_web",
       "paths": [
         "Sprites/Objects/dungeon_web.asm",
-        "Sprites/Objects/goron_rubble.asm"
+        "Sprites/Objects/goron_rubble.asm",
+        "Sprites/Objects/minecart_gate.asm"
       ],
       "parameterized": false,
       "dispatch_axes": [
@@ -2597,10 +2598,10 @@
           "subtype_hex": "$03",
           "world_scope": "UW",
           "room_scope": "Any",
-          "display_label": "Punchable Rubble",
+          "display_label": "Loose Rubble (Legacy Sprite)",
           "subtype_const": "!Sub_GoronRubble",
           "notes": "Goron punch rubble",
-          "placement_notes": "One solid cell; Goron punch scatters stone fragments; cleared for the dungeon visit"
+          "placement_notes": "Use dungeon object $6E size 2 for new loose piles; retained for earlier rooms"
         },
         {
           "name": "Sprite_DungeonWeb",
@@ -2608,10 +2609,32 @@
           "subtype_hex": "$04",
           "world_scope": "UW",
           "room_scope": "Room $099",
-          "display_label": "Ore Wagon Rubble",
+          "display_label": "Ore Wagon Wedge",
           "subtype_const": "!Sub_OreWagonRubble",
           "notes": "Ore wagon rubble",
           "placement_notes": "Punch to release the track 19 wagon; permanently clear after riding"
+        },
+        {
+          "name": "Sprite_DungeonWeb",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Minecart Gate (East-West Rail)",
+          "subtype_const": "!Sub_MinecartGateEW",
+          "notes": "Opens for an occupied cart on a East-West straight",
+          "placement_notes": "Place centered on a straight track in a narrow opening; requires Spr $0F in dynamic slot 1"
+        },
+        {
+          "name": "Sprite_DungeonWeb",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Minecart Gate (North-South Rail)",
+          "subtype_const": "!Sub_MinecartGateNS",
+          "notes": "Opens for an occupied cart on a North-South straight",
+          "placement_notes": "Place centered on a straight track in a narrow opening; requires Spr $0F in dynamic slot 1"
         }
       ]
     },
@@ -4833,7 +4856,7 @@
       "sprite_id": "$B7",
       "sprite_id_dec": 183,
       "sprite_name": "Sprite_DungeonWeb",
-      "display_label": "Punchable Rubble",
+      "display_label": "Loose Rubble (Legacy Sprite)",
       "world_scope": "UW",
       "room_scope": "Any"
     },
@@ -4843,9 +4866,29 @@
       "sprite_id": "$B7",
       "sprite_id_dec": 183,
       "sprite_name": "Sprite_DungeonWeb",
-      "display_label": "Ore Wagon Rubble",
+      "display_label": "Ore Wagon Wedge",
       "world_scope": "UW",
       "room_scope": "Room $099"
+    },
+    "!Sub_MinecartGateEW": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$B7",
+      "sprite_id_dec": 183,
+      "sprite_name": "Sprite_DungeonWeb",
+      "display_label": "Minecart Gate (East-West Rail)",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_MinecartGateNS": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$B7",
+      "sprite_id_dec": 183,
+      "sprite_name": "Sprite_DungeonWeb",
+      "display_label": "Minecart Gate (North-South Rail)",
+      "world_scope": "UW",
+      "room_scope": "Any"
     },
     "!Sub_Zora_Sea": {
       "value_hex": "$00",
@@ -5436,7 +5479,7 @@
     "158": "Maku Tree",
     "160": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more)",
     "162": "Octoboss",
-    "163": "Minecart (Route Index)",
+    "163": "Minecart / Ore Wagon (Track 19)",
     "164": "Pols Voice",
     "168": "Anti Kirby",
     "169": "Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more)",
@@ -5449,7 +5492,7 @@
     "178": "Windmill Guy",
     "179": "Magic Pedestal Plaque",
     "180": "Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more)",
-    "183": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+2 more)",
+    "183": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+4 more)",
     "184": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
     "190": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "193": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
@@ -5509,7 +5552,7 @@
     "0x9E": "Maku Tree",
     "0xA0": "Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more)",
     "0xA2": "Octoboss",
-    "0xA3": "Minecart (Route Index)",
+    "0xA3": "Minecart / Ore Wagon (Track 19)",
     "0xA4": "Pols Voice",
     "0xA8": "Anti Kirby",
     "0xA9": "Wolfos (Auto-Detect) / Wolfos (Ice Roving) / Wolfos (Alpha Ice Mini-Boss) (+3 more)",
@@ -5522,7 +5565,7 @@
     "0xB2": "Windmill Guy",
     "0xB3": "Magic Pedestal Plaque",
     "0xB4": "Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more)",
-    "0xB7": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+2 more)",
+    "0xB7": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+4 more)",
     "0xB8": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
     "0xBE": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "0xC1": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",

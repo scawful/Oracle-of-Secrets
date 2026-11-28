@@ -1124,6 +1124,9 @@ ExpandedObj_IsRailTile:
 
 ExpandedObj_Bank73_End:
 print "ExpandedObjects Bank73 Free Space ($73D000): ", dec($73D000-ExpandedObj_Bank73_End), " bytes"
+incsrc "Dungeons/d3_prison_objects.asm"
+incsrc "Dungeons/Objects/loose_rubble.asm"
+
 assert pc() <= $73D000, "ExpandedObjects exceeded Bank $73 OOSO slice ($739000-$73CFFF)"
 
 pullpc

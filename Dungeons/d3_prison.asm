@@ -13,7 +13,6 @@ org $73E000 ; @manifest-org-bank=$73
   incsrc "Dungeons/d3_prison_boss_gate.asm"
   incsrc "Dungeons/d3_prison_patrol.asm"
   incsrc "Dungeons/d3_prison_thief.asm"
-  incsrc "Dungeons/d3_prison_objects.asm"
 assert pc() <= $740000, "D3 prison exceeded bank $73 tail ($73E000-$73FFFF)"
 pullpc
 endif
