@@ -1475,6 +1475,49 @@ def kit_sheet_ptr(data: bytes, sid: int) -> int:
     return (bank << 16) | (high << 8) | low
 
 
+# Native draw-table users of private D6 rubble chars $142/$143/$152/$153.
+# Verified with z3ed dungeon-object-validate across object sizes and draw
+# states. Other dungeons retain their original slot-5 pixels for these props.
+D6_RUBBLE_PROP_CHARS = {
+    0x03A: (0x142, 0x143, 0x152, 0x153),  # north wall decoration
+    0x03B: (0x142, 0x143, 0x152, 0x153),  # south wall decoration
+    0x050: (0x152,), 0x07C: (0x142,),     # horizontal/vertical Somaria route
+    0x125: (0x153,), 0x13C: (0x142, 0x143, 0x152, 0x153),
+    0xF83: (0x153,), 0xF84: (0x143,),     # Somaria spawn/node
+    0xFF9: (0x142, 0x143,),
+}
+
+
+def verify_d6_rubble_props(data: bytes, rooms: list[int]) -> int:
+    """Check all recorded placements in the two private D6 rock-art kits."""
+    from generate_water_gate_runtime_tables import decode_room_object
+    sys.path.insert(0, str(REPO / 'Scripts/Rooms'))
+    from sky_d8_room_writer import parse_object_stream, PlanError
+
+    table = room_object_table(data, rooms)
+    conflicts = []
+    for room in rooms:
+        entry = snes_pc(table + room * 3)
+        raw = int.from_bytes(data[entry:entry + 3], 'little')
+        if raw & 0xFFFF < 0x8000 or (raw >> 16) & 0x7F >= 0x7E:
+            raise ValueError(f"D6 room ${room:03X} has invalid object pointer ${raw:06X}")
+        start = snes_pc(raw)
+        try:
+            stream = parse_object_stream(data, start, min(len(data), (start | 0x7FFF) + 1))
+        except PlanError as exc:
+            raise ValueError(f"D6 room ${room:03X}: {exc}") from exc
+        for layer, records in enumerate(stream.lists):
+            for record in records:
+                obj = decode_room_object(*record, layer)
+                if obj.obj_id in D6_RUBBLE_PROP_CHARS:
+                    chars = "/".join(f"${v:03X}" for v in D6_RUBBLE_PROP_CHARS[obj.obj_id])
+                    conflicts.append(f"${room:03X} object ${obj.obj_id:03X} at ({obj.x},{obj.y}) "
+                                     f"layer {layer} shares private rubble Tile8 {chars}")
+    if conflicts:
+        raise ValueError("D6 slot 5 graphics conflict: " + "; ".join(conflicts))
+    return len(rooms)
+
+
 def verify_kit_glyph_ownership(data: bytes) -> dict:
     """Preserve native floors/animation and protect doors in the new mask slot."""
     import lz2
@@ -1535,11 +1578,26 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
     return {"kit_sheets_checked": sheets_checked}
 
 
+def verify_lamp_fill(data: bytes) -> dict:
+    # Object $12A and the dark-room flood fill use $1EC on the subscreen.
+    # Its blank pixels are functional even when the visible BG has no reference.
+    from sheet_table import decomp, ptr
+    sheet = decomp(data, ptr(data, 0x0F))[0]
+    if len(sheet) != 0x600 or any(sheet[0x2C * 24:0x2D * 24]):
+        raise ValueError("shared sheet $0F tile $2C (lamp mask $1EC) must be transparent")
+    return {"lamp_fill_char": "0x1EC"}
+
+
 def cmd_verify_rom(a: argparse.Namespace) -> int:
     try:
         data = Path(a.rom).read_bytes()
         facts = verify_palette_ownership(data)
+        facts.update(verify_lamp_fill(data))
         facts.update(verify_kit_glyph_ownership(data))
+        rubble_rooms = [hx(room) for kit in load_kits()
+                        if kit["kit"] in ("d6_goron_timber", "d6_goron_faceted")
+                        for room in kit["rooms"]]
+        facts["d6_rubble_rooms_checked"] = verify_d6_rubble_props(data, rubble_rooms)
     except (OSError, ValueError) as error:
         print(f"Wall-kit palette ownership: {error}", file=sys.stderr)
         return 1

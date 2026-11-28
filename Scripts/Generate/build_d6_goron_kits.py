@@ -16,8 +16,8 @@ Strict hardware & safety guarantees:
     glacia_estate_doors ($45C000+).
   - Slot 6 ($180-$1BF) left 100% vanilla ($0DD tortoise boulders, $0DC Big Key
     chest, Rm $00B9 $13F objects, animated band $1B0-$1BF).
-  - Slot 5 ($140-$17F) modifies ONLY the 8 door surround cells ($140/$150/$160/$170
-    and $141/$151/$161/$171), preserving 100% of 0x31 minecart tracks and props.
+  - Slot 5 keeps the minecart tracks, eight door surround cells and four
+    private rockfall cells. The common lamp graphics remain vanilla.
   - Floor fills ($0C1, $0CA-$0CB, $0DA-$0DB, $0EE-$0EF, $0FE-$0FF) untouched.
   - Lower sunken basin walls ($003/$004/$063/$064/$108-$10B) preserve $28/$2A jumps.
 """
@@ -113,6 +113,34 @@ B_PROTECTED_NONWALL = {
 
 # Slot 5 chars reserved for 0x31 minecart tracks + switch/chest props (never alter!)
 D6_SLOT5_TRACK_RESERVE = set(range(0x142, 0x150)) | set(range(0x152, 0x160)) | set(range(0x162, 0x170)) | set(range(0x172, 0x180))
+
+# Private to the Goron profiles. These wall-decoration / Somaria cells are
+# absent from the mine's rooms and its track objects. Slot 5 uses low colors.
+D6_RUBBLE_CHARS = {
+    "loose_rubble": (0x142, 0x152),
+    "cracked_rubble": (0x143, 0x153),
+}
+
+
+def install_rubble(sheet_tiles: list[list[list[int]]]) -> None:
+    folder = REPO / "Dungeons/Objects/Data"
+    for name, (top, bottom) in D6_RUBBLE_CHARS.items():
+        with Image.open(folder / f"{name}.png") as image:
+            if image.mode != "P" or image.size != (16, 16) or image.getextrema()[1] > 7:
+                raise ValueError(f"{name} requires a 16x16 indexed 3bpp image")
+            for y_origin, char in ((0, top), (8, bottom)):
+                tile = []
+                for y in range(y_origin, y_origin + 8):
+                    row = [image.getpixel((x, y)) for x in range(16)]
+                    if row[:8] != row[8:][::-1]:
+                        raise ValueError(f"{name} must match the object's horizontal flip")
+                    tile.append(row[:8])
+                sheet_tiles[char & 0x3F] = tile
+        # Both stages use BG palette row 7 and the native two-row drawing format.
+        words = (0x8002, 0x1C00 | top, 0x5C00 | top,
+                 0x0002, 0x1C00 | bottom, 0x5C00 | bottom, 0)
+        (folder / f"{name}.bin").write_bytes(struct.pack("<7H", *words))
+
 
 D6_SAND_WORDS = ["$25B0", "$2DF2", "$3634", "$3A77"]
 
@@ -636,6 +664,8 @@ def _build_one_kit(
         slots_3bpp[0][ch] = centered_lock
 
     mck.verify_slot5_no_black_holes(slots_3bpp[5])
+    install_rubble(slots_3bpp[5])
+    rubble_chars = {ch for pair in D6_RUBBLE_CHARS.values() for ch in pair}
     if door_mod & D6_SLOT5_TRACK_RESERVE:
         bad = sorted(door_mod & D6_SLOT5_TRACK_RESERVE)
         raise RuntimeError(f"{kit_name}: door_mod touched Slot-5 tracks {[f'{x:03X}' for x in bad]}")
@@ -859,7 +889,7 @@ def _build_one_kit(
         "private_row": spec["private_row"],
         "sheets": sheets_meta,
         "char_map": {},
-        "in_place": [f"{ch:03X}" for ch in sorted(wall_targets | door_mod | deep_glyphs.keys() | set(cart_stop_chars))],
+        "in_place": [f"{ch:03X}" for ch in sorted(wall_targets | door_mod | deep_glyphs.keys() | set(cart_stop_chars) | rubble_chars)],
         "tile_types": {f"{ch:03X}": f"0x{tt:02X}" for ch, tt in sorted(tile_types.items())},
         "palette": ({
             "id": spec["palette_id"],
@@ -903,7 +933,7 @@ def _build_one_kit(
         {"offset": 6144, "hex": "0x1800", "palette": "primary",
          "label": f"Slot 3 ($09 remap) — {kit_name} Wall/Diag Cells (Preserves Floors & $0C1)"},
         {"offset": 8192, "hex": "0x2000", "palette": "doors",
-         "label": f"Slot 5 ($29 remap) — Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"},
+         "label": f"Slot 5 ($29 remap) — Door Surrounds, Rockfall and Minecart Tracks"},
     ]
     wall_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 53)
     door_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 8)

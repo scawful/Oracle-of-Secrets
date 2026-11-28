@@ -7026,7 +7026,7 @@
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"
+            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds, Rockfall and Minecart Tracks"
           }
         ]
       },
@@ -7156,7 +7156,7 @@
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"
+            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds, Rockfall and Minecart Tracks"
           }
         ]
       },

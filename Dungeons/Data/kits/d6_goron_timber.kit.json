@@ -61,7 +61,7 @@
    "remap_from": "0x29",
    "copy_of": "0x29",
    "source": "d6_goron_timber.slot5.txt",
-   "decoded_sha256": "8ace68e8ced837ac4be272775ece93ac013feee7121305ba02767e8dec2db41f"
+   "decoded_sha256": "c2b76553cda02c6daed54d5a09e479079c9cb6e5856f8436da2d59c8cc65ca29"
   }
  ],
  "char_map": {},
@@ -204,8 +204,12 @@
   "0F5",
   "140",
   "141",
+  "142",
+  "143",
   "150",
   "151",
+  "152",
+  "153",
   "160",
   "161",
   "170",

@@ -62,7 +62,7 @@
    "remap_from": "0x29",
    "copy_of": "0x29",
    "source": "d6_goron_faceted.slot5.txt",
-   "decoded_sha256": "c12ae3fb4bff67da374661e7b343e4da5898711c16d48a0c9046abffdfffa4dd"
+   "decoded_sha256": "6fbd4dd712159c8079ca4fc7c0c4f8417cb5a75e43340503db486b79ad797440"
   }
  ],
  "char_map": {},
@@ -209,8 +209,12 @@
   "0FB",
   "140",
   "141",
+  "142",
+  "143",
   "150",
   "151",
+  "152",
+  "153",
   "160",
   "161",
   "170",
