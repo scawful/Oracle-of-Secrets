@@ -42,8 +42,8 @@
       "offset_x": "0x00",
       "offset_y": "0xFC",
       "overflow_id": "0xFF",
-      "message_id": "0xFFFF",
-      "notes": "Logical item $1D ($7EF3AE, GustJarOwned). Uses GustJarGFX 4BPP held art (SP-1 gold/bronze); message held at $FFFF until Gust Jar receipt text is approved (Switch Hook $021A moved to $50)."
+      "message_id": "0x023F",
+      "notes": "Logical item $1D ($7EF3AE, GustJarOwned). Uses GustJarGFX 4BPP held art (SP-1 gold/bronze); approved Gust Jar receipt text at $023F (2026-11-28)."
     },
     {
       "id": "0x4E",

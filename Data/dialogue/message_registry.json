@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x23C",
-  "next_append_id": "0x23D",
+  "current_expanded_end": "0x247",
+  "next_append_id": "0x248",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -349,6 +349,14 @@
       "expected_content": "authored",
       "owner": "glacia-lw-twinrova-draft",
       "purpose": "Working draft dialogue only for LW Twinrova encounters ($2E, Sprites/NPCs/glacia_lw_witches.asm): 0x23B Courtyard (Draft A), 0x23C Mountain (Draft B). Approved as working draft by scawful 2026-11-23, not canon yet. Font punctuation adapted (: and em-dash -> -)."
+    },
+    {
+      "start": "0x23D",
+      "end": "0x247",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "toadstool-maku-impa",
+      "purpose": "Girl Maku Essence return (0x23D verbatim), Old Maku first briefing (0x23E), Gust Jar $4D receipt (0x23F), and Impa Hall of Secrets progression tiers 0..7 (0x240..0x247); approved by scawful 2026-11-28."
     }
   ]
 }

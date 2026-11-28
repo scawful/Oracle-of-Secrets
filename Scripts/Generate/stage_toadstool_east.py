@@ -131,6 +131,14 @@ LYRA_GFX_FAMILY = 6
 RELOC = {0x10B: 0x101, 0x10D: 0x10A, 0x11D: 0x10F, 0x12C: 0x11F,
          0x12D: 0x12A, 0x13B: 0x13A, 0x13D: 0x13F}
 REPOINT_IDS = (0x6EB, 0x6EC, 0x6F4, 0x6F5, 0x713, 0x715, 0x718, 0x719, 0x71C, 0x71E)
+RED_BRICK_IDS = (
+    0x6EB, 0x6EC, 0x6F1, 0x6F3, 0x6F4, 0x6F5, 0x6F8, 0x6F9, 0x6FA, 0x6FB,
+    0x6FC, 0x6FD, 0x6FE, 0x6FF, 0x700, 0x701, 0x702, 0x704, 0x705, 0x706,
+    0x707, 0x708, 0x709, 0x70A, 0x70B, 0x70C, 0x70D, 0x70E, 0x70F, 0x710,
+    0x711, 0x712, 0x713, 0x714, 0x715, 0x716, 0x717, 0x718, 0x719, 0x71A,
+    0x71C, 0x71E, 0x720, 0x721, 0x722, 0x723, 0x724, 0x725, 0x726, 0x727,
+    0x72A,
+)
 
 
 def smithy_sheet_chars(rom: bytes) -> list[tuple[int, ...]]:
@@ -206,14 +214,21 @@ def slot4_safety(ctx: cos.OverworldContext, rom: bytes, maps) -> list[str]:
 
 
 def smithy_repoints(ctx: cos.OverworldContext) -> list[dict]:
-    defs, ids = [], []
-    for tid in REPOINT_IDS:
+    """Re-point relocated $EC chars AND flip pal 2 -> pal 7 (live Row 7 HI red brick) on the 51 $03-only Smithy Tile16s."""
+    defs = []
+    for tid in RED_BRICK_IDS:
         ws = ctx.tile16_words(SMITHY_MAP, tid)
-        nw = tuple((w & ~0x3FF) | RELOC[w & 0x3FF] if (w & 0x3FF) in RELOC else w for w in ws)
-        if nw == ws:
+        nw = []
+        for w in ws:
+            if tid in REPOINT_IDS and (w & 0x3FF) in RELOC:
+                w = (w & ~0x3FF) | RELOC[w & 0x3FF]
+            if ((w >> 10) & 7) == 2:
+                w = (w & ~(7 << 10)) | (7 << 10)
+            nw.append(w)
+        nw_t = tuple(nw)
+        if tid in REPOINT_IDS and all((a & 0x3FF) == (b & 0x3FF) for a, b in zip(ws, nw_t)):
             sys.exit(f"Tile16 ${tid:03X} reads no relocated char (already re-pointed?)")
-        defs.append({"id": f"0x{tid:03X}", "quads": [f"0x{w:04X}" for w in nw]})
-        ids.append(tid)
+        defs.append({"id": f"0x{tid:03X}", "quads": [f"0x{w:04X}" for w in nw_t]})
     house = {t for _m, _x, _y, _b, t in SMITHY03}
     for tid in sorted(house - set(REPOINT_IDS)):
         if any((w & 0x3FF) in RELOC for w in ctx.tile16_words(SMITHY_MAP, tid)):
@@ -228,7 +243,7 @@ def repoint_users(ctx: cos.OverworldContext) -> dict[int, list[int]]:
             g = ctx.screen_grid(m)
         except Exception:
             continue
-        hit = sorted({t for row in g for t in row} & set(REPOINT_IDS))
+        hit = sorted({t for row in g for t in row} & set(RED_BRICK_IDS))
         if hit:
             users[m] = hit
     return users

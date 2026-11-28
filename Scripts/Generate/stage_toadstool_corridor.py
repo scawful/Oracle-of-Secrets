@@ -115,7 +115,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--sections", default="telegraph2a,ne2a")
+    ap.add_argument("--sections", default="telegraph2a")
     args = ap.parse_args()
     guard(args.out)
     z3ed = find_z3ed()

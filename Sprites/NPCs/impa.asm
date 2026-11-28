@@ -79,17 +79,16 @@ Impa_SelectSanctuaryMessage:
 }
 
 ; Descending crystal-count thresholds (db threshold : dw msg_id).
-; Uses safe existing/placeholder message IDs until scawful approves the exact
-; new Hall of Secrets text drafted in maku_impa_dialogue_drafts.md.
+; Approved 2026-11-28 (maku_impa_dialogue_drafts.md -> expanded bank $0240..$0247).
 ImpaSanctuaryReactionTable:
-  db $07 : dw $0027 ; 7+ essences: Master Sword / Shrine of Courage endgame (draft tier 7)
-  db $06 : dw $0026 ; 6 essences:  post-D6 -> Kydrog's Dragon Ship (draft tier 6)
-  db $05 : dw $0026 ; 5 essences:  post-D5 -> Goron Mines / Desert (draft tier 5)
-  db $04 : dw $0026 ; 4 essences:  post-D4 -> Glacia Estate (draft tier 4)
-  db $03 : dw $0026 ; 3 essences:  post-D3 -> Kalyxo Docks & Sea Zora (draft tier 3)
-  db $02 : dw $0026 ; 2 essences:  post-D2 -> Kalyxo Castle garrison unrest (draft tier 2)
-  db $01 : dw $01CB ; 1 essence:   post-D1 -> Toto Ranch & Magic Powder (draft tier 1)
-  db $00 : dw $001E ; 0 essences:  post-Abyss greeting + Toadstool Woods/Grotto (draft tier 0)
+  db $07 : dw $0247 ; 7+ essences: Master Sword / Shrine of Courage endgame (tier 7)
+  db $06 : dw $0246 ; 6 essences:  post-D6 -> Kydrog's Dragon Ship (tier 6)
+  db $05 : dw $0245 ; 5 essences:  post-D5 -> Goron Mines / Desert (tier 5)
+  db $04 : dw $0244 ; 4 essences:  post-D4 -> Glacia Estate (tier 4)
+  db $03 : dw $0243 ; 3 essences:  post-D3 -> Kalyxo Docks & Sea Zora (tier 3)
+  db $02 : dw $0242 ; 2 essences:  post-D2 -> Kalyxo Castle garrison unrest (tier 2)
+  db $01 : dw $0241 ; 1 essence:   post-D1 -> Toto Ranch & Magic Powder (tier 1)
+  db $00 : dw $0240 ; 0 essences:  post-Abyss greeting + Toadstool Woods/Grotto (tier 0)
 
 ; Record follower join in Part00Flags so dying before the village hole retains Impa.
 ; M = 8, X = 8. Called from Zelda_BecomeFollower ($05ED50).

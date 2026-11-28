@@ -281,7 +281,8 @@ GirlMaku_BlockLink:
 ; locked verbatim Essence line right before warping Link home:
 ;   "The eight Essences keep the Abyss sealed. Their light is fading."
 !GirlMaku_MsgIntro          = $0233
-!GirlMaku_MsgReturnEssences = $0233
+!GirlMaku_MsgReturnEssences = $023D
+!OldMaku_MsgFirstBriefing   = $023E
 
 ; Talk when A is pressed just outside the footprint. The vanilla solicited
 ; check uses the small !Hitbox at her origin, which Link can no longer reach.
@@ -444,13 +445,13 @@ Sprite_MakuTree_Main:
     JSR MakuTree_DistToPlayer : CMP.b #$34 : BCS .not_too_close
       LDA.b $1B : BNE .direct_briefing
       LDA.b $8A : CMP.b #$80 : BNE .direct_briefing
-        LDA.b #$20 : STA.w SprMiscA, X
-        STZ.w SprMiscB, X
-        LDA.b #$01 : STA.w SprMiscD, X ; arm mouth-open overlay after $20 closes
+        LDA.b #(!OldMaku_MsgFirstBriefing&$FF) : STA.w SprMiscA, X
+        LDA.b #(!OldMaku_MsgFirstBriefing>>8) : STA.w SprMiscB, X
+        LDA.b #$01 : STA.w SprMiscD, X ; arm mouth-open overlay after briefing closes
         JSR MakuTree_StartCameraPanUp
         RTS
       .direct_briefing
-      %ShowUnconditionalMessage($20)
+      %ShowUnconditionalMessage(!OldMaku_MsgFirstBriefing)
       LDA.b #$01 : STA.l MakuTreeQuest
       LDA.b #$01 : STA.l MapIcon ; Mushroom Grotto
       LDA.l $7EF3D6 : ORA.b #$02 : STA.l $7EF3D6

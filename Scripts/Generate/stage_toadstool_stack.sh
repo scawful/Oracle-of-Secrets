@@ -19,7 +19,7 @@ out=${2:?out rom}
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-python3 "$here/stage_toadstool_corridor.py" --base "$base" --out "$tmp/s1.sfc" --sections telegraph2a,ne2a
+python3 "$here/stage_toadstool_corridor.py" --base "$base" --out "$tmp/s1.sfc" --sections telegraph2a
 python3 "$here/stage_toadstool_east.py" --base "$tmp/s1.sfc" --out "$tmp/s2.sfc"
 python3 "$here/stage_grotto_mushroom.py" --base "$tmp/s2.sfc" --out "$tmp/s3.sfc"
 python3 "$here/stage_grotto_mushroom_dress.py" --base "$tmp/s3.sfc" --out "$out"

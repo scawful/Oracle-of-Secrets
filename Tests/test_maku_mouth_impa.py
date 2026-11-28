@@ -313,7 +313,7 @@ class MakuMouthImpaTests(unittest.TestCase):
         self.assertEqual(f.get(0x02E4), 0x01)
         self.assertEqual(f.get(0x0FFC), 0x01)
 
-        # 3. Tick camera pan until arrival at $0034, then Maku opens msg $0020
+        # 3. Tick camera pan until arrival at $0034, then Maku opens msg $023E
         for _ in range(45):
             _run_jsl(f, pan_fn, db=0x02)
             _run_jsl(f, maku_long, x=slot, db=0x30)
@@ -321,7 +321,7 @@ class MakuMouthImpaTests(unittest.TestCase):
                 break
         self.assertEqual(self._rd16(f, 0xE8), 0x0034)
         self.assertEqual(f.get(0x0D80 + slot), 5)
-        self.assertEqual(self._rd16(f, 0x1CF0), 0x0020)
+        self.assertEqual(self._rd16(f, 0x1CF0), 0x023E)
 
         # 4. Dialogue closes (back in Module $09) -> MakuTree_AfterDialogue arms $04C6 = 6
         _run_jsl(f, maku_long, x=slot, db=0x30)
@@ -392,14 +392,14 @@ class MakuMouthImpaTests(unittest.TestCase):
     def test_impa_sanctuary_progression_and_spawn_flag(self) -> None:
         call_sanctuary = self.labels["Oracle_Call_Zelda_AtSanctuary_Long"]
         cases = [
-            (0x00, 0x001E),  # 0 essences: Toadstool Woods / Mushroom Grotto
-            (0x02, 0x01CB),  # 1 essence:  post-D1 Ranch & Magic Powder
-            (0x12, 0x0026),  # 2 essences: post-D2 Castle
-            (0x52, 0x0026),  # 3 essences: post-D3 Docks / Zora
-            (0x72, 0x0026),  # 4 essences: post-D4 Glacia
-            (0x76, 0x0026),  # 5 essences: post-D5 Goron Mines
-            (0x77, 0x0026),  # 6 essences: post-D6 Dragon Ship
-            (0x7F, 0x0027),  # 7 essences: endgame Master Sword / Shrines
+            (0x00, 0x0240),  # 0 essences: Toadstool Woods / Mushroom Grotto
+            (0x02, 0x0241),  # 1 essence:  post-D1 Ranch & Magic Powder
+            (0x12, 0x0242),  # 2 essences: post-D2 Castle
+            (0x52, 0x0243),  # 3 essences: post-D3 Docks / Zora
+            (0x72, 0x0244),  # 4 essences: post-D4 Glacia
+            (0x76, 0x0245),  # 5 essences: post-D5 Goron Mines
+            (0x77, 0x0246),  # 6 essences: post-D6 Dragon Ship
+            (0x7F, 0x0247),  # 7 essences: endgame Master Sword / Shrines
         ]
         for crystals, expected_msg in cases:
             with self.subTest(crystals=hex(crystals)):
@@ -442,7 +442,7 @@ class MakuMouthImpaTests(unittest.TestCase):
         self.assertEqual(self._rd16(f, 0x1CF0), 0x0233)
         self.assertEqual(f.get(0x0EB0 + slot), 0x00, "Pre-Sword must not arm return warp")
 
-        # Post-Sword on Abyss $5A: shows !GirlMaku_MsgReturnEssences ($0233) AND arms SprMiscE = 1
+        # Post-Sword on Abyss $5A: shows !GirlMaku_MsgReturnEssences ($023D) AND arms SprMiscE = 1
         f2 = self._fresh()
         f2.put(0x1B, 0x00)
         f2.put(0x8A, 0x5A)
@@ -456,7 +456,7 @@ class MakuMouthImpaTests(unittest.TestCase):
         f2.put(0x20, 0x80); f2.put(0x21, 0x00)
         f2.put(0xF6, 0x80)
         _run_jsl(f2, maku_long, x=slot, db=0x30)
-        self.assertEqual(self._rd16(f2, 0x1CF0), 0x0233)
+        self.assertEqual(self._rd16(f2, 0x1CF0), 0x023D)
         self.assertEqual(f2.get(0x0EB0 + slot), 0x01, "Post-Sword with Abyss lock must arm return warp")
 
     def test_gust_jar_4d_vs_switch_hook_50_oosi_no_collision(self) -> None:
@@ -465,7 +465,7 @@ class MakuMouthImpaTests(unittest.TestCase):
         by_id = {int(r["id"], 16): r for r in reg["receipts"]}
         self.assertEqual(by_id[0x4D]["symbol"], "GustJar")
         self.assertEqual(by_id[0x4D]["sram_symbol"], "GustJarOwned")
-        self.assertEqual(int(by_id[0x4D]["message_id"], 16), 0xFFFF)
+        self.assertEqual(int(by_id[0x4D]["message_id"], 16), 0x023F)
         self.assertEqual(by_id[0x4D]["prop"], 2)
         self.assertEqual(by_id[0x4D]["gfx_output"], "Data/graphics/item_receipts/gust_jar.4bpp")
         self.assertEqual(by_id[0x50]["symbol"], "SwitchHookCol21")

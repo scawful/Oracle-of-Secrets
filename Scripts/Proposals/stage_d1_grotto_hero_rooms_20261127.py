@@ -45,22 +45,11 @@ LIVE_PROJECT_ROM = Path(
 )
 DEFAULT_Z3ED = Path("/Users/scawful/.local/yaze/dev/current/z3ed")
 
-ROOM_1B = 0x1B
 # (room, stream_index, object_id, x, y, size_before, size_after)
+# Per scawful 2026-11-28: restore 0x1B Big Key blocks and 0x3B original enemies;
+# retain only the harmless 0x1A ceiling OOB wrap fix here.
 OBJECT_EDITS = [
-    (0x1B, 38, 0x05E, 9, 29, 1, 0),
-    (0x1B, 37, 0x05E, 9, 31, 1, 0),
     (0x1A, 17, 0x0C0, 2, 58, 2, 0),
-]
-ROOM_3B = 0x3B
-SPRITES_3B_BEFORE = [
-    ("0x7E", 0, 22, 11), ("0x23", 0, 28, 8), ("0x24", 0, 19, 7), ("0x61", 0, 12, 23),
-    ("0x80", 0, 8, 4), ("0xD1", 0, 6, 25), ("0xA4", 0, 3, 6), ("0x11", 2, 24, 23),
-]
-SPRITES_3B_REMOVE_DESC = [5, 4, 3]  # $D1, $80, $61
-SPRITES_3B_PLACE = [(0xA7, 12, 23), (0xA7, 6, 25), (0xB1, 8, 4)]
-SPRITES_3B_AFTER = SPRITES_3B_BEFORE[:3] + SPRITES_3B_BEFORE[6:] + [
-    ("0xA7", 0, 12, 23), ("0xA7", 0, 6, 25), ("0xB1", 0, 8, 4),
 ]
 MAX_CHANGED_BYTES = 32
 
@@ -145,21 +134,9 @@ def stage(z3ed: str, rom: Path, manifest: Path) -> dict:
         guarded_write([z3ed, "dungeon-apply-object-plan", f"--rom={rom}", f"--room=0x{room:02X}",
                        f"--object-plan={plan_path}", f"--manifest={manifest}", "--format=json"], rom)
 
-    if sprites(z3ed, rom, ROOM_3B) != SPRITES_3B_BEFORE:
-        raise RuntimeError("0x3B sprite preimage mismatch")
-    for idx in SPRITES_3B_REMOVE_DESC:
-        guarded_write([z3ed, "dungeon-remove-sprite", f"--rom={rom}", f"--room=0x{ROOM_3B:02X}",
-                       f"--index={idx}", f"--manifest={manifest}", "--format=json"], rom)
-    for sid, x, y in SPRITES_3B_PLACE:
-        guarded_write([z3ed, "dungeon-place-sprite", f"--rom={rom}", f"--room=0x{ROOM_3B:02X}",
-                       f"--id=0x{sid:02X}", f"--x={x}", f"--y={y}", f"--manifest={manifest}",
-                       "--format=json"], rom)
-
     # Cold readback.
     if not object_preimage_ok(z3ed, rom, after=True):
         raise RuntimeError("object readback mismatch")
-    if sprites(z3ed, rom, ROOM_3B) != SPRITES_3B_AFTER:
-        raise RuntimeError("0x3B sprite readback mismatch")
 
     final = rom.read_bytes()
     changed = [i for i in range(len(final)) if final[i] != original[i]]
@@ -182,9 +159,8 @@ def main() -> int:
         return 2
     if not args.apply:
         ok_obj = object_preimage_ok(args.z3ed, rom)
-        ok_3b = sprites(args.z3ed, rom, ROOM_3B) == SPRITES_3B_BEFORE
-        print(json.dumps({"mode": "check", "object_preimage": ok_obj, "room_0x3B_preimage": ok_3b}))
-        return 0 if ok_obj and ok_3b else 1
+        print(json.dumps({"mode": "check", "object_preimage": ok_obj}))
+        return 0 if ok_obj else 1
     print(json.dumps({"mode": "apply", **stage(args.z3ed, rom, args.manifest)}))
     return 0
 
