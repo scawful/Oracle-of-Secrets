@@ -340,5 +340,34 @@
  "note": "B1 Blue Ice Minish Cap Temple of Droplets C1 kit ($BE,$BF,$CD,$CE,$CF,$DC,$DD): unified cool glacier-blue BG1 upper walls (Row5 HI) & darker shaded abyssal BG2 lower walls (Row3 HI), frosted silver-ice marble doors (Row2), sparkling sky-blue crystal $5D ice (Row7 LO), dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), and seamless 45-deg rock diagonals (0 $0CAB cyan). B2 Deep Ice ($9E,$9F,$AE,$AF) uses sibling glacia_cave_b2_red.",
  "notes": "Glacia ice-house cave ART17 walls with proper ALTTP inner floor trim ($0AC-$0AF/$0AB), textured lower outer corner caps ($0F8/$0F9/$196), non-purple cold glacier-slate floors (Pal 3/4 HIGH), and sparkling crystal ice floor palette (Pal 7 LOW, Sheet $5D). Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved.",
  "mc_kit": "glacia_droplets_cave",
- "sync_style": "0x81"
+ "sync_style": "0x81",
+ "sync_streams": [
+  {
+   "remap_from": "0x61",
+   "symbol": "Oracle_GlaciaCave_Slot0_61",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot0.lz2"
+  },
+  {
+   "remap_from": "0x14",
+   "symbol": "Oracle_GlaciaCave_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot2.lz2"
+  },
+  {
+   "remap_from": "0x27",
+   "symbol": "Oracle_GlaciaCave_Slot5_27",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot5.lz2"
+  },
+  {
+   "remap_from": "0x5D",
+   "symbol": "Oracle_GlaciaCave_Anim_5D",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.anim5d.lz2"
+  }
+ ],
+ "door_frames": {
+  "pattern_lookup": "Oracle_CaveDoor_PatternLookup",
+  "grand_exit_s": null,
+  "stair_up_n": "Oracle_CaveArt_StairUp_N",
+  "stair_down_n": "Oracle_CaveArt_StairDown_N",
+  "json": "Dungeons/Data/mc_kits/glacia_droplets_cave/cave_door_frames.json"
+ }
 }

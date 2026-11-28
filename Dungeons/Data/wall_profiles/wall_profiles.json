@@ -91,6 +91,12 @@
    "name": "d3_kalyxo_throne_059",
    "words": "castle_beam.words.json",
    "kit": "d3_kalyxo_throne_059"
+  },
+  {
+   "id": 17,
+   "name": "shrine_power_lava",
+   "words": "shrine_power_lava.words.json",
+   "kit": "shrine_power_lava"
   }
  ],
  "groups": [
@@ -426,6 +432,21 @@
    "profile": "d3_kalyxo_throne_059",
    "rooms": [
     "059"
+   ]
+  },
+  {
+   "name": "shrine_power",
+   "kind": "room_group",
+   "profile": "shrine_power_lava",
+   "rooms": [
+    "073",
+    "074",
+    "075",
+    "076",
+    "083",
+    "084",
+    "085",
+    "086"
    ]
   }
  ]

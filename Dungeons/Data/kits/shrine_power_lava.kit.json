@@ -1,0 +1,29 @@
+{
+ "kit": "shrine_power_lava",
+ "inventory_id": "SPL1",
+ "verdict": "routed",
+ "profile": "shrine_power_lava",
+ "stream_bank": "0x64",
+ "sync_style": "0x8B",
+ "rooms": [
+  "073",
+  "074",
+  "075",
+  "076",
+  "083",
+  "084",
+  "085",
+  "086"
+ ],
+ "base_blockset": "0x0D",
+ "base_palette": "0x18",
+ "private_row": null,
+ "sheets": [],
+ "sync_streams": [
+  {
+   "remap_from": "0x5D",
+   "stream_file": "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
+  }
+ ],
+ "note": "Shrine of Power ($073-$076, $083-$086): sync_style $8B unifies the animated $5D Capcom molten lava stream under WSR3 WallSel_SyncStreamTable."
+}

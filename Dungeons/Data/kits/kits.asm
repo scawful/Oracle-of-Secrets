@@ -23,6 +23,7 @@
 ; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17).
 ; glacia_estate_timber (N8) [routed]: Glacia Estate Citadel Upper v4 (MC DarkCastle1 gothic stone + calm ToD2 ice trim, protected 0x0032 logs/furnace/chairs on Pal 2 LOW, obsidian floor on Row3 HI, MC Link's House hearth/crates/barrels & Hyrule Library bookcases on Row2 LO/Pal2 LO, crimson carpet+night ceiling on Row7 HI).
 ; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (row $1C, sync $87, Bank $45, zero $DF-$FE sheets consumed).
+; shrine_power_lava (SPL1) [routed]: Shrine of Power ($073-$076, $083-$086): sync_style $8B unifies the animated $5D Capcom molten lava stream under WSR3 WallSel_SyncStreamTable.
 ; zora_dark_v10 (N2) [routed]: D4 Zora Temple dark completion-v10 walls (N2). Relocates 4 high-palette Slot-0 tiles (01E/01F/022/032 -> 0C8/0D4/0D5/0D6) into free Slot-3 cells and updates 0C1/0D2 in place. Uses WallSel Row $19 + Palette $1A + WallSel_RemapBg Slot-3 redirect ($08 -> Bank $45 stream) so 0 global $DF-$FE sheet IDs are consumed and Kalyxo Castle (blk=$01) + Zora Chambers ($105) have 0 px bleed.
 
 ; ---- private ids: vanilla spare rows, palette offsets, no room uses them ----
@@ -315,183 +316,80 @@ WallSel_KitRemap_d6_goron_timber_slot3:  ; d6_goron_timber slot 3
   incbin "Dungeons/Data/kits/d6_goron_timber.slot3.lz2"
 WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
   incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
-; ---- kit-row & sync-style OOSG sheet remaps (preserves Bank $45/$63/$64 budget) ----
+!WallSel_RowRemapTableBytes = 75
+!WallSel_SyncRemapTableBytes = 24
+!WallSel_ExpandedPalTableBytes = 28
+!WallSel_SyncStreamTableBytes = 75
+!WallSel_DoorFrameStyleTableBytes = 39
+; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
   LDA.l $7E001B : BNE .in_uw
   RTL
 .in_uw
+  PHY : PHX
+  CPX.w #$0100 : BCS .try_sync
+  LDX.w #$0000
+.row_loop
+  CPX.w #!WallSel_RowRemapTableBytes : BCS .try_sync
   LDA.l $7E0AA2
-  CMP.b #$17 : BNE .next_row_0
-  CPX.w #$0001 : BNE .next_0_0
-  LDA.b #WallSel_KitRemap_glacia_estate_timber_slot1&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_glacia_estate_timber_slot1>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_glacia_estate_timber_slot1>>16)&$FF : STA.b $CA
-  RTL
-.next_0_0
-  RTL
-.next_row_0
-  CMP.b #$19 : BNE .next_row_1
-  CPX.w #$0002 : BNE .next_1_0
-  LDA.b #WallSel_KitRemap_d6_goron_timber_slot0&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot0>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot0>>16)&$FF : STA.b $CA
-  RTL
-.next_1_0
-  CPX.w #$0003 : BNE .next_1_1
-  LDA.b #WallSel_KitRemap_d6_goron_timber_slot1&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot1>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot1>>16)&$FF : STA.b $CA
-  RTL
-.next_1_1
-  CPX.w #$0012 : BNE .next_1_2
-  LDA.b #WallSel_KitRemap_d6_goron_timber_slot2&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot2>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot2>>16)&$FF : STA.b $CA
-  RTL
-.next_1_2
-  CPX.w #$0009 : BNE .next_1_3
-  LDA.b #WallSel_KitRemap_d6_goron_timber_slot3&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot3>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot3>>16)&$FF : STA.b $CA
-  RTL
-.next_1_3
-  CPX.w #$0029 : BNE .next_1_4
-  LDA.b #WallSel_KitRemap_d6_goron_timber_slot5&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot5>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_timber_slot5>>16)&$FF : STA.b $CA
-  RTL
-.next_1_4
-  RTL
-.next_row_1
-  CMP.b #$1A : BNE .next_row_2
-  CPX.w #$0002 : BNE .next_2_0
-  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot0&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot0>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot0>>16)&$FF : STA.b $CA
-  RTL
-.next_2_0
-  CPX.w #$0003 : BNE .next_2_1
-  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot1&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot1>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot1>>16)&$FF : STA.b $CA
-  RTL
-.next_2_1
-  CPX.w #$0012 : BNE .next_2_2
-  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot2&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot2>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot2>>16)&$FF : STA.b $CA
-  RTL
-.next_2_2
-  CPX.w #$0009 : BNE .next_2_3
-  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot3&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot3>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot3>>16)&$FF : STA.b $CA
-  RTL
-.next_2_3
-  CPX.w #$0029 : BNE .next_2_4
-  LDA.b #WallSel_KitRemap_d6_goron_faceted_slot5&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot5>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d6_goron_faceted_slot5>>16)&$FF : STA.b $CA
-  RTL
-.next_2_4
-  RTL
-.next_row_2
-  CMP.b #$1B : BNE .next_row_3
-  CPX.w #$0008 : BNE .next_3_0
-  LDA.b #WallSel_KitRemap_zora_dark_v10_slot3&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_zora_dark_v10_slot3>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_zora_dark_v10_slot3>>16)&$FF : STA.b $CA
-  RTL
-.next_3_0
-  RTL
-.next_row_3
-  CMP.b #$1C : BNE .next_row_4
-  CPX.w #$0061 : BNE .next_4_0
-  LDA.b #WallSel_KitRemap_hos_timber_a_slot0&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_hos_timber_a_slot0>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_hos_timber_a_slot0>>16)&$FF : STA.b $CA
-  RTL
-.next_4_0
-  CPX.w #$0013 : BNE .next_4_1
-  LDA.b #WallSel_KitRemap_hos_timber_a_slot2&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_hos_timber_a_slot2>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_hos_timber_a_slot2>>16)&$FF : STA.b $CA
-  RTL
-.next_4_1
-  CPX.w #$0007 : BNE .next_4_2
-  LDA.b #WallSel_KitRemap_hos_timber_a_slot3&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_hos_timber_a_slot3>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_hos_timber_a_slot3>>16)&$FF : STA.b $CA
-  RTL
-.next_4_2
-  RTL
-.next_row_4
-  PHX : JSL Oracle_WallSel_GetSyncStyle : PLX
-  CMP.b #$86 : BNE .oosg_next_0
-  CPX.w #$0001 : BNE .oosg_next_0
-  LDA.l GfxSheet_WindowLow+$6D  : STA.b $C8
-  LDA.l GfxSheet_WindowHigh+$6D : STA.b $C9
-  LDA.l GfxSheet_WindowBank+$6D : STA.b $CA
-  RTL
-.oosg_next_0
-  CMP.b #$88 : BNE .oosg_next_1
-  CPX.w #$000A : BNE .oosg_next_1
-  LDA.l GfxSheet_WindowLow+$6F  : STA.b $C8
-  LDA.l GfxSheet_WindowHigh+$6F : STA.b $C9
-  LDA.l GfxSheet_WindowBank+$6F : STA.b $CA
-  RTL
-.oosg_next_1
-  CMP.b #$88 : BNE .oosg_next_2
-  CPX.w #$0001 : BNE .oosg_next_2
-  LDA.l GfxSheet_WindowLow+$70  : STA.b $C8
-  LDA.l GfxSheet_WindowHigh+$70 : STA.b $C9
-  LDA.l GfxSheet_WindowBank+$70 : STA.b $CA
-  RTL
-.oosg_next_2
-  CMP.b #$88 : BNE .oosg_next_3
-  CPX.w #$00E8 : BNE .oosg_next_3
-  LDA.l GfxSheet_WindowLow+$71  : STA.b $C8
-  LDA.l GfxSheet_WindowHigh+$71 : STA.b $C9
-  LDA.l GfxSheet_WindowBank+$71 : STA.b $CA
-  RTL
-.oosg_next_3
-  CMP.b #$88 : BNE .oosg_next_4
-  CPX.w #$0015 : BNE .oosg_next_4
-  LDA.l GfxSheet_WindowLow+$71  : STA.b $C8
-  LDA.l GfxSheet_WindowHigh+$71 : STA.b $C9
-  LDA.l GfxSheet_WindowBank+$71 : STA.b $CA
-  RTL
-.oosg_next_4
-  CMP.b #$88 : BNE .oosg_next_5
-  CPX.w #$0022 : BNE .oosg_next_5
-  LDA.l GfxSheet_WindowLow+$72  : STA.b $C8
-  LDA.l GfxSheet_WindowHigh+$72 : STA.b $C9
-  LDA.l GfxSheet_WindowBank+$72 : STA.b $CA
-  RTL
-.oosg_next_5
-  CMP.b #$8A : BNE .sync_next_0
-  CPX.w #$0006 : BNE .sync_next_0
-  LDA.b #WallSel_KitRemap_d3_kalyxo_throne_059_slot3&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot3>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot3>>16)&$FF : STA.b $CA
-  RTL
-.sync_next_0
-  CMP.b #$8A : BNE .sync_next_1
-  CPX.w #$001F : BNE .sync_next_1
-  LDA.b #WallSel_KitRemap_d3_kalyxo_throne_059_slot5&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot5>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot5>>16)&$FF : STA.b $CA
-  RTL
-.sync_next_1
-  CMP.b #$8A : BNE .sync_next_2
-  CPX.w #$0018 : BNE .sync_next_2
-  LDA.b #WallSel_KitRemap_d3_kalyxo_throne_059_slot6&$FF : STA.b $C8
-  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot6>>8)&$FF : STA.b $C9
-  LDA.b #(WallSel_KitRemap_d3_kalyxo_throne_059_slot6>>16)&$FF : STA.b $CA
-  RTL
-.sync_next_2
+  CMP.l WallSel_RowRemapTable,X : BNE .row_next
+  LDA $01,S
+  CMP.l WallSel_RowRemapTable+1,X : BNE .row_next
+  LDA.l WallSel_RowRemapTable+2,X : STA.b $C8
+  LDA.l WallSel_RowRemapTable+3,X : STA.b $C9
+  LDA.l WallSel_RowRemapTable+4,X : STA.b $CA
+  PLX : PLY : RTL
+.row_next
+  INX #5
+  BRA .row_loop
+.try_sync
+  LDA.l $7EF3CA : CMP.b #$40 : BNE + : JMP .done
++
+  JSL Oracle_WallSel_GetSyncStyle : BNE + : JMP .done
++
+  PHA
+  LDX.w #$0000
+.sync_remap_loop
+  CPX.w #!WallSel_SyncRemapTableBytes : BCS .try_sync_stream
+  LDA $01,S
+  CMP.l WallSel_SyncRemapTable,X : BNE .sync_remap_next
+  LDA $02,S
+  CMP.l WallSel_SyncRemapTable+1,X : BNE .sync_remap_next
+  LDA.l WallSel_SyncRemapTable+3,X
+  ASL #5
+  PHA
+  LDA.l WallSel_SyncRemapTable+2,X
+  SEC : SBC.b #$DF
+  CLC : ADC $01,S
+  STA $01,S
+  PLA
+  REP #$20 : AND.w #$00FF : TAX : SEP #$20
+  LDA.l GfxSheet_WindowLow,X  : STA.b $C8
+  LDA.l GfxSheet_WindowHigh,X : STA.b $C9
+  LDA.l GfxSheet_WindowBank,X : STA.b $CA
+  PLA : PLX : PLY : RTL
+.sync_remap_next
+  INX #4
+  BRA .sync_remap_loop
+.try_sync_stream
+  LDX.w #$0000
+.sync_stream_loop
+  CPX.w #!WallSel_SyncStreamTableBytes : BCS .done_pop_sync
+  LDA $01,S
+  CMP.l WallSel_SyncStreamTable,X : BNE .sync_stream_next
+  LDA $02,S
+  CMP.l WallSel_SyncStreamTable+1,X : BNE .sync_stream_next
+  LDA.l WallSel_SyncStreamTable+2,X : STA.b $C8
+  LDA.l WallSel_SyncStreamTable+3,X : STA.b $C9
+  LDA.l WallSel_SyncStreamTable+4,X : STA.b $CA
+  PLA : PLX : PLY : RTL
+.sync_stream_next
+  INX #5
+  BRA .sync_stream_loop
+.done_pop_sync
+  PLA
 .done
-  RTL
+  PLX : PLY : RTL
 assert read2($1BEC4B) == $0000, "kit d3_kalyxo_throne_059 expanded palette source $00 offset moved"
 WallSel_ExpandedPal_d3_kalyxo_throne_059:
   dw read2($1BD734), read2($1BD736), read2($1BD738), read2($1BD73A), read2($1BD73C), $5EAF
@@ -613,128 +511,40 @@ WallSel_ExpandedPal_zora_dark_v10:
   dw read2($1BDB60), read2($1BDB62), read2($1BDB64), read2($1BDB66), read2($1BDB68), read2($1BDB6A)
 ; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.
 WallSel_LoadExpandedPal:
+  PHY
+  REP #$10
+  LDX.w #$0000
   TYA
-  CMP.b #$8A : BNE .ep_next_0
-  PHY : REP #$30
-  LDX.w #$0000
-  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
+.ep_find
+  CPX.w #!WallSel_ExpandedPalTableBytes : BCS .ep_none
+  CMP.l WallSel_ExpandedPalTable,X : BEQ .ep_found
+  INX #4
+  BRA .ep_find
+.ep_none
+  SEP #$10 : PLY : RTL
+.ep_found
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA
+  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00
+  SEP #$20
+  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02
+  REP #$20
+  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAX
+  LDY.w #$0000
   LDA.w #$0005 : STA.b $08
-.ep_row_0
-  PHY
+.ep_row
+  PHX
   LDA.w #$000E : STA.b $06
-.ep_col_0
-  LDA.l WallSel_ExpandedPal_d3_kalyxo_throne_059,X
-  PHX : TYX : STA.l $7EC300,X : PLX
-  INX #2 : INY #2
-  DEC.b $06 : BPL .ep_col_0
-  PLA : CLC : ADC.w #$0020 : TAY
-  DEC.b $08 : BPL .ep_row_0
+.ep_col
+  LDA.b [$00],Y
+  STA.l $7EC300,X
+  INY #2 : INX #2
+  DEC.b $06 : BPL .ep_col
+  PLA : CLC : ADC.w #$0020 : TAX
+  DEC.b $08 : BPL .ep_row
+  PLA : STA.b $02 : PLA : STA.b $00
   SEP #$30 : PLY : RTL
-.ep_next_0
-  CMP.b #$84 : BNE .ep_next_1
-  PHY : REP #$30
-  LDX.w #$0000
-  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
-  LDA.w #$0005 : STA.b $08
-.ep_row_1
-  PHY
-  LDA.w #$000E : STA.b $06
-.ep_col_1
-  LDA.l WallSel_ExpandedPal_d6_goron_faceted,X
-  PHX : TYX : STA.l $7EC300,X : PLX
-  INX #2 : INY #2
-  DEC.b $06 : BPL .ep_col_1
-  PLA : CLC : ADC.w #$0020 : TAY
-  DEC.b $08 : BPL .ep_row_1
-  SEP #$30 : PLY : RTL
-.ep_next_1
-  CMP.b #$86 : BNE .ep_next_2
-  PHY : REP #$30
-  LDX.w #$0000
-  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
-  LDA.w #$0005 : STA.b $08
-.ep_row_2
-  PHY
-  LDA.w #$000E : STA.b $06
-.ep_col_2
-  LDA.l WallSel_ExpandedPal_d8_aether_sandstone,X
-  PHX : TYX : STA.l $7EC300,X : PLX
-  INX #2 : INY #2
-  DEC.b $06 : BPL .ep_col_2
-  PLA : CLC : ADC.w #$0020 : TAY
-  DEC.b $08 : BPL .ep_row_2
-  SEP #$30 : PLY : RTL
-.ep_next_2
-  CMP.b #$88 : BNE .ep_next_3
-  PHY : REP #$30
-  LDX.w #$0000
-  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
-  LDA.w #$0005 : STA.b $08
-.ep_row_3
-  PHY
-  LDA.w #$000E : STA.b $06
-.ep_col_3
-  LDA.l WallSel_ExpandedPal_d8_spire_marble,X
-  PHX : TYX : STA.l $7EC300,X : PLX
-  INX #2 : INY #2
-  DEC.b $06 : BPL .ep_col_3
-  PLA : CLC : ADC.w #$0020 : TAY
-  DEC.b $08 : BPL .ep_row_3
-  SEP #$30 : PLY : RTL
-.ep_next_3
-  CMP.b #$89 : BNE .ep_next_4
-  PHY : REP #$30
-  LDX.w #$0000
-  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
-  LDA.w #$0005 : STA.b $08
-.ep_row_4
-  PHY
-  LDA.w #$000E : STA.b $06
-.ep_col_4
-  LDA.l WallSel_ExpandedPal_glacia_cave_b2_red,X
-  PHX : TYX : STA.l $7EC300,X : PLX
-  INX #2 : INY #2
-  DEC.b $06 : BPL .ep_col_4
-  PLA : CLC : ADC.w #$0020 : TAY
-  DEC.b $08 : BPL .ep_row_4
-  SEP #$30 : PLY : RTL
-.ep_next_4
-  CMP.b #$87 : BNE .ep_next_5
-  PHY : REP #$30
-  LDX.w #$0000
-  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
-  LDA.w #$0005 : STA.b $08
-.ep_row_5
-  PHY
-  LDA.w #$000E : STA.b $06
-.ep_col_5
-  LDA.l WallSel_ExpandedPal_hos_timber_a,X
-  PHX : TYX : STA.l $7EC300,X : PLX
-  INX #2 : INY #2
-  DEC.b $06 : BPL .ep_col_5
-  PLA : CLC : ADC.w #$0020 : TAY
-  DEC.b $08 : BPL .ep_row_5
-  SEP #$30 : PLY : RTL
-.ep_next_5
-  CMP.b #$85 : BNE .ep_next_6
-  PHY : REP #$30
-  LDX.w #$0000
-  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY
-  LDA.w #$0005 : STA.b $08
-.ep_row_6
-  PHY
-  LDA.w #$000E : STA.b $06
-.ep_col_6
-  LDA.l WallSel_ExpandedPal_zora_dark_v10,X
-  PHX : TYX : STA.l $7EC300,X : PLX
-  INX #2 : INY #2
-  DEC.b $06 : BPL .ep_col_6
-  PLA : CLC : ADC.w #$0020 : TAY
-  DEC.b $08 : BPL .ep_row_6
-  SEP #$30 : PLY : RTL
-.ep_next_6
-  RTL
-; ---- WSR2 read-only remap & expanded-palette metadata tables ----
+; ---- WSR3 read-only remap, stream, palette & door-frame metadata tables ----
 WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
   db $17, $01 : dl WallSel_KitRemap_glacia_estate_timber_slot1
   db $19, $02 : dl WallSel_KitRemap_d6_goron_timber_slot0
@@ -766,6 +576,27 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $89 : dl WallSel_ExpandedPal_glacia_cave_b2_red
   db $87 : dl WallSel_ExpandedPal_hos_timber_a
   db $85 : dl WallSel_ExpandedPal_zora_dark_v10
+WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
+  db $8A, $06 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot3
+  db $8A, $1F : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot5
+  db $8A, $18 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot6
+  db $81, $61 : dl Oracle_GlaciaCave_Slot0_61
+  db $81, $14 : dl Oracle_GlaciaCave_Slot2_14
+  db $81, $27 : dl Oracle_GlaciaCave_Slot5_27
+  db $81, $5D : dl Oracle_GlaciaCave_Anim_5D
+  db $89, $61 : dl Oracle_GlaciaCave_Slot0_61
+  db $89, $14 : dl Oracle_GlaciaCave_Slot2_14
+  db $89, $27 : dl Oracle_GlaciaCave_Slot5_27
+  db $89, $5D : dl Oracle_GlaciaCave_Anim_5D
+  db $82, $61 : dl Oracle_GlaciaEstate_Slot0_61
+  db $82, $14 : dl Oracle_GlaciaEstate_Slot2_14
+  db $82, $27 : dl Oracle_GlaciaEstate_Slot5_27
+  db $8B, $5D : dl WallSel_SyncStream_shrine_power_lava_5d
+WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00
+  db $81 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
+  db $89 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
+  db $82 : dl Oracle_EstateDoor_PatternLookup, Oracle_EstateArt_Grandexit_S, Oracle_EstateArt_StairUp_N, Oracle_EstateArt_StairDown_N
+  db $00
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
 org $64A000
 WallSel_KitRemap_d3_kalyxo_throne_059_slot3:  ; d3_kalyxo_throne_059 slot 3
@@ -774,6 +605,8 @@ WallSel_KitRemap_d3_kalyxo_throne_059_slot5:  ; d3_kalyxo_throne_059 slot 5
   incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot5.lz2"
 WallSel_KitRemap_d3_kalyxo_throne_059_slot6:  ; d3_kalyxo_throne_059 slot 6
   incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot6.lz2"
+WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
+  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $64C000, "bank $64 kit streams exceeded $64A000-$64BFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1

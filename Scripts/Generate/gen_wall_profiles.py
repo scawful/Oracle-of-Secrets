@@ -639,6 +639,8 @@ def load_kits() -> list[dict]:
         epal = k.get("expanded_palette")
         sheets = k.get("sheets") or []
         oosg_remaps = k.get("oosg_remaps") or []
+        sync_streams = k.get("sync_streams") or []
+        door_frames = k.get("door_frames")
         sync_st = hx(k.get("sync_style"))
         cmap = {int(c, 16): int(n, 16) for c, n in (k.get("char_map") or {}).items()}
         types = {int(c, 16): hx(t) for c, t in (k.get("tile_types") or {}).items()}
@@ -665,13 +667,52 @@ def load_kits() -> list[dict]:
                 raise SystemExit(f"{f.name}: invalid oosg_remaps entry {om}")
             if not (0xDF <= om_sid <= 0xFE) or not (0 <= om_world < 4):
                 raise SystemExit(f"{f.name}: oosg_remaps sheet must be $DF-$FE and world 0..3")
+        if not isinstance(sync_streams, list):
+            raise SystemExit(f"{f.name}: sync_streams must be a list")
+        if sync_streams and sync_st is None:
+            raise SystemExit(f"{f.name}: sync_streams require sync_style")
+        seen_stream_rf: set[int] = set()
+        for ss in sync_streams:
+            if not isinstance(ss, dict):
+                raise SystemExit(f"{f.name}: invalid sync_streams entry {ss}")
+            ss_rf = hx(ss.get("remap_from"))
+            if ss_rf is None or not 0 <= ss_rf <= 0xFF:
+                raise SystemExit(f"{f.name}: sync_streams remap_from must be $00-$FF")
+            if ss_rf in seen_stream_rf:
+                raise SystemExit(f"{f.name}: duplicate sync_streams remap_from ${ss_rf:02X}")
+            seen_stream_rf.add(ss_rf)
+            sym = ss.get("symbol")
+            sf = ss.get("stream_file")
+            if not sym and not sf:
+                raise SystemExit(f"{f.name}: sync_streams entry ${ss_rf:02X} needs symbol or stream_file")
+            if sym is not None and (not isinstance(sym, str) or not sym.strip()):
+                raise SystemExit(f"{f.name}: sync_streams entry ${ss_rf:02X} has invalid symbol")
+            if sf is not None:
+                sf_path = REPO / str(sf)
+                if not sf_path.is_file():
+                    raise SystemExit(f"{f.name}: sync_streams stream_file missing: {sf}")
+                if not sym and sf_path.suffix != ".lz2":
+                    raise SystemExit(f"{f.name}: inline sync_streams stream_file without symbol must be .lz2: {sf}")
+        if door_frames is not None:
+            if not isinstance(door_frames, dict) or sync_st is None:
+                raise SystemExit(f"{f.name}: door_frames must be an object and requires sync_style")
+            pl = door_frames.get("pattern_lookup")
+            if not isinstance(pl, str) or not pl.strip():
+                raise SystemExit(f"{f.name}: door_frames requires pattern_lookup symbol")
+            for ptr_key in ("grand_exit_s", "stair_up_n", "stair_down_n"):
+                pv = door_frames.get(ptr_key)
+                if pv is not None and (not isinstance(pv, str) or not pv.strip()):
+                    raise SystemExit(f"{f.name}: door_frames {ptr_key} must be null or symbol string")
+            df_json = door_frames.get("json")
+            if df_json is not None and not (REPO / str(df_json)).is_file():
+                raise SystemExit(f"{f.name}: door_frames json missing: {df_json}")
         if row is not None and row not in PRIVATE_ROWS:
             raise SystemExit(f"{f.name}: private_row must be one of "
                              + ", ".join(f"${r:02X}" for r in PRIVATE_ROWS))
-        if (row is not None or shared_row_kit is not None or pal or epal or oosg_remaps) and not k.get("profile"):
-            raise SystemExit(f"{f.name}: a kit with a private row, shared row, palette or oosg_remaps needs a profile")
-        if (row is not None or shared_row_kit is not None or pal or epal or oosg_remaps) and k["verdict"] not in ("routed", "partial"):
-            raise SystemExit(f"{f.name}: only routed/partial kits may claim a row, palette or oosg_remaps")
+        if (row is not None or shared_row_kit is not None or pal or epal or oosg_remaps or sync_streams or door_frames) and not k.get("profile"):
+            raise SystemExit(f"{f.name}: a kit with a private row, shared row, palette, oosg_remaps, sync_streams or door_frames needs a profile")
+        if (row is not None or shared_row_kit is not None or pal or epal or oosg_remaps or sync_streams or door_frames) and k["verdict"] not in ("routed", "partial"):
+            raise SystemExit(f"{f.name}: only routed/partial kits may claim a row, palette, oosg_remaps, sync_streams or door_frames")
         slots_seen = set()
         for s in sheets:
             sid, rf, slot = hx(s.get("sheet")), hx(s.get("remap_from")), int(s["slot"])
@@ -810,7 +851,7 @@ def bind_kits(profiles: list[dict], kits: list[dict]) -> dict[str, dict]:
             raise SystemExit(f"kit {k['kit']} is bound to two profiles")
         bound[p["name"]] = k
     for k in kits:
-        if (k["_row"] is not None or k.get("share_row_kit") or k.get("palette") or k.get("expanded_palette") or k.get("oosg_remaps") or k.get("sheets")) and k.get("profile") not in bound:
+        if (k["_row"] is not None or k.get("share_row_kit") or k.get("palette") or k.get("expanded_palette") or k.get("oosg_remaps") or k.get("sheets") or k.get("sync_streams") or k.get("door_frames")) and k.get("profile") not in bound:
             raise SystemExit(f"kit {k['kit']} has a route but no profile binds it")
     return bound
 
@@ -939,9 +980,13 @@ def render() -> str:
             route.append(f"palette ${hx(k['palette']['id']):02X}")
         elif k.get("expanded_palette"):
             route.append(f"expanded_palette (sync ${hx(k['sync_style']):02X})")
+        elif k.get("sync_streams"):
+            route.append(f"sync_streams (sync ${hx(k['sync_style']):02X})")
+        if k.get("door_frames"):
+            route.append("door_frames")
         E(f"; kit {k['kit']} [{k['verdict']}] profile {k.get('profile') or '-'}: "
           + (", ".join(route) if route else "no route"))
-    has_route = any(k["_row"] is not None or k.get("palette") or k.get("share_row_kit") or k.get("expanded_palette") or k.get("sheets") or k.get("oosg_remaps") for k in kits)
+    has_route = any(k["_row"] is not None or k.get("palette") or k.get("share_row_kit") or k.get("expanded_palette") or k.get("sheets") or k.get("oosg_remaps") or k.get("sync_streams") or k.get("door_frames") for k in kits)
     E(f"!WALLSEL_GFX = {1 if has_route else 0}")
     E(f"!WALLSEL_KIT_ROW0 = ${KIT_ROW0:02X}")
     E(f"!WALLSEL_KIT_COUNT = {len(routed)}")
@@ -980,6 +1025,22 @@ def render() -> str:
         1 for k in kits
         if k.get("expanded_palette") and k.get("sync_style") is not None
     )
+    sync_stream_count = sum(
+        len(k.get("sync_streams") or [])
+        + (
+            sum(
+                1 for s in (k.get("sheets") or [])
+                if k["_row"] is None and hx(s.get("sheet")) is None and hx(s.get("remap_from")) is not None
+            )
+            if k.get("sync_style") is not None else 0
+        )
+        for k in kits
+        if k.get("sync_style") is not None
+    )
+    door_frame_style_count = sum(
+        1 for k in kits
+        if k.get("door_frames") and k.get("sync_style") is not None
+    )
     E("WallSel_KitBase:  ; base blockset per kit (row-!WALLSEL_KIT_ROW0)")
     E("  db " + ", ".join(f"${hx(k['base_blockset']):02X}" for k in routed))
     E("WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high")
@@ -990,7 +1051,7 @@ def render() -> str:
             E("  db " + ", ".join("$01" if i in high else "$00"
                                   for i in range(start, start + 16)))
     E("WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables")
-    E('  db "WSR2"')
+    E('  db "WSR3"')
     E(f"  dw ${ROOM_COUNT:04X}")
     E(f"  db {len(CLASSES)}, {len(profiles)}, ${KIT_ROW0:02X}, {len(routed)}")
     for label in ("RoomProfile", "Sub1Class", "Sub2Class", "ProfileBase", "SlotSrc",
@@ -1003,6 +1064,9 @@ def render() -> str:
     E("  dl WallSel_RowRemapTable")
     E("  dl WallSel_SyncRemapTable")
     E("  dl WallSel_ExpandedPalTable")
+    E(f"  db {sync_stream_count}, {door_frame_style_count}")
+    E("  dl WallSel_SyncStreamTable")
+    E("  dl WallSel_DoorFrameStyleTable")
     E("  pullns")
     E("")
     E("; Tile types. Called from WallSel_LoadTileAttr with M=8 X=8 (X/Y untouched).")
@@ -1192,7 +1256,26 @@ def render_kits() -> str:
     bank45 = [(k, s) for k, s in all_sheets if hx(k.get("stream_bank")) not in (0x63, 0x64)]
     bank63 = [(k, s) for k, s in all_sheets if hx(k.get("stream_bank")) == 0x63]
     bank64 = [(k, s) for k, s in all_sheets if hx(k.get("stream_bank")) == 0x64]
-    if all_sheets:
+    all_sync_streams = [
+        (k, ss)
+        for k in kits
+        if k.get("sync_style") is not None
+        for ss in (k.get("sync_streams") or [])
+    ]
+    inline_sync_bank63 = [
+        (k, ss, f"WallSel_SyncStream_{k['kit']}_{hx(ss['remap_from']):02x}")
+        for k, ss in all_sync_streams
+        if not ss.get("symbol") and hx(k.get("stream_bank")) != 0x64
+    ]
+    inline_sync_bank64 = [
+        (k, ss, f"WallSel_SyncStream_{k['kit']}_{hx(ss['remap_from']):02x}")
+        for k, ss in all_sync_streams
+        if not ss.get("symbol") and hx(k.get("stream_bank")) == 0x64
+    ]
+    door_frame_kits = [
+        k for k in kits if k.get("door_frames") and k.get("sync_style") is not None
+    ]
+    if all_sheets or all_sync_streams or door_frame_kits:
         E("; ---- kit sheet streams (3bpp LC-LZ2) and their pointer rows ----")
         E("assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "
           "\"gfx sheet arrays moved\"")
@@ -1212,57 +1295,111 @@ def render_kits() -> str:
         for k, s in bank64:
             if hx(s.get("sheet")) is None and k["_row"] is None and k.get("sync_style") is not None:
                 sync_sheet_remaps.append((hx(k["sync_style"]), k, s, _sheet_label(k, s)))
+        sync_stream_table: list[tuple[int, int, str]] = [
+            (st, hx(s["remap_from"]), label)
+            for st, _k, s, label in sync_sheet_remaps
+        ]
+        for k, ss in all_sync_streams:
+            st = hx(k["sync_style"])
+            rf = hx(ss["remap_from"])
+            lbl = ss.get("symbol") or f"WallSel_SyncStream_{k['kit']}_{rf:02x}"
+            sync_stream_table.append((st, rf, lbl))
+        epal_kits = [k for k in kits if k.get("expanded_palette") and k.get("sync_style") is not None]
+
+        def _emit_wsr3_table_sizes() -> None:
+            row_count = sum(len(remaps[r]) for r in remaps)
+            E(f"!WallSel_RowRemapTableBytes = {row_count * 5}")
+            E(f"!WallSel_SyncRemapTableBytes = {len(oosg_sync_remaps) * 4}")
+            E(f"!WallSel_ExpandedPalTableBytes = {len(epal_kits) * 4}")
+            E(f"!WallSel_SyncStreamTableBytes = {len(sync_stream_table) * 5}")
+            E(f"!WallSel_DoorFrameStyleTableBytes = {len(door_frame_kits) * 13}")
+
         def _emit_remap_bg() -> None:
-            E("; ---- kit-row & sync-style OOSG sheet remaps (preserves Bank $45/$63/$64 budget) ----")
+            row_entries = [
+                (row, hx(s["remap_from"]), label)
+                for row in sorted(remaps)
+                for _k, s, label in remaps[row]
+            ]
+            _emit_wsr3_table_sizes()
+            E("; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----")
             E("WallSel_RemapBg:")
-            if remaps or oosg_sync_remaps or sync_sheet_remaps:
+            if row_entries or oosg_sync_remaps or sync_stream_table:
                 E("  LDA.l $7E001B : BNE .in_uw")
                 E("  RTL")
                 E(".in_uw")
-                if remaps:
+                E("  PHY : PHX")
+                E("  CPX.w #$0100 : BCS .try_sync")
+                if row_entries:
+                    E("  LDX.w #$0000")
+                    E(".row_loop")
+                    E("  CPX.w #!WallSel_RowRemapTableBytes : BCS .try_sync")
                     E("  LDA.l $7E0AA2")
-                    for r_idx, row in enumerate(sorted(remaps)):
-                        E(f"  CMP.b #${row:02X} : BNE .next_row_{r_idx}")
-                        for s_idx, (k, s, label) in enumerate(remaps[row]):
-                            rf = hx(s["remap_from"])
-                            E(f"  CPX.w #${rf:04X} : BNE .next_{r_idx}_{s_idx}")
-                            E(f"  LDA.b #{label}&$FF : STA.b $C8")
-                            E(f"  LDA.b #({label}>>8)&$FF : STA.b $C9")
-                            E(f"  LDA.b #({label}>>16)&$FF : STA.b $CA")
-                            E("  RTL")
-                            E(f".next_{r_idx}_{s_idx}")
-                        E("  RTL")
-                        E(f".next_row_{r_idx}")
-                if oosg_sync_remaps or sync_sheet_remaps:
-                    E("  PHX : JSL Oracle_WallSel_GetSyncStyle : PLX")
-                    for om_idx, (st, om) in enumerate(oosg_sync_remaps):
-                        rf = hx(om["remap_from"])
-                        sid = hx(om["oosg_sheet"])
-                        world = int(om.get("world", 3))
-                        win_idx = world * 32 + (sid - 0xDF)
-                        E(f"  CMP.b #${st:02X} : BNE .oosg_next_{om_idx}")
-                        E(f"  CPX.w #${rf:04X} : BNE .oosg_next_{om_idx}")
-                        E(f"  LDA.l GfxSheet_WindowLow+${win_idx:02X}  : STA.b $C8")
-                        E(f"  LDA.l GfxSheet_WindowHigh+${win_idx:02X} : STA.b $C9")
-                        E(f"  LDA.l GfxSheet_WindowBank+${win_idx:02X} : STA.b $CA")
-                        E("  RTL")
-                        E(f".oosg_next_{om_idx}")
-                    for sr_idx, (st, k, s, label) in enumerate(sync_sheet_remaps):
-                        rf = hx(s["remap_from"])
-                        E(f"  CMP.b #${st:02X} : BNE .sync_next_{sr_idx}")
-                        E(f"  CPX.w #${rf:04X} : BNE .sync_next_{sr_idx}")
-                        E(f"  LDA.b #{label}&$FF : STA.b $C8")
-                        E(f"  LDA.b #({label}>>8)&$FF : STA.b $C9")
-                        E(f"  LDA.b #({label}>>16)&$FF : STA.b $CA")
-                        E("  RTL")
-                        E(f".sync_next_{sr_idx}")
-            E(".done")
-            E("  RTL")
+                    E("  CMP.l WallSel_RowRemapTable,X : BNE .row_next")
+                    E("  LDA $01,S")
+                    E("  CMP.l WallSel_RowRemapTable+1,X : BNE .row_next")
+                    E("  LDA.l WallSel_RowRemapTable+2,X : STA.b $C8")
+                    E("  LDA.l WallSel_RowRemapTable+3,X : STA.b $C9")
+                    E("  LDA.l WallSel_RowRemapTable+4,X : STA.b $CA")
+                    E("  PLX : PLY : RTL")
+                    E(".row_next")
+                    E("  INX #5")
+                    E("  BRA .row_loop")
+                E(".try_sync")
+                if oosg_sync_remaps or sync_stream_table:
+                    E("  LDA.l $7EF3CA : CMP.b #$40 : BNE + : JMP .done")
+                    E("+")
+                    E("  JSL Oracle_WallSel_GetSyncStyle : BNE + : JMP .done")
+                    E("+")
+                    E("  PHA")
+                    if oosg_sync_remaps:
+                        E("  LDX.w #$0000")
+                        E(".sync_remap_loop")
+                        E("  CPX.w #!WallSel_SyncRemapTableBytes : BCS .try_sync_stream")
+                        E("  LDA $01,S")
+                        E("  CMP.l WallSel_SyncRemapTable,X : BNE .sync_remap_next")
+                        E("  LDA $02,S")
+                        E("  CMP.l WallSel_SyncRemapTable+1,X : BNE .sync_remap_next")
+                        E("  LDA.l WallSel_SyncRemapTable+3,X")
+                        E("  ASL #5")
+                        E("  PHA")
+                        E("  LDA.l WallSel_SyncRemapTable+2,X")
+                        E("  SEC : SBC.b #$DF")
+                        E("  CLC : ADC $01,S")
+                        E("  STA $01,S")
+                        E("  PLA")
+                        E("  REP #$20 : AND.w #$00FF : TAX : SEP #$20")
+                        E("  LDA.l GfxSheet_WindowLow,X  : STA.b $C8")
+                        E("  LDA.l GfxSheet_WindowHigh,X : STA.b $C9")
+                        E("  LDA.l GfxSheet_WindowBank,X : STA.b $CA")
+                        E("  PLA : PLX : PLY : RTL")
+                        E(".sync_remap_next")
+                        E("  INX #4")
+                        E("  BRA .sync_remap_loop")
+                    E(".try_sync_stream")
+                    if sync_stream_table:
+                        E("  LDX.w #$0000")
+                        E(".sync_stream_loop")
+                        E("  CPX.w #!WallSel_SyncStreamTableBytes : BCS .done_pop_sync")
+                        E("  LDA $01,S")
+                        E("  CMP.l WallSel_SyncStreamTable,X : BNE .sync_stream_next")
+                        E("  LDA $02,S")
+                        E("  CMP.l WallSel_SyncStreamTable+1,X : BNE .sync_stream_next")
+                        E("  LDA.l WallSel_SyncStreamTable+2,X : STA.b $C8")
+                        E("  LDA.l WallSel_SyncStreamTable+3,X : STA.b $C9")
+                        E("  LDA.l WallSel_SyncStreamTable+4,X : STA.b $CA")
+                        E("  PLA : PLX : PLY : RTL")
+                        E(".sync_stream_next")
+                        E("  INX #5")
+                        E("  BRA .sync_stream_loop")
+                    E(".done_pop_sync")
+                    E("  PLA")
+                E(".done")
+                E("  PLX : PLY : RTL")
+            else:
+                E("  RTL")
 
-        epal_kits = [k for k in kits if k.get("expanded_palette") and k.get("sync_style") is not None]
-
-        def _emit_wsr2_tables() -> None:
-            E("; ---- WSR2 read-only remap & expanded-palette metadata tables ----")
+        def _emit_wsr3_tables() -> None:
+            E("; ---- WSR3 read-only remap, stream, palette & door-frame metadata tables ----")
             E("WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry")
             for row in sorted(remaps):
                 for _k, s, label in remaps[row]:
@@ -1273,6 +1410,21 @@ def render_kits() -> str:
             E("WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry")
             for k in epal_kits:
                 E(f"  db ${hx(k['sync_style']):02X} : dl WallSel_ExpandedPal_{k['kit']}")
+            E("WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry")
+            for st, rf, lbl in sync_stream_table:
+                E(f"  db ${st:02X}, ${rf:02X} : dl {lbl}")
+            E("WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00")
+            for k in door_frame_kits:
+                st = hx(k["sync_style"])
+                df = k["door_frames"]
+                ptrs = [
+                    df["pattern_lookup"],
+                    df.get("grand_exit_s") or "0",
+                    df.get("stair_up_n") or "0",
+                    df.get("stair_down_n") or "0",
+                ]
+                E(f"  db ${st:02X} : dl " + ", ".join(ptrs))
+            E("  db $00")
 
         E("pushpc")
         if bank45:
@@ -1286,7 +1438,7 @@ def render_kits() -> str:
                     remaps[k["_row"]].append((k, s, label))
             if not bank63:
                 _emit_remap_bg()
-                _emit_wsr2_tables()
+                _emit_wsr3_tables()
             E(f"assert pc() <= ${KIT_SHEET_END:06X}, \"kit sheet streams exceeded ${KIT_SHEET_ORG:06X}-${KIT_SHEET_END - 1:06X}\"")
         if bank63:
             E(f"org ${REMAP_BANK_ORG:06X}")
@@ -1297,6 +1449,9 @@ def render_kits() -> str:
                 E(f"  incbin \"Dungeons/Data/kits/{stream_name(k, s)}\"")
                 if sid is None:
                     remaps[k["_row"]].append((k, s, label))
+            for k, ss, label in inline_sync_bank63:
+                E(f"{label}:  ; {k['kit']} sync_style ${hx(k['sync_style']):02X} ${hx(ss['remap_from']):02X}")
+                E(f"  incbin \"{ss['stream_file']}\"")
             _emit_remap_bg()
             # Expanded 90-word palettes (used when PRIVATE_PALETTES $1A/$22/$24/$26 are exhausted)
             for k in epal_kits:
@@ -1316,36 +1471,52 @@ def render_kits() -> str:
             E("; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.")
             E("WallSel_LoadExpandedPal:")
             if epal_kits:
+                E("  PHY")
+                E("  REP #$10")
+                E("  LDX.w #$0000")
                 E("  TYA")
-                for idx, k in enumerate(epal_kits):
-                    st = hx(k["sync_style"])
-                    lbl = f"WallSel_ExpandedPal_{k['kit']}"
-                    E(f"  CMP.b #${st:02X} : BNE .ep_next_{idx}")
-                    E("  PHY : REP #$30")
-                    E(f"  LDX.w #$0000")
-                    E("  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAY")
-                    E("  LDA.w #$0005 : STA.b $08")
-                    E(f".ep_row_{idx}")
-                    E("  PHY")
-                    E("  LDA.w #$000E : STA.b $06")
-                    E(f".ep_col_{idx}")
-                    E(f"  LDA.l {lbl},X")
-                    E("  PHX : TYX : STA.l $7EC300,X : PLX")
-                    E("  INX #2 : INY #2")
-                    E(f"  DEC.b $06 : BPL .ep_col_{idx}")
-                    E("  PLA : CLC : ADC.w #$0020 : TAY")
-                    E(f"  DEC.b $08 : BPL .ep_row_{idx}")
-                    E("  SEP #$30 : PLY : RTL")
-                    E(f".ep_next_{idx}")
-            E("  RTL")
-            _emit_wsr2_tables()
+                E(".ep_find")
+                E("  CPX.w #!WallSel_ExpandedPalTableBytes : BCS .ep_none")
+                E("  CMP.l WallSel_ExpandedPalTable,X : BEQ .ep_found")
+                E("  INX #4")
+                E("  BRA .ep_find")
+                E(".ep_none")
+                E("  SEP #$10 : PLY : RTL")
+                E(".ep_found")
+                E("  REP #$20")
+                E("  LDA.b $00 : PHA : LDA.b $02 : PHA")
+                E("  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00")
+                E("  SEP #$20")
+                E("  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02")
+                E("  REP #$20")
+                E("  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAX")
+                E("  LDY.w #$0000")
+                E("  LDA.w #$0005 : STA.b $08")
+                E(".ep_row")
+                E("  PHX")
+                E("  LDA.w #$000E : STA.b $06")
+                E(".ep_col")
+                E("  LDA.b [$00],Y")
+                E("  STA.l $7EC300,X")
+                E("  INY #2 : INX #2")
+                E("  DEC.b $06 : BPL .ep_col")
+                E("  PLA : CLC : ADC.w #$0020 : TAX")
+                E("  DEC.b $08 : BPL .ep_row")
+                E("  PLA : STA.b $02 : PLA : STA.b $00")
+                E("  SEP #$30 : PLY : RTL")
+            else:
+                E("  RTL")
+            _emit_wsr3_tables()
             E(f"assert pc() <= ${REMAP_BANK_END:06X}, \"bank $63 kit streams exceeded ${REMAP_BANK_ORG:06X}-${REMAP_BANK_END - 1:06X}\"")
-        if bank64:
+        if bank64 or inline_sync_bank64:
             E(f"org ${SYNC_BANK_ORG:06X}")
             for k, s in bank64:
                 label = _sheet_label(k, s)
                 E(f"{label}:  ; {k['kit']} slot {s['slot']}")
                 E(f"  incbin \"Dungeons/Data/kits/{stream_name(k, s)}\"")
+            for k, ss, label in inline_sync_bank64:
+                E(f"{label}:  ; {k['kit']} sync_style ${hx(k['sync_style']):02X} ${hx(ss['remap_from']):02X}")
+                E(f"  incbin \"{ss['stream_file']}\"")
             E(f"assert pc() <= ${SYNC_BANK_END:06X}, \"bank $64 kit streams exceeded ${SYNC_BANK_ORG:06X}-${SYNC_BANK_END - 1:06X}\"")
         for k, s in bank45:
             sid = hx(s.get("sheet"))

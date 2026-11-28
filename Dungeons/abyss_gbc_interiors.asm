@@ -60,7 +60,13 @@ AbyssGbc_RemapBg:
 {
   LDA.l $7E001B : BNE + : RTL : +
   LDA.l $7EF3CA : CMP.b #$40 : BNE + : JMP .abyss : +
-  ; Light-World D5 Glacia Caves ($81) and Glacia Estate House ($82):
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      ; Light-World remaps (Glacia Caves $81/$89, Estate $82, D3 $059 $8A, Shrine $8B) run in WallSel_RemapBg (WSR3).
+      RTL
+    endif
+  endif
+  ; Standalone/legacy fallback when WallSel WSR3 is disabled/omitted:
   ;   $81: MC pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27) + Anim $5D ice floor.
   ;   $82: MC frozen-timber doors, bombable planks & house pilasters (Slot 0/2/5); $5D stays vanilla.
   LDA.l $7E00A1 : BEQ .lw_low_bank
@@ -243,6 +249,12 @@ AbyssGbc_GetStyle:
 {
   LDA.l $7E001B : BEQ .none
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      JSL WallSel_GetSyncStyle
+      RTS
+    endif
+  endif
   LDA.l $7E00A1 : BNE .wallsel_sync
   LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
   TAX

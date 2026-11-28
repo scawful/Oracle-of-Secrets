@@ -379,5 +379,30 @@
   "0FD",
   "0FE",
   "0FF"
- ]
+ ],
+ "sync_style": "0x82",
+ "sync_streams": [
+  {
+   "remap_from": "0x61",
+   "symbol": "Oracle_GlaciaEstate_Slot0_61",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
+  },
+  {
+   "remap_from": "0x14",
+   "symbol": "Oracle_GlaciaEstate_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
+  },
+  {
+   "remap_from": "0x27",
+   "symbol": "Oracle_GlaciaEstate_Slot5_27",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot5.lz2"
+  }
+ ],
+ "door_frames": {
+  "pattern_lookup": "Oracle_EstateDoor_PatternLookup",
+  "grand_exit_s": "Oracle_EstateArt_Grandexit_S",
+  "stair_up_n": "Oracle_EstateArt_StairUp_N",
+  "stair_down_n": "Oracle_EstateArt_StairDown_N",
+  "json": "Dungeons/Data/mc_kits/glacia_estate_timber/estate_door_frames.json"
+ }
 }

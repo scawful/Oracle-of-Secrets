@@ -68,9 +68,26 @@ pullpc
 %estate_door_body(MoveWest,$01FC57,$01FC7F,2,1)
 %estate_door_body(MoveEast,$01FD15,$01FD3D,3,1)
 
+!EstateDoor_UseDfr1 = 0
+if defined("WALLSEL_GFX")
+  if !WALLSEL_GFX == 1
+    !EstateDoor_UseDfr1 = 1
+  endif
+endif
+
 EstateDoor_GetStyle:
   PHX
   LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BEQ .none
+  if !EstateDoor_UseDfr1 == 1
+    PHY
+    SEP #$30
+    JSL WallSel_GetSyncStyle
+    REP #$30
+    PLY
+    PLX
+    AND.w #$00FF
+    RTS
+  endif
   LDA.b $A0
   CMP.w #$012F : BEQ .cave12f
   SEC : SBC.w #$009E : CMP.w #$0040 : BCS .none
@@ -87,6 +104,33 @@ EstateDoor_GetStyle:
   PLX
   LDA.w #$0000
   RTS
+
+if !EstateDoor_UseDfr1 == 1
+  ; Entry: M=16, X=16, A = 16-bit sync_style ($0080+).
+  ; Exit: SEC + X = byte offset into WallSel_DoorFrameStyleTable (13 B/entry), or CLC if style has no DFR1 kit.
+  EstateDoor_FindStyleEntry:
+    AND.w #$00FF
+    BEQ .ret_clc
+    PHA
+    LDX.w #$0000
+  .scan
+    pushns
+    namespace off
+    LDA.l WallSel_DoorFrameStyleTable,X
+    pullns
+    AND.w #$00FF
+    BEQ .not_found
+    CMP $01,S
+    BEQ .found
+    TXA : CLC : ADC.w #13 : TAX
+    BRA .scan
+  .found
+    PLA : SEC : RTS
+  .not_found
+    PLA
+  .ret_clc
+    CLC : RTS
+endif
 
 macro estate_save_dp()
   LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
@@ -140,6 +184,10 @@ EstateDoor_RestoreTerrain:
 +
   JSR EstateDoor_GetStyle : BNE + : JMP .return
 +
+  if !EstateDoor_UseDfr1 == 1
+    JSR EstateDoor_FindStyleEntry : BCS + : JMP .return
+  +
+  endif
   %estate_save_dp()
   STZ.b $00
 .record
@@ -177,7 +225,12 @@ EstateDoor_RestoreTerrain:
 
 EstateDoor_Finish:
   PHA : JSR EstateDoor_GetStyle : BNE + : PLA : RTS
-+ PLA
++
+  if !EstateDoor_UseDfr1 == 1
+    PHX : JSR EstateDoor_FindStyleEntry : PLX : BCS + : PLA : RTS
+  +
+  endif
+  PLA
   ; Source and destination registers differ between the room loader and redraw.
   PHX : PHY : PHA
   %estate_save_dp()
@@ -201,40 +254,65 @@ EstateDoor_Finish:
   LDA.w #6 : STA.b $0A : LDA.w #4
 .height
   STA.b $0C
-  JSR EstateDoor_GetStyle : CMP.w #$0082 : BEQ .estate_lookup
-  LDX.w #0
-.cave_lookup
-  LDA.l CaveDoor_PatternLookup,X : CMP.w #$FFFF : BNE + : JMP .done
-+
-  CMP.b $04 : BEQ .cave_found
-  INX #4 : BRA .cave_lookup
-.cave_found
-  LDA.l CaveDoor_PatternLookup+2,X : TAX
-  BRA .do_stamp
-.estate_lookup
-  LDX.w #0
-.lookup
-  LDA.l EstateDoor_PatternLookup,X : CMP.w #$FFFF : BNE + : JMP .done
-+
-  CMP.b $04 : BEQ .found
-  INX #4 : BRA .lookup
-.found
-  LDA.l EstateDoor_PatternLookup+2,X : TAX
-.do_stamp
-  JSR EstateDoor_Stamp : BCS + : JMP .done
-+
+  if !EstateDoor_UseDfr1 == 1
+    JSR EstateDoor_GetStyle : JSR EstateDoor_FindStyleEntry
+    PHB
+    pushns
+    namespace off
+    SEP #$20
+    LDA.l WallSel_DoorFrameStyleTable+3,X : PHA : PLB
+    REP #$20
+    LDA.l WallSel_DoorFrameStyleTable+1,X : TAY
+    pullns
+  .lookup
+    LDA.w $0000,Y : CMP.w #$FFFF : BNE + : PLB : JMP .done
+  +
+    CMP.b $04 : BEQ .found
+    INY #4 : BRA .lookup
+  .found
+    LDA.w $0002,Y : TAX
+    LDA.b $04 : PHA
+    JSR EstateDoor_Stamp
+    BCS +
+      PLA : PLB : JMP .done
+  +
+    PLA
+    PLB
+  else
+    JSR EstateDoor_GetStyle : CMP.w #$0082 : BEQ .estate_lookup
+    LDX.w #0
+  .cave_lookup
+    LDA.l CaveDoor_PatternLookup,X : CMP.w #$FFFF : BNE + : JMP .done
+  +
+    CMP.b $04 : BEQ .cave_found
+    INX #4 : BRA .cave_lookup
+  .cave_found
+    LDA.l CaveDoor_PatternLookup+2,X : TAX
+    SEP #$20 : LDA.b #$45 : PHB : PHA : PLB : REP #$20
+    BRA .do_stamp
+  .estate_lookup
+    LDX.w #0
+  .lookup
+    LDA.l EstateDoor_PatternLookup,X : CMP.w #$FFFF : BNE + : JMP .done
+  +
+    CMP.b $04 : BEQ .found
+    INX #4 : BRA .lookup
+  .found
+    LDA.l EstateDoor_PatternLookup+2,X : TAX
+    SEP #$20 : LDA.b #$45 : PHB : PHA : PLB : REP #$20
+  .do_stamp
+    LDA.b $04 : PHA
+    JSR EstateDoor_Stamp : BCS + : PLA : PLB : JMP .done
+  +
+    PLA : PLB
+  endif
   ; For a breakable wall, the room-facing pair of cells belongs to walking
   ; floor in both states. The native door attributes still gate the throat.
-  TXA : SEC : SBC.w #48
-  CMP.w #EstateArt_Sealed_N : BEQ .northLip : CMP.w #EstateArt_Blasted_N : BEQ .northLip
-  CMP.w #CaveArt_Sealed_N : BEQ .northLip : CMP.w #CaveArt_Blasted_N : BEQ .northLip
-  CMP.w #EstateArt_Sealed_S : BEQ .southLip : CMP.w #EstateArt_Blasted_S : BEQ .southLip
-  CMP.w #CaveArt_Sealed_S : BEQ .southLip : CMP.w #CaveArt_Blasted_S : BEQ .southLip
-  CMP.w #EstateArt_Sealed_W : BEQ .westLip : CMP.w #EstateArt_Blasted_W : BEQ .westLip
-  CMP.w #CaveArt_Sealed_W : BEQ .westLip : CMP.w #CaveArt_Blasted_W : BEQ .westLip
-  CMP.w #EstateArt_Sealed_E : BEQ .eastLip : CMP.w #EstateArt_Blasted_E : BEQ .eastLip
-  CMP.w #CaveArt_Sealed_E : BEQ .eastLip : CMP.w #CaveArt_Blasted_E : BEQ + : JMP .done
-+
+  CMP.w #$281E : BEQ .northLip : CMP.w #$290E : BEQ .northLip
+  CMP.w #$2AE0 : BEQ .southLip : CMP.w #$2BD0 : BEQ .southLip
+  CMP.w #$2D2A : BEQ .westLip  : CMP.w #$2E1A : BEQ .westLip
+  CMP.w #$2F2A : BEQ .eastLip  : CMP.w #$301A : BEQ .eastLip
+  JMP .done
 .eastLip
   LDX.b $04 : LDA.w #$00EC
   STA.l !EstateDoor_Records-96+32,X : STA.l !EstateDoor_Records-96+48,X : BRA .done
@@ -270,7 +348,7 @@ EstateDoor_Stamp:
 .capture
   LDA.b [$00],Y : STA.l !EstateDoor_Records,X
 .paint
-  PLX : LDA.l $450000,X : CMP.w #$FFFF : BNE .store
+  PLX : LDA.w $0000,X : CMP.w #$FFFF : BNE .store
   ; Each source is two tile8s inside the room, preserving the local repeat
   ; phase. Both stack words are 16-bit (column counter, then sample offset).
   TYA : CLC : ADC $03,S : PHY : TAY : LDA.b [$00],Y : PLY
@@ -298,22 +376,60 @@ EstateDoor_GrandExitVanilla:
   NOP
 pullpc
 EstateDoor_GrandExit:
-  JSR EstateDoor_GetStyle : CMP.w #$0082 : BEQ .estate
-  LDY.w #$2656 : LDA.w #10 : JML $019DA2
-.estate
-  LDA.b $08 : PHA
-  LDY.w #$2656 : LDA.w #10 : JSL EstateDoor_GrandExitVanilla
-  PLA
-  PHP : PHX : PHY : PHA
-  %estate_save_dp()
-  LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
-  LDA $0F,S : CLC : ADC.w #$0100 : STA.b $08
-  LDA.w #10 : STA.b $0A : LDA.w #6 : STA.b $0C
-  LDA.w #1 : STA.b $06
-  LDX.w #EstateArt_Grandexit_S : JSR EstateDoor_Stamp
-  %estate_restore_dp()
-  PLA : PLY : PLX : PLP
-  JML $01AAD6
+  if !EstateDoor_UseDfr1 == 1
+    JSR EstateDoor_GetStyle : BNE + : JMP .vanilla
+  +
+    JSR EstateDoor_FindStyleEntry : BCS + : JMP .vanilla
+  +
+    pushns : namespace off
+    LDA.l WallSel_DoorFrameStyleTable+5,X
+    pullns
+    BNE + : JMP .vanilla
+  +
+    LDA.b $08 : PHA
+    LDY.w #$2656 : LDA.w #10 : JSL EstateDoor_GrandExitVanilla
+    PLA
+    PHP : PHX : PHY : PHA
+    %estate_save_dp()
+    LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
+    LDA $0F,S : CLC : ADC.w #$0100 : STA.b $08
+    LDA.w #10 : STA.b $0A : LDA.w #6 : STA.b $0C
+    LDA.w #1 : STA.b $06
+    JSR EstateDoor_GetStyle : JSR EstateDoor_FindStyleEntry
+    PHB
+    pushns : namespace off
+    SEP #$20
+    LDA.l WallSel_DoorFrameStyleTable+6,X : PHA : PLB
+    REP #$20
+    LDA.l WallSel_DoorFrameStyleTable+4,X : TAX
+    pullns
+    JSR EstateDoor_Stamp
+    PLB
+    %estate_restore_dp()
+    PLA : PLY : PLX : PLP
+    JML $01AAD6
+  .vanilla
+    LDY.w #$2656 : LDA.w #10 : JML $019DA2
+  else
+    JSR EstateDoor_GetStyle : CMP.w #$0082 : BEQ .estate
+    LDY.w #$2656 : LDA.w #10 : JML $019DA2
+  .estate
+    LDA.b $08 : PHA
+    LDY.w #$2656 : LDA.w #10 : JSL EstateDoor_GrandExitVanilla
+    PLA
+    PHP : PHX : PHY : PHA
+    %estate_save_dp()
+    LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
+    LDA $0F,S : CLC : ADC.w #$0100 : STA.b $08
+    LDA.w #10 : STA.b $0A : LDA.w #6 : STA.b $0C
+    LDA.w #1 : STA.b $06
+    SEP #$20 : LDA.b #EstateArt_Grandexit_S>>16 : PHB : PHA : PLB : REP #$20
+    LDX.w #EstateArt_Grandexit_S : JSR EstateDoor_Stamp
+    PLB
+    %estate_restore_dp()
+    PLA : PLY : PLX : PLP
+    JML $01AAD6
+  endif
 
 ; Spiral staircases (0x0138 UP / 0x0139 DOWN): run vanilla 4x3 copy + priority
 ; writes, then upgrade to 6x4 Minish Cap frames in Estate ($82) & Caves ($81/$89).
@@ -343,24 +459,60 @@ EstateDoor_SpiralStair:
   LDA.w #$00AF : JSL RoomState_TestRoom_Long : BCS .pick
   PLX : JML $01A583
 .pick
-  PLA                              ; A = #$1148 (UP) or #$1160 (DOWN)
-  CPY.w #$0082 : BEQ .estate_stair
-  CMP.w #$1148 : BEQ +
-  LDX.w #CaveArt_StairDown_N : BRA .do_stamp
-+ LDX.w #CaveArt_StairUp_N : BRA .do_stamp
-.estate_stair
-  CMP.w #$1148 : BEQ +
-  LDX.w #EstateArt_StairDown_N : BRA .do_stamp
-+ LDX.w #EstateArt_StairUp_N
-.do_stamp
-  %estate_save_dp()
-  LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
-  LDA.b $08 : DEC : DEC : STA.b $08
-  LDA.w #6 : STA.b $0A : LDA.w #4 : STA.b $0C
-  LDA.w #0 : STA.b $06
-  JSR EstateDoor_Stamp
-  %estate_restore_dp()
-  JML $01A583
+  if !EstateDoor_UseDfr1 == 1
+    TYA : JSR EstateDoor_FindStyleEntry : BCS +
+    PLX : JML $01A583
+  +
+    LDA $01,S
+    CMP.w #$1148 : BEQ +
+      INX #3
+    +
+    pushns : namespace off
+    LDA.l WallSel_DoorFrameStyleTable+8,X
+    pullns
+    BNE +
+    PLX : JML $01A583
+  +
+    PLA
+    PHB
+    pushns : namespace off
+    SEP #$20
+    LDA.l WallSel_DoorFrameStyleTable+9,X : PHA : PLB
+    REP #$20
+    LDA.l WallSel_DoorFrameStyleTable+7,X : TAX
+    pullns
+  .do_stamp
+    %estate_save_dp()
+    LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
+    LDA.b $08 : DEC : DEC : STA.b $08
+    LDA.w #6 : STA.b $0A : LDA.w #4 : STA.b $0C
+    LDA.w #0 : STA.b $06
+    JSR EstateDoor_Stamp
+    %estate_restore_dp()
+    PLB
+    JML $01A583
+  else
+    PLA                              ; A = #$1148 (UP) or #$1160 (DOWN)
+    CPY.w #$0082 : BEQ .estate_stair
+    CMP.w #$1148 : BEQ +
+    LDX.w #CaveArt_StairDown_N : BRA .do_stamp
+  + LDX.w #CaveArt_StairUp_N : BRA .do_stamp
+  .estate_stair
+    CMP.w #$1148 : BEQ +
+    LDX.w #EstateArt_StairDown_N : BRA .do_stamp
+  + LDX.w #EstateArt_StairUp_N
+  .do_stamp
+    SEP #$20 : LDA.b #$45 : PHB : PHA : PLB : REP #$20
+    %estate_save_dp()
+    LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
+    LDA.b $08 : DEC : DEC : STA.b $08
+    LDA.w #6 : STA.b $0A : LDA.w #4 : STA.b $0C
+    LDA.w #0 : STA.b $06
+    JSR EstateDoor_Stamp
+    %estate_restore_dp()
+    PLB
+    JML $01A583
+  endif
 
 incsrc "Dungeons/Data/mc_kits/glacia_estate_timber/estate_door_patterns.asm"
 incsrc "Dungeons/Data/mc_kits/glacia_droplets_cave/cave_door_patterns.asm"
