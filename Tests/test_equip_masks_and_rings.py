@@ -52,6 +52,7 @@ STUB_DECOMP_SWORD = 0x00D2C8
 STUB_LOAD_SWORD_PAL = 0x1BED03
 STUB_SHOW_MSG_UNCOND = 0x05E219
 STUB_GET_RANDOM_INT = 0x0DBA71
+STUB_DASH_DUST = 0x098FBA
 
 
 def _extract_brace_block(path: Path, label: str) -> str:
@@ -256,6 +257,7 @@ class ExtraMasksFixture(Fixture):
     def __init__(self, lib, rom: bytes, labels: dict[str, int]):
         super().__init__(lib, rom, labels)
         self.stubs = {
+            STUB_DASH_DUST: "dash_dust",
             STUB_OAM_B: "oam_b",
             STUB_OAM_C: "oam_c",
             STUB_OAM_D: "oam_d",
@@ -277,7 +279,10 @@ class ExtraMasksFixture(Fixture):
         self.cpu.db = 0x07
 
     def stub(self, name: str):
-        if name in ("oam_b", "oam_c", "oam_d"):
+        if name == "dash_dust":
+            assert self.cpu.a & 0xFF == 0x1E and self.cpu.y == 0
+            self.calls.append(name)
+        elif name in ("oam_b", "oam_c", "oam_d"):
             size = self.cpu.a & 0xFF
             off = self._oam_d_off
             self._oam_d_off = 0x0030 + ((off - 0x0030 + size) & 0x007F)
@@ -471,6 +476,29 @@ class TestEquipMasksAndRings(unittest.TestCase):
             fx.run_jsl("ExtraMasks_ApplyPalette", a=mask_id, db=0x3A)
             self.assertEqual(fx.get(0xBC), exp_bank)
             self.assertEqual(fx.sp7_calls, [(exp_bank, 0xF000)])
+
+    def test_goron_roll_dust_requires_dry_movement_and_a_free_slot(self):
+        for state, moved, wet, full, frame, expected in (
+            (2, True, False, False, 8, 1), (3, True, False, False, 8, 1),
+            (2, False, False, False, 8, 0), (2, True, True, False, 8, 0),
+            (2, True, False, True, 8, 0), (2, True, False, False, 9, 0),
+        ):
+            with self.subTest(state=state, moved=moved, wet=wet, full=full, frame=frame):
+                fx = self.make_fx()
+                fx.setup_link(mask=0x0B)
+                fx.put(0x7EF466, 1)
+                for name, value in (("Goron_RollState", state), ("Goron_RollTimer", 4),
+                                    ("Goron_AreaKey", 0x42), ("Goron_PrevX", int(moved)),
+                                    ("Goron_PrevY", 0)):
+                    fx.put(fx.addr(name), value)
+                fx.put(0xF0, 0x40)
+                fx.put(0x1A, frame)
+                fx.put(0x0351, int(wet))
+                if full:
+                    for i in range(5):
+                        fx.put(0x0C4A + i, 0x0A)
+                fx.run_jsl("ExtraMasks_YActionTick")
+                self.assertEqual(fx.calls.count("dash_dust"), expected)
 
     def test_goron_overworld_punch_keeps_its_world_position(self):
         for facing, dx, dy in ((0, 0, -18), (2, 0, 16), (4, -16, 0), (6, 16, 0)):

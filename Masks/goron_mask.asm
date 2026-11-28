@@ -31,6 +31,7 @@ endif
 !GORON_SPIKE_DIAG   = $28
 !GORON_BONK_VEL     = $10
 
+!GORON_ADD_DASH_DUST       = $098FBA ; AncillaAdd_DashDust
 !GORON_SPIKE_CHARGE_FRAMES = 36
 !GORON_SPIKE_MP_INTERVAL   = 16
 !GORON_SWITCH_RAM          = $0240 ; SwitchRam in Sprites/Objects/mineswitch.asm & switch_track.asm
@@ -428,6 +429,18 @@ Goron_YActionTick:
     +
     BRA .after_stall
 .moved
+  ; Use the moving boots puff on dry ground. Avoid the allocator's
+  ; replacement path when all five gameplay ancilla slots are busy.
+  LDA.b $1A : AND.b #$07 : BNE .save_pos_only
+  LDA.w $0351 : BNE .save_pos_only
+  LDX.b #$04
+.dust_slot
+  LDA.w $0C4A, X : BEQ .dust
+  DEX : BPL .dust_slot
+  BRA .save_pos_only
+.dust
+  LDY.b #$00 : LDA.b #$1E
+  JSL !GORON_ADD_DASH_DUST
 .save_pos_only
   LDA.b $22 : STA.l Goron_PrevX
   LDA.b $20 : STA.l Goron_PrevY
