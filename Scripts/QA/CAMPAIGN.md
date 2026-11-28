@@ -101,6 +101,8 @@ For local help with an informed movement decision, use `--consult-model auto`. T
 
 By default, consultation starts after three stationary movement decisions or when the informed controller has no route. The CLI allows two consultations across a continuing policy. The Dock entry allows eight. `--consult-on-beat-start` also checks a chapter's first walk. An explicit `--consult-model "$LOCAL_ADVISOR_ID"` uses a caller-owned model at a loopback endpoint. `campaign_consult.py --help` describes the separate Markdown packet for a human agent.
 
+For a dungeon camera regression in `paired_replay.py`, start file select with the exterior save and use `setup.from_file_select: true`. Align Link with the doorway using controller steps, then use `{"kind":"walk_dungeon_entrance","entrance":"$27","room":"$98"}`. The step checks the entrance selected by the game, the settled room and Link's position on screen. At a minecart border, wait for the first scroll to settle and use `{"kind":"check_dungeon_camera","room":"$89"}` there and again at dismount. Keep the recording and checkpoint paired with the cartridge hash. Moving Link across a room quadrant by writing coordinates can leave the scroll quadrant behind.
+
 For OOSR v2, the normal-entrance atlas reads the cartridge data directly. When the installed `z3ed` cannot describe interior door geometry, the player records the diagnostic and can use vision. A compatible existing executable can be supplied through `OOS_Z3ED_BIN`.
 
 ## Storage and resumption
