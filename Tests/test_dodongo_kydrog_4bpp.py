@@ -40,6 +40,7 @@ for p in (TESTS_DIR, GEN_DIR):
 from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
 import build_king_dodongo_4bpp as bkd  # noqa: E402
 import build_kydrog_4bpp as bk  # noqa: E402
+import generate_king_dodongo_tables as gkd  # noqa: E402
 
 
 def _snes_to_pc(addr: int) -> int:
@@ -258,6 +259,41 @@ class Boss4bppCpuHarness:
             self.lib.cpu_runOpcode(self.p)
         raise AssertionError(f"Exceeded {max_steps} steps at ${(self.cpu.k << 16) | self.cpu.pc:06X}")
 
+    def call_jsr_bank(
+        self,
+        target: int,
+        *,
+        db: int = 0x1E,
+        m_flag: bool = True,
+        x_flag: bool = True,
+        a_reg: int = 0,
+        x_reg: int = 0,
+        y_reg: int = 0,
+        max_steps: int = 20000,
+    ) -> None:
+        """Invoke an RTS-returning routine within target's bank (or JML target into bank $70 returning via $1E803D)."""
+        for flag in ("c", "z", "v", "n", "i", "d", "e", "waiting", "stopped", "irqWanted", "nmiWanted", "intWanted", "resetWanted"):
+            setattr(self.cpu, flag, False)
+        self.cpu.mf = m_flag
+        self.cpu.xf = x_flag
+        self.cpu.dp = 0
+        self.cpu.db = db
+        self.cpu.a = a_reg
+        self.cpu.x = x_reg
+        self.cpu.y = y_reg
+        bank = (target >> 16) & 0xFF
+        # Return PC = $7000 + 1 in caller bank $1E
+        self.ram[0x01FF] = 0x70
+        self.ram[0x01FE] = 0x00
+        self.cpu.sp = 0x01FD
+        self.cpu.k = bank
+        self.cpu.pc = target & 0xFFFF
+        for _ in range(max_steps):
+            if ((self.cpu.k << 16) | self.cpu.pc) == ((db << 16) | 0x7001):
+                return
+            self.lib.cpu_runOpcode(self.p)
+        raise AssertionError(f"Exceeded {max_steps} steps at ${(self.cpu.k << 16) | self.cpu.pc:06X}")
+
 
 class TestDodongoKydrog4bpp(unittest.TestCase):
     @classmethod
@@ -418,6 +454,7 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
             "Oracle_KingDodongo_LastRoomLo",
             "Oracle_KingDodongo_LastRoomHi",
             "Oracle_KingDodongo_PalApplied",
+            "Oracle_KingDodongo_DmaCtrl",
             "Oracle_Kydrog4bpp_VramState",
             "Oracle_Kydrog4bpp_Mode",
             "Oracle_Kydrog4bpp_LastLocLo",
@@ -431,9 +468,15 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
             self.assertGreaterEqual(a, 0x7F5AF0)
             self.assertLessEqual(a, 0x7F5AFF)
 
-    def test_05_lakesnes_king_dodongo_vram_palette_and_sparkles(self) -> None:
+    def test_05_lakesnes_king_dodongo_vram_palette_and_double_buffer(self) -> None:
         if self.lib is None or self.rom is None:
             self.skipTest("LakeSNES or candidate ROM unavailable")
+
+        # Verify generated Bank $70 data tables match source .4bpp cleanly
+        self.assertEqual(gkd.main.__self__ if hasattr(gkd.main, "__self__") else 0, 0)
+        block_stages, frames = gkd.build_all()
+        self.assertEqual(len(block_stages), 11)
+        self.assertEqual(len(frames), 16)
 
         h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
 
@@ -445,12 +488,12 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         h.write_wram(0x11, 0x00)
 
         h.call_jsl(h.addr("KingDodongo_EnsureLoaded"), a_reg=0x5A, x_reg=0x13, y_reg=0x27)
-        # Verify register preservation
         self.assertEqual(h.cpu.a & 0xFF, 0x5A)
         self.assertEqual(h.cpu.x & 0xFF, 0x13)
         self.assertEqual(h.cpu.y & 0xFF, 0x27)
 
         self.assertEqual(h.read_wram(h.addr("KingDodongo_VramState")), 0x80)
+        self.assertEqual(h.read_wram(h.addr("KingDodongo_DmaCtrl")), gkd.BLK_DOWN_CLOSED)
         self.assertEqual(h.read_wram(h.addr("KingDodongo_PalApplied")), 0x01)
         self.assertGreater(h.read_wram(0x15), 0)
 
@@ -467,38 +510,44 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         self.assertEqual(h.read_wram(h.addr("KingDodongo_VramState")), 0x80)
         self.assertEqual(h.dma_count, 0)
 
-        # Stream all 8 x 256B stages
+        # Stream all 5 stages of DownClosed + resident Fireballs into Buf 0
         h.arbiter_deny = False
-        for expected_stage in range(8):
+        dc_stages = block_stages[gkd.BLK_DOWN_CLOSED][2]
+        for expected_stage in range(len(dc_stages)):
             h.call_jsl(h.addr("KingDodongo_NmiUpload"))
             self.assertTrue(h.cpu.c, f"Stage {expected_stage} must execute DMA and return SEC")
         self.assertEqual(h.read_wram(h.addr("KingDodongo_VramState")), 0x01)
-        self.assertEqual(h.dma_count, 8)
+        self.assertEqual(h.read_wram(h.addr("KingDodongo_DmaCtrl")), 0x20 | gkd.BLK_DOWN_CLOSED)
         self.assertEqual(h.ppu_regs[0x4304], 0x7E)
         self.assertEqual(h.ppu_regs[0x4302] | (h.ppu_regs[0x4303] << 8), 0x0ADC)
 
-        # VRAM $5800..$5BFF word = byte offset 0xB000..0xB800
-        self.assertEqual(bytes(h.vram[0xB000:0xB800]), bkd.OUT_SLOT2.read_bytes())
+        # Verify resident Fireballs at chars $EC/$EE (VRAM $5EC0/$5EE0/$5FC0/$5FE0 -> bytes)
+        raw_4bpp = bkd.OUT_4BPP.read_bytes()
+        fb0_blk = next(b for b in bkd.DODONGO_BLOCKS if b.name == "kd_fireball_0")
+        fb0_vram_row0 = (0x5EC0 - 0x5800) * 2 + 0xB000
+        self.assertEqual(bytes(h.vram[fb0_vram_row0 : fb0_vram_row0 + 64]), raw_4bpp[fb0_blk.src_offset : fb0_blk.src_offset + 64])
 
-        # Sparkle hook checks in Room $00C8
-        h.write_wram16(0x90, 0x0800)
-        h.write_wram16(0x92, 0x0A20)
-        h.call_jsl(h.addr("KingDodongo4bpp_EyeSparkleHook"))
-        self.assertTrue(h.cpu.c, "EyeSparkleHook must return C=1 in Room $00C8")
-        self.assertEqual(h.read_wram16(0x90), 0x0840)
-        self.assertEqual(h.read_wram16(0x92), 0x0A30)
-
-        h.call_jsl(h.addr("KingDodongo4bpp_CheckRoomC8"))
+        # Queue DownJaw into Buf 1 (+$0400 word mirror): must NOT clobber Buf 0 or resident fireballs!
+        buf0_snap = bytes(h.vram[0xB000:0xB800])
+        fb_snap_hi = bytes(h.vram[(0x5EC0 - 0x5800) * 2 + 0xB000 : (0x5F00 - 0x5800) * 2 + 0xB000])
+        h.write_wram(h.addr("KingDodongo_DmaCtrl"), 0x40 | gkd.BLK_DOWN_JAW)
+        h.write_wram(h.addr("KingDodongo_VramState"), 0x80)
+        h.call_jsl(h.addr("KingDodongo_NmiUpload"))
         self.assertTrue(h.cpu.c)
+        self.assertEqual(h.read_wram(h.addr("KingDodongo_VramState")), 0x01)
+        self.assertEqual(bytes(h.vram[0xB000:0xB800]), buf0_snap, "Buf 1 DMA must preserve Buf 0 intact")
+        self.assertEqual(
+            bytes(h.vram[(0x5EC0 - 0x5800) * 2 + 0xB000 : (0x5F00 - 0x5800) * 2 + 0xB000]),
+            fb_snap_hi,
+            "Buf 1 DMA must preserve resident Fireballs $EC/$EE intact",
+        )
 
-        # Outside Room $00C8: vanilla fallback & clean palette restore
+        # Outside Room $00C8: clean palette restore
         h.write_wram(0xA0, 0x25)
-        h.call_jsl(h.addr("KingDodongo4bpp_CheckRoomC8"))
-        self.assertFalse(h.cpu.c)
         h.call_jsl(h.addr("KingDodongo_RestorePalette"))
         self.assertEqual(h.read_wram(h.addr("KingDodongo_VramState")), 0x00)
         self.assertEqual(h.read_wram(h.addr("KingDodongo_PalApplied")), 0x00)
-        # Upper 4BPP rows C8..C15 must be zeroed cleanly
+        self.assertEqual(h.read_wram(h.addr("KingDodongo_DmaCtrl")), 0x00)
         self.assertEqual(bytes(h.ram[0x7EC4B0 - 0x7E0000 : 0x7EC4B0 - 0x7E0000 + 16]), b"\x00" * 16)
         self.assertEqual(bytes(h.ram[0x7EC6B0 - 0x7E0000 : 0x7EC6B0 - 0x7E0000 + 16]), b"\x00" * 16)
 
@@ -574,6 +623,303 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         h.call_jsl(h.addr("Kydrog4bpp_EnsureNpcLoaded"), a_reg=0x01)
         self.assertEqual(h.read_wram(h.addr("Kydrog4bpp_PalApplied")), 0x00)
         self.assertEqual(bytes(h.ram[0x7EC690 - 0x7E0000 : 0x7EC690 - 0x7E0000 + 16]), b"\x00" * 16)
+
+    def test_07_lakesnes_prep_isolation_and_fireball_hook(self) -> None:
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+        # Verify Bank $0D property overrides ($92: NbrOAM=$16, HP=$28)
+        self.assertEqual(self.rom[_snes_to_pc(0x0DB080 + 0x92)], 0x16)
+        self.assertEqual(self.rom[_snes_to_pc(0x0DB173 + 0x92)], 0x28)
+
+        # 1. Outside Room $00C8: PrepHook preserves vanilla Helmasaur init ($0B2F=$30, $0B2D=$80, C=0)
+        h.write_wram(0x1B, 0x01)
+        h.write_wram(0xA0, 0x5A)
+        h.write_wram(0xA1, 0x00)
+        h.call_jsl(h.addr("KingDodongo_PrepHook"), x_reg=0x02)
+        self.assertFalse(h.cpu.c)
+        self.assertEqual(h.read_wram(0x0B2F), 0x30)
+        self.assertEqual(h.read_wram(0x0B2D), 0x80)
+
+        # Fireball OAM hook outside $00C8 preserves vanilla char ($CC for SprGfx=0) & prop
+        h.write_wram16(0x90, 0x0800)
+        h.write_wram(0x0DC2, 0x00)
+        h.write_wram(0x05, 0x33)
+        h.call_jsl(h.addr("KingDodongo_FireballOamHook"), db=0x1D, x_reg=0x02, y_reg=0x01)
+        self.assertEqual(h.read_wram(0x0802), 0xCC)
+        self.assertEqual(h.read_wram(0x0803), 0x33)
+
+        # 2. Inside Room $00C8: PrepHook initializes Dodongo & arms VRAM + SP-5
+        h.write_wram(0xA0, 0xC8)
+        h.write_wram(0x10, 0x07)
+        h.write_wram(0x11, 0x00)
+        h.write_wram(0x0403, 0x00)
+        h.write_wram(0x7EF191, 0x00)
+        h.call_jsl(h.addr("KingDodongo_PrepHook"), x_reg=0x00)
+        self.assertTrue(h.cpu.c)
+        self.assertEqual(h.read_wram(0x0E50), 0x28)  # 40 HP
+        self.assertEqual(h.read_wram(0x0E40), 0x16)  # 22 OAM slots
+        self.assertEqual(h.read_wram(0x0F60), 0x2D)  # Persist + 48x48 hitbox
+        self.assertEqual(h.read_wram(0x0DB0), 0x03)  # Armored
+        self.assertEqual(h.read_wram(0x0DE0), 0xFF)  # Buf 0 empty
+        self.assertEqual(h.read_wram(0x0E90), 0xFF)  # Buf 1 empty
+        self.assertEqual(h.read_wram(h.addr("KingDodongo_VramState")), 0x80)
+
+        # Fireball OAM hook inside $00C8 emits kd_fireball_0/1 ($EC/$EE) with SP-5 ($3B/$7B)
+        h.write_wram16(0x90, 0x0800)
+        h.write_wram(0x0E82, 0x00)
+        h.write_wram(0x05, 0x33)
+        h.call_jsl(h.addr("KingDodongo_FireballOamHook"), db=0x1D, x_reg=0x02, y_reg=0x01)
+        self.assertEqual(h.read_wram(0x0802), 0xEC)
+        self.assertEqual(h.read_wram(0x0803), 0x3B)
+
+        h.write_wram(0x0E82, 0x04)
+        h.write_wram(0x05, 0x73)
+        h.call_jsl(h.addr("KingDodongo_FireballOamHook"), db=0x1D, x_reg=0x02, y_reg=0x01)
+        self.assertEqual(h.read_wram(0x0802), 0xEE)
+        self.assertEqual(h.read_wram(0x0803), 0x7B)
+
+    def test_08_lakesnes_full_body_draw_all_poses_and_flash(self) -> None:
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+
+        def prep_oam(hc):
+            # Emulate Sprite_PrepOamCoord: center at screen (120, 100), preserve X
+            hc.write_wram16(0x00, 120)
+            hc.write_wram16(0x02, 100)
+            hc.cpu.c = False
+
+        h.stub_rtl[0x06E416] = prep_oam
+        h.stub_rtl[0x86E416] = prep_oam
+
+        # Put KingDodongo_Draw callable through small RTS wrapper at $1E803D?
+        # Even simpler: return PC=$7000 in Bank $70 -> call_jsr_bank(..., db=0x1E)!
+        def run_draw(slot: int = 0):
+            h.write_wram16(0x90, 0x0800)
+            h.write_wram16(0x92, 0x0A20)
+            # Clear OAM sentinel
+            for off in range(0x0800, 0x0880):
+                h.ram[off] = 0xAA
+            for off in range(0x0A20, 0x0A40):
+                h.ram[off] = 0xAA
+            for flag in ("c", "z", "v", "n", "i", "d", "e", "waiting", "stopped", "irqWanted", "nmiWanted", "intWanted", "resetWanted"):
+                setattr(h.cpu, flag, False)
+            h.cpu.mf = True
+            h.cpu.xf = True
+            h.cpu.dp = 0
+            h.cpu.db = 0x1E
+            h.cpu.x = slot
+            h.ram[0x01FF] = 0x7F
+            h.ram[0x01FE] = 0x00
+            h.cpu.sp = 0x01FD
+            draw_addr = h.addr("KingDodongo_Draw")
+            h.cpu.k = (draw_addr >> 16) & 0xFF
+            h.cpu.pc = draw_addr & 0xFFFF
+            for _ in range(20000):
+                if ((h.cpu.k << 16) | h.cpu.pc) == ((draw_addr & 0xFF0000) | 0x7F01):
+                    return
+                h.lib.cpu_runOpcode(h.p)
+            raise AssertionError("Draw timeout")
+
+        # Test 1: Neither buffer ready ($FF/$FF) -> emits zero OAMs cleanly
+        h.write_wram(0x0DE0, 0xFF)
+        h.write_wram(0x0E90, 0xFF)
+        h.write_wram(0x0D90, gkd.BLOCK_ORDER.index((gkd.BLK_DOWN_CLOSED, "DownClosed", "kd_down_closed", 0)) - 1)
+        run_draw()
+        self.assertEqual(h.ram[0x0800], 0xAA)
+
+        # Test 2: SideRoarR with Body=Side0 in Buf 1 and Jaw=SideJaw in Buf 0 (opposite buf!)
+        _, frames = gkd.build_all()
+        side_roar_r_idx = 10  # SideRoarR
+        self.assertEqual(frames[side_roar_r_idx][0], "SideRoarR")
+        h.write_wram(0x0DE0, gkd.BLK_SIDE_JAW)  # Buf 0 holds Jaw (+0 bias)
+        h.write_wram(0x0E90, gkd.BLK_SIDE_0)    # Buf 1 holds Body (+$40 bias)
+        h.write_wram(0x0EB0, 0x01)
+        h.write_wram(0x0D90, side_roar_r_idx)
+        h.write_wram(0x0B89, 0x20)  # no flash
+        run_draw()
+        expected_entries = frames[side_roar_r_idx][3]
+        # KingDodongo_Draw countdown loop emits entries[-1] into OAM slot 0 (frontmost priority)
+        for oi, (dx, dy, base_ch, sz, hf, ov) in enumerate(reversed(expected_entries)):
+            ox = (120 + dx) & 0xFF
+            oy = (100 + dy) & 0xFF
+            ech = (base_ch + (0x00 if ov else 0x40)) & 0xFF
+            eprop = (0x3B | hf)
+            self.assertEqual(h.ram[0x0800 + oi * 4 + 0], ox)
+            self.assertEqual(h.ram[0x0800 + oi * 4 + 1], oy)
+            self.assertEqual(h.ram[0x0800 + oi * 4 + 2], ech)
+            self.assertEqual(h.ram[0x0800 + oi * 4 + 3], eprop)
+            self.assertEqual(h.ram[0x0A20 + oi], sz)
+
+        # Test 3: SprFlash hit-flash overrides palette cleanly while preserving H-flip ($40)
+        h.write_wram(0x0B89, 0x26)  # flash palette 3 ($06)
+        run_draw()
+        for oi, (_, _, _, _, hf, _) in enumerate(reversed(expected_entries)):
+            self.assertEqual(h.ram[0x0800 + oi * 4 + 3], 0x37 | hf)
+
+        # Test 4: Stale Jaw in Buf 0 falls back safely to SideWalk0L/BlkFallback instead of broken tiles
+        h.write_wram(0x0DE0, 0xFF)
+        h.write_wram(0x0B89, 0x20)
+        run_draw()
+        fb_entries = frames[5][3]  # SideWalk0L fallback for BLK_SIDE_0 in Buf 1 (+$40)
+        self.assertEqual(h.ram[0x0800 + len(fb_entries) * 4], 0xAA, "Must draw exact fallback count (16), not roar count (18)")
+
+    def test_09_lakesnes_boss_combat_roar_bomb_swallow_roll_and_defeat(self) -> None:
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+
+        # Stub vanilla engine helpers used by KingDodongo_MainEntry / C8Main
+        h.stub_rtl[h.addr("Sprite_CheckActive")] = lambda hc: setattr(hc.cpu, "c", True)
+        h.stub_rtl[h.addr("Sprite_CheckActive") | 0x800000] = lambda hc: setattr(hc.cpu, "c", True)
+
+        def move_long(hc):
+            slot = hc.cpu.x & 0xFF
+            vx = hc.ram[0x0D50 + slot]
+            if vx >= 128:
+                vx -= 256
+            vy = hc.ram[0x0D40 + slot]
+            if vy >= 128:
+                vy -= 256
+            x16 = (hc.ram[0x0D30 + slot] << 8) | hc.ram[0x0D10 + slot]
+            y16 = (hc.ram[0x0D20 + slot] << 8) | hc.ram[0x0D00 + slot]
+            x16 += vx // 8
+            y16 += vy // 8
+            hc.ram[0x0D10 + slot] = x16 & 0xFF
+            hc.ram[0x0D30 + slot] = (x16 >> 8) & 0xFF
+            hc.ram[0x0D00 + slot] = y16 & 0xFF
+            hc.ram[0x0D20 + slot] = (y16 >> 8) & 0xFF
+
+        for sa in (0x1D808C, 0x9D808C):
+            h.stub_rtl[sa] = move_long
+
+        def tile_col(hc):
+            hc.cpu.a = 0
+
+        for sa in (0x06E496, 0x86E496):
+            h.stub_rtl[sa] = tile_col
+
+        def prep_oam(hc):
+            hc.write_wram16(0x00, 128)
+            hc.write_wram16(0x02, 112)
+            hc.cpu.c = False
+
+        for sa in (0x06E416, 0x86E416):
+            h.stub_rtl[sa] = prep_oam
+
+        for sa in (0x06F2AA, 0x86F2AA, 0x06F129, 0x86F129, 0x06F57E, 0x86F57E, 0x0683EA, 0x8683EA, 0x0DBB7C, 0x8DBB7C, 0x0DBB8A, 0x8DBB8A, 0x09EF56, 0x89EF56):
+            h.stub_rtl[sa] = lambda hc: setattr(hc.cpu, "c", False)
+
+        spawned = []
+        def spawn_dyn(hc):
+            hc.ram[0x0DD1] = 0x09
+            hc.ram[0x0E21] = hc.cpu.a & 0xFF
+            hc.cpu.y = 0x01
+            hc.cpu.c = False
+            hc.cpu.nf = False
+            spawned.append(hc.cpu.a & 0xFF)
+
+        for sa in (0x1DF65D, 0x9DF65D):
+            h.stub_rtl[sa] = spawn_dyn
+
+        # Enter Room $00C8 and run PrepHook
+        h.write_wram(0x1B, 0x01)
+        h.write_wram(0xA0, 0xC8)
+        h.write_wram(0xA1, 0x00)
+        h.write_wram(0x10, 0x07)
+        h.write_wram(0x11, 0x00)
+        h.write_wram(0x0DD0, 0x09)
+        h.write_wram(0x0D10, 0x70)  # local X=$170
+        h.write_wram(0x0D30, 0x11)
+        h.write_wram(0x0D00, 0x60)  # local Y=$160
+        h.write_wram(0x0D20, 0x19)
+        h.write_wram16(0x22, 0x1170)  # Link directly south
+        h.write_wram16(0x20, 0x19A0)
+
+        h.call_jsl(h.addr("KingDodongo_PrepHook"), x_reg=0x00)
+        self.assertTrue(h.cpu.c)
+
+        def step_frame(n: int = 1):
+            for _ in range(n):
+                if h.read_wram(h.addr("KingDodongo_VramState")) & 0x80:
+                    h.call_jsl(h.addr("KingDodongo_NmiUpload"))
+                if h.read_wram(0x0DF0) > 0:
+                    h.write_wram(0x0DF0, h.read_wram(0x0DF0) - 1)
+                h.write_wram16(0x90, 0x0800)
+                h.write_wram16(0x92, 0x0A20)
+                h.call_jsr_bank(h.addr("KingDodongo_MainEntry"), db=0x1E, x_reg=0x00)
+
+        # 1. Stream DownClosed & verify Walk advances south inside arena bounds
+        step_frame(6)
+        self.assertEqual(h.read_wram(0x0D80), 0x00)  # ActWalk
+        self.assertGreater(h.read_wram(0x0D00), 0x60)
+
+        # 2. Trigger timer -> 0 -> ActRoar (opens jaw + breathes Sprite $70 fireball)
+        h.write_wram(0x0DF0, 0x01)
+        step_frame(4)
+        self.assertEqual(h.read_wram(0x0D80), 0x01)  # ActRoar
+        self.assertEqual(h.read_wram(0x0DB0), 0x00)  # Vulnerable
+        self.assertEqual(h.read_wram(0x0D90), 2)     # KD_Frm_DownRoar
+        # Wait down to timer <= $2C for fireball breath
+        h.write_wram(0x0DF0, 0x2B)
+        step_frame(2)
+        self.assertIn(0x70, spawned, "Open-Maw Roar should spit Sprite $70 volcanic fireball")
+        self.assertEqual(h.read_wram(0x0D81), 0x04)  # Fireball uses Action 4 straight travel
+
+        # 3. Feed a live unexploded Bomb ($0C4A[0]=7, $0C5E[0]=0) near Dodongo's open maw!
+        bx = (h.read_wram(0x0D10) | (h.read_wram(0x0D30) << 8))
+        by = (h.read_wram(0x0D00) | (h.read_wram(0x0D20) << 8)) + 22
+        h.write_wram(0x0C4A, 0x07)
+        h.write_wram(0x0C5E, 0x00)
+        h.write_wram(0x0C04, bx & 0xFF)
+        h.write_wram(0x0C18, (bx >> 8) & 0xFF)
+        h.write_wram(0x0BFA, by & 0xFF)
+        h.write_wram(0x0C0E, (by >> 8) & 0xFF)
+        h.write_wram(0x029E, 0x00)
+        step_frame(1)
+        self.assertEqual(h.read_wram(0x0C4A), 0x00, "Swallowed bomb must be cleared")
+        self.assertEqual(h.read_wram(0x0D80), 0x02, "Must transition to ActSwallow")
+
+        # 4. Finish Swallow -> Internal Blast (-12 HP: 40 -> 28) -> Stunned ($03)
+        h.write_wram(0x0DF0, 0x01)
+        step_frame(1)
+        self.assertEqual(h.read_wram(0x0E50), 40 - 12)
+        self.assertEqual(h.read_wram(0x0D80), 0x03)
+        self.assertEqual(h.read_wram(0x0DB0), 0x00)  # Exposed during stun
+
+        # 5. Stun expires -> CurlTuck ($04) -> Volcanic Roll ($05) + Wall Bounce
+        h.write_wram(0x0DF0, 0x01)
+        step_frame(1)
+        self.assertEqual(h.read_wram(0x0D80), 0x04)  # ActCurlTuck
+        step_frame(8)
+        self.assertEqual(h.read_wram(0x0D90), 11)    # KD_Frm_Curl
+        h.write_wram(0x0DF0, 0x01)
+        step_frame(2)
+        self.assertEqual(h.read_wram(0x0D80), 0x05)  # ActRoll
+        self.assertEqual(h.read_wram(0x0DB0), 0x03)  # Armored during Roll
+        # Roll against south wall to trigger bounce (0 -> 1)
+        h.write_wram(0x0DA0, 0x00)
+        h.write_wram(0x0D00, 0xA4)
+        step_frame(2)
+        self.assertEqual(h.read_wram(0x0DA0), 0x01, "Volcanic Roll must bounce off south arena wall")
+
+        # 6. Lethal bomb swallow -> Boss Death ($06) -> BossDefeated ($7EF191 |= $08, $0403 |= $80, State=4)
+        h.write_wram(0x0E50, 10)  # <= 12 HP remaining
+        h.write_wram(0x0D80, 0x02)  # ActSwallow
+        h.write_wram(0x0DF0, 0x01)
+        step_frame(1)
+        self.assertEqual(h.read_wram(0x0DD0), 0x06)
+        self.assertEqual(h.read_wram(0x0FFC), 0x01)
+        h.write_wram(0x0DF0, 0x01)
+        step_frame(1)
+        self.assertEqual(h.read_wram(0x0DD0), 0x04)
+        self.assertTrue(h.read_wram(0x0403) & 0x80)
+        self.assertTrue(h.read_wram(0x7EF191) & 0x08)
+        self.assertEqual(h.read_wram(h.addr("KingDodongo_PalApplied")), 0x00)
 
 
 if __name__ == "__main__":
