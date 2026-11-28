@@ -1,5 +1,20 @@
 ; =========================================================
+; Helmet ChuChu ($05) & Giant Helmet ChuChu Miniboss ($05 sub $01)
 ;
+; Subtypes:
+;   00 - Regular Helmet / Mask ChuChu (Gust Jar inhale or Hookshot removes armor)
+;   01..03 - Giant Helmet ChuChu Miniboss, detached helmet, and spore orbs
+;            (implemented in Bank $32: Sprites/Enemies/giant_helmet_chuchu.asm)
+; =========================================================
+
+; Bind Sheet 0xB0 (raw $3D) into Slot 2 of D1-exclusive dungeon spriteset 43
+; (['0x92', '0x91', '0x9D'->'0xB0', '0xAE']) so Helmet ChuChus coexist cleanly
+; alongside Puffstools ($B1, Slot 3 0xAE) and dungeon enemies (Slot 0 0x92).
+pushpc
+assert read1($00DD05) == $2A || read1($00DD05) == $3D, "Dungeon spriteset 43 Slot 2 moved"
+org $00DD05
+  db $3D
+pullpc
 
 !SPRID              = Sprite_HelmetChuchu
 !NbrTiles           = 07  ; 4 death poof + max 3 body + 1 shadow (allocates 8 slots)
@@ -34,6 +49,10 @@
 Sprite_HelmetChuchu_Long:
 {
   PHB : PHK : PLB
+  LDA.w SprSubtype, X : BEQ .regular
+    PLB
+    JML Sprite_GiantChuchu_Long
+  .regular
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
   ; down from $1F to $0A (in Region A slots after SpriteDeath_DrawPoof).
   LDA.w SprState, X : CMP.b #$06 : BNE .draw
@@ -60,6 +79,10 @@ endif
 Sprite_HelmetChuchu_Prep:
 {
   PHB : PHK : PLB
+  LDA.w SprSubtype, X : BEQ .regular_prep
+    PLB
+    JML Sprite_GiantChuchu_Prep
+  .regular_prep
   LDA.l Sword : BEQ +
     DEC A
   +
@@ -68,6 +91,7 @@ Sprite_HelmetChuchu_Prep:
   JSL GetRandomInt : AND.b #$02 : STA.w SprAction, X
   STZ.w SprMiscB, X
   STZ.w SprMiscD, X
+  STZ.w SprMiscE, X
   LDA.w SprAction, X : BNE +
     LDA.b #$04 : STA.w SprFrame, X
   +
@@ -100,8 +124,12 @@ Sprite_HelmetChuchu_Main:
   {
     %StartOnFrame(4)
     %PlayAnimation(4, 5, 16)
+    JSL HelmetChuchu_CheckGustInhale : BCS .pop_helmet
     JSR Sprite_CheckForHookshot : BCC +
       LDA.w SprFlash, X : BEQ +
+      .pop_helmet
+        STZ.w SprMiscE, X
+        LDA.b #$32 : JSL Sound_SetSfx3PanLong
         %GotoAction(1)
     +
     JSL Sprite_CheckDamageFromPlayer
@@ -126,8 +154,12 @@ Sprite_HelmetChuchu_Main:
   {
     %StartOnFrame(2)
     %PlayAnimation(2, 3, 16)
+    JSL HelmetChuchu_CheckGustInhale : BCS .pop_mask
     JSR Sprite_CheckForHookshot : BCC +
       LDA.w SprFlash, X : BEQ +
+      .pop_mask
+        STZ.w SprMiscE, X
+        LDA.b #$32 : JSL Sound_SetSfx3PanLong
         %GotoAction(3)
     +
     JSL Sprite_CheckDamageFromPlayer
@@ -316,6 +348,9 @@ Sprite_HelmetChuchu_Draw:
   .apply_flash
   AND.b #$0E : STA $08
 
+  ; Slot-aware Sheet 0xB0 ($3D) offset: +$00 Slot 0 (OW/Abyss), +$40 Slot 1, +$80 Slot 2 (D1 spr=43).
+  JSL HelmetChuchu_GetChrSlotOffset : STA $09
+
   PHX
   LDX .nbr_of_tiles, Y ;amount of tiles -1
   LDY.b #$00
@@ -344,7 +379,7 @@ Sprite_HelmetChuchu_Draw:
 
   PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
   INY
-  LDA .chr, X : STA ($90), Y
+  LDA .chr, X : CLC : ADC $09 : STA ($90), Y
   INY
   LDA .properties, X : EOR $08 : STA ($90), Y
 
@@ -410,3 +445,4 @@ Sprite_HelmetChuchu_Draw:
   ; helmet
   db $29
 }
+

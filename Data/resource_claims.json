@@ -79,6 +79,28 @@
       "mode": "exclusive"
     },
     {
+      "id": "rom-bank-34-maku-mouth-overlay",
+      "surface": "rom_bank",
+      "resource": "rom:bank$34:$34EE00",
+      "owner": "maku-story (Slice 1 Maku Mouth-Open Overlay)",
+      "start": "0x1A6E00",
+      "end": "0x1A7000",
+      "allowed_branches": ["master", "agy/maku-mouth-impa-20261127"],
+      "label": "Bank $34 tail ($34:EE00-$34:EFFF, 512 B) for Overworld_AnimateEntrance_Dispatch + MakuTree_MouthOpenAnimation (between GustJar $34:ECE1 and MirrorShield $34:F000; integrator should tighten Items/gust_jar.asm assert to $34EE00)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "rom-bank-a7-shallow-root-nexus",
+      "surface": "rom_bank",
+      "resource": "rom:bank$A7:$A7F61B",
+      "owner": "maku-story (Act I Shallow Root Nexus 0x0022 & 0x0135)",
+      "start": "0x13F61B",
+      "end": "0x13F700",
+      "allowed_branches": ["master", "agy/maku-mouth-impa-20261127"],
+      "label": "Bank $A7 tail ($A7:F61B-$A7:F6FF, 229 B; PC 0x13F61B-0x13F700) for Room 0x0022 (0x13F61B-0x13F66A) and Room 0x0135 (0x13F66B-0x13F695) object streams staged by stage_shallow_root_nexus.py",
+      "mode": "exclusive"
+    },
+    {
       "id": "wram-sea-current-dir",
       "surface": "wram",
       "resource": "wram:$7E0AB9",
@@ -94,6 +116,72 @@
       ],
       "label": "Shared Zora/KORL sea current direction latch ($0AB9) — shared read-only contract with Mask Abilities P2",
       "mode": "shared_contract"
+    },
+    {
+      "id": "rom-bank-68-toadstool-4bpp-actors",
+      "surface": "rom_bank",
+      "resource": "rom:bank$68:$68C000-$68EFFF",
+      "owner": "Slice 3A: MC Stretch-Mushroom ($66) & 4BPP Puffstool ($B1) NMI streamers + 4BPP sheets",
+      "start": "0x344000",
+      "end": "0x347000",
+      "allowed_branches": ["master", "agy/toadstool-4bpp-actors-20261127"],
+      "label": "Bank $68 ($68C000..$68DFFF Stretch-Mushroom Slot-2 4BPP; $68E000..$68EFFF Puffstool Slot-3 low-half $5C00-$5DFF 4BPP before colorsub_lut at $68F000)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "wram-toadstool-4bpp-vram-cache",
+      "surface": "wram",
+      "resource": "wram:$7F5ADE-$7F5AE3",
+      "owner": "StretchMushroom & Puffstool 4BPP NMI VRAM state cache",
+      "aliases": [
+        "StretchMushroom_VramState",
+        "StretchMushroom_LastArea",
+        "StretchMushroom_LastInd",
+        "Puffstool_VramState",
+        "Puffstool_LastArea",
+        "Puffstool_LastInd"
+      ],
+      "start": "0x7F5ADE",
+      "end": "0x7F5AE4",
+      "allowed_branches": ["master", "agy/toadstool-4bpp-actors-20261127"],
+      "label": "6B transient 4BPP NMI VRAM cache for Stretch-Mushroom (Slot 2) and Puffstool (Slot 3)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w0-oosg-grotto-mushroom-ed",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xED",
+      "owner": "ow-toadstool / mushroom-tiles",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $10 Mushroom Grotto house: World-0 slot-3 clone of sheet $3D (Data/graphics/grotto_mushroom/gED.txt)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w0-oosg-grotto-mushroom-ea",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xEA",
+      "owner": "ow-toadstool / integrate-r3",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $10 Mushroom Grotto dressing: World-0 slot-4 clone of sheet $57 (Data/graphics/grotto_mushroom/gEA.txt)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w0-oosg-grotto-mushroom-eb",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xEB",
+      "owner": "ow-toadstool / integrate-r3",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $10 Mushroom Grotto dressing: World-0 slot-5 clone of sheet $4C (Data/graphics/grotto_mushroom/gEB.txt)",
+      "mode": "exclusive"
+    },
+    {
+      "id": "w0-oosg-snowpeak-smithy-ec",
+      "surface": "oosg_sheet",
+      "resource": "oosg:w0:0xEC",
+      "owner": "ow-toadstool / integrate-r3",
+      "allowed_branches": ["agy/ow-toadstool-corridor-20261127", "master"],
+      "label": "OW $03 Snowpeak Swordsmiths lodge: World-0 slot-4 clone of sheet $37 (Data/graphics/snowpeak_smithy/gEC.txt)",
+      "mode": "exclusive"
     }
   ]
 }

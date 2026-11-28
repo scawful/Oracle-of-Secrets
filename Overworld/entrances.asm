@@ -602,16 +602,19 @@ if !OOSX_EntNeedsInit == 1
   Overworld_ExpandedEntranceScreens:
     ; DW $63 Windmill dual-arch companion cells alongside vanilla row 41 ($035E):
     ; Y=$035C (checks Y+2=FE6), Y=$0360 (checks Y+2=FE8), Y=$0362 (checks Y+2=FE9) -> Ent $33.
-    dw $0063, $0063, $0063
-    fillbyte $FF : fill 250
+    ; OW $22 Toadstool Woods East hollow root burrow (cells 7..8,7..8; right cell
+    ; $0919 carries ValidDoorTypesExpanded pair 10 $00FE/$01BD) -> Ent $87 ->
+    ; shallow Root Nexus room $0135 (Act I Gust Jar route; exit $49 returns here).
+    dw $0063, $0063, $0063, $0022
+    fillbyte $FF : fill 248
   assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
   Overworld_ExpandedEntranceTileIndex:
-    dw $035C, $0360, $0362
-    fillbyte $FF : fill 250
+    dw $035C, $0360, $0362, $038E
+    fillbyte $FF : fill 248
   assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
   Overworld_ExpandedEntranceID:
-    db $33, $33, $33
-    fillbyte $FF : fill 253
+    db $33, $33, $33, $87
+    fillbyte $FF : fill 252
   assert pc() == $5E8300, "Overworld_ExpandedEntranceID must end at $5E8300"
   Overworld_ExpandedEntrances_End:
   pullpc

@@ -89,6 +89,20 @@
 ; The body is BG tiles on $5A (sheet $F3); the sprite draws only the face.
 !GirlMakuFaceCount  = 12
 
+; Old Maku Tree SW $80 presentation: smooth camera pan to face + sealed mouth before $20.
+; GladeCameraTargetY ($7E02B9) holds target_y_cam / 2; $1A -> $0034 (52px) frames
+; Maku's crown, eyes, nose, and upper mouth cleanly above the bottom [W:02] box.
+!MakuCameraTargetY  = $1A
+!MakuMouth_OffTL    = $058E ; SW $80 (7,11)
+!MakuMouth_OffTR    = $0590 ; SW $80 (8,11)
+!MakuMouth_OffBL    = $060E ; SW $80 (7,12)
+!MakuMouth_OffBR    = $0610 ; SW $80 (8,12)
+!MakuMouth_ClosedTL = $0C02 ; solid vertical bark
+!MakuMouth_ClosedTR = $0C00 ; solid vertical bark
+!MakuMouth_ClosedBL = $0C03 ; solid trunk-to-root base (left)
+!MakuMouth_ClosedBR = $0C07 ; solid trunk-to-root base (right)
+!MakuOverlay_Mouth  = $06   ; $04C6 = 6 -> MakuTree_MouthOpenAnimation
+
 %Set_Sprite_Properties(Sprite_MakuTree_Prep, Sprite_MakuTree_Long)
 
 Sprite_MakuTree_Long:
@@ -118,10 +132,19 @@ Sprite_MakuTree_Prep:
     STZ.w SprMiscE, X
     BRA .done
   .old_tree
+  ; Clear Old Maku transient dialogue/pan scratch bytes
+  STZ.w SprMiscA, X
+  STZ.w SprMiscB, X
+  STZ.w SprMiscC, X
+  STZ.w SprMiscD, X
   ; Play the Maku Song
   LDA.l OOSPROG2 : AND.b #$04 : BEQ +
     LDA.b #$03 : STA.w $012C
   +
+  ; Seal mouth doorway on SW $80 until first briefing $20 opens it
+  LDA.b $1B : BNE .done
+  LDA.b $8A : CMP.b #$80 : BNE .done
+    JSR MakuTree_EnsureMouthSealed
   .done
   PLB
   RTL
@@ -253,9 +276,18 @@ GirlMaku_BlockLink:
   RTS
 }
 
+; Girl Maku ($5A) message slots (safe existing placeholder $0233 until scawful
+; approves expanded-bank allocation). Post-Sword Abyss return delivers scawful's
+; locked verbatim Essence line right before warping Link home:
+;   "The eight Essences keep the Abyss sealed. Their light is fading."
+!GirlMaku_MsgIntro          = $0233
+!GirlMaku_MsgReturnEssences = $023D
+!OldMaku_MsgFirstBriefing   = $023E
+
 ; Talk when A is pressed just outside the footprint. The vanilla solicited
 ; check uses the small !Hitbox at her origin, which Link can no longer reach.
-; Placeholder msg $0233 (dialogue gated). With sword + Abyss lock, arm return.
+; With sword + Abyss lock (SavedWorld=$40), select the post-Sword Essence
+; message and arm GirlMaku_ReturnHome; otherwise show the pre-Sword greeting.
 GirlMaku_TryTalk:
 {
   LDA.b $F6 : BPL .done
@@ -267,11 +299,15 @@ GirlMaku_TryTalk:
   LDA.b $06 : SEC : SBC.w #(((!GirlMaku_BoxT)-!GirlMaku_TalkPad)&$FFFF)
   CMP.w #(!GirlMaku_BoxB-(!GirlMaku_BoxT)+!GirlMaku_TalkPad+!GirlMaku_TalkPad) : BCS .far
   SEP #$20
-  %ShowUnconditionalMessage($0233)
-  LDA.b #$40 : STA.w $0F10, X
-  LDA.l SavedWorld : CMP.b #$40 : BNE .done
-  LDA.l Sword : BEQ .done
+  LDA.l SavedWorld : CMP.b #$40 : BNE .intro_msg
+  LDA.l Sword : BEQ .intro_msg
+    %ShowUnconditionalMessage(!GirlMaku_MsgReturnEssences)
+    LDA.b #$40 : STA.w $0F10, X
     LDA.b #$01 : STA.w SprMiscE, X
+    RTS
+  .intro_msg
+  %ShowUnconditionalMessage(!GirlMaku_MsgIntro)
+  LDA.b #$40 : STA.w $0F10, X
   RTS
   .far
   SEP #$20
@@ -338,8 +374,12 @@ GirlMaku_SelectFace:
 {
   LDA.b $10 : CMP.b #$0E : BNE .idle
   LDA.b $11 : CMP.b #$02 : BNE .idle
-  LDA.w $1CF0 : CMP.b #$33 : BNE .idle
-  LDA.w $1CF1 : CMP.b #$02 : BNE .idle
+  LDA.w $1CF0 : CMP.b #(!GirlMaku_MsgIntro&$FF) : BNE .chk_return_msg
+  LDA.w $1CF1 : CMP.b #((!GirlMaku_MsgIntro>>8)&$FF) : BEQ .animate_talk
+  .chk_return_msg
+  LDA.w $1CF0 : CMP.b #(!GirlMaku_MsgReturnEssences&$FF) : BNE .idle
+  LDA.w $1CF1 : CMP.b #((!GirlMaku_MsgReturnEssences>>8)&$FF) : BNE .idle
+  .animate_talk
     LDA.b $1A : AND.b #$30 : LSR #4 : TAY
     LDA.w .greeting, Y
     RTS
@@ -362,7 +402,14 @@ GirlMaku_SelectFace:
 
 Sprite_MakuTree_Main:
 {
-  JSL Sprite_PlayerCantPassThrough
+  ; On SW $80, Maku's trunk, roots, and sealed mouth are solid BG tiles; calling
+  ; Sprite_PlayerCantPassThrough with !Hitbox=$0D at (96,192) creates an invisible
+  ; barrier across x=96..128, y=192..232 blocking Link from entering the open mouth.
+  LDA.b $1B : BNE .solid_sprite
+  LDA.b $8A : CMP.b #$80 : BEQ .skip_solid
+  .solid_sprite
+    JSL Sprite_PlayerCantPassThrough
+  .skip_solid
 
   LDA.w SprAction, X
   JSL JumpTableLocal
@@ -371,6 +418,10 @@ Sprite_MakuTree_Main:
   dw MakuTree_MeetLink
   dw MakuTree_Handler         ; Old emulator states can resume here after the briefing.
   dw MakuTree_HasMetLink
+  dw MakuTree_PanToFace
+  dw MakuTree_AfterDialogue
+  dw MakuTree_WaitMouthOpen
+  dw MakuTree_PanBackToLink
 
   MakuTree_Handler:
   {
@@ -385,8 +436,22 @@ Sprite_MakuTree_Main:
 
   MakuTree_MeetLink:
   {
-    JSR MakuTree_DistToPlayer : CMP #$28 : BCS .not_too_close
-      %ShowUnconditionalMessage($20)
+    LDA.b $1B : BNE .skip_seal
+    LDA.b $8A : CMP.b #$80 : BNE .skip_seal
+      JSR MakuTree_EnsureMouthSealed
+    .skip_seal
+    ; Do not interrupt active cutscene locks (e.g. Kydrog ambush) or overlays
+    LDA.w $02E4 : ORA.w $04C6 : BNE .not_too_close
+    JSR MakuTree_DistToPlayer : CMP.b #$34 : BCS .not_too_close
+      LDA.b $1B : BNE .direct_briefing
+      LDA.b $8A : CMP.b #$80 : BNE .direct_briefing
+        LDA.b #(!OldMaku_MsgFirstBriefing&$FF) : STA.w SprMiscA, X
+        LDA.b #(!OldMaku_MsgFirstBriefing>>8) : STA.w SprMiscB, X
+        LDA.b #$01 : STA.w SprMiscD, X ; arm mouth-open overlay after briefing closes
+        JSR MakuTree_StartCameraPanUp
+        RTS
+      .direct_briefing
+      %ShowUnconditionalMessage(!OldMaku_MsgFirstBriefing)
       LDA.b #$01 : STA.l MakuTreeQuest
       LDA.b #$01 : STA.l MapIcon ; Mushroom Grotto
       LDA.l $7EF3D6 : ORA.b #$02 : STA.l $7EF3D6
@@ -397,6 +462,50 @@ Sprite_MakuTree_Main:
 
   MakuTree_HasMetLink:
   {
+    ; On SW $80 outdoors, pan smoothly up to Maku's face before displaying the
+    ; dialogue box, then pan smoothly back to Link when the box closes.
+    LDA.b $1B : BNE .go_legacy
+    LDA.b $8A : CMP.b #$80 : BEQ .sw80_talk
+    .go_legacy
+    JMP .legacy_talk
+
+    .sw80_talk
+    ; --- SW $80 smooth camera-pan talk path ---
+    LDA.b $F6 : BPL .sw80_no_talk
+    LDA.w $02E4 : ORA.w $04C6 : BNE .sw80_no_talk
+    JSL CheckIfLinkIsBusy : BCS .sw80_no_talk
+    LDA.b $2F : BNE .sw80_no_talk ; Link must face north toward Maku Tree
+    JSR MakuTree_DistToPlayer : CMP.b #$34 : BCS .sw80_no_talk
+
+    ; Select message (Maku Seed at 8 essences once, else crystal reaction table)
+    LDA.l Crystals : CMP.b #$FF : BNE .sw80_reaction
+      LDA.l MakuTreeQuest : AND.b #!MakuTree_HasSeed : BNE .sw80_reaction
+        LDA.l MakuTreeQuest : ORA.b #!MakuTree_HasSeed : STA.l MakuTreeQuest
+        LDA.b #(!MakuSeed_Message&$FF)
+        LDY.b #(!MakuSeed_Message>>8)
+        BRA .sw80_commit
+    .sw80_reaction
+    REP #$20
+    LDA.w #MakuTreeReactionTable : STA.b $00
+    SEP #$20
+    LDA.b #MakuTreeReactionTable>>16 : STA.b $02
+    JSL SelectReactionMessage
+    CMP.b #$CA : BNE .sw80_commit
+    CPY.b #$01 : BNE .sw80_commit
+      PHA
+      LDA.l OOSPROG : ORA.b #!Story_PendantQuest : STA.l OOSPROG
+      PLA
+    .sw80_commit
+    STA.w SprMiscA, X
+    TYA : STA.w SprMiscB, X
+    STZ.w SprMiscD, X ; revisit: do not replay mouth-open overlay
+    JSL UpdateMapIcon
+    LDA.l $7EF3D6 : ORA.b #$02 : STA.l $7EF3D6
+    JSR MakuTree_StartCameraPanUp
+    .sw80_no_talk
+    RTS
+
+    .legacy_talk
     ; Threshold-based reaction using crystal count.
     ; SelectReactionMessage walks MakuTreeReactionTable (descending
     ; thresholds) and returns A/Y pre-loaded for the message JSL.
@@ -437,6 +546,79 @@ Sprite_MakuTree_Main:
     RTS
   }
 
+  ; Action 4: Wait for smooth vertical camera pan to reach Maku's face, then open dialogue.
+  MakuTree_PanToFace:
+  {
+    LDA.w SprTimerA, X : BEQ .arrived
+    REP #$20
+    LDA.b $E8
+    CMP.w #(!MakuCameraTargetY*2) : BEQ .arrived16
+    CMP.w $0600 : BEQ .arrived16
+    SEP #$20
+    RTS
+  .arrived16
+    SEP #$20
+  .arrived
+    LDA.w SprMiscA, X
+    LDY.w SprMiscB, X
+    JSL Sprite_ShowMessageUnconditional
+    %GotoAction(5)
+    RTS
+  }
+
+  ; Action 5: Runs on first Module $09 frame after dialogue box closes.
+  ; First briefing ($20, SprMiscD != 0) launches the mouth-open overlay ($04C6 = 6);
+  ; revisits ease the camera straight back down to Link.
+  MakuTree_AfterDialogue:
+  {
+    LDA.b $10 : CMP.b #$0E : BEQ .still_open
+    LDA.w SprMiscD, X : BEQ .revisit_done
+      STZ.w SprMiscD, X
+      LDA.l MakuTreeQuest : ORA.b #$01 : STA.l MakuTreeQuest
+      LDA.b #$01 : STA.l MapIcon ; Mushroom Grotto
+      LDA.l $7EF3D6 : ORA.b #$02 : STA.l $7EF3D6
+      STZ.b $B0
+      STZ.b $C8
+      LDA.b #!MakuOverlay_Mouth : STA.w $04C6
+      %GotoAction(6)
+      RTS
+    .revisit_done
+    JSR MakuTree_StartCameraPanDown
+    .still_open
+    RTS
+  }
+
+  ; Action 6: Hold until MakuTree_MouthOpenAnimation ($04C6 = 6) finishes.
+  MakuTree_WaitMouthOpen:
+  {
+    LDA.w $04C6 : BNE .wait
+      JSR MakuTree_StartCameraPanDown
+    .wait
+    RTS
+  }
+
+  ; Action 7: Ease camera smoothly back to Link's pre-talk $E8, then unlock control.
+  MakuTree_PanBackToLink:
+  {
+    LDA.w SprTimerA, X : BEQ .done
+    LDA.w SprMiscC, X
+    REP #$20
+    AND.w #$00FF : ASL A : STA.b $00
+    LDA.b $E8
+    CMP.b $00 : BEQ .done16
+    CMP.w $0602 : BEQ .done16
+    SEP #$20
+    RTS
+  .done16
+    SEP #$20
+  .done
+    LDA.b #$00 : STA.l GladeCameraTargetY
+    STZ.w $02E4
+    STZ.w $0FFC
+    %GotoAction(3)
+    RTS
+  }
+
   ; Descending thresholds, sentinel-terminated.
   ; Format: db threshold : dw message_id
   ; First entry where crystal_count >= threshold wins.
@@ -446,6 +628,70 @@ Sprite_MakuTree_Main:
     db $03 : dw $01C6  ; 3+ → mid-game
     db $01 : dw $01C5  ; 1+ → early
     db $00 : dw $0022  ; 0  → vanilla revisit
+}
+
+; Start smooth upward camera pan to Maku's face on SW $80.
+; Saves return target ($E8 >> 1, clamped >= 1) in SprMiscC, X and locks Link.
+MakuTree_StartCameraPanUp:
+{
+  REP #$20
+  LDA.b $E8 : LSR A
+  SEP #$20
+  BNE +
+    LDA.b #$01
+  +
+  STA.w SprMiscC, X
+  LDA.b #$01 : STA.w $02E4 : STA.w $0FFC
+  STZ.b $2F ; face Link north toward Maku Tree
+  LDA.b #!MakuCameraTargetY : STA.l GladeCameraTargetY
+  LDA.b #$40 : STA.w SprTimerA, X
+  %GotoAction(4)
+  RTS
+}
+
+; Start smooth return camera pan back to Link's saved SprMiscC, X target.
+MakuTree_StartCameraPanDown:
+{
+  LDA.b #$01 : STA.w $02E4 : STA.w $0FFC
+  LDA.w SprMiscC, X : BNE +
+    LDA.b #$38 ; fallback $0070 if saved camera was unset
+    STA.w SprMiscC, X
+  +
+  STA.l GladeCameraTargetY
+  LDA.b #$40 : STA.w SprTimerA, X
+  %GotoAction(7)
+  RTS
+}
+
+; Keep SW $80 Maku mouth doorway sealed with solid bark until first briefing $20
+; completes (MakuTreeQuest bit 0 == 0 and OWFLG80/$7EF300 bit $20 == 0).
+; Preserves X (sprite slot) and M/X=8.
+MakuTree_EnsureMouthSealed:
+{
+  LDA.l MakuTreeQuest : AND.b #$01 : BNE .open
+  LDA.l $7EF300 : AND.b #$20 : BNE .open
+  LDA.w $04C6 : BNE .open ; do not re-seal while mouth-open overlay is running
+  REP #$20
+  LDA.l $7E2000+!MakuMouth_OffTL : CMP.w #!MakuMouth_ClosedTL : BNE .seal
+  LDA.l $7E2000+!MakuMouth_OffTR : CMP.w #!MakuMouth_ClosedTR : BNE .seal
+  LDA.l $7E2000+!MakuMouth_OffBL : CMP.w #!MakuMouth_ClosedBL : BNE .seal
+  LDA.l $7E2000+!MakuMouth_OffBR : CMP.w #!MakuMouth_ClosedBR : BNE .seal
+  SEP #$20
+.open
+  RTS
+.seal
+  SEP #$20
+  LDA.b $14 : BNE .open ; wait until active VRAM stripe upload finishes
+  PHX
+  REP #$30
+  LDA.w #!MakuMouth_ClosedTL : LDX.w #!MakuMouth_OffTL : JSL Overworld_DrawMap16_Persist
+  LDA.w #!MakuMouth_ClosedTR : LDX.w #!MakuMouth_OffTR : JSL Overworld_DrawMap16_Persist
+  LDA.w #!MakuMouth_ClosedBL : LDX.w #!MakuMouth_OffBL : JSL Overworld_DrawMap16_Persist
+  LDA.w #!MakuMouth_ClosedBR : LDX.w #!MakuMouth_OffBR : JSL Overworld_DrawMap16_Persist
+  SEP #$30
+  INC.b $14
+  PLX
+  RTS
 }
 
 ; 16-bit clamped Manhattan distance: A = min($FF, |SprX16 - POSX16| + |SprY16 - POSY16|).

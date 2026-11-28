@@ -536,10 +536,10 @@ Farore_SW80_WaitForKydrog_Long:
   RTL
 }
 
-if !ENABLE_GLADE_AMBUSH == 1
-; Smooth vertical overworld camera pan during SW $80 Kydrog ambush (tail-called
-; from SpecialOverworld_NormalizeModule09 at $02A5D3 before OverworldHandleTransitions
-; -> OverworldHandleMapScroll -> PPU scroll copy -> Sprite_Main -> LinkOAM_Main).
+; Smooth vertical overworld camera pan on SW $80 (Maku Tree dialogue pan &
+; optional Kydrog glade ambush; tail-called from SpecialOverworld_NormalizeModule09
+; at $02A5D3 before OverworldHandleTransitions -> OverworldHandleMapScroll ->
+; PPU scroll copy -> Sprite_Main -> LinkOAM_Main).
 ; GladeCameraTargetY ($7E02B9) holds target_y_cam / 2 (0 = off).
 GladeAmbush_TickCameraPan_Long:
 {
@@ -624,7 +624,6 @@ GladeAmbush_TickCameraPan_Long:
   PLB
   RTL
 }
-endif
 
 assert pc() <= $6DE000, "Farore Bank $6D glade helpers crossed reserved $6DE000"
 pullpc

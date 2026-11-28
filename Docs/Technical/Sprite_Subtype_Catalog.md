@@ -8,11 +8,11 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 71 |
-| Total Tracked Sprite + Subtype / World Entries | 213 |
-| Multi-Variant / Multi-World / Parameterized IDs | 45 |
+| Tracked Custom / Hooked Sprite IDs | 72 |
+| Total Tracked Sprite + Subtype / World Entries | 223 |
+| Multi-Variant / Multi-World / Parameterized IDs | 46 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 163 |
+| Named ASM Subtype Constants (`!Sub_*`) | 173 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -39,6 +39,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$47` (71) | Torch Slug (Eon Abyss) / Freeze Slug (Eon Abyss) / Torch Slug Fire Hazard / Freeze Slug Ice Crystal | `subtype` | `$00` Torch Slug (Eon Abyss) [Eon] (`!Sub_TorchFreezeSlug_Torch`)<br>`$01` Freeze Slug (Eon Abyss) [Eon] (`!Sub_TorchFreezeSlug_Freeze`)<br>`$02` Torch Slug Fire Hazard [Eon] (`!Sub_TorchFreezeSlug_FireTrail`)<br>`$03` Freeze Slug Ice Crystal [Eon] (`!Sub_TorchFreezeSlug_IceCrystal`) |
 | `$49` (73) | Caromadillo (Red / Orange) | `subtype` | `$00` Caromadillo (Red) [Eon] (`!Sub_Caromadillo_Red`)<br>`$01` Caromadillo (Orange) [Eon] (`!Sub_Caromadillo_Orange`) |
 | `$52` (82) | Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar) | `world`, `room_or_area` | `$00` Collectible (Pineapple & Seashell)<br>`$00` Collectible (Meadow Blade) [Eon / OW $58]<br>`$00` Collectible (Rock Meat) [OW $5E/$B0-$B1/$B8-$B9]<br>`$00` Collectible (Early Gust Jar) [SW $A4] |
+| `$66` (102) | Stretch-Mushroom (10 variants: Red 4-Way / Blue 4-Way / Red Up / ...) | `subtype` | `$00` Stretch-Mushroom (Red 4-Way) (`!Sub_StretchMushroom_Red`)<br>`$01` Stretch-Mushroom (Blue 4-Way) (`!Sub_StretchMushroom_Blue`)<br>`$02` Stretch-Mushroom (Red Up) (`!Sub_StretchMushroom_RedUp`)<br>`$03` Stretch-Mushroom (Blue Up) (`!Sub_StretchMushroom_BlueUp`)<br>`$04` Stretch-Mushroom (Red Left) (`!Sub_StretchMushroom_RedLeft`)<br>`$05` Stretch-Mushroom (Blue Left) (`!Sub_StretchMushroom_BlueLeft`)<br>`$06` Stretch-Mushroom (Red Right) (`!Sub_StretchMushroom_RedRight`)<br>`$08` Stretch-Mushroom (Blue Right) (`!Sub_StretchMushroom_BlueRight`)<br>`$09` Stretch-Mushroom (Red Down) (`!Sub_StretchMushroom_RedDown`)<br>`$0A` Stretch-Mushroom (Blue Down) (`!Sub_StretchMushroom_BlueDown`) |
 | `$73` (115) | Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Farore (Oracle of Secrets) [LW / Overworld] (`!Sub_Farore_Default`)<br>`$00` Hyrule Dream Actors (By Room) [Indoors]<br>`$D1` Dream Actor (Wisdom Captain) [UW / Room $0051] (`!Sub_Farore_DreamWisdomCaptain`)<br>`$D2` Dream Actor (Wisdom Farore Director) [UW / Room $0051] (`!Sub_Farore_DreamWisdomFarore`)<br>`$D3` Dream Actor (Power King) [UW / Room $0000] (`!Sub_Farore_DreamPowerKing`)<br>`$D4` Dream Actor (Power Farore Director) [UW / Rooms $0000/$0051] (`!Sub_Farore_DreamPowerFarore`)<br>`$D5` Dream Actor (Wisdom Fall Soldier 0-2) [UW / Room $0051] (`!Sub_Farore_DreamWisdomMan0`)<br>`$D8` Dream Actor (Kydrog Silhouette) [UW / Room $0051] (`!Sub_Farore_DreamWisdomSilhouette`)<br>`$D8` Farore (D8 Companion) [UW / D8 Rooms $0090-$00A6] (`!Sub_Farore_D8Companion`) |
 | `$77` (119) | Deku Flower / Beach Whirlpool (OW $3D) | `world`, `room_or_area` | `$00` Deku Flower<br>`$00` Beach Whirlpool (OW $3D) [LW / OW $3D] |
 | `$7B` (123) | Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos | `subtype`, `world`, `room_or_area` | `$00` Kydrog (Cutscene NPC) (`!Sub_KydrogNPC_Default`)<br>`$01` Kydrog Glade Ambush Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladeStalfos`)<br>`$02` Kydrog Glade Patrol Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladePatrol`) |
@@ -152,6 +153,16 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | OW $5E/$B0-$B1/$B8-$B9 | Collectible (Rock Meat) | Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest |
 | `$52` | 82 | `Sprite_Collectible` | `$00` | — | `Any` | SW $A4 | Collectible (Early Gust Jar) | Auto-selected on SW $A4; despawns once GustJarOwned ($7EF3AE) != 0; grants SwitchHookReceipt_Id ($4D) |
 | `$57` | 87 | `Sprite_DesertGaro` | `$00` | — | `LW` | OW $36 | Desert Garo NPC | OW $36 only; Song of Healing grants Garo Mask (GaroMaskOwned); vanilla $57 elsewhere |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$00` | `!Sub_StretchMushroom_Red` | `Any` | Any | Stretch-Mushroom (Red 4-Way) | Slot 2 4BPP ($5800-$5BFF; Bank $68; 0 B CGRAM on LW SP4; 0 OW Slot-1); stretches toward Link from any side and launches across 3-4 tile pits/water |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$01` | `!Sub_StretchMushroom_Blue` | `Any` | Any | Stretch-Mushroom (Blue 4-Way) | Slot 2 4BPP ($5800-$5BFF; Bank $68; 0 B CGRAM on LW SP2); heavy Gust Jar 3-stage stretch for 5-6 tile chasms and Bomb/Puffstool flinging |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$02` | `!Sub_StretchMushroom_RedUp` | `Any` | Any | Stretch-Mushroom (Red Up) | Direction-locked Up pull / South launch; LW SP4 Red/Orange tier |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$03` | `!Sub_StretchMushroom_BlueUp` | `Any` | Any | Stretch-Mushroom (Blue Up) | Direction-locked Up pull / South launch; LW SP2 Blue/Gold heavy tier |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$04` | `!Sub_StretchMushroom_RedLeft` | `Any` | Any | Stretch-Mushroom (Red Left) | Direction-locked Left pull / East launch; LW SP4 Red/Orange tier |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$05` | `!Sub_StretchMushroom_BlueLeft` | `Any` | Any | Stretch-Mushroom (Blue Left) | Direction-locked Left pull / East launch; LW SP2 Blue/Gold heavy tier |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$06` | `!Sub_StretchMushroom_RedRight` | `Any` | Any | Stretch-Mushroom (Red Right) | Direction-locked Right pull / West launch; LW SP4 Red/Orange tier |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$08` | `!Sub_StretchMushroom_BlueRight` | `Any` | Any | Stretch-Mushroom (Blue Right) | Direction-locked Right pull / West launch; LW SP2 Blue/Gold heavy tier (skips $07 Overlord hazard) |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$09` | `!Sub_StretchMushroom_RedDown` | `Any` | Any | Stretch-Mushroom (Red Down) | Direction-locked Down pull / North launch; LW SP4 Red/Orange tier |
+| `$66` | 102 | `Sprite_StretchMushroom` | `$0A` | `!Sub_StretchMushroom_BlueDown` | `Any` | Any | Stretch-Mushroom (Blue Down) | Direction-locked Down pull / North launch; LW SP2 Blue/Gold heavy tier |
 | `$73` | 115 | `Sprite_Farore` | `$00` | `!Sub_Farore_Default` | `LW` | Overworld | Farore (Oracle of Secrets) | Outdoors intro/Hall of Secrets; Slot 3 $B5/$C3; despawns when $7EF300 != 0 |
 | `$73` | 115 | `Sprite_Farore` | `$00` | — | `Any` | Indoors | Hyrule Dream Actors (By Room) | Indoors $1B != 0 routes by ROOM ($51=King; $60=Soldier; else Zelda) |
 | `$73` | 115 | `Sprite_Farore` | `$D1` | `!Sub_Farore_DreamWisdomCaptain` | `UW` | Room $0051 | Dream Actor (Wisdom Captain) | Staged by DreamWisdom_Stage in Room $0051; do not hand-place |
@@ -354,6 +365,16 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_TorchFreezeSlug_IceCrystal` | `$03` | `$47` (`Sprite_TorchFreezeSlug`) | Freeze Slug Ice Crystal | Eon |
 | `!Sub_Caromadillo_Red` | `$00` | `$49` (`Sprite_Caromadillo`) | Caromadillo (Red) | Eon |
 | `!Sub_Caromadillo_Orange` | `$01` | `$49` (`Sprite_Caromadillo`) | Caromadillo (Orange) | Eon |
+| `!Sub_StretchMushroom_Red` | `$00` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Red 4-Way) | Any |
+| `!Sub_StretchMushroom_Blue` | `$01` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Blue 4-Way) | Any |
+| `!Sub_StretchMushroom_RedUp` | `$02` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Red Up) | Any |
+| `!Sub_StretchMushroom_BlueUp` | `$03` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Blue Up) | Any |
+| `!Sub_StretchMushroom_RedLeft` | `$04` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Red Left) | Any |
+| `!Sub_StretchMushroom_BlueLeft` | `$05` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Blue Left) | Any |
+| `!Sub_StretchMushroom_RedRight` | `$06` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Red Right) | Any |
+| `!Sub_StretchMushroom_BlueRight` | `$08` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Blue Right) | Any |
+| `!Sub_StretchMushroom_RedDown` | `$09` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Red Down) | Any |
+| `!Sub_StretchMushroom_BlueDown` | `$0A` | `$66` (`Sprite_StretchMushroom`) | Stretch-Mushroom (Blue Down) | Any |
 | `!Sub_Farore_Default` | `$00` | `$73` (`Sprite_Farore`) | Farore (Oracle of Secrets) | LW / Overworld |
 | `!Sub_Farore_DreamWisdomCaptain` | `$D1` | `$73` (`Sprite_Farore`) | Dream Actor (Wisdom Captain) | UW / Room $0051 |
 | `!Sub_Farore_DreamWisdomFarore` | `$D2` | `$73` (`Sprite_Farore`) | Dream Actor (Wisdom Farore Director) | UW / Room $0051 |

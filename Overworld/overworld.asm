@@ -47,11 +47,20 @@ org $01C769 : LDA.w SprState, X : CMP.b #$02
 
 ; =========================================================
 ; Special Area Properties
+;
+; Vanilla Overworld_CheckForSpecialOverworldTrigger ($0EDE49) compares the
+; top-left Tile8 char (AND $01FF) of the Tile16 under Link (X+8, Y+12) with
+; these tables. Derive the OW $2A entry from the base ROM's ZScream Map16
+; dictionary ($3D8000) so a sheet repack cannot silently break the walk-in
+; (the 2026-11-27 ow-gfx-phase2 landing moved the old door char $01EF ->
+; $01EE).
+!MakuArchTriggerChar #= read2($3D8000+($0247*8))&$01FF
+assert !MakuArchTriggerChar == $01EE || !MakuArchTriggerChar == $01EF, "OW $2A Maku door Tile16 $0247 lost its door Tile8"
 
 org $0EDE29
 {
   ; corresponding warp types that lead to special overworld areas
-  dw $01EF, $01EF, $00AD, $00B9
+  dw !MakuArchTriggerChar, $01EF, $00AD, $00B9
 
   ; Lost woods, Hyrule Castle Bridge, Entrance to Zora falls, and in Zora Falls...
   dw $002A, $0018, $000F, $0081

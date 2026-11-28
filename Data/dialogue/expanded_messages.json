@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 176,
+    "expanded": 187,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -884,6 +884,61 @@
       "bank": "expanded",
       "id": 175,
       "text": "[W:02]Kotake - First that snooping[2]old hermit, and now a brat[3]clinging to the peaks?[K][V]Koume - Tossing him onto[V]frozen rock wasn't enough[V]to keep mortals away![K][V]Kotake - No matter - neither[V]the beasts in yonder cave[V]nor Glacia's chill will[K][V]spare a trespasser![V]Come to our mirror realm if[V]you dare! Hohoho!"
+    },
+    {
+      "bank": "expanded",
+      "id": 176,
+      "text": "[W:02][S:03]The eight Essences keep the[2]Abyss sealed. Their light is[3]fading."
+    },
+    {
+      "bank": "expanded",
+      "id": 177,
+      "text": "[W:02][S:03]Ah, [L][...] My sister across[2]the veil kept her word and[3]sent you safely home.[K][V]Kydrog has seized Farore.[V]Without her song, the Essences[V]sustaining Kalyxo are dimming.[K][V]Step inside my roots - Impa[V]awaits you within the Hall of[V]Secrets.[K][V]When you are ready, seek the[V]first Essence deep inside[V]Toadstool Woods to the west."
+    },
+    {
+      "bank": "expanded",
+      "id": 178,
+      "text": "You got the Gust Jar![2]Hold the button to pull webs,[3]mushrooms, and foes, then let[K][V]go to fire a gust of wind!"
+    },
+    {
+      "bank": "expanded",
+      "id": 179,
+      "text": "[W:02][S:03]Thank the Goddesses you made[2]it back, [L]. Kydrog told me[3]to run and warn the princess.[K][V][...]Hyrule's princess already[V]knows enough. Until Farore is[V]free, I guard this Hall.[K][V]Start west in Toadstool Woods.[V]Spores and scouts gather near[V]the Mushroom Grotto."
+    },
+    {
+      "bank": "expanded",
+      "id": 180,
+      "text": "[W:02][S:03]One Essence shines within the[2]roots already, [L]. Well done[3]in the Mushroom Grotto.[K][V]Word came from Toto Ranch - a[V]witch meddled there. Seek the[V]Tail Pond and Magic Powder."
+    },
+    {
+      "bank": "expanded",
+      "id": 181,
+      "text": "[W:02][S:03]The Tail Palace is quiet at[2]last. Yet scouts report unrest[3]east at Kalyxo Castle.[K][V]The garrison locks its gates[V]and hides something deep[V]beneath the throne hall."
+    },
+    {
+      "bank": "expanded",
+      "id": 182,
+      "text": "[W:02][S:03]Three Essences now answer the[2]Maku Tree, [L]. Next, look to[3]Kalyxo Docks and the sea.[K][V]The Sea Zoras whisper of a[V]missing princess and a sunken[V]temple past the falls."
+    },
+    {
+      "bank": "expanded",
+      "id": 183,
+      "text": "[W:02][S:03]The tide calms at last - you[2]have earned the Zoras' trust,[3][L].[K][V]A bitter frost creeps up from[V]the southern ridge. Seek the[V]cursed halls of Glacia Estate."
+    },
+    {
+      "bank": "expanded",
+      "id": 184,
+      "text": "[W:02][S:03]Five Essences burn bright.[2]Only Kalyxo's scorching peaks[3]and southern sands remain.[K][V]The Gorons guard their mines[V]closely, yet they trade warmly[V]for Rock Sirloin."
+    },
+    {
+      "bank": "expanded",
+      "id": 185,
+      "text": "[W:02][S:03]The Goron Mines are free, [L].[2]Kydrog's flagship now looms[3]off the coast - the Dragon Ship.[K][V]Farore is held aboard that[V]vessel. Ready your blade and[V]claim the seventh Essence."
+    },
+    {
+      "bank": "expanded",
+      "id": 186,
+      "text": "[W:02][S:03]Seven Essences answer your[2]call, [L]. The ancient Shrines[3]stir across Kalyxo's sea.[K][V]Gather the three Pendants and[V]claim the Master Sword - the[V]final reckoning draws near."
     }
   ],
   "version": 1

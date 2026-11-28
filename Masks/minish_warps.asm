@@ -352,11 +352,17 @@ MinishWarp_CheckAndTrigger:
   AND.w #$00FF : BIT.b $00 : BEQ .next_entry
   LDA.l MinishDoor_WarpTable+1, X : CMP.b $02 : BNE .next_entry
   SEP #$20
-  LDA.b $04 : CMP.l MinishDoor_WarpTable+3, X : BCC .next_entry
-  LDA.l MinishDoor_WarpTable+4, X : CMP.b $04 : BCC .next_entry
-  LDA.b $06 : CMP.l MinishDoor_WarpTable+5, X : BCC .next_entry
-  LDA.l MinishDoor_WarpTable+6, X : CMP.b $06 : BCC .next_entry
+  LDA.b $04 : CMP.l MinishDoor_WarpTable+3, X : BCC .miss_bbox
+  LDA.l MinishDoor_WarpTable+4, X : CMP.b $04 : BCC .miss_bbox
+  LDA.b $06 : CMP.l MinishDoor_WarpTable+5, X : BCC .miss_bbox
+  LDA.l MinishDoor_WarpTable+6, X : CMP.b $06 : BCC .miss_bbox
+  BRA .inside_bbox
 
+.miss_bbox
+  JSR MinishWarp_CheckProximityGlint
+  BRA .next_entry
+
+.inside_bbox
   LDA.l MinishDoor_WarpTable+8, X
   CMP.b #!MINISH_WARP_DST_OOSR : BEQ .active_entry
   CMP.b #!MINISH_WARP_DST_RETURN : BNE .next_entry
@@ -375,7 +381,7 @@ MinishWarp_CheckAndTrigger:
 .next_entry
   REP #$20
   TXA : CLC : ADC.w #!MINISH_WARP_ENTRY_SIZE : TAX
-  BRA .scan_loop
+  BRL .scan_loop
 
 .suppressed_far
   JMP .suppressed
@@ -383,6 +389,7 @@ MinishWarp_CheckAndTrigger:
 .trigger_oosr
   JSL MinishWarp_PushReturnCtx
   SEP #$20
+  LDA.b #$2B : STA.l $7E012F ; SFX3.$2B crisp Minish transporting warp chime
   LDA.l MinishDoor_WarpTable+15, X
   CMP.b #!MINISH_WARP_ANY_DIR : BEQ .keep_dir_oosr
     STA.b $2F
@@ -404,6 +411,8 @@ MinishWarp_CheckAndTrigger:
 
 .trigger_return
   JSL MinishWarp_RestoreReturnCtx : BCC .next_entry
+  SEP #$20
+  LDA.b #$2B : STA.l $7E012F ; SFX3.$2B crisp Minish return warp chime
   REP #$20
   LDA.l MinishDoor_WarpTable+11, X : CMP.w #!MINISH_WARP_USE_SAVED : BEQ .keep_ret_x
     STA.b $22
@@ -444,6 +453,36 @@ MinishWarp_CheckAndTrigger:
   PLP
   CLC
   RTL
+}
+
+; Transporting doorway visual cue (called from MinishWarp_CheckAndTrigger with
+; M=8, X=16, DBR=$00, DP=$0000, X = warp table offset).
+; Emits a subtle periodic sparkle glint (every 32 frames) when Minish Link is
+; within <= 4 Tile8s (32 px) of an active doorway so recessed transporting
+; walls read distinctly from $65 same-room pass-through seams.
+MinishWarp_CheckProximityGlint:
+{
+  LDA.b $1A : AND.b #$1F : BNE .done
+  LDA.l MinishDoor_WarpTable+8, X
+  CMP.b #!MINISH_WARP_DST_OOSR : BEQ .near_dist
+  CMP.b #!MINISH_WARP_DST_RETURN : BNE .done
+    LDA.l MinishReturn_Valid : BEQ .done
+.near_dist
+  LDA.l MinishDoor_WarpTable+3, X : SEC : SBC.b #$04 : BCS + : LDA.b #$00 : +
+  CMP.b $04 : BEQ + : BCS .done : +
+  LDA.l MinishDoor_WarpTable+4, X : CLC : ADC.b #$04 : BCC + : LDA.b #$FF : +
+  CMP.b $04 : BCC .done
+  LDA.l MinishDoor_WarpTable+5, X : SEC : SBC.b #$04 : BCS + : LDA.b #$00 : +
+  CMP.b $06 : BEQ + : BCS .done : +
+  LDA.l MinishDoor_WarpTable+6, X : CLC : ADC.b #$04 : BCC + : LDA.b #$FF : +
+  CMP.b $06 : BCC .done
+  PHX : PHY
+  SEP #$30
+  JSL $0993C2 ; Minish doorway proximity sparkle glint
+  REP #$10
+  PLY : PLX
+.done
+  RTS
 }
 
 ; -----------------------------------------------------------------------------

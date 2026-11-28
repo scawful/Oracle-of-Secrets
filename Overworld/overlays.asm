@@ -5,6 +5,7 @@
 ; 03 - Tail Palace (OW 2F)
 ; 04 - Goron Mines Entrance (OW 36)
 ; 05 - Fortress of Secrets (OW 4B)
+; 06 - Maku Tree Mouth-Open (SW 80)
 
 ; Trigger Zora Temple from Tablet
 org $1EE061 : CMP.b #$1E ; Zora Temple Map
@@ -16,6 +17,14 @@ org $07866D
   SEP #$20
   LDA.b #$1B : STA.b $5D
   RTL
+
+; Overworld_AnimateEntrance ($1BCAC4..$1BCAD3):
+; Route $04C6 == #$06 to MakuTree_MouthOpenAnimation while preserving 1..5 via $1BCAD0.
+assert read4($1BCAC4) == $8D02E48D || read1($1BCAC4) == $5C, "Overworld_AnimateEntrance preimage moved"
+org $1BCAC4 ; @hook module=Overworld name=Overworld_AnimateEntrance_Dispatch kind=jml target=Overworld_AnimateEntrance_Dispatch expected_m=8 expected_x=8 protected_size=12
+  JML Overworld_AnimateEntrance_Dispatch
+  NOP #8
+assert pc() == $1BCAD0
 
 org $1BCADE ; @hook module=Overworld
 JSL ZoraTemple_EntranceAnimation
@@ -892,6 +901,7 @@ Castle_EntranceAnimation:
   }
 }
 
+
 ; =========================================================
 
 TailPalace_EntranceAnimation:
@@ -994,6 +1004,7 @@ TailPalace_EntranceAnimation:
     RTS
   }
 }
+
 
 ; =========================================================
 
@@ -1450,3 +1461,144 @@ Fortress_EntranceAnimation:
     RTS
   }
 }
+
+
+; =========================================================
+; Extended $04C6 Overlay Dispatcher (1..5 vanilla, 6 = Maku Mouth-Open)
+; Placed in Bank $34 free tail ($34EE00-$34EFFF, after Gust Jar $34ECE1 and
+; strictly below Mirror Shield $34F000) so Overworld <$34BC00 stays untouched
+; while keeping JSR ShakeScreen same-bank and low WRAM mirrored.
+pushpc
+org $34EE00 ; @manifest-org-bank=$34
+MakuMouth_Bank34Start:
+
+Overworld_AnimateEntrance_Dispatch:
+{
+  STA.w $02E4
+  STA.w $0FC1
+  STA.w $0710
+  CMP.b #$06 : BEQ .maku_mouth
+  DEC A : ASL A : TAX
+  JML $1BCAD0 ; bank $1B: JSR (.vectors, X) : RTL
+.maku_mouth
+  PHB : PHK : PLB
+  JSR MakuTree_MouthOpenAnimation
+  PLB
+  RTL
+}
+
+; =========================================================
+; Maku Tree Mouth-Open (SW $80 -> Room $0012 Hall of Secrets)
+;
+; Triggered with $04C6 = #$06 right after first briefing $20 closes.
+; Sealed mouth tiles on SW $80:
+;   (7,11) $058E = $0C02 -> $0CCC, (8,11) $0590 = $0C00 -> $0CCD
+;   (7,12) $060E = $0C03 -> $0CCE, (8,12) $0610 = $0C07 -> $0CD5
+; Mirrors Castle_EntranceAnimation ($B0 state, $C8 timer, Overworld_DrawMap16_Persist,
+; ShakeScreen, SFX3, and Lyra_TailEvent_Store bit $20 on SW $80).
+
+MakuTree_MouthOpenAnimation:
+{
+  LDA.b $B0 : ASL A : TAX
+  JSR.w (.AnimationFrames, X)
+  RTS
+
+  .AnimationFrames
+  dw MakuMouth_Frame0
+  dw MakuMouth_Frame1
+  dw MakuMouth_Frame2
+  dw MakuMouth_Finish
+
+  ; Frame 0: Tremor buildup before the bark splits open
+  MakuMouth_Frame0:
+  {
+    LDA.b $C8 : BNE .hold
+      LDA.b #$07 : STA.w $012F ; SFX3.07 low rumble
+    .hold
+    JSR ShakeScreen
+    INC.b $C8 : LDA.b $C8 : CMP.b #$18 : BNE .wait
+      INC.b $B0
+      STZ.b $C8
+    .wait
+    RTS
+  }
+
+  ; Frame 1: Upper mouth arch cracks open (7,11)=$0CCC, (8,11)=$0CCD
+  MakuMouth_Frame1:
+  {
+    LDA.b $C8 : BNE .hold
+      REP #$30
+      LDA.w #$0CCC : LDX.w #$058E : JSL Overworld_DrawMap16_Persist
+      LDA.w #$0CCD : LDX.w #$0590 : JSL Overworld_DrawMap16_Persist
+      SEP #$30
+      INC.b $14
+      LDA.b #$16 : STA.w $012F ; SFX3.16 stone/wood parting
+    .hold
+    JSR ShakeScreen
+    INC.b $C8 : LDA.b $C8 : CMP.b #$1A : BNE .wait
+      INC.b $B0
+      STZ.b $C8
+    .wait
+    RTS
+  }
+
+  ; Frame 2: Lower doorway swings open (7,12)=$0CCE, (8,12)=$0CD5 + secret chime
+  MakuMouth_Frame2:
+  {
+    LDA.b $C8 : BNE .hold
+      REP #$30
+      LDA.w #$0CCE : LDX.w #$060E : JSL Overworld_DrawMap16_Persist
+      LDA.w #$0CD5 : LDX.w #$0610 : JSL Overworld_DrawMap16_Persist
+      SEP #$30
+      INC.b $14
+      LDA.b #$1B : STA.w $012F ; SFX3.1B secret/opening chime
+    .hold
+    JSR ShakeScreen
+    INC.b $C8 : LDA.b $C8 : CMP.b #$1A : BNE .wait
+      INC.b $B0
+      STZ.b $C8
+    .wait
+    RTS
+  }
+
+  ; Frame 3: Stop shake, brief settle, persist SW $80 bit $20, release overlay
+  MakuMouth_Finish:
+  {
+    LDA.b $C8 : BNE .hold
+      STZ.w $011A
+      STZ.w $011B
+      STZ.w $011C
+      STZ.w $011D
+    .hold
+    INC.b $C8 : LDA.b $C8 : CMP.b #$0C : BNE .wait
+      STZ.b $C8
+      STZ.w $04C6
+      STZ.b $B0
+      STZ.w $0710
+      STZ.w $02E4
+      STZ.w SprFreeze
+      STZ.w $0FC1
+      STZ.w $011A
+      STZ.w $011B
+      STZ.w $011C
+      STZ.w $011D
+      LDX.b $8A
+      if !SPECIAL_OVERWORLD_NATIVE == 1
+        JSL Lyra_TailEvent_Load
+      else
+        LDA.l $7EF280, X
+      endif
+      ORA.b #$20
+      if !SPECIAL_OVERWORLD_NATIVE == 1
+        JSL Lyra_TailEvent_Store
+      else
+        STA.l $7EF280, X
+      endif
+    .wait
+    RTS
+  }
+}
+
+MakuMouth_Bank34End:
+assert pc() <= $34F000, "MakuTree_MouthOpenAnimation exceeded Bank $34 tail ($34EE00-$34EFFF)"
+pullpc

@@ -29,21 +29,21 @@
       "id": "0x4D",
       "name": "Gust Jar",
       "symbol": "GustJar",
-      "sram_symbol": "SwitchHookOwned",
+      "sram_symbol": "GustJarOwned",
       "sram_addr": "0x7EF3AE",
       "write_mode": "set_val",
       "value": 1,
       "gfx_id": "0x3A",
       "gfx_kind": "raw_4bpp",
-      "gfx_source": "Data/graphics/items/switch_hook_receipt.4bpp",
-      "gfx_offset": 0,
-      "prop": 1,
+      "gfx_source": "Data/graphics/items/gust_jar_world.4bpp",
+      "gfx_offset": 384,
+      "prop": 4,
       "width": 2,
       "offset_x": "0x00",
       "offset_y": "0xFC",
       "overflow_id": "0xFF",
-      "message_id": "0x021A",
-      "notes": "Preserves SwitchHookReceipt_Id ($4D) legacy alias and approved message $021A."
+      "message_id": "0x023F",
+      "notes": "Logical item $1D ($7EF3AE, GustJarOwned). Uses upright Gust Jar 4BPP block 3 (off 0x180) from gust_jar_world.4bpp (SP-4 emerald/gold); approved Gust Jar receipt text at $023F (2026-11-28)."
     },
     {
       "id": "0x4E",
@@ -90,8 +90,8 @@
       "offset_x": "0x00",
       "offset_y": "0xFC",
       "overflow_id": "0xFF",
-      "message_id": "0xFFFF",
-      "notes": "Col 21 logical item $20 (Inside Lord Jabu-Jabu 0x134). Separate slot from D4 Hookshot."
+      "message_id": "0x021A",
+      "notes": "Col 21 logical item $20 (Inside Lord Jabu-Jabu 0x134). Separate slot from D4 Hookshot; owns approved Switch Hook receipt message $021A."
     },
     {
       "id": "0x51",
