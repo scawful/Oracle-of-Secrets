@@ -734,3 +734,13 @@ assert AbyssGbcMiniBoss_PC_After == AbyssGbcMiniBoss_PC_Before, "abyss_gbc_minib
 
 ; Lane 7 Eon Abyss GBC enemy skins + variants (Bank $6F/$70 only; 0 B in $2B/$2C/$32).
 incsrc "Sprites/Enemies/abyss_gbc_enemies.asm"
+
+; Goron Mines King Dodongo ($92, Bank $70 tail) & Captain Kydrog ($7B/$CB, Bank $71).
+; Zero bytes consumed in Bank $2B/$2C/$30-$32.
+%log_start("king_dodongo_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Bosses/king_dodongo_4bpp.asm"
+%log_end("king_dodongo_4bpp", !LOG_SPRITES)
+
+%log_start("kydrog_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Bosses/kydrog_4bpp.asm"
+%log_end("kydrog_4bpp", !LOG_SPRITES)

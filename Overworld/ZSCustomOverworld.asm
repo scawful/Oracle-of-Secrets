@@ -6834,6 +6834,19 @@ Sprite_LoadGfxProperties_Interupt:
           LDA.b #$00 : STA.l Oracle_Minecart_VramState : STA.l Oracle_Cat_VramState : STA.l Oracle_Cucco_VramState
         endif
       endif
+      if defined("KING_DODONGO_WRAM_DEFINED")
+        LDA.b #$00
+        STA.l Oracle_KingDodongo_VramState
+        STA.l Oracle_KingDodongo_PalApplied
+      endif
+      if defined("KYDROG_4BPP_WRAM_DEFINED")
+        LDA.l Oracle_Kydrog4bpp_PalApplied : BEQ +
+          JSL Oracle_Kydrog4bpp_RestorePalette|$800000
+        +
+        LDA.b #$00
+        STA.l Oracle_Kydrog4bpp_VramState
+        STA.l Oracle_Kydrog4bpp_Mode
+      endif
       if defined("NMI_ARBITER_DEFINED")
         LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll|$800000
       endif

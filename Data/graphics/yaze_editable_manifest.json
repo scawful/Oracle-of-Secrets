@@ -12567,7 +12567,7 @@
       "id": "minecart_switch",
       "category": "sprites",
       "active": true,
-      "label": "Minecarts ($40/$60 Horiz, $42/$62 Vert) & SwitchTrack ($44) — 4BPP Iron, Brass & Emerald (SP-6)",
+      "label": "Minecarts ($40/$60 Horiz, $42/$62 Vert) & SwitchTrack ($44) \u2014 4BPP Iron, Brass & Emerald (SP-6)",
       "compiled_4bpp": "Data/graphics/sprites/minecart_switch.4bpp",
       "compiled_extra": [
         "Data/graphics/sprites/minecart_switch.pal"
@@ -12618,6 +12618,305 @@
           15
         ],
         "dma_budget": "2048 B -> VRAM $5400-$57FF via 8x 256 B/f NmiArbiter Slot-1 stages + 32 B SP-6 CGRAM sync",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "king_dodongo",
+      "category": "bosses",
+      "active": true,
+      "label": "Goron Mines Boss - King Dodongo (Volcanic Armored 4BPP)",
+      "compiled_4bpp": "Data/graphics/bosses/king_dodongo.4bpp",
+      "compiled_extra": [
+        "Data/graphics/bosses/king_dodongo_slot2.4bpp",
+        "Data/graphics/bosses/king_dodongo.pal"
+      ],
+      "editable_png": "Data/graphics/editable/king_dodongo/king_dodongo_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/king_dodongo/king_dodongo_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/king_dodongo/king_dodongo_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_king_dodongo_4bpp.py",
+      "palette_spec": {
+        "primary": "king_dodongo_volcanic_sp5",
+        "pal_file": "Data/graphics/bosses/king_dodongo.pal",
+        "label": "Volcanic Armored Dodongo SP-5 (15 colors: umber/terracotta, sandy belly, weathered bone, amber eyes, sage frill)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 256,
+        "compiled_bytes": 14048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Down Walk + Back Up + Front/Hind Claws + Fireballs 0/1"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Down Walk Lower + Back Up Lower + Fireball 0 Lower"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Side Walk 0 + Roll Down Top"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Side Walk 0 Bottom + Roll Down Bottom"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Side Walk 1 + Roll Side Top"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Side Walk 1 Bottom + Roll Side Bottom"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Curl Tuck + Roll Up + Side Roar Jaw + Down Roar Maw"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Curl Bottom + Roll Up Bottom + Side Roar Jaw + Down Roar Maw Bottom"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "kd_down_closed",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 64,
+            "height": 80,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_back_up",
+            "src_offset": 2560,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 48,
+            "height": 72,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_claw_front",
+            "src_offset": 4288,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_claw_hind",
+            "src_offset": 4416,
+            "sheet_x": 112,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_fireball_1",
+            "src_offset": 4544,
+            "sheet_x": 112,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_fireball_0",
+            "src_offset": 4672,
+            "sheet_x": 112,
+            "sheet_y": 48,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_side_walk_0",
+            "src_offset": 4800,
+            "sheet_x": 0,
+            "sheet_y": 80,
+            "width": 80,
+            "height": 40,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_roll_down",
+            "src_offset": 6400,
+            "sheet_x": 80,
+            "sheet_y": 80,
+            "width": 48,
+            "height": 48,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_side_walk_1",
+            "src_offset": 7552,
+            "sheet_x": 0,
+            "sheet_y": 128,
+            "width": 80,
+            "height": 40,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_roll_side",
+            "src_offset": 9152,
+            "sheet_x": 80,
+            "sheet_y": 128,
+            "width": 48,
+            "height": 48,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_curl",
+            "src_offset": 10304,
+            "sheet_x": 0,
+            "sheet_y": 176,
+            "width": 56,
+            "height": 56,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_roll_up",
+            "src_offset": 11872,
+            "sheet_x": 56,
+            "sheet_y": 176,
+            "width": 48,
+            "height": 48,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_side_jaw_roar",
+            "src_offset": 13024,
+            "sheet_x": 56,
+            "sheet_y": 224,
+            "width": 32,
+            "height": 32,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_down_jaw",
+            "src_offset": 13536,
+            "sheet_x": 88,
+            "sheet_y": 224,
+            "width": 32,
+            "height": 32,
+            "palette": "primary"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 16384,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "14048 B compiled in Bank $70; <=2048 B active Slot 2 ($5800..$5BFF) NMI staged 256B/f DMA",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "kydrog",
+      "category": "bosses",
+      "active": true,
+      "label": "Captain Kydrog ($7B NPC / $CB D7 Boss, spr40 + spr43 + spr47 4BPP)",
+      "compiled_4bpp": "Data/graphics/bosses/kydrog.4bpp",
+      "compiled_extra": [
+        "Data/graphics/bosses/kydrog.pal"
+      ],
+      "editable_png": "Data/graphics/editable/kydrog/kydrog_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/kydrog/kydrog_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/kydrog/kydrog_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_kydrog_4bpp.py",
+      "palette_spec": {
+        "primary": "kydrog_pirate_sp4",
+        "pal_file": "Data/graphics/bosses/kydrog.pal",
+        "label": "Captain Kydrog SP-4 (15 colors: steel hook, navy/indigo cloak, ivory bone, scarlet sash, pirate gold)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "spr40 ($40..$7F / D7 Slot 1 $5400..$57FF): Summon, Teleport, Cape & Hook"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "spr43 ($80..$BF / D7 Slot 2 $5800..$5BFF, SW $80 Slot 1): Front/Back Walk & Hook"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "spr47 ($C0..$FF / D7 Slot 3 $5C00..$5FFF): Side Walk & Side Hook"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "6144 B in Bank $71; 2048 B per-slot 256B/f NMI staged DMA (SW $80 Slot 1; D7 $A4 Slots 1-3)",
         "strict_gutters": true
       }
     }
