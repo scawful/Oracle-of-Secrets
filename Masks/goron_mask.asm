@@ -1053,7 +1053,7 @@ Goron_HitMineswitch_Near:
 ; ------------------------------------------------------------------------------
 ; D6HotFloor_OnRoomLoad
 ; Called at the end of CustomRoomCollision so Goron Mines embers ($DE) stamp
-; strictly onto walkable ($00) tiles in verified zones ($99/$B9/$DA/$C8),
+; strictly onto walkable ($00) tiles in verified zones ($99/$DA/$C8),
 ; preserving all tracks ($B0..$D3), walls, doors, statues, and chests.
 ; ABI-transparent: preserves A/X/Y/D/DBR/P across M=8 or M=16 callers.
 ; ------------------------------------------------------------------------------
@@ -1124,18 +1124,15 @@ D6HotFloor_OnRoomLoad:
 }
 
 D6HotFloor_RoomIds:
-  db $99, $B9, $DA, $C8, $FF
+  ; The Wave 10 quarry vault ($B9) has a small-key chest on this approach.
+  db $99, $DA, $C8, $FF
 D6HotFloor_RoomRectPtrs:
   dw D6HotFloor_Rects_99
-  dw D6HotFloor_Rects_B9
   dw D6HotFloor_Rects_DA
   dw D6HotFloor_Rects_C8
 
 D6HotFloor_Rects_99:
   db 42, 46, 12,  8
-  db $FF
-D6HotFloor_Rects_B9:
-  db 48,  9,  4,  5
   db $FF
 D6HotFloor_Rects_DA:
   db 10, 45, 12,  2
