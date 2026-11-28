@@ -2991,15 +2991,15 @@
       "yaze_4bpp_bin": "Data/graphics/editable/deku_flower_wings/deku_flower_wings_yaze_4bpp.bin",
       "yaze_pal": "Data/graphics/editable/deku_flower_wings/deku_flower_wings_yaze_palette.pal",
       "companion_pals": {},
-      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import deku_flower_wings --from-yaze-4bpp",
+      "generator_script": "Scripts/Generate/build_deku_wings_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import deku_flower_wings --from-png",
       "palette_spec": {
-        "primary": "sp1_universal",
-        "label": "Universal SP1",
+        "primary": "deku_mask",
+        "label": "Deku Mask SP-7 (OAM palette $07, attr $2F / $6F H-flip)",
         "editable_palette": false
       },
       "tile_layout": {
-        "kind": "linear_4bpp",
+        "kind": "block_map",
         "sheet_width": 128,
         "sheet_height": 32,
         "compiled_bytes": 1536,
@@ -3008,7 +3008,117 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Page 0 (y=0..31)"
+            "label": "Front F0..F5 (y=0, x=0..80) + Side S0..S5 (y=16, x=0..80)"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "front_f0_wide",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f1_tilt_cw",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f2_edge_on",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f3_tilt_ccw",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f4_flap_up",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f5_flap_down",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s0_front_up",
+            "src_offset": 768,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s1_level_glide",
+            "src_offset": 896,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s2_rear_up",
+            "src_offset": 1024,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s3_bloom_wave",
+            "src_offset": 1152,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s4_flap_up",
+            "src_offset": 1280,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s5_flap_down",
+            "src_offset": 1408,
+            "sheet_x": 80,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
           }
         ]
       },
@@ -3029,10 +3139,9 @@
           11,
           12,
           13,
-          14,
-          15
+          14
         ],
-        "dma_budget": "1536 B linear 4BPP (1 Yaze page(s))",
+        "dma_budget": "1536 B linear 4BPP (12 x 16x16 OBJ frames in Bank $38 tail)",
         "strict_gutters": true
       }
     },

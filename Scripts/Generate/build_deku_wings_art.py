@@ -10,20 +10,20 @@ Each 128-byte frame is stored in SNES 16x16 OBJ row-major DMA order:
 
 Directional Geometry & Overhead Invariants:
   Frames 0..5 — FRONT / BACK (Up/Down) Overhead Twin Flower-Leaf Propellers:
-    Left flower drawn normal, Right flower H-flipped (ORA #$40), held high
-    overhead above Deku Link's cap/shoulders (dx = +-12, dy = -11/-10). Each
-    Left-side frame curves its slender green stem down-inward into the
-    bottom-inner corner (cols 12..15, rows 10..15) while keeping face-clearance
-    cols 14..15 empty on rows 0..7 so blossoms never obscure Deku Link's cap
-    or face.
+    Left flower drawn normal, Right flower H-flipped (ORA #$40), held in
+    Deku Link's raised hands (0D Carrying pose, dx = +-13, dy = -5 + carry_dy).
+    Each Left-side frame runs its gripped stalk down-inward into cols 13..15,
+    rows 14..15 (landing at Link BaseSX16 + 0..2, BaseSY16 + 9..10 inside his
+    red gloves) while keeping face-clearance cols 14..15 empty on rows 0..7 so
+    blossoms never obscure Deku Link's cap or eyes.
   Frames 6..11 — SIDE PROFILE (Left/Right) Single Centered Overhead Flower:
     Because Deku Link holds one flower in each outstretched hand (left & right
     of his body), viewing him from the side aligns both hands/flowers along the
     viewer's sightline into ONE single centered overhead flower right down the
-    middle (1 OAM slot at dx = 0, dy = -12; normal on Left, H-flipped on Right).
-    All 6 side frames feature a lively, fluttering petal-wave animation with a
-    clean centered vertical stem (cols 6..9) tucked down onto his cap crown,
-    staying high and clear of his forehead and eyes even on Flap-Down.
+    middle (1 OAM slot at dx = 0, dy = -8 + carry_dy; normal on Left, H-flipped
+    on Right). All 6 side frames feature lively twin-overlapping flutter waves
+    above his cap crown with a clean centered vertical stem (cols 8..9, rows
+    14..15) tucked down behind his cap toward his temple grip.
 
 Frame map (streamed during NMI by DekuWings_NmiUpload from Bank $38 tail):
   Front/Back (LinkFaceDir = $00 Up / $02 Down, 2 OAM slots):
@@ -53,6 +53,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 import sys
 
@@ -98,158 +99,161 @@ DEKU_SP7_RGB = {
 
 # =========================================================================
 # FRONT / BACK FRAMES (0..5): Overhead Twin Flower-Leaf Propellers (Up/Down)
-# Broad open scalloped flower-leaves + slim flared calyx + slender stem.
+# Rich Majora's Mask petals + flared emerald sepal calyx + longer slender stem
+# reaching all the way down-inward into Deku Link's raised hands (cols 14..15,
+# rows 14..15 -> Link hand at X=1..2 / 13..14, Y=9..10 in 0D Carrying pose).
+# Cols 14..15 stay empty on rows 0..7 so blossoms never touch his cap/face.
 # =========================================================================
 
-# Frame 0 (F0): Phase 1 Levitate — Wide Open 3-Leaf Scalloped Majora's Mask Canopy
+# Frame 0 (F0): Phase 1 Levitate — Wide Open 3-Petal MM Helicopter Canopy
 FRONT_0_WIDE = [
-    "..kkk...kkk.....",
-    ".kmwwk.kwmmk....",
-    "kmwrykkkyrwmkk..",
-    "kmryyywwyyyrmk..",
-    "kdryycyycyyrdk..",
-    ".kkooyyyyookk...",
-    "..kllggggllk....",
-    "...kkffggfk.....",
+    ".kkk....kkk.....",
+    "kmwwk..kwwmk....",
+    "kmwrykkkyrwmk...",
+    "kdryyywwyyyrmk..",
+    ".kdyyyccyyydmk..",
+    "..kkooyyyoookk..",
+    "...kelggglek....",
+    "....kkfggfk.....",
     "......kfggk.....",
     ".......kfgk.....",
     "........kfgk....",
     ".........kfgk...",
     "..........kfgk..",
-    "..........kfgbk.",
-    "...........kfgbk",
-    "............kbgk",
+    "...........kfgk.",
+    "............kfbk",
+    ".............kbk",
 ]
 
-# Frame 1 (F1): Phase 1 Levitate — Tilted 45 deg CW Helicopter Leaf Spin Sweep
+# Frame 1 (F1): Phase 1 Levitate — Tilted 45 deg CW Rotor Spin Sweep
 FRONT_1_CW = [
-    "......kkkk......",
-    ".....kmwwmk.....",
-    "....kmwrymmk....",
-    "...kmryyyrmk....",
-    ".kkwryywwyrk....",
-    "kmwryyycyyok....",
-    "kmrryyyoookk....",
-    "kddoooklgglk....",
-    ".kkkk..kfggk....",
-    "........kfgk....",
-    "........kfgk....",
+    ".....kkkk.......",
+    "....kmwwmk......",
+    "...kmwrymmk.....",
+    "..kmryyyrmk.....",
+    "kkwryywwyrk.....",
+    "kmryyyccyok.....",
+    "kdrryyyoookk....",
+    ".kddookelggk....",
+    "..kkkk..kfggk...",
     ".........kfgk...",
     "..........kfgk..",
-    "..........kfgbk.",
-    "...........kfgbk",
-    "............kbgk",
+    "..........kfgk..",
+    "...........kfgk.",
+    "...........kfbk.",
+    "............kfbk",
+    ".............kbk",
 ]
 
-# Frame 2 (F2): Phase 1 Levitate — Edge-On Fast Horizontal Propeller Spin Flash
+# Frame 2 (F2): Phase 1 Levitate — Edge-On Fast Horizontal Spin Flash + Speed Glints
 FRONT_2_EDGE = [
     "................",
-    "................",
+    "..w......m......",
     "..kkkkkkkkk.....",
     "wkmwyywwywmkmw..",
-    ".kmrrywwyrrdk...",
+    ".kdrrywwyrrdk...",
     "m.kdooyyoodk.w..",
-    "...kllggllk.....",
+    "...kelgglek.....",
     ".....kfggfk.....",
     "......kfggk.....",
     ".......kfgk.....",
     "........kfgk....",
     ".........kfgk...",
     "..........kfgk..",
-    "..........kfgbk.",
-    "...........kfgbk",
-    "............kbgk",
+    "...........kfgk.",
+    "............kfbk",
+    ".............kbk",
 ]
 
-# Frame 3 (F3): Phase 1 Levitate — Tilted 45 deg CCW Helicopter Leaf Spin Sweep
+# Frame 3 (F3): Phase 1 Levitate — Tilted 45 deg CCW Rotor Spin Sweep
 FRONT_3_CCW = [
     ".kkkk...........",
     "kmwwmk..........",
     "kmwrymk.........",
     "kmryyykkkk......",
-    "kmryywwyymwk....",
-    ".kdryyycyrmmk...",
+    "kdryywwyymwk....",
+    ".kdryyccyrmmk...",
     "..kkooyyyrdk....",
-    "....klggoook....",
-    ".....kfggkk.....",
+    "....kelgoook....",
+    ".....kffggk.....",
     ".......kfgk.....",
     "........kfgk....",
     ".........kfgk...",
     "..........kfgk..",
-    "..........kfgbk.",
-    "...........kfgbk",
-    "............kbgk",
+    "...........kfgk.",
+    "............kfbk",
+    ".............kbk",
 ]
 
-# Frame 4 (F4): Phase 2 Fall FLAP-UP (Scalloped leaves folded sharply skyward)
-# Paired with -2px OAM Y lift; slender taut stem anchors to cols 12..15, row 15.
+# Frame 4 (F4): Phase 2 Warning FLAP-UP — Petals Pitched Skyward (-1px Y) w/ Taut Stem
 FRONT_4_FLAP_UP = [
-    ".kkk...kkk......",
-    "kmwwk.kwmmk.....",
+    ".kkk..kkk.......",
+    "kmwwkkwwmk......",
     "kmwrykkywmk.....",
     "kmryyywwymk.....",
-    ".kmryyyyyrmk....",
+    ".kdryyyyydmk....",
     "..kdryyyydk.....",
     "...kooyyook.....",
-    "....klggglk.....",
+    "....kelgglk.....",
     "......kfggk.....",
     ".......kfgk.....",
     "........kfgk....",
     ".........kfgk...",
     "..........kfgk..",
-    "..........kfgbk.",
-    "...........kfgbk",
-    "............kbgk",
+    "...........kfgk.",
+    "............kfbk",
+    ".............kbk",
 ]
 
-# Frame 5 (F5): Phase 2 Fall FLAP-DOWN (Drooping bent flower-leaf + wind streaks)
-# Paired with +2px OAM Y & +-1px outward spread; calyx sits high so drooping tips stay clear.
+# Frame 5 (F5): Phase 2 Warning WILTING DROOP — Bent Drooping Petals + Panic Wind Streaks
+# Calyx bends outward while wilted petals sag down rows 6..12; gripped stem STILL reaches hands!
 FRONT_5_FLAP_DOWN = [
     "..w.....m.......",
     "....w...........",
-    ".m..............",
-    "......kkkkk.....",
-    "....kklggggk....",
-    "..kkoyyggfggk...",
-    ".koyyyyykffgk...",
-    "kmryywwyykkfgk..",
-    "kmwryyycyykfgk..",
+    ".m.....kkkk.....",
+    ".....kklgggk....",
+    "...kkoyyggfgk...",
+    "..koyyyyykfgk...",
+    ".kmryywwykkfgk..",
+    "kmwryyycykkfgk..",
     "kmwrmryyyk.kfgk.",
-    "kmwrmkkyk..kfgbk",
-    ".kddk..k....kbgk",
-    "..kk........kbgk",
-    ".............kkk",
-    "................",
-    "................",
+    "kmwrmkkyk...kfgk",
+    ".kddk..k....kfgk",
+    "..kk.........kfk",
+    ".............kfk",
+    "............kfbk",
+    "............kfbk",
+    ".............kbk",
 ]
 
 # =========================================================================
-# SIDE PROFILE FRAMES (6..11): Single Centered Overhead Fluttering Flower
+# SIDE PROFILE FRAMES (6..11): Twin-Overlapping Centered Propeller (Left/Right)
 # Drawn normal on Left facing ($04), H-flipped via ORA #$40 on Right ($06).
-# Strictly 1 OAM slot centered right down the middle above Deku Link's head!
+# Stem descends cleanly down cols 8..9 to rows 14..15 so it lands directly
+# inside Deku Link's raised glove at (8..9, 9..10) Left / (6..7, 9..10) Right!
 # =========================================================================
 
-# Frame 6 (S0): Phase 1 Side Flutter — Front Petal Crest Lifted, Rear Dipping
+# Frame 6 (S0): Phase 1 Side Flutter — Front Petal Crest Lifted, Twin Rear Overlapping
 SIDE_0_FLUTTER_FWD = [
-    "................",
     "..kkk...........",
-    ".kmwwkk...w.....",
-    "kmwryykkkkkk....",
-    "kmryyywwyyrmkk..",
-    ".kdryycyyyyrrmk.",
-    "..kkoollloyydk..",
-    "....kelgggllk...",
-    ".....kkfggfk....",
-    "......kfgfk.....",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kbgk......",
-    ".......kk.......",
+    ".kmwwkk..kkk....",
+    "kmwryykkkmwmk...",
+    "kmryyywwyywrmk..",
+    ".kdryyccyyyrdmk.",
+    "..kkoolllooydk..",
+    "....kelgggllek..",
+    "......kffggfk...",
+    ".......kffgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfbk....",
+    "........kfbk....",
+    ".........kbk....",
 ]
 
-# Frame 7 (S1): Phase 1 Side Flutter — Crisp Horizontal Breeze Snap + Glint Motes
+# Frame 7 (S1): Phase 1 Side Flutter — High-Speed Edge-On Twin Rotor Flash + Glints
 SIDE_1_FLUTTER_FLAT = [
     "................",
     "....w......m....",
@@ -257,39 +261,39 @@ SIDE_1_FLUTTER_FLAT = [
     "..kkkkkkkkkkkk..",
     "wkmwwyywwyywmmkw",
     "mkdrryyccyyrddkm",
-    "..kkoelggleokk..",
-    ".....klgglk.....",
-    ".....kffggk.....",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kbgk......",
-    ".......kk.......",
+    "..kkoelgggleokk.",
+    ".....kelggglk...",
+    ".......kffgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfbk....",
+    "........kfbk....",
+    ".........kbk....",
 ]
 
-# Frame 8 (S2): Phase 1 Side Flutter — Rear Petal Crest Lifted, Front Dipping
+# Frame 8 (S2): Phase 1 Side Flutter — Rear Petal Crest Lifted, Front Twin Trailing
 SIDE_2_FLUTTER_BACK = [
-    "................",
     "...........kkk..",
-    ".....w...kkwwmk.",
-    "....kkkkkkyyrwmk",
-    "..kkmryywwyyyrmk",
-    ".kmrryyyycryydk.",
-    "..kdyyolllookk..",
-    "...kllgggek.....",
-    "....kfgffkk.....",
-    ".....kfgfk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kbgk......",
-    ".......kk.......",
+    "....kkk..kkwwmk.",
+    "...kmwmkkkyyrwmk",
+    "..kmwryywwyyyrmk",
+    ".kdryyyccyryydk.",
+    "..kdyyoolllookk.",
+    "...kelgggglek...",
+    ".....kffggfk....",
+    ".......kffgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfbk....",
+    "........kfbk....",
+    ".........kbk....",
 ]
 
-# Frame 9 (S3): Phase 1 Side Flutter — Buoyant Triple-Scallop Open Crown (+1px Lift)
+# Frame 9 (S3): Phase 1 Side Flutter — Buoyant Twin-Overlap Triple-Scallop Bloom
 SIDE_3_FLUTTER_CROWN = [
     "......kkkk......",
     ".kkk.kmwwmk.kkk.",
@@ -298,56 +302,56 @@ SIDE_3_FLUTTER_CROWN = [
     ".kdryycyycyyrdk.",
     "..kkooyyyyookk..",
     "...kelgggglek...",
-    ".....kffggk.....",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kbgk......",
-    ".......kk.......",
+    ".....kffggfk....",
+    ".......kffgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfbk....",
+    "........kfbk....",
+    ".........kbk....",
 ]
 
-# Frame 10 (S4): Phase 2 Side FLAP-UP — Skyward V-Cupped Fluttering Profile (-2px Y)
+# Frame 10 (S4): Phase 2 Warning Side FLAP-UP — Skyward V-Cupped Strain w/ Taut Stem
 SIDE_4_FLAP_UP = [
     "...kkk....kkk...",
     "..kmwwk..kwwmk..",
     "..kmwrykkrymmk..",
     "..kmryywwyyrmk..",
-    "...kmryyyyrmk...",
     "...kdryyyyrdk...",
-    "....kkooyokk....",
-    ".....klgglk.....",
-    ".....kffggk.....",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kfgk......",
-    "......kbgk......",
+    "....kdrryrdk....",
+    ".....kooyook....",
+    "......klgglk....",
+    "......kffggk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfbk....",
+    "........kfbk....",
+    ".........kbk....",
 ]
 
-# Frame 11 (S5): Phase 2 Side FLAP-DOWN — Gull-Wing Drooping Flutter + Wind Motes (+2px Y)
-# Rows 13..15 stay completely transparent so drooping petals & stem never touch cap/eyes!
+# Frame 11 (S5): Phase 2 Warning Side WILTING DROOP — Sagging Petals + Wind Motes
+# Arch raised to rows 1..8 so drooping petals stay visible above Deku Link's cap (dy=-8, cols 0..6 rows 9..15 clear!).
 SIDE_5_FLAP_DOWN = [
-    "...w........m...",
-    ".m......w.......",
-    "..........w.....",
-    ".....kkkkkk.....",
-    "...kkllggllkk...",
-    "..koyyggggyyok..",
-    ".koyyykfgkyyyok.",
-    "kmrywykfgkywyrmk",
-    "kmwrykkfgkkyrwmk",
-    "kmwmk.kfgk.kmwmk",
-    ".kddk.kfgk.kddk.",
-    "..kk..kbgk..kk..",
-    ".......kk.......",
-    "................",
-    "................",
-    "................",
+    "..w...kkkkkk..m.",
+    "....kklgggglkk..",
+    ".m.koyyggggyyok.",
+    "..koyyykffkyyyok",
+    ".kmrywykfgkywyrm",
+    ".kmwrykkfgkkyrwk",
+    "wkmwmk.kfgk.kmwk",
+    "..kddk.kfgk.kddk",
+    "...kk..kfgk..kk.",
+    ".......kfgk.....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfgk....",
+    "........kfbk....",
+    "........kfbk....",
+    ".........kbk....",
 ]
 
 FRONT_FRAMES: list[tuple[str, list[str]]] = [
@@ -422,7 +426,16 @@ def encode_block_16x16(grid: list[list[int]]) -> bytes:
     )
 
 
-def build_4bpp() -> bytes:
+def build_4bpp(*, use_builtin: bool = False) -> bytes:
+    if not use_builtin:
+        _gen_dir = str(Path(__file__).resolve().parent)
+        if _gen_dir not in sys.path:
+            sys.path.insert(0, _gen_dir)
+        import sync_yaze_editable_art as _yaze_sync
+
+        packed = _yaze_sync.try_pack_from_editable_png("deku_flower_wings")
+        if packed is not None:
+            return packed
     out = bytearray()
     for name, rows in FRAMES:
         grid = parse_grid(name, rows)
@@ -496,11 +509,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=OUT_4BPP, help="Output 4BPP path")
     ap.add_argument("--check", action="store_true", help="Verify output matches freshly built bytes")
+    ap.add_argument("--from-builtin", action="store_true", help="Build from built-in ASCII grids instead of Yaze editable PNG")
     ap.add_argument("--preview", type=Path, help="Write zoomed RGBA preview sheet PNG")
     ap.add_argument("--scale", type=int, default=6, help="Preview integer pixel scale (default 6)")
     args = ap.parse_args(argv)
 
-    data = build_4bpp()
+    data = build_4bpp(use_builtin=args.from_builtin)
     if args.preview:
         render_preview(args.preview, scale=args.scale)
 
