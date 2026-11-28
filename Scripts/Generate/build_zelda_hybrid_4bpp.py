@@ -123,8 +123,8 @@ WW_MC_EXACT_LUT: dict[tuple[int, int, int], int] = {
 }
 
 ALTTP_MC_POSES: list[tuple[str, tuple[int, int, int, int], str]] = [
-    ("stand_down", (7, 25, 27, 51), "stand_down"),
-    ("walk_down_1", (26, 56, 46, 82), "walk_down"),
+    ("stand_down", (8, 26, 26, 50), "stand_down"),
+    ("walk_down_1", (27, 56, 46, 82), "walk_down"),
     ("walk_down_2", (89, 56, 109, 82), "walk_down"),
     ("stand_up", (5, 83, 25, 109), "stand_up"),
     ("walk_up_1", (5, 113, 25, 140), "walk_up"),
@@ -189,39 +189,82 @@ def _extract_donor_grid(
     y0, y1 = min(ys), max(ys) + 1
     trimmed = [row[x0:x1] for row in raw_grid[y0:y1]]
 
-    # Preserve eyes & Light Bow aura while softening outlines via artistic sel-out
+    # Preserve eyes & Light Bow aura while applying sel-out ONLY on upper head/hair/ears
+    # (lower ~56% body/dress/arms/boots keep crisp #292929 charcoal like MC Link & Malon).
     tw, th = len(trimmed[0]), len(trimmed)
     protect = set()
     for y in range(th):
         for x in range(tw):
             if preserve_light_aura and trimmed[y][x] in (1, 14):
                 protect.add((x, y))
-            # Protect eye pupils/brows in upper-mid face band
-            if 7 <= y <= 14 and trimmed[y][x] == 5:
-                # Only protect if beside sclera (1) or skin (4)
+            # Protect eye pupils/brows & iris/sclera in face band
+            if 7 <= y <= 14 and trimmed[y][x] in (5, 7):
                 if any(
-                    0 <= x + dx < tw and 0 <= y + dy < th and trimmed[y + dy][x + dx] in (1, 4)
+                    0 <= x + dx < tw and 0 <= y + dy < th and trimmed[y + dy][x + dx] in (1, 4, 6)
                     for dx, dy in ((-1, 0), (1, 0), (0, 1))
                 ):
                     protect.add((x, y))
-    return mc_style.selective_accent_outline(
+
+    # Clean face interior highlights: #F8F0F0 on nose bridge / lower cheeks (y=10..13) stays smooth warm peach (4),
+    # never stark white (1) or stray dark pixel in the middle of her face.
+    if not preserve_light_aura and th >= 22:
+        for y in range(9, min(14, th)):
+            for x in range(max(0, tw // 2 - 2), min(tw, tw // 2 + 2)):
+                if trimmed[y][x] in (1, 6) and y in (10, 11, 12, 13):
+                    # Check it's between the eyes (not an eye iris/sclera itself)
+                    if not (y == 11 and x in (tw // 2 - 2, tw // 2 + 1)):
+                        trimmed[y][x] = 4
+
+    out = mc_style.selective_accent_outline(
         trimmed,
         protect_coords=protect,
-        soften_internal_seams=True,
-        keep_bottom_charcoal_rows=2,
+        head_fraction=0.44,
+        soften_internal_seams=False,
+        keep_bottom_charcoal_rows=3,
     )
+    return out
+
+
+def _enforce_front_ear_and_face_symmetry(sprite: Grid) -> Grid:
+    """Guarantee strict symmetric ear outlining (warm umber 3) and clean centered face on front poses."""
+    h, w = len(sprite), len(sprite[0])
+    out = [row[:] for row in sprite]
+    # Enforce symmetric ears on head rows (y=5..10, outer x=0..2 and w-3..w-1)
+    for y in range(5, min(11, h)):
+        for x in (0, 1, 2, w - 3, w - 2, w - 1):
+            if 0 <= x < w and out[y][x] == 5:
+                # If adjacent to skin (4) or ear shade (3), taper to warm umber (3) symmetrically
+                if any(
+                    0 <= x + dx < w and 0 <= y + dy < h and out[y + dy][x + dx] in (3, 4)
+                    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                ):
+                    out[y][x] = 3
+    # Mirror ear tips symmetrically if 18px front pose
+    if w == 18:
+        for y in (6, 7, 8, 9):
+            if y < h:
+                # Left ear x=0..2 vs Right ear x=17..15
+                if out[y][0] != 0 or out[y][17] != 0:
+                    out[y][0] = 3
+                    out[y][17] = 3
+                if out[y][1] in (3, 4) or out[y][16] in (3, 4):
+                    out[y][1] = 4 if y == 6 else 3
+                    out[y][16] = 4 if y == 6 else 3
+    return out
 
 
 def _apply_royal_emerald_crimson_trim(sprite: Grid, kind: str) -> Grid:
     """Add royal emerald-green (11/12) & crimson (2/10) sash, brooch & dress embroidery
-    to Princess Zelda Hybrid without disturbing her silhouette or eyes."""
+    to Princess Zelda Hybrid while keeping crisp #292929 body outlines."""
     h, w = len(sprite), len(sprite[0])
     out = [row[:] for row in sprite]
     cx = w // 2
 
     if kind in ("stand_down", "walk_down", "pray_down"):
+        if kind == "stand_down":
+            out = _enforce_front_ear_and_face_symmetry(out)
         # Replace hard dark belt seam at lower torso (h-7..h-6) with royal crimson sash (10/2)
-        # centered with an emerald-green royal brooch (11/12) & gold trim (14)
+        # centered with an emerald-green royal brooch (11/12)
         sash_y = h - 7 if kind != "pray_down" else h - 9
         if 4 <= sash_y < h - 3:
             for dx in (-3, -2, -1, 0, 1, 2, 3):
@@ -231,23 +274,22 @@ def _apply_royal_emerald_crimson_trim(sprite: Grid, kind: str) -> Grid:
                         out[sash_y][px] = 12 if dx == 0 else 11
                     else:
                         out[sash_y][px] = 2 if abs(dx) == 2 else 10
-            # Lower sash shadow / apron ribbon border
             if sash_y + 1 < h - 2:
                 for dx in (-2, -1, 0, 1, 2):
                     px = cx + dx
                     if 0 <= px < w and out[sash_y + 1][px] in (5, 6, 7):
                         out[sash_y + 1][px] = 11 if dx == 0 else 10
-        # Subtle royal crimson & emerald dress hem trim near bottom skirt (h-3..h-2)
+        # Subtle royal crimson/emerald skirt piping inside dress (leaving outer 5 outline intact)
         hem_y = h - 3
         if 0 <= hem_y < h:
-            for x in range(1, w - 1):
-                if out[hem_y][x] == 7 and out[hem_y][x - 1] in (0, 5, 7) and out[hem_y][x + 1] == 6:
+            for x in range(2, w - 2):
+                if out[hem_y][x] == 7 and out[hem_y][x + 1] == 6:
                     out[hem_y][x] = 10
-                elif out[hem_y][x] == 7 and out[hem_y][x + 1] in (0, 5, 7) and out[hem_y][x - 1] == 6:
+                elif out[hem_y][x] == 7 and out[hem_y][x - 1] == 6:
                     out[hem_y][x] = 10
-        # Tiara / collar crimson-emerald accent at chest collar (y=12..14)
-        collar_y = 12 if kind != "pray_down" else 13
-        if 0 <= collar_y < h and out[collar_y][cx] in (1, 6, 7):
+        # Collar chest brooch strictly at chest collar (y=15 for stand/walk, y=16 for pray), NEVER on face!
+        collar_y = 15 if kind != "pray_down" else 16
+        if 0 <= collar_y < h and out[collar_y][cx] in (1, 5, 6, 7):
             out[collar_y][cx] = 12 if kind == "pray_down" else 2
 
     elif kind in ("stand_up", "walk_up"):

@@ -150,12 +150,14 @@ def _extract_mc_sheik_1to1(donor: Image.Image, box: tuple[int, int, int, int]) -
             ):
                 protect_eyes.add((x, y))
 
-    # Also soften crimson Sheikah chest emblem edge & top cowl highlight cleanly
+    # Keep crisp #292929 (5) body/torso/tunic/boots outlines ("could use a little more black"),
+    # tapering sel-out gently ONLY on the top 38% cowl crown & hair edges.
     sel = mc_style.selective_accent_outline(
         grid,
         protect_coords=protect_eyes,
-        soften_internal_seams=True,
-        keep_bottom_charcoal_rows=3,
+        head_fraction=0.38,
+        soften_internal_seams=False,
+        keep_bottom_charcoal_rows=4,
     )
     # Give crimson Sheikah chest crest a soft deep-crimson shadow (10) on lower chest pixel
     for y in range(13, min(19, h)):

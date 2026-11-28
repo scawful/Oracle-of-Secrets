@@ -226,15 +226,17 @@ def selective_accent_outline(
     *,
     protect_coords: Iterable[tuple[int, int]] = (),
     protect_indices: Iterable[int] = (),
-    soften_internal_seams: bool = True,
+    head_fraction: float = 0.44,
+    soften_internal_seams: bool = False,
     keep_bottom_charcoal_rows: int = 3,
 ) -> list[list[int]]:
     """Apply artistic material-aware selective outlining (`sel-out`) on Universal LW SP4.
 
-    Replaces mechanical all-around `#292929` (5) borders with hue-shifted darker
-    material tones on lit/top/side edges and soft internal seams, reserving `#292929`
-    charcoal strictly for undersides, boots/contact shadows, deep crevices, and
-    protected coordinates (such as eye pupils and brows).
+    Matches MC Link & Wayward Malon: keeps `#292929` (5) consistent around the body,
+    torso sides, sleeves, tunic/skirt, and boots (lower ~56% of the sprite) while
+    tapering outlines selectively onto darker material tones (`15/3` for blonde/skin/ears,
+    `10` for red hair/bandanas, `6/7` for white/blue cowls, `11` for green caps) ONLY
+    toward the upper head, hair, ears, and hat. Never modifies facial interiors.
     """
     h = len(grid)
     w = len(grid[0]) if h else 0
@@ -245,15 +247,15 @@ def selective_accent_outline(
     keep_idx = frozenset(protect_indices)
     out = [list(row) for row in grid]
 
-    # Locate bounding vertical span of non-transparent pixels for directional lighting
     ys = [y for y in range(h) for x in range(w) if grid[y][x] != 0]
     if not ys:
         return out
     y_min, y_max = min(ys), max(ys)
-    foot_cutoff = max(y_min, y_max - keep_bottom_charcoal_rows)
+    span = y_max - y_min + 1
+    head_cutoff = y_min + max(3, int(round(span * head_fraction)))
+    foot_cutoff = max(head_cutoff, y_max - keep_bottom_charcoal_rows)
 
     def _inward_material(x: int, y: int) -> int | None:
-        # Prefer interior pixels (below/right/beside) over other outline pixels (5)
         for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
             nx, ny = x + dx, y + dy
             if 0 <= nx < w and 0 <= ny < h:
@@ -274,26 +276,28 @@ def selective_accent_outline(
             right_bg = (x == w - 1 or grid[y][x + 1] == 0)
             touches_bg = up_bg or down_bg or left_bg or right_bg
 
-            if touches_bg:
-                # Keep true #292929 charcoal on boots, soles, and direct downward underside edges
-                if y >= foot_cutoff or (down_bg and not up_bg and y > (y_min + y_max) // 2):
-                    if v in (3, 6, 7, 10, 15):
-                        out[y][x] = 5
-                    continue
-
-                # Top-lit / upper / side edges: convert harsh charcoal (5) or brighten into material accent
-                mat = _inward_material(x, y)
-                if v == 5 and mat is not None:
-                    # Keep dark 5 if it sits directly under a bright cap/chin shadow separating head from chest
-                    if up_bg or left_bg or (right_bg and not down_bg):
+            if not touches_bg:
+                # Never alter facial interiors; optionally soften non-head belt/seam lines only
+                if soften_internal_seams and v == 5 and head_cutoff < y < foot_cutoff:
+                    mat = _inward_material(x, y)
+                    if mat is not None:
                         out[y][x] = _SELOUT_MATERIAL_ACCENT[mat]
-                elif v in _SELOUT_MATERIAL_ACCENT and up_bg and v in (1, 14, 4):
-                    # Preserve soft lit top highlights unless touching dark underside
-                    pass
-            elif soften_internal_seams and v == 5:
-                # Internal 1px black separator lines (collar/apron/hair partings outside protected eyes)
-                mat = _inward_material(x, y)
-                if mat is not None and y < foot_cutoff:
+                continue
+
+            # Lower ~56% (body, torso, sleeves, tunic/skirt, boots): ALWAYS keep crisp #292929 (5)
+            if y > head_cutoff:
+                if v in (3, 6, 7, 10, 11, 15):
+                    out[y][x] = 5
+                continue
+
+            # Upper head / hair / ears / hat (y <= head_cutoff):
+            # Keep #292929 on pure chin/jaw underside unless skin ear, and soften top/side edges
+            mat = _inward_material(x, y)
+            if v == 5 and mat is not None:
+                if up_bg or (not down_bg) or mat in (4, 14, 15, 2, 10, 11, 12):
                     out[y][x] = _SELOUT_MATERIAL_ACCENT[mat]
+            elif v in (3, 7, 10, 15) and mat == 4 and (up_bg or left_bg or right_bg):
+                # Warm dark skin/umber around ears rather than harsh charcoal
+                out[y][x] = 3
 
     return out
