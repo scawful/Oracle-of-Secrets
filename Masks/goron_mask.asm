@@ -219,6 +219,12 @@ endif
       JSR Goron_HitMineswitch_Near
       BRA .next
 .not_msw
+if defined("OreWagonTrack")
+    CMP.b #$A3 : BNE +
+      JSR Goron_StrikeOreWagon
+      BRA .next
+    +
+endif
     CMP.b #$D8 : BCS .next
     LDA.w SprNbrOAM, Y : BMI .next
     LDA.w SprGfxProps, Y : BIT.b #$40 : BNE .next
@@ -244,6 +250,80 @@ endif
   PLA : PLA
   RTS
 }
+
+if defined("OreWagonTrack")
+; Called only for a same-floor point hit on a live cart, DBR=$7E.
+Goron_StrikeOreWagon:
+{
+  LDA.b $1B : BEQ .done
+  LDA.b $35 : ORA.b $A1 : BNE .done
+  LDA.b $A0 : CMP.b #$99 : BNE .done
+  LDA.w SprSubtype,Y : CMP.b #!OreWagonTrack : BNE .done
+  LDA.w SprAction,Y : BNE .done
+  LDA.l Goron_RollState : BNE .rolling
+  LDA.l Goron_PunchTimer : CMP.b #$04 : BCC .done
+  CMP.b #$08 : BCS .done
+  LDA.w $0403 : BIT.b #(GoronOreExpressFlag>>8) : BNE .done
+  LDA.w SprMiscG,Y : BNE .done
+  LDA.b #!OreWagonLoose : STA.w SprMiscG,Y
+  LDA.b #$1F : STA.w $012F ; break
+  RTS
+.rolling
+  CMP.b #$03 : BEQ .has_momentum
+  CMP.b #$02 : BNE .done
+  LDA.l Goron_RollTimer : CMP.b #$08 : BCC .done
+.has_momentum
+  LDA.l Goron_RollDir : CMP.b #$04 : BNE .done
+  LDA.w $0403 : BIT.b #(GoronOreExpressFlag>>8) : BNE .board
+  LDA.w SprMiscG,Y : CMP.b #!OreWagonLoose : BNE .done
+  LDA.w $0403 : ORA.b #(GoronOreExpressFlag>>8) : STA.w $0403
+.board
+  LDA.b #$00 : STA.w SprMiscG,Y
+  JSR Goron_CancelRoll_Near
+  LDA.b #$03 : STA.w SprTimerE,Y
+.done
+  RTS
+}
+
+; Draw cargo above the rim, plus the removable stone at the east wheel.
+; Entry from the cart with its original DBR (low WRAM mirror).
+Goron_DrawOreWagon:
+{
+  JSL Sprite_PrepOamCoord
+  LDA.b #$08 : JSL OAM_AllocateFromRegionC
+  LDY.b #$00
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0005 : STA.b $04
+  LDA.b $02 : SEC : SBC.w #$0013 : STA.b $06
+  SEP #$20
+  JSR .stone
+  LDA.b $A0 : CMP.b #$99 : BNE .done
+  LDA.w $0403 : BIT.b #(GoronOreExpressFlag>>8) : BNE .done
+  LDA.w SprMiscG,X : BNE .done
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$000D : STA.b $04
+  LDA.b $02 : CLC : ADC.w #$0006 : STA.b $06
+  SEP #$20
+  LDY.b #$04
+  JSR .stone
+.done
+  RTL
+.stone
+  LDA.b $04 : STA ($90),Y : INY
+  REP #$20
+  LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100
+  SEP #$20
+  LDA.b $06 : BCC + : LDA.b #$F0 : +
+  STA ($90),Y : INY
+  LDA.b #$44 : STA ($90),Y : INY ; throwable scenery CHR, first OBJ page
+  LDA.b #$3C : STA ($90),Y
+  TYA : LSR #2 : TAY
+  LDA.b $05 : AND.b #$01
+  CPY.b #$00 : BNE + : ORA.b #$02 : +
+  STA ($92),Y
+  RTS
+}
+endif
 
 ; Room $78 surfacing Lanmolas (Action $06): Spiked Roll ($03) staggers into Action $07;
 ; unspiked punch/roll tinks harmlessly to block bypass damage. Returns C=1 if handled.
@@ -483,6 +563,7 @@ Goron_YActionTick:
 .do_hit
     JSR Goron_HitAtPoint_Near
 .go_roll_ctrl
+  LDA.l Goron_RollState : BNE + : BRL .done : +
   BRL .apply_roll_controls
 
 .trigger_bonk

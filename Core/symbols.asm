@@ -285,6 +285,8 @@ assert MagicBean_WramEnd <= $7ECE60
 ; and strictly below TimeState ($7EE000). Cleared on boot, unmask, and Save & Quit; not saved to SRAM.
 !EXTRA_MASK_WRAM_DEFINED    = 1
 ExtraMask_WramStart         = $7ECF00
+; Room $099 uses chest 0. Reserve native chest flag 2 for the ore express.
+GoronOreExpressFlag         = $0400 ; $0402 live word; packed right four on room exit
 Goron_PunchTimer            = $7ECF00 ; 0=idle, 14..1 active punch countdown
 Goron_PunchHand             = $7ECF01 ; bit 0: 0=L hand, 1=R hand alternating combo
 Goron_PunchCombo            = $7ECF02 ; window frames (26..0) to chain 2nd stronger punch

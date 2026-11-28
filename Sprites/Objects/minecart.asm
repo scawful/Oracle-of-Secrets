@@ -144,6 +144,8 @@ assert MenuScrollLevelV >= $7E0000+!MinecartCurrent+$02 || SongTintColor < $7E00
 ; Set only when boarding south from the two-way yard platform.
 !MinecartLeavingYardStop = SprMiscD
 ; SprMiscG mode values: 0 = idle/riding, 1 = lifted/tossed, 2 = empty coasting.
+!OreWagonTrack = $13
+!OreWagonLoose = $03 ; stationary, wheel chock broken (SprMiscG)
 !MinecartCoastFlag = $02
 ; Mirrors Masks/all_masks.asm (!CurrentMask is defined after Sprites/).
 !Minecart_CurrentMask = $02B2
@@ -186,6 +188,11 @@ Sprite_Minecart_Long:
   LDA.w SprAction,X : CMP.b #$07 : BEQ .SpriteIsNotActive
   JSR Sprite_Minecart_DrawTop    ; Draw behind Link
   JSR Sprite_Minecart_DrawBottom ; Draw in front of Link
+if !DISABLE_MASKS == 0
+  LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BNE +
+    JSL Goron_DrawOreWagon
+  +
+endif
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_Minecart_Main
   .SpriteIsNotActive
@@ -241,9 +248,12 @@ Sprite_Minecart_Prep:
   ; If cart isn't appearing in room, check here for values to match
   ; against the MinecartTrack table values.
   ; print "MinecartPrep_CheckCoords ", pc
+  ; The ore wagon returns to the placed Yaze sprite when the berth reloads.
+  CPY.b #(!OreWagonTrack*2) : BEQ .placed
   JSR D6Yard_RestoreParkedCart
   LDA.w !MinecartTrackX, Y : CMP.w SprCachedX : BNE .killMinecart
     LDA.w !MinecartTrackY, Y : CMP.w SprCachedY : BNE .killMinecart
+  .placed
       SEP #$20
   .active1
 
@@ -305,6 +315,8 @@ Sprite_Minecart_Prep:
 
 Minecart_SetStartFromStopTile:
 {
+  LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BEQ .goWest
+
   ; Setup Minecart position to look for tile IDs
   ; We use AND #$F8 to clamp to a 8x8 grid.
   LDA.w SprY, X : AND #$F8 : STA.b $00
@@ -417,13 +429,25 @@ Sprite_Minecart_Main:
   Minecart_WaitHoriz:
   {
     %PlayAnimation(0,1,8)
-
+    LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BNE .standard_board
+      ; Only the rolling hit may board this track. The scanner sets TimerE
+      ; for the cart to consume with its own sprite slot and cached coords.
+      LDA.w SprTimerE,X : BEQ .parked
+      STZ.w SprTimerE,X
+      REP #$20
+      LDA.w SprCachedX : STA.b $22
+      SEP #$20
+      BRA .board_cart
+    .parked
+      RTS
+    .standard_board
     LDA.w LinkCarryOrToss : AND #$03 : BNE .lifting
       LDA.w SprTimerA, X : BNE .not_ready
         JSR CheckIfPlayerCanBoard : BCC .not_ready
           ; Check for B button
           LDA $F4 : AND.b #$80 : BEQ .not_ready
 
+        .board_cart
           ; Save what track we are currently riding.
           LDA.w SprSubtype, X : STA.w !MinecartTrackCache
 
@@ -773,7 +797,10 @@ StopCart:
   REP #$20
   LDA.w SprCachedX : STA.w !MinecartTrackX, Y
   LDA.w SprCachedY : STA.w !MinecartTrackY, Y
-  LDA.w $A0 : STA.w !MinecartTrackRoom, Y
+  ; Return the empty wagon to its placed berth on the next room load.
+  LDA.w $A0 : CPY.b #(!OreWagonTrack*2) : BNE +
+    LDA.w #$0000
+  + STA.w !MinecartTrackRoom,Y
   SEP #$20
 
   RTS
