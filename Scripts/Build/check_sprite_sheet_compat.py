@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -1214,10 +1215,42 @@ def validate_weather_swaps(
     return findings
 
 
+def _catalog_placement(
+    sid: int, subtype: int, layer: int, x: int, y: int, overlord: bool,
+    scene: dict[str, Any], contracts: dict[str, Any],
+) -> dict[str, Any]:
+    """Describe the existing checker's rule, including its alternate slot."""
+    record = {"id": sid, "subtype": subtype, "layer": layer, "x": x, "y": y}
+    if overlord:
+        return {**record, "sheet_status": "overlord"}
+    sheets = scene["loaded_sheets"]
+    args = (sid, scene["scope"], scene["area"], scene["phase"], scene["spriteset"])
+    rule = _resolve_sprite_requirement(*args, sheets, contracts)
+    if rule is None:
+        if sid in PAGE0_INDEPENDENT_SPRITES:
+            # The placed mine wedge checks the cart sheet, with a static-chip fallback.
+            if sid == 0xB7 and subtype in (3, 4) and scene["scope"] == "dungeon" and scene["area"] != 0xBB:
+                return {**record, "sheet_status": "fallback_capable",
+                        "art": "cart_sheet" if sheets[1] == 0x82 else "fixed_sheet_chips"}
+            return {**record, "sheet_status": "fixed_page", "rule_name": PAGE0_INDEPENDENT_SPRITES[sid]}
+        return {**record, "sheet_status": "runtime_graphics"}
+    name, slot, allowed, alt = rule
+    if slot < 0:
+        return {**record, "sheet_status": "unmapped"}
+    choices = [{"slot": slot, "sheets": sorted(allowed)}]
+    if alt:
+        choices.append({"slot": alt[0], "sheets": sorted(alt[1])})
+    mismatch = _check_sprite_rule(sid, sheets, *args[1:],
+                                  effective_sheets=scene["effective_sheets"], contracts=contracts)
+    return {**record, "sheet_status": "mismatch" if mismatch else "matches_rule",
+            "rule_name": name, "accepted_slots": choices}
+
+
 def scan_rom_sprite_compat(
     rom: bytes,
     root: Path = ROOT,
     weather_spec: dict[str, Any] | None = None,
+    *, catalog: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run complete overworld (192 maps x 3 phases) + dungeon (296/320-room) audit."""
     custom_names = load_custom_sprite_names(root)
@@ -1359,15 +1392,25 @@ def scan_rom_sprite_compat(
                 else:
                     p = -1
 
+            catalog_actors = []
             if p >= 0:
                 while p + 2 < len(rom) and rom[p] != 0xFF and len(sprs) < 64:
                     sy, sx, sid = rom[p] & 0x3F, rom[p + 1] & 0x3F, rom[p + 2]
                     p += 3
+                    if catalog is not None:
+                        catalog_actors.append((sid, 0, 0, sx, sy, sid >= 0xF3))
                     if sid >= 0xF3:
                         continue  # OW Overlord / Boulder spawner ($F3-$FF)
                     sprs.append((sy, sx, sid))
             phase_sids[phase] = {s[2] for s in sprs}
             eff_sheets = _compute_effective_sheets(sheets, "ow", m, sg, phase_sids[phase], contracts)
+            if catalog is not None:
+                scene = {"scope": "ow", "area": m, "parent_map": parent, "phase": phase, "spriteset": sg,
+                         "loaded_sheets": sheets, "effective_sheets": eff_sheets}
+                if p < 0 or p >= len(rom) or rom[p] != 0xFF:
+                    scene["read_error"] = "invalid or unterminated sprite stream"
+                scene["actors"] = [_catalog_placement(*actor, scene, contracts) for actor in catalog_actors]
+                catalog.append(scene)
             ow_area_records.append({
                 "map_id": m,
                 "parent_id": parent,
@@ -1569,6 +1612,9 @@ def scan_rom_sprite_compat(
         first_room, table = next(row for row in reversed(sprite_tables) if row[0] <= room_id)
         ptr = ctp.read_u16(rom, table + 2 * (room_id - first_room))
         p = ctp.snes_to_pc(0x090000 | ptr) + 1  # skip sort byte
+        scene = {"scope": "dungeon", "area": room_id, "phase": -1, "spriteset": effective_ss,
+                 "room_spriteset": ss,
+                 "loaded_sheets": sheets, "effective_sheets": sheets, "actors": []}
         seen_in_room = 0
         room_sprs: list[tuple[int, int, int]] = []
         while p + 2 < len(rom) and rom[p] != 0xFF and seen_in_room < 64:
@@ -1578,6 +1624,10 @@ def scan_rom_sprite_compat(
             p += 3
             if sid == 0xE4 and b0 in (0xFD, 0xFE):
                 continue  # BigKey ($FD) / SmallKey ($FE) drop marker attached to previous sprite
+            if catalog is not None:
+                subtype = ((b1 >> 5) & 7) | ((b0 & 0x60) >> 2)
+                scene["actors"].append(_catalog_placement(
+                    sid, subtype, b0 >> 7, sx, sy, b1 >= 0xE0, scene, contracts))
             if b1 >= 0xE0:
                 continue  # Underworld Overlord ($09:C353 CMP #$E0)
             room_sprs.append((sy, sx, sid))
@@ -1605,6 +1655,10 @@ def scan_rom_sprite_compat(
                     **mm,
                 })
 
+        if catalog is not None:
+            if ptr < 0x8000 or p >= len(rom) or rom[p] != 0xFF:
+                scene["read_error"] = "invalid or unterminated sprite stream"
+            catalog.append(scene)
         for col in _detect_runtime_vram_collisions(
             room_sprs, sheets, "dungeon", room_id, -1, effective_ss, contracts
         ):
@@ -1819,12 +1873,29 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--rom", required=True, type=Path)
+    ap.add_argument("--emit-sheet-catalog", action="store_true", help="write z3ed ROM-bound scene/slot JSON to stdout")
     ap.add_argument("--out-json", type=Path, help="write full JSON audit report")
     ap.add_argument("--out-md", type=Path, help="write Markdown audit report")
     ap.add_argument("--strict", action="store_true", help="exit 1 if any error finding exists")
     args = ap.parse_args(argv)
 
     rom = args.rom.read_bytes()
+    if args.emit_sheet_catalog:
+        scenes: list[dict[str, Any]] = []
+        report = scan_rom_sprite_compat(rom, catalog=scenes)
+        for scope, prefix, area_key in (("ow", "ow", "map_id"), ("dungeon", "dungeon", "room_id")):
+            by_scene = {(s["area"], s["phase"]): s for s in scenes if s["scope"] == scope}
+            for check in ("invalid_sheet_fmt", "runtime_vram_collisions"):
+                for finding in report[f"{prefix}_{check}"]:
+                    key = int(finding[area_key], 16), finding.get("phase", -1)
+                    by_scene[key].setdefault("findings", []).append({"check": check, **finding})
+        print(json.dumps({"schema": "oracle.sprite_sheet_evidence.v1",
+                          "rom_sha256": hashlib.sha256(rom).hexdigest(),
+                          "room_capacity": report["dungeon_room_capacity"],
+                          "map_capacity": report["overworld_maps_scanned"],
+                          "unreadable_room_headers": report["dungeon_room_headers_unreadable"],
+                          "scenes": scenes}, separators=(",", ":")))
+        return 0
     report = scan_rom_sprite_compat(rom)
 
     if args.out_json:
