@@ -768,7 +768,7 @@
     {
       "bank": "expanded",
       "id": 152,
-      "text": "The mine's open, but your bag[2]is empty! A feast needs Rock[3]Sirloins, friend.[K][V]Bring me every one you can[V]carry. I'll cook them all!"
+      "text": "A feast takes five Rock Meat.[2]Bring me at least five, and[3]I'll cook all you carry."
     },
     {
       "bank": "expanded",
