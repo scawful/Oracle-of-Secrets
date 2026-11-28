@@ -28,10 +28,24 @@ def assert_stamp(fixture, layer, x, y, size, before, after):
     assert colmap_writes == ({base + q for q in offsets} if before != after else set())
 
 
+def assert_authored_goron_junction(fixture):
+    # Room $087 explicitly authors a south T at (44,48). Run the actual
+    # ZScream overlay after the straight and verify its value wins.
+    x, y = 44, 48
+    assert_stamp(fixture, 0x2000, x, y, 1, (0xBC,) * 4, (0xB1,) * 4)
+    fixture.word(0xA0, 0x0087)
+    fixture.word(0xB4, 0)
+    fixture.cpu.db = 0x7E
+    native_run(fixture, fixture.addr('CustomRoomCollision'), long_return=True)
+    assert fixture.get(0x7F2000 + 64 * y + x) == 0xBC
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('rom', type=Path)
     parser.add_argument('--symbols', type=Path)
+    parser.add_argument('--check-goron-junction', action='store_true',
+                        help='check the Goron layout with the explicit T in room $087')
     args = parser.parse_args()
     symbols = (args.symbols or args.rom.with_suffix('.sym')).read_text()
     labels = {name: int(bank + offset, 16) for bank, offset, name in re.findall(
@@ -50,6 +64,9 @@ def main():
             for case in cases:
                 assert_stamp(fixture, layer, *case)
         print(f'Passed {len(cases) * 2} compiled rail cases on two collision planes')
+        if args.check_goron_junction:
+            assert_authored_goron_junction(fixture)
+            print('Native override restored the authored $BC south T in $087 at (44,48)')
     finally:
         fixture.close()
 
