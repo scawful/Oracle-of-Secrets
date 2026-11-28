@@ -346,9 +346,7 @@ incsrc "Sprites/Objects/deku_leaf.asm"
 incsrc "Sprites/Objects/portal_sprite.asm"
 %log_end("portal_sprite", !LOG_SPRITES)
 
-%log_start("impa", !LOG_SPRITES)
-incsrc "Sprites/NPCs/impa.asm"
-%log_end("impa", !LOG_SPRITES)
+; impa moved to free Bank $2F tail ($2FF600-$2FFDFF) for Bank $31 headroom.
 
 %log_start("poltergeist", !LOG_SPRITES)
 incsrc "Sprites/Enemies/poltergeist.asm"
@@ -393,8 +391,7 @@ incsrc "Sprites/NPCs/garo.asm"
 ; Unconditional Darknut weapon publication; DBR remains bank $30.
 incsrc "Sprites/Enemies/darknut_weapon_hitbox.asm"
 
-; Returned from Bank $2C once boss raw graphics moved to Bank $54.
-incsrc "Sprites/Enemies/business_scrub_shield.asm"
+; business_scrub_shield moved to free Bank $2F tail ($2FF600-$2FFDFF) for Bank $31 headroom.
 
   ; Room $78 key-after-Lanmolas hook + helper macros used by lanmola.asm.
   incsrc "Sprites/Bosses/lanmola_room78.asm"
@@ -628,6 +625,20 @@ incsrc "Sprites/Enemies/giant_helmet_chuchu.asm"
 %log_end("giant_helmet_chuchu", !LOG_SPRITES)
 GiantHelmetChuchu_CodeEnd:
 assert pc() <= $2FF600, "Giant Helmet ChuChu exceeded Bank $2F slice ($2FEC00-$2FF5FF)"
+pullpc
+
+; Relocated from tight Bank $31 into free Bank $2F tail immediately after
+; Manhandla_Bank2FHelpersEnd before Core/progression.asm ($2FFE00).
+; Both files are bank-neutral (JSL/RTL/JML only, low WRAM mirror, no JSR).
+pushpc
+org Manhandla_Bank2FHelpersEnd
+Bank2F_Act1Tail_Start:
+%log_start("impa", !LOG_SPRITES)
+incsrc "Sprites/NPCs/impa.asm"
+%log_end("impa", !LOG_SPRITES)
+incsrc "Sprites/Enemies/business_scrub_shield.asm"
+Bank2F_Act1Tail_End:
+assert pc() <= $2FFE00, "Bank $2F Act I tail exceeded $2FF600-$2FFDFF"
 pullpc
 
 ; The mantle branches on Z with an 8-bit accumulator. Keep the full room

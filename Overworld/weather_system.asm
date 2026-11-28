@@ -75,7 +75,7 @@ Weather_FloorIndicatorSFX1:
 }
 
 ; -----------------------------------------------------------------------------
-; Bank $6D ($6DDC00-$6DDEFF) extended 4-stage intro weather taper handlers:
+; Bank $6B ($6BB600-$6BBFFF) extended 4-stage intro weather taper handlers:
 ;   - Weather_AdjustAmbience_Long: Part 0 cave/boat exit flag transitions,
 ;     per-tier rain SFX ($10 storm / $30 light rain / stripped post-boat), and
 ;     Phase 0 -> Phase 1 non-storm song sync after boat exit.
@@ -84,7 +84,7 @@ Weather_FloorIndicatorSFX1:
 ;     RainAnimation lightning ($32 -> $9A) / thunder ($36 -> $012E) suppression.
 ; -----------------------------------------------------------------------------
 pushpc
-org $6DDC00 ; @manifest-org-bank=$6D
+org $6BB600 ; @manifest-org-bank=$6B
 
 Weather_AdjustAmbience_Long:
 {
@@ -311,5 +311,5 @@ if read4($02A4C9) == $0DDB7522
 endif
 endif
 
-assert pc() <= $6DDF00, "weather_system.asm Bank $6D overflow crossed $6DDF00 (weather_dynamic overflow)"
+assert pc() <= $6BC000, "weather_system.asm Bank $6B overflow crossed $6BC000 (Wayward MC Cast)"
 pullpc

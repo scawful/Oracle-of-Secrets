@@ -276,6 +276,8 @@ def _assemble_glade_actors_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "org $08B000\n"
         "Sprite_CheckActive: SEC : RTL\n"
         "Sprite_MoveVert: RTL\n"
+        "Kydrog4bpp_EnsureNpcLoaded: RTL\n"
+        "Kydrog4bpp_RestorePalette: RTL\n"
         "org $318000\n"
         "Sprite_HyruleDream_Prep: RTS\n"
         "Sprite_HyruleDream_Draw: RTS\n"
@@ -1033,6 +1035,7 @@ class GladeAmbushIntroTests(unittest.TestCase):
             "!DISABLE_MENU = 1\n"
             "!ENABLE_HORSE_FORM = 0\n"
             "!NMI_ARBITER_DEFINED = 1\n"
+            "!SKY_LOOMI_NMI_UPLOAD = 0\n"
             'incsrc "Core/structs.asm"\n'
             'incsrc "Core/sram.asm"\n'
             'incsrc "Core/symbols.asm"\n'
