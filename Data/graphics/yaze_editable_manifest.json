@@ -12335,6 +12335,182 @@
         "dma_budget": "2048 B 8-stage NMI Slot 3 ($5C00..$5FFF, 256 B/f, 0 B CGRAM DMA)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "village_cats_4bpp",
+      "category": "npcs",
+      "active": true,
+      "compiled_4bpp": "Data/graphics/npcs/village_cats_4bpp.4bpp",
+      "yaze_4bpp_bin": "Data/graphics/npcs/village_cats_4bpp.4bpp",
+      "editable_png": "Data/graphics/npcs/village_cats_4bpp_editable.png",
+      "yaze_pal": "Data/graphics/npcs/village_cats_4bpp_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_cats_cuccos_4bpp.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Grey Tabby Coat (Walk1, Walk2, Sit Profile, Sleep Curled)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "White Emerald-Eyes Coat (Walk1, Walk2, Sit Profile, Sleep Curled)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Brown Tabby Coat (Walk1, Walk2, Sit Profile, Sleep Curled)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Orange Ginger Coat (Walk1, Walk2, Sit Profile, Sleep Curled)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B active coat page -> 8-stage NMI Slot 2 ($5800..$5BFF, 256 B/f, 0 B CGRAM DMA)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "village_cuccos_4bpp",
+      "category": "npcs",
+      "active": true,
+      "compiled_4bpp": "Data/graphics/npcs/village_cuccos_4bpp.4bpp",
+      "yaze_4bpp_bin": "Data/graphics/npcs/village_cuccos_4bpp.4bpp",
+      "editable_png": "Data/graphics/npcs/village_cuccos_4bpp_editable.png",
+      "yaze_pal": "Data/graphics/npcs/village_cuccos_4bpp_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_cats_cuccos_4bpp.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Village Cuccos (White, Gold, Yellow, Red, Brown + Chicks + Feathers)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 8-stage NMI (256 B/f, 0 B CGRAM DMA)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "minecart_switch",
+      "category": "sprites",
+      "active": true,
+      "label": "Minecarts ($40/$60 Horiz, $42/$62 Vert) & SwitchTrack ($44) — 4BPP Iron, Brass & Emerald (SP-6)",
+      "compiled_4bpp": "Data/graphics/sprites/minecart_switch.4bpp",
+      "compiled_extra": [
+        "Data/graphics/sprites/minecart_switch.pal"
+      ],
+      "editable_png": "Data/graphics/editable/minecart_switch/minecart_switch_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/minecart_switch/minecart_switch_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/minecart_switch/minecart_switch_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_minecart_switch_4bpp.py",
+      "palette_spec": {
+        "primary": "minecart_switch_4bpp",
+        "pal_file": "Data/graphics/editable/minecart_switch/minecart_switch_yaze_palette.pal",
+        "label": "Minecart & SwitchTrack 15-color Iron+Brass+Emerald SP-6 ($7EC4C0/$7EC6C0, C0 transparent)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7F (Minecart Horiz $40/$60, Vert $42/$62, SwitchTrack $44)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B -> VRAM $5400-$57FF via 8x 256 B/f NmiArbiter Slot-1 stages + 32 B SP-6 CGRAM sync",
+        "strict_gutters": true
+      }
     }
   ]
 }

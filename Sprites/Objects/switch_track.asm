@@ -41,6 +41,9 @@ Sprite_RotatingTrack_Long:
     JSR SwitchTrack_ResolveTile : BCC .SpriteIsNotActive
     JSR Sprite_RotatingTrack_Main
   .draw
+if defined("MINECART_4BPP_NMI_UPLOAD")
+  JSL Minecart_EnsureVramLoaded|$800000
+endif
   JSR Sprite_RotatingTrack_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_RotatingTrack_Main
@@ -60,6 +63,11 @@ Sprite_RotatingTrack_Prep:
     RTL
   .room_ready
   JSR SwitchTrack_ResolveTile
+if defined("MINECART_4BPP_NMI_UPLOAD")
+  BCC +
+    JSL Minecart_EnsureVramLoaded|$800000
+  +
+endif
   PLB
   RTL
 }

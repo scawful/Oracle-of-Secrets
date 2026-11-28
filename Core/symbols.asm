@@ -1855,3 +1855,23 @@ RunningMan_VramState = $7F5ADB ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> 
 RunningMan_LastArea  = $7F5ADC ; 1B: cached $8A overworld area
 RunningMan_LastInd   = $7F5ADD ; 1B: cached $00 outdoors
 assert RunningMan_LastInd+1 <= $7F5B00, "RunningMan WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; Minecart/SwitchTrack 4BPP + Village Cats & Cuccos 4BPP WRAM ($7F5AE0..$7F5AEF)
+!MINECART_CUCCO_CAT_WRAM_DEFINED = 1
+Minecart_VramState   = $7F5AE0 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5400..$57FF, $01=live
+Minecart_LastRoomLo  = $7F5AE1 ; 1B: cached $A0 room ID low byte
+Minecart_LastRoomHi  = $7F5AE2 ; 1B: cached $A1 room ID high byte
+Minecart_LastInd     = $7F5AE3 ; 1B: cached $1B indoors flag
+Minecart_PalApplied  = $7F5AE4 ; 1B: 0=idle, 1=armed pre-fade, 2=SP6 C8..C15 live
+Minecart_LastWorld   = $7F5AE5 ; 1B: cached $7EF3CA world flag
+Cat_VramState        = $7F5AE6 ; 1B: 0=idle, $80..$85=staged 256B/f NMI DMA -> $5D00..$5FFF / $5E00..$5FFF, $01=live
+Cat_LastArea         = $7F5AE7 ; 1B: cached $8A / $A0 low byte for Cat VRAM cache
+Cat_LastRoomHi       = $7F5AE8 ; 1B: cached $A1 room ID high byte for Cat VRAM cache
+Cat_LastInd          = $7F5AE9 ; 1B: cached $1B indoors flag for Cat VRAM cache
+Cat_CoatPage         = $7F5AEA ; 1B: active coat index (0..3) loaded in Cat VRAM slot
+Cat_StageMask        = $7F5AEB ; 1B: 0=full r1..r3 ($5D00..$5FFF, 6 stages), 1=co-located r2..r3 ($5E00..$5FFF, 4 stages)
+Cucco_VramState      = $7F5AEC ; 1B: 0=idle, $80..$87=staged 256B/f NMI DMA -> $5C00..$5FFF / $5200..$53FF, $01=live
+Cucco_LastArea       = $7F5AED ; 1B: cached $8A / $A0 low byte for Cucco VRAM cache
+Cucco_LastInd        = $7F5AEE ; 1B: cached $1B indoors flag for Cucco VRAM cache
+Cucco_LayoutMode     = $7F5AEF ; 1B: 0=Slot3 full $C0..$FF (8st), 1=OW00 Slot0hi $20..$3F (4st), 2=Slot3lo $C0..$DF (4st)
+assert Cucco_LayoutMode+1 <= $7F5AF0, "Minecart/Cats/Cuccos WRAM overlapped Lane C ($7F5AF0..$7F5AFF)"
