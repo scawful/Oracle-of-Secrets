@@ -6522,7 +6522,7 @@
     },
     {
       "npc_id": "goron_kalyxo_guard",
-      "label": "Goron Mine Guard (Kalyxo)",
+      "label": "Red Rock Mine Foreman & Deep Rail Crew",
       "sprite_id": "$F2",
       "subtype": 0,
       "subtype_hex": "$00",
@@ -6543,19 +6543,14 @@
       "trade_step": -1,
       "trade_give_step": -1,
       "message_ids": [
-        "$01A7",
-        "$01A8",
-        "$01A9",
+        "$0032",
         "$01B1",
-        "$01B2",
-        "$01E0",
         "$01E1",
         "$01E2",
-        "$01E3",
         "$01E4"
       ],
       "schedule": [],
-      "notes": "Kalyxo Goron guard ($36) and interior elder ($00D7); OW $36 currently missing phase-2 night parity in base ROM.",
+      "notes": "The Red Rock foreman on OW $36 gives cart controls before the D6 crystal and acknowledges completion afterward. Room $00D7 uses the same subtype for the stationary deep rail crew, who react to the Goron Mask, Hammer and D6 crystal.",
       "status": "shipped",
       "region": "goron_mountain",
       "world_scope": "LW",
@@ -6564,10 +6559,9 @@
         "main_d6_goron_mines_rock_meat"
       ],
       "sram_flags": [
-        "SideQuestProgress:$20",
         "Crystals:$01"
       ],
-      "spriteset_req": "Dynamic goron_villager_cast ($648000)",
+      "spriteset_req": "Native Kalyxo Goron, slot 2",
       "source_asm": "Sprites/NPCs/goron.asm",
       "placements": [
         {
@@ -6589,7 +6583,7 @@
     },
     {
       "npc_id": "goron_eon_roll_call",
-      "label": "Eon Gorons (Roll Call & Meat Feast)",
+      "label": "Eon Gorons (Lupo Camp)",
       "sprite_id": "$F2",
       "subtype": 0,
       "subtype_hex": "$00",
@@ -6610,20 +6604,17 @@
       "trade_step": -1,
       "trade_give_step": -1,
       "message_ids": [
-        "$021C",
-        "$021D",
-        "$021E",
-        "$021F",
-        "$0220",
-        "$0221",
-        "$0222",
-        "$0223",
+        "$01B0",
+        "$01B1",
+        "$01B2",
+        "$01E0",
+        "$01E1",
         "$0224",
         "$0225",
         "$0226"
       ],
       "schedule": [],
-      "notes": "Eon Abyss Goron Roll Call ($021C-$0223) and Meat Feast cook ($0224-$0226) on OW $55/$57/$5E; $55/$57 have phase parity gaps in base ROM.",
+      "notes": "On parent OW $5E, the north peak (41,5) gives the Broken Greatblade after the beach smith rescue. The cook (12,29) accepts a post-D6 offering of five or more Rock Meat. The chief (21,40) gives Titan's Mitt after the feast, the smith rescue and Greatblade ownership. The Goron at (26,56) remains ambient. Coordinates are parent-map sprite tiles.",
       "status": "shipped",
       "region": "eon_abyss",
       "world_scope": "DW",
@@ -6632,9 +6623,14 @@
         "side_eon_goron_roll_call_and_feast"
       ],
       "sram_flags": [
-        "EonGoronQuest:$FF"
+        "EonGoronQuest:$80",
+        "Crystals:$01",
+        "MiscProgress:$20",
+        "SwordSlotFlags:$01",
+        "Gloves:$FF",
+        "RockMeatCount:$FF"
       ],
-      "spriteset_req": "Dynamic goron_villager_cast ($648000)",
+      "spriteset_req": "Native Eon Goron",
       "source_asm": "Sprites/NPCs/goron.asm",
       "placements": [
         {
@@ -6689,23 +6685,29 @@
       "npc_role": "ambient",
       "trade_step": -1,
       "trade_give_step": -1,
-      "message_ids": [],
+      "message_ids": [
+        "$01B1",
+        "$01B2",
+        "$01E1"
+      ],
       "schedule": [],
-      "notes": "MC Punching Goron variant ($F2 sub $02).",
+      "notes": "The Canyon Town punch trainer uses subtype $02 at parent $B0 tile (16,36) and reacts to gloves and the equipped Goron Mask.",
       "status": "shipped",
-      "region": "eon_abyss",
+      "region": "goron_mountain",
       "world_scope": "Any",
       "room_scope": "",
       "quest_ids": [
         "main_d6_goron_mines_rock_meat"
       ],
-      "sram_flags": [],
-      "spriteset_req": "Dynamic punching_goron_gfx",
+      "sram_flags": [
+        "Gloves:$FF"
+      ],
+      "spriteset_req": "Native 3bpp sheet $FA in slot 3",
       "source_asm": "Sprites/NPCs/punching_goron_gfx.asm",
       "placements": [
         {
           "kind": "ow",
-          "id": "$5E",
+          "id": "$B0",
           "mode": "dynamic"
         }
       ]
