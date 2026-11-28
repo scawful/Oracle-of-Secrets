@@ -446,7 +446,7 @@ Bank2B_EndMarker:
             cpu.run_call(talk, x=2, db=0x6A, dp=0x0100)
 
         for meat, cleared, accepted, expected, held in (
-            (5, False, True, 0x224, False),
+            (5, False, True, 0x1B1, False),
             (0, True, True, 0x225, False),
             (4, True, True, 0x1E0, False),
             (5, True, False, 0x226, False),

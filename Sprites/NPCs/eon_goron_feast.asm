@@ -39,7 +39,7 @@ EonGoron_FeastCook:
 .done
   RTS
 .waiting
-  LDY.b #$02 : LDA.b #$24 : BRA .show
+  LDY.b #$01 : LDA.b #$B1 : BRA .show    ; Rock Meat needs the Power Glove
 .empty
   LDY.b #$02 : LDA.b #$25 : BRA .show
 .short
