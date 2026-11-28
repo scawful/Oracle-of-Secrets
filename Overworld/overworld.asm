@@ -53,15 +53,9 @@ org $01C769 : LDA.w SprState, X : CMP.b #$02
 ; these tables. Derive the OW $2A entry from the base ROM's ZScream Map16
 ; dictionary ($3D8000) so a sheet repack cannot silently break the walk-in
 ; (the 2026-11-27 ow-gfx-phase2 landing moved the old door char $01EF ->
-; $01EE). Bases staged by Scripts/Generate/stage_toadstool_corridor.py carry
-; the glade-hollow shade pool Tile16 $07F9 (char $0BF); older bases keep the
-; dark tree-door Tile16 $0247.
-if (read2($3D8000+($07F9*8))&$01FF) == $00BF
-  !MakuArchTriggerChar = $00BF
-else
-  !MakuArchTriggerChar #= read2($3D8000+($0247*8))&$01FF
-  assert !MakuArchTriggerChar == $01EE || !MakuArchTriggerChar == $01EF, "OW $2A Maku door Tile16 $0247 lost its door Tile8 (expected char $01EE/$01EF)"
-endif
+; $01EE).
+!MakuArchTriggerChar #= read2($3D8000+($0247*8))&$01FF
+assert !MakuArchTriggerChar == $01EE || !MakuArchTriggerChar == $01EF, "OW $2A Maku door Tile16 $0247 lost its door Tile8"
 
 org $0EDE29
 {

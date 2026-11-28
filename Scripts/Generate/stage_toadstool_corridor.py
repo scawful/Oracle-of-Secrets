@@ -1,34 +1,15 @@
 #!/usr/bin/env python3
 """Stage the Act I Toadstool corridor prototype on a PRIVATE ROM copy.
 
-Sections (run with --sections, default all approved ones):
-  arch2a   OW $2A Forest Glade: replace the 1-gap dark Maku tree-door
-           ($0246/$0247 at cols 17..18, row 6) with a rounded dappled glade
-           hollow under a raised canopy crown, the dirt trail running straight
-           into its shade pool (scawful pick: canopy-previews C + A). Two new
-           Tile16s ($07F9/$07F7) reuse existing shadow-kit chars.
-  telegraph2a  twin stumps + leaf trail on the $2A west lane into $29.
-  ne2a     open $2A NE (cols 24..25) north through the canopy into $22.
-
-Safety:
-  - Refuses to write the live project ROM or anything under Roms/.
-  - Every cell asserts its before-Tile16 so a drifted base fails loudly.
-  - Tile16 definitions go through `z3ed overworld-tile16-define`; cells go
-    through `z3ed overworld-set-tiles --write` (verified grid readback).
-
-Trigger contract (Overworld/overworld.asm $0EDE29 table + vanilla $0EDE49):
-  the probe reads the top-left Tile8 char (AND $01FF) of the Tile16 under
-  (Link X+8, Link Y+12). The shade-pool top-left char ($0BF) is the $2A
-  table entry (overworld.asm derives it from Tile16 $07F9 at build time), so
-  cols 17..18 fire (Link X $0508-$0527). Farore_AlignX2A_Long's POSX=$0518 and
-  SW80_MakuReturnCache X=$0518 stay inside the trail. main() asserts no other
-  Tile16 with a walkable bottom on $2A shares that char.
+The west telegraph and northeast lane connect the woods while preserving
+the original Maku tree doorway. Every map edit checks the input cell.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,54 +20,6 @@ sys.path.insert(0, str(ROOT / "Scripts/Build"))
 import check_overworld_seams as cos  # noqa: E402
 
 LIVE_PROJECT_ROM = Path.home() / "Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"
-
-# Door art char (top half of the Maku tree-door). Base ROMs before the
-# 2026-11-27 ow-gfx-phase2 landing use $11EF; after it, $11EE.
-def door_char(ctx: cos.OverworldContext) -> int:
-    return ctx.tile16_words(0x2A, 0x0247)[0]
-
-
-def tile16_defs(ctx: cos.OverworldContext) -> list[dict]:
-    # Shade-pool chars come from the $23/$2C pal-5 shadow kit already loaded on $2A.
-    def S(ch: int, h: int = 0, v: int = 0) -> int:
-        return 0x1400 | ch | (0x4000 if h else 0) | (0x8000 if v else 0)
-    return [
-        # POOL_L / POOL_R: dappled shade pool under the raised canopy crown. Their
-        # top-left char ($0BF) is the $2A trigger char; all quarters walkable.
-        {"id": "0x7F9", "quads": [f"0x{w:04X}" for w in (S(0xBF), S(0xBF), S(0xBD, 1, 1), S(0xBC, 0, 1))]},
-        {"id": "0x7F7", "quads": [f"0x{w:04X}" for w in (S(0xBF), S(0xBF), S(0xBC, 0, 1), S(0xBD, 0, 1))]},
-    ]
-
-
-POOL_L, POOL_R = 0x07F9, 0x07F7
-TRIGGER_TILES = (POOL_L, POOL_R)
-TRIGGER_TILE16 = POOL_L
-TRIGGER_CHAR = 0x00BF
-
-# (map, x, y, before, after)
-# scawful 2026-11-27 pick: hybrid of canopy-previews C (rounded dappled glade
-# hollow under a raised crown) and A (the dirt trail runs straight into it).
-ARCH2A = [
-    # row 5: raised keystone crown over the hollow
-    (0x2A, 17, 5, 0x0244, 0x009B), (0x2A, 18, 5, 0x0245, 0x009C),
-    # row 6: curved shoulders + shade pool (trigger cols 17..18, X $0508-$0527)
-    (0x2A, 16, 6, 0x022F, 0x0095), (0x2A, 17, 6, 0x0246, POOL_L),
-    (0x2A, 18, 6, 0x0247, POOL_R), (0x2A, 19, 6, 0x0250, 0x009A),
-    # canopy caps above the moved alcove walls (smooths both shoulder seams)
-    (0x2A, 15, 6, 0x00AF, 0x022F), (0x2A, 20, 6, 0x00AF, 0x0250),
-    # rows 7..9: alcove walls at cols 15/20, flowers + leaves, dirt trail 17..18
-    (0x2A, 15, 7, 0x001D, 0x0076), (0x2A, 16, 7, 0x0076, 0x00E1),
-    (0x2A, 17, 7, 0x0034, 0x00A9), (0x2A, 18, 7, 0x0034, 0x0179),
-    (0x2A, 19, 7, 0x0089, 0x0034), (0x2A, 20, 7, 0x001C, 0x0089),
-    (0x2A, 15, 8, 0x004F, 0x00D9), (0x2A, 16, 8, 0x00D9, 0x0240),
-    (0x2A, 17, 8, 0x0034, 0x00A9), (0x2A, 18, 8, 0x0034, 0x0179),
-    (0x2A, 19, 8, 0x00F1, 0x00E1), (0x2A, 20, 8, 0x004E, 0x00F1),
-    (0x2A, 15, 9, 0x009C, 0x0095), (0x2A, 16, 9, 0x0095, 0x0034),
-    (0x2A, 17, 9, 0x0034, 0x00A9), (0x2A, 18, 9, 0x0034, 0x0179),
-    (0x2A, 19, 9, 0x009A, 0x0241), (0x2A, 20, 9, 0x009B, 0x009A),
-    # row 10: the existing dirt patch's top edge becomes trail interior
-    (0x2A, 17, 10, 0x009E, 0x00A9), (0x2A, 18, 10, 0x017C, 0x0179),
-]
 
 # Vertical tree-lane grammar used by the authored $2A pockets (cols 3..7):
 # row type -> (left edge, right edge). Lane interior is plain path $0034.
@@ -148,7 +81,7 @@ TELEGRAPH2A = [
     (0x2A, 1, 10, 0x0034, 0x00E1),
 ]
 
-SECTIONS = {"arch2a": ARCH2A, "telegraph2a": TELEGRAPH2A}
+SECTIONS = {"telegraph2a": TELEGRAPH2A}
 DYNAMIC_SECTIONS = {"ne2a": ne_seam}
 
 
@@ -182,7 +115,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--sections", default="arch2a")
+    ap.add_argument("--sections", default="telegraph2a,ne2a")
     args = ap.parse_args()
     guard(args.out)
     z3ed = find_z3ed()
@@ -207,10 +140,7 @@ def main() -> int:
         sys.exit("base drift:\n  " + "\n  ".join(bad))
 
     with tempfile.TemporaryDirectory() as td:
-        defs = Path(td) / "defs.json"
-        defs.write_text(json.dumps(tile16_defs(ctx)))
-        r = run_json([z3ed, "overworld-tile16-define", f"--rom={args.base}", f"--defs={defs}", f"--out={args.out}"])
-        print("tile16-define:", {k: r.get(k) for k in ("problem_count", "lyra_layout", "defined")})
+        shutil.copyfile(args.base, args.out)
         changes = Path(td) / "changes.json"
         changes.write_text(json.dumps([
             {"map": f"0x{m:02X}", "x": x, "y": y, "tile": f"0x{after:04X}"} for m, x, y, _b, after in edits]))
@@ -219,18 +149,6 @@ def main() -> int:
         print("set-tiles:", {k: info.get(k) for k in ("verified_grid", "bytes_outside_save_ranges", "readback_mismatches")})
         if not info.get("verified_grid") or int(info.get("readback_mismatches", -1)) != 0:
             sys.exit("set-tiles safety check failed")
-    if "arch2a" in args.sections.split(","):
-        out = cos.OverworldContext(args.out.read_bytes(), ROOT)
-        trig = out.tile16_words(0x2A, TRIGGER_TILE16)[0] & 0x01FF
-        if trig != TRIGGER_CHAR:
-            sys.exit(f"$2A trigger char ${trig:03X} != expected ${TRIGGER_CHAR:03X} (update overworld.asm)")
-        g = out.screen_grid(0x2A)
-        clash = sorted({t for row in g for t in row
-                        if t not in TRIGGER_TILES and out.tile16_words(0x2A, t)[0] & 0x01FF == trig
-                        and "walkable" in out.tile16_quadrant_classes(0x2A, t)[2:]})
-        if clash:
-            sys.exit(f"$2A trigger char ${trig:03X} also on walkable Tile16s {[hex(t) for t in clash]}")
-        print(f"$2A trigger char ${trig:03X} unique to Tile16 ${TRIGGER_TILE16:04X}")
     print(f"staged {len(edits)} cells -> {args.out}")
     return 0
 
