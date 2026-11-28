@@ -1191,6 +1191,7 @@ TotoCuccoRoundupFlags         = $7EF485
   !CuccoRoundup_WestPaddock  = $02 ; bit 1 - West Crop Paddock Cucco is home
   !CuccoRoundup_SouthCorner  = $04 ; bit 2 - SE Crop Corner Cucco is home
   !CuccoRoundup_All          = $07
+  !CuccoRoundup_RunnerRematch = $08 ; bit 3 - Running Man ($74) Bunny Hood rematch prize claimed
 assert TotoCuccoRoundupFlags+1 <= $7EF49F, "TotoCuccoRoundupFlags overlapped $7EF49F"
 
 ; =========================================================

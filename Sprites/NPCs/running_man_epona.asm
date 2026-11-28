@@ -25,6 +25,12 @@
 ;      SprAction from $0DB0, X, and if Epona is mounted halt
 ;      Horse_SpurTimer/Horse_Momentum and kick him straight into
 ;      full-speed sprint flee away from Epona if he was idle.
+;   5. $05:E998 (RunningBoy_Caught message) and $05:E9BD (RunAway
+;      speed): Bunny Hood rematch. After the Toto Ranch Cucco roundup
+;      (TotoCuccoRoundupFlags bits 0..2), Link wearing the Bunny Hood
+;      ($02B2 == $04) races a runner who sprints at half speed (27 =
+;      1.7 px/f < bunny walk $20 = 2 px/f). The first tag shows the
+;      rematch line and pays 50 rupees once (bit 3).
 ; =========================================================
 
 !RunningBoy_CurrentMask  = $02B2 ; !CurrentMask (defined later in Masks/all_masks.asm)
@@ -32,6 +38,10 @@
 !RunningBoy_TalkCooldown = $3C   ; 60 active frames (1.0s) post-talk immunity
 !RunningBoy_EponaScareX  = $0058 ; 88 px (~5.5 tiles) horizontal Epona scare radius
 !RunningBoy_EponaScareY  = $0048 ; 72 px (~4.5 tiles) vertical Epona scare radius
+!RunningBoy_BunnyHoodId  = $04
+!RunningBoy_MsgCaught    = $00A6 ; vanilla "you caught me" line
+!RunningBoy_MsgRematch   = $0188 ; PLACEHOLDER until proposed message $0254 is approved
+!RunningBoy_RematchPrize = 50    ; rupees, paid once
 
 pushpc
 
@@ -57,7 +67,79 @@ org $05E9A5 ; @hook module=Sprites name=RunningBoy_AfterCaught kind=jsl target=R
   JSL RunningBoy_AfterCaught
   NOP #2
 
+assert read2($05E998) == $A6A9 && read2($05E99A) == $00A0 && read4($05E99C) == $05E21922, "Unexpected preimage at $05E998 (RunningBoy_Caught message)"
+org $05E998 ; @hook module=Sprites name=RunningBoy_CaughtMessage kind=jsl target=RunningBoy_CaughtMessage expected_m=8 expected_x=8
+  JSL RunningBoy_CaughtMessage
+  NOP #4
+
+assert read3($05E9BD) == $E8AAB9 && read3($05E9C0) == $0D509D && read3($05E9C3) == $E8AEB9 && read3($05E9C6) == $0D409D, "Unexpected preimage at $05E9BD (RunningMan_RunAway speed)"
+org $05E9BD ; @hook module=Sprites name=RunningBoy_SetRunSpeed kind=jsl target=RunningBoy_SetRunSpeed expected_m=8 expected_x=8
+  JSL RunningBoy_SetRunSpeed
+  NOP #8
+
 pullpc
+
+; ---------------------------------------------------------
+; RunningBoy_RematchActive
+; Entry: M=8. Exit: Z clear (BNE taken) when Link wears the Bunny Hood
+; and all 3 Toto Ranch Cuccos are home. Clobbers A.
+; ---------------------------------------------------------
+RunningBoy_RematchActive:
+{
+  LDA.l $7E02B2 : CMP.b #!RunningBoy_BunnyHoodId : BNE .no
+  LDA.l TotoCuccoRoundupFlags : AND.b #!CuccoRoundup_All
+  CMP.b #!CuccoRoundup_All : BNE .no
+    LDA.b #$01
+    RTS
+.no
+  LDA.b #$00
+  RTS
+}
+
+; ---------------------------------------------------------
+; RunningBoy_CaughtMessage ($05:E998)
+; Entry: M=8, X=8, DBR=$05, X=sprite slot. Shows the caught line;
+; the first Bunny Hood rematch tag shows the rematch line and pays
+; the prize once. Exit: message queued (vanilla carry use is moot).
+; ---------------------------------------------------------
+RunningBoy_CaughtMessage:
+{
+  JSR RunningBoy_RematchActive : BEQ .vanilla
+  LDA.l TotoCuccoRoundupFlags : AND.b #!CuccoRoundup_RunnerRematch : BNE .vanilla
+    LDA.l TotoCuccoRoundupFlags : ORA.b #!CuccoRoundup_RunnerRematch
+    STA.l TotoCuccoRoundupFlags
+    REP #$20
+    LDA.l $7EF360 : CLC : ADC.w #!RunningBoy_RematchPrize
+    CMP.w #1000 : BCC + : LDA.w #999 : +
+    STA.l $7EF360
+    SEP #$20
+    LDA.b #!RunningBoy_MsgRematch&$FF
+    LDY.b #!RunningBoy_MsgRematch>>8
+    JML $05E219 ; Sprite_ShowMessageUnconditional
+
+.vanilla
+  LDA.b #!RunningBoy_MsgCaught&$FF
+  LDY.b #!RunningBoy_MsgCaught>>8
+  JML $05E219 ; Sprite_ShowMessageUnconditional
+}
+
+; ---------------------------------------------------------
+; RunningBoy_SetRunSpeed ($05:E9BD)
+; Entry: M=8, X=8, DBR=$05, X=sprite slot, Y=run direction (0..3).
+; Sets SprXSpeed/SprYSpeed from RunningBoySpeedX/Y ($05:E8AA/$05:E8AE);
+; halves them during the Bunny Hood rematch. Preserves X and Y.
+; ---------------------------------------------------------
+RunningBoy_SetRunSpeed:
+{
+  LDA.w $E8AA, Y : STA.w SprXSpeed, X ; RunningBoySpeedX (DBR = $05)
+  LDA.w $E8AE, Y : STA.w SprYSpeed, X ; RunningBoySpeedY
+
+  JSR RunningBoy_RematchActive : BEQ .done
+    LDA.w SprXSpeed, X : CMP.b #$80 : ROR A : STA.w SprXSpeed, X
+    LDA.w SprYSpeed, X : CMP.b #$80 : ROR A : STA.w SprYSpeed, X
+.done
+  RTL
+}
 
 ; ---------------------------------------------------------
 ; RunningBoy_BarrierGuard ($05:E8BC)
