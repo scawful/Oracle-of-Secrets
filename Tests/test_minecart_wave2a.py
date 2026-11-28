@@ -203,6 +203,9 @@ class Wave2ACpu:
             elif op == 0xA8:  # TAY
                 self.y = self.a & 0xFF
                 self._nz(self.y, False)
+            elif op == 0xBB:  # TYX (X8)
+                self.x = self.y
+                self._nz(self.x, False)
             elif op == 0x0A:  # ASL A
                 if self.m16:
                     self.c = bool(self.a & 0x8000)
@@ -247,6 +250,10 @@ class Wave2ACpu:
                 lhs = self.x & 0xFF
                 self.c = lhs >= rhs
                 self._nz(lhs - rhs, False)
+            elif op == 0xC0:  # CPY #imm (X8)
+                rhs, pc = self._u8_pc(pc)
+                self.c = self.y >= rhs
+                self._nz(self.y - rhs, False)
             elif op == 0xAF:  # LDA.l
                 addr24, pc = self._u24_pc(pc)
                 val = self._read(addr24, self.m16)
@@ -255,6 +262,9 @@ class Wave2ACpu:
             elif op == 0x85:  # STA dp
                 dp, pc = self._u8_pc(pc)
                 self._write(0x7E0000 + dp, self.a, self.m16)
+            elif op == 0x9F:  # STA long,X
+                addr, pc = self._u24_pc(pc)
+                self._write(addr + self.x, self.a, self.m16)
             elif op in (0x8D, 0x9D, 0x99):  # STA abs[,X|,Y]
                 addr, pc = self._u16_pc(pc)
                 if op == 0x9D:
@@ -399,6 +409,7 @@ ItemBindingSavedX = $7EF3BB
 !MinecartTrackX = $0768
 !MinecartTrackY = $07A8
 !MinecartTrackRoom = $0728
+Minecart_RubbleParking = $7EDB40
 !MinecartLeavingYardStop = SprMiscD
 !MinecartJunctionLatch = SprMiscF
 

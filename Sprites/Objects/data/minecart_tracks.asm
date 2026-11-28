@@ -12,7 +12,7 @@
   ;  6: 0xB8 B1 SW               — planned HIGH  14: 0x79 NE  — stop (14,14) $B7
   ;  7: 0xB8 B1 SW #2            — stop (14,50) $B8  15: retired (overlord bit-7)
   ;                                               16: 0xD8 Pre-Boss — planned HIGH
-  ;                                               17: 0x99 SE Launch — stop (42,48) $B9
+  ;                                               17: retired; $99 (42,48) is the far dock of track 10
   ;                                               18: 0xD7 South Chasm — stop (32,54) $BA
   ;
   ; Coordinates and authoring dependencies:
@@ -29,7 +29,7 @@
   dw $0077, $00A8, $00B8, $00B8  ; Tracks 4-7  (planned: NW Hall, B1 NW, B1 SW x2)
   dw $00B9, $0078, $0089, $00DA  ; Tracks 8-11 (planned: B1 SE, Miniboss, E Hall, B2 E)
   dw $00D9, $00D8, $0079, $0000  ; Tracks 12-15(B2 Mid, B2 West, NE Hall, 15 retired)
-  dw $00D8, $0099, $00D7, $0099  ; Tracks 16-19(D8 Pre-Boss, 0x99 SE Launch, 0xD7 South Chasm, 19 ore wagon)
+  dw $00D8, $0000, $00D7, $0099  ; Tracks 16-19(D8 Pre-Boss, 17 retired, 0xD7 South Chasm, 19 ore wagon)
   dw $0000, $0000, $0000, $0000  ; Tracks 20-23 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 24-27 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 28-31 reserved
@@ -57,14 +57,14 @@
   ;     7    0xB8  (14,50)         (14, 50)   B8 STOP_N   (arrival stop; no cart in room)
   ;     8    0xB9  (12,50)         (12, 50)   B9 STOP_E   (D0 (28,22) -> NE (46,22) BA / NW (16,22) B9)
   ;     9    0x78  (18,46)         (18, 46)   B9 STOP_E
-  ;    10    0x89  (14,34)         (14, 34)   B8 STOP_N
+  ;    10    0x89  (14,34)         (14, 34)   B8 STOP_N; far dock $99 (42,48) $B9
   ;    11    0xDA  (52,10)         (52, 10)   B7 STOP_S
   ;    12    0xD9  (12,16)         (12, 16)   B9 STOP_E
   ;    13    0xD8  (56,54)         (56, 54)   BA STOP_W; paired D7(42,40)
   ;    14    0x79  (14,14)         (14, 14)   B7 STOP_S
   ;    15    retired             —          —          merged into Track 0
   ;    16    0xD8  (14,14)         (14, 14)   B9 STOP_E
-  ;    17    0x99  (42,48)         (42, 48)   B9 STOP_E   (SE launch cart)
+  ;    17    retired             —          —          merged into Track 10
   ;    18    0xD7  (32,54)         (32, 54)   BA STOP_W   (south chasm; west stop (12,54) B9)
   ;    19    0x99  (36,48)         (36, 48)   BA STOP_W   (Goron ore wagon)
   ;
@@ -76,7 +76,7 @@
   dw $0E80, $1070, $1070, $1070  ; Tracks 4-7  (0x77 t16, 0xA8 t14, 0xB8 t14 x2)
   dw $1260, $1090, $1270, $15A0  ; Tracks 8-11 (0xB9 t12, 0x78 t18, 0x89 t14, 0xDA t52)
   dw $1260, $11C0, $1270, $0000  ; Tracks 12-15(0xD9 t12, D8 SE t56, 0x79 t14, T15 retired)
-  dw $1070, $1350, $0F00, $1320  ; Tracks 16-19(0xD8 t14, 0x99 t42, 0xD7 t32, 19 ore wagon)
+  dw $1070, $0000, $0F00, $1320  ; Tracks 16-19(0xD8 t14, 17 retired, 0xD7 t32, 19 ore wagon)
   dw $0000, $0000, $0000, $0000  ; Tracks 20-23 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 24-27 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 28-31 reserved
@@ -89,7 +89,7 @@
   dw $0EA8, $1560, $1610, $1790  ; Tracks 4-7  (0x77 t21, 0xA8 t44, 0xB8 t2, 0xB8 t50)
   dw $1790, $0F70, $1110, $1A50  ; Tracks 8-11 (0xB9 t50, 0x78 t46, 0x89 t34, 0xDA t10)
   dw $1A80, $1BB0, $0E70, $0000  ; Tracks 12-15(0xD9 t16, D8 SE t54, 0x79 t14, T15 retired)
-  dw $1A70, $1380, $1BB0, $1380  ; Tracks 16-19(0xD8 t14, 0x99 t48, 0xD7 t54, 19 ore wagon)
+  dw $1A70, $0000, $1BB0, $1380  ; Tracks 16-19(0xD8 t14, 17 retired, 0xD7 t54, 19 ore wagon)
   dw $0000, $0000, $0000, $0000  ; Tracks 20-23 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 24-27 reserved
   dw $0000, $0000, $0000, $0000  ; Tracks 28-31 reserved

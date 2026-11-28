@@ -61,7 +61,13 @@ D6ChuActor_IsLoadedRoom:
 D6CartCircuit_PrepRoomCompare:
 {
   PHP : PHA
+  ; A parked passenger cart may be recreated while $A0 still names the
+  ; departing room. $048E already names the room whose sprites are loading.
+  PHX : LDA.w SprSubtype,X : AND.w #$00FF : ASL : TAX
+  LDA.l Minecart_RubbleParking,X : AND.w #$0080 : PLX
+  CMP.w #$0080 : BEQ .loaded
   LDA.w SprSubtype,X : AND.w #$00FF
+  CMP.w #$000A : BEQ .loaded         ; East Hall / Rockfall passenger docks
   CMP.w #$000D : BEQ .lower
   CMP.w #$0010 : BNE .ordinary
   LDA.w $048E : CMP.w #$00D8 : BEQ .loaded
@@ -174,6 +180,7 @@ D6CartCircuit_CallSelected:
   RTS
   .parked
   STX.b $0A
+  LDA.w SprFloor,X : BNE .next     ; another plane can supply a cart, never a dock match
   LDA.w SprXH,X : XBA : LDA.w SprX,X
   REP #$20
   CMP.b $04 : BNE .next_wide
@@ -227,6 +234,7 @@ D6CartCircuit_CallSelected:
   LDA.b $05 : STA.w SprXH,X
   LDA.b $06 : STA.w SprY,X
   LDA.b $07 : STA.w SprYH,X
+  STZ.w SprFloor,X                 ; the selected recall post is on floor 0
   STZ.w $0D60,X : STZ.w $0D70,X ; native fractional X/Y position
   LDA.b $08 : STA.w SprMiscB,X
   AND.b #$01 : EOR.b #$01 : STA.w SprAction,X
@@ -243,6 +251,7 @@ D6CartCircuit_CallSelected:
   LDA.b $02 : STA.w MinecartTrackRoom,Y
   LDA.b $04 : STA.w MinecartTrackX,Y
   LDA.b $06 : STA.w MinecartTrackY,Y
+  PHX : TYX : LDA.w #$0000 : STA.l Minecart_RubbleParking,X : PLX
   SEP #$20
   LDA.b $F6 : AND.b #$7F : STA.b $F6
   LDA.b #$25 : STA.w $012F

@@ -250,6 +250,7 @@ Sprite_Minecart_Prep:
   ; print "MinecartPrep_CheckCoords ", pc
   ; The ore wagon returns to the placed Yaze sprite when the berth reloads.
   CPY.b #(!OreWagonTrack*2) : BEQ .placed
+  JSL Minecart_RestoreRubblePosition
   JSR D6Yard_RestoreParkedCart
   LDA.w !MinecartTrackX, Y : CMP.w SprCachedX : BNE .killMinecart
     LDA.w !MinecartTrackY, Y : CMP.w SprCachedY : BNE .killMinecart
@@ -317,15 +318,16 @@ Minecart_SetStartFromStopTile:
 {
   LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BEQ .goWest
 
-  ; Setup Minecart position to look for tile IDs
-  ; We use AND #$F8 to clamp to a 8x8 grid.
+  ; Between docks the ordinary rail does not encode a departure direction.
+  JSL Minecart_RubbleHeading : BPL .read_stop
+    AND.b #$03 : STA.w SprMiscB,X
+    AND.b #$01 : EOR.b #$01 : STA.w SprAction,X
+    RTS
+  .read_stop
   LDA.w SprY, X : AND #$F8 : STA.b $00
   LDA.w SprYH, X           : STA.b $01
-
   LDA.w SprX, X : AND #$F8 : STA.b $02
   LDA.w SprXH, X           : STA.b $03
-
-  ; Fetch tile attributes based on current coordinates and active floor plane
   LDA.w SprFloor, X : JSL Sprite_GetTileAttr
 
   ; Set our starting direction based on the stop tile we are on.
@@ -418,7 +420,9 @@ Sprite_Minecart_Main:
   ; resets the camera drag and returns the cart to its facing wait state.
   LDA.b #$0A : STA.w $012E
   STZ.w SprTimerD,X
-  JMP Minecart_Release
+  JSR Minecart_Release
+  JSL Minecart_RememberRubbleStop
+  RTS
 .dispatch
   LDA.w SprAction, X
   JSL UseImplicitRegIndexedLocalJumpTable
@@ -757,6 +761,7 @@ StopCart:
   LDA.w $A0 : CPY.b #(!OreWagonTrack*2) : BNE +
     LDA.w #$0000
   + STA.w !MinecartTrackRoom,Y
+  PHX : TYX : LDA.w #$0000 : STA.l Minecart_RubbleParking,X : PLX
   SEP #$20
 
   RTS
@@ -1711,6 +1716,7 @@ ResetTrackVars:
   LDX.b #$40
   .loop
   DEX
+    STA.l Minecart_RubbleParking, X
     STA.w !MinecartTrackRoom, X
     STA.w !MinecartTrackX, X
     STA.w !MinecartTrackY, X

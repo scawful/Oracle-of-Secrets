@@ -260,3 +260,41 @@ LooseRubble_RestoreAttrs:
   PLA : STA.l $7F2000,X : PLA : STA.l $7F2040,X
   RTS
 }
+
+; StopCart already rounded and recorded the cart's world position. Remember
+; its heading and floor for an ordinary route interrupted between platforms.
+; M/X=8, X=sprite. The roll-launched ore wagon owns its separate berth rule.
+Minecart_RememberRubbleStop:
+{
+  LDA.w SprSubtype,X : CMP.b #$13 : BEQ .done
+  PHX : ASL : TAY
+  LDA.w SprFloor,X : XBA : LDA.w SprMiscB,X : ORA.b #$80
+  REP #$20 : TYX : STA.l Minecart_RubbleParking,X : SEP #$20 : PLX
+.done
+  RTL
+}
+
+; M/X=8, X=sprite. Return the saved heading with bit 7 set, or zero.
+Minecart_RubbleHeading:
+{
+  PHX : LDA.w SprSubtype,X : ASL : TAX
+  LDA.l Minecart_RubbleParking,X : PLX : CMP.b #$00
+  RTL
+}
+
+; M16/X8. A placed same-route sprite in the saved room can stand in for
+; the passenger cart stopped anywhere along that room's rail. The normal
+; occupancy check suppresses further placements after the first restores it.
+Minecart_RestoreRubblePosition:
+{
+  PHX : TYX : LDA.l Minecart_RubbleParking,X : PLX
+  BIT.w #$0080 : BEQ .done
+  SEP #$20 : XBA : STA.w SprFloor,X
+  LDA.w MinecartTrackX,Y   : STA.w SprCachedX   : STA.w SprX,X
+  LDA.w MinecartTrackX+1,Y : STA.w SprCachedX+1 : STA.w SprXH,X
+  LDA.w MinecartTrackY,Y   : STA.w SprCachedY   : STA.w SprY,X
+  LDA.w MinecartTrackY+1,Y : STA.w SprCachedY+1 : STA.w SprYH,X
+  REP #$20
+.done
+  RTL
+}

@@ -546,7 +546,10 @@ LooseRubble_VisitBytes      = $0400
 assert LooseRubble_VisitMask >= MinishReturn_WramEnd
 LooseRubble_CrackedMask     = LooseRubble_VisitMask+LooseRubble_VisitBytes
 LooseRubble_RoomAttrs       = LooseRubble_CrackedMask+LooseRubble_VisitBytes ; 16 slots x 4 cells
-assert LooseRubble_RoomAttrs+$40 <= $7EE000
+; One word per route, indexed with the native room/X/Y table offset.
+; Low byte = $80 | heading for a temporary rubble stop, high byte = floor.
+Minecart_RubbleParking = LooseRubble_RoomAttrs+$40
+assert Minecart_RubbleParking+$40 <= $7EE000
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
