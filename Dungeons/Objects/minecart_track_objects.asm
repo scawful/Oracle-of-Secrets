@@ -232,7 +232,7 @@ MinecartTrack_ApplyCollision:
   BRA .stream_next
 .layer2_base
   LDA.w #$2000 : STA.b $06  ; layer 2 base ($7F2000)
-  BRA .stream_next
+  BRL .stream_next
 
 .finish_layers
   LDA.b $04 : BPL .exit_pop
