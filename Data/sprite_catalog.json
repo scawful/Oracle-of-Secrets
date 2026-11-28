@@ -1359,11 +1359,11 @@
           "subtype": 0,
           "subtype_hex": "$00",
           "world_scope": "Any",
-          "room_scope": "OW $5E/$B0-$B1/$B8-$B9",
+          "room_scope": "OW $5E",
           "display_label": "Collectible (Rock Meat)",
           "subtype_const": "",
-          "notes": "Rock Meat / Sirloin (Lupo Mtn $5E and Lyra Shrine $B0-$B1/$B8-$B9)",
-          "placement_notes": "Auto-selected on OW $5E and Lyra $B0/$B1/$B8/$B9; requires Power Gloves for Goron quest"
+          "notes": "Rock Meat / Sirloin (Lupo Mountain)",
+          "placement_notes": "Lupo Mountain day and night; requires the Power Glove for the Eon Goron Feast"
         },
         {
           "name": "Sprite_Collectible",
@@ -3652,7 +3652,7 @@
       "asm_names": [
         "Sprite_Goron"
       ],
-      "yaze_label": "Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...)",
+      "yaze_label": "Goron (9 variants: Kalyxo Foreman / Eon Abyss / D6/D7 Stationary / ...)",
       "group": "goron",
       "paths": [
         "Sprites/NPCs/goron.asm",
@@ -3673,10 +3673,10 @@
           "subtype_hex": "$00",
           "world_scope": "LW",
           "room_scope": "Default",
-          "display_label": "Goron (Kalyxo Guard)",
+          "display_label": "Goron (Kalyxo Foreman)",
           "subtype_const": "!Sub_Goron_Guard",
-          "notes": "Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)",
-          "placement_notes": "OW $36 Rock Meat trade (5 pieces opens D6 mines); Slot 2 Kalyxo Goron sheet"
+          "notes": "Kalyxo Goron mine foreman (WORLDFLAG==0)",
+          "placement_notes": "OW $36 beside the open mine entrance; Slot 2 Kalyxo Goron sheet"
         },
         {
           "name": "Sprite_Goron",
@@ -5376,7 +5376,7 @@
       "sprite_id": "$F2",
       "sprite_id_dec": 242,
       "sprite_name": "Sprite_Goron",
-      "display_label": "Goron (Kalyxo Guard)",
+      "display_label": "Goron (Kalyxo Foreman)",
       "world_scope": "LW",
       "room_scope": "Default"
     },
@@ -5512,7 +5512,7 @@
     "239": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "240": "Mermaid / Maple / Librarian",
     "241": "Korok (Makar / Hollo / Rown)",
-    "242": "Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...)"
+    "242": "Goron (9 variants: Kalyxo Foreman / Eon Abyss / D6/D7 Stationary / ...)"
   },
   "oracle_resource_labels_sprite": {
     "0x03": "Portal (Auto / Orange / Blue)",
@@ -5585,6 +5585,6 @@
     "0xEF": "Poltergeist (18 variants: Chair / Lantern / Pot / ...)",
     "0xF0": "Mermaid / Maple / Librarian",
     "0xF1": "Korok (Makar / Hollo / Rown)",
-    "0xF2": "Goron (9 variants: Kalyxo Guard / Eon Abyss / D6/D7 Stationary / ...)"
+    "0xF2": "Goron (9 variants: Kalyxo Foreman / Eon Abyss / D6/D7 Stationary / ...)"
   }
 }

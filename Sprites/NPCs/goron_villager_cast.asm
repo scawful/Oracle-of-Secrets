@@ -80,9 +80,7 @@
 !D6Msg_B2CrewHasHammer       = $01E2
 !D6Msg_B2CrewGoronMask       = $01E1 ; Safe verified placeholder ID until scawful approves dialogue
 !D6Msg_B2CrewCleared         = $01E4
-!GoronMsg_OutsideMinesOpen      = $01E2
-!GoronMsg_OutsideMinesHammer    = $01E1
-!GoronMsg_OutsideMinesGoronMask = $01B2 ; Safe verified placeholder ID until scawful approves dialogue
+!GoronMsg_OutsideMinesCart      = $0032
 !GoronMsg_OutsideMinesCleared   = $01E4
 !GoronMsg_ElderHasHammer        = $01E1
 !GoronMsg_ElderGoronMask        = $01E2 ; Safe verified placeholder ID until scawful approves dialogue
@@ -513,8 +511,7 @@ GoronCast_D6CrewMainHook:
 }
 
 ; ------------------------------------------------------------------------------
-; OW $36 Entrance Foreman post-open progression reactions (called from
-; KalyxoGoron_MinesOpened .post_idle in Bank $2C).
+; OW $36 foreman beside the entrance. React to current equipment and D6 progress.
 ; ------------------------------------------------------------------------------
 GoronCast_OutsideMinesTalk:
 {
@@ -522,15 +519,7 @@ GoronCast_OutsideMinesTalk:
   SEP #$30
 
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
-  LDA.l $7E02B2 : CMP.b #$0B : BEQ .goron_mask
-  LDA.l Hammer : BNE .hammer
-    %ShowSolicitedMessage(!GoronMsg_OutsideMinesOpen)
-    PLB : RTL
-.goron_mask
-  %ShowSolicitedMessage(!GoronMsg_OutsideMinesGoronMask)
-  PLB : RTL
-.hammer
-  %ShowSolicitedMessage(!GoronMsg_OutsideMinesHammer)
+  %ShowSolicitedMessage(!GoronMsg_OutsideMinesCart)
   PLB : RTL
 .cleared
   %ShowSolicitedMessage(!GoronMsg_OutsideMinesCleared)
@@ -1321,8 +1310,7 @@ assert (GoronCast_GfxStart>>16) == ((GoronCast_GfxEnd-1)>>16), "GoronCast DMA so
 ; Format: db area_id, subtype, facing, role_id : dw world_x, world_y
 ; Coordinates synced 1:1 with redesigned OW $36/$37/$3E/$3F (origin $0C00,$0C00)
 ; and SW $B0/$B1/$B8/$B9 (origin $0000,$0C00) walkable clearings.
-; NOTE: OW $36 Mine Foreman (16,34) = ($0D00,$0E20) is intentionally UNLISTED so
-; he keeps native Subtype 0 ($85 Kalyxo Goron Rock-Meat Keeper) untouched!
+; NOTE: The OW $36 mine foreman is deliberately unlisted to use native subtype 0.
 ; ==============================================================================
 GoronCast_OwAreaTable:
   ; --- OW $36/$37/$3E/$3F: Goron Desert & Amphitheater (5 cast NPCs) ---

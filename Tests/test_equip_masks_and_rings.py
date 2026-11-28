@@ -191,6 +191,9 @@ org $1BBD7A
 Test_OverworldTileAction:
   RTL
 !Form_OWTileAct = Test_OverworldTileAction
+org $6EE2FE
+LooseRubble_Punch:  ; mask-only fixture has no dungeon objects
+  RTL
 org $6EE300
 FormAbilities_CutBushAt:
 {{{cut_bush_body}

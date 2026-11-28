@@ -9,7 +9,7 @@ Safety guarantees:
   - Strictly REFUSES writing inside live *.yazeproj/, Roms/, or the git repo tree.
   - Idempotent: checks existing sprite lists before calling z3ed overworld-add-sprite
     so re-running never creates duplicate sprites.
-  - Preserves OW $36 Mine Foreman (16,34) in both p1 and p2 as unlisted native Subtype 0.
+  - Places the OW $36 mine foreman beside the approach (19,35) in both p1 and p2 as unlisted native Subtype 0.
   - Matches Bank $64 GoronCast_OwAreaTable coordinates 1:1.
 
 Usage:
@@ -44,12 +44,12 @@ Z3ED_DEFAULT = Path("/Users/scawful/.local/bin/z3ed")
 GORON_NPC_PLACEMENTS: tuple[dict[str, Any], ...] = (
     # --- OW $36/$37/$3E/$3F (Goron Desert & Amphitheater) ---
     {
-        "area": 0x36, "tx": 16, "ty": 34, "sprite_id": 0xF2,
+        "area": 0x36, "tx": 19, "ty": 35, "sprite_id": 0xF2,
         "subtype": 0x00, "facing": 0x00, "role_id": 0x00, "in_ow_table": False,
-        "wx": 0x0D00, "wy": 0x0E20,
-        "label": "Mine Foreman / Rock-Meat Keeper",
+        "wx": 0x0D30, "wy": 0x0E30,
+        "label": "Mine Foreman",
         "quadrant": "$3E", "phases": (1, 2),
-        "notes": "Native Sub 0 ($85); 5-Rock-Meat gatekeeper with day+night persistence & progress bounce/post-open reaction",
+        "notes": "Native subtype 0 beside the open mine entrance in both phases",
     },
     {
         "area": 0x36, "tx": 12, "ty": 13, "sprite_id": 0xF2,
@@ -206,6 +206,26 @@ def read_area_sprites(rom: bytes, area: int, phase: int) -> list[tuple[int, int,
     return out
 
 
+def stage_mine_foreman(rom: Path, z3ed: Path, phase: int) -> str:
+    """Migrate the original entrance placement, including phase lists missing the NPC."""
+    entries = read_area_sprites(rom.read_bytes(), 0x36, phase)
+    old = (16, 34, 0xF2)
+    dest = (19, 35, 0xF2)
+    if dest in entries and old not in entries:
+        return "existing"
+    if old in entries:
+        index = entries.index(old)
+        operation = "overworld-remove-sprite" if dest in entries else "overworld-move-sprite"
+        args = [operation, f"--index={index}", "--expect-id=0xF2"]
+    else:
+        args = ["overworld-add-sprite", "--id=0xF2"]
+    if args[0] != "overworld-remove-sprite":
+        args.extend(["--x=19", "--y=35"])
+    subprocess.run([str(z3ed), *args, f"--rom={rom}", "--screen=0x36",
+                    f"--phase={phase}", "--write", "--format=json"], check=True, capture_output=True)
+    return args[0]
+
+
 def audit_b0_sprgfx(rom_bytes: bytes) -> dict[str, Any]:
     """Read-only check of SW $B0..$B9 phase 1 & 2 sprGfx (expect $19 = Sheet $8B Rock Meat).
 
@@ -243,11 +263,17 @@ def stage_goron_npcs(
     sprgfx_audit = audit_b0_sprgfx(out_rom.read_bytes())
 
     # 2. Idempotently add all 12 Goron NPC placements across p1 & p2 via z3ed
+    applied_foreman: list[dict[str, Any]] = []
     added: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     for p in GORON_NPC_PLACEMENTS:
         area, tx, ty, sid = p["area"], p["tx"], p["ty"], p["sprite_id"]
         for phase in p["phases"]:
+            if not p["in_ow_table"] and area == 0x36:
+                action = stage_mine_foreman(out_rom, z3ed, phase)
+                (skipped if action == "existing" else applied_foreman).append(
+                    {"area": "0x36", "phase": phase, "tx": tx, "ty": ty, "label": p["label"], "action": action})
+                continue
             cur_sprs = read_area_sprites(out_rom.read_bytes(), area, phase)
             if (tx, ty, sid) in cur_sprs:
                 skipped.append({"area": f"0x{area:02X}", "phase": phase, "tx": tx, "ty": ty, "label": p["label"]})
@@ -297,6 +323,7 @@ def stage_goron_npcs(
         "added_count": len(added),
         "skipped_existing_count": len(skipped),
         "added": added,
+        "foreman_changes": applied_foreman,
         "skipped": skipped,
         "sprite_compat_summary": s,
         "ow_table_active_entries": sum(1 for p in GORON_NPC_PLACEMENTS if p["in_ow_table"]),

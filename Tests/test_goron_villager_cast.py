@@ -10,7 +10,7 @@
   - Pixel-lossless OAM emission & H-flip for all 4 villagers (Subtypes 3..6 Front + Side),
     idle breathe bob without shadow jitter, shadow gating during 8-frame VRAM load
   - Overworld runtime subtype selector (GoronCast_ResolveOwSubtype) + regression safety
-    (D6Chu, WORLDFLAG!=0 Eon, Subtype 2 PunchingGoron, and unlisted Kalyxo RockMeat guard)
+    (D6Chu, WORLDFLAG!=0 Eon, Subtype 2 PunchingGoron, and unlisted Kalyxo foreman)
   - Staged proposal dry-run safety guards (Scripts/Proposals/apply_lane_a_goron_biome_20261121.py)
 """
 from __future__ import annotations
@@ -141,6 +141,11 @@ RanchGirl_SellMilk_Long = $30FE30
 TapRoll_IsRolling       = $30FE34
 Hook_ApplyOverworldSpeed = $30FE38
 HeavySword_LupoGoronTalk = $30FE60
+Link_ReceiveItem = $0799AD
+pushpc
+org $30F800
+incsrc "Sprites/NPCs/eon_goron_feast.asm"
+pullpc
 Lens_IsSpriteRevealed    = $30FE70
 SongTint_Start           = $30FE74
 !LENS_TRUESIGHT_API      = 1
@@ -672,9 +677,9 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put(0x1B, 0x00)
         h.put(0x8A, 0x36)
 
-        # 1) Unlisted OW Subtype 0 stays Subtype 0 (existing OW $36 RockMeat Foreman at (16,34) = $0D00,$0E20!)
+        # The unlisted Red Rock foreman beside the approach keeps subtype 0.
         h.put(SPR_SUBTYPE, 0)
-        h.set_spr_pos(0x0D00, 0x0E20, slot=0)
+        h.set_spr_pos(0x0D30, 0x0E30, slot=0)
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
         self.assertEqual(h.get(SPR_SUBTYPE), 0)
         self.assertEqual(h.get(SPR_PROPS0) & 0x1F, 4)  # KalyxoGoron = 4 OAM slots
@@ -944,66 +949,27 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.run_jsl(self.labels["GoronCast_PunchTalkHook"], x=0, dbr=0x2C)
         self.assertEqual(h.msg_log, [0x01B2])
 
-    def test_mine_foreman_progress_reactions_and_cheer(self):
-        """OW $36 Mine Foreman (Sub 0): 0/1-4/5+/open/post-open reactions & grounded shadow."""
+    def test_foreman_talk_ignores_meat_and_legacy_gate_state(self):
         h = self.make_h()
         h.put(0x10, 0x09)
-        h.put(0x1B, 0x00)
         h.put(0x8A, 0x36)
-        h.put(WORLDFLAG, 0x00)
         h.put(SPR_STATE, 0x09)
-        h.put(SPR_SUBTYPE, 0x00)
-        h.put16(CAM_X, 0x0C80)
-        h.put16(CAM_Y, 0x0DC0)
-        h.set_spr_pos(0x0D00, 0x0E20, slot=0)  # Foreman (16,34)
+        h.set_spr_pos(0x0D30, 0x0E30, slot=0)
         h.talk_accept = True
-
-        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
-        self.assertEqual(h.get(SPR_ACTION), 0x00)
-
-        # 0 pieces: $01A7 + slow bob
-        h.put(SRAM_ROCK_MEAT, 0)
-        h.put(0x1A, 0x20)
-        h.msg_log.clear()
-        h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
-        self.assertEqual(h.msg_log, [0x01A7])
-        self.assertEqual(h.get(SPR_MISCC), 1)
-        self.assertEqual(h.get(SPR_ACTION), 0x00)
-
-        # 3 pieces: $01A8 + eager bob
-        h.put(SRAM_ROCK_MEAT, 3)
-        h.put(0x1A, 0x10)
-        h.msg_log.clear()
-        h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
-        self.assertEqual(h.msg_log, [0x01A8])
-        self.assertEqual(h.get(SPR_MISCC), 1)
-        self.assertEqual(h.get(SPR_ACTION), 0x00)
-
-        # 5 pieces: excited 2px cheer hop + $01A9 -> Action 1 -> $04C6=4 -> Action 2
-        h.put(SRAM_ROCK_MEAT, 5)
-        h.put(0x1A, 0x08)
-        h.msg_log.clear()
-        h.shadow_coords.clear()
-        h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
-        self.assertEqual(h.msg_log, [0x01A9])
-        self.assertEqual(h.get(SPR_MISCC), 2)
-        self.assertEqual(h.get(SPR_ACTION), 0x01)
-        self.assertEqual(h.shadow_coords, [(0x0080, 0x0060)])  # Grounded!
-
-        # Action 1 opens mines ($04C6 = 4) and arms 80f celebration cheer in Action 2
-        h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
-        self.assertEqual(h.get(0x04C6), 0x04)
-        self.assertEqual(h.get(SPR_ACTION), 0x02)
-        self.assertEqual(h.get(SPR_MISCD), 0x50)
-
-        # Post-open steady state (SprMiscD == 0): front-facing ($00) + $01E2, NEVER replays $01A9 or $04C6
-        h.put(0x04C6, 0x00)
-        h.put(SPR_MISCD, 0x00)
-        h.msg_log.clear()
-        h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
-        self.assertEqual(h.get(SPR_FRAME), 0x00)
-        self.assertEqual(h.msg_log, [0x01E2])
-        self.assertEqual(h.get(0x04C6), 0x00)
+        for event, meat in ((0, 0), (0, 4), (0, 5), (0x20, 5)):
+            with self.subTest(event=event, meat=meat):
+                h.put(SRAM_OW36_FLAG, event)
+                h.put(SRAM_ROCK_MEAT, meat)
+                h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+                self.assertEqual(h.get(SPR_ACTION), 2)
+                for action in (0, 1, 2):
+                    h.put(SPR_ACTION, action)
+                    h.msg_log.clear()
+                    h.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
+                    self.assertEqual(h.msg_log, [0x0032])
+                    self.assertEqual(h.get(0x04C6), 0)
+                    self.assertEqual(h.get(SRAM_OW36_FLAG), event)
+                    self.assertEqual(h.get(SRAM_ROCK_MEAT), meat)
 
     def test_lupo_5e_greatblade_and_55_singing_deterministic(self):
         """DW $5E north peak Goron (SprYH < 7) ALWAYS starts in Action 3; DW $55 ALWAYS starts in Action 4."""
@@ -1027,13 +993,18 @@ class GoronVillagerCastTests(unittest.TestCase):
             h.run_jsl(self.labels["Sprite_Goron_Prep"], x=1)
             self.assertEqual(h.get(SPR_ACTION + 1), 0x04, f"Area $55 singing Goron failed with rand={rval}")
 
-        # 3) DW $5E Southern Goron (SprYH = $08 >= $07) still supports randomized Punch (Action 5) when rand=1
+        # The untouched south Goron (26,56) still supports randomized Punch.
         h.rand_val = 1
         h.put(0x8A, 0x5E)
         h.put(SPR_SUBTYPE + 2, 0x00)
-        h.set_spr_pos(0x0D50, 0x0880, slot=2)
+        h.set_spr_pos(0x0DA0, 0x0980, slot=2)
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=2)
         self.assertEqual(h.get(SPR_ACTION + 2), 0x05)
+
+        for world_x, world_y in ((0x0CC0, 0x07D0), (0x0D50, 0x0880)):
+            h.set_spr_pos(world_x, world_y, slot=2)
+            h.run_jsl(self.labels["Sprite_Goron_Prep"], x=2)
+            self.assertEqual(h.get(SPR_ACTION + 2), 0x03)
 
     def test_red_rock_roles_react_to_hammer_and_d6_clear(self):
         """Red Rock & Canyon elders/guides/foreman react to Hammer ($7EF34B) and D6 Clear ($7EF37A & $01)."""
@@ -1071,7 +1042,7 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put(SPR_MISCB, 0x00)
         h.put(SPR_ACTION, 0x02)
         h.put(SPR_MISCD, 0x00)
-        for ham, crys, expected in ((0, 0x00, 0x01E2), (1, 0x76, 0x01E1), (1, 0x77, 0x01E4)):
+        for ham, crys, expected in ((0, 0x00, 0x0032), (1, 0x76, 0x0032), (1, 0x77, 0x01E4)):
             h.put(SRAM_HAMMER, ham)
             h.put(SRAM_CRYSTALS, crys)
             h.msg_log.clear()

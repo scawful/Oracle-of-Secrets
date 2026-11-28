@@ -301,6 +301,15 @@ endif
       JMP FindEntrance
   .not_crenel_cave
 
+  ; The open mine mouth uses cliff art shared with other doorways. At the
+  ; Red Rock mine, use its registered center rather than a global
+  ; graphics-pair match. FindEntrance retains normal follower and entry setup.
+  LDA.w $040A : CMP.w #$0036 : BNE .not_goron_mines
+  CPY.w #$0EA0 : BNE .not_goron_mines
+  TYX : LDA.l $7E2000,X : CMP.w #$0BD8 : BNE .not_goron_mines
+    JMP FindEntrance
+  .not_goron_mines
+
   ; OW-01 / Q-OOS-09 W2-02..W2-06 recessed alcove contract:
   ; Wisdom $91 (Ent $81, $7CD), Power $B0 x4 (Ent $03/$05/$0B/$09), Courage $A6
   ; (Ent $0C, $FA7/$FA8), DW Windmill $63 (Ent $33, $FE6/$FE7/$FE8). Each mouth is

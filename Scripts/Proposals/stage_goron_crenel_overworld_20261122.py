@@ -24,9 +24,8 @@ Scope:
        volcanic cliff banks (`0x539`/`0x53E`/`0x0C7`/`0x0C8`).
      - Repairs BOTH broken bridges (East Caldera Bridge `786` choke + South Lava Bridge
        `2B8` hole) for full loop traversal.
-     - Sculpts 5 varied, terrain-integrated Rock Meat (`0x52`) hiding spots — ALL
-       BFS-verified reachable with basic Power Glove ONLY, loaded in BOTH Phase 1 (Day)
-       AND Phase 2 (Night) with `$B0/$B1/$B8/$B9` `sprGfx=0x19` (Sheet `$8B` Rock Sirloin).
+     - Keeps the five original cliff clearings. Stages the five Rock Meat pickups
+       on Eon Lupo Mountain (`$5E`) in phases 1 and 2.
      - Closes `$37<->$B0`, `$3F<->$B8`, `$B1<->$B2`, `$B9<->$BA` seams and aligns
        `$B0/$B1 y=0` cleanly with `@deku-village-npcs`'s `$A8/$A9` pass (`$B1 lx=12..15`).
 
@@ -66,6 +65,7 @@ import scene_intent_common as sic  # noqa: E402
 _PROPOSALS_DIR = str(ROOT / "Scripts/Proposals")
 if _PROPOSALS_DIR not in sys.path:
     sys.path.insert(0, _PROPOSALS_DIR)
+from stage_goron_npcs_20261122 import read_area_sprites, stage_mine_foreman
 import apply_lane_b_deku_swamp_20261121 as _lane_b  # noqa: E402
 
 EXPECTED_BASE_SHA256 = "7338991eab87282ade989dbfa6eb64ed240fd41c2b175735c9fecb3a61061b58"
@@ -157,7 +157,7 @@ ROCK_MEAT_SPOTS_V2: list[dict[str, Any]] = [
 
 GORON_NPC_CLEARINGS: dict[str, list[dict[str, Any]]] = {
     "0x36": [
-        {"role": "Mine Foreman (Rock Meat Keeper, $F2 Sub 0)", "x": 16, "y": 34},
+        {"role": "Mine Foreman ($F2 Sub 0)", "x": 19, "y": 35},
         {"role": "NW Mt. Crenel Entry Greeter", "x": 12, "y": 13},
         {"role": "NE Switchback Mesa Scout", "x": 44, "y": 21},
         {"role": "Amphitheater Village Elder", "x": 13, "y": 39},
@@ -1150,7 +1150,7 @@ def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
     #    Thin redundant interior checkerboard minecart track grid so the village breathes!
     #    Keep D6 Mines Forecourt (16,29..34) & SW Cave track (y=49..50) & river bridge spur (y=33..34)!
     _set_rect(g, range(9, 25), range(36, 48), 0x9C1)
-    # Keep crisp vertical rail link from Foreman (16,34) ONLY up to Mines entrance (y=32..35)
+    # Keep crisp vertical rail link from old forecourt center (16,34) ONLY up to Mines entrance (y=32..35)
     # and clean plaza perimeter framing:
     for px, py in ((11, 37), (22, 37), (11, 46), (22, 46)):
         g[py][px] = 0x762   # sandstone amphitheater lantern/obelisk posts
@@ -1356,7 +1356,7 @@ def _build_36_grid(ctx: cos.OverworldContext, variant: str) -> list[list[int]]:
             g[30][fx] = 0x9C1
     g[31][13] = 0xBE1
     g[31][19] = 0xBE1
-    # Clean sandstone apron around Mine Foreman (16,34) & Amphitheater Village entrance
+    # Clean sandstone apron around the forecourt (16,34) & Amphitheater Village entrance
     for px, py in ((14, 33), (15, 33), (17, 33), (18, 33), (14, 34), (18, 34)):
         if g[py][px] in (0x9C1, 0x152):
             g[py][px] = mc_art.T16_MC_SAND_PEB
@@ -1949,46 +1949,24 @@ def stage_rom(
             ])
             shutil.move(str(tmp_m), str(out_rom))
 
-    # 4. Reposition 5 Rock Meat (0x52) in $B0 Phase 1 AND mirror all 5 into Phase 2 (Night)
-    spots = plan["rock_meat_spots"]
-    for sp in spots:
-        _run_z3ed(z3ed, [
-            "overworld-move-sprite",
-            f"--rom={out_rom}",
-            "--screen=0xB0",
-            "--phase=1",
-            f"--index={sp['index']}",
-            f"--x={sp['x']}",
-            f"--y={sp['y']}",
-            "--expect-id=0x52",
-            "--write",
-            "--format=json",
-        ])
-        _run_z3ed(z3ed, [
-            "overworld-add-sprite",
-            f"--rom={out_rom}",
-            "--screen=0xB0",
-            "--phase=2",
-            "--id=0x52",
-            f"--x={sp['x']}",
-            f"--y={sp['y']}",
-            "--write",
-            "--format=json",
-        ])
+    # 4. The historical cliff clearings remain scenery. Only Lupo has Rock Meat.
+    lupo_spots = ((23, 55), (15, 28), (30, 31), (45, 32), (46, 18))
+    for phase in (1, 2):
+        shrine = read_area_sprites(out_rom.read_bytes(), 0xB0, phase)
+        for index in reversed([i for i, (_, _, sprite) in enumerate(shrine) if sprite == 0x52]):
+            _run_z3ed(z3ed, ["overworld-remove-sprite", f"--rom={out_rom}", "--screen=0xB0",
+                             f"--phase={phase}", f"--index={index}", "--expect-id=0x52", "--write"])
+        lupo = read_area_sprites(out_rom.read_bytes(), 0x5E, phase)
+        for x, y in lupo_spots:
+            if (x, y, 0x52) not in lupo:
+                _run_z3ed(z3ed, ["overworld-add-sprite", f"--rom={out_rom}", "--screen=0x5E",
+                                 f"--phase={phase}", "--id=0x52", f"--x={x}", f"--y={y}", "--write"])
 
-    # 5. Add $F2 Mine Foreman (16,34) & $57 Garo (47,44) to LW $36 Phase 2 (Night parity!)
-    for sid, sx, sy in ((0xF2, 16, 34), (0x57, 47, 44)):
-        _run_z3ed(z3ed, [
-            "overworld-add-sprite",
-            f"--rom={out_rom}",
-            "--screen=0x36",
-            "--phase=2",
-            f"--id=0x{sid:02X}",
-            f"--x={sx}",
-            f"--y={sy}",
-            "--write",
-            "--format=json",
-        ])
+    # 5. Move the foreman away from the entrance and mirror the night watchman.
+    for phase in (1, 2):
+        stage_mine_foreman(out_rom, z3ed, phase)
+    _run_z3ed(z3ed, ["overworld-add-sprite", f"--rom={out_rom}", "--screen=0x36",
+                     "--phase=2", "--id=0x57", "--x=47", "--y=44", "--write", "--format=json"])
 
     # 6. Atomically pack Mt. Crenel 3BPP sheets ($31/$32/$3C/$96) into ASM-unowned Bank $5C
     #    (0x2E4000..0x2E6FFF), write 37 Tile16 defs, install Private Unified Biome Palette
@@ -2032,7 +2010,7 @@ def stage_rom(
         "lw_tile_edits": plan["lw_tile_edits"],
         "mosaic_updates": mosaic_log,
         "b0_sprgfx_alignment": sprgfx_log,
-        "rock_meat_spots": spots,
+        "lupo_rock_meat_tiles": lupo_spots,
         "wolf_dig_spots": WOLF_DIG_SPOTS,
         "goron_npc_clearings": GORON_NPC_CLEARINGS,
     }

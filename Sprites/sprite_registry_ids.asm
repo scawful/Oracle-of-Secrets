@@ -72,7 +72,7 @@ Sprite_Octoboss = $A2 ; D2/Abyss Octoboss (hooks vanilla Kholdstare $A2 at $1E:9
 Sprite_Pedestal = $B3 ; Magic Pedestal Plaque (hooks vanilla $B3 at $1E:E05F)
 Sprite_D8SkyBoss = $C3 ; D8 Sky Temple 3-stage Somaria boss (d8_boss.asm locally equates Sprite_D8Boss=$C3)
 Sprite_GreatFairy = $C8 ; Green Great Fairy vanilla Fairy Fountain / Wishing Pond wrapper (hooks $06:BFF4 & $1D:C5D0)
-Sprite_Goron = $F2 ; Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)
+Sprite_Goron = $F2 ; Kalyxo Goron mine foreman (WORLDFLAG==0)
 Sprite_WaywardVillager = $30 ; Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1; Ranch<->Wayward traveler)
 Sprite_Loomi = $2F ; The Loomi Sky-Blue ground Picori villager (OOSG W2/3 $F7 Slot 1; universal LW SP4)
 Sprite_WindTribe = $3E ; Wind Tribe Elder Gregal (Literal 1:1 MC Gregal; OOSG W2/3 $F8 Slot 2; universal LW SP4)
@@ -247,7 +247,7 @@ Sprite_GlaciaWitches = $2E ; Light World Koume & Kotake Glacia Estate Courtyard 
 !Sub_Korok_Makar = $00 ; $F1 Korok (Makar)
 !Sub_Korok_Hollo = $01 ; $F1 Korok (Hollo)
 !Sub_Korok_Rown = $02 ; $F1 Korok (Rown)
-!Sub_Goron_Guard = $00 ; $F2 Goron (Kalyxo Guard) [LW]
+!Sub_Goron_Guard = $00 ; $F2 Goron (Kalyxo Foreman) [LW]
 !Sub_Goron_Punching = $02 ; $F2 Goron (MC Punching)
 !Sub_Goron_Elder = $03 ; $F2 Goron (Village Elder)
 !Sub_Goron_MmKalyxo = $04 ; $F2 Goron (MM Kalyxo Villager)
