@@ -298,7 +298,7 @@ class TestMinecartNoStacking(unittest.TestCase):
         tracks_text = TRACKS_ASM.read_text()
         self.assertIn("dw $0098, $0000, $0000, $0088", tracks_text)
         self.assertIn("dw $00D9, $00D8, $0079, $0000", tracks_text)
-        self.assertIn("dw $1310, $1090, $1270, $15A0", tracks_text)
+        self.assertIn("dw $1260, $1090, $1270, $15A0", tracks_text)
 
     def test_spawn_dedup_kills_duplicate_and_ignores_non_conflicting(self):
         # Overlap within +-15px triggers SEC and preserves X.

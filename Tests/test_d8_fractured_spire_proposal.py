@@ -135,8 +135,8 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
 
             self.assertIn("dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096", sky_txt)
             self.assertIn("dw $008C, $0090, $0091, $0092, $009B, $009C, $009D", sky_txt)
-            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 67", pit_txt)
-            for size in (134, 140):
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = 71", pit_txt)
+            for size in (142, 148):
                 self.assertIn(f"protected_size={size} name=RoomsWithPitDamageExt", pit_txt)
             self.assertEqual(pit_txt.count("dw $0079"), 1)
             P.patch_sandbox_asm(sb)
@@ -159,20 +159,20 @@ class D8FracturedSpireProposalTests(unittest.TestCase):
                 "dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7",
             )
             path.write_text(legacy, encoding="utf-8")
-            # Legacy nine-sky formula used (N+flags); current source is a fixed 67.
-            # Recreate a shrinkable (67+) formula so patch_sandbox_asm can decrement.
+            # Legacy nine-sky formula used (N+flags); current source is a fixed 71.
+            # Recreate a shrinkable (71+) formula so patch_sandbox_asm can decrement.
             legacy = path.read_text(encoding="utf-8").replace(
-                "!PIT_DAMAGE_EXT_WORDS = 67",
-                "!PIT_DAMAGE_EXT_WORDS = (67+0)",
+                "!PIT_DAMAGE_EXT_WORDS = 71",
+                "!PIT_DAMAGE_EXT_WORDS = (71+0)",
                 1,
             )
             path.write_text(legacy, encoding="utf-8")
             P.patch_sandbox_asm(sb)
             result = path.read_text(encoding="utf-8")
-            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (66+0)", result)
-            self.assertIn("protected_size=132 name=RoomsWithPitDamageExt", result)
+            self.assertIn("!PIT_DAMAGE_EXT_WORDS = (70+0)", result)
             self.assertIn("protected_size=140 name=RoomsWithPitDamageExt", result)
-            self.assertIn("read4($33F8D8) == 0 && read4($33F8DC) == 0 && read4($33F8E0) == 0", result)
+            self.assertIn("protected_size=148 name=RoomsWithPitDamageExt", result)
+            self.assertIn("read4($33F8E0) == 0 && read4($33F8E4) == 0 && read4($33F8E8) == 0", result)
             P.patch_sandbox_asm(sb)
             self.assertEqual(path.read_text(encoding="utf-8"), result)
 
