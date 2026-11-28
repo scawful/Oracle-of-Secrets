@@ -52,8 +52,8 @@ def test_mc_sheik_impa_and_zelda_hybrid_roundtrip() -> None:
     allowed = set(impa.LW_SP4_ALLOWED)
     used = _assert_indices_in_range(dec_4bpp, allowed)
     assert impa.LW_SP4_FORBIDDEN.isdisjoint(used)
-    # Must contain crimson Sheikah emblem (2/10) + indigo tunic (6/7) + white cowl (1)
-    assert {1, 2, 5, 6, 7, 10, 14, 15}.issubset(used)
+    # Must contain crimson Sheikah emblem (2) + indigo tunic (6/7) + white cowl (1) + gold/skin (3/4/14/15)
+    assert {1, 2, 3, 4, 5, 6, 7, 14, 15}.issubset(used)
 
     # Row 0 ($00-$0E) all 8 blocks populated; Rows 1..3 all 10 poses populated
     for col in range(8):
@@ -154,6 +154,16 @@ def test_d4_warden_side_face_matches_front_ivory_skull() -> None:
         vals = _cell_vals(fixed, cid)
         assert 10 not in vals, f"bone arm char {cid} contains brass index 10: {sorted(vals)}"
         assert vals & {6, 9}, f"bone arm char {cid} missing ivory bone {{6,9}}: {sorted(vals)}"
+
+    # Hydro Vent clouds (char 38, 40) must use BOTH spectral green indices (13 + 14) for detail
+    for vent_cid in (38, 40):
+        v_vals = _cell_vals(fixed, vent_cid)
+        assert {13, 14}.issubset(v_vals), f"vent_steam char {vent_cid} missing dual greens {{13,14}}: {sorted(v_vals)}"
+
+    # Attack-only frames (anchor windup 98, anchor held 142, floor crack 42) carry spectral aura {13,14}
+    for atk_cid in (98, 142, 42):
+        a_vals = _cell_vals(fixed, atk_cid)
+        assert {13, 14}.issubset(a_vals), f"attack char {atk_cid} missing spectral aura {{13,14}}: {sorted(a_vals)}"
 
     # Verify non-Warden shared Protector tiles in atlas-DF..E2 stayed byte-identical to 3BPP source
     frames_data = json.loads((REPO_ROOT / "Data" / "graphics" / "d4_zora" / "frames.json").read_text())

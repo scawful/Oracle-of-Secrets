@@ -144,8 +144,8 @@ BG2_SOLAR_V1_PAL_BGR555: tuple[int, ...] = (
 
 # BG2 Pal 5 (v2 True Minish Cap Style):
 #   - Selective dark-crimson/maroon outlines (#290808 / #5A1818)
-#   - 6-step Red Female Gyorg crimson -> coral -> peach-coral radial wing ramp (3..7)
-#   - 4-step warm ochre -> amber -> solar gold -> cream dorsal carapace deck (8..B)
+#   - Smooth monotonic Red-Coral -> Peach -> Apricot -> Amber -> Gold -> Cream dorsal ramp (3..B)
+#     eliminating abrupt jumps or straight box seams on Solar Mother's back
 #   - Gleaming cel-shaded turquoise eye iris (C) + specular white (F)
 #   - Puffy MC cumulus cloud ramp (D, E, F)
 BG2_SOLAR_FEMALE_PAL_BGR555: tuple[int, ...] = (
@@ -156,11 +156,11 @@ BG2_SOLAR_FEMALE_PAL_BGR555: tuple[int, ...] = (
     _w(184, 36, 32),      # 4: #B82420 rich MC Gyorg crimson wing body
     _w(220, 72, 56),      # 5: #DC4838 warm coral-red wing midtone
     _w(240, 120, 96),     # 6: #F07860 bright salmon-coral inner wing & swirl curve
-    _w(248, 176, 136),    # 7: #F8B088 soft peach-coral dorsal blend & rim highlight
-    _w(152, 72, 24),      # 8: #984818 warm russet-ochre carapace lip
-    _w(208, 124, 40),     # 9: #D07C28 warm amber-ochre carapace step
-    _w(240, 180, 72),     # A: #F0B448 sunlit solar gold riding deck
-    _w(255, 240, 184),    # B: #FFF0B8 luminous champagne-cream dorsal crest & horn ridge
+    _w(248, 168, 128),    # 7: #F8A880 soft peach-coral wing-to-carapace transition
+    _w(232, 136, 72),     # 8: #E88848 warm apricot-terracotta carapace blend
+    _w(240, 176, 80),     # 9: #F0B050 warm solar amber carapace ring
+    _w(248, 208, 120),    # A: #F8D078 sunlit soft solar gold dorsal deck
+    _w(255, 240, 184),    # B: #FFF0B8 luminous champagne-cream dorsal crown & horn crest
     _w(52, 232, 188),     # C: #34E8BC gleaming cel-shaded turquoise eye iris
     _w(88, 136, 192),     # D: #5888C0 puffy MC cloud slate-blue shadow
     _w(184, 224, 252),    # E: #B8E0FC puffy MC cloud sunlit mist
@@ -828,7 +828,8 @@ def build_solar_manta_mc_style() -> kit.Grid:
                     )
                     dist_edge[y][x] = min(dist_edge[y][x], m + 1)
 
-    # 2. Shade manta body + puffy MC clouds in authentic GBA Minish Cap cel-shading
+    # 2. Shade manta body + puffy MC clouds using continuous organic contour & elliptical fields
+    #    (zero straight horizontal/vertical cutoffs or sudden tonal jumps!)
     for y in range(H):
         for x in range(W):
             b = body[y][x]
@@ -841,95 +842,95 @@ def build_solar_manta_mc_style() -> kit.Grid:
                 if is_edge:
                     half[y][x] = 13 if nb(x, y + 1) == 0 else 14
                 elif nb(x, y - 1) != 2 or nb(x, y - 2) != 2:
-                    half[y][x] = 15  # pure white sunlit cloud crown
+                    half[y][x] = 15
                 elif nb(x, y + 2) != 2:
-                    half[y][x] = 13  # cool cumulus slate underside
+                    half[y][x] = 13
                 else:
-                    half[y][x] = 14  # sunlit sky mist cloud puff
+                    half[y][x] = 14
                 continue
 
             u = (W - 0.5) - x  # horizontal distance from mirror centerline (0.5..79.5)
             de = dist_edge[y][x]
 
-            # Selective outlines: #290808 (1) on shadowed undersides/horns, #5A1818 (2) on sunlit upper curves
+            # Selective outlines: #290808 (1) on shadowed undersides/spikes, #5A1818 (2) on sunlit upper curves
             if de == 1:
                 is_bottom_or_outer = (nb(x, y + 1) != 1 or nb(x - 1, y) != 1)
                 half[y][x] = 1 if (is_bottom_or_outer or y > 54) else 2
                 continue
 
-            # Horn & upper cephalic ridge (y < 24, u >= 10)
-            if y < 24 and u >= 10:
-                if nb(x, y - 1) != 1 or nb(x, y - 2) != 1:
-                    half[y][x] = 6 if y < 14 else 5
-                elif nb(x, y + 1) != 1:
-                    half[y][x] = 2
-                elif de <= 2:
-                    half[y][x] = 3
-                else:
-                    half[y][x] = 5 if y < 15 else 4
-                continue
+            # Continuous elliptical dorsal dome centered at (u=0, y=43) matching Blue Male Gyorg's smooth curvature
+            rx_y = max(8.0, 24.0 - 0.16 * (y - 43.0) - 0.005 * ((y - 43.0) ** 2))
+            d_dome = math.hypot(u / rx_y, (y - 43.0) / 27.5)
+            dome = max(0.0, 1.0 - d_dome)
 
-            # Curved frontal crest between horns (y=8..16, u < 14)
-            if y <= 16 and u < 14:
-                if y <= 12:
-                    half[y][x] = 11 if de >= 3 else 7
-                else:
-                    half[y][x] = 7 if de >= 3 else 6
-                continue
+            # Smooth contour-following top highlight & underside shadow (follows silhouette curve, no flat y-lines)
+            top_dist = 0 if nb(x, y - 1) != 1 else (1 if nb(x, y - 2) != 1 else 2)
+            bot_dist = 0 if nb(x, y + 1) != 1 else (1 if nb(x, y + 2) != 1 else 2)
 
-            # Lush radial red-coral wing shading (rich deep crimson edge -> warm coral -> salmon-coral inner)
-            wing_t = min(1.0, (de - 1) / 9.5)
-            # Lower/underside bevel along trailing scalloped spikes & tail fins
-            if nb(x, y + 1) == 0 or nb(x, y + 2) == 0 or (y >= 62 and nb(x, y + 3) != 1):
-                half[y][x] = 3
-            elif nb(x, y - 1) != 1 and y < 56:
-                half[y][x] = 7 if u < 34 else 6  # sunlit leading edge rim highlight
-            elif y >= 72:
-                # Shaded forked tail fins & center tail point
-                half[y][x] = 4 if u > 6 else (6 if u < 2.5 else 5)
-            elif wing_t >= 0.78 and y < 60:
-                half[y][x] = 7 if u < 30 else 6
-            elif wing_t >= 0.52:
-                half[y][x] = 6 if y < 54 else 5
-            elif wing_t >= 0.28:
-                half[y][x] = 5 if y < 56 else 4
+            # Base radial wing tone (3 -> 4 -> 5 -> 6 -> 7)
+            wing_score = (de - 1.0) / 8.5 - 0.14 * ((y - 44.0) / 36.0)
+            if bot_dist <= 1:
+                wing_col = 3
+            elif top_dist == 0 and y < 56:
+                wing_col = 7 if u < 26 else 6
+            elif wing_score >= 0.78:
+                wing_col = 7
+            elif wing_score >= 0.54:
+                wing_col = 6
+            elif wing_score >= 0.30:
+                wing_col = 5
+            elif wing_score >= 0.14:
+                wing_col = 4
             else:
-                half[y][x] = 4 if y < 58 else 3
+                wing_col = 3
 
-            # Organic tapered warm ochre-amber carapace platform where Link stands (NO boxy rectangle!)
-            # Follows Red Female Gyorg's natural curved central dorsal carapace shield
-            if 26 <= y <= 73:
-                t_y = (y - 47.0) / 23.0
-                plat_w = 21.5 * math.sqrt(max(0.0, 1.0 - 0.84 * t_y * t_y))
-                plat_w += 1.4 * math.sin((y - 26) * 0.24)
-                if u <= plat_w:
-                    d_norm = u / max(1.0, plat_w)
-                    # Outer carapace rim bevel merges smoothly into coral-peach wing (7 -> 8 -> 9 -> A -> B)
-                    if d_norm >= 0.90 or y >= 71:
-                        half[y][x] = 2 if y >= 68 else 8
-                    elif d_norm >= 0.72 or y >= 65:
-                        half[y][x] = 9 if y < 60 else 8
-                    elif d_norm >= 0.36 or y >= 57:
-                        half[y][x] = 10 if y < 58 else 9
-                    else:
-                        half[y][x] = 11 if (29 <= y <= 49 and d_norm < 0.26) else 10
+            # Smooth frontal brow crest between horns (follows upper contour smoothly)
+            if y < 18 and u < 13.5 and de >= 2:
+                brow_t = max(0.0, 1.0 - math.hypot(u / 13.0, (y - 10.5) / 6.5))
+                if brow_t > 0.55 or top_dist == 0:
+                    wing_col = max(wing_col, 11 if top_dist == 0 else 7)
+                elif brow_t > 0.25:
+                    wing_col = max(wing_col, 6)
+
+            # Smooth curved horn highlights (follows horn arc smoothly)
+            if y < 23 and u >= 11.0:
+                if top_dist == 0:
+                    wing_col = 6
+                elif bot_dist == 0:
+                    wing_col = 2
+                elif de <= 2:
+                    wing_col = 3
+                else:
+                    wing_col = 5 if y < 15 else 4
+
+            # Smooth elliptical dorsal carapace steps (7 -> 8 -> 9 -> A -> B) blending organically out of wing_col!
+            if dome > 0.78:
+                dorsal_col = 11
+            elif dome > 0.55:
+                dorsal_col = 10
+            elif dome > 0.36:
+                dorsal_col = 9
+            elif dome > 0.20:
+                dorsal_col = 8
+            elif dome > 0.08:
+                dorsal_col = 7
+            else:
+                dorsal_col = 0
+
+            half[y][x] = max(wing_col, dorsal_col)
 
     # 3. Clean calligraphic Minish Cap wing spiral swirl (matches Gyorg Pair.png open curve)
-    # 1px crisp dark-crimson line (2/3) sweeping around bright coral-peach (6/7) ribbon
     swirl_px = [
-        # Inner curl center (u=42..44, y=45..47)
         (42, 46, 2), (43, 46, 3), (42, 45, 7), (41, 45, 6), (41, 46, 7), (41, 47, 7),
         (42, 47, 7), (43, 47, 6), (44, 47, 2), (44, 46, 2), (44, 45, 2), (43, 44, 2),
         (42, 44, 3), (41, 44, 3), (40, 44, 2), (39, 45, 2), (39, 46, 2), (39, 47, 3),
         (40, 48, 3), (41, 48, 6), (42, 48, 7), (43, 48, 7), (44, 48, 6), (45, 48, 3),
-        # Outer sweeping scroll arc (open coral-red breathing room inside!)
         (46, 47, 2), (46, 46, 2), (46, 45, 2), (46, 44, 3), (45, 43, 3), (44, 42, 2),
         (43, 42, 2), (42, 42, 2), (41, 42, 2), (40, 42, 3), (39, 42, 3), (38, 43, 2),
         (37, 44, 2), (37, 45, 2), (37, 46, 3), (37, 47, 3), (38, 48, 6), (39, 49, 7),
         (40, 49, 7), (41, 49, 7), (42, 49, 7), (43, 49, 6), (44, 49, 6), (45, 49, 3),
         (46, 49, 2), (47, 48, 2), (48, 47, 2), (48, 46, 3), (48, 45, 3), (48, 44, 3),
         (47, 43, 6), (46, 42, 6), (45, 41, 7), (44, 41, 7), (43, 41, 7), (42, 41, 6),
-        # Sweeping wing-shoulder tail connecting swirl toward dorsal carapace
         (36, 44, 3), (35, 44, 2), (34, 43, 2), (33, 43, 3), (32, 42, 3),
         (36, 43, 7), (35, 43, 7), (34, 42, 6), (33, 42, 6),
     ]
@@ -938,41 +939,24 @@ def build_solar_manta_mc_style() -> kit.Grid:
         if 0 <= sx < W and 0 <= sy < H and body[sy][sx] == 1:
             half[sy][sx] = col
 
-    # Soft organic gill/crest arcs + dorsal carapace armor trim (Gyorg Pair cheek-curl motif)
+    # Subtle curved cheek-arcs flanking the dorsal shell (organic Gyorg Pair detail)
     cheek_arcs = [
-        (23, 33, 2), (24, 34, 2), (25, 35, 3), (24, 36, 7), (23, 36, 7), (22, 35, 6),
-        (22, 54, 2), (23, 55, 2), (23, 56, 3), (22, 57, 8), (21, 57, 9),
-        # Subtle curved plate grooves flanking Link's standing deck (u=10..15, y=38..54)
-        (13, 38, 9), (14, 39, 9), (14, 40, 8), (14, 49, 8), (14, 50, 9), (13, 51, 9),
+        (23, 34, 3), (24, 35, 3), (25, 36, 4), (24, 37, 7), (23, 37, 7), (22, 36, 6),
+        (22, 54, 3), (23, 55, 3), (23, 56, 4), (22, 57, 7), (21, 57, 8),
     ]
     for u_i, sy, col in cheek_arcs:
         sx = W - 1 - u_i
         if 0 <= sx < W and 0 <= sy < H and body[sy][sx] == 1:
             half[sy][sx] = col
 
-    # 4. Shaded dorsal spine nodes along centerline (u <= 3) above & below Link's standing deck
-    for sy in (18, 23, 66, 72, 78):
-        for dx in range(4):
-            sx = W - 1 - dx
-            if body[sy][sx] == 1:
-                half[sy][sx] = 11 if dx <= 1 else 8
-            if sy + 1 < H and body[sy + 1][sx] == 1:
-                half[sy + 1][sx] = 2 if dx <= 2 else 3
-
-    # Subtle carved golden-crimson carapace rune / crest below Link's feet (y=58..64, u<=7)
-    for dy, row in enumerate((
-        "..28999",
-        ".28AAAB",
-        "28A66AB",
-        ".289AA9",
-        "..23883",
-    )):
-        sy = 59 + dy
-        for dx, ch in enumerate(row):
-            if ch != ".":
-                sx = W - 7 + dx
-                if 0 <= sx < W and body[sy][sx] == 1:
-                    half[sy][sx] = int(ch, 16)
+    # 4. Small curved dorsal spine beads along centerline (u <= 2) — smooth, no horizontal bars
+    for sy in (19, 25, 65, 72, 79):
+        if body[sy][W - 1] == 1:
+            half[sy][W - 1] = 11
+            half[sy][W - 2] = 9
+        if sy + 1 < H and body[sy + 1][W - 1] == 1:
+            half[sy + 1][W - 1] = 3
+            half[sy + 1][W - 2] = 4
 
     # 5. Gleaming cel-shaded turquoise/amber eyes set into sculpted brow ridge (y=16..26)
     for u_i in range(9, 21):

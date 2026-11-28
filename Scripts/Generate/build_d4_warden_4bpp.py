@@ -83,6 +83,44 @@ WARDEN_IRON_4BPP_WORDS = (
 SKULL_HEAD_CHARS = {2, 44, 102, 204}
 BONE_ARM_CHARS = {0, 14, 36, 100, 108, 160, 174, 198, 200}
 
+# Ghastly spectral pressure-aura wisps (index 13 = deep jade, index 14 = glowing seafoam)
+# placed in empty border space of attack-only & nozzle/steam cells so skull/brass/kilt stay crisp.
+SPECTRAL_AURA_WISPS: dict[int, tuple[tuple[int, int, int], ...]] = {
+    # Hydro Vent clouds (38, 40): drifting spectral wisps around billowing steam
+    38: ((1, 2, 13), (2, 1, 14), (11, 2, 13), (12, 5, 13), (3, 7, 13), (10, 9, 13), (5, 13, 14)),
+    40: ((1, 1, 13), (0, 3, 13), (11, 1, 14), (13, 4, 13), (2, 8, 13), (12, 9, 13), (4, 12, 14)),
+    # Front tank top nozzle (138 armor, 140 iron): subtle pressurized spectral vapor
+    138: ((5, 0, 13), (6, 0, 14), (7, 1, 13), (9, 2, 14)),
+    140: ((4, 0, 13), (5, 1, 14), (8, 0, 13)),
+    # Side tank top valve (8 armor): subtle escaping jade steam wisp
+    8: ((6, 0, 13), (7, 1, 14), (8, 2, 13)),
+    # Attack-only Anchor Windup (98): spectral aura enveloping swung anchor blades
+    98: (
+        (3, 0, 13), (4, 0, 14), (2, 1, 13), (1, 2, 14), (0, 4, 13),
+        (0, 7, 13), (1, 9, 14), (2, 11, 13), (3, 12, 14), (4, 13, 13),
+        (9, 1, 13), (11, 2, 14), (13, 3, 13), (13, 9, 13), (11, 10, 14),
+    ),
+    # Attack-only Overhead Anchor Held (142): ghastly aura along raised flukes & crown
+    142: (
+        (3, 0, 13), (7, 0, 13), (2, 1, 14), (8, 1, 14),
+        (0, 3, 13), (10, 3, 13), (0, 7, 14), (11, 7, 14),
+        (1, 9, 13), (10, 9, 13), (3, 12, 13), (8, 12, 13),
+    ),
+    # Attack-only Floor Impact Crack (42): spectral ground shockwave wisps
+    42: (
+        (1, 1, 13), (2, 0, 14), (12, 0, 14), (13, 1, 13),
+        (0, 4, 13), (14, 4, 13), (3, 7, 14), (11, 7, 14),
+    ),
+    # Attack-only Raised Gauntlet & Windup Arms (108, 110, 100, 174, 0, 14, 36): subtle spectral trail
+    108: ((0, 0, 13), (1, 0, 14), (9, 1, 13), (10, 2, 14), (9, 5, 13)),
+    110: ((0, 1, 13), (7, 0, 14), (8, 2, 13)),
+    100: ((0, 0, 13), (4, 0, 14), (10, 2, 13), (9, 5, 14)),
+    174: ((1, 0, 13), (10, 1, 14), (11, 3, 13)),
+    0: ((3, 0, 13), (4, 1, 14), (8, 4, 13), (9, 6, 14)),
+    14: ((3, 1, 13), (4, 0, 14), (11, 2, 13), (8, 5, 14)),
+    36: ((5, 0, 13), (12, 1, 14), (11, 3, 13), (2, 5, 14)),
+}
+
 
 def load_warden_base_grid() -> kit.Grid:
     before: kit.Grid = []
@@ -267,7 +305,16 @@ def build_warden_grids() -> tuple[kit.Grid, kit.Grid]:
                     if 0 in (u, d, l, r):
                         after[gy][gx] = 8
                 elif "vent_steam" in parts:
-                    after[gy][gx] = 14 if v in (5, 6) else 13
+                    # Dual-green billowing spectral steam:
+                    #   13 = deep jade outer/underside puff shadow & curl crease
+                    #   14 = glowing seafoam inner core highlight
+                    if v == 5:
+                        after[gy][gx] = 13
+                    elif v == 6:
+                        is_rim_shadow = (d in (0, 1, 5) or r in (0, 1, 5) or yy in (4, 8))
+                        after[gy][gx] = 13 if is_rim_shadow else 14
+                    else:
+                        after[gy][gx] = 13
                 elif is_iron:
                     if is_tank_steam and v in (3, 7):
                         after[gy][gx] = 14 if (3 <= xx <= 12 and 4 <= yy <= 11 and u == v and d == v) else 15
@@ -289,6 +336,8 @@ def build_warden_grids() -> tuple[kit.Grid, kit.Grid]:
                                 or (char_id in SKULL_HEAD_CHARS and d not in (2, 3, 4) and yy <= 10)
                             )
                             after[gy][gx] = 9 if is_lit_bone else 6
+                        elif "floor_crack" in parts:
+                            after[gy][gx] = 14  # glowing spectral energy inside floor fissure!
                         else:
                             after[gy][gx] = 10  # burnished specular brass shine
                     elif v == 4:
@@ -303,6 +352,14 @@ def build_warden_grids() -> tuple[kit.Grid, kit.Grid]:
                         after[gy][gx] = 14 if v == 5 else 13
                     elif "chest" in parts and (6 <= xx <= 9 and 5 <= yy <= 9) and v in (4, 5, 6):
                         after[gy][gx] = 14 if v == 6 else 13
+                    elif "floor_crack" in parts and v in (3, 4, 5):
+                        after[gy][gx] = 13
+
+        # Apply ghastly spectral aura wisps in empty margin pixels of attack/vent/nozzle cells
+        for wx, wy, wval in SPECTRAL_AURA_WISPS.get(char_id, ()):
+            gx, gy = tx + wx, ty + wy
+            if 0 <= gx < 128 and 0 <= gy < 128 and before[gy][gx] == 0:
+                after[gy][gx] = wval
 
     return before, after
 
@@ -350,7 +407,7 @@ def build_preview(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     frames_dict = json.loads((REPO_ROOT / "Data" / "graphics" / "d4_zora" / "frames.json").read_text())["frames"]
 
-    board = Image.new("RGB", (1180, 620), (16, 18, 26))
+    board = Image.new("RGB", (1180, 640), (16, 18, 26))
     draw = ImageDraw.Draw(board)
     draw.text(
         (20, 14),
@@ -396,33 +453,43 @@ def build_preview(
         else:
             draw.text((x0 + 14, 384), "FIXED: char 44/64/2/weapon_arm -> 9/6 (0 brass in skull)", fill=(165, 238, 195))
 
-    # Bottom Band: Anchor Strike (left hand fix) + Rear + Palette Swatches
-    draw.rectangle([20, 424, 1160, 602], fill=(24, 28, 38), outline=(72, 86, 112))
-    draw.text((32, 434), "ADDITIONAL POSE PARITY CHECK (Anchor Strike Bone Arms, Rear View & Dual 4BPP Palettes)", fill=(230, 238, 248))
+    # Bottom Band: Dual-Green Hydro Vent + Ghastly Spectral Aura Attack Poses + Palette Swatches
+    draw.rectangle([20, 424, 1160, 622], fill=(24, 28, 38), outline=(72, 138, 124))
+    draw.text(
+        (32, 434),
+        "DUAL-GREEN HYDRO VENT DETAIL (13+14) & GHASTLY SPECTRAL ATTACK AURA (Windup / Held / Strike / Impact)",
+        fill=(145, 240, 212),
+    )
 
     extra = [
-        ("Anchor (Before)", "front_slam_strike", wd_v1_buggy),
-        ("Anchor (Fixed)", "front_slam_strike", wd_fixed),
-        ("Rear (Fixed)", "rear_walk_0", wd_fixed),
-        ("Left Stride (Fixed)", "left_walk_0", wd_fixed),
+        ("Hydro Vent (Fixed)", "front_vent", wd_fixed),
+        ("Windup (Aura)", "front_slam_windup", wd_fixed),
+        ("Anchor Held (Aura)", "front_slam_held", wd_fixed),
+        ("Anchor Strike", "front_slam_strike", wd_fixed),
+        ("Slam Stuck (Aura)", "front_slam_stuck", wd_fixed),
     ]
     for i, (lbl, fname, grid) in enumerate(extra):
         sp = _assemble_warden_frame(grid, WARDEN_ARMOR_4BPP_RGB, WARDEN_IRON_4BPP_RGB, frames_dict, fname)
-        px = 42 + i * 164
-        _scaled_paste(board, sp, px, 456, 2)
-        draw.text((px + 10, 578), lbl, fill=(210, 224, 236))
+        px = 34 + i * 144
+        _scaled_paste(board, sp, px, 460, 2)
+        draw.text((px + 8, 594), lbl, fill=(210, 232, 228))
 
-    # Palette swatches
-    draw.text((710, 464), "warden_armor 4BPP (15c):", fill=(215, 225, 235))
-    for i in range(1, 16):
-        sx = 710 + (i - 1) * 26
-        draw.rectangle([sx, 486, sx + 22, 508], fill=WARDEN_ARMOR_4BPP_RGB[i], outline=(70, 78, 92))
-        draw.text((sx + 7, 512), f"{i:X}", fill=(170, 180, 196))
+    # Palette swatches + 4x zoomed Hydro Vent steam cloud
+    vent_crop = _assemble_warden_frame(wd_fixed, WARDEN_ARMOR_4BPP_RGB, WARDEN_IRON_4BPP_RGB, frames_dict, "front_vent").crop((34, 8, 58, 32))
+    draw.rectangle([760, 460, 868, 568], fill=(18, 22, 32), outline=(64, 128, 112))
+    _scaled_paste(board, vent_crop, 766, 466, 4)
+    draw.text((760, 574), "4x Vent (13+14)", fill=(155, 238, 215))
 
-    draw.text((710, 536), "warden_iron 4BPP (15c):", fill=(215, 225, 235))
+    draw.text((882, 464), "warden_armor 4BPP (15c):", fill=(215, 225, 235))
     for i in range(1, 16):
-        sx = 710 + (i - 1) * 26
-        draw.rectangle([sx, 558, sx + 22, 580], fill=WARDEN_IRON_4BPP_RGB[i], outline=(70, 78, 92))
+        sx = 882 + (i - 1) * 18
+        draw.rectangle([sx, 486, sx + 15, 508], fill=WARDEN_ARMOR_4BPP_RGB[i], outline=(70, 78, 92))
+        draw.text((sx + 4, 512), f"{i:X}", fill=(170, 180, 196))
+
+    draw.text((882, 536), "warden_iron 4BPP (15c):", fill=(215, 225, 235))
+    for i in range(1, 16):
+        sx = 882 + (i - 1) * 18
+        draw.rectangle([sx, 558, sx + 15, 580], fill=WARDEN_IRON_4BPP_RGB[i], outline=(70, 78, 92))
 
     board.save(out_path)
 
