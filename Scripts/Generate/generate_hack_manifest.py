@@ -213,6 +213,9 @@ AUDITED_UNRESOLVED_ORG_CONTRACTS = {
     # lyra_native_loaders.asm bounds it with Oracle_Lyra_CurrentBackdropLegacy.
     ("Overworld/lyra_native_loaders.asm", "Oracle_ReadOverworldBackdropColor", 0x34),
     ("Core/message.asm", "!addr+1", 0x0E),
+    # Impa + Business Scrub shield continue the Bank $2F tail right after the
+    # Manhandla helpers; both blocks assert pc() <= $2FFE00.
+    ("Sprites/all_sprites.asm", "Manhandla_Bank2FHelpersEnd", 0x2F),
     # Core/patches.asm resolves these one-byte rewards inside the bounded
     # $01E96E chest table and asserts each big-chest room and original item.
     ("Core/patches.asm", "!ShrinePowerChest", 0x01),

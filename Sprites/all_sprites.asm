@@ -631,7 +631,7 @@ pullpc
 ; Manhandla_Bank2FHelpersEnd before Core/progression.asm ($2FFE00).
 ; Both files are bank-neutral (JSL/RTL/JML only, low WRAM mirror, no JSR).
 pushpc
-org Manhandla_Bank2FHelpersEnd
+org Manhandla_Bank2FHelpersEnd ; @manifest-org-bank=$2F
 Bank2F_Act1Tail_Start:
 %log_start("impa", !LOG_SPRITES)
 incsrc "Sprites/NPCs/impa.asm"
