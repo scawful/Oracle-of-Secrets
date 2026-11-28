@@ -466,6 +466,137 @@ def _draw_fireball(frame: int) -> kit.Grid:
     return [[cmap[ch] for ch in row] for row in art]
 
 
+def _build_down_heads(hd_raw: kit.Grid) -> tuple[kit.Grid, kit.Grid]:
+    """Build cohesive symmetrical closed (`down_head`) & roaring (`down_jaw_roar`) 32x32 heads.
+
+    Both variants share identical upper skull crown, horn, swept cheek crests,
+    and armored brow ridges across `dy=0..15` so Room `$00C8` Slot 2 (`$8A` over
+    `$8E`/`$AA`) stitches seamlessly with zero horizontal drop-off seam, while
+    `down_jaw_roar` preserves glowing eyes + arched horned snout + nostrils +
+    upper fangs overlapping a wide-open crimson-ember roaring maw.
+    """
+    hd_clean = [row[:] for row in hd_raw]
+    # Trim thin black needle above horn tip cleanly and sculpt rounded horn crest
+    for y in range(4):
+        for x in range(13, 19):
+            hd_clean[y][x] = 0
+    hd_clean[3][15] = 5
+    hd_clean[3][16] = 5
+    hd_clean[4][14] = 5
+    hd_clean[4][15] = 3
+    hd_clean[4][16] = 3
+    hd_clean[4][17] = 5
+    hd_clean[5][14] = 5
+    hd_clean[5][15] = 4
+    hd_clean[5][16] = 4
+    hd_clean[5][17] = 5
+
+    # Full curved armored skull dome behind & flanking nasal horn (dy=6..9)
+    for x_off, val in ((12, 5), (13, 8), (14, 5), (17, 5), (18, 8), (19, 5)):
+        hd_clean[6][x_off] = val
+    for x_off, val in ((10, 5), (11, 8), (12, 7), (13, 6), (14, 3), (17, 3), (18, 6), (19, 7), (20, 8), (21, 5)):
+        hd_clean[7][x_off] = val
+    for x_off, val in ((9, 5), (10, 7), (11, 6), (12, 7), (13, 6), (18, 6), (19, 7), (20, 6), (21, 7), (22, 5)):
+        hd_clean[8][x_off] = val
+    for x_off, val in ((10, 7), (11, 6), (12, 7), (13, 8), (18, 8), (19, 7), (20, 6), (21, 7)):
+        hd_clean[9][x_off] = val
+
+    for y in range(18):
+        for x in range(16):
+            rx = 31 - x
+            lv, rv = hd_clean[y][x], hd_clean[y][rx]
+            if y >= 6:
+                if lv and not rv:
+                    hd_clean[y][rx] = lv
+                elif rv and not lv:
+                    hd_clean[y][x] = rv
+
+    # Symmetrical armored brow ridges & fierce glowing amber/crimson eyes (dy=14..17)
+    for y, left_cols in (
+        (14, {8: 8, 9: 5, 10: 5, 11: 7, 12: 7}),
+        (15, {7: 7, 8: 5, 9: 12, 10: 5, 11: 7, 12: 7}),
+        (16, {6: 6, 7: 7, 8: 5, 9: 12, 10: 10, 11: 5, 12: 7}),
+        (17, {6: 7, 7: 7, 8: 5, 9: 10, 10: 1, 11: 8, 12: 7}),
+    ):
+        for lx, val in left_cols.items():
+            hd_clean[y][lx] = val
+            hd_clean[y][31 - lx] = val
+    for y, bx in ((16, 4), (17, 5)):
+        hd_clean[y][bx] = 5
+        hd_clean[y][31 - bx] = 5
+
+    # Mirror closed lower snout symmetrically as well for $8E H-flip seam cleanliness
+    for y in range(18, 28):
+        for x in range(16):
+            hd_clean[y][31 - x] = hd_clean[y][x]
+
+    def mirror24(left12: str) -> str:
+        assert len(left12) == 12
+        return left12 + left12[::-1]
+
+    cmap = {
+        ".": 0, "1": 1, "3": 3, "4": 4, "5": 5, "6": 6,
+        "7": 7, "8": 8, "A": 10, "B": 11, "C": 12, "F": 15,
+    }
+
+    # Wide blazing crimson roaring jaw + molten gullet glow + lower tusks + chin (dy=16..31)
+    roar = kit.new_grid(32, 32, 0)
+    maw_rows = [
+        mirror24(".57654BBBBBB"),  # 16: upper jaw hinges behind cheek plates
+        mirror24(".58753BBBBBB"),  # 17
+        mirror24(".554BBBBBBBB"),  # 18
+        mirror24(".58BBBBBBBBB"),  # 19: deep crimson cast shadow under arched snout
+        mirror24(".553BBBBBBBB"),  # 20
+        mirror24(".584BBBBBCCC"),  # 21
+        mirror24(".55BBBBBBCCC"),  # 22
+        mirror24("..54BBBBCCCA"),  # 23: glowing molten amber core deep in maw
+        mirror24("..53BBBCCCAA"),  # 24
+        mirror24("..54BBBBCCCA"),  # 25
+        mirror24("...531BBBCCC"),  # 26: serrated side teeth & rising lower tusks
+        mirror24("...55143BBBB"),  # 27
+        mirror24("....5854345B"),  # 28: volcanic-umber armored chin
+        mirror24(".....5875355"),  # 29
+        mirror24("......558766"),  # 30
+        mirror24("........5555"),  # 31
+    ]
+    for off_y, rstr in enumerate(maw_rows):
+        dy = 16 + off_y
+        for i, ch in enumerate(rstr):
+            val = cmap[ch]
+            if val:
+                roar[dy][4 + i] = val
+
+    # Composite intact curved upper head/eyes ON TOP of maw, then arched snout + fangs
+    for y in range(18):
+        for x in range(32):
+            if hd_clean[y][x]:
+                roar[y][x] = hd_clean[y][x]
+
+    arch_rows = [
+        mirror24(".57765A18768"),  # 17: symmetrical lower eyes + nasal bridge
+        mirror24("..5875587676"),  # 18: solid scaled cheek armor wrapping under eyes
+        mirror24("...5865457F6"),  # 19: cheek hinge, nostrils (F), rounded snout dome
+        mirror24("....55.31867"),  # 20: overhanging upper ivory fangs + nose ridge
+        mirror24("........4586"),  # 21: pointed upper fang tips + dark umber lip rim
+        mirror24(".........855"),  # 22: sel-out curved snout overhang shadow
+    ]
+    for off_y, rstr in enumerate(arch_rows):
+        dy = 17 + off_y
+        for i, ch in enumerate(rstr):
+            val = cmap[ch]
+            if val:
+                roar[dy][4 + i] = val
+
+    for y in range(16):
+        roar[y] = hd_clean[y][:]
+
+    hd_so = _apply_sel_out(hd_clean, keep_bottom_ratio=0.75)
+    roar_so = _apply_sel_out(roar, keep_bottom_ratio=0.75)
+    for y in range(16):
+        roar_so[y] = hd_so[y][:]
+    return hd_so, roar_so
+
+
 def _extract_donor_poses(gpx, gw: int, gh: int) -> dict[str, kit.Grid]:
     """Extract and sel-out all cohesive poses from the single ALTTP donor GIF."""
     # Down Walk & Down Parts (exact 0.72 scale matching Back/Side!)
@@ -480,27 +611,10 @@ def _extract_donor_poses(gpx, gw: int, gh: int) -> dict[str, kit.Grid]:
         ),
         keep_bottom_ratio=0.75,
     )
-    down_head = _extract_gif_pose(gpx, gw, gh, (546, 100, 600, 146), 32, 32, scale_down=0.72, valign="top")
-    down_maw  = _extract_gif_pose(gpx, gw, gh, (548, 138, 598, 184), 32, 32, scale_down=0.72, valign="top")
-
-    # Assemble 32x32 cohesive Down Roaring Head + Crimson Maw
-    down_jaw_roar = kit.new_grid(32, 32, 0)
-    # Upper fierce snout/eyes/horn shifted to top, lower blazing crimson maw stitched below
-    for yy in range(22):
-        for xx in range(32):
-            if down_head[yy][xx]:
-                down_jaw_roar[yy][xx] = down_head[yy][xx]
-    for yy in range(20):
-        for xx in range(32):
-            sy = 9 + yy
-            if sy < 32 and down_maw[sy][xx]:
-                down_jaw_roar[11 + yy][xx] = down_maw[sy][xx]
-    # Ensure seamless blazing crimson gullet inside the mouth cavity
-    for yy in range(15, 25):
-        for xx in range(11, 21):
-            if down_jaw_roar[yy][xx] in (0, 5, 8) and 13 <= xx <= 18:
-                down_jaw_roar[yy][xx] = 11 if yy <= 17 else 12
-    down_jaw_roar = _apply_sel_out(down_jaw_roar, keep_bottom_ratio=0.75)
+    down_head_raw = _extract_gif_pose(
+        gpx, gw, gh, (546, 100, 600, 146), 32, 32, scale_down=0.72, valign="top"
+    )
+    down_head, down_jaw_roar = _build_down_heads(down_head_raw)
 
     # Separated donor front & hind paws/claws (16x16) for oscillating legs ($A2 / $A6)
     claw_front = _apply_sel_out(
@@ -552,7 +666,7 @@ def _extract_donor_poses(gpx, gw: int, gh: int) -> dict[str, kit.Grid]:
     return {
         "down_walk": down_walk,
         "down_torso": down_torso,
-        "down_head": _apply_sel_out(down_head),
+        "down_head": down_head,
         "down_jaw_roar": down_jaw_roar,
         "claw_front": claw_front,
         "claw_hind": claw_hind,
@@ -770,8 +884,12 @@ def build_preview(sheet: kit.Grid) -> None:
 
     # Composite Down Roar preview: Down Walk + Roaring Head/Maw aligned cleanly over snout
     roar_comp = block_rgba("kd_down_closed", DODONGO_4BPP_RGB).copy()
+    roar_px = roar_comp.load()
+    for yy in range(64, 80):
+        for xx in range(23, 41):
+            roar_px[xx, yy] = (0, 0, 0, 0)
     jaw_im = block_rgba("kd_down_jaw", DODONGO_4BPP_RGB)
-    roar_comp.paste(jaw_im, (16, 45), jaw_im)
+    roar_comp.paste(jaw_im, (16, 46), jaw_im)
     _scaled_paste(board, roar_comp, 926, 130, 2)
     draw.text((936, 296), "Down Roar / Maw", fill=(240, 226, 208))
 

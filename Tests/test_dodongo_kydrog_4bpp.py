@@ -296,6 +296,19 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         used = {v for r in sheet for v in r if v != 0}
         self.assertEqual(used, set(range(1, 16)), "All 15 non-zero Volcanic palette indices should be active")
 
+        # Verify kd_down_jaw (Down Roar) preserves upper skull dome, glowing eyes, & curved snout bridge above maw
+        jaw_blk = next(b for b in bkd.DODONGO_BLOCKS if b.name == "kd_down_jaw")
+        jaw_rows = [
+            sheet[jaw_blk.sheet_y + dy][jaw_blk.sheet_x : jaw_blk.sheet_x + jaw_blk.width]
+            for dy in range(jaw_blk.height)
+        ]
+        jaw_eye_px = sum(1 for dy in range(15, 18) for v in jaw_rows[dy] if v in (10, 12))
+        jaw_snout_armor = sum(1 for dy in range(17, 21) for v in jaw_rows[dy][10:22] if v in (6, 7, 8))
+        self.assertGreaterEqual(jaw_eye_px, 6, "Down Roar head must keep both glowing eyes visible")
+        self.assertGreaterEqual(jaw_snout_armor, 16, "Down Roar must keep curved armored snout bridge over maw")
+        # Slot 2 $8A bottom row (y=15, x=80..95) matches upper head seam row 15
+        self.assertEqual(s2_grid[15][80:96], jaw_rows[15][:16])
+
     def test_02_kydrog_polish_all_15_colors_and_zero_specks(self) -> None:
         bk.check_all()
 
