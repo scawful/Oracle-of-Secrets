@@ -4,10 +4,10 @@
   "generated_from": "Sprites/registry.csv",
   "summary": {
     "base_sprite_ids": 71,
-    "total_entries": 213,
+    "total_entries": 215,
     "multi_variant_ids": 45,
     "parameterized_ids": 3,
-    "subtype_constants": 163
+    "subtype_constants": 165
   },
   "sprites": {
     "$03": {
@@ -2545,15 +2545,17 @@
       "asm_names": [
         "Sprite_DungeonWeb"
       ],
-      "yaze_label": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
+      "yaze_label": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+2 more)",
       "group": "dungeon_web",
       "paths": [
-        "Sprites/Objects/dungeon_web.asm"
+        "Sprites/Objects/dungeon_web.asm",
+        "Sprites/Objects/goron_rubble.asm"
       ],
       "parameterized": false,
       "dispatch_axes": [
         "subtype",
-        "world"
+        "world",
+        "room_or_area"
       ],
       "variants": [
         {
@@ -2588,6 +2590,28 @@
           "subtype_const": "!Sub_DungeonWeb_Sky",
           "notes": "Outdoor / D8 sky-web (32x16 wind-flutter)",
           "placement_notes": "Overworld persistence indexed by area $8A; burnable and Gust Jar shreddable"
+        },
+        {
+          "name": "Sprite_DungeonWeb",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "UW",
+          "room_scope": "Any",
+          "display_label": "Punchable Rubble",
+          "subtype_const": "!Sub_GoronRubble",
+          "notes": "Goron punch rubble",
+          "placement_notes": "One solid cell; Goron punch scatters stone fragments; cleared for the dungeon visit"
+        },
+        {
+          "name": "Sprite_DungeonWeb",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "UW",
+          "room_scope": "Room $099",
+          "display_label": "Ore Wagon Rubble",
+          "subtype_const": "!Sub_OreWagonRubble",
+          "notes": "Ore wagon rubble",
+          "placement_notes": "Punch to release the track 19 wagon; permanently clear after riding"
         }
       ]
     },
@@ -4803,6 +4827,26 @@
       "world_scope": "Any",
       "room_scope": "Any"
     },
+    "!Sub_GoronRubble": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$B7",
+      "sprite_id_dec": 183,
+      "sprite_name": "Sprite_DungeonWeb",
+      "display_label": "Punchable Rubble",
+      "world_scope": "UW",
+      "room_scope": "Any"
+    },
+    "!Sub_OreWagonRubble": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$B7",
+      "sprite_id_dec": 183,
+      "sprite_name": "Sprite_DungeonWeb",
+      "display_label": "Ore Wagon Rubble",
+      "world_scope": "UW",
+      "room_scope": "Room $099"
+    },
     "!Sub_Zora_Sea": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -5405,7 +5449,7 @@
     "178": "Windmill Guy",
     "179": "Magic Pedestal Plaque",
     "180": "Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more)",
-    "183": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
+    "183": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+2 more)",
     "184": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
     "190": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "193": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
@@ -5478,7 +5522,7 @@
     "0xB2": "Windmill Guy",
     "0xB3": "Magic Pedestal Plaque",
     "0xB4": "Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more)",
-    "0xB7": "Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16)",
+    "0xB7": "Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+2 more)",
     "0xB8": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
     "0xBE": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "0xC1": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",

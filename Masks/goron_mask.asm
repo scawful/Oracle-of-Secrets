@@ -220,6 +220,12 @@ endif
       BRA .next
 .not_msw
 if defined("OreWagonTrack")
+if defined("GoronRubbleEnabled")
+    CMP.b #Sprite_DungeonWeb : BNE +
+      JSR Goron_StrikeRubble
+      BRA .next
+    +
+endif
     CMP.b #$A3 : BNE +
       JSR Goron_StrikeOreWagon
       BRA .next
@@ -255,8 +261,8 @@ if defined("OreWagonTrack")
 ; Called only for a same-floor point hit on a live cart, DBR=$7E.
 Goron_StrikeOreWagon:
 {
-  LDA.b $1B : BEQ .done
-  LDA.b $35 : ORA.b $A1 : BNE .done
+  LDA.b $1B : BNE + : RTS : +
+  LDA.b $35 : ORA.b $A1 : BEQ + : RTS : +
   LDA.b $A0 : CMP.b #$99 : BNE .done
   LDA.w SprSubtype,Y : CMP.b #!OreWagonTrack : BNE .done
   LDA.w SprAction,Y : BNE .done
@@ -265,6 +271,9 @@ Goron_StrikeOreWagon:
   CMP.b #$08 : BCS .done
   LDA.w $0403 : BIT.b #(GoronOreExpressFlag>>8) : BNE .done
   LDA.w SprMiscG,Y : BNE .done
+if defined("GoronRubbleEnabled")
+  JSR Goron_FindBerthRubble : BCS .done
+endif
   LDA.b #!OreWagonLoose : STA.w SprMiscG,Y
   LDA.b #$1F : STA.w $012F ; break
   RTS
@@ -276,6 +285,9 @@ Goron_StrikeOreWagon:
   LDA.l Goron_RollDir : CMP.b #$04 : BNE .done
   LDA.w $0403 : BIT.b #(GoronOreExpressFlag>>8) : BNE .board
   LDA.w SprMiscG,Y : CMP.b #!OreWagonLoose : BNE .done
+if defined("GoronRubbleEnabled")
+  JSR Goron_FindBerthRubble : BCS .done
+endif
   LDA.w $0403 : ORA.b #(GoronOreExpressFlag>>8) : STA.w $0403
 .board
   LDA.b #$00 : STA.w SprMiscG,Y
@@ -296,33 +308,52 @@ Goron_DrawOreWagon:
   LDA.b $00 : SEC : SBC.w #$0005 : STA.b $04
   LDA.b $02 : SEC : SBC.w #$0013 : STA.b $06
   SEP #$20
-  JSR .stone
+  LDA.b #$02 : JSR Goron_DrawStone
   LDA.b $A0 : CMP.b #$99 : BNE .done
   LDA.w $0403 : BIT.b #(GoronOreExpressFlag>>8) : BNE .done
   LDA.w SprMiscG,X : BNE .done
+if defined("GoronRubbleEnabled")
+  JSR Goron_FindBerthRubble : BCS .done
+endif
   REP #$20
   LDA.b $00 : CLC : ADC.w #$000D : STA.b $04
   LDA.b $02 : CLC : ADC.w #$0006 : STA.b $06
   SEP #$20
   LDY.b #$04
-  JSR .stone
+  LDA.b #$00 : JSR Goron_DrawStone
 .done
   RTL
-.stone
+}
+
+; One rock using scenery CHR. A = OAM size, Y = byte offset, $04/$06 = screen X/Y.
+Goron_DrawStone:
+{
+  STA.b $08
   LDA.b $04 : STA ($90),Y : INY
   REP #$20
   LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100
   SEP #$20
   LDA.b $06 : BCC + : LDA.b #$F0 : +
   STA ($90),Y : INY
-  LDA.b #$44 : STA ($90),Y : INY ; throwable scenery CHR, first OBJ page
-  LDA.b #$3C : STA ($90),Y
+  ; LASTSPRSET1 caches the relative sheet currently loaded in OBJ slot 1.
+  ; Elsewhere the common dungeon sheet provides a smaller pile of rock chips.
+  LDA.l $7EC2FD : CMP.b #$0F : BNE .chips
+  LDA.b #$46 : STA ($90),Y : INY
+  LDA.b #$3D : BRA .property ; cart sheet, SP-6 stone ramp (5,2,3,4)
+.chips
+  LDA.b #$4E : STA ($90),Y : INY
+  LDA.b #$30
+.property
+  STA ($90),Y
   TYA : LSR #2 : TAY
   LDA.b $05 : AND.b #$01
-  CPY.b #$00 : BNE + : ORA.b #$02 : +
+  ORA.b $08
   STA ($92),Y
   RTS
 }
+if defined("GoronRubbleEnabled")
+incsrc "Sprites/Objects/goron_rubble.asm"
+endif
 endif
 
 ; Room $78 surfacing Lanmolas (Action $06): Spiked Roll ($03) staggers into Action $07;

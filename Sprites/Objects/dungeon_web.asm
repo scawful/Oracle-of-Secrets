@@ -69,7 +69,16 @@
 !ImpervSwordHammer  = 01  ; Sword swings tink without dealing damage
 !Boss               = 00
 
-%Set_Sprite_Properties(Sprite_DungeonWeb_Prep, Sprite_DungeonWeb_Long)
+if defined("OreWagonTrack")
+if !DISABLE_MASKS == 0
+  !GoronRubbleEnabled = 1
+endif
+endif
+if defined("GoronRubbleEnabled")
+  %Set_Sprite_Properties(Sprite_DungeonWeb_Prep, Sprite_DungeonBarrier_Long)
+else
+  %Set_Sprite_Properties(Sprite_DungeonWeb_Prep, Sprite_DungeonWeb_Long)
+endif
 
 ; ------------------------------------------------------------------------------
 ; Hooks (vanilla banks $00 and $02)

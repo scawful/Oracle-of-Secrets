@@ -211,7 +211,7 @@ org $23FEBA ; @hook module=Core kind=data protected_size=1
   db $DA
 org $23FFBA ; @hook module=Core kind=data protected_size=1
   db $70
-; Sprite $0F, global $82: Goron Mines switch track sprite $B0 (scawful rulings 9/17/19, 2026-11-02): tiles 04/05/14/15 (block $44) carry the room's BG rail corner pixels, indices remapped from BG palette 7 to OBJ palette 6. No other tile changes.
+; Sprite $0F, global $82: Goron Mines switch track sprite $B0 (scawful rulings 9/17/19, 2026-11-02): tiles 04/05/14/15 (block $44) carry the room's BG rail corner pixels, indices remapped from BG palette 7 to OBJ palette 6. Block $46 holds the Light World liftable stone from ALTTP sheet $74 (OBJ $44) for Goron rubble and wagon cargo.
 org $23FD82 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FE82 ; @hook module=Core kind=data protected_size=1
@@ -224,21 +224,21 @@ org $23FDAB ; @hook module=Core kind=data protected_size=1
 org $23FEAB ; @hook module=Core kind=data protected_size=1
   db $E2
 org $23FFAB ; @hook module=Core kind=data protected_size=1
-  db $A5
+  db $FD
 ; Sprite $33, global $A6: Deku Scrub NPCs ($A0) outline consistency cleanup across F0-F4 and 2-frame idle blink/breathing tiles for Deku Butler ($09/$0A/$19/$1A) and Deku Princess ($29/$2A/$39/$3A); col $B kept free.
 org $23FDA6 ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FEA6 ; @hook module=Core kind=data protected_size=1
   db $E8
 org $23FFA6 ; @hook module=Core kind=data protected_size=1
-  db $40
+  db $98
 ; Sprite $39, global $AC: Custom Emerald Great Fairy ($C8) migrated off NMI 4BPP into native 3BPP Sheet $AC (spr39) cols 10-15 ($8A/$8C/$8E F0, $AA/$AC/$AE F1, aux3[$03] 7/7 lossless); Arrghus cols 0-9 preserved bit-for-bit.
 org $23FDAC ; @hook module=Core kind=data protected_size=1
   db $C0
 org $23FEAC ; @hook module=Core kind=data protected_size=1
-  db $EC
+  db $ED
 org $23FFAC ; @hook module=Core kind=data protected_size=1
-  db $C4
+  db $1C
 ; Global $E3 [world 2:Special] (sprite-relative $70): Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 4 HIGH (SW $A8/$A9): 1:1 MC swamp lilies (0x0A75), ripples, reeds (0x0A74), twilight shore banks, and 5x5 Crimson Pagoda / 4x4 Gnarlwood chars; 100% decoupled from OW $2E/$2F Sheet $2B.
 org $5DFC44 ; @hook module=Core kind=data protected_size=1
   db $C7

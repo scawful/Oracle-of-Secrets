@@ -9,10 +9,10 @@
 | Metric | Count |
 |---|---:|
 | Tracked Custom / Hooked Sprite IDs | 71 |
-| Total Tracked Sprite + Subtype / World Entries | 213 |
+| Total Tracked Sprite + Subtype / World Entries | 215 |
 | Multi-Variant / Multi-World / Parameterized IDs | 45 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 163 |
+| Named ASM Subtype Constants (`!Sub_*`) | 165 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -53,7 +53,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$B0` (176) | Switch Track (Channel Index) | `subtype_parameter` | `*` Switch Track (Channel Index) [UW] |
 | `$B1` (177) | Puffstool / Puffstool Spore (Projectile) | `subtype` | `$00` Puffstool (`!Sub_Puffstool_Default`)<br>`$01` Puffstool Spore (Projectile) (`!Sub_Puffstool_Spore`) |
 | `$B4` (180) | Night Poe (Nighttime OW) / Night Poe (Always Active) / Sharp (Abyss Poe Composer) (+4 more) | `subtype`, `world` | `$00` Night Poe (Nighttime OW) (`!Sub_NightPoe_NightOW`)<br>`$01` Night Poe (Always Active) (`!Sub_NightPoe_Always`)<br>`$02` Sharp (Abyss Poe Composer) [Eon] (`!Sub_NightPoe_Sharp`)<br>`$03` Flat (Abyss Poe Composer) [Eon] (`!Sub_NightPoe_Flat`)<br>`$04` Poe Blue Flame Orb [Eon] (`!Sub_NightPoe_BlueOrb`)<br>`$05` Poe Crimson Flame Orb [Eon] (`!Sub_NightPoe_CrimsonOrb`)<br>`$06` Poe Emerald Flame Orb [Eon] (`!Sub_NightPoe_EmeraldOrb`) |
-| `$B7` (183) | Dungeon Web (Horizontal 32x16 / Vertical 16x32 / Sky 32x16) | `subtype`, `world` | `$00` Dungeon Web (Horizontal 32x16) [UW] (`!Sub_DungeonWeb_Horiz`)<br>`$01` Dungeon Web (Vertical 16x32) [UW] (`!Sub_DungeonWeb_Vert`)<br>`$02` Dungeon Web (Sky 32x16) (`!Sub_DungeonWeb_Sky`) |
+| `$B7` (183) | Dungeon Web (Horizontal 32x16) / Dungeon Web (Vertical 16x32) / Dungeon Web (Sky 32x16) (+2 more) | `subtype`, `world`, `room_or_area` | `$00` Dungeon Web (Horizontal 32x16) [UW] (`!Sub_DungeonWeb_Horiz`)<br>`$01` Dungeon Web (Vertical 16x32) [UW] (`!Sub_DungeonWeb_Vert`)<br>`$02` Dungeon Web (Sky 32x16) (`!Sub_DungeonWeb_Sky`)<br>`$03` Punchable Rubble [UW] (`!Sub_GoronRubble`)<br>`$04` Ore Wagon Rubble [UW / Room $099] (`!Sub_OreWagonRubble`) |
 | `$B8` (184) | Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more) | `subtype`, `world`, `room_or_area` | `$00` Zora Princess (Legacy Room $0105) [LW / Room $0105]<br>`$00` Sea Zora (Kalyxo / Lyra) [LW] (`!Sub_Zora_Sea`)<br>`$00` Eon Zora (Abyss) [Eon] (`!Sub_Zora_Sea`)<br>`$01` Eon Zora Elder [LW] (`!Sub_Zora_EonElder`)<br>`$02` D4 Zora Protector (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4Protector`)<br>`$03` D4 Living Zora Princess (Room $0046) [UW / Room $0046] (`!Sub_Zora_D4LivingPrincess`)<br>`$04` D4 Refuge River Witness [UW / Room $0105] (`!Sub_Zora_RefugeRiverWitness`)<br>`$05` D4 Refuge Sea Caretaker [UW / Room $0105] (`!Sub_Zora_RefugeCaretaker`)<br>`$06` D4 Refuge Sea Water Keeper [UW / Room $0105] (`!Sub_Zora_RefugeWaterKeeper`) |
 | `$BE` (190) | Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss) | `subtype`, `room_or_area` | `$00` Big Tektite (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_BigTektite`)<br>`$01` GBC Dodongo (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_GbcDodongo`)<br>`$02` GBC Kholdstare (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_GbcKholdstare`)<br>`$03` GBC Gleeok (Abyss Mini-Boss) [Eon / Abyss rooms ($7EF3CA == #$40)] (`!Sub_AbyssBoss_Gleeok`) |
 | `$C1` (193) | Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase) | `subtype` | `$00` Dark Link (Boss) [UW] (`!Sub_DarkLink_Boss`)<br>`$01` Dark Link (Sword Hitbox Child) [UW] (`!Sub_DarkLink_SwordChild`)<br>`$05` Dark Link (Ganon Shadow Phase) [UW] (`!Sub_DarkLink_GanonShadow`) |
@@ -215,6 +215,8 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$00` | `!Sub_DungeonWeb_Horiz` | `UW` | Any | Dungeon Web (Horizontal 32x16) | Burnable (Lit Stick/Fire Rod/Lamp) and Gust Jar shreddable; OBJ Pal 1; persists in $7ECA00 |
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$01` | `!Sub_DungeonWeb_Vert` | `UW` | Any | Dungeon Web (Vertical 16x32) | Two stacked 16x16 solid cells; burnable and Gust Jar shreddable |
 | `$B7` | 183 | `Sprite_DungeonWeb` | `$02` | `!Sub_DungeonWeb_Sky` | `Any` | Any | Dungeon Web (Sky 32x16) | Overworld persistence indexed by area $8A; burnable and Gust Jar shreddable |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$03` | `!Sub_GoronRubble` | `UW` | Any | Punchable Rubble | One solid cell; Goron punch scatters stone fragments; cleared for the dungeon visit |
+| `$B7` | 183 | `Sprite_DungeonWeb` | `$04` | `!Sub_OreWagonRubble` | `UW` | Room $099 | Ore Wagon Rubble | Punch to release the track 19 wagon; permanently clear after riding |
 | `$B8` | 184 | `Sprite_ZoraPrincess` | `$00` | — | `LW` | Room $0105 | Zora Princess (Legacy Room $0105) | Room $0105 only; Slot 3 $C9/$E7; hidden when !ENABLE_D4_ZORA_REDESIGN=1 |
 | `$B8` | 184 | `Sprite_SeaZora` | `$00` | `!Sub_Zora_Sea` | `LW` | Default | Sea Zora (Kalyxo / Lyra) | Slot 3 $C9/$E7; OW $90 uses LyraTempleZora ($E7); Room $009A keeper gifts Flippers |
 | `$B8` | 184 | `Sprite_SeaZora` | `$00` | `!Sub_Zora_Sea` | `Eon` | Default | Eon Zora (Abyss) | Auto-selected when WORLDFLAG != 0 (except Room $009A); requires Slot 1 sheet $CA |
@@ -398,6 +400,8 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_DungeonWeb_Horiz` | `$00` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Horizontal 32x16) | UW |
 | `!Sub_DungeonWeb_Vert` | `$01` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Vertical 16x32) | UW |
 | `!Sub_DungeonWeb_Sky` | `$02` | `$B7` (`Sprite_DungeonWeb`) | Dungeon Web (Sky 32x16) | Any |
+| `!Sub_GoronRubble` | `$03` | `$B7` (`Sprite_DungeonWeb`) | Punchable Rubble | UW |
+| `!Sub_OreWagonRubble` | `$04` | `$B7` (`Sprite_DungeonWeb`) | Ore Wagon Rubble | UW / Room $099 |
 | `!Sub_Zora_Sea` | `$00` | `$B8` (`Sprite_SeaZora`) | Sea Zora (Kalyxo / Lyra) | LW |
 | `!Sub_Zora_EonElder` | `$01` | `$B8` (`Sprite_SeaZora`) | Eon Zora Elder | LW |
 | `!Sub_Zora_D4Protector` | `$02` | `$B8` (`Sprite_SeaZora`) | D4 Zora Protector (Room $0046) | UW / Room $0046 |
