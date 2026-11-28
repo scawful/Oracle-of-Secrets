@@ -1178,6 +1178,21 @@ GlaciaWitchesFlags            = $7EF483
   !GlaciaWitches_MountainDone  = $02 ; bit 1 - OW $07 Snow Mountain path ambush seen
 assert GlaciaWitchesFlags+1 <= $7EF49F, "GlaciaWitches SRAM overlapped $7EF49F"
 
+; Toto Ranch Cucco Roundup ($7EF485), Sprites/NPCs/ranch_cucco_roundup.asm.
+; Allocated 2026-11-28 from FreeBlock_Dreams inside the vanilla five-page save
+; checksum ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; decisions.org named $7EF310 (FreeBlock_Items), but $7EF300-$7EF33F is also
+; the vanilla OW event-flag row for special areas $80-$BF ($7EF280,X), and only
+; $A0-$BF is remapped (Overworld/lyra_tail_events.asm): Lyra Sea map $90 would
+; share $7EF310. $7EF484 is claimed by SkyQuestFlags on agy/sky-arc-* branches.
+!CUCCO_ROUNDUP_SRAM_DEFINED = 1
+TotoCuccoRoundupFlags         = $7EF485
+  !CuccoRoundup_EastPen      = $01 ; bit 0 - East Coop Pen Cucco is home
+  !CuccoRoundup_WestPaddock  = $02 ; bit 1 - West Crop Paddock Cucco is home
+  !CuccoRoundup_SouthCorner  = $04 ; bit 2 - SE Crop Corner Cucco is home
+  !CuccoRoundup_All          = $07
+assert TotoCuccoRoundupFlags+1 <= $7EF49F, "TotoCuccoRoundupFlags overlapped $7EF49F"
+
 ; =========================================================
 ; Jabu offering route & OOA water level state.
 ; Exact signatures keep unrelated old-save values inert.
