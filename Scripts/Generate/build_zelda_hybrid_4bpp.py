@@ -81,7 +81,7 @@ ALTTP_MC_EXACT_LUT: dict[tuple[int, int, int], int] = {
     (150, 93, 78): 3,
     (248, 240, 240): 1,
     (216, 224, 240): 1,
-    (192, 176, 176): 6,
+    (192, 176, 176): 1,
     (184, 200, 216): 6,
     (34, 153, 234): 7,
     (48, 64, 200): 7,
@@ -101,7 +101,7 @@ WW_MC_EXACT_LUT: dict[tuple[int, int, int], int] = {
     (226, 66, 141): 7,
     (124, 44, 66): 10,  # deep rose/crimson dress pleat -> rich crimson 10
     (246, 236, 236): 1,
-    (178, 159, 159): 6,
+    (178, 159, 159): 1,
     (246, 216, 207): 4,
     (236, 178, 159): 4,
     (197, 124, 98): 3,
@@ -197,23 +197,13 @@ def _extract_donor_grid(
         for x in range(tw):
             if preserve_light_aura and trimmed[y][x] in (1, 14):
                 protect.add((x, y))
-            # Protect eye pupils/brows & iris/sclera in face band
-            if 7 <= y <= 14 and trimmed[y][x] in (5, 7):
+            # Protect eye pupils/brows & white sclera/iris in face band
+            if 7 <= y <= 14 and trimmed[y][x] in (1, 5, 7):
                 if any(
-                    0 <= x + dx < tw and 0 <= y + dy < th and trimmed[y + dy][x + dx] in (1, 4, 6)
+                    0 <= x + dx < tw and 0 <= y + dy < th and trimmed[y + dy][x + dx] in (1, 4, 5, 7)
                     for dx, dy in ((-1, 0), (1, 0), (0, 1))
                 ):
                     protect.add((x, y))
-
-    # Clean face interior highlights: #F8F0F0 on nose bridge / lower cheeks (y=10..13) stays smooth warm peach (4),
-    # never stark white (1) or stray dark pixel in the middle of her face.
-    if not preserve_light_aura and th >= 22:
-        for y in range(9, min(14, th)):
-            for x in range(max(0, tw // 2 - 2), min(tw, tw // 2 + 2)):
-                if trimmed[y][x] in (1, 6) and y in (10, 11, 12, 13):
-                    # Check it's between the eyes (not an eye iris/sclera itself)
-                    if not (y == 11 and x in (tw // 2 - 2, tw // 2 + 1)):
-                        trimmed[y][x] = 4
 
     out = mc_style.selective_accent_outline(
         trimmed,

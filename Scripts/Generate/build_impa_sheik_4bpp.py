@@ -54,6 +54,10 @@ OLD_IMPA_4BPP = Path(
     "/Users/scawful/src/hobby/oracle-of-secrets-worktrees/"
     "agy-4bpp-impa-cats-deku-20261127/Data/graphics/npcs/impa_4bpp.4bpp"
 )
+OLD_ZELDA_4BPP = Path(
+    "/Users/scawful/src/hobby/oracle-of-secrets-worktrees/"
+    "agy-4bpp-impa-cats-deku-20261127/Data/graphics/npcs/zelda_hybrid_4bpp.4bpp"
+)
 
 OUT_NPC_DIR = REPO_ROOT / "Data/graphics/npcs"
 DEFAULT_PROOF_PATH = Path(
@@ -209,6 +213,53 @@ def _blit_centered(sheet: Grid, sprite: Grid, cell_x: int, cell_y: int, cell_w: 
                 sheet[cell_y + dy + y][cell_x + dx + x] = v
 
 
+def _tuck_side_profile_mask(pose: Grid) -> Grid:
+    """Tuck Impa's side-profile face wrap flush against cheek/chin (no protruding beak or hard outline)."""
+    out = [row[:] for row in pose]
+    h, w = len(out), len(out[0])
+    if w == 14 and h == 24:
+        # Rows 10..13 on left-facing profile: remove protruding x=0 beak & hard 5 mask outline
+        out[10][0] = 0
+        out[10][1] = 6
+        out[11][0] = 0
+        out[11][1] = 6
+        out[11][2] = 1
+        out[12][0] = 0
+        out[12][1] = 0
+        out[12][2] = 6
+        out[13][1] = 0
+        out[13][2] = 0
+        out[13][3] = 6
+    return out
+
+
+def _round_up_pose_hips(pose: Grid, *, is_walk: bool = False) -> Grid:
+    """Round square lower-hip corners inward 1px on Back (Up/WalkU) poses for natural chibi curve."""
+    out = [row[:] for row in pose]
+    h, w = len(out), len(out[0])
+    if not is_walk and w == 16 and h == 22:
+        # Row 19: taper outer square corners (x=3,12 -> 0) & curve indigo hem softly; Row 20: align legs over x=4..5, 10..11
+        out[19][3] = 0
+        out[19][4] = 5
+        out[19][5] = 7
+        out[19][10] = 7
+        out[19][11] = 5
+        out[19][12] = 0
+        out[20][3] = 0
+        out[20][4] = 5
+        out[20][11] = 5
+        out[20][12] = 0
+    elif is_walk and w == 14 and h == 23:
+        # Taper left square butt/hip corner inward at y=19..20 while keeping stepping left boot intact
+        out[19][2] = 0
+        out[19][3] = 5
+        out[19][4] = 7
+        out[20][2] = 0
+        out[20][3] = 5
+        out[19][11] = 0
+    return out
+
+
 def build_impa_sheik_sheet() -> tuple[Grid, bytes, dict[str, tuple[int, int, int, int]]]:
     donor = Image.open(MC_SHEIK_PNG)
     sheet = new_grid(128, 64, 0)
@@ -217,10 +268,10 @@ def build_impa_sheik_sheet() -> tuple[Grid, bytes, dict[str, tuple[int, int, int
     down_idle = _extract_mc_sheik_1to1(donor, (16, 2, 32, 24))      # 16x22
     down_walk1 = _extract_mc_sheik_1to1(donor, (1, 1, 15, 24))      # 14x23
     down_walk2 = _extract_mc_sheik_1to1(donor, (33, 1, 47, 24))     # 14x23
-    up_idle = _extract_mc_sheik_1to1(donor, (16, 27, 32, 49))       # 16x22
-    up_walk1 = _extract_mc_sheik_1to1(donor, (1, 26, 15, 49))      # 14x23
-    side_idle = _extract_mc_sheik_1to1(donor, (16, 75, 30, 99))     # 14x24
-    side_walk1 = _extract_mc_sheik_1to1(donor, (1, 75, 15, 99))     # 14x24
+    up_idle = _round_up_pose_hips(_extract_mc_sheik_1to1(donor, (16, 27, 32, 49)), is_walk=False)       # 16x22
+    up_walk1 = _round_up_pose_hips(_extract_mc_sheik_1to1(donor, (1, 26, 15, 49)), is_walk=True)       # 14x23
+    side_idle = _tuck_side_profile_mask(_extract_mc_sheik_1to1(donor, (16, 75, 30, 99)))     # 14x24
+    side_walk1 = _tuck_side_profile_mask(_extract_mc_sheik_1to1(donor, (1, 75, 15, 99)))     # 14x24
     harp_ready = _extract_mc_sheik_1to1(donor, (1, 100, 18, 122))    # 17x22
     harp_cast = _extract_mc_sheik_1to1(donor, (19, 100, 40, 122))    # 21x22
     harp_strum = _extract_mc_sheik_1to1(donor, (41, 100, 60, 122))   # 19x22
@@ -360,9 +411,10 @@ def build_proof_board(impa_sheet: Grid, pose_boxes: dict[str, tuple[int, int, in
     spr64_grid = [[spx[x, y] for x in range(128)] for y in range(32)]
 
     zelda_grid = decode_yaze_4bpp_sheet(ZELDA_4BPP.read_bytes(), 128)
+    old_zelda_grid = decode_yaze_4bpp_sheet(OLD_ZELDA_4BPP.read_bytes(), 128) if OLD_ZELDA_4BPP.is_file() else zelda_grid
     old_impa_grid = decode_yaze_4bpp_sheet(OLD_IMPA_4BPP.read_bytes(), 64) if OLD_IMPA_4BPP.is_file() else spr64_grid
 
-    canvas = Image.new("RGBA", (1380, 960), (18, 22, 32, 255))
+    canvas = Image.new("RGBA", (1508, 960), (18, 22, 32, 255))
     draw = ImageDraw.Draw(canvas)
     font = ImageFont.load_default()
 
@@ -372,11 +424,11 @@ def build_proof_board(impa_sheet: Grid, pose_boxes: dict[str, tuple[int, int, in
     def _box(x0: int, y0: int, x1: int, y1: int, fill=(26, 32, 44, 255), outline=(64, 78, 108, 255)) -> None:
         draw.rectangle([x0, y0, x1, y1], fill=fill, outline=outline, width=1)
 
-    _txt(20, 12, "IMPA 4BPP: FAITHFUL 1:1 MC SHEIK STYLE (impa_4bpp.4bpp | 4,096 B | mc_lw_sp4_style)", (255, 224, 130))
-    _txt(20, 28, "Feedback fix: preserves 1:1 JoshR_691 mask folds, tunic pleats, shoulder wraps, boots, Sheikah crest & sharp eyes matching MC Link + Wayward NPCs", (180, 198, 224))
+    _txt(20, 12, "IMPA & ZELDA 4BPP: MC SHEIK IMPA (impa_4bpp.4bpp) + WHITE-EYE / FACE-DETAIL ZELDA COMPARISON", (255, 224, 130))
+    _txt(20, 28, "Feedback polish: Impa side mask tucked flush (no beak/hard outline), Back/Up hip curve rounded; Zelda white eye sclera (1) + face detail restored & compared vs earlier hybrid", (180, 198, 224))
 
     # LW SP4 Palette Bar
-    _box(20, 48, 1360, 90)
+    _box(20, 48, 1488, 90)
     _txt(30, 58, "LW SP4 PAL:", (205, 215, 232))
     for idx in range(16):
         r, g, b = LW_SP4_RGB[idx]
@@ -476,12 +528,13 @@ def build_proof_board(impa_sheet: Grid, pose_boxes: dict[str, tuple[int, int, in
     _txt(914, 456, "- Crisp white cowl/mask (1/6), royal indigo boots/crest (7), crimson emblem (2)", (210, 230, 235))
     _txt(914, 474, "- 0 forbidden {8,9,13}; 4,096 B exact round-trip", (155, 238, 195))
 
-    # Bottom Section: Direct Style & Scale Parity with MC Link + Wayward NPC (Malon) + Approved Zelda!
-    _box(20, 512, 1360, 942, fill=(38, 86, 44, 255), outline=(92, 152, 108, 255))
-    _txt(34, 524, "STYLE & SCALE PARITY: MC LINK + WAYWARD NPC (MALON) + APPROVED ZELDA + 1:1 MC SHEIK IMPA (4x ON GRASS & STONE)", (255, 248, 215))
+    # Bottom Section: Direct Style & Scale Parity with MC Link + Wayward NPC (Malon) + Earlier vs Updated Zelda!
+    _box(20, 512, 1488, 942, fill=(38, 86, 44, 255), outline=(92, 152, 108, 255))
+    _txt(34, 524, "STYLE & SCALE PARITY: MC LINK + WAYWARD MALON + EARLIER vs UPDATED ZELDA (WHITE EYES + FACE DETAIL) + 1:1 MC SHEIK IMPA (4x)", (255, 248, 215))
 
     mc_link_4x = _render_mc_link_down_rgba(scale=4)
     malon_4x = _render_wayward_malon_rgba(scale=4)
+    z_old_4x = _grid_to_rgba(_crop_grid(old_zelda_grid, 0, 0, 32, 32), scale=4)
     z_down_4x = _grid_to_rgba(_crop_grid(zelda_grid, 0, 0, 32, 32), scale=4)
     z_side_4x = _grid_to_rgba(_crop_grid(zelda_grid, 32, 32, 32, 32), scale=4)
 
@@ -495,7 +548,8 @@ def build_proof_board(impa_sheet: Grid, pose_boxes: dict[str, tuple[int, int, in
     parity_cards = [
         ("MC Link", mc_link_4x, False),
         ("Wayward Malon", malon_4x, False),
-        ("Zelda Down", z_down_4x, False),
+        ("Earlier Zelda", z_old_4x, False),
+        ("Updated Zelda", z_down_4x, False),
         ("Impa Down", i_down_4x, False),
         ("Impa Up", i_up_4x, True),
         ("Zelda Side", z_side_4x, True),

@@ -73,14 +73,23 @@ def test_mc_sheik_impa_and_zelda_hybrid_roundtrip() -> None:
     assert zelda_grid == z_gen_grid
     assert kit.decode_editable_png(npc_dir / "zelda_hybrid_4bpp_editable.png", 128) == zelda_grid
     z_used = _assert_indices_in_range(zelda_grid, allowed)
-    # Must contain royal emerald (11/12) & crimson (2/10) trim accents + lower body #292929 (5) outlines
-    assert {2, 10, 11, 12}.issubset(z_used)
+    # Must contain royal emerald (11/12) & crimson (2/10) trim accents + lower body #292929 (5) + white eyes (1)
+    assert {1, 2, 10, 11, 12}.issubset(z_used)
     zx, zy, zw, zh = z_boxes[0][1]
     assert any(
         zelda_grid[zy + y][zx + x] == 5
         for y in range(zh // 2, zh)
         for x in range(zw)
     ), "Zelda stand_down lost lower body #292929 charcoal outlines"
+    assert any(
+        zelda_grid[zy + y][zx + x] == 1
+        for y in range(18, 25)
+        for x in range(8, zw - 8)
+    ), "Zelda stand_down missing crisp white (1) eye sclera"
+
+    # Impa side_idle tucked mask: zero protruding col-0 beak at mask rows 10..12
+    sx, sy, sw, _ = pose_boxes["side_idle"]
+    assert all(dec_4bpp[sy + r][sx + 5] == 0 for r in (10, 11, 12))  # centered 14px in 24px cell -> x=5 is col 0
 
 
 def test_d8_solar_mother_mc_style_v2_and_obj_roundtrip() -> None:
@@ -143,24 +152,29 @@ def test_d4_warden_side_face_matches_front_ivory_skull() -> None:
         tx, ty = (cid & 0x0F) * 8, (cid >> 4) * 8
         return {grid[ty + y][tx + x] for y in y_range for x in x_range if grid[ty + y][tx + x] != 0}
 
-    # Front skull (102), Side Stride skull (44), Side Charge skull (2), Rear skull (204)
-    # must all contain ivory bone (9 and/or 6) and NEVER brass (10)!
-    front_skull_vals = _cell_vals(fixed, 102)
-    side_stride_skull_vals = _cell_vals(fixed, 44)
-    side_charge_skull_vals = _cell_vals(fixed, 2, y_range=range(11), x_range=range(8))
-    rear_skull_vals = _cell_vals(fixed, 204)
-    side_jaw_vals = _cell_vals(fixed, 64, y_range=range(3), x_range=range(11))
-
-    # Original 94bd2a4c1 Warden skulls must have zero yellow brass (10) and retain ivory highlight (9)
-    for name, vals in (
-        ("front_102", front_skull_vals),
-        ("side_stride_44", side_stride_skull_vals),
-        ("side_charge_2", side_charge_skull_vals),
-        ("rear_204", rear_skull_vals),
-        ("side_jaw_64", side_jaw_vals),
+    # Approved Option C Diver Helmet on all 4 head tiles (102 front, 44 side_stride, 2 side_charge, 204 rear)
+    # must carry brass dome (10, 4, 3, 2) + steel rivets (15) + glowing jade viewport/gauge (13, 14)
+    for name, cid, y_r, x_r in (
+        ("front_102", 102, range(13), range(14)),
+        ("side_stride_44", 44, range(6, 16), range(4, 16)),
+        ("side_charge_2", 2, range(1, 11), range(2, 14)),
+        ("rear_204", 204, range(13), range(13)),
     ):
-        assert 10 not in vals, f"{name} skull contains yellow brass index 10: {sorted(vals)}"
-        assert 9 in vals, f"{name} skull missing pure ivory index 9: {sorted(vals)}"
+        vals = _cell_vals(fixed, cid, y_range=y_r, x_range=x_r)
+        assert {10, 13, 14, 15}.issubset(vals), f"{name} Diver Helmet missing brass/rivets/jade {{10,13,14,15}}: {sorted(vals)}"
+
+    # Verify non-helmet base skulls still retain clean ivory bone (9) and zero brass bleed (10)
+    _, base_skull = warden.build_warden_grids(apply_diver_helmet=False)
+    for name, cid, y_r, x_r in (
+        ("base_front_102", 102, range(16), range(16)),
+        ("base_side_44", 44, range(16), range(16)),
+        ("base_charge_2", 2, range(11), range(8)),
+        ("base_rear_204", 204, range(16), range(16)),
+        ("base_jaw_64", 64, range(3), range(11)),
+    ):
+        vals = _cell_vals(base_skull, cid, y_range=y_r, x_range=x_r)
+        assert 10 not in vals, f"{name} base skull contains yellow brass index 10: {sorted(vals)}"
+        assert 9 in vals, f"{name} base skull missing pure ivory index 9: {sorted(vals)}"
 
     # Skeletal arms (including weapon_arm 0/14/36/100/198 & char 64 forearm) also never get brass 10
     for cid in warden.BONE_ARM_CHARS:
@@ -215,7 +229,7 @@ def test_selout_and_pepeztyle_crew_palette_bounds() -> None:
             h = len(crew_grid)
             assert any(5 in row for row in crew_grid[h // 2 :]), f"Crew {box} lost lower body #292929 outline"
 
-    _, base_warden = warden.build_warden_grids()
+    _, base_warden = warden.build_warden_grids(apply_diver_helmet=False)
     for var in ("original", "bandana", "diver_helmet"):
         v_grid = stalfos._apply_warden_head_variant(base_warden, var)
         _assert_indices_in_range(v_grid, set(range(16)))

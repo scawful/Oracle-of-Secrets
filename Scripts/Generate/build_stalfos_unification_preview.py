@@ -351,10 +351,10 @@ def build_unification_preview(out_path: Path = DEFAULT_OUT) -> None:
         h_crop = sp.crop((14, 12, 50, 40))
         _scaled_paste(board, h_crop, px + 20, 814, 2)
 
-    # Restored Original Body (94bd2a4c1)
-    _, wd_fixed = warden.build_warden_grids()
-    draw.rectangle([656, 610, 1388, 924], fill=(24, 34, 40, 255), outline=(88, 178, 140, 255))
-    draw.text((668, 620), "RESTORED ORIGINAL BODY (94bd2a4c1): Ivory Side Skull (9/6) + Dual-Green (13/14) Hydro Vent + Spectral Aura", fill=(145, 245, 200), font=font)
+    # Official Approved Option C Diver Helmet on Original 94bd2a4c1 Body
+    _, wd_fixed = warden.build_warden_grids(apply_diver_helmet=True)
+    draw.rectangle([656, 610, 1388, 924], fill=(24, 34, 40, 255), outline=(204, 172, 84, 255))
+    draw.text((668, 620), "APPROVED OPTION C: Vintage Brass Diver Helmet + 94bd2a4c1 Body + Dual-Green (13/14) Hydro Vent + Spectral Aura", fill=(255, 224, 132), font=font)
     after_poses = [
         ("Front", "front_walk_0"),
         ("Side Stride", "right_walk_0"),
@@ -688,7 +688,7 @@ def build_ingame_skeleton_atlas_and_warden_variants(out_path: Path = ATLAS_OUT) 
     draw.rectangle([20, 642, 1480, 1060], fill=(24, 26, 36, 255), outline=(176, 134, 82, 255))
     draw.text((32, 652), "3. D4 PRESSURE WARDEN (ORIGINAL 94bd2a4c1 BRASS ARMOR BODY, ANCHOR, DUAL-GREEN 13/14 VENT & AURA): 3 HEAD OPTIONS FOR DECISION", fill=(255, 214, 132), font=font)
 
-    _, base_warden = warden.build_warden_grids()
+    _, base_warden = warden.build_warden_grids(apply_diver_helmet=False)
     options = [
         (
             "original",

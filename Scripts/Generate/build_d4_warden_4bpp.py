@@ -265,7 +265,118 @@ def build_warden_grids_v1_buggy() -> tuple[kit.Grid, kit.Grid]:
     return before, after
 
 
-def build_warden_grids() -> tuple[kit.Grid, kit.Grid]:
+_HEX_MAP = {
+    ".": None,
+    **{str(i): i for i in range(10)},
+    "A": 10,
+    "B": 11,
+    "C": 12,
+    "D": 13,
+    "E": 14,
+    "F": 15,
+}
+
+# Approved Option C: Vintage Brass Diver Helmet overlays across all 4 head cells
+# (A/4/3/2 burnished brass dome, F steel rivets, D/E glowing 13/14 jade viewport grille, 8 iron ink)
+_DIVER_HELMET_PATCHES: tuple[tuple[int, int, tuple[str, ...]], ...] = (
+    # char 102: Front Diver Helmet (front_walk_*, front_vent, front_slam_*)
+    (
+        102,
+        0,
+        (
+            "....88A8........",
+            "..88AA4388......",
+            ".8AAF444328.....",
+            ".8A448884328....",
+            "8A488EDE88328...",
+            "848ED8E8DE838...",
+            "84888E8E88838...",
+            "848ED8D8DD828...",
+            "83888D8D88828...",
+            "8328888888328...",
+            ".8F33AAA43F8....",
+            ".83344433228....",
+            "..888888888.....",
+        ),
+    ),
+    # char 44 + char 64 rows 0..2: Side Stride Diver Helmet (faces RIGHT, porthole right cols 10..15)
+    (
+        44,
+        6,
+        (
+            "........88A88...",
+            "......88AA4328..",
+            ".....8AAF443328.",
+            "....8A4448884328",
+            "....84F48EDE8328",
+            "....8448ED8E8228",
+            "....8348ED8D8228",
+            "....83388DDD828.",
+            "....8F334888428.",
+            ".....8833AAA328.",
+        ),
+    ),
+    (
+        64,
+        0,
+        (
+            ".....8833AA4328.",
+            ".....88223344328",
+            "......8888888...",
+        ),
+    ),
+    # char 2: Side Charge / Slam Diver Helmet (faces RIGHT)
+    (
+        2,
+        1,
+        (
+            ".....88A88......",
+            "...88AA4328.....",
+            "..8AAF443328....",
+            "..8A448884328...",
+            "..84F8EDE8328...",
+            "..8348ED8E828...",
+            "..83388DDD828...",
+            "..8F334888428...",
+            "...8833AAA328...",
+            "...8888888888...",
+        ),
+    ),
+    # char 204: Rear Diver Helmet (rear_walk_*, rear_vent) w/ riveted brass plate & jade status strip
+    (
+        204,
+        0,
+        (
+            "....88A8........",
+            "..88AA4388......",
+            ".8AAF444328.....",
+            ".8A443334328....",
+            "8A44F444F3328...",
+            "8444333333328...",
+            "844F3DEDE3328...",
+            "8333333333228...",
+            "833F3AAA43F28...",
+            ".83344433228....",
+            "..822AAA328.....",
+            "...8833328......",
+            "....88888.......",
+        ),
+    ),
+)
+
+
+def _apply_vintage_brass_diver_helmet(grid: kit.Grid) -> None:
+    """Replace Warden skull head cells (102, 44/64, 2, 204) with Option C Vintage Brass Diver Helmet."""
+    for char_id, oy, rows in _DIVER_HELMET_PATCHES:
+        tx, ty = (char_id & 0x0F) * 8, (char_id >> 4) * 8
+        for r_i, line in enumerate(rows):
+            for c_i, ch in enumerate(line):
+                v = _HEX_MAP[ch]
+                if v is not None:
+                    grid[ty + oy + r_i][tx + c_i] = v
+
+
+def build_warden_grids(*, apply_diver_helmet: bool = True) -> tuple[kit.Grid, kit.Grid]:
     """Return (before_3bpp_grid_128x128, fixed_4bpp_grid_128x128) for D4 Warden."""
     before = load_warden_base_grid()
     after = [row[:] for row in before]
@@ -361,6 +472,9 @@ def build_warden_grids() -> tuple[kit.Grid, kit.Grid]:
             if 0 <= gx < 128 and 0 <= gy < 128 and before[gy][gx] == 0:
                 after[gy][gx] = wval
 
+    if apply_diver_helmet:
+        _apply_vintage_brass_diver_helmet(after)
+
     return before, after
 
 
@@ -400,96 +514,101 @@ def _scaled_paste(board: Image.Image, sp: Image.Image, x: int, y: int, scale: in
 
 def build_preview(
     wd_before: kit.Grid,
-    wd_v1_buggy: kit.Grid,
-    wd_fixed: kit.Grid,
+    wd_skull_94bd: kit.Grid,
+    wd_diver: kit.Grid,
     out_path: Path = PREVIEW_PATH,
 ) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     frames_dict = json.loads((REPO_ROOT / "Data" / "graphics" / "d4_zora" / "frames.json").read_text())["frames"]
+    pal3_armor = kit.palette_words_to_rgb(list(WARDEN_ARMOR_3BPP_WORDS) + [0] * 8)
+    pal3_iron = kit.palette_words_to_rgb(list(WARDEN_IRON_3BPP_WORDS) + [0] * 8)
 
-    board = Image.new("RGB", (1180, 640), (16, 18, 26))
+    board = Image.new("RGB", (1340, 680), (16, 18, 26))
     draw = ImageDraw.Draw(board)
     draw.text(
         (20, 14),
-        "D4 PRESSURE WARDEN: SIDE-FACE SKULL COLOR FIX (d4_pressure_warden.4bpp | 8,192 B)",
+        "D4 PRESSURE WARDEN: APPROVED OPTION C VINTAGE BRASS DIVER HELMET (d4_pressure_warden.4bpp | 8,192 B)",
         fill=(255, 224, 140),
     )
     draw.text(
         (20, 32),
-        "Root cause: side_base (char 44/64) & weapon_arm missed bone check + cross-tile neighbor bleed -> yellow brass (10). Fixed to match Front ivory (9/6).",
+        "Riveted brass diver helmet (10/4/3/2, rivets F) + glowing 13/14 jade viewport grille across Front, Side Stride, Side Charge & Rear, keeping 94bd2a4c1 body/vent/aura.",
         fill=(185, 200, 220),
     )
 
-    # 3-Column Comparison: Front Reference | Side Stride BEFORE (Buggy v1) | Side Stride FIXED (v2)
-    cols = [
-        (20, "1. FRONT REFERENCE (char 102)", (145, 205, 255), (68, 98, 148),
-         [("Front Idle", "front_walk_0"), ("Hydro Vent", "front_vent")], wd_fixed),
-        (400, "2. SIDE STRIDE BEFORE (Buggy v1: Brass Skull)", (255, 145, 135), (156, 76, 72),
-         [("Side Stride", "right_walk_0"), ("Side Charge", "right_charge_stride_a")], wd_v1_buggy),
-        (780, "3. SIDE STRIDE FIXED (v2: Ivory Bone 9/6)", (145, 242, 190), (76, 158, 120),
-         [("Side Stride", "right_walk_0"), ("Side Charge", "right_charge_stride_a")], wd_fixed),
+    # Top Band: Left = Legacy 3BPP + 94bd2a4c1 Ivory Skull | Right = Official Diver Helmet Across All 4 Directions
+    draw.rectangle([20, 56, 400, 412], fill=(24, 28, 38), outline=(92, 108, 142))
+    draw.text((32, 66), "1. REFERENCE: 3BPP BEFORE vs 94bd2a4c1 SKULL", fill=(165, 208, 255))
+    ref_poses = [
+        ("3BPP Front", "front_walk_0", wd_before, pal3_armor, pal3_iron),
+        ("Skull Front", "front_walk_0", wd_skull_94bd, WARDEN_ARMOR_4BPP_RGB, WARDEN_IRON_4BPP_RGB),
     ]
+    for i, (lbl, fname, gr, pa, pi) in enumerate(ref_poses):
+        sp = _assemble_warden_frame(gr, pa, pi, frames_dict, fname)
+        bx = 34 + i * 180
+        draw.rectangle([bx, 90, bx + 168, 372], fill=(32, 36, 48), outline=(56, 66, 84))
+        _scaled_paste(board, sp, bx + 20, 102, 2)
+        draw.text((bx + 42, 242), lbl, fill=(224, 232, 240))
+        head_crop = sp.crop((12, 12, 52, 42))
+        draw.rectangle([bx + 24, 266, bx + 144, 356], fill=(22, 26, 36), outline=(48, 56, 72))
+        _scaled_paste(board, head_crop, bx + 44, 280, 2)
+    draw.text((34, 384), "Original brass body, anchor & vent/aura preserved 100%", fill=(180, 200, 224))
 
-    for x0, title, tcol, ocol, poses, grid in cols:
-        draw.rectangle([x0, 56, x0 + 380, 410], fill=(24, 28, 38), outline=ocol)
-        draw.text((x0 + 12, 66), title, fill=tcol)
-        for i, (lbl, fname) in enumerate(poses):
-            sp = _assemble_warden_frame(grid, WARDEN_ARMOR_4BPP_RGB, WARDEN_IRON_4BPP_RGB, frames_dict, fname)
-            bx = x0 + 14 + i * 180
-            draw.rectangle([bx, 90, bx + 168, 372], fill=(32, 36, 48), outline=(56, 66, 84))
-            _scaled_paste(board, sp, bx + 20, 102, 2)
-            draw.text((bx + 42, 242), lbl, fill=(224, 232, 240))
+    draw.rectangle([416, 56, 1320, 412], fill=(24, 32, 40), outline=(204, 172, 84))
+    draw.text((428, 66), "2. OFFICIAL DIVER HELMET SHEET: ALL 4 HEAD DIRECTIONS (char 102 / 44+64 / 2 / 204)", fill=(255, 224, 132))
+    diver_dirs = [
+        ("Front Idle", "front_walk_0"),
+        ("Side Stride", "right_walk_0"),
+        ("Side Charge", "right_charge_stride_a"),
+        ("Rear Walk", "rear_walk_0"),
+    ]
+    for i, (lbl, fname) in enumerate(diver_dirs):
+        sp = _assemble_warden_frame(wd_diver, WARDEN_ARMOR_4BPP_RGB, WARDEN_IRON_4BPP_RGB, frames_dict, fname)
+        bx = 432 + i * 220
+        draw.rectangle([bx, 90, bx + 204, 372], fill=(32, 38, 48), outline=(72, 118, 106))
+        _scaled_paste(board, sp, bx + 38, 102, 2)
+        draw.text((bx + 62, 242), lbl, fill=(225, 244, 234))
+        head_crop = sp.crop((12, 12, 52, 42))
+        draw.rectangle([bx + 42, 266, bx + 162, 356], fill=(22, 26, 36), outline=(56, 88, 82))
+        _scaled_paste(board, head_crop, bx + 62, 280, 2)
+    draw.text((428, 384), "FIXED: Riveted brass diving dome (10/4/3/2) + glowing 13/14 jade porthole grille + rear gauge strip", fill=(165, 238, 195))
 
-            # 4x zoomed head crop (2x over 2x = 4x native) cleanly framed below label
-            head_crop = sp.crop((12, 12, 52, 42))
-            draw.rectangle([bx + 24, 266, bx + 144, 356], fill=(22, 26, 36), outline=(48, 56, 72))
-            _scaled_paste(board, head_crop, bx + 44, 280, 2)
-
-        # Extra pose check on bottom strip of box
-        if x0 == 20:
-            draw.text((x0 + 14, 384), "Front skull uses indices 9 (#FFF6D6) & 6 (#F6EEB4)", fill=(180, 200, 224))
-        elif x0 == 400:
-            draw.text((x0 + 14, 384), "BUG: char 44/64 (side_base) mapped v=6 -> 10 (Brass)", fill=(240, 170, 160))
-        else:
-            draw.text((x0 + 14, 384), "FIXED: char 44/64/2/weapon_arm -> 9/6 (0 brass in skull)", fill=(165, 238, 195))
-
-    # Bottom Band: Dual-Green Hydro Vent + Ghastly Spectral Aura Attack Poses + Palette Swatches
-    draw.rectangle([20, 424, 1160, 622], fill=(24, 28, 38), outline=(72, 138, 124))
+    # Bottom Band: All Action Poses w/ Diver Helmet + Dual-Green Hydro Vent + Spectral Aura
+    draw.rectangle([20, 426, 1320, 662], fill=(24, 28, 38), outline=(72, 138, 124))
     draw.text(
-        (32, 434),
-        "DUAL-GREEN HYDRO VENT DETAIL (13+14) & GHASTLY SPECTRAL ATTACK AURA (Windup / Held / Strike / Impact)",
+        (32, 436),
+        "3. FULL ACTION & ATTACK POSES (Hydro Vent + Windup + Anchor Held + Anchor Strike + Slam Stuck + 4x Dual-Green Vent)",
         fill=(145, 240, 212),
     )
 
     extra = [
-        ("Hydro Vent (Fixed)", "front_vent", wd_fixed),
-        ("Windup (Aura)", "front_slam_windup", wd_fixed),
-        ("Anchor Held (Aura)", "front_slam_held", wd_fixed),
-        ("Anchor Strike", "front_slam_strike", wd_fixed),
-        ("Slam Stuck (Aura)", "front_slam_stuck", wd_fixed),
+        ("Hydro Vent", "front_vent", wd_diver),
+        ("Windup (Aura)", "front_slam_windup", wd_diver),
+        ("Anchor Held", "front_slam_held", wd_diver),
+        ("Anchor Strike", "front_slam_strike", wd_diver),
+        ("Slam Stuck", "front_slam_stuck", wd_diver),
     ]
     for i, (lbl, fname, grid) in enumerate(extra):
         sp = _assemble_warden_frame(grid, WARDEN_ARMOR_4BPP_RGB, WARDEN_IRON_4BPP_RGB, frames_dict, fname)
-        px = 34 + i * 144
-        _scaled_paste(board, sp, px, 460, 2)
-        draw.text((px + 8, 594), lbl, fill=(210, 232, 228))
+        px = 38 + i * 164
+        _scaled_paste(board, sp, px, 468, 2)
+        draw.text((px + 18, 608), lbl, fill=(210, 232, 228))
 
-    # Palette swatches + 4x zoomed Hydro Vent steam cloud
-    vent_crop = _assemble_warden_frame(wd_fixed, WARDEN_ARMOR_4BPP_RGB, WARDEN_IRON_4BPP_RGB, frames_dict, "front_vent").crop((34, 8, 58, 32))
-    draw.rectangle([760, 460, 868, 568], fill=(18, 22, 32), outline=(64, 128, 112))
-    _scaled_paste(board, vent_crop, 766, 466, 4)
-    draw.text((760, 574), "4x Vent (13+14)", fill=(155, 238, 215))
+    vent_crop = _assemble_warden_frame(wd_diver, WARDEN_ARMOR_4BPP_RGB, WARDEN_IRON_4BPP_RGB, frames_dict, "front_vent").crop((34, 8, 58, 32))
+    draw.rectangle([886, 468, 994, 576], fill=(18, 22, 32), outline=(64, 128, 112))
+    _scaled_paste(board, vent_crop, 892, 474, 4)
+    draw.text((886, 584), "4x Vent (13+14)", fill=(155, 238, 215))
 
-    draw.text((882, 464), "warden_armor 4BPP (15c):", fill=(215, 225, 235))
+    draw.text((1020, 472), "warden_armor 4BPP (15c):", fill=(215, 225, 235))
     for i in range(1, 16):
-        sx = 882 + (i - 1) * 18
-        draw.rectangle([sx, 486, sx + 15, 508], fill=WARDEN_ARMOR_4BPP_RGB[i], outline=(70, 78, 92))
-        draw.text((sx + 4, 512), f"{i:X}", fill=(170, 180, 196))
+        sx = 1020 + (i - 1) * 19
+        draw.rectangle([sx, 496, sx + 16, 520], fill=WARDEN_ARMOR_4BPP_RGB[i], outline=(70, 78, 92))
+        draw.text((sx + 5, 524), f"{i:X}", fill=(170, 180, 196))
 
-    draw.text((882, 536), "warden_iron 4BPP (15c):", fill=(215, 225, 235))
+    draw.text((1020, 552), "warden_iron 4BPP (15c):", fill=(215, 225, 235))
     for i in range(1, 16):
-        sx = 882 + (i - 1) * 18
-        draw.rectangle([sx, 558, sx + 15, 580], fill=WARDEN_IRON_4BPP_RGB[i], outline=(70, 78, 92))
+        sx = 1020 + (i - 1) * 19
+        draw.rectangle([sx, 576, sx + 16, 600], fill=WARDEN_IRON_4BPP_RGB[i], outline=(70, 78, 92))
 
     board.save(out_path)
 
@@ -548,10 +667,10 @@ def main() -> int:
 
     if not args.check:
         export_all()
-        wd_before, wd_v1_buggy = build_warden_grids_v1_buggy()
-        _, wd_fixed = build_warden_grids()
-        build_preview(wd_before, wd_v1_buggy, wd_fixed, args.preview)
-        print(f"Exported D4 Warden 4BPP (8,192 B) + preview {args.preview}")
+        wd_before, wd_skull_94bd = build_warden_grids(apply_diver_helmet=False)
+        _, wd_diver = build_warden_grids(apply_diver_helmet=True)
+        build_preview(wd_before, wd_skull_94bd, wd_diver, args.preview)
+        print(f"Exported D4 Warden Diver Helmet 4BPP (8,192 B) + preview {args.preview}")
 
     check_all()
     return 0
