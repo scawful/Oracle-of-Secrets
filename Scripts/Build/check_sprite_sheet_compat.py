@@ -204,7 +204,9 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0x10: {"name": "OctoballoonBaby",     "slot": 2, "sheets": {0x7F, 0x8B, 0xA1}, "alt_slot": (0, {0xA2}), "scope": "both"},
     0x11: {"name": "VampireBat_Keese",    "slot": 2, "sheets": {0xA7, 0x8D, 0xE1}, "alt_slot": (3, {0xA7, 0xC5, 0xE1, 0xE2}), "scope": "both"},
     0x12: {"name": "Moblin",              "slot": 2, "sheets": {0x8A}, "scope": "both"},
-    0x13: {"name": "MiniHelmasaur",       "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
+    # $06:A409 -> SpriteDraw_SingleLarge: CHR $64/$66/$68/$6A in OBJ page 1.
+    # All 11 vanilla rooms containing Mini Helmasaurs load $91 into slot 1.
+    0x13: {"name": "MiniHelmasaur",       "slot": 1, "sheets": {0x91}, "scope": "dungeon"},
     0x14: {"name": "BusinessScrub",       "slot": 2, "sheets": {0xB8}, "scope": "both"},
     0x15: {"name": "Antifairy",           "slot": 0, "sheets": {0x8D, 0x90, 0x92}, "scope": "dungeon"},
     0x16: {"name": "Sahasrahla_Aginah",   "slot": 0, "sheets": {0xBE, 0xBF}, "alt_slot": (2, {0xBF}), "scope": "both"},
