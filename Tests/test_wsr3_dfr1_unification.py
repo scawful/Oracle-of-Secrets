@@ -53,6 +53,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00E08B)] = 0x61
     image[_snes_to_pc(0x00E08D)] = 0x13
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
+    image[_snes_to_pc(0x00E0A4)] = 0x03
     image[_snes_to_pc(0x00E0CC)] = 0x01
     image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
     image[_snes_to_pc(0x00DD9F)] = 0x06
@@ -60,6 +61,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00DDA2)] = 0x18
     image[_snes_to_pc(0x00DDA3)] = 0x07
     image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
+    image[_snes_to_pc(0x00DDAF)] = 0x0B
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
 
     for sid in range(0xDF):
@@ -68,15 +70,15 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
         image[_snes_to_pc(0x00D05F) + sid] = (addr >> 8) & 0xFF
         image[_snes_to_pc(0x00D13E) + sid] = addr & 0xFF
 
-    for idx, off in ((0, 0x0000), (4, 0x0168), (8, 0x02D0), (10, 0x0384),
-                     (14, 0x04EC), (16, 0x05A0), (22, 0x07BC), (26, 0x0924),
+    for idx, off in ((0, 0x0000), (2, 0x00B4), (4, 0x0168), (8, 0x02D0), (10, 0x0384),
+                     (14, 0x04EC), (16, 0x05A0), (22, 0x07BC), (24, 0x0870), (26, 0x0924),
                      (28, 0x09D8), (34, 0x0BF4), (36, 0x0CA8), (38, 0x0D5C)):
         struct.pack_into("<H", image, _snes_to_pc(0x1BEC4B + idx), off)
     for i in range(90):
         struct.pack_into("<H", image, _snes_to_pc(0x1BE1E0) + i * 2, 0x2100 + i)
         struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
 
-    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x1C), (7, 0x02)):
+    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x1C), (7, 0x02), (8, 0x18)):
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
 
     d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
@@ -89,11 +91,21 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     d6_all = {0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089, 0x097, 0x098, 0x099,
               0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA}
     d8_all = {0x090, 0x091, 0x092, 0x093, 0x094, 0x095, 0x096, 0x0A0, 0x0A6, 0x0A7, 0x0B0, 0x0F7}
+    krc_p18 = {0x03C, 0x0E0, 0x0E1, 0x0E2, 0x0E8, 0x0EA, 0x0ED, 0x0F0, 0x0F1,
+               0x0F8, 0x0F9, 0x0FA, 0x0FD, 0x0FE, 0x0FF, 0x10A, 0x10C}
+    krc_p02 = {0x0E6, 0x0E7, 0x11B}
+    krc_p0e = {0x0E3}
     for r in range(0x130):
         hdr_off = 0x8400 + r * 4
         struct.pack_into("<H", image, _snes_to_pc(0x228000) + r * 2, hdr_off)
         if r == 0x059:
             ps, blk = 0, 0x02
+        elif r in krc_p18:
+            ps, blk = 8, 0x06
+        elif r in krc_p02:
+            ps, blk = 7, 0x06
+        elif r in krc_p0e:
+            ps, blk = 2, 0x06
         elif r in d6_all:
             ps, blk = 2, 0x04
         elif r in glacia_all:
@@ -254,17 +266,17 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         self.assertEqual(self.rom[pc:pc + 4], b"WSR3")
         room_count, cls_count, prof_count, kit_row0, routed = struct.unpack_from("<HBBBB", self.rom, pc + 4)
         self.assertEqual(room_count, 0x0150)
-        self.assertEqual(prof_count, 17)
+        self.assertEqual(prof_count, 20)
         self.assertEqual(kit_row0, 0x17)
         self.assertEqual(routed, 6)
         stream_count, df_count = struct.unpack_from("<BB", self.rom, pc + 55)
-        self.assertEqual(stream_count, 15)
-        self.assertEqual(df_count, 3)
+        self.assertEqual(stream_count, 21)
+        self.assertEqual(df_count, 5)
 
         df_tbl = int.from_bytes(self.rom[pc + 60:pc + 63], "little")
         self.assertEqual(df_tbl, self.labels["WallSel_DoorFrameStyleTable"])
-        # 3 entries * 13 bytes + $00 terminator
-        self.assertEqual(self.rom[_snes_to_pc(df_tbl) + 3 * 13], 0x00)
+        # 5 entries * 13 bytes + $00 terminator
+        self.assertEqual(self.rom[_snes_to_pc(df_tbl) + 5 * 13], 0x00)
 
     def test_remap_bg_sync_streams_across_glacia_d3_and_shrine(self) -> None:
         f = self._fixture()
@@ -287,6 +299,13 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 # Shrine of Power ($8B, Bank $64 molten lava anim $5D)
                 (0x0073, 0x0D, 0x00, 0x5D, "WallSel_SyncStream_shrine_power_lava_5d"),
                 (0x0086, 0x0D, 0x00, 0x5D, "WallSel_SyncStream_shrine_power_lava_5d"),
+                # Kalyxo Regional Caves ($8C/$8D/$8E, Bank $64 shared Slot 1/3 streams)
+                (0x00E8, 0x06, 0x00, 0x03, "WallSel_KitRemap_kalyxo_regional_caves_slot1"),
+                (0x00E8, 0x06, 0x00, 0x0B, "WallSel_KitRemap_kalyxo_regional_caves_slot3"),
+                (0x00E6, 0x06, 0x00, 0x03, "WallSel_KitRemap_kalyxo_regional_caves_slot1"),
+                (0x00E6, 0x06, 0x00, 0x0B, "WallSel_KitRemap_kalyxo_regional_caves_slot3"),
+                (0x00E3, 0x06, 0x00, 0x03, "WallSel_KitRemap_kalyxo_regional_caves_slot1"),
+                (0x00E3, 0x06, 0x00, 0x0B, "WallSel_KitRemap_kalyxo_regional_caves_slot3"),
             ]
             for room, row, world, sheet, want_label in cases:
                 f.put(0x001B, 0x01)
@@ -300,8 +319,8 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 self.assertEqual(got, self.labels[want_label], f"room ${room:03X} sheet ${sheet:02X}")
                 self.assertEqual(f.cpu.x, 0x1234)
 
-            # Abyss ($7EF3CA == $40) bypasses Light-World sync remaps ($8B/$8A)
-            for room, row, sheet in ((0x0073, 0x0D, 0x5D), (0x0059, 0x02, 0x06), (0x0001, 0x01, 0x5D)):
+            # Abyss ($7EF3CA == $40) bypasses Light-World sync remaps ($8B/$8A/$8C)
+            for room, row, sheet in ((0x0073, 0x0D, 0x5D), (0x0059, 0x02, 0x06), (0x00E8, 0x06, 0x0B), (0x0001, 0x01, 0x5D)):
                 world = 0x00 if room == 0x0001 else 0x40
                 f.put(0x001B, 0x01)
                 f.put(0x7EF3CA, world)
@@ -317,24 +336,32 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
     def test_load_expanded_pal_table_and_dfr1_door_frame_dispatch(self) -> None:
         f = self._fixture()
         try:
-            # 1. Table-driven WallSel_LoadExpandedPal ($8A populates CGRAM buffer, $8B is a no-op)
+            # 1. Table-driven WallSel_LoadExpandedPal ($8A/$8C/$8D/$8E populate CGRAM buffer, $8B is a no-op)
             f.put(0x0AA8, 0x00)
             f.put(0x0AA9, 0x00)
             f.ram[0x0C342:0x0C400] = b"\x55" * (0x0C400 - 0x0C342)
             _run_call(f, "WallSel_LoadExpandedPal", m8=True, x8=True, y=0x8B)
             self.assertEqual(f.get(0x7EC342), 0x55)
 
-            _run_call(f, "WallSel_LoadExpandedPal", m8=True, x8=True, y=0x8A)
-            pal_pc = _snes_to_pc(self.labels["WallSel_ExpandedPal_d3_kalyxo_throne_059"])
-            want0 = struct.unpack_from("<H", self.rom, pal_pc)[0]
-            got0 = f.get(0x7EC342) | (f.get(0x7EC343) << 8)
-            self.assertEqual(got0, want0)
+            for style, label in (
+                (0x8A, "WallSel_ExpandedPal_d3_kalyxo_throne_059"),
+                (0x8C, "WallSel_ExpandedPal_kalyxo_regional_caves"),
+                (0x8D, "WallSel_ExpandedPal_kalyxo_regional_caves_p02"),
+                (0x8E, "WallSel_ExpandedPal_kalyxo_regional_caves_p0e"),
+            ):
+                f.ram[0x0C342:0x0C400] = b"\x55" * (0x0C400 - 0x0C342)
+                _run_call(f, "WallSel_LoadExpandedPal", m8=True, x8=True, y=style)
+                pal_pc = _snes_to_pc(self.labels[label])
+                want0 = struct.unpack_from("<H", self.rom, pal_pc)[0]
+                got0 = f.get(0x7EC342) | (f.get(0x7EC343) << 8)
+                self.assertEqual(got0, want0, f"style ${style:02X}")
 
-            # 2. EstateDoor_GetStyle + DFR1 door finish on $81 (Cave), $82 (Estate), $83 (bypass)
+            # 2. EstateDoor_GetStyle + DFR1 door finish on $81 (Cave), $82 (Estate), $83/$84 (D6), $8B (bypass)
             for room, want_style, should_stamp in (
                 (0x00BE, 0x0081, True),
                 (0x00CB, 0x0082, True),
-                (0x0098, 0x0083, False),
+                (0x0098, 0x0083, True),
+                (0x00D8, 0x0084, True),
                 (0x0073, 0x008B, False),
             ):
                 f.put(0x001B, 0x01)
@@ -357,10 +384,14 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 if should_stamp:
                     self.assertEqual(cnt, 0x0100, f"room ${room:03X} should stamp DFR1 frame")
                     first_word = f.get(0x7E2176) | (f.get(0x7E2177) << 8)  # origin $0180 + $FFF6 = $0176
-                    want_word = 0x2800 if room == 0x00BE else 0x0C01  # CaveArt_Passage_N[0] vs EstateArt_Passage_N[0]
-                    art_tbl = _snes_to_pc(self.labels["Oracle_CaveArt_Passage_N" if room == 0x00BE else "Oracle_EstateArt_Passage_N"])
+                    label_map = {
+                        0x00BE: "Oracle_CaveArt_Passage_N",
+                        0x00CB: "Oracle_EstateArt_Passage_N",
+                        0x0098: "Oracle_D6TimberArt_Passage_N",
+                        0x00D8: "Oracle_D6FacetedArt_Passage_N",
+                    }
+                    art_tbl = _snes_to_pc(self.labels[label_map[room]])
                     self.assertEqual(first_word, struct.unpack_from("<H", self.rom, art_tbl)[0])
-                    del want_word
                 else:
                     self.assertEqual(cnt, 0x0000, f"non-DFR1 room ${room:03X} must not stamp door frame")
         finally:

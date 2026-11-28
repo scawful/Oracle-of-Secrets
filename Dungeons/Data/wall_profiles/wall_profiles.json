@@ -97,6 +97,24 @@
    "name": "shrine_power_lava",
    "words": "shrine_power_lava.words.json",
    "kit": "shrine_power_lava"
+  },
+  {
+   "id": 18,
+   "name": "kalyxo_regional_caves",
+   "words": "kalyxo_regional_caves.words.json",
+   "kit": "kalyxo_regional_caves"
+  },
+  {
+   "id": 19,
+   "name": "kalyxo_regional_caves_p02",
+   "words": "kalyxo_regional_caves.words.json",
+   "kit": "kalyxo_regional_caves_p02"
+  },
+  {
+   "id": 20,
+   "name": "kalyxo_regional_caves_p0e",
+   "words": "kalyxo_regional_caves.words.json",
+   "kit": "kalyxo_regional_caves_p0e"
   }
  ],
  "groups": [
@@ -447,6 +465,48 @@
     "084",
     "085",
     "086"
+   ]
+  },
+  {
+   "name": "kalyxo_regional_caves",
+   "kind": "room_group",
+   "profile": "kalyxo_regional_caves",
+   "rooms": [
+    "03C",
+    "0E0",
+    "0E1",
+    "0E2",
+    "0E8",
+    "0EA",
+    "0ED",
+    "0F0",
+    "0F1",
+    "0F8",
+    "0F9",
+    "0FA",
+    "0FD",
+    "0FE",
+    "0FF",
+    "10A",
+    "10C"
+   ]
+  },
+  {
+   "name": "kalyxo_regional_caves_p02",
+   "kind": "room_group",
+   "profile": "kalyxo_regional_caves_p02",
+   "rooms": [
+    "0E6",
+    "0E7",
+    "11B"
+   ]
+  },
+  {
+   "name": "kalyxo_regional_caves_p0e",
+   "kind": "room_group",
+   "profile": "kalyxo_regional_caves_p0e",
+   "rooms": [
+    "0E3"
    ]
   }
  ]

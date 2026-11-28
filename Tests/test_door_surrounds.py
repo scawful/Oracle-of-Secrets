@@ -25,6 +25,13 @@ GLACIA_MC_DOOR_FRAME_ROOMS = frozenset(
         0x0DB, 0x0DC, 0x0DD,
     }
 )
+D6_MC_DOOR_FRAME_ROOMS = frozenset(
+    {
+        0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089,
+        0x097, 0x098, 0x099, 0x0A8, 0x0A9, 0x0B8, 0x0B9,
+        0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA,
+    }
+)
 # D8 Aether Spire (11 exclusive rooms, sync_style $88, d8_spire_marble) skins Slot 5
 # $140-$171 with matching fluted Celestial Marble door surrounds (World-3 $F1), while
 # siblings $8C/$9C and Room $00F7 Wind Tribe Temple stay off.
@@ -89,9 +96,11 @@ class DoorSurroundPolicyTest(unittest.TestCase):
                 if own <= OWNERS and len(own) == 1 and room < ROOM_LIMIT
             }
             - GLACIA_MC_DOOR_FRAME_ROOMS
+            - D6_MC_DOOR_FRAME_ROOMS
         ) | D8_AETHER_SPIRE_ROOMS
         got = {i for i, byte in enumerate(enabled) if byte}
         self.assertEqual(got, expected)
+        self.assertFalse(got & D6_MC_DOOR_FRAME_ROOMS)
         for mc_room in sorted(GLACIA_MC_DOOR_FRAME_ROOMS):
             self.assertNotIn(mc_room, got)
         self.assertIn(0x10B, got)  # D4 dam entrance

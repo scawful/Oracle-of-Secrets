@@ -1,0 +1,6451 @@
+{
+  "schema": "oos.mcgfx_object_catalog.v1",
+  "domain": "castle_house_interior_biome_caves",
+  "source_roots": {
+    "MCGFX": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX",
+    "_MC Style": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style"
+  },
+  "sheet_inventory": {
+    "MCGFX/Castle1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 4,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Castle2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Castle3.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle3.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Castle4.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle4.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Castle5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle5.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 3,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Castle6.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Castle6.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/CastleInterior1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/CastleInterior1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 8,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/CastleInterior2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/CastleInterior2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 4,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Clouds1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Clouds1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 3,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Clouds2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Clouds2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/DarkCastle1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DarkCastle1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 6,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/DarkCastle2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DarkCastle2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Field1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Field1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 2,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Field2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Field2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Forest1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Forest1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 4,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Forest2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Forest2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Forest3.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Forest3.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Interior1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior10 (256).png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior10 (256).png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 128,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_dedup_8x8",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
+    },
+    "MCGFX/Interior11 (256).png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior11 (256).png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 128,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_dedup_8x8",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
+    },
+    "MCGFX/Interior12.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior12.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior13.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior13.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 4,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior14.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior14.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Interior15.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior15.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior16.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior16.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Interior17.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior17.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Interior18 (256).png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior18 (256).png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 128,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_dedup_8x8",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
+    },
+    "MCGFX/Interior19 (256).png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior19 (256).png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 128,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_dedup_8x8",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
+    },
+    "MCGFX/Interior2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 8,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior20.5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior20.5.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior20.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior20.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior3.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior3.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior4.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior4.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior5.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 2,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Interior6 (256).png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior6 (256).png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 128,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_dedup_8x8",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
+    },
+    "MCGFX/Interior7 (256).png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior7 (256).png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 128,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_dedup_8x8",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
+    },
+    "MCGFX/Interior8 (256).png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior8 (256).png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 128,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_dedup_8x8",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
+    },
+    "MCGFX/Interior9 (256).png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior9 (256).png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 128,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_dedup_8x8",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x128 GBA raw deduplicated 8x8 tile bank (requires tilemap for full BG assembly)"
+    },
+    "MCGFX/LakeHylia1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 4,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/LakeHylia2.5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.5.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/LakeHylia2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/MinishVillage1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/MinishVillage10.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage10.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/MinishVillage11.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage11.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 2,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/MinishVillage12.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage12.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/MinishVillage2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/MinishVillage3.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage3.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/MinishVillage4.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage4.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/MinishVillage5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage5.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/MinishVillage6.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage6.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/MinishVillage7.5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage7.5.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/MinishVillage7.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage7.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/MinishVillage8.5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage8.5.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/MinishVillage8.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage8.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 0,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/MinishVillage9.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/MinishVillage9.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Mountain1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 4,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Mountain2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Mountain3.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain3.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Ranch1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Ranch1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Ranch2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Ranch2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "MCGFX/Swamp1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Swamp1.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p1",
+      "has_palbar": true,
+      "cataloged_objects": 3,
+      "notes": "256x256 GBA VRAM snapshot w/ y=128 palette bar (top room tiles + bottom common/prop tiles)"
+    },
+    "MCGFX/Swamp2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Swamp2.png",
+      "family": "MCGFX",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "layout_kind": "mcgfx_vram_p2",
+      "has_palbar": false,
+      "cataloged_objects": 1,
+      "notes": "256x256 GBA VRAM continuation/palette variant sheet"
+    },
+    "_MC Style/MinishDarkHyruleCastle.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishDarkHyruleCastle.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "white_254_plus_mint_168_203_177",
+      "cataloged_objects": 17,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_castle_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_01.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 26,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_castle_02.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_02.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 2,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_castle_03.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_castle_03.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 4,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_court_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_court_01.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 6,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_court_02.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_court_02.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 3,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_inside_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_01.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 35,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_inside_02.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_02.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 4,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_inside_03.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_03.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 7,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_inside_04.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_04.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 4,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_inside_05.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_05.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 2,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/MinishBarnInside2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishBarnInside2.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "magenta_255_0_255",
+      "cataloged_objects": 3,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_mountains_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_mountains_01.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 11,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_mountains_02.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_mountains_02.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 2,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_forest_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_01.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 8,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_forest_02.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_02.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 1,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_swamp_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_swamp_01.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 8,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_town_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_01.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 6,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_town_02.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_02.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 0,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_town_03.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_03.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 3,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_town_04.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_town_04.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 0,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    },
+    "_MC Style/minish_graveyard_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_graveyard_01.png",
+      "family": "_MC Style",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "layout_kind": "rm2k_chipset",
+      "has_palbar": false,
+      "bg_key": "alpha_transparent",
+      "cataloged_objects": 7,
+      "notes": "480x256 RM2K _MC Style pre-assembled tileset (left=autotiles/carpets, x>=192=modular 8px-aligned objects)"
+    }
+  },
+  "objects": [
+    {
+      "id": "mc01_wall_n",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "walls",
+      "name": "Castle North Wall",
+      "bbox": [
+        224,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.889,
+      "v_sym": 0.066,
+      "alttp_target_classes": [
+        "0x001",
+        "0x002"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_wall_n.png",
+      "notes": "Marble masonry north wall segment"
+    },
+    {
+      "id": "mc01_wall_s",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "walls",
+      "name": "Castle South Wall",
+      "bbox": [
+        192,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.889,
+      "v_sym": 0.066,
+      "alttp_target_classes": [
+        "0x002"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_wall_s.png",
+      "notes": "Marble masonry south wall segment"
+    },
+    {
+      "id": "mc01_wall_w",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "walls",
+      "name": "Castle West Wall",
+      "bbox": [
+        192,
+        0,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.34,
+      "v_sym": 0.906,
+      "alttp_target_classes": [
+        "0x061"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_wall_w.png",
+      "notes": "Marble masonry west wall edge"
+    },
+    {
+      "id": "mc01_wall_e",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "walls",
+      "name": "Castle East Wall",
+      "bbox": [
+        208,
+        0,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.148,
+      "v_sym": 0.871,
+      "alttp_target_classes": [
+        "0x062"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_wall_e.png",
+      "notes": "Marble masonry east wall edge"
+    },
+    {
+      "id": "mc01_outer_corners",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "walls",
+      "name": "Castle Outer Diagonal Corners 4-Way",
+      "bbox": [
+        192,
+        64,
+        96,
+        96
+      ],
+      "tile_dims": [
+        12,
+        12
+      ],
+      "h_sym": 0.887,
+      "v_sym": 0.99,
+      "alttp_target_classes": [
+        "0x100",
+        "0x101",
+        "0x102",
+        "0x103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_outer_corners.png",
+      "notes": "Full 4-way marble outer corner pillars ring"
+    },
+    {
+      "id": "mc01_inner_corners",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "walls",
+      "name": "Castle Inner Corners 4-Way",
+      "bbox": [
+        256,
+        0,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x104",
+        "0x105",
+        "0x106",
+        "0x107"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_inner_corners.png",
+      "notes": "4-way marble inner convex corners"
+    },
+    {
+      "id": "mc01_stair_stone_up",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "staircases",
+      "name": "Castle Stone Staircase Up",
+      "bbox": [
+        288,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.115,
+      "v_sym": 0.049,
+      "alttp_target_classes": [
+        "DFR1:0x138_stair_up_n",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_stair_stone_up.png",
+      "notes": "Verified in minish_example_10: 4x4 marble staircase"
+    },
+    {
+      "id": "mc01_door_key_n",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "doors",
+      "name": "Castle North Small Key Door",
+      "bbox": [
+        320,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.039,
+      "alttp_target_classes": [
+        "door:0x1C_key_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_door_key_n.png",
+      "notes": "Crimson key-locked castle door (6x4 tiles)"
+    },
+    {
+      "id": "mc01_door_panel_n",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "doors",
+      "name": "Castle North Crimson Panel Door",
+      "bbox": [
+        368,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.036,
+      "alttp_target_classes": [
+        "door:0x18_shutter"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_door_panel_n.png",
+      "notes": "Crimson panel closed castle door (6x4 tiles)"
+    },
+    {
+      "id": "mc01_door_key_e",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "doors",
+      "name": "Castle East Key Door",
+      "bbox": [
+        448,
+        160,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.039,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "door:0x1C_key_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_door_key_e.png",
+      "notes": "Sideways crimson key door facing east"
+    },
+    {
+      "id": "mc01_door_key_w",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "doors",
+      "name": "Castle West Key Door",
+      "bbox": [
+        448,
+        208,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.039,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "door:0x1C_key_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_door_key_w.png",
+      "notes": "Sideways crimson key door facing west"
+    },
+    {
+      "id": "mc01_arch_royal_n",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "arches",
+      "name": "Castle Grand Archway North",
+      "bbox": [
+        320,
+        160,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.024,
+      "alttp_target_classes": [
+        "0x06E_sub02",
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_arch_royal_n.png",
+      "notes": "Grand 10x6 marble archway crown north"
+    },
+    {
+      "id": "mc01_arch_royal_s",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "arches",
+      "name": "Castle Grand Archway South",
+      "bbox": [
+        320,
+        208,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.024,
+      "alttp_target_classes": [
+        "door:0x0A_exit"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_arch_royal_s.png",
+      "notes": "Grand 10x6 marble archway crown south"
+    },
+    {
+      "id": "mc01_grate_arch_l",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "doors",
+      "name": "Castle Barred Cell Grate West-Lit",
+      "bbox": [
+        320,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.16,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "door:0x36_bar",
+        "prop:grate"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_grate_arch_l.png",
+      "notes": "Arched iron barred cell grate"
+    },
+    {
+      "id": "mc01_grate_arch_n",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "doors",
+      "name": "Castle Barred Grate Alcove W",
+      "bbox": [
+        192,
+        224,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.16,
+      "alttp_target_classes": [
+        "door:0x36_bar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_grate_arch_n.png",
+      "notes": "Circular iron barred wall grate"
+    },
+    {
+      "id": "mc01_stained_bird",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "windows",
+      "name": "Castle Stained-Glass Bird Window",
+      "bbox": [
+        224,
+        160,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "prop:window"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_stained_bird.png",
+      "notes": "Verified in minish_example_10: full 4x4 oval bird stained glass"
+    },
+    {
+      "id": "mc01_stained_crest",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "windows",
+      "name": "Castle Stained-Glass Crest Window",
+      "bbox": [
+        224,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "prop:window"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_stained_crest.png",
+      "notes": "Full 4x4 oval royal crest stained glass"
+    },
+    {
+      "id": "mc01_royal_bed",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "furniture",
+      "name": "Castle Royal Bed",
+      "bbox": [
+        384,
+        0,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.032,
+      "alttp_target_classes": [
+        "prop:bed"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_royal_bed.png",
+      "notes": "Lavish castle canopy/violet bed (4x6 tiles)"
+    },
+    {
+      "id": "mc01_dining_table",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "furniture",
+      "name": "Castle Royal Dining Table",
+      "bbox": [
+        432,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.876,
+      "v_sym": 0.401,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_dining_table.png",
+      "notes": "Oak table with crimson velvet runner"
+    },
+    {
+      "id": "mc01_velvet_sofa",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "furniture",
+      "name": "Castle Velvet Sofa",
+      "bbox": [
+        432,
+        32,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.998,
+      "v_sym": 0.057,
+      "alttp_target_classes": [
+        "prop:furniture"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_velvet_sofa.png",
+      "notes": "Gold-trimmed crimson velvet parlor couch"
+    },
+    {
+      "id": "mc01_blue_pedestal",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "pillars",
+      "name": "Castle Blue-Draped Royal Pedestal",
+      "bbox": [
+        416,
+        192,
+        32,
+        64
+      ],
+      "tile_dims": [
+        4,
+        8
+      ],
+      "h_sym": 0.991,
+      "v_sym": 0.014,
+      "alttp_target_classes": [
+        "0x06E_sub03",
+        "prop:pedestal"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_blue_pedestal.png",
+      "notes": "Verified in minish_example_10: stone pedestal with royal blue cloth"
+    },
+    {
+      "id": "mc01_crimson_banner_v",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "banners",
+      "name": "Castle Crimson Wall Banner",
+      "bbox": [
+        288,
+        192,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.082,
+      "alttp_target_classes": [
+        "prop:banner"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_crimson_banner_v.png",
+      "notes": "Hanging crimson & gold wall banner"
+    },
+    {
+      "id": "mc01_carpet_blue",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "carpets",
+      "name": "Castle Royal Blue Carpet 3x3",
+      "bbox": [
+        0,
+        208,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x034_carpet_trim",
+        "0x0C4_floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_carpet_blue.png",
+      "notes": "6x6 framed royal blue patterned carpet"
+    },
+    {
+      "id": "mc01_carpet_crimson",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "carpets",
+      "name": "Castle Crimson Velvet Carpet 3x3",
+      "bbox": [
+        48,
+        144,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x034_carpet_trim",
+        "0x0C5_floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_carpet_crimson.png",
+      "notes": "6x6 framed crimson diamond-trim carpet"
+    },
+    {
+      "id": "mc01_floor_diamond_cream",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "floors",
+      "name": "Castle Cream Diamond Floor",
+      "bbox": [
+        0,
+        128,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.891,
+      "v_sym": 0.705,
+      "alttp_target_classes": [
+        "floor_tile",
+        "0x0C4_floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_floor_diamond_cream.png",
+      "notes": "Polished cream diamond marble tile"
+    },
+    {
+      "id": "mc01_floor_diamond_blue",
+      "source_sheet": "_MC Style/minish_castle_01.png",
+      "category": "floors",
+      "name": "Castle Slate-Blue Diamond Floor",
+      "bbox": [
+        96,
+        128,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.891,
+      "v_sym": 0.705,
+      "alttp_target_classes": [
+        "floor_tile",
+        "0x0C5_floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc01_floor_diamond_blue.png",
+      "notes": "Polished slate-blue diamond marble tile"
+    },
+    {
+      "id": "mc02_rose_window_arch",
+      "source_sheet": "_MC Style/minish_castle_02.png",
+      "category": "windows",
+      "name": "Castle Grand Arched Rose Window",
+      "bbox": [
+        416,
+        0,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.365,
+      "alttp_target_classes": [
+        "prop:window",
+        "0x06E_sub02"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc02_rose_window_arch.png",
+      "notes": "Large 8x6 arched stone skylight/rose window"
+    },
+    {
+      "id": "mc02_parlor_bench",
+      "source_sheet": "_MC Style/minish_castle_02.png",
+      "category": "furniture",
+      "name": "Castle Cushioned Bench",
+      "bbox": [
+        432,
+        48,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.995,
+      "v_sym": 0.249,
+      "alttp_target_classes": [
+        "prop:furniture"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc02_parlor_bench.png",
+      "notes": "Wide royal velvet bench"
+    },
+    {
+      "id": "mc03_winged_crest_arch",
+      "source_sheet": "_MC Style/minish_castle_03.png",
+      "category": "crests",
+      "name": "Castle Winged-Triforce Crest Arch",
+      "bbox": [
+        400,
+        0,
+        80,
+        40
+      ],
+      "tile_dims": [
+        10,
+        5
+      ],
+      "h_sym": 0.321,
+      "v_sym": 0.171,
+      "alttp_target_classes": [
+        "0x059_royal_crest",
+        "0x06E_sub02"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc03_winged_crest_arch.png",
+      "notes": "10x5 carved royal winged-Triforce lintel arch"
+    },
+    {
+      "id": "mc03_carpet_diamond_blue",
+      "source_sheet": "_MC Style/minish_castle_03.png",
+      "category": "carpets",
+      "name": "Castle Throne Blue Diamond Carpet",
+      "bbox": [
+        384,
+        48,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x034_carpet_trim",
+        "0x0C4_floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc03_carpet_diamond_blue.png",
+      "notes": "6x6 royal blue throne-room medallion carpet"
+    },
+    {
+      "id": "mc03_banner_winged_h",
+      "source_sheet": "_MC Style/minish_castle_03.png",
+      "category": "banners",
+      "name": "Castle Winged-Triforce Tapestry",
+      "bbox": [
+        432,
+        48,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.141,
+      "alttp_target_classes": [
+        "prop:banner"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc03_banner_winged_h.png",
+      "notes": "Crimson & gold winged-Triforce wall tapestry"
+    },
+    {
+      "id": "mc03_royal_throne",
+      "source_sheet": "_MC Style/minish_castle_03.png",
+      "category": "furniture",
+      "name": "Castle Royal Gold & Crimson Throne",
+      "bbox": [
+        416,
+        152,
+        32,
+        40
+      ],
+      "tile_dims": [
+        4,
+        5
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.123,
+      "alttp_target_classes": [
+        "0x059_throne",
+        "prop:throne"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mc03_royal_throne.png",
+      "notes": "4x5 gilded crimson throne chair"
+    },
+    {
+      "id": "mdhc_wall_n",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "walls",
+      "name": "Dark Castle North Battlement Wall",
+      "bbox": [
+        224,
+        208,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.73,
+      "v_sym": 0.113,
+      "alttp_target_classes": [
+        "0x001"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_wall_n.png",
+      "notes": "2x4 dark gothic ashlar masonry north wall"
+    },
+    {
+      "id": "mdhc_wall_s",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "walls",
+      "name": "Dark Castle South Battlement Wall",
+      "bbox": [
+        224,
+        160,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.73,
+      "v_sym": 0.113,
+      "alttp_target_classes": [
+        "0x002"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_wall_s.png",
+      "notes": "2x4 dark gothic ashlar masonry south wall"
+    },
+    {
+      "id": "mdhc_outer_corners",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "walls",
+      "name": "Dark Castle Outer Corners 4-Way",
+      "bbox": [
+        192,
+        96,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x100",
+        "0x101",
+        "0x102",
+        "0x103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_outer_corners.png",
+      "notes": "Gothic dark stone diagonal outer corner ring"
+    },
+    {
+      "id": "mdhc_horned_arch",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "arches",
+      "name": "Dark Castle Horned Portal Arch",
+      "bbox": [
+        288,
+        0,
+        80,
+        96
+      ],
+      "tile_dims": [
+        10,
+        12
+      ],
+      "h_sym": 0.865,
+      "v_sym": 0.934,
+      "alttp_target_classes": [
+        "0x06E_sub02",
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_horned_arch.png",
+      "notes": "10x12 Dark/Siege horned stone portal arch"
+    },
+    {
+      "id": "mdhc_skull_gargoyle",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "statues",
+      "name": "Dark Castle Horned Gargoyle Bust",
+      "bbox": [
+        288,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.953,
+      "v_sym": 0.207,
+      "alttp_target_classes": [
+        "0x05D_statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_skull_gargoyle.png",
+      "notes": "4x4 carved demon/gargoyle stone bust"
+    },
+    {
+      "id": "mdhc_stone_stairs",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "staircases",
+      "name": "Dark Castle Stone Staircase",
+      "bbox": [
+        416,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.379,
+      "alttp_target_classes": [
+        "DFR1:0x138_stair_up_n",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_stone_stairs.png",
+      "notes": "4x4 stone staircase framed in dark walls"
+    },
+    {
+      "id": "mdhc_sealed_crest_plate",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "locks_blocks",
+      "name": "Dark Castle Carved Crest Slab",
+      "bbox": [
+        448,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.395,
+      "alttp_target_classes": [
+        "0x0F98_keyblock",
+        "floor_tile"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_sealed_crest_plate.png",
+      "notes": "4x4 carved relief stone floor/seal plate"
+    },
+    {
+      "id": "mdhc_spiked_chain_rail",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "props",
+      "name": "Dark Castle Spiked Banner Rail",
+      "bbox": [
+        352,
+        128,
+        128,
+        24
+      ],
+      "tile_dims": [
+        16,
+        3
+      ],
+      "h_sym": 0.818,
+      "v_sym": 0.027,
+      "alttp_target_classes": [
+        "prop:banner"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_spiked_chain_rail.png",
+      "notes": "16x3 gothic spiked bridge/wall rail"
+    },
+    {
+      "id": "mdhc_grate_pair",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "doors",
+      "name": "Dark Castle Crimson-Eyed Barred Grates",
+      "bbox": [
+        320,
+        160,
+        64,
+        32
+      ],
+      "tile_dims": [
+        8,
+        4
+      ],
+      "h_sym": 0.993,
+      "v_sym": 0.961,
+      "alttp_target_classes": [
+        "door:0x36_bar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_grate_pair.png",
+      "notes": "Twin dark castle barred window grates"
+    },
+    {
+      "id": "mdhc_dark_table",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "furniture",
+      "name": "Dark Castle Stone Altar Table",
+      "bbox": [
+        384,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.427,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_dark_table.png",
+      "notes": "6x6 stone table with dark teal runner"
+    },
+    {
+      "id": "mdhc_flame_pedestal",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "pillars",
+      "name": "Dark Castle Green-Flame Brazier Pedestal",
+      "bbox": [
+        432,
+        152,
+        32,
+        64
+      ],
+      "tile_dims": [
+        4,
+        8
+      ],
+      "h_sym": 0.927,
+      "v_sym": 0.034,
+      "alttp_target_classes": [
+        "0x06E_sub03",
+        "prop:brazier"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_flame_pedestal.png",
+      "notes": "4x8 glowing emerald brazier stone pedestal"
+    },
+    {
+      "id": "mdhc_dark_bed",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "furniture",
+      "name": "Dark Castle Plum Velvet Bed",
+      "bbox": [
+        432,
+        216,
+        32,
+        40
+      ],
+      "tile_dims": [
+        4,
+        5
+      ],
+      "h_sym": 0.997,
+      "v_sym": 0.588,
+      "alttp_target_classes": [
+        "prop:bed"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_dark_bed.png",
+      "notes": "4x5 dark castle guest bed"
+    },
+    {
+      "id": "mdhc_orb_pad",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "switches",
+      "name": "Dark Castle Glowing Orb Pedestal",
+      "bbox": [
+        400,
+        224,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.949,
+      "v_sym": 0.428,
+      "alttp_target_classes": [
+        "0x0F99_switch",
+        "prop:pad"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_orb_pad.png",
+      "notes": "4x4 square emerald beacon pad"
+    },
+    {
+      "id": "mdhc_pillar_short",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "pillars",
+      "name": "Dark Castle Fluted Column",
+      "bbox": [
+        384,
+        224,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.081,
+      "alttp_target_classes": [
+        "prop:pillar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_pillar_short.png",
+      "notes": "2x4 dark stone pillar"
+    },
+    {
+      "id": "mdhc_torch_f0",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "props",
+      "name": "Dark Castle Brazier Torch Frame 0",
+      "bbox": [
+        48,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.938,
+      "v_sym": 0.289,
+      "alttp_target_classes": [
+        "prop:torch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_torch_f0.png",
+      "notes": "2x2 wall torch animation frame 0"
+    },
+    {
+      "id": "mdhc_carpet_green",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "carpets",
+      "name": "Dark Castle Emerald Carpet 3x3",
+      "bbox": [
+        0,
+        208,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_carpet_green.png",
+      "notes": "6x6 dark emerald patterned carpet"
+    },
+    {
+      "id": "mdhc_carpet_plum",
+      "source_sheet": "_MC Style/MinishDarkHyruleCastle.png",
+      "category": "carpets",
+      "name": "Dark Castle Plum Damask Carpet 3x3",
+      "bbox": [
+        48,
+        208,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.835,
+      "v_sym": 0.786,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mdhc_carpet_plum.png",
+      "notes": "6x6 dark plum ornate carpet"
+    },
+    {
+      "id": "ct01_grand_portal_stairs",
+      "source_sheet": "_MC Style/minish_court_01.png",
+      "category": "doorways",
+      "name": "Courtyard Grand Stepped Castle Portal",
+      "bbox": [
+        192,
+        128,
+        96,
+        80
+      ],
+      "tile_dims": [
+        12,
+        10
+      ],
+      "h_sym": 0.284,
+      "v_sym": 0.244,
+      "alttp_target_classes": [
+        "0x06E_sub02",
+        "ow:castle_gate"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct01_grand_portal_stairs.png",
+      "notes": "12x10 grand stepped stone courtyard archway"
+    },
+    {
+      "id": "ct01_stairs_wide",
+      "source_sheet": "_MC Style/minish_court_01.png",
+      "category": "staircases",
+      "name": "Courtyard Wide Stone Steps",
+      "bbox": [
+        224,
+        0,
+        48,
+        64
+      ],
+      "tile_dims": [
+        6,
+        8
+      ],
+      "h_sym": 0.654,
+      "v_sym": 0.202,
+      "alttp_target_classes": [
+        "0x021_stairs",
+        "ow:stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct01_stairs_wide.png",
+      "notes": "6x8 monumental stepped rampart staircase"
+    },
+    {
+      "id": "ct01_stairs_sunken_sq",
+      "source_sheet": "_MC Style/minish_court_01.png",
+      "category": "staircases",
+      "name": "Courtyard Sunken Stairwell",
+      "bbox": [
+        384,
+        64,
+        64,
+        80
+      ],
+      "tile_dims": [
+        8,
+        10
+      ],
+      "h_sym": 0.266,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "DFR1:0x139_stair_down_n",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct01_stairs_sunken_sq.png",
+      "notes": "Verified in minish_example_12: 8x10 sunken entrance stair"
+    },
+    {
+      "id": "ct01_tower_blue",
+      "source_sheet": "_MC Style/minish_court_01.png",
+      "category": "pillars",
+      "name": "Courtyard Blue-Roof Rampart Tower",
+      "bbox": [
+        416,
+        0,
+        32,
+        64
+      ],
+      "tile_dims": [
+        4,
+        8
+      ],
+      "h_sym": 0.353,
+      "v_sym": 0.088,
+      "alttp_target_classes": [
+        "ow:castle_tower"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct01_tower_blue.png",
+      "notes": "4x8 cylindrical castle turret"
+    },
+    {
+      "id": "ct01_battlement_wall",
+      "source_sheet": "_MC Style/minish_court_01.png",
+      "category": "walls",
+      "name": "Courtyard Battlement Wall & Windows",
+      "bbox": [
+        288,
+        0,
+        96,
+        64
+      ],
+      "tile_dims": [
+        12,
+        8
+      ],
+      "h_sym": 0.995,
+      "v_sym": 0.26,
+      "alttp_target_classes": [
+        "0x001",
+        "ow:castle_wall"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct01_battlement_wall.png",
+      "notes": "12x8 stone castle exterior wall with blue windows"
+    },
+    {
+      "id": "ct01_statue_pedestal",
+      "source_sheet": "_MC Style/minish_court_01.png",
+      "category": "statues",
+      "name": "Courtyard Stone Fountain / Pedestal",
+      "bbox": [
+        400,
+        176,
+        48,
+        64
+      ],
+      "tile_dims": [
+        6,
+        8
+      ],
+      "h_sym": 0.103,
+      "v_sym": 0.195,
+      "alttp_target_classes": [
+        "0x05D_statue",
+        "prop:fountain"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct01_statue_pedestal.png",
+      "notes": "Verified in minish_example_13: carved white pedestal"
+    },
+    {
+      "id": "ct02_sanctuary_portal",
+      "source_sheet": "_MC Style/minish_court_02.png",
+      "category": "doorways",
+      "name": "Sanctuary Stepped Stone Portal",
+      "bbox": [
+        416,
+        176,
+        64,
+        80
+      ],
+      "tile_dims": [
+        8,
+        10
+      ],
+      "h_sym": 0.187,
+      "v_sym": 0.038,
+      "alttp_target_classes": [
+        "0x06E_sub02",
+        "ow:dungeon_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct02_sanctuary_portal.png",
+      "notes": "Verified in minish_example_14: sanctuary arch + steps"
+    },
+    {
+      "id": "ct02_sanctuary_stairs_gate",
+      "source_sheet": "_MC Style/minish_court_02.png",
+      "category": "staircases",
+      "name": "Sanctuary Mossy Stone Stair Gate",
+      "bbox": [
+        192,
+        112,
+        48,
+        64
+      ],
+      "tile_dims": [
+        6,
+        8
+      ],
+      "h_sym": 0.872,
+      "v_sym": 0.094,
+      "alttp_target_classes": [
+        "DFR1:0x138_stair_up_n",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct02_sanctuary_stairs_gate.png",
+      "notes": "Verified in minish_example_14: 6x8 stepped threshold gate"
+    },
+    {
+      "id": "ct02_circular_flagstone",
+      "source_sheet": "_MC Style/minish_court_02.png",
+      "category": "floors",
+      "name": "Sanctuary Circular Stone Dais",
+      "bbox": [
+        192,
+        192,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.302,
+      "v_sym": 0.772,
+      "alttp_target_classes": [
+        "floor_tile",
+        "0x0C4_floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ct02_circular_flagstone.png",
+      "notes": "8x8 circular courtyard stone pavement"
+    },
+    {
+      "id": "mi01_outer_corners",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "walls",
+      "name": "House Warm Timber Outer Corners 4-Way",
+      "bbox": [
+        192,
+        32,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x100",
+        "0x101",
+        "0x102",
+        "0x103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_outer_corners.png",
+      "notes": "Link's House style diagonal timber outer corners"
+    },
+    {
+      "id": "mi01_inner_corners",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "walls",
+      "name": "House Warm Timber Inner Corners 4-Way",
+      "bbox": [
+        320,
+        0,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.257,
+      "v_sym": 0.098,
+      "alttp_target_classes": [
+        "0x104",
+        "0x105",
+        "0x106",
+        "0x107"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_inner_corners.png",
+      "notes": "Warm timber interior inner corners & jambs"
+    },
+    {
+      "id": "mi01_door_n_stairs",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "staircases",
+      "name": "House Arched North Doorway w/ Stairs",
+      "bbox": [
+        240,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.991,
+      "v_sym": 0.089,
+      "alttp_target_classes": [
+        "DFR1:0x138_stair_up_n",
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_door_n_stairs.png",
+      "notes": "Verified in minish_example_01: 6x4 wood arch doorway w/ descending steps"
+    },
+    {
+      "id": "mi01_door_s_arch",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "doorways",
+      "name": "House Arched South Exit",
+      "bbox": [
+        192,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.999,
+      "v_sym": 0.065,
+      "alttp_target_classes": [
+        "door:0x0A_exit"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_door_s_arch.png",
+      "notes": "6x4 wood/stone south exit arch"
+    },
+    {
+      "id": "mi01_door_w_arch",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "doorways",
+      "name": "House West Wall Archway",
+      "bbox": [
+        192,
+        192,
+        24,
+        48
+      ],
+      "tile_dims": [
+        3,
+        6
+      ],
+      "h_sym": 0.095,
+      "v_sym": 0.988,
+      "alttp_target_classes": [
+        "door:0x00_open_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_door_w_arch.png",
+      "notes": "3x6 west wall arched doorway"
+    },
+    {
+      "id": "mi01_door_e_arch",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "doorways",
+      "name": "House East Wall Archway",
+      "bbox": [
+        216,
+        192,
+        24,
+        48
+      ],
+      "tile_dims": [
+        3,
+        6
+      ],
+      "h_sym": 0.198,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "door:0x00_open_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_door_e_arch.png",
+      "notes": "3x6 east wall arched doorway"
+    },
+    {
+      "id": "mi01_window_n",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "windows",
+      "name": "House North Wall Window",
+      "bbox": [
+        288,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.895,
+      "v_sym": 0.125,
+      "alttp_target_classes": [
+        "prop:window"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_window_n.png",
+      "notes": "4x4 sunlit cottage north window"
+    },
+    {
+      "id": "mi01_window_s",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "windows",
+      "name": "House South Wall Window",
+      "bbox": [
+        256,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.912,
+      "v_sym": 0.0,
+      "alttp_target_classes": [
+        "prop:window"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_window_s.png",
+      "notes": "4x4 sunlit cottage south window"
+    },
+    {
+      "id": "mi01_window_w",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "windows",
+      "name": "House West Wall Window",
+      "bbox": [
+        192,
+        0,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.031,
+      "v_sym": 0.965,
+      "alttp_target_classes": [
+        "prop:window"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_window_w.png",
+      "notes": "2x4 cottage west window"
+    },
+    {
+      "id": "mi01_window_e",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "windows",
+      "name": "House East Wall Window",
+      "bbox": [
+        208,
+        0,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.07,
+      "v_sym": 0.824,
+      "alttp_target_classes": [
+        "prop:window"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_window_e.png",
+      "notes": "2x4 cottage east window"
+    },
+    {
+      "id": "mi01_hearth_brick",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Stone Hearth Fireplace",
+      "bbox": [
+        408,
+        48,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.95,
+      "v_sym": 0.279,
+      "alttp_target_classes": [
+        "0x038_hearth",
+        "prop:hearth"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_hearth_brick.png",
+      "notes": "4x6 stone fireplace w/ glowing coals"
+    },
+    {
+      "id": "mi01_hearth_full",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Hearth w/ Side Trim",
+      "bbox": [
+        400,
+        48,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.921,
+      "v_sym": 0.222,
+      "alttp_target_classes": [
+        "0x038_hearth",
+        "prop:hearth"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_hearth_full.png",
+      "notes": "6x6 stone fireplace including side shelves"
+    },
+    {
+      "id": "mi01_bed_blue",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Wooden Bed Blue Blanket",
+      "bbox": [
+        448,
+        32,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.994,
+      "v_sym": 0.121,
+      "alttp_target_classes": [
+        "prop:bed"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_bed_blue.png",
+      "notes": "4x6 cozy cottage bed"
+    },
+    {
+      "id": "mi01_bookcase_arch",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Arched Bookcase",
+      "bbox": [
+        352,
+        144,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.863,
+      "v_sym": 0.122,
+      "alttp_target_classes": [
+        "0x032_bookcase",
+        "prop:bookcase"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_bookcase_arch.png",
+      "notes": "4x6 rounded-top two-shelf bookcase"
+    },
+    {
+      "id": "mi01_dish_cabinet_1",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Tall Dish Cupboard",
+      "bbox": [
+        384,
+        112,
+        24,
+        48
+      ],
+      "tile_dims": [
+        3,
+        6
+      ],
+      "h_sym": 0.622,
+      "v_sym": 0.122,
+      "alttp_target_classes": [
+        "prop:furniture"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_dish_cabinet_1.png",
+      "notes": "3x6 dishware pantry cabinet"
+    },
+    {
+      "id": "mi01_chest_drawers",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Gold-Oak Chest of Drawers",
+      "bbox": [
+        408,
+        112,
+        24,
+        48
+      ],
+      "tile_dims": [
+        3,
+        6
+      ],
+      "h_sym": 0.814,
+      "v_sym": 0.059,
+      "alttp_target_classes": [
+        "prop:furniture"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_chest_drawers.png",
+      "notes": "3x6 tall oak dresser"
+    },
+    {
+      "id": "mi01_dish_hutch_pink",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Rounded Dish Hutch",
+      "bbox": [
+        432,
+        112,
+        24,
+        48
+      ],
+      "tile_dims": [
+        3,
+        6
+      ],
+      "h_sym": 0.929,
+      "v_sym": 0.061,
+      "alttp_target_classes": [
+        "prop:furniture"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_dish_hutch_pink.png",
+      "notes": "3x6 rosewood crockery hutch"
+    },
+    {
+      "id": "mi01_dresser_tall",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House 4-Drawer Wooden Dresser",
+      "bbox": [
+        456,
+        112,
+        24,
+        48
+      ],
+      "tile_dims": [
+        3,
+        6
+      ],
+      "h_sym": 0.958,
+      "v_sym": 0.16,
+      "alttp_target_classes": [
+        "prop:furniture"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_dresser_tall.png",
+      "notes": "3x6 walnut 4-drawer dresser"
+    },
+    {
+      "id": "mi01_wardrobe_double",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Double-Door Wardrobe",
+      "bbox": [
+        456,
+        160,
+        24,
+        48
+      ],
+      "tile_dims": [
+        3,
+        6
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.043,
+      "alttp_target_classes": [
+        "prop:furniture"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_wardrobe_double.png",
+      "notes": "3x6 tall wooden armoire"
+    },
+    {
+      "id": "mi01_worktable_bowl",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Kitchen Worktable w/ Bowl",
+      "bbox": [
+        400,
+        160,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.898,
+      "v_sym": 0.156,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_worktable_bowl.png",
+      "notes": "4x3 wooden prep counter with mixing bowl"
+    },
+    {
+      "id": "mi01_table_cloth",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Dining Table w/ Mat",
+      "bbox": [
+        288,
+        192,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.919,
+      "v_sym": 0.207,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_table_cloth.png",
+      "notes": "6x4 wooden dining table with purple runner"
+    },
+    {
+      "id": "mi01_table_tea",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Tea Table w/ Teapot & Stool",
+      "bbox": [
+        336,
+        192,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.733,
+      "v_sym": 0.052,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_table_tea.png",
+      "notes": "6x4 table with porcelain teapot, cups, and stool"
+    },
+    {
+      "id": "mi01_counter_cloth",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Counter w/ White Runner",
+      "bbox": [
+        288,
+        168,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.125,
+      "v_sym": 0.164,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_counter_cloth.png",
+      "notes": "4x3 wooden counter with white cloth"
+    },
+    {
+      "id": "mi01_counter_wood",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "furniture",
+      "name": "House Plain Wooden Counter",
+      "bbox": [
+        320,
+        168,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.968,
+      "v_sym": 0.175,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_counter_wood.png",
+      "notes": "4x3 plain wooden counter"
+    },
+    {
+      "id": "mi01_crate",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "props",
+      "name": "House Wooden Supply Crate",
+      "bbox": [
+        384,
+        56,
+        16,
+        24
+      ],
+      "tile_dims": [
+        2,
+        3
+      ],
+      "h_sym": 0.932,
+      "v_sym": 0.234,
+      "alttp_target_classes": [
+        "prop:crate"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_crate.png",
+      "notes": "2x3 wooden slatted crate"
+    },
+    {
+      "id": "mi01_bucket_water",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "props",
+      "name": "House Blue Water Tub",
+      "bbox": [
+        384,
+        32,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.92,
+      "v_sym": 0.15,
+      "alttp_target_classes": [
+        "prop:barrel"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_bucket_water.png",
+      "notes": "2x2 wooden tub filled with water"
+    },
+    {
+      "id": "mi01_stump_stool",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "props",
+      "name": "House Wooden Stool",
+      "bbox": [
+        384,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.795,
+      "v_sym": 0.205,
+      "alttp_target_classes": [
+        "prop:stool"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_stump_stool.png",
+      "notes": "2x2 round wooden stool"
+    },
+    {
+      "id": "mi01_pot_blue_lg",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "props",
+      "name": "House Large Blue Ceramic Pot",
+      "bbox": [
+        352,
+        224,
+        24,
+        32
+      ],
+      "tile_dims": [
+        3,
+        4
+      ],
+      "h_sym": 0.092,
+      "v_sym": 0.14,
+      "alttp_target_classes": [
+        "0x095_pot",
+        "0x0BC_pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_pot_blue_lg.png",
+      "notes": "3x4 giant glazed blue jar (cleanly isolated)"
+    },
+    {
+      "id": "mi01_firewood_logs",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "props",
+      "name": "House Stacked Firewood Logs",
+      "bbox": [
+        432,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.164,
+      "v_sym": 0.195,
+      "alttp_target_classes": [
+        "prop:hearth"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_firewood_logs.png",
+      "notes": "2x2 stacked firewood logs"
+    },
+    {
+      "id": "mi01_forge_basin",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "props",
+      "name": "House Blacksmith Quench Basin",
+      "bbox": [
+        448,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.664,
+      "v_sym": 0.317,
+      "alttp_target_classes": [
+        "prop:hearth"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_forge_basin.png",
+      "notes": "2x2 water quench basin"
+    },
+    {
+      "id": "mi01_floor_switch",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "switches",
+      "name": "Interior Stone Floor Switch Plate",
+      "bbox": [
+        224,
+        240,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.883,
+      "v_sym": 0.664,
+      "alttp_target_classes": [
+        "0x0F99_switch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_floor_switch.png",
+      "notes": "2x2 recessed floor switch tile"
+    },
+    {
+      "id": "mi01_torch_f0",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "props",
+      "name": "House Wall Brazier Torch",
+      "bbox": [
+        48,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.156,
+      "alttp_target_classes": [
+        "prop:torch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_torch_f0.png",
+      "notes": "2x2 warm interior torch frame 0"
+    },
+    {
+      "id": "mi01_carpet_teal",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "carpets",
+      "name": "House Teal Diamond Carpet 3x3",
+      "bbox": [
+        0,
+        144,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.912,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_carpet_teal.png",
+      "notes": "6x6 teal fringed interior rug"
+    },
+    {
+      "id": "mi01_carpet_purple",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "carpets",
+      "name": "House Purple Ornate Carpet 3x3",
+      "bbox": [
+        48,
+        208,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.861,
+      "v_sym": 0.84,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_carpet_purple.png",
+      "notes": "6x6 purple lattice interior rug"
+    },
+    {
+      "id": "mi01_floor_parquet",
+      "source_sheet": "_MC Style/minish_inside_01.png",
+      "category": "floors",
+      "name": "House Wood Parquet Pad",
+      "bbox": [
+        288,
+        80,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.094,
+      "v_sym": 0.562,
+      "alttp_target_classes": [
+        "floor_tile"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi01_floor_parquet.png",
+      "notes": "4x4 decorative wood parquet tile"
+    },
+    {
+      "id": "mi02_door_n_stairs",
+      "source_sheet": "_MC Style/minish_inside_02.png",
+      "category": "staircases",
+      "name": "Town House Gold-Wood Stair Doorway N",
+      "bbox": [
+        240,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.997,
+      "v_sym": 0.159,
+      "alttp_target_classes": [
+        "DFR1:0x138_stair_up_n",
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi02_door_n_stairs.png",
+      "notes": "Verified in minish_example_15: warm gold-wood doorway w/ stairs"
+    },
+    {
+      "id": "mi02_carpet_rose",
+      "source_sheet": "_MC Style/minish_inside_02.png",
+      "category": "carpets",
+      "name": "Town House Rose Carpet 3x3",
+      "bbox": [
+        0,
+        208,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.866,
+      "v_sym": 0.865,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi02_carpet_rose.png",
+      "notes": "6x6 rose pink framed carpet"
+    },
+    {
+      "id": "mi02_carpet_lilac",
+      "source_sheet": "_MC Style/minish_inside_02.png",
+      "category": "carpets",
+      "name": "Town House Lilac Diamond Carpet 3x3",
+      "bbox": [
+        48,
+        144,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.994,
+      "v_sym": 0.99,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi02_carpet_lilac.png",
+      "notes": "6x6 lilac floor carpet"
+    },
+    {
+      "id": "mi02_floor_blue_tile",
+      "source_sheet": "_MC Style/minish_inside_02.png",
+      "category": "floors",
+      "name": "Town House Blue Stone Tile Floor",
+      "bbox": [
+        304,
+        80,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.914,
+      "alttp_target_classes": [
+        "floor_tile"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi02_floor_blue_tile.png",
+      "notes": "2x4 uniform cool blue stone house floor"
+    },
+    {
+      "id": "mi03_outer_corners",
+      "source_sheet": "_MC Style/minish_inside_03.png",
+      "category": "walls",
+      "name": "Library Teal Stone Outer Corners",
+      "bbox": [
+        192,
+        32,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x100",
+        "0x101",
+        "0x102",
+        "0x103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi03_outer_corners.png",
+      "notes": "Teal slate stone outer corner pillars"
+    },
+    {
+      "id": "mi03_door_n_stone",
+      "source_sheet": "_MC Style/minish_inside_03.png",
+      "category": "doorways",
+      "name": "Library North Stone Archway",
+      "bbox": [
+        224,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.18,
+      "v_sym": 0.053,
+      "alttp_target_classes": [
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi03_door_n_stone.png",
+      "notes": "Verified in minish_example_16: 6x4 stone north arch"
+    },
+    {
+      "id": "mi03_door_s_stone",
+      "source_sheet": "_MC Style/minish_inside_03.png",
+      "category": "doorways",
+      "name": "Library South Stone Exit Arch",
+      "bbox": [
+        192,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.99,
+      "v_sym": 0.034,
+      "alttp_target_classes": [
+        "door:0x0A_exit"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi03_door_s_stone.png",
+      "notes": "6x4 teal stone south exit arch"
+    },
+    {
+      "id": "mi03_bookcase_grand_royal",
+      "source_sheet": "_MC Style/minish_inside_03.png",
+      "category": "furniture",
+      "name": "Library Grand Red-Gold Bookcase",
+      "bbox": [
+        352,
+        192,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.146,
+      "v_sym": 0.076,
+      "alttp_target_classes": [
+        "0x032_bookcase",
+        "prop:bookcase"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi03_bookcase_grand_royal.png",
+      "notes": "Verified in minish_example_16: 8x6 ornate library bookcase"
+    },
+    {
+      "id": "mi03_bookcase_double",
+      "source_sheet": "_MC Style/minish_inside_03.png",
+      "category": "furniture",
+      "name": "Library Wide Double Bookcase",
+      "bbox": [
+        424,
+        200,
+        56,
+        48
+      ],
+      "tile_dims": [
+        7,
+        6
+      ],
+      "h_sym": 0.389,
+      "v_sym": 0.125,
+      "alttp_target_classes": [
+        "0x032_bookcase",
+        "prop:bookcase"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi03_bookcase_double.png",
+      "notes": "Verified in minish_example_16: 7x6 twin-bay bookcase"
+    },
+    {
+      "id": "mi03_carpet_green",
+      "source_sheet": "_MC Style/minish_inside_03.png",
+      "category": "carpets",
+      "name": "Library Forest Green Carpet 3x3",
+      "bbox": [
+        0,
+        144,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.648,
+      "v_sym": 0.637,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi03_carpet_green.png",
+      "notes": "6x6 rich green interior rug"
+    },
+    {
+      "id": "mi03_carpet_crimson_gold",
+      "source_sheet": "_MC Style/minish_inside_03.png",
+      "category": "carpets",
+      "name": "Library Crimson-Gold Carpet 3x3",
+      "bbox": [
+        48,
+        144,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.74,
+      "v_sym": 0.771,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi03_carpet_crimson_gold.png",
+      "notes": "6x6 crimson carpet with gold Greek key trim"
+    },
+    {
+      "id": "mi04_door_n_barn",
+      "source_sheet": "_MC Style/minish_inside_04.png",
+      "category": "doorways",
+      "name": "Barn North Timber Archway",
+      "bbox": [
+        240,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.982,
+      "v_sym": 0.07,
+      "alttp_target_classes": [
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi04_door_n_barn.png",
+      "notes": "Verified in minish_example_17: 6x4 rustic barn doorway"
+    },
+    {
+      "id": "mi04_hay_troughs",
+      "source_sheet": "_MC Style/minish_inside_04.png",
+      "category": "furniture",
+      "name": "Barn Twin Hay Manger Troughs",
+      "bbox": [
+        320,
+        128,
+        64,
+        32
+      ],
+      "tile_dims": [
+        8,
+        4
+      ],
+      "h_sym": 0.0,
+      "v_sym": 0.102,
+      "alttp_target_classes": [
+        "prop:furniture"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi04_hay_troughs.png",
+      "notes": "8x4 wooden hay feeding troughs"
+    },
+    {
+      "id": "mi04_hay_bales",
+      "source_sheet": "_MC Style/minish_inside_04.png",
+      "category": "props",
+      "name": "Barn Stacked Hay Bales / Barrels",
+      "bbox": [
+        384,
+        200,
+        48,
+        56
+      ],
+      "tile_dims": [
+        6,
+        7
+      ],
+      "h_sym": 0.104,
+      "v_sym": 0.12,
+      "alttp_target_classes": [
+        "prop:barrel"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi04_hay_bales.png",
+      "notes": "Verified in minish_example_17: 6x7 golden round hay bales"
+    },
+    {
+      "id": "mi04_carpet_crimson",
+      "source_sheet": "_MC Style/minish_inside_04.png",
+      "category": "carpets",
+      "name": "Barn Crimson Diamond Carpet 3x3",
+      "bbox": [
+        48,
+        144,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.862,
+      "v_sym": 0.86,
+      "alttp_target_classes": [
+        "0x034_carpet_trim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi04_carpet_crimson.png",
+      "notes": "6x6 warm crimson/gold diamond rug"
+    },
+    {
+      "id": "mi05_table_round_pink",
+      "source_sheet": "_MC Style/minish_inside_05.png",
+      "category": "furniture",
+      "name": "Cottage Round Cloth Table",
+      "bbox": [
+        384,
+        208,
+        40,
+        48
+      ],
+      "tile_dims": [
+        5,
+        6
+      ],
+      "h_sym": 0.166,
+      "v_sym": 0.212,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi05_table_round_pink.png",
+      "notes": "Verified in minish_example_18: 5x6 round pink-draped table"
+    },
+    {
+      "id": "mi05_door_n_olive",
+      "source_sheet": "_MC Style/minish_inside_05.png",
+      "category": "doorways",
+      "name": "Cottage Mossy Timber North Arch",
+      "bbox": [
+        240,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.996,
+      "v_sym": 0.086,
+      "alttp_target_classes": [
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mi05_door_n_olive.png",
+      "notes": "6x4 olive timber north doorway"
+    },
+    {
+      "id": "barn2_hearth_brick",
+      "source_sheet": "_MC Style/MinishBarnInside2.png",
+      "category": "furniture",
+      "name": "Barn2 Stone Hearth Fireplace",
+      "bbox": [
+        408,
+        48,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.95,
+      "v_sym": 0.279,
+      "alttp_target_classes": [
+        "0x038_hearth",
+        "prop:hearth"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/barn2_hearth_brick.png",
+      "notes": "Cleaned 1:1 barn stone fireplace (magenta stripped)"
+    },
+    {
+      "id": "barn2_bed_blue",
+      "source_sheet": "_MC Style/MinishBarnInside2.png",
+      "category": "furniture",
+      "name": "Barn2 Wooden Bed",
+      "bbox": [
+        448,
+        32,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.994,
+      "v_sym": 0.121,
+      "alttp_target_classes": [
+        "prop:bed"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/barn2_bed_blue.png",
+      "notes": "Cleaned 1:1 wooden bed (magenta stripped)"
+    },
+    {
+      "id": "barn2_door_n_arch",
+      "source_sheet": "_MC Style/MinishBarnInside2.png",
+      "category": "doorways",
+      "name": "Barn2 North Timber Archway",
+      "bbox": [
+        240,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.958,
+      "v_sym": 0.057,
+      "alttp_target_classes": [
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/barn2_door_n_arch.png",
+      "notes": "Cleaned 1:1 north timber arch (magenta stripped)"
+    },
+    {
+      "id": "mm01_cave_beam_w",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "doorways",
+      "name": "Mountain Wide Timber-Beam Cave",
+      "bbox": [
+        288,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.801,
+      "v_sym": 0.033,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_cave_beam_w.png",
+      "notes": "6x4 pale stone timber-lintel cave entrance"
+    },
+    {
+      "id": "mm01_cave_rock_arch",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "doorways",
+      "name": "Mountain Red-Rock Cave Entrance",
+      "bbox": [
+        336,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.404,
+      "v_sym": 0.135,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_cave_rock_arch.png",
+      "notes": "6x4 rough red-rock mountain cave"
+    },
+    {
+      "id": "mm01_cave_sealed_crack",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "doors",
+      "name": "Mountain Boulder-Sealed Cave",
+      "bbox": [
+        384,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.316,
+      "v_sym": 0.13,
+      "alttp_target_classes": [
+        "door:0x2E_bomb",
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_cave_sealed_crack.png",
+      "notes": "6x4 rock-blocked bombable mountain cave"
+    },
+    {
+      "id": "mm01_cave_frame",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "doorways",
+      "name": "Mountain Squared Timber Cave",
+      "bbox": [
+        432,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.094,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_cave_frame.png",
+      "notes": "6x4 square wood-framed mine entrance"
+    },
+    {
+      "id": "mm01_ladder_pit",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "ladders",
+      "name": "Mountain Recessed Cliff Ladder Entry",
+      "bbox": [
+        288,
+        64,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.794,
+      "v_sym": 0.569,
+      "alttp_target_classes": [
+        "ow:ladder",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_ladder_pit.png",
+      "notes": "6x6 stone/wood top cliff ladder pit"
+    },
+    {
+      "id": "mm01_ladder_tall",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "ladders",
+      "name": "Mountain Tall Wooden Cliff Ladder",
+      "bbox": [
+        288,
+        176,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.219,
+      "v_sym": 0.09,
+      "alttp_target_classes": [
+        "ow:ladder",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_ladder_tall.png",
+      "notes": "4x6 tall wooden mountain cliff ladder"
+    },
+    {
+      "id": "mm01_vine_climb",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "ladders",
+      "name": "Mountain Climbing Green Vine",
+      "bbox": [
+        336,
+        0,
+        16,
+        48
+      ],
+      "tile_dims": [
+        2,
+        6
+      ],
+      "h_sym": 0.424,
+      "v_sym": 0.13,
+      "alttp_target_classes": [
+        "ow:ladder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_vine_climb.png",
+      "notes": "2x6 vertical climbable vine"
+    },
+    {
+      "id": "mm01_crater_rim",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "cave_rocks_cliffs",
+      "name": "Mountain Volcanic Caldera Rim",
+      "bbox": [
+        400,
+        48,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.495,
+      "v_sym": 0.04,
+      "alttp_target_classes": [
+        "ow:cliff_ledge"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_crater_rim.png",
+      "notes": "10x6 curved volcanic rock crater ridge"
+    },
+    {
+      "id": "mm01_boulder_crystal",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "cave_rocks_cliffs",
+      "name": "Mountain White Crystal Boulder",
+      "bbox": [
+        368,
+        208,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.387,
+      "v_sym": 0.221,
+      "alttp_target_classes": [
+        "0x0DD_rock",
+        "ow:boulder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_boulder_crystal.png",
+      "notes": "2x2 faceted snow/crystal boulder"
+    },
+    {
+      "id": "mm01_boulder_gold",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "cave_rocks_cliffs",
+      "name": "Mountain Golden Rock Boulder",
+      "bbox": [
+        384,
+        208,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.64,
+      "v_sym": 0.552,
+      "alttp_target_classes": [
+        "0x0DD_rock",
+        "ow:boulder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_boulder_gold.png",
+      "notes": "2x2 warm gold mountain boulder"
+    },
+    {
+      "id": "mm01_minish_rock_hole",
+      "source_sheet": "_MC Style/minish_mountains_01.png",
+      "category": "props",
+      "name": "Mountain Minish Rock Portal",
+      "bbox": [
+        448,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.341,
+      "v_sym": 0.183,
+      "alttp_target_classes": [
+        "ow:minish_portal"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm01_minish_rock_hole.png",
+      "notes": "4x4 hollow mountain rock portal"
+    },
+    {
+      "id": "mm02_waterfall_cliff",
+      "source_sheet": "_MC Style/minish_mountains_02.png",
+      "category": "cave_rocks_cliffs",
+      "name": "Mountain Stone Bridge / Waterfall Frame",
+      "bbox": [
+        400,
+        184,
+        48,
+        40
+      ],
+      "tile_dims": [
+        6,
+        5
+      ],
+      "h_sym": 0.884,
+      "v_sym": 0.757,
+      "alttp_target_classes": [
+        "ow:cliff_ledge"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm02_waterfall_cliff.png",
+      "notes": "Verified in minish_example_19: 6x5 mountain ledge frame"
+    },
+    {
+      "id": "mm02_blue_ore_rocks",
+      "source_sheet": "_MC Style/minish_mountains_02.png",
+      "category": "cave_rocks_cliffs",
+      "name": "Mountain Blue Ore Boulders",
+      "bbox": [
+        448,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.157,
+      "v_sym": 0.051,
+      "alttp_target_classes": [
+        "0x0DD_rock",
+        "ow:boulder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mm02_blue_ore_rocks.png",
+      "notes": "4x4 blue-mineral mountain rocks"
+    },
+    {
+      "id": "mf01_timber_shrine_door",
+      "source_sheet": "_MC Style/minish_forest_01.png",
+      "category": "doorways",
+      "name": "Forest Wooden Shrine Gate",
+      "bbox": [
+        256,
+        0,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.234,
+      "v_sym": 0.251,
+      "alttp_target_classes": [
+        "ow:dungeon_entrance",
+        "0x06E_sub02"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf01_timber_shrine_door.png",
+      "notes": "Verified in minish_example_03: 8x8 wooden temple facade"
+    },
+    {
+      "id": "mf01_mushroom_house",
+      "source_sheet": "_MC Style/minish_forest_01.png",
+      "category": "doorways",
+      "name": "Forest Pink Mushroom Minish House",
+      "bbox": [
+        192,
+        192,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.228,
+      "v_sym": 0.058,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf01_mushroom_house.png",
+      "notes": "8x8 spotted pink mushroom cottage"
+    },
+    {
+      "id": "mf01_cliff_steps",
+      "source_sheet": "_MC Style/minish_forest_01.png",
+      "category": "staircases",
+      "name": "Forest Cliff Wooden Steps",
+      "bbox": [
+        256,
+        64,
+        32,
+        40
+      ],
+      "tile_dims": [
+        4,
+        5
+      ],
+      "h_sym": 0.275,
+      "v_sym": 0.395,
+      "alttp_target_classes": [
+        "ow:ladder",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf01_cliff_steps.png",
+      "notes": "4x5 forest cliff wooden steps"
+    },
+    {
+      "id": "mf01_water_bridge",
+      "source_sheet": "_MC Style/minish_forest_01.png",
+      "category": "props",
+      "name": "Forest Water Log Bridge",
+      "bbox": [
+        288,
+        160,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.668,
+      "v_sym": 0.035,
+      "alttp_target_classes": [
+        "ow:bridge"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf01_water_bridge.png",
+      "notes": "6x4 wooden bridge over stream"
+    },
+    {
+      "id": "mf01_cave_arch",
+      "source_sheet": "_MC Style/minish_forest_01.png",
+      "category": "doorways",
+      "name": "Forest Mossy Rock Cave Entrance",
+      "bbox": [
+        288,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.682,
+      "v_sym": 0.237,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf01_cave_arch.png",
+      "notes": "6x4 open forest cliff cave"
+    },
+    {
+      "id": "mf01_cave_sealed",
+      "source_sheet": "_MC Style/minish_forest_01.png",
+      "category": "doors",
+      "name": "Forest Boulder-Sealed Cave",
+      "bbox": [
+        336,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.18,
+      "alttp_target_classes": [
+        "door:0x2E_bomb",
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf01_cave_sealed.png",
+      "notes": "6x4 rock-blocked forest cave"
+    },
+    {
+      "id": "mf01_hollow_stump",
+      "source_sheet": "_MC Style/minish_forest_01.png",
+      "category": "props",
+      "name": "Forest Minish Hollow Tree Stump",
+      "bbox": [
+        384,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.011,
+      "v_sym": 0.094,
+      "alttp_target_classes": [
+        "ow:minish_portal"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf01_hollow_stump.png",
+      "notes": "6x4 star-cracked Minish stump"
+    },
+    {
+      "id": "mf01_floor_switch",
+      "source_sheet": "_MC Style/minish_forest_01.png",
+      "category": "switches",
+      "name": "Forest Stone Floor Switch",
+      "bbox": [
+        208,
+        176,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.883,
+      "v_sym": 0.664,
+      "alttp_target_classes": [
+        "0x0F99_switch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf01_floor_switch.png",
+      "notes": "2x2 square forest stone floor switch"
+    },
+    {
+      "id": "mf02_red_shrine_house",
+      "source_sheet": "_MC Style/minish_forest_02.png",
+      "category": "doorways",
+      "name": "Forest Red-Roof Shrine Pavilion",
+      "bbox": [
+        192,
+        192,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.207,
+      "v_sym": 0.147,
+      "alttp_target_classes": [
+        "ow:house_facade",
+        "ow:dungeon_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mf02_red_shrine_house.png",
+      "notes": "Verified in minish_example_04: 8x8 crimson shrine house"
+    },
+    {
+      "id": "ms01_cyclops_statue",
+      "source_sheet": "_MC Style/minish_swamp_01.png",
+      "category": "statues",
+      "name": "Swamp Cyclops Guardian Statue",
+      "bbox": [
+        448,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.256,
+      "v_sym": 0.155,
+      "alttp_target_classes": [
+        "0x05D_statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ms01_cyclops_statue.png",
+      "notes": "4x4 carved stone one-eyed guardian statue"
+    },
+    {
+      "id": "ms01_totem_pillar",
+      "source_sheet": "_MC Style/minish_swamp_01.png",
+      "category": "pillars",
+      "name": "Swamp Carved Totem Pillar",
+      "bbox": [
+        448,
+        176,
+        32,
+        64
+      ],
+      "tile_dims": [
+        4,
+        8
+      ],
+      "h_sym": 0.58,
+      "v_sym": 0.086,
+      "alttp_target_classes": [
+        "prop:pillar",
+        "0x05D_statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ms01_totem_pillar.png",
+      "notes": "4x8 ancient mossy swamp totem"
+    },
+    {
+      "id": "ms01_stairs_stone_n",
+      "source_sheet": "_MC Style/minish_swamp_01.png",
+      "category": "staircases",
+      "name": "Swamp Wide Stone Steps",
+      "bbox": [
+        272,
+        0,
+        48,
+        40
+      ],
+      "tile_dims": [
+        6,
+        5
+      ],
+      "h_sym": 0.946,
+      "v_sym": 0.318,
+      "alttp_target_classes": [
+        "0x021_stairs",
+        "ow:stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ms01_stairs_stone_n.png",
+      "notes": "6x5 mossy stone cliff steps"
+    },
+    {
+      "id": "ms01_stairs_ruin_lg",
+      "source_sheet": "_MC Style/minish_swamp_01.png",
+      "category": "staircases",
+      "name": "Swamp Ruin Stepped Entry",
+      "bbox": [
+        400,
+        112,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.922,
+      "v_sym": 0.214,
+      "alttp_target_classes": [
+        "0x021_stairs",
+        "ow:stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ms01_stairs_ruin_lg.png",
+      "notes": "6x6 heavy stone ruin steps"
+    },
+    {
+      "id": "ms01_ladder_wood",
+      "source_sheet": "_MC Style/minish_swamp_01.png",
+      "category": "ladders",
+      "name": "Swamp Wooden Cliff Ladder",
+      "bbox": [
+        288,
+        176,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.234,
+      "v_sym": 0.101,
+      "alttp_target_classes": [
+        "ow:ladder",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ms01_ladder_wood.png",
+      "notes": "4x6 swamp wooden cliff ladder"
+    },
+    {
+      "id": "ms01_cave_open",
+      "source_sheet": "_MC Style/minish_swamp_01.png",
+      "category": "doorways",
+      "name": "Swamp Mossy Grotto Cave",
+      "bbox": [
+        288,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.623,
+      "v_sym": 0.233,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ms01_cave_open.png",
+      "notes": "6x4 open swamp cliff cave"
+    },
+    {
+      "id": "ms01_cave_sealed",
+      "source_sheet": "_MC Style/minish_swamp_01.png",
+      "category": "doors",
+      "name": "Swamp Cracked Boulder Cave",
+      "bbox": [
+        384,
+        160,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.245,
+      "v_sym": 0.171,
+      "alttp_target_classes": [
+        "door:0x2E_bomb",
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ms01_cave_sealed.png",
+      "notes": "6x4 rock-blocked swamp cave"
+    },
+    {
+      "id": "ms01_floor_switch",
+      "source_sheet": "_MC Style/minish_swamp_01.png",
+      "category": "switches",
+      "name": "Swamp Stone Switch Plate",
+      "bbox": [
+        240,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.883,
+      "v_sym": 0.664,
+      "alttp_target_classes": [
+        "0x0F99_switch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ms01_floor_switch.png",
+      "notes": "2x2 square stone floor switch"
+    },
+    {
+      "id": "mt01_house_red",
+      "source_sheet": "_MC Style/minish_town_01.png",
+      "category": "doorways",
+      "name": "Town Red-Roof Mushroom House",
+      "bbox": [
+        224,
+        48,
+        80,
+        64
+      ],
+      "tile_dims": [
+        10,
+        8
+      ],
+      "h_sym": 0.568,
+      "v_sym": 0.052,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt01_house_red.png",
+      "notes": "10x8 red-roofed Hyrule Town cottage"
+    },
+    {
+      "id": "mt01_house_yellow",
+      "source_sheet": "_MC Style/minish_town_01.png",
+      "category": "doorways",
+      "name": "Town Yellow-Roof Cottage w/ Door",
+      "bbox": [
+        304,
+        48,
+        80,
+        64
+      ],
+      "tile_dims": [
+        10,
+        8
+      ],
+      "h_sym": 0.568,
+      "v_sym": 0.056,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt01_house_yellow.png",
+      "notes": "10x8 yellow-roofed Hyrule Town house"
+    },
+    {
+      "id": "mt01_mansion_facade",
+      "source_sheet": "_MC Style/minish_town_01.png",
+      "category": "doorways",
+      "name": "Town Stone Mansion Entrance",
+      "bbox": [
+        192,
+        192,
+        96,
+        64
+      ],
+      "tile_dims": [
+        12,
+        8
+      ],
+      "h_sym": 0.569,
+      "v_sym": 0.101,
+      "alttp_target_classes": [
+        "ow:house_facade",
+        "0x06E_sub02"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt01_mansion_facade.png",
+      "notes": "12x8 town mayor/inn doorway with twin pillars"
+    },
+    {
+      "id": "mt01_stairs_broad",
+      "source_sheet": "_MC Style/minish_town_01.png",
+      "category": "staircases",
+      "name": "Town Broad Stone Staircase",
+      "bbox": [
+        288,
+        192,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.652,
+      "v_sym": 0.216,
+      "alttp_target_classes": [
+        "0x021_stairs",
+        "ow:stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt01_stairs_broad.png",
+      "notes": "6x4 mossy stone town plaza stairs"
+    },
+    {
+      "id": "mt01_stairs_short",
+      "source_sheet": "_MC Style/minish_town_01.png",
+      "category": "staircases",
+      "name": "Town Short Stone Steps",
+      "bbox": [
+        224,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.293,
+      "v_sym": 0.658,
+      "alttp_target_classes": [
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt01_stairs_short.png",
+      "notes": "4x4 town terrace steps"
+    },
+    {
+      "id": "mt01_sewer_arch",
+      "source_sheet": "_MC Style/minish_town_01.png",
+      "category": "doorways",
+      "name": "Town Canal Sewer Archway",
+      "bbox": [
+        288,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.64,
+      "v_sym": 0.172,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt01_sewer_arch.png",
+      "notes": "6x4 stone-brick sewer/well entrance"
+    },
+    {
+      "id": "mt03_house_blue",
+      "source_sheet": "_MC Style/minish_town_03.png",
+      "category": "doorways",
+      "name": "Town Blue-Roof House",
+      "bbox": [
+        304,
+        0,
+        80,
+        64
+      ],
+      "tile_dims": [
+        10,
+        8
+      ],
+      "h_sym": 0.522,
+      "v_sym": 0.059,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt03_house_blue.png",
+      "notes": "10x8 blue-roofed town house"
+    },
+    {
+      "id": "mt03_winged_gate",
+      "source_sheet": "_MC Style/minish_town_03.png",
+      "category": "arches",
+      "name": "Town Winged Crest Arch Bridge",
+      "bbox": [
+        384,
+        0,
+        96,
+        64
+      ],
+      "tile_dims": [
+        12,
+        8
+      ],
+      "h_sym": 0.513,
+      "v_sym": 0.095,
+      "alttp_target_classes": [
+        "0x059_royal_crest",
+        "ow:castle_gate"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt03_winged_gate.png",
+      "notes": "Verified in minish_example_09: 12x8 winged-crest plaza arch"
+    },
+    {
+      "id": "mt03_stairs_tall",
+      "source_sheet": "_MC Style/minish_town_03.png",
+      "category": "staircases",
+      "name": "Town Tall Stone Terrace Stairs",
+      "bbox": [
+        256,
+        144,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.077,
+      "v_sym": 0.124,
+      "alttp_target_classes": [
+        "0x021_stairs",
+        "ow:stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mt03_stairs_tall.png",
+      "notes": "4x6 tall stone town steps"
+    },
+    {
+      "id": "mg01_crypt_stairs",
+      "source_sheet": "_MC Style/minish_graveyard_01.png",
+      "category": "staircases",
+      "name": "Graveyard Crypt Wide Stone Stairs",
+      "bbox": [
+        288,
+        64,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.151,
+      "alttp_target_classes": [
+        "0x021_stairs",
+        "ow:stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mg01_crypt_stairs.png",
+      "notes": "Verified in minish_example_20: 8x6 crypt staircase"
+    },
+    {
+      "id": "mg01_crypt_door_gold",
+      "source_sheet": "_MC Style/minish_graveyard_01.png",
+      "category": "doors",
+      "name": "Graveyard Gilded Crypt Gate",
+      "bbox": [
+        224,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.915,
+      "v_sym": 0.173,
+      "alttp_target_classes": [
+        "door:0x1E_bigkey",
+        "ow:dungeon_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mg01_crypt_door_gold.png",
+      "notes": "6x4 ornate gilded crypt steps/gate"
+    },
+    {
+      "id": "mg01_crypt_arch_portal",
+      "source_sheet": "_MC Style/minish_graveyard_01.png",
+      "category": "arches",
+      "name": "Graveyard Stone Crypt Portal Arch",
+      "bbox": [
+        416,
+        208,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.075,
+      "v_sym": 0.133,
+      "alttp_target_classes": [
+        "0x06E_sub02",
+        "ow:dungeon_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mg01_crypt_arch_portal.png",
+      "notes": "8x6 royal valley carved stone archway"
+    },
+    {
+      "id": "mg01_tombstone_king",
+      "source_sheet": "_MC Style/minish_graveyard_01.png",
+      "category": "statues",
+      "name": "Graveyard Carved Royal Tombstone",
+      "bbox": [
+        416,
+        176,
+        40,
+        32
+      ],
+      "tile_dims": [
+        5,
+        4
+      ],
+      "h_sym": 0.015,
+      "v_sym": 0.133,
+      "alttp_target_classes": [
+        "0x05D_statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mg01_tombstone_king.png",
+      "notes": "5x4 royal tomb monument"
+    },
+    {
+      "id": "mg01_crypt_cave_open",
+      "source_sheet": "_MC Style/minish_graveyard_01.png",
+      "category": "doorways",
+      "name": "Graveyard Dark Crypt Cave",
+      "bbox": [
+        288,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.682,
+      "v_sym": 0.237,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mg01_crypt_cave_open.png",
+      "notes": "6x4 open hillside tomb cave"
+    },
+    {
+      "id": "mg01_crypt_cave_sealed",
+      "source_sheet": "_MC Style/minish_graveyard_01.png",
+      "category": "doors",
+      "name": "Graveyard Sealed Crypt Cave",
+      "bbox": [
+        336,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.525,
+      "v_sym": 0.184,
+      "alttp_target_classes": [
+        "door:0x2E_bomb",
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mg01_crypt_cave_sealed.png",
+      "notes": "6x4 boulder-blocked crypt cave"
+    },
+    {
+      "id": "mg01_iron_fence",
+      "source_sheet": "_MC Style/minish_graveyard_01.png",
+      "category": "props",
+      "name": "Graveyard Spiked Iron Fence",
+      "bbox": [
+        320,
+        128,
+        80,
+        32
+      ],
+      "tile_dims": [
+        10,
+        4
+      ],
+      "h_sym": 0.276,
+      "v_sym": 0.243,
+      "alttp_target_classes": [
+        "prop:fence"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mg01_iron_fence.png",
+      "notes": "10x4 graveyard iron spear railing"
+    },
+    {
+      "id": "ci1_balustrade",
+      "source_sheet": "MCGFX/CastleInterior1.png",
+      "category": "pillars",
+      "name": "MCGFX Castle Balustrade Columns",
+      "bbox": [
+        80,
+        96,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.182,
+      "v_sym": 0.158,
+      "alttp_target_classes": [
+        "prop:pillar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci1_balustrade.png",
+      "notes": "6x4 castle interior balustrade posts"
+    },
+    {
+      "id": "ci1_winged_lintel_sym",
+      "source_sheet": "MCGFX/CastleInterior1.png",
+      "category": "crests",
+      "name": "MCGFX Castle Winged-Triforce Lintel (Rebuilt Sym)",
+      "bbox": [
+        144,
+        96,
+        96,
+        32
+      ],
+      "tile_dims": [
+        12,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.087,
+      "alttp_target_classes": [
+        "0x059_royal_crest",
+        "0x06E_sub02"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci1_winged_lintel_sym.png",
+      "notes": "Rebuilt 12x4 symmetric lintel via H-mirror of left half (144,96,48,32)"
+    },
+    {
+      "id": "ci1_arch_doorway_sym",
+      "source_sheet": "MCGFX/CastleInterior1.png",
+      "category": "doorways",
+      "name": "MCGFX Castle Monumental Arch Doorway (Rebuilt Sym)",
+      "bbox": [
+        0,
+        192,
+        96,
+        64
+      ],
+      "tile_dims": [
+        12,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.156,
+      "alttp_target_classes": [
+        "0x06E_sub02",
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci1_arch_doorway_sym.png",
+      "notes": "Rebuilt 12x8 symmetric castle arch doorway from left half (0,192,48,64)"
+    },
+    {
+      "id": "ci1_diamond_floor",
+      "source_sheet": "MCGFX/CastleInterior1.png",
+      "category": "floors",
+      "name": "MCGFX Castle Slate Diamond Floor",
+      "bbox": [
+        128,
+        192,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.302,
+      "v_sym": 0.274,
+      "alttp_target_classes": [
+        "floor_tile",
+        "0x0C4_floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci1_diamond_floor.png",
+      "notes": "6x6 castle slate diamond pavement"
+    },
+    {
+      "id": "ci1_switches_locks_strip",
+      "source_sheet": "MCGFX/CastleInterior1.png",
+      "category": "switches",
+      "name": "MCGFX Common Switches/Pot/Locks Strip",
+      "bbox": [
+        16,
+        136,
+        128,
+        16
+      ],
+      "tile_dims": [
+        16,
+        2
+      ],
+      "h_sym": 0.038,
+      "v_sym": 0.389,
+      "alttp_target_classes": [
+        "0x0F99_switch",
+        "0x0F98_keyblock",
+        "0x05E_pushblock",
+        "0x095_pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci1_switches_locks_strip.png",
+      "notes": "Universal GBA VRAM switches, pot, push block, key block, bomb block"
+    },
+    {
+      "id": "ci1_push_block",
+      "source_sheet": "MCGFX/CastleInterior1.png",
+      "category": "locks_blocks",
+      "name": "MCGFX Castle Pushable Block",
+      "bbox": [
+        96,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E_pushblock",
+        "0x089_pushblock",
+        "0x134_pushblock"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci1_push_block.png",
+      "notes": "2x2 castle pushable pedestal block"
+    },
+    {
+      "id": "ci1_key_lock_block",
+      "source_sheet": "MCGFX/CastleInterior1.png",
+      "category": "locks_blocks",
+      "name": "MCGFX Castle Key-Locked Block",
+      "bbox": [
+        112,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0x0F98_keyblock"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci1_key_lock_block.png",
+      "notes": "2x2 castle small-key lock block"
+    },
+    {
+      "id": "ci1_cracked_block",
+      "source_sheet": "MCGFX/CastleInterior1.png",
+      "category": "locks_blocks",
+      "name": "MCGFX Castle Bombable Cracked Block",
+      "bbox": [
+        128,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "door:0x2E_bomb",
+        "0x0DD_rock"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci1_cracked_block.png",
+      "notes": "2x2 castle bombable cracked block"
+    },
+    {
+      "id": "ci2_crowned_doorway_sym",
+      "source_sheet": "MCGFX/CastleInterior2.png",
+      "category": "doorways",
+      "name": "MCGFX Castle Crowned Doorway (Rebuilt Sym)",
+      "bbox": [
+        0,
+        64,
+        96,
+        64
+      ],
+      "tile_dims": [
+        12,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.156,
+      "alttp_target_classes": [
+        "0x06E_sub02",
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci2_crowned_doorway_sym.png",
+      "notes": "Rebuilt 12x8 symmetric doorway crown from left half (0,64,48,64)"
+    },
+    {
+      "id": "ci2_brass_sconce",
+      "source_sheet": "MCGFX/CastleInterior2.png",
+      "category": "props",
+      "name": "MCGFX Castle Brass Candle Sconce",
+      "bbox": [
+        144,
+        232,
+        8,
+        24
+      ],
+      "tile_dims": [
+        1,
+        3
+      ],
+      "h_sym": 0.382,
+      "v_sym": 0.026,
+      "alttp_target_classes": [
+        "prop:sconce"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci2_brass_sconce.png",
+      "notes": "Exact 1x3 ornate brass wall sconce (no right-wall bleed)"
+    },
+    {
+      "id": "ci2_banister_rail",
+      "source_sheet": "MCGFX/CastleInterior2.png",
+      "category": "staircases",
+      "name": "MCGFX Castle Staircase Banister Rail",
+      "bbox": [
+        176,
+        200,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.129,
+      "v_sym": 0.111,
+      "alttp_target_classes": [
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci2_banister_rail.png",
+      "notes": "4x3 brass-post castle stair railing"
+    },
+    {
+      "id": "ci2_royal_blue_floor",
+      "source_sheet": "MCGFX/CastleInterior2.png",
+      "category": "floors",
+      "name": "MCGFX Castle Royal Blue Diamond Floor",
+      "bbox": [
+        104,
+        64,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.33,
+      "v_sym": 0.254,
+      "alttp_target_classes": [
+        "floor_tile",
+        "0x0C5_floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/ci2_royal_blue_floor.png",
+      "notes": "8x6 blue diamond castle floor"
+    },
+    {
+      "id": "dc1_arch_doorway_sym",
+      "source_sheet": "MCGFX/DarkCastle1.png",
+      "category": "doorways",
+      "name": "MCGFX Dark Castle Portal Doorway (Rebuilt Sym)",
+      "bbox": [
+        0,
+        192,
+        96,
+        64
+      ],
+      "tile_dims": [
+        12,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.193,
+      "alttp_target_classes": [
+        "0x06E_sub02",
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/dc1_arch_doorway_sym.png",
+      "notes": "Rebuilt 12x8 symmetric dark castle portal from left half (0,192,48,64)"
+    },
+    {
+      "id": "dc1_switches_locks_strip",
+      "source_sheet": "MCGFX/DarkCastle1.png",
+      "category": "switches",
+      "name": "MCGFX Dark Castle Switches/Locks/Blocks",
+      "bbox": [
+        16,
+        136,
+        128,
+        16
+      ],
+      "tile_dims": [
+        16,
+        2
+      ],
+      "h_sym": 0.013,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0x0F99_switch",
+        "0x0F98_keyblock",
+        "0x05E_pushblock",
+        "0x095_pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/dc1_switches_locks_strip.png",
+      "notes": "Dark Castle switches, urn, push block, key lock, cracked block"
+    },
+    {
+      "id": "dc1_push_block",
+      "source_sheet": "MCGFX/DarkCastle1.png",
+      "category": "locks_blocks",
+      "name": "MCGFX Dark Castle Pushable Block",
+      "bbox": [
+        96,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E_pushblock",
+        "0x089_pushblock",
+        "0x134_pushblock"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/dc1_push_block.png",
+      "notes": "2x2 dark castle pushable block"
+    },
+    {
+      "id": "dc1_key_lock_block",
+      "source_sheet": "MCGFX/DarkCastle1.png",
+      "category": "locks_blocks",
+      "name": "MCGFX Dark Castle Key-Locked Block",
+      "bbox": [
+        112,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0x0F98_keyblock"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/dc1_key_lock_block.png",
+      "notes": "2x2 dark castle small-key lock block"
+    },
+    {
+      "id": "dc1_cracked_block",
+      "source_sheet": "MCGFX/DarkCastle1.png",
+      "category": "locks_blocks",
+      "name": "MCGFX Dark Castle Cracked Block",
+      "bbox": [
+        128,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "door:0x2E_bomb",
+        "0x0DD_rock"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/dc1_cracked_block.png",
+      "notes": "2x2 dark castle cracked bombable block"
+    },
+    {
+      "id": "dc1_dark_floor",
+      "source_sheet": "MCGFX/DarkCastle1.png",
+      "category": "floors",
+      "name": "MCGFX Dark Castle Stone Floor",
+      "bbox": [
+        128,
+        192,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.15,
+      "v_sym": 0.067,
+      "alttp_target_classes": [
+        "floor_tile"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/dc1_dark_floor.png",
+      "notes": "8x6 dark gothic stone tile floor"
+    },
+    {
+      "id": "dc2_barred_gate",
+      "source_sheet": "MCGFX/DarkCastle2.png",
+      "category": "doors",
+      "name": "MCGFX Dark Castle Barred Iron Gate",
+      "bbox": [
+        0,
+        176,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.285,
+      "v_sym": 0.33,
+      "alttp_target_classes": [
+        "door:0x36_bar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/dc2_barred_gate.png",
+      "notes": "4x4 ornate dark castle barred gate"
+    },
+    {
+      "id": "int1_cyan_wall_corner",
+      "source_sheet": "MCGFX/Interior1.png",
+      "category": "walls",
+      "name": "MCGFX Interior1 Cyan Stone Wall Corner",
+      "bbox": [
+        0,
+        0,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.168,
+      "v_sym": 0.152,
+      "alttp_target_classes": [
+        "0x100",
+        "0x001"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int1_cyan_wall_corner.png",
+      "notes": "6x6 cyan stone interior wall & NW corner"
+    },
+    {
+      "id": "int2_wood_wall_corner",
+      "source_sheet": "MCGFX/Interior2.png",
+      "category": "walls",
+      "name": "MCGFX Interior2 Warm Wood Wall Corner",
+      "bbox": [
+        0,
+        0,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.109,
+      "v_sym": 0.109,
+      "alttp_target_classes": [
+        "0x100",
+        "0x001"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int2_wood_wall_corner.png",
+      "notes": "6x6 warm wood house wall & NW corner"
+    },
+    {
+      "id": "int2_portals_trio",
+      "source_sheet": "MCGFX/Interior2.png",
+      "category": "props",
+      "name": "MCGFX Minish Stool/Stump/Cup Portals",
+      "bbox": [
+        72,
+        144,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.341,
+      "v_sym": 0.289,
+      "alttp_target_classes": [
+        "ow:minish_portal"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int2_portals_trio.png",
+      "notes": "Three 2x2 indoor Minish portals (stool, stump, cup)"
+    },
+    {
+      "id": "int2_stool_round",
+      "source_sheet": "MCGFX/Interior2.png",
+      "category": "props",
+      "name": "MCGFX Interior2 Wooden Stool",
+      "bbox": [
+        80,
+        144,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.328,
+      "v_sym": 0.258,
+      "alttp_target_classes": [
+        "prop:stool"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int2_stool_round.png",
+      "notes": "2x2 round wooden stool"
+    },
+    {
+      "id": "int2_crate_tall",
+      "source_sheet": "MCGFX/Interior2.png",
+      "category": "props",
+      "name": "MCGFX Interior2 Wooden Crate",
+      "bbox": [
+        96,
+        208,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.703,
+      "v_sym": 0.18,
+      "alttp_target_classes": [
+        "prop:crate"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int2_crate_tall.png",
+      "notes": "2x4 vertical wooden storage crate"
+    },
+    {
+      "id": "int2_worktable",
+      "source_sheet": "MCGFX/Interior2.png",
+      "category": "furniture",
+      "name": "MCGFX Interior2 Worktable w/ Bowl",
+      "bbox": [
+        96,
+        160,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.922,
+      "v_sym": 0.247,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int2_worktable.png",
+      "notes": "4x3 wooden craft table with bowl"
+    },
+    {
+      "id": "int2_shop_counter_shoes",
+      "source_sheet": "MCGFX/Interior2.png",
+      "category": "furniture",
+      "name": "MCGFX Interior2 Shoe Shop Display Counter",
+      "bbox": [
+        192,
+        200,
+        64,
+        32
+      ],
+      "tile_dims": [
+        8,
+        4
+      ],
+      "h_sym": 0.384,
+      "v_sym": 0.128,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int2_shop_counter_shoes.png",
+      "notes": "8x4 shop counter displaying pairs of boots"
+    },
+    {
+      "id": "int2_shop_counter_sym",
+      "source_sheet": "MCGFX/Interior2.png",
+      "category": "furniture",
+      "name": "MCGFX Interior2 Shop Counter (Rebuilt 8x4)",
+      "bbox": [
+        128,
+        160,
+        64,
+        32
+      ],
+      "tile_dims": [
+        8,
+        4
+      ],
+      "h_sym": 0.916,
+      "v_sym": 0.02,
+      "alttp_target_classes": [
+        "prop:table"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int2_shop_counter_sym.png",
+      "notes": "Assembled 8x4 symmetric curved shop counter from left/runner/H-flipped right"
+    },
+    {
+      "id": "int2_bed_sideways",
+      "source_sheet": "MCGFX/Interior2.png",
+      "category": "furniture",
+      "name": "MCGFX Interior2 Horizontal Bed",
+      "bbox": [
+        128,
+        192,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.297,
+      "v_sym": 0.115,
+      "alttp_target_classes": [
+        "prop:bed"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int2_bed_sideways.png",
+      "notes": "4x3 side-facing wooden bed"
+    },
+    {
+      "id": "int5_giant_arch",
+      "source_sheet": "MCGFX/Interior5.png",
+      "category": "arches",
+      "name": "MCGFX Interior5 Carved Stone/Wood Cave Arch",
+      "bbox": [
+        0,
+        0,
+        176,
+        80
+      ],
+      "tile_dims": [
+        22,
+        10
+      ],
+      "h_sym": 0.159,
+      "v_sym": 0.075,
+      "alttp_target_classes": [
+        "ow:dungeon_entrance",
+        "0x06E_sub02"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int5_giant_arch.png",
+      "notes": "22x10 sweeping giant interior arch"
+    },
+    {
+      "id": "int5_timber_door",
+      "source_sheet": "MCGFX/Interior5.png",
+      "category": "doorways",
+      "name": "MCGFX Interior5 Timber Doorway",
+      "bbox": [
+        0,
+        96,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.136,
+      "v_sym": 0.484,
+      "alttp_target_classes": [
+        "door:0x00_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int5_timber_door.png",
+      "notes": "6x4 interior timber doorway"
+    },
+    {
+      "id": "int13_sun_crest_arch_sym",
+      "source_sheet": "MCGFX/Interior13.png",
+      "category": "crests",
+      "name": "MCGFX Sun Temple Crest Arch (Rebuilt Sym)",
+      "bbox": [
+        176,
+        0,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.285,
+      "alttp_target_classes": [
+        "0x059_royal_crest",
+        "0x06E_sub02"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int13_sun_crest_arch_sym.png",
+      "notes": "Rebuilt 8x8 symmetric golden sun medallion arch from left half (176,0,32,64)"
+    },
+    {
+      "id": "int13_gold_stairs",
+      "source_sheet": "MCGFX/Interior13.png",
+      "category": "staircases",
+      "name": "MCGFX Golden Temple Staircase",
+      "bbox": [
+        192,
+        72,
+        24,
+        56
+      ],
+      "tile_dims": [
+        3,
+        7
+      ],
+      "h_sym": 0.434,
+      "v_sym": 0.137,
+      "alttp_target_classes": [
+        "DFR1:0x138_stair_up_n",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int13_gold_stairs.png",
+      "notes": "3x7 golden temple descending staircase"
+    },
+    {
+      "id": "int13_gold_pillar_wall",
+      "source_sheet": "MCGFX/Interior13.png",
+      "category": "walls",
+      "name": "MCGFX Golden Temple Wall & Pillars",
+      "bbox": [
+        0,
+        0,
+        64,
+        96
+      ],
+      "tile_dims": [
+        8,
+        12
+      ],
+      "h_sym": 0.305,
+      "v_sym": 0.116,
+      "alttp_target_classes": [
+        "0x001",
+        "prop:pillar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int13_gold_pillar_wall.png",
+      "notes": "8x12 golden temple wall & pillar architecture"
+    },
+    {
+      "id": "int13_music_crest",
+      "source_sheet": "MCGFX/Interior13.png",
+      "category": "crests",
+      "name": "MCGFX Golden Music/Royal Emblem",
+      "bbox": [
+        96,
+        80,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.105,
+      "v_sym": 0.508,
+      "alttp_target_classes": [
+        "0x059_royal_crest",
+        "floor_tile"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int13_music_crest.png",
+      "notes": "4x4 carved golden musical emblem slab"
+    },
+    {
+      "id": "int15_minish_cellar_arch",
+      "source_sheet": "MCGFX/Interior15.png",
+      "category": "arches",
+      "name": "MCGFX Dark Minish Root/Cellar Arch",
+      "bbox": [
+        0,
+        0,
+        128,
+        112
+      ],
+      "tile_dims": [
+        16,
+        14
+      ],
+      "h_sym": 0.234,
+      "v_sym": 0.19,
+      "alttp_target_classes": [
+        "ow:dungeon_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int15_minish_cellar_arch.png",
+      "notes": "16x14 dark Minish root & cellar archway"
+    },
+    {
+      "id": "int20_crimson_wall_corner",
+      "source_sheet": "MCGFX/Interior20.png",
+      "category": "walls",
+      "name": "MCGFX Interior20 Crimson Wall Corner",
+      "bbox": [
+        0,
+        0,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.1,
+      "v_sym": 0.117,
+      "alttp_target_classes": [
+        "0x100",
+        "0x001"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/int20_crimson_wall_corner.png",
+      "notes": "6x6 red-trimmed interior wall corner"
+    },
+    {
+      "id": "c1_stone_well",
+      "source_sheet": "MCGFX/Castle1.png",
+      "category": "props",
+      "name": "MCGFX Castle Stone Courtyard Well",
+      "bbox": [
+        16,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.15,
+      "v_sym": 0.209,
+      "alttp_target_classes": [
+        "ow:prop"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/c1_stone_well.png",
+      "notes": "4x4 circular stone courtyard well"
+    },
+    {
+      "id": "c1_wood_steps",
+      "source_sheet": "MCGFX/Castle1.png",
+      "category": "staircases",
+      "name": "MCGFX Castle Exterior Wood Steps",
+      "bbox": [
+        72,
+        96,
+        24,
+        32
+      ],
+      "tile_dims": [
+        3,
+        4
+      ],
+      "h_sym": 0.484,
+      "v_sym": 0.198,
+      "alttp_target_classes": [
+        "0x021_stairs",
+        "ow:stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/c1_wood_steps.png",
+      "notes": "3x4 wooden exterior steps (exact 8px bounds 72..96)"
+    },
+    {
+      "id": "c1_cave_open",
+      "source_sheet": "MCGFX/Castle1.png",
+      "category": "doorways",
+      "name": "MCGFX Castle Stone Cave Arch",
+      "bbox": [
+        112,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.406,
+      "v_sym": 0.1,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/c1_cave_open.png",
+      "notes": "4x4 stone courtyard cave arch"
+    },
+    {
+      "id": "c1_cave_dark",
+      "source_sheet": "MCGFX/Castle1.png",
+      "category": "doorways",
+      "name": "MCGFX Castle Dark Cave Arch",
+      "bbox": [
+        144,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.123,
+      "v_sym": 0.184,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/c1_cave_dark.png",
+      "notes": "4x4 shaded stone courtyard cave arch"
+    },
+    {
+      "id": "c5_tower_turret",
+      "source_sheet": "MCGFX/Castle5.png",
+      "category": "pillars",
+      "name": "MCGFX Castle Cylindrical Turret",
+      "bbox": [
+        16,
+        0,
+        32,
+        80
+      ],
+      "tile_dims": [
+        4,
+        10
+      ],
+      "h_sym": 0.208,
+      "v_sym": 0.206,
+      "alttp_target_classes": [
+        "ow:castle_tower"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/c5_tower_turret.png",
+      "notes": "4x10 stone castle turret column"
+    },
+    {
+      "id": "c5_ramparts",
+      "source_sheet": "MCGFX/Castle5.png",
+      "category": "walls",
+      "name": "MCGFX Castle Stone Ramparts & Windows",
+      "bbox": [
+        144,
+        0,
+        112,
+        80
+      ],
+      "tile_dims": [
+        14,
+        10
+      ],
+      "h_sym": 0.167,
+      "v_sym": 0.175,
+      "alttp_target_classes": [
+        "ow:castle_wall"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/c5_ramparts.png",
+      "notes": "14x10 white stone castle upper facade"
+    },
+    {
+      "id": "c5_crest_fountain",
+      "source_sheet": "MCGFX/Castle5.png",
+      "category": "statues",
+      "name": "MCGFX Castle Crest Fountain Pedestal",
+      "bbox": [
+        192,
+        192,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.175,
+      "v_sym": 0.105,
+      "alttp_target_classes": [
+        "0x05D_statue",
+        "prop:fountain"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/c5_crest_fountain.png",
+      "notes": "8x8 royal crest fountain base"
+    },
+    {
+      "id": "m1_cave_dark",
+      "source_sheet": "MCGFX/Mountain1.png",
+      "category": "doorways",
+      "name": "MCGFX Mountain Dark Cave Entrance",
+      "bbox": [
+        128,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.426,
+      "v_sym": 0.268,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/m1_cave_dark.png",
+      "notes": "4x4 dark mountain cavern mouth"
+    },
+    {
+      "id": "m1_cave_arch",
+      "source_sheet": "MCGFX/Mountain1.png",
+      "category": "doorways",
+      "name": "MCGFX Mountain Stone Cave Entrance",
+      "bbox": [
+        160,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.168,
+      "v_sym": 0.135,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/m1_cave_arch.png",
+      "notes": "4x4 lighter mountain cave mouth"
+    },
+    {
+      "id": "m1_wood_ladder",
+      "source_sheet": "MCGFX/Mountain1.png",
+      "category": "ladders",
+      "name": "MCGFX Mountain Wooden Cliff Ladder",
+      "bbox": [
+        192,
+        192,
+        24,
+        32
+      ],
+      "tile_dims": [
+        3,
+        4
+      ],
+      "h_sym": 0.244,
+      "v_sym": 0.057,
+      "alttp_target_classes": [
+        "ow:ladder",
+        "0x021_stairs"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/m1_wood_ladder.png",
+      "notes": "3x4 mountain cliff ladder"
+    },
+    {
+      "id": "m1_boulder_lg",
+      "source_sheet": "MCGFX/Mountain1.png",
+      "category": "cave_rocks_cliffs",
+      "name": "MCGFX Mountain Large Cracked Boulder",
+      "bbox": [
+        216,
+        216,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.438,
+      "v_sym": 0.047,
+      "alttp_target_classes": [
+        "0x0DD_rock",
+        "ow:boulder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/m1_boulder_lg.png",
+      "notes": "4x4 mountain giant boulder (magenta stripped)"
+    },
+    {
+      "id": "m2_boulder_32",
+      "source_sheet": "MCGFX/Mountain2.png",
+      "category": "cave_rocks_cliffs",
+      "name": "MCGFX Mountain2 Giant Rock Boulder",
+      "bbox": [
+        216,
+        72,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.441,
+      "v_sym": 0.15,
+      "alttp_target_classes": [
+        "0x0DD_rock",
+        "ow:boulder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/m2_boulder_32.png",
+      "notes": "4x4 mountain cliff boulder (magenta stripped)"
+    },
+    {
+      "id": "m3_frost_crater",
+      "source_sheet": "MCGFX/Mountain3.png",
+      "category": "cave_rocks_cliffs",
+      "name": "MCGFX Mountain3 Frost Cloud Crater",
+      "bbox": [
+        128,
+        128,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.456,
+      "v_sym": 0.12,
+      "alttp_target_classes": [
+        "ow:cliff_ledge"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/m3_frost_crater.png",
+      "notes": "8x8 snowy peak crater/portal"
+    },
+    {
+      "id": "f1_shrine_door",
+      "source_sheet": "MCGFX/Forest1.png",
+      "category": "doorways",
+      "name": "MCGFX Forest Stone Shrine Door",
+      "bbox": [
+        64,
+        48,
+        48,
+        40
+      ],
+      "tile_dims": [
+        6,
+        5
+      ],
+      "h_sym": 0.125,
+      "v_sym": 0.251,
+      "alttp_target_classes": [
+        "ow:dungeon_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/f1_shrine_door.png",
+      "notes": "6x5 carved forest temple entrance"
+    },
+    {
+      "id": "f1_grotto_1",
+      "source_sheet": "MCGFX/Forest1.png",
+      "category": "doorways",
+      "name": "MCGFX Forest Rounded Grotto 1",
+      "bbox": [
+        128,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.74,
+      "v_sym": 0.088,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/f1_grotto_1.png",
+      "notes": "4x4 mossy forest cave entrance"
+    },
+    {
+      "id": "f1_grotto_2",
+      "source_sheet": "MCGFX/Forest1.png",
+      "category": "doorways",
+      "name": "MCGFX Forest Rounded Grotto 2",
+      "bbox": [
+        160,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.109,
+      "v_sym": 0.336,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/f1_grotto_2.png",
+      "notes": "4x4 dark mossy cave entrance"
+    },
+    {
+      "id": "f1_stump_lg",
+      "source_sheet": "MCGFX/Forest1.png",
+      "category": "props",
+      "name": "MCGFX Forest Hollow Tree Stump",
+      "bbox": [
+        208,
+        208,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.31,
+      "v_sym": 0.1,
+      "alttp_target_classes": [
+        "ow:minish_portal"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/f1_stump_lg.png",
+      "notes": "6x6 large hollow stump"
+    },
+    {
+      "id": "fd1_cave_open",
+      "source_sheet": "MCGFX/Field1.png",
+      "category": "doorways",
+      "name": "MCGFX Field Cliff Cave Entrance",
+      "bbox": [
+        112,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.148,
+      "v_sym": 0.094,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/fd1_cave_open.png",
+      "notes": "4x4 Hyrule Field cave arch"
+    },
+    {
+      "id": "fd1_fence_gate",
+      "source_sheet": "MCGFX/Field1.png",
+      "category": "props",
+      "name": "MCGFX Field Wooden Fence Segment",
+      "bbox": [
+        96,
+        32,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.109,
+      "v_sym": 0.2,
+      "alttp_target_classes": [
+        "prop:fence"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/fd1_fence_gate.png",
+      "notes": "6x2 wood fence & post"
+    },
+    {
+      "id": "r1_hollow_log",
+      "source_sheet": "MCGFX/Ranch1.png",
+      "category": "props",
+      "name": "MCGFX Ranch Hollow Fallen Log Portal",
+      "bbox": [
+        48,
+        32,
+        48,
+        24
+      ],
+      "tile_dims": [
+        6,
+        3
+      ],
+      "h_sym": 0.276,
+      "v_sym": 0.059,
+      "alttp_target_classes": [
+        "ow:minish_portal"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/r1_hollow_log.png",
+      "notes": "6x3 fallen hollow log with Minish door"
+    },
+    {
+      "id": "r2_barn_facade",
+      "source_sheet": "MCGFX/Ranch2.png",
+      "category": "doorways",
+      "name": "MCGFX Lon Lon Barn Wooden Facade",
+      "bbox": [
+        64,
+        160,
+        128,
+        80
+      ],
+      "tile_dims": [
+        16,
+        10
+      ],
+      "h_sym": 0.105,
+      "v_sym": 0.067,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/r2_barn_facade.png",
+      "notes": "16x10 Lon Lon Ranch wooden barn front & doors"
+    },
+    {
+      "id": "sw1_cave_open",
+      "source_sheet": "MCGFX/Swamp1.png",
+      "category": "doorways",
+      "name": "MCGFX Swamp Grotto Cave",
+      "bbox": [
+        112,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.357,
+      "v_sym": 0.098,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/sw1_cave_open.png",
+      "notes": "4x4 mossy swamp cavern mouth"
+    },
+    {
+      "id": "sw1_moss_ladder",
+      "source_sheet": "MCGFX/Swamp1.png",
+      "category": "ladders",
+      "name": "MCGFX Swamp Cliff Ladder",
+      "bbox": [
+        64,
+        96,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.164,
+      "v_sym": 0.246,
+      "alttp_target_classes": [
+        "ow:ladder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/sw1_moss_ladder.png",
+      "notes": "2x4 swamp cliff wooden ladder"
+    },
+    {
+      "id": "sw1_ruin_medallion",
+      "source_sheet": "MCGFX/Swamp1.png",
+      "category": "statues",
+      "name": "MCGFX Swamp Temple Ruin Medallion",
+      "bbox": [
+        192,
+        200,
+        64,
+        56
+      ],
+      "tile_dims": [
+        8,
+        7
+      ],
+      "h_sym": 0.2,
+      "v_sym": 0.126,
+      "alttp_target_classes": [
+        "0x05D_statue",
+        "floor_tile"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/sw1_ruin_medallion.png",
+      "notes": "8x7 carved stone swamp ruin ring"
+    },
+    {
+      "id": "sw2_diag_bridge",
+      "source_sheet": "MCGFX/Swamp2.png",
+      "category": "props",
+      "name": "MCGFX Swamp Diagonal Log Bridge",
+      "bbox": [
+        0,
+        128,
+        40,
+        40
+      ],
+      "tile_dims": [
+        5,
+        5
+      ],
+      "h_sym": 0.089,
+      "v_sym": 0.08,
+      "alttp_target_classes": [
+        "ow:bridge"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/sw2_diag_bridge.png",
+      "notes": "5x5 diagonal lashed-log bridge (lavender stripped)"
+    },
+    {
+      "id": "cl1_wind_crest",
+      "source_sheet": "MCGFX/Clouds1.png",
+      "category": "crests",
+      "name": "MCGFX Wind Tribe Gold Spiral Crest",
+      "bbox": [
+        144,
+        144,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.768,
+      "v_sym": 0.727,
+      "alttp_target_classes": [
+        "0x059_royal_crest"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/cl1_wind_crest.png",
+      "notes": "4x4 golden Wind Tribe emblem (exact 8px bounds 144..176)"
+    },
+    {
+      "id": "cl1_wind_tower_stairs",
+      "source_sheet": "MCGFX/Clouds1.png",
+      "category": "staircases",
+      "name": "MCGFX Wind Ruins Tower & Wood Stairs",
+      "bbox": [
+        128,
+        192,
+        48,
+        56
+      ],
+      "tile_dims": [
+        6,
+        7
+      ],
+      "h_sym": 0.203,
+      "v_sym": 0.153,
+      "alttp_target_classes": [
+        "0x021_stairs",
+        "ow:dungeon_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/cl1_wind_tower_stairs.png",
+      "notes": "6x7 sandstone tower wall with wooden stairs"
+    },
+    {
+      "id": "cl1_cloud_cliff",
+      "source_sheet": "MCGFX/Clouds1.png",
+      "category": "cave_rocks_cliffs",
+      "name": "MCGFX Cloud-Cradled Sandstone Cliff",
+      "bbox": [
+        0,
+        80,
+        64,
+        40
+      ],
+      "tile_dims": [
+        8,
+        5
+      ],
+      "h_sym": 0.35,
+      "v_sym": 0.023,
+      "alttp_target_classes": [
+        "ow:cliff_ledge"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/cl1_cloud_cliff.png",
+      "notes": "8x5 cloud-cradled sandstone cliff ledge"
+    },
+    {
+      "id": "cl2_wind_pillar_banner",
+      "source_sheet": "MCGFX/Clouds2.png",
+      "category": "crests",
+      "name": "MCGFX Wind Ruins Crest Pillar & Scaffolding",
+      "bbox": [
+        112,
+        0,
+        96,
+        96
+      ],
+      "tile_dims": [
+        12,
+        12
+      ],
+      "h_sym": 0.166,
+      "v_sym": 0.049,
+      "alttp_target_classes": [
+        "ow:dungeon_entrance",
+        "0x059_royal_crest"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/cl2_wind_pillar_banner.png",
+      "notes": "12x12 Wind Ruins pillar, crest banner, and ladder"
+    },
+    {
+      "id": "lh1_ice_temple_door",
+      "source_sheet": "MCGFX/LakeHylia1.png",
+      "category": "doorways",
+      "name": "MCGFX Lake Hylia Ice Temple Entrance",
+      "bbox": [
+        0,
+        64,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.234,
+      "v_sym": 0.064,
+      "alttp_target_classes": [
+        "ow:dungeon_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/lh1_ice_temple_door.png",
+      "notes": "6x4 crystal-ice temple portal (magenta stripped)"
+    },
+    {
+      "id": "lh1_ice_crater",
+      "source_sheet": "MCGFX/LakeHylia1.png",
+      "category": "cave_rocks_cliffs",
+      "name": "MCGFX Lake Hylia Crystal Ice Crater",
+      "bbox": [
+        128,
+        48,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.153,
+      "v_sym": 0.25,
+      "alttp_target_classes": [
+        "ow:cliff_ledge"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/lh1_ice_crater.png",
+      "notes": "8x6 ringed ice crystal mound"
+    },
+    {
+      "id": "lh1_ice_cave_star",
+      "source_sheet": "MCGFX/LakeHylia1.png",
+      "category": "doorways",
+      "name": "MCGFX Lake Hylia Starry Ice Cave",
+      "bbox": [
+        112,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.201,
+      "v_sym": 0.084,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/lh1_ice_cave_star.png",
+      "notes": "4x4 starry magic ice cave"
+    },
+    {
+      "id": "lh1_ice_cave_arch",
+      "source_sheet": "MCGFX/LakeHylia1.png",
+      "category": "doorways",
+      "name": "MCGFX Lake Hylia Ice Arch Cave",
+      "bbox": [
+        144,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.189,
+      "v_sym": 0.178,
+      "alttp_target_classes": [
+        "ow:cave_entrance"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/lh1_ice_cave_arch.png",
+      "notes": "4x4 icy grotto mouth"
+    },
+    {
+      "id": "lh2_lakeside_cabin",
+      "source_sheet": "MCGFX/LakeHylia2.png",
+      "category": "doorways",
+      "name": "MCGFX Lake Hylia Cabin Facade",
+      "bbox": [
+        192,
+        176,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.115,
+      "v_sym": 0.159,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/lh2_lakeside_cabin.png",
+      "notes": "8x8 wooden lakeside lodge front"
+    },
+    {
+      "id": "mv5_barrel_house",
+      "source_sheet": "MCGFX/MinishVillage5.png",
+      "category": "doorways",
+      "name": "MCGFX Minish Barrel House Giant",
+      "bbox": [
+        0,
+        0,
+        144,
+        128
+      ],
+      "tile_dims": [
+        18,
+        16
+      ],
+      "h_sym": 0.252,
+      "v_sym": 0.094,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mv5_barrel_house.png",
+      "notes": "18x16 giant wooden barrel Minish dwelling"
+    },
+    {
+      "id": "mv7_mushroom_wood_house",
+      "source_sheet": "MCGFX/MinishVillage7.png",
+      "category": "doorways",
+      "name": "MCGFX Minish Wood Cottage w/ Windows",
+      "bbox": [
+        0,
+        0,
+        160,
+        128
+      ],
+      "tile_dims": [
+        20,
+        16
+      ],
+      "h_sym": 0.171,
+      "v_sym": 0.236,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mv7_mushroom_wood_house.png",
+      "notes": "20x16 wooden Minish village hall"
+    },
+    {
+      "id": "mv9_crystal_palace",
+      "source_sheet": "MCGFX/MinishVillage9.png",
+      "category": "doorways",
+      "name": "MCGFX Minish Crystal Elder Palace",
+      "bbox": [
+        0,
+        0,
+        224,
+        128
+      ],
+      "tile_dims": [
+        28,
+        16
+      ],
+      "h_sym": 0.063,
+      "v_sym": 0.065,
+      "alttp_target_classes": [
+        "ow:dungeon_entrance",
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mv9_crystal_palace.png",
+      "notes": "28x16 hexagonal ice/crystal elder sanctuary"
+    },
+    {
+      "id": "mv11_pot_house_blue",
+      "source_sheet": "MCGFX/MinishVillage11.png",
+      "category": "doorways",
+      "name": "MCGFX Minish Blue Glazed Pot House",
+      "bbox": [
+        0,
+        0,
+        88,
+        80
+      ],
+      "tile_dims": [
+        11,
+        10
+      ],
+      "h_sym": 0.31,
+      "v_sym": 0.179,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mv11_pot_house_blue.png",
+      "notes": "11x10 blue ceramic pot house"
+    },
+    {
+      "id": "mv11_spotted_cottage",
+      "source_sheet": "MCGFX/MinishVillage11.png",
+      "category": "doorways",
+      "name": "MCGFX Minish Spotted Mushroom Cottage",
+      "bbox": [
+        184,
+        0,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.45,
+      "v_sym": 0.12,
+      "alttp_target_classes": [
+        "ow:house_facade"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/interiors/mv11_spotted_cottage.png",
+      "notes": "8x8 spotted mushroom Minish cottage"
+    }
+  ]
+}

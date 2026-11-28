@@ -23,6 +23,9 @@
 ; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17).
 ; glacia_estate_timber (N8) [routed]: Glacia Estate Citadel Upper v4 (MC DarkCastle1 gothic stone + calm ToD2 ice trim, protected 0x0032 logs/furnace/chairs on Pal 2 LOW, obsidian floor on Row3 HI, MC Link's House hearth/crates/barrels & Hyrule Library bookcases on Row2 LO/Pal2 LO, crimson carpet+night ceiling on Row7 HI).
 ; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (row $1C, sync $87, Bank $45, zero $DF-$FE sheets consumed).
+; kalyxo_regional_caves (KRC) [routed]: Kalyxo Light World Regional Caves (17 rooms, Pal $18, sync_style $8C, Bank $64): mc_earth_boulders walls in Slot 3 ($0C1->$0E8) + Slot 1 corners, zero Slot-6 overwrite.
+; kalyxo_regional_caves_p02 (KRC_P02) [routed]: Kalyxo Regional Caves sibling (3 rooms $0E6/$0E7/$11B, Pal $02, sync_style $8D): shares Bank $64 Slot 1/3 streams with kalyxo_regional_caves.
+; kalyxo_regional_caves_p0e (KRC_P0E) [routed]: Kalyxo Regional Caves sibling (room $0E3, Pal $0E, sync_style $8E): shares Bank $64 Slot 1/3 streams with kalyxo_regional_caves.
 ; shrine_power_lava (SPL1) [routed]: Shrine of Power ($073-$076, $083-$086): sync_style $8B unifies the animated $5D Capcom molten lava stream under WSR3 WallSel_SyncStreamTable.
 ; zora_dark_v10 (N2) [routed]: D4 Zora Temple dark completion-v10 walls (N2). Relocates 4 high-palette Slot-0 tiles (01E/01F/022/032 -> 0C8/0D4/0D5/0D6) into free Slot-3 cells and updates 0C1/0D2 in place. Uses WallSel Row $19 + Palette $1A + WallSel_RemapBg Slot-3 redirect ($08 -> Bank $45 stream) so 0 global $DF-$FE sheet IDs are consumed and Kalyxo Castle (blk=$01) + Zora Chambers ($105) have 0 px bleed.
 
@@ -248,6 +251,27 @@ org $00DE07 ; @hook module=Dungeons kind=data protected_size=4
   db $07, read1($00DDA4), read1($00DDA5), read1($00DDA6)
 pullpc
 
+; ---- kit kalyxo_regional_caves -> profile 18 kalyxo_regional_caves ----
+assert read1(($220000|read2($228000+$078))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$078))+1)*4)) == $18, "room $03C header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1C0))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1C0))+1)*4)) == $18, "room $0E0 header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1C2))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1C2))+1)*4)) == $18, "room $0E1 header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1C4))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1C4))+1)*4)) == $18, "room $0E2 header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1D0))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1D0))+1)*4)) == $18, "room $0E8 header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1D4))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1D4))+1)*4)) == $18, "room $0EA header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1DA))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1DA))+1)*4)) == $18, "room $0ED header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1E0))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1E0))+1)*4)) == $18, "room $0F0 header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1E2))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1E2))+1)*4)) == $18, "room $0F1 header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1F0))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1F0))+1)*4)) == $18, "room $0F8 header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1F2))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1F2))+1)*4)) == $18, "room $0F9 header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1F4))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1F4))+1)*4)) == $18, "room $0FA header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1FA))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1FA))+1)*4)) == $18, "room $0FD header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1FC))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1FC))+1)*4)) == $18, "room $0FE header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$1FE))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1FE))+1)*4)) == $18, "room $0FF header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$214))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$214))+1)*4)) == $18, "room $10A header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$218))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$218))+1)*4)) == $18, "room $10C header no longer matches kit kalyxo_regional_caves"
+assert read1($00E0A4) == $03, "kit kalyxo_regional_caves slot 1 source is not sheet $03"
+assert read1($00DDAF) == $0B, "kit kalyxo_regional_caves slot 3 source is not sheet $0B"
+
 ; ---- kit zora_dark_v10 -> profile 10 d4_zora_dark ----
 assert read1(($220000|read2($228000+$00C))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$00C))+1)*4)) == $0A, "room $006 header no longer matches kit zora_dark_v10"
 assert read1(($220000|read2($228000+$02C))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$02C))+1)*4)) == $0A, "room $016 header no longer matches kit zora_dark_v10"
@@ -318,9 +342,9 @@ WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
   incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
 !WallSel_RowRemapTableBytes = 75
 !WallSel_SyncRemapTableBytes = 24
-!WallSel_ExpandedPalTableBytes = 28
-!WallSel_SyncStreamTableBytes = 75
-!WallSel_DoorFrameStyleTableBytes = 39
+!WallSel_ExpandedPalTableBytes = 40
+!WallSel_SyncStreamTableBytes = 105
+!WallSel_DoorFrameStyleTableBytes = 65
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
   LDA.l $7E001B : BNE .in_uw
@@ -492,6 +516,57 @@ WallSel_ExpandedPal_hos_timber_a:
   dw read2($1BDF80), read2($1BDF82), read2($1BDF84), read2($1BDF86), read2($1BDF88), read2($1BDF8A)
   dw read2($1BDF8C), read2($1BDF8E), read2($1BDF90), read2($1BDF92), read2($1BDF94), $0C42
   dw $1505, $1D88, $2A0C, $3A91, $4F16, $677B
+assert read2($1BEC63) == $0870, "kit kalyxo_regional_caves expanded palette source $18 offset moved"
+WallSel_ExpandedPal_kalyxo_regional_caves:
+  dw read2($1BDFA4), read2($1BDFA6), read2($1BDFA8), read2($1BDFAA), read2($1BDFAC), read2($1BDFAE)
+  dw read2($1BDFB0), read2($1BDFB2), read2($1BDFB4), read2($1BDFB6), read2($1BDFB8), read2($1BDFBA)
+  dw read2($1BDFBC), read2($1BDFBE), read2($1BDFC0), read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
+  dw read2($1BDFC8), read2($1BDFCA), read2($1BDFCC), read2($1BDFCE), read2($1BDFD0), read2($1BDFD2)
+  dw read2($1BDFD4), read2($1BDFD6), read2($1BDFD8), read2($1BDFDA), read2($1BDFDC), read2($1BDFDE)
+  dw read2($1BDFE0), read2($1BDFE2), read2($1BDFE4), read2($1BDFE6), read2($1BDFE8), read2($1BDFEA)
+  dw read2($1BDFEC), read2($1BDFEE), read2($1BDFF0), read2($1BDFF2), read2($1BDFF4), read2($1BDFF6)
+  dw read2($1BDFF8), read2($1BDFFA), read2($1BDFFC), read2($1BDFFE), read2($1BE000), read2($1BE002)
+  dw read2($1BE004), read2($1BE006), read2($1BE008), read2($1BE00A), read2($1BE00C), $0843
+  dw $10C9, $192E, $21B3, $2E37, $42DB, $577E
+  dw read2($1BE01C), read2($1BE01E), read2($1BE020), read2($1BE022), read2($1BE024), read2($1BE026)
+  dw read2($1BE028), read2($1BE02A), read2($1BE02C), read2($1BE02E), read2($1BE030), read2($1BE032)
+  dw read2($1BE034), read2($1BE036), read2($1BE038), read2($1BE03A), read2($1BE03C), read2($1BE03E)
+  dw read2($1BE040), read2($1BE042), read2($1BE044), read2($1BE046), read2($1BE048), read2($1BE04A)
+  dw read2($1BE04C), read2($1BE04E), read2($1BE050), read2($1BE052), read2($1BE054), read2($1BE056)
+assert read2($1BEC4D) == $00B4, "kit kalyxo_regional_caves_p02 expanded palette source $02 offset moved"
+WallSel_ExpandedPal_kalyxo_regional_caves_p02:
+  dw read2($1BD7E8), read2($1BD7EA), read2($1BD7EC), read2($1BD7EE), read2($1BD7F0), read2($1BD7F2)
+  dw read2($1BD7F4), read2($1BD7F6), read2($1BD7F8), read2($1BD7FA), read2($1BD7FC), read2($1BD7FE)
+  dw read2($1BD800), read2($1BD802), read2($1BD804), read2($1BD806), read2($1BD808), read2($1BD80A)
+  dw read2($1BD80C), read2($1BD80E), read2($1BD810), read2($1BD812), read2($1BD814), read2($1BD816)
+  dw read2($1BD818), read2($1BD81A), read2($1BD81C), read2($1BD81E), read2($1BD820), read2($1BD822)
+  dw read2($1BD824), read2($1BD826), read2($1BD828), read2($1BD82A), read2($1BD82C), read2($1BD82E)
+  dw read2($1BD830), read2($1BD832), read2($1BD834), read2($1BD836), read2($1BD838), read2($1BD83A)
+  dw read2($1BD83C), read2($1BD83E), read2($1BD840), read2($1BD842), read2($1BD844), read2($1BD846)
+  dw read2($1BD848), read2($1BD84A), read2($1BD84C), read2($1BD84E), read2($1BD850), $0843
+  dw $10C9, $192E, $21B3, $2E37, $42DB, $577E
+  dw read2($1BD860), read2($1BD862), read2($1BD864), read2($1BD866), read2($1BD868), read2($1BD86A)
+  dw read2($1BD86C), read2($1BD86E), read2($1BD870), read2($1BD872), read2($1BD874), read2($1BD876)
+  dw read2($1BD878), read2($1BD87A), read2($1BD87C), read2($1BD87E), read2($1BD880), read2($1BD882)
+  dw read2($1BD884), read2($1BD886), read2($1BD888), read2($1BD88A), read2($1BD88C), read2($1BD88E)
+  dw read2($1BD890), read2($1BD892), read2($1BD894), read2($1BD896), read2($1BD898), read2($1BD89A)
+assert read2($1BEC59) == $04EC, "kit kalyxo_regional_caves_p0e expanded palette source $0E offset moved"
+WallSel_ExpandedPal_kalyxo_regional_caves_p0e:
+  dw read2($1BDC20), read2($1BDC22), read2($1BDC24), read2($1BDC26), read2($1BDC28), read2($1BDC2A)
+  dw read2($1BDC2C), read2($1BDC2E), read2($1BDC30), read2($1BDC32), read2($1BDC34), read2($1BDC36)
+  dw read2($1BDC38), read2($1BDC3A), read2($1BDC3C), read2($1BDC3E), read2($1BDC40), read2($1BDC42)
+  dw read2($1BDC44), read2($1BDC46), read2($1BDC48), read2($1BDC4A), read2($1BDC4C), read2($1BDC4E)
+  dw read2($1BDC50), read2($1BDC52), read2($1BDC54), read2($1BDC56), read2($1BDC58), read2($1BDC5A)
+  dw read2($1BDC5C), read2($1BDC5E), read2($1BDC60), read2($1BDC62), read2($1BDC64), read2($1BDC66)
+  dw read2($1BDC68), read2($1BDC6A), read2($1BDC6C), read2($1BDC6E), read2($1BDC70), read2($1BDC72)
+  dw read2($1BDC74), read2($1BDC76), read2($1BDC78), read2($1BDC7A), read2($1BDC7C), read2($1BDC7E)
+  dw read2($1BDC80), read2($1BDC82), read2($1BDC84), read2($1BDC86), read2($1BDC88), $0843
+  dw $10C9, $192E, $21B3, $2E37, $42DB, $577E
+  dw read2($1BDC98), read2($1BDC9A), read2($1BDC9C), read2($1BDC9E), read2($1BDCA0), read2($1BDCA2)
+  dw read2($1BDCA4), read2($1BDCA6), read2($1BDCA8), read2($1BDCAA), read2($1BDCAC), read2($1BDCAE)
+  dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
+  dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), read2($1BDCC6)
+  dw read2($1BDCC8), read2($1BDCCA), read2($1BDCCC), read2($1BDCCE), read2($1BDCD0), read2($1BDCD2)
 assert read2($1BEC55) == $0384, "kit zora_dark_v10 expanded palette source $0A offset moved"
 WallSel_ExpandedPal_zora_dark_v10:
   dw read2($1BDAB8), read2($1BDABA), read2($1BDABC), read2($1BDABE), read2($1BDAC0), read2($1BDAC2)
@@ -575,11 +650,16 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $88 : dl WallSel_ExpandedPal_d8_spire_marble
   db $89 : dl WallSel_ExpandedPal_glacia_cave_b2_red
   db $87 : dl WallSel_ExpandedPal_hos_timber_a
+  db $8C : dl WallSel_ExpandedPal_kalyxo_regional_caves
+  db $8D : dl WallSel_ExpandedPal_kalyxo_regional_caves_p02
+  db $8E : dl WallSel_ExpandedPal_kalyxo_regional_caves_p0e
   db $85 : dl WallSel_ExpandedPal_zora_dark_v10
 WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $8A, $06 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot3
   db $8A, $1F : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot5
   db $8A, $18 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot6
+  db $8C, $03 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
+  db $8C, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $81, $61 : dl Oracle_GlaciaCave_Slot0_61
   db $81, $14 : dl Oracle_GlaciaCave_Slot2_14
   db $81, $27 : dl Oracle_GlaciaCave_Slot5_27
@@ -591,8 +671,14 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $82, $61 : dl Oracle_GlaciaEstate_Slot0_61
   db $82, $14 : dl Oracle_GlaciaEstate_Slot2_14
   db $82, $27 : dl Oracle_GlaciaEstate_Slot5_27
+  db $8D, $03 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
+  db $8D, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
+  db $8E, $03 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
+  db $8E, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $8B, $5D : dl WallSel_SyncStream_shrine_power_lava_5d
 WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00
+  db $84 : dl Oracle_D6FacetedDoor_PatternLookup, 0, Oracle_D6FacetedArt_StairUp_N, Oracle_D6FacetedArt_StairDown_N
+  db $83 : dl Oracle_D6TimberDoor_PatternLookup, 0, Oracle_D6TimberArt_StairUp_N, Oracle_D6TimberArt_StairDown_N
   db $81 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
   db $89 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
   db $82 : dl Oracle_EstateDoor_PatternLookup, Oracle_EstateArt_Grandexit_S, Oracle_EstateArt_StairUp_N, Oracle_EstateArt_StairDown_N
@@ -605,6 +691,10 @@ WallSel_KitRemap_d3_kalyxo_throne_059_slot5:  ; d3_kalyxo_throne_059 slot 5
   incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot5.lz2"
 WallSel_KitRemap_d3_kalyxo_throne_059_slot6:  ; d3_kalyxo_throne_059 slot 6
   incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot6.lz2"
+WallSel_KitRemap_kalyxo_regional_caves_slot1:  ; kalyxo_regional_caves slot 1
+  incbin "Dungeons/Data/kits/kalyxo_regional_caves.slot1.lz2"
+WallSel_KitRemap_kalyxo_regional_caves_slot3:  ; kalyxo_regional_caves slot 3
+  incbin "Dungeons/Data/kits/kalyxo_regional_caves.slot3.lz2"
 WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
   incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $64C000, "bank $64 kit streams exceeded $64A000-$64BFFF"

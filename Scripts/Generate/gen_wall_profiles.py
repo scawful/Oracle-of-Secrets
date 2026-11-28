@@ -1093,23 +1093,6 @@ def render() -> str:
         E("  RTS")
     E("WallSel_KitPatchPtr:")
     E("  dw " + ", ".join(f"WallSel_KitPatch{k['_index']}" for k in routed))
-    E("; Sync-style tile types (for kits with private_row=null, e.g. OOSG World-3 kits). M=8 X=8.")
-    E("WallSel_SyncStyleTileAttr:")
-    if sync_tile_kits:
-        E("  JSL WallSel_GetSyncStyle")
-        for s_idx, k in enumerate(sync_tile_kits):
-            st = hx(k["sync_style"])
-            E(f"  CMP.b #${st:02X} : BEQ + : BRL .sync_tt_next_{s_idx} : +")
-            by_type_s: dict[int, list[int]] = collections.defaultdict(list)
-            for n, t in sorted(k["_types"].items()):
-                by_type_s[t].append(n)
-            for t in sorted(by_type_s):
-                E(f"  LDA.b #${t:02X}")
-                for n in by_type_s[t]:
-                    E(f"  STA.l $7EFE00+${n:03X}")
-            E("  RTS")
-            E(f".sync_tt_next_{s_idx}")
-    E("  RTS")
     sync_style = [0] * ROOM_COUNT
     for p, _doc, _cls, k in words_by_profile:
         st = hx(k.get("sync_style")) if k else None
@@ -1137,6 +1120,38 @@ def render() -> str:
     E(".none")
     E("  PLP")
     E("  LDA.b #$00")
+    E("  RTL")
+    E("; Sync-style tile types (for kits with private_row=null or light-world sync_style). M=8 X=8.")
+    E("WallSel_SyncStyleTileAttr:")
+    if sync_tile_kits:
+        E("  JSL WallSel_GetSyncStyle")
+        grouped_sync: list[tuple[list[int], dict[int, int]]] = []
+        sig_index: dict[tuple[tuple[int, int], ...], int] = {}
+        for k in sync_tile_kits:
+            st = hx(k["sync_style"])
+            sig = tuple(sorted(k["_types"].items()))
+            if sig in sig_index:
+                grouped_sync[sig_index[sig]][0].append(st)
+            else:
+                sig_index[sig] = len(grouped_sync)
+                grouped_sync.append(([st], k["_types"]))
+        for s_idx, (styles, tmap) in enumerate(grouped_sync):
+            if len(styles) == 1:
+                E(f"  CMP.b #${styles[0]:02X} : BEQ + : BRL .sync_tt_next_{s_idx} : +")
+            else:
+                for st in styles:
+                    E(f"  CMP.b #${st:02X} : BEQ .sync_tt_body_{s_idx}")
+                E(f"  BRL .sync_tt_next_{s_idx}")
+                E(f".sync_tt_body_{s_idx}")
+            by_type_s: dict[int, list[int]] = collections.defaultdict(list)
+            for n, t in sorted(tmap.items()):
+                by_type_s[t].append(n)
+            for t in sorted(by_type_s):
+                E(f"  LDA.b #${t:02X}")
+                for n in by_type_s[t]:
+                    E(f"  STA.l $7EFE00+${n:03X}")
+            E("  RTL")
+            E(f".sync_tt_next_{s_idx}")
     E("  RTL")
     E("assert pc() <= $63F000, \"WallSel_RoomSyncStyle exceeded $63E800-$63EFFF\"")
     E("pullpc")

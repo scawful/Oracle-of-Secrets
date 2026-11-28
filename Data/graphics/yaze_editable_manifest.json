@@ -6802,7 +6802,7 @@
     {
       "id": "glacia_estate_timber",
       "category": "dungeon_kits",
-      "label": "D5 Glacia Estate \u2014 Citadel Walls, Doors, Pilasters & Corner Braces (6p 3BPP)",
+      "label": "D5 Glacia Estate \u2014 MC Frozen-Timber Walls, Doors & House Pilasters Kit (5p 3BPP)",
       "compiled_4bpp": "Data/graphics/editable/mc_kits/glacia_estate_timber/glacia_estate_timber_yaze_4bpp.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/mc_kits/glacia_estate_timber/glacia_estate_timber_editable.png",
@@ -6859,8 +6859,8 @@
       "tile_layout": {
         "kind": "linear_4bpp",
         "sheet_width": 128,
-        "sheet_height": 192,
-        "compiled_bytes": 12288,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
         "pages": [
           {
             "offset": 0,
@@ -6891,17 +6891,11 @@
             "hex": "0x2000",
             "palette": "doors",
             "label": "Slot 5 \u2014 Timber Pilasters & Preserved Gargoyles ($140-$17F)"
-          },
-          {
-            "offset": 10240,
-            "hex": "0x2800",
-            "palette": "primary",
-            "label": "Slot 1 \u2014 Corner Brace Sides ($040-$07F)"
           }
         ]
       },
       "guardrails": {
-        "max_bytes": 12288,
+        "max_bytes": 10240,
         "allowed_indices": [
           0,
           1,
@@ -6912,7 +6906,7 @@
           6,
           7
         ],
-        "dma_budget": "6x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "dma_budget": "5x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
         "strict_gutters": true
       }
     },
@@ -7026,7 +7020,7 @@
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"
+            "label": "Slot 5 ($29 remap) \u2014 Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)"
           }
         ]
       },
@@ -7156,7 +7150,7 @@
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"
+            "label": "Slot 5 ($29 remap) \u2014 Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)"
           }
         ]
       },

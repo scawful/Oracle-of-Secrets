@@ -1,0 +1,7307 @@
+{
+  "schema_version": 1,
+  "catalog_type": "dungeons",
+  "generated_at": "2026-11-28T19:34:29Z",
+  "rebuilt_root": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons",
+  "sheet_inventory": {
+    "DeepwoodShrine1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p1",
+      "sha256": "9baa02eb7e92b62b0dc9b644987540d9d852f4b85720ebb2a8c3afed3fa147d3",
+      "palbar_y": 128,
+      "palbar_bg_rgb": [
+        248,
+        248,
+        168
+      ],
+      "palbar_swatches_15": [
+        [
+          8,
+          8,
+          40
+        ],
+        [
+          64,
+          56,
+          104
+        ],
+        [
+          112,
+          104,
+          128
+        ],
+        [
+          136,
+          152,
+          176
+        ],
+        [
+          192,
+          200,
+          200
+        ],
+        [
+          216,
+          224,
+          224
+        ],
+        [
+          248,
+          248,
+          248
+        ],
+        [
+          56,
+          40,
+          80
+        ],
+        [
+          104,
+          72,
+          128
+        ],
+        [
+          112,
+          104,
+          144
+        ],
+        [
+          168,
+          160,
+          200
+        ],
+        [
+          200,
+          200,
+          208
+        ],
+        [
+          112,
+          168,
+          72
+        ],
+        [
+          120,
+          176,
+          80
+        ],
+        [
+          160,
+          200,
+          88
+        ]
+      ]
+    },
+    "DeepwoodShrine1.5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.5.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p1",
+      "sha256": "a814b9ba19219869f10ddba05fdfa2a40f628e8f7ef5c14260461b76c7b4a867",
+      "palbar_y": 128,
+      "palbar_bg_rgb": [
+        248,
+        248,
+        168
+      ],
+      "palbar_swatches_15": [
+        [
+          8,
+          8,
+          40
+        ],
+        [
+          16,
+          24,
+          64
+        ],
+        [
+          32,
+          48,
+          104
+        ],
+        [
+          40,
+          64,
+          128
+        ],
+        [
+          56,
+          104,
+          144
+        ],
+        [
+          144,
+          152,
+          160
+        ],
+        [
+          208,
+          192,
+          184
+        ],
+        [
+          120,
+          176,
+          80
+        ],
+        [
+          160,
+          200,
+          88
+        ],
+        [
+          24,
+          48,
+          72
+        ],
+        [
+          32,
+          88,
+          104
+        ],
+        [
+          48,
+          128,
+          120
+        ],
+        [
+          40,
+          176,
+          152
+        ],
+        [
+          168,
+          168,
+          192
+        ],
+        [
+          0,
+          216,
+          144
+        ]
+      ],
+      "palette_variant_of": "DeepwoodShrine1.png",
+      "notes": "Submerged/alt-palette variant; 0/1024 non-1:1 tile differences vs DeepwoodShrine1.png"
+    },
+    "DeepwoodShrine2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine2.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p2",
+      "sha256": "ad96af285d0547b9b380b43da13d995679b97d6e0437a0707568c6cd562f1831",
+      "shares_upper_half_with": "DeepwoodShrine1.png [y=128..256]"
+    },
+    "DeepwoodShrine2.5.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine2.5.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p2",
+      "sha256": "95d9a9f705111c8aa81a2822cc66f18c8a02806234848166cbcfe9cbd3593c7f",
+      "palette_variant_of": "DeepwoodShrine2.png",
+      "notes": "Submerged/alt-palette variant; 0/1024 non-1:1 tile differences vs DeepwoodShrine2.png"
+    },
+    "CaveOfFlames1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/CaveOfFlames1.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p1",
+      "sha256": "9d50bdfe1de450108f432b2282379c47f927a35ac9b49a793f5b31274dfc7887",
+      "palbar_y": 128,
+      "palbar_bg_rgb": [
+        48,
+        160,
+        120
+      ],
+      "palbar_swatches_15": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          56,
+          24,
+          16
+        ],
+        [
+          96,
+          40,
+          24
+        ],
+        [
+          136,
+          48,
+          32
+        ],
+        [
+          184,
+          64,
+          40
+        ],
+        [
+          224,
+          128,
+          48
+        ],
+        [
+          248,
+          192,
+          72
+        ],
+        [
+          128,
+          96,
+          32
+        ],
+        [
+          184,
+          136,
+          40
+        ],
+        [
+          216,
+          160,
+          48
+        ],
+        [
+          112,
+          64,
+          56
+        ],
+        [
+          144,
+          96,
+          80
+        ],
+        [
+          184,
+          144,
+          112
+        ],
+        [
+          232,
+          192,
+          152
+        ],
+        [
+          248,
+          216,
+          160
+        ]
+      ]
+    },
+    "CaveOfFlames2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/CaveOfFlames2.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p2",
+      "sha256": "017df02bb5bfd10c4371b4a5827b846ac8ad27de1fae4fc4f4c5ca6754365209",
+      "shares_upper_half_with": "CaveOfFlames1.png [y=128..256]"
+    },
+    "TempleOfDroplets1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/TempleOfDroplets1.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p1",
+      "sha256": "84dab606ddb28d6f4938f4329fcbf21c8d0aaff59e3527126af36069ac8345df",
+      "palbar_y": 128,
+      "palbar_bg_rgb": [
+        0,
+        136,
+        0
+      ],
+      "palbar_swatches_15": [
+        [
+          56,
+          48,
+          64
+        ],
+        [
+          88,
+          64,
+          104
+        ],
+        [
+          104,
+          88,
+          136
+        ],
+        [
+          144,
+          120,
+          176
+        ],
+        [
+          168,
+          144,
+          192
+        ],
+        [
+          192,
+          168,
+          208
+        ],
+        [
+          216,
+          200,
+          216
+        ],
+        [
+          64,
+          72,
+          120
+        ],
+        [
+          88,
+          96,
+          152
+        ],
+        [
+          112,
+          128,
+          184
+        ],
+        [
+          32,
+          40,
+          88
+        ],
+        [
+          56,
+          72,
+          152
+        ],
+        [
+          88,
+          112,
+          208
+        ],
+        [
+          112,
+          152,
+          240
+        ],
+        [
+          152,
+          216,
+          248
+        ]
+      ]
+    },
+    "TempleOfDroplets2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/TempleOfDroplets2.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p2",
+      "sha256": "3f05751a6939f94b907d7c5afe22a4fbf45914c6b58e7bebd05d6986f5915aba",
+      "shares_upper_half_with": "TempleOfDroplets1.png [y=128..256]"
+    },
+    "PalaceOfWinds1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/PalaceOfWinds1.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p1",
+      "sha256": "d0084b5944c07f94cb3eac7a3d03757010760543089f485d5e177d0fafcb0d1f",
+      "palbar_y": 128,
+      "palbar_bg_rgb": [
+        88,
+        136,
+        232
+      ],
+      "palbar_swatches_15": [
+        [
+          56,
+          32,
+          8
+        ],
+        [
+          72,
+          64,
+          32
+        ],
+        [
+          104,
+          80,
+          56
+        ],
+        [
+          152,
+          104,
+          88
+        ],
+        [
+          184,
+          120,
+          88
+        ],
+        [
+          208,
+          176,
+          88
+        ],
+        [
+          232,
+          216,
+          120
+        ],
+        [
+          248,
+          248,
+          160
+        ],
+        [
+          144,
+          128,
+          88
+        ],
+        [
+          168,
+          152,
+          112
+        ],
+        [
+          120,
+          104,
+          72
+        ],
+        [
+          152,
+          136,
+          88
+        ],
+        [
+          200,
+          176,
+          168
+        ],
+        [
+          240,
+          216,
+          208
+        ],
+        [
+          248,
+          232,
+          224
+        ]
+      ]
+    },
+    "PalaceOfWinds2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/PalaceOfWinds2.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p2",
+      "sha256": "144a48f588bce3c3c0af1d02fab66b523e65fc051641ba7ec696f43b7df5d4ff",
+      "shares_upper_half_with": "PalaceOfWinds1.png [y=128..256]"
+    },
+    "Sewer1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Sewer1.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p1",
+      "sha256": "1a3c1ae2b80ffa8c5a501ae6596a01062eb9cb81f5dd3c5656183ab70ad9cb97",
+      "palbar_y": 128,
+      "palbar_bg_rgb": [
+        112,
+        0,
+        96
+      ],
+      "palbar_swatches_15": [
+        [
+          32,
+          24,
+          40
+        ],
+        [
+          32,
+          32,
+          104
+        ],
+        [
+          56,
+          56,
+          144
+        ],
+        [
+          80,
+          80,
+          192
+        ],
+        [
+          120,
+          120,
+          200
+        ],
+        [
+          152,
+          152,
+          200
+        ],
+        [
+          192,
+          200,
+          216
+        ],
+        [
+          48,
+          64,
+          104
+        ],
+        [
+          64,
+          80,
+          136
+        ],
+        [
+          88,
+          96,
+          160
+        ],
+        [
+          104,
+          120,
+          200
+        ],
+        [
+          128,
+          144,
+          232
+        ],
+        [
+          152,
+          168,
+          248
+        ],
+        [
+          40,
+          104,
+          72
+        ],
+        [
+          168,
+          232,
+          248
+        ]
+      ]
+    },
+    "Sewer2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Sewer2.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p2",
+      "sha256": "c6a00d5fe1861036b33287e3f6bbfdc183c77c8f55a150fb912061a101b8e05d",
+      "shares_upper_half_with": "Sewer1.png [y=128..256]"
+    },
+    "minish_dungeon_01.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_01.png",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "format": "rm2k_chipset",
+      "sha256": "ce691a27cf861995c84d2157758566b8d0d182b4b5ad111a15a18c27274f85e8"
+    },
+    "minish_dungeon_02.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_02.png",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "format": "rm2k_chipset",
+      "sha256": "7f73ad56602ce1373dad1eb5ee3c8ef2a695c2fd782870063f384acbc3152f38"
+    },
+    "minish_dungeon_03.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_03.png",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "format": "rm2k_chipset",
+      "sha256": "98e70ba1e4a4a9529a7c6a84f9cfd66d73f4cd4f2e2d4299467fd2972b99900a"
+    },
+    "minish_dungeon_04.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_04.png",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "format": "rm2k_chipset",
+      "sha256": "7545474f16d348edd5d2f492914640dd1ce39e48d0e6f460f2429ab67f4fc579"
+    },
+    "MinishCave2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/MinishCave2.png",
+      "width": 480,
+      "height": 256,
+      "mode": "P",
+      "format": "rm2k_chipset",
+      "sha256": "ce049d4dd21f1dc021889450bda2950de1bec7cb0f9e79b0a738441aa1b799d5"
+    },
+    "minish_example_01..24.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style",
+      "count": 24,
+      "dungeon_ground_truth": {
+        "minish_example_21.png": {
+          "size": [
+            320,
+            240
+          ],
+          "matches_sheet": "minish_dungeon_01.png"
+        },
+        "minish_example_22.png": {
+          "size": [
+            320,
+            240
+          ],
+          "matches_sheet": "minish_dungeon_02.png"
+        },
+        "minish_example_23.png": {
+          "size": [
+            320,
+            240
+          ],
+          "matches_sheet": "minish_dungeon_03.png"
+        },
+        "minish_example_24.png": {
+          "size": [
+            320,
+            240
+          ],
+          "matches_sheet": "minish_dungeon_04.png"
+        }
+      },
+      "notes": "Ground-truth live Minish Cap / RM2K mockup screenshots used to verify door, stair, block, rock, and floor assemblies."
+    }
+  },
+  "objects": [
+    {
+      "id": "dws1_switch_round_up",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "switches",
+      "name": "Deepwood Shrine Round Floor Switch (Unpressed)",
+      "bbox": [
+        16,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.727,
+      "v_sym": 0.359,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_switch_round_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_switch_round_down",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "switches",
+      "name": "Deepwood Shrine Round Floor Switch (Pressed)",
+      "bbox": [
+        32,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.406,
+      "alttp_target_classes": [
+        "switch_round_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_switch_round_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_switch_square_up",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "switches",
+      "name": "Deepwood Shrine Square Floor Switch (Unpressed)",
+      "bbox": [
+        48,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.789,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_switch_square_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_switch_square_down",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "switches",
+      "name": "Deepwood Shrine Square Floor Switch (Pressed)",
+      "bbox": [
+        64,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "switch_square_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_switch_square_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_pot_urn",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "props",
+      "name": "Deepwood Shrine Pot / Urn",
+      "bbox": [
+        80,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.773,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_pot_urn.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_block_push",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "blocks",
+      "name": "Deepwood Shrine Push Block",
+      "bbox": [
+        96,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "0x134",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_block_push.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_block_key_lock",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "blocks",
+      "name": "Deepwood Shrine Key Lock Block",
+      "bbox": [
+        112,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0xF98",
+        "key_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_block_key_lock.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_block_cracked",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "blocks",
+      "name": "Deepwood Shrine Cracked Bombable Block",
+      "bbox": [
+        128,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "cracked_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_block_cracked.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_chest_small",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "props",
+      "name": "Deepwood Shrine Small Chest (Closed)",
+      "bbox": [
+        176,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.852,
+      "v_sym": 0.078,
+      "alttp_target_classes": [
+        "chest_small"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_chest_small.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_floor_teleporter_pad",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "floors",
+      "name": "Deepwood Shrine Teleporter / Warp Pad",
+      "bbox": [
+        80,
+        152,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.883,
+      "v_sym": 0.664,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor_pad"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_floor_teleporter_pad.png",
+      "notes": "MCGFX concentric warp pad (DeepwoodShrine1.png)"
+    },
+    {
+      "id": "dws1_floor_pattern_strip_8x16",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "floors",
+      "name": "Deepwood Shrine Patterned Swirl Floor Half-Strip (8x16)",
+      "bbox": [
+        144,
+        136,
+        8,
+        16
+      ],
+      "tile_dims": [
+        1,
+        2
+      ],
+      "h_sym": 0.391,
+      "v_sym": 0.781,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_floor_pattern_strip_8x16.png",
+      "notes": "Half-tile (8x16) swirl floor motif in DeepwoodShrine1.png (H-mirror for 16x16 tile)"
+    },
+    {
+      "id": "dws1_sub_switch_round_up",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "switches",
+      "name": "Deepwood Shrine Submerged Variant Round Floor Switch (Unpressed)",
+      "bbox": [
+        16,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.727,
+      "v_sym": 0.359,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_round_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_switch_round_down",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "switches",
+      "name": "Deepwood Shrine Submerged Variant Round Floor Switch (Pressed)",
+      "bbox": [
+        32,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.406,
+      "alttp_target_classes": [
+        "switch_round_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_round_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_switch_square_up",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "switches",
+      "name": "Deepwood Shrine Submerged Variant Square Floor Switch (Unpressed)",
+      "bbox": [
+        48,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.789,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_square_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_switch_square_down",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "switches",
+      "name": "Deepwood Shrine Submerged Variant Square Floor Switch (Pressed)",
+      "bbox": [
+        64,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "switch_square_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_square_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_pot_urn",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "props",
+      "name": "Deepwood Shrine Submerged Variant Pot / Urn",
+      "bbox": [
+        80,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.773,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_pot_urn.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_block_push",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "blocks",
+      "name": "Deepwood Shrine Submerged Variant Push Block",
+      "bbox": [
+        96,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "0x134",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_push.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_block_key_lock",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "blocks",
+      "name": "Deepwood Shrine Submerged Variant Key Lock Block",
+      "bbox": [
+        112,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0xF98",
+        "key_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_key_lock.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_block_cracked",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "blocks",
+      "name": "Deepwood Shrine Submerged Variant Cracked Bombable Block",
+      "bbox": [
+        128,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "cracked_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_cracked.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_chest_small",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "props",
+      "name": "Deepwood Shrine Submerged Variant Small Chest (Closed)",
+      "bbox": [
+        176,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.852,
+      "v_sym": 0.078,
+      "alttp_target_classes": [
+        "chest_small"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_chest_small.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_floor_teleporter_pad",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "floors",
+      "name": "Deepwood Shrine Submerged Variant Teleporter / Warp Pad",
+      "bbox": [
+        80,
+        152,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.883,
+      "v_sym": 0.664,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor_pad"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_floor_teleporter_pad.png",
+      "notes": "MCGFX concentric warp pad (DeepwoodShrine1.5.png)"
+    },
+    {
+      "id": "dws1_sub_floor_pattern_strip_8x16",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "floors",
+      "name": "Deepwood Shrine Submerged Variant Patterned Swirl Floor Half-Strip (8x16)",
+      "bbox": [
+        144,
+        136,
+        8,
+        16
+      ],
+      "tile_dims": [
+        1,
+        2
+      ],
+      "h_sym": 0.391,
+      "v_sym": 0.781,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_floor_pattern_strip_8x16.png",
+      "notes": "Half-tile (8x16) swirl floor motif in DeepwoodShrine1.5.png (H-mirror for 16x16 tile)"
+    },
+    {
+      "id": "cof1_switch_round_up",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "switches",
+      "name": "Cave of Flames Round Floor Switch (Unpressed)",
+      "bbox": [
+        16,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.727,
+      "v_sym": 0.359,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_switch_round_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "cof1_switch_round_down",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "switches",
+      "name": "Cave of Flames Round Floor Switch (Pressed)",
+      "bbox": [
+        32,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.406,
+      "alttp_target_classes": [
+        "switch_round_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_switch_round_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "cof1_switch_square_up",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "switches",
+      "name": "Cave of Flames Square Floor Switch (Unpressed)",
+      "bbox": [
+        48,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.789,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_switch_square_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "cof1_switch_square_down",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "switches",
+      "name": "Cave of Flames Square Floor Switch (Pressed)",
+      "bbox": [
+        64,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "switch_square_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_switch_square_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "cof1_pot_urn",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "props",
+      "name": "Cave of Flames Pot / Urn",
+      "bbox": [
+        80,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.773,
+      "v_sym": 0.289,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_pot_urn.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "cof1_block_push",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "blocks",
+      "name": "Cave of Flames Push Block",
+      "bbox": [
+        96,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "0x134",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_block_push.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "cof1_block_key_lock",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "blocks",
+      "name": "Cave of Flames Key Lock Block",
+      "bbox": [
+        112,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0xF98",
+        "key_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_block_key_lock.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "cof1_block_cracked",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "blocks",
+      "name": "Cave of Flames Cracked Bombable Block",
+      "bbox": [
+        128,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "cracked_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_block_cracked.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "cof1_chest_small",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "props",
+      "name": "Cave of Flames Small Chest (Closed)",
+      "bbox": [
+        176,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.109,
+      "alttp_target_classes": [
+        "chest_small"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_chest_small.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
+    },
+    {
+      "id": "tod1_switch_round_up",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "switches",
+      "name": "Temple of Droplets Round Floor Switch (Unpressed)",
+      "bbox": [
+        16,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.727,
+      "v_sym": 0.422,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_switch_round_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_switch_round_down",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "switches",
+      "name": "Temple of Droplets Round Floor Switch (Pressed)",
+      "bbox": [
+        32,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.406,
+      "alttp_target_classes": [
+        "switch_round_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_switch_round_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_switch_square_up",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "switches",
+      "name": "Temple of Droplets Square Floor Switch (Unpressed)",
+      "bbox": [
+        48,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.836,
+      "v_sym": 0.336,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_switch_square_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_switch_square_down",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "switches",
+      "name": "Temple of Droplets Square Floor Switch (Pressed)",
+      "bbox": [
+        64,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "switch_square_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_switch_square_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_pot_urn",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "props",
+      "name": "Temple of Droplets Pot / Urn",
+      "bbox": [
+        80,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.766,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_pot_urn.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_block_push",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "blocks",
+      "name": "Temple of Droplets Push Block",
+      "bbox": [
+        96,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "0x134",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_block_push.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_block_key_lock",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "blocks",
+      "name": "Temple of Droplets Key Lock Block",
+      "bbox": [
+        112,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0xF98",
+        "key_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_block_key_lock.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_block_cracked",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "blocks",
+      "name": "Temple of Droplets Cracked Bombable Block",
+      "bbox": [
+        128,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "cracked_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_block_cracked.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_chest_small",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "props",
+      "name": "Temple of Droplets Small Chest (Closed)",
+      "bbox": [
+        176,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.812,
+      "v_sym": 0.109,
+      "alttp_target_classes": [
+        "chest_small"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_chest_small.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_floor_teleporter_pad",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "floors",
+      "name": "Temple of Droplets Teleporter / Warp Pad",
+      "bbox": [
+        80,
+        152,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.539,
+      "v_sym": 0.328,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor_pad"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_floor_teleporter_pad.png",
+      "notes": "MCGFX concentric warp pad (TempleOfDroplets1.png)"
+    },
+    {
+      "id": "tod1_floor_pattern_strip_8x16",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "floors",
+      "name": "Temple of Droplets Patterned Swirl Floor Half-Strip (8x16)",
+      "bbox": [
+        144,
+        136,
+        8,
+        16
+      ],
+      "tile_dims": [
+        1,
+        2
+      ],
+      "h_sym": 0.391,
+      "v_sym": 0.781,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_floor_pattern_strip_8x16.png",
+      "notes": "Half-tile (8x16) swirl floor motif in TempleOfDroplets1.png (H-mirror for 16x16 tile)"
+    },
+    {
+      "id": "pow1_switch_round_up",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "switches",
+      "name": "Palace of Winds Round Floor Switch (Unpressed)",
+      "bbox": [
+        16,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.727,
+      "v_sym": 0.359,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_switch_round_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_switch_round_down",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "switches",
+      "name": "Palace of Winds Round Floor Switch (Pressed)",
+      "bbox": [
+        32,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.406,
+      "alttp_target_classes": [
+        "switch_round_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_switch_round_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_switch_square_up",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "switches",
+      "name": "Palace of Winds Square Floor Switch (Unpressed)",
+      "bbox": [
+        48,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.789,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_switch_square_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_switch_square_down",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "switches",
+      "name": "Palace of Winds Square Floor Switch (Pressed)",
+      "bbox": [
+        64,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "switch_square_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_switch_square_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_pot_urn",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "props",
+      "name": "Palace of Winds Pot / Urn",
+      "bbox": [
+        80,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.852,
+      "v_sym": 0.422,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_pot_urn.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_block_push",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "blocks",
+      "name": "Palace of Winds Push Block",
+      "bbox": [
+        96,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "0x134",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_block_push.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_block_key_lock",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "blocks",
+      "name": "Palace of Winds Key Lock Block",
+      "bbox": [
+        112,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0xF98",
+        "key_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_block_key_lock.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_block_cracked",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "blocks",
+      "name": "Palace of Winds Cracked Bombable Block",
+      "bbox": [
+        128,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "cracked_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_block_cracked.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_chest_small",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "props",
+      "name": "Palace of Winds Small Chest (Closed)",
+      "bbox": [
+        176,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.789,
+      "v_sym": 0.188,
+      "alttp_target_classes": [
+        "chest_small"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_chest_small.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_floor_teleporter_pad",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "floors",
+      "name": "Palace of Winds Teleporter / Warp Pad",
+      "bbox": [
+        80,
+        152,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.086,
+      "v_sym": 0.078,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor_pad"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_floor_teleporter_pad.png",
+      "notes": "MCGFX concentric warp pad (PalaceOfWinds1.png)"
+    },
+    {
+      "id": "pow1_floor_pattern_strip_8x16",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "floors",
+      "name": "Palace of Winds Patterned Swirl Floor Half-Strip (8x16)",
+      "bbox": [
+        144,
+        136,
+        8,
+        16
+      ],
+      "tile_dims": [
+        1,
+        2
+      ],
+      "h_sym": 0.391,
+      "v_sym": 0.781,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_floor_pattern_strip_8x16.png",
+      "notes": "Half-tile (8x16) swirl floor motif in PalaceOfWinds1.png (H-mirror for 16x16 tile)"
+    },
+    {
+      "id": "sew1_switch_round_up",
+      "source_sheet": "Sewer1.png",
+      "category": "switches",
+      "name": "Hyrule Sewer Round Floor Switch (Unpressed)",
+      "bbox": [
+        16,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.719,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_switch_round_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_switch_round_down",
+      "source_sheet": "Sewer1.png",
+      "category": "switches",
+      "name": "Hyrule Sewer Round Floor Switch (Pressed)",
+      "bbox": [
+        32,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.445,
+      "alttp_target_classes": [
+        "switch_round_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_switch_round_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_switch_square_up",
+      "source_sheet": "Sewer1.png",
+      "category": "switches",
+      "name": "Hyrule Sewer Square Floor Switch (Unpressed)",
+      "bbox": [
+        48,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.789,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_switch_square_up.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_switch_square_down",
+      "source_sheet": "Sewer1.png",
+      "category": "switches",
+      "name": "Hyrule Sewer Square Floor Switch (Pressed)",
+      "bbox": [
+        64,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.523,
+      "alttp_target_classes": [
+        "switch_square_down"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_switch_square_down.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_pot_urn",
+      "source_sheet": "Sewer1.png",
+      "category": "props",
+      "name": "Hyrule Sewer Pot / Urn",
+      "bbox": [
+        80,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.719,
+      "v_sym": 0.344,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_pot_urn.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_block_push",
+      "source_sheet": "Sewer1.png",
+      "category": "blocks",
+      "name": "Hyrule Sewer Push Block",
+      "bbox": [
+        96,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "0x134",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_block_push.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_block_key_lock",
+      "source_sheet": "Sewer1.png",
+      "category": "blocks",
+      "name": "Hyrule Sewer Key Lock Block",
+      "bbox": [
+        112,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "0xF98",
+        "key_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_block_key_lock.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_block_cracked",
+      "source_sheet": "Sewer1.png",
+      "category": "blocks",
+      "name": "Hyrule Sewer Cracked Bombable Block",
+      "bbox": [
+        128,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.523,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "cracked_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_block_cracked.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_chest_small",
+      "source_sheet": "Sewer1.png",
+      "category": "props",
+      "name": "Hyrule Sewer Small Chest (Closed)",
+      "bbox": [
+        176,
+        136,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.812,
+      "v_sym": 0.109,
+      "alttp_target_classes": [
+        "chest_small"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_chest_small.png",
+      "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
+    },
+    {
+      "id": "sew1_floor_teleporter_pad",
+      "source_sheet": "Sewer1.png",
+      "category": "floors",
+      "name": "Hyrule Sewer Teleporter / Warp Pad",
+      "bbox": [
+        80,
+        152,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.891,
+      "v_sym": 0.688,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor_pad"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_floor_teleporter_pad.png",
+      "notes": "MCGFX concentric warp pad (Sewer1.png)"
+    },
+    {
+      "id": "sew1_floor_pattern_strip_8x16",
+      "source_sheet": "Sewer1.png",
+      "category": "floors",
+      "name": "Hyrule Sewer Patterned Swirl Floor Half-Strip (8x16)",
+      "bbox": [
+        144,
+        136,
+        8,
+        16
+      ],
+      "tile_dims": [
+        1,
+        2
+      ],
+      "h_sym": 0.391,
+      "v_sym": 0.781,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_floor_pattern_strip_8x16.png",
+      "notes": "Half-tile (8x16) swirl floor motif in Sewer1.png (H-mirror for 16x16 tile)"
+    },
+    {
+      "id": "cof1_wall_outer_nw",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "walls",
+      "name": "Cave of Flames Timber NW Outer Corner",
+      "bbox": [
+        0,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.164,
+      "v_sym": 0.199,
+      "alttp_target_classes": [
+        "0x100"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_wall_outer_nw.png",
+      "notes": "32x32 timber/magma NW outer corner with spiral log post in CaveOfFlames1.png"
+    },
+    {
+      "id": "cof1_wall_n",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "walls",
+      "name": "Cave of Flames Timber North Wall Bay",
+      "bbox": [
+        32,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.395,
+      "v_sym": 0.129,
+      "alttp_target_classes": [
+        "0x001",
+        "0x003"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_wall_n.png",
+      "notes": "32x32 north timber-braced rock wall bay in CaveOfFlames1.png"
+    },
+    {
+      "id": "cof1_wall_s",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "walls",
+      "name": "Cave of Flames Timber South Wall Bay",
+      "bbox": [
+        32,
+        224,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.137,
+      "v_sym": 0.369,
+      "alttp_target_classes": [
+        "0x002",
+        "0x004"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_wall_s.png",
+      "notes": "32x32 south timber-braced rock wall bay in CaveOfFlames1.png"
+    },
+    {
+      "id": "cof1_wall_w",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "walls",
+      "name": "Cave of Flames Timber West Wall",
+      "bbox": [
+        96,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.127,
+      "v_sym": 0.373,
+      "alttp_target_classes": [
+        "0x061",
+        "0x063"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_wall_w.png",
+      "notes": "32x32 west timber-braced rock wall in CaveOfFlames1.png"
+    },
+    {
+      "id": "cof1_stair_ns_rebuilt",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "stairs",
+      "name": "Cave of Flames Wide N/S Timber Stairs (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.102,
+      "alttp_target_classes": [
+        "0x138",
+        "0x139",
+        "0x021",
+        "0x132",
+        "stair_up_n",
+        "stair_down_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_stair_ns_rebuilt.png",
+      "notes": "Rebuilt 1:1 6x4 N/S wide stairs by H-mirroring CoF1 left half [0x80,0x20,24,32]",
+      "assembly_parts": [
+        {
+          "sheet": "CaveOfFlames1.png",
+          "bbox": [
+            128,
+            32,
+            24,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ],
+          "hflip": false
+        },
+        {
+          "sheet": "CaveOfFlames1.png",
+          "bbox": [
+            128,
+            32,
+            24,
+            32
+          ],
+          "dst": [
+            24,
+            0
+          ],
+          "hflip": true
+        }
+      ]
+    },
+    {
+      "id": "cof1_lever_left",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "switches",
+      "name": "Cave of Flames Minecart Lever (Left)",
+      "bbox": [
+        80,
+        32,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.773,
+      "v_sym": 0.055,
+      "alttp_target_classes": [
+        "lever_switch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_lever_left.png",
+      "notes": "CoF1 minecart track lever switch (left state)"
+    },
+    {
+      "id": "cof1_lever_right",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "switches",
+      "name": "Cave of Flames Minecart Lever (Right)",
+      "bbox": [
+        96,
+        32,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.047,
+      "v_sym": 0.383,
+      "alttp_target_classes": [
+        "lever_switch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_lever_right.png",
+      "notes": "CoF1 minecart track lever switch (right state)"
+    },
+    {
+      "id": "cof1_minecart_tracks_set",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "props",
+      "name": "Cave of Flames Minecart Track Set",
+      "bbox": [
+        0,
+        64,
+        80,
+        24
+      ],
+      "tile_dims": [
+        10,
+        3
+      ],
+      "h_sym": 0.15,
+      "v_sym": 0.199,
+      "alttp_target_classes": [
+        "0x031",
+        "minecart_track"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_minecart_tracks_set.png",
+      "notes": "Curved, straight, and crossing minecart tracks in CoF1 (0..80, 64..88)"
+    },
+    {
+      "id": "cof1_floor_cracked_sand",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "floors",
+      "name": "Cave of Flames Cracked Ochre Sand Floor",
+      "bbox": [
+        224,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.799,
+      "v_sym": 0.691,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "0x0C7",
+        "0x0E0",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_floor_cracked_sand.png",
+      "notes": "32x32 cracked sand/earth floor tile in CoF1 (224,192)"
+    },
+    {
+      "id": "cof1_lava_pool",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "animated",
+      "name": "Cave of Flames Bubbling Lava Texture",
+      "bbox": [
+        208,
+        96,
+        48,
+        24
+      ],
+      "tile_dims": [
+        6,
+        3
+      ],
+      "h_sym": 0.207,
+      "v_sym": 0.12,
+      "alttp_target_classes": [
+        "lava_anim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_lava_pool.png",
+      "notes": "48x24 animated magma/lava texture bank in CoF1 (208,96)"
+    },
+    {
+      "id": "cof2_boulders_cluster",
+      "source_sheet": "CaveOfFlames2.png",
+      "category": "rocks",
+      "name": "Cave of Flames Glowing Magma Boulders",
+      "bbox": [
+        128,
+        224,
+        40,
+        32
+      ],
+      "tile_dims": [
+        5,
+        4
+      ],
+      "h_sym": 0.208,
+      "v_sym": 0.1,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "0x0DD",
+        "boulder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof2_boulders_cluster.png",
+      "notes": "40x32 glowing boulders and rocks in CoF2 (128,224,40,32; excludes right jamb edge)"
+    },
+    {
+      "id": "cof2_door_open_n_rebuilt",
+      "source_sheet": "CaveOfFlames2.png",
+      "category": "doors",
+      "name": "Cave of Flames N Open Timber Doorway (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.315,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof2_door_open_n_rebuilt.png",
+      "notes": "Rebuilt 1:1 6x4 N open timber doorway by H-mirroring CoF2 left half [0x90,0x60,24,32]",
+      "assembly_parts": [
+        {
+          "sheet": "CaveOfFlames2.png",
+          "bbox": [
+            144,
+            96,
+            24,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ],
+          "hflip": false
+        },
+        {
+          "sheet": "CaveOfFlames2.png",
+          "bbox": [
+            144,
+            96,
+            24,
+            32
+          ],
+          "dst": [
+            24,
+            0
+          ],
+          "hflip": true
+        }
+      ]
+    },
+    {
+      "id": "md02_wall_n",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Timber North Wall",
+      "bbox": [
+        256,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.393,
+      "v_sym": 0.129,
+      "alttp_target_classes": [
+        "0x001",
+        "0x003"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_wall_n.png",
+      "notes": "Literal md02 wall/corner ((256, 0, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_wall_s",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Timber South Wall",
+      "bbox": [
+        256,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.369,
+      "v_sym": 0.137,
+      "alttp_target_classes": [
+        "0x002",
+        "0x004"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_wall_s.png",
+      "notes": "Literal md02 wall/corner ((256, 32, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_wall_w",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Timber West Wall",
+      "bbox": [
+        224,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.137,
+      "v_sym": 0.369,
+      "alttp_target_classes": [
+        "0x061",
+        "0x063"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_wall_w.png",
+      "notes": "Literal md02 wall/corner ((224, 0, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_wall_e",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Timber East Wall",
+      "bbox": [
+        192,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.129,
+      "v_sym": 0.395,
+      "alttp_target_classes": [
+        "0x062",
+        "0x064"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_wall_e.png",
+      "notes": "Literal md02 wall/corner ((192, 0, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_corner_outer_nw",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Outer Corner NW",
+      "bbox": [
+        192,
+        80,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.164,
+      "v_sym": 0.199,
+      "alttp_target_classes": [
+        "0x100",
+        "0x108"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_nw.png",
+      "notes": "Literal md02 wall/corner ((192, 80, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_corner_outer_ne",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Outer Corner NE",
+      "bbox": [
+        224,
+        80,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.164,
+      "v_sym": 0.199,
+      "alttp_target_classes": [
+        "0x102",
+        "0x10A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_ne.png",
+      "notes": "Literal md02 wall/corner ((224, 80, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_corner_outer_sw",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Outer Corner SW",
+      "bbox": [
+        192,
+        112,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.076,
+      "v_sym": 0.188,
+      "alttp_target_classes": [
+        "0x101",
+        "0x109"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_sw.png",
+      "notes": "Literal md02 wall/corner ((192, 112, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_corner_outer_se",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Outer Corner SE",
+      "bbox": [
+        224,
+        112,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.076,
+      "v_sym": 0.188,
+      "alttp_target_classes": [
+        "0x103",
+        "0x10B"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_se.png",
+      "notes": "Literal md02 wall/corner ((224, 112, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_corner_inner_nw",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Inner Corner NW",
+      "bbox": [
+        224,
+        208,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.311,
+      "v_sym": 0.277,
+      "alttp_target_classes": [
+        "0x104",
+        "0x10C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_nw.png",
+      "notes": "Literal md02 wall/corner ((224, 208, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_corner_inner_ne",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Inner Corner NE",
+      "bbox": [
+        192,
+        208,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.311,
+      "v_sym": 0.277,
+      "alttp_target_classes": [
+        "0x106",
+        "0x10E"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_ne.png",
+      "notes": "Literal md02 wall/corner ((192, 208, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_corner_inner_sw",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Inner Corner SW",
+      "bbox": [
+        224,
+        144,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.311,
+      "v_sym": 0.277,
+      "alttp_target_classes": [
+        "0x105",
+        "0x10D"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_sw.png",
+      "notes": "Literal md02 wall/corner ((224, 144, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_corner_inner_se",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "walls",
+      "name": "Cave of Flames Inner Corner SE",
+      "bbox": [
+        192,
+        144,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.311,
+      "v_sym": 0.277,
+      "alttp_target_classes": [
+        "0x107",
+        "0x10F"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_se.png",
+      "notes": "Literal md02 wall/corner ((192, 144, 32, 32)) matching minish_example_22.png"
+    },
+    {
+      "id": "md02_door_open_n",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames N Open Passage Base",
+      "bbox": [
+        352,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.977,
+      "v_sym": 0.16,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_open_n.png",
+      "notes": "N open doorway lower passage & floor threshold in md02 (H-sym ~0.977); pair with md02_arch_open_n [0x1B0,0x30,48,24]"
+    },
+    {
+      "id": "md02_arch_open_n",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames N Open Timber Arch Top",
+      "bbox": [
+        432,
+        48,
+        48,
+        24
+      ],
+      "tile_dims": [
+        6,
+        3
+      ],
+      "h_sym": 0.722,
+      "v_sym": 0.188,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_arch_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_arch_open_n.png",
+      "notes": "Top timber lintel arch for N/S open doorways (verified in ex22 [0xD0,0x08,48,40])"
+    },
+    {
+      "id": "md02_door_open_s",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames S Open Passage Base",
+      "bbox": [
+        288,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.977,
+      "v_sym": 0.16,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_open_s.png",
+      "notes": "S open doorway passage & jamb base in md02 [0x120,0xE0,48,32]"
+    },
+    {
+      "id": "ex22_door_open_n",
+      "source_sheet": "minish_example_22.png",
+      "category": "doors",
+      "name": "Cave of Flames N Open Timber Door (Live 6x4)",
+      "bbox": [
+        208,
+        16,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.751,
+      "v_sym": 0.133,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex22_door_open_n.png",
+      "notes": "Ground-truth live assembled N open timber doorway in minish_example_22.png [0xD0,0x10,48,32]"
+    },
+    {
+      "id": "ex22_door_open_s",
+      "source_sheet": "minish_example_22.png",
+      "category": "doors",
+      "name": "Cave of Flames S Open Timber Door (Live 6x4)",
+      "bbox": [
+        128,
+        208,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.728,
+      "v_sym": 0.182,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex22_door_open_s.png",
+      "notes": "Ground-truth live assembled S open timber doorway in minish_example_22.png [0x80,0xD0,48,32]"
+    },
+    {
+      "id": "md02_door_shutter_ns_wood",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames N/S Wooden Shutter Gate (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_n",
+        "door_shutter_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_shutter_ns_wood.png",
+      "notes": "Centered symmetric 6x4 wooden shutter rebuilt from md02 [0x140,0x40,48,32] left half (0x140..0x158) mirrored to eliminate 3px offset",
+      "assembly_parts": [
+        {
+          "sheet": "minish_dungeon_02.png",
+          "bbox": [
+            320,
+            64,
+            24,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ],
+          "hflip": false
+        },
+        {
+          "sheet": "minish_dungeon_02.png",
+          "bbox": [
+            320,
+            64,
+            24,
+            32
+          ],
+          "dst": [
+            24,
+            0
+          ],
+          "hflip": true
+        }
+      ]
+    },
+    {
+      "id": "ex22_door_shutter_w",
+      "source_sheet": "minish_example_22.png",
+      "category": "doors",
+      "name": "Cave of Flames W Steel-Slat Shutter (Live 4x6)",
+      "bbox": [
+        24,
+        96,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.095,
+      "v_sym": 0.56,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex22_door_shutter_w.png",
+      "notes": "Ground-truth Cave of Flames W closed steel-slat shutter inside timber arch (minish_example_22.png [0x18,0x60,32,48])"
+    },
+    {
+      "id": "ex22_door_shutter_e",
+      "source_sheet": "minish_example_22.png",
+      "category": "doors",
+      "name": "Cave of Flames E Steel-Slat Shutter (Mirrored 4x6)",
+      "bbox": [
+        24,
+        96,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.095,
+      "v_sym": 0.56,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex22_door_shutter_e.png",
+      "notes": "H-mirrored E closed steel-slat shutter from minish_example_22.png [0x18,0x60,32,48]"
+    },
+    {
+      "id": "cof_door_shutter_ns_steel",
+      "source_sheet": "minish_example_22.png",
+      "category": "doors",
+      "name": "Cave of Flames N/S Steel-Slat Shutter (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.646,
+      "v_sym": 0.138,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_n",
+        "door_shutter_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof_door_shutter_ns_steel.png",
+      "notes": "Rebuilt 6x4 N/S steel-slat shutter pairing ex22 N timber arch [0xD0,0x10,48,32] with rotated ex22 steel shutter slats",
+      "assembly_parts": [
+        {
+          "sheet": "minish_example_22.png",
+          "bbox": [
+            208,
+            16,
+            48,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ]
+        },
+        {
+          "sheet": "minish_example_22.png",
+          "bbox": [
+            32,
+            104,
+            16,
+            16
+          ],
+          "dst": [
+            16,
+            16
+          ],
+          "rotate": 90
+        }
+      ]
+    },
+    {
+      "id": "md02_door_key_n",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames N Small Key Door",
+      "bbox": [
+        336,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.73,
+      "v_sym": 0.107,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_key_n.png",
+      "notes": "Verified md02 N small key door [0x150,0x80,48,32] (timber arch + cyan-steel keyhole box)"
+    },
+    {
+      "id": "md02_door_key_s",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames S Small Key Door",
+      "bbox": [
+        432,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.73,
+      "v_sym": 0.107,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_key_s.png",
+      "notes": "Verified md02 S small key door [0x1B0,0x80,48,32]"
+    },
+    {
+      "id": "md02_door_key_w",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames W Small Key Door",
+      "bbox": [
+        400,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.107,
+      "v_sym": 0.73,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_key_w.png",
+      "notes": "Verified md02 W small key door [0x190,0x50,32,48] (4x6, V-sym=0.730; keyhole left, arch right)"
+    },
+    {
+      "id": "md02_door_key_e",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames E Small Key Door",
+      "bbox": [
+        448,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.107,
+      "v_sym": 0.73,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_key_e.png",
+      "notes": "Verified md02 E small key door [0x1C0,0x50,32,48] (4x6, V-sym=0.730; arch left, keyhole right)"
+    },
+    {
+      "id": "md02_door_bigkey_n",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames N Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        160,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.949,
+      "v_sym": 0.085,
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_n.png",
+      "notes": "Full 10x6 N boss/big-key door in md02 [0x190,0xA0,80,48] (H-sym=0.949)"
+    },
+    {
+      "id": "md02_door_bigkey_s",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames S Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        208,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.949,
+      "v_sym": 0.085,
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_s.png",
+      "notes": "Full 10x6 S boss/big-key door in md02 [0x190,0xD0,80,48] (H-sym=0.949)"
+    },
+    {
+      "id": "md02_door_bombable_ns",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames N/S Bombable Sealed Wall (48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.384,
+      "v_sym": 0.108,
+      "alttp_target_classes": [
+        "0x2E",
+        "door_bomb_sealed_n",
+        "door_bomb_sealed_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_bombable_ns.png",
+      "notes": "Seamless 6x4 N/S timber wall with centered bombable fissures built from md02 [256,0,32,32]",
+      "assembly_parts": [
+        {
+          "sheet": "minish_dungeon_02.png",
+          "bbox": [
+            256,
+            0,
+            32,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "md02_door_bombable_we",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames W/E Bombable Sealed Wall (32x48)",
+      "bbox": [
+        0,
+        0,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.152,
+      "v_sym": 0.395,
+      "alttp_target_classes": [
+        "0x2E",
+        "door_bomb_sealed_w",
+        "door_bomb_sealed_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_bombable_we.png",
+      "notes": "Seamless 4x6 W/E timber wall with centered bombable fissures built from md02 [224,0,32,32]",
+      "assembly_parts": [
+        {
+          "sheet": "minish_dungeon_02.png",
+          "bbox": [
+            224,
+            0,
+            32,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "md02_stair_we_w",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "stairs",
+      "name": "Cave of Flames West Staircase (NOT shutter)",
+      "bbox": [
+        288,
+        160,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.091,
+      "v_sym": 0.927,
+      "alttp_target_classes": [
+        "0x12D",
+        "0x12F",
+        "stair_we",
+        "stair_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_stair_we_w.png",
+      "notes": "VERIFIED W staircase in md02 [0x120,0xA0,32,48] (V-sym=0.927); NOT a shutter door"
+    },
+    {
+      "id": "md02_stair_we_e",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "stairs",
+      "name": "Cave of Flames East Staircase (NOT shutter)",
+      "bbox": [
+        320,
+        160,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.091,
+      "v_sym": 0.927,
+      "alttp_target_classes": [
+        "0x12E",
+        "0x130",
+        "stair_we",
+        "stair_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_stair_we_e.png",
+      "notes": "VERIFIED E staircase in md02 [0x140,0xA0,32,48] (V-sym=0.927); NOT a shutter door"
+    },
+    {
+      "id": "md02_stair_ns_6x4",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "stairs",
+      "name": "Cave of Flames N/S Wide Wooden Stairs (6x4)",
+      "bbox": [
+        352,
+        160,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.927,
+      "v_sym": 0.091,
+      "alttp_target_classes": [
+        "0x138",
+        "0x139",
+        "0x021",
+        "0x132",
+        "stair_up_n",
+        "stair_down_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_stair_ns_6x4.png",
+      "notes": "6x4 wide wooden N/S staircase in md02 [0x160,0xA0,48,32] (matches ex22 [0x30,0x08,48,32])"
+    },
+    {
+      "id": "md02_stair_ns_full",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "stairs",
+      "name": "Cave of Flames N/S Wide Wooden Stairs (Full 6x6)",
+      "bbox": [
+        352,
+        160,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.951,
+      "v_sym": 0.114,
+      "alttp_target_classes": [
+        "0x021",
+        "0x132",
+        "stair_ns"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_stair_ns_full.png",
+      "notes": "Full 6x6 N/S wide wooden staircase in md02 [0x160,0xA0,48,48]"
+    },
+    {
+      "id": "md02_block_push",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "blocks",
+      "name": "Cave of Flames Push Block",
+      "bbox": [
+        336,
+        112,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.789,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "0x134",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_block_push.png",
+      "notes": "Stone push block in md02 [0x150,0x70,16,16]"
+    },
+    {
+      "id": "md02_block_crystal_pink",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "blocks",
+      "name": "Cave of Flames Crystal Pad Block",
+      "bbox": [
+        384,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "crystal_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_block_crystal_pink.png",
+      "notes": "Pink glowing warp/crystal block in md02 [0x180,0x40,16,16] (seen in ex22 [0x90,0x50])"
+    },
+    {
+      "id": "md02_switch_square",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "switches",
+      "name": "Cave of Flames Square Floor Plate",
+      "bbox": [
+        352,
+        112,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_switch_square.png",
+      "notes": "Square floor plate in md02 [0x160,0x70,16,16]"
+    },
+    {
+      "id": "md02_switch_round",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "switches",
+      "name": "Cave of Flames Round Floor Switch",
+      "bbox": [
+        368,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.773,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_switch_round.png",
+      "notes": "Round recessed floor switch in md02 [0x170,0x50,16,16] (seen in ex22 [0x80,0x50])"
+    },
+    {
+      "id": "md02_rock_boulder_large",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "rocks",
+      "name": "Cave of Flames Large Cracked Boulder",
+      "bbox": [
+        400,
+        16,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.379,
+      "v_sym": 0.348,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "0x0DD",
+        "boulder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_rock_boulder_large.png",
+      "notes": "32x32 large cracked ochre boulder in md02 [0x190,0x10,32,32] (seen in ex22 [0x50,0x40])"
+    },
+    {
+      "id": "md02_rock_small",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "rocks",
+      "name": "Cave of Flames Small Cracked Rock",
+      "bbox": [
+        368,
+        48,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.438,
+      "v_sym": 0.336,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "rock"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_rock_small.png",
+      "notes": "16x16 small rock in md02 [0x170,0x30,16,16]"
+    },
+    {
+      "id": "md02_rock_pillar",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "rocks",
+      "name": "Cave of Flames Lava Stalagmite Rock",
+      "bbox": [
+        384,
+        32,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.414,
+      "v_sym": 0.035,
+      "alttp_target_classes": [
+        "0x0DD",
+        "rock_pillar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_rock_pillar.png",
+      "notes": "16x32 tall rock stalagmite in md02 [0x180,0x20,16,32] (seen in ex22 lava)"
+    },
+    {
+      "id": "md02_rock_lava_spire",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "rocks",
+      "name": "Cave of Flames Magma Spire",
+      "bbox": [
+        304,
+        128,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.449,
+      "v_sym": 0.039,
+      "alttp_target_classes": [
+        "0x0DD",
+        "rock_pillar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_rock_lava_spire.png",
+      "notes": "16x32 shaded magma rock spire in md02 [0x130,0x80,16,32]"
+    },
+    {
+      "id": "md02_torch_brazier_f0",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "props",
+      "name": "Cave of Flames Lit Brazier Torch (Frame 0)",
+      "bbox": [
+        64,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.703,
+      "v_sym": 0.344,
+      "alttp_target_classes": [
+        "torch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_torch_brazier_f0.png",
+      "notes": "16x16 lit brazier torch frame 0 in md02 [0x40,0x40,16,16]"
+    },
+    {
+      "id": "md02_torch_flame_anim",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "animated",
+      "name": "Cave of Flames Open Flame Frames (4x1)",
+      "bbox": [
+        48,
+        64,
+        16,
+        64
+      ],
+      "tile_dims": [
+        2,
+        8
+      ],
+      "h_sym": 0.543,
+      "v_sym": 0.152,
+      "alttp_target_classes": [
+        "torch",
+        "fire_anim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_torch_flame_anim.png",
+      "notes": "4 vertical 16x16 animated flame frames in md02 [0x30,0x40,16,64]"
+    },
+    {
+      "id": "md02_floor_sand",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "floors",
+      "name": "Cave of Flames Ochre Sand Floor",
+      "bbox": [
+        0,
+        128,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "0x0E0",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_floor_sand.png",
+      "notes": "Plain ochre sand floor tile in md02 [0x00,0x80,16,16]"
+    },
+    {
+      "id": "md02_floor_cracked",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "floors",
+      "name": "Cave of Flames Cracked Sand Floor",
+      "bbox": [
+        400,
+        48,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.793,
+      "v_sym": 0.793,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_floor_cracked.png",
+      "notes": "32x32 cracked sand floor tile in md02 [0x190,0x30,32,32]"
+    },
+    {
+      "id": "md02_carpet_magma_rim",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "floors",
+      "name": "Cave of Flames Magma Rim Floor Tile",
+      "bbox": [
+        288,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.918,
+      "v_sym": 0.928,
+      "alttp_target_classes": [
+        "0x0C7",
+        "carpet"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_carpet_magma_rim.png",
+      "notes": "32x32 lava/magma rimmed floor tile in md02 [0x120,0x40,32,32]"
+    },
+    {
+      "id": "md02_lava_anim",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "animated",
+      "name": "Cave of Flames Bubbling Lava Autotile",
+      "bbox": [
+        0,
+        192,
+        48,
+        64
+      ],
+      "tile_dims": [
+        6,
+        8
+      ],
+      "h_sym": 0.932,
+      "v_sym": 0.145,
+      "alttp_target_classes": [
+        "lava_anim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_lava_anim.png",
+      "notes": "48x64 bubbling magma/lava autotile bank in md02 [0x00,0xC0,48,64]"
+    },
+    {
+      "id": "md04_wall_n",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Stone North Wall",
+      "bbox": [
+        256,
+        0,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.484,
+      "v_sym": 0.113,
+      "alttp_target_classes": [
+        "0x001",
+        "0x003"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_wall_n.png",
+      "notes": "Literal md04 faceted rock wall/corner ((256, 0, 16, 32)) matching minish_example_24.png"
+    },
+    {
+      "id": "md04_wall_s",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Stone South Wall",
+      "bbox": [
+        256,
+        32,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.484,
+      "v_sym": 0.113,
+      "alttp_target_classes": [
+        "0x002",
+        "0x004"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_wall_s.png",
+      "notes": "Literal md04 faceted rock wall/corner ((256, 32, 16, 32)) matching minish_example_24.png"
+    },
+    {
+      "id": "md04_wall_w",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Stone West Wall",
+      "bbox": [
+        224,
+        0,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.113,
+      "v_sym": 0.496,
+      "alttp_target_classes": [
+        "0x061",
+        "0x063"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_wall_w.png",
+      "notes": "Literal md04 faceted rock wall/corner ((224, 0, 32, 16)) matching minish_example_24.png"
+    },
+    {
+      "id": "md04_wall_e",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Stone East Wall",
+      "bbox": [
+        192,
+        0,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.113,
+      "v_sym": 0.496,
+      "alttp_target_classes": [
+        "0x062",
+        "0x064"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_wall_e.png",
+      "notes": "Literal md04 faceted rock wall/corner ((192, 0, 32, 16)) matching minish_example_24.png"
+    },
+    {
+      "id": "md04_corner_outer_nw",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Stone Outer Corner NW",
+      "bbox": [
+        192,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.199,
+      "v_sym": 0.133,
+      "alttp_target_classes": [
+        "0x100",
+        "0x108"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_nw.png",
+      "notes": "Literal md04 faceted rock wall/corner ((192, 64, 32, 32)) matching minish_example_24.png"
+    },
+    {
+      "id": "md04_corner_outer_ne",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Stone Outer Corner NE",
+      "bbox": [
+        224,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.199,
+      "v_sym": 0.133,
+      "alttp_target_classes": [
+        "0x102",
+        "0x10A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_ne.png",
+      "notes": "Literal md04 faceted rock wall/corner ((224, 64, 32, 32)) matching minish_example_24.png"
+    },
+    {
+      "id": "md04_corner_outer_sw",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Stone Outer Corner SW",
+      "bbox": [
+        192,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.199,
+      "v_sym": 0.133,
+      "alttp_target_classes": [
+        "0x101",
+        "0x109"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_sw.png",
+      "notes": "Literal md04 faceted rock wall/corner ((192, 96, 32, 32)) matching minish_example_24.png"
+    },
+    {
+      "id": "md04_corner_outer_se",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Stone Outer Corner SE",
+      "bbox": [
+        224,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.133,
+      "v_sym": 0.199,
+      "alttp_target_classes": [
+        "0x103",
+        "0x10B"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_se.png",
+      "notes": "Literal md04 faceted rock wall/corner ((224, 96, 32, 32)) matching minish_example_24.png"
+    },
+    {
+      "id": "md04_corner_inner_crystal_x",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "walls",
+      "name": "Faceted Crystal X-Ridge Corner Block",
+      "bbox": [
+        192,
+        128,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.564,
+      "v_sym": 0.564,
+      "alttp_target_classes": [
+        "0x104",
+        "0x105",
+        "0x106",
+        "0x107"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_inner_crystal_x.png",
+      "notes": "Literal md04 faceted rock wall/corner ((192, 128, 64, 64)) matching minish_example_24.png"
+    },
+    {
+      "id": "tod1_wall_faceted_rock",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "walls",
+      "name": "Temple of Droplets Faceted Rock Wall",
+      "bbox": [
+        16,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.393,
+      "v_sym": 0.105,
+      "alttp_target_classes": [
+        "0x001",
+        "0x061"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_wall_faceted_rock.png",
+      "notes": "32x32 faceted stone wall in TempleOfDroplets1.png [16,192,32,32]"
+    },
+    {
+      "id": "tod2_crystal_ice_wall",
+      "source_sheet": "TempleOfDroplets2.png",
+      "category": "walls",
+      "name": "Temple of Droplets Full-Height Crystal Ice Wall",
+      "bbox": [
+        192,
+        192,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.147,
+      "v_sym": 0.146,
+      "alttp_target_classes": [
+        "0x090",
+        "0x091",
+        "0x0B6",
+        "0x0B7"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod2_crystal_ice_wall.png",
+      "notes": "48x48 full-height crystal ice/waterfall wall tiles in TempleOfDroplets2.png [192,192,48,48] (green bg cleared)"
+    },
+    {
+      "id": "tod1_ice_spikes",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "walls",
+      "name": "Temple of Droplets Crystal Ice Spikes",
+      "bbox": [
+        64,
+        192,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.414,
+      "v_sym": 0.099,
+      "alttp_target_classes": [
+        "ice_spikes"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_ice_spikes.png",
+      "notes": "32x24 translucent crystal ice spikes in TempleOfDroplets1.png [64,192,32,24]"
+    },
+    {
+      "id": "ex24_door_open_n",
+      "source_sheet": "minish_example_24.png",
+      "category": "doors",
+      "name": "Faceted N Open Stone Door (Live 6x4)",
+      "bbox": [
+        208,
+        16,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.897,
+      "v_sym": 0.022,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_n.png",
+      "notes": "Verified live N open pale-marble door in minish_example_24.png [208,16,48,32] (H-sym=0.897)"
+    },
+    {
+      "id": "ex24_door_open_s",
+      "source_sheet": "minish_example_24.png",
+      "category": "doors",
+      "name": "Faceted S Open Stone Door (Live 6x4)",
+      "bbox": [
+        128,
+        208,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.928,
+      "v_sym": 0.047,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_s.png",
+      "notes": "Verified live S open pale-marble door in minish_example_24.png [128,208,48,32] (H-sym=0.928)"
+    },
+    {
+      "id": "ex24_door_open_e",
+      "source_sheet": "minish_example_24.png",
+      "category": "doors",
+      "name": "Faceted E Open Stone Door (Live 4x6)",
+      "bbox": [
+        272,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.022,
+      "v_sym": 0.897,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_e.png",
+      "notes": "Verified live E open pale-marble door in minish_example_24.png [272,80,32,48] (V-sym=0.897)"
+    },
+    {
+      "id": "ex24_door_open_w",
+      "source_sheet": "minish_example_24.png",
+      "category": "doors",
+      "name": "Faceted W Open Stone Door (Mirrored 4x6)",
+      "bbox": [
+        272,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.022,
+      "v_sym": 0.897,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_w.png",
+      "notes": "H-mirrored W open pale-marble door from ex24 [272,80,32,48]"
+    },
+    {
+      "id": "md04_door_open_n",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted N Open Passage Threshold",
+      "bbox": [
+        352,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.978,
+      "v_sym": 0.111,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_open_n.png",
+      "notes": "N open doorway lower passage in md04 [0x160,0xE0,48,32] (H-sym=0.978)"
+    },
+    {
+      "id": "md04_door_open_s",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted S Open Passage Threshold",
+      "bbox": [
+        304,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.978,
+      "v_sym": 0.111,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_open_s.png",
+      "notes": "S open doorway lower passage in md04 [0x130,0xE0,48,32] (H-sym=0.978; 0x120..0x130 is magenta)"
+    },
+    {
+      "id": "ex24_door_shutter_w",
+      "source_sheet": "minish_example_24.png",
+      "category": "doors",
+      "name": "Faceted W Wooden Shutter Door (Live 4x6)",
+      "bbox": [
+        24,
+        96,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.044,
+      "v_sym": 0.773,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_shutter_w.png",
+      "notes": "Verified live W wooden shutter in stone arch in minish_example_24.png [24,96,32,48] (V-sym=0.773)"
+    },
+    {
+      "id": "ex24_door_shutter_e",
+      "source_sheet": "minish_example_24.png",
+      "category": "doors",
+      "name": "Faceted E Wooden Shutter Door (Mirrored 4x6)",
+      "bbox": [
+        24,
+        96,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.044,
+      "v_sym": 0.773,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_shutter_e.png",
+      "notes": "H-mirrored E wooden shutter in stone arch from ex24 [24,96,32,48]"
+    },
+    {
+      "id": "md04_door_shutter_ns",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted N/S Wooden Shutter Door (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.772,
+      "v_sym": 0.022,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_n",
+        "door_shutter_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_shutter_ns.png",
+      "notes": "Rebuilt 6x4 N/S shutter combining ex24 N stone arch [208,16,48,32] with md04 N/S shutter panel [400,0,32,16]",
+      "assembly_parts": [
+        {
+          "sheet": "minish_example_24.png",
+          "bbox": [
+            208,
+            16,
+            48,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ]
+        },
+        {
+          "sheet": "minish_dungeon_04.png",
+          "bbox": [
+            408,
+            0,
+            16,
+            16
+          ],
+          "dst": [
+            16,
+            16
+          ]
+        }
+      ]
+    },
+    {
+      "id": "md04_door_key_n",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted N Small Key Door (Verified 0x150..0x180)",
+      "bbox": [
+        336,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.898,
+      "v_sym": 0.012,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_key_n.png",
+      "notes": "CRITICAL VERIFIED md04 Key N box [0x150,0x80,48,32] (H-sym=0.898); NOT 0x160..0x190"
+    },
+    {
+      "id": "md04_door_key_s",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted S Small Key Door",
+      "bbox": [
+        432,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.898,
+      "v_sym": 0.012,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_key_s.png",
+      "notes": "Verified md04 S small key door [0x1B0,0x80,48,32] (H-sym=0.898)"
+    },
+    {
+      "id": "md04_door_key_w",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted W Small Key Door",
+      "bbox": [
+        400,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.012,
+      "v_sym": 0.898,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_key_w.png",
+      "notes": "Verified md04 W small key door [0x190,0x50,32,48] (V-sym=0.898)"
+    },
+    {
+      "id": "md04_door_key_e",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted E Small Key Door",
+      "bbox": [
+        448,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.012,
+      "v_sym": 0.898,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_key_e.png",
+      "notes": "Verified md04 E small key door [0x1C0,0x50,32,48] (V-sym=0.898)"
+    },
+    {
+      "id": "md04_door_bigkey_n",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted N Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        160,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.996,
+      "v_sym": 0.054,
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_n.png",
+      "notes": "Full 10x6 N boss/big-key door in md04 [0x190,0xA0,80,48] (H-sym=0.996)"
+    },
+    {
+      "id": "md04_door_bigkey_s",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted S Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        208,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.996,
+      "v_sym": 0.054,
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_s.png",
+      "notes": "Full 10x6 S boss/big-key door in md04 [0x190,0xD0,80,48] (H-sym=0.996)"
+    },
+    {
+      "id": "ex24_door_bigkey_n",
+      "source_sheet": "minish_example_24.png",
+      "category": "doors",
+      "name": "Faceted N Boss / Big Key Door (Live 8x6)",
+      "bbox": [
+        120,
+        0,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.995,
+      "v_sym": 0.047,
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_bigkey_n.png",
+      "notes": "Live assembled N boss/big-key door in minish_example_24.png [120,0,64,48] (H-sym=0.995)"
+    },
+    {
+      "id": "md04_door_bombable_ns",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted N/S Bombable Sealed Wall (48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.471,
+      "v_sym": 0.105,
+      "alttp_target_classes": [
+        "0x2E",
+        "door_bomb_sealed_n",
+        "door_bomb_sealed_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_bombable_ns.png",
+      "notes": "Seamless 6x4 N/S faceted rock wall with centered bombable fissures built from md04 [256,0,16,32]",
+      "assembly_parts": [
+        {
+          "sheet": "minish_dungeon_04.png",
+          "bbox": [
+            256,
+            0,
+            16,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "md04_door_bombable_we",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted W/E Bombable Sealed Wall (32x48)",
+      "bbox": [
+        0,
+        0,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.104,
+      "v_sym": 0.478,
+      "alttp_target_classes": [
+        "0x2E",
+        "door_bomb_sealed_w",
+        "door_bomb_sealed_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_bombable_we.png",
+      "notes": "Seamless 4x6 W/E faceted rock wall with centered bombable fissures built from md04 [224,0,32,16]",
+      "assembly_parts": [
+        {
+          "sheet": "minish_dungeon_04.png",
+          "bbox": [
+            224,
+            0,
+            32,
+            16
+          ],
+          "dst": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "md04_stair_we_w",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "stairs",
+      "name": "Faceted West Crystal Staircase (NOT shutter)",
+      "bbox": [
+        288,
+        176,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.076,
+      "v_sym": 0.734,
+      "alttp_target_classes": [
+        "0x12D",
+        "0x12F",
+        "stair_we",
+        "stair_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_stair_we_w.png",
+      "notes": "VERIFIED W staircase in md04 [0x120,0xB0,32,48] (V-sym=0.734; y=0xA0..0xB0 is empty/floor)"
+    },
+    {
+      "id": "md04_stair_we_e",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "stairs",
+      "name": "Faceted East Crystal Staircase (NOT shutter)",
+      "bbox": [
+        320,
+        176,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.076,
+      "v_sym": 0.734,
+      "alttp_target_classes": [
+        "0x12E",
+        "0x130",
+        "stair_we",
+        "stair_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_stair_we_e.png",
+      "notes": "VERIFIED E staircase in md04 [0x140,0xB0,32,48] (V-sym=0.734)"
+    },
+    {
+      "id": "md04_stair_ns_6x4",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "stairs",
+      "name": "Faceted N/S Wide Crystal Stairs (6x4)",
+      "bbox": [
+        352,
+        160,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.734,
+      "v_sym": 0.076,
+      "alttp_target_classes": [
+        "0x138",
+        "0x139",
+        "0x021",
+        "0x132",
+        "stair_up_n",
+        "stair_down_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_stair_ns_6x4.png",
+      "notes": "6x4 wide crystal N/S stairs in md04 [0x160,0xA0,48,32] (matches ex24 [0x30,0x08,48,32])"
+    },
+    {
+      "id": "tod1_stair_ns_rebuilt",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "stairs",
+      "name": "Temple of Droplets N/S Crystal Stairs (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.148,
+      "alttp_target_classes": [
+        "0x138",
+        "0x139",
+        "0x021",
+        "0x132",
+        "stair_up_n",
+        "stair_down_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_stair_ns_rebuilt.png",
+      "notes": "Rebuilt 6x4 N/S crystal staircase by H-mirroring ToD1 left half [0x50,0x58,24,32]",
+      "assembly_parts": [
+        {
+          "sheet": "TempleOfDroplets1.png",
+          "bbox": [
+            80,
+            88,
+            24,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ],
+          "hflip": false
+        },
+        {
+          "sheet": "TempleOfDroplets1.png",
+          "bbox": [
+            80,
+            88,
+            24,
+            32
+          ],
+          "dst": [
+            24,
+            0
+          ],
+          "hflip": true
+        }
+      ]
+    },
+    {
+      "id": "tod1_stair_we_rebuilt",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "stairs",
+      "name": "Temple of Droplets W/E Crystal Stairs (Rebuilt 32x48)",
+      "bbox": [
+        0,
+        0,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.068,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x12D",
+        "0x12F",
+        "stair_we"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_stair_we_rebuilt.png",
+      "notes": "Rebuilt 4x6 W/E crystal staircase by V-mirroring ToD1 top half [0x78,0x50,32,24]",
+      "assembly_parts": [
+        {
+          "sheet": "TempleOfDroplets1.png",
+          "bbox": [
+            120,
+            80,
+            32,
+            24
+          ],
+          "dst": [
+            0,
+            0
+          ],
+          "vflip": false
+        },
+        {
+          "sheet": "TempleOfDroplets1.png",
+          "bbox": [
+            120,
+            80,
+            32,
+            24
+          ],
+          "dst": [
+            0,
+            24
+          ],
+          "vflip": true
+        }
+      ]
+    },
+    {
+      "id": "md04_floor_stone_glyph",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "floors",
+      "name": "Faceted Carved Stone Glyph Floor (Verified 0x130..0x150)",
+      "bbox": [
+        304,
+        144,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.85,
+      "v_sym": 0.441,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "0x0C7",
+        "0x0E0",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_floor_stone_glyph.png",
+      "notes": "CRITICAL VERIFIED md04 [0x130,0x90,32,32] is carved stone floor (H-sym=0.850, seen in ex24 [0x40,0x30])"
+    },
+    {
+      "id": "md04_floor_spiral_ice",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "floors",
+      "name": "Faceted Spiral Ice Tile Floor",
+      "bbox": [
+        64,
+        144,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.781,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_floor_spiral_ice.png",
+      "notes": "16x16 spiral ice tile in md04 [0x40,0x90,16,16]"
+    },
+    {
+      "id": "md04_floor_seal_ring",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "floors",
+      "name": "Faceted Carved Sanctuary Seal Floor",
+      "bbox": [
+        192,
+        208,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.977,
+      "v_sym": 0.977,
+      "alttp_target_classes": [
+        "carpet",
+        "floor_seal"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_floor_seal_ring.png",
+      "notes": "48x48 carved circular sanctuary floor seal in md04 [0xC0,0xD0,48,48]"
+    },
+    {
+      "id": "md04_ice_sheet_anim",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "animated",
+      "name": "Faceted Slippery Ice Floor Autotile",
+      "bbox": [
+        0,
+        192,
+        48,
+        64
+      ],
+      "tile_dims": [
+        6,
+        8
+      ],
+      "h_sym": 0.85,
+      "v_sym": 0.34,
+      "alttp_target_classes": [
+        "ice_anim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_ice_sheet_anim.png",
+      "notes": "48x64 sparkling ice sheet autotile in md04 [0x00,0xC0,48,64]"
+    },
+    {
+      "id": "md04_block_ice_pillar",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "blocks",
+      "name": "Faceted Ice Push Block",
+      "bbox": [
+        384,
+        32,
+        16,
+        24
+      ],
+      "tile_dims": [
+        2,
+        3
+      ],
+      "h_sym": 0.818,
+      "v_sym": 0.109,
+      "alttp_target_classes": [
+        "ice_block",
+        "0x05E",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_block_ice_pillar.png",
+      "notes": "16x24 translucent ice block in md04 [0x180,0x20,16,24] (matches ex24 [0x60,0xB8])"
+    },
+    {
+      "id": "md04_block_push_crystal",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "blocks",
+      "name": "Faceted Pink Crystal Pad Block",
+      "bbox": [
+        400,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "crystal_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_block_push_crystal.png",
+      "notes": "16x16 crystal warp block in md04 [0x190,0x40,16,16]"
+    },
+    {
+      "id": "md04_switch_round",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "switches",
+      "name": "Faceted Round Floor Switch",
+      "bbox": [
+        368,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.773,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_switch_round.png",
+      "notes": "16x16 round recessed switch in md04 [0x170,0x40,16,16]"
+    },
+    {
+      "id": "md04_switch_square",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "switches",
+      "name": "Faceted Square Floor Switch",
+      "bbox": [
+        368,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_switch_square.png",
+      "notes": "16x16 square floor switch in md04 [0x170,0x50,16,16]"
+    },
+    {
+      "id": "md04_pot_giant_skull",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "props",
+      "name": "Faceted Giant Skull Pot / Urn",
+      "bbox": [
+        400,
+        16,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.98,
+      "v_sym": 0.367,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_pot_giant_skull.png",
+      "notes": "32x32 giant skull pot in md04 [0x190,0x10,32,32] (matches ex24 [0x90,0x70,32,32])"
+    },
+    {
+      "id": "md04_torch_brazier_f0",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "props",
+      "name": "Faceted Lit Brazier Torch",
+      "bbox": [
+        48,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.742,
+      "v_sym": 0.406,
+      "alttp_target_classes": [
+        "torch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_torch_brazier_f0.png",
+      "notes": "16x16 lit brazier torch in md04 [0x30,0x40,16,16]"
+    },
+    {
+      "id": "md01_wall_n",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple North Wall",
+      "bbox": [
+        256,
+        0,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.793,
+      "v_sym": 0.324,
+      "alttp_target_classes": [
+        "0x001",
+        "0x003"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_wall_n.png",
+      "notes": "Literal md01 stone wall/corner ((256, 0, 16, 32)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_wall_s",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple South Wall",
+      "bbox": [
+        256,
+        32,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.793,
+      "v_sym": 0.324,
+      "alttp_target_classes": [
+        "0x002",
+        "0x004"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_wall_s.png",
+      "notes": "Literal md01 stone wall/corner ((256, 32, 16, 32)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_wall_w",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple West Wall",
+      "bbox": [
+        224,
+        0,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.324,
+      "v_sym": 0.793,
+      "alttp_target_classes": [
+        "0x061",
+        "0x063"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_wall_w.png",
+      "notes": "Literal md01 stone wall/corner ((224, 0, 32, 16)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_wall_e",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple East Wall",
+      "bbox": [
+        192,
+        0,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.324,
+      "v_sym": 0.793,
+      "alttp_target_classes": [
+        "0x062",
+        "0x064"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_wall_e.png",
+      "notes": "Literal md01 stone wall/corner ((192, 0, 32, 16)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_corner_outer_nw",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple Outer Corner NW",
+      "bbox": [
+        192,
+        80,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.201,
+      "v_sym": 0.172,
+      "alttp_target_classes": [
+        "0x100",
+        "0x108"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_nw.png",
+      "notes": "Literal md01 stone wall/corner ((192, 80, 32, 32)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_corner_outer_ne",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple Outer Corner NE",
+      "bbox": [
+        224,
+        80,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.172,
+      "v_sym": 0.201,
+      "alttp_target_classes": [
+        "0x102",
+        "0x10A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_ne.png",
+      "notes": "Literal md01 stone wall/corner ((224, 80, 32, 32)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_corner_outer_sw",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple Outer Corner SW",
+      "bbox": [
+        192,
+        112,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.172,
+      "v_sym": 0.201,
+      "alttp_target_classes": [
+        "0x101",
+        "0x109"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_sw.png",
+      "notes": "Literal md01 stone wall/corner ((192, 112, 32, 32)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_corner_outer_se",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple Outer Corner SE",
+      "bbox": [
+        224,
+        112,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.201,
+      "v_sym": 0.172,
+      "alttp_target_classes": [
+        "0x103",
+        "0x10B"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_se.png",
+      "notes": "Literal md01 stone wall/corner ((224, 112, 32, 32)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_corner_inner_nw",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "walls",
+      "name": "Blue Temple Inner Corner NW",
+      "bbox": [
+        224,
+        208,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.189,
+      "v_sym": 0.236,
+      "alttp_target_classes": [
+        "0x104",
+        "0x10C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_inner_nw.png",
+      "notes": "Literal md01 stone wall/corner ((224, 208, 32, 32)) matching minish_example_21.png"
+    },
+    {
+      "id": "md01_door_open_arch_n",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple N Open Stone Arch",
+      "bbox": [
+        320,
+        64,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.562,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_open_arch_n.png",
+      "notes": "H-sym=1.000 N open green-slate doorway in md01 [0x140,0x40,48,32]"
+    },
+    {
+      "id": "md01_door_open_n",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple N Open Passage Base",
+      "bbox": [
+        352,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.956,
+      "v_sym": 0.178,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_open_n.png",
+      "notes": "N open passage threshold in md01 [0x160,0xE0,48,32] (H-sym=0.956)"
+    },
+    {
+      "id": "md01_door_open_s",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple S Open Passage Base",
+      "bbox": [
+        288,
+        224,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.956,
+      "v_sym": 0.178,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_open_s.png",
+      "notes": "S open passage threshold in md01 [0x120,0xE0,48,32] (H-sym=0.956)"
+    },
+    {
+      "id": "ex21_door_shutter_s_wood",
+      "source_sheet": "minish_example_21.png",
+      "category": "doors",
+      "name": "Blue Temple S Wooden Shutter Door (Live 6x4)",
+      "bbox": [
+        224,
+        208,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.995,
+      "v_sym": 0.029,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex21_door_shutter_s_wood.png",
+      "notes": "Verified live S wooden shutter door in minish_example_21.png [224,208,48,32] (H-sym=0.995)"
+    },
+    {
+      "id": "ex21_door_shutter_e_wood",
+      "source_sheet": "minish_example_21.png",
+      "category": "doors",
+      "name": "Blue Temple E Wooden Shutter Door (Live 4x6)",
+      "bbox": [
+        272,
+        112,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.029,
+      "v_sym": 0.995,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex21_door_shutter_e_wood.png",
+      "notes": "Verified live E wooden shutter door in minish_example_21.png [272,112,32,48] (V-sym=0.995)"
+    },
+    {
+      "id": "md01_door_key_n",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple N Small Key Door",
+      "bbox": [
+        336,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.995,
+      "v_sym": 0.034,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_key_n.png",
+      "notes": "N small key door in md01 [0x150,0x80,48,32] (H-sym=0.995)"
+    },
+    {
+      "id": "md01_door_key_s",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple S Small Key Door",
+      "bbox": [
+        432,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.995,
+      "v_sym": 0.034,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_key_s.png",
+      "notes": "S small key door in md01 [0x1B0,0x80,48,32] (H-sym=0.995)"
+    },
+    {
+      "id": "md01_door_key_w",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple W Small Key Door",
+      "bbox": [
+        400,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.034,
+      "v_sym": 0.995,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_key_w.png",
+      "notes": "W small key door in md01 [0x190,0x50,32,48] (V-sym=0.995)"
+    },
+    {
+      "id": "md01_door_key_e",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple E Small Key Door",
+      "bbox": [
+        448,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.034,
+      "v_sym": 0.995,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_key_e.png",
+      "notes": "E small key door in md01 [0x1C0,0x50,32,48] (V-sym=0.995)"
+    },
+    {
+      "id": "md01_door_bigkey_n",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple N Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        160,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.077,
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_bigkey_n.png",
+      "notes": "Full 10x6 N boss/big-key door in md01 [0x190,0xA0,80,48] (H-sym=1.000)"
+    },
+    {
+      "id": "md01_stair_we_w",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "stairs",
+      "name": "Blue Temple W Staircase",
+      "bbox": [
+        288,
+        160,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.098,
+      "v_sym": 0.904,
+      "alttp_target_classes": [
+        "0x12D",
+        "0x12F",
+        "stair_we",
+        "stair_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_stair_we_w.png",
+      "notes": "W staircase in md01 [0x120,0xA0,32,48] (V-sym=0.904)"
+    },
+    {
+      "id": "md01_stair_we_e",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "stairs",
+      "name": "Blue Temple E Staircase",
+      "bbox": [
+        320,
+        160,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.098,
+      "v_sym": 0.904,
+      "alttp_target_classes": [
+        "0x12E",
+        "0x130",
+        "stair_we",
+        "stair_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_stair_we_e.png",
+      "notes": "E staircase in md01 [0x140,0xA0,32,48] (V-sym=0.904)"
+    },
+    {
+      "id": "md01_stair_ns_6x4",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "stairs",
+      "name": "Blue Temple N/S Wide Stone Stairs (6x4)",
+      "bbox": [
+        352,
+        160,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.904,
+      "v_sym": 0.098,
+      "alttp_target_classes": [
+        "0x138",
+        "0x139",
+        "0x021",
+        "0x132",
+        "stair_up_n",
+        "stair_down_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_stair_ns_6x4.png",
+      "notes": "6x4 wide N/S stone staircase in md01 [0x160,0xA0,48,32] (H-sym=0.906)"
+    },
+    {
+      "id": "md01_block_push",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "blocks",
+      "name": "Blue Temple Glowing Push Block",
+      "bbox": [
+        384,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.578,
+      "v_sym": 0.469,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "0x134",
+        "push_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_block_push.png",
+      "notes": "16x16 white-bevel push block in md01 [0x180,0x40,16,16]"
+    },
+    {
+      "id": "md01_switch_round",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "switches",
+      "name": "Blue Temple Round Floor Switch",
+      "bbox": [
+        368,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.773,
+      "v_sym": 0.398,
+      "alttp_target_classes": [
+        "switch_round_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_switch_round.png",
+      "notes": "16x16 round recessed switch in md01 [0x170,0x50,16,16]"
+    },
+    {
+      "id": "md01_switch_square",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "switches",
+      "name": "Blue Temple Square Floor Switch",
+      "bbox": [
+        352,
+        96,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.914,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "switch_square_up"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_switch_square.png",
+      "notes": "16x16 square plate switch in md01 [0x160,0x60,16,16]"
+    },
+    {
+      "id": "md01_statue_bust",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "props",
+      "name": "Blue Temple Guardian Bust Statue",
+      "bbox": [
+        400,
+        16,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.289,
+      "alttp_target_classes": [
+        "statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_statue_bust.png",
+      "notes": "32x32 stone guardian bust in md01 [0x190,0x10,32,32]"
+    },
+    {
+      "id": "md01_statue_guard",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "props",
+      "name": "Blue Temple Guard Pillar Statue",
+      "bbox": [
+        384,
+        32,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.895,
+      "v_sym": 0.117,
+      "alttp_target_classes": [
+        "statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_statue_guard.png",
+      "notes": "16x32 vertical guard statue in md01 [0x180,0x20,16,32]"
+    },
+    {
+      "id": "md01_torch_brazier_f0",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "props",
+      "name": "Blue Temple Lit Brazier Torch",
+      "bbox": [
+        48,
+        64,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.82,
+      "v_sym": 0.352,
+      "alttp_target_classes": [
+        "torch"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_torch_brazier_f0.png",
+      "notes": "16x16 lit brazier torch in md01 [0x30,0x40,16,16]"
+    },
+    {
+      "id": "md01_carpet_blue",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "floors",
+      "name": "Blue Temple Bordered Carpet",
+      "bbox": [
+        0,
+        208,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.958,
+      "v_sym": 0.979,
+      "alttp_target_classes": [
+        "0x0C7",
+        "carpet"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_carpet_blue.png",
+      "notes": "48x48 ornate blue Greek-key bordered carpet in md01 [0x00,0xD0,48,48]"
+    },
+    {
+      "id": "md01_water_anim",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "animated",
+      "name": "Blue Temple Sparkling Water Autotile",
+      "bbox": [
+        0,
+        64,
+        48,
+        64
+      ],
+      "tile_dims": [
+        6,
+        8
+      ],
+      "h_sym": 0.891,
+      "v_sym": 0.88,
+      "alttp_target_classes": [
+        "water_anim"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_water_anim.png",
+      "notes": "48x64 sparkling deep water autotile in md01 [0x00,0x40,48,64]"
+    },
+    {
+      "id": "md03_wall_n",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin North Wall",
+      "bbox": [
+        256,
+        0,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.359,
+      "v_sym": 0.23,
+      "alttp_target_classes": [
+        "0x001",
+        "0x003"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_wall_n.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((256, 0, 16, 32)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_wall_s",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin South Wall",
+      "bbox": [
+        256,
+        32,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.43,
+      "v_sym": 0.168,
+      "alttp_target_classes": [
+        "0x002",
+        "0x004"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_wall_s.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((256, 32, 16, 32)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_wall_w",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin West Wall",
+      "bbox": [
+        224,
+        0,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.168,
+      "v_sym": 0.43,
+      "alttp_target_classes": [
+        "0x061",
+        "0x063"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_wall_w.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((224, 0, 32, 16)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_wall_e",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin East Wall",
+      "bbox": [
+        192,
+        0,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.23,
+      "v_sym": 0.359,
+      "alttp_target_classes": [
+        "0x062",
+        "0x064"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_wall_e.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((192, 0, 32, 16)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_corner_outer_nw",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin Outer Corner NW",
+      "bbox": [
+        192,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.215,
+      "v_sym": 0.225,
+      "alttp_target_classes": [
+        "0x100",
+        "0x108"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_nw.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((192, 64, 32, 32)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_corner_outer_ne",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin Outer Corner NE",
+      "bbox": [
+        224,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.215,
+      "v_sym": 0.225,
+      "alttp_target_classes": [
+        "0x102",
+        "0x10A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_ne.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((224, 64, 32, 32)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_corner_outer_sw",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin Outer Corner SW",
+      "bbox": [
+        192,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.215,
+      "v_sym": 0.225,
+      "alttp_target_classes": [
+        "0x101",
+        "0x109"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_sw.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((192, 96, 32, 32)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_corner_outer_se",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin Outer Corner SE",
+      "bbox": [
+        224,
+        96,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.215,
+      "v_sym": 0.225,
+      "alttp_target_classes": [
+        "0x103",
+        "0x10B"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_se.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((224, 96, 32, 32)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_corner_inner_nw",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "walls",
+      "name": "Moss Ruin Inner Corner NW",
+      "bbox": [
+        224,
+        160,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.295,
+      "v_sym": 0.242,
+      "alttp_target_classes": [
+        "0x104",
+        "0x10C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_inner_nw.png",
+      "notes": "Literal md03 moss-ruin wall/corner ((224, 160, 32, 32)) matching minish_example_23.png"
+    },
+    {
+      "id": "md03_door_open_arch_n",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "doors",
+      "name": "Moss Ruin N Open Stone Arch",
+      "bbox": [
+        320,
+        64,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.367,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_door_open_arch_n.png",
+      "notes": "H-sym=1.000 moss-stone arched doorway in md03 [0x140,0x40,48,32]"
+    },
+    {
+      "id": "ex23_door_shutter_w_teal",
+      "source_sheet": "minish_example_23.png",
+      "category": "doors",
+      "name": "Moss Ruin W Teal Shutter Door (Live 4x6)",
+      "bbox": [
+        24,
+        96,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.138,
+      "v_sym": 0.831,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex23_door_shutter_w_teal.png",
+      "notes": "Verified live W teal shutter door in minish_example_23.png [24,96,32,48] (V-sym=0.831)"
+    },
+    {
+      "id": "ex23_door_shutter_e_teal",
+      "source_sheet": "minish_example_23.png",
+      "category": "doors",
+      "name": "Moss Ruin E Teal Shutter Door (Mirrored 4x6)",
+      "bbox": [
+        24,
+        96,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.138,
+      "v_sym": 0.831,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex23_door_shutter_e_teal.png",
+      "notes": "H-mirrored E teal shutter door from ex23 [24,96,32,48]"
+    },
+    {
+      "id": "md03_door_key_n",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "doors",
+      "name": "Moss Ruin N Small Key Door",
+      "bbox": [
+        336,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.997,
+      "v_sym": 0.029,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_door_key_n.png",
+      "notes": "N small key door in md03 [0x150,0x80,48,32] (H-sym=0.997)"
+    },
+    {
+      "id": "md03_door_key_w",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "doors",
+      "name": "Moss Ruin W Small Key Door",
+      "bbox": [
+        400,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.029,
+      "v_sym": 0.997,
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_door_key_w.png",
+      "notes": "W small key door in md03 [0x190,0x50,32,48] (V-sym=0.997)"
+    },
+    {
+      "id": "md03_door_bigkey_n",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "doors",
+      "name": "Moss Ruin N Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        160,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.945,
+      "v_sym": 0.111,
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_door_bigkey_n.png",
+      "notes": "N boss/big-key door in md03 [0x190,0xA0,80,48] (H-sym=0.945)"
+    },
+    {
+      "id": "ex23_door_arch_n_boss",
+      "source_sheet": "minish_example_23.png",
+      "category": "doors",
+      "name": "Moss Ruin N Carved Boss Arch (Live 10x5)",
+      "bbox": [
+        112,
+        0,
+        80,
+        40
+      ],
+      "tile_dims": [
+        10,
+        5
+      ],
+      "h_sym": 0.911,
+      "v_sym": 0.101,
+      "alttp_target_classes": [
+        "0x0A",
+        "0x00",
+        "door_arch_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex23_door_arch_n_boss.png",
+      "notes": "Grand carved stone entrance arch in minish_example_23.png [112,0,80,40]"
+    },
+    {
+      "id": "md03_stair_we_w",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "stairs",
+      "name": "Moss Ruin W Staircase",
+      "bbox": [
+        288,
+        160,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.126,
+      "v_sym": 0.927,
+      "alttp_target_classes": [
+        "0x12D",
+        "0x12F",
+        "stair_we",
+        "stair_w"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_stair_we_w.png",
+      "notes": "W staircase in md03 [0x120,0xA0,32,48] (V-sym=0.927)"
+    },
+    {
+      "id": "md03_stair_we_e",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "stairs",
+      "name": "Moss Ruin E Staircase",
+      "bbox": [
+        320,
+        160,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.126,
+      "v_sym": 0.927,
+      "alttp_target_classes": [
+        "0x12E",
+        "0x130",
+        "stair_we",
+        "stair_e"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_stair_we_e.png",
+      "notes": "E staircase in md03 [0x140,0xA0,32,48] (V-sym=0.927)"
+    },
+    {
+      "id": "md03_stair_ns_6x4",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "stairs",
+      "name": "Moss Ruin N/S Wide Stone Stairs (6x4)",
+      "bbox": [
+        352,
+        160,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.927,
+      "v_sym": 0.126,
+      "alttp_target_classes": [
+        "0x138",
+        "0x139",
+        "0x021",
+        "0x132",
+        "stair_up_n",
+        "stair_down_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_stair_ns_6x4.png",
+      "notes": "6x4 wide stone N/S stairs in md03 [0x160,0xA0,48,32] (H-sym=0.924)"
+    },
+    {
+      "id": "md03_statue_skull",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "props",
+      "name": "Moss Ruin Giant Skull Statue",
+      "bbox": [
+        400,
+        16,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.348,
+      "alttp_target_classes": [
+        "statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_statue_skull.png",
+      "notes": "32x32 skull statue in md03 [0x190,0x10,32,32]"
+    },
+    {
+      "id": "md03_carpet_medallion",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "floors",
+      "name": "Moss Ruin Ornate Medallion Carpet",
+      "bbox": [
+        192,
+        192,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0x0C7",
+        "carpet"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_carpet_medallion.png",
+      "notes": "64x64 ornate sandstone medallion floor carpet in md03 [0xC0,0xC0,64,64]"
+    },
+    {
+      "id": "md03_floor_spiral_mosaic",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "floors",
+      "name": "Moss Ruin Spiral Mosaic Floor (3x3)",
+      "bbox": [
+        96,
+        144,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.781,
+      "v_sym": 0.781,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_floor_spiral_mosaic.png",
+      "notes": "48x48 carved spiral mosaic floor in md03 [0x60,0x90,48,48]"
+    },
+    {
+      "id": "dws1_wall_diag",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "walls",
+      "name": "Deepwood Shrine Diagonal Stone Wall",
+      "bbox": [
+        136,
+        192,
+        24,
+        32
+      ],
+      "tile_dims": [
+        3,
+        4
+      ],
+      "h_sym": 0.146,
+      "v_sym": 0.182,
+      "alttp_target_classes": [
+        "0x009",
+        "0x00A",
+        "0x00B",
+        "0x00C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_wall_diag.png",
+      "notes": "45-deg mossy stone diagonal wall in DeepwoodShrine1.png [136,192,24,32]"
+    },
+    {
+      "id": "dws1_rock_moss_boulder",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "rocks",
+      "name": "Deepwood Shrine Mossy Boulder",
+      "bbox": [
+        160,
+        152,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.211,
+      "v_sym": 0.5,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "boulder"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_rock_moss_boulder.png",
+      "notes": "16x16 mossy boulder in DeepwoodShrine1.png [160,152,16,16]"
+    },
+    {
+      "id": "dws1_stair_ns_rebuilt",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "stairs",
+      "name": "Deepwood Shrine N/S Stone Stairs (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.362,
+      "alttp_target_classes": [
+        "0x138",
+        "0x139",
+        "0x021",
+        "0x132",
+        "stair_up_n",
+        "stair_down_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_stair_ns_rebuilt.png",
+      "notes": "Rebuilt 6x4 N/S stairs by H-mirroring DeepwoodShrine1 left half [0x40,0x20,24,24]",
+      "assembly_parts": [
+        {
+          "sheet": "DeepwoodShrine1.png",
+          "bbox": [
+            64,
+            32,
+            24,
+            24
+          ],
+          "dst": [
+            0,
+            4
+          ],
+          "hflip": false
+        },
+        {
+          "sheet": "DeepwoodShrine1.png",
+          "bbox": [
+            64,
+            32,
+            24,
+            24
+          ],
+          "dst": [
+            24,
+            4
+          ],
+          "hflip": true
+        }
+      ]
+    },
+    {
+      "id": "dws2_door_shutter_ns_rebuilt",
+      "source_sheet": "DeepwoodShrine2.png",
+      "category": "doors",
+      "name": "Deepwood Shrine N/S Green Shutter Door (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.41,
+      "v_sym": 0.06,
+      "alttp_target_classes": [
+        "0x18",
+        "0x36",
+        "0x38",
+        "door_shutter_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws2_door_shutter_ns_rebuilt.png",
+      "notes": "Rebuilt 6x4 N/S shutter door combining DeepwoodShrine2 [0x30,0xA0,32,32] shutter gate + 8px outer jambs",
+      "assembly_parts": [
+        {
+          "sheet": "DeepwoodShrine2.png",
+          "bbox": [
+            48,
+            160,
+            32,
+            32
+          ],
+          "dst": [
+            8,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dws2_pillar_vine",
+      "source_sheet": "DeepwoodShrine2.png",
+      "category": "walls",
+      "name": "Deepwood Shrine Vine-Wrapped Pillar",
+      "bbox": [
+        16,
+        192,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.09,
+      "v_sym": 0.164,
+      "alttp_target_classes": [
+        "0x090",
+        "0x0B6",
+        "pillar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws2_pillar_vine.png",
+      "notes": "16x32 stone pillar wrapped in green vines in DeepwoodShrine2.png [16,192,16,32]"
+    },
+    {
+      "id": "dws2_sub_pillar_vine",
+      "source_sheet": "DeepwoodShrine2.5.png",
+      "category": "walls",
+      "name": "Deepwood Shrine Vine Pillar (Submerged Palette)",
+      "bbox": [
+        16,
+        192,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.09,
+      "v_sym": 0.164,
+      "alttp_target_classes": [
+        "0x090",
+        "0x0B6",
+        "pillar"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws2_sub_pillar_vine.png",
+      "notes": "Submerged-palette variant of DeepwoodShrine2 [16,192,16,32] from DeepwoodShrine2.5.png"
+    },
+    {
+      "id": "pow1_wall_diag_48",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "walls",
+      "name": "Palace of Winds 45-Deg Sandstone Diagonal",
+      "bbox": [
+        96,
+        192,
+        48,
+        40
+      ],
+      "tile_dims": [
+        6,
+        5
+      ],
+      "h_sym": 0.15,
+      "v_sym": 0.181,
+      "alttp_target_classes": [
+        "0x009",
+        "0x00A",
+        "0x00B",
+        "0x00C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_wall_diag_48.png",
+      "notes": "48x40 clean 45-deg sandstone wall diagonal in PalaceOfWinds1.png [96,192,48,40]"
+    },
+    {
+      "id": "pow1_wall_ashlar",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "walls",
+      "name": "Palace of Winds Sandstone Ashlar Wall",
+      "bbox": [
+        192,
+        192,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.656,
+      "v_sym": 0.516,
+      "alttp_target_classes": [
+        "0x001",
+        "0x061"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_wall_ashlar.png",
+      "notes": "32x24 tan sandstone block wall in PalaceOfWinds1.png [192,192,32,24]"
+    },
+    {
+      "id": "pow1_door_bombable_crack",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "doors",
+      "name": "Palace of Winds Bombable Cracked Wall Tiles",
+      "bbox": [
+        0,
+        16,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.434,
+      "v_sym": 0.441,
+      "alttp_target_classes": [
+        "0x2E",
+        "door_bomb_sealed_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_door_bombable_crack.png",
+      "notes": "Literal 32x16 cracked sandstone wall fissure pair in PalaceOfWinds1.png [0,16,32,16]"
+    },
+    {
+      "id": "pow1_door_arch_n_rebuilt",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "doors",
+      "name": "Palace of Winds N Sandstone Arch (Rebuilt 48x32)",
+      "bbox": [
+        0,
+        0,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.052,
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_door_arch_n_rebuilt.png",
+      "notes": "Rebuilt 6x4 sandstone doorway arch from PalaceOfWinds1 [0,176,24,16] + jamb strips [144,136,16,16]",
+      "assembly_parts": [
+        {
+          "sheet": "PalaceOfWinds1.png",
+          "bbox": [
+            0,
+            176,
+            24,
+            16
+          ],
+          "dst": [
+            0,
+            0
+          ],
+          "hflip": false
+        },
+        {
+          "sheet": "PalaceOfWinds1.png",
+          "bbox": [
+            0,
+            176,
+            24,
+            16
+          ],
+          "dst": [
+            24,
+            0
+          ],
+          "hflip": true
+        }
+      ]
+    },
+    {
+      "id": "pow2_sky_rail_gate",
+      "source_sheet": "PalaceOfWinds2.png",
+      "category": "walls",
+      "name": "Palace of Winds Gold Sky Railing",
+      "bbox": [
+        192,
+        208,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.716,
+      "v_sym": 0.474,
+      "alttp_target_classes": [
+        "0x03A",
+        "0x03B",
+        "railing"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow2_sky_rail_gate.png",
+      "notes": "48x16 golden sky balcony railing in PalaceOfWinds2.png [192,208,48,16]"
+    },
+    {
+      "id": "sew1_corner_nw",
+      "source_sheet": "Sewer1.png",
+      "category": "walls",
+      "name": "Hyrule Sewer NW Corner",
+      "bbox": [
+        0,
+        64,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.299,
+      "v_sym": 0.247,
+      "alttp_target_classes": [
+        "0x100"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_corner_nw.png",
+      "notes": "32x24 stone sewer NW outer corner in Sewer1.png [0,64,32,24] (zebra void cleared)"
+    },
+    {
+      "id": "sew1_floor_stone",
+      "source_sheet": "Sewer1.png",
+      "category": "floors",
+      "name": "Hyrule Sewer Ashlar Floor",
+      "bbox": [
+        80,
+        80,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.73,
+      "v_sym": 0.668,
+      "alttp_target_classes": [
+        "0x0C4",
+        "0x0C5",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_floor_stone.png",
+      "notes": "32x16 blue-slate sewer floor tiles in Sewer1.png [80,80,32,16]"
+    },
+    {
+      "id": "sew1_wall_diag",
+      "source_sheet": "Sewer1.png",
+      "category": "walls",
+      "name": "Hyrule Sewer Diagonal Wall Beam",
+      "bbox": [
+        0,
+        192,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.159,
+      "v_sym": 0.173,
+      "alttp_target_classes": [
+        "0x009",
+        "0x00A",
+        "0x00B",
+        "0x00C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_wall_diag.png",
+      "notes": "32x48 diagonal sewer stone beam in Sewer1.png [0,192,32,48]"
+    },
+    {
+      "id": "sew1_arch_pipe",
+      "source_sheet": "Sewer1.png",
+      "category": "walls",
+      "name": "Hyrule Sewer Curved Pipe Arch",
+      "bbox": [
+        160,
+        64,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.095,
+      "v_sym": 0.126,
+      "alttp_target_classes": [
+        "0x00A",
+        "arch_pipe"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_arch_pipe.png",
+      "notes": "48x48 giant curved stone sewer arch in Sewer1.png [160,64,48,48] (zebra void cleared)"
+    },
+    {
+      "id": "sew2_water_ripple",
+      "source_sheet": "Sewer2.png",
+      "category": "animated",
+      "name": "Hyrule Sewer Water & Floor Grate",
+      "bbox": [
+        128,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.439,
+      "v_sym": 0.465,
+      "alttp_target_classes": [
+        "water_anim",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew2_water_ripple.png",
+      "notes": "32x32 dark sewer water/stone floor tiles in Sewer2.png [128,192,32,32]"
+    },
+    {
+      "id": "mc2_wall_n",
+      "source_sheet": "MinishCave2.png",
+      "category": "walls",
+      "name": "Natural Cave North Boulder Wall",
+      "bbox": [
+        288,
+        64,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.505,
+      "v_sym": 0.281,
+      "alttp_target_classes": [
+        "0x001",
+        "0x003"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_wall_n.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [288, 64, 32, 24]"
+    },
+    {
+      "id": "mc2_wall_s",
+      "source_sheet": "MinishCave2.png",
+      "category": "walls",
+      "name": "Natural Cave South Boulder Wall",
+      "bbox": [
+        256,
+        64,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.568,
+      "v_sym": 0.234,
+      "alttp_target_classes": [
+        "0x002",
+        "0x004"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_wall_s.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [256, 64, 32, 24]"
+    },
+    {
+      "id": "mc2_wall_w",
+      "source_sheet": "MinishCave2.png",
+      "category": "walls",
+      "name": "Natural Cave West Boulder Wall",
+      "bbox": [
+        192,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.184,
+      "v_sym": 0.695,
+      "alttp_target_classes": [
+        "0x061",
+        "0x063"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_wall_w.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [192, 64, 32, 32]"
+    },
+    {
+      "id": "mc2_corner_outer_nw",
+      "source_sheet": "MinishCave2.png",
+      "category": "walls",
+      "name": "Natural Cave Outer Corner NW",
+      "bbox": [
+        192,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.215,
+      "v_sym": 0.197,
+      "alttp_target_classes": [
+        "0x100",
+        "0x108"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_nw.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [192, 0, 32, 32]"
+    },
+    {
+      "id": "mc2_corner_outer_ne",
+      "source_sheet": "MinishCave2.png",
+      "category": "walls",
+      "name": "Natural Cave Outer Corner NE",
+      "bbox": [
+        224,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.215,
+      "v_sym": 0.197,
+      "alttp_target_classes": [
+        "0x102",
+        "0x10A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_ne.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [224, 0, 32, 32]"
+    },
+    {
+      "id": "mc2_corner_outer_sw",
+      "source_sheet": "MinishCave2.png",
+      "category": "walls",
+      "name": "Natural Cave Outer Corner SW",
+      "bbox": [
+        192,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.215,
+      "v_sym": 0.197,
+      "alttp_target_classes": [
+        "0x101",
+        "0x109"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_sw.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [192, 32, 32, 32]"
+    },
+    {
+      "id": "mc2_corner_outer_se",
+      "source_sheet": "MinishCave2.png",
+      "category": "walls",
+      "name": "Natural Cave Outer Corner SE",
+      "bbox": [
+        224,
+        32,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.215,
+      "v_sym": 0.197,
+      "alttp_target_classes": [
+        "0x103",
+        "0x10B"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_se.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [224, 32, 32, 32]"
+    },
+    {
+      "id": "mc2_corner_inner_nw",
+      "source_sheet": "MinishCave2.png",
+      "category": "walls",
+      "name": "Natural Cave Inner Corner NW",
+      "bbox": [
+        256,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.234,
+      "v_sym": 0.223,
+      "alttp_target_classes": [
+        "0x104",
+        "0x10C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_inner_nw.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [256, 0, 32, 32]"
+    },
+    {
+      "id": "mc2_stair_ns_stone",
+      "source_sheet": "MinishCave2.png",
+      "category": "stairs",
+      "name": "Natural Cave Stone Staircase (4x4)",
+      "bbox": [
+        384,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.191,
+      "alttp_target_classes": [
+        "0x021",
+        "0x132",
+        "stair_ns"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_stair_ns_stone.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [384, 0, 32, 32]"
+    },
+    {
+      "id": "mc2_door_bombable_brown_a",
+      "source_sheet": "MinishCave2.png",
+      "category": "doors",
+      "name": "Natural Cave Bombable Cracked Wall (Brown A)",
+      "bbox": [
+        320,
+        128,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.631,
+      "v_sym": 0.705,
+      "alttp_target_classes": [
+        "0x2E",
+        "door_bomb_sealed_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_brown_a.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [320, 128, 32, 32]"
+    },
+    {
+      "id": "mc2_door_bombable_brown_b",
+      "source_sheet": "MinishCave2.png",
+      "category": "doors",
+      "name": "Natural Cave Bombable Cracked Wall (Brown B)",
+      "bbox": [
+        352,
+        128,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.619,
+      "v_sym": 0.701,
+      "alttp_target_classes": [
+        "0x2E",
+        "door_bomb_sealed_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_brown_b.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [352, 128, 32, 32]"
+    },
+    {
+      "id": "mc2_door_bombable_green",
+      "source_sheet": "MinishCave2.png",
+      "category": "doors",
+      "name": "Natural Cave Bombable Cracked Wall (Moss)",
+      "bbox": [
+        416,
+        128,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.676,
+      "v_sym": 0.619,
+      "alttp_target_classes": [
+        "0x2E",
+        "door_bomb_sealed_n"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_green.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [416, 128, 32, 32]"
+    },
+    {
+      "id": "mc2_block_crystal_32",
+      "source_sheet": "MinishCave2.png",
+      "category": "blocks",
+      "name": "Natural Cave 32x32 Power Crystal Block",
+      "bbox": [
+        400,
+        40,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.754,
+      "v_sym": 0.129,
+      "alttp_target_classes": [
+        "0x05E",
+        "0x089",
+        "power_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_block_crystal_32.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [400, 40, 32, 32]"
+    },
+    {
+      "id": "mc2_block_seal_32",
+      "source_sheet": "MinishCave2.png",
+      "category": "blocks",
+      "name": "Natural Cave 32x32 Carved Seal Block",
+      "bbox": [
+        400,
+        72,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.973,
+      "v_sym": 0.15,
+      "alttp_target_classes": [
+        "0x05E",
+        "seal_block"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_block_seal_32.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [400, 72, 32, 32]"
+    },
+    {
+      "id": "mc2_chest_big_closed",
+      "source_sheet": "MinishCave2.png",
+      "category": "props",
+      "name": "Big Dungeon Chest (Closed)",
+      "bbox": [
+        320,
+        184,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.674,
+      "v_sym": 0.169,
+      "alttp_target_classes": [
+        "chest_big"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_chest_big_closed.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [320, 184, 32, 24]"
+    },
+    {
+      "id": "mc2_chest_big_open",
+      "source_sheet": "MinishCave2.png",
+      "category": "props",
+      "name": "Big Dungeon Chest (Open)",
+      "bbox": [
+        352,
+        168,
+        32,
+        40
+      ],
+      "tile_dims": [
+        4,
+        5
+      ],
+      "h_sym": 0.991,
+      "v_sym": 0.311,
+      "alttp_target_classes": [
+        "chest_big_open"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_chest_big_open.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [352, 168, 32, 40]"
+    },
+    {
+      "id": "mc2_pot_gold",
+      "source_sheet": "MinishCave2.png",
+      "category": "props",
+      "name": "Gold Cave Pot / Urn",
+      "bbox": [
+        416,
+        0,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.406,
+      "alttp_target_classes": [
+        "0x095",
+        "0x0BC",
+        "pot"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_pot_gold.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [416, 0, 16, 16]"
+    },
+    {
+      "id": "mc2_skull_prop",
+      "source_sheet": "MinishCave2.png",
+      "category": "props",
+      "name": "Dungeon Skull Prop",
+      "bbox": [
+        384,
+        88,
+        16,
+        24
+      ],
+      "tile_dims": [
+        2,
+        3
+      ],
+      "h_sym": 0.958,
+      "v_sym": 0.198,
+      "alttp_target_classes": [
+        "skull"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_skull_prop.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [384, 88, 16, 24]"
+    },
+    {
+      "id": "mc2_altar_sanctuary",
+      "source_sheet": "MinishCave2.png",
+      "category": "props",
+      "name": "Sanctuary Owl/Turtle Pedestal",
+      "bbox": [
+        384,
+        160,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.107,
+      "alttp_target_classes": [
+        "statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_altar_sanctuary.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [384, 160, 32, 48]"
+    },
+    {
+      "id": "mc2_statue_sanctuary",
+      "source_sheet": "MinishCave2.png",
+      "category": "props",
+      "name": "Sanctuary Carved Pillar Statue",
+      "bbox": [
+        416,
+        160,
+        32,
+        64
+      ],
+      "tile_dims": [
+        4,
+        8
+      ],
+      "h_sym": 0.941,
+      "v_sym": 0.065,
+      "alttp_target_classes": [
+        "statue"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_statue_sanctuary.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [416, 160, 32, 64]"
+    },
+    {
+      "id": "mc2_floor_dais",
+      "source_sheet": "MinishCave2.png",
+      "category": "floors",
+      "name": "Sanctuary Sandstone Dais Platform",
+      "bbox": [
+        432,
+        40,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.966,
+      "v_sym": 0.299,
+      "alttp_target_classes": [
+        "0x0C7",
+        "carpet",
+        "floor"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_floor_dais.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [432, 40, 48, 48]"
+    }
+  ]
+}

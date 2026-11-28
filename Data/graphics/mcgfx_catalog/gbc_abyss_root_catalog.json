@@ -1,0 +1,4823 @@
+{
+  "schema_version": 1,
+  "catalog_name": "gbc_abyss_root_catalog",
+  "systems": [
+    "light_world_root",
+    "eon_abyss_gbc"
+  ],
+  "sheet_inventory": {
+    "light_world_root": [
+      {
+        "id": "mc_inside_01",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_01.png",
+        "size": [
+          480,
+          256
+        ],
+        "system": "light_world_root",
+        "role": "MC wooden timber walls, doors, pews, hearth, bed, tables, carpets"
+      },
+      {
+        "id": "mc_inside_03",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_inside_03.png",
+        "size": [
+          480,
+          256
+        ],
+        "system": "light_world_root",
+        "role": "MC double-wide library shelves & warm floor rugs"
+      },
+      {
+        "id": "mc_forest_01",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_forest_01.png",
+        "size": [
+          480,
+          256
+        ],
+        "system": "light_world_root",
+        "role": "MC Great Hollow Tree archways, root pillars, mushroom portal, log stairs"
+      },
+      {
+        "id": "mc_minish_houses",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png",
+        "size": [
+          598,
+          402
+        ],
+        "system": "light_world_root",
+        "role": "MC curved hollow-tree interiors, leaf beds, clover rugs, glow lamps"
+      },
+      {
+        "id": "mc_elemental_sanctuary",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Elemental Sanctuary.png",
+        "size": [
+          776,
+          2002
+        ],
+        "system": "light_world_root",
+        "role": "MC Elemental Sanctuary stained glass, stone altars, grand archways"
+      },
+      {
+        "id": "mc_melaris_mine",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Melari's Mine.png",
+        "size": [
+          1078,
+          774
+        ],
+        "system": "light_world_root",
+        "role": "MC Melari cavern walls, timber mine doors, carved rune portals, stone stairs"
+      },
+      {
+        "id": "mc_library",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/royal_hyrule_library_mc2.png",
+        "size": [
+          566,
+          454
+        ],
+        "system": "light_world_root",
+        "role": "MC Royal Library arched golden bookcases & red-tome shelves"
+      },
+      {
+        "id": "mc_shop",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Stockwell's Shop.png",
+        "size": [
+          529,
+          234
+        ],
+        "system": "light_world_root",
+        "role": "MC Stockwell loft ladder & wooden interior shelves"
+      },
+      {
+        "id": "mc_deepwood1",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "light_world_root",
+        "role": "MC Deepwood Shrine wide stone stairs"
+      },
+      {
+        "id": "hos_timber_a_editable",
+        "path": "/Users/scawful/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
+        "size": [
+          128,
+          104
+        ],
+        "system": "light_world_root",
+        "role": "Existing repo W6-A packed 3BPP kit (slots 0/2/3 + hos_timber_a_maku_heartwood.pal)"
+      }
+    ],
+    "eon_abyss_gbc": [
+      {
+        "id": "soda_new_dungeons",
+        "path": "/Users/scawful/Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+        "size": [
+          1000,
+          480
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "GBC wall sets (Kydreeok/Frost/Cave/House/Windmill/Rites), doors, stairs, beds, bookcases, carpets, blocks, switches"
+      },
+      {
+        "id": "old_dungeons",
+        "path": "/Users/scawful/Zelda/Graphics/Old Tilesets/Dungeons.png",
+        "size": [
+          1000,
+          509
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "GBC Fortress Finale wall ring (0x000, 0x010)"
+      },
+      {
+        "id": "oos_ow_subrosia",
+        "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/oracle/Game Boy _ GBC - The Legend of Zelda_ Oracle of Seasons - Tilesets - Overworld & Subrosia.png",
+        "size": [
+          256,
+          2608
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "GBC Subrosia cave stairs & gnarled Maku bark arches"
+      },
+      {
+        "id": "eon_jabu_maw",
+        "path": "/Users/scawful/src/hobby/oracle-of-secrets-worktrees/agy-dungeon-gfx-unification-20261128/Data/graphics/npcs/eon_jabu_maw.png",
+        "size": [
+          96,
+          128
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "OW 0x7A exterior Jabu-Jabu maw frames (reference only; not interior)"
+      },
+      {
+        "id": "disasm_ages_jabu",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_jabu_jabus_belly.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 27 (PALH_TILESET_JABU_JABUS_BELLY dry & underwater)"
+      },
+      {
+        "id": "disasm_ages_maku_tree",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_maku_tree_bottom.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 11 (Maku Tree bark portal, foliage, seal pad)"
+      },
+      {
+        "id": "disasm_seasons_maku_inside_cave",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_cave_1.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 2f + paletteData58e0 (PALH_TILESET_MAKU_TREE_INSIDE)"
+      },
+      {
+        "id": "disasm_ages_indoors",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_indoors_1.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 15 (Indoors Present & PALH_TILESET_MAKU_TREE_INSIDE slate)"
+      },
+      {
+        "id": "disasm_ages_goron_cave",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_goron_cave.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 16 (Goron Cave walls, boulders, shrine)"
+      },
+      {
+        "id": "disasm_seasons_onox",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_onox_castle.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 2b (Onox Fortress walls, gargoyle blast door, sword crest)"
+      },
+      {
+        "id": "disasm_seasons_fire",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_sword_and_shield_maze_fire.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 2a (Fire Fairy walls & bubbling lava)"
+      },
+      {
+        "id": "disasm_ages_palace",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/ages/gfx_tileset_moblin_fortress.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 17 (Origins Palace walls & banners)"
+      },
+      {
+        "id": "disasm_seasons_volcanic",
+        "path": "/Users/scawful/src/third_party/oracles-disasm/gfx_compressible/seasons/gfx_tileset_subrosia_indoors_1.png",
+        "size": [
+          256,
+          256
+        ],
+        "system": "eon_abyss_gbc",
+        "role": "Decoded disasm layout 30 (Volcanic / Subrosia walls & forge)"
+      }
+    ]
+  },
+  "room_group_audit": {
+    "light_world_root_nexus": {
+      "system": "light_world_root",
+      "dungeon_id": "0x22",
+      "kit_id": "W6-A",
+      "profile": "hos_timber_a",
+      "sync_style": "0x87",
+      "private_row": "0x1C",
+      "palette_preset": "Data/graphics/palette_presets/basement/hos_timber_a_maku_heartwood.pal",
+      "routed_rooms": [
+        "0x012",
+        "0x022"
+      ],
+      "unrouted_expanded_rooms": [
+        "0x135",
+        "0x136",
+        "0x137",
+        "0x138",
+        "0x139",
+        "0x13A"
+      ],
+      "rooms": [
+        {
+          "room": "0x012",
+          "rom_blockset": "0x03",
+          "rom_palette": "0x16",
+          "wall_profiles_routing": [
+            {
+              "group": "hall_of_secrets_timber",
+              "profile": "hos_timber_a"
+            }
+          ],
+          "abyss_gbc_style": null,
+          "passes_abyss_asm_lt_0128": true
+        },
+        {
+          "room": "0x022",
+          "rom_blockset": "0x03",
+          "rom_palette": "0x16",
+          "wall_profiles_routing": [
+            {
+              "group": "hall_of_secrets_timber",
+              "profile": "hos_timber_a"
+            }
+          ],
+          "abyss_gbc_style": null,
+          "passes_abyss_asm_lt_0128": true
+        },
+        {
+          "room": "0x135",
+          "rom_blockset": "0x03",
+          "rom_palette": "0x16",
+          "wall_profiles_routing": [],
+          "abyss_gbc_style": null,
+          "passes_abyss_asm_lt_0128": false
+        },
+        {
+          "room": "0x136",
+          "rom_blockset": "0x03",
+          "rom_palette": "0x16",
+          "wall_profiles_routing": [],
+          "abyss_gbc_style": null,
+          "passes_abyss_asm_lt_0128": false
+        },
+        {
+          "room": "0x137",
+          "rom_blockset": "0x03",
+          "rom_palette": "0x16",
+          "wall_profiles_routing": [],
+          "abyss_gbc_style": null,
+          "passes_abyss_asm_lt_0128": false
+        },
+        {
+          "room": "0x138",
+          "rom_blockset": "0x03",
+          "rom_palette": "0x16",
+          "wall_profiles_routing": [],
+          "abyss_gbc_style": null,
+          "passes_abyss_asm_lt_0128": false
+        },
+        {
+          "room": "0x139",
+          "rom_blockset": "0x03",
+          "rom_palette": "0x16",
+          "wall_profiles_routing": [],
+          "abyss_gbc_style": null,
+          "passes_abyss_asm_lt_0128": false
+        },
+        {
+          "room": "0x13A",
+          "rom_blockset": "0x03",
+          "rom_palette": "0x16",
+          "wall_profiles_routing": [],
+          "abyss_gbc_style": null,
+          "passes_abyss_asm_lt_0128": false
+        }
+      ],
+      "findings": [
+        "Expanded wing rooms 0x135..0x13A are already staged in oos168x.sfc with bs=0x03, pal=0x16, matching 0x012/0x022.",
+        "Dungeons/Data/wall_profiles/wall_profiles.json group 'hall_of_secrets_timber' currently lists ONLY ['012', '022'], leaving 0x135..0x13A unrouted (wp=[])."
+      ]
+    },
+    "eon_abyss_gbc": {
+      "system": "eon_abyss_gbc",
+      "asm_gate_limit": "0x0128 (Dungeons/abyss_gbc_interiors.asm lines 152 and 286 branch past GBC remap when $A0 >= #$0128)",
+      "groups": {
+        "inside_lord_jabu_jabu_live": {
+          "dungeon_id": "0x20",
+          "rooms": [
+            {
+              "room": "0x130",
+              "rom_blockset": "0x01",
+              "rom_palette": "0x0A",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false
+            },
+            {
+              "room": "0x131",
+              "rom_blockset": "0x01",
+              "rom_palette": "0x0A",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false
+            },
+            {
+              "room": "0x132",
+              "rom_blockset": "0x01",
+              "rom_palette": "0x0A",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false
+            },
+            {
+              "room": "0x133",
+              "rom_blockset": "0x01",
+              "rom_palette": "0x0A",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false
+            },
+            {
+              "room": "0x134",
+              "rom_blockset": "0x01",
+              "rom_palette": "0x0A",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false
+            }
+          ],
+          "gap": "Staged in oos168x.sfc (bs=0x01, pal=0x0A), but unrouted in wall_profiles.json, absent from styles.json, and blocked by abyss_gbc_interiors.asm < $0128 gate. eon_jabu_bg*.lz2 and eon_jabu_maw.png are Overworld 0x7A exterior assets only."
+        },
+        "inside_lord_jabu_jabu_oosr2": {
+          "dungeon_id": "0x20",
+          "rooms": [
+            {
+              "room": "0x140",
+              "rom_blockset": "0x8E",
+              "rom_palette": "0x7E",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false,
+              "oosr2_header_word": "0x0000"
+            },
+            {
+              "room": "0x141",
+              "rom_blockset": "0x8E",
+              "rom_palette": "0x7E",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false,
+              "oosr2_header_word": "0x0000"
+            },
+            {
+              "room": "0x142",
+              "rom_blockset": "0x8E",
+              "rom_palette": "0x7E",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false,
+              "oosr2_header_word": "0x0000"
+            },
+            {
+              "room": "0x143",
+              "rom_blockset": "0x8E",
+              "rom_palette": "0x7E",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false,
+              "oosr2_header_word": "0x0000"
+            },
+            {
+              "room": "0x144",
+              "rom_blockset": "0x8E",
+              "rom_palette": "0x7E",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false,
+              "oosr2_header_word": "0x0000"
+            }
+          ],
+          "gap": "Listed in expanded_dungeons.json and jabu_water_control.asm, but $22:FE00 headers are unpopulated (0x0000 -> bs=0x8E, pal=0x7E) in oos168x.sfc, unrouted in wall_profiles.json/styles.json, and blocked by < $0128 gate."
+        },
+        "dream_root": {
+          "dungeon_id": "OOSR_014C",
+          "overworld_entry": "OW 0x5A (Eon Maku Tree, currently no OW->0x14C entrance target in table)",
+          "rooms": [
+            {
+              "room": "0x14C",
+              "rom_blockset": "0x8E",
+              "rom_palette": "0x7E",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": null,
+              "passes_abyss_asm_lt_0128": false,
+              "oosr2_header_word": "0x0000"
+            }
+          ],
+          "gap": "OOSR $014C has unpopulated $22:FE00 header (0x0000), no wall_profiles routing, no styles.json style, and is blocked by < $0128 gate. Strictly GBC art required (separate from Light World Root Nexus)."
+        },
+        "fortress_of_secrets_finale": {
+          "rooms": [
+            {
+              "room": "0x000",
+              "rom_blockset": "0x13",
+              "rom_palette": "0x20",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": "finale",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x010",
+              "rom_blockset": "0x13",
+              "rom_palette": "0x20",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": "finale",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x00C",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x01C",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x04C",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x05C",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x06B",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x06C",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x06D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x04D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x05D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x07B",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x07C",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x07D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x08B",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "frost",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x08C",
+              "rom_blockset": "0x0A",
+              "rom_palette": "0x1C",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "frost",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x08D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "onox",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x09B",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "frost",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x09C",
+              "rom_blockset": "0x0A",
+              "rom_palette": "0x1C",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "frost",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x09D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "frost",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x002",
+              "rom_blockset": "0x13",
+              "rom_palette": "0x20",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fortress_finale",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "kydreeok",
+              "passes_abyss_asm_lt_0128": true
+            }
+          ],
+          "gaps": [
+            "0x000 and 0x010 have styles.json='finale' (bs=0x13, pal=0x20) but lack wall_profiles.json routing.",
+            "0x08B/0x08C/0x09B/0x09C/0x09D are grouped in wall_profiles 'abyss_gbc_fortress_finale' (ee_p5) while styles.json assigns them 'frost' (08C/09C bs=0x0A/pal=0x1C; 08B/09B/09D still bs=0x0E/pal=0x06)."
+          ]
+        },
+        "fortress_of_secrets_rites_fire": {
+          "rooms": [
+            {
+              "room": "0x00D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_rites_boss",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "rites",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x01D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_rites_hall",
+                  "profile": "abyss_gbc_ec_p3"
+                }
+              ],
+              "abyss_gbc_style": "rites",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x02D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fire_fairy",
+                  "profile": "abyss_gbc_ee_p3"
+                }
+              ],
+              "abyss_gbc_style": "fire",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x03D",
+              "rom_blockset": "0x0E",
+              "rom_palette": "0x06",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fire_fairy",
+                  "profile": "abyss_gbc_ee_p3"
+                }
+              ],
+              "abyss_gbc_style": "fire",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x116",
+              "rom_blockset": "0x12",
+              "rom_palette": "0x0A",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_fire_fairy",
+                  "profile": "abyss_gbc_ee_p3"
+                }
+              ],
+              "abyss_gbc_style": "palace",
+              "passes_abyss_asm_lt_0128": true
+            }
+          ],
+          "gaps": [
+            "0x116 is in wall_profiles 'abyss_gbc_fire_fairy' (ee_p3, bs=0x12/pal=0x0A) while styles.json assigns it 'palace'."
+          ]
+        },
+        "abyss_volcanic_caves": {
+          "dungeon_id": "0x2A",
+          "rooms": [
+            {
+              "room": "0x004",
+              "rom_blockset": "0x0D",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_volcanic",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "volcanic",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x013",
+              "rom_blockset": "0x0D",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_volcanic",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "volcanic",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x014",
+              "rom_blockset": "0x0D",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_volcanic",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "volcanic",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x015",
+              "rom_blockset": "0x0D",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_volcanic",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "volcanic",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x023",
+              "rom_blockset": "0x0D",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_volcanic",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "volcanic",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x024",
+              "rom_blockset": "0x0D",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_volcanic",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "volcanic",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x0AC",
+              "rom_blockset": "0x0B",
+              "rom_palette": "0x08",
+              "wall_profiles_routing": [
+                {
+                  "group": "glacia_estate",
+                  "profile": "glacia_frozen_timber"
+                }
+              ],
+              "abyss_gbc_style": "volcanic",
+              "passes_abyss_asm_lt_0128": true
+            }
+          ],
+          "notes": "0x004..0x024 cleanly aligned (ee_p5 + volcanic); shared room 0x0AC routes to glacia_frozen_timber in LW and overrides to abyss_gbc_ee_p5 when $7EF3CA == $40."
+        },
+        "abyss_caves_and_shared": {
+          "rooms": [
+            {
+              "room": "0x0D0",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x0D1",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x0D2",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x0F6",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x02",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x112",
+              "rom_blockset": "0x14",
+              "rom_palette": "0x0E",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x117",
+              "rom_blockset": "0x14",
+              "rom_palette": "0x02",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x123",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x0E",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x125",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x10E",
+              "rom_blockset": "0x14",
+              "rom_palette": "0x0E",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_shared_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x114",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x02",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_shared_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x11E",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x02",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_shared_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x124",
+              "rom_blockset": "0x06",
+              "rom_palette": "0x18",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_shared_caves",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "cave",
+              "passes_abyss_asm_lt_0128": true
+            }
+          ],
+          "notes": "All 12 rooms (0x0D0..0x0D2, 0x0F6, 0x112, 0x117, 0x123, 0x125 + shared 0x10E, 0x114, 0x11E, 0x124) aligned to abyss_gbc_ee_p5 + cave style."
+        },
+        "abyss_houses_windmill_origins": {
+          "rooms": [
+            {
+              "room": "0x0C9",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "windmill",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x00F",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x14",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x01F",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x14",
+              "wall_profiles_routing": [],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x0F4",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x0F5",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x100",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x102",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_shared_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x107",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_shared_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x110",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x11C",
+              "rom_blockset": "0x03",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_houses",
+                  "profile": "abyss_gbc_ec_p5"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x122",
+              "rom_blockset": "0x11",
+              "rom_palette": "0x1E",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_shared_fortune",
+                  "profile": "abyss_gbc_ee_p3"
+                }
+              ],
+              "abyss_gbc_style": "house",
+              "passes_abyss_asm_lt_0128": true
+            },
+            {
+              "room": "0x005",
+              "rom_blockset": "0x01",
+              "rom_palette": "0x04",
+              "wall_profiles_routing": [
+                {
+                  "group": "abyss_gbc_origins",
+                  "profile": "abyss_gbc_ee_p5"
+                }
+              ],
+              "abyss_gbc_style": "palace",
+              "passes_abyss_asm_lt_0128": true
+            }
+          ],
+          "gaps": [
+            "0x01F (Maple's Home / sister house, bs=0x03/pal=0x14) has styles.json='house' (more_rooms) but lacks wall_profiles.json routing."
+          ]
+        }
+      }
+    }
+  },
+  "objects": [
+    {
+      "id": "lwr_wall_timber_block_3x3",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "walls",
+      "name": "MC Timber Interior 3x3 Wall Block",
+      "bbox": [
+        192,
+        32,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.1207,
+      "v_sym": 0.1241,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_timber_block_3x3.png",
+      "notes": "Complete 3x3 rounded oak wall block (NW/N/NE/W/E/SW/S/SE) for hos_timber_a slot3."
+    },
+    {
+      "id": "lwr_wall_oak_north_facade",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "walls",
+      "name": "MC Timber Upper Beam Wall Header",
+      "bbox": [
+        256,
+        0,
+        64,
+        32
+      ],
+      "tile_dims": [
+        8,
+        4
+      ],
+      "h_sym": 0.0908,
+      "v_sym": 0.9189,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "003",
+        "004"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_oak_north_facade.png",
+      "notes": "Clean horizontal MC oak sanctuary north wall header."
+    },
+    {
+      "id": "lwr_wall_hos_timber_a_kit_ref",
+      "system": "light_world_root",
+      "source_sheet": "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
+      "category": "walls",
+      "name": "Repo hos_timber_a Heartwood Bark Slot3 Ref",
+      "bbox": [
+        0,
+        64,
+        64,
+        32
+      ],
+      "tile_dims": [
+        8,
+        4
+      ],
+      "h_sym": 0.2461,
+      "v_sym": 0.1035,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_hos_timber_a_kit_ref.png",
+      "notes": "Current repo W6-A Heartwood wall/corner/bevel 3BPP sheet slice for parity alignment."
+    },
+    {
+      "id": "lwr_wall_timber_beam_cross_3x3",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "walls",
+      "name": "MC Timber Partition Beam 3x3 Junction",
+      "bbox": [
+        192,
+        192,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.099,
+      "v_sym": 0.9939,
+      "alttp_target_classes": [
+        "104",
+        "105",
+        "106",
+        "107",
+        "10C",
+        "10D",
+        "10E",
+        "10F"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_timber_beam_cross_3x3.png",
+      "notes": "Thick interior beam cross-junction and convex corners."
+    },
+    {
+      "id": "lwr_wall_curved_root_nw",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Minish Houses.png",
+      "category": "walls",
+      "name": "MC Hollow Root Tree Curved NW Wall",
+      "bbox": [
+        240,
+        48,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.0651,
+      "v_sym": 0.1562,
+      "alttp_target_classes": [
+        "001",
+        "061",
+        "100",
+        "009",
+        "00A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_curved_root_nw.png",
+      "notes": "Curved hollow-trunk bark-and-timber NW wall for Maku Sanctuary 0x012/0x135..0x13A."
+    },
+    {
+      "id": "lwr_wall_root_railing_plank",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_forest_01.png",
+      "category": "walls",
+      "name": "MC Root-Wood Plank Guardrail",
+      "bbox": [
+        416,
+        224,
+        64,
+        16
+      ],
+      "tile_dims": [
+        8,
+        2
+      ],
+      "h_sym": 0.3086,
+      "v_sym": 0.2656,
+      "alttp_target_classes": [
+        "003",
+        "004",
+        "0E2"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_root_railing_plank.png",
+      "notes": "Horizontal timber parapet / railing for elevated sanctuary catwalks."
+    },
+    {
+      "id": "lwr_wall_mine_cavern_nw",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Melari's Mine.png",
+      "category": "walls",
+      "name": "MC Earth Root Cavern Wall Corner",
+      "bbox": [
+        0,
+        32,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.2943,
+      "v_sym": 0.3247,
+      "alttp_target_classes": [
+        "001",
+        "061",
+        "100"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_mine_cavern_nw.png",
+      "notes": "Lower subterranean root-earth chamber wall option for 0x138..0x13A wing."
+    },
+    {
+      "id": "lwr_arch_great_hollow_tree",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_forest_01.png",
+      "category": "arches",
+      "name": "MC Great Hollow Tree Bark Archway",
+      "bbox": [
+        256,
+        0,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.2344,
+      "v_sym": 0.251,
+      "alttp_target_classes": [
+        "FDE",
+        "FDF",
+        "F89"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_great_hollow_tree.png",
+      "notes": "Signature Light World Maku Tree root sanctuary entrance archway."
+    },
+    {
+      "id": "lwr_arch_twin_root_trunks",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_forest_01.png",
+      "category": "arches",
+      "name": "MC Twin Root Trunk & Vine Archways",
+      "bbox": [
+        192,
+        0,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.291,
+      "v_sym": 0.3174,
+      "alttp_target_classes": [
+        "FDE",
+        "FDF",
+        "0E1"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_twin_root_trunks.png",
+      "notes": "Left gnarled tree trunk wall and right hollow root vine passage."
+    },
+    {
+      "id": "lwr_arch_mushroom_hollow",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_forest_01.png",
+      "category": "arches",
+      "name": "MC Mossy Tree Stump Portal",
+      "bbox": [
+        192,
+        192,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.228,
+      "v_sym": 0.0576,
+      "alttp_target_classes": [
+        "FDE",
+        "FDF"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_mushroom_hollow.png",
+      "notes": "Minish hollow tree portal with root-stepped threshold."
+    },
+    {
+      "id": "lwr_arch_minish_house_root",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Minish Houses.png",
+      "category": "arches",
+      "name": "MC Root-Trim Interior Archway",
+      "bbox": [
+        288,
+        160,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.1458,
+      "v_sym": 0.1172,
+      "alttp_target_classes": [
+        "FDE",
+        "FDF",
+        "door_open_s"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_minish_house_root.png",
+      "notes": "Compact warm root-wood south/north archway threshold."
+    },
+    {
+      "id": "lwr_arch_sanctuary_grand",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Elemental Sanctuary.png",
+      "category": "arches",
+      "name": "MC Elemental Sanctuary Carved Archway",
+      "bbox": [
+        480,
+        352,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.1999,
+      "v_sym": 0.1738,
+      "alttp_target_classes": [
+        "FDE",
+        "FDF",
+        "F89"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_sanctuary_grand.png",
+      "notes": "High sanctuary arch header for Hall of Secrets ceremonial wing."
+    },
+    {
+      "id": "lwr_arch_rune_chamber_gate",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Melari's Mine.png",
+      "category": "arches",
+      "name": "MC Carved Root-Stone Chamber Gate",
+      "bbox": [
+        400,
+        296,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.3889,
+      "v_sym": 0.5677,
+      "alttp_target_classes": [
+        "FDE",
+        "FDF",
+        "000"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_rune_chamber_gate.png",
+      "notes": "Heavy carved chamber door frame with glowing floor runes."
+    },
+    {
+      "id": "lwr_door_timber_closed_n",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "doors",
+      "name": "MC Closed Oak Panel Door (N)",
+      "bbox": [
+        192,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.125,
+      "v_sym": 0.8945,
+      "alttp_target_classes": [
+        "door_18_shutter",
+        "door_1C_key"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_timber_closed_n.png",
+      "notes": "Paneled oak door within timber wall frame (hos_timber_a slot0/slot2)."
+    },
+    {
+      "id": "lwr_door_timber_curtain_arch",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "doors",
+      "name": "MC Timber Draped Sanctuary Door",
+      "bbox": [
+        256,
+        128,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.3262,
+      "v_sym": 0.0664,
+      "alttp_target_classes": [
+        "door_00_open",
+        "door_02_open"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_timber_curtain_arch.png",
+      "notes": "Open sanctuary doorway with emerald-leaf curtain trim."
+    },
+    {
+      "id": "lwr_door_double_golden_trim",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "doors",
+      "name": "MC Twin-Frame Ornate Doorway",
+      "bbox": [
+        256,
+        192,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.1191,
+      "v_sym": 0.5977,
+      "alttp_target_classes": [
+        "door_00_open",
+        "door_18_shutter"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_double_golden_trim.png",
+      "notes": "Ceremonial golden-trimmed interior doorway."
+    },
+    {
+      "id": "lwr_door_window_shuttered_pair",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "doors",
+      "name": "MC Twin Lattice Wall Windows",
+      "bbox": [
+        224,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "03B",
+        "03D",
+        "0DC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_window_shuttered_pair.png",
+      "notes": "Pair of sunlit sanctuary timber windows (maps cleanly to wall decor slots)."
+    },
+    {
+      "id": "lwr_door_mine_heavy_timber",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Melari's Mine.png",
+      "category": "doors",
+      "name": "MC Reinforced Timber Arch Door",
+      "bbox": [
+        112,
+        48,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.4349,
+      "v_sym": 0.2604,
+      "alttp_target_classes": [
+        "door_00_open",
+        "door_12_exit"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_mine_heavy_timber.png",
+      "notes": "Tall studded timber doorway matching root-earth chambers."
+    },
+    {
+      "id": "lwr_door_sanctuary_portal",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Elemental Sanctuary.png",
+      "category": "doors",
+      "name": "MC Sanctuary Glowing Portal Gate",
+      "bbox": [
+        544,
+        448,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.6055,
+      "v_sym": 0.0879,
+      "alttp_target_classes": [
+        "door_18_shutter",
+        "F92"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_sanctuary_portal.png",
+      "notes": "Locked/magical sanctum barrier gate."
+    },
+    {
+      "id": "lwr_stairs_root_log_steps",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_forest_01.png",
+      "category": "staircases",
+      "name": "MC Hollow Log Root Staircase",
+      "bbox": [
+        288,
+        160,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.373,
+      "v_sym": 0.3613,
+      "alttp_target_classes": [
+        "138",
+        "139",
+        "130",
+        "131"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_stairs_root_log_steps.png",
+      "notes": "Carved timber steps for Heartwood multi-level wings (0x022, 0x135)."
+    },
+    {
+      "id": "lwr_stairs_stone_flight",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Melari's Mine.png",
+      "category": "staircases",
+      "name": "MC Carved Sanctuary Stone Stairs",
+      "bbox": [
+        224,
+        272,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.6133,
+      "v_sym": 0.2148,
+      "alttp_target_classes": [
+        "138",
+        "139"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_stairs_stone_flight.png",
+      "notes": "Vertical multi-tier sanctuary staircase matching 0x138/0x139."
+    },
+    {
+      "id": "lwr_stairs_deepwood_wide",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/MCGFX/DeepwoodShrine1.png",
+      "category": "staircases",
+      "name": "MC Mossy Deepwood Wide Stairs",
+      "bbox": [
+        32,
+        160,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.1198,
+      "v_sym": 0.1615,
+      "alttp_target_classes": [
+        "130",
+        "131",
+        "F9C",
+        "F9D"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_stairs_deepwood_wide.png",
+      "notes": "Moss-edged wide stone steps for sanctuary/nexus transitions."
+    },
+    {
+      "id": "lwr_stairs_wooden_ladder",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Stockwell's Shop.png",
+      "category": "staircases",
+      "name": "MC Wooden Interior Loft Ladder",
+      "bbox": [
+        160,
+        0,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.3789,
+      "v_sym": 0.0273,
+      "alttp_target_classes": [
+        "132",
+        "138"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_stairs_wooden_ladder.png",
+      "notes": "Compact timber ladder for vertical root loft traversal."
+    },
+    {
+      "id": "lwr_pillar_hollow_stump",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_forest_01.png",
+      "category": "pillars",
+      "name": "MC Hollow Root Tree Stump Pillar",
+      "bbox": [
+        384,
+        128,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.1191,
+      "v_sym": 0.3086,
+      "alttp_target_classes": [
+        "022",
+        "075",
+        "0B8",
+        "0B9"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_pillar_hollow_stump.png",
+      "notes": "Gnarled tree-stump structural column for 0x012/0x022/0x135..0x13A."
+    },
+    {
+      "id": "lwr_pillar_sanctuary_jewel",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Elemental Sanctuary.png",
+      "category": "pillars",
+      "name": "MC Sanctuary Sapphire Twin Pillar",
+      "bbox": [
+        264,
+        192,
+        32,
+        64
+      ],
+      "tile_dims": [
+        4,
+        8
+      ],
+      "h_sym": 0.1475,
+      "v_sym": 0.3711,
+      "alttp_target_classes": [
+        "022",
+        "075",
+        "0DC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_pillar_sanctuary_jewel.png",
+      "notes": "Ornate carved stone pillar inlaid with luminous sapphire shrines."
+    },
+    {
+      "id": "lwr_pillar_sanctuary_stained_glass",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Elemental Sanctuary.png",
+      "category": "shrine_props",
+      "name": "MC Elemental Sanctuary Stained Glass",
+      "bbox": [
+        464,
+        0,
+        64,
+        32
+      ],
+      "tile_dims": [
+        8,
+        4
+      ],
+      "h_sym": 0.4082,
+      "v_sym": 0.1494,
+      "alttp_target_classes": [
+        "03B",
+        "03D",
+        "F89"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_pillar_sanctuary_stained_glass.png",
+      "notes": "Ornate Goddess stained-glass rose window for Hall of Secrets 0x012 altar."
+    },
+    {
+      "id": "lwr_shrine_altar_pedestal",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Elemental Sanctuary.png",
+      "category": "shrine_props",
+      "name": "MC Elemental Sanctuary Stone Altar",
+      "bbox": [
+        480,
+        448,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.7871,
+      "v_sym": 0.1777,
+      "alttp_target_classes": [
+        "13F",
+        "0B8",
+        "0B9"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_altar_pedestal.png",
+      "notes": "Sanctuary ceremonial altar (matches 0x13F church altar in 0x135, 0x13A)."
+    },
+    {
+      "id": "lwr_shrine_minish_altar",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Minish Houses.png",
+      "category": "shrine_props",
+      "name": "MC Minish Medallion Shrine Table",
+      "bbox": [
+        48,
+        0,
+        48,
+        40
+      ],
+      "tile_dims": [
+        6,
+        5
+      ],
+      "h_sym": 0.324,
+      "v_sym": 0.0563,
+      "alttp_target_classes": [
+        "13F",
+        "0DC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_minish_altar.png",
+      "notes": "Carved elder shrine altar / offering table with twin medallions."
+    },
+    {
+      "id": "lwr_shrine_pew_bench_pair",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "shrine_props",
+      "name": "MC Timber Sanctuary Pew Bench",
+      "bbox": [
+        320,
+        160,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.9688,
+      "v_sym": 0.0964,
+      "alttp_target_classes": [
+        "13E",
+        "127"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_pew_bench_pair.png",
+      "notes": "Carved wooden pew/bench matching 0x13E in 0x135, 0x136, 0x137, 0x139."
+    },
+    {
+      "id": "lwr_shrine_dining_table",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "shrine_props",
+      "name": "MC Timber Sanctuary Study Table",
+      "bbox": [
+        288,
+        192,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.9284,
+      "v_sym": 0.2318,
+      "alttp_target_classes": [
+        "123",
+        "128"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_dining_table.png",
+      "notes": "Wooden sanctuary study table with embroidered cloth runner."
+    },
+    {
+      "id": "lwr_shrine_workbench_scroll",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "shrine_props",
+      "name": "MC Sanctuary Alchemy & Scroll Bench",
+      "bbox": [
+        392,
+        144,
+        40,
+        32
+      ],
+      "tile_dims": [
+        5,
+        4
+      ],
+      "h_sym": 0.2781,
+      "v_sym": 0.3187,
+      "alttp_target_classes": [
+        "128",
+        "12A",
+        "04C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_workbench_scroll.png",
+      "notes": "Carved oak lectern/workbench for Root Nexus study alcove."
+    },
+    {
+      "id": "lwr_bookshelf_sanctuary_arched",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/royal_hyrule_library_mc2.png",
+      "category": "bookshelves",
+      "name": "MC Sanctuary Arched Golden Bookcase",
+      "bbox": [
+        32,
+        16,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.2253,
+      "v_sym": 0.1758,
+      "alttp_target_classes": [
+        "04F",
+        "129",
+        "FDC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_bookshelf_sanctuary_arched.png",
+      "notes": "Arched elder library bookcase for Maku Tree study wing."
+    },
+    {
+      "id": "lwr_bookshelf_oak_tall",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "bookshelves",
+      "name": "MC Oak Tall Tome Bookcase",
+      "bbox": [
+        352,
+        144,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.8984,
+      "v_sym": 0.2318,
+      "alttp_target_classes": [
+        "04F",
+        "129",
+        "FDC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_bookshelf_oak_tall.png",
+      "notes": "Compact 4x6 tile tall oak bookcase with rainbow tomes."
+    },
+    {
+      "id": "lwr_bookshelf_double_library",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_03.png",
+      "category": "bookshelves",
+      "name": "MC Double Timber Archive Bookcase",
+      "bbox": [
+        368,
+        192,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.2435,
+      "v_sym": 0.3281,
+      "alttp_target_classes": [
+        "04F",
+        "129",
+        "FDC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_bookshelf_double_library.png",
+      "notes": "Wide double-bay archive shelf from minish_inside_03."
+    },
+    {
+      "id": "lwr_bookshelf_red_tomes",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/royal_hyrule_library_mc2.png",
+      "category": "bookshelves",
+      "name": "MC Crimson-Bound Elder Shelf",
+      "bbox": [
+        32,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.1797,
+      "v_sym": 0.2344,
+      "alttp_target_classes": [
+        "04F",
+        "129"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_bookshelf_red_tomes.png",
+      "notes": "Freestanding oak library bookcase."
+    },
+    {
+      "id": "lwr_shrine_hearth_fireplace",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "shrine_props",
+      "name": "MC Stone & Timber Sanctuary Hearth",
+      "bbox": [
+        400,
+        48,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9306,
+      "v_sym": 0.2222,
+      "alttp_target_classes": [
+        "FD4"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_hearth_fireplace.png",
+      "notes": "Warm brick/timber sanctuary fireplace."
+    },
+    {
+      "id": "lwr_shrine_bed_leaf_cushion",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Minish Houses.png",
+      "category": "shrine_props",
+      "name": "MC Minish Leaf Cushion & Potted Clover",
+      "bbox": [
+        352,
+        56,
+        32,
+        40
+      ],
+      "tile_dims": [
+        4,
+        5
+      ],
+      "h_sym": 0.0563,
+      "v_sym": 0.0734,
+      "alttp_target_classes": [
+        "0DB",
+        "121"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_bed_leaf_cushion.png",
+      "notes": "Sacred four-leaf clover plant in wooden root planter."
+    },
+    {
+      "id": "lwr_shrine_leaf_round_bed",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Minish Houses.png",
+      "category": "shrine_props",
+      "name": "MC Minish Woven Leaf Pillow Seat",
+      "bbox": [
+        352,
+        104,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.0293,
+      "v_sym": 0.1934,
+      "alttp_target_classes": [
+        "121",
+        "FDD"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_leaf_round_bed.png",
+      "notes": "Natural green woven leaf seat/bed on heartwood floor."
+    },
+    {
+      "id": "lwr_shrine_bed_blue",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "shrine_props",
+      "name": "MC Carved Oak Canopy Bed",
+      "bbox": [
+        448,
+        0,
+        32,
+        56
+      ],
+      "tile_dims": [
+        4,
+        7
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.1339,
+      "alttp_target_classes": [
+        "121",
+        "FDD"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_bed_blue.png",
+      "notes": "Oak bed frame matching MC interior aesthetic."
+    },
+    {
+      "id": "lwr_shrine_pot_ceramic",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "shrine_props",
+      "name": "MC Blue Ceramic Sanctuary Urn",
+      "bbox": [
+        344,
+        224,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.207,
+      "v_sym": 0.3633,
+      "alttp_target_classes": [
+        "FAF",
+        "095"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_pot_ceramic.png",
+      "notes": "Large decorated azure sanctuary ceramic pot/urn."
+    },
+    {
+      "id": "lwr_shrine_glow_lamp",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Minish Houses.png",
+      "category": "shrine_props",
+      "name": "MC Sanctuary Glow Orb Lamp",
+      "bbox": [
+        24,
+        64,
+        24,
+        32
+      ],
+      "tile_dims": [
+        3,
+        4
+      ],
+      "h_sym": 0.0495,
+      "v_sym": 0.0625,
+      "alttp_target_classes": [
+        "120",
+        "03D"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_glow_lamp.png",
+      "notes": "Bioluminescent Minish emerald orb pedestal lamp."
+    },
+    {
+      "id": "lwr_floor_heartwood_planks",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Minish Houses.png",
+      "category": "floors",
+      "name": "MC Heartwood Ring Plank Floor",
+      "bbox": [
+        304,
+        104,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.4043,
+      "v_sym": 0.5137,
+      "alttp_target_classes": [
+        "floor_0",
+        "floor_3",
+        "0C5"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_floor_heartwood_planks.png",
+      "notes": "Natural clean heartwood plank flooring for Maku Tree Nexus."
+    },
+    {
+      "id": "lwr_floor_sanctuary_swirl_tile",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Minish Houses.png",
+      "category": "floors",
+      "name": "MC Blue Sanctuary Mosaic Carpet",
+      "bbox": [
+        96,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.1855,
+      "v_sym": 0.1621,
+      "alttp_target_classes": [
+        "0B2",
+        "0C5"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_floor_sanctuary_swirl_tile.png",
+      "notes": "Deep-blue Minish sanctuary spiral woven carpet."
+    },
+    {
+      "id": "lwr_floor_sanctuary_carpet",
+      "system": "light_world_root",
+      "source_sheet": "ReferenceLibrary/SePH/_MC Style/minish_inside_01.png",
+      "category": "floors",
+      "name": "MC Emerald Sanctuary Border Rug",
+      "bbox": [
+        0,
+        128,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.8637,
+      "v_sym": 0.3264,
+      "alttp_target_classes": [
+        "0C5",
+        "0C6"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_floor_sanctuary_carpet.png",
+      "notes": "Ornate trimmed emerald/teal woven floor carpet."
+    },
+    {
+      "id": "abyss_gbc_wall_onox_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings2b+paletteData56a0",
+      "category": "wall_sets",
+      "name": "GBC Onox Fortress Wall Set ($EE)",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9653,
+      "v_sym": 0.9444,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_onox_ee.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Fortress of Secrets default style (gold/ochre Onox walls + slate floor)."
+    },
+    {
+      "id": "abyss_gbc_wall_fire_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings2a+paletteData5640",
+      "category": "wall_sets",
+      "name": "GBC Fire Fairy Wall Set ($EE)",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.8924,
+      "v_sym": 0.8924,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_fire_ee.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Fire Fairy rooms (0x02D, 0x03D) Sword & Shield Fire wall ring."
+    },
+    {
+      "id": "abyss_gbc_wall_palace_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings17+paletteData5720",
+      "category": "wall_sets",
+      "name": "GBC Origins Palace Wall Set ($EE)",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.8333,
+      "v_sym": 0.8333,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_palace_ee.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Origins (0x005) & Palace style Moblin Fortress slate stone."
+    },
+    {
+      "id": "abyss_gbc_wall_volcanic_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings30+paletteData5970",
+      "category": "wall_sets",
+      "name": "GBC Volcanic / Subrosia Wall Set ($EE)",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.8759,
+      "v_sym": 0.888,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_volcanic_ee.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Abyss Volcanic Caves (0x004, 0x013..0x024, 0x0AC) Subrosian stone wall ring."
+    },
+    {
+      "id": "abyss_gbc_wall_goron_cave_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings16+paletteData56c0",
+      "category": "wall_sets",
+      "name": "GBC Eon Goron Cave Wall Set ($EE)",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9193,
+      "v_sym": 0.921,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_goron_cave_ee.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Abyss / Goron cavern wall ring + pebble dirt floor."
+    },
+    {
+      "id": "abyss_gbc_wall_kydreeok_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "wall_sets",
+      "name": "GBC Kydreeok Boss Chamber Wall Set ($EE)",
+      "bbox": [
+        672,
+        112,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9931,
+      "v_sym": 0.9931,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_kydreeok_ee.png",
+      "notes": "$EE Room 0x002 (Kydreeok boss) copper/crimson HOT wall ring from SodaComa."
+    },
+    {
+      "id": "abyss_gbc_wall_finale_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/Old Tilesets/Dungeons.png",
+      "category": "wall_sets",
+      "name": "GBC Fortress Finale Wall Set ($EE)",
+      "bbox": [
+        432,
+        144,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.8889,
+      "v_sym": 0.8889,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_finale_ee.png",
+      "notes": "$EE Rooms 0x000 & 0x010 (Finale, currently unrouted in wall_profiles.json)."
+    },
+    {
+      "id": "abyss_gbc_wall_frost_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "wall_sets",
+      "name": "GBC Frost Wing Wall Set ($EE)",
+      "bbox": [
+        800,
+        112,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_frost_ee.png",
+      "notes": "$EE Ice/Frost rooms (0x08B..0x09D) SodaComa COLD wall ring."
+    },
+    {
+      "id": "abyss_gbc_wall_cave_ee",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "wall_sets",
+      "name": "GBC Brown Rock Cave Wall Set ($EE)",
+      "bbox": [
+        672,
+        0,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.941,
+      "v_sym": 0.9444,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_cave_ee.png",
+      "notes": "$EE Cave brick/rock 3x3 wall ring (SodaComa CAVE kit)."
+    },
+    {
+      "id": "abyss_gbc_wall_house_ec",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "wall_sets",
+      "name": "GBC House Timber Plaster Wall Set ($EC)",
+      "bbox": [
+        416,
+        336,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9896,
+      "v_sym": 0.9688,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_house_ec.png",
+      "notes": "$EC Abyss Houses (0x00F, 0x01F, 0x0F4..0x122) warm timber wall ring (floor $EC)."
+    },
+    {
+      "id": "abyss_gbc_wall_windmill_ec",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "wall_sets",
+      "name": "GBC Windmill Slate Wall Set ($EC)",
+      "bbox": [
+        544,
+        336,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9896,
+      "v_sym": 0.9688,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_windmill_ec.png",
+      "notes": "$EC Room 0x0C9 Windmill Interior cool gray stone wall ring."
+    },
+    {
+      "id": "abyss_gbc_wall_rites_ec",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "wall_sets",
+      "name": "GBC Room of Rites Wall Set ($EC)",
+      "bbox": [
+        544,
+        224,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9861,
+      "v_sym": 0.9826,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_rites_ec.png",
+      "notes": "$EC Rooms 0x00D (rites_boss) & 0x01D (rites_hall) GHOSTLY slate-violet wall ring."
+    },
+    {
+      "id": "abyss_gbc_wall_indoors_disasm_ec",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5600",
+      "category": "wall_sets",
+      "name": "GBC Ages Indoors Timber Wall Set ($EC)",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.98,
+      "v_sym": 0.9306,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_indoors_disasm_ec.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EC Genuine Oracle of Ages indoor wood walls + plank floor."
+    },
+    {
+      "id": "abyss_gbc_wall_house_facade_ec",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "wall_sets",
+      "name": "GBC House Plank Wall & Doorway Panel",
+      "bbox": [
+        0,
+        320,
+        64,
+        64
+      ],
+      "tile_dims": [
+        8,
+        8
+      ],
+      "h_sym": 0.7153,
+      "v_sym": 0.3154,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "03B",
+        "door_12_exit"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_house_facade_ec.png",
+      "notes": "$EC Full wooden horizontal plank facade with open house doorway & trim."
+    },
+    {
+      "id": "abyss_gbc_door_open_arch_3x3",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "doors",
+      "name": "GBC Open Stone Doorway Arch Assembly",
+      "bbox": [
+        416,
+        48,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9566,
+      "v_sym": 0.2483,
+      "alttp_target_classes": [
+        "door_00_open",
+        "door_02_open",
+        "FDE"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_open_arch_3x3.png",
+      "notes": "Full 48x48 N/S/W/E open dungeon doorway jambs & lintel."
+    },
+    {
+      "id": "abyss_gbc_door_rites_arch_3x3",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "doors",
+      "name": "GBC Rites / Ghostly Stone Doorway Assembly",
+      "bbox": [
+        544,
+        272,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9566,
+      "v_sym": 0.2283,
+      "alttp_target_classes": [
+        "door_00_open",
+        "door_0E_shutter"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_rites_arch_3x3.png",
+      "notes": "Purple/slate Room of Rites arched doorway jambs."
+    },
+    {
+      "id": "abyss_gbc_door_cave_arch_3x3",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "doors",
+      "name": "GBC Cave Passage Archway Assembly",
+      "bbox": [
+        720,
+        48,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.8611,
+      "v_sym": 0.1832,
+      "alttp_target_classes": [
+        "door_00_open",
+        "F9C",
+        "cave_exit"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_cave_arch_3x3.png",
+      "notes": "Rough rock cavern entrance archway."
+    },
+    {
+      "id": "abyss_gbc_door_cottage_exit",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "doors",
+      "name": "GBC House / Cottage Exit Door",
+      "bbox": [
+        0,
+        0,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.4062,
+      "alttp_target_classes": [
+        "door_12_exit",
+        "door_00_open"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_cottage_exit.png",
+      "notes": "16x16 warm wooden house threshold door ($12 exit in Abyss houses)."
+    },
+    {
+      "id": "abyss_gbc_door_small_key_lock",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "doors",
+      "name": "GBC Small Key Locked Door Face",
+      "bbox": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.3125,
+      "alttp_target_classes": [
+        "door_1C_key",
+        "door_1E_key"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_small_key_lock.png",
+      "notes": "16x16 GBC keyhole slab (gen_abyss_gbc metatile $70 reference)."
+    },
+    {
+      "id": "abyss_gbc_door_boss_skull_lock",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "doors",
+      "name": "GBC Boss Key Skull Door Face",
+      "bbox": [
+        32,
+        16,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.2812,
+      "alttp_target_classes": [
+        "door_28_boss",
+        "door_10_boss"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_boss_skull_lock.png",
+      "notes": "16x16 horned boss skull lock (gen_abyss_gbc metatile $74 reference)."
+    },
+    {
+      "id": "abyss_gbc_door_shutter_gate",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "doors",
+      "name": "GBC Barred Iron Shutter Door Face",
+      "bbox": [
+        48,
+        16,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.2812,
+      "alttp_target_classes": [
+        "door_18_shutter",
+        "door_0E_shutter",
+        "door_36_shutter",
+        "door_38_shutter"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_shutter_gate.png",
+      "notes": "16x16 vertical iron bar gate (gen_abyss_gbc metatile $78 reference)."
+    },
+    {
+      "id": "abyss_gbc_door_gargoyle_blast",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings2b+paletteData56a0",
+      "category": "doors",
+      "name": "GBC Gargoyle Sphinx Blast Door (3x2)",
+      "bbox": [
+        0,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.9844,
+      "v_sym": 0.9635,
+      "alttp_target_classes": [
+        "door_28_boss",
+        "door_30"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_gargoyle_blast.png",
+      "notes": "Metatiles [$80,$81,$82,$85,$86,$87]. Large 48x32 Onox Fortress circular blast door / boss portal."
+    },
+    {
+      "id": "abyss_gbc_door_cracked_bombable",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "doors",
+      "name": "GBC Bombable Cracked Wall Block",
+      "bbox": [
+        96,
+        0,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.5938,
+      "v_sym": 0.4766,
+      "alttp_target_classes": [
+        "door_2E_bomb",
+        "08C_08F"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_cracked_bombable.png",
+      "notes": "Cracked breakable stone wall tile."
+    },
+    {
+      "id": "abyss_gbc_stairs_spiral_down",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "staircases",
+      "name": "GBC Spiral Staircase Down",
+      "bbox": [
+        64,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.4062,
+      "v_sym": 0.5312,
+      "alttp_target_classes": [
+        "138",
+        "139"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_spiral_down.png",
+      "notes": "Descending GBC spiral dungeon stairs."
+    },
+    {
+      "id": "abyss_gbc_stairs_spiral_up",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "staircases",
+      "name": "GBC Spiral Staircase Up",
+      "bbox": [
+        80,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.5391,
+      "v_sym": 0.8203,
+      "alttp_target_classes": [
+        "138",
+        "139"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_spiral_up.png",
+      "notes": "Ascending GBC spiral dungeon stairs."
+    },
+    {
+      "id": "abyss_gbc_stairs_wide_ladder",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "staircases",
+      "name": "GBC Wide Dungeon Stairs",
+      "bbox": [
+        96,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.0,
+      "alttp_target_classes": [
+        "130",
+        "131",
+        "F9C",
+        "F9D"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_wide_ladder.png",
+      "notes": "Straight horizontal striped steps."
+    },
+    {
+      "id": "abyss_gbc_stairs_cave_down",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Overworld & Subrosia.png",
+      "category": "staircases",
+      "name": "GBC Subrosia Cave Stairs Down",
+      "bbox": [
+        160,
+        2112,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.5078,
+      "v_sym": 0.5625,
+      "alttp_target_classes": [
+        "138",
+        "139"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_cave_down.png",
+      "notes": "Subrosia/Holodrum subterranean steps down."
+    },
+    {
+      "id": "abyss_gbc_stairs_cave_up",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Overworld & Subrosia.png",
+      "category": "staircases",
+      "name": "GBC Subrosia Cave Stairs Up",
+      "bbox": [
+        160,
+        2128,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.6719,
+      "v_sym": 0.8281,
+      "alttp_target_classes": [
+        "138",
+        "139"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_cave_up.png",
+      "notes": "Subrosia/Holodrum steps up."
+    },
+    {
+      "id": "abyss_gbc_bed_red",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Wooden Bed (Crimson Blanket)",
+      "bbox": [
+        0,
+        144,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.5781,
+      "alttp_target_classes": [
+        "121",
+        "FDD"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_red.png",
+      "notes": "16x32 vertical GBC cottage bed matching Abyss House rooms."
+    },
+    {
+      "id": "abyss_gbc_bed_cyan",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Wooden Bed (Azure Blanket)",
+      "bbox": [
+        16,
+        144,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.5781,
+      "alttp_target_classes": [
+        "121",
+        "FDD"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_cyan.png",
+      "notes": "16x32 vertical GBC house bed (azure variant)."
+    },
+    {
+      "id": "abyss_gbc_bed_green",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Wooden Bed (Emerald Blanket)",
+      "bbox": [
+        32,
+        144,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.5781,
+      "alttp_target_classes": [
+        "121",
+        "FDD"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_green.png",
+      "notes": "16x32 vertical GBC house bed (emerald variant)."
+    },
+    {
+      "id": "abyss_gbc_bed_white_double",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Inn Plush White Bed",
+      "bbox": [
+        0,
+        272,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.4844,
+      "alttp_target_classes": [
+        "121",
+        "FDD"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_white_double.png",
+      "notes": "Ornate white-linen cottage bed for 0x00F / 0x01F / 0x100."
+    },
+    {
+      "id": "abyss_gbc_bed_wide_disasm",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5600",
+      "category": "furniture",
+      "name": "GBC Ages Indoors Wide Bed (2x1)",
+      "bbox": [
+        192,
+        80,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.3984,
+      "alttp_target_classes": [
+        "121",
+        "FDD"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_wide_disasm.png",
+      "notes": "Metatiles [$5C,$5D]. Genuine Oracle of Ages double-wide wooden cottage bed."
+    },
+    {
+      "id": "abyss_gbc_bookcase_shelf",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Wooden Bookcase / Shelf C",
+      "bbox": [
+        48,
+        384,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.8711,
+      "v_sym": 0.3711,
+      "alttp_target_classes": [
+        "04F",
+        "129",
+        "FDC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bookcase_shelf.png",
+      "notes": "Matches 0x04F Shelf C deployed across Abyss house rooms (0x00F..0x11C)."
+    },
+    {
+      "id": "abyss_gbc_dresser_drawers",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC 4-Drawer Wooden Dresser",
+      "bbox": [
+        16,
+        384,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.3125,
+      "alttp_target_classes": [
+        "04F",
+        "FD9",
+        "08D"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dresser_drawers.png",
+      "notes": "16x32 chest of drawers for cottage bedrooms."
+    },
+    {
+      "id": "abyss_gbc_cabinet_double",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Tall Double-Door Wardrobe",
+      "bbox": [
+        0,
+        384,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.4297,
+      "alttp_target_classes": [
+        "04F",
+        "FD9"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_cabinet_double.png",
+      "notes": "16x32 wooden wardrobe cabinet."
+    },
+    {
+      "id": "abyss_gbc_cupboard_tall",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Tall Open Cupboard",
+      "bbox": [
+        32,
+        384,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.3438,
+      "alttp_target_classes": [
+        "04F",
+        "04C"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_cupboard_tall.png",
+      "notes": "16x32 open household cupboard."
+    },
+    {
+      "id": "abyss_gbc_bookcase_disasm",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5600",
+      "category": "furniture",
+      "name": "GBC Ages Indoors Bookcase (2x1)",
+      "bbox": [
+        160,
+        80,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.1953,
+      "v_sym": 0.2266,
+      "alttp_target_classes": [
+        "04F",
+        "129"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bookcase_disasm.png",
+      "notes": "Metatiles [$5A,$5B]. 32x16 GBC library/cottage bookshelf (used in 0x107 Shared Library)."
+    },
+    {
+      "id": "abyss_gbc_table_dining_disasm",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5600",
+      "category": "furniture",
+      "name": "GBC Indoors Wooden Dining Table (3x1)",
+      "bbox": [
+        144,
+        128,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.6901,
+      "v_sym": 0.3802,
+      "alttp_target_classes": [
+        "123",
+        "128",
+        "0DD"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_table_dining_disasm.png",
+      "notes": "Metatiles [$89,$8A,$8B]. 48x16 wooden dining table replacing bulky SNES 0x123 tables."
+    },
+    {
+      "id": "abyss_gbc_counter_bar_disasm",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5600",
+      "category": "furniture",
+      "name": "GBC Shop / Inn Bar Counter (3x1)",
+      "bbox": [
+        208,
+        128,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.7734,
+      "v_sym": 0.3828,
+      "alttp_target_classes": [
+        "04C",
+        "04D",
+        "128"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_counter_bar_disasm.png",
+      "notes": "Metatiles [$8D,$8E,$8F]. 48x16 blue-trimmed counter for 0x110 Shop & 0x11C Bomb Shop."
+    },
+    {
+      "id": "abyss_gbc_chair_stool",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Round Wooden Chair / Stool",
+      "bbox": [
+        16,
+        288,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.75,
+      "alttp_target_classes": [
+        "127"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_chair_stool.png",
+      "notes": "Matches 0x127 single chair replacing 0x03C in 2026-11-22 house audit."
+    },
+    {
+      "id": "abyss_gbc_desk_stand",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Stone / Slate Pedestal Desk",
+      "bbox": [
+        32,
+        272,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.9805,
+      "v_sym": 0.4922,
+      "alttp_target_classes": [
+        "128",
+        "12A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_desk_stand.png",
+      "notes": "Compact study/shop stand."
+    },
+    {
+      "id": "abyss_gbc_clock_wall",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Cottage Round Wall Clock",
+      "bbox": [
+        64,
+        288,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.6562,
+      "v_sym": 0.5781,
+      "alttp_target_classes": [
+        "03B",
+        "08D",
+        "0DC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_clock_wall.png",
+      "notes": "Wall-mounted clock for Windmill 0x0C9 & cottage interiors."
+    },
+    {
+      "id": "abyss_gbc_window_and_clock_disasm",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5600",
+      "category": "furniture",
+      "name": "GBC Indoors Lattice Window & Clock",
+      "bbox": [
+        224,
+        208,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.2266,
+      "v_sym": 0.6094,
+      "alttp_target_classes": [
+        "03B",
+        "08F",
+        "0DC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_window_and_clock_disasm.png",
+      "notes": "Metatiles [$DE,$DF]. 32x16 window + wall clock wall-decor pair."
+    },
+    {
+      "id": "abyss_gbc_hearth_fireplace_disasm",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5600",
+      "category": "furniture",
+      "name": "GBC Stone Hearth Fireplace",
+      "bbox": [
+        0,
+        208,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.0,
+      "v_sym": 0.3594,
+      "alttp_target_classes": [
+        "FD4"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_hearth_fireplace_disasm.png",
+      "notes": "Metatiles [$D0]. Genuine GBC brick hearth matching 0xFD4 hearth in Fortune Teller 0x122 / houses."
+    },
+    {
+      "id": "abyss_gbc_subrosia_forge_furnace",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings30+paletteData5970",
+      "category": "furniture",
+      "name": "GBC Subrosian Forge Hearth (2x1)",
+      "bbox": [
+        0,
+        240,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.75,
+      "v_sym": 0.5859,
+      "alttp_target_classes": [
+        "FD4",
+        "075"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_subrosia_forge_furnace.png",
+      "notes": "Metatiles [$F0,$F1]. Volcanic / Subrosian stone furnace shrine."
+    },
+    {
+      "id": "abyss_gbc_pot_urn",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Clay Pot / Jar",
+      "bbox": [
+        64,
+        0,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.7344,
+      "v_sym": 0.5156,
+      "alttp_target_classes": [
+        "FAF",
+        "095"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_pot_urn.png",
+      "notes": "Liftable GBC pot matching 0xFAF across Abyss caves, houses, and Jabu."
+    },
+    {
+      "id": "abyss_gbc_barrel_disasm",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5600",
+      "category": "furniture",
+      "name": "GBC Wooden Stump / Barrel",
+      "bbox": [
+        128,
+        128,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.8359,
+      "v_sym": 0.4141,
+      "alttp_target_classes": [
+        "FAF",
+        "0B9",
+        "12A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_barrel_disasm.png",
+      "notes": "Metatiles [$88]. 16x16 wooden barrel / table stump for Windmill 0x0C9 and shops."
+    },
+    {
+      "id": "abyss_gbc_plant_vase_teal",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Potted Indoor Plant",
+      "bbox": [
+        16,
+        416,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.9297,
+      "v_sym": 0.7031,
+      "alttp_target_classes": [
+        "0DB",
+        "0DC",
+        "FAF"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_plant_vase_teal.png",
+      "notes": "Small decorative house potted flower."
+    },
+    {
+      "id": "abyss_gbc_open_tomes_pair",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Open Tome & Grimoire Pair",
+      "bbox": [
+        0,
+        448,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.6172,
+      "v_sym": 0.7969,
+      "alttp_target_classes": [
+        "129",
+        "04F"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_open_tomes_pair.png",
+      "notes": "Open library books / spell tomes for table tops (0x107 Shared Library)."
+    },
+    {
+      "id": "abyss_gbc_banner_palace_gold",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings17+paletteData5720",
+      "category": "furniture",
+      "name": "GBC Fortress Tapestry Banners (2x1)",
+      "bbox": [
+        192,
+        192,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.1367,
+      "v_sym": 0.4883,
+      "alttp_target_classes": [
+        "03B",
+        "03D",
+        "075"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_banner_palace_gold.png",
+      "notes": "Metatiles [$CC,$CD]. Gold wall banners + evil orb emblem for Fortress/Palace walls."
+    },
+    {
+      "id": "abyss_gbc_emblem_crossed_swords",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings2b+paletteData56a0",
+      "category": "furniture",
+      "name": "GBC Onox Crossed-Swords Shield Crest",
+      "bbox": [
+        144,
+        192,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.9609,
+      "v_sym": 0.5781,
+      "alttp_target_classes": [
+        "03B",
+        "0DC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_emblem_crossed_swords.png",
+      "notes": "Metatiles [$C9]. Fortress wall crest emblem from Onox Castle."
+    },
+    {
+      "id": "abyss_gbc_statue_gargoyle_relief",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Gargoyle / Demon Wall Relief",
+      "bbox": [
+        48,
+        240,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.3047,
+      "alttp_target_classes": [
+        "0B8",
+        "0B9",
+        "075"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_statue_gargoyle_relief.png",
+      "notes": "16x32 Fortress wall relief statue."
+    },
+    {
+      "id": "abyss_gbc_statue_knight_relief",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Stone Guardian Statue",
+      "bbox": [
+        48,
+        272,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.8945,
+      "v_sym": 0.375,
+      "alttp_target_classes": [
+        "0B8",
+        "0B9",
+        "0DC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_statue_knight_relief.png",
+      "notes": "16x32 stone pedestal statue."
+    },
+    {
+      "id": "abyss_gbc_statue_goron_mural",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings16+paletteData56c0",
+      "category": "furniture",
+      "name": "GBC Goron Cave Relief & Arch (3x1)",
+      "bbox": [
+        0,
+        240,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.5312,
+      "v_sym": 0.3021,
+      "alttp_target_classes": [
+        "0B8",
+        "0B9",
+        "13F"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_statue_goron_mural.png",
+      "notes": "Metatiles [$F0,$F1,$F2]. Stone cave shrine pedestal & doorway totem for Eon Goron Caves."
+    },
+    {
+      "id": "abyss_gbc_sconce_torch_strip",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "furniture",
+      "name": "GBC Wall Torches & Candelabra Strip",
+      "bbox": [
+        64,
+        208,
+        64,
+        16
+      ],
+      "tile_dims": [
+        8,
+        2
+      ],
+      "h_sym": 0.5195,
+      "v_sym": 0.6484,
+      "alttp_target_classes": [
+        "120",
+        "03D",
+        "087"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_sconce_torch_strip.png",
+      "notes": "Eight 8x16 GBC torch/candle brazier frames."
+    },
+    {
+      "id": "abyss_gbc_block_push",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "mechanics",
+      "name": "GBC Dungeon Push Block",
+      "bbox": [
+        80,
+        0,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.7656,
+      "v_sym": 0.6328,
+      "alttp_target_classes": [
+        "134",
+        "05E"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_block_push.png",
+      "notes": "Pushable GBC block matching 0x134 / 0x05E."
+    },
+    {
+      "id": "abyss_gbc_block_key_lock",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "mechanics",
+      "name": "GBC Key-Lock Block",
+      "bbox": [
+        16,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.3906,
+      "alttp_target_classes": [
+        "092",
+        "093"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_block_key_lock.png",
+      "notes": "Small-key lockable floor barrier block."
+    },
+    {
+      "id": "abyss_gbc_block_skull",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "mechanics",
+      "name": "GBC Skull / Boss Barrier Block",
+      "bbox": [
+        32,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.3594,
+      "alttp_target_classes": [
+        "0B8",
+        "0B9"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_block_skull.png",
+      "notes": "Carved skull block / statue."
+    },
+    {
+      "id": "abyss_gbc_switch_floor_button",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "mechanics",
+      "name": "GBC Dungeon Floor Switch Plate",
+      "bbox": [
+        48,
+        80,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.7188,
+      "v_sym": 0.5,
+      "alttp_target_classes": [
+        "FD0"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_switch_floor_button.png",
+      "notes": "Pressure floor switch matching 0xFD0."
+    },
+    {
+      "id": "abyss_gbc_switch_floor_raised",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "mechanics",
+      "name": "GBC Raised Toggle Pad States (2x2)",
+      "bbox": [
+        80,
+        16,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.8789,
+      "v_sym": 0.6602,
+      "alttp_target_classes": [
+        "FD0",
+        "087"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_switch_floor_raised.png",
+      "notes": "Four raised/pressed GBC floor pad states."
+    },
+    {
+      "id": "abyss_gbc_switch_crystal_orb",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "mechanics",
+      "name": "GBC Blue/Red Crystal Toggle Orbs",
+      "bbox": [
+        80,
+        144,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.8906,
+      "v_sym": 0.5156,
+      "alttp_target_classes": [
+        "F93",
+        "F96",
+        "093"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_switch_crystal_orb.png",
+      "notes": "Cyan/magenta crystal switch states (0xF93 / 0x093)."
+    },
+    {
+      "id": "abyss_gbc_crystal_cluster_blue",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "mechanics",
+      "name": "GBC Crystalline Pillar (Blue)",
+      "bbox": [
+        0,
+        240,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.4961,
+      "v_sym": 0.3477,
+      "alttp_target_classes": [
+        "05D",
+        "0B8",
+        "FF1"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_crystal_cluster_blue.png",
+      "notes": "16x32 ice/mana crystal formation (Frost wing / 0x0AC)."
+    },
+    {
+      "id": "abyss_gbc_rock_cave_boulder",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings16+paletteData56c0",
+      "category": "mechanics",
+      "name": "GBC Cave Cracked Boulder",
+      "bbox": [
+        112,
+        16,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.5469,
+      "v_sym": 0.3906,
+      "alttp_target_classes": [
+        "0B9",
+        "0DE"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_rock_cave_boulder.png",
+      "notes": "Metatiles [$17]. Breakable cavern rock boulder for Goron / Abyss caves."
+    },
+    {
+      "id": "abyss_gbc_carpet_magenta",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "floors",
+      "name": "GBC Woven Carpet (Crimson/Magenta)",
+      "bbox": [
+        128,
+        320,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0C5",
+        "0C6"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_carpet_magenta.png",
+      "notes": "32x32 bordered GBC woven rug (Fortune Teller 0x122 / Houses)."
+    },
+    {
+      "id": "abyss_gbc_carpet_blue",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "floors",
+      "name": "GBC Woven Carpet (Cobalt Blue)",
+      "bbox": [
+        160,
+        320,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0C5",
+        "0C6"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_carpet_blue.png",
+      "notes": "32x32 cobalt woven floor rug."
+    },
+    {
+      "id": "abyss_gbc_carpet_amber",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "floors",
+      "name": "GBC Woven Carpet (Amber Ochre)",
+      "bbox": [
+        192,
+        320,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0C5",
+        "0C6"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_carpet_amber.png",
+      "notes": "32x32 amber woven floor rug."
+    },
+    {
+      "id": "abyss_gbc_carpet_green",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "floors",
+      "name": "GBC Woven Carpet (Forest Green)",
+      "bbox": [
+        224,
+        320,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "alttp_target_classes": [
+        "0C5",
+        "0C6"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_carpet_green.png",
+      "notes": "32x32 emerald woven floor rug."
+    },
+    {
+      "id": "abyss_gbc_floor_house_wood_plank",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "floors",
+      "name": "GBC House Wood Plank Floor ($EC)",
+      "bbox": [
+        0,
+        304,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.6562,
+      "v_sym": 0.4375,
+      "alttp_target_classes": [
+        "floor_3",
+        "0C5"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_floor_house_wood_plank.png",
+      "notes": "$EC house interior warm wood planks (gen_abyss_gbc floor_tile [0, 20])."
+    },
+    {
+      "id": "abyss_gbc_floor_biome_strip",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/../Zelda/Graphics/New Tileset (v2)/NEW Dungeons (v2).png",
+      "category": "floors",
+      "name": "GBC Dungeon & House Floor Swatch Strip",
+      "bbox": [
+        0,
+        304,
+        96,
+        16
+      ],
+      "tile_dims": [
+        12,
+        2
+      ],
+      "h_sym": 0.0,
+      "v_sym": 0.487,
+      "alttp_target_classes": [
+        "floor_0",
+        "floor_1",
+        "floor_2",
+        "floor_3"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_floor_biome_strip.png",
+      "notes": "Six 16x16 floor textures: wood plank, cave rock, crimson, slate, ochre, emerald."
+    },
+    {
+      "id": "abyss_gbc_floor_volcanic_lava",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings2a+paletteData5640",
+      "category": "floors",
+      "name": "GBC Bubbling Magma / Lava Floor (2x1)",
+      "bbox": [
+        16,
+        96,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.707,
+      "v_sym": 0.7109,
+      "alttp_target_classes": [
+        "0C8",
+        "0C9"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_floor_volcanic_lava.png",
+      "notes": "Metatiles [$61,$62]. Volcanic / Fire Fairy magma pool tiles."
+    },
+    {
+      "id": "abyss_gbc_floor_cave_water",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings16+paletteData56c0",
+      "category": "floors",
+      "name": "GBC Subterranean Water Ripple Tiles (2x1)",
+      "bbox": [
+        160,
+        240,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.0,
+      "v_sym": 0.75,
+      "alttp_target_classes": [
+        "0C8",
+        "0C9"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_floor_cave_water.png",
+      "notes": "Metatiles [$FA,$FB]. Cavern water puddle / shore ripples."
+    },
+    {
+      "id": "abyss_gbc_jabu_wall_ring",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData51e0",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Belly Wall Ring (Dry)",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.6936,
+      "v_sym": 0.7083,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_wall_ring.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$42,$B1,$BA,$B2,$BB]. Organic ribbed membrane walls + cell floor for Dungeon 0x20 rooms 0x130..0x134 / 0x140..0x144."
+    },
+    {
+      "id": "abyss_gbc_jabu_wall_ring_uw",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData5210",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Belly Wall Ring (Flooded)",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.6936,
+      "v_sym": 0.7083,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "0C8"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_wall_ring_uw.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$42,$B1,$BA,$B2,$BB]. Flooded underwater state palette for jabu_water_control.asm water-level rooms."
+    },
+    {
+      "id": "abyss_gbc_jabu_sphincter_door",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData51e0",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Circular Blast Door (3x2)",
+      "bbox": [
+        0,
+        128,
+        48,
+        32
+      ],
+      "tile_dims": [
+        6,
+        4
+      ],
+      "h_sym": 0.9844,
+      "v_sym": 0.9635,
+      "alttp_target_classes": [
+        "door_18_shutter",
+        "door_0E_shutter"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_sphincter_door.png",
+      "notes": "Metatiles [$80,$81,$82,$85,$86,$87]. Mechanical/organic circular belly shutter valve."
+    },
+    {
+      "id": "abyss_gbc_jabu_rib_bridge",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData51e0",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Glowing Spine Bridge (3x1)",
+      "bbox": [
+        16,
+        192,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.25,
+      "v_sym": 0.2865,
+      "alttp_target_classes": [
+        "0C0",
+        "05D",
+        "05E"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_rib_bridge.png",
+      "notes": "Metatiles [$C1,$C2,$C3]. Raised golden ribbed catwalk over belly currents."
+    },
+    {
+      "id": "abyss_gbc_jabu_water_valve",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData51e0",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Floodgate Switch Shrine (2x1)",
+      "bbox": [
+        0,
+        240,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.7656,
+      "v_sym": 0.3125,
+      "alttp_target_classes": [
+        "093",
+        "FD0",
+        "13F"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_water_valve.png",
+      "notes": "Metatiles [$F0,$F1]. Water-level valve altar matching Jabu 0x132 / 0x140..0x144 mechanics."
+    },
+    {
+      "id": "abyss_gbc_jabu_conduit_gate",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData51e0",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Ribbed Conduit Bridge (4x1)",
+      "bbox": [
+        192,
+        176,
+        64,
+        16
+      ],
+      "tile_dims": [
+        8,
+        2
+      ],
+      "h_sym": 0.3906,
+      "v_sym": 0.5,
+      "alttp_target_classes": [
+        "055",
+        "056",
+        "0CA"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_conduit_gate.png",
+      "notes": "Metatiles [$BC,$BD,$BE,$BF]. Blue organic water drain conduit for flooded/drained Jabu transitions."
+    },
+    {
+      "id": "abyss_gbc_jabu_membrane_bulbs",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData51e0",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Organ Nodes (2x1)",
+      "bbox": [
+        208,
+        224,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.3125,
+      "v_sym": 0.4336,
+      "alttp_target_classes": [
+        "0B8",
+        "0B9",
+        "120"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_membrane_bulbs.png",
+      "notes": "Metatiles [$ED,$EE]. Luminous Golden Jabu organ nodes / torch-bumpers."
+    },
+    {
+      "id": "abyss_gbc_jabu_nerve_floors",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData51e0",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Chamber Floor Pads (3x1)",
+      "bbox": [
+        16,
+        160,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.3333,
+      "v_sym": 0.8438,
+      "alttp_target_classes": [
+        "0C5",
+        "0C6",
+        "0CA"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_nerve_floors.png",
+      "notes": "Metatiles [$A1,$A2,$A3]. Gold brick, turquoise valve tile, and crimson organic cell tile."
+    },
+    {
+      "id": "abyss_gbc_jabu_digestive_pool",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings27+paletteData51e0",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Digestive Acid / Water (2x1)",
+      "bbox": [
+        16,
+        96,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.625,
+      "v_sym": 0.6328,
+      "alttp_target_classes": [
+        "0C8",
+        "0CA"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_digestive_pool.png",
+      "notes": "Metatiles [$61,$62]. Bubbling digestive fluid matching Jabu rooms 0x130..0x134 (0x0C8/0x0CA)."
+    },
+    {
+      "id": "abyss_gbc_jabu_ow_maw_closed",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "Data/graphics/npcs/eon_jabu_maw.png",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Overworld Maw (Closed Ref)",
+      "bbox": [
+        0,
+        0,
+        96,
+        64
+      ],
+      "tile_dims": [
+        12,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.4316,
+      "alttp_target_classes": [
+        "OW_0x7A_ent9E"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_ow_maw_closed.png",
+      "notes": "Overworld 0x7A exterior entrance #9E closed pose only; do NOT reuse as interior 0x130..0x144 wall."
+    },
+    {
+      "id": "abyss_gbc_jabu_ow_maw_open",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "Data/graphics/npcs/eon_jabu_maw.png",
+      "category": "jabu_jabu",
+      "name": "GBC Jabu-Jabu Overworld Maw (Open Ref)",
+      "bbox": [
+        0,
+        64,
+        96,
+        64
+      ],
+      "tile_dims": [
+        12,
+        8
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.3216,
+      "alttp_target_classes": [
+        "OW_0x7A_ent9E"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_ow_maw_open.png",
+      "notes": "Overworld 0x7A exterior entrance #9E open maw animation pose."
+    },
+    {
+      "id": "abyss_gbc_dream_root_wall_bark_cave",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings2f+paletteData58e0",
+      "category": "dream_root",
+      "name": "GBC Dream Root Maku-Cave Wall Ring",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.9193,
+      "v_sym": 0.921,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_wall_bark_cave.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. Genuine Oracle Seasons PALH_TILESET_MAKU_TREE_INSIDE earthen-bark cavern ring for OOSR $014C."
+    },
+    {
+      "id": "abyss_gbc_dream_root_wall_twilight",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings15+paletteData5660",
+      "category": "dream_root",
+      "name": "GBC Dream Root Twilight Indoors Ring",
+      "bbox": [
+        128,
+        176,
+        48,
+        48
+      ],
+      "tile_dims": [
+        6,
+        6
+      ],
+      "h_sym": 0.98,
+      "v_sym": 0.9306,
+      "alttp_target_classes": [
+        "001",
+        "002",
+        "061",
+        "062",
+        "100",
+        "101",
+        "102",
+        "103"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_wall_twilight.png",
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. Genuine Oracle of Ages PALH_TILESET_MAKU_TREE_INSIDE twilight slate chamber wall ring for OOSR $014C."
+    },
+    {
+      "id": "abyss_gbc_dream_root_maku_trunk",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings11+paletteData4f70",
+      "category": "dream_root",
+      "name": "GBC Eon Maku Tree Gnarled Trunk Portal (4x3)",
+      "bbox": [
+        32,
+        80,
+        64,
+        48
+      ],
+      "tile_dims": [
+        8,
+        6
+      ],
+      "h_sym": 0.4251,
+      "v_sym": 0.3854,
+      "alttp_target_classes": [
+        "FDE",
+        "FDF",
+        "OW_0x5A"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_maku_trunk.png",
+      "notes": "Metatiles [$52,$53,$54,$55,$62,$63,$64,$65,$72,$73,$74,$75]. 64x48 Oracle Maku Tree gnarled bark roots & sanctuary base."
+    },
+    {
+      "id": "abyss_gbc_dream_root_canopy_bough",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings11+paletteData4f70",
+      "category": "dream_root",
+      "name": "GBC Maku Tree Foliage Cluster (2x2)",
+      "bbox": [
+        112,
+        64,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.332,
+      "alttp_target_classes": [
+        "022",
+        "0DC",
+        "0E1"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_canopy_bough.png",
+      "notes": "Metatiles [$47,$48,$57,$58]. 32x32 twilight canopy leaf cluster from Maku Tree interior/courtyard."
+    },
+    {
+      "id": "abyss_gbc_dream_root_bark_arches",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "ReferenceLibrary/Graphics/oracle/Overworld & Subrosia.png",
+      "category": "dream_root",
+      "name": "GBC Root Bark Cavern Archways (2x)",
+      "bbox": [
+        48,
+        1472,
+        64,
+        16
+      ],
+      "tile_dims": [
+        8,
+        2
+      ],
+      "h_sym": 0.7441,
+      "v_sym": 0.3691,
+      "alttp_target_classes": [
+        "FDE",
+        "FDF",
+        "door_00_open"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_bark_arches.png",
+      "notes": "Twin GBC gnarled root-bark arch portals from Overworld & Subrosia.png."
+    },
+    {
+      "id": "abyss_gbc_dream_root_seal_pad",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings11+paletteData4f70",
+      "category": "dream_root",
+      "name": "GBC Dream Root Medallion Pedestal",
+      "bbox": [
+        192,
+        16,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.2344,
+      "alttp_target_classes": [
+        "13F",
+        "FCA",
+        "FD0"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_seal_pad.png",
+      "notes": "Metatiles [$1C]. Circular wooden root seal / warp dais."
+    },
+    {
+      "id": "abyss_gbc_dream_root_lotus_carpet",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings11+paletteData4f70",
+      "category": "dream_root",
+      "name": "GBC Dream Root Lotus & Leaf Tile (2x1)",
+      "bbox": [
+        0,
+        64,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.0117,
+      "v_sym": 0.4336,
+      "alttp_target_classes": [
+        "0C5",
+        "0B2"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_lotus_carpet.png",
+      "notes": "Metatiles [$40,$14]. Glowing Maku lotus & sunlit moss turf tile."
+    },
+    {
+      "id": "abyss_gbc_dream_root_cavern_shrine",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings2f+paletteData58e0",
+      "category": "dream_root",
+      "name": "GBC Maku-Cave Carved Shrine Niche (3x1)",
+      "bbox": [
+        0,
+        240,
+        48,
+        16
+      ],
+      "tile_dims": [
+        6,
+        2
+      ],
+      "h_sym": 0.4896,
+      "v_sym": 0.5208,
+      "alttp_target_classes": [
+        "13F",
+        "0DC"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_cavern_shrine.png",
+      "notes": "Metatiles [$F0,$F1,$F2]. Root-cave altar / tablet niche in Maku Tree Inside palette."
+    },
+    {
+      "id": "abyss_gbc_dream_root_hollow_door",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:seasons/tilesetMappings2f+paletteData58e0",
+      "category": "dream_root",
+      "name": "GBC Maku-Cave Glowing Portal Arch (2x1)",
+      "bbox": [
+        224,
+        208,
+        32,
+        16
+      ],
+      "tile_dims": [
+        4,
+        2
+      ],
+      "h_sym": 0.8828,
+      "v_sym": 0.5742,
+      "alttp_target_classes": [
+        "door_12_exit",
+        "door_00_open",
+        "FDE"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_hollow_door.png",
+      "notes": "Metatiles [$DE,$DF]. 32x16 wide arched cavern portal in PALH_TILESET_MAKU_TREE_INSIDE."
+    },
+    {
+      "id": "abyss_gbc_dream_root_bark_door",
+      "system": "eon_abyss_gbc",
+      "source_sheet": "oracles-disasm:ages/tilesetMappings11+paletteData4f70",
+      "category": "dream_root",
+      "name": "GBC Dream Root Hollow Bark Doorway",
+      "bbox": [
+        224,
+        224,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 0.2266,
+      "v_sym": 0.4688,
+      "alttp_target_classes": [
+        "door_12_exit",
+        "door_00_open"
+      ],
+      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_bark_door.png",
+      "notes": "Metatiles [$EE]. 16x16 gnarled bark entrance hole inside Maku Tree chamber."
+    }
+  ]
+}

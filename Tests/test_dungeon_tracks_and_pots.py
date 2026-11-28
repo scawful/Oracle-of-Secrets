@@ -779,17 +779,22 @@ class WallProfileParityTests(unittest.TestCase):
             "castle_beam",
             "hos_timber_a",
             "d8_spire_marble",
+            "d3_kalyxo_throne_059",
+            "shrine_power_lava",
+            "kalyxo_regional_caves",
+            "kalyxo_regional_caves_p02",
+            "kalyxo_regional_caves_p0e",
         }
         self.assertEqual({p["name"] for p in profiles}, expected_names)
-        self.assertEqual(len(profiles), 15)
-        self.assertEqual([p["id"] for p in profiles], list(range(1, 16)))
+        self.assertEqual(len(profiles), 20)
+        self.assertEqual([p["id"] for p in profiles], list(range(1, 21)))
 
         for p in profiles:
             wpath = ROOT / "Dungeons" / "Data" / "wall_profiles" / p["words"]
             self.assertTrue(wpath.is_file(), wpath)
             doc = json.loads(wpath.read_text(encoding="utf-8"))
-            self.assertEqual(doc["profile"], p["name"])
-            if p["name"] == "d1_grotto_floor":
+            self.assertIn(doc["profile"], {p["name"], p["words"].removesuffix(".words.json")})
+            if p["name"] in ("d1_grotto_floor", "shrine_power_lava"):
                 self.assertEqual(doc["classes"], {})
             else:
                 self.assertGreater(len(doc["classes"]), 0, p["name"])
@@ -815,6 +820,11 @@ class WallProfileParityTests(unittest.TestCase):
                 "d8_aether_sandstone",
                 "hos_timber_a",
                 "d8_spire_marble",
+                "d3_kalyxo_throne_059",
+                "shrine_power_lava",
+                "kalyxo_regional_caves",
+                "kalyxo_regional_caves_p02",
+                "kalyxo_regional_caves_p0e",
             },
         )
         seen_rooms: set[int] = set()
@@ -843,20 +853,7 @@ class WallProfileParityTests(unittest.TestCase):
         result = WALL_AUDIT.audit_kits(rom_bytes=None)
         self.assertEqual(result["errors"], 0, result["findings"])
         warnings = [f for f in result["findings"] if f["severity"] == "warning"]
-        self.assertEqual(len(warnings), 1, warnings)
-        only = warnings[0]
-        self.assertEqual(only["rule"], "R2_TRIM_DECAL_PALETTE_PARITY")
-        self.assertEqual(only["target"], "glacia_estate_timber:upper")
-
-        glacia_words = json.loads(
-            (ROOT / "Dungeons" / "Data" / "wall_profiles" / "glacia_frozen_timber.words.json").read_text(
-                encoding="utf-8"
-            )
-        )
-        note = glacia_words.get("note", "")
-        self.assertIn("R2_TRIM_DECAL_PALETTE_PARITY", note)
-        self.assertIn("glacia_estate_timber:upper", note)
-        self.assertIn("0x90/0x91/0xB6/0xB7", note)
+        self.assertEqual(warnings, [], warnings)
 
 
 if __name__ == "__main__":
