@@ -1,4 +1,5 @@
 import errno
+import json
 import sys
 import tempfile
 import unittest
@@ -38,6 +39,37 @@ class DevBuildPublishTest(unittest.TestCase):
                 descriptor, sandbox_dir=root / "compiler", repo_root=code)
             self.assertEqual(built.read_bytes(), saved.read_bytes())
             self.assertEqual(collision.read_text(), '{"rooms": {}}')
+
+    def test_saved_project_can_relocate_independent_night_rosters(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Generate"))
+        import sync_sprite_sets_night_p2_vram as sync
+        profile = json.loads(sync.OUT_JSON.read_text())["profiles"]["yazeproj_rev5"]
+        st = sync.st
+        with tempfile.TemporaryDirectory() as scratch:
+            rom = Path(scratch) / "authoring.sfc"
+            asm = Path(scratch) / "snapshot.asm"
+            data = bytearray(0x400000)
+            for table in st.OW_SPR_PTRS_EXPANDED:
+                data[table:table + 0x140] = (0x8100).to_bytes(2, "little") * 0xA0
+            data[st.snes_to_pc(0x098100)] = 0xFF
+            for i, row in enumerate(profile["maps"]):
+                area = int(row["map_id"], 16)
+                ptr = 0xD300 + i * 0x20
+                pc = st.snes_to_pc(0x090000 | ptr)
+                slot = st.OW_SPR_PTRS_EXPANDED[2] + area * 2
+                data[slot:slot + 2] = ptr.to_bytes(2, "little")
+                for entry, sid in zip(row["entries"], row["before_sprite_ids"]):
+                    data[pc:pc + 3] = bytes([entry["y"], entry["x"], int(sid, 16)])
+                    pc += 3
+                data[pc] = 0xFF
+            rom.write_bytes(data)
+            sync.bind_project_rosters(rom, sync.OUT_JSON, asm)
+            self.assertIn("org $09D300", asm.read_text())
+            self.assertEqual(rom.read_bytes(), data)
+            data[st.OW_SPR_PTRS_EXPANDED[0]:st.OW_SPR_PTRS_EXPANDED[0] + 2] = bytes([0, 0xD3])
+            rom.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "overlaps"):
+                sync.bind_project_rosters(rom, sync.OUT_JSON, asm)
 
     def test_failure_restores_prior_output_set(self):
         with tempfile.TemporaryDirectory() as scratch:
