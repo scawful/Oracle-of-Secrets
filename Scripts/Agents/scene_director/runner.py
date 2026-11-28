@@ -284,16 +284,7 @@ def _connect(m: PrivateMesen):
         time.sleep(0.1)
     else:
         raise RuntimeError("ROM identity did not settle")
-    bridge.pause()
-    for _ in range(100):
-        state = bridge.send_command("STATE").get("data", {})
-        if isinstance(state, str):
-            state = json.loads(state)
-        if state.get("paused"):
-            break
-        time.sleep(0.02)
-    else:
-        raise RuntimeError("pause did not settle")
+    _pause_settled(bridge)
     for _ in range(50):
         if bridge.send_command("INPUT", {"buttons": "", "frames": "0", "player": "0"}).get("success"):
             break
@@ -662,6 +653,19 @@ def _run_step(s: SceneSession, step):
         raise SceneError(f"{step.label()}: unexpected step")
 
 
+def _pause_settled(bridge) -> None:
+    """Pause and wait until Mesen reports paused (a bare PAUSE can race FRAME)."""
+    bridge.pause()
+    for _ in range(100):
+        state = bridge.send_command("STATE").get("data", {})
+        if isinstance(state, str):
+            state = json.loads(state)
+        if state.get("paused"):
+            return
+        time.sleep(0.02)
+    raise RuntimeError("pause did not settle")
+
+
 def _load_heavy_lock():
     agents_dir = str(REPO / "Scripts" / "Agents")
     if agents_dir not in sys.path:
@@ -832,7 +836,7 @@ def _execute_scene(
 
         if "state" in load.args:
             require(bridge.load_state(path=str(load.args["state"])), f"load_state failed: {load.args['state']}")
-            bridge.pause()
+            _pause_settled(bridge)
             session.snap()
             result["boot_mode"] = "load_state"
             _apply_fixtures(session, load.args["fixtures"])
