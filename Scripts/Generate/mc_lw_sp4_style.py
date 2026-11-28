@@ -202,3 +202,102 @@ def harmonize_wayward_pose(
                     work[y][x] = 10
 
     return reoutline_perimeter_charcoal(work, reink_indices=reink_indices)
+
+
+# Material-aware hue-shifted dark accents for artistic selective outlining (`sel-out`)
+# on Universal LW SP4 (`0..15`, forbidden {8, 9, 13} unused).
+_SELOUT_MATERIAL_ACCENT: dict[int, int] = {
+    1: 6,    # crisp white cloth/lace -> cool periwinkle-silver accent
+    6: 7,    # periwinkle/silver -> royal indigo accent
+    7: 7,    # royal blue -> deep indigo accent
+    4: 3,    # warm peach skin/ears/fingers -> warm umber skin shade
+    3: 3,    # warm umber -> keep warm umber
+    14: 15,  # sun gold / blonde hair -> antique gold shade
+    15: 3,   # antique gold / dark hair -> warm umber hair accent
+    2: 10,   # coral red -> deep crimson accent (like Malon's hair)
+    10: 10,  # deep crimson -> keep deep crimson
+    11: 11,  # forest green -> keep deep green
+    12: 11,  # meadow green -> deep forest green accent
+}
+
+
+def selective_accent_outline(
+    grid: Sequence[Sequence[int]],
+    *,
+    protect_coords: Iterable[tuple[int, int]] = (),
+    protect_indices: Iterable[int] = (),
+    head_fraction: float = 0.44,
+    soften_internal_seams: bool = False,
+    keep_bottom_charcoal_rows: int = 3,
+) -> list[list[int]]:
+    """Apply artistic material-aware selective outlining (`sel-out`) on Universal LW SP4.
+
+    Matches MC Link & Wayward Malon: keeps `#292929` (5) consistent around the body,
+    torso sides, sleeves, tunic/skirt, and boots (lower ~56% of the sprite) while
+    tapering outlines selectively onto darker material tones (`15/3` for blonde/skin/ears,
+    `10` for red hair/bandanas, `6/7` for white/blue cowls, `11` for green caps) ONLY
+    toward the upper head, hair, ears, and hat. Never modifies facial interiors.
+    """
+    h = len(grid)
+    w = len(grid[0]) if h else 0
+    if h == 0 or w == 0:
+        return []
+
+    protected = frozenset(protect_coords)
+    keep_idx = frozenset(protect_indices)
+    out = [list(row) for row in grid]
+
+    ys = [y for y in range(h) for x in range(w) if grid[y][x] != 0]
+    if not ys:
+        return out
+    y_min, y_max = min(ys), max(ys)
+    span = y_max - y_min + 1
+    head_cutoff = y_min + max(3, int(round(span * head_fraction)))
+    foot_cutoff = max(head_cutoff, y_max - keep_bottom_charcoal_rows)
+
+    def _inward_material(x: int, y: int) -> int | None:
+        for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < w and 0 <= ny < h:
+                v = grid[ny][nx]
+                if v not in (0, 5) and v in _SELOUT_MATERIAL_ACCENT:
+                    return v
+        return None
+
+    for y in range(h):
+        for x in range(w):
+            v = grid[y][x]
+            if v == 0 or (x, y) in protected or v in keep_idx:
+                continue
+
+            up_bg = (y == 0 or grid[y - 1][x] == 0)
+            down_bg = (y == h - 1 or grid[y + 1][x] == 0)
+            left_bg = (x == 0 or grid[y][x - 1] == 0)
+            right_bg = (x == w - 1 or grid[y][x + 1] == 0)
+            touches_bg = up_bg or down_bg or left_bg or right_bg
+
+            if not touches_bg:
+                # Never alter facial interiors; optionally soften non-head belt/seam lines only
+                if soften_internal_seams and v == 5 and head_cutoff < y < foot_cutoff:
+                    mat = _inward_material(x, y)
+                    if mat is not None:
+                        out[y][x] = _SELOUT_MATERIAL_ACCENT[mat]
+                continue
+
+            # Lower ~56% (body, torso, sleeves, tunic/skirt, boots): ALWAYS keep crisp #292929 (5)
+            if y > head_cutoff:
+                if v in (3, 6, 7, 10, 11, 15):
+                    out[y][x] = 5
+                continue
+
+            # Upper head / hair / ears / hat (y <= head_cutoff):
+            # Keep #292929 on pure chin/jaw underside unless skin ear, and soften top/side edges
+            mat = _inward_material(x, y)
+            if v == 5 and mat is not None:
+                if up_bg or (not down_bg) or mat in (4, 14, 15, 2, 10, 11, 12):
+                    out[y][x] = _SELOUT_MATERIAL_ACCENT[mat]
+            elif v in (3, 7, 10, 15) and mat == 4 and (up_bg or left_bg or right_bg):
+                # Warm dark skin/umber around ears rather than harsh charcoal
+                out[y][x] = 3
+
+    return out
