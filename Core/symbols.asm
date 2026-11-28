@@ -1876,13 +1876,14 @@ Cucco_LastInd        = $7F5AEE ; 1B: cached $1B indoors flag for Cucco VRAM cach
 Cucco_LayoutMode     = $7F5AEF ; 1B: 0=Slot3 full $C0..$FF (8st), 1=OW00 Slot0hi $20..$3F (4st), 2=Slot3lo $C0..$DF (4st)
 assert Cucco_LayoutMode+1 <= $7F5AF0, "Minecart/Cats/Cuccos WRAM overlapped Lane C ($7F5AF0..$7F5AFF)"
 
-; King Dodongo ($92, Room $00C8) Slot-2 4BPP NMI VRAM cache + SP-5 palette guard ($7F5AF0..$7F5AF3)
+; King Dodongo ($92, Room $00C8) 4BPP NMI VRAM cache + SP-5 palette guard ($7F5AF0..$7F5AF4)
 !KING_DODONGO_WRAM_DEFINED = 1
-KingDodongo_VramState  = $7F5AF0 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5800..$5BFF, $01=live
+KingDodongo_VramState  = $7F5AF0 ; 1B: 0=idle, $80..$8F=NMI DMA stage index, $01=live
 KingDodongo_LastRoomLo = $7F5AF1 ; 1B: cached $A0 room low ($C8)
 KingDodongo_LastRoomHi = $7F5AF2 ; 1B: cached $A1 room high ($00)
 KingDodongo_PalApplied = $7F5AF3 ; 1B: 0=default/restored, 1=Volcanic SP-5 loaded in PALB/PAL
-assert KingDodongo_PalApplied+1 <= $7F5AF5, "KingDodongo WRAM overflowed reserved partition"
+KingDodongo_DmaCtrl    = $7F5AF4 ; 1B: bit6=target buf (0/1), bit5=completion pending, bits0..3=block ID
+assert KingDodongo_DmaCtrl+1 <= $7F5AF5, "KingDodongo WRAM overflowed reserved partition"
 
 ; Captain Kydrog ($7B NPC / $CB D7 Boss) 4BPP NMI VRAM cache + SP-4 palette guard ($7F5AF5..$7F5AFA)
 !KYDROG_4BPP_WRAM_DEFINED = 1
