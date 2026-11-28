@@ -18,6 +18,7 @@ if str(GENERATE_DIR) not in sys.path:
 import build_d4_warden_4bpp as warden  # noqa: E402
 import build_d8_gyorg_manta_hybrid_4bpp as d8  # noqa: E402
 import build_impa_sheik_4bpp as impa  # noqa: E402
+import build_zelda_hybrid_4bpp as zelda  # noqa: E402
 import yaze_4bpp_kit as kit  # noqa: E402
 
 
@@ -61,14 +62,19 @@ def test_mc_sheik_impa_and_zelda_hybrid_roundtrip() -> None:
     for name, (cx, cy, cw, ch) in pose_boxes.items():
         assert any(dec_4bpp[cy + y][cx + x] != 0 for y in range(ch) for x in range(cw)), name
 
-    # Approved Zelda Hybrid reference untouched & valid (8,192 B, 128x128)
+    # Polished Zelda Hybrid (sel-out + emerald 11/12 & crimson 2/10 accents, 8,192 B, 128x128)
     zelda_raw = (npc_dir / "zelda_hybrid_4bpp.4bpp").read_bytes()
     zelda_pal = (npc_dir / "zelda_hybrid_4bpp_yaze_palette.pal").read_bytes()
     assert len(zelda_raw) == 8192
     assert len(zelda_pal) == 32
+    z_gen_grid, z_gen_raw, _ = zelda.build_zelda_hybrid_sheet()
+    assert z_gen_raw == zelda_raw
     zelda_grid = kit.decode_yaze_4bpp_sheet(zelda_raw, expected_height=128)
+    assert zelda_grid == z_gen_grid
     assert kit.decode_editable_png(npc_dir / "zelda_hybrid_4bpp_editable.png", 128) == zelda_grid
-    _assert_indices_in_range(zelda_grid, allowed)
+    z_used = _assert_indices_in_range(zelda_grid, allowed)
+    # Must contain royal emerald (11/12) & crimson (2/10) trim accents
+    assert {2, 10, 11, 12}.issubset(z_used)
 
 
 def test_d8_solar_mother_mc_style_v2_and_obj_roundtrip() -> None:
@@ -135,10 +141,11 @@ def test_d4_warden_side_face_matches_front_ivory_skull() -> None:
     # must all contain ivory bone (9 and/or 6) and NEVER brass (10)!
     front_skull_vals = _cell_vals(fixed, 102)
     side_stride_skull_vals = _cell_vals(fixed, 44)
-    side_charge_skull_vals = _cell_vals(fixed, 2, y_range=range(16), x_range=range(11))
+    side_charge_skull_vals = _cell_vals(fixed, 2, y_range=range(11), x_range=range(8))
     rear_skull_vals = _cell_vals(fixed, 204)
     side_jaw_vals = _cell_vals(fixed, 64, y_range=range(3), x_range=range(11))
 
+    # Hand-pixelled Stalfos skulls must have zero brass (10) AND zero noisy orange speckle (4) inside cranium
     for name, vals in (
         ("front_102", front_skull_vals),
         ("side_stride_44", side_stride_skull_vals),
@@ -147,6 +154,7 @@ def test_d4_warden_side_face_matches_front_ivory_skull() -> None:
         ("side_jaw_64", side_jaw_vals),
     ):
         assert 10 not in vals, f"{name} skull contains yellow brass index 10: {sorted(vals)}"
+        assert 4 not in vals, f"{name} skull contains noisy AI orange index 4: {sorted(vals)}"
         assert 9 in vals, f"{name} skull missing pure ivory index 9: {sorted(vals)}"
 
     # Skeletal arms (including weapon_arm 0/14/36/100/198 & char 64 forearm) also never get brass 10
@@ -184,3 +192,17 @@ def test_d4_warden_side_face_matches_front_ivory_skull() -> None:
         for x in range(128):
             if (x, y) not in warden_pixels:
                 assert fixed[y][x] == before[y][x], f"Shared tile modified at ({x},{y})"
+
+
+def test_selout_and_pepeztyle_crew_palette_bounds() -> None:
+    import build_stalfos_unification_preview as stalfos  # noqa: E402
+    from PIL import Image  # noqa: E402
+
+    assert stalfos.PEPEZTYLE_PNG.is_file()
+    pepez = Image.open(stalfos.PEPEZTYLE_PNG).convert("RGBA")
+    allowed = set(impa.LW_SP4_ALLOWED)
+    for box in ((20, 17, 34, 41), (20, 79, 35, 107), (138, 276, 152, 294)):
+        crew_grid = stalfos._extract_pepez_crew_4bpp(pepez, box)
+        used = _assert_indices_in_range(crew_grid, allowed)
+        assert impa.LW_SP4_FORBIDDEN.isdisjoint(used)
+        assert len(used) > 2

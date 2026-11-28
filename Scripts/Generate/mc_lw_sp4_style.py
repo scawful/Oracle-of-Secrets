@@ -202,3 +202,98 @@ def harmonize_wayward_pose(
                     work[y][x] = 10
 
     return reoutline_perimeter_charcoal(work, reink_indices=reink_indices)
+
+
+# Material-aware hue-shifted dark accents for artistic selective outlining (`sel-out`)
+# on Universal LW SP4 (`0..15`, forbidden {8, 9, 13} unused).
+_SELOUT_MATERIAL_ACCENT: dict[int, int] = {
+    1: 6,    # crisp white cloth/lace -> cool periwinkle-silver accent
+    6: 7,    # periwinkle/silver -> royal indigo accent
+    7: 7,    # royal blue -> deep indigo accent
+    4: 3,    # warm peach skin/ears/fingers -> warm umber skin shade
+    3: 3,    # warm umber -> keep warm umber
+    14: 15,  # sun gold / blonde hair -> antique gold shade
+    15: 3,   # antique gold / dark hair -> warm umber hair accent
+    2: 10,   # coral red -> deep crimson accent (like Malon's hair)
+    10: 10,  # deep crimson -> keep deep crimson
+    11: 11,  # forest green -> keep deep green
+    12: 11,  # meadow green -> deep forest green accent
+}
+
+
+def selective_accent_outline(
+    grid: Sequence[Sequence[int]],
+    *,
+    protect_coords: Iterable[tuple[int, int]] = (),
+    protect_indices: Iterable[int] = (),
+    soften_internal_seams: bool = True,
+    keep_bottom_charcoal_rows: int = 3,
+) -> list[list[int]]:
+    """Apply artistic material-aware selective outlining (`sel-out`) on Universal LW SP4.
+
+    Replaces mechanical all-around `#292929` (5) borders with hue-shifted darker
+    material tones on lit/top/side edges and soft internal seams, reserving `#292929`
+    charcoal strictly for undersides, boots/contact shadows, deep crevices, and
+    protected coordinates (such as eye pupils and brows).
+    """
+    h = len(grid)
+    w = len(grid[0]) if h else 0
+    if h == 0 or w == 0:
+        return []
+
+    protected = frozenset(protect_coords)
+    keep_idx = frozenset(protect_indices)
+    out = [list(row) for row in grid]
+
+    # Locate bounding vertical span of non-transparent pixels for directional lighting
+    ys = [y for y in range(h) for x in range(w) if grid[y][x] != 0]
+    if not ys:
+        return out
+    y_min, y_max = min(ys), max(ys)
+    foot_cutoff = max(y_min, y_max - keep_bottom_charcoal_rows)
+
+    def _inward_material(x: int, y: int) -> int | None:
+        # Prefer interior pixels (below/right/beside) over other outline pixels (5)
+        for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < w and 0 <= ny < h:
+                v = grid[ny][nx]
+                if v not in (0, 5) and v in _SELOUT_MATERIAL_ACCENT:
+                    return v
+        return None
+
+    for y in range(h):
+        for x in range(w):
+            v = grid[y][x]
+            if v == 0 or (x, y) in protected or v in keep_idx:
+                continue
+
+            up_bg = (y == 0 or grid[y - 1][x] == 0)
+            down_bg = (y == h - 1 or grid[y + 1][x] == 0)
+            left_bg = (x == 0 or grid[y][x - 1] == 0)
+            right_bg = (x == w - 1 or grid[y][x + 1] == 0)
+            touches_bg = up_bg or down_bg or left_bg or right_bg
+
+            if touches_bg:
+                # Keep true #292929 charcoal on boots, soles, and direct downward underside edges
+                if y >= foot_cutoff or (down_bg and not up_bg and y > (y_min + y_max) // 2):
+                    if v in (3, 6, 7, 10, 15):
+                        out[y][x] = 5
+                    continue
+
+                # Top-lit / upper / side edges: convert harsh charcoal (5) or brighten into material accent
+                mat = _inward_material(x, y)
+                if v == 5 and mat is not None:
+                    # Keep dark 5 if it sits directly under a bright cap/chin shadow separating head from chest
+                    if up_bg or left_bg or (right_bg and not down_bg):
+                        out[y][x] = _SELOUT_MATERIAL_ACCENT[mat]
+                elif v in _SELOUT_MATERIAL_ACCENT and up_bg and v in (1, 14, 4):
+                    # Preserve soft lit top highlights unless touching dark underside
+                    pass
+            elif soften_internal_seams and v == 5:
+                # Internal 1px black separator lines (collar/apron/hair partings outside protected eyes)
+                mat = _inward_material(x, y)
+                if mat is not None and y < foot_cutoff:
+                    out[y][x] = _SELOUT_MATERIAL_ACCENT[mat]
+
+    return out

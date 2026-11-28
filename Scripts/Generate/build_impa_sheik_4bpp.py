@@ -136,12 +136,34 @@ def _extract_mc_sheik_1to1(donor: Image.Image, box: tuple[int, int, int, int]) -
                     if has_248:
                         grid[y][x] = 6
 
-    # Re-ink outer silhouette pixels onto crisp #292929 (5), matching MC Link & Wayward NPCs
-    # while leaving bright white cowl top highlights untouched unless already outlined.
-    return mc_style.reoutline_perimeter_charcoal(
+    # Apply material-aware selective outlining (`sel-out`) matching MC Link & Malon:
+    # - top cowl/mask crown steps softly via silver-periwinkle (6) / royal indigo (7)
+    # - warm face/ears/forearm wraps use warm umber (3) on lit/side edges
+    # - blonde hair locks use antique gold (15) / umber (3)
+    # - boots, soles & undersides retain #292929 (5); eyes & brows stay protected
+    protect_eyes: set[tuple[int, int]] = set()
+    for y in range(6, min(12, h)):
+        for x in range(w):
+            if grid[y][x] in (5, 7) and any(
+                0 <= x + dx < w and 0 <= y + dy < h and grid[y + dy][x + dx] in (1, 4)
+                for dx, dy in ((-1, 0), (1, 0), (0, 1), (0, -1))
+            ):
+                protect_eyes.add((x, y))
+
+    # Also soften crimson Sheikah chest emblem edge & top cowl highlight cleanly
+    sel = mc_style.selective_accent_outline(
         grid,
-        reink_indices=mc_style.WAYWARD_REOUTLINE_INDICES,
+        protect_coords=protect_eyes,
+        soften_internal_seams=True,
+        keep_bottom_charcoal_rows=3,
     )
+    # Give crimson Sheikah chest crest a soft deep-crimson shadow (10) on lower chest pixel
+    for y in range(13, min(19, h)):
+        for x in range(1, w - 1):
+            if sel[y][x] == 2 and y + 1 < h and sel[y + 1][x] in (5, 7):
+                if y == 17:
+                    sel[y][x] = 10
+    return sel
 
 
 def _crop_to_16x16(pose: Grid, y0: int, y1: int, *, align_bottom: bool = False) -> Grid:
