@@ -910,7 +910,7 @@ SwordSlotFlags     = $7EF3BD  ; bit0 heavy owned, bit1 heavy equipped,
 ;
 ; Eon Goron camp quests (Roll Call + Meat Feast). Granted by root 2026-11-16
 ; from FreeBlock_Large; inside the vanilla saved/checksummed block and cleared
-; by new-file init. No reader or writer yet; quest ASM owns the bits.
+; by new-file init. The Lupo cook sets bit 7 when the feast is held.
 ;   bit 0-4: sentries C, D, E, G, H checked (Roll Call)
 ;   bit 5:   Roll Call Heart Piece paid
 ;   bit 6:   reserved (Sentry Duty, Loop C)

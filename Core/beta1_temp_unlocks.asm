@@ -41,8 +41,6 @@
 ;   4. Bow Lv1 ($7EF340 = $01, plus >= 10 Arrows $7EF377 if 0):
 ;      - Grant ONLY when Bow ($7EF340) == 0 AND (Pendants != 0 OR Crystals != 0).
 ;        Never downgrades Silver Bow ($03/$04).
-;   5. Titan's Mitt ($7EF354 = $02):
-;      - Grant ONLY when Gloves ($7EF354) == $01 (Power Glove) AND Hammer ($7EF34B) != 0.
 ;   6. HeavySword (Goronblade):
 ;      - ONLY inside Rm $0121 (Swordsmiths Hut) when Sword >= $02 (excluding $FF):
 ;        call HeavySword_GrantBroken if unowned, and HeavySword_Reforge if
@@ -305,12 +303,6 @@ Beta1_EvalSharedRules: ; [BETA1_TEMP_REMOVE_FOR_1_0]
     LDA.l Arrows : BNE .after_bow
       LDA.b #$0A : STA.l Arrows
   .after_bow
-
-  ; Rule 5: Titan's Mitt ($7EF354 = $02) when Power Glove ($01) AND Hammer ($7EF34B != 0).
-  LDA.l Gloves : CMP.b #$01 : BNE .after_mitts
-  LDA.l Hammer : BEQ .after_mitts
-    LDA.b #$02 : STA.l Gloves
-  .after_mitts
 
   RTS
 }

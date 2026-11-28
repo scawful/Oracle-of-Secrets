@@ -268,6 +268,8 @@ org ${STUB_GET_TILE_ATTR:06X}
   SEP #$30 : RTL
 
 org $2B9000
+Flippers = $7EF356
+incsrc "{(ROOT / 'Items/korl_unlock.asm').as_posix()}"
 ; The beta rule queries song 3 (Soaring). This fixture uses legacy flute levels.
 Ocarina_SongLearned_Long:
   LDA.l Flute : CMP.b #$04 : RTL
@@ -899,12 +901,12 @@ class TestBeta1TempUnlocks(unittest.TestCase):
                 self.assertEqual(fx.get(SRAM_BOW), exp_bow)
                 self.assertEqual(fx.get(SRAM_ARROWS), exp_arrows)
 
-        # Titan's Mitt ($7EF354 = 2) requires Power Glove ($01) AND Hammer (!= 0)
+        # Lupo's feast now grants the Mitt. Beta assists preserve all glove tiers.
         for is_uw, gloves_in, hammer_in, exp_gloves in (
             (False, 0x00, 0x01, 0x00),
             (False, 0x01, 0x00, 0x01),
-            (False, 0x01, 0x01, 0x02),
-            (True, 0x01, 0x01, 0x02),
+            (False, 0x01, 0x01, 0x01),
+            (True, 0x01, 0x01, 0x01),
             (False, 0x02, 0x01, 0x02),
         ):
             with self.subTest(gloves=(is_uw, gloves_in, hammer_in)):

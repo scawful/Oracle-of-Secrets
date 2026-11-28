@@ -125,17 +125,13 @@ Collectible_IsGustJarArea:
 }
 
 ; Returns C=1 when the current overworld area ($8A) swaps Pineapple ($52) for
-; Rock Meat (Lupo Mountain $5E or Lyra Shrine of Power 64x64 group $B0/$B1/$B8/$B9).
+; Rock Meat (Lupo Mountain, parent area $5E).
 ; Expects 8-bit A; preserves X/Y.
 Collectible_IsRockMeatArea:
 {
   LDA.b $1B : BNE .no
   LDA.b $8A
   CMP.b #$5E : BEQ .yes
-  CMP.b #$B0 : BEQ .yes
-  CMP.b #$B1 : BEQ .yes
-  CMP.b #$B8 : BEQ .yes
-  CMP.b #$B9 : BEQ .yes
 .no
   CLC
   RTS
@@ -213,7 +209,9 @@ Sprite_Collectible_Main:
     LDA.l $7EF354 : BEQ .do_you_even_lift_bro
       JSL Sprite_CheckDamageToPlayer : BCC +
         JSL ThrownSprite_TileAndSpriteInteraction_long
-        LDA.l RockMeat : INC A : STA.l RockMeat
+        LDA.l RockMeat : CMP.b #$FF : BEQ .collected
+        INC A : STA.l RockMeat
+      .collected
         STZ.w SprState, X
     +
     .do_you_even_lift_bro

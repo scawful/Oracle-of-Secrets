@@ -269,6 +269,8 @@ lorom
 incsrc "{SRAM_ASM.as_posix()}"
 incsrc "{SYMBOLS_ASM.as_posix()}"
 
+Link_ReceiveItem = $0799AD
+
 ; Stub Tunic_SetWorn in Bank $2B inside namespace Oracle (reached via JMP from Menu/menu_sword_slots.asm)
 org $2B8000
 namespace Oracle
@@ -283,6 +285,13 @@ org $05E1A7
   TYA : STA.l $7E0481
   LDA.l $7E0482 : INC A : STA.l $7E0482
   LDA.l $7E0484 : LSR A
+  RTL
+
+; Record the item receipt and apply the vanilla Titan's Mitt inventory value.
+org $0799AD
+  TYA : STA.l $7E0488
+  LDA.l $7E0489 : INC A : STA.l $7E0489
+  LDA.b #$02 : STA.l Gloves
   RTL
 
 ; Intentionally clobber DP $00-$07, $C8-$CD and DBR inside graphics/palette reload
@@ -422,6 +431,71 @@ Bank2B_EndMarker:
             self.assertEqual(cpu.cpu.dp, 0x0400)
         finally:
             cpu.close()
+
+    def test_lupo_feast_and_chief_receipt(self) -> None:
+        cpu = Mech06Cpu(self.lib, self.rom, self.labels)
+        self.addCleanup(cpu.close)
+        talk = self._sym("HeavySword_LupoGoronTalk")
+
+        def visit(tile_x, tile_y, accept=True):
+            x, y = 0x0C00 + 16 * tile_x, 0x0600 + 16 * tile_y
+            for address, value in ((0x0D12, x), (0x0D32, x >> 8),
+                                   (0x0D02, y), (0x0D22, y >> 8)):
+                cpu.put(address, value)
+            cpu.put(0x7E0484, int(accept))
+            cpu.run_call(talk, x=2, db=0x6A, dp=0x0100)
+
+        for meat, cleared, accepted, expected, held in (
+            (5, False, True, 0x224, False),
+            (0, True, True, 0x225, False),
+            (4, True, True, 0x1E0, False),
+            (5, True, False, 0x226, False),
+            (5, True, True, 0x226, True),
+            (7, True, True, 0x226, True),
+        ):
+            with self.subTest(meat=meat, cleared=cleared, accepted=accepted):
+                cpu.clear_ram()
+                cpu.put(0x8A, 0x5E)
+                cpu.put(SRAM_CRYSTALS, int(cleared))
+                cpu.put(0x7EF38F, meat)
+                cpu.put(0x7EF3BE, 0x55)
+                visit(12, 29, accepted)
+                self.assertEqual(cpu.get16(0x7E0480), expected)
+                self.assertEqual(cpu.get(0x7EF38F), 0 if held else meat)
+                self.assertEqual(cpu.get(0x7EF3BE), 0xD5 if held else 0x55)
+                self.assertEqual(cpu.get(0x7EF354), 0)
+
+        # The saved feast flag protects later collections, including after reload.
+        cpu.put(0x7EF38F, 5)
+        visit(12, 29)
+        self.assertEqual(cpu.get(0x7EF38F), 5)
+        self.assertEqual(cpu.get16(0x7E0480), 0x1E1)
+
+        # The chief cannot award the Mitt with any one prerequisite missing.
+        for missing in (SRAM_ABYSS_FLAGS, SRAM_CRYSTALS, SRAM_SWORD_FLAGS, 0x7EF3BE):
+            cpu.put(SRAM_ABYSS_FLAGS, 0x20)
+            cpu.put(SRAM_CRYSTALS, 1)
+            cpu.put(SRAM_SWORD_FLAGS, 0x85)
+            cpu.put(0x7EF3BE, 0xD5)
+            cpu.put(missing, 0)
+            visit(21, 40)
+            self.assertEqual(cpu.get(0x0EB2), 0)
+            self.assertEqual(cpu.get(0x7E0489), 0)
+
+        cpu.put(0x7EF3BE, 0xD5)
+        visit(21, 40, False)
+        self.assertEqual(cpu.get(0x0EB2), 0)
+        visit(21, 40)
+        self.assertEqual(cpu.get(0x0EB2), 1)
+        self.assertEqual(cpu.get(0x7E0489), 0)
+        visit(21, 40, False)  # next active frame, after closing the dialogue
+        self.assertEqual(cpu.get(0x0EB2), 0)
+        self.assertEqual(cpu.get(0x7E0488), 0x1C)
+        self.assertEqual(cpu.get(0x7EF354), 2)
+        visit(21, 40)
+        visit(21, 40)
+        self.assertEqual(cpu.get(0x7E0489), 1)
+        self.assertEqual(cpu.get(SRAM_SWORD_FLAGS), 0x85)
 
     def test_lupo_goron_talk_gates_and_dbr_safety(self) -> None:
         cpu = Mech06Cpu(self.lib, self.rom, self.labels)
