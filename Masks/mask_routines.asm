@@ -2138,6 +2138,26 @@ MinishTile_AllQuadrants:
   RTL
 }
 
+; Pass-through Minish wall ($65) tactile cue: while Minish Link ($05) actively
+; squeezes through a same-room $65 seam (d-pad held), emit periodic soft leaf/
+; brush rustle SFX (SFX2.$1F) + subtle rustle particle without moving the camera.
+; Entry/Exit: M=16, X=16 (called from LinkState_CheckMinishTile). Preserves A/X/Y/P.
+MinishTile_PassThroughCue:
+{
+  PHP
+  SEP #$30
+  PHA : PHX : PHY
+  LDA.l $7E02B2 : CMP.b #$05 : BNE .done      ; Minish form only (not Moosh $07)
+  LDA.b $F0 : AND.b #$0F : BEQ .done          ; only when walking/pushing through
+  LDA.b $1A : AND.b #$0F : BNE .done          ; throttle to every 16 frames
+    LDA.b #$1F : STA.l $7E012E                ; SFX2.$1F soft bush/leaf rustle
+    JSL $0993C2                               ; subtle leaf/dust rustle particle
+  .done
+  PLY : PLX : PLA
+  PLP
+  RTL
+}
+
 ; Carry set when the 16x16 under Link's body still contains a $64 quadrant.
 ; Indoors returns clear (dungeon Minish is the room tag, not this tile).
 ; Entry/exit M=8. Clobbers A. Preserves X/Y via the caller's frame hook.

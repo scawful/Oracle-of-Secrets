@@ -88,6 +88,7 @@ LinkState_CheckMinishTile:
   endif
       .allowed
         LDA $0A : TSB $0343
+        JSL MinishTile_PassThroughCue
         RTS
 
   .blocked

@@ -213,10 +213,20 @@ Graphics_Transfer:
   PHY
   PHB : PHK : PLB
 
-  LDA.b $A0 : CMP.b #$5A : BNE +
-    JSR ApplyManhandlaGraphics
-    JSR ApplyManhandlaPalette
-  +
+  LDA.b $A0 : CMP.b #$5A : BNE .not_5a
+    JSL ApplyManhandlaGraphics
+    JSL ApplyManhandlaPalette
+    BRA .post_d1_boss
+  .not_5a
+  ; Room $003B (D1 Giant Helmet ChuChu Miniboss, Light World only):
+  ; DMA only Slots 2-3 ($5800-$5FFF = ManhandlaGraphics+$1000) so Slot 0-1
+  ; dungeon enemies ($7E/$23/$24/$61) retain intact VRAM!
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .post_d1_boss
+  LDA.b $A1 : BNE .post_d1_boss
+  LDA.b $A0 : CMP.b #$3B : BNE .post_d1_boss
+    JSL ApplyGiantChuchuGraphics
+    JSL ApplyManhandlaPalette
+  .post_d1_boss
 
   JSL D8Boss_LoadGfx ; room $96 only (Sprites/Bosses/d8_boss.asm)
   JSL AbyssGbc_GraphicsTransfer ; Eon Abyss ($7EF3CA == #$40) mini-boss & GBC Manhandla
@@ -587,6 +597,19 @@ incsrc "Sprites/NPCs/glacia_lw_witches.asm"
 %log_start("lost_woods_squirrel", !LOG_SPRITES)
 incsrc "Sprites/NPCs/lost_woods_squirrel.asm"
 %log_end("lost_woods_squirrel", !LOG_SPRITES)
+
+; Giant Helmet ChuChu Miniboss ($05 sub $01..$03) & Helmet ChuChu Gust/Slot helpers
+; (relocated off tight Banks $31/$32 into free Bank $2F tail $2FEC00-$2FF5FF;
+; < $40 WRAM mirror, 0 ZScream overlap, 0 bank overlap).
+pushpc
+org $2FEC00
+GiantHelmetChuchu_CodeStart:
+%log_start("giant_helmet_chuchu", !LOG_SPRITES)
+incsrc "Sprites/Enemies/giant_helmet_chuchu.asm"
+%log_end("giant_helmet_chuchu", !LOG_SPRITES)
+GiantHelmetChuchu_CodeEnd:
+assert pc() <= $2FF600, "Giant Helmet ChuChu exceeded Bank $2F slice ($2FEC00-$2FF5FF)"
+pullpc
 
 ; The mantle branches on Z with an 8-bit accumulator. Keep the full room
 ; comparison here at the bank tail, leaving existing sprite addresses stable.

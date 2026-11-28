@@ -34,16 +34,16 @@
       "write_mode": "set_val",
       "value": 1,
       "gfx_id": "0x3A",
-      "gfx_kind": "menu_2bpp",
-      "menu_words": ["0x28F2", "0x2930", "0x357E", "0x357F"],
-      "gfx_output": "Data/graphics/item_receipts/gust_jar.4bpp",
-      "prop": 2,
+      "gfx_kind": "raw_4bpp",
+      "gfx_source": "Data/graphics/items/gust_jar_world.4bpp",
+      "gfx_offset": 384,
+      "prop": 4,
       "width": 2,
       "offset_x": "0x00",
       "offset_y": "0xFC",
       "overflow_id": "0xFF",
       "message_id": "0x023F",
-      "notes": "Logical item $1D ($7EF3AE, GustJarOwned). Uses GustJarGFX 4BPP held art (SP-1 gold/bronze); approved Gust Jar receipt text at $023F (2026-11-28)."
+      "notes": "Logical item $1D ($7EF3AE, GustJarOwned). Uses upright Gust Jar 4BPP block 3 (off 0x180) from gust_jar_world.4bpp (SP-4 emerald/gold); approved Gust Jar receipt text at $023F (2026-11-28)."
     },
     {
       "id": "0x4E",

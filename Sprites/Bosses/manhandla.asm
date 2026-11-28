@@ -36,7 +36,12 @@ Sprite_Manhandla_Long:
   %BossLong_DefeatedRemnant()
   PHB : PHK : PLB
   JSR Sprite_Manhandla_CheckForNextPhaseOrDeath
+  ; Spore Orbs ($0A) draw via Sprite_BigChuchu_Draw ($88/$A8).
+  ; Light World 0x05A Body/Buds/Core are 100% Full-Scale Manhandla (no Big ChuChu swap!).
+  LDA.w SprSubtype, X : CMP.b #$0A : BEQ .orb_or_abyss
   LDA.w SprMiscD, X : CMP.b #$02 : BCC .phase1
+  LDA.l $7EF3CA : CMP.b #$40 : BNE .phase1
+  .orb_or_abyss
     JSR Sprite_BigChuchu_Draw
     JMP .continue
   .phase1
@@ -66,23 +71,26 @@ Sprite_Manhandla_Prep:
   else
     LDA.b #$80 : STA.w SprDefl, X
   endif
+  ; Initialize 4th (North/Back) bud tracker to self so CheckForNextPhaseOrDeath
+  ; waits cleanly until Manhandla_Intro spawns all 4 cardinal buds.
+  TXA : STA.w SprMiscA, X
   LDA.b #$80 : STA.w SprHealth, X
   LDA.w SprSubtype, X : STA.w SprAction, X
   PLB
   RTL
 }
 
-; If both the heads are dead, it's okay for this sprite to "die"
-; Then we transition to the chuchu phase.
+; When all 4 cardinal buds are severed, bloom into Full-Scale Manhandla Phase 2
+; (armored/open crimson flower core with Gust Jar petal-tear & vine rush).
 Sprite_Manhandla_CheckForNextPhaseOrDeath:
 {
-  ; Only the body owns phase transitions; flowers and blasts share this routine.
+  ; Only the body owns phase transitions; buds and spore orbs share this routine.
   LDA.w SprSubtype, X : BNE .not_dead
-  LDA.w SprAction, X : BEQ .not_dead ; Wait until Manhandla_Intro spawns heads
-  ; Later phases no longer own the old head slots; retain their speed setup.
-  LDA.w SprMiscD, X : BNE .offspring3_dead
+  LDA.w SprAction, X : BEQ .not_dead ; Wait until Manhandla_Intro spawns buds
+  ; Later phases no longer own the Phase 1 bud slots; retain their speed setup.
+  LDA.w SprMiscD, X : BNE .all_buds_dead
 
-  ; All three heads need to be dead before we become big chuchu
+  ; All 4 cardinal buds (Left, Right, Front, Back) must be severed before Phase 2.
   LDA.w Offspring1_Id : TAY
   LDA.w SprState, Y : BEQ .offspring1_dead
     JMP .not_dead
@@ -101,12 +109,21 @@ Sprite_Manhandla_CheckForNextPhaseOrDeath:
   .offspring3_dead
   LDA.b #$07 : STA.w $36
 
+  ; 4th (North/Back) cardinal bud stored in SprMiscA, X (guarded against self/non-bud)
+  LDA.w SprMiscA, X : TAY
+  LDA.w SprType, Y : CMP.b #$88 : BNE .all_buds_dead
+  LDA.w SprSubtype, Y : CMP.b #$0B : BNE .all_buds_dead
+  LDA.w SprState, Y : BEQ .all_buds_dead
+    JMP .not_dead
+  .all_buds_dead
+  LDA.b #$08 : STA.w $36
+
   LDA.w SprMiscD, X : BNE .phase2
       LDA.b #$01 : STA.w SprMiscD, X
       LDA.b #$40 : STA.w SprTimerA, X
-      LDA.b #$40 : STA.w SprHealth, X ; Refill the health
-      LDA.b #$08 : STA.w SprNbrOAM, X ; Give more OAM
-      LDA.b #$07 : STA.w SprAction, X ; Chuchu Emerge
+      LDA.b #$40 : STA.w SprHealth, X ; Refill core health for bloomed Phase 2
+      LDA.b #$0A : STA.w SprNbrOAM, X ; 10 OAM slots for full open flower bloom
+      LDA.b #$07 : STA.w SprAction, X ; Bloom Emerge
       LDA.b #$0A : STA.w $36
     .not_dead
     RTS
@@ -160,6 +177,18 @@ SetCenterHeadPos:
   STA.w SprY, Y : XBA : STA.w SprYH, Y
   RTS
 
+SetBackHeadPos:
+  REP #$20
+  LDA.w SprCachedX
+  SEP #$20
+  STA.w SprX, Y : XBA : STA.w SprXH, Y
+
+  REP #$20
+  LDA.w SprCachedY : SEC : SBC.w #$001A
+  SEP #$20
+  STA.w SprY, Y : XBA : STA.w SprYH, Y
+  RTS
+
 Sprite_Manhandla_Main:
 {
   LDA.w SprAction, X
@@ -169,13 +198,14 @@ Sprite_Manhandla_Main:
   dw Manhandla_FrontHead ; 0x01
   dw Manhandla_LeftHead  ; 0x02
   dw Manhandla_RightHead ; 0x03
-  dw BigChuchu_Main      ; 0x04
-  dw Flower_Flicker      ; 0x05
+  dw BigChuchu_Main      ; 0x04 (Phase 2 Full-Scale Bloomed Manhandla Core)
+  dw Flower_Flicker      ; 0x05 (Pod Bloom Open)
   dw Manhandla_Body      ; 0x06
-  dw BigChuchu_Emerge    ; 0x07
-  dw BigChuchu_Flower    ; 0x08
+  dw BigChuchu_Emerge    ; 0x07 (Pod Bloom Swell)
+  dw BigChuchu_Flower    ; 0x08 (Bloomed Core Crown Petal Accent)
   dw BigChuchu_Dead      ; 0x09
-  dw ChuchuBlast         ; 0x0A
+  dw ChuchuBlast         ; 0x0A (Spore Orb — dispersible by Gust Jar!)
+  dw Manhandla_BackHead  ; 0x0B (4th Cardinal North Bud)
 
   Manhandla_Intro:
   {
@@ -185,11 +215,12 @@ Sprite_Manhandla_Main:
       LDA.w SprY, X : STA.w SprCachedY
       LDA.w SprYH, X : STA.w SprCachedY+1
       LDA.w SprX, X : SEC : SBC.b #$04 : STA.w SprX, X
-      JSR SpawnLeftManhandlaHead
-      JSR SpawnRightManhandlaHead
-      JSR SpawnCenterMandhandlaHead
+      JSL SpawnLeftManhandlaHead
+      JSL SpawnRightManhandlaHead
+      JSL SpawnCenterMandhandlaHead
+      JSL SpawnBackManhandlaHead
       LDA.b #$06 : STA.w SprFrame, X
-      LDA.b #$60 : STA.w SprTimerD, X ; First telegraphed volley timer
+      LDA.b #$58 : STA.w SprTimerD, X ; First telegraphed volley timer
       LDA.b #$28 : STA.w SprTimerE, X ; Course re-target timer
       STZ.w SprMiscE, X               ; 0 = Stalking
       STZ.w SprMiscF, X
@@ -202,6 +233,19 @@ Sprite_Manhandla_Main:
   }
 
   Manhandla_FrontHead:
+  {
+    %PlayAnimation(0,1,10)
+
+    JSL Sprite_Move
+    JSL Sprite_DamageFlash_Long
+
+    JSL Sprite_CheckDamageFromPlayer
+    %DoDamageToPlayerSameLayerOnContact()
+
+    RTS
+  }
+
+  Manhandla_BackHead:
   {
     %PlayAnimation(0,1,10)
 
@@ -244,12 +288,15 @@ Sprite_Manhandla_Main:
     RTS
   }
 
-  ; Phase 2: Big Chuchu structured 4-beat combat loop (SprMiscE):
-  ;   0 = Stalk -> 1 = Swell Telegraph -> (A: Aimed Blast Pair | B: Elastic Lunge) -> 3 = Punish Window
+  ; Phase 2: Full-Scale Bloomed Crimson Flower Core (SprMiscE):
+  ;   0 = Closed Petal-Shield Patrol (Gust Jar tears petals open!)
+  ;   1 = Spore Charge Telegraph -> (A: Vine Beam + Spore Pair | B: Full-Room Vine Rush)
+  ;   2 = Full-Room Vine Rush Dash
+  ;   3 = Wide-Open Crimson Core Punish Window (Sword / Boomerang / Slingshot / Lamp!)
   BigChuchu_Main:
   {
     LDA.w SprTimerC, X : BEQ .active
-      %PlayAnimation(0,2,8)
+      %PlayAnimation(11,12,8)
       RTS
     .active
 
@@ -271,8 +318,8 @@ Sprite_Manhandla_Main:
     RTS
   }
 
-  ; Transformation Act B: BG2 pod flickers out while SprMiscD stays 1 so
-  ; Sprite_Manhandla_Draw renders frames 11..12 cleanly (fixes old BigChuchu OOB!).
+  ; Transformation Act B: BG2 pod dissolves into Full-Scale Bloomed Manhandla Core
+  ; (frames 11..12 wide-open petals; never swaps to Big ChuChu in Light World 0x05A!).
   Flower_Flicker:
   {
     %StartOnFrame(11)
@@ -306,38 +353,20 @@ Sprite_Manhandla_Main:
       STZ.w $0422
       STZ.w $0424
       LDA $1C : AND.b #$FE : STA $1C ; turn off BG2 (Body)
-      LDA.b #$02 : STA.w SprMiscD, X ; Now switch renderer cleanly to BigChuchu
-      STZ.w SprFrame, X              ; Frame 0 (valid BigChuchu frame!)
-      LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X ; Vulnerable again
-      LDA.b #$32 : JSL Sound_SetSfx3PanLong ; Elastic BOING reveal!
+      LDA.b #$02 : STA.w SprMiscD, X ; Phase 2 Core active (stays Manhandla draw in LW!)
+      LDA.b #$0B : STA.w SprFrame, X ; Frame 11: full bloomed crimson petals!
+      LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X ; Vulnerable on bloom reveal
+      LDA.b #$30 : JSL Sound_SetSfx3PanLong ; Full petal bloom snap!
       STZ.w SprMiscC, X
       STZ.w SprMiscE, X
       STZ.w SprMiscF, X
       STZ.w SprMiscG, X
-      LDA.b #$48 : STA.w SprTimerD, X
+      LDA.b #$44 : STA.w SprTimerD, X
       LDA.b #$28 : STA.w SprTimerE, X
       %GotoAction($04)
 
       LDA.b #$10 : STA.w SprTimerC, X
       LDA.b #$8D : STA.w SprHitbox, X
-
-      LDA #$88
-      JSL Sprite_SpawnDynamically : BMI .return
-        TYA : STA.w Offspring3_Id
-        PHX
-        JSR SetCenterHeadPos
-        LDA.b #$08 : STA.w SprSubtype, Y
-        STA.w SprAction, Y
-        LDA.b #$20 : STA.w SprHealth, Y
-        LDA.b #$07 : STA.w SprNbrOAM, Y
-        ; Spawn 16 px below center so 16 frames of DEC SprY arrive cleanly at +0!
-        LDA.w SprY, Y : CLC : ADC.b #$10 : STA.w SprY, Y
-        LDA.b #$10 : STA.w SprTimerC, Y
-        TYX
-        STZ.w SprYRound, X
-        STZ.w SprXRound, X
-        PLX
-      .return
     RTS
   }
 
@@ -363,9 +392,16 @@ Sprite_Manhandla_Main:
     %PlayAnimation(6,8,4)
     STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
     LDA.w SprTimerD, X : BNE .post_ai
-      JSR Mothula_SpawnBeams
+      INC.w SprMiscF, X
+      LDA.w SprMiscF, X : AND.b #$01 : BNE .vine_beam_volley
+        JSL Chuchu_SpawnAimedPair
+        LDA.b #$30 : JSL Sound_SetSfx3PanLong
+        BRA .volley_done
+      .vine_beam_volley
+      JSL Mothula_SpawnBeams
+      .volley_done
       STZ.w SprMiscE, X
-      ; Scale next volley cadence by surviving heads (3->120, 2->92, 1->68)
+      ; Scale next volley cadence by surviving buds (4->120, 3->102, 2->82, 1->64)
       JSR Manhandla_CountAliveHeads
       TAY
       LDA.w .volley_cd, Y : STA.w SprTimerD, X
@@ -396,11 +432,19 @@ Sprite_Manhandla_Main:
         JSR SetCenterHeadPos
       .offspring3_dead
     .not_head3
+
+    LDY.w SprMiscA, X
+    LDA.w SprType, Y : CMP.b #$88 : BNE .not_head4
+      LDA.w SprSubtype, Y : CMP.b #$0B : BNE .not_head4
+      LDA.w SprState, Y : BEQ .offspring4_dead
+        JSR SetBackHeadPos
+      .offspring4_dead
+    .not_head4
     PLX
     RTS
 
     .volley_cd
-    db $44, $44, $5C, $78
+    db $40, $40, $52, $66, $78
   }
 
   ; Transformation Act A (64 frames, invulnerable): room shudder, rising SFX,
@@ -484,6 +528,13 @@ Sprite_Manhandla_Main:
 
   ChuchuBlast:
   {
+    ; Spore orb: dispersible by Gust Jar Blast Wave ($0273 == 2) or Inhale ($0273 == 1)!
+    LDA.w $0273 : BEQ .no_gust
+      JSL GetDistance8bit_Long : CMP.b #$40 : BCS .no_gust
+        LDA.b #$30 : JSL Sound_SetSfx3PanLong
+        STZ.w SprState, X
+        RTS
+    .no_gust
     %PlayAnimation(3, 4, 4)
     JSL Sprite_Move
     JSL Sprite_CheckTileCollision : BNE .despawn
@@ -507,14 +558,28 @@ BigChuchu_RunBeat:
   dw BigChuchu_BeatPunish
 }
 
+; Beat 0: Closed Petal-Shield Patrol (armored until Gust Jar tears petals open or attack ends!)
 BigChuchu_BeatStalk:
 {
-  %PlayAnimation(0,2,12)
+  %PlayAnimation(9,10,12)
+  LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X ; Petal shield guards core
   PHX
   JSR Sprite_Manhandla_Move
   PLX
 if !DISABLE_ITEMS == 0
+  ; Gust Jar Inhale ($0273==1) or Blast Wave ($0273==2) tears the petal shield open!
+  LDA.w $0273 : CMP.b #$02 : BNE .try_inhale
+    ; Instant petal-shield rip on Gust Blast Wave within 80 px (16-bit safe)
+    JSL GetDistance8bit_Long : CMP.b #$50 : BCS .try_inhale
+      LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X
+      LDA.b #$03 : STA.w SprMiscE, X
+      LDA.b #$54 : STA.w SprTimerD, X
+      LDA.b #$30 : JSL Sound_SetSfx3PanLong
+      LDA.b #$21 : JSL Sound_SetSfx2PanLong
+      RTS
+  .try_inhale
   JSL BigChuchu_CheckGustInhale_Long|$800000 : BCC +
+    LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X ; Expose crimson core!
     RTS
   +
 endif
@@ -526,91 +591,94 @@ endif
       LDA.b #$16 ; Enraged faster telegraph below half HP
     +
     STA.w SprTimerD, X
-    LDA.b #$32 : JSL Sound_SetSfx3PanLong ; Elastic coil wind-up cue
+    LDA.b #$2A : JSL Sound_SetSfx3PanLong ; Crimson core charge telegraph
   .done
   RTS
 }
 
+; Beat 1: Spore / Vine Charge Telegraph
 BigChuchu_BeatSwell:
 {
-  %PlayAnimation(0,2,4)
+  %PlayAnimation(10,11,4)
   STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
 if !DISABLE_ITEMS == 0
   JSL BigChuchu_CheckGustInhale_Long|$800000 : BCC +
+    LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X
     RTS
   +
 endif
   LDA.w SprTimerD, X : BNE .done
     INC.w SprMiscF, X
     LDA.w SprMiscF, X : AND.b #$01 : BEQ .start_lunge
-      ; Pattern A: Paired Aimed Spore Burst -> Punish Window
-      JSR Chuchu_SpawnAimedPair
+      ; Pattern A: Vine Beam + Paired Aimed Spore Burst -> Exposed Core Punish Window
+      JSL Mothula_SpawnBeams
+      JSL Chuchu_SpawnAimedPair
       LDA.b #$30 : JSL Sound_SetSfx3PanLong
+      LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X ; Open petals vulnerable!
       LDA.b #$03 : STA.w SprMiscE, X
-      LDA.b #$26
+      LDA.b #$32
       LDY.w SprHealth, X : CPY.b #$21 : BCS +
-        LDA.b #$1C
+        LDA.b #$24
       +
       STA.w SprTimerD, X
       RTS
     .start_lunge
-    ; Pattern B: Elastic Lunge Dash toward Link
+    ; Pattern B: Full-Room Vine Rush Dash toward Link
     LDA.b #$1C
     LDY.w SprHealth, X : CPY.b #$21 : BCS +
-      LDA.b #$22 ; Enraged faster lunge
+      LDA.b #$22 ; Enraged faster vine rush
     +
     JSL Sprite_ApplySpeedTowardsPlayer
-    LDA.b #$26 : JSL Sound_SetSfx3PanLong ; Lunge dash cue
+    LDA.b #$26 : JSL Sound_SetSfx3PanLong ; Vine rush cue
     LDA.b #$02 : STA.w SprMiscE, X
     LDA.b #$1A : STA.w SprTimerD, X
   .done
   RTS
 }
 
+; Beat 2: Full-Room Vine Rush Dash
 BigChuchu_BeatLunge:
 {
-  %PlayAnimation(0,2,5)
+  %PlayAnimation(10,11,5)
   PHX
   JSR Manhandla_StopIfOutOfBounds
   JSL MoveBody
   PLX
   LDA.w SprTimerD, X : CMP.b #$0D : BNE +
-    JSR Chuchu_SpawnBlast ; Drop one trailing aimed orb mid-lunge
+    JSL Chuchu_SpawnBlast ; Drop one trailing aimed spore orb mid-rush
   +
   LDA.w SprTimerD, X : BNE .done
     STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
-    LDA.b #$21 : JSL Sound_SetSfx2PanLong ; Squelchy landing thud
+    LDA.b #$21 : JSL Sound_SetSfx2PanLong ; Root slam halt
+    LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X ; Open petals vulnerable!
     LDA.b #$03 : STA.w SprMiscE, X
-    LDA.b #$2C
+    LDA.b #$36
     LDY.w SprHealth, X : CPY.b #$21 : BCS +
-      LDA.b #$20
+      LDA.b #$28
     +
     STA.w SprTimerD, X
   .done
   RTS
 }
 
+; Beat 3: Wide-Open Crimson Flower Core Punish Window (Sword / Boomerang / Slingshot / Lamp!)
 BigChuchu_BeatPunish:
 {
-if !DISABLE_ITEMS == 0
-  JSL BigChuchu_BeatPunish_Long|$800000
-  RTS
-else
-  %PlayAnimation(0,2,18)
+  %PlayAnimation(11,12,8)
+  LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X ; Fully vulnerable while bloomed open!
   STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
   LDA.w SprTimerD, X : BNE .done
     STZ.w SprMiscE, X
-    LDA.b #$4C
+    LDA.b #$48
     LDY.w SprHealth, X : CPY.b #$21 : BCS +
-      LDA.b #$36
+      LDA.b #$34
     +
     STA.w SprTimerD, X
   .done
   RTS
-endif
 }
 
-; Out: A = count of living Phase 1 heads (0..3). Guards against reused beam slots.
+; Out: A = count of living Phase 1 cardinal buds (0..4). Guards against reused beam slots.
 Manhandla_CountAliveHeads:
 {
   PHY
@@ -618,6 +686,7 @@ Manhandla_CountAliveHeads:
   LDY.w Offspring1_Id : JSR .check_head
   LDY.w Offspring2_Id : JSR .check_head
   LDY.w Offspring3_Id : JSR .check_head
+  LDY.w SprMiscA, X   : JSR .check_head4
   LDA.b $00
   PLY
   RTS
@@ -630,17 +699,24 @@ Manhandla_CountAliveHeads:
     INC.b $00
   .dead
   RTS
+
+  .check_head4
+  LDA.w SprState, Y : BEQ .dead
+  LDA.w SprType, Y : CMP.b #$88 : BNE .dead
+  LDA.w SprSubtype, Y : CMP.b #$0B : BNE .dead
+    INC.b $00
+  RTS
 }
 
 ; Out: A = effective stalking speed (preserves $36 contract for phase checker).
 Manhandla_EffectiveSpeed:
 {
-  LDA.w SprMiscD, X : CMP.b #$02 : BCS .chuchu_speed
+  LDA.w SprMiscD, X : CMP.b #$02 : BCS .core_speed
     JSR Manhandla_CountAliveHeads
     TAY
     LDA.w .head_speed, Y
     RTS
-  .chuchu_speed
+  .core_speed
   LDA.w SprHealth, X : CMP.b #$21 : BCC .enraged
     LDA.b #$0C
     RTS
@@ -649,7 +725,7 @@ Manhandla_EffectiveSpeed:
   RTS
 
   .head_speed
-  db $0C, $0B, $08, $06
+  db $0D, $0D, $0B, $08, $06
 }
 
 Sprite_Manhandla_Move:
@@ -740,7 +816,7 @@ Manhandla_StopIfOutOfBounds:
     LDA.w SprCachedX
   endif
   .bounds_cont
-  CMP.w #$153A : BCS .not_out_of_bounds_Left
+  CMP.w #$1528 : BCS .not_out_of_bounds_Left
     SEP #$20
     LDA.w SprXSpeed, X : BPL .not_out_of_bounds_Left
       LDA.b #$08 : STA.w SprXSpeed, X : STZ.w SprXRound, X
@@ -750,7 +826,7 @@ Manhandla_StopIfOutOfBounds:
 
   ; Right bound: if too far right and moving right (positive), bounce LEFT (-8)
   REP #$20
-  LDA.w SprCachedX : CMP.w #$15C8 : BCC .not_out_of_bounds_Right
+  LDA.w SprCachedX : CMP.w #$15D4 : BCC .not_out_of_bounds_Right
     SEP #$20
     LDA.w SprXSpeed, X : BMI .not_out_of_bounds_Right
       LDA.b #-08 : STA.w SprXSpeed, X : STZ.w SprXRound, X
@@ -760,7 +836,7 @@ Manhandla_StopIfOutOfBounds:
 
   ; Upper bound: if too high and moving up (negative), bounce DOWN (+8)
   REP #$20
-  LDA.w SprCachedY : CMP.w #$0B3A : BCS .not_out_of_bounds_Up
+  LDA.w SprCachedY : CMP.w #$0B28 : BCS .not_out_of_bounds_Up
     SEP #$20
     LDA.w SprYSpeed, X : BPL .not_out_of_bounds_Up
       LDA.b #$08 : STA.w SprYSpeed, X : STZ.w SprYRound, X
@@ -770,7 +846,7 @@ Manhandla_StopIfOutOfBounds:
 
   ; Lower bound: if too low and moving down (positive), bounce UP (-8)
   REP #$20
-  LDA.w SprCachedY : CMP.w #$0BA6 : BCC .not_out_of_bounds_Down
+  LDA.w SprCachedY : CMP.w #$0BB6 : BCC .not_out_of_bounds_Down
     SEP #$20
     LDA.w SprYSpeed, X : BMI .not_out_of_bounds_Down
       LDA.b #-08 : STA.w SprYSpeed, X : STZ.w SprYRound, X
@@ -809,6 +885,10 @@ Sprite_Manhandla_Draw:
   LDA $0DC0, X : CLC : ADC $0D90, X : TAY;Animation Frame
   LDA .start_index, Y : STA $06
   JSR Manhandla_FlashBits : STA $08
+  ; 4th Cardinal North/Back Bud ($0B) V-flips the front chomping bud upward!
+  LDA.w SprSubtype, X : CMP.b #$0B : BNE +
+    LDA.b $08 : ORA.b #$80 : STA.b $08
+  +
 
   PHX
   LDX .nbr_of_tiles, Y ;amount of tiles -1
@@ -1037,17 +1117,72 @@ Sprite_BigChuchu_Draw:
   db $02
 }
 
+; Relocated spawners & DMA helpers into free Bank $2F tail ($2FF600-$2FFDFF,
+; after GiantHelmetChuchu $2FEC00-$2FF5FF; < $40 WRAM mirror, 0 ZScream overlap)
+; to preserve Bank $30 headroom.
+pushpc
+org $2FF600
+Manhandla_Bank2FHelpersStart:
+
+SetLeftHeadPos_B3C:
+  REP #$20
+  LDA.w SprCachedX : SEC : SBC.w #$0016
+  SEP #$20
+  STA.w SprX, Y : XBA : STA.w SprXH, Y
+  REP #$20
+  LDA.w SprCachedY : SEC : SBC.w #$000F
+  SEP #$20
+  STA.w SprY, Y : XBA : STA.w SprYH, Y
+  RTS
+
+SetRightHeadPos_B3C:
+  REP #$20
+  LDA.w SprCachedX : CLC : ADC.w #$0016
+  SEP #$20
+  STA.w SprX, Y : XBA : STA.w SprXH, Y
+  REP #$20
+  LDA.w SprCachedY : SEC : SBC.w #$000F
+  SEP #$20
+  STA.w SprY, Y : XBA : STA.w SprYH, Y
+  RTS
+
+SetCenterHeadPos_B3C:
+  REP #$20
+  LDA.w SprCachedX
+  SEP #$20
+  STA.w SprX, Y : XBA : STA.w SprXH, Y
+  REP #$20
+  LDA.w SprCachedY
+  SEP #$20
+  STA.w SprY, Y : XBA : STA.w SprYH, Y
+  RTS
+
+SetBackHeadPos_B3C:
+  REP #$20
+  LDA.w SprCachedX
+  SEP #$20
+  STA.w SprX, Y : XBA : STA.w SprXH, Y
+  REP #$20
+  LDA.w SprCachedY : SEC : SBC.w #$001A
+  SEP #$20
+  STA.w SprY, Y : XBA : STA.w SprYH, Y
+  RTS
+
 Chuchu_SpawnBlast:
 {
+  PHB : PHK : PLB
   LDA.b #$16 : JSL Sprite_ProjectSpeedTowardsPlayer
   LDA.b $01 : STA.b $06 ; aimed X speed
   LDA.b $00 : STA.b $07 ; aimed Y speed
-  JMP Chuchu_EmitOrb
+  JSR Chuchu_EmitOrb
+  PLB
+  RTL
 }
 
 ; Spawns two aimed spore orbs fanning ~+-14 degrees around the vector to Link.
 Chuchu_SpawnAimedPair:
 {
+  PHB : PHK : PLB
   LDA.b #$1A : JSL Sprite_ProjectSpeedTowardsPlayer
   LDA.b $01 : STA.b $08 ; base vx
   LDA.b $00 : STA.b $09 ; base vy
@@ -1067,7 +1202,9 @@ Chuchu_SpawnAimedPair:
   ; Orb 2: pull saved speeds
   PLA : STA.b $07
   PLA : STA.b $06
-  JMP Chuchu_EmitOrb
+  JSR Chuchu_EmitOrb
+  PLB
+  RTL
 }
 
 ; In: $06 = X speed, $07 = Y speed. Spawns one ChuchuBlast orb with 2s lifetime.
@@ -1099,6 +1236,7 @@ Chuchu_EmitOrb:
 
 Mothula_SpawnBeams:
 {
+  PHB : PHK : PLB
   LDA.b #$36 ; SFX3.36
   JSL $0DBB8A ; SpriteSFX_QueueSFX3WithPan
 
@@ -1134,7 +1272,8 @@ Mothula_SpawnBeams:
   DEC.w $0FB5
   BPL .next_spawn
   PLA ; drop aim_flag
-  RTS
+  PLB
+  RTL
   .speed_and_offset_x
   db -20,   0,  20
 
@@ -1148,7 +1287,7 @@ SpawnLeftManhandlaHead:
   JSL Sprite_SpawnDynamically : BMI .return
     TYA : STA.w Offspring1_Id
     PHX
-    JSR SetLeftHeadPos
+    JSR SetLeftHeadPos_B3C
     LDA.b #$03 : STA.w SprSubtype, Y
     STA.w SprAction, Y
     LDA.b #$14 : STA.w SprHealth, Y
@@ -1159,7 +1298,7 @@ SpawnLeftManhandlaHead:
     STZ.w SprXRound, X
     PLX
   .return
-  RTS
+  RTL
 }
 
 SpawnRightManhandlaHead:
@@ -1168,7 +1307,7 @@ SpawnRightManhandlaHead:
   JSL Sprite_SpawnDynamically : BMI .return
     TYA : STA.w Offspring2_Id
     PHX
-    JSR SetRightHeadPos
+    JSR SetRightHeadPos_B3C
     LDA.b #$02
     STA.w SprSubtype, Y
     LDA.b #$14 : STA.w SprHealth, Y
@@ -1179,7 +1318,7 @@ SpawnRightManhandlaHead:
     STZ.w SprXRound, X
     PLX
   .return
-  RTS
+  RTL
 }
 
 SpawnCenterMandhandlaHead:
@@ -1188,7 +1327,7 @@ SpawnCenterMandhandlaHead:
   JSL Sprite_SpawnDynamically : BMI .return
     TYA : STA.w Offspring3_Id
     PHX
-    JSR SetCenterHeadPos
+    JSR SetCenterHeadPos_B3C
     LDA.b #$01
     STA.w SprSubtype, Y
     LDA.b #$14 : STA.w SprHealth, Y
@@ -1199,7 +1338,27 @@ SpawnCenterMandhandlaHead:
     STZ.w SprXRound, X
     PLX
   .return
-  RTS
+  RTL
+}
+
+SpawnBackManhandlaHead:
+{
+  LDA #$88
+  JSL Sprite_SpawnDynamically : BMI .return
+    TYA : STA.w SprMiscA, X
+    PHX
+    JSR SetBackHeadPos_B3C
+    LDA.b #$0B : STA.w SprSubtype, Y
+    STA.w SprAction, Y
+    LDA.b #$14 : STA.w SprHealth, Y
+    LDA.b #$90 : STA.w SprTileDie, Y
+    LDA.w SprGfxProps, X : AND.b #$80 : STA.w SprGfxProps, Y
+    TYX
+    STZ.w SprYRound, X
+    STZ.w SprXRound, X
+    PLX
+  .return
+  RTL
 }
 
 ApplyManhandlaPalette:
@@ -1216,7 +1375,30 @@ ApplyManhandlaPalette:
   LDA #$19DF : STA $7EC5EE
   INC $15
   SEP #$20 ;Set A in 8bit mode
-  RTS
+  RTL
+}
+
+; Room $003B (D1 Giant Helmet ChuChu Miniboss): DMA only Slots 2-3 ($5800-$5FFF
+; = ManhandlaGraphics+$1000) so Slot 0-1 dungeon enemies retain intact VRAM.
+ApplyGiantChuchuGraphics:
+{
+  PHP
+  SEP #$10
+  PHX
+  REP #$20
+  LDX #$80 : STX $2100
+  LDX #$80 : STX $2115
+  LDA #$5800 : STA $2116 ; Slots 2-3 ($5800..$5FFF in VRAM word space)
+  LDA #$1801 : STA $4300
+  LDA.w #(ManhandlaGraphics+$1000) : STA $4302
+  LDX.b #(ManhandlaGraphics+$1000)>>16 : STX $4304
+  LDA #$1000 : STA $4305 ; 2 sheets ($1000 bytes)
+  LDX #$01 : STX $420B
+  SEP #$30
+  LDA.b $13 : STA.w $2100
+  PLX
+  PLP
+  RTL
 }
 
 ApplyManhandlaGraphics:
@@ -1243,8 +1425,12 @@ ApplyManhandlaGraphics:
   LDA.b $13 : STA.w $2100                 ; Restore mirrored INIDISP ($13)
   PLX
   PLP
-  RTS
+  RTL
 }
+
+Manhandla_Bank2FHelpersEnd:
+assert pc() <= $2FFE00, "Manhandla Bank $2F helpers exceeded $2FF600-$2FFDFF"
+pullpc
 
 ; Relocated from Bank $30 sprite code stream to dedicated Bank $54 asset slot
 ; (DMA-only via ApplyManhandlaGraphics; saves 8,192 B in Bank $30).

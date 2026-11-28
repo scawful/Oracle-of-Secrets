@@ -52,14 +52,27 @@ class TestShallowRootNexusStager(unittest.TestCase):
         ex_y = struct.unpack_from("<H", buf, stager.EXIT_ARRAYS["YLink"][0] + 0x49 * 2)[0]
         self.assertEqual((ex_room, ex_map, ex_x, ex_y), (0x0135, 0x22, 0x0478, 0x0868))
 
-        # 3. Room 0x0022 chest -> Gust Jar ($4D), going-down spiral stair 0x0139 at (14,42), zero legacy 0x0132
+        # 3. Room 0x0022 chest -> Gust Jar ($4D), spr=26, Vampire Bat ($11 sub 02), going-down spiral stair 0x0139
         self.assertEqual(edits["room_0022_chest"]["item"], "0x4D")
         self.assertTrue(edits["room_0022_chest"]["base_slots"])
         for slot in edits["room_0022_chest"]["base_slots"]:
             self.assertEqual(buf[stager.CHEST_TABLE_PC + slot * 3 + 2], 0x4D)
+        hdr22_ptr = struct.unpack_from("<H", buf, p2.HEADER_PTR_TABLE_PC + 0x0022 * 2)[0]
+        hdr22_pc = p2.HEADER_PTR_TABLE_PC + (hdr22_ptr - 0x8000)
+        self.assertEqual(buf[hdr22_pc + 3], 26, "Room 0x0022 must use spriteset 26 for Vampire Bat + Fire Keese")
         p22 = p2.parse_room_object_stream(buf, 0x0022)
         self.assertIn(stager.encode_type2_object(0x139, 14, 42), p22["layers"][0])
         self.assertNotIn(stager.encode_type2_object(0x132, 14, 42), p22["layers"][0])
+        spr22_ptr = struct.unpack_from("<H", buf, p2.SPRITE_PTR_TABLE_PC + 0x0022 * 2)[0]
+        spr22_pc = p2.snes_to_pc(0x090000 | spr22_ptr)
+        spr22_list = []
+        idx22 = spr22_pc + 1
+        while buf[idx22] != 0xFF:
+            b0, b1, sid = buf[idx22], buf[idx22 + 1], buf[idx22 + 2]
+            sub = (((b0 >> 5) & 0x03) << 2) | ((b1 >> 5) & 0x03)
+            spr22_list.append((sid, sub))
+            idx22 += 3
+        self.assertEqual(spr22_list, [(0x11, 2)], "Room 0x0022 must host Vampire Bat ($11 sub 02)")
 
         # 4. Room 0x0135 header, doors (South exit + East 0x18 shutter), sprites (Web/Lily/Mushroom, ZERO $9B)
         hdr135_ptr = struct.unpack_from("<H", buf, p2.HEADER_PTR_TABLE_PC + 0x0135 * 2)[0]

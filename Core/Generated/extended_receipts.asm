@@ -64,7 +64,7 @@ OOSI_Gfx_Tbl:
 OOSI_Width_Tbl:
   db $02, $02, $00, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02
 OOSI_Prop_Tbl:
-  db $02, $02, $00, $02, $02, $02, $02, $01, $02, $02, $02, $02, $01, $02, $02, $02, $01, $02
+  db $02, $04, $00, $02, $02, $02, $02, $01, $02, $02, $02, $02, $01, $02, $02, $02, $01, $02
 OOSI_Value_Tbl:
   db $01, $01, $00, $01, $01, $01, $01, $01, $01, $01, $01, $01, $02, $04, $01, $02, $01, $02
 OOSI_WriteMode_Tbl:
@@ -233,7 +233,7 @@ OOSI_ArtBlob:
 OOSI_Art_Bombchu: ; GFX $39
   incbin "../../Data/graphics/items/bombchu_world.4bpp":$00..$80
 OOSI_Art_GustJar: ; GFX $3A
-  incbin "../../Data/graphics/item_receipts/gust_jar.4bpp":$00..$80
+  incbin "../../Data/graphics/items/gust_jar_world.4bpp":$180..$200
 OOSI_Art_ClockworkBeetle: ; GFX $3C
   incbin "../../Data/graphics/items/clockwork_beetle.4bpp":$00..$80
 OOSI_Art_SwitchHookCol21: ; GFX $3D

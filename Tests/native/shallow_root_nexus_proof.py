@@ -161,7 +161,7 @@ def run_proof(rom_path: Path, out_dir: Path, shot_dir: Path) -> dict:
         shutil.copy2(sidecar, rom_copy.with_suffix(".build.json"))
     shutil.copy2(SRM_DEFAULT, home / "Saves/oos168x_shallow_root.srm")
 
-    expected_gust_art = (REPO / "Data/graphics/item_receipts/gust_jar.4bpp").read_bytes()
+    expected_gust_art = (REPO / "Data/graphics/items/gust_jar_world.4bpp").read_bytes()[384:512]
     legacy_switch_art = (REPO / "Data/graphics/items/switch_hook_receipt.4bpp").read_bytes()
     assert len(expected_gust_art) == 128
 

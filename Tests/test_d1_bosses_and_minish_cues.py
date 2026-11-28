@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Focused verification tests for Root Nexus + D1 bosses, Helmet ChuChu miniboss,
+and Minish pass-through ($65) vs transporting (MinishDoor_WarpTable) wall cues.
+"""
+from __future__ import annotations
+
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Scripts/Generate"))
+sys.path.insert(0, str(ROOT / "Scripts/Proposals"))
+sys.path.insert(0, str(ROOT / "Tests"))
+
+import stage_d1_enemies_and_miniboss as d1_stager  # noqa: E402
+import stage_dungeon_overhaul_20261123 as p2  # noqa: E402
+import test_bosses_sfx_polish as bsp  # noqa: E402
+
+BASE_ROM = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
+
+
+class TestD1EnemiesAndMinibossStager(unittest.TestCase):
+    def test_protected_paths_refused(self) -> None:
+        for target in (
+            BASE_ROM,
+            Path("/Users/scawful/src/hobby/oracle-of-secrets/Roms/oos168.sfc"),
+            Path("/Users/scawful/Zelda/DevBuilds/Latest/Oracle - Latest.sfc"),
+        ):
+            with self.assertRaises(PermissionError):
+                d1_stager.check_protected_write_path(target)
+
+    @unittest.skipUnless(BASE_ROM.is_file(), "Base project ROM not present")
+    def test_stage_003b_giant_chuchu_and_puffshroom_rooms(self) -> None:
+        buf = bytearray(BASE_ROM.read_bytes())
+        rep = d1_stager.stage_d1_enemies_and_miniboss(buf)
+
+        # Room 0x003B: Vampire Bat ($11 sub 2) replaced by Giant Helmet ChuChu ($05 sub 1),
+        # while keeping original Room 0x003B enemies ($7E, $23, $24, $61, $80, $D1, $A4).
+        self.assertTrue(rep["room_003B"]["replaced_vampire_bat"])
+        _, spr3b = d1_stager._read_room_sprites(buf, 0x003B)
+        sids_subs = [(s, sub) for s, _, _, sub, _ in spr3b]
+        self.assertNotIn((0x11, 2), sids_subs)
+        self.assertIn((0x05, 1), sids_subs)
+        for keep in (0x7E, 0x23, 0x24, 0x61, 0x80, 0xD1, 0xA4):
+            self.assertIn((keep, 0), sids_subs)
+
+        # D1 Puffshroom rooms (0x4A, 0x3A, 0x2B): Helmet ChuChu ($05 sub 0) added idempotently
+        for rid, adds in d1_stager.D1_HELMET_CHUCHU_ADDS.items():
+            _, cur = d1_stager._read_room_sprites(buf, rid)
+            for sid, x, y, sub in adds:
+                self.assertIn((sid, x, y, sub, 0), cur)
+
+        # Re-staging must be idempotent (0 duplicates added)
+        rep2 = d1_stager.stage_d1_enemies_and_miniboss(buf)
+        self.assertFalse(rep2["room_003B"]["replaced_vampire_bat"])
+        for rid in d1_stager.D1_HELMET_CHUCHU_ADDS:
+            self.assertEqual(rep2[f"room_{rid:04X}"]["added_helmet_chuchus"], 0)
+
+
+class TestHelmetChuchuAndMinishCuesCompiled(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.lib = bsp.get_lakesnes_lib()
+        if cls.lib is None or bsp.find_asar() is None:
+            return
+        src = (ROOT / "Sprites/Enemies/helmet_chuchu.asm").read_text(encoding="utf-8")
+        src_giant = (ROOT / "Sprites/Enemies/giant_helmet_chuchu.asm").read_text(encoding="utf-8")
+        # Strip base-ROM assertion for synthetic test ROM
+        src = src.replace(
+            'assert read1($00DD05) == $2A || read1($00DD05) == $3D, "Dungeon spriteset 43 Slot 2 moved"',
+            '; synthetic ROM',
+        )
+        harness = f"""
+lorom
+!DISABLE_ITEMS = 0
+incsrc "Util/macros.asm"
+incsrc "Core/symbols.asm"
+incsrc "Core/sprite_macros.asm"
+incsrc "Sprites/sprite_registry_ids.asm"
+{bsp.JUMP_TABLE_LOCAL_ASM}
+org $06FFF8
+  RTL
+Sword = $7EF359
+Sprite_CheckActive = $32F000
+Sprite_Move = $32F004
+Sprite_DamageFlash_Long = $32F008
+Sprite_BounceFromTileCollision = $32F00C
+Sprite_CheckIfRecoiling = $32F010
+Sprite_MoveAltitude = $32F014
+BigChuchu_CheckGustInhale_Long = $32F018
+NewMainSprFunction = $06FFF8
+NewSprPrepFunction = $068EB9
+org $308000
+NewSprRoutinesLong:
+  fill $300
+NewSprPrepRoutinesLong:
+  fill $300
+org $318000
+{src}
+org $328000
+{src_giant}
+"""
+        cls.rom, cls.labels = bsp.assemble_snippet(harness)
+
+    def _make_harness(self) -> bsp.CpuHarness:
+        if self.lib is None or bsp.find_asar() is None:
+            self.skipTest("LakeSnes or asar unavailable")
+        h = bsp.CpuHarness(self.lib, self.rom, self.labels, default_db=0x31)
+        self.spawned: list[tuple[int, int]] = []
+        self.next_slot = 15
+
+        def stub_spawn(fx):
+            slot = self.next_slot
+            self.next_slot -= 1
+            fx.put(0x0DD0 + slot, 9)
+            fx.put(0x0E20 + slot, fx.cpu.a & 0xFF)
+            fx.cpu.y = slot
+            fx.cpu.n = False
+            self.spawned.append((slot, fx.cpu.a & 0xFF))
+
+        for name, fn in (
+            ("Sprite_CheckActive", lambda fx: setattr(fx.cpu, "c", True)),
+            ("Sprite_Move", None),
+            ("Sprite_DamageFlash_Long", None),
+            ("Sprite_CheckDamageFromPlayer", None),
+            ("Sprite_CheckDamageToPlayer", None),
+            ("Sprite_CheckDamageToPlayerSameLayer", None),
+            ("Sprite_SpawnDynamically", stub_spawn),
+            ("Sprite_PrepOamCoord", lambda fx: setattr(fx.cpu, "c", False)),
+            ("Sprite_OAM_AllocateDeferToPlayer", None),
+            ("Sprite_DrawShadow", None),
+            ("Sprite_CheckTileCollision", lambda fx: (setattr(fx.cpu, "a", 0), setattr(fx.cpu, "z", True))),
+            ("Sprite_BounceFromTileCollision", None),
+            ("Sprite_PlayerCantPassThrough", None),
+            ("Sprite_CheckIfRecoiling", None),
+            ("Sprite_CheckIfLifted", None),
+            ("ThrownSprite_TileAndSpriteInteraction_long", None),
+            ("Sprite_MoveAltitude", None),
+            ("Sprite_ApplySpeedTowardsPlayer", None),
+            ("Sprite_ProjectSpeedTowardsPlayer", lambda fx: (fx.put(0x00, 12), fx.put(0x01, 14))),
+            ("Sprite_ProjectSpeedTowardsEntityLong", None),
+            ("Sprite_SetSpawnedCoordinates", None),
+            ("GetRandomInt", lambda fx: setattr(fx.cpu, "a", 0)),
+            ("Sound_SetSfx2PanLong", lambda fx: fx.sfx2.append(fx.cpu.a & 0xFF)),
+            ("Sound_SetSfx3PanLong", lambda fx: fx.sfx3.append(fx.cpu.a & 0xFF)),
+            ("BigChuchu_CheckGustInhale_Long", lambda fx: setattr(fx.cpu, "c", False)),
+        ):
+            h.add_stub(h.addr(name), name, fn)
+        h.add_stub(0x800000 | h.addr("BigChuchu_CheckGustInhale_Long"), "BigChuchu_CheckGustInhale_Long", lambda fx: setattr(fx.cpu, "c", False))
+        return h
+
+    def test_regular_helmet_chuchu_gust_jar_pops_helmet(self) -> None:
+        h = self._make_harness()
+        # Green Helmet ChuChu (Action 0) at (120, 100), Link facing Right ($06) at (80, 100)
+        h.put(0x0DD0, 9)
+        h.put(0x0E30, 0)  # Subtype 0
+        h.put(0x0D80, 0)  # GreenChuchu_Helmet
+        h.put(0x0D10, 120); h.put(0x0D30, 0)  # SprX/XH
+        h.put(0x0D00, 100); h.put(0x0D20, 0)  # SprY/YH
+        h.put16(0x22, 80); h.put16(0x20, 100)
+        h.put(0x0273, 1)  # Gust Jar inhaling
+        h.put(0x0276, 2)  # Tier 2 -> pops in 4 frames
+        h.put(0x0277, 6)  # Facing Right
+
+        for frame in range(4):
+            h.put(0x1A, frame)
+            h.call_jsr(h.addr("Sprite_HelmetChuchu_Main"), x=0)
+        self.assertEqual(h.get(0x0D80), 1, "Gust Jar inhale must pop regular Helmet ChuChu into Action 1")
+        self.assertIn(0x32, h.sfx3)
+
+    def test_giant_helmet_chuchu_miniboss_armored_to_unarmored_pop(self) -> None:
+        h = self._make_harness()
+        h.put(0x0DD0, 9)
+        h.put(0x0E30, 1)  # Subtype 1 = Giant Helmet ChuChu Miniboss
+        h.call_jsl(h.addr("Sprite_HelmetChuchu_Prep"), x=0)
+        self.assertEqual(h.get(0x0E50), 0x38, "Miniboss HP = $38")
+        self.assertEqual(h.get(0x0E60) & 0x40, 0x40, "Helmet armor starts impervious ($40)")
+        self.assertEqual(h.get(0x0E90), 0, "SprMiscD = 0 (armored Phase 1)")
+
+        # Position in Link's right-facing Gust Jar Tier 2 inhale cone (10 frames pops giant dome!)
+        h.put(0x0D10, 130); h.put(0x0D30, 0)
+        h.put(0x0D00, 100); h.put(0x0D20, 0)
+        h.put16(0x22, 80); h.put16(0x20, 100)
+        h.put(0x0273, 1); h.put(0x0276, 2); h.put(0x0277, 6)
+        h.put(0x0EE0, 0x30)  # Keep spore timer non-zero
+
+        for frame in range(10):
+            h.put(0x1A, frame)
+            h.call_jsr(h.addr("Sprite_GiantChuchu_Main"), x=0, db=0x32)
+
+        self.assertEqual(h.get(0x0E90), 1, "Giant helmet must pop off into Phase 2 (SprMiscD=1)")
+        self.assertEqual(h.get(0x0E60) & 0x40, 0, "Armor bit $40 cleared on helmet pop")
+        self.assertEqual(h.get(0x0EB0), 3, "Immediately enters stunned Punish Window (Beat 3)")
+        self.assertIn(0x21, h.sfx2)
+        self.assertIn(0x32, h.sfx3)
+        self.assertTrue(any(sid == 0x05 for _, sid in self.spawned), "Detached flying helmet spawned")
+
+    def test_slot_aware_chr_offset_for_d1_spr43(self) -> None:
+        h = self._make_harness()
+        # spr_uw 43 = index 107 ($6B), patched at $00DD05 = $3D (Sheet 0xB0 in Slot 2!)
+        h.put(0x0AA3, 64 + 43)
+        h.call_jsl(h.addr("HelmetChuchu_GetChrSlotOffset"), x=0, db=0x31)
+        self.assertEqual(h.cpu.a & 0xFF, 0x80, "D1 spr=43 must resolve Sheet 0xB0 to Slot 2 (+$80)")
+
+    def test_minish_wall_cue_contracts(self) -> None:
+        mf = (ROOT / "Masks/minish_form.asm").read_text(encoding="utf-8")
+        mr = (ROOT / "Masks/mask_routines.asm").read_text(encoding="utf-8")
+        mw = (ROOT / "Masks/minish_warps.asm").read_text(encoding="utf-8")
+        self.assertIn("JSL MinishTile_PassThroughCue", mf)
+        self.assertIn("LDA.b #$1F : STA.l $7E012E", mr)  # $65 soft bush/leaf rustle
+        self.assertIn("JSL $0993C2", mr)                 # $65 rustle particle
+        self.assertIn("BRL .scan_loop", mw)              # branch-range safe scan loop
+        self.assertIn("JSL $0993C2", mw)                 # transporting doorway proximity glint
+        self.assertGreaterEqual(mw.count("LDA.b #$2B : STA.l $7E012F"), 2)  # OOSR + return warp chime
+
+
+if __name__ == "__main__":
+    unittest.main()

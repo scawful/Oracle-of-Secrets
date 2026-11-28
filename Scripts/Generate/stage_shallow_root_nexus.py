@@ -299,7 +299,15 @@ def stage_shallow_root_nexus(buf: bytearray) -> dict[str, Any]:
     ent_info = _write_ent87(buf)
     exit_info = _write_exit49(buf)
 
-    # 2. Room 0x0022: Gust Jar ($4D) chest in place + OOSO Minish knothole + zero combat wall
+    # 2. Room 0x0022: Gust Jar ($4D) chest guarded by Vampire Bat ($11 sub 02)
+    #    Switch 0x0022 spriteset in-place to 26 (Slot 2 = 0xA7 Vampire Bat, Slot 3 = 0xC5 Fire Keese).
+    hdr22_ptr = struct.unpack_from("<H", buf, p2.HEADER_PTR_TABLE_PC + ROOM_ANTECHAMBER * 2)[0]
+    if hdr22_ptr < 0x8000:
+        raise RuntimeError(f"Unexpected Room 0x0022 header pointer ${hdr22_ptr:04X}")
+    hdr22_pc = p2.HEADER_PTR_TABLE_PC + (hdr22_ptr - 0x8000)
+    buf[hdr22_pc + 3] = 26  # spriteset 26: [0x92, 0x82, 0xA7, 0xC5]
+    rm22_hdr_info = {"mode": "in_place", "ptr": f"${hdr22_ptr:04X}", "pc": f"0x{hdr22_pc:06X}", "spr": 26}
+
     chest_info = _patch_room22_chest_in_place(buf)
     p22 = p2.parse_room_object_stream(buf, ROOM_ANTECHAMBER)
 
@@ -328,9 +336,11 @@ def stage_shallow_root_nexus(buf: bytearray) -> dict[str, Any]:
     a7_cursor = _resume_a7_cursor(buf)
     a7_cursor, rm22_obj_info = _write_a7_stream(buf, a7_cursor, ROOM_ANTECHAMBER, p22)
 
-    # Calm Act I tutorial room: remove blocking Booki sprites so Minish -> Gust Jar reads cleanly
+    # Relocated from D1 0x003B: Vampire Bat ($11 sub 02) guards the Gust Jar ($4D) alcove
+    # between the (8,18)/(20,18) torches and the (14,28) chest.
     alloc09 = p2.Bank09SpriteAllocator(buf)
-    rm22_spr_info = alloc09.write_room_sprites(ROOM_ANTECHAMBER, 0x01, [])
+    spr_22 = [p2._sp(0x11, 7, 10, sub=2)]
+    rm22_spr_info = alloc09.write_room_sprites(ROOM_ANTECHAMBER, 0x01, spr_22)
 
     # 3. Room 0x0135: Shallow Root Hub (Webs $B7 + Rideable Lily Pad $AD + Stretch-Mushroom $66
     #    + South Cave Exit -> Exit $49 -> OW $22; East 0x18 shutter gates Act II deep 0x136..0x13A)
@@ -398,6 +408,7 @@ def stage_shallow_root_nexus(buf: bytearray) -> dict[str, Any]:
     return {
         "entrance_87": ent_info,
         "exit_49": exit_info,
+        "room_0022_header": rm22_hdr_info,
         "room_0022_chest": chest_info,
         "room_0022_objects": rm22_obj_info,
         "room_0022_sprites": rm22_spr_info,

@@ -466,12 +466,14 @@ class MakuMouthImpaTests(unittest.TestCase):
         self.assertEqual(by_id[0x4D]["symbol"], "GustJar")
         self.assertEqual(by_id[0x4D]["sram_symbol"], "GustJarOwned")
         self.assertEqual(int(by_id[0x4D]["message_id"], 16), 0x023F)
-        self.assertEqual(by_id[0x4D]["prop"], 2)
-        self.assertEqual(by_id[0x4D]["gfx_output"], "Data/graphics/item_receipts/gust_jar.4bpp")
+        self.assertEqual(by_id[0x4D]["prop"], 4)
+        self.assertEqual(by_id[0x4D]["gfx_kind"], "raw_4bpp")
+        self.assertEqual(by_id[0x4D]["gfx_source"], "Data/graphics/items/gust_jar_world.4bpp")
+        self.assertEqual(by_id[0x4D]["gfx_offset"], 384)
         self.assertEqual(by_id[0x50]["symbol"], "SwitchHookCol21")
         self.assertEqual(int(by_id[0x50]["message_id"], 16), 0x021A)
 
-        gust_art = (ROOT / "Data/graphics/item_receipts/gust_jar.4bpp").read_bytes()
+        gust_art = (ROOT / "Data/graphics/items/gust_jar_world.4bpp").read_bytes()[384:512]
         switch_art = (ROOT / "Data/graphics/items/switch_hook_receipt.4bpp").read_bytes()
         self.assertEqual(len(gust_art), 128)
         self.assertNotEqual(gust_art, switch_art, "Gust Jar $4D art must not equal legacy Switch Hook art")
