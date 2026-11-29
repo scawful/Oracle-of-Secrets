@@ -5,9 +5,9 @@
  "profile": "d6_goron_faceted",
  "stream_bank": "0x63",
  "sync_style": "0x84",
- "source_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
- "origin_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
- "base_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
+ "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "origin_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
  "rooms": [
   "069",
   "0A8",
@@ -30,7 +30,7 @@
    "remap_from": "0x02",
    "copy_of": "0x02",
    "source": "d6_goron_faceted.slot0.txt",
-   "decoded_sha256": "98c690a87b995b33147ee87bde1ab39752c67ab2784f759e1ee45682d951bb27"
+   "decoded_sha256": "11309621ff1c4fb6b141479e5ae3ed9d922a3e131b31ffb5a559138375c83e49"
   },
   {
    "slot": 1,
@@ -46,7 +46,7 @@
    "remap_from": "0x12",
    "copy_of": "0x12",
    "source": "d6_goron_faceted.slot2.txt",
-   "decoded_sha256": "b5d836c1ddccec4c57ec4e519ab1bc1e98a6fde28de351b02c97f55a20a268a9"
+   "decoded_sha256": "80f60923780d600ca1e6a723605db69abc4f43f087b8949eb3d10fc8592b2d20"
   },
   {
    "slot": 3,
@@ -187,6 +187,7 @@
   "09F",
   "0A0",
   "0A1",
+  "0A2",
   "0A6",
   "0A7",
   "0AB",

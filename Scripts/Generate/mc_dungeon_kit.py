@@ -843,11 +843,11 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     slot0[0x02] = dl_lock[1][2]  # $002: literal Capcom keyhole upper
     slot0[0x12] = dl_lock[2][2]  # $012: literal Capcom keyhole lower
 
-    # 3) North/South Big Key ($1E) from md04 (416, 160)
+    # 3) North/South Big Key ($1E) from md04 (416, 216) — upright North Bigkey crest ($021/$022, keeps $001/$011 arch/side intact)
     dbk = spec["door_donors"]["north_bigkey_6x4"]
     dbk_t = crop_iron_tiles(donors[dbk["donor"]], dbk["x"], dbk["y"], 6, 4, preserve_bright_keyhole=True)
-    slot0[0x01] = dbk_t[1][2]  # $001
-    slot0[0x11] = dbk_t[2][2]  # $011
+    slot0[0x21] = dbk_t[2][2]  # $021
+    slot0[0x22] = dbk_t[3][2]  # $022
 
     # 4) North/South Shutter ($18/$36/$38/$44) — literal Capcom ex24 marble jambs + md04 (400, 0) horizontal gate!
     #    Join left frame edge (x=0..1 of col 0) with seamless center slats (x=2..7 of col 1) so H-flip has 0 seam!

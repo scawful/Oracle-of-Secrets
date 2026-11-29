@@ -349,73 +349,140 @@ def _build_d6_dfr1_stamps(
     """Build all 6x4 / 4x6 DFR1 door, bombable-wall, and spiral-stair stamps."""
     is_tim = spec["door_theme"] == "timber"
     pf = "md02" if is_tim else "md04"
+    donor_sheet_name = "minish_dungeon_02.png" if is_tim else "minish_dungeon_04.png"
+    donor_sheet = donors[donor_sheet_name]
     east_t = [[_hflip_tile(t) for t in reversed(row)] for row in west_t]
 
-    arch_frame_raw = mcgfx.extract_entry_tiles(
-        catalog_idx[f"{pf}_door_key_n"], door_ramp, forbid_zero=True
-    )
+    def _mask_box_exterior_zero(
+        im_crop: Image.Image,
+        tiles: list[list[list[list[int]]]],
+        seed_edge: str,
+    ) -> None:
+        w, h = im_crop.size
+        if seed_edge == "top":
+            seeds = [(x, 0) for x in range(w) if im_crop.getpixel((x, 0)) == (0, 0, 0)]
+        elif seed_edge == "right":
+            seeds = [(w - 1, y) for y in range(h) if im_crop.getpixel((w - 1, y)) == (0, 0, 0)]
+        else:
+            seeds = [(0, y) for y in range(h) if im_crop.getpixel((0, y)) == (0, 0, 0)]
+        seen = set(seeds)
+        stack = list(seeds)
+        while stack:
+            x, y = stack.pop()
+            tiles[y // 8][x // 8][y % 8][x % 8] = 0
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen and im_crop.getpixel((nx, ny)) == (0, 0, 0):
+                    seen.add((nx, ny))
+                    stack.append((nx, ny))
+
+    def _extract_catalog_or_rect(
+        entry_id: str,
+        want_bbox: tuple[int, int, int, int],
+        *,
+        preserve_bright_keyhole: bool = False,
+        mask_edge: str | None = None,
+    ) -> list[list[list[list[int]]]]:
+        entry = catalog_idx.get(entry_id)
+        x, y, w, h = want_bbox
+        tw, th = w // 8, h // 8
+        ramp_rgb = mcgfx.parse_ramp(door_ramp)
+        if entry is not None and tuple(entry.get("bbox", ())) == want_bbox:
+            tiles = mcgfx.extract_entry_tiles(
+                entry, door_ramp, forbid_zero=True, preserve_bright_keyhole=preserve_bright_keyhole
+            )
+            if mask_edge is not None:
+                _mask_box_exterior_zero(Image.open(entry["rebuilt_png"]).convert("RGB"), tiles, mask_edge)
+            return tiles
+        crop_im = donor_sheet.crop((x, y, x + w, y + h))
+        tiles = mcgfx.quantize_image_grid(
+            crop_im, tw, th, ramp_rgb, forbid_zero=True, preserve_bright_keyhole=preserve_bright_keyhole
+        )
+        if mask_edge is not None:
+            _mask_box_exterior_zero(crop_im, tiles, mask_edge)
+        return tiles
+
+    # North/South outer arch frame from Capcom Key_N [336, 128, 48, 32] with exterior corner transparency
+    arch_frame_raw = _extract_catalog_or_rect(f"{pf}_door_key_n", (336, 128, 48, 32), mask_edge="top")
     arch_n = [[_clone_tile(t) for t in row] for row in arch_frame_raw]
     for c in (2, 3):
         arch_n[2][c] = [[2 if y < 2 else 1 for _ in range(8)] for y in range(8)]
         arch_n[3][c] = None
     arch_s = [[_vflip_tile(t) for t in row] for row in reversed(arch_n)]
 
-    arch_n_raw = mcgfx.extract_entry_tiles(catalog_idx[f"{pf}_door_open_n"], door_ramp, forbid_zero=True)
-    kw_entry = catalog_idx[f"{pf}_door_key_w"]
-    kw_raw = mcgfx.extract_entry_tiles(kw_entry, door_ramp, forbid_zero=True)
-    _mask_exterior_zero(kw_entry["rebuilt_png"], kw_raw, "left")
+    # West/East: [448, 80, 32, 48] on Capcom sheets has outer coping on LEFT (col 0) opening RIGHT (TRUE WEST);
+    # [400, 80, 32, 48] has outer coping on RIGHT (col 3) opening LEFT (TRUE EAST).
+    kw_raw = _extract_catalog_or_rect(
+        f"{pf}_door_key_w", (448, 80, 32, 48), preserve_bright_keyhole=True, mask_edge="left"
+    )
     passage_w = [[_clone_tile(t) for t in row] for row in kw_raw]
-    if is_tim:
-        passage_w[2][1] = _rot90_ccw(arch_n_raw[2][1])
-        passage_w[3][1] = _vflip_tile(passage_w[2][1])
+    # Replace col-1 lock-plate rim at rows 2..3 with clean inner doorway jamb for open W/E passages
+    passage_w[2][1] = _rot90_ccw(arch_frame_raw[2][1])
+    passage_w[3][1] = _vflip_tile(passage_w[2][1])
     for r in (2, 3):
         passage_w[r][2] = [[2 if x < 2 else 1 for x in range(8)] for _ in range(8)]
         passage_w[r][3] = None
     passage_e = [[_hflip_tile(t) for t in reversed(row)] for row in passage_w]
 
-    kn_raw = mcgfx.extract_entry_tiles(
-        catalog_idx[f"{pf}_door_key_n"], door_ramp, forbid_zero=True, preserve_bright_keyhole=True
+    kn_raw = _extract_catalog_or_rect(
+        f"{pf}_door_key_n", (336, 128, 48, 32), preserve_bright_keyhole=True, mask_edge="top"
     )
     key_n = [[_clone_tile(t) for t in row] for row in arch_n]
     key_n[2][2], key_n[2][3] = _clone_tile(kn_raw[2][2]), _clone_tile(kn_raw[2][3])
     key_n[3][2], key_n[3][3] = _clone_tile(kn_raw[3][2]), _clone_tile(kn_raw[3][3])
 
-    ks_raw = mcgfx.extract_entry_tiles(
-        catalog_idx[f"{pf}_door_key_s"], door_ramp, forbid_zero=True, preserve_bright_keyhole=True
-    )
+    # R2: South doors keep native South outer arch with upright inner lock (never vflip-inverted keyhole!)
     key_s = [[_clone_tile(t) for t in row] for row in arch_s]
-    key_s[0][2], key_s[0][3] = _clone_tile(ks_raw[0][2]), _clone_tile(ks_raw[0][3])
-    key_s[1][2], key_s[1][3] = _clone_tile(ks_raw[1][2]), _clone_tile(ks_raw[1][3])
+    key_s[0][2], key_s[0][3] = _clone_tile(kn_raw[2][2]), _clone_tile(kn_raw[2][3])
+    key_s[1][2], key_s[1][3] = _clone_tile(kn_raw[3][2]), _clone_tile(kn_raw[3][3])
 
     key_w = [[_clone_tile(t) for t in row] for row in passage_w]
-    key_w[2][2], key_w[2][3] = _clone_tile(kw_raw[2][2]), _clone_tile(kw_raw[2][3])
-    key_w[3][2], key_w[3][3] = _clone_tile(kw_raw[3][2]), _clone_tile(kw_raw[3][3])
-    key_e = [[_hflip_tile(t) for t in reversed(row)] for row in key_w]
+    for r in (2, 3):
+        for c in (1, 2, 3):
+            key_w[r][c] = _clone_tile(kw_raw[r][c])
+    ke_raw = _extract_catalog_or_rect(
+        f"{pf}_door_key_e", (400, 80, 32, 48), preserve_bright_keyhole=True, mask_edge="right"
+    )
+    key_e = [[_clone_tile(t) for t in row] for row in passage_e]
+    for r in (2, 3):
+        for c in (0, 1, 2):
+            key_e[r][c] = _clone_tile(ke_raw[r][c])
 
-    bkn_raw = mcgfx.extract_entry_tiles(
-        catalog_idx[f"{pf}_door_bigkey_n"], door_ramp, forbid_zero=True, preserve_bright_keyhole=True
+    # Big Key North: [400, 208, 80, 48] on Capcom sheets is upright NORTH Big Key;
+    # rows 3..4, cols 4..5 carry the upright golden horns/crest ring + keyhole plate!
+    bkn_raw = _extract_catalog_or_rect(
+        f"{pf}_door_bigkey_n", (400, 208, 80, 48), preserve_bright_keyhole=True
     )
     bigkey_n = [[_clone_tile(t) for t in row] for row in arch_n]
-    bigkey_n[2][2], bigkey_n[2][3] = _clone_tile(bkn_raw[1][4]), _clone_tile(bkn_raw[1][5])
-    bigkey_n[3][2], bigkey_n[3][3] = _clone_tile(bkn_raw[2][4]), _clone_tile(bkn_raw[2][5])
-    bigkey_s = [[_vflip_tile(t) for t in row] for row in reversed(bigkey_n)]
+    bigkey_n[2][2], bigkey_n[2][3] = _clone_tile(bkn_raw[3][4]), _clone_tile(bkn_raw[3][5])
+    bigkey_n[3][2], bigkey_n[3][3] = _clone_tile(bkn_raw[4][4]), _clone_tile(bkn_raw[4][5])
+    # R2: Bigkey_S keeps South outer arch + upright inner Big Key lock
+    bigkey_s = [[_clone_tile(t) for t in row] for row in arch_s]
+    bigkey_s[0][2], bigkey_s[0][3] = _clone_tile(bigkey_n[2][2]), _clone_tile(bigkey_n[2][3])
+    bigkey_s[1][2], bigkey_s[1][3] = _clone_tile(bigkey_n[3][2]), _clone_tile(bigkey_n[3][3])
 
     if is_tim:
         sh_n_raw = mcgfx.extract_entry_tiles(catalog_idx["md02_door_shutter_ns_wood"], door_ramp, forbid_zero=True)
         shutter_n = [[_clone_tile(t) for t in row] for row in arch_n]
         shutter_n[2][2], shutter_n[2][3] = _clone_tile(sh_n_raw[2][2]), _clone_tile(sh_n_raw[2][3])
         shutter_n[3][2], shutter_n[3][3] = _clone_tile(sh_n_raw[3][2]), _clone_tile(sh_n_raw[3][3])
-        ns_iron = mck.crop_iron_tiles(donors["minish_dungeon_02.png"], 400, 0, 4, 2, preserve_bright_keyhole=False)
+        # md02 (400,0) row 1 cols 1..3 is corrupted by an adjacent boulder on the sheet;
+        # extract the clean 4x2 iron shutter from md04 (400,0) into D6 Timber steel shutter.
+        ns_iron = mck.crop_iron_tiles(donors["minish_dungeon_04.png"], 400, 0, 4, 2, preserve_bright_keyhole=False)
         steel_n = [[_clone_tile(t) for t in row] for row in arch_n]
         steel_n[2][2], steel_n[2][3] = _clone_tile(ns_iron[0][1]), _clone_tile(ns_iron[0][2])
         steel_n[3][2], steel_n[3][3] = _clone_tile(ns_iron[1][1]), _clone_tile(ns_iron[1][2])
-        steel_s = [[_vflip_tile(t) for t in row] for row in reversed(steel_n)]
+        steel_s = [[_clone_tile(t) for t in row] for row in arch_s]
+        steel_s[0][2], steel_s[0][3] = _clone_tile(steel_n[2][2]), _clone_tile(steel_n[2][3])
+        steel_s[1][2], steel_s[1][3] = _clone_tile(steel_n[3][2]), _clone_tile(steel_n[3][3])
     else:
         ns_iron = mck.crop_iron_tiles(donors["minish_dungeon_04.png"], 400, 0, 4, 2, preserve_bright_keyhole=False)
         shutter_n = [[_clone_tile(t) for t in row] for row in arch_n]
         shutter_n[2][2], shutter_n[2][3] = _clone_tile(ns_iron[0][1]), _clone_tile(ns_iron[0][2])
         shutter_n[3][2], shutter_n[3][3] = _clone_tile(ns_iron[1][1]), _clone_tile(ns_iron[1][2])
-    shutter_s = [[_vflip_tile(t) for t in row] for row in reversed(shutter_n)]
+    shutter_s = [[_clone_tile(t) for t in row] for row in arch_s]
+    shutter_s[0][2], shutter_s[0][3] = _clone_tile(shutter_n[2][2]), _clone_tile(shutter_n[2][3])
+    shutter_s[1][2], shutter_s[1][3] = _clone_tile(shutter_n[3][2]), _clone_tile(shutter_n[3][3])
 
     ew_s = mck.crop_iron_tiles(donors["minish_dungeon_02.png"], 384, 0, 2, 4, preserve_bright_keyhole=False)
     shutter_w = [[_clone_tile(t) for t in row] for row in passage_w]

@@ -53,14 +53,19 @@ CaveArt_Bigkey_N:
   dw $0804, $0808, $0807, $4807, $4808, $4804
   dw $080A, $080B, $0821, $4821, $480B, $480A
   dw $080F, $0810, $0822, $4822, $4810, $480F
+CaveArt_Bigkey_S:
+  dw $880F, $8810, $0821, $4821, $C810, $C80F
+  dw $880A, $880B, $0822, $4822, $C80B, $C80A
+  dw $8804, $8808, $8807, $C807, $C808, $C804
+  dw $8800, $8801, $8803, $C803, $C801, $C800
 CaveArt_Shutter_N:
   dw $2800, $2801, $2803, $6803, $6801, $6800
   dw $0804, $0808, $0807, $4807, $4808, $4804
   dw $080A, $080B, $0825, $4825, $480B, $480A
   dw $080F, $0810, $0835, $4835, $4810, $480F
 CaveArt_Shutter_S:
-  dw $880F, $8810, $8835, $C835, $C810, $C80F
-  dw $880A, $880B, $8825, $C825, $C80B, $C80A
+  dw $880F, $8810, $0825, $4825, $C810, $C80F
+  dw $880A, $880B, $0835, $4835, $C80B, $C80A
   dw $8804, $8808, $8807, $C807, $C808, $C804
   dw $8800, $8801, $8803, $C803, $C801, $C800
 CaveArt_Shutter_W:
@@ -83,8 +88,8 @@ CaveArt_Movingshutter_N:
   dw $080A, $080B, $0835, $4835, $480B, $480A
   dw $080F, $0810, $0823, $4823, $4810, $480F
 CaveArt_Movingshutter_S:
-  dw $880F, $8810, $8823, $C823, $C810, $C80F
-  dw $880A, $880B, $8835, $C835, $C80B, $C80A
+  dw $880F, $8810, $0823, $4823, $C810, $C80F
+  dw $880A, $880B, $0835, $4835, $C80B, $C80A
   dw $8804, $8808, $8807, $C807, $C808, $C804
   dw $8800, $8801, $8803, $C803, $C801, $C800
 CaveArt_Movingshutter_W:
@@ -198,6 +203,7 @@ CaveDoor_PatternLookup:
   dw $2A08, CaveArt_Passage_S
   dw $2A38, CaveArt_Shutter_S
   dw $2A68, CaveArt_Key_S
+  dw $2A80, CaveArt_Bigkey_S
   dw $2AE0, CaveArt_Sealed_S
   dw $2AF8, CaveArt_Shutter_S
   dw $2B10, CaveArt_Shutter_S
