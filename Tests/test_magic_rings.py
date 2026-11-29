@@ -584,13 +584,17 @@ class TestMagicRings(unittest.TestCase):
         self.assertEqual(fx.get(0x012F), 0x30)
         self.assertEqual(fx.get(0x7ECF40), 10, "Ward sparkle starts full 10-frame cue for RenderOam")
 
-        # 3. ExtraMasks_ClearAll zeroes $7ECF40..$7ECF4F while preserving FierceDeity_SwordActive ($7ECF2F)
+        # 3. ExtraMasks_ClearAll zeroes only the rings ($7ECF40..$7ECF4A). The Goron tail
+        #    ($7ECF4B..$7ECF4F) belongs to Goron_ClearState, which sets Goron_UploadedFrame
+        #    ($7ECF4C) to $FF; this fixture has no Goron mask, so the tail must stay untouched.
+        #    FierceDeity_SwordActive ($7ECF2F) stays too.
         fx.put(0x7ECF2F, 0x01)
-        fx.put(0x7ECF40, 0x09); fx.put(0x7ECF4A, 0x01); fx.put(0x7ECF4F, 0x77)
+        fx.put(0x7ECF40, 0x09); fx.put(0x7ECF4A, 0x01); fx.put(0x7ECF4C, 0x5A); fx.put(0x7ECF4F, 0x77)
         fx.run_jsl("ExtraMasks_ClearAll")
         self.assertEqual(fx.get(0x7ECF2F), 0x01)
-        for addr in range(0x7ECF40, 0x7ECF50):
-            self.assertEqual(fx.get(addr), 0x00, f"ClearAll missed ${addr:06X}")
+        for addr in range(0x7ECF40, 0x7ECF4B):
+            self.assertEqual(fx.get(addr), 0x00, f"ClearAll left ${addr:06X}")
+        self.assertEqual((fx.get(0x7ECF4C), fx.get(0x7ECF4F)), (0x5A, 0x77), "ClearAll wrote the Goron tail")
 
         # 4. Vasu appraisal queues SFX3.$0F celebration chime & dead code is gone from source
         fx.put(0x7EF3A1, 0x20); fx.put(0x7EF3A2, 0x00); fx.put(0x0D80, 2); fx.put(0x012F, 0)

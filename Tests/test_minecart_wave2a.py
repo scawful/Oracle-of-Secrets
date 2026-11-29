@@ -409,7 +409,7 @@ ItemBindingSavedX = $7EF3BB
 !MinecartTrackX = $0768
 !MinecartTrackY = $07A8
 !MinecartTrackRoom = $0728
-Minecart_RubbleParking = $7EDB40
+Minecart_RubbleParking = $7EDD40
 !MinecartLeavingYardStop = SprMiscD
 !MinecartJunctionLatch = SprMiscF
 

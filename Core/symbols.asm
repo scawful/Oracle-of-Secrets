@@ -374,7 +374,7 @@ Ring_BlastBurstXHi          = $7ECF47
 Ring_BlastBurstYLo          = $7ECF48 ; 16-bit world Y of exploding Bomb/Bombchu
 Ring_BlastBurstYHi          = $7ECF49
 Ring_ChargeReadyChime       = $7ECF4A ; 1-shot latch once $79 >= #$30
-RingsPolish_WramEnd         = $7ECF4B ; Cleared $7ECF40..$7ECF4F by ExtraMasks_ClearAll
+RingsPolish_WramEnd         = $7ECF4B ; ExtraMasks_ClearAll clears $7ECF40..$7ECF4A; Goron_ClearState owns the tail
 Goron_Frame                 = $7ECF4B ; selected pose frame 0..53
 Goron_UploadedFrame         = $7ECF4C ; NMI DMA cache tag ($FF = force upload)
 Goron_StallCount            = $7ECF4D ; consecutive stalled roll frames (>= 2 -> bonk)
@@ -541,9 +541,10 @@ MinishReturn_WramEnd        = $7ED236
 
 ; One bit per native interactive slot in each of 512 dungeon rooms, per visit.
 ; Both a cracked face and a cleared space survive an interior room transition.
-LooseRubble_VisitMask       = $7ED300
+; $7ED300..$7ED4FF belongs to the D8 sky rooms (MirrorLight_HdmaTable, Twin Mantas).
+LooseRubble_VisitMask       = $7ED500
 LooseRubble_VisitBytes      = $0400
-assert LooseRubble_VisitMask >= MinishReturn_WramEnd
+assert LooseRubble_VisitMask >= $7ED500 && LooseRubble_VisitMask >= MinishReturn_WramEnd
 LooseRubble_CrackedMask     = LooseRubble_VisitMask+LooseRubble_VisitBytes
 LooseRubble_RoomAttrs       = LooseRubble_CrackedMask+LooseRubble_VisitBytes ; 16 slots x 4 cells
 ; One word per route, indexed with the native room/X/Y table offset.

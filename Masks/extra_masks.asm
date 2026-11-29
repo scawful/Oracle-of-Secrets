@@ -459,10 +459,12 @@ endif
   STA.l ExtraMask_WramStart, X
   DEX : BPL .clr
   LDA.b #$FF : STA.l FrogTongue_GrabSlot
-  LDX.w #$000F
+  ; Rings only: Goron_Frame..Goron_PunchDir follow at RingsPolish_WramEnd, and
+  ; Goron_ClearState above has already set Goron_UploadedFrame to $FF.
+  LDX.w #(RingsPolish_WramEnd-RingsPolish_WramStart-1)
   LDA.b #$00
 .clr_rings
-  STA.l $7ECF40, X
+  STA.l RingsPolish_WramStart, X
   DEX : BPL .clr_rings
   REP #$30 : PLX : PLA : PLP
   RTL
