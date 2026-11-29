@@ -1163,6 +1163,7 @@ Sprite_D8Boss_Draw:
     JSR Manta_DrawActiveOrbs
     JSR Manta_DrawActiveDrafts
     JSR Manta_DrawMinisAndCharge
+    JSL Manta_DrawBolt_Long
     PLY : PLX
     RTS
 }

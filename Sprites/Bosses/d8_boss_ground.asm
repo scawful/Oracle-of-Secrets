@@ -322,6 +322,8 @@ Manta_FxCombat_Long:
 {
   LDA.l BossFx_HostStage : BNE .started
     JSL BossKit_Reset                  ; quake/meter may hold another fight's bytes
+    LDA.b #$00 : STA.l Manta_BoltTmr
+    LDA.b #60  : STA.l Manta_BoltCool
     PHY
     LDA.b #$02 : LDY.b #$01
     JSL BossFx_WaveStart               ; carry clear = ch6 busy: fight goes on without the wave
@@ -347,22 +349,16 @@ Manta_FxCombat_Long:
     LDA.b #$28 : STA.l BossKit_Quake
     BRA .tick
   .storm
-  ; Ambient lightning once the storm colours have settled.
+  CMP.b #$02 : BNE .tick
+  JSR Manta_BoltStep
+  ; Ambient lightning (no marker, no damage) once the storm colours have
+  ; settled and no strike is live.
+  LDA.l Manta_BoltTmr : BNE .tick
   LDA.l BossFx_PalCount : BNE .tick
   LDA.b $1A : BEQ .flash
   CMP.b #$A0 : BNE .tick
   .flash
-    LDA.b #Manta_StormSky>>0  : STA.b $00
-    LDA.b #Manta_StormSky>>8  : STA.b $01
-    LDA.b #Manta_StormSky>>16 : STA.b $02
-    LDA.b #$01 : STA.b $03
-    PHY
-    LDA.b #!Manta_SkyCgram : LDY.b #$03
-    JSL BossFx_PalSeek
-    PLY
-    LDA.b #$01 : JSL BossFx_PalFlash
-    LDA.b #$26 : STA.w $012F
-    LDA.b #$0C : STA.l BossKit_Quake
+    JSR Manta_SkyFlash
   .tick
   JSL BossFx_Tick
   JSL BossKit_FrameEnd                 ; quake ticker + load meter (D8 set Quake but never ran it)
@@ -373,6 +369,7 @@ Manta_FxCombat_Long:
 Manta_FxGolden:
 {
   PHY
+  LDA.b #$00 : STA.l Manta_BoltTmr
   LDA.b #$03 : STA.l BossFx_HostStage
   LDA.b #$00 : LDY.b #$01
   JSL BossFx_WaveSet
@@ -384,6 +381,228 @@ Manta_FxGolden:
   JSL BossFx_PalSeek
   PLY
   RTL
+}
+
+; Sky goes white and decays back to the storm colours; thunder + small quake. M=8 X=8.
+Manta_SkyFlash:
+{
+  PHY
+  LDA.b #Manta_StormSky>>0  : STA.b $00
+  LDA.b #Manta_StormSky>>8  : STA.b $01
+  LDA.b #Manta_StormSky>>16 : STA.b $02
+  LDA.b #$01 : STA.b $03
+  LDA.b #!Manta_SkyCgram : LDY.b #$03
+  JSL BossFx_PalSeek
+  PLY
+  LDA.b #$01 : JSL BossFx_PalFlash
+  LDA.b #$26 : STA.w $012F             ; SFX3.26 lightning
+  LDA.b #$0C : STA.l BossKit_Quake
+  RTS
+}
+
+; ---------------------------------------------------------
+; Storm strike (stage 2): the Mother calls lightning onto the spot where Link
+; stands on a Manta's back. The marker rides that Manta, so walking off the
+; spot (or a Roc's Cape jump/glide) dodges it.
+;   tell   36 f: gold ring on the spot and four star corners that close in
+;               from 26 px to 8 px around it (blink 2/2, steady for the last 12 f),
+;               so the reticle shows around Link even while he covers the ring
+;   strike  8 f: bolt column + burst, thunder, quake; 1 heart + recoil if
+;               Link's center is within 14 px and he is on the ground. The sky
+;               flash comes 4 f later, so the bolt reads on the dark storm first
+;   cooldown 110-173 f, and only while Link rides the Mother or the Gale.
+; ---------------------------------------------------------
+
+!Bolt_Total  = 44
+!Bolt_Strike = 8
+!Bolt_Steady = 20
+
+; M=8 X=8, X = boss slot, DBR=$2E.
+Manta_BoltStep:
+{
+  LDA.l Manta_BoltTmr : BNE .live
+  LDA.l Manta_BoltCool : BEQ .arm
+    DEC A : STA.l Manta_BoltCool
+    RTS
+  .arm
+  LDA.l Manta_RideState : CMP.b #$01 : BEQ .lock
+  CMP.b #$02 : BEQ .lock
+  RTS                                  ; wait until Link stands on a Manta
+  .lock
+  DEC A : ASL A : STA.l Manta_BoltCarrier ; 1 -> 0 (Mother), 2 -> 2 (Gale)
+  PHX
+  TAX
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_X, X : STA.l Manta_BoltDX
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.l Manta_Y, X : STA.l Manta_BoltDY
+  SEP #$20
+  PLX
+  LDA.b #!Bolt_Total : STA.l Manta_BoltTmr
+  LDA.b #$2D : STA.w $012E             ; low wind rumble: the storm gathers
+  RTS
+
+  .live
+  ; Carrier gone (its HP hit 0): no strike.
+  PHX
+  LDA.l Manta_BoltCarrier : LSR A : TAX
+  LDA.l Manta_HP, X
+  PLX
+  CMP.b #$00 : BNE +
+    LDA.b #$00 : STA.l Manta_BoltTmr
+    BRA .cool
+  +
+  LDA.l Manta_BoltTmr : DEC A : STA.l Manta_BoltTmr : BEQ .cool
+  CMP.b #!Bolt_Strike-4 : BNE +
+    JSR Manta_SkyFlash                 ; the bolt shows on the dark sky first
+  +
+  CMP.b #!Bolt_Strike : BNE .out
+    LDA.b #$26 : STA.w $012F           ; SFX3.26 lightning
+    LDA.b #$14 : STA.l BossKit_Quake
+    JSR Manta_BoltHitsLink
+  .out
+  RTS
+  .cool
+  LDA.b $1A : AND.b #$3F : CLC : ADC.b #110 : STA.l Manta_BoltCool
+  RTS
+}
+
+; Out: $00/$02 = strike center (world). M=8 on entry and exit. Keeps X.
+Manta_BoltCenter:
+{
+  PHX
+  LDA.l Manta_BoltCarrier : TAX
+  REP #$20
+  LDA.l Manta_X, X : CLC : ADC.l Manta_BoltDX : STA.b $00
+  LDA.l Manta_Y, X : CLC : ADC.l Manta_BoltDY : STA.b $02
+  SEP #$20
+  PLX
+  RTS
+}
+
+; X = boss slot.
+Manta_BoltHitsLink:
+{
+  LDA.b $5B : CMP.b #$02 : BCS .miss    ; already falling
+  LDA.b $24 : BMI + : CMP.b #$06 : BCS .miss : + ; airborne (Cape jump/glide)
+  JSR Manta_BoltCenter
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #14 : BCS .miss16
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #14 : BCS .miss16
+  SEP #$20
+  LDA.b #$04 : STA.w SprBump, X         ; bump class 4: one heart (as the orbs)
+  PHX
+  JSL Sprite_AttemptDamageToPlayerPlusRecoil
+  PLX
+  RTS
+  .miss16
+  SEP #$20
+  .miss
+  RTS
+}
+
+; Sprite_D8Boss_Draw combat (after the minis). M=8 X=8, DBR=$2E. 6 OAM slots
+; from region C while a strike is live.
+Manta_DrawBolt_Long:
+{
+  LDA.l Manta_BoltTmr : BNE + : RTL : +
+  PHX : PHY
+  LDA.b #$18 : JSL OAM_AllocateFromRegionC
+  LDY.b #5*4+1
+  LDA.b #$F0
+  .clr
+    STA.b ($90), Y
+    DEY #4
+    BPL .clr
+  STZ.b $0B
+  JSR Manta_BoltCenter
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
+  LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+  SEP #$20
+  LDA.l Manta_BoltTmr : CMP.b #!Bolt_Strike+1 : BCS + : BRL .strike : +
+    LDA.b #$AA : STA.b $08               ; ring
+    LDA.b #$2D : STA.b $0C               ; SP-6 gold (wing drafts are SP-3 blue)
+    JSR Manta_BoltEmit
+    LDA.l Manta_BoltTmr : CMP.b #!Bolt_Steady : BCC .reticle
+    LDA.b $1A : AND.b #$02 : BNE .reticle : BRL .done
+    .reticle
+    ; Corner offset d = 8 + (timer - 8) / 2; 8x8 corner tiles of the star.
+    LDA.l Manta_BoltTmr : SEC : SBC.b #!Bolt_Strike : LSR A : CLC : ADC.b #$08 : STA.b $0A
+    LDA.b #$2B : STA.b $0C               ; SP-5 flash
+    LDX.b #$03
+    .corner
+      REP #$20
+      LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0004 : STA.b $04
+      LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0004 : STA.b $06
+      LDA.b $0A : AND.w #$00FF : STA.b $0E
+      TXA : AND.w #$0001 : BNE +
+        LDA.b $04 : SEC : SBC.b $0E : BRA ++
+      + : LDA.b $04 : CLC : ADC.b $0E
+      ++ : STA.b $04
+      TXA : AND.w #$0002 : BNE +
+        LDA.b $06 : SEC : SBC.b $0E : BRA ++
+      + : LDA.b $06 : CLC : ADC.b $0E
+      ++ : STA.b $06
+      SEP #$20
+      LDA.l Manta_BoltCornerChr, X : STA.b $08
+      JSR Manta_BoltEmit8
+      DEX : BPL .corner
+    BRA .done
+  .strike
+    LDA.b #$C8 : STA.b $08               ; burst at the spot
+    LDA.b #$2B : STA.b $0C
+    JSR Manta_BoltEmit
+    LDX.b #$04
+    .bolt
+      REP #$20
+      LDA.b $06 : SEC : SBC.w #$0010 : STA.b $06
+      SEP #$20
+      LDA.b #$AC : STA.b $08             ; forked spine, flipped per piece and frame
+      TXA : EOR.b $1A : AND.b #$01 : ASL #6 : ORA.b #$2B : STA.b $0C
+      JSR Manta_BoltEmit
+      DEX : BNE .bolt
+  .done
+  PLY : PLX
+  RTL
+}
+
+Manta_BoltCornerChr: db $A8, $A9, $B8, $B9 ; TL, TR, BL, BR quarter of the star
+
+; One piece: $04/$06 screen X/Y (words), $08 tile, $0C props, $0B slot (0-5).
+Manta_BoltEmit8:
+  STZ.b $09
+  BRA Manta_BoltEmitSized
+Manta_BoltEmit:
+  LDA.b #$02 : STA.b $09
+Manta_BoltEmitSized:
+{
+  LDA.b $0B : CMP.b #$06 : BCS .out
+  REP #$20
+  LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .clip
+  LDA.b $04
+  CMP.w #$0100 : BCC .x_on
+  CMP.w #$FFF1 : BCC .clip
+    SEP #$20 : LDA.b $09 : INC A : BRA .size
+  .x_on
+    SEP #$20 : LDA.b $09
+  .size
+  LDY.b $0B
+  STA.b ($92), Y
+  TYA : ASL #2 : TAY
+  LDA.b $04 : STA.b ($90), Y : INY
+  LDA.b $06 : STA.b ($90), Y : INY
+  LDA.b $08 : STA.b ($90), Y : INY
+  LDA.b $0C : STA.b ($90), Y
+  INC.b $0B
+  .out
+  RTS
+  .clip
+  SEP #$20
+  RTS
 }
 
 ; BGR15. Room sky: $7EAF, $7FD3, $7FF7 (!SKY_ROOM_COLOR1-3).

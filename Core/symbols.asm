@@ -1712,7 +1712,12 @@ Manta_GroundBlk          = $7ED4A6 ; 2B: collision offset of the floor patch und
 Manta_FellFlag           = $7ED4A8 ; 1B: 1 while Link falls through open sky; respawn on a back
 Manta_IslandX            = $7ED4AA ; 2B: Sanctuary Cloud island, Link X when both Mantas fell
 Manta_IslandY            = $7ED4AC ; 2B: Sanctuary Cloud island, Link Y
-TwinMantas_WramEnd       = $7ED4AE
+Manta_BoltTmr            = $7ED4AE ; 1B: storm strike countdown (44 -> 0; tell > 8, strike <= 8)
+Manta_BoltCool           = $7ED4AF ; 1B: frames until the next storm strike
+Manta_BoltDX             = $7ED4B0 ; 2B: strike target X offset from its carrier Manta
+Manta_BoltDY             = $7ED4B2 ; 2B: strike target Y offset from its carrier Manta
+Manta_BoltCarrier        = $7ED4B4 ; 1B: carrier word index (0 = Mother, 2 = Gale)
+TwinMantas_WramEnd       = $7ED4B5
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
