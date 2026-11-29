@@ -123,6 +123,7 @@ Manta_RunCombat:
   JSR Manta_SyncOpenSkyFrame
   JSR Manta_UpdateRidePhysics
   JSR Manta_CheckSwordAndContact
+  JSR Manta_UpdateMinis
 
   LDA.l Manta_HP+0 : ORA.l Manta_HP+1 : BNE .continue
     LDA.b #$30 : STA.l BossKit_Quake
@@ -774,10 +775,13 @@ Manta_CheckReflectedHitManta:
 }
 
 Manta_HurtLinkOrb:
+  LDA.b #$04                           ; bump class 4: one heart
+; A = bump damage class ($01 = half heart).
+Manta_HurtLinkClass:
 {
   PHX
   LDX.w $0FA0
-  LDA.b #$04 : STA.w SprBump, X
+  STA.w SprBump, X
   JSL Sprite_AttemptDamageToPlayerPlusRecoil
   PLX
   RTS
@@ -1133,6 +1137,7 @@ Sprite_D8Boss_Draw:
     JSR Manta_DrawActivePuffs
     JSR Manta_DrawActiveOrbs
     JSR Manta_DrawActiveDrafts
+    JSR Manta_DrawMinisAndCharge
     PLY : PLX
     RTS
 }
@@ -1311,9 +1316,10 @@ Manta_DrawActiveOrbs:
     TYX
     LDA.l Manta_OrbState, X : BEQ .next
     CMP.b #$02 : BEQ .refl
-      LDA.b #!MTile_OrbA : STA.b $08
-      LDA.l Manta_OrbOwner, X : BNE + : LDA.b #!MProp_Solar : BRA .prop_ok : +
-      LDA.b #!MProp_Gale : BRA .prop_ok
+      LDA.l Manta_OrbOwner, X : BNE +
+        LDA.b #!MTile_OrbSolar : STA.b $08 : LDA.b #!MProp_Solar : BRA .prop_ok
+      +
+      LDA.b #!MTile_OrbGale : STA.b $08 : LDA.b #!MProp_Gale : BRA .prop_ok
     .refl
       LDA.b #!MTile_OrbRefl : STA.b $08
       LDA.b #!MProp_Draft
@@ -1429,6 +1435,9 @@ Manta_DrawSanctuaryUnderLink:
 ; Writes one 16x16 OAM sprite using $04,$05=screenX, $06,$07=screenY, $08=chr, $0C=props, $0D=slot.
 ; Increments $0D if slot < 28. Preserves X.
 Manta_EmitOam16:
+  LDA.b #$02 : STA.b $09
+; $09 = OAM size bit ($00 = 8x8, $02 = 16x16). Clobbers Y.
+Manta_EmitOamSized:
 {
   LDA.b $0D : CMP.b #28 : BCC + : RTS : +
   REP #$20
@@ -1436,11 +1445,10 @@ Manta_EmitOam16:
   LDA.b $04
   CMP.w #$0100 : BCC .x_pos
   CMP.w #$FFF1 : BCC .clip
-    LDA.w #$0003 : BRA .x_ext
+    SEP #$20 : LDA.b $09 : INC A : BRA .x_ext
   .x_pos
-    LDA.w #$0002
+    SEP #$20 : LDA.b $09
   .x_ext
-  SEP #$20
   PHA
   LDY.b $0D
   STA.b ($92), Y

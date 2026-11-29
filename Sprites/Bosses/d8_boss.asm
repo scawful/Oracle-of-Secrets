@@ -197,8 +197,13 @@ Sprite_D8Boss_Prep:
   ; are stored in ROM; the blank row 7 ($7F1C00..$7F1FFF) is zero-filled.
   PHX
   REP #$30
-  LDX.w #$03FE
   LDA.w #$0000
+  LDX.w #Manta_MiniWramEnd-Manta_MiniState-2
+  .clear_minis
+    STA.l Manta_MiniState, X
+    DEX #2
+    BPL .clear_minis
+  LDX.w #$03FE
   .clear_row7
     STA.l $7F1C00, X
     DEX #2
@@ -368,6 +373,344 @@ Manta_FinishNmiScroll:
 ; Geometry, pose, orbit and deck tables (read with .w under DBR=$2E by d8_boss_draw.asm).
 ; Kept in this slot so the $2EC000 art/draw slot has room for the 120-tile BG2 mother.
 incsrc "d8_boss_tables.asm"
+
+; =========================================================
+; Mini Gyorgs + charge flicker (core slot)
+; The Solar Mother releases green Mini Gyorgs while Link rides her: mini 0 in phase 1,
+; mini 1 too once Manta_Phase2 is set. Each circles Link, swoops at him, costs Link
+; a half heart on contact, and pops on one sword hit or one Mirror-reflected orb.
+
+!MiniSt_Rest      = $00 ; Manta_MiniTimer = respawn cooldown
+!MiniSt_Circle    = $01
+!MiniSt_Swoop     = $02
+!MiniSt_Pop       = $03
+
+; Entry/exit M=8, X=8, DBR=$2E. Runs with DBR=$7E inside, so Manta_* WRAM is read with .w
+; and Bank $2E tables with .l. Preserves X/Y.
+Manta_UpdateMinis:
+{
+  PHB : PHX : PHY
+  LDA.b #$7E : PHA : PLB
+  LDY.b #$00
+  .loop
+    TYX
+    LDA.w Manta_Sanctuary : BNE .force_rest
+    LDA.w Manta_State+0 : CMP.b #!MState_Dead : BNE .mother_ok
+    .force_rest
+      STZ.w Manta_MiniState, X
+      BRL .next
+    .mother_ok
+    LDA.w Manta_MiniState, X : BNE .live
+      ; Rest: count down, then spawn from the Mother while Link rides her.
+      LDA.w Manta_MiniTimer, X : BEQ .try_spawn
+        DEC.w Manta_MiniTimer, X
+        BRL .next
+      .try_spawn
+      CPY.b #$01 : BNE + : LDA.w Manta_Phase2 : BNE + : BRL .next : +
+      LDA.w Manta_RideState : CMP.b #$01 : BEQ + : BRL .next : +
+      INC.w Manta_MiniState, X           ; -> !MiniSt_Circle
+      LDA.b #90 : STA.w Manta_MiniTimer, X
+      TYA : ASL #5 : STA.w Manta_MiniAngle, X ; mini 1 starts half a turn away
+      TYA : ASL A : TAX
+      REP #$20
+      LDA.w Manta_X+0 : STA.w Manta_MiniX, X
+      LDA.w Manta_Y+0 : STA.w Manta_MiniY, X
+      SEP #$20
+      BRL .next
+    .live
+    CMP.b #!MiniSt_Pop : BNE .flying
+      LDA.w Manta_MiniTimer, X : BEQ +
+        DEC.w Manta_MiniTimer, X
+        BRL .next
+      +
+      STZ.w Manta_MiniState, X
+      LDA.b #180
+      LDY.w Manta_Phase2 : BEQ + : LDA.b #120 : +
+      TXY
+      STA.w Manta_MiniTimer, X
+      BRA .next
+    .flying
+    CMP.b #!MiniSt_Swoop : BNE .circle
+      JSR Manta_MiniSwoopStep
+      BRA .hits
+    .circle
+      JSR Manta_MiniCircleStep
+    .hits
+    JSR Manta_MiniCheckHits
+    .next
+    INY : CPY.b #$02 : BCS .done
+    BRL .loop
+  .done
+  PLY : PLX : PLB
+  RTS
+}
+
+; Entry: Y = mini index, DBR=$7E. Steps toward Link's center + half the Manta orbit offset (52x28 px),
+; then turns into a swoop at Link when the timer runs out.
+Manta_MiniCircleStep:
+{
+  TYX
+  LDA.w Manta_MiniAngle, X : INC A : AND.b #$3F : STA.w Manta_MiniAngle, X
+  TAX
+  REP #$20
+  LDA.l Manta_OrbitDX, X : JSR Manta_MiniHalfSigned : CLC : ADC.b $22 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.l Manta_OrbitDY, X : JSR Manta_MiniHalfSigned : CLC : ADC.b $20 : CLC : ADC.w #$000C : STA.b $02
+  TYA : AND.w #$00FF : ASL A : TAX
+  LDA.b $00 : SEC : SBC.w Manta_MiniX, X : JSR Manta_MiniClamp : STA.b $00
+  LDA.b $02 : SEC : SBC.w Manta_MiniY, X : JSR Manta_MiniClamp : STA.b $02
+  JSR Manta_MiniMove
+  SEP #$20
+  TYX
+  LDA.w Manta_MiniTimer, X : BEQ .swoop
+    DEC.w Manta_MiniTimer, X
+    RTS
+  .swoop
+  INC.w Manta_MiniState, X           ; -> !MiniSt_Swoop
+  LDA.b #36 : STA.w Manta_MiniTimer, X
+  ; Aim at Link: 3 px/f per axis unless already within 8 px on that axis.
+  TYA : ASL A : TAX
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.w Manta_MiniX, X : JSR Manta_MiniAim : STA.w Manta_MiniVX, X
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.w Manta_MiniY, X : JSR Manta_MiniAim : STA.w Manta_MiniVY, X
+  ORA.w Manta_MiniVX, X : BNE +
+    LDA.w #$0003 : STA.w Manta_MiniVY, X
+  +
+  SEP #$20
+  RTS
+}
+
+; M=16. A = table byte (signed) -> A = sign-extended value / 2.
+Manta_MiniHalfSigned:
+{
+  AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+  CMP.w #$8000 : ROR A
+  RTS
+}
+
+; M=16. A = signed delta -> clamped to [-2, +2].
+Manta_MiniClamp:
+{
+  BMI .neg
+    CMP.w #$0003 : BCC .ok
+    LDA.w #$0002
+    .ok
+    RTS
+  .neg
+    CMP.w #$FFFE : BCS .ok
+    LDA.w #$FFFE
+    RTS
+}
+
+; M=16. A = signed delta -> -3 / 0 / +3 (0 within 8 px).
+Manta_MiniAim:
+{
+  BMI .neg
+    CMP.w #$0008 : BCC .zero
+    LDA.w #$0003 : RTS
+  .neg
+    CMP.w #$FFF9 : BCS .zero
+    LDA.w #$FFFD : RTS
+  .zero
+  LDA.w #$0000
+  RTS
+}
+
+; M=16, DBR=$7E, X = mini word index. Adds $00/$02 to Manta_MiniX/Y. Carry set if the mini left the viewport.
+Manta_MiniMove:
+{
+  LDA.b $00 : CLC : ADC.w Manta_MiniX, X : STA.w Manta_MiniX, X
+  LDA.b $02 : CLC : ADC.w Manta_MiniY, X : STA.w Manta_MiniY, X
+  SEC : SBC.w Manta_OriginY : CMP.w #$00E0 : BCS .out
+  LDA.w Manta_MiniX, X : SEC : SBC.w Manta_OriginX : CMP.w #$0100
+  .out
+  RTS
+}
+
+; Entry: Y = mini index, DBR=$7E. Moves by Manta_MiniVX/VY; back to circling on timeout or leaving the viewport.
+Manta_MiniSwoopStep:
+{
+  TYA : ASL A : TAX
+  REP #$20
+  LDA.w Manta_MiniVX, X : STA.b $00
+  LDA.w Manta_MiniVY, X : STA.b $02
+  JSR Manta_MiniMove
+  SEP #$20
+  TYX
+  BCS .end_swoop
+  LDA.w Manta_MiniTimer, X : BEQ .end_swoop
+    DEC.w Manta_MiniTimer, X
+    RTS
+  .end_swoop
+  DEC.w Manta_MiniState, X           ; -> !MiniSt_Circle
+  LDA.b #70
+  LDY.w Manta_Phase2 : BEQ + : LDA.b #50 : +
+  TXY
+  STA.w Manta_MiniTimer, X
+  RTS
+}
+
+; Entry: Y = mini index, DBR=$7E. Link contact, sword hit, Mirror-reflected orb hit.
+Manta_MiniCheckHits:
+{
+  TYA : ASL A : TAX
+  REP #$20
+  LDA.w Manta_MiniX, X : STA.b $00
+  LDA.w Manta_MiniY, X : STA.b $02
+
+  ; Contact with Link's body center ($22+8, $20+12): |dx|,|dy| < 12.
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00 : JSR Manta_MiniAbs
+  CMP.w #12 : BCS .no_contact
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : JSR Manta_MiniAbs
+  CMP.w #12 : BCS .no_contact
+    SEP #$20
+    ; Sprite_AttemptDamageToPlayerPlusRecoil may use $00-$0F: skip the other checks this frame.
+    PHY : PHB : PHK : PLB              ; damage call runs with DBR=$2E like the orb hits
+    LDA.b #$01 : JSR Manta_HurtLinkClass ; half heart
+    PLB : PLY
+    RTS
+  .no_contact
+
+  ; Sword tip (same point as Manta_CheckSwordAndContact): |dx|,|dy| < 14.
+  SEP #$20
+  LDA.b $3C : ORA.w $037A : BEQ .no_sword
+    LDA.b $2F : AND.b #$06 : TAX
+    REP #$20
+    LDA.b $22 : CLC : ADC.w #$0008 : CLC : ADC.l Manta_SwordOffX, X : SEC : SBC.b $00 : JSR Manta_MiniAbs
+    CMP.w #14 : BCS .no_sword_16
+    LDA.b $20 : CLC : ADC.w #$000C : CLC : ADC.l Manta_SwordOffY, X : SEC : SBC.b $02 : JSR Manta_MiniAbs
+    CMP.w #14 : BCC .pop
+    .no_sword_16
+    SEP #$20
+  .no_sword
+
+  ; Mirror-reflected orbs: |dx|,|dy| < 12.
+  LDX.b #$00
+  .orb
+    LDA.w Manta_OrbState, X : CMP.b #$02 : BNE .orb_next
+    STX.b $04
+    TXA : ASL A : TAX
+    REP #$20
+    LDA.w Manta_OrbX, X : SEC : SBC.b $00 : JSR Manta_MiniAbs
+    CMP.w #12 : BCS .orb_miss
+    LDA.w Manta_OrbY, X : SEC : SBC.b $02 : JSR Manta_MiniAbs
+    CMP.w #12 : BCS .orb_miss
+      SEP #$20
+      LDX.b $04
+      STZ.w Manta_OrbState, X
+      BRA .pop
+    .orb_miss
+    SEP #$20
+    LDX.b $04
+    .orb_next
+    INX : CPX.b #$03 : BCC .orb
+  RTS
+
+  .pop
+  SEP #$20
+  TYX
+  LDA.b #!MiniSt_Pop : STA.w Manta_MiniState, X
+  LDA.b #16 : STA.w Manta_MiniTimer, X
+  LDA.b #$05 : STA.w $012E             ; same pop as a burst Cloud Armor puff
+  RTS
+}
+
+; M=16. A = |A|.
+Manta_MiniAbs:
+{
+  BPL + : EOR.w #$FFFF : INC A : +
+  RTS
+}
+
+; Draws Mini Gyorgs (3 OAM each: 16x16 $60+c, 8x8 $62+c at +16,0, 16x16 $71+c at +8,+8; c = 0/3/6),
+; their pop puffs, and the $6D charge flicker on a Manta about to fire. Uses its own 8-slot
+; OAM_AllocateFromRegionC block (at most 2x3 + 2 = 8 pieces), so the boss's 28 slots are untouched.
+; Entry/exit M=8, X=8, DBR=$2E. Preserves X/Y.
+Manta_DrawMinisAndCharge:
+{
+  PHX : PHY
+  LDA.b #$20 : JSL OAM_AllocateFromRegionC
+  LDY.b #7*4+1
+  LDA.b #$F0
+  .clr
+    STA.b ($90), Y
+    DEY #4
+    BPL .clr
+  STZ.b $0D
+
+  LDY.b #$00
+  .mini
+    TYX
+    LDA.l Manta_MiniState, X : BNE + : BRL .mini_next : +
+    STA.b $0A
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.l Manta_MiniX, X : SEC : SBC.b $E2 : SEC : SBC.w #12 : STA.b $04
+    LDA.l Manta_MiniY, X : SEC : SBC.b $E8 : SEC : SBC.w #12 : STA.b $06
+    SEP #$20
+    LDA.b $0A : CMP.b #!MiniSt_Pop : BNE .body
+      ; Pop: one cloud puff over the center.
+      LDA.b #$04 : JSR Manta_MiniNudge
+      LDA.b #$17 : STA.b $0C
+      LDA.b #!MTile_PuffB : JSR Manta_MiniEmit16
+      BRA .mini_next
+    .body
+    LDA.b #!MProp_Gale : STA.b $0C
+    LDA.b $1A : LSR #3 : AND.b #$03 : TAX
+    LDA.w Manta_MiniFlapCol, X : STA.b $0A
+    CLC : ADC.b #!MTile_MiniA : JSR Manta_MiniEmit16
+    REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
+    STZ.b $09
+    LDA.b $0A : CLC : ADC.b #!MTile_MiniA+$02 : STA.b $08
+    PHY : JSR Manta_EmitOamSized : PLY
+    REP #$20 : LDA.b $04 : SEC : SBC.w #16 : STA.b $04 : SEP #$20
+    LDA.b #$08 : JSR Manta_MiniNudge
+    LDA.b $0A : CLC : ADC.b #!MTile_MiniA+$11 : JSR Manta_MiniEmit16
+    .mini_next
+    INY : CPY.b #$02 : BCS + : BRL .mini : +
+
+  ; Charge flicker: small orb on a charging Manta's muzzle, 2 frames on / 2 off, last 8 frames.
+  LDY.b #$00
+  .chg
+    TYX
+    LDA.l Manta_State, X : CMP.b #!MState_Charge : BNE .chg_next
+    LDA.l Manta_Timer, X : CMP.b #8 : BCS .chg_next
+    LDA.b $1A : AND.b #$02 : BEQ .chg_next
+    LDA.b #!MProp_Solar
+    CPY.b #$00 : BEQ + : LDA.b #!MProp_Gale : +
+    STA.b $0C
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.l Manta_X, X : SEC : SBC.b $E2 : SEC : SBC.w #8 : STA.b $04
+    LDA.l Manta_Y, X : SEC : SBC.b $E8 : STA.b $06   ; orb spawn point Manta_Y+8, minus 8
+    SEP #$20
+    LDA.b #!MTile_OrbCharge : JSR Manta_MiniEmit16
+    .chg_next
+    INY : CPY.b #$02 : BCC .chg
+  PLY : PLX
+  RTS
+}
+
+; M=8. A = tile: emits a 16x16 piece at $04/$06 with props $0C. Preserves Y.
+Manta_MiniEmit16:
+{
+  STA.b $08
+  LDA.b #$02 : STA.b $09
+  PHY : JSR Manta_EmitOamSized : PLY
+  RTS
+}
+
+; M=8. A = n: $04 += n, $06 += n.
+Manta_MiniNudge:
+{
+  REP #$20
+  AND.w #$00FF : PHA
+  CLC : ADC.b $04 : STA.b $04
+  PLA : CLC : ADC.b $06 : STA.b $06
+  SEP #$20
+  RTS
+}
+
+Manta_MiniFlapCol:  db $00, $03, $06, $03 ; mini_a / mini_b / mini_c / mini_b wing flap
 
 D8Boss_CodeEnd:
 print "Bank2E D8 core slot End:         ", pc, " (", dec($2EC000-pc()), " B free before $2EC000)"
