@@ -191,7 +191,7 @@ if defined("POST_B1_WRAM_DEFINED")
   STA.l FaroreSwap_PartnerReady
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending
   LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !ZoraDiving
@@ -232,7 +232,7 @@ if defined("WARDROBE_WRAM_DEFINED")
   LDA.b #$00 : STA.l WardrobeMenu_Active
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending
   LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !CurrentMask
@@ -879,23 +879,45 @@ Link_TransformMoosh:
 DekuLink_SpinOrRecoil:
 {
   LDA.w DekuFloating : BEQ .spin
-    LDA.w !CurrentMask : CMP.b #$07 : BNE +
+    LDA.w !CurrentMask : CMP.b #$07 : BNE .not_moosh
 if defined("FORM_ABILITIES_DEFINED")
       JML Moosh_SelectAirPose|$800000
 else
       LDY.b #$1C
       JML Moosh_SelectHoverFrame
 endif
-    +
+    .not_moosh
     CMP.b #$01 : BNE .recoil
-      JSL DekuWings_DrawHoverOam
+      ; Dropped freefall ($03) removes overhead wings and shows startled recoil pose ($05).
+      LDA.w DekuFloating : CMP.b #$03 : BEQ .recoil
+        JSL DekuWings_DrawHoverOam
+        ; Sync 0D Carrying leg-kick step [0, 1, 0, 4] with DekuWings_DrawHoverOam carry_dy.
+        LDA.w DekuFloating : CMP.b #$02 : BEQ .carry_steady
+          LDA.b FallTimer : CMP.b #$20 : BCC .carry_fast
+            LDA.b $1A : LSR #3 : BRA .carry_step
+          .carry_fast
+          LDA.b $1A : LSR #2
+          .carry_step
+          AND.b #$03 : TAX
+          LDA.l .carry_steps, X
+          BRA .have_step
+        .carry_steady
+        LDA.b #$00
+        .have_step
+        STA.b $02
+        LDY.b #$0D ; Carrying (arms raised gripping flower stalks)
+        JML $0DA435
     .recoil
-    LDY.b #$05 ; Recoil
-    JML $0DA435 ; JML $0DA40B
+    STZ.b $02
+    LDY.b #$05 ; Recoil (startled freefall or fallback)
+    JML $0DA435
   .spin
   ; Moosh form configuration
   LDY.b #$1B ; Spin and die
   JML $0DA40B
+
+  .carry_steps
+    db $00, $01, $00, $04
 }
 
 pushpc
@@ -927,55 +949,44 @@ PrepareQuakeSpell:
 
 HandleMovement:
 {
-  LDA $F0 : AND #$08 : BEQ .not_up
-    LDY #$00
-    LDA.w .drag_y_low,  Y : CLC : ADC.w $0B7E : STA.w $0B7E
-    LDA.w .drag_y_high, Y : ADC.w $0B7F : STA.w $0B7F
-    LDA #$01 : STA $031C
-    LDA #$05 : STA $3D
+  ; Hover flight speed:
+  ;   Gliding ($70=$01) cardinal: ~1.5 px/f (alternating 1/2 px via $1A & 1)
+  ;   Gliding diagonal OR dropped freefall ($70=$03): 1 px/axis (1.41 px/f diagonal)
+  ; Leaves $031C / $3D untouched so DekuLink_SpinOrRecoil / LinkState_UsingQuake stay clean.
+  LDX.b #$00
+  LDA.b DekuFloating : CMP.b #$03 : BEQ .mag_done
+    LDA.b $F0 : AND.b #$0C : BEQ .cardinal
+    LDA.b $F0 : AND.b #$03 : BNE .mag_done
+    .cardinal
+    LDA.b $1A : AND.b #$01 : TAX
+  .mag_done
+
+  LDA.b $F0 : AND.b #$08 : BEQ .not_up
+    LDA.w $0B7E : CLC : ADC.w .neg_lo, X : STA.w $0B7E
+    LDA.w $0B7F : ADC.b #$FF : STA.w $0B7F
     STZ.w LinkFaceDir
-
   .not_up
-  LDA $F0 : AND #$04 : BEQ .not_down
-    LDY #$01
-    LDA.w .drag_y_low,  Y : CLC : ADC.w $0B7E : STA.w $0B7E
-    LDA.w .drag_y_high, Y : ADC.w $0B7F : STA.w $0B7F
-    LDA #$02 : STA $031C
-    LDA #$05 : STA $3D
-    LDA #$02 : STA.w LinkFaceDir
-
+  LDA.b $F0 : AND.b #$04 : BEQ .not_down
+    LDA.w $0B7E : CLC : ADC.w .pos_lo, X : STA.w $0B7E
+    LDA.w $0B7F : ADC.b #$00 : STA.w $0B7F
+    LDA.b #$02 : STA.w LinkFaceDir
   .not_down
-  LDA $F0 : AND #$02 : BEQ .not_left
-    LDY #$02
-    LDA.w .drag_x_low,  Y : CLC : ADC.w DragYL : STA.w DragYL
-    LDA.w .drag_x_high, Y : ADC.w DragYH : STA.w DragYH
-    LDA #$03 : STA $031C
-    LDA #$05 : STA $3D
-    LDA #$04 : STA.w LinkFaceDir
-
+  LDA.b $F0 : AND.b #$02 : BEQ .not_left
+    LDA.w $0B7C : CLC : ADC.w .neg_lo, X : STA.w $0B7C
+    LDA.w $0B7D : ADC.b #$FF : STA.w $0B7D
+    LDA.b #$04 : STA.w LinkFaceDir
   .not_left
-  LDA $F0 : AND #$01 : BEQ .not_right
-    LDY #$03
-    LDA.w .drag_x_low,  Y : CLC : ADC.w DragYL : STA.w DragYL
-    LDA.w .drag_x_high, Y : ADC.w DragYH : STA.w DragYH
-    LDA #$04 : STA $031C
-    LDA #$05 : STA $3D
-    LDA #$06 : STA.w LinkFaceDir
-
+  LDA.b $F0 : AND.b #$01 : BEQ .not_right
+    LDA.w $0B7C : CLC : ADC.w .pos_lo, X : STA.w $0B7C
+    LDA.w $0B7D : ADC.b #$00 : STA.w $0B7D
+    LDA.b #$06 : STA.w LinkFaceDir
   .not_right
   RTS
 
-  .drag_x_high
-    db 0,   0,  -1,   0
-
-  .drag_x_low
-    db 0,   0,  -1,   1
-
-  .drag_y_low
-    db -1,   1,   0,   0
-
-  .drag_y_high
-    db -1,   0,   0,   0
+  .pos_lo
+    db  1,  2
+  .neg_lo
+    db -1, -2
 }
 
 ; =========================================================
@@ -984,32 +995,36 @@ DekuLink_HoverBasedOnInput:
 {
   PHB : PHK : PLB
 
-  STZ.b $2A
-  STZ.b $2B
-  STZ.b $6B
-  STZ.b $48
+  ; Cache pre-move coordinates for Link_HandleVelocityAndSandDrag ($00/$01) and camera ($3E/$3F).
+  LDA.b $20 : STA.b $3E : STA.b $00
+  LDA.b $22 : STA.b $3F : STA.b $01
+  STZ.b $2A : STZ.b $2B : STZ.b $6B : STZ.b $48
 
   JSR HandleMovement
-  JSL Link_HandleCardinalCollision_Long
+  JSL Link_HandleVelocityAndSandDrag
+  STZ.w $0B7C : STZ.w $0B7D : STZ.w $0B7E : STZ.w $0B7F
+  ; Recompute 8-bit movement deltas ($30=dY, $31=dX) BEFORE cardinal wall collision!
+  LDA.w LinkX : SEC : SBC.b $3F : STA.b $31
+  LDA.w LinkY : SEC : SBC.b $3E : STA.b $30
   ; Suppress shallow-water foot splash ripples while hovering airborne.
   STZ.w $0351
-  JSL Link_HandleVelocityAndSandDrag
+  JSL Link_HandleCardinalCollision_Long
 
   STZ.w $0302
-
   JSL HandleIndoorCameraAndDoors
   JSL Link_CancelDash
 
-  ; Pos - Cache Pos = difference
-  LDA.w LinkX : SEC : SBC $3F : STA $31
-  LDA.w LinkY : SEC : SBC $3E : STA $30
+  ; Final post-collision frame delta ($30/$31)
+  LDA.w LinkX : SEC : SBC.b $3F : STA.b $31
+  LDA.w LinkY : SEC : SBC.b $3E : STA.b $30
 
-  LDA $5C : AND #$1F : BNE .continue_me
-    DEC $24
-  .continue_me
+  ; Freefall drop mode ($70 == $03): accelerate Z downward until touchdown.
+  LDA.b DekuFloating : CMP.b #$03 : BNE .hover_active
+    JSR DekuHover_TickDrop
+    PLB
+    RTL
 
-  LDA $5C : BEQ .auto_cancel
-
+  .hover_active
   ; Single-tap Y ($F4 bit 6, not held $F0) drops one bomb per tap while hovering (Deku only).
   LDA.w DekuFloating : BEQ .no_bomb_drop
 if defined("FORM_ABILITIES_DEFINED")
@@ -1020,17 +1035,102 @@ endif
       JSL $09811F ; AncillaAdd_Bomb
   .no_bomb_drop
 
-  LDA $F0 : AND #%10000000 : BEQ .no_cancel
-    .auto_cancel
-    JSR DekuHover_CancelCleanup
-  .no_cancel
+  ; Manual B press ($F0 bit 7) drops out of hover immediately into crisp accelerating gravity fall.
+  LDA.b $F0 : AND.b #%10000000 : BNE .trigger_drop
 
+  ; Tick FallTimer ($5C) cleanly with $00 guard (no $00->$FF wrap); leaves new FallTimer in A.
+  LDA.b $5C : BEQ .trigger_drop
+  DEC A : STA.b $5C : BEQ .trigger_drop
+
+  ; 3-phase Majora's Mask hover height + audio warning:
+  ;   Phase 1 ($50..$FE): buoyant glide ($16->$14, -1 px per 64f while Z >= $09)
+  ;   Phase 2a ($20..$4F): wilting warning (SFX2.$21 + -1 px per 16f while Z >= $09)
+  ;   Phase 2b ($01..$1F): urgent panic cue (SFX2.$21 + -1 px per 8f while Z >= $09)
+  CMP.b #$50 : BCC .chk_warn
+    AND.b #$3F : BNE .done
+    BRA .sink_one
+  .chk_warn
+  CMP.b #$20 : BCC .warn_urgent
+    AND.b #$0F : BNE .done
+    BRA .warn_sfx_sink
+  .warn_urgent
+  AND.b #$07 : BNE .done
+  .warn_sfx_sink
+  LDA.b #$21 : STA.w $012E
+  .sink_one
+  LDA.b $24 : CMP.b #$09 : BCC .done
+    DEC.b $24
+  .done
+  PLB
+  RTL
+
+  .trigger_drop
+  JSR DekuHover_StartDrop
   PLB
   RTL
 }
 
-; Shared clean hover termination (called on B-cancel, FallTimer==0, and edge transitions).
-; Resets Link state, spin/hover latches, caps landing Z <= $0C, and sets crisp $D8 drop.
+; Transition from hover glide ($70=$01) into fast accelerating Z freefall ($70=$03).
+DekuHover_StartDrop:
+{
+  ; If already grounded or negative Z sentinel ($FFxx), clean up immediately.
+  LDA.b $25 : BMI .already_grounded
+  LDA.b $24 : BEQ .already_grounded
+  CMP.b #$F0 : BCS .already_grounded
+    LDA.b #$03 : STA.b DekuFloating
+    LDA.b #$02 : STA.b $4D ; vanilla airborne hop/fall flag while Z > 0
+    STZ.b $25
+    STZ.b $2C
+    LDA.b #$E0 : STA.b $29 ; -2.00 px/f initial downward velocity
+    LDA.b #$23 : STA.w $012F ; SFX3.$23 release swish
+    RTS
+  .already_grounded
+  JMP DekuHover_CancelCleanup
+}
+
+; Per-frame Z gravity step during dropped freefall ($70=$03).
+; Integrates 8.8 signed Z ($24:$2C) using 4.4 velocity $29 (-4/f to -$60 = -6.00 px/f).
+DekuHover_TickDrop:
+{
+  LDA.b $25 : BMI .landed
+  LDA.b $29 : SEC : SBC.b #$04
+  CMP.b #$A0 : BCS .vel_ok
+    LDA.b #$A0
+  .vel_ok
+  STA.b $29
+  STA.b $00
+  ORA.b #$00 : BPL .vel_pos ; Refresh N flag after CMP #$A0 before testing velocity sign!
+    LDA.b #$FF : BRA .vel_hi
+  .vel_pos
+  LDA.b #$00
+  .vel_hi
+  STA.b $01
+  REP #$20
+  LDA.b $00 : ASL #4 : STA.b $00 ; $00/$01 = signed 8.8 Z delta
+  SEP #$20
+  LDA.b $24 : XBA
+  LDA.b $2C
+  REP #$20
+  CLC : ADC.b $00
+  BMI .landed_16
+    SEP #$20
+    STA.b $2C
+    XBA
+    STA.b $24
+    STZ.b $25
+    RTS
+  .landed_16
+  SEP #$20
+  .landed
+  ; Touchdown: spawn landing dust puff ($1E) + play landing thud SFX2.$21, then restore control.
+  LDY.b #$00 : LDA.b #$1E
+  JSL $098FC1 ; AncillaAdd_DashDust_charging
+  LDA.b #$21 : STA.w $012E
+  ; fall through to DekuHover_CancelCleanup
+}
+
+; Shared clean hover termination (called on drop touchdown, grounded B-cancel, and transitions).
+; Resets Link state, spin/hover latches, subpixel Z, and restores grounded sentinel ($FF).
 DekuHover_CancelCleanup:
 {
   ; Reset LinkState to Default
@@ -1051,18 +1151,8 @@ DekuHover_CancelCleanup:
 
   STY.b $3A
   STZ.b $5E
-  ; Cap hover-end height <= $0C (clearing $FFxx grounded sentinel) and impart
-  ; crisp downward velocity ($D8) so ending hover falls cleanly in ~4-6 frames.
-  LDA.b $24 : CMP.b #$F0 : BCC .hover_end_cap
-    LDA.b #$00
-    BRA .hover_end_store
-  .hover_end_cap
-  CMP.b #$0D : BCC .hover_end_store
-    LDA.b #$0C
-  .hover_end_store
-  STA.b $24
-  STZ.b $25
-  LDA.b #$D8 : STA.b $29
+  STZ.b $2C
+  LDA.b #$FF : STA.b $24 : STA.b $25 : STA.b $29
   RTS
 }
 

@@ -32,7 +32,7 @@
 
 %Set_Sprite_Properties(Sprite_Collectible_Prep, Sprite_Collectible_Long)
 
-; Abyss intro return home (DW $5A Girl Maku -> LW $2A).
+; Abyss intro return home (DW $5A Girl Maku -> Old Maku Grove $80).
 ; decisions.org 2026-11-22: Girl Maku sends Link home; sword pickup is items only.
 ; SprMiscB steps: 0 spin, 1 sword-up, 2 hold, 3 flash, 4 go.
 AbyssIntro_VictorySpinLong       = $07A7B0 ; Link_AnimateVictorySpin_long
@@ -184,6 +184,7 @@ Sprite_Collectible_Main:
   {
     %PlayAnimation(0,0,1)
     JSL Sprite_Move
+    LDA.l MoonPearl : BEQ +       ; Cursed Link can see the gear but cannot take it.
     JSL Sprite_CheckDamageToPlayer : BCC +
       LDY.b #$00 : STZ $02E9
       JSL Link_ReceiveItem
@@ -259,7 +260,7 @@ endif
 ; -------------------------------------------------------
 ; Abyss intro return home (decisions.org 2026-11-22):
 ; Girl Maku on $5A drives SprMiscB through spin -> sword-up -> hold ->
-; white flash -> Module $08 reload onto LW $2A. Shared with any sprite
+; white flash -> Module $08 reload into the outdoor grove. Shared with any sprite
 ; slot (Girl Maku $9E or legacy collectible $52). M=8, X=sprite index.
 ; No vanilla bytes.
 ; JSL from Girl Maku ($9E) or legacy collectible SprAction 4..8.
@@ -340,7 +341,7 @@ AbyssIntro_ReturnHome_Step:
     RTL
   }
 
-  ; 4: Module $08 cache-room load onto LW $2A.
+  ; 4: Module $08 cache-room load into Old Maku Grove.
   .go
   {
     LDA.w SprTimerA, X : BEQ .do_go
@@ -352,15 +353,17 @@ AbyssIntro_ReturnHome_Step:
     LDX.b #$30
     .copy
       LDA.l AbyssIntro_Cache, X : STA.l $7EC140, X
+      LDA.l SW80_MakuReturnCache, X : STA.l $7EC100, X
     DEX #2 : BPL .copy
-    STZ.w $0696
+    LDA.w #$FFFF : STA.w $0696     ; North-facing exit: loader adds 32 to cached Y.
     STZ.w $0698
     LDA.w #!AbyssIntro_CacheRoom : STA.b $A0
     SEP #$20
     PLX
 
     ; SavedWorld = $00 unlocks respawn lock + Part0Storm_EndIfBackOnKalyxo.
-    LDA.b #$00 : STA.l SavedWorld
+    LDA.b #$00 : STA.l $7EC137     ; Reset world-map cursor cache ownership.
+    STA.l SavedWorld
     STZ.w $0FFF
     LDA.w $02B2 : CMP.b #$06 : BNE .not_gbc
       LDA.b #$10 : STA.b $BC
@@ -389,25 +392,21 @@ AbyssIntro_ReturnHome_Step:
   }
 }
 
-; Overworld cache image ($7EC140-$7EC171, LoadCachedEntranceProperties
-; $02E5D4) for the arrival on LW $2A: Link at X $0530, Y $0AB0 (the old DW
-; $6A pad spot); the house-exit walk then steps him ~19 px down the path.
-; Scroll/trigger/VRAM words follow the ZScream exit formula
-; (scroll = pos - 120/80, trigger = pos + 7/31); camera bounds and $0AA0-3
-; as read in play on $2A (b29 flags, 2026-09-27). Recapture if $2A's size,
-; graphics or palette change.
+; Camera, bounds and graphics measured in the western grove on b75. The
+; north-facing exit starts on the same path Link took to Farore. Leave room
+; south of the tree at ($70,$E0) for its 40-pixel approach trigger.
 AbyssIntro_Cache:
 SwordWarp_Cache:
-  dw $002A, $0016               ; $040A area, $1C main screen
-  dw $0A60, $04B8               ; $E8/$E6 Y scroll, $E2/$E0 X scroll
-  dw $0AB0, $0530               ; $20 Y, $22 X
-  dw $002A, $0316               ; $8A area, $84 tilemap position
-  dw $0ACF, $0537               ; $0618 / $061C camera triggers
-  dw $0A00, $0B1E, $0400, $0500 ; $0600-$0606 camera bounds
-  dw $0920, $0C00, $0300, $0600 ; $0610-$0616
-  dw $2000, $043F               ; $0AA0-$0AA3 graphics bytes
-  dw $0000                      ; $7EC168 (unused)
-  dw $0000, $0000, $0000, $0000 ; $0624-$062A scroll offsets
+  dw $0080, $0116               ; area, main screen
+  dw $0098, $0000               ; Y/X scroll
+  dw $0108, $0070               ; Y before north-exit adjustment, X
+  dw $0080, $0000               ; area, VRAM position
+  dw $0120, $0083               ; Y/X camera triggers
+  dw $0000, $0120, $0000, $0000 ; camera bounds
+  dw $FF20, $FFFC, $FF20, $0004
+  dw $2000, $0C2F, $0000        ; graphics and unused word
+  dw $0000, $0000, $0000, $0000 ; fresh camera stripe offsets
+assert pc()-AbyssIntro_Cache == $32
 
 Sprite_Pineapple_Draw:
 {

@@ -2194,6 +2194,28 @@
       "stride": 14
     },
     {
+      "id": "ow_palette_set_extension_table",
+      "owner": "Overworld PaletteSet extension records ($1F-$56)",
+      "space": "snes_rom",
+      "base": 4587296,
+      "size": 224,
+      "status": "shared",
+      "condition": {
+        "ENABLE_OW_AUX_EXTENSION": 1,
+        "DISABLE_OVERWORLD": 0
+      },
+      "lifetime": "ROM storage under the explicitly bound overworld palette-set extension ABI.",
+      "reset": "Table is authoring-owned in the base ROM and retained by rebuilds.",
+      "save": "Palette-set edits persist in the authoring ROM; no SRAM format change.",
+      "provenance": [
+        "shared:Overworld/aux_palette_extension.asm"
+      ],
+      "aliases": [],
+      "anchors": [],
+      "count": 56,
+      "stride": 4
+    },
+    {
       "id": "d8_boss_code",
       "owner": "D8 Sky boss compiled sprite routines",
       "space": "snes_rom",
@@ -5383,14 +5405,14 @@
     },
     {
       "id": "minish_warps_return_wram_7ed200",
-      "owner": "Minish Door / OOSR Return Stack Context WRAM ($7ED200-$7ED235)",
+      "owner": "Minish Door / OOSR Return Stack & Entrance Override WRAM ($7ED200-$7ED23D)",
       "space": "wram",
       "base": 8311296,
-      "size": 54,
+      "size": 62,
       "status": "shared",
       "condition": {},
-      "lifetime": "54-byte WRAM return context immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200), MinishReturn_Mode ($7ED201), MinishReturn_Indoors ($7ED202), MinishReturn_Facing ($7ED203), MinishReturn_AreaOrRoom ($7ED204..$7ED205), MinishReturn_X ($7ED206..$7ED207), MinishReturn_Y ($7ED208..$7ED209), MinishReturn_ScrollX ($7ED20A..$7ED20B), MinishReturn_ScrollY ($7ED20C..$7ED20D), MinishReturn_Layer ($7ED20E), MinishReturn_SavedWorld ($7ED20F), OW entrance-cache restoration ($1C, $84, $0618, $061C, $0600..$0606, $0610..$0616, $0624..$062A, $0AA0..$0AA3 in $7ED210..$7ED233), MinishReturn_ExitHold ($7ED234), and MinishReturn_PendingFacing ($7ED235).",
-      "reset": "Initialized by StartupMasks and on Game Over / Save & Quit ($7ED200..$7ED234 zeroed, MinishReturn_PendingFacing=$FF); preserved across room transitions while entering/exiting Minish interiors.",
+      "lifetime": "62-byte WRAM return context & pending Module06 OOSR entrance override immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200) through MinishReturn_PendingFacing ($7ED235), plus MinishOosr_Pending ($7ED236), MinishOosr_Dir ($7ED237), MinishOosr_Room ($7ED238..$7ED239), MinishOosr_X ($7ED23A..$7ED23B), and MinishOosr_Y ($7ED23C..$7ED23D).",
+      "reset": "Initialized by StartupMasks and on Game Over / Save & Quit ($7ED200..$7ED23D zeroed, MinishReturn_PendingFacing=$FF); preserved across room transitions while entering/exiting Minish interiors.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
         "shared:Core/symbols.asm",
@@ -5419,11 +5441,16 @@
         "MinishReturn_OwBounds2      = $7ED228",
         "MinishReturn_OwMainGfx      = $7ED230",
         "MinishReturn_ExitHold       = $7ED234",
-        "MinishReturn_PendingFacing  = $7ED235"
+        "MinishReturn_PendingFacing  = $7ED235",
+        "MinishOosr_Pending          = $7ED236",
+        "MinishOosr_Dir              = $7ED237",
+        "MinishOosr_Room             = $7ED238",
+        "MinishOosr_X                = $7ED23A",
+        "MinishOosr_Y                = $7ED23C"
       ],
       "anchors": [
         "MinishReturn_WramStart      = $7ED200",
-        "MinishReturn_WramEnd        = $7ED236"
+        "MinishReturn_WramEnd        = $7ED23E"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",

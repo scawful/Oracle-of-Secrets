@@ -745,9 +745,10 @@ RocsCape_LinkDmaPrefix:
 {
   LDA.l RocsCape_State
   JSL RocsCape_IsActive : BCS .active
-if defined("TAP_ROLL_DEFINED")
+  ; Unconditional: Oracle_main.asm includes this file before Items/all_items.asm,
+  ; so !TAP_ROLL_DEFINED does not exist yet here and a defined() guard is always
+  ; false. That guard dropped Tap-Roll (and Mermaid) Link DMA from the chain.
   JML TapRoll_LinkDmaPrefix
-endif
 .native_fallback
   LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   LDY.w #$4100 : STY.w $2116

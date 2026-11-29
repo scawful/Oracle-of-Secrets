@@ -117,12 +117,13 @@ STUB_SPARKLE = 0x058008
 STUB_CANT_PASS = 0x1EF4F3
 STUB_SFX2_PAN = 0x0DBB7C
 STUB_CARDINAL_COLL = 0x07F100
-STUB_VEL_DRAG = 0x07F110
+STUB_VEL_DRAG = 0x07F200
 STUB_INDOOR_CAM = 0x07F120
 STUB_CANCEL_DASH = 0x0790B0
 STUB_ADD_BOMB = 0x09811F
 STUB_MOOSH_END = 0x35F700
 STUB_RESET_SWIM = 0x07983A
+STUB_DASH_DUST = 0x098FC1
 STUB_LINK_TRANSFORM = 0x3A8100
 STUB_SPR_EXEC = 0x0684DA
 STUB_COLOR_SUB = 0x3A8200
@@ -137,6 +138,12 @@ CNT_MOOSH_END = 0x7E1F05
 HIT_9C4C = 0x7E1F06
 HIT_VANILLA_9C3B = 0x7E1F07
 CAPTURED_A = 0x7E1F08
+CNT_DUST = 0x7E1F09
+LAST_DUST_A = 0x7E1F0A
+CNT_VEL_DRAG = 0x7E1F0B
+CNT_COLL = 0x7E1F0C
+COLL_AFTER_VEL = 0x7E1F0D
+COLL_DYX_NZ = 0x7E1F0E
 
 
 def _assemble_combined_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
@@ -175,15 +182,27 @@ def _assemble_combined_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     zora_sea = _extract_block(ROOT / "Masks/zora_mask.asm", "ZoraSwim_TileBehavior_SeaCurrent:")
     (folder / "zora_sea.asm").write_text(zora_sea)
 
-    # Extract real HandleMovement, DekuLink_HoverBasedOnInput, DekuHover_CancelCleanup,
-    # DekuLink_SkipPitSlip, and DekuLink_CancelBeforeTransition from Masks/mask_routines.asm
+    # Extract real HandleMovement, DekuLink_HoverBasedOnInput, DekuHover_StartDrop,
+    # DekuHover_TickDrop, DekuHover_CancelCleanup, DekuLink_SkipPitSlip, and
+    # DekuLink_CancelBeforeTransition from Masks/mask_routines.asm
     handle_mov = _extract_block(ROOT / "Masks/mask_routines.asm", "HandleMovement:")
     hover_loop = _extract_block(ROOT / "Masks/mask_routines.asm", "DekuLink_HoverBasedOnInput:")
+    hover_start_drop = _extract_block(ROOT / "Masks/mask_routines.asm", "DekuHover_StartDrop:")
+    hover_tick_drop = _extract_block(ROOT / "Masks/mask_routines.asm", "DekuHover_TickDrop:")
     hover_cleanup = _extract_block(ROOT / "Masks/mask_routines.asm", "DekuHover_CancelCleanup:")
     skip_pit = _extract_block(ROOT / "Masks/mask_routines.asm", "DekuLink_SkipPitSlip:")
     cancel_trans = _extract_block(ROOT / "Masks/mask_routines.asm", "DekuLink_CancelBeforeTransition:")
     (folder / "mask_hover_slice.asm").write_text(
-        "\n".join([handle_mov, hover_loop, hover_cleanup, skip_pit, cancel_trans]) + "\n"
+        "\n".join([
+            handle_mov,
+            hover_loop,
+            hover_start_drop,
+            hover_tick_drop,
+            hover_cleanup,
+            skip_pit,
+            cancel_trans,
+        ])
+        + "\n"
     )
 
     # Extract real CheckIfPlayerIsOn from Sprites/Objects/minecart.asm
@@ -351,17 +370,43 @@ org ${STUB_OAM_C:06X} : RTL
 org ${STUB_PREP_OAM:06X} : RTL
 org ${STUB_DEFER_OAM:06X} : RTL
 org ${STUB_CANT_PASS:06X} : RTL
-org ${STUB_CARDINAL_COLL:06X} : RTL
-org ${STUB_VEL_DRAG:06X} : RTL
+org ${STUB_CARDINAL_COLL:06X}
+  LDA.l ${CNT_VEL_DRAG:06X} : BEQ +
+    LDA.b #$01 : STA.l ${COLL_AFTER_VEL:06X}
+  +
+  LDA.b $30 : ORA.b $31 : STA.l ${COLL_DYX_NZ:06X}
+  LDA.l ${CNT_COLL:06X} : INC A : STA.l ${CNT_COLL:06X}
+  RTL
+org ${STUB_VEL_DRAG:06X}
+  PHB : PHK : PLB
+  REP #$20
+  LDA.b $20 : CLC : ADC.w $0B7E : STA.b $20
+  LDA.b $22 : CLC : ADC.w $0B7C : STA.b $22
+  SEP #$20
+  LDA.b $20 : SEC : SBC.b $00 : STA.b $30
+  LDA.b $22 : SEC : SBC.b $01 : STA.b $31
+  LDA.l ${CNT_VEL_DRAG:06X} : INC A : STA.l ${CNT_VEL_DRAG:06X}
+  PLB
+  RTL
 org ${STUB_INDOOR_CAM:06X} : RTL
 org ${STUB_CANCEL_DASH:06X} : RTL
 org ${STUB_RESET_SWIM:06X} : RTL
+org ${STUB_DASH_DUST:06X}
+  STA.l ${LAST_DUST_A:06X}
+  LDA.l ${CNT_DUST:06X} : INC A : STA.l ${CNT_DUST:06X}
+  RTL
 org ${STUB_LINK_TRANSFORM:06X} : RTL
 org ${STUB_COLOR_SUB:06X} : RTL
 org $06E400 : RTL
 org $008781 : RTL
 org $3A8300 : RTL
 org $3A8310 : RTL
+
+; Cross-file labels referenced by Sprites/Objects/deku_leaf.asm
+RootNexus_Device_Long:
+RootNexus_Device_Prep:
+RocsCape_TryDekuFlowerUpdraft:
+  RTL
 
 org ${STUB_SFX2_PAN:06X}
   STA.l ${LAST_SFX2:06X}
@@ -684,7 +729,7 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
 
         fx, _ = _run_jsr(self.lib, self.rom, self.syms, main_addr, x=1, dbr=0x31, setup=setup_midflight)
         self.assertEqual(fx.ram[0x005C], 0xFF, "Chained updraft must refresh FallTimer=$FF")
-        self.assertEqual(fx.ram[0x0024], 0x12, "Chained updraft must lift LinkZ=$12")
+        self.assertEqual(fx.ram[0x0024], 0x16, "Chained updraft must lift LinkZ=$16")
         self.assertEqual(fx.ram[0x0025], 0x00, "Chained updraft must clear LinkZH")
         self.assertEqual(fx.ram[CNT_SFX2 & 0xFFFF], 1, "Must queue SFX2.$21 updraft whoosh")
         self.assertEqual(fx.ram[LAST_SFX2 & 0xFFFF], 0x21)
@@ -759,7 +804,7 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
         self.assertEqual(fx_ap.ram[0x0324], 0x01)
         self.assertEqual(fx_ap.ram[0x0070], 0x01)
         self.assertEqual(fx_ap.ram[0x005C], 0xFF)
-        self.assertEqual(fx_ap.ram[0x0024], 0x12)
+        self.assertEqual(fx_ap.ram[0x0024], 0x16)
         self.assertEqual(fx_ap.ram[0x004D], 0x00)
         self.assertEqual(fx_ap.ram[0x0029], 0x00)
 
@@ -853,10 +898,135 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
         self.assertEqual(fx_s.ram[0x0324], 0x00)
         self.assertEqual(fx_s.ram[0x031C], 0x00)
         self.assertEqual(fx_s.ram[0x031D], 0x00)
-        self.assertEqual(fx_s.ram[0x0024], 0x0C)
-        self.assertEqual(fx_s.ram[0x0029], 0xD8)
+        self.assertEqual(fx_s.ram[0x0024], 0xFF)
+        self.assertEqual(fx_s.ram[0x0025], 0xFF)
+        self.assertEqual(fx_s.ram[0x0029], 0xFF)
+        self.assertEqual(fx_s.ram[0x002C], 0x00)
+        self.assertEqual(fx_s.ram[CNT_DUST & 0xFFFF], 0, "Transition cleanup must not spawn landing dust")
         self.assertEqual(fx_s.ram[0x0027], 0x00)
         self.assertEqual(fx_s.ram[0x0028], 0x00)
+
+    def test_mm_hover_speed_order_warnings_and_accelerating_drop(self) -> None:
+        hover_addr = self.syms["DekuLink_HoverBasedOnInput"]
+        dw_addr = self.syms["DekuHover_TileBehavior_DeepWater"]
+        sp_addr = self.syms["DekuHover_TileBehavior_SpikeFloor"]
+
+        def step_jsl(
+            fx: Fixture,
+            addr: int,
+            *,
+            m16: bool = False,
+            x16: bool = False,
+            dbr: int = 0x3A,
+        ) -> dict[str, int]:
+            fx.cpu.dp = 0x0000
+            fx.cpu.db = dbr
+            fx.cpu.e = False
+            fx.cpu.mf = not m16
+            fx.cpu.xf = not x16
+            fx.ram[0x01FF] = 0x00
+            fx.ram[0x01FE] = 0x00
+            fx.ram[0x01FD] = 0x00
+            fx.cpu.sp = 0x01FC
+            fx.cpu.k = (addr >> 16) & 0xFF
+            fx.cpu.pc = addr & 0xFFFF
+            for _ in range(10000):
+                if fx.cpu.k == 0x00 and fx.cpu.pc == 0x0001:
+                    break
+                self.lib.cpu_runOpcode(fx.p)
+            else:
+                raise AssertionError(f"JSL ${addr:06X} did not return")
+            return {"a": fx.cpu.a}
+
+        # 1. Cardinal speed (~1.5 px/f alternating +1/+2 via $1A&1) vs Diagonal (1 px/axis = 1.41 px/f)
+        #    AND verifies VelDrag executes BEFORE CardinalCollision with cleared $0B7C..$0B7F.
+        def run_hover_frames(f0_mask: int, frames: int, fall_start: int = 0xC0) -> Fixture:
+            fx = Fixture(self.lib, self.rom, self.syms)
+            fx.stubs.clear()
+            fx.ram[0x005D] = 0x0A
+            fx.ram[0x0070] = 0x01
+            fx.ram[0x005C] = fall_start
+            fx.ram[0x0024] = 0x16
+            fx.ram[0x0025] = 0x00
+            fx.ram[0x0022] = 0x00
+            fx.ram[0x0023] = 0x01  # LinkX = $0100
+            fx.ram[0x0020] = 0x00
+            fx.ram[0x0021] = 0x01  # LinkY = $0100
+            fx.ram[0x00F0] = f0_mask
+            for fc in range(frames):
+                fx.ram[0x001A] = fc
+                step_jsl(fx, hover_addr, dbr=0x3A)
+            return fx
+
+        fx_card = run_hover_frames(0x01, 10)  # Hold Right for 10 frames: 5*(1+2) = 15 px
+        dx_card = (fx_card.ram[0x0022] | (fx_card.ram[0x0023] << 8)) - 0x0100
+        self.assertEqual(dx_card, 15, "Cardinal hover speed must advance 15 px in 10 frames (1.5 px/f)")
+        self.assertEqual(fx_card.ram[0x002F], 0x06)
+        self.assertEqual(bytes(fx_card.ram[0x0B7C:0x0B80]), b"\x00\x00\x00\x00", "Must clear $0B7C..$0B7F after apply")
+        self.assertEqual(fx_card.ram[COLL_AFTER_VEL & 0xFFFF], 1, "Link_HandleVelocityAndSandDrag must precede collision")
+        self.assertNotEqual(fx_card.ram[COLL_DYX_NZ & 0xFFFF], 0, "$30/$31 must be nonzero entering CardinalCollision")
+
+        fx_diag = run_hover_frames(0x05, 10)  # Hold Right+Down for 10 frames: 10 px X, 10 px Y
+        dx_diag = (fx_diag.ram[0x0022] | (fx_diag.ram[0x0023] << 8)) - 0x0100
+        dy_diag = (fx_diag.ram[0x0020] | (fx_diag.ram[0x0021] << 8)) - 0x0100
+        self.assertEqual((dx_diag, dy_diag), (10, 10), "Diagonal hover must advance 1 px/axis (1.41 px/f)")
+
+        # 2. MM 3-phase altitude hold + audio warning cadence:
+        #    Phase 1 ($50..$FE): no SFX2.$21; Phase 2a ($20..$4F): SFX2.$21 on %16==0; Phase 2b (<$20): SFX2.$21 on %8==0
+        fx_p1 = run_hover_frames(0x00, 1, fall_start=0x82)  # $82 -> $81 (not %64)
+        self.assertEqual((fx_p1.ram[0x005C], fx_p1.ram[0x0024], fx_p1.ram[0x012E]), (0x81, 0x16, 0x00))
+
+        fx_p2a = run_hover_frames(0x00, 1, fall_start=0x31)  # $31 -> $30 (%16==0 -> warning + sink)
+        self.assertEqual((fx_p2a.ram[0x005C], fx_p2a.ram[0x0024], fx_p2a.ram[0x012E]), (0x30, 0x15, 0x21))
+
+        fx_p2b = run_hover_frames(0x00, 1, fall_start=0x19)  # $19 -> $18 (%8==0 -> urgent + sink)
+        self.assertEqual((fx_p2b.ram[0x005C], fx_p2b.ram[0x0024], fx_p2b.ram[0x012E]), (0x18, 0x15, 0x21))
+
+        # 3. Fast accelerating Z gravity drop (manual B cancel from Z=$16 AND FallTimer=1->0 from Z=$0E)
+        #    Must drop smoothly via $70=$03 / $4D=$02, remain protected while Z>0, then land in <=9 frames with dust + thud!
+        for label, init_ft, init_z, f0 in (("manual_B", 0xA0, 0x16, 0x80), ("timeout", 0x01, 0x0E, 0x00)):
+            with self.subTest(drop_mode=label):
+                fx = Fixture(self.lib, self.rom, self.syms)
+                fx.stubs.clear()
+                fx.ram[0x005D] = 0x0A
+                fx.ram[0x0070] = 0x01
+                fx.ram[0x005C] = init_ft
+                fx.ram[0x0024] = init_z
+                fx.ram[0x0025] = 0x00
+                fx.ram[0x00F0] = f0
+                step_jsl(fx, hover_addr, dbr=0x3A)
+                self.assertEqual(fx.ram[0x0070], 0x03, f"{label}: drop must enter DekuFloating=$03")
+                self.assertEqual(fx.ram[0x004D], 0x02, f"{label}: drop must set airborne $4D=$02")
+                self.assertEqual(fx.ram[0x0029], 0xE0, f"{label}: initial drop vel must be $E0 (-2 px/f)")
+                self.assertEqual(fx.ram[0x012F], 0x23, f"{label}: drop release cues SFX3.$23")
+                self.assertEqual(fx.ram[0x0024], init_z, f"{label}: must NOT 1-frame snap Z to 0 on trigger")
+
+                # Verify DeepWater & SpikeFloor immunity remain active while still airborne in $70=$03!
+                fx.ram[0x000A] = 0x04
+                step_jsl(fx, dw_addr, m16=True, x16=True, dbr=0x07)
+                self.assertEqual(fx.ram[0x0341], 0x00, f"{label}: airborne drop must still skip deep water")
+                r_sp = step_jsl(fx, sp_addr, m16=True, x16=True, dbr=0x07)
+                self.assertEqual(r_sp["a"], 0x0080, f"{label}: airborne drop must still bypass spikes")
+
+                # Release B and tick until landing (must land in <= 10 frames vs >300 old slow fall!)
+                fx.ram[0x00F0] = 0x00
+                fx.ram[0x012E] = 0x00
+                z_trace = [fx.ram[0x0024]]
+                frames_to_land = 0
+                for _ in range(12):
+                    frames_to_land += 1
+                    step_jsl(fx, hover_addr, dbr=0x3A)
+                    if fx.ram[0x0070] == 0x00:
+                        break
+                    z_trace.append(fx.ram[0x0024])
+                self.assertEqual(fx.ram[0x0070], 0x00, f"{label}: failed to land within 12 frames ({z_trace})")
+                self.assertLessEqual(frames_to_land, 9, f"{label}: drop took too long ({frames_to_land}f)")
+                self.assertTrue(all(b < a for a, b in zip(z_trace, z_trace[1:])), f"{label}: Z must monotonically fall: {z_trace}")
+                self.assertEqual(fx.ram[CNT_DUST & 0xFFFF], 1, f"{label}: touchdown must spawn DashDust $1E")
+                self.assertEqual(fx.ram[LAST_DUST_A & 0xFFFF], 0x1E)
+                self.assertEqual(fx.ram[0x012E], 0x21, f"{label}: touchdown must play SFX2.$21 thud")
+                self.assertEqual((fx.ram[0x005D], fx.ram[0x004D]), (0x00, 0x00))
+                self.assertEqual((fx.ram[0x0024], fx.ram[0x0025], fx.ram[0x0029]), (0xFF, 0xFF, 0xFF))
 
     def test_pit_slip_skip_and_static_ow_uw_hooks(self) -> None:
         pit_addr = self.syms["DekuLink_SkipPitSlip"]

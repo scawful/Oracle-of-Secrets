@@ -36,21 +36,24 @@ OUT_4BPP = ROOT / "Data/graphics/items/deku_flower_pad.4bpp"
 # Universal OAM Palette 1 (SP1, ROM $1BD218 / PC 0x0DD218, OAM attr $23 / $63)
 FLOWER_LEGEND: dict[str, int] = {
     ".": 0,   # transparent
-    "w": 1,   # #FFFFFF pure white crisp petal highlight
+    "w": 1,   # #FFFFFF pure white crisp petal & stamen catchlight
+    "d": 2,   # #CD3110 deep russet-crimson outer petal rim & bud fold
     "g": 3,   # #398339 deep forest emerald outer sepal leaf
-    "l": 4,   # #52B494 bright sunlit emerald leaf highlight
-    "k": 5,   # #292929 ALTTP charcoal outline
-    "y": 6,   # #FFCD20 bright sunny Majora's Mask golden-yellow petal body
+    "l": 4,   # #52B494 bright sunlit emerald leaf vein highlight
+    "k": 5,   # #292929 ALTTP charcoal outline & leaf crease
+    "y": 6,   # #FFCD20 bright sunny Majora's Mask golden-yellow stamen
     "o": 7,   # #FF7331 warm amber-orange inner petal shading
     "B": 8,   # #000000 deep central burrow opening
     "t": 10,  # #CD5A31 warm burnt-ochre inner funnel depth
-    "r": 11,  # #B42929 deep rose-crimson petal tip shade
-    "p": 12,  # #E67373 iconic Majora's Mask coral-pink petal tip
+    "r": 11,  # #B42929 deep rose-crimson petal shade
+    "p": 12,  # #E67373 iconic Majora's Mask coral-pink petal body
+    "h": 14,  # #BDBBCD soft pearl-mist dewy rim highlight
 }
 
 SP1_PREVIEW_RGB: dict[int, tuple[int, int, int, int]] = {
     0:  (0, 0, 0, 0),
     1:  (255, 255, 255, 255),
+    2:  (205, 49, 16, 255),
     3:  (57, 131, 57, 255),
     4:  (82, 180, 148, 255),
     5:  (41, 41, 41, 255),
@@ -60,46 +63,47 @@ SP1_PREVIEW_RGB: dict[int, tuple[int, int, int, int]] = {
     10: (205, 90, 49, 255),
     11: (180, 41, 41, 255),
     12: (230, 115, 115, 255),
+    14: (189, 189, 205, 255),
 }
 
-# STATIC 32x32 Broad Multi-Lobed Emerald Leaf Rosette (left 16x32 half; right half is H-flipped).
-# Traced cleanly from the approved 32x32 Deku Flower base shape: broad rounded canopy, 4 sculpted
-# diagonal inner leaf lobes with sunlit highlights, notched lower skirt, and twin-tipped cradle.
-# Shared BYTE-FOR-BYTE between Open Pad and Bundled Bud so the emerald leaves underneath NEVER
-# move when the coral petals and golden stamen bundle up into the closed central bud!
+# STATIC 32x32 Stepped Emerald Leaf Rosette (left 16x32 half; right half is H-flipped).
+# Modeled directly on original_deku_flower_ref.png with selective green outlining (sel-out):
+# zero heavy black outer borders; dark forest emerald (g) contours, sunlit leaf ridges (l),
+# and crisp charcoal shadows (k) reserved strictly for recessed interior frond folds.
+# Shared BYTE-FOR-BYTE between Open Pad and Coiled Bud.
 MM_LEAF_BASE_LEFT: list[str] = [
-    "..........kkkkkk",  # 00 broad rounded upper emerald canopy
-    ".......kkkgggggg",  # 01
-    "....kkkgglgggggg",  # 02 sunlit upper leaf rim
-    "...kggkkkggggggg",  # 03 sculpted NW diagonal inner leaf lobe
-    "...kgkllgkkggggg",  # 04 bright sunlit inner lobe highlight
-    "..kggkllgggkkggg",  # 05 smooth dark inner lobe contour
-    "..kggklgggggkggg",  # 06
-    "..kggkggggggkggg",  # 07
-    "..kgggkggggkgggg",  # 08
-    "..kggggkggkggggg",  # 09 seamless center calyx bed
-    ".kgggggggggggggg",  # 10
-    ".kgggggggggggggg",  # 11 clean broad outer flank under W petal
-    ".kglgggggggggggg",  # 12 gentle mid-flank sunlit sheen (exposed on Bud!)
-    ".kglgggggggggggg",  # 13
-    ".kgggggggggggggg",  # 14
-    "kggggggggggggggg",  # 15 lower-flank emerald lobe peeks cleanly past W petal
-    "kgkggggkkggggggg",  # 16
-    "kggkkkkggkkggggg",  # 17 sculpted SW diagonal inner leaf lobe
-    ".kggggkggggkgggg",  # 18
-    "..kggklggggkgggg",  # 19 bright sunlit lower-diagonal lobe highlight
-    "...kglglggkggggg",  # 20 clean contour (zero stray dots when Bud reveals base)
-    "...kggllgkgggggg",  # 21
-    "...kggkkkggggggg",  # 22
-    "...kgggggggggggg",  # 23
-    "....kgkggggggggg",  # 24 lower-skirt notches
-    ".....k.kgggggggg",  # 25
-    "........kggggggg",  # 26 lush lower 6-o'clock cradle leaf
-    ".........kgggggg",  # 27
-    "..........kgllgg",  # 28 sunlit lower cradle accent
-    "...........kgggg",  # 29
-    "............kggk",  # 30 twin-tipped swallowtail base
-    ".............kk.",  # 31
+    "..........gggggg",  # 00 rounded upper crown foliage
+    ".......ggggggggg",  # 01
+    "....gggggggglggg",  # 02 sunlit upper leaf rib
+    "...gggkkkggglggg",  # 03 NW diagonal leaf shadow tuck
+    "...ggkllgggggggg",  # 04 NW sunlit leaf lobe
+    "..ggkllggggggggg",  # 05
+    "..ggkglggkgggggg",  # 06 smooth emerald inner frond fold
+    "..gggkggkgkggggg",  # 07
+    "..gggkgkgggggggg",  # 08
+    "..gggggkggllgggg",  # 09 inner calyx bed (exposed when closed!)
+    ".gggggggggglgggg",  # 10 West-mid leaf shoulder
+    ".gglggggggglgggg",  # 11 subtle outer highlight
+    "ggglgggggggggggg",  # 12 crisp serrated outer tip
+    ".ggggkkkgggggggg",  # 13 recessed dividing shadow line
+    ".ggllggggggggggg",  # 14 lower-flank sunlit ridge
+    "..gggggggggggggg",  # 15
+    "..ggggkkkggggggg",  # 16 SW diagonal leaf upper shadow tuck
+    "ggggkggggggggggg",  # 17 SW diagonal leaf body
+    ".gggkkgglggggggg",  # 18 SW sunlit leaf lobe
+    "..ggkggllggggggg",  # 19
+    "...gkllggggggggg",  # 20
+    "...ggkllgggggggg",  # 21 SW leaf lower contour
+    "...gggkkgggggggg",  # 22
+    "...ggggggggggggg",  # 23
+    "....gggglggggggg",  # 24 lower swallowtail rib highlight
+    ".....g.gggglgggg",  # 25
+    ".........ggglggg",  # 26 6-o'clock cradle sunlit vein
+    "..........gglggg",  # 27
+    "..........gggggg",  # 28
+    "...........ggggg",  # 29
+    "............gggg",  # 30
+    ".............g..",  # 31
 ]
 
 
@@ -113,72 +117,72 @@ def _overlay_art(base: list[str], overlay: list[str]) -> list[str]:
     return out
 
 
-# Open 32x32 Deku Flower Petals & Bumpy Stamen Ring (composited over static MM_LEAF_BASE_LEFT):
-# 4 lush coral-pink/orange outer petals (N/S/E/W) + intricate two-ring bumpy golden-yellow central
-# stamen crown with warm ochre/charcoal crevices around the rounded deep black center burrow.
+# Open 32x32 Deku Flower Launch Pad (composited over MM_LEAF_BASE_LEFT):
+# Lush 4 coral-rose petals with rose sel-out (r -> p -> smooth cream w), wide 18px circular
+# beaded burnt-amber/gold stamen crown (t/y/o/k), and recessed charcoal-to-black burrow throat (k/B).
 MM_OPEN_PETALS_LEFT: list[str] = [
-    ".............kkk",  # 00 crisp dark outline on North petal apex
-    "............krrp",  # 01 deep rose-crimson petal rim
-    "...........krppp",  # 02 full 10px wide lush North coral-pink petal
-    "...........krppw",  # 03 smooth curved pearlescent dome sheen
-    "...........krpww",  # 04
-    "...........krppk",  # 05 stamen 12-o'clock top nodule outline
-    "............kkky",  # 06 bright golden 12-o'clock stamen nodule
-    "...........kkyky",  # 07 distinct bumpy outer golden nodules
-    "..........kyyktk",  # 08 warm ochre-gold inner ring depth
-    "....rrrr..kyktty",  # 09 West petal upper rim + bright inner-top stamen bump
-    "..rrpppr.kykkyot",  # 10 notched West coral-pink petal
-    ".rpppppppkktktkB",  # 11 clean petal-to-stamen seam + dark burrow opens
-    "rpppppwpkyykyoBB",  # 12 bumpy golden side stamen + deep black burrow core
-    "rppppwwpkyokykBB",  # 13 smooth centered pearlescent sheen on West petal
-    "rpppppwpkktktkkt",  # 14 warm dark-rimmed oval burrow bottom + inner ring
-    ".rrppppprkykktyy",  # 15 bright golden 6-o'clock inner stamen bump
-    "..rrrrrk.kyykktk",  # 16 West petal lower rose rim + distinct bump groove
-    "..........kttkty",  # 17 warm ochre underside + lower golden bump
-    "...........kkyky",  # 18 lower outer bumpy golden nodules
-    "...........krkkt",  # 19 South foreground coral petal (10px wide, 9px tall)
-    "...........krpkk",  # 20 clean dark rim below stamen ring
-    "...........krpww",  # 21 smooth curved pearlescent inner highlight
-    "...........krppw",  # 22
-    "...........krppp",  # 23 lush coral-pink foreground petal body
-    "...........krppp",  # 24
-    "...........krrpp",  # 25 deep rose-crimson curved bottom edge
-    "............krrr",  # 26
-    ".............kkk",  # 27 clean dark border separating petal from lower leaf
+    "..............rr",  # 00 North petal rose sel-out rim
+    ".............rpp",  # 01 coral petal dome
+    "............rpwp",  # 02 warm sunlit creamy inner bloom
+    "............rpww",  # 03
+    "............rppw",  # 04 soft coral fade
+    "............rtdt",  # 05 tucked petal base crease
+    "..........kkttyk",  # 06 12-o'clock beaded gold crown top
+    ".........ktttyot",  # 07 outer amber ring + bead
+    "........ktyktykt",  # 08 circular crown ring curvature
+    "....rrrrktytktyt",  # 09 West petal rose sel-out rim + gold crown edge
+    ".rrpppppdrtyotyk",  # 10 broad West petal + wide circular gold crown (col 8!)
+    ".rpppppwprtytkkB",  # 11 sunlit cream inner bloom + shaded burrow rim (k->B)
+    "rpppppwwptoytkBB",  # 12 peak petal highlight + recessed burrow core
+    "rpppppwwptyotkkB",  # 13 warm amber inner collar cradling lower pit
+    "rpppppwwptkoyttk",  # 14 lower crown nodules
+    "grpppppprtytoyto",  # 15 West petal lower rose sel-out + ring curve
+    ".krrrrrkktytyktk",  # 16 crisp shadow tuck under West petal
+    "........ktkyktot",  # 17 lower outer crown beads
+    ".........kttyykt",  # 18 6-o'clock crown bottom rim
+    "...........krrtd",  # 19 South foreground petal tucked shadow crease
+    "...........rppww",  # 20 South petal sunlit cream inner bloom
+    "...........rpwww",  # 21
+    "...........rppww",  # 22
+    "...........rpppp",  # 23 smooth coral petal slope
+    "............rppp",  # 24
+    "............rppp",  # 25
+    "............rppp",  # 26
+    ".............rrr",  # 27 South petal rose sel-out bottom rim
     "................",  # 28
     "................",  # 29
     "................",  # 30
     "................",  # 31
 ]
 
-# Burrowed / Bundled 32x32 Deku Flower Bud (composited over EXACT SAME static MM_LEAF_BASE_LEFT):
-# Compact pointed coral-and-gold tulip bud closed right over the central burrow, exposing the
-# entire broad multi-lobed emerald leaf rosette rock-solid underneath!
+# Burrowed / Closed 32x32 Botanical Coiled Bud (composited over EXACT SAME MM_LEAF_BASE_LEFT):
+# Plump rounded tulip-lotus rosebud with soft rose sel-out (r -> p -> w) and overlapping spiral
+# folds peeking a warm gold heart, cupped by pointed upturned emerald sepal bracts (g/l) + central rib.
 MM_COILED_PETALS_LEFT: list[str] = [
     "................",  # 00
     "................",  # 01
     "................",  # 02
     "................",  # 03
-    "................",  # 04
-    "..............kk",  # 05 crisp pointed closed tulip bud apex
-    ".............krr",  # 06 folded rose-coral outer petal tips
-    "............krpp",  # 07
-    "...........krpww",  # 08 soft pearlescent folded petal tip sheen
-    "..........krwpyy",  # 09 golden-yellow stamen tucked cleanly inside folds
-    ".........krppyty",  # 10
-    "........krppoyty",  # 11 plump coral-pink + warm golden-amber folded petals
-    "........krppoyoy",  # 12
-    "........krppoyyy",  # 13 crisp folded golden center ridge
-    "........krppoyoy",  # 14
-    "........krrpoyoy",  # 15
-    ".........krrpoyo",  # 16
-    ".........kkrrpyo",  # 17
-    "..........kkrpto",  # 18 warm ochre folded calyx base
-    "...........kkttk",  # 19 compact tapered bud nestled into emerald rosette
-    "............kkkk",  # 20
-    "................",  # 21
-    "................",  # 22
-    "................",  # 23
+    "..............rr",  # 04 tightly coiled rosebud apex
+    ".............rpp",  # 05 curled inner petal lip
+    "...........rrpwp",  # 06 rounded upper petal curve + soft inner sheen
+    "..........rppprp",  # 07 smooth overlapping spiral petal seam (sel-out r, zero black wire!)
+    ".........rppwprp",  # 08 rounded coral cheek swelling outward
+    "........rppwwpdp",  # 09 sunlit cream highlight along curved outer petal
+    "........rpwwprdy",  # 10 subtle warm gold bud heart peeking inside folded seam
+    ".......rppwprroy",  # 11 lush plump lotus petal body wrapping inward
+    ".......rppprrdot",  # 12 deeper shaded crimson fold along bud waist
+    ".......rrppprrdk",  # 13 curved petal base meets upturned sepal tips!
+    "........rrpprggr",  # 14 pointing emerald center bract rises symmetrically!
+    "........ggprgglk",  # 15 twin lateral & central green sepal bracts clasping rosebud!
+    "........gllgggll",  # 16 sunlit curved emerald calyx leaves wrapping bud base
+    ".........kglgggg",  # 17 recessed shadow tuck under outer sepal lobe
+    ".........kggllgg",  # 18 sunlit calyx cup ribs converging down
+    "..........kkglgg",  # 19 crisp calyx stem cradle
+    "...........kgglk",  # 20
+    "............kggk",  # 21 sculpted central stem base blending cleanly into 6-o'clock cradle
+    ".............klg",  # 22
+    ".............kgg",  # 23
     "................",  # 24
     "................",  # 25
     "................",  # 26

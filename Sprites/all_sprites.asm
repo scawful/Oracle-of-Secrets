@@ -296,6 +296,15 @@ incsrc "Sprites/Enemies/helmet_chuchu.asm"
 incsrc "Sprites/Enemies/thunder_ghost.asm"
 %log_end("thunder_ghost", !LOG_SPRITES)
 
+; Predeclare Wave 2 NMI upload flags so switch_track.asm / minecart.asm / village_animals.asm
+; emit their JSL hooks even when included before minecart_4bpp.asm / cats_cuccos_4bpp.asm.
+if not(defined("MINECART_4BPP_NMI_UPLOAD"))
+  !MINECART_4BPP_NMI_UPLOAD = 1
+endif
+if not(defined("CATS_CUCCOS_4BPP_NMI_UPLOAD"))
+  !CATS_CUCCOS_4BPP_NMI_UPLOAD = 1
+endif
+
 %log_start("switch_track", !LOG_SPRITES)
 incsrc "Sprites/Objects/switch_track.asm"
 %log_end("switch_track", !LOG_SPRITES)
@@ -575,6 +584,16 @@ incsrc "Sprites/NPCs/sky_wind_tribe.asm"
 incsrc "Sprites/NPCs/running_man_4bpp.asm"
 %log_end("running_man_4bpp", !LOG_SPRITES)
 
+; Minecarts ($A3) & SwitchTrack ($B0) 4BPP Slot 1 + SP-6: Bank $74 tail ($74D200+); 0 B in Bank $30-$32/$2B.
+%log_start("minecart_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Objects/minecart_4bpp.asm"
+%log_end("minecart_4bpp", !LOG_SPRITES)
+
+; Village Cats ($28 Action 3) & Cuccos ($0B) 4BPP LW SP4: Bank $73 ($739E00+); 0 B in Bank $30-$32.
+%log_start("cats_cuccos_4bpp", !LOG_SPRITES)
+incsrc "Sprites/NPCs/cats_cuccos_4bpp.asm"
+%log_end("cats_cuccos_4bpp", !LOG_SPRITES)
+
 ; Light World Koume & Kotake ($2E): Bank $6D ($6DCB00+); 0 B in Bank $32/$2B.
 %log_start("glacia_lw_witches", !LOG_SPRITES)
 incsrc "Sprites/NPCs/glacia_lw_witches.asm"
@@ -715,3 +734,13 @@ assert AbyssGbcMiniBoss_PC_After == AbyssGbcMiniBoss_PC_Before, "abyss_gbc_minib
 
 ; Lane 7 Eon Abyss GBC enemy skins + variants (Bank $6F/$70 only; 0 B in $2B/$2C/$32).
 incsrc "Sprites/Enemies/abyss_gbc_enemies.asm"
+
+; Goron Mines King Dodongo ($92, Bank $70 tail) & Captain Kydrog ($7B/$CB, Bank $71).
+; Zero bytes consumed in Bank $2B/$2C/$30-$32.
+%log_start("king_dodongo_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Bosses/king_dodongo_4bpp.asm"
+%log_end("king_dodongo_4bpp", !LOG_SPRITES)
+
+%log_start("kydrog_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Bosses/kydrog_4bpp.asm"
+%log_end("kydrog_4bpp", !LOG_SPRITES)

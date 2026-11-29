@@ -184,6 +184,9 @@ Sprite_Minecart_Long:
   PHB : PHK : PLB
   JSL Goron88_SharedStopOccupancy
   LDA.w SprAction,X : CMP.b #$07 : BEQ .SpriteIsNotActive
+if defined("MINECART_4BPP_NMI_UPLOAD")
+  JSL Minecart_EnsureVramLoaded|$800000
+endif
   JSR Sprite_Minecart_DrawTop    ; Draw behind Link
   JSR Sprite_Minecart_DrawBottom ; Draw in front of Link
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -246,6 +249,9 @@ Sprite_Minecart_Prep:
     LDA.w !MinecartTrackY, Y : CMP.w SprCachedY : BNE .killMinecart
       SEP #$20
   .active1
+if defined("MINECART_4BPP_NMI_UPLOAD")
+  JSL Minecart_EnsureVramLoaded|$800000
+endif
 
   STZ.w !MinecartTrailingPoints, X
   STZ.w !MinecartLeavingYardStop, X

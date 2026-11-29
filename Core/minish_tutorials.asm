@@ -19,11 +19,13 @@ MinishTutorialPointers:
   ; LDA [$04],Y ($0EC50B), so each override must replace all three bytes.
   PHA
   LDA.w #MinishTutorial_038 : STA.l $7F71C0+($038*3)
+  LDA.w #EonOwl_0E6 : STA.l $7F71C0+($0E6*3)
   LDA.w #MinishTutorial_15B : STA.l $7F71C0+($15B*3)
   LDA.w #MinishTutorial_15C : STA.l $7F71C0+($15C*3)
   LDA.w #FinaleTriforceSpeech_173 : STA.l $7F71C0+($173*3) ; Core/finale_triforce_speech.asm
   SEP #$20
   LDA.b #MinishTutorial_038>>16 : STA.l $7F71C2+($038*3)
+  LDA.b #EonOwl_0E6>>16 : STA.l $7F71C2+($0E6*3)
   LDA.b #MinishTutorial_15B>>16 : STA.l $7F71C2+($15B*3)
   LDA.b #MinishTutorial_15C>>16 : STA.l $7F71C2+($15C*3)
   LDA.b #FinaleTriforceSpeech_173>>16 : STA.l $7F71C2+($173*3)
@@ -85,6 +87,26 @@ MinishTutorial_15C:
   db $2D, $2E, $26, $29, $3E, $73, $12, $2D, $1E, $29, $59, $28, $1F, $1F, $59, $1A
   db $27, $1D, $59, $1B, $1A, $1C, $24, $59, $28, $27, $59, $2D, $28, $59, $20, $2B
   db $28, $30, $41, $7F
+
+EonOwl_0E6:
+; Approved 3-box $50 Eon Abyss Owl text (scawful 2026-11-29, DECISIONS_2026-11-29.md §2; mirrors Core/messages.org ** E6):
+; Hoo hoo! The Moon Pearl has[2]lifted the curse, [L], yet[3]you are not alone here.[K][V]Tiny critters dwell in the[V]Forest of Dreams, using paths[V]and doors too small for you.[K][V]Stand still on a hollow stump[V]to walk as they do. The blade[V]waits at the forest's heart.
+  db $07, $28, $28, $59, $21, $28, $28, $3E, $59, $13, $21, $1E, $59, $0C, $28, $28
+  db $27, $59, $0F, $1E, $1A, $2B, $25, $59, $21, $1A, $2C, $75, $25, $22, $1F, $2D
+  db $1E, $1D, $59, $2D, $21, $1E, $59, $1C, $2E, $2B, $2C, $1E, $42, $59, $6A, $42
+  db $59, $32, $1E, $2D, $76, $32, $28, $2E, $59, $1A, $2B, $1E, $59, $27, $28, $2D
+  db $59, $1A, $25, $28, $27, $1E, $59, $21, $1E, $2B, $1E, $41, $7E, $73, $13, $22
+  db $27, $32, $59, $1C, $2B, $22, $2D, $2D, $1E, $2B, $2C, $59, $1D, $30, $1E, $25
+  db $25, $59, $22, $27, $59, $2D, $21, $1E, $73, $05, $28, $2B, $1E, $2C, $2D, $59
+  db $28, $1F, $59, $03, $2B, $1E, $1A, $26, $2C, $42, $59, $2E, $2C, $22, $27, $20
+  db $59, $29, $1A, $2D, $21, $2C, $73, $1A, $27, $1D, $59, $1D, $28, $28, $2B, $2C
+  db $59, $2D, $28, $28, $59, $2C, $26, $1A, $25, $25, $59, $1F, $28, $2B, $59, $32
+  db $28, $2E, $41, $7E, $73, $12, $2D, $1A, $27, $1D, $59, $2C, $2D, $22, $25, $25
+  db $59, $28, $27, $59, $1A, $59, $21, $28, $25, $25, $28, $30, $59, $2C, $2D, $2E
+  db $26, $29, $73, $2D, $28, $59, $30, $1A, $25, $24, $59, $1A, $2C, $59, $2D, $21
+  db $1E, $32, $59, $1D, $28, $41, $59, $13, $21, $1E, $59, $1B, $25, $1A, $1D, $1E
+  db $73, $30, $1A, $22, $2D, $2C, $59, $1A, $2D, $59, $2D, $21, $1E, $59, $1F, $28
+  db $2B, $1E, $2C, $2D, $51, $2C, $59, $21, $1E, $1A, $2B, $2D, $41, $7F
 
 ; Share the existing dialogue allocation; progression owns $2FFE00 onward.
 assert pc() <= $2FFE00, "Minish tutorials crossed dialogue allocation"

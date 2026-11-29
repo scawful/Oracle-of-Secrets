@@ -149,7 +149,16 @@ AbyssGbc_RemapBg:
 .abyss
   PHX
   REP #$20
-  LDA.l $7E00A0 : CMP.w #$0128 : BCS .pop
+  LDA.l $7E00A0 : CMP.w #$0150 : BCS .pop
+  CMP.w #$014B : BEQ .minish_props
+  CMP.w #$014D : BNE .style
+.minish_props
+  CPX.w #$000F : BNE .style
+  LDA.w #SourceGlobalSheet_E6_w3 : STA.b $C8
+  SEP #$20
+  LDA.b #SourceGlobalSheet_E6_w3>>16 : STA.b $CA
+  BRA .pop
+.style
   TAX
   SEP #$20
   LDA.l AbyssGbc_RoomStyle,X : BEQ .pop
@@ -283,7 +292,7 @@ AbyssGbc_GetStyle:
   RTS
 .abyss
   REP #$30
-  LDA.l $7E00A0 : CMP.w #$0128 : BCS .wide_none
+  LDA.l $7E00A0 : CMP.w #$0150 : BCS .wide_none
   TAX
   LDA.l AbyssGbc_RoomStyle,X
   SEP #$30

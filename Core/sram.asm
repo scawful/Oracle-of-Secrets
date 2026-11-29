@@ -558,7 +558,7 @@ EonOwlFlags             = $7EF3A7
 !EonOwl_ArrivalTalked      = $01  ; bit 0 - first Abyss appearance done
 !EonOwl_SwordTalked        = $02  ; bit 1 - second Abyss appearance ($E6) done
 !EonOwl_KaeporaTalked      = $04  ; bit 2 - Kaepora ($0E) talk done
-!EonOwl_SoaringTaught      = $08  ; bit 3 - windmill Owl ($63) taught Soaring
+!EonOwl_AbyssSoaringTaught = $08  ; bit 3 - windmill Owl ($63) taught Abyss Soaring
 
 ; ---------------------------------------------------------
 ; Water Gate States ($7EF411)
@@ -1177,6 +1177,22 @@ GlaciaWitchesFlags            = $7EF483
   !GlaciaWitches_CourtyardDone = $01 ; bit 0 - OW $06 Glacia Estate courtyard ambush seen
   !GlaciaWitches_MountainDone  = $02 ; bit 1 - OW $07 Snow Mountain path ambush seen
 assert GlaciaWitchesFlags+1 <= $7EF49F, "GlaciaWitches SRAM overlapped $7EF49F"
+
+; Toto Ranch Cucco Roundup ($7EF485), Sprites/NPCs/ranch_cucco_roundup.asm.
+; Allocated 2026-11-28 from FreeBlock_Dreams inside the vanilla five-page save
+; checksum ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; decisions.org named $7EF310 (FreeBlock_Items), but $7EF300-$7EF33F is also
+; the vanilla OW event-flag row for special areas $80-$BF ($7EF280,X), and only
+; $A0-$BF is remapped (Overworld/lyra_tail_events.asm): Lyra Sea map $90 would
+; share $7EF310. $7EF484 is claimed by SkyQuestFlags on agy/sky-arc-* branches.
+!CUCCO_ROUNDUP_SRAM_DEFINED = 1
+TotoCuccoRoundupFlags         = $7EF485
+  !CuccoRoundup_EastPen      = $01 ; bit 0 - East Coop Pen Cucco is home
+  !CuccoRoundup_WestPaddock  = $02 ; bit 1 - West Crop Paddock Cucco is home
+  !CuccoRoundup_SouthCorner  = $04 ; bit 2 - SE Crop Corner Cucco is home
+  !CuccoRoundup_All          = $07
+  !CuccoRoundup_RunnerRematch = $08 ; bit 3 - Running Man ($74) Bunny Hood rematch prize claimed
+assert TotoCuccoRoundupFlags+1 <= $7EF49F, "TotoCuccoRoundupFlags overlapped $7EF49F"
 
 ; =========================================================
 ; Jabu offering route & OOA water level state.

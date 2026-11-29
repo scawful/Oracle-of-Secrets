@@ -97,6 +97,16 @@ Sprite_Kydrog_Long:
         JSR KydrogPatrol_Main
         BRA .SpriteIsNotActive
     .kydrog
+    LDA.w SprMiscC, X : BEQ .skip_4bpp
+      CMP.b #$01 : BEQ .slot1_4bpp
+        LDA.b #$00 : BRA .do_ensure_4bpp
+      .slot1_4bpp
+        LDA.b #$01
+      .do_ensure_4bpp
+      JSL Kydrog4bpp_EnsureNpcLoaded|$800000
+    .skip_4bpp
+  else
+    LDA.b #$00 : JSL Kydrog4bpp_EnsureNpcLoaded|$800000
   endif
   JSR Sprite_Kydrog_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -110,10 +120,14 @@ Sprite_Kydrog_Prep:
 {
   PHB : PHK : PLB
   LDA.l $7EF300 : BEQ .PlayIntro
+    JSL Kydrog4bpp_RestorePalette|$800000
     STZ.w SprState, X ; Kill the sprite
     PLB
     RTL
   .PlayIntro
+  if !ENABLE_GLADE_AMBUSH == 0
+    LDA.b #$00 : JSL Kydrog4bpp_EnsureNpcLoaded|$800000
+  endif
   if !ENABLE_GLADE_AMBUSH == 1
     LDA.b #$00 : STA.l GladeCameraTargetY
     STZ.w SprMiscA, X
