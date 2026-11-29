@@ -132,7 +132,9 @@ CustomGfx_InvalidateVramCaches:
       STA.l Minecart_VramState : STA.l Cat_VramState : STA.l Cucco_VramState
     endif
   endif
-  if defined("KYDROG_NMI_UPLOAD")
+  ; Sprites/Bosses/kydrog_4bpp.asm sets !KYDROG_NMI_UPLOAD after this file is
+  ; assembled, so defined() here was always false. Key off the module flag.
+  if !DISABLE_SPRITES == 0
     JSL Kydrog4bpp_OnCustomGfxAndSlot1|$800000
   elseif defined("NMI_ARBITER_DEFINED")
     JSL Slot1_InvalidateAll|$800000
