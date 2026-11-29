@@ -717,24 +717,15 @@ A delightful meeting,
 [V]       No way[CH2I]
 
 ** E6 - Eon Abyss Owl
-Hoo hoo! [L], lost in
-[2]this dark abyss, are you?[K]
-[V]This realm is a mirror,
-[V]a reflection of forgotten
-[V]dreams and shadowed paths.[K]
-[V]Though you hold the Moon
-[V]Pearl, beware, for not all
-[V]is as it seems in the Abyss.[K]
-[V]Deep in the Forest of Dreams,
-[V]where echoes of the old
-[V]world still linger.[K]
-[V]There, a sword awaits you,
-[V]a blade to cut through the
-[V]veil of deception.[K]
-[V]But remember, young one,
-[V]even the sharpest blade
-[V]cannot sever all bonds.[K]
-[V]Hoo hoo![K]
+Hoo hoo! The Moon Pearl has
+[2]lifted the curse, [L], yet
+[3]you are not alone here.[K]
+[V]Tiny critters dwell in the
+[V]Forest of Dreams, using paths
+[V]and doors too small for you.[K]
+[V]Stand still on a hollow stump
+[V]to walk as they do. The blade
+[V]waits at the forest's heart.
 
 ** E9 - Happy Mask Salesman
 Oh my, oh my! [L], my dear

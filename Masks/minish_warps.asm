@@ -403,7 +403,7 @@ MinishWarp_CheckAndTrigger:
 .next_entry
   REP #$20
   TXA : CLC : ADC.w #!MINISH_WARP_ENTRY_SIZE : TAX
-  BRA .scan_loop
+  BRL .scan_loop
 
 .suppressed_far
   JMP .suppressed
