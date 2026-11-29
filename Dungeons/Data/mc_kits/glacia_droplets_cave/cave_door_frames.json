@@ -112,7 +112,11 @@
     "312A": "CaveArt_Movingkey_W",
     "3142": "CaveArt_Movingshutter_W",
     "318A": "CaveArt_Movingkey_E",
-    "31A2": "CaveArt_Movingshutter_E"
+    "31A2": "CaveArt_Movingshutter_E",
+    "2866": "CaveArt_Passage_N",
+    "2B28": "CaveArt_Passage_S",
+    "2D72": "CaveArt_Passage_W",
+    "2F72": "CaveArt_Passage_E"
   },
   "stamps": {
     "CaveArt_Passage_N": {

@@ -162,10 +162,10 @@
     "2A98": "GraveyardArt_Cracked_S",
     "2CFA": "GraveyardArt_Cracked_W",
     "2EFA": "GraveyardArt_Cracked_E",
-    "281E": "GraveyardArt_Shutter_N",
-    "2AE0": "GraveyardArt_Shutter_S",
-    "2D2A": "GraveyardArt_Shutter_W",
-    "2F2A": "GraveyardArt_Shutter_E",
+    "281E": "GraveyardArt_Cracked_N",
+    "2AE0": "GraveyardArt_Cracked_S",
+    "2D2A": "GraveyardArt_Cracked_W",
+    "2F2A": "GraveyardArt_Cracked_E",
     "290E": "GraveyardArt_Passage_N",
     "2926": "GraveyardArt_Passage_N",
     "2BD0": "GraveyardArt_Passage_S",
@@ -491,7 +491,7 @@
         "$88CB",
         "$48CC",
         "$0CEA",
-        "$0CF0",
+        "$4CF0",
         "$08CC",
         "$C8CB"
       ],
@@ -499,7 +499,7 @@
         "$08CE",
         "$88CF",
         "$8CF1",
-        "$8CF2",
+        "$CCF2",
         "$C8CF",
         "$48CE"
       ]
@@ -509,7 +509,7 @@
         "$88CE",
         "$08CF",
         "$0CEA",
-        "$0CF0",
+        "$4CF0",
         "$48CF",
         "$C8CE"
       ],
@@ -517,7 +517,7 @@
         "$08CB",
         "$C8CC",
         "$8CF1",
-        "$8CF2",
+        "$CCF2",
         "$88CC",
         "$48CB"
       ],
@@ -554,8 +554,8 @@
       [
         "$88D9",
         "$C8DA",
-        "$8CF3",
-        "$CCF4"
+        "$0CF3",
+        "$4CF4"
       ],
       [
         "$08DB",
@@ -590,8 +590,8 @@
         "$48D5"
       ],
       [
-        "$8CF3",
-        "$CCF4",
+        "$0CF3",
+        "$4CF4",
         "$88DA",
         "$C8D9"
       ],
