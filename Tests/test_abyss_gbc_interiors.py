@@ -555,14 +555,16 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
                             self.assertEqual(got_ptr, expected_ptr)
                             self.assertEqual(f.cpu.x, sheet)
 
-                        # 3. Slot 7 ($0F) and vanilla-pass sheets keep vanilla pointer
+                        # 3. Slot 7 ($0F) loads E6 prop sheet in $14B-$14D and stays vanilla elsewhere;
+                        #    other vanilla-pass sheets always keep vanilla pointer.
                         for sheet in [0x0F, *passthrough_sheets]:
                             f.put(0x00C8, 0x44)
                             f.put(0x00C9, 0x55)
                             f.put(0x00CA, 0x66)
                             _run_call(f, "AbyssGbc_RemapBg", long_return=True, m8=True, x8=False, x=sheet)
                             got_ptr = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
-                            self.assertEqual(got_ptr, 0x665544)
+                            expected_unchanged = 0x44A000 if (sheet == 0x0F and room in (0x14B, 0x14C, 0x14D)) else 0x665544
+                            self.assertEqual(got_ptr, expected_unchanged)
                             self.assertEqual(f.cpu.x, sheet)
 
                         # 4. AbyssGbc_PalWrap overwrites aux BG rows 2-7 with style palette

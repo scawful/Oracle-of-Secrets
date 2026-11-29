@@ -64,14 +64,7 @@ org $62A800 ; @manifest-org-bank=$62
 MinishWarps_Bank62Start:
 
 macro MinishWarpEntry(src_flags, src_id, tx_min, tx_max, ty_min, ty_max, req_dir, dst_kind, dst_id, dst_x, dst_y, dst_dir)
-  db <src_flags>
-  dw <src_id>
-  db <tx_min>, <tx_max>, <ty_min>, <ty_max>
-  db <req_dir>
-  db <dst_kind>
-  dw <dst_id>
-  dw <dst_x>, <dst_y>
-  db <dst_dir>
+  db <src_flags> : dw <src_id> : db <tx_min>, <tx_max>, <ty_min>, <ty_max>, <req_dir>, <dst_kind> : dw <dst_id>, <dst_x>, <dst_y> : db <dst_dir>
 endmacro
 
 ; -----------------------------------------------------------------------------
