@@ -445,6 +445,7 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 if should_stamp:
                     self.assertEqual(cnt, 0x0100, f"room ${room:03X} should stamp DFR1 frame")
                     first_word = f.get(0x7E2176) | (f.get(0x7E2177) << 8)  # origin $0180 + $FFF6 = $0176
+                    crown_word = f.get(0x7E217A) | (f.get(0x7E217B) << 8)  # col 2 arch crown
                     label_map = {
                         0x00BE: "Oracle_CaveArt_Passage_N",
                         0x00CB: "Oracle_EstateArt_Passage_N",
@@ -454,14 +455,26 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         0x005F: "Oracle_D2TailArt_Passage_N",
                     }
                     art_tbl = _snes_to_pc(self.labels[label_map[room]])
-                    self.assertEqual(first_word, struct.unpack_from("<H", self.rom, art_tbl)[0])
+                    art_w0, _, art_w2 = struct.unpack_from("<HHH", self.rom, art_tbl)
+                    if art_w0 == 0xFFFF:
+                        self.assertEqual(first_word, 0x0042, f"room ${room:03X} $FFFF corner should preserve coping")
+                    else:
+                        self.assertEqual(first_word, art_w0)
+                    self.assertEqual(crown_word, art_w2)
                 else:
                     self.assertEqual(cnt, 0x0000, f"non-DFR1 room ${room:03X} must not stamp door frame")
 
-            # 3. EstateDoor_GrandExit: DFR1 $82 (0x0DB) skips EstateDoor_GrandExitVanilla (rows 0..1 preserved),
+            # 3. EstateDoor_GrandExit: DFR1 $82/$85/$90 skips EstateDoor_GrandExitVanilla (rows 0..1 preserved),
             #    while non-DFR1 / Abyss (0x005, 0x073, or 0x0DB @ $40) dispatches to .vanilla ($019DA2).
+            ge_label_map = {
+                0x00DB: "Oracle_EstateArt_Grandexit_S",
+                0x005F: "Oracle_D2TailArt_Grandexit_S",
+                0x0028: "Oracle_D4ZoraArt_Grandexit_S",
+            }
             for room, world, seed_val, expect_dfr1 in (
                 (0x00DB, 0x00, 0x1111, True),
+                (0x005F, 0x00, 0x1111, True),
+                (0x0028, 0x00, 0x1111, True),
                 (0x00DB, 0x40, 0x1111, False),
                 (0x0073, 0x00, 0x1111, False),
                 (0x0005, 0x00, 0x1111, False),
@@ -485,8 +498,8 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         for col in range(10):
                             got_top = f.get(0x7E2000 + row_off + col * 2) | (f.get(0x7E2000 + row_off + col * 2 + 1) << 8)
                             self.assertEqual(got_top, seed_val, f"row above Grandexit_S overwritten at {row_off + col * 2:#x}")
-                    # Row 2 ($0700) begins Oracle_EstateArt_Grandexit_S
-                    ge_pc = _snes_to_pc(self.labels["Oracle_EstateArt_Grandexit_S"])
+                    # Row 2 ($0700) begins Grandexit_S
+                    ge_pc = _snes_to_pc(self.labels[ge_label_map[room]])
                     self.assertEqual(
                         f.get(0x7E2700) | (f.get(0x7E2701) << 8),
                         struct.unpack_from("<H", self.rom, ge_pc)[0],
