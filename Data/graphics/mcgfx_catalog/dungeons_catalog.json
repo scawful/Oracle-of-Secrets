@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "catalog_type": "dungeons",
-  "generated_at": "2026-11-28T19:34:29Z",
-  "rebuilt_root": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons",
+  "generated_at": "2026-11-28T22:38:14Z",
+  "rebuilt_root": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons",
   "sheet_inventory": {
     "DeepwoodShrine1.png": {
       "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/DeepwoodShrine1.png",
@@ -607,6 +607,206 @@
       "sha256": "c6a00d5fe1861036b33287e3f6bbfdc183c77c8f55a150fb912061a101b8e05d",
       "shares_upper_half_with": "Sewer1.png [y=128..256]"
     },
+    "LakeHylia1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia1.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p1",
+      "sha256": "7f0a6e8b2b0750dbd382bce0aef3db93ea5e40161ff6da0c822939172a2f176b",
+      "palbar_y": 128,
+      "palbar_bg_rgb": [
+        248,
+        0,
+        248
+      ],
+      "palbar_swatches_15": [
+        [
+          48,
+          32,
+          112
+        ],
+        [
+          104,
+          88,
+          112
+        ],
+        [
+          136,
+          112,
+          112
+        ],
+        [
+          176,
+          160,
+          144
+        ],
+        [
+          216,
+          184,
+          168
+        ],
+        [
+          112,
+          168,
+          240
+        ],
+        [
+          112,
+          200,
+          248
+        ],
+        [
+          184,
+          232,
+          248
+        ],
+        [
+          32,
+          40,
+          168
+        ],
+        [
+          40,
+          80,
+          192
+        ],
+        [
+          56,
+          136,
+          216
+        ],
+        [
+          64,
+          176,
+          232
+        ],
+        [
+          128,
+          200,
+          240
+        ],
+        [
+          192,
+          232,
+          248
+        ],
+        [
+          240,
+          248,
+          248
+        ]
+      ]
+    },
+    "LakeHylia2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/LakeHylia2.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p2",
+      "sha256": "4a0028d86469853f832c4839595c36d2e5da7bb4c482d687082b4bca50426b49",
+      "shares_upper_half_with": "LakeHylia1.png [y=128..256]"
+    },
+    "Mountain1.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain1.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p1",
+      "sha256": "fae9d88ac23881b9a403b1919a6b96f1a06fc7fbfaeb7001064c5596659e7f9b",
+      "palbar_y": 128,
+      "palbar_bg_rgb": [
+        176,
+        128,
+        248
+      ],
+      "palbar_swatches_15": [
+        [
+          24,
+          16,
+          16
+        ],
+        [
+          80,
+          32,
+          40
+        ],
+        [
+          128,
+          40,
+          48
+        ],
+        [
+          152,
+          64,
+          56
+        ],
+        [
+          192,
+          120,
+          56
+        ],
+        [
+          216,
+          152,
+          56
+        ],
+        [
+          232,
+          184,
+          56
+        ],
+        [
+          104,
+          48,
+          40
+        ],
+        [
+          152,
+          72,
+          40
+        ],
+        [
+          192,
+          104,
+          48
+        ],
+        [
+          208,
+          128,
+          56
+        ],
+        [
+          248,
+          0,
+          248
+        ],
+        [
+          184,
+          112,
+          56
+        ],
+        [
+          208,
+          152,
+          64
+        ],
+        [
+          240,
+          208,
+          64
+        ]
+      ]
+    },
+    "Mountain2.png": {
+      "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Mountain2.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB",
+      "format": "mcgfx_vram_p2",
+      "sha256": "d977530ac34b97f6ec85c11d52a5474a9f1acdc7f200dbf32e58757a8f1fdb88",
+      "shares_upper_half_with": "Mountain1.png [y=128..256]"
+    },
     "minish_dungeon_01.png": {
       "path": "/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/Christmas_Present_2/_MC Style/minish_dungeon_01.png",
       "width": 480,
@@ -701,10 +901,12 @@
       ],
       "h_sym": 0.727,
       "v_sym": 0.359,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_switch_round_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_switch_round_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -724,10 +926,12 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.406,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_switch_round_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_switch_round_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -747,10 +951,12 @@
       ],
       "h_sym": 0.789,
       "v_sym": 0.352,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_switch_square_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_switch_square_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -770,10 +976,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.43,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_switch_square_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_switch_square_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -793,12 +1001,14 @@
       ],
       "h_sym": 0.773,
       "v_sym": 0.43,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "pot"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_pot_urn.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_pot_urn.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -818,13 +1028,15 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "0x134",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_block_push.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_block_push.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -844,11 +1056,13 @@
       ],
       "h_sym": 0.625,
       "v_sym": 0.398,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0xF98",
         "key_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_block_key_lock.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_block_key_lock.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -868,10 +1082,12 @@
       ],
       "h_sym": 0.523,
       "v_sym": 0.375,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "cracked_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_block_cracked.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_block_cracked.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -891,10 +1107,12 @@
       ],
       "h_sym": 0.852,
       "v_sym": 0.078,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "chest_small"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_chest_small.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_chest_small.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.png)"
     },
     {
@@ -914,12 +1132,14 @@
       ],
       "h_sym": 0.883,
       "v_sym": 0.664,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX warp pad at (0x50,0x98), 8px Y-subtile under palbar in DeepwoodShrine1.png.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor_pad"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_floor_teleporter_pad.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_floor_teleporter_pad.png",
       "notes": "MCGFX concentric warp pad (DeepwoodShrine1.png)"
     },
     {
@@ -939,12 +1159,14 @@
       ],
       "h_sym": 0.391,
       "v_sym": 0.781,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px-wide (8x16) swirl donor strip in DeepwoodShrine1.png (0x90,0x88); H-mirror to assemble 16x16 carpet/floor.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_floor_pattern_strip_8x16.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_floor_pattern_strip_8x16.png",
       "notes": "Half-tile (8x16) swirl floor motif in DeepwoodShrine1.png (H-mirror for 16x16 tile)"
     },
     {
@@ -964,10 +1186,12 @@
       ],
       "h_sym": 0.727,
       "v_sym": 0.359,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_round_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_round_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -987,10 +1211,12 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.406,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_round_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_round_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -1010,10 +1236,12 @@
       ],
       "h_sym": 0.789,
       "v_sym": 0.352,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_square_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_square_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -1033,10 +1261,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.43,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_square_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_switch_square_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -1056,12 +1286,14 @@
       ],
       "h_sym": 0.773,
       "v_sym": 0.43,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "pot"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_pot_urn.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_pot_urn.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -1081,13 +1313,15 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "0x134",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_push.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_push.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -1107,11 +1341,13 @@
       ],
       "h_sym": 0.625,
       "v_sym": 0.398,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0xF98",
         "key_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_key_lock.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_key_lock.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -1131,10 +1367,12 @@
       ],
       "h_sym": 0.523,
       "v_sym": 0.375,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "cracked_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_cracked.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_block_cracked.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -1154,10 +1392,12 @@
       ],
       "h_sym": 0.852,
       "v_sym": 0.078,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "chest_small"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_chest_small.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_chest_small.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (DeepwoodShrine1.5.png)"
     },
     {
@@ -1177,12 +1417,14 @@
       ],
       "h_sym": 0.883,
       "v_sym": 0.664,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX warp pad at (0x50,0x98), 8px Y-subtile under palbar in DeepwoodShrine1.5.png.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor_pad"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_floor_teleporter_pad.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_floor_teleporter_pad.png",
       "notes": "MCGFX concentric warp pad (DeepwoodShrine1.5.png)"
     },
     {
@@ -1202,12 +1444,14 @@
       ],
       "h_sym": 0.391,
       "v_sym": 0.781,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px-wide (8x16) swirl donor strip in DeepwoodShrine1.5.png (0x90,0x88); H-mirror to assemble 16x16 carpet/floor.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_sub_floor_pattern_strip_8x16.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_floor_pattern_strip_8x16.png",
       "notes": "Half-tile (8x16) swirl floor motif in DeepwoodShrine1.5.png (H-mirror for 16x16 tile)"
     },
     {
@@ -1227,10 +1471,12 @@
       ],
       "h_sym": 0.727,
       "v_sym": 0.359,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_switch_round_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_switch_round_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1250,10 +1496,12 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.406,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_switch_round_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_switch_round_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1273,10 +1521,12 @@
       ],
       "h_sym": 0.789,
       "v_sym": 0.352,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_switch_square_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_switch_square_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1296,10 +1546,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.43,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_switch_square_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_switch_square_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1319,12 +1571,14 @@
       ],
       "h_sym": 0.773,
       "v_sym": 0.289,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "pot"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_pot_urn.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_pot_urn.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1344,13 +1598,15 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "0x134",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_block_push.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_block_push.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1370,11 +1626,13 @@
       ],
       "h_sym": 0.625,
       "v_sym": 0.398,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0xF98",
         "key_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_block_key_lock.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_block_key_lock.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1394,10 +1652,12 @@
       ],
       "h_sym": 0.523,
       "v_sym": 0.375,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "cracked_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_block_cracked.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_block_cracked.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1417,10 +1677,12 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.109,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "chest_small"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_chest_small.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_chest_small.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (CaveOfFlames1.png)"
     },
     {
@@ -1440,10 +1702,12 @@
       ],
       "h_sym": 0.727,
       "v_sym": 0.422,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_switch_round_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_switch_round_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1463,10 +1727,12 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.406,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_switch_round_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_switch_round_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1486,10 +1752,12 @@
       ],
       "h_sym": 0.836,
       "v_sym": 0.336,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_switch_square_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_switch_square_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1509,10 +1777,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.43,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_switch_square_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_switch_square_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1532,12 +1802,14 @@
       ],
       "h_sym": 0.766,
       "v_sym": 0.352,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "pot"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_pot_urn.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_pot_urn.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1557,13 +1829,15 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "0x134",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_block_push.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_block_push.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1583,11 +1857,13 @@
       ],
       "h_sym": 0.625,
       "v_sym": 0.398,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0xF98",
         "key_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_block_key_lock.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_block_key_lock.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1607,10 +1883,12 @@
       ],
       "h_sym": 0.523,
       "v_sym": 0.375,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "cracked_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_block_cracked.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_block_cracked.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1630,10 +1908,12 @@
       ],
       "h_sym": 0.812,
       "v_sym": 0.109,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "chest_small"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_chest_small.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_chest_small.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (TempleOfDroplets1.png)"
     },
     {
@@ -1653,12 +1933,14 @@
       ],
       "h_sym": 0.539,
       "v_sym": 0.328,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX warp pad at (0x50,0x98), 8px Y-subtile under palbar in TempleOfDroplets1.png.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor_pad"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_floor_teleporter_pad.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_floor_teleporter_pad.png",
       "notes": "MCGFX concentric warp pad (TempleOfDroplets1.png)"
     },
     {
@@ -1678,12 +1960,14 @@
       ],
       "h_sym": 0.391,
       "v_sym": 0.781,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px-wide (8x16) swirl donor strip in TempleOfDroplets1.png (0x90,0x88); H-mirror to assemble 16x16 carpet/floor.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_floor_pattern_strip_8x16.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_floor_pattern_strip_8x16.png",
       "notes": "Half-tile (8x16) swirl floor motif in TempleOfDroplets1.png (H-mirror for 16x16 tile)"
     },
     {
@@ -1703,10 +1987,12 @@
       ],
       "h_sym": 0.727,
       "v_sym": 0.359,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_switch_round_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_switch_round_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1726,10 +2012,12 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.406,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_switch_round_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_switch_round_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1749,10 +2037,12 @@
       ],
       "h_sym": 0.789,
       "v_sym": 0.352,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_switch_square_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_switch_square_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1772,10 +2062,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.43,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_switch_square_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_switch_square_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1795,12 +2087,14 @@
       ],
       "h_sym": 0.852,
       "v_sym": 0.422,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "pot"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_pot_urn.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_pot_urn.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1820,13 +2114,15 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "0x134",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_block_push.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_block_push.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1846,11 +2142,13 @@
       ],
       "h_sym": 0.625,
       "v_sym": 0.398,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0xF98",
         "key_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_block_key_lock.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_block_key_lock.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1870,10 +2168,12 @@
       ],
       "h_sym": 0.523,
       "v_sym": 0.375,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "cracked_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_block_cracked.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_block_cracked.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1893,10 +2193,12 @@
       ],
       "h_sym": 0.789,
       "v_sym": 0.188,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "chest_small"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_chest_small.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_chest_small.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (PalaceOfWinds1.png)"
     },
     {
@@ -1916,12 +2218,14 @@
       ],
       "h_sym": 0.086,
       "v_sym": 0.078,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX warp pad at (0x50,0x98), 8px Y-subtile under palbar in PalaceOfWinds1.png.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor_pad"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_floor_teleporter_pad.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_floor_teleporter_pad.png",
       "notes": "MCGFX concentric warp pad (PalaceOfWinds1.png)"
     },
     {
@@ -1941,12 +2245,14 @@
       ],
       "h_sym": 0.391,
       "v_sym": 0.781,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px-wide (8x16) swirl donor strip in PalaceOfWinds1.png (0x90,0x88); H-mirror to assemble 16x16 carpet/floor.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_floor_pattern_strip_8x16.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_floor_pattern_strip_8x16.png",
       "notes": "Half-tile (8x16) swirl floor motif in PalaceOfWinds1.png (H-mirror for 16x16 tile)"
     },
     {
@@ -1966,10 +2272,12 @@
       ],
       "h_sym": 0.719,
       "v_sym": 0.352,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_switch_round_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_switch_round_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -1989,10 +2297,12 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.445,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_round_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_switch_round_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_switch_round_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -2012,10 +2322,12 @@
       ],
       "h_sym": 0.789,
       "v_sym": 0.352,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_switch_square_up.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_switch_square_up.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -2035,10 +2347,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.523,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "switch_square_down"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_switch_square_down.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_switch_square_down.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -2057,13 +2371,15 @@
         2
       ],
       "h_sym": 0.719,
-      "v_sym": 0.344,
+      "v_sym": 0.297,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "pot"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_pot_urn.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_pot_urn.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -2083,13 +2399,15 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "0x134",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_block_push.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_block_push.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -2109,11 +2427,13 @@
       ],
       "h_sym": 0.625,
       "v_sym": 0.398,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "0xF98",
         "key_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_block_key_lock.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_block_key_lock.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -2133,10 +2453,12 @@
       ],
       "h_sym": 0.523,
       "v_sym": 0.375,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=False.",
       "alttp_target_classes": [
         "cracked_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_block_cracked.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_block_cracked.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -2156,10 +2478,12 @@
       ],
       "h_sym": 0.812,
       "v_sym": 0.109,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX prop row at y=0x88 (8px Y-subtile below y=0x80 palbar); exterior corner matte cleaned=True.",
       "alttp_target_classes": [
         "chest_small"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_chest_small.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_chest_small.png",
       "notes": "MCGFX universal VRAM prop row under y=128 palbar (Sewer1.png)"
     },
     {
@@ -2179,12 +2503,14 @@
       ],
       "h_sym": 0.891,
       "v_sym": 0.688,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "MCGFX warp pad at (0x50,0x98), 8px Y-subtile under palbar in Sewer1.png.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor_pad"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_floor_teleporter_pad.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_floor_teleporter_pad.png",
       "notes": "MCGFX concentric warp pad (Sewer1.png)"
     },
     {
@@ -2204,12 +2530,14 @@
       ],
       "h_sym": 0.391,
       "v_sym": 0.781,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px-wide (8x16) swirl donor strip in Sewer1.png (0x90,0x88); H-mirror to assemble 16x16 carpet/floor.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_floor_pattern_strip_8x16.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_floor_pattern_strip_8x16.png",
       "notes": "Half-tile (8x16) swirl floor motif in Sewer1.png (H-mirror for 16x16 tile)"
     },
     {
@@ -2229,10 +2557,12 @@
       ],
       "h_sym": 0.164,
       "v_sym": 0.199,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x0,0xc0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x100"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_wall_outer_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_wall_outer_nw.png",
       "notes": "32x32 timber/magma NW outer corner with spiral log post in CaveOfFlames1.png"
     },
     {
@@ -2252,11 +2582,13 @@
       ],
       "h_sym": 0.395,
       "v_sym": 0.129,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x20,0xc0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x001",
         "0x003"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_wall_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_wall_n.png",
       "notes": "32x32 north timber-braced rock wall bay in CaveOfFlames1.png"
     },
     {
@@ -2276,11 +2608,13 @@
       ],
       "h_sym": 0.137,
       "v_sym": 0.369,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x20,0xe0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x002",
         "0x004"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_wall_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_wall_s.png",
       "notes": "32x32 south timber-braced rock wall bay in CaveOfFlames1.png"
     },
     {
@@ -2300,11 +2634,13 @@
       ],
       "h_sym": 0.127,
       "v_sym": 0.373,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x60,0xc0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x061",
         "0x063"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_wall_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_wall_w.png",
       "notes": "32x32 west timber-braced rock wall in CaveOfFlames1.png"
     },
     {
@@ -2324,6 +2660,8 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.102,
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "Rebuilt 8px-grid 48x32 assembly (2 parts, mode=mirror_h_half).",
       "alttp_target_classes": [
         "0x138",
         "0x139",
@@ -2332,7 +2670,7 @@
         "stair_up_n",
         "stair_down_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_stair_ns_rebuilt.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_stair_ns_rebuilt.png",
       "notes": "Rebuilt 1:1 6x4 N/S wide stairs by H-mirroring CoF1 left half [0x80,0x20,24,32]",
       "assembly_parts": [
         {
@@ -2382,10 +2720,12 @@
       ],
       "h_sym": 0.773,
       "v_sym": 0.055,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x50,0x20,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "lever_switch"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_lever_left.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_lever_left.png",
       "notes": "CoF1 minecart track lever switch (left state)"
     },
     {
@@ -2405,10 +2745,12 @@
       ],
       "h_sym": 0.047,
       "v_sym": 0.383,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x60,0x20,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "lever_switch"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_lever_right.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_lever_right.png",
       "notes": "CoF1 minecart track lever switch (right state)"
     },
     {
@@ -2428,11 +2770,13 @@
       ],
       "h_sym": 0.15,
       "v_sym": 0.199,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x0,0x40,80x24); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x031",
         "minecart_track"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_minecart_tracks_set.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_minecart_tracks_set.png",
       "notes": "Curved, straight, and crossing minecart tracks in CoF1 (0..80, 64..88)"
     },
     {
@@ -2452,6 +2796,8 @@
       ],
       "h_sym": 0.799,
       "v_sym": 0.691,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0xc0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
@@ -2459,7 +2805,7 @@
         "0x0E0",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_floor_cracked_sand.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_floor_cracked_sand.png",
       "notes": "32x32 cracked sand/earth floor tile in CoF1 (224,192)"
     },
     {
@@ -2479,10 +2825,12 @@
       ],
       "h_sym": 0.207,
       "v_sym": 0.12,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0xd0,0x60,48x24); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "lava_anim"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof1_lava_pool.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_lava_pool.png",
       "notes": "48x24 animated magma/lava texture bank in CoF1 (208,96)"
     },
     {
@@ -2502,14 +2850,70 @@
       ],
       "h_sym": 0.208,
       "v_sym": 0.1,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x80,0xe0,40x32); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "0x0DD",
         "boulder"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof2_boulders_cluster.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof2_boulders_cluster.png",
       "notes": "40x32 glowing boulders and rocks in CoF2 (128,224,40,32; excludes right jamb edge)"
+    },
+    {
+      "id": "cof1_door_frame_iron",
+      "source_sheet": "CaveOfFlames1.png",
+      "category": "doors",
+      "name": "Cave of Flames Neutral Stone/Iron Door Frame",
+      "bbox": [
+        96,
+        0,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.186,
+      "v_sym": 0.283,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x60,0x0,32x32), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x00",
+        "0x1C",
+        "door_frame"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof1_door_frame_iron.png",
+      "notes": "Neutral upper stone/iron arch frame in CoF1 [0x60,0x00,32,32] cleanly isolated from Row-7 lava pool"
+    },
+    {
+      "id": "cof2_door_arch_stone",
+      "source_sheet": "CaveOfFlames2.png",
+      "category": "doors",
+      "name": "Cave of Flames Neutral Stone Doorway Arch",
+      "bbox": [
+        80,
+        184,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.221,
+      "v_sym": 0.258,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x50,0xb8,32x24); odd-8px offset or non-16 dims verified bleed-free.",
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_arch_n"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof2_door_arch_stone.png",
+      "notes": "Neutral stone doorway arch & iron lintel in CoF2 [0x50,0xB8,32,24] isolated from Row-7 lava"
     },
     {
       "id": "cof2_door_open_n_rebuilt",
@@ -2528,12 +2932,14 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.315,
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "Rebuilt 8px-grid 48x32 assembly (2 parts, mode=mirror_h_half).",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof2_door_open_n_rebuilt.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof2_door_open_n_rebuilt.png",
       "notes": "Rebuilt 1:1 6x4 N open timber doorway by H-mirroring CoF2 left half [0x90,0x60,24,32]",
       "assembly_parts": [
         {
@@ -2583,11 +2989,13 @@
       ],
       "h_sym": 0.393,
       "v_sym": 0.129,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x001",
         "0x003"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_wall_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_wall_n.png",
       "notes": "Literal md02 wall/corner ((256, 0, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2607,11 +3015,13 @@
       ],
       "h_sym": 0.369,
       "v_sym": 0.137,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x20,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x002",
         "0x004"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_wall_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_wall_s.png",
       "notes": "Literal md02 wall/corner ((256, 32, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2631,11 +3041,13 @@
       ],
       "h_sym": 0.137,
       "v_sym": 0.369,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x061",
         "0x063"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_wall_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_wall_w.png",
       "notes": "Literal md02 wall/corner ((224, 0, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2655,11 +3067,13 @@
       ],
       "h_sym": 0.129,
       "v_sym": 0.395,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x062",
         "0x064"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_wall_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_wall_e.png",
       "notes": "Literal md02 wall/corner ((192, 0, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2679,11 +3093,13 @@
       ],
       "h_sym": 0.164,
       "v_sym": 0.199,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x50,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x100",
         "0x108"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_nw.png",
       "notes": "Literal md02 wall/corner ((192, 80, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2703,11 +3119,13 @@
       ],
       "h_sym": 0.164,
       "v_sym": 0.199,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x50,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x102",
         "0x10A"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_ne.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_ne.png",
       "notes": "Literal md02 wall/corner ((224, 80, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2727,11 +3145,13 @@
       ],
       "h_sym": 0.076,
       "v_sym": 0.188,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x70,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x101",
         "0x109"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_sw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_sw.png",
       "notes": "Literal md02 wall/corner ((192, 112, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2751,11 +3171,13 @@
       ],
       "h_sym": 0.076,
       "v_sym": 0.188,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x70,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x103",
         "0x10B"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_se.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_corner_outer_se.png",
       "notes": "Literal md02 wall/corner ((224, 112, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2775,11 +3197,13 @@
       ],
       "h_sym": 0.311,
       "v_sym": 0.277,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0xd0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x104",
         "0x10C"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_nw.png",
       "notes": "Literal md02 wall/corner ((224, 208, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2799,11 +3223,13 @@
       ],
       "h_sym": 0.311,
       "v_sym": 0.277,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0xd0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x106",
         "0x10E"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_ne.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_ne.png",
       "notes": "Literal md02 wall/corner ((192, 208, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2823,11 +3249,13 @@
       ],
       "h_sym": 0.311,
       "v_sym": 0.277,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x90,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x105",
         "0x10D"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_sw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_sw.png",
       "notes": "Literal md02 wall/corner ((224, 144, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2847,11 +3275,13 @@
       ],
       "h_sym": 0.311,
       "v_sym": 0.277,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x90,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x107",
         "0x10F"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_se.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_corner_inner_se.png",
       "notes": "Literal md02 wall/corner ((192, 144, 32, 32)) matching minish_example_22.png"
     },
     {
@@ -2871,12 +3301,14 @@
       ],
       "h_sym": 0.977,
       "v_sym": 0.16,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0xe0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_open_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_open_n.png",
       "notes": "N open doorway lower passage & floor threshold in md02 (H-sym ~0.977); pair with md02_arch_open_n [0x1B0,0x30,48,24]"
     },
     {
@@ -2896,12 +3328,14 @@
       ],
       "h_sym": 0.722,
       "v_sym": 0.188,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x1b0,0x30,48x24); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_arch_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_arch_open_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_arch_open_n.png",
       "notes": "Top timber lintel arch for N/S open doorways (verified in ex22 [0xD0,0x08,48,40])"
     },
     {
@@ -2921,12 +3355,14 @@
       ],
       "h_sym": 0.977,
       "v_sym": 0.16,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x120,0xe0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_open_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_open_s.png",
       "notes": "S open doorway passage & jamb base in md02 [0x120,0xE0,48,32]"
     },
     {
@@ -2946,12 +3382,14 @@
       ],
       "h_sym": 0.751,
       "v_sym": 0.133,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xd0,0x10,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex22_door_open_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex22_door_open_n.png",
       "notes": "Ground-truth live assembled N open timber doorway in minish_example_22.png [0xD0,0x10,48,32]"
     },
     {
@@ -2971,12 +3409,14 @@
       ],
       "h_sym": 0.728,
       "v_sym": 0.182,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x80,0xd0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex22_door_open_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex22_door_open_s.png",
       "notes": "Ground-truth live assembled S open timber doorway in minish_example_22.png [0x80,0xD0,48,32]"
     },
     {
@@ -2996,6 +3436,8 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.352,
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "Rebuilt 8px-grid 48x32 assembly (2 parts, mode=mirror_h_half).",
       "alttp_target_classes": [
         "0x18",
         "0x36",
@@ -3003,7 +3445,7 @@
         "door_shutter_n",
         "door_shutter_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_shutter_ns_wood.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_shutter_ns_wood.png",
       "notes": "Centered symmetric 6x4 wooden shutter rebuilt from md02 [0x140,0x40,48,32] left half (0x140..0x158) mirrored to eliminate 3px offset",
       "assembly_parts": [
         {
@@ -3053,13 +3495,15 @@
       ],
       "h_sym": 0.095,
       "v_sym": 0.56,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x18,0x60,32x48); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex22_door_shutter_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex22_door_shutter_w.png",
       "notes": "Ground-truth Cave of Flames W closed steel-slat shutter inside timber arch (minish_example_22.png [0x18,0x60,32,48])"
     },
     {
@@ -3079,13 +3523,15 @@
       ],
       "h_sym": 0.095,
       "v_sym": 0.56,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x18,0x60,32x48); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex22_door_shutter_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex22_door_shutter_e.png",
       "notes": "H-mirrored E closed steel-slat shutter from minish_example_22.png [0x18,0x60,32,48]"
     },
     {
@@ -3105,6 +3551,8 @@
       ],
       "h_sym": 0.646,
       "v_sym": 0.138,
+      "symmetry_mode": "full",
+      "alignment_note": "Complete 48x32 assembly pairing 16px-aligned ex22 arch with 90-deg rotated 16x16 steel slats at (16,16).",
       "alttp_target_classes": [
         "0x18",
         "0x36",
@@ -3112,7 +3560,7 @@
         "door_shutter_n",
         "door_shutter_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/cof_door_shutter_ns_steel.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/cof_door_shutter_ns_steel.png",
       "notes": "Rebuilt 6x4 N/S steel-slat shutter pairing ex22 N timber arch [0xD0,0x10,48,32] with rotated ex22 steel shutter slats",
       "assembly_parts": [
         {
@@ -3161,11 +3609,13 @@
       ],
       "h_sym": 0.73,
       "v_sym": 0.107,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x150,0x80,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_key_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_key_n.png",
       "notes": "Verified md02 N small key door [0x150,0x80,48,32] (timber arch + cyan-steel keyhole box)"
     },
     {
@@ -3185,11 +3635,13 @@
       ],
       "h_sym": 0.73,
       "v_sym": 0.107,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1b0,0x80,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_key_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_key_s.png",
       "notes": "Verified md02 S small key door [0x1B0,0x80,48,32]"
     },
     {
@@ -3209,11 +3661,13 @@
       ],
       "h_sym": 0.107,
       "v_sym": 0.73,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_key_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_key_w.png",
       "notes": "Verified md02 W small key door [0x190,0x50,32,48] (4x6, V-sym=0.730; keyhole left, arch right)"
     },
     {
@@ -3233,11 +3687,13 @@
       ],
       "h_sym": 0.107,
       "v_sym": 0.73,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1c0,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_key_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_key_e.png",
       "notes": "Verified md02 E small key door [0x1C0,0x50,32,48] (4x6, V-sym=0.730; arch left, keyhole right)"
     },
     {
@@ -3257,12 +3713,14 @@
       ],
       "h_sym": 0.949,
       "v_sym": 0.085,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xa0,80x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
         "door_bigkey_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_n.png",
       "notes": "Full 10x6 N boss/big-key door in md02 [0x190,0xA0,80,48] (H-sym=0.949)"
     },
     {
@@ -3282,12 +3740,14 @@
       ],
       "h_sym": 0.949,
       "v_sym": 0.085,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xd0,80x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
         "door_bigkey_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_s.png",
       "notes": "Full 10x6 S boss/big-key door in md02 [0x190,0xD0,80,48] (H-sym=0.949)"
     },
     {
@@ -3307,12 +3767,14 @@
       ],
       "h_sym": 0.384,
       "v_sym": 0.108,
+      "symmetry_mode": "full",
+      "alignment_note": "Complete 48x32 wall composite on 16px grid with centered bomb fissure overlay; all tile parts recorded.",
       "alttp_target_classes": [
         "0x2E",
         "door_bomb_sealed_n",
         "door_bomb_sealed_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_bombable_ns.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_bombable_ns.png",
       "notes": "Seamless 6x4 N/S timber wall with centered bombable fissures built from md02 [256,0,32,32]",
       "assembly_parts": [
         {
@@ -3325,6 +3787,19 @@
           ],
           "dst": [
             0,
+            0
+          ]
+        },
+        {
+          "sheet": "minish_dungeon_02.png",
+          "bbox": [
+            256,
+            0,
+            16,
+            32
+          ],
+          "dst": [
+            32,
             0
           ]
         }
@@ -3347,12 +3822,14 @@
       ],
       "h_sym": 0.152,
       "v_sym": 0.395,
+      "symmetry_mode": "full",
+      "alignment_note": "Complete 32x48 W/E wall composite on 16px grid with centered bomb fissure overlay; all tile parts recorded.",
       "alttp_target_classes": [
         "0x2E",
         "door_bomb_sealed_w",
         "door_bomb_sealed_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_door_bombable_we.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_bombable_we.png",
       "notes": "Seamless 4x6 W/E timber wall with centered bombable fissures built from md02 [224,0,32,32]",
       "assembly_parts": [
         {
@@ -3366,6 +3843,19 @@
           "dst": [
             0,
             0
+          ]
+        },
+        {
+          "sheet": "minish_dungeon_02.png",
+          "bbox": [
+            224,
+            0,
+            32,
+            16
+          ],
+          "dst": [
+            0,
+            32
           ]
         }
       ]
@@ -3387,13 +3877,15 @@
       ],
       "h_sym": 0.091,
       "v_sym": 0.927,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x120,0xa0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x12D",
         "0x12F",
         "stair_we",
         "stair_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_stair_we_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_stair_we_w.png",
       "notes": "VERIFIED W staircase in md02 [0x120,0xA0,32,48] (V-sym=0.927); NOT a shutter door"
     },
     {
@@ -3413,13 +3905,15 @@
       ],
       "h_sym": 0.091,
       "v_sym": 0.927,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x140,0xa0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x12E",
         "0x130",
         "stair_we",
         "stair_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_stair_we_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_stair_we_e.png",
       "notes": "VERIFIED E staircase in md02 [0x140,0xA0,32,48] (V-sym=0.927); NOT a shutter door"
     },
     {
@@ -3439,6 +3933,8 @@
       ],
       "h_sym": 0.927,
       "v_sym": 0.091,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0xa0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x138",
         "0x139",
@@ -3447,7 +3943,7 @@
         "stair_up_n",
         "stair_down_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_stair_ns_6x4.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_stair_ns_6x4.png",
       "notes": "6x4 wide wooden N/S staircase in md02 [0x160,0xA0,48,32] (matches ex22 [0x30,0x08,48,32])"
     },
     {
@@ -3467,12 +3963,14 @@
       ],
       "h_sym": 0.951,
       "v_sym": 0.114,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0xa0,48x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x021",
         "0x132",
         "stair_ns"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_stair_ns_full.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_stair_ns_full.png",
       "notes": "Full 6x6 N/S wide wooden staircase in md02 [0x160,0xA0,48,48]"
     },
     {
@@ -3492,13 +3990,15 @@
       ],
       "h_sym": 0.789,
       "v_sym": 0.352,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x150,0x70,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "0x134",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_block_push.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_block_push.png",
       "notes": "Stone push block in md02 [0x150,0x70,16,16]"
     },
     {
@@ -3518,11 +4018,13 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x180,0x40,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x05E",
         "crystal_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_block_crystal_pink.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_block_crystal_pink.png",
       "notes": "Pink glowing warp/crystal block in md02 [0x180,0x40,16,16] (seen in ex22 [0x90,0x50])"
     },
     {
@@ -3542,10 +4044,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.43,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0x70,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_switch_square.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_switch_square.png",
       "notes": "Square floor plate in md02 [0x160,0x70,16,16]"
     },
     {
@@ -3565,10 +4069,12 @@
       ],
       "h_sym": 0.773,
       "v_sym": 0.398,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x170,0x50,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_switch_round.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_switch_round.png",
       "notes": "Round recessed floor switch in md02 [0x170,0x50,16,16] (seen in ex22 [0x80,0x50])"
     },
     {
@@ -3588,13 +4094,15 @@
       ],
       "h_sym": 0.379,
       "v_sym": 0.348,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x10,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "0x0DD",
         "boulder"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_rock_boulder_large.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_rock_boulder_large.png",
       "notes": "32x32 large cracked ochre boulder in md02 [0x190,0x10,32,32] (seen in ex22 [0x50,0x40])"
     },
     {
@@ -3614,12 +4122,14 @@
       ],
       "h_sym": 0.438,
       "v_sym": 0.336,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x170,0x30,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "rock"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_rock_small.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_rock_small.png",
       "notes": "16x16 small rock in md02 [0x170,0x30,16,16]"
     },
     {
@@ -3629,22 +4139,24 @@
       "name": "Cave of Flames Lava Stalagmite Rock",
       "bbox": [
         384,
-        32,
+        40,
         16,
-        32
+        24
       ],
       "tile_dims": [
         2,
-        4
+        3
       ],
-      "h_sym": 0.414,
-      "v_sym": 0.035,
+      "h_sym": 0.219,
+      "v_sym": 0.125,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Repaired from [0x180,0x20,16,32]: trims 8px empty magenta header above 0x28 and keeps clean separation above 0x40 crystal block.",
       "alttp_target_classes": [
         "0x0DD",
         "rock_pillar"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_rock_pillar.png",
-      "notes": "16x32 tall rock stalagmite in md02 [0x180,0x20,16,32] (seen in ex22 lava)"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_rock_pillar.png",
+      "notes": "16x24 tall rock stalagmite in md02 [0x180,0x28,16,24] (seen in ex22 lava)"
     },
     {
       "id": "md02_rock_lava_spire",
@@ -3663,11 +4175,13 @@
       ],
       "h_sym": 0.449,
       "v_sym": 0.039,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x130,0x80,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0DD",
         "rock_pillar"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_rock_lava_spire.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_rock_lava_spire.png",
       "notes": "16x32 shaded magma rock spire in md02 [0x130,0x80,16,32]"
     },
     {
@@ -3687,10 +4201,12 @@
       ],
       "h_sym": 0.703,
       "v_sym": 0.344,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x40,0x40,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "torch"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_torch_brazier_f0.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_torch_brazier_f0.png",
       "notes": "16x16 lit brazier torch frame 0 in md02 [0x40,0x40,16,16]"
     },
     {
@@ -3710,11 +4226,13 @@
       ],
       "h_sym": 0.543,
       "v_sym": 0.152,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x30,0x40,16x64), zero off-grid bleed.",
       "alttp_target_classes": [
         "torch",
         "fire_anim"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_torch_flame_anim.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_torch_flame_anim.png",
       "notes": "4 vertical 16x16 animated flame frames in md02 [0x30,0x40,16,64]"
     },
     {
@@ -3734,13 +4252,15 @@
       ],
       "h_sym": 1.0,
       "v_sym": 1.0,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x0,0x80,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "0x0E0",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_floor_sand.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_floor_sand.png",
       "notes": "Plain ochre sand floor tile in md02 [0x00,0x80,16,16]"
     },
     {
@@ -3760,12 +4280,14 @@
       ],
       "h_sym": 0.793,
       "v_sym": 0.793,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x30,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_floor_cracked.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_floor_cracked.png",
       "notes": "32x32 cracked sand floor tile in md02 [0x190,0x30,32,32]"
     },
     {
@@ -3785,11 +4307,13 @@
       ],
       "h_sym": 0.918,
       "v_sym": 0.928,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x120,0x40,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C7",
         "carpet"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_carpet_magma_rim.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_carpet_magma_rim.png",
       "notes": "32x32 lava/magma rimmed floor tile in md02 [0x120,0x40,32,32]"
     },
     {
@@ -3809,10 +4333,12 @@
       ],
       "h_sym": 0.932,
       "v_sym": 0.145,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x0,0xc0,48x64), zero off-grid bleed.",
       "alttp_target_classes": [
         "lava_anim"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md02_lava_anim.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_lava_anim.png",
       "notes": "48x64 bubbling magma/lava autotile bank in md02 [0x00,0xC0,48,64]"
     },
     {
@@ -3832,11 +4358,13 @@
       ],
       "h_sym": 0.484,
       "v_sym": 0.113,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x0,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x001",
         "0x003"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_wall_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_wall_n.png",
       "notes": "Literal md04 faceted rock wall/corner ((256, 0, 16, 32)) matching minish_example_24.png"
     },
     {
@@ -3856,11 +4384,13 @@
       ],
       "h_sym": 0.484,
       "v_sym": 0.113,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x20,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x002",
         "0x004"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_wall_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_wall_s.png",
       "notes": "Literal md04 faceted rock wall/corner ((256, 32, 16, 32)) matching minish_example_24.png"
     },
     {
@@ -3880,11 +4410,13 @@
       ],
       "h_sym": 0.113,
       "v_sym": 0.496,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x0,32x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x061",
         "0x063"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_wall_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_wall_w.png",
       "notes": "Literal md04 faceted rock wall/corner ((224, 0, 32, 16)) matching minish_example_24.png"
     },
     {
@@ -3904,11 +4436,13 @@
       ],
       "h_sym": 0.113,
       "v_sym": 0.496,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x0,32x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x062",
         "0x064"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_wall_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_wall_e.png",
       "notes": "Literal md04 faceted rock wall/corner ((192, 0, 32, 16)) matching minish_example_24.png"
     },
     {
@@ -3928,11 +4462,13 @@
       ],
       "h_sym": 0.199,
       "v_sym": 0.133,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x40,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x100",
         "0x108"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_nw.png",
       "notes": "Literal md04 faceted rock wall/corner ((192, 64, 32, 32)) matching minish_example_24.png"
     },
     {
@@ -3952,11 +4488,13 @@
       ],
       "h_sym": 0.199,
       "v_sym": 0.133,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x40,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x102",
         "0x10A"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_ne.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_ne.png",
       "notes": "Literal md04 faceted rock wall/corner ((224, 64, 32, 32)) matching minish_example_24.png"
     },
     {
@@ -3976,11 +4514,13 @@
       ],
       "h_sym": 0.199,
       "v_sym": 0.133,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x60,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x101",
         "0x109"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_sw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_sw.png",
       "notes": "Literal md04 faceted rock wall/corner ((192, 96, 32, 32)) matching minish_example_24.png"
     },
     {
@@ -4000,11 +4540,13 @@
       ],
       "h_sym": 0.133,
       "v_sym": 0.199,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x60,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x103",
         "0x10B"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_se.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_corner_outer_se.png",
       "notes": "Literal md04 faceted rock wall/corner ((224, 96, 32, 32)) matching minish_example_24.png"
     },
     {
@@ -4024,13 +4566,15 @@
       ],
       "h_sym": 0.564,
       "v_sym": 0.564,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x80,64x64), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x104",
         "0x105",
         "0x106",
         "0x107"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_corner_inner_crystal_x.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_corner_inner_crystal_x.png",
       "notes": "Literal md04 faceted rock wall/corner ((192, 128, 64, 64)) matching minish_example_24.png"
     },
     {
@@ -4050,11 +4594,13 @@
       ],
       "h_sym": 0.393,
       "v_sym": 0.105,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x10,0xc0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x001",
         "0x061"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_wall_faceted_rock.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_wall_faceted_rock.png",
       "notes": "32x32 faceted stone wall in TempleOfDroplets1.png [16,192,32,32]"
     },
     {
@@ -4074,14 +4620,129 @@
       ],
       "h_sym": 0.147,
       "v_sym": 0.146,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0xc0,48x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x090",
         "0x091",
         "0x0B6",
         "0x0B7"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod2_crystal_ice_wall.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod2_crystal_ice_wall.png",
       "notes": "48x48 full-height crystal ice/waterfall wall tiles in TempleOfDroplets2.png [192,192,48,48] (green bg cleared)"
+    },
+    {
+      "id": "tod2_crystal_col_bright",
+      "source_sheet": "TempleOfDroplets2.png",
+      "category": "walls",
+      "name": "Temple of Droplets Bright Crystal Wall Column",
+      "bbox": [
+        176,
+        200,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.004,
+      "v_sym": 0.449,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px Y-subtile vertical crystal column (0xB0,0xC8,16x32); green void (0,136,0) cleared.",
+      "alttp_target_classes": [
+        "0x090",
+        "0x091",
+        "0x0B6",
+        "0x0B7",
+        "pillar"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod2_crystal_col_bright.png",
+      "notes": "2x4 bright vertical faceted crystal column donor in TempleOfDroplets2.png [0xB0,0xC8,16,32] (Ice Palace 090/0B6 candidate)"
+    },
+    {
+      "id": "tod2_crystal_col_facet",
+      "source_sheet": "TempleOfDroplets2.png",
+      "category": "walls",
+      "name": "Temple of Droplets Faceted Crystal Pillar Shaft",
+      "bbox": [
+        192,
+        200,
+        16,
+        24
+      ],
+      "tile_dims": [
+        2,
+        3
+      ],
+      "h_sym": 0.328,
+      "v_sym": 0.401,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px Y-subtile vertical crystal shaft (0xC0,0xC8,16x24); green void (0,136,0) cleared.",
+      "alttp_target_classes": [
+        "0x090",
+        "0x091",
+        "0x0B6",
+        "0x0B7",
+        "pillar"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod2_crystal_col_facet.png",
+      "notes": "2x3 beveled crystal shaft donor in TempleOfDroplets2.png [0xC0,0xC8,16,24]"
+    },
+    {
+      "id": "lh1_crystal_pillar_vert",
+      "source_sheet": "LakeHylia1.png",
+      "category": "walls",
+      "name": "Lake Hylia Ice Cavern Crystal Wall Pillar",
+      "bbox": [
+        208,
+        64,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 0.473,
+      "v_sym": 0.207,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid 2x4 ice pillar column (0xD0,0x40,16x32).",
+      "alttp_target_classes": [
+        "0x090",
+        "0x091",
+        "0x0B6",
+        "0x0B7",
+        "pillar"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/lh1_crystal_pillar_vert.png",
+      "notes": "2x4 crisp turquoise vertical ice-cavern crystal column in LakeHylia1.png [0xD0,0x40,16,32] matching vanilla 0B6/0B7 height"
+    },
+    {
+      "id": "tod1_water_pool_edges",
+      "source_sheet": "TempleOfDroplets1.png",
+      "category": "animated",
+      "name": "Temple of Droplets Icy Water Basin & Coping Edges",
+      "bbox": [
+        0,
+        80,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.057,
+      "v_sym": 0.043,
+      "symmetry_mode": "full",
+      "alignment_note": "16px-aligned 32x32 icy water coping & basin tiles; green void (0,136,0) cleared.",
+      "alttp_target_classes": [
+        "water_anim",
+        "water_rim"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_water_pool_edges.png",
+      "notes": "4x4 Temple of Droplets icy water corner rims and pool surface in TempleOfDroplets1.png [0x00,0x50,32,32]"
     },
     {
       "id": "tod1_ice_spikes",
@@ -4100,10 +4761,12 @@
       ],
       "h_sym": 0.414,
       "v_sym": 0.099,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x40,0xc0,32x24); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "ice_spikes"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_ice_spikes.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_ice_spikes.png",
       "notes": "32x24 translucent crystal ice spikes in TempleOfDroplets1.png [64,192,32,24]"
     },
     {
@@ -4123,12 +4786,14 @@
       ],
       "h_sym": 0.897,
       "v_sym": 0.022,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xd0,0x10,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_n.png",
       "notes": "Verified live N open pale-marble door in minish_example_24.png [208,16,48,32] (H-sym=0.897)"
     },
     {
@@ -4148,12 +4813,14 @@
       ],
       "h_sym": 0.928,
       "v_sym": 0.047,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x80,0xd0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_s.png",
       "notes": "Verified live S open pale-marble door in minish_example_24.png [128,208,48,32] (H-sym=0.928)"
     },
     {
@@ -4173,12 +4840,14 @@
       ],
       "h_sym": 0.022,
       "v_sym": 0.897,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x110,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_e.png",
       "notes": "Verified live E open pale-marble door in minish_example_24.png [272,80,32,48] (V-sym=0.897)"
     },
     {
@@ -4198,12 +4867,14 @@
       ],
       "h_sym": 0.022,
       "v_sym": 0.897,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x110,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex24_door_open_w.png",
       "notes": "H-mirrored W open pale-marble door from ex24 [272,80,32,48]"
     },
     {
@@ -4223,12 +4894,14 @@
       ],
       "h_sym": 0.978,
       "v_sym": 0.111,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0xe0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_open_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_open_n.png",
       "notes": "N open doorway lower passage in md04 [0x160,0xE0,48,32] (H-sym=0.978)"
     },
     {
@@ -4248,12 +4921,14 @@
       ],
       "h_sym": 0.978,
       "v_sym": 0.111,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x130,0xe0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_open_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_open_s.png",
       "notes": "S open doorway lower passage in md04 [0x130,0xE0,48,32] (H-sym=0.978; 0x120..0x130 is magenta)"
     },
     {
@@ -4273,13 +4948,15 @@
       ],
       "h_sym": 0.044,
       "v_sym": 0.773,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x18,0x60,32x48); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_shutter_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex24_door_shutter_w.png",
       "notes": "Verified live W wooden shutter in stone arch in minish_example_24.png [24,96,32,48] (V-sym=0.773)"
     },
     {
@@ -4299,13 +4976,15 @@
       ],
       "h_sym": 0.044,
       "v_sym": 0.773,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x18,0x60,32x48); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_shutter_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex24_door_shutter_e.png",
       "notes": "H-mirrored E wooden shutter in stone arch from ex24 [24,96,32,48]"
     },
     {
@@ -4325,6 +5004,8 @@
       ],
       "h_sym": 0.772,
       "v_sym": 0.022,
+      "symmetry_mode": "full",
+      "alignment_note": "Complete 48x32 N/S shutter composite combining 16px-grid ex24 arch with md04 shutter insert at (16,16).",
       "alttp_target_classes": [
         "0x18",
         "0x36",
@@ -4332,7 +5013,7 @@
         "door_shutter_n",
         "door_shutter_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_shutter_ns.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_shutter_ns.png",
       "notes": "Rebuilt 6x4 N/S shutter combining ex24 N stone arch [208,16,48,32] with md04 N/S shutter panel [400,0,32,16]",
       "assembly_parts": [
         {
@@ -4380,11 +5061,13 @@
       ],
       "h_sym": 0.898,
       "v_sym": 0.012,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x150,0x80,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_key_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_key_n.png",
       "notes": "CRITICAL VERIFIED md04 Key N box [0x150,0x80,48,32] (H-sym=0.898); NOT 0x160..0x190"
     },
     {
@@ -4404,11 +5087,13 @@
       ],
       "h_sym": 0.898,
       "v_sym": 0.012,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1b0,0x80,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_key_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_key_s.png",
       "notes": "Verified md04 S small key door [0x1B0,0x80,48,32] (H-sym=0.898)"
     },
     {
@@ -4428,11 +5113,13 @@
       ],
       "h_sym": 0.012,
       "v_sym": 0.898,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_key_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_key_w.png",
       "notes": "Verified md04 W small key door [0x190,0x50,32,48] (V-sym=0.898)"
     },
     {
@@ -4452,11 +5139,13 @@
       ],
       "h_sym": 0.012,
       "v_sym": 0.898,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1c0,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_key_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_key_e.png",
       "notes": "Verified md04 E small key door [0x1C0,0x50,32,48] (V-sym=0.898)"
     },
     {
@@ -4476,12 +5165,14 @@
       ],
       "h_sym": 0.996,
       "v_sym": 0.054,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xa0,80x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
         "door_bigkey_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_n.png",
       "notes": "Full 10x6 N boss/big-key door in md04 [0x190,0xA0,80,48] (H-sym=0.996)"
     },
     {
@@ -4501,12 +5192,14 @@
       ],
       "h_sym": 0.996,
       "v_sym": 0.054,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xd0,80x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
         "door_bigkey_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_s.png",
       "notes": "Full 10x6 S boss/big-key door in md04 [0x190,0xD0,80,48] (H-sym=0.996)"
     },
     {
@@ -4526,12 +5219,14 @@
       ],
       "h_sym": 0.995,
       "v_sym": 0.047,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x78,0x0,64x48); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
         "door_bigkey_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex24_door_bigkey_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex24_door_bigkey_n.png",
       "notes": "Live assembled N boss/big-key door in minish_example_24.png [120,0,64,48] (H-sym=0.995)"
     },
     {
@@ -4551,12 +5246,14 @@
       ],
       "h_sym": 0.471,
       "v_sym": 0.105,
+      "symmetry_mode": "full",
+      "alignment_note": "Complete 48x32 N/S faceted wall composite across 3x 16px-grid strips + centered fissures.",
       "alttp_target_classes": [
         "0x2E",
         "door_bomb_sealed_n",
         "door_bomb_sealed_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_bombable_ns.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_bombable_ns.png",
       "notes": "Seamless 6x4 N/S faceted rock wall with centered bombable fissures built from md04 [256,0,16,32]",
       "assembly_parts": [
         {
@@ -4569,6 +5266,32 @@
           ],
           "dst": [
             0,
+            0
+          ]
+        },
+        {
+          "sheet": "minish_dungeon_04.png",
+          "bbox": [
+            256,
+            0,
+            16,
+            32
+          ],
+          "dst": [
+            16,
+            0
+          ]
+        },
+        {
+          "sheet": "minish_dungeon_04.png",
+          "bbox": [
+            256,
+            0,
+            16,
+            32
+          ],
+          "dst": [
+            32,
             0
           ]
         }
@@ -4591,12 +5314,14 @@
       ],
       "h_sym": 0.104,
       "v_sym": 0.478,
+      "symmetry_mode": "full",
+      "alignment_note": "Complete 32x48 W/E faceted wall composite across 3x 16px-grid rows + centered fissures; all parts recorded.",
       "alttp_target_classes": [
         "0x2E",
         "door_bomb_sealed_w",
         "door_bomb_sealed_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_door_bombable_we.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_bombable_we.png",
       "notes": "Seamless 4x6 W/E faceted rock wall with centered bombable fissures built from md04 [224,0,32,16]",
       "assembly_parts": [
         {
@@ -4610,6 +5335,32 @@
           "dst": [
             0,
             0
+          ]
+        },
+        {
+          "sheet": "minish_dungeon_04.png",
+          "bbox": [
+            224,
+            0,
+            32,
+            16
+          ],
+          "dst": [
+            0,
+            16
+          ]
+        },
+        {
+          "sheet": "minish_dungeon_04.png",
+          "bbox": [
+            224,
+            0,
+            32,
+            16
+          ],
+          "dst": [
+            0,
+            32
           ]
         }
       ]
@@ -4631,13 +5382,15 @@
       ],
       "h_sym": 0.076,
       "v_sym": 0.734,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x120,0xb0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x12D",
         "0x12F",
         "stair_we",
         "stair_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_stair_we_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_stair_we_w.png",
       "notes": "VERIFIED W staircase in md04 [0x120,0xB0,32,48] (V-sym=0.734; y=0xA0..0xB0 is empty/floor)"
     },
     {
@@ -4657,13 +5410,15 @@
       ],
       "h_sym": 0.076,
       "v_sym": 0.734,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x140,0xb0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x12E",
         "0x130",
         "stair_we",
         "stair_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_stair_we_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_stair_we_e.png",
       "notes": "VERIFIED E staircase in md04 [0x140,0xB0,32,48] (V-sym=0.734)"
     },
     {
@@ -4683,6 +5438,8 @@
       ],
       "h_sym": 0.734,
       "v_sym": 0.076,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0xa0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x138",
         "0x139",
@@ -4691,14 +5448,14 @@
         "stair_up_n",
         "stair_down_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_stair_ns_6x4.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_stair_ns_6x4.png",
       "notes": "6x4 wide crystal N/S stairs in md04 [0x160,0xA0,48,32] (matches ex24 [0x30,0x08,48,32])"
     },
     {
-      "id": "tod1_stair_ns_rebuilt",
+      "id": "tod1_door_arch_n_rebuilt",
       "source_sheet": "TempleOfDroplets1.png",
-      "category": "stairs",
-      "name": "Temple of Droplets N/S Crystal Stairs (Rebuilt 48x32)",
+      "category": "doors",
+      "name": "Temple of Droplets N Carved Crystal Arch (Rebuilt 48x32)",
       "bbox": [
         0,
         0,
@@ -4711,16 +5468,15 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.148,
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "Reclassified from tod1_stair_ns_rebuilt after visual audit: ToD1 [0x50,0x58,24,32] H-mirrored is an arched crystal/fountain doorway, 8px Y-subtile aligned (0x58).",
       "alttp_target_classes": [
-        "0x138",
-        "0x139",
-        "0x021",
-        "0x132",
-        "stair_up_n",
-        "stair_down_n"
+        "0x00",
+        "0x02",
+        "door_arch_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_stair_ns_rebuilt.png",
-      "notes": "Rebuilt 6x4 N/S crystal staircase by H-mirroring ToD1 left half [0x50,0x58,24,32]",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_door_arch_n_rebuilt.png",
+      "notes": "Rebuilt 6x4 N carved temple archway/basin by H-mirroring ToD1 [0x50,0x58,24,32] (reclassified from mislabeled tod1_stair_ns_rebuilt; use md04_stair_ns_6x4 for ToD stairs)",
       "assembly_parts": [
         {
           "sheet": "TempleOfDroplets1.png",
@@ -4753,10 +5509,10 @@
       ]
     },
     {
-      "id": "tod1_stair_we_rebuilt",
+      "id": "tod1_crystal_gate_we_rebuilt",
       "source_sheet": "TempleOfDroplets1.png",
-      "category": "stairs",
-      "name": "Temple of Droplets W/E Crystal Stairs (Rebuilt 32x48)",
+      "category": "walls",
+      "name": "Temple of Droplets W/E Crystal Pillar Barrier (Rebuilt 32x48)",
       "bbox": [
         0,
         0,
@@ -4769,13 +5525,16 @@
       ],
       "h_sym": 0.068,
       "v_sym": 1.0,
+      "symmetry_mode": "mirror_v_half",
+      "alignment_note": "Reclassified from tod1_stair_we_rebuilt after visual audit: ToD1 [0x78,0x50,32,24] V-mirrored is crystal wall trim/gate, 8px X-subtile aligned (0x78).",
       "alttp_target_classes": [
-        "0x12D",
-        "0x12F",
-        "stair_we"
+        "0x090",
+        "0x091",
+        "pillar",
+        "wall_gate"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/tod1_stair_we_rebuilt.png",
-      "notes": "Rebuilt 4x6 W/E crystal staircase by V-mirroring ToD1 top half [0x78,0x50,32,24]",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/tod1_crystal_gate_we_rebuilt.png",
+      "notes": "Rebuilt 4x6 W/E vertical crystal wall/gate trim by V-mirroring ToD1 [0x78,0x50,32,24] (reclassified from mislabeled tod1_stair_we_rebuilt; use md04_stair_we_* for ToD W/E stairs)",
       "assembly_parts": [
         {
           "sheet": "TempleOfDroplets1.png",
@@ -4824,6 +5583,8 @@
       ],
       "h_sym": 0.85,
       "v_sym": 0.441,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x130,0x90,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
@@ -4831,7 +5592,7 @@
         "0x0E0",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_floor_stone_glyph.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_floor_stone_glyph.png",
       "notes": "CRITICAL VERIFIED md04 [0x130,0x90,32,32] is carved stone floor (H-sym=0.850, seen in ex24 [0x40,0x30])"
     },
     {
@@ -4851,12 +5612,14 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.781,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x40,0x90,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_floor_spiral_ice.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_floor_spiral_ice.png",
       "notes": "16x16 spiral ice tile in md04 [0x40,0x90,16,16]"
     },
     {
@@ -4876,11 +5639,13 @@
       ],
       "h_sym": 0.977,
       "v_sym": 0.977,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0xd0,48x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "carpet",
         "floor_seal"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_floor_seal_ring.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_floor_seal_ring.png",
       "notes": "48x48 carved circular sanctuary floor seal in md04 [0xC0,0xD0,48,48]"
     },
     {
@@ -4900,20 +5665,22 @@
       ],
       "h_sym": 0.85,
       "v_sym": 0.34,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x0,0xc0,48x64), zero off-grid bleed.",
       "alttp_target_classes": [
         "ice_anim"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_ice_sheet_anim.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_ice_sheet_anim.png",
       "notes": "48x64 sparkling ice sheet autotile in md04 [0x00,0xC0,48,64]"
     },
     {
       "id": "md04_block_ice_pillar",
       "source_sheet": "minish_dungeon_04.png",
       "category": "blocks",
-      "name": "Faceted Ice Push Block",
+      "name": "Faceted Ice Crystal Pillar / Push Block",
       "bbox": [
         384,
-        32,
+        40,
         16,
         24
       ],
@@ -4921,15 +5688,20 @@
         2,
         3
       ],
-      "h_sym": 0.818,
-      "v_sym": 0.109,
+      "h_sym": 0.688,
+      "v_sym": 0.193,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Repaired from clipped [0x180,0x20,16,24]; shifted +8px down to [0x180,0x28,16,24] to include full pillar base and remove empty magenta top.",
       "alttp_target_classes": [
         "ice_block",
         "0x05E",
+        "0x090",
+        "0x0B6",
+        "pillar",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_block_ice_pillar.png",
-      "notes": "16x24 translucent ice block in md04 [0x180,0x20,16,24] (matches ex24 [0x60,0xB8])"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_block_ice_pillar.png",
+      "notes": "16x24 faceted crystal obelisk/pillar in md04 [0x180,0x28,16,24] (matches ex24 [0x60,0xB8])"
     },
     {
       "id": "md04_block_push_crystal",
@@ -4948,11 +5720,13 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x40,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x05E",
         "crystal_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_block_push_crystal.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_block_push_crystal.png",
       "notes": "16x16 crystal warp block in md04 [0x190,0x40,16,16]"
     },
     {
@@ -4972,10 +5746,12 @@
       ],
       "h_sym": 0.773,
       "v_sym": 0.398,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x170,0x40,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_switch_round.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_switch_round.png",
       "notes": "16x16 round recessed switch in md04 [0x170,0x40,16,16]"
     },
     {
@@ -4995,10 +5771,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.43,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x170,0x50,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_switch_square.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_switch_square.png",
       "notes": "16x16 square floor switch in md04 [0x170,0x50,16,16]"
     },
     {
@@ -5018,12 +5796,14 @@
       ],
       "h_sym": 0.98,
       "v_sym": 0.367,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x10,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "pot"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_pot_giant_skull.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_pot_giant_skull.png",
       "notes": "32x32 giant skull pot in md04 [0x190,0x10,32,32] (matches ex24 [0x90,0x70,32,32])"
     },
     {
@@ -5043,10 +5823,12 @@
       ],
       "h_sym": 0.742,
       "v_sym": 0.406,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x30,0x40,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "torch"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md04_torch_brazier_f0.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_torch_brazier_f0.png",
       "notes": "16x16 lit brazier torch in md04 [0x30,0x40,16,16]"
     },
     {
@@ -5066,11 +5848,13 @@
       ],
       "h_sym": 0.793,
       "v_sym": 0.324,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x0,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x001",
         "0x003"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_wall_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_wall_n.png",
       "notes": "Literal md01 stone wall/corner ((256, 0, 16, 32)) matching minish_example_21.png"
     },
     {
@@ -5090,11 +5874,13 @@
       ],
       "h_sym": 0.793,
       "v_sym": 0.324,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x20,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x002",
         "0x004"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_wall_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_wall_s.png",
       "notes": "Literal md01 stone wall/corner ((256, 32, 16, 32)) matching minish_example_21.png"
     },
     {
@@ -5114,11 +5900,13 @@
       ],
       "h_sym": 0.324,
       "v_sym": 0.793,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x0,32x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x061",
         "0x063"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_wall_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_wall_w.png",
       "notes": "Literal md01 stone wall/corner ((224, 0, 32, 16)) matching minish_example_21.png"
     },
     {
@@ -5138,11 +5926,13 @@
       ],
       "h_sym": 0.324,
       "v_sym": 0.793,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x0,32x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x062",
         "0x064"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_wall_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_wall_e.png",
       "notes": "Literal md01 stone wall/corner ((192, 0, 32, 16)) matching minish_example_21.png"
     },
     {
@@ -5162,11 +5952,13 @@
       ],
       "h_sym": 0.201,
       "v_sym": 0.172,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x50,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x100",
         "0x108"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_nw.png",
       "notes": "Literal md01 stone wall/corner ((192, 80, 32, 32)) matching minish_example_21.png"
     },
     {
@@ -5186,11 +5978,13 @@
       ],
       "h_sym": 0.172,
       "v_sym": 0.201,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x50,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x102",
         "0x10A"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_ne.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_ne.png",
       "notes": "Literal md01 stone wall/corner ((224, 80, 32, 32)) matching minish_example_21.png"
     },
     {
@@ -5210,11 +6004,13 @@
       ],
       "h_sym": 0.172,
       "v_sym": 0.201,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x70,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x101",
         "0x109"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_sw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_sw.png",
       "notes": "Literal md01 stone wall/corner ((192, 112, 32, 32)) matching minish_example_21.png"
     },
     {
@@ -5234,11 +6030,13 @@
       ],
       "h_sym": 0.201,
       "v_sym": 0.172,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x70,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x103",
         "0x10B"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_se.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_corner_outer_se.png",
       "notes": "Literal md01 stone wall/corner ((224, 112, 32, 32)) matching minish_example_21.png"
     },
     {
@@ -5258,11 +6056,13 @@
       ],
       "h_sym": 0.189,
       "v_sym": 0.236,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0xd0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x104",
         "0x10C"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_corner_inner_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_corner_inner_nw.png",
       "notes": "Literal md01 stone wall/corner ((224, 208, 32, 32)) matching minish_example_21.png"
     },
     {
@@ -5282,12 +6082,14 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.562,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x140,0x40,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_open_arch_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_open_arch_n.png",
       "notes": "H-sym=1.000 N open green-slate doorway in md01 [0x140,0x40,48,32]"
     },
     {
@@ -5307,12 +6109,14 @@
       ],
       "h_sym": 0.956,
       "v_sym": 0.178,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0xe0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_open_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_open_n.png",
       "notes": "N open passage threshold in md01 [0x160,0xE0,48,32] (H-sym=0.956)"
     },
     {
@@ -5332,12 +6136,14 @@
       ],
       "h_sym": 0.956,
       "v_sym": 0.178,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x120,0xe0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_open_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_open_s.png",
       "notes": "S open passage threshold in md01 [0x120,0xE0,48,32] (H-sym=0.956)"
     },
     {
@@ -5357,13 +6163,15 @@
       ],
       "h_sym": 0.995,
       "v_sym": 0.029,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0xd0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex21_door_shutter_s_wood.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex21_door_shutter_s_wood.png",
       "notes": "Verified live S wooden shutter door in minish_example_21.png [224,208,48,32] (H-sym=0.995)"
     },
     {
@@ -5383,13 +6191,15 @@
       ],
       "h_sym": 0.029,
       "v_sym": 0.995,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x110,0x70,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex21_door_shutter_e_wood.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex21_door_shutter_e_wood.png",
       "notes": "Verified live E wooden shutter door in minish_example_21.png [272,112,32,48] (V-sym=0.995)"
     },
     {
@@ -5409,11 +6219,13 @@
       ],
       "h_sym": 0.995,
       "v_sym": 0.034,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x150,0x80,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_key_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_key_n.png",
       "notes": "N small key door in md01 [0x150,0x80,48,32] (H-sym=0.995)"
     },
     {
@@ -5433,11 +6245,13 @@
       ],
       "h_sym": 0.995,
       "v_sym": 0.034,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1b0,0x80,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_s"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_key_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_key_s.png",
       "notes": "S small key door in md01 [0x1B0,0x80,48,32] (H-sym=0.995)"
     },
     {
@@ -5457,11 +6271,13 @@
       ],
       "h_sym": 0.034,
       "v_sym": 0.995,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_key_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_key_w.png",
       "notes": "W small key door in md01 [0x190,0x50,32,48] (V-sym=0.995)"
     },
     {
@@ -5481,11 +6297,13 @@
       ],
       "h_sym": 0.034,
       "v_sym": 0.995,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1c0,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_key_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_key_e.png",
       "notes": "E small key door in md01 [0x1C0,0x50,32,48] (V-sym=0.995)"
     },
     {
@@ -5505,12 +6323,14 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.077,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xa0,80x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
         "door_bigkey_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_door_bigkey_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_bigkey_n.png",
       "notes": "Full 10x6 N boss/big-key door in md01 [0x190,0xA0,80,48] (H-sym=1.000)"
     },
     {
@@ -5530,13 +6350,15 @@
       ],
       "h_sym": 0.098,
       "v_sym": 0.904,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x120,0xa0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x12D",
         "0x12F",
         "stair_we",
         "stair_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_stair_we_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_stair_we_w.png",
       "notes": "W staircase in md01 [0x120,0xA0,32,48] (V-sym=0.904)"
     },
     {
@@ -5556,13 +6378,15 @@
       ],
       "h_sym": 0.098,
       "v_sym": 0.904,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x140,0xa0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x12E",
         "0x130",
         "stair_we",
         "stair_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_stair_we_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_stair_we_e.png",
       "notes": "E staircase in md01 [0x140,0xA0,32,48] (V-sym=0.904)"
     },
     {
@@ -5582,6 +6406,8 @@
       ],
       "h_sym": 0.904,
       "v_sym": 0.098,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0xa0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x138",
         "0x139",
@@ -5590,7 +6416,7 @@
         "stair_up_n",
         "stair_down_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_stair_ns_6x4.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_stair_ns_6x4.png",
       "notes": "6x4 wide N/S stone staircase in md01 [0x160,0xA0,48,32] (H-sym=0.906)"
     },
     {
@@ -5610,13 +6436,15 @@
       ],
       "h_sym": 0.578,
       "v_sym": 0.469,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x180,0x40,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "0x134",
         "push_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_block_push.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_block_push.png",
       "notes": "16x16 white-bevel push block in md01 [0x180,0x40,16,16]"
     },
     {
@@ -5636,10 +6464,12 @@
       ],
       "h_sym": 0.773,
       "v_sym": 0.398,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x170,0x50,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "switch_round_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_switch_round.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_switch_round.png",
       "notes": "16x16 round recessed switch in md01 [0x170,0x50,16,16]"
     },
     {
@@ -5659,10 +6489,12 @@
       ],
       "h_sym": 0.914,
       "v_sym": 0.43,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0x60,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "switch_square_up"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_switch_square.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_switch_square.png",
       "notes": "16x16 square plate switch in md01 [0x160,0x60,16,16]"
     },
     {
@@ -5682,10 +6514,12 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.289,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x10,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "statue"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_statue_bust.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_statue_bust.png",
       "notes": "32x32 stone guardian bust in md01 [0x190,0x10,32,32]"
     },
     {
@@ -5705,10 +6539,12 @@
       ],
       "h_sym": 0.895,
       "v_sym": 0.117,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x180,0x20,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "statue"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_statue_guard.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_statue_guard.png",
       "notes": "16x32 vertical guard statue in md01 [0x180,0x20,16,32]"
     },
     {
@@ -5728,10 +6564,12 @@
       ],
       "h_sym": 0.82,
       "v_sym": 0.352,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x30,0x40,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "torch"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_torch_brazier_f0.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_torch_brazier_f0.png",
       "notes": "16x16 lit brazier torch in md01 [0x30,0x40,16,16]"
     },
     {
@@ -5751,18 +6589,20 @@
       ],
       "h_sym": 0.958,
       "v_sym": 0.979,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x0,0xd0,48x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C7",
         "carpet"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_carpet_blue.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_carpet_blue.png",
       "notes": "48x48 ornate blue Greek-key bordered carpet in md01 [0x00,0xD0,48,48]"
     },
     {
       "id": "md01_water_anim",
       "source_sheet": "minish_dungeon_01.png",
       "category": "animated",
-      "name": "Blue Temple Sparkling Water Autotile",
+      "name": "Blue Temple Sparkling Water Autotile (4x3 Strip)",
       "bbox": [
         0,
         64,
@@ -5775,11 +6615,38 @@
       ],
       "h_sym": 0.891,
       "v_sym": 0.88,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid 4-frame vertical water strip (48x64; each frame 48x16 across y=0x40..0x7F).",
       "alttp_target_classes": [
         "water_anim"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md01_water_anim.png",
-      "notes": "48x64 sparkling deep water autotile in md01 [0x00,0x40,48,64]"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_water_anim.png",
+      "notes": "48x64 sparkling deep water autotile in md01 [0x00,0x40,48,64] (4 vertical 48x16 animation frames y=0x40,0x50,0x60,0x70 x 3 tile variants)"
+    },
+    {
+      "id": "md01_water_curb_nw",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "floors",
+      "name": "Blue Temple Water Basin Coping Rim",
+      "bbox": [
+        0,
+        192,
+        16,
+        16
+      ],
+      "tile_dims": [
+        2,
+        2
+      ],
+      "h_sym": 1.0,
+      "v_sym": 1.0,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid water coping rim (excludes magenta void tile at 0x10,0xC0 and carpet at 0x00,0xD0).",
+      "alttp_target_classes": [
+        "water_rim"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_water_curb_nw.png",
+      "notes": "16x16 blue stone coping rim bordering water basins in md01 [0x00,0xC0,16,16]"
     },
     {
       "id": "md03_wall_n",
@@ -5798,11 +6665,13 @@
       ],
       "h_sym": 0.359,
       "v_sym": 0.23,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x0,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x001",
         "0x003"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_wall_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_wall_n.png",
       "notes": "Literal md03 moss-ruin wall/corner ((256, 0, 16, 32)) matching minish_example_23.png"
     },
     {
@@ -5822,11 +6691,13 @@
       ],
       "h_sym": 0.43,
       "v_sym": 0.168,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x20,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x002",
         "0x004"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_wall_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_wall_s.png",
       "notes": "Literal md03 moss-ruin wall/corner ((256, 32, 16, 32)) matching minish_example_23.png"
     },
     {
@@ -5846,11 +6717,13 @@
       ],
       "h_sym": 0.168,
       "v_sym": 0.43,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x0,32x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x061",
         "0x063"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_wall_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_wall_w.png",
       "notes": "Literal md03 moss-ruin wall/corner ((224, 0, 32, 16)) matching minish_example_23.png"
     },
     {
@@ -5870,11 +6743,13 @@
       ],
       "h_sym": 0.23,
       "v_sym": 0.359,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x0,32x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x062",
         "0x064"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_wall_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_wall_e.png",
       "notes": "Literal md03 moss-ruin wall/corner ((192, 0, 32, 16)) matching minish_example_23.png"
     },
     {
@@ -5894,11 +6769,13 @@
       ],
       "h_sym": 0.215,
       "v_sym": 0.225,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x40,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x100",
         "0x108"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_nw.png",
       "notes": "Literal md03 moss-ruin wall/corner ((192, 64, 32, 32)) matching minish_example_23.png"
     },
     {
@@ -5918,11 +6795,13 @@
       ],
       "h_sym": 0.215,
       "v_sym": 0.225,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x40,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x102",
         "0x10A"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_ne.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_ne.png",
       "notes": "Literal md03 moss-ruin wall/corner ((224, 64, 32, 32)) matching minish_example_23.png"
     },
     {
@@ -5942,11 +6821,13 @@
       ],
       "h_sym": 0.215,
       "v_sym": 0.225,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x60,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x101",
         "0x109"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_sw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_sw.png",
       "notes": "Literal md03 moss-ruin wall/corner ((192, 96, 32, 32)) matching minish_example_23.png"
     },
     {
@@ -5966,11 +6847,13 @@
       ],
       "h_sym": 0.215,
       "v_sym": 0.225,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x60,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x103",
         "0x10B"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_se.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_corner_outer_se.png",
       "notes": "Literal md03 moss-ruin wall/corner ((224, 96, 32, 32)) matching minish_example_23.png"
     },
     {
@@ -5990,11 +6873,13 @@
       ],
       "h_sym": 0.295,
       "v_sym": 0.242,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0xa0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x104",
         "0x10C"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_corner_inner_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_corner_inner_nw.png",
       "notes": "Literal md03 moss-ruin wall/corner ((224, 160, 32, 32)) matching minish_example_23.png"
     },
     {
@@ -6014,12 +6899,14 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.367,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x140,0x40,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_door_open_arch_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_open_arch_n.png",
       "notes": "H-sym=1.000 moss-stone arched doorway in md03 [0x140,0x40,48,32]"
     },
     {
@@ -6039,13 +6926,15 @@
       ],
       "h_sym": 0.138,
       "v_sym": 0.831,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x18,0x60,32x48); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex23_door_shutter_w_teal.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex23_door_shutter_w_teal.png",
       "notes": "Verified live W teal shutter door in minish_example_23.png [24,96,32,48] (V-sym=0.831)"
     },
     {
@@ -6065,13 +6954,15 @@
       ],
       "h_sym": 0.138,
       "v_sym": 0.831,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x18,0x60,32x48); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex23_door_shutter_e_teal.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex23_door_shutter_e_teal.png",
       "notes": "H-mirrored E teal shutter door from ex23 [24,96,32,48]"
     },
     {
@@ -6091,11 +6982,13 @@
       ],
       "h_sym": 0.997,
       "v_sym": 0.029,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x150,0x80,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_door_key_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_key_n.png",
       "notes": "N small key door in md03 [0x150,0x80,48,32] (H-sym=0.997)"
     },
     {
@@ -6115,11 +7008,13 @@
       ],
       "h_sym": 0.029,
       "v_sym": 0.997,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
         "door_key_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_door_key_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_key_w.png",
       "notes": "W small key door in md03 [0x190,0x50,32,48] (V-sym=0.997)"
     },
     {
@@ -6139,12 +7034,14 @@
       ],
       "h_sym": 0.945,
       "v_sym": 0.111,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xa0,80x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
         "door_bigkey_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_door_bigkey_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_bigkey_n.png",
       "notes": "N boss/big-key door in md03 [0x190,0xA0,80,48] (H-sym=0.945)"
     },
     {
@@ -6164,12 +7061,14 @@
       ],
       "h_sym": 0.911,
       "v_sym": 0.101,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x70,0x0,80x40); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x0A",
         "0x00",
         "door_arch_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/ex23_door_arch_n_boss.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/ex23_door_arch_n_boss.png",
       "notes": "Grand carved stone entrance arch in minish_example_23.png [112,0,80,40]"
     },
     {
@@ -6189,13 +7088,15 @@
       ],
       "h_sym": 0.126,
       "v_sym": 0.927,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x120,0xa0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x12D",
         "0x12F",
         "stair_we",
         "stair_w"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_stair_we_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_stair_we_w.png",
       "notes": "W staircase in md03 [0x120,0xA0,32,48] (V-sym=0.927)"
     },
     {
@@ -6215,13 +7116,15 @@
       ],
       "h_sym": 0.126,
       "v_sym": 0.927,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x140,0xa0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x12E",
         "0x130",
         "stair_we",
         "stair_e"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_stair_we_e.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_stair_we_e.png",
       "notes": "E staircase in md03 [0x140,0xA0,32,48] (V-sym=0.927)"
     },
     {
@@ -6241,6 +7144,8 @@
       ],
       "h_sym": 0.927,
       "v_sym": 0.126,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0xa0,48x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x138",
         "0x139",
@@ -6249,7 +7154,7 @@
         "stair_up_n",
         "stair_down_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_stair_ns_6x4.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_stair_ns_6x4.png",
       "notes": "6x4 wide stone N/S stairs in md03 [0x160,0xA0,48,32] (H-sym=0.924)"
     },
     {
@@ -6269,10 +7174,12 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.348,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x10,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "statue"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_statue_skull.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_statue_skull.png",
       "notes": "32x32 skull statue in md03 [0x190,0x10,32,32]"
     },
     {
@@ -6292,11 +7199,13 @@
       ],
       "h_sym": 1.0,
       "v_sym": 1.0,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0xc0,64x64), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C7",
         "carpet"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_carpet_medallion.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_carpet_medallion.png",
       "notes": "64x64 ornate sandstone medallion floor carpet in md03 [0xC0,0xC0,64,64]"
     },
     {
@@ -6316,12 +7225,14 @@
       ],
       "h_sym": 0.781,
       "v_sym": 0.781,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x60,0x90,48x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/md03_floor_spiral_mosaic.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_floor_spiral_mosaic.png",
       "notes": "48x48 carved spiral mosaic floor in md03 [0x60,0x90,48,48]"
     },
     {
@@ -6341,13 +7252,15 @@
       ],
       "h_sym": 0.146,
       "v_sym": 0.182,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x88,0xc0,24x32); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x009",
         "0x00A",
         "0x00B",
         "0x00C"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_wall_diag.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_wall_diag.png",
       "notes": "45-deg mossy stone diagonal wall in DeepwoodShrine1.png [136,192,24,32]"
     },
     {
@@ -6367,31 +7280,35 @@
       ],
       "h_sym": 0.211,
       "v_sym": 0.5,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0xa0,0x98,16x16); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "boulder"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_rock_moss_boulder.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_rock_moss_boulder.png",
       "notes": "16x16 mossy boulder in DeepwoodShrine1.png [160,152,16,16]"
     },
     {
       "id": "dws1_stair_ns_rebuilt",
       "source_sheet": "DeepwoodShrine1.png",
       "category": "stairs",
-      "name": "Deepwood Shrine N/S Stone Stairs (Rebuilt 48x32)",
+      "name": "Deepwood Shrine N/S Stone Stairs (Rebuilt 48x24)",
       "bbox": [
         0,
         0,
         48,
-        32
+        24
       ],
       "tile_dims": [
         6,
-        4
+        3
       ],
       "h_sym": 1.0,
-      "v_sym": 0.362,
+      "v_sym": 0.149,
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "Repaired from dst=[0,4] inside 48x32; snapped cleanly to [0,0]/[24,0] inside 48x24 (6x3 8px tiles, zero half-tile Y shift).",
       "alttp_target_classes": [
         "0x138",
         "0x139",
@@ -6400,8 +7317,8 @@
         "stair_up_n",
         "stair_down_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws1_stair_ns_rebuilt.png",
-      "notes": "Rebuilt 6x4 N/S stairs by H-mirroring DeepwoodShrine1 left half [0x40,0x20,24,24]",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_stair_ns_rebuilt.png",
+      "notes": "Rebuilt 6x3 N/S stairs by H-mirroring DeepwoodShrine1 left half [0x40,0x20,24,24] (D1 staircase donor)",
       "assembly_parts": [
         {
           "sheet": "DeepwoodShrine1.png",
@@ -6413,7 +7330,7 @@
           ],
           "dst": [
             0,
-            4
+            0
           ],
           "hflip": false
         },
@@ -6427,7 +7344,7 @@
           ],
           "dst": [
             24,
-            4
+            0
           ],
           "hflip": true
         }
@@ -6448,31 +7365,227 @@
         6,
         4
       ],
-      "h_sym": 0.41,
+      "h_sym": 1.0,
       "v_sym": 0.06,
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "Repaired: cleared (248,248,168) yellow key, replaced asymmetric right wall tile with H-mirrored 8+16px halves, recorded all 4 parts.",
       "alttp_target_classes": [
         "0x18",
         "0x36",
         "0x38",
         "door_shutter_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws2_door_shutter_ns_rebuilt.png",
-      "notes": "Rebuilt 6x4 N/S shutter door combining DeepwoodShrine2 [0x30,0xA0,32,32] shutter gate + 8px outer jambs",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws2_door_shutter_ns_rebuilt.png",
+      "notes": "Rebuilt symmetric 6x4 N/S shutter door from DeepwoodShrine2 [0x00,0xA0,8,32] jambs + [0x30,0xA0,16,32] mossy gate mirrored cleanly",
       "assembly_parts": [
+        {
+          "sheet": "DeepwoodShrine2.png",
+          "bbox": [
+            0,
+            160,
+            8,
+            32
+          ],
+          "dst": [
+            0,
+            0
+          ],
+          "hflip": false
+        },
         {
           "sheet": "DeepwoodShrine2.png",
           "bbox": [
             48,
             160,
-            32,
+            16,
             32
           ],
           "dst": [
             8,
             0
-          ]
+          ],
+          "hflip": false
+        },
+        {
+          "sheet": "DeepwoodShrine2.png",
+          "bbox": [
+            48,
+            160,
+            16,
+            32
+          ],
+          "dst": [
+            24,
+            0
+          ],
+          "hflip": true
+        },
+        {
+          "sheet": "DeepwoodShrine2.png",
+          "bbox": [
+            0,
+            160,
+            8,
+            32
+          ],
+          "dst": [
+            40,
+            0
+          ],
+          "hflip": true
         }
       ]
+    },
+    {
+      "id": "dws1_water_basin_foam",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "animated",
+      "name": "Deepwood Shrine Water Foam & Cascade Surface",
+      "bbox": [
+        32,
+        72,
+        48,
+        24
+      ],
+      "tile_dims": [
+        6,
+        3
+      ],
+      "h_sym": 0.516,
+      "v_sym": 0.264,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x20,0x48,48x24); odd-8px offset or non-16 dims verified bleed-free.",
+      "alttp_target_classes": [
+        "water_anim"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_water_basin_foam.png",
+      "notes": "6x3 animated water foam and cascade surface in DeepwoodShrine1.png [0x20,0x48,48,24]"
+    },
+    {
+      "id": "dws1_sub_water_basin_foam",
+      "source_sheet": "DeepwoodShrine1.5.png",
+      "category": "animated",
+      "name": "Deepwood Shrine Water Foam Surface (Submerged Palette)",
+      "bbox": [
+        32,
+        72,
+        48,
+        24
+      ],
+      "tile_dims": [
+        6,
+        3
+      ],
+      "h_sym": 0.516,
+      "v_sym": 0.264,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x20,0x48,48x24); odd-8px offset or non-16 dims verified bleed-free.",
+      "alttp_target_classes": [
+        "water_anim"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_sub_water_basin_foam.png",
+      "notes": "Submerged-palette water foam and cascade surface in DeepwoodShrine1.5.png [0x20,0x48,48,24]"
+    },
+    {
+      "id": "dws1_water_edge_rims",
+      "source_sheet": "DeepwoodShrine1.png",
+      "category": "floors",
+      "name": "Deepwood Shrine Mossy Water Edge Coping",
+      "bbox": [
+        0,
+        88,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.219,
+      "v_sym": 0.039,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x0,0x58,32x24); odd-8px offset or non-16 dims verified bleed-free.",
+      "alttp_target_classes": [
+        "water_rim"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws1_water_edge_rims.png",
+      "notes": "4x3 mossy stone water coping borders in DeepwoodShrine1.png [0x00,0x58,32,24]"
+    },
+    {
+      "id": "dws2_lily_water_edges",
+      "source_sheet": "DeepwoodShrine2.png",
+      "category": "floors",
+      "name": "Deepwood Shrine Lilypad & Water Bank Borders",
+      "bbox": [
+        0,
+        200,
+        48,
+        24
+      ],
+      "tile_dims": [
+        6,
+        3
+      ],
+      "h_sym": 0.059,
+      "v_sym": 0.276,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x0,0xc8,48x24); odd-8px offset or non-16 dims verified bleed-free.",
+      "alttp_target_classes": [
+        "water_rim",
+        "lilypad"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws2_lily_water_edges.png",
+      "notes": "6x3 lily-lined mossy shoreline coping in DeepwoodShrine2.png [0x00,0xC8,48,24]"
+    },
+    {
+      "id": "lh1_water_ripple_anim",
+      "source_sheet": "LakeHylia1.png",
+      "category": "animated",
+      "name": "Lake Hylia Sparkling Water Ripple Strip",
+      "bbox": [
+        48,
+        0,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.195,
+      "v_sym": 0.357,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px Y-subtile/non16 height (0x30,0x00,32x24), magenta void cleared.",
+      "alttp_target_classes": [
+        "water_anim"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/lh1_water_ripple_anim.png",
+      "notes": "4x3 sparkling animated ice-water ripple & waterfall crest in LakeHylia1.png [0x30,0x00,32,24]"
+    },
+    {
+      "id": "lh1_lake_cascade_anim",
+      "source_sheet": "LakeHylia1.png",
+      "category": "animated",
+      "name": "Lake Hylia Deep Shimmering Water Waves",
+      "bbox": [
+        160,
+        144,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.479,
+      "v_sym": 0.289,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0xa0,0x90,32x24); odd-8px offset or non-16 dims verified bleed-free.",
+      "alttp_target_classes": [
+        "water_anim"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/lh1_lake_cascade_anim.png",
+      "notes": "4x3 seamless deep blue shimmering water wave tiles in LakeHylia1.png [0xA0,0x90,32,24]"
     },
     {
       "id": "dws2_pillar_vine",
@@ -6491,12 +7604,14 @@
       ],
       "h_sym": 0.09,
       "v_sym": 0.164,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x10,0xc0,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x090",
         "0x0B6",
         "pillar"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws2_pillar_vine.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws2_pillar_vine.png",
       "notes": "16x32 stone pillar wrapped in green vines in DeepwoodShrine2.png [16,192,16,32]"
     },
     {
@@ -6516,12 +7631,14 @@
       ],
       "h_sym": 0.09,
       "v_sym": 0.164,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x10,0xc0,16x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x090",
         "0x0B6",
         "pillar"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/dws2_sub_pillar_vine.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/dws2_sub_pillar_vine.png",
       "notes": "Submerged-palette variant of DeepwoodShrine2 [16,192,16,32] from DeepwoodShrine2.5.png"
     },
     {
@@ -6541,13 +7658,15 @@
       ],
       "h_sym": 0.15,
       "v_sym": 0.181,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x60,0xc0,48x40); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x009",
         "0x00A",
         "0x00B",
         "0x00C"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_wall_diag_48.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_wall_diag_48.png",
       "notes": "48x40 clean 45-deg sandstone wall diagonal in PalaceOfWinds1.png [96,192,48,40]"
     },
     {
@@ -6567,11 +7686,13 @@
       ],
       "h_sym": 0.656,
       "v_sym": 0.516,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0xc0,0xc0,32x24); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x001",
         "0x061"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_wall_ashlar.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_wall_ashlar.png",
       "notes": "32x24 tan sandstone block wall in PalaceOfWinds1.png [192,192,32,24]"
     },
     {
@@ -6591,11 +7712,13 @@
       ],
       "h_sym": 0.434,
       "v_sym": 0.441,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x0,0x10,32x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x2E",
         "door_bomb_sealed_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_door_bombable_crack.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_door_bombable_crack.png",
       "notes": "Literal 32x16 cracked sandstone wall fissure pair in PalaceOfWinds1.png [0,16,32,16]"
     },
     {
@@ -6614,14 +7737,16 @@
         4
       ],
       "h_sym": 1.0,
-      "v_sym": 0.052,
+      "v_sym": 0.062,
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "Repaired: replaced palbar pushblock [0x90,0x88] jambs with true [0x20,0xC0,16,16] sandstone wall jambs and recorded all 4 assembly parts.",
       "alttp_target_classes": [
         "0x00",
         "0x02",
         "door_open_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow1_door_arch_n_rebuilt.png",
-      "notes": "Rebuilt 6x4 sandstone doorway arch from PalaceOfWinds1 [0,176,24,16] + jamb strips [144,136,16,16]",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_door_arch_n_rebuilt.png",
+      "notes": "Rebuilt 6x4 sandstone doorway arch from PalaceOfWinds1 [0x00,0xB0,24,16] cornice + [0x20,0xC0,16,16] sandstone masonry jambs",
       "assembly_parts": [
         {
           "sheet": "PalaceOfWinds1.png",
@@ -6650,8 +7775,143 @@
             0
           ],
           "hflip": true
+        },
+        {
+          "sheet": "PalaceOfWinds1.png",
+          "bbox": [
+            32,
+            192,
+            16,
+            16
+          ],
+          "dst": [
+            0,
+            16
+          ],
+          "hflip": false
+        },
+        {
+          "sheet": "PalaceOfWinds1.png",
+          "bbox": [
+            32,
+            192,
+            16,
+            16
+          ],
+          "dst": [
+            32,
+            16
+          ],
+          "hflip": true
         }
       ]
+    },
+    {
+      "id": "pow2_sandstone_plinth",
+      "source_sheet": "PalaceOfWinds2.png",
+      "category": "walls",
+      "name": "Palace of Winds Stepped Sandstone Plinth",
+      "bbox": [
+        32,
+        208,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.216,
+      "v_sym": 0.128,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x20,0xd0,32x24); odd-8px offset or non-16 dims verified bleed-free.",
+      "alttp_target_classes": [
+        "0x001",
+        "0x03A",
+        "plinth"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow2_sandstone_plinth.png",
+      "notes": "4x3 beveled sandstone dais/stepped wall plinth in PalaceOfWinds2.png [0x20,0xD0,32,24]"
+    },
+    {
+      "id": "pow1_sandstone_arch_bay",
+      "source_sheet": "PalaceOfWinds1.png",
+      "category": "doors",
+      "name": "Palace of Winds Carved Sandstone Passage Bay",
+      "bbox": [
+        96,
+        80,
+        32,
+        32
+      ],
+      "tile_dims": [
+        4,
+        4
+      ],
+      "h_sym": 0.297,
+      "v_sym": 0.264,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x60,0x50,32x32), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x00",
+        "0x02",
+        "door_open_n"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow1_sandstone_arch_bay.png",
+      "notes": "4x4 warm carved sandstone doorway bay/step donor in PalaceOfWinds1.png [0x60,0x50,32,32]"
+    },
+    {
+      "id": "mtn1_wall_sandstone_ledge",
+      "source_sheet": "Mountain1.png",
+      "category": "walls",
+      "name": "Goron / Mountain Stratified Sandstone Wall",
+      "bbox": [
+        0,
+        96,
+        32,
+        24
+      ],
+      "tile_dims": [
+        4,
+        3
+      ],
+      "h_sym": 0.331,
+      "v_sym": 0.372,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x0,0x60,32x24); odd-8px offset or non-16 dims verified bleed-free.",
+      "alttp_target_classes": [
+        "0x001",
+        "cliff_wall"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mtn1_wall_sandstone_ledge.png",
+      "notes": "4x3 warm Goron sandstone stratified cliff/wall masonry donor in Mountain1.png [0x00,0x60,32,24]"
+    },
+    {
+      "id": "mtn1_cave_doors_pair",
+      "source_sheet": "Mountain1.png",
+      "category": "doors",
+      "name": "Goron / Mountain Sandstone Cave Doors (Sealed & Open)",
+      "bbox": [
+        96,
+        104,
+        64,
+        16
+      ],
+      "tile_dims": [
+        8,
+        2
+      ],
+      "h_sym": 0.395,
+      "v_sym": 0.24,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "8px Y-subtile cave entrance strip (0x60,0x68,64x16); trims rocky cliff cap above 0x68.",
+      "alttp_target_classes": [
+        "0x00",
+        "0x2E",
+        "cave_door"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mtn1_cave_doors_pair.png",
+      "notes": "8x2 warm sandstone sealed boulder & open cave portal pair in Mountain1.png [0x60,0x68,64,16]"
     },
     {
       "id": "pow2_sky_rail_gate",
@@ -6670,12 +7930,14 @@
       ],
       "h_sym": 0.716,
       "v_sym": 0.474,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0xd0,48x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x03A",
         "0x03B",
         "railing"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/pow2_sky_rail_gate.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/pow2_sky_rail_gate.png",
       "notes": "48x16 golden sky balcony railing in PalaceOfWinds2.png [192,208,48,16]"
     },
     {
@@ -6695,11 +7957,13 @@
       ],
       "h_sym": 0.299,
       "v_sym": 0.247,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Repaired: stripped Sewer1 (112,0,96) plum void tiles + zebra fill on 32x24 NW outer corner.",
       "alttp_target_classes": [
         "0x100"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_corner_nw.png",
-      "notes": "32x24 stone sewer NW outer corner in Sewer1.png [0,64,32,24] (zebra void cleared)"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_corner_nw.png",
+      "notes": "32x24 stone sewer NW outer corner in Sewer1.png [0,64,32,24] (plum void & zebra cleared)"
     },
     {
       "id": "sew1_floor_stone",
@@ -6718,12 +7982,14 @@
       ],
       "h_sym": 0.73,
       "v_sym": 0.668,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x50,0x50,32x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x0C4",
         "0x0C5",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_floor_stone.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_floor_stone.png",
       "notes": "32x16 blue-slate sewer floor tiles in Sewer1.png [80,80,32,16]"
     },
     {
@@ -6743,13 +8009,15 @@
       ],
       "h_sym": 0.159,
       "v_sym": 0.173,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x0,0xc0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x009",
         "0x00A",
         "0x00B",
         "0x00C"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_wall_diag.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_wall_diag.png",
       "notes": "32x48 diagonal sewer stone beam in Sewer1.png [0,192,32,48]"
     },
     {
@@ -6769,12 +8037,14 @@
       ],
       "h_sym": 0.095,
       "v_sym": 0.126,
+      "symmetry_mode": "full",
+      "alignment_note": "Repaired: stripped Sewer1 (112,0,96) plum void tiles + zebra fill on 48x48 curved arch.",
       "alttp_target_classes": [
         "0x00A",
         "arch_pipe"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew1_arch_pipe.png",
-      "notes": "48x48 giant curved stone sewer arch in Sewer1.png [160,64,48,48] (zebra void cleared)"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew1_arch_pipe.png",
+      "notes": "48x48 giant curved stone sewer arch in Sewer1.png [160,64,48,48] (plum void & zebra cleared)"
     },
     {
       "id": "sew2_water_ripple",
@@ -6793,12 +8063,14 @@
       ],
       "h_sym": 0.439,
       "v_sym": 0.465,
+      "symmetry_mode": "full",
+      "alignment_note": "Repaired: stripped Sewer2 (112,0,96) plum void tile at bottom-right of 32x32 crop.",
       "alttp_target_classes": [
         "water_anim",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/sew2_water_ripple.png",
-      "notes": "32x32 dark sewer water/stone floor tiles in Sewer2.png [128,192,32,32]"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/sew2_water_ripple.png",
+      "notes": "32x32 dark sewer water/stone floor tiles in Sewer2.png [128,192,32,32] (plum void cleared)"
     },
     {
       "id": "mc2_wall_n",
@@ -6817,11 +8089,13 @@
       ],
       "h_sym": 0.505,
       "v_sym": 0.281,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x120,0x40,32x24); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x001",
         "0x003"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_wall_n.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_wall_n.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [288, 64, 32, 24]"
     },
     {
@@ -6841,11 +8115,13 @@
       ],
       "h_sym": 0.568,
       "v_sym": 0.234,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x100,0x40,32x24); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x002",
         "0x004"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_wall_s.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_wall_s.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [256, 64, 32, 24]"
     },
     {
@@ -6865,11 +8141,13 @@
       ],
       "h_sym": 0.184,
       "v_sym": 0.695,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x40,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x061",
         "0x063"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_wall_w.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_wall_w.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [192, 64, 32, 32]"
     },
     {
@@ -6889,11 +8167,13 @@
       ],
       "h_sym": 0.215,
       "v_sym": 0.197,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x100",
         "0x108"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_nw.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [192, 0, 32, 32]"
     },
     {
@@ -6913,11 +8193,13 @@
       ],
       "h_sym": 0.215,
       "v_sym": 0.197,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x102",
         "0x10A"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_ne.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_ne.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [224, 0, 32, 32]"
     },
     {
@@ -6937,11 +8219,13 @@
       ],
       "h_sym": 0.215,
       "v_sym": 0.197,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xc0,0x20,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x101",
         "0x109"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_sw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_sw.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [192, 32, 32, 32]"
     },
     {
@@ -6961,11 +8245,13 @@
       ],
       "h_sym": 0.215,
       "v_sym": 0.197,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0xe0,0x20,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x103",
         "0x10B"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_se.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_corner_outer_se.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [224, 32, 32, 32]"
     },
     {
@@ -6985,11 +8271,13 @@
       ],
       "h_sym": 0.234,
       "v_sym": 0.223,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x100,0x0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x104",
         "0x10C"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_corner_inner_nw.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_corner_inner_nw.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [256, 0, 32, 32]"
     },
     {
@@ -7009,12 +8297,14 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.191,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x180,0x0,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x021",
         "0x132",
         "stair_ns"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_stair_ns_stone.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_stair_ns_stone.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [384, 0, 32, 32]"
     },
     {
@@ -7034,11 +8324,13 @@
       ],
       "h_sym": 0.631,
       "v_sym": 0.705,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x140,0x80,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x2E",
         "door_bomb_sealed_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_brown_a.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_brown_a.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [320, 128, 32, 32]"
     },
     {
@@ -7058,11 +8350,13 @@
       ],
       "h_sym": 0.619,
       "v_sym": 0.701,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x160,0x80,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x2E",
         "door_bomb_sealed_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_brown_b.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_brown_b.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [352, 128, 32, 32]"
     },
     {
@@ -7082,11 +8376,13 @@
       ],
       "h_sym": 0.676,
       "v_sym": 0.619,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1a0,0x80,32x32), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x2E",
         "door_bomb_sealed_n"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_green.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_door_bombable_green.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [416, 128, 32, 32]"
     },
     {
@@ -7106,12 +8402,14 @@
       ],
       "h_sym": 0.754,
       "v_sym": 0.129,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x190,0x28,32x32); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x05E",
         "0x089",
         "power_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_block_crystal_32.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_block_crystal_32.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [400, 40, 32, 32]"
     },
     {
@@ -7131,11 +8429,13 @@
       ],
       "h_sym": 0.973,
       "v_sym": 0.15,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x190,0x48,32x32); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x05E",
         "seal_block"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_block_seal_32.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_block_seal_32.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [400, 72, 32, 32]"
     },
     {
@@ -7155,10 +8455,12 @@
       ],
       "h_sym": 0.674,
       "v_sym": 0.169,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x140,0xb8,32x24); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "chest_big"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_chest_big_closed.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_chest_big_closed.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [320, 184, 32, 24]"
     },
     {
@@ -7178,10 +8480,12 @@
       ],
       "h_sym": 0.991,
       "v_sym": 0.311,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x160,0xa8,32x40); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "chest_big_open"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_chest_big_open.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_chest_big_open.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [352, 168, 32, 40]"
     },
     {
@@ -7201,12 +8505,14 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.406,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1a0,0x0,16x16), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x095",
         "0x0BC",
         "pot"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_pot_gold.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_pot_gold.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [416, 0, 16, 16]"
     },
     {
@@ -7225,12 +8531,39 @@
         3
       ],
       "h_sym": 0.958,
-      "v_sym": 0.198,
+      "v_sym": 0.427,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Repaired: 8px-subtile [0x180,0x58,16,24]; masked top 6px (dy=0..5) to remove broken pillar base bleed above 0x5E.",
       "alttp_target_classes": [
         "skull"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_skull_prop.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_skull_prop.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [384, 88, 16, 24]"
+    },
+    {
+      "id": "mc2_pillar_broken_base",
+      "source_sheet": "MinishCave2.png",
+      "category": "props",
+      "name": "Dungeon Broken Cave Pillar",
+      "bbox": [
+        384,
+        64,
+        16,
+        32
+      ],
+      "tile_dims": [
+        2,
+        4
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.18,
+      "symmetry_mode": "full",
+      "alignment_note": "Clean 16x32 [0x180,0x40,16,32]; masked bottom 2px (dy=30..31) to remove skull top dome bleed at 0x5E..0x5F.",
+      "alttp_target_classes": [
+        "pillar"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_pillar_broken_base.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [384, 64, 16, 32]"
     },
     {
       "id": "mc2_altar_sanctuary",
@@ -7249,10 +8582,12 @@
       ],
       "h_sym": 1.0,
       "v_sym": 0.107,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x180,0xa0,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "statue"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_altar_sanctuary.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_altar_sanctuary.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [384, 160, 32, 48]"
     },
     {
@@ -7262,21 +8597,23 @@
       "name": "Sanctuary Carved Pillar Statue",
       "bbox": [
         416,
-        160,
+        168,
         32,
-        64
+        56
       ],
       "tile_dims": [
         4,
-        8
+        7
       ],
-      "h_sym": 0.941,
-      "v_sym": 0.065,
+      "h_sym": 0.933,
+      "v_sym": 0.045,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Repaired from [0x1A0,0xA0,32,64]: trimmed 8px empty magenta header above 0xA8 to exact 32x56 (4x7) bounds.",
       "alttp_target_classes": [
         "statue"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_statue_sanctuary.png",
-      "notes": "Exact non-magenta aligned extract from MinishCave2.png [416, 160, 32, 64]"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_statue_sanctuary.png",
+      "notes": "Exact non-magenta aligned extract from MinishCave2.png [416, 168, 32, 56]"
     },
     {
       "id": "mc2_floor_dais",
@@ -7295,12 +8632,14 @@
       ],
       "h_sym": 0.966,
       "v_sym": 0.299,
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "Clean 8px-subtile crop at (0x1b0,0x28,48x48); odd-8px offset or non-16 dims verified bleed-free.",
       "alttp_target_classes": [
         "0x0C7",
         "carpet",
         "floor"
       ],
-      "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/dungeons/mc2_floor_dais.png",
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/mc2_floor_dais.png",
       "notes": "Exact non-magenta aligned extract from MinishCave2.png [432, 40, 48, 48]"
     }
   ]

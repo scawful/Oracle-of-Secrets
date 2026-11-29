@@ -30,7 +30,7 @@
    "remap_from": "0x02",
    "copy_of": "0x02",
    "source": "d6_goron_faceted.slot0.txt",
-   "decoded_sha256": "e4b30a1f0bfcc3f869253450a2d500ee2b4e774f7ef2f6c1bb2f5c6787fb9630"
+   "decoded_sha256": "98c690a87b995b33147ee87bde1ab39752c67ab2784f759e1ee45682d951bb27"
   },
   {
    "slot": 1,
@@ -46,7 +46,7 @@
    "remap_from": "0x12",
    "copy_of": "0x12",
    "source": "d6_goron_faceted.slot2.txt",
-   "decoded_sha256": "6b7f926711a16e06be0ae060e0d908ac31ea6eba63856fbce317c577b0db921a"
+   "decoded_sha256": "b5d836c1ddccec4c57ec4e519ab1bc1e98a6fde28de351b02c97f55a20a268a9"
   },
   {
    "slot": 3,
@@ -84,8 +84,6 @@
   "012",
   "016",
   "017",
-  "019",
-  "01A",
   "01B",
   "01C",
   "01E",
@@ -189,10 +187,6 @@
   "09F",
   "0A0",
   "0A1",
-  "0A2",
-  "0A3",
-  "0A4",
-  "0A5",
   "0A6",
   "0A7",
   "0AB",

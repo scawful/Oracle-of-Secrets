@@ -29,7 +29,7 @@
    "remap_from": "0x02",
    "copy_of": "0x02",
    "source": "d6_goron_timber.slot0.txt",
-   "decoded_sha256": "8d73fc45641cb63c0f6a77c55a4dac88f9340fd3437f0247a7cded58372cfe23"
+   "decoded_sha256": "ad5553af6f57ba8e42e482c64d703a7e261acb2d78086215f835f70bcbf3ed56"
   },
   {
    "slot": 1,
@@ -45,7 +45,7 @@
    "remap_from": "0x12",
    "copy_of": "0x12",
    "source": "d6_goron_timber.slot2.txt",
-   "decoded_sha256": "3e56ddf3d91bcffa5b6455473b4716be0c85bc8af5a60ee089927bde07755173"
+   "decoded_sha256": "b3bb73f8ecdeea3d797cca2bea6bb87890d9e18bc2a3ed72d7f588d1b3e7b456"
   },
   {
    "slot": 3,
@@ -99,8 +99,6 @@
   "02B",
   "02C",
   "02D",
-  "02E",
-  "02F",
   "030",
   "031",
   "032",
@@ -111,8 +109,6 @@
   "039",
   "03A",
   "03B",
-  "03E",
-  "03F",
   "040",
   "041",
   "042",
@@ -200,6 +196,7 @@
   "0B0",
   "0B1",
   "0B2",
+  "0B3",
   "0C7",
   "0CE",
   "0CF",

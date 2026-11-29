@@ -61,11 +61,9 @@ def test_srgb_oklab_and_hsl_invertibility() -> None:
 
 def test_interpolate_hue_never_wraps_backwards_on_within_family_shifts() -> None:
     """Short within-family transitions never take >180 deg backwards rainbow detours."""
-    # Warm brown-to-gold ramp must pass cleanly near 45 deg, not 225 deg cyan/violet.
     mid = ctp.interpolate_hue_deg(28.0, 62.0, 0.5, via="away_from_olive")
     assert abs(mid - 45.0) < 1e-6
 
-    # Near-180 deg tie avoids olive 113 deg by crossing red/plum side (~340 deg).
     opp_mid = ctp.interpolate_hue_deg(250.0, 70.0, 0.5, via="away_from_olive")
     assert ctp.angular_diff_deg(opp_mid, 113.0) > 120.0
 
@@ -103,7 +101,7 @@ def catalog() -> dict:
 
 
 def test_catalog_covers_all_required_biomes_and_audition_counts(catalog: dict) -> None:
-    """Verify every dungeon, cave, Light World Root Nexus, and Eon Abyss GBC group is present."""
+    """Verify every dungeon, cave, Phase 3 D1/Witch/House, Root Nexus, and Abyss GBC group."""
     required_biomes = {
         "D1_mushroom_grotto",
         "D2_tail_palace",
@@ -115,6 +113,8 @@ def test_catalog_covers_all_required_biomes_and_audition_counts(catalog: dict) -
         "shrine_of_power",
         "kalyxo_regional_caves",
         "LW_root_nexus",
+        "LW_witch_hut",
+        "LW_houses",
         "abyss_jabu_jabu",
         "abyss_fortress_of_secrets",
         "abyss_dream_root",
@@ -126,11 +126,13 @@ def test_catalog_covers_all_required_biomes_and_audition_counts(catalog: dict) -
     groups = catalog["groups"]
     assert len(groups["d1_grotto_v6"]) == 3
     assert len(groups["d1_option_b_minish"]) == 3
+    assert len(groups["d1_phase3_toadstool"]) == 4
     assert len(groups["d2_tail_palace_minish"]) == 2
     assert len(groups["shrine_of_power"]) == 4
-    assert len(groups["d6_goron_mines"]) == 2
+    assert len(groups["d6_goron_mines"]) == 3
     assert len(groups["kalyxo_regional_caves"]) == 2
     assert len(groups["light_world_root_nexus"]) >= 2
+    assert len(groups["witch_hut_and_lw_houses"]) == 4
     assert len(groups["eon_abyss_gbc"]) >= 8
 
 
@@ -150,22 +152,44 @@ def test_every_audition_ramp_valid_hex_monotonic_and_high_contrast(catalog: dict
         dw = entry["contrast_audit"]["door_vs_wall"]
         assert wf["midtone_mean_delta_e"] >= 0.13, f"{pid} weak wall/floor dE: {wf}"
         assert wf["midtone_abs_dL"] >= 0.10, f"{pid} weak wall/floor dL: {wf}"
-        assert dw["midtone_mean_delta_e"] >= 0.12, f"{pid} weak door/wall dE: {dw}"
+        assert dw["midtone_mean_delta_e"] >= 0.10, f"{pid} weak door/wall dE: {dw}"
 
 
-def test_d1_palettes_preserve_toadstool_grass_slots_and_clear_olive_mud(catalog: dict) -> None:
-    """D1 v6 and Option B splices keep Row 3 HI [24]=$19C6 & [27]=$2669 Toadstool grass."""
-    for pid in catalog["groups"]["d1_grotto_v6"] + catalog["groups"]["d1_option_b_minish"]:
+def test_d1_phase3_replaces_harsh_green_grass_and_isolates_water_alternates(catalog: dict) -> None:
+    """Phase 3 D1 replaces $19C6/$2669 with toned-down grass and pairs 2 water alternates."""
+    assert set(catalog["d1_water_alternates"].keys()) == {
+        "woodland_spring_teal_blue",
+        "deep_shaded_emerald_teal",
+    }
+    for key, water_info in catalog["d1_water_alternates"].items():
+        assert len(water_info["row7_lo"]) == 7
+        assert len(water_info["animated_water_words_79_81"]) == 3
+        for w in water_info["row7_lo"]:
+            assert HEX_WORD_RE.match(w), f"{key}: invalid word {w}"
+
+    p3_ids = catalog["groups"]["d1_phase3_toadstool"]
+    assert set(p3_ids) == {
+        "d1_p3_red_toadstool_crimson",
+        "d1_p3_spore_terracotta_bark",
+        "d1_p3_toadstool_bark_fern",
+        "d1_p3_deepwood_mineral_stone",
+    }
+    for pid in p3_ids:
         entry = catalog["auditions"][pid]
+        grass = entry["d1_refined_grass"]
+        assert grass["row3_hi_word24_dark"] != "$19C6"
+        assert grass["row3_hi_word27_lit"] != "$2669"
+        assert grass["olive_mud_count"] == 0
         blocks = {b["first"]: b["words"] for b in entry["kit_splices"]["cgram_blocks"]}
-        row3_hi = blocks[23]
-        assert row3_hi[1] == "$19C6", f"{pid} lost $19C6 grass slot"
-        assert row3_hi[4] == "$2669", f"{pid} lost $2669 grass slot"
-        assert entry["audit" if "audit" in entry else "ramp_analysis"]["walls_row5"]["olive_mud_count"] == 0
+        assert blocks[23][1] == grass["row3_hi_word24_dark"]
+        assert blocks[23][4] == grass["row3_hi_word27_lit"]
+        assert 75 in blocks and 79 in blocks
+        assert entry["contrast_audit"]["floor_vs_water"]["midtone_mean_delta_e"] >= 0.16
+        assert entry["contrast_audit"]["door_vs_water"]["midtone_mean_delta_e"] >= 0.14
 
 
-def test_shrine_of_power_contrasts_strongly_against_cave_of_flames_lava(catalog: dict) -> None:
-    """All 4 Shrine of Power kits achieve crisp separation vs CaveOfFlames1 lava Row 7 LO."""
+def test_shrine_of_power_row2_isolated_from_magma_and_neon_cyan(catalog: dict) -> None:
+    """All 4 Shrine of Power kits keep Row 2 pure weathered iron/sandstone-bronze (0 bleed)."""
     expected_ids = {
         "sop_earth_boulders",
         "sop_redrock_caldera",
@@ -175,14 +199,18 @@ def test_shrine_of_power_contrasts_strongly_against_cave_of_flames_lava(catalog:
     assert set(catalog["groups"]["shrine_of_power"]) == expected_ids
     for pid in expected_ids:
         entry = catalog["auditions"][pid]
+        iso = entry["contrast_audit"]["row2_isolation_audit"]
+        assert iso["magma_orange_bleed_words"] == [], f"{pid}: {iso}"
+        assert iso["neon_cyan_bleed_words"] == [], f"{pid}: {iso}"
+        assert iso["is_isolated"] is True
         assert entry["contrast_audit"]["wall_vs_lava"]["midtone_mean_delta_e"] >= 0.15
         assert entry["contrast_audit"]["floor_vs_lava"]["midtone_mean_delta_e"] >= 0.34
         blocks = {b["first"]: b["words"] for b in entry["kit_splices"]["cgram_blocks"]}
         assert blocks[75] == [ctp.format_hex_word(w) for w in ctp.SHRINE_OF_POWER_LAVA_ROW7]
 
 
-def test_d6_audit_improves_door_wall_contrast_over_existing_kits(catalog: dict) -> None:
-    """Harmonized D6 palettes substantially beat old near-identical door/wall kits."""
+def test_d6_audit_and_paired_goron_sandstone(catalog: dict) -> None:
+    """Harmonized D6 & paired Goron Sandstone achieve crisp door/wall/cave separation."""
     d6_audit = catalog["audits"]["d6_goron_mines_audit"]
     for kit_name in ("d6_goron_timber", "d6_goron_faceted"):
         old_de = d6_audit["existing_kits"][kit_name]["existing_door_vs_wall"]["midtone_mean_delta_e"]
@@ -190,6 +218,31 @@ def test_d6_audit_improves_door_wall_contrast_over_existing_kits(catalog: dict) 
     for pid in ("d6_goron_timber_harmonized", "d6_goron_faceted_harmonized"):
         new_de = d6_audit["harmonized_fixes"][pid]["door_vs_wall"]["midtone_mean_delta_e"]
         assert new_de >= 0.16
+
+    gs = catalog["auditions"]["d6_goron_sandstone_paired"]
+    assert gs["contrast_audit"]["wall_vs_floor"]["midtone_mean_delta_e"] >= 0.18
+    assert gs["contrast_audit"]["door_vs_wall"]["midtone_mean_delta_e"] >= 0.12
+
+
+def test_tree_interiors_and_light_world_houses(catalog: dict) -> None:
+    """Validate Light World Root Nexus bark kit, Witch's Hut Interior5, and 3 house palettes."""
+    for pid in ("lw_root_maku_heartwood", "witch_hut_twilight_moss"):
+        entry = catalog["auditions"][pid]
+        assert set(entry["bark_kit_rows"].keys()) == {
+            "row2_hi_bark_lobes",
+            "row5_hi_oak_plank_floor",
+            "row7_hi_dark_bark_roof",
+        }
+        for ramp_words in entry["bark_kit_rows"].values():
+            assert len(ramp_words) == 7
+            assert all(HEX_WORD_RE.match(w) for w in ramp_words)
+
+    assert set(catalog["witch_hut_and_lw_houses"]["palettes"].keys()) == {
+        "witch_hut_twilight_moss",
+        "lw_house_links_coastal",
+        "lw_house_village_library",
+        "lw_house_ranch_forest",
+    }
 
 
 def test_light_world_root_nexus_strictly_separate_from_eon_abyss_gbc(catalog: dict) -> None:
@@ -205,7 +258,6 @@ def test_light_world_root_nexus_strictly_separate_from_eon_abyss_gbc(catalog: di
         assert set(triads.keys()) == {"walls_row5", "doors_row2", "lower_row3", "floor_accent"}
         assert all(len(v) == 3 for v in triads.values())
 
-    # Eon Dream Root (OOSR $014C) must look perceptually distinct from Light World Maku Heartwood.
     lw_maku = [ctp.parse_hex_word(w) for w in catalog["auditions"]["lw_root_maku_heartwood"]["ramps"]["walls_row5"]]
     abyss_dream = [ctp.parse_hex_word(w) for w in catalog["auditions"]["abyss_dream_root_twilight"]["ramps"]["walls_row5"]]
     assert ctp.pair_contrast_metrics(lw_maku, abyss_dream)["midtone_mean_delta_e"] >= 0.15

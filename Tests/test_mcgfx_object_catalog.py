@@ -172,6 +172,159 @@ class McgfxObjectCatalogTests(unittest.TestCase):
             bad["objects"][0]["system"] = "invalid_world"
             self.assertTrue(moc.validate_catalog_doc(bad))
 
+    def test_audit_alignment_catches_padding_magenta_and_bad_symmetry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            clean_png = tdir / "clean.png"
+            padded_png = tdir / "padded.png"
+            mag_png = tdir / "mag.png"
+            asym_png = tdir / "asym.png"
+            subtile_png = tdir / "subtile.png"
+
+            Image.new("RGBA", (16, 16), (30, 60, 90, 255)).save(clean_png)
+
+            im_pad = Image.new("RGBA", (24, 16), (0, 0, 0, 0))
+            im_pad.paste(Image.new("RGBA", (16, 16), (40, 80, 120, 255)), (8, 0))
+            im_pad.save(padded_png)
+
+            im_mag = Image.new("RGBA", (16, 16), (40, 80, 120, 255))
+            im_mag.putpixel((2, 2), (248, 0, 248, 255))
+            im_mag.save(mag_png)
+
+            im_asym = Image.new("RGBA", (16, 16), (10, 20, 30, 255))
+            for y in range(16):
+                for x in range(8):
+                    im_asym.putpixel((x, y), (220, 40, 40, 255))
+            im_asym.save(asym_png)
+
+            im_sub = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+            im_sub.paste(Image.new("RGBA", (16, 16), (80, 120, 160, 255)), (4, 4))
+            im_sub.save(subtile_png)
+
+            def mk_entry(eid: str, png: Path, w: int, h: int, sym: str) -> dict:
+                return {
+                    "id": eid,
+                    "source_sheet": str(png),
+                    "category": "props",
+                    "name": eid,
+                    "bbox": [0, 0, w, h],
+                    "tile_dims": [w // 8, h // 8],
+                    "h_sym": 1.0,
+                    "v_sym": 1.0,
+                    "alttp_target_classes": ["0x001"],
+                    "rebuilt_png": str(png),
+                    "notes": "test",
+                    "symmetry_mode": sym,
+                    "alignment_note": "aligned",
+                }
+
+            ok_doc = {
+                "sheet_inventory": {},
+                "objects": [
+                    mk_entry("ok", clean_png, 16, 16, "full"),
+                    mk_entry("sub", subtile_png, 24, 24, "subtile_8px"),
+                ],
+            }
+            res_ok = moc.audit_catalog_doc(ok_doc, name="ok", check_png=True)
+            self.assertTrue(res_ok["passed"], res_ok["errors"])
+
+            missing_sym = {
+                k: v
+                for k, v in mk_entry("missing_sym", clean_png, 16, 16, "full").items()
+                if k not in ("symmetry_mode", "alignment_note")
+            }
+            bad_doc = {
+                "sheet_inventory": {},
+                "objects": [
+                    mk_entry("pad", padded_png, 24, 16, "full"),
+                    mk_entry("mag", mag_png, 16, 16, "full"),
+                    mk_entry("asym", asym_png, 16, 16, "mirror_h_half"),
+                    missing_sym,
+                ]
+            }
+            res_bad = moc.audit_catalog_doc(bad_doc, name="bad", check_png=True)
+            self.assertFalse(res_bad["passed"])
+            joined = "\n".join(res_bad["errors"])
+            self.assertIn(">=8px blank outer padding", joined)
+            self.assertIn("magenta (248,0,248)", joined)
+            self.assertIn("low h_sym", joined)
+            self.assertIn("symmetry_mode", joined)
+
+    def test_nudge_negative_cli_rebuild_and_picker(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            sheet = tdir / "sheet.png"
+            sim = Image.new("RGB", (48, 48), (255, 0, 255))
+            for y in range(8, 40):
+                for x in range(16, 40):
+                    sim.putpixel((x, y), (64, 144, 96))
+            sim.save(sheet)
+
+            rebuilt = tdir / "obj1.png"
+            cat_path = tdir / "sample_catalog.json"
+            cat_doc = {
+                "schema_version": 1,
+                "sheet_inventory": {"sheet.png": {"path": str(sheet)}},
+                "objects": [
+                    {
+                        "id": "obj1",
+                        "source_sheet": "sheet.png",
+                        "category": "ladders",
+                        "name": "Sample Ladder",
+                        "bbox": [8, 8, 32, 32],
+                        "tile_dims": [4, 4],
+                        "h_sym": 0.0,
+                        "v_sym": 0.0,
+                        "alttp_target_classes": ["ow:ladder"],
+                        "rebuilt_png": str(rebuilt),
+                        "notes": "test",
+                        "symmetry_mode": "full",
+                        "alignment_note": "initially padded",
+                        "rebuild_spec": {"bg_mode": "magenta_exact"},
+                    }
+                ],
+            }
+            cat_path.write_text(json.dumps(cat_doc), encoding="utf-8")
+
+            rc = moc.main(["--dir", str(tdir), "--nudge", "sample_catalog", "obj1", "8", "0", "-8", "0"])
+            self.assertEqual(rc, 0)
+            updated = json.loads(cat_path.read_text(encoding="utf-8"))
+            self.assertEqual(updated["objects"][0]["bbox"], [16, 8, 24, 32])
+            self.assertEqual(updated["objects"][0]["tile_dims"], [3, 4])
+            with Image.open(rebuilt) as rim:
+                self.assertEqual(rim.size, (24, 32))
+
+            self.assertEqual(moc.main(["--dir", str(tdir), "--audit-alignment"]), 0)
+            self.assertEqual(moc.main(["--dir", str(tdir), "--rebuild-entry", "sample_catalog", "obj1"]), 0)
+
+            with self.assertRaises(ValueError):
+                moc.nudge_catalog_entry("sample_catalog", "obj1", 4, 0, 0, 0, catalog_dir=tdir)
+
+            picker_out = tdir / "picker.html"
+            rc_pick = moc.main(["--dir", str(tdir), "--build-picker", "--picker-out", str(picker_out)])
+            self.assertEqual(rc_pick, 0)
+            html_txt = picker_out.read_text(encoding="utf-8")
+            self.assertIn("data:image/png;base64,", html_txt)
+            self.assertIn("Room Palette Basket", html_txt)
+            self.assertIn("--nudge", html_txt)
+            self.assertIn("obj1", html_txt)
+
+    def test_interiors_catalog_strict_phase3_alignment(self) -> None:
+        cpath = moc.DEFAULT_CATALOG_DIR / "interiors_catalog.json"
+        doc = json.loads(cpath.read_text(encoding="utf-8"))
+        entries = moc.extract_catalog_entries(doc)
+        self.assertGreaterEqual(len(entries), 270)
+        by_id = {e["id"]: e for e in entries}
+        self.assertEqual(by_id["m1_boulder_lg"]["bbox"], [216, 208, 40, 40])
+        self.assertEqual(by_id["m1_boulder_lg"]["symmetry_mode"], "subtile_8px")
+        self.assertEqual(by_id["m2_boulder_32"]["bbox"], [216, 72, 40, 40])
+        self.assertEqual(by_id["mm01_ladder_tall"]["bbox"], [296, 176, 24, 48])
+        for req_id in ("mi01_wall_n", "mi03_floor_teal", "mi05_floor_olive", "int5_bark_corner_nw", "int5_witch_potions_shelf"):
+            self.assertIn(req_id, by_id)
+        pngs_present = all(Path(e["rebuilt_png"]).is_file() for e in entries)
+        report = moc.audit_catalog_doc(doc, name="interiors_catalog", check_png=pngs_present)
+        self.assertTrue(report["passed"], report["errors"][:10])
+
 
 if __name__ == "__main__":
     unittest.main()

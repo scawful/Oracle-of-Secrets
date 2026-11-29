@@ -35,9 +35,31 @@ SHRINE_OF_POWER_LAVA_ROW7: tuple[int, ...] = (
 )
 
 # Verified Toadstool Woods grass slots inside D1 Row 3 HI (first=23 -> indices 24 and 27).
+# Phase 2 preserved vanilla $19C6/$2669; Phase 3 replaces them with toned-down organic moss/fern pairs.
 D1_PRESERVED_GRASS_SLOTS: dict[int, int] = {
-    1: 0x19C6,  # global word 24 (deep moss grass)
-    4: 0x2669,  # global word 27 (lit toadstool turf)
+    1: 0x19C6,  # global word 24 (legacy vanilla deep moss grass)
+    4: 0x2669,  # global word 27 (legacy vanilla bright neon turf)
+}
+
+# Phase 3 D1 alternate animated water Row 7 LO palettes:
+# [0..3] (words 75..78) = muted stone/peat shore border; [4..6] (words 79..81) = 3 animated water shades.
+D1_WATER_ALTERNATES: dict[str, dict[str, Any]] = {
+    "woodland_spring_teal_blue": {
+        "label": "Woodland Spring Teal-Blue Water",
+        "rationale": (
+            "Cool dappled forest-spring cerulean/teal water ([4..6] words 79..81) inside muted "
+            "woodland pebble-earth coping ([0..3] words 75..78); cleanly separated from moss grass & bark."
+        ),
+        "row7_lo": (0x1084, 0x18E7, 0x254A, 0x2DCE, 0x4DA5, 0x6288, 0x7770),
+    },
+    "deep_shaded_emerald_teal": {
+        "label": "Deep Shaded Canopy Emerald-Teal Water",
+        "rationale": (
+            "Shaded deep grotto emerald-teal spring water ([4..6] words 79..81) contrasting dark "
+            "red-toadstool & terracotta masonry without bright royal-blue pool glare."
+        ),
+        "row7_lo": (0x1084, 0x18E6, 0x2149, 0x29CC, 0x4563, 0x5A65, 0x6F6D),
+    },
 }
 
 # Nov 22 RAMP_MOSSY_STONE (from build_d1_proto.py) audited for muddy yellow-olive collapse.
@@ -658,6 +680,9 @@ class AuditionSpec:
     system: str = "kalyxo_light_world"
     preserve_d1_grass: bool = False
     is_shrine_of_power: bool = False
+    d1_grass_pair: tuple[int, int] | None = None
+    water_key: str | None = None
+    bark_kit_specs: dict[str, RampSpec] | None = None
     kit_notes: str = ""
 
 
@@ -958,6 +983,44 @@ EXTERIOR_BIOMES: list[ExteriorBiome] = [
             "Ages-palace teal & solar gold."
         ),
     ),
+    ExteriorBiome(
+        key="LW_witch_hut",
+        label="Witch's Hut <-> Interior5.png Plum-Bark & Toadstool Woods",
+        ow_maps=["0x0D (Current Potion Shop)", "0x22 (Proposed Toadstool Woods East)"],
+        entrances=["0x4C -> room 0x109"],
+        dungeon_rooms=["0x109"],
+        base_pal_ids=["0x05 ($0A)", "MCGFX/Interior5.png bark kit"],
+        swatches=[
+            {"word": "$1409", "role": "Deep Twilight Plum Shadow"},
+            {"word": "$30CA", "role": "Interior5 Plum-Violet Bark"},
+            {"word": "$3573", "role": "Mauve Rose-Bark Midtone"},
+            {"word": "$3259", "role": "Golden Herb/Plank Rim"},
+            {"word": "$2669", "role": "Toadstool Woods Moss"},
+        ],
+        theme_summary=(
+            "Grounded directly in MCGFX/Interior5.png Witch's Hut plum-mauve hollow tree bark "
+            "($30CA/$3573) paired with Toadstool Woods twilight moss and warm herb/plank accents."
+        ),
+    ),
+    ExteriorBiome(
+        key="LW_houses",
+        label="Light World Houses <-> Kalyxo Village / Coast / Ranch Exteriors",
+        ow_maps=["0x33 (Loom/Maku Beach)", "0x00 (Kalyxo Village N)", "0x0E (Library)", "0x23 (Ranch)"],
+        entrances=["0x01->0x104", "0x3E/0x4B->0x101/0x108", "0x5D->0x11A", "0x49/0x61->0x107/0x119"],
+        dungeon_rooms=["0x101", "0x104", "0x107", "0x108", "0x119", "0x11A"],
+        base_pal_ids=["0x15 ($2A)", "0x16 ($2C)", "0x02 ($04)"],
+        swatches=[
+            {"word": "$3639", "role": "Warm Cottage Cedar"},
+            {"word": "$4F5E", "role": "Sunlit Plaster Cream"},
+            {"word": "$4640", "role": "Coastal Teal Rug"},
+            {"word": "$5AF4", "role": "Library Sage Wall"},
+            {"word": "$2A99", "role": "Ranch Harvest Pine"},
+        ],
+        theme_summary=(
+            "Cozy Minish Cap interiors (minish_inside_01..05) matched to Kalyxo Coast/Beach, "
+            "Village/Library, and Pastoral Ranch exteriors."
+        ),
+    ),
 ]
 
 
@@ -1123,6 +1186,240 @@ AUDITION_SPECS: list[AuditionSpec] = [
         exterior_ref_words=(0x19C6, 0x2669, 0x216E, 0x2952, 0x0A1A),
         preserve_d1_grass=True,
         kit_notes="Pairs directly with OW 0x10 red soil and golden mushroom lanterns.",
+    ),
+    # ------------------------------------------------------------------
+    # 1B. D1 Phase 3 Overhaul (Red Toadstool + Toned-Down Grass + Water Alternates)
+    # ------------------------------------------------------------------
+    AuditionSpec(
+        palette_id="d1_p3_red_toadstool_crimson",
+        group="d1_phase3_toadstool",
+        biome_key="D1_mushroom_grotto",
+        target_kit_or_profile="d1_grotto_v6 / minish_dungeon_01",
+        title="D1 P3 #1: Red Toadstool & Lush Moss",
+        polarity="recessed_floor",
+        rationale=(
+            "Phase 3 approved D1 look matching OW 0x10 red toadstool caps ($2952/$1CED): rich "
+            "crimson-terracotta grotto masonry (336->38 deg) over cool dark forest-loam floor "
+            "(232->158 deg), replacing neon $19C6/$2669 turf with velvety lush moss-fern grass and "
+            "weathered bark-bronze doors (0 floor/water bleed)."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.15, 0.24, 0.34, 0.44, 0.55, 0.65, 0.75),
+            hue_shadow=334.0,
+            hue_mid=14.0,
+            hue_high=38.0,
+            C_shadow=0.036,
+            C_mid=0.095,
+            C_high=0.056,
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.19, 0.32, 0.46, 0.60, 0.72, 0.82, 0.90),
+            hue_shadow=44.0,
+            hue_mid=70.0,
+            hue_high=88.0,
+            C_shadow=0.022,
+            C_mid=0.052,
+            C_high=0.032,
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.14, 0.19, 0.25, 0.32, 0.39, 0.46, 0.54),
+            hue_shadow=232.0,
+            hue_mid=185.0,
+            hue_high=158.0,
+            C_shadow=0.020,
+            C_mid=0.042,
+            C_high=0.030,
+            hue_path="shortest",
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.16, 0.24, 0.32, 0.41, 0.50, 0.59, 0.68),
+            hue_shadow=340.0,
+            hue_mid=28.0,
+            hue_high=50.0,
+            C_shadow=0.020,
+            C_mid=0.050,
+            C_high=0.034,
+        ),
+        exterior_ref_words=(0x2952, 0x1CED, 0x216E, 0x19C6, 0x0A1A),
+        d1_grass_pair=(
+            quantize_oklab_to_bgr555(*oklch_to_oklab(0.38, 0.066, 148.0)),
+            quantize_oklab_to_bgr555(*oklch_to_oklab(0.49, 0.075, 144.0)),
+        ),
+        water_key="deep_shaded_emerald_teal",
+        kit_notes="Replaces neon $19C6/$2669 grass in Row3 HI [24,27]; pairs with deep_shaded_emerald_teal Row7 water.",
+    ),
+    AuditionSpec(
+        palette_id="d1_p3_spore_terracotta_bark",
+        group="d1_phase3_toadstool",
+        biome_key="D1_mushroom_grotto",
+        target_kit_or_profile="d1_grotto_v6 / minish_dungeon_01",
+        title="D1 P3 #2: Spore Terracotta & Pine Turf",
+        polarity="recessed_floor",
+        rationale=(
+            "Warm clay-terracotta mushroom stem & spore masonry (344->52 deg) grounding shaded "
+            "pine-slate floor (218->154 deg), paired with shaded pine-fern interior grass and crisp "
+            "limestone-bronze temple doors (clean Row 2 isolation)."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.16, 0.26, 0.37, 0.48, 0.60, 0.70, 0.80),
+            hue_shadow=344.0,
+            hue_mid=26.0,
+            hue_high=52.0,
+            C_shadow=0.032,
+            C_mid=0.082,
+            C_high=0.050,
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.17, 0.28, 0.40, 0.52, 0.64, 0.75, 0.85),
+            hue_shadow=228.0,
+            hue_mid=188.0,
+            hue_high=166.0,
+            C_shadow=0.022,
+            C_mid=0.044,
+            C_high=0.028,
+            hue_path="shortest",
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.14, 0.19, 0.25, 0.32, 0.39, 0.46, 0.54),
+            hue_shadow=222.0,
+            hue_mid=176.0,
+            hue_high=154.0,
+            C_shadow=0.020,
+            C_mid=0.042,
+            C_high=0.030,
+            hue_path="shortest",
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.16, 0.24, 0.32, 0.41, 0.50, 0.59, 0.68),
+            hue_shadow=342.0,
+            hue_mid=34.0,
+            hue_high=56.0,
+            C_shadow=0.020,
+            C_mid=0.048,
+            C_high=0.034,
+        ),
+        exterior_ref_words=(0x2952, 0x1CED, 0x216E, 0x19C6, 0x0A1A),
+        d1_grass_pair=(
+            quantize_oklab_to_bgr555(*oklch_to_oklab(0.37, 0.064, 154.0)),
+            quantize_oklab_to_bgr555(*oklch_to_oklab(0.48, 0.072, 146.0)),
+        ),
+        water_key="woodland_spring_teal_blue",
+        kit_notes="Limestone-bronze doors avoid Row 2 yellow-gold floor checkerboard bleed.",
+    ),
+    AuditionSpec(
+        palette_id="d1_p3_toadstool_bark_fern",
+        group="d1_phase3_toadstool",
+        biome_key="D1_mushroom_grotto",
+        target_kit_or_profile="d1_grotto_v6 / minish_dungeon_01",
+        title="D1 P3 #3: Toadstool Bark & Soft Sage",
+        polarity="recessed_floor",
+        rationale=(
+            "Deep roasted Toadstool chestnut-bark walls (336->58 deg) framing shaded indigo-fern "
+            "floor (225->156 deg) and soft lichen-sage interior grass (clear of muddy olive collapse) "
+            "with weathered crimson-cap copper doors."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.15, 0.24, 0.35, 0.45, 0.56, 0.66, 0.76),
+            hue_shadow=336.0,
+            hue_mid=38.0,
+            hue_high=60.0,
+            C_shadow=0.026,
+            C_mid=0.068,
+            C_high=0.044,
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.19, 0.32, 0.46, 0.60, 0.72, 0.83, 0.91),
+            hue_shadow=40.0,
+            hue_mid=66.0,
+            hue_high=84.0,
+            C_shadow=0.022,
+            C_mid=0.046,
+            C_high=0.030,
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.14, 0.19, 0.25, 0.31, 0.38, 0.45, 0.53),
+            hue_shadow=228.0,
+            hue_mid=182.0,
+            hue_high=156.0,
+            C_shadow=0.020,
+            C_mid=0.042,
+            C_high=0.030,
+            hue_path="shortest",
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.16, 0.24, 0.32, 0.40, 0.49, 0.58, 0.67),
+            hue_shadow=340.0,
+            hue_mid=36.0,
+            hue_high=58.0,
+            C_shadow=0.018,
+            C_mid=0.046,
+            C_high=0.032,
+        ),
+        exterior_ref_words=(0x2952, 0x1CED, 0x216E, 0x19C6, 0x0A1A),
+        d1_grass_pair=(
+            quantize_oklab_to_bgr555(*oklch_to_oklab(0.39, 0.056, 136.0)),
+            quantize_oklab_to_bgr555(*oklch_to_oklab(0.50, 0.064, 134.0)),
+        ),
+        water_key="woodland_spring_teal_blue",
+        kit_notes="Soft lichen-sage turf harmonizes with chestnut bark and woodland spring water.",
+    ),
+    AuditionSpec(
+        palette_id="d1_p3_deepwood_mineral_stone",
+        group="d1_phase3_toadstool",
+        biome_key="D1_mushroom_grotto",
+        target_kit_or_profile="minish_dungeon_01 / DeepwoodShrine alt",
+        title="D1 P3 #4: Deepwood Stone & Fern",
+        polarity="recessed_floor",
+        rationale=(
+            "Minish-Dungeon / Deepwood Shrine mineral stone alternative for D1: cool slate-moss "
+            "masonry (215->150 deg, 0 olive mud) over dark roasted umber-loam floor (345->50 deg), "
+            "paired with shaded forest-moss grass and weathered crimson-terracotta stone doors."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.16, 0.25, 0.35, 0.46, 0.56, 0.67, 0.77),
+            hue_shadow=216.0,
+            hue_mid=168.0,
+            hue_high=150.0,
+            C_shadow=0.030,
+            C_mid=0.072,
+            C_high=0.046,
+            hue_path="shortest",
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.17, 0.29, 0.41, 0.54, 0.66, 0.77, 0.86),
+            hue_shadow=10.0,
+            hue_mid=26.0,
+            hue_high=50.0,
+            C_shadow=0.038,
+            C_mid=0.084,
+            C_high=0.052,
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.14, 0.19, 0.25, 0.32, 0.39, 0.46, 0.54),
+            hue_shadow=345.0,
+            hue_mid=32.0,
+            hue_high=52.0,
+            C_shadow=0.018,
+            C_mid=0.042,
+            C_high=0.030,
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.16, 0.24, 0.32, 0.41, 0.50, 0.59, 0.68),
+            hue_shadow=215.0,
+            hue_mid=164.0,
+            hue_high=148.0,
+            C_shadow=0.020,
+            C_mid=0.050,
+            C_high=0.036,
+            hue_path="shortest",
+        ),
+        exterior_ref_words=(0x2952, 0x1CED, 0x216E, 0x19C6, 0x0A1A),
+        d1_grass_pair=(
+            quantize_oklab_to_bgr555(*oklch_to_oklab(0.36, 0.068, 156.0)),
+            quantize_oklab_to_bgr555(*oklch_to_oklab(0.47, 0.076, 148.0)),
+        ),
+        water_key="deep_shaded_emerald_teal",
+        kit_notes="Includes Minish-Dungeon/Deepwood cool stone option with mushroom terracotta doors & emerald-teal water.",
     ),
     # ------------------------------------------------------------------
     # 2. D1 Nov 22 Option B minish_dungeon_01 (3 darker non-olive palettes)
@@ -1406,173 +1703,176 @@ AUDITION_SPECS: list[AuditionSpec] = [
         group="shrine_of_power",
         biome_key="shrine_of_power",
         target_kit_or_profile="shrine_power_earth_boulders",
-        title="SoP #1: Obsidian Basalt (earth_boulders)",
+        title="SoP #1: Obsidian Basalt (Row-2 Iron Doors)",
         polarity="recessed_floor",
         rationale=(
-            "Grounded in OW 0xB0 quenched caldera cobalt shadows & iron basalt: cool indigo-slate "
-            "to pale ash-slate boulder walls (255->205 deg) over dark scorched charcoal-plum floor "
-            "maximize figure-ground glow against fiery CaveOfFlames1 Row 7 magma ($044D..$4FBF), while "
-            "gilded caldera-gold doors ($36DB lineage) command immediate visual priority."
+            "Phase 3 Row-2 isolation fix: eliminates magma-orange bleed from Row 2 doors/stairs. "
+            "Cool indigo-slate basalt boulder walls (254->212 deg) over dark scorched charcoal-plum "
+            "floor maximize figure-ground glow against CaveOfFlames1 Row 7 magma ($044D..$4FBF), while "
+            "Row 2 is isolated purely for crisp weathered dark-iron/obsidian-stone MC doors & stairs."
         ),
         walls_row5=RampSpec(
-            L_stops=(0.16, 0.25, 0.36, 0.47, 0.58, 0.69, 0.79),
-            hue_shadow=258.0,
-            hue_mid=226.0,
-            hue_high=198.0,
+            L_stops=(0.15, 0.23, 0.32, 0.42, 0.52, 0.63, 0.73),
+            hue_shadow=256.0,
+            hue_mid=224.0,
+            hue_high=200.0,
             C_shadow=0.026,
-            C_mid=0.046,
-            C_high=0.028,
+            C_mid=0.052,
+            C_high=0.032,
             hue_path="shortest",
         ),
         doors_row2=RampSpec(
-            L_stops=(0.20, 0.32, 0.45, 0.58, 0.70, 0.81, 0.90),
-            hue_shadow=34.0,
-            hue_mid=66.0,
-            hue_high=86.0,
-            C_shadow=0.048,
-            C_mid=0.140,
-            C_high=0.095,
+            L_stops=(0.16, 0.29, 0.43, 0.57, 0.70, 0.81, 0.89),
+            hue_shadow=250.0,
+            hue_mid=225.0,
+            hue_high=205.0,
+            C_shadow=0.010,
+            C_mid=0.018,
+            C_high=0.012,
+            hue_path="shortest",
         ),
         lower_row3=RampSpec(
-            L_stops=(0.14, 0.20, 0.27, 0.34, 0.42, 0.50, 0.58),
+            L_stops=(0.14, 0.19, 0.25, 0.31, 0.38, 0.45, 0.53),
             hue_shadow=295.0,
             hue_mid=348.0,
             hue_high=24.0,
             C_shadow=0.018,
-            C_mid=0.036,
-            C_high=0.028,
+            C_mid=0.034,
+            C_high=0.024,
         ),
         floor_accent=RampSpec(
-            L_stops=(0.15, 0.22, 0.30, 0.39, 0.48, 0.57, 0.66),
+            L_stops=(0.15, 0.22, 0.30, 0.38, 0.47, 0.56, 0.65),
             hue_shadow=255.0,
             hue_mid=225.0,
             hue_high=200.0,
-            C_shadow=0.020,
-            C_mid=0.038,
-            C_high=0.026,
+            C_shadow=0.018,
+            C_mid=0.035,
+            C_high=0.024,
             hue_path="shortest",
         ),
         exterior_ref_words=(0x1D13, 0x25CF, 0x3D26, 0x36DB, 0x123F),
         is_shrine_of_power=True,
-        kit_notes="Splice with fixed Row 7 LO CaveOfFlames1 magma ($044D..$4FBF); cool obsidian walls prevent magma chromatic bleed.",
+        kit_notes="Row 2 strictly neutral dark-iron/obsidian-stone; Row 7 LO fixed CaveOfFlames1 magma ($044D..$4FBF).",
     ),
     AuditionSpec(
         palette_id="sop_redrock_caldera",
         group="shrine_of_power",
         biome_key="shrine_of_power",
         target_kit_or_profile="shrine_power_redrock",
-        title="SoP #2: Muted Plum-Redrock Caldera (redrock)",
+        title="SoP #2: Plum-Redrock (Row-2 Iron Doors)",
         polarity="recessed_floor",
         rationale=(
-            "Honors OW 0xB0 crimson redrock cliffs ($14AD/$1D13) without competing with fiery orange "
-            "lava: deep plum-garnet shadows (335 deg) rising to muted terracotta-umber walls (18 deg, "
-            "controlled C<=0.085), dark quenched obsidian-slate floors, and bright Shrine-of-Power gold doors."
+            "Phase 3 Row-2 isolation fix: honors OW 0xB0 crimson caldera cliffs ($14AD/$1D13) "
+            "via muted plum-garnet walls (332->32 deg, L 0.15..0.74) over dark volcanic slate floors, "
+            "while isolating Row 2 strictly to crisp weathered charcoal-iron MC doors & stairs (0 orange bleed)."
         ),
         walls_row5=RampSpec(
-            L_stops=(0.16, 0.25, 0.36, 0.47, 0.58, 0.69, 0.79),
+            L_stops=(0.15, 0.23, 0.33, 0.43, 0.54, 0.64, 0.74),
             hue_shadow=332.0,
             hue_mid=8.0,
             hue_high=32.0,
             C_shadow=0.032,
-            C_mid=0.082,
+            C_mid=0.080,
             C_high=0.048,
         ),
         doors_row2=RampSpec(
-            L_stops=(0.20, 0.33, 0.46, 0.60, 0.72, 0.82, 0.90),
-            hue_shadow=44.0,
-            hue_mid=74.0,
-            hue_high=92.0,
-            C_shadow=0.048,
-            C_mid=0.145,
-            C_high=0.092,
+            L_stops=(0.16, 0.29, 0.43, 0.57, 0.70, 0.81, 0.89),
+            hue_shadow=250.0,
+            hue_mid=225.0,
+            hue_high=205.0,
+            C_shadow=0.010,
+            C_mid=0.018,
+            C_high=0.012,
+            hue_path="shortest",
         ),
         lower_row3=RampSpec(
-            L_stops=(0.14, 0.20, 0.27, 0.34, 0.41, 0.49, 0.57),
+            L_stops=(0.14, 0.19, 0.25, 0.31, 0.38, 0.45, 0.53),
             hue_shadow=252.0,
             hue_mid=228.0,
             hue_high=208.0,
             C_shadow=0.020,
-            C_mid=0.040,
-            C_high=0.028,
+            C_mid=0.038,
+            C_high=0.026,
             hue_path="shortest",
         ),
         floor_accent=RampSpec(
-            L_stops=(0.15, 0.23, 0.31, 0.40, 0.49, 0.58, 0.67),
+            L_stops=(0.15, 0.23, 0.31, 0.39, 0.48, 0.57, 0.66),
             hue_shadow=325.0,
             hue_mid=12.0,
             hue_high=36.0,
             C_shadow=0.022,
-            C_mid=0.056,
-            C_high=0.036,
+            C_mid=0.052,
+            C_high=0.034,
         ),
         exterior_ref_words=(0x1D13, 0x25CF, 0x3D26, 0x36DB, 0x123F),
         is_shrine_of_power=True,
-        kit_notes="Direct exterior match for OW 0xB0 cliffs while basalt floor keeps CaveOfFlames1 magma sharp.",
+        kit_notes="Row 2 strictly neutral dark-iron/obsidian-stone; zero magma orange/gold on stairs or frames.",
     ),
     AuditionSpec(
         palette_id="sop_mc_deepwood_lava",
         group="shrine_of_power",
         biome_key="shrine_of_power",
         target_kit_or_profile="mc_deepwood_lava",
-        title="SoP #3: Charred Umber (mc_deepwood_lava)",
+        title="SoP #3: Charred Umber (Row-2 Iron Doors)",
         polarity="recessed_floor",
         rationale=(
-            "Adapted for mc_deepwood_lava inside Shrine of Power: smoky charred bronze-umber walls "
-            "(316->44 deg) cooled against quenched cobalt-teal caldera floors (225->198 deg) and "
-            "bright solar-gold doors so switches, pits, and magma pools read immediately."
+            "Phase 3 Row-2 isolation fix for mc_deepwood_lava inside Shrine of Power: smoky charred "
+            "bronze-umber walls (316->44 deg) cooled against quenched cobalt-teal caldera floors, "
+            "with weathered pewter-iron MC doors & stairs on Row 2 (zero magma bleed)."
         ),
         walls_row5=RampSpec(
-            L_stops=(0.16, 0.25, 0.35, 0.46, 0.57, 0.67, 0.77),
+            L_stops=(0.15, 0.23, 0.33, 0.43, 0.54, 0.64, 0.74),
             hue_shadow=316.0,
             hue_mid=24.0,
             hue_high=44.0,
             C_shadow=0.024,
-            C_mid=0.058,
-            C_high=0.038,
+            C_mid=0.062,
+            C_high=0.040,
         ),
         doors_row2=RampSpec(
-            L_stops=(0.20, 0.34, 0.48, 0.62, 0.74, 0.84, 0.92),
-            hue_shadow=42.0,
-            hue_mid=72.0,
-            hue_high=90.0,
-            C_shadow=0.048,
-            C_mid=0.148,
-            C_high=0.095,
+            L_stops=(0.16, 0.29, 0.43, 0.57, 0.70, 0.81, 0.89),
+            hue_shadow=35.0,
+            hue_mid=55.0,
+            hue_high=72.0,
+            C_shadow=0.010,
+            C_mid=0.020,
+            C_high=0.014,
         ),
         lower_row3=RampSpec(
-            L_stops=(0.14, 0.21, 0.28, 0.36, 0.44, 0.52, 0.60),
+            L_stops=(0.14, 0.19, 0.25, 0.32, 0.39, 0.46, 0.54),
             hue_shadow=240.0,
             hue_mid=208.0,
             hue_high=190.0,
             C_shadow=0.022,
-            C_mid=0.048,
-            C_high=0.032,
+            C_mid=0.045,
+            C_high=0.030,
             hue_path="shortest",
         ),
         floor_accent=RampSpec(
-            L_stops=(0.15, 0.23, 0.32, 0.41, 0.50, 0.59, 0.68),
+            L_stops=(0.15, 0.23, 0.31, 0.40, 0.49, 0.58, 0.67),
             hue_shadow=325.0,
             hue_mid=25.0,
             hue_high=48.0,
-            C_shadow=0.022,
-            C_mid=0.052,
-            C_high=0.035,
+            C_shadow=0.020,
+            C_mid=0.048,
+            C_high=0.032,
         ),
         exterior_ref_words=(0x1D13, 0x25CF, 0x3D26, 0x36DB, 0x123F),
         is_shrine_of_power=True,
-        kit_notes="Pairs charred earth walls with caldera-cobalt quenched floor and lava Row 7 LO.",
+        kit_notes="Row 2 strictly muted pewter-ironstone; magma orange remains solely on Row 7 LO.",
     ),
     AuditionSpec(
         palette_id="sop_mc_sandstone",
         group="shrine_of_power",
         biome_key="shrine_of_power",
         target_kit_or_profile="mc_sandstone",
-        title="SoP #4: Caldera Sandstone (mc_sandstone)",
+        title="SoP #4: Caldera Sandstone (Row-2 Bronze)",
         polarity="recessed_floor",
         rationale=(
-            "Sun-bleached OW 0xB0 volcanic shelf sandstone ($25CF/$36DB) carried inside as high-key "
-            "travertine walls (58->82 deg, cool violet-slate shadow) over dark quenched lapis-slate "
-            "floors (238->214 deg) and caldera cobalt-trimmed gold doors — razor contrast with fiery magma."
+            "Phase 3 Row-2 isolation fix for Caldera Golden Sandstone: eliminates neon cyan bleed "
+            "from Audition 1 by replacing Row 2 with warm carved sandstone-bronze MC doors & stairs "
+            "(28->68 deg, darker muted stone-bronze C<=0.056) against sunlit travertine sandstone walls "
+            "and quenched obsidian-slate caldera floors."
         ),
         walls_row5=RampSpec(
             L_stops=(0.18, 0.30, 0.43, 0.56, 0.68, 0.79, 0.88),
@@ -1584,23 +1884,22 @@ AUDITION_SPECS: list[AuditionSpec] = [
             C_high=0.045,
         ),
         doors_row2=RampSpec(
-            L_stops=(0.18, 0.29, 0.41, 0.53, 0.65, 0.77, 0.87),
-            hue_shadow=258.0,
-            hue_mid=234.0,
-            hue_high=198.0,
-            C_shadow=0.055,
-            C_mid=0.132,
-            C_high=0.088,
-            hue_path="shortest",
+            L_stops=(0.15, 0.24, 0.34, 0.44, 0.55, 0.66, 0.76),
+            hue_shadow=26.0,
+            hue_mid=50.0,
+            hue_high=70.0,
+            C_shadow=0.022,
+            C_mid=0.052,
+            C_high=0.034,
         ),
         lower_row3=RampSpec(
-            L_stops=(0.14, 0.21, 0.28, 0.35, 0.43, 0.51, 0.59),
+            L_stops=(0.14, 0.20, 0.26, 0.33, 0.40, 0.47, 0.55),
             hue_shadow=250.0,
             hue_mid=222.0,
             hue_high=205.0,
-            C_shadow=0.022,
-            C_mid=0.045,
-            C_high=0.030,
+            C_shadow=0.020,
+            C_mid=0.040,
+            C_high=0.028,
             hue_path="shortest",
         ),
         floor_accent=RampSpec(
@@ -1614,7 +1913,7 @@ AUDITION_SPECS: list[AuditionSpec] = [
         ),
         exterior_ref_words=(0x1D13, 0x25CF, 0x3D26, 0x36DB, 0x123F),
         is_shrine_of_power=True,
-        kit_notes="Light sandstone walls frame dark basalt floor and vibrant caldera-cobalt/copper interactables.",
+        kit_notes="Row 2 warm carved sandstone-bronze (0 cyan, 0 fiery magma); crisp contrast vs Row 5 travertine & Row 7 lava.",
     ),
     # ------------------------------------------------------------------
     # 5. D6 Goron Mines & Kalyxo Regional Caves (contrast fixes & audits)
@@ -1724,6 +2023,59 @@ AUDITION_SPECS: list[AuditionSpec] = [
         ),
         exterior_ref_words=(0x14AD, 0x1D13, 0x2618, 0x19F3, 0x535B),
         kit_notes="Fixes old d6_goron_faceted Row2==Row5 monotony while matching Mt. Goron terracotta exterior.",
+    ),
+    AuditionSpec(
+        palette_id="d6_goron_sandstone_paired",
+        group="d6_goron_mines",
+        biome_key="D6_goron_mines",
+        target_kit_or_profile="mc_sandstone (0x098/0x0DA paired audition)",
+        title="D6 #3: Goron Sandstone & Forged Copper",
+        polarity="recessed_floor",
+        rationale=(
+            "Phase 3 paired sandstone audition for Goron Mines (0x098/0x0DA): sunlit OW 0x36 "
+            "canyon golden sandstone walls (344->74 deg) contrasted sharply against deep obsidian "
+            "basalt shadows & recessed slate floors (248->205 deg) and forged copper/bronze doors "
+            "& mine rails — cleanly distinct from Regional Caves mc_earth_boulders and paired deliberately with Shrine Sandstone."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.18, 0.31, 0.44, 0.57, 0.70, 0.81, 0.90),
+            hue_shadow=344.0,
+            hue_mid=58.0,
+            hue_high=80.0,
+            C_shadow=0.022,
+            C_mid=0.072,
+            C_high=0.046,
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.15, 0.24, 0.33, 0.43, 0.54, 0.66, 0.77),
+            hue_shadow=350.0,
+            hue_mid=20.0,
+            hue_high=44.0,
+            C_shadow=0.048,
+            C_mid=0.115,
+            C_high=0.076,
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.14, 0.20, 0.26, 0.33, 0.40, 0.48, 0.55),
+            hue_shadow=252.0,
+            hue_mid=222.0,
+            hue_high=200.0,
+            C_shadow=0.020,
+            C_mid=0.036,
+            C_high=0.024,
+            hue_path="shortest",
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.16, 0.24, 0.32, 0.41, 0.50, 0.59, 0.68),
+            hue_shadow=338.0,
+            hue_mid=22.0,
+            hue_high=46.0,
+            C_shadow=0.022,
+            C_mid=0.058,
+            C_high=0.038,
+        ),
+        exterior_ref_words=(0x14AD, 0x1D13, 0x2618, 0x19F3, 0x535B),
+        kit_notes="Keep Row 6 HI canyon sand ($25B0/$2DF2/$3634/$3A77) intact; dark basalt floor grounds cart rails.",
     ),
     AuditionSpec(
         palette_id="kalyxo_caves_hill_grottos",
@@ -2051,24 +2403,24 @@ AUDITION_SPECS: list[AuditionSpec] = [
         palette_id="lw_root_maku_heartwood",
         group="light_world_root_nexus",
         biome_key="LW_root_nexus",
-        target_kit_or_profile="hos_timber_a (0x012,0x022 + expanded 0x135..0x13A)",
-        title="LW Root Nexus #1: Maku Heartwood & Emerald",
+        target_kit_or_profile="hos_timber_a (0x012, 0x022, 0x135..0x13A)",
+        title="LW Root Nexus #1: Golden Heartwood & Honey-Oak",
         polarity="recessed_floor",
         system="light_world_root_nexus",
         rationale=(
-            "Strictly Light World SNES/MC Maku Tree Sanctuary (separate from Eon Abyss GBC): warm "
-            "ancient heartwood timber & plaster walls echoing OW 0x80 ($21D1/$535B) grounded over "
-            "recessed Maku emerald foliage floors ($1D82/$3AE4 lineage) and emerald-jade sanctum doors. "
-            "Note: rooms 0x135..0x13A share pal=17/blk=3 with 0x012/0x022 and await wall_profiles routing."
+            "Phase 3 Tree Interior alignment (strictly Light World SNES/MC separate from Eon Abyss): "
+            "Golden Heartwood Bark walls (344->74 deg) echoing OW 0x80 ($21D1/$535B) with warm "
+            "honey-oak plank floor in build_bark.py Row 5 HI and emerald-jade sanctum arches; also "
+            "routes dark forest-moss lower floor for standard WallSel renderers."
         ),
         walls_row5=RampSpec(
             L_stops=(0.17, 0.28, 0.40, 0.53, 0.65, 0.77, 0.87),
-            hue_shadow=342.0,
-            hue_mid=46.0,
-            hue_high=70.0,
-            C_shadow=0.022,
-            C_mid=0.062,
-            C_high=0.042,
+            hue_shadow=344.0,
+            hue_mid=50.0,
+            hue_high=74.0,
+            C_shadow=0.024,
+            C_mid=0.072,
+            C_high=0.048,
         ),
         doors_row2=RampSpec(
             L_stops=(0.18, 0.30, 0.43, 0.56, 0.68, 0.79, 0.88),
@@ -2081,26 +2433,300 @@ AUDITION_SPECS: list[AuditionSpec] = [
             hue_path="shortest",
         ),
         lower_row3=RampSpec(
-            L_stops=(0.15, 0.22, 0.30, 0.38, 0.47, 0.55, 0.64),
+            L_stops=(0.14, 0.20, 0.26, 0.33, 0.40, 0.48, 0.56),
             hue_shadow=205.0,
             hue_mid=154.0,
             hue_high=142.0,
-            C_shadow=0.026,
-            C_mid=0.064,
-            C_high=0.046,
+            C_shadow=0.024,
+            C_mid=0.056,
+            C_high=0.040,
             hue_path="shortest",
         ),
         floor_accent=RampSpec(
             L_stops=(0.16, 0.24, 0.32, 0.41, 0.50, 0.59, 0.68),
             hue_shadow=342.0,
-            hue_mid=38.0,
-            hue_high=60.0,
-            C_shadow=0.020,
-            C_mid=0.055,
-            C_high=0.038,
+            hue_mid=44.0,
+            hue_high=66.0,
+            C_shadow=0.022,
+            C_mid=0.068,
+            C_high=0.044,
         ),
         exterior_ref_words=(0x21D1, 0x535B, 0x3AE4, 0x1D82, 0x19F3),
-        kit_notes="Preserve hos_timber_a Row 7 LO sanctuary sapphire water ($18C6,$7000,$7C84,$7CA5,$3543,$41A3,$5243); route 0x135..0x13A alongside 0x012/0x022.",
+        bark_kit_specs={
+            "row2_hi_bark_lobes": RampSpec(
+                L_stops=(0.17, 0.28, 0.40, 0.53, 0.65, 0.77, 0.87),
+                hue_shadow=344.0,
+                hue_mid=50.0,
+                hue_high=74.0,
+                C_shadow=0.024,
+                C_mid=0.072,
+                C_high=0.048,
+            ),
+            "row5_hi_oak_plank_floor": RampSpec(
+                L_stops=(0.24, 0.36, 0.48, 0.60, 0.71, 0.81, 0.90),
+                hue_shadow=28.0,
+                hue_mid=56.0,
+                hue_high=76.0,
+                C_shadow=0.036,
+                C_mid=0.085,
+                C_high=0.054,
+            ),
+            "row7_hi_dark_bark_roof": RampSpec(
+                L_stops=(0.14, 0.20, 0.27, 0.34, 0.41, 0.49, 0.57),
+                hue_shadow=338.0,
+                hue_mid=36.0,
+                hue_high=56.0,
+                C_shadow=0.018,
+                C_mid=0.042,
+                C_high=0.028,
+            ),
+        },
+        kit_notes="Includes bark_kit_rows for build_bark.py (Row2 HI golden heartwood, Row5 HI honey-oak planks, Row7 HI canopy roof); keep Row7 LO water.",
+    ),
+    AuditionSpec(
+        palette_id="witch_hut_twilight_moss",
+        group="witch_hut_and_lw_houses",
+        biome_key="LW_witch_hut",
+        target_kit_or_profile="Interior5.png Bark / Room 0x109 (Ent 0x4C)",
+        title="Witch's Hut ($109): Twilight-Moss & Plum-Bark",
+        polarity="recessed_floor",
+        system="light_world_houses",
+        rationale=(
+            "Grounded directly in MCGFX/Interior5.png palette bar ($1409->$30CA->$3573->$469B) "
+            "plus Toadstool Woods twilight moss: cozy mauve-plum hollow tree bark (296->348 deg) "
+            "enclosing shaded toadstool moss floors (205->144 deg), herb-ochre worktable accents, "
+            "and enchanted amber cottage doors."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.16, 0.26, 0.37, 0.49, 0.60, 0.71, 0.81),
+            hue_shadow=296.0,
+            hue_mid=338.0,
+            hue_high=24.0,
+            C_shadow=0.036,
+            C_mid=0.072,
+            C_high=0.046,
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.19, 0.31, 0.44, 0.57, 0.69, 0.80, 0.88),
+            hue_shadow=30.0,
+            hue_mid=62.0,
+            hue_high=84.0,
+            C_shadow=0.042,
+            C_mid=0.118,
+            C_high=0.076,
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.14, 0.20, 0.26, 0.33, 0.40, 0.48, 0.56),
+            hue_shadow=206.0,
+            hue_mid=158.0,
+            hue_high=142.0,
+            C_shadow=0.024,
+            C_mid=0.056,
+            C_high=0.038,
+            hue_path="shortest",
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.16, 0.24, 0.33, 0.42, 0.51, 0.60, 0.69),
+            hue_shadow=34.0,
+            hue_mid=64.0,
+            hue_high=82.0,
+            C_shadow=0.022,
+            C_mid=0.058,
+            C_high=0.040,
+        ),
+        exterior_ref_words=(0x1409, 0x30CA, 0x3573, 0x3259, 0x2669),
+        bark_kit_specs={
+            "row2_hi_bark_lobes": RampSpec(
+                L_stops=(0.16, 0.26, 0.37, 0.49, 0.60, 0.71, 0.81),
+                hue_shadow=296.0,
+                hue_mid=338.0,
+                hue_high=24.0,
+                C_shadow=0.036,
+                C_mid=0.072,
+                C_high=0.046,
+            ),
+            "row5_hi_oak_plank_floor": RampSpec(
+                L_stops=(0.20, 0.31, 0.43, 0.54, 0.65, 0.75, 0.84),
+                hue_shadow=330.0,
+                hue_mid=42.0,
+                hue_high=66.0,
+                C_shadow=0.028,
+                C_mid=0.068,
+                C_high=0.044,
+            ),
+            "row7_hi_dark_bark_roof": RampSpec(
+                L_stops=(0.13, 0.18, 0.24, 0.31, 0.38, 0.46, 0.54),
+                hue_shadow=292.0,
+                hue_mid=318.0,
+                hue_high=345.0,
+                C_shadow=0.024,
+                C_mid=0.044,
+                C_high=0.028,
+                hue_path="shortest",
+            ),
+        },
+        kit_notes="Ready for Interior5.png build_bark.py (0x109 Witch's Hut) in both OW 0x0D and proposed OW 0x22 Toadstool East.",
+    ),
+    AuditionSpec(
+        palette_id="lw_house_links_coastal",
+        group="witch_hut_and_lw_houses",
+        biome_key="LW_houses",
+        target_kit_or_profile="minish_inside_01 (Link's House 0x104, OW 0x33)",
+        title="LW House #1: Link's Coastal Cottage ($104)",
+        polarity="recessed_floor",
+        system="light_world_houses",
+        rationale=(
+            "Warm Minish Cap home interior (minish_inside_01) tailored to Link's House on OW 0x33 "
+            "Loom/Maku Beach: airy cream-limestone & pine-trim walls (248->74 deg) over cozy darker "
+            "walnut floorboards (342->56 deg), vibrant coastal-teal parlor rug accents, and warm mahogany doors."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.18, 0.30, 0.43, 0.56, 0.68, 0.79, 0.88),
+            hue_shadow=250.0,
+            hue_mid=64.0,
+            hue_high=84.0,
+            C_shadow=0.018,
+            C_mid=0.046,
+            C_high=0.030,
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.14, 0.23, 0.33, 0.43, 0.54, 0.66, 0.76),
+            hue_shadow=10.0,
+            hue_mid=32.0,
+            hue_high=54.0,
+            C_shadow=0.040,
+            C_mid=0.095,
+            C_high=0.064,
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.15, 0.22, 0.29, 0.37, 0.45, 0.53, 0.62),
+            hue_shadow=342.0,
+            hue_mid=34.0,
+            hue_high=56.0,
+            C_shadow=0.022,
+            C_mid=0.062,
+            C_high=0.042,
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.17, 0.26, 0.36, 0.46, 0.56, 0.66, 0.76),
+            hue_shadow=218.0,
+            hue_mid=182.0,
+            hue_high=166.0,
+            C_shadow=0.032,
+            C_mid=0.088,
+            C_high=0.056,
+            hue_path="shortest",
+        ),
+        exterior_ref_words=(0x3639, 0x4F5E, 0x4640, 0x5AF4, 0x2A99),
+        kit_notes="Coastal teal rug on Row4 echoes OW 0x33 sea breeze while dark oak planks ground furniture.",
+    ),
+    AuditionSpec(
+        palette_id="lw_house_village_library",
+        group="witch_hut_and_lw_houses",
+        biome_key="LW_houses",
+        target_kit_or_profile="minish_inside_02/03 (Village/Library 0x101,0x108,0x11A)",
+        title="LW House #2: Village, Tavern & Library ($101/11A)",
+        polarity="recessed_floor",
+        system="light_world_houses",
+        rationale=(
+            "Cozy study/tavern atmosphere inspired by minish_inside_02/03 and Kalyxo Village/Library "
+            "exteriors (OW 0x00/0x0E): cool sunlit sage-plaster masonry walls (224->156 deg) framing "
+            "warm varnished walnut floors (340->54 deg), royal cobalt-indigo rugs, and honey-maple wood doors."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.18, 0.29, 0.42, 0.54, 0.67, 0.78, 0.88),
+            hue_shadow=228.0,
+            hue_mid=178.0,
+            hue_high=154.0,
+            C_shadow=0.022,
+            C_mid=0.042,
+            C_high=0.026,
+            hue_path="shortest",
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.18, 0.30, 0.43, 0.56, 0.68, 0.79, 0.88),
+            hue_shadow=20.0,
+            hue_mid=46.0,
+            hue_high=70.0,
+            C_shadow=0.044,
+            C_mid=0.116,
+            C_high=0.076,
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.15, 0.21, 0.29, 0.36, 0.44, 0.52, 0.60),
+            hue_shadow=340.0,
+            hue_mid=32.0,
+            hue_high=54.0,
+            C_shadow=0.022,
+            C_mid=0.060,
+            C_high=0.040,
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.17, 0.26, 0.36, 0.46, 0.56, 0.66, 0.76),
+            hue_shadow=272.0,
+            hue_mid=252.0,
+            hue_high=226.0,
+            C_shadow=0.036,
+            C_mid=0.092,
+            C_high=0.056,
+            hue_path="shortest",
+        ),
+        exterior_ref_words=(0x3639, 0x4F5E, 0x4640, 0x5AF4, 0x2A99),
+        kit_notes="Pairs crisp sage-stone plaster with warm oak wood trim and study-cobalt runners.",
+    ),
+    AuditionSpec(
+        palette_id="lw_house_ranch_forest",
+        group="witch_hut_and_lw_houses",
+        biome_key="LW_houses",
+        target_kit_or_profile="minish_inside_04/05 (Ranch/Forest 0x107,0x119)",
+        title="LW House #3: Ranch & Forest Homestead ($107/119)",
+        polarity="recessed_floor",
+        system="light_world_houses",
+        rationale=(
+            "Sunlit pastoral barn-timber walls (346->76 deg) matched to OW 0x23/0x2B/0x2C Ranch & "
+            "Forest exteriors and minish_inside_04/05 hay/wood rooms, paired with cool slate-hearth "
+            "stone floors (248->194 deg) and rich barn-terracotta wood doors."
+        ),
+        walls_row5=RampSpec(
+            L_stops=(0.18, 0.29, 0.41, 0.53, 0.65, 0.76, 0.85),
+            hue_shadow=346.0,
+            hue_mid=52.0,
+            hue_high=78.0,
+            C_shadow=0.024,
+            C_mid=0.072,
+            C_high=0.046,
+        ),
+        doors_row2=RampSpec(
+            L_stops=(0.14, 0.22, 0.31, 0.41, 0.51, 0.62, 0.73),
+            hue_shadow=348.0,
+            hue_mid=18.0,
+            hue_high=42.0,
+            C_shadow=0.042,
+            C_mid=0.105,
+            C_high=0.068,
+        ),
+        lower_row3=RampSpec(
+            L_stops=(0.14, 0.20, 0.27, 0.34, 0.42, 0.50, 0.58),
+            hue_shadow=248.0,
+            hue_mid=216.0,
+            hue_high=194.0,
+            C_shadow=0.020,
+            C_mid=0.036,
+            C_high=0.024,
+            hue_path="shortest",
+        ),
+        floor_accent=RampSpec(
+            L_stops=(0.16, 0.24, 0.33, 0.42, 0.51, 0.60, 0.69),
+            hue_shadow=205.0,
+            hue_mid=158.0,
+            hue_high=144.0,
+            C_shadow=0.022,
+            C_mid=0.056,
+            C_high=0.038,
+            hue_path="shortest",
+        ),
+        exterior_ref_words=(0x3639, 0x4F5E, 0x4640, 0x5AF4, 0x2A99),
+        kit_notes="Dark slate hearth floor keeps pastoral golden furniture and hay bales readable.",
     ),
     AuditionSpec(
         palette_id="lw_root_canopy_vault",
@@ -2656,11 +3282,18 @@ def _build_kit_splices(
     accent: list[int],
     preserve_d1_grass: bool,
     is_shrine_of_power: bool,
+    d1_grass_pair: tuple[int, int] | None = None,
+    water_row7_lo: tuple[int, ...] | None = None,
 ) -> dict[str, Any]:
     """Build exact 90-word CGRAM splice blocks compatible with *.kit.json."""
     row3_hi_safe = list(lower)
     preserved_slots: dict[str, str] = {}
-    if preserve_d1_grass:
+    if d1_grass_pair is not None:
+        row3_hi_safe[1] = d1_grass_pair[0]
+        row3_hi_safe[4] = d1_grass_pair[1]
+        preserved_slots["row3_hi+1 (word 24, grass dark)"] = format_hex_word(d1_grass_pair[0])
+        preserved_slots["row3_hi+4 (word 27, grass lit)"] = format_hex_word(d1_grass_pair[1])
+    elif preserve_d1_grass:
         for offset, word in D1_PRESERVED_GRASS_SLOTS.items():
             row3_hi_safe[offset] = word
             preserved_slots[f"row3_hi+{offset} (word {23 + offset})"] = format_hex_word(word)
@@ -2680,9 +3313,41 @@ def _build_kit_splices(
                 "words": [format_hex_word(w) for w in SHRINE_OF_POWER_LAVA_ROW7],
             }
         )
+    elif water_row7_lo is not None:
+        blocks.append(
+            {
+                "first": 75,
+                "role": "water_row7_lo (shore[0..3] + animated_water[4..6])",
+                "words": [format_hex_word(w) for w in water_row7_lo],
+            }
+        )
+        blocks.append(
+            {
+                "first": 79,
+                "role": "water_row7_lo_animated_only (3 water shades)",
+                "words": [format_hex_word(w) for w in water_row7_lo[4:7]],
+            }
+        )
     return {
         "preserved_slots": preserved_slots,
         "cgram_blocks": blocks,
+    }
+
+
+def _shrine_row2_bleed_audit(doors: list[int]) -> dict[str, Any]:
+    """Verify Shrine Row 2 doors stay isolated from magma orange and neon cyan."""
+    orange_bleed = []
+    cyan_bleed = []
+    for w in doors:
+        L, C, h = srgb_to_oklch(bgr555_to_srgb(w))
+        if 20.0 <= h <= 82.0 and C >= 0.075:
+            orange_bleed.append(format_hex_word(w))
+        if 170.0 <= h <= 255.0 and C >= 0.055:
+            cyan_bleed.append(format_hex_word(w))
+    return {
+        "magma_orange_bleed_words": orange_bleed,
+        "neon_cyan_bleed_words": cyan_bleed,
+        "is_isolated": not orange_bleed and not cyan_bleed,
     }
 
 
@@ -2692,6 +3357,11 @@ def build_audition_entry(spec: AuditionSpec) -> dict[str, Any]:
     doors = synthesize_ramp(spec.doors_row2)
     lower = synthesize_ramp(spec.lower_row3)
     accent = synthesize_ramp(spec.floor_accent)
+    water_words = (
+        D1_WATER_ALTERNATES[spec.water_key]["row7_lo"]
+        if spec.water_key is not None
+        else None
+    )
 
     contrast: dict[str, Any] = {
         "wall_vs_floor": pair_contrast_metrics(walls, lower),
@@ -2705,6 +3375,23 @@ def build_audition_entry(spec: AuditionSpec) -> dict[str, Any]:
         contrast["wall_vs_lava"] = pair_contrast_metrics(walls, SHRINE_OF_POWER_LAVA_ROW7)
         contrast["floor_vs_lava"] = pair_contrast_metrics(lower, SHRINE_OF_POWER_LAVA_ROW7)
         contrast["door_vs_lava"] = pair_contrast_metrics(doors, SHRINE_OF_POWER_LAVA_ROW7)
+        contrast["row2_isolation_audit"] = _shrine_row2_bleed_audit(doors)
+    if water_words is not None:
+        # Compare lower/door body tones against the 3 animated water shades ([4..6], words 79..81).
+        water_body = water_words[4:7]
+        lower_rgbs = [bgr555_to_srgb(w) for w in lower[2:5]]
+        door_rgbs = [bgr555_to_srgb(w) for w in doors[2:5]]
+        w_rgbs = [bgr555_to_srgb(w) for w in water_body]
+        contrast["floor_vs_water"] = {
+            "midtone_mean_delta_e": round(
+                sum(oklab_delta_e(a, b) for a, b in zip(lower_rgbs, w_rgbs)) / len(w_rgbs), 4
+            )
+        }
+        contrast["door_vs_water"] = {
+            "midtone_mean_delta_e": round(
+                sum(oklab_delta_e(a, b) for a, b in zip(door_rgbs, w_rgbs)) / len(w_rgbs), 4
+            )
+        }
 
     entry: dict[str, Any] = {
         "palette_id": spec.palette_id,
@@ -2738,8 +3425,29 @@ def build_audition_entry(spec: AuditionSpec) -> dict[str, Any]:
             accent,
             preserve_d1_grass=spec.preserve_d1_grass,
             is_shrine_of_power=spec.is_shrine_of_power,
+            d1_grass_pair=spec.d1_grass_pair,
+            water_row7_lo=water_words,
         ),
     }
+    if spec.d1_grass_pair is not None:
+        entry["d1_refined_grass"] = {
+            "row3_hi_word24_dark": format_hex_word(spec.d1_grass_pair[0]),
+            "row3_hi_word27_lit": format_hex_word(spec.d1_grass_pair[1]),
+            "srgb_hex": [bgr555_to_hex(w) for w in spec.d1_grass_pair],
+            "olive_mud_count": count_olive_mud_tones(list(spec.d1_grass_pair)),
+        }
+    if spec.water_key is not None and water_words is not None:
+        entry["water_alternate"] = {
+            "key": spec.water_key,
+            "label": D1_WATER_ALTERNATES[spec.water_key]["label"],
+            "row7_lo": [format_hex_word(w) for w in water_words],
+            "animated_water_words_79_81": [format_hex_word(w) for w in water_words[4:7]],
+        }
+    if spec.bark_kit_specs is not None:
+        entry["bark_kit_rows"] = {
+            name: [format_hex_word(w) for w in synthesize_ramp(rspec)]
+            for name, rspec in spec.bark_kit_specs.items()
+        }
     if spec.system == "eon_abyss_gbc":
         entry["gbc_3tone_triads"] = {
             name: [format_hex_word(r[1]), format_hex_word(r[3]), format_hex_word(r[5])]
@@ -2819,8 +3527,12 @@ def _build_audits(entries_by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:
                     "doors_row2": entries_by_id[pid]["ramps"]["doors_row2"],
                     "door_vs_wall": entries_by_id[pid]["contrast_audit"]["door_vs_wall"],
                 }
-                for pid in ("d6_goron_timber_harmonized", "d6_goron_faceted_harmonized")
+                for pid in ("d6_goron_timber_harmonized", "d6_goron_faceted_harmonized", "d6_goron_sandstone_paired")
             },
+            "sandstone_vs_regional_caves_dE": pair_contrast_metrics(
+                [parse_hex_word(w) for w in entries_by_id["d6_goron_sandstone_paired"]["ramps"]["walls_row5"]],
+                [parse_hex_word(w) for w in entries_by_id["kalyxo_caves_hill_grottos"]["ramps"]["walls_row5"]],
+            ),
             "preserved_slots": "Keep Row 6 HI [68..71] canyon sand ($25B0,$2DF2,$3634,$3A77) and Row 3 LO [17..22] mine metal.",
         },
         "kalyxo_regional_caves_audit": {
@@ -2908,19 +3620,33 @@ def build_exterior_color_theory_catalog() -> dict[str, Any]:
         systems.setdefault(entry["system"], []).append(entry["palette_id"])
 
     return {
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "rom_reference": "/private/tmp/oos-phase2-20261128/oos168x.sfc",
         "generator": "Scripts/Generate/color_theory_palettes.py",
         "cgram_slot_map": {
             "0": "Row 2 LO (doors/flanks $140-$171, 7 words)",
             "8": "Row 2 HI (doors/shutters/stairs/keyholes, 7 words)",
-            "23": "Row 3 HI (BG2 lower wall & floor fl1=1; D1 locks +1=$19C6, +4=$2669)",
+            "23": "Row 3 HI (BG2 lower wall & floor fl1=1; D1 grass words +1=24, +4=27)",
             "38": "Row 4 HI (floor_accent / diagonal border / trim, 7 words)",
             "53": "Row 5 HI (BG1 main walls/corners/diagonals, 7 words)",
             "68": "Row 6 HI (sand/carpeting; preserve on D6)",
-            "75": "Row 7 LO (animated water/ice/lava; fixed CaveOfFlames1 in SoP)",
+            "75": "Row 7 LO (animated water/ice/lava; fixed CaveOfFlames1 in SoP; D1 water=[79..81])",
         },
         "exterior_biomes": biomes_dict,
+        "d1_water_alternates": {
+            key: {
+                "label": val["label"],
+                "rationale": val["rationale"],
+                "row7_lo": [format_hex_word(w) for w in val["row7_lo"]],
+                "shore_words_75_78": [format_hex_word(w) for w in val["row7_lo"][:4]],
+                "animated_water_words_79_81": [format_hex_word(w) for w in val["row7_lo"][4:7]],
+                "splices": [
+                    {"first": 75, "words": [format_hex_word(w) for w in val["row7_lo"]]},
+                    {"first": 79, "words": [format_hex_word(w) for w in val["row7_lo"][4:7]]},
+                ],
+            }
+            for key, val in D1_WATER_ALTERNATES.items()
+        },
         "systems": systems,
         "groups": grouped,
         "light_world_root_nexus": {
@@ -2929,6 +3655,14 @@ def build_exterior_color_theory_catalog() -> dict[str, Any]:
             "exterior_biome": "LW_root_nexus",
             "palettes": {
                 pid: entries_by_id[pid] for pid in systems.get("light_world_root_nexus", [])
+            },
+        },
+        "witch_hut_and_lw_houses": {
+            "system": "light_world_houses",
+            "rooms": ["0x109 (Witch's Hut)", "0x104", "0x101", "0x108", "0x11A", "0x107", "0x119"],
+            "exterior_biomes": ["LW_witch_hut", "LW_houses"],
+            "palettes": {
+                pid: entries_by_id[pid] for pid in systems.get("light_world_houses", [])
             },
         },
         "eon_abyss_gbc": {
@@ -2971,13 +3705,15 @@ def render_swatch_sheet(catalog: dict[str, Any], out_path: Path) -> Path:
     ordered_ids = list(auditions.keys())
 
     section_titles = {
-        "kalyxo_light_world": "SECTION 1 — KALYXO LIGHT WORLD DUNGEONS & CAVES (SNES / MINISH CAP)",
+        "kalyxo_light_world": "SECTION 1 — KALYXO LIGHT WORLD DUNGEONS & CAVES (PHASE 3 D1 OVERHAUL, SHRINE ROW-2 ISOLATION, GORON SANDSTONE)",
         "light_world_root_nexus": "SECTION 2 — LIGHT WORLD ROOT NEXUS (0x012, 0x022, 0x135..0x13A — SEPARATE FROM EON ABYSS)",
-        "eon_abyss_gbc": "SECTION 3 — EON ABYSS GBC SYSTEM (JABU, FORTRESS, DREAM ROOT $014C, GORON, VOLCANIC, HOUSES/CAVES)",
+        "light_world_houses": "SECTION 3 — WITCH'S HUT (INTERIOR5.PNG PLUM-BARK) & LIGHT WORLD HOUSES (0x104, 0x101/108/11A, 0x107/119)",
+        "eon_abyss_gbc": "SECTION 4 — EON ABYSS GBC SYSTEM (JABU, FORTRESS, DREAM ROOT $014C, GORON, VOLCANIC, HOUSES/CAVES)",
     }
     section_colors = {
         "kalyxo_light_world": (242, 200, 96),
         "light_world_root_nexus": (110, 224, 148),
+        "light_world_houses": (245, 168, 210),
         "eon_abyss_gbc": (146, 178, 255),
     }
 
@@ -2987,7 +3723,14 @@ def render_swatch_sheet(catalog: dict[str, Any], out_path: Path) -> Path:
     footer_h = 46
     width = 1800
 
-    # Compute exact canvas height with section headers
+    # Compute exact canvas height with contiguous section headers
+    sec_order = {
+        "kalyxo_light_world": 0,
+        "light_world_root_nexus": 1,
+        "light_world_houses": 2,
+        "eon_abyss_gbc": 3,
+    }
+    ordered_ids = sorted(ordered_ids, key=lambda k: sec_order.get(auditions[k]["system"], 99))
     items: list[tuple[str, Any]] = []
     seen_sys: str | None = None
     for pid in ordered_ids:
@@ -3084,8 +3827,18 @@ def render_swatch_sheet(catalog: dict[str, Any], out_path: Path) -> Path:
         if entry["is_shrine_of_power"]:
             fl = ca["floor_vs_lava"]
             wl = ca["wall_vs_lava"]
-            sop_line = f"{entry['target_kit_or_profile']} | Lava dE W:{wl['midtone_mean_delta_e']:.2f} F:{fl['midtone_mean_delta_e']:.2f}"
-            draw.text((col_x["label"], y0 + 50), sop_line[:58], fill=(255, 168, 92), font=f_meta)
+            iso = "Row2 OK" if ca["row2_isolation_audit"]["is_isolated"] else "BLEED"
+            sop_line = f"{entry['target_kit_or_profile']} | {iso} | Lava W:{wl['midtone_mean_delta_e']:.2f} F:{fl['midtone_mean_delta_e']:.2f}"
+            draw.text((col_x["label"], y0 + 50), sop_line[:62], fill=(255, 168, 92), font=f_meta)
+        elif "d1_refined_grass" in entry:
+            dg = entry["d1_refined_grass"]
+            wt = entry["water_alternate"]["key"]
+            draw.text(
+                (col_x["label"], y0 + 50),
+                f"P3 Grass: {dg['row3_hi_word24_dark']}/{dg['row3_hi_word27_lit']} | {wt}",
+                fill=(120, 220, 145),
+                font=f_meta,
+            )
         elif entry["kit_splices"]["preserved_slots"]:
             draw.text(
                 (col_x["label"], y0 + 50),
@@ -3123,6 +3876,26 @@ def render_swatch_sheet(catalog: dict[str, Any], out_path: Path) -> Path:
                         [lx, y0 + 60, lx + sw_w, y0 + 70],
                         fill=bgr555_to_srgb(lw),
                         outline=(60, 40, 40),
+                    )
+            elif r_key == "lower_row3" and "d1_refined_grass" in entry:
+                gwords = (
+                    entry["d1_refined_grass"]["row3_hi_word24_dark"],
+                    entry["d1_refined_grass"]["row3_hi_word27_lit"],
+                )
+                for j, gw in enumerate(gwords):
+                    gx = x0 + j * (sw_w + 2)
+                    draw.rectangle(
+                        [gx, y0 + 60, gx + sw_w, y0 + 70],
+                        fill=bgr555_to_srgb(gw),
+                        outline=(60, 80, 60),
+                    )
+            elif r_key == "floor_accent" and "water_alternate" in entry:
+                for j, ww in enumerate(entry["water_alternate"]["row7_lo"]):
+                    wx = x0 + j * (sw_w + 2)
+                    draw.rectangle(
+                        [wx, y0 + 60, wx + sw_w, y0 + 70],
+                        fill=bgr555_to_srgb(ww),
+                        outline=(45, 70, 85),
                     )
         y_cur += row_h
 

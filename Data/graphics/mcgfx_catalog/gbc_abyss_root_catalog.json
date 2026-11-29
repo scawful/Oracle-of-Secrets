@@ -1252,7 +1252,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_timber_block_3x3.png",
-      "notes": "Complete 3x3 rounded oak wall block (NW/N/NE/W/E/SW/S/SE) for hos_timber_a slot3."
+      "notes": "Complete 3x3 rounded oak wall block (NW/N/NE/W/E/SW/S/SE) for hos_timber_a slot3.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [192,32,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_wall_oak_north_facade",
@@ -1279,7 +1281,9 @@
         "004"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_oak_north_facade.png",
-      "notes": "Clean horizontal MC oak sanctuary north wall header."
+      "notes": "Clean horizontal MC oak sanctuary north wall header.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [256,0,64,32] (8x4 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_wall_hos_timber_a_kit_ref",
@@ -1308,7 +1312,9 @@
         "101"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_hos_timber_a_kit_ref.png",
-      "notes": "Current repo W6-A Heartwood wall/corner/bevel 3BPP sheet slice for parity alignment."
+      "notes": "Current repo W6-A Heartwood wall/corner/bevel 3BPP sheet slice for parity alignment.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified hos_timber_a_editable.png (128x104) crop [0,64,64,32] (8x4 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_wall_timber_beam_cross_3x3",
@@ -1339,7 +1345,9 @@
         "10F"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_timber_beam_cross_3x3.png",
-      "notes": "Thick interior beam cross-junction and convex corners."
+      "notes": "Thick interior beam cross-junction and convex corners.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [192,192,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_wall_curved_root_nw",
@@ -1367,7 +1375,9 @@
         "00A"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_curved_root_nw.png",
-      "notes": "Curved hollow-trunk bark-and-timber NW wall for Maku Sanctuary 0x012/0x135..0x13A."
+      "notes": "Curved hollow-trunk bark-and-timber NW wall for Maku Sanctuary 0x012/0x135..0x13A.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png (598x402) crop [240,48,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_wall_root_railing_plank",
@@ -1393,7 +1403,9 @@
         "0E2"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_root_railing_plank.png",
-      "notes": "Horizontal timber parapet / railing for elevated sanctuary catwalks."
+      "notes": "Horizontal timber parapet / railing for elevated sanctuary catwalks.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified minish_forest_01.png (480x256) crop [416,224,64,16] (8x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_wall_mine_cavern_nw",
@@ -1419,7 +1431,9 @@
         "100"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_wall_mine_cavern_nw.png",
-      "notes": "Lower subterranean root-earth chamber wall option for 0x138..0x13A wing."
+      "notes": "Lower subterranean root-earth chamber wall option for 0x138..0x13A wing.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Melari's Mine.png (1078x774) crop [0,32,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_arch_great_hollow_tree",
@@ -1445,7 +1459,9 @@
         "F89"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_great_hollow_tree.png",
-      "notes": "Signature Light World Maku Tree root sanctuary entrance archway."
+      "notes": "Signature Light World Maku Tree root sanctuary entrance archway.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_forest_01.png (480x256) crop [256,0,64,64] (8x8 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.23, v_sym=0.25); preserve all 8x8 tiles without forced mirroring."
     },
     {
       "id": "lwr_arch_twin_root_trunks",
@@ -1471,7 +1487,9 @@
         "0E1"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_twin_root_trunks.png",
-      "notes": "Left gnarled tree trunk wall and right hollow root vine passage."
+      "notes": "Left gnarled tree trunk wall and right hollow root vine passage.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_forest_01.png (480x256) crop [192,0,64,64] (8x8 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.29, v_sym=0.32); preserve all 8x8 tiles without forced mirroring."
     },
     {
       "id": "lwr_arch_mushroom_hollow",
@@ -1496,7 +1514,9 @@
         "FDF"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_mushroom_hollow.png",
-      "notes": "Minish hollow tree portal with root-stepped threshold."
+      "notes": "Minish hollow tree portal with root-stepped threshold.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_forest_01.png (480x256) crop [192,192,64,64] (8x8 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.23, v_sym=0.06); preserve all 8x8 tiles without forced mirroring."
     },
     {
       "id": "lwr_arch_minish_house_root",
@@ -1522,7 +1542,9 @@
         "door_open_s"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_minish_house_root.png",
-      "notes": "Compact warm root-wood south/north archway threshold."
+      "notes": "Compact warm root-wood south/north archway threshold.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png (598x402) crop [288,160,48,32] (6x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.15, v_sym=0.12); preserve all 6x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_arch_sanctuary_grand",
@@ -1548,7 +1570,9 @@
         "F89"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_sanctuary_grand.png",
-      "notes": "High sanctuary arch header for Hall of Secrets ceremonial wing."
+      "notes": "High sanctuary arch header for Hall of Secrets ceremonial wing.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Elemental Sanctuary.png (776x2002) crop [480,352,64,48] (8x6 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.20, v_sym=0.17); preserve all 8x6 tiles without forced mirroring."
     },
     {
       "id": "lwr_arch_rune_chamber_gate",
@@ -1574,7 +1598,9 @@
         "000"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_arch_rune_chamber_gate.png",
-      "notes": "Heavy carved chamber door frame with glowing floor runes."
+      "notes": "Heavy carved chamber door frame with glowing floor runes.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Melari's Mine.png (1078x774) crop [400,296,48,48] (6x6 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.39, v_sym=0.57); preserve all 6x6 tiles without forced mirroring."
     },
     {
       "id": "lwr_door_timber_closed_n",
@@ -1599,7 +1625,9 @@
         "door_1C_key"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_timber_closed_n.png",
-      "notes": "Paneled oak door within timber wall frame (hos_timber_a slot0/slot2)."
+      "notes": "Paneled oak door within timber wall frame (hos_timber_a slot0/slot2).",
+      "symmetry_mode": "mirror_v_half",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [192,0,32,32] (4x4 tiles, 8px-aligned); mirror_v_half: top/bottom half-mirror reconstruction (h_sym=0.12, v_sym=0.89) deduplicates rows via V-flip."
     },
     {
       "id": "lwr_door_timber_curtain_arch",
@@ -1624,7 +1652,9 @@
         "door_02_open"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_timber_curtain_arch.png",
-      "notes": "Open sanctuary doorway with emerald-leaf curtain trim."
+      "notes": "Open sanctuary doorway with emerald-leaf curtain trim.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [256,128,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.33, v_sym=0.07); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_door_double_golden_trim",
@@ -1649,7 +1679,9 @@
         "door_18_shutter"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_double_golden_trim.png",
-      "notes": "Ceremonial golden-trimmed interior doorway."
+      "notes": "Ceremonial golden-trimmed interior doorway.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [256,192,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.12, v_sym=0.60); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_door_window_shuttered_pair",
@@ -1675,7 +1707,9 @@
         "0DC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_window_shuttered_pair.png",
-      "notes": "Pair of sunlit sanctuary timber windows (maps cleanly to wall decor slots)."
+      "notes": "Pair of sunlit sanctuary timber windows (maps cleanly to wall decor slots).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [224,0,32,32] (4x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=1.00) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "lwr_door_mine_heavy_timber",
@@ -1700,7 +1734,9 @@
         "door_12_exit"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_mine_heavy_timber.png",
-      "notes": "Tall studded timber doorway matching root-earth chambers."
+      "notes": "Tall studded timber doorway matching root-earth chambers.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Melari's Mine.png (1078x774) crop [112,48,32,48] (4x6 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.43, v_sym=0.26); preserve all 4x6 tiles without forced mirroring."
     },
     {
       "id": "lwr_door_sanctuary_portal",
@@ -1725,7 +1761,9 @@
         "F92"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_door_sanctuary_portal.png",
-      "notes": "Locked/magical sanctum barrier gate."
+      "notes": "Locked/magical sanctum barrier gate.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Elemental Sanctuary.png (776x2002) crop [544,448,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.61, v_sym=0.09); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_stairs_root_log_steps",
@@ -1752,7 +1790,9 @@
         "131"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_stairs_root_log_steps.png",
-      "notes": "Carved timber steps for Heartwood multi-level wings (0x022, 0x135)."
+      "notes": "Carved timber steps for Heartwood multi-level wings (0x022, 0x135).",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_forest_01.png (480x256) crop [288,160,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.37, v_sym=0.36); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_stairs_stone_flight",
@@ -1777,7 +1817,9 @@
         "139"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_stairs_stone_flight.png",
-      "notes": "Vertical multi-tier sanctuary staircase matching 0x138/0x139."
+      "notes": "Vertical multi-tier sanctuary staircase matching 0x138/0x139.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Melari's Mine.png (1078x774) crop [224,272,16,32] (2x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.61, v_sym=0.21); preserve all 2x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_stairs_deepwood_wide",
@@ -1804,7 +1846,9 @@
         "F9D"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_stairs_deepwood_wide.png",
-      "notes": "Moss-edged wide stone steps for sanctuary/nexus transitions."
+      "notes": "Moss-edged wide stone steps for sanctuary/nexus transitions.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified DeepwoodShrine1.png (256x256) crop [32,160,32,24] (4x3 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.12, v_sym=0.16); preserve all 4x3 tiles without forced mirroring."
     },
     {
       "id": "lwr_stairs_wooden_ladder",
@@ -1829,7 +1873,9 @@
         "138"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_stairs_wooden_ladder.png",
-      "notes": "Compact timber ladder for vertical root loft traversal."
+      "notes": "Compact timber ladder for vertical root loft traversal.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Stockwell's Shop.png (529x234) crop [160,0,16,32] (2x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.38, v_sym=0.03); preserve all 2x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_pillar_hollow_stump",
@@ -1856,7 +1902,9 @@
         "0B9"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_pillar_hollow_stump.png",
-      "notes": "Gnarled tree-stump structural column for 0x012/0x022/0x135..0x13A."
+      "notes": "Gnarled tree-stump structural column for 0x012/0x022/0x135..0x13A.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_forest_01.png (480x256) crop [384,128,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.12, v_sym=0.31); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_pillar_sanctuary_jewel",
@@ -1882,7 +1930,9 @@
         "0DC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_pillar_sanctuary_jewel.png",
-      "notes": "Ornate carved stone pillar inlaid with luminous sapphire shrines."
+      "notes": "Ornate carved stone pillar inlaid with luminous sapphire shrines.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Elemental Sanctuary.png (776x2002) crop [264,192,32,64] (4x8 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.15, v_sym=0.37); preserve all 4x8 tiles without forced mirroring."
     },
     {
       "id": "lwr_pillar_sanctuary_stained_glass",
@@ -1908,7 +1958,9 @@
         "F89"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_pillar_sanctuary_stained_glass.png",
-      "notes": "Ornate Goddess stained-glass rose window for Hall of Secrets 0x012 altar."
+      "notes": "Ornate Goddess stained-glass rose window for Hall of Secrets 0x012 altar.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Elemental Sanctuary.png (776x2002) crop [464,0,64,32] (8x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.41, v_sym=0.15); preserve all 8x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_shrine_altar_pedestal",
@@ -1934,7 +1986,9 @@
         "0B9"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_altar_pedestal.png",
-      "notes": "Sanctuary ceremonial altar (matches 0x13F church altar in 0x135, 0x13A)."
+      "notes": "Sanctuary ceremonial altar (matches 0x13F church altar in 0x135, 0x13A).",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Elemental Sanctuary.png (776x2002) crop [480,448,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.79, v_sym=0.18); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_shrine_minish_altar",
@@ -1959,7 +2013,9 @@
         "0DC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_minish_altar.png",
-      "notes": "Carved elder shrine altar / offering table with twin medallions."
+      "notes": "Carved elder shrine altar / offering table with twin medallions.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png (598x402) crop [48,0,48,40] (6x5 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.32, v_sym=0.06); preserve all 6x5 tiles without forced mirroring."
     },
     {
       "id": "lwr_shrine_pew_bench_pair",
@@ -1984,7 +2040,9 @@
         "127"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_pew_bench_pair.png",
-      "notes": "Carved wooden pew/bench matching 0x13E in 0x135, 0x136, 0x137, 0x139."
+      "notes": "Carved wooden pew/bench matching 0x13E in 0x135, 0x136, 0x137, 0x139.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [320,160,32,24] (4x3 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.97, v_sym=0.10) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "lwr_shrine_dining_table",
@@ -2009,7 +2067,9 @@
         "128"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_dining_table.png",
-      "notes": "Wooden sanctuary study table with embroidered cloth runner."
+      "notes": "Wooden sanctuary study table with embroidered cloth runner.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [288,192,48,32] (6x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.93, v_sym=0.23) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "lwr_shrine_workbench_scroll",
@@ -2035,7 +2095,9 @@
         "04C"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_workbench_scroll.png",
-      "notes": "Carved oak lectern/workbench for Root Nexus study alcove."
+      "notes": "Carved oak lectern/workbench for Root Nexus study alcove.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [392,144,40,32] (5x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.28, v_sym=0.32); preserve all 5x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_bookshelf_sanctuary_arched",
@@ -2061,7 +2123,9 @@
         "FDC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_bookshelf_sanctuary_arched.png",
-      "notes": "Arched elder library bookcase for Maku Tree study wing."
+      "notes": "Arched elder library bookcase for Maku Tree study wing.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified royal_hyrule_library_mc2.png (566x454) crop [32,16,48,32] (6x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.23, v_sym=0.18); preserve all 6x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_bookshelf_oak_tall",
@@ -2087,7 +2151,9 @@
         "FDC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_bookshelf_oak_tall.png",
-      "notes": "Compact 4x6 tile tall oak bookcase with rainbow tomes."
+      "notes": "Compact 4x6 tile tall oak bookcase with rainbow tomes.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [352,144,32,48] (4x6 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.90, v_sym=0.23) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "lwr_bookshelf_double_library",
@@ -2113,7 +2179,9 @@
         "FDC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_bookshelf_double_library.png",
-      "notes": "Wide double-bay archive shelf from minish_inside_03."
+      "notes": "Wide double-bay archive shelf from minish_inside_03.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified minish_inside_03.png (480x256) crop [368,192,64,48] (8x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_bookshelf_red_tomes",
@@ -2138,7 +2206,9 @@
         "129"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_bookshelf_red_tomes.png",
-      "notes": "Freestanding oak library bookcase."
+      "notes": "Freestanding oak library bookcase.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified royal_hyrule_library_mc2.png (566x454) crop [32,64,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.18, v_sym=0.23); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_shrine_hearth_fireplace",
@@ -2162,7 +2232,9 @@
         "FD4"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_hearth_fireplace.png",
-      "notes": "Warm brick/timber sanctuary fireplace."
+      "notes": "Warm brick/timber sanctuary fireplace.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [400,48,48,48] (6x6 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.93, v_sym=0.22) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "lwr_shrine_bed_leaf_cushion",
@@ -2187,7 +2259,9 @@
         "121"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_bed_leaf_cushion.png",
-      "notes": "Sacred four-leaf clover plant in wooden root planter."
+      "notes": "Sacred four-leaf clover plant in wooden root planter.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png (598x402) crop [352,56,32,40] (4x5 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.06, v_sym=0.07); preserve all 4x5 tiles without forced mirroring."
     },
     {
       "id": "lwr_shrine_leaf_round_bed",
@@ -2212,7 +2286,9 @@
         "FDD"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_leaf_round_bed.png",
-      "notes": "Natural green woven leaf seat/bed on heartwood floor."
+      "notes": "Natural green woven leaf seat/bed on heartwood floor.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png (598x402) crop [352,104,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.03, v_sym=0.19); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_shrine_bed_blue",
@@ -2237,7 +2313,9 @@
         "FDD"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_bed_blue.png",
-      "notes": "Oak bed frame matching MC interior aesthetic."
+      "notes": "Oak bed frame matching MC interior aesthetic.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [448,0,32,56] (4x7 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.13) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "lwr_shrine_pot_ceramic",
@@ -2262,7 +2340,9 @@
         "095"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_pot_ceramic.png",
-      "notes": "Large decorated azure sanctuary ceramic pot/urn."
+      "notes": "Large decorated azure sanctuary ceramic pot/urn.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [344,224,32,32] (4x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.21, v_sym=0.36); preserve all 4x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_shrine_glow_lamp",
@@ -2287,7 +2367,9 @@
         "03D"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_shrine_glow_lamp.png",
-      "notes": "Bioluminescent Minish emerald orb pedestal lamp."
+      "notes": "Bioluminescent Minish emerald orb pedestal lamp.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png (598x402) crop [24,64,24,32] (3x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.05, v_sym=0.06); preserve all 3x4 tiles without forced mirroring."
     },
     {
       "id": "lwr_floor_heartwood_planks",
@@ -2313,7 +2395,9 @@
         "0C5"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_floor_heartwood_planks.png",
-      "notes": "Natural clean heartwood plank flooring for Maku Tree Nexus."
+      "notes": "Natural clean heartwood plank flooring for Maku Tree Nexus.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png (598x402) crop [304,104,32,32] (4x4 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_floor_sanctuary_swirl_tile",
@@ -2338,7 +2422,9 @@
         "0C5"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_floor_sanctuary_swirl_tile.png",
-      "notes": "Deep-blue Minish sanctuary spiral woven carpet."
+      "notes": "Deep-blue Minish sanctuary spiral woven carpet.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Houses.png (598x402) crop [96,64,32,32] (4x4 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "lwr_floor_sanctuary_carpet",
@@ -2363,7 +2449,9 @@
         "0C6"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/light_world_root/lwr_floor_sanctuary_carpet.png",
-      "notes": "Ornate trimmed emerald/teal woven floor carpet."
+      "notes": "Ornate trimmed emerald/teal woven floor carpet.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified minish_inside_01.png (480x256) crop [0,128,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_onox_ee",
@@ -2394,7 +2482,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_onox_ee.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Fortress of Secrets default style (gold/ochre Onox walls + slate floor)."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Fortress of Secrets default style (gold/ochre Onox walls + slate floor).",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings2b+paletteData56a0), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_fire_ee",
@@ -2425,7 +2515,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_fire_ee.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Fire Fairy rooms (0x02D, 0x03D) Sword & Shield Fire wall ring."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Fire Fairy rooms (0x02D, 0x03D) Sword & Shield Fire wall ring.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings2a+paletteData5640), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_palace_ee",
@@ -2456,7 +2548,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_palace_ee.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Origins (0x005) & Palace style Moblin Fortress slate stone."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Origins (0x005) & Palace style Moblin Fortress slate stone.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings17+paletteData5720), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_volcanic_ee",
@@ -2487,7 +2581,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_volcanic_ee.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Abyss Volcanic Caves (0x004, 0x013..0x024, 0x0AC) Subrosian stone wall ring."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Abyss Volcanic Caves (0x004, 0x013..0x024, 0x0AC) Subrosian stone wall ring.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings30+paletteData5970), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_goron_cave_ee",
@@ -2518,7 +2614,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_goron_cave_ee.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Abyss / Goron cavern wall ring + pebble dirt floor."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EE Abyss / Goron cavern wall ring + pebble dirt floor.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings16+paletteData56c0), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_kydreeok_ee",
@@ -2549,7 +2647,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_kydreeok_ee.png",
-      "notes": "$EE Room 0x002 (Kydreeok boss) copper/crimson HOT wall ring from SodaComa."
+      "notes": "$EE Room 0x002 (Kydreeok boss) copper/crimson HOT wall ring from SodaComa.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [672,112,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_finale_ee",
@@ -2580,7 +2680,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_finale_ee.png",
-      "notes": "$EE Rooms 0x000 & 0x010 (Finale, currently unrouted in wall_profiles.json)."
+      "notes": "$EE Rooms 0x000 & 0x010 (Finale, currently unrouted in wall_profiles.json).",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified Dungeons.png (1000x509) crop [432,144,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_frost_ee",
@@ -2611,7 +2713,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_frost_ee.png",
-      "notes": "$EE Ice/Frost rooms (0x08B..0x09D) SodaComa COLD wall ring."
+      "notes": "$EE Ice/Frost rooms (0x08B..0x09D) SodaComa COLD wall ring.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [800,112,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_cave_ee",
@@ -2642,7 +2746,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_cave_ee.png",
-      "notes": "$EE Cave brick/rock 3x3 wall ring (SodaComa CAVE kit)."
+      "notes": "$EE Cave brick/rock 3x3 wall ring (SodaComa CAVE kit).",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [672,0,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_house_ec",
@@ -2673,7 +2779,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_house_ec.png",
-      "notes": "$EC Abyss Houses (0x00F, 0x01F, 0x0F4..0x122) warm timber wall ring (floor $EC)."
+      "notes": "$EC Abyss Houses (0x00F, 0x01F, 0x0F4..0x122) warm timber wall ring (floor $EC).",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [416,336,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_windmill_ec",
@@ -2704,7 +2812,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_windmill_ec.png",
-      "notes": "$EC Room 0x0C9 Windmill Interior cool gray stone wall ring."
+      "notes": "$EC Room 0x0C9 Windmill Interior cool gray stone wall ring.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [544,336,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_rites_ec",
@@ -2735,7 +2845,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_rites_ec.png",
-      "notes": "$EC Rooms 0x00D (rites_boss) & 0x01D (rites_hall) GHOSTLY slate-violet wall ring."
+      "notes": "$EC Rooms 0x00D (rites_boss) & 0x01D (rites_hall) GHOSTLY slate-violet wall ring.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [544,224,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_indoors_disasm_ec",
@@ -2766,7 +2878,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_indoors_disasm_ec.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EC Genuine Oracle of Ages indoor wood walls + plank floor."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. $EC Genuine Oracle of Ages indoor wood walls + plank floor.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5600), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_wall_house_facade_ec",
@@ -2793,7 +2907,9 @@
         "door_12_exit"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_wall_house_facade_ec.png",
-      "notes": "$EC Full wooden horizontal plank facade with open house doorway & trim."
+      "notes": "$EC Full wooden horizontal plank facade with open house doorway & trim.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,320,64,64] (8x8 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_door_open_arch_3x3",
@@ -2819,7 +2935,9 @@
         "FDE"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_open_arch_3x3.png",
-      "notes": "Full 48x48 N/S/W/E open dungeon doorway jambs & lintel."
+      "notes": "Full 48x48 N/S/W/E open dungeon doorway jambs & lintel.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [416,48,48,48] (6x6 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.96, v_sym=0.25) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_door_rites_arch_3x3",
@@ -2844,7 +2962,9 @@
         "door_0E_shutter"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_rites_arch_3x3.png",
-      "notes": "Purple/slate Room of Rites arched doorway jambs."
+      "notes": "Purple/slate Room of Rites arched doorway jambs.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [544,272,48,48] (6x6 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.96, v_sym=0.23) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_door_cave_arch_3x3",
@@ -2870,7 +2990,9 @@
         "cave_exit"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_cave_arch_3x3.png",
-      "notes": "Rough rock cavern entrance archway."
+      "notes": "Rough rock cavern entrance archway.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [720,48,48,48] (6x6 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.86, v_sym=0.18) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_door_cottage_exit",
@@ -2895,7 +3017,9 @@
         "door_00_open"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_cottage_exit.png",
-      "notes": "16x16 warm wooden house threshold door ($12 exit in Abyss houses)."
+      "notes": "16x16 warm wooden house threshold door ($12 exit in Abyss houses).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,0,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.41) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_door_small_key_lock",
@@ -2920,7 +3044,9 @@
         "door_1E_key"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_small_key_lock.png",
-      "notes": "16x16 GBC keyhole slab (gen_abyss_gbc metatile $70 reference)."
+      "notes": "16x16 GBC keyhole slab (gen_abyss_gbc metatile $70 reference).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [16,16,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.31) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_door_boss_skull_lock",
@@ -2945,7 +3071,9 @@
         "door_10_boss"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_boss_skull_lock.png",
-      "notes": "16x16 horned boss skull lock (gen_abyss_gbc metatile $74 reference)."
+      "notes": "16x16 horned boss skull lock (gen_abyss_gbc metatile $74 reference).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [32,16,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.28) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_door_shutter_gate",
@@ -2972,7 +3100,9 @@
         "door_38_shutter"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_shutter_gate.png",
-      "notes": "16x16 vertical iron bar gate (gen_abyss_gbc metatile $78 reference)."
+      "notes": "16x16 vertical iron bar gate (gen_abyss_gbc metatile $78 reference).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [48,16,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.28) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_door_gargoyle_blast",
@@ -2997,7 +3127,9 @@
         "door_30"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_gargoyle_blast.png",
-      "notes": "Metatiles [$80,$81,$82,$85,$86,$87]. Large 48x32 Onox Fortress circular blast door / boss portal."
+      "notes": "Metatiles [$80,$81,$82,$85,$86,$87]. Large 48x32 Onox Fortress circular blast door / boss portal.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings2b+paletteData56a0), bbox [0,128,48,32] (6x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.98, v_sym=0.96) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_door_cracked_bombable",
@@ -3022,7 +3154,9 @@
         "08C_08F"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_door_cracked_bombable.png",
-      "notes": "Cracked breakable stone wall tile."
+      "notes": "Cracked breakable stone wall tile.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [96,0,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.59, v_sym=0.48); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_stairs_spiral_down",
@@ -3047,7 +3181,9 @@
         "139"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_spiral_down.png",
-      "notes": "Descending GBC spiral dungeon stairs."
+      "notes": "Descending GBC spiral dungeon stairs.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [64,80,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.41, v_sym=0.53); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_stairs_spiral_up",
@@ -3072,7 +3208,9 @@
         "139"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_spiral_up.png",
-      "notes": "Ascending GBC spiral dungeon stairs."
+      "notes": "Ascending GBC spiral dungeon stairs.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [80,80,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.54, v_sym=0.82); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_stairs_wide_ladder",
@@ -3099,7 +3237,9 @@
         "F9D"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_wide_ladder.png",
-      "notes": "Straight horizontal striped steps."
+      "notes": "Straight horizontal striped steps.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [96,80,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.00) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_stairs_cave_down",
@@ -3124,7 +3264,9 @@
         "139"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_cave_down.png",
-      "notes": "Subrosia/Holodrum subterranean steps down."
+      "notes": "Subrosia/Holodrum subterranean steps down.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy _ GBC - The Legend of Zelda_ Oracle of Seasons - Tilesets - Overworld & Subrosia.png (256x2608) crop [160,2112,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.51, v_sym=0.56); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_stairs_cave_up",
@@ -3149,7 +3291,9 @@
         "139"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_stairs_cave_up.png",
-      "notes": "Subrosia/Holodrum steps up."
+      "notes": "Subrosia/Holodrum steps up.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy _ GBC - The Legend of Zelda_ Oracle of Seasons - Tilesets - Overworld & Subrosia.png (256x2608) crop [160,2128,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.67, v_sym=0.83); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_bed_red",
@@ -3174,7 +3318,9 @@
         "FDD"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_red.png",
-      "notes": "16x32 vertical GBC cottage bed matching Abyss House rooms."
+      "notes": "16x32 vertical GBC cottage bed matching Abyss House rooms.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,144,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.58) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_bed_cyan",
@@ -3199,7 +3345,9 @@
         "FDD"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_cyan.png",
-      "notes": "16x32 vertical GBC house bed (azure variant)."
+      "notes": "16x32 vertical GBC house bed (azure variant).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [16,144,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.58) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_bed_green",
@@ -3224,7 +3372,9 @@
         "FDD"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_green.png",
-      "notes": "16x32 vertical GBC house bed (emerald variant)."
+      "notes": "16x32 vertical GBC house bed (emerald variant).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [32,144,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.58) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_bed_white_double",
@@ -3249,7 +3399,9 @@
         "FDD"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_white_double.png",
-      "notes": "Ornate white-linen cottage bed for 0x00F / 0x01F / 0x100."
+      "notes": "Ornate white-linen cottage bed for 0x00F / 0x01F / 0x100.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,272,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.49) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_bed_wide_disasm",
@@ -3274,7 +3426,9 @@
         "FDD"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bed_wide_disasm.png",
-      "notes": "Metatiles [$5C,$5D]. Genuine Oracle of Ages double-wide wooden cottage bed."
+      "notes": "Metatiles [$5C,$5D]. Genuine Oracle of Ages double-wide wooden cottage bed.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5600), bbox [192,80,32,16] (4x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.40) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_bookcase_shelf",
@@ -3300,7 +3454,9 @@
         "FDC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bookcase_shelf.png",
-      "notes": "Matches 0x04F Shelf C deployed across Abyss house rooms (0x00F..0x11C)."
+      "notes": "Matches 0x04F Shelf C deployed across Abyss house rooms (0x00F..0x11C).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [48,384,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.87, v_sym=0.37) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_dresser_drawers",
@@ -3326,7 +3482,9 @@
         "08D"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dresser_drawers.png",
-      "notes": "16x32 chest of drawers for cottage bedrooms."
+      "notes": "16x32 chest of drawers for cottage bedrooms.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [16,384,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.31) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_cabinet_double",
@@ -3351,7 +3509,9 @@
         "FD9"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_cabinet_double.png",
-      "notes": "16x32 wooden wardrobe cabinet."
+      "notes": "16x32 wooden wardrobe cabinet.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,384,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.43) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_cupboard_tall",
@@ -3376,7 +3536,9 @@
         "04C"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_cupboard_tall.png",
-      "notes": "16x32 open household cupboard."
+      "notes": "16x32 open household cupboard.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [32,384,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.34) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_bookcase_disasm",
@@ -3401,7 +3563,9 @@
         "129"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_bookcase_disasm.png",
-      "notes": "Metatiles [$5A,$5B]. 32x16 GBC library/cottage bookshelf (used in 0x107 Shared Library)."
+      "notes": "Metatiles [$5A,$5B]. 32x16 GBC library/cottage bookshelf (used in 0x107 Shared Library).",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5600), bbox [160,80,32,16] (4x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.20, v_sym=0.23); preserve all 4x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_table_dining_disasm",
@@ -3427,7 +3591,9 @@
         "0DD"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_table_dining_disasm.png",
-      "notes": "Metatiles [$89,$8A,$8B]. 48x16 wooden dining table replacing bulky SNES 0x123 tables."
+      "notes": "Metatiles [$89,$8A,$8B]. 48x16 wooden dining table replacing bulky SNES 0x123 tables.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5600), bbox [144,128,48,16] (6x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.69, v_sym=0.38); preserve all 6x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_counter_bar_disasm",
@@ -3453,7 +3619,9 @@
         "128"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_counter_bar_disasm.png",
-      "notes": "Metatiles [$8D,$8E,$8F]. 48x16 blue-trimmed counter for 0x110 Shop & 0x11C Bomb Shop."
+      "notes": "Metatiles [$8D,$8E,$8F]. 48x16 blue-trimmed counter for 0x110 Shop & 0x11C Bomb Shop.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5600), bbox [208,128,48,16] (6x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.77, v_sym=0.38); preserve all 6x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_chair_stool",
@@ -3477,7 +3645,9 @@
         "127"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_chair_stool.png",
-      "notes": "Matches 0x127 single chair replacing 0x03C in 2026-11-22 house audit."
+      "notes": "Matches 0x127 single chair replacing 0x03C in 2026-11-22 house audit.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [16,288,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.72) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_desk_stand",
@@ -3502,7 +3672,9 @@
         "12A"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_desk_stand.png",
-      "notes": "Compact study/shop stand."
+      "notes": "Compact study/shop stand.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [32,272,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.98, v_sym=0.50) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_clock_wall",
@@ -3528,7 +3700,9 @@
         "0DC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_clock_wall.png",
-      "notes": "Wall-mounted clock for Windmill 0x0C9 & cottage interiors."
+      "notes": "Wall-mounted clock for Windmill 0x0C9 & cottage interiors.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [64,288,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.55, v_sym=0.48); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_window_and_clock_disasm",
@@ -3554,7 +3728,9 @@
         "0DC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_window_and_clock_disasm.png",
-      "notes": "Metatiles [$DE,$DF]. 32x16 window + wall clock wall-decor pair."
+      "notes": "Metatiles [$DE,$DF]. 32x16 window + wall clock wall-decor pair.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5600), bbox [224,208,32,16] (4x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.23, v_sym=0.61); preserve all 4x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_hearth_fireplace_disasm",
@@ -3578,7 +3754,9 @@
         "FD4"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_hearth_fireplace_disasm.png",
-      "notes": "Metatiles [$D0]. Genuine GBC brick hearth matching 0xFD4 hearth in Fortune Teller 0x122 / houses."
+      "notes": "Metatiles [$D0]. Genuine GBC brick hearth matching 0xFD4 hearth in Fortune Teller 0x122 / houses.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5600), bbox [0,208,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.00, v_sym=0.36); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_subrosia_forge_furnace",
@@ -3603,7 +3781,9 @@
         "075"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_subrosia_forge_furnace.png",
-      "notes": "Metatiles [$F0,$F1]. Volcanic / Subrosian stone furnace shrine."
+      "notes": "Metatiles [$F0,$F1]. Volcanic / Subrosian stone furnace shrine.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings30+paletteData5970), bbox [0,240,32,16] (4x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.75, v_sym=0.59); preserve all 4x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_pot_urn",
@@ -3628,7 +3808,9 @@
         "095"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_pot_urn.png",
-      "notes": "Liftable GBC pot matching 0xFAF across Abyss caves, houses, and Jabu."
+      "notes": "Liftable GBC pot matching 0xFAF across Abyss caves, houses, and Jabu.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [64,0,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.61, v_sym=0.36); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_barrel_disasm",
@@ -3654,7 +3836,9 @@
         "12A"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_barrel_disasm.png",
-      "notes": "Metatiles [$88]. 16x16 wooden barrel / table stump for Windmill 0x0C9 and shops."
+      "notes": "Metatiles [$88]. 16x16 wooden barrel / table stump for Windmill 0x0C9 and shops.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5600), bbox [128,128,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.84, v_sym=0.41); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_plant_vase_teal",
@@ -3680,7 +3864,9 @@
         "FAF"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_plant_vase_teal.png",
-      "notes": "Small decorative house potted flower."
+      "notes": "Small decorative house potted flower.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [16,416,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.92, v_sym=0.57) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_open_tomes_pair",
@@ -3705,7 +3891,9 @@
         "04F"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_open_tomes_pair.png",
-      "notes": "Open library books / spell tomes for table tops (0x107 Shared Library)."
+      "notes": "Open library books / spell tomes for table tops (0x107 Shared Library).",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,448,32,16] (4x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_banner_palace_gold",
@@ -3731,7 +3919,9 @@
         "075"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_banner_palace_gold.png",
-      "notes": "Metatiles [$CC,$CD]. Gold wall banners + evil orb emblem for Fortress/Palace walls."
+      "notes": "Metatiles [$CC,$CD]. Gold wall banners + evil orb emblem for Fortress/Palace walls.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings17+paletteData5720), bbox [192,192,32,16] (4x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.14, v_sym=0.49); preserve all 4x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_emblem_crossed_swords",
@@ -3756,7 +3946,9 @@
         "0DC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_emblem_crossed_swords.png",
-      "notes": "Metatiles [$C9]. Fortress wall crest emblem from Onox Castle."
+      "notes": "Metatiles [$C9]. Fortress wall crest emblem from Onox Castle.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings2b+paletteData56a0), bbox [144,192,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.96, v_sym=0.58) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_statue_gargoyle_relief",
@@ -3782,7 +3974,9 @@
         "075"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_statue_gargoyle_relief.png",
-      "notes": "16x32 Fortress wall relief statue."
+      "notes": "16x32 Fortress wall relief statue.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [48,240,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.30) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_statue_knight_relief",
@@ -3808,7 +4002,9 @@
         "0DC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_statue_knight_relief.png",
-      "notes": "16x32 stone pedestal statue."
+      "notes": "16x32 stone pedestal statue.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [48,272,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.86, v_sym=0.26) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_statue_goron_mural",
@@ -3834,7 +4030,9 @@
         "13F"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_statue_goron_mural.png",
-      "notes": "Metatiles [$F0,$F1,$F2]. Stone cave shrine pedestal & doorway totem for Eon Goron Caves."
+      "notes": "Metatiles [$F0,$F1,$F2]. Stone cave shrine pedestal & doorway totem for Eon Goron Caves.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings16+paletteData56c0), bbox [0,240,48,16] (6x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.53, v_sym=0.30); preserve all 6x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_sconce_torch_strip",
@@ -3860,7 +4058,9 @@
         "087"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_sconce_torch_strip.png",
-      "notes": "Eight 8x16 GBC torch/candle brazier frames."
+      "notes": "Eight 8x16 GBC torch/candle brazier frames.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [64,208,64,16] (8x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_block_push",
@@ -3885,7 +4085,9 @@
         "05E"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_block_push.png",
-      "notes": "Pushable GBC block matching 0x134 / 0x05E."
+      "notes": "Pushable GBC block matching 0x134 / 0x05E.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [80,0,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.77, v_sym=0.63); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_block_key_lock",
@@ -3910,7 +4112,9 @@
         "093"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_block_key_lock.png",
-      "notes": "Small-key lockable floor barrier block."
+      "notes": "Small-key lockable floor barrier block.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [16,80,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.39) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_block_skull",
@@ -3935,7 +4139,9 @@
         "0B9"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_block_skull.png",
-      "notes": "Carved skull block / statue."
+      "notes": "Carved skull block / statue.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [32,80,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.36) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_switch_floor_button",
@@ -3959,7 +4165,9 @@
         "FD0"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_switch_floor_button.png",
-      "notes": "Pressure floor switch matching 0xFD0."
+      "notes": "Pressure floor switch matching 0xFD0.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [48,80,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.72, v_sym=0.50); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_switch_floor_raised",
@@ -3984,7 +4192,9 @@
         "087"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_switch_floor_raised.png",
-      "notes": "Four raised/pressed GBC floor pad states."
+      "notes": "Four raised/pressed GBC floor pad states.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [80,16,32,32] (4x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.88, v_sym=0.66) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_switch_crystal_orb",
@@ -4010,7 +4220,9 @@
         "093"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_switch_crystal_orb.png",
-      "notes": "Cyan/magenta crystal switch states (0xF93 / 0x093)."
+      "notes": "Cyan/magenta crystal switch states (0xF93 / 0x093).",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [80,144,16,32] (2x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.89, v_sym=0.34) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_crystal_cluster_blue",
@@ -4036,7 +4248,9 @@
         "FF1"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_crystal_cluster_blue.png",
-      "notes": "16x32 ice/mana crystal formation (Frost wing / 0x0AC)."
+      "notes": "16x32 ice/mana crystal formation (Frost wing / 0x0AC).",
+      "symmetry_mode": "full",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,240,16,32] (2x4 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.44, v_sym=0.23); preserve all 2x4 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_rock_cave_boulder",
@@ -4061,7 +4275,9 @@
         "0DE"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_rock_cave_boulder.png",
-      "notes": "Metatiles [$17]. Breakable cavern rock boulder for Goron / Abyss caves."
+      "notes": "Metatiles [$17]. Breakable cavern rock boulder for Goron / Abyss caves.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings16+paletteData56c0), bbox [112,16,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.55, v_sym=0.39); preserve all 2x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_carpet_magenta",
@@ -4086,7 +4302,9 @@
         "0C6"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_carpet_magenta.png",
-      "notes": "32x32 bordered GBC woven rug (Fortune Teller 0x122 / Houses)."
+      "notes": "32x32 bordered GBC woven rug (Fortune Teller 0x122 / Houses).",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [128,320,32,32] (4x4 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_carpet_blue",
@@ -4111,7 +4329,9 @@
         "0C6"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_carpet_blue.png",
-      "notes": "32x32 cobalt woven floor rug."
+      "notes": "32x32 cobalt woven floor rug.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [160,320,32,32] (4x4 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_carpet_amber",
@@ -4136,7 +4356,9 @@
         "0C6"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_carpet_amber.png",
-      "notes": "32x32 amber woven floor rug."
+      "notes": "32x32 amber woven floor rug.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [192,320,32,32] (4x4 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_carpet_green",
@@ -4161,7 +4383,9 @@
         "0C6"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_carpet_green.png",
-      "notes": "32x32 emerald woven floor rug."
+      "notes": "32x32 emerald woven floor rug.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [224,320,32,32] (4x4 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_floor_house_wood_plank",
@@ -4186,7 +4410,9 @@
         "0C5"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_floor_house_wood_plank.png",
-      "notes": "$EC house interior warm wood planks (gen_abyss_gbc floor_tile [0, 20])."
+      "notes": "$EC house interior warm wood planks (gen_abyss_gbc floor_tile [0, 20]).",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,304,16,16] (2x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_floor_biome_strip",
@@ -4213,7 +4439,9 @@
         "floor_3"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_floor_biome_strip.png",
-      "notes": "Six 16x16 floor textures: wood plank, cave rock, crimson, slate, ochre, emerald."
+      "notes": "Six 16x16 floor textures: wood plank, cave rock, crimson, slate, ochre, emerald.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "verified NEW Dungeons (v2).png (1000x480) crop [0,304,96,16] (12x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_floor_volcanic_lava",
@@ -4238,7 +4466,9 @@
         "0C9"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_floor_volcanic_lava.png",
-      "notes": "Metatiles [$61,$62]. Volcanic / Fire Fairy magma pool tiles."
+      "notes": "Metatiles [$61,$62]. Volcanic / Fire Fairy magma pool tiles.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings2a+paletteData5640), bbox [16,96,32,16] (4x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_floor_cave_water",
@@ -4263,7 +4493,9 @@
         "0C9"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_floor_cave_water.png",
-      "notes": "Metatiles [$FA,$FB]. Cavern water puddle / shore ripples."
+      "notes": "Metatiles [$FA,$FB]. Cavern water puddle / shore ripples.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings16+paletteData56c0), bbox [160,240,32,16] (4x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_jabu_wall_ring",
@@ -4294,7 +4526,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_wall_ring.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$42,$B1,$BA,$B2,$BB]. Organic ribbed membrane walls + cell floor for Dungeon 0x20 rooms 0x130..0x134 / 0x140..0x144."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$42,$B1,$BA,$B2,$BB]. Organic ribbed membrane walls + cell floor for Dungeon 0x20 rooms 0x130..0x134 / 0x140..0x144.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData51e0), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_jabu_wall_ring_uw",
@@ -4322,7 +4556,9 @@
         "0C8"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_wall_ring_uw.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$42,$B1,$BA,$B2,$BB]. Flooded underwater state palette for jabu_water_control.asm water-level rooms."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$42,$B1,$BA,$B2,$BB]. Flooded underwater state palette for jabu_water_control.asm water-level rooms.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData5210), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_jabu_sphincter_door",
@@ -4347,7 +4583,9 @@
         "door_0E_shutter"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_sphincter_door.png",
-      "notes": "Metatiles [$80,$81,$82,$85,$86,$87]. Mechanical/organic circular belly shutter valve."
+      "notes": "Metatiles [$80,$81,$82,$85,$86,$87]. Mechanical/organic circular belly shutter valve.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData51e0), bbox [0,128,48,32] (6x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.98, v_sym=0.96) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_jabu_rib_bridge",
@@ -4373,7 +4611,9 @@
         "05E"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_rib_bridge.png",
-      "notes": "Metatiles [$C1,$C2,$C3]. Raised golden ribbed catwalk over belly currents."
+      "notes": "Metatiles [$C1,$C2,$C3]. Raised golden ribbed catwalk over belly currents.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData51e0), bbox [16,192,48,16] (6x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_jabu_water_valve",
@@ -4399,7 +4639,9 @@
         "13F"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_water_valve.png",
-      "notes": "Metatiles [$F0,$F1]. Water-level valve altar matching Jabu 0x132 / 0x140..0x144 mechanics."
+      "notes": "Metatiles [$F0,$F1]. Water-level valve altar matching Jabu 0x132 / 0x140..0x144 mechanics.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData51e0), bbox [0,240,32,16] (4x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.77, v_sym=0.31); preserve all 4x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_jabu_conduit_gate",
@@ -4425,7 +4667,9 @@
         "0CA"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_conduit_gate.png",
-      "notes": "Metatiles [$BC,$BD,$BE,$BF]. Blue organic water drain conduit for flooded/drained Jabu transitions."
+      "notes": "Metatiles [$BC,$BD,$BE,$BF]. Blue organic water drain conduit for flooded/drained Jabu transitions.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData51e0), bbox [192,176,64,16] (8x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.39, v_sym=0.50); preserve all 8x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_jabu_membrane_bulbs",
@@ -4451,7 +4695,9 @@
         "120"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_membrane_bulbs.png",
-      "notes": "Metatiles [$ED,$EE]. Luminous Golden Jabu organ nodes / torch-bumpers."
+      "notes": "Metatiles [$ED,$EE]. Luminous Golden Jabu organ nodes / torch-bumpers.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData51e0), bbox [208,224,32,16] (4x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.31, v_sym=0.43); preserve all 4x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_jabu_nerve_floors",
@@ -4477,7 +4723,9 @@
         "0CA"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_nerve_floors.png",
-      "notes": "Metatiles [$A1,$A2,$A3]. Gold brick, turquoise valve tile, and crimson organic cell tile."
+      "notes": "Metatiles [$A1,$A2,$A3]. Gold brick, turquoise valve tile, and crimson organic cell tile.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData51e0), bbox [16,160,48,16] (6x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_jabu_digestive_pool",
@@ -4502,7 +4750,9 @@
         "0CA"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_digestive_pool.png",
-      "notes": "Metatiles [$61,$62]. Bubbling digestive fluid matching Jabu rooms 0x130..0x134 (0x0C8/0x0CA)."
+      "notes": "Metatiles [$61,$62]. Bubbling digestive fluid matching Jabu rooms 0x130..0x134 (0x0C8/0x0CA).",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings27+paletteData51e0), bbox [16,96,32,16] (4x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_jabu_ow_maw_closed",
@@ -4526,7 +4776,9 @@
         "OW_0x7A_ent9E"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_ow_maw_closed.png",
-      "notes": "Overworld 0x7A exterior entrance #9E closed pose only; do NOT reuse as interior 0x130..0x144 wall."
+      "notes": "Overworld 0x7A exterior entrance #9E closed pose only; do NOT reuse as interior 0x130..0x144 wall.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified eon_jabu_maw.png (96x128) crop [0,0,96,64] (12x8 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.27) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_jabu_ow_maw_open",
@@ -4550,7 +4802,9 @@
         "OW_0x7A_ent9E"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_jabu_ow_maw_open.png",
-      "notes": "Overworld 0x7A exterior entrance #9E open maw animation pose."
+      "notes": "Overworld 0x7A exterior entrance #9E open maw animation pose.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "verified eon_jabu_maw.png (96x128) crop [0,64,96,64] (12x8 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.23) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_dream_root_wall_bark_cave",
@@ -4581,7 +4835,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_wall_bark_cave.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. Genuine Oracle Seasons PALH_TILESET_MAKU_TREE_INSIDE earthen-bark cavern ring for OOSR $014C."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. Genuine Oracle Seasons PALH_TILESET_MAKU_TREE_INSIDE earthen-bark cavern ring for OOSR $014C.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings2f+paletteData58e0), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.92, v_sym=0.92) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_dream_root_wall_twilight",
@@ -4612,7 +4868,9 @@
         "103"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_wall_twilight.png",
-      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. Genuine Oracle of Ages PALH_TILESET_MAKU_TREE_INSIDE twilight slate chamber wall ring for OOSR $014C."
+      "notes": "Metatiles [$B8,$B0,$B9,$B3,$A0,$B1,$BA,$B2,$BB]. Genuine Oracle of Ages PALH_TILESET_MAKU_TREE_INSIDE twilight slate chamber wall ring for OOSR $014C.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings15+paletteData5660), bbox [128,176,48,48] (6x6 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.98, v_sym=0.93) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_dream_root_maku_trunk",
@@ -4638,7 +4896,9 @@
         "OW_0x5A"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_maku_trunk.png",
-      "notes": "Metatiles [$52,$53,$54,$55,$62,$63,$64,$65,$72,$73,$74,$75]. 64x48 Oracle Maku Tree gnarled bark roots & sanctuary base."
+      "notes": "Metatiles [$52,$53,$54,$55,$62,$63,$64,$65,$72,$73,$74,$75]. 64x48 Oracle Maku Tree gnarled bark roots & sanctuary base.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings11+paletteData4f70), bbox [32,80,64,48] (8x6 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.43, v_sym=0.39); preserve all 8x6 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_dream_root_canopy_bough",
@@ -4664,7 +4924,9 @@
         "0E1"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_canopy_bough.png",
-      "notes": "Metatiles [$47,$48,$57,$58]. 32x32 twilight canopy leaf cluster from Maku Tree interior/courtyard."
+      "notes": "Metatiles [$47,$48,$57,$58]. 32x32 twilight canopy leaf cluster from Maku Tree interior/courtyard.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings11+paletteData4f70), bbox [112,64,32,32] (4x4 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.33) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_dream_root_bark_arches",
@@ -4690,7 +4952,9 @@
         "door_00_open"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_bark_arches.png",
-      "notes": "Twin GBC gnarled root-bark arch portals from Overworld & Subrosia.png."
+      "notes": "Twin GBC gnarled root-bark arch portals from Overworld & Subrosia.png.",
+      "symmetry_mode": "full",
+      "alignment_note": "verified Game Boy _ GBC - The Legend of Zelda_ Oracle of Seasons - Tilesets - Overworld & Subrosia.png (256x2608) crop [48,1472,64,16] (8x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.74, v_sym=0.37); preserve all 8x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_dream_root_seal_pad",
@@ -4716,7 +4980,9 @@
         "FD0"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_seal_pad.png",
-      "notes": "Metatiles [$1C]. Circular wooden root seal / warp dais."
+      "notes": "Metatiles [$1C]. Circular wooden root seal / warp dais.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings11+paletteData4f70), bbox [192,16,16,16] (2x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=1.00, v_sym=0.23) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_dream_root_lotus_carpet",
@@ -4741,7 +5007,9 @@
         "0B2"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_lotus_carpet.png",
-      "notes": "Metatiles [$40,$14]. Glowing Maku lotus & sunlit moss turf tile."
+      "notes": "Metatiles [$40,$14]. Glowing Maku lotus & sunlit moss turf tile.",
+      "symmetry_mode": "subtile_8px",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings11+paletteData4f70), bbox [0,64,32,16] (4x2 tiles, 8px-aligned); subtile_8px: repeating 8x8 tile/perimeter kit or multi-tile strip quantized tile-by-tile."
     },
     {
       "id": "abyss_gbc_dream_root_cavern_shrine",
@@ -4766,7 +5034,9 @@
         "0DC"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_cavern_shrine.png",
-      "notes": "Metatiles [$F0,$F1,$F2]. Root-cave altar / tablet niche in Maku Tree Inside palette."
+      "notes": "Metatiles [$F0,$F1,$F2]. Root-cave altar / tablet niche in Maku Tree Inside palette.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings2f+paletteData58e0), bbox [0,240,48,16] (6x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.49, v_sym=0.52); preserve all 6x2 tiles without forced mirroring."
     },
     {
       "id": "abyss_gbc_dream_root_hollow_door",
@@ -4792,7 +5062,9 @@
         "FDE"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_hollow_door.png",
-      "notes": "Metatiles [$DE,$DF]. 32x16 wide arched cavern portal in PALH_TILESET_MAKU_TREE_INSIDE."
+      "notes": "Metatiles [$DE,$DF]. 32x16 wide arched cavern portal in PALH_TILESET_MAKU_TREE_INSIDE.",
+      "symmetry_mode": "mirror_h_half",
+      "alignment_note": "assembled 256x256 disasm metatile grid (seasons/tilesetMappings2f+paletteData58e0), bbox [224,208,32,16] (4x2 tiles, 8px-aligned); mirror_h_half: left/right half-mirror reconstruction (h_sym=0.88, v_sym=0.57) halves unique 8x8 chars via H-flip."
     },
     {
       "id": "abyss_gbc_dream_root_bark_door",
@@ -4817,7 +5089,9 @@
         "door_00_open"
       ],
       "rebuilt_png": "/private/tmp/oos-phase2-20261128/mcgfx_rebuilt/gbc_abyss/eon_abyss_gbc/abyss_gbc_dream_root_bark_door.png",
-      "notes": "Metatiles [$EE]. 16x16 gnarled bark entrance hole inside Maku Tree chamber."
+      "notes": "Metatiles [$EE]. 16x16 gnarled bark entrance hole inside Maku Tree chamber.",
+      "symmetry_mode": "full",
+      "alignment_note": "assembled 256x256 disasm metatile grid (ages/tilesetMappings11+paletteData4f70), bbox [224,224,16,16] (2x2 tiles, 8px-aligned); full: asymmetric full-crop assembly (h_sym=0.23, v_sym=0.47); preserve all 2x2 tiles without forced mirroring."
     }
   ]
 }

@@ -187,10 +187,24 @@ D6_SPECS: list[dict[str, Any]] = [
 
 
 D6_PRESERVED_AUX_CHARS = frozenset({
-    0x000, 0x008, 0x009, 0x00A, 0x013, 0x014, 0x018, 0x01D,
-    0x024, 0x025, 0x034, 0x035, 0x03C, 0x03D, 0x078,
+    0x000, 0x008, 0x009, 0x00A, 0x013, 0x014, 0x018, 0x019,
+    0x01A, 0x01D, 0x024, 0x025, 0x02E, 0x02F, 0x034, 0x035,
+    0x03C, 0x03D, 0x03E, 0x03F, 0x078,
     0x082, 0x083, 0x088, 0x089, 0x08A, 0x08B,
 })
+
+# Fixed vanilla 2x2 spiral stair center glyphs inside the 6x4 MC arch frame
+# (Row 0 = lintel, Rows 1..2 cols 2..3 = vanilla 2x2 glyphs, Row 3 cols 2..3 = $FFFF floor).
+D6_FIXED_STAIR_WORDS: dict[tuple[str, int, int], int] = {
+    ("StairUp_N", 1, 2): 0x082E,
+    ("StairUp_N", 1, 3): 0x082F,
+    ("StairUp_N", 2, 2): 0x083E,
+    ("StairUp_N", 2, 3): 0x083F,
+    ("StairDown_N", 1, 2): 0x09EF,
+    ("StairDown_N", 1, 3): 0x09EF,
+    ("StairDown_N", 2, 2): 0x0819,
+    ("StairDown_N", 2, 3): 0x081A,
+}
 
 D6_DFR1_NATIVE_OFFSETS: dict[str, str] = {
     "2716": "Passage_N", "28F6": "Passage_N", "272E": "Passage_N",
@@ -409,13 +423,15 @@ def _build_d6_dfr1_stamps(
     shutter_w[3][2], shutter_w[3][3] = _vflip_tile(ew_s[0][0]), _vflip_tile(ew_s[0][1])
     shutter_e = [[_hflip_tile(t) for t in reversed(row)] for row in shutter_w]
 
-    stair_raw = mcgfx.extract_entry_tiles(catalog_idx[f"{pf}_stair_ns_6x4"], door_ramp, forbid_zero=True)
+    # Spiral staircases (0x138 UP / 0x139 DOWN): keep the MC 6x4 stone/timber arch frame
+    # while leaving the 2x2 center (rows 1..2, cols 2..3) for vanilla Tile8 glyphs
+    # emitted via D6_FIXED_STAIR_WORDS and row 3 cols 2..3 as $FFFF floor.
     stair_up = [[_clone_tile(t) for t in row] for row in arch_n]
     stair_down = [[_clone_tile(t) for t in row] for row in arch_n]
-    for r in (1, 2, 3):
+    for r in (1, 2):
         for c in (2, 3):
-            stair_up[r][c] = _clone_tile(stair_raw[r][c])
-            stair_down[r][c] = _vflip_tile(stair_raw[4 - r][c]) if (4 - r) < 4 else _clone_tile(stair_raw[1][c])
+            stair_up[r][c] = None  # type: ignore[assignment]
+            stair_down[r][c] = None  # type: ignore[assignment]
 
     bg_n = [[_clone_tile(north_t[r][c % 2]) for c in range(6)] for r in range(4)]
     bg_s = [[_clone_tile(south_t[r][c % 2]) for c in range(6)] for r in range(4)]
@@ -586,6 +602,10 @@ def _build_and_emit_d6_dfr1(
         words: list[int] = []
         for r in range(h):
             for c in range(w):
+                fixed_word = D6_FIXED_STAIR_WORDS.get((name, r, c))
+                if fixed_word is not None:
+                    words.append(fixed_word)
+                    continue
                 if grid[r][c] is None:
                     words.append(0xFFFF)
                     continue

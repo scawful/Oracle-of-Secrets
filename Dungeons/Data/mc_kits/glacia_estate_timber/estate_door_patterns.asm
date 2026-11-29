@@ -1,3 +1,5 @@
+; Glacia Estate Timber Minish Cap door frames & lookup (Bank $45).
+
 EstateArt_Passage_N:
   dw $A801, $E802, $A803, $A803, $A802, $E801
   dw $0804, $4805, $0806, $4806, $0805, $4804
@@ -180,46 +182,58 @@ EstateArt_Grandexit_S:
   dw $2879, $287A, $687B, $287C, $287D, $687D, $687C, $287B, $287A, $6879
 EstateArt_StairUp_N:
   dw $A801, $E802, $A803, $A803, $A802, $E801
-  dw $0804, $4805, $0808, $4808, $0805, $4804
-  dw $C807, $4809, $0818, $4818, $0809, $8807
-  dw $C80C, $C80D, $0819, $4819, $880D, $880C
+  dw $0804, $4805, $082E, $082F, $0805, $4804
+  dw $C807, $4809, $083E, $083F, $0809, $8807
+  dw $C80C, $C80D, $FFFF, $FFFF, $880D, $880C
 EstateArt_StairDown_N:
   dw $A801, $E802, $A803, $A803, $A802, $E801
-  dw $0804, $4805, $082E, $482E, $0805, $4804
-  dw $C807, $4809, $082F, $482F, $0809, $8807
-  dw $C80C, $C80D, $0831, $4831, $880D, $880C
+  dw $0804, $4805, $09EF, $09EF, $0805, $4804
+  dw $C807, $4809, $0819, $081A, $0809, $8807
+  dw $C80C, $C80D, $FFFF, $FFFF, $880D, $880C
 EstateDoor_PatternLookup:
-  dw $2E6A, EstateArt_Passage_E
-  dw $2EB2, EstateArt_Shutter_E
-  dw $2EE2, EstateArt_Key_E
-  dw $2F2A, EstateArt_Sealed_E
-  dw $3002, EstateArt_Passage_E
-  dw $301A, EstateArt_Blasted_E
-  dw $318A, EstateArt_Movingkey_E
-  dw $31A2, EstateArt_Movingshutter_E
   dw $2716, EstateArt_Passage_N
+  dw $272E, EstateArt_Passage_N
   dw $275E, EstateArt_Shutter_N
   dw $278E, EstateArt_Key_N
   dw $27A6, EstateArt_Bigkey_N
   dw $281E, EstateArt_Sealed_N
+  dw $2836, EstateArt_Shutter_N
+  dw $284E, EstateArt_Shutter_N
   dw $28F6, EstateArt_Passage_N
   dw $290E, EstateArt_Blasted_N
-  dw $306A, EstateArt_Movingkey_N
-  dw $3082, EstateArt_Movingshutter_N
   dw $29F0, EstateArt_Passage_S
+  dw $2A08, EstateArt_Passage_S
   dw $2A38, EstateArt_Shutter_S
   dw $2A68, EstateArt_Key_S
   dw $2AE0, EstateArt_Sealed_S
+  dw $2AF8, EstateArt_Shutter_S
+  dw $2B10, EstateArt_Shutter_S
   dw $2BB8, EstateArt_Passage_S
   dw $2BD0, EstateArt_Blasted_S
-  dw $30CA, EstateArt_Movingkey_S
-  dw $30E2, EstateArt_Movingshutter_S
   dw $2C6A, EstateArt_Passage_W
+  dw $2C82, EstateArt_Passage_W
   dw $2CB2, EstateArt_Shutter_W
   dw $2CE2, EstateArt_Key_W
   dw $2D2A, EstateArt_Sealed_W
+  dw $2D42, EstateArt_Shutter_W
+  dw $2D5A, EstateArt_Shutter_W
   dw $2E02, EstateArt_Passage_W
   dw $2E1A, EstateArt_Blasted_W
+  dw $2E6A, EstateArt_Passage_E
+  dw $2E82, EstateArt_Passage_E
+  dw $2EB2, EstateArt_Shutter_E
+  dw $2EE2, EstateArt_Key_E
+  dw $2F2A, EstateArt_Sealed_E
+  dw $2F42, EstateArt_Shutter_E
+  dw $2F5A, EstateArt_Shutter_E
+  dw $3002, EstateArt_Passage_E
+  dw $301A, EstateArt_Blasted_E
+  dw $306A, EstateArt_Movingkey_N
+  dw $3082, EstateArt_Movingshutter_N
+  dw $30CA, EstateArt_Movingkey_S
+  dw $30E2, EstateArt_Movingshutter_S
   dw $312A, EstateArt_Movingkey_W
   dw $3142, EstateArt_Movingshutter_W
+  dw $318A, EstateArt_Movingkey_E
+  dw $31A2, EstateArt_Movingshutter_E
   dw $FFFF
