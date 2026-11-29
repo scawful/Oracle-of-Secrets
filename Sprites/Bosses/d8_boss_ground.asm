@@ -61,6 +61,7 @@ Manta_FillBlock4x4:
 Manta_RaiseSanctuaryIsland:
 {
   PHX
+  JSL Manta_FxGolden
   JSL Manta_RestoreGroundBlock
   REP #$30
   LDA.b $22 : STA.l Manta_IslandX
@@ -80,6 +81,8 @@ Manta_RaiseSanctuaryIsland:
 ; Holds Link on the island during the finale (no input, no drift). M=8 X=8.
 Manta_PinLinkToIsland:
 {
+  JSL BossFx_Tick
+  JSL BossKit_FrameEnd                 ; finale booms set BossKit_Quake
   REP #$20
   LDA.l Manta_IslandX : STA.b $22
   LDA.l Manta_IslandY : STA.b $20
@@ -167,6 +170,9 @@ Manta_RunFinale_Long:
   .heart
   LDA.b #$01 : STA.l Manta_Sanctuary
   STZ.w $02E4                          ; vanilla releases Link when the heart spawns
+  JSL BossFx_Release                   ; sky stays gold; HDMA ch6 + mosaic off before the ceremony
+  LDA.b #$00 : STA.l BossKit_Quake     ; no quake ticker after this: drop any shake offset
+  STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
   JSL Manta_SpawnHeartOnLink
   LDA.b #$05 : STA.w SprAction, X      ; !MACT_Hold
   RTL
@@ -297,3 +303,90 @@ SkyD8_PlungeStep:
 
 SkyD8_TumbleDir:
   db $02, $04, $00, $06                 ; down, left, up, right
+
+; ---------------------------------------------------------
+; Fight look (BossFx, Sprites/Bosses/boss_fx.asm). Stage in BossFx_HostStage:
+;   0  not started (room load / release)
+;   1  calm: sky wind wave 2 px
+;   2  storm: the first Manta is down (Manta_Phase2). Mosaic pulse, quake,
+;      lightning; the sky seeks to storm colours and the wave grows to 6 px.
+;      Ambient lightning flashes the sky white twice every 256 frames.
+;   3  golden: both down. The wave settles, the sky seeks to golden hour.
+; Sky = BG palette row 7 colours 1-3 (CGRAM 113-115, Dungeons/sky_room_sky.asm).
+; ---------------------------------------------------------
+
+!Manta_SkyCgram = 113
+
+; End of Manta_RunCombat (action 2). M=8 X=8, X = boss slot.
+Manta_FxCombat_Long:
+{
+  LDA.l BossFx_HostStage : BNE .started
+    JSL BossKit_Reset                  ; quake/meter may hold another fight's bytes
+    PHY
+    LDA.b #$02 : LDY.b #$01
+    JSL BossFx_WaveStart               ; carry clear = ch6 busy: fight goes on without the wave
+    PLY
+    LDA.b #$01 : STA.l BossFx_HostStage
+  .started
+  CMP.b #$01 : BNE .storm
+    LDA.l Manta_Phase2 : BEQ .tick
+    ; Storm turn.
+    LDA.b #$02 : STA.l BossFx_HostStage
+    LDA.b #$06 : JSL BossFx_MosaicPulse
+    PHY
+    LDA.b #Manta_StormSky>>0  : STA.b $00
+    LDA.b #Manta_StormSky>>8  : STA.b $01
+    LDA.b #Manta_StormSky>>16 : STA.b $02
+    LDA.b #$03 : STA.b $03
+    LDA.b #!Manta_SkyCgram : LDY.b #$03
+    JSL BossFx_PalSeek
+    LDA.b #$06 : LDY.b #$02
+    JSL BossFx_WaveSet
+    PLY
+    LDA.b #$26 : STA.w $012F           ; SFX3.26 lightning
+    LDA.b #$28 : STA.l BossKit_Quake
+    BRA .tick
+  .storm
+  ; Ambient lightning once the storm colours have settled.
+  LDA.l BossFx_PalCount : BNE .tick
+  LDA.b $1A : BEQ .flash
+  CMP.b #$A0 : BNE .tick
+  .flash
+    LDA.b #Manta_StormSky>>0  : STA.b $00
+    LDA.b #Manta_StormSky>>8  : STA.b $01
+    LDA.b #Manta_StormSky>>16 : STA.b $02
+    LDA.b #$01 : STA.b $03
+    PHY
+    LDA.b #!Manta_SkyCgram : LDY.b #$03
+    JSL BossFx_PalSeek
+    PLY
+    LDA.b #$01 : JSL BossFx_PalFlash
+    LDA.b #$26 : STA.w $012F
+    LDA.b #$0C : STA.l BossKit_Quake
+  .tick
+  JSL BossFx_Tick
+  JSL BossKit_FrameEnd                 ; quake ticker + load meter (D8 set Quake but never ran it)
+  RTL
+}
+
+; Both Mantas down (Manta_RaiseSanctuaryIsland). M=8 X=8.
+Manta_FxGolden:
+{
+  PHY
+  LDA.b #$03 : STA.l BossFx_HostStage
+  LDA.b #$00 : LDY.b #$01
+  JSL BossFx_WaveSet
+  LDA.b #Manta_GoldenSky>>0  : STA.b $00
+  LDA.b #Manta_GoldenSky>>8  : STA.b $01
+  LDA.b #Manta_GoldenSky>>16 : STA.b $02
+  LDA.b #$02 : STA.b $03
+  LDA.b #!Manta_SkyCgram : LDY.b #$03
+  JSL BossFx_PalSeek
+  PLY
+  RTL
+}
+
+; BGR15. Room sky: $7EAF, $7FD3, $7FF7 (!SKY_ROOM_COLOR1-3).
+Manta_StormSky:  dw $38E6, $4D8B, $5E51 ; navy, slate, grey-blue
+Manta_GoldenSky: dw $32DF, $4B7F, $67FF ; amber, gold, cream
+

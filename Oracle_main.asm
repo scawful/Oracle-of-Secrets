@@ -228,6 +228,8 @@ org $6BA000 ; @manifest-org-bank=$6B
     incsrc "Sprites/Objects/ice_block_gfx.asm"
     ; Twin Cloud Mantas ground rule + Sanctuary Cloud finale (JSL from bank $2E).
     incsrc "Sprites/Bosses/d8_boss_ground.asm"
+    ; Shared boss screen effects (HDMA ch6 wave, palette seek, mosaic).
+    incsrc "Sprites/Bosses/boss_fx.asm"
   endif
   Bank6B_FreeSpaceStart:
   print "Bank6B Free Space: ", dec($6C0000-Bank6B_FreeSpaceStart), " bytes"

@@ -303,6 +303,10 @@
       "source_set": "shared",
       "path": "Sprites/all_sprites.asm"
     },
+    "shared:Sprites/Bosses/boss_fx.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/boss_fx.asm"
+    },
     "shared:Dungeons/sky_d8_eighth_essence.asm": {
       "source_set": "shared",
       "path": "Dungeons/sky_d8_eighth_essence.asm"
@@ -5430,6 +5434,38 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "Manta_OriginX",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "boss_fx_wram_7fa000",
+      "owner": "BossFx shared boss screen effects (HDMA ch6 BG1 wave tables, palette seek, mosaic) WRAM ($7FA000-$7FA3FF)",
+      "space": "wram",
+      "base": 8364032,
+      "size": 1024,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Volatile 1 KB block inside vanilla UNUSED_7F74D8 ($7F74D8-$7FDD7F): two 337-byte HDMA tables, a 144-word row cache and 32 bytes of state. Live only while a boss owns BossFx (BossFx_Marker = $4642).",
+      "reset": "BossFx_Claim zeroes the state on first use; BossFx_Release (boss end, Part00_RoomSprites room load) clears the marker, HDMA ch6 and mosaic.",
+      "save": "Volatile WRAM; not saved.",
+      "provenance": [
+        "shared:Sprites/Bosses/boss_fx.asm"
+      ],
+      "aliases": [
+        "BossFx_TblB      = $7FA160",
+        "BossFx_Row       = $7FA2C0",
+        "BossFx_Marker    = $7FA3E0",
+        "BossFx_HostStage = $7FA3EF",
+        "BossFx_PalTarget = $7FA3F0"
+      ],
+      "anchors": [
+        "BossFx_TblA      = $7FA000"
+      ],
+      "binding": {
+        "source": "shared:Sprites/Bosses/boss_fx.asm",
+        "symbol": "BossFx_TblA",
         "bank00_mirror": false
       }
     },

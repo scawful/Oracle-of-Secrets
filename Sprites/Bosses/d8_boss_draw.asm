@@ -131,6 +131,7 @@ Manta_RunCombat:
   JSR Manta_UpdateRidePhysics
   JSR Manta_CheckSwordAndContact
   JSR Manta_UpdateMinis
+  JSL Manta_FxCombat_Long
 
   LDA.l Manta_HP+0 : ORA.l Manta_HP+1 : BNE .continue
     LDA.b #$30 : STA.l BossKit_Quake
@@ -181,7 +182,7 @@ Manta_TickOne:
       PLX : RTS
     .to_charge
     LDA.b #!MState_Charge : STA.l Manta_State, X
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #22 : BRA .set_chg : + : LDA.b #32
+    LDA.l Manta_Phase2 : BEQ + : LDA.b #26 : BRA .set_chg : + : LDA.b #32
     .set_chg
     STA.l Manta_Timer, X
     PLX : RTS

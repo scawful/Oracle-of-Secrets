@@ -683,12 +683,13 @@ Manta_DrawMinisAndCharge:
     .mini_next
     INY : CPY.b #$02 : BCS + : BRL .mini : +
 
-  ; Charge flicker: small orb on a charging Manta's muzzle, 2 frames on / 2 off, last 8 frames.
+  ; Charge tell: small orb on a charging Manta's muzzle, 2 frames on / 2 off,
+  ; last 24 frames (DESIGN quality bar: every damaging attack tells >= 24 f).
   LDY.b #$00
   .chg
     TYX
     LDA.l Manta_State, X : CMP.b #!MState_Charge : BNE .chg_next
-    LDA.l Manta_Timer, X : CMP.b #8 : BCS .chg_next
+    LDA.l Manta_Timer, X : CMP.b #24 : BCS .chg_next
     LDA.b $1A : AND.b #$02 : BEQ .chg_next
     LDA.b #!MProp_Solar
     CPY.b #$00 : BEQ + : LDA.b #!MProp_Gale : +

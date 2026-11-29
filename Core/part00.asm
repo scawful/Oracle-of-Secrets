@@ -106,6 +106,9 @@ Part00_RoomSprites:
     JSL DreamFX_RoomLoaded                ; colour math back after the white
   endif
   if !DISABLE_SPRITES == 0
+    JSL BossFx_RoomLoaded                 ; a fight left by death/continue: HDMA ch6 + mosaic off
+  endif
+  if !DISABLE_SPRITES == 0
     JSL DreamWisdom_Stage                 ; Wisdom dream; any GameState
   endif
   if !DISABLE_SPRITES == 0
