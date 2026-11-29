@@ -2194,6 +2194,28 @@
       "stride": 14
     },
     {
+      "id": "ow_palette_set_extension_table",
+      "owner": "Overworld PaletteSet extension records ($1F-$56)",
+      "space": "snes_rom",
+      "base": 4587296,
+      "size": 224,
+      "status": "shared",
+      "condition": {
+        "ENABLE_OW_AUX_EXTENSION": 1,
+        "DISABLE_OVERWORLD": 0
+      },
+      "lifetime": "ROM storage under the explicitly bound overworld palette-set extension ABI.",
+      "reset": "Table is authoring-owned in the base ROM and retained by rebuilds.",
+      "save": "Palette-set edits persist in the authoring ROM; no SRAM format change.",
+      "provenance": [
+        "shared:Overworld/aux_palette_extension.asm"
+      ],
+      "aliases": [],
+      "anchors": [],
+      "count": 56,
+      "stride": 4
+    },
+    {
       "id": "d8_boss_code",
       "owner": "D8 Sky boss compiled sprite routines",
       "space": "snes_rom",
