@@ -48,7 +48,7 @@
 ; s3_courage (S3) [routed]: S3 Shrine of Courage 4-tile md03 Deepwood Shrine emerald-limestone kit + un-clipped DFR1 doors (Bank $70).
 ; shrine_power_lava (SPL1) [routed]: S2 Shrine of Power — MC Volcanic Crimson 4-Tile Walls, Bronze Doors & Molten $5D Lava
 ; triforce_sanctuary (TRIF) [routed]: Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls, Passage_W, and 10x6 GrandExit_S.
-; zora_dark_v10 (D4A) [routed]: D4 Zora Temple — MC Cascade Jade 4-Tile Walls, Coral-Bronze Doors & Grand Exit
+; zora_dark_v10 (D4A) [routed]: D4 Zora Temple — MC Cascade Jade 4-Tile Walls, Teal-Stone Doors & Grand Exit
 ; zora_jabu_chambers (ZORA_J) [routed]: Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors, and 0x130 CaveMouth white-skull fix.
 
 ; ---- private ids: vanilla spare rows, palette offsets, no room uses them ----
@@ -1164,9 +1164,9 @@ WallSel_ExpandedPal_triforce_sanctuary:
   dw read2($1BE31C), read2($1BE31E), read2($1BE320), read2($1BE322), read2($1BE324), read2($1BE326)
 assert read2($1BEC55) == $0384, "kit zora_dark_v10 expanded palette source $0A offset moved"
 WallSel_ExpandedPal_zora_dark_v10:
-  dw $0824, $1068, $1CCE, $2953, $35F7, $429A
-  dw $533E, read2($1BDAC6), $0824, $1068, $1CCE, $2953
-  dw $35F7, $429A, $533E, read2($1BDAD6), read2($1BDAD8), read2($1BDADA)
+  dw $0CA5, $28A7, $396A, $460C, $528E, $5AF3
+  dw $6B56, read2($1BDAC6), $0CA5, $28A7, $396A, $460C
+  dw $528E, $5AF3, $6B56, read2($1BDAD6), read2($1BDAD8), read2($1BDADA)
   dw read2($1BDADC), read2($1BDADE), read2($1BDAE0), read2($1BDAE2), read2($1BDAE4), read2($1BDAE6)
   dw read2($1BDAE8), read2($1BDAEA), read2($1BDAEC), read2($1BDAEE), read2($1BDAF0), read2($1BDAF2)
   dw read2($1BDAF4), read2($1BDAF6), read2($1BDAF8), read2($1BDAFA), read2($1BDAFC), read2($1BDAFE)

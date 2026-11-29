@@ -151,6 +151,12 @@ class DungeonSpec:
     lower_ramp: list[str]
     nonwall_chars_by_slot: dict[int, frozenset[int]]
     extra_native_offsets: dict[str, str]
+    # D4 door fixes (2026-11-29 kit review): solid dark passage openings with no
+    # floor bleed, a Grandexit_S built from the kit's own South door + S wall,
+    # and native chars blanked so they stop showing on the dark MC void.
+    dark_passage: bool = False
+    grandexit_style: str = "mdhc"  # "mdhc" | "south_door"
+    blank_chars: tuple[int, ...] = ()
 
 
 # Exact non-wall + floor + ceiling chars derived from full z3ed all-states traces
@@ -172,7 +178,9 @@ D2_LOWER_RAMP = ["$0C62", "$18E5", "$2549", "$31AD", "$3A11", "$4674", "$52D8"]
 D2_CEIL_FLOOR = ["$0C40", "$1880", "$2500", "$3180", "$3E05", "$0842", "$0842"]
 
 D4_WALLS_RAMP = ["$1040", "$1CA0", "$2920", "$31A4", "$3E2A", "$4EAF", "$5B34"]
-D4_DOORS_RAMP = ["$0824", "$1068", "$1CCE", "$2953", "$35F7", "$429A", "$533E"]
+# D4 doors keep the room's own palette $0A row 2 (master teal/stone door ramp):
+# the coral ramp clashed with the teal Zora walls (scawful, 2026-11-29).
+D4_DOORS_RAMP = ["$0CA5", "$28A7", "$396A", "$460C", "$528E", "$5AF3", "$6B56"]
 D4_LOWER_RAMP = ["$0821", "$1461", "$20A2", "$2D03", "$3566", "$41C8", "$460C"]
 D4_CEIL_DARK  = ["$1040", "$1CA0", "$2920", "$31A4", "$3E2A", "$0842", "$0842"]
 
@@ -244,7 +252,7 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
         profile_name="d4_zora_dark",
         group_name="d4_zora",
         inventory_id="D4A",
-        note="D4 Zora Temple — MC Cascade Jade 4-Tile Walls, Coral-Bronze Doors & Grand Exit",
+        note="D4 Zora Temple — MC Cascade Jade 4-Tile Walls, Teal-Stone Doors & Grand Exit",
         label="D4 Zora Temple — MC Cascade Jade 4-Tile Walls & Doors (Pal 5/2 HI)",
         rooms=D4_ROOMS,
         base_blockset=0x01,
@@ -297,6 +305,12 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
             }) | PRESERVED_TRIM_CHARS,
         },
         extra_native_offsets={},
+        dark_passage=True,
+        grandexit_style="south_door",
+        # $150/$151 = native pale ceiling fillers placed beside doors (row above N,
+        # column beside W/E, outside the 6x4/4x6 stamp). They matched master's pale
+        # ceiling; on the dark MC void they drew pale tabs with black gaps.
+        blank_chars=(0x150, 0x151),
     ),
 )
 
@@ -586,6 +600,12 @@ def _build_dfr1_stamps(
 
     def make_passage(base: TileGrid, hole_cells: set[tuple[int, int]], shadow_cells: set[tuple[int, int]]) -> list[list[Tile8 | None]]:
         out: list[list[Tile8 | None]] = [[d6b._clone_tile(t) for t in row] for row in base]
+        if spec.dark_passage:
+            # Whole opening (lintel shadow + room-facing threshold between the
+            # jambs) is solid shade 1: a dark passage, no floor bleed inside.
+            for r, c in hole_cells | shadow_cells:
+                out[r][c] = [[1] * 8 for _ in range(8)]
+            return out
         for r, c in hole_cells:
             out[r][c] = None
         for r, c in shadow_cells:
@@ -600,7 +620,7 @@ def _build_dfr1_stamps(
                 out[r0 + dr][c0 + dc] = d6b._clone_tile(center[dr][dc])
         return out
 
-    stamps_raw: dict[str, tuple[list[list[Tile8 | None]], int]] = {
+    stamps_raw: dict[str, tuple[list[list[Tile8 | None]], int | list[list[int]]]] = {
         # Passage (open floor bleed via $FFFF on room-facing doorway opening)
         "Passage_N": (make_passage(kn, {(3, 2), (3, 3)}, {(2, 2), (2, 3)}), 2),
         "Passage_S": (make_passage(ks, {(0, 2), (0, 3)}, {(1, 2), (1, 3)}), 2),
@@ -635,6 +655,24 @@ def _build_dfr1_stamps(
         for r in range(6)
     ]
     stamps_raw["Grandexit_S"] = (gex_tiles, 2)
+    if spec.grandexit_style == "south_door":
+        # D1-style grand exit: rows 0..1 floor ($FFFF); rows 2..5 = the kit's own
+        # Passage_S (dark opening, coping on the bottom edge) flanked by 2 columns
+        # of the Pal 5 S wall each side; Passage_S's outer coping corners use the
+        # S wall so the coping runs unbroken.
+        ws_g = wall_grids["ws"]
+        pas_s = stamps_raw["Passage_S"][0]
+        gex_grid: list[list[Tile8 | None]] = [[None] * 10 for _ in range(6)]
+        gex_pal: list[list[int]] = [[2] * 10 for _ in range(6)]
+        for r in range(4):
+            for c in range(10):
+                center = 2 <= c <= 7 and pas_s[r][c - 2] is not None
+                if center:
+                    gex_grid[2 + r][c] = d6b._clone_tile(pas_s[r][c - 2])
+                else:
+                    gex_grid[2 + r][c] = d6b._clone_tile(ws_g[r][c % 2])
+                    gex_pal[2 + r][c] = 5
+        stamps_raw["Grandexit_S"] = (gex_grid, gex_pal)
 
     # Sealed (bombable wall crack) & Blasted (blasted hole) using Wall Pal 5 HI
     wn = wall_grids["wn"]
@@ -673,13 +711,14 @@ def _build_dfr1_stamps(
     stamps_json: dict[str, dict[str, Any]] = {}
     stamps_asm: dict[str, list[str]] = {}
     prefix = spec.asm_prefix.replace("Oracle_", "") + "Art"
-    for sname, (grid, pal) in stamps_raw.items():
+    for sname, (grid, pal_spec) in stamps_raw.items():
         w = len(grid[0])
         h = len(grid)
         words: list[str] = []
         for r in range(h):
             for c in range(w):
                 cell = grid[r][c]
+                pal = pal_spec if isinstance(pal_spec, int) else pal_spec[r][c]
                 if cell is None:
                     words.append("FFFF")
                 elif pal == 5:
@@ -827,6 +866,8 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
     stamps_json, stamps_asm = _build_dfr1_stamps(
         md01, mdhc, dws1, alloc, spec, {"wn": wn, "ws": ws, "ww": ww, "we": we}
     )
+    for ch in spec.blank_chars:
+        alloc.write_in_place_tile(ch, [[0] * 8 for _ in range(8)])
 
     # Build native_patterns map (all 46 standard ALTTP door offsets + dungeon extras)
     native_patterns: dict[str, str] = {}
