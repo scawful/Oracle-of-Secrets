@@ -1717,7 +1717,10 @@ Manta_BoltCool           = $7ED4AF ; 1B: frames until the next storm strike
 Manta_BoltDX             = $7ED4B0 ; 2B: strike target X offset from its carrier Manta
 Manta_BoltDY             = $7ED4B2 ; 2B: strike target Y offset from its carrier Manta
 Manta_BoltCarrier        = $7ED4B4 ; 1B: carrier word index (0 = Mother, 2 = Gale)
-TwinMantas_WramEnd       = $7ED4B5
+Manta_VortexTmr          = $7ED4B5 ; 1B: storm vortex countdown (200 -> 0; tell > 140, surge <= 140)
+Manta_VortexCool         = $7ED4B6 ; 1B: vortex cooldown (counts every other frame)
+Manta_VortexDir          = $7ED4B7 ; 1B: push direction, $01 = right, $FF = left
+TwinMantas_WramEnd       = $7ED4B8
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,

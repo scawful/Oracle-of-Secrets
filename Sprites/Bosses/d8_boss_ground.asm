@@ -322,7 +322,7 @@ Manta_FxCombat_Long:
 {
   LDA.l BossFx_HostStage : BNE .started
     JSL BossKit_Reset                  ; quake/meter may hold another fight's bytes
-    LDA.b #$00 : STA.l Manta_BoltTmr
+    LDA.b #$00 : STA.l Manta_BoltTmr : STA.l Manta_VortexTmr
     LDA.b #60  : STA.l Manta_BoltCool
     PHY
     LDA.b #$02 : LDY.b #$01
@@ -347,9 +347,12 @@ Manta_FxCombat_Long:
     PLY
     LDA.b #$26 : STA.w $012F           ; SFX3.26 lightning
     LDA.b #$28 : STA.l BossKit_Quake
+    LDA.b #150 : STA.l Manta_VortexCool  ; first vortex ~5 s into the storm
     BRA .tick
   .storm
   CMP.b #$02 : BNE .tick
+  JSR Manta_VortexStep
+  LDA.l Manta_VortexTmr : BNE .tick    ; no strikes or lightning inside a vortex
   JSR Manta_BoltStep
   ; Ambient lightning (no marker, no damage) once the storm colours have
   ; settled and no strike is live.
@@ -371,8 +374,15 @@ Manta_FxGolden:
   PHY
   LDA.b #$00 : STA.l Manta_BoltTmr
   LDA.b #$03 : STA.l BossFx_HostStage
+  LDA.l Manta_VortexTmr : BEQ +
+    LDA.b #$00 : STA.l Manta_VortexTmr
+    LDA.b #$05 : STA.w $012D           ; SFX1.05: the vortex wind stops
+  +
   LDA.b #$00 : LDY.b #$01
   JSL BossFx_WaveSet
+  LDA.b #$00 : LDY.b #$01
+  JSL BossFx_ShearSet
+  LDA.b #$00 : JSL BossFx_DriftSet
   LDA.b #Manta_GoldenSky>>0  : STA.b $00
   LDA.b #Manta_GoldenSky>>8  : STA.b $01
   LDA.b #Manta_GoldenSky>>16 : STA.b $02
@@ -397,6 +407,98 @@ Manta_SkyFlash:
   LDA.b #$01 : JSL BossFx_PalFlash
   LDA.b #$26 : STA.w $012F             ; SFX3.26 lightning
   LDA.b #$0C : STA.l BossKit_Quake
+  RTS
+}
+
+; ---------------------------------------------------------
+; Storm vortex (stage 2): the storm turns around the Mother. The sky twists
+; (BossFx_ShearSet) and then slides with a gale (BossFx_DriftSet) that pushes
+; Link toward the near edge of the Manta he rides. Walking against it holds
+; him on; letting it carry him drops him into the sky (pit fall, 1 heart).
+;   tell   60 f: rumble, the sky starts to twist (no push)
+;   surge 140 f: full twist, the sky slides the push's way, wind, 3 of 4
+;               frames push Link 1 px (0.75 px/f, walking is faster). No push
+;               while he is in the air (Roc's Cape) or already falling.
+;   cooldown 300-426 f between vortices (counted every other frame); bolts and
+;   ambient lightning wait while one runs.
+; ---------------------------------------------------------
+
+!Vortex_Total = 200
+!Vortex_Surge = 140
+
+; M=8 X=8, X = boss slot, DBR=$2E.
+Manta_VortexStep:
+{
+  LDA.l Manta_VortexTmr : BNE .live
+  LDA.l Manta_VortexCool : BEQ .arm
+    LDA.b $1A : LSR A : BCS .wait
+    LDA.l Manta_VortexCool : DEC A : STA.l Manta_VortexCool
+    RTS
+  .arm
+  LDA.l Manta_BoltTmr : BNE .wait      ; a strike finishes first
+  LDA.l BossFx_PalCount : BNE .wait    ; and its flash
+  LDA.l Manta_RideState : CMP.b #$01 : BEQ .lock
+  CMP.b #$02 : BEQ .lock
+  .wait
+  RTS                                  ; wait until Link stands on a Manta
+  .lock
+  JSL BossKit_CanSpend : BCC .wait
+  ; Push toward the near edge: the side of the carrier Link stands on.
+  LDA.l Manta_RideState : DEC A : ASL A
+  PHX
+  TAX
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_X, X
+  SEP #$20
+  PLX
+  XBA : BMI .left
+    LDA.b #$01 : BRA .dir
+  .left
+    LDA.b #$FF
+  .dir
+  STA.l Manta_VortexDir
+  LDA.b #!Vortex_Total : STA.l Manta_VortexTmr
+  PHY
+  LDA.b #12 : LDY.b #$03
+  JSL BossFx_ShearSet
+  PLY
+  LDA.b #$2D : STA.w $012E             ; low rumble: the storm turns
+  RTS
+
+  .live
+  DEC A : STA.l Manta_VortexTmr : BEQ .end
+  CMP.b #!Vortex_Surge : BEQ .surge
+  BCS .out                             ; tell: twist only
+  LDA.b $1A : AND.b #$03 : BEQ .out
+  LDA.b $5B : CMP.b #$02 : BCS .out    ; already falling
+  LDA.b $24 : BMI + : CMP.b #$06 : BCS .out : + ; airborne (Cape jump/glide)
+  LDA.l Manta_VortexDir
+  REP #$20
+  AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
+  CLC : ADC.b $22 : STA.b $22
+  SEP #$20
+  .out
+  RTS
+
+  .surge
+  PHY
+  LDA.b #16 : LDY.b #$04
+  JSL BossFx_ShearSet
+  PLY
+  LDA.l Manta_VortexDir : EOR.b #$FF : INC A : ASL A ; sky slides the push's way
+  JSL BossFx_DriftSet
+  LDA.b #$09 : STA.w $012D             ; SFX1.09 wind
+  LDA.b #$10 : STA.l BossKit_Quake
+  RTS
+
+  .end
+  PHY
+  LDA.b #$00 : LDY.b #$03
+  JSL BossFx_ShearSet
+  PLY
+  LDA.b #$00 : JSL BossFx_DriftSet
+  LDA.b #$05 : STA.w $012D             ; SFX1.05: the wind stops
+  LDA.b $1A : AND.b #$3F : CLC : ADC.b #150 : STA.l Manta_VortexCool
   RTS
 }
 
