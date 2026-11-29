@@ -10,7 +10,7 @@ D1 assets (`d1_grotto_v6` geometry/palettes), or OOSG source sheet hashes (`$EC`
      - Full 4-tile `minish_dungeon_03.png` walls, mitered `100..10F` corners,
        `009..014` diagonals, lower ledges `$28/$2A`, walkable inner lips `0x00`,
        monotonic Slot-3 banisters, and Deepwood emerald-limestone `expanded_palette`
-       (`copy_of="0x10"`). `sync_style=$9B`, Bank `$70` streams + DFR1 `$70EE00..$70F3FF`.
+       (`copy_of="0x10"`). `sync_style=$9B`, Bank `$70`-group streams + DFR1 `$6DE100..$6DE6FF`.
 
   2. `d8_spire_marble` (D8 Aether Spire, 11 rooms `090..096, 0A0, 0A6, 0A7, 0B0`):
      - Preserves OOSG World-3 `$EF` (Slot 1), `$F0` (Slot 2), `$F1` (Slot 5) hashes
@@ -1000,10 +1000,10 @@ def _emit_dfr1_bundle(
     stamps_json: dict[str, Any] = {}
     asm_lines = [
         f"; Generated {kit_name} 4-tile MC DFR1 patterns & lookup.",
-        f"; Strictly isolated inside Bank {stream_bank} (${org_snes:06X}..${end_snes - 1:06X}).",
+        f"; Strictly isolated inside Bank 0x{org_snes >> 16:02X} (${org_snes:06X}..${end_snes - 1:06X}).",
         "",
         "pushpc",
-        f"org ${org_snes:06X} ; @manifest-org-bank={stream_bank}",
+        f"org ${org_snes:06X} ; @manifest-org-bank=0x{org_snes >> 16:02X}",
         "",
     ]
     for name, (grid, pal_spec, face) in stamps.items():
@@ -1589,8 +1589,8 @@ def build_s3_courage(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> None:
         df_basename="s3_courage",
         room_styles=["9B"],
         stream_bank="0x70",
-        org_snes=0x70EE00,
-        end_snes=0x70F400,
+        org_snes=0x6DE100,  # off King Dodongo 4BPP ($70B400..$70F51B)
+        end_snes=0x6DE700,
         stamps=stamps,
         lip_walk=wpk["lip_walk"],
         initial_solid_chars=wpk["solid_chars"],

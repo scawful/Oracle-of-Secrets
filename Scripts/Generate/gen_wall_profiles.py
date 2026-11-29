@@ -84,17 +84,24 @@ WALLSEL_DATA_ORG, WALLSEL_DATA_END = 0x63C000, 0x640000
 SLOT_TABLE_ORG, SLOT_TABLE_END = 0x68C000, 0x68F000
 SYNC_BANK_ORG, SYNC_BANK_END = 0x64A000, 0x64C000
 STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
-    0x45: ((KIT_SHEET_ORG, KIT_SHEET_END),),
-    0x60: ((0x60D000, 0x610000),),
+    # Keys group kits by their `stream_bank`; ranges are absolute (streams are `dl`-addressed),
+    # so a group may live outside its key bank. Every range ends before the next ASM owner:
+    # check_org_overlap.py must stay clean (byte spans, not just org starts).
+    0x45: ((KIT_SHEET_ORG, 0x45B100),),  # $45B100.. = D8 spire + HoS DFR1 door tables
+    0x60: ((0x60D000, 0x60F300),),  # $60F300.. = D2 tail DFR1 door table
     0x62: ((WSR3_BANK_ORG, WSR3_BANK_END),),
     0x63: ((REMAP_BANK_ORG, REMAP_BANK_END),),
     0x64: ((SYNC_BANK_ORG, SYNC_BANK_END),),
-    0x65: ((0x65A000, 0x65B000), (0x65F000, 0x660000)),
-    0x66: ((0x669C00, 0x66C000),),
-    0x6F: ((0x6FD000, 0x700000),),
-    0x70: ((0x70C000, 0x710000),),
-    0x71: ((0x719800, 0x71B600), (0x71C000, 0x71D600)),
-    0x72: ((0x72C000, 0x72F000),),
+    0x65: ((0x65A000, 0x65AA00), (0x65F000, 0x660000)),  # $65AA00.. = graveyard DFR1 table
+    0x66: ((0x669C00, 0x66A700),),  # $66A700..$66BFFF = caves/LW/Jabu/Triforce DFR1 tables
+    0x6F: ((0x6FD000, 0x6FF300),),  # $6FF300.. = D4 Zora DFR1 table
+    # $70B400..$70F51B = King Dodongo 4BPP, so the $70 group streams from empty Bank $67.
+    0x70: ((0x67C000, 0x680000),),
+    # $719800..$71B2B2 = Kydrog 4BPP, so slice 0 streams from empty $64C000+.
+    0x71: ((0x64C000, 0x650000), (0x71C000, 0x71D600)),
+    # $72C800..$72CC41 = abyss_gbc.asm; $72E600.. = S1/S2/D3-throne DFR1 tables;
+    # overflow continues in empty $73D700+.
+    0x72: ((0x72C000, 0x72C800), (0x72CC80, 0x72E600), (0x73D700, 0x740000)),
     # Bank $74: $74D200..$74DCFF = Minecart4Bpp (Sprites/Objects/minecart_4bpp.asm asserts its end),
     # $74F800..$74FFFF = D1 grotto DFR1 door art (d1_grotto_door_patterns.asm).
     0x74: ((0x74DD00, 0x74F800),),
