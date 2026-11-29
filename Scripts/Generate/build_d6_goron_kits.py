@@ -251,6 +251,40 @@ def _rot90_ccw(t: list[list[int]] | None) -> list[list[int]] | None:
     return None if t is None else [[t[x][7 - y] for x in range(8)] for y in range(8)]
 
 
+def _transpose_tile(t: list[list[int]] | None) -> list[list[int]] | None:
+    return None if t is None else [[t[x][y] for x in range(8)] for y in range(8)]
+
+
+def _transpose_grid(grid: list[list[Any]]) -> list[list[Any]]:
+    """Turn a 6x4 north face into its 4x6 west face (outer row -> outer column).
+
+    A transpose keeps the top-left light of the donor art on the top-left.
+    """
+    return [[_transpose_tile(grid[c][r]) for c in range(len(grid))] for r in range(len(grid[0]))]
+
+
+# The opening reads as a dark passage, as the native door does: no floor
+# sample ($FFFF) in the throat cell in front of the door.
+_DARK_THROAT = [[1] * 8 for _ in range(8)]
+
+# Native door-surround objects $05/$06 (N/S) and $65/$66 (W/E) flank every D6
+# door. The DFR1 stamp covers all of their cells except the cap one tile past
+# the door's outer edge ($150 N/S, $151 W/E). Keep that cap a plain dark cell
+# so no vanilla pillar fragment shows outside the frame.
+D6_SURROUND_CAP_CHARS = (0x150, 0x151)
+
+# d6_goron_faceted keeps master's native lock art for Small Key W/E and Big Key
+# N (rule 5): the restyled stamps lost their keyhole/big-lock read. These
+# native lock chars stay out of the DFR1 stamp allocator.
+D6_FACETED_NATIVE_LOCK_OFFSETS = ("27A6", "2CE2", "312A", "2EE2", "318A")
+D6_FACETED_NATIVE_LOCK_CHARS = frozenset({
+    0x000, 0x001, 0x010, 0x011,  # Big Key N centre (27A6)
+    0x003, 0x004, 0x005, 0x006,  # Small Key W/E jamb + lock (2CE2/2EE2)
+    0x022, 0x023, 0x032, 0x033,  # Small Key W/E unlock frame (312A/318A)
+    0x084, 0x085,                # Small Key W/E outer column
+})
+
+
 def _paint_cracks(tile: list[list[int]], mask_coords: list[tuple[int, int]]) -> list[list[int]]:
     out = [row[:] for row in tile]
     for x, y in mask_coords:
@@ -407,7 +441,7 @@ def _build_d6_dfr1_stamps(
     arch_n = [[_clone_tile(t) for t in row] for row in arch_frame_raw]
     for c in (2, 3):
         arch_n[2][c] = [[2 if y < 2 else 1 for _ in range(8)] for y in range(8)]
-        arch_n[3][c] = None
+        arch_n[3][c] = _clone_tile(_DARK_THROAT)
     arch_s = [[_vflip_tile(t) for t in row] for row in reversed(arch_n)]
 
     # West/East: [448, 80, 32, 48] on Capcom sheets has outer coping on LEFT (col 0) opening RIGHT (TRUE WEST);
@@ -421,7 +455,7 @@ def _build_d6_dfr1_stamps(
     passage_w[3][1] = _vflip_tile(passage_w[2][1])
     for r in (2, 3):
         passage_w[r][2] = [[2 if x < 2 else 1 for x in range(8)] for _ in range(8)]
-        passage_w[r][3] = None
+        passage_w[r][3] = _clone_tile(_DARK_THROAT)
     passage_e = [[_hflip_tile(t) for t in reversed(row)] for row in passage_w]
 
     kn_raw = _extract_catalog_or_rect(
@@ -462,10 +496,6 @@ def _build_d6_dfr1_stamps(
     bigkey_s[1][2], bigkey_s[1][3] = _clone_tile(bigkey_n[3][2]), _clone_tile(bigkey_n[3][3])
 
     if is_tim:
-        sh_n_raw = mcgfx.extract_entry_tiles(catalog_idx["md02_door_shutter_ns_wood"], door_ramp, forbid_zero=True)
-        shutter_n = [[_clone_tile(t) for t in row] for row in arch_n]
-        shutter_n[2][2], shutter_n[2][3] = _clone_tile(sh_n_raw[2][2]), _clone_tile(sh_n_raw[2][3])
-        shutter_n[3][2], shutter_n[3][3] = _clone_tile(sh_n_raw[3][2]), _clone_tile(sh_n_raw[3][3])
         # md02 (400,0) row 1 cols 1..3 is corrupted by an adjacent boulder on the sheet;
         # extract the clean 4x2 iron shutter from md04 (400,0) into D6 Timber steel shutter.
         ns_iron = mck.crop_iron_tiles(donors["minish_dungeon_04.png"], 400, 0, 4, 2, preserve_bright_keyhole=False)
@@ -475,6 +505,9 @@ def _build_d6_dfr1_stamps(
         steel_s = [[_clone_tile(t) for t in row] for row in arch_s]
         steel_s[0][2], steel_s[0][3] = _clone_tile(steel_n[2][2]), _clone_tile(steel_n[2][3])
         steel_s[1][2], steel_s[1][3] = _clone_tile(steel_n[3][2]), _clone_tile(steel_n[3][3])
+        # The pale md02 wood-plank shutter filled the opening. Shutters keep
+        # the dark iron bars so the opening still reads as a passage.
+        shutter_n = [[_clone_tile(t) for t in row] for row in steel_n]
     else:
         ns_iron = mck.crop_iron_tiles(donors["minish_dungeon_04.png"], 400, 0, 4, 2, preserve_bright_keyhole=False)
         shutter_n = [[_clone_tile(t) for t in row] for row in arch_n]
@@ -489,6 +522,16 @@ def _build_d6_dfr1_stamps(
     shutter_w[2][2], shutter_w[2][3] = _clone_tile(ew_s[0][0]), _clone_tile(ew_s[0][1])
     shutter_w[3][2], shutter_w[3][3] = _vflip_tile(ew_s[0][0]), _vflip_tile(ew_s[0][1])
     shutter_e = [[_hflip_tile(t) for t in reversed(row)] for row in shutter_w]
+
+    if is_tim:
+        # The md02 key-door donor left a black, jagged outer column on W/E.
+        # Timber W/E faces are the north log frame turned outward (rule 2).
+        passage_w = _transpose_grid(arch_n)
+        key_w = _transpose_grid(key_n)
+        shutter_w = _transpose_grid(shutter_n)
+        passage_e = [[_hflip_tile(t) for t in reversed(row)] for row in passage_w]
+        key_e = [[_hflip_tile(t) for t in reversed(row)] for row in key_w]
+        shutter_e = [[_hflip_tile(t) for t in reversed(row)] for row in shutter_w]
 
     # Spiral staircases (0x138 UP / 0x139 DOWN): keep Row 0 crown & Row 1 Passage_N lintel intact,
     # while leaving the 2x2 center (rows 2..3, cols 2..3) for vanilla Tile8 glyphs
@@ -550,6 +593,10 @@ def _build_d6_dfr1_stamps(
         "Blasted_W": (_carve_blast_hole(bg_w, "W"), 5, "bomb"),
         "Blasted_E": (_carve_blast_hole(bg_e, "E"), 5, "bomb"),
     }
+    if not is_tim:
+        # Big Key N/S and Small Key W/E 2CE2/2EE2/312A/318A use master's native art.
+        for name in ("Bigkey_N", "Bigkey_S"):
+            del stamps[name]
     if is_tim:
         stamps["Steelshutter_N"] = (steel_n, 2, "N")
         stamps["Steelshutter_S"] = (steel_s, 2, "S")
@@ -574,11 +621,13 @@ def _build_and_emit_d6_dfr1(
 ) -> tuple[set[int], dict[str, Any]]:
     """Pack D6 DFR1 door/stair/bomb tiles into safe Slot 0/2 cells and write JSON + ASM."""
     rooms_int = [int(r, 16) for r in spec["rooms"]]
+    is_tim = spec["door_theme"] == "timber"
     reserved = (
         gwp.floor_chars(rom, rooms_int)
         | protected_nw
         | set(free_pool)
         | D6_PRESERVED_AUX_CHARS
+        | (set() if is_tim else D6_FACETED_NATIVE_LOCK_CHARS)
     )
     safe_door_cells = [
         c for c in list(range(0x000, 0x040)) + list(range(0x080, 0x0C0))
@@ -643,7 +692,6 @@ def _build_and_emit_d6_dfr1(
             ch = bomb_chars_alloc[idx - len(wall_init_chars)]
         bomb_lookup[(n, r, c)] = (ch, hf, vf)
 
-    is_tim = spec["door_theme"] == "timber"
     prefix = "D6Timber" if is_tim else "D6Faceted"
     file_prefix = "d6_timber" if is_tim else "d6_faceted"
 
@@ -697,6 +745,11 @@ def _build_and_emit_d6_dfr1(
     offsets_map = dict(D6_DFR1_NATIVE_OFFSETS)
     offsets_map["2836"] = "Steelshutter_N" if is_tim else "Shutter_N"
     offsets_map["2AF8"] = "Steelshutter_S" if is_tim else "Shutter_S"
+    if not is_tim:
+        for off in D6_FACETED_NATIVE_LOCK_OFFSETS:
+            del offsets_map[off]
+        # Native $2A80 draws the plain south passage; keep it on the passage stamp.
+        offsets_map["2A80"] = "Passage_S"
     native_patterns = {
         off: f"{prefix}Art_{stamp_name}"
         for off, stamp_name in sorted(offsets_map.items(), key=lambda kv: int(kv[0], 16))
@@ -740,6 +793,40 @@ def _build_and_emit_d6_dfr1(
         "json": df_json_rel,
     }
     return door_mod, door_frames_meta
+
+
+def _apply_d6_native_door_cells(
+    spec: dict[str, Any],
+    slots_3bpp: dict[int, list[list[list[int]]]],
+    donors: dict[str, Image.Image],
+) -> set[int]:
+    """Skin the native door cells the DFR1 stamps leave visible."""
+    modified: set[int] = set()
+    for ch in D6_SURROUND_CAP_CHARS:
+        slots_3bpp[ch >> 6][ch & 0x3F] = _clone_tile(_DARK_THROAT)
+        modified.add(ch)
+    if spec["door_theme"] == "timber":
+        return modified
+
+    # Master's carved-stone native lock doors (d6_goron_faceted, rule 5).
+    # Lock centres $001/$011/$005/$006 and the unlock frames stay base art.
+    door_ramp = [mck.bgr555_to_rgb(w) for w in spec["donor_door_ramp"]]
+    md04 = donors["minish_dungeon_04.png"]
+    ex24 = donors["minish_example_24.png"]
+    dl_arch = mck.crop_tiles(md04, 336, 128, 6, 4, door_ramp, forbid_zero=True)
+    dl_lock = mck.crop_iron_tiles(md04, 336, 128, 6, 4, preserve_bright_keyhole=True)
+    dwl_arch = mck.crop_tiles(md04, 448, 80, 3, 6, door_ramp, forbid_zero=True)
+    dw_t = mck.crop_tiles(ex24, 272, 80, 4, 6, door_ramp, hflip=True, forbid_zero=True)
+    native = {
+        0x000: dl_lock[1][1], 0x010: dl_lock[2][1],    # Big Key N plate
+        0x003: dwl_arch[1][1], 0x004: dwl_arch[1][2],  # Small Key W/E jambs
+        0x082: dl_arch[0][1], 0x083: dl_arch[0][2],    # N/S lock outer row
+        0x084: dw_t[1][0], 0x085: dw_t[2][0],          # W/E lock outer column
+    }
+    for ch, tile in native.items():
+        slots_3bpp[ch >> 6][ch & 0x3F] = _clone_tile(tile)
+        modified.add(ch)
+    return modified
 
 
 def _wall_motifs(north_tiles, south_tiles, west_tiles, floor_tile):
@@ -939,6 +1026,7 @@ def _build_one_kit(
         donors,
         catalog_idx,
     )
+    door_mod |= _apply_d6_native_door_cells(spec, slots_3bpp, donors)
     if door_mod & (wall_targets | D6_SLOT5_TRACK_RESERVE):
         bad = sorted(door_mod & (wall_targets | D6_SLOT5_TRACK_RESERVE))
         raise RuntimeError(f"{kit_name}: door_mod touched reserved chars {[f'{x:03X}' for x in bad]}")

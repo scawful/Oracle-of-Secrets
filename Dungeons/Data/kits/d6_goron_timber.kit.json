@@ -29,7 +29,7 @@
    "remap_from": "0x02",
    "copy_of": "0x02",
    "source": "d6_goron_timber.slot0.txt",
-   "decoded_sha256": "71e68de83243fbf7a5cf7dc2a5a5aed8c9bf69c65d88ac55de8d4274842f96f3"
+   "decoded_sha256": "2f490679382d3b6e93fd2400a2b3aed3e7588c42f6fef5a24ef83d05ea2bd7b6"
   },
   {
    "slot": 1,
@@ -45,7 +45,7 @@
    "remap_from": "0x12",
    "copy_of": "0x12",
    "source": "d6_goron_timber.slot2.txt",
-   "decoded_sha256": "efe775872e9c2ab17394cb052f13bd5cdee11012da9d342b2068fb99d05fcc80"
+   "decoded_sha256": "d370dfc381e8bceb241d776fdc060ac9d4b98ce22460281729528c5d318902f1"
   },
   {
    "slot": 3,
@@ -61,7 +61,7 @@
    "remap_from": "0x29",
    "copy_of": "0x29",
    "source": "d6_goron_timber.slot5.txt",
-   "decoded_sha256": "c4b154af4eba80d97a2ec6ab8ce25b851829c18e7b5f162b474a7c4801845d83"
+   "decoded_sha256": "36a65a79c7384317f150b52e4cd6b63bd63f23367b20e55c67cf5e869e98d36d"
   }
  ],
  "char_map": {},
@@ -199,7 +199,6 @@
   "0B3",
   "0B4",
   "0B5",
-  "0B6",
   "0C7",
   "0CE",
   "0CF",
@@ -214,7 +213,9 @@
   "0E9",
   "0EA",
   "0EB",
-  "0F5"
+  "0F5",
+  "150",
+  "151"
  ],
  "tile_types": {
   "040": "0x01",
