@@ -107,7 +107,12 @@ MINISH_RETURN_OW_B2 = 0x7ED228
 MINISH_RETURN_OW_MAINGFX = 0x7ED230
 MINISH_RETURN_EXIT_HOLD = 0x7ED234
 MINISH_RETURN_PENDING_FACING = 0x7ED235
-MINISH_RETURN_END = 0x7ED236
+MINISH_OOSR_PENDING = 0x7ED236
+MINISH_OOSR_DIR = 0x7ED237
+MINISH_OOSR_ROOM = 0x7ED238
+MINISH_OOSR_X = 0x7ED23A
+MINISH_OOSR_Y = 0x7ED23C
+MINISH_RETURN_END = 0x7ED23E
 
 
 def _snes_to_pc(addr: int) -> int:
@@ -246,7 +251,12 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             "MinishReturn_OwMainGfx": 0x7ED230,
             "MinishReturn_ExitHold": 0x7ED234,
             "MinishReturn_PendingFacing": 0x7ED235,
-            "MinishReturn_WramEnd": 0x7ED236,
+            "MinishOosr_Pending": 0x7ED236,
+            "MinishOosr_Dir": 0x7ED237,
+            "MinishOosr_Room": 0x7ED238,
+            "MinishOosr_X": 0x7ED23A,
+            "MinishOosr_Y": 0x7ED23C,
+            "MinishReturn_WramEnd": 0x7ED23E,
         }
         for name, addr in expected_wram.items():
             self.assertEqual(self._sym(name), addr, f"{name} mismatch")
@@ -259,7 +269,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
         claims = {c["id"]: c for c in alloc["claims"]}
         self.assertEqual(
             (claims["minish_warps_return_wram_7ed200"]["base"], claims["minish_warps_return_wram_7ed200"]["size"]),
-            (0x7ED200, 54),
+            (0x7ED200, 62),
         )
         self.assertEqual(
             (claims["minish_warps_bank62"]["base"], claims["minish_warps_bank62"]["size"]),
@@ -284,6 +294,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             "MinishWarp_CheckAndTrigger",
             "MinishWarp_PreserveMaskOnLoad",
             "MinishWarp_PreserveMaskOnLoad_DW",
+            "MinishWarp_ApplyOosrEntrance",
         ):
             addr = self._sym(fn)
             self.assertTrue(start <= addr < end, f"{fn}=${addr:06X} outside [{start:06X}, {end:06X})")
@@ -439,11 +450,21 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                     cpu.put(CURRENT_MASK, form)
                     cpu.put(LINK_STATE, 0x17 if area != 0x58 else 0x00)
                     cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 6)
+                    self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0)
+                    self.assertEqual(cpu.get(0x7E0013), 0x80)
+                    self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 1)
+                    self.assertEqual(cpu.get16(MINISH_OOSR_ROOM), room)
                     self.assertEqual(cpu.get16(ROOM_INDEX), room)
                     if room == 0x14D:
                         self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (0x1A78, 0x2998))
                         self.assertEqual(cpu.get(LINK_DIR), 0)
                     self.assertEqual(cpu.get(MINISH_RETURN_VALID), 1)
+                    # Simulate Module06_UnderworldLoad -> Module07_00 settled UW frame
+                    cpu.call("MinishWarp_ApplyOosrEntrance", db=2, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 0)
+                    self.assertEqual(cpu.get16(ROOM_INDEX), room)
+                    cpu.put(IN_GAME_MODE, 7)
                     cpu.put(IN_GAME_SUBMODE, 0)
                     cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
                     self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0)
@@ -707,7 +728,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.call("MinishWarp_CheckAndTrigger", db=0x62, long_call=True, m8=True, x8=True)
             self.assertFalse(cpu.cpu.c)
 
-            # Correct Minish + dir=0 triggers Entry 0 via MinishWarp_Tick!
+            # Correct Minish + dir=0 triggers Entry 0 via MinishWarp_Tick -> Module06_UnderworldLoad!
             cpu.put(LINK_DIR, 0x00)
             cpu.put(LINK_STATE, 0x00)
             cpu.put(LOCK_INPUT, 0x00)
@@ -718,14 +739,18 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             self.assertEqual(cpu.get16(MINISH_RETURN_X), ow_x)
             self.assertEqual(cpu.get16(MINISH_RETURN_Y), ow_y)
             self.assertEqual(cpu.get(INDOORS), 0x01)
-            self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
-            self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x15)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x06)
+            self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x00)
+            self.assertEqual(cpu.get(0x7E0013), 0x80)
+            self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 0x01)
+            self.assertEqual(cpu.get16(MINISH_OOSR_ROOM), 0x0140)
             self.assertEqual(cpu.get16(ROOM_INDEX), 0x0140)
             self.assertEqual(cpu.get16(LINK_X), 0x0100)
             self.assertEqual(cpu.get16(LINK_Y), 0x2980)
             self.assertEqual(cpu.get(CURRENT_MASK), 0x05)
 
             # One frame at $0140 spawn (outside Entry 1 bbox) re-arms ExitHold=0 before walking onto Entry 1
+            cpu.put(IN_GAME_MODE, 0x07)
             cpu.call("MinishWarp_CheckAndTrigger", db=0x62, long_call=True, m8=True, x8=True)
             self.assertFalse(cpu.cpu.c)
             self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x00)
@@ -801,15 +826,20 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                 cpu.put(OW_MAIN_GFX + idx, bval)
                 cpu.put(EXIT_CACHE_MAINGFX + idx, 0xA0 + idx)
 
-            # Frame 1: LinkMain_FrameHook enters $0140 and sets ExitHold=1
+            # Frame 1: LinkMain_FrameHook enters $0140 via Module06_UnderworldLoad and sets ExitHold=1
             cpu.call("LinkMain_FrameHook", db=0x07, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x06)
             self.assertEqual(cpu.get(INDOORS), 0x01)
+            self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 0x01)
             self.assertEqual(cpu.get16(ROOM_INDEX), 0x0140)
             self.assertEqual(cpu.get(MINISH_RETURN_VALID), 0x01)
             self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x01)
 
-            # A room transition cannot clear the latch. The first settled frame can.
+            # A room transition (MOD=$06 or MOD=$07/SUB=$0F) cannot clear the latch. The first settled frame can.
+            cpu.call("LinkMain_FrameHook", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 1)
+            cpu.put(IN_GAME_MODE, 0x07)
+            cpu.put(IN_GAME_SUBMODE, 0x0F)
             cpu.call("LinkMain_FrameHook", db=0x07, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 1)
             cpu.put(IN_GAME_SUBMODE, 0)
@@ -872,8 +902,9 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
 
             cpu.word(LINK_X, ow_x)
             cpu.call("LinkMain_FrameHook", db=0x07, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x06)
             self.assertEqual(cpu.get(INDOORS), 0x01)
+            self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 0x01)
             self.assertEqual(cpu.get16(ROOM_INDEX), 0x0140)
             self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x01)
 
@@ -929,8 +960,9 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
 
             cpu.word(LINK_X, ow_x)
             cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x06)
             self.assertEqual(cpu.get(INDOORS), 0x01)
+            self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 0x01)
             self.assertEqual(cpu.get16(ROOM_INDEX), 0x0140)
             self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x01)
 
@@ -1007,14 +1039,14 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.call("MinishWarp_PreserveMaskOnLoad_DW", db=0x02, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.cpu.a & 0xFF, 0x00)
 
-            # 6) StartupMasks zeros $7ED200..$7ED234 and initializes PendingFacing=$FF ($7ED235)
+            # 6) StartupMasks zeros $7ED200..$7ED23D except PendingFacing=$FF ($7ED235)
             cpu.clear_state()
             for off in range(MINISH_RETURN_END - MINISH_RETURN_CTX):
                 cpu.put(MINISH_RETURN_CTX + off, (0xA0 + off) & 0xFF)
             cpu.call("StartupMasks", db=0x00, long_call=True, m8=True, x8=True)
-            for off in range(MINISH_RETURN_END - MINISH_RETURN_CTX - 1):
-                self.assertEqual(cpu.get(MINISH_RETURN_CTX + off), 0x00)
-            self.assertEqual(cpu.get(MINISH_RETURN_PENDING_FACING), 0xFF)
+            for off in range(MINISH_RETURN_END - MINISH_RETURN_CTX):
+                expected = 0xFF if (MINISH_RETURN_CTX + off) == MINISH_RETURN_PENDING_FACING else 0x00
+                self.assertEqual(cpu.get(MINISH_RETURN_CTX + off), expected, f"off=0x{off:02X}")
         finally:
             cpu.close()
 
@@ -1130,14 +1162,18 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                     cpu.put(CURRENT_MASK, form)
                     cpu.put(MOON_PEARL, 0x01)
                     cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
-                    self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 0x06)
                     self.assertEqual(cpu.get(INDOORS), 0x01)
+                    self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 0x01)
                     self.assertEqual(cpu.get16(ROOM_INDEX), 0x014C)
                     self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (0x18E8, 0x2940))
                     self.assertEqual(cpu.get(LINK_DIR), 0x02)
                     self.assertEqual(cpu.get16(MINISH_RETURN_AREA_ROOM), 0x0058)
 
-                    # Settle 1 frame at north arrival ($18E8, $2940 -> ty=42, outside north bbox 39..41) -> clears ExitHold
+                    # Simulate Module06_UnderworldLoad -> settled UW frame at north arrival ($18E8, $2940 -> ty=42, outside north bbox 39..41)
+                    cpu.call("MinishWarp_ApplyOosrEntrance", db=0x02, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 0x00)
+                    cpu.put(IN_GAME_MODE, 0x07)
                     cpu.put(IN_GAME_SUBMODE, 0x00)
                     cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
                     self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x00)
@@ -1149,6 +1185,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                     cpu.put(LINK_DIR, 0x02)
                     cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
                     self.assertEqual(cpu.get(IN_GAME_MODE), 0x08)
+                    self.assertEqual(cpu.get(0x7E0013), 0x80)
                     self.assertEqual(cpu.get(INDOORS), 0x00)
                     self.assertEqual(cpu.get(OW_AREA), 0x5A)
                     self.assertEqual(cpu.get16(EXIT_CACHE_AREA), 0x005A)
@@ -1157,6 +1194,104 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                     self.assertEqual(cpu.get(MINISH_RETURN_VALID), 0x00)
                     self.assertEqual(cpu.get(MINISH_RETURN_PENDING_FACING), 0x02)
                     self.assertEqual(cpu.get(sfx3_reg), 0x2B)
+        finally:
+            cpu.close()
+
+    def test_e_module06_apply_oosr_entrance_hook_65816(self) -> None:
+        # Verify $028264 hook opcode points to MinishWarp_ApplyOosrEntrance followed by NOP #2
+        hook_pc = _snes_to_pc(0x028264)
+        target = self._sym("MinishWarp_ApplyOosrEntrance")
+        expected_patch = b"\x22" + target.to_bytes(3, "little") + b"\xEA\xEA"
+        self.assertEqual(self.rom_bytes[hook_pc : hook_pc + 6], expected_patch)
+
+        cpu = self._cpu()
+        try:
+            # 1) Passthrough when MinishOosr_Pending == 0: clears $045A/$0458 only, preserves room/coords/regs
+            cpu.clear_state()
+            cpu.put(MINISH_OOSR_PENDING, 0x00)
+            cpu.put(0x7E045A, 0x33)
+            cpu.put(0x7E0458, 0x44)
+            cpu.word(ROOM_INDEX, 0x0104)
+            cpu.word(LINK_X, 0x0978)
+            cpu.word(LINK_Y, 0x21D8)
+            cpu.call("MinishWarp_ApplyOosrEntrance", db=0x02, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.cpu.sp, 0x01FF)
+            self.assertEqual(cpu.get(0x7E045A), 0x00)
+            self.assertEqual(cpu.get(0x7E0458), 0x00)
+            self.assertEqual(cpu.get16(ROOM_INDEX), 0x0104)
+            self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (0x0978, 0x21D8))
+
+            # 2) OOSR override cases covering $014C south/north, $014D single-screen, and $014B mill
+            #    Note: $0AA1 is read from ExpandedRooms_ExtHeaderPtrs -> $22:(hdr+2) if staged (>= $8000),
+            #    else defaults to $03 (shadow ROMs without staged OOSR2 headers fall back cleanly).
+            hdr_ptrs_pc = _snes_to_pc(0x22FE00)
+            cases = [
+                # (label, room, x, y, dir, exp_a6, exp_scx, exp_scy, exp_trigx, exp_trigy, exp_cb_hi)
+                ("014C_south", 0x014C, 0x18E8, 0x29A0, 0x00, 0x02, 0x1870, 0x2910, 0x00EF, 0x0187,
+                 [0x29, 0x28, 0x29, 0x29, 0x18, 0x18, 0x18, 0x19]),
+                ("014C_north", 0x014C, 0x18E8, 0x2940, 0x02, 0x02, 0x1870, 0x2900, 0x00EF, 0x0177,
+                 [0x29, 0x28, 0x29, 0x29, 0x18, 0x18, 0x18, 0x19]),
+                ("014D_minish", 0x014D, 0x1A78, 0x2998, 0x00, 0x00, 0x1A00, 0x2910, 0x007F, 0x0187,
+                 [0x29, 0x28, 0x29, 0x29, 0x1A, 0x1A, 0x1A, 0x1B]),
+                ("014B_mill", 0x014B, 0x16E8, 0x29A0, 0x00, 0x02, 0x1670, 0x2910, 0x00EF, 0x0187,
+                 [0x29, 0x28, 0x29, 0x29, 0x16, 0x16, 0x16, 0x17]),
+            ]
+            for label, room, x, y, d, exp_a6, exp_scx, exp_scy, exp_tx, exp_ty, exp_cb in cases:
+                with self.subTest(case=label):
+                    hdr_ptr = int.from_bytes(self.rom_bytes[hdr_ptrs_pc + (room - 0x140) * 2 : hdr_ptrs_pc + (room - 0x140) * 2 + 2], "little")
+                    exp_gfx = self.rom_bytes[_snes_to_pc(0x220000 | hdr_ptr) + 2] if hdr_ptr >= 0x8000 else 0x03
+
+                    cpu.clear_state()
+                    cpu.put(MINISH_OOSR_PENDING, 0x01)
+                    cpu.put(MINISH_OOSR_DIR, d)
+                    cpu.word(MINISH_OOSR_ROOM, room)
+                    cpu.word(MINISH_OOSR_X, x)
+                    cpu.word(MINISH_OOSR_Y, y)
+                    cpu.put(0x7E045A, 0x77)
+                    cpu.put(0x7E0458, 0x88)
+                    cpu.word(ROOM_INDEX, 0x0104)
+                    cpu.call(
+                        "MinishWarp_ApplyOosrEntrance",
+                        a=0x55AA,
+                        x=0x1234,
+                        y=0x5678,
+                        db=0x02,
+                        long_call=True,
+                        m8=True,
+                        x8=True,
+                    )
+                    self.assertEqual(cpu.cpu.sp, 0x01FF)
+                    self.assertEqual(cpu.cpu.mf, True)
+                    self.assertEqual(cpu.cpu.xf, True)
+                    self.assertEqual(cpu.get(MINISH_OOSR_PENDING), 0x00)
+                    self.assertEqual(cpu.get(0x7E045A), 0x00)
+                    self.assertEqual(cpu.get(0x7E0458), 0x00)
+                    self.assertEqual(cpu.get16(ROOM_INDEX), room)
+                    self.assertEqual(cpu.get16(ROOM_INDEX_B), room)
+                    self.assertEqual(cpu.get16(0x7E048E), room)
+                    self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (x, y))
+                    self.assertEqual(cpu.get(LINK_DIR), d)
+                    self.assertEqual(cpu.get(0x7E00A9), 0x00)
+                    self.assertEqual(cpu.get(0x7E00AA), 0x02)
+                    self.assertEqual(cpu.get(0x7E00A6), exp_a6)
+                    self.assertEqual(cpu.get(0x7E00A7), 0x00)
+                    self.assertEqual(cpu.get(0x7E0AA1), exp_gfx)
+                    self.assertEqual(cpu.get(0x7E040C), 0xFF)
+                    self.assertEqual(cpu.get(0x7E0132), 0xFF)
+                    self.assertEqual(cpu.get16(CAM_X), exp_scx)
+                    self.assertEqual(cpu.get16(0x7E00E0), exp_scx)
+                    self.assertEqual(cpu.get16(0x7E011E), exp_scx)
+                    self.assertEqual(cpu.get16(0x7E0120), exp_scx)
+                    self.assertEqual(cpu.get16(CAM_Y), exp_scy)
+                    self.assertEqual(cpu.get16(0x7E00E6), exp_scy)
+                    self.assertEqual(cpu.get16(0x7E0122), exp_scy)
+                    self.assertEqual(cpu.get16(0x7E0124), exp_scy)
+                    self.assertEqual(cpu.get16(0x7E0618), exp_ty)
+                    self.assertEqual(cpu.get16(0x7E061A), exp_ty + 2)
+                    self.assertEqual(cpu.get16(0x7E061C), exp_tx)
+                    self.assertEqual(cpu.get16(0x7E061E), exp_tx + 2)
+                    got_cb = [cpu.get(0x7E0601 + i * 2) for i in range(8)]
+                    self.assertEqual(got_cb, exp_cb)
         finally:
             cpu.close()
 

@@ -243,6 +243,7 @@ MinishWarp_RestoreReturnCtx:
   STZ.w $010A : STZ.w $010B : STZ.w $04AA : STZ.w $04AB
   STZ.b $9B : STZ.b $5D : STZ.b $46 : STZ.b $4D : STZ.b $50 : STZ.b $5E
   STZ.w $02E0 : STZ.b $56
+  LDA.b #$80 : STA.b $13
   LDA.b #$08 : STA.b $10
   STZ.b $11 : STZ.b $B0
   BRA .done_ok
@@ -394,7 +395,9 @@ MinishWarp_CheckAndTrigger:
   CMP.b $2F : BNE .next_entry
 .dir_ok
   LDA.l MinishDoor_WarpTable+8, X
-  CMP.b #!MINISH_WARP_DST_RETURN : BEQ .trigger_return
+  CMP.b #!MINISH_WARP_DST_RETURN : BNE +
+    JMP .trigger_return
+  +
   CMP.b #!MINISH_WARP_DST_OW : BNE +
     JMP .trigger_ow
   +
@@ -415,7 +418,31 @@ MinishWarp_CheckAndTrigger:
   CMP.b #!MINISH_WARP_ANY_DIR : BEQ .keep_dir_oosr
     STA.b $2F
 .keep_dir_oosr
-  LDA.b #$01 : STA.b $1B
+  LDA.b $1B : BNE .oosr_from_uw
+  ; Overworld -> OOSR room: route through Module06_UnderworldLoad ($10=$06) with
+  ; forced blank ($13=$80) so PPU/VRAM/tilesets/palettes/sprites initialize cleanly.
+  ; MinishWarp_ApplyOosrEntrance ($028264) consumes MinishOosr_Pending before room draw.
+  LDA.b $2F : STA.l MinishOosr_Dir
+  LDA.b #$01 : STA.l MinishOosr_Pending
+  STA.b $1B : STA.w $010A        ; indoors=1, skip OW exit recache (ReturnCtx saved)
+  STA.w $010E                    ; clean house EntranceData[$01] defaults
+  STZ.w $010F
+  STZ.w $04AA : STZ.w $04AB      ; select EntranceData, not SpawnPointData
+  STZ.b $EE : STZ.b $9B
+  STZ.b $5D : STZ.b $46 : STZ.b $4D : STZ.b $50 : STZ.b $5E
+  STZ.w $03F0 : STZ.b $3A
+  STZ.w $0300 : STZ.w $0301 : STZ.w $037A : STZ.w $03EF
+  STZ.w $02E0 : STZ.b $56
+  LDA.b #$80 : STA.b $13
+  LDA.b #$06 : STA.b $10
+  STZ.b $11 : STZ.b $B0
+  REP #$20
+  LDA.l MinishDoor_WarpTable+9, X  : STA.l MinishOosr_Room : STA.b $A0 : STA.b $A2
+  LDA.l MinishDoor_WarpTable+11, X : STA.l MinishOosr_X    : STA.b $22
+  LDA.l MinishDoor_WarpTable+13, X : STA.l MinishOosr_Y    : STA.b $20
+  BRL .found
+
+.oosr_from_uw
   STZ.b $EE
   STZ.b $5D : STZ.b $46 : STZ.b $4D : STZ.b $50 : STZ.b $5E
   STZ.w $02E0 : STZ.b $56
@@ -431,7 +458,9 @@ MinishWarp_CheckAndTrigger:
   BRA .found
 
 .trigger_return
-  JSL MinishWarp_RestoreReturnCtx : BCC .next_entry
+  JSL MinishWarp_RestoreReturnCtx : BCS +
+    JMP .next_entry
+  +
   REP #$20
   LDA.l MinishDoor_WarpTable+11, X : CMP.w #!MINISH_WARP_USE_SAVED : BEQ .keep_ret_x
     STA.b $22
@@ -541,6 +570,7 @@ MinishWarp_CheckAndTrigger:
   STZ.b $9B : STZ.b $5D : STZ.b $46 : STZ.b $4D : STZ.b $50 : STZ.b $5E
   STZ.w $02E0 : STZ.b $56
   LDA.b #$2B : STA.l $7E012F ; SFX3.$2B crisp transporting warp chime
+  LDA.b #$80 : STA.b $13
   LDA.b #$08 : STA.b $10
   STZ.b $11 : STZ.b $B0
   JMP .found
@@ -622,6 +652,160 @@ MinishWarp_PreserveMaskOnLoad_DW:
   RTL
 }
 
+; -----------------------------------------------------------------------------
+; MinishWarp_ApplyOosrEntrance (hook at $028264 in Module06_UnderworldLoad)
+; Replaces `STZ.w $045A : STZ.w $0458` (6 bytes: 9C 5A 04 9C 58 04) immediately
+; before Underworld_LoadAndDrawRoom ($02826A).
+; When MinishOosr_Pending == 0: replays STZ $045A / STZ $0458 and returns.
+; When MinishOosr_Pending != 0: clears MinishOosr_Pending and overrides room ID,
+; Link coords/facing, quadrant ($A9/$AA), camera bounds ($0600..$060F), scroll
+; controllers ($A6/$A7), initial camera scroll ($E2/$E0/$011E/$0120,
+; $E8/$E6/$0122/$0124), camera triggers ($0618..$061E), room main GFX ($0AA1),
+; and cave/house defaults ($040C=$FF, $A4=$00, $6C=$00, $EE=$00, $0132=$FF).
+; Entry/Exit: M=8, X=8, DBR/DP/A/X/Y preserved (safe for wide test calls).
+; -----------------------------------------------------------------------------
+MinishWarp_ApplyOosrEntrance:
+{
+  PHP
+  SEP #$20
+  LDA.l MinishOosr_Pending : BNE .apply
+    STZ.w $045A : STZ.w $0458
+    PLP
+    RTL
+.apply
+  LDA.b #$00 : STA.l MinishOosr_Pending
+  PHB : PEA.w $0000 : PLB : PLB
+  REP #$30
+  PHA : PHX : PHY : PHD
+  LDA.w #$0000 : TCD
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+
+  ; 1) Room ID, Link XY, and house/cave word defaults
+  LDA.l MinishOosr_Room : STA.b $A0 : STA.b $A2 : STA.w $048E
+  LDA.l MinishOosr_X    : STA.b $22
+  LDA.l MinishOosr_Y    : STA.b $20
+  LDA.w #$01F8 : STA.b $EC
+  STZ.w $0696 : STZ.w $0698
+  LDA.w #$0000 : STA.w $0610 : STA.w $0614
+  LDA.w #$0110 : STA.w $0612
+  LDA.w #$0100 : STA.w $0616
+
+  ; 2) BX = (room & $0F) << 1 ($00), BY = (room & $FF0) >> 3 ($01)
+  LDA.b $A0 : AND.w #$000F : ASL A
+  SEP #$20
+  STA.b $00
+  REP #$20
+  LDA.b $A0 : AND.w #$0FF0 : LSR #3
+  SEP #$20
+  STA.b $01
+
+  ; 3) Quadrant: qx = ($23 & 1) -> $A9/$02, qy = ($21 & 1) -> $03, $AA = qy << 1
+  LDA.b $23 : AND.b #$01 : STA.b $A9 : STA.b $02
+  LDA.b $21 : AND.b #$01 : STA.b $03 : ASL A : STA.b $AA
+
+  ; 4) Camera scroll boundaries $0600..$060F (exact EntranceData layout)
+  STZ.w $0600 : STZ.w $0602
+  LDA.b #$10 : STA.w $0604 : STA.w $0606
+  STZ.w $0608 : STZ.w $060A : STZ.w $060C : STZ.w $060E
+  LDA.b $01 : STA.w $0603
+  CLC : ADC.b #$01 : STA.w $0607
+  LDA.b $01 : CLC : ADC.b $03
+  STA.w $0601 : STA.w $0605
+  LDA.b $00 : STA.w $060B
+  CLC : ADC.b #$01 : STA.w $060F
+  LDA.b $00 : CLC : ADC.b $02
+  STA.w $0609 : STA.w $060D
+
+  ; 5) Cave/house byte defaults, facing, default main GFX ($03), scroll controllers
+  LDA.l MinishOosr_Dir : STA.b $2F
+  LDA.b #$FF : STA.w $040C : STA.w $0132
+  STZ.b $A4 : STZ.b $6C : STZ.b $EE : STZ.w $0476
+  STZ.b $A6 : STZ.b $A7
+  LDA.b #$03 : STA.w $0AA1
+
+  ; 6) For OOSR v2 rooms ($0140..$014F), load room header blockset -> $0AA1
+  ;    and check object stream layout byte for horizontal wide scroll ($A6=$02)
+  REP #$20
+  LDA.b $A0 : CMP.w #$0140 : BCC .check_center_x
+  CMP.w #$0150 : BCS .check_center_x
+    SEC : SBC.w #$0140
+    STA.b $04
+    ASL A : TAX
+    LDA.l ExpandedRooms_ExtHeaderPtrs, X
+    CMP.w #$8000 : BCC .check_obj_layout
+      TAX
+      SEP #$20
+      LDA.l $220002, X : STA.w $0AA1
+      REP #$20
+.check_obj_layout
+    LDA.b $04 : ASL A : CLC : ADC.b $04 : TAX
+    LDA.l ExpandedRooms_ExtObjPtrs, X   : STA.b $04
+    LDA.l ExpandedRooms_ExtObjPtrs+1, X : STA.b $05
+    SEP #$20
+    LDA.b $06 : BPL .check_center_x
+    LDY.w #$0001
+    LDA.b [$04], Y
+    AND.b #$1C : ORA.b $AA : ORA.b $A9
+    REP #$20 : AND.w #$00FF : TAX : SEP #$20
+    LDA.b $A9 : BEQ .hmask_l
+      LDA.b #$02 : BRA .hmask_chk
+.hmask_l
+    LDA.b #$01
+.hmask_chk
+    AND.l $02B5AC, X
+    BNE .check_center_x
+      LDA.b #$02 : STA.b $A6
+
+.check_center_x
+  ; Center-straddling spawns (local X in [$00A0, $015F]) enable wide X scroll
+  REP #$20
+  LDA.b $22 : AND.w #$01FF
+  CMP.w #$00A0 : BCC .compute_scroll
+  CMP.w #$0160 : BCS .compute_scroll
+    SEP #$20
+    LDA.b #$02 : STA.b $A6
+    REP #$20
+
+.compute_scroll
+  ; 7) Initial scroll Y = clamp(LinkY - $0068, $0600, $0604)
+  LDA.b $20 : SEC : SBC.w #$0068 : BCC .sy_lo
+  CMP.w $0600 : BCC .sy_lo
+  CMP.w $0604 : BCC .sy_ok
+  LDA.w $0604 : BRA .sy_ok
+.sy_lo
+  LDA.w $0600
+.sy_ok
+  STA.b $E8 : STA.b $E6 : STA.w $0122 : STA.w $0124
+  AND.w #$01FF : CLC : ADC.w #$0077 : STA.w $0618
+  INC A : INC A : STA.w $061A
+
+  ; 8) Initial scroll X: $0608 if single-quad ($A6==0), else clamp(LinkX - $0078, $060A, $060E)
+  LDA.b $A6 : AND.w #$00FF : BNE .sx_wide
+    LDA.w $0608 : BRA .sx_ok
+.sx_wide
+  LDA.b $22 : SEC : SBC.w #$0078 : BCC .sx_lo
+  CMP.w $060A : BCC .sx_lo
+  CMP.w $060E : BCC .sx_ok
+  LDA.w $060E : BRA .sx_ok
+.sx_lo
+  LDA.w $060A
+.sx_ok
+  STA.b $E2 : STA.b $E0 : STA.w $011E : STA.w $0120
+  AND.w #$01FF : CLC : ADC.w #$007F : STA.w $061C
+  INC A : INC A : STA.w $061E
+
+  ; Replay replaced STZ.w $045A : STZ.w $0458
+  SEP #$20
+  STZ.w $045A : STZ.w $0458
+
+  REP #$30
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  PLD : PLY : PLX : PLA
+  PLB
+  PLP
+  RTL
+}
+
 ; Bounds use the standing center in local Tile8 units. Up=$00, Down=$02.
 ; Placed after code so future/test entries expand cleanly toward $62BFC0 without overwriting routines.
 MinishDoor_WarpTable:
@@ -642,6 +826,14 @@ MinishDoor_WarpTable:
 
 MinishWarps_Bank62End:
 assert pc() <= $62BFC0, "Minish warps exceeded Bank $62 range ($62A800-$62BFBF) before OOSR2_CustomCollisionPtrs ($62BFC0)"
+
+; Module06_UnderworldLoad ($028264): replaces STZ.w $045A : STZ.w $0458 (6 bytes).
+assert read4($028264) == $9C045A9C || read1($028264) == $22, "Unexpected Module06 hook site at $028264"
+assert read2($028268) == $0458 || read1($028264) == $22, "Unexpected Module06 hook tail at $028268"
+org $028264 ; @hook module=Masks name=MinishWarp_ApplyOosrEntrance kind=jsl target=MinishWarp_ApplyOosrEntrance expected_m=8 expected_x=8 protected_size=6
+  JSL MinishWarp_ApplyOosrEntrance
+  NOP #2
+assert pc() == $02826A
 
 ; Module06_UnderworldLoad ($028324): replaces JSL Link_CheckIfBunny ($0FFD22).
 assert read4($028324) == $0FFD2222 || read1($028324) == $22, "Unexpected Link_CheckIfBunny hook at $028324"
