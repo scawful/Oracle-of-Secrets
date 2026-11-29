@@ -1700,7 +1700,15 @@ D8A0_BridgeState         = $7ED48A ; 1B: 1 after $00A0 SW bridge switch pressed 
 SkyD8_LoomiDropTmr       = $7ED48B ; 1B: Ow $A4 Loomi flies Farore down countdown (120 -> 0)
 Manta_CloudPadX          = $7ED48C ; 2B: emergency Buoyant Cloud-Puff spring pad X
 Manta_CloudPadY          = $7ED48E ; 2B: emergency Buoyant Cloud-Puff spring pad Y
-TwinMantas_WramEnd       = $7ED490
+Manta_MiniState          = $7ED490 ; 2B: Mini Gyorg 0/1 (0=rest, 1=circle, 2=swoop, 3=pop)
+Manta_MiniTimer          = $7ED492 ; 2B: per-mini state countdown / respawn cooldown
+Manta_MiniAngle          = $7ED494 ; 2B: per-mini circle phase (0..63)
+Manta_MiniVX             = $7ED496 ; 4B (2 words): signed swoop px/f X
+Manta_MiniVY             = $7ED49A ; 4B (2 words): signed swoop px/f Y
+Manta_MiniX              = $7ED49E ; 4B (2 words, center)
+Manta_MiniY              = $7ED4A2 ; 4B (2 words, center)
+Manta_MiniWramEnd        = $7ED4A6
+TwinMantas_WramEnd       = $7ED4A6
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,

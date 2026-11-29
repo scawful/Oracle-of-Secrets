@@ -10,7 +10,8 @@
 !MPose_Spread     = $01 ; wings spread (half at chr $04)
 !MPose_Bank       = $02 ; banking side view (full at chr $08)
 !MPose_Under      = $03 ; silver underbelly, flipped over (half at chr $0C)
-; Green Mini Gyorg (chr $60/$63/$66, 2x2 cells at row 48) and MC orbs ($69/$6B/$6D) are unused so far.
+; Green Mini Gyorgs: 24x24 poses at chr $60/$63/$66 (3 tile columns each, rows 6-8); see Manta_DrawMinisAndCharge.
+; MC orbs (16x16, bleed-free): $69 Gale shot (SP-3), $6B Mother shot (SP-6), $6D small charge flicker.
 
 !MTile_PuffA      = $A0
 !MTile_PuffB      = $A2
@@ -25,6 +26,10 @@
 !MTile_SancBL     = $C4
 !MTile_SancBC     = $C6
 !MTile_Blast      = $C8
+!MTile_MiniA      = $60
+!MTile_OrbGale    = $69
+!MTile_OrbSolar   = $6B
+!MTile_OrbCharge  = $6D
 
 !MProp_Solar      = $2D ; OAM pal 6 (SP-6) | NT1 | prio 2
 !MProp_Gale       = $27 ; OAM pal 3 (SP-3) | NT1 | prio 2

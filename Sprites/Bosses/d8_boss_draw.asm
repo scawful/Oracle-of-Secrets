@@ -123,6 +123,7 @@ Manta_RunCombat:
   JSR Manta_SyncOpenSkyFrame
   JSR Manta_UpdateRidePhysics
   JSR Manta_CheckSwordAndContact
+  JSR Manta_UpdateMinis
 
   LDA.l Manta_HP+0 : ORA.l Manta_HP+1 : BNE .continue
     LDA.b #$30 : STA.l BossKit_Quake
@@ -774,10 +775,13 @@ Manta_CheckReflectedHitManta:
 }
 
 Manta_HurtLinkOrb:
+  LDA.b #$04                           ; bump class 4: one heart
+; A = bump damage class ($01 = half heart).
+Manta_HurtLinkClass:
 {
   PHX
   LDX.w $0FA0
-  LDA.b #$04 : STA.w SprBump, X
+  STA.w SprBump, X
   JSL Sprite_AttemptDamageToPlayerPlusRecoil
   PLX
   RTS
@@ -909,10 +913,8 @@ Manta_RunSanctuary:
 
 Manta_SyncOpenSkyFrame:
 {
+  JSR Manta_SetArenaCamera
   REP #$20
-  LDA.l Manta_OriginX : STA.b $E2
-  LDA.l Manta_OriginY : STA.b $E8
-
   LDA.l Manta_SkyScrollX : INC A : STA.l Manta_SkyScrollX
   LDA.b $1A : AND.w #$0001 : BNE +
     LDA.l Manta_SkyScrollY : INC A : STA.l Manta_SkyScrollY
@@ -1135,6 +1137,7 @@ Sprite_D8Boss_Draw:
     JSR Manta_DrawActivePuffs
     JSR Manta_DrawActiveOrbs
     JSR Manta_DrawActiveDrafts
+    JSR Manta_DrawMinisAndCharge
     PLY : PLX
     RTS
 }
@@ -1194,35 +1197,28 @@ Manta_DrawOneManta:
   RTS
 }
 
-; Draws Solar Mother Manta 0's glowing Dorsal Weakpoint Eye / Stun indicator directly over BG2 body.
+; Draws Solar Mother Manta 0's Dorsal Weakpoint Eye over the BG2 body, only while she is
+; staggered, hurt or flashing (the idle golden dome stays clean). OBJ priority 2: priority 1
+; would sit behind the BG2 body's priority-0 tiles in Mode 1.
 Manta_DrawMotherDorsalEye:
 {
   LDA.l Manta_HP+0 : BEQ .done
+  LDA.b #!MTile_OrbRefl : STA.b $08
+  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .show
+  LDA.b #!MTile_Blast : STA.b $08
+  LDA.l Manta_State+0 : CMP.b #!MState_Hurt : BEQ .show
+  LDA.b #!MTile_OrbA : STA.b $08
+  LDA.l Manta_Flash+0 : BEQ .done
+  .show
+  LDA.b #!MProp_Solar : STA.b $0C      ; SP-6 | NT1 | prio 2
+  LDA.l Manta_Flash+0 : BEQ +
+    LDA.b $1A : AND.b #$02 : BEQ +
+      LDA.b #!MProp_Flash : STA.b $0C  ; SP-5 | NT1 | prio 2
+  +
   REP #$20
   LDA.l Manta_X+0 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
   LDA.l Manta_Y+0 : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
   SEP #$20
-  LDA.b #!MTile_OrbA
-  PHA
-  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BNE +
-    PLA : LDA.b #!MTile_OrbRefl : BRA .eye_tile
-  +
-  CMP.b #!MState_Hurt : BNE +
-    PLA : LDA.b #!MTile_Blast : BRA .eye_tile
-  +
-  PLA
-  .eye_tile
-  STA.b $08
-  LDA.b #!MProp_Solar
-  PHA
-  LDA.l Manta_Flash+0 : BEQ +
-    LDA.b $1A : AND.b #$02 : BEQ +
-      PLA : LDA.b #!MProp_Flash : BRA .props_ready
-  +
-  PLA
-  .props_ready
-  AND.b #$CF : ORA.b #$10              ; prio 1 behind Link's boots while clearly visible on back
-  STA.b $0C
   JSR Manta_EmitOam16
   .done
   RTS
@@ -1320,9 +1316,10 @@ Manta_DrawActiveOrbs:
     TYX
     LDA.l Manta_OrbState, X : BEQ .next
     CMP.b #$02 : BEQ .refl
-      LDA.b #!MTile_OrbA : STA.b $08
-      LDA.l Manta_OrbOwner, X : BNE + : LDA.b #!MProp_Solar : BRA .prop_ok : +
-      LDA.b #!MProp_Gale : BRA .prop_ok
+      LDA.l Manta_OrbOwner, X : BNE +
+        LDA.b #!MTile_OrbSolar : STA.b $08 : LDA.b #!MProp_Solar : BRA .prop_ok
+      +
+      LDA.b #!MTile_OrbGale : STA.b $08 : LDA.b #!MProp_Gale : BRA .prop_ok
     .refl
       LDA.b #!MTile_OrbRefl : STA.b $08
       LDA.b #!MProp_Draft
@@ -1438,6 +1435,9 @@ Manta_DrawSanctuaryUnderLink:
 ; Writes one 16x16 OAM sprite using $04,$05=screenX, $06,$07=screenY, $08=chr, $0C=props, $0D=slot.
 ; Increments $0D if slot < 28. Preserves X.
 Manta_EmitOam16:
+  LDA.b #$02 : STA.b $09
+; $09 = OAM size bit ($00 = 8x8, $02 = 16x16). Clobbers Y.
+Manta_EmitOamSized:
 {
   LDA.b $0D : CMP.b #28 : BCC + : RTS : +
   REP #$20
@@ -1445,11 +1445,10 @@ Manta_EmitOam16:
   LDA.b $04
   CMP.w #$0100 : BCC .x_pos
   CMP.w #$FFF1 : BCC .clip
-    LDA.w #$0003 : BRA .x_ext
+    SEP #$20 : LDA.b $09 : INC A : BRA .x_ext
   .x_pos
-    LDA.w #$0002
+    SEP #$20 : LDA.b $09
   .x_ext
-  SEP #$20
   PHA
   LDY.b $0D
   STA.b ($92), Y
