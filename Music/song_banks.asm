@@ -137,19 +137,30 @@ LoadUnderworldSongsExpanded:
   LDA.b #$1B8000>>0 : STA.b $00
   LDA.b #$1B8000>>8 : STA.b $01
   LDA.b #$1B8000>>16
-  JSL $00891D ; vanilla UW chain; the SPC restarts the engine at $0800
+  JSL $00891D ; vanilla UW chain
 
-  ; Same re-entry as the cold loader: resend $FF until the loader posts $BBAA.
-.restart_wait
-  REP #$20
-  LDA.w $2140
-  CMP.w #$BBAA
-  BEQ .restart_ready
-  SEP #$20
+  ; The engine's Data_Loader (SongCommand_FF) returns to the main loop; it
+  ; does not restart at $0800. Synchronize only acts when port 0 differs from
+  ; the last command in $08, which still holds $FF. So present $00 (a no-op
+  ; command) for ~20 ms, then $FF, and wait for the loader's $BBAA. Retry the
+  ; pair if the engine missed it.
+  PHP
+  REP #$10
+.restart
+  STZ.w $2140
+  LDX.w #$2000
+.hold_zero
+  DEX : BNE .hold_zero
   LDA.b #$FF : STA.w $2140
-  BRA .restart_wait
+  LDX.w #$0000
+.restart_wait
+  LDA.w $2140 : CMP.b #$AA : BNE .not_ready
+  LDA.w $2141 : CMP.b #$BB : BEQ .restart_ready
+.not_ready
+  DEX : BNE .restart_wait
+  BRA .restart
 .restart_ready
-  SEP #$20
+  PLP
 
   LDA.b #UWExtSongChain>>0 : STA.b $00
   LDA.b #UWExtSongChain>>8 : STA.b $01
