@@ -45,24 +45,20 @@
 
 ; Windmill Owl ($63) message. PLACEHOLDER: $0146 is Kaepora's Soaring text;
 ; scawful writes and approves the windmill Owl's own text.
-!EonOwl_Windmill_SoaringMsg = $0146
+!EonOwl_Windmill_AbyssMsg = $0146
 
 Sprite_EonOwl_Long:
 {
   PHB : PHK : PLB
-  ; If it is not the Hall of Secrets map
+  ; Light World map $0E, the church crypt (formerly the Hall of Secrets):
+  ; Kaepora teaches the Song of Soaring once Link owns the Ocarina, with no
+  ; dungeon gate (scawful 2026-11-28). Link comes here after D2 for the
+  ; Lens of Truth. One talk per save (EonOwl_KaeporaTalked); saves that
+  ; learned Soaring before that flag existed also skip him.
   LDA.b $8A : CMP.b #$0E : BNE .NotGaebora
-    ; Require the first six essences; D7 must not remove a missed-song teacher.
-     LDA.l $7EF37A : AND.b #$77 : CMP.b #$77 : BNE .Despawn
-        ; One talk per save (EonOwlFlags bit 2). Soaring is learned after D1
-        ; from the windmill Owl (decisions.org 2026-11-23), so the song is no
-        ; longer the despawn signal.
+     LDA.l Flute : BEQ .Despawn
         LDA.l EonOwlFlags : AND.b #!EonOwl_KaeporaTalked : BNE .Despawn
-        ; Saves from before bit 2 learned Soaring here: Soaring without the
-        ; windmill Owl's bit 3 means Kaepora already talked.
-        LDA.l EonOwlFlags : AND.b #!EonOwl_SoaringTaught : BNE .ShowGaebora
         LDA.b #$03 : JSL Ocarina_SongLearned_Long : BCS .Despawn
-        .ShowGaebora
           LDA.b #$01 : STA.w SprSubtype, X
           JSR Sprite_KaeporaGaebora_Draw
           JMP .HandleSprite
@@ -151,15 +147,14 @@ Sprite_EonOwl_Prep:
     .no_arrival_owl
       STZ.w SprState, X
   .not_arrival
-  ; Windmill appearance (Abyss large area $63, Yesterwind): teaches the Song
-  ; of Soaring once Link owns the Ocarina, not on a D1 gate (scawful
-  ; 2026-11-28). Once per save (EonOwl_SoaringTaught); absent without the
-  ; Ocarina or once Soaring is learned.
-  ; Needs an Eon Owl placed on $63/$64 by scawful (not placed yet).
+  ; Windmill appearance (Abyss large area $63, Yesterwind): Kaepora gives the
+  ; Song of Soaring; this Owl then teaches flying to Eon Abyss spots
+  ; (scawful 2026-11-28). Shown once Soaring is learned, once per save
+  ; (EonOwl_AbyssSoaringTaught). Needs an Eon Owl placed on $63/$64 by
+  ; scawful (not placed yet).
   LDA.w AreaIndex : CMP.b #$63 : BNE .not_windmill
-    LDA.l Flute : BEQ .no_windmill_owl
-    LDA.l EonOwlFlags : AND.b #!EonOwl_SoaringTaught : BNE .no_windmill_owl
-    LDA.b #$03 : JSL Ocarina_SongLearned_Long : BCC .not_windmill
+    LDA.l EonOwlFlags : AND.b #!EonOwl_AbyssSoaringTaught : BNE .no_windmill_owl
+    LDA.b #$03 : JSL Ocarina_SongLearned_Long : BCS .not_windmill
     .no_windmill_owl
       STZ.w SprState, X
   .not_windmill : JSL EonOwl_Garrison_Prep
@@ -205,14 +200,13 @@ Sprite_EonOwl_Main:
       %ShowUnconditionalMessage($01FA)
       BRA .message_shown
     .not_arrival_owl
-    ; Windmill appearance ($63): grant the Song of Soaring and mark it done.
+    ; Windmill appearance ($63): unlock Abyss Soaring (no song grant).
     LDA.w AreaIndex : CMP.b #$63 : BNE .not_windmill_owl
-      LDA.l EonOwlFlags : ORA.b #!EonOwl_SoaringTaught : STA.l EonOwlFlags
-      ; PLACEHOLDER: Kaepora's Soaring text until scawful approves the
-      ; windmill Owl's own message. Its yes/no answer is ignored here.
-      %ShowUnconditionalMessage(!EonOwl_Windmill_SoaringMsg)
-      LDA.b #$03 : JSL Ocarina_GrantSong_Long
-      LDA.b #$3E : STA.w $012E ; Centered Song of Soaring learned sound
+      LDA.l EonOwlFlags : ORA.b #!EonOwl_AbyssSoaringTaught : STA.l EonOwlFlags
+      ; PLACEHOLDER: Kaepora's $0146 until scawful writes and approves the
+      ; windmill Owl's own text. Its yes/no answer is ignored here.
+      %ShowUnconditionalMessage(!EonOwl_Windmill_AbyssMsg)
+      LDA.b #$3E : STA.w $012E ; Centered Song of Soaring sound
       BRA .message_shown
     .not_windmill_owl
     ; Mark the $5A Girl Maku cue as done now, so leaving during the

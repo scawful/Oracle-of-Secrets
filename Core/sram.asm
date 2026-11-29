@@ -558,7 +558,7 @@ EonOwlFlags             = $7EF3A7
 !EonOwl_ArrivalTalked      = $01  ; bit 0 - first Abyss appearance done
 !EonOwl_SwordTalked        = $02  ; bit 1 - second Abyss appearance ($E6) done
 !EonOwl_KaeporaTalked      = $04  ; bit 2 - Kaepora ($0E) talk done
-!EonOwl_SoaringTaught      = $08  ; bit 3 - windmill Owl ($63) taught Soaring
+!EonOwl_AbyssSoaringTaught = $08  ; bit 3 - windmill Owl ($63) taught Abyss Soaring
 
 ; ---------------------------------------------------------
 ; Water Gate States ($7EF411)
