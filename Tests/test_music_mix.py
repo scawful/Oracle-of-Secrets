@@ -732,6 +732,9 @@ class TestMusicMixMastering(unittest.TestCase):
             "song_of_healing.asm": (1, 0, 681, "302f63f864a035ea"),
             "ww_ganondorf.asm": (2, 1, 2196, "a610b4d0addec939"),
             "dungeon_theme.asm": (1, 0, 429, "9d318ae5fd5b28a5"),
+            "boss_sky_mother.asm": (2, 1, 817, "b8943a23ddb5959d"),
+            "boss_spire_gale.asm": (2, 1, 1164, "11c26fdb89e6c0d3"),
+            "boss_final_battle.asm": (2, 1, 676, "688af41070df7547"),
         }
         for filename, (exp_secs, exp_loop, exp_notes, exp_fp) in expected_structure.items():
             song = self.songs[filename]
