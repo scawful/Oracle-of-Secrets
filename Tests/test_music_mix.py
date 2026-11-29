@@ -76,7 +76,13 @@ ACTIVE_TRACKS = (
     ("song_of_healing.asm", "SongOfHealingTheme", "uwmain"),
     ("ww_ganondorf.asm", "GanondorfBattle", "uwaux"),
     ("dungeon_theme.asm", "DungeonTheme", "uwaux"),
+    ("boss_sky_mother.asm", "BossSkyMother", "uwextaux"),
+    ("boss_spire_gale.asm", "BossSpireGale", "uwextaux"),
 )
+
+# Boss tracks: every channel of a section must last exactly as long as
+# channel 0 (the "echo" lead of Spire Gale may run one 8th longer).
+BOSS_TRACKS = ("boss_sky_mother.asm", "boss_spire_gale.asm")
 
 
 def lorom_pc(addr: int) -> int:
@@ -92,6 +98,10 @@ def rom_to_aram(bank_kind: str, snes_addr: int) -> int:
         return snes_addr - 0x1B8004 + 0xD000
     if bank_kind == "uwaux":
         return snes_addr - 0x1BACC7 + 0x2B00
+    if bank_kind == "uwextaux":
+        return snes_addr - 0x208004 + 0x3640
+    if bank_kind == "uwextmain":
+        return snes_addr - 0x2085C8 + 0xFCC0
     raise ValueError(f"Unknown bank kind: {bank_kind}")
 
 
@@ -106,7 +116,13 @@ function owmain_aram(x) = x-owrom($1A9EF9)+$D000
 function owaux_aram(x) = x-owrom($1ACCAB)+$2B00
 function uwmain_aram(x) = x-$1B8004+$D000
 function uwaux_aram(x) = x-$1BACC7+$2B00
+function uwextaux_aram(x) = x-$208004+$3640
+function uwextmain_aram(x) = x-$2085C8+$FCC0
 
+!UWExtAuxAram = $3640
+!UWExtAuxSize = $05C0
+!UWExtMainAram = $FCC0
+!UWExtMainSize = $0300
 !SongAuxAramLimit = $3938
 !SongAuxAramOWLimit = $3C00
 LoadIntroSongBankExpanded = $20EF80
@@ -150,6 +166,16 @@ UWSongChainEnd:
   dw $0000, $0800
 assert uwaux_aram(UWSongChainEnd) <= !SongAuxAramLimit, "UW aux block overruns ARAM"
 assert pc() <= $1BB800, "UW aux songs overrun the bank $1B free run"
+assert uwaux_aram(UWSongChainEnd) <= !UWExtAuxAram, "UW aux block reaches the UW extension block"
+
+; Underworld extension chain: boss songs
+org $208000
+UWExtSongChain:
+  dw !UWExtAuxSize, !UWExtAuxAram
+incsrc "{MUSIC_DIR / 'boss_sky_mother.asm'}"
+incsrc "{MUSIC_DIR / 'boss_spire_gale.asm'}"
+UWExtAuxEnd:
+assert pc() <= $208004+!UWExtAuxSize, "UW ext aux songs overrun ARAM $3C00"
 """
     with tempfile.TemporaryDirectory(prefix="oos-music-mix-") as tmp:
         d = Path(tmp)
@@ -282,9 +308,10 @@ def parse_song(aram: bytearray, base_aram: int) -> dict:
             local_eon = sec_eon_before_mid_changes
             dur = 0
             ch_notes = 0
+            ch_ticks = 0
 
             def walk(addr: int, depth: int = 0) -> None:
-                nonlocal mv, eon, evol, efb, local_eon, dur, ch_notes, total_note_events
+                nonlocal mv, eon, evol, efb, local_eon, dur, ch_notes, ch_ticks, total_note_events
                 cur = addr
                 while True:
                     b = aram[cur]
@@ -304,6 +331,7 @@ def parse_song(aram: bytearray, base_aram: int) -> dict:
                             inst_cv_pairs.append((st["inst"], st["cv"]))
                             inst_eon_pairs.append((st["inst"], local_eon))
                         ch_notes += 1
+                        ch_ticks += dur
                         total_note_events += 1
                         musical_tokens.append(("n", si, ch, b, dur))
                     elif b == 0xEF:
@@ -363,6 +391,7 @@ def parse_song(aram: bytearray, base_aram: int) -> dict:
                 "inst_cv_pairs": list(dict.fromkeys(inst_cv_pairs)),
                 "inst_eon_pairs": list(dict.fromkeys(inst_eon_pairs)),
                 "notes": ch_notes,
+                "ticks": ch_ticks,
             }
 
         # Static S-DSP multi-voice headroom calculation for this section
@@ -428,6 +457,8 @@ class TestMusicMixMastering(unittest.TestCase):
             "SongOfHealingTheme": "SongOfHealingThemeEnd",
             "GanondorfBattle": "GanondorfBattleEnd",
             "DungeonTheme": "UWSongChainEnd",
+            "BossSkyMother": "BossSkyMotherEnd",
+            "BossSpireGale": "BossSpireGaleEnd",
         }
         cls.songs: dict[str, dict] = {}
         for filename, label, bank_kind in ACTIVE_TRACKS:
@@ -470,6 +501,18 @@ class TestMusicMixMastering(unittest.TestCase):
         uw_end = self.labels["UWSongChainEnd"]
         self.assertLessEqual(rom_to_aram("uwaux", uw_end), 0x3938)
         self.assertLessEqual(uw_end + 4, 0x1BB800)
+        self.assertLessEqual(rom_to_aram("uwaux", uw_end), 0x3640)
+        # UW extension aux block: ARAM $3640-$3BFF
+        self.assertLessEqual(rom_to_aram("uwextaux", self.labels["UWExtAuxEnd"]), 0x3C00)
+
+    def test_boss_track_channel_lengths(self) -> None:
+        for filename in BOSS_TRACKS:
+            for si, sec in enumerate(self.songs[filename]["sections"]):
+                ticks = {ch: info["ticks"] for ch, info in sec["channels"].items()}
+                self.assertEqual(ticks[0] % 0x120, 0, f"{filename} sec{si} ch0 not whole 4/4 bars: {ticks}")
+                for ch, t in ticks.items():
+                    self.assertGreaterEqual(t, ticks[0], f"{filename} sec{si} ch{ch} shorter than ch0: {ticks}")
+                    self.assertLessEqual(t - ticks[0], 0x24, f"{filename} sec{si} ch{ch} longer than ch0: {ticks}")
 
     def test_master_volume_ceilings(self) -> None:
         for filename, song in self.songs.items():
