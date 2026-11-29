@@ -1,7 +1,7 @@
 {
  "profile": "zora_jabu_chambers",
- "source_rom_sha256": "2a05f537b865fcdc5b730c893d7091c81474c025b2f46350136818c1123d185e",
- "base_rom_sha256": "2a05f537b865fcdc5b730c893d7091c81474c025b2f46350136818c1123d185e",
+ "source_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
+ "base_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
  "reference_rom_sha256": null,
  "note": "Wing 4 Zora/Jabu MC 4-tile words.",
  "classes": {

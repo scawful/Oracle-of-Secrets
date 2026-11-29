@@ -5,9 +5,9 @@
  "profile": "s1_shrine_wisdom",
  "stream_bank": "0x72",
  "sync_style": "0x9A",
- "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "origin_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "source_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
+ "origin_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
+ "base_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
  "rooms": [
   "07A",
   "08A",
@@ -26,7 +26,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "s1_shrine_wisdom.slot1.txt",
-   "decoded_sha256": "1ac340987b686d2adde24c9ffec0936da0d83ad30239fc5f8d16baa7b26c7e9e"
+   "decoded_sha256": "b375c7efd557f1dcdca38e98e8f1626869ba4b16ba1db3113fae218a3dcb2174"
   },
   {
    "slot": 3,
@@ -34,7 +34,7 @@
    "remap_from": "0x62",
    "copy_of": "0x62",
    "source": "s1_shrine_wisdom.slot3.txt",
-   "decoded_sha256": "1e267d2dd12b45752a16e6e334e5486e63a942af9b01c0cdd1b3e7534872c995"
+   "decoded_sha256": "875ac02671a7321cc851b8ed4a2fda042d9ece778b48f519df34e931e79482dc"
   },
   {
    "slot": 5,
@@ -42,7 +42,7 @@
    "remap_from": "0x26",
    "copy_of": "0x26",
    "source": "s1_shrine_wisdom.slot5.txt",
-   "decoded_sha256": "55d69aea89944d2c3a34da537626a5109a51d105e798feabbed59eefe8996552"
+   "decoded_sha256": "41aae9f0c1e8c91788abe3097660dd02c39f0feec1ab8f1b27038487d19f9100"
   },
   {
    "slot": 6,
@@ -50,7 +50,7 @@
    "remap_from": "0x1B",
    "copy_of": "0x1B",
    "source": "s1_shrine_wisdom.slot6.txt",
-   "decoded_sha256": "d5d148a620d4078ddadb7096b1483d142eb5400b73d338836b534ed1b4199e60"
+   "decoded_sha256": "c47adbbc4b643b92239dbbc38a6430224252ae6dd8caadfb786d0c937528bfce"
   }
  ],
  "char_map": {},
@@ -102,18 +102,12 @@
   "07B",
   "07C",
   "07F",
-  "0C0",
   "0C1",
-  "0C2",
-  "0C3",
-  "0C4",
-  "0C5",
   "0C7",
   "0C8",
   "0C9",
   "0CE",
   "0CF",
-  "0D1",
   "0D2",
   "0D3",
   "0D4",
@@ -124,27 +118,16 @@
   "0D9",
   "0DE",
   "0DF",
-  "0E8",
   "0EB",
   "0F0",
   "0F3",
   "0F5",
-  "0F8",
   "0FB",
   "146",
   "147",
-  "14C",
-  "14D",
   "14E",
-  "14F",
-  "15C",
-  "15D",
   "15E",
-  "15F",
-  "16C",
-  "16D",
   "16E",
-  "16F",
   "172",
   "173",
   "174",
@@ -153,15 +136,8 @@
   "177",
   "178",
   "179",
-  "17C",
-  "17D",
   "17E",
-  "17F",
   "18B",
-  "1A4",
-  "1A6",
-  "1A7",
-  "1AE",
   "1AF"
  ],
  "tile_types": {
@@ -280,7 +256,7 @@
   ]
  },
  "blocked": [],
- "free_chars_left": 35,
+ "free_chars_left": 39,
  "note": "S1 Shrine of Wisdom \u2014 MC Deepwood Emerald-Slate 4-Tile Temple Walls & Doors",
  "classes": [
   "001",
@@ -324,7 +300,7 @@
  ],
  "door_frames": {
   "pattern_lookup": "Oracle_S1WisdomDoor_PatternLookup",
-  "grand_exit_s": "Oracle_S1WisdomArt_Grandexit_S",
+  "grand_exit_s": null,
   "stair_up_n": "Oracle_S1WisdomArt_StairUp_N",
   "stair_down_n": "Oracle_S1WisdomArt_StairDown_N",
   "json": "Dungeons/Data/mc_kits/s1_shrine_wisdom/s1_wisdom_door_frames.json"

@@ -471,7 +471,7 @@
    }
   ]
  },
- "note": "Room $059 Royal Throne Hall: preserves $64A000..$64ACC4 Slot 3/5/6 crest & paired arches + adds 4-tile MC marble walls/DFR1 via Castle Slot 0/1/2 sync_streams.",
+ "note": "Room $059 Royal Throne Hall: preserves $64A000..$64ACC4 Slot 3/5/6 crest & paired arches + adds 4-tile MC marble walls via Castle Slot 0/1/2 sync_streams; DFR1 frames reuse the Castle door tiles on the room's Pal 5 wall row, and the south exit stays the native fancy exit.",
  "sync_streams": [
   {
    "remap_from": "0x00",
@@ -523,10 +523,10 @@
   "10F"
  ],
  "door_frames": {
-  "pattern_lookup": "Oracle_D3CastleDoor_PatternLookup",
-  "grand_exit_s": "Oracle_D3CastleArt_Grandexit_S",
-  "stair_up_n": "Oracle_D3CastleArt_StairUp_N",
-  "stair_down_n": "Oracle_D3CastleArt_StairDown_N",
-  "json": "Dungeons/Data/mc_kits/d3_kalyxo_castle/d3_castle_door_frames.json"
+  "pattern_lookup": "Oracle_D3ThroneDoor_PatternLookup",
+  "grand_exit_s": null,
+  "stair_up_n": "Oracle_D3ThroneArt_StairUp_N",
+  "stair_down_n": "Oracle_D3ThroneArt_StairDown_N",
+  "json": "Dungeons/Data/mc_kits/d3_kalyxo_throne_059/d3_throne_door_frames.json"
  }
 }

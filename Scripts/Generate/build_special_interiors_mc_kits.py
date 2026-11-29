@@ -30,6 +30,28 @@ TRI_ROW2 = [0x0C43, 0x18E7, 0x296B, 0x3DF0, 0x5295, 0x673A, 0x7BDF]
 TRI_ROW3_HI = [0x0842, 0x14A5, 0x2549, 0x35EE, 0x4A93, 0x5F38, 0x77DE]
 
 
+def _fancy_exit_chars(rom: bytes) -> frozenset[int]:
+    """Chars of the native south fancy dungeon exit (obj2656, 10x8, door types $0A/$0C)."""
+    first, count = 0x00C1A8, 80
+    pc = imc._snes_pc(first)
+    return frozenset(int.from_bytes(rom[pc + 2 * k:pc + 2 * k + 2], "little") & 0x3FF for k in range(count))
+
+
+def _drop_grand_exit(kit_id: str, prefix: str, door_frames: dict[str, str]) -> None:
+    """Restore the native fancy exit: no DFR1 Grandexit_S label, JSON entry or table pointer."""
+    label = f"{prefix}Art_Grandexit_S"
+    mc_dir = imc.MC_KITS_DIR / kit_id
+    asm_path = mc_dir / f"{kit_id}_door_patterns.asm"
+    lines = asm_path.read_text(encoding="utf-8").splitlines()
+    assert f"{label}:" in lines and lines[lines.index(f"{label}:") + 1].endswith(":"), f"{label} not empty"
+    asm_path.write_text("\n".join(ln for ln in lines if ln != f"{label}:") + "\n", encoding="utf-8")
+    json_path = mc_dir / f"{kit_id}_door_frames.json"
+    doc = json.loads(json_path.read_text(encoding="utf-8"))
+    doc.pop("south_fancy_exit", None)
+    json_path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    door_frames["grand_exit_s"] = None
+
+
 def _blank_tile() -> list[list[int]]:
     return [[0] * 8 for _ in range(8)]
 
@@ -60,7 +82,7 @@ def _synthesize_inner_nw(n_2x4: list[list[list[list[int]]]], w_4x2: list[list[li
     return grid
 
 
-def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image, grave: Image.Image) -> tuple[dict[str, object], int]:
+def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image) -> tuple[dict[str, object], int]:
     """Build $A3 zora_jabu_chambers (105, 130..134, bs=$01, pal=$0A) in Bank $65 slice 1."""
     pools = imc.compute_safe_free_pool(
         ZORA_JABU_ROOMS,
@@ -96,12 +118,8 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image, grave: Ima
         include_timber_trims=False,
     )
 
-    # Fix 0x130 South tp=$0E white skull via CaveMouth_26F6 ($0C8,$0C9,$0D8,$0D9 in Slot 3 $08)!
-    mouth_2x2 = imc.crop_patch_grid(grave, 320, 224, 2, 2, r_wall)
-    atlas.put_fixed_char(0x0C8, mouth_2x2[0][0])
-    atlas.put_fixed_char(0x0C9, mouth_2x2[0][1])
-    atlas.put_fixed_char(0x0D8, mouth_2x2[1][0])
-    atlas.put_fixed_char(0x0D9, mouth_2x2[1][1])
+    # 0x130 South Cave Exit (tp=$0E, CaveMouth_26F6) keeps master's native mouth art:
+    # $0C8/$0C9/$0D8/$0D9 stay reserved (extra_reserve above) and untouched.
 
     # Doors in Slot 3 ($08) from minish_dungeon_03 matching Zora/Jabu temple stone walls (Passage, Key, Shutter)
     door_slots = [3, 2]
@@ -213,7 +231,7 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image, grave: Ima
             }),
         },
         "door_frames": door_frames,
-        "note": "Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors, and 0x130 CaveMouth white-skull fix.",
+        "note": "Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors; 0x130 Cave Exit keeps native mouth art.",
     }
     (imc.KITS_DIR / "zora_jabu_chambers.kit.json").write_text(json.dumps(kdoc, indent=1) + "\n", encoding="utf-8")
     imc.write_words_json("zora_jabu_chambers", wall_classes, "Wing 4 Zora/Jabu MC 4-tile words.", rom)
@@ -222,7 +240,7 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image, grave: Ima
         "Wing 4 Zora Shrine & Jabu Chambers ($A3) — MC 4-Tile Water Stone & Doors (2p 3BPP)",
         [
             (2, "primary", "Slot 2 ($15) — Water-Temple 4-Tile Walls & Corners ($080-$0BF)", atlas.slots_tiles[2]),
-            (3, "bronze", "Slot 3 ($08) — MC Doors, Shutters & 0x130 CaveMouth ($0C0-$0FF)", atlas.slots_tiles[3]),
+            (3, "bronze", "Slot 3 ($08) — MC Doors & Shutters ($0C0-$0FF)", atlas.slots_tiles[3]),
         ],
         ZORA_ROW2,
         {"bronze": ZORA_ROW3_HI},
@@ -269,7 +287,8 @@ def build_goron_storage() -> None:
 
 def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
     """Build $A5 triforce_sanctuary (000, 010, bs=$13, pal=$20) in Bank $65 slice 1 (Slot 2 $10 only)."""
-    pools = imc.compute_safe_free_pool(TRIFORCE_ROOMS, [2], rom=rom)
+    # 010 South Fancy Dungeon Exit keeps master's native ornate exit (obj2656): reserve its chars.
+    pools = imc.compute_safe_free_pool(TRIFORCE_ROOMS, [2], extra_reserve=set(_fancy_exit_chars(rom)), rom=rom)
     atlas = imc.TileAtlas(rom, {2: 0x10}, pools)
     r_wall = swk.ramp_rgb_from_words(TRI_ROW2)
     r_key = swk.ramp_rgb_from_words(TRI_ROW3_HI)
@@ -307,20 +326,6 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
     pass_w_g = _fill_zero_as_void(_clear_throat(pass_w_g, [(2, 2), (2, 3), (3, 2), (3, 3)]))
     w_pass_w = atlas.alloc_grid(pass_w_g, 2, [2])
     w_pass_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_pass_w]
-
-    # 10x6 Royal GrandExit S (0x010 South tp=$0A!): symmetric 5x6 half reusing S coping bottom + ornate pillars!
-    # Rows 0..1 overhang 16px above the 32px south wall onto 0x010's green octagonal floor, so keep rows 0..1 $FFFF
-    # while keeping rows 2..5 (wall columns, pillars, threshold, and portal throat) 100% solid opaque!
-    grand_half = imc.crop_patch_grid(mc01, 320, 208, 5, 6, r_wall, transparent_colors=mc_mag)
-    for r in range(6):
-        if r >= 2:
-            grand_half[r][0] = s_2x4[r - 2][0]
-    grand_s_raw = [row + [imc.flip_tile8(t, True, False) for t in reversed(row)] for row in grand_half]
-    grand_s_bottom = _fill_zero_as_void(
-        _clear_throat(grand_s_raw[2:], [(r, c) for r in (0, 1) for c in (3, 4, 5, 6)] + [(0, 2), (0, 7)])
-    )
-    w_grand_s_bottom = atlas.alloc_grid(grand_s_bottom, 2, [2])
-    w_grand_s = [["$FFFF"] * 10, ["$FFFF"] * 10] + w_grand_s_bottom
 
     # Passage_N/S: reuse N wall tiles for top/side frames with opaque solid dark portal throat
     void_w = atlas.alloc_tile(imc.solid_void_tile(), 2, [2])
@@ -363,10 +368,11 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
         "$66BB00",
         "$66BFFF",
         stamps,
-        grand_exit_s=w_grand_s,
+        grand_exit_s=[],
         stair_up_n=stair_up,
         stair_down_n=stair_dn,
     )
+    _drop_grand_exit("triforce_sanctuary", "Triforce", door_frames)
 
     sheets = imc.write_kit_sheets("triforce_sanctuary", atlas)
     lz2_bytes = (imc.KITS_DIR / "triforce_sanctuary.slot2.lz2").stat().st_size
@@ -401,15 +407,15 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
             }),
         },
         "door_frames": door_frames,
-        "note": "Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls, Passage_W, and 10x6 GrandExit_S.",
+        "note": "Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls and Passage_W; 010 S keeps the native fancy exit.",
     }
     (imc.KITS_DIR / "triforce_sanctuary.kit.json").write_text(json.dumps(kdoc, indent=1) + "\n", encoding="utf-8")
     imc.write_words_json("triforce_sanctuary", wall_classes, "Triforce Sanctuary 000/010 MC 4-tile words.", rom)
     imc.pack_yaze_editable_mc_kit(
         "triforce_sanctuary",
-        "Wing 4 Triforce Sanctuary ($A5, 000/010 LW) — MC Royal Stone, GrandExit & Passage (1p 3BPP)",
+        "Wing 4 Triforce Sanctuary ($A5, 000/010 LW) — MC Royal Stone & Passage (1p 3BPP)",
         [
-            (2, "primary", "Slot 2 ($10) — Minish Castle 4-Tile Stone, Passage_W & 10x6 GrandExit_S ($080-$0BF)", atlas.slots_tiles[2]),
+            (2, "primary", "Slot 2 ($10) — Minish Castle 4-Tile Stone & Passage_W ($080-$0BF)", atlas.slots_tiles[2]),
         ],
         TRI_ROW2,
         {"bronze": TRI_ROW3_HI},
@@ -424,10 +430,9 @@ def build_wing4() -> dict[str, int]:
     rom = imc.resolve_base_rom()
     md03 = Image.open(imc.resolve_donor("minish_dungeon_03.png"))
     md04 = Image.open(imc.resolve_donor("minish_dungeon_04.png"))
-    grave = Image.open(imc.resolve_donor("minish_graveyard_01.png"))
     mc01 = Image.open(imc.resolve_donor("minish_castle_01.png"))
 
-    _, zj_bytes = build_zora_jabu(rom, md03, md04, grave)
+    _, zj_bytes = build_zora_jabu(rom, md03, md04)
     build_goron_storage()
     tri_bytes = build_triforce_sanctuary(rom, mc01)
     total_slice1 = zj_bytes + tri_bytes

@@ -14663,8 +14663,8 @@
       "tile_layout": {
         "kind": "linear_4bpp",
         "sheet_width": 128,
-        "sheet_height": 128,
-        "compiled_bytes": 8192,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
         "pages": [
           {
             "offset": 0,
@@ -14675,25 +14675,19 @@
           {
             "offset": 2048,
             "hex": "0x0800",
-            "palette": "doors",
-            "label": "Slot 2 \u2014 s2_shrine_power"
-          },
-          {
-            "offset": 4096,
-            "hex": "0x1000",
             "palette": "primary",
             "label": "Slot 3 \u2014 s2_shrine_power"
           },
           {
-            "offset": 6144,
-            "hex": "0x1800",
+            "offset": 4096,
+            "hex": "0x1000",
             "palette": "doors",
             "label": "Slot 5 \u2014 s2_shrine_power"
           }
         ]
       },
       "guardrails": {
-        "max_bytes": 8192,
+        "max_bytes": 6144,
         "allowed_indices": [
           0,
           1,
@@ -14704,7 +14698,7 @@
           6,
           7
         ],
-        "dma_budget": "4x 3BPP Bank-$72 WallSel_RemapBg sheets",
+        "dma_budget": "3x 3BPP Bank-$72 WallSel_RemapBg sheets",
         "strict_gutters": true
       }
     },
@@ -15123,7 +15117,7 @@
             "offset": 2048,
             "hex": "0x0800",
             "palette": "bronze",
-            "label": "Slot 3 ($08) \u2014 MC Doors, Shutters & 0x130 CaveMouth ($0C0-$0FF)"
+            "label": "Slot 3 ($08) \u2014 MC Doors & Shutters ($0C0-$0FF)"
           }
         ]
       },
@@ -15146,7 +15140,7 @@
     {
       "id": "triforce_sanctuary",
       "category": "dungeon_kits",
-      "label": "Wing 4 Triforce Sanctuary ($A5, 000/010 LW) \u2014 MC Royal Stone, GrandExit & Passage (1p 3BPP)",
+      "label": "Wing 4 Triforce Sanctuary ($A5, 000/010 LW) \u2014 MC Royal Stone & Passage (1p 3BPP)",
       "compiled_4bpp": "Data/graphics/editable/mc_kits/triforce_sanctuary/triforce_sanctuary_yaze_4bpp.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/mc_kits/triforce_sanctuary/triforce_sanctuary_editable.png",
@@ -15210,7 +15204,7 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 2 ($10) \u2014 Minish Castle 4-Tile Stone, Passage_W & 10x6 GrandExit_S ($080-$0BF)"
+            "label": "Slot 2 ($10) \u2014 Minish Castle 4-Tile Stone & Passage_W ($080-$0BF)"
           }
         ]
       },

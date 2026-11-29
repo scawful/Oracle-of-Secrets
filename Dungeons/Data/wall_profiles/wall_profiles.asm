@@ -15,8 +15,8 @@
 ; profile 12 hos_timber_a: 42 classes, source ROM 2a05f537, base 2a05f537, kit hos_timber_a
 ; profile 13 d8_spire_marble: 44 classes, source ROM 68f81c68, base 68f81c68, kit d8_spire_marble
 ; profile 14 glacia_cave_b2_red: 37 classes, source ROM 63809fc2, base 5d6b461b, kit glacia_cave_b2_red
-; profile 15 d3_kalyxo_throne_059: 34 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_throne_059
-; profile 16 shrine_power_lava: 38 classes, source ROM 68f81c68, base 68f81c68, kit shrine_power_lava
+; profile 15 d3_kalyxo_throne_059: 34 classes, source ROM b4204a2b, base b4204a2b, kit d3_kalyxo_throne_059
+; profile 16 shrine_power_lava: 38 classes, source ROM b4204a2b, base b4204a2b, kit shrine_power_lava
 ; profile 17 kalyxo_regional_caves: 37 classes, source ROM 2a05f537, base 2a05f537, kit kalyxo_regional_caves
 ; profile 18 kalyxo_regional_caves_p02: 37 classes, source ROM 2a05f537, base 2a05f537, kit kalyxo_regional_caves_p02
 ; profile 19 kalyxo_regional_caves_p0e: 37 classes, source ROM 2a05f537, base 2a05f537, kit kalyxo_regional_caves_p0e
@@ -31,7 +31,7 @@
 ; profile 28 d3_kalyxo_prison_4f: 14 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_prison_4f
 ; profile 29 d3_kalyxo_sewer: 14 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_sewer
 ; profile 30 d3_kalyxo_sewer_072: 14 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_sewer_072
-; profile 31 s1_shrine_wisdom: 38 classes, source ROM 68f81c68, base 68f81c68, kit s1_shrine_wisdom
+; profile 31 s1_shrine_wisdom: 38 classes, source ROM b4204a2b, base b4204a2b, kit s1_shrine_wisdom
 ; profile 32 hos_nexus_020: 42 classes, source ROM 2a05f537, base 2a05f537, kit hos_nexus_020
 ; profile 33 kalyxo_caves_ice_slate: 37 classes, source ROM 2a05f537, base 2a05f537, kit kalyxo_caves_ice_slate
 ; profile 34 frostpeak_caves: 37 classes, source ROM 2a05f537, base 2a05f537, kit frostpeak_caves
@@ -40,9 +40,9 @@
 ; profile 37 lw_houses_timber: 42 classes, source ROM 2a05f537, base 2a05f537, kit lw_houses_timber
 ; profile 38 lw_ranch_timber: 42 classes, source ROM 2a05f537, base 2a05f537, kit lw_ranch_timber
 ; profile 39 lw_fortune_smith_timber: 42 classes, source ROM 2a05f537, base 2a05f537, kit lw_fortune_smith_timber
-; profile 40 zora_jabu_chambers: 36 classes, source ROM 2a05f537, base 2a05f537, kit zora_jabu_chambers
+; profile 40 zora_jabu_chambers: 36 classes, source ROM b4204a2b, base b4204a2b, kit zora_jabu_chambers
 ; profile 41 goron_storage: 37 classes, source ROM 2a05f537, base 2a05f537, kit goron_storage
-; profile 42 triforce_sanctuary: 24 classes, source ROM 2a05f537, base 2a05f537, kit triforce_sanctuary
+; profile 42 triforce_sanctuary: 24 classes, source ROM b4204a2b, base b4204a2b, kit triforce_sanctuary
 ; group d1 -> d1_a3052e1d: 009 00A 00B 019 01A 01B 02A 02B 031 03A 03B 04A 04B 05A 05B 06A
 ; group d1_shrine23_extra -> s3_courage: 007 017 032 033 043 053 063
 ; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC 0DC
@@ -1563,27 +1563,27 @@ WallSel_Data:  ; 7953 words
   dw $08A1, $08AC, $C8A8, $48A4, $48A0, $08B0, $C8B1, $08B2
   dw $C8B3, $C8B4, $48B4, $48B3, $88B2, $48B1, $88B0, $48B0
   dw $88B1, $48B2, $88B3, $88B4, $08B4, $08B3, $C8B2, $08B1
-  dw $C8B0, $4886, $8887, $C888, $4889, $4886, $888A, $488B
-  dw $488C, $0889, $8888, $C887, $0886, $088C, $088B, $C88A
+  dw $C8B0, $4886, $8887, $C88A, $488B, $4886, $888C, $488D
+  dw $488E, $088B, $888A, $C887, $0886, $088E, $088D, $C88C
   dw $0886, $8880, $0881, $8883, $8885, $8880, $0882, $C884
   dw $8885, $0885, $0883, $8881, $0880, $0885, $4884, $8882
-  dw $0880, $088D, $C890, $C894, $4886, $C88E, $C891, $0895
-  dw $0898, $C88F, $0892, $8896, $C899, $8880, $0893, $C897
-  dw $C89A, $4886, $4894, $4890, $888D, $8898, $8895, $4891
-  dw $488E, $4899, $0896, $8892, $488F, $489A, $4897, $8893
-  dw $0880, $C880, $4893, $8897, $889A, $888F, $4892, $C896
-  dw $8899, $888E, $8891, $4895, $4898, $488D, $8890, $8894
-  dw $0886, $089A, $0897, $C893, $4880, $0899, $4896, $C892
-  dw $088F, $C898, $C895, $0891, $088E, $0886, $0894, $0890
-  dw $C88D, $C89B, $4886, $4886, $4886, $8880, $089C, $8887
-  dw $888A, $8880, $0881, $C89D, $488B, $8880, $0882, $C884
-  dw $C89E, $C886, $C886, $C886, $489B, $088A, $0887, $889C
-  dw $0880, $C88B, $489D, $8881, $0880, $489E, $4884, $8882
-  dw $0880, $C880, $4882, $8884, $889E, $C880, $4881, $889D
-  dw $088B, $C880, $489C, $C887, $C88A, $889B, $0886, $0886
-  dw $0886, $089E, $0884, $C882, $4880, $888B, $089D, $C881
-  dw $4880, $488A, $4887, $C89C, $4880, $8886, $8886, $8886
-  dw $089B
+  dw $0880, $088F, $C892, $C896, $4886, $C890, $C893, $0897
+  dw $089A, $C891, $0894, $8898, $C89B, $8880, $0895, $C899
+  dw $C89C, $4886, $4896, $4892, $888F, $889A, $8897, $4893
+  dw $4890, $489B, $0898, $8894, $4891, $489C, $4899, $8895
+  dw $0880, $C880, $4895, $8899, $889C, $8891, $4894, $C898
+  dw $889B, $8890, $8893, $4897, $489A, $488F, $8892, $8896
+  dw $0886, $089C, $0899, $C895, $4880, $089B, $4898, $C894
+  dw $0891, $C89A, $C897, $0893, $0890, $0886, $0896, $0892
+  dw $C88F, $C89D, $4886, $4886, $4886, $8880, $089E, $8887
+  dw $888C, $8880, $0881, $C89F, $488D, $8880, $0882, $C884
+  dw $C8A0, $C886, $C886, $C886, $489D, $088C, $0887, $889E
+  dw $0880, $C88D, $489F, $8881, $0880, $48A0, $4884, $8882
+  dw $0880, $C880, $4882, $8884, $88A0, $C880, $4881, $889F
+  dw $088D, $C880, $489E, $C887, $C88C, $889D, $0886, $0886
+  dw $0886, $08A0, $0884, $C882, $4880, $888D, $089F, $C881
+  dw $4880, $488C, $4887, $C89E, $4880, $8886, $8886, $8886
+  dw $089D
 WallSel_Data_End:
 assert pc() <= $640000, "WallSel_Data exceeded $63C000-$63FFFF"
 pullpc
@@ -1677,7 +1677,7 @@ WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   dl WallSel_RowRemapTable
   dl WallSel_SyncRemapTable
   dl WallSel_ExpandedPalTable
-  db 139, 38
+  db 138, 38
   dl WallSel_SyncStreamTable
   dl WallSel_DoorFrameStyleTable
   pullns
@@ -3272,8 +3272,6 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$085
   STA.l $7EFE00+$086
   STA.l $7EFE00+$087
-  STA.l $7EFE00+$088
-  STA.l $7EFE00+$089
   STA.l $7EFE00+$08A
   STA.l $7EFE00+$08B
   STA.l $7EFE00+$08C
@@ -3307,15 +3305,6 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0A8
   STA.l $7EFE00+$0A9
   STA.l $7EFE00+$0AA
-  STA.l $7EFE00+$0AB
-  STA.l $7EFE00+$0AC
-  STA.l $7EFE00+$0AD
-  STA.l $7EFE00+$0AE
-  STA.l $7EFE00+$0AF
-  STA.l $7EFE00+$0B0
-  STA.l $7EFE00+$0B1
-  STA.l $7EFE00+$0B2
-  STA.l $7EFE00+$0B3
   STA.l $7EFE00+$0B8
   RTL
 .sync_tt_next_16
@@ -3466,8 +3455,6 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0C4
   STA.l $7EFE00+$0C5
   STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0C8
-  STA.l $7EFE00+$0C9
   STA.l $7EFE00+$0CA
   STA.l $7EFE00+$0CB
   STA.l $7EFE00+$0CC
@@ -3479,8 +3466,6 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0D5
   STA.l $7EFE00+$0D6
   STA.l $7EFE00+$0D7
-  STA.l $7EFE00+$0D8
-  STA.l $7EFE00+$0D9
   STA.l $7EFE00+$0DA
   STA.l $7EFE00+$0DB
   STA.l $7EFE00+$0DC

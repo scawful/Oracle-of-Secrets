@@ -20,7 +20,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "triforce_sanctuary.slot2.txt",
-   "decoded_sha256": "720ea9f7fb155ea9f825561f73bea2220bea9f4dbbedec18b5428594b4019d28"
+   "decoded_sha256": "6020b1ed24e2722f63f9c32e7d343d8011d65337bab93821930f4ce503d636a0"
   }
  ],
  "char_map": {},
@@ -33,8 +33,6 @@
   "085",
   "086",
   "087",
-  "088",
-  "089",
   "08A",
   "08B",
   "08C",
@@ -67,16 +65,7 @@
   "0A7",
   "0A8",
   "0A9",
-  "0AA",
-  "0AB",
-  "0AC",
-  "0AD",
-  "0AE",
-  "0AF",
-  "0B0",
-  "0B1",
-  "0B2",
-  "0B3"
+  "0AA"
  ],
  "tile_types": {
   "080": "0x01",
@@ -87,8 +76,6 @@
   "085": "0x01",
   "086": "0x01",
   "087": "0x01",
-  "088": "0x01",
-  "089": "0x01",
   "08A": "0x01",
   "08B": "0x01",
   "08C": "0x01",
@@ -122,15 +109,6 @@
   "0A8": "0x01",
   "0A9": "0x01",
   "0AA": "0x01",
-  "0AB": "0x01",
-  "0AC": "0x01",
-  "0AD": "0x01",
-  "0AE": "0x01",
-  "0AF": "0x01",
-  "0B0": "0x01",
-  "0B1": "0x01",
-  "0B2": "0x01",
-  "0B3": "0x01",
   "0B8": "0x01"
  },
  "palette": null,
@@ -166,10 +144,10 @@
  },
  "door_frames": {
   "pattern_lookup": "Oracle_TriforceDoor_PatternLookup",
-  "grand_exit_s": "Oracle_TriforceArt_Grandexit_S",
+  "grand_exit_s": null,
   "stair_up_n": "Oracle_TriforceArt_StairUp_N",
   "stair_down_n": "Oracle_TriforceArt_StairDown_N",
   "json": "Dungeons/Data/mc_kits/triforce_sanctuary/triforce_sanctuary_door_frames.json"
  },
- "note": "Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls, Passage_W, and 10x6 GrandExit_S."
+ "note": "Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls and Passage_W; 010 S keeps the native fancy exit."
 }

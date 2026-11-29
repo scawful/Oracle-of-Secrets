@@ -5,9 +5,9 @@
  "profile": "shrine_power_lava",
  "stream_bank": "0x72",
  "sync_style": "0x8B",
- "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "origin_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "source_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
+ "origin_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
+ "base_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
  "rooms": [
   "073",
   "074",
@@ -31,20 +31,12 @@
    "decoded_sha256": "c812a318d5dfd8417d8f38800d39839965b94c7af406985dcbdaf05fb824dcd8"
   },
   {
-   "slot": 2,
-   "sheet": null,
-   "remap_from": "0x12",
-   "copy_of": "0x12",
-   "source": "shrine_power_lava.slot2.txt",
-   "decoded_sha256": "ccd0a3f4215892822d10bb1d581d4fa51f51e6bfad2c70dc24f78f48b7f1e6f1"
-  },
-  {
    "slot": 3,
    "sheet": null,
    "remap_from": "0x0B",
    "copy_of": "0x0B",
    "source": "shrine_power_lava.slot3.txt",
-   "decoded_sha256": "ff2fd709e37dd1bc1cc40841e2eb2c5e8b46f10841cffcb736a66c37cdf52ac2"
+   "decoded_sha256": "058191a0c80782e8c4d7f1230a54832dce83288e662abe49426a388a0f52f121"
   },
   {
    "slot": 5,
@@ -52,7 +44,7 @@
    "remap_from": "0x29",
    "copy_of": "0x29",
    "source": "shrine_power_lava.slot5.txt",
-   "decoded_sha256": "69a875c1b6d39744241fabc34dc90812ab712b4b62577e6912202b493447092c"
+   "decoded_sha256": "b9b97c496f53c968ca383a9934e9a5e7bc2052d977e10aa74c141691943667ee"
   }
  ],
  "sync_streams": [
@@ -109,17 +101,10 @@
   "079",
   "07E",
   "07F",
-  "0C0",
   "0C1",
-  "0C2",
-  "0C3",
-  "0C4",
-  "0C5",
   "0C7",
   "0CA",
   "0CB",
-  "0D0",
-  "0D1",
   "0DA",
   "0DB",
   "0E0",
@@ -130,7 +115,6 @@
   "0E5",
   "0E6",
   "0E7",
-  "0E8",
   "0E9",
   "0EA",
   "0EC",
@@ -143,34 +127,18 @@
   "0F5",
   "0F6",
   "0F7",
-  "0F8",
   "0F9",
   "0FA",
   "0FC",
   "0FD",
-  "146",
-  "147",
-  "148",
-  "149",
   "14A",
-  "14B",
-  "15A",
   "15B",
-  "15C",
-  "15D",
-  "15F",
   "165",
   "167",
   "16A",
   "16B",
-  "16C",
-  "16D",
-  "16F",
   "17A",
-  "17B",
-  "17C",
-  "17D",
-  "17F"
+  "17B"
  ],
  "tile_types": {
   "040": "0x00",
@@ -319,7 +287,7 @@
   ]
  },
  "blocked": [],
- "free_chars_left": 108,
+ "free_chars_left": 109,
  "note": "S2 Shrine of Power \u2014 MC Volcanic Crimson 4-Tile Walls, Bronze Doors & Molten $5D Lava",
  "classes": [
   "001",
@@ -363,7 +331,7 @@
  ],
  "door_frames": {
   "pattern_lookup": "Oracle_S2PowerDoor_PatternLookup",
-  "grand_exit_s": "Oracle_S2PowerArt_Grandexit_S",
+  "grand_exit_s": null,
   "stair_up_n": "Oracle_S2PowerArt_StairUp_N",
   "stair_down_n": "Oracle_S2PowerArt_StairDown_N",
   "json": "Dungeons/Data/mc_kits/s2_shrine_power/s2_power_door_frames.json"
