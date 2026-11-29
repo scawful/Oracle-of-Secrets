@@ -181,6 +181,7 @@ def _assemble_wsr3_dfr1_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "Oracle_EonOwl_ArrivalSheet: RTL\n"
         "Oracle_AbyssGbc_SprTail: LDA.b $02 : PLD : REP #$10 : PLX : PLP : RTL\n"
         "Oracle_RoomState_TestRoom_Long: CLC : RTL\n"
+        "SourceGlobalSheet_E6_w3 = $44A000\n"
         "org $02811E : db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F\n"
         "namespace Oracle\n"
         f'incsrc "{(ROOT / "Dungeons" / "wall_profile_selector.asm").as_posix()}"\n'
