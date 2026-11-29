@@ -545,7 +545,7 @@ assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSh
 pushpc
 org $62E000
 !WallSel_RowRemapTableBytes = 55
-!WallSel_SyncRemapTableBytes = 20
+!WallSel_SyncRemapTableBytes = 12
 !WallSel_ExpandedPalTableBytes = 136
 !WallSel_SyncStreamTableBytes = 695
 !WallSel_DoorFrameStyleTableBytes = 494
@@ -1247,8 +1247,6 @@ WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
 WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/entry
   db $86, $01, $EC, $03
   db $88, $01, $EF, $03
-  db $88, $E8, $F0, $03
-  db $88, $15, $F0, $03
   db $88, $22, $F1, $03
 WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $90 : dl WallSel_ExpandedPal_d2_tail_palace
@@ -1437,8 +1435,8 @@ WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, st
   db $8A : dl Oracle_D3CastleDoor_PatternLookup, Oracle_D3CastleArt_Grandexit_S, Oracle_D3CastleArt_StairUp_N, Oracle_D3CastleArt_StairDown_N
   db $84 : dl Oracle_D6FacetedDoor_PatternLookup, 0, Oracle_D6FacetedArt_StairUp_N, Oracle_D6FacetedArt_StairDown_N
   db $83 : dl Oracle_D6TimberDoor_PatternLookup, 0, Oracle_D6TimberArt_StairUp_N, Oracle_D6TimberArt_StairDown_N
-  db $86 : dl Oracle_WindTribeDoor_PatternLookup, Oracle_WindTribeArt_Grandexit_S, Oracle_WindTribeArt_StairUp_N, Oracle_WindTribeArt_StairDown_N
-  db $88 : dl Oracle_D8SpireDoor_PatternLookup, Oracle_D8SpireArt_Grandexit_S, Oracle_D8SpireArt_StairUp_N, Oracle_D8SpireArt_StairDown_N
+  db $86 : dl Oracle_WindTribeDoor_PatternLookup, 0, Oracle_WindTribeArt_StairUp_N, Oracle_WindTribeArt_StairDown_N
+  db $88 : dl Oracle_D8SpireDoor_PatternLookup, 0, Oracle_D8SpireArt_StairUp_N, Oracle_D8SpireArt_StairDown_N
   db $97 : dl Oracle_DragonShipDoor_PatternLookup, Oracle_DragonShipArt_Grandexit_S, Oracle_DragonShipArt_StairUp_N, Oracle_DragonShipArt_StairDown_N
   db $99 : dl Oracle_DragonShipDoor_PatternLookup, Oracle_DragonShipArt_Grandexit_S, Oracle_DragonShipArt_StairUp_N, Oracle_DragonShipArt_StairDown_N
   db $98 : dl Oracle_DragonShipDoor_PatternLookup, Oracle_DragonShipArt_Grandexit_S, Oracle_DragonShipArt_StairUp_N, Oracle_DragonShipArt_StairDown_N

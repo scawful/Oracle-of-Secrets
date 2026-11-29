@@ -18,7 +18,7 @@ D1 assets (`d1_grotto_v6` geometry/palettes), or OOSG source sheet hashes (`$EC`
        in Bank `$70` (`sync_style=$88`, `dsr=0`).
      - Splits overlapping walkable inner corners (`04E/05B/05C/069`) out of solid `$EF`
        cells into dedicated `tile_type=0x00` Slot-3 cells, adds `003..014/108..10F/03A..`,
-       and emits un-clipped `minish_castle_03` + `minish_dungeon_01` DFR1 doors at `$70F400..$70F9FF`.
+       and emits un-clipped `minish_castle_03` + `minish_dungeon_01` DFR1 doors at `$45B100..$45B6FF`.
 
   3. `d8_aether_sandstone` (Wind Tribe Temple, room `0F7`, `sync_style=$86`):
      - Fixes `rooms` to `["0F7"]`, preserves OOSG World-3 `$EC` (Slot 1), routes
@@ -107,6 +107,9 @@ D1_ONLY_ROOMS = [
 S3_ROOMS = ["007", "017", "032", "033", "043", "053", "063"]
 D8_ROOMS = ["090", "091", "092", "093", "094", "095", "096", "0A0", "0A6", "0A7", "0B0"]
 WT_ROOMS = ["0F7"]
+# Slot-2 cells of the native south fancy exit (obj2656 bottom row A888/A889, $00:C1A8).
+# Its other cells live in Slots 3-5, which these kits do not stream.
+NATIVE_FANCY_EXIT_LOW_CHARS = frozenset({0x088, 0x089})
 D7_BS03_ROOMS = [
     "0A1", "0A2", "0A3", "0A4", "0A5", "0B1", "0B2", "0B3", "0B4",
     "0B5", "0B6", "0C1", "0C2", "0C3", "0C4", "0C5", "0D5", "0D6",
@@ -1063,12 +1066,12 @@ def _emit_dfr1_bundle(
             "W": {"origin": [0, -1], "size": [4, 6], "floor_sample": [2, 0]},
             "E": {"origin": [0, -1], "size": [4, 6], "floor_sample": [-2, 0]},
         },
-        "south_fancy_exit": {
+        **({"south_fancy_exit": {
             "door_type": "0A",
             "stamp": f"{prefix}Art_Grandexit_S",
             "origin": [-3, -2],
             "size": [10, 6],
-        },
+        }} if "Grandexit_S" in stamps else {}),
         "native_patterns": native_patterns,
         "stamps": stamps_json,
     }
@@ -1083,7 +1086,8 @@ def _emit_dfr1_bundle(
 
     door_frames_meta = {
         "pattern_lookup": f"Oracle_{prefix}Door_PatternLookup",
-        "grand_exit_s": f"Oracle_{prefix}Art_Grandexit_S",
+        # No Grandexit_S stamp -> null: the native obj2656 fancy exit draws.
+        "grand_exit_s": f"Oracle_{prefix}Art_Grandexit_S" if "Grandexit_S" in stamps else None,
         "stair_up_n": f"Oracle_{prefix}Art_StairUp_N",
         "stair_down_n": f"Oracle_{prefix}Art_StairDown_N",
         "json": df_json_rel,
@@ -1242,6 +1246,32 @@ def _preserve_outer_door_corners(
         elif face == "E":
             grid[0][3] = None
             grid[5][3] = None
+
+
+def _fill_passage_openings_dark(
+    stamps: dict[str, tuple[list[list[list[list[int]] | None]], Any, str]],
+    *,
+    color: int = 1,
+    pal: int = 2,
+) -> None:
+    """Fill the open middle of Passage_* frames with one solid dark cell.
+
+    `None` there is drawn as sampled room floor, so the doorway read as floor
+    instead of the dark passage native doors show. The outer coping corners
+    (`_preserve_outer_door_corners`) stay `None`.
+    """
+    dark = [[color] * 8 for _ in range(8)]
+    for dname, (grid, pal_spec, _face) in stamps.items():
+        if not dname.startswith("Passage_"):
+            continue
+        h, w = len(grid), len(grid[0])
+        for r in range(h):
+            for c in range(w):
+                if grid[r][c] is not None or (r in (0, h - 1) and c in (0, w - 1)):
+                    continue
+                grid[r][c] = [row[:] for row in dark]
+                if isinstance(pal_spec, list):
+                    pal_spec[r][c] = pal
 
 
 def _extract_oosg_straight_walls(
@@ -1674,17 +1704,21 @@ def build_d8_spire_marble(rom: bytes, rom_sha: str, existing_d8_kit: dict[str, A
     md01 = Image.open(MC_STYLE_DIR / "minish_dungeon_01.png").convert("RGBA")
 
     rooms_int = [int(r, 16) for r in D8_ROOMS]
-    slots_base = gwp.effective_slots(rom, 0x0A)  # [0x00, 0x01, 0x11, 0x0C]
+    slots_base = gwp.effective_slots(rom, 0x0A)  # [0x00, 0x01, 0x11, 0x0C] (editor view)
+    # In game the D8 entrances load main blockset $08: Slot 0 = $0A, Slot 2 = $E8/$15.
+    # Master showed OOSG $EE (Slot 0) and $F0 (Slot 2) there, so the private streams
+    # start from those sheets. Slot 2 must stream too: a ($88,$E8/$15)->$F0 sync remap
+    # is matched before WallSel_SyncStreamTable and would hide every Slot-2 door cell.
     slots_3bpp = {
-        0: mck.load_rom_sheet_3bpp(rom, slots_base[0]),
-        2: mck.load_rom_sheet_3bpp(rom, slots_base[2]),
+        0: mck.txt_to_tiles((REPO / "Data/graphics/sky_tower/spire_slot0_doors_EE.txt").read_text(encoding="utf-8")),
+        2: mck.txt_to_tiles((REPO / "Data/graphics/sky_tower/spire_slot2_lintels_F0.txt").read_text(encoding="utf-8")),
     }
 
     # Preserve D8 used Slot 0 & Slot 2 tiles (`allow_banister_overwrite=False`), keeping Slot 3 ($E9) untouched!
     used_chars = _audit_used_slot03_chars(rom, rooms_int, allow_banister_overwrite=False)
     free_pool = [
         c for lo in (0x080, 0x000) for c in range(lo, lo + 0x40)
-        if c not in used_chars
+        if c not in used_chars and c not in NATIVE_FANCY_EXIT_LOW_CHARS
     ]
 
     wall_ramp = [bd8.bgr555_to_rgb(w) for w in bd8.WALL_MARBLE_7]
@@ -1726,15 +1760,23 @@ def build_d8_spire_marble(rom: bytes, rom_sha: str, existing_d8_kit: dict[str, A
         sh_n_center, sh_s_center, sh_w_center, ge_center,
     )
     _preserve_outer_door_corners(stamps)
+    # Master D8 openings are dark (Pal 2 colour 1 = $1C63), not sampled floor.
+    _fill_passage_openings_dark(stamps)
+    # The 10x6 Grandexit_S drew a dark blob over 090's ornate exit; keep the native one.
+    stamps.pop("Grandexit_S")
 
     door_mod, df_meta, _ = _emit_dfr1_bundle(
         kit_name=kit_name,
         prefix="D8Spire",
         df_basename="d8_spire",
         room_styles=["88"],
-        stream_bank="0x70",
-        org_snes=0x70F400,
-        end_snes=0x70FA00,
+        # Not $70F400: King Dodongo's 4BPP art (Sprites/Bosses/king_dodongo_4bpp.asm,
+        # $70B400..$70F51B) is assembled after this table and overwrote Passage_N..
+        # Shutter_W, so every D8 Normal Door / shutter drew Dodongo bytes as tile words.
+        # Bank $45 above the kit streams, below hos_timber_a DFR1 ($45B700).
+        stream_bank="0x45",
+        org_snes=0x45B100,
+        end_snes=0x45B700,
         stamps=stamps,
         lip_walk=wpk["lip_walk"],
         initial_solid_chars=wpk["solid_chars"],
@@ -1758,9 +1800,10 @@ def build_d8_spire_marble(rom: bytes, rom_sha: str, existing_d8_kit: dict[str, A
 
     sheets_meta = _emit_sheet_files(kit_name, slots_3bpp, slots_base, (0, 2))
     # Preserve $EF/$F0/$F1 in oosg_remaps verbatim from existing kit; Bank $70 Slot 0 ($00) & Slot 2 ($11) override base bs=$0A!
+    # $F0 now lives inside the Slot-2 stream (its base sheet), so no Slot-2 OOSG remap.
     preserved_oosg = [
         rm for rm in existing_d8_kit.get("oosg_remaps", [])
-        if rm["slot"] in (1, 2, 5)
+        if rm["slot"] in (1, 5)
     ]
     pal2_words = [f"${w:04X}" for w in bd8.DOOR_MARBLE_7]
     pal4_sunken = ["$1442", "$20A5", "$3129", "$41CD", "$5272", "$6316", "$737B"]
@@ -1776,7 +1819,15 @@ def build_d8_spire_marble(rom: bytes, rom_sha: str, existing_d8_kit: dict[str, A
         {"first": 88, "words": ["$1863", "$1863"]},
     ]
 
-    in_place = sorted(wpk["wall_targets"] | door_mod)
+    # The streams start from $EE/$F0, so every cell that differs from the editor-view
+    # copy_of sheet ($00/$11) is owned by this kit, not only the newly packed cells.
+    base_diff = {
+        sl * 64 + t
+        for sl in (0, 2)
+        for t, tile in enumerate(mck.load_rom_sheet_3bpp(rom, slots_base[sl]))
+        if slots_3bpp[sl][t] != tile
+    }
+    in_place = sorted(wpk["wall_targets"] | door_mod | base_diff)
     kit_doc = {
         "kit": kit_name,
         "inventory_id": "D8SM",
@@ -1841,16 +1892,19 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
     pow2 = Image.open(MCGFX_DIR / "PalaceOfWinds2.png").convert("RGBA")
 
     rooms_int = [int(r, 16) for r in WT_ROOMS]
-    slots_base = gwp.effective_slots(rom, 0x0A)  # [0x00, 0x01, 0x11, 0x0C]
+    slots_base = gwp.effective_slots(rom, 0x0A)  # [0x00, 0x01, 0x11, 0x0C] (editor view)
+    # In game 0F7's entrance loads main blockset $01: Slot 0 = $0A, Slot 2 = $15, and both
+    # stream from this kit. Start from those sheets so untouched cells (the native fancy
+    # exit's $088/$089 among them) match master.
     slots_3bpp = {
-        0: mck.load_rom_sheet_3bpp(rom, slots_base[0]),
-        2: mck.load_rom_sheet_3bpp(rom, slots_base[2]),
+        0: mck.load_rom_sheet_3bpp(rom, 0x0A),
+        2: mck.load_rom_sheet_3bpp(rom, 0x15),
     }
 
     used_chars = _audit_used_slot03_chars(rom, rooms_int, allow_banister_overwrite=False)
     free_pool = [
         c for lo in (0x080, 0x000) for c in range(lo, lo + 0x40)
-        if c not in used_chars
+        if c not in used_chars and c not in NATIVE_FANCY_EXIT_LOW_CHARS
     ]
 
     sand_ramp = [bd8.bgr555_to_rgb(mck.parse_word(w)) for w in SANDSTONE_WALL_WORDS]
@@ -1905,6 +1959,8 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
         sh_n_center, sh_s_center, sh_w_center, ge_center,
     )
     _preserve_outer_door_corners(stamps)
+    # The 10x6 Grandexit_S replaced 0F7's ornate golden exit with a grey/green blob; keep the native one.
+    stamps.pop("Grandexit_S")
 
     door_mod, df_meta, _ = _emit_dfr1_bundle(
         kit_name=kit_name,
@@ -1946,7 +2002,13 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
         {"first": 75, "words": list(SKY_ROOM_WORDS)},
     ]
 
-    in_place = sorted(wpk["wall_targets"] | door_mod)
+    base_diff = {
+        sl * 64 + t
+        for sl in (0, 2)
+        for t, tile in enumerate(mck.load_rom_sheet_3bpp(rom, slots_base[sl]))
+        if slots_3bpp[sl][t] != tile
+    }
+    in_place = sorted(wpk["wall_targets"] | door_mod | base_diff)
     kit_doc = {
         "kit": kit_name,
         "inventory_id": "D8SP",
