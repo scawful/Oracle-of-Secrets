@@ -261,22 +261,36 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         return Fixture(self.lib, self.rom, self.labels)
 
     def test_wsr3_descriptor_layout_in_compiled_rom(self) -> None:
+        import gen_wall_profiles as gwp
+
+        profiles, _, _, _ = gwp.load_config()
+        kits = gwp.load_kits()
+        expected_routed = sum(1 for k in kits if k["_row"] is not None)
+        expected_streams = sum(len(k.get("sync_streams") or []) for k in kits if k.get("sync_style") is not None) + sum(
+            1
+            for k in kits
+            if k["_row"] is None and k.get("sync_style") is not None
+            for s in (k.get("sheets") or [])
+            if gwp.hx(s.get("sheet")) is None
+        )
+        expected_df = sum(1 for k in kits if k.get("door_frames") and k.get("sync_style") is not None)
+
         meta = self.labels["Oracle_WallSel_RenderMetadata"]
         pc = _snes_to_pc(meta)
         self.assertEqual(self.rom[pc:pc + 4], b"WSR3")
         room_count, cls_count, prof_count, kit_row0, routed = struct.unpack_from("<HBBBB", self.rom, pc + 4)
-        self.assertEqual(room_count, 0x0150)
-        self.assertEqual(prof_count, 20)
-        self.assertEqual(kit_row0, 0x17)
-        self.assertEqual(routed, 6)
+        self.assertEqual(room_count, gwp.ROOM_COUNT)
+        self.assertEqual(prof_count, len(profiles))
+        self.assertEqual(kit_row0, gwp.KIT_ROW0)
+        self.assertEqual(routed, expected_routed)
         stream_count, df_count = struct.unpack_from("<BB", self.rom, pc + 55)
-        self.assertEqual(stream_count, 21)
-        self.assertEqual(df_count, 5)
+        self.assertEqual(stream_count, expected_streams)
+        self.assertEqual(df_count, expected_df)
 
         df_tbl = int.from_bytes(self.rom[pc + 60:pc + 63], "little")
         self.assertEqual(df_tbl, self.labels["WallSel_DoorFrameStyleTable"])
-        # 5 entries * 13 bytes + $00 terminator
-        self.assertEqual(self.rom[_snes_to_pc(df_tbl) + 5 * 13], 0x00)
+        # df_count entries * 13 bytes + $00 terminator
+        self.assertEqual(self.rom[_snes_to_pc(df_tbl) + expected_df * 13], 0x00)
 
     def test_remap_bg_sync_streams_across_glacia_d3_and_shrine(self) -> None:
         f = self._fixture()
@@ -306,6 +320,10 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x00E6, 0x06, 0x00, 0x0B, "WallSel_KitRemap_kalyxo_regional_caves_slot3"),
                 (0x00E3, 0x06, 0x00, 0x03, "WallSel_KitRemap_kalyxo_regional_caves_slot1"),
                 (0x00E3, 0x06, 0x00, 0x0B, "WallSel_KitRemap_kalyxo_regional_caves_slot3"),
+                # HoS Timber A ($87, Bank $45 sync_style-only Slot 0/2/3 streams)
+                (0x0012, 0x03, 0x00, 0x61, "WallSel_KitRemap_hos_timber_a_slot0"),
+                (0x0012, 0x03, 0x00, 0x13, "WallSel_KitRemap_hos_timber_a_slot2"),
+                (0x0012, 0x03, 0x00, 0x07, "WallSel_KitRemap_hos_timber_a_slot3"),
             ]
             for room, row, world, sheet, want_label in cases:
                 f.put(0x001B, 0x01)

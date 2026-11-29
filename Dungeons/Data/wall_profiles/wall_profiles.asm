@@ -854,7 +854,7 @@ pullpc
 ; kit glacia_cave_art17 [partial] profile glacia_cave_art17: row $18 (kit 1), palette $24, door_frames
 ; kit glacia_cave_b2_red [routed] profile glacia_cave_b2_red: row $18 (shared from glacia_cave_art17), expanded_palette (sync $89), door_frames
 ; kit glacia_estate_timber [routed] profile glacia_frozen_timber: row $17 (kit 0), palette $26, door_frames
-; kit hos_timber_a [routed] profile hos_timber_a: row $1C (kit 5), expanded_palette (sync $87)
+; kit hos_timber_a [routed] profile hos_timber_a: expanded_palette (sync $87)
 ; kit kalyxo_regional_caves [routed] profile kalyxo_regional_caves: expanded_palette (sync $8C)
 ; kit kalyxo_regional_caves_p02 [routed] profile kalyxo_regional_caves_p02: expanded_palette (sync $8D)
 ; kit kalyxo_regional_caves_p0e [routed] profile kalyxo_regional_caves_p0e: expanded_palette (sync $8E)
@@ -862,15 +862,15 @@ pullpc
 ; kit zora_dark_v10 [routed] profile d4_zora_dark: row $1B (kit 4), expanded_palette (sync $85)
 !WALLSEL_GFX = 1
 !WALLSEL_KIT_ROW0 = $17
-!WALLSEL_KIT_COUNT = 6
+!WALLSEL_KIT_COUNT = 5
 WallSel_ProfileBlockset:  ; private row per profile-1, $FF = keep the header blockset
-  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19, $1A, $1B, $FF, $FF, $1C, $FF, $18, $FF, $FF, $FF, $FF, $FF
+  db $FF, $17, $18, $FF, $FF, $FF, $FF, $19, $1A, $1B, $FF, $FF, $FF, $FF, $18, $FF, $FF, $FF, $FF, $FF
 WallSel_ProfilePalette:  ; BG palette id*2 for $0AB6 per profile-1, $FF = keep
   db $22, $26, $24, $FF, $FF, $FF, $FF, $1A, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
 WallSel_ProfileSyncStyle:  ; sync style id per profile-1, $00 = none
   db $00, $82, $81, $00, $00, $00, $00, $83, $84, $85, $86, $00, $87, $88, $89, $8A, $8B, $8C, $8D, $8E
 WallSel_KitBase:  ; base blockset per kit (row-!WALLSEL_KIT_ROW0)
-  db $0B, $0B, $04, $04, $01, $03
+  db $0B, $0B, $04, $04, $01
 WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
   db $01, $01, $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $01, $01, $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -892,14 +892,10 @@ WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   db "WSR3"
   dw $0150
-  db 50, 20, $17, 6
+  db 50, 20, $17, 5
   dl WallSel_RoomProfile
   dl WallSel_Sub1Class
   dl WallSel_Sub2Class
@@ -910,14 +906,14 @@ WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   dl WallSel_ProfileBlockset
   dl WallSel_ProfilePalette
   dl WallSel_KitHighPalette
-  db 15, 6, 10
+  db 12, 6, 10
   dl WallSel_ProfileSyncStyle
   pushns
   namespace off
   dl WallSel_RowRemapTable
   dl WallSel_SyncRemapTable
   dl WallSel_ExpandedPalTable
-  db 21, 5
+  db 24, 5
   dl WallSel_SyncStreamTable
   dl WallSel_DoorFrameStyleTable
   pullns
@@ -1297,54 +1293,8 @@ WallSel_KitPatch4:  ; zora_dark_v10: 6 chars
   LDA.b #$2A
   STA.l $7EFE00+$0D6
   RTS
-WallSel_KitPatch5:  ; hos_timber_a: 38 chars
-  LDA.b #$01
-  STA.l $7EFE00+$0C1
-  STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0C8
-  STA.l $7EFE00+$0CA
-  STA.l $7EFE00+$0CB
-  STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
-  STA.l $7EFE00+$0D2
-  STA.l $7EFE00+$0D3
-  STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D7
-  STA.l $7EFE00+$0D8
-  STA.l $7EFE00+$0DA
-  STA.l $7EFE00+$0DB
-  STA.l $7EFE00+$0DC
-  STA.l $7EFE00+$0DD
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
-  STA.l $7EFE00+$0E3
-  STA.l $7EFE00+$0E4
-  STA.l $7EFE00+$0E5
-  STA.l $7EFE00+$0F1
-  STA.l $7EFE00+$0F2
-  STA.l $7EFE00+$0F3
-  STA.l $7EFE00+$0F4
-  STA.l $7EFE00+$0F5
-  STA.l $7EFE00+$0F9
-  LDA.b #$04
-  STA.l $7EFE00+$0E9
-  STA.l $7EFE00+$0FA
-  STA.l $7EFE00+$0FB
-  LDA.b #$10
-  STA.l $7EFE00+$0D6
-  LDA.b #$18
-  STA.l $7EFE00+$0D5
-  LDA.b #$28
-  STA.l $7EFE00+$0EA
-  STA.l $7EFE00+$0EB
-  LDA.b #$2A
-  STA.l $7EFE00+$0E0
-  STA.l $7EFE00+$0F0
-  RTS
 WallSel_KitPatchPtr:
-  dw WallSel_KitPatch0, WallSel_KitPatch1, WallSel_KitPatch2, WallSel_KitPatch3, WallSel_KitPatch4, WallSel_KitPatch5
+  dw WallSel_KitPatch0, WallSel_KitPatch1, WallSel_KitPatch2, WallSel_KitPatch3, WallSel_KitPatch4
 
 pushpc
 org $62C800
@@ -1581,11 +1531,58 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$06F
   RTL
 .sync_tt_next_2
-  CMP.b #$8C : BEQ .sync_tt_body_3
-  CMP.b #$8D : BEQ .sync_tt_body_3
-  CMP.b #$8E : BEQ .sync_tt_body_3
-  BRL .sync_tt_next_3
-.sync_tt_body_3
+  CMP.b #$87 : BEQ + : BRL .sync_tt_next_3 : +
+  LDA.b #$01
+  STA.l $7EFE00+$0C1
+  STA.l $7EFE00+$0C7
+  STA.l $7EFE00+$0C8
+  STA.l $7EFE00+$0CA
+  STA.l $7EFE00+$0CB
+  STA.l $7EFE00+$0CC
+  STA.l $7EFE00+$0CD
+  STA.l $7EFE00+$0CE
+  STA.l $7EFE00+$0CF
+  STA.l $7EFE00+$0D2
+  STA.l $7EFE00+$0D3
+  STA.l $7EFE00+$0D4
+  STA.l $7EFE00+$0D7
+  STA.l $7EFE00+$0D8
+  STA.l $7EFE00+$0DA
+  STA.l $7EFE00+$0DB
+  STA.l $7EFE00+$0DC
+  STA.l $7EFE00+$0DD
+  STA.l $7EFE00+$0DE
+  STA.l $7EFE00+$0DF
+  STA.l $7EFE00+$0E3
+  STA.l $7EFE00+$0E4
+  STA.l $7EFE00+$0E5
+  STA.l $7EFE00+$0F1
+  STA.l $7EFE00+$0F2
+  STA.l $7EFE00+$0F3
+  STA.l $7EFE00+$0F4
+  STA.l $7EFE00+$0F5
+  STA.l $7EFE00+$0F9
+  LDA.b #$04
+  STA.l $7EFE00+$0E9
+  STA.l $7EFE00+$0FA
+  STA.l $7EFE00+$0FB
+  LDA.b #$10
+  STA.l $7EFE00+$0D6
+  LDA.b #$18
+  STA.l $7EFE00+$0D5
+  LDA.b #$28
+  STA.l $7EFE00+$0EA
+  STA.l $7EFE00+$0EB
+  LDA.b #$2A
+  STA.l $7EFE00+$0E0
+  STA.l $7EFE00+$0F0
+  RTL
+.sync_tt_next_3
+  CMP.b #$8C : BEQ .sync_tt_body_4
+  CMP.b #$8D : BEQ .sync_tt_body_4
+  CMP.b #$8E : BEQ .sync_tt_body_4
+  BRL .sync_tt_next_4
+.sync_tt_body_4
   LDA.b #$00
   STA.l $7EFE00+$056
   STA.l $7EFE00+$05C
@@ -1658,7 +1655,7 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$07B
   STA.l $7EFE00+$07C
   RTL
-.sync_tt_next_3
+.sync_tt_next_4
   RTL
 assert pc() <= $62E000, "WallSel_RoomSyncStyle exceeded $62C800-$62DFFF"
 pullpc

@@ -22,7 +22,7 @@
 ;   blocked object FE7: not a selector class: the candidate draws other words in rooms 0AE
 ; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17).
 ; glacia_estate_timber (N8) [routed]: Glacia Estate Citadel Upper v4 (MC DarkCastle1 gothic stone + calm ToD2 ice trim, protected 0x0032 logs/furnace/chairs on Pal 2 LOW, obsidian floor on Row3 HI, MC Link's House hearth/crates/barrels & Hyrule Library bookcases on Row2 LO/Pal2 LO, crimson carpet+night ceiling on Row7 HI).
-; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (row $1C, sync $87, Bank $45, zero $DF-$FE sheets consumed).
+; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (sync $87, Bank $45, zero $DF-$FE sheets consumed).
 ; kalyxo_regional_caves (KRC) [routed]: Kalyxo Light World Regional Caves (17 rooms, Pal $18, sync_style $8C, Bank $64): mc_earth_boulders walls in Slot 3 ($0C1->$0E8) + Slot 1 corners, zero Slot-6 overwrite.
 ; kalyxo_regional_caves_p02 (KRC_P02) [routed]: Kalyxo Regional Caves sibling (3 rooms $0E6/$0E7/$11B, Pal $02, sync_style $8D): shares Bank $64 Slot 1/3 streams with kalyxo_regional_caves.
 ; kalyxo_regional_caves_p0e (KRC_P0E) [routed]: Kalyxo Regional Caves sibling (room $0E3, Pal $0E, sync_style $8E): shares Bank $64 Slot 1/3 streams with kalyxo_regional_caves.
@@ -246,10 +246,6 @@ assert read1(($220000|read2($228000+$044))+2) == $03 && read1($0ED460+(read1(($2
 assert read1($00E08B) == $61, "kit hos_timber_a slot 0 source is not sheet $61"
 assert read1($00E08D) == $13, "kit hos_timber_a slot 2 source is not sheet $13"
 assert read1($00DDA3) == $07, "kit hos_timber_a slot 3 source is not sheet $07"
-pushpc
-org $00DE07 ; @hook module=Dungeons kind=data protected_size=4
-  db $07, read1($00DDA4), read1($00DDA5), read1($00DDA6)
-pullpc
 
 ; ---- kit kalyxo_regional_caves -> profile 18 kalyxo_regional_caves ----
 assert read1(($220000|read2($228000+$078))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$078))+1)*4)) == $18, "room $03C header no longer matches kit kalyxo_regional_caves"
@@ -300,10 +296,10 @@ assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $
 assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSheet_WindowLow == $5DFD00, "OOSG window tables moved"
 pushpc
 org $62E000
-!WallSel_RowRemapTableBytes = 75
+!WallSel_RowRemapTableBytes = 60
 !WallSel_SyncRemapTableBytes = 24
 !WallSel_ExpandedPalTableBytes = 40
-!WallSel_SyncStreamTableBytes = 105
+!WallSel_SyncStreamTableBytes = 120
 !WallSel_DoorFrameStyleTableBytes = 65
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
@@ -593,9 +589,6 @@ WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
   db $1A, $09 : dl WallSel_KitRemap_d6_goron_faceted_slot3
   db $1A, $29 : dl WallSel_KitRemap_d6_goron_faceted_slot5
   db $1B, $08 : dl WallSel_KitRemap_zora_dark_v10_slot3
-  db $1C, $61 : dl WallSel_KitRemap_hos_timber_a_slot0
-  db $1C, $13 : dl WallSel_KitRemap_hos_timber_a_slot2
-  db $1C, $07 : dl WallSel_KitRemap_hos_timber_a_slot3
 WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/entry
   db $86, $01, $EC, $03
   db $88, $0A, $EE, $03
@@ -618,6 +611,9 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $8A, $06 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot3
   db $8A, $1F : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot5
   db $8A, $18 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot6
+  db $87, $61 : dl WallSel_KitRemap_hos_timber_a_slot0
+  db $87, $13 : dl WallSel_KitRemap_hos_timber_a_slot2
+  db $87, $07 : dl WallSel_KitRemap_hos_timber_a_slot3
   db $8C, $03 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
   db $8C, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $81, $61 : dl Oracle_GlaciaCave_Slot0_61
