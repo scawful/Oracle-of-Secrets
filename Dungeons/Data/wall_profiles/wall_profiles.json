@@ -3,9 +3,9 @@
  "profiles": [
   {
    "id": 1,
-   "name": "d1_grotto_floor",
-   "words": "d1_grotto_floor.words.json",
-   "kit": "d1_grotto_floor"
+   "name": "d1_a3052e1d",
+   "words": "d1_a3052e1d.words.json",
+   "kit": "d1_grotto_v6"
   },
   {
    "id": 2,
@@ -121,7 +121,7 @@
   {
    "name": "d1",
    "kind": "dungeon",
-   "profile": "d1_grotto_floor",
+   "profile": "d1_a3052e1d",
    "rooms": [
     "009",
     "00A",
@@ -144,7 +144,7 @@
   {
    "name": "d1_shrine23_extra",
    "kind": "room_group",
-   "profile": "d1_grotto_floor",
+   "profile": "d1_a3052e1d",
    "rooms": [
     "007",
     "017",

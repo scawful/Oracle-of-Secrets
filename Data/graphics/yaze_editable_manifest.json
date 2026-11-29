@@ -12329,6 +12329,130 @@
         "dma_budget": "2048 B 8-stage NMI Slot 3 ($5C00..$5FFF, 256 B/f, 0 B CGRAM DMA)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "d1_grotto_v6",
+      "category": "dungeon_kits",
+      "label": "D1 Mushroom Grotto \u2014 4-Tile MC md03 Walls & Un-clipped Doors \u2014 Toadstool Crimson Stone",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d1_grotto_v6/d1_grotto_v6_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d1_grotto_v6/d1_grotto_v6_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d1_grotto_v6/d1_grotto_v6_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d1_grotto_v6/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d1_grotto_v6/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/d1_grotto_v6/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_d1_grotto_kit.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d1_grotto_v6 --from-png",
+      "palette_spec": {
+        "primary": "d1_grotto_v6_row5",
+        "bgr555_words": [
+          0,
+          2116,
+          4232,
+          5324,
+          6414,
+          7472,
+          10677,
+          13815,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2082,
+            3171,
+            4266,
+            6414,
+            10677,
+            13881,
+            19229,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            2082,
+            3140,
+            4198,
+            5289,
+            7405,
+            9553,
+            11732,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d1_grotto_v6 Row 5 HI Walls + Row 2 Doors/Banisters + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($00 remap) \u2014 d1_grotto_v6 Doors, Stairs & Key Plates"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($01 remap) \u2014 d1_grotto_v6 Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 ($11 remap) \u2014 d1_grotto_v6 Door Arches, Grandexit & Overflows"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($0C remap) \u2014 d1_grotto_v6 Walls, Ledges & Banisters"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$74 WallSel_SyncStreamTable sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
     }
   ]
 }

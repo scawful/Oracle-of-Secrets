@@ -3,7 +3,7 @@
 ; Dungeons/wall_profile_gfx.asm after Core/gfx_sheet_table.asm.
 ; asar evaluates left to right without precedence: keep the parentheses.
 
-; d1_grotto_floor (N1) [routed]: Palette only: D1 grass floor (chars 0EE/0EF/0FE/0FF body, 0AC-0AF fringe, row 3) in the overworld main green $2669 with its dark shade $19C6. Walls, walkways and water keep palette $10.
+; d1_grotto_v6 (N1) [routed]: D1 Mushroom Grotto 4-tile md03 Toadstool Crimson Stone + un-clipped DFR1 doors.
 ; d3_kalyxo_throne_059 (D3KT) [routed]: Room $059 Royal Throne Hall: sync_style $8A Bank-$64 remaps for Slot 3/5/6 (arch stones + lowered crest, zero $DF-$FE W3 sheets consumed, 0x1AC moved to free 0x182) + expanded_palette (royal blue carpet, warm gray-violet stone floor, arch/crest gold & lavender ramps; preserves Row 6 LO chests & south eye rug).
 ; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors — Ash & Ochre
 ; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors — Ash & Ochre
@@ -47,48 +47,52 @@ while !wsk_r < $128
   !wsk_r #= !wsk_r+1
 endwhile
 
-; ---- kit d1_grotto_floor -> profile 1 d1_grotto_floor ----
-assert read1($0ED460+(read1(($220000|read2($228000+$00E))+1)*4)) == $10, "room $007 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$012))+1)*4)) == $10, "room $009 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$014))+1)*4)) == $10, "room $00A header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$016))+1)*4)) == $10, "room $00B header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$02E))+1)*4)) == $10, "room $017 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$032))+1)*4)) == $10, "room $019 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$034))+1)*4)) == $10, "room $01A header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$036))+1)*4)) == $10, "room $01B header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$054))+1)*4)) == $10, "room $02A header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$056))+1)*4)) == $10, "room $02B header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$062))+1)*4)) == $10, "room $031 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$064))+1)*4)) == $10, "room $032 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$066))+1)*4)) == $10, "room $033 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$074))+1)*4)) == $10, "room $03A header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$076))+1)*4)) == $10, "room $03B header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$086))+1)*4)) == $10, "room $043 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$094))+1)*4)) == $10, "room $04A header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$096))+1)*4)) == $10, "room $04B header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$0A6))+1)*4)) == $10, "room $053 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$0B4))+1)*4)) == $10, "room $05A header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$0B6))+1)*4)) == $10, "room $05B header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$0C6))+1)*4)) == $10, "room $063 header no longer matches kit d1_grotto_floor"
-assert read1($0ED460+(read1(($220000|read2($228000+$0D4))+1)*4)) == $10, "room $06A header no longer matches kit d1_grotto_floor"
-assert read2($1BEC5B) == $05A0, "kit d1_grotto_floor palette source $10 offset moved"
+; ---- kit d1_grotto_v6 -> profile 1 d1_a3052e1d ----
+assert read1(($220000|read2($228000+$00E))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$00E))+1)*4)) == $10, "room $007 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$012))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$012))+1)*4)) == $10, "room $009 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$014))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$014))+1)*4)) == $10, "room $00A header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$016))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$016))+1)*4)) == $10, "room $00B header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$02E))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$02E))+1)*4)) == $10, "room $017 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$032))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$032))+1)*4)) == $10, "room $019 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$034))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$034))+1)*4)) == $10, "room $01A header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$036))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$036))+1)*4)) == $10, "room $01B header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$054))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$054))+1)*4)) == $10, "room $02A header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$056))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$056))+1)*4)) == $10, "room $02B header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$062))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$062))+1)*4)) == $10, "room $031 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$064))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$064))+1)*4)) == $10, "room $032 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$066))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$066))+1)*4)) == $10, "room $033 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$074))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$074))+1)*4)) == $10, "room $03A header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$076))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$076))+1)*4)) == $10, "room $03B header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$086))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$086))+1)*4)) == $10, "room $043 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$094))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$094))+1)*4)) == $10, "room $04A header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$096))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$096))+1)*4)) == $10, "room $04B header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$0A6))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$0A6))+1)*4)) == $10, "room $053 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$0B4))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$0B4))+1)*4)) == $10, "room $05A header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$0B6))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$0B6))+1)*4)) == $10, "room $05B header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$0C6))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$0C6))+1)*4)) == $10, "room $063 header no longer matches kit d1_grotto_v6"
+assert read1(($220000|read2($228000+$0D4))+2) == $07 && read1($0ED460+(read1(($220000|read2($228000+$0D4))+1)*4)) == $10, "room $06A header no longer matches kit d1_grotto_v6"
+assert read1($00E0AB) == $00, "kit d1_grotto_v6 slot 0 source is not sheet $00"
+assert read1($00E0AC) == $01, "kit d1_grotto_v6 slot 1 source is not sheet $01"
+assert read1($00E0AD) == $11, "kit d1_grotto_v6 slot 2 source is not sheet $11"
+assert read1($00DDB3) == $0C, "kit d1_grotto_v6 slot 3 source is not sheet $0C"
+assert read2($1BEC5B) == $05A0, "kit d1_grotto_v6 palette source $10 offset moved"
 pushpc
 org $1BE328 ; @hook module=Dungeons kind=data protected_size=180
-  dw read2($1BDCD4), read2($1BDCD6), read2($1BDCD8), read2($1BDCDA), read2($1BDCDC), read2($1BDCDE)
-  dw read2($1BDCE0), read2($1BDCE2), read2($1BDCE4), read2($1BDCE6), read2($1BDCE8), read2($1BDCEA)
-  dw read2($1BDCEC), read2($1BDCEE), read2($1BDCF0), read2($1BDCF2), read2($1BDCF4), read2($1BDCF6)
-  dw read2($1BDCF8), read2($1BDCFA), read2($1BDCFC), read2($1BDCFE), read2($1BDD00), read2($1BDD02)
-  dw $19C6, read2($1BDD06), read2($1BDD08), $2669, read2($1BDD0C), read2($1BDD0E)
+  dw $0822, $0C63, $10AA, $190E, $29B5, $3639
+  dw $4B1D, read2($1BDCE2), $0822, $0C63, $10AA, $190E
+  dw $29B5, $3639, $4B1D, read2($1BDCF2), read2($1BDCF4), read2($1BDCF6)
+  dw read2($1BDCF8), read2($1BDCFA), read2($1BDCFC), read2($1BDCFE), read2($1BDD00), $0844
+  dw $1125, $0CC3, $0862, $1587, $1D30, $14CC
   dw read2($1BDD10), read2($1BDD12), read2($1BDD14), read2($1BDD16), read2($1BDD18), read2($1BDD1A)
-  dw read2($1BDD1C), read2($1BDD1E), read2($1BDD20), read2($1BDD22), read2($1BDD24), read2($1BDD26)
-  dw read2($1BDD28), read2($1BDD2A), read2($1BDD2C), read2($1BDD2E), read2($1BDD30), read2($1BDD32)
-  dw read2($1BDD34), read2($1BDD36), read2($1BDD38), read2($1BDD3A), read2($1BDD3C), read2($1BDD3E)
-  dw read2($1BDD40), read2($1BDD42), read2($1BDD44), read2($1BDD46), read2($1BDD48), read2($1BDD4A)
+  dw read2($1BDD1C), read2($1BDD1E), $0822, $0C44, $1066, $14A9
+  dw $1CED, $2551, $2DD4, $1DC7, $154F, $1965
+  dw $10E3, $1965, $0CCA, $0C64, read2($1BDD3C), $0844
+  dw $1088, $14CC, $190E, $1D30, $29B5, $35F7
   dw read2($1BDD4C), read2($1BDD4E), read2($1BDD50), read2($1BDD52), read2($1BDD54), read2($1BDD56)
   dw read2($1BDD58), read2($1BDD5A), read2($1BDD5C), read2($1BDD5E), read2($1BDD60), read2($1BDD62)
-  dw read2($1BDD64), read2($1BDD66), read2($1BDD68), read2($1BDD6A), read2($1BDD6C), read2($1BDD6E)
-  dw read2($1BDD70), read2($1BDD72), read2($1BDD74), read2($1BDD76), read2($1BDD78), read2($1BDD7A)
-  dw read2($1BDD7C), read2($1BDD7E), read2($1BDD80), read2($1BDD82), read2($1BDD84), read2($1BDD86)
+  dw read2($1BDD64), read2($1BDD66), read2($1BDD68), $1483, $1D09, $298D
+  dw $3633, $34E4, $4986, $5E2B, read2($1BDD78), $0822
+  dw $18A6, $0000, $0000, $194F, $0C43, $0C43
 assert pc() == $1BE3DC, "kit palette must be exactly 90 words"
 pullpc
 
@@ -299,8 +303,8 @@ org $62E000
 !WallSel_RowRemapTableBytes = 60
 !WallSel_SyncRemapTableBytes = 24
 !WallSel_ExpandedPalTableBytes = 40
-!WallSel_SyncStreamTableBytes = 120
-!WallSel_DoorFrameStyleTableBytes = 65
+!WallSel_SyncStreamTableBytes = 140
+!WallSel_DoorFrameStyleTableBytes = 78
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
   LDA.l $7E001B : BNE .in_uw
@@ -608,6 +612,10 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $8E : dl WallSel_ExpandedPal_kalyxo_regional_caves_p0e
   db $85 : dl WallSel_ExpandedPal_zora_dark_v10
 WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
+  db $8F, $00 : dl WallSel_KitRemap_d1_grotto_v6_slot0
+  db $8F, $01 : dl WallSel_KitRemap_d1_grotto_v6_slot1
+  db $8F, $11 : dl WallSel_KitRemap_d1_grotto_v6_slot2
+  db $8F, $0C : dl WallSel_KitRemap_d1_grotto_v6_slot3
   db $8A, $06 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot3
   db $8A, $1F : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot5
   db $8A, $18 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot6
@@ -633,6 +641,7 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $8E, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $8B, $5D : dl WallSel_SyncStream_shrine_power_lava_5d
 WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00
+  db $8F : dl Oracle_D1GrottoDoor_PatternLookup, Oracle_D1GrottoArt_Grandexit_S, Oracle_D1GrottoArt_StairUp_N, Oracle_D1GrottoArt_StairDown_N
   db $84 : dl Oracle_D6FacetedDoor_PatternLookup, 0, Oracle_D6FacetedArt_StairUp_N, Oracle_D6FacetedArt_StairDown_N
   db $83 : dl Oracle_D6TimberDoor_PatternLookup, 0, Oracle_D6TimberArt_StairUp_N, Oracle_D6TimberArt_StairDown_N
   db $81 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
@@ -696,6 +705,16 @@ WallSel_KitRemap_kalyxo_regional_caves_slot3:  ; kalyxo_regional_caves slot 3
 WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
   incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $64C000, "bank $64 kit streams exceeded $64A000-$64BFFF"
+org $74D800
+WallSel_KitRemap_d1_grotto_v6_slot0:  ; d1_grotto_v6 slot 0
+  incbin "Dungeons/Data/kits/d1_grotto_v6.slot0.lz2"
+WallSel_KitRemap_d1_grotto_v6_slot1:  ; d1_grotto_v6 slot 1
+  incbin "Dungeons/Data/kits/d1_grotto_v6.slot1.lz2"
+WallSel_KitRemap_d1_grotto_v6_slot2:  ; d1_grotto_v6 slot 2
+  incbin "Dungeons/Data/kits/d1_grotto_v6.slot2.lz2"
+WallSel_KitRemap_d1_grotto_v6_slot3:  ; d1_grotto_v6 slot 3
+  incbin "Dungeons/Data/kits/d1_grotto_v6.slot3.lz2"
+assert pc() <= $750000, "bank $74 kit streams exceeded $74D800-$74FFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>16

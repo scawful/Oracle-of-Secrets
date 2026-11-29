@@ -99,8 +99,9 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     image[_snes_to_pc(0x00E08D)] = 0x13
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
     image[_snes_to_pc(0x00E0A4)] = 0x03
+    image[_snes_to_pc(0x00E0AB):_snes_to_pc(0x00E0AE)] = bytes([0x00, 0x01, 0x11])
     image[_snes_to_pc(0x00E0CC)] = 0x01
-    # Aux group table ($00DD97 + blk*4): blk $01 -> [08, ...], blk $02 -> [06, _, 1F, 18], blk $03 -> [07, ...], blk $04 -> [09, 27, 29, C1], blk $06 -> [0B, ...], blk $0B -> [0B, 27, 29, 1D]
+    # Aux group table ($00DD97 + blk*4): blk $01 -> [08, ...], blk $02 -> [06, _, 1F, 18], blk $03 -> [07, ...], blk $04 -> [09, 27, 29, C1], blk $06 -> [0B, ...], blk $07 -> [0C, ...], blk $0B -> [0B, 27, 29, 1D]
     image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
     image[_snes_to_pc(0x00DD9F)] = 0x06
     image[_snes_to_pc(0x00DDA1)] = 0x1F
@@ -108,6 +109,7 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     image[_snes_to_pc(0x00DDA3)] = 0x07
     image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
     image[_snes_to_pc(0x00DDAF)] = 0x0B
+    image[_snes_to_pc(0x00DDB3)] = 0x0C
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
 
     # Vanilla GfxSheet pointer tables ($00CF80, $00D05F, $00D13E)
@@ -167,7 +169,7 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         elif r in glacia_all:
             ps, blk = 1, 0x0B
         elif r in d1_rooms:
-            ps, blk = 3, 0x05
+            ps, blk = 3, 0x07
         elif r in d4_zora_all:
             ps, blk = 4, 0x01
         elif r in hos_rooms:

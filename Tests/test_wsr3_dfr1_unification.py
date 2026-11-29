@@ -54,6 +54,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00E08D)] = 0x13
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
     image[_snes_to_pc(0x00E0A4)] = 0x03
+    image[_snes_to_pc(0x00E0AB):_snes_to_pc(0x00E0AE)] = bytes([0x00, 0x01, 0x11])
     image[_snes_to_pc(0x00E0CC)] = 0x01
     image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
     image[_snes_to_pc(0x00DD9F)] = 0x06
@@ -62,6 +63,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00DDA3)] = 0x07
     image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
     image[_snes_to_pc(0x00DDAF)] = 0x0B
+    image[_snes_to_pc(0x00DDB3)] = 0x0C
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
 
     for sid in range(0xDF):
@@ -111,7 +113,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
         elif r in glacia_all:
             ps, blk = 1, 0x0B
         elif r in d1_rooms:
-            ps, blk = 3, 0x05
+            ps, blk = 3, 0x07
         elif r in d4_zora_all:
             ps, blk = 4, 0x01
         elif r in (0x012, 0x022):
@@ -324,6 +326,11 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x0012, 0x03, 0x00, 0x61, "WallSel_KitRemap_hos_timber_a_slot0"),
                 (0x0012, 0x03, 0x00, 0x13, "WallSel_KitRemap_hos_timber_a_slot2"),
                 (0x0012, 0x03, 0x00, 0x07, "WallSel_KitRemap_hos_timber_a_slot3"),
+                # D1 Mushroom Grotto ($8F, Bank $74 Slot 0/1/2/3 streams)
+                (0x004A, 0x07, 0x00, 0x00, "WallSel_KitRemap_d1_grotto_v6_slot0"),
+                (0x004A, 0x07, 0x00, 0x01, "WallSel_KitRemap_d1_grotto_v6_slot1"),
+                (0x004A, 0x07, 0x00, 0x11, "WallSel_KitRemap_d1_grotto_v6_slot2"),
+                (0x004A, 0x07, 0x00, 0x0C, "WallSel_KitRemap_d1_grotto_v6_slot3"),
             ]
             for room, row, world, sheet, want_label in cases:
                 f.put(0x001B, 0x01)
@@ -374,12 +381,13 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 got0 = f.get(0x7EC342) | (f.get(0x7EC343) << 8)
                 self.assertEqual(got0, want0, f"style ${style:02X}")
 
-            # 2. EstateDoor_GetStyle + DFR1 door finish on $81 (Cave), $82 (Estate), $83/$84 (D6), $8B (bypass)
+            # 2. EstateDoor_GetStyle + DFR1 door finish on $81 (Cave), $82 (Estate), $83/$84 (D6), $8F (D1), $8B (bypass)
             for room, want_style, should_stamp in (
                 (0x00BE, 0x0081, True),
                 (0x00CB, 0x0082, True),
                 (0x0098, 0x0083, True),
                 (0x00D8, 0x0084, True),
+                (0x004A, 0x008F, True),
                 (0x0073, 0x008B, False),
             ):
                 f.put(0x001B, 0x01)
@@ -407,6 +415,7 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         0x00CB: "Oracle_EstateArt_Passage_N",
                         0x0098: "Oracle_D6TimberArt_Passage_N",
                         0x00D8: "Oracle_D6FacetedArt_Passage_N",
+                        0x004A: "Oracle_D1GrottoArt_Passage_N",
                     }
                     art_tbl = _snes_to_pc(self.labels[label_map[room]])
                     self.assertEqual(first_word, struct.unpack_from("<H", self.rom, art_tbl)[0])

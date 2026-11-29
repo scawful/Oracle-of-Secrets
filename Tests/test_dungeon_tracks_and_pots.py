@@ -764,7 +764,7 @@ class WallProfileParityTests(unittest.TestCase):
         bound = WALL_GEN.bind_kits(profiles, kits)
 
         expected_names = {
-            "d1_grotto_floor",
+            "d1_a3052e1d",
             "glacia_frozen_timber",
             "glacia_cave_art17",
             "glacia_cave_b2_red",
@@ -794,7 +794,7 @@ class WallProfileParityTests(unittest.TestCase):
             self.assertTrue(wpath.is_file(), wpath)
             doc = json.loads(wpath.read_text(encoding="utf-8"))
             self.assertIn(doc["profile"], {p["name"], p["words"].removesuffix(".words.json")})
-            if p["name"] in ("d1_grotto_floor", "shrine_power_lava"):
+            if p["name"] == "shrine_power_lava":
                 self.assertEqual(doc["classes"], {})
             else:
                 self.assertGreater(len(doc["classes"]), 0, p["name"])
@@ -810,7 +810,7 @@ class WallProfileParityTests(unittest.TestCase):
         self.assertEqual(
             set(bound.keys()),
             {
-                "d1_grotto_floor",
+                "d1_a3052e1d",
                 "glacia_frozen_timber",
                 "glacia_cave_art17",
                 "glacia_cave_b2_red",
