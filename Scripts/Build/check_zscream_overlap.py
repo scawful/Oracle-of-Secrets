@@ -71,6 +71,15 @@ OWNED_REGIONS = (
         "Music/great_sea.asm",
         "Music/frozen_hyrule.asm",
     )),
+    # Underworld boss-song extension chain ($208000-$2088CB): two fixed-size
+    # upload blocks plus the terminator, sent after the UW chain by
+    # LoadUnderworldSongsExpanded. all_music.asm asserts each block's size.
+    *((source, 0x100000, 0x1008CB) for source in (
+        "Music/all_music.asm",
+        "Core/music_macros.asm",
+        "Music/boss_sky_mother.asm",
+        "Music/boss_spire_gale.asm",
+    )),
 )
 
 
