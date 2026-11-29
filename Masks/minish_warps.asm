@@ -50,6 +50,7 @@ endif
 !MINISH_WARP_SRC_OW      = $01
 !MINISH_WARP_SRC_UW      = $02
 !MINISH_WARP_SRC_OOSM    = $04
+!MINISH_WARP_NORMAL_DOOR = $08  ; fits both normal and Minish Link
 !MINISH_WARP_ANY_DIR     = $FF
 !MINISH_WARP_DST_OOSR    = $00
 !MINISH_WARP_DST_RETURN  = $01
@@ -94,7 +95,8 @@ MinishWarp_Tick:
     STA.l $7E002F
     LDA.b #$FF : STA.l MinishReturn_PendingFacing
 .check_small
-  LDA.l $7E02B2 : CMP.b #$05 : BNE .done
+  LDA.l $7E02B2 : CMP.b #$05 : BEQ .table_chk
+  LDA.l $7E008A : CMP.b #$5A : BNE .done
 .table_chk
   REP #$20
   LDA.l MinishDoor_WarpTable : CMP.w #!MINISH_WARP_END : BEQ .empty_done
@@ -287,11 +289,13 @@ MinishWarp_CheckAndTrigger:
   PHA
   SEP #$20
   LDA.l $7E02B2 : CMP.b #$05 : BEQ .eligible
-  ; Pearl receipt restores GBC Link before he reaches the return arch.
+  ; Normal GBC Link can use the stairs before shrinking or after taking the Pearl.
   CMP.b #$06 : BNE .ineligible
+  LDA.l $7E001B : BNE .inside
+  LDA.l $7E008A : CMP.b #$5A : BEQ .eligible
+  BRA .ineligible
+.inside
   LDA.l MinishReturn_Valid : BEQ .ineligible
-  LDA.l $7E001B : BEQ .ineligible
-  LDA.l MoonPearl : BEQ .ineligible
   REP #$20
   LDA.l $7E00A0 : CMP.w #$014C : BEQ .eligible
 .ineligible
@@ -359,6 +363,9 @@ MinishWarp_CheckAndTrigger:
   AND.w #$00FF : BIT.b $00 : BEQ .next_entry
   LDA.l MinishDoor_WarpTable+1, X : CMP.b $02 : BNE .next_entry
   SEP #$20
+  LDA.w !CurrentMask : CMP.b #$05 : BEQ .check_bounds
+  LDA.l MinishDoor_WarpTable, X : BIT.b #!MINISH_WARP_NORMAL_DOOR : BEQ .next_entry
+.check_bounds
   LDA.b $04 : CMP.l MinishDoor_WarpTable+3, X : BCC .next_entry
   LDA.l MinishDoor_WarpTable+4, X : CMP.b $04 : BCC .next_entry
   LDA.b $06 : CMP.l MinishDoor_WarpTable+5, X : BCC .next_entry
@@ -521,9 +528,9 @@ MinishDoor_WarpTable:
   ; West foundation of the Yesterwind mill; return on its paved apron.
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0063,94,95,14,15,$00,!MINISH_WARP_DST_OOSR,$014B,$16E8,$29A0,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014B,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
-  ; Left root at Girl Maku. Keep the doorway outside her talk/push box.
-  %MinishWarpEntry(!MINISH_WARP_SRC_OW,$005A,28,29,10,11,$00,!MINISH_WARP_DST_OOSR,$014C,$18E8,$29A0,$00)
-  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014C,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
+  ; Foot of the right-hand stairs. The size-restricted root passage is indoors.
+  %MinishWarpEntry(!MINISH_WARP_SRC_OW|!MINISH_WARP_NORMAL_DOOR,$005A,34,35,10,11,$00,!MINISH_WARP_DST_OOSR,$014C,$18E8,$29A0,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$014C,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
   dw !MINISH_WARP_END
 
 MinishWarps_Bank62End:

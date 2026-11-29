@@ -292,7 +292,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
         table_pc = _snes_to_pc(self._sym("MinishDoor_WarpTable"))
         rows = [self.rom_bytes[table_pc+i*16:table_pc+(i+1)*16] for i in range(4)]
         self.assertEqual([(r[0], int.from_bytes(r[1:3], "little"), r[7], r[8]) for r in rows],
-                         [(1, 0x63, 0, 0), (2, 0x14B, 2, 1), (1, 0x5A, 0, 0), (2, 0x14C, 2, 1)])
+                         [(1, 0x63, 0, 0), (2, 0x14B, 2, 1), (9, 0x5A, 0, 0), (10, 0x14C, 2, 1)])
         self.assertEqual(self.rom_bytes[table_pc+64:table_pc+66], b"\xFF\xFF")
 
         # Compiled LinkMain_FrameHook must wire JSL MinishWarp_Tick|$800000
@@ -408,7 +408,8 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.close()
 
     def test_abyss_entrances_and_restored_dream_root_exit(self):
-        for area, room, tx, ty in ((0x63, 0x14B, 94, 14), (0x5A, 0x14C, 28, 10)):
+        for area, room, tx, ty, form in ((0x63, 0x14B, 94, 14, 5), (0x5A, 0x14C, 35, 10, 6),
+                                       (0x5A, 0x14C, 35, 10, 5)):
             with self.subTest(area=area):
                 cpu = self._cpu()
                 try:
@@ -422,10 +423,11 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                     x, y = ox+tx*8-8, oy+ty*8-16
                     cpu.word(LINK_X, x)
                     cpu.word(LINK_Y, y)
-                    cpu.put(CURRENT_MASK, 6)
-                    cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
-                    self.assertEqual(cpu.get(IN_GAME_MODE), 9)
-                    cpu.put(CURRENT_MASK, 5)
+                    if area == 0x63:
+                        cpu.put(CURRENT_MASK, 6)
+                        cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
+                        self.assertEqual(cpu.get(IN_GAME_MODE), 9)
+                    cpu.put(CURRENT_MASK, form)
                     cpu.put(LINK_STATE, 0x17)
                     cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
                     self.assertEqual(cpu.get16(ROOM_INDEX), room)
@@ -437,10 +439,10 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                     cpu.word(LINK_Y, (room >> 4)*512 + 56*8-16)
                     cpu.put(LINK_DIR, 2)
                     if room == 0x14C:
+                        # Normal GBC Link ($06) can return from $014C both before and after the Pearl.
                         cpu.put(CURRENT_MASK, 6)
-                        cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
-                        self.assertEqual(cpu.get(MINISH_RETURN_VALID), 1)
-                        cpu.put(MOON_PEARL, 1)
+                        if form == 5:
+                            cpu.put(MOON_PEARL, 1)
                     cpu.call("MinishWarp_Tick", db=7, long_call=True, m8=True, x8=True)
                     self.assertEqual(cpu.get(IN_GAME_MODE), 8)
                     self.assertEqual(cpu.get16(EXIT_CACHE_AREA), area)

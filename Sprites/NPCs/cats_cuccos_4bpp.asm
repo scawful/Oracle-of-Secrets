@@ -49,13 +49,13 @@ org $06A5D7 ; @hook module=Sprites name=Cucco_Draw4BppHook kind=jsl target=Cucco
   NOP #2
 assert pc() == $06A5DD, "Cucco_Draw4BppHook hook size mismatch"
 
-; ---- Bank $73 code + 4BPP sheets ($739E00..$73DFFF) ----
+; ---- Bank $73 code + 4BPP sheets ($73A800..$73DFFF) ----
 if defined("ExpandedObj_Bank73_End")
-  assert ExpandedObj_Bank73_End <= $739E00, "ExpandedObjects overlapped CatsCuccos Bank $73 slice ($739E00)"
+  assert ExpandedObj_Bank73_End <= $73A800, "ExpandedObjects overlapped CatsCuccos Bank $73 slice ($73A800)"
 endif
-assert read4($739E00) == $00000000 || read4($739E00) == $FFFFFFFF, "Bank $73 ($739E00) preimage is non-empty"
+assert read4($73A800) == $00000000 || read4($73A800) == $FFFFFFFF, "Bank $73 ($73A800) preimage is non-empty"
 
-org $739E00 ; @manifest-org-bank=$73
+org $73A800 ; @manifest-org-bank=$73
 CatsCuccos4Bpp_Bank73Start:
 
 ; -----------------------------------------------------------------------------

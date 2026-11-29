@@ -201,7 +201,7 @@
         }
       },
       "row_pal": {"2": 3, "3": 3, "4": 3, "5": 4, "6": 4, "7": 3},
-      "rooms": ["0x0C9"]
+      "rooms": ["0x0C9", "0x14B"]
     },
     {
       "name": "volcanic",
@@ -242,7 +242,7 @@
       },
       "rooms": [
         "0x0D0", "0x0D1", "0x0D2", "0x0F6", "0x10E", "0x112",
-        "0x114", "0x117", "0x11E", "0x123", "0x124", "0x125"
+        "0x114", "0x117", "0x11E", "0x123", "0x124", "0x125", "0x14C"
       ],
       "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 5},
       "accent": {"3": 3}
@@ -266,6 +266,25 @@
       "more_rooms": ["0x08B", "0x09B", "0x09D"],
       "row_pal": {"2": 3, "3": 3, "4": 4, "5": 4, "6": 6, "7": 3},
       "accent": {"3": 5}
+    },
+    {
+      "name": "minish_house",
+      "notes": "Forest of Dreams Minish house ($14D): dedicated style slot seeded from SodaComa NEW Dungeons v2 Warm Wood + cedar floorboards (deduplicated against house until Lane B customizes sheets/palettes).",
+      "donor": {
+        "png_grid": {
+          "png": "NEW Dungeons (v2).png",
+          "kit_origin": [26, 21],
+          "wall_rgb4": [[216, 204, 180], [176, 128, 96], [120, 80, 80], [0, 0, 0]],
+          "floor_tile": [0, 20],
+          "floor_pal_rgb4": [[198, 158, 110], [172, 128, 84], [138, 96, 62], [0, 0, 0]],
+          "floor_by_luma": true,
+          "floor_shade_remap": {"0": 0, "1": 1, "2": 2, "3": 2}
+        }
+      },
+      "row_pal": {"2": 3, "3": 3, "4": 3, "5": 4, "6": 4, "7": 3},
+      "extra_pal": {"8": [[31, 31, 17], [31, 18, 2], [20, 5, 0], [0, 0, 0]]},
+      "accent": {"3": 8, "6": 8},
+      "rooms": ["0x14D"]
     }
   ]
 }

@@ -819,16 +819,23 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
                     self.assertEqual(cpu.get(0x0403), local | (1 if item else 0))
                     self.assertEqual(cpu.get(0x7EF43D), step)
 
-            # 4. ShrinePearl_Receipt ($098642) clears bunny state and resets Minish graphics ONLY in OOSR $014C
+            # 4. ShrinePearl_Receipt ($098642) clears bunny state and resets GBC/Minish graphics ONLY in OOSR $014C
             #    (Girl Maku Dream-Root), leaving $00F7 (Wind Tribe Temple), $0005, and $014B untouched.
             cpu.add_stub(0x098648, "AfterPearlReceiptHook")
-            for room_id, should_transform in ((0x014C, True), (0x00F7, False), (0x0005, False), (0x014B, False)):
-                with self.subTest(pearl_room=hex(room_id)):
+            for room_id, mask, should_transform in (
+                (0x014C, 0x06, True),
+                (0x014C, 0x05, True),
+                (0x014C, 0x00, False),
+                (0x00F7, 0x05, False),
+                (0x0005, 0x06, False),
+                (0x014B, 0x06, False),
+            ):
+                with self.subTest(pearl_room=hex(room_id), mask=hex(mask)):
                     cpu.clear_state()
                     cpu.put(UNK_56, 0x01)
                     cpu.put(INDOORS, 0x01)
                     cpu.word(ROOM_ID_LO, room_id)
-                    cpu.put(CURRENT_MASK, 0x05)
+                    cpu.put(CURRENT_MASK, mask)
                     cpu.put(SRAM_MOON_PEARL, 0x01)
                     cpu.put(SRAM_SAVED_WORLD, 0x40)
                     cpu.put(BUNNY_STATE, 0x01)

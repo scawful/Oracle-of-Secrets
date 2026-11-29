@@ -599,6 +599,15 @@
       "worlds": [
         3
       ]
+    },
+    {
+      "global_sheet": "0xE6",
+      "worlds": [
+        3
+      ],
+      "source": "minish/oosg_w3_sheet_e6.png",
+      "decoded_sha256": "3f317c5ea187b7f24e540bbfe6d04b9e3a4683ce59906e8af97fcfc356a8d236",
+      "why": "Abyss Minish props in dungeons."
     }
   ]
 }

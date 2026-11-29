@@ -23,7 +23,9 @@ ShrinePearl_Receipt:
   LDA.b RoomIndex : CMP.w #$014C
   SEP #$20
   BNE .done
-  LDA.w !CurrentMask : CMP.b #$05 : BNE .done
+  LDA.w !CurrentMask : CMP.b #$05 : BEQ .mask_ok
+  CMP.b #$06 : BNE .done
+  .mask_ok
   LDA.l MoonPearl : BEQ .done
   LDA.l SavedWorld : BEQ .done
   STZ.w $02E0                        ; clear native bunny state, keep item pose

@@ -229,7 +229,7 @@ Test_PatternGrid_PreserveFF:
         pc_hdr = _snes_to_pc(0x739000)
         self.assertEqual(self.base_rom_bytes[pc_hdr : pc_hdr + 4], b"OOSO")
         ver, count, stride, flags = struct.unpack_from("<HHHH", self.base_rom_bytes, pc_hdr + 4)
-        self.assertEqual((ver, count, stride, flags), (1, 0x0018, 16, 1))
+        self.assertEqual((ver, count, stride, flags), (1, 0x001F, 16, 1))
         self.assertGreaterEqual(self.labels["ExpandedObj_Dispatch"], 0x739000)
         self.assertLessEqual(self.labels["ExpandedObj_Bank73_End"], 0x73D000)
 
@@ -242,7 +242,10 @@ Test_PatternGrid_PreserveFF:
 
         doc = json.loads((ROOT / "Data" / "dungeons" / "expanded_objects.json").read_text(encoding="utf-8"))
         by_id = {int(o["id"], 16): o for o in doc["objects"]}
-        self.assertEqual(sorted(by_id.keys()), [0x001, 0x002, 0x003, 0x010, 0x011, 0x012, 0x013, 0x014, 0x015, 0x016, 0x017])
+        self.assertEqual(
+            sorted(by_id.keys()),
+            [0x001, 0x002, 0x003] + list(range(0x010, 0x01F)),
+        )
 
         fp_path = ROOT / "Dungeons" / "Objects" / "Data" / "minish" / "resident_fingerprints.json"
         fp_doc = json.loads(fp_path.read_text(encoding="utf-8"))
@@ -250,11 +253,21 @@ Test_PatternGrid_PreserveFF:
         self.assertEqual(fp_doc["palette_ownership"]["half"], "low")
         fp_chars = set(fp_doc["sha256_by_character"].keys())
         self.assertEqual(len(fp_chars), 63)
+
+        abyss_fp_path = ROOT / "Dungeons" / "Objects" / "Data" / "minish_abyss" / "resident_fingerprints.json"
+        abyss_fp_doc = json.loads(abyss_fp_path.read_text(encoding="utf-8"))
+        self.assertEqual(abyss_fp_doc["format"], "oos.uw-resident-art.v1")
+        self.assertEqual(abyss_fp_doc["palette_ownership"]["half"], "low")
+        abyss_fp_chars = set(abyss_fp_doc["sha256_by_character"].keys())
+        self.assertEqual(abyss_fp_chars, {f"{ch:03X}" for ch in range(0x181, 0x1AD)})
+
         slot6_anim_protected = {f"{ch:03X}" for ch in range(0x1B0, 0x1D0)}
         self.assertEqual(fp_chars & slot6_anim_protected, set())
+        self.assertEqual(abyss_fp_chars & slot6_anim_protected, set())
 
-        for eid in range(0x010, 0x018):
+        for eid in range(0x010, 0x01F):
             obj = by_id[eid]
+            allowed_fps = fp_chars if eid < 0x018 else abyss_fp_chars
             off = pc_entries + eid * 16
             draw_kind, entry_flags, w, h, col_kind, col_arg, var_cnt, rsv = struct.unpack_from(
                 "<8B", self.base_rom_bytes, off
@@ -295,7 +308,7 @@ Test_PatternGrid_PreserveFF:
                     if word:
                         ch = f"{word & 0x3FF:03X}"
                         self.assertNotIn(ch, slot6_anim_protected)
-                        self.assertIn(ch, fp_chars)
+                        self.assertIn(ch, allowed_fps)
                         used_chars.add(ch)
             else:
                 self.assertEqual(draw_kind, 2)
@@ -318,7 +331,7 @@ Test_PatternGrid_PreserveFF:
                         if word:
                             ch = f"{word & 0x3FF:03X}"
                             self.assertNotIn(ch, slot6_anim_protected)
-                            self.assertIn(ch, fp_chars)
+                            self.assertIn(ch, allowed_fps)
                             used_chars.add(ch)
             self.assertEqual(used_chars, hint_chars)
 
@@ -487,7 +500,7 @@ Test_PatternGrid_PreserveFF:
             payload_snes=self.labels["Minish_RootCrevice_Bin"],
             aux_snes=self.labels["Test_PatternGrid_PreserveFF"],
         )
-        h = self._harness(extra_entries={0x018: ff_entry})
+        h = self._harness(extra_entries={0x01F: ff_entry})
         try:
             # 1) NO_COLLISION (flags=0x08) draws visuals, skips arming, and skips PatternGrid collision
             h.ram[0x2000:0x6000] = b"\xEE" * 0x4000
@@ -504,8 +517,8 @@ Test_PatternGrid_PreserveFF:
                 encode_expanded_object(2, 2, 0x010, flags=0x08)   # NO_COLLISION -> untouched
                 + encode_expanded_object(8, 2, 0x013, flags=0x0A) # V_FLIP + NO_COLLISION -> untouched
                 + encode_expanded_object(14, 2, 0x014, flags=0x09)# H_FLIP + NO_COLLISION -> untouched
-                + encode_expanded_object(20, 4, 0x018, flags=0x00)# Test_PatternGrid_PreserveFF upright
-                + encode_expanded_object(26, 4, 0x018, flags=0x03)# Test_PatternGrid_PreserveFF H+V flip
+                + encode_expanded_object(20, 4, 0x01F, flags=0x00)# Test_PatternGrid_PreserveFF upright
+                + encode_expanded_object(26, 4, 0x01F, flags=0x03)# Test_PatternGrid_PreserveFF H+V flip
             )
             self._run_room_collision(h, 0x00DA, objs)
 
