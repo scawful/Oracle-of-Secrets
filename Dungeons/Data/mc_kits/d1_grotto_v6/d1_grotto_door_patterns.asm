@@ -147,10 +147,10 @@ D1GrottoArt_Blasted_E:
 D1GrottoArt_Grandexit_S:
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $1475, $1476, $0821, $0822, $0823, $4823, $4822, $4821, $1475, $1476
-  dw $14CC, $14CD, $0824, $0825, $088C, $088C, $4825, $4824, $14CC, $14CD
-  dw $14CE, $14CF, $0826, $0827, $0828, $082B, $082D, $0831, $14CE, $14CF
-  dw $34D1, $34D8, $2832, $2833, $2834, $2835, $2836, $2837, $34D1, $34D8
+  dw $1475, $1476, $8894, $0821, $0822, $0822, $4821, $C894, $1475, $1476
+  dw $14CC, $14CD, $8892, $0823, $0824, $0824, $4823, $C892, $14CC, $14CD
+  dw $14CE, $14CF, $888E, $888F, $8891, $8891, $C88F, $C88E, $14CE, $14CF
+  dw $34D1, $34D8, $A88A, $A88B, $288C, $288C, $E88B, $E88A, $34D1, $34D8
 D1GrottoDoor_PatternLookup:
   dw $2716, D1GrottoArt_Passage_N
   dw $272E, D1GrottoArt_Passage_N

@@ -64,6 +64,10 @@ D1_ROOMS = [
     "031", "03A", "03B", "04A", "04B", "05A", "05B", "06A",
     "007", "017", "032", "033", "043", "053", "063",
 ]
+# S3 Shrine of Courage rooms stay in D1_ROOMS for the protected-char audits only; since
+# f41c37aaf they render with the `s3_courage` profile/kit, so this kit binds D1 rooms only.
+S3_ROOMS = {"007", "017", "032", "033", "043", "053", "063"}
+D1_KIT_ROOMS = [r for r in D1_ROOMS if r not in S3_ROOMS]
 
 # Exact 7-shade stone ramp of minish_dungeon_03.png (index 1..7)
 MD03_STONE_RAMP: list[tuple[int, int, int]] = [
@@ -110,21 +114,21 @@ def build_pal22_splices() -> list[dict[str, Any]]:
         # Pal 2 LO == Pal 2 HI: crisp Toadstool Crimson doors, locks, banisters & 034/071
         {"first": 0, "words": list(pal2_mono)},
         {"first": 8, "words": list(pal2_mono)},
-        # Pal 3 HI: approved D1 grass + stone accents
+        # Pal 3 HI: D1 grass (G1, one step lighter: base 9,15,6 / speck 6,11,5) + stone accents
         {
             "first": 23,
             "words": [
-                _c555(4, 2, 2), _c555(5, 9, 4), _c555(3, 6, 3), _c555(2, 3, 2),
-                _c555(7, 12, 5), _c555(16, 9, 7), _c555(12, 6, 5),
+                _c555(4, 2, 2), _c555(6, 11, 5), _c555(3, 6, 3), _c555(2, 3, 2),
+                _c555(9, 15, 6), _c555(16, 9, 7), _c555(12, 6, 5),
             ],
         },
         # Pal 4 HI: monotonic darker crimson for lower sunken walls 003/004/063/064/108..10F & 0x0E0
         {"first": 38, "words": ["$0822", "$0C44", "$1066", "$14A9", "$1CED", "$2551", "$2DD4"]},
-        # Pal 5 LO: approved D1 trees
+        # Pal 5 LO: approved D1 trees; word 45 = tree backing, matches grass base
         {
             "first": 45,
             "words": [
-                _c555(7, 14, 7), _c555(15, 10, 5), _c555(5, 11, 6), _c555(3, 7, 4),
+                _c555(9, 15, 6), _c555(15, 10, 5), _c555(5, 11, 6), _c555(3, 7, 4),
                 _c555(5, 11, 6), _c555(10, 6, 3), _c555(4, 3, 3),
             ],
         },
@@ -175,6 +179,22 @@ def _quantize_md03_box(
                 # Map MC green floor-lip bleed cleanly to dark outline shade 1
                 px[px_i, py] = (0, 0, 0, 255)
     return mcgfx.quantize_image_grid(sub, tw, th, MD03_STONE_RAMP, mode="ramp", forbid_zero=True)
+
+
+def _quantize_md03_open_south_6x4(im: Image.Image) -> list[list[list[list[int]]]]:
+    """md03 native South door (432, 128, 48x32) opened for Grandexit_S: the teal/silver lock
+    plate trapezoid becomes solid shade 1 (dark passage) and the tan coping stays on the
+    bottom edge, so the piece keeps MC's south-wall orientation (N door flipped vertically)."""
+    patched = im.convert("RGB").copy()
+    px = patched.load()
+    for py in range(128, 160):
+        for px_i in range(432, 480):
+            r, g, b = px[px_i, py]
+            teal = g > r + 15 and b > r
+            silver = (0.3 * r + 0.59 * g + 0.11 * b) > 200 and abs(r - b) < 30
+            if teal or silver:
+                px[px_i, py] = (0, 0, 0)
+    return _quantize_md03_box(patched, 432, 128, 6, 4)
 
 
 def _quantize_md03_teal_key_center(im: Image.Image, x: int, y: int) -> list[list[list[list[int]]]]:
@@ -245,66 +265,6 @@ def _quantize_luminance_box(
             row_t.append(tile)
         out.append(row_t)
     return out
-
-
-def quantize_md03_grandexit_6x4(im: Image.Image) -> list[list[list[list[int]]]]:
-    """Quantize un-clipped md03 Grandexit_S (432, 48, 48x32) with magenta->1 and exterior
-    top-left/top-right rounded pier corner black->0 (zero synthetic rim/outline borders)."""
-    sub = im.crop((432, 48, 480, 80)).convert("RGBA")
-    w, h = sub.size  # 48 x 32
-
-    # Exterior corner transparency: floodfill (0,0,0) ONLY within the rounded top-left & top-right
-    # pier outer cutaways (x < 6 or x >= 42, y < 6) so inner archway shadow stays solid 1!
-    outside_corner: set[tuple[int, int]] = set()
-    seeds = [
-        (px_i, py)
-        for py in range(6)
-        for px_i in list(range(6)) + list(range(42, 48))
-        if (px_i in (0, 47) or py == 0) and sub.getpixel((px_i, py))[:3] == (0, 0, 0)
-    ]
-    stack = list(seeds)
-    outside_corner.update(seeds)
-    while stack:
-        cx, cy = stack.pop()
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nx, ny = cx + dx, cy + dy
-            if (0 <= nx < 6 or 42 <= nx < 48) and 0 <= ny < 6:
-                if (nx, ny) not in outside_corner and sub.getpixel((nx, ny))[:3] == (0, 0, 0):
-                    outside_corner.add((nx, ny))
-                    stack.append((nx, ny))
-
-    exact_lut: dict[tuple[int, int, int], int] = {
-        (0, 0, 0): 1,
-        (255, 0, 255): 1,
-        (32, 32, 24): 2,
-        (56, 56, 16): 3,
-        (72, 72, 24): 4,
-        (112, 88, 40): 5,
-        (152, 120, 56): 6,
-        (176, 128, 56): 6,
-        (192, 152, 72): 6,
-        (176, 184, 64): 6,
-        (184, 144, 104): 7,
-        (216, 168, 120): 7,
-        (192, 208, 104): 7,
-    }
-    grid = [[[[1] * 8 for _ in range(8)] for _ in range(6)] for _ in range(4)]
-    for py in range(h):
-        for px_i in range(w):
-            rgb = sub.getpixel((px_i, py))[:3]
-            tr, tc = py // 8, px_i // 8
-            ty, tx = py % 8, px_i % 8
-            if (px_i, py) in outside_corner:
-                grid[tr][tc][ty][tx] = 0
-                continue
-            val = exact_lut.get(rgb)
-            if val is None:
-                val = min(
-                    range(len(MD03_STONE_RAMP)),
-                    key=lambda idx: sum((rgb[k] - MD03_STONE_RAMP[idx][k]) ** 2 for k in range(3)),
-                ) + 1
-            grid[tr][tc][ty][tx] = min(7, max(1, val))
-    return grid
 
 
 def extract_md03_banisters(im: Image.Image) -> dict[int, list[list[int]]]:
@@ -652,8 +612,9 @@ def build_md03_dfr1_stamps(
     sealed_e = [[d6b._hflip_tile(t) for t in reversed(row)] for row in sealed_w]
 
     # Monumental 10x6 Grandexit_S: rows 0..1 = $FFFF; rows 2..5 flanked by Pal 5 md03_wall_s,
-    # center 6x4 = un-clipped sunlit (432, 48, 48x32) in Pal 2!
-    ge_center = quantize_md03_grandexit_6x4(im)
+    # center 6x4 = md03 native South door (432, 128) opened to a dark passage, in Pal 2
+    # (scawful pick S2, 2026-11-29; replaces the sunlit (432, 48) doorway).
+    ge_center = _quantize_md03_open_south_6x4(im)
     grand_s: list[list[list[list[int]] | None]] = [[None for _ in range(10)] for _ in range(6)]
     grand_pal_grid: list[list[int]] = [[2 for _ in range(10)] for _ in range(6)]
     for r in range(4):
@@ -1146,7 +1107,7 @@ def _build_d1(rom_path: Path) -> None:
         "source_rom_sha256": rom_sha,
         "origin_rom_sha256": rom_sha,
         "base_rom_sha256": rom_sha,
-        "rooms": list(D1_ROOMS),
+        "rooms": list(D1_KIT_ROOMS),
         "base_blockset": "0x07",
         "base_palette": "0x10",
         "private_row": None,
@@ -1191,7 +1152,7 @@ def _build_d1(rom_path: Path) -> None:
             p["words"] = f"{PROFILE_NAME}.words.json"
             p["kit"] = KIT_NAME
     for g in wp_doc["groups"]:
-        if g["name"] in ("d1", "d1_shrine23_extra"):
+        if g["name"] == "d1":
             g["profile"] = PROFILE_NAME
     wp_path.write_text(json.dumps(wp_doc, indent=1) + "\n")
 

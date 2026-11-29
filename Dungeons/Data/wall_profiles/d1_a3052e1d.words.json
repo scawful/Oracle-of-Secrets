@@ -1,7 +1,7 @@
 {
  "profile": "d1_a3052e1d",
- "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "source_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
+ "base_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
  "reference_rom_sha256": null,
  "note": "D1 Mushroom Grotto 4-tile Minish Cap md03 Toadstool Crimson Stone (seamless mitered 100..10F corners, un-clipped DFR1 doors, Pal $22).",
  "classes": {

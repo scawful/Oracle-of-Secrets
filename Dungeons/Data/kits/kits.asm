@@ -97,10 +97,10 @@ org $1BE328 ; @hook module=Dungeons kind=data protected_size=180
   dw $4B1D, read2($1BDCE2), $0822, $0C63, $10AA, $190E
   dw $29B5, $3639, $4B1D, read2($1BDCF2), read2($1BDCF4), read2($1BDCF6)
   dw read2($1BDCF8), read2($1BDCFA), read2($1BDCFC), read2($1BDCFE), read2($1BDD00), $0844
-  dw $1125, $0CC3, $0862, $1587, $1D30, $14CC
+  dw $1566, $0CC3, $0862, $19E9, $1D30, $14CC
   dw read2($1BDD10), read2($1BDD12), read2($1BDD14), read2($1BDD16), read2($1BDD18), read2($1BDD1A)
   dw read2($1BDD1C), read2($1BDD1E), $0822, $0C44, $1066, $14A9
-  dw $1CED, $2551, $2DD4, $1DC7, $154F, $1965
+  dw $1CED, $2551, $2DD4, $19E9, $154F, $1965
   dw $10E3, $1965, $0CCA, $0C64, read2($1BDD3C), $0844
   dw $1088, $14CC, $190E, $1D30, $29B5, $35F7
   dw read2($1BDD4C), read2($1BDD4E), read2($1BDD50), read2($1BDD52), read2($1BDD54), read2($1BDD56)
