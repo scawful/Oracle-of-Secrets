@@ -1,0 +1,409 @@
+{
+ "format_version": 1,
+ "material": "d3_kalyxo_throne_059",
+ "room_styles": [
+  "8A"
+ ],
+ "placement": "native_door",
+ "coordinate_unit": "tile8",
+ "floor_word": "FFFF",
+ "regular_faces": {
+  "N": {
+   "origin": [
+    -1,
+    0
+   ],
+   "size": [
+    6,
+    4
+   ],
+   "floor_sample": [
+    0,
+    2
+   ]
+  },
+  "S": {
+   "origin": [
+    -1,
+    0
+   ],
+   "size": [
+    6,
+    4
+   ],
+   "floor_sample": [
+    0,
+    -2
+   ]
+  },
+  "W": {
+   "origin": [
+    0,
+    -1
+   ],
+   "size": [
+    4,
+    6
+   ],
+   "floor_sample": [
+    2,
+    0
+   ]
+  },
+  "E": {
+   "origin": [
+    0,
+    -1
+   ],
+   "size": [
+    4,
+    6
+   ],
+   "floor_sample": [
+    -2,
+    0
+   ]
+  }
+ },
+ "native_patterns": {
+  "2716": "D3ThroneArt_Passage_N",
+  "28F6": "D3ThroneArt_Passage_N",
+  "272E": "D3ThroneArt_Passage_N",
+  "29F0": "D3ThroneArt_Passage_S",
+  "2BB8": "D3ThroneArt_Passage_S",
+  "2A08": "D3ThroneArt_Passage_S",
+  "2C6A": "D3ThroneArt_Passage_W",
+  "2E02": "D3ThroneArt_Passage_W",
+  "2C82": "D3ThroneArt_Passage_W",
+  "2E6A": "D3ThroneArt_Passage_E",
+  "3002": "D3ThroneArt_Passage_E",
+  "2E82": "D3ThroneArt_Passage_E",
+  "2CB2": "D3ThroneArt_Shutter_W",
+  "2D42": "D3ThroneArt_Shutter_W",
+  "2D5A": "D3ThroneArt_Shutter_W",
+  "3142": "D3ThroneArt_Shutter_W",
+  "2EB2": "D3ThroneArt_Shutter_E",
+  "2F42": "D3ThroneArt_Shutter_E",
+  "2F5A": "D3ThroneArt_Shutter_E",
+  "31A2": "D3ThroneArt_Shutter_E",
+  "2CE2": "D3ThroneArt_Key_W",
+  "312A": "D3ThroneArt_Key_W",
+  "2CFA": "D3ThroneArt_Key_W",
+  "2EE2": "D3ThroneArt_Key_E",
+  "318A": "D3ThroneArt_Key_E",
+  "2EFA": "D3ThroneArt_Key_E",
+  "27BE": "D3ThroneArt_StairUp_N",
+  "27D6": "D3ThroneArt_StairDown_N",
+  "2958": "D3ThroneArt_Passage_N",
+  "2866": "D3ThroneArt_Passage_N",
+  "2B28": "D3ThroneArt_Passage_S",
+  "2D72": "D3ThroneArt_Passage_W",
+  "2F72": "D3ThroneArt_Passage_E",
+  "28AE": "D3ThroneArt_Passage_N",
+  "2B70": "D3ThroneArt_Passage_S",
+  "2DBA": "D3ThroneArt_Passage_W",
+  "2FBA": "D3ThroneArt_Passage_E"
+ },
+ "stamps": {
+  "D3ThroneArt_Passage_N": {
+   "width": 6,
+   "height": 4,
+   "words": [
+    "FFFF",
+    "343A",
+    "340C",
+    "740C",
+    "743A",
+    "FFFF",
+    "141C",
+    "141B",
+    "140B",
+    "540B",
+    "541B",
+    "541C",
+    "1411",
+    "1429",
+    "140E",
+    "140E",
+    "5429",
+    "5411",
+    "141E",
+    "1423",
+    "FFFF",
+    "FFFF",
+    "5423",
+    "541E"
+   ]
+  },
+  "D3ThroneArt_Passage_S": {
+   "width": 6,
+   "height": 4,
+   "words": [
+    "941E",
+    "9423",
+    "FFFF",
+    "FFFF",
+    "D423",
+    "D41E",
+    "9411",
+    "9429",
+    "140E",
+    "140E",
+    "D429",
+    "D411",
+    "941C",
+    "941B",
+    "940B",
+    "D40B",
+    "D41B",
+    "D41C",
+    "FFFF",
+    "B43A",
+    "B40C",
+    "F40C",
+    "F43A",
+    "FFFF"
+   ]
+  },
+  "D3ThroneArt_Passage_W": {
+   "width": 4,
+   "height": 6,
+   "words": [
+    "FFFF",
+    "1430",
+    "1437",
+    "1435",
+    "3428",
+    "1401",
+    "1420",
+    "1422",
+    "342A",
+    "1433",
+    "140E",
+    "FFFF",
+    "B42A",
+    "9433",
+    "140E",
+    "FFFF",
+    "B428",
+    "9401",
+    "9420",
+    "9422",
+    "FFFF",
+    "9430",
+    "9437",
+    "9435"
+   ]
+  },
+  "D3ThroneArt_Passage_E": {
+   "width": 4,
+   "height": 6,
+   "words": [
+    "5435",
+    "5437",
+    "5430",
+    "FFFF",
+    "5422",
+    "5420",
+    "5401",
+    "7428",
+    "FFFF",
+    "140E",
+    "5433",
+    "742A",
+    "FFFF",
+    "140E",
+    "D433",
+    "F42A",
+    "D422",
+    "D420",
+    "D401",
+    "F428",
+    "D435",
+    "D437",
+    "D430",
+    "FFFF"
+   ]
+  },
+  "D3ThroneArt_Key_W": {
+   "width": 4,
+   "height": 6,
+   "words": [
+    "FFFF",
+    "1430",
+    "1437",
+    "1435",
+    "3428",
+    "1401",
+    "1420",
+    "1422",
+    "342A",
+    "1433",
+    "1403",
+    "1426",
+    "B42A",
+    "9433",
+    "9403",
+    "9426",
+    "B428",
+    "9401",
+    "9420",
+    "9422",
+    "FFFF",
+    "9430",
+    "9437",
+    "9435"
+   ]
+  },
+  "D3ThroneArt_Key_E": {
+   "width": 4,
+   "height": 6,
+   "words": [
+    "5435",
+    "5437",
+    "5430",
+    "FFFF",
+    "5422",
+    "5420",
+    "5401",
+    "7428",
+    "5426",
+    "5403",
+    "5433",
+    "742A",
+    "D426",
+    "D403",
+    "D433",
+    "F42A",
+    "D422",
+    "D420",
+    "D401",
+    "F428",
+    "D435",
+    "D437",
+    "D430",
+    "FFFF"
+   ]
+  },
+  "D3ThroneArt_Shutter_W": {
+   "width": 4,
+   "height": 6,
+   "words": [
+    "FFFF",
+    "1430",
+    "1437",
+    "1435",
+    "3428",
+    "1401",
+    "1420",
+    "1422",
+    "342A",
+    "1433",
+    "1412",
+    "1406",
+    "B42A",
+    "9433",
+    "9412",
+    "9406",
+    "B428",
+    "9401",
+    "9420",
+    "9422",
+    "FFFF",
+    "9430",
+    "9437",
+    "9435"
+   ]
+  },
+  "D3ThroneArt_Shutter_E": {
+   "width": 4,
+   "height": 6,
+   "words": [
+    "5435",
+    "5437",
+    "5430",
+    "FFFF",
+    "5422",
+    "5420",
+    "5401",
+    "7428",
+    "1412",
+    "1406",
+    "5433",
+    "742A",
+    "9412",
+    "9406",
+    "D433",
+    "F42A",
+    "D422",
+    "D420",
+    "D401",
+    "F428",
+    "D435",
+    "D437",
+    "D430",
+    "FFFF"
+   ]
+  },
+  "D3ThroneArt_StairUp_N": {
+   "width": 6,
+   "height": 4,
+   "words": [
+    "FFFF",
+    "343A",
+    "340C",
+    "740C",
+    "743A",
+    "FFFF",
+    "141C",
+    "141B",
+    "140B",
+    "540B",
+    "541B",
+    "541C",
+    "1411",
+    "1429",
+    "1404",
+    "1410",
+    "5429",
+    "5411",
+    "141E",
+    "1423",
+    "1427",
+    "5427",
+    "5423",
+    "541E"
+   ]
+  },
+  "D3ThroneArt_StairDown_N": {
+   "width": 6,
+   "height": 4,
+   "words": [
+    "FFFF",
+    "343A",
+    "340C",
+    "740C",
+    "743A",
+    "FFFF",
+    "141C",
+    "141B",
+    "140B",
+    "540B",
+    "541B",
+    "541C",
+    "1411",
+    "1429",
+    "1434",
+    "142B",
+    "5429",
+    "5411",
+    "141E",
+    "1423",
+    "1402",
+    "1405",
+    "5423",
+    "541E"
+   ]
+  }
+ }
+}

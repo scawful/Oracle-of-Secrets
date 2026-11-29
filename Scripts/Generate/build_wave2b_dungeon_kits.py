@@ -272,6 +272,16 @@ def _load_effective_sheet_3bpp(rom: bytes, sid: int) -> list[Tile8]:
     return tiles
 
 
+def _fancy_exit_chars(rom: bytes) -> frozenset[int]:
+    """Chars of the native south fancy dungeon exit (obj2656, 10x8, door types $0A/$0C).
+
+    S1/S2 restore master's native fancy exit (no DFR1 Grandexit_S), so their private
+    sheets must keep these chars as the base sheet tiles.
+    """
+    first, count = gwp.FANCY_EXIT_BLOCK
+    return frozenset(gwp.rom_word(rom, gwp.snes_pc(first) + 2 * k) & 0x3FF for k in range(count))
+
+
 class StrictAllocator:
     """Slot-bounded deduplicating Tile8 allocator supporting separate wall/door slot orders
     and optional fixed char pools (used to align D3 Prison/Sewer DFR1 patterns)."""
@@ -905,7 +915,6 @@ def _export_editable_asset(
 def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     mc01 = Image.open(w1._donor_path("interiors_catalog.json", "_MC Style/minish_castle_01.png")).convert("RGB")
     md01 = Image.open(w1._donor_path("dungeons_catalog.json", "minish_dungeon_01.png")).convert("RGB")
-    mdhc = Image.open(w1._donor_path("interiors_catalog.json", "_MC Style/MinishDarkHyruleCastle.png")).convert("RGB")
 
     results: dict[str, Any] = {}
 
@@ -1207,11 +1216,13 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     s1_slots = {1: 0x01, 3: 0x62, 5: 0x26, 6: 0x1B}
     s1_doors_protected = gwp.door_chars(rom)
     s1_floors = gwp.floor_chars(rom, list(S1_ROOMS))
+    fancy_exit_chars = _fancy_exit_chars(rom)
     s1_pools = {
         sl: [
             c for c in range(sl * 0x40, (sl + 1) * 0x40)
             if c not in S1_NONWALL[sl]
             and c not in s1_floors
+            and c not in fancy_exit_chars
             and (sl != 6 or c not in s1_doors_protected)
             and c not in set(range(0x1B0, 0x1D0))
         ]
@@ -1224,30 +1235,11 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     s1_we = w1._crop_md01(md01, 192, 0, 4, 2, w1.MD01_WALL_RGB, clean_moss=False)
     # Walls/corners/diags strictly in high-half Slots 1 & 3; Pal-2 DFR1 doors (Pal 2 LO == HI) prefer Slot 6 then 3/1/5
     s1_words = _build_walls_for_kit(s1_alloc, s1_wn, s1_ws, s1_ww, s1_we, (1, 3), floor_pal_idx=3)
-    def _quant_mdhc_grandexit() -> list[list[Tile8 | None]]:
-        ge: list[list[Tile8 | None]] = [
-            [w1._quant_grandexit_tile(mdhc.crop((288 + c * 8, 48 + r * 8, 288 + (c + 1) * 8, 48 + (r + 1) * 8))) for c in range(10)]
-            for r in range(6)
-        ]
-        # Mirror left arch across center so both halves share char cells, and keep
-        # rows 0..1 floor cells (cols 0, 3..6, 9) $FFFF while closing 0->1 inside
-        # opaque frame cells so BG2 water/lava (0CA/084) never bleeds through BG1.
-        for r in range(6):
-            for c in range(5):
-                t = ge[r][c]
-                if t is not None:
-                    t = [[1 if px_v == 0 else px_v for px_v in row] for row in t]
-                    ge[r][c] = t
-                ge[r][9 - c] = None if t is None else d6b._hflip_tile(t)
-        for r in (0, 1):
-            for c in (0, 3, 4, 5, 6, 9):
-                ge[r][c] = None
-        return ge
-
+    # S1/S2 south exits (0CA, 083, 084) keep master's native ornate fancy exit (obj2656):
+    # no Grandexit_S stamp, and the pools above leave its chars untouched.
     shrine_skip = {"Sealed_N", "Sealed_S", "Blasted_N", "Blasted_S"}
     s1_skip = shrine_skip | {"Sealed_W", "Sealed_E", "Blasted_W", "Blasted_E"}
     s1_doors_raw = {k: v for k, v in _make_md01_door_dict(s1_wn, s1_ws, s1_ww, s1_we, False).items() if k not in s1_skip}
-    s1_doors_raw["Grandexit_S"] = (_quant_mdhc_grandexit(), 2)
     s1_stamps_json, s1_stamps_asm = _encode_stamps(s1_alloc, "S1WisdomArt", s1_doors_raw, (5, 3, 1, 6), (1, 3))
     s1_splices = [
         {"first": 0, "words": S1_DOORS},
@@ -1258,7 +1250,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     ]
     s1_dfr_meta = {
         "pattern_lookup": "Oracle_S1WisdomDoor_PatternLookup",
-        "grand_exit_s": "Oracle_S1WisdomArt_Grandexit_S",
+        "grand_exit_s": None,
         "stair_up_n": "Oracle_S1WisdomArt_StairUp_N",
         "stair_down_n": "Oracle_S1WisdomArt_StairDown_N",
         "json": "Dungeons/Data/mc_kits/s1_shrine_wisdom/s1_wisdom_door_frames.json",
@@ -1274,6 +1266,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
             c for c in range(sl * 0x40, (sl + 1) * 0x40)
             if c not in S2_NONWALL[sl]
             and c not in s2_floors
+            and c not in fancy_exit_chars
             and c not in set(range(0x1B0, 0x1D0))
         ]
         for sl in (1, 2, 3, 5)
@@ -1282,7 +1275,6 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     s2_words = _build_walls_for_kit(s2_alloc, md_wn, md_ws, md_ww, md_we, (1, 3, 2), floor_pal_idx=3)
     s2_skip = shrine_skip | {"Sealed_W", "Sealed_E", "Blasted_W", "Blasted_E"}
     s2_doors_raw = {k: v for k, v in _make_md01_door_dict(md_wn, md_ws, md_ww, md_we, True).items() if k not in s2_skip}
-    s2_doors_raw["Grandexit_S"] = (_quant_mdhc_grandexit(), 2)
     s2_stamps_json, s2_stamps_asm = _encode_stamps(s2_alloc, "S2PowerArt", s2_doors_raw, (3, 5, 2, 1), (1, 3, 2, 5))
     s2_splices = [
         {"first": 0, "words": S2_DOORS},
@@ -1297,7 +1289,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     ]
     s2_dfr_meta = {
         "pattern_lookup": "Oracle_S2PowerDoor_PatternLookup",
-        "grand_exit_s": "Oracle_S2PowerArt_Grandexit_S",
+        "grand_exit_s": None,
         "stair_up_n": "Oracle_S2PowerArt_StairUp_N",
         "stair_down_n": "Oracle_S2PowerArt_StairDown_N",
         "json": "Dungeons/Data/mc_kits/s2_shrine_power/s2_power_door_frames.json",
@@ -1371,16 +1363,47 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
             "s1_shrine_wisdom", "s1_wisdom_door_frames.json", "s1_wisdom_door_patterns.asm",
             "s1_shrine_wisdom", ["9A"],
             0x72E600, 0x72F000, 0x72, "S1WisdomArt", "S1WisdomDoor_PatternLookup",
-            s1_stamps_json, s1_stamps_asm, s1_native, grand_exit_label="Grandexit_S",
+            s1_stamps_json, s1_stamps_asm, s1_native, grand_exit_label=None,
         )
         s2_org = 0x72E600 + s1_dfr_bytes
         s2_dfr_bytes = _write_dfr1_pair(
             "s2_shrine_power", "s2_power_door_frames.json", "s2_power_door_patterns.asm",
             "shrine_power_lava", ["8B"],
             s2_org, 0x72F000, 0x72, "S2PowerArt", "S2PowerDoor_PatternLookup",
-            s2_stamps_json, s2_stamps_asm, s2_native, grand_exit_label="Grandexit_S",
+            s2_stamps_json, s2_stamps_asm, s2_native, grand_exit_label=None,
         )
         print(f"S1+S2 DFR1: S1={s1_dfr_bytes} B + S2={s2_dfr_bytes} B = {s1_dfr_bytes + s2_dfr_bytes} B (end=${s2_org + s2_dfr_bytes:06X} <= $72F000)")
+
+        # Throne $059 shares the Castle slot 0/1/2 door tiles, but its own row 2 is the
+        # native cyan/white door row (kept for the native fancy exit). Its frames use the
+        # same Castle tiles on Pal 5 = the room's own D3_CASTLE_WALLS row; the south fancy
+        # exit stays native (no Grandexit_S).
+        t_org = s2_org + s2_dfr_bytes
+        t_families = (
+            "Passage_N", "Passage_S", "Passage_W", "Passage_E",
+            "Key_W", "Key_E", "Shutter_W", "Shutter_E", "StairUp_N", "StairDown_N",
+        )
+
+        def _pal5(word: str) -> str:
+            v = int(word, 16)
+            return word if v == 0xFFFF else f"{(v & ~0x1C00) | (5 << 10):04X}"
+
+        t_stamps_json = {
+            f"D3ThroneArt_{fam}": {**c_stamps_json[f"D3CastleArt_{fam}"],
+                                    "words": [_pal5(w) for w in c_stamps_json[f"D3CastleArt_{fam}"]["words"]]}
+            for fam in t_families
+        }
+        t_stamps_asm = {k: v["words"] for k, v in t_stamps_json.items()}
+        t_native = {k: v for k, v in c_native.items() if v in t_families}
+        t_dfr_bytes = _write_dfr1_pair(
+            "d3_kalyxo_throne_059", "d3_throne_door_frames.json", "d3_throne_door_patterns.asm",
+            "d3_kalyxo_throne_059", ["8A"],
+            t_org, 0x72F000, 0x72, "D3ThroneArt", "D3ThroneDoor_PatternLookup",
+            t_stamps_json, t_stamps_asm, t_native, grand_exit_label=None,
+        )
+        print(f"Throne DFR1: {t_dfr_bytes} B (end=${t_org + t_dfr_bytes:06X} <= $72F000)")
+        if t_org + t_dfr_bytes > 0x72F000:
+            raise RuntimeError(f"Throne DFR1 exceeded $72F000: ${t_org + t_dfr_bytes:06X}")
 
         # Emit D3 kits ($92, $93, $8A, $94, $91, $95, $96) + S1 ($9A) + S2 ($8B)
         b71 = 0
@@ -1420,10 +1443,17 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
         throne_kit["tile_types"] = dict(sorted(t_tt.items()))
         throne_kit["expanded_palette"] = {"copy_of": "0x00", "copy_offset": "0x0000", "splices": throne_splices}
         throne_kit["classes"] = sorted(c_words.keys())
-        throne_kit["door_frames"] = c_dfr_meta
+        throne_kit["door_frames"] = {
+            "pattern_lookup": "Oracle_D3ThroneDoor_PatternLookup",
+            "grand_exit_s": None,
+            "stair_up_n": "Oracle_D3ThroneArt_StairUp_N",
+            "stair_down_n": "Oracle_D3ThroneArt_StairDown_N",
+            "json": "Dungeons/Data/mc_kits/d3_kalyxo_throne_059/d3_throne_door_frames.json",
+        }
         throne_kit["note"] = (
             "Room $059 Royal Throne Hall: preserves $64A000..$64ACC4 Slot 3/5/6 crest & paired arches + "
-            "adds 4-tile MC marble walls/DFR1 via Castle Slot 0/1/2 sync_streams."
+            "adds 4-tile MC marble walls via Castle Slot 0/1/2 sync_streams; DFR1 frames reuse the Castle "
+            "door tiles on the room's Pal 5 wall row, and the south exit stays the native fancy exit."
         )
         (KITS_DIR / "d3_kalyxo_throne_059.kit.json").write_text(json.dumps(throne_kit, indent=1) + "\n", encoding="utf-8")
         rom_sha = hashlib.sha256(rom).hexdigest()
@@ -1493,19 +1523,22 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
             s1_splices, s1_words, s1_dfr_meta, rom,
         )
         lava_rel = "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
+        # A slot with no S2 allocation is the unchanged base sheet: ship no private copy
+        # (Slot 2 $12 once the native fancy exit chars $088/$089 are reserved).
+        s2_written = {sl: sid for sl, sid in s2_slots.items() if any(c >> 6 == sl for c in s2_alloc.allocated_chars)}
         b72 += _write_kit_files(
             "shrine_power_lava", "shrine_power_lava", "SPL1",
             "S2 Shrine of Power — MC Volcanic Crimson 4-Tile Walls, Bronze Doors & Molten $5D Lava",
             S2_ROOMS, 0x0D, 0x18, 0x0870, 0x8B, 0x72, None,
-            s2_alloc, s2_slots, [{"remap_from": "0x5D", "stream_file": lava_rel}],
+            s2_alloc, s2_written, [{"remap_from": "0x5D", "stream_file": lava_rel}],
             sorted(s2_alloc.allocated_chars), s2_alloc.tile_types,
             s2_splices, s2_words, s2_dfr_meta, rom,
         )
         b72 += (REPO / lava_rel).stat().st_size
         b72_gwp = sum(
             len(lz2.compress(mck.tiles_to_3bpp_bytes(tiles)))
-            for al in (s1_alloc, s2_alloc)
-            for tiles in al.sheets.values()
+            for al, written in ((s1_alloc, s1_slots), (s2_alloc, s2_written))
+            for sl, tiles in al.sheets.items() if sl in written
         ) + (REPO / lava_rel).stat().st_size
         print(f"Bank $72 total .lz2 (S1 + S2 + lava) = {b72} B opt / {b72_gwp} B gwp / 9728 B limit")
         if b72 > 9728 or b72_gwp > 9728:
@@ -1587,7 +1620,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
         )
         _export_editable_asset(
             manifest, "s2_shrine_power", "S2 Shrine of Power — MC Volcanic Crimson Walls & Bronze Doors",
-            s2_alloc.sheets, [1, 2, 3, 5], S2_WALLS, S2_DOORS, S2_LOWER, 0x72,
+            s2_alloc.sheets, sorted(s2_written), S2_WALLS, S2_DOORS, S2_LOWER, 0x72,
         )
         MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         print("Updated Wave 2B kits, DFR1 patterns, wall_profiles.json, and yaze_editable_manifest.json")

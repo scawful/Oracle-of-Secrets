@@ -1,7 +1,7 @@
 {
  "profile": "s1_shrine_wisdom",
- "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "source_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
+ "base_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
  "reference_rom_sha256": null,
  "note": "S1 Shrine of Wisdom \u2014 MC Deepwood Emerald-Slate 4-Tile Temple Walls & Doors",
  "classes": {

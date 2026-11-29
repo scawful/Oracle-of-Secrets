@@ -32,7 +32,7 @@
    "remap_from": "0x08",
    "copy_of": "0x08",
    "source": "zora_jabu_chambers.slot3.txt",
-   "decoded_sha256": "eaea24ada6da917821fbc3ae3c997b5f33f4e2ab87bbd5040e99a1a00ec036c3"
+   "decoded_sha256": "89e5a64e5c4657f2743ac052fc4310256cabb0d516a5004a674f330db9c75ad6"
   }
  ],
  "char_map": {},
@@ -97,8 +97,6 @@
   "0C4",
   "0C5",
   "0C7",
-  "0C8",
-  "0C9",
   "0CA",
   "0CB",
   "0CC",
@@ -110,8 +108,6 @@
   "0D5",
   "0D6",
   "0D7",
-  "0D8",
-  "0D9",
   "0DA",
   "0DB",
   "0DC",
@@ -184,10 +180,6 @@
   "0B2": "0x01",
   "0B3": "0x01",
   "0B4": "0x01",
-  "0C8": "0x01",
-  "0C9": "0x01",
-  "0D8": "0x01",
-  "0D9": "0x01",
   "0C0": "0x01",
   "0C1": "0x01",
   "0C2": "0x01",
@@ -298,5 +290,5 @@
   "stair_down_n": "Oracle_ZoraJabuArt_StairDown_N",
   "json": "Dungeons/Data/mc_kits/zora_jabu_chambers/zora_jabu_chambers_door_frames.json"
  },
- "note": "Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors, and 0x130 CaveMouth white-skull fix."
+ "note": "Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors; 0x130 Cave Exit keeps native mouth art."
 }

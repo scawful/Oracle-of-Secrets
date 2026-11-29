@@ -360,7 +360,6 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x007A, 0x08, 0x00, 0x26, "WallSel_KitRemap_s1_shrine_wisdom_slot5"),
                 (0x007A, 0x08, 0x00, 0x1B, "WallSel_KitRemap_s1_shrine_wisdom_slot6"),
                 (0x0073, 0x0D, 0x00, 0x03, "WallSel_KitRemap_shrine_power_lava_slot1"),
-                (0x0073, 0x0D, 0x00, 0x12, "WallSel_KitRemap_shrine_power_lava_slot2"),
                 (0x0073, 0x0D, 0x00, 0x0B, "WallSel_KitRemap_shrine_power_lava_slot3"),
                 (0x0073, 0x0D, 0x00, 0x29, "WallSel_KitRemap_shrine_power_lava_slot5"),
                 (0x0073, 0x0D, 0x00, 0x5D, "WallSel_SyncStream_shrine_power_lava_5d"),
@@ -432,9 +431,12 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 self.assertEqual(got, self.labels[want_label], f"room ${room:03X} sheet ${sheet:02X}")
                 self.assertEqual(f.cpu.x, 0x1234)
 
-            # Abyss ($7EF3CA == $40) bypasses Light-World sync remaps ($8B/$8A/$8C)
-            for room, row, sheet in ((0x0073, 0x0D, 0x5D), (0x0059, 0x02, 0x06), (0x00E8, 0x06, 0x0B), (0x0001, 0x01, 0x5D)):
-                world = 0x00 if room == 0x0001 else 0x40
+            # Abyss ($7EF3CA == $40) bypasses Light-World sync remaps ($8B/$8A/$8C); S2 ships no
+            # Slot 2 copy (its $12 sheet is unchanged so the native fancy exit $088/$089 stays vanilla).
+            for room, row, sheet, world in (
+                (0x0073, 0x0D, 0x5D, 0x40), (0x0059, 0x02, 0x06, 0x40), (0x00E8, 0x06, 0x0B, 0x40),
+                (0x0001, 0x01, 0x5D, 0x00), (0x0073, 0x0D, 0x12, 0x00),
+            ):
                 f.put(0x001B, 0x01)
                 f.put(0x7EF3CA, world)
                 f.put(0x00A0, room & 0xFF)
@@ -546,7 +548,7 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         0x005F: "Oracle_D2TailArt_Passage_N",
                         0x0029: "Oracle_D3CastleArt_Passage_N",
                         0x0001: "Oracle_D3CastleArt_Passage_N",
-                        0x0059: "Oracle_D3CastleArt_Passage_N",
+                        0x0059: "Oracle_D3ThroneArt_Passage_N",
                         0x0054: "Oracle_D3DungeonArt_Passage_N",
                         0x0064: "Oracle_D3Prison4FArt_Passage_N",
                         0x0071: "Oracle_D3DungeonArt_Passage_N",
@@ -577,8 +579,6 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 0x005F: "Oracle_D2TailArt_Grandexit_S",
                 0x0028: "Oracle_D4ZoraArt_Grandexit_S",
                 0x0056: "Oracle_D3CastleArt_Grandexit_S",
-                0x00CA: "Oracle_S1WisdomArt_Grandexit_S",
-                0x0083: "Oracle_S2PowerArt_Grandexit_S",
             }
             for room, world, seed_val, expect_dfr1 in (
                 (0x00DB, 0x00, 0x1111, True),
@@ -589,8 +589,10 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x005F, 0x00, 0x1111, True),
                 (0x0028, 0x00, 0x1111, True),
                 (0x0056, 0x00, 0x1111, True),
-                (0x00CA, 0x00, 0x1111, True),
-                (0x0083, 0x00, 0x1111, True),
+                # S1/S2/Throne keep master's native fancy exit (no DFR1 Grandexit_S).
+                (0x00CA, 0x00, 0x1111, False),
+                (0x0083, 0x00, 0x1111, False),
+                (0x0059, 0x00, 0x1111, False),
                 (0x00DB, 0x40, 0x1111, False),
                 (0x0083, 0x40, 0x1111, False),
                 (0x0005, 0x00, 0x1111, False),

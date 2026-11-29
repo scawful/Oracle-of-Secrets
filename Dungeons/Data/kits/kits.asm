@@ -11,7 +11,7 @@
 ; d3_kalyxo_prison_4f (D3P4) [routed]: D3 Kalyxo Prison 4F ($064/$065, effective Prison bs=$01 template for bs=$4F Slots 0=$00/$0A/$40 & 3=$08)
 ; d3_kalyxo_sewer (D3S) [routed]: D3 Kalyxo Sewer ($071/$081/$082) — MC Moss-Slate 4-Tile Walls & Iron/Cracked Doors
 ; d3_kalyxo_sewer_072 (D3G) [routed]: D3 Kalyxo Garrison Barracks ($072 pal=$04) — shares Sewer 4-Tile Stone & Bronze Doors
-; d3_kalyxo_throne_059 (D3KT) [routed]: Room $059 Royal Throne Hall: preserves $64A000..$64ACC4 Slot 3/5/6 crest & paired arches + adds 4-tile MC marble walls/DFR1 via Castle Slot 0/1/2 sync_streams.
+; d3_kalyxo_throne_059 (D3KT) [routed]: Room $059 Royal Throne Hall: preserves $64A000..$64ACC4 Slot 3/5/6 crest & paired arches + adds 4-tile MC marble walls via Castle Slot 0/1/2 sync_streams; DFR1 frames reuse the Castle door tiles on the room's Pal 5 wall row, and the south exit stays the native fancy exit.
 ; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors — Ash & Ochre
 ; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors — Ash & Ochre
 ; d8_aether_sandstone (D8SP) [routed]: Wind Tribe Temple ($00F7 only) 44-class sandstone + OOSG $EC + Bank $70 Slot 0/2 un-clipped DFR1.
@@ -47,9 +47,9 @@
 ; s1_shrine_wisdom (S1W) [routed]: S1 Shrine of Wisdom — MC Deepwood Emerald-Slate 4-Tile Temple Walls & Doors
 ; s3_courage (S3) [routed]: S3 Shrine of Courage 4-tile md03 Deepwood Shrine emerald-limestone kit + un-clipped DFR1 doors (Bank $70).
 ; shrine_power_lava (SPL1) [routed]: S2 Shrine of Power — MC Volcanic Crimson 4-Tile Walls, Bronze Doors & Molten $5D Lava
-; triforce_sanctuary (TRIF) [routed]: Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls, Passage_W, and 10x6 GrandExit_S.
+; triforce_sanctuary (TRIF) [routed]: Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls and Passage_W; 010 S keeps the native fancy exit.
 ; zora_dark_v10 (D4A) [routed]: D4 Zora Temple — MC Cascade Jade 4-Tile Walls, Coral-Bronze Doors & Grand Exit
-; zora_jabu_chambers (ZORA_J) [routed]: Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors, and 0x130 CaveMouth white-skull fix.
+; zora_jabu_chambers (ZORA_J) [routed]: Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors; 0x130 Cave Exit keeps native mouth art.
 
 ; ---- private ids: vanilla spare rows, palette offsets, no room uses them ----
 assert read1($00DDF3) == $09 && read1($00DDF4) == $00 && read1($00DDF5) == $24 && read1($00DDF6) == $1B, "blockset row $17 is not the vanilla spare row"
@@ -487,7 +487,6 @@ assert read1(($220000|read2($228000+$108))+2) == $0D && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$10A))+2) == $0D && read1($0ED460+(read1(($220000|read2($228000+$10A))+1)*4)) == $18, "room $085 header no longer matches kit shrine_power_lava"
 assert read1(($220000|read2($228000+$10C))+2) == $0D && read1($0ED460+(read1(($220000|read2($228000+$10C))+1)*4)) == $18, "room $086 header no longer matches kit shrine_power_lava"
 assert read1($00E0DC) == $03, "kit shrine_power_lava slot 1 source is not sheet $03"
-assert read1($00E0DD) == $12, "kit shrine_power_lava slot 2 source is not sheet $12"
 assert read1($00DDCB) == $0B, "kit shrine_power_lava slot 3 source is not sheet $0B"
 assert read1($00DDCD) == $29, "kit shrine_power_lava slot 5 source is not sheet $29"
 
@@ -547,7 +546,7 @@ org $62E000
 !WallSel_RowRemapTableBytes = 55
 !WallSel_SyncRemapTableBytes = 20
 !WallSel_ExpandedPalTableBytes = 136
-!WallSel_SyncStreamTableBytes = 695
+!WallSel_SyncStreamTableBytes = 690
 !WallSel_DoorFrameStyleTableBytes = 494
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
@@ -1332,7 +1331,6 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $9B, $11 : dl WallSel_KitRemap_s3_courage_slot2
   db $9B, $0C : dl WallSel_KitRemap_s3_courage_slot3
   db $8B, $03 : dl WallSel_KitRemap_shrine_power_lava_slot1
-  db $8B, $12 : dl WallSel_KitRemap_shrine_power_lava_slot2
   db $8B, $0B : dl WallSel_KitRemap_shrine_power_lava_slot3
   db $8B, $29 : dl WallSel_KitRemap_shrine_power_lava_slot5
   db $A5, $10 : dl WallSel_KitRemap_triforce_sanctuary_slot2
@@ -1434,7 +1432,7 @@ WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, st
   db $91 : dl Oracle_D3Prison4FDoor_PatternLookup, 0, 0, 0
   db $95 : dl Oracle_D3DungeonDoor_PatternLookup, 0, Oracle_D3DungeonArt_StairUp_N, Oracle_D3DungeonArt_StairDown_N
   db $96 : dl Oracle_D3DungeonDoor_PatternLookup, 0, Oracle_D3DungeonArt_StairUp_N, Oracle_D3DungeonArt_StairDown_N
-  db $8A : dl Oracle_D3CastleDoor_PatternLookup, Oracle_D3CastleArt_Grandexit_S, Oracle_D3CastleArt_StairUp_N, Oracle_D3CastleArt_StairDown_N
+  db $8A : dl Oracle_D3ThroneDoor_PatternLookup, 0, Oracle_D3ThroneArt_StairUp_N, Oracle_D3ThroneArt_StairDown_N
   db $84 : dl Oracle_D6FacetedDoor_PatternLookup, 0, Oracle_D6FacetedArt_StairUp_N, Oracle_D6FacetedArt_StairDown_N
   db $83 : dl Oracle_D6TimberDoor_PatternLookup, 0, Oracle_D6TimberArt_StairUp_N, Oracle_D6TimberArt_StairDown_N
   db $86 : dl Oracle_WindTribeDoor_PatternLookup, Oracle_WindTribeArt_Grandexit_S, Oracle_WindTribeArt_StairUp_N, Oracle_WindTribeArt_StairDown_N
@@ -1458,10 +1456,10 @@ WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, st
   db $A2 : dl Oracle_LwHouseDoor_PatternLookup, Oracle_LwHouseArt_Grandexit_S, Oracle_LwHouseArt_StairUp_N, Oracle_LwHouseArt_StairDown_N
   db $A0 : dl Oracle_LwHouseDoor_PatternLookup, Oracle_LwHouseArt_Grandexit_S, Oracle_LwHouseArt_StairUp_N, Oracle_LwHouseArt_StairDown_N
   db $A1 : dl Oracle_LwHouseDoor_PatternLookup, Oracle_LwHouseArt_Grandexit_S, Oracle_LwHouseArt_StairUp_N, Oracle_LwHouseArt_StairDown_N
-  db $9A : dl Oracle_S1WisdomDoor_PatternLookup, Oracle_S1WisdomArt_Grandexit_S, Oracle_S1WisdomArt_StairUp_N, Oracle_S1WisdomArt_StairDown_N
+  db $9A : dl Oracle_S1WisdomDoor_PatternLookup, 0, Oracle_S1WisdomArt_StairUp_N, Oracle_S1WisdomArt_StairDown_N
   db $9B : dl Oracle_S3CourageDoor_PatternLookup, Oracle_S3CourageArt_Grandexit_S, Oracle_S3CourageArt_StairUp_N, Oracle_S3CourageArt_StairDown_N
-  db $8B : dl Oracle_S2PowerDoor_PatternLookup, Oracle_S2PowerArt_Grandexit_S, Oracle_S2PowerArt_StairUp_N, Oracle_S2PowerArt_StairDown_N
-  db $A5 : dl Oracle_TriforceDoor_PatternLookup, Oracle_TriforceArt_Grandexit_S, Oracle_TriforceArt_StairUp_N, Oracle_TriforceArt_StairDown_N
+  db $8B : dl Oracle_S2PowerDoor_PatternLookup, 0, Oracle_S2PowerArt_StairUp_N, Oracle_S2PowerArt_StairDown_N
+  db $A5 : dl Oracle_TriforceDoor_PatternLookup, 0, Oracle_TriforceArt_StairUp_N, Oracle_TriforceArt_StairDown_N
   db $85 : dl Oracle_D4ZoraDoor_PatternLookup, Oracle_D4ZoraArt_Grandexit_S, Oracle_D4ZoraArt_StairUp_N, Oracle_D4ZoraArt_StairDown_N
   db $A3 : dl Oracle_ZoraJabuDoor_PatternLookup, Oracle_ZoraJabuArt_Grandexit_S, Oracle_ZoraJabuArt_StairUp_N, Oracle_ZoraJabuArt_StairDown_N
   db $00
@@ -1619,8 +1617,6 @@ WallSel_KitRemap_s1_shrine_wisdom_slot6:  ; s1_shrine_wisdom slot 6
   incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot6.lz2"
 WallSel_KitRemap_shrine_power_lava_slot1:  ; shrine_power_lava slot 1
   incbin "Dungeons/Data/kits/shrine_power_lava.slot1.lz2"
-WallSel_KitRemap_shrine_power_lava_slot2:  ; shrine_power_lava slot 2
-  incbin "Dungeons/Data/kits/shrine_power_lava.slot2.lz2"
 WallSel_KitRemap_shrine_power_lava_slot3:  ; shrine_power_lava slot 3
   incbin "Dungeons/Data/kits/shrine_power_lava.slot3.lz2"
 WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
