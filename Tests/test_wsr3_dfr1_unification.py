@@ -50,9 +50,11 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00DE03):_snes_to_pc(0x00DE07)] = bytes([0x0A, 0x00, 0x27, 0x1D])
     image[_snes_to_pc(0x00DE07):_snes_to_pc(0x00DE0B)] = bytes([0x09, 0x00, 0x28, 0x1E])
 
+    image[_snes_to_pc(0x00E07B):_snes_to_pc(0x00E07E)] = bytes([0x0A, 0x01, 0x15])  # Blk $01 (D4)
     image[_snes_to_pc(0x00E08B)] = 0x61
     image[_snes_to_pc(0x00E08D)] = 0x13
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
+    image[_snes_to_pc(0x00E09B):_snes_to_pc(0x00E09E)] = bytes([0x61, 0x01, 0x10])  # Blk $05 (D2)
     image[_snes_to_pc(0x00E0A4)] = 0x03
     image[_snes_to_pc(0x00E0CC)] = 0x01
     image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
@@ -61,6 +63,8 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00DDA2)] = 0x18
     image[_snes_to_pc(0x00DDA3)] = 0x07
     image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
+    image[_snes_to_pc(0x00DDAB)] = 0x09
+    image[_snes_to_pc(0x00DDAD)] = 0x20
     image[_snes_to_pc(0x00DDAF)] = 0x0B
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
 
@@ -71,19 +75,21 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
         image[_snes_to_pc(0x00D13E) + sid] = addr & 0xFF
 
     for idx, off in ((0, 0x0000), (2, 0x00B4), (4, 0x0168), (8, 0x02D0), (10, 0x0384),
-                     (14, 0x04EC), (16, 0x05A0), (22, 0x07BC), (24, 0x0870), (26, 0x0924),
-                     (28, 0x09D8), (34, 0x0BF4), (36, 0x0CA8), (38, 0x0D5C)):
+                     (12, 0x0438), (14, 0x04EC), (16, 0x05A0), (22, 0x07BC), (24, 0x0870),
+                     (26, 0x0924), (28, 0x09D8), (34, 0x0BF4), (36, 0x0CA8), (38, 0x0D5C)):
         struct.pack_into("<H", image, _snes_to_pc(0x1BEC4B + idx), off)
     for i in range(90):
         struct.pack_into("<H", image, _snes_to_pc(0x1BE1E0) + i * 2, 0x2100 + i)
         struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
 
-    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x1C), (7, 0x02), (8, 0x18)):
+    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x1C), (7, 0x02), (8, 0x18), (9, 0x0C)):
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
 
     d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
                 0x02A, 0x02B, 0x031, 0x032, 0x033, 0x03A, 0x03B, 0x043,
                 0x04A, 0x04B, 0x053, 0x05A, 0x05B, 0x063, 0x06A}
+    d2_rooms = {0x00E, 0x01E, 0x02E, 0x03E, 0x03F, 0x04E, 0x04F, 0x05E,
+                0x05F, 0x06E, 0x06F, 0x07E, 0x07F, 0x08E, 0x08F, 0x0DE}
     glacia_all = {0x09E, 0x09F, 0x0AE, 0x0AF, 0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF,
                   0x0DC, 0x0DD, 0x12F, 0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
     d4_zora_all = {0x006, 0x016, 0x018, 0x025, 0x026, 0x027, 0x028, 0x034,
@@ -110,6 +116,8 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
             ps, blk = 2, 0x04
         elif r in glacia_all:
             ps, blk = 1, 0x0B
+        elif r in d2_rooms:
+            ps, blk = 9, 0x05
         elif r in d1_rooms:
             ps, blk = 3, 0x05
         elif r in d4_zora_all:
@@ -345,6 +353,18 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x0012, 0x03, 0x00, 0x61, "WallSel_KitRemap_hos_timber_a_slot0"),
                 (0x0012, 0x03, 0x00, 0x13, "WallSel_KitRemap_hos_timber_a_slot2"),
                 (0x0012, 0x03, 0x00, 0x07, "WallSel_KitRemap_hos_timber_a_slot3"),
+                # D2 Tail Palace ($90, Bank $60 Slot 0/1/2/3/5 streams)
+                (0x005F, 0x05, 0x00, 0x61, "WallSel_KitRemap_d2_tail_palace_slot0"),
+                (0x005F, 0x05, 0x00, 0x01, "WallSel_KitRemap_d2_tail_palace_slot1"),
+                (0x005F, 0x05, 0x00, 0x10, "WallSel_KitRemap_d2_tail_palace_slot2"),
+                (0x005F, 0x05, 0x00, 0x09, "WallSel_KitRemap_d2_tail_palace_slot3"),
+                (0x005F, 0x05, 0x00, 0x20, "WallSel_KitRemap_d2_tail_palace_slot5"),
+                # D4 Zora Temple ($85, Bank $6F Slot 0/1/2/3/5 streams)
+                (0x0028, 0x01, 0x00, 0x0A, "WallSel_KitRemap_zora_dark_v10_slot0"),
+                (0x0028, 0x01, 0x00, 0x01, "WallSel_KitRemap_zora_dark_v10_slot1"),
+                (0x0028, 0x01, 0x00, 0x15, "WallSel_KitRemap_zora_dark_v10_slot2"),
+                (0x0028, 0x01, 0x00, 0x08, "WallSel_KitRemap_zora_dark_v10_slot3"),
+                (0x0028, 0x01, 0x00, 0x22, "WallSel_KitRemap_zora_dark_v10_slot5"),
             ]
             for room, row, world, sheet, want_label in cases:
                 f.put(0x001B, 0x01)
@@ -395,12 +415,14 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 got0 = f.get(0x7EC342) | (f.get(0x7EC343) << 8)
                 self.assertEqual(got0, want0, f"style ${style:02X}")
 
-            # 2. EstateDoor_GetStyle + DFR1 door finish on $81 (Cave), $82 (Estate), $83/$84 (D6), $8B (bypass)
+            # 2. EstateDoor_GetStyle + DFR1 door finish on $81 (Cave), $82 (Estate), $83/$84 (D6), $85 (D4), $90 (D2), $8B (bypass)
             for room, want_style, should_stamp in (
                 (0x00BE, 0x0081, True),
                 (0x00CB, 0x0082, True),
                 (0x0098, 0x0083, True),
                 (0x00D8, 0x0084, True),
+                (0x0028, 0x0085, True),
+                (0x005F, 0x0090, True),
                 (0x0073, 0x008B, False),
             ):
                 f.put(0x001B, 0x01)
@@ -428,6 +450,8 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         0x00CB: "Oracle_EstateArt_Passage_N",
                         0x0098: "Oracle_D6TimberArt_Passage_N",
                         0x00D8: "Oracle_D6FacetedArt_Passage_N",
+                        0x0028: "Oracle_D4ZoraArt_Passage_N",
+                        0x005F: "Oracle_D2TailArt_Passage_N",
                     }
                     art_tbl = _snes_to_pc(self.labels[label_map[room]])
                     self.assertEqual(first_word, struct.unpack_from("<H", self.rom, art_tbl)[0])

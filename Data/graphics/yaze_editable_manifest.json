@@ -12329,6 +12329,266 @@
         "dma_budget": "2048 B 8-stage NMI Slot 3 ($5C00..$5FFF, 256 B/f, 0 B CGRAM DMA)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "d2_tail_palace",
+      "category": "dungeon_kits",
+      "label": "D2 Tail Palace \u2014 MC Lilystone Teal 4-Tile Walls & Doors (Pal 5/2 HI)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d2_tail_palace/d2_tail_palace_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d2_tail_palace/d2_tail_palace_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d2_tail_palace/d2_tail_palace_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d2_tail_palace/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d2_tail_palace/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d2_tail_palace/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave1_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d2_tail_palace --from-png",
+      "palette_spec": {
+        "primary": "d2_tail_palace_row5",
+        "bgr555_words": [
+          0,
+          3136,
+          6272,
+          9472,
+          12672,
+          15877,
+          19052,
+          23281,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            1060,
+            3175,
+            6348,
+            9521,
+            12725,
+            15929,
+            20189,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            3170,
+            6373,
+            9545,
+            12717,
+            14865,
+            18036,
+            21208,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d2_tail_palace Row 5 HI Walls & Row 2 Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 d2_tail_palace Doors & Stairs"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 d2_tail_palace Upper Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 d2_tail_palace Overflow Walls/Doors"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 d2_tail_palace Corners, Diagonals & Floors"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 d2_tail_palace Doors & Grand Exit"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP Bank-$60 WallSel_RemapBg sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d4_zora_temple",
+      "category": "dungeon_kits",
+      "label": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls & Doors (Pal 5/2 HI)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d4_zora_temple/d4_zora_temple_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d4_zora_temple/d4_zora_temple_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d4_zora_temple/d4_zora_temple_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d4_zora_temple/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d4_zora_temple/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d4_zora_temple/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave1_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d4_zora_temple --from-png",
+      "palette_spec": {
+        "primary": "zora_dark_v10_row5",
+        "bgr555_words": [
+          0,
+          4160,
+          7328,
+          10528,
+          12708,
+          15914,
+          20143,
+          23348,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2084,
+            4200,
+            7374,
+            10579,
+            13815,
+            17050,
+            21310,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            2081,
+            5217,
+            8354,
+            11523,
+            13670,
+            16840,
+            17932,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "zora_dark_v10 Row 5 HI Walls & Row 2 Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 zora_dark_v10 Doors & Stairs"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 zora_dark_v10 Upper Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 zora_dark_v10 Overflow Walls/Doors"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 zora_dark_v10 Corners, Diagonals & Floors"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 zora_dark_v10 Doors & Grand Exit"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP Bank-$6F WallSel_RemapBg sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
     }
   ]
 }

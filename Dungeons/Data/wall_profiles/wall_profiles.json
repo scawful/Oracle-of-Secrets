@@ -55,7 +55,8 @@
    "id": 10,
    "name": "d4_zora_dark",
    "words": "zora_dark_v10.words.json",
-   "kit": "zora_dark_v10"
+   "kit": "zora_dark_v10",
+   "note": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls, Coral-Bronze Doors & Grand Exit"
   },
   {
    "id": 11,
@@ -115,6 +116,13 @@
    "name": "kalyxo_regional_caves_p0e",
    "words": "kalyxo_regional_caves.words.json",
    "kit": "kalyxo_regional_caves_p0e"
+  },
+  {
+   "id": 21,
+   "name": "d2_tail_palace",
+   "words": "d2_tail_palace.words.json",
+   "kit": "d2_tail_palace",
+   "note": "D2 Tail Palace \u2014 MC Lilystone Teal 4-Tile Walls, Copper-Bronze Doors & Grand Exit"
   }
  ],
  "groups": [
@@ -364,7 +372,6 @@
   },
   {
    "name": "d4_zora",
-   "kind": "dungeon",
    "profile": "d4_zora_dark",
    "rooms": [
     "006",
@@ -507,6 +514,28 @@
    "profile": "kalyxo_regional_caves_p0e",
    "rooms": [
     "0E3"
+   ]
+  },
+  {
+   "name": "d2_tail",
+   "profile": "d2_tail_palace",
+   "rooms": [
+    "00E",
+    "01E",
+    "02E",
+    "03E",
+    "03F",
+    "04E",
+    "04F",
+    "05E",
+    "05F",
+    "06E",
+    "06F",
+    "07E",
+    "07F",
+    "08E",
+    "08F",
+    "0DE"
    ]
   }
  ]

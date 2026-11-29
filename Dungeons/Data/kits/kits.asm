@@ -4,6 +4,7 @@
 ; asar evaluates left to right without precedence: keep the parentheses.
 
 ; d1_grotto_floor (N1) [routed]: Palette only: D1 grass floor (chars 0EE/0EF/0FE/0FF body, 0AC-0AF fringe, row 3) in the overworld main green $2669 with its dark shade $19C6. Walls, walkways and water keep palette $10.
+; d2_tail_palace (D2A) [routed]: D2 Tail Palace — MC Lilystone Teal 4-Tile Walls, Copper-Bronze Doors & Grand Exit
 ; d3_kalyxo_throne_059 (D3KT) [routed]: Room $059 Royal Throne Hall: sync_style $8A Bank-$64 remaps for Slot 3/5/6 (arch stones + lowered crest, zero $DF-$FE W3 sheets consumed, 0x1AC moved to free 0x182) + expanded_palette (royal blue carpet, warm gray-violet stone floor, arch/crest gold & lavender ramps; preserves Row 6 LO chests & south eye rug).
 ; d6_goron_faceted (D6B) [routed]: D6 Goron Mines B1/B2 — MC Faceted Rock Walls, Stone Doors — Ash & Ochre
 ; d6_goron_timber (D6F1) [routed]: D6 Goron Mines F1 — MC Mine Timber Walls, Wood Doors — Ash & Ochre
@@ -27,7 +28,7 @@
 ; kalyxo_regional_caves_p02 (KRC_P02) [routed]: Kalyxo Regional Caves sibling (3 rooms $0E6/$0E7/$11B, Pal $02, sync_style $8D): shares Bank $64 Slot 1/3 streams with kalyxo_regional_caves.
 ; kalyxo_regional_caves_p0e (KRC_P0E) [routed]: Kalyxo Regional Caves sibling (room $0E3, Pal $0E, sync_style $8E): shares Bank $64 Slot 1/3 streams with kalyxo_regional_caves.
 ; shrine_power_lava (SPL1) [routed]: Shrine of Power ($073-$076, $083-$086): sync_style $8B unifies the animated $5D Capcom molten lava stream under WSR3 WallSel_SyncStreamTable.
-; zora_dark_v10 (N2) [routed]: D4 Zora Temple dark completion-v10 walls (N2). Relocates 4 high-palette Slot-0 tiles (01E/01F/022/032 -> 0C8/0D4/0D5/0D6) into free Slot-3 cells and updates 0C1/0D2 in place. Uses WallSel Row $19 + Palette $1A + WallSel_RemapBg Slot-3 redirect ($08 -> Bank $45 stream) so 0 global $DF-$FE sheet IDs are consumed and Kalyxo Castle (blk=$01) + Zora Chambers ($105) have 0 px bleed.
+; zora_dark_v10 (D4A) [routed]: D4 Zora Temple — MC Cascade Jade 4-Tile Walls, Coral-Bronze Doors & Grand Exit
 
 ; ---- private ids: vanilla spare rows, palette offsets, no room uses them ----
 assert read1($00DDF3) == $09 && read1($00DDF4) == $00 && read1($00DDF5) == $24 && read1($00DDF6) == $1B, "blockset row $17 is not the vanilla spare row"
@@ -91,6 +92,29 @@ org $1BE328 ; @hook module=Dungeons kind=data protected_size=180
   dw read2($1BDD7C), read2($1BDD7E), read2($1BDD80), read2($1BDD82), read2($1BDD84), read2($1BDD86)
 assert pc() == $1BE3DC, "kit palette must be exactly 90 words"
 pullpc
+
+; ---- kit d2_tail_palace -> profile 21 d2_tail_palace ----
+assert read1(($220000|read2($228000+$01C))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$01C))+1)*4)) == $0C, "room $00E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$03C))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$03C))+1)*4)) == $0C, "room $01E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$05C))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$05C))+1)*4)) == $0C, "room $02E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$07C))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$07C))+1)*4)) == $0C, "room $03E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$07E))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$07E))+1)*4)) == $0C, "room $03F header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$09C))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$09C))+1)*4)) == $0C, "room $04E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$09E))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$09E))+1)*4)) == $0C, "room $04F header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$0BC))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$0BC))+1)*4)) == $0C, "room $05E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$0BE))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$0BE))+1)*4)) == $0C, "room $05F header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$0DC))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$0DC))+1)*4)) == $0C, "room $06E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$0DE))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$0DE))+1)*4)) == $0C, "room $06F header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$0FC))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$0FC))+1)*4)) == $0C, "room $07E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$0FE))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$0FE))+1)*4)) == $0C, "room $07F header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$11C))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$11C))+1)*4)) == $0C, "room $08E header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$11E))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$11E))+1)*4)) == $0C, "room $08F header no longer matches kit d2_tail_palace"
+assert read1(($220000|read2($228000+$1BC))+2) == $05 && read1($0ED460+(read1(($220000|read2($228000+$1BC))+1)*4)) == $0C, "room $0DE header no longer matches kit d2_tail_palace"
+assert read1($00E09B) == $61, "kit d2_tail_palace slot 0 source is not sheet $61"
+assert read1($00E09C) == $01, "kit d2_tail_palace slot 1 source is not sheet $01"
+assert read1($00E09D) == $10, "kit d2_tail_palace slot 2 source is not sheet $10"
+assert read1($00DDAB) == $09, "kit d2_tail_palace slot 3 source is not sheet $09"
+assert read1($00DDAD) == $20, "kit d2_tail_palace slot 5 source is not sheet $20"
 
 ; ---- kit d3_kalyxo_throne_059 -> profile 16 d3_kalyxo_throne_059 ----
 assert read1(($220000|read2($228000+$0B2))+2) == $02 && read1($0ED460+(read1(($220000|read2($228000+$0B2))+1)*4)) == $00, "room $059 header no longer matches kit d3_kalyxo_throne_059"
@@ -285,22 +309,22 @@ assert read1(($220000|read2($228000+$088))+2) == $01 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$08A))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$08A))+1)*4)) == $0A, "room $045 header no longer matches kit zora_dark_v10"
 assert read1(($220000|read2($228000+$08C))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$08C))+1)*4)) == $0A, "room $046 header no longer matches kit zora_dark_v10"
 assert read1(($220000|read2($228000+$216))+2) == $01 && read1($0ED460+(read1(($220000|read2($228000+$216))+1)*4)) == $0A, "room $10B header no longer matches kit zora_dark_v10"
+assert read1($00E07B) == $0A, "kit zora_dark_v10 slot 0 source is not sheet $0A"
+assert read1($00E07C) == $01, "kit zora_dark_v10 slot 1 source is not sheet $01"
+assert read1($00E07D) == $15, "kit zora_dark_v10 slot 2 source is not sheet $15"
 assert read1($00DD9B) == $08, "kit zora_dark_v10 slot 3 source is not sheet $08"
-pushpc
-org $00DE03 ; @hook module=Dungeons kind=data protected_size=4
-  db $08, read1($00DD9C), read1($00DD9D), read1($00DD9E)
-pullpc
+assert read1($00DD9D) == $22, "kit zora_dark_v10 slot 5 source is not sheet $22"
 
 ; ---- kit sheet streams (3bpp LC-LZ2) and their pointer rows ----
 assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "gfx sheet arrays moved"
 assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSheet_WindowLow == $5DFD00, "OOSG window tables moved"
 pushpc
 org $62E000
-!WallSel_RowRemapTableBytes = 60
+!WallSel_RowRemapTableBytes = 55
 !WallSel_SyncRemapTableBytes = 24
-!WallSel_ExpandedPalTableBytes = 40
-!WallSel_SyncStreamTableBytes = 120
-!WallSel_DoorFrameStyleTableBytes = 65
+!WallSel_ExpandedPalTableBytes = 44
+!WallSel_SyncStreamTableBytes = 170
+!WallSel_DoorFrameStyleTableBytes = 91
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
   LDA.l $7E001B : BNE .in_uw
@@ -370,6 +394,23 @@ WallSel_RemapBg:
   PLA
 .done
   PLX : PLY : RTL
+assert read2($1BEC57) == $0438, "kit d2_tail_palace expanded palette source $0C offset moved"
+WallSel_ExpandedPal_d2_tail_palace:
+  dw $0424, $0C67, $18CC, $2531, $31B5, $3E39
+  dw $4EDD, read2($1BDB7A), $0424, $0C67, $18CC, $2531
+  dw $31B5, $3E39, $4EDD, read2($1BDB8A), read2($1BDB8C), read2($1BDB8E)
+  dw read2($1BDB90), read2($1BDB92), read2($1BDB94), read2($1BDB96), read2($1BDB98), read2($1BDB9A)
+  dw read2($1BDB9C), read2($1BDB9E), read2($1BDBA0), read2($1BDBA2), read2($1BDBA4), read2($1BDBA6)
+  dw read2($1BDBA8), read2($1BDBAA), read2($1BDBAC), read2($1BDBAE), read2($1BDBB0), read2($1BDBB2)
+  dw read2($1BDBB4), read2($1BDBB6), $0C62, $18E5, $2549, $31AD
+  dw $3A11, $4674, $52D8, read2($1BDBC6), read2($1BDBC8), read2($1BDBCA)
+  dw read2($1BDBCC), read2($1BDBCE), read2($1BDBD0), read2($1BDBD2), read2($1BDBD4), $0C40
+  dw $1880, $2500, $3180, $3E05, $4A6C, $5AF1
+  dw read2($1BDBE4), read2($1BDBE6), read2($1BDBE8), read2($1BDBEA), read2($1BDBEC), read2($1BDBEE)
+  dw read2($1BDBF0), read2($1BDBF2), read2($1BDBF4), read2($1BDBF6), read2($1BDBF8), read2($1BDBFA)
+  dw read2($1BDBFC), read2($1BDBFE), read2($1BDC00), read2($1BDC02), read2($1BDC04), read2($1BDC06)
+  dw read2($1BDC08), read2($1BDC0A), read2($1BDC0C), read2($1BDC0E), read2($1BDC10), $0C40
+  dw $1880, $2500, $3180, $3E05, $0842, $0842
 assert read2($1BEC4B) == $0000, "kit d3_kalyxo_throne_059 expanded palette source $00 offset moved"
 WallSel_ExpandedPal_d3_kalyxo_throne_059:
   dw read2($1BD734), read2($1BD736), read2($1BD738), read2($1BD73A), read2($1BD73C), $5EAF
@@ -525,21 +566,21 @@ WallSel_ExpandedPal_kalyxo_regional_caves_p0e:
   dw read2($1BDCC8), read2($1BDCCA), read2($1BDCCC), read2($1BDCCE), read2($1BDCD0), read2($1BDCD2)
 assert read2($1BEC55) == $0384, "kit zora_dark_v10 expanded palette source $0A offset moved"
 WallSel_ExpandedPal_zora_dark_v10:
-  dw read2($1BDAB8), read2($1BDABA), read2($1BDABC), read2($1BDABE), read2($1BDAC0), read2($1BDAC2)
-  dw read2($1BDAC4), read2($1BDAC6), read2($1BDAC8), read2($1BDACA), read2($1BDACC), read2($1BDACE)
-  dw read2($1BDAD0), read2($1BDAD2), read2($1BDAD4), read2($1BDAD6), read2($1BDAD8), read2($1BDADA)
+  dw $0824, $1068, $1CCE, $2953, $35F7, $429A
+  dw $533E, read2($1BDAC6), $0824, $1068, $1CCE, $2953
+  dw $35F7, $429A, $533E, read2($1BDAD6), read2($1BDAD8), read2($1BDADA)
   dw read2($1BDADC), read2($1BDADE), read2($1BDAE0), read2($1BDAE2), read2($1BDAE4), read2($1BDAE6)
   dw read2($1BDAE8), read2($1BDAEA), read2($1BDAEC), read2($1BDAEE), read2($1BDAF0), read2($1BDAF2)
   dw read2($1BDAF4), read2($1BDAF6), read2($1BDAF8), read2($1BDAFA), read2($1BDAFC), read2($1BDAFE)
-  dw read2($1BDB00), read2($1BDB02), $1062, $1C63, $2884, $34E5
-  dw $4126, $4988, $51EA, read2($1BDB12), read2($1BDB14), read2($1BDB16)
-  dw read2($1BDB18), read2($1BDB1A), read2($1BDB1C), read2($1BDB1E), read2($1BDB20), read2($1BDB22)
-  dw read2($1BDB24), read2($1BDB26), read2($1BDB28), read2($1BDB2A), read2($1BDB2C), read2($1BDB2E)
+  dw read2($1BDB00), read2($1BDB02), $0821, $1461, $20A2, $2D03
+  dw $3566, $41C8, $460C, read2($1BDB12), read2($1BDB14), read2($1BDB16)
+  dw read2($1BDB18), read2($1BDB1A), read2($1BDB1C), read2($1BDB1E), read2($1BDB20), $1040
+  dw $1CA0, $2920, $31A4, $3E2A, $4EAF, $5B34
   dw read2($1BDB30), read2($1BDB32), read2($1BDB34), read2($1BDB36), read2($1BDB38), read2($1BDB3A)
   dw read2($1BDB3C), read2($1BDB3E), read2($1BDB40), read2($1BDB42), read2($1BDB44), read2($1BDB46)
   dw read2($1BDB48), read2($1BDB4A), read2($1BDB4C), read2($1BDB4E), read2($1BDB50), read2($1BDB52)
-  dw read2($1BDB54), read2($1BDB56), read2($1BDB58), read2($1BDB5A), read2($1BDB5C), read2($1BDB5E)
-  dw read2($1BDB60), read2($1BDB62), read2($1BDB64), read2($1BDB66), read2($1BDB68), read2($1BDB6A)
+  dw read2($1BDB54), read2($1BDB56), read2($1BDB58), read2($1BDB5A), read2($1BDB5C), $1040
+  dw $1CA0, $2920, $31A4, $3E2A, $0842, $0842
 ; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.
 WallSel_LoadExpandedPal:
   PHY
@@ -588,7 +629,6 @@ WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
   db $1A, $12 : dl WallSel_KitRemap_d6_goron_faceted_slot2
   db $1A, $09 : dl WallSel_KitRemap_d6_goron_faceted_slot3
   db $1A, $29 : dl WallSel_KitRemap_d6_goron_faceted_slot5
-  db $1B, $08 : dl WallSel_KitRemap_zora_dark_v10_slot3
 WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/entry
   db $86, $01, $EC, $03
   db $88, $0A, $EE, $03
@@ -597,6 +637,7 @@ WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/en
   db $88, $15, $F0, $03
   db $88, $22, $F1, $03
 WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
+  db $90 : dl WallSel_ExpandedPal_d2_tail_palace
   db $8A : dl WallSel_ExpandedPal_d3_kalyxo_throne_059
   db $84 : dl WallSel_ExpandedPal_d6_goron_faceted
   db $86 : dl WallSel_ExpandedPal_d8_aether_sandstone
@@ -608,6 +649,11 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $8E : dl WallSel_ExpandedPal_kalyxo_regional_caves_p0e
   db $85 : dl WallSel_ExpandedPal_zora_dark_v10
 WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
+  db $90, $61 : dl WallSel_KitRemap_d2_tail_palace_slot0
+  db $90, $01 : dl WallSel_KitRemap_d2_tail_palace_slot1
+  db $90, $10 : dl WallSel_KitRemap_d2_tail_palace_slot2
+  db $90, $09 : dl WallSel_KitRemap_d2_tail_palace_slot3
+  db $90, $20 : dl WallSel_KitRemap_d2_tail_palace_slot5
   db $8A, $06 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot3
   db $8A, $1F : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot5
   db $8A, $18 : dl WallSel_KitRemap_d3_kalyxo_throne_059_slot6
@@ -616,6 +662,11 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $87, $07 : dl WallSel_KitRemap_hos_timber_a_slot3
   db $8C, $03 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
   db $8C, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
+  db $85, $0A : dl WallSel_KitRemap_zora_dark_v10_slot0
+  db $85, $01 : dl WallSel_KitRemap_zora_dark_v10_slot1
+  db $85, $15 : dl WallSel_KitRemap_zora_dark_v10_slot2
+  db $85, $08 : dl WallSel_KitRemap_zora_dark_v10_slot3
+  db $85, $22 : dl WallSel_KitRemap_zora_dark_v10_slot5
   db $81, $61 : dl Oracle_GlaciaCave_Slot0_61
   db $81, $14 : dl Oracle_GlaciaCave_Slot2_14
   db $81, $27 : dl Oracle_GlaciaCave_Slot5_27
@@ -633,11 +684,13 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $8E, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $8B, $5D : dl WallSel_SyncStream_shrine_power_lava_5d
 WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00
+  db $90 : dl Oracle_D2TailDoor_PatternLookup, Oracle_D2TailArt_Grandexit_S, Oracle_D2TailArt_StairUp_N, Oracle_D2TailArt_StairDown_N
   db $84 : dl Oracle_D6FacetedDoor_PatternLookup, 0, Oracle_D6FacetedArt_StairUp_N, Oracle_D6FacetedArt_StairDown_N
   db $83 : dl Oracle_D6TimberDoor_PatternLookup, 0, Oracle_D6TimberArt_StairUp_N, Oracle_D6TimberArt_StairDown_N
   db $81 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
   db $89 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
   db $82 : dl Oracle_EstateDoor_PatternLookup, Oracle_EstateArt_Grandexit_S, Oracle_EstateArt_StairUp_N, Oracle_EstateArt_StairDown_N
+  db $85 : dl Oracle_D4ZoraDoor_PatternLookup, Oracle_D4ZoraArt_Grandexit_S, Oracle_D4ZoraArt_StairUp_N, Oracle_D4ZoraArt_StairDown_N
   db $00
 assert pc() <= $630000, "bank $62 WSR3/kit streams exceeded $62E000-$62FFFF"
 org $458000
@@ -657,9 +710,19 @@ WallSel_KitRemap_hos_timber_a_slot2:  ; hos_timber_a slot 2
   incbin "Dungeons/Data/kits/hos_timber_a.slot2.lz2"
 WallSel_KitRemap_hos_timber_a_slot3:  ; hos_timber_a slot 3
   incbin "Dungeons/Data/kits/hos_timber_a.slot3.lz2"
-WallSel_KitRemap_zora_dark_v10_slot3:  ; zora_dark_v10 slot 3
-  incbin "Dungeons/Data/kits/zora_dark_v10.slot3.lz2"
 assert pc() <= $45C000, "bank $45 kit streams exceeded $458000-$45BFFF"
+org $60D000
+WallSel_KitRemap_d2_tail_palace_slot0:  ; d2_tail_palace slot 0
+  incbin "Dungeons/Data/kits/d2_tail_palace.slot0.lz2"
+WallSel_KitRemap_d2_tail_palace_slot1:  ; d2_tail_palace slot 1
+  incbin "Dungeons/Data/kits/d2_tail_palace.slot1.lz2"
+WallSel_KitRemap_d2_tail_palace_slot2:  ; d2_tail_palace slot 2
+  incbin "Dungeons/Data/kits/d2_tail_palace.slot2.lz2"
+WallSel_KitRemap_d2_tail_palace_slot3:  ; d2_tail_palace slot 3
+  incbin "Dungeons/Data/kits/d2_tail_palace.slot3.lz2"
+WallSel_KitRemap_d2_tail_palace_slot5:  ; d2_tail_palace slot 5
+  incbin "Dungeons/Data/kits/d2_tail_palace.slot5.lz2"
+assert pc() <= $610000, "bank $60 kit streams exceeded $60D000-$60FFFF"
 org $638000
 WallSel_KitRemap_d6_goron_faceted_slot0:  ; d6_goron_faceted slot 0
   incbin "Dungeons/Data/kits/d6_goron_faceted.slot0.lz2"
@@ -696,6 +759,18 @@ WallSel_KitRemap_kalyxo_regional_caves_slot3:  ; kalyxo_regional_caves slot 3
 WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
   incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $64C000, "bank $64 kit streams exceeded $64A000-$64BFFF"
+org $6FD000
+WallSel_KitRemap_zora_dark_v10_slot0:  ; zora_dark_v10 slot 0
+  incbin "Dungeons/Data/kits/zora_dark_v10.slot0.lz2"
+WallSel_KitRemap_zora_dark_v10_slot1:  ; zora_dark_v10 slot 1
+  incbin "Dungeons/Data/kits/zora_dark_v10.slot1.lz2"
+WallSel_KitRemap_zora_dark_v10_slot2:  ; zora_dark_v10 slot 2
+  incbin "Dungeons/Data/kits/zora_dark_v10.slot2.lz2"
+WallSel_KitRemap_zora_dark_v10_slot3:  ; zora_dark_v10 slot 3
+  incbin "Dungeons/Data/kits/zora_dark_v10.slot3.lz2"
+WallSel_KitRemap_zora_dark_v10_slot5:  ; zora_dark_v10 slot 5
+  incbin "Dungeons/Data/kits/zora_dark_v10.slot5.lz2"
+assert pc() <= $700000, "bank $6F kit streams exceeded $6FD000-$6FFFFF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>16
