@@ -95,6 +95,8 @@ assert pc() <= $208004+!UWExtAuxSize, "UW ext aux songs overrun ARAM $3C00"
 padbyte $00 : pad $208004+!UWExtAuxSize
   dw !UWExtMainSize, !UWExtMainAram
 assert pc() == $2085C8
+incsrc "Music/boss_final_battle.asm"
+print  "End of Music/boss_final_battle.asm", pc
 UWExtMainEnd:
 assert pc() <= $2085C8+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
 padbyte $00 : pad $2085C8+!UWExtMainSize
@@ -104,6 +106,7 @@ assert pc() <= $20AF20, "UW extension chain overruns the bunny hood code"
 
 org $1B8004+$12 : dw uwextaux_aram(BossSkyMother)         ; UW $0A
 org $1B8004+$10 : dw uwextaux_aram(BossSpireGale)         ; UW $09
+org $1B8004+$0E : dw uwextmain_aram(BossFinalBattle)      ; UW $08
 org $1B8004+$16 : dw uwaux_aram(GanondorfBattle)          ; UW $0C
 org $1B8004+$18 : dw uwaux_aram(DungeonTheme)             ; UW $0D
 org $1B8004+$1C : dw uwmain_aram(StoneTowerTempleTheme)   ; UW $0F

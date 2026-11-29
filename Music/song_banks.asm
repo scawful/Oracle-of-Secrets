@@ -44,7 +44,8 @@
 ; the sample pointers at $3C00. ARAM $FCC0-$FFBF: after the UW main block,
 ; before the IPL ROM. The echo buffer is ESA = $D0 - EDL*8, always below $D000.
 ; @source usdasm/resources/spc.asm:1404 (EDL/ESA)
-; Song IDs: UW $0A Sky Mother, UW $09 Spire Gale (Music/all_music.asm).
+; Song IDs: UW $0A Sky Mother, UW $09 Spire Gale, UW $08 Final Battle
+; (Music/all_music.asm).
 
 function owrom(a) = a-$1A9EF5+$20B000
 function owmain_aram(x) = x-owrom($1A9EF9)+$D000

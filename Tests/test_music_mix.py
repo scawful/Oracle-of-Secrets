@@ -78,11 +78,12 @@ ACTIVE_TRACKS = (
     ("dungeon_theme.asm", "DungeonTheme", "uwaux"),
     ("boss_sky_mother.asm", "BossSkyMother", "uwextaux"),
     ("boss_spire_gale.asm", "BossSpireGale", "uwextaux"),
+    ("boss_final_battle.asm", "BossFinalBattle", "uwextmain"),
 )
 
 # Boss tracks: every channel of a section must last exactly as long as
 # channel 0 (the "echo" lead of Spire Gale may run one 8th longer).
-BOSS_TRACKS = ("boss_sky_mother.asm", "boss_spire_gale.asm")
+BOSS_TRACKS = ("boss_sky_mother.asm", "boss_spire_gale.asm", "boss_final_battle.asm")
 
 
 def lorom_pc(addr: int) -> int:
@@ -176,6 +177,11 @@ incsrc "{MUSIC_DIR / 'boss_sky_mother.asm'}"
 incsrc "{MUSIC_DIR / 'boss_spire_gale.asm'}"
 UWExtAuxEnd:
 assert pc() <= $208004+!UWExtAuxSize, "UW ext aux songs overrun ARAM $3C00"
+padbyte $00 : pad $208004+!UWExtAuxSize
+  dw !UWExtMainSize, !UWExtMainAram
+incsrc "{MUSIC_DIR / 'boss_final_battle.asm'}"
+UWExtMainEnd:
+assert pc() <= $2085C8+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
 """
     with tempfile.TemporaryDirectory(prefix="oos-music-mix-") as tmp:
         d = Path(tmp)
@@ -459,6 +465,7 @@ class TestMusicMixMastering(unittest.TestCase):
             "DungeonTheme": "UWSongChainEnd",
             "BossSkyMother": "BossSkyMotherEnd",
             "BossSpireGale": "BossSpireGaleEnd",
+            "BossFinalBattle": "BossFinalBattleEnd",
         }
         cls.songs: dict[str, dict] = {}
         for filename, label, bank_kind in ACTIVE_TRACKS:
@@ -504,6 +511,8 @@ class TestMusicMixMastering(unittest.TestCase):
         self.assertLessEqual(rom_to_aram("uwaux", uw_end), 0x3640)
         # UW extension aux block: ARAM $3640-$3BFF
         self.assertLessEqual(rom_to_aram("uwextaux", self.labels["UWExtAuxEnd"]), 0x3C00)
+        # UW extension main block: ARAM $FCC0-$FFBF
+        self.assertLessEqual(rom_to_aram("uwextmain", self.labels["UWExtMainEnd"]), 0xFFC0)
 
     def test_boss_track_channel_lengths(self) -> None:
         for filename in BOSS_TRACKS:
