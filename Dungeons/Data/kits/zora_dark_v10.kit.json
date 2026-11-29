@@ -5,9 +5,9 @@
  "profile": "d4_zora_dark",
  "stream_bank": "0x6F",
  "sync_style": "0x85",
- "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "origin_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "source_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
+ "origin_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
+ "base_rom_sha256": "b4204a2b5ada0659fcfad3539c57317b7e400f4d48c4946ad95dc2c670ba0c5c",
  "rooms": [
   "006",
   "016",
@@ -36,7 +36,7 @@
    "remap_from": "0x0A",
    "copy_of": "0x0A",
    "source": "zora_dark_v10.slot0.txt",
-   "decoded_sha256": "cb5da9d916bf46fdac2e0cca6adf14d5e4436c4bca51b5f0f8f7bae2d4a6afd4"
+   "decoded_sha256": "db57d4758d940ff790893b8af403dda1eb4cd039c1ec295ed0feedf2191eb7bd"
   },
   {
    "slot": 1,
@@ -52,7 +52,7 @@
    "remap_from": "0x15",
    "copy_of": "0x15",
    "source": "zora_dark_v10.slot2.txt",
-   "decoded_sha256": "3b649adedba4cb8155a2c1991455f95e73176e63ae376541666423af4a3cdcf5"
+   "decoded_sha256": "2853c67c5e1e4c7337f797614660e505dc1f1565d76288e9af4d9f89f5cf7ddd"
   },
   {
    "slot": 3,
@@ -68,7 +68,7 @@
    "remap_from": "0x22",
    "copy_of": "0x22",
    "source": "zora_dark_v10.slot5.txt",
-   "decoded_sha256": "8c8b7d8a69d2d288377ffbd4356ede6f07730cea7f63c587b43d7e5df0956fd6"
+   "decoded_sha256": "3541686d1dedd0e21b007c3df13fa9c71f375407e86df8b02735a6a5df2102f9"
   }
  ],
  "char_map": {},
@@ -120,12 +120,6 @@
   "035",
   "036",
   "037",
-  "038",
-  "039",
-  "03A",
-  "03B",
-  "03C",
-  "03D",
   "040",
   "041",
   "042",
@@ -198,22 +192,6 @@
   "0A2",
   "0A3",
   "0A6",
-  "0A7",
-  "0A8",
-  "0A9",
-  "0AA",
-  "0AB",
-  "0AD",
-  "0B0",
-  "0B1",
-  "0B2",
-  "0B3",
-  "0B4",
-  "0B5",
-  "0B6",
-  "0B7",
-  "0BA",
-  "0BB",
   "0C1",
   "0C2",
   "0C3",
@@ -240,26 +218,8 @@
   "0F7",
   "0F8",
   "0FB",
-  "146",
-  "147",
-  "14C",
-  "14D",
-  "14F",
-  "15C",
-  "15D",
-  "15F",
-  "16C",
-  "16D",
-  "16F",
-  "175",
-  "176",
-  "177",
-  "178",
-  "179",
-  "17C",
-  "17D",
-  "17E",
-  "17F"
+  "150",
+  "151"
  ],
  "tile_types": {
   "040": "0x01",
@@ -347,25 +307,25 @@
    {
     "first": 0,
     "words": [
-     "$0824",
-     "$1068",
-     "$1CCE",
-     "$2953",
-     "$35F7",
-     "$429A",
-     "$533E"
+     "$0CA5",
+     "$28A7",
+     "$396A",
+     "$460C",
+     "$528E",
+     "$5AF3",
+     "$6B56"
     ]
    },
    {
     "first": 8,
     "words": [
-     "$0824",
-     "$1068",
-     "$1CCE",
-     "$2953",
-     "$35F7",
-     "$429A",
-     "$533E"
+     "$0CA5",
+     "$28A7",
+     "$396A",
+     "$460C",
+     "$528E",
+     "$5AF3",
+     "$6B56"
     ]
    },
    {
@@ -408,7 +368,7 @@
  },
  "blocked": [],
  "free_chars_left": 191,
- "note": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls, Coral-Bronze Doors & Grand Exit",
+ "note": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls, Teal-Stone Doors & Grand Exit",
  "classes": [
   "001",
   "002",

@@ -10,7 +10,7 @@
 ; profile 7 abyss_gbc_ec_p3: 42 classes, source ROM 78f4fa69, base 78f4fa69
 ; profile 8 d6_goron_timber: 38 classes, source ROM 68f81c68, base 68f81c68, kit d6_goron_timber
 ; profile 9 d6_goron_faceted: 38 classes, source ROM 68f81c68, base 68f81c68, kit d6_goron_faceted
-; profile 10 d4_zora_dark: 38 classes, source ROM 68f81c68, base 68f81c68, kit zora_dark_v10
+; profile 10 d4_zora_dark: 38 classes, source ROM b4204a2b, base b4204a2b, kit zora_dark_v10
 ; profile 11 d8_aether_sandstone: 44 classes, source ROM 68f81c68, base 68f81c68, kit d8_aether_sandstone
 ; profile 12 hos_timber_a: 42 classes, source ROM 2a05f537, base 2a05f537, kit hos_timber_a
 ; profile 13 d8_spire_marble: 44 classes, source ROM 68f81c68, base 68f81c68, kit d8_spire_marble

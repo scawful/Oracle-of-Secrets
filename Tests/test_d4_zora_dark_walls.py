@@ -70,7 +70,7 @@ D6_GORON_ROOMS = (
 )
 
 EXPECTED_WALLS_RAMP = ["$1040", "$1CA0", "$2920", "$31A4", "$3E2A", "$4EAF", "$5B34"]
-EXPECTED_DOORS_RAMP = ["$0824", "$1068", "$1CCE", "$2953", "$35F7", "$429A", "$533E"]
+EXPECTED_DOORS_RAMP = ["$0CA5", "$28A7", "$396A", "$460C", "$528E", "$5AF3", "$6B56"]  # room palette $0A row 2 (master door ramp)
 EXPECTED_LOWER_RAMP = ["$0821", "$1461", "$20A2", "$2D03", "$3566", "$41C8", "$460C"]
 EXPECTED_CEIL_RAMP = ["$1040", "$1CA0", "$2920", "$31A4", "$3E2A", "$0842", "$0842"]
 EXPECTED_EXPANDED_SPLICES = [
