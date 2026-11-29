@@ -40,7 +40,7 @@
    "remap_from": "0x02",
    "copy_of": "0x02",
    "source": "kalyxo_regional_caves.slot0.txt",
-   "decoded_sha256": "b8c638693c081cd976588b9bb750ced4343ea4152c08005537c52a76f82f1025"
+   "decoded_sha256": "e6d7b22a8e9b4b771db5e7356edada08d793ccb1a305c454d877aba2cc3e271b"
   },
   {
    "slot": 1,
@@ -48,7 +48,7 @@
    "remap_from": "0x03",
    "copy_of": "0x03",
    "source": "kalyxo_regional_caves.slot1.txt",
-   "decoded_sha256": "52bec597a9acda159005677a1c50877c88eff1fb514aadb6bbcc22d7c0dd60d4"
+   "decoded_sha256": "7680653f8437531beaad948ef7f8a7cd1770e540540f5bca241d9dd518053ea7"
   },
   {
    "slot": 3,
@@ -56,7 +56,7 @@
    "remap_from": "0x0B",
    "copy_of": "0x0B",
    "source": "kalyxo_regional_caves.slot3.txt",
-   "decoded_sha256": "deea80451a3425cd6b73551cc074210774f316121e58f6e92bcdefe808219e6f"
+   "decoded_sha256": "1fdb4e38654c13887faba8787999f6a535887c543af49c9d503241b7f4b5f302"
   }
  ],
  "sync_streams": [
@@ -120,6 +120,9 @@
   "038",
   "039",
   "03A",
+  "03B",
+  "03C",
+  "03D",
   "043",
   "044",
   "045",
@@ -172,8 +175,6 @@
   "0C7",
   "0C8",
   "0C9",
-  "0CE",
-  "0CF",
   "0D8",
   "0D9"
  ],
@@ -223,17 +224,15 @@
   "07C": "0x01",
   "07F": "0x01",
   "0C0": "0x01",
+  "0C8": "0x01",
+  "0C9": "0x01",
+  "0D8": "0x01",
+  "0D9": "0x01",
   "0C2": "0x01",
   "0C3": "0x01",
   "0C4": "0x01",
   "0C5": "0x01",
-  "0C7": "0x01",
-  "0CE": "0x01",
-  "0CF": "0x01",
-  "0C8": "0x01",
-  "0C9": "0x01",
-  "0D8": "0x01",
-  "0D9": "0x01"
+  "0C7": "0x01"
  },
  "palette": null,
  "expanded_palette": {
@@ -286,18 +285,6 @@
      "$2DCF",
      "$3E54",
      "$56D8"
-    ]
-   },
-   {
-    "first": 45,
-    "words": [
-     "$0842",
-     "$10A5",
-     "$1908",
-     "$216A",
-     "$2DCE",
-     "$4273",
-     "$677B"
     ]
    },
    {

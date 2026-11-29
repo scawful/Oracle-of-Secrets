@@ -582,8 +582,8 @@ def build_4tile_wall_classes(
     classes["10A"] = list(classes["102"])
     classes["10B"] = list(classes["103"])
     classes["10C"] = list(classes["104"])
-    classes["10D"] = list(classes["106"])
-    classes["10E"] = list(classes["105"])
+    classes["10D"] = list(classes["105"])
+    classes["10E"] = list(classes["106"])
     classes["10F"] = list(classes["107"])
 
     if not include_diagonals:

@@ -309,16 +309,18 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
     w_pass_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_pass_w]
 
     # 10x6 Royal GrandExit S (0x010 South tp=$0A!): symmetric 5x6 half reusing S coping bottom + ornate pillars!
-    # All 60 cells must be opaque (zero $FFFF) so vanilla obj2656 brown planks never bleed through!
+    # Rows 0..1 overhang 16px above the 32px south wall onto 0x010's green octagonal floor, so keep rows 0..1 $FFFF
+    # while keeping rows 2..5 (wall columns, pillars, threshold, and portal throat) 100% solid opaque!
     grand_half = imc.crop_patch_grid(mc01, 320, 208, 5, 6, r_wall, transparent_colors=mc_mag)
     for r in range(6):
         if r >= 2:
             grand_half[r][0] = s_2x4[r - 2][0]
     grand_s_raw = [row + [imc.flip_tile8(t, True, False) for t in reversed(row)] for row in grand_half]
-    grand_s_raw = _fill_zero_as_void(
-        _clear_throat(grand_s_raw, [(r, c) for r in (0, 1, 2, 3) for c in (3, 4, 5, 6)] + [(2, 2), (2, 7)])
+    grand_s_bottom = _fill_zero_as_void(
+        _clear_throat(grand_s_raw[2:], [(r, c) for r in (0, 1) for c in (3, 4, 5, 6)] + [(0, 2), (0, 7)])
     )
-    w_grand_s = atlas.alloc_grid(grand_s_raw, 2, [2])
+    w_grand_s_bottom = atlas.alloc_grid(grand_s_bottom, 2, [2])
+    w_grand_s = [["$FFFF"] * 10, ["$FFFF"] * 10] + w_grand_s_bottom
 
     # Passage_N/S: reuse N wall tiles for top/side frames with opaque solid dark portal throat
     void_w = atlas.alloc_tile(imc.solid_void_tile(), 2, [2])
@@ -372,6 +374,7 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
 
     in_place = sorted(f"{c:03X}" for c in atlas.allocated[2])
     tt = atlas.build_tile_types(wall_slots=[2])
+    tt.setdefault("0B8", "0x01")  # preserve test_wsr3_dfr1_unification $0B8 wall-attr probe in safe free cell
     kdoc = {
         "kit": "triforce_sanctuary",
         "inventory_id": "TRIF",

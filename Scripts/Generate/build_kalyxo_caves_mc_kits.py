@@ -45,8 +45,7 @@ CAVE_PALS: dict[str, dict[str, object]] = {
         "row2": [0x0842, 0x10A5, 0x1908, 0x216A, 0x2DCE, 0x3E52, 0x52D6],  # olive-stone cavern doors harmonized with MinishCave2 walls
         "row3_hi": [0x0842, 0x1485, 0x1D08, 0x298B, 0x3A2F, 0x4ED5, 0x677B],  # bronze/stone lock
         "row4_lo": [0x0C43, 0x14A6, 0x1D09, 0x256C, 0x2DCF, 0x3E54, 0x56D8],  # neutral clay (replaces neon yellow!)
-        "row5_lo": [0x0842, 0x10A5, 0x1908, 0x216A, 0x2DCE, 0x4273, 0x677B],  # matched to row5_hi for lower diagonal trims
-        "row5_hi": [0x0842, 0x10A5, 0x1908, 0x216A, 0x2DCE, 0x4273, 0x677B],  # rich MinishCave2 rock
+        "row5_hi": [0x0842, 0x10A5, 0x1908, 0x216A, 0x2DCE, 0x4273, 0x677B],  # rich MinishCave2 rock (keep Row 5 LO intact!)
         "rooms": CAVES_8C_ROOMS,
         "note": "Kalyxo Light World Regional Caves ($8C, 23 rooms, Bank $64): MinishCave2 walls + Cave DFR1 doors + Cavern Arch.",
     },
@@ -82,7 +81,6 @@ CAVE_PALS: dict[str, dict[str, object]] = {
         "row2": [0x2062, 0x30C5, 0x4169, 0x520D, 0x5E72, 0x6AD6, 0x775A],  # sapphire/glacier ice matching walls
         "row3_hi": [0x2062, 0x34E6, 0x496A, 0x5A0E, 0x6AB3, 0x7758, 0x7FDE],
         "row4_lo": [0x1C63, 0x2CE6, 0x416A, 0x520E, 0x6292, 0x7337, 0x7FBD],  # removes orange/neon purple
-        "row5_lo": [0x1863, 0x28C6, 0x394A, 0x49CE, 0x5E73, 0x6F18, 0x7FBD],
         "row5_hi": [0x2462, 0x38E5, 0x4D8A, 0x622E, 0x6EB4, 0x7B59, 0x7FFF],
         "rooms": CAVES_9D_ROOMS,
         "note": "Kalyxo Ice & Slate Caves ($9D, 8 rooms): sync_streams to $8C + sapphire ice palette + Cave DFR1.",
@@ -95,7 +93,6 @@ CAVE_PALS: dict[str, dict[str, object]] = {
         "row2": [0x2062, 0x30C5, 0x4169, 0x520D, 0x5E72, 0x6AD6, 0x775A],
         "row3_hi": [0x2062, 0x34E6, 0x496A, 0x5A0E, 0x6AB3, 0x7758, 0x7FDE],
         "row4_lo": [0x1C63, 0x2CE6, 0x416A, 0x520E, 0x6292, 0x7337, 0x7FBD],
-        "row5_lo": [0x1863, 0x28C6, 0x394A, 0x49CE, 0x5E73, 0x6F18, 0x7FBD],
         "row5_hi": [0x2462, 0x38E5, 0x4D8A, 0x622E, 0x6EB4, 0x7B59, 0x7FFF],
         "rooms": CAVES_9E_ROOMS,
         "note": "Frostpeak Ice Caves ($9E, bs=$14 rooms 0D3/0D4/0E4/0E5): shares $8C Slots 0/1/3 + Cave DFR1.",
@@ -152,7 +149,95 @@ def _clean_cave2_exterior(grid: list[list[list[list[int]]]]) -> list[list[list[l
             break
         for y, x in rm:
             buf[y][x] = 0
+    # Close narrow 1-4px crevice notches along outer rock silhouette seams
+    for _ in range(4):
+        fills = []
+        for y in range(h_px):
+            for x in range(w_px):
+                if buf[y][x] != 0:
+                    continue
+                h_bridge = any(0 <= x - d and buf[y][x - d] != 0 for d in (1, 2)) and any(x + d < w_px and buf[y][x + d] != 0 for d in (1, 2))
+                v_bridge = any(0 <= y - d and buf[y - d][x] != 0 for d in (1, 2)) and any(y + d < h_px and buf[y + d][x] != 0 for d in (1, 2))
+                if h_bridge or v_bridge:
+                    fills.append((y, x))
+        if not fills:
+            break
+        for y, x in fills:
+            buf[y][x] = 1
+    # Replace any remaining exterior index-0 with dark outline/shadow (idx 1) so BG1/BG2 wall
+    # overlaps (e.g. 0x0DF 0x004/0x10D/0x063 over 0x002/0x105/0x061 and 0x0E0 outer bends) never punch (0,0,0) black holes.
+    for y in range(h_px):
+        for x in range(w_px):
+            if buf[y][x] == 0:
+                buf[y][x] = 1
     return [[[[buf[tr * 8 + py][tc * 8 + px] for px in range(8)] for py in range(8)] for tc in range(cols_n)] for tr in range(rows_n)]
+
+
+def _shift_grid_up(grid: list[list[list[list[int]]]], dy: int = 4) -> list[list[list[list[int]]]]:
+    """Trim outer plateau padding on North MinishCave2 wall so tier-1/tier-2 boundaries sit flush."""
+    rows_n, cols_n = len(grid), len(grid[0])
+    w_px, h_px = cols_n * 8, rows_n * 8
+    buf = [[grid[y // 8][x // 8][y % 8][x % 8] for x in range(w_px)] for y in range(h_px)]
+    # Keep y=dy..27 rock face at y=0..(27-dy), and keep dark base rim y=25..31 at bottom
+    out = [[1] * w_px for _ in range(h_px)]
+    for y in range(h_px - dy):
+        out[y] = list(buf[y + dy])
+    return [[[[out[tr * 8 + py][tc * 8 + px] for px in range(8)] for py in range(8)] for tc in range(cols_n)] for tr in range(rows_n)]
+
+
+def _shift_grid_left(grid: list[list[list[list[int]]]], dx: int = 2) -> list[list[list[list[int]]]]:
+    """Trim left plateau padding on West MinishCave2 wall so tier-1/tier-2 boundaries sit flush."""
+    rows_n, cols_n = len(grid), len(grid[0])
+    w_px, h_px = cols_n * 8, rows_n * 8
+    buf = [[grid[y // 8][x // 8][y % 8][x % 8] for x in range(w_px)] for y in range(h_px)]
+    out = [[1] * w_px for _ in range(h_px)]
+    for y in range(h_px):
+        for x in range(w_px - dx):
+            out[y][x] = buf[y][x + dx]
+    return [[[[out[tr * 8 + py][tc * 8 + px] for px in range(8)] for py in range(8)] for tc in range(cols_n)] for tr in range(rows_n)]
+
+
+def _crop_ex24_sculpted(
+    ex24: Image.Image,
+    x: int,
+    y: int,
+    cols: int,
+    rows: int,
+    *,
+    hflip: bool = False,
+    vflip: bool = False,
+) -> list[list[list[list[int]]]]:
+    """Map lilac minish_example_24 stone tones cleanly across indices 1..7 so caves keep sculpted contrast."""
+    rgb = ex24.convert("RGB")
+    patch = rgb.crop((x, y, x + cols * 8, y + rows * 8))
+    if hflip:
+        patch = patch.transpose(Image.FLIP_LEFT_RIGHT)
+    if vflip:
+        patch = patch.transpose(Image.FLIP_TOP_BOTTOM)
+    px = patch.load()
+    grid = [[[[0] * 8 for _ in range(8)] for _ in range(cols)] for _ in range(rows)]
+    for tr in range(rows):
+        for tc in range(cols):
+            for py in range(8):
+                for px_i in range(8):
+                    r, g, b = px[tc * 8 + px_i, tr * 8 + py]
+                    lum = 0.299 * r + 0.587 * g + 0.114 * b
+                    if lum < 64:
+                        idx = 1
+                    elif lum < 96:
+                        idx = 2
+                    elif lum < 126:
+                        idx = 3
+                    elif lum < 155:
+                        idx = 4
+                    elif lum < 185:
+                        idx = 5
+                    elif lum < 218:
+                        idx = 6
+                    else:
+                        idx = 6 if (tr == 0 and tc in (0, cols - 1)) else 7
+                    grid[tr][tc][py][px_i] = idx
+    return grid
 
 
 def _crop_cave2(
@@ -166,13 +251,37 @@ def _crop_cave2(
     hflip: bool = False,
     vflip: bool = False,
 ) -> list[list[list[list[int]]]]:
-    """Crop MinishCave2 patch with exterior plateau flood-mask and grass-fringe cleanup."""
+    """Crop MinishCave2 patch with exterior plateau flood-mask, grass-fringe cleanup, and flush edge shift."""
+    # Always clean in canonical unflipped orientation, shift flush if straight N/W wall, then flip cleanly!
     raw = imc.crop_patch_grid(
         cave2, x, y, cols, rows, ramp,
-        hflip=hflip, vflip=vflip,
         transparent_colors=CAVE2_EXTERIOR_BG, flood_exterior=True, exterior_tol=18,
     )
-    return _clean_cave2_exterior(raw)
+    cleaned = _clean_cave2_exterior(raw)
+    if (x, y, cols, rows) == (288, 64, 2, 4):
+        cleaned = _shift_grid_up(cleaned, 4)
+    elif (x, y, cols, rows) == (192, 64, 4, 2):
+        cleaned = _shift_grid_left(cleaned, 2)
+    if vflip:
+        cleaned = [[imc.flip_tile8(t, False, True) for t in row] for row in reversed(cleaned)]
+    if hflip:
+        cleaned = [[imc.flip_tile8(t, True, False) for t in reversed(row)] for row in cleaned]
+    return cleaned
+
+
+def _build_cave2_inner_corner(
+    c_n: list[list[list[list[int]]]],
+    c_w: list[list[list[list[int]]]],
+) -> list[list[list[list[int]]]]:
+    """Miter 4-tile N wall and W wall cleanly into a seamless 32x32 NW inner corner ($104/$10C)."""
+    cn_px = [[c_n[y // 8][(x // 8) % 2][y % 8][x % 8] for x in range(16)] for y in range(32)]
+    cw_px = [[c_w[(y // 8) % 2][x // 8][y % 8][x % 8] for x in range(32)] for y in range(16)]
+    buf = [[cn_px[y][x % 16] if x <= y else cw_px[y % 16][x] for x in range(32)] for y in range(32)]
+    for y in range(4, 7):
+        for x in range(2, 7):
+            if buf[y][x] == 0:
+                buf[y][x] = 2 if (x >= 3 and y >= 5) else 1
+    return [[[[buf[tr * 8 + py][tc * 8 + px] for px in range(8)] for py in range(8)] for tc in range(4)] for tr in range(4)]
 
 
 def _blank_tile() -> list[list[int]]:
@@ -239,8 +348,8 @@ def _build_cave_dfr1(
     """Extract unified Cave DFR1 doors from ex24 + md04 badges + wall-matched Cracked faces."""
     ex24_img = ex24 if ex24 is not None else Image.open(imc.resolve_donor("minish_example_24.png"))
     # True Minish Cap rounded cavern archways (hflip=True for West; N/W reflected cleanly to S/E).
-    open_n_raw = imc.crop_patch_grid(ex24_img, 208, 16, 6, 4, ramp_wall)
-    open_w_raw = imc.crop_patch_grid(ex24_img, 272, 80, 4, 6, ramp_wall, hflip=True)
+    open_n_raw = _crop_ex24_sculpted(ex24_img, 208, 16, 6, 4)
+    open_w_raw = _crop_ex24_sculpted(ex24_img, 272, 80, 4, 6, hflip=True)
 
     pass_n_grid = _clear_throat_tiles(open_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
     pass_w_grid = _clear_throat_tiles(open_w_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
@@ -384,7 +493,7 @@ def build_wing2() -> dict[str, object]:
     c_e = _crop_cave2(cave2, 192, 64, 4, 2, ramp_c8c_wall, hflip=True)
     c_nwo = _crop_cave2(cave2, 192, 0, 4, 4, ramp_c8c_wall)
     c_swo = _crop_cave2(cave2, 192, 0, 4, 4, ramp_c8c_wall, vflip=True)
-    c_nwi = _crop_cave2(cave2, 256, 0, 4, 4, ramp_c8c_wall)
+    c_nwi = _build_cave2_inner_corner(c_n, c_w)
     remapped_classes = imc.build_4tile_wall_classes(
         atlas,
         slot_order=[1, 3],
@@ -539,7 +648,7 @@ def build_wing2() -> dict[str, object]:
     g_e = _crop_cave2(cave2, 192, 64, 4, 2, r_g_wall, hflip=True)
     g_nwo = _crop_cave2(cave2, 192, 0, 4, 4, r_g_wall)
     g_swo = _crop_cave2(cave2, 192, 0, 4, 4, r_g_wall, vflip=True)
-    g_nwi = _crop_cave2(cave2, 256, 0, 4, 4, r_g_wall)
+    g_nwi = _build_cave2_inner_corner(g_n, g_w)
 
     g_classes = imc.build_4tile_wall_classes(
         g_atlas,
@@ -607,7 +716,7 @@ def build_wing2() -> dict[str, object]:
             "splices": imc.make_expanded_palette_splices({
                 2: (GRAVEYARD_ROW2, GRAVEYARD_ROW2),
                 3: (None, GRAVEYARD_ROW3_HI),
-                5: (GRAVEYARD_ROW5_HI, GRAVEYARD_ROW5_HI),
+                5: (None, GRAVEYARD_ROW5_HI),
                 7: (None, GRAVEYARD_ROW7_DARK_HI),
             }),
         },

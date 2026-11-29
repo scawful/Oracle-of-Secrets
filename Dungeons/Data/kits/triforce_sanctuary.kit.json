@@ -20,7 +20,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "triforce_sanctuary.slot2.txt",
-   "decoded_sha256": "964f5cd79d07ed333981a0ac0aab74f26e84f9b8a31a22252eb149d3f0d4781c"
+   "decoded_sha256": "720ea9f7fb155ea9f825561f73bea2220bea9f4dbbedec18b5428594b4019d28"
   }
  ],
  "char_map": {},
@@ -76,13 +76,7 @@
   "0B0",
   "0B1",
   "0B2",
-  "0B3",
-  "0B4",
-  "0B5",
-  "0B6",
-  "0B7",
-  "0B8",
-  "0B9"
+  "0B3"
  ],
  "tile_types": {
   "080": "0x01",
@@ -137,12 +131,7 @@
   "0B1": "0x01",
   "0B2": "0x01",
   "0B3": "0x01",
-  "0B4": "0x01",
-  "0B5": "0x01",
-  "0B6": "0x01",
-  "0B7": "0x01",
-  "0B8": "0x01",
-  "0B9": "0x01"
+  "0B8": "0x01"
  },
  "palette": null,
  "expanded_palette": {

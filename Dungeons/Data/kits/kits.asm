@@ -548,8 +548,8 @@ WallSel_ExpandedPal_frostpeak_caves:
   dw $34E6, $496A, $5A0E, $6AB3, $7758, $7FDE
   dw $1C63, $2CE6, $416A, $520E, $6292, $7337
   dw $7FBD, read2($1BDA4E), read2($1BDA50), read2($1BDA52), read2($1BDA54), read2($1BDA56)
-  dw read2($1BDA58), read2($1BDA5A), read2($1BDA5C), $1863, $28C6, $394A
-  dw $49CE, $5E73, $6F18, $7FBD, read2($1BDA6C), $2462
+  dw read2($1BDA58), read2($1BDA5A), read2($1BDA5C), read2($1BDA5E), read2($1BDA60), read2($1BDA62)
+  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $2462
   dw $38E5, $4D8A, $622E, $6EB4, $7B59, $7FFF
   dw read2($1BDA7C), read2($1BDA7E), read2($1BDA80), read2($1BDA82), read2($1BDA84), read2($1BDA86)
   dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
@@ -582,8 +582,8 @@ WallSel_ExpandedPal_goron_storage:
   dw $1485, $1D08, $298B, $3A2F, $4ED5, $677B
   dw $0C43, $14A6, $1D09, $256C, $2DCF, $3E54
   dw $56D8, read2($1BDFEE), read2($1BDFF0), read2($1BDFF2), read2($1BDFF4), read2($1BDFF6)
-  dw read2($1BDFF8), read2($1BDFFA), read2($1BDFFC), $0842, $10A5, $1908
-  dw $216A, $2DCE, $4273, $677B, read2($1BE00C), $0842
+  dw read2($1BDFF8), read2($1BDFFA), read2($1BDFFC), read2($1BDFFE), read2($1BE000), read2($1BE002)
+  dw read2($1BE004), read2($1BE006), read2($1BE008), read2($1BE00A), read2($1BE00C), $0842
   dw $10A5, $1908, $216A, $2DCE, $4273, $677B
   dw read2($1BE01C), read2($1BE01E), read2($1BE020), read2($1BE022), read2($1BE024), read2($1BE026)
   dw read2($1BE028), read2($1BE02A), read2($1BE02C), read2($1BE02E), read2($1BE030), read2($1BE032)
@@ -599,8 +599,8 @@ WallSel_ExpandedPal_graveyard_cavern:
   dw $18C5, $2548, $35CC, $4650, $5AF5, $737B
   dw read2($1BD98C), read2($1BD98E), read2($1BD990), read2($1BD992), read2($1BD994), read2($1BD996)
   dw read2($1BD998), read2($1BD99A), read2($1BD99C), read2($1BD99E), read2($1BD9A0), read2($1BD9A2)
-  dw read2($1BD9A4), read2($1BD9A6), read2($1BD9A8), $0C62, $14C5, $2148
-  dw $31CC, $4250, $56F5, $739B, read2($1BD9B8), $0C62
+  dw read2($1BD9A4), read2($1BD9A6), read2($1BD9A8), read2($1BD9AA), read2($1BD9AC), read2($1BD9AE)
+  dw read2($1BD9B0), read2($1BD9B2), read2($1BD9B4), read2($1BD9B6), read2($1BD9B8), $0C62
   dw $14C5, $2148, $31CC, $4250, $56F5, $739B
   dw read2($1BD9C8), read2($1BD9CA), read2($1BD9CC), read2($1BD9CE), read2($1BD9D0), read2($1BD9D2)
   dw read2($1BD9D4), read2($1BD9D6), read2($1BD9D8), read2($1BD9DA), read2($1BD9DC), read2($1BD9DE)
@@ -650,8 +650,8 @@ WallSel_ExpandedPal_kalyxo_caves_ice_slate:
   dw $34E6, $496A, $5A0E, $6AB3, $7758, $7FDE
   dw $1C63, $2CE6, $416A, $520E, $6292, $7337
   dw $7FBD, read2($1BDA4E), read2($1BDA50), read2($1BDA52), read2($1BDA54), read2($1BDA56)
-  dw read2($1BDA58), read2($1BDA5A), read2($1BDA5C), $1863, $28C6, $394A
-  dw $49CE, $5E73, $6F18, $7FBD, read2($1BDA6C), $2462
+  dw read2($1BDA58), read2($1BDA5A), read2($1BDA5C), read2($1BDA5E), read2($1BDA60), read2($1BDA62)
+  dw read2($1BDA64), read2($1BDA66), read2($1BDA68), read2($1BDA6A), read2($1BDA6C), $2462
   dw $38E5, $4D8A, $622E, $6EB4, $7B59, $7FFF
   dw read2($1BDA7C), read2($1BDA7E), read2($1BDA80), read2($1BDA82), read2($1BDA84), read2($1BDA86)
   dw read2($1BDA88), read2($1BDA8A), read2($1BDA8C), read2($1BDA8E), read2($1BDA90), read2($1BDA92)
@@ -684,8 +684,8 @@ WallSel_ExpandedPal_kalyxo_regional_caves:
   dw $1485, $1D08, $298B, $3A2F, $4ED5, $677B
   dw $0C43, $14A6, $1D09, $256C, $2DCF, $3E54
   dw $56D8, read2($1BDFEE), read2($1BDFF0), read2($1BDFF2), read2($1BDFF4), read2($1BDFF6)
-  dw read2($1BDFF8), read2($1BDFFA), read2($1BDFFC), $0842, $10A5, $1908
-  dw $216A, $2DCE, $4273, $677B, read2($1BE00C), $0842
+  dw read2($1BDFF8), read2($1BDFFA), read2($1BDFFC), read2($1BDFFE), read2($1BE000), read2($1BE002)
+  dw read2($1BE004), read2($1BE006), read2($1BE008), read2($1BE00A), read2($1BE00C), $0842
   dw $10A5, $1908, $216A, $2DCE, $4273, $677B
   dw read2($1BE01C), read2($1BE01E), read2($1BE020), read2($1BE022), read2($1BE024), read2($1BE026)
   dw read2($1BE028), read2($1BE02A), read2($1BE02C), read2($1BE02E), read2($1BE030), read2($1BE032)
