@@ -139,28 +139,33 @@ class AetherSpireWallProfileIsolationTests(unittest.TestCase):
         kit = json.loads((ROOT / "Dungeons/Data/kits/d8_spire_marble.kit.json").read_text(encoding="utf-8"))
         self.assertEqual(int(kit["sync_style"], 16), 0x88)
         self.assertIsNone(kit["private_row"])
+        self.assertEqual(kit["stream_bank"], "0x70")
         remaps = {(rm["slot"], rm["remap_from"], rm["oosg_sheet"], rm["world"]) for rm in kit["oosg_remaps"]}
         self.assertEqual(
             remaps,
             {
-                (0, "0x0A", "0xEE", 3),
                 (1, "0x01", "0xEF", 3),
                 (2, "0xE8", "0xF0", 3),
                 (2, "0x15", "0xF0", 3),
                 (5, "0x22", "0xF1", 3),
             },
         )
+        # Wave 2A streams Slot 0 (DFR1 doors/stairs) and Slot 2 (4-tile wall corners/ledges/doors) in Bank $70
+        self.assertEqual(
+            [(s["slot"], s["remap_from"]) for s in kit["sheets"]],
+            [(0, "0x00"), (2, "0x11")],
+        )
+        self.assertTrue(kit.get("door_frames"))
         # Verify Row 5 LO golden pipes & Row 7 LO rolling clouds stay preserved in expanded_palette
         splices = {sp["first"]: sp["words"] for sp in kit["expanded_palette"]["splices"]}
         self.assertEqual(splices[45], ["$0864", "$0CEB", "$1171", "$1A17", "$2ABB", "$3F3E", "$5BBF"])
         self.assertEqual(splices[75], ["$7EAF", "$7FD3", "$7FF7"])
-        # Verify Slot-1 marble walls (50 canonical tiles) have valid collision and zero color-0 black holes
-        self.assertEqual(len(kit["tile_types"]), 50)
+        # Verify Slot-1 marble walls + Wave 2A Slot-3 corners/ledges/lips have valid collision
+        self.assertEqual(len(kit["tile_types"]), 68)
         for ch, tt in kit["tile_types"].items():
-            self.assertIn(int(tt, 16), {0x01, 0x04}, f"Unexpected tile_type {tt} on ${ch}")
-        # Verify zero color-0 black holes on key door/surround/wall tiles in $EE/$EF/$F0/$F1
+            self.assertIn(int(tt, 16), {0x00, 0x01, 0x28, 0x2A}, f"Unexpected tile_type {tt} on ${ch}")
+        # Verify zero color-0 black holes on key OOSG door/surround/wall tiles in $EF/$F0/$F1
         check_cells = {
-            "Data/graphics/sky_tower/spire_slot0_doors_EE.txt": [0x00, 0x01, 0x02, 0x05, 0x06, 0x08, 0x10, 0x11, 0x12, 0x18, 0x24, 0x25, 0x34, 0x35, 0x36, 0x37],
             "Data/graphics/sky_tower/spire_slot1_walls_EF.txt": list(range(0x00, 50)),
             "Data/graphics/sky_tower/spire_slot2_lintels_F0.txt": [0x02, 0x03, 0x04, 0x05, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x12, 0x13, 0x18, 0x19, 0x24, 0x25, 0x3C, 0x3D, 0x3E, 0x3F],
             "Data/graphics/sky_tower/spire_slot5_surrounds_F1.txt": [0x00, 0x01, 0x10, 0x11, 0x20, 0x21, 0x30, 0x31, 0x0C, 0x0D, 0x0F, 0x1C, 0x1D, 0x1F, 0x2C, 0x2D, 0x2F, 0x3C, 0x3D, 0x3F],
@@ -197,14 +202,17 @@ class AetherSpireWallProfileIsolationTests(unittest.TestCase):
         kit = json.loads((ROOT / "Dungeons/Data/kits/d8_aether_sandstone.kit.json").read_text(encoding="utf-8"))
         self.assertEqual(int(kit["sync_style"], 16), 0x86)
         self.assertIsNone(kit["private_row"])
+        self.assertEqual(kit["stream_bank"], "0x70")
         self.assertEqual(len(kit["oosg_remaps"]), 1)
         rm = kit["oosg_remaps"][0]
         self.assertEqual((rm["slot"], rm["remap_from"], rm["oosg_sheet"], rm["world"]), (1, "0x01", "0xEC", 3))
         self.assertEqual(rm["source"], "Data/graphics/sky_tower/sky_slot1_sandstone_EC.txt")
-        self.assertEqual(len(kit["tile_types"]), 56)
-        # Every custom Slot-1 sandstone wall rim must have non-zero solid/ledge collision (R1 parity)
+        self.assertEqual([(s["slot"], s["remap_from"]) for s in kit["sheets"]], [(0, "0x00"), (2, "0x11")])
+        self.assertTrue(kit.get("door_frames"))
+        self.assertEqual(len(kit["tile_types"]), 69)
+        # Every custom Slot-1/Slot-2 sandstone wall rim / lower ledge / walkable lip must have valid collision
         for ch, tt in kit["tile_types"].items():
-            self.assertIn(int(tt, 16), {0x01, 0x04}, f"Unexpected tile_type {tt} on ${ch}")
+            self.assertIn(int(tt, 16), {0x00, 0x01, 0x28, 0x2A}, f"Unexpected tile_type {tt} on ${ch}")
 
     def test_abyss_sync_style_refreshes_wallsel_tile_attr(self):
         sync_body = ABYSS_ASM.split("AbyssGbc_SyncStyle:", 1)[1].split("AbyssGbc_DoorTrans:", 1)[0]

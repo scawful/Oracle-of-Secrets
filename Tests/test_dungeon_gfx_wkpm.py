@@ -112,12 +112,14 @@ class WallProfileWkpm(unittest.TestCase):
             self.assertNotIn(pid, seen, f"{path.name} shares palette with {seen.get(pid)}")
             seen[pid] = path.name
         dragon = json.loads((KITS / "dragon_ship_timber.kit.json").read_text())
-        self.assertEqual(dragon["verdict"], "in_base")
-        self.assertIsNone(dragon["profile"])
-        self.assertIsNone(dragon["palette"])
+        self.assertEqual(dragon["verdict"], "routed")
+        self.assertEqual(dragon["profile"], "dragon_ship_timber")
+        self.assertEqual(dragon["sync_style"], "0x97")
+        self.assertEqual(dragon["stream_bank"], "0x71")
+        self.assertEqual(dragon["stream_slice"], 1)
         config = json.loads(PROFILES_JSON.read_text())
         bound = {group["profile"] for group in config["groups"]}
-        self.assertNotIn("dragon_ship_timber", bound)
+        self.assertIn("dragon_ship_timber", bound)
 
     def test_live_headers_do_not_select_private_palettes(self):
         rom = _expanded_base_rom()

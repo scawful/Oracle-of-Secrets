@@ -3,9 +3,9 @@
  "profiles": [
   {
    "id": 1,
-   "name": "d1_grotto_floor",
-   "words": "d1_grotto_floor.words.json",
-   "kit": "d1_grotto_floor"
+   "name": "d1_a3052e1d",
+   "words": "d1_a3052e1d.words.json",
+   "kit": "d1_grotto_v6"
   },
   {
    "id": 2,
@@ -115,13 +115,37 @@
    "name": "kalyxo_regional_caves_p0e",
    "words": "kalyxo_regional_caves.words.json",
    "kit": "kalyxo_regional_caves_p0e"
+  },
+  {
+   "id": 21,
+   "name": "s3_courage",
+   "words": "s3_courage.words.json",
+   "kit": "s3_courage"
+  },
+  {
+   "id": 22,
+   "name": "dragon_ship_timber",
+   "words": "dragon_ship_timber.words.json",
+   "kit": "dragon_ship_timber"
+  },
+  {
+   "id": 23,
+   "name": "dragon_ship_timber_bs09",
+   "words": "dragon_ship_timber.words.json",
+   "kit": "dragon_ship_timber_bs09"
+  },
+  {
+   "id": 24,
+   "name": "dragon_ship_timber_0c0",
+   "words": "dragon_ship_timber.words.json",
+   "kit": "dragon_ship_timber_0c0"
   }
  ],
  "groups": [
   {
    "name": "d1",
    "kind": "dungeon",
-   "profile": "d1_grotto_floor",
+   "profile": "d1_a3052e1d",
    "rooms": [
     "009",
     "00A",
@@ -144,7 +168,7 @@
   {
    "name": "d1_shrine23_extra",
    "kind": "room_group",
-   "profile": "d1_grotto_floor",
+   "profile": "s3_courage",
    "rooms": [
     "007",
     "017",
@@ -507,6 +531,46 @@
    "profile": "kalyxo_regional_caves_p0e",
    "rooms": [
     "0E3"
+   ]
+  },
+  {
+   "name": "d7_dragon_ship_bs03",
+   "profile": "dragon_ship_timber",
+   "rooms": [
+    "0A1",
+    "0A2",
+    "0A3",
+    "0A4",
+    "0A5",
+    "0B1",
+    "0B2",
+    "0B3",
+    "0B4",
+    "0B5",
+    "0B6",
+    "0C1",
+    "0C2",
+    "0C3",
+    "0C4",
+    "0C5",
+    "0D5",
+    "0D6"
+   ]
+  },
+  {
+   "name": "d7_dragon_ship_bs09",
+   "profile": "dragon_ship_timber_bs09",
+   "rooms": [
+    "0B7",
+    "0C6",
+    "0C7"
+   ]
+  },
+  {
+   "name": "d7_dragon_ship_0c0",
+   "profile": "dragon_ship_timber_0c0",
+   "rooms": [
+    "0C0"
    ]
   }
  ]

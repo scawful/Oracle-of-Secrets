@@ -764,7 +764,7 @@ class WallProfileParityTests(unittest.TestCase):
         bound = WALL_GEN.bind_kits(profiles, kits)
 
         baseline_names = {
-            "d1_grotto_floor",
+            "d1_a3052e1d",
             "glacia_frozen_timber",
             "glacia_cave_art17",
             "glacia_cave_b2_red",
@@ -813,7 +813,7 @@ class WallProfileParityTests(unittest.TestCase):
                 self.assertIn(p["name"], bound, f"non-kit profile {p['name']} has empty classes")
 
         baseline_bound = {
-            "d1_grotto_floor",
+            "d1_a3052e1d",
             "glacia_frozen_timber",
             "glacia_cave_art17",
             "glacia_cave_b2_red",
