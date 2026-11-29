@@ -20,9 +20,15 @@
 ;       (c) Roc's Cape rides $E0 updrafts and Manta Wing-Draft eddies
 ;           (RocsCape_ApplyUpdraftBoost) across open sky so Link can strike the
 ;           staggered core with Master Sword.
-;   - Victory: defeating both Mantas spawns the 64x32 golden Sanctuary Cloud
-;     beneath Link and triggers native boss death -> 8th Essence -> Lyra Sea
-;     OW $A4 drop + King of Red Lions catch.
+;   - Ground rule (scawful 2026-11-29): Link stands only on a Manta's back, the
+;     cloud-puff pad or the Sanctuary Cloud. Room collision is all pit; the
+;     boss writes a floor patch under Link while he is carried, so open sky
+;     (background clouds included) is a native pit fall (1 heart, room pit
+;     rule) and Link respawns on the Mother's back.
+;   - Victory: defeating both Mantas leaves Link on the 64x32 golden Sanctuary
+;     Cloud (a floor island). The Mother flickers and sinks through the clouds,
+;     the heart container and the 8th Essence drop onto Link, then the native
+;     crystal ceremony -> Lyra Sea OW $A4 drop + King of Red Lions catch.
 ; =========================================================
 
 pushpc
@@ -73,6 +79,10 @@ if not(defined("TWIN_MANTAS_WRAM_DEFINED"))
   Manta_DebrisY      = $7ED468
   Manta_DebrisVX     = $7ED470
   Manta_DebrisVY     = $7ED474
+  Manta_GroundBlk    = $7ED4A6
+  Manta_FellFlag     = $7ED4A8
+  Manta_IslandX      = $7ED4AA
+  Manta_IslandY      = $7ED4AC
 endif
 
 if not(defined("MIDFRAME_NMI_WRAM_DEFINED"))
@@ -108,6 +118,12 @@ endif
 !MACT_Combat        = $02
 !MACT_Sanctuary     = $03
 !MACT_Explode       = $04
+!MACT_Hold          = $05
+
+!D8Boss_Song        = $0A ; literal in d8_boss_ground.asm Manta_StartBossTheme; UW Sky Mother (claude/boss-music-renditions-a91a41; silent until that lands)
+assert !MACT_Hold == $05, "d8_boss_ground.asm uses literal $05 for !MACT_Hold"
+assert !D8Boss_Song == $0A, "d8_boss_ground.asm uses literal $0A for !D8Boss_Song"
+!Manta_ColSentinel  = $5A ; Map A $7F2FFF marker: room $0096 collision already pit-filled
 
 ; Sprite RAM scratch
 D8Boss_Revive       = SprMiscD ; $0E90: 1 after HP hit 0 -> reload SP-6 & SP-3 on fairy revive
@@ -233,7 +249,8 @@ Sprite_D8Boss_Main:
   dw Manta_ActionBlowout   ; 0x01
   dw Manta_ActionCombat    ; 0x02
   dw Manta_ActionSanctuary ; 0x03
-  dw Manta_ActionExplode   ; 0x04
+  dw Manta_ActionExplode   ; 0x04 (finale: Mother sinks, heart spawns on Link)
+  dw Manta_ActionHold      ; 0x05 (Link held on the Sanctuary Cloud until the essence)
 }
 
 Manta_ActionIntroSeal:
@@ -258,23 +275,21 @@ Manta_ActionSanctuary:
 
 Manta_ActionExplode:
 {
-  REP #$20
-  LDA.b $22 : STA.b $00
-  LDA.b $20 : STA.b $02
-  SEP #$20
-  LDA.b $00 : STA.w SprX, X
-  LDA.b $01 : STA.w SprXH, X
-  LDA.b $02 : STA.w SprY, X
-  LDA.b $03 : STA.w SprYH, X
-
-  LDA.b #$04 : STA.w SprState, X
-  STZ.w SprFrame, X
-  STZ.w SprFlash, X
-  STZ.w $0D90, X
-  LDA.b #$FF : STA.w SprTimerA, X : STA.w SprDeath, X
-  STZ.w $012F
-  LDA.b #$22 : JSL SpriteSFX_QueueSFX3WithPan
+  JSL Manta_RunFinale_Long
   RTS
+}
+
+Manta_ActionHold:
+{
+  JSL Manta_RunHold_Long
+  RTS
+}
+
+; Long entry for Sprites/Bosses/d8_boss_ground.asm (bank $30).
+Manta_SyncOpenSkyFrame_Long:
+{
+  JSR Manta_SyncOpenSkyFrame
+  RTL
 }
 
 ; =========================================================

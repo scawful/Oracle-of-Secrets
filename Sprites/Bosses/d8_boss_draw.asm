@@ -29,6 +29,13 @@ Manta_InitArenaAndTwins:
   PLX
   LDA.b #$00 : STA.l Manta_RideState
   LDA.b #$01 : STA.l Manta_Bg2ScrollActive
+  REP #$20
+  LDA.w #$FFFF : STA.l Manta_GroundBlk
+  LDA.w #$0000 : STA.l Manta_IslandX : STA.l Manta_IslandY
+  SEP #$20
+  LDA.b #$00 : STA.l Manta_FellFlag
+
+  JSL Manta_StartBossTheme
 
   LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
   STZ.w SprAction, X
@@ -131,9 +138,11 @@ Manta_RunCombat:
     LDA.b #52 : STA.l Manta_BlowTimer
     LDA.b #$0C : STA.w $012E
     LDA.b #!MACT_Sanctuary : STA.w SprAction, X
+    JSL Manta_RaiseSanctuaryIsland
   .continue
   RTS
 }
+
 
 Manta_TickOne:
 {
@@ -898,14 +907,17 @@ Manta_CheckSwordAndContact:
 
 Manta_RunSanctuary:
 {
+  JSL Manta_PinLinkToIsland
   JSR Manta_SyncOpenSkyFrame
-  LDA.l Manta_BlowTimer : BEQ .to_explode
+  LDA.l Manta_BlowTimer : BEQ .to_finale
     DEC : STA.l Manta_BlowTimer
     RTS
-  .to_explode
+  .to_finale
+  LDA.b #160 : STA.l Manta_BlowTimer
   LDA.b #!MACT_Explode : STA.w SprAction, X
   RTS
 }
+
 
 ; =========================================================
 ; Unified Hardware Option A1 Sync & Ride Physics
@@ -929,8 +941,11 @@ Manta_SyncOpenSkyFrame:
   LDA.b $00
   CLC : ADC.l Manta_OriginY : CLC : ADC.w #$00A4 : STA.l Manta_CloudPadY
 
-  LDA.l Manta_Sanctuary : AND.w #$00FF : BNE .hide_mother
+  ; Manta_Sanctuary: 0 = fight, 1 = Mother hidden, 2 = Mother shown (death flicker)
+  LDA.l Manta_Sanctuary : AND.w #$00FF : CMP.w #$0002 : BEQ .show_mother
+  CMP.w #$0001 : BEQ .hide_mother
   LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .hide_mother
+  .show_mother
     LDA.l Manta_X+0 : SEC : SBC.l Manta_OriginX : STA.b $00
     LDA.w #$0100 : SEC : SBC.b $00 : STA.l Manta_Bg2Hofs
     LDA.l Manta_Y+0 : SEC : SBC.l Manta_OriginY : STA.b $02
@@ -950,26 +965,47 @@ Manta_SyncOpenSkyFrame:
 
 Manta_UpdateRidePhysics:
 {
-  LDA.b $10 : CMP.b #$07 : BNE .exit_sync
-  LDA.b $11 : BNE .exit_sync
+  LDA.b $10 : CMP.b #$07 : BNE .exit_early
+  LDA.b $11 : BEQ .in_room
+  .exit_early
+  BRL .store_prev
+  .in_room
 
-  ; Clear Map A/B once after Module07_07_11_CacheRoomAndSetMusic rebuilds $7F2000 from $01E9
-  LDA.l $7F240F : BEQ .col_clean
+  ; Fill Map A/B with pit ($20) once after Module07_07_11_CacheRoomAndSetMusic
+  ; rebuilds $7F2000 from $01E9 (ground rule: open sky is a fall). Sentinel:
+  ; Map A's last cell ($7F2FFF, row 63 col 63, far outside the arena) holds
+  ; !Manta_ColSentinel after the fill; a room rebuild overwrites it.
+  LDA.l $7F2FFF : CMP.b #!Manta_ColSentinel : BEQ .col_clean
     PHX
     REP #$30
+    LDA.w #$FFFF : STA.l Manta_GroundBlk
     LDX.w #$0FFE
-    LDA.w #$0000
+    LDA.w #$2020
     .clr_sky_col
       STA.l $7F2000, X
       STA.l $7F3000, X
       DEX #2
       BPL .clr_sky_col
     SEP #$30
+    LDA.b #!Manta_ColSentinel : STA.l $7F2FFF
     PLX
     STZ.b $59 : STZ.b $5A : STZ.b $5B : STZ.b $5E
     LDA.b $5D : CMP.b #$01 : BNE .col_clean
       STZ.b $5D
   .col_clean
+
+  ; Ground rule: Link falling through open sky (native pit, $5B >= 2) is not
+  ; carried; on the first frame back after Module07_14 recovery he respawns
+  ; on a living carrier.
+  LDA.b $5B : CMP.b #$02 : BCC .not_falling
+    LDA.b #$01 : STA.l Manta_FellFlag
+    BRL .store_prev
+  .not_falling
+  LDA.l Manta_FellFlag : BEQ .no_respawn
+    LDA.b #$00 : STA.l Manta_FellFlag
+    LDA.l Manta_Sanctuary : BNE .no_respawn
+    JSL Manta_RespawnOnCarrier
+  .no_respawn
 
   ; If Link entered $0096 via a warp outside the NW viewport, place onto Manta 0 back cleanly.
   REP #$20
@@ -1000,6 +1036,7 @@ Manta_UpdateRidePhysics:
   SEP #$20
   LDA.l Manta_Sanctuary : BEQ + : BRL .store_prev : +
   LDA.b #$00 : STA.l Manta_RideState
+  JSL Manta_RestoreGroundBlock
   LDA.b $5B : BEQ + : BRL .store_prev : +
   LDA.b $24 : BMI + : CMP.b #$06 : BCC + : BRL .store_prev : +
 
@@ -1020,6 +1057,7 @@ Manta_UpdateRidePhysics:
     CLC : ADC.b $20 : STA.b $20
     SEP #$20
     LDA.b #$01 : STA.l Manta_RideState
+    JSL Manta_WriteGroundBlock
     BRL .store_prev
 
   .chk_gale
@@ -1035,6 +1073,7 @@ Manta_UpdateRidePhysics:
     CLC : ADC.b $20 : STA.b $20
     SEP #$20
     LDA.b #$02 : STA.l Manta_RideState
+    JSL Manta_WriteGroundBlock
     BRL .store_prev
 
   .chk_pad
@@ -1048,41 +1087,20 @@ Manta_UpdateRidePhysics:
     LDA.b #$0C : STA.b $24
     LDA.l Elev_Flags : ORA.b #$01 : STA.l Elev_Flags ; !ElevFlag_UpdraftBoost
     LDA.b #$21 : STA.w $012F
+    JSL Manta_WriteGroundBlock
     BRL .store_prev
 
   .open_sky_fall
+  ; Open sky. In combat the patch under Link is pit again, so the native pit
+  ; fall (1 heart, RoomsWithPitDamage) takes him; he respawns on a carrier.
+  ; Before combat (arrival) he is set down on the Mother's back instead.
   SEP #$20
-  LDA.w SprAction, X : CMP.b #!MACT_Combat : BEQ + : BRL .store_prev : +
-  LDA.b $24 : BEQ .do_open_sky_fall
-  CMP.b #$FF : BEQ .do_open_sky_fall
-    BRL .store_prev
-  .do_open_sky_fall
-    ; Wind-parachute rescue: half-heart penalty if HP > 4 and not invulnerable, buoy back onto living Manta!
-    LDA.w $031F : BNE .buoy_back
-      LDA.l CurrentHealth : CMP.b #$05 : BCC .no_hp_pen
-        SEC : SBC.b #$04 : STA.l CurrentHealth
-      .no_hp_pen
-      LDA.b #$3C : STA.w $031F
-      LDA.b #$26 : STA.w $012E
-    .buoy_back
-    LDA.l Manta_HP+0 : BEQ .buoy_gale
-      REP #$20
-      LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
-      LDA.l Manta_Y+0 : SEC : SBC.w #$0010 : STA.b $20
-      BRA .buoy_z
-    .buoy_gale
-    LDA.l Manta_HP+1 : BEQ .buoy_pad
-      REP #$20
-      LDA.l Manta_X+2 : SEC : SBC.w #$0008 : STA.b $22
-      LDA.l Manta_Y+2 : SEC : SBC.w #$0010 : STA.b $20
-      BRA .buoy_z
-    .buoy_pad
+  LDA.w SprAction, X : CMP.b #!MACT_Combat : BEQ .store_prev
     REP #$20
-    LDA.l Manta_CloudPadX : SEC : SBC.w #$0008 : STA.b $22
-    LDA.l Manta_CloudPadY : SEC : SBC.w #$000C : STA.b $20
-    .buoy_z
+    LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
+    LDA.l Manta_Y+0 : SEC : SBC.w #$0010 : STA.b $20
     SEP #$20
-    LDA.b #$18 : STA.b $24
+    JSL Manta_WriteGroundBlock
 
   .store_prev
   REP #$20
@@ -1115,7 +1133,8 @@ Sprite_D8Boss_Draw:
   CMP.b #!MACT_IntroSeal : BEQ .draw_intro_seal
   CMP.b #!MACT_Blowout   : BEQ .draw_intro_seal
   CMP.b #!MACT_Sanctuary : BEQ .draw_sanctuary
-  CMP.b #!MACT_Explode   : BEQ .done_tramp
+  CMP.b #!MACT_Explode   : BEQ .draw_sanctuary
+  CMP.b #!MACT_Hold      : BEQ .draw_sanctuary
   BRL .draw_combat
 
   .draw_intro_seal
@@ -1127,6 +1146,11 @@ Sprite_D8Boss_Draw:
     RTS
 
   .draw_sanctuary
+    ; SNES sprite order is OAM index (lower = in front), not priority bits.
+    ; Region B ($01D0+, 12 entries) sits after Link's OAM, so the cloud
+    ; stays under his boots.
+    LDA.b #$30 : JSL $0DBA84            ; SpriteDraw_AllocateOAMFromRegionB
+    STZ.b $0D
     JSR Manta_DrawSanctuaryUnderLink
     PLY : PLX
     RTS
@@ -1427,7 +1451,7 @@ Manta_DrawSanctuaryUnderLink:
     LDA.w Manta_SancChr, X : STA.b $08
     LDA.w Manta_SancProps, X : STA.b $0C
     JSR Manta_EmitOam16
-    INX : CPX.b #$08 : BCC .loop
+    INX : CPX.b #$0C : BCC .loop
   PLX
   RTS
 }

@@ -158,9 +158,11 @@ incsrc "Dungeons/sky_d8_award.asm"
 org $2CE000
 incsrc "Dungeons/sky_d8_eighth_essence.asm"
 
-; Real Twin Cloud Mantas (Bank $2E)
+; Real Twin Cloud Mantas (Bank $2E) + ground rule / finale helpers (Bank $6B)
 org $2CF000
 incsrc "Sprites/Bosses/d8_boss.asm"
+org $6BB000
+incsrc "Sprites/Bosses/d8_boss_ground.asm"
 
 ; Real KORL Mount (Bank $60)
 org $608000

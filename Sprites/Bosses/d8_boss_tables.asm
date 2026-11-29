@@ -25,6 +25,8 @@
 !MTile_SancTC     = $C2
 !MTile_SancBL     = $C4
 !MTile_SancBC     = $C6
+!MTile_SancSL     = $CA
+!MTile_SancSC     = $CC
 !MTile_Blast      = $C8
 !MTile_MiniA      = $60
 !MTile_OrbGale    = $69
@@ -37,6 +39,8 @@
 !MProp_Draft      = $27 ; OAM pal 3 (SP-3) | NT1 | prio 2
 !MProp_SancLeft   = $1D ; behind Link prio 1 | SP-6 NT1
 !MProp_SancRight  = $5D
+!MProp_CloudL     = $17 ; Sanctuary cloud: SP-3 (gale) NT1, behind Link prio 1
+!MProp_CloudR     = $57
 
 ; =========================================================
 
@@ -66,12 +70,18 @@ Manta_PieceFlip:
   db $00, $00, $00, $00, $00, $00 ; Bank
   db $00, $40, $00, $00, $40, $40, $00, $00, $40, $40 ; Under
 
-Manta_SancDX:       db -24,  -8,   8,  24, -24,  -8,   8,  24
-Manta_SancDY:       db   8,   8,   8,   8,  24,  24,  24,  24
+Manta_SancDX:       db -24,  -8,   8,  24
+                    db -24,  -8,   8,  24
+                    db -24,  -8,   8,  24
+Manta_SancDY:       db   4,   4,   4,   4
+                    db  20,  20,  20,  20
+                    db  36,  36,  36,  36
 Manta_SancChr:      db !MTile_SancTL, !MTile_SancTC, !MTile_SancTC, !MTile_SancTL
                     db !MTile_SancBL, !MTile_SancBC, !MTile_SancBC, !MTile_SancBL
-Manta_SancProps:    db !MProp_SancLeft, !MProp_SancLeft, !MProp_SancRight, !MProp_SancRight
-                    db !MProp_SancLeft, !MProp_SancLeft, !MProp_SancRight, !MProp_SancRight
+                    db !MTile_SancSL, !MTile_SancSC, !MTile_SancSC, !MTile_SancSL
+Manta_SancProps:    db !MProp_CloudL, !MProp_CloudL, !MProp_CloudR, !MProp_CloudR
+                    db !MProp_CloudL, !MProp_CloudL, !MProp_CloudR, !MProp_CloudR
+                    db !MProp_CloudL, !MProp_CloudL, !MProp_CloudR, !MProp_CloudR
 
 Manta_DeckLocalX:   dw $0054, $0080, $00AC
 Manta_DeckLocalY:   dw $008E, $005C, $008E

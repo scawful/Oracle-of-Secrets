@@ -226,6 +226,8 @@ org $6BA000 ; @manifest-org-bank=$6B
     incbin "Data/graphics/npcs/eon_jabu_bg5.lz2"
   if !DISABLE_SPRITES == 0
     incsrc "Sprites/Objects/ice_block_gfx.asm"
+    ; Twin Cloud Mantas ground rule + Sanctuary Cloud finale (JSL from bank $2E).
+    incsrc "Sprites/Bosses/d8_boss_ground.asm"
   endif
   Bank6B_FreeSpaceStart:
   print "Bank6B Free Space: ", dec($6C0000-Bank6B_FreeSpaceStart), " bytes"

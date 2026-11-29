@@ -35,6 +35,9 @@
 !SkyD8_FaroreSheet   = $55   ; Farore sprite sheet (dream scenes)
 !SkyD8_FaroreAux1    = $03   ; Farore Aux1 OBJ5 palette
 !SkyD8_EssenceHintMsg = $013B ; Existing Fortress barrier line pending final text
+!SkyD8_PlungePhase   = $04   ; SkyD8_RingPhase after the speech: cloud breaks, Link falls
+!SkyD8_PlungeFrames  = 96    ; plunge length; stage 8 (exit to Lyra Sea $A4) follows
+!SkyD8_CloudPieces   = 12    ; 16x16 pieces in SkyD8_Cloud* tables (Region B holds 12: at the cap)
 SkyD8_Bank00RTL      = $00E33A
 if not(defined("SKYD8_LYRA_DROP_DEFINED"))
   !SKYD8_LYRA_DROP_DEFINED = 1
@@ -90,8 +93,8 @@ SkyD8_EssenceSpawn:
     LDA.l SkyD8_SocketLowTop, X  : STA.l $7F1DC0, X
     LDA.l SkyD8_SocketLowBot, X  : STA.l $7F1FC0, X
     DEX : DEX : BPL .copy_crystal_gfx
-  ; Pack sculpted 64x32 Sanctuary Cloud ($C0..$C7 top / $D0..$D7 bottom) into unused Sheet $55 rows
-  LDX.w #$00FE
+  ; Pack sculpted 64x48 Sanctuary Cloud ($C0..$CD top / $D0..$DD bottom; $CE/$DE crystal untouched)
+  LDX.w #$01BE
   .copy_sanct_cloud_gfx
     LDA.l SkyD8_SanctCloudTop, X : STA.l $7F1800, X
     LDA.l SkyD8_SanctCloudBot, X : STA.l $7F1A00, X
@@ -173,15 +176,38 @@ SkyD8_EssenceDraw:
 
   ; Wait until vanilla CrystalMaiden_WaitForCrystalGrowth reaches stage 3+.
   LDA.w $0D80, X : CMP.b #$03 : BCS .ceremony_active
+    ; Crystal growth (stages 0..2): the boss sprite is gone, so keep the
+    ; Sanctuary Cloud under Link once its tiles are uploaded ($0412 >= $10).
+    LDA.w $0412 : CMP.b #$10 : BCC .growth_done
+      PHX
+      REP #$30
+      LDA.l SkyD8_SanctCloudPal+2 : CMP.l $7EC462 : BEQ .pal_ok
+        LDX.w #$001E
+        .growth_pal
+          LDA.l SkyD8_SanctCloudPal, X
+          STA.l $7EC460, X : STA.l $7EC660, X
+          DEX #2 : BPL .growth_pal
+        INC.b $15                         ; CGRAM upload
+      .pal_ok
+      SEP #$30
+      LDA.b #$30 : JSL $0DBA84          ; SpriteDraw_AllocateOAMFromRegionB
+      REP #$20
+      LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
+      LDA.b $20 : SEC : SBC.b $E8 : STA.b $02
+      SEP #$20
+      JSR SkyD8_DrawSanctuaryCloud
+      PLX
+    .growth_done
     PLB
     JML $1ECE26
 
   .ceremony_active
-  ; Allocate 18 OAM entries ($48 bytes) from Region A ($0DBA80) and hide initially.
+  ; Allocate 10 OAM entries ($28 bytes) from Region A ($0DBA80) and hide initially.
+  ; (The Sanctuary Cloud takes Region B so it sorts behind Link.)
   PHX
-  LDA.b #$48 : JSL $0DBA80
+  LDA.b #$28 : JSL $0DBA80
   SEP #$30
-  LDY.b #$45
+  LDY.b #$25
   LDA.b #$F0
   .clear_y
     STA.b ($90), Y
@@ -198,6 +224,9 @@ SkyD8_EssenceDraw:
   BEQ .phase0
   CMP.b #$01 : BEQ .phase1_jmp
   CMP.b #$02 : BEQ .phase2_jmp
+  CMP.b #!SkyD8_PlungePhase : BNE .phase3_jmp
+  JMP .phase4
+.phase3_jmp
   JMP .phase3
 
 .phase1_jmp
@@ -338,7 +367,33 @@ SkyD8_EssenceDraw:
     INC : STA.l SkyD8_RingTimer
   +
 
+  JMP .stage_gate
+
+  ; --- Phase 4: the Sanctuary Cloud breaks; Link tumbles toward the Lyra Sea ---
+  ; Runs only in the dungeon module (frozen while the speech box is open).
+  .phase4
+  LDA.b $10 : CMP.b #$07 : BNE .p4_draw
+  LDA.b $11 : BNE .p4_draw
+  LDA.l SkyD8_RingTimer : BNE .p4_tick
+    if !DISABLE_SPRITES == 0
+    JSL SkyD8_PlungeInit                ; d8_boss_ground.asm (bank $6B)
+    endif
+  .p4_tick
+  LDA.l SkyD8_RingTimer : CMP.b #!SkyD8_PlungeFrames : BCS .p4_draw
+    INC : STA.l SkyD8_RingTimer
+    if !DISABLE_SPRITES == 0
+    JSL SkyD8_PlungeStep                ; d8_boss_ground.asm (bank $6B)
+    endif
+  .p4_draw
+  ; The cloud stays where Link stood (Manta_IslandX/Y), not under the falling Link.
+  REP #$20
+  LDA.l Manta_IslandX : SEC : SBC.b $E2 : STA.b $00
+  LDA.l Manta_IslandY : SEC : SBC.b $E8 : STA.b $02
+  SEP #$20
+
   .stage_gate
+  ; Region B ($01D0+) is after Link's OAM: lower index draws in front.
+  LDA.b #$30 : JSL $0DBA84             ; SpriteDraw_AllocateOAMFromRegionB
   JSR SkyD8_DrawSanctuaryCloud
   PLX                                   ; restore maiden sprite slot X
   LDA.w $0D80, X : CMP.b #$05 : BNE .normal_cutscene
@@ -436,14 +491,30 @@ SkyD8_WriteCustomTileSlot:
 SkyD8_EssenceSpeech:
 {
   PHB : PEA $0000 : PLB : PLB
+  LDA.l SkyD8_RingPhase : CMP.b #!SkyD8_PlungePhase : BEQ .plunging
   JSR SkyD8_RestoreColorMath
   PLB
   LDA.b #(!SkyD8_EssenceHintMsg&$FF)
   LDY.b #(!SkyD8_EssenceHintMsg>>8)
   JSL $05E219                           ; Sprite_ShowMessageUnconditional
-  LDA.b #$08 : STA.w $0D80, X           ; CrystalMaiden_KickOutOfDungeon (1 box only)
+  ; Stay in stage 5: phase 4 (SkyD8_EssenceDraw) plays the plunge, then the
+  ; .plunging branch below starts stage 8.
+  LDA.b #!SkyD8_PlungePhase : STA.l SkyD8_RingPhase
+  LDA.b #$00 : STA.l SkyD8_RingTimer : STA.l SkyD8_RingAngle
+  JML $1ECF17
+
+  .plunging
+  LDA.l SkyD8_RingTimer : CMP.b #!SkyD8_PlungeFrames : BCC .falling
+    JSR SkyD8_RestoreColorMath          ; screen is at brightness 1 here
+    STZ.b $4B                           ; Link visible again for the next area
+    PLB
+    LDA.b #$08 : STA.w $0D80, X         ; CrystalMaiden_KickOutOfDungeon
+    JML $1ECF17
+  .falling
+  PLB
   JML $1ECF17
 }
+
 
 ; Precomputed radius-40 circle offsets for 64 angles (16-bit signed words).
 SkyD8_Cos40:
@@ -528,37 +599,60 @@ SkyD8_EssPal6:
   dw $0000, $7FFF, $0000, $5907, $6E0E, $0000, $7FBB, $7672
 
 ; Draws 64x32 H-mirrored Sanctuary Cloud (CHR $8C/$8E/$A0/$A2, SP-3 priority 2)
-; in OAM slots 10..17 beneath Link's boots (($00,$01), ($02,$03)). M/X=8, DBR=$00.
+; in Region B OAM slots 0..7 beneath Link's boots (($00,$01), ($02,$03)). M/X=8, DBR=$00.
 SkyD8_DrawSanctuaryCloud:
 {
+  ; Phase 4: pieces drift outward by $0A px and flicker out past 12 px.
+  REP #$20 : STZ.b $0A : SEP #$20
+  LDA.l SkyD8_RingPhase : CMP.b #!SkyD8_PlungePhase : BNE .spread_ok
+    LDA.l SkyD8_RingTimer : SEC : SBC.b #$08 : BCC .spread_ok
+    LSR : STA.b $0A
+    CMP.b #$28 : BCC .spread_ok
+      RTS                               ; fully dissolved
+  .spread_ok
   LDY.b #$00
   .loop
+    LDA.b $0A : CMP.b #$0C : BCC .draw_piece
+      TYA : EOR.b $1A : LSR : BCS .next ; dissolve flicker
+    .draw_piece
     PHY
     REP #$20
     TYX
-    LDA.l SkyD8_CloudDX, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    LDA.l SkyD8_CloudDX, X : AND.w #$00FF : CMP.w #$0080 : BCC .dx_right
+      ORA.w #$FF00 : SEC : SBC.b $0A : BRA .dx_add
+    .dx_right
+      CLC : ADC.b $0A
+    .dx_add
     CLC : ADC.b $00 : STA.b $04
     LDA.l SkyD8_CloudDY, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
     CLC : ADC.b $02 : STA.b $06
+    LDA.b $0A : LSR : CLC : ADC.b $06 : STA.b $06
     SEP #$20
     LDA.l SkyD8_CloudChr, X : STA.b $08
-    LDA.l SkyD8_CloudProps, X : PHA
-    TYA : CLC : ADC.b #10 : TAY
-    PLA
+    LDA.l SkyD8_CloudProps, X
     JSR SkyD8_WriteCustomTileSlot
     PLY
-    INY : CPY.b #$08 : BCC .loop
+    .next
+    INY : CPY.b #!SkyD8_CloudPieces : BCC .loop
   RTS
 }
 
 SkyD8_CloudDX:
-  db -24,  -8,   8,  24, -24,  -8,   8,  24
+  db -24,  -8,   8,  24
+  db -24,  -8,   8,  24
+  db -24,  -8,   8,  24
 SkyD8_CloudDY:
-  db   8,   8,   8,   8,  24,  24,  24,  24
+  db   4,   4,   4,   4
+  db  20,  20,  20,  20
+  db  36,  36,  36,  36
 SkyD8_CloudChr:
-  db $C0, $C2, $C2, $C0, $C4, $C6, $C6, $C4
+  db $C0, $C2, $C2, $C0
+  db $C4, $C6, $C6, $C4
+  db $CA, $CC, $CC, $CA
 SkyD8_CloudProps:
-  db $27, $27, $67, $67, $27, $27, $67, $67
+  db $27, $27, $67, $67
+  db $27, $27, $67, $67
+  db $27, $27, $67, $67
 
 ; Entry from SkyD8_BossExit ($00F959) for Sky Room $0096 (M=8, X=8).
 ; Seeds the native Module08 exit cache ($7EC140-$7EC171) for Lyra Sea OW $A4
@@ -819,40 +913,64 @@ SkyD8_LoomiCloudPal:
   incbin "Data/graphics/sprites/gF7_loomi_sp2_cloud.pal"
 
 SkyD8_SanctCloudTop:
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $03, $01
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $F0, $00, $A8, $A0, $57, $50
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $A0, $50, $50, $A8
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $0F, $00, $1A, $0A, $F5, $15
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $0A, $05, $15, $0A
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $86, $02, $7D, $05
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $01, $05, $82
+  db $48, $37, $64, $1A, $30, $00, $09, $01, $0F, $07, $05, $01, $04, $03, $08, $07
+  db $3F, $00, $3F, $00, $0F, $00, $05, $02, $07, $00, $01, $02, $03, $00, $07, $00
+  db $55, $7F, $EB, $7F, $F7, $FF, $55, $55, $FF, $FF, $DD, $DD, $00, $FF, $A8, $FF
+  db $FF, $00, $FF, $00, $FF, $00, $55, $AA, $FF, $00, $DD, $22, $FF, $00, $FF, $00
+  db $D6, $FE, $55, $55, $FF, $FF, $55, $55, $FF, $FF, $DD, $DD, $00, $FF, $A8, $FF
+  db $FE, $01, $55, $AA, $FF, $00, $55, $AA, $FF, $00, $DD, $22, $FF, $00, $FF, $00
+  db $F5, $FF, $FA, $FF, $57, $FF, $FD, $FD, $57, $FF, $AD, $FD, $00, $FF, $8A, $FF
+  db $FF, $00, $FF, $00, $FF, $00, $FD, $02, $FF, $00, $FD, $02, $FF, $00, $FF, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $01, $0B, $07
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $03
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $02, $01, $03, $FC, $FC, $C0
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $C0, $FF
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $FF, $FF, $00, $00, $00
-  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $FF, $00, $FF
-  db $3F, $1F, $20, $1F, $30, $0F, $10, $0F, $14, $0B, $17, $08, $13, $00, $11, $01
-  db $1F, $00, $1F, $00, $1F, $00, $0F, $00, $0F, $08, $0F, $08, $0F, $00, $0E, $00
-  db $FF, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $FF, $00, $FF, $00, $FF, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $6E, $11, $5D, $22, $7F, $00, $7F, $00, $51, $00, $62, $00, $40, $00, $40, $00
+  db $3F, $00, $3F, $00, $3F, $00, $3F, $00, $3F, $00, $3F, $00, $3F, $00, $3F, $00
+  db $F6, $02, $DD, $24, $FF, $00, $FF, $00, $11, $00, $22, $00, $04, $04, $00, $04
+  db $FD, $00, $FB, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FB, $00, $FB, $00
+  db $6F, $10, $DD, $22, $FF, $00, $FF, $00, $11, $00, $22, $00, $00, $00, $00, $00
   db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
-  db $FF, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $FF, $00, $FF, $00, $CF, $00
-  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
-  db $FC, $FC, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $FF, $00, $FF, $00, $FF, $00
-  db $FC, $03, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
+  db $E6, $81, $FD, $02, $FF, $00, $FF, $00, $11, $00, $22, $00, $40, $40, $00, $40
+  db $7F, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $BF, $00, $BF, $00
 
 SkyD8_SanctCloudBot:
-  db $00, $00, $00, $00, $02, $01, $0B, $07, $1C, $0C, $20, $10, $2F, $1F, $3F, $1F
-  db $00, $00, $00, $00, $00, $00, $03, $03, $0C, $0F, $10, $1F, $1F, $10, $1F, $00
-  db $1C, $0C, $30, $10, $23, $E3, $CF, $CF, $1F, $1F, $3F, $3F, $FF, $FF, $FF, $FF
-  db $0C, $0F, $10, $1F, $23, $3C, $CF, $F0, $1F, $E0, $3F, $C0, $FF, $00, $FF, $00
-  db $00, $00, $03, $03, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-  db $00, $FF, $03, $FC, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
-  db $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-  db $00, $FF, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
-  db $0E, $06, $0F, $03, $03, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $10, $10, $21, $21, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $EF, $00, $DE, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $84, $84, $38, $38, $FE, $CE, $CF, $01, $01, $00, $00, $00, $00, $00, $00, $00
-  db $7B, $00, $C7, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-  db $21, $21, $42, $42, $85, $85, $FF, $FE, $FE, $00, $00, $00, $00, $00, $00, $00
-  db $DE, $00, $BD, $00, $7A, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $03, $01, $05, $03, $07, $01, $0D, $07, $37, $0F, $7B, $3F, $55, $3F, $6A, $3F
+  db $01, $00, $03, $00, $03, $00, $07, $00, $0F, $00, $3F, $00, $3F, $00, $3F, $00
+  db $FE, $FE, $F8, $FE, $DA, $FE, $FD, $F9, $DE, $7E, $FF, $BF, $5D, $FF, $FF, $7F
+  db $FE, $01, $FE, $01, $FE, $01, $FD, $02, $FE, $01, $FF, $00, $FF, $00, $FF, $00
+  db $BF, $BF, $1F, $7F, $BD, $BF, $7F, $7F, $77, $FE, $FF, $FE, $54, $FE, $6D, $7D
+  db $BF, $40, $7F, $80, $BF, $40, $7F, $80, $FF, $00, $FF, $00, $FE, $01, $7D, $82
+  db $EF, $EF, $87, $FF, $AD, $E7, $D7, $9F, $AF, $2F, $5F, $5F, $B5, $BF, $7F, $7F
+  db $EF, $10, $FF, $00, $EF, $10, $DF, $20, $AF, $50, $5F, $A0, $BF, $40, $7F, $80
+  db $38, $07, $40, $3F, $7A, $05, $71, $0E, $56, $01, $45, $02, $3F, $18, $27, $10
+  db $0F, $00, $3F, $00, $3F, $00, $3F, $00, $3F, $00, $3F, $00, $07, $00, $1F, $00
+  db $00, $FF, $00, $FF, $22, $DD, $11, $EE, $EC, $11, $55, $A8, $FF, $02, $FD, $00
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FD, $00, $FF, $00
+  db $00, $FF, $00, $FF, $22, $DD, $11, $EE, $EE, $11, $55, $AA, $FF, $00, $FF, $00
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00
+  db $80, $7F, $00, $FF, $22, $DD, $11, $EE, $8E, $11, $15, $8A, $BF, $20, $9F, $00
+  db $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $FF, $00, $DF, $00, $FF, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $6E, $2E, $55, $35, $3F, $1F, $2F, $1F, $19, $07, $07, $00, $00, $00, $00, $00
+  db $11, $00, $0A, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $EA, $EE, $51, $57, $F9, $FF, $F6, $F9, $59, $E0, $E0, $00, $00, $00, $00, $00
+  db $11, $00, $A8, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $EE, $EE, $55, $55, $FF, $FF, $FF, $FF, $95, $7E, $7E, $00, $00, $00, $00, $00
+  db $11, $00, $AA, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $AE, $EE, $15, $75, $9F, $FF, $6F, $9F, $99, $07, $07, $00, $00, $00, $00, $00
+  db $11, $00, $8A, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 
 SkyD8_SanctCloudPal:
   dw $0000, $2CA5, $4948, $620C, $72B0, $7B35, $7F99, $7FDD, $7FFF, $6BDF, $4F5E, $36BB, $2A17, $7B51, $7FD8, $7FFF

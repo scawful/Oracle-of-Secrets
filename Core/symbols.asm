@@ -1708,7 +1708,11 @@ Manta_MiniVY             = $7ED49A ; 4B (2 words): signed swoop px/f Y
 Manta_MiniX              = $7ED49E ; 4B (2 words, center)
 Manta_MiniY              = $7ED4A2 ; 4B (2 words, center)
 Manta_MiniWramEnd        = $7ED4A6
-TwinMantas_WramEnd       = $7ED4A6
+Manta_GroundBlk          = $7ED4A6 ; 2B: collision offset of the floor patch under Link ($FFFF none)
+Manta_FellFlag           = $7ED4A8 ; 1B: 1 while Link falls through open sky; respawn on a back
+Manta_IslandX            = $7ED4AA ; 2B: Sanctuary Cloud island, Link X when both Mantas fell
+Manta_IslandY            = $7ED4AC ; 2B: Sanctuary Cloud island, Link Y
+TwinMantas_WramEnd       = $7ED4AE
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
