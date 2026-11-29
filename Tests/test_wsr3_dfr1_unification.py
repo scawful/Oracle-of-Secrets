@@ -571,8 +571,6 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
             ge_label_map = {
                 0x00DB: "Oracle_EstateArt_Grandexit_S",
                 0x0053: "Oracle_S3CourageArt_Grandexit_S",
-                0x0090: "Oracle_D8SpireArt_Grandexit_S",
-                0x00F7: "Oracle_WindTribeArt_Grandexit_S",
                 0x00D6: "Oracle_DragonShipArt_Grandexit_S",
                 0x005F: "Oracle_D2TailArt_Grandexit_S",
                 0x0028: "Oracle_D4ZoraArt_Grandexit_S",
@@ -583,8 +581,9 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
             for room, world, seed_val, expect_dfr1 in (
                 (0x00DB, 0x00, 0x1111, True),
                 (0x0053, 0x00, 0x1111, True),
-                (0x0090, 0x00, 0x1111, True),
-                (0x00F7, 0x00, 0x1111, True),
+                # D8 $090 / Wind Tribe $0F7 keep the native ornate obj2656 fancy exit (grand_exit_s null).
+                (0x0090, 0x00, 0x1111, False),
+                (0x00F7, 0x00, 0x1111, False),
                 (0x00D6, 0x00, 0x1111, True),
                 (0x005F, 0x00, 0x1111, True),
                 (0x0028, 0x00, 0x1111, True),

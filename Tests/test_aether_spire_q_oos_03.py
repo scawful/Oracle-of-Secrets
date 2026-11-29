@@ -145,11 +145,20 @@ class AetherSpireWallProfileIsolationTests(unittest.TestCase):
             remaps,
             {
                 (1, "0x01", "0xEF", 3),
-                (2, "0xE8", "0xF0", 3),
-                (2, "0x15", "0xF0", 3),
                 (5, "0x22", "0xF1", 3),
             },
         )
+        # In game Slot 2 is $E8/$15 (main blockset $08). A ($88,$E8/$15)->$F0 sync remap is
+        # matched before WallSel_SyncStreamTable and would hide every kit Slot-2 door cell, so
+        # $F0 is the base of the Slot-2 stream instead. The native fancy exit's $088/$089
+        # are never packed, so they stay $F0 art and 090 keeps master's ornate exit.
+        f0 = sheet_codec.text_to_grid((ROOT / "Data/graphics/sky_tower/spire_slot2_lintels_F0.txt").read_text(encoding="utf-8"))
+        s2 = sheet_codec.text_to_grid((ROOT / "Dungeons/Data/kits/d8_spire_marble.slot2.txt").read_text(encoding="utf-8"))
+        for tid in (0x08, 0x09):
+            tx, ty = (tid % 16) * 8, (tid // 16) * 8
+            cells = [(ty + dy, tx + dx) for dy in range(8) for dx in range(8)]
+            self.assertEqual([s2[y][x] for y, x in cells], [f0[y][x] for y, x in cells], f"slot 2 ${0x80 + tid:03X} is not $F0 art")
+        self.assertIsNone(kit["door_frames"].get("grand_exit_s"))
         # Wave 2A streams Slot 0 (DFR1 doors/stairs) and Slot 2 (4-tile wall corners/ledges/doors) in Bank $70
         self.assertEqual(
             [(s["slot"], s["remap_from"]) for s in kit["sheets"]],
