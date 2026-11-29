@@ -50,11 +50,12 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00DE03):_snes_to_pc(0x00DE07)] = bytes([0x0A, 0x00, 0x27, 0x1D])
     image[_snes_to_pc(0x00DE07):_snes_to_pc(0x00DE0B)] = bytes([0x09, 0x00, 0x28, 0x1E])
 
-    image[_snes_to_pc(0x00E08B)] = 0x61
-    image[_snes_to_pc(0x00E08D)] = 0x13
+    image[_snes_to_pc(0x00E08B):_snes_to_pc(0x00E08E)] = bytes([0x61, 0x01, 0x13])
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
     image[_snes_to_pc(0x00E0A4)] = 0x03
     image[_snes_to_pc(0x00E0AB):_snes_to_pc(0x00E0AE)] = bytes([0x00, 0x01, 0x11])
+    image[_snes_to_pc(0x00E0BB):_snes_to_pc(0x00E0BE)] = bytes([0x00, 0x01, 0x13])
+    image[_snes_to_pc(0x00E0C3):_snes_to_pc(0x00E0C6)] = bytes([0x00, 0x01, 0x11])
     image[_snes_to_pc(0x00E0CC)] = 0x01
     image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
     image[_snes_to_pc(0x00DD9F)] = 0x06
@@ -64,6 +65,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
     image[_snes_to_pc(0x00DDAF)] = 0x0B
     image[_snes_to_pc(0x00DDB3)] = 0x0C
+    image[_snes_to_pc(0x00DDBB)] = 0x07
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
 
     for sid in range(0xDF):
@@ -74,13 +76,13 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
 
     for idx, off in ((0, 0x0000), (2, 0x00B4), (4, 0x0168), (8, 0x02D0), (10, 0x0384),
                      (14, 0x04EC), (16, 0x05A0), (22, 0x07BC), (24, 0x0870), (26, 0x0924),
-                     (28, 0x09D8), (34, 0x0BF4), (36, 0x0CA8), (38, 0x0D5C)):
+                     (28, 0x09D8), (30, 0x0A8C), (34, 0x0BF4), (36, 0x0CA8), (38, 0x0D5C)):
         struct.pack_into("<H", image, _snes_to_pc(0x1BEC4B + idx), off)
     for i in range(90):
         struct.pack_into("<H", image, _snes_to_pc(0x1BE1E0) + i * 2, 0x2100 + i)
         struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
 
-    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x1C), (7, 0x02), (8, 0x18)):
+    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x02), (7, 0x02), (8, 0x18), (9, 0x04), (10, 0x1E)):
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
 
     d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
@@ -93,6 +95,10 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     d6_all = {0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089, 0x097, 0x098, 0x099,
               0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA}
     d8_all = {0x090, 0x091, 0x092, 0x093, 0x094, 0x095, 0x096, 0x0A0, 0x0A6, 0x0A7, 0x0B0, 0x0F7}
+    d7_bs03 = {0x0A1, 0x0A2, 0x0A3, 0x0A4, 0x0A5, 0x0B1, 0x0B2, 0x0B3, 0x0B4, 0x0B5, 0x0B6,
+               0x0C1, 0x0C2, 0x0C3, 0x0C4, 0x0C5, 0x0D5, 0x0D6}
+    d7_bs09 = {0x0B7, 0x0C6, 0x0C7}
+    d7_0c0 = {0x0C0}
     krc_p18 = {0x03C, 0x0E0, 0x0E1, 0x0E2, 0x0E8, 0x0EA, 0x0ED, 0x0F0, 0x0F1,
                0x0F8, 0x0F9, 0x0FA, 0x0FD, 0x0FE, 0x0FF, 0x10A, 0x10C}
     krc_p02 = {0x0E6, 0x0E7, 0x11B}
@@ -120,6 +126,12 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
             ps, blk = 5, 0x03
         elif r in d8_all:
             ps, blk = 6, 0x0A
+        elif r in d7_bs03:
+            ps, blk = 9, 0x03
+        elif r in d7_bs09:
+            ps, blk = 9, 0x09
+        elif r in d7_0c0:
+            ps, blk = 10, 0x09
         else:
             ps, blk = 7, 0x01
         image[_snes_to_pc(0x220000 | hdr_off) + 1] = ps
@@ -352,6 +364,32 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x004A, 0x07, 0x00, 0x01, "WallSel_KitRemap_d1_grotto_v6_slot1"),
                 (0x004A, 0x07, 0x00, 0x11, "WallSel_KitRemap_d1_grotto_v6_slot2"),
                 (0x004A, 0x07, 0x00, 0x0C, "WallSel_KitRemap_d1_grotto_v6_slot3"),
+                # Wave 2A: S3 Shrine of Courage ($9B, Bank $70 Slot 0/1/2/3 streams)
+                (0x0007, 0x07, 0x00, 0x00, "WallSel_KitRemap_s3_courage_slot0"),
+                (0x0007, 0x07, 0x00, 0x01, "WallSel_KitRemap_s3_courage_slot1"),
+                (0x0007, 0x07, 0x00, 0x11, "WallSel_KitRemap_s3_courage_slot2"),
+                (0x0007, 0x07, 0x00, 0x0C, "WallSel_KitRemap_s3_courage_slot3"),
+                # Wave 2A: D8 Aether Spire ($88, Bank $70 Slot 0/2 streams; Slot 1/3/5 stay World-3 OOSG)
+                (0x0090, 0x0A, 0x00, 0x0A, "WallSel_KitRemap_d8_spire_marble_slot0"),
+                (0x0090, 0x0A, 0x00, 0x00, "WallSel_KitRemap_d8_spire_marble_slot0"),
+                (0x0090, 0x0A, 0x00, 0x11, "WallSel_KitRemap_d8_spire_marble_slot2"),
+                # Wave 2A: Wind Tribe Temple ($86, Bank $70 Slot 0/2 streams; Slot 1 stays World-3 $EC)
+                (0x00F7, 0x0A, 0x00, 0x0A, "WallSel_KitRemap_d8_aether_sandstone_slot0"),
+                (0x00F7, 0x0A, 0x00, 0x00, "WallSel_KitRemap_d8_aether_sandstone_slot0"),
+                (0x00F7, 0x0A, 0x00, 0x15, "WallSel_KitRemap_d8_aether_sandstone_slot2"),
+                (0x00F7, 0x0A, 0x00, 0x11, "WallSel_KitRemap_d8_aether_sandstone_slot2"),
+                (0x00F7, 0x0A, 0x00, 0xE8, "WallSel_KitRemap_d8_aether_sandstone_slot2"),
+                # Wave 2A: D7 Dread Galleon ($97 bs=$03 + $98 bs=$09 + $99 room 0C0, Bank $71 slice 1)
+                (0x00A1, 0x03, 0x00, 0x61, "WallSel_KitRemap_dragon_ship_timber_slot0"),
+                (0x00A1, 0x03, 0x00, 0x01, "WallSel_KitRemap_dragon_ship_timber_slot1"),
+                (0x00A1, 0x03, 0x00, 0x13, "WallSel_KitRemap_dragon_ship_timber_slot2"),
+                (0x00A1, 0x03, 0x00, 0x07, "WallSel_KitRemap_dragon_ship_timber_slot3"),
+                (0x00B7, 0x09, 0x00, 0x01, "WallSel_KitRemap_dragon_ship_timber_slot1"),
+                (0x00B7, 0x09, 0x00, 0x13, "WallSel_KitRemap_dragon_ship_timber_slot2"),
+                (0x00B7, 0x09, 0x00, 0x07, "WallSel_KitRemap_dragon_ship_timber_slot3"),
+                (0x00C0, 0x09, 0x00, 0x01, "WallSel_KitRemap_dragon_ship_timber_slot1"),
+                (0x00C0, 0x09, 0x00, 0x13, "WallSel_KitRemap_dragon_ship_timber_slot2"),
+                (0x00C0, 0x09, 0x00, 0x07, "WallSel_KitRemap_dragon_ship_timber_slot3"),
             ]
             for room, row, world, sheet, want_label in cases:
                 f.put(0x001B, 0x01)
@@ -394,6 +432,12 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x8C, "WallSel_ExpandedPal_kalyxo_regional_caves"),
                 (0x8D, "WallSel_ExpandedPal_kalyxo_regional_caves_p02"),
                 (0x8E, "WallSel_ExpandedPal_kalyxo_regional_caves_p0e"),
+                (0x9B, "WallSel_ExpandedPal_s3_courage"),
+                (0x88, "WallSel_ExpandedPal_d8_spire_marble"),
+                (0x86, "WallSel_ExpandedPal_d8_aether_sandstone"),
+                (0x97, "WallSel_ExpandedPal_dragon_ship_timber"),
+                (0x98, "WallSel_ExpandedPal_dragon_ship_timber_bs09"),
+                (0x99, "WallSel_ExpandedPal_dragon_ship_timber_0c0"),
             ):
                 f.ram[0x0C342:0x0C400] = b"\x55" * (0x0C400 - 0x0C342)
                 _run_call(f, "WallSel_LoadExpandedPal", m8=True, x8=True, y=style)
@@ -402,13 +446,19 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 got0 = f.get(0x7EC342) | (f.get(0x7EC343) << 8)
                 self.assertEqual(got0, want0, f"style ${style:02X}")
 
-            # 2. EstateDoor_GetStyle + DFR1 door finish on $81 (Cave), $82 (Estate), $83/$84 (D6), $8F (D1), $8B (bypass)
+            # 2. EstateDoor_GetStyle + DFR1 door finish on Wave 1 & Wave 2A styles ($8F, $9B, $88, $86, $97/$98/$99)
             for room, want_style, should_stamp in (
                 (0x00BE, 0x0081, True),
                 (0x00CB, 0x0082, True),
                 (0x0098, 0x0083, True),
                 (0x00D8, 0x0084, True),
                 (0x004A, 0x008F, True),
+                (0x0007, 0x009B, True),
+                (0x0090, 0x0088, True),
+                (0x00F7, 0x0086, True),
+                (0x00A1, 0x0097, True),
+                (0x00B7, 0x0098, True),
+                (0x00C0, 0x0099, True),
                 (0x0073, 0x008B, False),
             ):
                 f.put(0x001B, 0x01)
@@ -437,19 +487,36 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         0x0098: "Oracle_D6TimberArt_Passage_N",
                         0x00D8: "Oracle_D6FacetedArt_Passage_N",
                         0x004A: "Oracle_D1GrottoArt_Passage_N",
+                        0x0007: "Oracle_S3CourageArt_Passage_N",
+                        0x0090: "Oracle_D8SpireArt_Passage_N",
+                        0x00F7: "Oracle_WindTribeArt_Passage_N",
+                        0x00A1: "Oracle_DragonShipArt_Passage_N",
+                        0x00B7: "Oracle_DragonShipArt_Passage_N",
+                        0x00C0: "Oracle_DragonShipArt_Passage_N",
                     }
                     art_tbl = _snes_to_pc(self.labels[label_map[room]])
-                    self.assertEqual(first_word, struct.unpack_from("<H", self.rom, art_tbl)[0])
+                    w0 = struct.unpack_from("<H", self.rom, art_tbl)[0]
+                    if w0 == 0xFFFF:
+                        # $FFFF sentinel samples inside-room background (+FloorOffset -> 0x0042)
+                        self.assertEqual(first_word, 0x0042)
+                        w1_got = f.get(0x7E2178) | (f.get(0x7E2179) << 8)
+                        self.assertEqual(w1_got, struct.unpack_from("<H", self.rom, art_tbl + 2)[0])
+                    else:
+                        self.assertEqual(first_word, w0)
                 else:
                     self.assertEqual(cnt, 0x0000, f"non-DFR1 room ${room:03X} must not stamp door frame")
 
-            # 3. EstateDoor_GrandExit: DFR1 $82 (0x0DB) skips EstateDoor_GrandExitVanilla (rows 0..1 preserved),
+            # 3. EstateDoor_GrandExit: DFR1 $82/$9B/$88/$86/$97 skips EstateDoor_GrandExitVanilla (rows 0..1 preserved),
             #    while non-DFR1 / Abyss (0x005, 0x073, or 0x0DB @ $40) dispatches to .vanilla ($019DA2).
             for room, world, seed_val, expect_dfr1 in (
-                (0x00DB, 0x00, 0x1111, True),
-                (0x00DB, 0x40, 0x1111, False),
-                (0x0073, 0x00, 0x1111, False),
-                (0x0005, 0x00, 0x1111, False),
+                (0x00DB, 0x00, 0x1111, "Oracle_EstateArt_Grandexit_S"),
+                (0x0053, 0x00, 0x1111, "Oracle_S3CourageArt_Grandexit_S"),
+                (0x0090, 0x00, 0x1111, "Oracle_D8SpireArt_Grandexit_S"),
+                (0x00F7, 0x00, 0x1111, "Oracle_WindTribeArt_Grandexit_S"),
+                (0x00D6, 0x00, 0x1111, "Oracle_DragonShipArt_Grandexit_S"),
+                (0x00DB, 0x40, 0x1111, None),
+                (0x0073, 0x00, 0x1111, None),
+                (0x0005, 0x00, 0x1111, None),
             ):
                 f.ram[0x2000:0x3000] = b"".join(struct.pack("<H", seed_val) for _ in range(0x800))
                 f.put(0x7FD900, 0x00); f.put(0x7FD901, 0x00)
@@ -470,12 +537,20 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         for col in range(10):
                             got_top = f.get(0x7E2000 + row_off + col * 2) | (f.get(0x7E2000 + row_off + col * 2 + 1) << 8)
                             self.assertEqual(got_top, seed_val, f"row above Grandexit_S overwritten at {row_off + col * 2:#x}")
-                    # Row 2 ($0700) begins Oracle_EstateArt_Grandexit_S
-                    ge_pc = _snes_to_pc(self.labels["Oracle_EstateArt_Grandexit_S"])
-                    self.assertEqual(
-                        f.get(0x7E2700) | (f.get(0x7E2701) << 8),
-                        struct.unpack_from("<H", self.rom, ge_pc)[0],
-                    )
+                    # Check stamped row: EstateArt stamps at row 2 ($0700), while 4-tile kits with rows 0..1 = $FFFF skip to row 4 ($0800)
+                    ge_pc = _snes_to_pc(self.labels[expect_dfr1])
+                    first_word = struct.unpack_from("<H", self.rom, ge_pc)[0]
+                    if first_word == 0xFFFF:
+                        self.assertEqual(f.get(0x7E2700) | (f.get(0x7E2701) << 8), seed_val)
+                        self.assertEqual(
+                            f.get(0x7E2800) | (f.get(0x7E2801) << 8),
+                            struct.unpack_from("<H", self.rom, ge_pc + 20 * 2)[0],
+                        )
+                    else:
+                        self.assertEqual(
+                            f.get(0x7E2700) | (f.get(0x7E2701) << 8),
+                            first_word,
+                        )
                     self.assertEqual(f.get(0x0008) | (f.get(0x0009) << 8), 0x0600)
                 else:
                     self.assertEqual((vanilla_a, vanilla_y), (10, 0x2656), f"room ${room:03X} world ${world:02X} skipped .vanilla")
@@ -515,7 +590,7 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
             "_index": 99, "_row": None, "_cmap": {}, "_types": {},
         }
         bins = {
-            gwp.KITS_DIR / f"test_d7_slice1.slot{s['slot']}.lz2": b"\x00" * 1500
+            gwp.KITS_DIR / f"test_d7_slice1.slot{s['slot']}.lz2": b"\x00" * 150
             for s in d7_sheets
         }
         bins.update({

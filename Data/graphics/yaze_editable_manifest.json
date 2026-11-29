@@ -12453,6 +12453,478 @@
         "dma_budget": "4x 3BPP Bank-$74 WallSel_SyncStreamTable sheets (0 global $DF-$FE sheets used)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "s3_courage",
+      "category": "dungeon_kits",
+      "label": "S3 Shrine of Courage \u2014 4-Tile MC md03 & Un-clipped Doors \u2014 Deepwood Jade Limestone",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/s3_courage/s3_courage_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/s3_courage/s3_courage_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/s3_courage/s3_courage_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/s3_courage/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/s3_courage/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/s3_courage/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2a_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s3_courage --from-png",
+      "palette_spec": {
+        "primary": "s3_courage_row5",
+        "bgr555_words": [
+          0,
+          3139,
+          5285,
+          7465,
+          11726,
+          15987,
+          21272,
+          27548,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3170,
+            5316,
+            7495,
+            10731,
+            13968,
+            18228,
+            23514,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            2082,
+            4196,
+            5319,
+            8523,
+            11726,
+            15954,
+            20214,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "s3_courage Row 5 HI Walls + Row 2 Doors + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($00) \u2014 S3 Doors, Stairs & Key Plates"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($01) \u2014 S3 Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 ($11) \u2014 S3 Arches, Grandexit & Overflows"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($0C) \u2014 S3 Walls, Ledges & Banisters"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$70 WallSel_SyncStreamTable sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_spire_marble_bank70",
+      "category": "dungeon_kits",
+      "label": "D8 Aether Spire \u2014 Bank $70 Slot 0/2 MC Un-clipped Doors & Corner Extensions",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/d8_spire_marble_bank70_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/d8_spire_marble_bank70_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/d8_spire_marble_bank70_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2a_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_spire_marble_bank70 --from-png",
+      "palette_spec": {
+        "primary": "d8_spire_marble_bank70_row5",
+        "bgr555_words": [
+          0,
+          7267,
+          11495,
+          16780,
+          22098,
+          27416,
+          30653,
+          32767,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            7267,
+            11495,
+            16780,
+            22098,
+            27416,
+            30653,
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            5186,
+            8357,
+            12585,
+            16845,
+            21106,
+            25366,
+            29563,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d8_spire_marble_bank70 Row 5 HI Walls + Row 2 Doors + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($00/$0A) \u2014 D8 DFR1 Doors, Keyplates & Grandexit"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 2 ($11/$F0) \u2014 D8 Walkable Inner Corners, Diagonals & Doors"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP Bank-$70 WallSel_SyncStreamTable sheets + preserved OOSG $EF/$F0/$F1/$E9",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_aether_sandstone_bank70",
+      "category": "dungeon_kits",
+      "label": "Wind Tribe Temple ($00F7) \u2014 Bank $70 Slot 0/2 Sandstone DFR1 Doors & Walkable Lips",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/d8_aether_sandstone_bank70_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/d8_aether_sandstone_bank70_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/d8_aether_sandstone_bank70_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2a_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_aether_sandstone_bank70 --from-png",
+      "palette_spec": {
+        "primary": "d8_aether_sandstone_bank70_row5",
+        "bgr555_words": [
+          0,
+          6276,
+          8456,
+          9579,
+          11694,
+          14899,
+          19160,
+          23387,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3203,
+            6406,
+            9611,
+            12848,
+            17110,
+            22363,
+            27615,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            2146,
+            4292,
+            7463,
+            10666,
+            13870,
+            17107,
+            21335,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d8_aether_sandstone_bank70 Row 5 HI Walls + Row 2 Doors + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($0A/$00) \u2014 Wind Tribe Doors & Stairs"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 2 ($15/$11/$E8) \u2014 Wind Tribe Grandexit, Walkable Corners & Doors"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP Bank-$70 WallSel_SyncStreamTable sheets + preserved OOSG $EC",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "dragon_ship_timber",
+      "category": "dungeon_kits",
+      "label": "D7 Dread Galleon \u2014 4-Tile MC md02 Ship Timber Walls & Un-clipped Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/dragon_ship_timber/dragon_ship_timber_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/dragon_ship_timber/dragon_ship_timber_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/dragon_ship_timber/dragon_ship_timber_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/dragon_ship_timber/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/dragon_ship_timber/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/dragon_ship_timber/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2a_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import dragon_ship_timber --from-png",
+      "palette_spec": {
+        "primary": "dragon_ship_timber_row5",
+        "bgr555_words": [
+          0,
+          2115,
+          4229,
+          7401,
+          9581,
+          13810,
+          19095,
+          24380,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2114,
+            4261,
+            7433,
+            10638,
+            14899,
+            20152,
+            25437,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            1057,
+            3171,
+            5286,
+            7433,
+            10637,
+            13841,
+            18101,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "dragon_ship_timber Row 5 HI Walls + Row 2 Doors + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($61) \u2014 D7 bs=$03 Overflow Key, Bigkey & Grandexit"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($01) \u2014 D7 Ship Timber Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 ($13) \u2014 D7 Passages, Shutters & Stairs"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($07) \u2014 D7 Walls, Ledges & Banisters"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$71 slice 1 WallSel_SyncStreamTable sheets ($71C000..$71D5FF)",
+        "strict_gutters": true
+      }
     }
   ]
 }
