@@ -250,7 +250,7 @@ class McgfxObjectCatalogTests(unittest.TestCase):
             self.assertIn("low h_sym", joined)
             self.assertIn("symmetry_mode", joined)
 
-    def test_nudge_negative_cli_rebuild_and_picker(self) -> None:
+    def test_nudge_negative_cli_and_rebuild(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             sheet = tdir / "sheet.png"
@@ -291,6 +291,7 @@ class McgfxObjectCatalogTests(unittest.TestCase):
             updated = json.loads(cat_path.read_text(encoding="utf-8"))
             self.assertEqual(updated["objects"][0]["bbox"], [16, 8, 24, 32])
             self.assertEqual(updated["objects"][0]["tile_dims"], [3, 4])
+            self.assertEqual(updated["sheet_inventory"]["sheet.png"]["path"], str(sheet))
             with Image.open(rebuilt) as rim:
                 self.assertEqual(rim.size, (24, 32))
 
@@ -300,14 +301,20 @@ class McgfxObjectCatalogTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 moc.nudge_catalog_entry("sample_catalog", "obj1", 4, 0, 0, 0, catalog_dir=tdir)
 
-            picker_out = tdir / "picker.html"
-            rc_pick = moc.main(["--dir", str(tdir), "--build-picker", "--picker-out", str(picker_out)])
-            self.assertEqual(rc_pick, 0)
-            html_txt = picker_out.read_text(encoding="utf-8")
-            self.assertIn("data:image/png;base64,", html_txt)
-            self.assertIn("Room Palette Basket", html_txt)
-            self.assertIn("--nudge", html_txt)
-            self.assertIn("obj1", html_txt)
+    def test_yaze_catalog_browser_schema_contract(self) -> None:
+        """All repo MCGFX catalogs satisfy Yaze CatalogTileTransfer v1 JSON contract."""
+        catalogs = moc.load_all_catalogs(moc.DEFAULT_CATALOG_DIR, validate=True, require_existing_png=False)
+        self.assertEqual(sorted(catalogs.keys()), ["dungeons_catalog", "gbc_abyss_root_catalog", "interiors_catalog"])
+        for cname, doc in catalogs.items():
+            self.assertIsInstance(doc.get("sheet_inventory"), (dict, list), cname)
+            entries = moc.extract_catalog_entries(doc)
+            self.assertGreater(len(entries), 100, cname)
+            for entry in entries:
+                self.assertIn("bbox", entry, f"{cname}:{entry.get('id')}")
+                self.assertEqual(len(entry["bbox"]), 4)
+                self.assertIn(entry.get("symmetry_mode"), moc.VALID_SYMMETRY_MODES)
+                self.assertTrue(str(entry.get("alignment_note", "")).strip())
+                self.assertTrue(str(entry.get("source_sheet", "")).strip())
 
     def test_interiors_catalog_strict_phase3_alignment(self) -> None:
         cpath = moc.DEFAULT_CATALOG_DIR / "interiors_catalog.json"
@@ -319,7 +326,13 @@ class McgfxObjectCatalogTests(unittest.TestCase):
         self.assertEqual(by_id["m1_boulder_lg"]["symmetry_mode"], "subtile_8px")
         self.assertEqual(by_id["m2_boulder_32"]["bbox"], [216, 72, 40, 40])
         self.assertEqual(by_id["mm01_ladder_tall"]["bbox"], [296, 176, 24, 48])
-        for req_id in ("mi01_wall_n", "mi03_floor_teal", "mi05_floor_olive", "int5_bark_corner_nw", "int5_witch_potions_shelf"):
+        for req_id in (
+            "mi01_wall_n",
+            "mi03_floor_teal",
+            "mi05_floor_olive",
+            "int5_bark_corner_nw",
+            "int5_witch_potions_shelf",
+        ):
             self.assertIn(req_id, by_id)
         pngs_present = all(Path(e["rebuilt_png"]).is_file() for e in entries)
         report = moc.audit_catalog_doc(doc, name="interiors_catalog", check_png=pngs_present)

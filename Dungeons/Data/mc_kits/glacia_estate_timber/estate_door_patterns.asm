@@ -182,14 +182,14 @@ EstateArt_Grandexit_S:
   dw $2879, $287A, $687B, $287C, $287D, $687D, $687C, $287B, $287A, $6879
 EstateArt_StairUp_N:
   dw $A801, $E802, $A803, $A803, $A802, $E801
-  dw $0804, $4805, $082E, $082F, $0805, $4804
-  dw $C807, $4809, $083E, $083F, $0809, $8807
-  dw $C80C, $C80D, $FFFF, $FFFF, $880D, $880C
+  dw $0804, $4805, $0806, $4806, $0805, $4804
+  dw $C807, $4809, $082E, $082F, $0809, $8807
+  dw $C80C, $C80D, $083E, $083F, $880D, $880C
 EstateArt_StairDown_N:
   dw $A801, $E802, $A803, $A803, $A802, $E801
-  dw $0804, $4805, $09EF, $09EF, $0805, $4804
-  dw $C807, $4809, $0819, $081A, $0809, $8807
-  dw $C80C, $C80D, $FFFF, $FFFF, $880D, $880C
+  dw $0804, $4805, $0806, $4806, $0805, $4804
+  dw $C807, $4809, $09EF, $09EF, $0809, $8807
+  dw $C80C, $C80D, $0819, $081A, $880D, $880C
 EstateDoor_PatternLookup:
   dw $2716, EstateArt_Passage_N
   dw $272E, EstateArt_Passage_N
