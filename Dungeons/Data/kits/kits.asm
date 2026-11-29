@@ -12,7 +12,7 @@
 ; dragon_ship_timber (D7) [routed]: D7 Dread Galleon main hull (18 rooms, bs=$03, pal=$04, Bank $71 slice 1).
 ; dragon_ship_timber_0c0 (D7_0C0) [routed]: D7 Dread Galleon abyss captain cabin (room 0C0, bs=$09, pal=$1E, shares Bank $71 slice 1).
 ; dragon_ship_timber_bs09 (D7_BS09) [routed]: D7 Dread Galleon hold wing (3 rooms 0B7/0C6/0C7, bs=$09, pal=$04, shares Bank $71 slice 1).
-; glacia_cave_art17 (N9) [partial]: B1 Blue Ice Minish Cap Temple of Droplets C1 kit ($BE,$BF,$CD,$CE,$CF,$DC,$DD): unified cool glacier-blue BG1 upper walls (Row5 HI) & darker shaded abyssal BG2 lower walls (Row3 HI), frosted silver-ice marble doors (Row2), sparkling sky-blue crystal $5D ice (Row7 LO), dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), and seamless 45-deg rock diagonals (0 $0CAB cyan). B2 Deep Ice ($9E,$9F,$AE,$AF) uses sibling glacia_cave_b2_red.
+; glacia_cave_art17 (N9) [partial]: Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).
 ;   blocked object 090: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD
 ;   blocked object 091: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0BF 0CD 0DC 0DD
 ;   blocked object 0B6: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CE 0CF 0DC 0DD
@@ -23,7 +23,7 @@
 ;   blocked object 117: not a selector class: the candidate draws other words in rooms 0CE
 ;   blocked object FE7: not a selector class: the candidate draws other words in rooms 0AE
 ; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17).
-; glacia_estate_timber (N8) [routed]: Glacia Estate Citadel Upper v4 (MC DarkCastle1 gothic stone + calm ToD2 ice trim, protected 0x0032 logs/furnace/chairs on Pal 2 LOW, obsidian floor on Row3 HI, MC Link's House hearth/crates/barrels & Hyrule Library bookcases on Row2 LO/Pal2 LO, crimson carpet+night ceiling on Row7 HI).
+; glacia_estate_timber (N8) [routed]: Glacia Estate MC-A Gothic Frosted Stone walls (MinishDarkHyruleCastle.png + MCGFX/TempleOfDroplets1.png icicle trim) + seamless 5-tile castle stone diagonals (190/191/1A6/1A7/1A8). Packed into 28 verified-free Slot-3 ($FE) + 17 free static Slot-6 ($F3, high_palette_chars) cells; Slot-6 animation $1B0-$1BF & all B1/B2 cave kits (glacia_cave_art17, glacia_cave_b2_red) preserved untouched.
 ; hos_timber_a (W6-A) [routed]: Option A: Sacred Warm Timber / Maku Heartwood — Wave 6 Gate-3 preview via WallSel_RemapBg (sync $87, Bank $45, zero $DF-$FE sheets consumed).
 ; kalyxo_regional_caves (KRC) [routed]: Kalyxo Light World Regional Caves (17 rooms, Pal $18, sync_style $8C, Bank $64): mc_earth_boulders walls in Slot 3 ($0C1->$0E8) + Slot 1 corners, zero Slot-6 overwrite.
 ; kalyxo_regional_caves_p02 (KRC_P02) [routed]: Kalyxo Regional Caves sibling (3 rooms $0E6/$0E7/$11B, Pal $02, sync_style $8D): shares Bank $64 Slot 1/3 streams with kalyxo_regional_caves.

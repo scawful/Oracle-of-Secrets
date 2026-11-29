@@ -25,7 +25,7 @@
    "sheet": "0xFD",
    "copy_of": "0x0B",
    "source": "glacia_cave_art17.slot3.txt",
-   "decoded_sha256": "42f94d2220a072e32a2aa0e333c9bf3fc444fec9e35e4ed344dfca14fff154e9"
+   "decoded_sha256": "316f466b38a89d2ea409680d217a0d506254c0ccffa7f990250ed1099bef5aaa"
   },
   {
    "slot": 6,
@@ -52,7 +52,7 @@
     "1AE",
     "1AF"
    ],
-   "decoded_sha256": "0b4f58716bd340f409063c61b06279fec5f27d80f0116bb7439aa6153f2ef7eb"
+   "decoded_sha256": "fe755df06fd2dcdb8ceb9cbfea0197e97d7a178591e903f97b8b8e1391121e07"
   }
  ],
  "char_map": {
@@ -105,9 +105,13 @@
   "07B": "19B",
   "07C": "19C",
   "07D": "1AE",
-  "07E": "1AF"
+  "07E": "1AF",
+  "09D": "0C1",
+  "09E": "0C9"
  },
  "in_place": [
+  "0D4",
+  "0D5",
   "0E0",
   "0E1",
   "0E2",
@@ -115,18 +119,18 @@
   "0F0",
   "0F1",
   "0F3",
-  "0F5",
-  "0D4",
-  "0D5"
+  "0F5"
  ],
  "tile_types": {
   "0C0": "0x01",
+  "0C1": "0x01",
   "0C2": "0x01",
   "0C3": "0x00",
   "0C4": "0x01",
   "0C5": "0x01",
   "0C7": "0x01",
   "0C8": "0x01",
+  "0C9": "0x01",
   "0CA": "0x01",
   "0CB": "0x01",
   "0CC": "0x01",
@@ -134,6 +138,8 @@
   "0CE": "0x01",
   "0CF": "0x01",
   "0D1": "0x00",
+  "0D4": "0x01",
+  "0D5": "0x01",
   "0D7": "0x01",
   "0D8": "0x01",
   "0DA": "0x01",
@@ -170,9 +176,7 @@
   "1A8": "0x10",
   "1A9": "0x01",
   "1AE": "0x2A",
-  "1AF": "0x2A",
-  "0D4": "0x01",
-  "0D5": "0x01"
+  "1AF": "0x2A"
  },
  "palette": {
   "id": "0x24",
@@ -337,7 +341,7 @@
   }
  ],
  "free_slot3_left": 0,
- "note": "B1 Blue Ice Minish Cap Temple of Droplets C1 kit ($BE,$BF,$CD,$CE,$CF,$DC,$DD): unified cool glacier-blue BG1 upper walls (Row5 HI) & darker shaded abyssal BG2 lower walls (Row3 HI), frosted silver-ice marble doors (Row2), sparkling sky-blue crystal $5D ice (Row7 LO), dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), and seamless 45-deg rock diagonals (0 $0CAB cyan). B2 Deep Ice ($9E,$9F,$AE,$AF) uses sibling glacia_cave_b2_red.",
+ "note": "Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).",
  "notes": "Glacia ice-house cave ART17 walls with proper ALTTP inner floor trim ($0AC-$0AF/$0AB), textured lower outer corner caps ($0F8/$0F9/$196), non-purple cold glacier-slate floors (Pal 3/4 HIGH), and sparkling crystal ice floor palette (Pal 7 LOW, Sheet $5D). Diagonals 009-014 use ART17 glyphs 087/08C/08F (high pal, 1A6/1A7/1A8) and 119 (low pal, 1A9). Slot-6 animation $1B0-$1BF is preserved.",
  "mc_kit": "glacia_droplets_cave",
  "sync_style": "0x81",

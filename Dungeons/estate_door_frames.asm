@@ -199,9 +199,16 @@ EstateDoor_RestoreTerrain:
 .row
   LDA.b $08 : STA.b $02 : LDY.b $0A
 .cell
-  ; A later authored object remains the final writer at this cell.
+  ; A later authored object remains the final writer at this cell,
+  ; except Grandexit_S (10x6), which re-asserts over late Layer-1 overlaps (e.g. 0x0DB 0x0B7/0x034).
   LDX.b $04 : LDA.l !EstateDoor_Records+2,X
-  LDX.b $02 : CMP.l $7E2000,X : BNE .next
+  LDX.b $02 : CMP.l $7E2000,X : BEQ .restore_type
+  PHX : LDX.b $00 : LDA.l !EstateDoor_Records+2,X : CMP.w #10 : BNE .skip_restore
+  LDA.l !EstateDoor_Records+4,X : CMP.w #6 : BNE .skip_restore
+  PLX : LDX.b $04 : LDA.l !EstateDoor_Records+2,X
+  CMP.w #$FFFF : BEQ .next
+  LDX.b $02 : STA.l $7E2000,X
+.restore_type
   LDX.b $04 : LDA.l !EstateDoor_Records,X
   STA.b $06 : AND.w #$03FF : TAX
   LDA.l $7EFE00,X : AND.w #$00FF
@@ -210,12 +217,15 @@ EstateDoor_RestoreTerrain:
 .write
   PHA : LDA.b $02 : LSR : TAX : PLA
   SEP #$20 : STA.l $7F2000,X : REP #$20
+  BRA .next
+.skip_restore
+  PLX
 .next
   INC.b $02 : INC.b $02
   LDA.b $04 : CLC : ADC.w #4 : STA.b $04
-  DEY : BNE .cell
+  DEY : BEQ + : JMP .cell : +
   LDA.b $08 : CLC : ADC.w #$0080 : STA.b $08
-  DEC.b $0C : BNE .row
+  DEC.b $0C : BEQ + : JMP .row : +
   LDA.b $00 : CLC : ADC.w #$0100 : STA.b $00
   CMP.l !EstateDoor_Count : BCS + : JMP .record
 +
