@@ -21,7 +21,7 @@
    "remap_from": "0x00",
    "copy_of": "0x00",
    "source": "d8_aether_sandstone.slot0.txt",
-   "decoded_sha256": "aaac643d2f82875a46eb0d3c1c6a9bf9fa7896d0ca92a1f8a07676ca3e9f76a6"
+   "decoded_sha256": "1a9a3eb293dd05f84843e0269501f22647b041b08915896db4e1bf7c7f0a5202"
   },
   {
    "slot": 2,
@@ -29,7 +29,7 @@
    "remap_from": "0x11",
    "copy_of": "0x11",
    "source": "d8_aether_sandstone.slot2.txt",
-   "decoded_sha256": "f3f0c7014cbef3fad5e20c40684ed03a7d7ca80b9fc2dc09d8d8134aa9442564"
+   "decoded_sha256": "50140d93e181fb02ef0e78fc694b967a5c2c191e57b1c561f8127fb9dfa78abb"
   }
  ],
  "oosg_remaps": [
@@ -60,35 +60,24 @@
  "in_place": [
   "000",
   "001",
+  "002",
   "003",
+  "004",
   "005",
+  "006",
   "007",
+  "008",
   "009",
+  "00A",
   "00B",
+  "00C",
   "00D",
+  "00E",
   "00F",
   "010",
   "011",
   "012",
   "013",
-  "014",
-  "016",
-  "017",
-  "018",
-  "01B",
-  "01C",
-  "01D",
-  "01E",
-  "01F",
-  "020",
-  "021",
-  "022",
-  "023",
-  "024",
-  "025",
-  "026",
-  "027",
-  "028",
   "080",
   "081",
   "082",
@@ -130,6 +119,7 @@
   "0A6",
   "0A7",
   "0A8",
+  "0A9",
   "0AA",
   "0AB",
   "0AC",
@@ -312,7 +302,7 @@
   ]
  },
  "blocked": [],
- "free_chars_left": 17,
+ "free_chars_left": 35,
  "note": "Wind Tribe Temple ($00F7 only) 44-class sandstone + OOSG $EC + Bank $70 Slot 0/2 un-clipped DFR1.",
  "classes": [
   "034",

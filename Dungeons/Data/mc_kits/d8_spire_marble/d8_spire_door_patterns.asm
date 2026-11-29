@@ -5,152 +5,152 @@ pushpc
 org $70F400 ; @manifest-org-bank=0x70
 
 D8SpireArt_Passage_N:
-  dw $28A4, $28A6, $28A7, $28AA, $68A6, $68A4
-  dw $08AB, $08AC, $08AD, $48AD, $48AC, $48AB
-  dw $08AF, $08B0, $FFFF, $FFFF, $48B0, $48AF
-  dw $08B1, $08B3, $FFFF, $FFFF, $48B3, $48B1
+  dw $FFFF, $289E, $289F, $28A0, $689E, $FFFF
+  dw $08A1, $08A2, $08A3, $48A3, $48A2, $48A1
+  dw $08A4, $08A5, $FFFF, $FFFF, $48A5, $48A4
+  dw $08A6, $08A7, $FFFF, $FFFF, $48A7, $48A6
 D8SpireArt_Passage_S:
-  dw $88B1, $88B3, $FFFF, $FFFF, $C8B3, $C8B1
-  dw $88AF, $88B0, $FFFF, $FFFF, $C8B0, $C8AF
-  dw $88AB, $88AC, $88AD, $C8AD, $C8AC, $C8AB
-  dw $A8A4, $A8A6, $A8A7, $A8AA, $E8A6, $E8A4
+  dw $88A6, $88A7, $FFFF, $FFFF, $C8A7, $C8A6
+  dw $88A4, $88A5, $FFFF, $FFFF, $C8A5, $C8A4
+  dw $88A1, $88A2, $88A3, $C8A3, $C8A2, $C8A1
+  dw $FFFF, $A89E, $A89F, $A8A0, $E89E, $FFFF
 D8SpireArt_Passage_W:
-  dw $28B4, $28B6, $28BA, $28BB
-  dw $08BC, $08BD, $08BE, $08BF
-  dw $0800, $0801, $FFFF, $FFFF
-  dw $0803, $8801, $FFFF, $FFFF
-  dw $88BC, $88BD, $88BE, $88BF
-  dw $A8B4, $A8B6, $A8BA, $A8BB
+  dw $FFFF, $28A8, $28A9, $28AA
+  dw $08AB, $08AC, $08AD, $08AE
+  dw $08AF, $08B0, $FFFF, $FFFF
+  dw $08B1, $88B0, $FFFF, $FFFF
+  dw $88AB, $88AC, $88AD, $88AE
+  dw $FFFF, $A8A8, $A8A9, $A8AA
 D8SpireArt_Passage_E:
-  dw $68BB, $68BA, $68B6, $68B4
-  dw $48BF, $48BE, $48BD, $48BC
-  dw $FFFF, $FFFF, $4801, $4800
-  dw $FFFF, $FFFF, $C801, $4803
-  dw $C8BF, $C8BE, $C8BD, $C8BC
-  dw $E8BB, $E8BA, $E8B6, $E8B4
+  dw $68AA, $68A9, $68A8, $FFFF
+  dw $48AE, $48AD, $48AC, $48AB
+  dw $FFFF, $FFFF, $48B0, $48AF
+  dw $FFFF, $FFFF, $C8B0, $48B1
+  dw $C8AE, $C8AD, $C8AC, $C8AB
+  dw $E8AA, $E8A9, $E8A8, $FFFF
 D8SpireArt_Shutter_N:
-  dw $28A4, $28A6, $28A7, $28AA, $68A6, $68A4
-  dw $08AB, $08AC, $08AD, $48AD, $48AC, $48AB
-  dw $08AF, $08B0, $0805, $4805, $48B0, $48AF
-  dw $08B1, $08B3, $0807, $4807, $48B3, $48B1
+  dw $FFFF, $289E, $289F, $28A0, $689E, $FFFF
+  dw $08A1, $08A2, $08A3, $48A3, $48A2, $48A1
+  dw $08A4, $08A5, $08B2, $48B2, $48A5, $48A4
+  dw $08A6, $08A7, $08B3, $48B3, $48A7, $48A6
 D8SpireArt_Shutter_S:
-  dw $88B1, $88B3, $8807, $C807, $C8B3, $C8B1
-  dw $88AF, $88B0, $8805, $C805, $C8B0, $C8AF
-  dw $88AB, $88AC, $88AD, $C8AD, $C8AC, $C8AB
-  dw $A8A4, $A8A6, $A8A7, $A8AA, $E8A6, $E8A4
+  dw $88A6, $88A7, $88B3, $C8B3, $C8A7, $C8A6
+  dw $88A4, $88A5, $88B2, $C8B2, $C8A5, $C8A4
+  dw $88A1, $88A2, $88A3, $C8A3, $C8A2, $C8A1
+  dw $FFFF, $A89E, $A89F, $A8A0, $E89E, $FFFF
 D8SpireArt_Shutter_W:
-  dw $28B4, $28B6, $28BA, $28BB
-  dw $08BC, $08BD, $08BE, $08BF
-  dw $0800, $0801, $0809, $080B
-  dw $0803, $8801, $8809, $880B
-  dw $88BC, $88BD, $88BE, $88BF
-  dw $A8B4, $A8B6, $A8BA, $A8BB
+  dw $FFFF, $28A8, $28A9, $28AA
+  dw $08AB, $08AC, $08AD, $08AE
+  dw $08AF, $08B0, $08B4, $08B6
+  dw $08B1, $88B0, $88B4, $88B6
+  dw $88AB, $88AC, $88AD, $88AE
+  dw $FFFF, $A8A8, $A8A9, $A8AA
 D8SpireArt_Shutter_E:
-  dw $68BB, $68BA, $68B6, $68B4
-  dw $48BF, $48BE, $48BD, $48BC
-  dw $480B, $4809, $4801, $4800
-  dw $C80B, $C809, $C801, $4803
-  dw $C8BF, $C8BE, $C8BD, $C8BC
-  dw $E8BB, $E8BA, $E8B6, $E8B4
+  dw $68AA, $68A9, $68A8, $FFFF
+  dw $48AE, $48AD, $48AC, $48AB
+  dw $48B6, $48B4, $48B0, $48AF
+  dw $C8B6, $C8B4, $C8B0, $48B1
+  dw $C8AE, $C8AD, $C8AC, $C8AB
+  dw $E8AA, $E8A9, $E8A8, $FFFF
 D8SpireArt_StairUp_N:
-  dw $28A4, $28A6, $28A7, $28AA, $68A6, $68A4
-  dw $08AB, $08AC, $08AD, $48AD, $48AC, $48AB
-  dw $08AF, $08B0, $082E, $082F, $48B0, $48AF
-  dw $08B1, $08B3, $083E, $083F, $48B3, $48B1
+  dw $28BA, $289E, $289F, $28A0, $689E, $68BA
+  dw $08A1, $08A2, $08A3, $48A3, $48A2, $48A1
+  dw $08A4, $08A5, $082E, $082F, $48A5, $48A4
+  dw $08A6, $08A7, $083E, $083F, $48A7, $48A6
 D8SpireArt_StairDown_N:
-  dw $28A4, $28A6, $28A7, $28AA, $68A6, $68A4
-  dw $08AB, $08AC, $08AD, $48AD, $48AC, $48AB
-  dw $08AF, $08B0, $09EF, $09EF, $48B0, $48AF
-  dw $08B1, $08B3, $0819, $081A, $48B3, $48B1
+  dw $28BA, $289E, $289F, $28A0, $689E, $68BA
+  dw $08A1, $08A2, $08A3, $48A3, $48A2, $48A1
+  dw $08A4, $08A5, $09EF, $09EF, $48A5, $48A4
+  dw $08A6, $08A7, $0819, $081A, $48A7, $48A6
 D8SpireArt_Key_N:
-  dw $28A4, $28A6, $28A7, $28AA, $68A6, $68A4
-  dw $08AB, $08AC, $08AD, $48AD, $48AC, $48AB
-  dw $08AF, $08B0, $080F, $480F, $48B0, $48AF
-  dw $08B1, $08B3, $0811, $4811, $48B3, $48B1
+  dw $FFFF, $289E, $289F, $28A0, $689E, $FFFF
+  dw $08A1, $08A2, $08A3, $48A3, $48A2, $48A1
+  dw $08A4, $08A5, $08BB, $48BB, $48A5, $48A4
+  dw $08A6, $08A7, $08BC, $48BC, $48A7, $48A6
 D8SpireArt_Key_S:
-  dw $88B1, $88B3, $8811, $C811, $C8B3, $C8B1
-  dw $88AF, $88B0, $880F, $C80F, $C8B0, $C8AF
-  dw $88AB, $88AC, $88AD, $C8AD, $C8AC, $C8AB
-  dw $A8A4, $A8A6, $A8A7, $A8AA, $E8A6, $E8A4
+  dw $88A6, $88A7, $88BC, $C8BC, $C8A7, $C8A6
+  dw $88A4, $88A5, $88BB, $C8BB, $C8A5, $C8A4
+  dw $88A1, $88A2, $88A3, $C8A3, $C8A2, $C8A1
+  dw $FFFF, $A89E, $A89F, $A8A0, $E89E, $FFFF
 D8SpireArt_Key_W:
-  dw $28B4, $28B6, $28BA, $28BB
-  dw $08BC, $08BD, $08BE, $08BF
-  dw $0800, $0801, $0812, $0813
-  dw $0803, $8801, $8812, $8813
-  dw $88BC, $88BD, $88BE, $88BF
-  dw $A8B4, $A8B6, $A8BA, $A8BB
+  dw $FFFF, $28A8, $28A9, $28AA
+  dw $08AB, $08AC, $08AD, $08AE
+  dw $08AF, $08B0, $08BD, $08BE
+  dw $08B1, $88B0, $88BD, $88BE
+  dw $88AB, $88AC, $88AD, $88AE
+  dw $FFFF, $A8A8, $A8A9, $A8AA
 D8SpireArt_Key_E:
-  dw $68BB, $68BA, $68B6, $68B4
-  dw $48BF, $48BE, $48BD, $48BC
-  dw $4813, $4812, $4801, $4800
-  dw $C813, $C812, $C801, $4803
-  dw $C8BF, $C8BE, $C8BD, $C8BC
-  dw $E8BB, $E8BA, $E8B6, $E8B4
+  dw $68AA, $68A9, $68A8, $FFFF
+  dw $48AE, $48AD, $48AC, $48AB
+  dw $48BE, $48BD, $48B0, $48AF
+  dw $C8BE, $C8BD, $C8B0, $48B1
+  dw $C8AE, $C8AD, $C8AC, $C8AB
+  dw $E8AA, $E8A9, $E8A8, $FFFF
 D8SpireArt_Bigkey_N:
-  dw $28A4, $28A6, $28A7, $28AA, $68A6, $68A4
-  dw $08AB, $08AC, $08AD, $48AD, $48AC, $48AB
-  dw $08AF, $08B0, $0814, $4814, $48B0, $48AF
-  dw $08B1, $08B3, $0816, $4816, $48B3, $48B1
+  dw $FFFF, $289E, $289F, $28A0, $689E, $FFFF
+  dw $08A1, $08A2, $08A3, $48A3, $48A2, $48A1
+  dw $08A4, $08A5, $08BF, $48BF, $48A5, $48A4
+  dw $08A6, $08A7, $0800, $4800, $48A7, $48A6
 D8SpireArt_Bigkey_S:
-  dw $88B1, $88B3, $0817, $4817, $C8B3, $C8B1
-  dw $88AF, $88B0, $8814, $C814, $C8B0, $C8AF
-  dw $88AB, $88AC, $88AD, $C8AD, $C8AC, $C8AB
-  dw $A8A4, $A8A6, $A8A7, $A8AA, $E8A6, $E8A4
+  dw $88A6, $88A7, $0801, $4801, $C8A7, $C8A6
+  dw $88A4, $88A5, $88BF, $C8BF, $C8A5, $C8A4
+  dw $88A1, $88A2, $88A3, $C8A3, $C8A2, $C8A1
+  dw $FFFF, $A89E, $A89F, $A8A0, $E89E, $FFFF
 D8SpireArt_Sealed_N:
   dw $F440, $B444, $F440, $B444, $F440, $B444
-  dw $5441, $1445, $088B, $088C, $5441, $1445
-  dw $9442, $D446, $088E, $0890, $9442, $D446
+  dw $5441, $1445, $0889, $088A, $5441, $1445
+  dw $9442, $D446, $088B, $088C, $9442, $D446
   dw $9443, $9443, $9443, $9443, $9443, $9443
 D8SpireArt_Sealed_S:
   dw $1443, $1443, $1443, $1443, $1443, $1443
-  dw $1442, $5446, $0891, $0892, $1442, $5446
-  dw $D441, $9445, $0893, $0894, $D441, $9445
+  dw $1442, $5446, $088D, $088E, $1442, $5446
+  dw $D441, $9445, $088F, $0890, $D441, $9445
   dw $7440, $3444, $7440, $3444, $7440, $3444
 D8SpireArt_Blasted_N:
   dw $F440, $B444, $F440, $B444, $F440, $B444
-  dw $5441, $1445, $0896, $0897, $5441, $1445
-  dw $9442, $D446, $0898, $0899, $9442, $D446
+  dw $5441, $1445, $0891, $0892, $5441, $1445
+  dw $9442, $D446, $0893, $0894, $9442, $D446
   dw $9443, $9443, $FFFF, $FFFF, $9443, $9443
 D8SpireArt_Blasted_S:
   dw $1443, $1443, $FFFF, $FFFF, $1443, $1443
-  dw $1442, $5446, $8898, $8899, $1442, $5446
-  dw $D441, $9445, $8896, $8897, $D441, $9445
+  dw $1442, $5446, $8893, $8894, $1442, $5446
+  dw $D441, $9445, $8891, $8892, $D441, $9445
   dw $7440, $3444, $7440, $3444, $7440, $3444
 D8SpireArt_Sealed_W:
   dw $F447, $B448, $7449, $744A
   dw $544B, $144C, $144D, $544A
-  dw $D447, $089A, $089B, $544A
-  dw $544B, $089C, $089E, $544A
+  dw $D447, $0895, $0896, $544A
+  dw $544B, $0897, $0898, $544A
   dw $D447, $9448, $5449, $544A
   dw $744B, $344C, $344D, $744A
 D8SpireArt_Sealed_E:
   dw $344A, $3449, $F448, $B447
   dw $144A, $544D, $544C, $144B
-  dw $144A, $489B, $489A, $9447
-  dw $144A, $489E, $489C, $144B
+  dw $144A, $4896, $4895, $9447
+  dw $144A, $4898, $4897, $144B
   dw $144A, $1449, $D448, $9447
   dw $344A, $744D, $744C, $344B
 D8SpireArt_Blasted_W:
   dw $F447, $B448, $7449, $744A
   dw $544B, $144C, $144D, $544A
-  dw $D447, $089F, $08A0, $FFFF
-  dw $544B, $08A1, $08A3, $FFFF
+  dw $D447, $0899, $089A, $FFFF
+  dw $544B, $089B, $089C, $FFFF
   dw $D447, $9448, $5449, $544A
   dw $744B, $344C, $344D, $744A
 D8SpireArt_Blasted_E:
   dw $344A, $3449, $F448, $B447
   dw $144A, $544D, $544C, $144B
-  dw $FFFF, $48A0, $489F, $9447
-  dw $FFFF, $48A3, $48A1, $144B
+  dw $FFFF, $489A, $4899, $9447
+  dw $FFFF, $489C, $489B, $144B
   dw $144A, $1449, $D448, $9447
   dw $344A, $744D, $744C, $344B
 D8SpireArt_Grandexit_S:
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $1443, $1443, $081B, $081C, $081D, $081D, $481C, $481B, $1443, $1443
-  dw $1442, $5446, $081E, $081F, $0820, $4820, $481F, $481E, $1442, $5446
-  dw $D441, $9445, $0821, $0822, $0823, $4823, $4822, $4821, $D441, $9445
-  dw $7440, $3444, $2824, $2825, $2826, $6826, $6825, $2824, $7440, $3444
+  dw $1443, $1443, $0802, $0803, $0804, $4804, $4803, $4802, $1443, $1443
+  dw $1442, $5446, $0805, $0806, $0807, $4807, $4806, $4805, $1442, $5446
+  dw $D441, $9445, $0809, $080A, $080B, $480B, $480A, $4809, $D441, $9445
+  dw $7440, $3444, $280C, $280C, $280E, $680E, $280C, $280C, $7440, $3444
 D8SpireDoor_PatternLookup:
   dw $2716, D8SpireArt_Passage_N
   dw $272E, D8SpireArt_Passage_N

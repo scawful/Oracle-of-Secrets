@@ -53,12 +53,43 @@ import build_d1_grotto_kit as bd1  # noqa: E402
 import build_d6_goron_kits as d6b  # noqa: E402
 import build_d8_spire_marble_kit as bd8  # noqa: E402
 import gen_wall_profiles as gwp  # noqa: E402
+import lz2  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
 import mcgfx_object_catalog as mcgfx  # noqa: E402
 import sheet_codec  # noqa: E402
 import stage_wall_kit as swk  # noqa: E402
 import sync_yaze_editable_art as ysync  # noqa: E402
 import yaze_4bpp_kit as kit4  # noqa: E402
+
+OOSG_EF_BASE_CLASSES: dict[str, list[str]] = {
+    "001": ["$D440", "$5441", "$9442", "$9443", "$9444", "$1445", "$D446", "$9443"],
+    "002": ["$1443", "$1442", "$D441", "$5440", "$1443", "$5446", "$9445", "$1444"],
+    "061": ["$D447", "$9448", "$5449", "$544A", "$544B", "$144C", "$144D", "$544A"],
+    "062": ["$144A", "$1449", "$D448", "$9447", "$144A", "$544D", "$544C", "$144B"],
+    "100": ["$144E", "$D44F", "$D450", "$544B", "$D451", "$D452", "$1453", "$1454", "$1455", "$1456", "$9457", "$5458", "$9444", "$1459", "$945A", "$14CD"],
+    "101": ["$544B", "$5450", "$544F", "$14CE", "$9454", "$9453", "$5452", "$5451", "$D458", "$1457", "$9456", "$5455", "$545B", "$145A", "$9459", "$1444"],
+    "102": ["$9444", "$5459", "$545A", "$945B", "$9455", "$5456", "$5457", "$1458", "$9451", "$9452", "$5453", "$5454", "$54CD", "$944F", "$9450", "$144B"],
+    "103": ["$54CE", "$545A", "$D459", "$1444", "$9458", "$5457", "$D456", "$1455", "$1454", "$1453", "$1452", "$1451", "$144B", "$1450", "$144F", "$D44E"],
+    "104": ["$D45C", "$545D", "$D45E", "$945F", "$D460", "$5461", "$5462", "$945F", "$5463", "$9464", "$9465", "$D466", "$5467", "$5467", "$D468", "$14CF"],
+    "105": ["$145F", "$545E", "$D45D", "$14D1", "$145F", "$D462", "$D461", "$5460", "$5466", "$1465", "$1464", "$D463", "$1469", "$5468", "$5467", "$5467"],
+    "106": ["$1467", "$1467", "$946A", "$D469", "$9463", "$D46B", "$D465", "$946C", "$946D", "$D46E", "$146F", "$945F", "$54CF", "$1471", "$D45E", "$945F"],
+    "107": ["$54D1", "$1468", "$1467", "$1467", "$1466", "$5465", "$5464", "$9463", "$145F", "$9462", "$9461", "$1460", "$145F", "$145E", "$945D", "$145C"],
+}
+
+OOSG_EC_BASE_CLASSES: dict[str, list[str]] = {
+    "001": ["$1440", "$1448", "$1450", "$1454", "$1441", "$1449", "$1451", "$1455"],
+    "002": ["$1442", "$144A", "$1452", "$1456", "$1443", "$144B", "$1453", "$1457"],
+    "061": ["$1444", "$1445", "$1446", "$1447", "$144C", "$144D", "$144E", "$144F"],
+    "062": ["$5447", "$5446", "$5445", "$5444", "$544F", "$544E", "$544D", "$544C"],
+    "100": ["$1458", "$1468", "$1470", "$145C", "$1459", "$1469", "$1471", "$145D", "$145A", "$146A", "$1472", "$145E", "$145B", "$146B", "$1473", "$1489"],
+    "101": ["$945C", "$9470", "$9468", "$9458", "$945D", "$9471", "$9469", "$9459", "$945E", "$9472", "$946A", "$945A", "$945F", "$9473", "$946B", "$945B"],
+    "102": ["$545B", "$546B", "$5473", "$545F", "$545A", "$546A", "$5472", "$545E", "$5459", "$5469", "$5471", "$545D", "$5458", "$5468", "$5470", "$545C"],
+    "103": ["$548A", "$D473", "$D46B", "$D45B", "$D45E", "$D472", "$D46A", "$D45A", "$D45D", "$D471", "$D469", "$D459", "$D45C", "$D470", "$D468", "$D458"],
+    "104": ["$1460", "$146C", "$1474", "$1464", "$1461", "$146D", "$1475", "$1465", "$1462", "$146E", "$1476", "$1466", "$1463", "$146F", "$1477", "$148B"],
+    "105": ["$9464", "$9474", "$946C", "$148C", "$9465", "$9475", "$946D", "$9461", "$9466", "$9476", "$946E", "$9462", "$9467", "$9477", "$946F", "$9463"],
+    "106": ["$5463", "$546F", "$5477", "$5467", "$5462", "$546E", "$5476", "$5466", "$5461", "$546D", "$5475", "$5465", "$548B", "$546C", "$5474", "$5464"],
+    "107": ["$548C", "$D477", "$D46F", "$D463", "$D466", "$D476", "$D46E", "$D462", "$D465", "$D475", "$D46D", "$D461", "$D464", "$D474", "$D46C", "$D460"],
+}
 
 DEFAULT_ROM = Path("/tmp/oos-yaze-verifier/baseline/base_168_f18b.sfc")
 MC_STYLE_DIR = Path(
@@ -223,12 +254,34 @@ def _quantize_gate_box(
         crop = crop.transpose(Image.FLIP_LEFT_RIGHT)
     if vflip:
         crop = crop.transpose(Image.FLIP_TOP_BOTTOM)
+    w_px, h_px = tw * 8, th * 8
     px = crop.load()
-    for py in range(th * 8):
-        for pxx in range(tw * 8):
+    for py in range(h_px):
+        for pxx in range(w_px):
             r, g, b = px[pxx, py]
             if _is_magenta(r, g, b):
                 px[pxx, py] = (12, 12, 24)
+    # Boundary-connected flood fill of md01 sheet background beige (208, 192, 184) ONLY
+    bg_rgb = (208, 192, 184)
+    ext_mask: set[tuple[int, int]] = set()
+    stack: list[tuple[int, int]] = []
+    for bx in range(w_px):
+        for by in (0, h_px - 1):
+            if px[bx, by] == bg_rgb and (bx, by) not in ext_mask:
+                ext_mask.add((bx, by))
+                stack.append((bx, by))
+    for by in range(h_px):
+        for bx in (0, w_px - 1):
+            if px[bx, by] == bg_rgb and (bx, by) not in ext_mask:
+                ext_mask.add((bx, by))
+                stack.append((bx, by))
+    while stack:
+        cx, cy = stack.pop()
+        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+            if 0 <= nx < w_px and 0 <= ny < h_px and (nx, ny) not in ext_mask and px[nx, ny] == bg_rgb:
+                ext_mask.add((nx, ny))
+                stack.append((nx, ny))
+
     out: list[list[list[list[int]]]] = []
     for ty in range(th):
         row = []
@@ -238,10 +291,10 @@ def _quantize_gate_box(
             # Re-grade monochrome stone bevels slightly so 200..240 stone faces keep 5/6 shading vs pure-white 7
             for py_i in range(8):
                 for px_i in range(8):
-                    r, gr, b = patch.getpixel((px_i, py_i))
-                    if (r, gr, b) == (208, 192, 184):
+                    if (tx * 8 + px_i, ty * 8 + py_i) in ext_mask:
                         tile[py_i][px_i] = 0
                         continue
+                    r, gr, b = patch.getpixel((px_i, py_i))
                     lum = 0.299 * r + 0.587 * gr + 0.114 * b
                     is_crimson = (r > gr + 24) and (gr < 80)
                     is_gold = (r > b + 40) and (gr > b + 25) and (lum > 75)
@@ -337,8 +390,11 @@ def _audit_used_slot03_chars(
                 pc = gwp.OBJ_TABLE_PC + gwp.obj_offset(rom, oid)
                 n = 16 if oid >= 0x100 else gwp.span_words(oid)
             elif 0xF80 <= oid <= 0xFFF:
-                pc = gwp.OBJ_TABLE_PC + gwp.rom_word(rom, 0x8470 + (oid - 0xF80) * 2)
-                n = 16
+                sub3 = oid - 0xF80
+                if sub3 == 0x7F:
+                    continue
+                pc = gwp.OBJ_TABLE_PC + gwp.rom_word(rom, 0x84F0 + sub3 * 2)
+                n = 12 if sub3 in (0x67, 0x68, 0x69, 0x6A, 0x6C, 0x6D, 0x6E, 0x6F) else 16
             else:
                 continue
             ws = [gwp.rom_word(rom, pc + 2 * i) for i in range(n)]
@@ -393,11 +449,16 @@ def _pack_full_4tile_walls(
     ww: list[list[list[list[int]]]],
     free_pool: list[int],
     slots_3bpp: dict[int, list[list[list[int]]]],
+    *,
+    custom_diags: list[list[list[int]]] | None = None,
 ) -> dict[str, Any]:
     """Pack complete 44-class 4-tile MC walls/corners/diagonals/ledges into `free_pool`."""
     corners = bd1.build_mitered_corners(wn, ws, ww)
-    floor_sample = [[[3] * 8 for _ in range(8)]]
-    _, _, diags, _ = d6b._wall_motifs(wn, ws, ww, floor_sample[0])
+    if custom_diags is not None:
+        diags = custom_diags
+    else:
+        floor_sample = [[[3] * 8 for _ in range(8)]]
+        _, _, diags, _ = d6b._wall_motifs(wn, ws, ww, floor_sample[0])
 
     solid_pool: list[list[list[int]]] = []
     solid_refs: dict[tuple[str, int, int], int] = {}
@@ -590,7 +651,7 @@ def _pack_full_4tile_walls(
 def _pack_oosg_extended_walls(
     rom: bytes,
     oosg_txt: Path,
-    base_words_path: Path,
+    base_classes: dict[str, list[str]],
     wn: list[list[list[list[int]]]],
     ws: list[list[list[list[int]]]],
     ww: list[list[list[list[int]]]],
@@ -599,6 +660,7 @@ def _pack_oosg_extended_walls(
     walk_overlap_chars: set[int],
     extra_solid_keep: set[int],
     upper_pal_new: int = 5,
+    fix_unmapped_slot2: bool = False,
 ) -> dict[str, Any]:
     """Extend an existing OOSG Slot-1 12-class wall profile cleanly to 44 classes.
 
@@ -609,9 +671,6 @@ def _pack_oosg_extended_walls(
       - Adding `009..014` diagonals, `003/004/063/064/108..10F` lower sunken walls (`$28/$2A`),
         `034/071`, and re-tagged `03A/03B/076/077/081/082`.
     """
-    base_doc = json.loads(base_words_path.read_text(encoding="utf-8"))
-    base_classes: dict[str, list[str]] = base_doc["classes"]
-
     slot1_grid = sheet_codec.text_to_grid(oosg_txt.read_text(encoding="utf-8"))
     slot1_tiles = [
         [row[tx * 8 : (tx + 1) * 8] for row in slot1_grid[ty * 8 : (ty + 1) * 8]]
@@ -621,8 +680,8 @@ def _pack_oosg_extended_walls(
 
     walk_pos = {
         "001": {3, 7}, "002": {0, 4}, "061": {3, 7}, "062": {0, 4},
-        "100": {15}, "101": {3}, "102": {12}, "103": {0},
-        "104": {15}, "105": {3}, "106": {12}, "107": {0},
+        "100": {15}, "101": {12}, "102": {3}, "103": {0},
+        "104": {15}, "105": {12}, "106": {3}, "107": {0},
     }
 
     def parse_word(w: str) -> tuple[int, int, bool, bool]:
@@ -639,23 +698,22 @@ def _pack_oosg_extended_walls(
             t = d6b._vflip_tile(t)
         return t
 
-    # Extract 4 overlapping inner-corner tiles (`100[15]`, `101[3]`, `104[15]`, `105[3]`)
-    # plus 4 diagonals & 1 walkable diag & 4 jumpable outer ledges (`$28/$2A`)
+    # Extract overlapping inner-corner tiles plus 4 diagonals & 1 walkable diag & 4 jumpable outer ledges (`$28/$2A`)
     floor_sample = [[[3] * 8 for _ in range(8)]]
     _, _, diags, _ = d6b._wall_motifs(wn, ws, ww, floor_sample[0])
 
     extra_solid = [diags[i] for i in range(4)]
     corner_walk_pairs = [
-        ("100", 15, ("102", 12)),
-        ("101", 3, ("103", 0)),
-        ("104", 15, ("106", 12)),
-        ("105", 3, ("107", 0)),
+        ("100", 15, ("103", 0)),
+        ("101", 12, ("102", 3)),
+        ("104", 15, ("107", 0)),
+        ("105", 12, ("106", 3)),
     ]
     extra_walk_diag = diags[4]
     ledge_ns_tiles = [wn[0][0], wn[0][1]]
     ledge_we_tiles = [ww[0][0], ww[1][0]]
 
-    needed = len(extra_solid) + len(corner_walk_pairs) + 1 + 4
+    needed = len(extra_solid) + len(corner_walk_pairs) + 1 + 4 + (2 if fix_unmapped_slot2 else 0)
     assert needed <= len(free_pool), f"Need {needed} OOSG-ext cells, only {len(free_pool)} free"
 
     cursor = 0
@@ -675,31 +733,59 @@ def _pack_oosg_extended_walls(
     classes: dict[str, list[str]] = {"034": ["$0973"], "071": ["$0973"]}
     tile_types: dict[int, int] = {}
 
-    # Seed Slot-1 tile_types (walkable for non-overlapping inner rim, solid for everything else)
+    for cid in ("001", "002", "061", "062", "100", "101", "102", "103", "104", "105", "106", "107"):
+        classes[cid] = list(base_classes[f"{int(cid, 16):03X}"])
+
+    if fix_unmapped_slot2:
+        # Replace legacy un-remapped Sheet $11 ($89..$8C) sandstone corner caps with smooth shaded miter tiles
+        wt_conc_tile = [
+            [1 if x + y < 3 else 2 for x in range(8)]
+            for y in range(8)
+        ]
+        wt_conv_tile = [
+            [1 if (x >= 5 and y >= 5) or (x + y >= 11) else 2 for x in range(8)]
+            for y in range(8)
+        ]
+        wt_conc_ch = alloc(wt_conc_tile)
+        wt_conv_ch = alloc(wt_conv_tile)
+        classes["100"][15] = bd1._word_str(wt_conc_ch, upper_pal_new, False, False)
+        classes["103"][0] = bd1._word_str(wt_conc_ch, upper_pal_new, True, True)
+        classes["104"][15] = bd1._word_str(wt_conv_ch, upper_pal_new, False, False)
+        classes["105"][3] = bd1._word_str(wt_conv_ch, upper_pal_new, False, True)
+        classes["106"][12] = bd1._word_str(wt_conv_ch, upper_pal_new, True, False)
+        classes["107"][0] = bd1._word_str(wt_conv_ch, upper_pal_new, True, True)
+        tile_types[wt_conc_ch] = 0x00
+        tile_types[wt_conv_ch] = 0x01
+
+    # Seed tile_types (walkable for non-overlapping inner rim incl. Slot-3 $CD..$D1, solid for Slot-1 walls)
     ef_solid: set[int] = set(extra_solid_keep)
     ef_walk: set[int] = set()
     for cid in ("001", "002", "061", "062", "100", "101", "102", "103", "104", "105", "106", "107"):
-        ws_list = list(base_classes[f"{int(cid, 16):03X}"])
-        for idx, w in enumerate(ws_list):
+        for idx, w in enumerate(classes[cid]):
             ch, _pal, _hf, _vf = parse_word(w)
             if idx in walk_pos[cid]:
                 if ch not in walk_overlap_chars:
                     ef_walk.add(ch)
-            else:
+            elif 0x40 <= ch < 0x80:
                 ef_solid.add(ch)
-        classes[cid] = ws_list
 
     # Replace any overlapping walkable corner positions with fresh Slot-0/2/3 walkable cells
-    corner_walk_alloc: dict[tuple[str, int], tuple[int, bool, bool]] = {}
     for c_a, i_a, (c_b, i_b) in corner_walk_pairs:
-        ch_a, _, hf_a, vf_a = parse_word(classes[c_a][i_a])
-        ch_b, _, hf_b, vf_b = parse_word(classes[c_b][i_b])
-        if (ch_a in walk_overlap_chars) or (ch_b in walk_overlap_chars):
-            new_ch = alloc(decode_slot1_tile(classes[c_a][i_a]))
-            corner_walk_alloc[(c_a, i_a)] = (new_ch, False, False)
-            corner_walk_alloc[(c_b, i_b)] = (new_ch, True, False)
-            classes[c_a][i_a] = bd1._word_str(new_ch, upper_pal_new, False, False)
-            classes[c_b][i_b] = bd1._word_str(new_ch, upper_pal_new, True, False)
+        ch_a, _, _hf_a, _vf_a = parse_word(classes[c_a][i_a])
+        ch_b, _, _hf_b, _vf_b = parse_word(classes[c_b][i_b])
+        if ((0x40 <= ch_a < 0x80 and ch_a in walk_overlap_chars) or
+                (0x40 <= ch_b < 0x80 and ch_b in walk_overlap_chars)):
+            src_word = classes[c_a][i_a] if 0x40 <= ch_a < 0x80 else classes[c_b][i_b]
+            base_tile = decode_slot1_tile(src_word)
+            # Pairs (100,103), (101,102), (104,107), (105,106) are diagonally opposite (hvflip!)
+            if 0x40 <= ch_a < 0x80:
+                new_ch = alloc(base_tile)
+                classes[c_a][i_a] = bd1._word_str(new_ch, upper_pal_new, False, False)
+                classes[c_b][i_b] = bd1._word_str(new_ch, upper_pal_new, True, True)
+            else:
+                new_ch = alloc(base_tile)
+                classes[c_b][i_b] = bd1._word_str(new_ch, upper_pal_new, False, False)
+                classes[c_a][i_a] = bd1._word_str(new_ch, upper_pal_new, True, True)
             tile_types[new_ch] = 0x00
 
     for ch in ef_solid:
@@ -897,9 +983,10 @@ def _emit_dfr1_bundle(
             lookup[(nm, rr, cc)] = (cur_seq[idx], hf, vf)
 
     if shared_first_to_slot2:
-        # D7: Passage/Shutter/Stair pack into shared Slot 2 (+ Slot 1/3 fallback), keeping Slot 1 free for Sealed/Blasted!
-        _alloc_batch(pos_shared, slot2_pool + hi_pool + slot0_pool, "D7 shared door")
-        _alloc_batch(pos_pal5, hi_pool + slot2_pool + slot0_pool, "Pal-5 door")
+        # D7: Reserve hi_pool (Slots 1/3) for Pal-5 Sealed/Blasted FIRST so zero cream Pal-2 bleed occurs,
+        # then pack Passage/Shutter/Stair strictly inside shared Slots 1..3 (>= 0x40), overflow to Slot 0!
+        _alloc_batch(pos_pal5, hi_pool, "D7 Pal-5 door")
+        _alloc_batch(pos_shared, slot2_pool + hi_pool, "D7 shared door")
         _alloc_batch(pos_overflow, free_door_pool, "overflow door")
     else:
         _alloc_batch(pos_pal5, hi_pool + lo_pool, "Pal-5 door")
@@ -1134,6 +1221,213 @@ def _assemble_bomb_and_grand(
         "Blasted_E": (d6b._carve_blast_hole(bg_e, "E"), 5, "E"),
         "Grandexit_S": (grand_s, grand_pal_grid, "S"),
     }
+
+
+def _preserve_outer_door_corners(
+    stamps: dict[str, tuple[list[list[list[list[int]] | None]], Any, str]],
+) -> None:
+    """Preserve outer wall coping corners via $FFFF (`None`) on 6x4 / 4x6 DFR1 frames."""
+    for dname, (grid, _pal, face) in stamps.items():
+        if not dname.startswith(("Passage_", "Key_", "Bigkey_", "Shutter_")):
+            continue
+        if face == "N":
+            grid[0][0] = None
+            grid[0][5] = None
+        elif face == "S":
+            grid[3][0] = None
+            grid[3][5] = None
+        elif face == "W":
+            grid[0][0] = None
+            grid[5][0] = None
+        elif face == "E":
+            grid[0][3] = None
+            grid[5][3] = None
+
+
+def _extract_oosg_straight_walls(
+    base_classes: dict[str, list[str]],
+    oosg_txt: Path,
+) -> tuple[list[list[list[list[int]]]], list[list[list[list[int]]]], list[list[list[list[int]]]]]:
+    """Decode OOSG Slot-1 `001` (wn), `002` (ws), `061` (ww) directly for exact door wall matching."""
+    grid = sheet_codec.text_to_grid(oosg_txt.read_text(encoding="utf-8"))
+    tiles = [
+        [row[tx * 8 : (tx + 1) * 8] for row in grid[ty * 8 : (ty + 1) * 8]]
+        for ty in range(4)
+        for tx in range(16)
+    ]
+
+    def dec(w: str) -> list[list[int]]:
+        v = int(w.lstrip("$"), 16)
+        ch, hf, vf = v & 0x3FF, bool(v & 0x4000), bool(v & 0x8000)
+        assert 0x40 <= ch < 0x80, f"Expected Slot-1 OOSG word, got {w}"
+        t = [row[:] for row in tiles[ch - 0x40]]
+        if hf:
+            t = d6b._hflip_tile(t)
+        if vf:
+            t = d6b._vflip_tile(t)
+        return t
+
+    w001 = [dec(w) for w in base_classes["001"]]
+    w002 = [dec(w) for w in base_classes["002"]]
+    w061 = [dec(w) for w in base_classes["061"]]
+    wn = [[w001[c * 4 + r] for c in range(2)] for r in range(4)]
+    ws = [[w002[c * 4 + r] for c in range(2)] for r in range(4)]
+    ww = [[w061[r * 4 + c] for c in range(4)] for r in range(2)]
+    return wn, ws, ww
+
+
+def _build_timber_diagonals() -> list[list[list[int]]]:
+    """Build smooth 45-degree 5-tile ship-hull diagonals (`009..014`) with transparent outer void."""
+    tiles: list[list[list[int]]] = []
+    for tile_idx in range(5):
+        tile = [[0] * 8 for _ in range(8)]
+        y_off = tile_idx * 8
+        for py in range(8):
+            y = y_off + py
+            for x in range(8):
+                depth = x + y
+                if y < 32:
+                    if depth < 5:
+                        v = 1
+                    elif depth == 5:
+                        v = 1
+                    elif depth in (6, 7):
+                        v = 6
+                    elif depth == 8:
+                        v = 5
+                    elif depth == 9:
+                        v = 2
+                    elif depth < 29:
+                        # Angled hull beams parallel to 45-deg edge with subtle diagonal rib seams
+                        rel = depth - 10
+                        band = rel % 5
+                        rib = ((x - y) & 7) == 0
+                        if band == 4:
+                            v = 2
+                        elif band == 0:
+                            v = 4 if not rib else 3
+                        else:
+                            v = 3 if not rib else 2
+                    elif depth == 29:
+                        v = 2
+                    elif depth in (30, 31):
+                        v = 1
+                    else:
+                        v = 2
+                else:
+                    # Walkable tile `4` (tile_type=0x00): soft shadow border blending into deck floor
+                    if depth <= 32:
+                        v = 1
+                    elif depth <= 34:
+                        v = 2
+                    else:
+                        v = 3
+                tile[py][x] = v
+        tiles.append(tile)
+    return tiles
+
+
+def _patch_ship_sealed_and_blasted(
+    stamps: dict[str, tuple[list[list[list[list[int]] | None]], Any, str]],
+    wn: list[list[list[list[int]]]],
+    ws: list[list[list[list[int]]]],
+    ww: list[list[list[list[int]]]],
+) -> None:
+    """Replace D7 Sealed/Blasted with symmetric timber fissures and dark wood-framed breaches."""
+    we = [[d6b._hflip_tile(t) for t in reversed(row)] for row in ww]
+
+    bg_n = [[d6b._clone_tile(wn[r][c & 1]) for c in range(6)] for r in range(4)]
+    bg_s = [[d6b._clone_tile(ws[r][c & 1]) for c in range(6)] for r in range(4)]
+    bg_w = [[d6b._clone_tile(ww[r & 1][c]) for c in range(4)] for r in range(6)]
+    bg_e = [[d6b._clone_tile(we[r & 1][c]) for c in range(4)] for r in range(6)]
+
+    # Crisp symmetric crack seam for Sealed_* (`cols 2..3` N/S, `rows 2..3` W/E)
+    def carve_ns_crack(grid: list[list[list[list[int]]]], base_rows: tuple[int, int]) -> list[list[list[list[int]]]]:
+        out = [[d6b._clone_tile(t) for t in row] for row in grid]
+        for rr in base_rows:
+            t_l = out[rr][2]
+            for py in range(8):
+                cx = 6 if (py & 3) in (0, 3) else 5
+                if 0 <= cx < 8:
+                    t_l[py][cx] = 1
+                if cx + 1 < 8:
+                    t_l[py][cx + 1] = 2
+            out[rr][3] = d6b._hflip_tile(t_l)
+        return out
+
+    def carve_we_crack(grid: list[list[list[list[int]]]]) -> list[list[list[list[int]]]]:
+        out = [[d6b._clone_tile(t) for t in row] for row in grid]
+        for cc in (1, 2):
+            t_t = out[2][cc]
+            for px in range(8):
+                cy = 6 if (px & 3) in (0, 3) else 5
+                t_t[cy][px] = 1
+                if cy + 1 < 8:
+                    t_t[cy + 1][px] = 2
+            out[3][cc] = d6b._vflip_tile(t_t)
+        return out
+
+    def carve_ns_breach(grid: list[list[list[list[int]]]], is_south: bool) -> list[list[list[list[int]] | None]]:
+        out: list[list[list[list[int]] | None]] = [[d6b._clone_tile(t) for t in row] for row in grid]
+        rows_b = (1, 2)
+        for rr in rows_b:
+            # Draw left half in col 2 (`x=0..7`, x=7 is exact room doorway axis), mirror hflip into col 3!
+            t_l = d6b._clone_tile(out[rr][2])
+            for py in range(8):
+                gy = rr * 8 + py
+                dist_edge = (23 - gy) if is_south else (gy - 8)
+                # Arch starts curving cleanly at dist_edge 0..4, then opens straight down through doorway
+                half_w = 4 if dist_edge <= 0 else (5 if dist_edge <= 2 else 6)
+                for px in range(8):
+                    dx = 7 - px  # 0 at doorway center -> 7 at left edge of col 2
+                    if dx < half_w - 1 and dist_edge >= 1:
+                        t_l[py][px] = 1
+                    elif dx == half_w - 1 or (dist_edge == 0 and dx < half_w):
+                        t_l[py][px] = 2
+                    elif dx == half_w and dist_edge >= 0:
+                        t_l[py][px] = min(4, max(2, t_l[py][px]))
+            out[rr][2] = t_l
+            out[rr][3] = d6b._hflip_tile(t_l)
+        throat_r = 0 if is_south else 3
+        out[throat_r][2] = None
+        out[throat_r][3] = None
+        return out
+
+    def carve_w_breach(grid: list[list[list[list[int]]]]) -> list[list[list[list[int]] | None]]:
+        out: list[list[list[list[int]] | None]] = [[d6b._clone_tile(t) for t in row] for row in grid]
+        for cc in (1, 2):
+            t_t = d6b._clone_tile(out[2][cc])
+            for px in range(8):
+                gx = cc * 8 + px
+                dist_edge = gx - 8
+                half_h = 4 if dist_edge <= 0 else (5 if dist_edge <= 2 else 6)
+                for py in range(8):
+                    dy = 7 - py  # 0 at center axis -> 7 at top of row 2
+                    if dy < half_h - 1 and dist_edge >= 1:
+                        t_t[py][px] = 1
+                    elif dy == half_h - 1 or (dist_edge == 0 and dy < half_h):
+                        t_t[py][px] = 2
+                    elif dy == half_h and dist_edge >= 0:
+                        t_t[py][px] = min(4, max(2, t_t[py][px]))
+            out[2][cc] = t_t
+            out[3][cc] = d6b._vflip_tile(t_t)
+        out[2][3] = None
+        out[3][3] = None
+        return out
+
+    sealed_w = carve_we_crack(bg_w)
+    sealed_e = [[d6b._hflip_tile(t) for t in reversed(row)] for row in sealed_w]
+    blasted_w = carve_w_breach(bg_w)
+    blasted_e = [[None if t is None else d6b._hflip_tile(t) for t in reversed(row)] for row in blasted_w]
+
+    stamps["Sealed_N"] = (carve_ns_crack(bg_n, (1, 2)), 5, "N")
+    stamps["Sealed_S"] = (carve_ns_crack(bg_s, (1, 2)), 5, "S")
+    stamps["Sealed_W"] = (sealed_w, 5, "W")
+    stamps["Sealed_E"] = (sealed_e, 5, "E")
+    stamps["Blasted_N"] = (carve_ns_breach(bg_n, False), 5, "N")
+    stamps["Blasted_S"] = (carve_ns_breach(bg_s, True), 5, "S")
+    stamps["Blasted_W"] = (blasted_w, 5, "W")
+    stamps["Blasted_E"] = (blasted_e, 5, "E")
 
 
 def _emit_sheet_files(
@@ -1398,15 +1692,16 @@ def build_d8_spire_marble(rom: bytes, rom_sha: str, existing_d8_kit: dict[str, A
     ws = _quantize_ramp_box(c03, 224, 64, 2, 4, wall_ramp)
     ww = _quantize_ramp_box(c03, 256, 96, 4, 2, wall_ramp)
 
-    # Preserve OOSG World-3 $EF ($040..$05B) marble walls + split overlapping corners (`04E/05B/05C/069`)
+    # Preserve OOSG World-3 $EF ($040..$05B) marble walls + split overlapping corners (`04E/05B/05C/05F/067/069`)
     # Route new Slot 0/2 corner lips & diagonals through Pal 2 (== Pal 5 HI) so Pal 5 LO stays Gold Pipes!
+    oosg_ef_path = REPO / "Data/graphics/sky_tower/spire_slot1_walls_EF.txt"
     wpk = _pack_oosg_extended_walls(
         rom,
-        REPO / "Data/graphics/sky_tower/spire_slot1_walls_EF.txt",
-        gwp.DATA_DIR / "d8_spire_marble.words.json",
+        oosg_ef_path,
+        OOSG_EF_BASE_CLASSES,
         wn, ws, ww,
         free_pool, slots_3bpp,
-        walk_overlap_chars={0x4E, 0x5B, 0x5C, 0x69},
+        walk_overlap_chars=set(),
         extra_solid_keep=set(range(0x40, 0x78)) - {0x43, 0x4A, 0x70},
         upper_pal_new=2,
     )
@@ -1421,21 +1716,16 @@ def build_d8_spire_marble(rom: bytes, rom_sha: str, existing_d8_kit: dict[str, A
     sh_n_center = _quantize_gate_box(md01, 400, 0, 2, 2, preserve_bright_keyhole=False)
     sh_s_center = _quantize_gate_box(md01, 416, 0, 2, 2, preserve_bright_keyhole=False)
     sh_w_center = _quantize_gate_box(md01, 384, 0, 2, 2, preserve_bright_keyhole=False)
-    # Center mc03 Grand Exit arch at x=336 (cx=360 exact 0-diff symmetry), filling y=224..234 magenta cutout cleanly
-    c03_ge = c03.copy()
-    c03_px = c03_ge.load()
-    for py_i in range(224, 256):
-        for px_i in range(336, 384):
-            r, g, b, _ = c03_px[px_i, py_i]
-            if _is_magenta(r, g, b):
-                c03_px[px_i, py_i] = c03_px[px_i, 208 + ((py_i - 224) % 16)]
-    ge_center = _quantize_grandexit_box(c03_ge, 336, 224, wall_ramp, corner_zero=True, dark_cut=18)
+    # Use md01 (416, 48, 48x32) sunlit Grand Exit arch matching D8 md01 stone jambs & coping cleanly
+    ge_center = _quantize_grandexit_box(md01, 416, 48, wall_ramp, corner_zero=True, dark_cut=18)
 
     # Construct 4-tile wall backgrounds for Bombable / Grandexit using OOSG $EF tiles directly
+    oosg_wn, oosg_ws, oosg_ww = _extract_oosg_straight_walls(OOSG_EF_BASE_CLASSES, oosg_ef_path)
     stamps = _assemble_bomb_and_grand(
-        wn, ws, ww, key_n, key_s, key_w, bk_n_center, bk_s_center,
+        oosg_wn, oosg_ws, oosg_ww, key_n, key_s, key_w, bk_n_center, bk_s_center,
         sh_n_center, sh_s_center, sh_w_center, ge_center,
     )
+    _preserve_outer_door_corners(stamps)
 
     door_mod, df_meta, _ = _emit_dfr1_bundle(
         kit_name=kit_name,
@@ -1568,15 +1858,17 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
     ws = _quantize_ramp_box(im3, 256, 32, 2, 4, sand_ramp)
     ww = _quantize_ramp_box(im3, 224, 0, 4, 2, sand_ramp)
 
-    # Preserve OOSG World-3 $EC (Slot 1) 100%, replace overlapping corner lips (`058/05F/060/067`) in Slot 2/0
+    # Preserve OOSG World-3 $EC (Slot 1) 100%, replace legacy Sheet $11 corners + overlapping corner lips in Slot 2/0
+    oosg_ec_path = REPO / "Data/graphics/sky_tower/sky_slot1_sandstone_EC.txt"
     wpk = _pack_oosg_extended_walls(
         rom,
-        REPO / "Data/graphics/sky_tower/sky_slot1_sandstone_EC.txt",
-        gwp.DATA_DIR / "d8_aether_sandstone.words.json",
+        oosg_ec_path,
+        OOSG_EC_BASE_CLASSES,
         wn, ws, ww,
         free_pool, slots_3bpp,
         walk_overlap_chars={0x58, 0x5F, 0x60, 0x67},
         extra_solid_keep=set(range(0x40, 0x78)) - {0x42, 0x43, 0x47, 0x4F, 0x54, 0x55},
+        fix_unmapped_slot2=True,
     )
 
     # Doors: md03 canonical un-clipped 6x4 / 4x6 + PalaceOfWinds2 sandstone gate styling + sunlit Grandexit_S
@@ -1607,10 +1899,12 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
         # Preserve arch curve top-left/top-right while blending sandstone wing crest in center 16x8
         ge_center[0][2 + c] = pow_crest[0][c]
 
+    oosg_wn, oosg_ws, oosg_ww = _extract_oosg_straight_walls(OOSG_EC_BASE_CLASSES, oosg_ec_path)
     stamps = _assemble_bomb_and_grand(
-        wn, ws, ww, key_n, key_s, key_w, bk_n_center, bk_s_center,
+        oosg_wn, oosg_ws, oosg_ww, key_n, key_s, key_w, bk_n_center, bk_s_center,
         sh_n_center, sh_s_center, sh_w_center, ge_center,
     )
+    _preserve_outer_door_corners(stamps)
 
     door_mod, df_meta, _ = _emit_dfr1_bundle(
         kit_name=kit_name,
@@ -1719,9 +2013,27 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
     bs03_int = [int(r, 16) for r in D7_BS03_ROOMS]
     # Slots 1=0x01, 2=0x13, 3=0x07 are 100% shared across ALL 22 D7 rooms; Slot 0=0x61 holds bs=$03 door overflow!
     slots_base = gwp.effective_slots(rom, 0x03)  # [0x61, 0x01, 0x13, 0x07]
-    slots_3bpp = {sl: mck.load_rom_sheet_3bpp(rom, slots_base[sl]) for sl in (0, 1, 2, 3)}
-    used_shared = _audit_used_slot03_chars(rom, all_d7_int, allow_banister_overwrite=True)
-    used_bs03 = _audit_used_slot03_chars(rom, bs03_int, allow_banister_overwrite=True)
+    slots_3bpp = {sl: mck.load_rom_sheet_3bpp(rom, slots_base[sl]) for sl in (0, 1, 2)}
+    bg07_path = REPO / "Core/Generated/dungeon_bg_sheets/sheets/bg07.bin"
+    if bg07_path.exists():
+        raw_07 = lz2.decompress(bg07_path.read_bytes())[0]
+        slots_3bpp[3] = [
+            [
+                [
+                    ((raw_07[t * 24 + y * 2] >> (7 - x)) & 1)
+                    | (((raw_07[t * 24 + y * 2 + 1] >> (7 - x)) & 1) << 1)
+                    | (((raw_07[t * 24 + 16 + y] >> (7 - x)) & 1) << 2)
+                    for x in range(8)
+                ]
+                for y in range(8)
+            ]
+            for t in range(64)
+        ]
+    else:
+        slots_3bpp[3] = mck.load_rom_sheet_3bpp(rom, slots_base[3])
+    d7_prot = frozenset({0x0D0, 0x0D2, 0x0D3, 0x0EB, 0x0FB})
+    used_shared = _audit_used_slot03_chars(rom, all_d7_int, allow_banister_overwrite=True, extra_protected=d7_prot)
+    used_bs03 = _audit_used_slot03_chars(rom, bs03_int, allow_banister_overwrite=True, extra_protected=d7_prot)
 
     # Monotonic md02 timber banisters directly in Slot 3 ($0E0..$0E5, $0F0..$0F4)
     rh = _quantize_ramp_box(d02, 432, 0, 6, 2, MD02_WOOD_RAMP)
@@ -1757,7 +2069,10 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
     wn = _quantize_ramp_box(d02, 256, 0, 2, 4, MD02_WOOD_RAMP)
     ws = _quantize_ramp_box(d02, 256, 32, 2, 4, MD02_WOOD_RAMP)
     ww = _quantize_ramp_box(d02, 224, 0, 4, 2, MD02_WOOD_RAMP)
-    wpk = _pack_full_4tile_walls(rom, wn, ws, ww, free_shared_pool, slots_3bpp)
+    wpk = _pack_full_4tile_walls(
+        rom, wn, ws, ww, free_shared_pool, slots_3bpp,
+        custom_diags=_build_timber_diagonals(),
+    )
 
     key_n = _quantize_ramp_box(d02, 336, 128, 6, 4, MD02_WOOD_RAMP)
     key_s = _quantize_ramp_box(d02, 432, 128, 6, 4, MD02_WOOD_RAMP)
@@ -1782,6 +2097,8 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
         wn, ws, ww, key_n, key_s, key_w, bk_n_center, bk_s_center,
         sh_n_center, sh_s_center, sh_w_center, ge_center,
     )
+    _patch_ship_sealed_and_blasted(stamps, wn, ws, ww)
+    _preserve_outer_door_corners(stamps)
 
     combined_door_pool = list(wpk["door_pool"]) + free_bs03_slot0
     door_mod, df_meta, df_json_rel = _emit_dfr1_bundle(
@@ -1798,7 +2115,7 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
         initial_solid_tiles=[slots_3bpp[c >> 6][c & 0x3F] for c in wpk["solid_chars"]],
         free_door_pool=combined_door_pool,
         slots_3bpp=slots_3bpp,
-        fallback_pal5_to_pal2=True,
+        fallback_pal5_to_pal2=False,
         shared_first_to_slot2=True,
     )
 
@@ -1829,7 +2146,7 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
 
     pal2_deck = ["$0842", "$10A5", "$1D09", "$298E", "$3A33", "$4EB8", "$635D"]
     pal5_deck = ["$0843", "$1085", "$1CE9", "$256D", "$35F2", "$4A97", "$5F3C"]
-    pal4_deck = ["$0421", "$0C63", "$14A6", "$1D09", "$298D", "$3611", "$46B5"]
+    pal4_deck = ["$0421", "$0C64", "$14A7", "$1D2B", "$298F", "$3A14", "$4AB9"]
     splices_deck = [
         {"first": 0, "words": list(pal2_deck)},
         {"first": 8, "words": list(pal2_deck)},

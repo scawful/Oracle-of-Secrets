@@ -503,8 +503,8 @@ WallSel_ExpandedPal_dragon_ship_timber:
   dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), read2($1BD8CA)
   dw read2($1BD8CC), read2($1BD8CE), read2($1BD8D0), read2($1BD8D2), read2($1BD8D4), read2($1BD8D6)
   dw read2($1BD8D8), read2($1BD8DA), read2($1BD8DC), read2($1BD8DE), read2($1BD8E0), read2($1BD8E2)
-  dw read2($1BD8E4), read2($1BD8E6), $0421, $0C63, $14A6, $1D09
-  dw $298D, $3611, $46B5, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
+  dw read2($1BD8E4), read2($1BD8E6), $0421, $0C64, $14A7, $1D2B
+  dw $298F, $3A14, $4AB9, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
   dw read2($1BD8FC), read2($1BD8FE), read2($1BD900), read2($1BD902), read2($1BD904), $0843
   dw $1085, $1CE9, $256D, $35F2, $4A97, $5F3C
   dw read2($1BD914), read2($1BD916), read2($1BD918), read2($1BD91A), read2($1BD91C), read2($1BD91E)
@@ -537,8 +537,8 @@ WallSel_ExpandedPal_dragon_ship_timber_bs09:
   dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), read2($1BD8CA)
   dw read2($1BD8CC), read2($1BD8CE), read2($1BD8D0), read2($1BD8D2), read2($1BD8D4), read2($1BD8D6)
   dw read2($1BD8D8), read2($1BD8DA), read2($1BD8DC), read2($1BD8DE), read2($1BD8E0), read2($1BD8E2)
-  dw read2($1BD8E4), read2($1BD8E6), $0421, $0C63, $14A6, $1D09
-  dw $298D, $3611, $46B5, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
+  dw read2($1BD8E4), read2($1BD8E6), $0421, $0C64, $14A7, $1D2B
+  dw $298F, $3A14, $4AB9, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
   dw read2($1BD8FC), read2($1BD8FE), read2($1BD900), read2($1BD902), read2($1BD904), $0843
   dw $1085, $1CE9, $256D, $35F2, $4A97, $5F3C
   dw read2($1BD914), read2($1BD916), read2($1BD918), read2($1BD91A), read2($1BD91C), read2($1BD91E)
