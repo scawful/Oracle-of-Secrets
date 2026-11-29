@@ -95,7 +95,9 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     0x70: ((0x70C000, 0x710000),),
     0x71: ((0x719800, 0x71B600), (0x71C000, 0x71D600)),
     0x72: ((0x72C000, 0x72F000),),
-    0x74: ((0x74D800, 0x750000),),
+    # Bank $74: $74D200..$74DCFF = Minecart4Bpp (Sprites/Objects/minecart_4bpp.asm asserts its end),
+    # $74F800..$74FFFF = D1 grotto DFR1 door art (d1_grotto_door_patterns.asm).
+    0x74: ((0x74DD00, 0x74F800),),
 }
 SYNC_ONLY_STREAM_BANKS = frozenset({0x64})
 VERDICTS = ("routed", "partial", "words_only", "in_base")

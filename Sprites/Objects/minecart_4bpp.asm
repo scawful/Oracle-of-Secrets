@@ -1,7 +1,7 @@
 ; =============================================================================
 ; Minecarts ($A3) & SwitchTrack ($B0) 4BPP NMI VRAM & SP-6 CGRAM Uploader
 ;
-; Bank $74 tail ($74D200..$74FFFF, after MapleEvent_Bank74End = $74D159):
+; Bank $74 tail ($74D200..$74DCFF, after MapleEvent_Bank74End = $74D159; wall-kit streams own $74DD00+):
 ;   - 0 bytes added to Bank $2B / Bank $30 / Bank $32 / Bank $55 / Bank $5C / $70 / $71.
 ;   - Streams Data/graphics/sprites/minecart_switch.4bpp (2,048 B) into OBJ Slot 1
 ;     ($5400..$57FF, CHR $40..$7F) across 8 x 256 B/f stages via NmiArbiter_TrySpend.
@@ -259,5 +259,5 @@ assert (Minecart_GfxStart>>16) == ((Minecart_GfxEnd-1)>>16), "Minecart GFX DMA s
 
 Minecart4Bpp_Bank74End:
 print "Minecart4Bpp Bank $74 end PC: ", pc, " (", dec(Minecart4Bpp_Bank74End-Minecart4Bpp_Bank74Start), " bytes)"
-assert pc() <= $750000, "Minecart4Bpp exceeded Bank $74 tail ($74D200..$74FFFF)"
+assert pc() <= $74DD00, "Minecart4Bpp ran into Bank $74 wall-kit streams ($74DD00, gen_wall_profiles STREAM_BANK_RANGES)"
 pullpc

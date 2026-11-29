@@ -1628,7 +1628,7 @@ WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
 WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
   incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $72F000, "bank $72 kit streams exceeded $72C000-$72EFFF"
-org $74D800
+org $74DD00
 WallSel_KitRemap_d1_grotto_v6_slot0:  ; d1_grotto_v6 slot 0
   incbin "Dungeons/Data/kits/d1_grotto_v6.slot0.lz2"
 WallSel_KitRemap_d1_grotto_v6_slot1:  ; d1_grotto_v6 slot 1
@@ -1637,7 +1637,7 @@ WallSel_KitRemap_d1_grotto_v6_slot2:  ; d1_grotto_v6 slot 2
   incbin "Dungeons/Data/kits/d1_grotto_v6.slot2.lz2"
 WallSel_KitRemap_d1_grotto_v6_slot3:  ; d1_grotto_v6 slot 3
   incbin "Dungeons/Data/kits/d1_grotto_v6.slot3.lz2"
-assert pc() <= $750000, "bank $74 kit streams exceeded $74D800-$74FFFF"
+assert pc() <= $74F800, "bank $74 kit streams exceeded $74DD00-$74F7FF"
 assert $FD < !GfxSheet_Rows, "kit sheet $FD is past the sheet table"
 org $5DFC7E ; @hook module=Dungeons kind=data protected_size=1
   db WallSel_KitSheet_FD>>16
