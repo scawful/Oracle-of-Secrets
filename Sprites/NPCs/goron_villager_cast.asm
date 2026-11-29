@@ -1210,6 +1210,6 @@ assert GoronCast_OwAreaTableEnd-GoronCast_OwAreaTable == !GoronCast_OwTableBytes
 
 GoronCast_Bank64End:
 print "GoronCast Bank $64 end PC: ", pc, " (", dec(GoronCast_Bank64End-GoronCast_Bank64Start), " bytes)"
-assert pc() <= $64A000, "GoronCast overlapped the throne kit streams at $64A000"
+assert pc() <= $649300, "GoronCast overlapped the kit streams at $649300 (gen_wall_profiles STREAM_BANK_RANGES)"
 
 pullpc

@@ -1480,7 +1480,7 @@ WallSel_KitRemap_hos_timber_a_slot1:  ; hos_timber_a slot 1
 WallSel_KitRemap_hos_timber_a_slot2:  ; hos_timber_a slot 2
   incbin "Dungeons/Data/kits/hos_timber_a.slot2.lz2"
 assert pc() <= $45B100, "bank $45 kit streams exceeded $458000-$45B0FF"
-org $60D000
+org $60E100
 WallSel_KitRemap_d2_tail_palace_slot0:  ; d2_tail_palace slot 0
   incbin "Dungeons/Data/kits/d2_tail_palace.slot0.lz2"
 WallSel_KitRemap_d2_tail_palace_slot1:  ; d2_tail_palace slot 1
@@ -1489,9 +1489,11 @@ WallSel_KitRemap_d2_tail_palace_slot2:  ; d2_tail_palace slot 2
   incbin "Dungeons/Data/kits/d2_tail_palace.slot2.lz2"
 WallSel_KitRemap_d2_tail_palace_slot3:  ; d2_tail_palace slot 3
   incbin "Dungeons/Data/kits/d2_tail_palace.slot3.lz2"
+assert pc() <= $60F300, "bank $60 slice 0 kit streams exceeded $60E100-$60F2FF"
+org $649300
 WallSel_KitRemap_d2_tail_palace_slot5:  ; d2_tail_palace slot 5
   incbin "Dungeons/Data/kits/d2_tail_palace.slot5.lz2"
-assert pc() <= $60F300, "bank $60 kit streams exceeded $60D000-$60F2FF"
+assert pc() <= $649900, "bank $60 slice 1 kit streams exceeded $649300-$6498FF"
 org $638000
 WallSel_KitRemap_d6_goron_faceted_slot0:  ; d6_goron_faceted slot 0
   incbin "Dungeons/Data/kits/d6_goron_faceted.slot0.lz2"
@@ -1513,7 +1515,7 @@ WallSel_KitRemap_d6_goron_timber_slot3:  ; d6_goron_timber slot 3
   incbin "Dungeons/Data/kits/d6_goron_timber.slot3.lz2"
 WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
   incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
-assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
+assert pc() <= $63B800, "bank $63 kit streams exceeded $638000-$63B7FF"
 org $64A000
 WallSel_KitRemap_d3_kalyxo_throne_059_slot3:  ; d3_kalyxo_throne_059 slot 3
   incbin "Dungeons/Data/kits/d3_kalyxo_throne_059.slot3.lz2"
@@ -1560,7 +1562,7 @@ WallSel_KitRemap_zora_dark_v10_slot3:  ; zora_dark_v10 slot 3
 WallSel_KitRemap_zora_dark_v10_slot5:  ; zora_dark_v10 slot 5
   incbin "Dungeons/Data/kits/zora_dark_v10.slot5.lz2"
 assert pc() <= $6FF300, "bank $6F kit streams exceeded $6FD000-$6FF2FF"
-org $67C000
+org $41D800
 WallSel_KitRemap_d8_aether_sandstone_slot0:  ; d8_aether_sandstone slot 0
   incbin "Dungeons/Data/kits/d8_aether_sandstone.slot0.lz2"
 WallSel_KitRemap_d8_aether_sandstone_slot2:  ; d8_aether_sandstone slot 2
@@ -1577,8 +1579,8 @@ WallSel_KitRemap_s3_courage_slot2:  ; s3_courage slot 2
   incbin "Dungeons/Data/kits/s3_courage.slot2.lz2"
 WallSel_KitRemap_s3_courage_slot3:  ; s3_courage slot 3
   incbin "Dungeons/Data/kits/s3_courage.slot3.lz2"
-assert pc() <= $680000, "bank $70 kit streams exceeded $67C000-$67FFFF"
-org $64C000
+assert pc() <= $420000, "bank $70 kit streams exceeded $41D800-$41FFFF"
+org $60C400
 WallSel_KitRemap_d3_kalyxo_main_slot0:  ; d3_kalyxo_main slot 0
   incbin "Dungeons/Data/kits/d3_kalyxo_main.slot0.lz2"
 WallSel_KitRemap_d3_kalyxo_main_slot1:  ; d3_kalyxo_main slot 1
@@ -1593,7 +1595,7 @@ WallSel_KitRemap_d3_kalyxo_prison_slot3:  ; d3_kalyxo_prison slot 3
   incbin "Dungeons/Data/kits/d3_kalyxo_prison.slot3.lz2"
 WallSel_KitRemap_d3_kalyxo_sewer_slot3:  ; d3_kalyxo_sewer slot 3
   incbin "Dungeons/Data/kits/d3_kalyxo_sewer.slot3.lz2"
-assert pc() <= $650000, "bank $71 slice 0 kit streams exceeded $64C000-$64FFFF"
+assert pc() <= $60E100, "bank $71 slice 0 kit streams exceeded $60C400-$60E0FF"
 org $71C000
 WallSel_KitRemap_dragon_ship_timber_slot0:  ; dragon_ship_timber slot 0
   incbin "Dungeons/Data/kits/dragon_ship_timber.slot0.lz2"
@@ -1622,10 +1624,10 @@ WallSel_KitRemap_shrine_power_lava_slot3:  ; shrine_power_lava slot 3
 WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
   incbin "Dungeons/Data/kits/shrine_power_lava.slot5.lz2"
 assert pc() <= $72E600, "bank $72 slice 1 kit streams exceeded $72CC80-$72E5FF"
-org $73D700
+org $649900
 WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
   incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
-assert pc() <= $740000, "bank $72 slice 2 kit streams exceeded $73D700-$73FFFF"
+assert pc() <= $64A000, "bank $72 slice 2 kit streams exceeded $649900-$649FFF"
 org $74DD00
 WallSel_KitRemap_d1_grotto_v6_slot0:  ; d1_grotto_v6 slot 0
   incbin "Dungeons/Data/kits/d1_grotto_v6.slot0.lz2"

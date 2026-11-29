@@ -88,20 +88,28 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # so a group may live outside its key bank. Every range ends before the next ASM owner:
     # check_org_overlap.py must stay clean (byte spans, not just org starts).
     0x45: ((KIT_SHEET_ORG, 0x45B100),),  # $45B100.. = D8 spire + HoS DFR1 door tables
-    0x60: ((0x60D000, 0x60F300),),  # $60F300.. = D2 tail DFR1 door table
+    # $60C000..$60C3FF = Beta1 unlock rules (beta1_temp_unlocks.asm asserts <= $60C400);
+    # $60C400..$60E0FF = $71 slice 0; $60F300.. = D2 tail DFR1 door table.
+    # D2 overflow shares the free gap after GoronCast (goron_villager_cast.asm asserts <= $649300).
+    0x60: ((0x60E100, 0x60F300), (0x649300, 0x649900)),
     0x62: ((WSR3_BANK_ORG, WSR3_BANK_END),),
-    0x63: ((REMAP_BANK_ORG, REMAP_BANK_END),),
+    # $63B800..$63BDFF = S3 Courage DFR1 door table (build_wave2a_kits.py).
+    0x63: ((REMAP_BANK_ORG, 0x63B800),),
     0x64: ((SYNC_BANK_ORG, SYNC_BANK_END),),
     0x65: ((0x65A000, 0x65AA00), (0x65F000, 0x660000)),  # $65AA00.. = graveyard DFR1 table
     0x66: ((0x669C00, 0x66A700),),  # $66A700..$66BFFF = caves/LW/Jabu/Triforce DFR1 tables
     0x6F: ((0x6FD000, 0x6FF300),),  # $6FF300.. = D4 Zora DFR1 table
-    # $70B400..$70F51B = King Dodongo 4BPP, so the $70 group streams from empty Bank $67.
-    0x70: ((0x67C000, 0x680000),),
-    # $719800..$71B2B2 = Kydrog 4BPP, so slice 0 streams from empty $64C000+.
-    0x71: ((0x64C000, 0x650000), (0x71C000, 0x71D600)),
+    # Reserved, never stream here: $64C000..$64FFFF and $67C000..$67FFFF (OOST tile16, editor-owned,
+    # Overworld/abyss_tile16_bank.asm), $6DE000..$6DFFFF (Track 5 Lane B, Data/resource_claims.json),
+    # $72F000.. (Sheet AC/AD) and $73D000..$73DFFF (OOSD doors).
+    # $70B400..$70F51B = King Dodongo 4BPP, so the $70 group streams from the unused Bank $41 tail
+    # after the DW map + DMAOwMap code (Overworld/world_map.asm asserts <= $41D800).
+    0x70: ((0x41D800, 0x420000),),
+    # $719800..$71B2B2 = Kydrog 4BPP, so slice 0 (D3, pinned) streams from the Bank $60 gap.
+    0x71: ((0x60C400, 0x60E100), (0x71C000, 0x71D600)),
     # $72C800..$72CC41 = abyss_gbc.asm; $72E600.. = S1/S2/D3-throne DFR1 tables;
-    # overflow continues in empty $73D700+.
-    0x72: ((0x72C000, 0x72C800), (0x72CC80, 0x72E600), (0x73D700, 0x740000)),
+    # overflow continues in the Bank $64 gap after the D2 overflow slice.
+    0x72: ((0x72C000, 0x72C800), (0x72CC80, 0x72E600), (0x649900, 0x64A000)),
     # Bank $74: $74D200..$74DCFF = Minecart4Bpp (Sprites/Objects/minecart_4bpp.asm asserts its end),
     # $74F800..$74FFFF = D1 grotto DFR1 door art (d1_grotto_door_patterns.asm).
     0x74: ((0x74DD00, 0x74F800),),

@@ -10,7 +10,7 @@ D1 assets (`d1_grotto_v6` geometry/palettes), or OOSG source sheet hashes (`$EC`
      - Full 4-tile `minish_dungeon_03.png` walls, mitered `100..10F` corners,
        `009..014` diagonals, lower ledges `$28/$2A`, walkable inner lips `0x00`,
        monotonic Slot-3 banisters, and Deepwood emerald-limestone `expanded_palette`
-       (`copy_of="0x10"`). `sync_style=$9B`, Bank `$70`-group streams + DFR1 `$6DE100..$6DE6FF`.
+       (`copy_of="0x10"`). `sync_style=$9B`, Bank `$70`-group streams + DFR1 `$63B800..$63BDFF`.
 
   2. `d8_spire_marble` (D8 Aether Spire, 11 rooms `090..096, 0A0, 0A6, 0A7, 0B0`):
      - Preserves OOSG World-3 `$EF` (Slot 1), `$F0` (Slot 2), `$F1` (Slot 5) hashes
@@ -1589,8 +1589,8 @@ def build_s3_courage(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> None:
         df_basename="s3_courage",
         room_styles=["9B"],
         stream_bank="0x70",
-        org_snes=0x6DE100,  # off King Dodongo 4BPP ($70B400..$70F51B)
-        end_snes=0x6DE700,
+        org_snes=0x63B800,  # kit-owned $63 tail; $6DE000.. is Track 5 Lane B
+        end_snes=0x63BE00,
         stamps=stamps,
         lip_walk=wpk["lip_walk"],
         initial_solid_chars=wpk["solid_chars"],
