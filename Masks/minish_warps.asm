@@ -28,14 +28,14 @@
 ;   +53 MinishReturn_PendingFacing (1B: $FF = none; $00/$02/$04/$06 restored on first OW $09)
 ;
 ; MinishDoor_WarpTable format (16 B per entry, $FFFF-terminated):
-;   +0  src_mode_flags   (1B: $01=OW, $02=UW, $04=reserved OOSM)
+;   +0  src_mode_flags   (1B: $01=OW, $02=UW, $04=reserved OOSM, $08=normal+Minish, $10=req MoonPearl)
 ;   +1  src_area_or_room (2B: OW area $0000..$00BF or UW room $0000..$014F)
 ;   +3  bbox_x_min       (1B: area/room-local Tile8 X min, 0..127)
 ;   +4  bbox_x_max       (1B: area/room-local Tile8 X max, 0..127, inclusive)
 ;   +5  bbox_y_min       (1B: area/room-local Tile8 Y min, 0..127)
 ;   +6  bbox_y_max       (1B: area/room-local Tile8 Y max, 0..127, inclusive)
 ;   +7  req_dir          (1B: $00=U, $02=D, $04=L, $06=R, $FF=any direction)
-;   +8  dest_kind        (1B: 0=OOSR room MODE=$07, 1=pop MinishReturn_Ctx, 2=reserved OOSM MODE=$1C)
+;   +8  dest_kind        (1B: 0=OOSR MODE=$07, 1=pop MinishReturn_Ctx, 2=reserved OOSM, 3=direct OW MODE=$08)
 ;   +9  dest_id          (2B: destination room/area id)
 ;   +11 dest_x           (2B: dest Link X; $FFFF on dest_kind=1 keeps saved MinishReturn_X)
 ;   +13 dest_y           (2B: dest Link Y; $FFFF on dest_kind=1 keeps saved MinishReturn_Y)
@@ -51,10 +51,12 @@ endif
 !MINISH_WARP_SRC_UW      = $02
 !MINISH_WARP_SRC_OOSM    = $04
 !MINISH_WARP_NORMAL_DOOR = $08  ; fits both normal and Minish Link
+!MINISH_WARP_REQ_PEARL   = $10  ; requires MoonPearl ($7EF357) != 0
 !MINISH_WARP_ANY_DIR     = $FF
 !MINISH_WARP_DST_OOSR    = $00
 !MINISH_WARP_DST_RETURN  = $01
 !MINISH_WARP_DST_OOSM    = $02
+!MINISH_WARP_DST_OW      = $03
 !MINISH_WARP_USE_SAVED   = $FFFF
 
 pushpc
@@ -89,7 +91,10 @@ MinishWarp_Tick:
     LDA.b #$FF : STA.l MinishReturn_PendingFacing
 .check_small
   LDA.l $7E02B2 : CMP.b #$05 : BEQ .table_chk
-  LDA.l $7E008A : CMP.b #$5A : BNE .done
+  CMP.b #$06 : BNE .done
+  LDA.l $7E008A : CMP.b #$5A : BEQ .table_chk
+  CMP.b #$58 : BNE .done
+  LDA.l $7EF357 : BEQ .done
 .table_chk
   REP #$20
   LDA.l MinishDoor_WarpTable : CMP.w #!MINISH_WARP_END : BEQ .empty_done
@@ -282,13 +287,15 @@ MinishWarp_CheckAndTrigger:
   PHA
   SEP #$20
   LDA.l $7E02B2 : CMP.b #$05 : BEQ .eligible
-  ; Normal GBC Link can use the stairs before shrinking or after taking the Pearl.
+  ; Normal GBC Link ($06) can enter Girl Maku ($5A), use the Pearl-opened Forest
+  ; tree-mouth ($58 with MoonPearl != 0), and use Girl Maku's interior exits ($014C).
   CMP.b #$06 : BNE .ineligible
   LDA.l $7E001B : BNE .inside
   LDA.l $7E008A : CMP.b #$5A : BEQ .eligible
+  CMP.b #$58 : BNE .ineligible
+  LDA.l $7EF357 : BNE .eligible
   BRA .ineligible
 .inside
-  LDA.l MinishReturn_Valid : BEQ .ineligible
   REP #$20
   LDA.l $7E00A0 : CMP.w #$014C : BEQ .eligible
 .ineligible
@@ -353,11 +360,21 @@ MinishWarp_CheckAndTrigger:
   LDA.l MinishDoor_WarpTable, X : CMP.w #!MINISH_WARP_END : BNE +
     JMP .not_found
   +
-  AND.w #$00FF : BIT.b $00 : BEQ .next_entry
-  LDA.l MinishDoor_WarpTable+1, X : CMP.b $02 : BNE .next_entry
+  AND.w #$00FF : BIT.b $00 : BNE +
+    JMP .next_entry
+  +
+  LDA.l MinishDoor_WarpTable+1, X : CMP.b $02 : BEQ +
+    JMP .next_entry
+  +
   SEP #$20
+  LDA.l MinishDoor_WarpTable, X
+  BIT.b #!MINISH_WARP_REQ_PEARL : BEQ .pearl_ok
+    LDA.l $7EF357 : BNE .pearl_ok
+      JMP .next_entry
+.pearl_ok
   LDA.w !CurrentMask : CMP.b #$05 : BEQ .check_bounds
-  LDA.l MinishDoor_WarpTable, X : BIT.b #!MINISH_WARP_NORMAL_DOOR : BEQ .next_entry
+  LDA.l MinishDoor_WarpTable, X : BIT.b #!MINISH_WARP_NORMAL_DOOR : BNE .check_bounds
+    JMP .next_entry
 .check_bounds
   LDA.b $04 : CMP.l MinishDoor_WarpTable+3, X : BCC .next_entry
   LDA.l MinishDoor_WarpTable+4, X : CMP.b $04 : BCC .next_entry
@@ -366,6 +383,7 @@ MinishWarp_CheckAndTrigger:
 
   LDA.l MinishDoor_WarpTable+8, X
   CMP.b #!MINISH_WARP_DST_OOSR : BEQ .active_entry
+  CMP.b #!MINISH_WARP_DST_OW : BEQ .active_entry
   CMP.b #!MINISH_WARP_DST_RETURN : BNE .next_entry
     LDA.l MinishReturn_Valid : BEQ .next_entry
 .active_entry
@@ -377,6 +395,9 @@ MinishWarp_CheckAndTrigger:
 .dir_ok
   LDA.l MinishDoor_WarpTable+8, X
   CMP.b #!MINISH_WARP_DST_RETURN : BEQ .trigger_return
+  CMP.b #!MINISH_WARP_DST_OW : BNE +
+    JMP .trigger_ow
+  +
   BRA .trigger_oosr
 
 .next_entry
@@ -437,6 +458,92 @@ MinishWarp_CheckAndTrigger:
   PLP
   SEC
   RTL
+
+; Direct UW -> OW area warp (!MINISH_WARP_DST_OW).
+; Synthesizes full $32-byte $7EC140-$7EC171 exit cache via NewOverworld_SetCameraBounds
+; with $A0 = #$0151 OW sentinel, clears MinishReturn_Valid, sets ExitHold & PendingFacing,
+; and launches Module $08 with SFX3.$2B.
+.trigger_ow
+  REP #$30
+  LDA.l MinishDoor_WarpTable+9, X : AND.w #$00FF : STA.b $8A : STA.w $040A
+  LDA.l MinishDoor_WarpTable+11, X : STA.b $22 : STA.b $04
+  LDA.l MinishDoor_WarpTable+13, X : STA.b $20 : STA.b $02
+  LDA.l MinishDoor_WarpTable+15, X : AND.w #$00FF : STA.b $06
+  SEP #$10
+  JSL NewOverworld_SetCameraBounds ; M=16, X=8 -> populates $0600..$0607, $0610..$0617
+  REP #$30
+  LDA.w #$0151 : STA.b $A0
+  LDA.b $8A : AND.w #$00FF
+  STA.l $7EC140 : STA.l $7EC14C
+  LDA.w #$0016 : STA.b $1C : STA.l $7EC142
+  LDA.b $02 : STA.l $7EC148
+  LDA.b $04 : STA.l $7EC14A
+  LDA.b $02 : CLC : ADC.w #$001F : STA.w $0618 : STA.l $7EC150
+  LDA.b $04 : CLC : ADC.w #$0007 : STA.w $061C : STA.l $7EC152
+  ; ScrollY = clamp(LinkY - $0050, $0600, $0602) -> $E8/$E6/$7EC144/$00
+  LDA.b $02 : SEC : SBC.w #$0050 : BCC .ow_sy_lo
+  CMP.w $0600 : BCC .ow_sy_lo
+  CMP.w $0602 : BCC .ow_sy_ok
+  LDA.w $0602 : BRA .ow_sy_ok
+.ow_sy_lo
+  LDA.w $0600
+.ow_sy_ok
+  STA.b $E8 : STA.b $E6 : STA.l $7EC144 : STA.b $00
+  ; ScrollX = clamp(LinkX - $0078, $0604, $0606) -> $E2/$E0/$7EC146/$02
+  LDA.b $04 : SEC : SBC.w #$0078 : BCC .ow_sx_lo
+  CMP.w $0604 : BCC .ow_sx_lo
+  CMP.w $0606 : BCC .ow_sx_ok
+  LDA.w $0606 : BRA .ow_sx_ok
+.ow_sx_lo
+  LDA.w $0604
+.ow_sx_ok
+  STA.b $E2 : STA.b $E0 : STA.l $7EC146 : STA.b $02
+  ; TilemapOrigin ($84/$7EC14E) = (((ScrollY - $0600) & $FFF0) << 3) | (((ScrollX - $0604) & $FFF0) >> 3)
+  LDA.b $00 : SEC : SBC.w $0600 : AND.w #$FFF0 : ASL #3 : STA.b $00
+  LDA.b $02 : SEC : SBC.w $0604 : AND.w #$FFF0 : LSR #3 : ORA.b $00
+  STA.b $84 : STA.l $7EC14E
+  ; Copy camera bounds $0600..$0606 & $0610..$0616 into $7EC154..$7EC162
+  LDA.w $0600 : STA.l $7EC154
+  LDA.w $0602 : STA.l $7EC156
+  LDA.w $0604 : STA.l $7EC158
+  LDA.w $0606 : STA.l $7EC15A
+  LDA.w $0610 : STA.l $7EC15C
+  LDA.w $0612 : STA.l $7EC15E
+  LDA.w $0614 : STA.l $7EC160
+  LDA.w $0616 : STA.l $7EC162
+  ; SavedWorld ($7EF3CA) & GFX cache ($0AA0..$0AA3 / $7EC164..$7EC167)
+  SEP #$20
+  LDA.b $8A : CMP.b #$40 : BCC .ow_lw
+  CMP.b #$80 : BCS .ow_lw
+    LDA.b #$40 : STA.l $7EF3CA
+    REP #$20 : LDA.w #$2100 : BRA .ow_gfx
+.ow_lw
+  LDA.b #$00 : STA.l $7EF3CA
+  REP #$20 : LDA.w #$2000
+.ow_gfx
+  STA.w $0AA0 : STA.l $7EC164
+  LDA.w #$0000 : STA.w $0AA2 : STA.l $7EC166
+  STA.l $7EC168
+  STA.w $0624 : STA.l $7EC16A
+  STA.w $0626 : STA.l $7EC16C
+  STA.w $0628 : STA.l $7EC16E
+  STA.w $062A : STA.l $7EC170
+  STZ.w $0696 : STZ.w $0698
+  SEP #$20
+  LDA.b #$00 : STA.l MinishReturn_Valid
+  LDA.b #$01 : STA.l MinishReturn_ExitHold
+  LDA.b $06 : CMP.b #!MINISH_WARP_ANY_DIR : BEQ .ow_keep_dir
+    STA.b $2F
+.ow_keep_dir
+  LDA.b $2F : STA.l MinishReturn_PendingFacing
+  STZ.b $1B : STZ.b $EE
+  STZ.w $010A : STZ.w $010B : STZ.w $04AA : STZ.w $04AB
+  STZ.b $9B : STZ.b $5D : STZ.b $46 : STZ.b $4D : STZ.b $50 : STZ.b $5E
+  STZ.w $02E0 : STZ.b $56
+  LDA.b #$2B : STA.l $7E012F ; SFX3.$2B crisp transporting warp chime
+  LDA.b #$08 : STA.b $10
+  STZ.b $11 : STZ.b $B0
+  JMP .found
 
 .not_found
   SEP #$20
@@ -521,9 +628,13 @@ MinishDoor_WarpTable:
   ; West foundation of the Yesterwind mill; return on its paved apron.
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0063,94,95,14,15,$00,!MINISH_WARP_DST_OOSR,$014B,$16E8,$29A0,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014B,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
-  ; Foot of the right-hand stairs. The size-restricted root passage is indoors.
+  ; Girl Maku ($5A) right-hand stair <-> Girl Maku interior ($014C) south C4 arch.
+  ; South C4 arch always returns to $5A stair foot ($0510, $0640) via DST_OW even if entered from north Forest mouth.
   %MinishWarpEntry(!MINISH_WARP_SRC_OW|!MINISH_WARP_NORMAL_DOOR,$005A,34,35,10,11,$00,!MINISH_WARP_DST_OOSR,$014C,$18E8,$29A0,$00)
-  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$014C,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$014C,28,31,55,57,$02,!MINISH_WARP_DST_OW,$005A,$0510,$0640,$02)
+  ; Girl Maku ($014C) Moon-Pearl-opened north tree-mouth <-> Forest of Dreams ($58/$60) tree-mouth (24,54).
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR|!MINISH_WARP_REQ_PEARL,$014C,29,30,39,41,$00,!MINISH_WARP_DST_OW,$0058,$0180,$0960,$02)
+  %MinishWarpEntry(!MINISH_WARP_SRC_OW|!MINISH_WARP_NORMAL_DOOR|!MINISH_WARP_REQ_PEARL,$0058,48,49,109,110,$00,!MINISH_WARP_DST_OOSR,$014C,$18E8,$2940,$02)
   ; Forest of Dreams ($58) Option A Canopy Tree-House small door -> Minish house ($014D), Minish-only.
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0058,50,51,30,31,$00,!MINISH_WARP_DST_OOSR,$014D,$1A78,$2998,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014D,14,17,54,55,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)

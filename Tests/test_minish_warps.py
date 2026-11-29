@@ -288,14 +288,15 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             addr = self._sym(fn)
             self.assertTrue(start <= addr < end, f"{fn}=${addr:06X} outside [{start:06X}, {end:06X})")
 
-        # Three outdoor approaches ($63 mill, $5A Girl Maku, $58 Minish tree-house) and their returns precede the terminator.
+        # Four doorway pairs ($63 mill, $5A<->$014C south, $014C north<->$58 tree-mouth, $58<->$014D Minish house) precede the terminator.
         table_pc = _snes_to_pc(self._sym("MinishDoor_WarpTable"))
-        rows = [self.rom_bytes[table_pc+i*16:table_pc+(i+1)*16] for i in range(6)]
+        rows = [self.rom_bytes[table_pc+i*16:table_pc+(i+1)*16] for i in range(8)]
         self.assertEqual([(r[0], int.from_bytes(r[1:3], "little"), r[7], r[8]) for r in rows],
                          [(1, 0x63, 0, 0), (2, 0x14B, 2, 1),
-                          (9, 0x5A, 0, 0), (10, 0x14C, 2, 1),
+                          (9, 0x5A, 0, 0), (10, 0x14C, 2, 3),
+                          (26, 0x14C, 0, 3), (25, 0x58, 0, 0),
                           (1, 0x58, 0, 0), (2, 0x14D, 2, 1)])
-        self.assertEqual(self.rom_bytes[table_pc+96:table_pc+98], b"\xFF\xFF")
+        self.assertEqual(self.rom_bytes[table_pc+128:table_pc+130], b"\xFF\xFF")
 
         # Compiled LinkMain_FrameHook must wire JSL MinishWarp_Tick|$800000
         frame_hook_pc = _snes_to_pc(self._sym("LinkMain_FrameHook"))
@@ -1014,6 +1015,148 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             for off in range(MINISH_RETURN_END - MINISH_RETURN_CTX - 1):
                 self.assertEqual(cpu.get(MINISH_RETURN_CTX + off), 0x00)
             self.assertEqual(cpu.get(MINISH_RETURN_PENDING_FACING), 0xFF)
+        finally:
+            cpu.close()
+
+    def test_d_option2_pearl_north_door_dst_ow_and_two_way_forest_mouth(self) -> None:
+        sfx3_reg = 0x7E012F
+        cpu = self._cpu()
+        try:
+            # 1) Pre-Pearl (MoonPearl == 0): $014C north tree-mouth and $58 Forest tree-mouth are BLOCKED
+            #    for both full-size GBC Link ($06) and Minish Link ($05).
+            for form in (0x06, 0x05):
+                for ty in (40, 41):
+                    cpu.clear_state()
+                    cpu.put(IN_GAME_MODE, 0x07)
+                    cpu.put(INDOORS, 0x01)
+                    cpu.word(ROOM_INDEX, 0x014C)
+                    cpu.word(LINK_X, (0x14C & 15) * 512 + 29 * 8 - 8)
+                    cpu.word(LINK_Y, (0x14C >> 4) * 512 + ty * 8 - 16)
+                    cpu.put(LINK_DIR, 0x00)
+                    cpu.put(CURRENT_MASK, form)
+                    cpu.put(MOON_PEARL, 0x00)
+                    cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+                    self.assertEqual(cpu.get(INDOORS), 0x01)
+
+                cpu.clear_state()
+                cpu.put(IN_GAME_MODE, 0x09)
+                cpu.put(INDOORS, 0x00)
+                cpu.word(OW_AREA, 0x0058)
+                cpu.word(OW_BGSX, 0x0000)
+                cpu.word(OW_BGSY, 0x0600)
+                cpu.word(LINK_X, 0x0180)
+                cpu.word(LINK_Y, 0x0960)
+                cpu.put(LINK_DIR, 0x00)
+                cpu.put(CURRENT_MASK, form)
+                cpu.put(MOON_PEARL, 0x00)
+                cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+                self.assertEqual(cpu.get(IN_GAME_MODE), 0x09)
+                self.assertEqual(cpu.get(INDOORS), 0x00)
+
+            # 2) Post-Pearl (MoonPearl == 1): $014C north mouth -> DST_OW $0058 ($0180, $0960), Down ($02)
+            #    works for both $06 and $05 even when MinishReturn_Valid == 0, populates full $7EC140 exit cache,
+            #    clears MinishReturn_Valid, plays SFX3.$2B, and survives LoadCachedEntranceProperties ($02E5D4).
+            for form, ty in ((0x06, 40), (0x06, 41), (0x05, 41)):
+                with self.subTest(north_exit_form=form, ty=ty):
+                    cpu.clear_state()
+                    cpu.put(IN_GAME_MODE, 0x07)
+                    cpu.put(INDOORS, 0x01)
+                    cpu.word(ROOM_INDEX, 0x014C)
+                    cpu.word(LINK_X, (0x14C & 15) * 512 + 29 * 8 - 8)
+                    cpu.word(LINK_Y, (0x14C >> 4) * 512 + ty * 8 - 16)
+                    cpu.put(LINK_DIR, 0x00)
+                    cpu.put(CURRENT_MASK, form)
+                    cpu.put(MOON_PEARL, 0x01)
+                    cpu.put(MINISH_RETURN_VALID, 0x01)
+                    cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 0x08)
+                    self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x00)
+                    self.assertEqual(cpu.get(INDOORS), 0x00)
+                    self.assertEqual(cpu.get(LINK_LAYER), 0x00)
+                    self.assertEqual(cpu.get(LINK_STATE), 0x00)
+                    self.assertEqual(cpu.get(BUNNY_FLAG), 0x00)
+                    self.assertEqual(cpu.get(RABBIT_FLAG), 0x00)
+                    self.assertEqual(cpu.get(SAVED_WORLD), 0x40)
+                    self.assertEqual(cpu.get(OW_AREA), 0x58)
+                    self.assertEqual(cpu.get16(CACHED_AREA), 0x0058)
+                    self.assertEqual(cpu.get16(ROOM_INDEX), 0x0151)
+                    self.assertEqual(cpu.get16(LINK_X), 0x0180)
+                    self.assertEqual(cpu.get16(LINK_Y), 0x0960)
+                    self.assertEqual(cpu.get16(EXIT_CACHE_AREA), 0x0058)
+                    self.assertEqual(cpu.get16(EXIT_CACHE_X), 0x0180)
+                    self.assertEqual(cpu.get16(EXIT_CACHE_Y), 0x0960)
+                    self.assertEqual(cpu.get(MINISH_RETURN_VALID), 0x00)
+                    self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x01)
+                    self.assertEqual(cpu.get(MINISH_RETURN_PENDING_FACING), 0x02)
+                    self.assertEqual(cpu.get(sfx3_reg), 0x2B)
+                    # Execute real LoadCachedEntranceProperties ($02E5D4): must preserve exact ($0180, $0960)
+                    cpu.word(LINK_X, 0x0000)
+                    cpu.word(LINK_Y, 0x0000)
+                    cpu.call(0x02E5D4, db=0x02, long_call=False, m8=False, x8=True)
+                    self.assertEqual(cpu.get16(LINK_X), 0x0180)
+                    self.assertEqual(cpu.get16(LINK_Y), 0x0960)
+                    self.assertEqual(cpu.get16(OW_BOUNDS_0 + 0), 0x0600)
+                    self.assertEqual(cpu.get16(OW_BOUNDS_0 + 4), 0x0000)
+
+            # 3) Two-way return: OW $58 Forest tree-mouth (48..49, 109..110, Up) with MoonPearl == 1
+            #    enters $014C north arrival ($18E8, $2940) facing Down ($02), while full-size $06
+            #    on $58 at Option A tiny tree-house door (50..51, 30..31) STILL bounces!
+            cpu.clear_state()
+            cpu.put(IN_GAME_MODE, 0x09)
+            cpu.put(INDOORS, 0x00)
+            cpu.word(OW_AREA, 0x0058)
+            cpu.word(OW_BGSX, 0x0000)
+            cpu.word(OW_BGSY, 0x0600)
+            cpu.word(LINK_X, 50 * 8 - 8)
+            cpu.word(LINK_Y, 0x0600 + 30 * 8 - 16)
+            cpu.put(LINK_DIR, 0x00)
+            cpu.put(CURRENT_MASK, 0x06)
+            cpu.put(MOON_PEARL, 0x01)
+            cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x09, "Full-size GBC Link must NOT enter Minish-only Option A door")
+
+            for form in (0x06, 0x05):
+                with self.subTest(forest_reentry_form=form):
+                    cpu.clear_state()
+                    cpu.put(IN_GAME_MODE, 0x09)
+                    cpu.put(INDOORS, 0x00)
+                    cpu.word(OW_AREA, 0x0058)
+                    cpu.word(OW_BGSX, 0x0000)
+                    cpu.word(OW_BGSY, 0x0600)
+                    cpu.word(LINK_X, 0x0180)
+                    cpu.word(LINK_Y, 0x0960)
+                    cpu.put(LINK_DIR, 0x00)
+                    cpu.put(CURRENT_MASK, form)
+                    cpu.put(MOON_PEARL, 0x01)
+                    cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+                    self.assertEqual(cpu.get(INDOORS), 0x01)
+                    self.assertEqual(cpu.get16(ROOM_INDEX), 0x014C)
+                    self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (0x18E8, 0x2940))
+                    self.assertEqual(cpu.get(LINK_DIR), 0x02)
+                    self.assertEqual(cpu.get16(MINISH_RETURN_AREA_ROOM), 0x0058)
+
+                    # Settle 1 frame at north arrival ($18E8, $2940 -> ty=42, outside north bbox 39..41) -> clears ExitHold
+                    cpu.put(IN_GAME_SUBMODE, 0x00)
+                    cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(MINISH_RETURN_EXIT_HOLD), 0x00)
+
+                    # 4) Walk out $014C south C4 arch (29, 56, Down) AFTER entering from $58:
+                    #    MUST always return to $5A stair foot ($0510, $0640), NEVER back to $58!
+                    cpu.word(LINK_X, (0x14C & 15) * 512 + 29 * 8 - 8)
+                    cpu.word(LINK_Y, (0x14C >> 4) * 512 + 56 * 8 - 16)
+                    cpu.put(LINK_DIR, 0x02)
+                    cpu.call("MinishWarp_Tick", db=0x07, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(IN_GAME_MODE), 0x08)
+                    self.assertEqual(cpu.get(INDOORS), 0x00)
+                    self.assertEqual(cpu.get(OW_AREA), 0x5A)
+                    self.assertEqual(cpu.get16(EXIT_CACHE_AREA), 0x005A)
+                    self.assertEqual((cpu.get16(EXIT_CACHE_X), cpu.get16(EXIT_CACHE_Y)), (0x0510, 0x0640))
+                    self.assertEqual(cpu.get(SAVED_WORLD), 0x40)
+                    self.assertEqual(cpu.get(MINISH_RETURN_VALID), 0x00)
+                    self.assertEqual(cpu.get(MINISH_RETURN_PENDING_FACING), 0x02)
+                    self.assertEqual(cpu.get(sfx3_reg), 0x2B)
         finally:
             cpu.close()
 
