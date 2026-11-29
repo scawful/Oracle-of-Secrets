@@ -55,7 +55,8 @@
    "id": 10,
    "name": "d4_zora_dark",
    "words": "zora_dark_v10.words.json",
-   "kit": "zora_dark_v10"
+   "kit": "zora_dark_v10",
+   "note": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls, Coral-Bronze Doors & Grand Exit"
   },
   {
    "id": 11,
@@ -65,80 +66,133 @@
   },
   {
    "id": 12,
-   "name": "castle_beam",
-   "words": "castle_beam.words.json"
-  },
-  {
-   "id": 13,
    "name": "hos_timber_a",
    "words": "hos_timber_a.words.json",
    "kit": "hos_timber_a"
   },
   {
-   "id": 14,
+   "id": 13,
    "name": "d8_spire_marble",
    "words": "d8_spire_marble.words.json",
    "kit": "d8_spire_marble"
   },
   {
-   "id": 15,
+   "id": 14,
    "name": "glacia_cave_b2_red",
    "words": "glacia_cave_b2_red.words.json",
    "kit": "glacia_cave_b2_red"
   },
   {
-   "id": 16,
+   "id": 15,
    "name": "d3_kalyxo_throne_059",
-   "words": "castle_beam.words.json",
-   "kit": "d3_kalyxo_throne_059"
+   "words": "d3_kalyxo_throne_059.words.json",
+   "kit": "d3_kalyxo_throne_059",
+   "note": "D3 Royal Throne Hall $059 (Crest + MC 4-tile)"
+  },
+  {
+   "id": 16,
+   "name": "shrine_power_lava",
+   "words": "shrine_power_lava.words.json",
+   "kit": "shrine_power_lava",
+   "note": "S2 Shrine of Power Redrock 4-Tile + Molten Lava"
   },
   {
    "id": 17,
-   "name": "shrine_power_lava",
-   "words": "shrine_power_lava.words.json",
-   "kit": "shrine_power_lava"
-  },
-  {
-   "id": 18,
    "name": "kalyxo_regional_caves",
    "words": "kalyxo_regional_caves.words.json",
    "kit": "kalyxo_regional_caves"
   },
   {
-   "id": 19,
+   "id": 18,
    "name": "kalyxo_regional_caves_p02",
    "words": "kalyxo_regional_caves.words.json",
    "kit": "kalyxo_regional_caves_p02"
   },
   {
-   "id": 20,
+   "id": 19,
    "name": "kalyxo_regional_caves_p0e",
    "words": "kalyxo_regional_caves.words.json",
    "kit": "kalyxo_regional_caves_p0e"
   },
   {
-   "id": 21,
+   "id": 20,
    "name": "s3_courage",
    "words": "s3_courage.words.json",
    "kit": "s3_courage"
   },
   {
-   "id": 22,
+   "id": 21,
    "name": "dragon_ship_timber",
    "words": "dragon_ship_timber.words.json",
    "kit": "dragon_ship_timber"
   },
   {
-   "id": 23,
+   "id": 22,
    "name": "dragon_ship_timber_bs09",
    "words": "dragon_ship_timber.words.json",
    "kit": "dragon_ship_timber_bs09"
   },
   {
-   "id": 24,
+   "id": 23,
    "name": "dragon_ship_timber_0c0",
    "words": "dragon_ship_timber.words.json",
    "kit": "dragon_ship_timber_0c0"
+  },
+  {
+   "id": 24,
+   "name": "d3_kalyxo_castle",
+   "words": "d3_kalyxo_castle.words.json",
+   "kit": "d3_kalyxo_castle",
+   "note": "D3 Kalyxo Castle Entrance/Halls (bs=$00)"
+  },
+  {
+   "id": 25,
+   "name": "d2_tail_palace",
+   "words": "d2_tail_palace.words.json",
+   "kit": "d2_tail_palace",
+   "note": "D2 Tail Palace \u2014 MC Lilystone Teal 4-Tile Walls, Copper-Bronze Doors & Grand Exit"
+  },
+  {
+   "id": 26,
+   "name": "d3_kalyxo_main",
+   "words": "d3_kalyxo_main.words.json",
+   "kit": "d3_kalyxo_main",
+   "note": "D3 Kalyxo Castle Main Wing (bs=$02)"
+  },
+  {
+   "id": 27,
+   "name": "d3_kalyxo_prison",
+   "words": "d3_kalyxo_prison.words.json",
+   "kit": "d3_kalyxo_prison",
+   "note": "D3 Kalyxo Prison Wing (bs=$01)"
+  },
+  {
+   "id": 28,
+   "name": "d3_kalyxo_prison_4f",
+   "words": "d3_kalyxo_prison_4f.words.json",
+   "kit": "d3_kalyxo_prison_4f",
+   "note": "D3 Kalyxo Prison 4F ($064/$065 bs=$4F)"
+  },
+  {
+   "id": 29,
+   "name": "d3_kalyxo_sewer",
+   "words": "d3_kalyxo_sewer.words.json",
+   "kit": "d3_kalyxo_sewer",
+   "note": "D3 Kalyxo Sewer Basement (pal=$12)"
+  },
+  {
+   "id": 30,
+   "name": "d3_kalyxo_sewer_072",
+   "words": "d3_kalyxo_sewer_072.words.json",
+   "kit": "d3_kalyxo_sewer_072",
+   "note": "D3 Kalyxo Garrison Barracks ($072 pal=$04)"
+  },
+  {
+   "id": 31,
+   "name": "s1_shrine_wisdom",
+   "words": "s1_shrine_wisdom.words.json",
+   "kit": "s1_shrine_wisdom",
+   "note": "S1 Shrine of Wisdom (bs=$08 pal=$12)"
   }
  ],
  "groups": [
@@ -388,7 +442,6 @@
   },
   {
    "name": "d4_zora",
-   "kind": "dungeon",
    "profile": "d4_zora_dark",
    "rooms": [
     "006",
@@ -436,20 +489,6 @@
    ]
   },
   {
-   "name": "hyrule_castle",
-   "kind": "room_group",
-   "profile": "castle_beam",
-   "rooms": [
-    "001",
-    "050",
-    "051",
-    "052",
-    "060",
-    "061",
-    "062"
-   ]
-  },
-  {
    "name": "hall_of_secrets_timber",
    "kind": "room_group",
    "profile": "hos_timber_a",
@@ -460,17 +499,16 @@
   },
   {
    "name": "d3_kalyxo_prison",
-   "kind": "room_group",
-   "profile": "castle_beam",
+   "profile": "d3_kalyxo_prison",
    "rooms": [
     "054",
-    "064",
-    "065"
+    "055",
+    "070",
+    "080"
    ]
   },
   {
    "name": "d3_kalyxo_throne_059",
-   "kind": "room_group",
    "profile": "d3_kalyxo_throne_059",
    "rooms": [
     "059"
@@ -478,7 +516,6 @@
   },
   {
    "name": "shrine_power",
-   "kind": "room_group",
    "profile": "shrine_power_lava",
    "rooms": [
     "073",
@@ -571,6 +608,95 @@
    "profile": "dragon_ship_timber_0c0",
    "rooms": [
     "0C0"
+   ]
+  },
+  {
+   "name": "d2_tail",
+   "profile": "d2_tail_palace",
+   "rooms": [
+    "00E",
+    "01E",
+    "02E",
+    "03E",
+    "03F",
+    "04E",
+    "04F",
+    "05E",
+    "05F",
+    "06E",
+    "06F",
+    "07E",
+    "07F",
+    "08E",
+    "08F",
+    "0DE"
+   ]
+  },
+  {
+   "name": "d3_kalyxo_castle",
+   "profile": "d3_kalyxo_castle",
+   "rooms": [
+    "001",
+    "050",
+    "052",
+    "060",
+    "061",
+    "062"
+   ]
+  },
+  {
+   "name": "d3_kalyxo_main",
+   "profile": "d3_kalyxo_main",
+   "rooms": [
+    "029",
+    "030",
+    "039",
+    "047",
+    "048",
+    "049",
+    "051",
+    "056",
+    "057",
+    "058",
+    "066",
+    "067",
+    "068"
+   ]
+  },
+  {
+   "name": "d3_kalyxo_prison_4f",
+   "profile": "d3_kalyxo_prison_4f",
+   "rooms": [
+    "064",
+    "065"
+   ]
+  },
+  {
+   "name": "d3_kalyxo_sewer",
+   "profile": "d3_kalyxo_sewer",
+   "rooms": [
+    "071",
+    "081",
+    "082"
+   ]
+  },
+  {
+   "name": "d3_kalyxo_sewer_072",
+   "profile": "d3_kalyxo_sewer_072",
+   "rooms": [
+    "072"
+   ]
+  },
+  {
+   "name": "s1_shrine_wisdom",
+   "profile": "s1_shrine_wisdom",
+   "rooms": [
+    "07A",
+    "08A",
+    "09A",
+    "0AA",
+    "0BA",
+    "0CA"
    ]
   }
  ]
