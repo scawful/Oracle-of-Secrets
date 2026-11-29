@@ -5041,6 +5041,28 @@
       }
     },
     {
+      "id": "boss_fx_code_bank73",
+      "owner": "BossFx shared boss screen effects code (HDMA ch6 wave/twist, palette seek, mosaic, ch5 window-2 light column)",
+      "space": "snes_rom",
+      "base": 7589888,
+      "size": 4096,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Compiled Bank $73 code ($73:D000..$73:DFFF) via Oracle_main.asm; bank-independent (long addressing), called by JSL from boss code.",
+      "reset": "ROM-only; assert pc() <= $73E000. Abyss NPC Bank $73 code is capped at $73D000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/Bosses/boss_fx.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $73D000",
+        "assert pc() <= $73E000"
+      ]
+    },
+    {
       "id": "d3_prison_bank73",
       "owner": "D3 Kalyxo Castle prison sequence & Object 0x6E handler (Bank $73 tail $73E000-$73FFFF)",
       "space": "snes_rom",
@@ -5399,10 +5421,10 @@
     },
     {
       "id": "twin_cloud_mantas_wram_7ed400",
-      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4B7)",
+      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4C2)",
       "space": "wram",
       "base": 8311808,
-      "size": 184,
+      "size": 195,
       "status": "shared",
       "condition": {
         "DISABLE_SPRITES": 0
@@ -5439,10 +5461,10 @@
     },
     {
       "id": "boss_fx_wram_7fa000",
-      "owner": "BossFx shared boss screen effects (HDMA ch6 BG1 wave tables, palette seek, mosaic) WRAM ($7FA000-$7FA3FF)",
+      "owner": "BossFx shared boss screen effects (HDMA ch6 BG1 wave/twist tables, palette seek, mosaic, ch5 window-2 light column) WRAM ($7FA000-$7FA40F)",
       "space": "wram",
       "base": 8364032,
-      "size": 1024,
+      "size": 1040,
       "status": "shared",
       "condition": {
         "DISABLE_SPRITES": 0

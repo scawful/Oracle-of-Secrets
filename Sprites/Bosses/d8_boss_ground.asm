@@ -322,8 +322,9 @@ Manta_FxCombat_Long:
 {
   LDA.l BossFx_HostStage : BNE .started
     JSL BossKit_Reset                  ; quake/meter may hold another fight's bytes
-    LDA.b #$00 : STA.l Manta_BoltTmr : STA.l Manta_VortexTmr
+    LDA.b #$00 : STA.l Manta_BoltTmr : STA.l Manta_VortexTmr : STA.l Manta_EclTmr
     LDA.b #60  : STA.l Manta_BoltCool
+    LDA.b #150 : STA.l Manta_EclCool     ; first eclipse ~5 s in
     PHY
     LDA.b #$02 : LDY.b #$01
     JSL BossFx_WaveStart               ; carry clear = ch6 busy: fight goes on without the wave
@@ -331,7 +332,13 @@ Manta_FxCombat_Long:
     LDA.b #$01 : STA.l BossFx_HostStage
   .started
   CMP.b #$01 : BNE .storm
-    LDA.l Manta_Phase2 : BEQ .tick
+    LDA.l Manta_Phase2 : BNE .turn
+    PHY
+    JSR Manta_EclipseStep
+    PLY
+    BRA .tick
+  .turn
+    JSR Manta_EclipseAbort
     ; Storm turn.
     LDA.b #$02 : STA.l BossFx_HostStage
     LDA.b #$06 : JSL BossFx_MosaicPulse
@@ -372,6 +379,7 @@ Manta_FxCombat_Long:
 Manta_FxGolden:
 {
   PHY
+  JSR Manta_EclipseAbort
   LDA.b #$00 : STA.l Manta_BoltTmr
   LDA.b #$03 : STA.l BossFx_HostStage
   LDA.l Manta_VortexTmr : BEQ +
@@ -407,6 +415,223 @@ Manta_SkyFlash:
   LDA.b #$01 : JSL BossFx_PalFlash
   LDA.b #$26 : STA.w $012F             ; SFX3.26 lightning
   LDA.b #$0C : STA.l BossKit_Quake
+  RTS
+}
+
+; ---------------------------------------------------------
+; Mirror Eclipse (stage 1, both Mantas up): the Mother's eye opens, the sky
+; dims to violet and a column of sunlight falls from above (BossFx_Column).
+;   eclipse 30 f: sky seeks to violet, Agahnim-charge sound, the eye glows
+;   tell    40 f: a thin gold line tracks Link (2 px/f)
+;   beam    48 f: the column widens to 20 px, laser sound + quake, and keeps
+;               sweeping toward him at 1 px/f (walking is faster). On the
+;               ground inside it: Mirror Shield held facing up reflects it (a
+;               reflected orb flies to the Gale, the beam breaks); otherwise
+;               2 hearts once. No hit in the air (Roc's Cape).
+;   fade    32 f: the column narrows, the sky seeks back to its own colours
+;   cooldown 300-426 f (counted every other frame). The storm turn ends it.
+; ---------------------------------------------------------
+
+!Ecl_Total = 150
+!Ecl_Tell  = 120
+!Ecl_Beam  = 80
+!Ecl_Fade  = 32
+
+; M=8 X=8, X = boss slot, DBR=$2E.
+Manta_EclipseStep:
+{
+  LDA.l Manta_EclTmr : BEQ + : BRL .live : +
+  LDA.l Manta_EclCool : BEQ .arm
+    LDA.b $1A : LSR A : BCS .wait
+    LDA.l Manta_EclCool : DEC A : STA.l Manta_EclCool
+  .wait
+  RTS
+  .arm
+  LDA.l Manta_HP+0 : BEQ .wait         ; the Mother casts it
+  LDA.l Manta_RideState : BEQ .wait    ; Link is on some ground
+  LDA.l BossFx_PalCount : BNE .wait
+  ; No BossKit_CanSpend gate: the column is a fixed 7-byte HDMA table and the
+  ; calm stage sits over the soft line most frames, so the gate never opens.
+  PHY
+  LDA.b #$02 : LDY.b #$01              ; cut the Mother (main BG2) and the sky (sub BG1)
+  JSL BossFx_ColumnStart
+  PLY
+  BCC .wait                            ; ch5/window 2 busy: no eclipse this time
+  LDA.b #$00 : TAY
+  JSL BossFx_ColumnSet                 ; hidden until the tell
+  REP #$20
+  LDA.l $7EC5E2 : STA.l Manta_EclSky
+  LDA.l $7EC5E4 : STA.l Manta_EclSky+2
+  LDA.l $7EC5E6 : STA.l Manta_EclSky+4
+  LDA.l Manta_X+0 : STA.l Manta_EclX   ; the light starts over the eye
+  SEP #$20
+  LDA.b #$00 : STA.l Manta_EclFlags
+  LDA.b #!Ecl_Total : STA.l Manta_EclTmr
+  PHY
+  LDA.b #Manta_EclipseSky>>0  : STA.b $00
+  LDA.b #Manta_EclipseSky>>8  : STA.b $01
+  LDA.b #Manta_EclipseSky>>16 : STA.b $02
+  LDA.b #$01 : STA.b $03
+  LDA.b #!Manta_SkyCgram : LDY.b #$03
+  JSL BossFx_PalSeek
+  PLY
+  LDA.b #$27 : STA.w $012F             ; SFX3.27 Agahnim charge
+  RTS
+
+  .live
+  DEC A : STA.l Manta_EclTmr : BNE + : BRL .end : +
+  CMP.b #!Ecl_Tell+1 : BCC + : RTS : +
+  CMP.b #!Ecl_Fade+1 : BCS + : BRL .fade : +
+
+  ; Tell and beam: the light tracks Link (2 px/f, then 1 px/f).
+  LDY.b #$02
+  CMP.b #!Ecl_Beam+1 : BCS + : LDY.b #$01 : +
+  STY.b $04 : STZ.b $05
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_EclX
+  BEQ .tracked
+  BMI .go_left
+    CMP.b $04 : BCC + : LDA.b $04 : +
+    BRA .step
+  .go_left
+    EOR.w #$FFFF : INC A
+    CMP.b $04 : BCC + : LDA.b $04 : +
+    EOR.w #$FFFF : INC A
+  .step
+  CLC : ADC.l Manta_EclX : STA.l Manta_EclX
+  .tracked
+  SEP #$20
+
+  LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+1 : BCC .beam
+    ; Tell: 2 px gold line, pulsing.
+    LDA.b #14 : STA.b $00 : LDA.b #11 : STA.b $01 : LDA.b #4 : STA.b $02
+    LDA.b $1A : AND.b #$04 : BEQ +
+      LDA.b #22 : STA.b $00 : LDA.b #17 : STA.b $01 : LDA.b #7 : STA.b $02
+    +
+    JSL BossFx_ColumnColor
+    LDY.b #$01
+    JMP Manta_EclipsePlace
+  .beam
+  CMP.b #!Ecl_Beam : BNE +
+    LDA.b #$19 : STA.w $012F           ; SFX3.19 laser shot
+    LDA.b #$10 : STA.l BossKit_Quake
+  +
+  LDA.b #31 : STA.b $00 : LDA.b #29 : STA.b $01 : LDA.b #18 : STA.b $02
+  LDA.b $1A : AND.b #$02 : BEQ +
+    LDA.b #27 : STA.b $01 : LDA.b #12 : STA.b $02
+  +
+  JSL BossFx_ColumnColor
+  ; Half width 2, 4, 6, 8, 10 over the first frames.
+  LDA.b #!Ecl_Beam : SEC : SBC.l Manta_EclTmr : INC A : ASL A
+  CMP.b #10 : BCC + : LDA.b #10 : +
+  PHA
+  STA.b $06
+  JSR Manta_EclipseHit
+  PLY
+  JMP Manta_EclipsePlace
+
+  .fade
+  CMP.b #!Ecl_Fade : BNE +
+    PHY
+    LDA.b #Manta_EclSky>>0  : STA.b $00
+    LDA.b #Manta_EclSky>>8  : STA.b $01
+    LDA.b #Manta_EclSky>>16 : STA.b $02
+    LDA.b #$02 : STA.b $03
+    LDA.b #!Manta_SkyCgram : LDY.b #$03
+    JSL BossFx_PalSeek
+    PLY
+  +
+  LDA.b #24 : STA.b $00 : LDA.b #20 : STA.b $01 : LDA.b #10 : STA.b $02
+  JSL BossFx_ColumnColor
+  LDA.l Manta_EclTmr : LSR #2 : CMP.b #10 : BCC + : LDA.b #10 : +
+  TAY
+  JMP Manta_EclipsePlace
+
+  .end
+  JSL BossFx_ColumnStop
+  LDA.b $1A : AND.b #$3F : CLC : ADC.b #150 : STA.l Manta_EclCool
+  RTS
+}
+
+; Y = half width. Puts the column at Manta_EclX on screen (hidden off screen).
+Manta_EclipsePlace:
+{
+  REP #$20
+  LDA.l Manta_EclX : SEC : SBC.b $E2
+  CMP.w #$0100 : SEP #$20 : BCC +
+    LDY.b #$00
+  +
+  JSL BossFx_ColumnSet
+  RTS
+}
+
+; Beam frames. $06 = half width. X = boss slot.
+Manta_EclipseHit:
+{
+  LDA.l Manta_EclFlags : BNE .out
+  LDA.b $5B : CMP.b #$02 : BCS .out    ; falling
+  LDA.b $24 : BMI + : CMP.b #$06 : BCS .out : + ; airborne (Cape jump/glide)
+  LDA.b $06 : CLC : ADC.b #$04 : STA.b $00 : STZ.b $01
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_EclX
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.b $00
+  SEP #$20
+  BCS .out
+  ; Mirror Shield, facing up toward the light, not swinging or using the Jar.
+  LDA.l $7EF35A : CMP.b #$03 : BNE .burn
+  LDA.b $2F : BNE .burn
+  LDA.b $3C : ORA.b $4B : ORA.b $4D : BNE .burn
+  LDA.w !Manta_GustState : BNE .burn
+    LDA.b #$02 : STA.l Manta_EclFlags
+    JSR Manta_EclipseReflect
+    LDA.b #$06 : STA.w $012E           ; reflect ping (as the orbs)
+    LDA.b #!Ecl_Fade+1 : STA.l Manta_EclTmr ; the beam breaks
+    RTS
+  .burn
+  LDA.b #$01 : STA.l Manta_EclFlags
+  LDA.b #$05 : STA.w SprBump, X        ; bump class 5: 2 hearts (green mail)
+  PHX
+  JSL Sprite_AttemptDamageToPlayerPlusRecoil
+  PLX
+  .out
+  RTS
+}
+
+; A reflected orb (state 2) leaves Link's shield steering for the Gale (the
+; Mother when the Gale is down); the existing orb code strips a puff from, or
+; staggers, the first Manta it reaches, so near the eye it is her own light that
+; hits her. No free orb slot: the beam still breaks, nothing flies.
+Manta_EclipseReflect:
+{
+  PHX
+  LDX.b #$00
+  .find
+    LDA.l Manta_OrbState, X : BEQ .free
+    INX : CPX.b #$03 : BCC .find
+  PLX
+  RTS
+  .free
+  LDA.b #$02 : STA.l Manta_OrbState, X
+  LDA.b #$01 : STA.l Manta_OrbOwner, X
+  TXA : ASL A : TAX
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.l Manta_OrbX, X
+  LDA.b $20 : CLC : ADC.w #$0004 : STA.l Manta_OrbY, X
+  SEP #$20
+  TXA : LSR A : TAX
+  JSL Manta_AimReflectedOrb_Long
+  PLX
+  RTS
+}
+
+; Storm turn (or anything else) ends a running eclipse at once.
+Manta_EclipseAbort:
+{
+  LDA.l Manta_EclTmr : BEQ .out
+    LDA.b #$00 : STA.l Manta_EclTmr
+    JSL BossFx_ColumnStop
+  .out
   RTS
 }
 
@@ -708,6 +933,7 @@ Manta_BoltEmitSized:
 }
 
 ; BGR15. Room sky: $7EAF, $7FD3, $7FF7 (!SKY_ROOM_COLOR1-3).
+Manta_EclipseSky: dw $2866, $34A9, $450D ; dim violet
 Manta_StormSky:  dw $38E6, $4D8B, $5E51 ; navy, slate, grey-blue
 Manta_GoldenSky: dw $32DF, $4B7F, $67FF ; amber, gold, cream
 

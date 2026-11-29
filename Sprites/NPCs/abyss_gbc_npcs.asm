@@ -1947,7 +1947,7 @@ AbyssGbcNpc_Dog_DrawHook:
   JML Sprite_EonDog_Draw+7
 
 AbyssGbcNpc_CodeEnd:
-assert pc() <= $73E000, "AbyssGbcNpc Bank $73 code overlapped D3Prison ($73E000)"
+assert pc() <= $73D000, "AbyssGbcNpc Bank $73 code overlapped BossFx ($73D000)"
 
 ; ============================================================================
 ; Bank $74: Compressed 3bpp Runtime Sheets & BGR555 Palettes ($74:8000..$74:AFFF)

@@ -1720,7 +1720,12 @@ Manta_BoltCarrier        = $7ED4B4 ; 1B: carrier word index (0 = Mother, 2 = Gal
 Manta_VortexTmr          = $7ED4B5 ; 1B: storm vortex countdown (200 -> 0; tell > 140, surge <= 140)
 Manta_VortexCool         = $7ED4B6 ; 1B: vortex cooldown (counts every other frame)
 Manta_VortexDir          = $7ED4B7 ; 1B: push direction, $01 = right, $FF = left
-TwinMantas_WramEnd       = $7ED4B8
+Manta_EclTmr             = $7ED4B8 ; 1B: Mirror Eclipse countdown (150 -> 0; tell <= 120, beam <= 80, fade <= 32)
+Manta_EclCool            = $7ED4B9 ; 1B: eclipse cooldown (counts every other frame)
+Manta_EclX               = $7ED4BA ; 2B: light column world X
+Manta_EclFlags           = $7ED4BC ; 1B: 1 = burned Link, 2 = reflected (once per beam)
+Manta_EclSky             = $7ED4BD ; 6B: sky colours 113-115 saved at the eclipse
+TwinMantas_WramEnd       = $7ED4C3
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,

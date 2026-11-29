@@ -735,6 +735,11 @@ Manta_AimReflectedOrb:
   RTS
 }
 
+; Mirror Eclipse (bank $6B): X = orb byte index.
+Manta_AimReflectedOrb_Long:
+  JSR Manta_AimReflectedOrb
+  RTL
+
 ; Entry: A = orb index (0..2). Preserves Y.
 Manta_CheckReflectedHitManta:
 {
@@ -1234,7 +1239,8 @@ Manta_DrawMotherDorsalEye:
   LDA.b #!MTile_Blast : STA.b $08
   LDA.l Manta_State+0 : CMP.b #!MState_Hurt : BEQ .show
   LDA.b #!MTile_OrbA : STA.b $08
-  LDA.l Manta_Flash+0 : BEQ .done
+  LDA.l Manta_Flash+0 : BNE .show
+  LDA.l Manta_EclTmr : BEQ .done       ; the eye stays open through an eclipse
   .show
   LDA.b #!MProp_Solar : STA.b $0C      ; SP-6 | NT1 | prio 2
   LDA.l Manta_Flash+0 : BEQ +

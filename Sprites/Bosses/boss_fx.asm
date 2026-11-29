@@ -20,9 +20,21 @@
 ;                     Period 256/speed frames; the twist ramps 1 per 4 frames.
 ;   BossFx_DriftSet   A = signed sky slide, px/frame (-4..4). 0 = settle back
 ;                     to a multiple of 32 px (the room's sky pattern repeats).
+;   BossFx_ColumnStart A = main-screen layers, Y = sub-screen layers (bit 0 =
+;                     BG1, bit 1 = BG2) to cut out inside a vertical column of
+;                     light. Carry clear = refused (ch5 or window 2 in use).
+;                     Inside the column those layers vanish and the colour math
+;                     shows the fixed colour: this needs a room that adds the
+;                     subscreen to the backdrop (D8 sky: TM BG2, TS BG1, CGADSUB $20).
+;   BossFx_ColumnSet  A = screen X of the column's centre, Y = half width (0 = hidden).
+;   BossFx_ColumnColor $00/$01/$02 = R/G/B (0-31) of the light.
+;   BossFx_ColumnStop masks, ch5 and fixed colour back as they were.
 ;   BossFx_Tick       per frame: mosaic, palette, wave ramp + HDMA table.
 ;   BossFx_Release    stop everything (HDMA ch6 off, mosaic 0). Palette stays.
 ;   BossFx_RoomLoaded Part00_RoomSprites: release if a fight left anything on.
+;
+; Column: HDMA channel 5, mode $01 to $2128/$2129 (window 2; vanilla ch7 owns
+; window 1 in some rooms), a 7-byte table of two 112-line entries.
 ;
 ; Hardware: HDMA channel 6, mode $02 (write twice) to $210D BG1HOFS, table in
 ; bank $7F, double buffered (the frame being shown never reads the table being
@@ -62,6 +74,14 @@ BossFx_PalStep   = $7FA3ED
 BossFx_PalTick   = $7FA3EE
 BossFx_HostStage = $7FA3EF ; free for the owner (D8: storm stage)
 BossFx_PalTarget = $7FA3F0 ; 8 words
+
+; WRAM $7FA400-$7FA40F: the light column.
+BossFx_ColTbl    = $7FA400 ; 7 B: $70, L, R, $70, L, R, $00
+BossFx_ColOn     = $7FA407 ; 1 = ch5 + window 2 are ours
+BossFx_ColMain   = $7FA408 ; TMW bits we set
+BossFx_ColSub    = $7FA409 ; TSW bits we set
+BossFx_ColFix    = $7FA40A ; 3 B: saved $9C-$9E
+assert BossFx_ColFix+3 <= $7FA410, "BossFx column state left $7FA400-$7FA40F"
 
 !BossFx_MarkerVal = $4642 ; 'BF'
 !BossFx_Entries   = 112
@@ -151,6 +171,7 @@ BossFx_Claim:
     STA.l BossFx_AmpTarget : STA.l BossFx_Speed : STA.l BossFx_Amp
     STA.l BossFx_ShearPeak : STA.l BossFx_ShearTarget : STA.l BossFx_ShearSpeed
     STA.l BossFx_DriftVel : STA.l BossFx_Drift : STA.l BossFx_Drift+1
+    STA.l BossFx_ColOn
     RTS
   .have
   SEP #$20
@@ -454,6 +475,106 @@ BossFx_Sine:
   db -127, -125, -117, -106, -90, -71, -49, -25
 
 ; ---------------------------------------------------------
+; Light column (window 2 cut-out over the fixed colour)
+
+BossFx_ColumnStart:
+{
+  PHX : PHY : PHA
+  JSR BossFx_Claim
+  LDA.l BossFx_ColOn : BEQ + : BRL .ours : +
+  LDA.b $9B : AND.b #$20 : BEQ + : BRL .busy : + ; ch5: Lens of Truth or DreamFX
+  LDA.b $97 : BEQ + : BRL .busy : +    ; another window user
+  LDA.b $96 : AND.b #$CC : BEQ + : BRL .busy : + ; window 2 already on BG1/BG2
+  LDA $01, S : AND.b #$03 : STA.l BossFx_ColMain
+  TYA : AND.b #$03 : STA.l BossFx_ColSub
+  LDX.b #$06
+  .tbl
+    LDA.l BossFx_ColEmpty, X : STA.l BossFx_ColTbl, X
+    DEX : BPL .tbl
+  LDA.b $9C : STA.l BossFx_ColFix
+  LDA.b $9D : STA.l BossFx_ColFix+1
+  LDA.b $9E : STA.l BossFx_ColFix+2
+  LDA.b #$01 : STA.l $004350           ; two registers, direct, A -> B
+  LDA.b #$28 : STA.l $004351           ; WH2/WH3
+  LDA.b #BossFx_ColTbl>>0  : STA.l $004352
+  LDA.b #BossFx_ColTbl>>8  : STA.l $004353
+  LDA.b #BossFx_ColTbl>>16 : STA.l $004354
+  LDA.l BossFx_ColMain : ORA.l BossFx_ColSub : TAX
+  LDA.b $96 : ORA.l BossFx_ColWinBits, X : STA.b $96
+  LDA.b $1E : ORA.l BossFx_ColMain : STA.b $1E
+  LDA.b $1F : ORA.l BossFx_ColSub : STA.b $1F
+  LDA.b $9B : ORA.b #$20 : STA.b $9B
+  LDA.b #$01 : STA.l BossFx_ColOn
+  .ours
+  PLA : PLY : PLX
+  SEC
+  RTL
+  .busy
+  PLA : PLY : PLX
+  CLC
+  RTL
+}
+
+BossFx_ColumnSet:
+{
+  PHX : PHY
+  STA.b $00
+  TYA : BEQ .hide
+  STA.b $01
+  LDA.b $00 : SEC : SBC.b $01 : BCS + : LDA.b #$00 : +
+  STA.b $02                            ; left
+  LDA.b $00 : CLC : ADC.b $01 : BCC + : LDA.b #$00 : + ; right edge + 1
+  DEC A : STA.b $03                    ; right ($FF when clamped)
+  BRA .write
+  .hide
+  LDA.b #$FF : STA.b $02 : STZ.b $03
+  .write
+  LDA.b $02 : STA.l BossFx_ColTbl+1 : STA.l BossFx_ColTbl+4
+  LDA.b $03 : STA.l BossFx_ColTbl+2 : STA.l BossFx_ColTbl+5
+  PLY : PLX
+  RTL
+}
+
+BossFx_ColumnColor:
+{
+  LDA.b $00 : AND.b #$1F : ORA.b #$20 : STA.b $9C
+  LDA.b $01 : AND.b #$1F : ORA.b #$40 : STA.b $9D
+  LDA.b $02 : AND.b #$1F : ORA.b #$80 : STA.b $9E
+  RTL
+}
+
+BossFx_ColumnStop:
+{
+  PHX
+  JSR BossFx_ColumnOff
+  PLX
+  RTL
+}
+
+; M=8 X=8; uses X. Needs the marker checked by the caller (Claim/Release do).
+BossFx_ColumnOff:
+{
+  LDA.l BossFx_ColOn : BEQ .done
+  LDA.l $004351 : CMP.b #$28 : BNE .no_ch5
+  LDA.l $004354 : CMP.b #BossFx_ColTbl>>16 : BNE .no_ch5
+    LDA.b $9B : AND.b #$DF : STA.b $9B
+  .no_ch5
+  LDA.l BossFx_ColMain : ORA.l BossFx_ColSub : TAX
+  LDA.l BossFx_ColWinBits, X : EOR.b #$FF : AND.b $96 : STA.b $96
+  LDA.l BossFx_ColMain : EOR.b #$FF : AND.b $1E : STA.b $1E
+  LDA.l BossFx_ColSub  : EOR.b #$FF : AND.b $1F : STA.b $1F
+  LDA.l BossFx_ColFix   : STA.b $9C
+  LDA.l BossFx_ColFix+1 : STA.b $9D
+  LDA.l BossFx_ColFix+2 : STA.b $9E
+  LDA.b #$00 : STA.l BossFx_ColOn
+  .done
+  RTS
+}
+
+BossFx_ColEmpty:   db $70, $FF, $00, $70, $FF, $00, $00
+BossFx_ColWinBits: db $00, $08, $80, $88 ; W12SEL window-2 enable: BG1 $08, BG2 $80
+
+; ---------------------------------------------------------
 
 ; Part00_RoomSprites (room load) uses the same entry.
 BossFx_RoomLoaded:
@@ -470,6 +591,7 @@ BossFx_Release:
       LDA.l $004364 : CMP.b #BossFx_TblA>>16 : BNE .no_wave
         LDA.b $9B : AND.b #$BF : STA.b $9B
     .no_wave
+    JSR BossFx_ColumnOff
     LDA.l BossFx_MosLevel : ORA.l BossFx_MosPeak : BEQ .no_mos
       STZ.b $95
     .no_mos

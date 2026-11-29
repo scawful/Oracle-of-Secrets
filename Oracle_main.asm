@@ -228,8 +228,6 @@ org $6BA000 ; @manifest-org-bank=$6B
     incsrc "Sprites/Objects/ice_block_gfx.asm"
     ; Twin Cloud Mantas ground rule + Sanctuary Cloud finale (JSL from bank $2E).
     incsrc "Sprites/Bosses/d8_boss_ground.asm"
-    ; Shared boss screen effects (HDMA ch6 wave, palette seek, mosaic).
-    incsrc "Sprites/Bosses/boss_fx.asm"
   endif
   Bank6B_FreeSpaceStart:
   print "Bank6B Free Space: ", dec($6C0000-Bank6B_FreeSpaceStart), " bytes"
@@ -237,6 +235,16 @@ org $6BA000 ; @manifest-org-bank=$6B
     assert pc() <= $6BC000, "CrescentThieves overran Wayward MC Cast Bank $6B slice ($6BC000)"
   endif
   assert pc() <= $6C0000, "Bank $6B allocations exceeded $6BFFFF!"
+pullpc
+; Bank $73: shared boss screen effects ($73D000..$73DFFF; Abyss NPC code ends
+; at $73D000, D3 prison starts at $73E000).
+pushpc
+if !DISABLE_SPRITES == 0
+org $73D000 ; @manifest-org-bank=$73
+  ; HDMA ch6 wave/twist, palette seek, mosaic, ch5 window-2 light column.
+  incsrc "Sprites/Bosses/boss_fx.asm"
+  assert pc() <= $73E000, "BossFx exceeded its Bank $73 slot ($73D000..$73DFFF)"
+endif
 pullpc
   else
     print "*** PATCHES DISABLED ***"
