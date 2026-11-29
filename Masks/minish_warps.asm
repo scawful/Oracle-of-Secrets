@@ -524,6 +524,9 @@ MinishDoor_WarpTable:
   ; Foot of the right-hand stairs. The size-restricted root passage is indoors.
   %MinishWarpEntry(!MINISH_WARP_SRC_OW|!MINISH_WARP_NORMAL_DOOR,$005A,34,35,10,11,$00,!MINISH_WARP_DST_OOSR,$014C,$18E8,$29A0,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$014C,28,31,55,57,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
+  ; Forest of Dreams ($58) Option A Canopy Tree-House small door -> Minish house ($014D), Minish-only.
+  %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0058,50,51,30,31,$00,!MINISH_WARP_DST_OOSR,$014D,$1A78,$2998,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014D,14,17,54,55,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
   dw !MINISH_WARP_END
 
 MinishWarps_Bank62End:

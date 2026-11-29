@@ -142,8 +142,11 @@ ApplyPaletteFilter = $00E914
 !GirlMaku_BoxB    = 8
 ; TalkPad 12: Link walking straight up stops at feet dy=+16 (root tiles block
 ; him), so the talk band must reach past BoxB+16. Push-out box is unchanged.
-!GirlMaku_TalkPad = 12
-!GirlMaku_PushMax = 4
+; TalkMaxX +16 excludes the right-hand stair doorway (Tile8 x34-35, dx=+16..+31)
+; so pressing A at the stair step never opens Girl Maku dialogue.
+!GirlMaku_TalkPad  = 12
+!GirlMaku_TalkMaxX = 16
+!GirlMaku_PushMax  = 4
 
 GirlMaku_Interact:
 {
@@ -263,7 +266,7 @@ GirlMaku_TryTalk:
   JSL CheckIfLinkIsBusy : BCS .done
   REP #$20
   LDA.b $04 : SEC : SBC.w #(((!GirlMaku_BoxL)-!GirlMaku_TalkPad)&$FFFF)
-  CMP.w #(!GirlMaku_BoxR-(!GirlMaku_BoxL)+!GirlMaku_TalkPad+!GirlMaku_TalkPad) : BCS .far
+  CMP.w #(!GirlMaku_TalkMaxX-((!GirlMaku_BoxL)-!GirlMaku_TalkPad)) : BCS .far
   LDA.b $06 : SEC : SBC.w #(((!GirlMaku_BoxT)-!GirlMaku_TalkPad)&$FFFF)
   CMP.w #(!GirlMaku_BoxB-(!GirlMaku_BoxT)+!GirlMaku_TalkPad+!GirlMaku_TalkPad) : BCS .far
   SEP #$20

@@ -122,18 +122,16 @@ Sprite_EonOwl_Prep:
     LDA.b #$20 : STA.w SprTimerA, X
     LDA.b #$03 : STA.w SprAction, X
   .NotGaebora
-  ; Second Abyss appearance (msg $E6): Girl Maku grove $5A (decisions.org
-  ; 2026-11-22). Once per save; absent once Link has the sword. Legacy map
-  ; $50 stays gated too until the layout lane moves Owl sprite $0A to $5A.
-  LDA.w AreaIndex : CMP.b #$50 : BEQ .intro
-  CMP.b #!GirlMakuArea : BNE .not_intro
-  .intro
-    LDA.l Sword : CMP.b #$01 : BCC .continue
-       STZ.w SprState, X
-    .continue
-    LDA.l EonOwlFlags : AND.b #!EonOwl_SwordTalked : BEQ .not_talked
+  ; Second Abyss appearance (msg $E6): Forest of Dreams north ($50, scawful
+  ; 2026-11-28). Requires Moon Pearl; once per save; hidden once Link has the
+  ; sword or while already Minish (!CurrentMask == #$05).
+  LDA.w AreaIndex : CMP.b #$50 : BNE .not_intro
+    LDA.l MoonPearl : BEQ .hide_intro
+    LDA.l Sword : CMP.b #$01 : BCS .hide_intro
+    LDA.l EonOwlFlags : AND.b #!EonOwl_SwordTalked : BNE .hide_intro
+    LDA.w $02B2 : CMP.b #$05 : BNE .not_intro ; !CurrentMask == Minish
+    .hide_intro
       STZ.w SprState, X
-    .not_talked
   .not_intro
   ; First Abyss appearance: arrival map $40 (sprite $0A placed in the base
   ; ROM; decisions.org "Abyss segment: fix direction"). Before the Pearl
@@ -209,11 +207,9 @@ Sprite_EonOwl_Main:
       LDA.b #$3E : STA.w $012E ; Centered Song of Soaring sound
       BRA .message_shown
     .not_windmill_owl
-    ; Mark the $5A Girl Maku cue as done now, so leaving during the
+    ; Mark the $50 Forest-of-Dreams Owl cue as done now, so leaving during the
     ; fly-away does not bring the Owl back. Msg $E6 text is dialogue-gated.
-    LDA.w AreaIndex : CMP.b #$50 : BEQ .maku_owl
-    CMP.b #!GirlMakuArea : BNE .not_maku_owl
-    .maku_owl
+    LDA.w AreaIndex : CMP.b #$50 : BNE .not_maku_owl
       LDA.l EonOwlFlags : ORA.b #!EonOwl_SwordTalked : STA.l EonOwlFlags
     .not_maku_owl
     %ShowUnconditionalMessage($00E6)

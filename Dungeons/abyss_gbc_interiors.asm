@@ -145,7 +145,6 @@ AbyssGbc_RemapBg:
   REP #$20
   LDA.l $7E00A0 : CMP.w #$0150 : BCS .pop
   CMP.w #$014B : BEQ .minish_props
-  CMP.w #$014C : BEQ .minish_props
   CMP.w #$014D : BNE .style
 .minish_props
   CPX.w #$000F : BNE .style

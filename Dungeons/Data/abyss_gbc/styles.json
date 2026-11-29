@@ -242,7 +242,7 @@
       },
       "rooms": [
         "0x0D0", "0x0D1", "0x0D2", "0x0F6", "0x10E", "0x112",
-        "0x114", "0x117", "0x11E", "0x123", "0x124", "0x125", "0x14C"
+        "0x114", "0x117", "0x11E", "0x123", "0x124", "0x125"
       ],
       "row_pal": {"2": 3, "3": 4, "4": 4, "5": 4, "6": 4, "7": 5},
       "accent": {"3": 3}
@@ -269,22 +269,21 @@
     },
     {
       "name": "minish_house",
-      "notes": "Forest of Dreams Minish house ($14D): dedicated style slot seeded from SodaComa NEW Dungeons v2 Warm Wood + cedar floorboards (deduplicated against house until Lane B customizes sheets/palettes).",
+      "notes": "Forest of Dreams Minish house ($14D): Wave 2 Variant 2 (Hollow Tree) curved golden-oak walls ($13), walkable floor/woven leaf rug/south bark doorway/sunbeam ($07), recessed walnut/leaf bed, leaf table + acorn stool, giant crimson-thread spool, giant 4-hole wooden button, bark knothole window ($23); Slot 1 ($01) dropped; $61/$0E/$1C/$5C/$5D deduped against house.",
       "donor": {
-        "png_grid": {
-          "png": "NEW Dungeons (v2).png",
-          "kit_origin": [26, 21],
-          "wall_rgb4": [[216, 204, 180], [176, 128, 96], [120, 80, 80], [0, 0, 0]],
-          "floor_tile": [0, 20],
-          "floor_pal_rgb4": [[198, 158, 110], [172, 128, 84], [138, 96, 62], [0, 0, 0]],
-          "floor_by_luma": true,
-          "floor_shade_remap": {"0": 0, "1": 1, "2": 2, "3": 2}
-        }
+        "custom": "minish_house_v2",
+        "dedupe_base": "house"
       },
-      "row_pal": {"2": 3, "3": 3, "4": 3, "5": 4, "6": 4, "7": 3},
-      "extra_pal": {"8": [[31, 31, 17], [31, 18, 2], [20, 5, 0], [0, 0, 0]]},
-      "accent": {"3": 8, "6": 8},
       "rooms": ["0x14D"]
+    },
+    {
+      "name": "maku_inside",
+      "notes": "Girl Maku Tree interior / Moon Pearl sanctuary ($14C): dedicated Wave 2 V1 Emerald Heartwood Sanctuary style decoupled from shared cave (0x117) with 4-color Slot 7 ($0F) GBC Moon Pearl chest + C4 arch + Slot 0/1/2 blockset aliases ($02/$00/$0A/$61 deduped against house.61).",
+      "donor": {
+        "custom": "maku_inside_v1",
+        "dedupe_base": "house"
+      },
+      "rooms": ["0x14C"]
     }
   ]
 }

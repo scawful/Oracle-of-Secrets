@@ -733,53 +733,45 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
     def test_eon_owl_gates_on_girl_maku_area_5a(self) -> None:
         slot = 5
 
-        # $5A with no sword & EonOwl_SwordTalked clear -> spawns (SprState stays $09).
-        h = self.make()
-        self.addCleanup(h.close)
-        h.put(AREA_INDEX, GIRL_MAKU_AREA)
-        h.put(SWORD, 0x00)
-        h.put(EON_OWL_FLAGS, 0x00)
-        h.put(SPR_STATE + slot, 0x09)
-        h.call_jsl("Sprite_EonOwl_Prep", x=slot, db=0x14)
-        self.assertEqual(h.get(SPR_STATE + slot), 0x09)
-
-        # $5A with Sword != 0 -> despawns (SprState cleared to $00).
-        h.put(SWORD, 0x01)
-        h.put(SPR_STATE + slot, 0x09)
-        h.call_jsl("Sprite_EonOwl_Prep", x=slot, db=0x14)
-        self.assertEqual(h.get(SPR_STATE + slot), 0x00)
-
-        # $5A with EonOwl_SwordTalked already set -> despawns (once per save).
-        h.put(SWORD, 0x00)
-        h.put(EON_OWL_FLAGS, EON_OWL_SWORD_TALKED)
-        h.put(SPR_STATE + slot, 0x09)
-        h.call_jsl("Sprite_EonOwl_Prep", x=slot, db=0x14)
-        self.assertEqual(h.get(SPR_STATE + slot), 0x00)
-
-        # Legacy map $50 (Owl $0A still placed there until the layout lane moves it
-        # to $5A) keeps the same gate: no sword + not talked spawns, otherwise despawns.
-        for sword, flags, want in ((0x00, 0x00, 0x09), (0x01, 0x00, 0x00),
-                                   (0x00, EON_OWL_SWORD_TALKED, 0x00)):
-            with self.subTest(area=0x50, sword=sword, flags=flags):
+        # $50 Forest of Dreams Owl: requires MoonPearl != 0, Sword == 0,
+        # EonOwl_SwordTalked clear, and CurrentMask != $05 (Minish).
+        for pearl, sword, flags, mask, want in (
+            (0x00, 0x00, 0x00, 0x06, 0x00),
+            (0x01, 0x00, 0x00, 0x06, 0x09),
+            (0x01, 0x00, 0x00, 0x05, 0x00),
+            (0x01, 0x01, 0x00, 0x06, 0x00),
+            (0x01, 0x00, EON_OWL_SWORD_TALKED, 0x06, 0x00),
+        ):
+            with self.subTest(area=0x50, pearl=pearl, sword=sword, flags=flags, mask=mask):
+                h = self.make()
+                self.addCleanup(h.close)
                 h.put(AREA_INDEX, 0x50)
+                h.put(MOON_PEARL, pearl)
                 h.put(SWORD, sword)
                 h.put(EON_OWL_FLAGS, flags)
+                h.put(CURRENT_MASK, mask)
                 h.put(SPR_STATE + slot, 0x09)
                 h.call_jsl("Sprite_EonOwl_Prep", x=slot, db=0x14)
                 self.assertEqual(h.get(SPR_STATE + slot), want)
 
-        # Unrelated map ($2A) is never gated by the sword/talked check.
-        h.put(AREA_INDEX, 0x2A)
-        h.put(SWORD, 0x01)
-        h.put(EON_OWL_FLAGS, EON_OWL_SWORD_TALKED)
-        h.put(SPR_STATE + slot, 0x09)
-        h.call_jsl("Sprite_EonOwl_Prep", x=slot, db=0x14)
-        self.assertEqual(h.get(SPR_STATE + slot), 0x09)
+        # $5A (dropped from $50 Owl cue) and unrelated map ($2A) are not gated.
+        for area in (GIRL_MAKU_AREA, 0x2A):
+            h = self.make()
+            self.addCleanup(h.close)
+            h.put(AREA_INDEX, area)
+            h.put(MOON_PEARL, 0x00)
+            h.put(SWORD, 0x01)
+            h.put(EON_OWL_FLAGS, EON_OWL_SWORD_TALKED)
+            h.put(CURRENT_MASK, 0x05)
+            h.put(SPR_STATE + slot, 0x09)
+            h.call_jsl("Sprite_EonOwl_Prep", x=slot, db=0x14)
+            self.assertEqual(h.get(SPR_STATE + slot), 0x09)
 
-        # Talking to Owl on $5A sets EonOwl_SwordTalked ($02), shows $00E6, and enters fly-away ($02).
+        # Talking on $50 sets EonOwl_SwordTalked ($02), shows $00E6, and enters fly-away ($02).
         h = self.make()
         self.addCleanup(h.close)
-        h.put(AREA_INDEX, GIRL_MAKU_AREA)
+        h.put(AREA_INDEX, 0x50)
+        h.put(MOON_PEARL, 0x01)
         h.put(SPR_STATE + slot, 0x09)
         h.put(SPR_ACTION + slot, 0x00)
         h.set_spr_pos(slot, 0x0200, 0x0200)
@@ -792,28 +784,16 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertEqual(h.get(SPR_TIMERA + slot), 0xC0)
         self.assertEqual(h.get(SPR_ACTION + slot), 0x02)
 
-        # On an unrelated map ($2A), EonOwl_IntroDialogue shows $00E6 without setting EonOwl_SwordTalked.
-        h = self.make()
-        self.addCleanup(h.close)
-        h.put(AREA_INDEX, 0x2A)
-        h.put(SPR_STATE + slot, 0x09)
-        h.put(SPR_ACTION + slot, 0x01)
-        h.call_jsl("Sprite_EonOwl_Long", x=slot, db=0x14)
-        self.assertEqual(h.messages, [0x00E6])
-        self.assertEqual(h.get(EON_OWL_FLAGS), 0x00)
-
-        # Talking on legacy $50 also sets EonOwl_SwordTalked (no respawn loop).
-        h = self.make()
-        self.addCleanup(h.close)
-        h.put(AREA_INDEX, 0x50)
-        h.put(SPR_STATE + slot, 0x09)
-        h.put(SPR_ACTION + slot, 0x00)
-        h.set_spr_pos(slot, 0x0200, 0x0200)
-        h.set_link_pos(0x0210, 0x0210)
-        h.call_jsl("Sprite_EonOwl_Long", x=slot, db=0x14)
-        h.call_jsl("Sprite_EonOwl_Long", x=slot, db=0x14)
-        self.assertEqual(h.messages, [0x00E6])
-        self.assertEqual(h.get(EON_OWL_FLAGS) & EON_OWL_SWORD_TALKED, EON_OWL_SWORD_TALKED)
+        # On $5A and unrelated map ($2A), EonOwl_IntroDialogue shows $00E6 without setting EonOwl_SwordTalked.
+        for area in (GIRL_MAKU_AREA, 0x2A):
+            h = self.make()
+            self.addCleanup(h.close)
+            h.put(AREA_INDEX, area)
+            h.put(SPR_STATE + slot, 0x09)
+            h.put(SPR_ACTION + slot, 0x01)
+            h.call_jsl("Sprite_EonOwl_Long", x=slot, db=0x14)
+            self.assertEqual(h.messages, [0x00E6])
+            self.assertEqual(h.get(EON_OWL_FLAGS), 0x00)
 
     def test_storm_clear_keys_on_saved_world_compiled(self) -> None:
         h = self.make()
