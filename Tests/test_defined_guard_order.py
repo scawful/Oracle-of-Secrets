@@ -34,6 +34,7 @@ LABEL_ALLOWED = {
     "MidframeGuards_Bank69End": "bank overlap assert only; check_org_overlap.py covers it",
     "SkyLoomi_Bank67End": "bank overlap assert only; check_org_overlap.py covers it",
     "WindTribe_Bank67End": "bank overlap assert only; check_org_overlap.py covers it",
+    "CatsCuccos4Bpp_Bank73Start": "bank overlap assert only; check_org_overlap.py covers it",
 }
 
 
