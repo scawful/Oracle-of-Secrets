@@ -2,84 +2,84 @@
 pushpc
 org $66B500
 ZoraJabuArt_Passage_N:
-  dw $08C0, $08C1, $48C2, $08C3, $88C4, $48C0
-  dw $88C5, $C8C7, $88CA, $C8CB, $88CC, $C8C5
-  dw $88CD, $48CE, $FFFF, $FFFF, $08CF, $C8CD
-  dw $08D1, $88D4, $FFFF, $FFFF, $C8D4, $48D1
+  dw $88C0, $C8C1, $88C2, $C8C2, $88C1, $C8C0
+  dw $88C3, $C8C4, $88C5, $88C5, $88C4, $C8C3
+  dw $88C7, $08CA, $08CB, $08CB, $48CA, $C8C7
+  dw $88CC, $C8CD, $08CB, $08CB, $88CE, $C8CC
 ZoraJabuArt_Passage_S:
-  dw $88D1, $08D4, $7FFF, $7FFF, $48D4, $C8D1
-  dw $08CD, $C8CE, $7FFF, $7FFF, $88CF, $48CD
-  dw $08C5, $48C7, $08CA, $48CB, $08CC, $48C5
-  dw $88C0, $88C1, $C8C2, $88C3, $08C4, $C8C0
+  dw $08CC, $48CD, $88CB, $88CB, $08CE, $48CC
+  dw $08C7, $88CA, $88CB, $88CB, $C8CA, $48C7
+  dw $08C3, $48C4, $08C5, $08C5, $08C4, $48C3
+  dw $08C0, $48C1, $08C2, $48C2, $08C1, $48C0
 ZoraJabuArt_Passage_W:
-  dw $08D5, $48D6, $48D7, $08DA
-  dw $08DB, $C8DC, $88DD, $48DE
-  dw $88DF, $48E0, $FFFF, $FFFF
-  dw $08E2, $C8E4, $FFFF, $FFFF
-  dw $88E5, $48E6, $08E7, $C8DE
-  dw $88D5, $C8D6, $C8D7, $88DA
+  dw $48CF, $08D1, $08D4, $48D5
+  dw $C8D6, $C8D7, $88DA, $C8DB
+  dw $48DC, $48DD, $08CB, $08CB
+  dw $C8DC, $48DD, $08CB, $08CB
+  dw $48D6, $48D7, $08DA, $48DE
+  dw $C8CF, $88D1, $88D4, $C8D5
 ZoraJabuArt_Passage_E:
-  dw $48DA, $08D7, $08D6, $48D5
-  dw $08DE, $C8DD, $88DC, $48DB
-  dw $BFFF, $BFFF, $08E0, $C8DF
-  dw $BFFF, $BFFF, $88E4, $48E2
-  dw $88DE, $48E7, $08E6, $C8E5
-  dw $C8DA, $88D7, $88D6, $C8D5
+  dw $08D5, $48D4, $48D1, $08CF
+  dw $88DB, $C8DA, $88D7, $88D6
+  dw $48CB, $48CB, $08DD, $08DC
+  dw $48CB, $48CB, $08DD, $88DC
+  dw $08DE, $48DA, $08D7, $08D6
+  dw $88D5, $C8D4, $C8D1, $88CF
 ZoraJabuArt_Key_N:
-  dw $08C0, $08C1, $48C2, $08C3, $88C4, $48C0
-  dw $88C5, $C8C7, $88CA, $C8CB, $88CC, $C8C5
-  dw $88CD, $48CE, $CCE8, $8CE9, $08CF, $C8CD
-  dw $08D1, $88D4, $4CEA, $0CF0, $C8D4, $48D1
+  dw $88C0, $C8C1, $88C2, $C8C2, $88C1, $C8C0
+  dw $88C3, $C8C4, $88C5, $88C5, $88C4, $C8C3
+  dw $88C7, $08CA, $CCDF, $8CDF, $48CA, $C8C7
+  dw $88CC, $C8CD, $4CE0, $0CE0, $88CE, $C8CC
 ZoraJabuArt_Key_S:
-  dw $88D1, $08D4, $CCF0, $8CEA, $48D4, $C8D1
-  dw $08CD, $C8CE, $4CE9, $0CE8, $88CF, $48CD
-  dw $08C5, $48C7, $08CA, $48CB, $08CC, $48C5
-  dw $88C0, $88C1, $C8C2, $88C3, $08C4, $C8C0
+  dw $08CC, $48CD, $CCE0, $8CE0, $08CE, $48CC
+  dw $08C7, $88CA, $4CDF, $0CDF, $C8CA, $48C7
+  dw $08C3, $48C4, $08C5, $08C5, $08C4, $48C3
+  dw $08C0, $48C1, $08C2, $48C2, $08C1, $48C0
 ZoraJabuArt_Key_W:
-  dw $08D5, $48D6, $48D7, $08DA
-  dw $08DB, $C8DC, $88DD, $48DE
-  dw $88DF, $48E0, $CCF1, $8CF2
-  dw $08E2, $C8E4, $4CF3, $0CF4
-  dw $88E5, $48E6, $08E7, $C8DE
-  dw $88D5, $C8D6, $C8D7, $88DA
+  dw $48CF, $08D1, $08D4, $48D5
+  dw $C8D6, $C8D7, $88DA, $C8DB
+  dw $48DC, $48DD, $CCE2, $8CE4
+  dw $C8DC, $48DD, $4CE2, $0CE4
+  dw $48D6, $48D7, $08DA, $48DE
+  dw $C8CF, $88D1, $88D4, $C8D5
 ZoraJabuArt_Key_E:
-  dw $48DA, $08D7, $08D6, $48D5
-  dw $08DE, $C8DD, $88DC, $48DB
-  dw $CCF2, $8CF1, $08E0, $C8DF
-  dw $4CF4, $0CF3, $88E4, $48E2
-  dw $88DE, $48E7, $08E6, $C8E5
-  dw $C8DA, $88D7, $88D6, $C8D5
+  dw $08D5, $48D4, $48D1, $08CF
+  dw $88DB, $C8DA, $88D7, $88D6
+  dw $CCE4, $8CE2, $08DD, $08DC
+  dw $4CE4, $0CE2, $08DD, $88DC
+  dw $08DE, $48DA, $08D7, $08D6
+  dw $88D5, $C8D4, $C8D1, $88CF
 ZoraJabuArt_Shutter_N:
-  dw $08C0, $08C1, $48C2, $08C3, $88C4, $48C0
-  dw $88C5, $C8C7, $88CA, $C8CB, $88CC, $C8C5
-  dw $88CD, $48CE, $0CF5, $0CF6, $08CF, $C8CD
-  dw $08D1, $88D4, $8CF7, $8CF8, $C8D4, $48D1
+  dw $88C0, $C8C1, $88C2, $C8C2, $88C1, $C8C0
+  dw $88C3, $C8C4, $88C5, $88C5, $88C4, $C8C3
+  dw $88C7, $08CA, $4CE5, $4CE6, $48CA, $C8C7
+  dw $88CC, $C8CD, $CCE7, $CCE8, $88CE, $C8CC
 ZoraJabuArt_Shutter_S:
-  dw $88D1, $08D4, $0CF5, $0CF6, $48D4, $C8D1
-  dw $08CD, $C8CE, $8CF7, $8CF8, $88CF, $48CD
-  dw $08C5, $48C7, $08CA, $48CB, $08CC, $48C5
-  dw $88C0, $88C1, $C8C2, $88C3, $08C4, $C8C0
+  dw $08CC, $48CD, $4CE5, $4CE6, $08CE, $48CC
+  dw $08C7, $88CA, $CCE7, $CCE8, $C8CA, $48C7
+  dw $08C3, $48C4, $08C5, $08C5, $08C4, $48C3
+  dw $08C0, $48C1, $08C2, $48C2, $08C1, $48C0
 ZoraJabuArt_Shutter_W:
-  dw $08D5, $48D6, $48D7, $08DA
-  dw $08DB, $C8DC, $88DD, $48DE
-  dw $88DF, $48E0, $8CF9, $CCFA
-  dw $08E2, $C8E4, $8CB5, $CCB6
-  dw $88E5, $48E6, $08E7, $C8DE
-  dw $88D5, $C8D6, $C8D7, $88DA
+  dw $48CF, $08D1, $08D4, $48D5
+  dw $C8D6, $C8D7, $88DA, $C8DB
+  dw $48DC, $48DD, $0CE9, $4CEA
+  dw $C8DC, $48DD, $CCF0, $4CF1
+  dw $48D6, $48D7, $08DA, $48DE
+  dw $C8CF, $88D1, $88D4, $C8D5
 ZoraJabuArt_Shutter_E:
-  dw $48DA, $08D7, $08D6, $48D5
-  dw $08DE, $C8DD, $88DC, $48DB
-  dw $8CF9, $CCFA, $08E0, $C8DF
-  dw $8CB5, $CCB6, $88E4, $48E2
-  dw $88DE, $48E7, $08E6, $C8E5
-  dw $C8DA, $88D7, $88D6, $C8D5
+  dw $08D5, $48D4, $48D1, $08CF
+  dw $88DB, $C8DA, $88D7, $88D6
+  dw $0CE9, $4CEA, $08DD, $08DC
+  dw $CCF0, $4CF1, $08DD, $88DC
+  dw $08DE, $48DA, $08D7, $08D6
+  dw $88D5, $C8D4, $C8D1, $88CF
 ZoraJabuArt_Grandexit_S:
-  dw $88D1, $08D4, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $48D4, $C8D1
-  dw $88D1, $08D4, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $48D4, $C8D1
-  dw $88D1, $08D4, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $48D4, $C8D1
-  dw $08CD, $C8CE, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $7FFF, $88CF, $48CD
-  dw $08C5, $48C7, $08CA, $08CA, $08CA, $48CB, $48CB, $48CB, $08CC, $48C5
-  dw $88C0, $88C1, $C8C2, $C8C2, $C8C2, $88C3, $88C3, $88C3, $08C4, $C8C0
+  dw $08CC, $48CD, $88CB, $88CB, $88CB, $88CB, $88CB, $88CB, $08CE, $48CC
+  dw $08CC, $48CD, $88CB, $88CB, $88CB, $88CB, $88CB, $88CB, $08CE, $48CC
+  dw $08CC, $48CD, $88CB, $88CB, $88CB, $88CB, $88CB, $88CB, $08CE, $48CC
+  dw $08C7, $88CA, $88CB, $88CB, $88CB, $88CB, $88CB, $88CB, $C8CA, $48C7
+  dw $08C3, $48C4, $08C5, $08C5, $08C5, $08C5, $08C5, $08C5, $08C4, $48C3
+  dw $08C0, $48C1, $08C2, $08C2, $08C2, $48C2, $48C2, $48C2, $08C1, $48C0
 ZoraJabuArt_StairUp_N:
   dw $8880, $C881, $8880, $C881, $8880, $C881
   dw $8882, $8883, $8882, $8883, $8882, $8883

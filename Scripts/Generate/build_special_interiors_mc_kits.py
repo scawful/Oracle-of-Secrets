@@ -37,8 +37,13 @@ def _blank_tile() -> list[list[int]]:
 def _clear_throat(grid: list[list[list[list[int]]]], coords: list[tuple[int, int]]) -> list[list[list[list[int]]]]:
     out = [[list(row) for row in r] for r in grid]
     for r, c in coords:
-        out[r][c] = _blank_tile()
+        out[r][c] = imc.solid_void_tile()
     return out
+
+
+def _fill_zero_as_void(grid: list[list[list[list[int]]]]) -> list[list[list[list[int]]]]:
+    """Map index-0 mask pixels inside opaque door frames/portals to index-1 dark shadow."""
+    return [[[ [1 if px == 0 else px for px in row] for row in t ] for t in row_list] for row_list in grid]
 
 
 def _synthesize_inner_nw(n_2x4: list[list[list[list[int]]]], w_4x2: list[list[list[list[int]]]]) -> list[list[list[list[int]]]]:
@@ -98,17 +103,17 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image, grave: Ima
     atlas.put_fixed_char(0x0D8, mouth_2x2[1][0])
     atlas.put_fixed_char(0x0D9, mouth_2x2[1][1])
 
-    # Doors in Slot 3 ($08) from minish_dungeon_04 (Passage, Key, Shutter)
+    # Doors in Slot 3 ($08) from minish_dungeon_03 matching Zora/Jabu temple stone walls (Passage, Key, Shutter)
     door_slots = [3, 2]
-    key_n_raw = imc.crop_patch_grid(md04, 336, 128, 6, 4, r_wall)
-    key_w_raw = imc.crop_patch_grid(md04, 448, 80, 4, 6, r_wall)
+    key_n_raw = imc.crop_patch_grid(md03, 336, 128, 6, 4, r_wall)
+    key_w_raw = imc.crop_patch_grid(md03, 448, 80, 4, 6, r_wall)
     pass_n_g = _clear_throat(key_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
     pass_w_g = _clear_throat(key_w_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
 
-    w_pass_n = atlas.alloc_grid(pass_n_g, 2, door_slots, transparent_word="$FFFF")
-    w_pass_s = [[mck.flip_word(w, fv=True) for w in row] for row in reversed(w_pass_n)]
-    w_pass_w = atlas.alloc_grid(pass_w_g, 2, door_slots, transparent_word="$FFFF")
-    w_pass_e = [[mck.flip_word(w, fh=True) for w in reversed(row)] for row in w_pass_w]
+    w_pass_n = atlas.alloc_grid(pass_n_g, 2, door_slots)
+    w_pass_s = [[imc.flip_door_word(w, fv=True) for w in row] for row in reversed(w_pass_n)]
+    w_pass_w = atlas.alloc_grid(pass_w_g, 2, door_slots)
+    w_pass_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_pass_w]
 
     def patch_center(base_w: list[list[str]], cells: list[tuple[int, int]], badge: list[list[list[list[int]]]]) -> list[list[str]]:
         wg = [list(r) for r in base_w]
@@ -122,13 +127,13 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image, grave: Ima
     w_cells = [(2, 2), (2, 3), (3, 2), (3, 3)]
     e_cells = [(2, 0), (2, 1), (3, 0), (3, 1)]
 
-    w_key_n = patch_center(w_pass_n, n_cells, imc.crop_patch_grid(md04, 352, 144, 2, 2, r_key))
-    w_key_s = patch_center(w_pass_s, s_cells, imc.crop_patch_grid(md04, 448, 128, 2, 2, r_key))
-    w_key_w = patch_center(w_pass_w, w_cells, imc.crop_patch_grid(md04, 464, 96, 2, 2, r_key))
-    w_key_e = patch_center(w_pass_e, e_cells, imc.crop_patch_grid(md04, 400, 96, 2, 2, r_key))
+    w_key_n = patch_center(w_pass_n, n_cells, imc.crop_patch_grid(md03, 352, 144, 2, 2, r_key))
+    w_key_s = patch_center(w_pass_s, s_cells, imc.crop_patch_grid(md03, 448, 128, 2, 2, r_key))
+    w_key_w = patch_center(w_pass_w, w_cells, imc.crop_patch_grid(md03, 464, 96, 2, 2, r_key))
+    w_key_e = patch_center(w_pass_e, e_cells, imc.crop_patch_grid(md03, 400, 96, 2, 2, r_key))
 
-    bars_h = imc.crop_patch_grid(md04, 304, 176, 2, 2, r_key)
-    bars_v = imc.crop_patch_grid(md04.convert("RGB").crop((304, 176, 320, 192)).rotate(90), 0, 0, 2, 2, r_key)
+    bars_h = imc.crop_patch_grid(md03, 304, 176, 2, 2, r_key)
+    bars_v = imc.crop_patch_grid(md03.convert("RGB").crop((304, 176, 320, 192)).rotate(90), 0, 0, 2, 2, r_key)
     w_shut_n = patch_center(w_pass_n, n_cells, bars_h)
     w_shut_s = patch_center(w_pass_s, s_cells, bars_h)
     w_shut_w = patch_center(w_pass_w, w_cells, bars_v)
@@ -204,6 +209,7 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image, grave: Ima
                 2: (ZORA_ROW2, ZORA_ROW2),
                 3: (None, ZORA_ROW3_HI),
                 4: (ZORA_ROW4_LO, None),
+                5: (None, ZORA_ROW2),
             }),
         },
         "door_frames": door_frames,
@@ -298,29 +304,36 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
     # Allocate Passage_W (0x010 West tp=$00!) first, reusing W outer rail on col 0!
     key_w_raw = imc.crop_patch_grid(mc01, 448, 160, 4, 6, r_wall, transparent_colors=mc_mag)
     pass_w_g = [[w_4x2[r % 2][0]] + key_w_raw[r][1:] for r in range(6)]
-    pass_w_g = _clear_throat(pass_w_g, [(2, 2), (2, 3), (3, 2), (3, 3)])
-    w_pass_w = atlas.alloc_grid(pass_w_g, 2, [2], transparent_word="$FFFF")
-    w_pass_e = [[mck.flip_word(w, fh=True) for w in reversed(row)] for row in w_pass_w]
+    pass_w_g = _fill_zero_as_void(_clear_throat(pass_w_g, [(2, 2), (2, 3), (3, 2), (3, 3)]))
+    w_pass_w = atlas.alloc_grid(pass_w_g, 2, [2])
+    w_pass_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_pass_w]
 
     # 10x6 Royal GrandExit S (0x010 South tp=$0A!): symmetric 5x6 half reusing S coping bottom + ornate pillars!
+    # All 60 cells must be opaque (zero $FFFF) so vanilla obj2656 brown planks never bleed through!
     grand_half = imc.crop_patch_grid(mc01, 320, 208, 5, 6, r_wall, transparent_colors=mc_mag)
-    # Col 0 shares S/W exterior border vertically; rows 0..3 cols 3..4 are transparent open threshold
     for r in range(6):
         if r >= 2:
             grand_half[r][0] = s_2x4[r - 2][0]
     grand_s_raw = [row + [imc.flip_tile8(t, True, False) for t in reversed(row)] for row in grand_half]
-    grand_s_raw = _clear_throat(grand_s_raw, [(r, c) for r in (0, 1, 2, 3) for c in (3, 4, 5, 6)])
-    w_grand_s = atlas.alloc_grid(grand_s_raw, 2, [2], transparent_word="$FFFF")
+    grand_s_raw = _fill_zero_as_void(
+        _clear_throat(grand_s_raw, [(r, c) for r in (0, 1, 2, 3) for c in (3, 4, 5, 6)] + [(2, 2), (2, 7)])
+    )
+    w_grand_s = atlas.alloc_grid(grand_s_raw, 2, [2])
 
-    # Passage_N/S: reuse N wall tiles for top/side frames with clear central arch if space remains
+    # Passage_N/S: reuse N wall tiles for top/side frames with opaque solid dark portal throat
+    void_w = atlas.alloc_tile(imc.solid_void_tile(), 2, [2])
     n_col = wall_classes["001"]
     w_pass_n = [[n_col[(c % 2) * 4 + r] for c in range(6)] for r in range(4)]
-    w_pass_n[2][2] = w_pass_n[2][3] = w_pass_n[3][2] = w_pass_n[3][3] = "$FFFF"
-    w_pass_s = [[mck.flip_word(w, fv=True) for w in row] for row in reversed(w_pass_n)]
+    w_pass_n[2][2] = w_pass_n[2][3] = w_pass_n[3][2] = w_pass_n[3][3] = void_w
+    w_pass_s = [[imc.flip_door_word(w, fv=True) for w in row] for row in reversed(w_pass_n)]
 
     # Compact optional Key/Shutter overlays reusing Passage framing if slots remain, else clean fallback
     if len(atlas.free_queues[2]) >= 8:
-        key_n_b = atlas.alloc_grid(imc.crop_patch_grid(mc01, 336, 144, 2, 2, r_key, transparent_colors=mc_mag), 3, [2], transparent_word="$FFFF")
+        key_n_b = atlas.alloc_grid(
+            _fill_zero_as_void(imc.crop_patch_grid(mc01, 336, 144, 2, 2, r_key, transparent_colors=mc_mag)),
+            3,
+            [2],
+        )
         w_key_n = [list(r) for r in w_pass_n]
         w_key_n[2][2], w_key_n[2][3], w_key_n[3][2], w_key_n[3][3] = key_n_b[0][0], key_n_b[0][1], key_n_b[1][0], key_n_b[1][1]
     else:

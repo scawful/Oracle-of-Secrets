@@ -141,14 +141,28 @@ def read_room_floor_chars(rom: bytes, rooms: list[int]) -> set[int]:
     return chars
 
 
+def resolve_traces_dir(traces_dir: Path | None = None) -> Path:
+    """Return an existing room trace directory (preferring fresh /tmp/oos-fix-work/traces)."""
+    if traces_dir is not None:
+        return traces_dir
+    for cand in (
+        Path("/tmp/oos-fix-work/traces"),
+        Path("/tmp/oos-interiors-audit/traces"),
+    ):
+        if cand.is_dir() and any(cand.glob("room_*.json")):
+            return cand
+    return Path("/tmp/oos-interiors-audit/traces")
+
+
 def compute_safe_free_pool(
     rooms: list[int],
     slots: list[int],
-    traces_dir: Path = Path("/tmp/oos-interiors-audit/traces"),
+    traces_dir: Path | None = None,
     extra_reserve: set[int] | None = None,
     rom: bytes | None = None,
 ) -> dict[int, list[int]]:
     """Compute sorted safe free char IDs per VRAM slot from room traces + floors."""
+    traces_dir = resolve_traces_dir(traces_dir)
     used: set[int] = set(SLOT0_ALWAYS_RESERVE)
     if extra_reserve:
         used |= extra_reserve
@@ -164,10 +178,12 @@ def compute_safe_free_pool(
     wall_oids -= {0x005, 0x006, 0x007, 0x008, 0x067, 0x068}
     # 0x03A, 0x03B, 0x076, 0x077, 0x081, 0x082, 0x05D, 0x0E1 are remapped walls/trims
     # Wait: 0x0E1 IS a chest/platform in some rooms unless it's vanilla 4x4; check nonwall safely!
+    traced_count = 0
     for r in rooms:
         tp = traces_dir / f"room_{r:03X}.json"
         if not tp.is_file():
             continue
+        traced_count += 1
         doc = json.loads(tp.read_text(encoding="utf-8"))
         for case in doc.get("cases", []):
             oid = int(case["object_id"], 16)
@@ -175,12 +191,26 @@ def compute_safe_free_pool(
                 continue
             for tile in case.get("tiles", []):
                 used.add(int(tile["tile_id"], 16) & 0x03FF)
+    if rooms and traced_count == 0:
+        print(f"[warn] compute_safe_free_pool: 0/{len(rooms)} traces found in {traces_dir}")
 
     pool: dict[int, list[int]] = {}
     for sl in slots:
         base = sl * 0x40
         pool[sl] = [c for c in range(base, base + 0x40) if c not in used]
     return pool
+
+
+def solid_void_tile() -> list[list[int]]:
+    """Return an opaque 8x8 tile using palette index 1 (deepest shadow/black void)."""
+    return [[1] * 8 for _ in range(8)]
+
+
+def flip_door_word(word_str: str, *, fh: bool = False, fv: bool = False) -> str:
+    """Flip a door pattern tile word while preserving $FFFF sentinel (never emit $7FFF/$BFFF)."""
+    if word_str.strip().upper() in ("$FFFF", "0XFFFF", "FFFF"):
+        return "$FFFF"
+    return mck.flip_word(word_str, fh=fh, fv=fv)
 
 
 def flip_tile8(tile: list[list[int]], hflip: bool, vflip: bool) -> list[list[int]]:
@@ -227,24 +257,61 @@ def crop_patch_grid(
     vflip: bool = False,
     forbid_zero: bool = True,
     transparent_colors: set[tuple[int, int, int]] | None = None,
+    flood_exterior: bool = False,
+    exterior_tol: int = 24,
 ) -> list[list[list[list[int]]]]:
     """Crop tw x th grid of 8x8 indexed tiles from donor RGBA/RGB sheet."""
     im_rgb = im.convert("RGB")
+    pw, ph = tw * 8, th * 8
+    patch_full = im_rgb.crop((x, y, x + pw, y + ph))
+    full_pxs = patch_full.load()
+
+    exterior_mask = [[False] * pw for _ in range(ph)]
+    if flood_exterior:
+        from collections import deque
+
+        def _is_ext_bg(rgb: tuple[int, int, int]) -> bool:
+            if transparent_colors:
+                return any(
+                    max(abs(rgb[0] - tr), abs(rgb[1] - tg), abs(rgb[2] - tb)) <= exterior_tol
+                    for tr, tg, tb in transparent_colors
+                )
+            return min(rgb[0], rgb[1], rgb[2]) >= 232
+
+        q: deque[tuple[int, int]] = deque()
+        for bx in range(pw):
+            for by in (0, ph - 1):
+                if not exterior_mask[by][bx] and _is_ext_bg(full_pxs[bx, by]):
+                    exterior_mask[by][bx] = True
+                    q.append((bx, by))
+        for by in range(ph):
+            for bx in (0, pw - 1):
+                if not exterior_mask[by][bx] and _is_ext_bg(full_pxs[bx, by]):
+                    exterior_mask[by][bx] = True
+                    q.append((bx, by))
+        while q:
+            cx, cy = q.popleft()
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nx, ny = cx + dx, cy + dy
+                if 0 <= nx < pw and 0 <= ny < ph and not exterior_mask[ny][nx]:
+                    if _is_ext_bg(full_pxs[nx, ny]):
+                        exterior_mask[ny][nx] = True
+                        q.append((nx, ny))
+
     raw_grid: list[list[list[list[int]]]] = []
     for tr in range(th):
         row_list: list[list[list[int]]] = []
         for tc in range(tw):
-            patch = im_rgb.crop((x + tc * 8, y + tr * 8, x + (tc + 1) * 8, y + (tr + 1) * 8))
-            if transparent_colors:
+            if transparent_colors or flood_exterior:
                 t = [[0] * 8 for _ in range(8)]
-                pxs = patch.load()
                 for py in range(8):
+                    sy = tr * 8 + py
                     for px in range(8):
-                        rgb = pxs[px, py]
-                        if rgb in transparent_colors:
+                        sx = tc * 8 + px
+                        rgb = full_pxs[sx, sy]
+                        if exterior_mask[sy][sx] or (transparent_colors and rgb in transparent_colors):
                             t[py][px] = 0
                         else:
-                            # Nearest ramp index in 1..7
                             best_i = 1
                             best_d = 1 << 30
                             for idx, rc in enumerate(ramp_rgb[1:], 1):
@@ -254,6 +321,7 @@ def crop_patch_grid(
                                     best_i = idx
                             t[py][px] = best_i
             else:
+                patch = patch_full.crop((tc * 8, tr * 8, (tc + 1) * 8, (tr + 1) * 8))
                 t = mck.quantize_tile(patch, ramp_rgb, forbid_zero=forbid_zero)
             row_list.append(t)
         raw_grid.append(row_list)
@@ -365,6 +433,59 @@ class TileAtlas:
         return tt
 
 
+def build_interior_4tile_diagonals(
+    north_2x4: list[list[list[list[int]]]],
+) -> tuple[
+    list[list[int]], list[list[int]], list[list[int]], list[list[int]], list[list[int]]
+]:
+    """Synthesize clean 45-degree 5-tile diagonal rock/timber column without bright white outer halos
+    or opaque floor wedges (floor side stays transparent index 0 past a 2px ambient cast shadow)."""
+    profile = [[0] * 16 for _ in range(32)]
+    for tr in range(4):
+        for tc in range(2):
+            for py in range(8):
+                for px in range(8):
+                    profile[tr * 8 + py][tc * 8 + px] = north_2x4[tr][tc][py][px]
+
+    rock_tiles: list[list[list[int]]] = []
+    for k in range(4):
+        g = [[0] * 8 for _ in range(8)]
+        for y in range(8):
+            for x in range(8):
+                d = k * 8 + x + y
+                u = (x - y) & 15
+                if d == 0:
+                    g[y][x] = 0
+                elif d == 1:
+                    v0 = profile[0][u]
+                    g[y][x] = 1 if v0 == 0 else min(v0, 2)
+                elif d <= 34:
+                    y_ref = min(31, int((d - 1) * 31 / 33))
+                    v = profile[y_ref][u]
+                    if v == 0:
+                        v = 1
+                    if d >= 33 and v > 2:
+                        v = 2
+                    g[y][x] = v
+                elif d <= 36:
+                    g[y][x] = 1
+                else:
+                    g[y][x] = 0
+        rock_tiles.append(g)
+
+    w4 = [[0] * 8 for _ in range(8)]
+    for y in range(8):
+        for x in range(8):
+            s = x + y
+            if s <= 1:
+                w4[y][x] = 1
+            elif s == 2:
+                w4[y][x] = 2
+            else:
+                w4[y][x] = 0
+    return rock_tiles[0], rock_tiles[1], rock_tiles[2], rock_tiles[3], w4
+
+
 def build_4tile_wall_classes(
     atlas: TileAtlas,
     slot_order: list[int],
@@ -468,8 +589,8 @@ def build_4tile_wall_classes(
     if not include_diagonals:
         return classes
 
-    # Seamless 45-degree diagonals (009..014) synthesized from north_2x4
-    d0, d1, d2, d3, dfill = mck.build_seamless_mc_diagonals(north_2x4)
+    # Seamless 45-degree diagonals (009..014) synthesized cleanly from north_2x4
+    d0, d1, d2, d3, dfill = build_interior_4tile_diagonals(north_2x4)
     if diag_floor_tile is not None:
         dfill = diag_floor_tile
     d_pal = diag_pal if diag_pal is not None else pal

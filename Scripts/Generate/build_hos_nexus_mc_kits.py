@@ -23,21 +23,19 @@ NEXUS_ROOMS = [0x020]
 # Warm Sacred Timber (Maku Heartwood) — fixes bright-green Pal 0x16 LO rows while
 # keeping Row 2 LO == HI monotonic and preserving Row 6 LO chests & Row 7 LO water.
 HOS_ROW2_WORDS = [0x0843, 0x0C87, 0x110C, 0x1591, 0x1E36, 0x2AFC, 0x577F]
+HOS_ROW3_LO_METALLIC = [0x18C6, 0x2D6B, 0x5294, 0x77BD, 0x252F, 0x1AD5, 0x29F5]
 HOS_ROW3_HI = [0x0C43, 0x1486, 0x1928, 0x21E9, 0x2E6C, 0x3F11, 0x5777]
 HOS_ROW4_WORDS = [0x0843, 0x10A6, 0x1509, 0x196C, 0x2610, 0x32B5, 0x4F39]
-HOS_ROW5_LO = [0x0C42, 0x1485, 0x1D08, 0x29AC, 0x3A50, 0x4F15, 0x677B]
-HOS_ROW5_HI = [0x1486, 0x1CE8, 0x256C, 0x35F0, 0x4674, 0x5719, 0x6FBE]
+# Keep Row 2 LO untouched for 0x012 teal runner; put warm oak timber in Row 5 LO/HI for Wing 1 Slot-0 doors & Slot-2 windows.
+HOS_ROW5_LO = list(HOS_ROW2_WORDS)
+HOS_ROW5_HI = [0x0843, 0x0C87, 0x110C, 0x1591, 0x1E36, 0x2AFC, 0x475E]
 HOS_ROW7_HI = [0x0C42, 0x1505, 0x1D88, 0x2A0C, 0x3A91, 0x4F16, 0x677B]
-
-
-def _blank_tile() -> list[list[int]]:
-    return [[0] * 8 for _ in range(8)]
 
 
 def _clear_throat_tiles(grid: list[list[list[list[int]]]], coords: list[tuple[int, int]]) -> list[list[list[list[int]]]]:
     out = [[list(row) for row in r] for r in grid]
     for r, c in coords:
-        out[r][c] = _blank_tile()
+        out[r][c] = imc.solid_void_tile()
     return out
 
 
@@ -90,7 +88,7 @@ def build_wing1() -> dict[str, object]:
     mi04 = Image.open(imc.resolve_donor("minish_inside_04.png"))
 
     ramp_wall = swk.ramp_rgb_from_words(HOS_ROW2_WORDS)
-    ramp_key = swk.ramp_rgb_from_words(HOS_ROW3_HI)
+    ramp_key = swk.ramp_rgb_from_words(HOS_ROW3_LO_METALLIC)
 
     all_w1_rooms = HOS_ROOMS + NEXUS_ROOMS
     # Reserve $09D, $0B8, $0B9 (windows), plus $008/$018/$02E/$02F/$03E/$03F/$019/$01A in Slot 0,
@@ -160,9 +158,9 @@ def build_wing1() -> dict[str, object]:
     key_w_badge = imc.crop_patch_grid(md03, 448 + 16, 80 + 16, 2, 2, ramp_key)
     key_e_badge = imc.crop_patch_grid(md03, 400, 80 + 16, 2, 2, ramp_key)
 
-    # Shutter bars from md03 [304, 168, 16, 16] (N/S) and 90-deg rotated for W/E
-    bars_h_patch = md03.convert("RGB").crop((304, 168, 320, 184))
-    bars_h = imc.crop_patch_grid(md03, 304, 168, 2, 2, ramp_key)
+    # Shutter bars from md03 [304, 176, 16, 16] (N/S) and 90-deg rotated for W/E
+    bars_h_patch = md03.convert("RGB").crop((304, 176, 320, 192))
+    bars_h = imc.crop_patch_grid(md03, 304, 176, 2, 2, ramp_key)
     bars_v_img = bars_h_patch.rotate(90)
     bars_v = imc.crop_patch_grid(bars_v_img, 0, 0, 2, 2, ramp_key)
 
@@ -172,16 +170,16 @@ def build_wing1() -> dict[str, object]:
         badge_grid: list[list[list[list[int]]]],
         badge_pal: int,
     ) -> list[list[str]]:
-        wgrid = atlas.alloc_grid(base_grid, 2, door_slots, transparent_word="$FFFF")
+        wgrid = atlas.alloc_grid(base_grid, 5, door_slots)
         bwords = atlas.alloc_grid(badge_grid, badge_pal, door_slots)
         for idx, (r, c) in enumerate(badge_cells):
             wgrid[r][c] = bwords[idx // 2][idx % 2]
         return wgrid
 
-    w_pass_n = atlas.alloc_grid(pass_n_grid, 2, door_slots, transparent_word="$FFFF")
-    w_pass_s = atlas.alloc_grid(pass_s_grid, 2, door_slots, transparent_word="$FFFF")
-    w_pass_w = atlas.alloc_grid(pass_w_grid, 2, door_slots, transparent_word="$FFFF")
-    w_pass_e = atlas.alloc_grid(pass_e_grid, 2, door_slots, transparent_word="$FFFF")
+    w_pass_n = atlas.alloc_grid(pass_n_grid, 5, door_slots)
+    w_pass_s = atlas.alloc_grid(pass_s_grid, 5, door_slots)
+    w_pass_w = atlas.alloc_grid(pass_w_grid, 5, door_slots)
+    w_pass_e = atlas.alloc_grid(pass_e_grid, 5, door_slots)
 
     w_key_n = alloc_door_with_badge(key_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)], key_n_badge, 3)
     w_key_s = alloc_door_with_badge(key_s_raw, [(0, 2), (0, 3), (1, 2), (1, 3)], key_s_badge, 3)
@@ -197,12 +195,10 @@ def build_wing1() -> dict[str, object]:
     cr_n = _overlay_cracks(_make_grid_6x4_from_walls(n_2x4), [(2, 2), (2, 3), (3, 2), (3, 3)], vertical=True)
     cr_w = _overlay_cracks(_make_grid_4x6_from_walls(w_4x2), [(2, 2), (2, 3), (3, 2), (3, 3)], vertical=False)
 
-    w_cr_n = atlas.alloc_grid(cr_n, 2, door_slots)
-    w_cr_s = [list(reversed([imc.mck.flip_word(w, fv=True) for w in row])) for row in reversed(w_cr_n)]
-    # Preserve horizontal column order on V-flip
-    w_cr_s = [[imc.mck.flip_word(w, fv=True) for w in row] for row in reversed(w_cr_n)]
-    w_cr_w = atlas.alloc_grid(cr_w, 2, door_slots)
-    w_cr_e = [[imc.mck.flip_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
+    w_cr_n = atlas.alloc_grid(cr_n, 5, door_slots)
+    w_cr_s = [[imc.flip_door_word(w, fv=True) for w in row] for row in reversed(w_cr_n)]
+    w_cr_w = atlas.alloc_grid(cr_w, 5, door_slots)
+    w_cr_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
 
     stamps = {
         "Passage_N": w_pass_n,
@@ -281,6 +277,12 @@ def build_wing1() -> dict[str, object]:
         "base_palette": "0x16",
         "private_row": None,
         "sheets": sheets_spec,
+        "sync_streams": [
+            {"remap_from": "0x00", "symbol": "WallSel_KitRemap_hos_timber_a_slot0"},
+            {"remap_from": "0x0A", "symbol": "WallSel_KitRemap_hos_timber_a_slot0"},
+            {"remap_from": "0x10", "symbol": "WallSel_KitRemap_hos_timber_a_slot2"},
+            {"remap_from": "0x15", "symbol": "WallSel_KitRemap_hos_timber_a_slot2"},
+        ],
         "char_map": {},
         "in_place": in_place,
         "tile_types": tile_types,
@@ -310,7 +312,11 @@ def build_wing1() -> dict[str, object]:
         "private_row": None,
         "sheets": [],
         "sync_streams": [
+            {"remap_from": "0x00", "symbol": "WallSel_KitRemap_hos_timber_a_slot0"},
+            {"remap_from": "0x61", "symbol": "WallSel_KitRemap_hos_timber_a_slot0"},
             {"remap_from": "0x01", "symbol": "WallSel_KitRemap_hos_timber_a_slot1"},
+            {"remap_from": "0x10", "symbol": "WallSel_KitRemap_hos_timber_a_slot2"},
+            {"remap_from": "0x13", "symbol": "WallSel_KitRemap_hos_timber_a_slot2"},
         ],
         "char_map": {},
         "in_place": sorted({f"{c:03X}" for c in atlas.allocated[1]}),

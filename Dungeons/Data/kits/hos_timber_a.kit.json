@@ -30,7 +30,7 @@
    "remap_from": "0x61",
    "copy_of": "0x61",
    "source": "hos_timber_a.slot0.txt",
-   "decoded_sha256": "e9b28617de416fd76b3ea2cd1db0ab554cee43434c7f40374c0b96a7d556c4ee"
+   "decoded_sha256": "7f164fadcc26923b3b0e1adb136fcdf3ff1d35059649f991aacf68b136735b23"
   },
   {
    "slot": 1,
@@ -38,7 +38,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "hos_timber_a.slot1.txt",
-   "decoded_sha256": "324580f4f31352e4b0c99096bf4fee554e273989a47581c4ab6988600f6fa260"
+   "decoded_sha256": "f91aec6071a037384ee65227c5c871d6fc98ed517d2b19283966aa63c5852790"
   },
   {
    "slot": 2,
@@ -46,7 +46,25 @@
    "remap_from": "0x13",
    "copy_of": "0x13",
    "source": "hos_timber_a.slot2.txt",
-   "decoded_sha256": "9275f56d692c9d8e298d151442bcc5f651fd9cefa73691f9fa712e715b4642ec"
+   "decoded_sha256": "434168e8428c08696a9bc641f590563fd76e25d732fc6b4df17a58e002b70e7b"
+  }
+ ],
+ "sync_streams": [
+  {
+   "remap_from": "0x00",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
+  },
+  {
+   "remap_from": "0x0A",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
+  },
+  {
+   "remap_from": "0x10",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
+   "remap_from": "0x15",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
   }
  ],
  "char_map": {},
@@ -162,6 +180,11 @@
   "081",
   "082",
   "083",
+  "084",
+  "085",
+  "086",
+  "087",
+  "088",
   "09D",
   "0B8",
   "0B9"
@@ -277,25 +300,25 @@
    {
     "first": 45,
     "words": [
-     "$0C42",
-     "$1485",
-     "$1D08",
-     "$29AC",
-     "$3A50",
-     "$4F15",
-     "$677B"
+     "$0843",
+     "$0C87",
+     "$110C",
+     "$1591",
+     "$1E36",
+     "$2AFC",
+     "$577F"
     ]
    },
    {
     "first": 53,
     "words": [
-     "$1486",
-     "$1CE8",
-     "$256C",
-     "$35F0",
-     "$4674",
-     "$5719",
-     "$6FBE"
+     "$0843",
+     "$0C87",
+     "$110C",
+     "$1591",
+     "$1E36",
+     "$2AFC",
+     "$475E"
     ]
    },
    {

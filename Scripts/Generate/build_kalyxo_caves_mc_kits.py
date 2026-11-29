@@ -2,6 +2,7 @@
 """Build Wing 2 MC 4-tile kits: Kalyxo Caves ($8C-$8E, $9D-$9F) + Graveyard Cavern ($A6)."""
 from __future__ import annotations
 
+from collections import deque
 import hashlib
 import json
 import sys
@@ -41,9 +42,10 @@ CAVE_PALS: dict[str, dict[str, object]] = {
         "bs": "0x06",
         "pal": "0x18",
         "copy_offset": "0x0870",
-        "row2": [0x0843, 0x1086, 0x18E9, 0x254D, 0x35D2, 0x4E77, 0x6F7E],  # warm umber cavern doors
+        "row2": [0x0842, 0x10A5, 0x1908, 0x216A, 0x2DCE, 0x3E52, 0x52D6],  # olive-stone cavern doors harmonized with MinishCave2 walls
         "row3_hi": [0x0842, 0x1485, 0x1D08, 0x298B, 0x3A2F, 0x4ED5, 0x677B],  # bronze/stone lock
         "row4_lo": [0x0C43, 0x14A6, 0x1D09, 0x256C, 0x2DCF, 0x3E54, 0x56D8],  # neutral clay (replaces neon yellow!)
+        "row5_lo": [0x0842, 0x10A5, 0x1908, 0x216A, 0x2DCE, 0x4273, 0x677B],  # matched to row5_hi for lower diagonal trims
         "row5_hi": [0x0842, 0x10A5, 0x1908, 0x216A, 0x2DCE, 0x4273, 0x677B],  # rich MinishCave2 rock
         "rooms": CAVES_8C_ROOMS,
         "note": "Kalyxo Light World Regional Caves ($8C, 23 rooms, Bank $64): MinishCave2 walls + Cave DFR1 doors + Cavern Arch.",
@@ -112,9 +114,65 @@ CAVE_PALS: dict[str, dict[str, object]] = {
     },
 }
 
-GRAVEYARD_ROW2 = [0x1063, 0x18A5, 0x2128, 0x2D8B, 0x3A0E, 0x4E92, 0x6337]  # weathered crypt slate matching wall coping
+GRAVEYARD_ROW2 = [0x0C62, 0x14C5, 0x1D27, 0x298A, 0x360D, 0x46B1, 0x5735]  # weathered forest-slate doors matching crypt stone
 GRAVEYARD_ROW3_HI = [0x0C62, 0x18C5, 0x2548, 0x35CC, 0x4650, 0x5AF5, 0x737B]
 GRAVEYARD_ROW5_HI = [0x0C62, 0x14C5, 0x2148, 0x31CC, 0x4250, 0x56F5, 0x739B]
+GRAVEYARD_ROW7_DARK_HI = [0x0842, 0x1084, 0x14C6, 0x1D08, 0x214A, 0x0842, 0x0842]  # dark crypt void for $015 Ceiling (fixes green #84ad73)
+CAVE_ROW3_LO_METALLIC = [0x18C6, 0x2D6B, 0x5294, 0x77BD, 0x252F, 0x1AD5, 0x29F5]
+CAVE2_EXTERIOR_BG = {(255, 239, 114)}
+
+
+def _clean_cave2_exterior(grid: list[list[list[list[int]]]]) -> list[list[list[list[int]]]]:
+    """Strip exterior MinishCave2 grass-lip fringe (>=4 touching index 0) and 1px seam spurs."""
+    rows_n, cols_n = len(grid), len(grid[0])
+    w_px, h_px = cols_n * 8, rows_n * 8
+    buf = [[grid[y // 8][x // 8][y % 8][x % 8] for x in range(w_px)] for y in range(h_px)]
+    q = deque((y, x) for y in range(h_px) for x in range(w_px) if buf[y][x] == 0)
+    while q:
+        y, x = q.popleft()
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < h_px and 0 <= nx < w_px and buf[ny][nx] >= 4:
+                buf[ny][nx] = 0
+                q.append((ny, nx))
+    for _ in range(4):
+        rm = [
+            (y, x)
+            for y in range(h_px)
+            for x in range(w_px)
+            if buf[y][x] != 0
+            and sum(
+                1
+                for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                if 0 <= y + dy < h_px and 0 <= x + dx < w_px and buf[y + dy][x + dx] != 0
+            )
+            <= 1
+        ]
+        if not rm:
+            break
+        for y, x in rm:
+            buf[y][x] = 0
+    return [[[[buf[tr * 8 + py][tc * 8 + px] for px in range(8)] for py in range(8)] for tc in range(cols_n)] for tr in range(rows_n)]
+
+
+def _crop_cave2(
+    cave2: Image.Image,
+    x: int,
+    y: int,
+    cols: int,
+    rows: int,
+    ramp: list[tuple[int, int, int]],
+    *,
+    hflip: bool = False,
+    vflip: bool = False,
+) -> list[list[list[list[int]]]]:
+    """Crop MinishCave2 patch with exterior plateau flood-mask and grass-fringe cleanup."""
+    raw = imc.crop_patch_grid(
+        cave2, x, y, cols, rows, ramp,
+        hflip=hflip, vflip=vflip,
+        transparent_colors=CAVE2_EXTERIOR_BG, flood_exterior=True, exterior_tol=18,
+    )
+    return _clean_cave2_exterior(raw)
 
 
 def _blank_tile() -> list[list[int]]:
@@ -124,7 +182,7 @@ def _blank_tile() -> list[list[int]]:
 def _clear_throat_tiles(grid: list[list[list[list[int]]]], coords: list[tuple[int, int]]) -> list[list[list[list[int]]]]:
     out = [[list(row) for row in r] for r in grid]
     for r, c in coords:
-        out[r][c] = _blank_tile()
+        out[r][c] = imc.solid_void_tile()
     return out
 
 
@@ -176,20 +234,21 @@ def _build_cave_dfr1(
     door_pal: int = 2,
     key_pal: int = 3,
     include_sealed: bool = True,
+    ex24: Image.Image | None = None,
 ) -> dict[str, str]:
-    """Extract unified Cave DFR1 doors from minish_dungeon_04 + wall-matched Cracked faces."""
-    # Deduplicate symmetric N/S and W/E stone jamb frames cleanly via H/V reflection (preserving
-    # upright directional keyhole/seal/bar badges in the center 2x2 per R2!).
-    key_n_raw = imc.crop_patch_grid(md04, 336, 128, 6, 4, ramp_wall)
-    key_w_raw = imc.crop_patch_grid(md04, 448, 80, 4, 6, ramp_wall)
+    """Extract unified Cave DFR1 doors from ex24 + md04 badges + wall-matched Cracked faces."""
+    ex24_img = ex24 if ex24 is not None else Image.open(imc.resolve_donor("minish_example_24.png"))
+    # True Minish Cap rounded cavern archways (hflip=True for West; N/W reflected cleanly to S/E).
+    open_n_raw = imc.crop_patch_grid(ex24_img, 208, 16, 6, 4, ramp_wall)
+    open_w_raw = imc.crop_patch_grid(ex24_img, 272, 80, 4, 6, ramp_wall, hflip=True)
 
-    pass_n_grid = _clear_throat_tiles(key_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
-    pass_w_grid = _clear_throat_tiles(key_w_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
+    pass_n_grid = _clear_throat_tiles(open_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
+    pass_w_grid = _clear_throat_tiles(open_w_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
 
-    w_pass_n = atlas.alloc_grid(pass_n_grid, door_pal, door_slots, transparent_word="$FFFF")
-    w_pass_s = [[mck.flip_word(w, fv=True) for w in row] for row in reversed(w_pass_n)]
-    w_pass_w = atlas.alloc_grid(pass_w_grid, door_pal, door_slots, transparent_word="$FFFF")
-    w_pass_e = [[mck.flip_word(w, fh=True) for w in reversed(row)] for row in w_pass_w]
+    w_pass_n = atlas.alloc_grid(pass_n_grid, door_pal, door_slots)
+    w_pass_s = [[imc.flip_door_word(w, fv=True) for w in row] for row in reversed(w_pass_n)]
+    w_pass_w = atlas.alloc_grid(pass_w_grid, door_pal, door_slots)
+    w_pass_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_pass_w]
 
     key_n_badge = imc.crop_patch_grid(md04, 336 + 16, 128 + 16, 2, 2, ramp_key)
     key_s_badge = imc.crop_patch_grid(md04, 432 + 16, 128, 2, 2, ramp_key)
@@ -233,20 +292,20 @@ def _build_cave_dfr1(
     n_wall_words = [[n_col[(c % 2) * 4 + r] for c in range(6)] for r in range(4)]
     w_wall_words = [[w_row[(r % 2) * 4 + c] for c in range(4)] for r in range(6)]
 
-    n_2x4_p = imc.crop_patch_grid(cave2, 288, 64, 2, 4, ramp_wall)
-    w_4x2_p = imc.crop_patch_grid(cave2, 192, 64, 4, 2, ramp_wall)
+    n_2x4_p = _crop_cave2(cave2, 288, 64, 2, 4, ramp_wall)
+    w_4x2_p = _crop_cave2(cave2, 192, 64, 4, 2, ramp_wall)
     cr_n_2x2 = [row[2:4] for row in _overlay_cracks([[n_2x4_p[r][c % 2] for c in range(6)] for r in range(4)], n_cells, True)[2:4]]
     wall_pal = (int(n_col[0].lstrip("$"), 16) >> 10) & 7
     w_cr_n = patch_center_2x2(n_wall_words, n_cells, cr_n_2x2, wall_pal)
-    w_cr_s = [[mck.flip_word(w, fv=True) for w in row] for row in reversed(w_cr_n)]
+    w_cr_s = [[imc.flip_door_word(w, fv=True) for w in row] for row in reversed(w_cr_n)]
     if include_sealed:
         cr_w_2x2 = [row[2:4] for row in _overlay_cracks([[w_4x2_p[r % 2][c] for c in range(4)] for r in range(6)], w_cells, False)[2:4]]
         w_cr_w = patch_center_2x2(w_wall_words, w_cells, cr_w_2x2, wall_pal)
-        w_cr_e = [[mck.flip_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
+        w_cr_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
     else:
         cr_w_rot = [[imc.flip_tile8(cr_n_2x2[c][r], False, False) for c in range(2)] for r in range(2)]
         w_cr_w = patch_center_2x2(w_wall_words, w_cells, cr_w_rot, wall_pal)
-        w_cr_e = [[mck.flip_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
+        w_cr_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
 
     if include_sealed:
         seal_badge = imc.crop_patch_grid(md04, 400, 128, 2, 2, ramp_wall)
@@ -302,96 +361,64 @@ def build_wing2() -> dict[str, object]:
     """Build $8C..$8E/$9D..$9F shared cave kits + $A6 graveyard cavern kit."""
     rom = imc.resolve_base_rom()
     md04 = Image.open(imc.resolve_donor("minish_dungeon_04.png"))
+    ex24 = Image.open(imc.resolve_donor("minish_example_24.png"))
     cave2 = Image.open(imc.resolve_donor("MinishCave2.png"))
     grave = Image.open(imc.resolve_donor("minish_graveyard_01.png"))
 
     # ---- PART A: $8C kalyxo_regional_caves + 5 siblings ($8D/$8E/$9D/$9E/$9F) ----
-    pools = imc.compute_safe_free_pool(ALL_SHARED_CAVE_ROOMS, [0, 1, 3], rom=rom)
-    # Remove already-used $8C kalyxo_regional_caves chars from free pools so we don't clobber existing rock walls!
-    existing_kit = json.loads((imc.KITS_DIR / "kalyxo_regional_caves.kit.json").read_text(encoding="utf-8"))
-    existing_words = json.loads((imc.WALL_PROFILES_DIR / "kalyxo_regional_caves.words.json").read_text(encoding="utf-8"))
-
-    # Reserve 0x0C8,0x0C9,0x0D8,0x0D9 for CaveMouth_26F6 upgrade (all 4 are safe in Caves+10D Slot 3!)
-    for cid in imc.CAVEMOUTH_TOP_CHARS:
-        assert cid in pools[3], f"CaveMouth char ${cid:03X} unexpectedly blocked!"
-        pools[3].remove(cid)
-
-    # Identify ONLY the core 4-tile wall/corner/diag chars (excluding 05D & door tiles on re-runs!)
-    core_wall_chars = {
-        int(w.lstrip("$"), 16) & 0x3FF
-        for cls, ws in existing_words["classes"].items()
-        if cls != "05D"
-        for w in ws
-    }
-
-    # Relocate conflicting 0x062/0x063 (used by 0x13D 0x0CA) into safe Slot 1 free cells if still present
-    char_remap: dict[int, int] = {}
-    reloc_candidates = [c for c in pools[1] if c not in core_wall_chars]
-    for old_c in (0x062, 0x063):
-        if old_c in core_wall_chars:
-            char_remap[old_c] = reloc_candidates.pop(0)
-    if char_remap:
-        print("[W2] Relocating 0x13D conflict chars:", ", ".join(f"{k:03X}->{v:03X}" for k, v in char_remap.items()))
-
-    # Load vanilla $02 (Slot 0) and existing $8C Slot 1 & Slot 3 tiles (keeping ONLY core_wall_chars!)
+    pools = imc.compute_safe_free_pool(
+        ALL_SHARED_CAVE_ROOMS,
+        [0, 1, 3],
+        extra_reserve={0x062, 0x063, *imc.CAVEMOUTH_TOP_CHARS},
+        rom=rom,
+    )
     atlas = imc.TileAtlas(rom, {0: 0x02, 1: 0x03, 3: 0x0B}, pools)
-    s1_existing = mck.txt_to_tiles((imc.KITS_DIR / "kalyxo_regional_caves.slot1.txt").read_text(encoding="utf-8"))
-    s3_existing = mck.txt_to_tiles((imc.KITS_DIR / "kalyxo_regional_caves.slot3.txt").read_text(encoding="utf-8"))
-    van03 = mck.load_rom_sheet_3bpp(rom, 0x03)
-    van0b = mck.load_rom_sheet_3bpp(rom, 0x0B)
-    for idx in range(64):
-        c1 = 0x040 + idx
-        if c1 in core_wall_chars and c1 not in char_remap:
-            atlas.slots_tiles[1][idx] = list(s1_existing[idx])
-        else:
-            atlas.slots_tiles[1][idx] = list(van03[idx])
-        c3 = 0x0C0 + idx
-        if c3 in core_wall_chars:
-            atlas.slots_tiles[3][idx] = list(s3_existing[idx])
-        else:
-            atlas.slots_tiles[3][idx] = list(van0b[idx])
 
-    for old_c, new_c in char_remap.items():
-        atlas.put_fixed_char(new_c, s1_existing[old_c - 0x40])
-
-    # Mark all core wall tiles as allocated so free_queues stay accurate & idempotent
-    for old_cid in sorted(core_wall_chars):
-        cid = char_remap.get(old_cid, old_cid)
-        sl = cid >> 6
-        if cid in atlas.free_queues.get(sl, []):
-            atlas.free_queues[sl].remove(cid)
-        if sl in atlas.allocated and cid not in atlas.allocated[sl]:
-            atlas.allocated[sl].append(cid)
-
-    # Remap existing core wall classes (`001..004, 061..064, 009..014, 100..10F`)
-    remapped_classes: dict[str, list[str]] = {}
-    for cls, ws in existing_words["classes"].items():
-        if cls == "05D":
-            continue
-        remapped_classes[cls] = [_remap_word_char(w, char_remap) for w in ws]
-
-    # Add 0x05D rock divider (used in 0E8, 0EC) using existing cave wall tiles or 2 free Slot 1 chars
     ramp_c8c_wall = swk.ramp_rgb_from_words(CAVE_PALS["kalyxo_regional_caves"]["row5_hi"])  # type: ignore[arg-type]
     ramp_c8c_door = swk.ramp_rgb_from_words(CAVE_PALS["kalyxo_regional_caves"]["row2"])  # type: ignore[arg-type]
-    ramp_c8c_key = swk.ramp_rgb_from_words(CAVE_PALS["kalyxo_regional_caves"]["row3_hi"])  # type: ignore[arg-type]
-    div_4x2 = imc.crop_patch_grid(cave2, 288, 64, 2, 2, ramp_c8c_wall)
-    w_div = atlas.alloc_grid(div_4x2, 5, [1])
+    ramp_c8c_key = swk.ramp_rgb_from_words(CAVE_ROW3_LO_METALLIC)
+
+    c_n = _crop_cave2(cave2, 288, 64, 2, 4, ramp_c8c_wall)
+    c_s = _crop_cave2(cave2, 288, 64, 2, 4, ramp_c8c_wall, vflip=True)
+    c_w = _crop_cave2(cave2, 192, 64, 4, 2, ramp_c8c_wall)
+    c_e = _crop_cave2(cave2, 192, 64, 4, 2, ramp_c8c_wall, hflip=True)
+    c_nwo = _crop_cave2(cave2, 192, 0, 4, 4, ramp_c8c_wall)
+    c_swo = _crop_cave2(cave2, 192, 0, 4, 4, ramp_c8c_wall, vflip=True)
+    c_nwi = _crop_cave2(cave2, 256, 0, 4, 4, ramp_c8c_wall)
+    remapped_classes = imc.build_4tile_wall_classes(
+        atlas,
+        slot_order=[1, 3],
+        pal=5,
+        north_2x4=c_n,
+        south_2x4=c_s,
+        west_4x2=c_w,
+        east_4x2=c_e,
+        nw_outer_4x4=c_nwo,
+        sw_outer_4x4=c_swo,
+        nw_inner_4x4=c_nwi,
+        diag_pal=3,
+        include_timber_trims=False,
+    )
+
+    # Add 0x05D rock divider (used in 0E8, 0EC)
+    div_4x2 = _crop_cave2(cave2, 288, 64, 2, 2, ramp_c8c_wall)
+    w_div = atlas.alloc_grid(div_4x2, 5, [1, 3])
     remapped_classes["05D"] = [
         w_div[0][0], w_div[0][1], w_div[1][0],
-        imc.mck.flip_word(w_div[0][0], fh=True),
-        imc.mck.flip_word(w_div[0][1], fh=True),
-        imc.mck.flip_word(w_div[1][0], fh=True),
-        w_div[1][1], imc.mck.flip_word(w_div[1][1], fh=True),
+        imc.flip_door_word(w_div[0][0], fh=True),
+        imc.flip_door_word(w_div[0][1], fh=True),
+        imc.flip_door_word(w_div[1][0], fh=True),
+        w_div[1][1], imc.flip_door_word(w_div[1][1], fh=True),
     ]
 
-    # Upgrade CaveMouth_26F6 top lintel ($0C8,$0C9,$0D8,$0D9) in Slot 3 ($0B) from minish_graveyard_01 [320, 224, 16, 16] (left half of 32x16 symmetric stone cave mouth!)
+    # Upgrade CaveMouth_26F6 top lintel ($0C8,$0C9,$0D8,$0D9) in Slot 3 ($0B) from minish_graveyard_01 [320, 224, 16, 16]
     mouth_2x2 = imc.crop_patch_grid(grave, 320, 224, 2, 2, ramp_c8c_wall)
     atlas.put_fixed_char(0x0C8, mouth_2x2[0][0])
     atlas.put_fixed_char(0x0C9, mouth_2x2[0][1])
     atlas.put_fixed_char(0x0D8, mouth_2x2[1][0])
     atlas.put_fixed_char(0x0D9, mouth_2x2[1][1])
 
-    # Build Cave DFR1 Doors across Slot 0 ($02), spilling <=4 overflow badge tiles into Slot 1/3
+    # Build Cave DFR1 Doors across Slot 0 ($02), spilling only if needed into Slot 1/3
     cave_door_frames = _build_cave_dfr1(
         atlas,
         [0, 1, 3],
@@ -407,13 +434,14 @@ def build_wing2() -> dict[str, object]:
         remapped_classes,
         door_pal=2,
         key_pal=3,
+        ex24=ex24,
     )
     print(
-        f"[W2 $8C] Slot usage: Slot0(doors)={len(atlas.allocated[0])}/{len(pools[0]) + len(atlas.allocated[0])}, "
-        f"Slot1={len(atlas.allocated[1])}, Slot3={len(atlas.allocated[3])}"
+        f"[W2 $8C] Slot usage: Slot0(doors)={len(atlas.allocated[0])}/{len(pools[0])}, "
+        f"Slot1={len(atlas.allocated[1])}/{len(pools[1])}, Slot3={len(atlas.allocated[3])}/{len(pools[3])}"
     )
 
-    # Verify LZ2 budget for Bank $64 (headroom = 4,119 B); if > 4,060 B, zero unused free Slot 0 chars (never touch used!)
+    # Verify LZ2 budget for Bank $64 (headroom = 4,119 B); compact unused free Slot 0 cells if needed
     sheets_8c = imc.write_kit_sheets("kalyxo_regional_caves", atlas)
     lz2_8c = sum((imc.KITS_DIR / f"kalyxo_regional_caves.slot{sl}.lz2").stat().st_size for sl in (0, 1, 3))
     print(f"[W2 $8C] Raw Bank $64 LZ2 total: {lz2_8c} B (headroom 4119 B)")
@@ -425,14 +453,7 @@ def build_wing2() -> dict[str, object]:
         print(f"[W2 $8C] Compacted Bank $64 LZ2 total (unused free Slot 0 cells zeroed): {lz2_8c} B")
     assert lz2_8c <= 4119, f"Bank $64 overrun: {lz2_8c} B > 4119 B"
 
-    # Build remapped tile_types and in_place for $8C
-    base_tt = {}
-    for k, v in existing_kit["tile_types"].items():
-        cid = int(k, 16)
-        cid = char_remap.get(cid, cid)
-        base_tt[f"{cid:03X}"] = v
-    for cid in atlas.allocated[1]:
-        base_tt.setdefault(f"{cid:03X}", "0x01")
+    base_tt = atlas.build_tile_types(wall_slots=[1, 3])
     for cid in imc.CAVEMOUTH_TOP_CHARS:
         base_tt[f"{cid:03X}"] = "0x01"
     in_place_8c = sorted({f"{c:03X}" for sl in (0, 1, 3) for c in atlas.allocated[sl]})
@@ -451,6 +472,16 @@ def build_wing2() -> dict[str, object]:
             "splices": imc.make_expanded_palette_splices(splices_dict),
         }
         is_root = kit_id == "kalyxo_regional_caves"
+        sync_entries = [
+            {"remap_from": "0x0A", "symbol": "WallSel_KitRemap_kalyxo_regional_caves_slot0"},
+            {"remap_from": "0x01", "symbol": "WallSel_KitRemap_kalyxo_regional_caves_slot1"},
+        ]
+        if not is_root:
+            sync_entries = [
+                {"remap_from": "0x02", "symbol": "WallSel_KitRemap_kalyxo_regional_caves_slot0"},
+                {"remap_from": "0x03", "symbol": "WallSel_KitRemap_kalyxo_regional_caves_slot1"},
+                {"remap_from": "0x0B", "symbol": "WallSel_KitRemap_kalyxo_regional_caves_slot3"},
+            ] + sync_entries
         kdoc: dict[str, object] = {
             "kit": kit_id,
             "inventory_id": f"KRC_{spec['sync_style']}",
@@ -463,6 +494,7 @@ def build_wing2() -> dict[str, object]:
             "base_palette": spec["pal"],
             "private_row": None,
             "sheets": sheets_8c if is_root else [],
+            "sync_streams": sync_entries,
             "char_map": {},
             "in_place": in_place_8c,
             "tile_types": base_tt,
@@ -471,12 +503,6 @@ def build_wing2() -> dict[str, object]:
             "door_frames": cave_door_frames,
             "note": spec["note"],
         }
-        if not is_root:
-            kdoc["sync_streams"] = [
-                {"remap_from": "0x02", "symbol": "WallSel_KitRemap_kalyxo_regional_caves_slot0"},
-                {"remap_from": "0x03", "symbol": "WallSel_KitRemap_kalyxo_regional_caves_slot1"},
-                {"remap_from": "0x0B", "symbol": "WallSel_KitRemap_kalyxo_regional_caves_slot3"},
-            ]
         (imc.KITS_DIR / f"{kit_id}.kit.json").write_text(json.dumps(kdoc, indent=1) + "\n", encoding="utf-8")
         imc.write_words_json(kit_id, remapped_classes, f"Wing 2 MC 4-tile cave words ({kit_id}).", rom)
 
@@ -498,25 +524,26 @@ def build_wing2() -> dict[str, object]:
         "Scripts/Generate/build_kalyxo_caves_mc_kits.py",
     )
 
-    # ---- PART B: $A6 Graveyard Cavern (0x113, bs=$10, pal=$06) in Bank $65 Slice 0 ($65A000..$65AFFF) ----
-    # Note bs=$10 slots: [00, 01, 13, 07, 0E, 04, 05, 0F]. Use Slot 1 ($01) + Slot 2 ($13) = 2 sheets (avoids bg07 $0FB)!
-    g_pools = imc.compute_safe_free_pool(GRAVEYARD_A6_ROOMS, [1, 2], rom=rom)
-    g_atlas = imc.TileAtlas(rom, {1: 0x01, 2: 0x13}, g_pools)
+    # ---- PART B: $A6 Graveyard Cavern (0x113, bs=$10, main_bs=$01 Entrance $5B, pal=$06) in Bank $65 Slice 0 ($65A000..$65AFFF) ----
+    # Use Slot 1 ($01) + Slot 3 ($07): both bs=$10 and Entrance $5B load $01/$07 identically,
+    # leaving Slot 2 ($15 cave stairs/steps vs $13) untouched with zero cross-blockset mismatch!
+    g_pools = imc.compute_safe_free_pool(GRAVEYARD_A6_ROOMS, [1, 3], rom=rom)
+    g_atlas = imc.TileAtlas(rom, {1: 0x01, 3: 0x07}, g_pools)
     r_g_wall = swk.ramp_rgb_from_words(GRAVEYARD_ROW5_HI)
     r_g_door = swk.ramp_rgb_from_words(GRAVEYARD_ROW2)
-    r_g_key = swk.ramp_rgb_from_words(GRAVEYARD_ROW3_HI)
+    r_g_key = swk.ramp_rgb_from_words(CAVE_ROW3_LO_METALLIC)
 
-    g_n = imc.crop_patch_grid(cave2, 288, 64, 2, 4, r_g_wall)
-    g_s = imc.crop_patch_grid(cave2, 288, 64, 2, 4, r_g_wall, vflip=True)
-    g_w = imc.crop_patch_grid(cave2, 192, 64, 4, 2, r_g_wall)
-    g_e = imc.crop_patch_grid(cave2, 192, 64, 4, 2, r_g_wall, hflip=True)
-    g_nwo = imc.crop_patch_grid(cave2, 192, 0, 4, 4, r_g_wall)
-    g_swo = imc.crop_patch_grid(cave2, 192, 0, 4, 4, r_g_wall, vflip=True)
-    g_nwi = imc.crop_patch_grid(cave2, 256, 0, 4, 4, r_g_wall)
+    g_n = _crop_cave2(cave2, 288, 64, 2, 4, r_g_wall)
+    g_s = _crop_cave2(cave2, 288, 64, 2, 4, r_g_wall, vflip=True)
+    g_w = _crop_cave2(cave2, 192, 64, 4, 2, r_g_wall)
+    g_e = _crop_cave2(cave2, 192, 64, 4, 2, r_g_wall, hflip=True)
+    g_nwo = _crop_cave2(cave2, 192, 0, 4, 4, r_g_wall)
+    g_swo = _crop_cave2(cave2, 192, 0, 4, 4, r_g_wall, vflip=True)
+    g_nwi = _crop_cave2(cave2, 256, 0, 4, 4, r_g_wall)
 
     g_classes = imc.build_4tile_wall_classes(
         g_atlas,
-        slot_order=[1, 2],
+        slot_order=[1, 3],
         pal=5,
         north_2x4=g_n,
         south_2x4=g_s,
@@ -530,7 +557,7 @@ def build_wing2() -> dict[str, object]:
     )
     g_door_frames = _build_cave_dfr1(
         g_atlas,
-        [2, 1],
+        [3, 1],
         "graveyard_cavern",
         "Graveyard",
         "A6",
@@ -544,17 +571,18 @@ def build_wing2() -> dict[str, object]:
         door_pal=2,
         key_pal=3,
         include_sealed=False,
+        ex24=ex24,
     )
     g_sheets = imc.write_kit_sheets("graveyard_cavern", g_atlas)
-    lz2_a6 = sum((imc.KITS_DIR / f"graveyard_cavern.slot{sl}.lz2").stat().st_size for sl in (1, 2))
+    lz2_a6 = sum((imc.KITS_DIR / f"graveyard_cavern.slot{sl}.lz2").stat().st_size for sl in (1, 3))
     print(
-        f"[W2 $A6] Graveyard 0x113 slots: S1={len(g_atlas.allocated[1])}/{len(g_pools[1])+len(g_atlas.allocated[1])}, "
-        f"S2={len(g_atlas.allocated[2])}/{len(g_pools[2])+len(g_atlas.allocated[2])}, Bank $65 slice0={lz2_a6} B"
+        f"[W2 $A6] Graveyard 0x113 slots: S1={len(g_atlas.allocated[1])}/{len(g_pools[1])}, "
+        f"S3={len(g_atlas.allocated[3])}/{len(g_pools[3])}, Bank $65 slice0={lz2_a6} B"
     )
     assert lz2_a6 <= 4096, f"Bank $65 slice 0 overrun: {lz2_a6} B"
 
-    g_in_place = sorted({f"{c:03X}" for sl in (1, 2) for c in g_atlas.allocated[sl]})
-    g_tt = g_atlas.build_tile_types(wall_slots=[1, 2])
+    g_in_place = sorted({f"{c:03X}" for sl in (1, 3) for c in g_atlas.allocated[sl]})
+    g_tt = g_atlas.build_tile_types(wall_slots=[1, 3])
     g_kit = {
         "kit": "graveyard_cavern",
         "inventory_id": "GRVC",
@@ -568,6 +596,7 @@ def build_wing2() -> dict[str, object]:
         "base_palette": "0x06",
         "private_row": None,
         "sheets": g_sheets,
+        "sync_streams": [],
         "char_map": {},
         "in_place": g_in_place,
         "tile_types": g_tt,
@@ -578,7 +607,8 @@ def build_wing2() -> dict[str, object]:
             "splices": imc.make_expanded_palette_splices({
                 2: (GRAVEYARD_ROW2, GRAVEYARD_ROW2),
                 3: (None, GRAVEYARD_ROW3_HI),
-                5: (None, GRAVEYARD_ROW5_HI),
+                5: (GRAVEYARD_ROW5_HI, GRAVEYARD_ROW5_HI),
+                7: (None, GRAVEYARD_ROW7_DARK_HI),
             }),
         },
         "door_frames": g_door_frames,
@@ -592,7 +622,7 @@ def build_wing2() -> dict[str, object]:
         "Wing 2 Graveyard Cavern (0x113) — MC 4-Tile Crypt/Rock Walls & Doors (2p 3BPP)",
         [
             (1, "primary", "Slot 1 ($01) — Graveyard Crypt Walls & Corners ($040-$07F)", g_atlas.slots_tiles[1]),
-            (2, "doors", "Slot 2 ($13) — Graveyard DFR1 Doors & Wall Overflow ($080-$0BF)", g_atlas.slots_tiles[2]),
+            (3, "doors", "Slot 3 ($07) — Graveyard DFR1 Doors & Wall Overflow ($0C0-$0FF)", g_atlas.slots_tiles[3]),
         ],
         GRAVEYARD_ROW5_HI,
         {"doors": GRAVEYARD_ROW2, "bronze": GRAVEYARD_ROW3_HI},

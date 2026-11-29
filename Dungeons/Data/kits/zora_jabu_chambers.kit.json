@@ -24,7 +24,7 @@
    "remap_from": "0x15",
    "copy_of": "0x15",
    "source": "zora_jabu_chambers.slot2.txt",
-   "decoded_sha256": "320c77eefab2ba7fadedbb24a4f8275df2d149c9d4774fe917f29acf7f1cef1d"
+   "decoded_sha256": "e5bcd7958492b3732ab9ffbf153a7f55220e2175a3708dfbe352d48d1df63357"
   },
   {
    "slot": 3,
@@ -32,7 +32,7 @@
    "remap_from": "0x08",
    "copy_of": "0x08",
    "source": "zora_jabu_chambers.slot3.txt",
-   "decoded_sha256": "15f7480bd054ee28be33430ce513900264b3835c2dfc09cffa30ba5bed0f7a28"
+   "decoded_sha256": "eaea24ada6da917821fbc3ae3c997b5f33f4e2ab87bbd5040e99a1a00ec036c3"
   }
  ],
  "char_map": {},
@@ -90,8 +90,6 @@
   "0B2",
   "0B3",
   "0B4",
-  "0B5",
-  "0B6",
   "0C0",
   "0C1",
   "0C2",
@@ -130,16 +128,7 @@
   "0E9",
   "0EA",
   "0F0",
-  "0F1",
-  "0F2",
-  "0F3",
-  "0F4",
-  "0F5",
-  "0F6",
-  "0F7",
-  "0F8",
-  "0F9",
-  "0FA"
+  "0F1"
  ],
  "tile_types": {
   "080": "0x01",
@@ -195,8 +184,6 @@
   "0B2": "0x01",
   "0B3": "0x01",
   "0B4": "0x01",
-  "0B5": "0x01",
-  "0B6": "0x01",
   "0C8": "0x01",
   "0C9": "0x01",
   "0D8": "0x01",
@@ -235,16 +222,7 @@
   "0E9": "0x01",
   "0EA": "0x01",
   "0F0": "0x01",
-  "0F1": "0x01",
-  "0F2": "0x01",
-  "0F3": "0x01",
-  "0F4": "0x01",
-  "0F5": "0x01",
-  "0F6": "0x01",
-  "0F7": "0x01",
-  "0F8": "0x01",
-  "0F9": "0x01",
-  "0FA": "0x01"
+  "0F1": "0x01"
  },
  "palette": null,
  "expanded_palette": {
@@ -297,6 +275,18 @@
      "$322F",
      "$46B3",
      "$5F58"
+    ]
+   },
+   {
+    "first": 53,
+    "words": [
+     "$0842",
+     "$10A4",
+     "$1927",
+     "$25EB",
+     "$368E",
+     "$4F33",
+     "$6FDB"
     ]
    }
   ]
