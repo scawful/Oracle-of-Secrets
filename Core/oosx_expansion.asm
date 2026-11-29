@@ -10,7 +10,8 @@
 ;   6. Stage A Runtime Helpers              @ $68:BEA0..$68:BFFF (DBR invariant: keep caller DBR!)
 ;   Plus 256 Overworld Entrances ($00..$FF) @ $1B:B96F (0..128) + $5E:8000 (129..255)
 ;
-; Bank $68:C000..$68:EFFF remains strictly reserved for Stage B (OOSR v2);
+; Bank $68:C000..$68:EFFF is allocated to WallSel_SlotSrc/WallSel_SlotLen (wall_profiles.asm, assert <= $68F000);
+; Stage B (OOSR v2) has not been placed in $68:C000..$68:EFFF.
 ; $68:F000..$68:FFFF is Overworld/colorsub_lut.asm dispatcher.
 ; Conditional-init preserves editor-saved OOSX tables and chest counts across rebuilds.
 ; ============================================================================

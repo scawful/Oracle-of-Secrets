@@ -386,13 +386,11 @@ EstateDoor_GrandExit:
     pullns
     BNE + : JMP .vanilla
   +
-    LDA.b $08 : PHA
-    LDY.w #$2656 : LDA.w #10 : JSL EstateDoor_GrandExitVanilla
-    PLA
+    ; Skip vanilla 10x8 obj2656 so rows 0..1 never stamp remapped vanilla tiles above our 10x6 frame.
     PHP : PHX : PHY : PHA
     %estate_save_dp()
     LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
-    LDA $0F,S : CLC : ADC.w #$0100 : STA.b $08
+    LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
     LDA.w #10 : STA.b $0A : LDA.w #6 : STA.b $0C
     LDA.w #1 : STA.b $06
     JSR EstateDoor_GetStyle : JSR EstateDoor_FindStyleEntry

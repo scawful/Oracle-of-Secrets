@@ -754,6 +754,7 @@ def check_relocation_partition(
         ("b68.1 base ROM Graveyard/Church/Bean sheets ($5DC000-$5DDFFF)", 0x2EC000, 0x2EE000),
         ("OOSG v1 window tables ($5DFC00-$5DFD7F)", 0x2EFC00, 0x2EFD80),
         ("Bank $62 Shrine/ShipC3 ($628000-$62FFFF)", 0x310000, 0x318000),
+        ("wall_profiles.asm SlotSrc/SlotLen ($68C000-$68EFFF)", 0x344000, 0x347000),
     ]
     problems: list[str] = []
     for idx, reg in enumerate(allocation_regions):

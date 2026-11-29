@@ -187,6 +187,13 @@ def _assemble_wsr3_dfr1_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "Test_CallEstateFinish:\n"
         "  REP #$30\n"
         "  JSR Oracle_EstateDoor_Finish\n"
+        "  RTL\n"
+        "org $01AAD6 : RTS\n"
+        "org $019DA2\n"
+        "  STA.l $7F5500 : TYA : STA.l $7F5502 : RTS\n"
+        "org $01B000\n"
+        "Test_CallGrandExit:\n"
+        "  JSR $A9DB\n"
         "  RTL\n",
         encoding="utf-8",
     )
@@ -291,6 +298,20 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         self.assertEqual(df_tbl, self.labels["WallSel_DoorFrameStyleTable"])
         # df_count entries * 13 bytes + $00 terminator
         self.assertEqual(self.rom[_snes_to_pc(df_tbl) + expected_df * 13], 0x00)
+
+        slot_src = self.labels["Oracle_WallSel_SlotSrc"]
+        slot_len = self.labels["Oracle_WallSel_SlotLen"]
+        slot_end = self.labels["Oracle_WallSel_SlotTables_End"]
+        wall_data = self.labels["Oracle_WallSel_Data"]
+        wall_data_end = self.labels["Oracle_WallSel_Data_End"]
+        self.assertEqual(int.from_bytes(self.rom[pc + 22:pc + 25], "little"), slot_src)
+        self.assertEqual(int.from_bytes(self.rom[pc + 25:pc + 28], "little"), slot_len)
+        self.assertEqual(int.from_bytes(self.rom[pc + 28:pc + 31], "little"), wall_data)
+        self.assertGreaterEqual(slot_src, 0x68C000)
+        self.assertLess(slot_src, slot_len)
+        self.assertLessEqual(slot_end, 0x68F000)
+        self.assertGreaterEqual(wall_data, 0x63C000)
+        self.assertLessEqual(wall_data_end, 0x640000)
 
     def test_remap_bg_sync_streams_across_glacia_d3_and_shrine(self) -> None:
         f = self._fixture()
@@ -412,6 +433,44 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                     self.assertEqual(first_word, struct.unpack_from("<H", self.rom, art_tbl)[0])
                 else:
                     self.assertEqual(cnt, 0x0000, f"non-DFR1 room ${room:03X} must not stamp door frame")
+
+            # 3. EstateDoor_GrandExit: DFR1 $82 (0x0DB) skips EstateDoor_GrandExitVanilla (rows 0..1 preserved),
+            #    while non-DFR1 / Abyss (0x005, 0x073, or 0x0DB @ $40) dispatches to .vanilla ($019DA2).
+            for room, world, seed_val, expect_dfr1 in (
+                (0x00DB, 0x00, 0x1111, True),
+                (0x00DB, 0x40, 0x1111, False),
+                (0x0073, 0x00, 0x1111, False),
+                (0x0005, 0x00, 0x1111, False),
+            ):
+                f.ram[0x2000:0x3000] = b"".join(struct.pack("<H", seed_val) for _ in range(0x800))
+                f.put(0x7FD900, 0x00); f.put(0x7FD901, 0x00)
+                f.put(0x7F5500, 0x00); f.put(0x7F5501, 0x00)
+                f.put(0x7F5502, 0x00); f.put(0x7F5503, 0x00)
+                f.put(0x00BF, 0x00); f.put(0x00C0, 0x20); f.put(0x00C1, 0x7E)
+                f.put(0x0008, 0x00); f.put(0x0009, 0x06)  # $0600 cursor
+                f.put(0x001B, 0x01)
+                f.put(0x7EF3CA, world)
+                f.put(0x00A0, room & 0xFF); f.put(0x00A1, (room >> 8) & 0xFF)
+                _run_call(f, "Test_CallGrandExit", long_return=True, m8=False, x8=False)
+                vanilla_a = f.get(0x7F5500) | (f.get(0x7F5501) << 8)
+                vanilla_y = f.get(0x7F5502) | (f.get(0x7F5503) << 8)
+                if expect_dfr1:
+                    self.assertEqual((vanilla_a, vanilla_y), (0, 0), f"DFR1 room ${room:03X} ran vanilla GrandExit")
+                    # Rows 0..1 ($0600..$0612, $0680..$0692) remain untouched
+                    for row_off in (0x0600, 0x0680):
+                        for col in range(10):
+                            got_top = f.get(0x7E2000 + row_off + col * 2) | (f.get(0x7E2000 + row_off + col * 2 + 1) << 8)
+                            self.assertEqual(got_top, seed_val, f"row above Grandexit_S overwritten at {row_off + col * 2:#x}")
+                    # Row 2 ($0700) begins Oracle_EstateArt_Grandexit_S
+                    ge_pc = _snes_to_pc(self.labels["Oracle_EstateArt_Grandexit_S"])
+                    self.assertEqual(
+                        f.get(0x7E2700) | (f.get(0x7E2701) << 8),
+                        struct.unpack_from("<H", self.rom, ge_pc)[0],
+                    )
+                    self.assertEqual(f.get(0x0008) | (f.get(0x0009) << 8), 0x0600)
+                else:
+                    self.assertEqual((vanilla_a, vanilla_y), (10, 0x2656), f"room ${room:03X} world ${world:02X} skipped .vanilla")
+                    self.assertEqual(f.get(0x7FD900) | (f.get(0x7FD901) << 8), 0)
         finally:
             f.close()
 

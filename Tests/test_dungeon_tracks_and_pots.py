@@ -763,7 +763,7 @@ class WallProfileParityTests(unittest.TestCase):
         kits = WALL_GEN.load_kits()
         bound = WALL_GEN.bind_kits(profiles, kits)
 
-        expected_names = {
+        baseline_names = {
             "d1_grotto_floor",
             "glacia_frozen_timber",
             "glacia_cave_art17",
@@ -785,47 +785,55 @@ class WallProfileParityTests(unittest.TestCase):
             "kalyxo_regional_caves_p02",
             "kalyxo_regional_caves_p0e",
         }
-        self.assertEqual({p["name"] for p in profiles}, expected_names)
-        self.assertEqual(len(profiles), 20)
-        self.assertEqual([p["id"] for p in profiles], list(range(1, 21)))
+        actual_names = [p["name"] for p in profiles]
+        self.assertEqual(len(actual_names), len(set(actual_names)), "duplicate profile names")
+        self.assertTrue(
+            baseline_names <= set(actual_names),
+            f"missing baseline profiles: {sorted(baseline_names - set(actual_names))}",
+        )
+        self.assertGreaterEqual(len(profiles), len(baseline_names))
+        self.assertEqual([p["id"] for p in profiles], list(range(1, len(profiles) + 1)))
 
         for p in profiles:
             wpath = ROOT / "Dungeons" / "Data" / "wall_profiles" / p["words"]
             self.assertTrue(wpath.is_file(), wpath)
             doc = json.loads(wpath.read_text(encoding="utf-8"))
             self.assertIn(doc["profile"], {p["name"], p["words"].removesuffix(".words.json")})
-            if p["name"] in ("d1_grotto_floor", "shrine_power_lava"):
-                self.assertEqual(doc["classes"], {})
+            if doc["classes"]:
+                for key, words in doc["classes"].items():
+                    cid = int(key, 16)
+                    self.assertIn(cid, WALL_GEN.CLASSES, f"{p['name']} unexpected class {key}")
+                    self.assertEqual(len(words), WALL_GEN.span_words(cid), f"{p['name']}:{key}")
+                    for raw_word in words:
+                        val = WALL_GEN.hx(raw_word)
+                        self.assertIsNotNone(val)
+                        self.assertTrue(0 <= val <= 0xFFFF)
             else:
-                self.assertGreater(len(doc["classes"]), 0, p["name"])
-            for key, words in doc["classes"].items():
-                cid = int(key, 16)
-                self.assertIn(cid, WALL_GEN.CLASSES, f"{p['name']} unexpected class {key}")
-                self.assertEqual(len(words), WALL_GEN.span_words(cid), f"{p['name']}:{key}")
-                for raw_word in words:
-                    val = WALL_GEN.hx(raw_word)
-                    self.assertIsNotNone(val)
-                    self.assertTrue(0 <= val <= 0xFFFF)
+                # Non-kit profiles cannot be empty; empty classes are only valid when a kit is bound.
+                self.assertIn(p["name"], bound, f"non-kit profile {p['name']} has empty classes")
 
-        self.assertEqual(
-            set(bound.keys()),
-            {
-                "d1_grotto_floor",
-                "glacia_frozen_timber",
-                "glacia_cave_art17",
-                "glacia_cave_b2_red",
-                "d6_goron_timber",
-                "d6_goron_faceted",
-                "d4_zora_dark",
-                "d8_aether_sandstone",
-                "hos_timber_a",
-                "d8_spire_marble",
-                "d3_kalyxo_throne_059",
-                "shrine_power_lava",
-                "kalyxo_regional_caves",
-                "kalyxo_regional_caves_p02",
-                "kalyxo_regional_caves_p0e",
-            },
+        baseline_bound = {
+            "d1_grotto_floor",
+            "glacia_frozen_timber",
+            "glacia_cave_art17",
+            "glacia_cave_b2_red",
+            "d6_goron_timber",
+            "d6_goron_faceted",
+            "d4_zora_dark",
+            "d8_aether_sandstone",
+            "hos_timber_a",
+            "d8_spire_marble",
+            "d3_kalyxo_throne_059",
+            "shrine_power_lava",
+            "kalyxo_regional_caves",
+            "kalyxo_regional_caves_p02",
+            "kalyxo_regional_caves_p0e",
+        }
+        expected_bound = {p["name"] for p in profiles if "kit" in p}
+        self.assertEqual(set(bound.keys()), expected_bound)
+        self.assertTrue(
+            baseline_bound <= set(bound.keys()),
+            f"missing baseline bound kits: {sorted(baseline_bound - set(bound.keys()))}",
         )
         seen_rooms: set[int] = set()
         for g in groups:
