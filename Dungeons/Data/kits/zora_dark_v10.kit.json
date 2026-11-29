@@ -36,7 +36,7 @@
    "remap_from": "0x0A",
    "copy_of": "0x0A",
    "source": "zora_dark_v10.slot0.txt",
-   "decoded_sha256": "0dd556f248fd2dac38da179bd4a858b7bf7691f98da35771327439eecc468279"
+   "decoded_sha256": "cb5da9d916bf46fdac2e0cca6adf14d5e4436c4bca51b5f0f8f7bae2d4a6afd4"
   },
   {
    "slot": 1,
@@ -52,7 +52,7 @@
    "remap_from": "0x15",
    "copy_of": "0x15",
    "source": "zora_dark_v10.slot2.txt",
-   "decoded_sha256": "1f97a7e2625f31f02fdcd71e0bfd79d3ed973f534e74bdf7f46c9a17d61ab2af"
+   "decoded_sha256": "3b649adedba4cb8155a2c1991455f95e73176e63ae376541666423af4a3cdcf5"
   },
   {
    "slot": 3,
@@ -68,7 +68,7 @@
    "remap_from": "0x22",
    "copy_of": "0x22",
    "source": "zora_dark_v10.slot5.txt",
-   "decoded_sha256": "f805cf1ecf45adc78812b48fdd5162d65932fd581e76e14767cb3ca56cbc0af0"
+   "decoded_sha256": "8c8b7d8a69d2d288377ffbd4356ede6f07730cea7f63c587b43d7e5df0956fd6"
   }
  ],
  "char_map": {},
@@ -214,8 +214,6 @@
   "0B7",
   "0BA",
   "0BB",
-  "0BC",
-  "0BD",
   "0C1",
   "0C2",
   "0C3",

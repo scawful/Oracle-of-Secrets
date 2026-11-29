@@ -36,7 +36,7 @@
    "remap_from": "0x61",
    "copy_of": "0x61",
    "source": "d2_tail_palace.slot0.txt",
-   "decoded_sha256": "53739878607119a8ee6c5e8bd9188fee50fc7d507b381464bb5656c248b625a8"
+   "decoded_sha256": "e6fcc86a4f01fdb05bd2d5eceb9669d8939380476716720c367071c7b59bf97e"
   },
   {
    "slot": 1,
@@ -52,7 +52,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d2_tail_palace.slot2.txt",
-   "decoded_sha256": "dfe8240f974fe89a67accee759d67f4f530ebdf619f39dfb8c3d0641bbd0ca54"
+   "decoded_sha256": "c52a4d75136ebb3577438e96ee938fe5a583bbc32b47615ad49aa166ba593d24"
   },
   {
    "slot": 3,
@@ -68,7 +68,7 @@
    "remap_from": "0x20",
    "copy_of": "0x20",
    "source": "d2_tail_palace.slot5.txt",
-   "decoded_sha256": "db393803668cc49a95ca54d5129df269b19a444c7d2640aec2835002d0e769c2"
+   "decoded_sha256": "421d64fa7778839250e7c62fbe525dd137d45eaa04642d7f81cf49fd6de6b5bb"
   }
  ],
  "char_map": {},
@@ -212,8 +212,6 @@
   "0B2",
   "0B3",
   "0B4",
-  "0B6",
-  "0BA",
   "0C2",
   "0C3",
   "0C4",

@@ -507,16 +507,71 @@ def _build_corner_grid(
     return grid
 
 
+def _mask_md01_door_corners(grid: TileGrid, side: str) -> list[list[Tile8 | None]]:
+    """Keep underlying MC wall coping on outer door frame corners ($FFFF) and
+    taper adjacent arch shoulder tiles cleanly with zero black notches."""
+    th, tw = len(grid), len(grid[0])
+    H, W = th * 8, tw * 8
+    px = [[grid[y // 8][x // 8][y % 8][x % 8] for x in range(W)] for y in range(H)]
+
+    if side in ("N", "S"):
+        # Taper left/right shoulder inside col 1 & col 4 (x=8..11 / x=36..39)
+        taper = {0: 3, 1: 2, 2: 1, 3: 0}
+        for raw_y, dx in taper.items():
+            y = (H - 1 - raw_y) if side == "S" else raw_y
+            for off in range(dx + 1):
+                val = 0 if (raw_y == 0 and off < dx) else (1 if off == dx else 2)
+                px[y][8 + off] = val
+                px[y][W - 1 - (8 + off)] = val
+        # Crisp 1px outer dark rim along the arch crown (aligns with wall outline)
+        y_edge = (H - 1) if side == "S" else 0
+        for x in range(8 + taper[0], W - (8 + taper[0])):
+            px[y_edge][x] = 1
+    elif side in ("W", "E"):
+        # Taper top/bottom shoulder inside row 1 & row 4 col 0/3 (y=8..12 / y=35..39)
+        taper_y = {8: 3, 9: 2, 10: 1, 11: 1, 12: 1}
+        for my, dx in taper_y.items():
+            for y in (my, H - 1 - my):
+                for off in range(dx + 1):
+                    val = 0 if off == 0 and dx > 0 else (1 if off == dx else 2)
+                    x = (W - 1 - off) if side == "E" else off
+                    px[y][x] = val
+        # Crisp 1px outer dark rim along the projecting W/E arch crown
+        x_edge = (W - 1) if side == "E" else 0
+        for y in range(13, H - 13):
+            px[y][x_edge] = 1
+
+    out: list[list[Tile8 | None]] = [
+        [[[px[ty * 8 + py][tx * 8 + px_i] for px_i in range(8)] for py in range(8)]
+         for tx in range(tw)]
+        for ty in range(th)
+    ]
+    # Preserve underlying room MC wall coping at the 2 outer corner cells via $FFFF
+    if side == "N":
+        out[0][0] = None
+        out[0][tw - 1] = None
+    elif side == "S":
+        out[th - 1][0] = None
+        out[th - 1][tw - 1] = None
+    elif side == "W":
+        out[0][0] = None
+        out[th - 1][0] = None
+    elif side == "E":
+        out[0][tw - 1] = None
+        out[th - 1][tw - 1] = None
+    return out
+
+
 def _build_dfr1_stamps(
     md01: Image.Image, mdhc: Image.Image, dws1: Image.Image, alloc: PoolAllocator,
     spec: DungeonSpec, wall_grids: dict[str, TileGrid],
 ) -> tuple[dict[str, dict[str, Any]], dict[str, list[str]]]:
     """Build full un-clipped fixed-orientation 6x4 / 4x6 DFR1 stamps + Grandexit_S + Stairs."""
     # Genuine MC Key doors (verified pixel orientation in minish_dungeon_01.png)
-    kn = _crop_md01(md01, 336, 128, 6, 4, MD01_DOOR_RGB, clean_moss=spec.clean_moss)
-    ks = _crop_md01(md01, 432, 128, 6, 4, MD01_DOOR_RGB, clean_moss=spec.clean_moss)
-    kw = _crop_md01(md01, 448, 80, 4, 6, MD01_DOOR_RGB, clean_moss=spec.clean_moss)
-    ke = _crop_md01(md01, 448, 80, 4, 6, MD01_DOOR_RGB, clean_moss=spec.clean_moss, hflip=True)
+    kn = _mask_md01_door_corners(_crop_md01(md01, 336, 128, 6, 4, MD01_DOOR_RGB, clean_moss=spec.clean_moss), "N")
+    ks = _mask_md01_door_corners(_crop_md01(md01, 432, 128, 6, 4, MD01_DOOR_RGB, clean_moss=spec.clean_moss), "S")
+    kw = _mask_md01_door_corners(_crop_md01(md01, 448, 80, 4, 6, MD01_DOOR_RGB, clean_moss=spec.clean_moss), "W")
+    ke = _mask_md01_door_corners(_crop_md01(md01, 448, 80, 4, 6, MD01_DOOR_RGB, clean_moss=spec.clean_moss, hflip=True), "E")
 
     # Genuine MC StairUp_N [352,160,48,32] & StairDown_N [352,192,48,32]
     stn = _crop_md01(md01, 352, 160, 6, 4, MD01_DOOR_RGB, clean_moss=spec.clean_moss)
