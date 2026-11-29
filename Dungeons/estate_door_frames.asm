@@ -14,13 +14,7 @@ assert !EstateDoor_Records+$2000 == !EstateDoor_Count
 assert !EstateDoor_Count+2 < $7FDD80 ; before PALSAVE, above the storybook buffer
 
 
-macro estate_door_end(name, site, again, done, face, moving)
-  pushpc
-  assert read2(<site>) == $0EC6 && read1(<site>+2) == $D0
-  assert ((<site>+4+read1(<site>+3)-$100)&$FFFFFF) == <again>
-  org <site>
-    JML EstateDoor_<name>
-  pullpc
+macro estate_door_body(name, again, done, face, moving)
 EstateDoor_<name>:
   DEC.b $0E
   BEQ +
@@ -32,14 +26,49 @@ EstateDoor_<name>:
   JML <done>
 endmacro
 
-%estate_door_end(North, $01A97F,$01A968,$01A983,0,0)
-%estate_door_end(South, $01AAD2,$01AABB,$01AAD6,1,0)
-%estate_door_end(West,  $01AB94,$01AB78,$01AB98,2,0)
-%estate_door_end(East,  $01AC36,$01AC1A,$01AC3A,3,0)
-%estate_door_end(MoveNorth,$01FB06,$01FAE9,$01FB0A,0,1)
-%estate_door_end(MoveSouth,$01FBBD,$01FBA0,$01FBC1,1,1)
-%estate_door_end(MoveWest, $01FC7B,$01FC57,$01FC7F,2,1)
-%estate_door_end(MoveEast, $01FD39,$01FD15,$01FD3D,3,1)
+pushpc
+assert read2($01A97F) == $0EC6 && read1($01A981) == $D0
+assert (($01A97F+4+read1($01A97F+3)-$100)&$FFFFFF) == $01A968
+org $01A97F ; @hook module=Dungeons name=EstateDoor_North kind=jml target=EstateDoor_North protected_size=4
+  JML EstateDoor_North
+assert read2($01AAD2) == $0EC6 && read1($01AAD4) == $D0
+assert (($01AAD2+4+read1($01AAD2+3)-$100)&$FFFFFF) == $01AABB
+org $01AAD2 ; @hook module=Dungeons name=EstateDoor_South kind=jml target=EstateDoor_South protected_size=4
+  JML EstateDoor_South
+assert read2($01AB94) == $0EC6 && read1($01AB96) == $D0
+assert (($01AB94+4+read1($01AB94+3)-$100)&$FFFFFF) == $01AB78
+org $01AB94 ; @hook module=Dungeons name=EstateDoor_West kind=jml target=EstateDoor_West protected_size=4
+  JML EstateDoor_West
+assert read2($01AC36) == $0EC6 && read1($01AC38) == $D0
+assert (($01AC36+4+read1($01AC36+3)-$100)&$FFFFFF) == $01AC1A
+org $01AC36 ; @hook module=Dungeons name=EstateDoor_East kind=jml target=EstateDoor_East protected_size=4
+  JML EstateDoor_East
+assert read2($01FB06) == $0EC6 && read1($01FB08) == $D0
+assert (($01FB06+4+read1($01FB06+3)-$100)&$FFFFFF) == $01FAE9
+org $01FB06 ; @hook module=Dungeons name=EstateDoor_MoveNorth kind=jml target=EstateDoor_MoveNorth protected_size=4
+  JML EstateDoor_MoveNorth
+assert read2($01FBBD) == $0EC6 && read1($01FBBF) == $D0
+assert (($01FBBD+4+read1($01FBBD+3)-$100)&$FFFFFF) == $01FBA0
+org $01FBBD ; @hook module=Dungeons name=EstateDoor_MoveSouth kind=jml target=EstateDoor_MoveSouth protected_size=4
+  JML EstateDoor_MoveSouth
+assert read2($01FC7B) == $0EC6 && read1($01FC7D) == $D0
+assert (($01FC7B+4+read1($01FC7B+3)-$100)&$FFFFFF) == $01FC57
+org $01FC7B ; @hook module=Dungeons name=EstateDoor_MoveWest kind=jml target=EstateDoor_MoveWest protected_size=4
+  JML EstateDoor_MoveWest
+assert read2($01FD39) == $0EC6 && read1($01FD3B) == $D0
+assert (($01FD39+4+read1($01FD39+3)-$100)&$FFFFFF) == $01FD15
+org $01FD39 ; @hook module=Dungeons name=EstateDoor_MoveEast kind=jml target=EstateDoor_MoveEast protected_size=4
+  JML EstateDoor_MoveEast
+pullpc
+
+%estate_door_body(North,$01A968,$01A983,0,0)
+%estate_door_body(South,$01AABB,$01AAD6,1,0)
+%estate_door_body(West,$01AB78,$01AB98,2,0)
+%estate_door_body(East,$01AC1A,$01AC3A,3,0)
+%estate_door_body(MoveNorth,$01FAE9,$01FB0A,0,1)
+%estate_door_body(MoveSouth,$01FBA0,$01FBC1,1,1)
+%estate_door_body(MoveWest,$01FC57,$01FC7F,2,1)
+%estate_door_body(MoveEast,$01FD15,$01FD3D,3,1)
 
 ; Returns Zero Flag CLEAR (A=0) when active for current room (D8 $88), Zero Flag SET when inactive.
 ; Preserves X. M=16.

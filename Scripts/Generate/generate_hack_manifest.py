@@ -210,6 +210,9 @@ YAZE_GFX_RELOCATION_BANK5D_REGIONS = (
 )
 
 AUDITED_UNRESOLVED_ORG_CONTRACTS = {
+    # Sky elevation tail resumes Bank $65 right after Roc's Cape; both files
+    # assert pc() <= $660000, so the label stays inside physical bank $65.
+    ("Dungeons/sky_elevation.asm", "RocsCape_Bank65End", 0x65),
     # Native backdrop trampoline patches the existing five-byte bank34 reader;
     # lyra_native_loaders.asm bounds it with Oracle_Lyra_CurrentBackdropLegacy.
     ("Overworld/lyra_native_loaders.asm", "Oracle_ReadOverworldBackdropColor", 0x34),
