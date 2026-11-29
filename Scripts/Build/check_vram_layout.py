@@ -707,6 +707,26 @@ def check_kits_and_wall_profiles(
                     stem,
                     f"{kf.name}: stream_bank ${stream_bank:02X} requires sync_style",
                 )
+            raw_slice = k.get("stream_slice")
+            if raw_slice is not None:
+                if isinstance(raw_slice, bool) or not isinstance(raw_slice, int):
+                    _add_violation(
+                        violations,
+                        "kit_layout",
+                        stem,
+                        f"{kf.name}: stream_slice must be an integer",
+                    )
+                else:
+                    eff_bank = stream_bank if stream_bank is not None else 0x45
+                    if eff_bank in gwp.STREAM_BANK_RANGES:
+                        slices = gwp.STREAM_BANK_RANGES[eff_bank]
+                        if not 0 <= raw_slice < len(slices):
+                            _add_violation(
+                                violations,
+                                "kit_layout",
+                                stem,
+                                f"{kf.name}: stream_slice {raw_slice} out of range for bank ${eff_bank:02X}",
+                            )
 
             cmap = {int(c, 16): int(n, 16) for c, n in cmap_raw.items()}
             types = {int(c, 16): gwp.hx(t) for c, t in types_raw.items()}

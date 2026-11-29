@@ -92,7 +92,7 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     0x66: ((0x669C00, 0x66C000),),
     0x6F: ((0x6FD000, 0x700000),),
     0x70: ((0x70C000, 0x710000),),
-    0x71: ((0x719800, 0x71E000),),
+    0x71: ((0x719800, 0x71B600), (0x71C000, 0x71D600)),
     0x72: ((0x72C000, 0x72F000),),
     0x74: ((0x74D800, 0x750000),),
 }
@@ -761,6 +761,17 @@ def load_kits() -> list[dict]:
             raise SystemExit(f"{f.name}: unsupported stream_bank ${sb:02X}")
         if sb in SYNC_ONLY_STREAM_BANKS and sync_st is None:
             raise SystemExit(f"{f.name}: stream_bank ${sb:02X} requires sync_style")
+        raw_slice = k.get("stream_slice")
+        if raw_slice is not None:
+            if isinstance(raw_slice, bool) or not isinstance(raw_slice, int):
+                raise SystemExit(f"{f.name}: stream_slice must be an integer")
+            eff_bank = sb if sb is not None else 0x45
+            slices = STREAM_BANK_RANGES[eff_bank]
+            if not 0 <= raw_slice < len(slices):
+                raise SystemExit(
+                    f"{f.name}: stream_slice {raw_slice} out of range for bank ${eff_bank:02X} "
+                    f"(0..{len(slices) - 1})"
+                )
         for c, n in cmap.items():
             if c >= 0x200 or (n >> 6) not in slots_seen:
                 raise SystemExit(f"{f.name}: char {c:03X} -> {n:03X} needs a kit sheet in slot {n >> 6}")
@@ -1471,19 +1482,21 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                 return len(bins[abs_path])
             raise SystemExit(f"missing kit/sync stream {rel_path}")
 
-        def _bank_items(sb: int) -> list[tuple[str, str, str]]:
-            items: list[tuple[str, str, str]] = []
+        def _bank_items(sb: int) -> list[tuple[str, str, str, int | None]]:
+            items: list[tuple[str, str, str, int | None]] = []
             for k, s in sheets_by_bank.get(sb, []):
                 items.append((
                     _sheet_label(k, s),
                     f"Dungeons/Data/kits/{stream_name(k, s)}",
                     f"{k['kit']} slot {s['slot']}",
+                    k.get("stream_slice"),
                 ))
             for k, ss, lbl in inline_sync_by_bank.get(sb, []):
                 items.append((
                     lbl,
                     ss["stream_file"],
                     f"{k['kit']} sync_style ${hx(k['sync_style']):02X} ${hx(ss['remap_from']):02X}",
+                    k.get("stream_slice"),
                 ))
             return items
 
@@ -1546,7 +1559,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
         else:
             E("  RTL")
         _emit_wsr3_tables()
-        for label, rel_path, comment in _bank_items(0x62):
+        for label, rel_path, comment, _slice in _bank_items(0x62):
             E(f"{label}:  ; {comment}")
             E(f"  incbin \"{rel_path}\"")
         E(f"assert pc() <= ${WSR3_BANK_END:06X}, \"bank $62 WSR3/kit streams exceeded ${WSR3_BANK_ORG:06X}-${WSR3_BANK_END - 1:06X}\"")
@@ -1561,19 +1574,34 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             if len(slices) == 1:
                 s_org, s_end = slices[0]
                 E(f"org ${s_org:06X}")
-                for label, rel_path, comment in items:
+                for label, rel_path, comment, _slice in items:
                     E(f"{label}:  ; {comment}")
                     E(f"  incbin \"{rel_path}\"")
                 E(f"assert pc() <= ${s_end:06X}, \"bank ${sb:02X} kit streams exceeded ${s_org:06X}-${s_end - 1:06X}\"")
             else:
-                slice_bins: list[list[tuple[str, str, str]]] = [[] for _ in slices]
+                slice_bins: list[list[tuple[int, str, str, str]]] = [[] for _ in slices]
                 slice_used = [0] * len(slices)
-                for label, rel_path, comment in items:
+                indexed_items = [(order, label, rel_path, comment, pinned) for order, (label, rel_path, comment, pinned) in enumerate(items)]
+                # Reserve explicitly pinned stream_slice items before unpinned first-fit packing.
+                for order, label, rel_path, comment, pinned in indexed_items:
+                    if pinned is None:
+                        continue
+                    sz = _stream_size(rel_path)
+                    s_org, s_end = slices[pinned]
+                    if slice_used[pinned] + sz > s_end - s_org:
+                        raise SystemExit(
+                            f"bank ${sb:02X} slice {pinned} stream {label} ({sz} B) exceeds ${s_org:06X}-${s_end - 1:06X}"
+                        )
+                    slice_bins[pinned].append((order, label, rel_path, comment))
+                    slice_used[pinned] += sz
+                for order, label, rel_path, comment, pinned in indexed_items:
+                    if pinned is not None:
+                        continue
                     sz = _stream_size(rel_path)
                     placed = False
                     for idx, (s_org, s_end) in enumerate(slices):
                         if slice_used[idx] + sz <= s_end - s_org:
-                            slice_bins[idx].append((label, rel_path, comment))
+                            slice_bins[idx].append((order, label, rel_path, comment))
                             slice_used[idx] += sz
                             placed = True
                             break
@@ -1584,8 +1612,9 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                 for idx, ((s_org, s_end), bin_items) in enumerate(zip(slices, slice_bins)):
                     if not bin_items:
                         continue
+                    bin_items.sort(key=lambda entry: entry[0])
                     E(f"org ${s_org:06X}")
-                    for label, rel_path, comment in bin_items:
+                    for _order, label, rel_path, comment in bin_items:
                         E(f"{label}:  ; {comment}")
                         E(f"  incbin \"{rel_path}\"")
                     E(f"assert pc() <= ${s_end:06X}, \"bank ${sb:02X} slice {idx} kit streams exceeded ${s_org:06X}-${s_end - 1:06X}\"")
@@ -1752,6 +1781,9 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
                 spans = STREAM_BANK_RANGES.get(sb)
                 if not spans:
                     raise ValueError(f"kit {kit['kit']} unsupported stream_bank ${sb:02X}")
+                pinned = kit.get("stream_slice")
+                if pinned is not None:
+                    spans = (spans[pinned],)
                 if not any(comp in data[snes_pc(s):snes_pc(e)] for s, e in spans):
                     raise ValueError(f"kit {kit['kit']} remap stream {stream_name(kit, sheet)} not in compiled bank ${sb:02X}")
                 actual = bytes(lz2.decompress(comp)[0])

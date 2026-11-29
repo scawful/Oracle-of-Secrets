@@ -424,6 +424,57 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         finally:
             f.close()
 
+    def test_stream_slice_pins_bank71_and_preserves_bank65_split(self) -> None:
+        from unittest import mock
+        import gen_wall_profiles as gwp
+
+        profiles, _, _, _ = gwp.load_config()
+        real_prof = profiles[0]["name"]
+        kits = gwp.load_kits()
+
+        # Verify Bank $71 explicit stream_slice=1 skips slice 0 ($719800..$71B600) cleanly
+        d7_sheets = [
+            {"slot": 3, "remap_from": "0x08", "copy_of": "0x08", "source": "s3.txt", "decoded_sha256": "0" * 64},
+            {"slot": 5, "remap_from": "0x24", "copy_of": "0x24", "source": "s5.txt", "decoded_sha256": "0" * 64},
+        ]
+        d7_kit = {
+            "kit": "test_d7_slice1", "profile": real_prof, "verdict": "routed",
+            "stream_bank": "0x71", "stream_slice": 1, "sync_style": "0xF1",
+            "base_blockset": "0x01", "sheets": d7_sheets,
+            "_index": 98, "_row": None, "_cmap": {}, "_types": {},
+        }
+        # Verify Bank $65 two-slice first-fit packing still works without explicit stream_slice
+        c65_sheets = [
+            {"slot": 0, "remap_from": "0x61", "copy_of": "0x61", "source": "s0.txt", "decoded_sha256": "0" * 64},
+            {"slot": 2, "remap_from": "0x13", "copy_of": "0x13", "source": "s2.txt", "decoded_sha256": "0" * 64},
+            {"slot": 6, "remap_from": "0x1B", "copy_of": "0x1B", "source": "s6.txt", "decoded_sha256": "0" * 64},
+        ]
+        c65_kit = {
+            "kit": "test_65_fit", "profile": profiles[1]["name"], "verdict": "routed",
+            "stream_bank": "0x65", "sync_style": "0xF2",
+            "base_blockset": "0x01", "sheets": c65_sheets,
+            "_index": 99, "_row": None, "_cmap": {}, "_types": {},
+        }
+        bins = {
+            gwp.KITS_DIR / f"test_d7_slice1.slot{s['slot']}.lz2": b"\x00" * 1500
+            for s in d7_sheets
+        }
+        bins.update({
+            gwp.KITS_DIR / f"test_65_fit.slot{s['slot']}.lz2": b"\x00" * 2000
+            for s in c65_sheets
+        })
+
+        orig_bind = gwp.bind_kits
+        with mock.patch.object(gwp, "load_kits", return_value=kits + [d7_kit, c65_kit]), \
+             mock.patch.object(gwp, "bind_kits", side_effect=lambda p, kl: orig_bind(p, kl[:-2])):
+            asm = gwp.render_kits(bins=bins)
+
+        self.assertNotIn("org $719800", asm)
+        self.assertIn("org $71C000", asm)
+        self.assertIn('assert pc() <= $71D600, "bank $71 slice 1 kit streams exceeded $71C000-$71D5FF"', asm)
+        self.assertIn("org $65A000", asm)
+        self.assertIn("org $65F000", asm)
+
 
 if __name__ == "__main__":
     unittest.main()
