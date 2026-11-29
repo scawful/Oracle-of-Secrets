@@ -777,7 +777,7 @@ class WallProfileParityTests(unittest.TestCase):
             "d2_tail_palace",
             "d4_zora_dark",
             "d8_aether_sandstone",
-            "castle_beam",
+            "d3_kalyxo_castle",
             "hos_timber_a",
             "d8_spire_marble",
             "d3_kalyxo_throne_059",

@@ -12589,6 +12589,602 @@
         "dma_budget": "5x 3BPP Bank-$6F WallSel_RemapBg sheets (0 global $DF-$FE sheets used)",
         "strict_gutters": true
       }
+    },
+    {
+      "id": "d3_kalyxo_castle",
+      "category": "dungeon_kits",
+      "label": "D3 Kalyxo Castle \u2014 MC Pearl Marble Walls & Crimson Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/d3_kalyxo_castle_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/d3_kalyxo_castle_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/d3_kalyxo_castle_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_castle --from-png",
+      "palette_spec": {
+        "primary": "d3_kalyxo_castle_row5",
+        "bgr555_words": [
+          0,
+          5220,
+          8392,
+          11564,
+          15760,
+          19988,
+          24215,
+          27419,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3140,
+            5256,
+            8428,
+            11632,
+            14868,
+            18071,
+            22331,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            4196,
+            6343,
+            9515,
+            12686,
+            15858,
+            20085,
+            23288,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "D3 Kalyxo Castle \u2014 MC Pearl Marble Walls & Crimson Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 d3_kalyxo_castle"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 d3_kalyxo_castle"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 d3_kalyxo_castle"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP Bank-$71 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d3_kalyxo_prison",
+      "category": "dungeon_kits",
+      "label": "D3 Kalyxo Prison \u2014 MC Pewter Stone Walls & Iron Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/d3_kalyxo_prison_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/d3_kalyxo_prison_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/d3_kalyxo_prison_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_prison --from-png",
+      "palette_spec": {
+        "primary": "d3_kalyxo_prison_row5",
+        "bgr555_words": [
+          0,
+          3171,
+          5287,
+          8458,
+          11630,
+          15858,
+          19062,
+          23257,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2114,
+            5253,
+            8425,
+            11597,
+            14769,
+            17973,
+            22200,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            3171,
+            5254,
+            7401,
+            10572,
+            13743,
+            16946,
+            20149,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "D3 Kalyxo Prison \u2014 MC Pewter Stone Walls & Iron Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 d3_kalyxo_prison"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 d3_kalyxo_prison"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 d3_kalyxo_prison"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP Bank-$71 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d3_kalyxo_sewer",
+      "category": "dungeon_kits",
+      "label": "D3 Kalyxo Sewer \u2014 MC Moss-Slate Walls & Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/d3_kalyxo_sewer_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/d3_kalyxo_sewer_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/d3_kalyxo_sewer_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_sewer --from-png",
+      "palette_spec": {
+        "primary": "d3_kalyxo_sewer_row5",
+        "bgr555_words": [
+          0,
+          2114,
+          4261,
+          6408,
+          8555,
+          11726,
+          15954,
+          20182,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2114,
+            4229,
+            7401,
+            10573,
+            13777,
+            16981,
+            20216,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            2114,
+            4228,
+            6343,
+            8490,
+            11661,
+            13840,
+            17043,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "D3 Kalyxo Sewer \u2014 MC Moss-Slate Walls & Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 d3_kalyxo_sewer"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 d3_kalyxo_sewer"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP Bank-$71 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "s1_shrine_wisdom",
+      "category": "dungeon_kits",
+      "label": "S1 Shrine of Wisdom \u2014 MC Deepwood Emerald Walls & Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/s1_shrine_wisdom_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/s1_shrine_wisdom_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/s1_shrine_wisdom_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s1_shrine_wisdom --from-png",
+      "palette_spec": {
+        "primary": "s1_shrine_wisdom_row5",
+        "bgr555_words": [
+          0,
+          2114,
+          4292,
+          6472,
+          8652,
+          11856,
+          15060,
+          18263,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2114,
+            4229,
+            7433,
+            10605,
+            13809,
+            17013,
+            20216,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            2114,
+            4260,
+            6375,
+            8522,
+            10702,
+            13905,
+            17108,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "S1 Shrine of Wisdom \u2014 MC Deepwood Emerald Walls & Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 s1_shrine_wisdom"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 s1_shrine_wisdom"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 s1_shrine_wisdom"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 s1_shrine_wisdom"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$72 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "s2_shrine_power",
+      "category": "dungeon_kits",
+      "label": "S2 Shrine of Power \u2014 MC Volcanic Crimson Walls & Bronze Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/s2_shrine_power/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/s2_shrine_power/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/s2_shrine_power/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s2_shrine_power --from-png",
+      "palette_spec": {
+        "primary": "s2_shrine_power_row5",
+        "bgr555_words": [
+          0,
+          3139,
+          3178,
+          3249,
+          4376,
+          6557,
+          9791,
+          17151,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            4163,
+            4231,
+            5356,
+            6513,
+            9750,
+            12986,
+            18205,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            3139,
+            4197,
+            5256,
+            6347,
+            8462,
+            10578,
+            13750,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "S2 Shrine of Power \u2014 MC Volcanic Crimson Walls & Bronze Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 s2_shrine_power"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 s2_shrine_power"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 s2_shrine_power"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 s2_shrine_power"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$72 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
     }
   ]
 }

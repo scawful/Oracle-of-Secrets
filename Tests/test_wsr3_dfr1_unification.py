@@ -50,13 +50,17 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00DE03):_snes_to_pc(0x00DE07)] = bytes([0x0A, 0x00, 0x27, 0x1D])
     image[_snes_to_pc(0x00DE07):_snes_to_pc(0x00DE0B)] = bytes([0x09, 0x00, 0x28, 0x1E])
 
-    image[_snes_to_pc(0x00E07B):_snes_to_pc(0x00E07E)] = bytes([0x0A, 0x01, 0x15])  # Blk $01 (D4)
+    image[_snes_to_pc(0x00E073):_snes_to_pc(0x00E076)] = bytes([0x00, 0x01, 0x10])  # Blk $00 (D3 Castle)
+    image[_snes_to_pc(0x00E07B):_snes_to_pc(0x00E07E)] = bytes([0x0A, 0x01, 0x15])  # Blk $01 (D4 / D3 Prison)
+    image[_snes_to_pc(0x00E083):_snes_to_pc(0x00E086)] = bytes([0x00, 0x01, 0x10])  # Blk $02 (D3 Main)
     image[_snes_to_pc(0x00E08B)] = 0x61
     image[_snes_to_pc(0x00E08D)] = 0x13
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
     image[_snes_to_pc(0x00E09B):_snes_to_pc(0x00E09E)] = bytes([0x61, 0x01, 0x10])  # Blk $05 (D2)
     image[_snes_to_pc(0x00E0A4)] = 0x03
+    image[_snes_to_pc(0x00E0B4)] = 0x01                                              # Blk $08 slot 1 (S1)
     image[_snes_to_pc(0x00E0CC)] = 0x01
+    image[_snes_to_pc(0x00E0DC):_snes_to_pc(0x00E0DE)] = bytes([0x03, 0x12])        # Blk $0D slots 1-2 (S2)
     image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
     image[_snes_to_pc(0x00DD9F)] = 0x06
     image[_snes_to_pc(0x00DDA1)] = 0x1F
@@ -66,7 +70,9 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     image[_snes_to_pc(0x00DDAB)] = 0x09
     image[_snes_to_pc(0x00DDAD)] = 0x20
     image[_snes_to_pc(0x00DDAF)] = 0x0B
+    image[_snes_to_pc(0x00DDB7):_snes_to_pc(0x00DDBB)] = bytes([0x62, 0x00, 0x26, 0x1B])  # Row $08 (S1)
     image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
+    image[_snes_to_pc(0x00DDCB):_snes_to_pc(0x00DDCF)] = bytes([0x0B, 0x00, 0x29, 0x16])  # Row $0D (S2)
 
     for sid in range(0xDF):
         addr = 0x108000 + sid * 0x100
@@ -75,14 +81,14 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
         image[_snes_to_pc(0x00D13E) + sid] = addr & 0xFF
 
     for idx, off in ((0, 0x0000), (2, 0x00B4), (4, 0x0168), (8, 0x02D0), (10, 0x0384),
-                     (12, 0x0438), (14, 0x04EC), (16, 0x05A0), (22, 0x07BC), (24, 0x0870),
+                     (12, 0x0438), (14, 0x04EC), (16, 0x05A0), (18, 0x0654), (22, 0x07BC), (24, 0x0870),
                      (26, 0x0924), (28, 0x09D8), (34, 0x0BF4), (36, 0x0CA8), (38, 0x0D5C)):
         struct.pack_into("<H", image, _snes_to_pc(0x1BEC4B + idx), off)
     for i in range(90):
         struct.pack_into("<H", image, _snes_to_pc(0x1BE1E0) + i * 2, 0x2100 + i)
         struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
 
-    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x1C), (7, 0x02), (8, 0x18), (9, 0x0C)):
+    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x1C), (7, 0x02), (8, 0x18), (9, 0x0C), (10, 0x04), (11, 0x12)):
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
 
     d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
@@ -90,6 +96,12 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
                 0x04A, 0x04B, 0x053, 0x05A, 0x05B, 0x063, 0x06A}
     d2_rooms = {0x00E, 0x01E, 0x02E, 0x03E, 0x03F, 0x04E, 0x04F, 0x05E,
                 0x05F, 0x06E, 0x06F, 0x07E, 0x07F, 0x08E, 0x08F, 0x0DE}
+    d3_castle_rooms = {0x001, 0x050, 0x052, 0x060, 0x061, 0x062}
+    d3_main_rooms = {0x029, 0x030, 0x039, 0x047, 0x048, 0x049, 0x051, 0x056, 0x057, 0x058, 0x066, 0x067, 0x068}
+    d3_prison_rooms = {0x054, 0x055, 0x064, 0x065, 0x070, 0x080}
+    d3_sewer_12_rooms = {0x071, 0x081, 0x082}
+    s1_rooms = {0x07A, 0x08A, 0x09A, 0x0AA, 0x0BA, 0x0CA}
+    s2_rooms = {0x073, 0x074, 0x075, 0x076, 0x083, 0x084, 0x085, 0x086}
     glacia_all = {0x09E, 0x09F, 0x0AE, 0x0AF, 0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF,
                   0x0DC, 0x0DD, 0x12F, 0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
     d4_zora_all = {0x006, 0x016, 0x018, 0x025, 0x026, 0x027, 0x028, 0x034,
@@ -104,8 +116,20 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     for r in range(0x130):
         hdr_off = 0x8400 + r * 4
         struct.pack_into("<H", image, _snes_to_pc(0x228000) + r * 2, hdr_off)
-        if r == 0x059:
+        if r == 0x059 or r in d3_main_rooms:
             ps, blk = 0, 0x02
+        elif r in d3_castle_rooms:
+            ps, blk = 0, 0x00
+        elif r in d3_prison_rooms:
+            ps, blk = 7, 0x01
+        elif r in d3_sewer_12_rooms:
+            ps, blk = 11, 0x03
+        elif r == 0x072:
+            ps, blk = 10, 0x03
+        elif r in s1_rooms:
+            ps, blk = 11, 0x08
+        elif r in s2_rooms:
+            ps, blk = 8, 0x0D
         elif r in krc_p18:
             ps, blk = 8, 0x06
         elif r in krc_p02:
@@ -335,11 +359,36 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x00CB, 0x17, 0x00, 0x61, "Oracle_GlaciaEstate_Slot0_61"),
                 (0x00CB, 0x17, 0x00, 0x14, "Oracle_GlaciaEstate_Slot2_14"),
                 (0x00CB, 0x17, 0x00, 0x27, "Oracle_GlaciaEstate_Slot5_27"),
-                # D3 Royal Throne ($8A, Bank $64 sync streams)
+                # D3 Kalyxo Castle Main ($92), Entrance/Halls ($93), Royal Throne ($8A: Slot 0/1/2 + Bank $64 Slot 3/5/6)
+                (0x0029, 0x02, 0x00, 0x00, "WallSel_KitRemap_d3_kalyxo_main_slot0"),
+                (0x0029, 0x02, 0x00, 0x01, "WallSel_KitRemap_d3_kalyxo_main_slot1"),
+                (0x0029, 0x02, 0x00, 0x10, "WallSel_KitRemap_d3_kalyxo_main_slot2"),
+                (0x0001, 0x00, 0x00, 0x00, "WallSel_KitRemap_d3_kalyxo_main_slot0"),
+                (0x0001, 0x00, 0x00, 0x10, "WallSel_KitRemap_d3_kalyxo_main_slot2"),
+                (0x0059, 0x02, 0x00, 0x00, "WallSel_KitRemap_d3_kalyxo_main_slot0"),
+                (0x0059, 0x02, 0x00, 0x01, "WallSel_KitRemap_d3_kalyxo_main_slot1"),
+                (0x0059, 0x02, 0x00, 0x10, "WallSel_KitRemap_d3_kalyxo_main_slot2"),
                 (0x0059, 0x02, 0x00, 0x06, "WallSel_KitRemap_d3_kalyxo_throne_059_slot3"),
                 (0x0059, 0x02, 0x00, 0x1F, "WallSel_KitRemap_d3_kalyxo_throne_059_slot5"),
                 (0x0059, 0x02, 0x00, 0x18, "WallSel_KitRemap_d3_kalyxo_throne_059_slot6"),
-                # Shrine of Power ($8B, Bank $64 molten lava anim $5D)
+                # D3 Prison ($94), Prison 4F ($91), Sewer ($95), Barracks 072 ($96)
+                (0x0054, 0x01, 0x00, 0x0A, "WallSel_KitRemap_d3_kalyxo_prison_slot0"),
+                (0x0054, 0x01, 0x00, 0x01, "WallSel_KitRemap_d3_kalyxo_prison_slot1"),
+                (0x0054, 0x01, 0x00, 0x08, "WallSel_KitRemap_d3_kalyxo_prison_slot3"),
+                (0x0064, 0x01, 0x00, 0x0A, "WallSel_KitRemap_d3_kalyxo_prison_slot0"),
+                (0x0064, 0x01, 0x00, 0x08, "WallSel_KitRemap_d3_kalyxo_prison_slot3"),
+                (0x0071, 0x03, 0x00, 0x01, "WallSel_KitRemap_d3_kalyxo_prison_slot1"),
+                (0x0071, 0x03, 0x00, 0x07, "WallSel_KitRemap_d3_kalyxo_sewer_slot3"),
+                (0x0072, 0x03, 0x00, 0x07, "WallSel_KitRemap_d3_kalyxo_sewer_slot3"),
+                # S1 Shrine of Wisdom ($9A) & S2 Shrine of Power ($8B: Bank $72 wall/door slots + $5D lava)
+                (0x007A, 0x08, 0x00, 0x01, "WallSel_KitRemap_s1_shrine_wisdom_slot1"),
+                (0x007A, 0x08, 0x00, 0x62, "WallSel_KitRemap_s1_shrine_wisdom_slot3"),
+                (0x007A, 0x08, 0x00, 0x26, "WallSel_KitRemap_s1_shrine_wisdom_slot5"),
+                (0x007A, 0x08, 0x00, 0x1B, "WallSel_KitRemap_s1_shrine_wisdom_slot6"),
+                (0x0073, 0x0D, 0x00, 0x03, "WallSel_KitRemap_shrine_power_lava_slot1"),
+                (0x0073, 0x0D, 0x00, 0x12, "WallSel_KitRemap_shrine_power_lava_slot2"),
+                (0x0073, 0x0D, 0x00, 0x0B, "WallSel_KitRemap_shrine_power_lava_slot3"),
+                (0x0073, 0x0D, 0x00, 0x29, "WallSel_KitRemap_shrine_power_lava_slot5"),
                 (0x0073, 0x0D, 0x00, 0x5D, "WallSel_SyncStream_shrine_power_lava_5d"),
                 (0x0086, 0x0D, 0x00, 0x5D, "WallSel_SyncStream_shrine_power_lava_5d"),
                 # Kalyxo Regional Caves ($8C/$8D/$8E, Bank $64 shared Slot 1/3 streams)
@@ -395,18 +444,26 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
     def test_load_expanded_pal_table_and_dfr1_door_frame_dispatch(self) -> None:
         f = self._fixture()
         try:
-            # 1. Table-driven WallSel_LoadExpandedPal ($8A/$8C/$8D/$8E populate CGRAM buffer, $8B is a no-op)
+            # 1. Table-driven WallSel_LoadExpandedPal ($8A/$8B/$8C/$8D/$8E/$91..$96/$9A populate CGRAM buffer; unmapped style is a no-op)
             f.put(0x0AA8, 0x00)
             f.put(0x0AA9, 0x00)
             f.ram[0x0C342:0x0C400] = b"\x55" * (0x0C400 - 0x0C342)
-            _run_call(f, "WallSel_LoadExpandedPal", m8=True, x8=True, y=0x8B)
+            _run_call(f, "WallSel_LoadExpandedPal", m8=True, x8=True, y=0xFF)
             self.assertEqual(f.get(0x7EC342), 0x55)
 
             for style, label in (
                 (0x8A, "WallSel_ExpandedPal_d3_kalyxo_throne_059"),
+                (0x8B, "WallSel_ExpandedPal_shrine_power_lava"),
                 (0x8C, "WallSel_ExpandedPal_kalyxo_regional_caves"),
                 (0x8D, "WallSel_ExpandedPal_kalyxo_regional_caves_p02"),
                 (0x8E, "WallSel_ExpandedPal_kalyxo_regional_caves_p0e"),
+                (0x91, "WallSel_ExpandedPal_d3_kalyxo_prison_4f"),
+                (0x92, "WallSel_ExpandedPal_d3_kalyxo_main"),
+                (0x93, "WallSel_ExpandedPal_d3_kalyxo_castle"),
+                (0x94, "WallSel_ExpandedPal_d3_kalyxo_prison"),
+                (0x95, "WallSel_ExpandedPal_d3_kalyxo_sewer"),
+                (0x96, "WallSel_ExpandedPal_d3_kalyxo_sewer_072"),
+                (0x9A, "WallSel_ExpandedPal_s1_shrine_wisdom"),
             ):
                 f.ram[0x0C342:0x0C400] = b"\x55" * (0x0C400 - 0x0C342)
                 _run_call(f, "WallSel_LoadExpandedPal", m8=True, x8=True, y=style)
@@ -415,7 +472,7 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 got0 = f.get(0x7EC342) | (f.get(0x7EC343) << 8)
                 self.assertEqual(got0, want0, f"style ${style:02X}")
 
-            # 2. EstateDoor_GetStyle + DFR1 door finish on $81 (Cave), $82 (Estate), $83/$84 (D6), $85 (D4), $90 (D2), $8B (bypass)
+            # 2. EstateDoor_GetStyle + DFR1 door finish on Wave 1 + Wave 2B ($91..$96, $9A, $8A, $8B) + $0005 non-DFR1 control
             for room, want_style, should_stamp in (
                 (0x00BE, 0x0081, True),
                 (0x00CB, 0x0082, True),
@@ -423,7 +480,16 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x00D8, 0x0084, True),
                 (0x0028, 0x0085, True),
                 (0x005F, 0x0090, True),
-                (0x0073, 0x008B, False),
+                (0x0029, 0x0092, True),
+                (0x0001, 0x0093, True),
+                (0x0059, 0x008A, True),
+                (0x0054, 0x0094, True),
+                (0x0064, 0x0091, True),
+                (0x0071, 0x0095, True),
+                (0x0072, 0x0096, True),
+                (0x007A, 0x009A, True),
+                (0x0073, 0x008B, True),
+                (0x0005, 0x0000, False),
             ):
                 f.put(0x001B, 0x01)
                 f.put(0x7EF3CA, 0x00)
@@ -453,6 +519,15 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         0x00D8: "Oracle_D6FacetedArt_Passage_N",
                         0x0028: "Oracle_D4ZoraArt_Passage_N",
                         0x005F: "Oracle_D2TailArt_Passage_N",
+                        0x0029: "Oracle_D3CastleArt_Passage_N",
+                        0x0001: "Oracle_D3CastleArt_Passage_N",
+                        0x0059: "Oracle_D3CastleArt_Passage_N",
+                        0x0054: "Oracle_D3DungeonArt_Passage_N",
+                        0x0064: "Oracle_D3Prison4FArt_Passage_N",
+                        0x0071: "Oracle_D3DungeonArt_Passage_N",
+                        0x0072: "Oracle_D3DungeonArt_Passage_N",
+                        0x007A: "Oracle_S1WisdomArt_Passage_N",
+                        0x0073: "Oracle_S2PowerArt_Passage_N",
                     }
                     art_tbl = _snes_to_pc(self.labels[label_map[room]])
                     art_w0, _, art_w2 = struct.unpack_from("<HHH", self.rom, art_tbl)
@@ -464,19 +539,25 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 else:
                     self.assertEqual(cnt, 0x0000, f"non-DFR1 room ${room:03X} must not stamp door frame")
 
-            # 3. EstateDoor_GrandExit: DFR1 $82/$85/$90 skips EstateDoor_GrandExitVanilla (rows 0..1 preserved),
-            #    while non-DFR1 / Abyss (0x005, 0x073, or 0x0DB @ $40) dispatches to .vanilla ($019DA2).
+            # 3. EstateDoor_GrandExit: DFR1 $82/$85/$90/$92/$9A/$8B skips EstateDoor_GrandExitVanilla (rows 0..1 preserved),
+            #    while non-DFR1 / Abyss (0x005, or 0x073/0x0DB @ $40) dispatches to .vanilla ($019DA2).
             ge_label_map = {
                 0x00DB: "Oracle_EstateArt_Grandexit_S",
                 0x005F: "Oracle_D2TailArt_Grandexit_S",
                 0x0028: "Oracle_D4ZoraArt_Grandexit_S",
+                0x0056: "Oracle_D3CastleArt_Grandexit_S",
+                0x00CA: "Oracle_S1WisdomArt_Grandexit_S",
+                0x0083: "Oracle_S2PowerArt_Grandexit_S",
             }
             for room, world, seed_val, expect_dfr1 in (
                 (0x00DB, 0x00, 0x1111, True),
                 (0x005F, 0x00, 0x1111, True),
                 (0x0028, 0x00, 0x1111, True),
+                (0x0056, 0x00, 0x1111, True),
+                (0x00CA, 0x00, 0x1111, True),
+                (0x0083, 0x00, 0x1111, True),
                 (0x00DB, 0x40, 0x1111, False),
-                (0x0073, 0x00, 0x1111, False),
+                (0x0083, 0x40, 0x1111, False),
                 (0x0005, 0x00, 0x1111, False),
             ):
                 f.ram[0x2000:0x3000] = b"".join(struct.pack("<H", seed_val) for _ in range(0x800))
@@ -498,12 +579,14 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                         for col in range(10):
                             got_top = f.get(0x7E2000 + row_off + col * 2) | (f.get(0x7E2000 + row_off + col * 2 + 1) << 8)
                             self.assertEqual(got_top, seed_val, f"row above Grandexit_S overwritten at {row_off + col * 2:#x}")
-                    # Row 2 ($0700) begins Grandexit_S
+                    # Row 2 ($0700) begins Grandexit_S ($FFFF cells preserve room floor seed_val)
                     ge_pc = _snes_to_pc(self.labels[ge_label_map[room]])
-                    self.assertEqual(
-                        f.get(0x7E2700) | (f.get(0x7E2701) << 8),
-                        struct.unpack_from("<H", self.rom, ge_pc)[0],
-                    )
+                    for col in range(10):
+                        raw_w = struct.unpack_from("<H", self.rom, ge_pc + col * 2)[0]
+                        self.assertEqual(
+                            f.get(0x7E2700 + col * 2) | (f.get(0x7E2701 + col * 2) << 8),
+                            seed_val if raw_w == 0xFFFF else raw_w,
+                        )
                     self.assertEqual(f.get(0x0008) | (f.get(0x0009) << 8), 0x0600)
                 else:
                     self.assertEqual((vanilla_a, vanilla_y), (10, 0x2656), f"room ${room:03X} world ${world:02X} skipped .vanilla")
@@ -556,8 +639,12 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
              mock.patch.object(gwp, "bind_kits", side_effect=lambda p, kl: orig_bind(p, kl[:-2])):
             asm = gwp.render_kits(bins=bins)
 
-        self.assertNotIn("org $719800", asm)
         self.assertIn("org $71C000", asm)
+        before_slice1, after_slice1 = asm.split("org $71C000", 1)
+        self.assertNotIn("WallSel_KitRemap_test_d7_slice1_slot3:", before_slice1)
+        self.assertNotIn("WallSel_KitRemap_test_d7_slice1_slot5:", before_slice1)
+        self.assertIn("WallSel_KitRemap_test_d7_slice1_slot3:", after_slice1)
+        self.assertIn("WallSel_KitRemap_test_d7_slice1_slot5:", after_slice1)
         self.assertIn('assert pc() <= $71D600, "bank $71 slice 1 kit streams exceeded $71C000-$71D5FF"', asm)
         self.assertIn("org $65A000", asm)
         self.assertIn("org $65F000", asm)
