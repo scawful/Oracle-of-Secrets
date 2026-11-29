@@ -81,6 +81,7 @@ SYNC_STYLE_ORG, SYNC_STYLE_END = 0x62C800, 0x62E000
 WSR3_BANK_ORG, WSR3_BANK_END = 0x62E000, 0x630000
 REMAP_BANK_ORG, REMAP_BANK_END = 0x638000, 0x63C000
 WALLSEL_DATA_ORG, WALLSEL_DATA_END = 0x63C000, 0x640000
+SLOT_TABLE_ORG, SLOT_TABLE_END = 0x68C000, 0x68F000
 SYNC_BANK_ORG, SYNC_BANK_END = 0x64A000, 0x64C000
 STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     0x45: ((KIT_SHEET_ORG, KIT_SHEET_END),),
@@ -979,12 +980,32 @@ def render() -> str:
                 ln.append(0xFFFF)
     if len(data) * 2 > 0x8000:
         raise SystemExit("WallSel data exceeds $8000 bytes")
+    if (len(src) + len(ln)) * 2 > (SLOT_TABLE_END - SLOT_TABLE_ORG):
+        raise SystemExit(
+            f"WallSel_SlotSrc+WallSel_SlotLen ({(len(src) + len(ln)) * 2} B) exceeds "
+            f"${SLOT_TABLE_ORG:06X}-${SLOT_TABLE_END - 1:06X} "
+            f"({SLOT_TABLE_END - SLOT_TABLE_ORG} B)"
+        )
+    E("")
+    E(
+        f"; Place WallSel_SlotSrc/SlotLen in Bank $68 "
+        f"(${SLOT_TABLE_ORG:06X}-${SLOT_TABLE_END - 1:06X}, "
+        f"{SLOT_TABLE_END - SLOT_TABLE_ORG:,} B) so $44E000-$44FFFF stays small as profiles scale."
+    )
+    E("pushpc")
+    E(f"org ${SLOT_TABLE_ORG:06X}")
     E("WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla")
     for i in range(0, len(src), 10):
         E("  dw " + ", ".join(f"${v:04X}" for v in src[i:i + 10]))
     E("WallSel_SlotLen:  ; span bytes - 2")
     for i in range(0, len(ln), 10):
         E("  dw " + ", ".join(f"${v:04X}" for v in ln[i:i + 10]))
+    E("WallSel_SlotTables_End:")
+    E(
+        f"assert pc() <= ${SLOT_TABLE_END:06X}, "
+        f"\"WallSel_SlotSrc/SlotLen exceeded ${SLOT_TABLE_ORG:06X}-${SLOT_TABLE_END - 1:06X}\""
+    )
+    E("pullpc")
     E("")
     E(f"; Place WallSel_Data in Bank $63 (${WALLSEL_DATA_ORG:06X}-${WALLSEL_DATA_END - 1:06X}) so $44E000-$44FFFF keeps headroom and Bank $55 stays free for Yaze PageTile16 spill.")
     E("pushpc")
