@@ -1,0 +1,364 @@
+{
+  "format_version": 1,
+  "material": "triforce_sanctuary",
+  "room_style": "A5",
+  "placement": "native_door",
+  "coordinate_unit": "tile8",
+  "floor_word": "FFFF",
+  "regular_faces": {
+    "N": {
+      "origin": [
+        -1,
+        0
+      ],
+      "size": [
+        6,
+        4
+      ],
+      "floor_sample": [
+        0,
+        2
+      ]
+    },
+    "S": {
+      "origin": [
+        -1,
+        0
+      ],
+      "size": [
+        6,
+        4
+      ],
+      "floor_sample": [
+        0,
+        -2
+      ]
+    },
+    "W": {
+      "origin": [
+        0,
+        -1
+      ],
+      "size": [
+        4,
+        6
+      ],
+      "floor_sample": [
+        2,
+        0
+      ]
+    },
+    "E": {
+      "origin": [
+        0,
+        -1
+      ],
+      "size": [
+        4,
+        6
+      ],
+      "floor_sample": [
+        -2,
+        0
+      ]
+    }
+  },
+  "south_fancy_exit": {
+    "door_type": "0A",
+    "stamp": "TriforceArt_Grandexit_S",
+    "origin": [
+      -3,
+      -2
+    ],
+    "size": [
+      10,
+      6
+    ]
+  },
+  "stair_up_n": {
+    "stamp": "TriforceArt_StairUp_N",
+    "origin": [
+      -1,
+      0
+    ],
+    "size": [
+      6,
+      4
+    ]
+  },
+  "stair_down_n": {
+    "stamp": "TriforceArt_StairDown_N",
+    "origin": [
+      -1,
+      0
+    ],
+    "size": [
+      6,
+      4
+    ]
+  },
+  "native_patterns": {
+    "2716": "TriforceArt_Passage_N",
+    "272E": "TriforceArt_Passage_N",
+    "2746": "TriforceArt_Passage_N",
+    "2866": "TriforceArt_Passage_N",
+    "28AE": "TriforceArt_Passage_N",
+    "28C6": "TriforceArt_Passage_N",
+    "28F6": "TriforceArt_Passage_N",
+    "309A": "TriforceArt_Passage_N",
+    "29F0": "TriforceArt_Passage_S",
+    "2A08": "TriforceArt_Passage_S",
+    "2A20": "TriforceArt_Passage_S",
+    "2B28": "TriforceArt_Passage_S",
+    "2B70": "TriforceArt_Passage_S",
+    "2B88": "TriforceArt_Passage_S",
+    "2BB8": "TriforceArt_Passage_S",
+    "2C6A": "TriforceArt_Passage_W",
+    "2C82": "TriforceArt_Passage_W",
+    "2C9A": "TriforceArt_Passage_W",
+    "2D72": "TriforceArt_Passage_W",
+    "2DBA": "TriforceArt_Passage_W",
+    "2DD2": "TriforceArt_Passage_W",
+    "2E02": "TriforceArt_Passage_W",
+    "2E32": "TriforceArt_Passage_W",
+    "2E6A": "TriforceArt_Passage_E",
+    "2E82": "TriforceArt_Passage_E",
+    "2E9A": "TriforceArt_Passage_E",
+    "2F72": "TriforceArt_Passage_E",
+    "2FBA": "TriforceArt_Passage_E",
+    "2FD2": "TriforceArt_Passage_E",
+    "3002": "TriforceArt_Passage_E",
+    "275E": "TriforceArt_Passage_N",
+    "2806": "TriforceArt_Passage_N",
+    "2836": "TriforceArt_Passage_N",
+    "284E": "TriforceArt_Passage_N",
+    "30B2": "TriforceArt_Passage_N",
+    "2A38": "TriforceArt_Passage_S",
+    "2AB0": "TriforceArt_Passage_S",
+    "2AC8": "TriforceArt_Passage_S",
+    "2AF8": "TriforceArt_Passage_S",
+    "2B10": "TriforceArt_Passage_S",
+    "2CB2": "TriforceArt_Passage_W",
+    "2D12": "TriforceArt_Passage_W",
+    "2D42": "TriforceArt_Passage_W",
+    "2D5A": "TriforceArt_Passage_W",
+    "2EB2": "TriforceArt_Passage_E",
+    "2F12": "TriforceArt_Passage_E",
+    "2F42": "TriforceArt_Passage_E",
+    "2F5A": "TriforceArt_Passage_E",
+    "2776": "TriforceArt_Key_N",
+    "278E": "TriforceArt_Key_N",
+    "2A50": "TriforceArt_Passage_S",
+    "2A68": "TriforceArt_Passage_S",
+    "2CCA": "TriforceArt_Passage_W",
+    "2CE2": "TriforceArt_Passage_W",
+    "2ECA": "TriforceArt_Passage_E",
+    "2EE2": "TriforceArt_Passage_E",
+    "27A6": "TriforceArt_Passage_N",
+    "2A80": "TriforceArt_Passage_S",
+    "27BE": "TriforceArt_Passage_N",
+    "27D6": "TriforceArt_Passage_N",
+    "27EE": "TriforceArt_Passage_N",
+    "2A98": "TriforceArt_Passage_S",
+    "2CFA": "TriforceArt_Passage_W",
+    "2EFA": "TriforceArt_Passage_E",
+    "281E": "TriforceArt_Passage_N",
+    "2AE0": "TriforceArt_Passage_S",
+    "2D2A": "TriforceArt_Passage_W",
+    "2F2A": "TriforceArt_Passage_E",
+    "290E": "TriforceArt_Passage_N",
+    "2926": "TriforceArt_Passage_N",
+    "2BD0": "TriforceArt_Passage_S",
+    "2BE8": "TriforceArt_Passage_S",
+    "2E1A": "TriforceArt_Passage_W",
+    "301A": "TriforceArt_Passage_E",
+    "306A": "TriforceArt_Key_N",
+    "3082": "TriforceArt_Passage_N",
+    "30CA": "TriforceArt_Passage_S",
+    "30E2": "TriforceArt_Passage_S",
+    "312A": "TriforceArt_Passage_W",
+    "3142": "TriforceArt_Passage_W",
+    "318A": "TriforceArt_Passage_E",
+    "31A2": "TriforceArt_Passage_E"
+  },
+  "stamps": {
+    "TriforceArt_Passage_N": [
+      [
+        "$8880",
+        "$8880",
+        "$8880",
+        "$8880",
+        "$8880",
+        "$8880"
+      ],
+      [
+        "$0881",
+        "$0882",
+        "$0881",
+        "$0882",
+        "$0881",
+        "$0882"
+      ],
+      [
+        "$8883",
+        "$C884",
+        "$FFFF",
+        "$FFFF",
+        "$8883",
+        "$C884"
+      ],
+      [
+        "$8885",
+        "$8885",
+        "$FFFF",
+        "$FFFF",
+        "$8885",
+        "$8885"
+      ]
+    ],
+    "TriforceArt_Passage_S": [
+      [
+        "$0885",
+        "$0885",
+        "$7FFF",
+        "$7FFF",
+        "$0885",
+        "$0885"
+      ],
+      [
+        "$0883",
+        "$4884",
+        "$7FFF",
+        "$7FFF",
+        "$0883",
+        "$4884"
+      ],
+      [
+        "$8881",
+        "$8882",
+        "$8881",
+        "$8882",
+        "$8881",
+        "$8882"
+      ],
+      [
+        "$0880",
+        "$0880",
+        "$0880",
+        "$0880",
+        "$0880",
+        "$0880"
+      ]
+    ],
+    "TriforceArt_Passage_W": [
+      [
+        "$4886",
+        "$889F",
+        "$C8A0",
+        "$88A1"
+      ],
+      [
+        "$4886",
+        "$C8A2",
+        "$88A3",
+        "$C8A4"
+      ],
+      [
+        "$4886",
+        "$48A5",
+        "$FFFF",
+        "$FFFF"
+      ],
+      [
+        "$4886",
+        "$C8A5",
+        "$FFFF",
+        "$FFFF"
+      ],
+      [
+        "$4886",
+        "$48A2",
+        "$08A3",
+        "$48A4"
+      ],
+      [
+        "$4886",
+        "$089F",
+        "$48A0",
+        "$08A1"
+      ]
+    ],
+    "TriforceArt_Passage_E": [
+      [
+        "$C8A1",
+        "$88A0",
+        "$C89F",
+        "$0886"
+      ],
+      [
+        "$88A4",
+        "$C8A3",
+        "$88A2",
+        "$0886"
+      ],
+      [
+        "$BFFF",
+        "$BFFF",
+        "$08A5",
+        "$0886"
+      ],
+      [
+        "$BFFF",
+        "$BFFF",
+        "$88A5",
+        "$0886"
+      ],
+      [
+        "$08A4",
+        "$48A3",
+        "$08A2",
+        "$0886"
+      ],
+      [
+        "$48A1",
+        "$08A0",
+        "$489F",
+        "$0886"
+      ]
+    ],
+    "TriforceArt_Key_N": [
+      [
+        "$8880",
+        "$8880",
+        "$8880",
+        "$8880",
+        "$8880",
+        "$8880"
+      ],
+      [
+        "$0881",
+        "$0882",
+        "$0881",
+        "$0882",
+        "$0881",
+        "$0882"
+      ],
+      [
+        "$8883",
+        "$C884",
+        "$4CB7",
+        "$0CB7",
+        "$8883",
+        "$C884"
+      ],
+      [
+        "$8885",
+        "$8885",
+        "$CCB8",
+        "$8CB8",
+        "$8885",
+        "$8885"
+      ]
+    ]
+  }
+}

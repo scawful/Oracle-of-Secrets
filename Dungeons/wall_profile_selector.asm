@@ -94,6 +94,12 @@ WallSel_Common:
       BRA .have_profile
   .not_abyss_ac
   LDA.b $A0
+  CMP.w #$0000 : BEQ .check_abyss_sanctuary
+  CMP.w #$0010 : BNE .not_abyss_sanctuary
+  .check_abyss_sanctuary
+    LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BEQ .fallback_pop
+    LDA.b $A0
+  .not_abyss_sanctuary
   TAX
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BNE .have_profile
   ; Shared LW/Abyss rooms stay 0 in WallSel_RoomProfile (preserving vanilla LW
@@ -278,7 +284,9 @@ WallSel_HeaderGfx:
   INY : LDA.b [$0D],Y : STA.l $7E0AA2
   PHX : PHP
   REP #$30
-  LDA.b $A0 : CMP.w #$0150 : BCS .done
+  LDA.b $A0 : CMP.w #$0150 : BCC +
+    JMP .done
+  +
   CMP.w #$00AC : BNE .check_profile
     SEP #$20
     LDA.b #$00 : STA.l $7FF397      ; Clear Twinrova_GfxUploaded on every room $AC load
@@ -294,6 +302,15 @@ WallSel_HeaderGfx:
     REP #$20
     LDA.b $A0
   .check_profile
+  CMP.w #$0000 : BEQ .check_abyss_sanctuary_hdr
+  CMP.w #$0010 : BNE .do_check_profile
+  .check_abyss_sanctuary_hdr
+    PHA
+    LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE .not_abyss_sanctuary_hdr
+      PLA : BRA .done             ; Keep Eon Abyss finale ($000/$010) header graphics vanilla/Abyss
+  .not_abyss_sanctuary_hdr
+    PLA
+  .do_check_profile
   TAX
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BEQ .done
   CMP.w #!WALLSEL_PROFILE_COUNT+1 : BCS .done
@@ -342,7 +359,9 @@ WallSel_LoadTileAttr:
   JSL Dungeon_LoadCustomTileAttr
 .plain_after
   JSR WallSel_RestoreTypes
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .skip_sync_tt
   JSL WallSel_SyncStyleTileAttr
+.skip_sync_tt
   SEP #$30
   RTL
 }

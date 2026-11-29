@@ -8929,22 +8929,20 @@
     {
       "id": "hos_timber_a",
       "category": "dungeon_kits",
-      "label": "Hall of Secrets Option A gold heartwood timber walls (rooms $012/$022, sync $87, row $1C)",
-      "compiled_4bpp": "Data/graphics/editable/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
+      "label": "Wing 1 Hall of Secrets \u2014 MC 4-Tile Timber Walls, Doors & Windows (3p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
       "compiled_extra": [],
-      "editable_png": "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
-      "yaze_4bpp_bin": "Data/graphics/editable/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
-      "yaze_pal": "Data/graphics/editable/hos_timber_a/walls_row2.pal",
+      "editable_png": "Data/graphics/editable/mc_kits/hos_timber_a/hos_timber_a_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/hos_timber_a/walls.pal",
       "companion_pals": {
-        "row3": "Data/graphics/editable/hos_timber_a/row3.pal",
-        "row4": "Data/graphics/editable/hos_timber_a/row4.pal",
-        "row5": "Data/graphics/editable/hos_timber_a/row5.pal",
-        "row7": "Data/graphics/editable/hos_timber_a/row7.pal"
+        "bronze_key": "Data/graphics/editable/mc_kits/hos_timber_a/bronze_key.pal",
+        "windows": "Data/graphics/editable/mc_kits/hos_timber_a/windows.pal"
       },
-      "generator_script": "Scripts/Generate/gen_wall_profiles.py",
+      "generator_script": "Scripts/Generate/build_hos_nexus_mc_kits.py",
       "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export hos_timber_a",
       "palette_spec": {
-        "primary": "hos_timber_a_row2",
+        "primary": "hos_timber_a_walls",
         "bgr555_words": [
           0,
           2115,
@@ -8964,7 +8962,7 @@
           0
         ],
         "secondary": {
-          "row3": [
+          "bronze_key": [
             0,
             3139,
             5254,
@@ -8982,50 +8980,14 @@
             0,
             0
           ],
-          "row4": [
-            0,
-            2115,
-            4262,
-            5385,
-            6508,
-            9744,
-            12981,
-            20281,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "row5": [
-            0,
-            5254,
-            7400,
-            9580,
-            13808,
-            18036,
-            22297,
-            28606,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "row7": [
+          "windows": [
             0,
             3138,
-            5381,
-            7560,
-            10764,
-            14993,
-            20246,
+            5253,
+            7432,
+            10668,
+            14928,
+            20245,
             26491,
             0,
             0,
@@ -9037,7 +8999,7 @@
             0
           ]
         },
-        "label": "hos_timber_a expanded palette splices: Row 2 HI gold walls + Rows 3/4/5/7 HI (3BPP 0..7)",
+        "label": "HoS Warm Sacred Timber Row 2 (3BPP 0..7 walls/doors) + Row 3 Bronze + Row 5 Timber Furniture",
         "editable_palette": false
       },
       "tile_layout": {
@@ -9050,19 +9012,19 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 0 ($61 remap): source hos_timber_a.slot0.txt"
+            "label": "Slot 0 ($61) \u2014 MC Doors, Locks & Shutters ($000-$03F)"
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 2 ($13 remap): source hos_timber_a.slot2.txt"
+            "label": "Slot 1 ($01) \u2014 MC 4-Tile Walls, Corners, Diagonals & Trims ($040-$07F)"
           },
           {
             "offset": 4096,
             "hex": "0x1000",
-            "palette": "primary",
-            "label": "Slot 3 ($07 remap): source hos_timber_a.slot3.txt"
+            "palette": "windows",
+            "label": "Slot 2 ($13) \u2014 MC Sunlit Wood Windows ($080-$0BF)"
           }
         ]
       },
@@ -9078,7 +9040,7 @@
           6,
           7
         ],
-        "dma_budget": "3x 3BPP LZ2 kit sheets in Bank $45 (indices 0..7 only); edit the .slotN.txt sources",
+        "dma_budget": "3x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
         "strict_gutters": true
       }
     },
@@ -12327,6 +12289,528 @@
           15
         ],
         "dma_budget": "2048 B 8-stage NMI Slot 3 ($5C00..$5FFF, 256 B/f, 0 B CGRAM DMA)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "kalyxo_regional_caves",
+      "category": "dungeon_kits",
+      "label": "Wing 2 Kalyxo & Frostpeak Caves \u2014 MC 4-Tile Rock Walls, CaveMouth & Doors (3p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/kalyxo_regional_caves_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/kalyxo_regional_caves_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/kalyxo_regional_caves_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/walls.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/doors.pal",
+        "bronze": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_kalyxo_caves_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export kalyxo_regional_caves",
+      "palette_spec": {
+        "primary": "kalyxo_regional_caves_walls",
+        "bgr555_words": [
+          0,
+          2114,
+          4261,
+          6408,
+          8554,
+          11726,
+          17011,
+          26491,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2115,
+            4230,
+            6377,
+            9549,
+            13778,
+            20087,
+            28542,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bronze": [
+            0,
+            2114,
+            5253,
+            7432,
+            10635,
+            14895,
+            20181,
+            26491,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Kalyxo Caves Row 5 HI Earth Boulders + Row 2 HI Cavern Doors (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($02) \u2014 MC Cavern DFR1 Doors ($000-$03F)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($03) \u2014 MinishCave2 Corners, Rims & Dividers ($040-$07F)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 3 ($0B) \u2014 MinishCave2 Rock Walls, Diagonals & CaveMouth ($0C0-$0FF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "graveyard_cavern",
+      "category": "dungeon_kits",
+      "label": "Wing 2 Graveyard Cavern (0x113) \u2014 MC 4-Tile Crypt/Rock Walls & Doors (2p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/graveyard_cavern/graveyard_cavern_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/graveyard_cavern/graveyard_cavern_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/graveyard_cavern/graveyard_cavern_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/graveyard_cavern/walls.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/graveyard_cavern/doors.pal",
+        "bronze": "Data/graphics/editable/mc_kits/graveyard_cavern/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_kalyxo_caves_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export graveyard_cavern",
+      "palette_spec": {
+        "primary": "graveyard_cavern_walls",
+        "bgr555_words": [
+          0,
+          3170,
+          5317,
+          8520,
+          12748,
+          16976,
+          22261,
+          29595,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            4195,
+            6309,
+            8488,
+            11659,
+            14862,
+            20114,
+            25399,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bronze": [
+            0,
+            3170,
+            6341,
+            9544,
+            13772,
+            18000,
+            23285,
+            29563,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Graveyard Crypt Slate Row 5 HI + Row 2 HI Doors (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 ($01) \u2014 Graveyard Crypt Walls & Corners ($040-$07F)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "doors",
+            "label": "Slot 2 ($13) \u2014 Graveyard DFR1 Doors & Wall Overflow ($080-$0BF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "lw_houses_timber",
+      "category": "dungeon_kits",
+      "label": "Wing 3 Light World Houses, Ranch & Shops \u2014 MC 4-Tile Timber Walls, Doors & Windows (2p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/lw_houses_timber/lw_houses_timber_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/lw_houses_timber/lw_houses_timber_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/lw_houses_timber/lw_houses_timber_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/lw_houses_timber/walls.pal",
+      "companion_pals": {
+        "windows": "Data/graphics/editable/mc_kits/lw_houses_timber/windows.pal",
+        "bronze": "Data/graphics/editable/mc_kits/lw_houses_timber/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_lw_houses_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export lw_houses_timber",
+      "palette_spec": {
+        "primary": "lw_houses_timber_walls",
+        "bgr555_words": [
+          0,
+          2115,
+          4231,
+          6411,
+          9583,
+          13844,
+          20185,
+          28606,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "windows": [
+            0,
+            5353,
+            8625,
+            13911,
+            15002,
+            30653,
+            22233,
+            19063,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bronze": [
+            0,
+            2115,
+            5254,
+            7434,
+            10638,
+            14899,
+            20184,
+            26493,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Light World Houses Row 2 Warm Cedar (3BPP 0..7) + Row 3 Bronze + Row 5 Pine",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 ($01) \u2014 MC 4-Tile Timber Walls, Corners & Diagonals ($040-$07F)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "windows",
+            "label": "Slot 2 ($13) \u2014 MC Doors, Locks, Shutters & Sunlit Windows ($080-$0BF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "zora_jabu_chambers",
+      "category": "dungeon_kits",
+      "label": "Wing 4 Zora Shrine & Jabu Chambers ($A3) \u2014 MC 4-Tile Water Stone & Doors (2p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/zora_jabu_chambers/zora_jabu_chambers_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/zora_jabu_chambers/zora_jabu_chambers_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/zora_jabu_chambers/zora_jabu_chambers_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/zora_jabu_chambers/walls.pal",
+      "companion_pals": {
+        "bronze": "Data/graphics/editable/mc_kits/zora_jabu_chambers/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_special_interiors_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export zora_jabu_chambers",
+      "palette_spec": {
+        "primary": "zora_jabu_chambers_walls",
+        "bgr555_words": [
+          0,
+          2114,
+          4260,
+          6439,
+          9707,
+          13966,
+          20275,
+          28635,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "bronze": [
+            0,
+            3170,
+            6373,
+            9577,
+            13837,
+            18097,
+            23382,
+            29660,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Zora/Jabu Row 2 Sea-Teal Stone + Row 3 Bronze Locks",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 2 ($15) \u2014 Water-Temple 4-Tile Walls & Corners ($080-$0BF)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "bronze",
+            "label": "Slot 3 ($08) \u2014 MC Doors, Shutters & 0x130 CaveMouth ($0C0-$0FF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "triforce_sanctuary",
+      "category": "dungeon_kits",
+      "label": "Wing 4 Triforce Sanctuary ($A5, 000/010 LW) \u2014 MC Royal Stone, GrandExit & Passage (1p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/triforce_sanctuary/triforce_sanctuary_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/triforce_sanctuary/triforce_sanctuary_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/triforce_sanctuary/triforce_sanctuary_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/triforce_sanctuary/walls.pal",
+      "companion_pals": {
+        "bronze": "Data/graphics/editable/mc_kits/triforce_sanctuary/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_special_interiors_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export triforce_sanctuary",
+      "palette_spec": {
+        "primary": "triforce_sanctuary_walls",
+        "bgr555_words": [
+          0,
+          3139,
+          6375,
+          10603,
+          15856,
+          21141,
+          26426,
+          31711,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "bronze": [
+            0,
+            2114,
+            5285,
+            9545,
+            13806,
+            19091,
+            24376,
+            30686,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Triforce Sanctuary Row 2 Royal Cream-Gold Stone (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 2 ($10) \u2014 Minish Castle 4-Tile Stone, Passage_W & 10x6 GrandExit_S ($080-$0BF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "1x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
         "strict_gutters": true
       }
     }

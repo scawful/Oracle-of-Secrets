@@ -1,513 +1,720 @@
 {
- "_doc": "Per-dungeon wall object tile patterns for Dungeons/wall_profile_selector.asm. A group binds a dungeon (or a named room group outside any dungeon) to one profile; a room may be in one group only. Rooms in no group draw the build's own words. Regenerate: python3 Scripts/Generate/gen_wall_profiles.py build",
- "profiles": [
-  {
-   "id": 1,
-   "name": "d1_grotto_floor",
-   "words": "d1_grotto_floor.words.json",
-   "kit": "d1_grotto_floor"
-  },
-  {
-   "id": 2,
-   "name": "glacia_frozen_timber",
-   "words": "glacia_frozen_timber.words.json",
-   "kit": "glacia_estate_timber"
-  },
-  {
-   "id": 3,
-   "name": "glacia_cave_art17",
-   "words": "glacia_cave_art17.words.json",
-   "kit": "glacia_cave_art17"
-  },
-  {
-   "id": 4,
-   "name": "abyss_gbc_ee_p5",
-   "words": "abyss_gbc_ee_p5.words.json"
-  },
-  {
-   "id": 5,
-   "name": "abyss_gbc_ee_p3",
-   "words": "abyss_gbc_ee_p3.words.json"
-  },
-  {
-   "id": 6,
-   "name": "abyss_gbc_ec_p5",
-   "words": "abyss_gbc_ec_p5.words.json"
-  },
-  {
-   "id": 7,
-   "name": "abyss_gbc_ec_p3",
-   "words": "abyss_gbc_ec_p3.words.json"
-  },
-  {
-   "id": 8,
-   "name": "d6_goron_timber",
-   "words": "d6_goron_timber.words.json",
-   "kit": "d6_goron_timber"
-  },
-  {
-   "id": 9,
-   "name": "d6_goron_faceted",
-   "words": "d6_goron_faceted.words.json",
-   "kit": "d6_goron_faceted"
-  },
-  {
-   "id": 10,
-   "name": "d4_zora_dark",
-   "words": "zora_dark_v10.words.json",
-   "kit": "zora_dark_v10"
-  },
-  {
-   "id": 11,
-   "name": "d8_aether_sandstone",
-   "words": "d8_aether_sandstone.words.json",
-   "kit": "d8_aether_sandstone"
-  },
-  {
-   "id": 12,
-   "name": "castle_beam",
-   "words": "castle_beam.words.json"
-  },
-  {
-   "id": 13,
-   "name": "hos_timber_a",
-   "words": "hos_timber_a.words.json",
-   "kit": "hos_timber_a"
-  },
-  {
-   "id": 14,
-   "name": "d8_spire_marble",
-   "words": "d8_spire_marble.words.json",
-   "kit": "d8_spire_marble"
-  },
-  {
-   "id": 15,
-   "name": "glacia_cave_b2_red",
-   "words": "glacia_cave_b2_red.words.json",
-   "kit": "glacia_cave_b2_red"
-  },
-  {
-   "id": 16,
-   "name": "d3_kalyxo_throne_059",
-   "words": "castle_beam.words.json",
-   "kit": "d3_kalyxo_throne_059"
-  },
-  {
-   "id": 17,
-   "name": "shrine_power_lava",
-   "words": "shrine_power_lava.words.json",
-   "kit": "shrine_power_lava"
-  },
-  {
-   "id": 18,
-   "name": "kalyxo_regional_caves",
-   "words": "kalyxo_regional_caves.words.json",
-   "kit": "kalyxo_regional_caves"
-  },
-  {
-   "id": 19,
-   "name": "kalyxo_regional_caves_p02",
-   "words": "kalyxo_regional_caves.words.json",
-   "kit": "kalyxo_regional_caves_p02"
-  },
-  {
-   "id": 20,
-   "name": "kalyxo_regional_caves_p0e",
-   "words": "kalyxo_regional_caves.words.json",
-   "kit": "kalyxo_regional_caves_p0e"
-  }
- ],
- "groups": [
-  {
-   "name": "d1",
-   "kind": "dungeon",
-   "profile": "d1_grotto_floor",
-   "rooms": [
-    "009",
-    "00A",
-    "00B",
-    "019",
-    "01A",
-    "01B",
-    "02A",
-    "02B",
-    "031",
-    "03A",
-    "03B",
-    "04A",
-    "04B",
-    "05A",
-    "05B",
-    "06A"
-   ]
-  },
-  {
-   "name": "d1_shrine23_extra",
-   "kind": "room_group",
-   "profile": "d1_grotto_floor",
-   "rooms": [
-    "007",
-    "017",
-    "032",
-    "033",
-    "043",
-    "053",
-    "063"
-   ]
-  },
-  {
-   "name": "glacia_estate",
-   "kind": "room_group",
-   "profile": "glacia_frozen_timber",
-   "rooms": [
-    "0DB",
-    "0CB",
-    "0BB",
-    "0BC",
-    "0BD",
-    "0AD",
-    "0AC",
-    "0CC",
-    "0DC"
-   ]
-  },
-  {
-   "name": "glacia_cave_b1",
-   "kind": "room_group",
-   "profile": "glacia_cave_art17",
-   "rooms": [
-    "0BE",
-    "0BF",
-    "0CD",
-    "0CE",
-    "0CF",
-    "0DD",
-    "12F",
-    "0AE",
-    "0AF"
-   ]
-  },
-  {
-   "name": "glacia_cave_b2",
-   "kind": "room_group",
-   "profile": "glacia_cave_b2_red",
-   "rooms": [
-    "09E",
-    "09F"
-   ]
-  },
-  {
-   "name": "abyss_gbc_fortress_finale",
-   "kind": "room_group",
-   "profile": "abyss_gbc_ee_p5",
-   "rooms": [
-    "00C",
-    "01C",
-    "04C",
-    "05C",
-    "06B",
-    "06D",
-    "04D",
-    "05D",
-    "06C",
-    "07B",
-    "07C",
-    "07D",
-    "08B",
-    "08C",
-    "08D",
-    "09B",
-    "09C",
-    "09D",
-    "002"
-   ]
-  },
-  {
-   "name": "abyss_gbc_origins",
-   "kind": "room_group",
-   "profile": "abyss_gbc_ee_p5",
-   "rooms": [
-    "005"
-   ]
-  },
-  {
-   "name": "abyss_gbc_volcanic",
-   "kind": "room_group",
-   "profile": "abyss_gbc_ee_p5",
-   "rooms": [
-    "004",
-    "013",
-    "014",
-    "015",
-    "023",
-    "024"
-   ]
-  },
-  {
-   "name": "abyss_gbc_caves",
-   "kind": "room_group",
-   "profile": "abyss_gbc_ee_p5",
-   "rooms": [
-    "0D0",
-    "0D1",
-    "0D2",
-    "0F6",
-    "112",
-    "117",
-    "123",
-    "125"
-   ]
-  },
-  {
-   "name": "abyss_gbc_fire_fairy",
-   "kind": "room_group",
-   "profile": "abyss_gbc_ee_p3",
-   "rooms": [
-    "02D",
-    "03D",
-    "116"
-   ]
-  },
-  {
-   "name": "abyss_gbc_houses",
-   "kind": "room_group",
-   "profile": "abyss_gbc_ec_p5",
-   "rooms": [
-    "0C9",
-    "00F",
-    "0F4",
-    "0F5",
-    "100",
-    "110",
-    "11C"
-   ]
-  },
-  {
-   "name": "abyss_gbc_rites_boss",
-   "kind": "room_group",
-   "profile": "abyss_gbc_ec_p5",
-   "rooms": [
-    "00D"
-   ]
-  },
-  {
-   "name": "abyss_gbc_rites_hall",
-   "kind": "room_group",
-   "profile": "abyss_gbc_ec_p3",
-   "rooms": [
-    "01D"
-   ]
-  },
-  {
-   "name": "abyss_gbc_shared_houses",
-   "kind": "room_group",
-   "world": "abyss",
-   "profile": "abyss_gbc_ec_p5",
-   "rooms": [
-    "102",
-    "107"
-   ]
-  },
-  {
-   "name": "abyss_gbc_shared_fortune",
-   "kind": "room_group",
-   "world": "abyss",
-   "profile": "abyss_gbc_ee_p3",
-   "rooms": [
-    "122"
-   ]
-  },
-  {
-   "name": "abyss_gbc_shared_caves",
-   "kind": "room_group",
-   "world": "abyss",
-   "profile": "abyss_gbc_ee_p5",
-   "rooms": [
-    "10E",
-    "114",
-    "11E",
-    "124"
-   ]
-  },
-  {
-   "name": "d6_goron_f1",
-   "kind": "dungeon",
-   "profile": "d6_goron_timber",
-   "rooms": [
-    "077",
-    "078",
-    "079",
-    "087",
-    "088",
-    "089",
-    "097",
-    "098",
-    "099"
-   ]
-  },
-  {
-   "name": "d6_goron_lower",
-   "kind": "dungeon",
-   "profile": "d6_goron_faceted",
-   "rooms": [
-    "069",
-    "0A8",
-    "0A9",
-    "0B8",
-    "0B9",
-    "0C8",
-    "0D7",
-    "0D8",
-    "0D9",
-    "0DA"
-   ]
-  },
-  {
-   "name": "d4_zora",
-   "kind": "dungeon",
-   "profile": "d4_zora_dark",
-   "rooms": [
-    "006",
-    "016",
-    "018",
-    "025",
-    "026",
-    "027",
-    "028",
-    "034",
-    "035",
-    "036",
-    "037",
-    "038",
-    "044",
-    "045",
-    "046",
-    "10B"
-   ]
-  },
-  {
-   "name": "d8_aether_spire",
-   "kind": "dungeon",
-   "profile": "d8_spire_marble",
-   "rooms": [
-    "090",
-    "091",
-    "092",
-    "093",
-    "094",
-    "095",
-    "096",
-    "0A0",
-    "0A6",
-    "0A7",
-    "0B0"
-   ]
-  },
-  {
-   "name": "wind_tribe_temple",
-   "kind": "room_group",
-   "profile": "d8_aether_sandstone",
-   "rooms": [
-    "0F7"
-   ]
-  },
-  {
-   "name": "hyrule_castle",
-   "kind": "room_group",
-   "profile": "castle_beam",
-   "rooms": [
-    "001",
-    "050",
-    "051",
-    "052",
-    "060",
-    "061",
-    "062"
-   ]
-  },
-  {
-   "name": "hall_of_secrets_timber",
-   "kind": "room_group",
-   "profile": "hos_timber_a",
-   "rooms": [
-    "012",
-    "022"
-   ]
-  },
-  {
-   "name": "d3_kalyxo_prison",
-   "kind": "room_group",
-   "profile": "castle_beam",
-   "rooms": [
-    "054",
-    "064",
-    "065"
-   ]
-  },
-  {
-   "name": "d3_kalyxo_throne_059",
-   "kind": "room_group",
-   "profile": "d3_kalyxo_throne_059",
-   "rooms": [
-    "059"
-   ]
-  },
-  {
-   "name": "shrine_power",
-   "kind": "room_group",
-   "profile": "shrine_power_lava",
-   "rooms": [
-    "073",
-    "074",
-    "075",
-    "076",
-    "083",
-    "084",
-    "085",
-    "086"
-   ]
-  },
-  {
-   "name": "kalyxo_regional_caves",
-   "kind": "room_group",
-   "profile": "kalyxo_regional_caves",
-   "rooms": [
-    "03C",
-    "0E0",
-    "0E1",
-    "0E2",
-    "0E8",
-    "0EA",
-    "0ED",
-    "0F0",
-    "0F1",
-    "0F8",
-    "0F9",
-    "0FA",
-    "0FD",
-    "0FE",
-    "0FF",
-    "10A",
-    "10C"
-   ]
-  },
-  {
-   "name": "kalyxo_regional_caves_p02",
-   "kind": "room_group",
-   "profile": "kalyxo_regional_caves_p02",
-   "rooms": [
-    "0E6",
-    "0E7",
-    "11B"
-   ]
-  },
-  {
-   "name": "kalyxo_regional_caves_p0e",
-   "kind": "room_group",
-   "profile": "kalyxo_regional_caves_p0e",
-   "rooms": [
-    "0E3"
-   ]
-  }
- ]
+  "_doc": "Per-dungeon wall object tile patterns for Dungeons/wall_profile_selector.asm. A group binds a dungeon (or a named room group outside any dungeon) to one profile; a room may be in one group only. Rooms in no group draw the build's own words. Regenerate: python3 Scripts/Generate/gen_wall_profiles.py build",
+  "profiles": [
+    {
+      "id": 1,
+      "name": "d1_grotto_floor",
+      "words": "d1_grotto_floor.words.json",
+      "kit": "d1_grotto_floor"
+    },
+    {
+      "id": 2,
+      "name": "glacia_frozen_timber",
+      "words": "glacia_frozen_timber.words.json",
+      "kit": "glacia_estate_timber"
+    },
+    {
+      "id": 3,
+      "name": "glacia_cave_art17",
+      "words": "glacia_cave_art17.words.json",
+      "kit": "glacia_cave_art17"
+    },
+    {
+      "id": 4,
+      "name": "abyss_gbc_ee_p5",
+      "words": "abyss_gbc_ee_p5.words.json"
+    },
+    {
+      "id": 5,
+      "name": "abyss_gbc_ee_p3",
+      "words": "abyss_gbc_ee_p3.words.json"
+    },
+    {
+      "id": 6,
+      "name": "abyss_gbc_ec_p5",
+      "words": "abyss_gbc_ec_p5.words.json"
+    },
+    {
+      "id": 7,
+      "name": "abyss_gbc_ec_p3",
+      "words": "abyss_gbc_ec_p3.words.json"
+    },
+    {
+      "id": 8,
+      "name": "d6_goron_timber",
+      "words": "d6_goron_timber.words.json",
+      "kit": "d6_goron_timber"
+    },
+    {
+      "id": 9,
+      "name": "d6_goron_faceted",
+      "words": "d6_goron_faceted.words.json",
+      "kit": "d6_goron_faceted"
+    },
+    {
+      "id": 10,
+      "name": "d4_zora_dark",
+      "words": "zora_dark_v10.words.json",
+      "kit": "zora_dark_v10"
+    },
+    {
+      "id": 11,
+      "name": "d8_aether_sandstone",
+      "words": "d8_aether_sandstone.words.json",
+      "kit": "d8_aether_sandstone"
+    },
+    {
+      "id": 12,
+      "name": "castle_beam",
+      "words": "castle_beam.words.json"
+    },
+    {
+      "id": 13,
+      "name": "hos_timber_a",
+      "words": "hos_timber_a.words.json",
+      "kit": "hos_timber_a"
+    },
+    {
+      "id": 14,
+      "name": "d8_spire_marble",
+      "words": "d8_spire_marble.words.json",
+      "kit": "d8_spire_marble"
+    },
+    {
+      "id": 15,
+      "name": "glacia_cave_b2_red",
+      "words": "glacia_cave_b2_red.words.json",
+      "kit": "glacia_cave_b2_red"
+    },
+    {
+      "id": 16,
+      "name": "d3_kalyxo_throne_059",
+      "words": "castle_beam.words.json",
+      "kit": "d3_kalyxo_throne_059"
+    },
+    {
+      "id": 17,
+      "name": "shrine_power_lava",
+      "words": "shrine_power_lava.words.json",
+      "kit": "shrine_power_lava"
+    },
+    {
+      "id": 18,
+      "name": "kalyxo_regional_caves",
+      "words": "kalyxo_regional_caves.words.json",
+      "kit": "kalyxo_regional_caves"
+    },
+    {
+      "id": 19,
+      "name": "kalyxo_regional_caves_p02",
+      "words": "kalyxo_regional_caves.words.json",
+      "kit": "kalyxo_regional_caves_p02"
+    },
+    {
+      "id": 20,
+      "name": "kalyxo_regional_caves_p0e",
+      "words": "kalyxo_regional_caves.words.json",
+      "kit": "kalyxo_regional_caves_p0e"
+    },
+    {
+      "id": 21,
+      "name": "hos_nexus_020",
+      "words": "hos_nexus_020.words.json",
+      "kit": "hos_nexus_020"
+    },
+    {
+      "id": 22,
+      "name": "kalyxo_caves_ice_slate",
+      "words": "kalyxo_caves_ice_slate.words.json",
+      "kit": "kalyxo_caves_ice_slate"
+    },
+    {
+      "id": 23,
+      "name": "frostpeak_caves",
+      "words": "frostpeak_caves.words.json",
+      "kit": "frostpeak_caves"
+    },
+    {
+      "id": 24,
+      "name": "kalyxo_fairy_fountain",
+      "words": "kalyxo_fairy_fountain.words.json",
+      "kit": "kalyxo_fairy_fountain"
+    },
+    {
+      "id": 25,
+      "name": "graveyard_cavern",
+      "words": "graveyard_cavern.words.json",
+      "kit": "graveyard_cavern"
+    },
+    {
+      "id": 26,
+      "name": "lw_houses_timber",
+      "words": "lw_houses_timber.words.json",
+      "kit": "lw_houses_timber"
+    },
+    {
+      "id": 27,
+      "name": "lw_ranch_timber",
+      "words": "lw_ranch_timber.words.json",
+      "kit": "lw_ranch_timber"
+    },
+    {
+      "id": 28,
+      "name": "lw_fortune_smith_timber",
+      "words": "lw_fortune_smith_timber.words.json",
+      "kit": "lw_fortune_smith_timber"
+    },
+    {
+      "id": 29,
+      "name": "zora_jabu_chambers",
+      "words": "zora_jabu_chambers.words.json",
+      "kit": "zora_jabu_chambers"
+    },
+    {
+      "id": 30,
+      "name": "goron_storage",
+      "words": "goron_storage.words.json",
+      "kit": "goron_storage"
+    },
+    {
+      "id": 31,
+      "name": "triforce_sanctuary",
+      "words": "triforce_sanctuary.words.json",
+      "kit": "triforce_sanctuary"
+    }
+  ],
+  "groups": [
+    {
+      "name": "d1",
+      "kind": "dungeon",
+      "profile": "d1_grotto_floor",
+      "rooms": [
+        "009",
+        "00A",
+        "00B",
+        "019",
+        "01A",
+        "01B",
+        "02A",
+        "02B",
+        "031",
+        "03A",
+        "03B",
+        "04A",
+        "04B",
+        "05A",
+        "05B",
+        "06A"
+      ]
+    },
+    {
+      "name": "d1_shrine23_extra",
+      "kind": "room_group",
+      "profile": "d1_grotto_floor",
+      "rooms": [
+        "007",
+        "017",
+        "032",
+        "033",
+        "043",
+        "053",
+        "063"
+      ]
+    },
+    {
+      "name": "glacia_estate",
+      "kind": "room_group",
+      "profile": "glacia_frozen_timber",
+      "rooms": [
+        "0DB",
+        "0CB",
+        "0BB",
+        "0BC",
+        "0BD",
+        "0AD",
+        "0AC",
+        "0CC",
+        "0DC"
+      ]
+    },
+    {
+      "name": "glacia_cave_b1",
+      "kind": "room_group",
+      "profile": "glacia_cave_art17",
+      "rooms": [
+        "0BE",
+        "0BF",
+        "0CD",
+        "0CE",
+        "0CF",
+        "0DD",
+        "12F",
+        "0AE",
+        "0AF"
+      ]
+    },
+    {
+      "name": "glacia_cave_b2",
+      "kind": "room_group",
+      "profile": "glacia_cave_b2_red",
+      "rooms": [
+        "09E",
+        "09F"
+      ]
+    },
+    {
+      "name": "abyss_gbc_fortress_finale",
+      "kind": "room_group",
+      "profile": "abyss_gbc_ee_p5",
+      "rooms": [
+        "00C",
+        "01C",
+        "04C",
+        "05C",
+        "06B",
+        "06D",
+        "04D",
+        "05D",
+        "06C",
+        "07B",
+        "07C",
+        "07D",
+        "08B",
+        "08C",
+        "08D",
+        "09B",
+        "09C",
+        "09D",
+        "002"
+      ]
+    },
+    {
+      "name": "abyss_gbc_origins",
+      "kind": "room_group",
+      "profile": "abyss_gbc_ee_p5",
+      "rooms": [
+        "005"
+      ]
+    },
+    {
+      "name": "abyss_gbc_volcanic",
+      "kind": "room_group",
+      "profile": "abyss_gbc_ee_p5",
+      "rooms": [
+        "004",
+        "013",
+        "014",
+        "015",
+        "023",
+        "024"
+      ]
+    },
+    {
+      "name": "abyss_gbc_caves",
+      "kind": "room_group",
+      "profile": "abyss_gbc_ee_p5",
+      "rooms": [
+        "0D0",
+        "0D1",
+        "0D2",
+        "0F6",
+        "112",
+        "117",
+        "123",
+        "125"
+      ]
+    },
+    {
+      "name": "abyss_gbc_fire_fairy",
+      "kind": "room_group",
+      "profile": "abyss_gbc_ee_p3",
+      "rooms": [
+        "02D",
+        "03D",
+        "116"
+      ]
+    },
+    {
+      "name": "abyss_gbc_houses",
+      "kind": "room_group",
+      "profile": "abyss_gbc_ec_p5",
+      "rooms": [
+        "0C9",
+        "00F",
+        "0F4",
+        "0F5",
+        "100",
+        "110",
+        "11C"
+      ]
+    },
+    {
+      "name": "abyss_gbc_rites_boss",
+      "kind": "room_group",
+      "profile": "abyss_gbc_ec_p5",
+      "rooms": [
+        "00D"
+      ]
+    },
+    {
+      "name": "abyss_gbc_rites_hall",
+      "kind": "room_group",
+      "profile": "abyss_gbc_ec_p3",
+      "rooms": [
+        "01D"
+      ]
+    },
+    {
+      "name": "abyss_gbc_shared_houses",
+      "kind": "room_group",
+      "world": "abyss",
+      "profile": "abyss_gbc_ec_p5",
+      "rooms": [
+        "102",
+        "107"
+      ]
+    },
+    {
+      "name": "abyss_gbc_shared_fortune",
+      "kind": "room_group",
+      "world": "abyss",
+      "profile": "abyss_gbc_ee_p3",
+      "rooms": [
+        "122"
+      ]
+    },
+    {
+      "name": "abyss_gbc_shared_caves",
+      "kind": "room_group",
+      "world": "abyss",
+      "profile": "abyss_gbc_ee_p5",
+      "rooms": [
+        "10E",
+        "114",
+        "11E",
+        "124"
+      ]
+    },
+    {
+      "name": "d6_goron_f1",
+      "kind": "dungeon",
+      "profile": "d6_goron_timber",
+      "rooms": [
+        "077",
+        "078",
+        "079",
+        "087",
+        "088",
+        "089",
+        "097",
+        "098",
+        "099"
+      ]
+    },
+    {
+      "name": "d6_goron_lower",
+      "kind": "dungeon",
+      "profile": "d6_goron_faceted",
+      "rooms": [
+        "069",
+        "0A8",
+        "0A9",
+        "0B8",
+        "0B9",
+        "0C8",
+        "0D7",
+        "0D8",
+        "0D9",
+        "0DA"
+      ]
+    },
+    {
+      "name": "d4_zora",
+      "kind": "dungeon",
+      "profile": "d4_zora_dark",
+      "rooms": [
+        "006",
+        "016",
+        "018",
+        "025",
+        "026",
+        "027",
+        "028",
+        "034",
+        "035",
+        "036",
+        "037",
+        "038",
+        "044",
+        "045",
+        "046",
+        "10B"
+      ]
+    },
+    {
+      "name": "d8_aether_spire",
+      "kind": "dungeon",
+      "profile": "d8_spire_marble",
+      "rooms": [
+        "090",
+        "091",
+        "092",
+        "093",
+        "094",
+        "095",
+        "096",
+        "0A0",
+        "0A6",
+        "0A7",
+        "0B0"
+      ]
+    },
+    {
+      "name": "wind_tribe_temple",
+      "kind": "room_group",
+      "profile": "d8_aether_sandstone",
+      "rooms": [
+        "0F7"
+      ]
+    },
+    {
+      "name": "hyrule_castle",
+      "kind": "room_group",
+      "profile": "castle_beam",
+      "rooms": [
+        "001",
+        "050",
+        "051",
+        "052",
+        "060",
+        "061",
+        "062"
+      ]
+    },
+    {
+      "name": "hall_of_secrets_timber",
+      "kind": "room_group",
+      "profile": "hos_timber_a",
+      "rooms": [
+        "011",
+        "012",
+        "021",
+        "022",
+        "040",
+        "041",
+        "042",
+        "135",
+        "136",
+        "137",
+        "138",
+        "139",
+        "13A"
+      ]
+    },
+    {
+      "name": "d3_kalyxo_prison",
+      "kind": "room_group",
+      "profile": "castle_beam",
+      "rooms": [
+        "054",
+        "064",
+        "065"
+      ]
+    },
+    {
+      "name": "d3_kalyxo_throne_059",
+      "kind": "room_group",
+      "profile": "d3_kalyxo_throne_059",
+      "rooms": [
+        "059"
+      ]
+    },
+    {
+      "name": "shrine_power",
+      "kind": "room_group",
+      "profile": "shrine_power_lava",
+      "rooms": [
+        "073",
+        "074",
+        "075",
+        "076",
+        "083",
+        "084",
+        "085",
+        "086"
+      ]
+    },
+    {
+      "name": "kalyxo_regional_caves",
+      "kind": "room_group",
+      "profile": "kalyxo_regional_caves",
+      "rooms": [
+        "03C",
+        "0E0",
+        "0E1",
+        "0E2",
+        "0E8",
+        "0EA",
+        "0ED",
+        "0F0",
+        "0F1",
+        "0F8",
+        "0F9",
+        "0FA",
+        "0FD",
+        "0FE",
+        "0FF",
+        "10A",
+        "10C",
+        "02C",
+        "02F",
+        "126",
+        "13C",
+        "13D",
+        "13E"
+      ]
+    },
+    {
+      "name": "kalyxo_regional_caves_p02",
+      "kind": "room_group",
+      "profile": "kalyxo_regional_caves_p02",
+      "rooms": [
+        "0E6",
+        "0E7",
+        "11B",
+        "003",
+        "115"
+      ]
+    },
+    {
+      "name": "kalyxo_regional_caves_p0e",
+      "kind": "room_group",
+      "profile": "kalyxo_regional_caves_p0e",
+      "rooms": [
+        "0E3",
+        "127"
+      ]
+    },
+    {
+      "name": "hos_nexus_020",
+      "kind": "room_group",
+      "profile": "hos_nexus_020",
+      "rooms": [
+        "020"
+      ]
+    },
+    {
+      "name": "kalyxo_caves_ice_slate",
+      "kind": "room_group",
+      "profile": "kalyxo_caves_ice_slate",
+      "rooms": [
+        "0DF",
+        "0EB",
+        "0EC",
+        "0EE",
+        "0EF",
+        "0FB",
+        "0FC",
+        "120"
+      ]
+    },
+    {
+      "name": "frostpeak_caves",
+      "kind": "room_group",
+      "profile": "frostpeak_caves",
+      "rooms": [
+        "0D3",
+        "0D4",
+        "0E4",
+        "0E5"
+      ]
+    },
+    {
+      "name": "kalyxo_fairy_fountain",
+      "kind": "room_group",
+      "profile": "kalyxo_fairy_fountain",
+      "rooms": [
+        "008"
+      ]
+    },
+    {
+      "name": "graveyard_cavern",
+      "kind": "room_group",
+      "profile": "graveyard_cavern",
+      "rooms": [
+        "113"
+      ]
+    },
+    {
+      "name": "lw_houses_timber",
+      "kind": "room_group",
+      "profile": "lw_houses_timber",
+      "rooms": [
+        "0AB",
+        "0E9",
+        "0F2",
+        "0F3",
+        "103",
+        "104",
+        "106",
+        "109",
+        "10F",
+        "118",
+        "119",
+        "11A",
+        "11D",
+        "11F",
+        "128",
+        "14F"
+      ]
+    },
+    {
+      "name": "lw_ranch_timber",
+      "kind": "room_group",
+      "profile": "lw_ranch_timber",
+      "rooms": [
+        "101",
+        "108"
+      ]
+    },
+    {
+      "name": "lw_fortune_smith_timber",
+      "kind": "room_group",
+      "profile": "lw_fortune_smith_timber",
+      "rooms": [
+        "111",
+        "121"
+      ]
+    },
+    {
+      "name": "zora_jabu_chambers",
+      "kind": "room_group",
+      "profile": "zora_jabu_chambers",
+      "rooms": [
+        "105",
+        "130",
+        "131",
+        "132",
+        "133",
+        "134"
+      ]
+    },
+    {
+      "name": "goron_storage",
+      "kind": "room_group",
+      "profile": "goron_storage",
+      "rooms": [
+        "10D"
+      ]
+    },
+    {
+      "name": "triforce_sanctuary",
+      "kind": "room_group",
+      "profile": "triforce_sanctuary",
+      "rooms": [
+        "000",
+        "010"
+      ]
+    }
+  ]
 }
