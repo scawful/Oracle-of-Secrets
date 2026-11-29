@@ -1,5 +1,5 @@
 ; =========================================================
-; Twin Cloud Mantas Engine Helpers & OAM Renderer ($2E:$E040..$2E:$FFFF)
+; Twin Cloud Mantas Engine Helpers & OAM Renderer (Bank $2E, after the $2EC000 art)
 ; Included from Sprites/Bosses/d8_boss.asm inside Bank $2E (DBR = $2E).
 ; Rules:
 ;   - All $7ED4xx / $7Exxxx / $7Fxxxx long ops use A + (, X) only (valid 65816).
@@ -7,35 +7,7 @@
 ;   - Bank $2E tables use .w (16-bit absolute, valid with both ,X and ,Y under DBR=$2E).
 ; =========================================================
 
-!MTile_Glide      = $00
-!MTile_FlapUp     = $04
-!MTile_FlapDown   = $08
-!MTile_Charge     = $0C
-!MTile_Armored    = $40
-!MTile_Staggered  = $44
-!MTile_Hurt       = $48
-!MTile_Swoop      = $4C
-
-!MTile_PuffA      = $80
-!MTile_PuffB      = $82
-!MTile_PuffPull   = $84
-!MTile_OrbA       = $86
-!MTile_OrbRefl    = $88
-!MTile_WingDraft  = $8A
-!MTile_SancTL     = $8C
-!MTile_SancTC     = $8E
-!MTile_SancBL     = $A0
-!MTile_SancBC     = $A2
-!MTile_TailSpine  = $A4
-!MTile_Debris     = $A6
-!MTile_Blast      = $A8
-
-!MProp_Solar      = $2D ; OAM pal 6 (SP-6) | NT1 | prio 2
-!MProp_Gale       = $27 ; OAM pal 3 (SP-3) | NT1 | prio 2
-!MProp_Flash      = $2B ; OAM pal 5 (SP-5) | NT1 | prio 2
-!MProp_Draft      = $27 ; OAM pal 3 (SP-3) | NT1 | prio 2
-!MProp_SancLeft   = $1D ; behind Link prio 1 | SP-6 NT1
-!MProp_SancRight  = $5D
+; !MPose_* / !MTile_* / !MProp_* defines live in d8_boss_tables.asm (included first).
 
 ; ---------------------------------------------------------
 ; Initialization on Room $0096 Entry
@@ -1034,12 +1006,12 @@ Manta_UpdateRidePhysics:
   LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
   LDA.b $20 : CLC : ADC.w #$000C : STA.b $02
 
-  ; 1. Mother Manta 0 ride check (|dx| <= 48, |dy| <= 26 vs Manta_MotherPrev)
+  ; 1. Mother Manta 0 ride check (|dx| <= 62, |dy| <= 32 vs Manta_MotherPrev; 160x96 BG2 body)
   LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .chk_gale
   LDA.b $00 : SEC : SBC.l Manta_MotherPrevX : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #49 : BCS .chk_gale
+  CMP.w #63 : BCS .chk_gale
   LDA.b $02 : SEC : SBC.l Manta_MotherPrevY : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #27 : BCS .chk_gale
+  CMP.w #33 : BCS .chk_gale
     LDA.l Manta_X+0 : SEC : SBC.l Manta_MotherPrevX
     CLC : ADC.b $22 : STA.b $22
     LDA.l Manta_Y+0 : SEC : SBC.l Manta_MotherPrevY
@@ -1049,12 +1021,12 @@ Manta_UpdateRidePhysics:
     BRL .store_prev
 
   .chk_gale
-  ; 2. Gale Azure Manta 1 ride check (|dx| <= 30, |dy| <= 18 vs Manta_GalePrev)
+  ; 2. Gale Azure Manta 1 ride check (|dx| <= 30, |dy| <= 22 vs Manta_GalePrev; 64x48 OAM body)
   LDA.l Manta_HP+1 : AND.w #$00FF : BEQ .chk_pad
   LDA.b $00 : SEC : SBC.l Manta_GalePrevX : BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #31 : BCS .chk_pad
   LDA.b $02 : SEC : SBC.l Manta_GalePrevY : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #19 : BCS .chk_pad
+  CMP.w #23 : BCS .chk_pad
     LDA.l Manta_X+2 : SEC : SBC.l Manta_GalePrevX
     CLC : ADC.b $22 : STA.b $22
     LDA.l Manta_Y+2 : SEC : SBC.l Manta_GalePrevY
@@ -1185,7 +1157,7 @@ Manta_DrawOneManta:
     JMP Manta_DrawMotherDorsalEye
 
   .draw_oam_gale
-  JSR Manta_PickPoseTile
+  JSR Manta_PickPoseTile               ; A = !MPose_* id
   STA.b $0A
   LDA.b #!MProp_Gale
   PHA
@@ -1203,18 +1175,21 @@ Manta_DrawOneManta:
   LDA.l Manta_Y, X : SEC : SBC.b $E8 : STA.b $02
   SEP #$20
 
-  LDX.b #$00
+  LDX.b $0A
+  LDA.w Manta_PoseFirst, X : STA.b $0E
+  CLC : ADC.w Manta_PoseCount, X : STA.b $0F
+  LDX.b $0E
   .piece
     REP #$20
-    LDA.w Manta_BodyDX, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    LDA.w Manta_PieceDX, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
     CLC : ADC.b $00 : STA.b $04
-    LDA.w Manta_BodyDY, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    LDA.w Manta_PieceDY, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
     CLC : ADC.b $02 : STA.b $06
     SEP #$20
-    LDA.b $0A : CLC : ADC.w Manta_BodyChrOff, X : STA.b $08
-    LDA.b $0B : EOR.w Manta_BodyFlip, X : STA.b $0C
+    LDA.w Manta_PieceChr, X : STA.b $08
+    LDA.b $0B : EOR.w Manta_PieceFlip, X : STA.b $0C
     JSR Manta_EmitOam16
-    INX : CPX.b #$08 : BCC .piece
+    INX : CPX.b $0F : BCC .piece
   PLX
   RTS
 }
@@ -1278,24 +1253,22 @@ Manta_DrawCloudPad:
   RTS
 }
 
+; Entry: X = manta index. Out: A = !MPose_* id.
 Manta_PickPoseTile:
 {
   LDA.l Manta_State, X
-  CMP.b #!MState_Staggered : BNE + : LDA.b #!MTile_Staggered : RTS : +
-  CMP.b #!MState_Hurt      : BNE + : LDA.b #!MTile_Hurt      : RTS : +
-  CMP.b #!MState_Charge    : BNE + : LDA.b #!MTile_Charge    : RTS : +
-  CMP.b #!MState_Recover   : BNE + : LDA.b #!MTile_Swoop     : RTS : +
+  CMP.b #!MState_Staggered : BNE + : LDA.b #!MPose_Under  : RTS : +
+  CMP.b #!MState_Hurt      : BNE + : LDA.b #!MPose_Spread : RTS : +
+  CMP.b #!MState_Charge    : BNE + : LDA.b #!MPose_Bank   : RTS : +
+  CMP.b #!MState_Recover   : BNE + : LDA.b #!MPose_Bank   : RTS : +
   LDA.l Manta_PuffMask, X : BEQ .unarmored_flap
     LDA.b $1A : AND.b #$30 : BEQ .use_armor
   .unarmored_flap
-  LDA.l Manta_Angle, X : LSR #3 : AND.b #$03
-  CMP.b #$01 : BEQ +
-  CMP.b #$03 : BEQ ++
-    LDA.b #!MTile_Glide : RTS
-  + : LDA.b #!MTile_FlapUp : RTS
-  ++ : LDA.b #!MTile_FlapDown : RTS
+  ; Wing beat: hover <-> spread every 8 orbit steps.
+  LDA.l Manta_Angle, X : AND.b #$08 : BEQ .use_armor
+  LDA.b #!MPose_Spread : RTS
   .use_armor
-  LDA.b #!MTile_Armored : RTS
+  LDA.b #!MPose_Hover : RTS
 }
 
 Manta_DrawActivePuffs:
@@ -1493,50 +1466,4 @@ Manta_EmitOam16:
   RTS
 }
 
-; =========================================================
-; Precomputed Geometry, Orbit & Deck Tables (Bank $2E)
-
-Manta_BodyDX:       db -32, -16,   0,  16, -32, -16,   0,  16
-Manta_BodyDY:       db -16, -16, -16, -16,   0,   0,   0,   0
-Manta_BodyChrOff:   db $00, $02, $02, $00, $20, $22, $22, $20
-Manta_BodyFlip:     db $00, $00, $40, $40, $00, $00, $40, $40
-
-Manta_SancDX:       db -24,  -8,   8,  24, -24,  -8,   8,  24
-Manta_SancDY:       db   8,   8,   8,   8,  24,  24,  24,  24
-Manta_SancChr:      db !MTile_SancTL, !MTile_SancTC, !MTile_SancTC, !MTile_SancTL
-                    db !MTile_SancBL, !MTile_SancBC, !MTile_SancBC, !MTile_SancBL
-Manta_SancProps:    db !MProp_SancLeft, !MProp_SancLeft, !MProp_SancRight, !MProp_SancRight
-                    db !MProp_SancLeft, !MProp_SancLeft, !MProp_SancRight, !MProp_SancRight
-
-Manta_DeckLocalX:   dw $0054, $0080, $00AC
-Manta_DeckLocalY:   dw $008E, $005C, $008E
-
-Manta_SwordOffX:    dw   0,   0, -18,  18
-Manta_SwordOffY:    dw -18,  20,   0,   0
-
-Manta_BitMask:      db $01, $02, $04
-Manta_PuffPhaseOff: db   0,  85, 170,  42, 127, 212
-
-Manta_OrbitDX:
-  db   0,  10,  20,  30,  40,  49,  58,  66,  74,  80,  86,  92,  96,  99, 102, 103
-  db 104, 103, 102,  99,  96,  92,  86,  80,  74,  66,  58,  49,  40,  30,  20,  10
-  db   0, -10, -20, -30, -40, -49, -58, -66, -74, -80, -86, -92, -96, -99,-102,-103
-  db -104,-103,-102, -99, -96, -92, -86, -80, -74, -66, -58, -49, -40, -30, -20, -10
-
-Manta_OrbitDY:
-  db  56,  56,  55,  54,  52,  49,  47,  43,  40,  36,  31,  26,  21,  16,  11,   5
-  db   0,  -5, -11, -16, -21, -26, -31, -36, -40, -43, -47, -49, -52, -54, -55, -56
-  db -56, -56, -55, -54, -52, -49, -47, -43, -40, -36, -31, -26, -21, -16, -11,  -5
-  db   0,   5,  11,  16,  21,  26,  31,  36,  40,  43,  47,  49,  52,  54,  55,  56
-
-Manta_PuffOrbitX:
-  db   0,   3,   6,   9,  11,  14,  17,  19,  21,  23,  25,  26,  28,  29,  29,  30
-  db  30,  30,  29,  29,  28,  26,  25,  23,  21,  19,  17,  14,  11,   9,   6,   3
-  db   0,  -3,  -6,  -9, -11, -14, -17, -19, -21, -23, -25, -26, -28, -29, -29, -30
-  db -30, -30, -29, -29, -28, -26, -25, -23, -21, -19, -17, -14, -11,  -9,  -6,  -3
-
-Manta_PuffOrbitY:
-  db  22,  22,  22,  21,  20,  19,  18,  17,  16,  14,  12,  10,   8,   6,   4,   2
-  db   0,  -2,  -4,  -6,  -8, -10, -12, -14, -16, -17, -18, -19, -20, -21, -22, -22
-  db -22, -22, -22, -21, -20, -19, -18, -17, -16, -14, -12, -10,  -8,  -6,  -4,  -2
-  db   0,   2,   4,   6,   8,  10,  12,  14,  16,  17,  18,  19,  20,  21,  22,  22
+; Geometry, pose, orbit and deck tables live in d8_boss_tables.asm (core slot $2EB800).

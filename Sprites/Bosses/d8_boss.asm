@@ -2,8 +2,10 @@
 ; D8 Sky Boss — Twin Cloud Mantas (Solar Gold + Gale Azure, Sprite $C3)
 ;
 ; Hardware Option A ([DECIDED 2026-11-25], Room $0096 Aerial Open-Sky):
-;   - Twin 64x32 H-flipped OAM Mantas sharing one static 8,192 B 4BPP tileset
-;     uploaded once on Room $0096 entry into VRAM $5000-$5FFF (0 mid-fight VRAM
+;   - Gale Manta: 64x48 MC Gyorg OAM poses (H-mirrored 32x48 halves) from one
+;     static 4BPP tileset (rows 0-6 of d8_gyorg_obj.4bpp, 7,168 B) uploaded once
+;     on Room $0096 entry into VRAM $5000-$5BFF; Solar Mother is a 160x96 BG2
+;     body (d8_solar_mother_bg2.4bpp, 120 tiles) (0 mid-fight VRAM
 ;     DMA, 0 mid-frame $2100 blanking, 0 Bank $2B or Bank $2C bytes).
 ;   - Two 15-color CGRAM rows: SP-6 (Solar Gold) & SP-3 (Gale Azure).
 ;   - Intro Blowout: Room $0096 starts with cracked marble bridge across the
@@ -174,12 +176,19 @@ Sprite_D8Boss_Prep:
   %BossPrep_ExitIfDefeated()
   PHB : PHK : PLB
   JSR Manta_InitArenaAndTwins
-  ; Stage twin_cloud_mantas.4bpp into $7F0000..$7F1FFF so Module07_07's
+  ; Stage d8_gyorg_obj.4bpp into $7F0000..$7F1FFF so Module07_07's
   ; Graphics_IncrementalVRAMUpload ($0412=$00..$0F) streams boss art instead
-  ; of overwriting VRAM $5000..$5FFF with vanilla spriteset 45.
+  ; of overwriting VRAM $5000..$5FFF with vanilla spriteset 45. Only rows 0-6
+  ; are stored in ROM; the blank row 7 ($7F1C00..$7F1FFF) is zero-filled.
   PHX
   REP #$30
-  LDX.w #$1FFE
+  LDX.w #$03FE
+  LDA.w #$0000
+  .clear_row7
+    STA.l $7F1C00, X
+    DEX #2
+    BPL .clear_row7
+  LDX.w #D8Boss_SheetGfxEnd-D8Boss_SheetGfx-2
   .stage_sheet
     LDA.l D8Boss_SheetGfx, X
     STA.l $7F0000, X
@@ -249,7 +258,7 @@ Manta_ActionExplode:
 }
 
 ; =========================================================
-; Static 8,192 B room-load VRAM upload ($5000-$5FFF) — 0 mid-fight $2100 writes!
+; Static 7,168 B room-load VRAM upload ($5000-$5BFF; cell row 7 of the 128x128 sheet is blank and skipped) — 0 mid-fight $2100 writes!
 ; Called from Sprites/all_sprites.asm Graphics_Transfer (M=8, X=8).
 
 D8Boss_LoadGfx:
@@ -266,14 +275,23 @@ D8Boss_LoadGfx:
   LDA.w #$5000 : STA.w $2116
   LDA.w #D8Boss_SheetGfx : STA.w $4302
   LDX.b #(D8Boss_SheetGfx>>16) : STX.w $4304
-  LDA.w #$2000 : STA.w $4305
+  LDA.w #D8Boss_SheetGfxEnd-D8Boss_SheetGfx : STA.w $4305
   LDX.b #$01 : STX.w $420B
 
-  ; Upload BG2 Solar Mother Manta 4BPP ($0700 B = 56 tiles -> BG2 CHR $2000 + $0140*$10 = VRAM $3400, clear of $3B00 animated tiles)
+  ; Upload BG2 Solar Mother Manta 4BPP (120 tiles, 10x12 left half). VRAM $3B00-$3CFF
+  ; (tiles $1B0-$1CF) is the dungeon animated-tile DMA target and tile $1E9 is the
+  ; room's blank BG2 tile, so the sheet is split:
+  ;   tiles 0..111   ($0E00 B) -> BG2 CHR $140-$1AF = VRAM $3400-$3AFF
+  ;   tiles 112..119 ($0100 B) -> BG2 CHR $1D0-$1D7 = VRAM $3D00-$3D7F
+  ; SkyElev_InitRoom0096_Near applies the same +$20 index skip.
   LDA.w #$3400 : STA.w $2116
   LDA.w #D8Boss_SolarBg2Gfx : STA.w $4302
   LDX.b #(D8Boss_SolarBg2Gfx>>16) : STX.w $4304
-  LDA.w #$0700 : STA.w $4305
+  LDA.w #$0E00 : STA.w $4305
+  LDX.b #$01 : STX.w $420B
+  LDA.w #$3D00 : STA.w $2116
+  LDA.w #D8Boss_SolarBg2Gfx+$0E00 : STA.w $4302
+  LDA.w #$0100 : STA.w $4305
   LDX.b #$01 : STX.w $420B
 
   LDX.b $13 : STX.w $2100
@@ -309,42 +327,6 @@ D8Boss_LoadPalettes:
   RTS
 }
 
-D8Boss_CodeEnd:
-assert pc() <= $2EC000, "D8 boss core exceeded $2EB800-$2EBFFF slot"
-pullpc
-
-; =========================================================
-; Bank $2E Static Art & Full Twin Cloud Mantas Engine/Draw ($2EC000-$2EFFFF)
-
-pushpc
-org $2EC000
-
-D8Boss_SheetGfx:
-  incbin "twin_cloud_mantas.4bpp"
-D8Boss_SheetGfxEnd:
-assert D8Boss_SheetGfxEnd-D8Boss_SheetGfx == $2000, "twin_cloud_mantas.4bpp must be 8,192 B"
-assert (D8Boss_SheetGfx>>16) == ((D8Boss_SheetGfxEnd-1)>>16), "D8Boss_SheetGfx crossed Bank $2E"
-
-D8Boss_SolarPal:
-  incbin "twin_cloud_mantas_solar.pal"
-D8Boss_SolarPalEnd:
-assert D8Boss_SolarPalEnd-D8Boss_SolarPal == $0020
-
-D8Boss_GalePal:
-  incbin "twin_cloud_mantas_gale.pal"
-D8Boss_GalePalEnd:
-assert D8Boss_GalePalEnd-D8Boss_GalePal == $0020
-
-D8Boss_SolarBg2Gfx:
-  incbin "solar_manta_bg2.4bpp"
-D8Boss_SolarBg2GfxEnd:
-assert D8Boss_SolarBg2GfxEnd-D8Boss_SolarBg2Gfx == $0700
-
-D8Boss_SolarBg2Pal:
-  incbin "solar_manta_bg2.pal"
-D8Boss_SolarBg2PalEnd:
-assert D8Boss_SolarBg2PalEnd-D8Boss_SolarBg2Pal == $0020
-
 ; Entry from $00:F871 (M=16, X=8, DBR=$00): finishes BG1/BG2 NMI scroll shadows.
 ; While in $0096 with Manta_Bg2ScrollActive == 1, locks BG2 to Manta_Bg2Hofs/Vofs
 ; (hosting Solar Mother Manta 0) and BG1 to endless drifting Manta_SkyScrollX/Y.
@@ -368,7 +350,52 @@ Manta_FinishNmiScroll:
   RTL
 }
 
+; Geometry, pose, orbit and deck tables (read with .w under DBR=$2E by d8_boss_draw.asm).
+; Kept in this slot so the $2EC000 art/draw slot has room for the 120-tile BG2 mother.
+incsrc "d8_boss_tables.asm"
+
+D8Boss_CodeEnd:
+print "Bank2E D8 core slot End:         ", pc, " (", dec($2EC000-pc()), " B free before $2EC000)"
+assert pc() <= $2EC000, "D8 boss core exceeded $2EB800-$2EBFFF slot"
+pullpc
+
+; =========================================================
+; Bank $2E Static Art & Full Twin Cloud Mantas Engine/Draw ($2EC000-$2EFFFF)
+
+pushpc
+org $2EC000
+
+; MC Gyorg hybrid art (master f27df74e2, Scripts/Generate/build_d8_gyorg_manta_hybrid_4bpp.py).
+; Only cell rows 0..6 ($0000-$1BFF) are stored: row 7 ($1C00-$1FFF) is all blank.
+D8Boss_SheetGfx:
+  incbin "d8_gyorg_obj.4bpp":$0000..$1C00
+D8Boss_SheetGfxEnd:
+assert D8Boss_SheetGfxEnd-D8Boss_SheetGfx == $1C00, "d8_gyorg_obj.4bpp rows 0-6 must be 7,168 B"
+assert (D8Boss_SheetGfx>>16) == ((D8Boss_SheetGfxEnd-1)>>16), "D8Boss_SheetGfx crossed Bank $2E"
+
+D8Boss_SolarPal:
+  incbin "d8_gyorg_obj_solar_sp6.pal"
+D8Boss_SolarPalEnd:
+assert D8Boss_SolarPalEnd-D8Boss_SolarPal == $0020
+
+D8Boss_GalePal:
+  incbin "d8_gyorg_obj_gale_sp3.pal"
+D8Boss_GalePalEnd:
+assert D8Boss_GalePalEnd-D8Boss_GalePal == $0020
+
+D8Boss_SolarBg2Gfx:
+  incbin "d8_solar_mother_bg2.4bpp"
+D8Boss_SolarBg2GfxEnd:
+assert D8Boss_SolarBg2GfxEnd-D8Boss_SolarBg2Gfx == $0F00, "d8_solar_mother_bg2.4bpp must be 120 tiles (3,840 B)"
+assert (D8Boss_SolarBg2Gfx>>16) == ((D8Boss_SolarBg2GfxEnd-1)>>16), "D8Boss_SolarBg2Gfx crossed Bank $2E"
+
+D8Boss_SolarBg2Pal:
+  incbin "d8_solar_mother_bg2.pal"
+D8Boss_SolarBg2PalEnd:
+assert D8Boss_SolarBg2PalEnd-D8Boss_SolarBg2Pal == $0020
+
 incsrc "d8_boss_draw.asm"
 
+print "Bank2E D8 art+draw End:          ", pc, " (", dec($2F0000-pc()), " B free in Bank $2E)"
 assert pc() <= $2F0000, "D8 Twin Cloud Mantas exceeded Bank $2E ($2EFFFF)"
 pullpc

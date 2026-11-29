@@ -210,7 +210,7 @@ SkyElev_FillRoomBG1:
   STA.l Manta_Bg2ScrollActive
   REP #$20
 
-  ; Special wall-free endless-sky boss chamber ($0096): BG2 hosts 112x64 Solar Mother Manta
+  ; Special wall-free endless-sky boss chamber ($0096): BG2 hosts 160x96 Solar Mother Manta
   LDA.b $A0 : CMP.w #$0096 : BNE +
     JSR SkyElev_InitRoom0096_Near
     PLB
@@ -1019,7 +1019,7 @@ assert pc()-RocsCape_Receipt4bpp == $0080, "RocsCape_Receipt4bpp must be 128 B (
 ; SkyElev_InitRoom0096_Near (DBR=$7E, M=16, X=16 on entry and exit)
 ; Initializes Wall-Free Endless Sky Boss Arena ($0096) for Option A1:
 ;   - BG1 ($7E:4000): $1D00 open sky + full 64x64 SkyRoom_Clouds
-;   - BG2 ($7E:2000): $01E9 transparent blank + 14x8 Solar Mother Manta at cols 25..38, rows 28..35
+;   - BG2 ($7E:2000): $01E9 transparent blank + 20x12 Solar Mother Manta at cols 22..41, rows 26..37
 ;   - Map A ($7F:2000): 0x00 across room (Manta_UpdateRidePhysics owns aerial footing)
 ; ------------------------------------------------------------------------------
 SkyElev_InitRoom0096_Near:
@@ -1048,23 +1048,28 @@ SkyElev_InitRoom0096_Near:
     DEX #2
     BPL .clr_map_a
 
-  ; Stamp 14x8 BG2 Solar Mother Manta (tiles $0140..$0177, priority 0 behind Link OAM, BG pal 5 -> $1400 / $5400 H-flip)
+  ; Stamp 20x12 BG2 Solar Mother Manta: 10x12 left half (d8_solar_mother_bg2.4bpp, 120 tiles)
+  ; + H-flipped right half, centered on tilemap pixel (256,256) like the old 14x8 body, so
+  ; Manta_Bg2Hofs/Vofs = $0100 - (Manta pos - origin) still centers it on Manta_X/Y+0.
+  ; Tiles 0..111 -> CHR $140-$1AF; 112..119 skip the $1B0-$1CF animated range -> $1D0-$1D7
+  ; (matches the split upload in D8Boss_LoadGfx). Priority 0 behind Link OAM, BG pal 5.
   LDA.w #$0140 : STA.b $00              ; row base tile index
-  LDA.w #$0E32 : STA.b $02              ; row 28, col 25 offset in $7E2000
-  LDA.w #$0000 : STA.b $04              ; row 0..7
+  LDA.w #$0D2C : STA.b $02              ; row 26, col 22 offset in $7E2000
+  LDA.w #$0000 : STA.b $04              ; row 0..11
   .manta_row
-    LDY.w #$0000                        ; col 0..6
+    LDY.w #$0000                        ; col 0..9
     .manta_col
-      TYA : ASL A : CLC : ADC.b $02 : STA.b $06
-      LDA.b $02 : CLC : ADC.w #26 : SEC : SBC.b $06 : CLC : ADC.b $02 : STA.b $08
+      TYA : ASL A : CLC : ADC.b $02 : STA.b $06               ; left:  col 22+Y
+      LDA.b $02 : CLC : ADC.w #38 : SEC : SBC.b $06 : CLC : ADC.b $02 : STA.b $08 ; right: col 41-Y
       TYA : CLC : ADC.b $00
+      CMP.w #$01B0 : BCC + : CLC : ADC.w #$0020 : +
       LDX.b $06 : ORA.w #$1400 : STA.w $2000, X
       AND.w #$03FF
       LDX.b $08 : ORA.w #$5400 : STA.w $2000, X
-      INY : CPY.w #$0007 : BCC .manta_col
-    LDA.b $00 : CLC : ADC.w #$0007 : STA.b $00
+      INY : CPY.w #$000A : BCC .manta_col
+    LDA.b $00 : CLC : ADC.w #$000A : STA.b $00
     LDA.b $02 : CLC : ADC.w #$0080 : STA.b $02
-    INC.b $04 : LDA.b $04 : CMP.w #$0008 : BCC .manta_row
+    INC.b $04 : LDA.b $04 : CMP.w #$000C : BCC .manta_row
 
   SEP #$20
   LDA.b #$01 : STA.l Manta_Bg2ScrollActive
