@@ -152,11 +152,12 @@ Sprite_EonOwl_Prep:
       STZ.w SprState, X
   .not_arrival
   ; Windmill appearance (Abyss large area $63, Yesterwind): teaches the Song
-  ; of Soaring after D1 (decisions.org 2026-11-23). Once per save
-  ; (EonOwl_SoaringTaught); absent before D1 or once Soaring is learned.
+  ; of Soaring once Link owns the Ocarina, not on a D1 gate (scawful
+  ; 2026-11-28). Once per save (EonOwl_SoaringTaught); absent without the
+  ; Ocarina or once Soaring is learned.
   ; Needs an Eon Owl placed on $63/$64 by scawful (not placed yet).
   LDA.w AreaIndex : CMP.b #$63 : BNE .not_windmill
-    LDA.l Crystals : AND.b #!Crystal_D1_MushroomGrotto : BEQ .no_windmill_owl
+    LDA.l Flute : BEQ .no_windmill_owl
     LDA.l EonOwlFlags : AND.b #!EonOwl_SoaringTaught : BNE .no_windmill_owl
     LDA.b #$03 : JSL Ocarina_SongLearned_Long : BCC .not_windmill
     .no_windmill_owl
