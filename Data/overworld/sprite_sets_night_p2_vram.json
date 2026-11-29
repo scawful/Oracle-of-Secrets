@@ -13,7 +13,7 @@
   "profiles": {
     "yazeproj_rev5": {
       "anchor_ptr_table_snes": "0x2896EC",
-      "anchor_ptr16": "0xCF03",
+      "anchor_ptr16": "0xCF06",
       "map_2f_p0_spr_pal": {
         "pc": "0x007B70",
         "snes": "0x00FB70",
@@ -24,9 +24,9 @@
         {
           "map_id": "0x1A",
           "phase": 2,
-          "ptr_snes": "$09:CF03",
-          "list_pc": "0x04CF03",
-          "list_snes": "0x09CF03",
+          "ptr_snes": "$09:CF06",
+          "list_pc": "0x04CF06",
+          "list_snes": "0x09CF06",
           "before_sprite_ids": [
             "0xA9",
             "0x45",
@@ -72,9 +72,9 @@
         {
           "map_id": "0x1B",
           "phase": 2,
-          "ptr_snes": "$09:CF13",
-          "list_pc": "0x04CF13",
-          "list_snes": "0x09CF13",
+          "ptr_snes": "$09:CF16",
+          "list_pc": "0x04CF16",
+          "list_snes": "0x09CF16",
           "before_sprite_ids": [
             "0x41",
             "0xA9"
@@ -99,9 +99,9 @@
         {
           "map_id": "0x1C",
           "phase": 2,
-          "ptr_snes": "$09:CF1A",
-          "list_pc": "0x04CF1A",
-          "list_snes": "0x09CF1A",
+          "ptr_snes": "$09:CF1D",
+          "list_pc": "0x04CF1D",
+          "list_snes": "0x09CF1D",
           "before_sprite_ids": [
             "0x41",
             "0xA9",
@@ -147,9 +147,9 @@
         {
           "map_id": "0x32",
           "phase": 2,
-          "ptr_snes": "$09:CFDA",
-          "list_pc": "0x04CFDA",
-          "list_snes": "0x09CFDA",
+          "ptr_snes": "$09:CFDD",
+          "list_pc": "0x04CFDD",
+          "list_snes": "0x09CFDD",
           "before_sprite_ids": [
             "0x41",
             "0x41",
@@ -202,9 +202,9 @@
         {
           "map_id": "0x35",
           "phase": 2,
-          "ptr_snes": "$09:D006",
-          "list_pc": "0x04D006",
-          "list_snes": "0x09D006",
+          "ptr_snes": "$09:D009",
+          "list_pc": "0x04D009",
+          "list_snes": "0x09D009",
           "before_sprite_ids": [
             "0xBA",
             "0x41",
@@ -463,9 +463,9 @@
     {
       "map_id": "0x1A",
       "phase": 2,
-      "ptr_snes": "$09:CF03",
-      "list_pc": "0x04CF03",
-      "list_snes": "0x09CF03",
+      "ptr_snes": "$09:CF06",
+      "list_pc": "0x04CF06",
+      "list_snes": "0x09CF06",
       "before_sprite_ids": [
         "0xA9",
         "0x45",
@@ -511,9 +511,9 @@
     {
       "map_id": "0x1B",
       "phase": 2,
-      "ptr_snes": "$09:CF13",
-      "list_pc": "0x04CF13",
-      "list_snes": "0x09CF13",
+      "ptr_snes": "$09:CF16",
+      "list_pc": "0x04CF16",
+      "list_snes": "0x09CF16",
       "before_sprite_ids": [
         "0x41",
         "0xA9"
@@ -538,9 +538,9 @@
     {
       "map_id": "0x1C",
       "phase": 2,
-      "ptr_snes": "$09:CF1A",
-      "list_pc": "0x04CF1A",
-      "list_snes": "0x09CF1A",
+      "ptr_snes": "$09:CF1D",
+      "list_pc": "0x04CF1D",
+      "list_snes": "0x09CF1D",
       "before_sprite_ids": [
         "0x41",
         "0xA9",
@@ -586,9 +586,9 @@
     {
       "map_id": "0x32",
       "phase": 2,
-      "ptr_snes": "$09:CFDA",
-      "list_pc": "0x04CFDA",
-      "list_snes": "0x09CFDA",
+      "ptr_snes": "$09:CFDD",
+      "list_pc": "0x04CFDD",
+      "list_snes": "0x09CFDD",
       "before_sprite_ids": [
         "0x41",
         "0x41",
@@ -641,9 +641,9 @@
     {
       "map_id": "0x35",
       "phase": 2,
-      "ptr_snes": "$09:D006",
-      "list_pc": "0x04D006",
-      "list_snes": "0x09D006",
+      "ptr_snes": "$09:D009",
+      "list_pc": "0x04D009",
+      "list_snes": "0x09D009",
       "before_sprite_ids": [
         "0xBA",
         "0x41",
