@@ -1221,7 +1221,7 @@
       "name": "Castle East Key Door",
       "bbox": [
         448,
-        160,
+        208,
         32,
         48
       ],
@@ -1235,12 +1235,12 @@
         "door:0x1C_key_e"
       ],
       "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/interiors/mc01_door_key_e.png",
-      "notes": "Sideways crimson key door facing east",
+      "notes": "East-wall crimson key door (keyhole/opening left into room, outer coping right)",
       "rebuild_spec": {
         "bg_mode": "alpha"
       },
       "symmetry_mode": "full",
-      "alignment_note": "Verified 8px-aligned flush crop [448, 160, 32, 48] (Sideways crimson key door facing east)"
+      "alignment_note": "Verified 8px-aligned flush crop [448, 208, 32, 48] (East-wall crimson key door; coping right)"
     },
     {
       "id": "mc01_door_key_w",
@@ -1249,7 +1249,7 @@
       "name": "Castle West Key Door",
       "bbox": [
         448,
-        208,
+        160,
         32,
         48
       ],
@@ -1263,12 +1263,12 @@
         "door:0x1C_key_w"
       ],
       "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/interiors/mc01_door_key_w.png",
-      "notes": "Sideways crimson key door facing west",
+      "notes": "West-wall crimson key door (outer coping left, keyhole/opening right into room)",
       "rebuild_spec": {
         "bg_mode": "alpha"
       },
       "symmetry_mode": "full",
-      "alignment_note": "Verified 8px-aligned flush crop [448, 208, 32, 48] (Sideways crimson key door facing west)"
+      "alignment_note": "Verified 8px-aligned flush crop [448, 160, 32, 48] (West-wall crimson key door; coping left)"
     },
     {
       "id": "mc01_arch_royal_n",

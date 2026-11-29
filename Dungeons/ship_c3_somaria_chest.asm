@@ -244,5 +244,5 @@ ShipC3_ChestLookup:
 }
 
 ShipC3_End:
-assert pc() <= $630000, "Ship C3 handler overflowed Bank $62"
+assert pc() <= $62C800 && ShipC3_End <= $62C800, "Ship C3 handler overflowed into WSR3 Bank $62 slice ($62C800)"
 pullpc

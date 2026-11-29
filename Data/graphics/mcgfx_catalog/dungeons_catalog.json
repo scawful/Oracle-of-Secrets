@@ -3650,32 +3650,6 @@
       "category": "doors",
       "name": "Cave of Flames W Small Key Door",
       "bbox": [
-        400,
-        80,
-        32,
-        48
-      ],
-      "tile_dims": [
-        4,
-        6
-      ],
-      "h_sym": 0.107,
-      "v_sym": 0.73,
-      "symmetry_mode": "full",
-      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
-      "alttp_target_classes": [
-        "0x1C",
-        "door_key_w"
-      ],
-      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_key_w.png",
-      "notes": "Verified md02 W small key door [0x190,0x50,32,48] (4x6, V-sym=0.730; keyhole left, arch right)"
-    },
-    {
-      "id": "md02_door_key_e",
-      "source_sheet": "minish_dungeon_02.png",
-      "category": "doors",
-      "name": "Cave of Flames E Small Key Door",
-      "bbox": [
         448,
         80,
         32,
@@ -3691,43 +3665,42 @@
       "alignment_note": "Exact 16px-grid native tile block (0x1c0,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
+        "door_key_w"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_key_w.png",
+      "notes": "Verified md02 W small key door [0x1C0,0x50,32,48] (4x6, V-sym=0.730; outer coping left, keyhole right)"
+    },
+    {
+      "id": "md02_door_key_e",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames E Small Key Door",
+      "bbox": [
+        400,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.107,
+      "v_sym": 0.73,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x1C",
         "door_key_e"
       ],
       "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_key_e.png",
-      "notes": "Verified md02 E small key door [0x1C0,0x50,32,48] (4x6, V-sym=0.730; arch left, keyhole right)"
+      "notes": "Verified md02 E small key door [0x190,0x50,32,48] (4x6, V-sym=0.730; keyhole left, outer coping right)"
     },
     {
       "id": "md02_door_bigkey_n",
       "source_sheet": "minish_dungeon_02.png",
       "category": "doors",
       "name": "Cave of Flames N Boss / Big Key Door (10x6)",
-      "bbox": [
-        400,
-        160,
-        80,
-        48
-      ],
-      "tile_dims": [
-        10,
-        6
-      ],
-      "h_sym": 0.949,
-      "v_sym": 0.085,
-      "symmetry_mode": "full",
-      "alignment_note": "Exact 16px-grid native tile block (0x190,0xa0,80x48), zero off-grid bleed.",
-      "alttp_target_classes": [
-        "0x1E",
-        "0x0A",
-        "door_bigkey_n"
-      ],
-      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_n.png",
-      "notes": "Full 10x6 N boss/big-key door in md02 [0x190,0xA0,80,48] (H-sym=0.949)"
-    },
-    {
-      "id": "md02_door_bigkey_s",
-      "source_sheet": "minish_dungeon_02.png",
-      "category": "doors",
-      "name": "Cave of Flames S Boss / Big Key Door (10x6)",
       "bbox": [
         400,
         208,
@@ -3745,10 +3718,37 @@
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_n.png",
+      "notes": "Full 10x6 N boss/big-key door in md02 [0x190,0xD0,80,48] (outer coping top, H-sym=0.949)"
+    },
+    {
+      "id": "md02_door_bigkey_s",
+      "source_sheet": "minish_dungeon_02.png",
+      "category": "doors",
+      "name": "Cave of Flames S Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        160,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.949,
+      "v_sym": 0.085,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xa0,80x48), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
         "door_bigkey_s"
       ],
       "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md02_door_bigkey_s.png",
-      "notes": "Full 10x6 S boss/big-key door in md02 [0x190,0xD0,80,48] (H-sym=0.949)"
+      "notes": "Full 10x6 S boss/big-key door in md02 [0x190,0xA0,80,48] (outer coping bottom, H-sym=0.949)"
     },
     {
       "id": "md02_door_bombable_ns",
@@ -5102,32 +5102,6 @@
       "category": "doors",
       "name": "Faceted W Small Key Door",
       "bbox": [
-        400,
-        80,
-        32,
-        48
-      ],
-      "tile_dims": [
-        4,
-        6
-      ],
-      "h_sym": 0.012,
-      "v_sym": 0.898,
-      "symmetry_mode": "full",
-      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
-      "alttp_target_classes": [
-        "0x1C",
-        "door_key_w"
-      ],
-      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_key_w.png",
-      "notes": "Verified md04 W small key door [0x190,0x50,32,48] (V-sym=0.898)"
-    },
-    {
-      "id": "md04_door_key_e",
-      "source_sheet": "minish_dungeon_04.png",
-      "category": "doors",
-      "name": "Faceted E Small Key Door",
-      "bbox": [
         448,
         80,
         32,
@@ -5143,43 +5117,42 @@
       "alignment_note": "Exact 16px-grid native tile block (0x1c0,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
+        "door_key_w"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_key_w.png",
+      "notes": "Verified md04 W small key door [0x1C0,0x50,32,48] (outer coping left, keyhole right; V-sym=0.898)"
+    },
+    {
+      "id": "md04_door_key_e",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted E Small Key Door",
+      "bbox": [
+        400,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.012,
+      "v_sym": 0.898,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x1C",
         "door_key_e"
       ],
       "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_key_e.png",
-      "notes": "Verified md04 E small key door [0x1C0,0x50,32,48] (V-sym=0.898)"
+      "notes": "Verified md04 E small key door [0x190,0x50,32,48] (keyhole left, outer coping right; V-sym=0.898)"
     },
     {
       "id": "md04_door_bigkey_n",
       "source_sheet": "minish_dungeon_04.png",
       "category": "doors",
       "name": "Faceted N Boss / Big Key Door (10x6)",
-      "bbox": [
-        400,
-        160,
-        80,
-        48
-      ],
-      "tile_dims": [
-        10,
-        6
-      ],
-      "h_sym": 0.996,
-      "v_sym": 0.054,
-      "symmetry_mode": "full",
-      "alignment_note": "Exact 16px-grid native tile block (0x190,0xa0,80x48), zero off-grid bleed.",
-      "alttp_target_classes": [
-        "0x1E",
-        "0x0A",
-        "door_bigkey_n"
-      ],
-      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_n.png",
-      "notes": "Full 10x6 N boss/big-key door in md04 [0x190,0xA0,80,48] (H-sym=0.996)"
-    },
-    {
-      "id": "md04_door_bigkey_s",
-      "source_sheet": "minish_dungeon_04.png",
-      "category": "doors",
-      "name": "Faceted S Boss / Big Key Door (10x6)",
       "bbox": [
         400,
         208,
@@ -5197,10 +5170,37 @@
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_n.png",
+      "notes": "Full 10x6 N boss/big-key door in md04 [0x190,0xD0,80,48] (outer coping top, H-sym=0.996)"
+    },
+    {
+      "id": "md04_door_bigkey_s",
+      "source_sheet": "minish_dungeon_04.png",
+      "category": "doors",
+      "name": "Faceted S Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        160,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.996,
+      "v_sym": 0.054,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xa0,80x48), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
         "door_bigkey_s"
       ],
       "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md04_door_bigkey_s.png",
-      "notes": "Full 10x6 S boss/big-key door in md04 [0x190,0xD0,80,48] (H-sym=0.996)"
+      "notes": "Full 10x6 S boss/big-key door in md04 [0x190,0xA0,80,48] (outer coping bottom, H-sym=0.996)"
     },
     {
       "id": "ex24_door_bigkey_n",
@@ -6260,32 +6260,6 @@
       "category": "doors",
       "name": "Blue Temple W Small Key Door",
       "bbox": [
-        400,
-        80,
-        32,
-        48
-      ],
-      "tile_dims": [
-        4,
-        6
-      ],
-      "h_sym": 0.034,
-      "v_sym": 0.995,
-      "symmetry_mode": "full",
-      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
-      "alttp_target_classes": [
-        "0x1C",
-        "door_key_w"
-      ],
-      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_key_w.png",
-      "notes": "W small key door in md01 [0x190,0x50,32,48] (V-sym=0.995)"
-    },
-    {
-      "id": "md01_door_key_e",
-      "source_sheet": "minish_dungeon_01.png",
-      "category": "doors",
-      "name": "Blue Temple E Small Key Door",
-      "bbox": [
         448,
         80,
         32,
@@ -6301,16 +6275,69 @@
       "alignment_note": "Exact 16px-grid native tile block (0x1c0,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
+        "door_key_w"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_key_w.png",
+      "notes": "W small key door in md01 [0x1C0,0x50,32,48] (outer coping left, keyhole right; V-sym=0.995)"
+    },
+    {
+      "id": "md01_door_key_e",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple E Small Key Door",
+      "bbox": [
+        400,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.034,
+      "v_sym": 0.995,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x1C",
         "door_key_e"
       ],
       "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_key_e.png",
-      "notes": "E small key door in md01 [0x1C0,0x50,32,48] (V-sym=0.995)"
+      "notes": "E small key door in md01 [0x190,0x50,32,48] (keyhole left, outer coping right; V-sym=0.995)"
     },
     {
       "id": "md01_door_bigkey_n",
       "source_sheet": "minish_dungeon_01.png",
       "category": "doors",
       "name": "Blue Temple N Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        208,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 1.0,
+      "v_sym": 0.077,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xd0,80x48), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_bigkey_n.png",
+      "notes": "Full 10x6 N boss/big-key door in md01 [0x190,0xD0,80,48] (outer coping top, H-sym=1.000)"
+    },
+    {
+      "id": "md01_door_bigkey_s",
+      "source_sheet": "minish_dungeon_01.png",
+      "category": "doors",
+      "name": "Blue Temple S Boss / Big Key Door (10x6)",
       "bbox": [
         400,
         160,
@@ -6328,10 +6355,10 @@
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
-        "door_bigkey_n"
+        "door_bigkey_s"
       ],
-      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_bigkey_n.png",
-      "notes": "Full 10x6 N boss/big-key door in md01 [0x190,0xA0,80,48] (H-sym=1.000)"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md01_door_bigkey_s.png",
+      "notes": "Full 10x6 S boss/big-key door in md01 [0x190,0xA0,80,48] (outer coping bottom, H-sym=1.000)"
     },
     {
       "id": "md01_stair_we_w",
@@ -6997,6 +7024,32 @@
       "category": "doors",
       "name": "Moss Ruin W Small Key Door",
       "bbox": [
+        448,
+        80,
+        32,
+        48
+      ],
+      "tile_dims": [
+        4,
+        6
+      ],
+      "h_sym": 0.029,
+      "v_sym": 0.997,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x1c0,0x50,32x48), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x1C",
+        "door_key_w"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_key_w.png",
+      "notes": "W small key door in md03 [0x1C0,0x50,32,48] (outer coping left, keyhole right; V-sym=0.997)"
+    },
+    {
+      "id": "md03_door_key_e",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "doors",
+      "name": "Moss Ruin E Small Key Door",
+      "bbox": [
         400,
         80,
         32,
@@ -7012,16 +7065,43 @@
       "alignment_note": "Exact 16px-grid native tile block (0x190,0x50,32x48), zero off-grid bleed.",
       "alttp_target_classes": [
         "0x1C",
-        "door_key_w"
+        "door_key_e"
       ],
-      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_key_w.png",
-      "notes": "W small key door in md03 [0x190,0x50,32,48] (V-sym=0.997)"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_key_e.png",
+      "notes": "E small key door in md03 [0x190,0x50,32,48] (keyhole left, outer coping right; V-sym=0.997)"
     },
     {
       "id": "md03_door_bigkey_n",
       "source_sheet": "minish_dungeon_03.png",
       "category": "doors",
       "name": "Moss Ruin N Boss / Big Key Door (10x6)",
+      "bbox": [
+        400,
+        208,
+        80,
+        48
+      ],
+      "tile_dims": [
+        10,
+        6
+      ],
+      "h_sym": 0.945,
+      "v_sym": 0.111,
+      "symmetry_mode": "full",
+      "alignment_note": "Exact 16px-grid native tile block (0x190,0xd0,80x48), zero off-grid bleed.",
+      "alttp_target_classes": [
+        "0x1E",
+        "0x0A",
+        "door_bigkey_n"
+      ],
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_bigkey_n.png",
+      "notes": "N boss/big-key door in md03 [0x190,0xD0,80,48] (outer coping top, H-sym=0.945)"
+    },
+    {
+      "id": "md03_door_bigkey_s",
+      "source_sheet": "minish_dungeon_03.png",
+      "category": "doors",
+      "name": "Moss Ruin S Boss / Big Key Door (10x6)",
       "bbox": [
         400,
         160,
@@ -7039,10 +7119,10 @@
       "alttp_target_classes": [
         "0x1E",
         "0x0A",
-        "door_bigkey_n"
+        "door_bigkey_s"
       ],
-      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_bigkey_n.png",
-      "notes": "N boss/big-key door in md03 [0x190,0xA0,80,48] (H-sym=0.945)"
+      "rebuilt_png": "/tmp/oos-phase3-20261128/mcgfx_rebuilt/dungeons/md03_door_bigkey_s.png",
+      "notes": "S boss/big-key door in md03 [0x190,0xA0,80,48] (outer coping bottom, H-sym=0.945)"
     },
     {
       "id": "ex23_door_arch_n_boss",

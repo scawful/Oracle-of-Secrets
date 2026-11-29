@@ -299,47 +299,7 @@ pullpc
 assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "gfx sheet arrays moved"
 assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSheet_WindowLow == $5DFD00, "OOSG window tables moved"
 pushpc
-org $458000
-WallSel_KitSheet_FD:  ; glacia_cave_art17 slot 3
-  incbin "Dungeons/Data/kits/glacia_cave_art17.slot3.lz2"
-WallSel_KitSheet_F4:  ; glacia_cave_art17 slot 6
-  incbin "Dungeons/Data/kits/glacia_cave_art17.slot6.lz2"
-WallSel_KitRemap_glacia_estate_timber_slot1:  ; glacia_estate_timber slot 1
-  incbin "Dungeons/Data/kits/glacia_estate_timber.slot1.lz2"
-WallSel_KitSheet_FE:  ; glacia_estate_timber slot 3
-  incbin "Dungeons/Data/kits/glacia_estate_timber.slot3.lz2"
-WallSel_KitSheet_F3:  ; glacia_estate_timber slot 6
-  incbin "Dungeons/Data/kits/glacia_estate_timber.slot6.lz2"
-WallSel_KitRemap_hos_timber_a_slot0:  ; hos_timber_a slot 0
-  incbin "Dungeons/Data/kits/hos_timber_a.slot0.lz2"
-WallSel_KitRemap_hos_timber_a_slot2:  ; hos_timber_a slot 2
-  incbin "Dungeons/Data/kits/hos_timber_a.slot2.lz2"
-WallSel_KitRemap_hos_timber_a_slot3:  ; hos_timber_a slot 3
-  incbin "Dungeons/Data/kits/hos_timber_a.slot3.lz2"
-WallSel_KitRemap_zora_dark_v10_slot3:  ; zora_dark_v10 slot 3
-  incbin "Dungeons/Data/kits/zora_dark_v10.slot3.lz2"
-assert pc() <= $45F000, "kit sheet streams exceeded $458000-$45EFFF"
-org $638000
-WallSel_KitRemap_d6_goron_faceted_slot0:  ; d6_goron_faceted slot 0
-  incbin "Dungeons/Data/kits/d6_goron_faceted.slot0.lz2"
-WallSel_KitRemap_d6_goron_faceted_slot1:  ; d6_goron_faceted slot 1
-  incbin "Dungeons/Data/kits/d6_goron_faceted.slot1.lz2"
-WallSel_KitRemap_d6_goron_faceted_slot2:  ; d6_goron_faceted slot 2
-  incbin "Dungeons/Data/kits/d6_goron_faceted.slot2.lz2"
-WallSel_KitRemap_d6_goron_faceted_slot3:  ; d6_goron_faceted slot 3
-  incbin "Dungeons/Data/kits/d6_goron_faceted.slot3.lz2"
-WallSel_KitRemap_d6_goron_faceted_slot5:  ; d6_goron_faceted slot 5
-  incbin "Dungeons/Data/kits/d6_goron_faceted.slot5.lz2"
-WallSel_KitRemap_d6_goron_timber_slot0:  ; d6_goron_timber slot 0
-  incbin "Dungeons/Data/kits/d6_goron_timber.slot0.lz2"
-WallSel_KitRemap_d6_goron_timber_slot1:  ; d6_goron_timber slot 1
-  incbin "Dungeons/Data/kits/d6_goron_timber.slot1.lz2"
-WallSel_KitRemap_d6_goron_timber_slot2:  ; d6_goron_timber slot 2
-  incbin "Dungeons/Data/kits/d6_goron_timber.slot2.lz2"
-WallSel_KitRemap_d6_goron_timber_slot3:  ; d6_goron_timber slot 3
-  incbin "Dungeons/Data/kits/d6_goron_timber.slot3.lz2"
-WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
-  incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
+org $62E000
 !WallSel_RowRemapTableBytes = 75
 !WallSel_SyncRemapTableBytes = 24
 !WallSel_ExpandedPalTableBytes = 40
@@ -683,6 +643,48 @@ WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, st
   db $89 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
   db $82 : dl Oracle_EstateDoor_PatternLookup, Oracle_EstateArt_Grandexit_S, Oracle_EstateArt_StairUp_N, Oracle_EstateArt_StairDown_N
   db $00
+assert pc() <= $630000, "bank $62 WSR3/kit streams exceeded $62E000-$62FFFF"
+org $458000
+WallSel_KitSheet_FD:  ; glacia_cave_art17 slot 3
+  incbin "Dungeons/Data/kits/glacia_cave_art17.slot3.lz2"
+WallSel_KitSheet_F4:  ; glacia_cave_art17 slot 6
+  incbin "Dungeons/Data/kits/glacia_cave_art17.slot6.lz2"
+WallSel_KitRemap_glacia_estate_timber_slot1:  ; glacia_estate_timber slot 1
+  incbin "Dungeons/Data/kits/glacia_estate_timber.slot1.lz2"
+WallSel_KitSheet_FE:  ; glacia_estate_timber slot 3
+  incbin "Dungeons/Data/kits/glacia_estate_timber.slot3.lz2"
+WallSel_KitSheet_F3:  ; glacia_estate_timber slot 6
+  incbin "Dungeons/Data/kits/glacia_estate_timber.slot6.lz2"
+WallSel_KitRemap_hos_timber_a_slot0:  ; hos_timber_a slot 0
+  incbin "Dungeons/Data/kits/hos_timber_a.slot0.lz2"
+WallSel_KitRemap_hos_timber_a_slot2:  ; hos_timber_a slot 2
+  incbin "Dungeons/Data/kits/hos_timber_a.slot2.lz2"
+WallSel_KitRemap_hos_timber_a_slot3:  ; hos_timber_a slot 3
+  incbin "Dungeons/Data/kits/hos_timber_a.slot3.lz2"
+WallSel_KitRemap_zora_dark_v10_slot3:  ; zora_dark_v10 slot 3
+  incbin "Dungeons/Data/kits/zora_dark_v10.slot3.lz2"
+assert pc() <= $45C000, "bank $45 kit streams exceeded $458000-$45BFFF"
+org $638000
+WallSel_KitRemap_d6_goron_faceted_slot0:  ; d6_goron_faceted slot 0
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot0.lz2"
+WallSel_KitRemap_d6_goron_faceted_slot1:  ; d6_goron_faceted slot 1
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot1.lz2"
+WallSel_KitRemap_d6_goron_faceted_slot2:  ; d6_goron_faceted slot 2
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot2.lz2"
+WallSel_KitRemap_d6_goron_faceted_slot3:  ; d6_goron_faceted slot 3
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot3.lz2"
+WallSel_KitRemap_d6_goron_faceted_slot5:  ; d6_goron_faceted slot 5
+  incbin "Dungeons/Data/kits/d6_goron_faceted.slot5.lz2"
+WallSel_KitRemap_d6_goron_timber_slot0:  ; d6_goron_timber slot 0
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot0.lz2"
+WallSel_KitRemap_d6_goron_timber_slot1:  ; d6_goron_timber slot 1
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot1.lz2"
+WallSel_KitRemap_d6_goron_timber_slot2:  ; d6_goron_timber slot 2
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot2.lz2"
+WallSel_KitRemap_d6_goron_timber_slot3:  ; d6_goron_timber slot 3
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot3.lz2"
+WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
+  incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
 assert pc() <= $63C000, "bank $63 kit streams exceeded $638000-$63BFFF"
 org $64A000
 WallSel_KitRemap_d3_kalyxo_throne_059_slot3:  ; d3_kalyxo_throne_059 slot 3

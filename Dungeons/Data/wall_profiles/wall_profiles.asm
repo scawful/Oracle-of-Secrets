@@ -316,7 +316,7 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
 
-; Place WallSel_Data in Bank $63 ($63C000-$63E7FF) so $44E000-$44FFFF keeps headroom and Bank $55 stays free for Yaze PageTile16 spill.
+; Place WallSel_Data in Bank $63 ($63C000-$63FFFF) so $44E000-$44FFFF keeps headroom and Bank $55 stays free for Yaze PageTile16 spill.
 pushpc
 org $63C000
 WallSel_Data:  ; 4137 words
@@ -839,7 +839,7 @@ WallSel_Data:  ; 4137 words
   dw $4CDF, $4CE9, $4CEA, $50FA, $D0FA, $CCEA, $CCE9, $CCDF
   dw $CCDE
 WallSel_Data_End:
-assert pc() <= $63E800, "WallSel_Data exceeded $63C000-$63E7FF"
+assert pc() <= $640000, "WallSel_Data exceeded $63C000-$63FFFF"
 pullpc
 
 ; ---- kit graphics routes (Dungeons/Data/kits/kits.asm writes the rows,
@@ -1347,7 +1347,7 @@ WallSel_KitPatchPtr:
   dw WallSel_KitPatch0, WallSel_KitPatch1, WallSel_KitPatch2, WallSel_KitPatch3, WallSel_KitPatch4, WallSel_KitPatch5
 
 pushpc
-org $63E800
+org $62C800
 ; Light-World sheet-only sync style per room ($00 = none, $80+ = reload 8 BG slots on boundary).
 WallSel_RoomSyncStyle:
   db $00, $00, $00, $00, $00, $00, $85, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -1660,5 +1660,5 @@ WallSel_SyncStyleTileAttr:
   RTL
 .sync_tt_next_3
   RTL
-assert pc() <= $63F000, "WallSel_RoomSyncStyle exceeded $63E800-$63EFFF"
+assert pc() <= $62E000, "WallSel_RoomSyncStyle exceeded $62C800-$62DFFF"
 pullpc
