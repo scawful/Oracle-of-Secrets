@@ -187,7 +187,15 @@
     "north_bigkey_6x4": {
       "donor": "md04",
       "x": 416,
-      "y": 216,
+      "y": 219,
+      "w": 48,
+      "h": 32,
+      "pal_row": "Row2_HI"
+    },
+    "south_bigkey_6x4": {
+      "donor": "md04",
+      "x": 416,
+      "y": 160,
       "w": 48,
       "h": 32,
       "pal_row": "Row2_HI"
