@@ -235,4 +235,8 @@ CaveDoor_PatternLookup:
   dw $3142, CaveArt_Movingshutter_W
   dw $318A, CaveArt_Movingkey_E
   dw $31A2, CaveArt_Movingshutter_E
+  dw $2866, CaveArt_Passage_N  ; door type $40 normal door (lower, one-sided shutter)
+  dw $2B28, CaveArt_Passage_S  ; door type $40 normal door (lower, one-sided shutter)
+  dw $2D72, CaveArt_Passage_W  ; door type $40 normal door (lower, one-sided shutter)
+  dw $2F72, CaveArt_Passage_E  ; door type $40 normal door (lower, one-sided shutter)
   dw $FFFF

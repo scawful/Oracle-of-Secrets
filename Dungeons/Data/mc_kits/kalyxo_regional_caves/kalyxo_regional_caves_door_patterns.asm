@@ -52,24 +52,24 @@ KalyxoCaveArt_Key_E:
 KalyxoCaveArt_Shutter_N:
   dw $0801, $0802, $4803, $0804, $8805, $4801
   dw $8806, $C807, $C809, $880A, $880B, $C806
-  dw $880C, $480E, $0C2D, $0C30, $080E, $C80C
-  dw $0810, $8811, $8C31, $8C32, $C811, $4810
+  dw $880C, $480E, $0C2D, $4C30, $080E, $C80C
+  dw $0810, $8811, $8C31, $CC32, $C811, $4810
 KalyxoCaveArt_Shutter_S:
-  dw $8810, $0811, $0C2D, $0C30, $4811, $C810
-  dw $080C, $C80E, $8C31, $8C32, $880E, $480C
+  dw $8810, $0811, $0C2D, $4C30, $4811, $C810
+  dw $080C, $C80E, $8C31, $CC32, $880E, $480C
   dw $0806, $4807, $4809, $080A, $080B, $4806
   dw $8801, $8802, $C803, $8804, $0805, $C801
 KalyxoCaveArt_Shutter_W:
   dw $0801, $4812, $4814, $0816
   dw $0817, $C81B, $881C, $481D
-  dw $881E, $C81F, $8C33, $CC34
+  dw $881E, $C81F, $0C33, $4C34
   dw $0820, $4821, $8C35, $CC36
   dw $4822, $4823, $081C, $C81D
   dw $8824, $C812, $C814, $8816
 KalyxoCaveArt_Shutter_E:
   dw $4816, $0814, $0812, $4801
   dw $081D, $C81C, $881B, $4817
-  dw $8C33, $CC34, $881F, $C81E
+  dw $0C33, $4C34, $881F, $C81E
   dw $8C35, $CC36, $0821, $4820
   dw $881D, $481C, $0823, $0822
   dw $C816, $8814, $8812, $C824
@@ -97,30 +97,6 @@ KalyxoCaveArt_Cracked_E:
   dw $14C2, $143D, $D458, $5457
   dw $9456, $1455, $5454, $D453
   dw $145A, $1459, $D458, $5457
-KalyxoCaveArt_Sealed_N:
-  dw $0801, $0802, $4803, $0804, $8805, $4801
-  dw $8806, $C807, $C809, $880A, $880B, $C806
-  dw $880C, $480E, $08C3, $C8C4, $080E, $C80C
-  dw $0810, $8811, $88C5, $88C7, $C811, $4810
-KalyxoCaveArt_Sealed_S:
-  dw $8810, $0811, $08C3, $C8C4, $4811, $C810
-  dw $080C, $C80E, $88C5, $88C7, $880E, $480C
-  dw $0806, $4807, $4809, $080A, $080B, $4806
-  dw $8801, $8802, $C803, $8804, $0805, $C801
-KalyxoCaveArt_Sealed_W:
-  dw $0801, $4812, $4814, $0816
-  dw $0817, $C81B, $881C, $481D
-  dw $881E, $C81F, $08C3, $C8C4
-  dw $0820, $4821, $88C5, $88C7
-  dw $4822, $4823, $081C, $C81D
-  dw $8824, $C812, $C814, $8816
-KalyxoCaveArt_Sealed_E:
-  dw $4816, $0814, $0812, $4801
-  dw $081D, $C81C, $881B, $4817
-  dw $08C3, $C8C4, $881F, $C81E
-  dw $88C5, $88C7, $0821, $4820
-  dw $881D, $481C, $0823, $0822
-  dw $C816, $8814, $8812, $C824
 KalyxoCaveArt_Grandexit_S:
   dw $8810, $0811, $880F, $880F, $880F, $880F, $880F, $880F, $4811, $C810
   dw $8810, $0811, $880F, $880F, $880F, $880F, $880F, $880F, $4811, $C810
@@ -203,10 +179,10 @@ KalyxoCaveDoor_PatternLookup:
   dw $2A98, KalyxoCaveArt_Cracked_S
   dw $2CFA, KalyxoCaveArt_Cracked_W
   dw $2EFA, KalyxoCaveArt_Cracked_E
-  dw $281E, KalyxoCaveArt_Sealed_N
-  dw $2AE0, KalyxoCaveArt_Sealed_S
-  dw $2D2A, KalyxoCaveArt_Sealed_W
-  dw $2F2A, KalyxoCaveArt_Sealed_E
+  dw $281E, KalyxoCaveArt_Cracked_N
+  dw $2AE0, KalyxoCaveArt_Cracked_S
+  dw $2D2A, KalyxoCaveArt_Cracked_W
+  dw $2F2A, KalyxoCaveArt_Cracked_E
   dw $290E, KalyxoCaveArt_Passage_N
   dw $2926, KalyxoCaveArt_Passage_N
   dw $2BD0, KalyxoCaveArt_Passage_S

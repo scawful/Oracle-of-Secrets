@@ -52,24 +52,24 @@ GraveyardArt_Key_E:
 GraveyardArt_Shutter_N:
   dw $08C0, $08C1, $48C2, $08C3, $88C4, $48C0
   dw $88C5, $C8C7, $C8C8, $88C9, $88CA, $C8C5
-  dw $88CB, $48CC, $0CEA, $0CF0, $08CC, $C8CB
-  dw $08CE, $88CF, $8CF1, $8CF2, $C8CF, $48CE
+  dw $88CB, $48CC, $0CEA, $4CF0, $08CC, $C8CB
+  dw $08CE, $88CF, $8CF1, $CCF2, $C8CF, $48CE
 GraveyardArt_Shutter_S:
-  dw $88CE, $08CF, $0CEA, $0CF0, $48CF, $C8CE
-  dw $08CB, $C8CC, $8CF1, $8CF2, $88CC, $48CB
+  dw $88CE, $08CF, $0CEA, $4CF0, $48CF, $C8CE
+  dw $08CB, $C8CC, $8CF1, $CCF2, $88CC, $48CB
   dw $08C5, $48C7, $48C8, $08C9, $08CA, $48C5
   dw $88C0, $88C1, $C8C2, $88C3, $08C4, $C8C0
 GraveyardArt_Shutter_W:
   dw $08C0, $48D0, $48D1, $08D4
   dw $08D5, $C8D6, $88D7, $48D8
-  dw $88D9, $C8DA, $8CF3, $CCF4
+  dw $88D9, $C8DA, $0CF3, $4CF4
   dw $08DB, $48DC, $8CF5, $CCF6
   dw $48DD, $48DE, $08D7, $C8D8
   dw $88DF, $C8D0, $C8D1, $88D4
 GraveyardArt_Shutter_E:
   dw $48D4, $08D1, $08D0, $48C0
   dw $08D8, $C8D7, $88D6, $48D5
-  dw $8CF3, $CCF4, $88DA, $C8D9
+  dw $0CF3, $4CF4, $88DA, $C8D9
   dw $8CF5, $CCF6, $08DC, $48DB
   dw $88D8, $48D7, $08DE, $08DD
   dw $C8D4, $88D1, $88D0, $C8DF
@@ -179,10 +179,10 @@ GraveyardDoor_PatternLookup:
   dw $2A98, GraveyardArt_Cracked_S
   dw $2CFA, GraveyardArt_Cracked_W
   dw $2EFA, GraveyardArt_Cracked_E
-  dw $281E, GraveyardArt_Shutter_N
-  dw $2AE0, GraveyardArt_Shutter_S
-  dw $2D2A, GraveyardArt_Shutter_W
-  dw $2F2A, GraveyardArt_Shutter_E
+  dw $281E, GraveyardArt_Cracked_N
+  dw $2AE0, GraveyardArt_Cracked_S
+  dw $2D2A, GraveyardArt_Cracked_W
+  dw $2F2A, GraveyardArt_Cracked_E
   dw $290E, GraveyardArt_Passage_N
   dw $2926, GraveyardArt_Passage_N
   dw $2BD0, GraveyardArt_Passage_S

@@ -364,8 +364,10 @@ def _build_cave_dfr1(
     key_w_badge = imc.crop_patch_grid(md04, 448 + 16, 80 + 16, 2, 2, ramp_key)
     key_e_badge = imc.crop_patch_grid(md04, 400, 80 + 16, 2, 2, ramp_key)
 
-    bars_h_patch = md04.convert("RGB").crop((304, 176, 320, 192))
-    bars_h = imc.crop_patch_grid(md04, 304, 176, 2, 2, ramp_key)
+    # md04 barred gate: (304,176) caught the gate's bevelled top-left corner (a dark diagonal that
+    # read as an open doorway); (312,190) is inside the gate on its vertical bars, so shutters read as bars.
+    bars_h_patch = md04.convert("RGB").crop((312, 190, 328, 206))
+    bars_h = imc.crop_patch_grid(md04, 312, 190, 2, 2, ramp_key)
     bars_v = imc.crop_patch_grid(bars_h_patch.rotate(90), 0, 0, 2, 2, ramp_key)
 
     def patch_center_2x2(
@@ -416,14 +418,10 @@ def _build_cave_dfr1(
         w_cr_w = patch_center_2x2(w_wall_words, w_cells, cr_w_rot, wall_pal)
         w_cr_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
 
-    if include_sealed:
-        seal_badge = imc.crop_patch_grid(md04, 400, 128, 2, 2, ramp_wall)
-        w_seal_n = patch_center_2x2(w_pass_n, n_cells, seal_badge, door_pal)
-        w_seal_s = patch_center_2x2(w_pass_s, s_cells, seal_badge, door_pal)
-        w_seal_w = patch_center_2x2(w_pass_w, w_cells, seal_badge, door_pal)
-        w_seal_e = patch_center_2x2(w_pass_e, e_cells, seal_badge, door_pal)
-    else:
-        w_seal_n, w_seal_s, w_seal_w, w_seal_e = w_shut_n, w_shut_s, w_shut_w, w_shut_e
+    # "Sealed_*" is DOOR_PATTERN_FAMILIES' name for obj281E/2AE0/2D2A/2F2A, i.e. door type $2E
+    # (bombable door). A closed bombable door must read as cracked wall, not as a framed opening
+    # plugged with a pale md04 seal badge (or as shutter bars), so it reuses the Cracked faces.
+    w_seal_n, w_seal_s, w_seal_w, w_seal_e = w_cr_n, w_cr_s, w_cr_w, w_cr_e
 
     stamps = {
         "Passage_N": w_pass_n,
@@ -472,7 +470,6 @@ def build_wing2() -> dict[str, object]:
     md04 = Image.open(imc.resolve_donor("minish_dungeon_04.png"))
     ex24 = Image.open(imc.resolve_donor("minish_example_24.png"))
     cave2 = Image.open(imc.resolve_donor("MinishCave2.png"))
-    grave = Image.open(imc.resolve_donor("minish_graveyard_01.png"))
 
     # ---- PART A: $8C kalyxo_regional_caves + 5 siblings ($8D/$8E/$9D/$9E/$9F) ----
     pools = imc.compute_safe_free_pool(
@@ -520,12 +517,9 @@ def build_wing2() -> dict[str, object]:
         w_div[1][1], imc.flip_door_word(w_div[1][1], fh=True),
     ]
 
-    # Upgrade CaveMouth_26F6 top lintel ($0C8,$0C9,$0D8,$0D9) in Slot 3 ($0B) from minish_graveyard_01 [320, 224, 16, 16]
-    mouth_2x2 = imc.crop_patch_grid(grave, 320, 224, 2, 2, ramp_c8c_wall)
-    atlas.put_fixed_char(0x0C8, mouth_2x2[0][0])
-    atlas.put_fixed_char(0x0C9, mouth_2x2[0][1])
-    atlas.put_fixed_char(0x0D8, mouth_2x2[1][0])
-    atlas.put_fixed_char(0x0D9, mouth_2x2[1][1])
+    # CaveMouth_26F6 ($0C8,$0C9,$0D8,$0D9 in Slot 3 $0B) is the native lit cave exit (door types
+    # $04/$0E/$10): those chars carry the bright outside-light gradient. Keep them native (reserved
+    # above, never overwritten) so "S Cave Exit" doors still read as a lit exit, with native collision.
 
     # Build Cave DFR1 Doors across Slot 0 ($02), spilling only if needed into Slot 1/3
     cave_door_frames = _build_cave_dfr1(
@@ -563,8 +557,6 @@ def build_wing2() -> dict[str, object]:
     assert lz2_8c <= 4119, f"Bank $64 overrun: {lz2_8c} B > 4119 B"
 
     base_tt = atlas.build_tile_types(wall_slots=[1, 3])
-    for cid in imc.CAVEMOUTH_TOP_CHARS:
-        base_tt[f"{cid:03X}"] = "0x01"
     in_place_8c = sorted({f"{c:03X}" for sl in (0, 1, 3) for c in atlas.allocated[sl]})
 
     # Write $8C + 5 siblings ($8D/$8E/$9D/$9E/$9F)

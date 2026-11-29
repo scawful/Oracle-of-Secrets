@@ -2846,14 +2846,6 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$07F
   STA.l $7EFE00+$0C0
   STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
-  STA.l $7EFE00+$0C4
-  STA.l $7EFE00+$0C5
-  STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0C8
-  STA.l $7EFE00+$0C9
-  STA.l $7EFE00+$0D8
-  STA.l $7EFE00+$0D9
   RTL
 .sync_tt_next_9
   CMP.b #$A6 : BEQ + : BRL .sync_tt_next_10 : +
