@@ -138,9 +138,9 @@ Horse_LinkDmaPrefix:
   JSL Horse_IsSafeOverlay : BCS .eligible
   .native
   LDA.b #$00 : STA.l Horse_ArrowVramLoaded
-if defined("Slingshot_VramTier")
-  STA.l Slingshot_VramTier
-endif
+  ; No Slingshot_VramTier reset here: this path runs every unmounted NMI, so a
+  ; reset would re-queue the pebble upload each frame. (The old defined() guard
+  ; on that label was always false.)
 if defined("KORL_MOUNT_DEFINED")
   JML KORL_LinkDmaPrefix
 else
