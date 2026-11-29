@@ -1,0 +1,618 @@
+{
+  "format_version": 1,
+  "material": "zora_jabu_chambers",
+  "room_style": "A3",
+  "placement": "native_door",
+  "coordinate_unit": "tile8",
+  "floor_word": "FFFF",
+  "regular_faces": {
+    "N": {
+      "origin": [
+        -1,
+        0
+      ],
+      "size": [
+        6,
+        4
+      ],
+      "floor_sample": [
+        0,
+        2
+      ]
+    },
+    "S": {
+      "origin": [
+        -1,
+        0
+      ],
+      "size": [
+        6,
+        4
+      ],
+      "floor_sample": [
+        0,
+        -2
+      ]
+    },
+    "W": {
+      "origin": [
+        0,
+        -1
+      ],
+      "size": [
+        4,
+        6
+      ],
+      "floor_sample": [
+        2,
+        0
+      ]
+    },
+    "E": {
+      "origin": [
+        0,
+        -1
+      ],
+      "size": [
+        4,
+        6
+      ],
+      "floor_sample": [
+        -2,
+        0
+      ]
+    }
+  },
+  "south_fancy_exit": {
+    "door_type": "0A",
+    "stamp": "ZoraJabuArt_Grandexit_S",
+    "origin": [
+      -3,
+      -2
+    ],
+    "size": [
+      10,
+      6
+    ]
+  },
+  "stair_up_n": {
+    "stamp": "ZoraJabuArt_StairUp_N",
+    "origin": [
+      -1,
+      0
+    ],
+    "size": [
+      6,
+      4
+    ]
+  },
+  "stair_down_n": {
+    "stamp": "ZoraJabuArt_StairDown_N",
+    "origin": [
+      -1,
+      0
+    ],
+    "size": [
+      6,
+      4
+    ]
+  },
+  "native_patterns": {
+    "2716": "ZoraJabuArt_Passage_N",
+    "272E": "ZoraJabuArt_Passage_N",
+    "2746": "ZoraJabuArt_Passage_N",
+    "2866": "ZoraJabuArt_Passage_N",
+    "28AE": "ZoraJabuArt_Passage_N",
+    "28C6": "ZoraJabuArt_Passage_N",
+    "28F6": "ZoraJabuArt_Passage_N",
+    "309A": "ZoraJabuArt_Passage_N",
+    "29F0": "ZoraJabuArt_Passage_S",
+    "2A08": "ZoraJabuArt_Passage_S",
+    "2A20": "ZoraJabuArt_Passage_S",
+    "2B28": "ZoraJabuArt_Passage_S",
+    "2B70": "ZoraJabuArt_Passage_S",
+    "2B88": "ZoraJabuArt_Passage_S",
+    "2BB8": "ZoraJabuArt_Passage_S",
+    "2C6A": "ZoraJabuArt_Passage_W",
+    "2C82": "ZoraJabuArt_Passage_W",
+    "2C9A": "ZoraJabuArt_Passage_W",
+    "2D72": "ZoraJabuArt_Passage_W",
+    "2DBA": "ZoraJabuArt_Passage_W",
+    "2DD2": "ZoraJabuArt_Passage_W",
+    "2E02": "ZoraJabuArt_Passage_W",
+    "2E32": "ZoraJabuArt_Passage_W",
+    "2E6A": "ZoraJabuArt_Passage_E",
+    "2E82": "ZoraJabuArt_Passage_E",
+    "2E9A": "ZoraJabuArt_Passage_E",
+    "2F72": "ZoraJabuArt_Passage_E",
+    "2FBA": "ZoraJabuArt_Passage_E",
+    "2FD2": "ZoraJabuArt_Passage_E",
+    "3002": "ZoraJabuArt_Passage_E",
+    "275E": "ZoraJabuArt_Shutter_N",
+    "2806": "ZoraJabuArt_Shutter_N",
+    "2836": "ZoraJabuArt_Shutter_N",
+    "284E": "ZoraJabuArt_Shutter_N",
+    "30B2": "ZoraJabuArt_Shutter_N",
+    "2A38": "ZoraJabuArt_Shutter_S",
+    "2AB0": "ZoraJabuArt_Shutter_S",
+    "2AC8": "ZoraJabuArt_Shutter_S",
+    "2AF8": "ZoraJabuArt_Shutter_S",
+    "2B10": "ZoraJabuArt_Shutter_S",
+    "2CB2": "ZoraJabuArt_Shutter_W",
+    "2D12": "ZoraJabuArt_Shutter_W",
+    "2D42": "ZoraJabuArt_Shutter_W",
+    "2D5A": "ZoraJabuArt_Shutter_W",
+    "2EB2": "ZoraJabuArt_Shutter_E",
+    "2F12": "ZoraJabuArt_Shutter_E",
+    "2F42": "ZoraJabuArt_Shutter_E",
+    "2F5A": "ZoraJabuArt_Shutter_E",
+    "2776": "ZoraJabuArt_Key_N",
+    "278E": "ZoraJabuArt_Key_N",
+    "2A50": "ZoraJabuArt_Key_S",
+    "2A68": "ZoraJabuArt_Key_S",
+    "2CCA": "ZoraJabuArt_Key_W",
+    "2CE2": "ZoraJabuArt_Key_W",
+    "2ECA": "ZoraJabuArt_Key_E",
+    "2EE2": "ZoraJabuArt_Key_E",
+    "27A6": "ZoraJabuArt_Passage_N",
+    "2A80": "ZoraJabuArt_Passage_S",
+    "27BE": "ZoraJabuArt_Shutter_N",
+    "27D6": "ZoraJabuArt_Shutter_N",
+    "27EE": "ZoraJabuArt_Shutter_N",
+    "2A98": "ZoraJabuArt_Shutter_S",
+    "2CFA": "ZoraJabuArt_Shutter_W",
+    "2EFA": "ZoraJabuArt_Shutter_E",
+    "281E": "ZoraJabuArt_Shutter_N",
+    "2AE0": "ZoraJabuArt_Shutter_S",
+    "2D2A": "ZoraJabuArt_Shutter_W",
+    "2F2A": "ZoraJabuArt_Shutter_E",
+    "290E": "ZoraJabuArt_Passage_N",
+    "2926": "ZoraJabuArt_Passage_N",
+    "2BD0": "ZoraJabuArt_Passage_S",
+    "2BE8": "ZoraJabuArt_Passage_S",
+    "2E1A": "ZoraJabuArt_Passage_W",
+    "301A": "ZoraJabuArt_Passage_E",
+    "306A": "ZoraJabuArt_Key_N",
+    "3082": "ZoraJabuArt_Shutter_N",
+    "30CA": "ZoraJabuArt_Key_S",
+    "30E2": "ZoraJabuArt_Shutter_S",
+    "312A": "ZoraJabuArt_Key_W",
+    "3142": "ZoraJabuArt_Shutter_W",
+    "318A": "ZoraJabuArt_Key_E",
+    "31A2": "ZoraJabuArt_Shutter_E"
+  },
+  "stamps": {
+    "ZoraJabuArt_Passage_N": [
+      [
+        "$88C0",
+        "$C8C1",
+        "$88C2",
+        "$C8C2",
+        "$88C1",
+        "$C8C0"
+      ],
+      [
+        "$88C3",
+        "$C8C4",
+        "$88C5",
+        "$88C5",
+        "$88C4",
+        "$C8C3"
+      ],
+      [
+        "$88C7",
+        "$08CA",
+        "$08CB",
+        "$08CB",
+        "$48CA",
+        "$C8C7"
+      ],
+      [
+        "$88CC",
+        "$C8CD",
+        "$08CB",
+        "$08CB",
+        "$88CE",
+        "$C8CC"
+      ]
+    ],
+    "ZoraJabuArt_Passage_S": [
+      [
+        "$08CC",
+        "$48CD",
+        "$88CB",
+        "$88CB",
+        "$08CE",
+        "$48CC"
+      ],
+      [
+        "$08C7",
+        "$88CA",
+        "$88CB",
+        "$88CB",
+        "$C8CA",
+        "$48C7"
+      ],
+      [
+        "$08C3",
+        "$48C4",
+        "$08C5",
+        "$08C5",
+        "$08C4",
+        "$48C3"
+      ],
+      [
+        "$08C0",
+        "$48C1",
+        "$08C2",
+        "$48C2",
+        "$08C1",
+        "$48C0"
+      ]
+    ],
+    "ZoraJabuArt_Passage_W": [
+      [
+        "$48CF",
+        "$08D1",
+        "$08D4",
+        "$48D5"
+      ],
+      [
+        "$C8D6",
+        "$C8D7",
+        "$88DA",
+        "$C8DB"
+      ],
+      [
+        "$48DC",
+        "$48DD",
+        "$08CB",
+        "$08CB"
+      ],
+      [
+        "$C8DC",
+        "$48DD",
+        "$08CB",
+        "$08CB"
+      ],
+      [
+        "$48D6",
+        "$48D7",
+        "$08DA",
+        "$48DE"
+      ],
+      [
+        "$C8CF",
+        "$88D1",
+        "$88D4",
+        "$C8D5"
+      ]
+    ],
+    "ZoraJabuArt_Passage_E": [
+      [
+        "$08D5",
+        "$48D4",
+        "$48D1",
+        "$08CF"
+      ],
+      [
+        "$88DB",
+        "$C8DA",
+        "$88D7",
+        "$88D6"
+      ],
+      [
+        "$48CB",
+        "$48CB",
+        "$08DD",
+        "$08DC"
+      ],
+      [
+        "$48CB",
+        "$48CB",
+        "$08DD",
+        "$88DC"
+      ],
+      [
+        "$08DE",
+        "$48DA",
+        "$08D7",
+        "$08D6"
+      ],
+      [
+        "$88D5",
+        "$C8D4",
+        "$C8D1",
+        "$88CF"
+      ]
+    ],
+    "ZoraJabuArt_Key_N": [
+      [
+        "$88C0",
+        "$C8C1",
+        "$88C2",
+        "$C8C2",
+        "$88C1",
+        "$C8C0"
+      ],
+      [
+        "$88C3",
+        "$C8C4",
+        "$88C5",
+        "$88C5",
+        "$88C4",
+        "$C8C3"
+      ],
+      [
+        "$88C7",
+        "$08CA",
+        "$CCDF",
+        "$8CDF",
+        "$48CA",
+        "$C8C7"
+      ],
+      [
+        "$88CC",
+        "$C8CD",
+        "$4CE0",
+        "$0CE0",
+        "$88CE",
+        "$C8CC"
+      ]
+    ],
+    "ZoraJabuArt_Key_S": [
+      [
+        "$08CC",
+        "$48CD",
+        "$CCE0",
+        "$8CE0",
+        "$08CE",
+        "$48CC"
+      ],
+      [
+        "$08C7",
+        "$88CA",
+        "$4CDF",
+        "$0CDF",
+        "$C8CA",
+        "$48C7"
+      ],
+      [
+        "$08C3",
+        "$48C4",
+        "$08C5",
+        "$08C5",
+        "$08C4",
+        "$48C3"
+      ],
+      [
+        "$08C0",
+        "$48C1",
+        "$08C2",
+        "$48C2",
+        "$08C1",
+        "$48C0"
+      ]
+    ],
+    "ZoraJabuArt_Key_W": [
+      [
+        "$48CF",
+        "$08D1",
+        "$08D4",
+        "$48D5"
+      ],
+      [
+        "$C8D6",
+        "$C8D7",
+        "$88DA",
+        "$C8DB"
+      ],
+      [
+        "$48DC",
+        "$48DD",
+        "$CCE2",
+        "$8CE4"
+      ],
+      [
+        "$C8DC",
+        "$48DD",
+        "$4CE2",
+        "$0CE4"
+      ],
+      [
+        "$48D6",
+        "$48D7",
+        "$08DA",
+        "$48DE"
+      ],
+      [
+        "$C8CF",
+        "$88D1",
+        "$88D4",
+        "$C8D5"
+      ]
+    ],
+    "ZoraJabuArt_Key_E": [
+      [
+        "$08D5",
+        "$48D4",
+        "$48D1",
+        "$08CF"
+      ],
+      [
+        "$88DB",
+        "$C8DA",
+        "$88D7",
+        "$88D6"
+      ],
+      [
+        "$CCE4",
+        "$8CE2",
+        "$08DD",
+        "$08DC"
+      ],
+      [
+        "$4CE4",
+        "$0CE2",
+        "$08DD",
+        "$88DC"
+      ],
+      [
+        "$08DE",
+        "$48DA",
+        "$08D7",
+        "$08D6"
+      ],
+      [
+        "$88D5",
+        "$C8D4",
+        "$C8D1",
+        "$88CF"
+      ]
+    ],
+    "ZoraJabuArt_Shutter_N": [
+      [
+        "$88C0",
+        "$C8C1",
+        "$88C2",
+        "$C8C2",
+        "$88C1",
+        "$C8C0"
+      ],
+      [
+        "$88C3",
+        "$C8C4",
+        "$88C5",
+        "$88C5",
+        "$88C4",
+        "$C8C3"
+      ],
+      [
+        "$88C7",
+        "$08CA",
+        "$4CE5",
+        "$4CE6",
+        "$48CA",
+        "$C8C7"
+      ],
+      [
+        "$88CC",
+        "$C8CD",
+        "$CCE7",
+        "$CCE8",
+        "$88CE",
+        "$C8CC"
+      ]
+    ],
+    "ZoraJabuArt_Shutter_S": [
+      [
+        "$08CC",
+        "$48CD",
+        "$4CE5",
+        "$4CE6",
+        "$08CE",
+        "$48CC"
+      ],
+      [
+        "$08C7",
+        "$88CA",
+        "$CCE7",
+        "$CCE8",
+        "$C8CA",
+        "$48C7"
+      ],
+      [
+        "$08C3",
+        "$48C4",
+        "$08C5",
+        "$08C5",
+        "$08C4",
+        "$48C3"
+      ],
+      [
+        "$08C0",
+        "$48C1",
+        "$08C2",
+        "$48C2",
+        "$08C1",
+        "$48C0"
+      ]
+    ],
+    "ZoraJabuArt_Shutter_W": [
+      [
+        "$48CF",
+        "$08D1",
+        "$08D4",
+        "$48D5"
+      ],
+      [
+        "$C8D6",
+        "$C8D7",
+        "$88DA",
+        "$C8DB"
+      ],
+      [
+        "$48DC",
+        "$48DD",
+        "$0CE9",
+        "$4CEA"
+      ],
+      [
+        "$C8DC",
+        "$48DD",
+        "$CCF0",
+        "$4CF1"
+      ],
+      [
+        "$48D6",
+        "$48D7",
+        "$08DA",
+        "$48DE"
+      ],
+      [
+        "$C8CF",
+        "$88D1",
+        "$88D4",
+        "$C8D5"
+      ]
+    ],
+    "ZoraJabuArt_Shutter_E": [
+      [
+        "$08D5",
+        "$48D4",
+        "$48D1",
+        "$08CF"
+      ],
+      [
+        "$88DB",
+        "$C8DA",
+        "$88D7",
+        "$88D6"
+      ],
+      [
+        "$0CE9",
+        "$4CEA",
+        "$08DD",
+        "$08DC"
+      ],
+      [
+        "$CCF0",
+        "$4CF1",
+        "$08DD",
+        "$88DC"
+      ],
+      [
+        "$08DE",
+        "$48DA",
+        "$08D7",
+        "$08D6"
+      ],
+      [
+        "$88D5",
+        "$C8D4",
+        "$C8D1",
+        "$88CF"
+      ]
+    ]
+  }
+}

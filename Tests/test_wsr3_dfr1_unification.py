@@ -26,6 +26,8 @@ def _snes_to_pc(addr: int) -> int:
 
 
 def _seed_vanilla_hooks(image: bytearray) -> None:
+    for i in range(0xC0):
+        image[_snes_to_pc(0x0E9719) - 0xC0 + i] = 0xAA
     for i in range(0x200):
         image[_snes_to_pc(0x0E9719) + i] = (0xA0 + (i & 0x1F)) & 0xFF
 
@@ -42,41 +44,16 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     for obj in range(0x40):
         struct.pack_into("<H", image, _snes_to_pc(0x0183F0) + obj * 2, 0x2000 + obj * 2)
 
-    # Private blockset rows $17..$1C + active base rows
-    image[_snes_to_pc(0x00DDF3):_snes_to_pc(0x00DDF7)] = bytes([0x09, 0x00, 0x24, 0x1B])
-    image[_snes_to_pc(0x00DDF7):_snes_to_pc(0x00DDFB)] = bytes([0x08, 0x00, 0x22, 0x1B])
-    image[_snes_to_pc(0x00DDFB):_snes_to_pc(0x00DDFF)] = bytes([0x09, 0x00, 0x25, 0x1B])
-    image[_snes_to_pc(0x00DDFF):_snes_to_pc(0x00DE03)] = bytes([0x09, 0x00, 0x26, 0x1B])
-    image[_snes_to_pc(0x00DE03):_snes_to_pc(0x00DE07)] = bytes([0x0A, 0x00, 0x27, 0x1D])
-    image[_snes_to_pc(0x00DE07):_snes_to_pc(0x00DE0B)] = bytes([0x09, 0x00, 0x28, 0x1E])
+    import gen_wall_profiles as gwp
 
-    image[_snes_to_pc(0x00E073):_snes_to_pc(0x00E076)] = bytes([0x00, 0x01, 0x10])  # Blk $00 (D3 Castle)
-    image[_snes_to_pc(0x00E07B):_snes_to_pc(0x00E07E)] = bytes([0x0A, 0x01, 0x15])  # Blk $01 (D4 / D3 Prison)
-    image[_snes_to_pc(0x00E083):_snes_to_pc(0x00E086)] = bytes([0x00, 0x01, 0x10])  # Blk $02 (D3 Main)
-    image[_snes_to_pc(0x00E08B):_snes_to_pc(0x00E08E)] = bytes([0x61, 0x01, 0x13])
+    # Private blockset rows ($17..$1C) + private palette offsets asserted by kits.asm
+    for r, vb in gwp.PRIVATE_ROWS.items():
+        row_pc = _snes_to_pc(gwp.AA2_ROWS + r * 4)
+        image[row_pc:row_pc + 4] = bytes(vb)
+    for pid, off in gwp.PRIVATE_PALETTES.items():
+        struct.pack_into("<H", image, _snes_to_pc(gwp.PAL_INDEX + pid), off)
+
     image[_snes_to_pc(0x00E093):_snes_to_pc(0x00E096)] = bytes([0x02, 0x03, 0x12])
-    image[_snes_to_pc(0x00E09B):_snes_to_pc(0x00E09E)] = bytes([0x61, 0x01, 0x10])  # Blk $05 (D2)
-    image[_snes_to_pc(0x00E0A4)] = 0x03
-    image[_snes_to_pc(0x00E0AB):_snes_to_pc(0x00E0AE)] = bytes([0x00, 0x01, 0x11])
-    image[_snes_to_pc(0x00E0B4)] = 0x01                                              # Blk $08 slot 1 (S1)
-    image[_snes_to_pc(0x00E0BB):_snes_to_pc(0x00E0BE)] = bytes([0x00, 0x01, 0x13])
-    image[_snes_to_pc(0x00E0C3):_snes_to_pc(0x00E0C6)] = bytes([0x00, 0x01, 0x11])
-    image[_snes_to_pc(0x00E0CC)] = 0x01
-    image[_snes_to_pc(0x00E0DC):_snes_to_pc(0x00E0DE)] = bytes([0x03, 0x12])        # Blk $0D slots 1-2 (S2)
-    image[_snes_to_pc(0x00DD9B):_snes_to_pc(0x00DD9F)] = bytes([0x08, 0x0E, 0x22, 0x1B])
-    image[_snes_to_pc(0x00DD9F)] = 0x06
-    image[_snes_to_pc(0x00DDA1)] = 0x1F
-    image[_snes_to_pc(0x00DDA2)] = 0x18
-    image[_snes_to_pc(0x00DDA3)] = 0x07
-    image[_snes_to_pc(0x00DDA7):_snes_to_pc(0x00DDAB)] = bytes([0x09, 0x27, 0x29, 0xC1])
-    image[_snes_to_pc(0x00DDAB)] = 0x09
-    image[_snes_to_pc(0x00DDAD)] = 0x20
-    image[_snes_to_pc(0x00DDAF)] = 0x0B
-    image[_snes_to_pc(0x00DDB3)] = 0x0C
-    image[_snes_to_pc(0x00DDB7):_snes_to_pc(0x00DDBB)] = bytes([0x62, 0x00, 0x26, 0x1B])  # Row $08 (S1)
-    image[_snes_to_pc(0x00DDBB)] = 0x07
-    image[_snes_to_pc(0x00DDC3):_snes_to_pc(0x00DDC7)] = bytes([0x0B, 0x27, 0x29, 0x1D])
-    image[_snes_to_pc(0x00DDCB):_snes_to_pc(0x00DDCF)] = bytes([0x0B, 0x00, 0x29, 0x16])  # Row $0D (S2)
 
     for sid in range(0xDF):
         addr = 0x108000 + sid * 0x100
@@ -92,80 +69,62 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
         struct.pack_into("<H", image, _snes_to_pc(0x1BE1E0) + i * 2, 0x2100 + i)
         struct.pack_into("<H", image, _snes_to_pc(0x1BDC20) + i * 2, 0x3100 + i)
 
-    for ps, pid in ((0, 0x00), (1, 0x08), (2, 0x0E), (3, 0x10), (4, 0x0A), (5, 0x16), (6, 0x1C), (7, 0x02), (8, 0x18), (9, 0x0C), (10, 0x04), (11, 0x12), (12, 0x1E)):
+    profiles, _, room_profile, _ = gwp.load_config()
+    pid_of = {p["name"]: p["id"] for p in profiles}
+    kits = gwp.load_kits()
+
+    pal_set_for_pid = {
+        0x00: 0, 0x08: 1, 0x0E: 2, 0x10: 3, 0x0A: 4, 0x16: 5, 0x1C: 6, 0x02: 7, 0x18: 8,
+    }
+    for k in kits:
+        pal_src = k.get("palette") or k.get("expanded_palette")
+        if pal_src is None:
+            continue
+        cp = gwp.hx(pal_src["copy_of"])
+        cp_off = gwp.hx(pal_src["copy_offset"])
+        if cp not in pal_set_for_pid:
+            pal_set_for_pid[cp] = max(pal_set_for_pid.values()) + 1
+        struct.pack_into("<H", image, _snes_to_pc(gwp.PAL_INDEX + cp), cp_off)
+        if cp not in (0x08, 0x0E):
+            for i in range(90):
+                struct.pack_into("<H", image, _snes_to_pc(gwp.PAL_DATA + cp_off) + i * 2, ((cp << 8) & 0x7F00) + i)
+
+    routed_kits = [
+        k for k in kits
+        if k["_row"] is not None or k.get("palette") or k.get("share_row_kit") or (k.get("sync_style") is not None and k.get("sheets"))
+    ]
+    room_hdr_reqs: dict[int, tuple[int | None, int | None]] = {}
+    for k in routed_kits:
+        sk = k.get("_shared_kit")
+        base_bs = gwp.hx(k.get("base_blockset") or (sk.get("base_blockset") if sk else None))
+        pal_src = k.get("palette") or k.get("expanded_palette")
+        base_pal = gwp.hx(pal_src["copy_of"]) if pal_src else None
+        if k["_row"] is not None or k.get("sheets"):
+            for s in k.get("sheets") or []:
+                slot = int(s["slot"])
+                cp = gwp.hx(s["copy_of"])
+                if slot < 3:
+                    image[_snes_to_pc(gwp.MAIN_GROUPS + base_bs * 8 + slot)] = cp
+                else:
+                    image[_snes_to_pc(gwp.AA2_ROWS + base_bs * 4 + (slot - 3))] = cp
+        pid = pid_of[k["profile"]]
+        req_bs = base_bs if (k["_row"] is not None or sk is not None or k.get("sheets")) else None
+        for r in range(gwp.ROOM_COUNT):
+            if room_profile[r] == pid:
+                room_hdr_reqs[r] = (req_bs, base_pal)
+
+    for pid, ps in pal_set_for_pid.items():
         image[_snes_to_pc(0x0ED460) + ps * 4] = pid
 
-    d1_rooms = {0x007, 0x009, 0x00A, 0x00B, 0x017, 0x019, 0x01A, 0x01B,
-                0x02A, 0x02B, 0x031, 0x032, 0x033, 0x03A, 0x03B, 0x043,
-                0x04A, 0x04B, 0x053, 0x05A, 0x05B, 0x063, 0x06A}
-    d2_rooms = {0x00E, 0x01E, 0x02E, 0x03E, 0x03F, 0x04E, 0x04F, 0x05E,
-                0x05F, 0x06E, 0x06F, 0x07E, 0x07F, 0x08E, 0x08F, 0x0DE}
-    d3_castle_rooms = {0x001, 0x050, 0x052, 0x060, 0x061, 0x062}
-    d3_main_rooms = {0x029, 0x030, 0x039, 0x047, 0x048, 0x049, 0x051, 0x056, 0x057, 0x058, 0x066, 0x067, 0x068}
-    d3_prison_rooms = {0x054, 0x055, 0x064, 0x065, 0x070, 0x080}
-    d3_sewer_12_rooms = {0x071, 0x081, 0x082}
-    s1_rooms = {0x07A, 0x08A, 0x09A, 0x0AA, 0x0BA, 0x0CA}
-    s2_rooms = {0x073, 0x074, 0x075, 0x076, 0x083, 0x084, 0x085, 0x086}
-    glacia_all = {0x09E, 0x09F, 0x0AE, 0x0AF, 0x0BE, 0x0BF, 0x0CD, 0x0CE, 0x0CF,
-                  0x0DC, 0x0DD, 0x12F, 0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
-    d4_zora_all = {0x006, 0x016, 0x018, 0x025, 0x026, 0x027, 0x028, 0x034,
-                   0x035, 0x036, 0x037, 0x038, 0x044, 0x045, 0x046, 0x10B}
-    d6_all = {0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089, 0x097, 0x098, 0x099,
-              0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA}
-    d8_all = {0x090, 0x091, 0x092, 0x093, 0x094, 0x095, 0x096, 0x0A0, 0x0A6, 0x0A7, 0x0B0, 0x0F7}
-    d7_bs03 = {0x0A1, 0x0A2, 0x0A3, 0x0A4, 0x0A5, 0x0B1, 0x0B2, 0x0B3, 0x0B4, 0x0B5, 0x0B6,
-               0x0C1, 0x0C2, 0x0C3, 0x0C4, 0x0C5, 0x0D5, 0x0D6}
-    d7_bs09 = {0x0B7, 0x0C6, 0x0C7}
-    d7_0c0 = {0x0C0}
-    krc_p18 = {0x03C, 0x0E0, 0x0E1, 0x0E2, 0x0E8, 0x0EA, 0x0ED, 0x0F0, 0x0F1,
-               0x0F8, 0x0F9, 0x0FA, 0x0FD, 0x0FE, 0x0FF, 0x10A, 0x10C}
-    krc_p02 = {0x0E6, 0x0E7, 0x11B}
-    krc_p0e = {0x0E3}
-    for r in range(0x130):
+    for r in range(gwp.ROOM_COUNT):
         hdr_off = 0x8400 + r * 4
-        struct.pack_into("<H", image, _snes_to_pc(0x228000) + r * 2, hdr_off)
-        if r == 0x059 or r in d3_main_rooms:
-            ps, blk = 0, 0x02
-        elif r in d3_castle_rooms:
-            ps, blk = 0, 0x00
-        elif r in d3_prison_rooms:
-            ps, blk = 7, 0x01
-        elif r in d3_sewer_12_rooms:
-            ps, blk = 11, 0x03
-        elif r == 0x072:
-            ps, blk = 10, 0x03
-        elif r in s1_rooms:
-            ps, blk = 11, 0x08
-        elif r in s2_rooms:
-            ps, blk = 8, 0x0D
-        elif r in krc_p18:
-            ps, blk = 8, 0x06
-        elif r in krc_p02:
-            ps, blk = 7, 0x06
-        elif r in krc_p0e:
-            ps, blk = 2, 0x06
-        elif r in d6_all:
-            ps, blk = 2, 0x04
-        elif r in glacia_all:
-            ps, blk = 1, 0x0B
-        elif r in d2_rooms:
-            ps, blk = 9, 0x05
-        elif r in d1_rooms:
-            ps, blk = 3, 0x07
-        elif r in d4_zora_all:
-            ps, blk = 4, 0x01
-        elif r in (0x012, 0x022):
-            ps, blk = 5, 0x03
-        elif r in d8_all:
-            ps, blk = 6, 0x0A
-        elif r in d7_bs03:
-            ps, blk = 10, 0x03
-        elif r in d7_bs09:
-            ps, blk = 10, 0x09
-        elif r in d7_0c0:
-            ps, blk = 12, 0x09
+        if r >= gwp.OOSR2_ROOM_BASE:
+            struct.pack_into("<H", image, _snes_to_pc(0x22FE00) + (r - gwp.OOSR2_ROOM_BASE) * 2, hdr_off)
         else:
-            ps, blk = 7, 0x01
+            struct.pack_into("<H", image, _snes_to_pc(0x228000) + r * 2, hdr_off)
+        req_bs, req_pal = room_hdr_reqs.get(r, (None, None))
+        blk = req_bs if req_bs is not None else 0x01
+        ps = pal_set_for_pid[req_pal] if req_pal is not None else pal_set_for_pid[0x02]
         image[_snes_to_pc(0x220000 | hdr_off) + 1] = ps
         image[_snes_to_pc(0x220000 | hdr_off) + 2] = blk
 
@@ -412,10 +371,10 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 (0x00E6, 0x06, 0x00, 0x0B, "WallSel_KitRemap_kalyxo_regional_caves_slot3"),
                 (0x00E3, 0x06, 0x00, 0x03, "WallSel_KitRemap_kalyxo_regional_caves_slot1"),
                 (0x00E3, 0x06, 0x00, 0x0B, "WallSel_KitRemap_kalyxo_regional_caves_slot3"),
-                # HoS Timber A ($87, Bank $45 sync_style-only Slot 0/2/3 streams)
+                # HoS Timber A ($87, Bank $45 sync_style-only Slot 0/1/2 streams)
                 (0x0012, 0x03, 0x00, 0x61, "WallSel_KitRemap_hos_timber_a_slot0"),
+                (0x0012, 0x03, 0x00, 0x01, "WallSel_KitRemap_hos_timber_a_slot1"),
                 (0x0012, 0x03, 0x00, 0x13, "WallSel_KitRemap_hos_timber_a_slot2"),
-                (0x0012, 0x03, 0x00, 0x07, "WallSel_KitRemap_hos_timber_a_slot3"),
                 # D1 Mushroom Grotto ($8F, Bank $74 Slot 0/1/2/3 streams)
                 (0x004A, 0x07, 0x00, 0x00, "WallSel_KitRemap_d1_grotto_v6_slot0"),
                 (0x004A, 0x07, 0x00, 0x01, "WallSel_KitRemap_d1_grotto_v6_slot1"),
@@ -674,6 +633,93 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         finally:
             f.close()
 
+    def test_triforce_sanctuary_dual_world_bypass(self) -> None:
+        import json
+
+        words_doc = json.loads(
+            (ROOT / "Dungeons" / "Data" / "wall_profiles" / "triforce_sanctuary.words.json").read_text(encoding="utf-8")
+        )
+        want_wall_n = [int(w.lstrip("$"), 16) for w in words_doc["classes"]["001"]]
+        f = self._fixture()
+        try:
+            f.put(0x001B, 0x01)
+            f.put(0x000D, 0x00); f.put(0x000E, 0x08); f.put(0x000F, 0x7E)
+            f.put(0x7E0802, 0x13)  # room header blockset $13
+
+            for room in (0x0000, 0x0010):
+                f.put(0x00A0, room & 0xFF)
+                f.put(0x00A1, (room >> 8) & 0xFF)
+
+                # Light World ($7EF3CA == $00): resolves triforce_sanctuary ($A5)
+                f.put(0x7EF3CA, 0x00)
+                f.put(0x0AA2, 0x00)
+                f.put(0x0AB6, 0x20)
+                _run_call(f, "Oracle_WallSel_HeaderGfx", long_return=True, m8=True, x8=False, y=1)
+                self.assertEqual(f.get(0x7E0AA2), 0x13)
+                self.assertEqual(f.get(0x7E0AB6), 0x20)
+
+                base = WALLSEL_BUFFER - 0x7E0000
+                f.ram[base:base + 32] = b"\x00" * 32
+                _run_call(f, "Oracle_WallSel_Sub1", long_return=True, m8=False, x8=False, x=0x001 * 2)
+                self.assertEqual(f.cpu.a, 0x8357, f"LW room ${room:03X} did not redirect to WallSel_Buffer")
+                got_words = [f.ram[base + 2 * i] | (f.ram[base + 2 * i + 1] << 8) for i in range(len(want_wall_n))]
+                self.assertEqual(got_words, want_wall_n)
+
+                f.put(0x00C8, 0x00); f.put(0x00C9, 0x00); f.put(0x00CA, 0x00)
+                _run_call(f, "GfxSheet_GetPtr_BgCA", long_return=True, m8=True, x8=False, y=0x10)
+                got_ptr = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
+                self.assertEqual(got_ptr, self.labels["WallSel_KitRemap_triforce_sanctuary_slot2"])
+
+                f.put(0x7EFE80, 0x55); f.put(0x7EFEB8, 0x55)
+                _run_call(f, "Oracle_WallSel_LoadTileAttr", long_return=True, m8=True, x8=True)
+                self.assertEqual(f.get(0x7EFE80), 0x01)
+                self.assertEqual(f.get(0x7EFEB8), 0x01)
+
+                _run_call(f, "Oracle_EstateDoor_GetStyle", long_return=False, m8=False, x8=False)
+                self.assertEqual(f.cpu.a, 0x00A5)
+
+                # Eon Abyss ($7EF3CA == $40): bypasses triforce_sanctuary to vanilla/Abyss finale
+                f.put(0x7EF3CA, 0x40)
+                f.put(0x0AA2, 0x00)
+                f.put(0x0AB6, 0x20)
+                _run_call(f, "Oracle_WallSel_HeaderGfx", long_return=True, m8=True, x8=False, y=1)
+                self.assertEqual(f.get(0x7E0AA2), 0x13)
+                self.assertEqual(f.get(0x7E0AB6), 0x20)
+
+                _run_call(f, "Oracle_WallSel_Sub1", long_return=True, m8=False, x8=False, x=0x001 * 2)
+                self.assertEqual(f.cpu.a, 0x1002, f"Abyss room ${room:03X} did not bypass WallSel")
+
+                # In Eon Abyss ($7EF3CA == $40), AbyssGbc_RemapBg owns $000/$010 -> Bank $5A,
+                # and WallSel_RemapBg ($A5) skips without overwriting Abyss or vanilla pointers.
+                _run_call(f, "GfxSheet_GetPtr_BgCA", long_return=True, m8=True, x8=False, y=0x10)
+                got_ptr = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
+                self.assertEqual(got_ptr >> 16, 0x5A, f"Abyss $010/$000 should use AbyssGbc Bank $5A, got {got_ptr:#x}")
+                self.assertNotEqual(got_ptr, self.labels["WallSel_KitRemap_triforce_sanctuary_slot2"])
+
+                f.put(0x00C8, 0x00); f.put(0x00C9, 0x90); f.put(0x00CA, 0x10)
+                _run_call(f, "WallSel_RemapBg", long_return=True, m8=True, x8=False, x=0x10)
+                preserved = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
+                self.assertEqual(preserved, 0x109000)
+
+                f.put(0x7EFE80, 0x55); f.put(0x7EFEB8, 0x55)
+                _run_call(f, "Oracle_WallSel_LoadTileAttr", long_return=True, m8=True, x8=True)
+                self.assertEqual(f.get(0x7EFE80), 0xAA)
+                self.assertEqual(f.get(0x7EFEB8), 0xAA)
+
+                _run_call(f, "Oracle_EstateDoor_GetStyle", long_return=False, m8=False, x8=False)
+                self.assertEqual(f.cpu.a, 0x0000)
+
+            # Expanded palette sync_style=$A5 writes Row 2 & Row 4 royal stone words
+            pal_base = 0x0C342
+            f.ram[pal_base:0x0C400] = b"\x55" * (0x0C400 - pal_base)
+            _run_call(f, "WallSel_LoadExpandedPal", long_return=True, m8=True, x8=True, y=0xA5)
+            ep_pc = _snes_to_pc(self.labels["WallSel_ExpandedPal_triforce_sanctuary"])
+            want_word8 = struct.unpack_from("<H", self.rom, ep_pc + 8 * 2)[0]
+            got_word8 = f.get(0x7EC342 + 8 * 2) | (f.get(0x7EC342 + 8 * 2 + 1) << 8)
+            self.assertEqual(got_word8, want_word8)
+        finally:
+            f.close()
+
     def test_stream_slice_pins_bank71_and_preserves_bank65_split(self) -> None:
         from unittest import mock
         import gen_wall_profiles as gwp
@@ -712,6 +758,13 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         bins.update({
             gwp.KITS_DIR / f"test_65_fit.slot{s['slot']}.lz2": b"\x00" * 2000
             for s in c65_sheets
+        })
+        # Shrink real Bank $65 stream payloads in this synthetic slice-packing unit test
+        bins.update({
+            gwp.KITS_DIR / f"{k['kit']}.slot{s['slot']}.lz2": b""
+            for k in kits
+            if k.get("stream_bank") == "0x65"
+            for s in (k.get("sheets") or [])
         })
 
         orig_bind = gwp.bind_kits

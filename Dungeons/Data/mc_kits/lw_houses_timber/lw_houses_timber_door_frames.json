@@ -1,0 +1,762 @@
+{
+  "format_version": 1,
+  "material": "lw_houses_timber",
+  "room_style": "A0",
+  "placement": "native_door",
+  "coordinate_unit": "tile8",
+  "floor_word": "FFFF",
+  "regular_faces": {
+    "N": {
+      "origin": [
+        -1,
+        0
+      ],
+      "size": [
+        6,
+        4
+      ],
+      "floor_sample": [
+        0,
+        2
+      ]
+    },
+    "S": {
+      "origin": [
+        -1,
+        0
+      ],
+      "size": [
+        6,
+        4
+      ],
+      "floor_sample": [
+        0,
+        -2
+      ]
+    },
+    "W": {
+      "origin": [
+        0,
+        -1
+      ],
+      "size": [
+        4,
+        6
+      ],
+      "floor_sample": [
+        2,
+        0
+      ]
+    },
+    "E": {
+      "origin": [
+        0,
+        -1
+      ],
+      "size": [
+        4,
+        6
+      ],
+      "floor_sample": [
+        -2,
+        0
+      ]
+    }
+  },
+  "south_fancy_exit": {
+    "door_type": "0A",
+    "stamp": "LwHouseArt_Grandexit_S",
+    "origin": [
+      -3,
+      -2
+    ],
+    "size": [
+      10,
+      6
+    ]
+  },
+  "stair_up_n": {
+    "stamp": "LwHouseArt_StairUp_N",
+    "origin": [
+      -1,
+      0
+    ],
+    "size": [
+      6,
+      4
+    ]
+  },
+  "stair_down_n": {
+    "stamp": "LwHouseArt_StairDown_N",
+    "origin": [
+      -1,
+      0
+    ],
+    "size": [
+      6,
+      4
+    ]
+  },
+  "native_patterns": {
+    "2716": "LwHouseArt_Passage_N",
+    "272E": "LwHouseArt_Passage_N",
+    "2746": "LwHouseArt_Passage_N",
+    "2866": "LwHouseArt_Passage_N",
+    "28AE": "LwHouseArt_Passage_N",
+    "28C6": "LwHouseArt_Passage_N",
+    "28F6": "LwHouseArt_Passage_N",
+    "309A": "LwHouseArt_Passage_N",
+    "29F0": "LwHouseArt_Passage_S",
+    "2A08": "LwHouseArt_Passage_S",
+    "2A20": "LwHouseArt_Passage_S",
+    "2B28": "LwHouseArt_Passage_S",
+    "2B70": "LwHouseArt_Passage_S",
+    "2B88": "LwHouseArt_Passage_S",
+    "2BB8": "LwHouseArt_Passage_S",
+    "2C6A": "LwHouseArt_Passage_W",
+    "2C82": "LwHouseArt_Passage_W",
+    "2C9A": "LwHouseArt_Passage_W",
+    "2D72": "LwHouseArt_Passage_W",
+    "2DBA": "LwHouseArt_Passage_W",
+    "2DD2": "LwHouseArt_Passage_W",
+    "2E02": "LwHouseArt_Passage_W",
+    "2E32": "LwHouseArt_Passage_W",
+    "2E6A": "LwHouseArt_Passage_E",
+    "2E82": "LwHouseArt_Passage_E",
+    "2E9A": "LwHouseArt_Passage_E",
+    "2F72": "LwHouseArt_Passage_E",
+    "2FBA": "LwHouseArt_Passage_E",
+    "2FD2": "LwHouseArt_Passage_E",
+    "3002": "LwHouseArt_Passage_E",
+    "275E": "LwHouseArt_Shutter_N",
+    "2806": "LwHouseArt_Shutter_N",
+    "2836": "LwHouseArt_Shutter_N",
+    "284E": "LwHouseArt_Shutter_N",
+    "30B2": "LwHouseArt_Shutter_N",
+    "2A38": "LwHouseArt_Shutter_S",
+    "2AB0": "LwHouseArt_Shutter_S",
+    "2AC8": "LwHouseArt_Shutter_S",
+    "2AF8": "LwHouseArt_Shutter_S",
+    "2B10": "LwHouseArt_Shutter_S",
+    "2CB2": "LwHouseArt_Shutter_W",
+    "2D12": "LwHouseArt_Shutter_W",
+    "2D42": "LwHouseArt_Shutter_W",
+    "2D5A": "LwHouseArt_Shutter_W",
+    "2EB2": "LwHouseArt_Shutter_E",
+    "2F12": "LwHouseArt_Shutter_E",
+    "2F42": "LwHouseArt_Shutter_E",
+    "2F5A": "LwHouseArt_Shutter_E",
+    "2776": "LwHouseArt_Key_N",
+    "278E": "LwHouseArt_Key_N",
+    "2A50": "LwHouseArt_Key_S",
+    "2A68": "LwHouseArt_Key_S",
+    "2CCA": "LwHouseArt_Key_W",
+    "2CE2": "LwHouseArt_Key_W",
+    "2ECA": "LwHouseArt_Key_E",
+    "2EE2": "LwHouseArt_Key_E",
+    "27A6": "LwHouseArt_Passage_N",
+    "2A80": "LwHouseArt_Passage_S",
+    "27BE": "LwHouseArt_Cracked_N",
+    "27D6": "LwHouseArt_Cracked_N",
+    "27EE": "LwHouseArt_Cracked_N",
+    "2A98": "LwHouseArt_Cracked_S",
+    "2CFA": "LwHouseArt_Cracked_W",
+    "2EFA": "LwHouseArt_Cracked_E",
+    "281E": "LwHouseArt_Shutter_N",
+    "2AE0": "LwHouseArt_Shutter_S",
+    "2D2A": "LwHouseArt_Shutter_W",
+    "2F2A": "LwHouseArt_Shutter_E",
+    "290E": "LwHouseArt_Passage_N",
+    "2926": "LwHouseArt_Passage_N",
+    "2BD0": "LwHouseArt_Passage_S",
+    "2BE8": "LwHouseArt_Passage_S",
+    "2E1A": "LwHouseArt_Passage_W",
+    "301A": "LwHouseArt_Passage_E",
+    "306A": "LwHouseArt_Key_N",
+    "3082": "LwHouseArt_Shutter_N",
+    "30CA": "LwHouseArt_Key_S",
+    "30E2": "LwHouseArt_Shutter_S",
+    "312A": "LwHouseArt_Key_W",
+    "3142": "LwHouseArt_Shutter_W",
+    "318A": "LwHouseArt_Key_E",
+    "31A2": "LwHouseArt_Shutter_E"
+  },
+  "stamps": {
+    "LwHouseArt_Passage_N": [
+      [
+        "$8843",
+        "$8844",
+        "$C880",
+        "$8881",
+        "$C844",
+        "$C843"
+      ],
+      [
+        "$0882",
+        "$4883",
+        "$8884",
+        "$8885",
+        "$0883",
+        "$4882"
+      ],
+      [
+        "$8886",
+        "$4887",
+        "$FFFF",
+        "$FFFF",
+        "$0887",
+        "$C886"
+      ],
+      [
+        "$C888",
+        "$8889",
+        "$FFFF",
+        "$FFFF",
+        "$C889",
+        "$8888"
+      ]
+    ],
+    "LwHouseArt_Passage_S": [
+      [
+        "$4888",
+        "$0889",
+        "$FFFF",
+        "$FFFF",
+        "$4889",
+        "$0888"
+      ],
+      [
+        "$0886",
+        "$C887",
+        "$FFFF",
+        "$FFFF",
+        "$8887",
+        "$4886"
+      ],
+      [
+        "$8882",
+        "$C883",
+        "$0884",
+        "$0885",
+        "$8883",
+        "$C882"
+      ],
+      [
+        "$0843",
+        "$0844",
+        "$4880",
+        "$0881",
+        "$4844",
+        "$4843"
+      ]
+    ],
+    "LwHouseArt_Passage_W": [
+      [
+        "$C84B",
+        "$4851",
+        "$488C",
+        "$488D"
+      ],
+      [
+        "$C851",
+        "$484B",
+        "$C88E",
+        "$888F"
+      ],
+      [
+        "$C84B",
+        "$C891",
+        "$FFFF",
+        "$FFFF"
+      ],
+      [
+        "$C851",
+        "$4894",
+        "$FFFF",
+        "$FFFF"
+      ],
+      [
+        "$C84B",
+        "$C84B",
+        "$488E",
+        "$088F"
+      ],
+      [
+        "$C851",
+        "$C851",
+        "$C88C",
+        "$C88D"
+      ]
+    ],
+    "LwHouseArt_Passage_E": [
+      [
+        "$C895",
+        "$8895",
+        "$088D",
+        "$884B"
+      ],
+      [
+        "$8896",
+        "$C896",
+        "$C88F",
+        "$8851"
+      ],
+      [
+        "$FFFF",
+        "$FFFF",
+        "$0897",
+        "$884B"
+      ],
+      [
+        "$FFFF",
+        "$FFFF",
+        "$0897",
+        "$8851"
+      ],
+      [
+        "$0896",
+        "$4896",
+        "$488F",
+        "$884B"
+      ],
+      [
+        "$4895",
+        "$0895",
+        "$888D",
+        "$8851"
+      ]
+    ],
+    "LwHouseArt_Key_N": [
+      [
+        "$8843",
+        "$8844",
+        "$C880",
+        "$8881",
+        "$C844",
+        "$C843"
+      ],
+      [
+        "$0882",
+        "$4883",
+        "$8884",
+        "$8885",
+        "$0883",
+        "$4882"
+      ],
+      [
+        "$8886",
+        "$4887",
+        "$4C9A",
+        "$0C9A",
+        "$0887",
+        "$C886"
+      ],
+      [
+        "$C888",
+        "$8889",
+        "$CC9B",
+        "$8C9B",
+        "$C889",
+        "$8888"
+      ]
+    ],
+    "LwHouseArt_Key_S": [
+      [
+        "$4888",
+        "$0889",
+        "$4C9A",
+        "$0C9A",
+        "$4889",
+        "$0888"
+      ],
+      [
+        "$0886",
+        "$C887",
+        "$CC9B",
+        "$8C9B",
+        "$8887",
+        "$4886"
+      ],
+      [
+        "$8882",
+        "$C883",
+        "$0884",
+        "$0885",
+        "$8883",
+        "$C882"
+      ],
+      [
+        "$0843",
+        "$0844",
+        "$4880",
+        "$0881",
+        "$4844",
+        "$4843"
+      ]
+    ],
+    "LwHouseArt_Key_W": [
+      [
+        "$C84B",
+        "$4851",
+        "$488C",
+        "$488D"
+      ],
+      [
+        "$C851",
+        "$484B",
+        "$C88E",
+        "$888F"
+      ],
+      [
+        "$C84B",
+        "$C891",
+        "$CC9C",
+        "$4C9E"
+      ],
+      [
+        "$C851",
+        "$4894",
+        "$4C9C",
+        "$CC9E"
+      ],
+      [
+        "$C84B",
+        "$C84B",
+        "$488E",
+        "$088F"
+      ],
+      [
+        "$C851",
+        "$C851",
+        "$C88C",
+        "$C88D"
+      ]
+    ],
+    "LwHouseArt_Key_E": [
+      [
+        "$C895",
+        "$8895",
+        "$088D",
+        "$884B"
+      ],
+      [
+        "$8896",
+        "$C896",
+        "$C88F",
+        "$8851"
+      ],
+      [
+        "$0C9E",
+        "$8C9C",
+        "$0897",
+        "$884B"
+      ],
+      [
+        "$8C9E",
+        "$0C9C",
+        "$0897",
+        "$8851"
+      ],
+      [
+        "$0896",
+        "$4896",
+        "$488F",
+        "$884B"
+      ],
+      [
+        "$4895",
+        "$0895",
+        "$888D",
+        "$8851"
+      ]
+    ],
+    "LwHouseArt_Shutter_N": [
+      [
+        "$8843",
+        "$8844",
+        "$C880",
+        "$8881",
+        "$C844",
+        "$C843"
+      ],
+      [
+        "$0882",
+        "$4883",
+        "$8884",
+        "$8885",
+        "$0883",
+        "$4882"
+      ],
+      [
+        "$8886",
+        "$4887",
+        "$0C9F",
+        "$4C9F",
+        "$0887",
+        "$C886"
+      ],
+      [
+        "$C888",
+        "$8889",
+        "$8CA0",
+        "$CCA0",
+        "$C889",
+        "$8888"
+      ]
+    ],
+    "LwHouseArt_Shutter_S": [
+      [
+        "$4888",
+        "$0889",
+        "$0C9F",
+        "$4C9F",
+        "$4889",
+        "$0888"
+      ],
+      [
+        "$0886",
+        "$C887",
+        "$8CA0",
+        "$CCA0",
+        "$8887",
+        "$4886"
+      ],
+      [
+        "$8882",
+        "$C883",
+        "$0884",
+        "$0885",
+        "$8883",
+        "$C882"
+      ],
+      [
+        "$0843",
+        "$0844",
+        "$4880",
+        "$0881",
+        "$4844",
+        "$4843"
+      ]
+    ],
+    "LwHouseArt_Shutter_W": [
+      [
+        "$C84B",
+        "$4851",
+        "$488C",
+        "$488D"
+      ],
+      [
+        "$C851",
+        "$484B",
+        "$C88E",
+        "$888F"
+      ],
+      [
+        "$C84B",
+        "$C891",
+        "$0C9F",
+        "$8CA0"
+      ],
+      [
+        "$C851",
+        "$4894",
+        "$4C9F",
+        "$CCA0"
+      ],
+      [
+        "$C84B",
+        "$C84B",
+        "$488E",
+        "$088F"
+      ],
+      [
+        "$C851",
+        "$C851",
+        "$C88C",
+        "$C88D"
+      ]
+    ],
+    "LwHouseArt_Shutter_E": [
+      [
+        "$C895",
+        "$8895",
+        "$088D",
+        "$884B"
+      ],
+      [
+        "$8896",
+        "$C896",
+        "$C88F",
+        "$8851"
+      ],
+      [
+        "$0C9F",
+        "$8CA0",
+        "$0897",
+        "$884B"
+      ],
+      [
+        "$4C9F",
+        "$CCA0",
+        "$0897",
+        "$8851"
+      ],
+      [
+        "$0896",
+        "$4896",
+        "$488F",
+        "$884B"
+      ],
+      [
+        "$4895",
+        "$0895",
+        "$888D",
+        "$8851"
+      ]
+    ],
+    "LwHouseArt_Cracked_N": [
+      [
+        "$8843",
+        "$8844",
+        "$8843",
+        "$8844",
+        "$8843",
+        "$8844"
+      ],
+      [
+        "$0845",
+        "$0846",
+        "$0845",
+        "$0846",
+        "$0845",
+        "$0846"
+      ],
+      [
+        "$C847",
+        "$8848",
+        "$C8A1",
+        "$48A2",
+        "$C847",
+        "$8848"
+      ],
+      [
+        "$C849",
+        "$884A",
+        "$C8A3",
+        "$88A6",
+        "$C849",
+        "$884A"
+      ]
+    ],
+    "LwHouseArt_Cracked_S": [
+      [
+        "$4849",
+        "$084A",
+        "$48A3",
+        "$08A6",
+        "$4849",
+        "$084A"
+      ],
+      [
+        "$4847",
+        "$0848",
+        "$48A1",
+        "$C8A2",
+        "$4847",
+        "$0848"
+      ],
+      [
+        "$8845",
+        "$8846",
+        "$8845",
+        "$8846",
+        "$8845",
+        "$8846"
+      ],
+      [
+        "$0843",
+        "$0844",
+        "$0843",
+        "$0844",
+        "$0843",
+        "$0844"
+      ]
+    ],
+    "LwHouseArt_Cracked_W": [
+      [
+        "$C84B",
+        "$884C",
+        "$C84F",
+        "$C850"
+      ],
+      [
+        "$C851",
+        "$0852",
+        "$4853",
+        "$4854"
+      ],
+      [
+        "$C84B",
+        "$884C",
+        "$C8A7",
+        "$C8A8"
+      ],
+      [
+        "$C851",
+        "$0852",
+        "$48A9",
+        "$48AA"
+      ],
+      [
+        "$C84B",
+        "$884C",
+        "$C84F",
+        "$C850"
+      ],
+      [
+        "$C851",
+        "$0852",
+        "$4853",
+        "$4854"
+      ]
+    ],
+    "LwHouseArt_Cracked_E": [
+      [
+        "$8850",
+        "$884F",
+        "$C84C",
+        "$884B"
+      ],
+      [
+        "$0854",
+        "$0853",
+        "$4852",
+        "$8851"
+      ],
+      [
+        "$88A8",
+        "$88A7",
+        "$C84C",
+        "$884B"
+      ],
+      [
+        "$08AA",
+        "$08A9",
+        "$4852",
+        "$8851"
+      ],
+      [
+        "$8850",
+        "$884F",
+        "$C84C",
+        "$884B"
+      ],
+      [
+        "$0854",
+        "$0853",
+        "$4852",
+        "$8851"
+      ]
+    ]
+  }
+}

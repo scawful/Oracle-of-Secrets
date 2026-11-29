@@ -193,6 +193,72 @@
    "words": "s1_shrine_wisdom.words.json",
    "kit": "s1_shrine_wisdom",
    "note": "S1 Shrine of Wisdom (bs=$08 pal=$12)"
+  },
+  {
+   "id": 32,
+   "name": "hos_nexus_020",
+   "words": "hos_nexus_020.words.json",
+   "kit": "hos_nexus_020"
+  },
+  {
+   "id": 33,
+   "name": "kalyxo_caves_ice_slate",
+   "words": "kalyxo_caves_ice_slate.words.json",
+   "kit": "kalyxo_caves_ice_slate"
+  },
+  {
+   "id": 34,
+   "name": "frostpeak_caves",
+   "words": "frostpeak_caves.words.json",
+   "kit": "frostpeak_caves"
+  },
+  {
+   "id": 35,
+   "name": "kalyxo_fairy_fountain",
+   "words": "kalyxo_fairy_fountain.words.json",
+   "kit": "kalyxo_fairy_fountain"
+  },
+  {
+   "id": 36,
+   "name": "graveyard_cavern",
+   "words": "graveyard_cavern.words.json",
+   "kit": "graveyard_cavern"
+  },
+  {
+   "id": 37,
+   "name": "lw_houses_timber",
+   "words": "lw_houses_timber.words.json",
+   "kit": "lw_houses_timber"
+  },
+  {
+   "id": 38,
+   "name": "lw_ranch_timber",
+   "words": "lw_ranch_timber.words.json",
+   "kit": "lw_ranch_timber"
+  },
+  {
+   "id": 39,
+   "name": "lw_fortune_smith_timber",
+   "words": "lw_fortune_smith_timber.words.json",
+   "kit": "lw_fortune_smith_timber"
+  },
+  {
+   "id": 40,
+   "name": "zora_jabu_chambers",
+   "words": "zora_jabu_chambers.words.json",
+   "kit": "zora_jabu_chambers"
+  },
+  {
+   "id": 41,
+   "name": "goron_storage",
+   "words": "goron_storage.words.json",
+   "kit": "goron_storage"
+  },
+  {
+   "id": 42,
+   "name": "triforce_sanctuary",
+   "words": "triforce_sanctuary.words.json",
+   "kit": "triforce_sanctuary"
   }
  ],
  "groups": [
@@ -493,8 +559,19 @@
    "kind": "room_group",
    "profile": "hos_timber_a",
    "rooms": [
+    "011",
     "012",
-    "022"
+    "021",
+    "022",
+    "040",
+    "041",
+    "042",
+    "135",
+    "136",
+    "137",
+    "138",
+    "139",
+    "13A"
    ]
   },
   {
@@ -549,7 +626,13 @@
     "0FE",
     "0FF",
     "10A",
-    "10C"
+    "10C",
+    "02C",
+    "02F",
+    "126",
+    "13C",
+    "13D",
+    "13E"
    ]
   },
   {
@@ -559,7 +642,9 @@
    "rooms": [
     "0E6",
     "0E7",
-    "11B"
+    "11B",
+    "003",
+    "115"
    ]
   },
   {
@@ -567,7 +652,8 @@
    "kind": "room_group",
    "profile": "kalyxo_regional_caves_p0e",
    "rooms": [
-    "0E3"
+    "0E3",
+    "127"
    ]
   },
   {
@@ -697,6 +783,127 @@
     "0AA",
     "0BA",
     "0CA"
+   ]
+  },
+  {
+   "name": "hos_nexus_020",
+   "kind": "room_group",
+   "profile": "hos_nexus_020",
+   "rooms": [
+    "020"
+   ]
+  },
+  {
+   "name": "kalyxo_caves_ice_slate",
+   "kind": "room_group",
+   "profile": "kalyxo_caves_ice_slate",
+   "rooms": [
+    "0DF",
+    "0EB",
+    "0EC",
+    "0EE",
+    "0EF",
+    "0FB",
+    "0FC",
+    "120"
+   ]
+  },
+  {
+   "name": "frostpeak_caves",
+   "kind": "room_group",
+   "profile": "frostpeak_caves",
+   "rooms": [
+    "0D3",
+    "0D4",
+    "0E4",
+    "0E5"
+   ]
+  },
+  {
+   "name": "kalyxo_fairy_fountain",
+   "kind": "room_group",
+   "profile": "kalyxo_fairy_fountain",
+   "rooms": [
+    "008"
+   ]
+  },
+  {
+   "name": "graveyard_cavern",
+   "kind": "room_group",
+   "profile": "graveyard_cavern",
+   "rooms": [
+    "113"
+   ]
+  },
+  {
+   "name": "lw_houses_timber",
+   "kind": "room_group",
+   "profile": "lw_houses_timber",
+   "rooms": [
+    "0AB",
+    "0E9",
+    "0F2",
+    "0F3",
+    "103",
+    "104",
+    "106",
+    "109",
+    "10F",
+    "118",
+    "119",
+    "11A",
+    "11D",
+    "11F",
+    "128",
+    "14F"
+   ]
+  },
+  {
+   "name": "lw_ranch_timber",
+   "kind": "room_group",
+   "profile": "lw_ranch_timber",
+   "rooms": [
+    "101",
+    "108"
+   ]
+  },
+  {
+   "name": "lw_fortune_smith_timber",
+   "kind": "room_group",
+   "profile": "lw_fortune_smith_timber",
+   "rooms": [
+    "111",
+    "121"
+   ]
+  },
+  {
+   "name": "zora_jabu_chambers",
+   "kind": "room_group",
+   "profile": "zora_jabu_chambers",
+   "rooms": [
+    "105",
+    "130",
+    "131",
+    "132",
+    "133",
+    "134"
+   ]
+  },
+  {
+   "name": "goron_storage",
+   "kind": "room_group",
+   "profile": "goron_storage",
+   "rooms": [
+    "10D"
+   ]
+  },
+  {
+   "name": "triforce_sanctuary",
+   "kind": "room_group",
+   "profile": "triforce_sanctuary",
+   "rooms": [
+    "000",
+    "010"
    ]
   }
  ]

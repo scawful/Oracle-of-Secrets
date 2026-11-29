@@ -1,0 +1,906 @@
+{
+  "format_version": 1,
+  "material": "kalyxo_regional_caves",
+  "room_style": "8C",
+  "placement": "native_door",
+  "coordinate_unit": "tile8",
+  "floor_word": "FFFF",
+  "regular_faces": {
+    "N": {
+      "origin": [
+        -1,
+        0
+      ],
+      "size": [
+        6,
+        4
+      ],
+      "floor_sample": [
+        0,
+        2
+      ]
+    },
+    "S": {
+      "origin": [
+        -1,
+        0
+      ],
+      "size": [
+        6,
+        4
+      ],
+      "floor_sample": [
+        0,
+        -2
+      ]
+    },
+    "W": {
+      "origin": [
+        0,
+        -1
+      ],
+      "size": [
+        4,
+        6
+      ],
+      "floor_sample": [
+        2,
+        0
+      ]
+    },
+    "E": {
+      "origin": [
+        0,
+        -1
+      ],
+      "size": [
+        4,
+        6
+      ],
+      "floor_sample": [
+        -2,
+        0
+      ]
+    }
+  },
+  "south_fancy_exit": {
+    "door_type": "0A",
+    "stamp": "KalyxoCaveArt_Grandexit_S",
+    "origin": [
+      -3,
+      -2
+    ],
+    "size": [
+      10,
+      6
+    ]
+  },
+  "stair_up_n": {
+    "stamp": "KalyxoCaveArt_StairUp_N",
+    "origin": [
+      -1,
+      0
+    ],
+    "size": [
+      6,
+      4
+    ]
+  },
+  "stair_down_n": {
+    "stamp": "KalyxoCaveArt_StairDown_N",
+    "origin": [
+      -1,
+      0
+    ],
+    "size": [
+      6,
+      4
+    ]
+  },
+  "native_patterns": {
+    "2716": "KalyxoCaveArt_Passage_N",
+    "272E": "KalyxoCaveArt_Passage_N",
+    "2746": "KalyxoCaveArt_Passage_N",
+    "2866": "KalyxoCaveArt_Passage_N",
+    "28AE": "KalyxoCaveArt_Passage_N",
+    "28C6": "KalyxoCaveArt_Passage_N",
+    "28F6": "KalyxoCaveArt_Passage_N",
+    "309A": "KalyxoCaveArt_Passage_N",
+    "29F0": "KalyxoCaveArt_Passage_S",
+    "2A08": "KalyxoCaveArt_Passage_S",
+    "2A20": "KalyxoCaveArt_Passage_S",
+    "2B28": "KalyxoCaveArt_Passage_S",
+    "2B70": "KalyxoCaveArt_Passage_S",
+    "2B88": "KalyxoCaveArt_Passage_S",
+    "2BB8": "KalyxoCaveArt_Passage_S",
+    "2C6A": "KalyxoCaveArt_Passage_W",
+    "2C82": "KalyxoCaveArt_Passage_W",
+    "2C9A": "KalyxoCaveArt_Passage_W",
+    "2D72": "KalyxoCaveArt_Passage_W",
+    "2DBA": "KalyxoCaveArt_Passage_W",
+    "2DD2": "KalyxoCaveArt_Passage_W",
+    "2E02": "KalyxoCaveArt_Passage_W",
+    "2E32": "KalyxoCaveArt_Passage_W",
+    "2E6A": "KalyxoCaveArt_Passage_E",
+    "2E82": "KalyxoCaveArt_Passage_E",
+    "2E9A": "KalyxoCaveArt_Passage_E",
+    "2F72": "KalyxoCaveArt_Passage_E",
+    "2FBA": "KalyxoCaveArt_Passage_E",
+    "2FD2": "KalyxoCaveArt_Passage_E",
+    "3002": "KalyxoCaveArt_Passage_E",
+    "275E": "KalyxoCaveArt_Shutter_N",
+    "2806": "KalyxoCaveArt_Shutter_N",
+    "2836": "KalyxoCaveArt_Shutter_N",
+    "284E": "KalyxoCaveArt_Shutter_N",
+    "30B2": "KalyxoCaveArt_Shutter_N",
+    "2A38": "KalyxoCaveArt_Shutter_S",
+    "2AB0": "KalyxoCaveArt_Shutter_S",
+    "2AC8": "KalyxoCaveArt_Shutter_S",
+    "2AF8": "KalyxoCaveArt_Shutter_S",
+    "2B10": "KalyxoCaveArt_Shutter_S",
+    "2CB2": "KalyxoCaveArt_Shutter_W",
+    "2D12": "KalyxoCaveArt_Shutter_W",
+    "2D42": "KalyxoCaveArt_Shutter_W",
+    "2D5A": "KalyxoCaveArt_Shutter_W",
+    "2EB2": "KalyxoCaveArt_Shutter_E",
+    "2F12": "KalyxoCaveArt_Shutter_E",
+    "2F42": "KalyxoCaveArt_Shutter_E",
+    "2F5A": "KalyxoCaveArt_Shutter_E",
+    "2776": "KalyxoCaveArt_Key_N",
+    "278E": "KalyxoCaveArt_Key_N",
+    "2A50": "KalyxoCaveArt_Key_S",
+    "2A68": "KalyxoCaveArt_Key_S",
+    "2CCA": "KalyxoCaveArt_Key_W",
+    "2CE2": "KalyxoCaveArt_Key_W",
+    "2ECA": "KalyxoCaveArt_Key_E",
+    "2EE2": "KalyxoCaveArt_Key_E",
+    "27A6": "KalyxoCaveArt_Passage_N",
+    "2A80": "KalyxoCaveArt_Passage_S",
+    "27BE": "KalyxoCaveArt_Cracked_N",
+    "27D6": "KalyxoCaveArt_Cracked_N",
+    "27EE": "KalyxoCaveArt_Cracked_N",
+    "2A98": "KalyxoCaveArt_Cracked_S",
+    "2CFA": "KalyxoCaveArt_Cracked_W",
+    "2EFA": "KalyxoCaveArt_Cracked_E",
+    "281E": "KalyxoCaveArt_Sealed_N",
+    "2AE0": "KalyxoCaveArt_Sealed_S",
+    "2D2A": "KalyxoCaveArt_Sealed_W",
+    "2F2A": "KalyxoCaveArt_Sealed_E",
+    "290E": "KalyxoCaveArt_Passage_N",
+    "2926": "KalyxoCaveArt_Passage_N",
+    "2BD0": "KalyxoCaveArt_Passage_S",
+    "2BE8": "KalyxoCaveArt_Passage_S",
+    "2E1A": "KalyxoCaveArt_Passage_W",
+    "301A": "KalyxoCaveArt_Passage_E",
+    "306A": "KalyxoCaveArt_Key_N",
+    "3082": "KalyxoCaveArt_Shutter_N",
+    "30CA": "KalyxoCaveArt_Key_S",
+    "30E2": "KalyxoCaveArt_Shutter_S",
+    "312A": "KalyxoCaveArt_Key_W",
+    "3142": "KalyxoCaveArt_Shutter_W",
+    "318A": "KalyxoCaveArt_Key_E",
+    "31A2": "KalyxoCaveArt_Shutter_E"
+  },
+  "stamps": {
+    "KalyxoCaveArt_Passage_N": [
+      [
+        "$0801",
+        "$0802",
+        "$4803",
+        "$0804",
+        "$8805",
+        "$4801"
+      ],
+      [
+        "$8806",
+        "$C807",
+        "$C809",
+        "$880A",
+        "$880B",
+        "$C806"
+      ],
+      [
+        "$880C",
+        "$480E",
+        "$080F",
+        "$080F",
+        "$080E",
+        "$C80C"
+      ],
+      [
+        "$0810",
+        "$8811",
+        "$080F",
+        "$080F",
+        "$C811",
+        "$4810"
+      ]
+    ],
+    "KalyxoCaveArt_Passage_S": [
+      [
+        "$8810",
+        "$0811",
+        "$880F",
+        "$880F",
+        "$4811",
+        "$C810"
+      ],
+      [
+        "$080C",
+        "$C80E",
+        "$880F",
+        "$880F",
+        "$880E",
+        "$480C"
+      ],
+      [
+        "$0806",
+        "$4807",
+        "$4809",
+        "$080A",
+        "$080B",
+        "$4806"
+      ],
+      [
+        "$8801",
+        "$8802",
+        "$C803",
+        "$8804",
+        "$0805",
+        "$C801"
+      ]
+    ],
+    "KalyxoCaveArt_Passage_W": [
+      [
+        "$0801",
+        "$4812",
+        "$4814",
+        "$0816"
+      ],
+      [
+        "$0817",
+        "$C81B",
+        "$881C",
+        "$481D"
+      ],
+      [
+        "$881E",
+        "$C81F",
+        "$080F",
+        "$080F"
+      ],
+      [
+        "$0820",
+        "$4821",
+        "$080F",
+        "$080F"
+      ],
+      [
+        "$4822",
+        "$4823",
+        "$081C",
+        "$C81D"
+      ],
+      [
+        "$8824",
+        "$C812",
+        "$C814",
+        "$8816"
+      ]
+    ],
+    "KalyxoCaveArt_Passage_E": [
+      [
+        "$4816",
+        "$0814",
+        "$0812",
+        "$4801"
+      ],
+      [
+        "$081D",
+        "$C81C",
+        "$881B",
+        "$4817"
+      ],
+      [
+        "$480F",
+        "$480F",
+        "$881F",
+        "$C81E"
+      ],
+      [
+        "$480F",
+        "$480F",
+        "$0821",
+        "$4820"
+      ],
+      [
+        "$881D",
+        "$481C",
+        "$0823",
+        "$0822"
+      ],
+      [
+        "$C816",
+        "$8814",
+        "$8812",
+        "$C824"
+      ]
+    ],
+    "KalyxoCaveArt_Key_N": [
+      [
+        "$0801",
+        "$0802",
+        "$4803",
+        "$0804",
+        "$8805",
+        "$4801"
+      ],
+      [
+        "$8806",
+        "$C807",
+        "$C809",
+        "$880A",
+        "$880B",
+        "$C806"
+      ],
+      [
+        "$880C",
+        "$480E",
+        "$CC25",
+        "$8C26",
+        "$080E",
+        "$C80C"
+      ],
+      [
+        "$0810",
+        "$8811",
+        "$4C27",
+        "$0C28",
+        "$C811",
+        "$4810"
+      ]
+    ],
+    "KalyxoCaveArt_Key_S": [
+      [
+        "$8810",
+        "$0811",
+        "$CC28",
+        "$8C27",
+        "$4811",
+        "$C810"
+      ],
+      [
+        "$080C",
+        "$C80E",
+        "$4C26",
+        "$0C25",
+        "$880E",
+        "$480C"
+      ],
+      [
+        "$0806",
+        "$4807",
+        "$4809",
+        "$080A",
+        "$080B",
+        "$4806"
+      ],
+      [
+        "$8801",
+        "$8802",
+        "$C803",
+        "$8804",
+        "$0805",
+        "$C801"
+      ]
+    ],
+    "KalyxoCaveArt_Key_W": [
+      [
+        "$0801",
+        "$4812",
+        "$4814",
+        "$0816"
+      ],
+      [
+        "$0817",
+        "$C81B",
+        "$881C",
+        "$481D"
+      ],
+      [
+        "$881E",
+        "$C81F",
+        "$CC29",
+        "$8C2A"
+      ],
+      [
+        "$0820",
+        "$4821",
+        "$4C2B",
+        "$0C2C"
+      ],
+      [
+        "$4822",
+        "$4823",
+        "$081C",
+        "$C81D"
+      ],
+      [
+        "$8824",
+        "$C812",
+        "$C814",
+        "$8816"
+      ]
+    ],
+    "KalyxoCaveArt_Key_E": [
+      [
+        "$4816",
+        "$0814",
+        "$0812",
+        "$4801"
+      ],
+      [
+        "$081D",
+        "$C81C",
+        "$881B",
+        "$4817"
+      ],
+      [
+        "$CC2A",
+        "$8C29",
+        "$881F",
+        "$C81E"
+      ],
+      [
+        "$4C2C",
+        "$0C2B",
+        "$0821",
+        "$4820"
+      ],
+      [
+        "$881D",
+        "$481C",
+        "$0823",
+        "$0822"
+      ],
+      [
+        "$C816",
+        "$8814",
+        "$8812",
+        "$C824"
+      ]
+    ],
+    "KalyxoCaveArt_Shutter_N": [
+      [
+        "$0801",
+        "$0802",
+        "$4803",
+        "$0804",
+        "$8805",
+        "$4801"
+      ],
+      [
+        "$8806",
+        "$C807",
+        "$C809",
+        "$880A",
+        "$880B",
+        "$C806"
+      ],
+      [
+        "$880C",
+        "$480E",
+        "$0C2D",
+        "$0C30",
+        "$080E",
+        "$C80C"
+      ],
+      [
+        "$0810",
+        "$8811",
+        "$8C31",
+        "$8C32",
+        "$C811",
+        "$4810"
+      ]
+    ],
+    "KalyxoCaveArt_Shutter_S": [
+      [
+        "$8810",
+        "$0811",
+        "$0C2D",
+        "$0C30",
+        "$4811",
+        "$C810"
+      ],
+      [
+        "$080C",
+        "$C80E",
+        "$8C31",
+        "$8C32",
+        "$880E",
+        "$480C"
+      ],
+      [
+        "$0806",
+        "$4807",
+        "$4809",
+        "$080A",
+        "$080B",
+        "$4806"
+      ],
+      [
+        "$8801",
+        "$8802",
+        "$C803",
+        "$8804",
+        "$0805",
+        "$C801"
+      ]
+    ],
+    "KalyxoCaveArt_Shutter_W": [
+      [
+        "$0801",
+        "$4812",
+        "$4814",
+        "$0816"
+      ],
+      [
+        "$0817",
+        "$C81B",
+        "$881C",
+        "$481D"
+      ],
+      [
+        "$881E",
+        "$C81F",
+        "$8C33",
+        "$CC34"
+      ],
+      [
+        "$0820",
+        "$4821",
+        "$8C35",
+        "$CC36"
+      ],
+      [
+        "$4822",
+        "$4823",
+        "$081C",
+        "$C81D"
+      ],
+      [
+        "$8824",
+        "$C812",
+        "$C814",
+        "$8816"
+      ]
+    ],
+    "KalyxoCaveArt_Shutter_E": [
+      [
+        "$4816",
+        "$0814",
+        "$0812",
+        "$4801"
+      ],
+      [
+        "$081D",
+        "$C81C",
+        "$881B",
+        "$4817"
+      ],
+      [
+        "$8C33",
+        "$CC34",
+        "$881F",
+        "$C81E"
+      ],
+      [
+        "$8C35",
+        "$CC36",
+        "$0821",
+        "$4820"
+      ],
+      [
+        "$881D",
+        "$481C",
+        "$0823",
+        "$0822"
+      ],
+      [
+        "$C816",
+        "$8814",
+        "$8812",
+        "$C824"
+      ]
+    ],
+    "KalyxoCaveArt_Cracked_N": [
+      [
+        "$5443",
+        "$5444",
+        "$5443",
+        "$5444",
+        "$5443",
+        "$5444"
+      ],
+      [
+        "$D445",
+        "$9447",
+        "$D445",
+        "$9447",
+        "$D445",
+        "$9447"
+      ],
+      [
+        "$9448",
+        "$D44C",
+        "$9437",
+        "$D438",
+        "$9448",
+        "$D44C"
+      ],
+      [
+        "$D44F",
+        "$9452",
+        "$D439",
+        "$943A",
+        "$D44F",
+        "$9452"
+      ]
+    ],
+    "KalyxoCaveArt_Cracked_S": [
+      [
+        "$544F",
+        "$1452",
+        "$5439",
+        "$143A",
+        "$544F",
+        "$1452"
+      ],
+      [
+        "$1448",
+        "$544C",
+        "$1437",
+        "$5438",
+        "$1448",
+        "$544C"
+      ],
+      [
+        "$5445",
+        "$1447",
+        "$5445",
+        "$1447",
+        "$5445",
+        "$1447"
+      ],
+      [
+        "$D443",
+        "$D444",
+        "$D443",
+        "$D444",
+        "$D443",
+        "$D444"
+      ]
+    ],
+    "KalyxoCaveArt_Cracked_W": [
+      [
+        "$9453",
+        "$1454",
+        "$5455",
+        "$D456"
+      ],
+      [
+        "$1457",
+        "$9458",
+        "$5459",
+        "$545A"
+      ],
+      [
+        "$9453",
+        "$1454",
+        "$543B",
+        "$D43C"
+      ],
+      [
+        "$1457",
+        "$9458",
+        "$543D",
+        "$54C2"
+      ],
+      [
+        "$9453",
+        "$1454",
+        "$5455",
+        "$D456"
+      ],
+      [
+        "$1457",
+        "$9458",
+        "$5459",
+        "$545A"
+      ]
+    ],
+    "KalyxoCaveArt_Cracked_E": [
+      [
+        "$9456",
+        "$1455",
+        "$5454",
+        "$D453"
+      ],
+      [
+        "$145A",
+        "$1459",
+        "$D458",
+        "$5457"
+      ],
+      [
+        "$943C",
+        "$143B",
+        "$5454",
+        "$D453"
+      ],
+      [
+        "$14C2",
+        "$143D",
+        "$D458",
+        "$5457"
+      ],
+      [
+        "$9456",
+        "$1455",
+        "$5454",
+        "$D453"
+      ],
+      [
+        "$145A",
+        "$1459",
+        "$D458",
+        "$5457"
+      ]
+    ],
+    "KalyxoCaveArt_Sealed_N": [
+      [
+        "$0801",
+        "$0802",
+        "$4803",
+        "$0804",
+        "$8805",
+        "$4801"
+      ],
+      [
+        "$8806",
+        "$C807",
+        "$C809",
+        "$880A",
+        "$880B",
+        "$C806"
+      ],
+      [
+        "$880C",
+        "$480E",
+        "$08C3",
+        "$C8C4",
+        "$080E",
+        "$C80C"
+      ],
+      [
+        "$0810",
+        "$8811",
+        "$88C5",
+        "$88C7",
+        "$C811",
+        "$4810"
+      ]
+    ],
+    "KalyxoCaveArt_Sealed_S": [
+      [
+        "$8810",
+        "$0811",
+        "$08C3",
+        "$C8C4",
+        "$4811",
+        "$C810"
+      ],
+      [
+        "$080C",
+        "$C80E",
+        "$88C5",
+        "$88C7",
+        "$880E",
+        "$480C"
+      ],
+      [
+        "$0806",
+        "$4807",
+        "$4809",
+        "$080A",
+        "$080B",
+        "$4806"
+      ],
+      [
+        "$8801",
+        "$8802",
+        "$C803",
+        "$8804",
+        "$0805",
+        "$C801"
+      ]
+    ],
+    "KalyxoCaveArt_Sealed_W": [
+      [
+        "$0801",
+        "$4812",
+        "$4814",
+        "$0816"
+      ],
+      [
+        "$0817",
+        "$C81B",
+        "$881C",
+        "$481D"
+      ],
+      [
+        "$881E",
+        "$C81F",
+        "$08C3",
+        "$C8C4"
+      ],
+      [
+        "$0820",
+        "$4821",
+        "$88C5",
+        "$88C7"
+      ],
+      [
+        "$4822",
+        "$4823",
+        "$081C",
+        "$C81D"
+      ],
+      [
+        "$8824",
+        "$C812",
+        "$C814",
+        "$8816"
+      ]
+    ],
+    "KalyxoCaveArt_Sealed_E": [
+      [
+        "$4816",
+        "$0814",
+        "$0812",
+        "$4801"
+      ],
+      [
+        "$081D",
+        "$C81C",
+        "$881B",
+        "$4817"
+      ],
+      [
+        "$08C3",
+        "$C8C4",
+        "$881F",
+        "$C81E"
+      ],
+      [
+        "$88C5",
+        "$88C7",
+        "$0821",
+        "$4820"
+      ],
+      [
+        "$881D",
+        "$481C",
+        "$0823",
+        "$0822"
+      ],
+      [
+        "$C816",
+        "$8814",
+        "$8812",
+        "$C824"
+      ]
+    ]
+  }
+}
