@@ -160,6 +160,8 @@ Sprite_D8Boss_Long:
       STZ.w D8Boss_Revive, X
       JSR D8Boss_LoadPalettes
     .do_draw
+    ; Place the boss OAM against the arena origin, not the quadrant camera.
+    JSR Manta_SetArenaCamera
     JSR Sprite_D8Boss_Draw
   .skip_draw
   JSL Sprite_CheckActive : BCC .inactive
@@ -167,6 +169,19 @@ Sprite_D8Boss_Long:
   .inactive
   PLB
   RTL
+}
+
+; Sets the sprite camera $E2/$E8 to the arena origin (Manta_OriginX/Y). Any M/X; P preserved.
+; Runs before Sprite_D8Boss_Draw so a bottom/right-quadrant dungeon camera cannot push
+; the Gale Manta and props off screen; Link's OAM is drawn later against the same origin.
+Manta_SetArenaCamera:
+{
+  PHP
+  REP #$20
+  LDA.l Manta_OriginX : STA.b $E2
+  LDA.l Manta_OriginY : STA.b $E8
+  PLP
+  RTS
 }
 
 ; =========================================================
