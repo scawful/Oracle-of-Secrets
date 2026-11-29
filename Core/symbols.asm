@@ -1725,7 +1725,19 @@ Manta_EclCool            = $7ED4B9 ; 1B: eclipse cooldown (counts every other fr
 Manta_EclX               = $7ED4BA ; 2B: light column world X
 Manta_EclFlags           = $7ED4BC ; 1B: 1 = burned Link, 2 = reflected (once per beam)
 Manta_EclSky             = $7ED4BD ; 6B: sky colours 113-115 saved at the eclipse
-TwinMantas_WramEnd       = $7ED4C3
+Manta_MPat               = $7ED4C3 ; 1B: Mother pattern (0 glide, 1 sweep, 2 depart tell, 3 exit, 4 away, 5 return)
+Manta_MPatTmr            = $7ED4C4 ; 2B: frames left in the pattern
+Manta_MPosX              = $7ED4C6 ; 2B: Mother eased X (director)
+Manta_MPosY              = $7ED4C8 ; 2B: Mother eased Y
+Manta_GPosX              = $7ED4CA ; 2B: Gale eased X (= Manta_MPosX+4)
+Manta_GPosY              = $7ED4CC ; 2B: Gale eased Y
+Manta_MSide              = $7ED4CE ; 1B: departure side, 0 = right, 1 = left
+Manta_MSpeed             = $7ED4CF ; 1B: exit speed cap (px/f)
+Manta_MCycle             = $7ED4D0 ; 1B: glide count (every 2nd glide ends in a departure)
+Manta_PadState           = $7ED4D1 ; 1B: cloud pad 0 = up, 1 = fading, 2 = gone
+Manta_PadTmr             = $7ED4D2 ; 2B: frames left in the pad state
+Manta_PadAnchor          = $7ED4D4 ; 1B: pad anchor 0 = W, 1 = NE, 2 = E
+TwinMantas_WramEnd       = $7ED4D5
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,

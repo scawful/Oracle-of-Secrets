@@ -576,8 +576,12 @@ BossFx_ColWinBits: db $00, $08, $80, $88 ; W12SEL window-2 enable: BG1 $08, BG2 
 
 ; ---------------------------------------------------------
 
-; Part00_RoomSprites (room load) uses the same entry.
+; Part00_RoomSprites (room load): the host stage byte starts at 0 in every
+; room, even when the marker is cold, then the same release runs.
 BossFx_RoomLoaded:
+  PHA
+  LDA.b #$00 : STA.l BossFx_HostStage
+  PLA
 BossFx_Release:
 {
   PHX

@@ -123,6 +123,7 @@ Manta_RunCombat:
 {
   LDA.b #$00 : JSR Manta_TickOne
   LDA.b #$01 : JSR Manta_TickOne
+  JSL Manta_Director_Long              ; Mother patterns/departures; eases both Mantas
 
   JSR Manta_UpdatePuffs
   JSR Manta_UpdateOrbs
@@ -938,14 +939,10 @@ Manta_SyncOpenSkyFrame:
     LDA.l Manta_SkyScrollY : INC A : STA.l Manta_SkyScrollY
   +
 
-  ; Buoyant Cloud-Puff Pad gently floats on West open sky ($002C,$00A4)
-  LDA.b $1A : AND.w #$003F : TAY
-  LDA.w Manta_PuffOrbitY, Y : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-  CMP.w #$8000 : ROR A
-  STA.b $00
-  CLC : ADC.l Manta_OriginX : CLC : ADC.w #$002C : STA.l Manta_CloudPadX
-  LDA.b $00
-  CLC : ADC.l Manta_OriginY : CLC : ADC.w #$00A4 : STA.l Manta_CloudPadY
+  ; Buoyant Cloud-Puff Pad: anchor, bob and come-and-go (bank $6B).
+  SEP #$20
+  JSL Manta_PadUpdate_Long
+  REP #$20
 
   ; Manta_Sanctuary: 0 = fight, 1 = Mother hidden, 2 = Mother shown (death flicker)
   LDA.l Manta_Sanctuary : AND.w #$00FF : CMP.w #$0002 : BEQ .show_mother
@@ -1053,6 +1050,7 @@ Manta_UpdateRidePhysics:
 
   ; 1. Mother Manta 0 ride check (|dx| <= 62, |dy| <= 32 vs Manta_MotherPrev; 160x96 BG2 body)
   LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .chk_gale
+  LDA.l Manta_MPat : AND.w #$00FF : CMP.w #$0003 : BCS .chk_gale ; diving out or away
   LDA.b $00 : SEC : SBC.l Manta_MotherPrevX : BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #63 : BCS .chk_gale
   LDA.b $02 : SEC : SBC.l Manta_MotherPrevY : BPL + : EOR.w #$FFFF : INC A : +
@@ -1259,6 +1257,7 @@ Manta_DrawMotherDorsalEye:
 ; Draws the West open-sky Buoyant Cloud-Puff spring pad (48x32 full closed-outline SP-3 cumulus island)
 Manta_DrawCloudPad:
 {
+  JSL Manta_PadVisible_Long : BCS + : RTS : +
   REP #$20
   LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #24 : STA.b $04
   LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #12 : STA.b $06

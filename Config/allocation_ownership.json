@@ -5421,10 +5421,10 @@
     },
     {
       "id": "twin_cloud_mantas_wram_7ed400",
-      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4C2)",
+      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4D4)",
       "space": "wram",
       "base": 8311808,
-      "size": 195,
+      "size": 213,
       "status": "shared",
       "condition": {
         "DISABLE_SPRITES": 0
