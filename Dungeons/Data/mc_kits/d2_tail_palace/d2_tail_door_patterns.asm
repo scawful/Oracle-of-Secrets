@@ -1,5 +1,5 @@
 ; Generated d2_tail_palace DFR1 stamps & lookup (Bank $60).
-; Allocated cells across Slots 0/1/2/3/5: 195 (remaining: {0: 54, 1: 41, 2: 39, 3: 25, 5: 31}).
+; Allocated cells across Slots 0/1/2/3/5: 203 (remaining: {0: 54, 1: 41, 2: 39, 3: 25, 5: 31}).
 
 pushpc
 org $60F300

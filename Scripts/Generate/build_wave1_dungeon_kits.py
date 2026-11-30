@@ -107,13 +107,39 @@ MD01_DOOR_RGB: dict[tuple[int, int, int], int] = {
     (248, 248, 248): 7,
 }
 
-# Slot-5 architectural divider tiles (03A/03B/076/077/081/082) kept untouched
-# so room wall medallions never corrupt when DFR1 occupies Slot 5.
+# Slot-5 wall emblem tiles (03A/03B/076/077/081/082) are kept out of the DFR1
+# pool so room wall medallions never corrupt. D4 leaves them vanilla; D2 redraws
+# them in place as the triangle crest (see _build_wall_crest).
 PRESERVED_TRIM_CHARS = frozenset({
     0x142, 0x143, 0x144, 0x145,
     0x152, 0x153, 0x154, 0x155,
     0x162, 0x163, 0x164, 0x165,
 })
+
+# Triangle crest for the D2 wall emblems (scawful's pick, 2026-11-30). Literal
+# rows 5..20 of the 32x24 crest in ReferenceLibrary
+# sources/documents-zelda/Graphics/zelda_3.png, crop (1480,872,2888,2720) then
+# box (1152,704,1184,728). Left half only (the crest is H-symmetric). Digits are
+# wall-ramp indices; the donor's red/orange fills map to 4/6. The donor's top
+# band is dropped: the emblem's cap row is the wall's own cap tile.
+D2_CREST_LEFT = (
+    "7753211235555531",
+    "7532333123333317",
+    "5323333312222177",
+    "3222222331111751",
+    "3213777233217517",
+    "3321355722175144",
+    "3332135531751444",
+    "3332212377516666",
+    "3332321275555555",
+    "2223321755711111",
+    "3333217511571111",
+    "2222175177157111",
+    "1111751444415711",
+    "2217514444441571",
+    "2175166666666157",
+    "2155555555555555",
+)
 
 # D2 pit rim chars (007/008/067/068/118..11B/FA2..FA5) -> upgraded to MC rims.
 PIT_RIM_CHARS = frozenset({0x045, 0x055, 0x06A, 0x06B, 0x06C, 0x07A, 0x07B, 0x07C})
@@ -160,6 +186,9 @@ class DungeonSpec:
     # Wall bands wrap round convex corners (scawful, 2026-11-30: D2 outer
     # corners drew as flat boxes). D4 still uses the old layout.
     convex_corner_wrap: bool = False
+    # Wall emblems 03A/03B/076/077/081/082 draw the triangle crest under the
+    # wall's own cap line instead of the vanilla (Desert-derived) medallion.
+    wall_crest: bool = False
 
 
 # Exact non-wall + floor + ceiling chars derived from full z3ed all-states traces
@@ -192,6 +221,7 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
     DungeonSpec(
         kit_id="d2_tail_palace",
         convex_corner_wrap=True,
+        wall_crest=True,
         profile_id=21,
         profile_name="d2_tail_palace",
         group_name="d2_tail",
@@ -753,6 +783,55 @@ def _build_dfr1_stamps(
     return stamps_json, stamps_asm
 
 
+def _build_wall_crest(
+    alloc: "PoolAllocator", wn: TileGrid, ws: TileGrid, ww: TileGrid, we: TileGrid,
+) -> dict[str, list[str]]:
+    """Words for wall emblems 03A/03B (4x3) and 076/077/081/082 (3x4).
+
+    The cap row/column reuses the straight wall's cap tile (Pal 5, no new
+    cell), so the wall's cap line runs through the emblem. The crest face is
+    written in place over the vanilla emblem chars in Slot 5 and drawn with
+    Pal 2, which this kit splices with the wall ramp.
+    """
+    face = [[int(ch) for ch in row] for row in D2_CREST_LEFT]  # 16 rows x 16 px
+
+    def cut(grid: list[list[int]], tx: int, ty: int) -> Tile8:
+        return [row[tx * 8:tx * 8 + 8] for row in grid[ty * 8:ty * 8 + 8]]
+
+    # North: rows 1..2 of the emblem. Column a is the outer one.
+    n_chars = {(0, 0): 0x162, (1, 0): 0x163, (0, 1): 0x152, (1, 1): 0x153}
+    for (tx, ty), ch in n_chars.items():
+        alloc.write_in_place_tile(ch, cut(face, tx, ty))
+    # West: the same face turned so its top meets the wall cap on the left.
+    side = [[face[x][y] for x in range(16)] for y in range(16)]
+    w_chars = {(0, 0): 0x164, (0, 1): 0x165, (1, 0): 0x145, (1, 1): 0x155}
+    for (tx, ty), ch in w_chars.items():
+        alloc.write_in_place_tile(ch, cut(side, tx, ty))
+
+    def cap(tile: Tile8) -> str:
+        return alloc.alloc_tile(tile, 5, "wall", (1, 3, 2), tile_type=0x01)
+
+    cap_n, cap_s, cap_w, cap_e = cap(wn[0][0]), cap(ws[3][0]), cap(ww[0][0]), cap(we[0][3])
+
+    def face_word(ch: int, fh: bool, fv: bool) -> str:
+        return mck.make_word(ch, 2, int(fh), int(fv))
+
+    north: list[str] = []
+    south: list[str] = []
+    for col in range(4):  # column-major, 3 rows
+        fh = col >= 2
+        tx = 3 - col if fh else col
+        north += [cap_n, face_word(n_chars[(tx, 0)], fh, False), face_word(n_chars[(tx, 1)], fh, False)]
+        south += [face_word(n_chars[(tx, 1)], fh, True), face_word(n_chars[(tx, 0)], fh, True), cap_s]
+    west: list[str] = []
+    for tx in range(2):  # column-major, 4 rows; column 0 is the cap
+        west += [face_word(w_chars[(tx, ty if ty < 2 else 3 - ty)], False, ty >= 2) for ty in range(4)]
+    east = [mck.flip_word(w, fh=True) for tx in (1, 0) for w in west[tx * 4:tx * 4 + 4]]
+    west = [cap_w] * 4 + west
+    east = east + [cap_e] * 4
+    return {"03A": north, "03B": south, "076": west, "077": east, "081": list(west), "082": list(east)}
+
+
 def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Image, dws1: Image.Image, *, write: bool) -> dict[str, Any]:
     """Generate and optionally write all artifacts for one Wave 1 dungeon."""
     # Compute exact unused free pools strictly avoiding floor_chars, nonwall_chars, and $1B0..$1CF
@@ -881,6 +960,9 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
     if spec.theme_pits:
         for ch, ptile in sorted(deep_glyphs.items()):
             alloc.write_in_place_tile(ch, ptile)
+
+    if spec.wall_crest:
+        words_classes.update(_build_wall_crest(alloc, wn, ws, ww, we))
 
     # 2. DFR1 door frames, stairs & Grandexit_S
     stamps_json, stamps_asm = _build_dfr1_stamps(
