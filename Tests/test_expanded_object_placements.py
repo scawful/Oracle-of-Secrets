@@ -93,11 +93,17 @@ class ExpandedObjectPlacementTests(unittest.TestCase):
         finally:
             cpu.close()
 
-    def test_5b_exit_arch_draws_without_arming_collision(self) -> None:
+    def test_5b_giant_props_and_exit_arch_draw(self) -> None:
         cpu = self._draw_room(0x005B)
         try:
             self.assertTrue(any(self._tile(cpu, x, y) for y in range(57, 60) for x in range(46, 50)))
-            self.assertEqual(cpu.get16(MAGIC), 0)
+            for x0, y0, w, h in ((38, 23, 6, 5), (52, 23, 6, 5), (36, 37, 8, 6), (51, 48, 8, 6)):
+                self.assertTrue(any(self._tile(cpu, x, y) for y in range(y0, y0 + h)
+                                    for x in range(x0, x0 + w)), (x0, y0))
+            # The solid acorns arm the collision pass; the NO_COL arch alone would not.
+            self.assertEqual(cpu.get16(MAGIC), 0x5452)
+            self.assertEqual(cpu.get16(MAGIC_ROOM), 0x005B)
+            self.assertEqual(cpu.bad_writes, [])
         finally:
             cpu.close()
 

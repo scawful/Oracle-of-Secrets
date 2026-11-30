@@ -584,9 +584,13 @@ Test_PatternGrid_PreserveFF:
             self.assertEqual([col(h, x, 28) for x in range(46, 50)], [0x01, 0x01, 0x01, 0x01])
             self.assertEqual([col(h, x, 38) for x in range(46, 50)], [0x01, 0x65, 0x65, 0x01])
 
-            # $5B: the arena exit arch is NO_COL, so collision stays untouched.
+            # $5B: solid giant acorns ($FF corners keep), walkable leaf, NO_COL exit arch untouched.
             h.ram[0x12000:0x14000] = b"\x5A" * 0x2000
             self._run_room_collision(h, 0x005B, b"")
+            self.assertEqual([col(h, x, 23) for x in range(38, 44)], [0x5A, 1, 1, 1, 1, 0x5A])
+            self.assertEqual([col(h, x, 27) for x in range(38, 44)], [0x5A, 1, 1, 1, 1, 1])
+            self.assertEqual([col(h, x, 27) for x in range(52, 58)], [1, 1, 1, 1, 1, 0x5A])  # H_FLIP
+            self.assertEqual([col(h, x, 37) for x in range(36, 44)], [0, 0, 0] + [0x5A] * 5)
             for x in range(46, 50):
                 for y in range(57, 60):
                     self.assertEqual(col(h, x, y), 0x5A, (x, y))

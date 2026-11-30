@@ -23,6 +23,9 @@ endmacro
 !EOP_ARCH_NS     = $013          ; param 0 north wall, 1 south wall
 !EOP_ARCH_EW     = $014          ; param 0 west wall, 1 east wall
 !EOP_ROOTS       = $017
+!EOP_GIANT_ACORN = $01F          ; 6x5 solid (room $5B slot-5 props sheet only)
+!EOP_GIANT_LEAF  = $020          ; 8x6 walkable (room $5B slot-5 props sheet only)
+!EOP_H_FLIP      = $01
 !EOP_NO_COL      = $08
 
 ; dw room, list address (Bank $73); $FFFF ends the table.
@@ -58,6 +61,13 @@ ExpandedObjPlacement_Room03B:
   dw $FFFF
 
 ExpandedObjPlacement_Room05B:
+  ; Giant ChuChu arena (east half x32-63): Minish-scale props from the slot-5 sheet room $5B loads.
+  ; Solid acorns flank the path below the shrine steps; walkable leaves lie on open grass
+  ; clear of the trees, the path (x45-50) and the ChuChu's spawn (48,40).
+  %ExpandedObjPlace(38, 23, !EOP_GIANT_ACORN, 0, 0)
+  %ExpandedObjPlace(52, 23, !EOP_GIANT_ACORN, 0, !EOP_H_FLIP)
+  %ExpandedObjPlace(36, 37, !EOP_GIANT_LEAF, 0, 0)
+  %ExpandedObjPlace(51, 48, !EOP_GIANT_LEAF, 0, !EOP_H_FLIP)
   ; Arena exit cue on the bottom wall; full-size Link walks into it, so no Minish-only collision.
   %ExpandedObjPlace(46, 57, !EOP_ARCH_NS, 1, !EOP_NO_COL)
   dw $FFFF
