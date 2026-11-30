@@ -22,7 +22,7 @@ OOSI_Receipt_ClockworkBeetle = $4F ; Clockwork Beetle
 OOSI_Receipt_SwitchHookCol21 = $50 ; Switch Hook
 OOSI_Receipt_LensOfTruth = $51 ; Lens of Truth
 OOSI_Receipt_TempestHarp = $52 ; Tempest Harp
-OOSI_Receipt_StalfosMask = $53 ; Stalfos Mask
+OOSI_Receipt_GoronMask = $53 ; Goron Mask
 OOSI_Receipt_FrogMask = $54 ; Frog Mask
 OOSI_Receipt_FierceDeityMask = $55 ; Fierce Deity Mask
 OOSI_Receipt_FishingRod = $56 ; Fishing Rod
@@ -79,7 +79,7 @@ OOSI_Message_Tbl:
 ; 16-bit Bank $69 pointers for held-item GFX selectors [$39..OOSI_GFX_END-1]
 ; ($FFFF marks passthrough slots like $3B Slingshot handled by Items/slingshot.asm)
 OOSI_ArtAddr_Tbl:
-  dw OOSI_Art_Bombchu, OOSI_Art_GustJar, $FFFF, OOSI_Art_ClockworkBeetle, OOSI_Art_SwitchHookCol21, OOSI_Art_LensOfTruth, OOSI_Art_TempestHarp, OOSI_Art_StalfosMask, OOSI_Art_FrogMask, OOSI_Art_FierceDeityMask, OOSI_Art_FishingRod, OOSI_Art_ManaRing, OOSI_Art_ChargeRing, OOSI_Art_WhispRing, OOSI_Art_HalfMagic, OOSI_Art_QuarterMagic, OOSI_Art_PortalRod, OOSI_Art_RocsCape
+  dw OOSI_Art_Bombchu, OOSI_Art_GustJar, $FFFF, OOSI_Art_ClockworkBeetle, OOSI_Art_SwitchHookCol21, OOSI_Art_LensOfTruth, OOSI_Art_TempestHarp, OOSI_Art_GoronMask, OOSI_Art_FrogMask, OOSI_Art_FierceDeityMask, OOSI_Art_FishingRod, OOSI_Art_ManaRing, OOSI_Art_ChargeRing, OOSI_Art_WhispRing, OOSI_Art_HalfMagic, OOSI_Art_QuarterMagic, OOSI_Art_PortalRod, OOSI_Art_RocsCape
 
 ; =============================================================================
 ; 2. TABLE-DRIVEN RECEIPT READER DISPATCHER (EXACT LEGACY ABI)
@@ -242,8 +242,8 @@ OOSI_Art_LensOfTruth: ; GFX $3E
   incbin "../../Data/graphics/item_receipts/lens_of_truth.4bpp":$00..$80
 OOSI_Art_TempestHarp: ; GFX $3F
   incbin "../../Data/graphics/items/tempest_harp.4bpp":$00..$80
-OOSI_Art_StalfosMask: ; GFX $40
-  incbin "../../Data/graphics/item_receipts/stalfos_mask.4bpp":$00..$80
+OOSI_Art_GoronMask: ; GFX $40
+  incbin "../../Data/graphics/item_receipts/goron_mask.4bpp":$00..$80
 OOSI_Art_FrogMask: ; GFX $41
   incbin "../../Data/graphics/item_receipts/frog_mask.4bpp":$00..$80
 OOSI_Art_FierceDeityMask: ; GFX $42

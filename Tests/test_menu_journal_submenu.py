@@ -662,7 +662,7 @@ class MenuJournalSubmenuTest(unittest.TestCase):
         self.cpu.w8(0x7EF347, 1)
         self.cpu.w8(0x7EF358, 1)
         self.cpu.w8(0x7EF348, 1)
-        self.cpu.w8(0x7EF466, 1)                         # StalfosMaskOwned
+        self.cpu.w8(0x7EF466, 1)                         # GoronMaskOwned
         self.cpu.w8(0x7EF468, 1)                         # FierceDeityMaskOwned
         self.cpu.w8(0x7EF3A2, 0x07)                      # MAGICRINGS: 3 legacy
         self.cpu.w8(0x7EF46A, 0x05)                      # MAGICRINGS_EX: 2 extra -> 5 of 9!

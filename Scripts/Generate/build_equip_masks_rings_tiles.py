@@ -47,11 +47,25 @@ def encode_2bpp_8x8(rows: list[str]) -> bytes:
     return bytes(out)
 
 
-# Stalfos Mask (4t, Pal 2 Warm Ivory; AHE $066/$067/$076/$077 verbatim 2bpp tiles)
-AHE_STALFOS_TL = bytes.fromhex("fffffffffffcfcf3f8f7f9e6f1eef1ee")
-AHE_STALFOS_TR = bytes.fromhex("ffffffffff3f7fafdf6feff7ff978f77")
-AHE_STALFOS_BL = bytes.fromhex("f0effceffeeffef7f7f8f9ffffffffff")
-AHE_STALFOS_BR = bytes.fromhex("8f773ff77ff77fefef1f9fffffffffff")
+# Goron Mask (scawful's original symmetric 2bpp icon from menu.png @ 144,368; Pal 2)
+ORIG_GORON = [
+    "................",
+    ".......22.......",
+    "......2222......",
+    "....22111122....",
+    "...1111111111...",
+    "..111111111111..",
+    "..111111111111..",
+    ".11.21111112.11.",
+    ".1.2111111112.1.",
+    ".1121.1111.1211.",
+    ".11...1111...11.",
+    ".11..111111..11.",
+    "..111111111111..",
+    "...1........1...",
+    "....11111111....",
+    "................",
+]
 
 # Frog Mask (orig_frog, horizontally symmetric -> 2t TL/BL with H-flip for TR/BR, Pal 7)
 ORIG_FROG = [
@@ -190,16 +204,16 @@ RING_TL_GRIDS: tuple[tuple[str, int, list[str]], ...] = (
 
 def build_tiles_bytes() -> tuple[list[tuple[str, int]], bytes]:
     # Verify horizontal symmetry for 2-tile H-flip masks
-    for label, grid in (("orig_frog", ORIG_FROG), ("fd_big", FD_BIG)):
+    for label, grid in (("orig_goron", ORIG_GORON), ("orig_frog", ORIG_FROG), ("fd_big", FD_BIG)):
         assert len(grid) == 16 and all(len(r) == 16 for r in grid), label
         for y, row in enumerate(grid):
             assert row == row[::-1], f"{label} row {y} is not horizontally symmetric"
 
     entries: list[tuple[str, int, bytes]] = [
-        ("stalfos_mask_tl", 0x01C, AHE_STALFOS_TL),
-        ("stalfos_mask_tr", 0x028, AHE_STALFOS_TR),
-        ("stalfos_mask_bl", 0x02D, AHE_STALFOS_BL),
-        ("stalfos_mask_br", 0x030, AHE_STALFOS_BR),
+        ("goron_mask_tl", 0x01C, encode_2bpp_8x8([r[:8] for r in ORIG_GORON[:8]])),
+        ("goron_mask_tr", 0x028, encode_2bpp_8x8([r[8:] for r in ORIG_GORON[:8]])),
+        ("goron_mask_bl", 0x02D, encode_2bpp_8x8([r[:8] for r in ORIG_GORON[8:]])),
+        ("goron_mask_br", 0x030, encode_2bpp_8x8([r[8:] for r in ORIG_GORON[8:]])),
         ("frog_mask_tl", 0x048, encode_2bpp_8x8([r[:8] for r in ORIG_FROG[:8]])),
         ("frog_mask_bl", 0x050, encode_2bpp_8x8([r[:8] for r in ORIG_FROG[8:]])),
         ("fierce_deity_mask_tl", 0x056, encode_2bpp_8x8([r[:8] for r in FD_BIG[:8]])),

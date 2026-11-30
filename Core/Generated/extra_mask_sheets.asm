@@ -3,10 +3,11 @@
 ; Source of truth: Data/extra_mask_roster.json
 ; DO NOT EDIT BY HAND.
 ;
-; Packs 3 Extra Transformation Masks (#7 Stalfos, #8 Frog, #9 MC Fierce Deity)
+; Packs 3 Extra Transformation Masks (#7 Goron, #8 Frog, #9 MC Fierce Deity)
 ; into dedicated Banks $7B, $7C, $7D:
 ;   $XX:8000..$XX:EFFF ($7000 B) -> Full 28 KiB 4BPP Link graphics sheet
 ;   $XX:F000..$XX:F01F ($0020 B) -> SP-7 palette (word 0 = $0000 + 15 BGR555)
+;   Bank $7B tail ($7B:F020..$7B:FFFF) -> Reserved for Masks/goron_mask.asm
 ;   Bank $7D tail ($7D:F020..$7D:F4BF) -> Double Helix Sword (24t) + SP-5 Pal + VFX (12t)
 ; Banks $6E..$74, $75..$7A, $FE..$FF, and $55 remain completely untouched.
 ; ==============================================================================
@@ -17,18 +18,18 @@
 
 pushpc
 
-; Extra Mask #1: STALFOS MASK (Bank $7B, PC 0x3D8000, gfx sha256:f3634ad337004b42)
+; Extra Mask #1: GORON MASK (Bank $7B, PC 0x3D8000, gfx sha256:6ec2038244e2431c)
 org $7B8000 ; @manifest-org-bank=$7B
-ExtraMaskSheet_01_stalfos:
-  incbin "extra_masks/01_stalfos.4bpp"
+ExtraMaskSheet_01_goron:
+  incbin "extra_masks/01_goron.4bpp"
 assert pc() == $7BF000, "Extra Mask 01 sheet must be $7000 bytes"
-ExtraMaskPal_01_stalfos:
+ExtraMaskPal_01_goron:
   ; SP-7 palette ($7B:F000, word 0 = $0000 prefix)
-  dw $0000, $7FFF, $237E, $11B7, $369E, $14A5, $01FF, $1078
-  dw $65CA, $3266, $4F2C, $0A4A, $12EF, $14A9, $319B, $7ED1
+  dw $0000, $7BDF, $137F, $2A77, $3F1C, $0C63, $15D2, $052D
+  dw $56B7, $15E2, $07E2, $1688, $147C, $50B0, $18C8, $1852
 assert pc() == $7BF020, "Extra Mask 01 palette must be $0020 bytes"
-ExtraMaskTail_01_stalfos:
-  fillbyte $00 : fill $0FE0
+ExtraMaskTail_01_goron:
+  ; $7B:F020..$7B:FFFF owned by Masks/goron_mask.asm
 
 ; Extra Mask #2: FROG MASK (Bank $7C, PC 0x3E0000, gfx sha256:e256b49063266802)
 org $7C8000 ; @manifest-org-bank=$7C

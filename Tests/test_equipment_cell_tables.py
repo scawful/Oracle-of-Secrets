@@ -4,7 +4,7 @@ E2 3x3 places 4 visual rows inside the unchanged menu_frame interior (rows 9..23
   Row 0 (Gear, row 10):       Story(24), Heavy(25) | Green(26), Blue(27), Red(28)
   Row 1 (Top,  row 14):       Deku(0), Zora(1), Wolf(2) | Power(6), Armor(7), Heart(8)
   Row 2 (Mid,  row 17):       Bunny(3), Stone(4), Garo(5) | Light(9), Blast(10), Steadfast(11)
-  Row 3 (Bot,  row 20):       Stalfos(29), Frog(30), FierceDeity(31) | Mana(32), Charge(33), Whisp(34)
+  Row 3 (Bot,  row 20):       Goron(29), Frog(30), FierceDeity(31) | Mana(32), Charge(33), Whisp(34)
 Horizontal moves step through Menu_Equipment_VisualOrder inside each visual row
 (.starts/.ends) and turn the page at the row edge. Pos, Columns, and Rows are
 slot-indexed (0..34); legacy Menu_Equipment_Gfx covers 0..28 while Bank $6C

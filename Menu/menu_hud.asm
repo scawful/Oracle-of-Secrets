@@ -428,7 +428,7 @@ endif
 if defined("EXTRA_MASKS_DEFINED")
   CMP.w #$000B : BCC .legacy_form_check
   CMP.w #$000E : BCS .y_item
-    CLC : ADC.w #$0018 : TAX             ; $0B->$23 Stalfos, $0C->$24 Frog, $0D->$25 Fierce Deity
+    CLC : ADC.w #$0018 : TAX             ; $0B->$23 Goron, $0C->$24 Frog, $0D->$25 Fierce Deity
     RTS
   .legacy_form_check
 endif
