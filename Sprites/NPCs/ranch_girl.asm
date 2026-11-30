@@ -30,14 +30,14 @@
 ;
 ; D5 CURSE LIFT (shipped; ENABLE_RANCH_MILK retired):
 ;   Live $7EF37A & !Crystal_D5_GlaciaEstate gates milk sales and the
-;   auto SideQuest2_RanchGirl latch. Epona's Song still grants with the
-;   Ocarina (early access). No comment-only Twinrova check remains.
+;   auto SideQuest2_RanchGirl latch. The Ocarina is song-less; Epona's Song
+;   is the post-curse return beat. No comment-only Twinrova check remains.
 ;
 ; FLAGS WRITTEN:
 ;   SideQuestProg2 |= 0x01 - Ranch Girl revealed (Ocarina given)
 ;   $7EF34C = 1 - Ocarina obtained (Lv1)
-;   SideQuestProg2 |= !SideQuest2_EponaSong - Epona's Song (!ENABLE_EPONA_SONG;
-;     with the Ocarina, or on a later talk for saves that predate it)
+;   SideQuestProg2 |= !SideQuest2_EponaSong - Epona's Song, taught on a later
+;     talk once human Link has lifted the Tail Pond curse (DekuMaskQuestDone)
 ;   MapIcon = !MapIcon_TailPond - Tail Pond objective (beat 10; moved here
 ;     from the Village Elder, dialogue audit D3)
 ;
@@ -79,14 +79,22 @@ endif
     LDA #$01 : STA.w SprMiscD, X
     RTL
   .has_ocarina
-  ; Saves that got the Ocarina before Epona's Song existed learn it here.
+  ; Epona's Song is the return beat (scawful 2026-11-30, option A): human
+  ; Link learns it once the Song of Healing has lifted the Tail Pond curse.
+  ; Deku Link only hears the reminder below.
   LDA.l SideQuestProg2 : AND.b #!SideQuest2_EponaSong : BNE .knows_epona
+if defined("TAIL_POND_WITCHES_DEFINED")
+  LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BNE .knows_epona
+  LDA.l DekuMaskQuestDone : BEQ .knows_epona
+endif
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
     LDA.b #$06 : JSL Ocarina_GrantSong_Long
 else
     LDA.l SideQuestProg2 : ORA.b #!SideQuest2_EponaSong : STA.l SideQuestProg2
 endif
     LDA.b #$1B : STA.w $012D ; SFX1.$1B Epona's Song learned (SFX1 has no pan bits)
+    ; TODO(dialogue, scawful OK pending): return line, next free ID from
+    ; message_registry.json next_append_id. Until then the reminder plays.
   .knows_epona
   ; D5 (Twinrova) permanently lifts the curse and opens Toto Ranch milk sales.
   ; Pre-D5 visits show the existing curse reminder ($010E).
@@ -128,13 +136,8 @@ RanchGirl_TeachSong:
   PLX
 
   LDA #$01 : STA $7EF34C ; Ocarina only (no songs yet)
-  ; Epona's Song comes with the Ocarina (song 6; the item fanfare plays).
-  ; UpdateFluteSong_Long then selects it as the only learned song.
-if defined("OCARINA_SONGS_ENGINE_INCLUDED")
-  LDA.b #$06 : JSL Ocarina_GrantSong_Long
-else
-  LDA.l SideQuestProg2 : ORA.b #!SideQuest2_EponaSong : STA.l SideQuestProg2
-endif
+  ; Song-less Ocarina: Epona's Song waits for the human return visit
+  ; (RanchGirl_Message .has_ocarina).
   ; Beat 10: the Tail Pond objective starts at the Ocarina receipt.
   LDA.b #!MapIcon_TailPond : STA.l MapIcon
   STZ $030F              ; Clear active song selection

@@ -907,6 +907,9 @@ Kiki_CheckIfScared:
 Kiki_TryBananaPayment:
 {
   STA.b $00
+  ; Kiki will not help Deku Link (Tail Pond curse, scawful 2026-11-30):
+  ; both offers fail as unpaid and no Bananas are taken.
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BNE .cant_afford
   LDA.l Bananas
   CMP.b $00 : BCC .cant_afford
     SBC.b $00

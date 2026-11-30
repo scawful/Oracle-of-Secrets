@@ -28,10 +28,9 @@ TailPond_WitchScene:
   BRL .interrupted
   +
   LDA.w SprMiscC,X : BNE .playing
-  LDA.l Crystals : BIT.b #$02 : BNE +
-  RTL
-  +
-  BIT.b #$10 : BEQ +
+  ; Owning the Magic Mushroom (1) or the Powder traded for it (2) arms the
+  ; curse (scawful 2026-11-30), so Deku Link can trade for Powder at once.
+  LDA.l MagicPowder : BNE +
   RTL
   +
   LDA.l DekuMaskQuestDone : ORA.l DekuMask : BNE .done
@@ -124,6 +123,19 @@ TailPond_RestoreForm:
   PLY : PLX
 .done
   RTL
+}
+
+; MaskBinding_Tick, cursed Deku form only. The curse keeps two Y items:
+; the Ocarina ($0D) for the Song of Healing and the Magic Powder ($05) for
+; the Ranch Cucco. Out: C set + A = $0303 action, else C clear. Clobbers X.
+TailPond_CursedYAction:
+{
+  LDA.w $0202 : CMP.b #$0D : BEQ .item
+  CMP.b #$05 : BEQ .item
+  CLC : RTL
+.item
+  TAX : LDA.l Menu_ItemIndex, X
+  SEC : RTL
 }
 
 ; Entered on the validated Song of Healing cast, including legacy save
