@@ -841,12 +841,15 @@ class WallProfileParityTests(unittest.TestCase):
             baseline_bound <= set(bound.keys()),
             f"missing baseline bound kits: {sorted(baseline_bound - set(bound.keys()))}",
         )
+        # One Light World group plus one world='abyss' group per room (shared Kalyxo/Abyss rooms).
+        seen_keys: set[tuple[int, str | None]] = set()
         seen_rooms: set[int] = set()
         for g in groups:
             for r in g["rooms"]:
-                rid = int(r, 16)
-                self.assertNotIn(rid, seen_rooms)
-                seen_rooms.add(rid)
+                key = (int(r, 16), g.get("world"))
+                self.assertNotIn(key, seen_keys)
+                seen_keys.add(key)
+                seen_rooms.add(key[0])
         self.assertEqual(seen_rooms, set(room_to_profile.keys()))
         abyss_pairs = WALL_GEN.load_abyss_only_rooms(profiles, groups)
         self.assertGreater(len(abyss_pairs), 0)

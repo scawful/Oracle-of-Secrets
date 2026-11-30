@@ -51,7 +51,31 @@ SUB2 = list(range(0x100, 0x110))
 DIAG = list(range(0x009, 0x015))  # 5-word diagonal columns, appended last
 CARPET_TRIM = [0x034, 0x071]
 EXTRA_WALL_PROPS = [0x05D, 0x090, 0x091, 0x0B6, 0x0B7, 0x0E1]
-CLASSES = SUB1 + SUB2 + DIAG + CARPET_TRIM + EXTRA_WALL_PROPS  # keep existing class indices stable
+# Classes a words.json authors (and extract reads from a candidate ROM).
+AUTHORED_CLASSES = SUB1 + SUB2 + DIAG + CARPET_TRIM + EXTRA_WALL_PROPS
+# Both-BG ("bottom") diagonals $015-$020 share the 5-word column layout and char
+# roles of $009-$014; build derives their words from the same-orientation top
+# diagonal ($015 <- $009 ... $020 <- $014) so kit rooms never draw vanilla words
+# over kit chars (scawful 2026-11-30 "fix diagonals first", rust-red $10E/$0E3).
+DIAG_BOTH = list(range(0x015, 0x021))
+DIAG_BOTH_FROM = {o: o - 0x00C for o in DIAG_BOTH}
+# Wall columns $005/$006/$065/$066 (8 words, the Nx4 / 4x2 layout of $001/$002/
+# $061/$062). Rooms use them as door-flank columns: one row/column sticks out past
+# the wall into the ceiling. Kits never author them, so in a kit room that outer
+# line drew stray vanilla pieces (dark/light stubs, blue caps) above or below the
+# wall (scawful 2026-11-30: fix leftover vanilla pieces systematically). A profile
+# with "column_caps": "blank" keeps the vanilla column words and draws the outer
+# line with the ceiling word $3C15 (the $0C0 / diagonal-ceiling fill). Kits whose
+# columns are real decor (D1 heads, D2 pillars, D8 statues) leave it unset.
+WALL_COLUMNS_VANILLA = {
+    0x005: ([0x0950, 0x0960, 0x0940, 0x0970, 0x4950, 0x4960, 0x4940, 0x4970], (0, 4)),
+    0x006: ([0x8970, 0x8940, 0x8960, 0x8950, 0xC970, 0xC940, 0xC960, 0xC950], (3, 7)),
+    0x065: ([0x0951, 0x0961, 0x0941, 0x0971, 0x8951, 0x8961, 0x8941, 0x8971], (0, 4)),
+    0x066: ([0x4971, 0x4941, 0x4961, 0x4951, 0xC971, 0xC941, 0xC961, 0xC951], (3, 7)),
+}
+CEILING_WORD = 0x3C15
+WALL_COLUMNS = list(WALL_COLUMNS_VANILLA)
+CLASSES = AUTHORED_CLASSES + DIAG_BOTH + WALL_COLUMNS  # keep existing class indices stable (append only)
 ROOM_COUNT = 0x150
 OOSR2_ROOM_BASE = 0x140
 OOSR2_ROOM_HEADERS = 0x22FE00
@@ -124,7 +148,7 @@ VERDICTS = ("routed", "partial", "words_only", "in_base")
 def span_words(obj: int) -> int:
     if obj in CARPET_TRIM:
         return 1  # Both repeat the single native carpet trim word.
-    if 0x009 <= obj <= 0x014:
+    if 0x009 <= obj <= 0x020:
         return 5  # Diagonal columns read only RoomDrawObjectData+0 through +8.
     if obj in (0x03A, 0x03B, 0x076, 0x077, 0x081, 0x082):
         return 12
@@ -365,14 +389,14 @@ def cmd_extract(a: argparse.Namespace) -> int:
     src_path, base_path = Path(a.rom), Path(a.base)
     src, base = src_path.read_bytes(), base_path.read_bytes()
     ref = Path(a.reference).read_bytes() if a.reference else None
-    for o in CLASSES:
+    for o in AUTHORED_CLASSES:
         if obj_offset(src, o) != obj_offset(base, o):
             sys.exit(f"offset table differs from base for object {o:03X}; refusing")
     if obj_offset(base, 0x057) != obj_offset(base, 0x081):
         sys.exit("expected 057/081 to share an offset (057 stays excluded)")
     only = {int(x, 16) for x in a.classes.split(",")} if a.classes else None
     words: dict[str, list[str]] = {}
-    for o in CLASSES:
+    for o in AUTHORED_CLASSES:
         if only is not None and o not in only:
             continue
         got = class_words(src, base, o)
@@ -411,7 +435,7 @@ def cmd_extract_kit(a: argparse.Namespace) -> int:
     C, T = Path(a.rom).read_bytes(), Path(a.base).read_bytes()
     O = Path(a.origin).read_bytes() if a.origin else None
     rooms = [int(x, 16) for x in a.rooms.split(",")]
-    for o in CLASSES:
+    for o in AUTHORED_CLASSES:
         if obj_offset(C, o) != obj_offset(T, o):
             sys.exit(f"offset table differs from base for object {o:03X}; refusing")
     bps = {room_blockset_palette(T, r) for r in rooms}
@@ -454,7 +478,7 @@ def cmd_extract_kit(a: argparse.Namespace) -> int:
 
     blocked: list[dict] = []
     edit: dict[int, list[int]] = {}
-    for o in CLASSES:
+    for o in AUTHORED_CLASSES:
         cw, tw = class_words(C, T, o), class_words(T, T, o)
         if cw == tw:
             continue
@@ -511,7 +535,7 @@ def cmd_extract_kit(a: argparse.Namespace) -> int:
           f"Kept out: door+fancy exit {s3(doors)}, floor fill {s3(floors)}"
           f"{'' if a.protect_floors else ' (not protected)'}, other traced objects {s3(traced)}, "
           f"edited-class base words and kept chars {s3(drawn - set(doors) - floors - traced) + len(keep3 - drawn)}")
-    order = sorted(edit, key=lambda o: (-usage[o], CLASSES.index(o)))
+    order = sorted(edit, key=lambda o: (-usage[o], AUTHORED_CLASSES.index(o)))
     char_map: dict[int, int] = {}
     in_place: set[int] = set()
     included: list[int] = []
@@ -598,14 +622,14 @@ def cmd_extract_kit(a: argparse.Namespace) -> int:
     txt.write_text(sheet_codec.grid_to_text(grid))
     words_path = DATA_DIR / f"{a.profile}.words.json"
     kit_note = f"kit {a.kit}: classes the candidate edited that fit the private row"
-    carried = {f"{o:03X}": [f"${v:04X}" for v in edit[o]] for o in CLASSES if o in included}
+    carried = {f"{o:03X}": [f"${v:04X}" for v in edit[o]] for o in AUTHORED_CLASSES if o in included}
     old = json.loads(words_path.read_text()) if words_path.exists() else None
     if old is not None and old.get("note") != kit_note:
         # A profile authored elsewhere (extract): keep its header and every class the
         # kit does not carry; only the carried classes take the candidate's words.
         changed = sorted(c for c, v in carried.items() if old["classes"].get(c) not in (None, v))
         merged = dict(old["classes"], **carried)
-        old["classes"] = {f"{o:03X}": merged[f"{o:03X}"] for o in CLASSES if f"{o:03X}" in merged}
+        old["classes"] = {f"{o:03X}": merged[f"{o:03X}"] for o in AUTHORED_CLASSES if f"{o:03X}" in merged}
         words_doc = old
         print(f"{words_path.relative_to(REPO)}: kept {len(merged) - len(carried)} uncarried classes; "
               f"{len(changed)} carried classes changed words" + (": " + " ".join(changed) if changed else ""))
@@ -639,7 +663,7 @@ def cmd_extract_kit(a: argparse.Namespace) -> int:
         "palette": ({"id": f"0x{a.palette:02X}", "copy_of": f"0x{pid:02X}",
                      "copy_offset": f"0x{rom_word(T, snes_pc(PAL_INDEX) + pid):04X}",
                      "splices": splices} if splices else None),
-        "classes": [f"{o:03X}" for o in CLASSES if o in included],
+        "classes": [f"{o:03X}" for o in AUTHORED_CLASSES if o in included],
         "blocked": blocked,
         "free_slot3_left": len(free),
         "note": a.note or "",
@@ -844,6 +868,14 @@ def load_kits() -> list[dict]:
                 if used & rng or max(rng) >= PAL_WORDS:
                     raise SystemExit(f"{f.name}: expanded_palette splices overlap or exceed {PAL_WORDS} words")
                 used |= rng
+        if k.get("expanded_palette_bank") is not None:
+            # Opt-in: place this kit's 180 B palette after its stream bank's streams instead of the
+            # full Bank $62 WSR3 block (WallSel_ExpandedPalTable stores a dl, so any bank works).
+            epb = hx(k["expanded_palette_bank"])
+            if not epal:
+                raise SystemExit(f"{f.name}: expanded_palette_bank requires expanded_palette")
+            if epb == 0x62 or len(STREAM_BANK_RANGES.get(epb, ())) != 1:
+                raise SystemExit(f"{f.name}: expanded_palette_bank ${epb:02X} must be a single-range stream bank other than $62")
         k["_row"], k["_cmap"], k["_types"], k["_shared_kit"] = row, cmap, types, None
         kits.append(k)
     by_kit = {k["kit"]: k for k in kits}
@@ -871,7 +903,10 @@ def load_config() -> tuple[list[dict], list[dict], list[int], dict[int, str]]:
         raise SystemExit(f"profile ids must be 1..N with no gaps, got {ids}")
     by_name = {p["name"]: p for p in profiles}
     room_profile = [0] * ROOM_COUNT
+    # A room may be in one Light World group and one world='abyss' group (shared
+    # Kalyxo/Abyss rooms); in the Eon Abyss the abyss binding wins (wall_profile_selector.asm).
     owner: dict[int, str] = {}
+    abyss_owner: dict[int, str] = {}
     for g in cfg["groups"]:
         if g["profile"] not in by_name:
             raise SystemExit(f"group {g['name']}: unknown profile {g['profile']}")
@@ -879,14 +914,17 @@ def load_config() -> tuple[list[dict], list[dict], list[int], dict[int, str]]:
         if world not in (None, "abyss"):
             raise SystemExit(f"group {g['name']}: unsupported world {world!r} (expected omitted or 'abyss')")
         pid = by_name[g["profile"]]["id"]
+        seen = abyss_owner if world == "abyss" else owner
         for r in (int(x, 16) for x in g["rooms"]):
             if not 0 <= r < ROOM_COUNT:
                 raise SystemExit(f"group {g['name']}: room {r:03X} out of range")
-            if r in owner:
-                raise SystemExit(f"room {r:03X} is in both {owner[r]} and {g['name']}")
-            owner[r] = g["name"]
+            if r in seen:
+                raise SystemExit(f"room {r:03X} is in both {seen[r]} and {g['name']}")
+            seen[r] = g["name"]
             if world is None:
                 room_profile[r] = pid
+    for r, name in abyss_owner.items():
+        owner.setdefault(r, name)
     return profiles, cfg["groups"], room_profile, owner
 
 
@@ -939,10 +977,20 @@ def render() -> str:
         cls = {int(k, 16): [int(v.lstrip("$"), 16) for v in vals]
                for k, vals in doc["classes"].items()}
         for o, vals in cls.items():
-            if o not in CLASSES:
-                raise SystemExit(f"{p['words']}: object {o:03X} is not a selector class")
+            if o not in AUTHORED_CLASSES:
+                raise SystemExit(f"{p['words']}: object {o:03X} is not an authored selector class")
             if len(vals) != span_words(o):
                 raise SystemExit(f"{p['words']}: object {o:03X} needs {span_words(o)} words")
+        if p.get("diag_both", True):  # profile opt-out when its top-diagonal words do not suit $015-$020
+            for o, top in DIAG_BOTH_FROM.items():
+                if top in cls:
+                    cls[o] = list(cls[top])
+        caps = p.get("column_caps")
+        if caps not in (None, "blank"):
+            raise SystemExit(f"profile {p['name']}: column_caps must be \"blank\" or unset")
+        if caps == "blank":
+            for o, (vals, outer) in WALL_COLUMNS_VANILLA.items():
+                cls[o] = [CEILING_WORD if i in outer else w for i, w in enumerate(vals)]
         kit = bound.get(p["name"])
         eff_cmap = kit["_cmap"] if kit and kit["_cmap"] else (
             kit["_shared_kit"]["_cmap"] if kit and kit.get("_shared_kit") else {}
@@ -984,8 +1032,8 @@ def render() -> str:
     E("WallSel_RoomProfile:")
     for i in range(0, ROOM_COUNT, 16):
         E("  db " + ", ".join(f"${v:02X}" for v in room_profile[i:i + 16]))
-    E("; Abyss-only ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.")
-    E("; Kept outside WallSel_RoomProfile so WSR1/Yaze keeps shared LW rooms vanilla.")
+    E("; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.")
+    E("; Checked before WallSel_RoomProfile in the Abyss; a shared room's LW kit (if any) stays LW-only.")
     E(f"!WALLSEL_ABYSS_SHARED_COUNT = {len(abyss_rooms)}")
     E("WallSel_AbyssOnlyRooms:")
     for r, pid in abyss_rooms:
@@ -1605,7 +1653,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
         E(f"org ${WSR3_BANK_ORG:06X}")
         _emit_remap_bg()
         # Expanded 90-word palettes (used when PRIVATE_PALETTES $1A/$22/$24/$26 are exhausted)
-        for k in epal_kits:
+        def _emit_expanded_pal(k: dict) -> None:
             ep = k["expanded_palette"]
             cp, cp_off = hx(ep["copy_of"]), hx(ep["copy_offset"])
             E(f"assert read2(${PAL_INDEX + cp:06X}) == ${cp_off:04X}, "
@@ -1619,6 +1667,13 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                 E("  dw " + ", ".join(
                     w if w else f"read2(${PAL_DATA + cp_off + 2 * j:06X})"
                     for j, w in ((j, words[j]) for j in range(i, min(i + 6, PAL_WORDS)))))
+
+        def _epal_bank(k: dict) -> int:
+            return hx(k["expanded_palette_bank"]) if k.get("expanded_palette_bank") is not None else 0x62
+
+        for k in epal_kits:
+            if _epal_bank(k) == 0x62:
+                _emit_expanded_pal(k)
         E("; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.")
         E("WallSel_LoadExpandedPal:")
         if epal_kits:
@@ -1667,7 +1722,8 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             if sb == 0x62:
                 continue
             items = _bank_items(sb)
-            if not items:
+            bank_epals = [k for k in epal_kits if _epal_bank(k) == sb]
+            if not items and not bank_epals:
                 continue
             slices = STREAM_BANK_RANGES[sb]
             if len(slices) == 1:
@@ -1676,6 +1732,8 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                 for label, rel_path, comment, _slice in items:
                     E(f"{label}:  ; {comment}")
                     E(f"  incbin \"{rel_path}\"")
+                for k in bank_epals:
+                    _emit_expanded_pal(k)
                 E(f"assert pc() <= ${s_end:06X}, \"bank ${sb:02X} kit streams exceeded ${s_org:06X}-${s_end - 1:06X}\"")
             else:
                 slice_bins: list[list[tuple[int, str, str, str]]] = [[] for _ in slices]

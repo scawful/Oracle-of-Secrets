@@ -1132,12 +1132,12 @@ Sprite_BigChuchu_Draw:
   db $02
 }
 
-; Relocated spawners & DMA helpers into free Bank $2F tail ($2FF600-$2FFDFF,
-; after GiantHelmetChuchu $2FEC00-$2FF5FF; < $40 WRAM mirror, 0 ZScream overlap)
-; to preserve Bank $30 headroom.
+; Spawners & DMA helpers in the Bank $2E far tail ($2EA800-$2EAFFF, shared
+; with Impa/Business Scrub; < $40 WRAM mirror, 0 ZScream overlap) to preserve
+; Bank $30 headroom. Moved out of Bank $2F so messages own $2F8026-$2FFDFF.
 pushpc
-org $2FF600
-Manhandla_Bank2FHelpersStart:
+org $2EA800
+Manhandla_FarHelpersStart:
 
 SetLeftHeadPos_B3C:
   REP #$20
@@ -1553,8 +1553,8 @@ D1BossGfx_NmiUpload:
   RTL
 }
 
-Manhandla_Bank2FHelpersEnd:
-assert pc() <= $2FFE00, "Manhandla Bank $2F helpers exceeded $2FF600-$2FFDFF"
+Manhandla_FarHelpersEnd:
+assert pc() <= $2EB000, "Manhandla far helpers exceeded $2EA800-$2EAFFF"
 pullpc
 
 ; Relocated from Bank $30 sprite code stream to dedicated Bank $54 asset slot

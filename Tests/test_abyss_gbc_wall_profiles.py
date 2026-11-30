@@ -5,8 +5,9 @@ Verifies:
 1. gen_wall_profiles.py build --check passes with zero drift.
 2. All 46 Abyss-exclusive rooms in Dungeons/Data/abyss_gbc/styles.json bind to
    their floor-matched words-only single-course GBC wall profile (profiles 4-7),
-   while all 7 shared Kalyxo/Abyss rooms ($102/$107/$10E/$114/$11E/$122/$124)
-   and Light World Archery ($111) stay unbound (profile 0 = vanilla SNES walls).
+   while the 7 shared Kalyxo/Abyss rooms ($102/$107/$10E/$114/$11E/$122/$124)
+   bind in WallSel_AbyssOnlyRooms. In the Light World, shared caves $114/$11E/$124
+   draw their Kalyxo cave kit (2026-11-30); the rest and Archery ($111) stay vanilla.
 3. Zero corrupted Abyss GBC chars ($091 unremapped, $093/$09E corner-corrupted)
    appear in top walls or corners ($001/$002/$061/$062/$100-$107).
 4. Collision invariants hold for straight walls, corners, lower-wall ledges
@@ -47,6 +48,19 @@ LAKESNES_CANDIDATES = [
 ]
 
 SHARED_KALYXO_ABYSS_ROOMS = (0x102, 0x107, 0x10E, 0x114, 0x11E, 0x122, 0x124)
+# Shared rooms that also carry a Light World cave or house kit (Abyss binding still wins at $7EF3CA == $40).
+SHARED_LW_KIT_ROOMS = {
+    0x10E: "frostpeak_caves_p0e",
+    0x114: "kalyxo_regional_caves_p02",
+    0x11E: "kalyxo_regional_caves_p02",
+    0x124: "kalyxo_regional_caves",
+    0x102: "lw_houses_timber",
+    0x107: "lw_houses_timber",
+    0x122: "lw_fortune_teller_timber",
+}
+SHARED_LW_VANILLA_ROOMS = tuple(r for r in SHARED_KALYXO_ABYSS_ROOMS if r not in SHARED_LW_KIT_ROOMS)
+# Rooms in no wall-profile group (2026-11-30); $104/$111/$001/$0FF have since gained LW kits.
+UNBOUND_ROOMS = (0x01F, 0x13B, 0x13F)
 # Ganon finale chamber ($000) & approach ($010) intentionally keep full 32px
 # double-course ALTTP citadel wall grammar (profile 0) with custom GBC sheets.
 FULL_WALL_ABYSS_ROOMS = (0x000, 0x010)
@@ -106,6 +120,13 @@ def _assemble_wall_selector(folder: Path) -> tuple[bytes, dict[str, int], int]:
         "lorom\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
         "Dungeon_LoadCustomTileAttr = $0E9430\n"
+        "!ENABLE_D3_PRISON_SEQUENCE = 0\n"
+        # Render-metadata pointers into kits.asm tables (not exercised by these CPU calls)
+        "WallSel_RowRemapTable = $0E9440\n"
+        "WallSel_SyncRemapTable = $0E9440\n"
+        "WallSel_ExpandedPalTable = $0E9440\n"
+        "WallSel_SyncStreamTable = $0E9440\n"
+        "WallSel_DoorFrameStyleTable = $0E9440\n"
         "org $0E9430 : RTL\n"
         f'incsrc "{(ROOT / "Dungeons" / "wall_profile_selector.asm").as_posix()}"\n',
         encoding="utf-8",
@@ -217,16 +238,15 @@ class AbyssGbcWallProfileDataTests(unittest.TestCase):
             )
             self.assertNotIn(r, abyss_shared)
 
-        # Every shared Kalyxo/Abyss room stays 0 in WallSel_RoomProfile (LW/WSR1 vanilla)
-        # and binds in WallSel_AbyssOnlyRooms ($7EF3CA == $40) to its floor-matched profile
+        # Every shared Kalyxo/Abyss room binds in WallSel_AbyssOnlyRooms ($7EF3CA == $40) to its
+        # floor-matched profile; in WallSel_RoomProfile it is 0 (vanilla LW) or its LW cave kit.
         self.assertEqual(set(abyss_shared.keys()), set(SHARED_KALYXO_ABYSS_ROOMS))
         for r in SHARED_KALYXO_ABYSS_ROOMS:
-            self.assertEqual(
-                room_profile[r], 0,
-                f"Shared LW/Abyss room ${r:03X} must stay 0 in WallSel_RoomProfile for LW/WSR1 safety",
-            )
+            want = by_name[SHARED_LW_KIT_ROOMS[r]]["id"] if r in SHARED_LW_KIT_ROOMS else 0
+            self.assertEqual(room_profile[r], want, f"Shared LW/Abyss room ${r:03X} LW profile")
             self.assertIn(abyss_shared[r], abyss_pids)
 
+        bound_abyss -= set(SHARED_LW_KIT_ROOMS)
         # Single-course unconditional + Abyss-gated + full-wall finale cover 100% of all 55 styled Eon Abyss rooms
         self.assertEqual(bound_abyss | set(abyss_shared.keys()) | set(FULL_WALL_ABYSS_ROOMS), all_styled)
         self.assertEqual(room_profile[0x111], 0)
@@ -376,12 +396,13 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
             f.close()
 
     def test_shared_kalyxo_abyss_rooms_world_gate_lw_vs_abyss(self) -> None:
+        words_file = {p["name"]: p["words"] for p in gw.load_config()[0]}  # profiles may share a words file
         words_cache = {
             name: {
                 int(k, 16): [int(v.lstrip("$"), 16) for v in ws]
-                for k, ws in json.loads((PROFILES_DIR / f"{name}.words.json").read_text())["classes"].items()
+                for k, ws in json.loads((PROFILES_DIR / words_file[name]).read_text())["classes"].items()
             }
-            for name in ABYSS_PROFILE_NAMES
+            for name in ABYSS_PROFILE_NAMES + tuple(sorted(set(SHARED_LW_KIT_ROOMS.values())))
         }
         shared_expected = [
             (0x102, "abyss_gbc_ec_p5"),
@@ -394,10 +415,10 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
         ]
         f = self._fixture()
         try:
-            # 1. Light World ($00) and Special OW ($80): ALL 7 shared rooms + LW rooms stay 100% vanilla
+            # 1. Light World ($00) and Special OW ($80): shared rooms without a LW kit + LW rooms stay vanilla
             for world in (0x00, 0x80):
                 f.ram[0x0F3CA] = world
-                for room in SHARED_KALYXO_ABYSS_ROOMS + (0x104, 0x111, 0x001, 0x0FF):
+                for room in SHARED_LW_VANILLA_ROOMS + UNBOUND_ROOMS:
                     f.ram[0xA0] = room & 0xFF
                     f.ram[0xA1] = (room >> 8) & 0xFF
                     for obj in (0x001, 0x002, 0x061, 0x062, 0x03B, 0x076, 0x00D):
@@ -413,7 +434,25 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
                             f"world=${world:02X} room ${room:03X} obj ${obj:03X} must return vanilla offset",
                         )
 
+            # 1b. Light World: shared caves with a LW kit deliver that kit's words (top walls, corners)
+            for world in (0x00, 0x80):
+                f.ram[0x0F3CA] = world
+                for room, pname in SHARED_LW_KIT_ROOMS.items():
+                    f.ram[0xA0] = room & 0xFF
+                    f.ram[0xA1] = (room >> 8) & 0xFF
+                    expected_map = words_cache[pname]
+                    for obj in (0x001, 0x002, 0x061, 0x062, 0x00D):
+                        if obj not in expected_map:
+                            continue
+                        _run_call(f, "WallSel_Sub1", m8=False, x8=False, x=obj * 2)
+                        self.assertEqual(
+                            f.cpu.a, WALLSEL_BUFFER_OFFSET,
+                            f"world=${world:02X} LW kit room ${room:03X} obj ${obj:03X} must redirect",
+                        )
+                        self.assertEqual(self._read_buffer(f, len(expected_map[obj])), expected_map[obj])
+
             # 2. Eon Abyss ($7EF3CA == $40): ALL 7 shared rooms deliver exact simplified GBC wall words
+            #    (the Abyss binding wins over a shared cave's LW kit)
             f.ram[0x0F3CA] = 0x40
             for room, pname in shared_expected:
                 f.ram[0xA0] = room & 0xFF
@@ -434,8 +473,8 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
                     )
                     self.assertEqual(self._read_buffer(f, len(expected_map[obj])), expected_map[obj])
 
-            # 3. Unstyled LW rooms (including relocated Archery $111) stay vanilla EVEN when $7EF3CA == $40
-            for room in (0x104, 0x111, 0x001, 0x0FF):
+            # 3. Rooms in no group stay vanilla EVEN when $7EF3CA == $40
+            for room in UNBOUND_ROOMS:
                 f.ram[0xA0] = room & 0xFF
                 f.ram[0xA1] = (room >> 8) & 0xFF
                 for obj in (0x001, 0x061):
@@ -457,7 +496,7 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
             f.ram[0x0E] = 0x08
             f.ram[0x0F] = 0x7E
             f.ram[0x0802] = 0x0E
-            for room in (0x00C, 0x02D, 0x0C9, 0x01D, 0x102, 0x10E, 0x122):
+            for room in (0x00C, 0x02D, 0x0C9, 0x01D, 0x102, 0x10E, 0x122, 0x114, 0x11E, 0x124):
                 f.ram[0x0F3CA] = 0x40
                 f.ram[0xA0] = room & 0xFF
                 f.ram[0xA1] = (room >> 8) & 0xFF
