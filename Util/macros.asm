@@ -53,7 +53,7 @@ endif
 ; Qualified Room97 Bombchu target; tag39/AF binding remains required.
 !ENABLE_D6_CHU_GATE_97              = 1
 !ENABLE_MINECART_LIFT_TOSS           = 0
-!ENABLE_D3_PRISON_SEQUENCE           = 0
+!ENABLE_D3_PRISON_SEQUENCE           = 1
 !ENABLE_OCARINA_SONG_TINT            = 0
 ; Aux ABI 1 needs an explicitly bound authoring table; preserve ordinary ROMs.
 !ENABLE_OW_AUX_EXTENSION              = 1
