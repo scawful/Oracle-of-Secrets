@@ -60,12 +60,20 @@ VARIANTS = {  # name -> (sheet, x, y) of the NW outer corner (32x32)
     "knob": ("minish_castle_01.png", 256, 0),   # Hyrule Castle pearl knob + beam
     "wood": ("minish_dungeon_02.png", 192, 80),  # Cave of Flames wood bolt + beam
 }
+# donor colour rank (dark -> light) -> wall index 1..7; without it the variant maps by linear
+# luminance. The knob's pearl uses four close light shades: linear luminance folds them into one
+# flat blob (scawful 2026-11-30: "outer corner on zora is still broken"), so rank keeps its rim.
+RANKS = {"knob": (1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 7)}
+# variant -> darkest index allowed in the inner-end cell (3,3): the knob donor's beam runs into the
+# cross's black hub there, which drew a black notch where the beam meets the room corner
+LIFT = {"knob": 3}
 # kit -> beam variant (scawful 2026-11-30: minish castle for castle/prison, smoothed for Zora/Wisdom,
-# Cave of Flames wood for the barracks)
+# Cave of Flames wood for the barracks and the D6 Goron timber)
 KIT_VARIANT = {
     "d3_kalyxo_main": "knob", "d3_kalyxo_castle": "knob", "d3_kalyxo_throne_059": "knob",
     "d3_kalyxo_prison": "knob", "d3_kalyxo_prison_4f": "knob", "d3_kalyxo_sewer": "knob",
     "d3_kalyxo_sewer_072": "wood", "s1_shrine_wisdom": "knob_smooth", "zora_dark_v10": "knob_smooth",
+    "d6_goron_timber": "wood",
 }
 # kit -> existing palette row for its beam tiles (barracks: the barrels' warm brown on pal 2;
 # pal 3 is the barracks floor, so a wood splice there recoloured it)
@@ -78,6 +86,7 @@ GROUPS = {
     "d3_kalyxo_sewer": (("d3_kalyxo_sewer", "d3_kalyxo_sewer_072"), (3,), "d3_kalyxo_sewer"),
     "s1_shrine_wisdom": (("s1_shrine_wisdom",), (1, 3, 0), "s1_shrine_wisdom"),
     "zora_dark_v10": (("zora_dark_v10",), (1, 3, 0, 2), "d4_zora_temple"),
+    "d6_goron_timber": (("d6_goron_timber",), (1, 3, 0, 2), "d6_goron_timber"),
 }
 # Chars no kit may take (animated $5D chars, universal floor/chest chars).
 RESERVED = set(range(0x1BA, 0x1C0)) | {0x0C6, 0x0EC, 0x0ED, 0x0EE, 0x0EF, 0x0FC, 0x0FD, 0x0FE, 0x0FF}
@@ -117,11 +126,20 @@ def donor_patch(variant: str):
 
 def donor_indices(variant: str) -> list[list[int]]:
     """Luminance rank of every donor colour -> wall index 1..7."""
+    base = variant.removesuffix("_smooth")
     patch = donor_patch(variant)
     cols = sorted({patch.getpixel((x, y)) for x in range(32) for y in range(32)}, key=_lum)
-    lo, hi = _lum(cols[0]), _lum(cols[-1])
-    idx = {c: 1 + min(6, int((_lum(c) - lo) / (hi - lo) * 7)) for c in cols}
+    if base in RANKS:
+        if len(RANKS[base]) != len(cols):
+            raise SystemExit(f"{base}: donor has {len(cols)} colours, RANKS lists {len(RANKS[base])}")
+        idx = dict(zip(cols, RANKS[base]))
+    else:
+        lo, hi = _lum(cols[0]), _lum(cols[-1])
+        idx = {c: 1 + min(6, int((_lum(c) - lo) / (hi - lo) * 7)) for c in cols}
     px = [[idx[patch.getpixel((x, y))] for x in range(32)] for y in range(32)]
+    for y in range(24, 32):
+        for x in range(24, 32):
+            px[y][x] = max(px[y][x], LIFT.get(base, 1))
     return smooth(px) if variant.endswith("_smooth") else px
 
 
@@ -292,8 +310,10 @@ def cmd_alloc(a) -> int:
     a.traces.mkdir(parents=True, exist_ok=True)
     out = {"_doc": "restore_corner_beams.py: private chars for the MC corner beams on outer corners $100-$103",
            "variants": {k: list(v) for k, v in VARIANTS.items()}, "donors": DONORS,
-           "kit_variant": KIT_VARIANT,
+           "kit_variant": KIT_VARIANT, "ranks": {k: list(v) for k, v in RANKS.items()}, "lift": LIFT,
            "alloc_rom_sha256": hashlib.sha256(a.rom.read_bytes()).hexdigest(), "groups": {}}
+    # keep each group's current chars while they stay free, so re-running alloc does not churn
+    prev = json.loads(CONFIG.read_text()).get("groups", {}) if CONFIG.exists() else {}
     failed = False
     for art, (members, slots, _asset) in GROUPS.items():
         main = load_kit(art)
@@ -316,7 +336,8 @@ def cmd_alloc(a) -> int:
             print(f"{art}: {len(keys)} chars needed, only {[f'${c:03X}' for c in free]} free in slots {slots}")
             failed = True
             continue
-        chars = free[: len(keys)]
+        kept = [c for c in (int(h, 16) for h in prev.get(art, {}).get("chars", [])) if c in free]
+        chars = (kept + [c for c in free if c not in kept])[: len(keys)]
         out["groups"][art] = {"members": list(members), "chars": [f"{c:03X}" for c in chars],
                               "kinds": kinds, "free_after": len(free) - len(keys),
                               "rooms_traced": [f"{r:03X}" for r in sorted(rooms_seen)]}
@@ -331,7 +352,8 @@ def cmd_alloc(a) -> int:
 
 def build_outputs() -> dict[Path, bytes]:
     cfg = json.loads(CONFIG.read_text())
-    if cfg.get("donors") != DONORS or cfg.get("kit_variant") != KIT_VARIANT:
+    if (cfg.get("donors") != DONORS or cfg.get("kit_variant") != KIT_VARIANT
+            or cfg.get("ranks") != {k: list(v) for k, v in RANKS.items()} or cfg.get("lift") != LIFT):
         raise SystemExit("corner_beams.json is for other donors/variants; run alloc")
     manifest = json.loads(MANIFEST.read_text())
     sys.path.insert(0, str(HERE))

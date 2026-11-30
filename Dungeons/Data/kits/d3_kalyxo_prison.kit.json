@@ -25,7 +25,7 @@
    "remap_from": "0x0A",
    "copy_of": "0x0A",
    "source": "d3_kalyxo_prison.slot0.txt",
-   "decoded_sha256": "74c5d5c0eb51f53856c3bd188bdaa8ebbfbb5882f682b873c30364d9607b9e6d"
+   "decoded_sha256": "60676dcc1997eb3a090e29ba1e4a0a35399209eb215eeea78c5667dd842316df"
   },
   {
    "slot": 1,
@@ -41,7 +41,7 @@
    "remap_from": "0x08",
    "copy_of": "0x08",
    "source": "d3_kalyxo_prison.slot3.txt",
-   "decoded_sha256": "2046af0bc870e8ca432f76c2b85eb250c873c0d1ed6383fc2044903123660b31"
+   "decoded_sha256": "e6dc75e25a21da8fb3cc0ea03bef10a9012b44889051513e848be784797cbaaa"
   }
  ],
  "sync_streams": [
