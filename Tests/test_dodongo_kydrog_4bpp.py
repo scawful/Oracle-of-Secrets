@@ -1023,7 +1023,7 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
             h.call_jsl(h.addr("KD_SetHdma"), db=0, x_flag=False)
 
         arm()
-        self.assertEqual(tuple(h.ppu_regs[r] for r in channel), (2, 0x0D, 0x40, 0xD3, 0x7E))
+        self.assertEqual(tuple(h.ppu_regs[r] for r in channel), (2, 0x0D, 0x40, 0xDE, 0x7E))
         self.assertEqual(h.ppu_regs[0x420C], 0xC0)
         h.write_wram16(0xA0, 0x1C8)
         arm()
@@ -1053,6 +1053,79 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         h.call_jsl(h.addr("KD_ApplyShot"))
         self.assertEqual(h.read_wram(0x4B), 0)
         self.assertEqual(h.read_wram(h.addr("KD_Shot")), 0)
+
+    def test_11_stampede_friendly_fire_and_summon_budget(self) -> None:
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+        h.write_wram(h.addr("KD_ImpactCooldown"), 24)
+        # Across the 256-pixel seam, a beetle on the same floor is in range.
+        for slot in (0, 2, 4, 6):
+            h.ram[0x0DD0 + slot] = 9
+            h.ram[0x0E20 + slot] = 0x26 if slot in (2, 4) else 0x92
+            h.ram[0x0D10 + slot] = 4 if slot else 254
+            h.ram[0x0D30 + slot] = 0x11 if slot else 0x10
+        h.ram[0x0F24] = 1
+        h.call_jsl(h.addr("KD_Stampede"))
+        self.assertEqual([h.ram[0x0DD0 + slot] for slot in (0, 2, 4, 6)], [9, 6, 9, 9])
+        self.assertEqual(h.ram[0x0DF2], 9)
+        h.call_jsl(h.addr("KD_BeetleRoom"))
+        self.assertFalse(h.cpu.c, "A dying beetle counts until its smoke is gone")
+        h.ram[0x0DD2] = 0
+        h.call_jsl(h.addr("KD_BeetleRoom"))
+        self.assertTrue(h.cpu.c)
+        h.ram[0x0DD0:0x0DDC] = bytes([9]) * 12
+        h.ram[0x0E22] = 0
+        h.call_jsl(h.addr("KD_BeetleRoom"))
+        self.assertTrue(h.cpu.c, "Four free slots admit one beetle")
+        h.ram[0x0DDC] = 9
+        h.call_jsl(h.addr("KD_BeetleRoom"))
+        self.assertFalse(h.cpu.c, "Keep three slots free")
+
+    def test_12_rubble_requires_ground_and_a_committed_goron_hit(self) -> None:
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+        h.write_wram(0x1B, 1)
+        for room, subtype, height, roll, punch, breaks in (
+            (0xC8, 0xD6, 4, 3, 0, False),
+            (0xC8, 0xD6, 0, 2, 0, False),
+            (0xC8, 0xD6, 0, 0, 8, False),
+            (0x1C8, 0xD6, 0, 3, 0, False),
+            (0xC8, 0, 0, 3, 0, False),
+            (0xC8, 0xD6, 0, 0, 7, True),
+            (0xC8, 0xD6, 0, 3, 0, True),
+        ):
+            with self.subTest(room=room, subtype=subtype, height=height, roll=roll, punch=punch):
+                h.write_wram16(0xA0, room)
+                h.ram[0x0E31] = subtype
+                h.ram[0x0F71] = height
+                h.ram[0x0E21] = 0xB7
+                h.write_wram(h.addr("Goron_RollState"), roll)
+                h.write_wram(h.addr("Goron_PunchTimer"), punch)
+                h.call_jsl(h.addr("KD_StrikeRubble"), y_reg=1)
+                self.assertEqual(h.ram[0x0E21], 0xEC if breaks else 0xB7)
+
+    def test_13_runner_only_provokes_an_early_charge_ahead_in_the_lane(self) -> None:
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+        h.ram[0x0ED0] = 2  # Opening attacks completed
+        h.ram[0x0D10], h.ram[0x0D30] = 0xFE, 0x10
+        h.ram[0x0D00], h.ram[0x0D20] = 0xF0, 0x18
+        for direction, dx, dy, trigger in (
+            (0, 0, 64, True), (1, 0, -64, True),
+            (2, -64, 0, True), (3, 64, 0, True),
+            (3, -32, 0, False), (3, 97, 0, False), (3, 24, 33, False),
+        ):
+            with self.subTest(direction=direction, dx=dx, dy=dy):
+                h.ram[0x0E30] = direction
+                h.ram[0x0DF0] = 48
+                h.write_wram16(0x22, 0x10FE + dx)
+                h.write_wram16(0x20, 0x18F0 + dy)
+                h.call_jsl(h.addr("KD_ReadRunner"))
+                self.assertEqual(h.ram[0x0DF0], 1 if trigger else 48)
+                self.assertEqual(h.ram[0x0D80], 0, "Walk still enters the existing charge windup")
 
 
 if __name__ == "__main__":

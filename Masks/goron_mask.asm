@@ -224,6 +224,11 @@ endif
       JSR Goron_HitMineswitch_Near
       BRL .next
 .not_msw
+if !DISABLE_SPRITES == 0
+    CMP.b #$B7 : BNE +
+    JSL KD_StrikeRubble : BCC + : BRL .next : +
+    LDA.w SprType,Y
+endif
     CMP.b #$D8 : BCC + : BRL .next : +
     LDA.w SprNbrOAM, Y : BPL + : BRL .next : +
 if !DISABLE_SPRITES == 0

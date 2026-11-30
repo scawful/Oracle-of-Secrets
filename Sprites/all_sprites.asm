@@ -484,6 +484,7 @@ incsrc "Sprites/Enemies/chain_chomp_opt.asm"
 
 ; Burnable doorway web ($B7): main code + tiles own fixed bank $36 slot
 ; $36F200-$36F7FF (pushpc/pullpc); Gust Jar helper emits into Bank $32.
+!KD_ARENA_RUBBLE = $D6 ; dynamic C8 debris, outside the placed-subtype range
 %log_start("dungeon_web", !LOG_SPRITES)
 incsrc "Sprites/Objects/dungeon_web.asm"
 %log_end("dungeon_web", !LOG_SPRITES)

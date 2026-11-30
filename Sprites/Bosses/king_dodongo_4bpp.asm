@@ -325,6 +325,7 @@ KingDodongo_Draw:
 
   BCC + : RTS : +             ; far side of the ring is outside OAM range
 
+  LDA.w SprAction,X : CMP.b #10 : BNE + : JSL KD_ImpactPose : +
   ; Belly tremble is strictly visual, including at a 256px screen seam.
   LDA.w SprAction,X : CMP.b #2 : BNE +
   REP #$20 : LDA.b $00 : INC : STA.b $00 : SEP #$20
@@ -688,11 +689,12 @@ KingDodongo_C8Main:
     JSL KD_WakeFrame
     JMP KingDodongo_Draw
   .fight
+  JSL KD_ReadRunner
   ; Dodongo handles his own movement, so the vanilla recoil handler never ticks this timer.
   LDA.w SprRecoil, X : BEQ + : DEC.w SprRecoil, X : +
   INC.w SprDelay, X
 
-  LDA.w SprAction, X : CMP.b #$0A : BCC +
+  LDA.w SprAction, X : CMP.b #11 : BCC +
     STZ.w SprAction, X
     LDA.b #$00
   +
@@ -736,11 +738,16 @@ KingDodongo_C8Main:
     dw KingDodongo_Dive-1        ; 7
     dw KingDodongo_Breach-1      ; 8
     dw KingDodongo_DiveTell-1    ; 9
+    dw KingDodongo_WallImpact-1  ; 10
 }
 
 ; -----------------------------------------------------------------------------
 ; Trigger boss death ($0DD0 = #$06) identically to vanilla $92 ($06EFE8).
 ; -----------------------------------------------------------------------------
+KingDodongo_WallImpact:
+  JSL KD_ImpactTick
+  RTS
+
 KingDodongo_GoronDefeat:
   JSR KingDodongo_TriggerBossDeath
   RTL
@@ -1325,6 +1332,7 @@ KingDodongo_ActRoll:
   LDA.b $02 : STA.w SprYSpeed, X
   JSL Sprite_MoveLong
 
+  JSL KD_Stampede : BCS .stay_rolling
   JSL KD_FurnaceImpact
   JSR KingDodongo_TurnAtCorner
   LDA.w SprTimerA, X : BNE .stay_rolling
@@ -1361,3 +1369,5 @@ assert pc() <= $710000, "KingDodongo Bank $70 overflowed into Bank $71 ($710000)
 pullpc
 
 incsrc "king_dodongo_chamber.asm"
+
+incsrc "king_dodongo_rockfall.asm"

@@ -1,23 +1,23 @@
 ; C8's BG1 contains the molten floor. BG2 owns the walkable ring, lip and
 ; collision. Publish a small tilemap delta and one complete HDMA table per frame.
 ; No camera or PPU effect is used as a source of reward coordinates.
-KD_CameraX    = $7ED300
-KD_CameraY    = $7ED302
-KD_Intro      = $7ED304 ; $FF waiting for room transition, 96..1 shot, 0 gameplay
-KD_Stamp      = $7ED305 ; previous BG1 WRAM byte offset, $FFFF = empty
-KD_StampDir   = $7ED307
-KD_QueueBytes = $7ED308 ; publish last, clear after VBlank consumes the list
-KD_Hdma       = $7ED309 ; $00 off, $40/$80 published table in bank $7E page $D3
-KD_HdmaOwned  = $7ED30A
-KD_SavedDma   = $7ED30B ; five channel-6 registers
-KD_ShotX      = $7ED310
-KD_ShotY      = $7ED312
-KD_Shot       = $7ED314 ; 1=framing, 2=last home frame
-KD_Visibility = $7ED315 ; player visibility on entry to the shot
-KD_Race       = $7ED316 ; 0 before clash, 1 on first opening, 2 after crossing
-KD_JawDir     = $7ED317
-KD_Intercept  = $7ED318 ; room-local coordinate along the chosen landing bank (word)
-KD_Queue      = $7ED400 ; at most twelve (VRAM word address, tile word) pairs
+KD_CameraX    = $7EDE00
+KD_CameraY    = $7EDE02
+KD_Intro      = $7EDE04 ; $FF waiting for room transition, 96..1 shot, 0 gameplay
+KD_Stamp      = $7EDE05 ; previous BG1 WRAM byte offset, $FFFF = empty
+KD_StampDir   = $7EDE07
+KD_QueueBytes = $7EDE08 ; publish last, clear after VBlank consumes the list
+KD_Hdma       = $7EDE09 ; $00 off, $40/$80 published table in bank $7E page $DE
+KD_HdmaOwned  = $7EDE0A
+KD_SavedDma   = $7EDE0B ; five channel-6 registers
+KD_ShotX      = $7EDE10
+KD_ShotY      = $7EDE12
+KD_Shot       = $7EDE14 ; 1=framing, 2=last home frame
+KD_Visibility = $7EDE15 ; player visibility on entry to the shot
+KD_Race       = $7EDE16 ; 0 before clash, 1 on first opening, 2 after crossing
+KD_JawDir     = $7EDE17
+KD_Intercept  = $7EDE18 ; room-local coordinate along the chosen landing bank (word)
+KD_Queue      = $7EDF00 ; at most twelve (VRAM word address, tile word) pairs
 assert MinishReturn_WramEnd <= KD_CameraX && KD_Queue+48 <= $7EE000
 
 pushpc
@@ -31,7 +31,7 @@ assert read4($73D000) == 0 && read4($73DFFC) == 0
 KD_InitScene:
   LDA.b #$FF : STA.l KD_Intro : STA.l KD_Stamp : STA.l KD_Stamp+1
   LDA.b #0 : STA.l KD_QueueBytes : STA.l KD_Hdma : STA.l KD_Shot
-  STA.l KD_Race : STA.l KD_JawDir
+  STA.l KD_Race : STA.l KD_JawDir : STA.l KD_ImpactCooldown
   RTL
 
 KD_SaveCamera:
@@ -104,6 +104,7 @@ KD_IntroShot:
 }
 
 KD_BeginFinish:
+  JSL KD_RemoveRubble
   JSR KD_SaveCamera
   LDA.b #$06 : STA.w SprAction,X
   LDA.b #$A0 : STA.w SprTimerA,X
@@ -402,19 +403,19 @@ KD_BuildWave:
   LDA.b $1A : LSR #2 : AND.b #3 : TAY
   LDA.b #8 : STA.b $06
 .wave
-  LDA.b #3 : STA.l $7ED300,X
+  LDA.b #3 : STA.l $7EDE00,X
   PHY : PHX : TYX
   REP #$20 : TXA : AND.w #7 : ASL : TAX
   LDA.l .offsets,X : CLC : ADC.b $E0
-  PLX : STA.l $7ED301,X : SEP #$20 : PLY
+  PLX : STA.l $7EDE01,X : SEP #$20 : PLY
   INX #3 : INY : DEC.b $06 : BNE .wave
   LDA.b #$7F : JSR .flat : LDA.b #$7F : JSR .flat
-  LDA.b #0 : STA.l $7ED300,X
+  LDA.b #0 : STA.l $7EDE00,X
   PLA : STA.l KD_Hdma
   PLY : PLX : RTS
 .flat
-  STA.l $7ED300,X
-  REP #$20 : LDA.b $E0 : STA.l $7ED301,X : SEP #$20
+  STA.l $7EDE00,X
+  REP #$20 : LDA.b $E0 : STA.l $7EDE01,X : SEP #$20
   INX #3 : RTS
 .offsets
   dw 0,2,5,3,0,-2,-4,-2
@@ -437,7 +438,7 @@ KD_BuildImpactWave:
 .start
   PHA : TAX : LDY.b #16
 .band
-  LDA.b #14 : STA.l $7ED300,X
+  LDA.b #14 : STA.l $7EDE00,X
   REP #$20 : LDA.b $0C : SEC : SBC.b $04 : PHP
   BPL + : EOR.w #$FFFF : INC : +
   SEC : SBC.b $06 : CLC : ADC.w #16
@@ -447,10 +448,10 @@ KD_BuildImpactWave:
   LSR #2 : ASL : PHX : TAX : LDA.l .offsets,X : PLX
 .store
   PLP : BPL + : EOR.w #$FFFF : INC : +
-  CLC : ADC.b $E0 : STA.l $7ED301,X
+  CLC : ADC.b $E0 : STA.l $7EDE01,X
   LDA.b $0C : CLC : ADC.w #14 : STA.b $0C
   SEP #$20 : INX #3 : DEY : BNE .band
-  LDA.b #0 : STA.l $7ED300,X
+  LDA.b #0 : STA.l $7EDE00,X
   PLA : STA.l KD_Hdma : PLY : PLX : RTS
 .offsets
   dw 0,-3,-6,-3,5,9,5,1
@@ -530,7 +531,7 @@ KD_SetHdma:
   LDA.b #2 : STA.w $4360
   LDA.b #$0D : STA.w $4361
   LDA.l KD_Hdma : STA.w $4362
-  LDA.b #$D3 : STA.w $4363
+  LDA.b #KD_CameraX>>8&$FF : STA.w $4363
   LDA.b #$7E : STA.w $4364
   LDA.b $9B : ORA.b #$40 : STA.w $420C : RTL
 .restore
@@ -665,7 +666,9 @@ KD_CallSouthBeetle:
 KD_CallWestBeetle:
   LDY.b #2
 KD_SpawnBeetle:
-  PHX : PHY : LDA.b #$26 : JSL Sprite_SpawnDynamically : BPL .place
+  PHX : PHY : JSL KD_BeetleRoom : BCC .full
+  LDA.b #$26 : JSL Sprite_SpawnDynamically : BPL .place
+.full
   PLY : PLX : RTL
 .place
   LDA.w SprFloor,X : STA.w SprFloor,Y
