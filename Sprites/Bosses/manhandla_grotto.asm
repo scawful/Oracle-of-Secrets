@@ -10,6 +10,8 @@
 !ManhandlaRush = 6
 !ManhandlaOpen = 7
 !ManhandlaSpore = $0A
+!ManhandlaNeckStretch = $12
+!ManhandlaNeckNearWall = $08
 
 pushpc
 !GrottoManhandlaGuard = 0
@@ -105,8 +107,9 @@ GrottoManhandla_Intro:
     LDA.b #Sprite_Manhandla
     JSL Sprite_SpawnDynamically : BMI .delay
     TXA : STA.w SprMiscA, Y
+    LDA.b #$00 : STA.w SprMiscF, Y
     LDA.w SprMiscD, X : INC A : STA.w SprMiscD, X : STA.w SprSubtype, Y
-    LDA.b #$03 : STA.w SprNbrOAM, Y
+    LDA.b #$08 : STA.w SprNbrOAM, Y     ; three jaw and up to six vine pieces
     LDA.b #$20 : STA.w SprHitbox, Y
     LDA.b #$01 : STA.w SprBump, Y
     LDA.b #$02 : STA.w SprHealth, Y
@@ -431,30 +434,52 @@ GrottoManhandla_Head:
   RTS
 }
 
-; In X=head, Y=parent. A frame bit opens the mouth, another extends the vine.
+; In X=head, Y=parent. SprMiscF is the jaw's added reach in pixels.
 GrottoManhandla_PlaceHead:
 {
   STZ.w SprFrame, X
+  STZ.b $0A
+  LDA.w SprTimerC, X : BNE .move
   LDA.w SprSubtype, X : ASL #3 : CLC : ADC.b $1A : AND.b #$18 : BNE +
     INC.w SprFrame, X
   +
-  LDA.w SprAction, Y : CMP.b #!ManhandlaHeadTell : BNE .idle
-  TXA : CMP.w SprMiscB, Y : BNE .idle
-    LDA.b #$03 : STA.w SprFrame, X
-  .idle
-  LDA.w SprTimerC, X : BEQ +
+  LDA.w SprAction, Y : CMP.b #!ManhandlaHeadTell : BNE .move
+  TXA : CMP.w SprMiscB, Y : BNE .move
+    JSR GrottoManhandla_NeckReach
+    STA.b $0A
+    LDA.w SprMiscF, X : CMP.b #$08 : BCC .close
+      LDA.b #$01 : STA.w SprFrame, X
+      BRA .move
+  .close
     STZ.w SprFrame, X
-  +
-  LDA.w SprSubtype, X : DEC A : ASL A
-  LDY.w SprFrame, X : CPY.b #$03 : BNE +
-    CLC : ADC.b #$08
-  +
-  PHA
-  LDY.w SprMiscA, X
+  .move
+  LDA.w SprMiscF, X : CMP.b $0A : BEQ .position
+    BCC .extend
+    DEC A : DEC A : BRA .store
+  .extend
+    INC A : INC A
+  .store
+    STA.w SprMiscF, X
+
+  .position
   LDA.w SprXH, Y : XBA : LDA.w SprX, Y : STA.b $04 : XBA : STA.b $05
   LDA.w SprYH, Y : XBA : LDA.w SprY, Y : STA.b $06 : XBA : STA.b $07
-  PLY
+  LDA.w SprSubtype, X : DEC A : ASL A : TAY
+  LDA.w SprMiscF, X : STA.b $0C : STZ.b $0D
+  CPY.b #$02 : BEQ .axis
+  CPY.b #$04 : BEQ .axis
+    REP #$20
+    LDA.b $0C : EOR.w #$FFFF : INC A : STA.b $0C
+    SEP #$20
+  .axis
+  TYA : AND.b #$02 : BEQ .vertical
   REP #$20
+  LDA.b $04 : CLC : ADC.b $0C : STA.b $04
+  BRA .offset
+  .vertical
+  REP #$20
+  LDA.b $06 : CLC : ADC.b $0C : STA.b $06
+  .offset
   LDA.b $04 : CLC : ADC.w .x, Y
   SEP #$20
   STA.w SprX, X : XBA : STA.w SprXH, X
@@ -465,9 +490,32 @@ GrottoManhandla_PlaceHead:
   LDY.w SprMiscA, X
   RTS
   .x
-  dw 0, 33, 0, -33, 0, 42, 0, -42
+  dw 0, 46, 0, -46
   .y
-  dw -27, 0, 27, 0, -36, 0, 36, 0
+  dw -40, 0, 42, 0
+}
+
+; Shorten side attacks in the narrow north glade and at the outer ends
+; of the east/west patrol. The other two jaws have clearance on the route.
+GrottoManhandla_NeckReach:
+{
+  LDA.w SprSubtype, X : AND.b #$01 : BNE .full
+  LDA.w SprYH, Y : XBA : LDA.w SprY, Y
+  REP #$20
+  CMP.w #$0AC0
+  SEP #$20
+  BCC .short
+  LDA.w SprXH, Y : XBA : LDA.w SprX, Y
+  REP #$20
+  CMP.w #$1490 : BCC .edge
+  CMP.w #$1568 : BCS .edge
+  SEP #$20
+  .full
+    LDA.b #!ManhandlaNeckStretch : RTS
+  .edge
+    SEP #$20
+  .short
+    LDA.b #!ManhandlaNeckNearWall : RTS
 }
 
 GrottoManhandla_SpawnSpore:
@@ -597,7 +645,7 @@ GrottoManhandla_Draw:
     LDA.w SprFrame, X : AND.b #$01 : ORA.b $06 : TAY
     LDA.w .mouth_table, Y : STA.b $06
     LDA.w SprSubtype, X : AND.b #$01 : EOR.b #$01
-    CLC : ADC.b #$03
+    CLC : ADC.b #$02
     BRA .draw
   .body
     LDA.w SprAction, X : CMP.b #!ManhandlaRushTell : BEQ .quiver
@@ -664,6 +712,10 @@ GrottoManhandla_Draw:
     INX : INX : INX : INX
     DEC.b $07 : BNE .piece
   PLX
+  LDA.w SprSubtype, X : BEQ .done
+  CMP.b #!ManhandlaSpore : BEQ .done
+  JMP GrottoManhandla_DrawNeck
+  .done
   RTS
 
   ; Piece record: signed x, signed y, 16x16 CHR, XOR into priority 3, page 1, OBJ palette 3.
@@ -681,27 +733,128 @@ GrottoManhandla_Draw:
   .spore_1
   db   0,  0,$EE,$00
   .north_open
-  db   0, -8,$C6,$80,   0,  8,$C4,$80,   0, 14,$EA,$80
+  db   0, -8,$C6,$80,   0,  8,$C4,$80
   .north_closed
-  db   0, -8,$CA,$80,   0,  8,$C8,$80,   0, 14,$EA,$80
+  db   0, -8,$CA,$80,   0,  8,$C8,$80
   .east_open
-  db  -3, -1,$CC,$00,   0,  5,$CE,$00,   3, -5,$E0,$00, -17,  0,$E8,$00
+  db  -3, -1,$CC,$00,   0,  5,$CE,$00,   3, -5,$E0,$00
   .east_closed
-  db  -4, -2,$E2,$00,  -2,  1,$E4,$00,   4, -1,$E6,$00, -17,  0,$E8,$00
+  db  -4, -2,$E2,$00,  -2,  1,$E4,$00,   4, -1,$E6,$00
   .south_open
-  db   0, -8,$C4,$00,   0,  8,$C6,$00,   0,-17,$EA,$00
+  db   0, -8,$C4,$00,   0,  8,$C6,$00
   .south_closed
-  db   0, -8,$C8,$00,   0,  8,$CA,$00,   0,-17,$EA,$00
+  db   0, -8,$C8,$00,   0,  8,$CA,$00
   .west_open
-  db   3, -1,$CC,$40,   0,  5,$CE,$40,  -3, -5,$E0,$40,  17,  0,$E8,$40
+  db   3, -1,$CC,$40,   0,  5,$CE,$40,  -3, -5,$E0,$40
   .west_closed
-  db   4, -2,$E2,$40,   2,  1,$E4,$40,  -4, -1,$E6,$40,  17,  0,$E8,$40
+  db   4, -2,$E2,$40,   2,  1,$E4,$40,  -4, -1,$E6,$40
   .mouth_table
   db .north_closed-.poses, .north_open-.poses
   db .east_closed-.poses, .east_open-.poses
   db .south_closed-.poses, .south_open-.poses
   db .west_closed-.poses, .west_open-.poses
   assert .mouth_table-.poses < 256
+}
+
+; Draw the vine back to its attachment point with up to six small OBJ pieces.
+; In X=head, Y=next OAM byte. $00/$02 still hold the jaw's screen position.
+GrottoManhandla_DrawNeck:
+{
+  STY.b $0E
+  LDA.w SprMiscF, X : STA.b $0F
+  LDA.w SprSubtype, X : DEC A : ASL A : TAY
+  REP #$20
+  LDA.b $00 : CLC : ADC.w .start_x, Y : STA.b $04
+  LDA.b $02 : CLC : ADC.w .start_y, Y : STA.b $06
+  LDA.w .direction_x, Y : STA.b $08
+  LDA.w .direction_y, Y : STA.b $0C
+  SEP #$20
+  TYA : LSR A : TAY
+  LDA.w .length, Y : CLC : ADC.b $0F : STA.b $0F
+  LDA.w .tile, Y : STA.b $0A
+  LDA.w .flip, Y : EOR.b #$10 : EOR.b $0B : STA.b $0B
+  PHX
+  LDA.w .bend_start, Y : TAX
+  LDY.b $0E
+
+  .joint
+    REP #$20
+    LDA.b $04 : CLC : ADC.w .bend_x, X : STA.b $00
+    LDA.b $06 : CLC : ADC.w .bend_y, X : STA.b $02
+    CLC : ADC.w #$0008 : CMP.w #$00E8
+    SEP #$20
+    BCS .hide
+    REP #$20
+    LDA.b $00 : CLC : ADC.w #$0008 : CMP.w #$0108
+    SEP #$20
+    BCS .hide
+      LDA.b $00 : STA.b ($90), Y : INY
+      LDA.b $02 : STA.b ($90), Y
+      BRA .art
+    .hide
+      INY : LDA.b #$F0 : STA.b ($90), Y
+    .art
+    INY : LDA.b $0A : STA.b ($90), Y
+    INY : LDA.b $0B : STA.b ($90), Y
+    PHY
+    TYA : LSR A : LSR A : TAY
+    LDA.b $01 : AND.b #$01 : STA.b ($92), Y
+    PLY : INY
+
+    LDA.b $0F : BEQ .done
+    CMP.b #$07 : BCC .short_step
+      SBC.b #$07 : STA.b $0F
+      LDA.b #$07
+      BRA .distance
+    .short_step
+      STZ.b $0F
+    .distance
+    ; The last step may be short. The root stays attached at every reach.
+    STA.b $00 : STZ.b $01
+    REP #$20
+    LDA.b $08 : BEQ .y_step : BMI .left
+      LDA.b $04 : CLC : ADC.b $00 : STA.b $04 : BRA .next
+    .left
+      LDA.b $04 : SEC : SBC.b $00 : STA.b $04 : BRA .next
+    .y_step
+    LDA.b $0C : BMI .up
+      LDA.b $06 : CLC : ADC.b $00 : STA.b $06 : BRA .next
+    .up
+      LDA.b $06 : SEC : SBC.b $00 : STA.b $06
+    .next
+    SEP #$20
+    INX : INX
+    BRL .joint
+  .done
+  PLX
+  RTS
+
+  .start_x
+  dw 4, -6, 4, 13
+  .start_y
+  dw 14, 3, -6, 3
+  .direction_x
+  dw 0, -1, 0, 1
+  .direction_y
+  dw 1, 0, -1, 0
+  .length
+  db 11, 16, 16, 16
+  .tile
+  db $EA, $E8, $EA, $E8
+  .flip
+  db $80, $00, $00, $40
+  .bend_start
+  db 0, 12, 24, 36
+  .bend_x
+  dw 0, -2, -3, -2, 0, 0
+  dw 0,  0,  0,  0, 0, 0
+  dw 0,  2,  3,  2, 0, 0
+  dw 0,  0,  0,  0, 0, 0
+  .bend_y
+  dw 0,  0,  0,  0, 0, 0
+  dw 0, -2, -3, -2, 0, 0
+  dw 0,  0,  0,  0, 0, 0
+  dw 0,  2,  3,  2, 0, 0
 }
 
 GrottoManhandla_LoadPalette:
