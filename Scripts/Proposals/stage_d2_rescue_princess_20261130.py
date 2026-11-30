@@ -8,9 +8,10 @@ scawful picked this direction on 2026-11-30. The stager:
   - $5F: both Helmet Chuchus (slot-0 sheet $1F, no longer loaded) go; the
     Deku Butler ($A0 subtype 1) stands ahead of the entrance and one mini
     Moldorm takes the chest alcove;
-  - $2E: the Deku Princess ($A0 subtype 2) stands beside the Boss Key door;
-  - Deku Flower pads ($77) in $1E, $4E and $8F. Bank $09 sprite data has no
-    room to grow a list, so each pad replaces one sprite in its room.
+  - $2E: the Deku Princess ($A0 subtype 2) stands beside the Boss Key door.
+    Bank $09 sprite data has no room to grow a list, so swaps keep each
+    room's sprite count. Deku Flower pads are scawful's to place (the pits
+    are tuned for Roc's Feather).
 
 Sprite edits go through z3ed (dry-run unless --apply). Byte patches are
 compare-and-swap. Refuses the live project ROM, Roms/ and DevBuilds/.
@@ -42,10 +43,6 @@ HEADER_SPRITESET_CAS = {0x5F: 31, 0x2E: 19}
 REMOVE = [
     (0x5F, 24, 23, 0x05),
     (0x5F, 5, 4, 0x05),
-    # Bank $09 sprite data is full, so each pad takes the slot of one sprite.
-    (0x1E, 10, 20, 0x86),  # third Deku Baba, on the small island
-    (0x4E, 7, 21, 0x05),   # corridor Helmet Chuchu
-    (0x8F, 13, 16, 0x18),  # stray mini Moldorm inside the wall
 ]
 
 # (room, sprite id, x, y, subtype, note)
@@ -53,9 +50,6 @@ PLACE = [
     (0x5F, 0xA0, 24, 22, 1, "Deku Butler ahead of the entrance"),
     (0x5F, 0x18, 8, 9, 0, "mini Moldorm in the chest alcove"),
     (0x2E, 0xA0, 22, 20, 2, "Deku Princess beside the Boss Key door"),
-    (0x1E, 0x77, 7, 22, 0, "Deku Flower on the south-west landing"),
-    (0x4E, 0x77, 4, 9, 0, "Deku Flower below the chest island"),
-    (0x8F, 0x77, 24, 12, 0, "Deku Flower south of the Boss Key moat"),
 ]
 
 

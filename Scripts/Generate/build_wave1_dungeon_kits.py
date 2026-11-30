@@ -157,6 +157,9 @@ class DungeonSpec:
     dark_passage: bool = False
     grandexit_style: str = "mdhc"  # "mdhc" | "south_door"
     blank_chars: tuple[int, ...] = ()
+    # Wall bands wrap round convex corners (scawful, 2026-11-30: D2 outer
+    # corners drew as flat boxes). D4 still uses the old layout.
+    convex_corner_wrap: bool = False
 
 
 # Exact non-wall + floor + ceiling chars derived from full z3ed all-states traces
@@ -187,6 +190,7 @@ D4_CEIL_DARK  = ["$1040", "$1CA0", "$2920", "$31A4", "$3E2A", "$0842", "$0842"]
 WAVE1_SPECS: tuple[DungeonSpec, ...] = (
     DungeonSpec(
         kit_id="d2_tail_palace",
+        convex_corner_wrap=True,
         profile_id=21,
         profile_name="d2_tail_palace",
         group_name="d2_tail",
@@ -503,9 +507,14 @@ class PoolAllocator:
 
 def _build_corner_grid(
     hor: TileGrid, ver: TileGrid, seams: list[Tile8], *,
-    east: bool, south: bool, flip_hor: bool, flip_ver: bool,
+    east: bool, south: bool, flip_hor: bool, flip_ver: bool, concave: bool = True,
 ) -> list[list[Tile8]]:
-    """Build 4x4 Tile8 grid matching _wall_motifs miter corner orientation."""
+    """Build 4x4 Tile8 grid matching _wall_motifs miter corner orientation.
+
+    A convex corner (floor wraps the wall block, $104-$107/$10C-$10F) takes its
+    straight strips from the opposite triangles to a room corner, the same rule
+    its seam tiles are drawn with.
+    """
     grid: list[list[Tile8]] = [[None] * 4 for _ in range(4)]  # type: ignore[list-item]
     for y in range(4):
         for x in range(4):
@@ -513,7 +522,7 @@ def _build_corner_grid(
             v = 3 - y if south else y
             if u == v:
                 grid[y][x] = seams[u]
-            elif u > v:
+            elif (u > v) == concave:
                 t = hor[y][x % 2]
                 grid[y][x] = d6b._hflip_tile(t) if flip_hor else t
             else:
@@ -820,7 +829,10 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
         ("10F", ls, le, l_inner_t[3], True,  True,  False, False, 4),
     ]
     for cid, hor, ver, seams, east, south, fh, fv, pal in corner_specs:
-        cgrid = _build_corner_grid(hor, ver, seams, east=east, south=south, flip_hor=fh, flip_ver=fv)
+        # $104-$107 and $10C-$10F are the convex corners.
+        convex = spec.convex_corner_wrap and int(cid, 16) & 0x4 != 0
+        cgrid = _build_corner_grid(
+            hor, ver, seams, east=east, south=south, flip_hor=fh, flip_ver=fv, concave=not convex)
         cwords = []
         for col in range(4):
             for row in range(4):
@@ -829,6 +841,12 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
                     (not south and row == 3 and (east and col == 0 or not east and col == 3))
                     or (south and row == 0 and (east and col == 0 or not east and col == 3))
                 ) else 0x01
+                if convex:
+                    # The floor-side row and column are the straight walls'
+                    # walkable lip tiles; keep their type so they dedupe.
+                    u = 3 - col if east else col
+                    v = 3 - row if south else row
+                    edge_tt = 0x00 if 3 in (u, v) else 0x01
                 cwords.append(alloc.alloc_tile(cgrid[row][col], pal, "wall", (1, 3, 2), tile_type=edge_tt))
         words_classes[cid] = cwords
 
