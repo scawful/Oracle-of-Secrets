@@ -40,6 +40,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import build_d6_goron_kits as d6b  # noqa: E402
 import build_wave1_dungeon_kits as w1  # noqa: E402
 import gen_wall_profiles as gwp  # noqa: E402
+import interiors_mc_common as imc  # noqa: E402
 import lz2  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
 import sheet_codec  # noqa: E402
@@ -780,6 +781,15 @@ def _write_dfr1_pair(
 ) -> int:
     dfr_dir = MC_KITS_DIR / dfr_subdir
     dfr_dir.mkdir(parents=True, exist_ok=True)
+    # Inter-room stairs: the kit's own Passage_N frame around the vanilla stair
+    # interiors (the md01 stair crops read as a flat slab / mismatched jambs).
+    # The crop tiles stay allocated so tile numbering is unchanged.
+    pas_l, up_l, dn_l = f"{prefix}_Passage_N", f"{prefix}_StairUp_N", f"{prefix}_StairDown_N"
+    if pas_l in stamps_asm and up_l in stamps_asm and dn_l in stamps_asm:
+        up_w, dn_w = imc.vanilla_stair_words(stamps_asm[pas_l])
+        for lab, words in ((up_l, up_w), (dn_l, dn_w)):
+            stamps_asm[lab] = words
+            stamps_json[lab] = {**stamps_json[lab], "words": words}
     native_patterns: dict[str, str] = {}
     for off_hex, base_stamp in native_offsets.items():
         # Alias Steelshutter_* directly to Shutter_* to save 192 B/set cleanly

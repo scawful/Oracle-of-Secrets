@@ -636,6 +636,34 @@ def make_stair_door_grids(
     return up, dn
 
 
+def vanilla_stair_words(passage_n: list[str], width: int = 6) -> tuple[list[str], list[str]]:
+    """Kit Passage_N (flat 6x4 hex words, no '$') -> StairUp_N / StairDown_N words.
+
+    Same recipe as make_stair_door_grids: the kit's own N door frame around the
+    vanilla Slot 0 stair interiors ($02E/$02F/$03E/$03F up, $1EF/$019/$01A down),
+    drawn in the frame's palette. Vanilla $1EF only reads as a dark opening on
+    Pal 2, so a frame on another palette keeps its own passage shadow row there.
+    The outer columns of these md01-cut passages are md01 wall pieces, so they
+    become $FFFE (EstateDoor_Stamp keeps the room's own wall word there).
+    """
+    probe = passage_n[2 * width + 2]
+    pal = 0x0800 if probe.upper() == "FFFF" else int(probe, 16) & 0x1C00
+
+    def put(cells: dict[tuple[int, int], int]) -> list[str]:
+        out = list(passage_n)
+        for (r, c), v in cells.items():
+            out[r * width + c] = f"{(v & ~0x1C00) | pal:04X}"
+        for r in range(len(out) // width):
+            out[r * width] = out[r * width + width - 1] = "FFFE"
+        return out
+
+    up = put({(2, 2): 0x082E, (2, 3): 0x082F, (3, 2): 0x083E, (3, 3): 0x083F})
+    dn_cells = {(3, 2): 0x0819, (3, 3): 0x081A}
+    if pal == 0x0800:
+        dn_cells.update({(2, 2): 0x09EF, (2, 3): 0x09EF})
+    return up, put(dn_cells)
+
+
 def make_grandexit_s_from_passage_s(passage_s_words: list[list[str]]) -> list[list[str]]:
     """Expand a 6x4 Passage_S into a 10x6 grand exit fallback when no dedicated royal arch is needed."""
     out: list[list[str]] = []

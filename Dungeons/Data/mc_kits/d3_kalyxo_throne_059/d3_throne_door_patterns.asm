@@ -56,15 +56,15 @@ D3ThroneArt_Shutter_E:
   dw $D422, $D420, $D401, $F428
   dw $D435, $D437, $D430, $FFFF
 D3ThroneArt_StairUp_N:
-  dw $FFFF, $343A, $340C, $740C, $743A, $FFFF
-  dw $141C, $141B, $140B, $540B, $541B, $541C
-  dw $1411, $1429, $1404, $1410, $5429, $5411
-  dw $141E, $1423, $1427, $5427, $5423, $541E
+  dw $FFFE, $343A, $340C, $740C, $743A, $FFFE
+  dw $FFFE, $141B, $140B, $540B, $541B, $FFFE
+  dw $FFFE, $1429, $142E, $142F, $5429, $FFFE
+  dw $FFFE, $1423, $143E, $143F, $5423, $FFFE
 D3ThroneArt_StairDown_N:
-  dw $FFFF, $343A, $340C, $740C, $743A, $FFFF
-  dw $141C, $141B, $140B, $540B, $541B, $541C
-  dw $1411, $1429, $1434, $142B, $5429, $5411
-  dw $141E, $1423, $1402, $1405, $5423, $541E
+  dw $FFFE, $343A, $340C, $740C, $743A, $FFFE
+  dw $FFFE, $141B, $140B, $540B, $541B, $FFFE
+  dw $FFFE, $1429, $140E, $140E, $5429, $FFFE
+  dw $FFFE, $1423, $1419, $141A, $5423, $FFFE
 D3ThroneDoor_PatternLookup:
   dw $2716, D3ThroneArt_Passage_N
   dw $28F6, D3ThroneArt_Passage_N
