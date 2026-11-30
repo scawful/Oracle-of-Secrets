@@ -229,7 +229,7 @@ Test_PatternGrid_PreserveFF:
         pc_hdr = _snes_to_pc(0x739000)
         self.assertEqual(self.base_rom_bytes[pc_hdr : pc_hdr + 4], b"OOSO")
         ver, count, stride, flags = struct.unpack_from("<HHHH", self.base_rom_bytes, pc_hdr + 4)
-        self.assertEqual((ver, count, stride, flags), (1, 0x001F, 16, 1))
+        self.assertEqual((ver, count, stride, flags), (1, 0x0021, 16, 1))
         self.assertGreaterEqual(self.labels["ExpandedObj_Dispatch"], 0x739000)
         self.assertLessEqual(self.labels["ExpandedObj_Bank73_End"], 0x73D000)
 
@@ -244,7 +244,7 @@ Test_PatternGrid_PreserveFF:
         by_id = {int(o["id"], 16): o for o in doc["objects"]}
         self.assertEqual(
             sorted(by_id.keys()),
-            [0x001, 0x002, 0x003] + list(range(0x010, 0x01F)),
+            [0x001, 0x002, 0x003] + list(range(0x010, 0x021)),
         )
 
         fp_path = ROOT / "Dungeons" / "Objects" / "Data" / "minish" / "resident_fingerprints.json"
