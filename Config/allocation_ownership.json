@@ -546,6 +546,14 @@
     "shared:Dungeons/Data/mc_kits/s3_courage/s3_courage_door_patterns.asm": {
       "source_set": "shared",
       "path": "Dungeons/Data/mc_kits/s3_courage/s3_courage_door_patterns.asm"
+    },
+    "shared:Core/message.asm": {
+      "source_set": "shared",
+      "path": "Core/message.asm"
+    },
+    "shared:Sprites/Enemies/giant_helmet_chuchu.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/giant_helmet_chuchu.asm"
     }
   },
   "claims": [
@@ -5640,6 +5648,76 @@
       ],
       "anchors": [
         "org $63B800 ; @manifest-org-bank=0x63"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "expanded_message_data_bank2f",
+      "owner": "Expanded message data, Minish tutorials and finale Triforce speech (Bank $2F, sole owner)",
+      "space": "snes_rom",
+      "base": 3112998,
+      "size": 32218,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Read-only message text reached by the MessageExpand loader ($2F8000) after the vanilla $0E region; yaze/z3ed read the bank at $2F8000-$2FFFFF.",
+      "reset": "ROM-only data; bounded by assert pc() <= $2FFE00 (Core/progression.asm owns $2FFE00+). No other code may emit here.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/message.asm"
+      ],
+      "anchors": [
+        "org $2F8026",
+        "MessageExpandedData:",
+        "assert pc() <= $2FFE00"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "giant_helmet_chuchu_bank2b",
+      "owner": "Giant Helmet ChuChu miniboss and Helmet ChuChu gust/slot helpers (moved out of Bank $2F)",
+      "space": "snes_rom",
+      "base": 2881024,
+      "size": 2560,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Static sprite code; PHK : PLB sets DBR to its own bank, so the bank must stay < $40 (low WRAM mirror). Dream Entry FX ($2BF000) asserts below $2BF600.",
+      "reset": "ROM-only code; bounded by assert pc() <= $2C0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/all_sprites.asm",
+        "shared:Sprites/Enemies/giant_helmet_chuchu.asm"
+      ],
+      "anchors": [
+        "org $2BF600",
+        "GiantHelmetChuchu_CodeStart:",
+        "GiantHelmetChuchu_CodeEnd:"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "far_sprite_tail_bank2e",
+      "owner": "Manhandla spawn/DMA helpers, Impa and Business Scrub shield (moved out of Bank $2F)",
+      "space": "snes_rom",
+      "base": 3057664,
+      "size": 2048,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Static sprite code in Bank $2E after the menu (< $40 low WRAM mirror); D1BossGfx_NmiUpload is called from NMI via JSL |$800000. Menu asserts below $2EA800; D7 Farore owns $2EB000.",
+      "reset": "ROM-only code; bounded by assert pc() <= $2EB000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/Bosses/manhandla.asm",
+        "shared:Sprites/all_sprites.asm"
+      ],
+      "anchors": [
+        "org $2EA800",
+        "Manhandla_FarHelpersStart:",
+        "Manhandla_FarHelpersEnd:",
+        "Act1FarTail_End:"
       ],
       "aliases": []
     }
