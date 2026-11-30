@@ -2,13 +2,18 @@
 """Stage the four-quadrant Dodongo room into a new private authoring copy."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
 PLAN = Path(__file__).resolve().parents[2] / "Data/dungeons/d6_goron_mines/king_dodongo_chamber.json"
-BASE_SHA1 = "f18b8df805674654f4f56602dfc131e3d6ed1c94"
+BASE_SHA1 = {
+    "f18b8df805674654f4f56602dfc131e3d6ed1c94",  # original chamber authoring base
+    "d80c06262febc47ff57ebbd0630e5b54ccfe55a4",  # project after partner-door edits
+}
+C8_STREAM_SHA256 = "e8006af773a10a4ebc522a0c7e229d4e6411f0bba34ae61ffcdb2cde518db8e4"
 
 
 def main():
@@ -16,8 +21,8 @@ def main():
     for name in ("source", "manifest", "output"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
-    if hashlib.sha1(args.source.read_bytes()).hexdigest() != BASE_SHA1:
-        parser.error("The plan requires the November 28 f18b8df8 authoring base")
+    if hashlib.sha1(args.source.read_bytes()).hexdigest() not in BASE_SHA1:
+        parser.error("Unverified authoring base for the C8 room plan")
     if args.output.exists():
         parser.error("Choose a new output path")
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
@@ -27,8 +32,17 @@ def main():
         for key, value in (("layout", 7), ("floor2", 11)):
             subprocess.run(["z3ed", "dungeon-set-room-property", *common,
                             f"--property={key}", f"--value={value:#x}"], check=True)
-        subprocess.run(["z3ed", "dungeon-apply-object-plan", *common,
-                        f"--object-plan={PLAN}", "--write"], check=True)
+        # Room-property writes precede object staging. Bind the plan to these
+        # exact bytes, then check the original C8 stream before the write.
+        plan = json.loads(PLAN.read_text())
+        plan["rom_sha256"] = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        bound_plan = Path(tmp) / "c8.json"
+        bound_plan.write_text(json.dumps(plan))
+        apply = ["z3ed", "dungeon-apply-object-plan", *common, f"--object-plan={bound_plan}"]
+        preview = json.loads(subprocess.check_output(apply, text=True))
+        if preview["source_stream_sha256"] != C8_STREAM_SHA256:
+            raise ValueError("C8 object stream diverged from the reviewed chamber")
+        subprocess.run([*apply, "--write"], check=True)
         room = bytearray(candidate.read_bytes())
         # Native header byte 0 controls BG2. z3ed exposes floor2 and layout separately.
         table = 0x110000
