@@ -76,15 +76,15 @@ D3DungeonArt_Shutter_E:
   dw $C86F, $C856, $C876, $E844
   dw $C877, $C848, $C847, $FFFF
 D3DungeonArt_StairUp_N:
-  dw $FFFF, $287C, $2849, $284B, $687C, $FFFF
-  dw $0857, $084A, $085B, $485B, $484A, $4857
-  dw $0872, $0873, $0862, $0863, $4873, $4872
-  dw $0865, $0875, $084C, $484C, $4875, $4865
+  dw $FFFE, $287C, $2849, $284B, $687C, $FFFE
+  dw $FFFE, $084A, $085B, $485B, $484A, $FFFE
+  dw $FFFE, $0873, $082E, $082F, $4873, $FFFE
+  dw $FFFE, $0875, $083E, $083F, $4875, $FFFE
 D3DungeonArt_StairDown_N:
-  dw $FFFF, $287C, $2849, $284B, $687C, $FFFF
-  dw $0857, $084A, $085B, $485B, $484A, $4857
-  dw $0872, $0873, $0846, $0842, $4873, $4872
-  dw $0865, $0875, $087F, $0843, $4875, $4865
+  dw $FFFE, $287C, $2849, $284B, $687C, $FFFE
+  dw $FFFE, $084A, $085B, $485B, $484A, $FFFE
+  dw $FFFE, $0873, $09EF, $09EF, $4873, $FFFE
+  dw $FFFE, $0875, $0819, $081A, $4875, $FFFE
 D3DungeonArt_Sealed_W:
   dw $1453, $1466, $1450, $1451
   dw $1478, $1466, $1479, $1464

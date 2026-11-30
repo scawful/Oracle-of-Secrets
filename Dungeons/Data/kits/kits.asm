@@ -464,7 +464,8 @@ assert read1(($220000|read2($228000+$134))+2) == $08 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$154))+2) == $08 && read1($0ED460+(read1(($220000|read2($228000+$154))+1)*4)) == $12, "room $0AA header no longer matches kit s1_shrine_wisdom"
 assert read1(($220000|read2($228000+$174))+2) == $08 && read1($0ED460+(read1(($220000|read2($228000+$174))+1)*4)) == $12, "room $0BA header no longer matches kit s1_shrine_wisdom"
 assert read1(($220000|read2($228000+$194))+2) == $08 && read1($0ED460+(read1(($220000|read2($228000+$194))+1)*4)) == $12, "room $0CA header no longer matches kit s1_shrine_wisdom"
-assert read1($00E0B4) == $01, "kit s1_shrine_wisdom slot 1 source is not sheet $01"
+assert read1($00E0B3) == $61, "kit s1_shrine_wisdom slot 0: base main group changed (rewritten to $0A)"
+assert read1($00E0B4) == $01, "kit s1_shrine_wisdom slot 1: base main group changed (rewritten to $01)"
 assert read1($00DDB7) == $62, "kit s1_shrine_wisdom slot 3 source is not sheet $62"
 assert read1($00DDB9) == $26, "kit s1_shrine_wisdom slot 5 source is not sheet $26"
 assert read1($00DDBA) == $1B, "kit s1_shrine_wisdom slot 6 source is not sheet $1B"
@@ -551,7 +552,7 @@ org $62E000
 !WallSel_RowRemapTableBytes = 55
 !WallSel_SyncRemapTableBytes = 12
 !WallSel_ExpandedPalTableBytes = 144
-!WallSel_SyncStreamTableBytes = 725
+!WallSel_SyncStreamTableBytes = 730
 !WallSel_DoorFrameStyleTableBytes = 520
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
@@ -1344,6 +1345,7 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $8C, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $A0, $01 : dl WallSel_KitRemap_lw_houses_timber_slot1
   db $A0, $13 : dl WallSel_KitRemap_lw_houses_timber_slot2
+  db $9A, $0A : dl WallSel_KitRemap_s1_shrine_wisdom_slot0
   db $9A, $01 : dl WallSel_KitRemap_s1_shrine_wisdom_slot1
   db $9A, $62 : dl WallSel_KitRemap_s1_shrine_wisdom_slot3
   db $9A, $26 : dl WallSel_KitRemap_s1_shrine_wisdom_slot5
@@ -1657,26 +1659,28 @@ WallSel_KitRemap_dragon_ship_timber_slot3:  ; dragon_ship_timber slot 3
   incbin "Dungeons/Data/kits/dragon_ship_timber.slot3.lz2"
 assert pc() <= $71D600, "bank $71 slice 1 kit streams exceeded $71C000-$71D5FF"
 org $72C000
-WallSel_KitRemap_s1_shrine_wisdom_slot1:  ; s1_shrine_wisdom slot 1
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot1.lz2"
-WallSel_KitRemap_s1_shrine_wisdom_slot6:  ; s1_shrine_wisdom slot 6
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot6.lz2"
+WallSel_KitRemap_s1_shrine_wisdom_slot0:  ; s1_shrine_wisdom slot 0
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot0.lz2"
+WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
+  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $72C800, "bank $72 slice 0 kit streams exceeded $72C000-$72C7FF"
 org $72CC80
+WallSel_KitRemap_s1_shrine_wisdom_slot1:  ; s1_shrine_wisdom slot 1
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot1.lz2"
 WallSel_KitRemap_s1_shrine_wisdom_slot3:  ; s1_shrine_wisdom slot 3
   incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot3.lz2"
 WallSel_KitRemap_s1_shrine_wisdom_slot5:  ; s1_shrine_wisdom slot 5
   incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot5.lz2"
+WallSel_KitRemap_s1_shrine_wisdom_slot6:  ; s1_shrine_wisdom slot 6
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot6.lz2"
 WallSel_KitRemap_shrine_power_lava_slot1:  ; shrine_power_lava slot 1
   incbin "Dungeons/Data/kits/shrine_power_lava.slot1.lz2"
 WallSel_KitRemap_shrine_power_lava_slot3:  ; shrine_power_lava slot 3
   incbin "Dungeons/Data/kits/shrine_power_lava.slot3.lz2"
-WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
-  incbin "Dungeons/Data/kits/shrine_power_lava.slot5.lz2"
 assert pc() <= $72E600, "bank $72 slice 1 kit streams exceeded $72CC80-$72E5FF"
 org $649900
-WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
-  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
+WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
+  incbin "Dungeons/Data/kits/shrine_power_lava.slot5.lz2"
 assert pc() <= $64A000, "bank $72 slice 2 kit streams exceeded $649900-$649FFF"
 org $74DD00
 WallSel_KitRemap_d1_grotto_v6_slot0:  ; d1_grotto_v6 slot 0

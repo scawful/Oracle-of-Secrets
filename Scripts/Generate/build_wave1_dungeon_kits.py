@@ -44,6 +44,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import build_d6_goron_kits as d6b  # noqa: E402
 import gen_wall_profiles as gwp  # noqa: E402
+import interiors_mc_common as imc  # noqa: E402
 import lz2  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
 import mcgfx_object_catalog as mcgfx  # noqa: E402
@@ -157,6 +158,9 @@ class DungeonSpec:
     dark_passage: bool = False
     grandexit_style: str = "mdhc"  # "mdhc" | "south_door"
     blank_chars: tuple[int, ...] = ()
+    # Inter-room stairs = the kit's own Passage_N frame around the vanilla stair
+    # interiors (interiors_mc_common.vanilla_stair_words) instead of the md01 crops.
+    vanilla_stairs: bool = False
 
 
 # Exact non-wall + floor + ceiling chars derived from full z3ed all-states traces
@@ -246,6 +250,7 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
         },
         # Closed key stairs draw the key door (vanilla obj27BE == obj278E).
         extra_native_offsets={"27BE": "Key_N"},
+        vanilla_stairs=True,
     ),
     DungeonSpec(
         kit_id="zora_dark_v10",
@@ -740,6 +745,12 @@ def _build_dfr1_stamps(
         label = f"{prefix}_{sname}"
         stamps_json[label] = {"width": w, "height": h, "words": words}
         stamps_asm[label] = words
+    if spec.vanilla_stairs:
+        # The md01 crop tiles above stay allocated, so tile numbering is unchanged.
+        up_w, dn_w = imc.vanilla_stair_words(stamps_asm[f"{prefix}_Passage_N"])
+        for lab, words in ((f"{prefix}_StairUp_N", up_w), (f"{prefix}_StairDown_N", dn_w)):
+            stamps_json[lab] = {**stamps_json[lab], "words": words}
+            stamps_asm[lab] = words
     return stamps_json, stamps_asm
 
 
