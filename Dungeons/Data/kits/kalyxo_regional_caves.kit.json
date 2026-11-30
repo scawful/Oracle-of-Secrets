@@ -40,7 +40,7 @@
    "remap_from": "0x02",
    "copy_of": "0x02",
    "source": "kalyxo_regional_caves.slot0.txt",
-   "decoded_sha256": "640a997acb14479a18436dc1e37d4c4f5893ba7db434906178ebcac895a4d406"
+   "decoded_sha256": "b3a393bcefafb18834d74aadbb7708ced5234364b06db7c0e87c25acb046d580"
   },
   {
    "slot": 1,
@@ -48,7 +48,7 @@
    "remap_from": "0x03",
    "copy_of": "0x03",
    "source": "kalyxo_regional_caves.slot1.txt",
-   "decoded_sha256": "7680653f8437531beaad948ef7f8a7cd1770e540540f5bca241d9dd518053ea7"
+   "decoded_sha256": "ba0dc48f102ce3336d80efed82c314afd61e93cd5c1774fb1fbdf2b21e611713"
   },
   {
    "slot": 3,
@@ -56,7 +56,7 @@
    "remap_from": "0x0B",
    "copy_of": "0x0B",
    "source": "kalyxo_regional_caves.slot3.txt",
-   "decoded_sha256": "70c7afe00dda3339ba9a88e6c44ab6cfafb768937086eb1b28392baf92270f1b"
+   "decoded_sha256": "54d70ca696a65c3484759e2e84961315f8ff8bee294a9aea804b98806b524c1d"
   }
  ],
  "sync_streams": [
@@ -168,7 +168,34 @@
   "07C",
   "07F",
   "0C0",
-  "0C2"
+  "0C2",
+  "0C3",
+  "0C4",
+  "0C5",
+  "0C7",
+  "0CE",
+  "0CF",
+  "0D1",
+  "0D2",
+  "0D3",
+  "0D4",
+  "0D5",
+  "0D6",
+  "0D7",
+  "0DE",
+  "0DF",
+  "0E5",
+  "0E8",
+  "0E9",
+  "0EA",
+  "0EB",
+  "0F2",
+  "0F4",
+  "0F5",
+  "0F8",
+  "0F9",
+  "0FA",
+  "0FB"
  ],
  "tile_types": {
   "043": "0x01",

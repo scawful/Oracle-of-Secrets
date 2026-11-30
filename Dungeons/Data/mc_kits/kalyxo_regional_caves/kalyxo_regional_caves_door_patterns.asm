@@ -76,25 +76,25 @@ KalyxoCaveArt_Shutter_E:
 KalyxoCaveArt_Cracked_N:
   dw $5443, $5444, $5443, $5444, $5443, $5444
   dw $D445, $9447, $D445, $9447, $D445, $9447
-  dw $9448, $D44C, $9437, $D438, $9448, $D44C
-  dw $D44F, $9452, $D439, $943A, $D44F, $9452
+  dw $9448, $D44C, $147B, $147C, $9448, $D44C
+  dw $D44F, $9452, $147F, $14C3, $D44F, $9452
 KalyxoCaveArt_Cracked_S:
-  dw $544F, $1452, $5439, $143A, $544F, $1452
-  dw $1448, $544C, $1437, $5438, $1448, $544C
+  dw $544F, $1452, $947F, $94C3, $544F, $1452
+  dw $1448, $544C, $947B, $947C, $1448, $544C
   dw $5445, $1447, $5445, $1447, $5445, $1447
   dw $D443, $D444, $D443, $D444, $D443, $D444
 KalyxoCaveArt_Cracked_W:
   dw $9453, $1454, $5455, $D456
   dw $1457, $9458, $5459, $545A
-  dw $9453, $1454, $543B, $D43C
-  dw $1457, $9458, $543D, $54C2
+  dw $9453, $1454, $14DE, $14DF
+  dw $1457, $9458, $14E5, $14E8
   dw $9453, $1454, $5455, $D456
   dw $1457, $9458, $5459, $545A
 KalyxoCaveArt_Cracked_E:
   dw $9456, $1455, $5454, $D453
   dw $145A, $1459, $D458, $5457
-  dw $943C, $143B, $5454, $D453
-  dw $14C2, $143D, $D458, $5457
+  dw $54DF, $54DE, $5454, $D453
+  dw $54E8, $54E5, $D458, $5457
   dw $9456, $1455, $5454, $D453
   dw $145A, $1459, $D458, $5457
 KalyxoCaveArt_Grandexit_S:
@@ -114,6 +114,30 @@ KalyxoCaveArt_StairDown_N:
   dw $D445, $9447, $D445, $9447, $D445, $9447
   dw $9448, $D44C, $09EF, $09EF, $9448, $D44C
   dw $D44F, $9452, $0819, $081A, $D44F, $9452
+KalyxoCaveArt_Blasted_N:
+  dw $5443, $14C4, $14EF, $14EE, $14C5, $5444
+  dw $D445, $14C7, $14CE, $14CF, $14D1, $9447
+  dw $9448, $14D2, $14D3, $14D4, $14D5, $D44C
+  dw $D44F, $14D6, $14FF, $14FE, $14D7, $9452
+KalyxoCaveArt_Blasted_S:
+  dw $544F, $94D6, $14EF, $14EE, $94D7, $1452
+  dw $1448, $94D2, $14CE, $14CF, $94D5, $544C
+  dw $5445, $94C7, $14D3, $14D4, $94D1, $1447
+  dw $D443, $94C4, $14FF, $14FE, $94C5, $D444
+KalyxoCaveArt_Blasted_W:
+  dw $9453, $1454, $5455, $D456
+  dw $14E9, $14EA, $14EB, $14F2
+  dw $14EE, $14F4, $14F5, $14EF
+  dw $14FE, $14F8, $14F9, $14FF
+  dw $14FA, $14FB, $1438, $1439
+  dw $1457, $9458, $5459, $545A
+KalyxoCaveArt_Blasted_E:
+  dw $9456, $1455, $5454, $D453
+  dw $54F2, $54EB, $54EA, $54E9
+  dw $14EE, $14F4, $14F5, $14EF
+  dw $14FE, $14F8, $14F9, $14FF
+  dw $5439, $5438, $54FB, $54FA
+  dw $145A, $1459, $D458, $5457
 KalyxoCaveDoor_PatternLookup:
   dw $2716, KalyxoCaveArt_Passage_N
   dw $272E, KalyxoCaveArt_Passage_N
@@ -183,12 +207,12 @@ KalyxoCaveDoor_PatternLookup:
   dw $2AE0, KalyxoCaveArt_Cracked_S
   dw $2D2A, KalyxoCaveArt_Cracked_W
   dw $2F2A, KalyxoCaveArt_Cracked_E
-  dw $290E, KalyxoCaveArt_Passage_N
-  dw $2926, KalyxoCaveArt_Passage_N
-  dw $2BD0, KalyxoCaveArt_Passage_S
-  dw $2BE8, KalyxoCaveArt_Passage_S
-  dw $2E1A, KalyxoCaveArt_Passage_W
-  dw $301A, KalyxoCaveArt_Passage_E
+  dw $290E, KalyxoCaveArt_Blasted_N
+  dw $2926, KalyxoCaveArt_Blasted_N
+  dw $2BD0, KalyxoCaveArt_Blasted_S
+  dw $2BE8, KalyxoCaveArt_Blasted_S
+  dw $2E1A, KalyxoCaveArt_Blasted_W
+  dw $301A, KalyxoCaveArt_Blasted_E
   dw $306A, KalyxoCaveArt_Key_N
   dw $3082, KalyxoCaveArt_Shutter_N
   dw $30CA, KalyxoCaveArt_Key_S

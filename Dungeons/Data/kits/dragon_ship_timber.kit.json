@@ -47,7 +47,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "dragon_ship_timber.slot1.txt",
-   "decoded_sha256": "2e89d2558becbafe6c5c182c0cfec4562dbd82dcd042a55d7d1123eed9ec808f"
+   "decoded_sha256": "6b1bb7f963a41b41d4a605663d7765a2380dfe27e6d9c9a233b0690efe4368b8"
   },
   {
    "slot": 2,
@@ -63,7 +63,7 @@
    "remap_from": "0x07",
    "copy_of": "0x07",
    "source": "dragon_ship_timber.slot3.txt",
-   "decoded_sha256": "ea870ee95491666615a6793707cfc93ab8e52f19ef8793cd65b8af3f5c95fb2c"
+   "decoded_sha256": "ea7032e59d5b9826bc5d32dd5f0c72241e016bbbf0bf7ef677402d6949e8c18f"
   }
  ],
  "char_map": {},
@@ -211,7 +211,18 @@
   "0F5",
   "0F8",
   "0F9",
-  "0FA"
+  "0FA",
+  "043",
+  "046",
+  "053",
+  "055",
+  "069",
+  "07C",
+  "0C9",
+  "0D4",
+  "0D5",
+  "0D6",
+  "0D7"
  ],
  "tile_types": {
   "044": "0x01",
