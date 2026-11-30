@@ -313,7 +313,7 @@ class NativeSessionTest(unittest.TestCase):
                 self.assertEqual(result.returncode, code or 1, result.stderr)
                 self.assertIn("pending launch still unidentified", result.stderr)
                 self.assertIn("lock kept", result.stderr)
-        self.assertEqual(ns.main(["teardown", "--registry",
+        self.assertEqual(ns.main(["teardown", "--owner", "Unit Test", "--registry",
                                  str(self.root / "run" / "owned_pids.jsonl")]), 1)
 
     def test_run_reports_unverified_cleanup_or_lock_release_refusal(self):
@@ -342,6 +342,39 @@ class NativeSessionTest(unittest.TestCase):
         registry = self.root / "owned.jsonl"
         ns.register(ns.Registry(registry), socket, since, 5, "killed-run")
         self.assertEqual(ns.main(["teardown", "--registry", str(registry)]), 0)
+        self.assertFalse(alive(pid))
+
+    def test_teardown_refuses_another_owners_run_without_force_owner(self):
+        since = time.time()
+        pid, socket = self.fake_mesen("foreign")
+        registry = self.root / "foreign.jsonl"
+        instance = ns.records.new_session_id("Claude-D8", "probe")
+        ns.records.start(instance, owner="Claude-D8", purpose="probe", lane="mesen",
+                         run_dir=self.root / "d8", deadline=60, pid=os.getpid())
+        ns.register(ns.Registry(registry), socket, since, 5, instance)
+        with mock.patch.dict(os.environ, {"AGENT_NAME": "Claude-Other"}):
+            self.assertEqual(ns.main(["teardown", "--registry", str(registry)]), 2)
+            self.assertTrue(alive(pid))
+            self.assertEqual(ns.main(["teardown", "--registry", str(registry),
+                                      "--force-owner", "  "]), 2)
+            self.assertTrue(alive(pid))
+        os.environ.pop("AGENT_NAME", None)
+        self.assertEqual(ns.main(["teardown", "--registry", str(registry)]), 2)
+        self.assertTrue(alive(pid))
+        self.assertEqual(ns.main(["teardown", "--registry", str(registry),
+                                  "--owner", "claude-d8"]), 0)
+        self.assertFalse(alive(pid))
+
+    def test_teardown_force_owner_stops_another_owners_run(self):
+        since = time.time()
+        pid, socket = self.fake_mesen("forced")
+        registry = self.root / "forced.jsonl"
+        instance = ns.records.new_session_id("Claude-D8", "probe")
+        ns.records.start(instance, owner="Claude-D8", purpose="probe", lane="mesen",
+                         run_dir=self.root / "d8", deadline=60, pid=os.getpid())
+        ns.register(ns.Registry(registry), socket, since, 5, instance)
+        self.assertEqual(ns.main(["teardown", "--registry", str(registry), "--owner", "Claude-Other",
+                                  "--force-owner", "owner session crashed, confirmed by scawful"]), 0)
         self.assertFalse(alive(pid))
 
 

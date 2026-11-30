@@ -28,7 +28,10 @@ Commands:
       itself (the launcher sees OOS_NATIVE_SESSION_REGISTRY). On cancel or
       deadline the wrapper stops CMD's process group first, then the Mesens.
   native_session.py register --registry FILE --socket PATH [--since EPOCH] [--timeout SEC]
-  native_session.py teardown --registry FILE
+  native_session.py teardown --registry FILE [--owner NAME] [--force-owner REASON]
+      Refuses to signal a PID whose session record names another owner
+      (caller = --owner, else $AGENT_NAME). --force-owner REASON overrides
+      and logs the reason.
   native_session.py progress --step TEXT [--recording PATH]
   native_session.py bookmark NAME [--provenance natural|fixture|warp|unknown] [--rom PATH]
       A driver can update progress or bookmark its paused Mesen. A bookmark
@@ -899,10 +902,42 @@ def cmd_gc(args) -> int:
     return 0
 
 
+def _owner_key(name) -> str:
+    return " ".join(str(name or "").split()).casefold()
+
+
+def foreign_entries(entries: list[dict], caller: str | None) -> list[tuple[dict, str]]:
+    """Entries whose session record names an owner other than `caller`.
+    An entry with no record (or a record without an owner) is not foreign.
+    An unknown caller matches no recorded owner."""
+    out = []
+    for entry in entries:
+        instance = entry.get("instance")
+        record = records.load(instance) if instance and instance != "unknown" else None
+        owner = (record or {}).get("owner")
+        if owner and _owner_key(owner) != _owner_key(caller):
+            out.append((entry, owner))
+    return out
+
+
 def cmd_teardown(args) -> int:
+    def log(message):
+        print(message, file=sys.stderr)
     registry = Registry(args.registry)
-    unresolved = resolve_pending(registry, log=lambda m: print(m, file=sys.stderr))
-    result = stop_owned(registry.entries(), log=lambda m: print(m, file=sys.stderr))
+    caller = args.owner or os.environ.get("AGENT_NAME")
+    entries = registry.entries()
+    foreign = foreign_entries(entries + registry.pending(), caller)
+    if foreign:
+        owners = sorted({owner for _, owner in foreign})
+        if not args.force_owner or not args.force_owner.strip():
+            log(f"teardown refused: {args.registry} belongs to {', '.join(owners)}, "
+                f"caller is {caller or 'unknown (set --owner or AGENT_NAME)'}; "
+                "pass --force-owner REASON to stop another owner's run")
+            return 2
+        log(f"teardown --force-owner by {caller or 'unknown'} over {', '.join(owners)}: "
+            f"{args.force_owner.strip()}")
+    unresolved = resolve_pending(registry, log=log)
+    result = stop_owned(registry.entries(), log=log)
     print(f"teardown: stopped {result['stopped']} pids ({result['gone']} already exited, "
           f"{result['reused']} reused, {len(result['running'])} still running, "
           f"{len(unresolved)} unresolved launches)")
@@ -928,6 +963,9 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--timeout", type=float, default=30)
     t = sub.add_parser("teardown")
     t.add_argument("--registry", required=True)
+    t.add_argument("--owner", help="Caller's owner name (default $AGENT_NAME)")
+    t.add_argument("--force-owner", metavar="REASON",
+                   help="Stop a run recorded under another owner; REASON is logged")
     ls = sub.add_parser("list", help="Active sessions plus those started in the last --hours")
     ls.add_argument("--hours", type=float, default=24)
     ls.add_argument("--json", action="store_true")
