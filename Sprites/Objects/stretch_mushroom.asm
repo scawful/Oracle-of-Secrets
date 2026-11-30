@@ -331,6 +331,16 @@ StretchMushroom_DoFling:
 
   ; 1. Check Link proximity to stretched cap (<= 36 px) OR active Hand-Grab (Action 2)
   LDA.w SprAction, X : CMP.b #$02 : BEQ .launch_link
+  ; Blue Gust Jar full-stretch release (Action 1, len >= 24 px, Link on the ground):
+  ; no proximity limit; Link snaps to the full-stretch cap so every long launch
+  ; starts 36 px from the root and lands ~7 tiles past it.
+  CMP.b #$01 : BNE .proximity
+  LDA.w SprMiscC, X : BEQ .proximity
+  LDA.w SprMiscB, X : CMP.b #$18 : BCC .proximity
+  LDA.b $5D : BNE .proximity
+    JSR StretchMushroom_SnapLinkToCap
+    BRA .launch_link
+.proximity
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $0C
   BPL + : EOR.w #$FFFF : INC A : +
@@ -351,14 +361,17 @@ StretchMushroom_DoFling:
   STZ.b $31 : STZ.b $30
   STZ.b $27 : STZ.b $28
 
-  ; Scale jump length/height/speed by Tier & stretch stage:
-  ;   Tier 0 Red (or light pull < 24 px): $46=$22, $29/$02C7=$24, spd=$14 (~3-4 tiles)
-  ;   Tier 1 Blue full 3-stage (>= 24 px): $46=$2E, $29/$02C7=$2C, spd=$1A (~5-6 tiles)
+  ; Scale jump length/height/speed by Tier & stretch stage.
+  ; Speed $27/$28 is 1/16 px per frame and never decays; airtime ~= $29 frames
+  ; (gravity -2/frame) + bounce, so distance ~= airtime * speed / 16:
+  ;   Tier 0 Red (or light pull < 24 px): $46=$22, $29/$02C7=$24, spd=$14 (~43 px, 2.7 tiles)
+  ;   Tier 1 Blue full stretch (>= 24 px, Gust Jar): $46=$2E, $29/$02C7=$2C, spd=$30
+  ;     (~150 px from the snapped cap = ~7 tiles past the root; D1 $3A pads need 7)
   LDA.w SprMiscC, X : BEQ .tier0_arc
   LDA.w SprMiscB, X : CMP.b #$18 : BCC .tier0_arc
     LDA.b #$2E : STA.b $46
     LDA.b #$2C : STA.b $29 : STA.w $02C7
-    LDA.b #$1A : STA.b $00
+    LDA.b #$30 : STA.b $00
     BRA .apply_link_vel
 .tier0_arc
   LDA.b #$22 : STA.b $46
@@ -706,6 +719,33 @@ StretchMushroom_DetectHandPullDir:
 }
 
 ; Computes stretched cap world center into $0C/$0D (X) and $0E/$0F (Y).
+; Link $22/$20 -> the Blue full-stretch cap ($24 px from the root along SprMiscA).
+; Link's centre is $22/$20 + 8, the root centre is SprX/SprY + 8, so Link = Spr +/- $24.
+; Leaves $00-$0F alone (DoFling still needs the cap centre in $0C-$0F).
+; In/Out: M=8, X=8, X = sprite slot.
+StretchMushroom_SnapLinkToCap:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20 : STA.b $22 : SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20 : STA.b $20 : SEP #$20
+  LDA.w SprMiscA, X
+  BEQ .up
+  CMP.b #$01 : BEQ .down
+  CMP.b #$02 : BEQ .left
+  REP #$20 : LDA.b $22 : CLC : ADC.w #$0024 : STA.b $22 : SEP #$20
+  RTS
+.left
+  REP #$20 : LDA.b $22 : SEC : SBC.w #$0024 : STA.b $22 : SEP #$20
+  RTS
+.down
+  REP #$20 : LDA.b $20 : CLC : ADC.w #$0024 : STA.b $20 : SEP #$20
+  RTS
+.up
+  REP #$20 : LDA.b $20 : SEC : SBC.w #$0024 : STA.b $20 : SEP #$20
+  RTS
+}
+
 StretchMushroom_ComputeCapCenter:
 {
   LDA.w SprX, X : STA.b $0C
