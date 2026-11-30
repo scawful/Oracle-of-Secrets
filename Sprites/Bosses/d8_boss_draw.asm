@@ -875,9 +875,14 @@ Manta_CheckSwordAndContact:
       BRL .next_sw
     .stag_sw
     LDA.l Manta_Flash, X : BEQ + : BRL .next_sw : +
+    ; Riding the staggered Gale: any swing lands on the back under his boots.
+    CPY.b #$01 : BNE +
+      LDA.l Manta_RideState : CMP.b #$02 : BEQ .stag_hit
+    +
     ; Hurtbox = her drawn body in the current pose (the ride shape) + slack.
     REP #$20
     LDA.w #!Manta_Slack : JSL Manta_PointHitsBody_Long|$800000 : BCC .miss_sw
+    .stag_hit
     SEP #$20
 
     TYX
