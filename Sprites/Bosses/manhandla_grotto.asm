@@ -889,7 +889,8 @@ GrottoManhandla_LoadPalette:
   RTS
 }
 
-; One 256 B transaction per VBlank. Never exceed the shared byte budget or
+; M=8, X=16 from MidframeGuards_NmiDispatch.
+; One transfer of up to 256 B per VBlank. Never exceed the shared byte budget or
 ; write PPU registers from active display. Abort on exit, including a reset
 ; into a non-dungeon module before a subsequent room load.
 GrottoManhandla_NmiUpload:
@@ -920,7 +921,7 @@ GrottoManhandla_NmiUpload:
   LDA.l .bloom_vram, X : STA.l $2116
   LDA.l .bloom_source, X : STA.l $4302
   LDA.w #$0100
-  CPX.b #$08 : BCC +
+  CPX.w #$0008 : BCC +
     LSR A
   +
   PLX
