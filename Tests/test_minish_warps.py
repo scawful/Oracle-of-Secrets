@@ -112,7 +112,7 @@ MINISH_OOSR_DIR = 0x7ED237
 MINISH_OOSR_ROOM = 0x7ED238
 MINISH_OOSR_X = 0x7ED23A
 MINISH_OOSR_Y = 0x7ED23C
-MINISH_RETURN_END = 0x7ED23E
+MINISH_RETURN_END = 0x7ED23F
 
 
 def _snes_to_pc(addr: int) -> int:
@@ -256,7 +256,8 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             "MinishOosr_Room": 0x7ED238,
             "MinishOosr_X": 0x7ED23A,
             "MinishOosr_Y": 0x7ED23C,
-            "MinishReturn_WramEnd": 0x7ED23E,
+            "MinishReturn_WramEnd": 0x7ED23F,
+            "MinishTinyRoom_Active": 0x7ED23E,
         }
         for name, addr in expected_wram.items():
             self.assertEqual(self._sym(name), addr, f"{name} mismatch")
@@ -269,7 +270,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
         claims = {c["id"]: c for c in alloc["claims"]}
         self.assertEqual(
             (claims["minish_warps_return_wram_7ed200"]["base"], claims["minish_warps_return_wram_7ed200"]["size"]),
-            (0x7ED200, 62),
+            (0x7ED200, 63),
         )
         self.assertEqual(
             (claims["minish_warps_bank62"]["base"], claims["minish_warps_bank62"]["size"]),
@@ -1039,7 +1040,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.call("MinishWarp_PreserveMaskOnLoad_DW", db=0x02, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.cpu.a & 0xFF, 0x00)
 
-            # 6) StartupMasks zeros $7ED200..$7ED23D except PendingFacing=$FF ($7ED235)
+            # 6) StartupMasks zeros $7ED200..$7ED23E except PendingFacing=$FF ($7ED235)
             cpu.clear_state()
             for off in range(MINISH_RETURN_END - MINISH_RETURN_CTX):
                 cpu.put(MINISH_RETURN_CTX + off, (0xA0 + off) & 0xFF)

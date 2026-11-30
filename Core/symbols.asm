@@ -520,7 +520,7 @@ Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px
 Lens_HdmaTableEnd           = $7ED200
 assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
-; Minish interior/OOSR return stack context & pending entrance ($7ED200..$7ED23D, 62 B)
+; Minish interior/OOSR return stack context & pending entrance + tiny-room flag ($7ED200..$7ED23E, 63 B)
 ; inside UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
 !MINISH_WARPS_WRAM_DEFINED  = 1
 MinishReturn_WramStart      = $7ED200
@@ -551,7 +551,8 @@ MinishOosr_Dir              = $7ED237 ; 1B: target OOSR Link facing ($00/$02/$04
 MinishOosr_Room             = $7ED238 ; 2B: target OOSR room ID ($014B/$014C/$014D/etc.)
 MinishOosr_X                = $7ED23A ; 2B: target OOSR Link X
 MinishOosr_Y                = $7ED23C ; 2B: target OOSR Link Y
-MinishReturn_WramEnd        = $7ED23E
+MinishTinyRoom_Active       = $7ED23E ; 1B: 1 while a Minish tiny-room box grew Link (Masks/minish_tiny_room.asm)
+MinishReturn_WramEnd        = $7ED23F
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.

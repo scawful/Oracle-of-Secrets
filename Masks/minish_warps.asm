@@ -78,6 +78,7 @@ MinishWarp_Tick:
 {
   PHP
   SEP #$20
+  JSL MinishTinyRoom_Tick
   LDA.l $7E0011 : BNE .done
   LDA.l $7E02E4 : BNE .done
   LDA.l $7E005D : BEQ .controlled
@@ -287,6 +288,8 @@ MinishWarp_CheckAndTrigger:
   REP #$20
   PHA
   SEP #$20
+  ; Grown by a Minish tiny room: full-size Link still uses that room's Minish holes.
+  LDA.l MinishTinyRoom_Active : BNE .eligible
   LDA.l $7E02B2 : CMP.b #$05 : BEQ .eligible
   ; Normal GBC Link ($06) can enter Girl Maku ($5A), use the Pearl-opened Forest
   ; tree-mouth ($58 with MoonPearl != 0), and use Girl Maku's interior exits ($014C).
@@ -374,6 +377,7 @@ MinishWarp_CheckAndTrigger:
       JMP .next_entry
 .pearl_ok
   LDA.w !CurrentMask : CMP.b #$05 : BEQ .check_bounds
+  LDA.l MinishTinyRoom_Active : BNE .check_bounds ; grown in a Minish tiny room
   LDA.l MinishDoor_WarpTable, X : BIT.b #!MINISH_WARP_NORMAL_DOOR : BNE .check_bounds
     JMP .next_entry
 .check_bounds
@@ -876,6 +880,8 @@ MinishDoor_WarpTable:
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$003B,46,49,25,26,$02,!MINISH_WARP_DST_OOSR,$005B,$1770,$0B90,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$005B,46,49,57,58,$02,!MINISH_WARP_DST_OOSR,$003B,$1770,$06B0,$00)
   dw !MINISH_WARP_END
+
+incsrc "Masks/minish_tiny_room.asm"
 
 MinishWarps_Bank62End:
 assert pc() <= $62BFC0, "Minish warps exceeded Bank $62 range ($62A800-$62BFBF) before OOSR2_CustomCollisionPtrs ($62BFC0)"

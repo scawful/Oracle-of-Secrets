@@ -5460,14 +5460,14 @@
     },
     {
       "id": "minish_warps_return_wram_7ed200",
-      "owner": "Minish Door / OOSR Return Stack & Entrance Override WRAM ($7ED200-$7ED23D)",
+      "owner": "Minish Door / OOSR Return Stack & Entrance Override WRAM + tiny-room flag ($7ED200-$7ED23E)",
       "space": "wram",
       "base": 8311296,
-      "size": 62,
+      "size": 63,
       "status": "shared",
       "condition": {},
-      "lifetime": "62-byte WRAM return context & pending Module06 OOSR entrance override immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200) through MinishReturn_PendingFacing ($7ED235), plus MinishOosr_Pending ($7ED236), MinishOosr_Dir ($7ED237), MinishOosr_Room ($7ED238..$7ED239), MinishOosr_X ($7ED23A..$7ED23B), and MinishOosr_Y ($7ED23C..$7ED23D).",
-      "reset": "Initialized by StartupMasks and on Game Over / Save & Quit ($7ED200..$7ED23D zeroed, MinishReturn_PendingFacing=$FF); preserved across room transitions while entering/exiting Minish interiors.",
+      "lifetime": "63-byte WRAM return context & pending Module06 OOSR entrance override immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200) through MinishReturn_PendingFacing ($7ED235), plus MinishOosr_Pending ($7ED236), MinishOosr_Dir ($7ED237), MinishOosr_Room ($7ED238..$7ED239), MinishOosr_X ($7ED23A..$7ED23B), MinishOosr_Y ($7ED23C..$7ED23D), and MinishTinyRoom_Active ($7ED23E, Masks/minish_tiny_room.asm).",
+      "reset": "Initialized by StartupMasks ($7ED200..$7ED23E zeroed, MinishReturn_PendingFacing=$FF); Game Over / Save & Quit clear MinishReturn_Valid, ExitHold, MinishOosr_Pending and MinishTinyRoom_Active; preserved across room transitions while entering/exiting Minish interiors.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
         "shared:Core/symbols.asm",
@@ -5501,11 +5501,12 @@
         "MinishOosr_Dir              = $7ED237",
         "MinishOosr_Room             = $7ED238",
         "MinishOosr_X                = $7ED23A",
-        "MinishOosr_Y                = $7ED23C"
+        "MinishOosr_Y                = $7ED23C",
+        "MinishTinyRoom_Active       = $7ED23E"
       ],
       "anchors": [
         "MinishReturn_WramStart      = $7ED200",
-        "MinishReturn_WramEnd        = $7ED23E"
+        "MinishReturn_WramEnd        = $7ED23F"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",

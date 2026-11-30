@@ -191,7 +191,7 @@ if defined("POST_B1_WRAM_DEFINED")
   STA.l FaroreSwap_PartnerReady
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending : STA.l MinishTinyRoom_Active
   LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !ZoraDiving
@@ -232,7 +232,7 @@ if defined("WARDROBE_WRAM_DEFINED")
   LDA.b #$00 : STA.l WardrobeMenu_Active
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending : STA.l MinishTinyRoom_Active
   LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !CurrentMask
