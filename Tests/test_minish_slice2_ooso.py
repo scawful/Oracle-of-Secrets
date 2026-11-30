@@ -590,7 +590,7 @@ Test_PatternGrid_PreserveFF:
             self.assertEqual([col(h, x, 23) for x in range(38, 44)], [0x5A, 1, 1, 1, 1, 0x5A])
             self.assertEqual([col(h, x, 27) for x in range(38, 44)], [0x5A, 1, 1, 1, 1, 1])
             self.assertEqual([col(h, x, 27) for x in range(52, 58)], [1, 1, 1, 1, 1, 0x5A])  # H_FLIP
-            self.assertEqual([col(h, x, 37) for x in range(36, 44)], [0, 0, 0] + [0x5A] * 5)
+            self.assertEqual([col(h, x, 37) for x in range(37, 45)], [0, 0, 0] + [0x5A] * 5)
             for x in range(46, 50):
                 for y in range(57, 60):
                     self.assertEqual(col(h, x, y), 0x5A, (x, y))

@@ -66,7 +66,7 @@ ExpandedObjPlacement_Room05B:
   ; clear of the trees, the path (x45-50) and the ChuChu's spawn (48,40).
   %ExpandedObjPlace(38, 23, !EOP_GIANT_ACORN, 0, 0)
   %ExpandedObjPlace(52, 23, !EOP_GIANT_ACORN, 0, !EOP_H_FLIP)
-  %ExpandedObjPlace(36, 37, !EOP_GIANT_LEAF, 0, 0)
+  %ExpandedObjPlace(37, 37, !EOP_GIANT_LEAF, 0, 0)  ; x37 = first floor column (x34-36 wall)
   %ExpandedObjPlace(51, 48, !EOP_GIANT_LEAF, 0, !EOP_H_FLIP)
   ; Arena exit cue on the bottom wall; full-size Link walks into it, so no Minish-only collision.
   %ExpandedObjPlace(46, 57, !EOP_ARCH_NS, 1, !EOP_NO_COL)

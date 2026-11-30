@@ -97,7 +97,7 @@ class ExpandedObjectPlacementTests(unittest.TestCase):
         cpu = self._draw_room(0x005B)
         try:
             self.assertTrue(any(self._tile(cpu, x, y) for y in range(57, 60) for x in range(46, 50)))
-            for x0, y0, w, h in ((38, 23, 6, 5), (52, 23, 6, 5), (36, 37, 8, 6), (51, 48, 8, 6)):
+            for x0, y0, w, h in ((38, 23, 6, 5), (52, 23, 6, 5), (37, 37, 8, 6), (51, 48, 8, 6)):
                 self.assertTrue(any(self._tile(cpu, x, y) for y in range(y0, y0 + h)
                                     for x in range(x0, x0 + w)), (x0, y0))
             # The solid acorns arm the collision pass; the NO_COL arch alone would not.
