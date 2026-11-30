@@ -150,6 +150,13 @@ class MinishTinyRoomTests(unittest.TestCase):
         self._place(cpu, 0x004B, 10, 10)
         self._tick(cpu)
         self.assertEqual((cpu.get(CURRENT_MASK), self.toggles), (0x00, 1))
+        # Special overworld (module $0B) also drops the flag.
+        self._ready(cpu)
+        self._place(cpu, ROOM_3B, 40, 40)
+        self._tick(cpu)
+        cpu.put(MODULE, 0x0B)
+        self._tick(cpu)
+        self.assertEqual(cpu.get(ACTIVE), 0)
 
     def test_gbc_link_shrinks_back_on_exit(self) -> None:
         cpu = self._cpu([(ROOM_3B, 32, 63, 32, 63)])

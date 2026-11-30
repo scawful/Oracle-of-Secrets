@@ -38,7 +38,9 @@ MinishTinyRoom_Tick:
   ; Left the underworld while grown (exit door, mirror, song, warp out): drop
   ; the flag on the first settled overworld frame; Link stays full size.
   LDA.l MinishTinyRoom_Active : BEQ .uw_only
-  LDA.b $10 : CMP.b #$09 : BNE .uw_only
+  LDA.b $10 : CMP.b #$09 : BEQ .ow_frame
+  CMP.b #$0B : BNE .uw_only ; special overworld areas too
+.ow_frame
   LDA.b $11 : BNE .done
     LDA.b #$00 : STA.l MinishTinyRoom_Active
     BRA .done
