@@ -159,4 +159,6 @@ MinishTinyRoom_ProbeDY: dw 8, 8, 8, 16, 16, 16, 23, 23, 23, 24, 24, 24
 MinishTinyRoom_Table:
   ; D1 $3B SE arena: Giant Helmet ChuChu (decisions.org 2026-11-30, "A: $3B SE arena").
   dw $003B : db 33, 62, 37, 62, $00
+  ; D1 $4B SE Magic Mushroom chamber: "show the trick early" (D1 v4, scawful "Build v4").
+  dw $004B : db 37, 58, 37, 62, $00
   dw $FFFF

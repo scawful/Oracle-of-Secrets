@@ -209,19 +209,22 @@ class MinishTinyRoomTests(unittest.TestCase):
     def test_shipped_table_is_3b_se_arena(self) -> None:
         cpu = tso.OriginsCpu(self.lib, bytearray(self.rom_bytes), self.labels)
         table = _pc(cpu.sym("MinishTinyRoom_Table"))
-        self.assertEqual(bytes(self.rom_bytes[table:table + 9]),
-                         struct.pack("<HBBBBB", ROOM_3B, 33, 62, 37, 62, 0) + b"\xFF\xFF")
+        self.assertEqual(bytes(self.rom_bytes[table:table + 16]),
+                         struct.pack("<HBBBBB", ROOM_3B, 33, 62, 37, 62, 0)
+                         + struct.pack("<HBBBBB", 0x004B, 37, 58, 37, 62, 0) + b"\xFF\xFF")
         stub_hits = []
         cpu.add_stub(cpu.sym("MinishPortal_Toggle_Long"), "toggle",
                      handler=lambda c: stub_hits.append(1))
-        for (tx, ty, grows) in ((46, 36, False), (46, 37, True), (20, 40, False)):
+        for (room, tx, ty, grows) in ((ROOM_3B, 46, 36, False), (ROOM_3B, 46, 37, True), (ROOM_3B, 20, 40, False),
+                                      (0x004B, 47, 36, False), (0x004B, 47, 41, True), (0x004B, 36, 45, False),
+                                      (0x004B, 59, 45, False), (0x004B, 58, 62, True), (0x005B, 47, 41, False)):
             cpu.clear_state()
             cpu.put(GAME_STATE, 0x02)
             cpu.put(MODULE, 0x07)
             cpu.put(CURRENT_MASK, 0x05)
-            self._place(cpu, ROOM_3B, tx, ty)
+            self._place(cpu, room, tx, ty)
             self._tick(cpu)
-            self.assertEqual(cpu.get(0x7ED23E), 1 if grows else 0, (tx, ty))
+            self.assertEqual(cpu.get(0x7ED23E), 1 if grows else 0, (hex(room), tx, ty))
 
 
 if __name__ == "__main__":
