@@ -61,8 +61,8 @@ Manta_FillBlock4x4:
 Manta_RaiseSanctuaryIsland:
 {
   PHX
-  JSL Manta_FxGolden
-  JSL Manta_RestoreGroundBlock
+  JSL Manta_FxGolden|$800000
+  JSL Manta_RestoreGroundBlock|$800000
   REP #$30
   LDA.b $22 : STA.l Manta_IslandX
   LDA.b $20 : STA.l Manta_IslandY
@@ -81,8 +81,8 @@ Manta_RaiseSanctuaryIsland:
 ; Holds Link on the island during the finale (no input, no drift). M=8 X=8.
 Manta_PinLinkToIsland:
 {
-  JSL BossFx_Tick
-  JSL BossKit_FrameEnd                 ; finale booms set BossKit_Quake
+  JSL BossFx_Tick|$800000
+  JSL BossKit_FrameEnd|$800000                 ; finale booms set BossKit_Quake
   REP #$20
   LDA.l Manta_IslandX : STA.b $22
   LDA.l Manta_IslandY : STA.b $20
@@ -155,7 +155,7 @@ Manta_SpawnHeartOnLink:
 ; heart container drops onto Link (vanilla Explode_VerifyPrizing spawn).
 Manta_RunFinale_Long:
 {
-  JSL Manta_PinLinkToIsland
+  JSL Manta_PinLinkToIsland|$800000
   REP #$20
   LDA.l Manta_Y+0 : INC A : STA.l Manta_Y+0
   SEP #$20
@@ -167,7 +167,7 @@ Manta_RunFinale_Long:
   .show
     LDA.b #$02 : STA.l Manta_Sanctuary
   .hidden
-  JSL Manta_SyncOpenSkyFrame_Long
+  JSL Manta_SyncOpenSkyFrame_Long|$800000
   LDA.l Manta_BlowTimer : CMP.b #40 : BCC .quiet
     LDA.b $1A : AND.b #$07 : BNE .quiet
       LDA.b #$0C : STA.w $012E
@@ -179,10 +179,10 @@ Manta_RunFinale_Long:
   .heart
   LDA.b #$01 : STA.l Manta_Sanctuary
   STZ.w $02E4                          ; vanilla releases Link when the heart spawns
-  JSL BossFx_Release                   ; sky stays gold; HDMA ch6 + mosaic off before the ceremony
+  JSL BossFx_Release|$800000                   ; sky stays gold; HDMA ch6 + mosaic off before the ceremony
   LDA.b #$00 : STA.l BossKit_Quake     ; no quake ticker after this: drop any shake offset
   STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
-  JSL Manta_SpawnHeartOnLink
+  JSL Manta_SpawnHeartOnLink|$800000
   LDA.b #$05 : STA.w SprAction, X      ; !MACT_Hold
   RTL
 }
@@ -194,7 +194,7 @@ Manta_RunFinale_Long:
 ; layer) is switched off so the native scroll cannot bring her back.
 Manta_RunHold_Long:
 {
-  JSL Manta_SyncOpenSkyFrame_Long
+  JSL Manta_SyncOpenSkyFrame_Long|$800000
   LDA.l Crystals : AND.b #!Crystal_D8_Sky : BNE .done
     REP #$20
     LDA.l Manta_IslandX : STA.b $22
@@ -330,13 +330,13 @@ SkyD8_TumbleDir:
 Manta_FxCombat_Long:
 {
   LDA.l BossFx_HostStage : BNE .started
-    JSL BossKit_Reset                  ; quake/meter may hold another fight's bytes
+    JSL BossKit_Reset|$800000                  ; quake/meter may hold another fight's bytes
     LDA.b #$00 : STA.l Manta_BoltTmr : STA.l Manta_VortexTmr : STA.l Manta_EclTmr
     LDA.b #60  : STA.l Manta_BoltCool
     LDA.b #150 : STA.l Manta_EclCool     ; first eclipse ~5 s in
     PHY
     LDA.b #$02 : LDY.b #$01
-    JSL BossFx_WaveStart               ; carry clear = ch6 busy: fight goes on without the wave
+    JSL BossFx_WaveStart|$800000               ; carry clear = ch6 busy: fight goes on without the wave
     PLY
     LDA.b #$01 : STA.l BossFx_HostStage
   .started
@@ -350,16 +350,16 @@ Manta_FxCombat_Long:
     JSR Manta_EclipseAbort
     ; Storm turn.
     LDA.b #$02 : STA.l BossFx_HostStage
-    LDA.b #$06 : JSL BossFx_MosaicPulse
+    LDA.b #$06 : JSL BossFx_MosaicPulse|$800000
     PHY
     LDA.b #Manta_StormSky>>0  : STA.b $00
     LDA.b #Manta_StormSky>>8  : STA.b $01
     LDA.b #Manta_StormSky>>16 : STA.b $02
     LDA.b #$03 : STA.b $03
     LDA.b #!Manta_SkyCgram : LDY.b #$03
-    JSL BossFx_PalSeek
+    JSL BossFx_PalSeek|$800000
     LDA.b #$06 : LDY.b #$02
-    JSL BossFx_WaveSet
+    JSL BossFx_WaveSet|$800000
     PLY
     LDA.b #$26 : STA.w $012F           ; SFX3.26 lightning
     LDA.b #$28 : STA.l BossKit_Quake
@@ -379,8 +379,8 @@ Manta_FxCombat_Long:
   .flash
     JSR Manta_SkyFlash
   .tick
-  JSL BossFx_Tick
-  JSL BossKit_FrameEnd                 ; quake ticker + load meter (D8 set Quake but never ran it)
+  JSL BossFx_Tick|$800000
+  JSL BossKit_FrameEnd|$800000                 ; quake ticker + load meter (D8 set Quake but never ran it)
   RTL
 }
 
@@ -396,16 +396,16 @@ Manta_FxGolden:
     LDA.b #$05 : STA.w $012D           ; SFX1.05: the vortex wind stops
   +
   LDA.b #$00 : LDY.b #$01
-  JSL BossFx_WaveSet
+  JSL BossFx_WaveSet|$800000
   LDA.b #$00 : LDY.b #$01
-  JSL BossFx_ShearSet
-  LDA.b #$00 : JSL BossFx_DriftSet
+  JSL BossFx_ShearSet|$800000
+  LDA.b #$00 : JSL BossFx_DriftSet|$800000
   LDA.b #Manta_GoldenSky>>0  : STA.b $00
   LDA.b #Manta_GoldenSky>>8  : STA.b $01
   LDA.b #Manta_GoldenSky>>16 : STA.b $02
   LDA.b #$02 : STA.b $03
   LDA.b #!Manta_SkyCgram : LDY.b #$03
-  JSL BossFx_PalSeek
+  JSL BossFx_PalSeek|$800000
   PLY
   RTL
 }
@@ -419,9 +419,9 @@ Manta_SkyFlash:
   LDA.b #Manta_StormSky>>16 : STA.b $02
   LDA.b #$01 : STA.b $03
   LDA.b #!Manta_SkyCgram : LDY.b #$03
-  JSL BossFx_PalSeek
+  JSL BossFx_PalSeek|$800000
   PLY
-  LDA.b #$01 : JSL BossFx_PalFlash
+  LDA.b #$01 : JSL BossFx_PalFlash|$800000
   LDA.b #$26 : STA.w $012F             ; SFX3.26 lightning
   LDA.b #$0C : STA.l BossKit_Quake
   RTS
@@ -840,6 +840,80 @@ Manta_PadAnchorX: dw $002C, $00D0, $00D4
 Manta_PadAnchorY: dw $00A4, $0034, $00A4
 
 ; ---------------------------------------------------------
+; Cast per stage: each stage has its own effects, so the screen stays readable
+; and the boss block keeps room (scawful 2026-11-29).
+;   calm, Mother here: her orbs + eclipse + armor puffs (no minis, no drafts)
+;   Mother away:       the Gale's orbs + one mini + wing drafts (Cape updrafts)
+;   storm:             strike + vortex; the survivor's orbs (slower cooldown);
+;                      minis only while the Mother lives and Link rides her
+; ---------------------------------------------------------
+
+; Entry M=8 X=8, A = manta (0 Mother, 1 Gale), X = manta. Exit: carry set =
+; may charge an orb now; on clear, Manta_Timer,X is set to wait 30 f. X kept.
+Manta_MayCharge_Long:
+{
+  PHA
+  LDA.l Manta_Phase2 : BNE .yes
+  PLA : BNE .gale
+  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCC .yes2
+  BRA .no
+  .gale
+  LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCS .yes2
+  .no
+  LDA.b #30 : STA.l Manta_Timer, X
+  CLC
+  RTL
+  .yes
+  PLA
+  .yes2
+  SEC
+  RTL
+}
+
+; Entry M=8 X=8, A = draft owner (0 Mother, 1 Gale). Exit: carry set = spawn.
+; Drafts are the Gale's, only while the Mother is away (calm stage).
+Manta_DraftAllowed_Long:
+{
+  CMP.b #$01 : BNE .no
+  LDA.l Manta_Phase2 : BNE .no
+  LDA.l Manta_MPat : CMP.b #!MPat_Exit ; carry set when away
+  RTL
+  .no
+  CLC
+  RTL
+}
+
+; Entry M=8 X=8, DBR=$7E, Y = mini index. Exit: carry set = spawn, with
+; Manta_MiniX/Y of this mini set at the source manta. X and Y kept.
+;   calm:  mini 0 only, only while the Mother is away; it comes from the Gale
+;   storm: both minis, only while Link rides the Mother; they come from her
+Manta_MiniMaySpawn_Long:
+{
+  PHX
+  LDA.l Manta_Phase2 : BEQ .calm
+    LDA.l Manta_RideState : CMP.b #$01 : BNE .no
+    LDX.b #$00 : BRA .spawn
+  .calm
+    CPY.b #$00 : BNE .no
+    LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCC .no
+    LDX.b #$02
+  .spawn
+  PHY
+  TYA : ASL A : TAY
+  REP #$20
+  LDA.l Manta_X, X : STA.w Manta_MiniX, Y
+  LDA.l Manta_Y, X : STA.w Manta_MiniY, Y
+  SEP #$20
+  PLY : PLX
+  SEC
+  RTL
+  .no
+  PLX
+  CLC
+  RTL
+}
+
+; ---------------------------------------------------------
 ; Mirror Eclipse (stage 1, both Mantas up): the Mother's eye opens, the sky
 ; dims to violet and a column of sunlight falls from above (BossFx_Column).
 ;   eclipse 30 f: sky seeks to violet, Agahnim-charge sound, the eye glows
@@ -876,11 +950,11 @@ Manta_EclipseStep:
   ; calm stage sits over the soft line most frames, so the gate never opens.
   PHY
   LDA.b #$02 : LDY.b #$01              ; cut the Mother (main BG2) and the sky (sub BG1)
-  JSL BossFx_ColumnStart
+  JSL BossFx_ColumnStart|$800000
   PLY
   BCC .wait                            ; ch5/window 2 busy: no eclipse this time
   LDA.b #$00 : TAY
-  JSL BossFx_ColumnSet                 ; hidden until the tell
+  JSL BossFx_ColumnSet|$800000                 ; hidden until the tell
   REP #$20
   LDA.l $7EC5E2 : STA.l Manta_EclSky
   LDA.l $7EC5E4 : STA.l Manta_EclSky+2
@@ -895,7 +969,7 @@ Manta_EclipseStep:
   LDA.b #Manta_EclipseSky>>16 : STA.b $02
   LDA.b #$01 : STA.b $03
   LDA.b #!Manta_SkyCgram : LDY.b #$03
-  JSL BossFx_PalSeek
+  JSL BossFx_PalSeek|$800000
   PLY
   LDA.b #$27 : STA.w $012F             ; SFX3.27 Agahnim charge
   RTS
@@ -930,7 +1004,7 @@ Manta_EclipseStep:
     LDA.b $1A : AND.b #$04 : BEQ +
       LDA.b #22 : STA.b $00 : LDA.b #17 : STA.b $01 : LDA.b #7 : STA.b $02
     +
-    JSL BossFx_ColumnColor
+    JSL BossFx_ColumnColor|$800000
     LDY.b #$01
     JMP Manta_EclipsePlace
   .beam
@@ -942,7 +1016,7 @@ Manta_EclipseStep:
   LDA.b $1A : AND.b #$02 : BEQ +
     LDA.b #27 : STA.b $01 : LDA.b #12 : STA.b $02
   +
-  JSL BossFx_ColumnColor
+  JSL BossFx_ColumnColor|$800000
   ; Half width 2, 4, 6, 8, 10 over the first frames.
   LDA.b #!Ecl_Beam : SEC : SBC.l Manta_EclTmr : INC A : ASL A
   CMP.b #10 : BCC + : LDA.b #10 : +
@@ -960,17 +1034,17 @@ Manta_EclipseStep:
     LDA.b #Manta_EclSky>>16 : STA.b $02
     LDA.b #$02 : STA.b $03
     LDA.b #!Manta_SkyCgram : LDY.b #$03
-    JSL BossFx_PalSeek
+    JSL BossFx_PalSeek|$800000
     PLY
   +
   LDA.b #24 : STA.b $00 : LDA.b #20 : STA.b $01 : LDA.b #10 : STA.b $02
-  JSL BossFx_ColumnColor
+  JSL BossFx_ColumnColor|$800000
   LDA.l Manta_EclTmr : LSR #2 : CMP.b #10 : BCC + : LDA.b #10 : +
   TAY
   JMP Manta_EclipsePlace
 
   .end
-  JSL BossFx_ColumnStop
+  JSL BossFx_ColumnStop|$800000
   LDA.b $1A : AND.b #$3F : CLC : ADC.b #150 : STA.l Manta_EclCool
   RTS
 }
@@ -983,7 +1057,7 @@ Manta_EclipsePlace:
   CMP.w #$0100 : SEP #$20 : BCC +
     LDY.b #$00
   +
-  JSL BossFx_ColumnSet
+  JSL BossFx_ColumnSet|$800000
   RTS
 }
 
@@ -1042,7 +1116,7 @@ Manta_EclipseReflect:
   LDA.b $20 : CLC : ADC.w #$0004 : STA.l Manta_OrbY, X
   SEP #$20
   TXA : LSR A : TAX
-  JSL Manta_AimReflectedOrb_Long
+  JSL Manta_AimReflectedOrb_Long|$800000
   PLX
   RTS
 }
@@ -1052,7 +1126,7 @@ Manta_EclipseAbort:
 {
   LDA.l Manta_EclTmr : BEQ .out
     LDA.b #$00 : STA.l Manta_EclTmr
-    JSL BossFx_ColumnStop
+    JSL BossFx_ColumnStop|$800000
   .out
   RTS
 }
@@ -1089,7 +1163,7 @@ Manta_VortexStep:
   .wait
   RTS                                  ; wait until Link stands on a Manta
   .lock
-  JSL BossKit_CanSpend : BCC .wait
+  JSL BossKit_CanSpend|$800000 : BCC .wait
   ; Push toward the near edge: the side of the carrier Link stands on.
   LDA.l Manta_RideState : DEC A : ASL A
   PHX
@@ -1107,7 +1181,7 @@ Manta_VortexStep:
   LDA.b #!Vortex_Total : STA.l Manta_VortexTmr
   PHY
   LDA.b #12 : LDY.b #$03
-  JSL BossFx_ShearSet
+  JSL BossFx_ShearSet|$800000
   PLY
   LDA.b #$2D : STA.w $012E             ; low rumble: the storm turns
   RTS
@@ -1130,10 +1204,10 @@ Manta_VortexStep:
   .surge
   PHY
   LDA.b #16 : LDY.b #$04
-  JSL BossFx_ShearSet
+  JSL BossFx_ShearSet|$800000
   PLY
   LDA.l Manta_VortexDir : EOR.b #$FF : INC A : ASL A ; sky slides the push's way
-  JSL BossFx_DriftSet
+  JSL BossFx_DriftSet|$800000
   LDA.b #$09 : STA.w $012D             ; SFX1.09 wind
   LDA.b #$10 : STA.l BossKit_Quake
   RTS
@@ -1141,9 +1215,9 @@ Manta_VortexStep:
   .end
   PHY
   LDA.b #$00 : LDY.b #$03
-  JSL BossFx_ShearSet
+  JSL BossFx_ShearSet|$800000
   PLY
-  LDA.b #$00 : JSL BossFx_DriftSet
+  LDA.b #$00 : JSL BossFx_DriftSet|$800000
   LDA.b #$05 : STA.w $012D             ; SFX1.05: the wind stops
   LDA.b $1A : AND.b #$3F : CLC : ADC.b #150 : STA.l Manta_VortexCool
   RTS
@@ -1259,14 +1333,6 @@ Manta_DrawBolt_Long:
 {
   LDA.l Manta_BoltTmr : BNE + : RTL : +
   PHX : PHY
-  LDA.b #$18 : JSL OAM_AllocateFromRegionC
-  LDY.b #5*4+1
-  LDA.b #$F0
-  .clr
-    STA.b ($90), Y
-    DEY #4
-    BPL .clr
-  STZ.b $0B
   JSR Manta_BoltCenter
   REP #$20
   LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
@@ -1321,38 +1387,16 @@ Manta_DrawBolt_Long:
 
 Manta_BoltCornerChr: db $A8, $A9, $B8, $B9 ; TL, TR, BL, BR quarter of the star
 
-; One piece: $04/$06 screen X/Y (words), $08 tile, $0C props, $0B slot (0-5).
+; One piece: $04/$06 screen X/Y (words), $08 tile, $0C props, into the boss's
+; OAM block (slot $0D; Manta_EmitOamSized clips and caps). Clobbers Y.
 Manta_BoltEmit8:
   STZ.b $09
   BRA Manta_BoltEmitSized
 Manta_BoltEmit:
   LDA.b #$02 : STA.b $09
 Manta_BoltEmitSized:
-{
-  LDA.b $0B : CMP.b #$06 : BCS .out
-  REP #$20
-  LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .clip
-  LDA.b $04
-  CMP.w #$0100 : BCC .x_on
-  CMP.w #$FFF1 : BCC .clip
-    SEP #$20 : LDA.b $09 : INC A : BRA .size
-  .x_on
-    SEP #$20 : LDA.b $09
-  .size
-  LDY.b $0B
-  STA.b ($92), Y
-  TYA : ASL #2 : TAY
-  LDA.b $04 : STA.b ($90), Y : INY
-  LDA.b $06 : STA.b ($90), Y : INY
-  LDA.b $08 : STA.b ($90), Y : INY
-  LDA.b $0C : STA.b ($90), Y
-  INC.b $0B
-  .out
+  JSL Manta_EmitOamSized_Long|$800000
   RTS
-  .clip
-  SEP #$20
-  RTS
-}
 
 ; BGR15. Room sky: $7EAF, $7FD3, $7FF7 (!SKY_ROOM_COLOR1-3).
 Manta_EclipseSky: dw $2866, $34A9, $450D ; dim violet

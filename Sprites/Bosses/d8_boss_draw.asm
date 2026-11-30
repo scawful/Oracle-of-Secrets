@@ -35,7 +35,7 @@ Manta_InitArenaAndTwins:
   SEP #$20
   LDA.b #$00 : STA.l Manta_FellFlag
 
-  JSL Manta_StartBossTheme
+  JSL Manta_StartBossTheme|$800000
 
   LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
   STZ.w SprAction, X
@@ -123,7 +123,7 @@ Manta_RunCombat:
 {
   LDA.b #$00 : JSR Manta_TickOne
   LDA.b #$01 : JSR Manta_TickOne
-  JSL Manta_Director_Long              ; Mother patterns/departures; eases both Mantas
+  JSL Manta_Director_Long|$800000              ; Mother patterns/departures; eases both Mantas
 
   JSR Manta_UpdatePuffs
   JSR Manta_UpdateOrbs
@@ -132,7 +132,7 @@ Manta_RunCombat:
   JSR Manta_UpdateRidePhysics
   JSR Manta_CheckSwordAndContact
   JSR Manta_UpdateMinis
-  JSL Manta_FxCombat_Long
+  JSL Manta_FxCombat_Long|$800000
 
   LDA.l Manta_HP+0 : ORA.l Manta_HP+1 : BNE .continue
     LDA.b #$30 : STA.l BossKit_Quake
@@ -140,7 +140,7 @@ Manta_RunCombat:
     LDA.b #52 : STA.l Manta_BlowTimer
     LDA.b #$0C : STA.w $012E
     LDA.b #!MACT_Sanctuary : STA.w SprAction, X
-    JSL Manta_RaiseSanctuaryIsland
+    JSL Manta_RaiseSanctuaryIsland|$800000
   .continue
   RTS
 }
@@ -176,6 +176,7 @@ Manta_TickOne:
       DEC : STA.l Manta_Timer, X
       PLX : RTS
     .orbit_ready
+    TXA : JSL Manta_MayCharge_Long|$800000 : BCS + : PLX : RTS : +
     LDA.l Manta_PuffMask, X : BEQ .to_charge
     LDA.l Manta_Phase2 : BNE .to_charge
     LDA.b $1A : AND.b #$01 : BNE .to_charge
@@ -195,7 +196,7 @@ Manta_TickOne:
     .fire_orb
     TXA : JSR Manta_SpawnOrbAtLink
     LDA.b #!MState_Orbit : STA.l Manta_State, X
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #45 : BRA .set_cd : + : LDA.b #75
+    LDA.l Manta_Phase2 : BEQ + : LDA.b #90 : BRA .set_cd : + : LDA.b #75 ; storm: half rate
     .set_cd
     STA.l Manta_Timer, X
     PLX : RTS
@@ -809,6 +810,7 @@ Manta_HurtLinkClass:
 
 Manta_SpawnWingDraft:
 {
+  PHA : JSL Manta_DraftAllowed_Long|$800000 : PLA : BCS + : RTS : +
   PHX : PHY
   ASL A : TAX ; owner word offset
   LDA.l Manta_DraftTmr+0 : BEQ .s0
@@ -848,7 +850,7 @@ Manta_UpdateWingDrafts:
       BPL + : EOR.w #$FFFF : INC A : + : CMP.w #22 : BCS .no_boost
       SEP #$20
       if defined("ROCS_CAPE_MANTLE_TAG_DEFINED")
-        JSL RocsCape_ApplyUpdraftBoost
+        JSL RocsCape_ApplyUpdraftBoost|$800000
       endif
       BRA .next
     .no_boost
@@ -914,7 +916,7 @@ Manta_CheckSwordAndContact:
 
 Manta_RunSanctuary:
 {
-  JSL Manta_PinLinkToIsland
+  JSL Manta_PinLinkToIsland|$800000
   JSR Manta_SyncOpenSkyFrame
   LDA.l Manta_BlowTimer : BEQ .to_finale
     DEC : STA.l Manta_BlowTimer
@@ -941,7 +943,7 @@ Manta_SyncOpenSkyFrame:
 
   ; Buoyant Cloud-Puff Pad: anchor, bob and come-and-go (bank $6B).
   SEP #$20
-  JSL Manta_PadUpdate_Long
+  JSL Manta_PadUpdate_Long|$800000
   REP #$20
 
   ; Manta_Sanctuary: 0 = fight, 1 = Mother hidden, 2 = Mother shown (death flicker)
@@ -1007,7 +1009,7 @@ Manta_UpdateRidePhysics:
   LDA.l Manta_FellFlag : BEQ .no_respawn
     LDA.b #$00 : STA.l Manta_FellFlag
     LDA.l Manta_Sanctuary : BNE .no_respawn
-    JSL Manta_RespawnOnCarrier
+    JSL Manta_RespawnOnCarrier|$800000
   .no_respawn
 
   ; If Link entered $0096 via a warp outside the NW viewport, place onto Manta 0 back cleanly.
@@ -1039,7 +1041,7 @@ Manta_UpdateRidePhysics:
   SEP #$20
   LDA.l Manta_Sanctuary : BEQ + : BRL .store_prev : +
   LDA.b #$00 : STA.l Manta_RideState
-  JSL Manta_RestoreGroundBlock
+  JSL Manta_RestoreGroundBlock|$800000
   LDA.b $5B : BEQ + : BRL .store_prev : +
   LDA.b $24 : BMI + : CMP.b #$06 : BCC + : BRL .store_prev : +
 
@@ -1061,7 +1063,7 @@ Manta_UpdateRidePhysics:
     CLC : ADC.b $20 : STA.b $20
     SEP #$20
     LDA.b #$01 : STA.l Manta_RideState
-    JSL Manta_WriteGroundBlock
+    JSL Manta_WriteGroundBlock|$800000
     BRL .store_prev
 
   .chk_gale
@@ -1077,7 +1079,7 @@ Manta_UpdateRidePhysics:
     CLC : ADC.b $20 : STA.b $20
     SEP #$20
     LDA.b #$02 : STA.l Manta_RideState
-    JSL Manta_WriteGroundBlock
+    JSL Manta_WriteGroundBlock|$800000
     BRL .store_prev
 
   .chk_pad
@@ -1091,7 +1093,7 @@ Manta_UpdateRidePhysics:
     LDA.b #$0C : STA.b $24
     LDA.l Elev_Flags : ORA.b #$01 : STA.l Elev_Flags ; !ElevFlag_UpdraftBoost
     LDA.b #$21 : STA.w $012F
-    JSL Manta_WriteGroundBlock
+    JSL Manta_WriteGroundBlock|$800000
     BRL .store_prev
 
   .open_sky_fall
@@ -1104,7 +1106,7 @@ Manta_UpdateRidePhysics:
     LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
     LDA.l Manta_Y+0 : SEC : SBC.w #$0010 : STA.b $20
     SEP #$20
-    JSL Manta_WriteGroundBlock
+    JSL Manta_WriteGroundBlock|$800000
 
   .store_prev
   REP #$20
@@ -1126,7 +1128,7 @@ Sprite_D8Boss_Draw:
   JSL Sprite_PrepOamCoord
   STZ.b $0D
   LDA.w SprAction, X : CMP.b #!MACT_Combat : BNE + : BRL .draw_combat : +
-  LDY.b #27*4+1
+  LDY.b #(!Manta_OamSlots-1)*4+1
   LDA.b #$F0
   .clr_oam
     STA.b ($90), Y
@@ -1160,29 +1162,32 @@ Sprite_D8Boss_Draw:
     RTS
 
   .draw_combat
-    ; OAM by priority (28 boss slots, first come; past 28 is dropped): ground,
-    ; hazards, armor, then cosmetic drafts. Per phase:
-    ;   calm, Mother here: Gale 10, eye 1, pad 6, orbs 3, puffs 6, drafts 2 = 28
-    ;   Mother away:       Gale 10, pad 6, orbs 3, puffs 3, drafts 2 = 24 (+4 free)
-    ;   storm, Gale down:  eye 1, pad 6, orbs 3, puffs 3, drafts 2 = 15 (+13 free)
-    ;   storm, Mother down: Gale 10, pad 6, orbs 3, puffs 3, drafts 2 = 24
-    ; Region C (own blocks): minis + charge 8, storm strike 6, bolt/vortex none.
+    ; Everything draws into the boss's one region-A block (32 slots, first
+    ; come, lower slot = in front; past 32 is dropped). Region C stays free
+    ; for Link's items (Gust Jar, Portal Rod, masks, Col21 items use it).
+    ; Order: hazards in front (minis + charge, storm strike), then ground,
+    ; then armor puffs, then cosmetic drafts. Worst case per phase:
+    ; (Cast per stage: see Manta_MayCharge_Long and the gates beside it.)
+    ;   calm, Mother here: charge 1, Gale 10, eye 1, pad 6, orbs 3, puffs 6 = 27
+    ;   Mother away:       mini + charge 4, Gale 10, pad 6, orbs 3, puffs 3, drafts 2 = 28
+    ;   storm, Gale down:  minis 7, strike 6, eye 1, pad 6, orbs 3, puffs 3 = 26
+    ;   storm, Mother down: charge 1, strike 6, Gale 10, pad 6, orbs 3, puffs 3 = 29
     ; No pre-clear here: slots left after the draw are hidden at the end.
+    JSR Manta_DrawMinisAndCharge
+    JSL Manta_DrawBolt_Long|$800000
     JSR Manta_DrawBothMantas
     JSR Manta_DrawCloudPad
     JSR Manta_DrawActiveOrbs
     JSR Manta_DrawActivePuffs
     JSR Manta_DrawActiveDrafts
-    LDA.b $0D : CMP.b #28 : BCS .full
+    LDA.b $0D : CMP.b #!Manta_OamSlots : BCS .full
       ASL #2 : INC A : TAY
       LDA.b #$F0
       .hide
         STA.b ($90), Y
         INY #4
-        CPY.b #28*4 : BCC .hide
+        CPY.b #!Manta_OamSlots*4 : BCC .hide
     .full
-    JSR Manta_DrawMinisAndCharge
-    JSL Manta_DrawBolt_Long
     PLY : PLX
     RTS
 }
@@ -1273,7 +1278,7 @@ Manta_DrawMotherDorsalEye:
 ; Draws the West open-sky Buoyant Cloud-Puff spring pad (48x32 full closed-outline SP-3 cumulus island)
 Manta_DrawCloudPad:
 {
-  JSL Manta_PadVisible_Long : BCS + : RTS : +
+  JSL Manta_PadVisible_Long|$800000 : BCS + : RTS : +
   REP #$20
   LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #24 : STA.b $04
   LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #12 : STA.b $06
@@ -1480,13 +1485,16 @@ Manta_DrawSanctuaryUnderLink:
 }
 
 ; Writes one 16x16 OAM sprite using $04,$05=screenX, $06,$07=screenY, $08=chr, $0C=props, $0D=slot.
-; Increments $0D if slot < 28. Preserves X.
+; Increments $0D if slot < !Manta_OamSlots (32). Preserves X.
+Manta_EmitOamSized_Long:
+  JSR Manta_EmitOamSized
+  RTL
 Manta_EmitOam16:
   LDA.b #$02 : STA.b $09
-; $09 = OAM size bit ($00 = 8x8, $02 = 16x16). Clobbers Y.
+; $09 = OAM size bit ($00 = 8x8, $02 = 16x16). Clobbers Y. (Falls through.)
 Manta_EmitOamSized:
 {
-  LDA.b $0D : CMP.b #28 : BCC + : RTS : +
+  LDA.b $0D : CMP.b #!Manta_OamSlots : BCC + : RTS : +
   REP #$20
   LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .clip
   LDA.b $04

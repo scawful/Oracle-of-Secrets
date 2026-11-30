@@ -131,7 +131,8 @@ D8Boss_ActiveIdx    = SprMiscA ; $0DA0: scratch Manta index 0/1
 
 ; Sprite properties
 !SPRID              = Sprite_D8Boss
-!NbrTiles           = 28
+!NbrTiles           = 31  ; zero-based: 32 boss OAM slots (region A); see Sprite_D8Boss_Draw
+!Manta_OamSlots    #= !NbrTiles+1
 !Harmless           = 01  ; Per-Manta & Orb hitboxes managed explicitly in engine
 !HVelocity          = 00
 !Health             = 100
@@ -164,6 +165,10 @@ D8Boss_ActiveIdx    = SprMiscA ; $0DA0: scratch Manta index 0/1
 
 Sprite_D8Boss_Long:
 {
+  ; Run the whole boss from the FastROM mirror ($AE: 3.58 MHz fetches; low RAM
+  ; and I/O still mirrored there). Its long calls use the |$800000 mirrors too.
+  JML .fast|$800000
+  .fast
   PHB : PHK : PLB
   LDA.w SprState, X : CMP.b #$09 : BEQ .is_active
     BRL .skip_draw
@@ -231,7 +236,7 @@ Sprite_D8Boss_Prep:
     DEX #2
     BPL .stage_sheet
   SEP #$30
-  JSL D8Boss_LoadGfx
+  JSL D8Boss_LoadGfx|$800000
   PLX
   JSR D8Boss_LoadPalettes
   PLB
@@ -275,13 +280,13 @@ Manta_ActionSanctuary:
 
 Manta_ActionExplode:
 {
-  JSL Manta_RunFinale_Long
+  JSL Manta_RunFinale_Long|$800000
   RTS
 }
 
 Manta_ActionHold:
 {
-  JSL Manta_RunHold_Long
+  JSL Manta_RunHold_Long|$800000
   RTS
 }
 
@@ -416,21 +421,17 @@ Manta_UpdateMinis:
       BRL .next
     .mother_ok
     LDA.w Manta_MiniState, X : BNE .live
-      ; Rest: count down, then spawn from the Mother while Link rides her.
+      ; Rest: count down, then spawn when the stage allows it.
       LDA.w Manta_MiniTimer, X : BEQ .try_spawn
         DEC.w Manta_MiniTimer, X
         BRL .next
       .try_spawn
-      CPY.b #$01 : BNE + : LDA.w Manta_Phase2 : BNE + : BRL .next : +
-      LDA.w Manta_RideState : CMP.b #$01 : BEQ + : BRL .next : +
+      ; Stage gate + spawn point (calm: from the Gale while the Mother is away;
+      ; storm: from the Mother while Link rides her). See Manta_MiniMaySpawn_Long.
+      JSL Manta_MiniMaySpawn_Long|$800000 : BCS + : BRL .next : +
       INC.w Manta_MiniState, X           ; -> !MiniSt_Circle
       LDA.b #90 : STA.w Manta_MiniTimer, X
       TYA : ASL #5 : STA.w Manta_MiniAngle, X ; mini 1 starts half a turn away
-      TYA : ASL A : TAX
-      REP #$20
-      LDA.w Manta_X+0 : STA.w Manta_MiniX, X
-      LDA.w Manta_Y+0 : STA.w Manta_MiniY, X
-      SEP #$20
       BRL .next
     .live
     CMP.b #!MiniSt_Pop : BNE .flying
@@ -637,21 +638,12 @@ Manta_MiniAbs:
 }
 
 ; Draws Mini Gyorgs (3 OAM each: 16x16 $60+c, 8x8 $62+c at +16,0, 16x16 $71+c at +8,+8; c = 0/3/6),
-; their pop puffs, and the $6D charge flicker on a Manta about to fire. Uses its own 8-slot
-; OAM_AllocateFromRegionC block (at most 2x3 + 2 = 8 pieces), so the boss's 28 slots are untouched.
+; their pop puffs, and the $6D charge flicker on a Manta about to fire (at most 2x3 + 2 = 8
+; pieces) into the boss's own OAM block ($0D runs on). Region C stays free for Link's items.
 ; Entry/exit M=8, X=8, DBR=$2E. Preserves X/Y.
 Manta_DrawMinisAndCharge:
 {
   PHX : PHY
-  LDA.b #$20 : JSL OAM_AllocateFromRegionC
-  LDY.b #7*4+1
-  LDA.b #$F0
-  .clr
-    STA.b ($90), Y
-    DEY #4
-    BPL .clr
-  STZ.b $0D
-
   LDY.b #$00
   .mini
     TYX
