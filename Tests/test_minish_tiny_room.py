@@ -158,6 +158,44 @@ class MinishTinyRoomTests(unittest.TestCase):
         self._tick(cpu)
         self.assertEqual(cpu.get(ACTIVE), 0)
 
+    def _grows_with_root(self, cpu: tso.OriginsCpu, cell: tuple[int, int], base: int,
+                         layer: int, y_world: int | None = None) -> bool:
+        self._ready(cpu)
+        cpu.put(base + cell[1] * 64 + cell[0], 0x65)
+        cpu.put(0x7E00EE, layer)
+        self._place(cpu, ROOM_3B, 40, 40)
+        if y_world is not None:
+            cpu.word(LINK_Y, y_world)
+        self._tick(cpu)
+        grown = cpu.get(ACTIVE) == 1
+        self.assertEqual(cpu.get(CURRENT_MASK), 0x00 if grown else 0x05)
+        return grown
+
+    def test_no_grow_on_minish_root_tile(self) -> None:
+        cpu = self._cpu([(ROOM_3B, 32, 63, 32, 63)])
+        # Link at Tile8 (40,40): body probes cover Tile8 x39-41, y39-41.
+        for base in (0x7F2000, 0x7F3000):
+            for layer in (0, 1):  # both layers block, whatever $EE says
+                for cx in (39, 40, 41):
+                    for cy in (39, 40, 41):
+                        self.assertFalse(self._grows_with_root(cpu, (cx, cy), base, layer),
+                                         (hex(base), layer, cx, cy))
+        for cell in ((38, 40), (42, 40), (40, 38), (40, 42)):
+            self.assertTrue(self._grows_with_root(cpu, cell, 0x7F2000, 0), cell)
+        # Y+24 probe: with $20 & 7 == 0 only Y+24 reaches the row under his feet.
+        y_world = (ROOM_3B & 0xF0) << 5 | 304  # rows: +8 -> 39, +16/+23 -> 40, +24 -> 41
+        self.assertFalse(self._grows_with_root(cpu, (40, 41), 0x7F2000, 0, y_world))
+        self.assertTrue(self._grows_with_root(cpu, (40, 42), 0x7F2000, 0, y_world))
+        # Walking off the roots onto plain floor grows him.
+        self._ready(cpu)
+        cpu.put(0x7F2000 + 40 * 64 + 40, 0x65)
+        self._place(cpu, ROOM_3B, 40, 40)
+        self._tick(cpu)
+        self._place(cpu, ROOM_3B, 40, 44)
+        self._tick(cpu)
+        self.assertEqual((cpu.get(CURRENT_MASK), cpu.get(ACTIVE)), (0x00, 1))
+        self.assertEqual(cpu.bad_writes, [])
+
     def test_gbc_link_shrinks_back_on_exit(self) -> None:
         cpu = self._cpu([(ROOM_3B, 32, 63, 32, 63)])
         self._ready(cpu)

@@ -21,6 +21,9 @@
 ; Zeroed by StartupMasks (MinishReturn block), Game Over and Save & Quit, and on
 ; the first settled overworld frame. Light World rooms only: in the Dark World
 ; ResetToLinkGraphics grows Link into GBC Link ($06), which is shrunk back too.
+;
+; Minish Link never grows while any part of him is on a $65 root tile
+; (MinishTinyRoom_LinkOnMinishTile): full-size Link cannot stand on $65.
 ; =============================================================================
 
 ; -----------------------------------------------------------------------------
@@ -54,6 +57,8 @@ MinishTinyRoom_Tick:
     ; Inside a box: grow Minish Link once.
     LDA.l MinishTinyRoom_Active : BNE .done
     LDA.w $02B2 : CMP.b #$05 : BNE .done
+    ; Never grow on Minish-only $65 tiles (roots): full-size Link would be stuck.
+    JSR MinishTinyRoom_LinkOnMinishTile : BCS .done
     LDA.b #$01 : STA.l MinishTinyRoom_Active
     BRA .toggle
 .outside
@@ -113,6 +118,39 @@ MinishTinyRoom_LinkInBox:
   SEP #$20
   CLC : RTS
 }
+
+; C=1 when any Tile8 under Link's body is tile type $65 on either layer
+; (COLMAPA $7F2000 and COLMAPB $7F3000; both, since double-layer rooms test both).
+; Probes match vanilla UW movement collision (bank_07 TileDetect): X $22+0/8/15,
+; Y $20+8/16/23/24 (moving down tests Y+24).
+; Entry: M=8, X=16, D=$0000. Clobbers A/X, $00-$01 restored. Exit M=8.
+MinishTinyRoom_LinkOnMinishTile:
+{
+  REP #$20
+  LDA.b $00 : PHA
+  LDX.w #$0016                          ; 12 probes, 2 B each
+.probe
+  LDA.b $20 : CLC : ADC.l MinishTinyRoom_ProbeDY, X
+  AND.w #$01F8 : ASL #3 : STA.b $00     ; row * 64
+  LDA.b $22 : CLC : ADC.l MinishTinyRoom_ProbeDX, X
+  AND.w #$01F8 : LSR #3 : ORA.b $00
+  PHX : TAX
+  LDA.l $7F2000, X : AND.w #$00FF : CMP.w #$0065 : BEQ .yes_x
+  LDA.l $7F3000, X : AND.w #$00FF : CMP.w #$0065 : BEQ .yes_x
+  PLX
+  DEX : DEX : BPL .probe
+  PLA : STA.b $00
+  SEP #$20
+  CLC : RTS
+.yes_x
+  PLX
+  PLA : STA.b $00
+  SEP #$20
+  SEC : RTS
+}
+
+MinishTinyRoom_ProbeDX: dw 0, 8, 15, 0, 8, 15, 0, 8, 15, 0, 8, 15
+MinishTinyRoom_ProbeDY: dw 8, 8, 8, 16, 16, 16, 23, 23, 23, 24, 24, 24
 
 ; Boxes are D1 design data (grotto-design lane).
 ; Box floors only: start below the wall rows so Link never grows inside a hole.
