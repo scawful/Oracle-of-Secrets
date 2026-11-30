@@ -100,6 +100,8 @@ endif
 !ENABLE_FINALE_BREACH_SPOT_WARP     = 0
 ; Temporary Beta 1 in-game activation rules & grant hooks (Core/beta1_temp_unlocks.asm).
 !ENABLE_BETA1_TEMP_UNLOCKS          = 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
+; Act I beta: rockslide on the Beach Path -> Red Rock Desert bridge until D3 (Overworld/act1_redrock_gate.asm).
+!ENABLE_ACT1_REDROCK_GATE           = 1 ; [ACT1_REDROCK_GATE_REMOVE]
 
 ; --- Section-specific Log Flags ---
 ; Set these to 1 to see detailed logs for that section, or 0 to hide them.
