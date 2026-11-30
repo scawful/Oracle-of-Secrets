@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x247",
-  "next_append_id": "0x248",
+  "current_expanded_end": "0x24D",
+  "next_append_id": "0x24E",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -357,6 +357,14 @@
       "expected_content": "authored",
       "owner": "toadstool-maku-impa",
       "purpose": "Girl Maku Essence return (0x23D verbatim), Old Maku first briefing (0x23E), Gust Jar $4D receipt (0x23F), and Impa Hall of Secrets progression tiers 0..7 (0x240..0x247); approved by scawful 2026-11-28."
+    },
+    {
+      "start": "0x248",
+      "end": "0x24D",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "act1-deku-curse",
+      "purpose": "Deku curse sequence: Ranch Girl to cursed Deku Link (0x248), Ranch Girl return beat teaching Epona's Song (0x249), Kiki refuses cursed Link (0x24A); approved by scawful 2026-11-30 (picks 2A, 3B, 4A; 0x1BE ending 1A). Cursed townsfolk hints: Sweet Granny 0x24B (H1A), potion shop witch with Powder 0x24C (H2A, ranch girl cut), Village Elder 0x24D (H3A, last sentence cut); approved by scawful 2026-11-30."
     }
   ]
 }

@@ -907,6 +907,9 @@ Kiki_CheckIfScared:
 Kiki_TryBananaPayment:
 {
   STA.b $00
+  ; Kiki will not help Deku Link (Tail Pond curse, scawful 2026-11-30):
+  ; both offers fail as unpaid and no Bananas are taken.
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BNE .cant_afford
   LDA.l Bananas
   CMP.b $00 : BCC .cant_afford
     SBC.b $00
@@ -918,7 +921,39 @@ Kiki_TryBananaPayment:
   RTL
 }
 
+; Kiki_OfferToFollow / Kiki_OfferToOpenPOD message. In: A = vanilla message
+; low byte ($1E or $1B, high $01). Cursed Deku Link gets the refusal $024A
+; instead; the unpaid branch then adds the vanilla 0x120 / 0x11C brush-off.
+Kiki_ShowOfferMessage:
+{
+  LDY.b #$01
+  PHA
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BEQ .normal
+    PLA
+    LDA.b #$4A : LDY.b #$02
+    BRA .show
+  .normal
+  PLA
+  .show
+  JSL Sprite_ShowMessageUnconditional
+  RTL
+}
+
 pushpc
+
+; Kiki_OfferToFollow: LDA #$1E / LDY #$01 / JSL Sprite_ShowMessageUnconditional
+org $1EE3E8 ; @hook module=Sprites name=Kiki_OfferFollowMsg kind=inline target=Kiki_ShowOfferMessage expected_m=8 expected_x=8
+  assert read1($1EE3E8) == $A9 && read1($1EE3E9) == $1E, "Kiki follow offer message moved"
+  LDA.b #$1E
+  JSL Kiki_ShowOfferMessage
+  NOP #2
+
+; Kiki_OfferToOpenPOD: LDA #$1B / LDY #$01 / JSL Sprite_ShowMessageUnconditional
+org $1EE4FD ; @hook module=Sprites name=Kiki_OfferOpenMsg kind=inline target=Kiki_ShowOfferMessage expected_m=8 expected_x=8
+  assert read1($1EE4FD) == $A9 && read1($1EE4FE) == $1B, "Kiki Tail Palace offer message moved"
+  LDA.b #$1B
+  JSL Kiki_ShowOfferMessage
+  NOP #2
 
 ; Kiki
 dont_scare_kiki = $09A1E4

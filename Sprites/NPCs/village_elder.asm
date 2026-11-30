@@ -50,6 +50,11 @@ Sprite_VillageElder_Main:
     RTS
 
   .already_met
+  ; Deku-cursed Link (Tail Pond): hint 3 of the cursed townsfolk chain.
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BEQ .not_cursed
+    %ShowSolicitedMessage($24D)
+    RTS
+  .not_cursed
   ; Post-D1 hint: look into the missing Ranch Girl (beat 10). Skipped once
   ; Link owns the Ocarina (the girl is already found).
   LDA.l $7EF37A : AND.b #!Crystal_D1_MushroomGrotto : BEQ .default_dialog
