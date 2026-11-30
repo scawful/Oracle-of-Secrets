@@ -256,7 +256,6 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
         "lorom\n"
         "!DISABLE_SPRITES = 0\n"
         "!DISABLE_DUNGEON = 0\n"
-        "!ENABLE_D3_PRISON_SEQUENCE = 0\n"
         "!SHRINE_POWER_LAVA_ANIM = 0\n"
         "!ENABLE_WALL_PROFILE_SELECTOR = 1\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"

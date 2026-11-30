@@ -77,7 +77,25 @@ def diag_both_face(obj: int, pal: int | list[int]) -> list[int]:
     when pal lists 5 palettes in DIAG_BOTH_CHARS order (void side first)."""
     pals = pal if isinstance(pal, list) else [pal] * 5
     return [(w & ~0x1C00) | (pals[DIAG_BOTH_CHARS.index(w & 0x3FF)] << 10) for w in DIAG_BOTH_VANILLA[obj]]
-CLASSES = AUTHORED_CLASSES + DIAG_BOTH  # keep existing class indices stable (append only)
+
+
+# Wall columns $005/$006/$065/$066 (8 words, the Nx4 / 4x2 layout of $001/$002/
+# $061/$062). Rooms use them as door-flank columns: one row/column sticks out past
+# the wall into the ceiling. Kits never author them, so in a kit room that outer
+# line drew stray vanilla pieces (dark/light stubs, blue caps) above or below the
+# wall (scawful 2026-11-30: fix leftover vanilla pieces systematically). A profile
+# with "column_caps": "blank" keeps the vanilla column words and draws the outer
+# line with the ceiling word $3C15 (the $0C0 / diagonal-ceiling fill). Kits whose
+# columns are real decor (D1 heads, D2 pillars, D8 statues) leave it unset.
+WALL_COLUMNS_VANILLA = {
+    0x005: ([0x0950, 0x0960, 0x0940, 0x0970, 0x4950, 0x4960, 0x4940, 0x4970], (0, 4)),
+    0x006: ([0x8970, 0x8940, 0x8960, 0x8950, 0xC970, 0xC940, 0xC960, 0xC950], (3, 7)),
+    0x065: ([0x0951, 0x0961, 0x0941, 0x0971, 0x8951, 0x8961, 0x8941, 0x8971], (0, 4)),
+    0x066: ([0x4971, 0x4941, 0x4961, 0x4951, 0xC971, 0xC941, 0xC961, 0xC951], (3, 7)),
+}
+CEILING_WORD = 0x3C15
+WALL_COLUMNS = list(WALL_COLUMNS_VANILLA)
+CLASSES = AUTHORED_CLASSES + DIAG_BOTH + WALL_COLUMNS  # keep existing class indices stable (append only)
 ROOM_COUNT = 0x150
 OOSR2_ROOM_BASE = 0x140
 OOSR2_ROOM_HEADERS = 0x22FE00
@@ -91,6 +109,10 @@ PAL_SETS = 0x0ED460        # 4 bytes per palette set; byte 0 = BG palette id*2
 PAL_WORDS = 90
 ROOM_HEADERS = 0x228000    # dw per room; header = $220000|word
 DOOR_OFFSETS = (0x00CD9E, 0x00CF44)  # DoorGFXDataOffset_* + DoorAnimGFXDataOffset_*
+# Main groups that Oracle ASM rewrites after the base ROM (asar read1 sees the base bytes):
+# Dungeons/sky_tower_graphics.asm sets group $08 (entrances $29 Sky, $81 S1 Wisdom) from
+# $61/$01/$10 to $0A/$01/$E8. Kit sheets name the runtime sheet; the build asserts the base.
+MAIN_GROUP_REWRITES = {0x08: ((0x61, 0x01, 0x10), (0x0A, 0x01, 0xE8))}
 FANCY_EXIT_BLOCK = (0x00C1A8, 80)  # obj2656: south fancy dungeon exit, 10 words x 8 rows
 OBJ_PTR_LOAD = 0x01874B  # LDA.l RoomData_ObjectDataPointers+0,X (operand = the table)
 
@@ -852,6 +874,14 @@ def load_kits() -> list[dict]:
                 if used & rng or max(rng) >= PAL_WORDS:
                     raise SystemExit(f"{f.name}: expanded_palette splices overlap or exceed {PAL_WORDS} words")
                 used |= rng
+        if k.get("expanded_palette_bank") is not None:
+            # Opt-in: place this kit's 180 B palette after its stream bank's streams instead of the
+            # full Bank $62 WSR3 block (WallSel_ExpandedPalTable stores a dl, so any bank works).
+            epb = hx(k["expanded_palette_bank"])
+            if not epal:
+                raise SystemExit(f"{f.name}: expanded_palette_bank requires expanded_palette")
+            if epb == 0x62 or len(STREAM_BANK_RANGES.get(epb, ())) != 1:
+                raise SystemExit(f"{f.name}: expanded_palette_bank ${epb:02X} must be a single-range stream bank other than $62")
         k["_row"], k["_cmap"], k["_types"], k["_shared_kit"] = row, cmap, types, None
         kits.append(k)
     by_kit = {k["kit"]: k for k in kits}
@@ -971,6 +1001,12 @@ def render() -> str:
             for o, top in DIAG_BOTH_FROM.items():
                 if top in cls:
                     cls[o] = list(cls[top])
+        caps = p.get("column_caps")
+        if caps not in (None, "blank"):
+            raise SystemExit(f"profile {p['name']}: column_caps must be \"blank\" or unset")
+        if caps == "blank":
+            for o, (vals, outer) in WALL_COLUMNS_VANILLA.items():
+                cls[o] = [CEILING_WORD if i in outer else w for i, w in enumerate(vals)]
         kit = bound.get(p["name"])
         eff_cmap = kit["_cmap"] if kit and kit["_cmap"] else (
             kit["_shared_kit"]["_cmap"] if kit and kit.get("_shared_kit") else {}
@@ -1341,7 +1377,15 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             sheets = {int(s["slot"]): s for s in k.get("sheets") or []}
             for slot, s in sorted(sheets.items()):
                 cp = hx(s["copy_of"])
-                if slot < 3:
+                if slot < 3 and base_bs in MAIN_GROUP_REWRITES:
+                    # asar read1 sees the base ROM; the rewrite's own asserts guard the base bytes.
+                    base_vals, runtime = MAIN_GROUP_REWRITES[base_bs]
+                    if runtime[slot] != cp:
+                        raise SystemExit(f"kit {k['kit']} slot {slot}: main group ${base_bs:02X} "
+                                         f"loads ${runtime[slot]:02X} at runtime, not ${cp:02X}")
+                    E(f"assert read1(${MAIN_GROUPS + base_bs * 8 + slot:06X}) == ${base_vals[slot]:02X}, "
+                      f"\"kit {k['kit']} slot {slot}: base main group changed (rewritten to ${cp:02X})\"")
+                elif slot < 3:
                     E(f"assert read1(${MAIN_GROUPS + base_bs * 8 + slot:06X}) == ${cp:02X}, "
                       f"\"kit {k['kit']} slot {slot} source is not sheet ${cp:02X}\"")
                 else:
@@ -1593,7 +1637,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
         E(f"org ${WSR3_BANK_ORG:06X}")
         _emit_remap_bg()
         # Expanded 90-word palettes (used when PRIVATE_PALETTES $1A/$22/$24/$26 are exhausted)
-        for k in epal_kits:
+        def _emit_expanded_pal(k: dict) -> None:
             ep = k["expanded_palette"]
             cp, cp_off = hx(ep["copy_of"]), hx(ep["copy_offset"])
             E(f"assert read2(${PAL_INDEX + cp:06X}) == ${cp_off:04X}, "
@@ -1607,6 +1651,13 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                 E("  dw " + ", ".join(
                     w if w else f"read2(${PAL_DATA + cp_off + 2 * j:06X})"
                     for j, w in ((j, words[j]) for j in range(i, min(i + 6, PAL_WORDS)))))
+
+        def _epal_bank(k: dict) -> int:
+            return hx(k["expanded_palette_bank"]) if k.get("expanded_palette_bank") is not None else 0x62
+
+        for k in epal_kits:
+            if _epal_bank(k) == 0x62:
+                _emit_expanded_pal(k)
         E("; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.")
         E("WallSel_LoadExpandedPal:")
         if epal_kits:
@@ -1655,7 +1706,8 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             if sb == 0x62:
                 continue
             items = _bank_items(sb)
-            if not items:
+            bank_epals = [k for k in epal_kits if _epal_bank(k) == sb]
+            if not items and not bank_epals:
                 continue
             slices = STREAM_BANK_RANGES[sb]
             if len(slices) == 1:
@@ -1664,6 +1716,8 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                 for label, rel_path, comment, _slice in items:
                     E(f"{label}:  ; {comment}")
                     E(f"  incbin \"{rel_path}\"")
+                for k in bank_epals:
+                    _emit_expanded_pal(k)
                 E(f"assert pc() <= ${s_end:06X}, \"bank ${sb:02X} kit streams exceeded ${s_org:06X}-${s_end - 1:06X}\"")
             else:
                 slice_bins: list[list[tuple[int, str, str, str]]] = [[] for _ in slices]

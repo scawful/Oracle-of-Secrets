@@ -2,7 +2,7 @@
 ; tile 14,15). No item receipt or dialogue: A restores the captured sword.
 ; Bank $73 does not mirror LowRAM ($7E:0000-$1FFF), so WRAM-touching helpers
 ; bind DB=$00 explicitly and stage .tiles in Bank $00 stack memory for $05DF75.
-if !ENABLE_D3_PRISON_SEQUENCE == 1 && !DISABLE_SPRITES == 0
+if !DISABLE_SPRITES == 0
 
 !D3Prison_BladeMarker = $D3
 !D3Prison_BladeMarker2 = $54

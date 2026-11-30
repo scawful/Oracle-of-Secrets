@@ -412,3 +412,4 @@ incsrc "Dungeons/estate_door_frames.asm"
 assert pc() <= $45F000, "Estate door art and draw routines exceed bank $45 allocation"
 
 pullpc
+incsrc "Dungeons/estate_straight_stair.asm"

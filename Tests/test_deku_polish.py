@@ -25,6 +25,12 @@ import unittest
 
 TESTS_DIR = Path(__file__).resolve().parent
 ROOT = TESTS_DIR.parent
+
+
+def deku_flight_defines() -> str:
+    """The !DekuFlight_* tuning defines from Core/link.asm (the build defines them there)."""
+    lines = (ROOT / "Core/link.asm").read_text().splitlines()
+    return "\n".join(ln for ln in lines if ln.startswith("!DekuFlight_")) + "\n"
 for p in (TESTS_DIR, ROOT / "Scripts" / "Generate"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
@@ -88,7 +94,7 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     deku_mask_lines = (ROOT / "Masks/deku_mask.asm").read_text().splitlines()
     cut_idx = next(i for i, ln in enumerate(deku_mask_lines) if ln.strip().startswith("org $07A64B"))
     deku_b35_asm = folder / "deku_b35.asm"
-    deku_b35_asm.write_text("\n".join(deku_mask_lines[:cut_idx]) + "\n")
+    deku_b35_asm.write_text(deku_flight_defines() + "\n".join(deku_mask_lines[:cut_idx]) + "\n")
 
     # Minimal CheckIfPlayerIsOn matching Sprites/Objects/minecart.asm:1242 verbatim
     minecart_lines = (ROOT / "Sprites/Objects/minecart.asm").read_text().splitlines()

@@ -2947,6 +2947,12 @@ WaywardSub_Granny_Main:
       LDA.b #$29 : STA.w $012F
       RTS
 .chat
+  ; Deku-cursed Link (Tail Pond): hint 1 of the cursed townsfolk chain.
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BEQ .warm_chat
+    LDY.b #$02 : LDA.b #$4B
+    JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+    RTS
+.warm_chat
   LDA.b #!WMsg_GrannyChat : JSR WaywardQuest_ShowSolicitedIdx
 .done
   RTS
