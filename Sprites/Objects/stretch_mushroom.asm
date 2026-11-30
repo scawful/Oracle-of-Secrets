@@ -113,6 +113,13 @@ Sprite_StretchMushroom_Prep:
   LDA.b $01 : STA.w SprMiscD, X
   LDA.b $02 : STA.w SprMiscA, X
 
+  ; Turnstile: room sprites sit on a 16 px grid; the $3A cross neck is
+  ; centred 8 px right of that grid, so nudge X once at load.
+  LDA.w SprSubtype, X : CMP.b #$0B : BNE .no_nudge
+    LDA.w SprX, X : CLC : ADC.b #$08 : STA.w SprX, X
+    LDA.w SprXH, X : ADC.b #$00 : STA.w SprXH, X
+.no_nudge
+
   JSL StretchMushroom_EnsureVramLoaded|$800000
   PLB
   RTL
@@ -754,6 +761,67 @@ D1Peg_EntryRestore:
   RTL
 }
 
+; ------------------------------------------------------------------------------
+; D1 Mushroom Grotto fall catch (D1_MECHANICS_EVAL 2026-11-30, Act I handoff:
+; "add the small code hook that lands every fall into $09 on one safe floor tile").
+; Every D1 pit lands in $09 at the X/Y Link fell from, which can be spikes or
+; conveyors. Before the new room loads (Module 07 sub 07 step 0), move the
+; landing to $09 floor tile (12,14): X $0060, landing Y $0070, keeping the drop
+; height and the room base bits, and point the camera quadrant at NW.
+; Hook: $02:8E63 "REP #$20 : LDA.b $A0" (M=8 entry). Exit: M=16, A = $A0.
+; ------------------------------------------------------------------------------
+!D1Fall_Room = $0009
+!D1Fall_X    = $0060
+!D1Fall_Y    = $0070
+
+D1Fall_Catch:
+{
+  REP #$20
+  LDA.b $A0 : CMP.w #!D1Fall_Room : BNE .done
+  SEP #$20
+  LDA.l $7E040C : CMP.b #!D1Peg_Dungeon
+  REP #$20
+  BNE .done
+    LDA.b $22 : AND.w #$FE00 : ORA.w #!D1Fall_X : STA.b $22
+    LDA.b $51 : SEC : SBC.b $20 : PHA          ; drop height
+    LDA.b $51 : AND.w #$FE00 : ORA.w #!D1Fall_Y : STA.b $51
+    SEC : SBC 1, S : STA.b $20
+    PLA
+    SEP #$20
+    STZ.b $A9 : STZ.b $AA                        ; NW quadrant
+    REP #$20
+.done
+  LDA.b $A0
+  RTL
+}
+
+; ------------------------------------------------------------------------------
+; D1 $3A west arm warp slot. WarpTag picks the stair slot from the camera
+; quadrant ($A9 + $AA); the west arm (and its pad at the turnstile mouth) sits on
+; the N/S line, so it flipped between slot 1 ($09) and slot 3 ($6A). In D1 $3A,
+; Link in the west half with local Y $00F0-$0117 always uses slot 0 (NW = $09).
+; In: M=8. Out: A = quadrant index 0..3, M=8. Preserves X, Y.
+; ------------------------------------------------------------------------------
+D1Warp_Quadrant:
+{
+  LDA.b $A0 : CMP.b #$3A : BNE .vanilla
+  LDA.b $A1 : BNE .vanilla
+  LDA.l $7E040C : CMP.b #!D1Peg_Dungeon : BNE .vanilla
+  LDA.b $A9 : BNE .vanilla                       ; east half
+  REP #$20
+  LDA.b $20 : AND.w #$01FF
+  CMP.w #$00F0 : BCC .vanilla16
+  CMP.w #$0118 : BCS .vanilla16
+  SEP #$20
+  LDA.b #$00
+  RTL
+.vanilla16
+  SEP #$20
+.vanilla
+  LDA.b $A9 : CLC : ADC.b $AA
+  RTL
+}
+
 StretchMushroom_DirAllowed:
 {
   PHA
@@ -1376,4 +1444,11 @@ assert read1($008000) == $00 || read4($02DB63) == $7EC1728F, "D1Peg EntryRestore
 org $02DB63 ; @hook module=Dungeons name=D1Peg_EntryRestore kind=jsl target=D1Peg_EntryRestore expected_m=16 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=4
   JSL D1Peg_EntryRestore
   assert pc() == $02DB67
+pullpc
+
+pushpc
+assert read1($008000) == $00 || read4($028E63) == $A0A520C2, "D1Fall_Catch site moved"
+org $028E63 ; @hook module=Dungeons name=D1Fall_Catch kind=jsl target=D1Fall_Catch expected_m=8 expected_exit_m=16 protected_size=4
+  JSL D1Fall_Catch
+  assert pc() == $028E67
 pullpc
