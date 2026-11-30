@@ -68,8 +68,8 @@
 ; group d3_kalyxo_prison -> d3_kalyxo_prison: 054 055 070 080
 ; group d3_kalyxo_throne_059 -> d3_kalyxo_throne_059: 059
 ; group shrine_power -> shrine_power_lava: 073 074 075 076 083 084 085 086
-; group kalyxo_regional_caves -> kalyxo_regional_caves: 03C 0E0 0E1 0E2 0E8 0EA 0ED 0F0 0F1 0F8 0F9 0FA 0FD 0FE 0FF 10A 10C 02C 02F 126 13C 13D 13E
-; group kalyxo_regional_caves_p02 -> kalyxo_regional_caves_p02: 0E6 0E7 11B 003 115
+; group kalyxo_regional_caves -> kalyxo_regional_caves: 03C 0E0 0E1 0E2 0E8 0EA 0ED 0F0 0F1 0F8 0F9 0FA 0FD 0FE 0FF 10A 10C 02C 02F 126 13C 13D 13E 124
+; group kalyxo_regional_caves_p02 -> kalyxo_regional_caves_p02: 0E6 0E7 11B 003 115 114 11E
 ; group kalyxo_regional_caves_p0e -> kalyxo_regional_caves_p0e: 0E3 127
 ; group d7_dragon_ship_bs03 -> dragon_ship_timber: 0A1 0A2 0A3 0A4 0A5 0B1 0B2 0B3 0B4 0B5 0B6 0C1 0C2 0C3 0C4 0C5 0D5 0D6
 ; group d7_dragon_ship_bs09 -> dragon_ship_timber_bs09: 0B7 0C6 0C7
@@ -137,12 +137,12 @@ WallSel_RoomProfile:
   db $11, $11, $11, $13, $22, $22, $12, $12, $11, $25, $11, $21, $21, $11, $21, $21
   db $11, $11, $25, $25, $06, $06, $04, $0B, $11, $11, $11, $21, $21, $11, $11, $11
   db $06, $26, $00, $25, $25, $28, $25, $00, $26, $25, $11, $0A, $11, $29, $00, $25
-  db $06, $27, $04, $24, $00, $12, $05, $04, $25, $25, $25, $12, $06, $25, $00, $25
-  db $21, $27, $00, $04, $00, $04, $11, $13, $25, $00, $00, $00, $00, $00, $00, $03
+  db $06, $27, $04, $24, $12, $12, $05, $04, $25, $25, $25, $12, $06, $25, $12, $25
+  db $21, $27, $00, $04, $11, $04, $11, $13, $25, $00, $00, $00, $00, $00, $00, $03
   db $28, $28, $28, $28, $28, $0C, $0C, $0C, $0C, $0C, $0C, $00, $11, $11, $11, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $25
-; Abyss-only ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
-; Kept outside WallSel_RoomProfile so WSR1/Yaze keeps shared LW rooms vanilla.
+; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
+; Checked before WallSel_RoomProfile in the Abyss; a shared room's LW kit (if any) stays LW-only.
 !WALLSEL_ABYSS_SHARED_COUNT = 7
 WallSel_AbyssOnlyRooms:
   dw $0102 : db $06
@@ -2096,8 +2096,8 @@ WallSel_RoomSyncStyle:
   db $8C, $8C, $8C, $8E, $9E, $9E, $8D, $8D, $8C, $A0, $8C, $9D, $9D, $8C, $9D, $9D
   db $8C, $8C, $A0, $A0, $00, $00, $00, $86, $8C, $8C, $8C, $9D, $9D, $8C, $8C, $8C
   db $00, $A1, $00, $A0, $A0, $A3, $A0, $00, $A1, $A0, $8C, $85, $8C, $A4, $00, $A0
-  db $00, $A2, $00, $A6, $00, $8D, $00, $00, $A0, $A0, $A0, $8D, $00, $A0, $00, $A0
-  db $9D, $A2, $00, $00, $00, $00, $8C, $8E, $A0, $00, $00, $00, $00, $00, $00, $81
+  db $00, $A2, $00, $A6, $8D, $8D, $00, $00, $A0, $A0, $A0, $8D, $00, $A0, $8D, $A0
+  db $9D, $A2, $00, $00, $8C, $00, $8C, $8E, $A0, $00, $00, $00, $00, $00, $00, $81
   db $A3, $A3, $A3, $A3, $A3, $87, $87, $87, $87, $87, $87, $00, $8C, $8C, $8C, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $A0
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.

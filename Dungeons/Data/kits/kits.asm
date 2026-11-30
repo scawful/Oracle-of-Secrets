@@ -38,8 +38,8 @@
 ; hos_timber_a (HOS4) [routed]: Wing 1 Hall of Secrets MC 4-tile kit (sync $87, Bank $45 Slot 0/1/2). Replaces legacy 3-tile $0CAC/$0CAD walls with minish_dungeon_03 4-tile walls, corners, seamless diagonals, timber trims, warm 0x138/0x139 windows, full unclipped DFR1 doors, and monotonic Row 2/4/5 LO/HI timber palettes (fixing green furniture in 040/041/042).
 ; kalyxo_caves_ice_slate (KRC_0x9D) [routed]: Kalyxo Ice & Slate Caves ($9D, 8 rooms): sync_streams to $8C + sapphire ice palette + Cave DFR1.
 ; kalyxo_fairy_fountain (KRC_0x9F) [routed]: Kalyxo Fairy Fountain ($9F, 0x008): shares $8C Slots 0/1/3 + emerald moss + Cave DFR1 (Row 7 water preserved).
-; kalyxo_regional_caves (KRC_0x8C) [routed]: Kalyxo Light World Regional Caves ($8C, 23 rooms, Bank $64): MinishCave2 walls + Cave DFR1 doors + Cavern Arch.
-; kalyxo_regional_caves_p02 (KRC_0x8D) [routed]: Kalyxo Indigo-Slate Caves ($8D, 5 rooms incl. 003/115): sync_streams to $8C + Cave DFR1.
+; kalyxo_regional_caves (KRC_0x8C) [routed]: Kalyxo Light World Regional Caves ($8C, 24 rooms incl. shared Kalyxo/Abyss 124, Bank $64): MinishCave2 walls + Cave DFR1 doors + Cavern Arch.
+; kalyxo_regional_caves_p02 (KRC_0x8D) [routed]: Kalyxo Indigo-Slate Caves ($8D, 7 rooms incl. 003/115 + shared Kalyxo/Abyss 114/11E): sync_streams to $8C + Cave DFR1.
 ; kalyxo_regional_caves_p0e (KRC_0x8E) [routed]: Kalyxo Rust-Red Caves ($8E, rooms 0E3/127): sync_streams to $8C + Cave DFR1.
 ; lw_fortune_smith_timber (W3_0xA2) [routed]: Wing 3 Fortune & Smithy Interiors ($A2, rooms 111/121): sync_streams sharing $A0 Slots 1/2/3 (0 B ROM) + tamed mahogany/forge palette.
 ; lw_houses_timber (W3_0xA0) [routed]: Wing 3 Light World Houses & Link's House ($A0, 16 rooms incl. 11F/128/14F, Bank $66): minish_inside_04 4-tile timber + DFR1 doors + fixed Row 4 LO.
@@ -414,6 +414,7 @@ assert read1(($220000|read2($228000+$1FC))+2) == $06 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$1FE))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$1FE))+1)*4)) == $18, "room $0FF header no longer matches kit kalyxo_regional_caves"
 assert read1(($220000|read2($228000+$214))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$214))+1)*4)) == $18, "room $10A header no longer matches kit kalyxo_regional_caves"
 assert read1(($220000|read2($228000+$218))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$218))+1)*4)) == $18, "room $10C header no longer matches kit kalyxo_regional_caves"
+assert read1(($220000|read2($228000+$248))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$248))+1)*4)) == $18, "room $124 header no longer matches kit kalyxo_regional_caves"
 assert read1(($220000|read2($228000+$24C))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$24C))+1)*4)) == $18, "room $126 header no longer matches kit kalyxo_regional_caves"
 if read2($228000+$278) >= $8000
   assert read1(($220000|read2($228000+$278))+2) == $06 && read1($0ED460+(read1(($220000|read2($228000+$278))+1)*4)) == $18, "room $13C header no longer matches kit kalyxo_regional_caves"

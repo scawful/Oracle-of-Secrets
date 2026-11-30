@@ -850,7 +850,10 @@ def load_config() -> tuple[list[dict], list[dict], list[int], dict[int, str]]:
         raise SystemExit(f"profile ids must be 1..N with no gaps, got {ids}")
     by_name = {p["name"]: p for p in profiles}
     room_profile = [0] * ROOM_COUNT
+    # A room may be in one Light World group and one world='abyss' group (shared
+    # Kalyxo/Abyss rooms); in the Eon Abyss the abyss binding wins (wall_profile_selector.asm).
     owner: dict[int, str] = {}
+    abyss_owner: dict[int, str] = {}
     for g in cfg["groups"]:
         if g["profile"] not in by_name:
             raise SystemExit(f"group {g['name']}: unknown profile {g['profile']}")
@@ -858,14 +861,17 @@ def load_config() -> tuple[list[dict], list[dict], list[int], dict[int, str]]:
         if world not in (None, "abyss"):
             raise SystemExit(f"group {g['name']}: unsupported world {world!r} (expected omitted or 'abyss')")
         pid = by_name[g["profile"]]["id"]
+        seen = abyss_owner if world == "abyss" else owner
         for r in (int(x, 16) for x in g["rooms"]):
             if not 0 <= r < ROOM_COUNT:
                 raise SystemExit(f"group {g['name']}: room {r:03X} out of range")
-            if r in owner:
-                raise SystemExit(f"room {r:03X} is in both {owner[r]} and {g['name']}")
-            owner[r] = g["name"]
+            if r in seen:
+                raise SystemExit(f"room {r:03X} is in both {seen[r]} and {g['name']}")
+            seen[r] = g["name"]
             if world is None:
                 room_profile[r] = pid
+    for r, name in abyss_owner.items():
+        owner.setdefault(r, name)
     return profiles, cfg["groups"], room_profile, owner
 
 
@@ -963,8 +969,8 @@ def render() -> str:
     E("WallSel_RoomProfile:")
     for i in range(0, ROOM_COUNT, 16):
         E("  db " + ", ".join(f"${v:02X}" for v in room_profile[i:i + 16]))
-    E("; Abyss-only ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.")
-    E("; Kept outside WallSel_RoomProfile so WSR1/Yaze keeps shared LW rooms vanilla.")
+    E("; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.")
+    E("; Checked before WallSel_RoomProfile in the Abyss; a shared room's LW kit (if any) stays LW-only.")
     E(f"!WALLSEL_ABYSS_SHARED_COUNT = {len(abyss_rooms)}")
     E("WallSel_AbyssOnlyRooms:")
     for r, pid in abyss_rooms:

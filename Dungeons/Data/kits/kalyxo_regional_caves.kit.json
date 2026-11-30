@@ -28,7 +28,8 @@
   "126",
   "13C",
   "13D",
-  "13E"
+  "13E",
+  "124"
  ],
  "base_blockset": "0x06",
  "base_palette": "0x18",
@@ -319,5 +320,5 @@
   "stair_down_n": "Oracle_KalyxoCaveArt_StairDown_N",
   "json": "Dungeons/Data/mc_kits/kalyxo_regional_caves/kalyxo_regional_caves_door_frames.json"
  },
- "note": "Kalyxo Light World Regional Caves ($8C, 23 rooms, Bank $64): MinishCave2 walls + Cave DFR1 doors + Cavern Arch."
+ "note": "Kalyxo Light World Regional Caves ($8C, 24 rooms incl. shared Kalyxo/Abyss 124, Bank $64): MinishCave2 walls + Cave DFR1 doors + Cavern Arch."
 }

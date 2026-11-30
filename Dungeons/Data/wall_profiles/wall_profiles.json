@@ -1,5 +1,5 @@
 {
- "_doc": "Per-dungeon wall object tile patterns for Dungeons/wall_profile_selector.asm. A group binds a dungeon (or a named room group outside any dungeon) to one profile; a room may be in one group only. Rooms in no group draw the build's own words. Regenerate: python3 Scripts/Generate/gen_wall_profiles.py build",
+ "_doc": "Per-dungeon wall object tile patterns for Dungeons/wall_profile_selector.asm. A group binds a dungeon (or a named room group outside any dungeon) to one profile; a room may be in one group, plus one world=abyss group for shared Kalyxo/Abyss rooms (the abyss binding wins in the Eon Abyss). Rooms in no group draw the build's own words. Regenerate: python3 Scripts/Generate/gen_wall_profiles.py build",
  "profiles": [
   {
    "id": 1,
@@ -632,7 +632,8 @@
     "126",
     "13C",
     "13D",
-    "13E"
+    "13E",
+    "124"
    ]
   },
   {
@@ -644,7 +645,9 @@
     "0E7",
     "11B",
     "003",
-    "115"
+    "115",
+    "114",
+    "11E"
    ]
   },
   {
