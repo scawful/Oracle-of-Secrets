@@ -647,6 +647,8 @@ KingDodongo_C8Main:
     JMP KingDodongo_Draw
 
   .active
+  ; Dodongo handles his own movement, so the vanilla recoil handler never ticks this timer.
+  LDA.w SprRecoil, X : BEQ + : DEC.w SprRecoil, X : +
   INC.w SprDelay, X
 
   LDA.w SprAction, X : CMP.b #$06 : BCC +

@@ -884,7 +884,9 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         self.assertEqual(h.read_wram(0x0C4A), 7, "A bomb alone cannot interrupt armored breath")
         h.write_wram(0x0D80, 3)  # state awarded by a Goron spike clash
         h.write_wram(0x0DF0, 0x70)
+        h.write_wram(0x0EA0, 4)  # the armor clash sets recoil
         step_frame(8)
+        self.assertEqual(h.read_wram(0x0EA0), 0, "Goron punches must unlock during stun")
         self.assertEqual(h.read_wram(0x0C4A), 0x00, "Swallowed bomb must be cleared")
         self.assertEqual(h.read_wram(0x0D80), 0x02, "Must transition to ActSwallow")
 
