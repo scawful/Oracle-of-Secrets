@@ -845,6 +845,7 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
 
         def step_frame(n: int = 1):
             for _ in range(n):
+                h.call_jsl(h.addr("KD_ApplyShot"))
                 if h.read_wram(h.addr("KingDodongo_VramState")) & 0x80:
                     h.call_jsl(h.addr("KingDodongo_NmiUpload"))
                 if h.read_wram(0x0DF0) > 0:
@@ -852,6 +853,17 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
                 h.write_wram16(0x90, 0x0800)
                 h.write_wram16(0x92, 0x0A20)
                 h.call_jsr_bank(h.addr("KingDodongo_MainEntry"), db=0x1E, x_reg=0x00)
+
+        # The opening camera holds the boss and returns full control and scroll.
+        h.write_wram16(0xE2, 0x1020)
+        h.write_wram16(0xE8, 0x1900)
+        step_frame(20)
+        self.assertEqual(h.read_wram(0x02E4), 1)
+        self.assertNotEqual(h.read_wram16(0xE2), 0x1020)
+        step_frame(77)
+        self.assertEqual(h.read_wram(0x02E4), 0)
+        self.assertEqual(h.read_wram16(0xE2), 0x1020)
+        self.assertEqual(h.read_wram16(0xE8), 0x1900)
 
         # 1. Stream DownClosed & verify Walk advances south inside arena bounds
         step_frame(6)
@@ -927,7 +939,7 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
             step_frame(6)
             self.assertEqual(h.read_wram(0x0E30), next_direction)
 
-        # 6. Lethal bomb swallow -> Boss Death ($06) -> BossDefeated ($7EF191 |= $08, $0403 |= $80, State=4)
+        # 6. The skid ends on a dry heart spawn. Native collection owns the heart bit.
         h.write_wram(0x0E50, 10)  # <= 12 HP remaining
         h.write_wram(0x0D80, 0x02)  # ActSwallow
         h.write_wram(0x0DF0, 0x01)
@@ -937,9 +949,63 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         h.write_wram(0x0DF0, 0x01)
         step_frame(1)
         self.assertEqual(h.read_wram(0x0DD0), 0x04)
-        self.assertTrue(h.read_wram(0x0403) & 0x80)
+        self.assertFalse(h.read_wram(0x0403) & 0x80)
+        self.assertEqual(h.read_wram(0x0D10), 0xE0)
+        self.assertEqual(h.read_wram(0x0D00) + 3, 0xB0)
+        self.assertEqual(h.read_wram(0x0D30) & 1, 0)
+        self.assertEqual(h.read_wram(0x0D20) & 1, 1)
+        self.assertEqual(h.read_wram(0x02E4), 0)
         self.assertTrue(h.read_wram(0x7EF191) & 0x08)
         self.assertEqual(h.read_wram(h.addr("KingDodongo_PalApplied")), 0x00)
+
+
+    def test_10_wake_yields_native_hdma_and_releases_camera(self) -> None:
+        if self.lib is None or self.rom is None:
+            self.skipTest("LakeSNES or candidate ROM unavailable")
+        h = Boss4bppCpuHarness(self.rom, self.labels, self.lib)
+        channel = tuple(range(0x4360, 0x4365))
+        native = (2, 0x32, 0x80, 0xBF, 0x7E)
+        h.ppu_regs.update(zip(channel, native))
+        h.write_wram(0x1B, 1)
+        h.write_wram(0x10, 7)
+        h.write_wram16(0xA0, 0xC8)
+        h.write_wram(0x9B, 0x80)
+        h.write_wram(h.addr("KD_Hdma"), 0x40)
+
+        def arm():
+            h.call_jsl(h.addr("KD_SetHdma"), db=0, x_flag=False)
+
+        arm()
+        self.assertEqual(tuple(h.ppu_regs[r] for r in channel), (2, 0x0D, 0x40, 0xD3, 0x7E))
+        self.assertEqual(h.ppu_regs[0x420C], 0xC0)
+        h.write_wram16(0xA0, 0x1C8)
+        arm()
+        self.assertEqual(tuple(h.ppu_regs[r] for r in channel), native)
+        self.assertEqual(h.ppu_regs[0x420C], 0x80)
+
+        h.write_wram16(0xA0, 0xC8)
+        h.write_wram(h.addr("KD_Hdma"), 0x37)  # stale scratch from an older state
+        arm()
+        self.assertEqual(tuple(h.ppu_regs[r] for r in channel), native)
+        self.assertEqual(h.ppu_regs[0x420C], 0x80)
+
+        h.write_wram(h.addr("KD_Hdma"), 0x80)
+        h.write_wram(0x9B, 0xC0)
+        arm()
+        self.assertEqual(tuple(h.ppu_regs[r] for r in channel), native)
+        self.assertEqual(h.read_wram(h.addr("KD_HdmaOwned")), 0)
+
+        h.write_wram16(h.addr("KD_ShotX"), 0x1100)
+        h.write_wram16(h.addr("KD_ShotY"), 0x1900)
+        h.write_wram(h.addr("KD_Shot"), 1)
+        h.write_wram16(0x22, 0x10CE)
+        h.write_wram16(0x20, 0x1960)
+        h.call_jsl(h.addr("KD_ApplyShot"))
+        self.assertEqual(h.read_wram(0x4B), 0x0C)
+        h.write_wram(h.addr("KD_Shot"), 2)
+        h.call_jsl(h.addr("KD_ApplyShot"))
+        self.assertEqual(h.read_wram(0x4B), 0)
+        self.assertEqual(h.read_wram(h.addr("KD_Shot")), 0)
 
 
 if __name__ == "__main__":

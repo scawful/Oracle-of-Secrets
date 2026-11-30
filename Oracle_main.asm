@@ -290,6 +290,11 @@ pullpc
     ; $008B50 / $008B2A state ($4304=#$7E, X=#$0040, M=8, X=16).
     MidframeGuards_NmiDispatch:
     {
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KD_QueueBytes : BEQ +
+          JSL KD_FlushWake
+        +
+      endif
       if defined("GOLDSTAR_NMI_UPLOAD")
         LDA.l Goldstar_NmiPending : BNE .check_module
       endif

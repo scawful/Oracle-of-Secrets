@@ -390,6 +390,12 @@ KingDodongo_Draw:
     LDA.b #$3B : STA.b $08 ; Name=1, Prio=3, SP-5 ($0A|$01 = $0B) -> $3B
 
   .draw_oams
+  LDA.b #$FF : STA.b $05
+  LDA.w SprState,X : CMP.b #6 : BNE .clip_ready
+  LDA.w SprMiscF,X : BEQ .clip_ready
+  ASL #3 : STA.b $05
+  LDA.b #24 : SEC : SBC.b $05 : EOR.b #$80 : STA.b $05
+.clip_ready
   PHX
   LDA.b $04
   REP #$30
@@ -409,6 +415,7 @@ KingDodongo_Draw:
     AND.w #$0100 : STA.b $0E ; $0E=0, $0F=X bit 8 (0 or 1)
     INY
 
+    LDA.l KingDodongo_DrawY, X : SEP #$20 : EOR.b #$80 : CMP.b $05 : REP #$20 : BCS .clip_y
     LDA.l KingDodongo_DrawY, X : AND.w #$00FF : CMP.w #$0080 : BCC +
       ORA.w #$FF00
     +
@@ -416,7 +423,8 @@ KingDodongo_Draw:
     CLC : ADC.w #$0010 : CMP.w #$0100
     SEP #$20
     BCC .y_ok
-      LDA.b #$F0 : STA.b ($90), Y
+    .clip_y
+      SEP #$20 : LDA.b #$F0 : STA.b ($90), Y
     .y_ok
     INY
 
@@ -438,7 +446,7 @@ KingDodongo_Draw:
     STA.b ($92), Y
     PLY : INY
 
-    DEC.b $0C : BPL .oam_loop
+    DEC.b $0C : BMI + : BRL .oam_loop : +
 
   SEP #$30
   PLX
@@ -491,9 +499,16 @@ KingDodongo_PrepHook:
     RTL
 
   .in_c8
+  JSL KD_InitScene
   ; Defeated boss remnant guard ($0403 bit7 OR SRAM $7EF191 bit3)
   LDA.w $0403 : BMI .already_defeated
   LDA.l $7EF191 : AND.b #$08 : BEQ .init_alive
+    ; Re-entered after the skid but before collecting the heart.
+    LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .already_defeated
+    JSL KD_PlaceHeart
+    LDA.b #$04 : STA.w SprState,X
+    LDA.b #$21 : STA.w SprTimerA,X
+    SEC : RTL
   .already_defeated
     LDA.b #!BossDefeatedRemnant : STA.w SprAction, X
     LDA.w SprHitbox, X : ORA.b #$40 : STA.w SprHitbox, X
@@ -629,24 +644,36 @@ KingDodongo_C8Main:
 
   ; Boss death countdown -> vanilla Boss Explode ($04) + Heart Container / Crystal ($EA)
   LDA.w SprState, X : CMP.b #$06 : BNE .not_dying
-    JSR KingDodongo_Draw
-    LDA.w SprTimerA, X : BEQ .explode_now
-      ORA.b #$F0 : STA.w SprDeath, X
-      RTS
-    .explode_now
-      %SetBossDefeated()
-      LDA.l $7EF191 : ORA.b #$08 : STA.l $7EF191
-      JSL KingDodongo_RestorePalette|$800000
-      LDA.b #$04 : STA.w SprState, X
-      STZ.w SprFrame, X
-      LDA.b #$E0 : STA.w SprTimerA, X
-      RTS
+    LDA.w SprAction,X : CMP.b #6 : BEQ + : JSL KD_BeginFinish : +
+    JSL KD_FinishFrame
+    BCS .underwater
+    LDA.b #!KD_Blk_RollSide : LDY.b #0 : JSR KingDodongo_QueueBlock : BCC .draw_skid
+    LDA.b #!KD_Frm_RollSideL : STA.w SprFrame,X
+    .draw_skid
+    JSL KD_WakeFrame
+    JMP KingDodongo_Draw
+    .underwater
+    JSL KD_WakeFrame
+    LDA.w SprTimerA,X : BNE .wait
+    LDA.l $7EF191 : ORA.b #$08 : STA.l $7EF191
+    JSL KingDodongo_RestorePalette|$800000
+    JSL KD_PlaceHeart
+    LDA.b #$04 : STA.w SprState,X
+    STZ.w SprFrame,X
+    LDA.b #$21 : STA.w SprTimerA,X
+    .wait
+    RTS
 
   .not_dying
   JSL Sprite_CheckActive : BCS .active
     JMP KingDodongo_Draw
 
   .active
+  JSL KD_IntroShot : BCC .fight
+    LDA.b #!KD_Blk_DownClosed : LDY.b #0 : JSR KingDodongo_QueueBlock
+    JSL KD_WakeFrame
+    JMP KingDodongo_Draw
+  .fight
   ; Dodongo handles his own movement, so the vanilla recoil handler never ticks this timer.
   LDA.w SprRecoil, X : BEQ + : DEC.w SprRecoil, X : +
   INC.w SprDelay, X
@@ -666,6 +693,7 @@ KingDodongo_C8Main:
   SEP #$20
   RTS ; dispatches to .action_table[Y] in Bank $70!
   .after_action
+  LDA.w SprState,X : CMP.b #9 : BEQ + : JMP KingDodongo_Draw : +
 
   ; Native weapon damage is available after Goron Link breaks the charge.
   LDA.w SprMiscB, X : CMP.b #$03 : BCC +
@@ -678,6 +706,7 @@ KingDodongo_C8Main:
   CMP.b #!KD_Act_Stunned : BEQ .skip_contact
     JSL Sprite_CheckDamageToPlayerSameLayer
   .skip_contact
+  JSL KD_WakeFrame
   JMP KingDodongo_Draw
 
   .action_table
@@ -700,7 +729,7 @@ KingDodongo_TriggerBossDeath:
 {
   STZ.w SprHealth, X
   LDA.b #$06 : STA.w SprState, X
-  LDA.b #$80 : STA.w SprTimerA, X
+  JSL KD_BeginFinish
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
   JSL Sprite_KillFriends
@@ -1219,3 +1248,5 @@ KingDodongo_Bank70End:
 assert pc() <= $710000, "KingDodongo Bank $70 overflowed into Bank $71 ($710000)"
 
 pullpc
+
+incsrc "king_dodongo_chamber.asm"
