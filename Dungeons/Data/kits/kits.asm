@@ -235,7 +235,7 @@ assert pc() == $1BE10C, "kit palette must be exactly 90 words"
 pullpc
 
 ; ---- kit d8_aether_sandstone -> profile 11 d8_aether_sandstone ----
-assert read1(($220000|read2($228000+$1EE))+2) == $0A && read1($0ED460+(read1(($220000|read2($228000+$1EE))+1)*4)) == $02, "room $0F7 header no longer matches kit d8_aether_sandstone"
+assert read1(($220000|read2($228000+$1EE))+2) == $0A, "room $0F7 header no longer matches kit d8_aether_sandstone"
 assert read1($00E0C3) == $00, "kit d8_aether_sandstone slot 0 source is not sheet $00"
 assert read1($00E0C5) == $11, "kit d8_aether_sandstone slot 2 source is not sheet $11"
 
@@ -545,7 +545,7 @@ pushpc
 org $62E000
 !WallSel_RowRemapTableBytes = 55
 !WallSel_SyncRemapTableBytes = 12
-!WallSel_ExpandedPalTableBytes = 136
+!WallSel_ExpandedPalTableBytes = 132
 !WallSel_SyncStreamTableBytes = 690
 !WallSel_DoorFrameStyleTableBytes = 494
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
@@ -770,23 +770,6 @@ WallSel_ExpandedPal_d6_goron_faceted:
   dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
   dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), $0C63
   dw $14A7, $1D0B, $254F, $29B3, $0843, $0843
-assert read2($1BEC4D) == $00B4, "kit d8_aether_sandstone expanded palette source $02 offset moved"
-WallSel_ExpandedPal_d8_aether_sandstone:
-  dw $0C83, $1906, $258B, $3230, $42D6, $575B
-  dw $6BDF, read2($1BD7F6), $0C83, $1906, $258B, $3230
-  dw $42D6, $575B, $6BDF, read2($1BD806), read2($1BD808), read2($1BD80A)
-  dw read2($1BD80C), read2($1BD80E), read2($1BD810), read2($1BD812), read2($1BD814), $1863
-  dw $2928, $3DCD, $5272, $6717, $77BC, $6E09
-  dw read2($1BD824), read2($1BD826), read2($1BD828), read2($1BD82A), read2($1BD82C), read2($1BD82E)
-  dw read2($1BD830), read2($1BD832), $0862, $10C4, $1D27, $29AA
-  dw $362E, $42D3, $5357, $1884, $2108, $256B
-  dw $2DAE, $3A33, $4AD8, $5B5B, read2($1BD850), $1884
-  dw $2108, $256B, $2DAE, $3A33, $4AD8, $5B5B
-  dw read2($1BD860), read2($1BD862), read2($1BD864), read2($1BD866), read2($1BD868), read2($1BD86A)
-  dw read2($1BD86C), read2($1BD86E), read2($1BD870), read2($1BD872), read2($1BD874), read2($1BD876)
-  dw read2($1BD878), read2($1BD87A), read2($1BD87C), $7EAF, $7FD3, $7FF7
-  dw read2($1BD884), read2($1BD886), read2($1BD888), read2($1BD88A), read2($1BD88C), read2($1BD88E)
-  dw read2($1BD890), read2($1BD892), read2($1BD894), read2($1BD896), read2($1BD898), read2($1BD89A)
 assert read2($1BEC4D) == $00B4, "kit d8_spire_marble expanded palette source $02 offset moved"
 WallSel_ExpandedPal_d8_spire_marble:
   dw $1C63, $2CE7, $418C, $5652, $6B18, $77BD
@@ -891,16 +874,16 @@ WallSel_ExpandedPal_glacia_cave_b2_red:
   dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), $4A3B, $62FE
 assert read2($1BEC63) == $0870, "kit goron_storage expanded palette source $18 offset moved"
 WallSel_ExpandedPal_goron_storage:
-  dw $0842, $10A5, $1908, $216A, $2DCE, $3E52
-  dw $52D6, read2($1BDFB2), $0842, $10A5, $1908, $216A
-  dw $2DCE, $3E52, $52D6, read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
+  dw $1085, $10C9, $192D, $19B1, $1DB3, $2E15
+  dw $3EBA, read2($1BDFB2), $1085, $10C9, $192D, $19B1
+  dw $1DB3, $2E15, $3EBA, read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
   dw read2($1BDFC8), read2($1BDFCA), read2($1BDFCC), read2($1BDFCE), read2($1BDFD0), $0842
   dw $1485, $1D08, $298B, $3A2F, $4ED5, $677B
   dw $0C43, $14A6, $1D09, $256C, $2DCF, $3E54
   dw $56D8, read2($1BDFEE), read2($1BDFF0), read2($1BDFF2), read2($1BDFF4), read2($1BDFF6)
   dw read2($1BDFF8), read2($1BDFFA), read2($1BDFFC), read2($1BDFFE), read2($1BE000), read2($1BE002)
-  dw read2($1BE004), read2($1BE006), read2($1BE008), read2($1BE00A), read2($1BE00C), $0842
-  dw $10A5, $1908, $216A, $2DCE, $4273, $677B
+  dw read2($1BE004), read2($1BE006), read2($1BE008), read2($1BE00A), read2($1BE00C), $1085
+  dw $10C9, $192D, $19B1, $1DB3, $2E15, $3EBA
   dw read2($1BE01C), read2($1BE01E), read2($1BE020), read2($1BE022), read2($1BE024), read2($1BE026)
   dw read2($1BE028), read2($1BE02A), read2($1BE02C), read2($1BE02E), read2($1BE030), read2($1BE032)
   dw read2($1BE034), read2($1BE036), read2($1BE038), read2($1BE03A), read2($1BE03C), read2($1BE03E)
@@ -976,16 +959,16 @@ WallSel_ExpandedPal_kalyxo_caves_ice_slate:
   dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), read2($1BDAB4), read2($1BDAB6)
 assert read2($1BEC51) == $021C, "kit kalyxo_fairy_fountain expanded palette source $06 offset moved"
 WallSel_ExpandedPal_kalyxo_fairy_fountain:
-  dw $0C42, $10A4, $1927, $21AA, $324E, $4713
-  dw $67DA, read2($1BD95E), $0C42, $10A4, $1927, $21AA
-  dw $324E, $4713, $67DA, read2($1BD96E), read2($1BD970), read2($1BD972)
+  dw $0C83, $14E5, $1946, $25C8, $324C, $3AB0
+  dw $5359, read2($1BD95E), $0C83, $14E5, $1946, $25C8
+  dw $324C, $3AB0, $5359, read2($1BD96E), read2($1BD970), read2($1BD972)
   dw read2($1BD974), read2($1BD976), read2($1BD978), read2($1BD97A), read2($1BD97C), $0C63
   dw $14A6, $1D29, $29AD, $3651, $4B16, $67BB
   dw $0C42, $14A4, $1D27, $29AA, $362E, $46B2
   dw $6357, read2($1BD99A), read2($1BD99C), read2($1BD99E), read2($1BD9A0), read2($1BD9A2)
   dw read2($1BD9A4), read2($1BD9A6), read2($1BD9A8), read2($1BD9AA), read2($1BD9AC), read2($1BD9AE)
-  dw read2($1BD9B0), read2($1BD9B2), read2($1BD9B4), read2($1BD9B6), read2($1BD9B8), $0C42
-  dw $10A5, $1928, $25AA, $366F, $4F35, $6FDE
+  dw read2($1BD9B0), read2($1BD9B2), read2($1BD9B4), read2($1BD9B6), read2($1BD9B8), $0C83
+  dw $14E5, $1946, $25C8, $324C, $3AB0, $5359
   dw read2($1BD9C8), read2($1BD9CA), read2($1BD9CC), read2($1BD9CE), read2($1BD9D0), read2($1BD9D2)
   dw read2($1BD9D4), read2($1BD9D6), read2($1BD9D8), read2($1BD9DA), read2($1BD9DC), read2($1BD9DE)
   dw read2($1BD9E0), read2($1BD9E2), read2($1BD9E4), read2($1BD9E6), read2($1BD9E8), read2($1BD9EA)
@@ -1257,7 +1240,6 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $96 : dl WallSel_ExpandedPal_d3_kalyxo_sewer_072
   db $8A : dl WallSel_ExpandedPal_d3_kalyxo_throne_059
   db $84 : dl WallSel_ExpandedPal_d6_goron_faceted
-  db $86 : dl WallSel_ExpandedPal_d8_aether_sandstone
   db $88 : dl WallSel_ExpandedPal_d8_spire_marble
   db $97 : dl WallSel_ExpandedPal_dragon_ship_timber
   db $99 : dl WallSel_ExpandedPal_dragon_ship_timber_0c0

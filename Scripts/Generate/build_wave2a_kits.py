@@ -2035,11 +2035,9 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
         "in_place": [f"{c:03X}" for c in in_place],
         "tile_types": {f"{c:03X}": f"0x{t:02X}" for c, t in sorted(wpk["tile_types"].items())},
         "palette": None,
-        "expanded_palette": {
-            "copy_of": "0x02",
-            "copy_offset": "0x00B4",
-            "splices": splices,
-        },
+        # Room palette $02 as-is (scawful 2026-11-29: "put the wind tribe temple back to its old
+        # palette"; the grey sky-slate splices belong to ToTT, not Wind Tribe).
+        "expanded_palette": None,
         "blocked": [],
         "free_chars_left": len(wpk["door_pool"]) - len(door_mod),
         "note": "Wind Tribe Temple ($00F7 only) 44-class sandstone + OOSG $EC + Bank $70 Slot 0/2 un-clipped DFR1.",
