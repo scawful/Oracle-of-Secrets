@@ -157,8 +157,9 @@ MinishTinyRoom_ProbeDY: dw 8, 8, 8, 16, 16, 16, 23, 23, 23, 24, 24, 24
 ; Enter/leave a box through MinishDoor_WarpTable entries, not walk-through $65
 ; tiles (full-size Link cannot cross $65).
 MinishTinyRoom_Table:
-  ; D1 $3B SE arena: Giant Helmet ChuChu (decisions.org 2026-11-30, "A: $3B SE arena").
-  dw $003B : db 33, 62, 37, 62, $00
+  ; D1 $5B east hall: Giant Helmet ChuChu arena, its own room behind the Minish warp
+  ; from $3B NE (scawful 2026-11-30 black-out idea, D1 v4). Whole east half.
+  dw $005B : db 32, 63, 0, 63, $00
   ; D1 $4B SE Magic Mushroom chamber: "show the trick early" (D1 v4, scawful "Build v4").
   dw $004B : db 37, 58, 37, 62, $00
   dw $FFFF

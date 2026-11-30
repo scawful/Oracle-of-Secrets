@@ -1393,7 +1393,7 @@ ApplyManhandlaPalette:
   RTL
 }
 
-; Room $003B (D1 Giant Helmet ChuChu Miniboss): DMA only Slots 2-3 ($5800-$5FFF
+; Room $005B (D1 Giant Helmet ChuChu Miniboss arena): DMA only Slots 2-3 ($5800-$5FFF
 ; = ManhandlaGraphics+$1000) so Slot 0-1 dungeon enemies retain intact VRAM.
 ApplyGiantChuchuGraphics:
 {
@@ -1411,7 +1411,7 @@ ApplyGiantChuchuGraphics:
   LDX #$01 : STX $420B
   SEP #$30
   LDA.b $13 : STA.w $2100
-  LDA.b #$3B : STA.l D1BossGfx_LoadedRoom
+  LDA.b #$5B : STA.l D1BossGfx_LoadedRoom
   LDA.b #$01 : STA.l D1BossGfx_VramState
   PLX
   PLP
@@ -1447,14 +1447,14 @@ ApplyManhandlaGraphics:
   RTL
 }
 
-; Reset Light World D1 Boss/Miniboss VRAM stream state when a $003B/$005A sprite preps
+; Reset Light World D1 Boss/Miniboss VRAM stream state when a $005B/$005A sprite preps
 ; so non-scroll entries re-arm cleanly after Underworld_LoadRoom finishes Spriteset 26 DMA.
 D1BossGfx_ResetOnPrep:
 {
   PHP : SEP #$20 : PHA
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .done
   LDA.b $A1 : BNE .done
-  LDA.b $A0 : CMP.b #$3B : BEQ .reset
+  LDA.b $A0 : CMP.b #$5B : BEQ .reset
   CMP.b #$5A : BNE .done
   .reset
     LDA.b #$00 : STA.l D1BossGfx_VramState
@@ -1463,7 +1463,7 @@ D1BossGfx_ResetOnPrep:
   RTL
 }
 
-; Arm NMI VBlank DMA stream once active display ($11 == 0) begins in Light World $003B/$005A.
+; Arm NMI VBlank DMA stream once active display ($11 == 0) begins in Light World $005B/$005A.
 D1BossGfx_EnsureLoaded:
 {
   PHP : REP #$30 : PHA : PHX : PHY
@@ -1473,7 +1473,7 @@ D1BossGfx_EnsureLoaded:
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .done
   LDA.b $A1 : BNE .done
   LDA.b $A0
-  CMP.b #$3B : BEQ .room_ok
+  CMP.b #$5B : BEQ .room_ok
   CMP.b #$5A : BNE .done
   .room_ok
   PHA
@@ -1485,11 +1485,11 @@ D1BossGfx_EnsureLoaded:
   PLA
   .arm
   STA.l D1BossGfx_LoadedRoom
-  CMP.b #$3B : BEQ .arm_3b
+  CMP.b #$5B : BEQ .arm_3b
     LDA.b #$80 ; $005A: 32 x 256 B stages ($5000..$5FFF)
     BRA .store_state
   .arm_3b
-    LDA.b #$90 ; $003B: 16 x 256 B stages ($5800..$5FFF)
+    LDA.b #$90 ; $005B: 16 x 256 B stages ($5800..$5FFF)
   .store_state
   STA.l D1BossGfx_VramState
   JSL ApplyManhandlaPalette

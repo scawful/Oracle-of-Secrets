@@ -1934,7 +1934,7 @@ Kydrog4bpp_StageEnd    = $7F5AFA ; 1B: exclusive NMI end stage ($88 for Mode 1, 
 GrottoManhandla_VramState = $7F5AFD ; 0=idle, 1=guard, 2=bloom, $80..$8F guard DMA, $A0..$A5 bloom DMA
 assert Kydrog4bpp_StageEnd+1 <= $7F5B00, "Kydrog4bpp WRAM overlapped TEXTDECOMP ($7F5B00)"
 
-; D1 Light World Boss/Miniboss ($003B Giant ChuChu / $005A Manhandla) NMI VRAM stream ($7F5AFB..$7F5AFC)
+; D1 Light World Boss/Miniboss ($005B Giant ChuChu / $005A Manhandla) NMI VRAM stream ($7F5AFB..$7F5AFC)
 !D1BOSS_GFX_WRAM_DEFINED = 1
 D1BossGfx_VramState    = $7F5AFB ; 1B: 0=idle, $80..$9F=256B/f NMI DMA ($5000..$5FFF), $01=live
 D1BossGfx_LoadedRoom   = $7F5AFC ; 1B: cached $A0 ($3B or $5A)

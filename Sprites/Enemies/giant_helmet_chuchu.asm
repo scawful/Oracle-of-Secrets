@@ -5,7 +5,7 @@
 ; Resides in Bank $2F ($2FEC00-$2FF5FF, Sprites/all_sprites.asm) to keep tight
 ; Banks $31/$32 clear. Bank $2F (< $40) mirrors low WRAM $0000-$1FFF natively.
 ; Uses Slots 2-3 ($5800-$5FFF = ManhandlaGraphics+$1000 via Graphics_Transfer)
-; when Room $003B loads so Slot 0-1 dungeon enemies retain intact VRAM.
+; when Room $005B (D1 v4 arena) loads so Slot 0-1 dungeon enemies retain intact VRAM.
 ; =========================================================
 
 !Sub_HelmetChuchu_GiantMiniboss = $01
@@ -399,6 +399,7 @@ GiantChuchu_SpawnDetachedHelmet:
     LDA.b #$28 : STA.w SprTimerE, Y
     LDA.b #$02 : STA.w SprNbrOAM, Y
     LDA.b #$40 : STA.w SprGfxProps, Y
+    LDA.w SprHitbox, Y : ORA.b #$40 : STA.w SprHitbox, Y ; not counted for kill-room checks
   .done
   PLX
   RTS
@@ -458,7 +459,8 @@ GiantChuchu_EmitOrb:
     LDA.b #$40 : STA.w SprProps, Y
     LDA.b #$78 : STA.w SprTimerE, Y
     LDA.b #$01 : STA.w SprNbrOAM, Y
-    LDA.b #$03 : STA.w SprHitbox, Y
+    ; $0F60 bit 6: CheckIfScreenIsClear skips it, so a live orb never holds back the kill chest.
+    LDA.b #$43 : STA.w SprHitbox, Y
   .done
   PLX
   RTS
