@@ -14,8 +14,13 @@ from stage_dungeon_overhaul_20261123 import _assert_safe_output_path, snes_to_pc
 ROOT = Path(__file__).resolve().parents[2]
 PLAN = ROOT / "Data/dungeons/manhandla_arena.plan.json"
 ROOM = 0x05A
-# Same authored room and free space as the plan base, plus five unrelated doors.
-PROJECT_SHA256 = "76a027010aae5b185ecc5e1c5a738dfc5a7f381c734f4a15c434e7e6a2854c64"
+# Same authored room and free space as the plan base. 76a02701 adds five
+# unrelated doors; d475ecbb adds the Dodongo room $0C8 (204 bytes, disjoint
+# from this room's streams, pots and sprite list).
+PROJECT_SHA256 = {
+    "76a027010aae5b185ecc5e1c5a738dfc5a7f381c734f4a15c434e7e6a2854c64",
+    "d475ecbba38592ee7e2f9385d35a2a613c5e7b3e7aafa9707ed966f3ca978946",
+}
 POT_POINTER_TABLE_PC = 0xDB69
 BEFORE_POTS = bytes.fromhex("4c1c0b501c0c6c1c0c701c0bffff")
 AFTER_POTS = bytes.fromhex("4c1c0b501c0c641b0c681b0bffff")
@@ -24,7 +29,7 @@ AFTER_POTS = bytes.fromhex("4c1c0b501c0c641b0c681b0bffff")
 def stage(source: bytes, manifest: Path) -> bytes:
     plan = json.loads(PLAN.read_text())
     source_sha = hashlib.sha256(source).hexdigest()
-    if source_sha not in {plan["rom_sha256"], PROJECT_SHA256}:
+    if source_sha not in {plan["rom_sha256"], *PROJECT_SHA256}:
         raise ValueError(f"Room $05A plan needs review against unknown base {source_sha}")
     plan["rom_sha256"] = source_sha
 

@@ -13,8 +13,12 @@ carry head hitboxes. A Slingshot pebble or sword strike removes a head.
 The Boomerang interrupts a head during its wind-up. Each lost head makes
 the body move a little faster.
 
-After the fourth head is cut, the bloom opens for a sword window. It then
-guards, telegraphs a charge, and opens again after the charge. A pulse in the
+After the fourth head is cut, the bloom opens for a sword window. Each
+opening absorbs at most half the core's health, so even a fast first
+window shuts and the clear always passes through a charge. It then
+guards, telegraphs a charge, and opens again after the charge. The closing
+petals do not hurt Link for their first 16 frames, so a player striking
+the core has time to step out. A pulse in the
 red bloom warns of two slow spores fanning across the charge path. The first
 opening and an early opening from the Gust Jar skip the spread. The Gust
 Jar also disperses spores. Ordinary contact costs half a heart. The arena preserves the original shutter, four heart pots, and

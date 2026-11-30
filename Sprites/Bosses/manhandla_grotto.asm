@@ -18,6 +18,8 @@
 !ManhandlaBloomPieces = 18
 !ManhandlaBloomUpload = $A0
 !ManhandlaBloomReady = $02
+!ManhandlaOpenDamage = $04
+!ManhandlaGuardGrace = $30 ; guard starts at $40; contact resumes below this
 
 pushpc
 !GrottoManhandlaGuard = 0
@@ -211,7 +213,11 @@ GrottoManhandla_Guard:
 {
   JSR GrottoManhandla_CheckWind : BCS GrottoManhandla_Expose
   LDA.b #$18 : JSR GrottoManhandla_FollowRoute
-  JSL Sprite_CheckDamageToPlayerSameLayer
+  ; The petals close around a Link who was striking the core. Give him
+  ; the first 16 guard frames to step out before contact hurts again.
+  LDA.w SprTimerD, X : CMP.b #!ManhandlaGuardGrace : BCS +
+    JSL Sprite_CheckDamageToPlayerSameLayer
+  +
   LDA.w SprTimerD, X : BNE .done
     ; Wait for Link to see the tell. Keep moving into view in a scrolling arena.
     TXY
@@ -254,6 +260,12 @@ GrottoManhandla_Expose:
   +
   LDA.b #!ManhandlaOpen : STA.w SprAction, X
   JSR GrottoManhandla_ShowBloom
+  ; Each opening absorbs at most half the core's health, so every clear
+  ; passes through at least one charge and spore spread.
+  LDA.w SprHealth, X : SEC : SBC.b #!ManhandlaOpenDamage : BCS +
+    LDA.b #$00
+  +
+  STA.w SprMiscA, X
   STZ.w SprMiscE, X
   LDA.b #$68 : STA.w SprTimerD, X
   LDA.b #$80 : STA.w SprGfxProps, X
@@ -276,6 +288,15 @@ GrottoManhandla_Open:
   ; the room tag consumes the normal prize and unlocks the existing shutters.
   LDA.w SprHealth, X : BEQ .dead
   LDA.w SprState, X : CMP.b #$09 : BNE .dead
+  ; SprMiscA is the health floor for this opening. Reaching it shuts the
+  ; petals shortly after the hit and drops any spread still pending.
+  LDA.w SprHealth, X : CMP.w SprMiscA, X : BEQ .shut
+  BCS .spread
+  .shut
+    STZ.w SprMiscF, X
+    LDA.w SprTimerD, X : CMP.b #$10 : BCC .spread
+    LDA.b #$10 : STA.w SprTimerD, X
+  .spread
   JSR GrottoManhandla_BloomSpread
   LDA.w SprTimerD, X : BNE .done
     LDA.b #$C0 : STA.w SprGfxProps, X
@@ -283,6 +304,9 @@ GrottoManhandla_Open:
     LDA.b #!ManhandlaGuardPieces-1 : STA.w SprNbrOAM, X
     LDA.b #$40 : STA.w SprTimerD, X
     LDA.b #!ManhandlaGuard : STA.w SprAction, X
+    ; Return through the central clearing. A charge can end deep in a
+    ; glade, and the patrol itself has no tile collision.
+    LDA.w SprMiscG, X : ORA.b #$01 : STA.w SprMiscG, X
   .done
   RTS
 
