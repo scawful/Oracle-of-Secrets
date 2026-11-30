@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 187,
+    "expanded": 190,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -253,7 +253,7 @@
     {
       "bank": "expanded",
       "id": 49,
-      "text": "Cluck cluck[...]  What?![2]I'm finally back to normal![3]Thank you so much![K][V]An evil witch came asking about[V]'essences' and then used her [V]magic to transform me into a[K][V]Cucco when I didn't have any[V]answers for her[...][V]Since you went to the trouble[K][V]of changing me back, I'd[V]like to give you this Ocarina[V]as a token of my thanks![K][V]The Mask Salesman at Tail[V]Pond knows the old songs.[V]Show him this Ocarina![K][V]I'll even teach you the song[V]I use to water my plants![V]Here, let me play it for you![K]"
+      "text": "Cluck cluck[...]  What?![2]I'm finally back to normal![3]Thank you so much![K][V]An evil witch came asking about[V]'essences' and then used her [V]magic to transform me into a[K][V]Cucco when I didn't have any[V]answers for her[...][V]Since you went to the trouble[K][V]of changing me back, I'd[V]like to give you this Ocarina[V]as a token of my thanks![K][V]The Mask Salesman at Tail[V]Pond knows the old songs.[V]Show him this Ocarina![K][V]And come visit anytime once[V]you're yourself again. You're[V]always welcome at the ranch![K]"
     },
     {
       "bank": "expanded",
@@ -939,6 +939,21 @@
       "bank": "expanded",
       "id": 186,
       "text": "[W:02][S:03]Seven Essences answer your[2]call, [L]. The ancient Shrines[3]stir across Kalyxo's sea.[K][V]Gather the three Pendants and[V]claim the Master Sword - the[V]final reckoning draws near."
+    },
+    {
+      "bank": "expanded",
+      "id": 187,
+      "text": "Those witches got you too?[2]The Mask Salesman will know[3]a song for curses like that."
+    },
+    {
+      "bank": "expanded",
+      "id": 188,
+      "text": "There you are, the real you![2]Epona only answers to this[3]song. Play it with me!"
+    },
+    {
+      "bank": "expanded",
+      "id": 189,
+      "text": "Ki ki?! A talking stick![2]I don't open doors for[3]shrubs. Shoo! Ki ki!"
     }
   ],
   "version": 1

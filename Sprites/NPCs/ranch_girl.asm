@@ -25,6 +25,8 @@
 ;           Salesman); replaces vanilla 0x17D, whose longer text does not
 ;           fit vanilla text region 2
 ;   0x10E - Already has Ocarina (curse reminder)
+;   0x248 - Deku-cursed Link with the Ocarina (see the Mask Salesman)
+;   0x249 - Human Link returns after the curse: teaches Epona's Song
 ;   0x187/0x188/0x189/0x18B, 0x033 - Toto Ranch milk sale on later visits
 ;           (BottleMan's texts, replaces 0x10E)
 ;
@@ -81,10 +83,14 @@ endif
   .has_ocarina
   ; Epona's Song is the return beat (scawful 2026-11-30, option A): human
   ; Link learns it once the Song of Healing has lifted the Tail Pond curse.
-  ; Deku Link only hears the reminder below.
+if defined("TAIL_POND_WITCHES_DEFINED")
+  LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BEQ .not_cursed
+    %ShowUnconditionalMessage($0248) ; Deku Link: see the Mask Salesman
+    RTL
+  .not_cursed
+endif
   LDA.l SideQuestProg2 : AND.b #!SideQuest2_EponaSong : BNE .knows_epona
 if defined("TAIL_POND_WITCHES_DEFINED")
-  LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BNE .knows_epona
   LDA.l DekuMaskQuestDone : BEQ .knows_epona
 endif
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
@@ -93,8 +99,8 @@ else
     LDA.l SideQuestProg2 : ORA.b #!SideQuest2_EponaSong : STA.l SideQuestProg2
 endif
     LDA.b #$1B : STA.w $012D ; SFX1.$1B Epona's Song learned (SFX1 has no pan bits)
-    ; TODO(dialogue, scawful OK pending): return line, next free ID from
-    ; message_registry.json next_append_id. Until then the reminder plays.
+    %ShowUnconditionalMessage($0249) ; human return: Epona's Song
+    RTL
   .knows_epona
   ; D5 (Twinrova) permanently lifts the curse and opens Toto Ranch milk sales.
   ; Pre-D5 visits show the existing curse reminder ($010E).
