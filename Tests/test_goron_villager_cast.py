@@ -137,6 +137,12 @@ PAL_SPR6A   = $7EC6C0
 Sprite_CheckActive      = $30FE00
 D6ChuActor_IsRoom       = $30FE10
 D6ChuActor_IsLoadedRoom = $30FE14
+; WaywardVillager also compiles the ranch roundup. Its engine calls are
+; outside this isolated cast harness and never execute in the Goron cases.
+Sprite_Move                    = $30FE78
+Sprite_InvertSpeed_XY          = $30FE79
+Sprite_BounceFromTileCollision = $30FE7A
+Link_ReceiveItem               = $0799AD
 RanchGirl_SellMilk_Long = $30FE30
 TapRoll_IsRolling       = $30FE34
 Hook_ApplyOverworldSpeed = $30FE38
