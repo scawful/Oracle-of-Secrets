@@ -129,8 +129,8 @@ FormAbilities_MaskAbilityFlags:
 FormAbilities_AbilityFlagsMask:
   ;  00:Human 01:Deku 02:Zora 03:Wolf 04:Bunny 05:Minish 06:GBC 07:Moosh
   db $FF,     $FB,    $FB,    $80,    $FB,     $80,      $FF,    $80
-  ;  08:Garo  09:Horse 0A:Farore 0B:Stalfos 0C:Frog 0D:FD 0E:Mermaid
-  db $FB,     $FB,     $FF,      $FB,       $FB,    $FF,   $FF
+  ;  08:Garo  09:Horse 0A:Farore 0B:Goron  0C:Frog 0D:FD 0E:Mermaid
+  db $FB,     $FB,     $FF,      $80,      $FB,    $FF,   $FF
 else
 {
   PHA

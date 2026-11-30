@@ -1,7 +1,7 @@
 ; Generated d3_kalyxo_dungeon DFR1 stamps & lookup (Bank $71).
 
 pushpc
-org $71BA72
+org $71BA76
 
 D3DungeonArt_Passage_N:
   dw $FFFF, $287C, $2849, $284B, $687C, $FFFF
@@ -156,8 +156,9 @@ D3DungeonDoor_PatternLookup:
   dw $301A, D3DungeonArt_Blasted_E
   dw $2836, D3DungeonArt_Shutter_N
   dw $2AF8, D3DungeonArt_Shutter_S
-  dw $27BE, D3DungeonArt_StairUp_N
-  dw $27D6, D3DungeonArt_StairDown_N
+  dw $27BE, D3DungeonArt_Key_N
+  dw $27D6, D3DungeonArt_Key_N
   dw $FFFF
-assert pc() <= $71C000, "d3_dungeon_door_patterns.asm exceeded $71BA72-$71BFFF"
+assert pc() <= $71C000, "d3_dungeon_door_patterns.asm exceeded $71BA76-$71BFFF"
+assert pc() <= $71BE88, "d3_dungeon_door_patterns.asm runs into d3_kalyxo_prison4f"
 pullpc

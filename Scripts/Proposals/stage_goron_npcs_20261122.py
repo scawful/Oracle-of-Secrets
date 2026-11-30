@@ -85,11 +85,11 @@ GORON_NPC_PLACEMENTS: tuple[dict[str, Any], ...] = (
     },
     {
         "area": 0x36, "tx": 26, "ty": 44, "sprite_id": 0xF2,
-        "subtype": 0x05, "facing": 0x01, "role_id": 0x07, "in_ow_table": True,
+        "subtype": 0x04, "facing": 0x01, "role_id": 0x07, "in_ow_table": True,
         "wx": 0x0DA0, "wy": 0x0EC0,
-        "label": "Desert Garo-Rumor Veteran",
+        "label": "Desert Garo-Rumor Scout (MM Kalyxo)",
         "quadrant": "$3E", "phases": (1, 2),
-        "notes": "Overlooks SE Ruined Dojo terrace (47,44); hints at desert phantom & reacts to GaroMaskOwned",
+        "notes": "Overlooks SE Ruined Dojo terrace (47,44); hints at Garo & reacts to GaroMaskOwned (Subtype $05 reserved exclusively for Darmani)",
     },
     # --- SW $B0/$B1/$B8/$B9 (Goron Village, Coast & Shrine of Power) ---
     {
@@ -139,6 +139,14 @@ GORON_NPC_PLACEMENTS: tuple[dict[str, Any], ...] = (
         "label": "Curled Boulder Goron (Caldera Overlook)",
         "quadrant": "$B9", "phases": (1, 2),
         "notes": "Disguised as boulder overlooking SE lava sea; wakes on approach/talk & hints at caldera Rock Meat",
+    },
+    {
+        "area": 0xB0, "tx": 48, "ty": 12, "sprite_id": 0xF2,
+        "subtype": 0x05, "facing": 0x00, "role_id": 0x09, "in_ow_table": True,
+        "wx": 0x0300, "wy": 0x0CC0,
+        "label": "Darmani Spirit (SW $B1 NE Altar)",
+        "quadrant": "$B1", "phases": (1, 2),
+        "notes": "Unseen on raised twin-pillar stone altar until revealed by Lens of Truth ($21); Song of Healing grants Goron Mask ($0B / $7EF466)",
     },
 )
 

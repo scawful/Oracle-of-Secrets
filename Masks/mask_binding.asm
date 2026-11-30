@@ -205,7 +205,7 @@ endif
   +
 if defined("EXTRA_MASKS_DEFINED")
   CMP.b #$07 : BCC .put_legacy
-  CLC : ADC.b #$04                      ; 7->$0B Stalfos, 8->$0C Frog, 9->$0D Fierce Deity
+  CLC : ADC.b #$04                      ; 7->$0B Goron, 8->$0C Frog, 9->$0D Fierce Deity
   PHA
   JSL PlayerTransform
   PLA : STA.w !CurrentMask
@@ -251,7 +251,7 @@ if defined("MERMAID_FORM_DEFINED")
 endif
   CMP.b #$08 : BNE + : BRL .no_item : + ; Garo's Y ability is handled above
 if defined("EXTRA_MASKS_DEFINED")
-  CMP.b #$0B : BNE + : BRL .no_item : + ; Stalfos owns Y (Bone Toss)
+  CMP.b #$0B : BNE + : BRL .no_item : + ; Goron owns Y (Goron Roll & Spikes)
   CMP.b #$0C : BNE + : BRL .no_item : + ; Frog owns Y (Tongue Lash)
   CMP.b #$0D : BNE +                    ; Fierce Deity owns Y (Tempest); X routes Roc's Feather
     JSL ItemBindings_Route : BCC .fd_no_item

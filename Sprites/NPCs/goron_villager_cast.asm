@@ -45,8 +45,9 @@
 !GoronRole_BoulderNap   = $04 ; Sub 7 curled boulder; shakes/dusts/uncurls near Link
 !GoronRole_ScoutCliffs  = $05 ; Mt. Crenel cliff overlooks Rock Meat scout
 !GoronRole_ScoutShrine  = $06 ; Shrine of Power / caldera Rock Meat connoisseur
-!GoronRole_GaroRumor    = $07 ; Desert Garo phantom rumor; reacts to GaroMaskOwned
-!GoronRole_DesertGuide  = $08 ; NW Goron Desert trail guide; reacts to Mines Opened
+!GoronRole_GaroRumor     = $07 ; Desert Garo phantom rumor; reacts to GaroMaskOwned
+!GoronRole_DesertGuide   = $08 ; NW Goron Desert trail guide; reacts to Mines Opened
+!GoronRole_DarmaniSpirit = $09 ; SW $B1 NE altar unseen spirit -> Lens reveal -> Song of Healing -> GoronMaskOwned
 
 ; Configurable message IDs — currently wired to verified published expanded IDs.
 ; Provisional [PROVISIONAL DRAFT] replacement lines (proposed 0x234..0x242) live
@@ -66,21 +67,27 @@
 !GoronMsg_GaroPeace       = $01E4
 !GoronMsg_DesertGuidePre  = $01E0
 !GoronMsg_DesertGuidePost = $01E2
+!GoronMsg_DarmaniSpirit   = $01A7 ; Safe verified placeholder ID until scawful approves dialogue in AFS
 
 ; D6 Goron Mines ("Restart the Mine Line") crew + surrounding Red Rock
 ; progress-aware reactions. Mapped to safe published expanded IDs on master;
 ; [PROVISIONAL DRAFT] lines live in AFS awaiting scawful approval.
 !D6Msg_ForemanEntry          = $01E0
 !D6Msg_ForemanHasHammer      = $01E1
+!D6Msg_ForemanGoronMask      = $01E2 ; Safe verified placeholder ID until scawful approves dialogue
 !D6Msg_ForemanCleared        = $01E4
 !D6Msg_B2CrewNeedHammer      = $01B1
 !D6Msg_B2CrewHasHammer       = $01E2
+!D6Msg_B2CrewGoronMask       = $01E1 ; Safe verified placeholder ID until scawful approves dialogue
 !D6Msg_B2CrewCleared         = $01E4
-!GoronMsg_OutsideMinesOpen    = $01E2
-!GoronMsg_OutsideMinesHammer  = $01E1
-!GoronMsg_OutsideMinesCleared = $01E4
-!GoronMsg_ElderHasHammer      = $01E1
-!GoronMsg_ElderD6Cleared      = $01E4
+!GoronMsg_OutsideMinesOpen      = $01E2
+!GoronMsg_OutsideMinesHammer    = $01E1
+!GoronMsg_OutsideMinesGoronMask = $01B2 ; Safe verified placeholder ID until scawful approves dialogue
+!GoronMsg_OutsideMinesCleared   = $01E4
+!GoronMsg_ElderHasHammer        = $01E1
+!GoronMsg_ElderGoronMask        = $01E2 ; Safe verified placeholder ID until scawful approves dialogue
+!GoronMsg_ElderD6Cleared        = $01E4
+!GoronMsg_TrainerGoronMask      = $01E1 ; Safe verified placeholder ID until scawful approves dialogue
 !GoronMsg_DesertGuideHasHammer = $01E1
 !GoronMsg_DesertGuideD6Cleared = $01E4
 
@@ -335,6 +342,14 @@ GoronCast_PrepHook:
   STZ.w SprMiscC, X
   STZ.w SprMiscD, X
   STZ.w SprTimerA, X
+  ; Hide SW $B1 Darmani Spirit permanently once Goron Mask ($7EF466) is owned.
+  LDA.w SprMiscB, X : CMP.b #!GoronRole_DarmaniSpirit : BNE .prep_vram
+  LDA.l GoronMaskOwned : CMP.b #$01 : BNE .prep_vram
+    STZ.w SprState, X
+    PLB
+    SEC
+    RTL
+.prep_vram
   JSR GoronCast_EnsureVram
   JSR GoronCast_SyncPalette
   PLB
@@ -387,9 +402,13 @@ GoronCast_PunchTalkHook:
   SEP #$30
 
   LDA.w SprMiscB, X : CMP.b #!GoronRole_PunchTrainer : BNE .default_punch
+    LDA.l $7E02B2 : CMP.b #$0B : BEQ .trainer_goron_mask
     LDA.l Gloves : BEQ .no_glove
       %ShowSolicitedMessage(!GoronMsg_TrainerHasGlove)
       PLB : RTL
+.trainer_goron_mask
+    %ShowSolicitedMessage(!GoronMsg_TrainerGoronMask)
+    PLB : RTL
 .no_glove
     %ShowSolicitedMessage(!GoronMsg_TrainerNoGlove)
     PLB : RTL
@@ -449,38 +468,41 @@ GoronCast_D6CrewMainHook:
 
   STZ.w SprFrame, X
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .calm_bob
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .fast_bob
   LDA.l Hammer : BEQ .calm_bob
+.fast_bob
     LDA.b $1A : LSR #4 : AND.b #$01 : BRA .set_bob
 .calm_bob
   LDA.b $1A : LSR #5 : AND.b #$01
 .set_bob
   STA.w SprMiscC, X
 
-  LDA.b $A0 : CMP.b #$98 : BEQ .entry_foreman
-
-  ; B2 Deep Rail Crew ($D7 / $D9)
-  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .b2_cleared
-  LDA.l Hammer : BNE .b2_hammer
-    %ShowSolicitedMessage(!D6Msg_B2CrewNeedHammer)
-    PLB : RTL
-.b2_hammer
-  %ShowSolicitedMessage(!D6Msg_B2CrewHasHammer)
+  ; Both crews react in the same priority order. Select the role row,
+  ; then the cleared / transformed / hammer / entry message within it.
+  PHX
+  LDX.b #0
+  LDA.b $A0 : CMP.b #$98 : BNE .role_ready
+  LDX.b #8
+.role_ready
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
+  LDA.w $02B2 : CMP.b #$0B : BEQ .transformed
+  LDA.l Hammer : BNE .hammer
+  BRA .show
+.cleared
+  INX : INX
+.transformed
+  INX : INX
+.hammer
+  INX : INX
+.show
+  REP #$20 : LDA.l .messages,X : SEP #$20
+  XBA : TAY : XBA
+  PLX
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
   PLB : RTL
-.b2_cleared
-  %ShowSolicitedMessage(!D6Msg_B2CrewCleared)
-  PLB : RTL
-
-.entry_foreman
-  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .foreman_cleared
-  LDA.l Hammer : BNE .foreman_hammer
-    %ShowSolicitedMessage(!D6Msg_ForemanEntry)
-    PLB : RTL
-.foreman_hammer
-  %ShowSolicitedMessage(!D6Msg_ForemanHasHammer)
-  PLB : RTL
-.foreman_cleared
-  %ShowSolicitedMessage(!D6Msg_ForemanCleared)
-  PLB : RTL
+.messages
+  dw !D6Msg_B2CrewNeedHammer, !D6Msg_B2CrewHasHammer, !D6Msg_B2CrewGoronMask, !D6Msg_B2CrewCleared
+  dw !D6Msg_ForemanEntry, !D6Msg_ForemanHasHammer, !D6Msg_ForemanGoronMask, !D6Msg_ForemanCleared
 }
 
 ; ------------------------------------------------------------------------------
@@ -493,9 +515,13 @@ GoronCast_OutsideMinesTalk:
   SEP #$30
 
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .goron_mask
   LDA.l Hammer : BNE .hammer
     %ShowSolicitedMessage(!GoronMsg_OutsideMinesOpen)
     PLB : RTL
+.goron_mask
+  %ShowSolicitedMessage(!GoronMsg_OutsideMinesGoronMask)
+  PLB : RTL
 .hammer
   %ShowSolicitedMessage(!GoronMsg_OutsideMinesHammer)
   PLB : RTL
@@ -600,10 +626,14 @@ GoronCast_ShowRoleMessage:
 
 .role_elder
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .elder_d6_cleared
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .elder_goron_mask
   LDA.l Hammer : BNE .elder_hammer
   LDA.l $7EF280+$36 : AND.b #$20 : BNE .elder_post
     %ShowSolicitedMessage(!GoronMsg_ElderPreMines)
     RTS
+.elder_goron_mask
+  %ShowSolicitedMessage(!GoronMsg_ElderGoronMask)
+  RTS
 .elder_post
   %ShowSolicitedMessage(!GoronMsg_ElderPostMines)
   RTS
@@ -762,18 +792,114 @@ GoronCast_BoulderMain:
 }
 
 ; ------------------------------------------------------------------------------
+; Song of Healing cast check for SW $B1 Darmani Spirit ($01).
+; Expects $02/3 = abs(dx), $04/5 = abs(dy) from GoronCast_CalcPlayerDeltas.
+; Preserves X, requires DBR=$00, M=8, X=8. Out: C=1 iff fresh cast <= 55 px.
+; ------------------------------------------------------------------------------
+GoronCast_CheckHealingSong:
+{
+  LDA.b $10
+  CMP.b #$09 : BEQ .mode_ok             ; Overworld (and normalized Special OW)
+  CMP.b #$0B : BNE .no                  ; Un-normalized Special OW fallback
+.mode_ok
+  LDA.w SprFloor, X : CMP.b $EE : BNE .no
+  LDA.w $02B2 : CMP.b #$03 : BEQ .no    ; Wolf cannot perform Song of Healing
+  LDA.w $0202 : CMP.b #$0D : BNE .no    ; Ocarina equipped
+  LDA.w $0304 : CMP.b #$08 : BNE .no    ; active flute action
+  LDA.w CurrentSong : CMP.b #$01 : BNE .no ; Song 01 = Song of Healing
+  LDA.b SongFlag : CMP.b #$01 : BNE .no
+  LDA.b $3A : AND.b #$40 : BEQ .no      ; active flute pose
+  LDA.w $03F0 : CMP.b #$80 : BNE .no    ; fresh cast frame
+
+  REP #$20
+  LDA.b $02 : CMP.w #56 : BCS .no_16
+  LDA.b $04 : CMP.w #56 : BCS .no_16
+  SEP #$20
+  SEC
+  RTS
+.no_16
+  SEP #$20
+.no
+  CLC
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Darmani Spirit AI (SW $B1 NE raised twin-pillar altar, Role $09):
+;   Action 0 = Unseen spirit (non-solid, no dialogue, immune to Ocarina).
+;              When Lens of Truth reveals him, latches Action 1 + reveal chime
+;              so opening Pause Menu to swap to Ocarina preserves his presence.
+;   Action 1 = Manifested spirit -> solid, idle breathe, faces Link, talks
+;              ($01A7 placeholder), heals on Song of Healing -> GoronMaskOwned.
+; Requires DBR=$00, M=8, X=8.
+; ------------------------------------------------------------------------------
+GoronCast_DarmaniMain:
+{
+  LDA.l GoronMaskOwned : CMP.b #$01 : BNE .live
+    STZ.w SprState, X
+    RTS
+
+.live
+  LDA.w SprAction, X : BNE .manifested
+
+  ; Action 0: Unseen spirit — wait for active Lens of Truth within 44 px circle
+if defined("LENS_TRUESIGHT_API")
+  JSL Lens_IsSpriteRevealed
+  BCC .unseen_done
+endif
+    LDA.b #$01 : STA.w SprAction, X
+    LDA.b #$1B : STA.w $012E            ; mystical Lens reveal chime
+    PHX
+    JSL Sprite_SpawnPoofGarnish
+    PLX
+.unseen_done
+  RTS
+
+.manifested
+  JSL Sprite_PlayerCantPassThrough
+  LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame, X
+  STZ.w SprMiscC, X
+
+  JSR GoronCast_CalcPlayerDeltas
+  JSR GoronCast_FaceNearbyPlayer
+  JSR GoronCast_CheckHealingSong : BCS .heal_darmani
+    %ShowSolicitedMessage(!GoronMsg_DarmaniSpirit)
+    RTS
+
+.heal_darmani
+  LDA.b #$01 : STA.l GoronMaskOwned
+  STZ.b SongFlag
+if !ENABLE_OCARINA_SONG_TINT == 1
+  PHX : LDA.b #!SongTint_Healing : JSL SongTint_Start : PLX
+endif
+  PHX
+  JSL Sprite_SpawnPoofGarnish
+  PLX
+  LDA.b #$21 : STA.w $012E              ; mystical spirit-departure SFX
+  LDA.b #$2D : STA.w $012F              ; milestone mask-earned jingle
+  STZ.w SprState, X
+  RTS
+}
+
+; ------------------------------------------------------------------------------
 ; Villager AI & Role-Aware Solicited Dialogue.
 ; Faces nearby player cleanly (0=Front, 1=Right, 2=Left), adds 1px slow idle
 ; breathe rhythm (and 2px cheerful hop for Young Goron role when Link is near),
-; and dispatches Subtype 7 Curled Boulder state machine. Requires DBR=$00.
+; and dispatches Subtype 7 Curled Boulder & Role 9 Darmani state machines.
+; Requires DBR=$00.
 ; ------------------------------------------------------------------------------
 GoronCast_Main:
 {
-  JSL Sprite_PlayerCantPassThrough
-
   LDA.w SprSubtype, X : CMP.b #!Sub_Goron_Boulder : BNE .not_boulder
+    JSL Sprite_PlayerCantPassThrough
     JMP GoronCast_BoulderMain
 .not_boulder
+
+  LDA.w SprMiscB, X : CMP.b #!GoronRole_DarmaniSpirit : BNE .not_darmani
+    JMP GoronCast_DarmaniMain
+.not_darmani
+
+  JSL Sprite_PlayerCantPassThrough
 
   ; Subtle idle breathing bob (~32 frames per toggle)
   LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame, X
@@ -845,6 +971,10 @@ GoronCast_EmitOam:
 ; ------------------------------------------------------------------------------
 GoronCast_Draw:
 {
+  LDA.w SprMiscB, X : CMP.b #!GoronRole_DarmaniSpirit : BNE .check_vram
+    LDA.l GoronMaskOwned : CMP.b #$01 : BEQ .skip
+    LDA.w SprAction, X : BEQ .skip
+.check_vram
   LDA.l GoronCast_VramState : CMP.b #$01 : BNE .skip
   JSL Sprite_PrepOamCoord : BCC .on_screen
 .skip
@@ -1193,18 +1323,19 @@ GoronCast_OwAreaTable:
   db $36, !Sub_Goron_Elder,    $00, !GoronRole_VillageElder : dw $0CD0, $0E70 ; (13,39) $3E Amphitheater Elder
   db $36, !Sub_Goron_Son,      $02, !GoronRole_YoungGoron   : dw $0D50, $0ED0 ; (21,45) $3E Young Desert Goron
   db $36, !Sub_Goron_Boulder,  $00, !GoronRole_BoulderNap   : dw $0EC0, $0D50 ; (44,21) $37 Curled Boulder Mesa
-  db $36, !Sub_Goron_Darmani,  $01, !GoronRole_GaroRumor    : dw $0DA0, $0EC0 ; (26,44) $3E Garo-Rumor Veteran
+  db $36, !Sub_Goron_MmKalyxo, $01, !GoronRole_GaroRumor    : dw $0DA0, $0EC0 ; (26,44) $3E Garo-Rumor Scout
 
-  ; --- SW $B0/$B1/$B8/$B9: Goron Village, Coast & Shrine of Power (6 cast NPCs) ---
+  ; --- SW $B0/$B1/$B8/$B9: Goron Village, Coast & Shrine of Power (7 cast NPCs) ---
   db $B0, !Sub_Goron_Elder,    $00, !GoronRole_VillageElder : dw $00B0, $0E40 ; (11,36) $B8 Canyon Town Elder
   db $B0, !Sub_Goron_Punching, $00, !GoronRole_PunchTrainer : dw $0100, $0E40 ; (16,36) $B8 Punching Trainer (Slot 3 $FA)
   db $B0, !Sub_Goron_Son,      $01, !GoronRole_YoungGoron   : dw $0080, $0E80 ; ( 8,40) $B8 Young Village Goron
   db $B0, !Sub_Goron_MmKalyxo, $00, !GoronRole_ScoutShrine  : dw $00B0, $0D20 ; (11,18) $B0 Shrine Connoisseur
   db $B0, !Sub_Goron_MmKalyxo, $02, !GoronRole_ScoutCliffs  : dw $0290, $0D30 ; (41,19) $B1 Mt. Crenel Cliff Scout
   db $B0, !Sub_Goron_Boulder,  $00, !GoronRole_BoulderNap   : dw $0260, $0E80 ; (38,40) $B9 Caldera Curled Boulder
+  db $B0, !Sub_Goron_Darmani,  $00, !GoronRole_DarmaniSpirit : dw $0300, $0CC0 ; (48,12) $B1 NE Twin-Pillar Altar Darmani Spirit
 
-  ; Terminator + 4 reserved expansion slots (total exactly 128 B = 88 B + 40 B)
-  fillbyte $FF : fill 40
+  ; Terminator + 3 reserved expansion slots (total exactly 128 B = 96 B + 32 B)
+  fillbyte $FF : fill 32
 GoronCast_OwAreaTableEnd:
 assert GoronCast_OwAreaTableEnd-GoronCast_OwAreaTable == !GoronCast_OwTableBytes
 

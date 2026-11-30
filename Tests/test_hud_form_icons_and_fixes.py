@@ -153,8 +153,8 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
             gate = self._sym("CheckForMinishLift")
 
             full_forms = {0x00, 0x06, 0x0A, 0x0D, 0x0E}
-            no_boots_keep_lift = {0x01, 0x02, 0x04, 0x08, 0x09, 0x0B, 0x0C}
-            no_lift_no_boots = {0x03, 0x05, 0x07}
+            no_boots_keep_lift = {0x01, 0x02, 0x04, 0x08, 0x09, 0x0C}
+            no_lift_no_boots = {0x03, 0x05, 0x07, 0x0B}
 
             for form in range(0x0F):
                 f.put(0x02B2, form)
@@ -547,8 +547,16 @@ class HudFormIconsAndFixesTests(unittest.TestCase):
             self.assertEqual(f.cpu.a & 0xFF, 0x10, "Frog B must disable sword")
             self.assertEqual(f.get(self._sym("ZoraSwipe_Timer")), 0)
 
-            # Bunny ($04) and Stalfos ($0B) retain vanilla Sword swing ($3B & $10)
-            for keep_form in (0x04, 0x0B):
+            # Goron ($0B): B triggers punch combo and suppresses vanilla sword (returns $10)
+            f.put(0x02B2, 0x0B)
+            f.put(0xF4, 0x80)
+            f.put(0x7ECF00, 0)
+            _run_until(f, sw, db=0x07)
+            self.assertEqual(f.cpu.a & 0xFF, 0x10, "Goron B must disable vanilla sword and punch")
+            self.assertEqual(f.get(0x7ECF00), 14, "Goron B punch must arm 14-frame Goron_PunchTimer")
+
+            # Bunny ($04) retains vanilla Sword swing ($3B & $10)
+            for keep_form in (0x04,):
                 f.put(0x02B2, keep_form)
                 f.put(0x3B, 0x00)
                 _run_until(f, sw, db=0x07)

@@ -250,6 +250,20 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image) -> tuple[d
     return kdoc, lz2_bytes
 
 
+# Warm Goron earth for walls (pal 2) and door/bombable cells (pal 5 HI), sampled from the
+# pre-4-tile 0x10D render (scawful 2026-11-29: the shared $8C cave ramp drew it dark green).
+GORON_STORAGE_WALL_RAMP = [0x1085, 0x10C9, 0x192D, 0x19B1, 0x1DB3, 0x2E15, 0x3EBA]
+
+
+def _goron_storage_palette(base: dict) -> dict:
+    words = [f"${w:04X}" for w in GORON_STORAGE_WALL_RAMP]
+    out = json.loads(json.dumps(base))
+    for sp in out["splices"]:
+        if sp["first"] in (0, 8, 53):
+            sp["words"] = list(words)
+    return out
+
+
 def build_goron_storage() -> None:
     """Build $A4 goron_storage (0x10D, bs=$0D, pal=$18) sharing $8C Bank $64 streams at 0 B."""
     k8c = json.loads((imc.KITS_DIR / "kalyxo_regional_caves.kit.json").read_text(encoding="utf-8"))
@@ -276,7 +290,7 @@ def build_goron_storage() -> None:
         "in_place": k8c["in_place"],
         "tile_types": k8c["tile_types"],
         "palette": None,
-        "expanded_palette": k8c["expanded_palette"],
+        "expanded_palette": _goron_storage_palette(k8c["expanded_palette"]),
         "door_frames": k8c["door_frames"],
         "note": "Wing 4 Goron Storage ($A4, room 0x10D, 0 B streams): shares $8C Cave Slots 0/1/3 ($02/$03/$0B) & Cave DFR1 cleanly avoiding 049..04B/09C/0AB.",
     }

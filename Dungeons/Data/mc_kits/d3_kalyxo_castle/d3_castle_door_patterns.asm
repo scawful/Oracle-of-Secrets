@@ -116,6 +116,7 @@ D3CastleArt_Blasted_E:
   dw $5474, $544F, $5467, $546F
   dw $547B, $545F, $5459, $546F
 D3CastleDoor_PatternLookup:
+  dw $2C9A, D3CastleArt_Passage_W
   dw $2716, D3CastleArt_Passage_N
   dw $28F6, D3CastleArt_Passage_N
   dw $272E, D3CastleArt_Passage_N
@@ -155,8 +156,6 @@ D3CastleDoor_PatternLookup:
   dw $301A, D3CastleArt_Blasted_E
   dw $2836, D3CastleArt_Shutter_N
   dw $2AF8, D3CastleArt_Shutter_S
-  dw $27BE, D3CastleArt_StairUp_N
-  dw $27D6, D3CastleArt_StairDown_N
   dw $2958, D3CastleArt_Passage_N
   dw $2866, D3CastleArt_Passage_N
   dw $2B28, D3CastleArt_Passage_S
@@ -168,4 +167,5 @@ D3CastleDoor_PatternLookup:
   dw $2FBA, D3CastleArt_Passage_E
   dw $FFFF
 assert pc() <= $71C000, "d3_castle_door_patterns.asm exceeded $71B600-$71BFFF"
+assert pc() <= $71BA76, "d3_castle_door_patterns.asm runs into d3_kalyxo_dungeon"
 pullpc

@@ -7,8 +7,11 @@ Masks/extra_masks.asm (Bank $6C:D000..$6C:FFFF) and runs real 65816 code coverin
     14-tile footer names, Row-23 ring descriptions)
   - 9 unique top-left ring corner crests ($09C/$0BF/$0CF/$0D7/$129/$12A/$148/$16E/$16F)
   - ExtraMasks_BindingGet (BoundMask 7..9) & ExtraMasks_ApplyPalette ($BC=$7B..$7D)
-  - Stalfos Mask ($0B): undead faction contact immunity, 80px aggro pacification,
-    and Bone Toss (SFX2.02 launch, 4 dmg + SFX3.08 hit, crystal switch SFX3.25)
+  - Goron Mask ($0B): replaces Stalfos Mask (`$7EF466`) in Bank $7B with 54 full
+    32x32 4BPP frames, B-button L->R alternating Punch combo (4/6 dmg + switch
+    flip), Y-hold Curl -> Roll ($28) -> 36f momentum Spiked Roll ($36, 8 dmg,
+    1 MP/16f drain, contact armor) -> wall Bonk -> Uncurl, Goron_DrawPose 4x 16x16
+    OAM, and Goron_LinkDmaPrefix NMI VRAM streamer
   - Frog Mask ($0C): shallow-water wet stride ($0351=1 -> full speed),
     Elastic Tongue Lash (SFX2.0A whip, pickup pull SFX3.0B, crystal switch SFX3.25,
     enemy stun+nudge SFX2.28)
@@ -87,10 +90,13 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     vasu_appraise_body = _extract_brace_block(ROOT / "Sprites/NPCs/vasu.asm", "Vasu_AppraiseRing")
     grant_unfound_body = _extract_brace_block(ROOT / "Items/magic_rings.asm", "MagicRing_GrantUnfound")
 
+    cut_bush_body = _extract_brace_block(ROOT / "Masks/form_abilities.asm", "FormAbilities_CutBushAt")
+
     rom_path = folder / "fixture.sfc"
     rom_path.write_bytes(image)
     asm = folder / "fixture.asm"
     asm.write_text(f"""lorom
+!DISABLE_SPRITES = 1 ; this mask-only fixture omits the Dodongo sprite bank
 function menu_offset(r, c) = (r*64)+(c*2)
 
 MagicPower = $7EF36E
@@ -144,6 +150,10 @@ org $06A538 : LDA.b #$AA : RTL  ; .dont_drain_magic sentinel
 org $1D863F : LDA.b #$55 : RTL  ; vanilla bunny-beam curse sentinel
 org $1D8647 : LDA.b #$AA : RTL  ; .no_hit blocked sentinel
 
+; Effect spawners in the base game. The mask-only ROM has no ancilla engine.
+org $098FBA : RTL  ; roll dust
+org $099395 : RTL  ; punch impact
+
 ; Stubs intercepted by LakeSNES fixture
 org ${STUB_OAM_B:06X} : RTL
 org ${STUB_OAM_C:06X} : RTL
@@ -172,8 +182,43 @@ org ${STUB_LOAD_SWORD_PAL:06X}
 Palettes_Load_Sword_Stub:
   RTL
 
+org $008A12
+VanillaLinkDma_Stub:
+  RTL
+org $008ADB
+VanillaLinkDmaTail_Stub:
+  RTL
+org $0DAA18
+LinkOAM_RunFinalAdjustments:
+  RTL
+org $1BBD7A
+Test_OverworldTileAction:
+  RTL
+!Form_OWTileAct = Test_OverworldTileAction
+org $6EE300
+FormAbilities_CutBushAt:
+{{{cut_bush_body}
+}}
+FormAbilities_CutBushAt_Long:
+  JSR FormAbilities_CutBushAt
+  RTL
+
 incsrc "{(ROOT / 'Core/Generated/extra_mask_sheets.asm').as_posix()}"
+!FORM_ABILITIES_DEFINED = 1
+!EXTRA_MASKS_DEFINED = 1
+incsrc "{(ROOT / 'Masks/goron_mask.asm').as_posix()}"
 incsrc "{(ROOT / 'Masks/extra_masks.asm').as_posix()}"
+
+org $30F800
+Goron_DrawPose_TestEntry:
+{{
+  JSL Goron_DrawPose_Inner
+  RTL
+}}
+Goron_DrawPose_Inner:
+{{
+  JML Goron_DrawPose
+}}
 
 ; Extracted Vasu_AppraiseRing & MagicRing_GrantUnfound compiled against real ExtraMasks
 !EQUIP_EXTRA_SRAM_DEFINED = 1
@@ -391,7 +436,7 @@ class TestEquipMasksAndRings(unittest.TestCase):
 
         # Icon draws write exact unique-corner tilemap words at Row 3 offsets
         fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x1D, db=0x2D)
-        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (2 * 2)), 0x281C)   # Stalfos TL
+        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (2 * 2)), 0x281C)   # Goron TL
         fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x20, db=0x2D)
         self.assertEqual(fx.word16(0x1108 + (16 * 64) + (14 * 2)), 0x3D48)  # Mana Ring TL ($148)
         fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x21, db=0x2D)
@@ -432,34 +477,119 @@ class TestEquipMasksAndRings(unittest.TestCase):
             self.assertEqual(fx.get(0xBC), exp_bank)
             self.assertEqual(fx.sp7_calls, [(exp_bank, 0xF000)])
 
-    def test_stalfos_mask_undead_immunity_pacify_and_bone_toss_all_dirs(self):
+    def test_goron_overworld_punch_keeps_its_world_position(self):
+        for facing, dx, dy in ((0, 0, -18), (2, 0, 16), (4, -16, 0), (6, 16, 0)):
+            with self.subTest(facing=facing):
+                fx = self.make_fx()
+                x, y = 0x0CF0, 0x0DD0
+                fx.setup_link(mask=0x0B, x=x, y=y, facing=facing, module=9, indoors=0)
+                fx.put(0x7EF466, 1)
+                fx.place_sprite(0, 0x41, x + dx, y + dy, hp=12)
+                fx.place_sprite(1, 0x41, x - dx, y - dy, hp=12)
+                fx.put(0xF4, 0x80)
+                fx.run_jsl("Goron_HandleBButton")
+                fx.put(0xF4, 0)
+                for _ in range(14):
+                    fx.run_jsl("ExtraMasks_FrameTick")
+                self.assertEqual(fx.get(0x0E50), 8)
+                self.assertEqual(fx.get(0x0E51), 12)
+
+    def test_goron_mask_punch_combo_roll_spikes_and_bonk(self):
         fx = self.make_fx()
-        fx.setup_link(mask=0x0B, x=0x0100, y=0x0100, facing=0)  # Up (tests REP #$20 dir bug fix!)
+        fx.setup_link(mask=0x0B, x=0x0100, y=0x0100, facing=0, mp=0x10)  # Up facing
         fx.put(0x7EF466, 1)
         fx.run_jsl("ExtraMasks_ClearAll")
 
-        # 1. Undead ($8B Gibdo) contact blocked; non-undead ($41 Soldier) allowed
-        fx.place_sprite(0, 0x8B, 0x0120, 0x0100, state=9, hp=8)
-        fx.put(0x0D40 + 0, 0x10); fx.put(0x0D50 + 0, 0x10)
-        fx.place_sprite(1, 0x41, 0x0100, 0x00EC, state=9, hp=6)
-        a_undead, _, z_u = fx.run_jsl("ExtraMasks_ContactDamageGuard", x=0, db=0x06)
-        a_norm, _, z_n = fx.run_jsl("ExtraMasks_ContactDamageGuard", x=1, db=0x06)
-        self.assertEqual(a_undead & 0xFF, 1); self.assertFalse(z_u)
-        self.assertEqual(a_norm & 0xFF, 0); self.assertTrue(z_n)
+        # 1. Grounded idle: contact damage NOT blocked (armor only active in Spiked Roll state 3)
+        fx.place_sprite(0, 0x41, 0x0100, 0x00EC, state=9, hp=12)
+        a_idle, _, _ = fx.run_jsl("ExtraMasks_ContactDamageGuard", x=0, db=0x06)
+        self.assertEqual(a_idle & 0xFF, 0)
 
-        # 2. Y press throws bone Up -> plays SFX2.02 (Stalfos_ThrowBone), moves Up, hits Soldier for 4 dmg + SFX3.08!
-        fx.put(0xF4, 0x40); fx.put(0x012E, 0); fx.put(0x012F, 0)
-        fx.run_jsl("ExtraMasks_YActionTick")
-        self.assertEqual(fx.get(0x7ECF00), 1)
-        self.assertEqual(fx.get(0x012E), 0x02, "Stalfos Bone Toss must play SFX2.02 (Stalfos_ThrowBone)")
-
-        # Tick moves bone Up (-Y) and pacifies Gibdo velocity to 0
-        for _ in range(5):
+        # 2. B press starts Punch #1 (L hand, 14f, SFX2.02) and hits Soldier at -Y for 4 dmg!
+        fx.put(0xF4, 0x80); fx.put(0x012E, 0); fx.put(0x012F, 0)
+        fx.run_jsl("Goron_HandleBButton", db=0x07)
+        self.assertEqual(fx.get(0x7ECF00), 14)
+        self.assertEqual(fx.get(0x7ECF01) & 1, 0)
+        self.assertEqual(fx.get(0x012E), 0x02)
+        fx.put(0xF4, 0x00)
+        for _ in range(7):  # reaches strike window (timer=7)
             fx.run_jsl("ExtraMasks_FrameTick")
-        self.assertEqual((fx.get(0x0D40 + 0), fx.get(0x0D50 + 0)), (0, 0), "Nearby Gibdo must be pacified")
-        self.assertEqual(fx.get(0x0E50 + 1), 2, "Bone must travel Up and hit Soldier for 4 dmg (6->2)")
-        self.assertEqual(fx.get(0x012F), 0x08, "Bone enemy hit must play SFX3.08")
+        self.assertEqual(fx.get(0x0E50 + 0), 8, "First punch must deal 4 dmg (12->8)")
+        self.assertEqual(fx.get(0x012F), 0x08)
+
+        # Drain rest of punch timer, chain B punch #2 inside combo window -> toggles R hand, deals 6 dmg!
+        for _ in range(7):
+            fx.run_jsl("ExtraMasks_FrameTick")
         self.assertEqual(fx.get(0x7ECF00), 0)
+        fx.put(0x0EA0 + 0, 0)  # clear sprite i-frame recoil for follow-up test
+        fx.put(0xF4, 0x80)
+        fx.run_jsl("Goron_HandleBButton", db=0x07)
+        self.assertEqual(fx.get(0x7ECF01) & 1, 1, "Combo B press must alternate to R hand")
+        fx.put(0xF4, 0x00)
+        for _ in range(7):
+            fx.run_jsl("ExtraMasks_FrameTick")
+        self.assertEqual(fx.get(0x0E50 + 0), 2, "Combo punch must deal 6 dmg (8->2)")
+
+        # Clear remaining punch before Roll test
+        for _ in range(10):
+            fx.run_jsl("ExtraMasks_FrameTick")
+
+        # 3. Y press -> Curl (state 1, 8f, vel=0) -> Roll (state 2, vel=$28) -> 36f momentum Spiked Roll (state 3, vel=$36, 1 MP)
+        fx.put(0xF4, 0x40); fx.put(0xF0, 0x40)
+        fx.run_jsl("ExtraMasks_YActionTick")
+        self.assertEqual(fx.get(0x7ECF03), 1, "Y press enters Curl (state 1)")
+        a_curl, _, _ = fx.run_jsl("Goron_GetSubVel", x=0)
+        self.assertEqual(a_curl & 0xFF, 0x00, "Curl freezes ground velocity")
+        fx.put(0xF4, 0x00)
+        for f in range(8):
+            fx.word(0x20, 0x0100 - f * 2)  # simulated forward movement
+            fx.run_jsl("ExtraMasks_YActionTick")
+        self.assertEqual(fx.get(0x7ECF03), 2, "After 8f curl transitions to Unspiked Roll (state 2)")
+        a_roll, _, _ = fx.run_jsl("Goron_GetSubVel", x=0)
+        self.assertEqual(a_roll & 0xFF, 0x28, "Unspiked roll velocity must be $28")
+
+        # Advance 37 rolling ticks while moving to build full momentum and erupt Spikes (costs 1 MP: 16->15)
+        for f in range(37):
+            fx.word(0x20, 0x00EE - f)
+            fx.run_jsl("ExtraMasks_YActionTick")
+        self.assertEqual(fx.get(0x7ECF03), 3, "36f roll momentum must erupt Spiked Roll (state 3)")
+        self.assertEqual(fx.get(0x7EF36E), 0x0F, "Spike eruption consumes 1 MP")
+        a_spike, _, _ = fx.run_jsl("Goron_GetSubVel", x=0)
+        self.assertEqual(a_spike & 0xFF, 0x36, "Spiked roll velocity must be $36")
+
+        # Spiked Roll grants contact armor via ExtraMasks_ContactDamageGuard!
+        a_armor, _, z_arm = fx.run_jsl("ExtraMasks_ContactDamageGuard", x=0, db=0x06)
+        self.assertEqual(a_armor & 0xFF, 1)
+        self.assertFalse(z_arm)
+
+        # 4. Stall position for 2 consecutive frames at wall ($00B0) -> triggers Bonk recoil (state 4, SFX3.03)
+        fx.word(0x20, 0x00B0); fx.put(0x012F, 0)
+        fx.run_jsl("ExtraMasks_YActionTick")  # moves CA->B0, sets PrevY=$B0
+        fx.run_jsl("ExtraMasks_YActionTick")  # stall #1
+        fx.run_jsl("ExtraMasks_YActionTick")  # stall #2 -> triggers Bonk
+        self.assertEqual(fx.get(0x7ECF03), 4, "2-frame wall stall must trigger Bonk (state 4)")
+        self.assertEqual(fx.get(0x012F), 0x03, "Wall bonk plays SFX3.03")
+
+        # 5. Verify 16-bit signed shake ($FFFE / $0002) during Bonk recoil and clean zero on end
+        seen_bonk_shakes: set[int] = set()
+        for step in range(12):
+            if fx.get(0x7ECF03) == 0:
+                break
+            fx.word(0x20, 0x00B1 + step)  # simulated recoil backward so rear stall doesn't abort
+            fx.run_jsl("ExtraMasks_YActionTick")
+            sy_lo, sy_hi = fx.get(0x011C), fx.get(0x011D)
+            expected_hi = 0xFF if sy_lo >= 0x80 else 0x00
+            self.assertEqual(sy_hi, expected_hi, f"Un-sign-extended shake ${sy_hi:02X}{sy_lo:02X}")
+            if fx.get(0x7ECF03) == 4:
+                seen_bonk_shakes.add((sy_hi << 8) | sy_lo)
+        self.assertIn(0xFFFE, seen_bonk_shakes, "Bonk must emit 16-bit sign-extended -2 px ($FFFE)")
+        self.assertIn(0x0002, seen_bonk_shakes, "Bonk must emit +2 px ($0002)")
+        self.assertEqual(fx.get(0x7ECF03), 0, "Bonk recoil must finish cleanly back to Idle (0)")
+        self.assertEqual(
+            (fx.get(0x011A), fx.get(0x011B), fx.get(0x011C), fx.get(0x011D)),
+            (0, 0, 0, 0),
+            "All 4 shake bytes clear cleanly after Bonk finishes",
+        )
 
     def test_frog_mask_wet_stride_and_elastic_tongue_lash_pickup_and_stun(self):
         fx = self.make_fx()
@@ -524,33 +654,66 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(oam_u[-1][2], 0x19)
         self.assertEqual(oam_u[-1][3], 0xA2)
 
-    def test_stalfos_8dir_boomerang_aim_hud_y_icons_and_helix_tempest_spin(self):
-        # 1. ExtraMasks_HudDrawY_Long draws Stalfos ($23, Pal 2 bone ivory $281C), Frog ($24), Fierce Deity ($25) into HUD Y box!
+    def test_goron_32x32_oam_hflip_dma_prefix_hud_y_icons_and_helix_tempest_spin(self):
+        # 1. ExtraMasks_HudDrawY_Long draws Goron ($23, Pal 2 $281C), Frog ($24), Fierce Deity ($25) into HUD Y box!
         fx = self.make_fx()
         for virt_id, exp_tl in ((0x23, 0x281C), (0x24, 0x3C48), (0x25, 0x2C56)):
             fx.run_jsl("ExtraMasks_HudDrawY_Long", x=virt_id, m16=True, x16=True, db=0x2E)
             self.assertEqual(fx.word16(0x7EC776), exp_tl)
 
-        # 2. Stalfos 8-direction Boomerang D-pad aim (Up+Right = $09 -> dir idx 1) + 2-half mirrored OAM
-        fx.setup_link(mask=0x0B, x=0x0100, y=0x0100, facing=0)
+        # 2. Goron 32x32 OAM (4x 16x16 @ $0352+$10..+$1C) + Right H-flip + NMI 2x256B DMA prefix!
+        fx.setup_link(mask=0x0B, x=0x0100, y=0x0100, facing=6)  # Right facing -> H-flip on side frames
         fx.put(0x7EF466, 1)
         fx.run_jsl("ExtraMasks_ClearAll")
-        fx.put(0xF0, 0x09)  # Up ($08) + Right ($01) held
-        fx.put(0xF4, 0x40)  # Y press
-        fx.run_jsl("ExtraMasks_YActionTick")
-        self.assertEqual(fx.get(0x7ECF00), 1)
-        self.assertEqual(fx.get(0x7ECF02), 1, "Up+Right D-pad must select diagonal dir 1 (UR)")
-        x0, y0 = fx.word16(0x7ECF03), fx.word16(0x7ECF05)
-        fx.put(0xF4, 0x00)
-        fx.run_jsl("ExtraMasks_FrameTick")
-        self.assertGreater(fx.word16(0x7ECF03), x0, "Diagonal UR bone moves +X")
-        self.assertLess(fx.word16(0x7ECF05), y0, "Diagonal UR bone moves -Y")
-        fx.reset_oam()
-        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
-        self.assertEqual(fx.oam_regions, ["oam_c"])
-        bone_oam = fx.read_oam()
-        self.assertEqual(len(bone_oam), 2, "Vanilla Stalfos bone draws 2 mirrored 8x8 halves")
-        self.assertIn(bone_oam[0][2], (0x09, 0x0A))
+        fx.word(0xE2, 0x0080); fx.word(0xE8, 0x0080)
+        fx.word(0x0352, 0x0040)
+        fx.put(0x7ECF4B, 2)  # Idle Left (side pose, flips to Right)
+        fx.put(0x65, 0x20); fx.put(0x0347, 0x0E)
+        fx.run_jsl("Goron_DrawPose_TestEntry", db=0x0D)
+        base = 0x0800 + 0x0040 + 0x0010
+        chrs = [fx.get(base + i * 4 + 2) for i in range(4)]
+        xs = [fx.get(base + i * 4) for i in range(4)]
+        attrs = [fx.get(base + i * 4 + 3) for i in range(4)]
+        self.assertEqual(chrs, [0x00, 0x02, 0x04, 0x06])
+        self.assertEqual(xs, [0x88, 0x78, 0x88, 0x78], "H-flip Right swaps TL/BL and TR/BR X offsets")
+        for attr in attrs:
+            self.assertEqual(attr & 0x40, 0x40, "Right-facing side pose must set OAM H-flip")
+
+        # Verify Goron_LinkDmaPrefix NMI DMA records exact $4000/$4100 256B transfers,
+        # preserves $4090/$4190 (Rupee/Shadow/Misc, skipping $4050/$4070 Sword/Shield),
+        # restores $7E banks + X=$0040, and commits Goron_UploadedFrame = 2!
+        fx.put(0x02B2, 0x0B)
+        fx.put(0x7ECF4B, 2)
+        fx.put(0x7ECF4C, 0xFF)
+        fx.word(0x0AC8, 0x1234); fx.word(0x0ACA, 0x1236)
+        fx.word(0x0AE0, 0x1238); fx.word(0x0AE2, 0x123A)
+        fx.word(0x0AD8, 0x123C); fx.word(0x0ADA, 0x123E)
+        # Note: d4 Fixture records MMIO writes ($2100..$4FFF) into fx.bad_writes; validate then clear.
+        c = fx.cpu
+        c.mf, c.xf = True, False
+        c.a, c.x, c.y, c.db, c.dp = 0, 0x0040, 0, 0x00, 0
+        entry = fx.addr("Goron_LinkDmaPrefix")
+        c.k, c.pc = entry >> 16, entry & 0xFFFF
+        sp = c.sp
+        fx.put(sp, 0x01); fx.put(sp - 1, 0x6F); fx.put(sp - 2, 0xFF); c.sp -= 3
+        for _ in range(5000):
+            if c.k == 0x01 and c.pc == 0x7000:
+                break
+            fx.lib.cpu_runOpcode(fx.p)
+        self.assertEqual((c.k, c.pc), (0x01, 0x7000), "Goron_LinkDmaPrefix did not return cleanly via $008ADB")
+        self.assertEqual(fx.get(0x7ECF4C), 2, "Goron_UploadedFrame must commit uploaded frame ID")
+        self.assertEqual(c.x & 0xFFFF, 0x0040, "Must pass X=$0040 invariant to $008ADB")
+        mmio = list(fx.bad_writes)
+        fx.bad_writes.clear()
+        self.assertIn((0x4304, 0x7B), mmio)
+        self.assertIn((0x4302, 0x00), mmio); self.assertIn((0x4303, 0x84), mmio)
+        self.assertIn((0x4302, 0x00), mmio); self.assertIn((0x4303, 0x85), mmio)
+        self.assertIn((0x2116, 0x00), mmio); self.assertIn((0x2117, 0x40), mmio)
+        self.assertIn((0x2117, 0x41), mmio)
+        self.assertIn((0x2116, 0x90), mmio)
+        self.assertIn((0x420B, 0x01), mmio); self.assertIn((0x420B, 0x1C), mmio)
+        last_banks = {addr: val for addr, val in mmio if addr in (0x4304, 0x4314, 0x4324, 0x4334, 0x4344)}
+        self.assertEqual(last_banks, {0x4304: 0x7E, 0x4314: 0x7E, 0x4324: 0x7E, 0x4334: 0x7E, 0x4344: 0x7E})
 
         # 3. Fierce Deity Y -> Upgraded Astral Helix Tempest (8 MP, 46f: 20f Spin + 26f release/8-Way Starburst!)
         fx.setup_link(mask=0x0D, x=0x0100, y=0x0100, facing=2, mp=0x20)

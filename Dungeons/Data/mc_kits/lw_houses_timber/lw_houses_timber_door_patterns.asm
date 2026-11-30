@@ -12,19 +12,19 @@ LwHouseArt_Passage_S:
   dw $8882, $C883, $0884, $0885, $8883, $C882
   dw $0843, $0844, $4880, $0881, $4844, $4843
 LwHouseArt_Passage_W:
-  dw $C84B, $4851, $488C, $488D
-  dw $C851, $484B, $C88E, $888F
-  dw $C84B, $C891, $FFFF, $FFFF
-  dw $C851, $4894, $FFFF, $FFFF
-  dw $C84B, $C84B, $488E, $088F
-  dw $C851, $C851, $C88C, $C88D
+  dw $4851, $488C, $488D, $C895
+  dw $484B, $C88E, $888F, $8896
+  dw $C891, $0897, $FFFF, $FFFF
+  dw $4894, $08AB, $FFFF, $FFFF
+  dw $C84B, $488E, $088F, $0896
+  dw $C851, $C88C, $C88D, $4895
 LwHouseArt_Passage_E:
-  dw $C895, $8895, $088D, $884B
-  dw $8896, $C896, $C88F, $8851
-  dw $FFFF, $FFFF, $0897, $884B
-  dw $FFFF, $FFFF, $0897, $8851
-  dw $0896, $4896, $488F, $884B
-  dw $4895, $0895, $888D, $8851
+  dw $8895, $088D, $088C, $0851
+  dw $C896, $C88F, $888E, $084B
+  dw $FFFF, $FFFF, $4897, $8891
+  dw $FFFF, $FFFF, $48AB, $0894
+  dw $4896, $488F, $088E, $884B
+  dw $0895, $888D, $888C, $8851
 LwHouseArt_Key_N:
   dw $8843, $8844, $C880, $8881, $C844, $C843
   dw $0882, $4883, $8884, $8885, $0883, $4882
@@ -36,19 +36,19 @@ LwHouseArt_Key_S:
   dw $8882, $C883, $0884, $0885, $8883, $C882
   dw $0843, $0844, $4880, $0881, $4844, $4843
 LwHouseArt_Key_W:
-  dw $C84B, $4851, $488C, $488D
-  dw $C851, $484B, $C88E, $888F
-  dw $C84B, $C891, $CC9C, $4C9E
-  dw $C851, $4894, $4C9C, $CC9E
-  dw $C84B, $C84B, $488E, $088F
-  dw $C851, $C851, $C88C, $C88D
+  dw $4851, $488C, $488D, $C895
+  dw $484B, $C88E, $888F, $8896
+  dw $C891, $0897, $CC9C, $4C9E
+  dw $4894, $08AB, $4C9C, $CC9E
+  dw $C84B, $488E, $088F, $0896
+  dw $C851, $C88C, $C88D, $4895
 LwHouseArt_Key_E:
-  dw $C895, $8895, $088D, $884B
-  dw $8896, $C896, $C88F, $8851
-  dw $0C9E, $8C9C, $0897, $884B
-  dw $8C9E, $0C9C, $0897, $8851
-  dw $0896, $4896, $488F, $884B
-  dw $4895, $0895, $888D, $8851
+  dw $8895, $088D, $088C, $0851
+  dw $C896, $C88F, $888E, $084B
+  dw $0C9E, $8C9C, $4897, $8891
+  dw $8C9E, $0C9C, $48AB, $0894
+  dw $4896, $488F, $088E, $884B
+  dw $0895, $888D, $888C, $8851
 LwHouseArt_Shutter_N:
   dw $8843, $8844, $C880, $8881, $C844, $C843
   dw $0882, $4883, $8884, $8885, $0883, $4882
@@ -60,19 +60,19 @@ LwHouseArt_Shutter_S:
   dw $8882, $C883, $0884, $0885, $8883, $C882
   dw $0843, $0844, $4880, $0881, $4844, $4843
 LwHouseArt_Shutter_W:
-  dw $C84B, $4851, $488C, $488D
-  dw $C851, $484B, $C88E, $888F
-  dw $C84B, $C891, $0C9F, $8CA0
-  dw $C851, $4894, $4C9F, $CCA0
-  dw $C84B, $C84B, $488E, $088F
-  dw $C851, $C851, $C88C, $C88D
+  dw $4851, $488C, $488D, $C895
+  dw $484B, $C88E, $888F, $8896
+  dw $C891, $0897, $0C9F, $8CA0
+  dw $4894, $08AB, $4C9F, $CCA0
+  dw $C84B, $488E, $088F, $0896
+  dw $C851, $C88C, $C88D, $4895
 LwHouseArt_Shutter_E:
-  dw $C895, $8895, $088D, $884B
-  dw $8896, $C896, $C88F, $8851
-  dw $0C9F, $8CA0, $0897, $884B
-  dw $4C9F, $CCA0, $0897, $8851
-  dw $0896, $4896, $488F, $884B
-  dw $4895, $0895, $888D, $8851
+  dw $8895, $088D, $088C, $0851
+  dw $C896, $C88F, $888E, $084B
+  dw $CCA0, $4C9F, $4897, $8891
+  dw $8CA0, $0C9F, $48AB, $0894
+  dw $4896, $488F, $088E, $884B
+  dw $0895, $888D, $888C, $8851
 LwHouseArt_Cracked_N:
   dw $8843, $8844, $8843, $8844, $8843, $8844
   dw $0845, $0846, $0845, $0846, $0845, $0846
@@ -173,8 +173,8 @@ LwHouseDoor_PatternLookup:
   dw $2EE2, LwHouseArt_Key_E
   dw $27A6, LwHouseArt_Passage_N
   dw $2A80, LwHouseArt_Passage_S
-  dw $27BE, LwHouseArt_Cracked_N
-  dw $27D6, LwHouseArt_Cracked_N
+  dw $27BE, LwHouseArt_Key_N
+  dw $27D6, LwHouseArt_Key_N
   dw $27EE, LwHouseArt_Cracked_N
   dw $2A98, LwHouseArt_Cracked_S
   dw $2CFA, LwHouseArt_Cracked_W

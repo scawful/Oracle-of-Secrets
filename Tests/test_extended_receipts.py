@@ -151,7 +151,7 @@ class ExtendedReceiptsOOSITests(unittest.TestCase):
                 (0x50, 0x7EF45B, 1),  # Switch Hook (Col 21)
                 (0x51, 0x7EF45C, 1),  # Lens of Truth
                 (0x52, 0x7EF45D, 1),  # Tempest Harp
-                (0x53, 0x7EF466, 1),  # Stalfos Mask
+                (0x53, 0x7EF466, 1),  # Goron Mask
                 (0x54, 0x7EF467, 1),  # Frog Mask
                 (0x55, 0x7EF468, 1),  # Fierce Deity Mask
                 (0x5C, 0x7EF3A6, 1),  # Portal Rod

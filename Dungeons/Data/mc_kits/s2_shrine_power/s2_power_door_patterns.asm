@@ -136,8 +136,17 @@ S2PowerDoor_PatternLookup:
   dw $2A80, S2PowerArt_Bigkey_S
   dw $2836, S2PowerArt_Shutter_N
   dw $2AF8, S2PowerArt_Shutter_S
-  dw $27BE, S2PowerArt_StairUp_N
-  dw $27D6, S2PowerArt_StairDown_N
+  dw $27BE, S2PowerArt_Key_N
+  dw $27D6, S2PowerArt_Key_N
   dw $FFFF
 assert pc() <= $72F000, "s2_power_door_patterns.asm exceeded $72E9AA-$72EFFF"
+assert pc() <= $72ED54, "s2_power_door_patterns.asm runs into d3_kalyxo_throne_059"
 pullpc
+
+; The bank $72 block above is full; the south cave-exit stamp sits in the
+; estate door code bank and is listed in EstateDoor_CaveExitStamps.
+S2PowerArt_CaveExit_S:
+  dw $0940, $0941, $0942, $0942, $4941, $4940
+  dw $0943, $0944, $0942, $0942, $4944, $4943
+  dw $0945, $0946, $0947, $4947, $4946, $4945
+  dw $2948, $2949, $294B, $694B, $2949, $6948

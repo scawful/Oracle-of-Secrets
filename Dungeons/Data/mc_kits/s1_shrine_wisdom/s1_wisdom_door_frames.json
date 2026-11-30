@@ -106,8 +106,8 @@
   "2A80": "S1WisdomArt_Bigkey_S",
   "2836": "S1WisdomArt_Shutter_N",
   "2AF8": "S1WisdomArt_Shutter_S",
-  "27BE": "S1WisdomArt_StairUp_N",
-  "27D6": "S1WisdomArt_StairDown_N"
+  "27BE": "S1WisdomArt_Key_N",
+  "27D6": "S1WisdomArt_Key_N"
  },
  "stamps": {
   "S1WisdomArt_Passage_N": {

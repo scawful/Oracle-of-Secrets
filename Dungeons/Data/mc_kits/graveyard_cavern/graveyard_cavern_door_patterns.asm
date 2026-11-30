@@ -173,8 +173,8 @@ GraveyardDoor_PatternLookup:
   dw $2EE2, GraveyardArt_Key_E
   dw $27A6, GraveyardArt_Passage_N
   dw $2A80, GraveyardArt_Passage_S
-  dw $27BE, GraveyardArt_Cracked_N
-  dw $27D6, GraveyardArt_Cracked_N
+  dw $27BE, GraveyardArt_Key_N
+  dw $27D6, GraveyardArt_Key_N
   dw $27EE, GraveyardArt_Cracked_N
   dw $2A98, GraveyardArt_Cracked_S
   dw $2CFA, GraveyardArt_Cracked_W

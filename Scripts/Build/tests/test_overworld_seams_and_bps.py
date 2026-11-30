@@ -460,7 +460,7 @@ class TestShowcaseSrm(unittest.TestCase):
             self.assertEqual(p_blk[0x45B], 0x01)      # SwitchHookCol21Owned
             self.assertEqual(p_blk[0x45C], 0x01)      # LensOfTruthOwned
             self.assertEqual(p_blk[0x45D], 0x01)      # TempestHarpOwned
-            self.assertEqual(p_blk[0x466], 0x01)      # StalfosMaskOwned
+            self.assertEqual(p_blk[0x466], 0x01)      # GoronMaskOwned
             self.assertEqual(p_blk[0x467], 0x01)      # FrogMaskOwned
             self.assertEqual(p_blk[0x468], 0x01)      # FierceDeityMaskOwned
             self.assertEqual(p_blk[0x469], 0x07)      # FOUNDRINGS_EX
@@ -495,7 +495,7 @@ class TestShowcaseSrm(unittest.TestCase):
         self.assertEqual(s3[0x3CA], 0x40)  # Eon Abyss Dark World
         self.assertEqual(s3[0x3C5], 0x03)  # FaroreRescued -> AbyssSpawnMenu
         self.assertEqual(s3[0x37A], 0x7F)  # D1-D7 Essences complete
-        self.assertEqual(s3[0x3A8], 0x07)  # Stalfos Mask on R
+        self.assertEqual(s3[0x3A8], 0x07)  # Goron Mask on R
         self.assertEqual(s3[0x3BA], 0x21)  # Lens of Truth on Y
         self.assertEqual(s3[0x3BB], 0x1F)  # Clockwork Beetle on X
         self.assertEqual(s3[0x3D4], 0x03)  # MakuTree Met + Maku Seed

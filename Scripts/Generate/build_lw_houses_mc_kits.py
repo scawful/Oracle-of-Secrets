@@ -186,18 +186,18 @@ def build_wing3() -> dict[str, object]:
     pass_s_raw = imc.crop_patch_grid(mi04, 240, 128, 6, 4, ramp_wall, vflip=True)
     pass_s_grid = _clear_throat_tiles(pass_s_raw, [(0, 2), (0, 3), (1, 2), (1, 3)])
 
-    # West/East timber archways from mi04 [192,192,24,48] (W) & [216,192,24,48] (E) framed by outer timber rail
-    w_arch_24 = imc.crop_patch_grid(mi04, 192, 192, 3, 6, ramp_wall)
-    e_arch_24 = imc.crop_patch_grid(mi04, 216, 192, 3, 6, ramp_wall)
-    pass_w_grid = [[w_4x2[r % 2][0]] + w_arch_24[r] for r in range(6)]
+    # West timber side door = mi04 [192,192,32,48] (rail column included; the MC door pair is
+    # centred on x=224, so [216,..] was one column off). East = hflip(West); MC's own [224,..] half matches.
+    pass_w_grid = imc.crop_patch_grid(mi04, 192, 192, 4, 6, ramp_wall)
     pass_w_grid = _clear_throat_tiles(pass_w_grid, [(2, 2), (2, 3), (3, 2), (3, 3)])
-    pass_e_grid = [e_arch_24[r] + [e_4x2[r % 2][3]] for r in range(6)]
-    pass_e_grid = _clear_throat_tiles(pass_e_grid, [(2, 0), (2, 1), (3, 0), (3, 1)])
+
+    def hflip_stamp(words: list[list[str]]) -> list[list[str]]:
+        return [[w if w == "$FFFF" else mck.flip_word(w, fh=True) for w in reversed(row)] for row in words]
 
     w_pass_n = atlas.alloc_grid(pass_n_grid, 2, door_slots, transparent_word="$FFFF")
     w_pass_s = atlas.alloc_grid(pass_s_grid, 2, door_slots, transparent_word="$FFFF")
     w_pass_w = atlas.alloc_grid(pass_w_grid, 2, door_slots, transparent_word="$FFFF")
-    w_pass_e = atlas.alloc_grid(pass_e_grid, 2, door_slots, transparent_word="$FFFF")
+    w_pass_e = hflip_stamp(w_pass_w)
 
     # mc01 Key & Shutter inserts (fixing magenta edge transparency & [448,160] W / [448,208] E orientation!)
     mc_magenta = {(255, 0, 255), (248, 0, 248)}
@@ -231,14 +231,14 @@ def build_wing3() -> dict[str, object]:
     w_key_n = patch_2x2(w_pass_n, n_cells, key_n_badge, 3)
     w_key_s = patch_2x2(w_pass_s, s_cells, key_n_badge, 3)
     w_key_w = patch_2x2(w_pass_w, w_cells, key_w_badge, 3)
-    w_key_e = patch_2x2(w_pass_e, e_cells, key_e_badge, 3)
+    w_key_e = hflip_stamp(w_key_w)
 
     # Barred double-panel wooden door for Shutter & Sealed (`108` S tp=$2E, `11D` N tp=$2E)
     shut_v = [[imc.flip_tile8(shut_badge[c][r], False, False) for c in range(2)] for r in range(2)]
     w_shut_n = patch_2x2(w_pass_n, n_cells, shut_badge, 3)
     w_shut_s = patch_2x2(w_pass_s, s_cells, shut_badge, 3)
     w_shut_w = patch_2x2(w_pass_w, w_cells, shut_v, 3)
-    w_shut_e = patch_2x2(w_pass_e, e_cells, shut_v, 3)
+    w_shut_e = hflip_stamp(w_shut_w)
 
     # Bombable Cracked Timber (`103` West tp=$28): shares exact `001`/`061` wall words outside center 2x2!
     n_col = wall_classes["001"]
@@ -253,7 +253,7 @@ def build_wing3() -> dict[str, object]:
     w_cr_e = [[mck.flip_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
 
     # Touch-check unused key_n_full/key_w_full/key_e_full were only checked for magenta consistency; keep stamps clean!
-    _ = (key_n_full, key_w_full, key_e_full)
+    _ = (key_n_full, key_w_full, key_e_full, key_e_badge, e_cells)
 
     stamps = {
         "Passage_N": w_pass_n,

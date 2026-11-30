@@ -222,7 +222,7 @@ D2TailDoor_PatternLookup:
   dw $2E1A, D2TailArt_Blasted_W
   dw $2F2A, D2TailArt_Sealed_E
   dw $301A, D2TailArt_Blasted_E
-  dw $27BE, D2TailArt_StairDown_N
+  dw $27BE, D2TailArt_Key_N
   dw $FFFF
 assert pc() <= $610000, "d2_tail_door_patterns.asm exceeded Bank $60"
 pullpc

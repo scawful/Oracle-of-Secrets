@@ -1276,6 +1276,9 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     s2_skip = shrine_skip | {"Sealed_W", "Sealed_E", "Blasted_W", "Blasted_E"}
     s2_doors_raw = {k: v for k, v in _make_md01_door_dict(md_wn, md_ws, md_ww, md_we, True).items() if k not in s2_skip}
     s2_stamps_json, s2_stamps_asm = _encode_stamps(s2_alloc, "S2PowerArt", s2_doors_raw, (3, 5, 2, 1), (1, 3, 2, 5))
+    # Not emitted here: S2PowerArt_CaveExit_S (md01 lit exit 416,48 6x4, unflipped,
+    # slot-5 chars $140-$149/$14B, row 3 priority) is appended to the committed
+    # pattern file for EstateDoor_CaveExitStamps. A regenerated S2 must re-add it.
     s2_splices = [
         {"first": 0, "words": S2_DOORS},
         {"first": 8, "words": S2_DOORS},
@@ -1312,11 +1315,12 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
 
     if write:
         # Check D3 Castle DFR1 + D3 Dungeon DFR1 fit inside $71B600..$71BFFF (2,560 B)
+        # Closed key stairs ($27BE/$27D6) draw the key door: vanilla obj27BE == obj278E.
         shutter_ns_extra = {"2836": "Shutter_N", "2AF8": "Shutter_S"}
         c_native = {
             **d6b.D6_DFR1_NATIVE_OFFSETS,
             **shutter_ns_extra,
-            "27BE": "StairUp_N", "27D6": "StairDown_N",
+            # no Key_N stamp: key stairs fall back to vanilla like $278E
             "2958": "Passage_N",
             "2866": "Passage_N", "2B28": "Passage_S", "2D72": "Passage_W", "2F72": "Passage_E",
             "28AE": "Passage_N", "2B70": "Passage_S", "2DBA": "Passage_W", "2FBA": "Passage_E",
@@ -1324,11 +1328,11 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
         d_native = {
             **d6b.D6_DFR1_NATIVE_OFFSETS,
             **shutter_ns_extra,
-            "27BE": "StairUp_N", "27D6": "StairDown_N",
+            "27BE": "Key_N", "27D6": "Key_N",
             "2CFA": "Sealed_W", "2EFA": "Sealed_E",  # 0x28 DashWall in 081<->082
         }
-        s1_native = {**d6b.D6_DFR1_NATIVE_OFFSETS, **shutter_ns_extra, "27BE": "StairUp_N", "27D6": "StairDown_N"}
-        s2_native = {**d6b.D6_DFR1_NATIVE_OFFSETS, **shutter_ns_extra, "27BE": "StairUp_N", "27D6": "StairDown_N"}
+        s1_native = {**d6b.D6_DFR1_NATIVE_OFFSETS, **shutter_ns_extra, "27BE": "Key_N", "27D6": "Key_N"}
+        s2_native = {**d6b.D6_DFR1_NATIVE_OFFSETS, **shutter_ns_extra, "27BE": "Key_N", "27D6": "Key_N"}
 
         # D3 DFR1: Castle in $71B600..$71BBDF (~1,470 B), Prison/Sewer in $71BBE0..$71BFFF? Wait: measure exact sizes!
         c_dfr_bytes = _write_dfr1_pair(

@@ -189,6 +189,7 @@ CaveArt_StairDown_N:
   dw $080A, $080B, $09EF, $09EF, $480B, $480A
   dw $080F, $0810, $0819, $081A, $4810, $480F
 CaveDoor_PatternLookup:
+  dw $2FA2, CaveArt_Shutter_E
   dw $2716, CaveArt_Passage_N
   dw $272E, CaveArt_Passage_N
   dw $275E, CaveArt_Shutter_N

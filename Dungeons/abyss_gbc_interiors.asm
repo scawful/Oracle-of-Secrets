@@ -79,7 +79,9 @@ AbyssGbc_RemapBg:
     PHX
     BRA .glacia_cave_sheets
 .lw_low_bank
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCC +
+  LDA.l $7E00A0 : CMP.b #$C8 : BEQ .lava
+  SEC : SBC.b #$9E : CMP.b #$40 : BCC +
+.lava
     if defined("SHRINE_POWER_LAVA_ANIM")
       if !SHRINE_POWER_LAVA_ANIM == 1
         JML ShrinePower_RemapLavaAnim
@@ -199,6 +201,10 @@ AbyssGbc_PalWrap:
   BMI .lw_pal                              ; bit-7 LW styles ($81-$83 keep WallSel pal; $84 loads expanded pal)
   BRA .abyss_pal
 .lw_pal
+  CPY.b #$8A : BNE +
+    JSL Dodongo_LoadLavaPalette
+    BRA .sync
+  +
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
       JSL WallSel_LoadExpandedPal
@@ -265,7 +271,10 @@ AbyssGbc_GetStyle:
     endif
   endif
   LDA.l $7E00A1 : BNE .wallsel_sync
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
+  LDA.l $7E00A0 : CMP.b #$C8 : BNE +
+    LDA.b #$8A : RTS              ; Dodongo: refresh the molten sheet on entry and exit
+  +
+  SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
   TAX
   LDA.l GlaciaCave_RoomStyle,X : BNE .glacia_hit
 .wallsel_sync

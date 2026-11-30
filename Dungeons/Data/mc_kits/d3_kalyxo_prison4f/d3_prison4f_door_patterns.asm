@@ -1,7 +1,7 @@
 ; Generated d3_kalyxo_prison4f DFR1 stamps & lookup (Bank $71).
 
 pushpc
-org $71BE84
+org $71BE88
 
 D3Prison4FArt_Passage_N:
   dw $FFFF, $280C, $281C, $281B, $680C, $FFFF
@@ -33,5 +33,5 @@ D3Prison4FDoor_PatternLookup:
   dw $3002, D3Prison4FArt_Passage_E
   dw $2E82, D3Prison4FArt_Passage_E
   dw $FFFF
-assert pc() <= $71C000, "d3_prison4f_door_patterns.asm exceeded $71BE84-$71BFFF"
+assert pc() <= $71C000, "d3_prison4f_door_patterns.asm exceeded $71BE88-$71BFFF"
 pullpc

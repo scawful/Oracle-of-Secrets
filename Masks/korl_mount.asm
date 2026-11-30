@@ -798,6 +798,11 @@ KORL_QueryTileAt:
 KORL_CheckFlippersOrBoat:
 {
   LDA.l KORL_Mounted : BNE .allow
+if defined("GORON_MASK_DEFINED")
+    LDA.w !CurrentMask : CMP.b #$0B : BNE +
+      LDA.b #$00 : RTL                      ; Goron sinks in deep water even with Flippers
+    +
+endif
     LDA.l $7EF356
   .allow
   RTL

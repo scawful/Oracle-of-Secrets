@@ -110,8 +110,8 @@
   "301A": "D3DungeonArt_Blasted_E",
   "2836": "D3DungeonArt_Shutter_N",
   "2AF8": "D3DungeonArt_Shutter_S",
-  "27BE": "D3DungeonArt_StairUp_N",
-  "27D6": "D3DungeonArt_StairDown_N"
+  "27BE": "D3DungeonArt_Key_N",
+  "27D6": "D3DungeonArt_Key_N"
  },
  "stamps": {
   "D3DungeonArt_Passage_N": {

@@ -44,7 +44,7 @@ FormHud_ResolveSlots_Near:
   CMP.b #$04 : BEQ .bunny
   CMP.b #$07 : BEQ .moosh
   CMP.b #$08 : BEQ .garo
-  CMP.b #$0B : BEQ .stalfos
+  CMP.b #$0B : BEQ .goron
   CMP.b #$0C : BEQ .frog
   CMP.b #$0D : BEQ .fd
   LDA.b #$E0                            ; default X fallback = Field Map ($E), Y = 0
@@ -108,9 +108,9 @@ endif
   LDA.b #$E8                            ; x_id = $E (Field Map), y_id = 8 (Parry)
   BRA .done
 
-.stalfos
+.goron
 if defined("EXTRA_MASKS_DEFINED")
-  LDA.b #$E9                            ; x_id = $E (Field Map), y_id = 9 (Bone Toss)
+  LDA.b #$E9                            ; x_id = $E (Field Map), y_id = 9 (Goron Roll)
 else
   LDA.b #$E0
 endif
@@ -456,7 +456,7 @@ FormHud_IconPalWords:
   dw $2800, $2800, $3C00, $3C00 ;  6: bunny_leap     (Pal 2, 2, 7, 7)
   dw $2C00, $2C00, $2C00, $2C00 ;  7: moosh_flutter  (Pal 3, 3, 3, 3)
   dw $3000, $3000, $3400, $3400 ;  8: garo_parry     (Pal 4, 4, 5, 5)
-  dw $2800, $2800, $2800, $2800 ;  9: stalfos_bone   (Pal 2, 2, 2, 2)
+  dw $2800, $2800, $2800, $2800 ;  9: goron_roll     (Pal 2, 2, 2, 2)
   dw $2400, $2400, $2400, $2400 ; 10: frog_tongue    (Pal 1, 1, 1, 1)
   dw $2C00, $2800, $2800, $2C00 ; 11: fd_tempest     (Pal 3, 2, 2, 3)
   dw $3000, $3000, $2800, $2800 ; 12: wolf_dig_claws (Pal 4, 4, 2, 2)
