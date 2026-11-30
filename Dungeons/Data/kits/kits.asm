@@ -1643,10 +1643,10 @@ WallSel_KitRemap_d3_kalyxo_prison_slot1:  ; d3_kalyxo_prison slot 1
   incbin "Dungeons/Data/kits/d3_kalyxo_prison.slot1.lz2"
 WallSel_KitRemap_d3_kalyxo_prison_slot3:  ; d3_kalyxo_prison slot 3
   incbin "Dungeons/Data/kits/d3_kalyxo_prison.slot3.lz2"
-WallSel_KitRemap_d3_kalyxo_sewer_slot3:  ; d3_kalyxo_sewer slot 3
-  incbin "Dungeons/Data/kits/d3_kalyxo_sewer.slot3.lz2"
 assert pc() <= $60E100, "bank $71 slice 0 kit streams exceeded $60C400-$60E0FF"
 org $71C000
+WallSel_KitRemap_d3_kalyxo_sewer_slot3:  ; d3_kalyxo_sewer slot 3
+  incbin "Dungeons/Data/kits/d3_kalyxo_sewer.slot3.lz2"
 WallSel_KitRemap_dragon_ship_timber_slot0:  ; dragon_ship_timber slot 0
   incbin "Dungeons/Data/kits/dragon_ship_timber.slot0.lz2"
 WallSel_KitRemap_dragon_ship_timber_slot1:  ; dragon_ship_timber slot 1
