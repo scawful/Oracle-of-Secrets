@@ -140,4 +140,5 @@ S2PowerDoor_PatternLookup:
   dw $27D6, S2PowerArt_StairDown_N
   dw $FFFF
 assert pc() <= $72F000, "s2_power_door_patterns.asm exceeded $72E9AA-$72EFFF"
+assert pc() <= $72ED54, "s2_power_door_patterns.asm runs into d3_kalyxo_throne_059"
 pullpc

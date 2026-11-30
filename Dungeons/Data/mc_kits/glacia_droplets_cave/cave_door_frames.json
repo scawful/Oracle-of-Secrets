@@ -116,7 +116,8 @@
     "2866": "CaveArt_Passage_N",
     "2B28": "CaveArt_Passage_S",
     "2D72": "CaveArt_Passage_W",
-    "2F72": "CaveArt_Passage_E"
+    "2F72": "CaveArt_Passage_E",
+    "2FA2": "CaveArt_Shutter_E"
   },
   "stamps": {
     "CaveArt_Passage_N": {
