@@ -2241,7 +2241,7 @@
       "condition": {},
       "lifetime": "Compiled ROM code; fixed slot before existing D8 graphics at $2EC000.",
       "reset": "Build owns this slot; no runtime allocation or SRAM.",
-      "save": "No saved data. The menu stream must end at or before $2EB800.",
+      "save": "No saved data. The menu stream must end at or before $2EA800.",
       "provenance": [
         "shared:Sprites/Bosses/d8_boss.asm"
       ],
