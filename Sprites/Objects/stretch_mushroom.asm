@@ -15,6 +15,10 @@
 ;   $04/$05 = Anchored Facing Left  (Red / Blue): pulls Left, launches East
 ;   $06/$08 = Anchored Facing Right (Red / Blue): pulls Right, launches West ($07 skipped)
 ;   $09/$0A = Anchored Facing Down  (Red / Blue): pulls Down, launches North
+;   $0B     = Mushroom turnstile (D1 Grotto hub): Link pushes into it from an
+;             arm and is carried 90 deg to the next arm. Clockwise while the
+;             crystal-switch colour (PEGCOLOR) is 0 (red cap), counter-clockwise
+;             while it is 1 (blue cap). Never stretches.
 ;
 ; Gust Jar read-only WRAM contract (Items/gust_jar.asm, NEVER modified):
 ;   !SmGustState = $0273 (1=inhale), !SmGustTier = $0276 (1..3),
@@ -96,7 +100,7 @@ Sprite_StretchMushroom_Prep:
   LDA.b #$01 : STA.w SprBulletproof, X
   LDA.w SprDefl, X : AND.b #$BF : STA.w SprDefl, X ; keep alive across 2x2 rooms
 
-  LDA.w SprSubtype, X : CMP.b #$0B : BCC .sub_ok
+  LDA.w SprSubtype, X : CMP.b #$0C : BCC .sub_ok
     LDA.b #$00
 .sub_ok
   PHX
@@ -113,11 +117,12 @@ Sprite_StretchMushroom_Prep:
   PLB
   RTL
 
-  ; Subtype LUT ($00..$0A; $07 maps cleanly to Blue/Right fallback if ever encountered)
-  ;               $00  $01  $02  $03  $04  $05  $06  $07  $08  $09  $0A
-  .sub_tier   : db $00, $01, $00, $01, $00, $01, $00, $01, $01, $00, $01
-  .sub_anchor : db $FF, $FF, $00, $00, $02, $02, $03, $03, $03, $01, $01
-  .sub_rest   : db $01, $01, $00, $00, $02, $02, $03, $03, $03, $01, $01
+  ; Subtype LUT ($00..$0B; $07 maps cleanly to Blue/Right fallback if ever encountered;
+  ; $0B turnstile: anchor $FE never stretches, Main routes it to the turnstile)
+  ;               $00  $01  $02  $03  $04  $05  $06  $07  $08  $09  $0A  $0B
+  .sub_tier   : db $00, $01, $00, $01, $00, $01, $00, $01, $01, $00, $01, $00
+  .sub_anchor : db $FF, $FF, $00, $00, $02, $02, $03, $03, $03, $01, $01, $FE
+  .sub_rest   : db $01, $01, $00, $00, $02, $02, $03, $03, $03, $01, $01, $01
 }
 
 ; ------------------------------------------------------------------------------
@@ -127,6 +132,10 @@ Sprite_StretchMushroom_Long:
 {
   PHB : LDA.b #$00 : PHA : PLB
   JSL StretchMushroom_EnsureVramLoaded|$800000
+  ; Turnstile: cap colour follows the crystal-switch colour (red 0 / blue 1).
+  LDA.w SprSubtype, X : CMP.b #$0B : BNE +
+    LDA.l $7EC172 : AND.b #$01 : STA.w SprMiscC, X
+  +
   JSR Sprite_StretchMushroom_Draw
   JSL Sprite_CheckActive : BCC .inactive
     JSR Sprite_StretchMushroom_Main
@@ -140,6 +149,9 @@ Sprite_StretchMushroom_Long:
 ; ------------------------------------------------------------------------------
 Sprite_StretchMushroom_Main:
 {
+  LDA.w SprSubtype, X : CMP.b #$0B : BNE .not_turnstile
+    JMP StretchMushroom_Turnstile
+.not_turnstile
   LDA.w SprAction, X
   BEQ .act_idle
   CMP.b #$01 : BEQ .act_gust
@@ -497,6 +509,251 @@ StretchMushroom_FlingPuffstools:
 ; ------------------------------------------------------------------------------
 
 ; In: A = candidate pull direction (0=U,1=D,2=L,3=R). Out: C=1 allowed, A preserved.
+; ------------------------------------------------------------------------------
+; Mushroom turnstile (subtype $0B, D1 Mushroom Grotto hub $3A centre)
+; decisions.org 2026-11-30 ("Spinner / turnstile", "$19 upstairs").
+; Idle: Link stands at an arm mouth and pushes toward the cap for 8 frames ->
+; Action 4 carries him a quarter circle (17 frames, radius 24 px) to the next
+; arm: clockwise S->W->N->E while PEGCOLOR = 0, counter-clockwise while 1.
+; Link is moved like a minecart rider (LinkSomaria = 2, $30/$31 deltas).
+; SprMiscD = path row (CW order S0 W1 N2 E3), SprMiscE = frame 0..16,
+; SprMiscC = PEGCOLOR copy (Long), SprMiscF = 1 when this carry runs reversed.
+; ------------------------------------------------------------------------------
+!TS_LinkOY = $F8   ; Link $20 = SprY + !TS_LinkOY + path dy (Link's body sits 8 px above his Y)
+
+StretchMushroom_Turnstile:
+{
+  LDA.w SprAction, X : CMP.b #$04 : BNE .idle
+    JMP StretchMushroom_TurnstileCarry
+.idle
+  JSL Sprite_PlayerCantPassThrough
+  LDA.w SprTimerA, X : BNE .reset
+  LDA.b $5D : BNE .reset                  ; only from Link's normal ground state
+  JSR StretchMushroom_TurnstileInReach : BCC .reset
+  JSL Sprite_DirectionToFacePlayer        ; Y: 0 Link right, 1 left, 2 below, 3 above
+  TYA : AND.b #$03 : TAY
+  PHX : TYX : LDA.l .push_need, X : PLX
+  CMP.b $26 : BNE .reset
+    LDA.w SprMiscB, X : INC A : STA.w SprMiscB, X
+    CMP.b #$08 : BCC .done
+    STZ.w SprMiscB, X
+    ; Start side (CW order) -> path row + direction
+    PHX : TYX : LDA.l .side_to_row, X : PLX
+    STA.b $00
+    STZ.w SprMiscF, X
+    LDA.w SprMiscC, X : BEQ .cw
+      ; CCW from side s = CW row (s+3)&3 played backwards
+      LDA.b $00 : CLC : ADC.b #$03 : AND.b #$03 : STA.b $00
+      INC.w SprMiscF, X
+.cw
+    LDA.b $00 : STA.w SprMiscD, X
+    STZ.w SprMiscE, X
+    PHX : JSL Link_CancelDash : PLX
+    LDA.b #$02 : STA.w LinkSomaria
+    LDA.b #$22 : STA.w $012E              ; SFX2.22 (spin)
+    LDA.b #$04 : STA.w SprAction, X
+    RTS
+.reset
+  STZ.w SprMiscB, X
+.done
+  RTS
+
+  ;             right left below above (Link's side)
+  .push_need   : db $02, $01, $08, $04    ; he must push left / right / up / down
+  .side_to_row : db $03, $01, $00, $02    ; E, W, S, N in CW order
+}
+
+; C=1 when Link's ($22,$20) is within 32 px on both axes of the turnstile point.
+StretchMushroom_TurnstileInReach:
+{
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $22 : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0020 : BCS .no
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  CLC : ADC.w #(!TS_LinkOY|$FF00)
+  SEC : SBC.b $20 : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0020 : BCS .no
+  SEP #$20
+  SEC : RTS
+.no
+  SEP #$20
+  CLC : RTS
+}
+
+StretchMushroom_TurnstileCarry:
+{
+  ; frame f = MiscE (forward) or 16 - MiscE (reversed); entry = row*34 + f*2
+  LDA.w SprMiscE, X
+  LDY.w SprMiscF, X : BEQ +
+    EOR.b #$FF : CLC : ADC.b #$11
+  +
+  ASL A : STA.b $00
+  LDA.w SprMiscD, X : STA.b $02
+  ASL A : ASL A : ASL A : ASL A : ASL A   ; row*32
+  CLC : ADC.b $02 : ADC.b $02              ; + row*2 = row*34
+  CLC : ADC.b $00
+  PHX : TAX
+  LDA.l StretchMushroom_TurnstilePath+0, X : STA.b $04
+  LDA.l StretchMushroom_TurnstilePath+1, X : STA.b $05
+  PLX
+
+  ; Old position for the $30/$31 deltas
+  LDA.b $22 : STA.b $3F
+  LDA.b $20 : STA.b $3E
+
+  ; $22 = SprX16 + sext(dx)
+  LDA.b $04 : JSR StretchMushroom_Sext : STA.b $06 : XBA : STA.b $07
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20 : CLC : ADC.b $06 : STA.b $22 : SEP #$20
+  ; $20 = SprY16 + !TS_LinkOY + sext(dy)
+  LDA.b $05 : CLC : ADC.b #!TS_LinkOY
+  JSR StretchMushroom_Sext : STA.b $06 : XBA : STA.b $07
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20 : CLC : ADC.b $06 : STA.b $20 : SEP #$20
+
+  LDA.b $22 : SEC : SBC.b $3F : STA.b $31
+  LDA.b $20 : SEC : SBC.b $3E : STA.b $30
+  PHX
+  JSL Link_HandleMovingAnimation_FullLongEntry
+  JSL HandleIndoorCameraAndDoors
+  PLX
+
+  LDA.w SprMiscE, X : INC A : STA.w SprMiscE, X
+  CMP.b #$11 : BCC .done
+    ; Arrived: release Link facing out of the end arm
+    LDA.w SprMiscD, X
+    LDY.w SprMiscF, X : BNE + : INC A : + ; CW ends on row+1, reversed CCW ends on row
+    AND.b #$03
+    PHX : TAX : LDA.l .face_out, X : PLX
+    STA.b $2F
+    STZ.w LinkSomaria
+    STZ.b $30 : STZ.b $31
+    STZ.w SprAction, X
+    STZ.w SprMiscE, X
+    LDA.b #$18 : STA.w SprTimerA, X
+.done
+  RTS
+
+  ;           S    W    N    E
+  .face_out: db $02, $04, $00, $06
+}
+
+; A (8-bit signed) -> A = low, B = high of the 16-bit sign extension.
+StretchMushroom_Sext:
+{
+  PHA
+  BMI +
+    LDA.b #$00 : BRA ++
+  +
+    LDA.b #$FF
+  ++
+  XBA
+  PLA
+  RTS
+}
+
+; Draw: 16x16 cap (red PEGCOLOR 0 / blue 1, via the tier offset) + 4 root knobs
+; on a 14 px circle. Knobs sit on the diagonals at rest and turn with the carry.
+StretchMushroom_DrawTurnstile:
+{
+  LDA.b #$80 : ORA.b $04 : STA.b $0B
+  LDA.b $05 : STA.b $0A
+  STZ.b $0C : STZ.b $0D
+  LDA.b #$02 : STA.b $0E
+  JSR StretchMushroom_EmitPiece
+
+  ; angle step: 4 (diagonal) +/- frame/2 while carrying
+  LDA.w SprMiscE, X : LSR A
+  LDY.w SprMiscC, X : BEQ +
+    EOR.b #$FF : INC A
+  +
+  CLC : ADC.b #$04 : AND.b #$1F : STA.b $02
+  LDA.b #$03 : STA.b $03                  ; 4 knobs
+  STZ.b $0E
+.knob
+  PHX
+  LDA.b $02 : TAX
+  LDA.l .knob_x, X : CLC : ADC.b #$04 : STA.b $0C
+  LDA.l .knob_y, X : CLC : ADC.b #$04 : STA.b $0D
+  PLX
+  LDA.b #$8C : ORA.b $04 : STA.b $0B
+  JSR StretchMushroom_EmitPiece
+  LDA.b $02 : CLC : ADC.b #$08 : AND.b #$1F : STA.b $02
+  DEC.b $03 : BPL .knob
+  RTS
+
+  ; 32 steps of 11.25 deg, radius 14: x = 14 sin, y = -14 cos
+  .knob_x
+  db $00, $03, $05, $08, $0A, $0C, $0D, $0E, $0E, $0E, $0D, $0C, $0A, $08, $05, $03
+  db $00, $FD, $FB, $F8, $F6, $F4, $F3, $F2, $F2, $F2, $F3, $F4, $F6, $F8, $FB, $FD
+  .knob_y
+  db $F2, $F2, $F3, $F4, $F6, $F8, $FB, $FD, $00, $03, $05, $08, $0A, $0C, $0D, $0E
+  db $0E, $0E, $0D, $0C, $0A, $08, $05, $03, $00, $FD, $FB, $F8, $F6, $F4, $F3, $F2
+}
+
+; Quarter-circle carry paths, clockwise, 17 frames x (dx, dy), radius 24.
+; Rows in CW order: S->W, W->N, N->E, E->S. Generated (python, round()).
+StretchMushroom_TurnstilePath:
+  db $00, $18, $FE, $18, $FB, $18, $F9, $17, $F7, $16, $F5, $15, $F3, $14, $F1, $13   ; S->W
+  db $EF, $11, $ED, $0F, $EC, $0D, $EB, $0B, $EA, $09, $E9, $07, $E8, $05, $E8, $02
+  db $E8, $00
+  db $E8, $00, $E8, $FE, $E8, $FB, $E9, $F9, $EA, $F7, $EB, $F5, $EC, $F3, $ED, $F1   ; W->N
+  db $EF, $EF, $F1, $ED, $F3, $EC, $F5, $EB, $F7, $EA, $F9, $E9, $FB, $E8, $FE, $E8
+  db $00, $E8
+  db $00, $E8, $02, $E8, $05, $E8, $07, $E9, $09, $EA, $0B, $EB, $0D, $EC, $0F, $ED   ; N->E
+  db $11, $EF, $13, $F1, $14, $F3, $15, $F5, $16, $F7, $17, $F9, $18, $FB, $18, $FE
+  db $18, $00
+  db $18, $00, $18, $02, $18, $05, $17, $07, $16, $09, $15, $0B, $14, $0D, $13, $0F   ; E->S
+  db $11, $11, $0F, $13, $0D, $14, $0B, $15, $09, $16, $07, $17, $05, $18, $02, $18
+  db $00, $18
+
+; ------------------------------------------------------------------------------
+; D1 crystal-switch colour across saves (Mushroom Grotto, $040C = $0C).
+; Vanilla clears PEGCOLOR ($7EC172) on every dungeon entrance load. In D1 its
+; value is kept in room $3A's flag word, bit 11 ('b' boss kill: $3A has no boss
+; or heart container) = $7EF075 bit 3, which the room save round-trips.
+; - The crystal switch ($1E) copies PEGCOLOR to the bit every frame it runs,
+;   so any toggle (sword, Col21 items, masks) is saved.
+; - The entrance load restores PEGCOLOR from the bit.
+; ------------------------------------------------------------------------------
+!D1Peg_Dungeon = $0C
+!D1Peg_SaveByte = $7EF075
+!D1Peg_SaveBit  = $08
+
+; Replaces Sprite_1E_CrystalSwitch "LDA.l $7EC172 : AND.b #$01" (M=8, X=8).
+; Out: A = PEGCOLOR & 1 (caller TAYs it). Preserves X, Y.
+D1Peg_SwitchSync:
+{
+  LDA.l $7E040C : CMP.b #!D1Peg_Dungeon : BNE .done
+    LDA.l $7EC172 : AND.b #$01 : BEQ .clear
+      LDA.l !D1Peg_SaveByte : ORA.b #!D1Peg_SaveBit : BRA .store
+.clear
+      LDA.l !D1Peg_SaveByte : AND.b #!D1Peg_SaveBit^$FF
+.store
+    STA.l !D1Peg_SaveByte
+.done
+  LDA.l $7EC172 : AND.b #$01
+  RTL
+}
+
+; Replaces Underworld_LoadEntrance_DoPotsBlocksTorches "STA.l $7EC172"
+; (M=16, X=8, A = 0). Exit: M=16, X=8, A = 0, PEGCOLOR = D1 saved colour or 0.
+D1Peg_EntryRestore:
+{
+  STA.l $7EC172
+  SEP #$20
+  LDA.l $7E040C : CMP.b #!D1Peg_Dungeon : BNE .done
+  LDA.l !D1Peg_SaveByte : AND.b #!D1Peg_SaveBit : BEQ .done
+    LDA.b #$01 : STA.l $7EC172
+.done
+  REP #$20
+  LDA.w #$0000
+  RTL
+}
+
 StretchMushroom_DirAllowed:
 {
   PHA
@@ -746,6 +1003,10 @@ Sprite_StretchMushroom_Draw:
 .pal_ready
 
   LDY.b #$00 ; OAM byte offset (0, 4, 8, 12, 16, 20)
+
+  LDA.w SprSubtype, X : CMP.b #$0B : BNE .not_turnstile
+    JMP StretchMushroom_DrawTurnstile
+.not_turnstile
 
   ; Compute cap offset along SprMiscA by SprMiscB (0..36 px) into $0C (dx) and $0D (dy)
   STZ.b $0C : STZ.b $0D
@@ -1099,4 +1360,20 @@ assert (StretchMushroom_GfxStart>>16) == ((StretchMushroom_GfxEnd-1)>>16), "Stre
 StretchMushroom_BankEnd:
 print "StretchMushroom Bank $6F end PC: ", pc, " (", dec(StretchMushroom_BankEnd-StretchMushroom_BankStart), " bytes)"
 assert pc() <= $6FC000, "StretchMushroom exceeded Bank $6F slice ($6FA900..$6FBFFF, d4_living_water at $6FC000)"
+pullpc
+
+; D1 crystal-switch colour hooks (routines above, Bank $6F).
+pushpc
+assert read1($008000) == $00 || read4($06B8D8) == $7EC172AF, "D1Peg SwitchSync site moved"
+assert read1($008000) == $00 || read3($06B8DC) == $A80129, "D1Peg SwitchSync AND/TAY moved"
+org $06B8D8 ; @hook module=Sprites name=D1Peg_SwitchSync kind=jsl target=D1Peg_SwitchSync expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=7
+  JSL D1Peg_SwitchSync
+  TAY
+  NOP #2
+  assert pc() == $06B8DF
+
+assert read1($008000) == $00 || read4($02DB63) == $7EC1728F, "D1Peg EntryRestore site moved"
+org $02DB63 ; @hook module=Dungeons name=D1Peg_EntryRestore kind=jsl target=D1Peg_EntryRestore expected_m=16 expected_x=8 expected_exit_m=16 expected_exit_x=8 protected_size=4
+  JSL D1Peg_EntryRestore
+  assert pc() == $02DB67
 pullpc
