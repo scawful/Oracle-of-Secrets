@@ -661,7 +661,7 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         self.assertEqual(h.read_wram(0x0E50), 0x28)  # 40 HP
         self.assertEqual(h.read_wram(0x0E40), 0x16)  # 22 OAM slots
         self.assertEqual(h.read_wram(0x0F60), 0x2D)  # Persist + 48x48 hitbox
-        self.assertEqual(h.read_wram(0x0DB0), 0x03)  # Armored
+        self.assertEqual(h.read_wram(0x0DB0), 0x00)  # Armored
         self.assertEqual(h.read_wram(0x0DE0), 0xFF)  # Buf 0 empty
         self.assertEqual(h.read_wram(0x0E90), 0xFF)  # Buf 1 empty
         self.assertEqual(h.read_wram(h.addr("KingDodongo_VramState")), 0x80)
@@ -862,7 +862,7 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         h.write_wram(0x0DF0, 0x01)
         step_frame(4)
         self.assertEqual(h.read_wram(0x0D80), 0x01)  # ActRoar
-        self.assertEqual(h.read_wram(0x0DB0), 0x00)  # Vulnerable
+        self.assertEqual(h.read_wram(0x0DB0), 0x00)  # Fire breath is armored
         self.assertEqual(h.read_wram(0x0D90), 2)     # KD_Frm_DownRoar
         # Wait down to timer <= $2C for fireball breath
         h.write_wram(0x0DF0, 0x2B)
@@ -881,6 +881,10 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         h.write_wram(0x0C0E, (by >> 8) & 0xFF)
         h.write_wram(0x029E, 0x00)
         step_frame(1)
+        self.assertEqual(h.read_wram(0x0C4A), 7, "A bomb alone cannot interrupt armored breath")
+        h.write_wram(0x0D80, 3)  # state awarded by a Goron spike clash
+        h.write_wram(0x0DF0, 0x70)
+        step_frame(8)
         self.assertEqual(h.read_wram(0x0C4A), 0x00, "Swallowed bomb must be cleared")
         self.assertEqual(h.read_wram(0x0D80), 0x02, "Must transition to ActSwallow")
 
@@ -889,9 +893,9 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         step_frame(1)
         self.assertEqual(h.read_wram(0x0E50), 40 - 12)
         self.assertEqual(h.read_wram(0x0D80), 0x03)
-        self.assertEqual(h.read_wram(0x0DB0), 0x00)  # Exposed during stun
+        self.assertEqual(h.read_wram(0x0DB0), 0x03)  # Exposed during stun
 
-        # 5. Stun expires -> CurlTuck ($04) -> Volcanic Roll ($05) + Wall Bounce
+        # 5. Stun expires -> CurlTuck ($04) -> Volcanic Roll ($05) + ring patrol
         h.write_wram(0x0DF0, 0x01)
         step_frame(1)
         self.assertEqual(h.read_wram(0x0D80), 0x04)  # ActCurlTuck
@@ -900,12 +904,26 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         h.write_wram(0x0DF0, 0x01)
         step_frame(2)
         self.assertEqual(h.read_wram(0x0D80), 0x05)  # ActRoll
-        self.assertEqual(h.read_wram(0x0DB0), 0x03)  # Armored during Roll
-        # Roll against south wall to trigger bounce (0 -> 1)
-        h.write_wram(0x0DA0, 0x00)
-        h.write_wram(0x0D00, 0xA4)
+        self.assertEqual(h.read_wram(0x0DB0), 0x00)  # Armored during Roll
+        # The southern corner turns the boss west, even after crossing a 256px seam.
+        h.write_wram(0x0DA0, 0)
+        h.write_wram(0x0E30, 0)
+        h.write_wram(0x0D20, 0x19)
+        h.write_wram(0x0D00, 0x90)
         step_frame(2)
-        self.assertEqual(h.read_wram(0x0DA0), 0x01, "Volcanic Roll must bounce off south arena wall")
+        self.assertEqual(h.read_wram(0x0DA0), 2)
+        self.assertEqual(h.read_wram(0x0E30), 2)
+
+        for direction, next_direction, axis, position in (
+            (2, 1, 0x0D10, 0x1070), (1, 3, 0x0D00, 0x1870),
+            (3, 0, 0x0D10, 0x1190),
+        ):
+            h.write_wram(0x0DA0, direction)
+            h.write_wram(0x0E30, direction)
+            h.write_wram(axis, position & 0xFF)
+            h.write_wram(axis + 0x20, position >> 8)
+            step_frame(6)
+            self.assertEqual(h.read_wram(0x0E30), next_direction)
 
         # 6. Lethal bomb swallow -> Boss Death ($06) -> BossDefeated ($7EF191 |= $08, $0403 |= $80, State=4)
         h.write_wram(0x0E50, 10)  # <= 12 HP remaining

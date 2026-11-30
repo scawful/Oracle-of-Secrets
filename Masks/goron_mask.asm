@@ -208,11 +208,11 @@ endif
 .use_std_box
   JSL ExtraMasks_HitSpritePoint_Long|$800000
 .hit_check_done
-  BCC .next
+  BCS + : BRL .next : +
     LDA.w SprType, Y
     CMP.b #$1E : BNE .not_csw
       JSL ExtraMasks_FlipCrystalSwitch_Long|$800000
-      BRA .next
+      BRL .next
 .not_csw
     CMP.b #$AF : BNE .not_msw
       JSR Goron_HitMineswitch_Near
@@ -220,6 +220,25 @@ endif
 .not_msw
     CMP.b #$D8 : BCS .next
     LDA.w SprNbrOAM, Y : BMI .next
+if !DISABLE_SPRITES == 0
+    LDA.w SprType, Y : CMP.b #$92 : BNE .ordinary_armor
+    LDA.b $1B : BEQ .ordinary_armor
+    LDA.b $A1 : BNE .ordinary_armor
+    LDA.b $A0 : CMP.b #$C8 : BNE .ordinary_armor
+      ; Dodongo owns his armor response, including the impervious rolling form.
+      LDA.w !GORON_SPR_MISCB, Y : CMP.b #$03 : BCS .exposed
+      LDA.w SprAction, Y : CMP.b #$05 : BEQ .rolling
+        JSR Goron_ArmoredTink_Near : BRA .next
+.rolling
+      JSR Goron_HitDodongo_Near : BRA .next
+.exposed
+      LDA.w SprRecoil, Y : BNE .next
+      LDA.b 2,S : CMP.w SprHealth, Y : BCC .normal_enemy
+        PHY : TYX
+        JSL KingDodongo_GoronDefeat|$800000
+        PLY : BRA .next
+.ordinary_armor
+endif
     LDA.w SprGfxProps, Y : BIT.b #$40 : BNE .next
     LDA.w SprType, Y
     CMP.b #$54 : BNE .not_lanmola
@@ -238,7 +257,7 @@ endif
       ; Brief punch impact SFX3 enhancement
       LDA.b #$08 : STA.w $012F
 .next
-  DEY : BPL .scan
+  DEY : BMI + : BRL .scan : +
 
   PLA : PLA
   RTS
@@ -280,7 +299,7 @@ Goron_ArmoredTink_Near:
 ; Returns C=1 if handled (armored/clashed), C=0 if unmasked normal damage applies.
 Goron_HitDodongo_Near:
 {
-  LDA.w !GORON_SPR_MISCB, Y : CMP.b #$03 : BCS .normal
+  LDA.w !GORON_SPR_MISCB, Y : CMP.b #$03 : BCC + : CLC : RTS : +
     LDA.w SprRecoil, Y : BNE .handled
     LDA.l Goron_RollState : CMP.b #$03 : BNE Goron_ArmoredTink_Near
       LDA.w SprHealth, Y : CMP.b #$09 : BCC .hp_kept
@@ -290,6 +309,15 @@ Goron_HitDodongo_Near:
 .hp_set
         STA.w SprHealth, Y
 .hp_kept
+if !DISABLE_SPRITES == 0
+      LDA.b $1B : BEQ .rebound
+      LDA.b $A1 : BNE .rebound
+      LDA.b $A0 : CMP.b #$C8 : BNE .rebound
+      LDA.w SprAction, Y : CMP.b #$05 : BNE .rebound
+        LDA.b #$03 : STA.w SprAction, Y ; both rolls collide, exposing the boss
+        LDA.b #$70 : STA.w SprTimerA, Y
+.rebound
+endif
       LDA.b #$18 : STA.w SprRecoil, Y
       LDA.b #$21 : STA.w $012F
       LDA.b #$05 : STA.w $012E
@@ -302,8 +330,6 @@ Goron_HitDodongo_Near:
       LDA.b #$02 : STA.l $7E011C : LDA.b #$00 : STA.l $7E011D
 .handled
     SEC : RTS
-.normal
-  CLC : RTS
 }
 
 ; Compute 16-bit target point ahead of Link ($22/$20 + Goron_HitOffX/Y[dir]) into $00/$02.

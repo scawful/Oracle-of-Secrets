@@ -34,11 +34,11 @@ endif
 !KD_Dir_Left  = $02
 !KD_Dir_Right = $03
 
-; Quadrant 3 sand floor bounds in Room $00C8 (room-local $144..$1AC, $155..$1A4).
-!KD_Arena_MinX = $44
-!KD_Arena_MaxX = $AC
-!KD_Arena_MinY = $55
-!KD_Arena_MaxY = $A4
+; Clockwise patrol, in pixels from the large room origin. The four lanes
+; clear the lava lip and leave room for Link to overtake on either side.
+!KD_RingNear = $0070
+!KD_RingFar  = $0190
+!KD_RingDir  = SprSubtype
 
 !KD_Blk_Fireballs  = $00
 !KD_Blk_DownClosed = $01
@@ -68,11 +68,6 @@ endif
 !KD_Frm_RollUp     = $0D
 !KD_Frm_RollSideL  = $0E
 !KD_Frm_RollSideR  = $0F
-
-; Long engine addresses missing from Core/symbols.asm
-KD_SetupActionHitbox_Long    = $06F57E
-KD_Sprite_SetupHitbox_Long   = $0683EA
-KD_CheckHitBoxesOverlap_Long = $0683E6
 
 pushpc
 
@@ -328,6 +323,8 @@ KingDodongo_Draw:
 {
   JSL Sprite_PrepOamCoord ; $00/$01 = Screen X, $02/$03 = Screen Y, preserves X
 
+  BCC + : RTS : +             ; far side of the ring is outside OAM range
+
   ; Verify required VRAM block(s) are resident; fall back cleanly to valid buffer
   ; so zero partial-load or stale-tile frames can ever appear on screen.
   LDA.w SprFrame, X : STA.b $04
@@ -515,7 +512,8 @@ KingDodongo_PrepHook:
   STZ.w SprAction, X
   STZ.w SprFrame, X
   STZ.w SprMiscA, X                  ; Facing Down
-  LDA.b #$03 : STA.w SprMiscB, X     ; Armored phase
+  STZ.w SprMiscB, X                  ; Armored
+  STZ.w !KD_RingDir, X               ; Spawn on east lane heading south
   LDA.b #$FF
   STA.w SprMiscC, X                  ; Buf 0 empty
   STA.w SprMiscD, X                  ; Buf 1 empty
@@ -550,6 +548,7 @@ KingDodongo_MainEntry:
       JML $1E8082 ; HelmasaurKing_Main
 
   .in_c8
+  LDA.b #$20 : STA.b $9A       ; reveal the lava through transparent pit pixels only
   LDA.w SprAction, X : CMP.b #!BossDefeatedRemnant : BNE .live
     JSL BossDefeated_Remnant
     JML $1E803D ; RTS in Bank $1E
@@ -666,9 +665,10 @@ KingDodongo_C8Main:
   RTS ; dispatches to .action_table[Y] in Bank $70!
   .after_action
 
-  ; Check player weapon hits & armored hammer clash
+  ; Native weapon damage is available after Goron Link breaks the charge.
+  LDA.w SprMiscB, X : CMP.b #$03 : BCC +
   JSL Sprite_CheckDamageFromPlayer
-  JSR KingDodongo_CheckHammerHit
+  +
 
   ; Skip contact damage during Bomb Swallow ($02) and Stunned ($03) reward window
   LDA.w SprAction, X
@@ -690,6 +690,10 @@ KingDodongo_C8Main:
 ; -----------------------------------------------------------------------------
 ; Trigger boss death ($0DD0 = #$06) identically to vanilla $92 ($06EFE8).
 ; -----------------------------------------------------------------------------
+KingDodongo_GoronDefeat:
+  JSR KingDodongo_TriggerBossDeath
+  RTL
+
 KingDodongo_TriggerBossDeath:
 {
   STZ.w SprHealth, X
@@ -705,7 +709,7 @@ KingDodongo_TriggerBossDeath:
 
 KingDodongo_SetArmored:
 {
-  LDA.b #$03 : STA.w SprMiscB, X
+  STZ.w SprMiscB, X
   LDA.b #$84 : STA.w SprDefl, X
   LDA.b #$4B : STA.w SprGfxProps, X
   RTS
@@ -713,7 +717,7 @@ KingDodongo_SetArmored:
 
 KingDodongo_SetVulnerable:
 {
-  STZ.w SprMiscB, X
+  LDA.b #$03 : STA.w SprMiscB, X
   LDA.b #$80 : STA.w SprDefl, X
   LDA.b #$0B : STA.w SprGfxProps, X
   RTS
@@ -755,40 +759,29 @@ KingDodongo_UpdateFacingTowardLink:
       RTS
 }
 
-; Clamps Dodongo cleanly inside Quadrant 3 sand arena and tests tile collision.
-; Returns C=1 if any wall/bound was hit.
-KingDodongo_ClampArena:
+; Keep the persistent travel direction independent of the firing direction.
+; Use the room-local ninth coordinate bit when crossing the screen seam.
+KingDodongo_TurnAtCorner:
 {
-  STZ.b $0C ; wall_hit flag
-  LDA.w SprX, X
-  CMP.b #!KD_Arena_MinX : BCS +
-    LDA.b #!KD_Arena_MinX : STA.w SprX, X
-    INC.b $0C
-    BRA .chk_y
-  +
-  CMP.b #!KD_Arena_MaxX+1 : BCC .chk_y
-    LDA.b #!KD_Arena_MaxX : STA.w SprX, X
-    INC.b $0C
-
-  .chk_y
-  LDA.w SprY, X
-  CMP.b #!KD_Arena_MinY : BCS +
-    LDA.b #!KD_Arena_MinY : STA.w SprY, X
-    INC.b $0C
-    BRA .chk_tiles
-  +
-  CMP.b #!KD_Arena_MaxY+1 : BCC .chk_tiles
-    LDA.b #!KD_Arena_MaxY : STA.w SprY, X
-    INC.b $0C
-
-  .chk_tiles
-  JSL Sprite_CheckTileCollision_long
-  AND.b #$0F : ORA.b $0C : BEQ .clear
-    SEC
-    RTS
-  .clear
-  CLC
+  LDA.w !KD_RingDir, X : CMP.b #!KD_Dir_Left : BCS .horizontal
+    LDA.w SprYH, X : AND.b #$01 : XBA : LDA.w SprY, X : BRA .position
+.horizontal
+  LDA.w SprXH, X : AND.b #$01 : XBA : LDA.w SprX, X
+.position
+  LDY.w !KD_RingDir, X
+  CPY.b #!KD_Dir_Up : BEQ .decreasing
+  CPY.b #!KD_Dir_Left : BEQ .decreasing
+    REP #$20 : CMP.w #!KD_RingFar : SEP #$20 : BCC .done
+    BRA .turn
+.decreasing
+  REP #$20 : CMP.w #!KD_RingNear+1 : SEP #$20 : BCS .done
+.turn
+  PHX : TYX : LDA.l .next_dir, X : PLX
+  STA.w !KD_RingDir, X : STA.w SprMiscA, X
+.done
   RTS
+.next_dir
+  db !KD_Dir_Left, !KD_Dir_Right, !KD_Dir_Up, !KD_Dir_Down
 }
 
 ; -----------------------------------------------------------------------------
@@ -822,6 +815,7 @@ KingDodongo_ActWalk:
       RTS
 
   .keep_walking
+  LDA.w !KD_RingDir, X : STA.w SprMiscA, X
   PHX
   LDA.w SprMiscA, X : CMP.b #$04 : BCC + : LDA.b #$00 : +
   TAX : LDA.l .dir_blk, X
@@ -873,14 +867,7 @@ KingDodongo_ActWalk:
   LDA.b $00 : STA.w SprXSpeed, X
   LDA.b $01 : STA.w SprYSpeed, X
   JSL Sprite_MoveLong
-  JSR KingDodongo_ClampArena : BCC .check_turn
-    JSR KingDodongo_UpdateFacingTowardLink
-    RTS
-
-  .check_turn
-  LDA.w SprDelay, X : AND.b #$1F : BNE .done
-    JSR KingDodongo_UpdateFacingTowardLink
-  .done
+  JSR KingDodongo_TurnAtCorner
   RTS
 
   .dir_blk
@@ -917,11 +904,7 @@ KingDodongo_ActRoar:
 
   .roar_open
   STA.w SprFrame, X
-  JSR KingDodongo_SetVulnerable
-
-  ; Check live thrown/laid Bombs near Dodongo's open maw
-  JSR KingDodongo_CheckBombSwallow
-  LDA.w SprAction, X : CMP.b #!KD_Act_Roar : BNE .done
+  JSR KingDodongo_SetArmored
 
   ; Breathe volcanic fireball once per roar around timer == $28
   LDA.w SprMiscF, X : BNE .chk_end
@@ -980,7 +963,7 @@ KingDodongo_MouthDx:
 KingDodongo_MouthDy:
   db  22, -16,   4,   4
 KingDodongo_FbVx:
-  db   0,   0, -34,  34
+  db   0,   0, -60,  60
 KingDodongo_FbVy:
   db  34, -34,   8,   8
 
@@ -1104,6 +1087,13 @@ KingDodongo_ActStunned:
     STZ.w SprMiscF, X
     RTS
   .stay_stunned
+  STZ.w SprMiscA, X            ; the exposed jaw opens toward the bottom of the screen
+  ; Uncurl on impact so the exposed window can be seen from either lane.
+  LDA.b #!KD_Blk_DownClosed : LDY.b #$00 : JSR KingDodongo_QueueBlock : BCC .wait
+  LDA.b #!KD_Blk_DownJaw : LDY.b #$01 : JSR KingDodongo_QueueBlock : BCC .wait
+  LDA.b #!KD_Frm_DownRoar : STA.w SprFrame, X
+  JSR KingDodongo_CheckBombSwallow
+.wait
   RTS
 }
 
@@ -1116,9 +1106,9 @@ KingDodongo_ActCurlTuck:
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
 
-  ; Choose roll direction toward Link once at start of CurlTuck (SprMiscF == 0)
+  ; Telegraph the travel lane before the charge.
   LDA.w SprMiscF, X : BNE .sub_active
-    JSR KingDodongo_UpdateFacingTowardLink
+    LDA.w !KD_RingDir, X : STA.w SprMiscA, X
     LDA.b #$01 : STA.w SprMiscF, X
   .sub_active
 
@@ -1153,7 +1143,7 @@ KingDodongo_ActCurlTuck:
     STA.w SprFrame, X
     LDA.b #$2A : JSL Sound_SetSfx3PanLong
     LDA.b #!KD_Act_Roll : STA.w SprAction, X
-    LDA.b #$64 : STA.w SprTimerA, X
+    LDA.b #$C0 : STA.w SprTimerA, X
   .done
   RTS
 }
@@ -1194,13 +1184,7 @@ KingDodongo_ActRoll:
   LDA.b $02 : STA.w SprYSpeed, X
   JSL Sprite_MoveLong
 
-  JSR KingDodongo_ClampArena : BCC .chk_done
-    ; Wall bounce!
-    LDA.b #$06 : STA.w $011C
-    LDA.b #$05 : JSL Sound_SetSfx2PanLong
-    LDA.w SprMiscA, X : EOR.b #$01 : STA.w SprMiscA, X ; 0<->1, 2<->3
-
-  .chk_done
+  JSR KingDodongo_TurnAtCorner
   LDA.w SprTimerA, X : BNE .stay_rolling
     STZ.w SprXSpeed, X
     STZ.w SprYSpeed, X
@@ -1211,39 +1195,9 @@ KingDodongo_ActRoll:
   RTS
 
   .roll_vx
-    db   0,   0, -34,  34
+    db   0,   0, -60,  60
   .roll_vy
-    db  34, -34,   0,   0
-}
-
-; -----------------------------------------------------------------------------
-; Bonus Hammer Clash while Armored (Walk / CurlTuck)
-; -----------------------------------------------------------------------------
-KingDodongo_CheckHammerHit:
-{
-  LDA.w SprMiscB, X : BEQ .exit     ; vulnerable phase already goes through normal damage
-  LDA.w SprDeath, X : BNE .exit     ; avoid duplicate hits during flash
-  LDA.w SprAction, X : CMP.b #!KD_Act_Roll : BEQ .exit
-  LDA.w $0301 : AND.b #$0A : BEQ .exit
-  LDA.b $44 : CMP.b #$80 : BEQ .exit
-
-  JSL KD_SetupActionHitbox_Long
-  JSL KD_Sprite_SetupHitbox_Long
-  JSL KD_CheckHitBoxesOverlap_Long
-  BCC .exit
-
-    LDA.b #$21 : JSL Sound_SetSfx3PanLong
-    LDA.b #$1F : STA.w SprDeath, X
-    LDA.w SprHealth, X : SEC : SBC.b #$04
-    BEQ .fatal
-    BCC .fatal
-      STA.w SprHealth, X
-      LDA.b #$18 : STA.w SprTimerA, X
-      RTS
-    .fatal
-      JMP KingDodongo_TriggerBossDeath
-  .exit
-  RTS
+    db  60, -60,   0,   0
 }
 
 ; Generated DMA strip & multi-OAM frame tables

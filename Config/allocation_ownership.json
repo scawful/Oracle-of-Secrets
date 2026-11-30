@@ -11,6 +11,10 @@
       "source_set": "shared",
       "path": "Sprites/Objects/minecart.asm"
     },
+    "shared:Masks/goron_mask.asm": {
+      "source_set": "shared",
+      "path": "Masks/goron_mask.asm"
+    },
     "shared:Masks/all_masks.asm": {
       "source_set": "shared",
       "path": "Masks/all_masks.asm"
