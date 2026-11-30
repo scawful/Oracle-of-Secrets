@@ -1,0 +1,236 @@
+{
+ "kit": "d3_kalyxo_prison_4f",
+ "inventory_id": "D3P4",
+ "verdict": "routed",
+ "profile": "d3_kalyxo_prison_4f",
+ "stream_bank": "0x71",
+ "stream_slice": 0,
+ "sync_style": "0x91",
+ "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "origin_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "rooms": [
+  "064",
+  "065"
+ ],
+ "base_blockset": "0x01",
+ "base_palette": "0x02",
+ "private_row": null,
+ "sheets": [],
+ "sync_streams": [
+  {
+   "remap_from": "0x00",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot0"
+  },
+  {
+   "remap_from": "0x0A",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot0"
+  },
+  {
+   "remap_from": "0x40",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot0"
+  },
+  {
+   "remap_from": "0x08",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot3"
+  },
+  {
+   "remap_from": "0x21",
+   "symbol": "WallSel_KitRemap_d3_kalyxo_prison_slot3"
+  }
+ ],
+ "char_map": {},
+ "in_place": [
+  "00B",
+  "00C",
+  "00E",
+  "01B",
+  "01C",
+  "01E",
+  "020",
+  "022",
+  "023",
+  "024",
+  "026",
+  "027",
+  "028",
+  "029",
+  "02A",
+  "030",
+  "034",
+  "035",
+  "037",
+  "03A",
+  "03F",
+  "0C0",
+  "0C1",
+  "0C2",
+  "0C3",
+  "0C4",
+  "0C5",
+  "0C7",
+  "0CA",
+  "0CB",
+  "0CE",
+  "0CF",
+  "0D0",
+  "0D1",
+  "0D4",
+  "0D5",
+  "0D6",
+  "0D7",
+  "0DA",
+  "0DB",
+  "0DE",
+  "0DF",
+  "0E5",
+  "0E6",
+  "0E7",
+  "0E8",
+  "0E9",
+  "0EA",
+  "0EC",
+  "0ED",
+  "0F2",
+  "0F4",
+  "0F5",
+  "0F6",
+  "0F7",
+  "0F8",
+  "0F9",
+  "0FA",
+  "0FC",
+  "0FD"
+ ],
+ "tile_types": {
+  "0C0": "0x00",
+  "0C1": "0x00",
+  "0C2": "0x00",
+  "0C3": "0x01",
+  "0C4": "0x01",
+  "0C5": "0x00",
+  "0C7": "0x00",
+  "0CA": "0x01",
+  "0CB": "0x01",
+  "0CE": "0x01",
+  "0CF": "0x01",
+  "0D0": "0x00",
+  "0D1": "0x01",
+  "0D4": "0x01",
+  "0D5": "0x01",
+  "0D6": "0x00",
+  "0D7": "0x01",
+  "0DA": "0x01",
+  "0DB": "0x01",
+  "0DE": "0x01",
+  "0DF": "0x01",
+  "0E5": "0x2A",
+  "0E6": "0x01",
+  "0E7": "0x28",
+  "0E8": "0x01",
+  "0E9": "0x01",
+  "0EA": "0x01",
+  "0EC": "0x2A",
+  "0ED": "0x00",
+  "0F2": "0x00",
+  "0F4": "0x00",
+  "0F5": "0x00",
+  "0F6": "0x01",
+  "0F7": "0x01",
+  "0F8": "0x00",
+  "0F9": "0x01",
+  "0FA": "0x00",
+  "0FC": "0x28",
+  "0FD": "0x00"
+ },
+ "palette": null,
+ "expanded_palette": {
+  "copy_of": "0x02",
+  "copy_offset": "0x00B4",
+  "splices": [
+   {
+    "first": 0,
+    "words": [
+     "$0842",
+     "$1485",
+     "$20E9",
+     "$2D4D",
+     "$39B1",
+     "$4635",
+     "$56B8"
+    ]
+   },
+   {
+    "first": 8,
+    "words": [
+     "$0842",
+     "$1485",
+     "$20E9",
+     "$2D4D",
+     "$39B1",
+     "$4635",
+     "$56B8"
+    ]
+   },
+   {
+    "first": 38,
+    "words": [
+     "$0C63",
+     "$1486",
+     "$1CE9",
+     "$294C",
+     "$35AF",
+     "$4232",
+     "$4EB5"
+    ]
+   },
+   {
+    "first": 53,
+    "words": [
+     "$0C63",
+     "$14A7",
+     "$210A",
+     "$2D6E",
+     "$3DF2",
+     "$4A76",
+     "$5AD9"
+    ]
+   },
+   {
+    "first": 83,
+    "words": [
+     "$0C63",
+     "$14A7",
+     "$210A",
+     "$2D6E",
+     "$3DF2",
+     "$1085",
+     "$1085"
+    ]
+   }
+  ]
+ },
+ "blocked": [],
+ "free_chars_left": 0,
+ "note": "D3 Kalyxo Prison 4F ($064/$065, effective Prison bs=$01 template for bs=$4F Slots 0=$00/$0A/$40 & 3=$08)",
+ "classes": [
+  "001",
+  "002",
+  "034",
+  "061",
+  "062",
+  "071",
+  "100",
+  "101",
+  "102",
+  "103",
+  "104",
+  "105",
+  "106",
+  "107"
+ ],
+ "door_frames": {
+  "pattern_lookup": "Oracle_D3Prison4FDoor_PatternLookup",
+  "json": "Dungeons/Data/mc_kits/d3_kalyxo_prison4f/d3_prison4f_door_frames.json"
+ }
+}

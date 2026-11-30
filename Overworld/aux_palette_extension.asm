@@ -1,11 +1,17 @@
 ; Overworld Palette Extension ABI:
-;   Main ($06-$15): 16 authoring-owned records (70B each) at $45F400..$45F85F
-;   Aux  ($14-$33): 32 authoring-owned records (42B each) at $45F900..$45FE3F (Aux ABI 1)
-;   Anim ($0E-$1D): 16 authoring-owned records (14B each) at $45FE40..$45FF1F
+;   Main   ($06-$15): 16 authoring-owned records (70B each) at $45F400..$45F85F
+;   Aux    ($14-$33): 32 authoring-owned records (42B each) at $45F900..$45FE3F (Aux ABI 1)
+;   Anim   ($0E-$1D): 16 authoring-owned records (14B each) at $45FE40..$45FF1F
+;   PalSet ($1F-$56): 56 authoring-owned records (4B each) at $45FF20..$45FFFF (PalSet ABI 1)
 ; Every color uses the ordinary tint sink and palette upload scheduling.
 ; The input ROM owns the tables; rebuilding must never overwrite edited colors.
 if !ENABLE_OW_AUX_EXTENSION == 1
 pushpc
+
+assert read4($0ED5A8) == $9CAA0A0A && read2($0ED5AC) == $0AA9, "OverworldPalettesLoader entry moved"
+org $0ED5A8 ; @hook module=Overworld name=OverworldPaletteSetLoader kind=jml target=PaletteSetLoader expected_m=8 expected_x=8 protected_size=6
+  JML PaletteSetLoader : NOP : NOP
+assert pc() == $0ED5AE
 
 assert read4($1BEEA8) == $B8AE21C2 && read1($1BEEAC) == $0A, "OWAnim entry moved"
 org $1BEEA8 ; @hook module=Overworld name=AnimPaletteBG kind=jml target=AnimPaletteBG protected_size=5
@@ -231,6 +237,31 @@ MainPaletteBG2:
     DEC.b $08 : BPL .row
   SEP #$30
   RTL
+}
+
+; Extended Overworld PaletteSet ($1F..$56, 56 authoring-owned 4B records at $45FF20).
+; Replaces $0ED5A8 (ASL #2 : TAX : STZ.w $0AA9) at M=8, X=8 with DBR unchanged.
+; Sets [$0AB4, $0AB5, $0AB8] skipping $80-$FF ($FF), then rejoins $0ED5C9.
+PaletteSetLoader:
+{
+  STZ.w $0AA9
+  CMP.b #$1F : BCS .extension
+  ASL #2 : TAX
+  JML $0ED5AE
+  .extension
+  CMP.b #$57 : BCS .done
+  SEC : SBC.b #$1F
+  ASL #2 : TAX
+  LDA.l $45FF20+0, X : BMI .skip_aux1
+    STA.w $0AB4
+  .skip_aux1
+  LDA.l $45FF20+1, X : BMI .skip_aux2
+    STA.w $0AB5
+  .skip_aux2
+  LDA.l $45FF20+2, X : BMI .done
+    STA.w $0AB8
+  .done
+  JML $0ED5C9
 }
 
 assert pc() <= $45F400, "Overworld palette extension code exceeds $45F400 table start"

@@ -137,13 +137,12 @@
       "id": "Post_D1",
       "game_state": "0x02",
       "required_flags": {
-        "Crystals": "!Crystal_D1_MushroomGrotto",
-        "EonOwlFlags": "0x08 (!EonOwl_SoaringTaught at 0x63)"
+        "Crystals": "!Crystal_D1_MushroomGrotto"
       },
       "unlocked_worlds": ["0x00", "0x40", "0x80"],
       "unlocked_dungeons": ["D1_mushroom_grotto", "D2_tail_palace"],
-      "npc_gates": ["d2_requires_ocarina_0x7EF34C>=1", "windmill_owl_0x63"],
-      "warp_gates": ["song_of_soaring"]
+      "npc_gates": ["d2_requires_ocarina_0x7EF34C>=1"],
+      "warp_gates": []
     },
     {
       "id": "Post_D2",
@@ -153,7 +152,7 @@
       },
       "unlocked_worlds": ["0x00", "0x40", "0x80"],
       "unlocked_dungeons": ["D1_mushroom_grotto", "D2_tail_palace", "D3_kalyxo_castle"],
-      "npc_gates": ["peacetime_deku_scrubs_0x2E_0x2F_active"],
+      "npc_gates": ["peacetime_deku_scrubs_0x2E_0x2F_active", "kaepora_church_crypt_0x0E_soaring_needs_ocarina", "windmill_owl_0x63_abyss_soaring"],
       "warp_gates": ["song_of_soaring"]
     },
     {

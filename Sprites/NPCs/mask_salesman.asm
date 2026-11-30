@@ -105,11 +105,11 @@ Sprite_MaskSalesman_Main:
   dw NoOcarina
   dw HasOcarina
   dw TeachLinkSong
-  dw OfferBunnyHood
+  dw InquiryHandler   ; 0x04 retired: Bunny Hood sale moved to the Toto Ranch Cucco Roundup
   dw OfferStoneMask
   dw PlayerSaidNoToMask
   dw PlayerHasAllMasks
-  dw BoughtBunnyHood
+  dw InquiryHandler   ; 0x08 retired: Bunny Hood purchase (Sprites/NPCs/ranch_cucco_roundup.asm)
   dw BoughtStoneMask
   dw NotEnoughMoney
 
@@ -146,10 +146,7 @@ endif
     RTS
 
     .has_song_healing
-      LDA.l $7EF348 : CMP.b #$01 : BCS .has_bunny_mask
-      %GotoAction(4)
-      RTS
-    .has_bunny_mask
+      ; The Bunny Hood is earned at Toto Ranch (decisions.org 2026-11-25), not sold here.
       LDA.l $7EF352 : CMP.b #$01 : BCS .has_stone_mask
       %GotoAction(5)
       RTS
@@ -202,15 +199,6 @@ endif
     RTS
   }
 
-  ; 0x04 - Offer Bunny Hood
-  OfferBunnyHood:
-  {
-    %PlayAnimation(0, 1, 16)
-    %ShowUnconditionalMessage($07F) ; Bunny Hood for 100 rupees?
-    %GotoAction(8)
-    RTS
-  }
-
   ; 0x05 - Offer Stone Mask
   OfferStoneMask:
   {
@@ -235,40 +223,6 @@ endif
     %PlayAnimation(0, 1, 16)
     %ShowUnconditionalMessage($028)
     %GotoAction(0)
-    RTS
-  }
-
-  BoughtBunnyHood:
-  {
-    %PlayAnimation(0, 1, 16)
-    LDA $1CE8 : BNE .player_said_no
-      REP #$20
-      LDA.l $7EF360 : CMP.w #$64 ; 100 rupees
-      SEP #$30
-      BCC .not_enough_rupees
-
-        LDY.b #$10 ; Bunny Hood
-        STZ.w $02E9
-        PHX
-        JSL Link_ReceiveItem
-        PLX
-
-        REP #$20
-        LDA.l $7EF360
-        SEC : SBC.w #$64 ; Subtract 100 rupees
-        STA.l $7EF360
-        SEP #$30
-
-        %ShowUnconditionalMessage($063)
-
-        %GotoAction(0)
-        RTS
-
-      .not_enough_rupees
-      %GotoAction($0A)
-      RTS
-    .player_said_no
-    %GotoAction(6)
     RTS
   }
 

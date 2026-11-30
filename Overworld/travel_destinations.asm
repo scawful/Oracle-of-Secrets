@@ -90,7 +90,7 @@ TravelPicker_ActiveWorld:
 ;   0 (Kalyxo LW): TravelSpotsVisited ($7EF412); returns $01 fallback if 0 and
 ;                  Soaring_OriginWorld == 2 so Link can never be trapped on Lyra Sea.
 ;   1 (Eon Abyss): AbyssTravelSpotsVisited | !AbyssSoaring_BaselineMask ($03).
-;   2 (Lyra Sea):  (SpecialTravelSpotsVisited & $7F) | $0E, OR $80 iff SkySoaringLearned == $A5.
+;   2 (Lyra Sea):  SpecialTravelSpotsVisited & $7F (visited only), OR $80 iff SkySoaringLearned == $A5.
 TravelPicker_GetMask:
 {
   JSR TravelPicker_ActiveWorld
@@ -108,7 +108,6 @@ TravelPicker_GetMask:
   .special_world
     LDA.l SpecialTravelSpotsVisited
     AND.b #$7F
-    ORA.b #$0E
     PHA
     LDA.l SkySoaringLearned : CMP.b #!SKY_SOARING_LEARNED : BNE .no_sky
       PLA : ORA.b #$80 : RTS

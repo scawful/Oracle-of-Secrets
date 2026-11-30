@@ -328,9 +328,8 @@ KORL_Mount:
   STA.l KORL_VelX : STA.l KORL_VelX+1
   STA.l KORL_DockClear
   LDA.b #$FF : STA.l KORL_UploadedFrame
-if defined("Slingshot_VramTier")
+  ; Slingshot_VramTier is a Core/symbols.asm label; defined() only sees !defines.
   LDA.b #$00 : STA.l Slingshot_VramTier
-endif
   LDA.b #$14 : STA.l KORL_Cooldown
 
   ; Save initial deep-water anchor coords & pick initial directional frame.
@@ -1051,9 +1050,8 @@ KORL_NmiUpload:
   LDX.w #HorseItemRestore+256 : STX.w $4302
   LDX.w #$43A0 : STX.w $2116 : STY.w $4305 : STA.w $420B
   LDA.b #$FF : STA.l KORL_UploadedFrame
-if defined("Slingshot_VramTier")
+  ; Slingshot_VramTier is a Core/symbols.asm label; defined() only sees !defines.
   LDA.b #$00 : STA.l Slingshot_VramTier
-endif
 if defined("NMI_ARBITER_DEFINED")
   REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend : SEP #$20
 endif

@@ -40,6 +40,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import gen_wall_profiles as gwp  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
+import mcgfx_object_catalog as mcgfx  # noqa: E402
 import sheet_codec  # noqa: E402
 import stage_wall_kit as swk  # noqa: E402
 import sync_yaze_editable_art as ysync  # noqa: E402
@@ -185,6 +186,48 @@ D6_SPECS: list[dict[str, Any]] = [
 ]
 
 
+D6_PRESERVED_AUX_CHARS = frozenset({
+    0x000, 0x008, 0x009, 0x00A, 0x013, 0x014, 0x018, 0x019,
+    0x01A, 0x01D, 0x024, 0x025, 0x02E, 0x02F, 0x034, 0x035,
+    0x03C, 0x03D, 0x03E, 0x03F, 0x078,
+    0x082, 0x083, 0x088, 0x089, 0x08A, 0x08B,
+})
+
+# Fixed vanilla 2x2 spiral stair center glyphs inside the 6x4 MC arch frame
+# (Row 0 = top arch crown, Row 1 = Passage_N lintel, Rows 2..3 cols 2..3 = vanilla 2x2 glyphs).
+D6_FIXED_STAIR_WORDS: dict[tuple[str, int, int], int] = {
+    ("StairUp_N", 2, 2): 0x082E,
+    ("StairUp_N", 2, 3): 0x082F,
+    ("StairUp_N", 3, 2): 0x083E,
+    ("StairUp_N", 3, 3): 0x083F,
+    ("StairDown_N", 2, 2): 0x09EF,
+    ("StairDown_N", 2, 3): 0x09EF,
+    ("StairDown_N", 3, 2): 0x0819,
+    ("StairDown_N", 3, 3): 0x081A,
+}
+
+D6_DFR1_NATIVE_OFFSETS: dict[str, str] = {
+    "2716": "Passage_N", "28F6": "Passage_N", "272E": "Passage_N",
+    "29F0": "Passage_S", "2BB8": "Passage_S", "2A08": "Passage_S",
+    "2C6A": "Passage_W", "2E02": "Passage_W", "2C82": "Passage_W",
+    "2E6A": "Passage_E", "3002": "Passage_E", "2E82": "Passage_E",
+    "275E": "Shutter_N", "284E": "Shutter_N", "3082": "Shutter_N",
+    "2A38": "Shutter_S", "2B10": "Shutter_S", "30E2": "Shutter_S",
+    "2CB2": "Shutter_W", "2D42": "Shutter_W", "2D5A": "Shutter_W", "3142": "Shutter_W",
+    "2EB2": "Shutter_E", "2F42": "Shutter_E", "2F5A": "Shutter_E", "31A2": "Shutter_E",
+    "278E": "Key_N", "306A": "Key_N",
+    "2A68": "Key_S", "30CA": "Key_S",
+    "2CE2": "Key_W", "312A": "Key_W", "2CFA": "Key_W",
+    "2EE2": "Key_E", "318A": "Key_E", "2EFA": "Key_E",
+    "27A6": "Bigkey_N",
+    "2A80": "Bigkey_S",
+    "281E": "Sealed_N", "290E": "Blasted_N",
+    "2AE0": "Sealed_S", "2BD0": "Blasted_S",
+    "2D2A": "Sealed_W", "2E1A": "Blasted_W",
+    "2F2A": "Sealed_E", "301A": "Blasted_E",
+}
+
+
 def _make_pal16_from_splice(splice_words: list[str]) -> list[int]:
     vals = [mck.parse_word(w) for w in splice_words]
     if len(vals) < 7:
@@ -192,285 +235,597 @@ def _make_pal16_from_splice(splice_words: list[str]) -> list[int]:
     return [0] + vals[:7] + [0] * 8
 
 
-def _clone_tile(t: list[list[int]]) -> list[list[int]]:
-    return [row[:] for row in t]
+def _clone_tile(t: list[list[int]] | None) -> list[list[int]] | None:
+    return None if t is None else [row[:] for row in t]
 
 
-def _add_bomb_cracks(tile: list[list[int]], mask_coords: list[tuple[int, int]]) -> list[list[int]]:
-    out = _clone_tile(tile)
+def _hflip_tile(t: list[list[int]] | None) -> list[list[int]] | None:
+    return None if t is None else [list(reversed(row)) for row in t]
+
+
+def _vflip_tile(t: list[list[int]] | None) -> list[list[int]] | None:
+    return None if t is None else [row[:] for row in reversed(t)]
+
+
+def _rot90_ccw(t: list[list[int]] | None) -> list[list[int]] | None:
+    return None if t is None else [[t[x][7 - y] for x in range(8)] for y in range(8)]
+
+
+def _transpose_tile(t: list[list[int]] | None) -> list[list[int]] | None:
+    return None if t is None else [[t[x][y] for x in range(8)] for y in range(8)]
+
+
+def _transpose_grid(grid: list[list[Any]]) -> list[list[Any]]:
+    """Turn a 6x4 north face into its 4x6 west face (outer row -> outer column).
+
+    A transpose keeps the top-left light of the donor art on the top-left.
+    """
+    return [[_transpose_tile(grid[c][r]) for c in range(len(grid))] for r in range(len(grid[0]))]
+
+
+# The opening reads as a dark passage, as the native door does: no floor
+# sample ($FFFF) in the throat cell in front of the door.
+_DARK_THROAT = [[1] * 8 for _ in range(8)]
+
+# Native door-surround objects $05/$06 (N/S) and $65/$66 (W/E) flank every D6
+# door. The DFR1 stamp covers all of their cells except the cap one tile past
+# the door's outer edge ($150 N/S, $151 W/E). Keep that cap a plain dark cell
+# so no vanilla pillar fragment shows outside the frame.
+D6_SURROUND_CAP_CHARS = (0x150, 0x151)
+
+# d6_goron_faceted keeps master's native lock art for Small Key W/E and Big Key
+# N (rule 5): the restyled stamps lost their keyhole/big-lock read. These
+# native lock chars stay out of the DFR1 stamp allocator.
+D6_FACETED_NATIVE_LOCK_OFFSETS = ("27A6", "2CE2", "312A", "2EE2", "318A")
+D6_FACETED_NATIVE_LOCK_CHARS = frozenset({
+    0x000, 0x001, 0x010, 0x011,  # Big Key N centre (27A6)
+    0x003, 0x004, 0x005, 0x006,  # Small Key W/E jamb + lock (2CE2/2EE2)
+    0x022, 0x023, 0x032, 0x033,  # Small Key W/E unlock frame (312A/318A)
+    0x084, 0x085,                # Small Key W/E outer column
+})
+
+
+def _paint_cracks(tile: list[list[int]], mask_coords: list[tuple[int, int]]) -> list[list[int]]:
+    out = [row[:] for row in tile]
     for x, y in mask_coords:
         if 0 <= x < 8 and 0 <= y < 8:
             out[y][x] = 1
+        if 0 <= x - 1 < 8 and 0 <= y < 8 and out[y][x - 1] != 1:
+            out[y][x - 1] = min(6, out[y][x - 1] + 2)
         if 0 <= x + 1 < 8 and 0 <= y < 8 and out[y][x + 1] > 2:
             out[y][x + 1] = 2
     return out
 
 
-def _apply_timber_doors(
-    slot0: list[list[list[int]]],
-    slot2: list[list[list[int]]],
-    slot5: list[list[list[int]]],
+def _mask_exterior_zero(
+    png_path: str | Path,
+    tiles: list[list[list[list[int]]]],
+    seed_edge: str,
+) -> None:
+    """Restore SNES color-0 transparency for exterior (0,0,0) backdrop pixels."""
+    im = Image.open(png_path).convert("RGB")
+    w, h = im.size
+    if seed_edge == "top":
+        seeds = [(x, 0) for x in range(w) if im.getpixel((x, 0)) == (0, 0, 0)]
+    else:
+        seeds = [(0, y) for y in range(h) if im.getpixel((0, y)) == (0, 0, 0)]
+    seen = set(seeds)
+    stack = list(seeds)
+    while stack:
+        x, y = stack.pop()
+        tiles[y // 8][x // 8][y % 8][x % 8] = 0
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen and im.getpixel((nx, ny)) == (0, 0, 0):
+                seen.add((nx, ny))
+                stack.append((nx, ny))
+
+
+def _carve_blast_hole(base_grid: list[list[list[list[int]]]], side: str) -> list[list[list[list[int]] | None]]:
+    """Carve a dark rounded bombable opening inside center 2x2/cols2..3 + $FFFF throat."""
+    if side == "S":
+        flipped = [[_vflip_tile(t) for t in row] for row in reversed(base_grid)]
+        out_n = _carve_blast_hole(flipped, "N")
+        return [[_vflip_tile(t) for t in row] for row in reversed(out_n)]
+    if side == "E":
+        flipped = [[_hflip_tile(t) for t in reversed(row)] for row in base_grid]
+        out_w = _carve_blast_hole(flipped, "W")
+        return [[_hflip_tile(t) for t in reversed(row)] for row in out_w]
+
+    H, W = len(base_grid) * 8, len(base_grid[0]) * 8
+    px = [[base_grid[y // 8][x // 8][y % 8][x % 8] for x in range(W)] for y in range(H)]
+    if side == "N":
+        for y in range(13, 32):
+            for x in range(16, 32):
+                if y >= 24:
+                    continue
+                dx = abs(x - 23.5)
+                arch_w = 7.6 if y >= 21 else 7.6 * (max(0.0, y - 13.0) / 8.0) ** 0.55
+                if dx <= arch_w - 0.5 and y >= 15:
+                    px[y][x] = 1
+                elif dx <= arch_w + 0.8 and y >= 14:
+                    px[y][x] = 2
+        throat = {(3, 2), (3, 3)}
+    else:  # W
+        for y in range(16, 32):
+            for x in range(13, 32):
+                if x >= 24:
+                    continue
+                dy = abs(y - 23.5)
+                arch_h = 7.6 if x >= 21 else 7.6 * (max(0.0, x - 13.0) / 8.0) ** 0.55
+                if dy <= arch_h - 0.5 and x >= 15:
+                    px[y][x] = 1
+                elif dy <= arch_h + 0.8 and x >= 14:
+                    px[y][x] = 2
+        throat = {(2, 3), (3, 3)}
+
+    out: list[list[list[list[int]] | None]] = []
+    for r in range(len(base_grid)):
+        row_out: list[list[list[int]] | None] = []
+        for c in range(len(base_grid[0])):
+            if (r, c) in throat:
+                row_out.append(None)
+            else:
+                row_out.append([[px[r * 8 + dy][c * 8 + dx] for dx in range(8)] for dy in range(8)])
+        out.append(row_out)
+    return out
+
+
+def _build_d6_dfr1_stamps(
+    spec: dict[str, Any],
     donors: dict[str, Image.Image],
+    catalog_idx: dict[str, dict[str, Any]],
     door_ramp: list[tuple[int, int, int]],
     north_t: list[list[list[list[int]]]],
+    south_t: list[list[list[list[int]]]],
     west_t: list[list[list[list[int]]]],
+) -> dict[str, tuple[list[list[list[list[int]] | None]], int, str]]:
+    """Build all 6x4 / 4x6 DFR1 door, bombable-wall, and spiral-stair stamps."""
+    is_tim = spec["door_theme"] == "timber"
+    pf = "md02" if is_tim else "md04"
+    donor_sheet_name = "minish_dungeon_02.png" if is_tim else "minish_dungeon_04.png"
+    donor_sheet = donors[donor_sheet_name]
+    east_t = [[_hflip_tile(t) for t in reversed(row)] for row in west_t]
+
+    def _mask_box_exterior_zero(
+        im_crop: Image.Image,
+        tiles: list[list[list[list[int]]]],
+        seed_edge: str,
+    ) -> None:
+        w, h = im_crop.size
+        if seed_edge == "top":
+            seeds = [(x, 0) for x in range(w) if im_crop.getpixel((x, 0)) == (0, 0, 0)]
+        elif seed_edge == "right":
+            seeds = [(w - 1, y) for y in range(h) if im_crop.getpixel((w - 1, y)) == (0, 0, 0)]
+        else:
+            seeds = [(0, y) for y in range(h) if im_crop.getpixel((0, y)) == (0, 0, 0)]
+        seen = set(seeds)
+        stack = list(seeds)
+        while stack:
+            x, y = stack.pop()
+            tiles[y // 8][x // 8][y % 8][x % 8] = 0
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen and im_crop.getpixel((nx, ny)) == (0, 0, 0):
+                    seen.add((nx, ny))
+                    stack.append((nx, ny))
+
+    def _extract_catalog_or_rect(
+        entry_id: str,
+        want_bbox: tuple[int, int, int, int],
+        *,
+        preserve_bright_keyhole: bool = False,
+        mask_edge: str | None = None,
+    ) -> list[list[list[list[int]]]]:
+        entry = catalog_idx.get(entry_id)
+        x, y, w, h = want_bbox
+        tw, th = w // 8, h // 8
+        ramp_rgb = mcgfx.parse_ramp(door_ramp)
+        if entry is not None and tuple(entry.get("bbox", ())) == want_bbox:
+            tiles = mcgfx.extract_entry_tiles(
+                entry, door_ramp, forbid_zero=True, preserve_bright_keyhole=preserve_bright_keyhole
+            )
+            if mask_edge is not None:
+                _mask_box_exterior_zero(Image.open(entry["rebuilt_png"]).convert("RGB"), tiles, mask_edge)
+            return tiles
+        crop_im = donor_sheet.crop((x, y, x + w, y + h))
+        tiles = mcgfx.quantize_image_grid(
+            crop_im, tw, th, ramp_rgb, forbid_zero=True, preserve_bright_keyhole=preserve_bright_keyhole
+        )
+        if mask_edge is not None:
+            _mask_box_exterior_zero(crop_im, tiles, mask_edge)
+        return tiles
+
+    # North/South outer arch frame from Capcom Key_N [336, 128, 48, 32] with exterior corner transparency
+    arch_frame_raw = _extract_catalog_or_rect(f"{pf}_door_key_n", (336, 128, 48, 32), mask_edge="top")
+    arch_n = [[_clone_tile(t) for t in row] for row in arch_frame_raw]
+    for c in (2, 3):
+        arch_n[2][c] = [[2 if y < 2 else 1 for _ in range(8)] for y in range(8)]
+        arch_n[3][c] = _clone_tile(_DARK_THROAT)
+    arch_s = [[_vflip_tile(t) for t in row] for row in reversed(arch_n)]
+
+    # West/East: [448, 80, 32, 48] on Capcom sheets has outer coping on LEFT (col 0) opening RIGHT (TRUE WEST);
+    # [400, 80, 32, 48] has outer coping on RIGHT (col 3) opening LEFT (TRUE EAST).
+    kw_raw = _extract_catalog_or_rect(
+        f"{pf}_door_key_w", (448, 80, 32, 48), preserve_bright_keyhole=True, mask_edge="left"
+    )
+    passage_w = [[_clone_tile(t) for t in row] for row in kw_raw]
+    # Replace col-1 lock-plate rim at rows 2..3 with clean inner doorway jamb for open W/E passages
+    passage_w[2][1] = _rot90_ccw(arch_frame_raw[2][1])
+    passage_w[3][1] = _vflip_tile(passage_w[2][1])
+    for r in (2, 3):
+        passage_w[r][2] = [[2 if x < 2 else 1 for x in range(8)] for _ in range(8)]
+        passage_w[r][3] = _clone_tile(_DARK_THROAT)
+    passage_e = [[_hflip_tile(t) for t in reversed(row)] for row in passage_w]
+
+    kn_raw = _extract_catalog_or_rect(
+        f"{pf}_door_key_n", (336, 128, 48, 32), preserve_bright_keyhole=True, mask_edge="top"
+    )
+    key_n = [[_clone_tile(t) for t in row] for row in arch_n]
+    key_n[2][2], key_n[2][3] = _clone_tile(kn_raw[2][2]), _clone_tile(kn_raw[2][3])
+    key_n[3][2], key_n[3][3] = _clone_tile(kn_raw[3][2]), _clone_tile(kn_raw[3][3])
+
+    # R2: South doors keep native South outer arch with upright inner lock (never vflip-inverted keyhole!)
+    key_s = [[_clone_tile(t) for t in row] for row in arch_s]
+    key_s[0][2], key_s[0][3] = _clone_tile(kn_raw[2][2]), _clone_tile(kn_raw[2][3])
+    key_s[1][2], key_s[1][3] = _clone_tile(kn_raw[3][2]), _clone_tile(kn_raw[3][3])
+
+    key_w = [[_clone_tile(t) for t in row] for row in passage_w]
+    for r in (2, 3):
+        for c in (1, 2, 3):
+            key_w[r][c] = _clone_tile(kw_raw[r][c])
+    ke_raw = _extract_catalog_or_rect(
+        f"{pf}_door_key_e", (400, 80, 32, 48), preserve_bright_keyhole=True, mask_edge="right"
+    )
+    key_e = [[_clone_tile(t) for t in row] for row in passage_e]
+    for r in (2, 3):
+        for c in (0, 1, 2):
+            key_e[r][c] = _clone_tile(ke_raw[r][c])
+
+    # Big Key North: [400, 208, 80, 48] on Capcom sheets is upright NORTH Big Key;
+    # rows 3..4, cols 4..5 carry the upright golden horns/crest ring + keyhole plate!
+    bkn_raw = _extract_catalog_or_rect(
+        f"{pf}_door_bigkey_n", (400, 208, 80, 48), preserve_bright_keyhole=True
+    )
+    bigkey_n = [[_clone_tile(t) for t in row] for row in arch_n]
+    bigkey_n[2][2], bigkey_n[2][3] = _clone_tile(bkn_raw[3][4]), _clone_tile(bkn_raw[3][5])
+    bigkey_n[3][2], bigkey_n[3][3] = _clone_tile(bkn_raw[4][4]), _clone_tile(bkn_raw[4][5])
+    # R2: Bigkey_S keeps South outer arch + upright inner Big Key lock
+    bigkey_s = [[_clone_tile(t) for t in row] for row in arch_s]
+    bigkey_s[0][2], bigkey_s[0][3] = _clone_tile(bigkey_n[2][2]), _clone_tile(bigkey_n[2][3])
+    bigkey_s[1][2], bigkey_s[1][3] = _clone_tile(bigkey_n[3][2]), _clone_tile(bigkey_n[3][3])
+
+    if is_tim:
+        # md02 (400,0) row 1 cols 1..3 is corrupted by an adjacent boulder on the sheet;
+        # extract the clean 4x2 iron shutter from md04 (400,0) into D6 Timber steel shutter.
+        ns_iron = mck.crop_iron_tiles(donors["minish_dungeon_04.png"], 400, 0, 4, 2, preserve_bright_keyhole=False)
+        steel_n = [[_clone_tile(t) for t in row] for row in arch_n]
+        steel_n[2][2], steel_n[2][3] = _clone_tile(ns_iron[0][1]), _clone_tile(ns_iron[0][2])
+        steel_n[3][2], steel_n[3][3] = _clone_tile(ns_iron[1][1]), _clone_tile(ns_iron[1][2])
+        steel_s = [[_clone_tile(t) for t in row] for row in arch_s]
+        steel_s[0][2], steel_s[0][3] = _clone_tile(steel_n[2][2]), _clone_tile(steel_n[2][3])
+        steel_s[1][2], steel_s[1][3] = _clone_tile(steel_n[3][2]), _clone_tile(steel_n[3][3])
+        # The pale md02 wood-plank shutter filled the opening. Shutters keep
+        # the dark iron bars so the opening still reads as a passage.
+        shutter_n = [[_clone_tile(t) for t in row] for row in steel_n]
+    else:
+        ns_iron = mck.crop_iron_tiles(donors["minish_dungeon_04.png"], 400, 0, 4, 2, preserve_bright_keyhole=False)
+        shutter_n = [[_clone_tile(t) for t in row] for row in arch_n]
+        shutter_n[2][2], shutter_n[2][3] = _clone_tile(ns_iron[0][1]), _clone_tile(ns_iron[0][2])
+        shutter_n[3][2], shutter_n[3][3] = _clone_tile(ns_iron[1][1]), _clone_tile(ns_iron[1][2])
+    shutter_s = [[_clone_tile(t) for t in row] for row in arch_s]
+    shutter_s[0][2], shutter_s[0][3] = _clone_tile(shutter_n[2][2]), _clone_tile(shutter_n[2][3])
+    shutter_s[1][2], shutter_s[1][3] = _clone_tile(shutter_n[3][2]), _clone_tile(shutter_n[3][3])
+
+    ew_s = mck.crop_iron_tiles(donors["minish_dungeon_02.png"], 384, 0, 2, 4, preserve_bright_keyhole=False)
+    shutter_w = [[_clone_tile(t) for t in row] for row in passage_w]
+    shutter_w[2][2], shutter_w[2][3] = _clone_tile(ew_s[0][0]), _clone_tile(ew_s[0][1])
+    shutter_w[3][2], shutter_w[3][3] = _vflip_tile(ew_s[0][0]), _vflip_tile(ew_s[0][1])
+    shutter_e = [[_hflip_tile(t) for t in reversed(row)] for row in shutter_w]
+
+    if is_tim:
+        # The md02 key-door donor left a black, jagged outer column on W/E.
+        # Timber W/E faces are the north log frame turned outward (rule 2).
+        passage_w = _transpose_grid(arch_n)
+        key_w = _transpose_grid(key_n)
+        shutter_w = _transpose_grid(shutter_n)
+        passage_e = [[_hflip_tile(t) for t in reversed(row)] for row in passage_w]
+        key_e = [[_hflip_tile(t) for t in reversed(row)] for row in key_w]
+        shutter_e = [[_hflip_tile(t) for t in reversed(row)] for row in shutter_w]
+
+    # Spiral staircases (0x138 UP / 0x139 DOWN): keep Row 0 crown & Row 1 Passage_N lintel intact,
+    # while leaving the 2x2 center (rows 2..3, cols 2..3) for vanilla Tile8 glyphs
+    # emitted via D6_FIXED_STAIR_WORDS.
+    stair_up = [[_clone_tile(t) for t in row] for row in arch_n]
+    stair_down = [[_clone_tile(t) for t in row] for row in arch_n]
+    for r in (2, 3):
+        for c in (2, 3):
+            stair_up[r][c] = None  # type: ignore[assignment]
+            stair_down[r][c] = None  # type: ignore[assignment]
+
+    bg_n = [[_clone_tile(north_t[r][c % 2]) for c in range(6)] for r in range(4)]
+    bg_s = [[_clone_tile(south_t[r][c % 2]) for c in range(6)] for r in range(4)]
+    bg_w = [[_clone_tile(west_t[r % 2][c]) for c in range(4)] for r in range(6)]
+    bg_e = [[_clone_tile(east_t[r % 2][c]) for c in range(4)] for r in range(6)]
+
+    cr_tl = [(5, 3), (6, 4), (4, 5), (7, 5), (5, 6), (6, 7), (4, 7)]
+    cr_tr = [(2, 3), (1, 4), (3, 5), (0, 5), (2, 6), (1, 7), (3, 7)]
+    cr_bl = [(6, 0), (5, 1), (4, 2), (6, 2), (3, 3), (5, 4), (4, 5)]
+    cr_br = [(1, 0), (2, 1), (3, 2), (1, 2), (4, 3), (2, 4), (3, 5)]
+
+    sealed_n = [[_clone_tile(t) for t in row] for row in bg_n]
+    sealed_n[1][2] = _paint_cracks(bg_n[1][2], cr_tl)
+    sealed_n[1][3] = _paint_cracks(bg_n[1][3], cr_tr)
+    sealed_n[2][2] = _paint_cracks(bg_n[2][2], cr_bl)
+    sealed_n[2][3] = _paint_cracks(bg_n[2][3], cr_br)
+    sealed_s = [[_vflip_tile(t) for t in row] for row in reversed(sealed_n)]
+
+    sealed_w = [[_clone_tile(t) for t in row] for row in bg_w]
+    sealed_w[2][1] = _paint_cracks(bg_w[2][1], cr_tl)
+    sealed_w[2][2] = _paint_cracks(bg_w[2][2], cr_tr)
+    sealed_w[3][1] = _paint_cracks(bg_w[3][1], cr_bl)
+    sealed_w[3][2] = _paint_cracks(bg_w[3][2], cr_br)
+    sealed_e = [[_hflip_tile(t) for t in reversed(row)] for row in sealed_w]
+
+    stamps: dict[str, tuple[list[list[list[list[int]] | None]], int, str]] = {
+        "Passage_N": (arch_n, 2, "N"),
+        "Passage_S": (arch_s, 2, "S"),
+        "Passage_W": (passage_w, 2, "W"),
+        "Passage_E": (passage_e, 2, "E"),
+        "Key_N": (key_n, 2, "N"),
+        "Key_S": (key_s, 2, "S"),
+        "Key_W": (key_w, 2, "W"),
+        "Key_E": (key_e, 2, "E"),
+        "Bigkey_N": (bigkey_n, 2, "N"),
+        "Bigkey_S": (bigkey_s, 2, "S"),
+        "Shutter_N": (shutter_n, 2, "N"),
+        "Shutter_S": (shutter_s, 2, "S"),
+        "Shutter_W": (shutter_w, 2, "W"),
+        "Shutter_E": (shutter_e, 2, "E"),
+        "StairUp_N": (stair_up, 2, "N"),
+        "StairDown_N": (stair_down, 2, "N"),
+        "Sealed_N": (sealed_n, 5, "bomb"),
+        "Sealed_S": (sealed_s, 5, "bomb"),
+        "Blasted_N": (_carve_blast_hole(bg_n, "N"), 5, "bomb"),
+        "Blasted_S": (_carve_blast_hole(bg_s, "S"), 5, "bomb"),
+        "Sealed_W": (sealed_w, 5, "bomb"),
+        "Sealed_E": (sealed_e, 5, "bomb"),
+        "Blasted_W": (_carve_blast_hole(bg_w, "W"), 5, "bomb"),
+        "Blasted_E": (_carve_blast_hole(bg_e, "E"), 5, "bomb"),
+    }
+    if not is_tim:
+        # Big Key N/S and Small Key W/E 2CE2/2EE2/312A/318A use master's native art.
+        for name in ("Bigkey_N", "Bigkey_S"):
+            del stamps[name]
+    if is_tim:
+        stamps["Steelshutter_N"] = (steel_n, 2, "N")
+        stamps["Steelshutter_S"] = (steel_s, 2, "S")
+    return stamps
+
+
+def _build_and_emit_d6_dfr1(
+    kit_name: str,
+    spec: dict[str, Any],
+    rom: bytes,
+    slots_3bpp: dict[int, list[list[list[int]]]],
+    free_pool: list[int],
+    protected_nw: set[int],
+    c_north: list[list[int]],
+    c_south: list[list[int]],
+    c_west: list[list[int]],
+    north_t: list[list[list[list[int]]]],
+    south_t: list[list[list[list[int]]]],
+    west_t: list[list[list[list[int]]]],
+    donors: dict[str, Image.Image],
+    catalog_idx: dict[str, dict[str, Any]],
+) -> tuple[set[int], dict[str, Any]]:
+    """Pack D6 DFR1 door/stair/bomb tiles into safe Slot 0/2 cells and write JSON + ASM."""
+    rooms_int = [int(r, 16) for r in spec["rooms"]]
+    is_tim = spec["door_theme"] == "timber"
+    reserved = (
+        gwp.floor_chars(rom, rooms_int)
+        | protected_nw
+        | set(free_pool)
+        | D6_PRESERVED_AUX_CHARS
+        | (set() if is_tim else D6_FACETED_NATIVE_LOCK_CHARS)
+    )
+    safe_door_cells = [
+        c for c in list(range(0x000, 0x040)) + list(range(0x080, 0x0C0))
+        if c not in reserved
+    ]
+
+    door_ramp = [mck.bgr555_to_rgb(w) for w in spec["donor_door_ramp"]]
+    stamps = _build_d6_dfr1_stamps(
+        spec, donors, catalog_idx, door_ramp, north_t, south_t, west_t
+    )
+
+    # Deduplicate pal-2 door/stair tiles cleanly into safe_door_cells
+    door_positions: list[tuple[str, int, int, list[list[int]]]] = []
+    bomb_positions: list[tuple[str, int, int, list[list[int]]]] = []
+    for name, (grid, pal, _face) in stamps.items():
+        dst = door_positions if pal == 2 else bomb_positions
+        for r, row in enumerate(grid):
+            for c, tile in enumerate(row):
+                if tile is not None:
+                    dst.append((name, r, c, tile))
+
+    ud_tiles, ud_refs = mcgfx.deduplicate_tiles_with_flips([t for _, _, _, t in door_positions])
+
+    wall_init_chars: list[int] = []
+    wall_init_tiles: list[list[list[int]]] = []
+    for cg, tg in ((c_north, north_t), (c_south, south_t), (c_west, west_t)):
+        for r in range(len(cg)):
+            for c in range(len(cg[0])):
+                wall_init_chars.append(cg[r][c])
+                wall_init_tiles.append(tg[r][c])
+
+    ub_tiles, ub_refs = mcgfx.deduplicate_tiles_with_flips(
+        [t for _, _, _, t in bomb_positions], initial_tiles=wall_init_tiles
+    )
+    new_bomb_count = len(ub_tiles) - len(wall_init_tiles)
+    total_alloc = len(ud_tiles) + new_bomb_count
+    if total_alloc > len(safe_door_cells):
+        raise RuntimeError(
+            f"{kit_name}: DFR1 needs {total_alloc} cells in Slot 0/2, only {len(safe_door_cells)} safe free"
+        )
+
+    door_mod: set[int] = set()
+    door_chars_alloc = safe_door_cells[:len(ud_tiles)]
+    for ch, tile in zip(door_chars_alloc, ud_tiles):
+        slots_3bpp[ch >> 6][ch & 0x3F] = [row[:] for row in tile]
+        door_mod.add(ch)
+
+    bomb_chars_alloc = safe_door_cells[len(ud_tiles):total_alloc]
+    for ch, tile in zip(bomb_chars_alloc, ub_tiles[len(wall_init_tiles):]):
+        slots_3bpp[ch >> 6][ch & 0x3F] = [row[:] for row in tile]
+        door_mod.add(ch)
+
+    door_lookup: dict[tuple[str, int, int], tuple[int, bool, bool]] = {
+        (n, r, c): (door_chars_alloc[idx], hf, vf)
+        for (n, r, c, _), (idx, hf, vf) in zip(door_positions, ud_refs)
+    }
+    bomb_lookup: dict[tuple[str, int, int], tuple[int, bool, bool]] = {}
+    for (n, r, c, _), (idx, hf, vf) in zip(bomb_positions, ub_refs):
+        if idx < len(wall_init_chars):
+            ch = wall_init_chars[idx]
+        else:
+            ch = bomb_chars_alloc[idx - len(wall_init_chars)]
+        bomb_lookup[(n, r, c)] = (ch, hf, vf)
+
+    prefix = "D6Timber" if is_tim else "D6Faceted"
+    file_prefix = "d6_timber" if is_tim else "d6_faceted"
+
+    def tile_word(ch: int, pal: int, hf: bool, vf: bool, prio: bool) -> int:
+        return (
+            (0x8000 if vf else 0)
+            | (0x4000 if hf else 0)
+            | (0x2000 if prio else 0)
+            | ((pal & 7) << 10)
+            | (ch & 0x3FF)
+        )
+
+    stamps_json: dict[str, dict[str, Any]] = {}
+    asm_lines = [
+        f"; Generated D6 Goron Mines DFR1 stamps & lookup ({kit_name}).",
+        f"; Safe Slot 0/2 cells allocated: {total_alloc}/{len(safe_door_cells)} "
+        f"({len(ud_tiles)} door/stair + {new_bomb_count} crack/blast).",
+        "",
+    ]
+    for name, (grid, pal, face) in stamps.items():
+        h, w = len(grid), len(grid[0])
+        tbl = door_lookup if pal == 2 else bomb_lookup
+        words: list[int] = []
+        for r in range(h):
+            for c in range(w):
+                fixed_word = D6_FIXED_STAIR_WORDS.get((name, r, c))
+                if fixed_word is not None:
+                    words.append(fixed_word)
+                    continue
+                if grid[r][c] is None:
+                    words.append(0xFFFF)
+                    continue
+                ch, hf, vf = tbl[(name, r, c)]
+                prio = (
+                    (face == "N" and r == 0)
+                    or (face == "S" and r == h - 1)
+                    or (face in ("W", "E") and r in (0, h - 1))
+                )
+                words.append(tile_word(ch, pal, hf, vf, prio))
+        sym = f"{prefix}Art_{name}"
+        stamps_json[sym] = {
+            "width": w,
+            "height": h,
+            "words": [f"{wd:04X}" for wd in words],
+        }
+        asm_lines.append(f"{sym}:")
+        for r in range(h):
+            row_hex = ", ".join(f"${words[r * w + c]:04X}" for c in range(w))
+            asm_lines.append(f"  dw {row_hex}")
+
+    offsets_map = dict(D6_DFR1_NATIVE_OFFSETS)
+    offsets_map["2836"] = "Steelshutter_N" if is_tim else "Shutter_N"
+    offsets_map["2AF8"] = "Steelshutter_S" if is_tim else "Shutter_S"
+    if not is_tim:
+        for off in D6_FACETED_NATIVE_LOCK_OFFSETS:
+            del offsets_map[off]
+        # Native $2A80 draws the plain south passage; keep it on the passage stamp.
+        offsets_map["2A80"] = "Passage_S"
+    native_patterns = {
+        off: f"{prefix}Art_{stamp_name}"
+        for off, stamp_name in sorted(offsets_map.items(), key=lambda kv: int(kv[0], 16))
+    }
+
+    asm_lines.append(f"{prefix}Door_PatternLookup:")
+    for off, sym in native_patterns.items():
+        asm_lines.append(f"  dw ${off}, {sym}")
+    asm_lines.append("  dw $FFFF")
+    asm_lines.append("")
+
+    df_dir = REPO / f"Dungeons/Data/mc_kits/{kit_name}"
+    df_dir.mkdir(parents=True, exist_ok=True)
+    df_json_rel = f"Dungeons/Data/mc_kits/{kit_name}/{file_prefix}_door_frames.json"
+    df_asm_rel = f"Dungeons/Data/mc_kits/{kit_name}/{file_prefix}_door_patterns.asm"
+
+    df_doc = {
+        "format_version": 1,
+        "material": kit_name,
+        "room_styles": [spec["sync_style"].replace("0x", "").upper()],
+        "placement": "native_door",
+        "coordinate_unit": "tile8",
+        "floor_word": "FFFF",
+        "regular_faces": {
+            "N": {"origin": [-1, 0], "size": [6, 4], "floor_sample": [0, 2]},
+            "S": {"origin": [-1, 0], "size": [6, 4], "floor_sample": [0, -2]},
+            "W": {"origin": [0, -1], "size": [4, 6], "floor_sample": [2, 0]},
+            "E": {"origin": [0, -1], "size": [4, 6], "floor_sample": [-2, 0]},
+        },
+        "native_patterns": native_patterns,
+        "stamps": stamps_json,
+    }
+    (REPO / df_json_rel).write_text(json.dumps(df_doc, indent=1) + "\n")
+    (REPO / df_asm_rel).write_text("\n".join(asm_lines))
+
+    door_frames_meta = {
+        "pattern_lookup": f"Oracle_{prefix}Door_PatternLookup",
+        "grand_exit_s": None,
+        "stair_up_n": f"Oracle_{prefix}Art_StairUp_N",
+        "stair_down_n": f"Oracle_{prefix}Art_StairDown_N",
+        "json": df_json_rel,
+    }
+    return door_mod, door_frames_meta
+
+
+def _apply_d6_native_door_cells(
+    spec: dict[str, Any],
+    slots_3bpp: dict[int, list[list[list[int]]]],
+    donors: dict[str, Image.Image],
 ) -> set[int]:
-    """Skin D6 Slot 0/2/5 with literal Capcom md02 wooden-beam doors & bomb cracks."""
-    md02 = donors["minish_dungeon_02.png"]
+    """Skin the native door cells the DFR1 stamps leave visible."""
     modified: set[int] = set()
+    for ch in D6_SURROUND_CAP_CHARS:
+        slots_3bpp[ch >> 6][ch & 0x3F] = _clone_tile(_DARK_THROAT)
+        modified.add(ch)
+    if spec["door_theme"] == "timber":
+        return modified
 
-    def s0(idx: int, tile: list[list[int]]) -> None:
-        slot0[idx] = _clone_tile(tile)
-        modified.add(idx)
-
-    def s2(idx: int, tile: list[list[int]]) -> None:
-        slot2[idx] = _clone_tile(tile)
-        modified.add(0x080 + idx)
-
-    def s5(idx: int, tile: list[list[int]]) -> None:
-        slot5[idx] = _clone_tile(tile)
-        modified.add(0x140 + idx)
-
-    # 1) N/S Open (0x00, 0x0A Fancy Exit arch, 0x36/0x38) from md02 (320, 64, 6x4)
-    dn_t = mck.crop_tiles(md02, 320, 64, 6, 4, door_ramp, forbid_zero=True)
-    s5(0x10, dn_t[0][0])  # $150
-    s5(0x20, dn_t[1][0])  # $160
-    s5(0x00, dn_t[2][0])  # $140
-    s5(0x30, [[2 if v >= 4 else v for v in row] for row in dn_t[3][0]])  # $170
-    s2(0x08, dn_t[0][1])  # $088
-    s2(0x09, dn_t[0][2])  # $089
-    s0(0x08, dn_t[1][1])  # $008
-    s0(0x18, dn_t[2][1])  # $018
-
-    # 2) N/S Locked (0x1C) from md02 (336, 128, 6x4)
-    dl_arch = mck.crop_tiles(md02, 336, 128, 6, 4, door_ramp, forbid_zero=True)
-    dl_lock = mck.crop_iron_tiles(md02, 336, 128, 6, 4, preserve_bright_keyhole=True)
-    s2(0x02, dl_arch[0][1])  # $082
-    s2(0x03, dl_arch[0][2])  # $083
-    s0(0x00, dl_lock[1][1])  # $000
-    s0(0x10, dl_lock[2][1])  # $010
-    s0(0x02, dl_lock[1][2])  # $002
-    s0(0x12, dl_lock[2][2])  # $012
-
-    # 3) N/S Big Key (0x1E) from md02 (416, 160, 6x4)
-    dbk_t = mck.crop_iron_tiles(md02, 416, 160, 6, 4, preserve_bright_keyhole=True)
-    s0(0x01, dbk_t[1][2])  # $001
-    s0(0x11, dbk_t[2][2])  # $011
-
-    # 4) N/S Shutter (0x18, 0x36, 0x38) — wood jambs + horizontal slats
-    ns_t = mck.crop_iron_tiles(md02, 400, 0, 4, 2, preserve_bright_keyhole=False)
-    s0(0x24, dn_t[1][1])  # $024
-    s0(0x34, dn_t[2][1])  # $034
-    s0(0x25, [ns_t[0][0][y][:2] + ns_t[0][1][y][2:] for y in range(8)])  # $025
-    s0(0x35, [ns_t[1][0][y][:2] + ns_t[1][1][y][2:] for y in range(8)])  # $035
-
-    # 5) N/S Lower Normal (0x02) & One-Sided Shutter
-    s0(0x2C, dn_t[0][1])     # $02C
-    s0(0x2D, dn_t[0][2])     # $02D
-    s0(0x0D, dn_t[2][1])     # $00D
-    s2(0x30, dl_arch[0][1])  # $0B0
-    s2(0x31, dl_arch[0][2])  # $0B1
-    s0(0x0C, dn_t[2][1])     # $00C
-
-    # 6) W/E Open (0x00) from md02 (352, 160, 4x6) hflip
-    dw_t = mck.crop_tiles(md02, 352, 160, 4, 6, door_ramp, hflip=True, forbid_zero=True)
-    s5(0x11, dw_t[0][0])  # $151
-    s5(0x21, dw_t[0][1])  # $161
-    s5(0x01, dw_t[0][2])  # $141
-    s5(0x31, [[2 if v >= 4 else v for v in row] for row in dw_t[0][3]])  # $171
-    s2(0x0A, dw_t[1][0])  # $08A
-    s2(0x0B, dw_t[2][0])  # $08B
-    s0(0x09, dw_t[1][1])  # $009
-    s0(0x0A, dw_t[1][2])  # $00A
-
-    # 7) W/E Locked (0x1C) from md02 (448, 80, 3x6)
-    dwl_arch = mck.crop_tiles(md02, 448, 80, 3, 6, door_ramp, forbid_zero=True)
-    dwl_lock = mck.crop_iron_tiles(md02, 448, 80, 3, 6, preserve_bright_keyhole=True)
-    s2(0x04, dw_t[1][0])      # $084
-    s2(0x05, dw_t[2][0])      # $085
-    s0(0x03, dwl_arch[1][1])  # $003
-    s0(0x04, dwl_arch[1][2])  # $004
-    s0(0x05, dwl_lock[2][1])  # $005
-    s0(0x06, dwl_lock[2][2])  # $006
-    s0(0x13, dwl_lock[2][1])  # $013
-    s0(0x14, dwl_lock[2][2])  # $014
-
-    # 8) W/E Shutter (0x18, 0x36, 0x38) from md02 (384, 0, 2x4)
-    ew_s = mck.crop_iron_tiles(md02, 384, 0, 2, 4, preserve_bright_keyhole=False)
-    s0(0x26, dw_t[1][1])  # $026
-    s0(0x27, dw_t[1][2])  # $027
-    s0(0x36, ew_s[0][0])  # $036
-    s0(0x37, ew_s[0][1])  # $037
-
-    # 9) W/E Lower Normal (0x02) & One-Sided ($03C/$03D/$01D/$0B2/$0B3/$01C/$01B)
-    s0(0x3C, dw_t[1][0])      # $03C
-    s0(0x3D, dw_t[2][0])      # $03D
-    s0(0x1D, dw_t[1][2])      # $01D
-    s2(0x32, dw_t[1][0])      # $0B2
-    s2(0x33, dw_t[2][0])      # $0B3
-    s0(0x1C, dw_t[1][2])      # $01C
-
-    # 10) Bombable Walls (0x2E) N/S & W/E — seamless wood beams + dark crack center
-    cr_tl = [(5, 3), (6, 4), (4, 5), (7, 5), (5, 6), (6, 7)]
-    cr_tr = [(2, 3), (1, 4), (3, 5), (0, 5), (2, 6), (1, 7)]
-    cr_bl = [(6, 0), (5, 1), (4, 2), (6, 2), (3, 3), (5, 4)]
-    cr_br = [(1, 0), (2, 1), (3, 2), (1, 2), (4, 3), (2, 4)]
-    s2(0x10, north_t[0][0])  # $090
-    s2(0x11, north_t[0][1])  # $091
-    s2(0x16, north_t[1][0])  # $096
-    s2(0x17, north_t[1][1])  # $097
-    s2(0x22, north_t[3][0])  # $0A2
-    s2(0x23, north_t[3][1])  # $0A3
-    s2(0x0C, _add_bomb_cracks(north_t[1][0], cr_tl))  # $08C
-    s2(0x0D, _add_bomb_cracks(north_t[1][1], cr_tr))  # $08D
-    s2(0x0E, _add_bomb_cracks(north_t[2][0], cr_bl))  # $08E
-    s2(0x0F, _add_bomb_cracks(north_t[2][1], cr_br))  # $08F
-
-    s2(0x12, west_t[0][0])  # $092
-    s2(0x13, west_t[0][3])  # $093
-    s2(0x28, west_t[0][0])  # $0A8
-    s2(0x2A, west_t[0][3])  # $0AA
-    s2(0x3B, west_t[0][1])  # $0BB
-    s2(0x3C, _add_bomb_cracks(west_t[0][1], cr_tl))  # $0BC
-    s2(0x3D, _add_bomb_cracks(west_t[0][2], cr_tr))  # $0BD
-    s2(0x3E, _add_bomb_cracks(west_t[1][1], cr_bl))  # $0BE
-    s2(0x3F, _add_bomb_cracks(west_t[1][2], cr_br))  # $0BF
-
-    return modified
-
-
-def _apply_stone_doors(
-    slot0: list[list[list[int]]],
-    slot2: list[list[list[int]]],
-    slot5: list[list[list[int]]],
-    donors: dict[str, Image.Image],
-    door_ramp: list[tuple[int, int, int]],
-    north_t: list[list[list[list[int]]]],
-    west_t: list[list[list[list[int]]]],
-) -> set[int]:
-    """Skin B1/B2 Slot 0/2/5 with literal Capcom md04/ex24 carved stone doors & bomb cracks."""
+    # Master's carved-stone native lock doors (d6_goron_faceted, rule 5).
+    # Lock centres $001/$011/$005/$006 and the unlock frames stay base art.
+    door_ramp = [mck.bgr555_to_rgb(w) for w in spec["donor_door_ramp"]]
     md04 = donors["minish_dungeon_04.png"]
     ex24 = donors["minish_example_24.png"]
-    modified: set[int] = set()
-
-    def s0(idx: int, tile: list[list[int]]) -> None:
-        slot0[idx] = _clone_tile(tile)
-        modified.add(idx)
-
-    def s2(idx: int, tile: list[list[int]]) -> None:
-        slot2[idx] = _clone_tile(tile)
-        modified.add(0x080 + idx)
-
-    def s5(idx: int, tile: list[list[int]]) -> None:
-        slot5[idx] = _clone_tile(tile)
-        modified.add(0x140 + idx)
-
-    # 1) N/S Open from ex24 (208, 16, 6x4)
-    dn_t = mck.crop_tiles(ex24, 208, 16, 6, 4, door_ramp, forbid_zero=True)
-    s5(0x10, dn_t[0][0])  # $150
-    s5(0x20, dn_t[1][0])  # $160
-    s5(0x00, dn_t[2][0])  # $140
-    s5(0x30, [[2 if v >= 4 else v for v in row] for row in dn_t[3][0]])  # $170
-    s2(0x08, dn_t[0][1])  # $088
-    s2(0x09, dn_t[0][2])  # $089
-    s0(0x08, dn_t[1][1])  # $008
-    s0(0x18, dn_t[2][1])  # $018
-
-    # 2) N/S Locked ($1C) from md04 (336, 128, 6x4)
     dl_arch = mck.crop_tiles(md04, 336, 128, 6, 4, door_ramp, forbid_zero=True)
     dl_lock = mck.crop_iron_tiles(md04, 336, 128, 6, 4, preserve_bright_keyhole=True)
-    s2(0x02, dl_arch[0][1])  # $082
-    s2(0x03, dl_arch[0][2])  # $083
-    s0(0x00, dl_lock[1][1])  # $000
-    s0(0x10, dl_lock[2][1])  # $010
-    s0(0x02, dl_lock[1][2])  # $002
-    s0(0x12, dl_lock[2][2])  # $012
-
-    # 3) N/S Big Key ($1E) from md04 (416, 160, 6x4)
-    dbk_t = mck.crop_iron_tiles(md04, 416, 160, 6, 4, preserve_bright_keyhole=True)
-    s0(0x01, dbk_t[1][2])  # $001
-    s0(0x11, dbk_t[2][2])  # $011
-
-    # 4) N/S Shutter ($18/$36/$38)
-    ns_t = mck.crop_iron_tiles(md04, 400, 0, 4, 2, preserve_bright_keyhole=False)
-    s0(0x24, dn_t[1][1])  # $024
-    s0(0x34, dn_t[2][1])  # $034
-    s0(0x25, [ns_t[0][0][y][:2] + ns_t[0][1][y][2:] for y in range(8)])  # $025
-    s0(0x35, [ns_t[1][0][y][:2] + ns_t[1][1][y][2:] for y in range(8)])  # $035
-
-    # 5) N/S Lower Normal ($02)
-    s0(0x2C, dn_t[0][1])     # $02C
-    s0(0x2D, dn_t[0][2])     # $02D
-    s0(0x0D, dn_t[2][1])     # $00D
-    s2(0x30, dl_arch[0][1])  # $0B0
-    s2(0x31, dl_arch[0][2])  # $0B1
-    s0(0x0C, dn_t[2][1])     # $00C
-
-    # 6) W/E Open ($00) from ex24 (272, 80, 4x6) hflip
-    dw_t = mck.crop_tiles(ex24, 272, 80, 4, 6, door_ramp, hflip=True, forbid_zero=True)
-    s5(0x11, dw_t[0][0])  # $151
-    s5(0x21, dw_t[0][1])  # $161
-    s5(0x01, dw_t[0][2])  # $141
-    s5(0x31, [[2 if v >= 4 else v for v in row] for row in dw_t[0][3]])  # $171
-    s2(0x0A, dw_t[1][0])  # $08A
-    s2(0x0B, dw_t[2][0])  # $08B
-    s0(0x09, dw_t[1][1])  # $009
-    s0(0x0A, dw_t[1][2])  # $00A
-
-    # 7) W/E Locked ($1C) from md04 (448, 80, 3x6)
     dwl_arch = mck.crop_tiles(md04, 448, 80, 3, 6, door_ramp, forbid_zero=True)
-    dwl_lock = mck.crop_iron_tiles(md04, 448, 80, 3, 6, preserve_bright_keyhole=True)
-    s2(0x04, dw_t[1][0])      # $084
-    s2(0x05, dw_t[2][0])      # $085
-    s0(0x03, dwl_arch[1][1])  # $003
-    s0(0x04, dwl_arch[1][2])  # $004
-    s0(0x05, dwl_lock[2][1])  # $005
-    s0(0x06, dwl_lock[2][2])  # $006
-    s0(0x13, dwl_lock[2][1])  # $013
-    s0(0x14, dwl_lock[2][2])  # $014
-
-    # 8) W/E Shutter ($18/$36/$38) from ex24 (24, 104, 3x6)
-    ew_arch = mck.crop_tiles(ex24, 24, 104, 3, 6, door_ramp, forbid_zero=True)
-    ew_shut = mck.crop_iron_tiles(ex24, 24, 104, 3, 6, preserve_bright_keyhole=False)
-    s0(0x26, ew_arch[1][1])  # $026
-    s0(0x27, ew_arch[1][2])  # $027
-    s0(0x36, ew_shut[2][1])  # $036
-    s0(0x37, ew_shut[2][2])  # $037
-
-    # 9) W/E Lower Normal ($02)
-    s0(0x3C, dw_t[1][0])      # $03C
-    s0(0x3D, dw_t[2][0])      # $03D
-    s0(0x1D, dw_t[1][2])      # $01D
-    s2(0x32, dw_t[1][0])      # $0B2
-    s2(0x33, dw_t[2][0])      # $0B3
-    s0(0x1C, dw_t[1][2])      # $01C
-
-    # 10) Bombable Walls ($2E) in Rm $00D9 East / Rm $00DA West (carved stone cracks!)
-    cr_tl = [(5, 3), (6, 4), (4, 5), (7, 5), (5, 6), (6, 7)]
-    cr_tr = [(2, 3), (1, 4), (3, 5), (0, 5), (2, 6), (1, 7)]
-    cr_bl = [(6, 0), (5, 1), (4, 2), (6, 2), (3, 3), (5, 4)]
-    cr_br = [(1, 0), (2, 1), (3, 2), (1, 2), (4, 3), (2, 4)]
-    s2(0x10, north_t[0][0])  # $090
-    s2(0x11, north_t[0][1])  # $091
-    s2(0x16, north_t[1][0])  # $096
-    s2(0x17, north_t[1][1])  # $097
-    s2(0x22, north_t[3][0])  # $0A2
-    s2(0x23, north_t[3][1])  # $0A3
-    s2(0x0C, _add_bomb_cracks(north_t[1][0], cr_tl))  # $08C
-    s2(0x0D, _add_bomb_cracks(north_t[1][1], cr_tr))  # $08D
-    s2(0x0E, _add_bomb_cracks(north_t[2][0], cr_bl))  # $08E
-    s2(0x0F, _add_bomb_cracks(north_t[2][1], cr_br))  # $08F
-
-    s2(0x12, west_t[0][0])  # $092
-    s2(0x13, west_t[0][3])  # $093
-    s2(0x28, west_t[0][0])  # $0A8
-    s2(0x2A, west_t[0][3])  # $0AA
-    s2(0x3B, west_t[0][1])  # $0BB
-    s2(0x3C, _add_bomb_cracks(west_t[0][1], cr_tl))  # $0BC
-    s2(0x3D, _add_bomb_cracks(west_t[0][2], cr_tr))  # $0BD
-    s2(0x3E, _add_bomb_cracks(west_t[1][1], cr_bl))  # $0BE
-    s2(0x3F, _add_bomb_cracks(west_t[1][2], cr_br))  # $0BF
-
+    dw_t = mck.crop_tiles(ex24, 272, 80, 4, 6, door_ramp, hflip=True, forbid_zero=True)
+    native = {
+        0x000: dl_lock[1][1], 0x010: dl_lock[2][1],    # Big Key N plate
+        0x003: dwl_arch[1][1], 0x004: dwl_arch[1][2],  # Small Key W/E jambs
+        0x082: dl_arch[0][1], 0x083: dl_arch[0][2],    # N/S lock outer row
+        0x084: dw_t[1][0], 0x085: dw_t[2][0],          # W/E lock outer column
+    }
+    for ch, tile in native.items():
+        slots_3bpp[ch >> 6][ch & 0x3F] = _clone_tile(tile)
+        modified.add(ch)
     return modified
 
 
@@ -582,6 +937,7 @@ def _build_one_kit(
     rom: bytes,
     rom_sha: str,
     donors: dict[str, Image.Image],
+    catalog_idx: dict[str, dict[str, Any]],
     manifest: dict[str, Any],
 ) -> None:
     kit_name = spec["kit"]
@@ -601,7 +957,6 @@ def _build_one_kit(
     # Quantize donor pixels against the authored tile indices. Runtime colors
     # and editor swatches can change without changing the packed wall patterns.
     wall_ramp = [mck.bgr555_to_rgb(word) for word in spec["donor_wall_ramp"]]
-    door_ramp = [mck.bgr555_to_rgb(word) for word in spec["donor_door_ramp"]]
 
     donor_im = donors[spec["donor"]]
     wc = spec["wall_coords"]
@@ -614,31 +969,7 @@ def _build_one_kit(
     for ch, glyph in deep_glyphs.items():
         slots_3bpp[1][ch & 0x3F] = glyph
 
-    # ALTTP mirrors the center half of the closed lock in each orientation.
-    # Preserve the centered Small Key/Big Key indicators and shared door
-    # art $013/$014. Ordinary floor edging $049 and boss trim also draw $014.
-    # The donor jamb, lintel and the independently drawn open/shutter states
-    # continue to use this room's timber or carved-stone surfaces.
-    key_centers = {ch: slots_3bpp[0][ch] for ch in
-                   (0x01, 0x11, 0x02, 0x12, 0x05, 0x06, 0x13, 0x14)}
-
-    # Apply themed doors into Slot 0, Slot 2 door cells, Slot 5 surround cells
-    if spec["door_theme"] == "timber":
-        door_mod = _apply_timber_doors(
-            slots_3bpp[0], slots_3bpp[2], slots_3bpp[5], donors, door_ramp, north_t, west_t
-        )
-    else:
-        door_mod = _apply_stone_doors(
-            slots_3bpp[0], slots_3bpp[2], slots_3bpp[5], donors, door_ramp, north_t, west_t
-        )
-
-    for ch, centered_lock in key_centers.items():
-        slots_3bpp[0][ch] = centered_lock
-
     mck.verify_slot5_no_black_holes(slots_3bpp[5])
-    if door_mod & D6_SLOT5_TRACK_RESERVE:
-        bad = sorted(door_mod & D6_SLOT5_TRACK_RESERVE)
-        raise RuntimeError(f"{kit_name}: door_mod touched Slot-5 tracks {[f'{x:03X}' for x in bad]}")
 
     # Guard: free_pool must not intersect doors, floors, animated $1B0-$1CF, or tier non-wall chars!
     rooms_int = [int(r, 16) for r in spec["rooms"]]
@@ -646,7 +977,6 @@ def _build_one_kit(
         gwp.floor_chars(rom, rooms_int)
         | gwp.door_chars(rom)
         | protected_nw
-        | door_mod
         | set(range(0x1B0, 0x1D0))
     )
     bad_free = [c for c in free_pool if c in forbidden]
@@ -679,6 +1009,27 @@ def _build_one_kit(
     # Dedicated jumpable ledge clones for $003/$004 ($28 N/S) & $063/$064 ($2A W/E)
     c_ledge_ns = [alloc(north_t[0][0]), alloc(north_t[0][1])]
     c_ledge_we = [alloc(west_t[0][0]), alloc(west_t[1][0])]
+
+    door_mod, door_frames_meta = _build_and_emit_d6_dfr1(
+        kit_name,
+        spec,
+        rom,
+        slots_3bpp,
+        free_pool,
+        protected_nw,
+        c_north,
+        c_south,
+        c_west,
+        north_t,
+        south_t,
+        west_t,
+        donors,
+        catalog_idx,
+    )
+    door_mod |= _apply_d6_native_door_cells(spec, slots_3bpp, donors)
+    if door_mod & (wall_targets | D6_SLOT5_TRACK_RESERVE):
+        bad = sorted(door_mod & (wall_targets | D6_SLOT5_TRACK_RESERVE))
+        raise RuntimeError(f"{kit_name}: door_mod touched reserved chars {[f'{x:03X}' for x in bad]}")
 
     tile_types: dict[int, int] = {}
     for g in c_north + c_south + c_west + c_outer + c_inner:
@@ -876,6 +1227,7 @@ def _build_one_kit(
         "free_chars_left": len(free_pool) - alloc_cursor - extra_free_used,
         "note": spec["label"],
         "classes": list(classes.keys()),
+        "door_frames": door_frames_meta,
     }
     (gwp.KITS_DIR / f"{kit_name}.kit.json").write_text(json.dumps(kit_doc, indent=1) + "\n")
 
@@ -903,7 +1255,7 @@ def _build_one_kit(
         {"offset": 6144, "hex": "0x1800", "palette": "primary",
          "label": f"Slot 3 ($09 remap) — {kit_name} Wall/Diag Cells (Preserves Floors & $0C1)"},
         {"offset": 8192, "hex": "0x2000", "palette": "doors",
-         "label": f"Slot 5 ($29 remap) — Door Surrounds $140-$171 Only (Preserves All 0x31 Tracks)"},
+         "label": f"Slot 5 ($29 remap) — Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)"},
     ]
     wall_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 53)
     door_words = next(sp["words"] for sp in spec["pal_splices"] if sp["first"] == 8)
@@ -1027,9 +1379,11 @@ def main() -> int:
             raise SystemExit(f"Missing donor PNG: {p}")
         donors[fn] = Image.open(p).convert("RGB")
 
+    cats = mcgfx.load_all_catalogs(validate=False)
+    catalog_idx = mcgfx.build_entry_index(cats)
     manifest = ysync.load_manifest()
     for spec in D6_SPECS:
-        _build_one_kit(spec, rom, rom_sha, donors, manifest)
+        _build_one_kit(spec, rom, rom_sha, donors, catalog_idx, manifest)
     swk.MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n")
     _upsert_wall_profiles_json()
     return 0

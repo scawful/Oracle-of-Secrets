@@ -819,16 +819,30 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
                     self.assertEqual(cpu.get(0x0403), local | (1 if item else 0))
                     self.assertEqual(cpu.get(0x7EF43D), step)
 
-            # 4. ShrinePearl_Receipt ($098642) clears bunny state and resets Minish graphics ONLY in OOSR $014C
-            #    (Girl Maku Dream-Root), leaving $00F7 (Wind Tribe Temple), $0005, and $014B untouched.
+            # 4. ShrinePearl_Receipt ($098642) clears bunny state, resets GBC/Minish graphics,
+            #    and opens the $014C north Forest tree-mouth live ($7E2000, $7F2000, $7E1000 VRAM queue,
+            #    $14=1, SFX3=$1B) ONLY in OOSR $014C, leaving $00F7, $0005, and $014B untouched.
+            expected_open_rows = (
+                (0x1338, (0x0968, 0x0969, 0x4969, 0x4968), 0xDC08),
+                (0x13B8, (0x0958, 0x0959, 0x4959, 0x4958), 0xFC08),
+                (0x1438, (0x08A3, 0x1577, 0x1576, 0x08A2), 0x1C09),
+                (0x14B8, (0x4CAC, 0x1579, 0x1578, 0x0CAC), 0x3C09),
+            )
             cpu.add_stub(0x098648, "AfterPearlReceiptHook")
-            for room_id, should_transform in ((0x014C, True), (0x00F7, False), (0x0005, False), (0x014B, False)):
-                with self.subTest(pearl_room=hex(room_id)):
+            for room_id, mask, should_transform in (
+                (0x014C, 0x06, True),
+                (0x014C, 0x05, True),
+                (0x014C, 0x00, False),
+                (0x00F7, 0x05, False),
+                (0x0005, 0x06, False),
+                (0x014B, 0x06, False),
+            ):
+                with self.subTest(pearl_room=hex(room_id), mask=hex(mask)):
                     cpu.clear_state()
                     cpu.put(UNK_56, 0x01)
                     cpu.put(INDOORS, 0x01)
                     cpu.word(ROOM_ID_LO, room_id)
-                    cpu.put(CURRENT_MASK, 0x05)
+                    cpu.put(CURRENT_MASK, mask)
                     cpu.put(SRAM_MOON_PEARL, 0x01)
                     cpu.put(SRAM_SAVED_WORLD, 0x40)
                     cpu.put(BUNNY_STATE, 0x01)
@@ -841,10 +855,55 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
                         self.assertEqual(cpu.get(BUNNY_STATE), 0x00)
                         self.assertIn("ResetToLinkGraphics", cpu.stub_hits)
                         self.assertIn("PlayerTransform", cpu.stub_hits)
+                        for idx, (off, words, vram_be) in enumerate(expected_open_rows):
+                            got = tuple(cpu.get16(0x7E2000 + off + i * 2) for i in range(4))
+                            self.assertEqual(got, words)
+                            stripe_base = 0x7E1002 + idx * 12
+                            self.assertEqual(cpu.get16(stripe_base), vram_be)
+                            self.assertEqual(cpu.get16(stripe_base + 2), 0x0700)
+                            self.assertEqual(
+                                tuple(cpu.get16(stripe_base + 4 + i * 2) for i in range(4)),
+                                words,
+                            )
+                        self.assertEqual(cpu.get16(0x7E1000), 0x0030)
+                        self.assertEqual(cpu.get16(0x7E1032), 0xFFFF)
+                        self.assertEqual(cpu.get(0x7E0014), 0x01)
+                        self.assertEqual(cpu.get(0x7E012F), 0x1B)
+                        self.assertEqual(bytes(cpu.get(0x7F2000 + 0x09DC + i) for i in range(4)), b"\x02\x02\x02\x02")
+                        self.assertEqual(bytes(cpu.get(0x7F2000 + 0x0A1C + i) for i in range(4)), b"\x04\x00\x00\x04")
+                        self.assertEqual(bytes(cpu.get(0x7F2000 + 0x0A5C + i) for i in range(4)), b"\x00\x00\x00\x00")
                     else:
                         self.assertEqual(cpu.get(BUNNY_STATE), 0x01)
                         self.assertNotIn("ResetToLinkGraphics", cpu.stub_hits)
                         self.assertNotIn("PlayerTransform", cpu.stub_hits)
+                        self.assertEqual(cpu.get16(0x7E1000), 0x0000)
+                        self.assertEqual(cpu.get(0x7E0014), 0x00)
+                        self.assertEqual(cpu.get16(0x7E2000 + 0x143A), 0x0000)
+
+            # 5. ShrinePearl_OnRoomLoad (invoked from RoomState_RestoreStarFloor before
+            #    Underworld_BuildAttributes): leaves $014C shut pre-Pearl, opens it post-Pearl,
+            #    and leaves all other rooms untouched.
+            for room_id, pearl, expect_open in (
+                (0x014C, 0x00, False),
+                (0x014C, 0x01, True),
+                (0x014D, 0x01, False),
+            ):
+                with self.subTest(on_room_load=hex(room_id), pearl=pearl):
+                    cpu.clear_state()
+                    cpu.word(ROOM_ID_LO, room_id)
+                    cpu.put(SRAM_MOON_PEARL, pearl)
+                    cpu.word(0x7E2000 + 0x143A, 0x096B)
+                    cpu.call("RoomState_RestoreStarFloor", a=0x1234, x=0x5678, y=0x9ABC,
+                             db=0x01, long_call=True, m8=False, x8=False)
+                    self.assertEqual(cpu.cpu.sp, 0x01FF)
+                    self.assertEqual(cpu.cpu.mf, False)
+                    self.assertEqual(cpu.cpu.xf, False)
+                    if expect_open:
+                        for off, words, _ in expected_open_rows:
+                            got = tuple(cpu.get16(0x7E2000 + off + i * 2) for i in range(4))
+                            self.assertEqual(got, words)
+                    else:
+                        self.assertEqual(cpu.get16(0x7E2000 + 0x143A), 0x096B)
         finally:
             cpu.close()
 

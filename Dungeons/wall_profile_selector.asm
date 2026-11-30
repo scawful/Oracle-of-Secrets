@@ -25,9 +25,10 @@
 ;
 ; Included from Dungeons/dungeons.asm only when
 ; !ENABLE_WALL_PROFILE_SELECTOR == 1. Flag 0 = no bytes emitted.
-; Code and tables own the fixed slot $44E000-$44FFFF at the end of bank $44,
-; so enabling the flag shifts no bank $2C stream code and the per-dungeon
-; tables can grow without touching the $2CF700 tail.
+; Code and small tables own $44E000-$44FFFF at the end of bank $44,
+; WallSel_SlotSrc/WallSel_SlotLen live in $68C000-$68EFFF, and WallSel_Data
+; lives in $63C000-$63FFFF so enabling the flag shifts no bank $2C stream code
+; and profile/kit tables can scale without touching the $2CF700 tail.
 ; All data reads are LDA.l; the only .w store relies on DBR=$00.
 ; =========================================================
 
@@ -93,6 +94,12 @@ WallSel_Common:
       BRA .have_profile
   .not_abyss_ac
   LDA.b $A0
+  CMP.w #$0000 : BEQ .check_abyss_sanctuary
+  CMP.w #$0010 : BNE .not_abyss_sanctuary
+  .check_abyss_sanctuary
+    LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BEQ .fallback_pop
+    LDA.b $A0
+  .not_abyss_sanctuary
   TAX
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BNE .have_profile
   ; Shared LW/Abyss rooms stay 0 in WallSel_RoomProfile (preserving vanilla LW
@@ -277,7 +284,9 @@ WallSel_HeaderGfx:
   INY : LDA.b [$0D],Y : STA.l $7E0AA2
   PHX : PHP
   REP #$30
-  LDA.b $A0 : CMP.w #$0150 : BCS .done
+  LDA.b $A0 : CMP.w #$0150 : BCC +
+    JMP .done
+  +
   CMP.w #$00AC : BNE .check_profile
     SEP #$20
     LDA.b #$00 : STA.l $7FF397      ; Clear Twinrova_GfxUploaded on every room $AC load
@@ -293,6 +302,15 @@ WallSel_HeaderGfx:
     REP #$20
     LDA.b $A0
   .check_profile
+  CMP.w #$0000 : BEQ .check_abyss_sanctuary_hdr
+  CMP.w #$0010 : BNE .do_check_profile
+  .check_abyss_sanctuary_hdr
+    PHA
+    LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE .not_abyss_sanctuary_hdr
+      PLA : BRA .done             ; Keep Eon Abyss finale ($000/$010) header graphics vanilla/Abyss
+  .not_abyss_sanctuary_hdr
+    PLA
+  .do_check_profile
   TAX
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BEQ .done
   CMP.w #!WALLSEL_PROFILE_COUNT+1 : BCS .done
@@ -341,7 +359,9 @@ WallSel_LoadTileAttr:
   JSL Dungeon_LoadCustomTileAttr
 .plain_after
   JSR WallSel_RestoreTypes
-  JSR WallSel_SyncStyleTileAttr
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .skip_sync_tt
+  JSL WallSel_SyncStyleTileAttr
+.skip_sync_tt
   SEP #$30
   RTL
 }
@@ -414,6 +434,7 @@ endif
 
 assert WallSel_Data_End-WallSel_Data <= $8000, "WallSel data too large"
 assert (WallSel_Data&$FF0000) == ((WallSel_Data_End-1)&$FF0000), "WallSel_Data crosses a bank"
+assert (WallSel_SlotSrc&$FF0000) == ((WallSel_SlotTables_End-1)&$FF0000), "WallSel_SlotSrc/SlotLen crosses a bank"
 assert pc() <= $450000, "WallSel exceeded its 8 KiB slot $44E000-$44FFFF"
 print "End of wall_profile_selector.asm  ", pc
 pullpc

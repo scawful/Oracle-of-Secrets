@@ -25,9 +25,23 @@ GLACIA_MC_DOOR_FRAME_ROOMS = frozenset(
         0x0DB, 0x0DC, 0x0DD,
     }
 )
-# D8 Aether Spire (11 exclusive rooms, sync_style $88, d8_spire_marble) skins Slot 5
-# $140-$171 with matching fluted Celestial Marble door surrounds (World-3 $F1), while
-# siblings $8C/$9C and Room $00F7 Wind Tribe Temple stay off.
+D6_MC_DOOR_FRAME_ROOMS = frozenset(
+    {
+        0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089,
+        0x097, 0x098, 0x099, 0x0A8, 0x0A9, 0x0B8, 0x0B9,
+        0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA,
+    }
+)
+D4_MC_DOOR_FRAME_ROOMS = frozenset(
+    {
+        0x006, 0x016, 0x018, 0x025, 0x026, 0x027, 0x028,
+        0x034, 0x035, 0x036, 0x037, 0x038, 0x044, 0x045,
+        0x046, 0x10B,
+    }
+)
+# D8 Aether Spire (11 exclusive rooms, sync_style $88, d8_spire_marble) migrated
+# to un-clipped 4-tile MC DFR1 doors in Wave 2A, so dsr=0 excludes all 11 rooms
+# alongside Glacia, D6, and D4 while preserving World-3 $EF/$F0/$F1 OOSG assets.
 D8_AETHER_SPIRE_ROOMS = frozenset(
     {0x090, 0x091, 0x092, 0x093, 0x094, 0x095, 0x096, 0x0A0, 0x0A6, 0x0A7, 0x0B0}
 )
@@ -69,11 +83,10 @@ class DoorSurroundPolicyTest(unittest.TestCase):
     def test_only_d4_d5_d6_rooms_are_enabled(self):
         owners = _owners()
         enabled = [i for i, byte in enumerate(_enabled()) if byte]
-        self.assertTrue(enabled)
+        # D4, D5, D6, and D8 have all migrated to DFR1 door frames, leaving DSR2 off.
+        self.assertEqual(enabled, [])
         for room in enabled:
             self.assertEqual(_enabled()[room], 0x01)
-            if room in D8_AETHER_SPIRE_ROOMS:
-                continue
             own = owners.get(room, set())
             self.assertTrue(own, f"room ${room:03X} is enabled but not in dungeons.json")
             self.assertTrue(own <= OWNERS, f"room ${room:03X} belongs to {sorted(own)}")
@@ -89,12 +102,17 @@ class DoorSurroundPolicyTest(unittest.TestCase):
                 if own <= OWNERS and len(own) == 1 and room < ROOM_LIMIT
             }
             - GLACIA_MC_DOOR_FRAME_ROOMS
-        ) | D8_AETHER_SPIRE_ROOMS
+            - D6_MC_DOOR_FRAME_ROOMS
+            - D4_MC_DOOR_FRAME_ROOMS
+            - D8_AETHER_SPIRE_ROOMS
+        )
         got = {i for i, byte in enumerate(enabled) if byte}
         self.assertEqual(got, expected)
+        self.assertFalse(got & D6_MC_DOOR_FRAME_ROOMS)
+        self.assertFalse(got & D8_AETHER_SPIRE_ROOMS)
         for mc_room in sorted(GLACIA_MC_DOOR_FRAME_ROOMS):
             self.assertNotIn(mc_room, got)
-        self.assertIn(0x10B, got)  # D4 dam entrance
+        self.assertNotIn(0x10B, got)  # D4 dam entrance now uses DFR1 ($85)
         self.assertNotIn(0x00, got)
         self.assertNotIn(0x012, got)
         self.assertNotIn(0x08C, got)  # Sky sibling stays off

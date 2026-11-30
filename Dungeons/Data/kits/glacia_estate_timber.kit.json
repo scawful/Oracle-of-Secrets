@@ -5,7 +5,7 @@
  "profile": "glacia_frozen_timber",
  "source_rom_sha256": "ce525155d0ff0f90f9161e90428fd73a0f813512962785b0308d94ef52eaac19",
  "origin_rom_sha256": "837bd18c988b43476df0b79c856f345d6a7e7080d3ad6d0f12868b0f560b785b",
- "base_rom_sha256": "aae1286a83fd6ad8786f0e8eaf8681c9e41d37d4983818d357fb001d3c5ad535",
+ "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
  "rooms": [
   "0DB",
   "0CB",
@@ -26,7 +26,7 @@
    "sheet": "0xFE",
    "copy_of": "0x0B",
    "source": "glacia_estate_timber.slot3.txt",
-   "decoded_sha256": "a73e7be349579dda3bb56d2bcf3c8b2461a1d40416dce720b6f9fc4038a93797"
+   "decoded_sha256": "0a1995001543f9afe1202e29689274d7545d6fdb0a097280f239e82153e4c776"
   },
   {
    "slot": 6,
@@ -41,10 +41,9 @@
     "1A6",
     "1A7",
     "1A8",
-    "1A9",
-    "1AA"
+    "1A9"
    ],
-   "decoded_sha256": "025102493223504dcac59638fbae3e2b5a1e216e014fbf11dd0d585b108431f6"
+   "decoded_sha256": "140676b580440807e10fbab043444da84ac37e6a24d688098fc2a81fe0ddee26"
   },
   {
    "slot": 1,
@@ -52,15 +51,23 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "glacia_estate_timber.slot1.txt",
-   "decoded_sha256": "4e4f0b825cb3d2de7c124c3836a75ec588a5ec8e1a7c3c38f9caeb8e48ff8ed5"
+   "decoded_sha256": "7f2c14701924da2ce58826db0400370d3479389c9af3a22fd9ac1dd76ea9c63d"
   }
  ],
  "char_map": {
+  "0C0": "0C0",
   "0C1": "0C1",
+  "0C2": "0C2",
+  "0C3": "0C3",
+  "0C4": "0C4",
+  "0C5": "0C5",
   "0C7": "0C7",
   "0C8": "0C8",
+  "0C9": "0C9",
   "0CA": "0CA",
   "0CB": "0CB",
+  "0D0": "0D0",
+  "0D1": "0D1",
   "0D2": "0D2",
   "0D3": "0D3",
   "0D4": "0D4",
@@ -68,14 +75,14 @@
   "0D6": "0D6",
   "0D7": "0D7",
   "0D8": "0D8",
+  "0D9": "0D9",
   "0DA": "0DA",
   "0DB": "0DB",
   "0E0": "0E0",
-  "0E1": "0E1",
-  "0E2": "0E2",
   "0E3": "0E3",
   "0E4": "0E4",
   "0E5": "0E5",
+  "0E8": "0E8",
   "0EB": "0EB",
   "0F0": "0F0",
   "0F1": "0F1",
@@ -83,6 +90,7 @@
   "0F3": "0F3",
   "0F4": "0F4",
   "0F5": "0F5",
+  "0F8": "0F8",
   "0FB": "0FB",
   "180": "180",
   "181": "181",
@@ -91,16 +99,7 @@
   "1A6": "1A6",
   "1A7": "1A7",
   "1A8": "1A8",
-  "1A9": "1A9",
-  "1AA": "1AA",
-  "044": "044",
-  "046": "046",
-  "048": "048",
-  "058": "058",
-  "070": "070",
-  "071": "071",
-  "047": "047",
-  "049": "049"
+  "1A9": "1A9"
  },
  "in_place": [
   "040",
@@ -180,51 +179,51 @@
   "1AF"
  ],
  "tile_types": {
+  "0C0": "0x01",
   "0C1": "0x01",
-  "0C7": "0x01",
-  "0C8": "0x04",
+  "0C2": "0x04",
+  "0C3": "0x01",
+  "0C4": "0x01",
+  "0C5": "0x01",
+  "0C7": "0x04",
+  "0C8": "0x01",
+  "0C9": "0x01",
   "0CA": "0x01",
-  "0CB": "0x01",
+  "0CB": "0x04",
+  "0D0": "0x01",
+  "0D1": "0x01",
   "0D2": "0x01",
   "0D3": "0x04",
   "0D4": "0x01",
   "0D5": "0x01",
   "0D6": "0x01",
   "0D7": "0x01",
-  "0D8": "0x01",
+  "0D8": "0x04",
+  "0D9": "0x04",
   "0DA": "0x01",
   "0DB": "0x01",
-  "0E0": "0x04",
-  "0E1": "0x01",
-  "0E2": "0x01",
+  "0E0": "0x01",
   "0E3": "0x01",
-  "0E4": "0x04",
-  "0E5": "0x01",
+  "0E4": "0x01",
+  "0E5": "0x04",
+  "0E8": "0x04",
   "0EB": "0x01",
   "0F0": "0x01",
   "0F1": "0x01",
-  "0F2": "0x01",
-  "0F3": "0x04",
+  "0F2": "0x04",
+  "0F3": "0x01",
   "0F4": "0x01",
   "0F5": "0x01",
-  "0FB": "0x04",
+  "0F8": "0x01",
+  "0FB": "0x01",
   "180": "0x01",
-  "181": "0x01",
+  "181": "0x04",
   "190": "0x00",
   "191": "0x10",
   "1A6": "0x18",
   "1A7": "0x01",
   "1A8": "0x01",
-  "1A9": "0x01",
-  "1AA": "0x01",
-  "044": "0x01",
-  "046": "0x01",
-  "048": "0x04",
-  "058": "0x04",
-  "070": "0x04",
-  "071": "0x04",
-  "047": "0x01",
-  "049": "0x01"
+  "1A9": "0x01"
  },
  "palette": {
   "id": "0x26",
@@ -369,7 +368,7 @@
  ],
  "blocked": [],
  "free_slot3_left": 0,
- "note": "Glacia Estate Citadel Upper v4 (MC DarkCastle1 gothic stone + calm ToD2 ice trim, protected 0x0032 logs/furnace/chairs on Pal 2 LOW, obsidian floor on Row3 HI, MC Link's House hearth/crates/barrels & Hyrule Library bookcases on Row2 LO/Pal2 LO, crimson carpet+night ceiling on Row7 HI).",
+ "note": "Glacia Estate MC-A Gothic Frosted Stone walls (MinishDarkHyruleCastle.png + MCGFX/TempleOfDroplets1.png icicle trim) + seamless 5-tile castle stone diagonals (190/191/1A6/1A7/1A8). Packed into 28 verified-free Slot-3 ($FE) + 17 free static Slot-6 ($F3, high_palette_chars) cells; Slot-6 animation $1B0-$1BF & all B1/B2 cave kits (glacia_cave_art17, glacia_cave_b2_red) preserved untouched.",
  "floor_in_place": [
   "0EC",
   "0ED",
@@ -379,5 +378,30 @@
   "0FD",
   "0FE",
   "0FF"
- ]
+ ],
+ "sync_style": "0x82",
+ "sync_streams": [
+  {
+   "remap_from": "0x61",
+   "symbol": "Oracle_GlaciaEstate_Slot0_61",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot0.lz2"
+  },
+  {
+   "remap_from": "0x14",
+   "symbol": "Oracle_GlaciaEstate_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot2.lz2"
+  },
+  {
+   "remap_from": "0x27",
+   "symbol": "Oracle_GlaciaEstate_Slot5_27",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_estate_timber/glacia_estate_timber.slot5.lz2"
+  }
+ ],
+ "door_frames": {
+  "pattern_lookup": "Oracle_EstateDoor_PatternLookup",
+  "grand_exit_s": "Oracle_EstateArt_Grandexit_S",
+  "stair_up_n": "Oracle_EstateArt_StairUp_N",
+  "stair_down_n": "Oracle_EstateArt_StairDown_N",
+  "json": "Dungeons/Data/mc_kits/glacia_estate_timber/estate_door_frames.json"
+ }
 }

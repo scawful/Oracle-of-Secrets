@@ -509,8 +509,8 @@ Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px
 Lens_HdmaTableEnd           = $7ED200
 assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
-; Minish interior/OOSR return stack context ($7ED200..$7ED235, 54 B) inside
-; UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
+; Minish interior/OOSR return stack context & pending entrance ($7ED200..$7ED23D, 62 B)
+; inside UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
 !MINISH_WARPS_WRAM_DEFINED  = 1
 MinishReturn_WramStart      = $7ED200
 MinishReturn_Ctx            = $7ED200 ; 54-byte return context block
@@ -535,7 +535,12 @@ MinishReturn_OwBounds2      = $7ED228 ; 8B: saved $0624..$062A -> $7EC16A..$7EC1
 MinishReturn_OwMainGfx      = $7ED230 ; 4B: saved $0AA0..$0AA3 -> $7EC164..$7EC167
 MinishReturn_ExitHold       = $7ED234 ; 1B: $01 suppresses immediate re-trigger until leaving bbox
 MinishReturn_PendingFacing  = $7ED235 ; 1B: $FF = none; $00/$02/$04/$06 restored on first OW $09 frame
-MinishReturn_WramEnd        = $7ED236
+MinishOosr_Pending          = $7ED236 ; 1B: $01 = Module06_UnderworldLoad applies OOSR entrance override
+MinishOosr_Dir              = $7ED237 ; 1B: target OOSR Link facing ($00/$02/$04/$06)
+MinishOosr_Room             = $7ED238 ; 2B: target OOSR room ID ($014B/$014C/$014D/etc.)
+MinishOosr_X                = $7ED23A ; 2B: target OOSR Link X
+MinishOosr_Y                = $7ED23C ; 2B: target OOSR Link Y
+MinishReturn_WramEnd        = $7ED23E
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
