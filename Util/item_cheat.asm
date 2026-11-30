@@ -1,8 +1,8 @@
 ;===========================================================
 ; Debug Tools (Opt-in via !ENABLE_DEBUG_TOOLS == 1)
 ;
-; Bank $3C ($3CA62A-$3CBFFF; bounded strictly below $3CC000
-; Dungeons/attract_royal_graphics.asm).
+; Bank $3C entry ($3CA62A-$3CABFF) and helpers ($3CB000-$3CBFFF).
+; The Attract Royal graphics begin at $3CC000.
 ; Invoked per-frame from P2_Tick (Sprites/Players/player2.asm)
 ; so it never collides with the $068365 Follower_Main hook.
 ;
@@ -163,6 +163,8 @@ org $099090 ; @hook module=Util
 Underworld_LoadSprites_ReturnStub:
   JML Debug_LoadUnderworldSprites_Return
 pullpc
+
+assert pc() <= $3CAC00, "Debug entry overlaps the Manhandla patrol slice"
 
 org $3CB000
 Debug_LoadUnderworldSprites:

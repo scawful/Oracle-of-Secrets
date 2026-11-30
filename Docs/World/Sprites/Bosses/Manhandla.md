@@ -4,7 +4,8 @@
 
 Room `$005A` runs `Sprites/Bosses/manhandla_grotto.asm`. Four heads patrol
 with the body through the west, north, east, and south glades, returning
-through the central clearing between legs. The jointed vines keep the
+through the central clearing between legs. The patrol hastens offscreen
+and cuts an outward leg when it is headed away from Link's half of the room. The jointed vines keep the
 jaws away from the body. The firing vine uncoils before its jaw opens,
 then retracts after the shot. The side vines shorten their reach beside
 the north glade and near the outer ends of the patrol. Only the jaws
@@ -13,9 +14,10 @@ The Boomerang interrupts a head during its wind-up. Each lost head makes
 the body move a little faster.
 
 After the fourth head is cut, the bloom opens for a sword window. It then
-guards, telegraphs a charge, and opens again after the charge. A correctly
-aimed Gust Jar disperses a spore or opens the bud early. Ordinary contact costs
-half a heart. The arena preserves the original shutter, four heart pots, and
+guards, telegraphs a charge, and opens again after the charge. A pulse in the
+red bloom warns of two slow spores fanning across the charge path. The first
+opening and an early opening from the Gust Jar skip the spread. The Gust
+Jar also disperses spores. Ordinary contact costs half a heart. The arena preserves the original shutter, four heart pots, and
 standard dungeon prize.
 
 `Data/dungeons/manhandla_arena.plan.json` contains the room object edits.

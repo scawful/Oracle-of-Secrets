@@ -3694,6 +3694,28 @@
       }
     },
     {
+      "id": "grotto_manhandla_patrol_bank3c",
+      "owner": "Mushroom Grotto Manhandla patrol and bloom attack",
+      "space": "snes_rom",
+      "base": 3976192,
+      "size": 1024,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Room $005A patrol and spore routines in the gap after the debug hotkey entry and before the debug loader.",
+      "reset": "Immutable ROM. Guarded input and end at or before $3CB000.",
+      "save": "Volatile sprite behavior uses standard room and boss save state.",
+      "provenance": [
+        "shared:Sprites/Bosses/manhandla_grotto.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "GrottoManhandla_PatrolCodeStart:",
+        "GrottoManhandla_PatrolCodeEnd:"
+      ]
+    },
+    {
       "id": "grotto_manhandla_bank3c",
       "owner": "Mushroom Grotto Manhandla sprite, OBJ atlas and palette",
       "space": "snes_rom",

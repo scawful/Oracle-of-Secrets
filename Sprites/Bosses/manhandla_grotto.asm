@@ -12,6 +12,8 @@
 !ManhandlaSpore = $0A
 !ManhandlaNeckStretch = $12
 !ManhandlaNeckNearWall = $08
+!ManhandlaBloomWarn = $60
+!ManhandlaBloomRelease = $48
 !ManhandlaGuardPieces = 11
 !ManhandlaBloomPieces = 18
 !ManhandlaBloomUpload = $A0
@@ -104,7 +106,8 @@ GrottoManhandla_Body:
 }
 
 ; SprMiscB: firing slot, SprMiscC: alive head count, SprMiscD: spawn progress.
-; SprMiscE: consecutive frames of inhale, SprMiscG: next glade waypoint.
+; SprMiscE: consecutive frames of inhale, SprMiscF: pending bloom spread axis.
+; SprMiscG: next glade waypoint.
 ; SprTimerD: beat timer. Body and head SprFrame are offsets into the OBJ atlas.
 GrottoManhandla_Intro:
 {
@@ -225,6 +228,7 @@ GrottoManhandla_RushTell:
   JSR GrottoManhandla_CheckWind : BCS GrottoManhandla_Expose
   LDA.w SprTimerD, X : BNE .done
     LDA.b #$2A : JSL Sprite_ApplySpeedTowardsPlayer
+    JSR GrottoManhandla_PickBloomAxis
     LDA.b #!ManhandlaRush : STA.w SprAction, X
     LDA.b #$30 : STA.w SprTimerD, X
     LDA.b #$26 : JSL Sound_SetSfx3PanLong
@@ -245,6 +249,9 @@ GrottoManhandla_Rush:
 
 GrottoManhandla_Expose:
 {
+  LDA.w SprAction, X : CMP.b #!ManhandlaRush : BEQ +
+    STZ.w SprMiscF, X
+  +
   LDA.b #!ManhandlaOpen : STA.w SprAction, X
   JSR GrottoManhandla_ShowBloom
   STZ.w SprMiscE, X
@@ -269,6 +276,7 @@ GrottoManhandla_Open:
   ; the room tag consumes the normal prize and unlocks the existing shutters.
   LDA.w SprHealth, X : BEQ .dead
   LDA.w SprState, X : CMP.b #$09 : BNE .dead
+  JSR GrottoManhandla_BloomSpread
   LDA.w SprTimerD, X : BNE .done
     LDA.b #$C0 : STA.w SprGfxProps, X
     LDA.b #$01 : STA.w SprFrame, X
@@ -346,56 +354,6 @@ GrottoManhandla_IsVisible:
   .out
   SEP #$20
   CLC : RTS
-}
-
-GrottoManhandla_FollowRoute:
-{
-  STA.b $0B
-  LDA.w SprMiscG, X : ASL A : TAY
-  LDA.w SprXH, X : XBA : LDA.w SprX, X
-  REP #$20
-  STA.b $00
-  LDA.w .x, Y : SEC : SBC.b $00
-  JSR GrottoManhandla_WaypointSpeed
-  STA.w SprXSpeed, X
-
-  LDA.w SprYH, X : XBA : LDA.w SprY, X
-  REP #$20
-  STA.b $00
-  LDA.w .y, Y : SEC : SBC.b $00
-  JSR GrottoManhandla_WaypointSpeed
-  STA.w SprYSpeed, X
-  ORA.w SprXSpeed, X : BNE .move
-
-  LDA.w SprMiscG, X : INC A : AND.b #$07 : STA.w SprMiscG, X
-  STZ.w SprXRound, X : STZ.w SprYRound, X
-  RTS
-
-  .move
-  JSL Sprite_Move
-  RTS
-
-  ; West, center, north, center, east, center, south, center.
-  ; The return legs keep the body and buds clear of the concave corners.
-  .x
-  dw $1480, $1500, $1500, $1500, $1580, $1500, $1548, $1500
-  .y
-  dw $0B00, $0B00, $0AA0, $0B00, $0B00, $0B00, $0B70, $0B00
-}
-
-; A16 is the signed distance to the waypoint. Return an A8 velocity.
-GrottoManhandla_WaypointSpeed:
-{
-  CLC : ADC.w #$0003 : CMP.w #$0007 : BCC .arrived
-  BPL .forward
-    SEP #$20
-    LDA.b $0B : EOR.b #$FF : INC A : RTS
-  .forward
-    SEP #$20
-    LDA.b $0B : RTS
-  .arrived
-    SEP #$20
-    LDA.b #$00 : RTS
 }
 
 ; Check world-space coordinates of boomerang ancilla against the firing bud.
@@ -533,30 +491,6 @@ GrottoManhandla_NeckReach:
     LDA.b #!ManhandlaNeckNearWall : RTS
 }
 
-GrottoManhandla_SpawnSpore:
-{
-  LDA.b #Sprite_Manhandla
-  JSL Sprite_SpawnDynamically : BMI .done
-    LDA.w SprX, X : STA.w SprX, Y
-    LDA.w SprXH, X : STA.w SprXH, Y
-    LDA.w SprY, X : STA.w SprY, Y
-    LDA.w SprYH, X : STA.w SprYH, Y
-    LDA.w SprFloor, X : STA.w SprFloor, Y
-    LDA.b #!ManhandlaSpore : STA.w SprSubtype, Y
-    LDA.b #$00 : STA.w SprNbrOAM, Y : STA.w SprTileDie, Y
-    LDA.b #$40 : STA.w SprGfxProps, Y
-    LDA.b #$FF : STA.w SprBulletproof, Y
-    LDA.b #$24 : STA.w SprHitbox, Y
-    LDA.b #$01 : STA.w SprBump, Y
-    LDA.b #$58 : STA.w SprTimerD, Y
-    PHX : TYX
-    LDA.b #$1A : JSL Sprite_ApplySpeedTowardsPlayer
-    PLX
-    LDA.b #$36 : JSL Sound_SetSfx3PanLong
-  .done
-  RTS
-}
-
 GrottoManhandla_UpdateSpore:
 {
   LDA.w SprTimerD, X : BEQ .gone
@@ -663,7 +597,10 @@ GrottoManhandla_Draw:
     BRA .draw
   .body
     LDA.w SprAction, X : CMP.b #!ManhandlaRushTell : BEQ .quiver
-    LDA.w SprMiscE, X : BEQ .body_pose
+    LDA.w SprMiscE, X : BNE .quiver
+    LDA.w SprAction, X : CMP.b #!ManhandlaOpen : BNE .body_pose
+    LDA.w SprMiscF, X : BEQ .body_pose
+    LDA.w SprTimerD, X : CMP.b #!ManhandlaBloomWarn+1 : BCS .body_pose
   .quiver
     LDA.b $1A : AND.b #$02 : BEQ .body_pose
       REP #$20
@@ -967,4 +904,206 @@ GrottoManhandla_Graphics:
   incbin "../../Data/graphics/editable/manhandla_grotto/manhandla_grotto.4bpp"
 GrottoManhandla_GraphicsEnd:
 assert pc() == $3D0000, "Grotto Manhandla must occupy exactly two 4BPP slots"
+; Between the debug hotkey entry and the loader at $3CB000. The former
+; asserts its end at $3CAC00 even when debug tools are enabled.
+!GrottoManhandlaPatrolGuard = 0
+while !GrottoManhandlaPatrolGuard < $0400
+  assert read4($3CAC00+!GrottoManhandlaPatrolGuard) == $00000000, "Grotto Manhandla patrol range is occupied"
+  !GrottoManhandlaPatrolGuard #= !GrottoManhandlaPatrolGuard+4
+endwhile
+org $3CAC00 ; @manifest-org-bank=$3C
+GrottoManhandla_PatrolCodeStart:
+
+GrottoManhandla_FollowRoute:
+{
+  STA.b $0B
+  TXY
+  JSR GrottoManhandla_IsVisible : BCS +
+    LDA.b #$28 : STA.b $0B ; hurry through legs outside the camera
+    JSR GrottoManhandla_CutHiddenLeg
+  +
+  LDA.w SprMiscG, X : ASL A : TAY
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  STA.b $00
+  LDA.w .x, Y : SEC : SBC.b $00
+  JSR GrottoManhandla_WaypointSpeed
+  STA.w SprXSpeed, X
+
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  STA.b $00
+  LDA.w .y, Y : SEC : SBC.b $00
+  JSR GrottoManhandla_WaypointSpeed
+  STA.w SprYSpeed, X
+  ORA.w SprXSpeed, X : BNE .move
+
+  LDA.w SprMiscG, X : INC A : AND.b #$07 : STA.w SprMiscG, X
+  STZ.w SprXRound, X : STZ.w SprYRound, X
+  RTS
+
+  .move
+  JSL Sprite_Move
+  RTS
+
+  ; West, center, north, center, east, center, south, center.
+  ; The return legs keep the body and buds clear of the concave corners.
+  .x
+  dw $149C, $1500, $1500, $1500, $1564, $1500, $1540, $1500
+  .y
+  dw $0B00, $0B00, $0AB4, $0B00, $0B00, $0B00, $0B60, $0B00
+}
+
+; If already beyond the camera, cut an outward leg on the far side of
+; the room. All routes still use the central clearing between glades.
+GrottoManhandla_CutHiddenLeg:
+{
+  LDA.w SprMiscG, X : LSR A : BCS .done ; odd waypoints already lead inward
+  TAY : AND.b #$01 : BNE .vertical
+  REP #$20
+  LDA.b $22 : CMP.w #$1500
+  BRA .side
+  .vertical
+  REP #$20
+  LDA.b $20 : CMP.w #$0B00
+  .side
+  SEP #$20
+  BCC .west_or_north
+    CPY.b #$02 : BCS .done
+    BRA .cut
+  .west_or_north
+    CPY.b #$02 : BCC .done
+  .cut
+  INC.w SprMiscG, X
+  .done
+  RTS
+}
+
+; A16 is the signed distance to the waypoint. Return an A8 velocity.
+GrottoManhandla_WaypointSpeed:
+{
+  CLC : ADC.w #$0003 : CMP.w #$0007 : BCC .arrived
+  BPL .forward
+    SEP #$20
+    LDA.b $0B : EOR.b #$FF : INC A : RTS
+  .forward
+    SEP #$20
+    LDA.b $0B : RTS
+  .arrived
+    SEP #$20
+    LDA.b #$00 : RTS
+}
+
+GrottoManhandla_PrepareSpore:
+{
+  LDA.b #Sprite_Manhandla
+  JSL Sprite_SpawnDynamically : BMI .none
+    LDA.w SprX, X : STA.w SprX, Y
+    LDA.w SprXH, X : STA.w SprXH, Y
+    LDA.w SprY, X : STA.w SprY, Y
+    LDA.w SprYH, X : STA.w SprYH, Y
+    LDA.w SprFloor, X : STA.w SprFloor, Y
+    LDA.b #!ManhandlaSpore : STA.w SprSubtype, Y
+    LDA.b #$00 : STA.w SprNbrOAM, Y : STA.w SprTileDie, Y
+    LDA.b #$40 : STA.w SprGfxProps, Y
+    LDA.b #$FF : STA.w SprBulletproof, Y
+    LDA.b #$24 : STA.w SprHitbox, Y
+    LDA.b #$01 : STA.w SprBump, Y
+    LDA.b #$58 : STA.w SprTimerD, Y
+    SEC : RTS
+  .none
+  CLC : RTS
+}
+
+GrottoManhandla_SpawnSpore:
+{
+  JSR GrottoManhandla_PrepareSpore : BCC .done
+  PHX : TYX
+  LDA.b #$1A : JSL Sprite_ApplySpeedTowardsPlayer
+  PLX
+  LDA.b #$36 : JSL Sound_SetSfx3PanLong
+  .done
+  RTS
+}
+
+; Record the perpendicular axis before a wall collision can clear the rush
+; velocity. SprMiscF is 1 for an X spread and 2 for a Y spread.
+GrottoManhandla_PickBloomAxis:
+{
+  LDA.w SprXSpeed, X : BPL +
+    EOR.b #$FF : INC A
+  +
+  STA.b $00
+  LDA.w SprYSpeed, X : BPL +
+    EOR.b #$FF : INC A
+  +
+  CMP.b $00
+  LDA.b #$01 : BCS +
+    INC A
+  +
+  STA.w SprMiscF, X
+  RTS
+}
+
+; The first bloom and wind-opened blooms are clear. Only finishing a rush
+; primes a spread, with a short warning before the pair leaves the petals.
+GrottoManhandla_BloomSpread:
+{
+  LDA.w SprMiscF, X : BEQ .done
+  LDA.w SprTimerD, X : CMP.b #!ManhandlaBloomWarn : BNE .check_release
+    LDA.b #$2A : JSL Sound_SetSfx3PanLong
+    RTS
+  .check_release
+  CMP.b #!ManhandlaBloomRelease : BNE .done
+  TXY
+  JSR GrottoManhandla_IsVisible : BCC .clear
+    LDA.b #$00 : JSR GrottoManhandla_SpawnFlank
+    LDA.b #$02 : JSR GrottoManhandla_SpawnFlank
+    LDA.b #$36 : JSL Sound_SetSfx3PanLong
+  .clear
+  STZ.w SprMiscF, X
+  .done
+  RTS
+}
+
+; A=0 or 2 picks the sign. The pair crosses the rush line at a fixed
+; heading, keeping the original path to the core open for a sword strike.
+GrottoManhandla_SpawnFlank:
+{
+  PHA
+  JSR GrottoManhandla_PrepareSpore
+  PLA : BCC .done
+  CLC : ADC.w SprMiscF, X : DEC A
+  PHX : TAX
+  LDA.w .dx, X : STA.w SprXSpeed, Y
+  LDA.w .dy, X : STA.w SprYSpeed, Y
+  LDA.b #$42 : STA.w SprTimerD, Y
+  TXA : ASL A : TAX
+  LDA.w SprXH, Y : XBA : LDA.w SprX, Y
+  REP #$20
+  CLC : ADC.w .x, X
+  SEP #$20
+  STA.w SprX, Y : XBA : STA.w SprXH, Y
+  LDA.w SprYH, Y : XBA : LDA.w SprY, Y
+  REP #$20
+  CLC : ADC.w .y, X
+  SEP #$20
+  STA.w SprY, Y : XBA : STA.w SprYH, Y
+  PLX
+  .done
+  RTS
+
+  .dx
+  db $12, $00, $EE, $00
+  .dy
+  db $00, $12, $00, $EE
+  .x
+  dw 32, 0, -26, 0
+  .y
+  dw 0, 32, 0, -26
+}
+
+GrottoManhandla_PatrolCodeEnd:
+assert pc() <= $3CB000, "Grotto Manhandla patrol code exceeds $3CAC00-$3CAFFF"
+
 pullpc

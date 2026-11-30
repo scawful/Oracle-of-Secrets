@@ -29,7 +29,9 @@ OWNED_REGIONS = (
     ("Sprites/Bosses/manhandla_grotto.asm", 0x1E6000, 0x1E7FFF),
     # Opt-in debug/beta testing tools (!ENABLE_DEBUG_TOOLS = 0 by default).
     # Bounded strictly below attract_royal_graphics ($3CC000 / 0x1E4000).
-    ("Util/item_cheat.asm", 0x1E262A, 0x1E3FFF),
+    ("Util/item_cheat.asm", 0x1E262A, 0x1E2BFF),
+    ("Sprites/Bosses/manhandla_grotto.asm", 0x1E2C00, 0x1E2FFF),
+    ("Util/item_cheat.asm", 0x1E3000, 0x1E3FFF),
     ("Overworld/ZSCustomOverworld.asm", 0x140000, 0x147FFF),
     # Managed native Build reseals only this existing 1 KiB directory.
     # The codec, compiled-output verifier and generated end assertion bound it.
