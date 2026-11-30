@@ -15,11 +15,6 @@
 ;   $04/$05 = Anchored Facing Left  (Red / Blue): pulls Left, launches East
 ;   $06/$08 = Anchored Facing Right (Red / Blue): pulls Right, launches West ($07 skipped)
 ;   $09/$0A = Anchored Facing Down  (Red / Blue): pulls Down, launches North
-;   $0B     = Grotto turning cap: push it (like a block) to turn every turning
-;             mushroom in the room a quarter turn clockwise (GrottoCap_Turn).
-;   $0C/$0D/$0E/$10 = Blue turning mushroom; at turn 0 it pulls Up / Down /
-;             Left / Right ($0F skipped). Each cap turn rotates the pull (and
-;             launch) direction a quarter turn clockwise.
 ;
 ; Gust Jar read-only WRAM contract (Items/gust_jar.asm, NEVER modified):
 ;   !SmGustState = $0273 (1=inhale), !SmGustTier = $0276 (1..3),
@@ -101,7 +96,7 @@ Sprite_StretchMushroom_Prep:
   LDA.b #$01 : STA.w SprBulletproof, X
   LDA.w SprDefl, X : AND.b #$BF : STA.w SprDefl, X ; keep alive across 2x2 rooms
 
-  LDA.w SprSubtype, X : CMP.b #$11 : BCC .sub_ok
+  LDA.w SprSubtype, X : CMP.b #$0B : BCC .sub_ok
     LDA.b #$00
 .sub_ok
   PHX
@@ -114,20 +109,15 @@ Sprite_StretchMushroom_Prep:
   LDA.b $01 : STA.w SprMiscD, X
   LDA.b $02 : STA.w SprMiscA, X
 
-  JSR StretchMushroom_TurnSync
-  JSR StretchMushroom_ApplyTurn
-
   JSL StretchMushroom_EnsureVramLoaded|$800000
   PLB
   RTL
 
-  ; Subtype LUT ($00..$10; $07 maps cleanly to Blue/Right fallback if ever encountered,
-  ; $0F to Red 4-way). $0B cap: anchor $FE never stretches (Main routes it to the cap).
-  ; $0C..$10 anchors are the turn-0 pulls; StretchMushroom_ApplyTurn rotates them.
-  ;               $00  $01  $02  $03  $04  $05  $06  $07  $08  $09  $0A  $0B  $0C  $0D  $0E  $0F  $10
-  .sub_tier   : db $00, $01, $00, $01, $00, $01, $00, $01, $01, $00, $01, $00, $01, $01, $01, $00, $01
-  .sub_anchor : db $FF, $FF, $00, $00, $02, $02, $03, $03, $03, $01, $01, $FE, $00, $01, $02, $FF, $03
-  .sub_rest   : db $01, $01, $00, $00, $02, $02, $03, $03, $03, $01, $01, $00, $00, $01, $02, $01, $03
+  ; Subtype LUT ($00..$0A; $07 maps cleanly to Blue/Right fallback if ever encountered)
+  ;               $00  $01  $02  $03  $04  $05  $06  $07  $08  $09  $0A
+  .sub_tier   : db $00, $01, $00, $01, $00, $01, $00, $01, $01, $00, $01
+  .sub_anchor : db $FF, $FF, $00, $00, $02, $02, $03, $03, $03, $01, $01
+  .sub_rest   : db $01, $01, $00, $00, $02, $02, $03, $03, $03, $01, $01
 }
 
 ; ------------------------------------------------------------------------------
@@ -137,7 +127,6 @@ Sprite_StretchMushroom_Long:
 {
   PHB : LDA.b #$00 : PHA : PLB
   JSL StretchMushroom_EnsureVramLoaded|$800000
-  JSR StretchMushroom_ApplyTurn
   JSR Sprite_StretchMushroom_Draw
   JSL Sprite_CheckActive : BCC .inactive
     JSR Sprite_StretchMushroom_Main
@@ -151,9 +140,6 @@ Sprite_StretchMushroom_Long:
 ; ------------------------------------------------------------------------------
 Sprite_StretchMushroom_Main:
 {
-  LDA.w SprSubtype, X : CMP.b #$0B : BNE .not_cap
-    JMP StretchMushroom_Cap
-.not_cap
   LDA.w SprAction, X
   BEQ .act_idle
   CMP.b #$01 : BEQ .act_gust
@@ -511,77 +497,6 @@ StretchMushroom_FlingPuffstools:
 ; ------------------------------------------------------------------------------
 
 ; In: A = candidate pull direction (0=U,1=D,2=L,3=R). Out: C=1 allowed, A preserved.
-; ------------------------------------------------------------------------------
-; Grotto turning cap (subtype $0B)
-; Link pushes into it from any side for 24 frames -> GrottoCap_Turn + 1 (mod 4).
-; Push side check matches the ice block ($26 = pushing direction, udlr bits).
-; ------------------------------------------------------------------------------
-StretchMushroom_Cap:
-{
-  JSL Sprite_PlayerCantPassThrough
-  LDA.w SprTimerA, X : BNE .hold          ; cool-down after a turn
-  JSL Sprite_CheckDamageToPlayerSameLayer : BCC .reset
-    JSL Sprite_DirectionToFacePlayer      ; Y: 0 Link right, 1 left, 2 below, 3 above
-    TYA : AND.b #$03 : TAY
-    PHX : TYX : LDA.l .push_need, X : PLX
-    CMP.b $26 : BNE .reset
-      LDA.w SprMiscB, X : INC A : STA.w SprMiscB, X
-      CMP.b #$18 : BCC .hold
-        STZ.w SprMiscB, X
-        LDA.l GrottoCap_Turn : INC A : AND.b #$03 : STA.l GrottoCap_Turn
-        LDA.b #$20 : STA.w SprTimerA, X
-        LDA.b #$25 : STA.w $012F          ; SFX3.25 pressure switch
-        JSL Sprite_RepelDash
-        RTS
-.reset
-  STZ.w SprMiscB, X
-.hold
-  RTS
-
-  ;             right left below above (Link's side)
-  .push_need : db $02, $01, $08, $04     ; he must push left / right / up / down
-}
-
-; Clears the turn when Link has entered another dungeon since the last check.
-StretchMushroom_TurnSync:
-{
-  LDA.w $040C : CMP.l GrottoCap_Dungeon : BEQ .same
-    STA.l GrottoCap_Dungeon
-    LDA.b #$00 : STA.l GrottoCap_Turn
-.same
-  RTS
-}
-
-; Points the cap ($0B) and idle turning mushrooms ($0C..$10) at the current turn.
-; Leaves a mushroom alone mid-stretch/recoil so a turn never re-aims a launch.
-StretchMushroom_ApplyTurn:
-{
-  LDA.w SprSubtype, X : CMP.b #$0B : BCC .done
-  CMP.b #$11 : BCS .done
-  LDA.w SprAction, X : BNE .done
-  PHX
-  LDA.w SprSubtype, X : SEC : SBC.b #$0B : TAX
-  LDA.l .base, X
-  PLX
-  CMP.b #$FF : BEQ .done
-  ASL A : ASL A : STA.b $00
-  LDA.l GrottoCap_Turn : AND.b #$03 : ORA.b $00
-  PHX : TAX : LDA.l .rot, X : PLX
-  STA.w SprMiscA, X                      ; rest / drawn direction
-  LDY.w SprSubtype, X : CPY.b #$0B : BEQ .done
-    STA.w SprMiscD, X                    ; anchored pull direction
-.done
-  RTS
-
-  ;           $0B  $0C  $0D  $0E  $0F  $10   (turn-0 direction: 0 U, 1 D, 2 L, 3 R)
-  .base : db $00, $00, $01, $02, $FF, $03
-  ; .rot[dir*4 + turn]: quarter turns clockwise U -> R -> D -> L
-  .rot  : db $00, $03, $01, $02   ; Up
-          db $01, $02, $00, $03   ; Down
-          db $02, $00, $03, $01   ; Left
-          db $03, $01, $02, $00   ; Right
-}
-
 StretchMushroom_DirAllowed:
 {
   PHA

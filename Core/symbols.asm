@@ -71,17 +71,6 @@ assert pc() <= $7E1F00, "Ferry transient state exceeds its bounded WRAM tail"
 }
 base off
 
-; Mushroom Grotto turning cap (Sprites/Objects/stretch_mushroom.asm subtype $0B).
-; After the ferry tail; $7E1EDE-$7E1EFF had no owner. Not saved: the cap resets
-; to turn 0 when Link enters a different dungeon ($040C changes).
-base $7E1EDE
-{
-GrottoCap_Turn:          skip 1 ; 0-3 quarter turns clockwise
-GrottoCap_Dungeon:       skip 1 ; $040C when GrottoCap_Turn was last valid
-assert pc() <= $7E1F00, "Grotto cap state exceeds the free WRAM tail"
-}
-base off
-
 ; Glade ambush Abyss landing (!ENABLE_GLADE_AMBUSH, Sprites/Bosses/kydrog.asm).
 ; Vanilla-unused $7E02B8-$7E02B9 (usdasm UNUSED_7E02B8/B9, zero at boot); the
 ; item binding bytes end at $7E02B7. The $7E1E70 block has no room: the ferry
