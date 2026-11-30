@@ -88,6 +88,7 @@ MessageExpandedData:
 ; replace base-ROM text after the pointer walker reaches the generated $FF.
 incsrc "Core/minish_tutorials.asm"
 incsrc "Core/finale_triforce_speech.asm"
+incsrc "Core/farore_meadow_blade_070.asm"
 
 print "End of expanded dialogue          ", pc
 
