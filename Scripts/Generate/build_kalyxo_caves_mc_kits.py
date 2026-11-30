@@ -103,7 +103,7 @@ CAVE_PALS: dict[str, dict[str, object]] = {
         "pal": "0x06",
         "copy_offset": "0x021C",
         "row2": [0x0C83, 0x14E5, 0x1946, 0x25C8, 0x324C, 0x3AB0, 0x5359],  # light jade from the pre-4-tile 0x008 render (preserves Row 7 LO water!)
-        "row3_hi": [0x0C63, 0x14A6, 0x1D29, 0x29AD, 0x3651, 0x4B16, 0x67BB],
+        "row3_hi": None,  # keep the room's own blue floor (pal 3 HI = floor ramp); the olive cave floor read wrong here
         "row4_lo": [0x0C42, 0x14A4, 0x1D27, 0x29AA, 0x362E, 0x46B2, 0x6357],
         "row5_hi": [0x0C83, 0x14E5, 0x1946, 0x25C8, 0x324C, 0x3AB0, 0x5359],
         "rooms": CAVES_9F_ROOMS,
@@ -563,7 +563,7 @@ def build_wing2() -> dict[str, object]:
     for kit_id, spec in CAVE_PALS.items():
         splices_dict: dict[int, tuple[list[int] | None, list[int] | None]] = {
             2: (spec["row2"], spec["row2"]),  # type: ignore[dict-item]
-            3: (None, spec["row3_hi"]),  # type: ignore[dict-item]
+            3: (None, spec.get("row3_hi")),  # type: ignore[dict-item]
             4: (spec["row4_lo"], None),  # type: ignore[dict-item]
             5: (spec.get("row5_lo"), spec["row5_hi"]),  # type: ignore[dict-item]
         }

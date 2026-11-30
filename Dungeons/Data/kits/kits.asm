@@ -979,8 +979,8 @@ WallSel_ExpandedPal_kalyxo_fairy_fountain:
   dw $0C83, $14E5, $1946, $25C8, $324C, $3AB0
   dw $5359, read2($1BD95E), $0C83, $14E5, $1946, $25C8
   dw $324C, $3AB0, $5359, read2($1BD96E), read2($1BD970), read2($1BD972)
-  dw read2($1BD974), read2($1BD976), read2($1BD978), read2($1BD97A), read2($1BD97C), $0C63
-  dw $14A6, $1D29, $29AD, $3651, $4B16, $67BB
+  dw read2($1BD974), read2($1BD976), read2($1BD978), read2($1BD97A), read2($1BD97C), read2($1BD97E)
+  dw read2($1BD980), read2($1BD982), read2($1BD984), read2($1BD986), read2($1BD988), read2($1BD98A)
   dw $0C42, $14A4, $1D27, $29AA, $362E, $46B2
   dw $6357, read2($1BD99A), read2($1BD99C), read2($1BD99E), read2($1BD9A0), read2($1BD9A2)
   dw read2($1BD9A4), read2($1BD9A6), read2($1BD9A8), read2($1BD9AA), read2($1BD9AC), read2($1BD9AE)
