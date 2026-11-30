@@ -136,8 +136,8 @@ S2PowerDoor_PatternLookup:
   dw $2A80, S2PowerArt_Bigkey_S
   dw $2836, S2PowerArt_Shutter_N
   dw $2AF8, S2PowerArt_Shutter_S
-  dw $27BE, S2PowerArt_StairUp_N
-  dw $27D6, S2PowerArt_StairDown_N
+  dw $27BE, S2PowerArt_Key_N
+  dw $27D6, S2PowerArt_Key_N
   dw $FFFF
 assert pc() <= $72F000, "s2_power_door_patterns.asm exceeded $72E9AA-$72EFFF"
 assert pc() <= $72ED54, "s2_power_door_patterns.asm runs into d3_kalyxo_throne_059"

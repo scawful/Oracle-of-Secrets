@@ -173,8 +173,8 @@ HosDoor_PatternLookup:
   dw $2EE2, HosArt_Key_E
   dw $27A6, HosArt_Passage_N
   dw $2A80, HosArt_Passage_S
-  dw $27BE, HosArt_Cracked_N
-  dw $27D6, HosArt_Cracked_N
+  dw $27BE, HosArt_Key_N
+  dw $27D6, HosArt_Key_N
   dw $27EE, HosArt_Cracked_N
   dw $2A98, HosArt_Cracked_S
   dw $2CFA, HosArt_Cracked_W

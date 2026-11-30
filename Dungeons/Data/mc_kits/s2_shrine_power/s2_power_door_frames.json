@@ -106,8 +106,8 @@
   "2A80": "S2PowerArt_Bigkey_S",
   "2836": "S2PowerArt_Shutter_N",
   "2AF8": "S2PowerArt_Shutter_S",
-  "27BE": "S2PowerArt_StairUp_N",
-  "27D6": "S2PowerArt_StairDown_N"
+  "27BE": "S2PowerArt_Key_N",
+  "27D6": "S2PowerArt_Key_N"
  },
  "stamps": {
   "S2PowerArt_Passage_N": {

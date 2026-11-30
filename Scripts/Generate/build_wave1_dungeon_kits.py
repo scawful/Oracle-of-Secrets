@@ -244,7 +244,8 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
                 0x160, 0x161, 0x16A, 0x16B, 0x16E, 0x170, 0x171, 0x172, 0x173, 0x17A, 0x17B,
             }) | PRESERVED_TRIM_CHARS,
         },
-        extra_native_offsets={"27BE": "StairDown_N"},
+        # Closed key stairs draw the key door (vanilla obj27BE == obj278E).
+        extra_native_offsets={"27BE": "Key_N"},
     ),
     DungeonSpec(
         kit_id="zora_dark_v10",

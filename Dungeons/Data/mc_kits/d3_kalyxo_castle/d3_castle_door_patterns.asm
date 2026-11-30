@@ -156,8 +156,6 @@ D3CastleDoor_PatternLookup:
   dw $301A, D3CastleArt_Blasted_E
   dw $2836, D3CastleArt_Shutter_N
   dw $2AF8, D3CastleArt_Shutter_S
-  dw $27BE, D3CastleArt_StairUp_N
-  dw $27D6, D3CastleArt_StairDown_N
   dw $2958, D3CastleArt_Passage_N
   dw $2866, D3CastleArt_Passage_N
   dw $2B28, D3CastleArt_Passage_S

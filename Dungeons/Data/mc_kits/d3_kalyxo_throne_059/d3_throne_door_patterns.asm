@@ -92,8 +92,6 @@ D3ThroneDoor_PatternLookup:
   dw $2EE2, D3ThroneArt_Key_E
   dw $318A, D3ThroneArt_Key_E
   dw $2EFA, D3ThroneArt_Key_E
-  dw $27BE, D3ThroneArt_StairUp_N
-  dw $27D6, D3ThroneArt_StairDown_N
   dw $2958, D3ThroneArt_Passage_N
   dw $2866, D3ThroneArt_Passage_N
   dw $2B28, D3ThroneArt_Passage_S

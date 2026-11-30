@@ -136,8 +136,8 @@ S1WisdomDoor_PatternLookup:
   dw $2A80, S1WisdomArt_Bigkey_S
   dw $2836, S1WisdomArt_Shutter_N
   dw $2AF8, S1WisdomArt_Shutter_S
-  dw $27BE, S1WisdomArt_StairUp_N
-  dw $27D6, S1WisdomArt_StairDown_N
+  dw $27BE, S1WisdomArt_Key_N
+  dw $27D6, S1WisdomArt_Key_N
   dw $FFFF
 assert pc() <= $72F000, "s1_wisdom_door_patterns.asm exceeded $72E600-$72EFFF"
 pullpc

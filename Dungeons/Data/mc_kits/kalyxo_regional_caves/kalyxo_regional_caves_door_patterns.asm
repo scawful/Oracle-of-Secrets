@@ -197,8 +197,8 @@ KalyxoCaveDoor_PatternLookup:
   dw $2EE2, KalyxoCaveArt_Key_E
   dw $27A6, KalyxoCaveArt_Passage_N
   dw $2A80, KalyxoCaveArt_Passage_S
-  dw $27BE, KalyxoCaveArt_Cracked_N
-  dw $27D6, KalyxoCaveArt_Cracked_N
+  dw $27BE, KalyxoCaveArt_Key_N
+  dw $27D6, KalyxoCaveArt_Key_N
   dw $27EE, KalyxoCaveArt_Cracked_N
   dw $2A98, KalyxoCaveArt_Cracked_S
   dw $2CFA, KalyxoCaveArt_Cracked_W

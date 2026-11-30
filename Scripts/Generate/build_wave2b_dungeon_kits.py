@@ -1312,11 +1312,12 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
 
     if write:
         # Check D3 Castle DFR1 + D3 Dungeon DFR1 fit inside $71B600..$71BFFF (2,560 B)
+        # Closed key stairs ($27BE/$27D6) draw the key door: vanilla obj27BE == obj278E.
         shutter_ns_extra = {"2836": "Shutter_N", "2AF8": "Shutter_S"}
         c_native = {
             **d6b.D6_DFR1_NATIVE_OFFSETS,
             **shutter_ns_extra,
-            "27BE": "StairUp_N", "27D6": "StairDown_N",
+            # no Key_N stamp: key stairs fall back to vanilla like $278E
             "2958": "Passage_N",
             "2866": "Passage_N", "2B28": "Passage_S", "2D72": "Passage_W", "2F72": "Passage_E",
             "28AE": "Passage_N", "2B70": "Passage_S", "2DBA": "Passage_W", "2FBA": "Passage_E",
@@ -1324,11 +1325,11 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
         d_native = {
             **d6b.D6_DFR1_NATIVE_OFFSETS,
             **shutter_ns_extra,
-            "27BE": "StairUp_N", "27D6": "StairDown_N",
+            "27BE": "Key_N", "27D6": "Key_N",
             "2CFA": "Sealed_W", "2EFA": "Sealed_E",  # 0x28 DashWall in 081<->082
         }
-        s1_native = {**d6b.D6_DFR1_NATIVE_OFFSETS, **shutter_ns_extra, "27BE": "StairUp_N", "27D6": "StairDown_N"}
-        s2_native = {**d6b.D6_DFR1_NATIVE_OFFSETS, **shutter_ns_extra, "27BE": "StairUp_N", "27D6": "StairDown_N"}
+        s1_native = {**d6b.D6_DFR1_NATIVE_OFFSETS, **shutter_ns_extra, "27BE": "Key_N", "27D6": "Key_N"}
+        s2_native = {**d6b.D6_DFR1_NATIVE_OFFSETS, **shutter_ns_extra, "27BE": "Key_N", "27D6": "Key_N"}
 
         # D3 DFR1: Castle in $71B600..$71BBDF (~1,470 B), Prison/Sewer in $71BBE0..$71BFFF? Wait: measure exact sizes!
         c_dfr_bytes = _write_dfr1_pair(

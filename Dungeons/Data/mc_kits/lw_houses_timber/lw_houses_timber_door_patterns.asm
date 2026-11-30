@@ -173,8 +173,8 @@ LwHouseDoor_PatternLookup:
   dw $2EE2, LwHouseArt_Key_E
   dw $27A6, LwHouseArt_Passage_N
   dw $2A80, LwHouseArt_Passage_S
-  dw $27BE, LwHouseArt_Cracked_N
-  dw $27D6, LwHouseArt_Cracked_N
+  dw $27BE, LwHouseArt_Key_N
+  dw $27D6, LwHouseArt_Key_N
   dw $27EE, LwHouseArt_Cracked_N
   dw $2A98, LwHouseArt_Cracked_S
   dw $2CFA, LwHouseArt_Cracked_W
