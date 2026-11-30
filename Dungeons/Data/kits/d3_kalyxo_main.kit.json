@@ -42,7 +42,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "d3_kalyxo_main.slot1.txt",
-   "decoded_sha256": "c9fae84dc75af9a48d5cf6351786923dceb0d6701f412a9d2a0e8188f2123379"
+   "decoded_sha256": "ed38b12d75db75077df07d814dae5b3e98e6b0e74076923487c636d7ef7cf8ff"
   },
   {
    "slot": 2,
@@ -50,7 +50,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d3_kalyxo_main.slot2.txt",
-   "decoded_sha256": "ec234eb271473bba3a053c701ecfd2605948246be2ff635828a5746f9390d437"
+   "decoded_sha256": "1c22ba2455133f4af244f3b96d15ca014e50709b37d641d96eeffc0232ac2090"
   }
  ],
  "char_map": {},
@@ -98,6 +98,9 @@
   "03A",
   "03B",
   "045",
+  "049",
+  "04A",
+  "04B",
   "04C",
   "04F",
   "052",
@@ -143,6 +146,7 @@
   "08F",
   "09A",
   "09B",
+  "09C",
   "09F",
   "0A0",
   "0A1",
@@ -153,6 +157,7 @@
   "0A8",
   "0A9",
   "0AA",
+  "0AB",
   "0B0",
   "0B1",
   "0B2",
@@ -275,7 +280,7 @@
     "first": 88,
     "words": [
      "$1C85",
-     "$1C85"
+     "$6B1B"
     ]
    }
   ]

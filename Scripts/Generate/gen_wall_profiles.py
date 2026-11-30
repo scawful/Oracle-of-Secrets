@@ -56,6 +56,27 @@ AUTHORED_CLASSES = SUB1 + SUB2 + DIAG + CARPET_TRIM + EXTRA_WALL_PROPS
 # over kit chars (scawful 2026-11-30 "fix diagonals first", rust-red $10E/$0E3).
 DIAG_BOTH = list(range(0x015, 0x021))
 DIAG_BOTH_FROM = {o: o - 0x00C for o in DIAG_BOTH}
+# Vanilla $015-$020 words (wall-face chars $49/$4A/$4B/$9C + fill $AB). "diag_both": "face"
+# keeps these chars and flips and recolours them to "diag_both_pal", for kits that
+# redraw $49/$4A/$4B/$9C/$AB as their own diagonal wall face (D3 Kalyxo, 2026-11-30).
+DIAG_BOTH_VANILLA = {
+    0x015: [0x0849, 0x084A, 0x084B, 0x089C, 0x18AB],
+    0x016: [0x98AB, 0x889C, 0x884B, 0x884A, 0x8849],
+    0x017: [0x4849, 0x484A, 0x484B, 0x489C, 0x58AB],
+    0x018: [0xD8AB, 0xC89C, 0xC84B, 0xC84A, 0xC849],
+}
+for _o in range(0x019, 0x021):
+    DIAG_BOTH_VANILLA[_o] = DIAG_BOTH_VANILLA[0x015 + (_o - 0x015) % 4]
+
+
+DIAG_BOTH_CHARS = (0x049, 0x04A, 0x04B, 0x09C, 0x0AB)  # void-to-floor order (cells j=3..7)
+
+
+def diag_both_face(obj: int, pal: int | list[int]) -> list[int]:
+    """Vanilla bottom-diagonal words for obj, recoloured to palette pal (0-7), or per char
+    when pal lists 5 palettes in DIAG_BOTH_CHARS order (void side first)."""
+    pals = pal if isinstance(pal, list) else [pal] * 5
+    return [(w & ~0x1C00) | (pals[DIAG_BOTH_CHARS.index(w & 0x3FF)] << 10) for w in DIAG_BOTH_VANILLA[obj]]
 CLASSES = AUTHORED_CLASSES + DIAG_BOTH  # keep existing class indices stable (append only)
 ROOM_COUNT = 0x150
 OOSR2_ROOM_BASE = 0x140
@@ -936,7 +957,17 @@ def render() -> str:
                 raise SystemExit(f"{p['words']}: object {o:03X} is not an authored selector class")
             if len(vals) != span_words(o):
                 raise SystemExit(f"{p['words']}: object {o:03X} needs {span_words(o)} words")
-        if p.get("diag_both", True):  # profile opt-out when its top-diagonal words do not suit $015-$020
+        diag_mode = p.get("diag_both", True)  # False: opt-out; "face": kit-drawn wall face
+        if diag_mode not in (True, False, "face"):
+            raise SystemExit(f"profile {p['name']}: diag_both must be true, false or \"face\"")
+        if diag_mode == "face":
+            pal = p.get("diag_both_pal")
+            pals = pal if isinstance(pal, list) else [pal]
+            if len(pals) not in (1, 5) or not all(isinstance(v, int) and 0 <= v <= 7 for v in pals):
+                raise SystemExit(f"profile {p['name']}: diag_both \"face\" needs diag_both_pal 0-7 (or 5 of them)")
+            for o in DIAG_BOTH:
+                cls[o] = diag_both_face(o, pal)
+        elif diag_mode:  # profile opt-out when its top-diagonal words do not suit $015-$020
             for o, top in DIAG_BOTH_FROM.items():
                 if top in cls:
                     cls[o] = list(cls[top])
