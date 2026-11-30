@@ -1898,5 +1898,5 @@ Kydrog4bpp_LastLocHi   = $7F5AF8 ; 1B: cached $00 (outdoors) or ($80|$A1) (indoo
 Kydrog4bpp_PalApplied  = $7F5AF9 ; 1B: 0=vanilla/restored, 1=Kydrog SP-4 loaded in PALB/PAL
 Kydrog4bpp_StageEnd    = $7F5AFA ; 1B: exclusive NMI end stage ($88 for Mode 1, $98 for Mode 2)
 
-GrottoManhandla_VramState = $7F5AFD ; 0=idle, $80..$8F uploading, 1=ready
+GrottoManhandla_VramState = $7F5AFD ; 0=idle, 1=guard, 2=bloom, $80..$8F guard DMA, $A0..$A5 bloom DMA
 assert Kydrog4bpp_StageEnd+1 <= $7F5B00, "Kydrog4bpp WRAM overlapped TEXTDECOMP ($7F5B00)"

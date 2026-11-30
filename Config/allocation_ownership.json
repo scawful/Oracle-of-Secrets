@@ -3703,8 +3703,8 @@
       "condition": {
         "DISABLE_SPRITES": 0
       },
-      "lifetime": "Compiled room $005A actor and 4096-byte OBJ atlas in the former zero padding after Attract Royal graphics.",
-      "reset": "Immutable ROM. Code ends by $3CF000 and atlas ends at the bank boundary.",
+      "lifetime": "Compiled room $005A actor, 1280-byte bloom overlay, and 4096-byte initial OBJ atlas in the former zero padding after Attract Royal graphics.",
+      "reset": "Immutable ROM. Code and bloom overlay end by $3CF000 and the initial atlas ends at the bank boundary.",
       "save": "Uses the standard boss heart-container and dungeon prize state.",
       "provenance": [
         "shared:Sprites/Bosses/manhandla_grotto.asm"

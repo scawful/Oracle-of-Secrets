@@ -36,9 +36,13 @@ python3 Scripts/Proposals/stage_manhandla_arena.py \
 Build from that editable copy for a playable ROM.
 
 The boss art uses Pepeztyle's custom Manhandla sheet provided for this
-revision. The violet bud and crimson open bloom share a 15-color OBJ palette.
-The two-part vertical jaws and three-part side jaws retain the directionality
-of the source with separate open and closed poses.
+revision. The violet guard measures 51×48 pixels. After the jaws fall,
+the 67×55 crimson bloom reveals the existing bright weak point. Both
+forms share the boss's 15-color OBJ3 palette.
+
+The guard, vines, spores, and eight bloom cells stay resident. The
+`manhandla_grotto_bloom` editable asset supplies the other ten cells,
+uploaded into the freed jaw tiles over six VBlank grants.
 
 ## Legacy Manhandla / Big ChuChu dispatcher
 The `manhandla` sprite (ID: `Sprite_Manhandla`, which is `$88`) is a multi-phase boss. It begins as Manhandla, a multi-headed plant-like enemy, and upon the defeat of its individual heads, it transforms into a Big Chuchu. This design creates a dynamic and evolving boss encounter.

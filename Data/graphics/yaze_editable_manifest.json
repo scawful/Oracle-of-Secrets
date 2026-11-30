@@ -4557,6 +4557,72 @@
       }
     },
     {
+      "id": "manhandla_grotto_bloom",
+      "category": "bosses",
+      "label": "Manhandla bloom replacement tiles (OBJ3)",
+      "compiled_4bpp": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_bloom.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_bloom_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_bloom_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import manhandla_grotto_bloom --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "manhandla_grotto_obj3",
+        "label": "Manhandla OBJ3",
+        "editable_palette": true,
+        "pal_file": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal"
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1280,
+        "blocks": [
+          {
+            "name": "slot_3_top",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 128,
+            "height": 16
+          },
+          {
+            "name": "slot_2_last_two_cells",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1280,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "256 B per VBlank",
+        "strict_gutters": true
+      }
+    },
+    {
       "id": "manhandla",
       "category": "bosses",
       "label": "Manhandla D1 Boss Sheet (4p 8 KB 4BPP)",

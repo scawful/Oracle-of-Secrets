@@ -12,6 +12,10 @@
 !ManhandlaSpore = $0A
 !ManhandlaNeckStretch = $12
 !ManhandlaNeckNearWall = $08
+!ManhandlaGuardPieces = 11
+!ManhandlaBloomPieces = 18
+!ManhandlaBloomUpload = $A0
+!ManhandlaBloomReady = $02
 
 pushpc
 !GrottoManhandlaGuard = 0
@@ -41,7 +45,7 @@ GrottoManhandla_TryPrep:
   STZ.w SprAction, X
   STZ.w SprMiscD, X
   STZ.w SprMiscG, X
-  LDA.b #$08 : STA.w SprNbrOAM, X     ; nine flower pieces
+  LDA.b #!ManhandlaGuardPieces-1 : STA.w SprNbrOAM, X
   LDA.b #$01 : STA.w SprFrame, X
   LDA.b #$2D : STA.w SprHitbox, X     ; persistent core hitbox
   LDA.b #$01 : STA.w SprBump, X
@@ -58,14 +62,15 @@ GrottoManhandla_TryRun:
 {
   JSR GrottoManhandla_IsRoom : BCC .other
   PHB : PHK : PLB
-  LDA.l GrottoManhandla_VramState : CMP.b #$01 : BEQ .draw
-    CMP.b #$80 : BCS .done
+  LDA.l GrottoManhandla_VramState : BNE .loaded
     LDA.b $11 : BNE .done
     JSR GrottoManhandla_LoadPalette
     LDA.b #$80 : STA.l GrottoManhandla_VramState
     BRA .done
 
-  .draw
+  .loaded
+    AND.b #$E0 : CMP.b #$80 : BEQ .done
+    LDA.w SprState, X : CMP.b #$06 : BEQ .done ; native head poof owns these frames
     JSR GrottoManhandla_Draw
     JSL Sprite_CheckActive : BCC .done
     LDA.w SprSubtype, X : BEQ .body
@@ -113,7 +118,7 @@ GrottoManhandla_Intro:
     LDA.b #$20 : STA.w SprHitbox, Y
     LDA.b #$01 : STA.w SprBump, Y
     LDA.b #$02 : STA.w SprHealth, Y
-    LDA.b #$80 : STA.w SprGfxProps, Y ; vanish in a short poof, no prize
+    LDA.b #$00 : STA.w SprGfxProps, Y ; use the native poof
     LDA.b #$90 : STA.w SprTileDie, Y
     LDA.b #$80 : STA.w SprDefl, Y
     TXA : PHX : TYX : TAY
@@ -183,6 +188,7 @@ GrottoManhandla_StartBloom:
 {
   LDA.b #!ManhandlaBloom : STA.w SprAction, X
   LDA.b #$38 : STA.w SprTimerD, X
+  LDA.b #!ManhandlaBloomUpload : STA.l GrottoManhandla_VramState
   LDA.b #$35 : JSL Sound_SetSfx2PanLong
   RTS
 }
@@ -190,7 +196,8 @@ GrottoManhandla_StartBloom:
 GrottoManhandla_Bloom:
 {
   LDA.w SprTimerD, X : CMP.b #$1C : BCS .done
-  LDA.b #$00 : STA.w SprFrame, X
+  LDA.l GrottoManhandla_VramState : CMP.b #!ManhandlaBloomReady : BNE .done
+  JSR GrottoManhandla_ShowBloom
   LDA.w SprTimerD, X : BNE .done
     JSR GrottoManhandla_Expose
   .done
@@ -239,11 +246,18 @@ GrottoManhandla_Rush:
 GrottoManhandla_Expose:
 {
   LDA.b #!ManhandlaOpen : STA.w SprAction, X
-  STZ.w SprFrame, X
+  JSR GrottoManhandla_ShowBloom
   STZ.w SprMiscE, X
   LDA.b #$68 : STA.w SprTimerD, X
   LDA.b #$80 : STA.w SprGfxProps, X
   LDA.b #$30 : JSL Sound_SetSfx3PanLong
+  RTS
+}
+
+GrottoManhandla_ShowBloom:
+{
+  STZ.w SprFrame, X
+  LDA.b #!ManhandlaBloomPieces-1 : STA.w SprNbrOAM, X
   RTS
 }
 
@@ -258,6 +272,7 @@ GrottoManhandla_Open:
   LDA.w SprTimerD, X : BNE .done
     LDA.b #$C0 : STA.w SprGfxProps, X
     LDA.b #$01 : STA.w SprFrame, X
+    LDA.b #!ManhandlaGuardPieces-1 : STA.w SprNbrOAM, X
     LDA.b #$40 : STA.w SprTimerD, X
     LDA.b #!ManhandlaGuard : STA.w SprAction, X
   .done
@@ -622,9 +637,8 @@ GrottoManhandla_Abs:
   RTS
 }
 
-; Nine 16x16 pieces make the torso. Jaws and vines consume three pieces
-; front/back or four from either side. Keep the reserved OAM count bounded
-; and clip individual pieces as the actor crosses the camera edges.
+; Draw each pose with its actual OBJ count and clip individual pieces
+; at the camera edges. Jaws and vine joints keep their own reservations.
 GrottoManhandla_Draw:
 {
   REP #$20
@@ -658,12 +672,10 @@ GrottoManhandla_Draw:
   .body_pose
     LDA.w SprFrame, X : BEQ .open
     LDA.b #(.closed_pose-.poses) : STA.b $06
-    BRA .draw_body
+    LDA.b #!ManhandlaGuardPieces : BRA .draw
   .open
-    LDA.b #$00 : STA.b $06
-  .draw_body
-    LDA.b #$09
-    BRA .draw
+    STZ.b $06
+    LDA.b #!ManhandlaBloomPieces : BRA .draw
   .spore
     LDA.b #(.spore_0-.poses) : STA.b $06
     LDA.b $1A : AND.b #$04 : BEQ +
@@ -721,38 +733,42 @@ GrottoManhandla_Draw:
   ; Piece record: signed x, signed y, 16x16 CHR, XOR into priority 3, page 1, OBJ palette 3.
   ; $80-$FF address the dedicated two sheets in sprite Slots 2 and 3.
   .poses
-  db -16,-19,$80,$00,   0,-19,$82,$00,  16,-19,$84,$00
-  db -16, -3,$86,$00,   0, -3,$88,$00,  16, -3,$8A,$00
-  db -16, 13,$8C,$00,   0, 13,$8E,$00,  16, 13,$A0,$00
+  db -25,-24,$E0,$00,    -9,-24,$E2,$00,      7,-24,$E4,$00,    23,-24,$E6,$00
+  db -25, -8,$E8,$00,    -9, -8,$EA,$00,      7, -8,$EC,$00,    23, -8,$EE,$00
+  db   39, -8,$C0,$00,  -25,  8,$C2,$00,    -9,  8,$C4,$00,      7,  8,$C6,$00
+  db   23,  8,$C8,$00,    39,  8,$CA,$00,  -25, 24,$CC,$00,    -9, 24,$CE,$00
+  db     7, 24,$AC,$00,    23, 24,$AE,$00
   .closed_pose
-  db -16,-19,$A2,$00,   0,-19,$A4,$00,  16,-19,$A6,$00
-  db -16, -3,$A8,$00,   0, -3,$AA,$00,  16, -3,$AC,$00
-  db -16, 13,$AE,$00,   0, 13,$C0,$00,  16, 13,$C2,$00
+  db -17,-23,$80,$00,   -1,-23,$82,$00,   15,-23,$84,$00,   31,-23,$86,$00
+  db -17, -7,$88,$00,   -1, -7,$8A,$00,   15, -7,$8C,$00,   31, -7,$8E,$00
+  db -17,  9,$A0,$00,   -1,  9,$A2,$00,   15,  9,$A4,$00
   .spore_0
-  db   0,  0,$EC,$00
+  db   0,  0,$A8,$00
   .spore_1
-  db   0,  0,$EE,$00
+  db   0,  0,$AA,$00
   .north_open
-  db   0, -8,$C6,$80,   0,  8,$C4,$80
+  db   0, -8,$C2,$80,   0,  8,$C0,$80
   .north_closed
-  db   0, -8,$CA,$80,   0,  8,$C8,$80
+  db   0, -8,$C6,$80,   0,  8,$C4,$80
   .east_open
-  db  -3, -1,$CC,$00,   0,  5,$CE,$00,   3, -5,$E0,$00
+  db  -3, -1,$C8,$00,   0,  5,$CA,$00,   3, -5,$CC,$00
   .east_closed
-  db  -4, -2,$E2,$00,  -2,  1,$E4,$00,   4, -1,$E6,$00
+  db  -4, -2,$CE,$00,  -2,  1,$AC,$00,   4, -1,$AE,$00
   .south_open
-  db   0, -8,$C4,$00,   0,  8,$C6,$00
+  db   0, -8,$C0,$00,   0,  8,$C2,$00
   .south_closed
-  db   0, -8,$C8,$00,   0,  8,$CA,$00
+  db   0, -8,$C4,$00,   0,  8,$C6,$00
   .west_open
-  db   3, -1,$CC,$40,   0,  5,$CE,$40,  -3, -5,$E0,$40
+  db   3, -1,$C8,$40,   0,  5,$CA,$40,  -3, -5,$CC,$40
   .west_closed
-  db   4, -2,$E2,$40,   2,  1,$E4,$40,  -4, -1,$E6,$40
+  db   4, -2,$CE,$40,   2,  1,$AC,$40,  -4, -1,$AE,$40
   .mouth_table
   db .north_closed-.poses, .north_open-.poses
   db .east_closed-.poses, .east_open-.poses
   db .south_closed-.poses, .south_open-.poses
   db .west_closed-.poses, .west_open-.poses
+  assert (.closed_pose-.poses)/4 == !ManhandlaBloomPieces
+  assert (.spore_0-.closed_pose)/4 == !ManhandlaGuardPieces
   assert .mouth_table-.poses < 256
 }
 
@@ -802,9 +818,9 @@ GrottoManhandla_DrawNeck:
     PLY : INY
 
     LDA.b $0F : BEQ .done
-    CMP.b #$07 : BCC .short_step
-      SBC.b #$07 : STA.b $0F
-      LDA.b #$07
+    CMP.b #$08 : BCC .short_step
+      SBC.b #$08 : STA.b $0F
+      LDA.b #$08
       BRA .distance
     .short_step
       STZ.b $0F
@@ -840,7 +856,7 @@ GrottoManhandla_DrawNeck:
   .length
   db 11, 16, 16, 16
   .tile
-  db $EA, $E8, $EA, $E8
+  db $A7, $A6, $A7, $A6
   .flip
   db $80, $00, $00, $40
   .bend_start
@@ -879,18 +895,39 @@ GrottoManhandla_LoadPalette:
 GrottoManhandla_NmiUpload:
 {
   PHP
-  JSR GrottoManhandla_IsRoom : BCC .abort
-  LDA.b $10 : CMP.b #$07 : BNE .abort
+  JSR GrottoManhandla_IsRoom : BCS .indoors
+    LDA.b #$00 : STA.l GrottoManhandla_VramState
+  .yield
+    PLP : CLC : RTL
+  .indoors
+  LDA.b $10 : CMP.b #$07 : BNE .yield
   LDA.b $11 : BNE .yield
   REP #$20
   LDA.w #$0100 : JSL NmiArbiter_TrySpend|$800000
   BCS .yield
-  LDA.l GrottoManhandla_VramState : AND.w #$000F
-  XBA : PHA
+  LDA.l GrottoManhandla_VramState
+  BIT.w #$0020 : BNE .bloom
+  AND.w #$000F : XBA : PHA
   LSR A : CLC : ADC.w #$5800 : STA.l $2116
   PLA : CLC : ADC.w #GrottoManhandla_Graphics : STA.l $4302
+  LDA.w #$0100
+  BRA .transfer
+
+  .bloom
+  ; Replace the ten jaw cells. Eight bloom cells and the guard stay resident.
+  AND.w #$000F : ASL A
+  PHX : TAX
+  LDA.l .bloom_vram, X : STA.l $2116
+  LDA.l .bloom_source, X : STA.l $4302
+  LDA.w #$0100
+  CPX.b #$08 : BCC +
+    LSR A
+  +
+  PLX
+
+  .transfer
+  STA.l $4305
   LDA.w #$1801 : STA.l $4300
-  LDA.w #$0100 : STA.l $4305
   SEP #$20
   LDA.b #GrottoManhandla_Graphics>>16 : STA.l $4304
   LDA.b #$01 : STA.l $420B
@@ -899,21 +936,30 @@ GrottoManhandla_NmiUpload:
   LDA.w #$0ADC : STA.l $4302
   SEP #$20
   LDA.l GrottoManhandla_VramState : INC A
-  CMP.b #$90 : BCC +
+  CMP.b #$90 : BNE +
     LDA.b #$01
+  +
+  CMP.b #!ManhandlaBloomUpload+6 : BNE +
+    LDA.b #!ManhandlaBloomReady
   +
   STA.l GrottoManhandla_VramState
   PLP : SEC : RTL
-  .abort
-    LDA.b #$00 : STA.l GrottoManhandla_VramState
-  .yield
-    PLP : CLC : RTL
+  .bloom_vram
+  ; Slot 3's first row of 16x16 cells, then both halves of slot 2 cells 14–15.
+  dw $5C00, $5C80, $5D00, $5D80, $5AC0, $5BC0
+  .bloom_source
+  dw GrottoManhandla_BloomTiles+$000, GrottoManhandla_BloomTiles+$100
+  dw GrottoManhandla_BloomTiles+$200, GrottoManhandla_BloomTiles+$300
+  dw GrottoManhandla_BloomTiles+$400, GrottoManhandla_BloomTiles+$480
 }
 
 GrottoManhandla_Palette:
   incbin "../../Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal"
 GrottoManhandla_CodeEnd:
-assert pc() <= $3CF000, "Grotto Manhandla code exceeds $3CE000-$3CEFFF"
+GrottoManhandla_BloomTiles:
+  incbin "../../Data/graphics/editable/manhandla_grotto/manhandla_grotto_bloom.4bpp"
+assert pc()-GrottoManhandla_BloomTiles == $0500, "Manhandla bloom overlay size changed"
+assert pc() <= $3CF000, "Grotto Manhandla code and bloom overlay exceed $3CE000-$3CEFFF"
 
 org $3CF000 ; @manifest-org-bank=$3C
 GrottoManhandla_Graphics:
