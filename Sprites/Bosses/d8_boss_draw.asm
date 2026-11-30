@@ -34,6 +34,7 @@ Manta_InitArenaAndTwins:
   LDA.w #$0000 : STA.l Manta_IslandX : STA.l Manta_IslandY
   SEP #$20
   LDA.b #$00 : STA.l Manta_FellFlag
+  INC A : STA.l Manta_IntroStep          ; 1 = entry cinematic armed (bank $73)
 
   JSL Manta_StartBossTheme|$800000
 
@@ -86,6 +87,8 @@ Manta_InitArenaAndTwins:
 
 Manta_RunIntroSeal:
 {
+  ; The entry cinematic (Manta_IntroCine_Long) owns the room until Link lands.
+  LDA.l Manta_IntroStep : CMP.b #$05 : BCS + : RTS : +
   JSR Manta_SyncOpenSkyFrame
   JSR Manta_UpdateRidePhysics
 
@@ -1063,17 +1066,15 @@ Manta_UpdateRidePhysics:
   LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
   LDA.b $20 : CLC : ADC.w #$000C : STA.b $02
 
-  ; 1. Mother Manta 0 ride check (|dx| <= 62, |dy| <= 32 vs Manta_MotherPrev; 160x96 BG2 body)
+  ; 1. Mother Manta 0 ride check (160x96 BG2 body vs Manta_MotherPrev)
   LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .chk_gale
   ; Her body stays ground while it is under Link: leaving (Exit) she carries him
   ; until the viewport clamp holds him at the edge and her back slides out from
   ; under him; flying back in (Return) he can land on her again. Parked off
   ; screen (Away, MPat 4) she is never ground.
   LDA.l Manta_MPat : AND.w #$00FF : CMP.w #$0004 : BEQ .chk_gale
-  LDA.b $00 : SEC : SBC.l Manta_MotherPrevX : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #63 : BCS .chk_gale
-  LDA.b $02 : SEC : SBC.l Manta_MotherPrevY : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #33 : BCS .chk_gale
+  ; Ground is her drawn body (row widths from the art, Manta_OnBody_Long), not a box.
+  LDY.b #$00 : JSL Manta_OnBody_Long|$800000 : BCC .chk_gale
     LDA.l Manta_X+0 : SEC : SBC.l Manta_MotherPrevX
     CLC : ADC.b $22 : STA.b $22
     LDA.l Manta_Y+0 : SEC : SBC.l Manta_MotherPrevY
@@ -1084,12 +1085,9 @@ Manta_UpdateRidePhysics:
     BRL .store_prev
 
   .chk_gale
-  ; 2. Gale Azure Manta 1 ride check (|dx| <= 30, |dy| <= 22 vs Manta_GalePrev; 64x48 OAM body)
+  ; 2. Gale Azure Manta 1 ride check (her 64x48 OAM body, row widths from the art)
   LDA.l Manta_HP+1 : AND.w #$00FF : BEQ .chk_pad
-  LDA.b $00 : SEC : SBC.l Manta_GalePrevX : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #31 : BCS .chk_pad
-  LDA.b $02 : SEC : SBC.l Manta_GalePrevY : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #23 : BCS .chk_pad
+  LDY.b #$01 : JSL Manta_OnBody_Long|$800000 : BCC .chk_pad
     LDA.l Manta_X+2 : SEC : SBC.l Manta_GalePrevX
     CLC : ADC.b $22 : STA.b $22
     LDA.l Manta_Y+2 : SEC : SBC.l Manta_GalePrevY

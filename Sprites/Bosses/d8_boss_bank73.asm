@@ -236,3 +236,246 @@ Manta_OpenSky_Long:
     CMP.w #-4 : BCS + : LDA.w #-4 : +
     RTS
 }
+
+; =========================================================
+; Ground shape (scawful 2026-11-30: "improved collision ... not allowing the
+; player to stand in mid air"). A carrier is ground only under its drawn body:
+; one half-width per 8 px row, measured from the art (d8_solar_mother_bg2.4bpp,
+; the Gale's hover pose in d8_gyorg_obj.4bpp) with a few px of edge inset. The
+; old boxes counted the sky beside the Mother's head and tail and above the
+; Gale's horns as ground, and missed the tips of the Mother's wings.
+; ---------------------------------------------------------
+; Entry M=16, X=8 (Manta_UpdateRidePhysics), Y = 0 Mother / 1 Gale, $00/$02 =
+; Link's centre ($22+8, $20+12). Tested point: his feet ($20+18). Out: carry
+; set = on her back. A changed; X, Y kept; scratch $04.
+Manta_OnBody_Long:
+{
+  PHX
+  TYA : ASL #2 : TAX                    ; X = carrier offset in the prev X/Y pairs
+  LDA.b $02 : CLC : ADC.w #$0006 : SEC : SBC.l Manta_MotherPrevY, X
+  CPY.b #$00 : BNE .gale
+    CLC : ADC.w #48 : CMP.w #96 : BCS .no
+    LSR #3 : BRA .row
+  .gale
+    CLC : ADC.w #24 : CMP.w #48 : BCS .no
+    LSR #3 : CLC : ADC.w #12
+  .row
+  PHX : TAX
+  LDA.l Manta_BodyHalfW, X : AND.w #$00FF : STA.b $04
+  PLX
+  LDA.b $00 : SEC : SBC.l Manta_MotherPrevX, X : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.b $04 : BCS .no
+  PLX : SEC : RTL
+  .no
+  PLX : CLC : RTL
+}
+
+; Half-widths per 8 px row from the body's top: Mother rows -48..+47 (12), Gale
+; rows -24..+23 (6). 0 = no ground in that row (horns, tail tip).
+Manta_BodyHalfW:
+  db  0,  0, 22, 24, 32, 46, 68, 60, 54, 32, 10,  0 ; Mother (BG2, 160x96)
+  db  0, 10, 15, 18, 22, 12                         ; Gale (OAM, 64x48)
+
+; =========================================================
+; Entry cinematic (scawful 2026-11-30: "have link fall and then show cinematic
+; of the manta flying before link falls onto it"). Link is held above the
+; screen while the Mother rises out of the clouds below and the Gale sweeps in
+; from the right; then he falls onto the Mother's back with the native pit
+; landing (Module07_07 $B0 = $10, gated by D8Intro_LandGate).
+;   hole drop ($A6 hole -> $96): the fall's own fade-in, then the fly-in.
+;   door / warp: the screen goes dark during the door scroll, the whole sky
+;     tilemap is uploaded in 8 frames (a door scroll uploads only the quadrant it
+;     shows; the drifting sky then wrapped into the old room's tiles), then the
+;     same fall module runs so both routes land the same way.
+; Steps (Manta_IntroStep): 1 wait, 2 upload, 3 fly-in, 4 drop, 5 done.
+; Called from Sprite_D8Boss_Long while SprAction = 0; M=8 X=8, X = boss slot
+; (kept), DBR = the boss bank.
+; ---------------------------------------------------------
+!Intro_Wait   = $01
+!Intro_Upload = $02
+!Intro_Fly    = $03
+!Intro_Drop   = $04
+!Intro_Done   = $05
+!Intro_FlyLen = 112                    ; fly-in frames before the drop
+
+Manta_IntroCine_Long:
+{
+  PHX
+  LDA.l Manta_IntroStep : DEC A : CMP.b #$04 : BCS .out
+  ASL A : TAX
+  JMP (.steps, X)
+  .out
+  PLX : RTL
+  .steps : dw .wait, .upload, .fly, .drop
+
+  .wait
+  JSR Manta_IntroPark
+  LDA.b $10 : CMP.b #$07 : BNE .out
+  LDA.b $11 : CMP.b #$07 : BNE .not_fall
+    LDA.b $B0 : CMP.b #$10 : BNE .out    ; hole: fade-in done, landing held
+    BRL .start_fly
+  .not_fall
+  CMP.b #$02 : BNE .not_door
+    LDA.b $13 : BEQ .out                 ; door scroll: fade the old room out
+    DEC.b $13 : BRA .out
+  .not_door
+  CMP.b #$00 : BNE .out                  ; warp fade etc.: wait for control
+    STZ.b $13
+    LDA.b #!Intro_Upload : STA.l Manta_IntroStep
+    LDA.b #$00 : STA.l Manta_IntroT
+    BRA .out
+
+  .upload
+  STZ.b $13
+  LDA.b #$0C : STA.b $4B                 ; Link hidden until the drop
+  ; Vanilla quadrant builders (Module07_07 states 06-0D, same order): even =
+  ; BG1 at $045C, odd = BG2 then $045C += 4; quadrants TL, TR, BL, BR with
+  ; $0418 = 0. Each queues 2 KB for the NMI tilemap DMA ($17 = 1).
+  LDA.l Manta_IntroT : BNE +
+    STZ.w $0418 : STZ.w $0419 : STZ.w $045C : STZ.w $045D
+    LDA.b #$00
+  +
+  CMP.b #$08 : BCS .to_fall
+  PHB : PEA $0000 : PLB : PLB          ; their tables are read with DBR = $00
+  LSR A : BCS +
+    JSL $0091D3                        ; TilemapPrep_NotWaterOnTag (BG1, $7E4000)
+    BRA ++
+  +
+    JSL $00913F                        ; Underworld_PrepareNextRoomQuadrantUpload (BG2)
+  ++
+  PLB
+  LDA.l Manta_IntroT : INC A : STA.l Manta_IntroT
+  BRA .out
+  .to_fall
+  ; Same state the hole drop arrives in (Module11_02 / pit fall values).
+  ; $0200 = 0: Module07_07 reloads the tile attributes in its stages (0-5)
+  ; and its last step waits for 5; another value would index past them.
+  STZ.w $0200
+  LDA.b #$04 : STA.b $5A
+  LDA.b #$03 : STA.b $5B
+  LDA.b #$10 : STA.b $57
+  LDA.b #$10 : STA.b $B0
+  LDA.b #$07 : STA.b $11
+
+  .start_fly
+  LDA.b #!Intro_Fly : STA.l Manta_IntroStep
+  LDA.b #$00 : STA.l Manta_IntroT
+  LDA.b #$2D : STA.w $012E               ; low wind rumble (SFX2.2D)
+  BRL .out
+
+  .fly
+  LDA.b $13 : CMP.b #$0F : BCS + : INC.b $13 : +   ; door route fades in here
+  LDA.l Manta_IntroT : INC A : STA.l Manta_IntroT
+  CMP.b #64 : BNE +
+    LDA.b #$0C : STA.w $012E             ; her cry as she levels out
+  +
+  JSR Manta_IntroEase
+  JSL Manta_SyncOpenSkyFrame_Long|$800000
+  LDA.l Manta_IntroT : CMP.b #!Intro_FlyLen : BCC .fly_out
+    ; Drop: Link falls from above the screen top onto her back.
+    REP #$20
+    LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
+    LDA.l Manta_Y+0 : SEC : SBC.w #$0010 : STA.b $51
+    STA.b $20
+    SEP #$20
+    ; The landing's tile check must find floor: the room's attributes are all
+    ; pit ($01E9 sky). The ride physics redoes the patch once he stands.
+    JSL Manta_WriteGroundBlock|$800000
+    REP #$20
+    LDA.l Manta_OriginY : SEC : SBC.w #$0010 : STA.b $20
+    SEP #$20
+    LDA.b #!Intro_Drop : STA.l Manta_IntroStep
+  .fly_out
+  BRL .out
+
+  .drop
+  JSL Manta_SyncOpenSkyFrame_Long|$800000
+  LDA.b $11 : BNE .drop_out              ; still falling / settling
+    LDA.b #!Intro_Done : STA.l Manta_IntroStep
+    LDA.b #36 : STA.l Manta_BlowTimer    ; a beat on her back, then the fight
+  .drop_out
+  BRL .out
+}
+
+; Mother below the screen, Gale off its right edge (start of the fly-in). M=8.
+Manta_IntroPark:
+{
+  REP #$20
+  ; (The prev X/Y keep Manta_InitArenaAndTwins' start spot, where the fly-in
+  ; ends: the first ride check after the landing then sees no carry delta.)
+  LDA.l Manta_OriginX : CLC : ADC.w #$0080 : STA.l Manta_X+0
+  LDA.l Manta_OriginY : CLC : ADC.w #$0160 : STA.l Manta_Y+0
+  LDA.l Manta_OriginX : CLC : ADC.w #$0150 : STA.l Manta_X+2
+  LDA.l Manta_OriginY : CLC : ADC.w #$0010 : STA.l Manta_Y+2
+  LDA.w #$0000 : STA.l Manta_Bg2Hofs     ; body off screen ($96 BG2 is blank there)
+  LDA.w #$0180 : STA.l Manta_Bg2Vofs
+  SEP #$20
+  RTS
+}
+
+; One fly-in frame: each Manta closes 1/16 of the way (at least 1 px) to the
+; spot the fight starts from (Manta_InitArenaAndTwins). M=8.
+Manta_IntroEase:
+{
+  REP #$20
+  LDA.l Manta_OriginY : CLC : ADC.w #$0094 : STA.b $04
+  LDX.b #$00 : JSR .axis_y
+  LDA.l Manta_OriginX : CLC : ADC.w #$00C8 : STA.b $04
+  LDX.b #$02 : JSR .axis_x
+  LDA.l Manta_OriginY : CLC : ADC.w #$0060 : STA.b $04
+  JSR .axis_y
+  SEP #$20
+  RTS
+
+  ; M=16. X = 0 Mother / 2 Gale, $04 = target.
+  .axis_x
+  LDA.l Manta_X, X : JSR .step : STA.l Manta_X, X
+  RTS
+  .axis_y
+  LDA.l Manta_Y, X : JSR .step : STA.l Manta_Y, X
+  RTS
+  .step
+  STA.b $06
+  SEC : SBC.b $04 : BEQ .at
+  BMI .below
+    LSR #4 : INC A : EOR.w #$FFFF : INC A : BRA .add
+  .below
+    EOR.w #$FFFF : INC A : LSR #4 : INC A
+  .add
+  CLC : ADC.b $06
+  RTS
+  .at
+  LDA.b $06
+  RTS
+}
+
+; Module07_07_10 calls the pit landing here ($028EE0). In room $96 with the boss
+; up and its cinematic before the drop, Link stays hidden above the screen and
+; the landing waits; otherwise the vanilla landing runs. M=8 X=8.
+pushpc
+assert read4($028EE0) == $07952022, "Module07_07_10 pit landing call moved"
+org $028EE0 ; @hook module=Sprites name=D8Intro_LandGate kind=jsl target=D8Intro_LandGate expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL D8Intro_LandGate
+pullpc
+
+D8Intro_LandGate:
+{
+  LDA.b $A0 : CMP.b #$96 : BNE .land
+  LDA.b $A1 : BNE .land
+  LDA.l Manta_IntroStep : BEQ .land
+  CMP.b #!Intro_Drop : BCS .land
+  PHX
+  LDX.b #$0F
+  .find
+    LDA.w SprType, X : CMP.b #Sprite_D8Boss : BNE +
+    LDA.w SprState, X : BNE .hold
+    +
+    DEX : BPL .find
+  PLX
+  .land
+  JML $079520                          ; HandleUnderworldLandingFromPit
+  .hold
+  PLX
+  LDA.b #$0C : STA.b $4B
+  RTL
+}

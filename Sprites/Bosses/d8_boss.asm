@@ -173,6 +173,11 @@ Sprite_D8Boss_Long:
   LDA.w SprState, X : CMP.b #$09 : BEQ .is_active
     BRL .skip_draw
   .is_active
+    ; Entry cinematic (bank $73): runs in the transition submodules too, where
+    ; Sprite_CheckActive keeps Sprite_D8Boss_Main from running.
+    LDA.w SprAction, X : BNE +
+      JSL Manta_IntroCine_Long|$800000
+    +
     ; Door entry: until the scroll starts ($B0 < 8) the old room is still on
     ; screen, so no boss OAM or palette rows yet (they would land on it). From
     ; the scroll on, the room's BG rows go live here (the Abyss GBC palette

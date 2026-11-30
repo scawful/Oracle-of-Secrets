@@ -825,6 +825,8 @@ Manta_PadNextAnchor:
 ; Carry set when the pad is drawn this frame (up, or the "on" half of the blink).
 Manta_PadVisible_Long:
 {
+  ; Hidden while the entry cinematic waits/uploads (steps 1-2): the sky is not up yet.
+  LDA.l Manta_IntroStep : DEC A : CMP.b #$02 : BCC .no
   LDA.l Manta_PadState : BEQ .yes
   CMP.b #$01 : BNE .no
   LDA.b $1A : AND.b #$04 : BEQ .yes
