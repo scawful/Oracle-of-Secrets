@@ -533,6 +533,7 @@ def _build_walls_for_kit(
     allowed_wall_chars: set[int] | None = None,
     include_lower_and_diags: bool = True,
     include_lower_diags: bool = True,
+    trim_tile_type: int = 0x01,
 ) -> dict[str, list[str]]:
     ln, ls, lw, le = _compact_lower_ledges(wn, ws, ww, we)
     floor_tile = [[3] * 8 for _ in range(8)]
@@ -559,7 +560,9 @@ def _build_walls_for_kit(
     words["061"] = reg_block(ww, 5, lambda r, c: 0x00 if c == 3 else 0x01, col_major=False)
     words["062"] = reg_block(we, 5, lambda r, c: 0x00 if c == 0 else 0x01, col_major=False)
 
-    solid_w = alloc.alloc_tile([[4] * 8 for _ in range(8)], 5, "wall", wall_slots, tile_type=0x01, allowed_chars=allowed_wall_chars)
+    # 034/071 are vanilla carpet trim: floor in rooms that use it as a dais rim (D3 $56
+    # Meadow Blade chest), so kits with such rooms pass trim_tile_type=0x00.
+    solid_w = alloc.alloc_tile([[4] * 8 for _ in range(8)], 5, "wall", wall_slots, tile_type=trim_tile_type, allowed_chars=allowed_wall_chars)
     words["034"] = [solid_w]
     words["071"] = [solid_w]
 
@@ -938,7 +941,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     c_we = _crop_sheet(mc01, 192, 96, 4, 2, MC01_WALL_RGB, hflip=True)
     c_words = _build_walls_for_kit(
         castle_alloc, c_wn, c_ws, c_ww, c_we, (1, 2, 0), floor_pal_idx=3,
-        include_lower_diags=False,
+        include_lower_diags=False, trim_tile_type=0x00,
     )
 
     # Castle doors: genuine minish_castle_01.png crimson arched doors + upright locks/bars + Grandexit_S
