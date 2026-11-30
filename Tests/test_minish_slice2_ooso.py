@@ -554,6 +554,50 @@ Test_PatternGrid_PreserveFF:
         finally:
             h.close()
 
+    def test_06_asm_placement_lists_stamp_colmap(self) -> None:
+        """expanded_object_placements.asm lists stamp layer 0 after the room's own three lists."""
+
+        def col(h: tdtp.MiniSnesHarness, x: int, y: int) -> int:
+            return h.ram[0x12000 + y * 64 + x]
+
+        h = self._harness()
+        try:
+            # $4A: upright pot (40,48) and two root crevices (51,15) + (55,15).
+            h.ram[0x12000:0x14000] = bytearray(0x2000)
+            self._run_room_collision(h, 0x004A, b"")
+            self.assertEqual(col(h, 40, 48), 0x27)
+            self.assertEqual(col(h, 41, 49), 0x64)
+            self.assertEqual(col(h, 42, 50), 0x64)
+            self.assertEqual(col(h, 43, 51), 0x27)
+            for x in range(51, 59):
+                for y in range(15, 18):
+                    self.assertEqual(col(h, x, y), 0x65, (x, y))
+            self.assertEqual(col(h, 51, 18), 0x00)
+
+            # $4B: east-wall arch (H-flip variant) at (25,16), south-wall arch (V-flip) at (46,26).
+            h.ram[0x12000:0x14000] = bytearray(0x2000)
+            self._run_room_collision(h, 0x004B, b"")
+            self.assertEqual([col(h, x, 16) for x in range(25, 28)], [0x01, 0x01, 0x01])
+            self.assertEqual([col(h, x, 17) for x in range(25, 28)], [0x65, 0x65, 0x01])
+            self.assertEqual([col(h, x, 17) for x in range(37, 40)], [0x01, 0x65, 0x65])
+            self.assertEqual([col(h, x, 26) for x in range(46, 50)], [0x01, 0x65, 0x65, 0x01])
+            self.assertEqual([col(h, x, 28) for x in range(46, 50)], [0x01, 0x01, 0x01, 0x01])
+            self.assertEqual([col(h, x, 38) for x in range(46, 50)], [0x01, 0x65, 0x65, 0x01])
+
+            # $5B: the arena exit arch is NO_COL, so collision stays untouched.
+            h.ram[0x12000:0x14000] = b"\x5A" * 0x2000
+            self._run_room_collision(h, 0x005B, b"")
+            for x in range(46, 50):
+                for y in range(57, 60):
+                    self.assertEqual(col(h, x, y), 0x5A, (x, y))
+
+            # A room with no list is untouched.
+            h.ram[0x12000:0x14000] = b"\x5A" * 0x2000
+            self._run_room_collision(h, 0x00DA, b"")
+            self.assertEqual(bytes(h.ram[0x12000:0x13000]), b"\x5A" * 0x1000)
+        finally:
+            h.close()
+
 
 if __name__ == "__main__":
     unittest.main()

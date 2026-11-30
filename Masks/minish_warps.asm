@@ -862,16 +862,19 @@ MinishDoor_WarpTable:
   ; Forest of Dreams ($58) Option A Canopy Tree-House small door -> Minish house ($014D), Minish-only.
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0058,50,51,30,31,$00,!MINISH_WARP_DST_OOSR,$014D,$1A78,$2998,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014D,14,17,54,55,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
-  ; Mushroom Grotto (D1) roots holes in the walled N8 doorway (x47-48, rows 27-38). Each leads into a
-  ; MinishTinyRoom box, so Link lands on plain floor 2+ tiles clear of the hole (decisions.org 2026-11-30, v4).
-  ; $4B NE -> SE Magic Mushroom chamber, and back.
+  ; Mushroom Grotto (D1) v4 Minish wall arches (OOSO $013/$014, drawn from expanded_object_placements.asm).
+  ; Link lands on plain floor 2+ tiles clear of each hole (decisions.org 2026-11-30, v4).
+  ; $4B Lamp room (NW) east-wall arch (x25-26, rows 17-18) <-> NE west-wall arch (x38-39, rows 17-18).
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,25,26,17,18,$06,!MINISH_WARP_DST_OOSR,$004B,$1740,$0880,$06)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,38,39,17,18,$04,!MINISH_WARP_DST_OOSR,$004B,$16A8,$0880,$04)
+  ; $4B NE -> SE Magic Mushroom chamber, and back (Link is full size in the chamber, so the way back fits both).
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,46,49,25,26,$02,!MINISH_WARP_DST_OOSR,$004B,$1770,$0938,$02)
-  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,46,49,39,40,$00,!MINISH_WARP_DST_OOSR,$004B,$1770,$08B0,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$004B,46,49,39,40,$00,!MINISH_WARP_DST_OOSR,$004B,$1770,$08B0,$00)
   ; $3B NE roots -> Giant Helmet ChuChu arena in its own room $5B (east hall, lands at x47 y52 facing up).
   ; The UW->UW warp blacks out and loads $5B, so the arena can load its own props sheet. Walking down
   ; into the arena's bottom wall (x46-49, rows 57-58) returns to $3B NE above the roots.
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$003B,46,49,25,26,$02,!MINISH_WARP_DST_OOSR,$005B,$1770,$0B90,$00)
-  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$005B,46,49,57,58,$02,!MINISH_WARP_DST_OOSR,$003B,$1770,$06B0,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$005B,46,49,57,58,$02,!MINISH_WARP_DST_OOSR,$003B,$1770,$06B0,$00)
   dw !MINISH_WARP_END
 
 MinishWarps_Bank62End:
