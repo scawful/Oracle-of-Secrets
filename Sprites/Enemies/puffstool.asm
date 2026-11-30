@@ -179,22 +179,20 @@ Puffstool_SpawnSpores:
 ; =========================================================
 
 ; ==============================================================================
-; Bank $68 Slot-3 Low-Half 4-Stage Metered NMI 4BPP VRAM Streamer ($5C00..$5DFF)
+; Bank $6B Slot-3 Low-Half 4-Stage Metered NMI 4BPP VRAM Streamer ($5C00..$5DFF)
 ; + Relocated Sprite_Puffstool_Draw_Long (frees ~200 B in tight Bank $32!)
 ; Upgrades Puffstool ($C0..$DF) to 14-color 4BPP on Universal LW SP4 (0 B CGRAM)
 ; while leaving Slot-3 High Half ($E0..$FF, $5E00..$5FFF) 100% untouched for
 ; co-resident CrystalSwitch ($1E), SpikeBlock ($8A), and Room $123 Ravio ($BB)!
-; Hardware Constraint: Bank $68 (>=$40) does NOT mirror LowRAM/IO — keep DBR=$00!
+; Hardware Constraint: Bank $6B (>=$40) does NOT mirror LowRAM/IO — keep DBR=$00!
 ; ==============================================================================
 pushpc
-org $68E000 ; @manifest-org-bank=$68
-if defined("StretchMushroom_Bank68End")
-  assert StretchMushroom_Bank68End <= $68E000, "StretchMushroom overlapped Puffstool Bank $68 slice ($68E000)"
-endif
+; After Wayward MC Cast, before AbyssGbcSpr ($6BF000).
+org $6BE400 ; @manifest-org-bank=$6B
 
-Puffstool_Bank68Start:
+Puffstool_BankStart:
 
-; Bank $68 Draw Routine (DBR=$00, tables read via .l; returns Carry SET if off-screen)
+; Bank $6B Draw Routine (DBR=$00, tables read via .l; returns Carry SET if off-screen)
 Sprite_Puffstool_Draw_Long:
 {
   PHB : LDA.b #$00 : PHA : PLB
@@ -465,7 +463,7 @@ Puffstool_GfxEnd:
 assert Puffstool_GfxEnd-Puffstool_GfxStart == $0400, "Puffstool low-half 4BPP GFX must be 1024 bytes"
 assert (Puffstool_GfxStart>>16) == ((Puffstool_GfxEnd-1)>>16), "Puffstool GFX crossed bank"
 
-Puffstool_Bank68End:
-print "Puffstool Bank $68 end PC: ", pc, " (", dec(Puffstool_Bank68End-Puffstool_Bank68Start), " bytes)"
-assert pc() <= $68F000, "Puffstool exceeded Bank $68 slice ($68E000..$68EFFF before colorsub_lut)"
+Puffstool_BankEnd:
+print "Puffstool Bank $6B end PC: ", pc, " (", dec(Puffstool_BankEnd-Puffstool_BankStart), " bytes)"
+assert pc() <= $6BF000, "Puffstool exceeded Bank $6B slice ($6BE400..$6BEFFF before AbyssGbcSpr)"
 pullpc

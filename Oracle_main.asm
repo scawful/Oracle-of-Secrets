@@ -383,7 +383,7 @@ pullpc
       if defined("SLINGSHOT_NMI_UPLOAD")
         LDA.l Slingshot_NmiPending : BEQ .try_abyss_items_fx
           JSL Slingshot_NmiUpload|$800000
-          BCS .done_custom_dma
+          BCC + : BRL .done_custom_dma : +
       endif
     .try_abyss_items_fx
       if defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")

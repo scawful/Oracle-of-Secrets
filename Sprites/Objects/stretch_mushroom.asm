@@ -30,7 +30,7 @@
 ;   SprTimerA, X = Recoil wobble timer (Action 3)
 ;
 ; Bank placement:
-;   - Entire module (code + NMI streamer + 2,048 B GFX): Bank $68 ($68C000..$68DFFF, 0 B in $2B/$2A/$32/$6D)
+;   - Entire module (code + NMI streamer + 2,048 B GFX): Bank $6F ($6FA900..$6FBFFF, 0 B in $2B/$2A/$32/$6D)
 ; ==============================================================================
 
 !SPRID                      = Sprite_StretchMushroom
@@ -72,14 +72,15 @@
 
 ; ==============================================================================
 ; Entire Stretch-Mushroom module (code + NMI streamer + 2,048 B 4BPP GFX) lives
-; in Bank $68 ($68C000..$68DFFF) — 0 bytes in Bank $32/$30/$31/$2C/$2B!
-; Hardware Constraint: Bank $68 (>=$40) does NOT mirror LowRAM/IO, so _Prep and
+; in Bank $6F ($6FA900..$6FBFFF; moved from $68C000, now WallSel_SlotSrc) — 0 bytes in Bank $32/$30/$31/$2C/$2B!
+; Hardware Constraint: Bank $6F (>=$40) does NOT mirror LowRAM/IO, so _Prep and
 ; _Long set DBR = $00 (`LDA #$00 : PHA : PLB`) for all LowRAM `.w` accesses and
 ; read local ROM tables via `.l` long addressing.
 ; ==============================================================================
 pushpc
-org $68C000 ; @manifest-org-bank=$68
-StretchMushroom_Bank68Start:
+; After AbyssGbcEnm, before d4_living_water ($6FC000).
+org $6FA900 ; @manifest-org-bank=$6F
+StretchMushroom_BankStart:
 StretchMushroom_CodeStart:
 
 ; ------------------------------------------------------------------------------
@@ -1050,7 +1051,7 @@ StretchMushroom_GfxEnd:
 assert StretchMushroom_GfxEnd-StretchMushroom_GfxStart == $0800, "StretchMushroom 4BPP GFX must be 2048 bytes"
 assert (StretchMushroom_GfxStart>>16) == ((StretchMushroom_GfxEnd-1)>>16), "StretchMushroom GFX crossed bank"
 
-StretchMushroom_Bank68End:
-print "StretchMushroom Bank $68 end PC: ", pc, " (", dec(StretchMushroom_Bank68End-StretchMushroom_Bank68Start), " bytes)"
-assert pc() <= $68E000, "StretchMushroom exceeded Bank $68 slice ($68C000..$68DFFF)"
+StretchMushroom_BankEnd:
+print "StretchMushroom Bank $6F end PC: ", pc, " (", dec(StretchMushroom_BankEnd-StretchMushroom_BankStart), " bytes)"
+assert pc() <= $6FC000, "StretchMushroom exceeded Bank $6F slice ($6FA900..$6FBFFF, d4_living_water at $6FC000)"
 pullpc
