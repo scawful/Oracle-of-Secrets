@@ -26,7 +26,7 @@
    "remap_from": "0x0A",
    "copy_of": "0x0A",
    "source": "s1_shrine_wisdom.slot0.txt",
-   "decoded_sha256": "6c3acb34c49ef98be09b8c07866a73f835be7da44973d9357e45059b9b1c57e8"
+   "decoded_sha256": "9c9d2d0192f453e0520fc41755dada0c53ebe076c38c2ce4ad9a72fcddf77a60"
   },
   {
    "slot": 1,
@@ -34,7 +34,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "s1_shrine_wisdom.slot1.txt",
-   "decoded_sha256": "8d8a4b94b4f126b32a83038928076ea699425db6b810d39ce18f8375f918c450"
+   "decoded_sha256": "290e759c0ae33e7c9290ee05e95bafa8e6b1093f5689f3e2aa08c69a6eb3a6cf"
   },
   {
    "slot": 3,

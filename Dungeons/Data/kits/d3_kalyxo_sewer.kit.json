@@ -24,7 +24,7 @@
    "remap_from": "0x07",
    "copy_of": "0x07",
    "source": "d3_kalyxo_sewer.slot3.txt",
-   "decoded_sha256": "01199cbf38309dd51322720d22046d86e02017bb8d82a6f9ea5afd2f3c8adad9"
+   "decoded_sha256": "a604bf0a5c5dbfee18cf2725e4932328cf44e3bb5ae794ffb43bad79b7d16bcb"
   }
  ],
  "sync_streams": [
