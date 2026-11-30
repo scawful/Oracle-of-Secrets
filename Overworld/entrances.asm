@@ -502,7 +502,7 @@ FindEntrance:
   LDA.l Overworld_ExpandedEntranceID, X
 
   .commit_entrance_id
-if !ENABLE_D3_PRISON_SEQUENCE == 1 && !DISABLE_DUNGEON == 0
+if !DISABLE_DUNGEON == 0
   JSL D3Prison_WingEntranceAllowed : BCC .no_entrance_found
 endif
 if defined("EON_JABU_QUEST")

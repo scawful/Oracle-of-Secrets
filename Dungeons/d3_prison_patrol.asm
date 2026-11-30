@@ -2,7 +2,6 @@
 ; Exact initial positions acquire transient markers; no extra sprite or SRAM.
 ; Bank $73 does not mirror LowRAM, so helpers bind DB=$00 explicitly and only
 ; map Bank $73 transiently around local ROM table reads.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 !D3Prison_PatrolUpper = $E3
 !D3Prison_PatrolLower = $E4
@@ -487,4 +486,3 @@ org $05C227 ; @hook module=Dungeons name=D3Prison_PatrolDispatch kind=jml target
 assert pc() == $05C22B
 pullpc
 
-endif

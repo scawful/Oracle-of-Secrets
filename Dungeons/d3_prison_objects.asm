@@ -1,7 +1,6 @@
 ; Type-1 custom object 0x6E handler in Bank $73 tail (invoked via ExpandedObject3 in Bank $01).
 ; Subtype 0: prison wood table (room $64). Subtype 1: Minish cell wall hole (room $65).
 ; Subtypes >= 2 return immediately without touching [$BF],Y.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 ; Entered M16/X16 from Bank $01 RoomDraw via ExpandedObject3 (JSL).
 ; [$BF] is a 24-bit DP pointer to the tilemap buffer; Y is current offset.
@@ -65,4 +64,3 @@ CustomObjectHandler3:
       incbin Objects/Data/minish_wall_hole.bin
 }
 
-endif

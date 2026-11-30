@@ -16,13 +16,11 @@ LoadCheckpointOrWorld:
   STZ.w GanondorfFight
   STZ.w BossReinject
   STZ.w FinaleBeat
-if !ENABLE_D3_PRISON_SEQUENCE == 1
-  if defined("D3_PRISON_ASM_LINKED")
-    if !DISABLE_DUNGEON == 0
-      JSL D3Prison_TryResumeLoadCheckpoint : BCC +
-        JML $028208 ; LoadUnderworldRoomRebuildHUD -> Module06 loader
-      +
-    endif
+if defined("D3_PRISON_ASM_LINKED")
+  if !DISABLE_DUNGEON == 0
+    JSL D3Prison_TryResumeLoadCheckpoint : BCC +
+      JML $028208 ; LoadUnderworldRoomRebuildHUD -> Module06 loader
+    +
   endif
 endif
   LDA.l SpawnPoint : CMP.b #!Spawn_GoronCheckpoint : BNE .legacy

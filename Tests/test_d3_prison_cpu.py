@@ -407,11 +407,9 @@ class TestD3PrisonCpu(unittest.TestCase):
 
         cand_rom = td / "d3_candidate_assembled.sfc"
         cand_sym = td / "d3_candidate_assembled.sym"
-        def_rom = td / "d3_default_assembled.sfc"
-        for out_rom, flags in (
-            (cand_rom, ["--enable", "ENABLE_D3_PRISON_SEQUENCE"]),
-            (def_rom, []),
-        ):
+        # The prison is always built: the default build is the candidate.
+        def_rom = cand_rom
+        for out_rom, flags in ((cand_rom, []),):
             proc = subprocess.run(
                 [
                     "bash", str(build_sh), "168",
@@ -522,7 +520,7 @@ class TestD3PrisonCpu(unittest.TestCase):
         # ($E6 W3 now holds the Abyss Minish dungeon props, a9d14dd9c; the prison never used it).
         self.assertEqual(self.rom[snes_to_pc(0x00E58B) : snes_to_pc(0x00E58F)], b"\xC2\x20\xA0\x3F")
         self.assertEqual(self.rom[snes_to_pc(0x00D783) : snes_to_pc(0x00D788)], b"\x9C\x12\x04\xAB\x6B")
-        fc_stream = self._sym("SourceGlobalSheet_FC_d3_prison_sequence")
+        fc_stream = self._sym("SourceGlobalSheet_FC")
         w3_fc_idx = 3 * 0x20 + (0xFC - 0xDF)
         fc_ptr = (
             (self.rom[snes_to_pc(0x5DFC00 + w3_fc_idx)] << 16)
@@ -1173,10 +1171,10 @@ class TestD3PrisonCpu(unittest.TestCase):
                 self.assertEqual(m.cpu.a & 0xFF, want)
                 self.assertEqual(m.get(0x7EC2FF), want)
 
-        # Source-backed OOSG W3 $FC (spr $89 -> SourceGlobalSheet_FC_d3_prison_sequence):
+        # Source-backed OOSG W3 $FC (spr $89 -> SourceGlobalSheet_FC):
         # verify GfxSheet_GetPtr_Spr / SprCA resolve Y=$89 in Dungeon ($1B=1) to the compiled LZ2 stream,
         # whose decompressed 3bpp data preserves all 58 Armos ($1D) tiles and places Blade ($36) tiles in $CE-$EF.
-        fc_addr = self._sym("SourceGlobalSheet_FC_d3_prison_sequence")
+        fc_addr = self._sym("SourceGlobalSheet_FC")
         for helper, dp_base in (("GfxSheet_GetPtr_Spr", 0x00), ("GfxSheet_GetPtr_SprCA", 0xC8)):
             m = self._new()
             m.put(0x7E001B, 1)
@@ -1590,13 +1588,13 @@ class TestD3PrisonCpu(unittest.TestCase):
             self.assertEqual(
                 self.default_rom[tbl_pc : tbl_pc + 2],
                 b"\x65\x00",
-                "Default build (ENABLE_D3_PRISON_SEQUENCE=1) must register room $0065 in Lens_IndoorRoomTable",
+                "Default build must register room $0065 in Lens_IndoorRoomTable",
             )
             w3_fc_idx = 3 * 0x20 + (0xFC - 0xDF)
             self.assertNotEqual(
                 self.default_rom[snes_to_pc(0x5DFC00 + w3_fc_idx)],
                 0,
-                "Default build (ENABLE_D3_PRISON_SEQUENCE=1) must bind OOSG W3 $FC",
+                "Default build must bind OOSG W3 $FC",
             )
 
         m = self._new()

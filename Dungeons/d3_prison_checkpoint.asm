@@ -1,7 +1,6 @@
 ; Captured death/continue returns to cell65 (scawful, 2026-10-19).
 ; Restart the unfinished escape unarmed; retain the backed-up blade for its
 ; table actor. The cold file load cannot depend on the previous room or $1B.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 ; C=1 for captured or reclaimed, but not escaped/pending/malformed states.
 ; Native mode, DP=0; preserve P except C, X/Y/DB/SP. A is scratch.
@@ -187,4 +186,3 @@ org $02DADB ; @hook module=Dungeons name=D3Prison_ApplyCellProfile kind=jsl targ
 assert pc() == $02DADF
 pullpc
 
-endif

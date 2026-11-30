@@ -78,14 +78,9 @@ LinkState_CheckMinishTile:
   JSL MinishTile_AllQuadrants : BCC .blocked
   ; 16-bit A here: mask off $02B3 (item-binding RAM) so only the form byte counts.
   LDA $02B2 : AND.w #$00FF : BEQ .blocked ; no form
-  if !ENABLE_D3_PRISON_SEQUENCE == 1
-    ; Bank-$55 helper checks Minish ($05) and Moosh ($07) vs D3 prison gap,
-    ; staying smaller than inline branching inside the tight Bank-$07 window.
-    JSL D3Prison_AllowMinishOrMooshTile : BCC .blocked
-  else
-    CMP.w #$0007 : BEQ .allowed ; moosh can fly over
-    CMP.w #$0005 : BNE .blocked ; not minish
-  endif
+  ; Bank-$55 helper checks Minish ($05) and Moosh ($07) vs D3 prison gap,
+  ; staying smaller than inline branching inside the tight Bank-$07 window.
+  JSL D3Prison_AllowMinishOrMooshTile : BCC .blocked
       .allowed
         LDA $0A : TSB $0343
         JSL MinishTile_PassThroughCue
