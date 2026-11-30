@@ -3050,6 +3050,7 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0A8
   STA.l $7EFE00+$0A9
   STA.l $7EFE00+$0AA
+  STA.l $7EFE00+$0AB
   RTL
 .sync_tt_next_12
   CMP.b #$9A : BEQ + : BRL .sync_tt_next_13 : +

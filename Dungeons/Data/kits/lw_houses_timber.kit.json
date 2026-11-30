@@ -41,7 +41,7 @@
    "remap_from": "0x13",
    "copy_of": "0x13",
    "source": "lw_houses_timber.slot2.txt",
-   "decoded_sha256": "9bca10c79dc483709fbd53bbd08eda0d4bf7ee9b36c2b0c05a7e32d2361a99fd"
+   "decoded_sha256": "8421ced43315ee86252a1dacf572aef434ac190813625a3db85b13d4270824d6"
   }
  ],
  "char_map": {},
@@ -121,6 +121,7 @@
   "0A8",
   "0A9",
   "0AA",
+  "0AB",
   "0B8",
   "0B9"
  ],
@@ -198,7 +199,8 @@
   "0A7": "0x01",
   "0A8": "0x01",
   "0A9": "0x01",
-  "0AA": "0x01"
+  "0AA": "0x01",
+  "0AB": "0x01"
  },
  "palette": null,
  "expanded_palette": {
