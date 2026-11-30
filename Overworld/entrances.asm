@@ -327,6 +327,12 @@ endif
       JMP FindEntrance
   .not_crenel_cave
 
+  ; OW-01 / Q-OOS-09 W2-02..W2-06 recessed alcove contract:
+  ; Wisdom $91 (Ent $81, $7CD), Power $B0 x4 (Ent $03/$05/$0B/$09), Courage $A6
+  ; (Ent $0C, $FA7/$FA8), DW Windmill $63 (Ent $33, $FE6/$FE7/$FE8). Each mouth is
+  ; a 2-row recess (door face + walkable south mouth). Flat-wall suction is rejected
+  ; by the UP-intent gate above; the handlers below only normalize centered X.
+
   ; Shrine of Power ($B0):
   ; - Cave arches ($FF6/$FF7/$FF8 at Ent $03/$05/$0B): centering directly under
   ;   the dark arch $FF7 places Y on $FF7 and Y+2 on east jamb $FF8 ($00EA/$00E9).
@@ -349,6 +355,22 @@ endif
     .power_reject
     BRL .no_door
   .not_power_center
+
+  ; OW-01 W2-06 DW Windmill ($63) recessed dual-arch (Ent $33):
+  ; Door face $FE6/$FE7/$FE8 at row 6 with walkable mouth $FEB/$FEC on row 7.
+  ; Centering under $FE7 puts Y on the dark arch and Y+2 on east jamb $FE8
+  ; ($01A4/$01A4). Accept center-aligned X and resolve to the registered left cell.
+#OW01_WindmillCenter:
+  LDA.w $040A : CMP.w #$0063 : BNE .not_windmill_center
+    CPY.w #$0360 : BNE .not_windmill_center
+    LDA.b $00 : CMP.w #$01A4 : BNE .not_windmill_center
+    LDA.b $02 : CMP.w #$01A4 : BNE .not_windmill_center
+    LDA.b $22 : AND.w #$000F : CMP.w #$0008 : BCS .windmill_reject
+    DEY : DEY
+    JMP FindEntrance
+    .windmill_reject
+    BRL .no_door
+  .not_windmill_center
 
   ; D4 Zora Temple ($1E) 2-tile-wide recessed doorway ([50..51, 3], $58F):
   ; Vanilla row 7 registers left cell $0164 (cx=50); normalize right alcove cell
@@ -397,6 +419,9 @@ endif
     CPY.w #$0956 : BEQ .no_door
     CPY.w #$0958 : BEQ .no_door
   .not_docks_boat_doors
+
+  ; Wayward Village ($23) R7 P4 doors: MC cottages ($44, $46) and Stone Civic Hall ($42).
+  JSL Wayward_CheckR7Doors_Long : BCS .enter_found
 
   ; Size of ValidDoorTypes
   LDX.w #$006A
@@ -893,3 +918,36 @@ pullpc
 ; 0x7E - OW
 ; 0x7F - OW
 ; 0x80 - OW
+
+pushpc
+org $6DD780 ; @manifest-org-bank=$6D
+; Input: M=16, X=16, Y=entrance cell offset ($7E2000 index).
+; Note: .check_right_neighbor loads $00/$02 from Y+2 (wall beside 1-tile cottages),
+; so inspect cell Y's own Tile16 in $7E2000 directly.
+; Output: C=1 if Wayward Village ($23) R7 P4 cottage/hall doorway matches
+; (normalizing Y=$145C -> $145A); C=0 otherwise (preserves Y).
+Wayward_CheckR7Doors_Long:
+{
+  LDA.l $7E040A : CMP.w #$0023 : BNE .miss
+    CPY.w #$154A : BEQ .cottage
+    CPY.w #$148C : BEQ .cottage
+    CPY.w #$145A : BEQ .hall_left
+    CPY.w #$145C : BNE .miss
+      TYX : LDA.l $7E2000, X : CMP.w #$0F99 : BNE .miss
+      LDY.w #$145A
+      SEC
+      RTL
+.hall_left
+    TYX : LDA.l $7E2000, X : CMP.w #$0F98 : BNE .miss
+      SEC
+      RTL
+.cottage
+    TYX : LDA.l $7E2000, X : CMP.w #$066C : BNE .miss
+      SEC
+      RTL
+.miss
+  CLC
+  RTL
+}
+assert pc() <= $6DD800, "Wayward_CheckR7Doors_Long exceeded Bank $6D slice ($6DD780-$6DD7FF)"
+pullpc

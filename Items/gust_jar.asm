@@ -8,7 +8,9 @@
 ; swirling wind-suction OAM puffs, periodic suction SFX, pickup vacuum
 ; ($D8-$E5), Bomb ($07) / Somaria ($2C) / Statue ($1C) / Ice Block ($D5) pull,
 ; light/normal enemy pull + nozzle capture, Overworld bush/grass clearing,
-; and public GustJar_WindSignal hook for future sand/web/pinwheel puzzles.
+; and public GustJar_WindSignal hook ($027F bit 0) for sand/web/pinwheel puzzles.
+; Live consumers: Sprites/Objects/dungeon_web.asm ($B7 stretch/tear) and
+; Sprites/Objects/lily_pad.asm ($AD shore inhale pull + aboard blast recoil).
 ;
 ; Phase 2 (Release Y or X): launches captured enemy/throwable/bomb at high
 ; speed (damaging enemies on impact, arcing across gaps, warping through

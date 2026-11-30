@@ -706,11 +706,23 @@ class ExpandedRoomsAndEntrancesTests(unittest.TestCase):
         self.assertEqual(int.from_bytes(rom[0x110250:0x110252], "little"), 0xB650)
         self.assertEqual(int.from_bytes(rom[0x0F8378:0x0F837B], "little"), 0xA7F000)
 
-        # Cleared slots $87..$FE + preserved Ent $85 (Maple $01F) + Ent $86 -> Rm $0128 + OW Ent #63 -> $86 + Ent $7C untouched
+        # Cleared slots $87..$FE (preserving live staged >=$87 slots targeting $0128..$014F such as Ent $9E/$A0)
         for eid in range(0x87, 0xFF):
-            self.assertEqual(int.from_bytes(rom[0x78000 + eid * 2 : 0x78002 + eid * 2], "little"), 0x0000)
-            self.assertEqual(rom[0x79800 + eid], 0xFF)
-            self.assertEqual(int.from_bytes(rom[0x79D00 + eid * 2 : 0x79D02 + eid * 2], "little"), 0xFFFF)
+            live_rm = int.from_bytes(live_raw[0x78000 + eid * 2 : 0x78002 + eid * 2], "little")
+            if 0x0128 <= live_rm < 0x0150:
+                self.assertEqual(
+                    rom[0x78000 + eid * 2 : 0x78002 + eid * 2],
+                    live_raw[0x78000 + eid * 2 : 0x78002 + eid * 2],
+                )
+                self.assertEqual(rom[0x79800 + eid], live_raw[0x79800 + eid])
+                self.assertEqual(
+                    rom[0x79D00 + eid * 2 : 0x79D02 + eid * 2],
+                    live_raw[0x79D00 + eid * 2 : 0x79D02 + eid * 2],
+                )
+            else:
+                self.assertEqual(int.from_bytes(rom[0x78000 + eid * 2 : 0x78002 + eid * 2], "little"), 0x0000)
+                self.assertEqual(rom[0x79800 + eid], 0xFF)
+                self.assertEqual(int.from_bytes(rom[0x79D00 + eid * 2 : 0x79D02 + eid * 2], "little"), 0xFFFF)
         self.assertEqual(
             rom[0x78000 + 0x85 * 2 : 0x78002 + 0x85 * 2],
             live_raw[0x78000 + 0x85 * 2 : 0x78002 + 0x85 * 2],

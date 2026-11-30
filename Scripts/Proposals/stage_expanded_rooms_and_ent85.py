@@ -198,6 +198,16 @@ def _read_ent_snapshot(buf: bytes | bytearray, eid: int) -> dict[str, bytes]:
     return snap
 
 
+def _find_preserved_live_entrances(buf: bytes | bytearray) -> dict[int, dict[str, bytes]]:
+    """Collect already-staged expanded entrances >= $87 (e.g. $9E -> $0130, $A0 -> $014F)."""
+    preserved: dict[int, dict[str, bytes]] = {}
+    for eid in range(0x87, ENT_CLEAR_END + 1):
+        rm = _u16(buf, 0x78000 + eid * 2)
+        if 0x0128 <= rm < 0x0150:
+            preserved[eid] = _read_ent_snapshot(buf, eid)
+    return preserved
+
+
 def _build_oosr_header() -> bytes:
     return (
         OOSR_MAGIC
@@ -263,10 +273,13 @@ def validate_preconditions(buf: bytes) -> dict[str, object]:
             f"ZScream expanded entrances inactive at 0x{ZSCREAM_MARKER_PC:06X}: {marker.hex(' ')}"
         )
 
+    preserved_entrances = _find_preserved_live_entrances(buf)
+
     pit_bad = [
         (i, buf[PIT_EID_PC + i])
         for i in range(PIT_COUNT)
         if buf[PIT_EID_PC + i] >= ENT_CLEAR_START
+        and buf[PIT_EID_PC + i] not in preserved_entrances
     ]
     if pit_bad:
         raise StagingInvariantError(f"Hole/pit table references entrances >= $86: {pit_bad}")
@@ -274,7 +287,9 @@ def validate_preconditions(buf: bytes) -> dict[str, object]:
     ow_bad = [
         (i, buf[OW_ENT_EID_PC + i])
         for i in range(OW_ENT_COUNT)
-        if buf[OW_ENT_EID_PC + i] >= ENT_CLEAR_START and i != 63
+        if buf[OW_ENT_EID_PC + i] >= ENT_CLEAR_START
+        and i != 63
+        and buf[OW_ENT_EID_PC + i] not in preserved_entrances
     ]
     if ow_bad:
         raise StagingInvariantError(f"Overworld entrances reference entrances >= $86: {ow_bad}")
@@ -374,6 +389,7 @@ def validate_preconditions(buf: bytes) -> dict[str, object]:
         "oosr_present": oosr_present,
         "spr_init_needed": spr_init_needed,
         "overlapping_b09": overlapping_b09,
+        "preserved_entrances": preserved_entrances,
         "ent63_before": ent63,
         "ent80_before": ent80,
         "ent68_snap": ent68_snap,
@@ -430,9 +446,12 @@ def apply_staging_bytes(raw: bytes) -> tuple[bytes, dict[str, object]]:
     if _u16(out, POT_PTR_13F_PC) == 0xFFFF:
         out[POT_PTR_13F_PC : POT_PTR_13F_PC + 2] = struct.pack("<H", 0xFFFE)
 
-    # 4. Clear unused ZScream entrance slots $86..$FE across all 18 arrays (preserve Ent $85)
+    # 4. Clear unused ZScream entrance slots $86..$FE across all 18 arrays (preserve Ent $85 & staged >=$87)
+    preserved_entrances: dict[int, dict[str, bytes]] = pre["preserved_entrances"]  # type: ignore[assignment]
     cleared = 0
     for eid in range(ENT_CLEAR_START, ENT_CLEAR_END + 1):
+        if eid in preserved_entrances:
+            continue
         cleared += 1
         for base, stride, default in ENT_ARRAYS.values():
             off = base + eid * stride
@@ -459,6 +478,8 @@ def apply_staging_bytes(raw: bytes) -> tuple[bytes, dict[str, object]]:
     assert _read_ent_snapshot(out, 0x68) == pre["ent68_snap"]
     assert _read_ent_snapshot(out, 0x7C) == pre["ent7c_snap"]
     assert _read_ent_snapshot(out, 0x85) == pre["ent85_snap"]
+    for eid, snap in preserved_entrances.items():
+        assert _read_ent_snapshot(out, eid) == snap
     assert _u16(out, EXIT_ROOM_TABLE_PC + EXIT_55_IDX * 2) == pre["exit55_room"]
     assert out[EXIT_AREA_TABLE_PC + EXIT_55_IDX] == pre["exit55_area"]
 

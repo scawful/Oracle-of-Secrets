@@ -1,14 +1,9 @@
-; Room $05 leads through a Minish-size hole to the Shrine's Pearl chamber ($F7).
-; Room $F7 is single-plane, with its playable space in the SE quadrant.
-; All coordinates below are Link's top-left position, not feet/tile origin.
+; Moon Pearl ($1F) receipt handler in Girl Maku Dream-Root (OOSR $014C).
+; Canon (decisions.org 2026-11-26 Option 1): Room $00F7 returned to Wind Tribe
+; Temple; Room $0005 stays an optional Temporal Pyramid vault.
 ; Placed in Bank $62 low half ($628000..$62BFFF); entry points switch DBR=$00.
 
 pushpc
-assert read4($0287C5) == $01C2FD22, "underworld room-tag call moved"
-org $0287C5 ; @hook module=Masks name=Origins_RoomTags kind=jsl target=Origins_RoomTags expected_m=8 expected_x=8
-  JSL Origins_RoomTags
-assert pc() == $0287C9
-
 ; Native receipt $1F has written the Pearl before reaching this hook.
 assert read4($098642) == $02D01FC0 && read2($098646) == $5664, "Pearl receipt hook moved"
 org $098642 ; @hook module=Masks name=ShrinePearl_Receipt kind=jsl target=ShrinePearl_Receipt expected_m=8 expected_x=8
@@ -24,9 +19,13 @@ ShrinePearl_Receipt:
   PHP : SEP #$30
   STZ.b $56                          ; original Pearl receipt behavior
   LDA.b $1B : BEQ .done
-  LDA.b $A1 : BNE .done
-  LDA.b RoomIndex : CMP.b #$F7 : BNE .done
-  LDA.w !CurrentMask : CMP.b #$05 : BNE .done
+  REP #$20
+  LDA.b RoomIndex : CMP.w #$014C
+  SEP #$20
+  BNE .done
+  LDA.w !CurrentMask : CMP.b #$05 : BEQ .mask_ok
+  CMP.b #$06 : BNE .done
+  .mask_ok
   LDA.l MoonPearl : BEQ .done
   LDA.l SavedWorld : BEQ .done
   STZ.w $02E0                        ; clear native bunny state, keep item pose
@@ -43,197 +42,124 @@ ShrinePearl_Receipt:
     PLA : STA.b $00,X
   INX : CPX.b #$10 : BNE .restore
   PLY : PLX
+  JSR ShrinePearl_OpenNorthDoor_Live
   .done
   PLP : PLB
   .fast_done
   RTL
 }
 
-Origins_RoomTags:
+; Room $014C north Forest tree-mouth open BG1 tilemap words (4x4 at x=28..31, y=38..41):
+;   y=38 ($1338): 0x12A arch brow top     ($0968, $0969, $4969, $4968)
+;   y=39 ($13B8): 0x12A arch brow inner   ($0958, $0959, $4959, $4958)
+;   y=40 ($1438): N-wall jambs + 0x0E8    ($08A3, $1577, $1576, $08A2)
+;   y=41 ($14B8): floor edges + glow sill ($4CAC, $1579, $1578, $0CAC)
+ShrinePearl_OpenDoorTiles:
+  dw $0968, $0969, $4969, $4968
+  dw $0958, $0959, $4959, $4958
+  dw $08A3, $1577, $1576, $08A2
+  dw $4CAC, $1579, $1578, $0CAC
+
+; Big-endian PPU BG1 VRAM word addresses for (28,38)..(28,41) in Q2 ($08DC/$08FC/$091C/$093C).
+ShrinePearl_OpenDoorVram:
+  dw $DC08, $FC08, $1C09, $3C09
+
+; Internal helper (M=16, X=16; preserves X/Y/DBR): writes the 4x4 open north door
+; tilemap words into $7E2000 at (28..31, 38..41).
+ShrinePearl_WriteOpenDoorTiles:
 {
-  JSL $01C2FD ; Underworld_HandleRoomTags
-  PHB : PEA.w $0000 : PLB : PLB
-  PHP : SEP #$30
-  LDA.b $11 : BNE .done
-  LDA.b $A1 : BNE .done
-  LDA.b RoomIndex : CMP.b #$05 : BEQ .entry
-  CMP.b #$F7 : BNE .done
-    JSR Origins_PearlChamberExit
-    BRA .done
-  .entry
-    JSR Origins_TinyHole
-  .done
-  PLP : PLB
+  PHB : PHK : PLB
+  PHX : PHY
+  LDY.w #$0000
+  LDX.w #$1338
+.row
+  LDA.w ShrinePearl_OpenDoorTiles+0, Y : STA.l $7E2000, X
+  LDA.w ShrinePearl_OpenDoorTiles+2, Y : STA.l $7E2002, X
+  LDA.w ShrinePearl_OpenDoorTiles+4, Y : STA.l $7E2004, X
+  LDA.w ShrinePearl_OpenDoorTiles+6, Y : STA.l $7E2006, X
+  TXA : CLC : ADC.w #$0080 : TAX
+  TYA : CLC : ADC.w #$0008 : TAY
+  CMP.w #$0020 : BCC .row
+  PLY : PLX
+  PLB
+  RTS
+}
+
+; Room-load hook (called from RoomState_RestoreStarFloor, M=16 X=16, before
+; Underworld_BuildAttributes builds COLMAPA and uploads BG1 to VRAM).
+; When loading $014C after taking the Moon Pearl, opens the north tree-mouth so
+; both BG1 tilemap and COLMAPA reflect the open passage on every re-entry.
+ShrinePearl_OnRoomLoad:
+{
+  PHP
+  REP #$30
+  PHA
+  LDA.b $A0 : CMP.w #$014C : BNE .done
+  SEP #$20
+  LDA.l MoonPearl : BEQ .done
+  REP #$20
+  JSR ShrinePearl_WriteOpenDoorTiles
+.done
+  REP #$20
+  PLA
+  PLP
   RTL
 }
 
-Origins_TinyHole:
+; Live mid-room reveal called from ShrinePearl_Receipt in $014C (DBR=$00, DP=$0000).
+; Updates $7E2000 BG1 tilemap, $7F2000 COLMAPA, queues 4 NMI VRAM stripes into
+; $7E1000, arms $14=1, and plays SFX3 #$1B (secret revealed chime).
+ShrinePearl_OpenNorthDoor_Live:
 {
-  LDA.w !CurrentMask : CMP.b #$05 : BNE .outside
-  LDA.b $A9 : BEQ .outside
-  LDA.b $AA : BNE .outside
-  LDA.b $F0 : AND.b #$01 : BEQ .outside
-  JSL MinishPortal_CanAct_Long : BCC .outside
-  REP #$20
-  LDA.b $22 : CMP.w #$0BC4 : BCC .reject : CMP.w #$0BD0 : BCS .reject
-  LDA.b $20 : CMP.w #$0074 : BCC .reject : CMP.w #$007E : BCS .reject
-  ; Stage the destination's local coordinates in the source room. The
-  ; stock warp adds the room-column and room-row deltas during room load.
-  LDA.w #$0B1C : STA.b $22
-  LDA.w #$017C : STA.b $20
+  PHP
+  PHB : PHK : PLB
+  REP #$30
+  PHA : PHX : PHY
+  JSR ShrinePearl_WriteOpenDoorTiles
+  ; Patch COLMAPA ($7F2000) for (28..31, 39..41):
+  ;   row 39 ($09DC): 02 02 02 02 (solid arch brow)
+  ;   row 40 ($0A1C): 04 00 00 04 (solid jambs + walkable mouth at 29..30)
+  ;   row 41 ($0A5C): 00 00 00 00 (walkable threshold sill)
+  LDA.w #$0202
+  STA.l $7F2000+$09DC
+  STA.l $7F2000+$09DE
+  LDA.w #$0004 : STA.l $7F2000+$0A1C
+  LDA.w #$0400 : STA.l $7F2000+$0A1E
+  LDA.w #$0000
+  STA.l $7F2000+$0A5C
+  STA.l $7F2000+$0A5E
+
+  ; Queue 4 VRAM stripes (12 B each = $30 B) into $7E1000 buffer.
+  LDY.w #$0000
+.vram_row
+  TYA : LSR #2 : TAX
+  LDA.w ShrinePearl_OpenDoorVram, X : PHA
+  LDA.l $7E1000 : TAX
+  PLA : STA.l $7E1002, X
+  LDA.w #$0700 : STA.l $7E1004, X
+  LDA.w ShrinePearl_OpenDoorTiles+0, Y : STA.l $7E1006, X
+  LDA.w ShrinePearl_OpenDoorTiles+2, Y : STA.l $7E1008, X
+  LDA.w ShrinePearl_OpenDoorTiles+4, Y : STA.l $7E100A, X
+  LDA.w ShrinePearl_OpenDoorTiles+6, Y : STA.l $7E100C, X
+  TXA : CLC : ADC.w #$000C : STA.l $7E1000
+  TYA : CLC : ADC.w #$0008 : TAY
+  CMP.w #$0020 : BCC .vram_row
+
+  LDA.l $7E1000 : TAX
+  LDA.w #$FFFF : STA.l $7E1002, X
   SEP #$20
-  INC.b $E9
-  INC.w $0601 : INC.w $0603 : INC.w $0605 : INC.w $0607
-  LDA.b #$02 : STA.b $AA
-  REP #$20
-  LDA.w #$0100 : STA.w $0610
-  LDA.w #$0010 : STA.w $0612
-  SEP #$20
-  LDA.b #$F7 : JMP Origins_BeginWarp
-  .reject
-  SEP #$20
-  .outside
+  LDA.b #$01 : STA.l $7E0014
+  LDA.b #$1B : STA.l $7E012F
+  REP #$30
+  PLY : PLX : PLA
+  PLB
+  PLP
   RTS
 }
 
-Origins_PearlChamberExit:
-{
-  JSL MinishPortal_CanAct_Long : BCS .active
-  RTS
-  .active
-  LDA.l MoonPearl : BNE Origins_NorthReturn
-  JMP Origins_TinyReturn
-}
-
-Origins_NorthReturn:
-{
-  LDA.b $F0 : AND.b #$08 : BEQ .outside
-  REP #$20
-  LDA.b $22 : CMP.w #$0FB4 : BCC .reject : CMP.w #$0FCD : BCS .reject
-  LDA.b $20 : CMP.w #$1F12 : BCC .reject : CMP.w #$1F27 : BCS .reject
-  ; The north doorway returns to the existing NW gallery in room $05.
-  LDA.w #$0E78 : STA.b $22
-  LDA.w #$1E88 : STA.b $20
-  STZ.w $0614
-  LDA.w #$0100 : STA.w $0616
-  SEP #$20
-  DEC.b $E3
-  DEC.w $0609 : DEC.w $060B : DEC.w $060D : DEC.w $060F
-  STZ.b $A9
-  ; A returning visitor can still enter through the hole while small.
-  LDA.w !CurrentMask : CMP.b #$05 : BNE .ready
-    PHX : PHY
-    JSL ResetToLinkGraphics
-    SEP #$30
-    PLY : PLX
-  .ready
-  JMP Origins_ReturnToShrine
-  .reject
-  SEP #$20
-  .outside
-  RTS
-}
-
-Origins_TinyReturn:
-{
-  LDA.w !CurrentMask : CMP.b #$05 : BNE .outside
-  LDA.b $F0 : AND.b #$02 : BEQ .outside
-  REP #$20
-  LDA.b $22 : CMP.w #$0F14 : BCC .reject : CMP.w #$0F1E : BCS .reject
-  LDA.b $20 : CMP.w #$1F78 : BCC .reject : CMP.w #$1F81 : BCS .reject
-  LDA.w #$0FBE : STA.b $22
-  LDA.w #$1E78 : STA.b $20
-  SEP #$20
-  JMP Origins_ReturnToShrine
-  .reject
-  SEP #$20
-  .outside
-  RTS
-}
-
-Origins_ReturnToShrine:
-{
-  DEC.b $E9
-  DEC.w $0601 : DEC.w $0603 : DEC.w $0605 : DEC.w $0607
-  STZ.b $AA
-  REP #$20
-  STZ.w $0610
-  LDA.w #$0110 : STA.w $0612
-  SEP #$20
-  LDA.b #$05 : JMP Origins_BeginWarp
-}
-
-Origins_BeginWarp:
-{
-  LDX.b RoomIndex : STX.b $A2
-  STA.b RoomIndex
-  STZ.b $B0 : STZ.b $EE
-  STZ.w MinishPortalTimer
-  JSL MinishPortal_StopMotion_Long
-  STZ.b $5D
-  LDA.b #$33 : STA.w $012E
-  LDA.b #$15 : STA.b $11
-  RTS
-}
-
-; The shared portal timer's $60-$66 range is only live in the Pearl
-; chamber. The pot uses $40-$54 and the regular portal uses $80-$83.
+; Retired no-op: Masks/mask_routines.asm still JSLs this from LinkMain_FrameHook.
+; The $00F7 $6C hop-gap frame is gone ($00F7 returned to Wind Tribe Temple).
 Origins_PlatformFrame:
 {
-  PHB : PEA.w $0000 : PLB : PLB
-  PHP : SEP #$30
-  LDA.b $10 : CMP.b #$07 : BNE .inactive
-  LDA.b $A1 : BNE .inactive
-  LDA.b RoomIndex : CMP.b #$F7 : BEQ .in_room
-  .inactive
-  PLP : PLB
-  RTL
-  .in_room
-  LDA.w MinishPortalTimer : AND.b #$F0 : CMP.b #$60 : BNE .try_start
-    LDA.b $4D : CMP.b #$02 : BNE .finish
-      LDA.w MinishPortalTimer : AND.b #$0F : TAX
-      BRA .steer
-  .finish
-    STZ.w MinishPortalTimer
-    BRA .done
-  .try_start
-  LDA.w !CurrentMask : CMP.b #$05 : BNE .done
-  JSL MinishPortal_CanAct_Long : BCC .done
-  LDA.b $F0 : AND.b #$0F : CMP.b #$01 : BEQ .right
-  CMP.b #$02 : BNE .done
-    LDX.b #$06 : BRA .look
-  .right
-    LDX.b #$02
-  .look
-  REP #$20
-  LDA.b $20 : CMP.w #$1F70 : BCC .restore_a
-    CMP.w #$1F89 : BCS .restore_a
-  .next
-  LDA.b $22 : SEC : SBC.l Origins_HopBand,X
-  CMP.w #$000A : BCC .start
-  DEX #2
-  TXA : AND.w #$0002 : BEQ .next
-  BRA .restore_a
-  .start
-  SEP #$20
-  TXA : ORA.b #$60 : STA.w MinishPortalTimer
-  JSR MinishHop_Launch
-
-  .steer
-  REP #$20
-  LDA.l Origins_HopEnd,X : SEC : SBC.b $22
-  JSR MinishPot_Speed ; returns M=8
-  STA.b $28
-  STZ.b $27
-  BRA .done
-  .restore_a
-  SEP #$20
-  .done
-  PLP : PLB
   RTL
 }
-
-Origins_HopBand:
-  dw $0F48, $0F88, $0F66, $0FA8 ; east from bank/stone, west from stone/bank
-Origins_HopEnd:
-  dw $0F6C, $0FAC, $0F44, $0F84

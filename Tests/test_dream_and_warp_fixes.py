@@ -820,12 +820,20 @@ class DreamAndWarpFixesTests(unittest.TestCase):
         tick_fn = self._warp_labels["KydrogLanding_Tick"]
         fx = TraceFixture(self._lib, self._warp_rom, self._warp_labels)
         try:
-            # 1. Kydrog_WarpPlayerAway keeps AbyssLanding=0 (no Pyramid camera jam) and warps to DW $20
+            # 1. Kydrog_WarpPlayerAway clears SW $80 overlay/mosaic/quake state and warps via clean Module $15 (AbyssLanding=0)
             fx.put(0x7EF3CA, 0x00)
             fx.put(0x7EF3CC, 0x01)
             fx.put(0x7EF3C6, 0x90)
+            fx.ram[0x1D] = 0x01
+            fx.ram[0x9A] = 0x72
+            fx.ram[0x95] = 0xF3
+            fx.write_w(0x011C, 0xFFFE)
             fx.call_jsl(warp_fn, db=0x3B)
-            self.assertEqual(fx.ram[0x02B8], 0x00)  # AbyssLanding NOT armed
+            self.assertEqual(fx.ram[0x02B8], 0x00)  # clean Module $15, no double-reload hack
+            self.assertEqual(fx.ram[0x1D], 0x00)
+            self.assertEqual(fx.ram[0x9A], 0x00)
+            self.assertEqual(fx.ram[0x95], 0x00)
+            self.assertEqual(fx.read_w(0x011C), 0x0000)
             self.assertEqual(fx.get(0x7EF3CA), 0x40)
             self.assertEqual(fx.ram[0x10], 0x15)
             self.assertEqual(fx.ram[0xA0], 0x20)
@@ -833,11 +841,21 @@ class DreamAndWarpFixesTests(unittest.TestCase):
             self.assertEqual(fx.get(0x7EF300), 0x01)
             self.assertEqual(fx.get(0x7EF3C6), 0x94)  # Story2_KydrogEncounter set, storm bit kept
 
-            # 2. Landing on OW $40 in Module $09 leaves camera/mosaic/visibility untouched
+            # 2. Landing on OW $40 in Module $09 keeps Module $09 intact when AbyssLanding=0
             fx.ram[0x10] = 0x09
             fx.ram[0x11] = 0x00
             fx.ram[0x8A] = 0x40
             fx.call_jsl(tick_fn)
+            self.assertEqual(fx.ram[0x10], 0x09)
+            self.assertEqual(fx.ram[0x02B8], 0x00)
+
+            # 3. Legacy AbyssLanding=$04 state still reloads cleanly through Module $08 and clears $02B8
+            fx.ram[0x10] = 0x09
+            fx.ram[0x11] = 0x00
+            fx.ram[0x8A] = 0x40
+            fx.ram[0x02B8] = 0x04
+            fx.call_jsl(tick_fn)
+            self.assertEqual(fx.ram[0x10], 0x08)
             self.assertEqual(fx.ram[0x02B8], 0x00)
             self.assertEqual(fx.read_w(0x011C), 0x0000)
             self.assertEqual(fx.ram[0x0FFC], 0x00)
@@ -846,11 +864,12 @@ class DreamAndWarpFixesTests(unittest.TestCase):
         finally:
             fx.close()
 
-        # 3. Glade ambush Stalfos sheet $0D must load into Slot 1 ($54), NOT Slot 3 ($5C Kydrog)
+        # 3. Glade ambush lightning swap loads Slot 0 ($50) and Slot 3 ($5C, Stalfos $0D)
+        # and must leave Slot 1 ($54, KydrogBoss sheet $43) intact.
         kydrog_src = (ROOT / "Sprites" / "Bosses" / "kydrog.asm").read_text(encoding="utf-8")
         art_block = kydrog_src.split("KydrogAmbush_LoadStalfosArt:", 1)[1].split("}", 1)[0]
-        self.assertIn("db $50, $54", art_block)
-        self.assertNotIn("db $50, $5C", art_block)
+        self.assertIn("db $50, $5C", art_block)
+        self.assertNotIn("db $50, $54", art_block)
 
     def test_kydrog_landing_tick_cleans_up_legacy_pan_state(self) -> None:
         tick_fn = self._warp_labels["KydrogLanding_Tick"]

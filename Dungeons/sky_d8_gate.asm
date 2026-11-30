@@ -1,7 +1,8 @@
 ; =============================================================================
 ; Sky Quest Progression, Ceremony, & OW $87 Tempest Harp Gate Engine
 ; =============================================================================
-; Bank $70 ($70E000..$70EFFF, 4 KB reserved tail) — 0 B Bank $2B/$2C delta!
+; Bank $78 wardrobe tail ($78F060..$78FFFF; master put King Dodongo 4bpp at
+; $70B400..$70FFFF) — 0 B Bank $2B/$2C delta!
 ;
 ; Implements:
 ;   1. Shared Sky progression stage helper (`SkyQuest_GetStage`) reading:
@@ -118,7 +119,7 @@ endif
 !SkyMsg_FaroreOpen        = !SkyMsg_Placeholder
 
 pushpc
-org $70E000
+org $78F060 ; @manifest-org-bank=$78
 
 SkyD8Gate_Bank70Start:
 
@@ -765,5 +766,5 @@ SkyGate_ShardVecY:
   db 0, 1, 2, 1, 0, -1, -2, -1
 
 SkyD8Gate_Bank70End:
-assert pc() <= $70F000, "Dungeons/sky_d8_gate.asm exceeded Bank $70 ($70E000..$70EFFF)"
+assert pc() <= $790000, "Dungeons/sky_d8_gate.asm exceeded the Bank $78 tail ($78F060..$78FFFF)"
 pullpc

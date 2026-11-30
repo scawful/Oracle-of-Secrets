@@ -321,6 +321,11 @@ DungeonWeb_MarkBurnedLong:
 ; Entry: M=8, X=8, X = sprite slot (via NewSprTable)
 Sprite_DungeonWeb_Long:
 {
+if defined("KD_ARENA_RUBBLE")
+  LDA.w SprSubtype,X : CMP.b #!KD_ARENA_RUBBLE : BNE .normal
+  JML KD_RubbleEntry
+.normal
+endif
   LDA.b $1B : BEQ .not_blind_maiden
   LDA.b $A1 : BNE .not_blind_maiden
   LDA.b $A0 : CMP.b #$BB : BNE .not_blind_maiden
@@ -758,6 +763,10 @@ DungeonWeb_CheckGustJar:
   JSR DungeonWeb_InGustCone : BCC .calm
   LDA.w !WebGustCharge : CMP.b #$60 : BCS .rip
   CMP.b #$08 : BCC .calm
+    ; Stretch: latch shake + one-shot SFX2.$09 (same crisp inhale as Gust Jar start)
+    LDA.w SprMiscB, X : BNE .stretching
+      LDA.b #$09 : STA.w $012E
+.stretching
     LDA.b #$01 : STA.w SprMiscB, X
     RTS
 .calm

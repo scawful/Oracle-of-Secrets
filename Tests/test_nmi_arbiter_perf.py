@@ -1302,6 +1302,26 @@ class TestNmiArbiterPerf(unittest.TestCase):
         self.assertGreater(mc_on, 20000)
         self.assertGreater(pct, 90.0)
 
+    def test_mirror_warp_hud_skip_and_vblank_clamp(self):
+        fx = self.make_fx()
+        fx.put(0x0010, 0x15)  # Module $15 MirrorWarp
+        fx.put(0x7EC87A, 0x03)  # warm HudChrCache
+        # Heavy MirrorWarp upload ($17=$0C -> 4,096 B) must clamp VBlank_BudgetRem to 0 (no borrow wrap)
+        # and HUD_NMIUpload must skip extra row-26 + CHR DMAs during Module $15 and $17 >= $0C.
+        r_m15 = self._run_simulated_vblank(fx, hud16=1, mode17=0x0C)
+        self.assertEqual(r_m15["budget_rem"], 0, "Overflowing MirrorWarp budget must clamp to 0 instead of underflowing")
+        self.assertGreaterEqual(r_m15["mandatory"], 4096)
+        self.assertEqual(r_m15["optional_dma"], 0, "No optional Slot-1/AnimBG/extra-HUD DMAs during MirrorWarp")
+        self.assertEqual(fx.get(0x7EC87A), 0x00, "Module $15 HUD skip must invalidate HudChrCache for return")
+
+        # Also check $17 >= $0C on non-$0E/$15 module skips extra HUD DMAs and clamps budget_rem
+        fx.put(0x0010, 0x09)
+        fx.put(0x7EC87A, 0x03)
+        r_m17 = self._run_simulated_vblank(fx, hud16=1, mode17=0x0E)
+        self.assertEqual(r_m17["budget_rem"], 0)
+        self.assertEqual(r_m17["optional_dma"], 0)
+        self.assertEqual(fx.get(0x7EC87A), 0x00)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

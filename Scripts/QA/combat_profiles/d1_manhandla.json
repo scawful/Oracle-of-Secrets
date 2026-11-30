@@ -1,0 +1,24 @@
+{
+  "schema": "oos.combat_profile.v1",
+  "id": "d1_manhandla",
+  "title": "Mushroom Grotto Manhandla (room $05A)",
+  "notes": "Sprites/Bosses/manhandla_grotto.asm. Four jaws (subtypes 1-4) with 2 HP each, then the 8 HP core opens for at most 4 HP per bloom. A clear must pass a charge and a spore spread.",
+  "room": "0x05A",
+  "sprite": "0x88",
+  "roles": {"body": [0], "part": [1, 2, 3, 4], "projectile": [10]},
+  "actions": {
+    "0": "intro", "1": "patrol", "2": "head_tell", "3": "bloom",
+    "4": "guard", "5": "rush_tell", "6": "rush", "7": "open"
+  },
+  "vulnerable": [7],
+  "required_phases": ["patrol", "head_tell", "bloom", "open", "guard", "rush_tell", "rush"],
+  "require_projectiles": true,
+  "hp": {"body": 8, "part": 2},
+  "parts": 4,
+  "win": {"addr": "0x7EF37A", "mask": "0x02"},
+  "entry": {"button": "UP", "max_frames": 600, "settle": 90},
+  "reward_sprites": ["0xEA"],
+  "attack": "B",
+  "seed": "~/.context/projects/oracle-of-secrets/scratchpad/combat_lab/seeds/d1_manhandla_bigkey_lobby.lssf",
+  "seed_provenance": "fixture"
+}

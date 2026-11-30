@@ -15,9 +15,9 @@ Each 256-byte Link pose matches FeatherFlip / TapRoll VRAM-contiguous 2-burst DM
 Each 128-byte cape_mantle.4bpp frame matches Region-A/B CHR $07 split-row DMA:
   +$00..$3F ( 64 B): Top row (TL 32B + TR 32B) -> VRAM $4070..$408F
   +$40..$7F ( 64 B): Bot row (BL 32B + BR 32B) -> VRAM $4170..$418F
-  Frames 0..2: Side two-piece billowing white/cobalt cape (Region A in front of Link's shoulder/torso,
-               facing Left -> dx=0, dy=+1; H-flipped around Link centerline at dx=0, dy=+1 for Right).
-  Frames 3..5: Down symmetric diagonal wing-fins half (Region B behind Link, dx=-8 / dx=+8 H-flipped, dy=+1+bob).
+  Frames 0..2: Side two-piece billowing white/cobalt cape (Region A in front of Link's heel,
+               facing Left -> dx=+11, dy=+2; H-flipped at dx=-11 for Right).
+  Frames 3..5: Down symmetric diagonal wing-fins half (Region B behind Link, dx=-8 / dx=+8 H-flipped, dy=+5+bob).
   Frames 6..8: Up symmetric 3-lobed manta-wing cloak half (Region A in front of Link's torso,
                dx=-8 / dx=+8 H-flipped, dy=+7).
 
@@ -49,7 +49,6 @@ OUT_FD = ROOT / "Data/graphics/link/cape_glide_fd.4bpp"
 OUT_GBC = ROOT / "Data/graphics/link/cape_glide_gbc.4bpp"
 OUT_MANTLE = ROOT / "Data/graphics/link/cape_mantle.4bpp"
 OUT_ICON = ROOT / "Data/graphics/items/rocs_cape.2bpp"
-OUT_RECEIPT = ROOT / "Data/graphics/item_receipts/rocs_cape.4bpp"
 
 FRAME_COUNT = 15
 BYTES_PER_FRAME = 256
@@ -58,27 +57,6 @@ BYTES_PER_MANTLE = 128
 EXPECTED_4BPP_SIZE = FRAME_COUNT * BYTES_PER_FRAME
 EXPECTED_MANTLE_SIZE = MANTLE_FRAMES * BYTES_PER_MANTLE
 EXPECTED_2BPP_SIZE = 64
-EXPECTED_RECEIPT_SIZE = 128
-
-# 16x16 SP-2 high-half Blue/White/Gold Roc's Cape chest-receipt icon (matches cape_mantle.4bpp).
-RECEIPT_SP2_GRID: list[str] = [
-    "................",
-    ".....kkkkkk.....",
-    "....klwwwwlk....",
-    "....kwkkkkwk....",
-    "...kwwoyyowwk...",
-    "...kwwwwwwwwk...",
-    "..klwwwllwwwlk..",
-    "..kwwwwkkwwwwk..",
-    ".kllwwlkklwwllk.",
-    ".kllwwbkkbwwllk.",
-    ".klwwlkbbklwwlk.",
-    ".klwlbkbbkblwlk.",
-    ".kblbkkbbkkblbk.",
-    ".kbkbk.kk.kbkbk.",
-    "..k.k......k.k..",
-    "................",
-]
 
 # Link SP-7 Mail palette indices ($1BD308): exact match to build_feather_flip_art.py
 MC_LEGEND: dict[str, int] = {
@@ -364,21 +342,21 @@ MC_UP_CRUISE_C = [
 MC_UP_TAPER = MC_UP_CRUISE_C
 SIDE_MANTLE_0 = [
     "................",
-    ".........kb.....",
-    "........lwlk....",
-    "........wwwb....",
-    ".......lwwwl....",
-    "........wwwlbk..",
-    "............wlk.",
-    "..........lbbbk.",
-    "........lwwlb...",
-    ".......lwwwwl...",
-    ".......wwwwwlbbk",
-    "......wwwwwwwwwb",
-    ".....lwwwwwwwwlk",
-    ".....lwwwwwwwwk.",
-    ".....lwwwwwwll..",
-    "......llllll....",
+    "........kb......",
+    ".......lwlk.....",
+    ".......wwwb.....",
+    "......lwwwl.....",
+    ".......wwwlbk...",
+    "...........wlk..",
+    ".........lbk.k..",
+    ".......lwwlb....",
+    "......lwwwwl....",
+    "......wwwwwlbbk.",
+    ".....wwwwwwwwwb.",
+    "....lwwwwwwwwlk.",
+    "....lwwwwwwwwk..",
+    "....lwwwwwwll...",
+    ".....llllll.....",
 ]
 SIDE_MANTLE_1 = [
     "...........k....",
@@ -600,21 +578,13 @@ def verify_against_mc_strip(strip_path: Path) -> None:
                             break
         return ["".join(r) for r in g]
 
-    def ext_side_mantle(idx: int, dx0: int) -> list[str]:
-        cx0, cx1 = boxes[idx]
+    def ext_side_mantle(idx: int) -> list[str]:
+        rows = ext(idx, 33, 57, CAPCOM_MC_CAPE_RGB_MAP)
+        h, w = len(rows), len(rows[0])
         c = [list("." * 16) for _ in range(16)]
-        for y in range(36, 52):
-            for x in range(cx0, cx1):
-                if px[x, y][3] == 0:
-                    continue
-                ch = CAPCOM_MC_CAPE_RGB_MAP[px[x, y][:3]]
-                c[y - 36][(x - cx0) + dx0] = ch
-        if idx == 7:
-            # Close 1px enclosed pinhole in row 7 (lbk.k -> lbbbk.) so zero bg leaks behind cap
-            c[7][12] = "b"
-            c[7][13] = "b"
-            c[7][14] = "k"
-            c[7][15] = "."
+        for y in range(h):
+            for x in range(w):
+                c[16 - h + y][4 + x] = rows[y][x]
         return ["".join(r) for r in c]
 
     def ext_wing(idx: int, dy: int) -> list[str]:
@@ -633,8 +603,8 @@ def verify_against_mc_strip(strip_path: Path) -> None:
     assert MC_UP_CRUISE_B == ext(13, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
     assert MC_UP_CRUISE_C == ext(14, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
     assert MC_UP_TAPER == ext(14, 0, 33, CAPCOM_MC_LINK_RGB_MAP)
-    for i, (idx, dx0) in enumerate(((7, -4), (8, -3), (9, -3))):
-        assert MANTLE_SPECS[i] == ext_side_mantle(idx, dx0)
+    for i, idx in enumerate((7, 8, 9)):
+        assert MANTLE_SPECS[i] == ext_side_mantle(idx)
     for i, idx in enumerate((2, 3, 4)):
         assert MANTLE_SPECS[3 + i] == ext_wing(idx, 6)
     for i, idx in enumerate((12, 13, 14)):
@@ -1000,19 +970,6 @@ def build_all_bytes() -> tuple[bytes, bytes, bytes, bytes, bytes]:
     return bytes(mc_out), bytes(fd_out), bytes(gbc_out), bytes(mantle_out), icon_bytes
 
 
-def build_receipt_bytes() -> bytes:
-    """Build 128 B 16x16 SP-2 White/Cobalt/Gold Roc's Cape receipt sprite."""
-    assert len(RECEIPT_SP2_GRID) == 16 and all(len(r) == 16 for r in RECEIPT_SP2_GRID)
-    grid = parse_rows(RECEIPT_SP2_GRID, MANTLE_SP2_LEGEND, "rocs_cape_receipt")
-    for y, row in enumerate(grid):
-        for x, val in enumerate(row):
-            if val != 0:
-                assert val in MANTLE_ALLOWED_INDICES, f"receipt ({x},{y})={val} outside SP-2 high-half"
-    out = encode_16x16_rowmajor(grid)
-    assert len(out) == EXPECTED_RECEIPT_SIZE
-    return out
-
-
 def _dec_tile_4bpp(raw: bytes) -> list[list[int]]:
     px = [[0] * 8 for _ in range(8)]
     for y in range(8):
@@ -1090,13 +1047,13 @@ def _composite_in_game(
         if "side" in spec.name:
             mgrid = _dec_16x16_rowmajor(mantle_b[m_sub * 128:(m_sub + 1) * 128])
             if hflip_right:
-                draw_16(mgrid, 0, 1, "mantle", hflip=True)
+                draw_16(mgrid, -11, 2, "mantle", hflip=True)
             else:
-                draw_16(mgrid, 0, 1, "mantle", hflip=False)
+                draw_16(mgrid, 11, 2, "mantle", hflip=False)
         elif "down" in spec.name:
             mgrid = _dec_16x16_rowmajor(mantle_b[(3 + m_sub) * 128:(4 + m_sub) * 128])
-            draw_16(mgrid, -8, 1 + bob, "mantle", hflip=False)
-            draw_16(mgrid, 8, 1 + bob, "mantle", hflip=True)
+            draw_16(mgrid, -8, 5 + bob, "mantle", hflip=False)
+            draw_16(mgrid, 8, 5 + bob, "mantle", hflip=True)
         else:
             mgrid = _dec_16x16_rowmajor(mantle_b[(6 + m_sub) * 128:(7 + m_sub) * 128])
             draw_16(mgrid, -8, 7, "mantle", hflip=False)
@@ -1267,7 +1224,6 @@ def main() -> int:
         print(f"OK: all MC/mantle grids verified 1:1 against {args.verify_mc_strip}")
 
     mc_b, fd_b, gbc_b, mantle_b, icon_b = build_all_bytes()
-    receipt_b = build_receipt_bytes()
 
     targets = [
         (OUT_MC, mc_b),
@@ -1275,7 +1231,6 @@ def main() -> int:
         (OUT_GBC, gbc_b),
         (OUT_MANTLE, mantle_b),
         (OUT_ICON, icon_b),
-        (OUT_RECEIPT, receipt_b),
     ]
     if args.check:
         for p, expected in targets:
@@ -1286,7 +1241,7 @@ def main() -> int:
             if actual != expected:
                 print(f"DRIFT: {p} ({len(actual)} != {len(expected)})", file=sys.stderr)
                 return 1
-        print("OK: cape_glide_{mc,fd,gbc}.4bpp + cape_mantle.4bpp + rocs_cape.{2bpp,4bpp} match generator 100%")
+        print("OK: cape_glide_{mc,fd,gbc}.4bpp + cape_mantle.4bpp + rocs_cape.2bpp match generator 100%")
     else:
         for p, data in targets:
             p.parent.mkdir(parents=True, exist_ok=True)

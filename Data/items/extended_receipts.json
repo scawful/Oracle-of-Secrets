@@ -135,23 +135,23 @@
     },
     {
       "id": "0x53",
-      "name": "Stalfos Mask",
-      "symbol": "StalfosMask",
-      "sram_symbol": "StalfosMaskOwned",
+      "name": "Goron Mask",
+      "symbol": "GoronMask",
+      "sram_symbol": "GoronMaskOwned",
       "sram_addr": "0x7EF466",
       "write_mode": "set_val",
       "value": 1,
       "gfx_id": "0x40",
       "gfx_kind": "menu_2bpp",
       "menu_words": ["0x281C", "0x2828", "0x282D", "0x2830"],
-      "gfx_output": "Data/graphics/item_receipts/stalfos_mask.4bpp",
+      "gfx_output": "Data/graphics/item_receipts/goron_mask.4bpp",
       "prop": 1,
       "width": 2,
       "offset_x": "0x00",
       "offset_y": "0xFC",
       "overflow_id": "0xFF",
       "message_id": "0xFFFF",
-      "notes": "Extra Mask #7 (Graveyard Fallen Garrison Captain)."
+      "notes": "Extra Mask #7 (Goron Link)."
     },
     {
       "id": "0x54",
@@ -332,6 +332,26 @@
       "overflow_id": "0xFF",
       "message_id": "0xFFFF",
       "notes": "Fortress of Secrets (0x05C BIG) signature item; separate slot from Fishing Rod."
+    },
+    {
+      "id": "0x5D",
+      "name": "Roc's Cape",
+      "symbol": "RocsCape",
+      "sram_symbol": "RocsFeather",
+      "sram_addr": "0x7EF34D",
+      "write_mode": "set_val",
+      "value": 2,
+      "gfx_id": "0x4A",
+      "gfx_kind": "raw_4bpp",
+      "gfx_source": "Data/graphics/item_receipts/rocs_cape.4bpp",
+      "gfx_offset": 0,
+      "prop": 2,
+      "width": 2,
+      "offset_x": "0x00",
+      "offset_y": "0xFC",
+      "overflow_id": "0xFF",
+      "message_id": "0xFFFF",
+      "notes": "Minish Cap White/Blue Roc's Cape Level 2 receipt (S1, SP-2 prop=2); message held at $FFFF until writer approval."
     }
   ]
 }

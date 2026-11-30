@@ -16,7 +16,7 @@ D3Prison_ShouldResumeHall:
   SEP #$20
   LDA.l CastleAmbushFlags : AND.b #$0F
   CMP.b #!CastleAmbush_AmbushPending : BNE .no
-  LDA.l Sword : CMP.b #$02 : BNE .no
+  LDA.l Sword : BEQ .no : CMP.b #$05 : BCS .no
   PLP : SEC : RTL
   .no
   PLP : CLC : RTL
@@ -36,7 +36,7 @@ D3Prison_PlayerControl:
   +
   ; An indoor load cancels any abandoned outdoor-message queue.
   LDA.b #$00 : STA.l D3Prison_ExitMessage : STA.l D3Prison_ExitMessage+1
-  LDA.b $A0 : CMP.b #$56 : BEQ +
+  LDA.b $A0 : CMP.b #$58 : BEQ +
     JMP .done
   +
   JSR D3Prison_FindGuards : BCC .not_running
@@ -47,7 +47,7 @@ D3Prison_PlayerControl:
   JSL D3Prison_ShouldResumeHall : BCS +
     JMP .done
   +
-  ; SW hall, after returning from the NW blade room. No direction test:
+  ; Room $58 TL Royal Sword Chamber. No direction test:
   ; a pending death/continue enters from the south and must still arrest.
   LDA.b $EE : ORA.b $5D : BEQ +
     JMP .done
@@ -56,10 +56,10 @@ D3Prison_PlayerControl:
     JMP .done
   +
   REP #$20
-  LDA.b $22 : CMP.w #$0C20 : BCC .outside
-  CMP.w #$0CE0 : BCS .outside
-  LDA.b $20 : CMP.w #$0B20 : BCC .outside
-  CMP.w #$0BE0 : BCS .outside
+  LDA.b $22 : CMP.w #$1020 : BCC .outside
+  CMP.w #$10E0 : BCS .outside
+  LDA.b $20 : CMP.w #$0A20 : BCC .outside
+  CMP.w #$0B00 : BCS .outside
   SEP #$20
   JSR D3Prison_StageGuards : BCC .done
   .tick
@@ -141,13 +141,13 @@ D3Prison_StageGuards:
   PHX : PHY
   JSR D3Prison_InitGuard
   LDA.b #!D3Prison_GuardLead : STA.w SprSubtype, X
-  LDA.b #$F0 : STA.w SprX, X
-  LDA.b #$88 : STA.w SprY, X
+  LDA.b #$70 : STA.w SprX, X
+  LDA.b #$18 : STA.w SprY, X
   PLY : PHY : TYX
   JSR D3Prison_InitGuard
   LDA.b #!D3Prison_GuardRear : STA.w SprSubtype, X
-  LDA.b #$F8 : STA.w SprX, X
-  LDA.b #$98 : STA.w SprY, X
+  LDA.b #$80 : STA.w SprX, X
+  LDA.b #$28 : STA.w SprY, X
   PLY : PLX
   SEC : RTS
   .no_room
@@ -159,37 +159,40 @@ D3Prison_InitGuard:
   LDA.b #$41 : STA.w SprType, X
   JSL $0DB818 ; native reset + properties + palette, before custom staging
   LDA.b #$09 : STA.w SprState, X
-  LDA.b #$0C : STA.w SprXH, X
+  LDA.b #$10 : STA.w SprXH, X
   LDA.b #$0B : STA.w SprYH, X
-  LDA.b #$01 : STA.w SprMiscC, X : STA.w SprMiscE, X
-  STA.w $0BA0, X ; no damage/recoil while the scene owns this guard
-  LDA.b #$04 : STA.w SprGfx, X
+  LDA.b #$03 : STA.w SprMiscC, X : STA.w SprMiscE, X
+  LDA.b #$01 : STA.w $0BA0, X ; no damage/recoil while the scene owns this guard
+  LDA.b #$07 : STA.w SprGfx, X
+  LDA.w $0F50, X : AND.b #$CF : ORA.b #$20 : STA.w $0F50, X ; OAM prio <= 2
   LDA.b #$FF : STA.w $0BC0, X ; not a saved room-list death slot
   STZ.w $0CBA, X : STZ.w SprFloor, X
   RTS
 }
 
-; Walk west from the east door, then approach north, then hold before fade.
+; March north from the $58 (14,36) shutter (SprYH=#$0B) across the $0B00->$0AFF
+; boundary into $58 TL (SprYH=#$0A), setting non-zero Y speed so
+; HylianGuard_TryDrawCore runs walk-stride animation, then hold before fade.
 D3Prison_MoveGuard:
 {
-  LDA.w SprTimerF, X : CMP.b #$61 : BCS .north
-  DEC.w SprX, X
-  LDA.b #$01 : STA.w SprMiscC, X : STA.w SprMiscE, X
-  LDA.w SprTimerF, X : LSR #3 : AND.b #$03 : TAY
-  PHB : PHK : PLB : LDA.w .left_frames, Y : PLB
-  STA.w SprGfx, X
-  RTS
-  .north
-  CMP.b #$81 : BCS .hold
-  DEC.w SprY, X
+  LDA.w SprTimerF, X : CMP.b #$81 : BCS .hold
+  LDA.w SprY, X
+  BNE .no_y_borrow
+    DEC.w SprYH, X
+  .no_y_borrow
+  DEC A
+  STA.w SprY, X
   LDA.b #$03 : STA.w SprMiscC, X : STA.w SprMiscE, X
+  STZ.w SprXSpeed, X
+  LDA.b #$F8 : STA.w SprYSpeed, X
   LDA.w SprTimerF, X : LSR #3 : AND.b #$03 : TAY
   PHB : PHK : PLB : LDA.w .up_frames, Y : PLB
   STA.w SprGfx, X
-  .hold
   RTS
-  .left_frames
-  db $04, $05, $06, $05
+  .hold
+  STZ.w SprXSpeed, X
+  STZ.w SprYSpeed, X
+  RTS
   .up_frames
   db $07, $08, $09, $0A
 }

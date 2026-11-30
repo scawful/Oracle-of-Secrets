@@ -1,7 +1,7 @@
 {
  "profile": "d6_goron_timber",
- "source_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
- "base_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
+ "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
  "reference_rom_sha256": null,
  "note": "D6 Goron Mines F1 \u2014 MC Mine Timber Walls, Wood Doors \u2014 Ash & Ochre",
  "classes": {

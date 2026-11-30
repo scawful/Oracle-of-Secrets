@@ -15,18 +15,61 @@ Oracle_PrisonSequence_PostMeadowBlade:
   PHP
   SEP #$20
   JSR D3Prison_InDungeon : BCC .done
-  LDA.l $7E00A0 : CMP.b #$56 : BNE .done
   LDA.l $7E0C5E, X : CMP.b #$01 : BNE .done ; exact sword receipt
   LDA.l Sword : CMP.b #$02 : BNE .done
-  LDA.l CastleAmbushFlags
-  AND.b #!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped|!CastleAmbush_BladeReclaimed
-  BNE .done
-  LDA.l CastleAmbushFlags : ORA.b #!CastleAmbush_AmbushPending
-  STA.l CastleAmbushFlags
+  JSR D3Prison_TryArmPendingAmbush
   .done
   PLP
   STZ.w $02E9
   LDA.w $0C5E, X ; replay native A/N/Z after restoring the caller status (DB=$08)
+  RTL
+}
+
+; Shared room-$58 ambush-pending latch (internal M8 helper, caller checked
+; D3Prison_InDungeon). Preserves X/Y/DB; returns C=1 if AmbushPending was armed.
+D3Prison_TryArmPendingAmbush:
+{
+  LDA.l $7E00A0 : CMP.b #$58 : BNE .no
+  LDA.l CastleAmbushFlags
+  AND.b #!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped|!CastleAmbush_BladeReclaimed|!CastleAmbush_AmbushPending
+  BNE .no
+  LDA.l CastleAmbushFlags : ORA.b #!CastleAmbush_AmbushPending
+  STA.l CastleAmbushFlags
+  SEC
+  RTS
+  .no
+  CLC
+  RTS
+}
+
+; Direct pickup entry point for the room-$58 TL sword sprite/pedestal actor
+; alongside Ancilla22_ItemReceipt. Grants Meadow Blade (Sword=$02, preserving
+; higher story swords) and arms !CastleAmbush_AmbushPending cleanly.
+; Native mode, DP=0; preserves X/Y, DB and M/X. Returns C=1 when armed.
+D3Prison_PickupMeadowBlade:
+{
+  PHP
+  SEP #$20
+  JSR D3Prison_InPlayerControl : BCC .no
+  LDA.l Sword : CMP.b #$05 : BCS .no ; includes smith-held $FF
+  JSR D3Prison_TryArmPendingAmbush : BCC .no
+  LDA.l SwordStoryBlade : CMP.b #$02 : BCS .story_ok
+    LDA.b #$02 : STA.l SwordStoryBlade
+  .story_ok
+  LDA.l SwordSlotFlags : BIT.b #!SwordSlot_HeavyEquipped : BEQ .equip_story
+    AND.b #!SwordSlot_HeavyEquipped^$FF : STA.l SwordSlotFlags
+    LDA.l SwordStoryBlade : STA.l Sword
+    BRA .ok
+  .equip_story
+  LDA.l Sword : CMP.b #$02 : BCS .ok
+    LDA.l SwordStoryBlade : STA.l Sword
+  .ok
+  PLP
+  SEC
+  RTL
+  .no
+  PLP
+  CLC
   RTL
 }
 
@@ -38,10 +81,10 @@ D3Prison_Capture:
   PHP
   SEP #$20
   JSR D3Prison_InPlayerControl : BCC .no
-  LDA.l $7E00A0 : CMP.b #$56 : BNE .no
+  LDA.l $7E00A0 : CMP.b #$58 : BNE .no
   LDA.l CastleAmbushFlags : AND.b #$0F
   CMP.b #!CastleAmbush_AmbushPending : BNE .no
-  LDA.l Sword : CMP.b #$02 : BNE .no
+  LDA.l Sword : BEQ .no : CMP.b #$05 : BCS .no
   LDA.l CastleAmbushFlags : AND.b #$80 : PHA ; unrelated bit retained
   LDA.l Sword : ASL #4
   ORA.b #!CastleAmbush_HasBeenCaptured

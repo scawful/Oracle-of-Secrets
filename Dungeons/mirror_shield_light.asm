@@ -82,7 +82,8 @@ endif
 !MirrorLight_Col6       = $2675 ; luminous solar core glow   (R=21, G=19, B=9)
 
 pushpc
-org $70C000 ; @manifest-org-bank=$70
+; Bank $64 $D000..$EFFF (Bank $70 $C000 is King Dodongo's 4bpp on master).
+org $64D000 ; @manifest-org-bank=$64
 
 MirrorLight_Bank70Start:
 
@@ -1623,6 +1624,6 @@ MirrorLight_BlankQuadEnd:
 assert MirrorLight_BlankQuadEnd-MirrorLight_BlankQuad == $0800, "MirrorLight_BlankQuad must be 2048 B"
 
 MirrorLight_Bank70End:
-assert pc() <= $70E000, "MirrorLight Bank $70 exceeded $70DFFF cap"
-print "MirrorLight Bank $70 end:         ", pc
+assert pc() <= $64F000, "MirrorLight exceeded its Bank $64 slot ($64D000..$64EFFF)"
+print "MirrorLight Bank $64 end:         ", pc
 pullpc

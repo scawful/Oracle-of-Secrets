@@ -53,6 +53,7 @@ from generate_hack_manifest import (  # noqa: E402
     scan_bank_ownership,
     scan_room_tags,
 )
+from dungeon_room_layout import METADATA_PC, V2_BASE, V2_COUNT
 from generate_hooks_json import HookEntry, scan_hooks, scan_org_directives  # noqa: E402
 import generate_hooks_json  # noqa: E402
 from asm_source import (  # noqa: E402
@@ -2356,6 +2357,38 @@ class DungeonStreamRegionsTest(unittest.TestCase):
             },
         )
 
+    def test_expanded_pot_slots_include_real_cellar_and_empty_sentinel(self) -> None:
+        rom = self.fixture.write_dev_rom(pot_bank=POT_EXPANDED_BANK)
+        data = bytearray(rom.read_bytes())
+        data[METADATA_PC : METADATA_PC + 4] = b"OOSR"
+        data[ROOM_HEADER_POINTER_PC - 1] = 0xBF
+        data[METADATA_PC + 18 : METADATA_PC + 20] = V2_BASE.to_bytes(2, "little")
+        data[METADATA_PC + 20 : METADATA_PC + 24] = (0x228000).to_bytes(4, "little")
+        final_slot = POT_POINTER_TABLE_PC + 2 * (V2_BASE - 1)
+        data[final_slot : final_slot + 2] = bytes.fromhex("FE FF")
+        cellar_slot = POT_POINTER_TABLE_PC + 2 * 0x12F
+        data[cellar_slot : cellar_slot + 2] = bytes.fromhex("2D 89")
+        cellar = POT_EXPANDED_DATA_START_PC + 0x92D
+        data[cellar : cellar + 8] = bytes.fromhex("CC 1A 0C D0 1A 0C FF FF")
+
+        for version, count in ((1, V2_BASE), (2, V2_COUNT)):
+            with self.subTest(version=version):
+                data[METADATA_PC + 4 : METADATA_PC + 8] = (
+                    version.to_bytes(2, "little") + count.to_bytes(2, "little")
+                )
+                rom.write_bytes(data)
+                pots = derive_dungeon_stream_regions(rom)["pot_items"]
+                self.assertEqual(pots["pointer_count"], V2_BASE)
+                self.assertEqual(pots["data_regions"][0]["end"], "0x5D8000")
+                self.assertEqual(pots["allocation_regions"][0]["end"], "0x5CFFFE")
+
+        # The last room must be checked too. No stream may borrow the sentinel
+        # as its own terminator when it starts inside the allocation pool.
+        data[final_slot : final_slot + 2] = bytes.fromhex("FB FF")
+        rom.write_bytes(data)
+        with self.assertRaisesRegex(ManifestGenerationError, "room 0x13F"):
+            derive_dungeon_stream_regions(rom)
+
     def test_pot_bank_loader_mismatches_fail_closed(self) -> None:
         cases = {
             # Operand says $5C while the data is still in bank $01: bank
@@ -2514,6 +2547,46 @@ class EditorManagedRegionsTest(unittest.TestCase):
                 {"start": "0x258450", "end": "0x25E000"},
             ],
         )
+
+    def test_oost_split_world1_ownership_requires_active_canonical_tables(self) -> None:
+        rom = self.fixture.write_dev_rom(rom_size=0x400000)
+        data = bytearray(rom.read_bytes())
+        header = bytes.fromhex(
+            "4f4f5354 0100 0400 0010 0300 00803d00 00c06400 00803d00 00c06700 00000000")
+        data[0x7FF10:0x7FF30] = header
+        rom.write_bytes(data)
+        fallback = derive_editor_managed_regions(rom)
+        data[0x7FF16] = 5
+        rom.write_bytes(data)
+        self.assertEqual(derive_editor_managed_regions(rom), fallback + [
+            {"start": "0x64C000", "end": "0x658000"},
+            {"start": "0x67C000", "end": "0x688000"},
+        ])
+        data[0x7FF22] = 0x65
+        rom.write_bytes(data)
+        with self.assertRaisesRegex(ManifestGenerationError, "Unsupported OOST"):
+            derive_editor_managed_regions(rom)
+
+    def test_oost_bounds_reject_unbounded_or_overlapping_kit(self) -> None:
+        path = "Dungeons/Data/kits/kits.asm"
+        regions = [{"start": "0x64C000", "end": "0x658000"}]
+        for org, tail, ok in [
+            (0x64A000, 'assert pc() <= $64C000, "kit limit"', True),
+            (0x64C000, 'assert pc() <= $64F000, "old placement"', False),
+            (0x64A000, 'assert pc() <= $64C000, "kit limit"\ndb $01', False),
+            (0x64A000, 'if 0\nassert pc() <= $64C000\nendif', False),
+        ]:
+            with self.subTest(org=org, tail=tail):
+                self.fixture.write_text(path, f"org ${org:06X}\ndb $01\n{tail}\npullpc\n")
+                hook = HookEntry(org, "kit", "data", None, path + ":1")
+                def validate():
+                    _validate_expanded_hooks_disjoint_from_editor_regions(
+                        [hook], regions, self.fixture.root)
+                if ok:
+                    validate()
+                else:
+                    with self.assertRaises(ManifestGenerationError):
+                        validate()
 
     def test_native_authoring_table_is_exact_editor_managed_range(self) -> None:
         rom_path = self.fixture.write_dev_rom()

@@ -52,7 +52,9 @@ SPR_MISCF      = 0x0EC0
 SPR_MISCG      = 0x0ED0
 SPR_TIMERD     = 0x0EE0
 SPR_DEATH      = 0x0EF0
+SPR_RECOIL     = 0x0EA0
 SPR_TIMERE     = 0x0F10
+SPR_FLOOR      = 0x0F20
 SPR_HITBOX     = 0x0F60
 SPR_FLASH      = 0x0B89
 SPR_BULLETPR   = 0x0BA0
@@ -1083,6 +1085,7 @@ class TestWolfosCombat(unittest.TestCase):
         # Verify compact 8x8 Ice Shard draws $88 <-> $89 (twinkling) -> $98 (shatter)
         # with OAM Pal 2 + n=1 ($25/$65/$A5/$E5) and size=0 (8x8 small!)
         h = self.make()
+        h.put(WOLFOS_VRAM_STATE, 0x01)
         h.put(SPR_STATE + 4, 0x09)
         h.put(SPR_SUBTYPE + 4, 0x80)
         h.put(SPR_MISCA + 4, 0)
@@ -1289,6 +1292,196 @@ class TestWolfosCombat(unittest.TestCase):
         self.assertEqual(h.get(SPR_STATE + 0), 0x00, "Fleeing Quest Wolfos must cleanly despawn")
         self.assertEqual(h.get(OOSPROG), 0x00)
         self.assertEqual(h.get(WOLF_MASK), 0x00)
+
+    def test_vram_invalidation_skips_garbage_draw_and_rearms(self):
+        # Active display ($13=$0F): if Korok/area unload zeroes WOLFOS_VRAM_STATE,
+        # Sprite_Wolfos_Long must skip garbage Draw and re-arm 16-stage NMI stream!
+        h = self.make()
+        h.put(INIDISPQ, 0x0F)
+        h.put(INDOORS, 0)
+        h.put(OW_AREA, 0x04)
+        h.put(SPR_STATE + 0, 0x09)
+        h.set_spr_pos(0, 0x0080, 0x0080)
+        h.call_jsl("Sprite_Wolfos_Prep", x=0)
+        h.put(WOLFOS_VRAM_STATE, 0x01)
+        h.calls.clear()
+
+        # Simulate Korok_NmiUpload / room reload invalidating Slot 2-3 VRAM ($00)
+        h.put(WOLFOS_VRAM_STATE, 0x00)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x80, "Invalidated VRAM must re-arm NMI stream!")
+        self.assertNotIn("Sprite_PrepOamCoord", [c[0] for c in h.calls], "Must not draw garbage while re-streaming!")
+
+        # Ice Shard must likewise skip OAM draw when Wolfos_VramState != $01!
+        h.put(SPR_STATE + 4, 0x09)
+        h.put(SPR_SUBTYPE + 4, 0x80)
+        h.put(SPR_MISCA + 4, 0)
+        h.put(SPR_TIMERA + 4, 0x10)
+        h.set_spr_pos(4, 0x0080, 0x0080)
+        h.calls.clear()
+        h.call_jsl("Sprite_Wolfos_Long", x=4)
+        self.assertNotIn("Sprite_PrepOamCoord", [c[0] for c in h.calls], "Shard must not draw while VRAM is $80!")
+
+        # Blanked display ($13=$80): re-arm immediately fast-DMAs and draws on same frame!
+        h.put(INIDISPQ, 0x80)
+        h.put(WOLFOS_VRAM_STATE, 0x00)
+        h.calls.clear()
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x01)
+        self.assertIn("Sprite_PrepOamCoord", [c[0] for c in h.calls])
+
+    def test_frame1_frontal_guard_before_damage_and_stun_clears_guard(self):
+        # Verify Stalk & Circle raise ImpervSwordHammer ($0CAA & $04) BEFORE
+        # Sprite_CheckDamageFromPlayer runs on frame 1 of a close frontal swing!
+        for start_act in (ACT_STALK, ACT_CIRCLE):
+            with self.subTest(start_act=start_act):
+                h = self.make()
+                h.put(INDOORS, 1)
+                h.put16(ROOM_ID, 0x0120)
+                h.put(SPR_STATE + 0, 0x09)
+                h.set_spr_pos(0, 0x0100, 0x0100)
+                h.set_link_pos(0x0118, 0x0100)  # 24px right (melee overlap range!)
+                h.call_jsl("Sprite_Wolfos_Prep", x=0)
+                h.put(SPR_ACTION + 0, start_act)
+                h.put(SPR_TIMERA + 0, 0x20)
+                h.put(SPR_TIMERC + 0, 0x20)
+                h.put(SPR_TIMERD + 0, 0x00)
+
+                seen_defl = []
+                h.add_stub("Sprite_CheckDamageFromPlayer", lambda fx: seen_defl.append(fx.get(SPR_DEFL + 0)))
+                h.put(BFLAG, 0x01)  # Frame 1 of Link's normal sword swing!
+                h.call_jsl("Sprite_Wolfos_Long", x=0)
+                self.assertEqual(h.get(SPR_ACTION + 0), ACT_GUARD)
+                self.assertEqual(seen_defl, [0x86], "Guard bit $04 must already be ON when CheckDamageFromPlayer runs!")
+
+        # Stunned ($0B) clears any active frontal Guard bit so stunned Wolfos cannot clink swords!
+        h2 = self.make()
+        h2.put(INDOORS, 1)
+        h2.put16(ROOM_ID, 0x0120)
+        h2.put(SPR_STATE + 0, 0x09)
+        h2.call_jsl("Sprite_Wolfos_Prep", x=0)
+        h2.put(SPR_DEFL + 0, 0x86)  # Guard bit $04 ON
+        h2.put(SPR_STATE + 0, 0x0B)  # Boomerang/Hookshot stun
+        h2.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h2.get(SPR_DEFL + 0) & 0x04, 0x00, "Stunned Wolfos must clear Guard bit $04!")
+
+    def test_quest_wolfos_overkill_and_stunned_subdue_rescue(self):
+        # Case A: 32-HP Quake or 24-HP Silver Arrow pushes Quest Wolfos into SprState=$06
+        # (SpriteModule_Die) with SprNbrOAM=$07; Long rescues it cleanly into ACT_SUBDUED!
+        h = self.make()
+        h.put(INDOORS, 0)
+        h.put(OW_AREA, 0x1B)
+        h.put(FLUTE, 0x02)  # Song of Healing learned
+        h.put(SPR_STATE + 0, 0x09)
+        h.set_spr_pos(0, 0x0100, 0x0100)
+        h.set_link_pos(0x0120, 0x0100)
+        h.call_jsl("Sprite_Wolfos_Prep", x=0)
+
+        h.put(SPR_STATE + 0, 0x06)   # Vanilla SpriteModule_Die triggered by overkill
+        h.put(SPR_NBROAM + 0, 0x07)  # NormalMob_TimeToDie added +4
+        h.put(SPR_HEALTH + 0, 0x00)
+        h.put(SPR_DEATH + 0, 0x0F)
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h.get(SPR_STATE + 0), 0x09, "Quest Wolfos must rescue out of vanilla death state $06!")
+        self.assertEqual(h.get(SPR_NBROAM + 0) & 0x1F, 0x03, "Rescued Quest Wolfos must restore 4 OAM slots!")
+        self.assertEqual(h.get(SPR_ACTION + 0), ACT_SUBDUED)
+        self.assertIn(0x23, h.messages)
+
+        # Case B: Hit while stunned ($0B) below SubdueHP pre-Healing cleanly triggers ACT_FLEE!
+        h2 = self.make()
+        h2.put(INDOORS, 0)
+        h2.put(OW_AREA, 0x1B)
+        h2.put(FLUTE, 0x01)  # Song of Healing NOT learned
+        h2.put(SPR_STATE + 0, 0x09)
+        h2.set_spr_pos(0, 0x0100, 0x0100)
+        h2.set_link_pos(0x0120, 0x0100)
+        h2.call_jsl("Sprite_Wolfos_Prep", x=0)
+        h2.put(SPR_STATE + 0, 0x0B)  # Stunned
+        h2.put(SPR_HEALTH + 0, 0x0A) # < SubdueHP ($15)
+        h2.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertEqual(h2.get(SPR_STATE + 0), 0x09)
+        self.assertEqual(h2.get(SPR_ACTION + 0), ACT_FLEE)
+
+    def test_ice_shard_copies_cardinal_direction_and_floor_for_shield_block(self):
+        # Verify child Ice Shard sets SprMiscC ($0DE0,Y) = 0..3 (never parent's prev_hp $30!)
+        # and inherits parent SprFloor ($0F20) across all 4 facing directions.
+        cases = [
+            (+32,   0, 0),  # Right
+            (-32,   0, 1),  # Left
+            (  0, +32, 2),  # Down
+            (  0, -32, 3),  # Up
+        ]
+        for ldx, ldy, exp_dir in cases:
+            with self.subTest(exp_dir=exp_dir):
+                h = self.make()
+                h.put(INDOORS, 1)
+                h.put16(ROOM_ID, 0x0120)
+                h.put(SPR_STATE + 0, 0x09)
+                h.put(SPR_FLOOR + 0, 0x01)  # Lower layer
+                h.set_spr_pos(0, 0x0100, 0x0100)
+                h.set_link_pos(0x0100 + ldx, 0x0100 + ldy)
+                h.call_jsl("Sprite_Wolfos_Prep", x=0)
+                h.put(SPR_TIMERC + 0, 0)
+                h.call_jsl("Sprite_Wolfos_Long", x=0)
+                h.put(SPR_TIMERE + 0, 0)
+                for _ in range(0x14):
+                    h.tick_timers(0)
+                    h.call_jsl("Sprite_Wolfos_Long", x=0)
+                shards = [s for s in range(16) if h.get(SPR_STATE + s) == 0x09 and h.get(SPR_SUBTYPE + s) == 0x80]
+                self.assertEqual(len(shards), 1)
+                sh = shards[0]
+                self.assertEqual(h.get(SPR_MISCC + sh), exp_dir, "Child SprMiscC must be 0..3 facing for shield check!")
+                self.assertEqual(h.get(SPR_FLOOR + sh), 0x01, "Child SprFloor must match parent collision layer!")
+
+        # Shield block path (Sprite_CheckDamageToPlayerSameLayer sets SprState=0, returns CLC)
+        # must exit cleanly without spawning extra burst garnish over shield tink.
+        hs = self.make()
+        hs.put(SPR_STATE + 4, 0x09)
+        hs.put(SPR_SUBTYPE + 4, 0x80)
+        hs.put(SPR_MISCA + 4, 0)
+        hs.put(SPR_STATE + 0, 0x09)
+        hs.put(SPR_TIMERA + 4, 0x20)
+        hs.add_stub("Sprite_CheckDamageToPlayerSameLayer", lambda fx: (fx.put(SPR_STATE + 4, 0x00), setattr(fx.cpu, "c", False)))
+        hs.garnishes.clear()
+        hs.call_jsl("Sprite_Wolfos_Long", x=4)
+        self.assertEqual(hs.get(SPR_STATE + 4), 0x00)
+        self.assertEqual(hs.garnishes, [])
+
+    def test_dmgtable_all_weapons_including_sword4_spin_and_ice_immunity(self):
+        # Standard Blue / Quest Grey DMGTABLE ($7F6A90)
+        hb = self.make()
+        hb.put(INDOORS, 0)
+        hb.put(OW_AREA, 0x25)
+        hb.put(SPR_STATE + 0, 0x09)
+        hb.call_jsl("Sprite_Wolfos_Prep", x=0)
+        std_row = [hb.get(DMGTABLE_A9 + i) for i in range(16)]
+        self.assertEqual(std_row, [0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x01, 0x01, 0x02, 0x00, 0x04, 0x04, 0x01, 0x03, 0x01])
+
+        # Ice Wolfos DMGTABLE ($7F6A90): Sword4 Spin=$01 ($10), Fire/Lamp=$05 ($10), IceRod=$00, Bombos=$02, Ether=$00
+        hi = self.make()
+        hi.put(INDOORS, 1)
+        hi.put16(ROOM_ID, 0x0120)
+        hi.put(SPR_STATE + 0, 0x09)
+        hi.call_jsl("Sprite_Wolfos_Prep", x=0)
+        ice_row = [hi.get(DMGTABLE_A9 + i) for i in range(16)]
+        self.assertEqual(ice_row, [0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x01, 0x01, 0x02, 0x00, 0x05, 0x00, 0x02, 0x00, 0x01])
+
+    def test_enraged_alpha_emits_frost_mist_cue(self):
+        h = self.make()
+        h.put(INDOORS, 1)
+        h.put16(ROOM_ID, 0x0120)
+        h.put(SPR_STATE + 0, 0x09)
+        h.set_spr_pos(0, 0x0100, 0x0100)
+        h.set_link_pos(0x0140, 0x0100)
+        h.call_jsl("Sprite_Wolfos_Prep", x=0)
+        h.put(SPR_HEALTH + 0, 0x18)  # Triggers Enraged on next Long
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertTrue(h.get(SPR_MISCA + 0) & FLAG_ENRAGED)
+
+        h.garnishes.clear()
+        h.put(FRAME_CTR, 0x10)  # $1A & $0F == 0 -> emits frost mist cue
+        h.call_jsl("Sprite_Wolfos_Long", x=0)
+        self.assertIn(("sprite", 0x05), h.garnishes)
 
 
 if __name__ == "__main__":

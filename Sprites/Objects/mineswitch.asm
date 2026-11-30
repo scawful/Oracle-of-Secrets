@@ -30,15 +30,13 @@
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
-%Set_Sprite_Properties(Sprite_LeverSwitch_Prep, Sprite_LeverSwitch_Long);
+; D8 sky-pipe rooms swap this sprite for a static pipe (Dungeons/sky_elevation.asm).
+%Set_Sprite_Properties(SkyElev_D8LeverSwitch_Prep, SkyElev_D8LeverSwitch_Long);
 
 ; =========================================================
 
 Sprite_LeverSwitch_Long:
 {
-  JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
-    JML $1E8B11
-  .not_d8_pipe
   PHB : PHK : PLB
   JSR Sprite_LeverSwitch_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -51,9 +49,6 @@ Sprite_LeverSwitch_Long:
 ; =========================================================
 
 Sprite_LeverSwitch_Prep:
-  JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
-    JML SkyElev_D8Pipe_PrepLong
-  .not_d8_pipe
   JML D9Actor_PrepDispatch
 
 Sprite_LeverSwitch_Prep_Ordinary:

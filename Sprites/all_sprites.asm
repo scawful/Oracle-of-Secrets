@@ -122,7 +122,9 @@ incsrc "Sprites/NPCs/dream_power.asm"
 
 !ABYSS_MINIBOSS_HOOKS = 1
 %log_start("manhandla", !LOG_SPRITES)
+!GROTTO_MANHANDLA_NMI = 1
 incsrc "Sprites/Bosses/manhandla.asm"
+incsrc "Sprites/Bosses/manhandla_grotto.asm"
 %log_end("manhandla", !LOG_SPRITES)
 
 %log_start("business_scrub", !LOG_SPRITES)
@@ -213,11 +215,6 @@ Graphics_Transfer:
   PHY
   PHB : PHK : PLB
 
-  LDA.b $A0 : CMP.b #$5A : BNE +
-    JSR ApplyManhandlaGraphics
-    JSR ApplyManhandlaPalette
-  +
-
   JSL D8Boss_LoadGfx ; room $96 only (Sprites/Bosses/d8_boss.asm)
   JSL AbyssGbc_GraphicsTransfer ; Eon Abyss ($7EF3CA == #$40) mini-boss & GBC Manhandla
 
@@ -263,9 +260,9 @@ incsrc "Sprites/Objects/root_nexus_devices.asm"
 ; Sprites/NPCs/lyra_talker.asm is included from Items/all_items.asm
 ; (bank $2B): banks $30 and $32 are full.
 
-assert pc() <= $310000, "Bank $30 sprite code crossed its LoROM executable boundary"
+assert pc() <= $30FC80, "Bank $30 sprite code reached KydrogBoss tail at $30FC80"
 assert pc() >= $308000, "Bank $30 sprite code left its bank (org without pushpc/pullpc?)"
-print "Bank30 Free Space: ", dec($310000-pc()), " bytes"
+print "Bank30 Free Space: ", dec($30FC80-pc()), " bytes"
 
 %log_end("Bank 30", !LOG_SPRITES)
 
@@ -295,6 +292,15 @@ incsrc "Sprites/Enemies/helmet_chuchu.asm"
 %log_start("thunder_ghost", !LOG_SPRITES)
 incsrc "Sprites/Enemies/thunder_ghost.asm"
 %log_end("thunder_ghost", !LOG_SPRITES)
+
+; Predeclare Wave 2 NMI upload flags so switch_track.asm / minecart.asm / village_animals.asm
+; emit their JSL hooks even when included before minecart_4bpp.asm / cats_cuccos_4bpp.asm.
+if not(defined("MINECART_4BPP_NMI_UPLOAD"))
+  !MINECART_4BPP_NMI_UPLOAD = 1
+endif
+if not(defined("CATS_CUCCOS_4BPP_NMI_UPLOAD"))
+  !CATS_CUCCOS_4BPP_NMI_UPLOAD = 1
+endif
 
 %log_start("switch_track", !LOG_SPRITES)
 incsrc "Sprites/Objects/switch_track.asm"
@@ -475,6 +481,7 @@ incsrc "Sprites/Enemies/chain_chomp_opt.asm"
 
 ; Burnable doorway web ($B7): main code + tiles own fixed bank $36 slot
 ; $36F200-$36F7FF (pushpc/pullpc); Gust Jar helper emits into Bank $32.
+!KD_ARENA_RUBBLE = $D6 ; dynamic C8 debris, outside the placed-subtype range
 %log_start("dungeon_web", !LOG_SPRITES)
 incsrc "Sprites/Objects/dungeon_web.asm"
 %log_end("dungeon_web", !LOG_SPRITES)
@@ -568,6 +575,22 @@ incsrc "Sprites/NPCs/sky_loomi.asm"
 %log_start("sky_wind_tribe", !LOG_SPRITES)
 incsrc "Sprites/NPCs/sky_wind_tribe.asm"
 %log_end("sky_wind_tribe", !LOG_SPRITES)
+
+; Running Man ($74, LW OW $00 Slot 3): MC 4BPP linear sprite sheet + OAM override.
+; Bank $67 (after SkyLoomi_Bank67End); 0 bytes in Bank $2B / Bank $32; 0 custom palette DMA.
+%log_start("running_man_4bpp", !LOG_SPRITES)
+incsrc "Sprites/NPCs/running_man_4bpp.asm"
+%log_end("running_man_4bpp", !LOG_SPRITES)
+
+; Minecarts ($A3) & SwitchTrack ($B0) 4BPP Slot 1 + SP-6: Bank $74 tail ($74D200+); 0 B in Bank $30-$32/$2B.
+%log_start("minecart_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Objects/minecart_4bpp.asm"
+%log_end("minecart_4bpp", !LOG_SPRITES)
+
+; Village Cats ($28 Action 3) & Cuccos ($0B) 4BPP LW SP4: Bank $73 ($739E00+); 0 B in Bank $30-$32.
+%log_start("cats_cuccos_4bpp", !LOG_SPRITES)
+incsrc "Sprites/NPCs/cats_cuccos_4bpp.asm"
+%log_end("cats_cuccos_4bpp", !LOG_SPRITES)
 
 ; Light World Koume & Kotake ($2E): Bank $6D ($6DCB00+); 0 B in Bank $32/$2B.
 %log_start("glacia_lw_witches", !LOG_SPRITES)
@@ -709,3 +732,13 @@ assert AbyssGbcMiniBoss_PC_After == AbyssGbcMiniBoss_PC_Before, "abyss_gbc_minib
 
 ; Lane 7 Eon Abyss GBC enemy skins + variants (Bank $6F/$70 only; 0 B in $2B/$2C/$32).
 incsrc "Sprites/Enemies/abyss_gbc_enemies.asm"
+
+; Goron Mines King Dodongo ($92, Bank $70 tail) & Captain Kydrog ($7B/$CB, Bank $71).
+; Zero bytes consumed in Bank $2B/$2C/$30-$32.
+%log_start("king_dodongo_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Bosses/king_dodongo_4bpp.asm"
+%log_end("king_dodongo_4bpp", !LOG_SPRITES)
+
+%log_start("kydrog_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Bosses/kydrog_4bpp.asm"
+%log_end("kydrog_4bpp", !LOG_SPRITES)

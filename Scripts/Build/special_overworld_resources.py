@@ -420,9 +420,10 @@ def _validate_address_overrides(source, overrides):
     if not overrides:
         return
     # Overworld/aux_palette_extension.asm owns:
-    #   Main ($06..$15): SNES $45F400..$45F85F (PC 0x22F400, 16 x 70B)
-    #   Aux  ($14..$33): SNES $45F900..$45FE3F (PC 0x22F900, 32 x 42B)
-    #   Anim ($0E..$1D): SNES $45FE40..$45FF1F (PC 0x22FE40, 16 x 14B)
+    #   Main   ($06..$15): SNES $45F400..$45F85F (PC 0x22F400, 16 x 70B)
+    #   Aux    ($14..$33): SNES $45F900..$45FE3F (PC 0x22F900, 32 x 42B)
+    #   Anim   ($0E..$1D): SNES $45FE40..$45FF1F (PC 0x22FE40, 16 x 14B)
+    #   PalSet ($1F..$56): SNES $45FF20..$45FFFF (PC 0x22FF20, 56 x 4B)
     # These describe palette loading; sheet pointers still come from the ROM.
     aux_abi = dict(overworld_aux_palette_extension_pc=0x22F900,
                    overworld_aux_palette_extension_count=32,
@@ -433,9 +434,13 @@ def _validate_address_overrides(source, overrides):
     anim_abi = dict(overworld_anim_palette_extension_pc=0x22FE40,
                     overworld_anim_palette_extension_count=16,
                     overworld_anim_palette_extension_abi=1)
+    palset_abi = dict(overworld_palette_set_extension_pc=0x22FF20,
+                      overworld_palette_set_extension_count=56,
+                      overworld_palette_set_extension_abi=1)
     admitted = (
         aux_abi,
         {**aux_abi, **main_abi, **anim_abi},
+        {**aux_abi, **main_abi, **anim_abi, **palset_abi},
     )
     _require(all(type(value) is int for value in overrides.values())
              and any(overrides == spec for spec in admitted),
@@ -444,6 +449,9 @@ def _validate_address_overrides(source, overrides):
              'AUX_PALETTE_EXTENSION_TRUNCATED')
     if 'overworld_anim_palette_extension_pc' in overrides:
         _require(0x22FE40 + 16 * 7 * 2 <= len(source),
+                 'AUX_PALETTE_EXTENSION_TRUNCATED')
+    if 'overworld_palette_set_extension_pc' in overrides:
+        _require(0x22FF20 + 56 * 4 <= len(source),
                  'AUX_PALETTE_EXTENSION_TRUNCATED')
 
 

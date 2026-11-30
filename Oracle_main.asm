@@ -156,6 +156,7 @@ namespace Oracle
 
   if !DISABLE_ITEMS == 0
     %log_section("Items", !LOG_ITEMS)
+    !TAP_ROLL_DEFINED = 1
     incsrc "Items/rocs_cape.asm"
     incsrc "Items/all_items.asm"
     if !DISABLE_DUNGEON == 0
@@ -178,6 +179,11 @@ namespace Oracle
     incsrc "Menu/menu_wardrobe.asm"
   else
     print "*** MENU DISABLED ***"
+  endif
+
+  ; Finale cutscenes (Lane B: Bank $6D, decoupled from Ganondorf Bank $2A)
+  if !DISABLE_SPRITES == 0 && !DISABLE_ITEMS == 0
+    incsrc "Core/finale_cutscenes.asm"
   endif
 
   ; RC opening sequence
@@ -226,9 +232,8 @@ org $6BA000 ; @manifest-org-bank=$6B
     incbin "Data/graphics/npcs/eon_jabu_bg5.lz2"
   if !DISABLE_SPRITES == 0
     incsrc "Sprites/Objects/ice_block_gfx.asm"
-    ; Twin Cloud Mantas ground rule + Sanctuary Cloud finale (JSL from bank $2E).
-    incsrc "Sprites/Bosses/d8_boss_ground.asm"
   endif
+  incsrc "Dungeons/glacia_proto_gates.asm"
   Bank6B_FreeSpaceStart:
   print "Bank6B Free Space: ", dec($6C0000-Bank6B_FreeSpaceStart), " bytes"
   if !DISABLE_SPRITES == 0
@@ -236,16 +241,23 @@ org $6BA000 ; @manifest-org-bank=$6B
   endif
   assert pc() <= $6C0000, "Bank $6B allocations exceeded $6BFFFF!"
 pullpc
-; Bank $73: shared boss screen effects ($73D000..$73DFFF; Abyss NPC code ends
-; at $73D000, D3 prison starts at $73E000).
+; Boss overflow in the unused wardrobe/mask bank tails. Each wardrobe sheet and its
+; mail palettes end at $xxF060 (Core/Generated/wardrobe_sheets.asm), leaving
+; $xxF060..$xxFFFF (4000 B) per bank. Bank $73 $D000 is King Dodongo's chamber.
 pushpc
 if !DISABLE_SPRITES == 0
-org $73D000 ; @manifest-org-bank=$73
+org $75F060 ; @manifest-org-bank=$75
   ; HDMA ch6 wave/twist, palette seek, mosaic, ch5 window-2 light column.
   incsrc "Sprites/Bosses/boss_fx.asm"
-  ; Twin Cloud Mantas helpers (the D8 bank $2E/$6B slots are full).
+  assert pc() <= $760000, "BossFx exceeded the Bank $75 tail ($75F060..$75FFFF)"
+org $77F060 ; @manifest-org-bank=$77
+  ; Twin Cloud Mantas ground rule + Sanctuary Cloud finale (JSL from bank $2E). Defines !MPat_*, so it comes first.
+  incsrc "Sprites/Bosses/d8_boss_ground.asm"
+  assert pc() <= $780000, "D8 ground exceeded the Bank $77 tail ($77F060..$77FFFF)"
+org $76F060 ; @manifest-org-bank=$76
+  ; Twin Cloud Mantas helpers (the D8 bank $2E slots are full).
   incsrc "Sprites/Bosses/d8_boss_bank73.asm"
-  assert pc() <= $73E000, "BossFx + D8 helpers exceeded the Bank $73 slot ($73D000..$73DFFF)"
+  assert pc() <= $770000, "D8 helpers exceeded the Bank $76 tail ($76F060..$76FFFF)"
 endif
 pullpc
   else
@@ -283,7 +295,7 @@ pullpc
     !ABYSS_GBC_ITEMS_FX_NMI_UPLOAD = 1
   endif
   !ABYSS_MINIBOSS_NMI_UPLOAD = 1
-  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD")
+  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("MINECART_4BPP_NMI_UPLOAD") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD")
     pushpc
     org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
       assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -300,6 +312,11 @@ pullpc
     ; $008B50 / $008B2A state ($4304=#$7E, X=#$0040, M=8, X=16).
     MidframeGuards_NmiDispatch:
     {
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KD_QueueBytes : BEQ +
+          JSL KD_FlushWake
+        +
+      endif
       if defined("GOLDSTAR_NMI_UPLOAD")
         LDA.l Goldstar_NmiPending : BNE .check_module
       endif
@@ -321,6 +338,31 @@ pullpc
       if defined("GLACIA_WITCHES_NMI_UPLOAD")
         LDA.l GlaciaWitches_VramState : BMI .check_module
       endif
+      if defined("WIND_TRIBE_NMI_UPLOAD")
+        LDA.l WindTribe_VramState : BMI .check_module
+      endif
+      if defined("SKY_LOOMI_NMI_UPLOAD")
+        LDA.l SkyLoomi_VramState : BMI .check_module
+      endif
+      if defined("RUNNING_MAN_NMI_UPLOAD")
+        LDA.l RunningMan_VramState : BMI .check_module
+      endif
+      if defined("MINECART_4BPP_NMI_UPLOAD")
+        LDA.l Minecart_VramState : BMI .check_module
+      endif
+      if defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
+        LDA.l Cucco_VramState : BMI .check_module
+        LDA.l Cat_VramState : BMI .check_module
+      endif
+      if defined("GROTTO_MANHANDLA_NMI")
+        LDA.l GrottoManhandla_VramState : BMI .check_module
+      endif
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KingDodongo_VramState : BMI .check_module
+      endif
+      if defined("KYDROG_NMI_UPLOAD")
+        LDA.l Kydrog4bpp_VramState : BMI .check_module
+      endif
     .vanilla_continue
       LDA.w $0AF4 : BNE .bird
         JML $008B50
@@ -336,19 +378,19 @@ pullpc
       if defined("GOLDSTAR_NMI_UPLOAD")
         LDA.l Goldstar_NmiPending : BEQ .try_wolfos
           JSR Goldstar_NmiUpload
-          BRA .done_custom_dma
+          BRL .done_custom_dma
       endif
     .try_wolfos
       if defined("WOLFOS_NMI_UPLOAD")
         LDA.l Wolfos_VramState : BPL .try_d8boss
           JSR Wolfos_NmiUpload
-          BCS .done_custom_dma
+          BCC + : BRL .done_custom_dma : +
       endif
     .try_d8boss
       if defined("D8BOSS_NMI_UPLOAD")
         LDA.l D8Boss_NmiState : BPL .try_slingshot
           JSR D8Boss_NmiUpload
-          BCS .done_custom_dma
+          BCC + : BRL .done_custom_dma : +
       endif
     .try_slingshot
       if defined("SLINGSHOT_NMI_UPLOAD")
@@ -375,7 +417,49 @@ pullpc
           BCS .done_custom_dma
         +
       endif
-      BRL .vanilla_continue
+    .try_wind_tribe
+      if defined("WIND_TRIBE_NMI_UPLOAD")
+        LDA.l WindTribe_VramState : BPL +
+          JSL WindTribe_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_sky_loomi
+      if defined("SKY_LOOMI_NMI_UPLOAD")
+        LDA.l SkyLoomi_VramState : BPL +
+          JSL SkyLoomi_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_running_man
+      if defined("RUNNING_MAN_NMI_UPLOAD")
+        LDA.l RunningMan_VramState : BPL +
+          JSL RunningMan_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_manhandla
+      if defined("GROTTO_MANHANDLA_NMI")
+        LDA.l GrottoManhandla_VramState : BPL +
+          JSL GrottoManhandla_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_king_dodongo
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KingDodongo_VramState : BPL +
+          JSL KingDodongo_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_kydrog
+      if defined("KYDROG_NMI_UPLOAD")
+        LDA.l Kydrog4bpp_VramState : BPL +
+          JSL Kydrog4bpp_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+      BRA .try_minecart
     .done_custom_dma
       if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
         LDA.b #$01 : STA.l Nmi_CustomDmaUsed
@@ -384,6 +468,28 @@ pullpc
       REP #$10
       LDA.b #$7E : STA.w $4304
       LDX.w #$0040
+      BRL .vanilla_continue
+    .try_minecart
+      if defined("MINECART_4BPP_NMI_UPLOAD")
+        LDA.l Minecart_VramState : BPL +
+          JSL Minecart_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+      endif
+    .try_cats_cuccos
+      if defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
+        LDA.l Cucco_VramState : BPL +
+          JSL Cucco_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+        LDA.l Cat_VramState : BPL +
+          JSL Cat_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+      endif
       BRL .vanilla_continue
     }
 
@@ -606,4 +712,113 @@ if !SPECIAL_OVERWORLD_NATIVE == 1
   if !SPECIAL_OVERWORLD_NATIVE_COMPILED == 1
     incsrc ".cache/special_overworld_native_data.asm"
   endif
+endif
+
+; FastROM Overworld_GetTileTypeAtLocation ($00882E) in Bank $68 ($E8) for hot callers.
+; Leaves $00882E bytes intact for tests/hooks; skips Semantic/Sky JSLs on < $80 and indoors.
+if !DISABLE_OVERWORLD == 0
+  pushpc
+  assert Oracle_TimeSystem_Bank68LutEnd <= $688D60, "TimeSystem Bank $68 overran $688D60"
+  org $688D60 ; @manifest-org-bank=$68
+  Overworld_GetTileTypeAtLocation_Fast:
+  {
+    REP #$30
+    LDA.b $00 : SEC : SBC.l $7E0708 : AND.l $7E070A
+    ASL #3 : STA.b $06
+    LDA.b $02 : SEC : SBC.l $7E070C : AND.l $7E070E
+    ORA.b $06 : TAX
+    LDA.l $7E2000, X : ASL #2 : STA.b $06
+    LDA.b $00 : AND.w #$0008 : LSR #2 : TSB.b $06
+    LDA.b $02 : AND.w #$0001 : ORA.b $06 : ASL : TAX
+
+    ; Fast lower-world (< $80) & indoor ($1B != 0) paths skip Lyra_SemanticCollisionWord & SkyTileType.
+    LDA.l $7E008A : AND.w #$00C0 : BEQ .world0_map16
+    EOR.w #$0040 : BNE .upper_map16
+    ; $40..$7F: Eon Abyss (OOST World 1 when $1B == 0 and WORLD1_ACTIVE)
+    LDA.l $7E001B : AND.w #$00FF : BNE .world0_map16
+    LDA.l (!OOST_META_ADDR+$06)|$800000 : AND.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0_map16
+    TXA : AND.w #$4000 : BNE .w1_hi
+    LDA.l !OOST_WORLD1_LO_FAST, X
+    BRA .got_lower_word
+  .w1_hi
+    LDA.l !OOST_WORLD1_HI_BASE_FAST, X
+    BRA .got_lower_word
+  .upper_map16
+    ; $C0..$FF cannot be Sky ($84-$8F), Seashore ($90), Currents ($90-$BF), or Swamp ($2E/$2F/$A8/$A9).
+    EOR.w #$00C0 : BNE .world0_upper
+    ; $80..$BF indoors ($1B != 0) uses World 0 Map16 and vanilla $8E9459 directly.
+    LDA.l $7E001B : AND.w #$00FF : BNE .world0_map16
+    if !SPECIAL_OVERWORLD_NATIVE == 1
+      if !SPECIAL_OVERWORLD_RESIDENT_ENABLED == 1
+        if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
+          JSL Lyra_SemanticCollisionWord|$800000
+        else
+          LDA.l !OOST_WORLD0_MAP16_FAST, X
+        endif
+      else
+        LDA.l !OOST_WORLD0_MAP16_FAST, X
+      endif
+    else
+      LDA.l !OOST_WORLD0_MAP16_FAST, X
+    endif
+    STA.b $06 : AND.w #$01FF : TAX
+    if !ENABLE_SKY_OVERWORLD_ROUTE == 1
+      JSL Oracle_SkyTileType|$800000
+    else
+      if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
+        JSL Oracle_SkyTileType|$800000
+      else
+        LDA.l $8E9459, X
+      endif
+    endif
+    BRA .have_tt
+  .world0_upper
+    LDA.l !OOST_WORLD0_MAP16_FAST, X
+    STA.b $06 : AND.w #$01FF : TAX
+    BRA .fast_vanilla_tt
+  .world0_map16
+    LDA.l !OOST_WORLD0_MAP16_FAST, X
+  .got_lower_word
+    STA.b $06 : AND.w #$01FF : TAX
+    CPX.w #$0153 : BEQ .maybe_swamp_bog
+  .fast_vanilla_tt
+    LDA.l $8E9459, X
+  .have_tt
+    SEP #$30
+    CMP.b #$10 : BCC .exit
+    CMP.b #$1C : BCS .exit
+    STA.b $06 : LDA.b $07 : AND.b #$40
+    ASL : ROL : ROL : ORA.b $06
+  .exit
+    RTL
+  .maybe_swamp_bog
+    LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla_tt
+    LDA.l $7E008A : AND.w #$00FE : CMP.w #$002E : BNE .fast_vanilla_tt
+    LDA.w #$0008
+    BRA .have_tt
+  }
+  Overworld_GetTileTypeAtLocation_Fast_End:
+  print "Bank68 GetTileTypeFast End:       ", pc, " (used ", dec(Overworld_GetTileTypeAtLocation_Fast_End-Overworld_GetTileTypeAtLocation_Fast), " B, free ", dec($689000-Overworld_GetTileTypeAtLocation_Fast_End), " B before $689000)"
+  assert pc() <= $689000, "Overworld_GetTileTypeAtLocation_Fast overlapped Slingshot ($689000)"
+
+  assert read4($07DC2A) == $00882E22, "Link Overworld_GetTileTypeAtLocation call moved"
+  org $07DC2A ; @hook module=Overworld name=Link_LookupTileType_Fast kind=jsl target=Overworld_GetTileTypeAtLocation_Fast
+    JSL Overworld_GetTileTypeAtLocation_Fast|$800000
+  assert pc() == $07DC2E
+
+  assert read4($06E8CA) == $00882E22, "Sprite Overworld_GetTileTypeAtLocation call moved"
+  org $06E8CA ; @hook module=Overworld name=Sprite_LookupTileType_Fast kind=jsl target=Overworld_GetTileTypeAtLocation_Fast
+    JSL Overworld_GetTileTypeAtLocation_Fast|$800000
+  assert pc() == $06E8CE
+
+  assert read4($088A4F) == $00882E22, "Ancilla8A Overworld_GetTileTypeAtLocation call moved"
+  org $088A4F ; @hook module=Overworld name=Ancilla8A_LookupTileType_Fast kind=jsl target=Overworld_GetTileTypeAtLocation_Fast
+    JSL Overworld_GetTileTypeAtLocation_Fast|$800000
+  assert pc() == $088A53
+
+  assert read4($088C91) == $00882E22, "Ancilla8C Overworld_GetTileTypeAtLocation call moved"
+  org $088C91 ; @hook module=Overworld name=Ancilla8C_LookupTileType_Fast kind=jsl target=Overworld_GetTileTypeAtLocation_Fast
+    JSL Overworld_GetTileTypeAtLocation_Fast|$800000
+  assert pc() == $088C95
+  pullpc
 endif

@@ -640,6 +640,36 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
         R._validate_address_overrides(bytes(end), overrides)
         R._validate_address_overrides(b'', {})
 
+    def test_palset_four_table_override_contract(self):
+        valid = dict(
+            overworld_aux_palette_extension_pc=0x22F900,
+            overworld_aux_palette_extension_count=32,
+            overworld_aux_palette_extension_abi=1,
+            overworld_main_palette_extension_pc=0x22F400,
+            overworld_main_palette_extension_count=16,
+            overworld_main_palette_extension_abi=1,
+            overworld_anim_palette_extension_pc=0x22FE40,
+            overworld_anim_palette_extension_count=16,
+            overworld_anim_palette_extension_abi=1,
+            overworld_palette_set_extension_pc=0x22FF20,
+            overworld_palette_set_extension_count=56,
+            overworld_palette_set_extension_abi=1,
+        )
+        end = 0x22FF20 + 56 * 4
+        R._validate_address_overrides(bytes(end), valid)
+        with self.assertRaisesRegex(ValueError, 'AUX_PALETTE_EXTENSION_TRUNCATED'):
+            R._validate_address_overrides(bytes(end - 1), valid)
+        for key, bad_val in (
+            ('overworld_palette_set_extension_count', 55),
+            ('overworld_palette_set_extension_abi', 2),
+        ):
+            bad = {**valid, key: bad_val}
+            with self.assertRaisesRegex(ValueError, 'OVERRIDES_UNSUPPORTED'):
+                R._validate_address_overrides(bytes(end), bad)
+        partial = {k: v for k, v in valid.items() if k != 'overworld_palette_set_extension_abi'}
+        with self.assertRaisesRegex(ValueError, 'OVERRIDES_UNSUPPORTED'):
+            R._validate_address_overrides(bytes(end), partial)
+
     def test_export_identity_raw_profile_and_topology_cannot_be_substituted(self):
         for change, message in (
             (lambda v: v.__setitem__('source_rom_sha256', '0' * 64), 'SOURCE_MISMATCH'),

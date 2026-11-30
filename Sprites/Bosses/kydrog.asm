@@ -54,7 +54,7 @@
 ; =========================================================
 
 !SPRID              = Sprite_KydrogNPC
-!NbrTiles           = 6   ; Number of tiles used in a frame
+!NbrTiles           = 14  ; 15 OAM slots max (Kydrog 0x43 WalkNorth B frame uses 15 tiles)
 !Harmless           = 01  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
 !Health             = 0   ; Number of Health the sprite have
@@ -65,7 +65,7 @@
 !Shadow             = 00  ; 00 = don't draw shadow, 01 = draw a shadow
 !Palette            = 0   ; Unused in this template (can be 0 to 7)
 !Hitbox             = 0   ; 00 to 31, can be viewed in sprite draw tool
-!Persist            = 00  ; 01 = your sprite continue to live offscreen
+!Persist            = 01  ; 01 = Kydrog stays active while staged off-screen south
 !Statis             = 00  ; 00 = is sprite is alive?, (kill all enemies room)
 !CollisionLayer     = 00  ; 01 = will check both layer for collision
 !CanFall            = 00  ; 01 sprite can fall in hole, 01 = can't fall
@@ -97,6 +97,16 @@ Sprite_Kydrog_Long:
         JSR KydrogPatrol_Main
         BRA .SpriteIsNotActive
     .kydrog
+    LDA.w SprMiscC, X : BEQ .skip_4bpp
+      CMP.b #$01 : BEQ .slot1_4bpp
+        LDA.b #$00 : BRA .do_ensure_4bpp
+      .slot1_4bpp
+        LDA.b #$01
+      .do_ensure_4bpp
+      JSL Kydrog4bpp_EnsureNpcLoaded|$800000
+    .skip_4bpp
+  else
+    LDA.b #$00 : JSL Kydrog4bpp_EnsureNpcLoaded|$800000
   endif
   JSR Sprite_Kydrog_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -110,10 +120,32 @@ Sprite_Kydrog_Prep:
 {
   PHB : PHK : PLB
   LDA.l $7EF300 : BEQ .PlayIntro
+    JSL Kydrog4bpp_RestorePalette|$800000
     STZ.w SprState, X ; Kill the sprite
+    PLB
+    RTL
   .PlayIntro
+  if !ENABLE_GLADE_AMBUSH == 0
+    LDA.b #$00 : JSL Kydrog4bpp_EnsureNpcLoaded|$800000
+  endif
   if !ENABLE_GLADE_AMBUSH == 1
-    STZ.w SprMiscE, X ; arrival pan not shown yet
+    LDA.b #$00 : STA.l GladeCameraTargetY
+    STZ.w SprMiscA, X
+    STZ.w SprMiscB, X
+    STZ.w SprMiscC, X ; 0 = hidden off-screen south during peaceful beat
+    STZ.w SprMiscD, X
+    STZ.w SprMiscE, X ; 0 = peaceful beat active, 1 = Farore triggered ambush
+    LDA.b $8A : CMP.b #$80 : BNE .not_glade
+      ; Keep Kydrog alive off-screen south ($0080, $0218) during SW $80 peace
+      LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
+      LDA.w $0F60, X : ORA.b #$20 : STA.w $0F60, X ; !Persist bit 5
+      LDA.b #$80 : STA.w SprX, X : STZ.w SprXH, X
+      LDA.b #$18 : STA.w SprY, X : LDA.b #$02 : STA.w SprYH, X
+      JSR KydrogPeace_SuppressMakuAndFreezeCritters
+      BRA .prep_done
+    .not_glade
+      LDA.b #$02 : STA.w SprMiscC, X ; legacy Slot 3 standing Kydrog outside SW $80
+    .prep_done
   endif
   PLB
   RTL
@@ -129,13 +161,13 @@ Sprite_Kydrog_Main:
   dw Kydrog_SpawnOffspring
   dw Kydrog_WarpPlayerAway
   if !ENABLE_GLADE_AMBUSH == 1
-    dw Kydrog_AmbushBlackout
-    dw Kydrog_AmbushLight
-    dw Kydrog_AmbushRise
+    dw Kydrog_MarchNorth
+    dw Kydrog_ConfrontAndTalk
+    dw Kydrog_EncircleAndCharge
     dw Kydrog_AmbushMosaic
     dw Kydrog_ArrivalHold
-    dw Kydrog_ArrivalDim
-    dw Kydrog_ArrivalCut
+    dw Kydrog_AmbushLightningSwap
+    dw Kydrog_PanDownToSouth
     dw Kydrog_ArrivalReveal
     dw Kydrog_ArrivalLook
     dw Kydrog_ArrivalPan
@@ -144,15 +176,22 @@ Sprite_Kydrog_Main:
   Kydrog_StartCutscene:
   {
     if !ENABLE_GLADE_AMBUSH == 1
-      LDA.w SprMiscE, X : BNE .arrived
-        INC.w SprMiscE, X
-        LDA.b #$01 : STA.w $02E4 ; Link holds still for the arrival pan
-        STA.w $0FFC ; no menu/map while Link is hidden and $011C is shifted
-        STZ.b $49
-        LDA.b #$28 : STA.w SprTimerA, X
-        %GotoAction(8)
+      LDA.b $8A : CMP.b #$80 : BNE .legacy_cutscene
+        ; SW $80 Peaceful Beat: animate glade birds & squirrels while waiting
+        ; for Farore's signal (SprMiscE == 1 when Link talks to Farore).
+        JSR KydrogPeace_UpdateCritters
+        LDA.w SprMiscE, X : BEQ .stay_peaceful
+          LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.l $7EF303
+          STZ.b $49
+          LDA.b #$03 : STA.w $012C ; Kydrog ominous theme
+          LDA.b #$2E : STA.w $012E ; thunder boom
+          LDA.b #$01 : STA.w $012F ; thunderbolt crash
+          JSR KydrogAmbush_StartleAnimals
+          LDA.b #36 : STA.w SprTimerA, X ; 36f critter scatter + quake
+          %GotoAction(8)
+        .stay_peaceful
         RTS
-      .arrived
+      .legacy_cutscene
     endif
     LDA #$03 : STA $012C ; Play music
     LDA.b #WALKSPEED : NOP : STA.b $57 ; Preserve the original instruction span
@@ -171,7 +210,7 @@ Sprite_Kydrog_Main:
   Kydrog_AttractPlayer:
   {
     LDA.w SprTimerA, X : BNE +
-      LDA.b #$28 : STA.w $012F ; SFX3.$28 Agahnim/Ganon dramatic warp reveal (not looping SFX1.$0C Flute Boy!)
+      LDA.b #$28 : STA.w $012F ; SFX3.$28 dramatic reveal
       LDA #$00 : STA $7EF303
       %ShowUnconditionalMessage($21)
       %GotoAction(2)
@@ -183,61 +222,102 @@ Sprite_Kydrog_Main:
   {
     LDA.b #$02 : STA.b $B6 ; Update story flag for Farore
     STZ.b $49 ; Stop Link from moving
-    if !ENABLE_GLADE_AMBUSH == 1
-      LDA.b #$01 : STA.w $02E4 ; Link holds still for the ambush
-      LDA.b #$10 : STA.w SprTimerA, X
-      %GotoAction(4)
-      RTS
-    endif
     %GotoAction(3)
     RTS
   }
 
   if !ENABLE_GLADE_AMBUSH == 1
-  ; Lightning crack and a short blackout. Under forced blank the stalfos art
-  ; replaces the two glade slots that are not Kydrog or Farore: slot 0 ($51,
-  ; nothing on screen) gets pirate equipment $48, slot 3 (birds/squirrels,
-  ; $42) gets pirate Stalfos $0D. The animals leave in the dark.
-  Kydrog_AmbushBlackout:
+  ; Action 4: Kydrog storms in from the SOUTH (Y $01EC -> $0110) marching
+  ; north with WalkBackward frames 9-11 on 0x43, flanked by Stalfos pirates,
+  ; and stops south of Link, Farore & Impa below the Maku Tree still facing north.
+  Kydrog_MarchNorth:
   {
-    LDA.w SprTimerA, X : BNE .wait
-      LDA.b #$26 : STA.w $012F ; lightning
-      JSR KydrogAmbush_LoadStalfosArt
-      JSR KydrogAmbush_BoneStalfos
-      JSR KydrogAmbush_ClearAnimals
-      LDA.b #$08 : STA.w SprTimerA, X
-      %GotoAction(5)
-    .wait
+    LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.l $7EF303
+    STZ.b $49
+    REP #$20
+
+    ; Step north ~1.5 px/frame (-2 on even frames, -1 on odd), 16-bit safe
+    LDA.w SprYH, X : AND.w #$00FF : XBA : STA.b $00
+    LDA.w SprY, X : AND.w #$00FF : ORA.b $00
+    CMP.w #$0111 : BCC .arrived_north
+      STA.b $00
+      LDA.b $1A : LSR : LDA.b $00 ; LDA preserves Carry from LSR
+      BCS +
+        DEC A
+      +
+      DEC A
+      PHA                         ; save updated 16-bit Y
+      SEP #$20
+      STA.w SprY, X : XBA : STA.w SprYH, X
+      REP #$20
+      PLA                         ; A = updated 16-bit Y
+      SEC : SBC.w #$0080
+      CMP.w #$0120 : BCC +
+        LDA.w #$0120              ; hold at south entrance ($0120) while Stalfos file out
+      +
+      CMP.w #$0070 : BCS +
+        LDA.w #$0070              ; clamp at Maku Tree hero framing ($0070)
+      +
+      LSR A
+      SEP #$20
+      STA.l GladeCameraTargetY
+      ; Cycle WalkNorth frames 1 -> 2 -> 3 -> 2 (boss 9 -> 10 -> 11 -> 10)
+      LDA.b $1A : LSR #3 : AND.b #$03 : TAY
+      LDA.w .north_cycle, Y : STA.w SprFrame, X
+      LDA.b $1A : AND.b #$0F : BNE +
+        LDA.b #$1F : STA.w $012E ; boot thud
+      +
+      RTS
+
+    .arrived_north
+    SEP #$20
+    STZ.w $011C : STZ.w $011D
+    LDA.b #$10 : STA.w SprY, X : LDA.b #$01 : STA.w SprYH, X ; Y = $0110 (272)
+    LDA.b #$38 : STA.l GladeCameraTargetY ; glide camera to $0070 Maku Tree framing
+    ; Stop SOUTH of Link, Farore & Impa (Y=$00E8), still facing NORTH toward them
+    ; (WalkBackward frame 9 on 0x43), blocking the southern path.
+    LDA.b #$01 : STA.w SprFrame, X
+    LDA.b #60 : STA.w SprTimerA, X
+    %GotoAction(5)
     RTS
+
+    .north_cycle db 1, 2, 3, 2
   }
 
-  Kydrog_AmbushLight:
+  ; Action 5: Kydrog faces north toward Link, Farore & Impa and delivers msg $21.
+  Kydrog_ConfrontAndTalk:
   {
+    LDA.b #$01 : STA.w SprFrame, X ; WalkBackward frame 9 (facing north at Link)
     LDA.w SprTimerA, X : BNE .wait
-      LDA.b #$0F : STA.b $13
-      STZ.w SprMiscA, X ; Stalfos spawned so far
-      LDA.b #$06 : STA.w SprTimerA, X
+      LDA.b #$00 : STA.l GladeCameraTargetY
+      LDA.b #$28 : STA.w $012F ; SFX3.$28 dramatic reveal
+      ; The $0083F8 input clamp zeroes $F0-$FA while InCutScene != 0, so the
+      ; text box could never close. $02E4/$0FFC keep Link frozen; action 6
+      ; sets InCutScene again once the text closes.
+      LDA.b #$00 : STA.l $7EF303
+      %ShowUnconditionalMessage($21)
+      LDA.b #32 : STA.w SprTimerA, X
+      LDA.b #$02 : STA.b $B6
       %GotoAction(6)
     .wait
     RTS
   }
 
-  ; One Stalfos every 12 frames: two flank Link, two close the path south.
-  Kydrog_AmbushRise:
+  ; Action 6: Stalfos raise blades / encircle Link & Farore before mosaic banish.
+  Kydrog_EncircleAndCharge:
   {
+    LDA.b $10 : CMP.b #$0E : BEQ .wait ; wait until dialogue closes
+    LDA.b #$01 : STA.w SprFrame, X
     LDA.w SprTimerA, X : BNE .wait
-      JSR KydrogAmbush_SpawnStalfos
-      INC.w SprMiscA, X
-      LDA.b #$0C : STA.w SprTimerA, X
-      LDA.w SprMiscA, X : CMP.b #$04 : BCC .wait
-        LDA.b #$30 : STA.w SprTimerA, X ; hold the ring
-        STZ.w SprMiscB, X ; mosaic size
-        %GotoAction(7)
+      LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.l $7EF303
+      STZ.w SprMiscB, X ; mosaic size 0..15
+      STZ.w SprTimerA, X
+      %GotoAction(7)
     .wait
     RTS
   }
 
-  ; Mosaic grows on BG1/BG2 every 2 frames, then the module $15 banish.
+  ; Action 7: Mosaic grows on BG1/BG2 every 2 frames, then the module $15 banish.
   Kydrog_AmbushMosaic:
   {
     LDA.w SprTimerA, X : BNE .wait
@@ -253,80 +333,93 @@ Sprite_Kydrog_Main:
     RTS
   }
 
-  ; Arrival pan. Link and Farore stand at the glade mouth, the screen dims,
-  ; and the camera cuts north to Kydrog with two Stalfos patrolling the
-  ; clearing. The camera then pans back south to Link and the vanilla walk-in
-  ; (action 0) starts. SprMiscD = camera rows still to pan back.
+  ; Action 8: Thunder + camera quake while startled birds & squirrels flee off-screen.
   Kydrog_ArrivalHold:
   {
-    LDA.w SprTimerA, X : BNE .wait
-      %GotoAction(9)
-    .wait
-    RTS
-  }
-
-  Kydrog_ArrivalDim:
-  {
-    LDA.b $1A : AND.b #$01 : BNE .wait
-    LDA.b $13 : BEQ .dark
-      DEC.b $13
+    LDA.w SprTimerA, X : BEQ .to_lightning
+      ; Screen quake +/-2px during critter scatter
+      LDA.b #$02
+      LDY.b $1A : TYA : AND.b #$02 : BEQ +
+        LDA.b #$FE
+      +
+      STA.w $011C
+      BPL + : LDA.b #$FF : BRA ++ : + : LDA.b #$00 : ++
+      STA.w $011D
+      JSR KydrogAmbush_DriveFleeingAnimals
       RTS
-    .dark
-    %GotoAction(10)
+    .to_lightning
+    STZ.w $011C : STZ.w $011D
+    LDA.b #10 : STA.w SprTimerA, X
+    STZ.w SprMiscA, X
+    STZ.w SprMiscD, X ; lightning phase 0
+    %GotoAction(9)
+    RTS
+  }
+
+  ; Action 9: Brief lightning flash swaps Slot 0 ($48) & Slot 3 ($0D Stalfos),
+  ; leaving Slot 1 ($43 Kydrog) and Slot 2 ($55 Farore) untouched, then spawns
+  ; Kydrog + flanking Stalfos at the southern glade entrance.
+  Kydrog_AmbushLightningSwap:
+  {
+    LDA.w SprMiscD, X
+    BNE .phase_nonzero
+      ; Phase 0: enter brief blackout flash
+      LDA.b #$00 : STA.b $13
+      INC.w SprMiscD, X
+      RTS
+    .phase_nonzero
+    CMP.b #$01 : BNE .phase_wait_lit
+      ; Phase 1: swap Slot 0/3 sheets under blackout and stage Kydrog + Stalfos south
+      INC.w SprMiscD, X
+      LDA.b #$26 : STA.w $012F ; lightning crack
+      JSR KydrogAmbush_ClearAnimals
+      JSR KydrogAmbush_ScrubAnimalSpawns
+      JSR KydrogAmbush_LoadStalfosArt
+      JSR KydrogAmbush_BoneStalfos
+      LDA.b #$01 : STA.w SprMiscC, X ; Kydrog switches to Slot 1 ($43) art
+      LDA.b #$7C : STA.w SprX, X : STZ.w SprXH, X
+      LDA.b #$EC : STA.w SprY, X : LDA.b #$01 : STA.w SprYH, X ; Y=$01EC south arch
+      LDA.b #$01 : STA.w SprFrame, X ; WalkNorth frame 0 (boss 9)
+      STZ.w SprMiscA, X
+      .spawn_loop
+        JSR KydrogAmbush_SpawnStalfos
+        INC.w SprMiscA, X
+        LDA.w SprMiscA, X : CMP.b #$02 : BCC .spawn_loop
+      LDA.b #$04 : STA.w SprTimerA, X
+      RTS
+    .phase_wait_lit
+    LDA.w SprTimerA, X : BNE .wait
+      LDA.b #$0F : STA.b $13 ; flash ends, glade illuminated
+      STZ.w SprMiscD, X
+      LDA.b #$90 : STA.l GladeCameraTargetY ; smoothly pan camera south to Y_cam=$0120
+      LDA.b #110 : STA.w SprTimerA, X       ; pan safety timeout
+      %GotoAction(10)
     .wait
     RTS
   }
 
-  ; Everything changes while the screen is black: Stalfos art, bone palette,
-  ; no animals, two patrols, Link hidden, camera on Kydrog.
-  Kydrog_ArrivalCut:
+  ; Action 10: Hold at south entrance while real camera smoothly pans down to
+  ; $0120 so player sees Kydrog + single-file Stalfos enter through the trees.
+  Kydrog_PanDownToSouth:
   {
-    JSR KydrogAmbush_LoadStalfosArt
-    STZ.b $13 ; LoadStalfosArt left forced blank on
-    JSR KydrogAmbush_BoneStalfos
+    LDA.b #$01 : STA.w $02E4 : STA.w $0FFC : STA.l $7EF303
+    STZ.b $49
+    LDA.b #$90 : STA.l GladeCameraTargetY
     JSR KydrogAmbush_ClearAnimals
-    LDA.b #$00 : JSR KydrogPatrol_Spawn
-    LDA.b #$01 : JSR KydrogPatrol_Spawn
-    ; D = $E8 - .camera_y, never negative; the shown camera is $E8 - D
     REP #$20
-    ; $E8 = $B8 keeps Farore (y about $1E0) inside the sprite off-screen
-    ; window ($E8-$40 to $E8+$12F) and puts Kydrog (y $100) 72 px down.
-    LDA.b $E8 : SEC : SBC.w #$00B8 : BCS +
-      LDA.w #$0000
-    +
+    LDA.b $E8 : CMP.w #$011E
     SEP #$20
-    STA.w SprMiscD, X
-    REP #$20
-    AND.w #$00FF : EOR.w #$FFFF : INC A
-    JSR KydrogArrival_ShiftCamera
-    SEP #$20
-    LDA.b #$0C : STA.b $4B ; Link hidden until the pan ends (his OAM ignores $011C)
-    LDA.b #$03 : STA.w $012C ; Kydrog's theme with the reveal
-    %GotoAction(11)
-    RTS
-  }
-
-  Kydrog_ArrivalReveal:
-  {
-    LDA.b $13 : CMP.b #$0F : BCS .lit
-      INC.b $13
+    BCS .reached_south
+    LDA.w SprTimerA, X : BEQ .reached_south
       RTS
-    .lit
-    LDA.b #$40 : STA.w SprTimerA, X
-    %GotoAction(12)
+  .reached_south
+    %GotoAction(4)
     RTS
   }
 
+  ; Legacy pan actions 11-13 preserved cleanly for ABI/test compatibility.
+  Kydrog_ArrivalReveal:
   Kydrog_ArrivalLook:
-  {
-    LDA.w SprTimerA, X : BNE .wait
-      %GotoAction(13)
-    .wait
-    RTS
-  }
-
-  ; 1 px per frame back to Link. Link reappears once his sprite is on screen
-  ; (screen y = $C8 + D, so below D = $30).
   Kydrog_ArrivalPan:
   {
     LDA.w SprMiscD, X : BEQ .done
@@ -349,13 +442,22 @@ Sprite_Kydrog_Main:
   }
   endif
 
+  !AbyssLanding_Reload = $04 ; AbyssLanding state: reload OW $40 via module $08
   Kydrog_WarpPlayerAway:
   {
     ; TODO: Trigger "Abyss" background effect here (BG3 mosaic or HDMA scanlines)
     ;       to emphasize the banishment sequence.
     
     if !ENABLE_GLADE_AMBUSH == 1
-      ; Abyss landing camera pan retired so Link lands cleanly on OW $40.
+      LDA.b #$00 : STA.l GladeCameraTargetY
+      ; Action 6 locked InCutScene; module $15 shows Impa's telepathy text,
+      ; which the $0083F8 input clamp would make impossible to close.
+      LDA.b #$00 : STA.l $7EF303
+      STZ.w $0FFC
+      ; Clear SW $80's canopy subscreen overlay, mosaic, and quake registers
+      ; cleanly before Module $15 builds the Dark World warp.
+      STZ.b $1D : STZ.b $9A : STZ.b $95
+      STZ.w $011C : STZ.w $011D
       LDA.b #$00 : STA.l AbyssLanding
     endif
 
@@ -396,6 +498,18 @@ Sprite_Kydrog_Main:
 
 Sprite_Kydrog_Draw:
 {
+  if !ENABLE_GLADE_AMBUSH == 1
+    ; SprMiscC: 0 = hidden off-screen during peaceful beat,
+    ; 1 = Slot 1 (0x43 -$40 shifted) WalkSouth(0) / WalkNorth(1..3),
+    ; 2 = legacy Slot 3 (0x42) standing pose outside SW $80.
+    LDA.w SprMiscC, X : BEQ .hidden
+    CMP.b #$02 : BEQ .legacy_42
+      JMP KydrogBossSheet43_Draw
+    .hidden
+      RTS
+    .legacy_42
+  endif
+
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 
@@ -457,6 +571,81 @@ Sprite_Kydrog_Draw:
 }
 
 if !ENABLE_GLADE_AMBUSH == 1
+; Draws Kydrog from SW $80 Slot 1 (sheet 0x43, D7 $80..$B3 shifted -$40 -> $40..$73).
+; SprFrame: 0 = WalkForward/South face (boss frame 0),
+;           1..3 = WalkBackward/North (boss frames 9, 10, 11).
+KydrogBossSheet43_Draw:
+{
+  JSL Sprite_PrepOamCoord
+  PHX
+  LDA.w SprFrame, X : AND.b #$03 : TAX
+  LDA.l .start, X : TAX
+  LDA.l .data, X : STA.b $06 ; tile count
+  INX
+  LDY.b #$00
+  .next
+    LDA.l .data, X : STA.b $08 : STZ.b $09 : BPL +
+      DEC.b $09
+    +
+    LDA.l .data+1, X : STA.b $0A : STZ.b $0B : BPL +
+      DEC.b $0B
+    +
+    REP #$20
+    LDA.b $00 : CLC : ADC.b $08 : STA ($90), Y
+    AND.w #$0100 : STA.b $0E
+    INY
+    LDA.b $02 : CLC : ADC.b $0A : STA ($90), Y
+    CLC : ADC.w #$0010 : CMP.w #$0100
+    SEP #$20
+    BCC .on_y
+      LDA.b #$F0 : STA ($90), Y
+    .on_y
+    INY
+    LDA.l .data+2, X : STA ($90), Y
+    INY
+    LDA.l .data+3, X : STA ($90), Y
+    PHY
+    TYA : LSR #2 : TAY
+    LDA.l .data+4, X : ORA.b $0F : STA ($92), Y
+    PLY : INY
+    TXA : CLC : ADC.b #$05 : TAX
+    DEC.b $06 : BNE .next
+  PLX
+  RTS
+
+  .start
+  db .south0-.data, .north9-.data, .north10-.data, .north11-.data
+
+  ; Piece tuple: dx, dy, chr ($40..$73 on 0x43 Slot 1), prop, size
+  .data
+  .south0 ; boss frame 0 (WalkForward, 11 tiles)
+  db 11
+  db -8,-23,$47,$39,$02,  8,-23,$47,$79,$02,  8,-7,$67,$79,$02,  0,  1,$40,$39,$00
+  db  8,  1,$41,$39,$00,  0,  9,$64,$39,$02, -8, 1,$53,$39,$00, -8,  9,$63,$39,$00
+  db 16,  1,$56,$39,$00, 16,  9,$66,$39,$00, -8,-7,$67,$39,$02
+
+  .north9 ; boss frame 9 (WalkBackward A, 11 tiles)
+  db 11
+  db  0,-16,$49,$39,$02,  8,-16,$49,$79,$00,  8,-8,$59,$79,$00,  0,  4,$4E,$39,$02
+  db  0,  0,$69,$39,$00,  8,  0,$69,$79,$00, -8,-4,$42,$79,$00, -8,  4,$52,$79,$00
+  db -8, 12,$62,$79,$00, 16,  4,$73,$79,$00, 16,-4,$43,$79,$00
+
+  .north10 ; boss frame 10 (WalkBackward B, 15 tiles)
+  db 15
+  db  0,-16,$49,$39,$02,  8,-16,$49,$79,$00,  8,-8,$59,$79,$00,  0,  0,$69,$39,$00
+  db  8,  0,$69,$79,$00,  0,  4,$4D,$39,$00,  0,12,$5D,$39,$00,  8,  4,$4D,$79,$00
+  db  8, 12,$5D,$79,$00, -8,  4,$4C,$39,$00, -8,12,$5C,$39,$00, -8, -4,$43,$39,$00
+  db 16,  4,$61,$79,$00, 16, 12,$71,$79,$00, 16,-4,$42,$39,$00
+
+  .north11 ; boss frame 11 (WalkBackward C, 11 tiles)
+  db 11
+  db  0,-16,$49,$39,$02,  8,-16,$49,$79,$00,  8,-8,$59,$79,$00,  0,  4,$4E,$79,$02
+  db  0,  0,$69,$39,$00,  8,  0,$69,$79,$00, 16,-4,$43,$79,$00, 16,  4,$53,$79,$00
+  db 16, 12,$63,$79,$00, -8,  4,$72,$79,$00, -8,-4,$43,$39,$00
+}
+endif
+
+if !ENABLE_GLADE_AMBUSH == 1
 ; =========================================================
 ; Forest Glade ambush (!ENABLE_GLADE_AMBUSH)
 ; Pirate Stalfos art and poses come from the mirror experiment scene
@@ -499,7 +688,7 @@ KydrogAmbush_LoadStalfosArt:
   .sheets
   db $48, $0D ; pirate equipment, pirate Stalfos
   .vram_hi
-  db $50, $54 ; slot 0 ($5000), slot 1 ($5400) — leaves Slot 3 ($42 Kydrog) intact
+  db $50, $5C ; slot 0 ($5000), slot 3 ($5C00) — leaves Slot 1 ($43 Kydrog) & Slot 2 ($55 Farore) intact
 }
 
 ; Sprite palette 6 (CGRAM row 14): gold to bone greys, same rule as
@@ -532,14 +721,174 @@ KydrogAmbush_BoneStalfos:
   RTS
 }
 
-; Birds ($59) and squirrels ($5A) used slot 3; remove them with the art.
+; Suppress Maku Tree trigger ($9E) during SW $80 peaceful beat and clear initial
+; vanilla bolt velocity on Birds ($59) and Squirrels ($5A).
+KydrogPeace_SuppressMakuAndFreezeCritters:
+{
+  PHX
+  LDX.b #$0F
+  .loop
+    LDA.w SprState, X : CMP.b #$09 : BNE .next
+    LDA.w SprType, X
+    CMP.b #$9E : BEQ .hide_maku
+    CMP.b #$59 : BEQ .calm
+    CMP.b #$5A : BNE .next
+    .calm
+      STZ.w SprXSpeed, X
+      STZ.w SprYSpeed, X
+      STZ.w SprTimerB, X
+      BRA .next
+    .hide_maku
+      LDA.b #$0F : STA.w SprXH, X
+    .next
+    DEX : BPL .loop
+  PLX
+  RTS
+}
+
+; Peaceful Beat per-frame glade critter behavior (keeps Maku Tree suppressed and
+; gives $5A squirrels playful hops/chirps & $59 birds gentle sunlit flutters).
+KydrogPeace_UpdateCritters:
+{
+  PHX
+  LDX.b #$0F
+  .loop
+    LDA.w SprState, X : CMP.b #$09 : BEQ +
+      BRL .next
+    +
+    LDA.w SprType, X
+    CMP.b #$9E : BNE +
+      LDA.b #$0F : STA.w SprXH, X
+      BRL .next
+    +
+    CMP.b #$5A : BEQ .squirrel
+    CMP.b #$59 : BEQ .bird
+    BRL .next
+
+  .squirrel
+    STZ.w SprTimerB, X
+    ; Keep grounded squirrels calm with periodic hop+chirp cadence inside [64..184, 344..440]
+    LDA.w SprHeight, X : BNE .sq_airborne
+      STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
+      TXA : ASL #3 : CLC : ADC.b $1A : AND.b #$3F : BEQ +
+        BRL .next
+      +
+        LDA.b #$16 : STA.w SprTimerF, X ; 6px hop z-velocity ($0F80)
+        LDA.b #$0A
+        LDY.w SprX, X : CPY.b #$80 : BCC +
+          LDA.b #$F6 ; hop inward toward glade center
+        +
+        STA.w SprXSpeed, X
+        LDA.b #$04
+        LDY.w SprY, X : CPY.b #$80 : BCC +
+          LDA.b #$FC
+        +
+        STA.w SprYSpeed, X
+        LDA.w $012F : BEQ +
+          BRL .next
+        +
+          LDA.b #$17 : STA.w $012F ; crisp squirrel chirp (SFX3.17)
+        BRL .next
+    .sq_airborne
+    BRA .clamp_x
+
+  .bird
+    STZ.w SprTimerB, X
+    LDA.w SprHeight, X : CMP.b #$14 : BCS +
+      LDA.b #$10 : STA.w SprTimerF, X ; keep birds fluttering gently ($0F80)
+    +
+    LDA.w SprXSpeed, X : BNE +
+      LDA.b #$08 : STA.w SprXSpeed, X
+    +
+    LDA.w SprYSpeed, X : BNE +
+      LDA.b #$04 : STA.w SprYSpeed, X
+    +
+    ; Reverse softly at glade Y limits ($0108..$0170 -> SprY $08..$70)
+    LDA.w SprY, X : CMP.b #$0C : BCS +
+      LDA.b #$04 : STA.w SprYSpeed, X
+    +
+    CMP.b #$6C : BCC +
+      LDA.b #$FC : STA.w SprYSpeed, X
+    +
+  .clamp_x
+    LDA.w SprX, X : CMP.b #$40 : BCS +
+      LDA.b #$0A : STA.w SprXSpeed, X
+    +
+    CMP.b #$B8 : BCC .next
+      LDA.b #$F6 : STA.w SprXSpeed, X
+
+  .next
+    DEX : BMI .done_loop
+      BRL .loop
+  .done_loop
+  PLX
+  RTS
+}
+
+; Startle glade critters when thunder + quake strike: scatter outward & upward.
+KydrogAmbush_StartleAnimals:
+{
+  PHX
+  LDX.b #$0F
+  .loop
+    LDA.w SprState, X : BEQ .next
+    LDA.w SprType, X : CMP.b #$59 : BEQ .flee
+    CMP.b #$5A : BNE .next
+    .flee
+    STZ.w SprTimerB, X
+    LDA.w $0F60, X : AND.b #$DF : STA.w $0F60, X ; clear !Persist so critters leave freely
+    LDA.b #$24 : STA.w SprTimerF, X
+    LDA.b #$E4 : STA.w SprYSpeed, X
+    LDA.b #$D0 ; flee west (-3 px/f)
+    LDY.w SprX, X : CPY.b #$80 : BCC +
+      LDA.b #$30 ; flee east (+3 px/f)
+    +
+    STA.w SprXSpeed, X
+    .next
+    DEX : BPL .loop
+  PLX
+  RTS
+}
+
+; Keep startled animals bolting swiftly off-screen before the lightning swap.
+KydrogAmbush_DriveFleeingAnimals:
+{
+  PHX
+  LDX.b #$0F
+  .loop
+    LDA.w SprState, X : BEQ .next
+    LDA.w SprType, X : CMP.b #$59 : BEQ .step
+    CMP.b #$5A : BNE .next
+    .step
+    STZ.w SprTimerB, X
+    LDA.w SprXSpeed, X : BMI .go_left
+      LDA.w SprX, X : CLC : ADC.b #$03 : STA.w SprX, X
+      BRA .go_up
+    .go_left
+      LDA.w SprX, X : SEC : SBC.b #$03 : STA.w SprX, X
+    .go_up
+    LDA.w SprY, X : SEC : SBC.b #$02 : STA.w SprY, X
+    BCS .next
+      DEC.w SprYH, X
+    .next
+    DEX : BPL .loop
+  PLX
+  RTS
+}
+
+; Birds ($59) and squirrels ($5A) used slot 3; remove them with the art and keep Maku ($9E) suppressed.
 KydrogAmbush_ClearAnimals:
 {
   PHX
   LDX.b #$0F
   .loop
     LDA.w SprState, X : BEQ .next
-    LDA.w SprType, X : CMP.b #$59 : BEQ .clear
+    LDA.w SprType, X
+    CMP.b #$9E : BNE +
+      LDA.b #$0F : STA.w SprXH, X
+      BRA .next
+    +
+    CMP.b #$59 : BEQ .clear
     CMP.b #$5A : BNE .next
     .clear
     STZ.w SprState, X
@@ -549,41 +898,61 @@ KydrogAmbush_ClearAnimals:
   RTS
 }
 
-; Spawn Stalfos number SprMiscA at an offset from Link.
+; Clear SW $80 bird ($59 -> $5A) and squirrel ($5A -> $5B) entries from the overworld
+; proximity spawn table ($7FDF80..$7FEF7F) so panning south/north never re-spawns them.
+KydrogAmbush_ScrubAnimalSpawns:
+{
+  PHX
+  REP #$10
+  LDX.w #$0FFF
+  .loop
+    LDA.l $7FDF80, X
+    CMP.b #$5A : BEQ .zero
+    CMP.b #$5B : BNE .next
+    .zero
+      LDA.b #$00 : STA.l $7FDF80, X
+    .next
+    DEX : BPL .loop
+  SEP #$10
+  PLX
+  RTS
+}
+
+; Spawn flanking Stalfos number SprMiscA (0..1) at the south gateway, marching
+; north behind/beside Kydrog to encircle Link & Farore.
 KydrogAmbush_SpawnStalfos:
 {
   LDA.b #Sprite_KydrogNPC
   JSL Sprite_SpawnDynamically : BMI .no_slot
     LDA.b #$01 : STA.w SprSubtype, Y
-    LDA.b #$00 : STA.w SprAction, Y : STA.w SprFrame, Y ; low pose
-    LDA.b #$05 : STA.w SprTimerA, Y
+    LDA.b #$85 : STA.w $0E40, Y ; 6 OAM slots + harmless per Stalfos
+    LDA.w SprDefl, Y : ORA.b #$80 : STA.w SprDefl, Y
+    LDA.w $0F60, Y : ORA.b #$20 : STA.w $0F60, Y ; !Persist bit 5 so offscreen south Stalfos stay active
+    TXA : STA.w SprMiscB, Y ; parent Kydrog slot
+    LDA.b #$05 : STA.w SprFrame, Y ; start marching north
     LDA.b $EE : STA.w SprFloor, Y
     PHX
     LDA.w SprMiscA, X : TAX
+    LDA.b #$00 : STA.w SprAction, Y ; 0 = marching to post, 1 = encircling guard
     LDA.l .pose, X : STA.w SprMiscC, Y
-    LDA.l .dx, X : STA.b $04 : STZ.b $05 : BPL +
-      DEC.b $05
-    +
-    LDA.l .dy, X : STA.b $06 : STZ.b $07 : BPL +
-      DEC.b $07
-    +
-    REP #$20
-    LDA.b $22 : CLC : ADC.b $04 : STA.b $04
-    LDA.b $20 : CLC : ADC.b $06 : STA.b $06
-    SEP #$20
-    LDA.b $04 : STA.w SprX, Y
-    LDA.b $05 : STA.w SprXH, Y
-    LDA.b $06 : STA.w SprY, Y
-    LDA.b $07 : STA.w SprYH, Y
+    LDA.l .start_x, X : STA.w SprX, Y
+    LDA.b #$00 : STA.w SprXH, Y
+    LDA.l .start_y_lo, X : STA.w SprY, Y
+    LDA.l .start_y_hi, X : STA.w SprYH, Y
+    LDA.l .goal_x, X : STA.w SprMiscD, Y
+    LDA.l .goal_y, X : STA.w SprMiscE, Y
     PLX
     LDA.b #$22 : STA.w $012E ; rattle
   .no_slot
   RTS
 
-  ; west flank, east flank, south-west, south-east
-  .dx   db -40,  40, -20,  20
-  .dy   db   0,   0,  36,  36
-  .pose db   4,   3,   5,   5 ; KydrogStal_Draw pose ids
+  ; 0=NW flank, 1=NE flank (single file X=$78 through south tree gap)
+  .start_x    db $78, $78
+  .start_y_lo db $00, $1C ; $0200=512, $021C=540
+  .start_y_hi db $02, $02
+  .goal_x     db  88, 152
+  .goal_y     db $14, $14 ; $0114=276 (symmetric flanks beside Kydrog at 124,272)
+  .pose       db   4,   3 ; final inward poses: east, west
 }
 
 ; A (16-bit, signed) is added to every vertical camera register, the same
@@ -598,15 +967,26 @@ KydrogArrival_ShiftCamera:
   RTS
 }
 
-; Abyss landing. Kydrog_WarpPlayerAway keeps AbyssLanding=0 so Link lands on
-; area $40 cleanly; this tick only disarms stale pan state from legacy b68 saves.
+; Abyss landing. Kydrog_WarpPlayerAway arms !AbyssLanding_Reload; on the first
+; module $09 frame this reloads OW $40 through module $08 (the cave-exit load
+; with room $20 exit data) because module $15 from SW $80 leaves the tilemap
+; garbled. States 1-3 are stale pan state from legacy b68 saves: disarm them.
 KydrogLanding_Tick:
 {
   PHP
   SEP #$30
   LDA.l AbyssLanding : BEQ .idle
   LDA.b $10 : CMP.b #$09 : BNE .idle
-  LDA.l AbyssLanding : CMP.b #$02 : BCC .disarm
+  LDA.l AbyssLanding : CMP.b #!AbyssLanding_Reload : BNE .legacy
+    LDA.b $11 : BNE .idle
+    LDA.b #$00 : STA.l AbyssLanding
+    LDA.b #$20 : STA.b $A0 : STZ.b $A1 ; exit data of room $20 -> OW $40
+    STZ.b $13                          ; dark, like a cave exit; module $10 fades in
+    STZ.b $11 : STZ.b $B0
+    LDA.b #$08 : STA.b $10
+    BRA .idle
+  .legacy
+  CMP.b #$02 : BCC .disarm
     STZ.b $4B
     STZ.b $95
     STZ.w $02E4
@@ -704,27 +1084,76 @@ KydrogPatrol_Main:
   .walk_pose db 4, 3
 }
 
-; Stalfos child: low (5 frames), mid (5 frames), then its facing pose.
+; Stalfos child: wait at south mouth while parent runs Action 10 pan-down,
+; then march north single-file to encirclement post (goal_x in SprMiscD,
+; goal_y_lo in SprMiscE with YH=$01), then hold pose SprMiscC.
 KydrogStal_Main:
 {
-  LDA.w SprTimerA, X : BNE .wait
-  LDA.w SprAction, X : BNE .stand
-    INC.w SprAction, X
-    LDA.b #$01 : STA.w SprFrame, X ; mid
-    LDA.b #$05 : STA.w SprTimerA, X
+  LDY.w SprMiscB, X
+  LDA.w SprAction, Y : CMP.b #10 : BNE +
+    RTS ; wait at south entrance while camera pans down
+  +
+  ; Step Y north at 1.5 px/f (-2 even $1A, -1 odd $1A) toward $0100 | SprMiscE
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  STA.b $00
+  LDA.w SprMiscE, X : AND.w #$00FF : ORA.w #$0100
+  STA.b $02
+  CMP.b $00 : BCS .y_arrived
+    LDA.b $1A : LSR : LDA.b $00 ; LDA preserves Carry from LSR
+    BCS +
+      DEC A
+    +
+    DEC A
+    CMP.b $02 : BCS +
+      LDA.b $02 ; clamp cleanly at goal_y
+    +
+    SEP #$20
+    STA.w SprY, X : XBA : STA.w SprYH, X
+    ; Stay strictly single-file (X=$78) until completely past southern trees (Y < $01A8)
+    LDA.w SprYH, X : CMP.b #$01 : BNE .march_pose
+    LDA.w SprY, X : CMP.b #$A8 : BCS .march_pose
+      LDA.w SprX, X : CMP.w SprMiscD, X : BEQ .march_pose
+      BCC .step_right
+        DEC.w SprX, X : BRA .march_pose
+      .step_right
+        INC.w SprX, X
+    .march_pose
+    LDA.b $1A : LSR #3 : AND.b #$01 : STA.w SprHeight, X ; march bob
+    LDA.b #$05 : STA.w SprFrame, X ; marching north
     RTS
-  .stand
+
+  .y_arrived
+  SEP #$20
+  LDA.w SprX, X : CMP.w SprMiscD, X : BEQ .at_post
+  BCC .post_right
+    DEC.w SprX, X
+    LDA.b $1A : LSR #3 : AND.b #$01 : STA.w SprHeight, X
+    LDA.b #$03 : STA.w SprFrame, X ; walking west
+    RTS
+  .post_right
+    INC.w SprX, X
+    LDA.b $1A : LSR #3 : AND.b #$01 : STA.w SprHeight, X
+    LDA.b #$04 : STA.w SprFrame, X ; walking east
+    RTS
+
+  .at_post
+  STZ.w SprHeight, X
+  ; On Action 6 (EncircleAndCharge) raise blades inward/front!
+  LDY.w SprMiscB, X
+  LDA.w SprAction, Y : CMP.b #$06 : BNE .guard_pose
+    LDA.b #$02 : STA.w SprFrame, X ; raised blade / taunt
+    RTS
+  .guard_pose
   LDA.w SprMiscC, X : STA.w SprFrame, X
-  .wait
   RTS
 }
 
 ; Pose ids: 0 low, 1 mid, 2 front, 3 west, 4 east, 5 north.
-; Piece: dx, dy, char, prop, size (Exp_Poses order, chars $40+ moved +$80).
+; Piece: dx, dy, char, prop, size (Exp_Poses order: Slot 0 $00-$3F gear, Slot 3 $C0-$FF body).
 KydrogStal_Draw:
 {
   JSL Sprite_PrepOamCoord
-  JSL Sprite_OAM_AllocateDeferToPlayer
   PHX
   LDA.w SprFrame, X : TAX
   LDA.l .start, X : TAX
@@ -766,16 +1195,16 @@ KydrogStal_Draw:
 
   .data
   .low
-  db 1 : db 0,2,$40,$3D,$02
+  db 1 : db 0,2,$C0,$3D,$02
   .mid
-  db 3 : db -6,2,$00,$39,$02, 0,-4,$40,$3D,$02, 4,6,$46,$7D,$02
+  db 3 : db -6,2,$00,$39,$02, 0,-4,$C0,$3D,$02, 4,6,$C6,$7D,$02
   .front
-  db 5 : db 2,12,$29,$39,$00, -6,12,$28,$39,$00, -6,-4,$00,$39,$02, 0,-10,$40,$3D,$02, 4,0,$46,$7D,$02
+  db 5 : db 2,12,$29,$39,$00, -6,12,$28,$39,$00, -6,-4,$00,$39,$02, 0,-10,$C0,$3D,$02, 4,0,$C6,$7D,$02
   .west
-  db 5 : db -7,5,$3A,$39,$00, -7,-3,$2A,$39,$00, -7,-11,$39,$39,$00, 0,-9,$42,$3D,$02, 0,0,$4E,$3D,$02
+  db 5 : db -7,5,$3A,$39,$00, -7,-3,$2A,$39,$00, -7,-11,$39,$39,$00, 0,-9,$C2,$3D,$02, 0,0,$CE,$3D,$02
   .east
-  db 5 : db 15,5,$3A,$79,$00, 15,-3,$2A,$79,$00, 15,-11,$39,$79,$00, 0,-9,$42,$7D,$02, 0,0,$4E,$7D,$02
+  db 5 : db 15,5,$3A,$79,$00, 15,-3,$2A,$79,$00, 15,-11,$39,$79,$00, 0,-9,$C2,$7D,$02, 0,0,$CE,$7D,$02
   .north
-  db 5 : db 0,-9,$44,$3D,$02, 4,0,$64,$7D,$02, -4,0,$64,$3D,$02, 14,5,$38,$79,$00, 6,-11,$26,$39,$02
+  db 5 : db 0,-9,$C4,$3D,$02, 4,0,$E4,$7D,$02, -4,0,$E4,$3D,$02, 14,5,$38,$79,$00, 6,-11,$26,$39,$02
 }
 endif

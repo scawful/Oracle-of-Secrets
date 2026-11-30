@@ -184,6 +184,9 @@ Sprite_Minecart_Long:
   PHB : PHK : PLB
   JSL Goron88_SharedStopOccupancy
   LDA.w SprAction,X : CMP.b #$07 : BEQ .SpriteIsNotActive
+if defined("MINECART_4BPP_NMI_UPLOAD")
+  JSL Minecart_EnsureVramLoaded|$800000
+endif
   JSR Sprite_Minecart_DrawTop    ; Draw behind Link
   JSR Sprite_Minecart_DrawBottom ; Draw in front of Link
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -246,6 +249,9 @@ Sprite_Minecart_Prep:
     LDA.w !MinecartTrackY, Y : CMP.w SprCachedY : BNE .killMinecart
       SEP #$20
   .active1
+if defined("MINECART_4BPP_NMI_UPLOAD")
+  JSL Minecart_EnsureVramLoaded|$800000
+endif
 
   STZ.w !MinecartTrailingPoints, X
   STZ.w !MinecartLeavingYardStop, X
@@ -2343,7 +2349,9 @@ Minecart_TryMidRideFeatherJump:
 
   ; Check Y press ($F4 & $40) when Y holds Roc's Feather ($11) in eligible form.
   LDA.b $F4 : AND.b #$40 : BEQ .check_x
-    LDA.w !Minecart_CurrentMask : CMP.b #$0D : BEQ .check_x ; FD Y belongs to Astral Helix Tempest
+    LDA.w !Minecart_CurrentMask
+    CMP.b #$0D : BEQ .check_x ; FD Y belongs to Astral Helix Tempest
+    CMP.b #$0B : BEQ .check_x ; Goron Y belongs to Curl/Roll
     LDA.w $0202 : CMP.b #$11 : BEQ .fire
 
   .check_x

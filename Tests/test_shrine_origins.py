@@ -3,7 +3,7 @@
 
 Covers:
   1. Isolated Asar build, Bank $2B byte budget (delta <= 0), Bank $62 low-half
-     bounds ($628000..$62BFFF), ZScream/org/feature-flag/headroom contracts.
+     bounds ($628000..$6297FF), ZScream/org/feature-flag/headroom contracts.
   2. Core/patches.asm dynamic room-ID Shrine big-chest lookup robustness
      (both uncompacted base and compacted room-$05-removed tables, plus fail-
      closed checks for missing or duplicate room records).
@@ -455,24 +455,23 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
         self.assertIsNotNone(m, f"Missing Bank2B Free Space print:\n{self.build_stdout}")
         self.assertGreaterEqual(int(m.group(1)), 516, "Bank $2B free space shrank!")
 
-        # 2. All Shrine of Origins runtime symbols stay inside $628000..$62BFFF.
+        # 2. All Shrine of Origins runtime symbols stay inside $628000..$6297FF.
         origins_syms = (
-            "MinishPot_ProbeStarts", "MinishPot_CenterX", "MinishPot_CenterY",
-            "MinishPot_Contact", "MinishPot_AdvanceHop", "MinishHop_Launch",
-            "MinishPot_Steer", "MinishPot_Speed", "MinishPot_StillOnPot",
-            "MinishPot_InReach", "MinishPot_AboveMouth",
-            "ShrinePearl_Receipt", "Origins_RoomTags", "Origins_TinyHole",
-            "Origins_PearlChamberExit", "Origins_NorthReturn", "Origins_TinyReturn",
-            "Origins_ReturnToShrine", "Origins_BeginWarp", "Origins_PlatformFrame",
-            "Origins_HopBand", "Origins_HopEnd",
+            "MinishPot_LegacyCenterX", "MinishPot_LegacyCenterY",
+            "MinishPot_SeedOffsets", "MinishPot_Contact", "MinishPot_FindClusterFromCell",
+            "MinishPot_AdvanceHop", "MinishHop_Maintain", "MinishHop_Launch",
+            "MinishHop_SteerToTarget", "MinishPot_Speed", "MinishHop_ProbePreCollision",
+            "MinishHop_ProbeUW", "MinishHop_ProbeOW", "MinishHop_CheckNearTargetLocal",
+            "MinishPot_StillOnPot",
+            "ShrinePearl_Receipt", "Origins_PlatformFrame",
             "ShrineCaretaker_Elder", "ShrineCaretaker_Facing",
         )
         for name in origins_syms:
             addr = self.labels.get(f"Oracle_{name}") or self.labels.get(name)
             self.assertIsNotNone(addr, f"Missing symbol {name}")
             self.assertTrue(
-                0x628000 <= addr < 0x62C000,
-                f"{name} at ${addr:06X} outside Bank $62 low half ($628000..$62BFFF)",
+                0x628000 <= addr < 0x629800,
+                f"{name} at ${addr:06X} outside Bank $62 low half ($628000..$6297FF)",
             )
 
         # Verify zero Shrine labels landed in Bank $2B.
@@ -480,16 +479,16 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             if any(k in sym_name for k in ("MinishPot_", "MinishHop_", "Origins_", "ShrinePearl", "ShrineCaretaker")):
                 self.assertNotEqual((addr >> 16) & 0xFF, 0x2B, f"{sym_name} leaked into Bank $2B")
 
-        # 3. Verify patched hooks point cleanly at our handlers.
+        # 3. Verify patched hooks point cleanly at our handlers and $00F7 hooks are restored to vanilla.
         self.assertEqual(self._snes_read(0x0287C5, 1), 0x22)
-        self.assertEqual(self._snes_read(0x0287C6, 3), self.labels["Oracle_Origins_RoomTags"])
+        self.assertEqual(self._snes_read(0x0287C6, 3), 0x01C2FD)
+        self.assertEqual(self._snes_read(0x07D8B0, 2), 0xDC50)
         self.assertEqual(self._snes_read(0x098642, 1), 0x22)
         self.assertEqual(self._snes_read(0x098643, 3), self.labels["Oracle_ShrinePearl_Receipt"])
         self.assertEqual(self._snes_read(0x098646, 2), 0xEAEA)  # NOP #2
         self.assertEqual(self._snes_read(0x05F0DB, 1), 0x5C)    # JML
         self.assertEqual(self._snes_read(0x05F0DC, 3), self.labels["Oracle_ShrineCaretaker_Elder"])
         self.assertEqual(self._snes_read(0x07D826, 2), self.labels["Oracle_LinkState_CheckForMinishPotRim"] & 0xFFFF)
-        self.assertEqual(self._snes_read(0x07D8B0, 2), self.labels["Oracle_LinkState_CheckOriginsHopGap"] & 0xFFFF)
 
         # 4. Run build-safety scripts against our isolated artifacts.
         for cmd in (
@@ -527,14 +526,12 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
         try:
             c_bytes = c_rom_path.read_bytes()
             c_labels = _parse_wla_symbols(c_sym_path)
+            self.assertEqual(c_bytes[0x00EBF5], 0xE0)
+            self.assertEqual(int.from_bytes(c_bytes[0x00EBF6:0x00EBF8], "little"), 0x01F5)
             ship_addr = c_labels.get("Oracle_ShipC3_ChestLookup") or c_labels.get("ShipC3_ChestLookup")
             if ship_addr is not None:
-                ship_pc = ((ship_addr >> 16) & 0x7F) * 0x8000 + (ship_addr & 0x7FFF)
-                self.assertEqual(c_bytes[0x00EBF5], 0x5C)
-                self.assertEqual(c_bytes[ship_pc], 0xE0)
-                self.assertEqual(int.from_bytes(c_bytes[ship_pc + 1 : ship_pc + 3], "little"), 0x01F5)
-            else:
-                self.assertEqual(int.from_bytes(c_bytes[0x00EBF6:0x00EBF8], "little"), 0x01F5)
+                self.assertEqual(c_bytes[0x00EC3E], 0x5C)
+                self.assertEqual(int.from_bytes(c_bytes[0x00EC3F:0x00EC42], "little"), ship_addr)
             # Every compacted shrine pendant chest shifted by -3 bytes and kept its rewritten item!
             self.assertEqual(c_bytes[0x00E9E6 - 3 : 0x00E9E6], b"\x73\x80\x39")
             self.assertEqual(c_bytes[0x00EA1C - 3 : 0x00EA1C], b"\x9a\x80\x17")
@@ -550,13 +547,16 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
                 rom_rooms, _ = vcc._decode_rom(c_rom_path)
                 self.assertEqual(rom_rooms[0xF7], src_rooms[0xF7])
 
-            # Side-door art also compresses cleanly onto a compiled (relocated sheet table) ROM.
+            # Side-door art also compresses cleanly onto a compiled (relocated sheet table) ROM
+            # after Masks/all_masks.asm ($62:8000..$62:9703) without clobbering Bank $FF Wardrobe.
             staged_with_art, art_rep = staging.apply_shrine_origins_edits(
                 self.rom_bytes, variant="two-room", include_side_door_art=True
             )
             art_patch = next(p for p in art_rep["patches"] if p["name"] == "palace_side_door_art")
             self.assertEqual(art_patch["table_mode"], "relocated_bank23")
-            self.assertEqual(staged_with_art[0x3F8000:0x3F9400], bytes(0x1400))
+            self.assertEqual(staged_with_art[0x3F8000:0x3F9400], self.rom_bytes[0x3F8000:0x3F9400])
+            self.assertEqual(staged_with_art[0x310000:0x311800], self.rom_bytes[0x310000:0x311800])
+            self.assertEqual(staged_with_art[0x312800:0x318000], self.rom_bytes[0x312800:0x318000])
 
             # And check_org_overlap still passes cleanly with the relocated org addresses!
             ores = subprocess.run(
@@ -592,11 +592,21 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
         self.assertIn("ends mid-record", err)
 
     def test_8dir_minish_pot_next_frame_takeoff_transform_and_rearm(self):
+        def stamp_pot(c: OriginsCpu, col0: int, row0: int) -> None:
+            for dr in range(4):
+                for dc in range(4):
+                    val = 0x64 if (dc in (1, 2) and dr in (0, 1, 2)) else 0x27
+                    c.put(0x7F2000 + (row0 + dr) * 64 + (col0 + dc), val)
+
         cpu = self._make_cpu()
         try:
-            pot_starts = (15 * 64 + 46, 20 * 64 + 8, 20 * 64 + 20)
+            pot_origins = ((46, 15), (8, 20), (20, 20))
+            pot_starts = tuple(row * 64 + col for col, row in pot_origins)
             centers = ((2936, 116), (2632, 156), (2728, 156))
             dirs_8 = (0x01, 0x02, 0x04, 0x08, 0x05, 0x06, 0x09, 0x0A)
+            MINISH_HOP_STATE = 0x7ECFBE
+            MINISH_HOP_TARGET_X = 0x7ECFC0
+            MINISH_HOP_TARGET_Y = 0x7ECFC2
 
             # A. Unmatched tile returns C=0 and leaves timer untouched (even with DBR=$62!).
             cpu.clear_state()
@@ -614,6 +624,7 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             # B. Zero D-pad or ineligible form (e.g. Wolf $08) does NOT queue a hop.
             for dir_val, mask_val in ((0x00, 0x00), (0x01, 0x08)):
                 cpu.clear_state()
+                stamp_pot(cpu, *pot_origins[0])
                 cpu.put(SRAM_GAME_STATE, 0x01)
                 cpu.put(GAME_MODE, 0x07)
                 cpu.put(ROOM_ID_LO, 0x05)
@@ -624,11 +635,11 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
                 self.assertFalse(cpu.cpu.c)
                 self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x00)
 
-            # C. All 8 directions across all 3 pots queue $40/$42/$44 for next-frame launch.
+            # C. All 8 directions across all 3 pots queue $40 + MinishHop_State=1 + Target for next-frame launch.
             for pot_idx, base_off in enumerate(pot_starts):
-                expected_timer = 0x40 + pot_idx * 2
                 for dpad in dirs_8:
                     cpu.clear_state()
+                    stamp_pot(cpu, *pot_origins[pot_idx])
                     cpu.put(SRAM_GAME_STATE, 0x01)
                     cpu.put(GAME_MODE, 0x07)
                     cpu.put(ROOM_ID_LO, 0x05)
@@ -637,16 +648,19 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
                     cpu.put(CURRENT_MASK, 0x00)
                     cpu.call("MinishPot_Contact", db=0x62, long_call=True, m8=False, x8=False)
                     self.assertTrue(cpu.cpu.c, f"Pot {pot_idx} dir ${dpad:02X} should allow rim")
-                    self.assertEqual(cpu.get(MINISH_PORTAL_TMR), expected_timer)
+                    self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x40)
+                    self.assertEqual(cpu.get(MINISH_HOP_STATE), 0x01)
+                    self.assertEqual((cpu.get16(MINISH_HOP_TARGET_X), cpu.get16(MINISH_HOP_TARGET_Y)), centers[pot_idx])
                     # Contact alone must defer recoil/state changes until next frame's Maintain tick.
                     self.assertEqual(cpu.get(LINK_STATE), 0x00)
                     self.assertEqual(cpu.get(LINK_LAYER_MODE), 0x00)
                     self.assertEqual(cpu.bad_writes, [])
 
-            # D. Full next-frame hop launch -> air steer -> landing -> toggle -> rim latch -> rearm.
+            # D. Full next-frame hop launch -> air steer -> landing -> 24f spin windup -> toggle -> rim latch -> rearm.
             cpu.add_stub(cpu.sym("PlayerTransform"), "PlayerTransform")
             cpu.add_stub(cpu.sym("Palette_ArmorAndGloves"), "Palette_ArmorAndGloves")
             cpu.add_stub(cpu.sym("ResetToLinkGraphics"), "ResetToLinkGraphics")
+            cpu.add_stub(0x0993C2, "SparkleAncilla")
             cpu.clear_state()
             cpu.put(SRAM_GAME_STATE, 0x01)
             cpu.put(GAME_MODE, 0x07)
@@ -654,9 +668,10 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             cpu.put(ROOM_ID_LO, 0x05)
             cpu.word(LINK_X, centers[1][0] - 10)
             cpu.word(LINK_Y, centers[1][1] + 8)
-            cpu.put(MINISH_PORTAL_TMR, 0x42)  # pot 1 queued
+            cpu.put(MINISH_PORTAL_TMR, 0x42)  # legacy pot 1 direct-queue compat
             cpu.call("MinishPortal_Maintain", db=0x3A, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x52)
+            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x40)
+            self.assertEqual(cpu.get(MINISH_HOP_STATE), 0x02)
             self.assertEqual(cpu.get(LINK_STATE), 0x02)
             self.assertEqual(cpu.get(LINK_LAYER_MODE), 0x02)
             self.assertEqual(cpu.get(LINK_Z), 0x1C)
@@ -667,20 +682,27 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             cpu.word(LINK_X, centers[1][0] - 2)
             cpu.word(LINK_Y, centers[1][1] + 1)
             cpu.call("MinishPortal_Maintain", db=0x3A, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x52)
+            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x40)
             self.assertEqual(cpu.get(LINK_VEL_X), 0x20)
             self.assertEqual(cpu.get(LINK_VEL_Y), 0xF0)
 
-            # Frame 3 (landed above pot 1 mouth): transforms to Minish ($05) and latches $80
+            # Frame 3 (landed above pot 1 mouth): enters 24f spin windup (State 3)
             cpu.word(LINK_X, centers[1][0])
             cpu.word(LINK_Y, centers[1][1])
             cpu.put(LINK_LAYER_MODE, 0x00)
             cpu.put(LINK_STATE, 0x00)
             cpu.put(LINK_TIMER_46, 0x00)
             cpu.call("MinishPortal_Maintain", db=0x3A, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(MINISH_HOP_STATE), 0x03)
+            # Complete 24f windup -> transforms to Minish ($05) and latches $80
+            for _ in range(24):
+                cpu.call("MinishPortal_Maintain", db=0x3A, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x80)
             self.assertEqual(cpu.get(CURRENT_MASK), 0x05)
             self.assertIn("PlayerTransform", cpu.stub_hits)
+            for _ in range(6):  # State 4 -> State 0 settle
+                cpu.call("MinishPortal_Maintain", db=0x3A, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(MINISH_HOP_STATE), 0x00)
 
             # Stepping onto the rim keeps latch at $80 via MinishPot_StillOnPot
             cpu.word(LINK_X, centers[1][0] + 18)
@@ -697,6 +719,7 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             cpu.add_stub(0x07DDE1, "HookshotSolid", rts=True)
             cpu.add_stub(0x07DDE5, "HookshotAllow", rts=True)
             cpu.clear_state()
+            stamp_pot(cpu, *pot_origins[2])
             cpu.put(SRAM_GAME_STATE, 0x01)
             cpu.put(GAME_MODE, 0x07)
             cpu.put(ROOM_ID_LO, 0x05)
@@ -704,7 +727,8 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             cpu.put(JOY1_HELD_DIR, 0x04)
             cpu.call("LinkState_CheckForMinishPotRim", db=0x07, long_call=False, m8=False, x8=False)
             self.assertEqual(cpu.stub_hits, ["HookshotAllow"])
-            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x44)
+            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x40)
+            self.assertEqual(cpu.get(MINISH_HOP_STATE), 0x01)
         finally:
             cpu.close()
 
@@ -716,85 +740,38 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             cpu.add_stub(cpu.sym("ResetToLinkGraphics"), "ResetToLinkGraphics")
             cpu.add_stub(cpu.sym("PlayerTransform"), "PlayerTransform")
 
-            # 1. TinyHole blocked when full-size Link ($00), succeeds as Minish ($05)
-            for mask_val, should_warp in ((0x00, False), (0x05, True)):
-                cpu.clear_state()
-                cpu.put(SRAM_GAME_STATE, 0x01)
-                cpu.put(GAME_MODE, 0x07)
-                cpu.put(ROOM_ID_LO, 0x05)
-                cpu.put(QUAD_X_SIDE, 0x01)
-                cpu.put(QUAD_Y_SIDE, 0x00)
-                cpu.put(CURRENT_MASK, mask_val)
-                cpu.put(JOY1_HELD_DIR, 0x01)  # right
-                cpu.word(LINK_X, 0x0BC8)
-                cpu.word(LINK_Y, 0x0078)
-                cpu.call(0x0287C5, db=0x02, long_call=True, m8=True, x8=True)
-                self.assertEqual(cpu.bad_writes, [])
-                if should_warp:
-                    self.assertEqual(cpu.get(ROOM_ID_LO), 0xF7)
-                    self.assertEqual(cpu.get(PREV_ROOM_LO), 0x05)
-                    self.assertEqual(cpu.get(QUAD_Y_SIDE), 0x02)
-                    self.assertEqual(cpu.get16(LINK_X), 0x0B1C)
-                    self.assertEqual(cpu.get16(LINK_Y), 0x017C)
-                    self.assertEqual(cpu.get(SUBMODULE), 0x15)
-                    self.assertEqual(cpu.get(SFX1_REG), 0x33)
-                else:
-                    self.assertEqual(cpu.get(ROOM_ID_LO), 0x05)
-
-            # 2. Pre-Pearl TinyReturn from $F7 -> $05
-            cpu.clear_state()
-            cpu.put(SRAM_GAME_STATE, 0x01)
-            cpu.put(GAME_MODE, 0x07)
-            cpu.put(ROOM_ID_LO, 0xF7)
-            cpu.put(QUAD_Y_SIDE, 0x02)
-            cpu.put(CURRENT_MASK, 0x05)
-            cpu.put(JOY1_HELD_DIR, 0x02)  # left
-            cpu.word(LINK_X, 0x0F18)
-            cpu.word(LINK_Y, 0x1F7C)
-            cpu.call(0x0287C5, db=0x02, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(ROOM_ID_LO), 0x05)
-            self.assertEqual(cpu.get(PREV_ROOM_LO), 0xF7)
-            self.assertEqual(cpu.get(QUAD_Y_SIDE), 0x00)
-            self.assertEqual(cpu.get16(LINK_X), 0x0FBE)
-            self.assertEqual(cpu.get16(LINK_Y), 0x1E78)
-
-            # 3. $F7 $6C gap hop (all 4 band directions + LinkState_CheckOriginsHopGap)
-            for dpad, x_pos, exp_timer, exp_vx in (
-                (0x01, 0x0F48, 0x60, 0x30),  # east from bank -> stone ($0F6C)
-                (0x01, 0x0F88, 0x62, 0x30),  # east from stone -> east bank ($0FAC)
-                (0x02, 0x0F66, 0x64, 0xD0),  # west from stone -> west bank ($0F44)
-                (0x02, 0x0FA8, 0x66, 0xD0),  # west from east bank -> stone ($0F84)
+            # 1. Retired $0005 <-> $00F7 room tags: $0287C5 calls vanilla Underworld_HandleRoomTags ($01C2FD) directly.
+            for room_id, qx, qy, dpad, px, py in (
+                (0x05, 1, 0, 0x01, 0x0BC8, 0x0078),  # former TinyHole ($0005 -> $00F7)
+                (0xF7, 0, 2, 0x02, 0x0F18, 0x1F7C),  # former TinyReturn ($00F7 -> $0005)
+                (0xF7, 1, 2, 0x08, 0x0FC0, 0x1F1A),  # former NorthReturn ($00F7 -> $0005)
             ):
                 cpu.clear_state()
                 cpu.put(SRAM_GAME_STATE, 0x01)
                 cpu.put(GAME_MODE, 0x07)
-                cpu.put(ROOM_ID_LO, 0xF7)
+                cpu.put(ROOM_ID_LO, room_id)
+                cpu.put(QUAD_X_SIDE, qx)
+                cpu.put(QUAD_Y_SIDE, qy)
                 cpu.put(CURRENT_MASK, 0x05)
                 cpu.put(JOY1_HELD_DIR, dpad)
-                cpu.word(LINK_X, x_pos)
-                cpu.word(LINK_Y, 0x1F74)
-                cpu.call("Origins_PlatformFrame", db=0x62, long_call=True, m8=True, x8=True)
-                self.assertEqual(cpu.get(MINISH_PORTAL_TMR), exp_timer)
-                self.assertEqual(cpu.get(LINK_LAYER_MODE), 0x02)
-                self.assertEqual(cpu.get(LINK_VEL_X), exp_vx)
-                self.assertEqual(cpu.get(LINK_VEL_Y), 0x00)
+                cpu.word(LINK_X, px)
+                cpu.word(LINK_Y, py)
+                cpu.call(0x0287C5, db=0x02, long_call=True, m8=True, x8=True)
+                self.assertEqual(cpu.bad_writes, [])
+                self.assertEqual(cpu.get(ROOM_ID_LO), room_id)
+                self.assertEqual(cpu.get(SUBMODULE), 0x00)
+                self.assertIn("Underworld_HandleRoomTags", cpu.stub_hits)
 
-            # Active hop steers mid-air and clears timer when landing ($4D -> 0)
-            cpu.put(LINK_LAYER_MODE, 0x00)
-            cpu.call("Origins_PlatformFrame", db=0x62, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(MINISH_PORTAL_TMR), 0x00)
+            # 2. Retired $00F7 hop gaps: Origins_PlatformFrame is a bare RTL, the HopBand/HopEnd
+            #    tables are gone, and $07D8B0 points at vanilla SolidTile6C ($DC50).
+            self.assertEqual(self._snes_read(cpu.sym("Origins_PlatformFrame"), 1), 0x6B)
+            for name in ("Origins_HopBand", "Origins_HopEnd"):
+                self.assertNotIn(f"Oracle_{name}", self.labels)
+                self.assertNotIn(name, self.labels)
+            self.assertEqual(self._snes_read(0x07D8B0, 2), 0xDC50)
 
-            cpu.add_stub(0x07DC50, "SolidTile6C", rts=True)
-            # Active hop timer lets $6C pass; clearing timer blocks via $07DC50.
-            cpu.put(MINISH_PORTAL_TMR, 0x60)
-            cpu.stub_hits.clear()
-            cpu.call("LinkState_CheckOriginsHopGap", db=0x07, long_call=False, m8=False, x8=False)
-            self.assertEqual(cpu.stub_hits, [])
-            cpu.put(MINISH_PORTAL_TMR, 0x00)
-            cpu.call("LinkState_CheckOriginsHopGap", db=0x07, long_call=False, m8=False, x8=False)
-            self.assertEqual(cpu.stub_hits, ["SolidTile6C"])
-
-            # 4. Caretaker Elder ($05F0DB)
+            # 3. Caretaker Elder ($05F0DB): $00F7 (Wind Tribe Temple) and $0005 fall through to vanilla;
+            #    only $011A (Graveyard Church Secrets Seal -> Bottle $16) runs custom handler.
             received_items: list[tuple[int, int]] = []
             cpu.add_stub(0x1EF4F3, "Sprite_BehaveAsBarrier")
             cpu.add_stub(0x05F0DF, "Elder_VanillaDialogue")
@@ -805,26 +782,19 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
             cpu.add_stub(0x0799AD, "Link_ReceiveItem",
                          handler=lambda c: received_items.append((c.cpu.y & 0xFF, c.get(ITEM_RECEIPT_POS))))
 
-            # In room $F7, facing Up ($00), A pressed -> grants item $1F!
-            cpu.clear_state()
-            cpu.put(INDOORS, 0x01)
-            cpu.put(ROOM_ID_LO, 0xF7)
-            cpu.put(JOY1_NEW, 0x80)
-            cpu.put(LINK_DIR, 0x00)
-            cpu.put(ITEM_RECEIPT_POS, 0x01)
-            cpu.call(0x05F0DB, db=0x05, x=3, long_call=True, m8=True, x8=True)
-            self.assertEqual(received_items, [(0x1F, 0x00)])
-            self.assertIn("Elder_Animate", cpu.stub_hits)
+            for room_id in (0xF7, 0x05):
+                received_items.clear()
+                cpu.clear_state()
+                cpu.put(INDOORS, 0x01)
+                cpu.put(ROOM_ID_LO, room_id)
+                cpu.put(JOY1_NEW, 0x80)
+                cpu.put(LINK_DIR, 0x00)
+                cpu.put(ITEM_RECEIPT_POS, 0x01)
+                cpu.call(0x05F0DB, db=0x05, x=3, long_call=True, m8=True, x8=True)
+                self.assertEqual(received_items, [])
+                self.assertIn("Elder_VanillaDialogue", cpu.stub_hits)
 
-            # Elsewhere (not $F7) falls cleanly through to vanilla elder dispatcher ($05F0DF)
-            received_items.clear()
-            cpu.stub_hits.clear()
-            cpu.put(ROOM_ID_LO, 0x05)
-            cpu.call(0x05F0DB, db=0x05, x=3, long_call=True, m8=True, x8=True)
-            self.assertEqual(received_items, [])
-            self.assertIn("Elder_VanillaDialogue", cpu.stub_hits)
-
-            # Church uses an expanded room ID and the native chest-1 save mapping.
+            # Church uses an expanded room ID ($011A) and the native chest-1 save mapping.
             cpu.put(ROOM_ID_LO, 0x1A)
             for high, step, occupied, event, local, item in (
                 (0, 10, 3, 0, 0, False),  # same low byte, different room
@@ -849,48 +819,91 @@ class ShrineOriginsCompiledTests(unittest.TestCase):
                     self.assertEqual(cpu.get(0x0403), local | (1 if item else 0))
                     self.assertEqual(cpu.get(0x7EF43D), step)
 
-            # 5. ShrinePearl_Receipt ($098642) clears bunny state and resets Minish graphics in $F7
+            # 4. ShrinePearl_Receipt ($098642) clears bunny state, resets GBC/Minish graphics,
+            #    and opens the $014C north Forest tree-mouth live ($7E2000, $7F2000, $7E1000 VRAM queue,
+            #    $14=1, SFX3=$1B) ONLY in OOSR $014C, leaving $00F7, $0005, and $014B untouched.
+            expected_open_rows = (
+                (0x1338, (0x0968, 0x0969, 0x4969, 0x4968), 0xDC08),
+                (0x13B8, (0x0958, 0x0959, 0x4959, 0x4958), 0xFC08),
+                (0x1438, (0x08A3, 0x1577, 0x1576, 0x08A2), 0x1C09),
+                (0x14B8, (0x4CAC, 0x1579, 0x1578, 0x0CAC), 0x3C09),
+            )
             cpu.add_stub(0x098648, "AfterPearlReceiptHook")
-            cpu.clear_state()
-            cpu.put(UNK_56, 0x01)
-            cpu.put(INDOORS, 0x01)
-            cpu.put(ROOM_ID_LO, 0xF7)
-            cpu.put(CURRENT_MASK, 0x05)
-            cpu.put(SRAM_MOON_PEARL, 0x01)
-            cpu.put(SRAM_SAVED_WORLD, 0x40)
-            cpu.put(BUNNY_STATE, 0x01)
-            cpu.word(0x0000, 0xBEEF)
-            cpu.call(0x098642, db=0x09, y=0x1F, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(UNK_56), 0x00)
-            self.assertEqual(cpu.get(BUNNY_STATE), 0x00)
-            self.assertEqual(cpu.get16(0x0000), 0xBEEF)
-            self.assertIn("ResetToLinkGraphics", cpu.stub_hits)
-            self.assertIn("PlayerTransform", cpu.stub_hits)
-            self.assertEqual(cpu.bad_writes, [])
+            for room_id, mask, should_transform in (
+                (0x014C, 0x06, True),
+                (0x014C, 0x05, True),
+                (0x014C, 0x00, False),
+                (0x00F7, 0x05, False),
+                (0x0005, 0x06, False),
+                (0x014B, 0x06, False),
+            ):
+                with self.subTest(pearl_room=hex(room_id), mask=hex(mask)):
+                    cpu.clear_state()
+                    cpu.put(UNK_56, 0x01)
+                    cpu.put(INDOORS, 0x01)
+                    cpu.word(ROOM_ID_LO, room_id)
+                    cpu.put(CURRENT_MASK, mask)
+                    cpu.put(SRAM_MOON_PEARL, 0x01)
+                    cpu.put(SRAM_SAVED_WORLD, 0x40)
+                    cpu.put(BUNNY_STATE, 0x01)
+                    cpu.word(0x0000, 0xBEEF)
+                    cpu.call(0x098642, db=0x09, y=0x1F, long_call=True, m8=True, x8=True)
+                    self.assertEqual(cpu.get(UNK_56), 0x00)
+                    self.assertEqual(cpu.get16(0x0000), 0xBEEF)
+                    self.assertEqual(cpu.bad_writes, [])
+                    if should_transform:
+                        self.assertEqual(cpu.get(BUNNY_STATE), 0x00)
+                        self.assertIn("ResetToLinkGraphics", cpu.stub_hits)
+                        self.assertIn("PlayerTransform", cpu.stub_hits)
+                        for idx, (off, words, vram_be) in enumerate(expected_open_rows):
+                            got = tuple(cpu.get16(0x7E2000 + off + i * 2) for i in range(4))
+                            self.assertEqual(got, words)
+                            stripe_base = 0x7E1002 + idx * 12
+                            self.assertEqual(cpu.get16(stripe_base), vram_be)
+                            self.assertEqual(cpu.get16(stripe_base + 2), 0x0700)
+                            self.assertEqual(
+                                tuple(cpu.get16(stripe_base + 4 + i * 2) for i in range(4)),
+                                words,
+                            )
+                        self.assertEqual(cpu.get16(0x7E1000), 0x0030)
+                        self.assertEqual(cpu.get16(0x7E1032), 0xFFFF)
+                        self.assertEqual(cpu.get(0x7E0014), 0x01)
+                        self.assertEqual(cpu.get(0x7E012F), 0x1B)
+                        self.assertEqual(bytes(cpu.get(0x7F2000 + 0x09DC + i) for i in range(4)), b"\x02\x02\x02\x02")
+                        self.assertEqual(bytes(cpu.get(0x7F2000 + 0x0A1C + i) for i in range(4)), b"\x04\x00\x00\x04")
+                        self.assertEqual(bytes(cpu.get(0x7F2000 + 0x0A5C + i) for i in range(4)), b"\x00\x00\x00\x00")
+                    else:
+                        self.assertEqual(cpu.get(BUNNY_STATE), 0x01)
+                        self.assertNotIn("ResetToLinkGraphics", cpu.stub_hits)
+                        self.assertNotIn("PlayerTransform", cpu.stub_hits)
+                        self.assertEqual(cpu.get16(0x7E1000), 0x0000)
+                        self.assertEqual(cpu.get(0x7E0014), 0x00)
+                        self.assertEqual(cpu.get16(0x7E2000 + 0x143A), 0x0000)
 
-            # 6. Post-Pearl NorthReturn from SE corridor ($0FB4..$0FCC, $1F12..$1F26) to Rm $05 gallery
-            cpu.clear_state()
-            cpu.put(SRAM_GAME_STATE, 0x01)
-            cpu.put(GAME_MODE, 0x07)
-            cpu.put(ROOM_ID_LO, 0xF7)
-            cpu.put(SRAM_MOON_PEARL, 0x01)
-            cpu.put(QUAD_X_SIDE, 0x01)
-            cpu.put(QUAD_Y_SIDE, 0x02)
-            cpu.put(ROOM_QUAD_H_STATE, 0x01)
-            cpu.put(ROOM_QUAD_V_STATE, 0x01)
-            cpu.put(CURRENT_MASK, 0x05)
-            cpu.put(JOY1_HELD_DIR, 0x08)  # up
-            cpu.word(LINK_X, 0x0FC0)
-            cpu.word(LINK_Y, 0x1F1A)
-            cpu.call(0x0287C5, db=0x02, long_call=True, m8=True, x8=True)
-            self.assertEqual(cpu.get(ROOM_ID_LO), 0x05)
-            self.assertEqual(cpu.get16(LINK_X), 0x0E78)
-            self.assertEqual(cpu.get16(LINK_Y), 0x1E88)
-            self.assertEqual(cpu.get(QUAD_X_SIDE), 0x00)
-            self.assertEqual(cpu.get(QUAD_Y_SIDE), 0x00)
-            self.assertEqual(cpu.get(ROOM_QUAD_H_STATE), 0x00)
-            self.assertEqual(cpu.get(ROOM_QUAD_V_STATE), 0x00)
-            self.assertIn("ResetToLinkGraphics", cpu.stub_hits)
+            # 5. ShrinePearl_OnRoomLoad (invoked from RoomState_RestoreStarFloor before
+            #    Underworld_BuildAttributes): leaves $014C shut pre-Pearl, opens it post-Pearl,
+            #    and leaves all other rooms untouched.
+            for room_id, pearl, expect_open in (
+                (0x014C, 0x00, False),
+                (0x014C, 0x01, True),
+                (0x014D, 0x01, False),
+            ):
+                with self.subTest(on_room_load=hex(room_id), pearl=pearl):
+                    cpu.clear_state()
+                    cpu.word(ROOM_ID_LO, room_id)
+                    cpu.put(SRAM_MOON_PEARL, pearl)
+                    cpu.word(0x7E2000 + 0x143A, 0x096B)
+                    cpu.call("RoomState_RestoreStarFloor", a=0x1234, x=0x5678, y=0x9ABC,
+                             db=0x01, long_call=True, m8=False, x8=False)
+                    self.assertEqual(cpu.cpu.sp, 0x01FF)
+                    self.assertEqual(cpu.cpu.mf, False)
+                    self.assertEqual(cpu.cpu.xf, False)
+                    if expect_open:
+                        for off, words, _ in expected_open_rows:
+                            got = tuple(cpu.get16(0x7E2000 + off + i * 2) for i in range(4))
+                            self.assertEqual(got, words)
+                    else:
+                        self.assertEqual(cpu.get16(0x7E2000 + 0x143A), 0x096B)
         finally:
             cpu.close()
 
@@ -951,10 +964,12 @@ class StageShrineOriginsScriptTests(unittest.TestCase):
             # Two stock 0x038 Room $05 statues remain verbatim in Room $05 stream.
             r05 = sbytes[0x0522E6:0x052399]
             self.assertIn(bytes.fromhex("b01c38c81c38ec4035"), r05)
-            # Side-door art lives strictly inside Bank $62 low-half slot ($62:9000) and avoids upper half/$3F8000.
+            # Side-door art fits between Shrine code and the Minish warp allocation.
             self.assertEqual(sbytes[0x3F8000:0x3F9400], bytes(0x1400))
             self.assertEqual(sbytes[0x314000:0x318000], bytes(0x4000))
-            self.assertNotEqual(sbytes[0x311000:0x311020], bytes(0x20))
+            self.assertEqual(sbytes[0x310000:0x311800], self.base_bytes[0x310000:0x311800])
+            self.assertNotEqual(sbytes[0x311800:0x311820], self.base_bytes[0x311800:0x311820])
+            self.assertEqual(sbytes[0x312800:0x314000], self.base_bytes[0x312800:0x314000])
             # Custom collision ROM decode matches staged JSON for Room $F7.
             src_rooms, _, _ = vcc._load_source(staged_cc)
             rom_rooms, _ = vcc._decode_rom(staged_rom)
@@ -978,6 +993,14 @@ class StageShrineOriginsScriptTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertEqual(res2.returncode, 0, res2.stderr)
+
+    def test_side_door_art_respects_bank62_owners_before_assembly(self):
+        for gfx_pc in (0x311000, 0x311F00, 0x312800, 0x313000):
+            with self.subTest(gfx_pc=hex(gfx_pc)):
+                with self.assertRaisesRegex(ValueError, "must fit in"):
+                    staging.apply_shrine_origins_edits(
+                        self.base_bytes, include_side_door_art=True, gfx_pc=gfx_pc
+                    )
 
     def test_refuses_protected_paths_and_unrelated_existing_files(self):
         for bad_dir in (ROOT / "Roms", ROOT / "DevBuilds", ROOT / "Data", Path("/tmp/foo.yazeproj")):

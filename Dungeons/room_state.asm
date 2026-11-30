@@ -293,6 +293,8 @@ RoomState_OnHoldDoorChange:
 
 RoomState_RestoreStarFloor:
 {
+  JSL GlaciaProto_OnRoomLoad
+  JSL ShrinePearl_OnRoomLoad
   LDA.b $A0 : CMP.w #!RoomStateGrottoStarFloor : BNE .done
   JSL RoomState_IsSolved : BCC .done
   PHX

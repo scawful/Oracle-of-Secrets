@@ -21,12 +21,12 @@
 ;      $7EF34D >= 1 upgrades $7EF34D -> $02 without touching Bank $2B).
 ;
 ; Resource budget:
-;   - 0 B in Bank $2B or Bank $2C (all code/tables in Bank $65 tail past
-;     RocsCape_Bank65End, strictly < $660000).
+;   - 0 B in Bank $2B or Bank $2C (all code/tables in Bank $64 $C000..$CFFF,
+;     after the Bank $64 kit streams; Bank $65 $F000 is a kit-stream slice).
 ;   - 8 volatile WRAM bytes at $7F5FB3..$7F5FBA (Core/symbols.asm).
 ;   - 20 B Bank $07 bridges at $07:FFC0..$07:FFD3 (past HotFloor $07:FFA0..$FFBF).
 ;
-; DBR INVARIANT: Bank $65 (>= $40) does NOT mirror $0000-$1FFF or hardware I/O.
+; DBR INVARIANT: Bank $64 (>= $40) does NOT mirror $0000-$1FFF or hardware I/O.
 ; Never run PHK : PLB here; access WRAM/SRAM/ROM tables via 24-bit .l or DP .b.
 ; ==============================================================================
 
@@ -134,9 +134,9 @@ SkyElev_Bridge_ForcedDropPit:
 assert pc() == $07FFD4
 
 ; ==============================================================================
-; Bank $65 Tail Code & Tables (strictly after RocsCape_Bank65End, < $660000)
+; Bank $64 Code & Tables ($64C000..$64CFFF; kit streams own $64A000..$64BFFF)
 ; ==============================================================================
-org RocsCape_Bank65End ; @manifest-org-bank=$65
+org $64C000 ; @manifest-org-bank=$64
 SkyElev_Bank65Start:
 
 ; ------------------------------------------------------------------------------
@@ -416,7 +416,7 @@ SkyElev_IsSolidTile_Near:
 ; ------------------------------------------------------------------------------
 SkyElev_TriggerUpdraft_Near:
 {
-  JSR RocsCape_ContextEligible_Near : BCS + : RTS : +
+  JSL RocsCape_ContextEligible_Long : BCS + : RTS : +
 
   ; In D8 $00A0 West Wing (tx < 24), NW updraft (14,15) requires Farore holding Resonance Plate (8,12)
   LDA.b $A0 : CMP.b #$A0 : BNE .allow_updraft
@@ -1230,6 +1230,38 @@ SkyElev_D8SeaUrchin_Prep:
   JML Sprite_SeaUrchin_Prep
 }
 
+SkyElev_D8RotatingTrack_Long:
+{
+  JSR SkyElev_D8Pipe_IsActiveRoomNear : BCC .ordinary
+    JML $1E8B11
+  .ordinary
+  JML Sprite_RotatingTrack_Long
+}
+
+SkyElev_D8RotatingTrack_Prep:
+{
+  JSR SkyElev_D8Pipe_IsActiveRoomNear : BCC .ordinary
+    JML SkyElev_D8Pipe_PrepLong
+  .ordinary
+  JML Sprite_RotatingTrack_Prep
+}
+
+SkyElev_D8LeverSwitch_Long:
+{
+  JSR SkyElev_D8Pipe_IsActiveRoomNear : BCC .ordinary
+    JML $1E8B11
+  .ordinary
+  JML Sprite_LeverSwitch_Long
+}
+
+SkyElev_D8LeverSwitch_Prep:
+{
+  JSR SkyElev_D8Pipe_IsActiveRoomNear : BCC .ordinary
+    JML SkyElev_D8Pipe_PrepLong
+  .ordinary
+  JML Sprite_LeverSwitch_Prep
+}
+
 SkyElev_D8Pipe_PrepLong:
 {
   PHB
@@ -1248,6 +1280,6 @@ SkyElev_D8Pipe_PrepLong:
 }
 
 SkyElev_Bank65End:
-print "Bank65 SkyElevation End:         ", pc, " (", dec($660000-pc()), " B free in bank, used ", dec(SkyElev_Bank65End-SkyElev_Bank65Start), " B)"
-assert pc() <= $660000, "Dungeons/sky_elevation.asm exceeded Bank $65 ($65FFFF)"
+print "Bank64 SkyElevation End:         ", pc, " (", dec($64D000-pc()), " B free in slot, used ", dec(SkyElev_Bank65End-SkyElev_Bank65Start), " B)"
+assert pc() <= $64D000, "Dungeons/sky_elevation.asm exceeded its Bank $64 slot ($64C000..$64CFFF)"
 pullpc

@@ -3,7 +3,7 @@
 **Dungeon ID:** D1
 **Entrance IDs:** 0x26
 **OW Screen:** 0x10
-**Boss:** TBD
+**Boss:** Manhandla (sprite `$88`, room `$005A`)
 **Miniboss:** Vampire Bat (Sprites/Bosses/vampire_bat.asm)
 **Dungeon Item:** TBD
 **Entrance Room:** 0x4A

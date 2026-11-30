@@ -1,0 +1,1561 @@
+{
+  "schema_version": 1,
+  "rom_header_snes": "0x739000",
+  "opcode": "0xF7",
+  "objects": [
+    {
+      "id": "0x001",
+      "slug": "minecart.cart_stop",
+      "display_name": "Cart Stop Bumper",
+      "category": "minecart",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 2,
+      "height_tiles": 2,
+      "default_param": 4,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "north",
+            "label": "North ($B7)",
+            "collision_tile": "0xB7"
+          },
+          {
+            "value": 1,
+            "name": "south",
+            "label": "South ($B8)",
+            "collision_tile": "0xB8"
+          },
+          {
+            "value": 2,
+            "name": "west",
+            "label": "West ($B9)",
+            "collision_tile": "0xB9"
+          },
+          {
+            "value": 3,
+            "name": "east",
+            "label": "East ($BA)",
+            "collision_tile": "0xBA"
+          },
+          {
+            "value": 4,
+            "name": "auto",
+            "label": "Auto-Orient",
+            "collision_tile": "auto_stop"
+          },
+          {
+            "value": 5,
+            "name": "bumper_solid",
+            "label": "Solid Bumper (Behind Stop)",
+            "collision_tile": "0x01"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/cart_stop.bin",
+        "variants": {
+          "north": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin",
+            "v_flip": false
+          },
+          "south": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin",
+            "v_flip": true
+          },
+          "west": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin",
+            "h_flip": false
+          },
+          "east": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin",
+            "h_flip": true
+          },
+          "auto": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin"
+          },
+          "bumper_solid": {
+            "file": "Dungeons/Objects/Data/cart_stop.bin"
+          }
+        }
+      },
+      "collision": {
+        "kind": "auto_cart_stop",
+        "footprint_tiles": [
+          2,
+          2
+        ],
+        "base_tile": "0xB7"
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "d6_goron_faceted"
+        ],
+        "tile_ids": [
+          "0x0DF",
+          "0x0EB",
+          "0x0F5",
+          "0x0FB"
+        ],
+        "palette_row": 5
+      },
+      "resident_fingerprints": {
+        "format": "oos.uw-resident-art.v1",
+        "material": "d6_goron_faceted",
+        "logical_artwork": "minecart.cart_stop",
+        "state": "stationary",
+        "facing": "N",
+        "source_hash": "f6c9555ecba5d4aef6ed0d2ca0c0571bf0e48d82f7be59f2adc84ab214000a01",
+        "palette_ownership": {
+          "palette_row": 5,
+          "half": "high",
+          "wall_kit": "d6_goron_faceted"
+        },
+        "sha256_by_character": {
+          "0DF": "b95803af887108742a3533efc47e6f9e933d6b31ffbce383531730fa8feee805",
+          "0EB": "0efd4e959977021d59306d2fd291fe70574b98700ea4f0f9f8fe8ba2d00f6b3c",
+          "0F5": "a218e0e879e4ac6c016f3122beda9ff68df3e042ba20524c44c1e7ced9833bcf",
+          "0FB": "b6994a531e4146cd540cc7121bfeded5488959a725d6c86beadda43104fa9299"
+        }
+      },
+      "tags": [
+        "minecart",
+        "stop_bumper",
+        "end_node"
+      ]
+    },
+    {
+      "id": "0x002",
+      "slug": "kalyxo.paired_arch",
+      "display_name": "Kalyxo Castle Paired Passage Arch",
+      "category": "kalyxo",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 12,
+      "height_tiles": 8,
+      "default_param": 0,
+      "entry_flags": 17,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "upper_arch",
+            "label": "Upper Passage Arch (South-Facing)"
+          },
+          {
+            "value": 1,
+            "name": "lower_arch",
+            "label": "Lower Passage Arch (North-Facing)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/kalyxo/upper_arch.bin",
+        "variants": {
+          "upper_arch": {
+            "file": "Dungeons/Objects/Data/kalyxo/upper_arch.bin",
+            "h_flip": false,
+            "v_flip": false
+          },
+          "lower_arch": {
+            "file": "Dungeons/Objects/Data/kalyxo/lower_arch.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "none",
+        "footprint_tiles": [
+          12,
+          8
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "d3_kalyxo_throne_059"
+        ],
+        "palette_rows": [
+          2,
+          3,
+          4,
+          6,
+          7
+        ]
+      },
+      "tags": [
+        "kalyxo",
+        "d3",
+        "arch",
+        "bg2_underlay"
+      ]
+    },
+    {
+      "id": "0x003",
+      "slug": "kalyxo.royal_crest",
+      "display_name": "Kalyxo Royal Throne Winged Crest",
+      "category": "kalyxo",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 12,
+      "height_tiles": 4,
+      "default_param": 0,
+      "entry_flags": 17,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Royal Winged Crest"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/kalyxo/royal_crest.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/kalyxo/royal_crest.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "none",
+        "footprint_tiles": [
+          12,
+          4
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "d3_kalyxo_throne_059"
+        ],
+        "palette_rows": [
+          4,
+          6,
+          7
+        ]
+      },
+      "tags": [
+        "kalyxo",
+        "d3",
+        "crest",
+        "bg2_underlay"
+      ]
+    },
+    {
+      "id": "0x010",
+      "slug": "minish.pot_portal_overturned",
+      "display_name": "Minish Overturned Pot Portal",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 4,
+      "height_tiles": 4,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Overturned Star-Crack Pot"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish/pot_portal_overturned.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish/pot_portal_overturned.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          4
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e3_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x181",
+          "0x182",
+          "0x183",
+          "0x184",
+          "0x185",
+          "0x186",
+          "0x187",
+          "0x188",
+          "0x189",
+          "0x18A",
+          "0x18B",
+          "0x18C",
+          "0x18D"
+        ],
+        "palette_row": 6
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "portal",
+        "pot",
+        "slice2",
+        "oosg_w3_e3"
+      ]
+    },
+    {
+      "id": "0x011",
+      "slug": "minish.pot_portal_upright",
+      "display_name": "Minish Upright Ceramic Pot Portal",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 4,
+      "height_tiles": 4,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Upright Ceramic Jar Portal"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish/pot_portal_upright.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish/pot_portal_upright.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          4
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e3_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x18E",
+          "0x18F",
+          "0x190",
+          "0x191",
+          "0x192",
+          "0x193",
+          "0x194",
+          "0x195"
+        ],
+        "palette_row": 6
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "portal",
+        "pot",
+        "slice2",
+        "oosg_w3_e3"
+      ]
+    },
+    {
+      "id": "0x012",
+      "slug": "minish.rock_portal",
+      "display_name": "Minish Rock Portal",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 4,
+      "height_tiles": 4,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Mt. Crenel Rock Portal"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish/rock_portal.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish/rock_portal.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          4
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e3_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x196",
+          "0x197",
+          "0x198",
+          "0x199",
+          "0x19A",
+          "0x19B",
+          "0x19C",
+          "0x19D",
+          "0x19E",
+          "0x19F",
+          "0x1A0",
+          "0x1A1",
+          "0x1A2",
+          "0x1A3",
+          "0x1A4",
+          "0x1A5"
+        ],
+        "palette_row": 2
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "portal",
+        "rock",
+        "slice2",
+        "oosg_w3_e3"
+      ]
+    },
+    {
+      "id": "0x013",
+      "slug": "minish.wall_arch",
+      "display_name": "Minish Wall Arch (N/S)",
+      "category": "minish",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 4,
+      "height_tiles": 3,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "north_wall",
+            "label": "North Wall Arch"
+          },
+          {
+            "value": 1,
+            "name": "south_wall",
+            "label": "South Wall Arch (V-Flip)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish/wall_arch_ns.bin",
+        "variants": {
+          "north_wall": {
+            "file": "Dungeons/Objects/Data/minish/wall_arch_ns.bin",
+            "h_flip": false,
+            "v_flip": false
+          },
+          "south_wall": {
+            "file": "Dungeons/Objects/Data/minish/wall_arch_ns.bin",
+            "h_flip": false,
+            "v_flip": true
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          3
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x65",
+            "0x65",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x65",
+            "0x65",
+            "0x01"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e3_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x1A6",
+          "0x1A7",
+          "0x1A8",
+          "0x1A9",
+          "0x1AA",
+          "0x1AB"
+        ],
+        "palette_row": 2
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "passage",
+        "wall_arch",
+        "ns",
+        "slice2",
+        "oosg_w3_e3"
+      ]
+    },
+    {
+      "id": "0x014",
+      "slug": "minish.wall_arch_ew",
+      "display_name": "Minish Wall Arch (E/W)",
+      "category": "minish",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 3,
+      "height_tiles": 4,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "west_wall",
+            "label": "West Wall Arch"
+          },
+          {
+            "value": 1,
+            "name": "east_wall",
+            "label": "East Wall Arch (H-Flip)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish/wall_arch_ew.bin",
+        "variants": {
+          "west_wall": {
+            "file": "Dungeons/Objects/Data/minish/wall_arch_ew.bin",
+            "h_flip": false,
+            "v_flip": false
+          },
+          "east_wall": {
+            "file": "Dungeons/Objects/Data/minish/wall_arch_ew.bin",
+            "h_flip": true,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          3,
+          4
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x01",
+            "0x01",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x01",
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x01",
+            "0x01",
+            "0x01"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e3_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x1AC",
+          "0x1AD",
+          "0x1AE",
+          "0x1AF",
+          "0x1D0",
+          "0x1D1"
+        ],
+        "palette_row": 2
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "passage",
+        "wall_arch",
+        "ew",
+        "slice2",
+        "oosg_w3_e3"
+      ]
+    },
+    {
+      "id": "0x015",
+      "slug": "minish.floor_grate",
+      "display_name": "Minish Floor Grate",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 3,
+      "height_tiles": 3,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Sewer Bar Floor Grate"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish/floor_grate.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish/floor_grate.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          3,
+          3
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x65",
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x65",
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x65",
+            "0x65",
+            "0x65"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e3_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x1D2",
+          "0x1D3",
+          "0x1D4",
+          "0x1D5"
+        ],
+        "palette_row": 3
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "passage",
+        "grate",
+        "slice2",
+        "oosg_w3_e3"
+      ]
+    },
+    {
+      "id": "0x016",
+      "slug": "minish.tiny_switch",
+      "display_name": "Minish Tiny Floor Switch",
+      "category": "minish",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 2,
+      "height_tiles": 2,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "unpressed",
+            "label": "Unpressed Switch"
+          },
+          {
+            "value": 1,
+            "name": "pressed",
+            "label": "Pressed Switch"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish/tiny_switch_up.bin",
+        "variants": {
+          "unpressed": {
+            "file": "Dungeons/Objects/Data/minish/tiny_switch_up.bin",
+            "h_flip": false,
+            "v_flip": false
+          },
+          "pressed": {
+            "file": "Dungeons/Objects/Data/minish/tiny_switch_down.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          2,
+          2
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x65",
+            "0x65"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e3_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x1D6",
+          "0x1D7",
+          "0x1D8",
+          "0x1D9"
+        ],
+        "palette_row": 6
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "switch",
+        "puzzle",
+        "slice2",
+        "oosg_w3_e3"
+      ]
+    },
+    {
+      "id": "0x017",
+      "slug": "minish.root_crevice",
+      "display_name": "Minish Root Crevice",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 4,
+      "height_tiles": 3,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Gnarled Root Crevice"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish/root_crevice.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish/root_crevice.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          3
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x65",
+            "0x65",
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x65",
+            "0x65",
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x65",
+            "0x65",
+            "0x65",
+            "0x65"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e3_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x1DA",
+          "0x1DB",
+          "0x1DC",
+          "0x1DD",
+          "0x1DE",
+          "0x1DF"
+        ],
+        "palette_row": 2
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "passage",
+        "roots",
+        "slice2",
+        "oosg_w3_e3"
+      ]
+    },
+    {
+      "id": "0x018",
+      "slug": "minish.abyss_pot_portal",
+      "display_name": "Abyss GBC Overturned Cobalt Pot Portal",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 4,
+      "height_tiles": 4,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Overturned Cobalt Pot (GBC)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish_abyss/abyss_pot_portal.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_pot_portal.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          4
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e6_abyss_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x181",
+          "0x182",
+          "0x183",
+          "0x184",
+          "0x185",
+          "0x186",
+          "0x187",
+          "0x188"
+        ],
+        "palette_row": 6
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish_abyss/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "abyss_gbc",
+        "portal",
+        "pot",
+        "windmill_014B",
+        "ow_63",
+        "slice2b",
+        "oosg_w3_e6"
+      ]
+    },
+    {
+      "id": "0x019",
+      "slug": "minish.abyss_rock_portal",
+      "display_name": "Abyss GBC Cracked Boulder Portal",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 4,
+      "height_tiles": 4,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Cracked Subrosian Boulder (GBC)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish_abyss/abyss_rock_portal.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_rock_portal.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          4
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x64",
+            "0x64",
+            "0x27"
+          ],
+          [
+            "0x27",
+            "0x27",
+            "0x27",
+            "0x27"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e6_abyss_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x189",
+          "0x18A",
+          "0x18B",
+          "0x18C",
+          "0x18D",
+          "0x18E",
+          "0x18F",
+          "0x190"
+        ],
+        "palette_row": 2
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish_abyss/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "abyss_gbc",
+        "portal",
+        "rock",
+        "maku_5A",
+        "ow_40",
+        "dream_root_014C",
+        "conduit_014E",
+        "slice2b",
+        "oosg_w3_e6"
+      ]
+    },
+    {
+      "id": "0x01A",
+      "slug": "minish.abyss_root_arch",
+      "display_name": "Abyss GBC Gnarled Root Arch (N/S)",
+      "category": "minish",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 4,
+      "height_tiles": 3,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "north_wall",
+            "label": "North Wall Arch"
+          },
+          {
+            "value": 1,
+            "name": "south_wall",
+            "label": "South Wall Arch (V-Flip)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish_abyss/abyss_root_arch_ns.bin",
+        "variants": {
+          "north_wall": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_root_arch_ns.bin",
+            "h_flip": false,
+            "v_flip": false
+          },
+          "south_wall": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_root_arch_ns.bin",
+            "h_flip": false,
+            "v_flip": true
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          3
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x65",
+            "0x65",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x65",
+            "0x65",
+            "0x01"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e6_abyss_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x191",
+          "0x192",
+          "0x193",
+          "0x194",
+          "0x195",
+          "0x196",
+          "0x197",
+          "0x198",
+          "0x199",
+          "0x19A",
+          "0x19B",
+          "0x19C"
+        ],
+        "palette_row": 2
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish_abyss/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "abyss_gbc",
+        "passage",
+        "roots",
+        "wall_arch",
+        "ns",
+        "maku_5A",
+        "dream_root_014C",
+        "slice2b",
+        "oosg_w3_e6"
+      ]
+    },
+    {
+      "id": "0x01B",
+      "slug": "minish.abyss_stone_arch",
+      "display_name": "Abyss GBC Onox Stone Arch (N/S)",
+      "category": "minish",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 4,
+      "height_tiles": 3,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "north_wall",
+            "label": "North Wall Arch"
+          },
+          {
+            "value": 1,
+            "name": "south_wall",
+            "label": "South Wall Arch (V-Flip)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish_abyss/abyss_stone_arch_ns.bin",
+        "variants": {
+          "north_wall": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_stone_arch_ns.bin",
+            "h_flip": false,
+            "v_flip": false
+          },
+          "south_wall": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_stone_arch_ns.bin",
+            "h_flip": false,
+            "v_flip": true
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          3
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x65",
+            "0x65",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x65",
+            "0x65",
+            "0x01"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e6_abyss_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x19D",
+          "0x19E",
+          "0x19F",
+          "0x1A0",
+          "0x1A1",
+          "0x1A2",
+          "0x1A3"
+        ],
+        "palette_row": 3
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish_abyss/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "abyss_gbc",
+        "passage",
+        "stone",
+        "wall_arch",
+        "ns",
+        "windmill_014B",
+        "conduit_014E",
+        "slice2b",
+        "oosg_w3_e6"
+      ]
+    },
+    {
+      "id": "0x01C",
+      "slug": "minish.abyss_gear_grate",
+      "display_name": "Abyss GBC Windmill Gear Grate",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 3,
+      "height_tiles": 3,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Windmill Iron Grate + Brass Hub (GBC)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish_abyss/abyss_gear_grate.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_gear_grate.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          3,
+          3
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x65",
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x65",
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x65",
+            "0x65",
+            "0x65"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e6_abyss_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x1A4",
+          "0x1A5",
+          "0x1A6"
+        ],
+        "palette_row": 3
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish_abyss/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "abyss_gbc",
+        "passage",
+        "grate",
+        "gear",
+        "windmill_014B",
+        "slice2b",
+        "oosg_w3_e6"
+      ]
+    },
+    {
+      "id": "0x01D",
+      "slug": "minish.abyss_tiny_switch",
+      "display_name": "Abyss GBC Tiny Floor Switch",
+      "category": "minish",
+      "draw_kind": "oriented_variants",
+      "width_tiles": 2,
+      "height_tiles": 2,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "unpressed",
+            "label": "Unpressed Switch"
+          },
+          {
+            "value": 1,
+            "name": "pressed",
+            "label": "Pressed Switch"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish_abyss/abyss_tiny_switch_up.bin",
+        "variants": {
+          "unpressed": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_tiny_switch_up.bin",
+            "h_flip": false,
+            "v_flip": false
+          },
+          "pressed": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_tiny_switch_down.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          2,
+          2
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x65",
+            "0x65"
+          ],
+          [
+            "0x65",
+            "0x65"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e6_abyss_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x1A7",
+          "0x1A8",
+          "0x1A9",
+          "0x1AA"
+        ],
+        "palette_row": 6
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish_abyss/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "abyss_gbc",
+        "switch",
+        "puzzle",
+        "windmill_014B",
+        "slice2b",
+        "oosg_w3_e6"
+      ]
+    },
+    {
+      "id": "0x01E",
+      "slug": "minish.abyss_crumble_root",
+      "display_name": "Abyss GBC Root Rails for Tag $34 Crumble Strip",
+      "category": "minish",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 4,
+      "height_tiles": 3,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Root Rail Frame around vanilla Tag $34 crumble strip (GBC)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/minish_abyss/abyss_crumble_root.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/minish_abyss/abyss_crumble_root.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          4,
+          3
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ],
+          [
+            "0xFF",
+            "0xFF",
+            "0xFF",
+            "0xFF"
+          ],
+          [
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "wall_kits": [
+          "oosg_w3_e6_abyss_minish_slot6"
+        ],
+        "tile_ids": [
+          "0x1AB",
+          "0x1AC"
+        ],
+        "palette_row": 2
+      },
+      "resident_fingerprints": "Dungeons/Objects/Data/minish_abyss/resident_fingerprints.json",
+      "tags": [
+        "minish",
+        "abyss_gbc",
+        "decor",
+        "roots",
+        "rails",
+        "tag34_frame",
+        "dream_root_014C",
+        "slice2b",
+        "oosg_w3_e6"
+      ]
+    }
+  ]
+}

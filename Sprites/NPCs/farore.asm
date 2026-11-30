@@ -153,9 +153,14 @@ endif
     JSR Sprite_HyruleDream_Prep
     JMP .PlayIntro
   .outdoors
-  LDA.b OWSCR : CMP.b #$87 : BEQ .PlayIntro
-  LDA.l $7EF300 : BEQ .PlayIntro
+  LDA.b OWSCR : CMP.b #$87 : BEQ .PlayIntro ; D8 Wind-Bell seal: Farore stays (sky arc)
+  LDA.l $7EF300 : BEQ .alive
     STZ.w SprState, X ; Kill the sprite
+    BRA .PlayIntro
+  .alive
+  LDA.b $8A : CMP.b #$80 : BNE .PlayIntro
+    LDA.b #$03 : STA.w SprFrame, X
+    LDA.b #$08 : STA.w SprTimerB, X
   .PlayIntro
   PLB
   RTL
@@ -179,55 +184,56 @@ Sprite_Farore_Main:
   dw FaroreFollowPlayer
   dw MakuArea_FaroreFollowPlayer
   dw MakuArea_FaroreWaitForKydrog
+  dw MakuArea_FaroreWatchAmbush
 
   ; 00
   IntroStart:
   {
-    LDA #$01 : STA InCutScene
-    LDA $B6 : CMP.b #$01 : BEQ .maku_area
-              CMP.b #$02 : BEQ .waiting
+    ; Despawn cleanly once Kydrog has kidnapped Farore.
+    LDA.l KydrogFaroreRemoved : BNE .despawn
+    ; Check actual map ID ($8A == $80) rather than relying solely on transient $B6.
+    LDA.b $8A : CMP.b #$80 : BEQ .maku_area
+
+    ; On OW $2A (Farore's Clearing): leave Link free until entering the central
+    ; clearing around Farore ($0510, $0AD0), instead of freezing across the map
+    ; or snaring against the signpost / south trees.
+    LDA.b #$00 : STA.l InCutScene : STA.w $02E4
+    %PlayAnimation(0, 0, 8)
+    LDA.l GameState : CMP.b #$02 : BCS .wait_outside
+    REP #$20
+    LDA.b $22 : SEC : SBC.w #$04D0 : CMP.w #$0088 : BCS .wait_outside16
+    LDA.b $20 : SEC : SBC.w #$0A98 : CMP.w #$0080 : BCS .wait_outside16
+      SEP #$20
+      LDA.b #$01 : STA.l InCutScene
+      STZ.b $49
+      LDA.b #$B4 : STA.w SprTimerB, X ; 3s safety timeout for scripted walk
       %GotoAction(1)
       RTS
-    .maku_area
-    %GotoAction(6)
+  .wait_outside16
+    SEP #$20
+  .wait_outside
     RTS
 
-    .waiting
-    %GotoAction(7)
+  .despawn
+    STZ.w SprState, X
+    RTS
+
+    .maku_area
+    LDA.b #$03 : STA.w SprFrame, X
+    LDA.b #$08 : STA.w SprTimerB, X
+    %GotoAction(6)
     RTS
   }
 
   ; 01
   MoveUpTowardsFarore:
-  {
-    LDA.b #WALKSPEED : NOP : STA.b $57 ; Preserve the original instruction span
-    LDA.b #$08 : STA.b $49 ; Auto-movement north
-
-    ; Link's Y Position - Y = 6C
-    LDA.b $20 : CMP.b #$9C : BCC .linkistoofar
-      %GotoAction(2)
-    .linkistoofar
-    %PlayAnimation(6, 6, 8) ; Farore look towards Link
+    JSL Farore_WalkUp2A_Long
     RTS
-  }
 
   ; 02
   MoveLeftTowardsFarore:
-  {
-    ; Move Link Left
-    LDA.b #WALKSPEED : NOP : STA.b $57 ; Preserve the original instruction span
-    LDA.b #$02 : STA.b $49
-
-    ; Link's X position
-    LDA.b $22 : CMP.b #$1A : BCS .linkistoofar
-      STZ.b $49 ; kill automove
-      LDA.b #$20
-      STA.w SprTimerA, X ; set timer A to 0x10
-      %PlayAnimation(0, 0, 8)
-      %GotoAction(3)
-    .linkistoofar
+    JSL Farore_AlignX2A_Long
     RTS
-  }
 
   ; 03
   WaitAndMessage:
@@ -237,7 +243,7 @@ Sprite_Farore_Main:
     JSL Sprite_ApplySpeedTowardsPlayer
     JSL Sprite_MoveVert
     LDA.w SprTimerA, X : BNE +
-      STZ $2F
+      STZ.b $2F
       LDA #$00 : STA InCutScene
       ; Farore's greeting (msg $0E)
       %ShowUnconditionalMessage($0E)
@@ -250,6 +256,8 @@ Sprite_Farore_Main:
   Farore_ProceedWithCutscene:
   {
     LDA.w SprTimerA, X : BNE ++
+      LDA.b #$03 : STA.w SprFrame, X
+      LDA.b #$08 : STA.w SprTimerB, X
       %GotoAction(5)
     ++
     RTS
@@ -257,27 +265,21 @@ Sprite_Farore_Main:
 
   ; 05
   FaroreFollowPlayer:
-  {
-    LDA #$01 : STA InCutScene
-    LDA.b #WALKSPEED : NOP : STA.b $57 ; Preserve the original instruction span
-    LDA.b #$08 : STA.b $49 ; Auto-movement north
-    %PlayAnimation(3, 4, 8)
-
-    LDA.b #$15
-    JSL Sprite_ApplySpeedTowardsPlayer
-    JSL Sprite_MoveVert
-
-    LDA #$02 : STA $7EF3C5   ; (0 - intro, 1 - pendants, 2 - crystals)
-    ; Part 0 storm: rain and rain sound continue through this beat and the
-    ; Abyss; the storm ends when Link is back on Kalyxo (Overworld/storm.asm).
-    LDA #$01 : STA $B6 ; Set Story State
-    JSL Sprite_LoadGfxProperties
-
-    %GotoAction(6)
+    JSL Farore_FollowNorthToGlade_Long
     RTS
-  }
 
+if !ENABLE_GLADE_AMBUSH == 1
   ; 06
+  MakuArea_FaroreFollowPlayer:
+    JSL Farore_SW80_FollowPlayer_Long
+    RTS
+
+  ; 07
+  MakuArea_FaroreWaitForKydrog:
+    JSL Farore_SW80_WaitForKydrog_Long
+    RTS
+else
+  ; 06 (legacy Kydrog cutscene drives Link; unchanged from master)
   MakuArea_FaroreFollowPlayer:
   {
     %PlayAnimation(3, 4, 8)
@@ -296,7 +298,343 @@ Sprite_Farore_Main:
     %PlayAnimation(5, 5, 8)
     RTS
   }
+endif
+
+  ; 08
+  MakuArea_FaroreWatchAmbush:
+  {
+    %PlayAnimation(0, 0, 8)
+    RTS
+  }
 }
+
+; Extended $2A/SW $80 glade helpers live in Bank $6D ($6DD880-$6DDFFF), the
+; free gap after GlaciaWitches (ends ~$6DD3D3) and the weather helper
+; ($6DD800), below the reserved $6DE000-$6DFFFF (Data/resource_claims.json).
+; Bank $30 must stay below $30F800 (KydrogBoss tail). The helpers never PHK/PLB:
+; DBR stays $30 (low WRAM mirror) from Sprite_Farore_Long, and every external
+; call uses JSL.
+pushpc
+org $6DD880 ; @manifest-org-bank=$6D
+Farore_Bank6DGladeStart:
+
+Farore_WalkUp2A_Long:
+{
+  LDA.w SprTimerB, X : BEQ .timeout
+  LDA.b #WALKSPEED : NOP : STA.b $57
+
+  ; Walk north/south using 16-bit POSY: Y=$0AC8 clears signpost (20,14)
+  ; when entering from the east road (X >= $0540), else Y=$0AE4 in front
+  ; of Farore ($0510, $0AD0).
+  REP #$20
+  LDA.w #$0AE4
+  LDY.b $23 : CPY.b #$05 : BNE +
+    LDY.b $22 : CPY.b #$40 : BCC +
+      LDA.w #$0AC8
+  +
+  STA.b $00
+  LDA.b $20 : SEC : SBC.b $00
+  BPL .pos_dy
+    EOR.w #$FFFF : INC A
+  .pos_dy
+  CMP.w #$0006 : BCC .aligned_y
+  LDA.b $20 : CMP.b $00 : BCC .walk_down
+    SEP #$20
+    LDA.b #$08 : STA.b $49
+    BRA .anim
+  .walk_down
+    SEP #$20
+    LDA.b #$04 : STA.b $49
+  .anim
+  %PlayAnimation(6, 6, 8)
+  RTL
+
+  .aligned_y
+  SEP #$20
+  .timeout
+  STZ.b $49
+  LDA.b #$B4 : STA.w SprTimerB, X
+  %GotoAction(2)
+  %PlayAnimation(6, 6, 8)
+  RTL
+}
+
+Farore_AlignX2A_Long:
+{
+  LDA.w SprTimerB, X : BEQ .timeout
+  LDA.b #WALKSPEED : NOP : STA.b $57
+
+  ; Align 16-bit POSX to $0518 (+/-1). The doorway Tile16s $0246 (17,6) and
+  ; $0247 (18,6) leave a 16 px walkable gap at x=$0518..$0527; at POSX=$0518
+  ; Link fits between the walls and POSX+8=$0520 lands in col 18, whose
+  ; top-left Tile8 $01EF is the vanilla special-OW trigger ($0EDE49).
+  REP #$20
+  LDA.b $22 : SEC : SBC.w #$0518
+  BPL .pos_dx
+    EOR.w #$FFFF : INC A
+  .pos_dx
+  CMP.w #$0002 : BCC .aligned_x
+  LDA.b $22 : CMP.w #$0518 : BCC .walk_right
+    SEP #$20
+    LDA.b #$02 : STA.b $49
+    RTL
+  .walk_right
+    SEP #$20
+    LDA.b #$01 : STA.b $49
+    RTL
+
+  .aligned_x
+  SEP #$20
+  .timeout
+  STZ.b $49
+  LDA.b #$20
+  STA.w SprTimerA, X
+  %PlayAnimation(0, 0, 8)
+  %GotoAction(3)
+  RTL
+}
+
+Farore_FollowNorthToGlade_Long:
+{
+  LDA #$01 : STA InCutScene
+  LDA.b #WALKSPEED : NOP : STA.b $57
+  ; Guide Link north ($49=$08) while keeping POSX inside [$0518..$0519], the
+  ; doorway gap between $0246 (17,6) and $0247 (18,6) that reaches the $01EF
+  ; trigger Tile8 (see Farore_AlignX2A_Long).
+  LDA.b #$08 : STA.b $49
+  REP #$20
+  LDA.b $22 : CMP.w #$0518 : BCS .not_too_left
+    SEP #$20
+    LDA.b #$01 : STA.b $49
+    BRA .x_centered
+  .not_too_left
+  CMP.w #$051A : BCC .x_ok16
+    SEP #$20
+    LDA.b #$02 : STA.b $49
+    BRA .x_centered
+  .x_ok16
+  SEP #$20
+  .x_centered
+  %StartOnFrame(3)
+  %PlayAnimation(3, 4, 8)
+
+  LDA.b #$15
+  JSL Sprite_ApplySpeedTowardsPlayer
+  JSL Sprite_MoveVert
+
+  LDA #$02 : STA $7EF3C5   ; (0 - intro, 1 - pendants, 2 - crystals)
+  LDA #$01 : STA $B6       ; Set Story State
+  JSL Sprite_LoadGfxProperties
+
+  LDA.b $8A : CMP.b #$80 : BNE .stay_2a
+    %GotoAction(6)
+  .stay_2a
+  RTL
+}
+
+Farore_SW80_FollowPlayer_Long:
+{
+  ; SW $80 Peaceful Beat Entry:
+  ; Hand Link control as soon as he arrives (natively, $49 auto-move does not
+  ; walk Link on SW $80), so he can walk freely under the canopy sunbeams while
+  ; Farore walks ahead to (108, 336).
+  LDA.b #$01 : STA.b $B6
+  LDA.l InCutScene : BEQ .link_free
+    STZ.b $49
+    LDA.b #$00 : STA.l InCutScene : STA.w $02E4 : STA.w $0FFC
+  .link_free
+  ; Sync follower ring buffer onto SW $80 (LoadSpecialOverworld skips Follower_Initialize).
+  LDA.l $7EF3CC : BEQ .follower_synced
+    LDA.w $1A3C : CMP.b #$02 : BCS .do_sync_follower
+    LDA.w $1A14 : CMP.b #$03 : BCC .follower_synced
+  .do_sync_follower
+    PHX
+    JSL $099EFC ; vanilla Follower_Initialize (M=8, X=8; copies $20-$23, $2F, $EE)
+    PLX
+    STZ.w $02F9 ; FLWNODRAW = 0 so Impa draws immediately
+  .follower_synced
+
+  %StartOnFrame(3)
+  %PlayAnimation(3, 4, 8)
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  CMP.w #$00EA : BCC .arrived_glade
+    SEP #$20
+    LDA.b #$EC : STA.w SprYSpeed, X
+    STZ.w SprXSpeed, X
+    JSL Sprite_MoveVert
+    RTL
+
+  .arrived_glade
+  SEP #$20
+  STZ.w SprYSpeed, X
+  STZ.w SprXSpeed, X
+  LDA.b #$E8 : STA.w SprY, X : LDA.b #$00 : STA.w SprYH, X
+  LDA.b #$6C : STA.w SprX, X : LDA.b #$00 : STA.w SprXH, X
+  LDA.b #$02 : STA.b $B6
+  ; Guarantee Link is free once Farore reaches the Maku Tree (~2 s walk),
+  ; even if the walk-in never crossed Y=$01D4.
+  STZ.b $49
+  LDA.b #$00 : STA.l InCutScene : STA.w $02E4 : STA.w $0FFC
+  STZ.w SprFrame, X : STZ.w SprTimerB, X
+  %GotoAction(7)
+  RTL
+}
+
+Farore_SW80_WaitForKydrog_Long:
+{
+  ; Peaceful Beat in SW $80: Link is free to explore the glade & critters.
+  ; Pressing A beside Farore ends the peaceful beat and cues the ambush.
+  LDA.l KydrogFaroreRemoved : BEQ +
+    STZ.w SprState, X
+    RTL
+  +
+  LDA.w $02E4 : BNE .hold_still
+  LDA.b $F6 : BPL .hold_still
+
+  REP #$20
+  LDA.b $22 : SEC : SBC.w #$006C
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0024 : BCS .far
+  LDA.b $20 : SEC : SBC.w #$00E8
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #$0028 : BCS .far
+    SEP #$20
+    BRA .trigger_ambush
+  .far
+  SEP #$20
+
+.hold_still
+  %PlayAnimation(0, 0, 8)
+  RTL
+
+.trigger_ambush
+  ; Position Farore ($006C), Link ($0084), and Impa ($009A) across the clearing
+  ; directly below the Maku Tree (Y=$00E8) so the Maku Tree stays visible and
+  ; the south lane is open for Kydrog and single-file Stalfos to march north.
+  ; Freeze Link with $02E4/$0FFC only: InCutScene would clamp all input
+  ; ($0083F8) and Kydrog clears it again before message $21.
+  LDA.b #$01 : STA.w $02E4 : STA.w $0FFC
+  STZ.b $49
+  LDA.b #$02 : STA.b $2F ; Link faces south
+  REP #$20
+  LDA.w #$0084 : STA.b $22 ; Link X = 132 ($0084)
+  LDA.w #$00E8 : STA.b $20 ; Link Y = 232 ($00E8)
+  SEP #$20
+  LDA.l $7EF3CC : CMP.b #$01 : BNE .no_impa_stage
+    STZ.w $02CF : STZ.w $02D3 : STZ.w $02D0 : STZ.w $02D6 : STZ.w $02F9
+    LDA.b #$E8 : STA.w $1A00 : STZ.w $1A14              ; Impa Y = $00E8 (232)
+    LDA.b #$9A : STA.w $1A28 : STZ.w $1A3C              ; Impa X = $009A (154)
+    STZ.w $1A50                                         ; altitude 0
+    LDA.b #$09 : STA.w $1A64                            ; prio 2 ($08) | face south ($01)
+  .no_impa_stage
+
+  LDY.b #$0F
+  .find_kydrog
+    LDA.w SprState, Y : CMP.b #$09 : BNE .next_slot
+    LDA.w SprType, Y : CMP.b #Sprite_KydrogNPC : BNE .next_slot
+      LDA.b #$01 : STA.w SprMiscE, Y
+      BRA .cued
+    .next_slot
+    DEY : BPL .find_kydrog
+  .cued
+  STZ.w SprFrame, X : STZ.w SprTimerB, X
+  %GotoAction(8)
+  RTL
+}
+
+if !ENABLE_GLADE_AMBUSH == 1
+; Smooth vertical overworld camera pan during SW $80 Kydrog ambush (tail-called
+; from SpecialOverworld_NormalizeModule09 at $02A5D3 before OverworldHandleTransitions
+; -> OverworldHandleMapScroll -> PPU scroll copy -> Sprite_Main -> LinkOAM_Main).
+; GladeCameraTargetY ($7E02B9) holds target_y_cam / 2 (0 = off).
+GladeAmbush_TickCameraPan_Long:
+{
+  LDA.l GladeCameraTargetY : BNE +
+    RTL
+  +
+  LDA.b $10 : CMP.b #$09 : BNE .clear_and_exit
+  LDA.b $11 : BNE .clear_and_exit
+  LDA.b $8A : CMP.b #$80 : BEQ .active
+.clear_and_exit
+  LDA.b #$00 : STA.l GladeCameraTargetY
+  RTL
+
+.active
+  PHB
+  LDA.b #$02 : PHA : PLB
+  REP #$20
+  LDA.l GladeCameraTargetY : AND.w #$00FF : ASL A : STA.b $0C
+  STZ.b $04
+  LDA.w #$0002 : STA.b $02
+
+.step
+  LDA.b $E8 : CMP.b $0C : BNE +
+    BRL .done_steps
+  +
+  BCC .step_south
+
+.step_north
+  CMP.w $0600 : BNE +
+    STZ.w $0624 : STZ.w $0626
+    BRL .done_steps
+  +
+  DEC A : STA.b $E8
+  DEC.b $04
+  LDA.w $061A : DEC A : STA.w $061A
+  INC A : INC A : STA.w $0618
+  LDA.w $0624 : INC A : STA.w $0624
+  CMP.w #$0010 : BMI .north_no_stripe
+    SEC : SBC.w #$0010 : STA.w $0624
+    LDA.w $0416 : ORA.w #$0008 : STA.w $0416
+  .north_no_stripe
+  LDA.w #$0000 : SEC : SBC.w $0624 : STA.w $0626
+  BRA .next_step
+
+.step_south
+  CMP.w $0602 : BNE +
+    STZ.w $0624 : STZ.w $0626
+    BRA .done_steps
+  +
+  INC A : STA.b $E8
+  INC.b $04
+  LDA.w $061A : INC A : STA.w $061A
+  INC A : INC A : STA.w $0618
+  LDA.w $0626 : INC A : STA.w $0626
+  CMP.w #$0010 : BMI .south_no_stripe
+    SEC : SBC.w #$0010 : STA.w $0626
+    LDA.w $0416 : ORA.w #$0004 : STA.w $0416
+  .south_no_stripe
+  LDA.w #$0000 : SEC : SBC.w $0626 : STA.w $0624
+
+.next_step
+  DEC.b $02 : BEQ +
+    BRL .step
+  +
+
+.done_steps
+  LDA.b $04 : STA.w $069E
+  BEQ .exit
+  LDX.b $8C : CPX.b #$97 : BEQ .exit
+  CPX.b #$9D : BEQ .exit
+  STZ.b $00
+  LSR A : ROR.b $00
+  CMP.w #$7000 : BCC +
+    ORA.w #$F000
+  +
+  STA.b $06
+  LDA.w $0622 : CLC : ADC.b $00 : STA.w $0622
+  LDA.b $E6 : ADC.b $06 : STA.b $E6
+
+.exit
+  SEP #$30
+  PLB
+  RTL
+}
+endif
+
+assert pc() <= $6DE000, "Farore Bank $6D glade helpers crossed reserved $6DE000"
+pullpc
 
 Sprite_Farore_Draw:
 {
@@ -378,7 +716,7 @@ endif
     dw -8, 4
     dw -8, 4
     dw 4, -8
-    dw -8, 4
+    dw 4, -8
     dw 4, -7
     dw -8, 4
     dw 4, -7
@@ -386,7 +724,7 @@ endif
     db $A8, $AA
     db $A8, $88
     db $AA, $A8
-    db $8A, $8C
+    db $8C, $8A
     db $8C, $8A
     db $8A, $AC
     db $AA, $86

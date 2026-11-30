@@ -187,7 +187,7 @@ ReadOverlayArray:
   LDA.l $7E0F10
   RTL
 
-Oracle_Part0Storm_CarryClearIfStorm:
+Oracle_Weather_CarryClearIfRain:
   SEC
   RTL
 

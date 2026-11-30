@@ -1,19 +1,20 @@
 ; ==============================================================================
-; Equipment 3x3 Extra Masks (#7 Stalfos, #8 Frog, #9 MC Fierce Deity) &
+; Equipment 3x3 Extra Masks (#7 Goron, #8 Frog, #9 MC Fierce Deity) &
 ; Extra Magic Rings (#7 Mana, #8 Charge, #9 Whisp) Runtime (Bank $6C:D000..$6C:FFFF)
 ; ==============================================================================
 ; Lives exclusively in Bank $6C:D000..$6C:FFFF (12 KiB right after Wardrobe
 ; $6CC000..$6CC707), keeping Bank $2B / Bank $2D delta minimal!
 ;
 ; Strictly disjoint resources:
-;   - Mask 4BPP Sheets + SP-7 Palettes: Banks $7B (Stalfos), $7C (Frog), $7D (MC Fierce Deity)
+;   - Mask 4BPP Sheets + SP-7 Palettes: Banks $7B (Goron), $7C (Frog), $7D (MC Fierce Deity)
 ;     via Core/Generated/extra_mask_sheets.asm:
 ;       $XX:8000..EFFF = 28 KiB 4BPP sheet, $XX:F000..F01F = SP-7 palette.
+;       Bank $7B tail: $7B:F020..FFFF Goron Mask form code (Masks/goron_mask.asm).
 ;       Bank $7D tail: $7D:F020..F31F Double Helix Sword (24t = 768 B),
 ;                      $7D:F320..F325 SP-5 C9..C11 Sword Palette (6 B),
 ;                      $7D:F340..F4BF Double Helix Crescent & Astral Tempest VFX (384 B).
 ;   - SRAM ($7EF466..$7EF46A, FreeBlock_Dreams checksummed):
-;       StalfosMaskOwned ($7EF466), FrogMaskOwned ($7EF467), FierceDeityMaskOwned ($7EF468),
+;       GoronMaskOwned ($7EF466), FrogMaskOwned ($7EF467), FierceDeityMaskOwned ($7EF468),
 ;       FOUNDRINGS_EX ($7EF469), MAGICRINGS_EX ($7EF46A).
 ;       RingSlot1 ($7EF3A3) holds $08=Mana, $09=Charge, $0A=Whisp.
 ;   - Volatile WRAM ($7ECF00..$7ECF2F in UNUSED_7EC900, strictly < $7ED000).
@@ -24,7 +25,7 @@
 ; ==============================================================================
 
 if not(defined("EQUIP_EXTRA_SRAM_DEFINED"))
-  StalfosMaskOwned     = $7EF466
+  GoronMaskOwned       = $7EF466
   FrogMaskOwned        = $7EF467
   FierceDeityMaskOwned = $7EF468
   FOUNDRINGS_EX        = $7EF469
@@ -37,15 +38,20 @@ endif
 
 if not(defined("EXTRA_MASK_WRAM_DEFINED"))
   ExtraMask_WramStart      = $7ECF00
-  StalfosBone_Active       = $7ECF00
-  StalfosBone_Timer        = $7ECF01
-  StalfosBone_Dir          = $7ECF02
-  StalfosBone_XLo          = $7ECF03
-  StalfosBone_XHi          = $7ECF04
-  StalfosBone_YLo          = $7ECF05
-  StalfosBone_YHi          = $7ECF06
-  StalfosBone_Cooldown     = $7ECF07
-  StalfosBone_AreaKey      = $7ECF08
+  Goron_PunchTimer         = $7ECF00
+  Goron_PunchHand          = $7ECF01
+  Goron_PunchCombo         = $7ECF02
+  Goron_RollState          = $7ECF03
+  Goron_RollTimer          = $7ECF04
+  Goron_RollDir            = $7ECF05
+  Goron_SpikeMpTimer       = $7ECF06
+  Goron_PrevX              = $7ECF07
+  Goron_PrevY              = $7ECF08
+  Goron_Frame              = $7ECF4B
+  Goron_UploadedFrame      = $7ECF4C
+  Goron_StallCount         = $7ECF4D
+  Goron_AreaKey            = $7ECF4E
+  Goron_PunchDir           = $7ECF4F
   FrogTongue_State         = $7ECF09
   FrogTongue_Length        = $7ECF0A
   FrogTongue_Dir           = $7ECF0B
@@ -107,11 +113,11 @@ endif
 
 !EXTRA_MASKS_DEFINED    = 1
 
-!MaskID_Stalfos         = $0B
+!MaskID_Goron           = $0B
 !MaskID_Frog            = $0C
 !MaskID_FierceDeity     = $0D
 
-!MaskBank_Stalfos       = $7B
+!MaskBank_Goron         = $7B
 !MaskBank_Frog          = $7C
 !MaskBank_FierceDeity   = $7D
 !MaskPal_Offset         = $F000
@@ -135,10 +141,6 @@ endif
 !ExtraAncillaTileTbl    = $088853 ; vanilla Ancilla_TileCollisionBehaviorClass1.interaction ($01=wall)
 !ExtraDecompSwordLong   = $00D2C8 ; vanilla DecompressSwordGraphics
 !ExtraLoadSwordPalLong  = $1BED03 ; vanilla Palettes_Load_Sword
-
-!StalfosBone_Frames     = 32      ; 32 * 3 px = 96 px range
-!StalfosBone_Damage     = 4
-!StalfosBone_CD         = 14
 
 !FrogTongue_MaxLen      = 56      ; 56 px elastic reach (7 frames out, 3 hold, 7 back)
 !FrogTongue_Step        = 8
@@ -167,7 +169,7 @@ endif
 ; ==============================================================================
 pushpc
 
-; 1. Sprite_AttemptDamageToLinkPlusRecoil ($06F3DB): Stalfos undead immunity + Whisp bubble/spike guard.
+; 1. Sprite_AttemptDamageToLinkPlusRecoil ($06F3DB): Goron spike armor + Whisp bubble/spike guard.
 ;    Replaces 6 bytes: LDA.w $031F : ORA.w $037B (followed by BNE .no_damage at $06F3E1).
 org $06F3DB ; @hook module=Masks name=ExtraMasks_ContactDamageGuard kind=jsl target=ExtraMasks_ContactDamageGuard expected_m=8 expected_x=8 protected_size=6
   assert read3($06F3DB) == $031FAD && read3($06F3DE) == $037B0D, "Sprite_AttemptDamageToLinkPlusRecoil entry moved"
@@ -248,14 +250,14 @@ org $6CD000 ; @manifest-org-bank=$6C
 ExtraMasks_Bank6CStart:
 
 ; ------------------------------------------------------------------------------
-; 1. EQUIPMENT 3x3 MENU HELPERS (slots 29..34: Stalfos, Frog, FD, Mana, Charge, Whisp)
+; 1. EQUIPMENT 3x3 MENU HELPERS (slots 29..34: Goron, Frog, FD, Mana, Charge, Whisp)
 ; ------------------------------------------------------------------------------
 
 ; In: M/X=8, A = slot (29..34 / $1D..$22). Out: A = 1 if owned else 0, Z reflects A. Keeps X/Y/DBR.
 EquipExt_Owned:
 {
   CMP.b #$1D : BNE .chk_frog
-    LDA.l StalfosMaskOwned : CMP.b #$01 : BEQ .yes
+    LDA.l GoronMaskOwned : CMP.b #$01 : BEQ .yes
     BRA .no
 .chk_frog
   CMP.b #$1E : BNE .chk_fd
@@ -320,17 +322,17 @@ EquipExt_DrawSlotIcon:
 }
 
 EquipExt_IconGfx:
-  dw $281C, $2828, $282D, $2830 ; 29 Stalfos Mask
+  dw $281C, $2828, $282D, $2830 ; 29 Goron Mask
   dw $3C48, $7C48, $3C50, $7C50 ; 30 Frog Mask
   dw $2C56, $6C56, $2C61, $6C61 ; 31 Fierce Deity Mask (credit: Thunder Wool shape)
   dw $3D48, $2C4A, $AC49, $AC4A ; 32 Mana Ring   (Pal 3 band + Pal 7 TL $148)
   dw $356E, $344A, $B449, $B44A ; 33 Charge Ring (Pal 5 band + Pal 5 TL $16E)
   dw $2D6F, $304A, $B049, $B04A ; 34 Whisp Ring  (Pal 4 band + Pal 3 TL $16F)
 
-; HUD Y-box icon table for Extra Masks ($0023 Stalfos, $0024 Frog, $0025 Fierce Deity).
-; Note: HUD Pal 2 ($28xx) matches Equipment Menu Pal 2 ($28xx) warm bone ivory for Stalfos!
+; HUD Y-box icon table for Extra Masks ($0023 Goron, $0024 Frog, $0025 Fierce Deity).
+; Note: HUD Pal 2 ($28xx) matches Equipment Menu Pal 2 ($28xx) warm Goron ochre!
 ExtraMasks_HudIconGfx:
-  dw $281C, $2828, $282D, $2830 ; $23 Stalfos Mask (HUD Pal 2 warm bone ivory)
+  dw $281C, $2828, $282D, $2830 ; $23 Goron Mask   (HUD Pal 2 warm Goron ochre)
   dw $3C48, $7C48, $3C50, $7C50 ; $24 Frog Mask    (emerald green)
   dw $2C56, $6C56, $2C61, $6C61 ; $25 Fierce Deity (azure/white)
 
@@ -410,7 +412,7 @@ pushtable
   '.' = $256A
   ':' = $256B
   '_' = $20F5
-EquipExt_Name29: dw "_STALFOS_MASK_"
+EquipExt_Name29: dw "__GORON_MASK__"
 EquipExt_Name30: dw "__FROG_MASK___"
 EquipExt_Name31: dw "_FIERCE_DEITY_"
 EquipExt_Name32: dw "__MANA_RING___"
@@ -434,6 +436,9 @@ ExtraMasks_ClearAll:
 {
   PHP : REP #$30 : PHA : PHX
   SEP #$20
+if defined("GORON_MASK_DEFINED")
+  JSL Goron_ClearState
+endif
   ; Release movement/facing/vortex-armor/16-bit shake locks if Frog Tongue or Helix Tempest held them!
   LDA.l FrogTongue_State : ORA.l HelixTempest_Timer : BEQ .clr_wram
     LDA.b #$00
@@ -468,7 +473,7 @@ ExtraMasks_ClearAll:
 ExtraMasks_BindingGet:
 {
   CMP.b #$07 : BNE .chk8
-    LDA.l StalfosMaskOwned : CMP.b #$01 : BNE .none
+    LDA.l GoronMaskOwned : CMP.b #$01 : BNE .none
     LDA.b #$07 : RTL
 .chk8
   CMP.b #$08 : BNE .chk9
@@ -632,7 +637,7 @@ ExtraMasks_ApplyPalette:
 {
   PHP : REP #$10 : PHX : PHY : PHB
   SEP #$20
-  SEC : SBC.b #!MaskID_Stalfos
+  SEC : SBC.b #!MaskID_Goron
   CMP.b #$03 : BCS .done
   REP #$20 : AND.w #$00FF : TAX : SEP #$20
   LDA.l ExtraMasks_BankTable, X
@@ -648,7 +653,7 @@ ExtraMasks_ApplyPalette:
 }
 
 ExtraMasks_BankTable:
-  db !MaskBank_Stalfos, !MaskBank_Frog, !MaskBank_FierceDeity
+  db !MaskBank_Goron, !MaskBank_Frog, !MaskBank_FierceDeity
 
 ; ------------------------------------------------------------------------------
 ; 3. GAMEPLAY HOOKS (Contact Guard, Wet Stride, Melee Boost, Helix Beam, Rings)
@@ -660,12 +665,10 @@ ExtraMasks_ContactDamageGuard:
   ORA.l $7E037B
   BNE .blocked
 
-  ; 1. Stalfos Mask ($0B) Undead Faction Disguise: undead sprites deal no contact damage/recoil.
-  LDA.l $7E02B2 : CMP.b #!MaskID_Stalfos : BNE .chk_whisp
-  LDA.l StalfosMaskOwned : CMP.b #$01 : BNE .chk_whisp
-    LDA.l $7E0E20, X
-    JSR ExtraMasks_IsUndeadSprite_Near
-    BCS .blocked
+  ; 1. Goron Mask ($0B) Spiked Roll Contact Armor: spiked ball shrugs off bumps cleanly.
+  LDA.l $7E02B2 : CMP.b #!MaskID_Goron : BNE .chk_whisp
+  LDA.l GoronMaskOwned : CMP.b #$01 : BNE .chk_whisp
+    LDA.l Goron_RollState : CMP.b #$03 : BEQ .blocked
 
 .chk_whisp
   ; 2. Whisp Ring ($0A): immune to Antifairy/Bubble ($15,$77,$82), BunnyBeam ($D1), Spike Blocks ($7D,$8A).
@@ -683,22 +686,6 @@ ExtraMasks_ContactDamageGuard:
   LDA.b #$01
   RTL
 }
-
-ExtraMasks_IsUndeadSprite_Near:
-{
-  PHX
-  LDX.b #(Stalfos_UndeadTableEnd-Stalfos_UndeadTable-1)
-.loop
-  CMP.l Stalfos_UndeadTable, X : BEQ .yes
-  DEX : BPL .loop
-  PLX : CLC : RTS
-.yes
-  PLX : SEC : RTS
-}
-
-Stalfos_UndeadTable:
-  db $02, $19, $7C, $85, $8B, $91, $A7, $B4, $D3
-Stalfos_UndeadTableEnd:
 
 ExtraMasks_IsWhispHazard_Near:
 {
@@ -1033,7 +1020,7 @@ ExtraRings_GrantUnfoundEx:
 }
 
 ; ------------------------------------------------------------------------------
-; 4. STALFOS BONE TOSS, FROG TONGUE LASH, CRESCENT BEAM, & ASTRAL HELIX TEMPEST
+; 4. GORON ROLL, FROG TONGUE LASH, CRESCENT BEAM, & ASTRAL HELIX TEMPEST
 ; ------------------------------------------------------------------------------
 
 ExtraMasks_CanAct_Near:
@@ -1051,7 +1038,7 @@ ExtraMasks_CanAct_Near:
 }
 
 ; Called from MaskBinding_Tick (M/X=8) every gameplay frame.
-; Handles Y-button activation for Stalfos ($0B), Frog ($0C), and Fierce Deity ($0D).
+; Handles Y-button activation for Goron ($0B), Frog ($0C), and Fierce Deity ($0D).
 ; Preserves X, Y, DBR.
 ExtraMasks_YActionTick:
 {
@@ -1060,42 +1047,15 @@ ExtraMasks_YActionTick:
   LDA.b #$7E : PHA : PLB
 
   LDA.w $02B2
-  CMP.b #!MaskID_Stalfos : BEQ .stalfos
+  CMP.b #!MaskID_Goron : BEQ .goron
   CMP.b #!MaskID_Frog : BNE + : BRL .frog : +
   CMP.b #!MaskID_FierceDeity : BNE + : BRL .fierce_deity : +
   BRL .done
 
-.stalfos
-  LDA.l StalfosMaskOwned : CMP.b #$01 : BEQ + : BRL .done : +
-  LDA.b $F4 : AND.b #$40 : BNE + : BRL .done : +
-  LDA.b #$40 : TRB.b $F4
-  JSR ExtraMasks_CanAct_Near : BCS + : BRL .done : +
-  LDA.l StalfosBone_Active : BEQ + : BRL .done : +
-  LDA.l StalfosBone_Cooldown : BEQ + : BRL .done : +
-
-  LDA.b #$01 : STA.l StalfosBone_Active
-  LDA.b #!StalfosBone_Frames : STA.l StalfosBone_Timer
-  LDA.b #!StalfosBone_CD : STA.l StalfosBone_Cooldown
-
-  LDA.b $F0 : AND.b #$0F : TAX
-  LDA.l Stalfos_DpadToDir8, X
-  BPL .sb_store_dir
-    LDA.b $2F : LSR A : AND.b #$03 : TAX
-    LDA.l Stalfos_FacingToDir8, X
-.sb_store_dir
-  STA.l StalfosBone_Dir
-
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : STA.l StalfosBone_XLo
-  LDA.b $20 : CLC : ADC.w #$0008 : STA.l StalfosBone_YLo
-  SEP #$20
-  LDA.b $1B : BNE .sb_room
-    LDA.b $8A : BRA .sb_stamp
-.sb_room
-  LDA.b $A0
-.sb_stamp
-  STA.l StalfosBone_AreaKey
-  LDA.b #$02 : STA.w $012E
+.goron
+if defined("GORON_MASK_DEFINED")
+  JSL Goron_YActionTick
+endif
   BRL .done
 
 .frog
@@ -1164,20 +1124,26 @@ ExtraMasks_YActionTick:
   RTL
 }
 
-Stalfos_DpadToDir8:
-  db $FF, $02, $06, $FF, $04, $03, $05, $FF, $00, $01, $07, $FF, $FF, $FF, $FF, $FF
-Stalfos_FacingToDir8:
-  db $00, $04, $06, $02
-
 ; Per-frame runtime tick called from LinkMain_FrameHook (M/X=8).
 ; Preserves A/X/Y/DBR/P.
 ExtraMasks_FrameTick:
 {
-  PHP : REP #$30 : PHA : PHX : PHY : PHB
+  PHP : REP #$20 : PHA : SEP #$20
+  ; Fast idle exit before PHX/PHY/PHB when unequipped (RingSlot1 == 0 == Prev) and all timers/FX idle.
+  LDA.l RingSlot1 : ORA.l Ring_PrevEquipped : BNE .full
+  LDA.l $7E02B2 : CMP.b #!MaskID_Goron : BEQ .full
+  LDA.l Goron_PunchTimer : ORA.l Goron_PunchCombo : ORA.l Goron_RollState
+  ORA.l FrogTongue_Cooldown : ORA.l HelixTempest_BurstTimer
+  ORA.l Ring_ActiveFlashTimer : ORA.l Ring_SfxCooldown : ORA.l Ring_BlastBurstTimer
+  ORA.l Ring_ChargeReadyChime : ORA.l FrogTongue_State
+  ORA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer : ORA.l HelixTempest_Timer : BNE .full
+  REP #$20 : PLA : PLP
+  RTL
+.full
+  REP #$10 : PHX : PHY : PHB
   SEP #$30
   LDA.b #$7E : PHA : PLB
 
-  LDA.l StalfosBone_Cooldown : BEQ + : DEC : STA.l StalfosBone_Cooldown : +
   LDA.l FrogTongue_Cooldown  : BEQ + : DEC : STA.l FrogTongue_Cooldown  : +
 
   ; Decrement Tempest impact/vaporize burst timer when Tempest itself is idle
@@ -1228,55 +1194,19 @@ ExtraMasks_FrameTick:
       JSR Ring_CheckBlastDetonation_Near
 .after_passive_rings
 
-  ; Stalfos Mask passive undead aggro pacification (within 80 px)
-  LDA.w $02B2 : CMP.b #!MaskID_Stalfos : BNE .after_undead
-  LDA.l StalfosMaskOwned : CMP.b #$01 : BNE .after_undead
-    JSR Stalfos_PacifyUndead_Near
-.after_undead
+  ; Goron Mask ($0B) frame state & punch hitbox tick
+if defined("GORON_MASK_DEFINED")
+  LDA.w $02B2 : CMP.b #!MaskID_Goron : BNE .after_goron
+    JSL Goron_FrameTick
+.after_goron
+endif
 
-  LDA.l StalfosBone_Active : BEQ + : JSR StalfosBone_Tick_Near : +
   LDA.l FrogTongue_State   : BEQ + : JSR FrogTongue_Tick_Near  : +
   LDA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer : BEQ + : JSR HelixBeam_Tick_Near : +
   LDA.l HelixTempest_Timer : BEQ + : JSR HelixTempest_Tick_Near : +
 
   REP #$30 : PLB : PLY : PLX : PLA : PLP
   RTL
-}
-
-Stalfos_PacifyUndead_Near:
-{
-  LDY.b #$0F
-.loop
-  LDA.w SprState, Y : CMP.b #$09 : BNE .next
-  LDA.w SprRecoil, Y : BNE .next
-  LDA.w SprType, Y
-  JSR ExtraMasks_IsUndeadSprite_Near : BCC .next
-
-  LDA.w SprX, Y : STA.b $00 : LDA.w SprXH, Y : STA.b $01
-  REP #$20
-  LDA.b $00 : SEC : SBC.b $22
-  BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #80 : BCS .next_sep
-  SEP #$20
-  LDA.w SprY, Y : STA.b $00 : LDA.w SprYH, Y : STA.b $01
-  REP #$20
-  LDA.b $00 : SEC : SBC.b $20
-  BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #80 : BCS .next_sep
-  SEP #$20
-
-  LDA.b #$00
-  STA.w SprYSpeed, Y
-  STA.w SprXSpeed, Y
-  BRA .next
-
-.next_sep
-  SEP #$20
-.next
-  DEY : BMI .done
-  BRL .loop
-.done
-  RTS
 }
 
 ExtraMasks_FlipCrystalSwitch_Near:
@@ -1343,6 +1273,19 @@ ExtraMasks_HitSpritePoint_Near:
   CLC : RTS
 }
 
+; Long wrappers exported for Bank $7B Masks/goron_mask.asm (expects M/X=8, DBR=$7E)
+ExtraMasks_FlipCrystalSwitch_Long:
+  JSR ExtraMasks_FlipCrystalSwitch_Near
+  RTL
+
+ExtraMasks_DamageSprite_Long:
+  JSR ExtraMasks_DamageSprite_Near
+  RTL
+
+ExtraMasks_HitSpritePoint_Long:
+  JSR ExtraMasks_HitSpritePoint_Near
+  RTL
+
 ; Airborne magic projectile solid-wall probe at world ($00..$01 = X16, $02..$03 = Y16).
 ; Uses vanilla Sprite_GetTileAttr ($06E87B) + Ancilla_TileCollisionBehaviorClass1 ($088853):
 ; returns C=1 iff tile is a solid wall/door/pillar (class == $01); passes freely over
@@ -1406,58 +1349,6 @@ HelixTempest_IsEnemyProjectile_Near:
 HelixTempest_ProjTable:
   db $0C, $1B, $50, $89, $B9, $D1
 HelixTempest_ProjTableEnd:
-
-Stalfos_VelX16:
-  dw $0000, $0002, $0003, $0002, $0000, $FFFE, $FFFD, $FFFE
-Stalfos_VelY16:
-  dw $FFFD, $FFFE, $0000, $0002, $0003, $0002, $0000, $FFFE
-Stalfos_Dir8ToRecoil:
-  db $00, $06, $06, $02, $02, $04, $04, $00
-
-StalfosBone_Tick_Near:
-{
-  LDA.b $1B : BNE .chk_rm
-    LDA.b $8A : BRA .cmp_key
-.chk_rm
-  LDA.b $A0
-.cmp_key
-  CMP.l StalfosBone_AreaKey : BEQ +
-    BRL .kill_bone
-  +
-
-  LDA.l StalfosBone_Dir : AND.b #$07 : ASL A : TAX
-  REP #$20
-  LDA.l StalfosBone_XLo : CLC : ADC.l Stalfos_VelX16, X : STA.l StalfosBone_XLo : STA.b $00
-  LDA.l StalfosBone_YLo : CLC : ADC.l Stalfos_VelY16, X : STA.l StalfosBone_YLo : STA.b $02
-  SEP #$20
-
-  LDY.b #$0F
-.scan
-  JSR ExtraMasks_HitSpritePoint_Near : BCS +
-    BRL .next
-  +
-  LDA.w SprType, Y : CMP.b #$1E : BNE .not_sw
-    JSR ExtraMasks_FlipCrystalSwitch_Near
-    BRA .kill_bone
-.not_sw
-  CMP.b #$D8 : BCS .next
-  LDA.w SprNbrOAM, Y : BMI .next
-  LDA.w SprGfxProps, Y : BIT.b #$40 : BNE .next
-    LDA.l StalfosBone_Dir : AND.b #$07 : TAX
-    LDA.l Stalfos_Dir8ToRecoil, X : STA.b $06
-    LDA.b #!StalfosBone_Damage
-    JSR ExtraMasks_DamageSprite_Near
-    BRA .kill_bone
-.next
-  DEY : BPL .scan
-
-  LDA.l StalfosBone_Timer : DEC A : STA.l StalfosBone_Timer
-  BNE .ret
-.kill_bone
-  LDA.b #$00 : STA.l StalfosBone_Active : STA.l StalfosBone_Timer
-.ret
-  RTS
-}
 
 FrogTongue_MouthOffX16:
   dw $0004, $0004, $FFFC, $000C
@@ -2112,12 +2003,12 @@ HelixTempest_CycloneAoE_Near:
 }
 
 ; ------------------------------------------------------------------------------
-; 5. POST-ANCILLA OAM RENDERING (Bone, Frog Tongue, Crescent Beam, Astral Tempest)
+; 5. POST-ANCILLA OAM RENDERING (Frog Tongue, Crescent Beam, Astral Tempest)
 ; ------------------------------------------------------------------------------
 
 ExtraMasks_RenderOam:
 {
-  LDA.l StalfosBone_Active : ORA.l FrogTongue_State
+  LDA.l FrogTongue_State
   ORA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer
   ORA.l HelixTempest_Timer : ORA.l HelixTempest_BurstTimer
   ORA.l Ring_ActiveFlashTimer : ORA.l Ring_BlastBurstTimer : BNE .active
@@ -2129,7 +2020,6 @@ ExtraMasks_RenderOam:
   SEP #$30
   LDA.b #$7E : PHA : PLB
 
-  LDA.l StalfosBone_Active : BEQ + : JSR StalfosBone_DrawOam_Near : +
   LDA.l FrogTongue_State   : BEQ + : JSR FrogTongue_DrawOam_Near  : +
   LDA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer : BEQ + : JSR HelixBeam_DrawOam_Near : +
   LDA.l HelixTempest_Timer : ORA.l HelixTempest_BurstTimer : BEQ + : JSR HelixTempest_DrawOam_Near : +
@@ -2248,41 +2138,6 @@ ExtraMasks_WorldToScreen_Near:
 .off
   SEP #$20
   CLC : RTS
-}
-
-StalfosBone_OamFrames:
-  db $FC, $FE, $09, $A2, $04, $02, $09, $62
-  db $FC, $02, $09, $22, $04, $FE, $09, $E2
-  db $02, $FC, $0A, $62, $FE, $04, $0A, $A2
-  db $FE, $FC, $0A, $22, $02, $04, $0A, $E2
-
-StalfosBone_DrawOam_Near:
-{
-  REP #$20
-  LDA.l StalfosBone_XLo : SEC : SBC.w #$0004 : STA.b $00
-  LDA.l StalfosBone_YLo : SEC : SBC.w #$0004 : STA.b $02
-  SEP #$20
-  JSR ExtraMasks_WorldToScreen_Near : BCC .skip
-
-  LDA.b #$08 : JSL !ExtraOamAllocC
-  LDA.l StalfosBone_Timer : LSR A : AND.b #$03 : ASL #3 : TAX
-  LDY.b #$00
-
-  LDA.b $00 : CLC : ADC.l StalfosBone_OamFrames+0, X : STA.b ($90), Y : INY
-  LDA.b $01 : CLC : ADC.l StalfosBone_OamFrames+1, X : STA.b ($90), Y : INY
-  LDA.l StalfosBone_OamFrames+2, X : STA.b ($90), Y : INY
-  LDA.l StalfosBone_OamFrames+3, X : STA.b ($90), Y : INY
-
-  LDA.b $00 : CLC : ADC.l StalfosBone_OamFrames+4, X : STA.b ($90), Y : INY
-  LDA.b $01 : CLC : ADC.l StalfosBone_OamFrames+5, X : STA.b ($90), Y : INY
-  LDA.l StalfosBone_OamFrames+6, X : STA.b ($90), Y : INY
-  LDA.l StalfosBone_OamFrames+7, X : STA.b ($90), Y
-
-  LDY.b #$00 : LDA.b #$00
-  STA.b ($92), Y : INY
-  STA.b ($92), Y
-.skip
-  RTS
 }
 
 FrogTongue_StepX:     db $00, $00, $F8, $08
@@ -2894,7 +2749,7 @@ HelixTempest_DrawOam_Near:
 ExtraMasks_NmiUpload:
 {
   PHP : PHA
-  LDA.l FrogTongue_State : ORA.l StalfosBone_Active
+  LDA.l FrogTongue_State
   ORA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer
   ORA.l HelixTempest_Timer : ORA.l HelixTempest_BurstTimer : BEQ .fast_exit
   LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
@@ -2913,9 +2768,9 @@ ExtraMasks_NmiUpload:
 
   ; 1. Fierce Deity Double Helix Crescent & Cyclone VFX (only while wearing $0D so
   ;    Link's Shield VRAM $4070/$4170 is 100% hidden and auto-restored on unmask!)
-  LDA.l $7E02B2 : CMP.b #!MaskID_FierceDeity : BEQ + : BRL .chk_frog_bone : +
+  LDA.l $7E02B2 : CMP.b #!MaskID_FierceDeity : BEQ + : BRL .chk_frog : +
   LDA.l HelixBeam_Active : ORA.l HelixBeam_BurstTimer
-  ORA.l HelixTempest_Timer : ORA.l HelixTempest_BurstTimer : BNE + : BRL .chk_frog_bone : +
+  ORA.l HelixTempest_Timer : ORA.l HelixTempest_BurstTimer : BNE + : BRL .chk_frog : +
     LDA.b #FierceDeity_VfxGfx>>16 : STA.w $4304 ; Bank $7D
 
     ; Slot A ($4070/$4170 = 16x16 tile $07): Phase 1 Cyclone Arc vs CrescentR!
@@ -2947,25 +2802,17 @@ ExtraMasks_NmiUpload:
     LDA.b #$01 : STA.w $420B
     BRA .mark_and_restore
 
-.chk_frog_bone
-  LDA.l FrogTongue_State : ORA.l StalfosBone_Active : BEQ .restore_only
-  LDA.b #StalfosBoneGfx>>16 : STA.w $4304
+.chk_frog
+  LDA.l FrogTongue_State : BEQ .restore_only
+  LDA.b #FrogTongueGfx>>16 : STA.w $4304
 
-  LDA.l FrogTongue_State : BEQ .upload_bone
-    LDX.w #$4090 : STX.w $2116
-    LDY.w #(FrogTongueGfx&$FFFF) : STY.w $4302
-    LDX.w #$0040 : STX.w $4305
-    LDA.b #$01 : STA.w $420B
-
-    LDX.w #$4190 : STX.w $2116
-    LDY.w #((FrogTongueGfx+$40)&$FFFF) : STY.w $4302
-    LDX.w #$0040 : STX.w $4305
-    LDA.b #$01 : STA.w $420B
-    BRA .mark_and_restore
-
-.upload_bone
   LDX.w #$4090 : STX.w $2116
-  LDY.w #(StalfosBoneGfx&$FFFF) : STY.w $4302
+  LDY.w #(FrogTongueGfx&$FFFF) : STY.w $4302
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+
+  LDX.w #$4190 : STX.w $2116
+  LDY.w #((FrogTongueGfx+$40)&$FFFF) : STY.w $4302
   LDX.w #$0040 : STX.w $4305
   LDA.b #$01 : STA.w $420B
 
@@ -2983,16 +2830,11 @@ endif
   RTL
 }
 
-StalfosBoneGfx:
-  incbin "Data/graphics/items/stalfos_bone.4bpp"
-StalfosBoneGfxEnd:
-assert StalfosBoneGfxEnd-StalfosBoneGfx == $0040, "stalfos_bone.4bpp must be 64 B (2x 8x8)"
-
 FrogTongueGfx:
   incbin "Data/graphics/items/frog_tongue.4bpp"
 FrogTongueGfxEnd:
 assert FrogTongueGfxEnd-FrogTongueGfx == $0080, "frog_tongue.4bpp must be 128 B (4x 8x8)"
-assert (StalfosBoneGfx>>16) == ((FrogTongueGfxEnd-1)>>16), "ExtraMasks 4BPP DMA source crossed Bank $6C"
+assert (FrogTongueGfx>>16) == ((FrogTongueGfxEnd-1)>>16), "ExtraMasks 4BPP DMA source crossed Bank $6C"
 
 ExtraMasks_Bank6CEnd:
 assert pc() <= $6D0000, "Masks/extra_masks.asm exceeded Bank $6C slice ($6CD000..$6CFFFF)"

@@ -88,19 +88,7 @@ ApplyKorokSpriteSheets:
   LDA.b #$01 : STA.w $420B
   STA.l Korok_VramState
   STA.l $7E0AA5
-  LDA.b #$00 : STA.l DekuLeaf_VramState
-  if defined("DYNAMIC_VRAM_WRAM_DEFINED")
-    STA.l DekuBaba_VramState
-  endif
-  if defined("MIDFRAME_NMI_WRAM_DEFINED")
-    STA.l Wolfos_VramState
-  endif
-  if defined("GLACIA_WITCHES_WRAM_DEFINED")
-    STA.l GlaciaWitches_VramState
-  endif
-  if defined("NMI_ARBITER_DEFINED")
-    JSL Slot1_InvalidateAll|$800000
-  endif
+  JSR CustomGfx_InvalidateVramCaches
   PLB
   PLP
   RTL
@@ -114,6 +102,44 @@ ApplyKorokSpriteSheets:
   .already_streaming
   PLP
   RTL
+}
+
+CustomGfx_InvalidateVramCaches:
+{
+  LDA.b #$00 : STA.l DekuLeaf_VramState
+  if defined("DYNAMIC_VRAM_WRAM_DEFINED")
+    STA.l DekuBaba_VramState
+  endif
+  if defined("MIDFRAME_NMI_WRAM_DEFINED")
+    STA.l Wolfos_VramState
+  endif
+  if defined("GLACIA_WITCHES_WRAM_DEFINED")
+    STA.l GlaciaWitches_VramState
+  endif
+  if defined("WIND_TRIBE_WRAM_DEFINED")
+    STA.l WindTribe_VramState
+  endif
+  if defined("SKY_LOOMI_WRAM_DEFINED")
+    STA.l SkyLoomi_VramState
+  endif
+  if defined("RUNNING_MAN_WRAM_DEFINED")
+    STA.l RunningMan_VramState
+  endif
+  if defined("MINECART_CUCCO_CAT_WRAM_DEFINED")
+    if !DISABLE_SPRITES == 0
+      JSL Minecart_CleanupOnRoomOrAreaChange|$800000
+    else
+      STA.l Minecart_VramState : STA.l Cat_VramState : STA.l Cucco_VramState
+    endif
+  endif
+  ; Sprites/Bosses/kydrog_4bpp.asm sets !KYDROG_NMI_UPLOAD after this file is
+  ; assembled, so defined() here was always false. Key off the module flag.
+  if !DISABLE_SPRITES == 0
+    JSL Kydrog4bpp_OnCustomGfxAndSlot1|$800000
+  elseif defined("NMI_ARBITER_DEFINED")
+    JSL Slot1_InvalidateAll|$800000
+  endif
+  RTS
 }
 
 !KOROK_NMI_DEFINED = 1
@@ -187,19 +213,7 @@ Korok_NmiUpload:
   LDA.b #$01
   STA.l Korok_VramState
   STA.l $7E0AA5
-  LDA.b #$00 : STA.l DekuLeaf_VramState
-  if defined("DYNAMIC_VRAM_WRAM_DEFINED")
-    STA.l DekuBaba_VramState
-  endif
-  if defined("MIDFRAME_NMI_WRAM_DEFINED")
-    STA.l Wolfos_VramState
-  endif
-  if defined("GLACIA_WITCHES_WRAM_DEFINED")
-    STA.l GlaciaWitches_VramState
-  endif
-  if defined("NMI_ARBITER_DEFINED")
-    JSL Slot1_InvalidateAll|$800000
-  endif
+  JSR CustomGfx_InvalidateVramCaches
   PLP
   RTL
 }

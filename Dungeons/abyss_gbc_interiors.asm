@@ -60,11 +60,28 @@ AbyssGbc_RemapBg:
 {
   LDA.l $7E001B : BNE + : RTL : +
   LDA.l $7EF3CA : CMP.b #$40 : BNE + : JMP .abyss : +
-  ; Light-World D5 Glacia Caves ($81) and Glacia Estate House ($82):
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      ; Light-World remaps (Glacia Caves $81/$89, Estate $82, D3 $059 $8A, Shrine $8B) run in WallSel_RemapBg (WSR3).
+      RTL
+    endif
+  endif
+  ; Standalone/legacy fallback when WallSel WSR3 is disabled/omitted:
   ;   $81: MC pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27) + Anim $5D ice floor.
   ;   $82: MC frozen-timber doors, bombable planks & house pilasters (Slot 0/2/5); $5D stays vanilla.
-  LDA.l $7E00A1 : BEQ + : RTL : +
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCC +
+  LDA.l $7E00A1 : BEQ .lw_low_bank
+    REP #$20
+    LDA.l $7E00A0 : CMP.w #$012F
+    SEP #$20
+    BEQ .glacia_12f
+    RTL
+  .glacia_12f
+    PHX
+    BRA .glacia_cave_sheets
+.lw_low_bank
+  LDA.l $7E00A0 : CMP.b #$C8 : BEQ .lava
+  SEC : SBC.b #$9E : CMP.b #$40 : BCC +
+.lava
     if defined("SHRINE_POWER_LAVA_ANIM")
       if !SHRINE_POWER_LAVA_ANIM == 1
         JML ShrinePower_RemapLavaAnim
@@ -77,6 +94,7 @@ AbyssGbc_RemapBg:
   LDA.l GlaciaCave_RoomStyle,X : BNE + : JMP .pop_early : +
   CMP.b #$82 : BNE + : JMP .estate : +
   CMP.b #$81 : BEQ + : CMP.b #$89 : BEQ + : JMP .pop_early : +
+.glacia_cave_sheets
   LDA 1,S                       ; sheet ID (low byte of the pushed X)
   CMP.b #$61 : BEQ .glacia_s0
   CMP.b #$14 : BEQ .glacia_s2
@@ -133,7 +151,16 @@ AbyssGbc_RemapBg:
 .abyss
   PHX
   REP #$20
-  LDA.l $7E00A0 : CMP.w #$0128 : BCS .pop
+  LDA.l $7E00A0 : CMP.w #$0150 : BCS .pop
+  CMP.w #$014B : BEQ .minish_props
+  CMP.w #$014D : BNE .style
+.minish_props
+  CPX.w #$000F : BNE .style
+  LDA.w #SourceGlobalSheet_E6_w3 : STA.b $C8
+  SEP #$20
+  LDA.b #SourceGlobalSheet_E6_w3>>16 : STA.b $CA
+  BRA .pop
+.style
   TAX
   SEP #$20
   LDA.l AbyssGbc_RoomStyle,X : BEQ .pop
@@ -174,6 +201,10 @@ AbyssGbc_PalWrap:
   BMI .lw_pal                              ; bit-7 LW styles ($81-$83 keep WallSel pal; $84 loads expanded pal)
   BRA .abyss_pal
 .lw_pal
+  CPY.b #$8A : BNE +
+    JSL Dodongo_LoadLavaPalette
+    BRA .sync
+  +
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
       JSL WallSel_LoadExpandedPal
@@ -250,11 +281,27 @@ AbyssGbc_GetStyle:
 {
   LDA.l $7E001B : BEQ .none
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      JSL WallSel_GetSyncStyle
+      RTS
+    endif
+  endif
   LDA.l $7E00A1 : BNE .wallsel_sync
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
+  LDA.l $7E00A0 : CMP.b #$C8 : BNE +
+    LDA.b #$8A : RTS              ; Dodongo: refresh the molten sheet on entry and exit
+  +
+  SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
   TAX
   LDA.l GlaciaCave_RoomStyle,X : BNE .glacia_hit
 .wallsel_sync
+  REP #$20
+  LDA.l $7E00A0 : CMP.w #$012F
+  SEP #$20
+  BNE +
+    LDA.b #$81
+    RTS
+  +
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
       JSL WallSel_GetSyncStyle
@@ -271,7 +318,7 @@ AbyssGbc_GetStyle:
   RTS
 .abyss
   REP #$30
-  LDA.l $7E00A0 : CMP.w #$0128 : BCS .wide_none
+  LDA.l $7E00A0 : CMP.w #$0150 : BCS .wide_none
   TAX
   LDA.l AbyssGbc_RoomStyle,X
   SEP #$30
@@ -285,10 +332,10 @@ AbyssGbc_GetStyle:
 
 ; 64-byte style table for rooms $009E-$00DD ($81 = Glacia B1 Blue Caves, $89 = B2 Red Caves, $82 = Glacia Estate, $00 = other).
 GlaciaCave_RoomStyle:
-  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F B2 red; $AC,$AD estate)
-  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF B2 red; $BB-$BD estate)
+  db $89, $89, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82 ; $9E-$AD ($9E,$9F B2 red non-puzzle; $AC,$AD estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $82 ; $AE-$BD ($AE,$AF ice-puzzle blue; $BB-$BD estate)
   db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $BE-$CD ($BE,$BF,$CD B1 blue; $CB,$CC estate)
-  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $81, $81 ; $CE-$DD ($CE,$CF,$DC,$DD B1 blue; $DB estate)
+  db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $CE-$DD ($CE,$CF,$DD B1 blue; $DB,$DC estate)
 
 ; Replaces REP #$30 : LDA.w #$2000 : STA.w VMADDR at $00E219. Every full BG
 ; sheet load passes here, so the recorded style always matches VRAM.

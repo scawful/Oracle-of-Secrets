@@ -40,7 +40,7 @@
 
 !WAYWARD_NPC_NMI_UPLOAD = 1
 !WAYWARD_NPC_DRAW_MALON = 1
-; !WAYWARD_NPC_DRAW_ELDER = 1 ; Paused pending literal Minish Cap Elder sprite
+; !WAYWARD_NPC_DRAW_ELDER = 1 ; Paused on $07 Sub $01 (literal MC Staff Elder lives in Wave 2 $6C/$6E/$7E)
 !WAYWARD_TRAVEL_DEFINED = 1
 !WAYWARD_QUEST_HOOKS    = 1
 
@@ -2610,6 +2610,8 @@ WaywardSub_RanchHand_Main:
 .face
   JSR WaywardNpc_FaceLinkIfNear
   LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
+  ; Cucco Roundup -> Bunny Hood (Sprites/NPCs/ranch_cucco_roundup.asm)
+  JSL CuccoRoundup_RanchHandTalk : BCS .done
   ; Day vs Night oddball Ranch flavor (existing approved placeholders $0019 / $00AD)
   LDA.l TimeState.Hours
   CMP.b #$12 : BCS .night_msg
@@ -2958,6 +2960,8 @@ WaywardSub_Elder_Main:
 .done
   RTS
 }
+
+incsrc "Sprites/NPCs/ranch_cucco_roundup.asm"
 
 WaywardMcCast_Bank6BEnd:
 assert pc() <= $6C0000, "Wayward MC Cast Bank $6B slice exceeded $6BFFFF!"

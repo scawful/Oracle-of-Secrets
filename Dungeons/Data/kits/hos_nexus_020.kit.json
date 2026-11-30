@@ -1,0 +1,199 @@
+{
+ "kit": "hos_nexus_020",
+ "inventory_id": "HOSN",
+ "verdict": "routed",
+ "profile": "hos_nexus_020",
+ "stream_bank": "0x45",
+ "sync_style": "0x9C",
+ "rooms": [
+  "020"
+ ],
+ "base_blockset": "0x02",
+ "base_palette": "0x16",
+ "private_row": null,
+ "sheets": [],
+ "sync_streams": [
+  {
+   "remap_from": "0x00",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
+  },
+  {
+   "remap_from": "0x61",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot0"
+  },
+  {
+   "remap_from": "0x01",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot1"
+  },
+  {
+   "remap_from": "0x10",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  },
+  {
+   "remap_from": "0x13",
+   "symbol": "WallSel_KitRemap_hos_timber_a_slot2"
+  }
+ ],
+ "char_map": {},
+ "in_place": [
+  "040",
+  "041",
+  "042",
+  "043",
+  "044",
+  "045",
+  "046",
+  "047",
+  "048",
+  "049",
+  "04A",
+  "04B",
+  "04C",
+  "04F",
+  "050",
+  "051",
+  "052",
+  "053",
+  "054",
+  "055",
+  "056",
+  "057",
+  "058",
+  "059",
+  "05A",
+  "05B",
+  "05C",
+  "05F",
+  "061"
+ ],
+ "tile_types": {
+  "040": "0x01",
+  "041": "0x01",
+  "042": "0x01",
+  "043": "0x01",
+  "044": "0x01",
+  "045": "0x01",
+  "046": "0x01",
+  "047": "0x01",
+  "048": "0x01",
+  "049": "0x01",
+  "04A": "0x01",
+  "04B": "0x01",
+  "04C": "0x01",
+  "04F": "0x01",
+  "050": "0x01",
+  "051": "0x01",
+  "052": "0x01",
+  "053": "0x01",
+  "054": "0x01",
+  "055": "0x01",
+  "056": "0x01",
+  "057": "0x01",
+  "058": "0x01",
+  "059": "0x01",
+  "05A": "0x01",
+  "05B": "0x01",
+  "05C": "0x01",
+  "05F": "0x01",
+  "061": "0x01"
+ },
+ "palette": null,
+ "expanded_palette": {
+  "copy_of": "0x16",
+  "copy_offset": "0x07BC",
+  "splices": [
+   {
+    "first": 8,
+    "words": [
+     "$1043",
+     "$1468",
+     "$1CCB",
+     "$212E",
+     "$2592",
+     "$2DF6",
+     "$3A9A"
+    ]
+   },
+   {
+    "first": 23,
+    "words": [
+     "$0C43",
+     "$1486",
+     "$1928",
+     "$21E9",
+     "$2E6C",
+     "$3F11",
+     "$5777"
+    ]
+   },
+   {
+    "first": 30,
+    "words": [
+     "$0843",
+     "$10A6",
+     "$1509",
+     "$196C",
+     "$2610",
+     "$32B5",
+     "$4F39"
+    ]
+   },
+   {
+    "first": 38,
+    "words": [
+     "$0843",
+     "$10A6",
+     "$1509",
+     "$196C",
+     "$2610",
+     "$32B5",
+     "$4F39"
+    ]
+   },
+   {
+    "first": 45,
+    "words": [
+     "$0843",
+     "$0C87",
+     "$110C",
+     "$1591",
+     "$1E36",
+     "$2AFC",
+     "$577F"
+    ]
+   },
+   {
+    "first": 53,
+    "words": [
+     "$0843",
+     "$0C87",
+     "$110C",
+     "$1591",
+     "$1E36",
+     "$2AFC",
+     "$475E"
+    ]
+   },
+   {
+    "first": 83,
+    "words": [
+     "$0C42",
+     "$1505",
+     "$1D88",
+     "$2A0C",
+     "$3A91",
+     "$4F16",
+     "$677B"
+    ]
+   }
+  ]
+ },
+ "door_frames": {
+  "pattern_lookup": "Oracle_HosDoor_PatternLookup",
+  "grand_exit_s": "Oracle_HosArt_Grandexit_S",
+  "stair_up_n": "Oracle_HosArt_StairUp_N",
+  "stair_down_n": "Oracle_HosArt_StairDown_N",
+  "json": "Dungeons/Data/mc_kits/hos_timber_a/hos_timber_a_door_frames.json"
+ },
+ "note": "Wing 1 Root Nexus 0x020 MC 4-tile kit (sync $9C, 0 B streams): shares hos_timber_a Slot 1 ($01) 4-tile walls & harmonized Maku Heartwood expanded_palette."
+}

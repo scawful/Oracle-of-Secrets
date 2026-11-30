@@ -51,13 +51,14 @@ MagicRing_IsEquipped:
   RTS
 }
 
-; Ring grant (Eon Zora message $1AE, Error message $121). Marks one ring as
-; found (FOUNDRINGS), picked at random among the rings that are neither found
-; nor owned (MAGICRINGS). Grants nothing while a found ring still waits for
-; Vasu's appraisal (one ring per appraisal, as Vasu's price is per ring), or
-; when every ring is found or owned. Replaces GetRandomInt AND #$06 STA
+; Ring grant (Eon Zora message $1AE, Error/Vasu path message $121). Marks one
+; ring as found (FOUNDRINGS), picked at random among the rings that are neither
+; found nor owned (MAGICRINGS). Grants nothing while a found ring still waits
+; for Vasu's appraisal (one ring per appraisal, as Vasu's price is per ring),
+; or when every ring is found or owned. Replaces GetRandomInt AND #$06 STA
 ; FOUNDRINGS, which could only give Blast ($02) and/or Light ($04), or none,
 ; and overwrote a ring that was not appraised yet.
+; Callers: Sprites/NPCs/eon_zora.asm, Sprites/NPCs/vasu.asm (Error_Idle).
 ; In: 8-bit A/X/Y. Out: C set = a ring was granted. Keeps X, Y.
 MagicRing_GrantUnfound:
 {

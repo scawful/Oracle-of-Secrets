@@ -372,6 +372,10 @@ FormAbilities_CutBushAt:
   RTS
 }
 
+FormAbilities_CutBushAt_Long:
+  JSR FormAbilities_CutBushAt
+  RTL
+
 ; Cut bushes/grass at 4 cardinal points around Link during Deku Spin.
 FormAbilities_SpinCutFoliage:
 {
@@ -427,35 +431,16 @@ FormAbilities_CancelAllOnTransition:
   STA.l FormAnim_Frame
   STA.l FormAnim_Timer
   STA.l FormAction_Cooldown
-  STA.l Moosh_State
-  STA.l Moosh_Timer
-  STA.l Moosh_ZSub
-  STA.l Moosh_SwoopSpeed
-  STA.l DekuSpin_Timer
-  STA.l DekuSpin_CD
-  STA.l DekuWater_Hops
-  STA.l DekuWater_HopTimer
-  STA.l DekuShell_Timer
-  STA.l DekuAir_VelX
-  STA.l DekuAir_VelY
-  STA.l DekuAir_SubX
-  STA.l DekuAir_SubY
-  STA.l WolfPounce_Timer
-  STA.l WolfPounce_CD
-  STA.l WolfPounce_Dir
-  STA.l WolfHowl_Timer
-  STA.l WolfScent_Timer
-  STA.l ZoraBarrier_Timer
-  STA.l ZoraBarrier_CD
-  STA.l ZoraSurge_Timer
-  STA.l ZoraSwipe_Timer
-  STA.l ZoraSwipe_CD
-  STA.l BunnyHop_Timer
-  STA.l BunnyHop_CD
-  STA.l BunnySprint_Speed
-  STA.l MinishScurry_Timer
-  STA.l MinishScurry_CD
-  STA.l MinishScurry_Dir
+  ; Zero $7ECF66..$7ECF89 while preserving Moosh_Stamina ($7ECF67).
+  PHX
+  LDA.l Moosh_Stamina : PHA
+  LDX.b #(ZoraSwipe_CD-Moosh_State)
+  LDA.b #$00
+.clr_loop
+  STA.l Moosh_State, X
+  DEX : BPL .clr_loop
+  PLA : STA.l Moosh_Stamina
+  PLX
   LDA.b #$FF : STA.l FormAnim_Pose
   RTS
 }
@@ -467,8 +452,34 @@ FormAbilities_CancelAllOnTransition:
 FormAbilities_FrameTick:
 {
   PHP
-  SEP #$30
-  PHA : PHX : PHY
+  SEP #$20
+  PHA
+  ; Fast idle exit before saving X/Y or DP $00..$0E when area unchanged,
+  ; link is in base/GBC/non-ability mask, and all FormAbilities timers/CDs are 0.
+  LDA.b $1B : EOR.b $8A : EOR.b $A0 : CMP.l FormAction_AreaKey : BNE .full
+  LDA.l !Form_CurrentMask
+  BEQ .chk_idle
+  CMP.b #$06 : BEQ .chk_idle
+  CMP.b #$08 : BCC .full
+.chk_idle
+  REP #$20
+  LDA.l $7ECF62 ; FormAnim_Timer | (FormAnim_Flags << 8)
+  ORA.l $7ECF71 : ORA.l $7ECF73 : ORA.l $7ECF75
+  ORA.l $7ECF7A : ORA.l $7ECF7E : ORA.l $7ECF80
+  ORA.l $7ECF82 : ORA.l $7ECF84 : ORA.l $7ECF88
+  BNE .full16
+  SEP #$20
+  LDA.l FormAction_Cooldown : ORA.l Moosh_State
+  ORA.l DekuSpin_Timer : ORA.l WolfHowl_Timer : ORA.l MinishScurry_CD
+  BNE .full
+  PLA
+  PLP
+  RTL
+.full16
+  SEP #$20
+.full
+  SEP #$10
+  PHX : PHY
   REP #$20
   LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
   LDA.b $08 : PHA : LDA.b $0E : PHA
@@ -586,7 +597,7 @@ FormAbilities_FrameTick:
   REP #$20
   PLA : STA.b $0E : PLA : STA.b $08 : PLA : STA.b $06
   PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
-  SEP #$20
+  SEP #$30
   PLY : PLX : PLA
   PLP
   RTL

@@ -14,15 +14,34 @@ DUNGEONS_ASM = ROOT / "Dungeons" / "dungeons.asm"
 DUNGEONS_JSON = ROOT / "Docs" / "Dev" / "Planning" / "dungeons.json"
 ROOM_LIMIT = 0x110
 OWNERS = {"D4", "D5", "D6"}
-# D5 Glacia Timber Estate rooms use custom MC frozen-timber door arches & pilasters
-# (style $82 in Dungeons/abyss_gbc_interiors.asm); enabling stone stalagmite
-# door_surrounds ($009F32) on them smashes Slot 5 timber ornaments & slices 0x003A gargoyles.
-GLACIA_ESTATE_TIMBER_ROOMS = frozenset(
-    {0x0AC, 0x0AD, 0x0BB, 0x0BC, 0x0BD, 0x0CB, 0x0CC, 0x0DB}
+# All D5 Glacia rooms < $0110 (Estate $82, Blue Caves $81, Red Caves $89) use full
+# 6x4 Minish Cap door frames in Dungeons/estate_door_frames.asm, so legacy stone
+# DSR2 door_surrounds ($009F32) stay off on every D5 room to prevent surround clash.
+GLACIA_MC_DOOR_FRAME_ROOMS = frozenset(
+    {
+        0x09E, 0x09F, 0x0AC, 0x0AD, 0x0AE, 0x0AF,
+        0x0BB, 0x0BC, 0x0BD, 0x0BE, 0x0BF,
+        0x0CB, 0x0CC, 0x0CD, 0x0CE, 0x0CF,
+        0x0DB, 0x0DC, 0x0DD,
+    }
 )
-# D8 Aether Spire (11 exclusive rooms, sync_style $88, d8_spire_marble) uses full
-# 6x4 / 4x6 native MC fluted marble door frames in Dungeons/estate_door_frames.asm,
-# so DSR2 door_surrounds stays off ($00) to avoid double-stamping behind them.
+D6_MC_DOOR_FRAME_ROOMS = frozenset(
+    {
+        0x069, 0x077, 0x078, 0x079, 0x087, 0x088, 0x089,
+        0x097, 0x098, 0x099, 0x0A8, 0x0A9, 0x0B8, 0x0B9,
+        0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA,
+    }
+)
+D4_MC_DOOR_FRAME_ROOMS = frozenset(
+    {
+        0x006, 0x016, 0x018, 0x025, 0x026, 0x027, 0x028,
+        0x034, 0x035, 0x036, 0x037, 0x038, 0x044, 0x045,
+        0x046, 0x10B,
+    }
+)
+# D8 Aether Spire (11 exclusive rooms, sync_style $88, d8_spire_marble) migrated
+# to un-clipped 4-tile MC DFR1 doors in Wave 2A, so dsr=0 excludes all 11 rooms
+# alongside Glacia, D6, and D4 while preserving World-3 $EF/$F0/$F1 OOSG assets.
 D8_AETHER_SPIRE_ROOMS = frozenset(
     {0x090, 0x091, 0x092, 0x093, 0x094, 0x095, 0x096, 0x0A0, 0x0A6, 0x0A7, 0x0B0}
 )
@@ -64,10 +83,10 @@ class DoorSurroundPolicyTest(unittest.TestCase):
     def test_only_d4_d5_d6_rooms_are_enabled(self):
         owners = _owners()
         enabled = [i for i, byte in enumerate(_enabled()) if byte]
-        self.assertTrue(enabled)
+        # D4, D5, D6, and D8 have all migrated to DFR1 door frames, leaving DSR2 off.
+        self.assertEqual(enabled, [])
         for room in enabled:
             self.assertEqual(_enabled()[room], 0x01)
-            self.assertNotIn(room, D8_AETHER_SPIRE_ROOMS)
             own = owners.get(room, set())
             self.assertTrue(own, f"room ${room:03X} is enabled but not in dungeons.json")
             self.assertTrue(own <= OWNERS, f"room ${room:03X} belongs to {sorted(own)}")
@@ -76,18 +95,24 @@ class DoorSurroundPolicyTest(unittest.TestCase):
     def test_every_exclusive_d4_d5_d6_room_in_window_is_enabled(self):
         owners = _owners()
         enabled = _enabled()
-        expected = {
-            room
-            for room, own in owners.items()
-            if own <= OWNERS and len(own) == 1 and room < ROOM_LIMIT
-        } - GLACIA_ESTATE_TIMBER_ROOMS
+        expected = (
+            {
+                room
+                for room, own in owners.items()
+                if own <= OWNERS and len(own) == 1 and room < ROOM_LIMIT
+            }
+            - GLACIA_MC_DOOR_FRAME_ROOMS
+            - D6_MC_DOOR_FRAME_ROOMS
+            - D4_MC_DOOR_FRAME_ROOMS
+            - D8_AETHER_SPIRE_ROOMS
+        )
         got = {i for i, byte in enumerate(enabled) if byte}
         self.assertEqual(got, expected)
-        for estate_room in sorted(GLACIA_ESTATE_TIMBER_ROOMS):
-            self.assertNotIn(estate_room, got)
-        for d8_room in sorted(D8_AETHER_SPIRE_ROOMS):
-            self.assertNotIn(d8_room, got)
-        self.assertIn(0x10B, got)  # D4 dam entrance
+        self.assertFalse(got & D6_MC_DOOR_FRAME_ROOMS)
+        self.assertFalse(got & D8_AETHER_SPIRE_ROOMS)
+        for mc_room in sorted(GLACIA_MC_DOOR_FRAME_ROOMS):
+            self.assertNotIn(mc_room, got)
+        self.assertNotIn(0x10B, got)  # D4 dam entrance now uses DFR1 ($85)
         self.assertNotIn(0x00, got)
         self.assertNotIn(0x012, got)
         self.assertNotIn(0x08C, got)  # Sky sibling stays off

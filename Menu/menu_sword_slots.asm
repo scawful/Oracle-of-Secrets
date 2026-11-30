@@ -53,14 +53,18 @@ SwordSlots_ExitReload:
 }
 
 ; Menu_Equipment_Owned for slots 24-28. A = slot; returns the icon variant,
-; zero when unavailable (smith-held $FF hides both swords). Caller saved X.
+; zero when unavailable (unarmed Sword=0, smith-held $FF, or captured in D3
+; castle prison before blade reclaim hides both swords). Caller saved X.
 ; Slots 26-28 are the green/blue/red tunics (Menu/menu_tunic.asm): colour
 ; n is owned when n <= Armor and Armor is 0-2; variant = n+1. M/X=8.
 SwordSlots_Variant:
 {
   CMP.b #$1A : BCS .tunic
   TAX
-  LDA.l Sword : CMP.b #$FF : BEQ .none
+  LDA.l Sword : BEQ .none : CMP.b #$FF : BEQ .none
+  LDA.l CastleAmbushFlags
+  AND.b #!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped|!CastleAmbush_BladeReclaimed
+  CMP.b #!CastleAmbush_HasBeenCaptured : BEQ .none
   CPX.b #$19 : BEQ .heavy
   LDA.l SwordStoryBlade : CMP.b #$05 : BCS .none
   RTL                                 ; 0 = no story blade; 1-4 = SwordGFX variant
@@ -88,6 +92,12 @@ SwordSlots_Select:
   SEC : SBC.b #$1A
   JMP Tunic_SetWorn                     ; wear that colour
 +
+  PHA
+  LDA.l Sword : BEQ .blocked : CMP.b #$FF : BEQ .blocked
+  LDA.l CastleAmbushFlags
+  AND.b #!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped|!CastleAmbush_BladeReclaimed
+  CMP.b #!CastleAmbush_HasBeenCaptured : BEQ .blocked
+  PLA
   CMP.b #$19 : BEQ .heavy
   LDA.l SwordSlotFlags : AND.b #!SwordSlot_HeavyEquipped^$FF : STA.l SwordSlotFlags
   LDA.l SwordStoryBlade : STA.l Sword
@@ -95,6 +105,9 @@ SwordSlots_Select:
 .heavy
   LDA.l SwordSlotFlags : ORA.b #!SwordSlot_HeavyEquipped : STA.l SwordSlotFlags
   JSL SwordSlots_HeavyLevel : STA.l Sword
+  RTL
+.blocked
+  PLA
   RTL
 }
 
@@ -150,7 +163,10 @@ SwordSlots_MarkerSlot:
   SEP #$20
   BRA .marker
 .owned
-  LDA.l Sword : CMP.b #$FF : BEQ .marker
+  LDA.l Sword : BEQ .marker : CMP.b #$FF : BEQ .marker
+  LDA.l CastleAmbushFlags
+  AND.b #!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped|!CastleAmbush_BladeReclaimed
+  CMP.b #!CastleAmbush_HasBeenCaptured : BEQ .marker
   LDA.l SwordSlotFlags : AND.b #!SwordSlot_HeavyReforged
   REP #$20
   BEQ .broken
@@ -182,9 +198,14 @@ SwordSlots_Name:
   .heavy_reforged
     LDA.b #168 : BRA .copy              ; reforged heavy sword -> GORONBLADE
   .story_sword
-  LDA.l SwordStoryBlade : CMP.b #$02
-  LDA.b #$00 : BCC .copy              ; level 1: Meadow blade
-  LDA.b #56                           ; level 2-4: Master Sword
+  LDA.l SwordStoryBlade
+  CMP.b #$02 : BCC .fighter_sword     ; level 1: Fighter Sword
+  CMP.b #$04 : BCC .meadow_blade      ; level 2-3: Meadow Blade
+  LDA.b #56 : BRA .copy               ; level 4: Master Sword
+.fighter_sword
+  LDA.b #196 : BRA .copy
+.meadow_blade
+  LDA.b #$00
 .copy
   REP #$30
   AND.w #$00FF : TAX
@@ -205,7 +226,9 @@ SwordSlots_Name:
   'C' = $2552
   'D' = $2553
   'E' = $2554
+  'F' = $2555
   'G' = $2556
+  'H' = $2557
   'I' = $2558
   'K' = $255A
   'L' = $255B
@@ -225,5 +248,6 @@ SwordSlots_Name:
   dw "BLUE_TUNIC____" ; 112
   dw "RED_TUNIC_____" ; 140
   dw "__GORONBLADE__" ; 168
+  dw "FIGHTER_SWORD_" ; 196
   pulltable
 }

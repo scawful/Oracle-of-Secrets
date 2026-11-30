@@ -193,7 +193,7 @@ class WallKitMaskSchemaTest(unittest.TestCase):
 
     def test_generated_descriptor_reuses_selector_tables_and_preserves_class_count(self):
         asm=profiles.render()
-        self.assertIn('db "WSR2"',asm)
+        self.assertIn('db "WSR3"',asm)
         self.assertIn('dl WallSel_SlotSrc',asm)
         self.assertIn('dl WallSel_KitHighPalette',asm)
         for kit in profiles.load_kits():

@@ -610,21 +610,40 @@
     },
     {
       "global_sheet": "0xFC",
-      "source": "kalyxo_water/kalyxo_shore_fc.txt",
-      "decoded_sha256": "29c4045ba3e63b0f0a2a6c7b692866773b522eaea7ebe8e549d6e63be40ac93a",
-      "why": "Kalyxo water frames 1 and 2. Four literal Legends of Hyrule bank characters replace unused animation slots on matching light-world shores. Remaining characters preserve the native $5A/$5B cycle.",
+      "source": "sprites/gFC_d3_blade_armos.txt",
+      "decoded_sha256": "778c98a85d706cca7510072fdfb72cbac57f0b286e92ca9d376f8574853f9488",
+      "flag": "ENABLE_D3_PRISON_SEQUENCE",
+      "why": "Kalyxo Castle room $54 Slot 3 (spr $89, W3 Dungeon only): Armos Knight ($1D) preserving all 58 native Armos tiles with room $54 reclaimed Blade tiles in verified-empty slots $CE-$CF/$DE-$DF/$EE-$EF; leaves OOSG W3 $E3-$E6 untouched.",
       "worlds": [
-        0
+        3
       ]
     },
     {
-      "global_sheet": "0xFD",
-      "source": "kalyxo_water/kalyxo_shore_fd.txt",
-      "decoded_sha256": "cfa101b1106f9942415f0b9299b26ae4d56800ba74580d9a43a11d80d40076f9",
-      "why": "Kalyxo water frame 3. Four literal Legends of Hyrule bank characters replace unused animation slots on matching light-world shores. Remaining characters preserve the native $5A/$5B cycle.",
+      "global_sheet": "0xE6",
       "worlds": [
-        0
-      ]
+        3
+      ],
+      "source": "minish/oosg_w3_sheet_e6.png",
+      "decoded_sha256": "3f317c5ea187b7f24e540bbfe6d04b9e3a4683ce59906e8af97fcfc356a8d236",
+      "why": "Abyss Minish props in dungeons."
+    },
+    {
+      "global_sheet": "0xF2",
+      "worlds": [
+        1
+      ],
+      "source": "abyss_forest/gF2_slot4_trunk.txt",
+      "decoded_sha256": "69ba1641037a3f349f71fe3c9bd0af4b4cf6fa855cb7310d7eda6ad161af6135",
+      "why": "Forest of Dreams ($58) Option A Canopy Tree-House Slot 4 HIGH clone of $65: packs 3 trunk & small arched Minish door tiles at unused solid locals $03/$04/$10 (Row 2 HIGH, err=0); preserves all $50-$63 chars."
+    },
+    {
+      "global_sheet": "0xF5",
+      "worlds": [
+        1
+      ],
+      "source": "abyss_forest/gF5_slot1_canopy.txt",
+      "decoded_sha256": "472dc4199aca3528693db4c688243ca7c3b21561b07f916733f321bbf2caf768",
+      "why": "Forest of Dreams ($58) Option A Canopy Tree-House Slot 1 LOW clone of $43: packs 9 mirrored canopy tiles at unused solid locals $02/$03/$05/$0A/$0E/$12/$15/$21/$22 (Row 6 LOW, err=0); preserves all $50-$63 chars."
     }
   ]
 }

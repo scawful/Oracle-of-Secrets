@@ -121,6 +121,9 @@ def _assemble_items_fx_harness(folder: Path) -> tuple[bytes, dict[str, int]]:
         "  PHB : PHK : PLB\n"
         "  LDA.l $7E0481 : INC A : STA.l $7E0481\n"
         "  REP #$30\n"
+        "  LDX.w #$007E : LDA.w #$5AA5\n"
+        ".clob_sw:\n"
+        "  STA.l $7F4000, X : DEX : DEX : BPL .clob_sw\n"
         "  JML $00D2FC\n"
         "org $00D231\n"
         "Stub_LoadItemGFX:\n"
@@ -131,6 +134,11 @@ def _assemble_items_fx_harness(folder: Path) -> tuple[bytes, dict[str, int]]:
         "  LDA.b $00 : STA.l $7E0490 : LDA.b $01 : STA.l $7E0491\n"
         "  LDA.b $02 : STA.l $7E0492 : LDA.b $05 : STA.l $7E0493\n"
         "  LDA.b #$33 : STA.l $7E9800 : LDA.b #$44 : STA.l $7E98BE\n"
+        "  REP #$30\n"
+        "  LDX.w #$007E : LDA.w #$A55A\n"
+        ".clob_item:\n"
+        "  STA.l $7F4000, X : DEX : DEX : BPL .clob_item\n"
+        "  SEP #$30\n"
         "  RTL\n"
         "org $00D54C\n"
         "  RTL\n"
@@ -541,6 +549,37 @@ class AbyssGbcItemsFxTests(unittest.TestCase):
             bytes(fx.vram[0x9000:0x9800]),
             _do_3bpp_to_4bpp((DATA_DIR / "abyss_spr06_fx.3bpp").read_bytes(), high=False),
         )
+
+    def test_module15_sync_preserves_arbitrary_tilemap_vram_table_and_arms_nmi(self) -> None:
+        fx = self._fx()
+        # Module $15 builds the BG2 destination VRAM target table in $7F4000..$7F407F during
+        # step 7 (DrawDestinationScreen), then step 8 calls Palettes_Load_Sword -> Hook 8.
+        # DecompressSwordGraphics / LoadItemGFX decompress into DECOMPB ($7F4000..$7F4BFF);
+        # Hook 8 must restore the exact 128-byte table before $17=#$0C/#$0D and arm NmiPending.
+        expected_tbl = [((0x0900 - (i // 2) * 0x40) if (i & 1) == 0 else (0x0D00 - (i // 2) * 0x40)) & 0xFFFF for i in range(64)]
+        raw_tbl = b"".join(struct.pack("<H", w) for w in expected_tbl)
+        for i, b in enumerate(raw_tbl):
+            fx.put(0x7F4000 + i, b)
+
+        fx.put(0x7E0010, 0x15)
+        fx.put(0x7EF3CA, 0x40)
+        fx.put(0x7EF359, 0x00)
+        fx.put(self.labels["AbyssGbc_ItemsFx_NmiPending"], 0x00)
+        fx.run_addr(self.labels["Test_Palettes_Load_Sword"], m8=False, x8=False)
+
+        got_tbl = bytes(fx.get(0x7F4000 + i) for i in range(0x80))
+        self.assertEqual(got_tbl, raw_tbl)
+        self.assertEqual(fx.get(self.labels["AbyssGbc_ItemsFx_NmiPending"]), 0x80)
+        self.assertEqual(fx.get(self.labels["AbyssGbc_ItemsFx_WramTag"]), 0xA6)
+        self.assertEqual(fx.get(self.labels["AbyssGbc_ItemsFx_WramWorld"]), 0x40)
+
+        # Outside Module $15 (e.g. Module $09 full sync), OnPalettesLoadSwordExit must NOT arm NmiPending
+        fx.put(self.labels["AbyssGbc_ItemsFx_WramTag"], 0x00)
+        fx.put(self.labels["AbyssGbc_ItemsFx_NmiPending"], 0x00)
+        fx.put(0x7E0010, 0x09)
+        fx.run_addr(self.labels["Test_Palettes_Load_Sword"], m8=False, x8=False)
+        self.assertEqual(bytes(fx.get(0x7F4000 + i) for i in range(0x80)), raw_tbl)
+        self.assertEqual(fx.get(self.labels["AbyssGbc_ItemsFx_NmiPending"]), 0x00)
 
 
 if __name__ == "__main__":

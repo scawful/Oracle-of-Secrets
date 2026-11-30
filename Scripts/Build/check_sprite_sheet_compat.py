@@ -19,6 +19,10 @@ Checks:
   5. runtime_vram_collision    : Mid-scene VRAM / sheet overwrite colliding with co-present sprites
   6. water_enemy_on_dry_land   : Water-only enemy placed on non-water OverworldTileTypes
   7. phase_palette_parity      : Advisory warning for day/night/peacetime palette drift
+  8. weather_swap_unbacked     : Overworld/weather_dynamic.asm Weather_SpriteSwapTable entry whose
+                                 req_sheet cannot back dst, or an OW area x phase (TEMPERATE/COASTAL
+                                 biome, src placed, req_sheet loaded) where dst's sheet rule fails;
+                                 also unknown sprites and malformed/unterminated tables
 
 Usage:
   python3 Scripts/Build/check_sprite_sheet_compat.py --rom <rom.sfc> [--out-json <p>] [--out-md <p>] [--strict]
@@ -579,14 +583,16 @@ def _resolve_sprite_requirement(
 
     if sid == 0x52 and scope == "ow":
         if context_id == 0x58:
-            return ("Collectible_SwordShield", 3, {0x84}, None)
+            # Sprite_SwordShield_Draw draws $EC/$EF/$FC/$FF from Sheet 0x8E (OW $58 SS 0x13 Slot 3).
+            return ("Collectible_SwordShield", 3, {0x8E}, None)
         if context_id in {0x5E, 0xB0, 0xB1, 0xB8, 0xB9}:
             return ("Collectible_RockSirloin", 2, {0x8A, 0x8B}, None)
         return ("Collectible_Pineapple", 3, {0x84}, None)
 
     if sid == 0x9E:
-        if scope == "ow" and context_id in {0x50, 0x80}:
-            # OW $50 runs GirlMaku_Draw via GirlMaku DMA; SW $80 MakuTree uses BG map geometry.
+        gm_area = contracts.get("girl_maku_area", 0x5A)
+        if scope == "ow" and context_id in {gm_area, 0x80}:
+            # OW !GirlMakuArea ($5A) runs GirlMaku_Draw via GirlMaku DMA; SW $80 MakuTree uses BG map geometry.
             return None
 
     if sid == 0x07:
@@ -737,14 +743,26 @@ def _get_sea_zora_cast_ow_areas(contracts: dict[str, Any] | None = None) -> set[
 def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
     """Parse runtime VRAM / sheet override specs directly from ASM files (with safe fallback)."""
     contracts: dict[str, Any] = {
+        "girl_maku_area": 0x5A,
         "girl_maku_vram": [0x5000, 0x5200, 0x5C00, 0x5CC0, 0x5D00, 0x5DC0],
         "girl_maku_slots": {0, 1, 2, 3},
-        "kydrog_stalfos_slots": [(0, 0xBB), (1, 0x80)],
+        "kydrog_stalfos_slots": [(0, 0xBB), (3, 0x80)],
+        # Glade ambush: Kydrog draws from Slot 1 sheet $43 (global $B6) via
+        # KydrogBossSheet43_Draw; KydrogAmbush_ClearAnimals removes $59/$5A first.
+        "kydrog_ambush_area": 0x80,
+        "kydrog_ambush_draw": (1, 0xB6),
+        "kydrog_ambush_cleared": {0x59, 0x5A},
         "eon_owl_arrival": {"area": 0x40, "spriteset": 0x18, "slot": 0, "sheet": 0xB5},
         "wolfos_slots": {2, 3},
         "korok_slots": {0, 1, 2},
         "sea_zora_cast_ow_areas": _parse_sea_zora_cast_ow_areas(root),
     }
+
+    sym_path = root / "Core" / "symbols.asm"
+    if sym_path.exists():
+        m_gm_area = re.search(r"!GirlMakuArea\s*=\s*\$([0-9A-Fa-f]{2})", sym_path.read_text(encoding="utf-8", errors="ignore"))
+        if m_gm_area:
+            contracts["girl_maku_area"] = int(m_gm_area.group(1), 16)
 
     gm_path = root / "Overworld" / "girl_maku_gfx.asm"
     if gm_path.exists():
@@ -777,6 +795,28 @@ def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
             v0 = ((int(m.group(3), 16) << 8) - 0x5000) >> 10
             v3 = ((int(m.group(4), 16) << 8) - 0x5000) >> 10
             contracts["kydrog_stalfos_slots"] = [(v0, sh0), (v3, sh3)]
+        m_area = re.search(
+            r"\$8A\s*:\s*CMP\.b\s+#\$([0-9A-Fa-f]{2})\s*:\s*BNE\s+\.not_glade", txt
+        )
+        if m_area:
+            contracts["kydrog_ambush_area"] = int(m_area.group(1), 16)
+        m_draw = re.search(r"^KydrogBossSheet([0-9A-Fa-f]{2})_Draw:", txt, re.M)
+        if m_draw:
+            raw = int(m_draw.group(1), 16)
+            m_slot = re.search(r"Kydrog switches to Slot (\d) \(\$" + m_draw.group(1), txt)
+            d_slot = int(m_slot.group(1)) if m_slot else contracts["kydrog_ambush_draw"][0]
+            contracts["kydrog_ambush_draw"] = (d_slot, raw + 0x73)
+        # Sprites removed before the art swap only count when ClearAnimals runs first.
+        cleared: set[int] = set()
+        m_clear = re.search(r"^KydrogAmbush_ClearAnimals:\s*\{(.*?)^\}", txt, re.S | re.M)
+        i_clear = txt.find("JSR KydrogAmbush_ClearAnimals")
+        i_load = txt.find("JSR KydrogAmbush_LoadStalfosArt")
+        if m_clear and 0 <= i_clear < i_load:
+            cleared = {
+                int(x, 16)
+                for x in re.findall(r"CMP\.b\s+#\$([0-9A-Fa-f]{2})", m_clear.group(1))
+            }
+        contracts["kydrog_ambush_cleared"] = cleared
 
     wf_path = root / "Sprites" / "Bosses" / "wolfos.asm"
     if wf_path.exists():
@@ -829,27 +869,33 @@ def _detect_runtime_vram_collisions(
     eff_sheets = _compute_effective_sheets(sheets, scope, context_id, spr_gfx, spr_ids, contracts)
     writers: list[dict[str, Any]] = []
 
-    # 1. Overworld $50: GirlMaku_BlankedGraphics / GirlMaku_ScrollSprites
-    if scope == "ow" and context_id == 0x50:
+    # 1. Overworld !GirlMakuArea ($5A): GirlMaku_BlankedGraphics / GirlMaku_ScrollSprites
+    gm_area = contracts.get("girl_maku_area", 0x5A)
+    if scope == "ow" and context_id == gm_area:
         writers.append({
             "writer": "GirlMaku_BlankedGraphics/ScrollSprites (Overworld/girl_maku_gfx.asm)",
-            "trigger_sprite": "0x9E" if 0x9E in spr_ids else "area_hook_0x50",
+            "trigger_sprite": "0x9E" if 0x9E in spr_ids else f"area_hook_0x{gm_area:02X}",
             "slots": {sl: None for sl in contracts["girl_maku_slots"]},
             "tiles": None,
             "targets": [f"0x{x:04X}" for x in contracts["girl_maku_vram"]],
             "self_exempt": {0x9E},
         })
 
-    # 2. SW $80 / anywhere 0x7B KydrogNPC spawns: KydrogAmbush_LoadStalfosArt
-    if scope == "ow" and 0x7B in spr_ids:
+    # 2. SW $80 glade ambush (0x7B KydrogNPC): KydrogAmbush_LoadStalfosArt
+    if scope == "ow" and 0x7B in spr_ids and context_id == contracts.get("kydrog_ambush_area", 0x80):
         k_slots = {sl: sh for sl, sh in contracts["kydrog_stalfos_slots"]}
+        d_slot, d_sheet = contracts.get("kydrog_ambush_draw", (1, 0xB6))
         writers.append({
             "writer": "KydrogAmbush_LoadStalfosArt (Sprites/Bosses/kydrog.asm)",
             "trigger_sprite": "0x7B",
             "slots": k_slots,
             "tiles": None,
             "targets": [f"${0x5000 + sl * 0x400:04X}->0x{sh:02X}" for sl, sh in contracts["kydrog_stalfos_slots"]],
-            "self_exempt": set(),  # Wipes Cutscene Kydrog itself in Slot 3!
+            # KydrogAmbush_ClearAnimals removes these before the swap.
+            "self_exempt": set(contracts.get("kydrog_ambush_cleared", set())),
+            # During the ambush Kydrog draws from KydrogBossSheet43_Draw, not his Slot 3 NPC art;
+            # that sheet must be loaded and must survive the swap.
+            "reader_overrides": {0x7B: [("KydrogNPC_AmbushSheet", d_slot, {d_sheet}, None)]},
         })
 
     # 3. OW $40 ss=$18: EonOwl_ArrivalSheet overrides Slot 0 (0x89 -> 0xB5)
@@ -922,13 +968,33 @@ def _detect_runtime_vram_collisions(
     collisions: list[dict[str, Any]] = []
     seen_pairs: set[tuple[str, int, int]] = set()
     for w in writers:
+        overrides = w.get("reader_overrides", {})
         for _sy, _sx, sid in spr_list:
             if sid in w["self_exempt"]:
                 continue
-            for v_name, slot, allowed, v_tiles in _sprite_consumed_slots_and_tiles(
-                sid, eff_sheets, scope, context_id, phase, spr_gfx, contracts
-            ):
+            reads = overrides.get(sid)
+            if reads is None:
+                reads = _sprite_consumed_slots_and_tiles(
+                    sid, eff_sheets, scope, context_id, phase, spr_gfx, contracts
+                )
+            for v_name, slot, allowed, v_tiles in reads:
                 if slot not in w["slots"]:
+                    if sid in overrides and eff_sheets[slot] not in allowed:
+                        # Scene-specific art the writer's scene needs is not loaded at all.
+                        pair_key = (w["writer"], sid, slot)
+                        if pair_key not in seen_pairs:
+                            seen_pairs.add(pair_key)
+                            collisions.append({
+                                "writer": w["writer"],
+                                "trigger_sprite": w["trigger_sprite"],
+                                "vram_targets": w["targets"],
+                                "victim_sprite_id": f"0x{sid:02X}",
+                                "victim_sprite_name": v_name,
+                                "colliding_slot": slot,
+                                "overwritten_with": "scene_sheet_not_loaded",
+                                "expected_sheets": [f"0x{x:02X}" for x in sorted(allowed)],
+                                "all_loaded_sheets": [f"0x{x:02X}" for x in eff_sheets],
+                            })
                     continue
                 new_sheet = w["slots"][slot]
                 # If writer wrote the exact sheet the reader expects (e.g., Squirrel 0x5A Spot 0 0xB5 on OW $40? Wait check!),
@@ -960,7 +1026,199 @@ def _detect_runtime_vram_collisions(
     return collisions
 
 
-def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
+# --- Weather_SpriteSwapTable (Overworld/weather_dynamic.asm) ---------------------------------
+WEATHER_ASM_REL = Path("Overworld") / "weather_dynamic.asm"
+WEATHER_SWAP_CLASSES = {1, 2}  # !WB_TEMPERATE, !WB_COASTAL (Weather_IsAmbientRainHere)
+WEATHER_SWAP_TIERS = (2, 3)    # Rain, Storm
+WEATHER_BIOME_COUNT = 0xC0     # OW $00-$BF
+
+
+def _asm_db_values(body: str) -> list[int] | None:
+    """Parse one `db a, b, ...` operand list ($hex or decimal). None if any token is not a byte."""
+    vals: list[int] = []
+    for tok in body.split(","):
+        tok = tok.strip()
+        if re.fullmatch(r"\$[0-9A-Fa-f]{1,2}", tok):
+            vals.append(int(tok[1:], 16))
+        elif re.fullmatch(r"\d{1,3}", tok) and int(tok) <= 0xFF:
+            vals.append(int(tok))
+        else:
+            return None
+    return vals
+
+
+def _asm_label_lines(lines: list[str], label: str) -> tuple[int, list[tuple[int, str]]] | None:
+    """Return (label_line_no, [(line_no, comment-stripped text), ...]) after `label:`."""
+    for i, raw in enumerate(lines):
+        if raw.split(";", 1)[0].strip() == f"{label}:":
+            out = [(j + 1, lines[j].split(";", 1)[0].strip()) for j in range(i + 1, len(lines))]
+            return i + 1, out
+    return None
+
+
+def parse_weather_swap_asm(text: str) -> dict[str, Any]:
+    """Parse Weather_SpriteSwapTable + Weather_BiomeClass. Structural problems go in `errors`."""
+    lines = text.splitlines()
+    spec: dict[str, Any] = {"present": True, "entries": [], "biome_class": [], "errors": []}
+    errors = spec["errors"]
+
+    biome = _asm_label_lines(lines, "Weather_BiomeClass")
+    if biome is None:
+        errors.append({"kind": "biome_class_missing", "detail": "Weather_BiomeClass: label not found"})
+    else:
+        for line_no, body in biome[1]:
+            if not body:
+                continue
+            m = re.match(r"db\s+(.*)$", body, re.I)
+            if not m:
+                break
+            vals = _asm_db_values(m.group(1))
+            if vals is None:
+                errors.append({"kind": "biome_class_malformed", "line": line_no, "detail": body})
+                break
+            spec["biome_class"].extend(vals)
+        if len(spec["biome_class"]) != WEATHER_BIOME_COUNT:
+            errors.append({
+                "kind": "biome_class_size",
+                "detail": f"{len(spec['biome_class'])} bytes, expected {WEATHER_BIOME_COUNT}",
+            })
+
+    table = _asm_label_lines(lines, "Weather_SpriteSwapTable")
+    if table is None:
+        errors.append({"kind": "swap_table_missing", "detail": "Weather_SpriteSwapTable: label not found"})
+        return spec
+    terminated = False
+    for line_no, body in table[1]:
+        if not body:
+            continue
+        m = re.match(r"db\s+(.*)$", body, re.I)
+        if not m:
+            break  # next label / directive before $FF
+        vals = _asm_db_values(m.group(1))
+        if vals is None or not vals:
+            errors.append({"kind": "malformed_entry", "line": line_no, "detail": body})
+            continue
+        if vals[0] == 0xFF:  # Weather_SwapSpriteID stops on req_sheet == $FF
+            terminated = True
+            if len(vals) != 1:
+                errors.append({"kind": "malformed_entry", "line": line_no, "detail": f"terminator with extra bytes: {body}"})
+            break
+        if len(vals) != 4:
+            errors.append({
+                "kind": "malformed_entry",
+                "line": line_no,
+                "detail": f"{len(vals)} bytes, expected 4 (req_sheet, src, dst, min_tier): {body}",
+            })
+            continue
+        req, src, dst, tier = vals
+        spec["entries"].append({"line": line_no, "req_sheet": req, "src": src, "dst": dst, "min_tier": tier})
+    if not terminated:
+        errors.append({"kind": "unterminated_table", "line": table[0], "detail": "no `db $FF` terminator"})
+    return spec
+
+
+def load_weather_swap_spec(root: Path = ROOT) -> dict[str, Any]:
+    path = root / WEATHER_ASM_REL
+    if not path.exists():
+        return {"present": False, "entries": [], "biome_class": [], "errors": []}
+    return parse_weather_swap_asm(path.read_text(encoding="utf-8", errors="ignore"))
+
+
+def _weather_entry_fields(e: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "line": e["line"],
+        "req_sheet": f"0x{e['req_sheet']:02X}",
+        "src_sprite": f"0x{e['src']:02X}",
+        "dst_sprite": f"0x{e['dst']:02X}",
+        "min_tier": e["min_tier"],
+    }
+
+
+def validate_weather_swaps(
+    spec: dict[str, Any],
+    area_records: list[dict[str, Any]],
+    contracts: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Static check that every Weather_SpriteSwapTable swap that can fire has its dst sheet loaded."""
+    if not spec.get("present"):
+        return []
+    findings: list[dict[str, Any]] = [{"source": str(WEATHER_ASM_REL), **err} for err in spec["errors"]]
+    known = set(SPRITE_SHEET_RULES) | set(PAGE0_INDEPENDENT_SPRITES) | set(DYNAMIC_VRAM_SPRITES)
+    for e in spec["entries"]:
+        fields = _weather_entry_fields(e)
+        if e["min_tier"] not in WEATHER_SWAP_TIERS:
+            findings.append({"kind": "malformed_entry", **fields, "detail": "min_tier must be 2 (Rain) or 3 (Storm)"})
+        if not 0x74 <= e["req_sheet"] <= 0xFE:
+            findings.append({"kind": "malformed_entry", **fields, "detail": "req_sheet is not a global sprite sheet ($74-$FE)"})
+        if e["src"] not in known or e["src"] >= 0xF3:
+            findings.append({"kind": "unknown_sprite", **fields, "detail": "src_sprite has no sprite rule"})
+        rule = SPRITE_SHEET_RULES.get(e["dst"])
+        if rule is None:
+            findings.append({"kind": "unknown_sprite", **fields, "detail": "dst_sprite has no SPRITE_SHEET_RULES entry"})
+            continue
+        backing = set(rule["sheets"]) | (set(rule["alt_slot"][1]) if rule.get("alt_slot") else set())
+        if e["req_sheet"] not in backing:
+            findings.append({
+                "kind": "req_sheet_cannot_back_dst",
+                **fields,
+                "dst_name": rule["name"],
+                "expected_sheets": [f"0x{x:02X}" for x in sorted(backing)],
+            })
+
+    biome = spec.get("biome_class") or []
+    entries = spec["entries"]
+    seen: set[tuple[int, int, int]] = set()
+    for rec in area_records:
+        m = rec["map_id"]
+        if m >= WEATHER_BIOME_COUNT or m >= len(biome) or biome[m] not in WEATHER_SWAP_CLASSES:
+            continue
+        if rec["spr_gfx"] >= MAX_VALID_SPRITE_BLOCKSET:
+            continue  # Weather_IsSheetLoaded refuses $0AA3 >= $90
+        loaded = set(rec["sheets"]) - {0}
+        for sid in sorted(rec["sprite_ids"]):
+            for tier in WEATHER_SWAP_TIERS:
+                # Weather_SwapSpriteID applies the first matching entry only.
+                hit = next(
+                    (
+                        (i, e) for i, e in enumerate(entries)
+                        if e["src"] == sid and tier >= e["min_tier"] and e["req_sheet"] in loaded
+                    ),
+                    None,
+                )
+                if hit is None:
+                    continue
+                idx, e = hit
+                key = (m, rec["phase"], idx)
+                if key in seen or e["dst"] not in SPRITE_SHEET_RULES:
+                    continue
+                seen.add(key)
+                mm = _check_sprite_rule(
+                    e["dst"], rec["sheets"], "ow", m, rec["phase"], rec["spr_gfx"],
+                    effective_sheets=rec.get("effective_sheets"), contracts=contracts,
+                )
+                if mm is not None:
+                    findings.append({
+                        "kind": "area_missing_dst_sheet",
+                        **_weather_entry_fields(e),
+                        "map_id": f"0x{m:02X}",
+                        "parent_id": f"0x{rec['parent_id']:02X}",
+                        "phase": rec["phase"],
+                        "biome_class": biome[m],
+                        "spr_gfx": f"0x{rec['spr_gfx']:02X}",
+                        "dst_name": mm["sprite_name"],
+                        "required_slot": mm["required_slot"],
+                        "loaded_sheet": mm["loaded_sheet"],
+                        "expected_sheets": mm["expected_sheets"],
+                        "all_loaded_sheets": mm["all_loaded_sheets"],
+                    })
+    return findings
+
+
+def scan_rom_sprite_compat(
+    rom: bytes,
+    root: Path = ROOT,
+    weather_spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Run complete overworld (192 maps x 3 phases) + dungeon (296/320-room) audit."""
     custom_names = load_custom_sprite_names(root)
     custom_spr_sheets = load_custom_3bpp_sprite_sheets(root)
@@ -1031,6 +1289,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
     ow_water_terrain: list[dict[str, Any]] = []
     ow_phase_palette_parity: list[dict[str, Any]] = []
     special_ow_table: list[dict[str, Any]] = []
+    ow_area_records: list[dict[str, Any]] = []
 
     seen_pal_oob: set[tuple[int, int]] = set()
     seen_fmt: set[tuple[int, int, int]] = set()
@@ -1109,6 +1368,15 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                     sprs.append((sy, sx, sid))
             phase_sids[phase] = {s[2] for s in sprs}
             eff_sheets = _compute_effective_sheets(sheets, "ow", m, sg, phase_sids[phase], contracts)
+            ow_area_records.append({
+                "map_id": m,
+                "parent_id": parent,
+                "phase": phase,
+                "spr_gfx": sg,
+                "sheets": sheets,
+                "effective_sheets": eff_sheets,
+                "sprite_ids": phase_sids[phase],
+            })
 
             if is_special:
                 sw_phases[f"p{phase}"] = {
@@ -1348,11 +1616,17 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
                 **col,
             })
 
+    if weather_spec is None:
+        weather_spec = load_weather_swap_spec(root)
+    weather_swap_unbacked = validate_weather_swaps(weather_spec, ow_area_records, contracts)
+
     return {
         "overworld_maps_scanned": capacity,
         "dungeon_room_capacity": total_rooms,
         "dungeon_rooms_scanned": total_rooms - len(unreadable_headers),
         "dungeon_room_headers_unreadable": unreadable_headers,
+        "weather_swap_table_present": bool(weather_spec.get("present")),
+        "weather_swap_entries": len(weather_spec.get("entries", [])),
         "summary": {
             "ow_palette_oob": len(ow_palette_oob),
             "ow_invalid_sheet_fmt": len(ow_invalid_sheet_fmt),
@@ -1366,6 +1640,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
             "dungeon_sheet_mismatches": len(dun_sheet_mismatches),
             "dungeon_unmapped_sprites": len(dun_unmapped_sprites),
             "dungeon_runtime_vram_collisions": len(dun_runtime_vram_collisions),
+            "weather_swap_unbacked": len(weather_swap_unbacked),
         },
         "ow_palette_oob": ow_palette_oob,
         "ow_invalid_sheet_fmt": ow_invalid_sheet_fmt,
@@ -1378,6 +1653,7 @@ def scan_rom_sprite_compat(rom: bytes, root: Path = ROOT) -> dict[str, Any]:
         "dungeon_sheet_mismatches": dun_sheet_mismatches,
         "dungeon_unmapped_sprites": dun_unmapped_sprites,
         "dungeon_runtime_vram_collisions": dun_runtime_vram_collisions,
+        "weather_swap_unbacked": weather_swap_unbacked,
         "special_ow_audit": special_ow_table,
     }
 
@@ -1400,8 +1676,30 @@ def format_markdown(report: dict[str, Any]) -> str:
         f"- **Dungeon Sprite-Sheet Mismatches:** {s['dungeon_sheet_mismatches']}",
         f"- **Dungeon Unmapped Sprites:** {s.get('dungeon_unmapped_sprites', 0)}",
         f"- **Dungeon Runtime VRAM Collisions:** {s.get('dungeon_runtime_vram_collisions', 0)}",
+        f"- **Weather Swaps Unbacked (`Weather_SpriteSwapTable`):** {s.get('weather_swap_unbacked', 0)}",
         "",
     ]
+
+    if report.get("weather_swap_unbacked"):
+        lines += [
+            "## Weather Sprite Swaps Unbacked (`Overworld/weather_dynamic.asm`)",
+            "",
+            "| Kind | Line | Entry (req/src/dst/tier) | Map | Phase | Loaded | Detail |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for r in report["weather_swap_unbacked"]:
+            entry = (
+                f"`{r['req_sheet']}/{r['src_sprite']}/{r['dst_sprite']}/{r['min_tier']}`"
+                if "req_sheet" in r else ""
+            )
+            detail = r.get("detail") or (
+                f"expects {'/'.join(r.get('expected_sheets', []))}" if r.get("expected_sheets") else ""
+            )
+            lines.append(
+                f"| {r['kind']} | {r.get('line', '')} | {entry} | `{r.get('map_id', '')}` | {r.get('phase', '')} | "
+                f"`{'/'.join(r.get('all_loaded_sheets', []))}` | {detail} |"
+            )
+        lines.append("")
 
     if report["ow_palette_oob"]:
         lines += ["## Overworld Out-of-Bounds Sprite Palettes (`>= $14`)", "", "| Map | Parent | Phase | SprPal |", "|---|---|---|---|"]
@@ -1552,6 +1850,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"    Dungeon sprite-sheet mismatches: {s['dungeon_sheet_mismatches']}")
     print(f"    Dungeon unmapped sprites       : {s['dungeon_unmapped_sprites']}")
     print(f"    Dungeon runtime VRAM collisions: {s['dungeon_runtime_vram_collisions']}")
+    print(f"    Weather swaps unbacked         : {s['weather_swap_unbacked']}")
 
     if args.strict:
         errs = (
@@ -1565,6 +1864,7 @@ def main(argv: list[str] | None = None) -> int:
             + s["dungeon_sheet_mismatches"]
             + s["dungeon_unmapped_sprites"]
             + s["dungeon_runtime_vram_collisions"]
+            + s["weather_swap_unbacked"]
         )
         return 1 if errs else 0
     return 0

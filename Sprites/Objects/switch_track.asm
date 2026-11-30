@@ -29,13 +29,11 @@
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
-%Set_Sprite_Properties(Sprite_RotatingTrack_Prep, Sprite_RotatingTrack_Long)
+; D8 sky-pipe rooms swap this sprite for a static pipe (Dungeons/sky_elevation.asm).
+%Set_Sprite_Properties(SkyElev_D8RotatingTrack_Prep, SkyElev_D8RotatingTrack_Long)
 
 Sprite_RotatingTrack_Long:
 {
-  JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
-    JML $1E8B11
-  .not_d8_pipe
   PHB : PHK : PLB
   ; During a stair load the collision map still describes the old room.
   ; Wait for ordinary gameplay before dispatching or drawing these points.
@@ -44,6 +42,9 @@ Sprite_RotatingTrack_Long:
     JSR SwitchTrack_ResolveTile : BCC .SpriteIsNotActive
     JSR Sprite_RotatingTrack_Main
   .draw
+if defined("MINECART_4BPP_NMI_UPLOAD")
+  JSL Minecart_EnsureVramLoaded|$800000
+endif
   JSR Sprite_RotatingTrack_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_RotatingTrack_Main
@@ -54,9 +55,6 @@ Sprite_RotatingTrack_Long:
 
 Sprite_RotatingTrack_Prep:
 {
-  JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
-    JML SkyElev_D8Pipe_PrepLong
-  .not_d8_pipe
   PHB : PHK : PLB
   LDA.b #$80 : STA.w SprDefl, X
 
@@ -66,6 +64,11 @@ Sprite_RotatingTrack_Prep:
     RTL
   .room_ready
   JSR SwitchTrack_ResolveTile
+if defined("MINECART_4BPP_NMI_UPLOAD")
+  BCC +
+    JSL Minecart_EnsureVramLoaded|$800000
+  +
+endif
   PLB
   RTL
 }

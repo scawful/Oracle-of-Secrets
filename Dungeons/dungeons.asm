@@ -238,7 +238,7 @@ MirrorShieldLight_Bank2C_Before = pc()
 incsrc "Dungeons/mirror_shield_light.asm"
 assert pc() == MirrorShieldLight_Bank2C_Before, "mirror_shield_light consumed bank $2C"
 
-; Sky Quest NPC Progression, Ceremony, & OW $87 Tempest Harp Gate owns bank $70 ($70E000..$70EFFF); 0 B in $2C/$2B.
+; Sky Quest NPC Progression, Ceremony, & OW $87 Tempest Harp Gate owns the Bank $78 tail ($78F060..$78FFFF); 0 B in $2C/$2B.
 SkyD8Gate_Bank2C_Before = pc()
 incsrc "Dungeons/sky_d8_gate.asm"
 assert pc() == SkyD8Gate_Bank2C_Before, "sky_d8_gate consumed bank $2C"

@@ -123,7 +123,7 @@ macro AbyssTile16_DefineReadX(name, quad_offset)
 <name>:
   LDA.l $7E008A : AND.w #$00C0 : EOR.w #$0040 : BNE .world0
   LDA.l $7E001B : AND.w #$00FF : BNE .world0
-  LDA.l !OOST_META_ADDR+$06 : BIT.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0
+  LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0
   TXA : BIT.w #$4000 : BNE .w1_hi
   LDA.l !OOST_WORLD1_LO_FAST+<quad_offset>, X
   RTL
@@ -139,7 +139,7 @@ macro AbyssTile16_DefineFull(name, quad_offset, dest)
 <name>:
   LDA.l $7E008A : AND.w #$00C0 : EOR.w #$0040 : BNE .world0
   LDA.l $7E001B : AND.w #$00FF : BNE .world0
-  LDA.l !OOST_META_ADDR+$06 : BIT.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0
+  LDA.l (!OOST_META_ADDR+$06)|$800000 : BIT.w #!OOST_FLAG_WORLD1_ACTIVE : BEQ .world0
   PHX : TYX
   TXA : BIT.w #$4000 : BNE .w1_hi
   LDA.l !OOST_WORLD1_LO_FAST+<quad_offset>, X

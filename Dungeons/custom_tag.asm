@@ -50,6 +50,10 @@ org TogetherWarp_CodeResume ; @manifest-org-bank=$2C
 CustomTag:
 {
   PHX
+  JSL GlaciaProto_IsRoom : BCC .not_glacia_proto
+    JSL GlaciaProto_Main
+    BRA .game_has_begun
+  .not_glacia_proto
 if !ENABLE_D6_CHU_GATE_97 == 1
   JSL D6ChuGate97_IsRoom : BCC .not_chu97
     JSL D6ChuGate97_Main

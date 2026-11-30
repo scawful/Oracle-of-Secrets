@@ -112,12 +112,14 @@ class WallProfileWkpm(unittest.TestCase):
             self.assertNotIn(pid, seen, f"{path.name} shares palette with {seen.get(pid)}")
             seen[pid] = path.name
         dragon = json.loads((KITS / "dragon_ship_timber.kit.json").read_text())
-        self.assertEqual(dragon["verdict"], "in_base")
-        self.assertIsNone(dragon["profile"])
-        self.assertIsNone(dragon["palette"])
+        self.assertEqual(dragon["verdict"], "routed")
+        self.assertEqual(dragon["profile"], "dragon_ship_timber")
+        self.assertEqual(dragon["sync_style"], "0x97")
+        self.assertEqual(dragon["stream_bank"], "0x71")
+        self.assertEqual(dragon["stream_slice"], 1)
         config = json.loads(PROFILES_JSON.read_text())
         bound = {group["profile"] for group in config["groups"]}
-        self.assertNotIn("dragon_ship_timber", bound)
+        self.assertIn("dragon_ship_timber", bound)
 
     def test_live_headers_do_not_select_private_palettes(self):
         rom = _expanded_base_rom()
@@ -133,21 +135,25 @@ class WallProfileWkpm(unittest.TestCase):
         asm = PROFILES_ASM.read_text()
         kits_asm = (KITS / "kits.asm").read_text()
         match = re.search(
-            r'WallSel_RenderMetadata:.*?\n\s*db "WSR2"\n\s*dw \$([0-9A-Fa-f]+)\n'
+            r'WallSel_RenderMetadata:.*?\n\s*db "WSR3"\n\s*dw \$([0-9A-Fa-f]+)\n'
             r'\s*db (\d+), (\d+), \$([0-9A-Fa-f]+), (\d+)\n'
             r'(?:\s*dl WallSel_(\w+)\n){10}'
             r'\s*db (\d+), (\d+), (\d+)\n'
             r'\s*dl WallSel_ProfileSyncStyle\n'
             r'\s*pushns\n\s*namespace off\n'
             r'(?:\s*dl WallSel_(\w+)\n){3}'
+            r'\s*db (\d+), (\d+)\n'
+            r'(?:\s*dl WallSel_(\w+)\n){2}'
             r'\s*pullns\n',
             asm)
-        self.assertIsNotNone(match, "WSR2 metadata block missing")
+        self.assertIsNotNone(match, "WSR3 metadata block missing")
         config = json.loads(PROFILES_JSON.read_text())
         routed = 0
         row_remaps = 0
         sync_remaps = 0
         exp_pals = 0
+        sync_streams = 0
+        door_frame_styles = 0
         for path in KITS.glob("*.kit.json"):
             kit = json.loads(path.read_text())
             if kit.get("private_row") is not None:
@@ -159,6 +165,14 @@ class WallProfileWkpm(unittest.TestCase):
                 sync_remaps += len(kit.get("oosg_remaps") or [])
                 if kit.get("expanded_palette"):
                     exp_pals += 1
+                sync_streams += len(kit.get("sync_streams") or [])
+                if kit.get("private_row") is None:
+                    sync_streams += sum(
+                        1 for s in (kit.get("sheets") or [])
+                        if s.get("sheet") is None and s.get("remap_from") is not None
+                    )
+                if kit.get("door_frames"):
+                    door_frame_styles += 1
         self.assertEqual(int(match.group(1), 16), profiles.ROOM_COUNT)
         self.assertEqual(int(match.group(2)), len(profiles.CLASSES))
         self.assertEqual(int(match.group(3)), len(config["profiles"]))
@@ -167,13 +181,22 @@ class WallProfileWkpm(unittest.TestCase):
         self.assertEqual(int(match.group(7)), row_remaps)
         self.assertEqual(int(match.group(8)), sync_remaps)
         self.assertEqual(int(match.group(9)), exp_pals)
+        self.assertEqual(int(match.group(11)), sync_streams)
+        self.assertEqual(int(match.group(12)), door_frame_styles)
         labels = re.findall(r"dl WallSel_(\w+)", match.group(0))
         self.assertEqual(labels, [
             "RoomProfile", "Sub1Class", "Sub2Class", "ProfileBase", "SlotSrc",
             "SlotLen", "Data", "ProfileBlockset", "ProfilePalette", "KitHighPalette",
             "ProfileSyncStyle", "RowRemapTable", "SyncRemapTable", "ExpandedPalTable",
+            "SyncStreamTable", "DoorFrameStyleTable",
         ])
-        for tbl in ("WallSel_RowRemapTable:", "WallSel_SyncRemapTable:", "WallSel_ExpandedPalTable:"):
+        for tbl in (
+            "WallSel_RowRemapTable:",
+            "WallSel_SyncRemapTable:",
+            "WallSel_ExpandedPalTable:",
+            "WallSel_SyncStreamTable:",
+            "WallSel_DoorFrameStyleTable:",
+        ):
             self.assertIn(tbl, kits_asm)
 
 

@@ -93,6 +93,19 @@ python3 Scripts/QA/campaign_survey_pair.py --rom "$OOS_CAMPAIGN_ROM" \
   --stops D1,D8 --out "$fresh_pair"
 ```
 
+## Test a boss fight
+
+`campaign_encounter.py` handles small enemies. `combat_lab.py` covers bosses. It starts from a LakeSnes seed parked outside the arena door and walks in. Each decision is tried in a second emulator and the best one is played. The run reports how the fight ended and the phases in the order they appeared. It lists any required phase that never happened, along with damage by phase, hits landed, parts killed, projectiles spawned and frames with sprite overflow. A profile in `Scripts/QA/combat_profiles/` describes a boss: its room, sprite, body, part and projectile subtypes, action names, vulnerable actions, required phases and reward. Seeds and their provenance are stored in AFS at `scratchpad/combat_lab/seeds/`.
+
+```sh
+python3 Scripts/QA/combat_lab.py fight --profile d1_manhandla --rom "$ROM" \
+  --out "$scratch/manhandla-fight" --video
+python3 Scripts/QA/combat_lab.py batch --profile d1_manhandla --rom "$ROM" \
+  --out "$scratch/manhandla-batch" --hearts 3,5 --delays 0,17 --jobs 2
+```
+
+`fight` writes `result.json`, `trace.json`, one frame for each new phase, `contact.png` and, with `--video`, a silent 3× `fight.mp4`. `batch` runs every combination of hearts and entry delay and writes `batch.md`. It exits nonzero when a run fails to clear or skips a required phase. The bot plays greedily, which makes it a floor for difficulty, not a stand-in for a player.
+
 ## Recover from a stall
 
 Informed play remembers repeated conversations and failed approaches. On a stalled route it can search small controller branches in a second emulator, using at most 24 branches, 768 emulated frames and 8 MiB of retained checkpoints per search. It checks each predicted pose on the playing emulator before issuing the next input. If the normal route still stalls, a configured local vision model can investigate another visible passage. The failure receipt includes the last reached state.

@@ -227,7 +227,7 @@ def _common_showcase_kit() -> tuple[dict[int, int], dict[int, int]]:
         0x7EF45B: 0x01,  # SwitchHookCol21Owned ($20)
         0x7EF45C: 0x01,  # LensOfTruthOwned ($21)
         0x7EF45D: 0x01,  # TempestHarpOwned ($22)
-        0x7EF466: 0x01,  # StalfosMaskOwned (#7)
+        0x7EF466: 0x01,  # GoronMaskOwned (#7)
         0x7EF467: 0x01,  # FrogMaskOwned (#8)
         0x7EF468: 0x01,  # FierceDeityMaskOwned (#9)
         0x7EF469: 0x07,  # FOUNDRINGS_EX (Mana | Charge | Whisp)
@@ -269,7 +269,7 @@ SLOT_SPECS: tuple[dict[str, Any], ...] = (
         "title": "Eon Abyss GBC Tour (Dark World Windmill / Breach / Twin Brothers)",
         "summary": (
             "Dark World ($7EF3CA=$40, GameState=3 -> Abyss/Kalyxo spawn chooser outside Abyss Windmill $63), "
-            "Lens of Truth (Y) + Clockwork Beetle (X) + Stalfos Mask (R), GBC Mirror Shield + Golden Sword + full kit, "
+            "Lens of Truth (Y) + Clockwork Beetle (X) + Goron Mask (R), GBC Mirror Shield + Golden Sword + full kit, "
             "D1-D7 Essences + Maku Seed, Twin Brothers ($00F5) & DW $4B <-> LW $0B Breach Portal ready."
         ),
     },
@@ -319,7 +319,7 @@ def build_showcase_srm() -> bytes:
         0x7EF3BC: 0x04,  # SwordStoryBlade = Lv.4
         0x7EF374: 0x07,  # All 3 Pendants
         0x7EF37A: 0x7F,  # D1-D7 Essences complete (D8 open)
-        0x7EF3A8: 0x07,  # BoundMask = 7 (Stalfos Mask on R)
+        0x7EF3A8: 0x07,  # BoundMask = 7 (Goron Mask on R)
         0x7EF3BA: 0x21,  # ItemBindingSavedY = $21 (Lens of Truth)
         0x7EF3BB: 0x1F,  # ItemBindingSavedX = $1F (Clockwork Beetle)
         0x7EF3C5: 0x03,  # GameState = FaroreRescued (triggers AbyssSpawnMenu -> Abyss Windmill $63)

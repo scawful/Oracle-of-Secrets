@@ -125,6 +125,9 @@ NmiArbiter_BeginVBlank:
   STY.w VBlank_FrameSpent&$FFFF
   LDA.w #!NMI_VBLANK_BUDGET
   SEC : SBC.w VBlank_MandatoryBytes&$FFFF
+  BCS +
+    LDA.w #$0000
+  +
   STA.w VBlank_BudgetRem&$FFFF
 
   SEP #$20
@@ -143,9 +146,9 @@ NmiArbiter_Mode17Bytes:
   dw 0                                  ; $06 NMI_TilemapNothing
   dw 2048                               ; $07 NMI_UpdateLoadLightWorldMap
   dw 1024                               ; $08 NMI_UpdateBG2Left
-  dw 1024, 1024, 1024, 2048, 1024       ; $09..$0D BGChar / Subscreen halves
-  dw 1024, 1024, 1024, 1024             ; $0E..$11 BGChar0..3
-  dw 1024, 1024, 1024                   ; $12..$14 ObjChar0/2/3
+  dw 1024, 1024, 1024, 4096, 4096       ; $09..$0D BGChar / Subscreen halves ($0C/$0D = 4096 B)
+  dw 4096, 4096, 4096, 4096             ; $0E..$11 BGChar0..3 (MirrorWarp 4096 B each)
+  dw 2048, 2048, 2048                   ; $12..$14 ObjChar0/2/3 (2048 B each)
   dw 2048                               ; $15 NMI_UploadDarkWorldMap
   dw 512                                ; $16 NMI_UploadGameOverText
   dw 512, 512                           ; $17..$18 PegTiles / StarTiles
@@ -328,10 +331,16 @@ Slot1_LegacyWram7FAddr:
   else
     dw $0000
   endif
+  if defined("SKY_LOOMI_WRAM_DEFINED")
+    assert (SkyLoomi_VramState>>16) == $7F
+    dw SkyLoomi_VramState&$FFFF         ; 9 = SkyLoomi ($7F5AD8)
+  else
+    dw $0000
+  endif
 assert pc()-Slot1_LegacyWram7FAddr == !Slot1Owner_Count*2
 
 Slot1_ChunkBytes:
-  dw 0, 256, 256, 256, 256, 256, 256, 256, 256
+  dw 0, 256, 256, 256, 256, 256, 256, 256, 256, 256
 assert pc()-Slot1_ChunkBytes == !Slot1Owner_Count*2
 
 ; ---------------------------------------------------------
@@ -496,7 +505,7 @@ NmiArbiter_RunSlot1:
 
 .owner_ready
   SEP #$20
-  BRA .have_owner
+  BRL .have_owner
 
 .scan_legacy
   ; Fallback: unrolled 6-lane legacy *_VramState check in FastROM $E8 (M=8, X=16)
@@ -539,6 +548,11 @@ NmiArbiter_RunSlot1:
   if defined("ABYSS_GBC_ENEMIES_WRAM_DEFINED")
     LDA.l AbyssGbcEnm_VariantsVramState : BPL +
       LDX.w #8 : BRL .adopt_legacy
+    +
+  endif
+  if defined("SKY_LOOMI_WRAM_DEFINED")
+    LDA.l SkyLoomi_VramState : BPL +
+      LDX.w #9 : BRL .adopt_legacy
     +
   endif
   BRL .idle_chain_korok
@@ -641,7 +655,8 @@ endif
   dw .call_mmhms
   dw .call_mapleevent
   dw .call_abyss_enm
-  dw .call_none, .call_none, .call_none, .call_none, .call_none, .call_none, .call_none
+  dw .call_sky_loomi
+  dw .call_none, .call_none, .call_none, .call_none, .call_none, .call_none
 
 .call_guard
 if defined("HYLIAN_GUARD_NMI_UPLOAD")
@@ -702,6 +717,14 @@ endif
 .call_abyss_enm
 if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
   JSL AbyssGbcEnm_ArbiterStage
+  JMP .after_stage
+else
+  BRA .call_none
+endif
+
+.call_sky_loomi
+if defined("SKY_LOOMI_NMI_UPLOAD") && !SKY_LOOMI_NMI_UPLOAD == 1
+  JSL SkyLoomi_ArbiterStage
   JMP .after_stage
 else
   BRA .call_none

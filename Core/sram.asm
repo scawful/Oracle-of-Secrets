@@ -341,7 +341,7 @@ Boots                   = $7EF355   ; 1=Pegasus Shoes (also needs Ability bit)
 Flippers                = $7EF356   ; 1=Have
 MoonPearl               = $7EF357   ; 1=Have
 WolfMask                = $7EF358   ; 1=Have
-Sword                   = $7EF359   ; 1=Fighter, 2=Master, 3=Tempered, 4=Golden
+Sword                   = $7EF359   ; 1=Fighter, 2=Meadow, 3=Greatblade/Tempered, 4=Master
 Shield                  = $7EF35A   ; 1=Fighter, 2=Fire, 3=Mirror
 Armor                   = $7EF35B   ; 0=Green, 1=Blue, 2=Red
 
@@ -502,6 +502,7 @@ Part00Flags             = $7EF30F
 !Part00_DeathPending       = $04  ; respawned in the house after a death: say B2 ($203)
 !Part00_Revisit            = $08  ; house entered again after B: talking gives B2
 !Part00_ImpaJoined         = $10  ; Impa joined on Loom Beach ($7EF3CC == #$01)
+!Part00_BoatExited         = $20  ; left boat cabin $00E9 onto OW $30: Part 0 rain cleared outdoors (storm bit kept)
 
 ; ---------------------------------------------------------
 ; Magic Ring Save Block ($7EF3A1-3A6)
@@ -557,7 +558,7 @@ EonOwlFlags             = $7EF3A7
 !EonOwl_ArrivalTalked      = $01  ; bit 0 - first Abyss appearance done
 !EonOwl_SwordTalked        = $02  ; bit 1 - second Abyss appearance ($E6) done
 !EonOwl_KaeporaTalked      = $04  ; bit 2 - Kaepora ($0E) talk done
-!EonOwl_SoaringTaught      = $08  ; bit 3 - windmill Owl ($63) taught Soaring
+!EonOwl_AbyssSoaringTaught = $08  ; bit 3 - windmill Owl ($63) taught Abyss Soaring
 
 ; ---------------------------------------------------------
 ; Water Gate States ($7EF411)
@@ -588,6 +589,8 @@ ReservedSave            = $7EF3CB
 
 ; ---------------------------------------------------------
 ; Player Name ($7EF3D9-3E4) - US 6 characters, 16-bit each
+; MQ-09 audit: keep these exact offsets; file-menu + save copy
+; assume the vanilla US 12-byte name block ending at $7EF3E4.
 ; ---------------------------------------------------------
 PlayerName1L            = $7EF3D9
 PlayerName1H            = $7EF3DA
@@ -601,15 +604,18 @@ PlayerName5L            = $7EF3E1
 PlayerName5H            = $7EF3E2
 PlayerName6L            = $7EF3E3
 PlayerName6H            = $7EF3E4
+assert PlayerName1L == $7EF3D9 && PlayerName6H == $7EF3E4, "PlayerName block drifted"
 
 ; ---------------------------------------------------------
 ; Valid Save Marker ($7EF3E5-3E6) - fixed $55AA signature
-; (Actual SRAM checksum lives at $7EF4FE-4FF)
+; (Actual inverse checksum lives at $7EF4FE-4FF = SaveInverseChecksum*)
+; SaveChecksum* is a legacy alias for the $55AA marker, NOT the word sum.
 ; ---------------------------------------------------------
 SaveValidMarkerL        = $7EF3E5
 SaveValidMarkerH        = $7EF3E6
 SaveChecksumL           = SaveValidMarkerL
 SaveChecksumH           = SaveValidMarkerH
+assert SaveValidMarkerL == $7EF3E5 && SaveValidMarkerH == $7EF3E6, "SaveValidMarker drifted"
 
 ; ---------------------------------------------------------
 ; Games Played Per Dungeon ($7EF3E7-3FF, indexed by $040C)
@@ -638,9 +644,10 @@ GamesCurrentSegment     = $7EF403
 DeathsMaxed             = $7EF405
 DeathCountTotal         = $7EF405
 
-; Inverse checksum
+; Inverse checksum (word sum target $5A5A; not the $55AA marker)
 SaveInverseChecksumL    = $7EF4FE
 SaveInverseChecksumH    = $7EF4FF
+assert SaveInverseChecksumL == $7EF4FE, "SaveInverseChecksum drifted"
 
 ; =========================================================
 ; 9. FOLLOWER SYSTEM ($7EF3CC-D3)
@@ -890,7 +897,7 @@ ItemBindingSavedX       = $7EF3BB
 ; receipt destination, vanilla new-file clear, five-page save + checksum.
 ; Bit7 clear = old save: Menu/menu_equipment.asm SwordSlots_Sync migrates it
 ; (story := Sword if 1..4), never granting the heavy sword.
-SwordStoryBlade    = $7EF3BC  ; 0 none, 1 Meadow, 2+ Master levels
+SwordStoryBlade    = $7EF3BC  ; 0 none, 1 Fighter, 2-3 Meadow, 4 Master
 SwordSlotFlags     = $7EF3BD  ; bit0 heavy owned, bit1 heavy equipped,
                               ; bit2 heavy reforged (clear = broken), bits3-5
                               ; worn tunic (0 follow Armor, 1-3 green/blue/red;
@@ -1133,13 +1140,13 @@ FaroresWindAnchorFlags      = $7EF465
 assert ClockworkBeetleOwned == $7EF45A
 assert FaroresWindAnchorFlags+1 <= $7EF49F, "Col 21 items SRAM overlapped $7EF49F"
 
-; Equipment 3x3 Extra Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity) &
+; Equipment 3x3 Extra Masks (#7 Goron, #8 Frog, #9 Fierce Deity) &
 ; Extra Magic Rings (#7 Mana, #8 Charge, #9 Whisp) ($7EF466..$7EF46A).
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
 ; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
 ; Strictly after Col 21 Main Items ($7EF45A..$7EF465).
 !EQUIP_EXTRA_SRAM_DEFINED   = 1
-StalfosMaskOwned            = $7EF466 ; exact $01 = owned (BoundMask=$07, CurrentMask=$0B)
+GoronMaskOwned              = $7EF466 ; exact $01 = owned (BoundMask=$07, CurrentMask=$0B)
 FrogMaskOwned               = $7EF467 ; exact $01 = owned (BoundMask=$08, CurrentMask=$0C)
 FierceDeityMaskOwned        = $7EF468 ; exact $01 = owned (BoundMask=$09, CurrentMask=$0D)
 FOUNDRINGS_EX               = $7EF469 ; bitfield: $01=Mana, $02=Charge, $04=Whisp (found)
@@ -1148,7 +1155,7 @@ MAGICRINGS_EX               = $7EF46A ; bitfield: $01=Mana, $02=Charge, $04=Whis
 !RingEx_Charge              = $02
 !RingEx_Whisp               = $04
 !RingEx_AllMask             = $07
-assert StalfosMaskOwned == $7EF466 && MAGICRINGS_EX == $7EF46A
+assert GoronMaskOwned == $7EF466 && MAGICRINGS_EX == $7EF46A
 
 ; OOSD Expanded Dungeon IDs ($20..$3E, 16 additional even IDs = 32 dungeons total).
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
@@ -1178,6 +1185,21 @@ SkyQuestFlags                 = $7EF484
   !SkyQuest_D8GateOpen        = $04 ; bit 2 - OW $87 Ent 0x29 Wind-Bell seal shattered by Tempest Harp
   !SkyQuest_BossBlowoutDone   = $08 ; bit 3 - D8 $0096 Twin Cloud Mantas intro blowout completed
 assert SkyQuestFlags+1 <= $7EF49F, "SkyQuest SRAM overlapped $7EF49F"
+; Toto Ranch Cucco Roundup ($7EF485), Sprites/NPCs/ranch_cucco_roundup.asm.
+; Allocated 2026-11-28 from FreeBlock_Dreams inside the vanilla five-page save
+; checksum ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; decisions.org named $7EF310 (FreeBlock_Items), but $7EF300-$7EF33F is also
+; the vanilla OW event-flag row for special areas $80-$BF ($7EF280,X), and only
+; $A0-$BF is remapped (Overworld/lyra_tail_events.asm): Lyra Sea map $90 would
+; share $7EF310. $7EF484 is claimed by SkyQuestFlags on agy/sky-arc-* branches.
+!CUCCO_ROUNDUP_SRAM_DEFINED = 1
+TotoCuccoRoundupFlags         = $7EF485
+  !CuccoRoundup_EastPen      = $01 ; bit 0 - East Coop Pen Cucco is home
+  !CuccoRoundup_WestPaddock  = $02 ; bit 1 - West Crop Paddock Cucco is home
+  !CuccoRoundup_SouthCorner  = $04 ; bit 2 - SE Crop Corner Cucco is home
+  !CuccoRoundup_All          = $07
+  !CuccoRoundup_RunnerRematch = $08 ; bit 3 - Running Man ($74) Bunny Hood rematch prize claimed
+assert TotoCuccoRoundupFlags+1 <= $7EF49F, "TotoCuccoRoundupFlags overlapped $7EF49F"
 
 ; =========================================================
 ; Jabu offering route & OOA water level state.

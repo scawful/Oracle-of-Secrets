@@ -2,6 +2,7 @@
 ;
 ; Hurts Link like spike floor, except:
 ;   - Garo Master form ($02B2 == $08, Masks/all_masks.asm mask list)
+;   - Goron Link form ($02B2 == $0B, Masks/goron_mask.asm)
 ;   - airborne: feather / cape hop ($5D == $02)
 ;   - Deku hover ($5D == $0A, set by PrepareQuakeSpell in Masks/mask_routines.asm)
 ;   - riding a minecart ($35, !LinkInCart in Sprites/Objects/minecart.asm)
@@ -26,6 +27,7 @@ TileBehavior_HotFloor:
 {
   SEP #$20
   LDA.w $02B2 : CMP.b #$08 : BEQ .safe ; Garo Master form
+                CMP.b #$0B : BEQ .safe ; Goron Link form
   LDA.b $5D   : CMP.b #$02 : BEQ .safe ; feather / cape hop
                 CMP.b #$0A : BEQ .safe ; Deku hover
   LDA.b $35   : BNE .safe              ; minecart rider

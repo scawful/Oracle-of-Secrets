@@ -1,6 +1,6 @@
 ; =========================================================
-; Twin Cloud Mantas helpers in the bank $73 boss slot (after BossFx; the D8
-; slots in bank $2E and the D8 part of bank $6B are full). JSL from
+; Twin Cloud Mantas helpers in the bank $76 wardrobe tail ($76F060..$76FFFF,
+; Oracle_main.asm; the D8 slots in bank $2E are full). JSL from
 ; Sprites/Bosses/d8_boss_draw.asm through the |$800000 mirror.
 ; =========================================================
 
@@ -477,5 +477,173 @@ D8Intro_LandGate:
   .hold
   PLX
   LDA.b #$0C : STA.b $4B
+  RTL
+}
+
+; ---- Moved from d8_boss_ground.asm (bank $77 tail is full). ----
+; Sprite_D8Boss_Draw combat (after the minis). M=8 X=8, DBR=$2E. 6 OAM slots
+; from region C while a strike is live.
+Manta_DrawBolt_Long:
+{
+  LDA.l Manta_BoltTmr : BNE + : RTL : +
+  PHX : PHY
+  JSL Manta_BoltCenter_Long
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
+  LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+  SEP #$20
+  LDA.l Manta_BoltTmr : CMP.b #!Bolt_Strike+1 : BCS + : BRL .strike : +
+    LDA.b #$AA : STA.b $08               ; ring
+    LDA.b #$2D : STA.b $0C               ; SP-6 gold (wing drafts are SP-3 blue)
+    JSR Manta_BoltEmit
+    LDA.l Manta_BoltTmr : CMP.b #!Bolt_Steady : BCC .reticle
+    LDA.b $1A : AND.b #$02 : BNE .reticle : BRL .done
+    .reticle
+    ; Corner offset d = 8 + (timer - 8) / 2; 8x8 corner tiles of the star.
+    LDA.l Manta_BoltTmr : SEC : SBC.b #!Bolt_Strike : LSR A : CLC : ADC.b #$08 : STA.b $0A
+    LDA.b #$2B : STA.b $0C               ; SP-5 flash
+    LDX.b #$03
+    .corner
+      REP #$20
+      LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0004 : STA.b $04
+      LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0004 : STA.b $06
+      LDA.b $0A : AND.w #$00FF : STA.b $0E
+      TXA : AND.w #$0001 : BNE +
+        LDA.b $04 : SEC : SBC.b $0E : BRA ++
+      + : LDA.b $04 : CLC : ADC.b $0E
+      ++ : STA.b $04
+      TXA : AND.w #$0002 : BNE +
+        LDA.b $06 : SEC : SBC.b $0E : BRA ++
+      + : LDA.b $06 : CLC : ADC.b $0E
+      ++ : STA.b $06
+      SEP #$20
+      LDA.l Manta_BoltCornerChr, X : STA.b $08
+      JSR Manta_BoltEmit8
+      DEX : BPL .corner
+    BRA .done
+  .strike
+    LDA.b #$C8 : STA.b $08               ; burst at the spot
+    LDA.b #$2B : STA.b $0C
+    JSR Manta_BoltEmit
+    LDX.b #$04
+    .bolt
+      REP #$20
+      LDA.b $06 : SEC : SBC.w #$0010 : STA.b $06
+      SEP #$20
+      LDA.b #$AC : STA.b $08             ; forked spine, flipped per piece and frame
+      TXA : EOR.b $1A : AND.b #$01 : ASL #6 : ORA.b #$2B : STA.b $0C
+      JSR Manta_BoltEmit
+      DEX : BNE .bolt
+  .done
+  PLY : PLX
+  RTL
+}
+
+Manta_BoltCornerChr: db $A8, $A9, $B8, $B9 ; TL, TR, BL, BR quarter of the star
+
+; One piece: $04/$06 screen X/Y (words), $08 tile, $0C props, into the boss's
+; OAM block (slot $0D; Manta_EmitOamSized clips and caps). Clobbers Y.
+Manta_BoltEmit8:
+  STZ.b $09
+  BRA Manta_BoltEmitSized
+Manta_BoltEmit:
+  LDA.b #$02 : STA.b $09
+Manta_BoltEmitSized:
+  JSL Manta_EmitOamSized_Long|$800000
+  RTS
+
+; BGR15. Room sky: $7EAF, $7FD3, $7FF7 (!SKY_ROOM_COLOR1-3).
+Manta_EclipseSky: dw $2866, $34A9, $450D ; dim violet
+Manta_StormSky:  dw $38E6, $4D8B, $5E51 ; navy, slate, grey-blue
+Manta_GoldenSky: dw $32DF, $4B7F, $67FF ; amber, gold, cream
+
+
+; =========================================================
+; Room entry palette guard (called from Sprite_D8Boss_Long while SprAction is
+; the intro; on a door entry only from the scroll on, $B0 >= 8). Prep writes
+; only the target rows ($7EC3xx/$7EC4xx); the room's own palette loads then
+; overwrite them during the transition. The sprite loop runs after the
+; submodule each frame, so putting the rows back here lands them in the same
+; NMI. M=8, any X/DBR.
+; Out: carry set = the caller reloads target and live rows (D8Boss_LoadPalettes).
+; While the warp (Module07_15) fades in, or the live rows are all black, the
+; fade adds the target rows onto the live ones: only the target rows are
+; written (live too would double them) and the live rows are left to the fade.
+D8Boss_GuardIntroPalettes_Long:
+{
+  PHP
+  REP #$20
+  LDA.l D8Boss_SolarPal+4    : CMP.l $7EC4C4 : BNE .wrong
+  LDA.l D8Boss_GalePal+4     : CMP.l $7EC464 : BNE .wrong
+  LDA.l D8Boss_SolarBg2Pal+4 : CMP.l $7EC3A4 : BNE .wrong
+  LDA.b $10 : CMP.w #$1507 : BEQ .ok        ; $10/$11 = module 7, warp $15
+  LDA.l D8Boss_SolarPal+4    : CMP.l $7EC6C4 : BNE .reload
+  LDA.l D8Boss_GalePal+4     : CMP.l $7EC664 : BNE .reload
+  LDA.l D8Boss_SolarBg2Pal+4 : CMP.l $7EC5A4 : BNE .reload
+  .ok
+  PLP : CLC : RTL
+  .wrong
+  LDA.b $10 : CMP.w #$1507 : BEQ .targets
+  LDA.l $7EC6C4 : ORA.l $7EC664 : ORA.l $7EC5A4 : BEQ .targets
+  .reload
+  PLP : SEC : RTL
+  .targets
+  PLP
+  JML D8Boss_LoadTargetPalettes_Long
+}
+
+;---------------------------------------------------------
+; Orb spawn point (from Manta_SpawnOrbAtLink, M=16, any X/DBR). An orb leaves
+; the Manta's centre+8; with Link standing on that spot (riding her, near her
+; centre) it would be on him the frame it appears: no flight to read, no step
+; aside, no Mirror turn. Then it starts 40 px above his centre instead and
+; falls on him (2-3 px/f): face up with the Mirror or sidestep 15 px.
+; In/out: $00/$02 = spawn X/Y.
+Manta_OrbSpawnPoint_Long:
+{
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #24 : BCS .out
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #32 : BCS .out
+    LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
+    LDA.b $20 : SEC : SBC.w #28 : STA.b $02 ; centre ($20+12) - 40
+  .out
+  RTL
+}
+
+; Writes only the boss target rows (SP-6, SP-3, BG row 5 at $7EC3xx/$7EC4xx);
+; the live rows follow through the transition or the guard. Prep calls it: at
+; Prep the old room (door) or the fade (warp) still owns the screen. Any M/X/DBR,
+; P preserved; out: carry clear.
+D8Boss_LoadTargetPalettes_Long:
+{
+  PHP
+  REP #$30
+  PHX
+  LDX.w #$001E
+  .loop
+    LDA.l D8Boss_SolarPal, X    : STA.l $7EC4C0, X
+    LDA.l D8Boss_GalePal, X     : STA.l $7EC460, X
+    LDA.l D8Boss_SolarBg2Pal, X : STA.l $7EC3A0, X
+    DEX #2
+    CPX.w #$0002 : BCS .loop
+  PLX
+  PLP : CLC : RTL
+}
+
+; A hit while Link rides a Manta or the pad keeps the damage, hop and stun but
+; not the slide: the recoil aims away from the boss slot (not the attacker) and
+; ~30 px of it throws him off the Gale's 64x48 back into a second, fall hit.
+; Any M/X/DBR; A/P preserved.
+Manta_KeepLinkOnCarrier_Long:
+{
+  PHP : PHA
+  SEP #$20
+  LDA.l Manta_RideState : BEQ +
+    STZ.b $27 : STZ.b $28
+  +
+  PLA : PLP
   RTL
 }

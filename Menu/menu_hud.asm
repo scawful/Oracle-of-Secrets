@@ -428,7 +428,7 @@ endif
 if defined("EXTRA_MASKS_DEFINED")
   CMP.w #$000B : BCC .legacy_form_check
   CMP.w #$000E : BCS .y_item
-    CLC : ADC.w #$0018 : TAX             ; $0B->$23 Stalfos, $0C->$24 Frog, $0D->$25 Fierce Deity
+    CLC : ADC.w #$0018 : TAX             ; $0B->$23 Goron, $0C->$24 Frog, $0D->$25 Fierce Deity
     RTS
   .legacy_form_check
 endif
@@ -903,8 +903,9 @@ FloorIndicator:
 
   ; Check the world state
   LDA   $7EF3C5 : CMP.b #$02 : BCS .no_rain_state
-    ; cause the ambient rain sound to occur (indoor version)
-    LDA.b #$05 : STA $012D
+    ; Ambient: $03 rain in the Part 0 boat rooms, else $05 stop
+    ; (Overworld/weather_system.asm). Same 5 bytes as LDA #$05 : STA $012D.
+    JSL Weather_FloorIndicatorSFX1 : NOP
   .no_rain_state
   REP #$20
   .not_floor_1F

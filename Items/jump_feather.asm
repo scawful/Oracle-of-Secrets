@@ -165,7 +165,8 @@ CheckIfJumpingForSpikeDamage:
 if defined("EXTRA_MASKS_DEFINED")
   LDA.l RingSlot1 : CMP.b #!RingID_Whisp : BEQ .airborne
 endif
-    LDA.w .spike_floor_damage, Y : STA.w $0373
+    ; Bank $5F has no $0000-$1FFF WRAM mirror in LoROM; use 24-bit $7E0373.
+    LDA.w .spike_floor_damage, Y : STA.l $7E0373
   .airborne
   PLB
   RTL
@@ -337,7 +338,19 @@ FeatherFlip_IsActive:
 ; Preserves A, X, Y, P, DBR.
 FeatherFlip_FrameTick:
 {
-  PHP : REP #$30 : PHA : PHX : PHY : SEP #$30
+  PHP : REP #$20 : PHA
+  ; Fast idle exit before saving X/Y when initialized & inactive; tail-call RocsCape cleanly.
+  LDA.l FeatherFlip_Marker : CMP.w #!FEATHER_FLIP_MAGIC : BNE .full
+  SEP #$20
+  LDA.l FeatherFlip_Timer : ORA.l FeatherFlip_Active : BNE .full
+  REP #$20 : PLA : PLP
+if defined("ROCS_CAPE_DEFINED")
+  JML RocsCape_FrameTick|$800000
+else
+  RTL
+endif
+.full
+  REP #$30 : PHX : PHY : SEP #$30
   ; Cold-init marker safely if uninitialized
   LDA.l FeatherFlip_Marker   : CMP.b #(!FEATHER_FLIP_MAGIC&$FF) : BNE .clear_and_exit
   LDA.l FeatherFlip_Marker+1 : CMP.b #(!FEATHER_FLIP_MAGIC>>8)  : BNE .clear_and_exit
@@ -360,7 +373,7 @@ FeatherFlip_FrameTick:
 
   .done
 if defined("ROCS_CAPE_DEFINED")
-  JSL RocsCape_FrameTick
+  JSL RocsCape_FrameTick|$800000
 endif
   REP #$30 : PLY : PLX : PLA : PLP
   RTL
@@ -395,10 +408,15 @@ if defined("TAP_ROLL_DEFINED")
   JSL TapRoll_IsActive : BCC .chk_roll_disarm
     JML TapRoll_DrawPose
   .chk_roll_disarm
-  LDA.l TapRoll_Marker   : CMP.b #(!TAP_ROLL_MAGIC&$FF) : BNE .vanilla
-  LDA.l TapRoll_Marker+1 : CMP.b #(!TAP_ROLL_MAGIC>>8)  : BNE .vanilla
-  LDA.l TapRoll_Active : BEQ .vanilla
+  LDA.l TapRoll_Marker   : CMP.b #(!TAP_ROLL_MAGIC&$FF) : BNE .chk_goron_pose
+  LDA.l TapRoll_Marker+1 : CMP.b #(!TAP_ROLL_MAGIC>>8)  : BNE .chk_goron_pose
+  LDA.l TapRoll_Active : BEQ .chk_goron_pose
     LDA.b #$00 : STA.l TapRoll_State : STA.l TapRoll_Timer : STA.l TapRoll_Active
+endif
+.chk_goron_pose
+if defined("GORON_MASK_DEFINED")
+  LDA.w !CurrentMask : CMP.b #$0B : BNE .vanilla
+    JML Goron_DrawPose
 endif
   .vanilla
   REP #$30

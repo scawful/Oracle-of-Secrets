@@ -107,6 +107,11 @@ RocsCape_IsActive:
   REP #$20 : PLA : PLP : CLC : RTL
 }
 
+; Long entry for Dungeons/sky_elevation.asm (Bank $64).
+RocsCape_ContextEligible_Long:
+  JSR RocsCape_ContextEligible_Near
+  RTL
+
 ; ------------------------------------------------------------------------------
 ; RocsCape_ContextEligible_Near (M=8, any DBR) — C=1 if Roc's Cape Lv2 allowed.
 ; Clobbers A.
@@ -614,20 +619,26 @@ RocsCape_DrawMantleOam_Near:
   BRL .up_down
 
 .side
-  LDA.b #$04 : JSL $0DBA80 ; 1 Region-A OAM slot strictly in front of Link's shoulder/torso
+  LDA.b #$04 : JSL $0DBA80 ; 1 Region-A OAM slot strictly in front of Link's heel
   LDY.b #$00 : LDX.b #$00
-  LDA.b #$00 : STA.b $0A   ; dx = 0 (mirrors around Link centerline x=+7.5 to dx=0 when H-flipped)
-  LDA.b #$01 : STA.b $0B   ; dy = +1
-  LDA.b #$07 : STA.b $0C
-  LDA.b $08 : CMP.b #$04 : BEQ .side_left
-    LDA.b $04 : ORA.b #$40 : BRA .side_attr ; Facing Right: H-flipped at (0, +1)
-.side_left
-    LDA.b $04                               ; Facing Left: normal at (0, +1)
-.side_attr
-  STA.b $0D
-  LDA.b #$02 : STA.b $0E
-  JSR .emit_slot
-  BRL .exit
+  LDA.b $08 : CMP.b #$04 : BNE .side_right
+    ; Facing Left: cape wraps snugly over crimson heel, feather rises behind cap (+11, +2, normal)
+    LDA.b #$0B : STA.b $0A
+    LDA.b #$02 : STA.b $0B
+    LDA.b #$07 : STA.b $0C
+    LDA.b $04  : STA.b $0D
+    LDA.b #$02 : STA.b $0E
+    JSR .emit_slot
+    BRL .exit
+.side_right
+    ; Facing Right: cape wraps snugly over crimson heel, feather rises behind cap (-11, +2, H-flipped)
+    LDA.b #-11 : STA.b $0A
+    LDA.b #$02 : STA.b $0B
+    LDA.b #$07 : STA.b $0C
+    LDA.b $04  : ORA.b #$40 : STA.b $0D
+    LDA.b #$02 : STA.b $0E
+    JSR .emit_slot
+    BRL .exit
 
 .up_down
   LDA.b $08 : BNE .down
@@ -636,9 +647,9 @@ RocsCape_DrawMantleOam_Near:
     LDA.b #$07 : STA.b $09
     BRA .emit_wings
 .down
-    ; Facing Down ($02): Region B ($0DBA84) strictly behind Link at +1 + bob
+    ; Facing Down ($02): Region B ($0DBA84) strictly behind Link at +5 + bob
     LDA.b #$08 : JSL $0DBA84
-    LDA.b #$01 : CLC : ADC.b $06 : STA.b $09
+    LDA.b #$05 : CLC : ADC.b $06 : STA.b $09
 .emit_wings
   LDY.b #$00 : LDX.b #$00
 
@@ -763,9 +774,10 @@ RocsCape_LinkDmaPrefix:
 {
   LDA.l RocsCape_State
   JSL RocsCape_IsActive : BCS .active
-if defined("TAP_ROLL_DEFINED")
+  ; Unconditional: Oracle_main.asm includes this file before Items/all_items.asm,
+  ; so !TAP_ROLL_DEFINED does not exist yet here and a defined() guard is always
+  ; false. That guard dropped Tap-Roll (and Mermaid) Link DMA from the chain.
   JML TapRoll_LinkDmaPrefix
-endif
 .native_fallback
   LDA.b #$FF : STA.l !FlipRoll_UploadedTag
   LDY.w #$4100 : STY.w $2116

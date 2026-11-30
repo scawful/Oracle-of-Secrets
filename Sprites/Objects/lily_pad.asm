@@ -13,10 +13,14 @@
 ;     Pad movement is added to Link. Stepping onto a walkable shore tile
 ;     (KORL shore table) dismounts in place. A solid/cliff/pit under the
 ;     feet restores the last on-pad position instead of sticking.
-;   - Gust Jar recoil: while Link is aboard (SprMiscA != 0), one impulse per
-;     Gust Blast (!GustJarState==2), opposite !GustJarDir, speed =
-;     min(tier,3)*2 px/frame (2/4/6). Inhale (!GustJarState==1) builds tier
-;     without premature recoil. Glide decays by 1 px/frame.
+;   - Gust Jar:
+;       * Aboard (SprMiscA != 0): one impulse per Gust Blast (!GustJarState==2),
+;         opposite !GustJarDir, speed = min(tier,3)*2 px/frame (2/4/6). Inhale
+;         (!GustJarState==1) builds tier without premature recoil.
+;       * From shore (SprMiscA == 0): inhale with !GustJarFlags bit 0 set and the
+;         pad center inside Link's forward cone (4..64 px, |perp| <= 24) pulls
+;         the pad toward Link each frame (same axis as blast recoil). Shore
+;         blasts never shove an unoccupied pad. Glide decays by 1 px/frame.
 ;   - Draw: 12 8x8 tiles (32x24) from CHR $42/$43/$52/$53 (row 2 reuses V-flipped
 ;     $42/$43 so VRAM $47C0 / CHR $7C/$7D stays untouched for vanilla $6C shadow),
 ;     OAM priority under Link (Region B, priority 2, universal OAM palette 1:
@@ -125,20 +129,88 @@ Sprite_LilyPad_Main:
 }
 
 ; ------------------------------------------------------------------------------
-; One recoil impulse per Gust Blast (!GustJarState == 2) while Link is aboard.
-; Opposite of !GustJarDir. Inhale (state == 1) charges tier without recoiling.
+; Gust Jar: shore inhale pulls the pad toward Link; aboard blast recoils once.
+; Opposite of !GustJarDir in both cases (pad in the forward cone moves to Link).
 ; ------------------------------------------------------------------------------
 LilyPad_Gust:
 {
-  LDA.w SprMiscA, X : BEQ .idle
-  LDA.w !LilyGustState : CMP.b #$02 : BNE .idle
+  LDA.w SprMiscA, X : BNE .aboard
+
+  ; Shore inhale: continuous suction while wind signal is live and pad is in cone.
+  LDA.w !LilyGustState : CMP.b #$01 : BNE .shore_idle
+  LDA.w !LilyGustFlags : AND.b #$01 : BEQ .shore_idle
+  JSR LilyPad_InInhaleCone : BCC .shore_idle
+  JSR LilyPad_Impulse
+  RTS
+.shore_idle
+  STZ.w SprMiscB, X
+  RTS
+
+.aboard
+  LDA.w !LilyGustState : CMP.b #$02 : BNE .aboard_idle
   LDA.w SprMiscB, X : BNE .done
   LDA.b #$01 : STA.w SprMiscB, X
   JSR LilyPad_Impulse
   RTS
-.idle
+.aboard_idle
   STZ.w SprMiscB, X
 .done
+  RTS
+}
+
+; C=1 when pad center sits in Link's Gust Jar forward cone (4..64, |perp|<=24).
+; Mouth at (LinkX+8, LinkY+12). Pad center = (SprX+16, SprY+12) for the 32x24 deck.
+LilyPad_InInhaleCone:
+{
+  LDA.w SprX, X : STA.b $00
+  LDA.w SprXH, X : STA.b $01
+  LDA.w SprY, X : STA.b $02
+  LDA.w SprYH, X : STA.b $03
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #$0010 : STA.b $00
+  LDA.b $02 : CLC : ADC.w #$000C : STA.b $02
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $04
+  LDA.b $00 : SEC : SBC.b $04 : STA.b $08
+  LDA.b $20 : CLC : ADC.w #$000C : STA.b $04
+  LDA.b $02 : SEC : SBC.b $04 : STA.b $0A
+  SEP #$20
+  LDA.w !LilyGustDir
+  BEQ .up
+  CMP.b #$02 : BEQ .down
+  CMP.b #$04 : BEQ .left
+  REP #$20
+  LDA.b $08 : STA.b $04
+  LDA.b $0A
+  BRA .axes
+.up
+  REP #$20
+  LDA.w #$0000 : SEC : SBC.b $0A : STA.b $04
+  LDA.b $08
+  BRA .axes
+.down
+  REP #$20
+  LDA.b $0A : STA.b $04
+  LDA.b $08
+  BRA .axes
+.left
+  REP #$20
+  LDA.w #$0000 : SEC : SBC.b $08 : STA.b $04
+  LDA.b $0A
+.axes
+  BPL .perp_pos
+    EOR.w #$FFFF : INC A
+.perp_pos
+  STA.b $0C
+  LDA.b $04 : BMI .outside
+  CMP.w #$0004 : BCC .outside
+  CMP.w #$0041 : BCS .outside
+  LDA.b $0C : CMP.w #$0019 : BCS .outside
+  SEP #$20
+  SEC
+  RTS
+.outside
+  SEP #$20
+  CLC
   RTS
 }
 

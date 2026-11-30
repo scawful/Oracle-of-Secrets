@@ -32,10 +32,20 @@
 
 %Set_Sprite_Properties(Sprite_Collectible_Prep, Sprite_Collectible_Long)
 
-; Sword warp home (Forest of Dreams sword, DW $58 -> LW $2A).
-SwordWarp_VictorySpinLong       = $07A7B0 ; Link_AnimateVictorySpin_long
-SwordWarp_TerminateInteractives = $09AC6B ; Ancilla_TerminateSelectInteractives
-!SwordWarp_CacheRoom = $0150              ; any room $0128-$017F (not an entrance)
+; Abyss intro return home (DW $5A Girl Maku -> Old Maku Grove $80).
+; decisions.org 2026-11-22: Girl Maku sends Link home; sword pickup is items only.
+; SprMiscB steps: 0 spin, 1 sword-up, 2 hold, 3 flash, 4 go.
+AbyssIntro_VictorySpinLong       = $07A7B0 ; Link_AnimateVictorySpin_long
+AbyssIntro_TerminateInteractives = $09AC6B ; Ancilla_TerminateSelectInteractives
+!AbyssIntro_CacheRoom = $0150              ; any room $0128-$017F (not an entrance)
+; Legacy aliases (mid-warp SprAction 4..8 still reach the shared engine).
+SwordWarp_VictorySpinLong       = AbyssIntro_VictorySpinLong
+SwordWarp_TerminateInteractives = AbyssIntro_TerminateInteractives
+!SwordWarp_CacheRoom = !AbyssIntro_CacheRoom
+; Direct ROM entry points for in-scene Fighter Sword + Shield sync on pickup.
+!SwordShield_DecompressSwordGfx  = $00D2C8
+!SwordShield_DecompressShieldGfx = $00D308
+!SwordShield_PalettesLoadSword   = $1BED03
 
 Sprite_Collectible_Long:
 {
@@ -174,131 +184,25 @@ Sprite_Collectible_Main:
   {
     %PlayAnimation(0,0,1)
     JSL Sprite_Move
+    LDA.l MoonPearl : BEQ +       ; Cursed Link can see the gear but cannot take it.
     JSL Sprite_CheckDamageToPlayer : BCC +
       LDY.b #$00 : STZ $02E9
       JSL Link_ReceiveItem
-      ; Keep the slot: the sword-warp scene runs once the receipt ends
-      ; (Sprite_CheckActive skips this sprite while SprFreeze is set).
-      LDA.b #$04 : STA.w SprAction, X
+      JSR SwordShield_SyncEquippedGear
+      ; Items only (decisions.org 2026-11-22). Girl Maku on $5A sends Link home.
+      STZ.w SprState, X
     +
     RTS
   }
 
-  ; -------------------------------------------------------
-  ; Sword warp home (decisions.org "Intro Abyss exit: the sword cuts Link
-  ; home"): spin, sword up, white flash, then an overworld reload onto the
-  ; Maku Tree area ($2A) through the house-exit cache path. No vanilla bytes.
-
-  ; 4: Link spins the new sword (Underworld_StartVictorySpin $029C93,
-  ; without its module).
+  ; Legacy SprAction 4..8 trampolines (mid-warp saves). SprMiscB owns the step.
   SwordWarp_Spin:
-  {
-    LDA.b $10 : CMP.b #$09 : BNE .wait
-    LDA.b $5D : ORA.b $4D : BNE .wait ; default state, no recoil
-      LDA.b #$01 : STA.w $0FFC        ; no menu during the scene
-      STZ.w $02E4
-      LDA.b #$02 : STA.b $2F          ; face the camera
-      PHX
-      JSL SwordWarp_VictorySpinLong
-      JSL SwordWarp_TerminateInteractives
-      JSL AncillaAdd_VictorySpin
-      PLX
-      INC.w SprAction, X
-    .wait
-    RTS
-  }
-
-  ; 5: spin over: hold the sword up (Underworld_RunVictorySpin $029CAD).
   SwordWarp_SwordUp:
-  {
-    LDA.b $5D : BNE .wait
-      LDA.b #$01 : STA.w $02E4        ; Link stays put from here
-      STA.w $03EF                     ; sword-up pose
-      STA.w $037B                     ; no damage while he cannot move
-      LDA.b #$2C : STA.w $012E        ; SFX2 sword up
-      LDA.b #$20 : STA.w SprTimerA, X
-      INC.w SprAction, X
-    .wait
-    RTS
-  }
-
-  ; 6: hold, then the slash and the flash start.
   SwordWarp_Hold:
-  {
-    LDA.w SprTimerA, X : BNE .wait
-      LDA.b $9A : STA.w SprMiscA, X   ; color math to restore before the load
-      LDA.b #$01 : STA.w $012E        ; SFX2 slash
-      LDA.b #$20 : STA.w SprTimerA, X
-      INC.w SprAction, X
-    .wait
-    RTS
-  }
-
-  ; 7: white ramp: add fixed color 0 -> 31 to every layer and the backdrop.
   SwordWarp_Flash:
-  {
-    LDA.b #$20 : SEC : SBC.w SprTimerA, X : CMP.b #$20 : BCC +
-      LDA.b #$1F
-    +
-    STA.b $00
-    LDA.b #$3F : STA.b $9A
-    LDA.b $00 : ORA.b #$20 : STA.b $9C
-    LDA.b $00 : ORA.b #$40 : STA.b $9D
-    LDA.b $00 : ORA.b #$80 : STA.b $9E
-    LDA.w SprTimerA, X : BNE .wait
-      LDA.b #$08 : STA.w SprTimerA, X ; hold the white a moment
-      INC.w SprAction, X
-    .wait
-    RTS
-  }
-
-  ; 8: warp. Module $08 with a cache room ($0128-$017F, no entrance uses
-  ; them) runs LoadCachedEntranceProperties, which reads the overworld
-  ; position from $7EC140-$7EC171 (every house exit uses this path).
   SwordWarp_Go:
   {
-    LDA.w SprTimerA, X : BEQ .go
-      RTS
-    .go
-    PHX
-    REP #$20
-    LDX.b #$30
-    .copy
-      LDA.l SwordWarp_Cache, X : STA.l $7EC140, X
-    DEX #2 : BPL .copy
-    STZ.w $0696                       ; no door tile, arrival faces down
-    STZ.w $0698
-    LDA.w #!SwordWarp_CacheRoom : STA.b $A0
-    SEP #$20
-    PLX
-
-    ; Back on Kalyxo: SavedWorld = $00 is the escape that the respawn lock
-    ; (LoadDarkWorldIntro, Overworld/overworld.asm) and the Part 0 storm
-    ; (Part0Storm_EndIfBackOnKalyxo, Overworld/storm.asm) key on.
-    LDA.b #$00 : STA.l SavedWorld
-    STZ.w $0FFF                       ; world flag (sprites and GBC hooks)
-    LDA.w $02B2 : CMP.b #$06 : BNE .not_gbc
-      LDA.b #$10 : STA.b $BC          ; normal Link graphics (gbc_form.asm)
-      STZ.w $02B2
-    .not_gbc
-
-    STZ.w $03EF
-    STZ.w $02E4
-    STZ.w $037B
-    STZ.w $0FFC
-    LDA.w SprMiscA, X : STA.b $9A
-    LDA.b #$20 : STA.b $9C
-    LDA.b #$40 : STA.b $9D
-    LDA.b #$80 : STA.b $9E
-
-    STZ.w $010A                       ; not a continue
-    STZ.w $04AA                       ; not a respawn
-    LDA.b #$80 : STA.b $13            ; forced blank for the load
-    STZ.b $9B                         ; HDMA off
-    STZ.b $11
-    STZ.b $B0
-    LDA.b #$08 : STA.b $10            ; Module $08: overworld load
-    STZ.w SprState, X
+    JSL AbyssIntro_ReturnHome_Step
     RTS
   }
 
@@ -332,24 +236,177 @@ Sprite_Collectible_Main:
 
 }
 
-; Overworld cache image ($7EC140-$7EC171, LoadCachedEntranceProperties
-; $02E5D4) for the arrival on LW $2A: Link at X $0530, Y $0AB0 (the old DW
-; $6A pad spot); the house-exit walk then steps him ~19 px down the path.
-; Scroll/trigger/VRAM words follow the ZScream exit formula
-; (scroll = pos - 120/80, trigger = pos + 7/31); camera bounds and $0AA0-3
-; as read in play on $2A (b29 flags, 2026-09-27). Recapture if $2A's size,
-; graphics or palette change.
+; Sync Fighter Sword + world Shield (DW GBC Wooden Shield / LW Fighter Shield)
+; immediately on pickup. AncillaAdd_ItemReceipt ($09:877A) skips Decompress*
+; and Palettes_Load_* for ITEMGET $00 ($02D8=$00, $72=$06), which leaves in-scene
+; tiles, palette, and SwordStoryBlade stale now that Sprite $52 stays in OW $58.
+; Entry: M/X=8, DP=$0000; preserves X/Y/DBR/P.
+SwordShield_SyncEquippedGear:
+{
+  PHP : SEP #$30 : PHB : PHX : PHY
+  LDA.b #$00 : PHA : PLB
+  JSL !SwordShield_DecompressSwordGfx
+  JSL !SwordShield_DecompressShieldGfx
+  JSL !SwordShield_PalettesLoadSword
+if !DISABLE_ITEMS == 0
+  JSL ShieldWorld_SyncBoth
+  JSL SwordSlots_Sync
+endif
+  INC.b $16
+  PLY : PLX : PLB : PLP
+  RTS
+}
+
+; -------------------------------------------------------
+; Abyss intro return home (decisions.org 2026-11-22):
+; Girl Maku on $5A drives SprMiscB through spin -> sword-up -> hold ->
+; white flash -> Module $08 reload into the outdoor grove. Shared with any sprite
+; slot (Girl Maku $9E or legacy collectible $52). M=8, X=sprite index.
+; No vanilla bytes.
+; JSL from Girl Maku ($9E) or legacy collectible SprAction 4..8.
+; PHB so AbyssIntro_Cache and local code resolve from this bank under any DBR.
+AbyssIntro_ReturnHome_Step:
+{
+  PHB : PHK : PLB
+  LDA.w SprMiscB, X
+  CMP.b #$01 : BCC .spin
+  CMP.b #$02 : BCC .sword_up
+  CMP.b #$03 : BCC .hold
+  CMP.b #$04 : BCC .flash
+  BRL .go
+
+  ; 0: Link spins (Underworld_StartVictorySpin $029C93 without its module).
+  .spin
+  {
+    LDA.b $10 : CMP.b #$09 : BNE .spin_done
+    LDA.b $5D : ORA.b $4D : BNE .spin_done
+      LDA.b #$01 : STA.w $0FFC
+      STZ.w $02E4
+      LDA.b #$02 : STA.b $2F
+      PHX
+      JSL AbyssIntro_VictorySpinLong
+      JSL AbyssIntro_TerminateInteractives
+      JSL AncillaAdd_VictorySpin
+      PLX
+      INC.w SprMiscB, X
+    .spin_done
+    PLB
+    RTL
+  }
+
+  ; 1: hold the sword up (Underworld_RunVictorySpin $029CAD).
+  .sword_up
+  {
+    LDA.b $5D : BNE .up_done
+      LDA.b #$01 : STA.w $02E4
+      STA.w $03EF
+      STA.w $037B
+      LDA.b #$2C : STA.w $012E
+      LDA.b #$20 : STA.w SprTimerA, X
+      INC.w SprMiscB, X
+    .up_done
+    PLB
+    RTL
+  }
+
+  ; 2: hold, then slash + flash.
+  .hold
+  {
+    LDA.w SprTimerA, X : BNE .hold_done
+      LDA.b $9A : STA.w SprMiscA, X
+      LDA.b #$01 : STA.w $012E
+      LDA.b #$20 : STA.w SprTimerA, X
+      INC.w SprMiscB, X
+    .hold_done
+    PLB
+    RTL
+  }
+
+  ; 3: white ramp on every layer + backdrop.
+  .flash
+  {
+    LDA.b #$20 : SEC : SBC.w SprTimerA, X : CMP.b #$20 : BCC +
+      LDA.b #$1F
+    +
+    STA.b $00
+    LDA.b #$3F : STA.b $9A
+    LDA.b $00 : ORA.b #$20 : STA.b $9C
+    LDA.b $00 : ORA.b #$40 : STA.b $9D
+    LDA.b $00 : ORA.b #$80 : STA.b $9E
+    LDA.w SprTimerA, X : BNE .flash_done
+      LDA.b #$08 : STA.w SprTimerA, X
+      INC.w SprMiscB, X
+    .flash_done
+    PLB
+    RTL
+  }
+
+  ; 4: Module $08 cache-room load into Old Maku Grove.
+  .go
+  {
+    LDA.w SprTimerA, X : BEQ .do_go
+      PLB
+      RTL
+    .do_go
+    PHX
+    REP #$20
+    LDX.b #$30
+    .copy
+      LDA.l AbyssIntro_Cache, X : STA.l $7EC140, X
+      LDA.l SW80_MakuReturnCache, X : STA.l $7EC100, X
+    DEX #2 : BPL .copy
+    LDA.w #$FFFF : STA.w $0696     ; North-facing exit: loader adds 32 to cached Y.
+    STZ.w $0698
+    LDA.w #!AbyssIntro_CacheRoom : STA.b $A0
+    SEP #$20
+    PLX
+
+    ; SavedWorld = $00 unlocks respawn lock + Part0Storm_EndIfBackOnKalyxo.
+    LDA.b #$00 : STA.l $7EC137     ; Reset world-map cursor cache ownership.
+    STA.l SavedWorld
+    STZ.w $0FFF
+    LDA.w $02B2 : CMP.b #$06 : BNE .not_gbc
+      LDA.b #$10 : STA.b $BC
+      STZ.w $02B2
+    .not_gbc
+
+    STZ.w $03EF
+    STZ.w $02E4
+    STZ.w $037B
+    STZ.w $0FFC
+    LDA.w SprMiscA, X : STA.b $9A
+    LDA.b #$20 : STA.b $9C
+    LDA.b #$40 : STA.b $9D
+    LDA.b #$80 : STA.b $9E
+
+    STZ.w $010A
+    STZ.w $04AA
+    LDA.b #$80 : STA.b $13
+    STZ.b $9B
+    STZ.b $11
+    STZ.b $B0
+    LDA.b #$08 : STA.b $10
+    STZ.w SprState, X
+    PLB
+    RTL
+  }
+}
+
+; Camera, bounds and graphics measured in the western grove on b75. The
+; north-facing exit starts on the same path Link took to Farore. Leave room
+; south of the tree at ($70,$E0) for its 40-pixel approach trigger.
+AbyssIntro_Cache:
 SwordWarp_Cache:
-  dw $002A, $0016               ; $040A area, $1C main screen
-  dw $0A60, $04B8               ; $E8/$E6 Y scroll, $E2/$E0 X scroll
-  dw $0AB0, $0530               ; $20 Y, $22 X
-  dw $002A, $0316               ; $8A area, $84 tilemap position
-  dw $0ACF, $0537               ; $0618 / $061C camera triggers
-  dw $0A00, $0B1E, $0400, $0500 ; $0600-$0606 camera bounds
-  dw $0920, $0C00, $0300, $0600 ; $0610-$0616
-  dw $2000, $043F               ; $0AA0-$0AA3 graphics bytes
-  dw $0000                      ; $7EC168 (unused)
-  dw $0000, $0000, $0000, $0000 ; $0624-$062A scroll offsets
+  dw $0080, $0116               ; area, main screen
+  dw $0098, $0000               ; Y/X scroll
+  dw $0108, $0070               ; Y before north-exit adjustment, X
+  dw $0080, $0000               ; area, VRAM position
+  dw $0120, $0083               ; Y/X camera triggers
+  dw $0000, $0120, $0000, $0000 ; camera bounds
+  dw $FF20, $FFFC, $FF20, $0004
+  dw $2000, $0C2F, $0000        ; graphics and unused word
+  dw $0000, $0000, $0000, $0000 ; fresh camera stripe offsets
+assert pc()-AbyssIntro_Cache == $32
 
 Sprite_Pineapple_Draw:
 {

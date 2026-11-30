@@ -254,6 +254,15 @@ SpecialOverworld_NormalizeModule09:
   LDA.b $10 : CMP.b #$0B : BNE .ok
     LDA.b #$09 : STA.b $10
   .ok
+  if defined("ENABLE_GLADE_AMBUSH")
+    if !ENABLE_GLADE_AMBUSH == 1
+      if not(defined("DISABLE_SPRITES"))
+        JML GladeAmbush_TickCameraPan_Long
+      elseif !DISABLE_SPRITES == 0
+        JML GladeAmbush_TickCameraPan_Long
+      endif
+    endif
+  endif
   RTL
 }
 

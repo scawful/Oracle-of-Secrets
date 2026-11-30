@@ -14,7 +14,7 @@
 ;      `python3 Scripts/Build/set_feature_flags.py --profile defaults`), OR
 ;   2. Delete this file and every line tagged `; [BETA1_TEMP_REMOVE_FOR_1_0]`.
 ;   Zero bytes are emitted into Bank $2B; this module lives in Bank $60 free
-;   space ($60C000-$60FFFF) and wires via one guarded JSL in LinkMain_FrameHook.
+;   space ($60C000-$60C3FF; wall-kit streams follow) and wires via one guarded JSL in LinkMain_FrameHook.
 ;
 ; Phase 1 + Phase 2 Rules:
 ;   1. King of Red Lions (KORL_Unlocked $7EF439, Masks/korl_mount.asm):
@@ -144,7 +144,12 @@ Beta1_TempUnlocks_Tick: ; [BETA1_TEMP_REMOVE_FOR_1_0]
   SEP #$30
 
 if defined("KORL_MOUNT_DEFINED")
-  JSL KORL_EnsureInit
+  REP #$20
+  LDA.l KORL_Marker : CMP.w #!KORL_MagicMarker
+  SEP #$20
+  BEQ +
+    JSL KORL_EnsureInit|$800000
+  +
   JSR Beta1_CheckKorlDocksMooring
 endif
   JSR Beta1_EvalUnlockRules
@@ -463,10 +468,8 @@ Beta1_EvalUnlockRules: ; [BETA1_TEMP_REMOVE_FOR_1_0]
     STA.l $7E0000, X
 
   .next
-  REP #$20
-  TYA : CLC : ADC.w #$0008 : TAY
-  SEP #$20
-  BRL .loop
+  INY #8
+  BRA .loop
 
   .done
   SEP #$30

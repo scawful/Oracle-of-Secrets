@@ -374,6 +374,100 @@ class CheckVramLayoutTests(unittest.TestCase):
                 report["violations"],
             )
 
+    def test_sync_style_bank64_without_private_row_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            meta = self._build_fixture_repo(root)
+            sync_txt, sync_sha = _make_blank_3bpp_txt()
+            sync_txt = "2" + sync_txt[1:]
+            sync_sha = hashlib.sha256(
+                bytes(sheet_codec.grid_to_sheet(sheet_codec.text_to_grid(sync_txt)))
+            ).hexdigest()
+            (root / "Dungeons/Data/kits/sync_kit.slot3.txt").write_text(sync_txt)
+            (root / "Dungeons/Data/wall_profiles/sync_profile.words.json").write_text(
+                json.dumps({"profile": "sync_profile", "classes": {"061": ["$0000"] * 8}})
+            )
+            wp_path = root / "Dungeons/Data/wall_profiles/wall_profiles.json"
+            wp = json.loads(wp_path.read_text())
+            wp["profiles"].append(
+                {"id": 2, "name": "sync_profile", "words": "sync_profile.words.json", "kit": "sync_kit"}
+            )
+            wp_path.write_text(json.dumps(wp))
+
+            sync_kit = {
+                "kit": "sync_kit",
+                "verdict": "routed",
+                "profile": "sync_profile",
+                "rooms": ["059"],
+                "base_blockset": "0x02",
+                "base_palette": "0x00",
+                "private_row": None,
+                "sync_style": "0x8A",
+                "stream_bank": "0x64",
+                "sheets": [
+                    {
+                        "slot": 3,
+                        "remap_from": "0x06",
+                        "source": "sync_kit.slot3.txt",
+                        "decoded_sha256": sync_sha,
+                    }
+                ],
+                "char_map": {},
+                "in_place": ["0C0"],
+                "tile_types": {},
+                "classes": ["061"],
+            }
+            kit_path = root / "Dungeons/Data/kits/sync_kit.kit.json"
+            kit_path.write_text(json.dumps(sync_kit))
+            ok_report = cvl.validate_repo(root)
+            self.assertTrue(ok_report["ok"], ok_report["violations"])
+
+            # stream_bank $64 without sync_style must fail
+            no_sync = dict(sync_kit, sync_style=None)
+            kit_path.write_text(json.dumps(no_sync))
+            bad_bank = cvl.validate_repo(root)
+            self.assertFalse(bad_bank["ok"])
+            self.assertIn("stream_bank $64 requires sync_style", "\n".join(v["message"] for v in bad_bank["violations"]))
+
+            # private_row None with char_map or direct sheet must fail
+            with_cmap = dict(sync_kit, char_map={"0C0": "0C1"})
+            kit_path.write_text(json.dumps(with_cmap))
+            bad_cmap = cvl.validate_repo(root)
+            self.assertFalse(bad_cmap["ok"])
+            self.assertIn("sheets/char_map require private_row", "\n".join(v["message"] for v in bad_cmap["violations"]))
+
+            with_sheet = dict(sync_kit, sheets=[{"slot": 3, "sheet": "0xF4", "source": "sync_kit.slot3.txt", "decoded_sha256": meta["kit_sha"]}])
+            (root / "Dungeons/Data/kits/sync_kit.slot3.txt").write_text((root / "Dungeons/Data/kits/demo_kit.slot3.txt").read_text())
+            kit_path.write_text(json.dumps(with_sheet))
+            bad_sheet = cvl.validate_repo(root)
+            self.assertFalse(bad_sheet["ok"])
+            self.assertIn("sheets/char_map require private_row", "\n".join(v["message"] for v in bad_sheet["violations"]))
+
+            # stream_slice validation on multi-slice bank $71 vs single-slice $70
+            (root / "Dungeons/Data/kits/sync_kit.slot3.txt").write_text(sync_txt)
+            ok_71_slice1 = dict(sync_kit, stream_bank="0x71", stream_slice=1)
+            kit_path.write_text(json.dumps(ok_71_slice1))
+            rep_71 = cvl.validate_repo(root)
+            self.assertTrue(rep_71["ok"], rep_71["violations"])
+
+            bad_71_oob = dict(sync_kit, stream_bank="0x71", stream_slice=2)
+            kit_path.write_text(json.dumps(bad_71_oob))
+            rep_71_oob = cvl.validate_repo(root)
+            self.assertFalse(rep_71_oob["ok"])
+            self.assertIn("stream_slice 2 out of range for bank $71", "\n".join(v["message"] for v in rep_71_oob["violations"]))
+
+            bad_70_oob = dict(sync_kit, stream_bank="0x70", stream_slice=1)
+            kit_path.write_text(json.dumps(bad_70_oob))
+            rep_70_oob = cvl.validate_repo(root)
+            self.assertFalse(rep_70_oob["ok"])
+            self.assertIn("stream_slice 1 out of range for bank $70", "\n".join(v["message"] for v in rep_70_oob["violations"]))
+
+            bad_bool_slice = dict(sync_kit, stream_bank="0x71", stream_slice=True)
+            kit_path.write_text(json.dumps(bad_bool_slice))
+            rep_bool = cvl.validate_repo(root)
+            self.assertFalse(rep_bool["ok"])
+            self.assertIn("stream_slice must be an integer", "\n".join(v["message"] for v in rep_bool["violations"]))
+
 
 if __name__ == "__main__":
     unittest.main()

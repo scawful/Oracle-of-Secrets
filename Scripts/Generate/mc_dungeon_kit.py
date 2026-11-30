@@ -336,19 +336,19 @@ def build_seamless_mc_diagonals(north_tiles: list[list[list[list[int]]]]) -> tup
 
     # w4 (k=4, pal=3 upper / pal=4 lower, tt=$00 walkable):
     # Matches Sheet $0B floor tiles $0EE/$0EF (base color 3 + subtle 2/4 grain)
-    # with a soft 2-step 45-degree cast shadow right under w3 (x+y <= 4 -> d=32..36).
+    # with a clean 2px 45-degree cast shadow right under w3 (x+y <= 2).
     w4 = [[3] * 8 for _ in range(8)]
     for y in range(8):
         for x in range(8):
             s = x + y
-            if s <= 1:
-                w4[y][x] = 1  # deepest crevice right against w3 cliff base
-            elif s <= 4:
-                w4[y][x] = 2  # soft cast shadow on the slate-blue floor
+            if s == 0:
+                w4[y][x] = 1  # crisp 1px crevice right against w3 cliff base
+            elif s <= 2:
+                w4[y][x] = 2  # subtle 2px cast shadow without sawtooth triangles
             else:
                 # Subtle organic stone floor grain matching $0EE/$0EF
                 h = (x * 5 + y * 3) & 7
-                w4[y][x] = 4 if h == 0 else (2 if h == 5 and s <= 7 else 3)
+                w4[y][x] = 4 if h == 0 else (2 if h == 5 and s <= 5 else 3)
 
     return rock_tiles[0], rock_tiles[1], rock_tiles[2], rock_tiles[3], w4
 
@@ -550,6 +550,8 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
         "07C": "19C",
         "07D": "1AE",
         "07E": "1AF",
+        "09D": "0C1",
+        "09E": "0C9",
     }
     for bk, pv in extra_cmap.items():
         kit["char_map"][bk] = pv
@@ -611,9 +613,25 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
         for c in range(4):
             set_kit_tile(c_base_grid[r][c], cnw_tiles[r][c])
 
-    # --- E. INNER CORNER JOIN TILES ($104-$107 / $10C-$10F) ---
-    set_kit_tile(0x09C, cnw_tiles[1][1])
-    set_kit_tile(0x09F, cnw_tiles[2][2])
+    # --- E. SEAMLESS MITERED INNER CORNER JOIN TILES ($104-$107 / $10C-$10F) ---
+    # Synthesize 32x32 Inner NW miter directly from West wall (y < x) and North wall (y >= x)
+    # so 001/002 and 061/062 meet cleanly at a 45-deg faceted rock seam with zero outer-corner turret artifacts.
+    qn = [[north_tiles[ry // 8][cx // 8][ry % 8][cx % 8] for cx in range(16)] for ry in range(32)]
+    qw = [[west_tiles[ry // 8][cx // 8][ry % 8][cx % 8] for cx in range(32)] for ry in range(16)]
+    q104 = [[qw[y % 16][x] if y < x else qn[y][x % 16] for x in range(32)] for y in range(32)]
+    for i in range(20, 30):
+        q104[i][i] = 1
+        if i + 1 < 30:
+            q104[i][i + 1] = min(q104[i][i + 1], 2)
+    for y in range(30, 32):
+        for x in range(30, 32):
+            q104[y][x] = 1 if (x == 31 or y == 31) else 2
+    def sub8(ox: int, oy: int) -> list[list[int]]:
+        return [q104[oy + y][ox : ox + 8] for y in range(8)]
+    set_kit_tile(0x09C, sub8(0, 0))    # $1A4 (outer sky notch miter)
+    set_kit_tile(0x09F, sub8(8, 8))    # $1A5 (mid rock miter)
+    set_kit_tile(0x09D, sub8(16, 16))  # $0C1 (cliff shadow miter)
+    set_kit_tile(0x09E, sub8(24, 24))  # $0C9 (inner floor-rim miter)
 
     # --- F. SEAMLESS 45-DEG MINISH CAP FACETED ROCK DIAGONALS ($009-$014: ZERO $0CAB CYAN STRIPE!) ---
     d_w0, d_w1, d_w2, d_w3, d_w4 = build_seamless_mc_diagonals(north_tiles)
@@ -684,13 +702,13 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     mat_108[3][0] = make_word(0x07D, 3)  # tt=$2A
     w_108, w_109, w_10A, w_10B = build_corner_4(mat_108)
 
-    # Upper ($104-$107) & Lower ($10C-$10F) Inner Corners — full solid rock joins, zero vanilla trim!
+    # Upper ($104-$107) & Lower ($10C-$10F) Inner Corners — seamless mitered 061 (r<c) / 001 (r>c) joins
     def inner_mat(pal_wall: int):
         return [
             [make_word(0x09C, pal_wall), make_word(0x042, pal_wall), make_word(0x043, pal_wall), make_word(0x052, pal_wall)],
             [make_word(0x01F, pal_wall), make_word(0x09F, pal_wall), make_word(0x048, pal_wall), make_word(0x080, pal_wall)],
-            [make_word(0x022, pal_wall), make_word(0x02B, pal_wall), make_word(0x09A, pal_wall), make_word(0x052, pal_wall)],
-            [make_word(0x023, pal_wall), make_word(0x044, pal_wall), make_word(0x023, pal_wall), make_word(0x09A, pal_wall)],
+            [make_word(0x022, pal_wall), make_word(0x02B, pal_wall), make_word(0x09D, pal_wall), make_word(0x052, pal_wall)],
+            [make_word(0x023, pal_wall), make_word(0x044, pal_wall), make_word(0x023, pal_wall), make_word(0x09E, pal_wall)],
         ]
     w_104, w_105, w_106, w_107 = build_corner_4(inner_mat(5))
     w_10C, w_10D, w_10E, w_10F = build_corner_4(inner_mat(3))
@@ -737,28 +755,32 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     )
 
     # --- G2. DYNAMIC WallSel TILE TYPES ($7EFE00 + char patched live on room load!) ---
-    # 1) ALL 4 rows of straight walls (including row-4 floor edge: 023, 044, 04A, 04B, 052, 080!)
-    #    and ALL 16 outer/inner corner chars become SOLID 0x01 dynamically on D5 Glacia Caves!
-    #    WallSel_RestoreTypes automatically restores vanilla collision on Estate $0DB & all other rooms.
+    # Inner floor-lip chars (023/044/04A/04B/052/080) stay 0x00 in base kit and are patched to
+    # SOLID 0x01 dynamically on D5 Glacia Caves via WallSel_KitPatch1 (keeps N stairs & S shutters open).
+    row4_lip_chars = {0x023, 0x044, 0x04A, 0x04B, 0x052, 0x080}
     new_tt: dict[str, str] = {}
     solid_base_chars = [
-        # Straight North (all 4 rows incl. row-4 floor edge 023, 044!)
+        # Straight North (rows 1..3 + row-4 lip)
         0x01E, 0x01F, 0x022, 0x023, 0x02A, 0x02B, 0x044,
-        # Straight South (all 4 rows incl. row-4 floor edge 04A, 04B!)
+        # Straight South
         0x04A, 0x04B, 0x032, 0x03B, 0x033, 0x040, 0x03A, 0x049,
-        # Straight West/East (all 4 cols incl. col-4 floor edge 052, 080!)
+        # Straight West/East
         0x041, 0x042, 0x043, 0x052, 0x081, 0x047, 0x048, 0x080,
         # Outer Corners (all 16 tiles incl. inner vertex 09A!)
         0x053, 0x054, 0x056, 0x057, 0x058, 0x05C, 0x060, 0x061,
         0x062, 0x063, 0x069, 0x070, 0x071, 0x094, 0x095, 0x09A,
         # Inner Corners
-        0x09C, 0x09F,
+        0x09C, 0x09F, 0x09D, 0x09E,
         # Diagonal solid bands (w0, w1)
         0x119, 0x087,
     ]
     for bc in solid_base_chars:
-        new_tt[f"{cmap[bc]:03X}"] = "0x01"
+        new_tt[f"{cmap[bc]:03X}"] = "0x00" if bc in row4_lip_chars else "0x01"
     new_tt["0F5"] = "0x01"
+    # Preserve stair/curb in_place tile types ($0D4/$0D5)
+    for k_tt in ("0D4", "0D5"):
+        if k_tt in kit.get("tile_types", {}):
+            new_tt[k_tt] = kit["tile_types"][k_tt]
     # 2) Diagonal slope bands: w2 ($08C->$1A7) = $18, w3 ($08F->$1A8) = $10 (45-deg slope!), w4 ($07A->$18C) = $00 (floor)
     new_tt[f"{cmap[0x08C]:03X}"] = "0x18"
     new_tt[f"{cmap[0x08F]:03X}"] = "0x10"
@@ -770,10 +792,10 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     new_tt[f"{cmap[0x07E]:03X}"] = "0x2A"
     kit["tile_types"] = dict(sorted(new_tt.items()))
 
-    # Declare in-place owned Slot-3 curb/wall glyphs ($0E0-$0E3, $0F0/$0F1/$0F3, $0F5)
+    # Declare in-place owned Slot-3 curb/wall glyphs ($0D4/$0D5, $0E0-$0E3, $0F0/$0F1/$0F3, $0F5)
     # so gen_wall_profiles.py verify_kit_glyph_ownership verifies explicit ownership!
     in_place = set(kit.get("in_place", []))
-    in_place.update(["0E0", "0E1", "0E2", "0E3", "0F0", "0F1", "0F3", "0F5"])
+    in_place.update(["0D4", "0D5", "0E0", "0E1", "0E2", "0E3", "0F0", "0F1", "0F3", "0F5"])
     kit["in_place"] = sorted(in_place)
 
     # Mark metadata flags for audit_wall_kit_combos.py
@@ -843,11 +865,16 @@ def extract_glacia_droplets(spec: dict, rom_path: Path):
     slot0[0x02] = dl_lock[1][2]  # $002: literal Capcom keyhole upper
     slot0[0x12] = dl_lock[2][2]  # $012: literal Capcom keyhole lower
 
-    # 3) North/South Big Key ($1E) from md04 (416, 160)
+    # 3) North/South Big Key ($1E): upright North crest at md04 (432,235) -> $021/$022,
+    #    upright South crest at md04 (432,162) -> Slot 2 $09E/$09F (0x1E/0x1F)
     dbk = spec["door_donors"]["north_bigkey_6x4"]
-    dbk_t = crop_iron_tiles(donors[dbk["donor"]], dbk["x"], dbk["y"], 6, 4, preserve_bright_keyhole=True)
-    slot0[0x01] = dbk_t[1][2]  # $001
-    slot0[0x11] = dbk_t[2][2]  # $011
+    bkn_t = crop_iron_tiles(donors[dbk["donor"]], dbk["x"] + 16, dbk["y"] + 16, 2, 2, preserve_bright_keyhole=True)
+    slot0[0x21] = bkn_t[0][0]  # $021
+    slot0[0x22] = bkn_t[1][0]  # $022
+    dbks = spec["door_donors"]["south_bigkey_6x4"]
+    bks_t = crop_iron_tiles(donors[dbks["donor"]], dbks["x"] + 16, dbks["y"] + 2, 2, 2, preserve_bright_keyhole=True)
+    slot2[0x1E] = bks_t[0][0]  # $09E
+    slot2[0x1F] = bks_t[1][0]  # $09F
 
     # 4) North/South Shutter ($18/$36/$38/$44) — literal Capcom ex24 marble jambs + md04 (400, 0) horizontal gate!
     #    Join left frame edge (x=0..1 of col 0) with seamless center slats (x=2..7 of col 1) so H-flip has 0 seam!

@@ -328,9 +328,8 @@ KORL_Mount:
   STA.l KORL_VelX : STA.l KORL_VelX+1
   STA.l KORL_DockClear
   LDA.b #$FF : STA.l KORL_UploadedFrame
-if defined("Slingshot_VramTier")
+  ; Slingshot_VramTier is a Core/symbols.asm label; defined() only sees !defines.
   LDA.b #$00 : STA.l Slingshot_VramTier
-endif
   LDA.b #$14 : STA.l KORL_Cooldown
 
   ; Save initial deep-water anchor coords & pick initial directional frame.
@@ -407,10 +406,22 @@ KORL_SilentDismount:
 ; ---------------------------------------------------------
 KORL_FrameTick:
 {
-  PHP : PHB
-  SEP #$30
+  PHP : SEP #$20
+  ; Fast idle exit before PHB when initialized, unmounted, no anchor, no cooldown, and not swimming.
+  LDA.l KORL_Marker : CMP.b #(!KORL_MagicMarker&$FF) : BNE .full
+  LDA.l KORL_Marker+1 : CMP.b #(!KORL_MagicMarker>>8) : BNE .full
+  LDA.l KORL_Cooldown : ORA.l KORL_Mounted : ORA.l KORL_HasAnchor : BNE .full
+  LDA.b $5D : CMP.b #$04 : BEQ .full
+  if defined("SKYD8_LYRA_DROP_DEFINED")
+    ; The Sky D8 drop catch and the Loomi delivery run while the boat is idle.
+    LDA.l SkyD8_LyraDropPending : ORA.l SkyD8_LoomiDropTmr : BNE .full
+  endif
+  PLP
+  RTL
+.full
+  PHB : SEP #$30
   LDA.b #$00 : PHA : PLB
-  JSL KORL_EnsureInit
+  JSL KORL_EnsureInit|$800000
 
   ; Sky D8 Victory Drop -> catch Link aboard King of Red Lions on Lyra Sea OW $A4
   if defined("SKYD8_LYRA_DROP_DEFINED")
@@ -474,7 +485,7 @@ endif
   CMP.l $7EC67E : BEQ .dock_pal_ok
     SEP #$30
     LDA.b #$01 : STA.l KORL_PalLoaded
-    JSL KORL_LoadPalette
+    JSL KORL_LoadPalette|$800000
   .dock_pal_ok
   SEP #$30
   .skip_dock_pal
@@ -506,7 +517,7 @@ endif
     LDA.l KORL_AnchorY : STA.b $20
     SEP #$20
     LDA.l KORL_AnchorDir : STA.b $2F
-    JSL KORL_Mount
+    JSL KORL_Mount|$800000
   .exit_near_tramp
     PLB : PLP
     RTL
@@ -520,7 +531,7 @@ endif
   LDA.l KORL_PalLoaded : AND.b #$01 : BEQ .chk_open_water_summon_guard
     LDA.b #$00 : STA.l KORL_PalLoaded
     LDA.b $1B : BNE .chk_open_water_summon_guard
-      JSL KORL_RestoreSp3Palette
+      JSL KORL_RestoreSp3Palette|$800000
   .chk_open_water_summon_guard
   LDA.b $1B : BNE .exit_near
 
@@ -539,7 +550,7 @@ endif
   ; Deliberate fresh R press while swimming in deep water -> summon & board King of Red Lions!
   LDA.b $F6 : AND.b #$10 : BEQ .exit_near
     LDA.b #$10 : TRB.b $F6
-    JSL KORL_Mount
+    JSL KORL_Mount|$800000
   .exit_near
     PLB : PLP
     RTL
@@ -555,7 +566,7 @@ endif
   .force_silent_near
     BRL .force_silent
   .outdoor_ok
-  JSL KORL_SlotsBusy : BCS .force_silent_near
+  JSL KORL_SlotsBusy|$800000 : BCS .force_silent_near
 
   ; During OW / Lyra Sea border scroll transitions ($11 != 0): hold pose & suppress items.
   LDA.b $11 : BEQ .settled
@@ -812,6 +823,11 @@ KORL_QueryTileAt:
 KORL_CheckFlippersOrBoat:
 {
   LDA.l KORL_Mounted : BNE .allow
+if defined("GORON_MASK_DEFINED")
+    LDA.w !CurrentMask : CMP.b #$0B : BNE +
+      LDA.b #$00 : RTL                      ; Goron sinks in deep water even with Flippers
+    +
+endif
     LDA.l $7EF356
   .allow
   RTL
@@ -1059,9 +1075,8 @@ KORL_NmiUpload:
   LDX.w #HorseItemRestore+256 : STX.w $4302
   LDX.w #$43A0 : STX.w $2116 : STY.w $4305 : STA.w $420B
   LDA.b #$FF : STA.l KORL_UploadedFrame
-if defined("Slingshot_VramTier")
+  ; Slingshot_VramTier is a Core/symbols.asm label; defined() only sees !defines.
   LDA.b #$00 : STA.l Slingshot_VramTier
-endif
 if defined("NMI_ARBITER_DEFINED")
   REP #$20 : LDA.w #256 : JSL NmiArbiter_ForceSpend : SEP #$20
 endif

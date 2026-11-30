@@ -83,7 +83,8 @@ ROOM_F7_STREAMS: dict[str, dict[str, Any]] = {
 
 DEFAULT_F7_ROOM_PC = 0x149A00  # Zero-free slice in Bank $A9 ($A9:9A00)
 DEFAULT_F7_COLLISION_PC = 0x12D400  # Zero-free slice in Bank $25 ($25:D400)
-DEFAULT_SIDE_DOOR_GFX_PC = 0x311000  # Exclusive Bank $62 low-half slot ($62:9000..$62:BFFF)
+DEFAULT_SIDE_DOOR_GFX_PC = 0x311800  # $62:9800, immediately after the Shrine code allocation
+SIDE_DOOR_GFX_END_PC = 0x312800  # $62:A800, start of MinishWarps (exclusive)
 
 # Finalized 28x25 collision rectangle for Room $F7 SE quadrant (rows 34..58, cols 34..61).
 # Uses $6C across the two 2x5 water gaps (rows 47..51, cols 43..44 & 51..52) for Minish hops
@@ -238,12 +239,13 @@ def _apply_side_door_art(rom: bytearray, gfx_pc: int) -> dict[str, Any]:
         packed_blobs.append((sheet, packed))
         total_len += len(packed)
 
-    if gfx_pc == DEFAULT_SIDE_DOOR_GFX_PC:
-        bank_end = 0x314000  # Keep Bank $62 low-half allocation strictly < $62C000
-    else:
-        bank_end = ((gfx_pc // 0x8000) + 1) * 0x8000
-    if gfx_pc < 0 or gfx_pc + total_len > bank_end or gfx_pc + total_len > 0x3F0000:
+    end_pc = gfx_pc + total_len
+    bank_end = ((gfx_pc // 0x8000) + 1) * 0x8000
+    if gfx_pc < 0 or end_pc > bank_end or end_pc > min(len(rom), 0x3F0000):
         raise ValueError(f"Side-door GFX span 0x{gfx_pc:06X}+{total_len} crosses bank/ROM limit")
+    if gfx_pc < 0x314000 and end_pc > 0x310000:
+        if gfx_pc < DEFAULT_SIDE_DOOR_GFX_PC or end_pc > SIDE_DOOR_GFX_END_PC:
+            raise ValueError("Side-door GFX in the Bank $62 low half must fit in $62:9800..$62:A7FF")
     if rom[gfx_pc : gfx_pc + total_len] != bytes(total_len):
         raise ValueError(f"Side-door GFX target 0x{gfx_pc:06X}..0x{gfx_pc+total_len:06X} is not zero-free")
 
@@ -484,7 +486,7 @@ def main() -> int:
     parser.add_argument(
         "--include-side-door-art",
         action="store_true",
-        help="also stage the 5-tile Palace side-door art sheets ($0A,$01,$15) into $62:9000 ($E2:9000)",
+        help="also stage the 5-tile Palace side-door art sheets ($0A,$01,$15) into $62:9800 ($E2:9800)",
     )
     parser.add_argument("--f7-room-pc", type=_parse_int, default=DEFAULT_F7_ROOM_PC)
     parser.add_argument("--f7-collision-pc", type=_parse_int, default=DEFAULT_F7_COLLISION_PC)

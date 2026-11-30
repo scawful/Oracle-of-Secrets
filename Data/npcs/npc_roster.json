@@ -292,7 +292,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
+      "donor_source": "Literal 1:1 MC Curio-Pack Peddler (mc_npc2.png Band 24, LW SP4)",
       "size_px": [
         32,
         32
@@ -337,7 +337,7 @@
           "y": "$0360"
         }
       ],
-      "notes": "Paused (active=false); .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows applied.",
+      "notes": "Paused (active=false); upgraded to 1:1 Capcom MC Curio Peddler with .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -382,7 +382,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
+      "donor_source": "Literal 1:1 MC Postman (mc_npc2.png Band 11 c3/c5, LW SP4)",
       "size_px": [
         16,
         24
@@ -426,7 +426,7 @@
           "y": "$0710"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false); Ranch<->Village parcel quest retained for optional reactivation.",
+      "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Postman stride frames with Ranch<->Village parcel quest retained.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -470,7 +470,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
+      "donor_source": "Literal 1:1 MC Red-Headband Overalls Carpenter (minish_npcs_01.png r5c9/r5c10, LW SP4)",
       "size_px": [
         16,
         24
@@ -513,7 +513,7 @@
           "y": "$0AC0"
         }
       ],
-      "notes": "Disabled legacy Wave 2 NPC (active=false).",
+      "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Red-Headband Overalls Carpenter.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -557,7 +557,7 @@
       "editable_png": "Data/graphics/npcs/wayward_mc_cast_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
       "bank": "$6B",
-      "donor_source": "Oracle Wave 2 untouched ($4C/$4E/$68/$69 mirrored into Pack 2)",
+      "donor_source": "Literal 1:1 MC Anju Cucco Keeper (mc_npc2.png Band 18 c0/c1, LW SP4 mirrored into Pack 2)",
       "size_px": [
         16,
         24
@@ -582,7 +582,7 @@
           "y": "$09C0"
         }
       ],
-      "notes": "Untouched Anju CHR blocks carried coherently in Pack 2 (Bank $6B) so she coexists with Talon & MC Elder on OW $23.",
+      "notes": "Upgraded 1:1 MC Anju CHR blocks carried coherently in Pack 2 (Bank $6B) so she coexists with Talon & MC Elder on OW $23.",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -616,7 +616,7 @@
       "editable_png": "Data/graphics/npcs/wayward_mc_cast_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_mc_cast.4bpp",
       "bank": "$6B",
-      "donor_source": "Oracle Wave 2 untouched ($6A/$78/$79 mirrored into Pack 2)",
+      "donor_source": "Literal 1:1 MC Sweet Granny (mc_npc2.png Band 8 c0, LW SP4 mirrored into Pack 2)",
       "size_px": [
         16,
         24
@@ -649,7 +649,7 @@
           "y": "$0B00"
         }
       ],
-      "notes": "Untouched Sweet Granny CHR blocks carried coherently in Pack 2 (Bank $6B) alongside Anju, Talon & MC Elder.",
+      "notes": "Upgraded 1:1 MC Sweet Granny CHR blocks carried coherently in Pack 2 (Bank $6B) alongside Anju, Talon & MC Elder.",
       "status": "shipped",
       "region": "wayward_village",
       "world_scope": "LW",
@@ -681,7 +681,7 @@
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
       "compiled_4bpp": "Data/graphics/npcs/wayward_wave2.4bpp",
       "bank": "$34",
-      "donor_source": "Oracle Wave 2 custom (Data/graphics/npcs/wayward_wave2.4bpp)",
+      "donor_source": "Literal 1:1 MC Wise Staff Elder (mc_npc2.png Band 44 c0/c1, LW SP4)",
       "size_px": [
         16,
         24
@@ -694,7 +694,7 @@
         "$0019"
       ],
       "schedule": [],
-      "notes": "Disabled Wave 2 placeholder elder; superseded by literal 1:1 MC Elder ($11).",
+      "notes": "Disabled Wave 2 placeholder elder; upgraded art to 1:1 Capcom MC Staff Elder while $11 MC Elder ships in Pack 2.",
       "status": "paused",
       "region": "wayward_village",
       "world_scope": "Any",
@@ -1601,6 +1601,80 @@
       ],
       "schedule": [],
       "notes": "Inactive literal 1:1 MC catalog donor #18 registered for Yaze.",
+      "status": "catalog",
+      "region": "wayward_village",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
+    },
+    {
+      "npc_id": "mc_ingo",
+      "label": "Ingo (Literal 1:1 MC Ranch NPC)",
+      "sprite_id": "$30",
+      "subtype": -1,
+      "subtype_hex": "",
+      "subtype_const": "",
+      "active": false,
+      "pack_id": -1,
+      "asset_id": "mc_ingo",
+      "editable_png": "Data/graphics/npcs/mc_ingo_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mc_ingo.4bpp",
+      "bank": "",
+      "donor_source": "mc_npc2.png Bands 25-26 (20x26 Front Stand, 20x28 Stride, 18x27 Side, 20x28 Back)",
+      "size_px": [
+        20,
+        28
+      ],
+      "oam_slots": 8,
+      "npc_role": "villager",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0019"
+      ],
+      "schedule": [],
+      "notes": "Standalone 1:1 MC Ingo 4-pose Ranch NPC sheet quantized to Universal LW SP4 for Yaze.",
+      "status": "catalog",
+      "region": "toto_ranch",
+      "world_scope": "LW",
+      "room_scope": "",
+      "quest_ids": [],
+      "sram_flags": [],
+      "spriteset_req": "Catalog donor (unallocated Slot 1 pack)",
+      "source_asm": "Sprites/NPCs/wayward_villager.asm",
+      "placements": []
+    },
+    {
+      "npc_id": "mc_carpenters",
+      "label": "Minish Cap Carpenters (Mutoh + Crew)",
+      "sprite_id": "$30",
+      "subtype": -1,
+      "subtype_hex": "",
+      "subtype_const": "",
+      "active": false,
+      "pack_id": -1,
+      "asset_id": "mc_carpenters",
+      "editable_png": "Data/graphics/npcs/mc_carpenters_editable.png",
+      "compiled_4bpp": "Data/graphics/npcs/mc_carpenters.4bpp",
+      "bank": "",
+      "donor_source": "mc_workmen.png Mutoh (20x26, 20x27) + Beam Workman (26x27) & minish_npcs_01.png r6c9 Overalls Crew (18x28)",
+      "size_px": [
+        26,
+        28
+      ],
+      "oam_slots": 8,
+      "npc_role": "quest",
+      "trade_step": -1,
+      "trade_give_step": -1,
+      "message_ids": [
+        "$0019"
+      ],
+      "schedule": [],
+      "notes": "Standalone 1:1 Minish Cap Carpenters sheet (Boss Mutoh x2 + Timber Beam Workman + Red-Headband Overalls Crew) quantized to Universal LW SP4.",
       "status": "catalog",
       "region": "wayward_village",
       "world_scope": "LW",

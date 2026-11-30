@@ -94,6 +94,10 @@ incsrc "Dungeons/shrine_power_lava.asm"
 !FloorBot = $7EC81E
 org $2E8300
 {draw_hide_block}
+; FloorIndicator ambient write (Overworld/weather_system.asm): outside the
+; Part 0 boat rooms it stores SFX1 $05, as the old inline code did.
+Weather_FloorIndicatorSFX1:
+  LDA.b #$05 : STA.l $7E012D : RTL
 {floor_block}
 """
         cls.floor_rom, cls.floor_syms = _assemble(floor_asm, cls.tmp / "floor")

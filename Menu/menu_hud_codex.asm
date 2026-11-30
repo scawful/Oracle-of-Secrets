@@ -45,6 +45,11 @@ HUD_CodexCells:
 if defined("MERMAID_FORM_DEFINED")
   CMP.w #$000E : BEQ .stone_guard
 endif
+if defined("GORON_EXPLOSIVES")
+  CMP.w #$000B : BNE +
+  JSL Goron_ExplosiveEquipped : BCS .form_ok : BRA .empty
+  +
+endif
 if defined("FORM_HUD_ICONS_DEFINED")
   JSL FormHud_CodexFormAllowed_Long|$800000
   BCS .form_ok

@@ -28,7 +28,8 @@
 ;   SprTimerB - %PlayAnimation frame timer
 ; =========================================================
 
-!D5_ACTIVE_ICE_CHUTES = (!ENABLE_D5_BF_PIT_RESET|!ENABLE_D5_AF_PIT_RESET|!ENABLE_D5_GLACIA_CHUTES)
+; AF/BF pit rooms always active (DNG-01); GLACIA_CHUTES adds the five-bay chute path.
+!D5_ACTIVE_ICE_CHUTES = 1
 
 !SPRID              = $D5
 !NbrTiles           = 05  ; OAM slots - 1: the draw writes 6 tiles (16x24 Minish Cap cube)
@@ -109,6 +110,7 @@ Sprite_IceBlock_Prep:
   LDA.b #$80 : STA.w SprDefl, X
   JSR IceBlock_CF_LoadSolved
   JSL Sprite_Get_16_bit_Coords
+  JSL IceBlock_CrossFloorPrep_Long
 if !D5_ACTIVE_ICE_CHUTES == 1
   STZ.w SprMiscB, X
   STZ.w SprTimerC, X
@@ -140,6 +142,10 @@ endif
 ; =========================================================
 Sprite_IceBlock_Main:
 {
+  JSL IceBlock_CE_PitDrop_Long
+  BCC +
+    RTS
+  +
 if !D5_ACTIVE_ICE_CHUTES == 1
 if !ENABLE_D5_GLACIA_CHUTES == 1
   ; An old room's actor can survive into the scroll. Its $0642 pressure and
@@ -159,30 +165,17 @@ endif
 
   JSR Statue_BlockSprites
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  LDA.w SprAction,X : BNE .no_damage
+  LDA.w SprAction,X : BNE .check_firerod
 elseif !D5_ACTIVE_ICE_CHUTES == 1
-  JSR IceBlock_IsPitRoom : BEQ .no_damage
+  JSR IceBlock_IsPitRoom : BEQ .check_firerod
 endif
-  JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
-    ; Guard non-chute sword reset if a sibling $D5/$1C occupies our cached spawn.
-    LDA.w SprMiscD, X : STA.b $00
-    LDA.w SprMiscF, X : STA.b $01
-    LDA.w SprMiscE, X : STA.b $02
-    LDA.w SprMiscG, X : STA.b $03
-    JSL IceBlock_FindOverlappingSibling_Long : BCS .no_damage
-if !D5_ACTIVE_ICE_CHUTES == 1
-  .reset_feedback
-    ; Poof at the old location before restoring the cached spawn. Both native
-    ; helpers preserve X; SFX3 keeps the short reset cue separate from the slash.
-    JSL Sprite_SpawnPoofGarnish
-    LDA.b #$13 : JSL SpriteSFX_QueueSFX3WithPan ; native object toss cue
-endif
-    LDA.w SprMiscD, X : STA.w SprX, X
-    LDA.w SprMiscE, X : STA.w SprY, X
-    LDA.w SprMiscF, X : STA.w SprXH, X
-    LDA.w SprMiscG, X : STA.w SprYH, X
-    STZ.w SprXSpeed, X : STZ.w SprYSpeed, X
-    STZ.w SprTimerA, X : STZ.w SprMiscA, X
+  JSL Sprite_CheckDamageFromPlayer : BCS .try_reset
+.check_firerod
+  JSL IceBlock_CheckFireRodReset_Long : BCC .no_damage
+.try_reset
+    ; Guard reset against solved $00CF and against sibling/Link spawn overlap.
+    JSR IceBlock_CF_IsSolved : BCS .no_damage
+    JSL IceBlock_PerformReset_Long
   .no_damage
 
   JSR IceBlock_CF_LiftGoalPot
@@ -206,9 +199,15 @@ endif
   .ordinary_collision
 endif
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  JSR IceBlock_CheckChuteCollision
+  LDA.b $A1 : BNE .ce_use_chute_col
+  LDA.b $A0 : CMP.b #$CE : BNE .ce_use_chute_col
+    JSL IceBlock_CE_ChuteCollision_Long
+    BRA .ce_after_col
+  .ce_use_chute_col
+    JSR IceBlock_CheckChuteCollision
+  .ce_after_col
 else
-  JSL Sprite_CheckTileCollision
+  JSL IceBlock_CE_ChuteCollision_Long
 endif
   ; ----udlr , u = up, d = down, l = left, r = right
   LDA.w SprCollision, X : AND.b #$0F : BEQ +
@@ -430,17 +429,10 @@ if !ENABLE_D5_GLACIA_CHUTES == 1
   .inside
     PLX : LDA.b #$00 : RTS
 else
+  ; Shipped AF/BF pit rooms (DNG-01)
   LDA.b $A0
-if !ENABLE_D5_BF_PIT_RESET == 1
-  CMP.b #$BF
-if !ENABLE_D5_AF_PIT_RESET == 1
-  BEQ .matching_low
-  CMP.b #$AF
-endif
-else
-  CMP.b #$AF
-endif
-  BNE .done
+  CMP.b #$BF : BEQ .matching_low
+  CMP.b #$AF : BNE .done
   .matching_low
     LDA.b $A1
   .done
@@ -723,19 +715,22 @@ endif
 Sprite_IceBlock_Draw:
 {
   JSL Sprite_PrepOamCoord
+  LDA.w $0F00, X : BEQ .on_screen_oam
+    ; This sprite reserves six deferred entries. Hide them explicitly when
+    ; offscreen or returning from a pit; an early return leaves stale OAM.
+  .hide_oam
+    JSL Sprite_OAM_AllocateDeferToPlayer
+    LDY.b #$15
+    LDA.b #$F0
+    .hide_loop
+    STA ($90), Y
+    DEY : DEY : DEY : DEY
+    BPL .hide_loop
+    RTS
+  .on_screen_oam
 if !D5_ACTIVE_ICE_CHUTES == 1
   LDA.w SprMiscB, X : BEQ .visible
-    LDA.w SprTimerC, X : BNE .sink
-      ; This sprite reserves six deferred entries. Hide them explicitly;
-      ; an early return alone leaves the preceding sink frame in OAM.
-      JSL Sprite_OAM_AllocateDeferToPlayer
-      LDY.b #$15
-      LDA.b #$F0
-      .hide_returning
-      STA ($90), Y
-      DEY : DEY : DEY : DEY
-      BPL .hide_returning
-      RTS
+    LDA.w SprTimerC, X : BEQ .hide_oam
     .sink
     LDA.b #$10 : SEC : SBC.w SprTimerC, X : LSR A
     CLC : ADC.b $02 : STA.b $02

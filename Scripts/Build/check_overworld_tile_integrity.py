@@ -81,6 +81,7 @@ PC_SKY_TT_HOOK = 0x00086E         # $00:886E JSL SkyTileType
 PC_OW_MAIN_PAL_EXT = 0x22F400     # $45:F400 (Main $06..$15, 70B each)
 PC_OW_AUX_PAL_EXT = 0x22F900      # $45:F900 (Aux  $14..$33, 42B each)
 PC_OW_ANIM_PAL_EXT = 0x22FE40     # $45:FE40 (Anim $0E..$1D, 14B each)
+PC_OW_PALSET_EXT = 0x22FF20       # $45:FF20 (PalSet $1F..$56, 4B each)
 PC_OW_ENTRANCE_AREA = 0xDB96F
 PC_OW_ENTRANCE_MPOS = 0xDBA71
 OW_ENTRANCE_COUNT = 129
@@ -564,9 +565,17 @@ class OverworldTileIntegrityAuditor:
             pset_id = self.rom[self.tables["palette_set"] + parent]
         else:
             pset_id = self.rom[sic.PC_AREA_PAL + parent]
-        aux1_id = self.rom[sic.PC_PAL_GROUP + pset_id * 4]
-        aux2_id = self.rom[sic.PC_PAL_GROUP + pset_id * 4 + 1]
-        anim_id = self.rom[sic.PC_PAL_GROUP + pset_id * 4 + 2]
+        if pset_id < 0x1F:
+            aux1_id = self.rom[sic.PC_PAL_GROUP + pset_id * 4]
+            aux2_id = self.rom[sic.PC_PAL_GROUP + pset_id * 4 + 1]
+            anim_id = self.rom[sic.PC_PAL_GROUP + pset_id * 4 + 2]
+        elif pset_id < 0x57:
+            pg_off = PC_OW_PALSET_EXT + (pset_id - 0x1F) * 4
+            aux1_id = self.rom[pg_off]
+            aux2_id = self.rom[pg_off + 1]
+            anim_id = self.rom[pg_off + 2]
+        else:
+            aux1_id = aux2_id = anim_id = 0xFF
         if override_aux is not None:
             aux1_id, aux2_id = override_aux
 

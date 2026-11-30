@@ -25,6 +25,7 @@ HUD_ClockDisplay:
     JSL RichardQuest_Tick|$800000 ; Overworld/richard_quest.asm
   if !DISABLE_SPRITES == 0
     JSL WaywardTravel_Tick|$800000 ; Sprites/NPCs/wayward_villager.asm (Bank $34)
+    JSL CuccoRoundup_Tick ; Sprites/NPCs/ranch_cucco_roundup.asm (Bank $6B)
   endif
   JSL $09B06E ; Restore Garnish_ExecuteUpperSlots_long
   PLP
@@ -195,9 +196,13 @@ HUD_NMIUpload:
 {
   LDA.b #$01 : STA.w $420B                      ; replaced: HUD rows 0-4
 
-  ; Dialogue / sign / menu ($10 == #$0E): skip extra BG3 row-26 & CHR DMAs so
-  ; VBlank stays clear during BG3 text streaming (prevents sign transfer flicker).
-  LDA.b $10 : CMP.b #$0E : BNE .not_overlay
+  ; Dialogue / sign / menu ($10 == #$0E) or MirrorWarp / full-screen NMI
+  ; ($10 == #$15 or $17 >= #$0C): skip extra BG3 row-26 & CHR DMAs so
+  ; VBlank stays clear during BG3 text streaming and MirrorWarp uploads.
+  LDA.b $10 : CMP.b #$0E : BEQ .skip_extra
+              CMP.b #$15 : BEQ .skip_extra
+  LDA.b $17 : CMP.b #$0C : BCC .not_overlay
+  .skip_extra
     LDA.b #$00 : STA.l HudChrCache
 if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
     STA.l HudTradeChrCache
@@ -222,7 +227,7 @@ endif
 
   .not_overlay
   ; Invalidate static CHR cache on module change ($10) or submodule transition ($11 != 0).
-  CMP.l HudChrContext : BNE .invalidate_chr
+  LDA.b $10 : CMP.l HudChrContext : BNE .invalidate_chr
   LDA.b $11 : BEQ .chr_ctx_ok
   .invalidate_chr
     LDA.b #$00 : STA.l HudChrCache
@@ -302,7 +307,7 @@ if !ENABLE_HORSE_FORM == 1
     LDA.l Horse_HudState : BNE +
       JMP .done
     +
-    LDA.l Horse_HudState : BMI +
+    BMI +
       BRL .carrots_blank
     +
     LDA.l $7E02B2 : CMP.b #$09 : BEQ +
@@ -340,7 +345,7 @@ endif
 
   .maybe_carrots_hidden
     LDA.l Horse_HudState : BEQ .done
-    LDA.l Horse_HudState : BPL .carrots_blank
+    BPL .carrots_blank
       LDA.b #$8F : STA.l Horse_HudState         ; repaint once HUD unhides
     BRA .carrots_blank_keep_state
 
@@ -539,13 +544,15 @@ TimeSystem_IncrementTime:
 
   .increase_hours
   LDA #$00 : STA.l TimeState.Minutes
-  LDA.l TimeState.Hours : INC A : STA.l TimeState.Hours
-  CMP #$18 : BPL .reset_hours ; hours = 24 ?
-    SEC : RTS
-
-  .reset_hours
-  JSR CheckForDailyQuests
-  LDA.b #$00 : STA.l TimeState.Hours
+  LDA.l TimeState.Hours : INC A
+  CMP #$18 : BMI .store_hours ; hours < 24 ?
+    JSR CheckForDailyQuests ; Magic Bean growth only; does not read Hours
+    LDA.b #$00
+  .store_hours
+  STA.l TimeState.Hours
+  ; Dynamic weather hour rollover (Overworld/weather_dynamic.asm). Runs here
+  ; so every caller (COLORSUB stage paths too) ticks once per new hour.
+  JSL Weather_HourTick
   SEC : RTS
 }
 

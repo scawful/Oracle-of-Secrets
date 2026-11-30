@@ -43,6 +43,7 @@ Sprite_KydrogBoss_Long:
 {
   %BossLong_DefeatedRemnant()
   PHB : PHK : PLB
+  JSL Kydrog4bpp_EnsureBossLoaded|$800000
   JSR Sprite_KydrogBoss_Draw ; Call the draw code
   JSR Sprite_CheckIfFrozen
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -63,6 +64,7 @@ Sprite_KydrogBoss_Prep:
 {
   %BossPrep_DefeatedRemnant()
   PHB : PHK : PLB
+  JSL Kydrog4bpp_EnsureBossLoaded|$800000
   STZ.w !KydrogPhase, X
   STZ.w !ConsecutiveHits, X
   STZ.w SprMiscD, X
@@ -440,11 +442,11 @@ CheckForNextPhase:
 }
 
 ; =========================================================
-; Expanded Sprite Bank $30 tail ($30F800-$30FFFF; WRAM-mirroring < $40)
-; Keeps Bank $31 headroom free while housing full phase/intervention/spirit logic.
+; Expanded Sprite Bank $30 tail ($30FC80-$30FFFF; WRAM-mirroring < $40)
+; Keeps Bank $31 headroom free while staying clear of Bank $30 sprite stream.
 ; =========================================================
 pushpc
-org $30F800
+org $30FC80
 
 ; Entry: M=8, X=8, DBR=$31, X = Kydrog slot.
 KydrogBoss_CheckIfDeadLong:

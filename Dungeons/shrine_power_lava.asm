@@ -37,11 +37,18 @@ endif
 ;   room is one of the 8 Light-World Shrine of Power rooms ($73-$76, $83-$86).
 ShrinePower_RemapLavaAnim:
 {
-  CPX.w #$005D : BNE .done
+  CPX.w #$005D : BCC .done
+  CPX.w #$0060 : BCS .done
   LDA.l $7E001B : BEQ .done              ; Must be indoors (underworld)
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .done ; Exclude Eon Abyss (DW $40)
   LDA.l $7E00A1 : BNE .done              ; High byte must be $00 ($0000..$00FF)
   LDA.l $7E00A0
+if !DISABLE_SPRITES == 0
+  CMP.b #$C8 : BEQ .dodongo
+else
+  CMP.b #$C8 : BEQ .match
+endif
+  CPX.w #$005D : BNE .done
   CMP.b #$73 : BCC .done
   CMP.b #$77 : BCC .match                ; $73, $74, $75, $76
   CMP.b #$83 : BCC .done
@@ -52,7 +59,30 @@ ShrinePower_RemapLavaAnim:
   LDA.b #(ShrinePower_LavaAnimSheet>>16)&$FF : STA.l $7E00CA
 .done
   RTL
+if !DISABLE_SPRITES == 0
+.dodongo
+  LDA.b #KD_WakeSheet&$FF : STA.l $7E00C8
+  LDA.b #(KD_WakeSheet>>8)&$FF : STA.l $7E00C9
+  LDA.b #(KD_WakeSheet>>16)&$FF : STA.l $7E00CA
+  RTL
+endif
 }
+
+Dodongo_LoadLavaPalette:
+{
+  PHP : PHX : PHY : REP #$30
+  LDA.l $7E0AA8 : CLC : ADC.w #$00E2 : TAY
+  LDX.w #$0002
+.loop
+  LDA.l Dodongo_LavaPalette,X
+  PHX : TYX : STA.l $7EC300,X : PLX
+  INY #2 : INX #2 : CPX.w #$0010 : BCC .loop
+  ; White-gold peak of the crest, shared with the hottest flecks of lava.
+  DEY #2 : TYX : LDA.w #$5F9F : STA.l $7EC300,X
+  SEP #$30 : PLY : PLX : PLP : RTL
+}
+Dodongo_LavaPalette:
+  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/lava_row7.pal"
 
 ; 3-frame animated Capcom CaveOfFlames1.png flowing molten lava sheet (LC-LZ2, 3bpp)
 ShrinePower_LavaAnimSheet:

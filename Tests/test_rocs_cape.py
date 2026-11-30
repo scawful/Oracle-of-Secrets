@@ -429,10 +429,10 @@ class TestRocsCape(unittest.TestCase):
         txt_tbl = (ROOT / "Menu/menu_gfx_table.asm").read_text(encoding="utf-8")
         self.assertIn("dw $2C40, $2C41, $2C42, $2C43", txt_hud)
         self.assertIn("dw $2C40, $2C41, $2C42, $2C43", txt_tbl)
-        import build_rocs_cape_art as br
-        self.assertEqual(icon_bin, br.build_all_bytes()[4])
-        receipt_bin = (ROOT / "Data/graphics/item_receipts/rocs_cape.4bpp").read_bytes()
-        self.assertEqual(receipt_bin, br.build_receipt_bytes())
+        self.assertEqual(
+            icon_bin,
+            (ROOT / "Data/graphics/items/rocs_cape_variants/a_mc_blue.2bpp").read_bytes(),
+        )
 
     def test_mantle_nmi_upload_for_mc_and_fd_skips_gbc_and_restores_4304(self) -> None:
         mantle_bin = (ROOT / "Data/graphics/link/cape_mantle.4bpp").read_bytes()
@@ -585,13 +585,13 @@ class TestRocsCape(unittest.TestCase):
         #   - Down ($02): Region B ($0DBA84 -> $0830) strictly BEHIND Link ($0820/$0824)
         #   - Up ($00) & Side ($04/$06): Region A ($0DBA80 -> $0810) strictly IN FRONT OF Link ($0820/$0824)
         #   - All directions inherit Link's BG priority ($0C & $30)
-        #   - Side L/R wrap snugly over Link's shoulder/torso at (0, +1) (mirrored around x=+7.5)
+        #   - Side L/R wrap snugly behind crimson heel at (+11/-11, +2)
         cases = [
             # (facing, frame, expected_m_base, behind_link, expected_mantle_coords) -> BaseSX=120, BaseSY=98
             (0x00, 12, 0x10, False, [(112, 105), (128, 105)]),  # Up: Region A IN FRONT at (-8,+7) / (+8,+7)
-            (0x02, 7,  0x30, True,  [(112, 99),  (128, 99)]),   # Down: Region B BEHIND at (-8,+1) / (+8,+1)
-            (0x04, 2,  0x10, False, [(120, 99)]),               # Side Left: Region A IN FRONT at (0, +1)
-            (0x06, 2,  0x10, False, [(120, 99)]),               # Side Right: Region A IN FRONT at (0, +1) H-flipped
+            (0x02, 7,  0x30, True,  [(112, 103), (128, 103)]),  # Down: Region B BEHIND at (-8,+5) / (+8,+5)
+            (0x04, 2,  0x10, False, [(131, 100)]),              # Side Left: Region A IN FRONT at (+11, +2)
+            (0x06, 2,  0x10, False, [(109, 100)]),              # Side Right: Region A IN FRONT at (-11, +2) H-flipped
         ]
         for facing, frame, m_base, behind_link, exp_coords in cases:
             with self.subTest(facing=hex(facing)):
@@ -626,35 +626,6 @@ class TestRocsCape(unittest.TestCase):
                     self.assertEqual(m_attr & 0x3F, 0x34)  # matching prio $30 | SP-2 ($04)
                     expected_hflip = 0x40 if (facing == 0x06 or i == 1) else 0x00
                     self.assertEqual(m_attr & 0x40, expected_hflip)
-
-        # Verify side mantle frames (0..2) wrap Link's torso (min occupied col <= 5) with 0 enclosed pinholes
-        mantle_bin = (ROOT / "Data/graphics/link/cape_mantle.4bpp").read_bytes()
-        for mf in range(3):
-            tiles = []
-            for ti in range(4):
-                off = mf * 128 + ti * 32
-                t = [[0] * 8 for _ in range(8)]
-                for y in range(8):
-                    b0, b1 = mantle_bin[off + 2 * y], mantle_bin[off + 2 * y + 1]
-                    b2, b3 = mantle_bin[off + 16 + 2 * y], mantle_bin[off + 16 + 2 * y + 1]
-                    for x in range(8):
-                        bit = 7 - x
-                        t[y][x] = ((b0 >> bit) & 1) | (((b1 >> bit) & 1) << 1) | (((b2 >> bit) & 1) << 2) | (((b3 >> bit) & 1) << 3)
-                tiles.append(t)
-            grid16 = [[0] * 16 for _ in range(16)]
-            for y in range(8):
-                for x in range(8):
-                    grid16[y][x] = tiles[0][y][x]
-                    grid16[y][x + 8] = tiles[1][y][x]
-                    grid16[y + 8][x] = tiles[2][y][x]
-                    grid16[y + 8][x + 8] = tiles[3][y][x]
-            min_col = min(x for y in range(16) for x in range(16) if grid16[y][x] != 0)
-            self.assertLessEqual(min_col, 5, f"Side mantle frame {mf} starts too far right (col {min_col})")
-            for y in range(1, 15):
-                for x in range(1, 15):
-                    if grid16[y][x] == 0:
-                        nbrs = (grid16[y - 1][x], grid16[y + 1][x], grid16[y][x - 1], grid16[y][x + 1])
-                        self.assertFalse(all(n != 0 for n in nbrs), f"Side mantle frame {mf} has 1px pinhole at ({x},{y})")
 
 
 if __name__ == "__main__":

@@ -82,6 +82,40 @@ ExpandedRooms_LoadSpritePtr:
 }
 
 ;------------------------------------------------------------------------------
+; ExpandedRooms_LoadSpriteYBase
+; Hooked at $09:C29F replacing `LSR A : LSR A : LSR A : SEP #$30 : AND.b #$FE :
+; STA.w $0FB1` (10 bytes). Preserves $09:C2A9+ verbatim.
+; Entry: M=16 X=16, A = 16-bit $048E, DBR = $09 (mirrored WRAM).
+; Exit:  M=8 X=8, $0FB1 = room Y-base high byte, X/Y/DBR intact.
+; For $0128..$014F, masks room ID to low byte (`AND.w #$00FF` -> $04/$06/$08)
+; and preserves bit 5 (`$20`) from BG1 VScroll hi `$7E:0021` so both `<$0100`
+; spiral stairs (`$21=$04..$09`) and `$2x` entrance/door rooms match camera.
+;------------------------------------------------------------------------------
+ExpandedRooms_LoadSpriteYBase:
+{
+  CMP.w #!EXPANDED_ROOMS_BASE
+  BCC .vanilla
+  CMP.w #!EXPANDED_ROOMS_END
+  BCS .vanilla
+  AND.w #$00FF
+  LSR #3
+  SEP #$30
+  AND.b #$FE
+  STA.l $7E0FB1
+  LDA.l $7E0021
+  AND.b #$20
+  ORA.l $7E0FB1
+  STA.l $7E0FB1
+  RTL
+.vanilla
+  LSR #3
+  SEP #$30
+  AND.b #$FE
+  STA.l $7E0FB1
+  RTL
+}
+
+;------------------------------------------------------------------------------
 ; ExpandedRooms_LoadMessageId
 ; Hooked at $07:B4FB replacing `LDA $A0 : ASL : TAY : LDA $F61D,Y` (7 bytes).
 ; Entry: M=16 X=16, $A0 = room ID, DBR = $07.
@@ -433,8 +467,10 @@ OOSR_StairOverrides:
   dw $012E : db $01 : dw $013B ; Wind Tribe 2F -> 3F (0x12E stair0 -> 0x13B; preserves stair1 $F7)
   dw $013B : db $01 : dw $012E ; Wind Tribe 3F -> 2F (0x13B stair0 -> 0x12E)
   dw $013B : db $00 : dw $012E ; Wind Tribe 3F hole -> 2F (0x13B hole -> 0x12E safety)
-  ; 9 reserved expansion slots + terminator (47 bytes)
-  fillbyte $FF : fill 47
+  dw $00CC : db $02 : dw $012F ; Glacia Fire Rod Gallery (0x0CC stair1 -> 0x12F)
+  dw $00BB : db $01 : dw $012F ; Glacia Maiden Threshold (0x0BB stair0 -> 0x12F)
+  ; 7 reserved expansion slots + terminator (37 bytes)
+  fillbyte $FF : fill 37
 
 OOSR_Stairs_Bank6C_End:
 print "OOSR Stairs Bank6C Free Space ($6CA000): ", dec($6CA000-OOSR_Stairs_Bank6C_End), " bytes"
@@ -449,6 +485,11 @@ assert read4($09C29A) == $8EAD0085 && read1($09C29E) == $04, "Underworld_LoadSpr
 org $09C29A ; @hook module=Dungeons name=ExpandedRooms_LoadSpritePtr kind=jsl target=ExpandedRooms_LoadSpritePtr expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=5
   JSL ExpandedRooms_LoadSpritePtr : NOP
 assert pc() == $09C29F
+
+assert read4($09C29F) == $E24A4A4A && read4($09C2A3) == $8DFE2930 && read2($09C2A7) == $0FB1, "Underworld_LoadSprites Y-base bytes at $09:C29F moved"
+org $09C29F ; @hook module=Dungeons name=ExpandedRooms_LoadSpriteYBase kind=jsl target=ExpandedRooms_LoadSpriteYBase expected_m=16 expected_x=16 expected_exit_m=8 expected_exit_x=8 protected_size=10
+  JSL ExpandedRooms_LoadSpriteYBase : NOP #6
+assert pc() == $09C2A9
 
 assert read4($07B4FB) == $A80AA0A5 && read3($07B4FF) == $F61DB9, "Underworld room message hook bytes at $07:B4FB moved"
 org $07B4FB ; @hook module=Dungeons name=ExpandedRooms_LoadMessageId kind=jsl target=ExpandedRooms_LoadMessageId expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=7

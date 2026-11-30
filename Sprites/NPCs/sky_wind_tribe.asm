@@ -20,6 +20,7 @@
 ; =============================================================================
 
 !SPRID              = Sprite_WindTribe
+!WIND_TRIBE_NMI_UPLOAD = 1
 !NbrTiles           = 05  ; Zero-based: max 5 tiles (Siroc) + 1 shadow = 6 OAM slots
 !Harmless           = 01
 !HVelocity          = 00
@@ -85,6 +86,7 @@ Sprite_WindTribe_Prep:
     PLB : RTL
 
   .allowed
+  JSL WindTribe_EnsureVramLoaded
   ; If SprSubtype was already set nonzero (e.g. UW b0/b1 subtype or test), honor it.
   LDA.w SprSubtype, X : BEQ +
     JMP .have_subtype
@@ -167,6 +169,7 @@ Sprite_WindTribe_Long:
     PLB : RTL
 
   .allowed
+  JSL WindTribe_EnsureVramLoaded
   JSR Sprite_WindTribe_Draw
   BCS .skip_shadow
     JSL Sprite_DrawShadow
@@ -344,3 +347,178 @@ Sprite_WindTribe_Draw:
   db $02, $00, $02
   db $02, $02
 }
+
+; =============================================================================
+; Bank $67 Slot-2 8-Stage Metered NMI 4BPP VRAM Streamer ($5800..$5BFF)
+; Upgrades Wind Tribe ($80-$BF) at runtime to 14-color 4BPP on Universal LW SP4
+; while keeping OOSG $F8 intact in ROM as Yaze 3BPP editor fallback.
+; =============================================================================
+pushpc
+org $679610 ; @manifest-org-bank=$67
+assert SeaZoraCast_Bank67End <= $679610, "SeaZoraCast overlapped WindTribe Bank $67 slice ($679610)"
+
+WindTribe_Bank67Start:
+
+; -----------------------------------------------------------------------------
+; WindTribe_EnsureVramLoaded
+; Arms the 8-stage 4BPP Slot-2 DMA on room/area entry or invalidation.
+; Preserves full 16-bit A, X, Y, caller P, and DBR. Pure DP+Long (0 DP writes).
+; -----------------------------------------------------------------------------
+WindTribe_EnsureVramLoaded:
+{
+  PHP
+  REP #$30
+  PHA : PHX : PHY
+  SEP #$30
+
+  LDA.b INDOORS : BNE .indoors
+    LDA.b #$00 : TAY                       ; Y = ind_key ($00 outdoors)
+    LDA.b OWSCR : TAX                      ; X = area
+    BRA .got_key
+.indoors
+  LDA.b $A1 : AND.b #$01 : ORA.b #$80 : TAY
+  LDA.b $A0 : TAX                          ; X = room low byte
+
+.got_key
+  ; Defer/re-arm across vanilla Graphics_IncrementalVRAMUpload ($0412 = $01..$0F or $19 != 0)
+  ; so Slot-2 4BPP tiles always overwrite the 16-frame 3BPP incremental stream cleanly.
+  LDA.b $19 : BNE .arm
+  LDA.l $7E0412 : BEQ +
+  CMP.b #$10 : BCC .arm
++
+  LDA.l WindTribe_VramState : BEQ .arm
+  TXA : CMP.l WindTribe_LastArea : BNE .arm
+  TYA : CMP.l WindTribe_LastInd : BNE .arm
+  REP #$30
+  PLY : PLX : PLA
+  PLP
+  RTL
+
+.arm
+  TXA : STA.l WindTribe_LastArea
+  TYA : STA.l WindTribe_LastInd
+  LDA.b #$80 : STA.l WindTribe_VramState
+  REP #$30
+  PLY : PLX : PLA
+  PLP
+  RTL
+}
+
+; -----------------------------------------------------------------------------
+; WindTribe_NmiUpload
+; Called from MidframeGuards_NmiDispatch ($008B25) when WindTribe_VramState < 0.
+; Entry: M=8, X=16, DBR=$00, VMAIN=$80, DMA0=$1801.
+; Exit : M=8, X=16, DBR=$00, $4304=#$7E, $4302=$0ADC; Carry SET if DMA ran.
+; -----------------------------------------------------------------------------
+WindTribe_NmiUpload:
+{
+  SEP #$20
+  REP #$10
+
+  ; Verify live context matches cached area/room and is an allowed Sky/Temple scene.
+  LDA.b INDOORS : BNE .check_uw
+    LDA.l WindTribe_LastInd : BNE .abort_near
+    LDA.b OWSCR : CMP.l WindTribe_LastArea : BNE .abort_near
+    CMP.b #$84 : BCC .abort_near
+    CMP.b #$88 : BCC .ctx_ok
+    CMP.b #$8C : BCC .abort_near
+    CMP.b #$90 : BCS .abort_near
+    BRA .ctx_ok
+
+.check_uw
+  LDA.b $A1 : AND.b #$01 : ORA.b #$80
+  CMP.l WindTribe_LastInd : BNE .abort_near
+  LDA.b $A0 : CMP.l WindTribe_LastArea : BNE .abort_near
+  REP #$20
+  LDA.b $A0
+  CMP.w #$00F7 : BEQ .ctx_ok16
+  CMP.w #$0065 : BEQ .ctx_ok16
+  CMP.w #$0129 : BCC .abort16
+  CMP.w #$012E : BCC .ctx_ok16
+.abort16
+  SEP #$20
+.abort_near
+  JMP .abort
+.ctx_ok16
+  SEP #$20
+
+.ctx_ok
+  LDA.l WindTribe_VramState
+  BPL .idle_near
+  CMP.b #$88 : BCS .abort_near
+  ; Wait until vanilla Graphics_IncrementalVRAMUpload ($19 / $0412) finishes Slot-0..3
+  ; before streaming our 4BPP tiles into VRAM $5800..$5BFF (costs 0 VBlank bytes).
+  LDA.b $19 : BNE .yield_near
+  LDA.w $0412 : BEQ +
+  CMP.b #$10 : BCC .yield_near
++
+  BRA .check_budget
+.idle_near
+  JMP .idle
+.yield_near
+  JMP .yield
+.check_budget
+
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20
+    LDA.w #256
+    JSL NmiArbiter_TrySpend|$800000
+    SEP #$20
+    BCC +
+      JMP .yield
+    +
+  endif
+
+  PHX : PHY
+  LDA.b #$80 : STA.w $2115
+  LDA.b #WindTribe_GfxStart>>16 : STA.w $4304
+
+  ; Stage s = WindTribe_VramState & #$07 (0..7)
+  REP #$20
+  LDA.w #$1801 : STA.w $4300
+  LDA.l WindTribe_VramState : AND.w #$0007
+  XBA                                      ; s << 8 ($0000..$0700)
+  PHA
+  CLC : ADC.w #WindTribe_GfxStart&$FFFF : STA.w $4302
+  PLA
+  LSR A                                    ; s << 7 ($0000..$0380)
+  CLC : ADC.w #$5800 : STA.w $2116
+  LDA.w #$0100 : STA.w $4305               ; 256 B linear burst
+  SEP #$20
+  LDA.b #$01 : STA.w $420B
+
+  LDA.l WindTribe_VramState : INC A
+  CMP.b #$88 : BCC +
+    LDA.b #$01                             ; Stage 7 complete -> live!
+  +
+  STA.l WindTribe_VramState
+
+  ; Restore animated BG DMA defaults for $008B5C
+  LDA.b #$7E : STA.w $4304
+  REP #$20
+  LDA.w $0ADC : STA.w $4302
+  SEP #$20
+  PLY : PLX
+  SEC
+  RTL
+
+.abort
+  LDA.b #$00 : STA.l WindTribe_VramState
+.yield
+.idle
+  CLC
+  RTL
+}
+
+; 2,048 bytes: 128x32 linear 4BPP sheet -> Slot 2 CHR $80..$BF ($5800..$5BFF)
+WindTribe_GfxStart:
+  incbin "Data/graphics/npcs/sky_wind_tribe_4bpp.4bpp"
+WindTribe_GfxEnd:
+
+assert WindTribe_GfxEnd-WindTribe_GfxStart == $0800, "WindTribe 4BPP GFX must be 2048 bytes (128x32 linear)"
+assert (WindTribe_GfxStart>>16) == ((WindTribe_GfxEnd-1)>>16), "WindTribe GFX DMA source crossed bank"
+
+WindTribe_Bank67End:
+print "WindTribe Bank $67 end PC: ", pc, " (", dec(WindTribe_Bank67End-WindTribe_Bank67Start), " bytes)"
+assert pc() <= $67A000, "WindTribe exceeded Bank $67 slice ($679610..$679FFF before SkyLoomi)"
+pullpc

@@ -10,8 +10,9 @@
     "0CD",
     "0CE",
     "0CF",
-    "0DC",
-    "0DD"
+    "0DD",
+    "0AE",
+    "0AF"
   ],
   "isolated_sibling_kits": [
     "glacia_estate_timber"
@@ -186,6 +187,14 @@
     "north_bigkey_6x4": {
       "donor": "md04",
       "x": 416,
+      "y": 219,
+      "w": 48,
+      "h": 32,
+      "pal_row": "Row2_HI"
+    },
+    "south_bigkey_6x4": {
+      "donor": "md04",
+      "x": 416,
       "y": 160,
       "w": 48,
       "h": 32,
@@ -201,7 +210,7 @@
     },
     "west_locked_4x6": {
       "donor": "md04",
-      "x": 384,
+      "x": 448,
       "y": 80,
       "w": 32,
       "h": 48,

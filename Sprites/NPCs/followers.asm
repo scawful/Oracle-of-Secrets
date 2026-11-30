@@ -896,6 +896,28 @@ Kiki_CheckIfScared:
   RTL
 }
 
+; Tail Palace Kiki pays in Bananas ($7EF38B), not Rupees.
+; Costs fit the supply cap ($0A). Vanilla msgs 0x11B/0x11E still say
+; "Rupees" — dialogue rewrite is gated (placeholder IDs unchanged).
+!Kiki_BananaCost_Follow = $01 ; was 10 Rupees (Kiki_OfferToFollowTransaction)
+!Kiki_BananaCost_Open   = $05 ; was 100 Rupees (Kiki_VerifyPurchase / Tail Palace)
+
+; In: A = banana cost (8-bit M). Out: C set = paid (ShopKeeper_TryToGetPaid ABI).
+; Keeps X/Y. Clobbers A and $00.
+Kiki_TryBananaPayment:
+{
+  STA.b $00
+  LDA.l Bananas
+  CMP.b $00 : BCC .cant_afford
+    SBC.b $00
+    STA.l Bananas
+    SEC
+    RTL
+  .cant_afford
+  CLC
+  RTL
+}
+
 pushpc
 
 ; Kiki
@@ -904,6 +926,21 @@ org $09A1C6 ; @hook module=Sprites
 JSL Kiki_CheckIfScared
 BCC dont_scare_kiki
 NOP #3
+
+; Kiki_OfferToFollowTransaction: LDA #$0A / LDY #$00 / JSR ShopKeeper_TryToGetPaid
+org $1EE3F9 ; @hook module=Sprites name=Kiki_BananaFollow kind=inline target=Kiki_TryBananaPayment expected_m=8 expected_x=8
+  assert read1($1EE3F9) == $A9 && read1($1EE3FA) == $0A, "Kiki follow rupee cost moved"
+  LDA.b #!Kiki_BananaCost_Follow
+  JSL Kiki_TryBananaPayment
+  NOP ; keep BCC .cant_afford at $1EE400
+
+; Kiki_VerifyPurchase (opens Tail Palace): LDA #$64 / LDY #$00 / JSR ShopKeeper_TryToGetPaid
+; Lands at $1EE51C (after the cant_afford block's RTS at $1EE51B).
+org $1EE51C ; @hook module=Sprites name=Kiki_BananaOpen kind=inline target=Kiki_TryBananaPayment expected_m=8 expected_x=8
+  assert read1($1EE51C) == $A9 && read1($1EE51D) == $64, "Kiki Tail Palace rupee cost moved"
+  LDA.b #!Kiki_BananaCost_Open
+  JSL Kiki_TryBananaPayment
+  NOP ; keep BCC .cant_afford at $1EE523
 
 ; TODO: Update Kiki jump pos
 org $1EE2E9

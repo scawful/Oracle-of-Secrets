@@ -798,6 +798,127 @@ class MaskAbilitiesPhase2Tests(unittest.TestCase):
                 finally:
                     fx.close()
 
+    def test_wolf_dig_mole_mitts_hooks_and_mc_mask_sheets(self) -> None:
+        """Verify WolfDig Mole Mitts ROM hooks ($0DAB6E/$0DA964/$00866D) and MC mask sheets."""
+        from Scripts.Generate.build_mc_masks_art import decode_4bpp_cells
+
+        # 1. Asset contracts: 28,672 B sheets, Frog parity, populated Mole Mitts R22 C0..C5
+        wolf_bytes = (ROOT / "Masks" / "gfx" / "wolf_link.4bpp").read_bytes()
+        bunny_bytes = (ROOT / "Masks" / "gfx" / "bunny_link.4bpp").read_bytes()
+        mc_frog_bytes = (ROOT / "Data" / "graphics" / "link" / "mc_frog.4bpp").read_bytes()
+        packed_frog_bytes = (ROOT / "Core" / "Generated" / "extra_masks" / "02_frog.4bpp").read_bytes()
+        self.assertEqual(len(wolf_bytes), 28672)
+        self.assertEqual(len(bunny_bytes), 28672)
+        self.assertEqual(len(mc_frog_bytes), 28672)
+        self.assertEqual(mc_frog_bytes, packed_frog_bytes)
+
+        bunny_pal_addr = self._sym("bunny_palette")
+        bunny_pal_pc = ((bunny_pal_addr >> 16) & 0x7F) * 0x8000 + (bunny_pal_addr & 0x7FFF)
+        bunny_pal_words = [
+            int.from_bytes(self.rom[bunny_pal_pc + i * 2 : bunny_pal_pc + i * 2 + 2], "little")
+            for i in range(16)
+        ]
+        self.assertEqual(bunny_pal_words[4], 0x275E)
+        self.assertEqual(bunny_pal_words[8], 0x0E58)
+
+        wolf_cells = decode_4bpp_cells(wolf_bytes)
+        for col in range(6):
+            nz = sum(1 for y in range(16) for x in range(16) if wolf_cells[22][col][y][x] != 0)
+            self.assertGreater(nz, 100, f"Wolf Mole Mitts cell R22C{col} unexpectedly sparse ({nz} px)")
+
+        # 2. WolfDig_FilterShovelWeapon ($0DAB6E): suppress vanilla shovel weapon OAM iff Wolf + $037A==1
+        filter_cases = [
+            ("wolf_shovel_suppressed", 0x03, 0x01, 0x0DABC8),
+            ("wolf_no_shovel", 0x03, 0x00, 0x0DAB72),
+            ("human_shovel_allowed", 0x00, 0x01, 0x0DAB72),
+            ("bunny_shovel_allowed", 0x04, 0x01, 0x0DAB72),
+        ]
+        for label, mask_id, act_id, exp_stop in filter_cases:
+            with self.subTest(filter=label):
+                fx = self._fx()
+                try:
+                    fx.put(0x02B2, mask_id)
+                    fx.put(0x037A, act_id)
+                    fx.word(0x02A4, 0x0000)
+                    res = _run_until(
+                        fx,
+                        0x0DAB6E,
+                        db=0x0D,
+                        m16=True,
+                        x16=True,
+                        stop_addrs=(0x0DAB72, 0x0DABC8),
+                    )
+                    self.assertEqual(res & 0x7FFFFF, exp_stop)
+                finally:
+                    fx.close()
+
+        # 3. WolfDig_ResolvePoseStep ($0DA964): Up->$0000, Down->$0005, Side/Human->vanilla $0D85FB,X
+        for label, mask_id, pose_id, facing, step_idx, exp_word in [
+            ("wolf_dig_up", 0x03, 0x0C, 0x00, 4, 0x0000),
+            ("wolf_dig_down", 0x03, 0x0C, 0x02, 4, 0x0005),
+            ("wolf_dig_side_passthrough", 0x03, 0x0C, 0x04, 4, None),
+            ("human_dig_down_passthrough", 0x00, 0x0C, 0x02, 4, None),
+            ("wolf_other_pose_passthrough", 0x03, 0x0E, 0x02, 4, None),
+        ]:
+            with self.subTest(pose=label):
+                fx = self._fx()
+                try:
+                    fx.put(0x02B2, mask_id)
+                    fx.put(0x0354, pose_id)
+                    fx.put(0x2F, facing)
+                    res = _run_until(
+                        fx,
+                        0x0DA964,
+                        db=0x0D,
+                        m16=True,
+                        x16=True,
+                        y=step_idx,
+                        stop_addrs=(0x0DA969,),
+                    )
+                    self.assertEqual(res & 0x7FFFFF, 0x0DA969)
+                    pc_tbl = ((0x0D) * 0x8000) + ((0x85FB + step_idx) & 0x7FFF)
+                    vanilla = int.from_bytes(self.rom[pc_tbl : pc_tbl + 2], "little")
+                    want = vanilla if exp_word is None else exp_word
+                    self.assertEqual(fx.get(0x0E) | (fx.get(0x0F) << 8), want)
+                finally:
+                    fx.close()
+
+        # 4. WolfDig_SelectBodyDma ($00866D): Down->$D800+min($0300,2)*$40, Up->$D8C0+min($0300,2)*$40
+        for label, mask_id, pose_id, facing, anim_step, idx_x, exp_dma in [
+            ("wolf_dig_down_f0", 0x03, 0x0C, 0x02, 0, 10, 0xD800),
+            ("wolf_dig_down_f1", 0x03, 0x0C, 0x02, 1, 10, 0xD840),
+            ("wolf_dig_down_f2", 0x03, 0x0C, 0x02, 2, 10, 0xD880),
+            ("wolf_dig_down_clamp", 0x03, 0x0C, 0x02, 5, 10, 0xD880),
+            ("wolf_dig_up_f0", 0x03, 0x0C, 0x00, 0, 10, 0xD8C0),
+            ("wolf_dig_up_f1", 0x03, 0x0C, 0x00, 1, 10, 0xD900),
+            ("wolf_dig_up_f2", 0x03, 0x0C, 0x00, 2, 10, 0xD940),
+            ("wolf_dig_side_vanilla", 0x03, 0x0C, 0x06, 1, 10, None),
+            ("human_dig_down_vanilla", 0x00, 0x0C, 0x02, 1, 10, None),
+        ]:
+            with self.subTest(body=label):
+                fx = self._fx()
+                try:
+                    fx.put(0x02B2, mask_id)
+                    fx.put(0x0354, pose_id)
+                    fx.put(0x2F, facing)
+                    fx.put(0x0300, anim_step)
+                    res = _run_until(
+                        fx,
+                        0x00866D,
+                        db=0x00,
+                        m16=True,
+                        x16=True,
+                        x=idx_x,
+                        stop_addrs=(0x008673,),
+                    )
+                    self.assertEqual(res & 0x7FFFFF, 0x008673)
+                    pc_tbl = ((0x95F4 + idx_x) & 0x7FFF)
+                    vanilla = int.from_bytes(self.rom[pc_tbl : pc_tbl + 2], "little")
+                    want = vanilla if exp_dma is None else exp_dma
+                    self.assertEqual(fx.get(0x0AD0) | (fx.get(0x0AD1) << 8), want)
+                finally:
+                    fx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
