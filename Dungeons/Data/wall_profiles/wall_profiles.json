@@ -22,21 +22,25 @@
   {
    "id": 4,
    "name": "abyss_gbc_ee_p5",
+   "diag_both": false,
    "words": "abyss_gbc_ee_p5.words.json"
   },
   {
    "id": 5,
    "name": "abyss_gbc_ee_p3",
+   "diag_both": false,
    "words": "abyss_gbc_ee_p3.words.json"
   },
   {
    "id": 6,
    "name": "abyss_gbc_ec_p5",
+   "diag_both": false,
    "words": "abyss_gbc_ec_p5.words.json"
   },
   {
    "id": 7,
    "name": "abyss_gbc_ec_p3",
+   "diag_both": false,
    "words": "abyss_gbc_ec_p3.words.json"
   },
   {
@@ -143,7 +147,8 @@
    "name": "d3_kalyxo_castle",
    "words": "d3_kalyxo_castle.words.json",
    "kit": "d3_kalyxo_castle",
-   "note": "D3 Kalyxo Castle Entrance/Halls (bs=$00)"
+   "diag_both": false,
+   "note": "D3 Kalyxo Castle Entrance/Halls (bs=$00); diag_both=false: its top-diagonal words leave blue fill squares on the $061 stair diagonals"
   },
   {
    "id": 25,
@@ -259,6 +264,12 @@
    "name": "triforce_sanctuary",
    "words": "triforce_sanctuary.words.json",
    "kit": "triforce_sanctuary"
+  },
+  {
+   "id": 43,
+   "name": "frostpeak_caves_p0e",
+   "words": "frostpeak_caves.words.json",
+   "kit": "frostpeak_caves_p0e"
   }
  ],
  "groups": [
@@ -823,6 +834,14 @@
    ]
   },
   {
+   "name": "frostpeak_caves_p0e",
+   "kind": "room_group",
+   "profile": "frostpeak_caves_p0e",
+   "rooms": [
+    "10E"
+   ]
+  },
+  {
    "name": "kalyxo_fairy_fountain",
    "kind": "room_group",
    "profile": "kalyxo_fairy_fountain",
@@ -858,7 +877,9 @@
     "11D",
     "11F",
     "128",
-    "14F"
+    "14F",
+    "102",
+    "107"
    ]
   },
   {

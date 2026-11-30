@@ -345,10 +345,14 @@ EstateDoor_Origins:
   dw $FFF6,$FFF6,$FF7A,$FF78,$FFF6,$FFF6,$FF7A,$FF7A
 
 EstateDoor_Stamp:
+  ; Stack while painting (16-bit words): column counter, roomward sample
+  ; offset, total rows, face (0 N, 1 S, 2 W, 3 E).
+  LDA.b $06 : AND.w #3 : PHA
+  LDA.b $0C : PHA
   ; The signed roomward sample offset is fixed for this physical face.
   LDA.b $06 : AND.w #3 : ASL : PHX : TAX
   LDA.l EstateDoor_FloorOffset,X : PLX : PHA
-  PHX : JSR EstateDoor_FindTerrain : PLX : BCS .row : PLA : CLC : RTS
+  PHX : JSR EstateDoor_FindTerrain : PLX : BCS .row : PLA : PLA : PLA : CLC : RTS
 .row
   LDY.b $08 : LDA.b $0A : PHA
 .col
@@ -358,10 +362,13 @@ EstateDoor_Stamp:
 .capture
   LDA.b [$00],Y : STA.l !EstateDoor_Records,X
 .paint
-  PLX : LDA.w $0000,X : CMP.w #$FFFF : BNE .store
+  PLX : LDA.w $0000,X : CMP.w #$FFFF : BNE .frame
   ; Each source is two tile8s inside the room, preserving the local repeat
   ; phase. Both stack words are 16-bit (column counter, then sample offset).
   TYA : CLC : ADC $03,S : PHY : TAY : LDA.b [$00],Y : PLY
+  BRA .store
+.frame
+  JSR EstateDoor_LintelPriority
 .store
   STA.b [$00],Y
   PHX : LDX.b $04 : STA.l !EstateDoor_Records+2,X
@@ -372,7 +379,37 @@ EstateDoor_Stamp:
 .next
   LDA.b $08 : CLC : ADC.w #$0080 : STA.b $08
   DEC.b $0C : BNE .row
-  PLA : SEC : RTS
+  PLA : PLA : PLA : SEC : RTS
+
+; Every MC frame's lintel is two tiles thick on the outer edge of its face (the
+; vanilla door sets priority on one). Kit art over the throat must cover Link,
+; so the outer two rows (N/S) or columns (W/E) of a stamp get BG priority.
+; Sampled floor cells keep the room's own word.
+; Entry M=16, X=16, A = stamp word. Exit A = word (bit 13 set on the lintel).
+; Stack: $03 column counter, $05 sample offset, $07 total rows, $09 face.
+EstateDoor_LintelPriority:
+  PHA
+  LDA $0B,S : AND.w #3 : BEQ .north
+  CMP.w #1 : BEQ .south
+  CMP.w #2 : BEQ .west
+  ; East: last two columns (column counter <= 2).
+  LDA $05,S : CMP.w #3 : BCC .set
+  PLA : RTS
+.west
+  ; First two columns (counter + 1 >= width).
+  LDA $05,S : INC : CMP.b $0A : BCS .set
+  PLA : RTS
+.south
+  ; Last two rows (rows left <= 2).
+  LDA.b $0C : CMP.w #3 : BCC .set
+  PLA : RTS
+.north
+  ; First two rows (rows left + 1 >= total rows).
+  LDA.b $0C : INC : CMP $09,S : BCS .set
+  PLA : RTS
+.set
+  PLA : ORA.w #$2000
+  RTS
 
 EstateDoor_FloorOffset:
   dw $0100,$FF00,$0004,$FFFC
