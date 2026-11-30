@@ -21,12 +21,20 @@
  "private_row": null,
  "sheets": [
   {
+   "slot": 0,
+   "sheet": null,
+   "remap_from": "0x0A",
+   "copy_of": "0x0A",
+   "source": "s1_shrine_wisdom.slot0.txt",
+   "decoded_sha256": "6c3acb34c49ef98be09b8c07866a73f835be7da44973d9357e45059b9b1c57e8"
+  },
+  {
    "slot": 1,
    "sheet": null,
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "s1_shrine_wisdom.slot1.txt",
-   "decoded_sha256": "758278139f7233b2947ca6bb01b8d7f60c4749b3393550aa029ba02193957122"
+   "decoded_sha256": "8d8a4b94b4f126b32a83038928076ea699425db6b810d39ce18f8375f918c450"
   },
   {
    "slot": 3,
@@ -34,7 +42,7 @@
    "remap_from": "0x62",
    "copy_of": "0x62",
    "source": "s1_shrine_wisdom.slot3.txt",
-   "decoded_sha256": "9dc50c1512f0874139e9fb33e8bbf010ec64e29aa0ef81884c850605605dad8f"
+   "decoded_sha256": "875ac02671a7321cc851b8ed4a2fda042d9ece778b48f519df34e931e79482dc"
   },
   {
    "slot": 5,
@@ -55,6 +63,14 @@
  ],
  "char_map": {},
  "in_place": [
+  "001",
+  "003",
+  "004",
+  "005",
+  "006",
+  "009",
+  "00A",
+  "00B",
   "043",
   "044",
   "045",
@@ -102,18 +118,12 @@
   "07B",
   "07C",
   "07F",
-  "0C0",
   "0C1",
-  "0C2",
-  "0C3",
-  "0C4",
-  "0C5",
   "0C7",
   "0C8",
   "0C9",
   "0CE",
   "0CF",
-  "0D1",
   "0D2",
   "0D3",
   "0D4",
@@ -124,12 +134,10 @@
   "0D9",
   "0DE",
   "0DF",
-  "0E8",
   "0EB",
   "0F0",
   "0F3",
   "0F5",
-  "0F8",
   "0FB",
   "146",
   "147",
@@ -195,14 +203,14 @@
   "07B": "0x00",
   "07C": "0x01",
   "07F": "0x2A",
-  "0C0": "0x01",
-  "0C2": "0x01",
-  "0C3": "0x01",
-  "0C4": "0x01",
-  "0C5": "0x01",
-  "0D1": "0x01",
-  "0E8": "0x01",
-  "0F8": "0x00"
+  "001": "0x01",
+  "003": "0x01",
+  "004": "0x01",
+  "005": "0x01",
+  "006": "0x01",
+  "009": "0x01",
+  "00A": "0x01",
+  "00B": "0x00"
  },
  "palette": null,
  "expanded_palette": {

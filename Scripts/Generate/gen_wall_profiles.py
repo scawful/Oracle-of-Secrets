@@ -86,6 +86,10 @@ PAL_SETS = 0x0ED460        # 4 bytes per palette set; byte 0 = BG palette id*2
 PAL_WORDS = 90
 ROOM_HEADERS = 0x228000    # dw per room; header = $220000|word
 DOOR_OFFSETS = (0x00CD9E, 0x00CF44)  # DoorGFXDataOffset_* + DoorAnimGFXDataOffset_*
+# Main groups that Oracle ASM rewrites after the base ROM (asar read1 sees the base bytes):
+# Dungeons/sky_tower_graphics.asm sets group $08 (entrances $29 Sky, $81 S1 Wisdom) from
+# $61/$01/$10 to $0A/$01/$E8. Kit sheets name the runtime sheet; the build asserts the base.
+MAIN_GROUP_REWRITES = {0x08: ((0x61, 0x01, 0x10), (0x0A, 0x01, 0xE8))}
 FANCY_EXIT_BLOCK = (0x00C1A8, 80)  # obj2656: south fancy dungeon exit, 10 words x 8 rows
 OBJ_PTR_LOAD = 0x01874B  # LDA.l RoomData_ObjectDataPointers+0,X (operand = the table)
 
@@ -1340,7 +1344,15 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             sheets = {int(s["slot"]): s for s in k.get("sheets") or []}
             for slot, s in sorted(sheets.items()):
                 cp = hx(s["copy_of"])
-                if slot < 3:
+                if slot < 3 and base_bs in MAIN_GROUP_REWRITES:
+                    # asar read1 sees the base ROM; the rewrite's own asserts guard the base bytes.
+                    base_vals, runtime = MAIN_GROUP_REWRITES[base_bs]
+                    if runtime[slot] != cp:
+                        raise SystemExit(f"kit {k['kit']} slot {slot}: main group ${base_bs:02X} "
+                                         f"loads ${runtime[slot]:02X} at runtime, not ${cp:02X}")
+                    E(f"assert read1(${MAIN_GROUPS + base_bs * 8 + slot:06X}) == ${base_vals[slot]:02X}, "
+                      f"\"kit {k['kit']} slot {slot}: base main group changed (rewritten to ${cp:02X})\"")
+                elif slot < 3:
                     E(f"assert read1(${MAIN_GROUPS + base_bs * 8 + slot:06X}) == ${cp:02X}, "
                       f"\"kit {k['kit']} slot {slot} source is not sheet ${cp:02X}\"")
                 else:

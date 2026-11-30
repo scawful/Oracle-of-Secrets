@@ -1,8 +1,33 @@
 {
- "_doc": "restore_corner_beams.py: private chars for the MC cap + brace on outer corners $100-$103",
- "donor": "MinishDarkHyruleCastle.png (192,96) 32x32",
- "donor_sha256": "2787ab7a03941f1812bdde78e87eb9e7e89105cf3c6382574d0fa384c89f213e",
- "alloc_rom_sha256": "706fa2aa03f4107d7f1e114e1177674a780b281c90d027b65227bfa7ea521168",
+ "_doc": "restore_corner_beams.py: private chars for the MC corner beams on outer corners $100-$103",
+ "variants": {
+  "knob": [
+   "minish_castle_01.png",
+   256,
+   0
+  ],
+  "wood": [
+   "minish_dungeon_02.png",
+   192,
+   80
+  ]
+ },
+ "donors": {
+  "minish_castle_01.png": "ffb7b1f58ebfa1ae5af9e2af59335169f73fefe7183737855e16d4618fc95d39",
+  "minish_dungeon_02.png": "7f73ad56602ce1373dad1eb5ee3c8ef2a695c2fd782870063f384acbc3152f38"
+ },
+ "kit_variant": {
+  "d3_kalyxo_main": "knob",
+  "d3_kalyxo_castle": "knob",
+  "d3_kalyxo_throne_059": "knob",
+  "d3_kalyxo_prison": "knob",
+  "d3_kalyxo_prison_4f": "knob",
+  "d3_kalyxo_sewer": "knob",
+  "d3_kalyxo_sewer_072": "wood",
+  "s1_shrine_wisdom": "knob_smooth",
+  "zora_dark_v10": "knob_smooth"
+ },
+ "alloc_rom_sha256": "ad7898835b2441249957460c67f762b7d7aa9fee488d55b19a58864862ccfa11",
  "groups": {
   "d3_kalyxo_main": {
    "members": [
@@ -12,7 +37,6 @@
    ],
    "chars": [
     "06C",
-    "078",
     "079",
     "009",
     "01D",
@@ -20,7 +44,8 @@
     "02D",
     "03C",
     "03D",
-    "088"
+    "08C",
+    "090"
    ],
    "kinds": {
     "100": [
@@ -96,7 +121,7 @@
      1
     ]
    },
-   "free_after": 16,
+   "free_after": 13,
    "rooms_traced": [
     "001",
     "029",
@@ -211,7 +236,7 @@
      1
     ]
    },
-   "free_after": 27,
+   "free_after": 14,
    "rooms_traced": [
     "054",
     "055",
@@ -236,7 +261,17 @@
     "0D2",
     "0D3",
     "0D4",
-    "0D5"
+    "0D5",
+    "0D6",
+    "0D7",
+    "0D9",
+    "0DC",
+    "0DD",
+    "0DE",
+    "0DF",
+    "0E0",
+    "0E7",
+    "0E8"
    ],
    "kinds": {
     "100": [
@@ -312,7 +347,7 @@
      1
     ]
    },
-   "free_after": 19,
+   "free_after": 9,
    "rooms_traced": [
     "071",
     "072",
@@ -327,14 +362,14 @@
    "chars": [
     "056",
     "067",
-    "0C0",
-    "0C2",
-    "0C3",
-    "0C4",
-    "0C5",
-    "0D1",
-    "0E8",
-    "0F8"
+    "001",
+    "003",
+    "004",
+    "005",
+    "006",
+    "009",
+    "00A",
+    "00B"
    ],
    "kinds": {
     "100": [
@@ -410,7 +445,7 @@
      1
     ]
    },
-   "free_after": 0,
+   "free_after": 31,
    "rooms_traced": [
     "07A",
     "08A",
@@ -429,12 +464,12 @@
     "074",
     "075",
     "077",
-    "078",
     "07A",
     "07B",
     "07F",
-    "0C0",
-    "038"
+    "038",
+    "03C",
+    "03D"
    ],
    "kinds": {
     "100": [
@@ -510,7 +545,7 @@
      1
     ]
    },
-   "free_after": 24,
+   "free_after": 16,
    "rooms_traced": [
     "006",
     "016",

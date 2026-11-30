@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Put the MC cap + diagonal brace back on the outer corners of the 4-tile MC wall kits.
+"""Put MC corner beams back on the outer corners of the 4-tile MC wall kits.
 
 The Wave 1/2b ports (83d1f731a, fbdcdee81) rebuilt every corner $100-$107 as a
 synthesized mitre, so rooms that had a corner cap and brace before (D3 Kalyxo,
 S1 Shrine of Wisdom, D4 Zora Temple) lost them (scawful 2026-11-30: "corner
-beams still not restored"). This pass reuses the cut scawful approved for the
-Glacia estate (bfdef56fc): MinishDarkHyruleCastle.png (192,96) 32x32, seven
-shades -> wall indices 1..7. Only the ten cells on the corner diagonal (|x-y|<2:
-the 2x2 cap and the brace band) change; the six outer cells keep the kit wall.
+beams still not restored"). Each kit gets one MC corner beam (VARIANTS, a 32x32
+NW outer corner cut from an MC sheet; scawful 2026-11-30: "they're not all
+supposed to be identical"), mapped by luminance rank onto wall indices 1..7.
+Only the ten cells on the corner diagonal (|x-y|<2: the cap and the beam band)
+change; the six outer cells keep the kit wall. A "_smooth" variant flattens the
+donor's brick faces beside the beam (row/column mode) for non-brick walls.
 Upper outer corners $100-$103 only: the lower corners $108-$10B sit one step
 inside them and a second cap would double the brace; the inner turns were plain
 before the ports too.
 
-Each group writes ten (or fewer) private chars into one high-half kit sheet
-(slot 1 or 3, palette 5) that every profile of the group loads.
+Each group writes ten private chars per variant into the high-half kit sheets
+(slots 0-3) that every profile of the group loads. A kit may draw its beam with
+another existing palette row (PALETTES: barracks wood beam on the barrels' pal 2).
 
 Steps:
   alloc --rom R   trace every room of the group (z3ed dungeon-object-validate
                   --all-states), take every char that a traced tile, a profile
                   word (other than the replaced corner cells), a door-frame
-                  pattern, a floor or a reserved range uses, and record the
+                  pattern, a vanilla door table, a floor or a reserved range uses, and record the
                   first free chars in Dungeons/Data/wall_profiles/corner_beams.json.
   apply [--check] write the brace into the kit sheet text, the $100-$103 words,
                   the kit tile types and the Yaze editable pages (no ROM).
@@ -47,18 +50,33 @@ KITS_DIR = REPO / "Dungeons/Data/kits"
 WP_DIR = REPO / "Dungeons/Data/wall_profiles"
 CONFIG = WP_DIR / "corner_beams.json"
 MANIFEST = REPO / "Data/graphics/yaze_editable_manifest.json"
-DONOR = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/"
-             "Christmas_Present_2/_MC Style/MinishDarkHyruleCastle.png")
-DONOR_SHA256 = "2787ab7a03941f1812bdde78e87eb9e7e89105cf3c6382574d0fa384c89f213e"
-SHADES = [(0, 0, 0), (32, 5, 25), (25, 39, 61), (54, 54, 85),
-          (77, 85, 109), (93, 126, 126), (117, 159, 134), (168, 203, 177)]
+DONOR_DIR = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/SePH Folder/"
+                 "Christmas_Present_2/_MC Style")
+DONORS = {  # sheet -> sha256
+    "minish_castle_01.png": "ffb7b1f58ebfa1ae5af9e2af59335169f73fefe7183737855e16d4618fc95d39",
+    "minish_dungeon_02.png": "7f73ad56602ce1373dad1eb5ee3c8ef2a695c2fd782870063f384acbc3152f38",
+}
+VARIANTS = {  # name -> (sheet, x, y) of the NW outer corner (32x32)
+    "knob": ("minish_castle_01.png", 256, 0),   # Hyrule Castle pearl knob + beam
+    "wood": ("minish_dungeon_02.png", 192, 80),  # Cave of Flames wood bolt + beam
+}
+# kit -> beam variant (scawful 2026-11-30: minish castle for castle/prison, smoothed for Zora/Wisdom,
+# Cave of Flames wood for the barracks)
+KIT_VARIANT = {
+    "d3_kalyxo_main": "knob", "d3_kalyxo_castle": "knob", "d3_kalyxo_throne_059": "knob",
+    "d3_kalyxo_prison": "knob", "d3_kalyxo_prison_4f": "knob", "d3_kalyxo_sewer": "knob",
+    "d3_kalyxo_sewer_072": "wood", "s1_shrine_wisdom": "knob_smooth", "zora_dark_v10": "knob_smooth",
+}
+# kit -> existing palette row for its beam tiles (barracks: the barrels' warm brown on pal 2;
+# pal 3 is the barracks floor, so a wood splice there recoloured it)
+PALETTES = {"d3_kalyxo_sewer_072": 2}
 OUTER = (0x100, 0x101, 0x102, 0x103)
 # art kit (owns the sheet) -> kits whose rooms draw it, sheet slots to use, editable asset
 GROUPS = {
     "d3_kalyxo_main": (("d3_kalyxo_main", "d3_kalyxo_castle", "d3_kalyxo_throne_059"), (1, 0, 2), "d3_kalyxo_castle"),
     "d3_kalyxo_prison": (("d3_kalyxo_prison", "d3_kalyxo_prison_4f"), (3, 0), "d3_kalyxo_prison"),
     "d3_kalyxo_sewer": (("d3_kalyxo_sewer", "d3_kalyxo_sewer_072"), (3,), "d3_kalyxo_sewer"),
-    "s1_shrine_wisdom": (("s1_shrine_wisdom",), (1, 3), "s1_shrine_wisdom"),
+    "s1_shrine_wisdom": (("s1_shrine_wisdom",), (1, 3, 0), "s1_shrine_wisdom"),
     "zora_dark_v10": (("zora_dark_v10",), (1, 3, 0, 2), "d4_zora_temple"),
 }
 # Chars no kit may take (animated $5D chars, universal floor/chest chars).
@@ -84,14 +102,57 @@ def replaced(cid: int, i: int) -> bool:
     return abs(x - (3 - y if cid % 4 in (1, 2) else y)) < 2
 
 
-def donor_shapes() -> dict[int, list[list[list[int]]]]:
-    data = DONOR.read_bytes()
-    if hashlib.sha256(data).hexdigest() != DONOR_SHA256:
-        raise SystemExit(f"donor hash changed: {DONOR}")
-    pal = {rgb: max(1, i) for i, rgb in enumerate(SHADES)}
-    with Image.open(DONOR) as im:
-        patch = im.convert("RGB").crop((192, 96, 224, 128))
-    px = [[pal[patch.getpixel((x, y))] for x in range(32)] for y in range(32)]
+def _lum(c):
+    return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+
+def donor_patch(variant: str):
+    sheet, x, y = VARIANTS[variant.removesuffix("_smooth")]
+    path = DONOR_DIR / sheet
+    if hashlib.sha256(path.read_bytes()).hexdigest() != DONORS[sheet]:
+        raise SystemExit(f"donor hash changed: {path}")
+    with Image.open(path) as im:
+        return im.convert("RGB").crop((x, y, x + 32, y + 32))
+
+
+def donor_indices(variant: str) -> list[list[int]]:
+    """Luminance rank of every donor colour -> wall index 1..7."""
+    patch = donor_patch(variant)
+    cols = sorted({patch.getpixel((x, y)) for x in range(32) for y in range(32)}, key=_lum)
+    lo, hi = _lum(cols[0]), _lum(cols[-1])
+    idx = {c: 1 + min(6, int((_lum(c) - lo) / (hi - lo) * 7)) for c in cols}
+    px = [[idx[patch.getpixel((x, y))] for x in range(32)] for y in range(32)]
+    return smooth(px) if variant.endswith("_smooth") else px
+
+
+def smooth(p, band=6, knob=(6, 6, 11)):
+    """Flatten the brick faces beside the beam: N face (x-y>=band) takes its row's mode, W face
+    (y-x>=band) its column's mode. The knob (radius 11 around (6,6)), beam and ceiling stay."""
+    from collections import Counter
+    cx, cy, rr = knob
+    q = [r[:] for r in p]
+
+    def face(x, y, d):
+        return d >= band and (x - cx) ** 2 + (y - cy) ** 2 > rr * rr
+    for y in range(32):
+        row = [p[y][x] for x in range(32) if face(x, y, x - y)]
+        if row:
+            m = Counter(row).most_common(1)[0][0]
+            for x in range(32):
+                if face(x, y, x - y):
+                    q[y][x] = m
+    for x in range(32):
+        col = [p[y][x] for y in range(32) if face(x, y, y - x)]
+        if col:
+            m = Counter(col).most_common(1)[0][0]
+            for y in range(32):
+                if face(x, y, y - x):
+                    q[y][x] = m
+    return q
+
+
+def donor_shapes(variant: str) -> dict[int, list[list[list[int]]]]:
+    px = donor_indices(variant)
     out = {}
     for cid, (fh, fv) in zip(OUTER, ((0, 0), (0, 1), (1, 0), (1, 1))):  # NW, SW, NE, SE
         g = [r[::-1] for r in px] if fh else [r[:] for r in px]
@@ -111,16 +172,22 @@ def words_path(kit: dict) -> Path:
     return WP_DIR / prof["words"]
 
 
-def keys_in_order(shapes, kinds) -> list[tuple]:
-    """(kind, canonical) of every replaced cell, first-seen order (deterministic)."""
+def keys_in_order(variants, kinds) -> list[tuple]:
+    """(variant, kind, canonical) of every replaced cell, first-seen order (deterministic)."""
     seen = []
-    for cid in OUTER:
-        for i, t in enumerate(shapes[cid]):
-            if replaced(cid, i):
-                k = (kinds[f"{cid:03X}"][i], canonical(t)[0])
-                if k not in seen:
-                    seen.append(k)
+    for v in variants:
+        shapes = donor_shapes(v)
+        for cid in OUTER:
+            for i, t in enumerate(shapes[cid]):
+                if replaced(cid, i):
+                    k = (v, kinds[f"{cid:03X}"][i], canonical(t)[0])
+                    if k not in seen:
+                        seen.append(k)
     return seen
+
+
+def group_variants(members) -> list[str]:
+    return list(dict.fromkeys(KIT_VARIANT[m] for m in members))
 
 
 def kits_loading(art: str, slot: int) -> list[dict]:
@@ -134,6 +201,52 @@ def kits_loading(art: str, slot: int) -> list[dict]:
     return out
 
 
+DOOR_GFX = {"North": 0x00CD9E, "South": 0x00CE06, "West": 0x00CE66, "East": 0x00CEC6}  # by door type
+DOOR_ANIM_GFX = {"North": 0x00CF24, "South": 0x00CF2C, "West": 0x00CF34, "East": 0x00CF3C}  # 4 each
+
+
+def room_door_chars(data: bytes, room: int, rom: Path, z3ed: Path, trace_dir: Path,
+                    native: set[str]) -> set[int]:
+    """Chars the vanilla door drawers use for this room's doors (doors are not object traces;
+    D3 throne's south fancy exit drew $088). Each door: its 12-word DoorGFXDataOffset entry,
+    the direction's 4 animation entries, and the fixed fancy-exit block for types $0A/$0C.
+    Patterns the kit's DFR1 table replaces (door_frames native_patterns) draw kit stamps instead."""
+    dp = trace_dir / f"doors_{room:03X}.json"
+    if not dp.exists():
+        r = subprocess.run([str(z3ed), "dungeon-describe-room", f"--rom={rom}", f"--room=0x{room:03X}",
+                            "--format=json"], capture_output=True, text=True, timeout=120, check=False)
+        dp.write_text(r.stdout)
+    doc = json.loads(dp.read_text())
+    doors = next((v for v in _walk(doc) if isinstance(v, list) and v and isinstance(v[0], dict)
+                  and v[0].get("entity_kind") == "door"), [])
+    word = lambda pc: gwp.rom_word(data, pc)  # noqa: E731
+    out = set()
+    for d in doors:
+        if d.get("is_expanded_door"):
+            continue
+        t, dirn = int(d["type_id"], 16), d["direction"]
+        ptrs = [gwp.snes_pc(DOOR_GFX[dirn]) + t] + [gwp.snes_pc(DOOR_ANIM_GFX[dirn]) + 2 * k for k in range(4)]
+        for p in ptrs:
+            if f"{word(p):04X}" in native:
+                continue
+            for k in range(12):
+                out.add(word(gwp.OBJ_TABLE_PC + word(p) + 2 * k) & 0x3FF)
+        if t in (0x0A, 0x0C):
+            first, count = gwp.FANCY_EXIT_BLOCK
+            out |= {word(gwp.snes_pc(first) + 2 * k) & 0x3FF for k in range(count)}
+    return out
+
+
+def _walk(o):
+    yield o
+    if isinstance(o, dict):
+        for v in o.values():
+            yield from _walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _walk(v)
+
+
 def used_chars(kit: dict, rom: Path, z3ed: Path, trace_dir: Path, rooms_seen: set[int], skip_corner_words: bool) -> set[int]:
     used = set(RESERVED)
     words = json.loads(words_path(kit).read_text())["classes"]
@@ -143,7 +256,9 @@ def used_chars(kit: dict, rom: Path, z3ed: Path, trace_dir: Path, rooms_seen: se
                 continue
             used.add(int(w[1:], 16) & 0x3FF)
     df = kit.get("door_frames") or {}
+    native: set[str] = set()
     if df.get("json"):
+        native = {k.upper() for k in json.loads((REPO / df["json"]).read_text()).get("native_patterns", {})}
         for f in (REPO / df["json"]).parent.iterdir():
             if f.suffix in (".json", ".asm"):
                 used |= {int(m, 16) & 0x3FF for m in re.findall(r"\$([0-9A-Fa-f]{4})\b", f.read_text())}
@@ -165,6 +280,7 @@ def used_chars(kit: dict, rom: Path, z3ed: Path, trace_dir: Path, rooms_seen: se
                            capture_output=True, text=True, timeout=180, check=False)
         if not tp.exists():
             raise SystemExit(f"no trace for room ${r:03X}")
+        used |= room_door_chars(data, r, rom, z3ed, trace_dir, native)
         for case in json.loads(tp.read_text())["cases"]:
             if int(case["object_id"], 16) in OUTER:
                 continue
@@ -173,10 +289,10 @@ def used_chars(kit: dict, rom: Path, z3ed: Path, trace_dir: Path, rooms_seen: se
 
 
 def cmd_alloc(a) -> int:
-    shapes = donor_shapes()
     a.traces.mkdir(parents=True, exist_ok=True)
-    out = {"_doc": "restore_corner_beams.py: private chars for the MC cap + brace on outer corners $100-$103",
-           "donor": "MinishDarkHyruleCastle.png (192,96) 32x32", "donor_sha256": DONOR_SHA256,
+    out = {"_doc": "restore_corner_beams.py: private chars for the MC corner beams on outer corners $100-$103",
+           "variants": {k: list(v) for k, v in VARIANTS.items()}, "donors": DONORS,
+           "kit_variant": KIT_VARIANT,
            "alloc_rom_sha256": hashlib.sha256(a.rom.read_bytes()).hexdigest(), "groups": {}}
     failed = False
     for art, (members, slots, _asset) in GROUPS.items():
@@ -184,7 +300,7 @@ def cmd_alloc(a) -> int:
         words = json.loads(words_path(main).read_text())["classes"]
         types = {int(c, 16): int(t, 16) for c, t in main["tile_types"].items()}
         kinds = {f"{cid:03X}": [types[int(w[1:], 16) & 0x3FF] for w in words[f"{cid:03X}"]] for cid in OUTER}
-        keys = keys_in_order(shapes, kinds)
+        keys = keys_in_order(group_variants(members), kinds)
         free = []
         rooms_seen: set[int] = set()
         for slot in slots:
@@ -215,9 +331,8 @@ def cmd_alloc(a) -> int:
 
 def build_outputs() -> dict[Path, bytes]:
     cfg = json.loads(CONFIG.read_text())
-    if cfg["donor_sha256"] != DONOR_SHA256:
-        raise SystemExit("corner_beams.json donor hash mismatch")
-    shapes = donor_shapes()
+    if cfg.get("donors") != DONORS or cfg.get("kit_variant") != KIT_VARIANT:
+        raise SystemExit("corner_beams.json is for other donors/variants; run alloc")
     manifest = json.loads(MANIFEST.read_text())
     sys.path.insert(0, str(HERE))
     import sync_yaze_editable_art as ysync  # noqa: E402
@@ -225,7 +340,7 @@ def build_outputs() -> dict[Path, bytes]:
     for art, (members, _slots, asset_id) in GROUPS.items():
         g = cfg["groups"][art]
         kinds = g["kinds"]
-        keys = keys_in_order(shapes, kinds)
+        keys = keys_in_order(group_variants(members), kinds)
         chars = [int(c, 16) for c in g["chars"]]
         if len(chars) != len(keys):
             raise SystemExit(f"{art}: corner_beams.json has {len(chars)} chars for {len(keys)} tiles")
@@ -233,7 +348,7 @@ def build_outputs() -> dict[Path, bytes]:
         main = load_kit(art)
         grids = {int(s["slot"]): sheet_codec.text_to_grid((KITS_DIR / s["source"]).read_text())
                  for s in main["sheets"]}
-        for (kind, canon), ch in req.items():
+        for (_v, kind, canon), ch in req.items():
             grid = grids[ch >> 6]
             ti = ch & 0x3F
             tx, ty = (ti & 15) * 8, (ti >> 4) * 8
@@ -249,6 +364,9 @@ def build_outputs() -> dict[Path, bytes]:
             k = main if name == art else load_kit(name)
             wp = words_path(k)
             prof = json.loads(outputs[wp].decode() if wp in outputs else wp.read_text())
+            v = KIT_VARIANT[name]
+            shapes = donor_shapes(v)
+            pal = PALETTES.get(name)
             for cid in OUTER:
                 key = f"{cid:03X}"
                 ws = prof["classes"][key]
@@ -258,16 +376,17 @@ def build_outputs() -> dict[Path, bytes]:
                         new.append(w)
                         continue
                     canon, flip = canonical(t)
-                    ch = req[(kinds[key][i], canon)]
-                    new.append(f"${(int(w[1:], 16) & 0x3C00) | flip | ch:04X}")
+                    ch = req[(v, kinds[key][i], canon)]
+                    old = int(w[1:], 16)
+                    pbits = (pal << 10) if pal is not None else old & 0x1C00
+                    new.append(f"${(old & 0x2000) | pbits | flip | ch:04X}")
                 prof["classes"][key] = new
             if wp not in done_words:
                 outputs[wp] = (json.dumps(prof, indent=1) + "\n").encode()
                 done_words.add(wp)
             if k.get("tile_types") is not None:
-                for (kind, _), ch in req.items():
+                for (_v, kind, _), ch in req.items():
                     k["tile_types"][f"{ch:03X}"] = f"0x{kind:02X}"
-                k["tile_types"] = dict(sorted(k["tile_types"].items()))
             if name == art:  # the sheet owner must own the new glyphs (gen_wall_profiles verify-rom)
                 k["in_place"] = sorted(set(k.get("in_place", [])) | {f"{ch:03X}" for ch in chars})
             outputs[KITS_DIR / f"{name}.kit.json"] = (json.dumps(k, indent=1) + "\n").encode()
