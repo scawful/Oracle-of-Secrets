@@ -30,7 +30,7 @@
    "remap_from": "0x61",
    "copy_of": "0x61",
    "source": "hos_timber_a.slot0.txt",
-   "decoded_sha256": "957db31ddf3ebb06a157186b11e4e40482f671093b4d1a594b278657fb7c05ce"
+   "decoded_sha256": "80438b5fea2fffe4d29cb616c3d78919db067f7b9f662687126274dd51ad2b79"
   },
   {
    "slot": 1,
@@ -46,7 +46,7 @@
    "remap_from": "0x13",
    "copy_of": "0x13",
    "source": "hos_timber_a.slot2.txt",
-   "decoded_sha256": "004f3467b4c302635806b739eea96c210ee0bbecf5fd447f69c8df6faa68837f"
+   "decoded_sha256": "cf0ac537f7bf75a92e4cc3eae219983030676a6efb35a847fbd1c670a2e5bf68"
   }
  ],
  "sync_streams": [
@@ -122,7 +122,6 @@
   "03A",
   "03B",
   "03C",
-  "03D",
   "040",
   "041",
   "042",
@@ -152,9 +151,6 @@
   "05C",
   "05F",
   "061",
-  "080",
-  "081",
-  "082",
   "09D",
   "0B8",
   "0B9"

@@ -137,50 +137,38 @@ def _bark_walls() -> dict[str, list[list[list[list[int]]]]]:
     }
 
 
-def _bark_door_px(north: list[list[int]]) -> list[list[int]]:
-    """N door 48 along x 32 depth: bark wall with a round-topped hole cut in the middle 16 px.
+LOG_POST = (0, 96, 16, 128)  # Interior5 olive log post: lit face + shaded side
+LOG_BEAM_END = (120, 0, 136, 16)  # Interior5 log beam left end
+LOG_BEAM_MID = (136, 0, 152, 16)  # Interior5 log beam middle
 
-    Rim rings around the hole: dark outline, light lip, mid shade (MC tree-hole look).
+
+def _log_door_images(north: list[list[int]]) -> dict[str, Image.Image]:
+    """MC hollow-tree log door frame (Interior5), set into the bark wall.
+
+    scawful 2026-11-29: "minish cap style frame but tree root or vines, use mc as reference" /
+    "the frame is already right there". N = 48 x 32: posts left + hflip right, beam across the
+    outer 16 px, dark opening x16..31 from depth 12. S = vflip(N), W = transpose(N), E = hflip(W).
     """
-    W, D = 48, 32
-    cx, top = 23.5, 16
-
-    def inside(x: int, d: int) -> bool:
-        if not 16 <= x < 32:
-            return False
-        return d >= top or (x - cx) ** 2 + (d - top) ** 2 <= 8.5 ** 2
-
-    px = [[north[d][x % 16] for x in range(W)] for d in range(D)]
-    dist = {}
-    for d in range(D):
-        for x in range(W):
-            if inside(x, d):
-                continue
-            best = 9
-            for dd in range(-3, 4):
-                for dx in range(-3, 4):
-                    if 0 <= d + dd < D and 0 <= x + dx < W and inside(x + dx, d + dd):
-                        best = min(best, max(abs(dd), abs(dx)))
-            dist[(d, x)] = best
-    for d in range(D):
-        for x in range(W):
-            if inside(x, d):
-                px[d][x] = 1
-            elif dist[(d, x)] == 1:
-                px[d][x] = 2
-            elif dist[(d, x)] == 2:
-                px[d][x] = 6
-            elif dist[(d, x)] == 3:
-                px[d][x] = 4
-    return px
-
-
-def _bark_doors(north: list[list[int]]) -> dict[str, list[list[list[list[int]]]]]:
-    n = _bark_door_px(north)
-    w = [[n[x][y] for x in range(32)] for y in range(48)]  # [along][depth]
+    src = Image.open(BARK_DONOR).convert("RGB")
+    n = Image.new("RGB", (48, 32))
+    bark = [tuple(c * 8 + c // 4 for c in _BARK_RGB5[v - 1]) for v in range(1, 8)]
+    for d in range(32):
+        for x in range(48):
+            n.putpixel((x, d), bark[north[d][x % 16] - 1])
+    for d in range(12, 32):
+        for x in range(16, 32):
+            n.putpixel((x, d), (8, 8, 40))
+    post = src.crop(LOG_POST)
+    end = src.crop(LOG_BEAM_END)
+    n.paste(post, (0, 0))
+    n.paste(post.transpose(Image.FLIP_LEFT_RIGHT), (32, 0))
+    n.paste(end, (0, 0))
+    n.paste(src.crop(LOG_BEAM_MID), (16, 0))
+    n.paste(end.transpose(Image.FLIP_LEFT_RIGHT), (32, 0))
+    w = n.transpose(Image.TRANSPOSE)
     return {
-        "n": _tiles(n, 6, 4), "s": _tiles(n[::-1], 6, 4),
-        "w": _tiles(w, 4, 6), "e": _tiles([r[::-1] for r in w], 4, 6),
+        "n": n, "s": n.transpose(Image.FLIP_TOP_BOTTOM),
+        "w": w, "e": w.transpose(Image.FLIP_LEFT_RIGHT),
     }
 
 
@@ -239,10 +227,13 @@ def build_wing1() -> dict[str, object]:
 
     # ---- 3. Full DFR1 Doors in Slot 0 ($61) ----
     door_slots = [0, 2]
-    # Bark tree-hole frames cut from the bark wall itself (pal 2), so doors match the walls
-    # (scawful 2026-11-29: "Yes, bark doors"); S = vflip(N), W = transpose(N), E = hflip(W).
-    bark_doors = _bark_doors(bark["north_px"])
-    key_n_raw, key_s_raw, key_w_raw, key_e_raw = bark_doors["n"], bark_doors["s"], bark_doors["w"], bark_doors["e"]
+    # MC log door frames (Interior5) in the old-timber ramp (pal 5); see _log_door_images.
+    ramp_timber = swk.ramp_rgb_from_words(HOS_ROW5_LO)
+    logs = _log_door_images(bark["north_px"])
+    key_n_raw = imc.crop_patch_grid(logs["n"], 0, 0, 6, 4, ramp_timber)
+    key_s_raw = imc.crop_patch_grid(logs["s"], 0, 0, 6, 4, ramp_timber)
+    key_w_raw = imc.crop_patch_grid(logs["w"], 0, 0, 4, 6, ramp_timber)
+    key_e_raw = imc.crop_patch_grid(logs["e"], 0, 0, 4, 6, ramp_timber)
 
     pass_n_grid = _clear_throat_tiles(key_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
     pass_s_grid = _clear_throat_tiles(key_s_raw, [(0, 2), (0, 3), (1, 2), (1, 3)])
@@ -267,16 +258,16 @@ def build_wing1() -> dict[str, object]:
         badge_grid: list[list[list[list[int]]]],
         badge_pal: int,
     ) -> list[list[str]]:
-        wgrid = atlas.alloc_grid(base_grid, 2, door_slots)
+        wgrid = atlas.alloc_grid(base_grid, 5, door_slots)
         bwords = atlas.alloc_grid(badge_grid, badge_pal, door_slots)
         for idx, (r, c) in enumerate(badge_cells):
             wgrid[r][c] = bwords[idx // 2][idx % 2]
         return wgrid
 
-    w_pass_n = atlas.alloc_grid(pass_n_grid, 2, door_slots)
-    w_pass_s = atlas.alloc_grid(pass_s_grid, 2, door_slots)
-    w_pass_w = atlas.alloc_grid(pass_w_grid, 2, door_slots)
-    w_pass_e = atlas.alloc_grid(pass_e_grid, 2, door_slots)
+    w_pass_n = atlas.alloc_grid(pass_n_grid, 5, door_slots)
+    w_pass_s = atlas.alloc_grid(pass_s_grid, 5, door_slots)
+    w_pass_w = atlas.alloc_grid(pass_w_grid, 5, door_slots)
+    w_pass_e = atlas.alloc_grid(pass_e_grid, 5, door_slots)
 
     w_key_n = alloc_door_with_badge(key_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)], key_n_badge, 3)
     w_key_s = alloc_door_with_badge(key_s_raw, [(0, 2), (0, 3), (1, 2), (1, 3)], key_s_badge, 3)
