@@ -173,6 +173,18 @@ Sprite_D8Boss_Long:
   LDA.w SprState, X : CMP.b #$09 : BEQ .is_active
     BRL .skip_draw
   .is_active
+    ; Door entry: until the scroll starts ($B0 < 8) the old room is still on
+    ; screen, so no boss OAM or palette rows yet (they would land on it). From
+    ; the scroll on, the room's BG rows go live here (the Abyss GBC palette
+    ; wrapper leaves them to this room, see AbyssGbc_PalWrap).
+    LDA.b $10 : CMP.b #$07 : BNE +
+    LDA.b $11 : CMP.b #$02 : BNE +
+    LDA.b $B0 : CMP.b #$08 : BCC .door_hold
+      JSL AbyssGbc_CopyBgRows_Long|$800000
+      BRA +
+    .door_hold
+      BRL .skip_draw
+    +
     LDA.l CurrentHealth : BNE .link_alive
       LDA.b #$01 : STA.w D8Boss_Revive, X
       BRA .do_draw
@@ -181,6 +193,10 @@ Sprite_D8Boss_Long:
       STZ.w D8Boss_Revive, X
       JSR D8Boss_LoadPalettes
     .do_draw
+    LDA.w SprAction, X : BNE +           ; intro only: see D8Boss_GuardIntroPalettes_Long
+      JSL D8Boss_GuardIntroPalettes_Long|$800000 : BCC +
+      JSR D8Boss_LoadPalettes
+    +
     ; Place the boss OAM against the arena origin, not the quadrant camera.
     JSR Manta_SetArenaCamera
     JSR Sprite_D8Boss_Draw
@@ -202,6 +218,21 @@ Manta_SetArenaCamera:
   LDA.l Manta_OriginX : STA.b $E2
   LDA.l Manta_OriginY : STA.b $E8
   PLP
+  RTS
+}
+
+; What Link stands on draws behind him: SNES sprite order is OAM index and the
+; boss block (region A) comes before Link's OAM, so the Gale or the pad under
+; his boots would cover him (Manta_DrawCarrierBehindLink, d8_boss_draw.asm). Out: A = 0 none, 1 the Mother's eye (riding her),
+; 2 the Gale (riding it, or in the air off a carrier), 3 the cloud pad.
+Manta_BehindId:
+{
+  LDA.l Manta_RideState : BNE .out
+  LDA.b $24 : DEC A : BMI .none        ; $24 = 1..$7F: in the air (Cape)
+    LDA.b #$02 : RTS
+  .none
+  LDA.b #$00
+  .out
   RTS
 }
 
@@ -238,7 +269,7 @@ Sprite_D8Boss_Prep:
   SEP #$30
   JSL D8Boss_LoadGfx|$800000
   PLX
-  JSR D8Boss_LoadPalettes
+  JSL D8Boss_LoadTargetPalettes_Long|$800000 ; live rows: the guard, from the scroll on
   PLB
   RTL
 }
@@ -446,6 +477,17 @@ Manta_UpdateMinis:
       STA.w Manta_MiniTimer, X
       BRA .next
     .flying
+    ; Calm: the Gale's mini (sent while the Mother is away) pops once she is
+    ; back (MPat < Exit = 3); no minis while she is here (cast per stage).
+    LDY.w Manta_Phase2 : BNE .fly_on
+    LDY.w Manta_MPat : CPY.b #$03 : BCS .fly_on
+      LDA.b #!MiniSt_Pop : STA.w Manta_MiniState, X
+      LDA.b #16 : STA.w Manta_MiniTimer, X
+      LDA.b #$05 : STA.w $012E           ; the pop of a burst puff
+      TXY
+      BRA .next
+    .fly_on
+    TXY
     CMP.b #!MiniSt_Swoop : BNE .circle
       JSR Manta_MiniSwoopStep
       BRA .hits
@@ -568,16 +610,36 @@ Manta_MiniSwoopStep:
 ; Entry: Y = mini index, DBR=$7E. Link contact, sword hit, Mirror-reflected orb hit.
 Manta_MiniCheckHits:
 {
+  ; Gust Jar inhaling: a mini inside the jar's cone is dragged 3 px/f to the
+  ; nozzle and swallowed there (popped, same respawn as a sword hit). While it
+  ; is pulled it neither hurts Link nor takes the other hits this frame.
+  LDA.w !Manta_GustState : CMP.b #$01 : BNE .no_gust
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.w Manta_MiniX, X : SEC : SBC.b $22 : SEC : SBC.w #$0008 : STA.b $00
+    LDA.w Manta_MiniY, X : SEC : SBC.b $20 : SEC : SBC.w #$000C : STA.b $02
+    SEP #$20
+    JSR Manta_InGustCone : BCC .no_gust
+    REP #$20
+    LDA.b $00 : JSR Manta_MiniAbs : CMP.w #16 : BCS .pull
+    LDA.b $02 : JSR Manta_MiniAbs : CMP.w #16 : BCS .pull
+      BRL .pop
+    .pull
+    LDA.b $00 : EOR.w #$FFFF : INC A : JSR Manta_MiniAim : STA.b $04
+    LDA.b $02 : EOR.w #$FFFF : INC A : JSR Manta_MiniAim : STA.b $02
+    LDA.b $04 : STA.b $00
+    JSR Manta_MiniMove
+    SEP #$20
+    RTS
+  .no_gust
+
   TYA : ASL A : TAX
   REP #$20
   LDA.w Manta_MiniX, X : STA.b $00
   LDA.w Manta_MiniY, X : STA.b $02
 
-  ; Contact with Link's body center ($22+8, $20+12): |dx|,|dy| < 12.
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00 : JSR Manta_MiniAbs
-  CMP.w #12 : BCS .no_contact
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : JSR Manta_MiniAbs
-  CMP.w #12 : BCS .no_contact
+  ; Contact with Link's body center, past the mini's launch grace (bank $73).
+  JSL Manta_MiniContact_Long|$800000 : BCC .no_contact
     SEP #$20
     ; Sprite_AttemptDamageToPlayerPlusRecoil may use $00-$0F: skip the other checks this frame.
     PHY : PHB : PHK : PLB              ; damage call runs with DBR=$2E like the orb hits

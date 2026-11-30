@@ -519,9 +519,15 @@ RocsCape_DrawPose:
 .have_z
   STA.b $0E : STZ.b $0F
 
+  ; Screen origin from the low byte of $22-$E2 / $20-$E8, as vanilla LinkOAM_Main
+  ; (see FeatherFlip_DrawPoseHook): right in rooms whose camera high byte is off.
   REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : STA.b $0A
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $0E : STA.b $06
+  LDA.b $22 : SEC : SBC.b $E2 : AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  STA.b $0A
+  LDA.b $20 : SEC : SBC.b $E8 : AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  SEC : SBC.b $0E : STA.b $06
   SEP #$20
 
   LDA.b $65 : ORA.w $0347

@@ -501,6 +501,11 @@ Manta_IsPuffInGustCone:
   LDA.l Manta_PuffX, X : SEC : SBC.b $22 : SEC : SBC.w #$0008 : STA.b $00
   LDA.l Manta_PuffY, X : SEC : SBC.b $20 : SEC : SBC.w #$000C : STA.b $02
   SEP #$20
+}
+; Entry: M=8, $00/$02 = target minus Link's centre ($22+8, $20+12), 16-bit.
+; Out: Carry set if inside the 104x44 Gust Jar cone. Preserves X/Y; any DBR.
+Manta_InGustCone:
+{
   LDA.w !Manta_GustDir : AND.b #$06
   BEQ .dir_up
   CMP.b #$02 : BEQ .dir_down
@@ -555,6 +560,7 @@ Manta_SpawnOrbAtLink:
   REP #$20
   LDA.l Manta_X, X : STA.b $00
   LDA.l Manta_Y, X : CLC : ADC.w #$0008 : STA.b $02
+  JSL Manta_OrbSpawnPoint_Long|$800000 ; rider at point blank: drop it from above
   TYA : ASL A : TAX ; X = orb word offset
   LDA.b $00 : STA.l Manta_OrbX, X
   LDA.b $02 : STA.l Manta_OrbY, X
@@ -592,6 +598,7 @@ Manta_SpawnOrbAtLink:
 
 Manta_UpdateOrbs:
 {
+  JSL Manta_CarryRiderOrbs_Long|$800000 ; orbs at a rider fly in his carrier's frame
   PHX : PHY
   LDY.b #$00 ; Y = orb index 0..2
   .loop
@@ -678,12 +685,12 @@ Manta_CanMirrorReflect:
   CMP.b #$04 : BEQ .face_left
     REP #$20 : LDA.b $22 : CLC : ADC.w #$0004 : CMP.l Manta_OrbX, X : SEP #$20
     BCC .yes : BEQ .yes : BRA .no
-  .face_left
-    REP #$20 : LDA.l Manta_OrbX, X : SEC : SBC.b $22 : CMP.w #12 : SEP #$20
-    BCC .yes : BRA .no
-  .face_up
-    REP #$20 : LDA.l Manta_OrbY, X : SEC : SBC.b $20 : CMP.w #16 : SEP #$20
-    BCC .yes : BRA .no
+  .face_left                           ; orb left of Link's shield side (OrbX <= $22+12)
+    REP #$20 : LDA.b $22 : CLC : ADC.w #12 : CMP.l Manta_OrbX, X : SEP #$20
+    BCS .yes : BRA .no
+  .face_up                             ; orb above (OrbY <= $20+16): one from above is
+    REP #$20 : LDA.b $20 : CLC : ADC.w #16 : CMP.l Manta_OrbY, X : SEP #$20 ; first met above his top
+    BCS .yes : BRA .no
   .face_down
     REP #$20 : LDA.b $20 : CLC : ADC.w #$0006 : CMP.l Manta_OrbY, X : SEP #$20
     BCC .yes : BEQ .yes
@@ -801,8 +808,10 @@ Manta_HurtLinkClass:
   STA.w SprBump, X
   JSL Sprite_AttemptDamageToPlayerPlusRecoil
   PLX
+  JSL Manta_KeepLinkOnCarrier_Long|$800000
   RTS
 }
+
 
 ; ---------------------------------------------------------
 ; (c) Manta Wing-Draft Eddies + Roc's Cape Updraft Boost + Sword Punishes
@@ -1040,10 +1049,14 @@ Manta_UpdateRidePhysics:
 
   SEP #$20
   LDA.l Manta_Sanctuary : BEQ + : BRL .store_prev : +
-  LDA.b #$00 : STA.l Manta_RideState
+  JSL Manta_RideReset_Long|$800000
   JSL Manta_RestoreGroundBlock|$800000
   LDA.b $5B : BEQ + : BRL .store_prev : +
-  LDA.b $24 : BMI + : CMP.b #$06 : BCC + : BRL .store_prev : +
+  ; In the air (Roc's Cape, pad updraft) he keeps the motion of the Manta he
+  ; jumped from and the floor patch rides under him (the native hop/recoil tile
+  ; check would otherwise drop him mid-jump). Open sky takes him only when he
+  ; comes down there.
+  LDA.b $24 : BMI + : CMP.b #$06 : BCC + : JSL Manta_AirCarry_Long|$800000 : BRL .store_prev : +
 
   ; Compute Link center ($00 = X+8, $02 = Y+12)
   REP #$20
@@ -1052,7 +1065,11 @@ Manta_UpdateRidePhysics:
 
   ; 1. Mother Manta 0 ride check (|dx| <= 62, |dy| <= 32 vs Manta_MotherPrev; 160x96 BG2 body)
   LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .chk_gale
-  LDA.l Manta_MPat : AND.w #$00FF : CMP.w #$0003 : BCS .chk_gale ; diving out or away
+  ; Her body stays ground while it is under Link: leaving (Exit) she carries him
+  ; until the viewport clamp holds him at the edge and her back slides out from
+  ; under him; flying back in (Return) he can land on her again. Parked off
+  ; screen (Away, MPat 4) she is never ground.
+  LDA.l Manta_MPat : AND.w #$00FF : CMP.w #$0004 : BEQ .chk_gale
   LDA.b $00 : SEC : SBC.l Manta_MotherPrevX : BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #63 : BCS .chk_gale
   LDA.b $02 : SEC : SBC.l Manta_MotherPrevY : BPL + : EOR.w #$FFFF : INC A : +
@@ -1097,16 +1114,11 @@ Manta_UpdateRidePhysics:
     BRL .store_prev
 
   .open_sky_fall
-  ; Open sky. In combat the patch under Link is pit again, so the native pit
-  ; fall (1 heart, RoomsWithPitDamage) takes him; he respawns on a carrier.
-  ; Before combat (arrival) he is set down on the Mother's back instead.
+  ; Open sky (bank $73): before combat he is set down on the Mother's back; in
+  ; combat the native pit fall takes him, unless his carrier was just finished
+  ; under him: then the survivor flies in and catches him.
   SEP #$20
-  LDA.w SprAction, X : CMP.b #!MACT_Combat : BEQ .store_prev
-    REP #$20
-    LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
-    LDA.l Manta_Y+0 : SEC : SBC.w #$0010 : STA.b $20
-    SEP #$20
-    JSL Manta_WriteGroundBlock|$800000
+  JSL Manta_OpenSky_Long|$800000
 
   .store_prev
   REP #$20
@@ -1167,7 +1179,7 @@ Sprite_D8Boss_Draw:
     ; for Link's items (Gust Jar, Portal Rod, masks, Col21 items use it).
     ; Order: hazards in front (minis + charge, storm strike), then ground,
     ; then armor puffs, then cosmetic drafts. Worst case per phase:
-    ; (Cast per stage: see Manta_MayCharge_Long and the gates beside it.)
+    ; (Cast per stage: Manta_MayCharge_Long in d8_boss_bank73.asm, the other gates in d8_boss_ground.asm.)
     ;   calm, Mother here: charge 1, Gale 10, eye 1, pad 6, orbs 3, puffs 6 = 27
     ;   Mother away:       mini + charge 4, Gale 10, pad 6, orbs 3, puffs 3, drafts 2 = 28
     ;   storm, Gale down:  minis 7, strike 6, eye 1, pad 6, orbs 3, puffs 3 = 26
@@ -1175,8 +1187,9 @@ Sprite_D8Boss_Draw:
     ; No pre-clear here: slots left after the draw are hidden at the end.
     JSR Manta_DrawMinisAndCharge
     JSL Manta_DrawBolt_Long|$800000
-    JSR Manta_DrawBothMantas
-    JSR Manta_DrawCloudPad
+    JSR Manta_BehindId : CMP.b #$01 : BEQ + : LDA.b #$00 : JSR Manta_DrawOneManta : +
+    JSR Manta_BehindId : CMP.b #$02 : BEQ + : LDA.b #$01 : JSR Manta_DrawOneManta : +
+    JSR Manta_BehindId : CMP.b #$03 : BEQ + : JSR Manta_DrawCloudPad : +
     JSR Manta_DrawActiveOrbs
     JSR Manta_DrawActivePuffs
     JSR Manta_DrawActiveDrafts
@@ -1188,8 +1201,30 @@ Sprite_D8Boss_Draw:
         INY #4
         CPY.b #!Manta_OamSlots*4 : BCC .hide
     .full
+    JSR Manta_DrawCarrierBehindLink
     PLY : PLX
     RTS
+}
+
+; Draws the Manta_BehindId part into region B (after Link's OAM, as the
+; Sanctuary cloud): eye 1, Gale 10, pad 6 of its 12 slots.
+Manta_DrawCarrierBehindLink:
+{
+  JSR Manta_BehindId : BEQ .out
+  PHA
+  TAY : LDA.w .bytes-1, Y
+  JSL $0DBA84|$800000                  ; SpriteDraw_AllocateOAMFromRegionB
+  STZ.b $0D
+  PLA : DEC A : BEQ .eye
+  DEC A : BEQ .gale
+    JMP Manta_DrawCloudPad
+  .gale
+    LDA.b #$01 : JMP Manta_DrawOneManta
+  .eye
+    LDA.b #$00 : JMP Manta_DrawOneManta
+  .out
+  RTS
+  .bytes : db $04, $28, $18
 }
 
 Manta_DrawBothMantas:

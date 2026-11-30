@@ -300,6 +300,9 @@ Sprite_Farore_Main:
 
 Sprite_Farore_Draw:
 {
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  JSL D8Farore_HideInBossArena : BCC + : RTS : +
+endif
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 

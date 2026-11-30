@@ -1737,7 +1737,8 @@ Manta_MCycle             = $7ED4D0 ; 1B: glide count (every 2nd glide ends in a 
 Manta_PadState           = $7ED4D1 ; 1B: cloud pad 0 = up, 1 = fading, 2 = gone
 Manta_PadTmr             = $7ED4D2 ; 2B: frames left in the pad state
 Manta_PadAnchor          = $7ED4D4 ; 1B: pad anchor 0 = W, 1 = NE, 2 = E
-TwinMantas_WramEnd       = $7ED4D5
+Manta_AirFrom            = $7ED4D5 ; 1B: carrier Link last stood on (1 Mother, 2 Gale, 0 none); carries him in a Cape jump
+TwinMantas_WramEnd       = $7ED4D6
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,

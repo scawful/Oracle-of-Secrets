@@ -380,6 +380,11 @@ AbyssGbcNpc_SyncPalettes:
 .check_pal6:
   SEP #$30
 .skip_pal5:
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  ; D8 Farore draws with OBJ6 C1..C7 in her rooms; the fairy pack there
+  ; draws only with SP5, so its SP6 sync would just repaint her.
+  JSL D8Farore_IsMember : BCS .pal_done
+endif
   LDX.b $00
   LDA.l AbyssGbcNpc_PackPal6Id, X
   JSR .calc_pal_off
@@ -450,9 +455,17 @@ AbyssGbcNpc_EnsurePack:
   PLB
   SEP #$30
   PHX
+  ; D8 boss room $0096 owns SP-5/SP-6 and the sprite sheet upload. The $00A6
+  ; Fairy keeps drawing through the door scroll into it; resyncing its pack
+  ; there repainted the boss rows every frame until the scroll ended.
+  LDA.b $1B : BEQ .not_boss_room
+  LDA.b $A1 : BNE .not_boss_room
+  LDA.b $A0 : CMP.b #$96 : BEQ .not_ready
+.not_boss_room:
   LDA.l !AbyssNpc_WorldFlag
   CMP.b #$40
   BEQ .in_abyss
+.not_ready:
   PLX
   PLB
   CLC

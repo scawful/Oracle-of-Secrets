@@ -243,7 +243,9 @@ if !DISABLE_SPRITES == 0
 org $73D000 ; @manifest-org-bank=$73
   ; HDMA ch6 wave/twist, palette seek, mosaic, ch5 window-2 light column.
   incsrc "Sprites/Bosses/boss_fx.asm"
-  assert pc() <= $73E000, "BossFx exceeded its Bank $73 slot ($73D000..$73DFFF)"
+  ; Twin Cloud Mantas helpers (the D8 bank $2E/$6B slots are full).
+  incsrc "Sprites/Bosses/d8_boss_bank73.asm"
+  assert pc() <= $73E000, "BossFx + D8 helpers exceeded the Bank $73 slot ($73D000..$73DFFF)"
 endif
 pullpc
   else
