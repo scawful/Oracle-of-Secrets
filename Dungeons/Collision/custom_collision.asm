@@ -109,18 +109,14 @@ CustomRoomCollision:
   ; This runs at the end of the collision map streaming pass (when $B4 reaches
   ; $2000). Doing it here avoids the old global torch-loop hook at $0188DF,
   ; which was implicated in deterministic dungeon transition corruption.
-    LDA $B4 : CMP.w #$2000 : BNE +
-      JSL WaterGate_CheckRoomEntry
-    +
-
   PLB
-  PLD
-  PLP
-  RTL
 
   .no_custom_col
   LDA $B4 : CMP.w #$2000 : BNE .plp_rtl
     JSL WaterGate_CheckRoomEntry
+if !DISABLE_MASKS == 0
+    JSL D6HotFloor_OnRoomLoad
+endif
 
   .plp_rtl
   PLD
@@ -182,9 +178,9 @@ OOSR2_CustomCollisionPtrs:
   dl $000000 ; Room $0148
   dl $000000 ; Room $0149
   dl $000000 ; Room $014A
-  dl $000000 ; Room $014B
-  dl $000000 ; Room $014C
-  dl $000000 ; Room $014D
+  dl $000000 ; Room $014B (Yesterwind Mill shell)
+  dl $000000 ; Room $014C (Girl Maku Moon Pearl room; 0xF7 PatternGrid stamps $64/$65/$27/$01)
+  dl $000000 ; Room $014D (Forest of Dreams Minish house; 0xF7 PatternGrid stamps $64/$65/$27/$01)
   dl $000000 ; Room $014E
   dl $000000 ; Room $014F
 assert pc() == $62BFF0

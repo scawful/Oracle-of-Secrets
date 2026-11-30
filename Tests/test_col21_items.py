@@ -827,6 +827,24 @@ class TestCol21Items(unittest.TestCase):
         self.assertEqual(oam_c[1][2], 0xB7, "Hidden tag chest inside circle draws #$B7 star")
         self.assertEqual(oam_c[2][1], 0xF0, "Opened chest 1 ($0403 & 2) produces no duplicate marker")
 
+        # 4. Darmani Spirit ($F2, Subtype=$05, SprMiscB=$09) reveals #$B7 glint while ordinary $F2 does not
+        fx_dar = self.make_fx()
+        fx_dar.setup_link(x=0x0100, y=0x0100, module=0x09, indoors=0, room=0x00B0, mp=0x20)
+        fx_dar.put(0x7EF45C, 1); fx_dar.put(0x8A, 0xB0)
+        fx_dar.place_sprite(0, 0xF2, 0x0120, 0x0100, state=9, hp=6)
+        fx_dar.put(0x0E30 + 0, 0x05)  # SprSubtype = Darmani
+        fx_dar.put(0x0DB0 + 0, 0x09)  # SprMiscB = GoronRole_DarmaniSpirit
+        fx_dar.place_sprite(1, 0xF2, 0x0118, 0x0100, state=9, hp=6)
+        fx_dar.put(0x0E30 + 1, 0x04)  # SprSubtype = MM Kalyxo
+        fx_dar.put(0x0DB0 + 1, 0x01)  # SprMiscB = VillageElder
+        fx_dar.put(0xF4, 0x40)
+        fx_dar.run_jsl("Col21Items_Dispatch", a=0x21)
+        fx_dar.reset_oam()
+        fx_dar.run_jsl("Col21Items_RenderOam", db=0x0D)
+        oam_d = fx_dar.read_oam()
+        self.assertEqual(oam_d[1][2], 0xB7, "Darmani Spirit ($F2 Sub $05 Role $09) draws Lens reveal glint")
+        self.assertEqual(oam_d[2][1], 0xF0, "Ordinary Goron NPC ($F2 Sub $04 Role $01) emits no Lens glint")
+
     def test_tempest_harp_3act_prayer_medallion_and_vortex(self):
         # 1. Dry indoor room: 6 MP, Act 1 (72f Pray prelude + BGM duck $F2 + SFX1.11 + close harp)
         #    -> Act 2 (36f crescendo + converging motes + +-1px shake + SFX2.2C/SFX1.09)

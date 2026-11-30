@@ -191,7 +191,7 @@ if defined("POST_B1_WRAM_DEFINED")
   STA.l FaroreSwap_PartnerReady
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending
   LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !ZoraDiving
@@ -232,7 +232,7 @@ if defined("WARDROBE_WRAM_DEFINED")
   LDA.b #$00 : STA.l WardrobeMenu_Active
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending
   LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !CurrentMask
@@ -627,7 +627,13 @@ if defined("MERMAID_FORM_DEFINED")
       CMP.b #$0E : BEQ .return ; mermaid link can use sword
 endif
 if defined("EXTRA_MASKS_DEFINED")
-      CMP.b #$0B : BEQ .return ; Stalfos ($0B) keeps sword; Frog ($0C) sword disabled
+if defined("GORON_MASK_DEFINED")
+      CMP.b #$0B : BNE +
+        JSL Goron_HandleBButton
+        LDA.b #$10 ; Non-zero ensures $079CDD BNE branches to EXIT_079CBE (skipping sword swing)
+        RTL
+      +
+endif
       CMP.b #$0D : BEQ .return ; Fierce Deity ($0D) keeps Helix Sword
 endif
 if defined("FORM_ABILITIES_DEFINED")

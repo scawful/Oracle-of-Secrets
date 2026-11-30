@@ -280,20 +280,20 @@ MagicBean_WramEnd        = $7ECE53
 assert MagicBean_BackupBuf+396 == MagicBean_Scratch0
 assert MagicBean_WramEnd <= $7ECE60
 
-; Extra Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity) & Extra Rings volatile state ($7ECF00-$7ECF1F).
+; Extra Masks (#7 Goron, #8 Frog, #9 Fierce Deity) & Extra Rings volatile state ($7ECF00-$7ECF4F).
 ; Allocated exclusively in vanilla-free UNUSED_7EC900 strictly after MagicBean_WramEnd ($7ECE53)
 ; and strictly below TimeState ($7EE000). Cleared on boot, unmask, and Save & Quit; not saved to SRAM.
 !EXTRA_MASK_WRAM_DEFINED    = 1
 ExtraMask_WramStart         = $7ECF00
-StalfosBone_Active          = $7ECF00 ; 0=inactive, 1=flying (~96 px @ 3 px/frame)
-StalfosBone_Timer           = $7ECF01 ; remaining flight frames (32..0)
-StalfosBone_Dir             = $7ECF02 ; facing 0=U, 2=D, 4=L, 6=R
-StalfosBone_XLo             = $7ECF03 ; 16-bit world X
-StalfosBone_XHi             = $7ECF04
-StalfosBone_YLo             = $7ECF05 ; 16-bit world Y
-StalfosBone_YHi             = $7ECF06
-StalfosBone_Cooldown        = $7ECF07 ; throw debounce frames
-StalfosBone_AreaKey         = $7ECF08 ; area/room low byte stamp (cancels on transition)
+Goron_PunchTimer            = $7ECF00 ; 0=idle, 14..1 active punch countdown
+Goron_PunchHand             = $7ECF01 ; bit 0: 0=L hand, 1=R hand alternating combo
+Goron_PunchCombo            = $7ECF02 ; window frames (26..0) to chain 2nd stronger punch
+Goron_RollState             = $7ECF03 ; 0=none, 1=curl 8f, 2=roll, 3=spiked, 4=bonk 10f, 5=uncurl 6f
+Goron_RollTimer             = $7ECF04 ; state countdown / momentum buildup (36 -> spikes)
+Goron_RollDir               = $7ECF05 ; 0=U, 2=D, 4=L, 6=R
+Goron_SpikeMpTimer          = $7ECF06 ; 16-frame countdown for 1 MP drain during spiked roll
+Goron_PrevX                 = $7ECF07 ; low byte $22 for 2-frame wall stall detection
+Goron_PrevY                 = $7ECF08 ; low byte $20 for 2-frame wall stall detection
 FrogTongue_State            = $7ECF09 ; 0=idle, 1=extending, 2=retracting
 FrogTongue_Length           = $7ECF0A ; extension length in pixels (0..56)
 FrogTongue_Dir              = $7ECF0B ; facing 0=U, 2=D, 4=L, 6=R
@@ -373,7 +373,13 @@ Ring_BlastBurstYLo          = $7ECF48 ; 16-bit world Y of exploding Bomb/Bombchu
 Ring_BlastBurstYHi          = $7ECF49
 Ring_ChargeReadyChime       = $7ECF4A ; 1-shot latch once $79 >= #$30
 RingsPolish_WramEnd         = $7ECF4B ; Cleared $7ECF40..$7ECF4F by ExtraMasks_ClearAll
-assert RingsPolish_WramEnd <= $7ECF50
+Goron_Frame                 = $7ECF4B ; selected pose frame 0..53
+Goron_UploadedFrame         = $7ECF4C ; NMI DMA cache tag ($FF = force upload)
+Goron_StallCount            = $7ECF4D ; consecutive stalled roll frames (>= 2 -> bonk)
+Goron_AreaKey               = $7ECF4E ; area/room stamp ($8A/$A0) to cancel active action
+Goron_PunchDir              = $7ECF4F ; locked facing during punch (0/2/4/6)
+Goron_WramEnd               = $7ECF50
+assert Goron_WramEnd <= $7ECF50
 
 ; Portal Rod polish volatile WRAM ($7ECF50..$7ECF57 inside UNUSED_7EC900)
 !PORTAL_POLISH_WRAM_DEFINED = 1
@@ -503,8 +509,8 @@ Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px
 Lens_HdmaTableEnd           = $7ED200
 assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
-; Minish interior/OOSR return stack context ($7ED200..$7ED235, 54 B) inside
-; UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
+; Minish interior/OOSR return stack context & pending entrance ($7ED200..$7ED23D, 62 B)
+; inside UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
 !MINISH_WARPS_WRAM_DEFINED  = 1
 MinishReturn_WramStart      = $7ED200
 MinishReturn_Ctx            = $7ED200 ; 54-byte return context block
@@ -529,7 +535,12 @@ MinishReturn_OwBounds2      = $7ED228 ; 8B: saved $0624..$062A -> $7EC16A..$7EC1
 MinishReturn_OwMainGfx      = $7ED230 ; 4B: saved $0AA0..$0AA3 -> $7EC164..$7EC167
 MinishReturn_ExitHold       = $7ED234 ; 1B: $01 suppresses immediate re-trigger until leaving bbox
 MinishReturn_PendingFacing  = $7ED235 ; 1B: $FF = none; $00/$02/$04/$06 restored on first OW $09 frame
-MinishReturn_WramEnd        = $7ED236
+MinishOosr_Pending          = $7ED236 ; 1B: $01 = Module06_UnderworldLoad applies OOSR entrance override
+MinishOosr_Dir              = $7ED237 ; 1B: target OOSR Link facing ($00/$02/$04/$06)
+MinishOosr_Room             = $7ED238 ; 2B: target OOSR room ID ($014B/$014C/$014D/etc.)
+MinishOosr_X                = $7ED23A ; 2B: target OOSR Link X
+MinishOosr_Y                = $7ED23C ; 2B: target OOSR Link Y
+MinishReturn_WramEnd        = $7ED23E
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
@@ -1890,13 +1901,14 @@ Cucco_LastInd        = $7F5AEE ; 1B: cached $1B indoors flag for Cucco VRAM cach
 Cucco_LayoutMode     = $7F5AEF ; 1B: 0=Slot3 full $C0..$FF (8st), 1=OW00 Slot0hi $20..$3F (4st), 2=Slot3lo $C0..$DF (4st)
 assert Cucco_LayoutMode+1 <= $7F5AF0, "Minecart/Cats/Cuccos WRAM overlapped Lane C ($7F5AF0..$7F5AFF)"
 
-; King Dodongo ($92, Room $00C8) Slot-2 4BPP NMI VRAM cache + SP-5 palette guard ($7F5AF0..$7F5AF3)
+; King Dodongo ($92, Room $00C8) 4BPP NMI VRAM cache + SP-5 palette guard ($7F5AF0..$7F5AF4)
 !KING_DODONGO_WRAM_DEFINED = 1
-KingDodongo_VramState  = $7F5AF0 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5800..$5BFF, $01=live
+KingDodongo_VramState  = $7F5AF0 ; 1B: 0=idle, $80..$8F=NMI DMA stage index, $01=live
 KingDodongo_LastRoomLo = $7F5AF1 ; 1B: cached $A0 room low ($C8)
 KingDodongo_LastRoomHi = $7F5AF2 ; 1B: cached $A1 room high ($00)
 KingDodongo_PalApplied = $7F5AF3 ; 1B: 0=default/restored, 1=Volcanic SP-5 loaded in PALB/PAL
-assert KingDodongo_PalApplied+1 <= $7F5AF5, "KingDodongo WRAM overflowed reserved partition"
+KingDodongo_DmaCtrl    = $7F5AF4 ; 1B: bit6=target buf (0/1), bit5=completion pending, bits0..3=block ID
+assert KingDodongo_DmaCtrl+1 <= $7F5AF5, "KingDodongo WRAM overflowed reserved partition"
 
 ; Captain Kydrog ($7B NPC / $CB D7 Boss) 4BPP NMI VRAM cache + SP-4 palette guard ($7F5AF5..$7F5AFA)
 !KYDROG_4BPP_WRAM_DEFINED = 1
@@ -1906,6 +1918,8 @@ Kydrog4bpp_LastLocLo   = $7F5AF7 ; 1B: cached $8A (outdoors) or $A0 (indoors)
 Kydrog4bpp_LastLocHi   = $7F5AF8 ; 1B: cached $00 (outdoors) or ($80|$A1) (indoors)
 Kydrog4bpp_PalApplied  = $7F5AF9 ; 1B: 0=vanilla/restored, 1=Kydrog SP-4 loaded in PALB/PAL
 Kydrog4bpp_StageEnd    = $7F5AFA ; 1B: exclusive NMI end stage ($88 for Mode 1, $98 for Mode 2)
+
+GrottoManhandla_VramState = $7F5AFD ; 0=idle, 1=guard, 2=bloom, $80..$8F guard DMA, $A0..$A5 bloom DMA
 assert Kydrog4bpp_StageEnd+1 <= $7F5B00, "Kydrog4bpp WRAM overlapped TEXTDECOMP ($7F5B00)"
 
 ; D1 Light World Boss/Miniboss ($003B Giant ChuChu / $005A Manhandla) NMI VRAM stream ($7F5AFB..$7F5AFC)

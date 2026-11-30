@@ -156,6 +156,7 @@ namespace Oracle
 
   if !DISABLE_ITEMS == 0
     %log_section("Items", !LOG_ITEMS)
+    !TAP_ROLL_DEFINED = 1
     incsrc "Items/rocs_cape.asm"
     incsrc "Items/all_items.asm"
     incsrc "Items/col21_items.asm"
@@ -289,6 +290,11 @@ pullpc
     ; $008B50 / $008B2A state ($4304=#$7E, X=#$0040, M=8, X=16).
     MidframeGuards_NmiDispatch:
     {
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KD_QueueBytes : BEQ +
+          JSL KD_FlushWake
+        +
+      endif
       if defined("GOLDSTAR_NMI_UPLOAD")
         LDA.l Goldstar_NmiPending : BNE .check_module
       endif
@@ -325,6 +331,9 @@ pullpc
       if defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
         LDA.l Cucco_VramState : BMI .check_module
         LDA.l Cat_VramState : BMI .check_module
+      endif
+      if defined("GROTTO_MANHANDLA_NMI")
+        LDA.l GrottoManhandla_VramState : BMI .check_module
       endif
       if defined("KING_DODONGO_NMI_UPLOAD")
         LDA.l KingDodongo_VramState : BMI .check_module
@@ -413,6 +422,13 @@ pullpc
       if defined("RUNNING_MAN_NMI_UPLOAD")
         LDA.l RunningMan_VramState : BPL +
           JSL RunningMan_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_manhandla
+      if defined("GROTTO_MANHANDLA_NMI")
+        LDA.l GrottoManhandla_VramState : BPL +
+          JSL GrottoManhandla_NmiUpload|$800000
           BCS .done_custom_dma
         +
       endif

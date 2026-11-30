@@ -3,8 +3,8 @@
 **Dungeon ID:** D1
 **Entrance IDs:** 0x26
 **OW Screen:** 0x10
-**Boss:** Manhandla / Big Chuchu (`Sprites/Bosses/manhandla.asm`, sprite `$88`, room 0x5A)
-**Miniboss:** Vampire Bat (`Sprites/Bosses/vampire_bat.asm`, sprite `$11` subtype `$02`, room 0x3B)
+**Boss:** Manhandla (`Sprites/Bosses/manhandla_grotto.asm` via `manhandla.asm`, sprite `$88`, room 0x5A)
+**Miniboss:** Giant Helmet ChuChu (`Sprites/Enemies/giant_helmet_chuchu.asm`, room 0x3B); Vampire Bat moves to Shallow Root Nexus 0x22
 **Dungeon Item:** Conn's Slingshot (`$4E`), Big Chest in room 0x2A (`Items/slingshot.asm`)
 **Entrance Room:** 0x4A
 

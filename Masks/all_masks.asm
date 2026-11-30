@@ -13,7 +13,7 @@
 ; 08 = Garo Master
 ; 09 = Horse Form
 ; 0A = Playable Farore Form (Bank $61)
-; 0B = Stalfos Mask (Bank $7B)
+; 0B = Goron Mask (Bank $7B)
 ; 0C = Frog Mask (Bank $7C)
 ; 0D = Fierce Deity Mask (Bank $7D)
 ; 0E = Mermaid Link Form (Eon Abyss underwater, Bank $71)
@@ -68,6 +68,7 @@ assert GaroLungeTimer == $07FF
 
 !KORL_MOUNT_DEFINED = 1
 !EXTRA_MASKS_DEFINED = 1
+!GORON_MASK_DEFINED = 1
 !MERMAID_FORM_DEFINED = 1
 !FORM_ABILITIES_DEFINED = 1
 !MINISH_WARPS_DEFINED = 1
@@ -160,11 +161,11 @@ assert KORL_Graphics_End-KORL_Graphics == !KORL_DictionaryBytes, "KORL sparse di
 assert pc() <= $60C000, "King of Red Lions exceeded its bounded Bank $60 slice ($608000-$60BFFF)"
 print "End of Masks/korl_mount.asm       ", pc
 
-; Temporary Beta 1 in-game unlock/activation rules in Bank $60 free slice ($60C000-$60FFFF) ; [BETA1_TEMP_REMOVE_FOR_1_0]
+; Temporary Beta 1 in-game unlock/activation rules in Bank $60 slice ($60C000-$60C3FF) ; [BETA1_TEMP_REMOVE_FOR_1_0]
 if !ENABLE_BETA1_TEMP_UNLOCKS == 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
 org $60C000 ; [BETA1_TEMP_REMOVE_FOR_1_0]
   incsrc "Core/beta1_temp_unlocks.asm" ; [BETA1_TEMP_REMOVE_FOR_1_0]
-assert pc() <= $610000, "Core/beta1_temp_unlocks.asm exceeded Bank $60 free slice ($60C000-$60FFFF)" ; [BETA1_TEMP_REMOVE_FOR_1_0]
+assert pc() <= $60C400, "Core/beta1_temp_unlocks.asm ran into the wall-kit streams at $60C400 (gen_wall_profiles STREAM_BANK_RANGES)" ; [BETA1_TEMP_REMOVE_FOR_1_0]
 print "End of Core/beta1_temp_unlocks.asm ", pc ; [BETA1_TEMP_REMOVE_FOR_1_0]
 endif ; [BETA1_TEMP_REMOVE_FOR_1_0]
 
@@ -192,9 +193,10 @@ pullpc
 ; Minish Door / Crevice Warps own $62A800..$62BFBF (strictly below OOSR2_CustomCollisionPtrs at $62BFC0).
 incsrc "Masks/minish_warps.asm"
 
-; Extra 3x3 Equipment Masks (#7 Stalfos $7B, #8 Frog $7C, #9 Fierce Deity $7D)
+; Extra 3x3 Equipment Masks (#7 Goron $7B, #8 Frog $7C, #9 Fierce Deity $7D)
 ; and Extra Rings (#7 Mana, #8 Charge, #9 Whisp) runtime in Bank $6C:D000..$6C:FFFF.
 incsrc "Core/Generated/extra_mask_sheets.asm"
+incsrc "Masks/goron_mask.asm"
 incsrc "Masks/extra_masks.asm"
 incsrc "Core/Generated/mermaid_link_data.asm"
 incsrc "Masks/mermaid_form.asm"

@@ -560,7 +560,7 @@ EonOwlFlags             = $7EF3A7
 !EonOwl_ArrivalTalked      = $01  ; bit 0 - first Abyss appearance done
 !EonOwl_SwordTalked        = $02  ; bit 1 - second Abyss appearance ($E6) done
 !EonOwl_KaeporaTalked      = $04  ; bit 2 - Kaepora ($0E) talk done
-!EonOwl_SoaringTaught      = $08  ; bit 3 - windmill Owl ($63) taught Soaring
+!EonOwl_AbyssSoaringTaught = $08  ; bit 3 - windmill Owl ($63) taught Abyss Soaring
 
 ; ---------------------------------------------------------
 ; Water Gate States ($7EF411)
@@ -1142,13 +1142,13 @@ FaroresWindAnchorFlags      = $7EF465
 assert ClockworkBeetleOwned == $7EF45A
 assert FaroresWindAnchorFlags+1 <= $7EF49F, "Col 21 items SRAM overlapped $7EF49F"
 
-; Equipment 3x3 Extra Masks (#7 Stalfos, #8 Frog, #9 Fierce Deity) &
+; Equipment 3x3 Extra Masks (#7 Goron, #8 Frog, #9 Fierce Deity) &
 ; Extra Magic Rings (#7 Mana, #8 Charge, #9 Whisp) ($7EF466..$7EF46A).
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
 ; ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
 ; Strictly after Col 21 Main Items ($7EF45A..$7EF465).
 !EQUIP_EXTRA_SRAM_DEFINED   = 1
-StalfosMaskOwned            = $7EF466 ; exact $01 = owned (BoundMask=$07, CurrentMask=$0B)
+GoronMaskOwned              = $7EF466 ; exact $01 = owned (BoundMask=$07, CurrentMask=$0B)
 FrogMaskOwned               = $7EF467 ; exact $01 = owned (BoundMask=$08, CurrentMask=$0C)
 FierceDeityMaskOwned        = $7EF468 ; exact $01 = owned (BoundMask=$09, CurrentMask=$0D)
 FOUNDRINGS_EX               = $7EF469 ; bitfield: $01=Mana, $02=Charge, $04=Whisp (found)
@@ -1157,7 +1157,7 @@ MAGICRINGS_EX               = $7EF46A ; bitfield: $01=Mana, $02=Charge, $04=Whis
 !RingEx_Charge              = $02
 !RingEx_Whisp               = $04
 !RingEx_AllMask             = $07
-assert StalfosMaskOwned == $7EF466 && MAGICRINGS_EX == $7EF46A
+assert GoronMaskOwned == $7EF466 && MAGICRINGS_EX == $7EF46A
 
 ; OOSD Expanded Dungeon IDs ($20..$3E, 16 additional even IDs = 32 dungeons total).
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum
@@ -1179,6 +1179,22 @@ GlaciaWitchesFlags            = $7EF483
   !GlaciaWitches_CourtyardDone = $01 ; bit 0 - OW $06 Glacia Estate courtyard ambush seen
   !GlaciaWitches_MountainDone  = $02 ; bit 1 - OW $07 Snow Mountain path ambush seen
 assert GlaciaWitchesFlags+1 <= $7EF49F, "GlaciaWitches SRAM overlapped $7EF49F"
+
+; Toto Ranch Cucco Roundup ($7EF485), Sprites/NPCs/ranch_cucco_roundup.asm.
+; Allocated 2026-11-28 from FreeBlock_Dreams inside the vanilla five-page save
+; checksum ($7EF000-$7EF4FF), cleared to $00 on new-file init ($0CC321).
+; decisions.org named $7EF310 (FreeBlock_Items), but $7EF300-$7EF33F is also
+; the vanilla OW event-flag row for special areas $80-$BF ($7EF280,X), and only
+; $A0-$BF is remapped (Overworld/lyra_tail_events.asm): Lyra Sea map $90 would
+; share $7EF310. $7EF484 is claimed by SkyQuestFlags on agy/sky-arc-* branches.
+!CUCCO_ROUNDUP_SRAM_DEFINED = 1
+TotoCuccoRoundupFlags         = $7EF485
+  !CuccoRoundup_EastPen      = $01 ; bit 0 - East Coop Pen Cucco is home
+  !CuccoRoundup_WestPaddock  = $02 ; bit 1 - West Crop Paddock Cucco is home
+  !CuccoRoundup_SouthCorner  = $04 ; bit 2 - SE Crop Corner Cucco is home
+  !CuccoRoundup_All          = $07
+  !CuccoRoundup_RunnerRematch = $08 ; bit 3 - Running Man ($74) Bunny Hood rematch prize claimed
+assert TotoCuccoRoundupFlags+1 <= $7EF49F, "TotoCuccoRoundupFlags overlapped $7EF49F"
 
 ; =========================================================
 ; Jabu offering route & OOA water level state.

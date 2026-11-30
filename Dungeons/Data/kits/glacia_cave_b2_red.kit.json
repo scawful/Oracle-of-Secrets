@@ -95,5 +95,34 @@
    }
   ]
  },
- "note": "B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17)."
+ "note": "B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17).",
+ "sync_streams": [
+  {
+   "remap_from": "0x61",
+   "symbol": "Oracle_GlaciaCave_Slot0_61",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot0.lz2"
+  },
+  {
+   "remap_from": "0x14",
+   "symbol": "Oracle_GlaciaCave_Slot2_14",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot2.lz2"
+  },
+  {
+   "remap_from": "0x27",
+   "symbol": "Oracle_GlaciaCave_Slot5_27",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.slot5.lz2"
+  },
+  {
+   "remap_from": "0x5D",
+   "symbol": "Oracle_GlaciaCave_Anim_5D",
+   "stream_file": "Dungeons/Data/mc_kits/glacia_droplets_cave/glacia_droplets_cave.anim5d.lz2"
+  }
+ ],
+ "door_frames": {
+  "pattern_lookup": "Oracle_CaveDoor_PatternLookup",
+  "grand_exit_s": null,
+  "stair_up_n": "Oracle_CaveArt_StairUp_N",
+  "stair_down_n": "Oracle_CaveArt_StairDown_N",
+  "json": "Dungeons/Data/mc_kits/glacia_droplets_cave/cave_door_frames.json"
+ }
 }

@@ -122,7 +122,9 @@ incsrc "Sprites/NPCs/dream_power.asm"
 
 !ABYSS_MINIBOSS_HOOKS = 1
 %log_start("manhandla", !LOG_SPRITES)
+!GROTTO_MANHANDLA_NMI = 1
 incsrc "Sprites/Bosses/manhandla.asm"
+incsrc "Sprites/Bosses/manhandla_grotto.asm"
 %log_end("manhandla", !LOG_SPRITES)
 
 %log_start("business_scrub", !LOG_SPRITES)
@@ -213,20 +215,16 @@ Graphics_Transfer:
   PHY
   PHB : PHK : PLB
 
-  LDA.b $A0 : CMP.b #$5A : BNE .not_5a
-    JSL ApplyManhandlaGraphics
-    JSL ApplyManhandlaPalette
-    BRA .post_d1_boss
-  .not_5a
   ; Room $003B (D1 Giant Helmet ChuChu Miniboss, Light World only):
   ; DMA only Slots 2-3 ($5800-$5FFF = ManhandlaGraphics+$1000) so Slot 0-1
-  ; dungeon enemies ($7E/$23/$24/$61) retain intact VRAM!
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .post_d1_boss
-  LDA.b $A1 : BNE .post_d1_boss
-  LDA.b $A0 : CMP.b #$3B : BNE .post_d1_boss
+  ; dungeon enemies ($7E/$23/$24/$61) retain intact VRAM.
+  ; Room $005A is owned by GrottoManhandla (manhandla_grotto.asm): no load here.
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .post_d1_miniboss
+  LDA.b $A1 : BNE .post_d1_miniboss
+  LDA.b $A0 : CMP.b #$3B : BNE .post_d1_miniboss
     JSL ApplyGiantChuchuGraphics
     JSL ApplyManhandlaPalette
-  .post_d1_boss
+  .post_d1_miniboss
 
   JSL D8Boss_LoadGfx ; room $96 only (Sprites/Bosses/d8_boss.asm)
   JSL AbyssGbc_GraphicsTransfer ; Eon Abyss ($7EF3CA == #$40) mini-boss & GBC Manhandla
@@ -491,6 +489,7 @@ incsrc "Sprites/Enemies/chain_chomp_opt.asm"
 
 ; Burnable doorway web ($B7): main code + tiles own fixed bank $36 slot
 ; $36F200-$36F7FF (pushpc/pullpc); Gust Jar helper emits into Bank $32.
+!KD_ARENA_RUBBLE = $D6 ; dynamic C8 debris, outside the placed-subtype range
 %log_start("dungeon_web", !LOG_SPRITES)
 incsrc "Sprites/Objects/dungeon_web.asm"
 %log_end("dungeon_web", !LOG_SPRITES)

@@ -635,6 +635,33 @@
       "worlds": [
         0
       ]
+    },
+    {
+      "global_sheet": "0xE6",
+      "worlds": [
+        3
+      ],
+      "source": "minish/oosg_w3_sheet_e6.png",
+      "decoded_sha256": "3f317c5ea187b7f24e540bbfe6d04b9e3a4683ce59906e8af97fcfc356a8d236",
+      "why": "Abyss Minish props in dungeons."
+    },
+    {
+      "global_sheet": "0xF2",
+      "worlds": [
+        1
+      ],
+      "source": "abyss_forest/gF2_slot4_trunk.txt",
+      "decoded_sha256": "69ba1641037a3f349f71fe3c9bd0af4b4cf6fa855cb7310d7eda6ad161af6135",
+      "why": "Forest of Dreams ($58) Option A Canopy Tree-House Slot 4 HIGH clone of $65: packs 3 trunk & small arched Minish door tiles at unused solid locals $03/$04/$10 (Row 2 HIGH, err=0); preserves all $50-$63 chars."
+    },
+    {
+      "global_sheet": "0xF5",
+      "worlds": [
+        1
+      ],
+      "source": "abyss_forest/gF5_slot1_canopy.txt",
+      "decoded_sha256": "472dc4199aca3528693db4c688243ca7c3b21561b07f916733f321bbf2caf768",
+      "why": "Forest of Dreams ($58) Option A Canopy Tree-House Slot 1 LOW clone of $43: packs 9 mirrored canopy tiles at unused solid locals $02/$03/$05/$0A/$0E/$12/$15/$21/$22 (Row 6 LOW, err=0); preserves all $50-$63 chars."
     }
   ]
 }

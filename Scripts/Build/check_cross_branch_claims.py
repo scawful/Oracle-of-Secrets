@@ -83,6 +83,8 @@ PC_EXT_AUX_BASE = 0x22F900
 PC_EXT_AUX_END = 0x22FE40    # 32 slots ($14..$33) x 42 B
 PC_EXT_ANIM_BASE = 0x22FE40
 PC_EXT_ANIM_END = 0x22FF20   # 16 slots ($0E..$1D) x 14 B
+PC_EXT_PALSET_BASE = 0x22FF20
+PC_EXT_PALSET_END = 0x230000  # 56 slots ($1F..$56) x 4 B
 
 # Precompiled regexes
 SRAM_DEF_RE = re.compile(
@@ -867,6 +869,8 @@ def _pc_to_bank45_palette(pc: int) -> tuple[str, int] | None:
         return ("AuxPal", 0x14 + (pc - PC_EXT_AUX_BASE) // 42)
     if PC_EXT_ANIM_BASE <= pc < PC_EXT_ANIM_END and (pc - PC_EXT_ANIM_BASE) % 14 == 0:
         return ("AnimPal", 0x0E + (pc - PC_EXT_ANIM_BASE) // 14)
+    if PC_EXT_PALSET_BASE <= pc < PC_EXT_PALSET_END and (pc - PC_EXT_PALSET_BASE) % 4 == 0:
+        return ("PaletteSet", 0x1F + (pc - PC_EXT_PALSET_BASE) // 4)
     return None
 
 
@@ -1097,13 +1101,13 @@ def extract_bank45_palette_tile16_claims(rel_path: str, text: str) -> list[Claim
                 m_ps = PY_PSET_RE.match(code_s)
                 if m_ps:
                     val = int(m_ps.group(2), 0)
-                    if 0 <= val < 0x20:
+                    if 0 <= val < 0x57:
                         add_py(f"PaletteSet:0x{val:02X}", lineno, f"{m_ps.group(1)} = PaletteSet 0x{val:02X}")
 
             if "0x22F" in code_s or "0x22f" in code_s:
                 for pm in PY_BANK45_PC_RE.finditer(code_s):
                     pc_val = int(pm.group(1), 16)
-                    if pc_val in (PC_EXT_MAIN_BASE, PC_EXT_AUX_BASE, PC_EXT_ANIM_BASE):
+                    if pc_val in (PC_EXT_MAIN_BASE, PC_EXT_AUX_BASE, PC_EXT_ANIM_BASE, PC_EXT_PALSET_BASE):
                         continue
                     parsed = _pc_to_bank45_palette(pc_val)
                     if parsed is not None:

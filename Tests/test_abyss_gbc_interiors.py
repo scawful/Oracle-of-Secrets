@@ -159,6 +159,7 @@ def _assemble_real_abyss_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "  RTL\n"
         "org $02811E\n"
         "  db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F, $5D, $5D, $5F, $5D, $5D, $5D, $5E, $5D\n"
+        "SourceGlobalSheet_E6_w3 = $44A000\n"
         f'incsrc "{(ROOT / "Dungeons" / "abyss_gbc_interiors.asm").as_posix()}"\n',
         encoding="utf-8",
     )
@@ -234,7 +235,7 @@ class AbyssGbcToolingTests(unittest.TestCase):
     def test_styles_json_schema_and_full_abyss_parity(self) -> None:
         _, defaults, styles, _ = gag.load_styles_config(ABYSS_DIR / "styles.json")
         self.assertEqual([s["name"] for s in styles], [
-            "onox", "fire", "rites", "kydreeok", "finale", "palace", "house", "windmill", "volcanic", "cave", "frost"
+            "onox", "fire", "rites", "kydreeok", "finale", "palace", "house", "windmill", "volcanic", "cave", "frost", "minish_house", "maku_inside"
         ])
         self.assertEqual(defaults["diagonal"], "slope45")
         self.assertTrue(defaults["skip_unchanged_sheets"])
@@ -256,6 +257,9 @@ class AbyssGbcToolingTests(unittest.TestCase):
         self.assertEqual(room_to_style[0x000], "finale")
         self.assertEqual(room_to_style[0x010], "finale")
         self.assertEqual(room_to_style[0x0C9], "windmill")
+        self.assertEqual(room_to_style[0x14B], "windmill")
+        self.assertEqual(room_to_style[0x14C], "maku_inside")
+        self.assertEqual(room_to_style[0x14D], "minish_house")
         for r in (0x00F, 0x0F4, 0x0F5, 0x100, 0x102, 0x107, 0x110, 0x11C, 0x122):
             self.assertEqual(room_to_style[r], "house", f"Room 0x{r:03X} expected house")
         self.assertNotIn(0x111, room_to_style, "Archery $111 relocated to Light World Toadstool Woods")
@@ -490,6 +494,10 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
             (name, addr) for name, addr in self._labels.items()
             if (addr >> 16) == 0x56 and name.startswith("AbyssGbc_")
         ]
+        bank72_syms = [
+            (name, addr) for name, addr in self._labels.items()
+            if (addr >> 16) == 0x72 and name.startswith("AbyssGbc_")
+        ]
         bank6d_syms = [(name, addr) for name, addr in self._labels.items() if (addr >> 16) == 0x6D]
         self.assertTrue(bank5a_syms, "Expected Bank $5A symbols")
         self.assertTrue(abyss_5b_syms, "Expected Bank $5B AbyssGbc symbols")
@@ -502,11 +510,15 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
         self.assertLess(max(addr for _, addr in glacia_5b_syms), 0x5C0000)
         self.assertGreaterEqual(min(addr for _, addr in bank56_syms), gag.BANK56_START)
         self.assertLess(max(addr for _, addr in bank56_syms), gag.BANK56_END)
+        if bank72_syms:
+            self.assertGreaterEqual(min(addr for _, addr in bank72_syms), gag.BANK72_START)
+            self.assertLess(max(addr for _, addr in bank72_syms), gag.BANK72_END)
         metrics = self._coverage["bank_metrics"]
         self.assertLessEqual(metrics["bank5a_stream_bytes"], metrics["bank5a_stream_budget"])
         self.assertLessEqual(metrics["bank5b_stream_bytes"], gag.BANK5B_CAPACITY)
         self.assertLessEqual(metrics["bank56_stream_bytes"], gag.BANK56_CAPACITY)
-        self.assertGreater(metrics["bank56_free_bytes"], 512)
+        self.assertLessEqual(metrics.get("bank72_stream_bytes", 0), gag.BANK72_CAPACITY)
+        self.assertGreater(metrics["bank56_free_bytes"] + metrics.get("bank72_free_bytes", 0), 512)
 
     def test_every_styled_room_activates_gbc_sheets_and_palettes_in_abyss(self) -> None:
         f = self._new_fixture()
@@ -551,14 +563,17 @@ class AbyssGbcCompiled65816Tests(unittest.TestCase):
                             self.assertEqual(got_ptr, expected_ptr)
                             self.assertEqual(f.cpu.x, sheet)
 
-                        # 3. Slot 7 ($0F) and vanilla-pass sheets keep vanilla pointer
-                        for sheet in [0x0F, *passthrough_sheets]:
+                        # 3. Slot 7 ($0F) loads E6 prop sheet in $14B/$14D, custom chest/arch sheet in $14C
+                        #    (verified in loop 2 above), and stays vanilla elsewhere; passthrough sheets stay vanilla.
+                        check_vanilla = ([0x0F] if 0x0F not in remapped_sheets else []) + passthrough_sheets
+                        for sheet in check_vanilla:
                             f.put(0x00C8, 0x44)
                             f.put(0x00C9, 0x55)
                             f.put(0x00CA, 0x66)
                             _run_call(f, "AbyssGbc_RemapBg", long_return=True, m8=True, x8=False, x=sheet)
                             got_ptr = f.get(0x00C8) | (f.get(0x00C9) << 8) | (f.get(0x00CA) << 16)
-                            self.assertEqual(got_ptr, 0x665544)
+                            expected_unchanged = 0x44A000 if (sheet == 0x0F and room in (0x14B, 0x14D)) else 0x665544
+                            self.assertEqual(got_ptr, expected_unchanged)
                             self.assertEqual(f.cpu.x, sheet)
 
                         # 4. AbyssGbc_PalWrap overwrites aux BG rows 2-7 with style palette

@@ -283,6 +283,13 @@ endif
   ; Eon Abyss ($40-$7F) uses Abyss Soaring with the GBC Flying Rooster.
   LDA.b $8A : CMP.b #$40 : BCC .check_special
   CMP.b #$80 : BCS .check_special
+    ; Abyss flying needs the windmill Owl's lesson (scawful 2026-11-28):
+    ; until then the song fails like an empty map.
+    LDA.l EonOwlFlags : AND.b #!EonOwl_AbyssSoaringTaught : BNE .abyss_taught
+      LDA.b #$3C : STA.w $012E
+      JSR Ocarina_RestoreBgmDuck_Near
+      RTS
+    .abyss_taught
     JSL AbyssSoaring_Open
   .early_return
     RTS

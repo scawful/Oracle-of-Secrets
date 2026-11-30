@@ -141,9 +141,9 @@ Sprite_Mermaid_Main:
   ; Song of Secrets quest grant placeholder until scawful approves dedicated text
   ; (see song_dialogue_alignment_proposals.md #10).
   !LibrarianMsg_TeachSongOfSecrets = $01A2
-  ; Documented placeholder message ID pending scawful/ridoyie copy
-  ; (matches Items/book_of_secrets.asm !BookMsg_D8_SkyTower):
-  !LibrarianMsg_ScrollD8           = $023D
+  ; D8 scroll text not written yet: glyph placeholder $00B6
+  ; (matches Items/book_of_secrets.asm !BookMsg_D8_SkyTower).
+  !LibrarianMsg_ScrollD8           = $00B6
 
   LibrarianHandler:
   {

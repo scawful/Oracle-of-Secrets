@@ -871,5 +871,5 @@ DiveGate_Room45_Tick:
 }
 
 D4LivingWater_Bank6FEnd:
-assert pc() <= $700000, "Dungeons/d4_living_water.asm exceeded Bank $6F tail ($700000)"
+assert pc() <= $6FD000, "Dungeons/d4_living_water.asm exceeded Bank $6F WSR3 reservation ($6FD000)"
 pullpc

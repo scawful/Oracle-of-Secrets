@@ -9,12 +9,14 @@ Covers:
   - TravelDest_MarkVisited ($09C4C7 hook: all 26 Special OW parent/child areas
     -> exact SpecialTravelSpotsVisited $7EF438 bits, non-target areas untouched,
     LW $7EF412 non-regression)
-  - TravelPicker_LoadMap ($0AB74B: SpecialSoaring_LoadStep clear, baseline starts
-    at Pin 2 Garrison [idx 1], Korok unlock starts at Pin 1 [idx 0], LW intact)
-  - TravelPicker_Move ($0AB7AC: wrap across baseline [1,2,3], partial Crescent
-    [1,2,3,4], garbage bit-7 stripping [0..6], full 8-pin [0..7], LW intact)
+  - TravelPicker_LoadMap ($0AB74B: SpecialSoaring_LoadStep clear, no visited
+    Lyra spot starts at idx 0, Garrison-only starts at Pin 2 [idx 1], Korok
+    unlock starts at Pin 1 [idx 0], LW intact)
+  - TravelPicker_Move ($0AB7AC: wrap across hubs visited [1,2,3], partial
+    Crescent [1,2,3,4], garbage bit-7 stripping [0..6], full 8-pin [0..7], LW intact)
   - TravelPicker_Numeral ($0AB813: exact spread coordinates for all 8 Lyra Sea
-    pins, baseline/partial/full lock visibility, LW vanilla dispatch)
+    pins, none-visited/partial/full lock visibility (visit-only since
+    decisions.org 2026-11-23), LW vanilla dispatch)
   - TravelPicker_CheckAction ($0AB78F) & SpecialSoaring_CancelCleanup:
     SW B/X cancel clears ALL Travel Bird pickup locks ($4B/$5D/$02DA/$02E4/
     $037B/$02F9/$0300/$0301/$037A/$03F0/$0FC1/$3A bit 6, stray Ancilla $27,
@@ -318,10 +320,12 @@ def main():
         # 3. TravelPicker_LoadMap ($0AB74B): cursor init + LoadStep clear
         # ------------------------------------------------------------------
         for area, lw_vis, sw_vis, sky, exp_cursor in (
-            (0x83, 0x00, 0x00, 0x00, 1),  # Baseline hubs $0E -> Pin 2 (idx 1)
-            (0x83, 0x00, 0x10, 0x00, 1),  # Crescent visited $1E -> still starts Pin 2 (idx 1)
-            (0x83, 0x00, 0x01, 0x00, 0),  # Korok visited $0F -> Pin 1 (idx 0)
-            (0x83, 0x00, 0x80, 0x00, 1),  # Garbage bit 7 ignored -> Pin 2 (idx 1)
+            (0x83, 0x00, 0x00, 0x00, 0),  # No Lyra spot visited -> empty mask, idx 0
+            (0x83, 0x00, 0x02, 0x00, 1),  # Garrison visited -> Pin 2 (idx 1)
+            (0x83, 0x00, 0x10, 0x00, 4),  # Crescent only -> Pin 5 (idx 4), no forced hubs
+            (0x83, 0x00, 0x1E, 0x00, 1),  # Hubs + Crescent -> Pin 2 (idx 1)
+            (0x83, 0x00, 0x01, 0x00, 0),  # Korok visited -> Pin 1 (idx 0)
+            (0x83, 0x00, 0x80, 0x00, 0),  # Garbage bit 7 ignored -> empty, idx 0
             (0xA6, 0x00, 0x7F, 0xA5, 0),  # Full 8-pin -> Pin 1 (idx 0)
             (0x2C, 0x00, 0x7F, 0xA5, 0),  # LW empty -> 0
             (0x2C, 0x08, 0x7F, 0x00, 3),  # LW visited bit 3 -> 3
@@ -344,8 +348,9 @@ def main():
         # 4. TravelPicker_Move ($0AB7AC): baseline / partial / full / LW wrap
         # ------------------------------------------------------------------
         for sw_vis, sky, ring, tag in (
-            (0x00, 0x00, [1, 2, 3], "baseline"),
-            (0x10, 0x00, [1, 2, 3, 4], "crescent"),
+            (0x0E, 0x00, [1, 2, 3], "hubs-visited"),
+            (0x1E, 0x00, [1, 2, 3, 4], "crescent"),
+            (0x50, 0x00, [4, 6], "outer-only"),
             (0xFF, 0x00, [0, 1, 2, 3, 4, 5, 6], "garbage-bit7-sky-locked"),
             (0x7F, 0xA5, [0, 1, 2, 3, 4, 5, 6, 7], "full8"),
         ):
@@ -383,12 +388,13 @@ def main():
         # 5. TravelPicker_Numeral ($0AB813): all 8 pin coords & unlock gating
         # ------------------------------------------------------------------
         for sw_vis, sky, unlocked, tag in (
-            (0x00, 0x00, {1, 2, 3}, "baseline"),
-            (0x10, 0x00, {1, 2, 3, 4}, "crescent"),
+            (0x00, 0x00, set(), "none-visited"),
+            (0x0E, 0x00, {1, 2, 3}, "hubs-visited"),
+            (0x10, 0x00, {4}, "crescent-only"),
             (0xFF, 0x00, {0, 1, 2, 3, 4, 5, 6}, "no-sky"),
             (0x7F, 0xA5, {0, 1, 2, 3, 4, 5, 6, 7}, "full8"),
         ):
-            cursor = min(unlocked)
+            cursor = min(unlocked) if unlocked else 0
             for pin in range(8):
                 f = fresh(area=0x83)
                 f.put(SW_VISITED_SRAM, sw_vis)
@@ -520,6 +526,10 @@ def main():
         # Locked / OOB rejections -> cancel cleanup runs, returns C=0, hook jumps to WorldMap_ExitMap ($0ABC54)
         for cursor, sw_vis, sky in (
             (0, 0x00, 0x00),  # Korok locked
+            (1, 0x00, 0x00),  # Garrison locked until visited
+            (2, 0x00, 0x00),  # Zora Quay locked until visited
+            (3, 0x00, 0x00),  # Goron Coast locked until visited
+            (1, 0x7D, 0x00),  # Garrison locked, every other Lyra spot visited
             (4, 0x00, 0x00),  # Crescent locked
             (5, 0x00, 0x00),  # Courage locked
             (6, 0x00, 0x00),  # Glacier locked

@@ -23,7 +23,7 @@
 ;               scawful approves final canon text for expanded slot $023D.
 ; ==============================================================================
 
-!LwSq_MsgId        = $0018 ; Placeholder until canon Lost Woods warning ($023D) is approved
+!LwSq_MsgId        = $0018 ; Placeholder until a canon Lost Woods warning is approved (append a new ID)
 !LwSq_Area         = $29
 !LwSq_SpriteSheet  = $42   ; Squirrel 3bpp sprite sheet ($B5 in Yaze numbering)
 !LwSq_Bank00RTL    = $00E33A ; Vanilla RTL in Bank $00 for RTS->RTL trampolines

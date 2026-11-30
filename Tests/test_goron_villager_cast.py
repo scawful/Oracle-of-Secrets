@@ -54,6 +54,7 @@ SRAM_GLOVES = 0x7EF354
 SRAM_CRYSTALS = 0x7EF37A
 SRAM_ROCK_MEAT = 0x7EF38F
 SRAM_GARO_MASK = 0x7EF3AF
+SRAM_GORON_MASK = 0x7EF466
 
 GC_VRAM_STATE = 0x7F57B1
 GC_LAST_AREA = 0x7F57B2
@@ -64,6 +65,7 @@ GC_PAL_HOUR = 0x7F57B6
 WW_VRAM_STATE = 0x7F57EA
 HG_VRAM_STATE = 0x7F57D8
 DB_VRAM_STATE = 0x7F57F2
+LENS_ACTIVE = 0x7F5FE2
 
 SUB_PUNCH = 0x02
 SUB_ELDER = 0x03
@@ -81,6 +83,7 @@ ROLE_SCOUT_CLIFFS = 0x05
 ROLE_SCOUT_SHRINE = 0x06
 ROLE_GARO_RUMOR = 0x07
 ROLE_DESERT_GUIDE = 0x08
+ROLE_DARMANI_SPIRIT = 0x09
 
 
 def find_lakesnes() -> Path | None:
@@ -134,10 +137,19 @@ PAL_SPR6A   = $7EC6C0
 Sprite_CheckActive      = $30FE00
 D6ChuActor_IsRoom       = $30FE10
 D6ChuActor_IsLoadedRoom = $30FE14
+; WaywardVillager also compiles the ranch roundup. Its engine calls are
+; outside this isolated cast harness and never execute in the Goron cases.
+Sprite_Move                    = $30FE78
+Sprite_InvertSpeed_XY          = $30FE79
+Sprite_BounceFromTileCollision = $30FE7A
+Link_ReceiveItem               = $0799AD
 RanchGirl_SellMilk_Long = $30FE30
 TapRoll_IsRolling       = $30FE34
 Hook_ApplyOverworldSpeed = $30FE38
 HeavySword_LupoGoronTalk = $30FE60
+Lens_IsSpriteRevealed    = $30FE70
+SongTint_Start           = $30FE74
+!LENS_TRUESIGHT_API      = 1
 
 org $30FE20
 LoadDayNightPaletteEffect:
@@ -222,6 +234,14 @@ def build_rom() -> tuple[bytes, dict[str, int], str]:
         buf[lorom_pc(0x05CBF6):lorom_pc(0x05CBFA)] = bytes([0x22, 0x21, 0xF1, 0x06])
         buf[lorom_pc(0x05CC7B):lorom_pc(0x05CC7F)] = bytes([0x22, 0x21, 0xF1, 0x06])
         buf[lorom_pc(0x06E812):lorom_pc(0x06E819)] = bytes([0xDA, 0xBB, 0xBF, 0xCF, 0xF6, 0x1D, 0xFA])
+        # Data/overworld/sprite_sets_night_p2_vram.asm (base_oos168 anchor preimages via hylian_guard.asm)
+        for snes_a, val16 in (
+            (0x2896EC, 0xCFC0), (0x2896EE, 0xCFD0), (0x2896F0, 0xCFD7),
+            (0x28971C, 0xD08E), (0x289722, 0xD0C0),
+        ):
+            buf[lorom_pc(snes_a):lorom_pc(snes_a) + 2] = bytes([val16 & 0xFF, val16 >> 8])
+        for snes_term in (0x09CFCF, 0x09CFD6, 0x09CFE0, 0x09D09D, 0x09D0C9):
+            buf[lorom_pc(snes_term)] = 0xFF
         rom.write_bytes(buf)
         res = subprocess.run(
             [asar, "--no-title-check", "-I" + str(ROOT), "--symbols=wla",
@@ -338,6 +358,9 @@ class Harness:
         self.add_stub_addr(self.addr(name), name, handler)
 
     def _install_stubs(self) -> None:
+        if "Sprite_CheckActive" not in self.labels:
+            return
+
         def nop(h: "Harness") -> None:
             return None
 
@@ -383,6 +406,19 @@ class Harness:
         def get_rand(h: "Harness") -> None:
             h.cpu.a = (h.cpu.a & 0xFF00) | (h.rand_val & 0xFF)
 
+        def lens_revealed(h: "Harness") -> None:
+            if h.get(LENS_ACTIVE) == 0:
+                h.cpu.c = False
+                return
+            slot = h.cpu.x & 0xFF
+            sx = ((h.get(SPR_X + slot) | (h.get(SPR_XH + slot) << 8)) + 8) & 0xFFFF
+            sy = ((h.get(SPR_Y + slot) | (h.get(SPR_YH + slot) << 8)) + 8) & 0xFFFF
+            lx = (h.get16(LINK_X) + 8) & 0xFFFF
+            ly = (h.get16(LINK_Y) + 8) & 0xFFFF
+            dx = abs(((sx - lx + 0x8000) & 0xFFFF) - 0x8000)
+            dy = abs(((sy - ly + 0x8000) & 0xFFFF) - 0x8000)
+            h.cpu.c = (dx <= 44 and dy <= 44)
+
         for name, addr, fn in [
             ("Sprite_CheckActive", self.addr("Sprite_CheckActive"), check_active),
             ("D6ChuActor_IsRoom", self.addr("D6ChuActor_IsRoom"), d6_chu),
@@ -395,6 +431,9 @@ class Harness:
             ("JumpTableLocal", self.addr("JumpTableLocal"), jump_table_local),
             ("GetRandomInt", self.addr("GetRandomInt"), get_rand),
             ("HeavySword_LupoGoronTalk", self.addr("HeavySword_LupoGoronTalk"), nop),
+            ("Lens_IsSpriteRevealed", self.addr("Lens_IsSpriteRevealed"), lens_revealed),
+            ("SongTint_Start", self.addr("SongTint_Start"), nop),
+            ("Sprite_SpawnPoofGarnish", 0x05AB9C, nop),
             ("Graphics_IncrementalVRAMUpload", 0x00DEFF, nop),
         ]:
             self.add_stub_addr(addr, name, fn)
@@ -475,12 +514,12 @@ class GoronVillagerCastTests(unittest.TestCase):
         expected_4bpp = (ROOT / "Data/graphics/npcs/goron_villager_cast.4bpp").read_bytes()
         self.assertEqual(bytes(self.rom[gfx_pc:gfx_pc + 2048]), expected_4bpp)
         ow_tbl_pc = lorom_pc(self.labels["GoronCast_OwAreaTable"])
-        # Populated 11 x 8-byte OW table matches stage_goron_npcs_20261122 bit-for-bit + 40 B $FF tail
+        # Populated 12 x 8-byte OW table matches stage_goron_npcs_20261122 bit-for-bit + 32 B $FF tail
         expected_tbl = npc_stage.expected_ow_table_bytes()
-        self.assertEqual(len(expected_tbl), 11 * 8)
+        self.assertEqual(len(expected_tbl), 12 * 8)
         self.assertEqual(bytes(self.rom[ow_tbl_pc:ow_tbl_pc + len(expected_tbl)]), expected_tbl)
-        self.assertEqual(self.rom[ow_tbl_pc + 11 * 8], 0xFF)
-        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 11 * 8:ow_tbl_pc + 128]))
+        self.assertEqual(self.rom[ow_tbl_pc + 12 * 8], 0xFF)
+        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 12 * 8:ow_tbl_pc + 128]))
 
     def test_nmi_8_stage_dma_and_mutual_exclusion(self):
         h = self.make_h()
@@ -648,14 +687,29 @@ class GoronVillagerCastTests(unittest.TestCase):
         self.assertEqual(h.get(GC_VRAM_STATE), 0x00)
 
         # 2) Verify populated OW $36 & SW $B0 cast resolution (within +-15 px tolerance)
-        #    OW $36 (26,44) -> $0DA0,$0EC0 -> Sub 5 Veteran, facing 1, Role 7 GaroRumor
+        #    OW $36 (26,44) -> $0DA0,$0EC0 -> Sub 4 MM Kalyxo, facing 1, Role 7 GaroRumor (Sub 5 reserved exclusively for Darmani!)
         h.set_spr_pos(0x0DA4, 0x0EBC, slot=1)
         h.put(SPR_SUBTYPE + 1, 0)
         h.run_jsl(self.labels["Sprite_Goron_Prep"], x=1)
-        self.assertEqual(h.get(SPR_SUBTYPE + 1), SUB_DARMANI)
+        self.assertEqual(h.get(SPR_SUBTYPE + 1), SUB_MM_KALYXO)
         self.assertEqual(h.get(SPR_MISCA + 1), 0x01)
         self.assertEqual(h.get(SPR_MISCB + 1), ROLE_GARO_RUMOR)
         self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
+
+        #    SW $B0 (48,12) -> $0300,$0CC0 -> Sub 5 Darmani Spirit, facing 0, Role 9 DarmaniSpirit
+        h.put(GC_VRAM_STATE, 0x00)
+        h.put(0x8A, 0xB0)
+        h.set_spr_pos(0x0300, 0x0CC0, slot=6)
+        h.put(SPR_STATE + 6, 0x09)
+        h.put(SPR_SUBTYPE + 6, 0)
+        h.put(SRAM_GORON_MASK, 0x00)
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=6)
+        self.assertEqual(h.get(SPR_SUBTYPE + 6), SUB_DARMANI)
+        self.assertEqual(h.get(SPR_MISCA + 6), 0x00)
+        self.assertEqual(h.get(SPR_MISCB + 6), ROLE_DARMANI_SPIRIT)
+        self.assertEqual(h.get(SPR_STATE + 6), 0x09)
+        self.assertEqual(h.get(GC_VRAM_STATE), 0x80)
+        h.put(0x8A, 0x36)
 
         #    SW $B0 (16,36) -> $0100,$0E40 -> OW Subtype 2 Punching Trainer (Slot 3, NOT Slot 1!)
         h.put(GC_VRAM_STATE, 0x00)
@@ -855,8 +909,8 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
         self.assertEqual(h.msg_log, [0x01E1])
 
-        # Garo-Rumor Veteran: pre-mask $01B0 -> post-GaroMaskOwned $01E4
-        h.put(SPR_SUBTYPE, SUB_DARMANI)
+        # Garo-Rumor Scout (Sub 4): pre-mask $01B0 -> post-GaroMaskOwned $01E4
+        h.put(SPR_SUBTYPE, SUB_MM_KALYXO)
         h.put(SPR_MISCB, ROLE_GARO_RUMOR)
         h.put(SRAM_GARO_MASK, 0x00)
         h.msg_log.clear()
@@ -1098,6 +1152,165 @@ class GoronVillagerCastTests(unittest.TestCase):
             hd7.run_jsl(self.labels["Sprite_Goron_Long"], x=0)
             self.assertEqual(hd7.get(GC_VRAM_STATE), 0x00)
             self.assertEqual(hd7.msg_log, [exp_msg])
+
+    def test_darmani_lens_reveal_and_song_of_healing(self):
+        """SW $B1 Darmani ($05 Role $09): unseen until Lens <= 44px, persists past Menu swap, Song of Healing -> $7EF466."""
+        h = self.make_h()
+        h.put(0x10, 0x09)
+        h.put(0x1B, 0x00)
+        h.put(0x8A, 0xB0)
+        h.put(0xEE, 0x00)
+        h.put(SPR_SUBTYPE, 0x00)
+        h.put(SPR_STATE, 0x09)
+        h.put(SRAM_GORON_MASK, 0x00)
+        h.put16(CAM_X, 0x0280)
+        h.put16(CAM_Y, 0x0C40)
+        h.set_spr_pos(0x0300, 0x0CC0, slot=0)  # SW $B1 NE Twin-Pillar Altar (48,12)
+
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        self.assertEqual(h.get(SPR_SUBTYPE), SUB_DARMANI)
+        self.assertEqual(h.get(SPR_MISCB), ROLE_DARMANI_SPIRIT)
+        self.assertEqual(h.get(SPR_ACTION), 0x00)
+        h.put(GC_VRAM_STATE, 0x01)
+
+        # 1) Unseen (Lens=0, even within 20px with Talk+Healing): no draw, no shadow, no solid, no talk, no mask grant
+        h.put(LENS_ACTIVE, 0x00)
+        h.put16(LINK_X, 0x0300)
+        h.put16(LINK_Y, 0x0CD4)
+        h.talk_accept = True
+        h.put(0x02B2, 0x00)
+        h.put(0x0202, 0x0D)
+        h.put(0x0304, 0x08)
+        h.put(0x030F, 0x01)
+        h.put(0xFE, 0x01)
+        h.put(0x3A, 0x40)
+        h.put(0x03F0, 0x80)
+        h.put16(OAM, 0xDEAD)
+        h.calls.clear()
+        h.shadow_coords.clear()
+        h.msg_log.clear()
+        h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+        self.assertEqual(h.get(SPR_ACTION), 0x00)
+        self.assertEqual(h.get16(OAM), 0xDEAD)
+        self.assertEqual(h.shadow_coords, [])
+        self.assertNotIn("Sprite_PlayerCantPassThrough", h.calls)
+        self.assertEqual(h.msg_log, [])
+        self.assertEqual(h.get(SRAM_GORON_MASK), 0x00)
+
+        # 2) Lens ON outside 44px range -> stays unseen
+        h.put(0xFE, 0x00)
+        h.put(0x03F0, 0x00)
+        h.put(LENS_ACTIVE, 0x01)
+        h.put16(LINK_X, 0x0360)  # +96 px
+        h.put16(LINK_Y, 0x0CC0)
+        h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+        self.assertEqual(h.get(SPR_ACTION), 0x00)
+
+        # 3) Lens ON within 20px -> latches Action 1 + reveal SFX $1B + poof
+        h.put16(LINK_X, 0x0300)
+        h.put16(LINK_Y, 0x0CD4)
+        h.put(0x012E, 0x00)
+        h.calls.clear()
+        h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+        self.assertEqual(h.get(SPR_ACTION), 0x01)
+        self.assertEqual(h.get(0x012E), 0x1B)
+        self.assertIn("Sprite_SpawnPoofGarnish", h.calls)
+
+        # 4) Turn Lens OFF (Pause Menu swap to Ocarina): stays manifested, draws 8 pieces + shadow, talks $01A7
+        h.put(LENS_ACTIVE, 0x00)
+        h.calls.clear()
+        h.shadow_coords.clear()
+        h.msg_log.clear()
+        h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+        self.assertEqual(h.get(SPR_ACTION), 0x01)
+        self.assertIn("Sprite_PlayerCantPassThrough", h.calls)
+        self.assertEqual(len(h.shadow_coords), 1)
+        self.assertEqual(len(h.oam_slots(8)), 8)
+        self.assertEqual(h.oam_slots(1)[0][2], 0x46)  # GoronCast_PieceDarmani top 16x16
+        self.assertEqual(h.msg_log, [0x01A7])
+
+        # 5) Wolf Link ($02B2=3) Song of Healing is refused cleanly
+        h.put(0x02B2, 0x03)
+        h.put(0xFE, 0x01)
+        h.put(0x03F0, 0x80)
+        h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+        self.assertEqual(h.get(SRAM_GORON_MASK), 0x00)
+
+        # 6) Human Link fresh Song of Healing -> grants GoronMaskOwned ($7EF466=1) + SFX + despawns Darmani
+        h.put(0x02B2, 0x00)
+        h.put(0xFE, 0x01)
+        h.put(0x03F0, 0x80)
+        h.put(0x012E, 0x00)
+        h.put(0x012F, 0x00)
+        h.calls.clear()
+        h.run_jsl(self.labels["GoronCast_LongHook"], x=0, dbr=0x2C)
+        self.assertEqual(h.get(SRAM_GORON_MASK), 0x01)
+        self.assertEqual(h.get(0xFE), 0x00)
+        self.assertEqual(h.get(SPR_STATE), 0x00)
+        self.assertEqual(h.get(0x012E), 0x21)
+        self.assertEqual(h.get(0x012F), 0x2D)
+        self.assertIn("Sprite_SpawnPoofGarnish", h.calls)
+
+        # 7) Re-prepping SW $B1 after owning Goron Mask hides Darmani immediately
+        h.put(SPR_SUBTYPE, 0x00)
+        h.put(SPR_STATE, 0x09)
+        h.run_jsl(self.labels["Sprite_Goron_Prep"], x=0)
+        self.assertEqual(h.get(SPR_STATE), 0x00)
+
+
+class HotFloorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        asar = shutil.which("asar")
+        if not asar:
+            raise unittest.SkipTest("asar binary required")
+        cls.lib = lakesnes_lib()
+        with tempfile.TemporaryDirectory(prefix="oos-hotfloor-") as td_s:
+            td = Path(td_s)
+            asm, rom, sym = td / "hf.asm", td / "hf.sfc", td / "hf.sym"
+            asm.write_text("""
+lorom
+incsrc "Dungeons/hot_floor.asm"
+org $07DDCA
+TileBehavior_SpikeFloor:
+  LDA.w #$BEEF : STA.l $7F5700
+  RTS
+org $07FF00
+Test_CallHotFloor:
+  JSR TileBehavior_HotFloor
+  RTL
+""", encoding="utf-8")
+            rom.write_bytes(bytearray(0x200000))
+            res = subprocess.run(
+                [asar, "--no-title-check", "-I" + str(ROOT), "--symbols=wla",
+                 f"--symbols-path={sym}", str(asm), str(rom)],
+                cwd=str(ROOT), capture_output=True, text=True, errors="replace",
+            )
+            assert res.returncode == 0, f"asar failed:\n{res.stdout}\n{res.stderr}"
+            cls.rom = rom.read_bytes()
+            cls.labels = parse_sym(sym)
+
+    def test_hot_floor_goron_and_garo_safe_human_hurts(self):
+        # Static vectors & sprite tile class checks
+        vec_pc = lorom_pc(0x07D7D8 + 0xDE * 2)
+        self.assertEqual(
+            self.rom[vec_pc] | (self.rom[vec_pc + 1] << 8),
+            self.labels["TileBehavior_HotFloor"] & 0xFFFF,
+        )
+        self.assertEqual(self.rom[lorom_pc(0x1DF6CF + 0xDE)], 0x00)
+
+        if self.lib is None:
+            self.skipTest("lakesnes not found")
+
+        for mask_form, expected_dmg in ((0x0B, 0x0000), (0x08, 0x0000), (0x00, 0xBEEF)):
+            h = Harness(self.lib, self.rom, self.labels)
+            h.put(0x02B2, mask_form)
+            h.put(0x5D, 0x00)
+            h.put(0x35, 0x00)
+            h.put16(0x7F5700, 0x0000)
+            h.run_jsl(self.labels["Test_CallHotFloor"], m8=False, x8=False, dbr=0x07)
+            self.assertFalse(h.cpu.mf, f"Mask ${mask_form:02X} leaked 8-bit M flag!")
+            self.assertEqual(h.get16(0x7F5700), expected_dmg, f"Unexpected damage for mask ${mask_form:02X}")
 
 
 if __name__ == "__main__":

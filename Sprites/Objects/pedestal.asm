@@ -6,24 +6,21 @@
 ; Fortress of Secrets (Map 4B)
 ; Three Shrines (Maps 91 / B0 / A6)
 ;
-; Documented placeholder message IDs pending scawful/ridoyie copy
-; (next free ID in Data/dialogue/message_registry.json: $023D+):
-;   $023E - Kalyxo Castle ($1B) Drawbridge Kalyxian Seal plaque
-;   $023F - Goron Desert ($36) Kalyxian plaque (translated)
-;   $0240 - Fortress of Secrets ($4B) Kalyxian plaque (translated)
-;   $0241 - Shrine of Wisdom ($91) Kalyxian plaque (translated)
-;   $0242 - Shrine of Power ($B0) Kalyxian plaque (translated)
-;   $0243 - Shrine of Courage ($A6) Kalyxian plaque (translated)
-;   $0244 - Zora Temple ($1E) Kalyxian plaque (translated, non-Song read)
-;   $00B6 - Undeciphered Ancient Hylian (vanilla glyph message on A-press)
+; Plaque text is not written yet. Each translated plaque shows the vanilla
+; undeciphered Ancient Hylian glyph message ($00B6) until scawful approves its
+; copy; then append it at next_append_id in Data/dialogue/message_registry.json
+; and point the define at the new ID. ($023D-$0247 belong to Act 1 Maku/Impa.)
+; Plaques: Kalyxo Castle ($1B) drawbridge seal, Goron Desert ($36), Fortress of
+; Secrets ($4B), Shrine of Wisdom ($91), Shrine of Power ($B0), Shrine of
+; Courage ($A6), Zora Temple ($1E, non-Song read).
 
-!PedestalMsg_CastleMoat     = $023E
-!PedestalMsg_GoronDesert    = $023F
-!PedestalMsg_Fortress       = $0240
-!PedestalMsg_ShrineWisdom   = $0241
-!PedestalMsg_ShrinePower    = $0242
-!PedestalMsg_ShrineCourage  = $0243
-!PedestalMsg_ZoraTemple     = $0244
+!PedestalMsg_CastleMoat     = $00B6
+!PedestalMsg_GoronDesert    = $00B6
+!PedestalMsg_Fortress       = $00B6
+!PedestalMsg_ShrineWisdom   = $00B6
+!PedestalMsg_ShrinePower    = $00B6
+!PedestalMsg_ShrineCourage  = $00B6
+!PedestalMsg_ZoraTemple     = $00B6
 !PedestalMsg_Hylian         = $00B6
 
 pushpc

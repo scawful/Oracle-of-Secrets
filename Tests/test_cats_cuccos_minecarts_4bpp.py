@@ -99,7 +99,7 @@ incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
 
 NmiArbiter_TrySpend = $68FE00
-ExpandedObj_Bank73_End = $739E00
+ExpandedObj_Bank73_End = $73A800
 MapleEvent_Bank74End = $74D200
 VillageDog_FormInteractLong = $2B8000
 Sprite_ShowSolicitedMessageIfPlayerFacing = $05FB00
@@ -353,12 +353,12 @@ class TestCatsCuccosMinecarts4Bpp(unittest.TestCase):
         self.assertEqual(len(mc_raw), 2048)
         self.assertEqual(len(mc_pal), 32)
 
-        # ROM bank partitions: Bank $73 ($739E00..$73DFFF) & Bank $74 tail ($74D200..$74FFFF)
+        # ROM bank partitions: Bank $73 ($73A800..$73DFFF) & Bank $74 tail ($74D200..$74FFFF)
         b73_s = self.labels["Oracle_CatsCuccos4Bpp_Bank73Start"]
         b73_e = self.labels["Oracle_CatsCuccos4Bpp_Bank73End"]
         b74_s = self.labels["Oracle_Minecart4Bpp_Bank74Start"]
         b74_e = self.labels["Oracle_Minecart4Bpp_Bank74End"]
-        self.assertEqual(b73_s, 0x739E00)
+        self.assertEqual(b73_s, 0x73A800)
         self.assertLessEqual(b73_e, 0x73E000)
         self.assertEqual(b74_s, 0x74D200)
         self.assertLessEqual(b74_e, 0x750000)

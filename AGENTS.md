@@ -55,7 +55,7 @@ Use the episode's own deadline and a fresh receipt directory. Launch through
 runner checks child exit before reporting success; its receipt is `$RUN_DIR/session.log`.
 Owned launches and `farm.py submit` run `Scripts/Agents/rom_guard.py`: a ROM built before the AFS test floor, or after 3 straight failures on the same bytes, is refused (exit 4). After shared engine fixes land, the integrator runs `rom_guard.py floor --set <commit> --reason <text>`.
 Static ROM profiling uses bounded CLI calls and needs no emulator.
-**Batch-First Testing:** Micro-chunks run code + fast static/unit tests only (skip private authoring builds, `check_zscream_overlap.py`, and headless Mesen2 per chunk unless debugging a runtime bug). One Integrator reviews diffs first, batches vetted commits, then runs **one** combined build + overlap + playtest check.
+**Landing:** Micro-chunks run code + fast static/unit tests only. The agent that finishes a lane lands it: merge `master` in, one private build + `check_zscream_overlap.py` (+ one focused native check for gameplay changes), fast-forward `master`, remove the worktree and branch. Leftovers go in AFS `scratchpad/agent_board.md` -> `## Landing queue`.
 
 All agent headless gameplay tests must be visible in **Oracle dashboard → Emulator
 Sessions → Headless runs**. Keep the run folder in project AFS so other agents can

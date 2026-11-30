@@ -41,6 +41,7 @@ GEN_DIR = Path(__file__).resolve().parent
 if str(GEN_DIR) not in sys.path:
     sys.path.insert(0, str(GEN_DIR))
 
+import build_goron_link_art as goron_art  # noqa: E402
 import build_mc_fierce_deity as fd_art  # noqa: E402
 import build_mc_masks_art as mc_masks_art  # noqa: E402
 
@@ -192,6 +193,22 @@ def extract_mask_payload(
         gfx, pal_words = parse_zspr_mask(src_path.read_bytes(), str(src_path))
         return {"gfx": gfx, "pal": pal_words, "sword_gfx": None, "sword_pal": None, "vfx_gfx": None}
 
+    if kind == "mc_goron":
+        src_path = _resolve_repo_path(entry["source_path"])
+        if not src_path.is_file():
+            raise FileNotFoundError(f"Missing MC Goron sheet: {src_path}")
+        gfx = src_path.read_bytes()
+        if len(gfx) != LINK_SHEET_BYTES:
+            raise ValueError(f"MC Goron sheet size mismatch: {src_path}")
+        return {
+            "gfx": gfx,
+            "pal": list(goron_art.GORON_SP7_WORDS),
+            "sword_gfx": None,
+            "sword_pal": None,
+            "vfx_gfx": None,
+            "omit_tail_fill": True,
+        }
+
     if kind == "mc_frog":
         src_path = _resolve_repo_path(entry["source_path"])
         if not src_path.is_file():
@@ -241,10 +258,11 @@ def render_asm(roster: dict[str, Any], extracted: dict[int, dict[str, Any]]) -> 
         "; Source of truth: Data/extra_mask_roster.json",
         "; DO NOT EDIT BY HAND.",
         ";",
-        "; Packs 3 Extra Transformation Masks (#7 Stalfos, #8 Frog, #9 MC Fierce Deity)",
+        "; Packs 3 Extra Transformation Masks (#7 Goron, #8 Frog, #9 MC Fierce Deity)",
         "; into dedicated Banks $7B, $7C, $7D:",
         ";   $XX:8000..$XX:EFFF ($7000 B) -> Full 28 KiB 4BPP Link graphics sheet",
         f";   $XX:{pal_off:04X}..$XX:{pal_off + 0x1F:04X} ($0020 B) -> SP-7 palette (word 0 = $0000 + 15 BGR555)",
+        ";   Bank $7B tail ($7B:F020..$7B:FFFF) -> Reserved for Masks/goron_mask.asm",
         ";   Bank $7D tail ($7D:F020..$7D:F4BF) -> Double Helix Sword (24t) + SP-5 Pal + VFX (12t)",
         "; Banks $6E..$74, $75..$7A, $FE..$FF, and $55 remain completely untouched.",
         "; ==============================================================================",
@@ -307,6 +325,13 @@ def render_asm(roster: dict[str, Any], extracted: dict[int, dict[str, Any]]) -> 
                     f"FierceDeity_VfxProps      = ${bank:02X}F440",
                     f"ExtraMaskTail_{mid:02d}_{slug}:",
                     f"  fillbyte $00 : fill ${FD_TAIL_ZERO_BYTES:04X}",
+                ]
+            )
+        elif payload.get("omit_tail_fill"):
+            lines.extend(
+                [
+                    f"ExtraMaskTail_{mid:02d}_{slug}:",
+                    f"  ; ${bank:02X}:F020..${bank:02X}:FFFF owned by Masks/goron_mask.asm",
                 ]
             )
         else:

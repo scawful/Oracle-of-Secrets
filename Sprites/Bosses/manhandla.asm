@@ -41,6 +41,9 @@ endif
 Sprite_Manhandla_Long:
 {
   %BossLong_DefeatedRemnant()
+  if defined("GROTTO_MANHANDLA_NMI")
+    JSL GrottoManhandla_TryRun : BCC + : RTL : +
+  endif
   PHB : PHK : PLB
   JSL D1BossGfx_EnsureLoaded
   JSR Sprite_Manhandla_CheckForNextPhaseOrDeath
@@ -71,6 +74,9 @@ pullpc
 Sprite_Manhandla_Prep:
 {
   %BossPrep_DefeatedRemnant()
+  if defined("GROTTO_MANHANDLA_NMI")
+    JSL GrottoManhandla_TryPrep : BCC + : RTL : +
+  endif
   PHB : PHK : PLB
   LDA.b #$04 : STA $36          ; Stores initial movement speeds
   LDA.b #$06 : STA $0428        ; Allows BG1 to move

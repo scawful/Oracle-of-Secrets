@@ -25,6 +25,12 @@
 ;      SprAction from $0DB0, X, and if Epona is mounted halt
 ;      Horse_SpurTimer/Horse_Momentum and kick him straight into
 ;      full-speed sprint flee away from Epona if he was idle.
+;   5. $05:E998 (RunningBoy_Caught message) and $05:E9BD (RunAway
+;      speed): Bunny Hood rematch. After the Toto Ranch Cucco roundup
+;      (TotoCuccoRoundupFlags bits 0..2), Link wearing the Bunny Hood
+;      ($02B2 == $04) races a runner who sprints at half speed (27 =
+;      1.7 px/f < bunny walk $20 = 2 px/f). The first tag shows the
+;      rematch line and pays 50 rupees once (bit 3).
 ; =========================================================
 
 !RunningBoy_CurrentMask  = $02B2 ; !CurrentMask (defined later in Masks/all_masks.asm)
@@ -57,7 +63,20 @@ org $05E9A5 ; @hook module=Sprites name=RunningBoy_AfterCaught kind=jsl target=R
   JSL RunningBoy_AfterCaught
   NOP #2
 
+assert read2($05E998) == $A6A9 && read2($05E99A) == $00A0 && read4($05E99C) == $05E21922, "Unexpected preimage at $05E998 (RunningBoy_Caught message)"
+org $05E998 ; @hook module=Sprites name=RunningBoy_CaughtMessage kind=jsl target=RunningBoy_CaughtMessage expected_m=8 expected_x=8
+  JSL RunningBoy_CaughtMessage
+  NOP #4
+
+assert read3($05E9BD) == $E8AAB9 && read3($05E9C0) == $0D509D && read3($05E9C3) == $E8AEB9 && read3($05E9C6) == $0D409D, "Unexpected preimage at $05E9BD (RunningMan_RunAway speed)"
+org $05E9BD ; @hook module=Sprites name=RunningBoy_SetRunSpeed kind=jsl target=RunningBoy_SetRunSpeed expected_m=8 expected_x=8
+  JSL RunningBoy_SetRunSpeed
+  NOP #8
+
 pullpc
+
+; RunningBoy_CaughtMessage / RunningBoy_SetRunSpeed live in
+; Sprites/NPCs/ranch_cucco_roundup.asm (Bank $6B; Bank $32 is full).
 
 ; ---------------------------------------------------------
 ; RunningBoy_BarrierGuard ($05:E8BC)

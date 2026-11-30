@@ -2349,7 +2349,9 @@ Minecart_TryMidRideFeatherJump:
 
   ; Check Y press ($F4 & $40) when Y holds Roc's Feather ($11) in eligible form.
   LDA.b $F4 : AND.b #$40 : BEQ .check_x
-    LDA.w !Minecart_CurrentMask : CMP.b #$0D : BEQ .check_x ; FD Y belongs to Astral Helix Tempest
+    LDA.w !Minecart_CurrentMask
+    CMP.b #$0D : BEQ .check_x ; FD Y belongs to Astral Helix Tempest
+    CMP.b #$0B : BEQ .check_x ; Goron Y belongs to Curl/Roll
     LDA.w $0202 : CMP.b #$11 : BEQ .fire
 
   .check_x

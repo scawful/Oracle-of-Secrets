@@ -6,7 +6,7 @@ import json
 import campaign_motor as motor
 
 # Known low-level target identities. Ambiguous actors, bosses and projectiles
-# require dedicated tactics. Oracle's $11 and $7B repurpose other subtypes.
+# require dedicated tactics (bosses: combat_lab.py and combat_profiles/). Oracle's $11 and $7B repurpose other subtypes.
 HOSTILE = {(0x6D, 0), (0x6E, 0), (0x6F, 0), (0x11, 0), (0x11, 1)}
 NPC = {(0x76, 0)}
 FACING = {"up": 0, "down": 2, "left": 4, "right": 6}

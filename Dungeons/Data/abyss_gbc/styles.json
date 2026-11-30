@@ -201,7 +201,7 @@
         }
       },
       "row_pal": {"2": 3, "3": 3, "4": 3, "5": 4, "6": 4, "7": 3},
-      "rooms": ["0x0C9"]
+      "rooms": ["0x0C9", "0x14B"]
     },
     {
       "name": "volcanic",
@@ -266,6 +266,24 @@
       "more_rooms": ["0x08B", "0x09B", "0x09D"],
       "row_pal": {"2": 3, "3": 3, "4": 4, "5": 4, "6": 6, "7": 3},
       "accent": {"3": 5}
+    },
+    {
+      "name": "minish_house",
+      "notes": "Forest of Dreams Minish house ($14D): Wave 2 Variant 2 (Hollow Tree) curved golden-oak walls ($13), walkable floor/woven leaf rug/south bark doorway/sunbeam ($07), recessed walnut/leaf bed, leaf table + acorn stool, giant crimson-thread spool, giant 4-hole wooden button, bark knothole window ($23); Slot 1 ($01) dropped; $61/$0E/$1C/$5C/$5D deduped against house.",
+      "donor": {
+        "custom": "minish_house_v2",
+        "dedupe_base": "house"
+      },
+      "rooms": ["0x14D"]
+    },
+    {
+      "name": "maku_inside",
+      "notes": "Girl Maku Tree interior / Moon Pearl sanctuary ($14C): dedicated Wave 2 V1 Emerald Heartwood Sanctuary style decoupled from shared cave (0x117) with 4-color Slot 7 ($0F) GBC Moon Pearl chest + C4 arch + Slot 0/1/2 blockset aliases ($02/$00/$0A/$61 deduped against house.61).",
+      "donor": {
+        "custom": "maku_inside_v1",
+        "dedupe_base": "house"
+      },
+      "rooms": ["0x14C"]
     }
   ]
 }

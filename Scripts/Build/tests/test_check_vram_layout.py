@@ -443,6 +443,31 @@ class CheckVramLayoutTests(unittest.TestCase):
             self.assertFalse(bad_sheet["ok"])
             self.assertIn("sheets/char_map require private_row", "\n".join(v["message"] for v in bad_sheet["violations"]))
 
+            # stream_slice validation on multi-slice bank $71 vs single-slice $70
+            (root / "Dungeons/Data/kits/sync_kit.slot3.txt").write_text(sync_txt)
+            ok_71_slice1 = dict(sync_kit, stream_bank="0x71", stream_slice=1)
+            kit_path.write_text(json.dumps(ok_71_slice1))
+            rep_71 = cvl.validate_repo(root)
+            self.assertTrue(rep_71["ok"], rep_71["violations"])
+
+            bad_71_oob = dict(sync_kit, stream_bank="0x71", stream_slice=2)
+            kit_path.write_text(json.dumps(bad_71_oob))
+            rep_71_oob = cvl.validate_repo(root)
+            self.assertFalse(rep_71_oob["ok"])
+            self.assertIn("stream_slice 2 out of range for bank $71", "\n".join(v["message"] for v in rep_71_oob["violations"]))
+
+            bad_70_oob = dict(sync_kit, stream_bank="0x70", stream_slice=1)
+            kit_path.write_text(json.dumps(bad_70_oob))
+            rep_70_oob = cvl.validate_repo(root)
+            self.assertFalse(rep_70_oob["ok"])
+            self.assertIn("stream_slice 1 out of range for bank $70", "\n".join(v["message"] for v in rep_70_oob["violations"]))
+
+            bad_bool_slice = dict(sync_kit, stream_bank="0x71", stream_slice=True)
+            kit_path.write_text(json.dumps(bad_bool_slice))
+            rep_bool = cvl.validate_repo(root)
+            self.assertFalse(rep_bool["ok"])
+            self.assertIn("stream_slice must be an integer", "\n".join(v["message"] for v in rep_bool["violations"]))
+
 
 if __name__ == "__main__":
     unittest.main()

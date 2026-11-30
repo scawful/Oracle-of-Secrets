@@ -39,8 +39,8 @@ ImpaHint_Valid = $7FF341        ; !ImpaHintMarker, else the flags are garbage
 if not(defined("IMPA_HARBOR_BEATS_READY"))
   !IMPA_HARBOR_BEATS_READY = 0
 endif
-!ImpaMsg_HarborPreBoat  = $01BF ; TODO(scawful approval): assign $023D
-!ImpaMsg_HarborPostBoat = $01BF ; TODO(scawful approval): assign $023E
+!ImpaMsg_HarborPreBoat  = $01BF ; TODO(scawful approval): new ID at next_append_id
+!ImpaMsg_HarborPostBoat = $01BF ; TODO(scawful approval): new ID at next_append_id
 
 pushpc
 ; Follower_HandleTrigger: LDA.b $11 : BNE .fail_fast (4 bytes)
