@@ -767,12 +767,9 @@ Manta_CheckReflectedHitManta:
   .chk_m
     TYX
     LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .next_m
-    TYA : ASL A : TAX
+    ; Hurtbox = her drawn body (the ride shape), +6 px for the orb's radius.
     REP #$20
-    LDA.b $00 : SEC : SBC.l Manta_X, X : BPL + : EOR.w #$FFFF : INC A : +
-    CMP.w #28 : BCS .miss_m
-    LDA.b $02 : SEC : SBC.l Manta_Y, X : BPL + : EOR.w #$FFFF : INC A : +
-    CMP.w #22 : BCS .miss_m
+    LDA.w #6 : JSL Manta_PointHitsBody_Long|$800000 : BCC .miss_m
     SEP #$20
 
     LDX.b $08
@@ -889,12 +886,9 @@ Manta_CheckSwordAndContact:
     LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRL .next_sw : +
     CMP.b #!MState_Staggered : BEQ + : BRL .next_sw : +
     LDA.l Manta_Flash, X : BEQ + : BRL .next_sw : +
-    TYA : ASL A : TAX
+    ; Hurtbox = her drawn body in the current pose (the ride shape), +4 px reach.
     REP #$20
-    LDA.b $00 : SEC : SBC.l Manta_X, X : BPL + : EOR.w #$FFFF : INC A : +
-    CMP.w #34 : BCS .miss_sw
-    LDA.b $02 : SEC : SBC.l Manta_Y, X : BPL + : EOR.w #$FFFF : INC A : +
-    CMP.w #26 : BCS .miss_sw
+    LDA.w #4 : JSL Manta_PointHitsBody_Long|$800000 : BCC .miss_sw
     SEP #$20
 
     TYX

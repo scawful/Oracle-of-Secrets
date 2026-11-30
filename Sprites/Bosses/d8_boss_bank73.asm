@@ -245,36 +245,96 @@ Manta_OpenSky_Long:
 ; old boxes counted the sky beside the Mother's head and tail and above the
 ; Gale's horns as ground, and missed the tips of the Mother's wings.
 ; ---------------------------------------------------------
+; The same shape is the hurtbox (scawful 2026-11-30: "more consistent
+; hitboxes"): sword tip and reflected orb test it via Manta_PointHitsBody_Long,
+; so where Link can stand is where she can be struck, in every pose.
+; ---------------------------------------------------------
 ; Entry M=16, X=8 (Manta_UpdateRidePhysics), Y = 0 Mother / 1 Gale, $00/$02 =
-; Link's centre ($22+8, $20+12). Tested point: his feet ($20+18). Out: carry
-; set = on her back. A changed; X, Y kept; scratch $04.
+; Link's centre ($22+8, $20+12). Tested point: his feet ($20+18) against last
+; frame's body (the carrier he stood on). Out: carry set = on her back.
+; A changed; X, Y, $00/$02 kept; scratch $04/$06/$0A/$0C/$0E.
 Manta_OnBody_Long:
 {
   PHX
   TYA : ASL #2 : TAX                    ; X = carrier offset in the prev X/Y pairs
-  LDA.b $02 : CLC : ADC.w #$0006 : SEC : SBC.l Manta_MotherPrevY, X
-  CPY.b #$00 : BNE .gale
-    CLC : ADC.w #48 : CMP.w #96 : BCS .no
-    LSR #3 : BRA .row
-  .gale
-    CLC : ADC.w #24 : CMP.w #48 : BCS .no
-    LSR #3 : CLC : ADC.w #12
-  .row
-  PHX : TAX
-  LDA.l Manta_BodyHalfW, X : AND.w #$00FF : STA.b $04
+  LDA.b $00 : SEC : SBC.l Manta_MotherPrevX, X : STA.b $0C
+  LDA.b $02 : CLC : ADC.w #$0006 : SEC : SBC.l Manta_MotherPrevY, X : STA.b $0E
   PLX
-  LDA.b $00 : SEC : SBC.l Manta_MotherPrevX, X : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.b $04 : BCS .no
-  PLX : SEC : RTL
-  .no
-  PLX : CLC : RTL
+  STZ.b $0A                             ; no slack: stand only on her drawn body
+  JSR Manta_ShapeHit
+  RTL
 }
 
-; Half-widths per 8 px row from the body's top: Mother rows -48..+47 (12), Gale
-; rows -24..+23 (6). 0 = no ground in that row (horns, tail tip).
+; Entry M=16, X=8, Y = manta 0/1, $00/$02 = point (absolute), A = slack px
+; added to each side (blade/orb reach). Tests the current body. Out: carry set
+; = hit. A changed; X, Y, $00/$02/$08 kept; scratch $04/$06/$0A/$0C/$0E.
+Manta_PointHitsBody_Long:
+{
+  STA.b $0A
+  PHX
+  TYA : ASL A : TAX
+  LDA.b $00 : SEC : SBC.l Manta_X, X : STA.b $0C
+  LDA.b $02 : SEC : SBC.l Manta_Y, X : STA.b $0E
+  PLX
+  JSR Manta_ShapeHit
+  RTL
+}
+
+; Entry M=16, X=8, Y = manta, $0C/$0E = point minus body centre (signed),
+; $0A = slack. Out: carry set = inside. X, Y kept; scratch $04/$06.
+Manta_ShapeHit:
+{
+  PHX
+  LDA.b $0E
+  CPY.b #$00 : BNE .gale
+    CLC : ADC.w #48 : CMP.w #96 : BCS .no
+    LSR #3 : TAX
+    LDA.l Manta_BodyHalfW, X : AND.w #$00FF : STA.b $04 : STA.b $06
+    BRA .test
+  .gale
+    CLC : ADC.w #24 : CMP.w #48 : BCS .no
+    LSR #3 : STA.b $04                  ; row 0..5
+    ; scawful 2026-11-30: "when the blue manta turns to its side and dips link
+    ; should get less collision space". The shape follows the drawn pose
+    ; (Manta_PickPoseTile): Charge 1 / Recover 4 = Bank (on her side, narrow and
+    ; lopsided), Staggered 2 = Under (belly up), else Hover/Spread.
+    LDA.l Manta_State+1 : AND.w #$00FF
+    CMP.w #$0002 : BNE +
+      LDA.w #24 : BRA .gale_pose
+    + CMP.w #$0001 : BEQ .gale_bank
+    CMP.w #$0004 : BEQ .gale_bank
+      LDA.w #0 : BRA .gale_pose
+    .gale_bank
+      LDA.w #12
+    .gale_pose
+    CLC : ADC.b $04 : TAX               ; X = pose base + row (left extents)
+    LDA.l Manta_GaleBodyW+6, X : AND.w #$00FF : STA.b $06   ; right extent
+    LDA.l Manta_GaleBodyW, X : AND.w #$00FF : STA.b $04     ; left extent
+  .test
+  LDA.b $04 : CLC : ADC.b $0A : STA.b $04
+  LDA.b $06 : CLC : ADC.b $0A : STA.b $06
+  LDA.b $0C : BPL .right
+    EOR.w #$FFFF : INC A : CMP.b $04 : BCS .no
+    PLX : SEC : RTS
+  .right
+    CMP.b $06 : BCS .no
+    PLX : SEC : RTS
+  .no
+  PLX : CLC : RTS
+}
+
+; Half-widths per 8 px row from the body's top: Mother rows -48..+47 (12).
+; 0 = no ground in that row (head, tail tip).
 Manta_BodyHalfW:
   db  0,  0, 22, 24, 32, 46, 68, 60, 54, 32, 10,  0 ; Mother (BG2, 160x96)
-  db  0, 10, 15, 18, 22, 12                         ; Gale (OAM, 64x48)
+
+; Gale (OAM, 64x48): per pose, 6 left extents then 6 right extents, one per 8 px
+; row -24..+23, measured from each pose's solid pixels in d8_gyorg_obj.4bpp with
+; ~2-4 px edge inset. Rows with 0/0 have no ground (horns).
+Manta_GaleBodyW:
+  db  0, 10, 15, 18, 22, 12 : db  0, 10, 15, 18, 22, 12 ; +0  Hover/Spread
+  db  0,  5,  9, 10,  9,  4 : db  0,  2,  4,  6,  8,  9 ; +12 Bank (tilted, narrow)
+  db  0,  7, 10, 14, 21, 18 : db  0,  7, 10, 14, 21, 18 ; +24 Under (belly up)
 
 ; =========================================================
 ; Entry cinematic (scawful 2026-11-30: "have link fall and then show cinematic
