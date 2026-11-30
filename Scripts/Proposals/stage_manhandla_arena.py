@@ -16,8 +16,11 @@ PLAN = ROOT / "Data/dungeons/manhandla_arena.plan.json"
 ROOM = 0x05A
 # Same authored room and free space as the plan base. 76a02701 adds five
 # unrelated doors; d475ecbb adds the Dodongo room $0C8 (204 bytes, disjoint
-# from this room's streams, pots and sprite list).
+# from this room's streams, pots and sprite list). 465f322e adds the D8
+# $A6 pit header and collision and the $96 arena stream at PC 0x14BD58.
 PROJECT_SHA256 = {
+    "465f322e7b552109cdabf1c2b049c4720c21d16bf044c54281d77c2794516418",
+    "1bf9d0bfec35fac2ecf7811912894071e023c9252b8e0128d3c343c354358a15",
     "76a027010aae5b185ecc5e1c5a738dfc5a7f381c734f4a15c434e7e6a2854c64",
     "d475ecbba38592ee7e2f9385d35a2a613c5e7b3e7aafa9707ed966f3ca978946",
 }
