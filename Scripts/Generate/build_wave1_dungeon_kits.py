@@ -174,9 +174,10 @@ D4_ROOMS = (
 )
 
 # Color-theory grounded ramps (Pal 5 HI walls, Pal 4 HI lower ledges,
-# Pal 2 LO==HI weathered antique bronze/coral doors, Pal 7 HI[5..6] dark void).
+# Pal 2 LO==HI doors/rails/blocks, Pal 7 HI[5..6] dark void).
 D2_WALLS_RAMP = ["$0C40", "$1880", "$2500", "$3180", "$3E05", "$4A6C", "$5AF1"]
-D2_DOORS_RAMP = ["$0424", "$0C67", "$18CC", "$2531", "$31B5", "$3E39", "$4EDD"]
+# Doors, rails and blocks share the wall teal (scawful, 2026-11-30).
+D2_DOORS_RAMP = list(D2_WALLS_RAMP)
 D2_LOWER_RAMP = ["$0C62", "$18E5", "$2549", "$31AD", "$3A11", "$4674", "$52D8"]
 D2_CEIL_FLOOR = ["$0C40", "$1880", "$2500", "$3180", "$3E05", "$0842", "$0842"]
 

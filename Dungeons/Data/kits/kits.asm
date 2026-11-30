@@ -621,9 +621,9 @@ WallSel_RemapBg:
   PLX : PLY : RTL
 assert read2($1BEC57) == $0438, "kit d2_tail_palace expanded palette source $0C offset moved"
 WallSel_ExpandedPal_d2_tail_palace:
-  dw $0424, $0C67, $18CC, $2531, $31B5, $3E39
-  dw $4EDD, read2($1BDB7A), $0424, $0C67, $18CC, $2531
-  dw $31B5, $3E39, $4EDD, read2($1BDB8A), read2($1BDB8C), read2($1BDB8E)
+  dw $0C40, $1880, $2500, $3180, $3E05, $4A6C
+  dw $5AF1, read2($1BDB7A), $0C40, $1880, $2500, $3180
+  dw $3E05, $4A6C, $5AF1, read2($1BDB8A), read2($1BDB8C), read2($1BDB8E)
   dw read2($1BDB90), read2($1BDB92), read2($1BDB94), read2($1BDB96), read2($1BDB98), read2($1BDB9A)
   dw read2($1BDB9C), read2($1BDB9E), read2($1BDBA0), read2($1BDBA2), read2($1BDBA4), read2($1BDBA6)
   dw read2($1BDBA8), read2($1BDBAA), read2($1BDBAC), read2($1BDBAE), read2($1BDBB0), read2($1BDBB2)
