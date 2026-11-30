@@ -53,6 +53,7 @@ import build_d1_grotto_kit as bd1  # noqa: E402
 import build_d6_goron_kits as d6b  # noqa: E402
 import build_d8_spire_marble_kit as bd8  # noqa: E402
 import gen_wall_profiles as gwp  # noqa: E402
+import interiors_mc_common as imc  # noqa: E402
 import lz2  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
 import mcgfx_object_catalog as mcgfx  # noqa: E402
@@ -2067,6 +2068,80 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
 # ---------------------------------------------------------------------------
 # 4. D7 Dread Galleon (`dragon_ship_timber` $97, `_bs09` $98, `_0c0` $99, Bank $71 slice 1)
 # ---------------------------------------------------------------------------
+SHIP_HOUSE_RAMP_WORDS: list[int] = [0x0843, 0x1087, 0x190B, 0x256F, 0x3614, 0x4ED9, 0x6FBE]  # = lw_houses_timber row 2
+HOUSE_TYPE4_PNG = Path(
+    "/Users/scawful/Zelda/ReferenceLibrary/sources/github/minish-resource-pack/data/tilesets/inside/House-Type4.tiles.png"
+)
+
+
+def _apply_house_type4_bombables(
+    stamps: dict[str, tuple[list[list[list[list[int]] | None]], Any, str]],
+    wn: list[list[list[list[int]]]],
+    ws: list[list[list[list[int]]]],
+    ww: list[list[list[list[int]]]],
+) -> None:
+    """Approved $0C2 MC House-Type4 cracked wall (sealed) and hole (blasted), drawn on the ship walls.
+
+    Donor window x48 (sealed) / x96 (open), y1052-1069 -> stamp rows 8-25. S = vflip(N).
+    N/S only ($0C2 N, $0B2 S). Base-row cells the hole crosses show the room floor (None).
+    """
+    don = Image.open(HOUSE_TYPE4_PNG).convert("RGB")
+    navy = (8, 8, 40)
+    rank = {navy: 1, (64, 24, 8): 2, (96, 48, 32): 3, (120, 64, 48): 4, (144, 104, 112): 5, (160, 104, 72): 5,
+            (192, 136, 104): 6, (216, 160, 120): 7, (0, 0, 0): 1, (120, 80, 80): 4, (168, 136, 128): 5,
+            (192, 160, 160): 6, (208, 176, 184): 7}
+    boulder = {(96, 48, 32): 4, (120, 64, 48): 5, (160, 104, 72): 6, (192, 136, 104): 7}
+
+    def overlay(state: str) -> dict[tuple[int, int], int | None]:
+        out: dict[tuple[int, int], int | None] = {}
+        x0 = 48 if state == "sealed" else 96
+        for py in range(18):
+            row = [don.getpixel((x0 + px, 1052 + py)) for px in range(48)]
+            nv = [px for px, p in enumerate(row) if p == navy]
+            y = 8 + py
+            if state == "sealed":
+                span = range(nv[0], nv[-1] + 1) if nv else range(18, 31)
+                for px in span:
+                    if nv or row[px] == (64, 24, 8):
+                        out[(px, y)] = boulder.get(row[px], rank.get(row[px], 5))
+            elif nv:
+                base = y >= 24
+                for px in range(nv[0], nv[-1] + 1):
+                    out[(px, y)] = None if (base and row[px] == navy) else rank.get(row[px], 5)
+                if not base:
+                    for px in (nv[0] - 1, nv[-1] + 1):
+                        if 0 <= px < 48:
+                            out[(px, y)] = 1
+        return out
+
+    we = [[d6b._hflip_tile(t) for t in reversed(row)] for row in ww]
+    bg = {
+        "N": [[wn[r][c & 1] for c in range(6)] for r in range(4)],
+        "S": [[ws[r][c & 1] for c in range(6)] for r in range(4)],
+        "W": [[ww[r & 1][c] for c in range(4)] for r in range(6)],
+        "E": [[we[r & 1][c] for c in range(4)] for r in range(6)],
+    }
+    for state, name in (("sealed", "Sealed"), ("open", "Blasted")):
+        ov = overlay(state)
+        for side in "NS":  # W/E have no ship user; they keep _patch_ship_sealed_and_blasted (pal-5 cells are short)
+            base = bg[side]
+            h, w = len(base), len(base[0])
+            g = [[[row[:] for row in base[r][c]] for c in range(w)] for r in range(h)]
+            holes: dict[tuple[int, int], int] = {}
+            for (px, py), v in ov.items():
+                x, y = (px, py) if side == "N" else (px, 31 - py) if side == "S" else (py, px)
+                cell = (y // 8, x // 8)
+                if v is None:
+                    holes[cell] = holes.get(cell, 0) + 1
+                    v = 1
+                g[cell[0]][cell[1]][y % 8][x % 8] = v
+            grid: list[list[list[list[int]] | None]] = [list(r) for r in g]
+            for (r, c), n in holes.items():
+                if n >= 4:
+                    grid[r][c] = None
+            stamps[f"{name}_{side}"] = (grid, 5, side)
+
+
 def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> None:
     kit_name = "dragon_ship_timber"
     d02 = Image.open(MC_STYLE_DIR / "minish_dungeon_02.png").convert("RGBA")
@@ -2128,38 +2203,52 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
     ]
     free_bs03_slot0 = [c for c in range(0x000, 0x040) if c not in used_bs03]
 
-    wn = _quantize_ramp_box(d02, 256, 0, 2, 4, MD02_WOOD_RAMP)
-    ws = _quantize_ramp_box(d02, 256, 32, 2, 4, MD02_WOOD_RAMP)
-    ww = _quantize_ramp_box(d02, 224, 0, 4, 2, MD02_WOOD_RAMP)
+    # Walls + doors: minish_inside_04 house grammar, same cuts as build_lw_houses_mc_kits.py
+    # (scawful 2026-11-29: ship = LW house set; palette and objects make it a pirate ship).
+    mi04 = Image.open(MC_STYLE_DIR / "minish_inside_04.png").convert("RGBA")
+    mc01 = Image.open(MC_STYLE_DIR / "minish_castle_01.png").convert("RGBA")
+    ramp = swk.ramp_rgb_from_words(SHIP_HOUSE_RAMP_WORDS)
+    mag = {(255, 0, 255), (248, 0, 248)}
+
+    def crop(im: Image.Image, x: int, y: int, tw: int, th: int, **kw: Any) -> list[list[list[list[int]]]]:
+        return imc.crop_patch_grid(im, x, y, tw, th, ramp, **kw)
+
+    wn = crop(mi04, 256, 192, 2, 4)
+    ws = crop(mi04, 256, 192, 2, 4, vflip=True)
+    ww = crop(mi04, 352, 32, 4, 2)
     wpk = _pack_full_4tile_walls(
         rom, wn, ws, ww, free_shared_pool, slots_3bpp,
         custom_diags=_build_timber_diagonals(),
     )
 
-    key_n = _quantize_ramp_box(d02, 336, 128, 6, 4, MD02_WOOD_RAMP)
-    key_s = _quantize_ramp_box(d02, 432, 128, 6, 4, MD02_WOOD_RAMP)
-    key_w = _quantize_ramp_box(d02, 448, 80, 4, 6, MD02_WOOD_RAMP)
-    key_n_lock = bd1._quantize_md03_teal_key_center(d02, 352, 144)
-    key_s_lock = bd1._quantize_md03_teal_key_center(d02, 448, 128)
-    key_w_lock = bd1._quantize_md03_teal_key_center(d02, 464, 96)
+    # Key frames = house Passage frame + mc01 lock badge in the 2x2 throat; E = hflip(W) in the assembler.
+    key_n = crop(mi04, 240, 128, 6, 4)
+    key_s = crop(mi04, 240, 128, 6, 4, vflip=True)
+    w_arch = crop(mi04, 192, 192, 3, 6)
+    key_w = [[d6b._clone_tile(ww[r % 2][0])] + [d6b._clone_tile(t) for t in w_arch[r]] for r in range(6)]
+    badge_n = crop(mc01, 336, 144, 2, 2, transparent_colors=mag)
+    badge_w = crop(mc01, 464, 176, 2, 2, transparent_colors=mag)
+    shut = crop(mc01, 384, 144, 2, 2, transparent_colors=mag)
+    shut_w = [[shut[c][r] for c in range(2)] for r in range(2)]
     for r in range(2):
         for c in range(2):
-            key_n[2 + r][2 + c] = key_n_lock[r][c]
-            key_s[r][2 + c] = key_s_lock[r][c]
-            key_w[2 + r][2 + c] = key_w_lock[r][c]
+            key_n[2 + r][2 + c] = d6b._clone_tile(badge_n[r][c])
+            key_s[r][2 + c] = d6b._clone_tile(badge_n[r][c])
+            key_w[2 + r][2 + c] = d6b._clone_tile(badge_w[r][c])
 
     bk_n_center = _quantize_lum_box(d02, 432, 232, 2, 2)
     bk_s_center = _quantize_lum_box(d02, 432, 168, 2, 2)
-    sh_n_center = _quantize_lum_box(d02, 400, 0, 2, 2, max_idx=5)
-    sh_s_center = _quantize_lum_box(d02, 416, 0, 2, 2, max_idx=5)
-    sh_w_center = _quantize_lum_box(d02, 384, 0, 2, 2, max_idx=5)
-    ge_center = _quantize_grandexit_box(d02, 432, 48, MD02_WOOD_RAMP, corner_zero=True)
+    ge_center = [[d6b._clone_tile(key_s[r][c]) for c in range(6)] for r in range(4)]
+    for r in (0, 1):
+        for c in (2, 3):
+            ge_center[r][c] = [[1] * 8 for _ in range(8)]
 
     stamps = _assemble_bomb_and_grand(
         wn, ws, ww, key_n, key_s, key_w, bk_n_center, bk_s_center,
-        sh_n_center, sh_s_center, sh_w_center, ge_center,
+        shut, shut, shut_w, ge_center,
     )
     _patch_ship_sealed_and_blasted(stamps, wn, ws, ww)
+    _apply_house_type4_bombables(stamps, wn, ws, ww)
     _preserve_outer_door_corners(stamps)
 
     combined_door_pool = list(wpk["door_pool"]) + free_bs03_slot0
@@ -2198,7 +2287,7 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
             "source_rom_sha256": rom_sha,
             "base_rom_sha256": rom_sha,
             "reference_rom_sha256": None,
-            "note": "D7 Dread Galleon 4-tile md02 ship timber walls, corners, diagonals & ledges.",
+            "note": "D7 Dread Galleon 4-tile minish_inside_04 house timber walls, corners, diagonals & ledges.",
             "classes": wpk["classes"],
         }, indent=1) + "\n",
         encoding="utf-8",
@@ -2206,8 +2295,8 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
 
     sheets_meta = _emit_sheet_files(kit_name, slots_3bpp, slots_base, (0, 1, 2, 3))
 
-    pal2_deck = ["$0842", "$10A5", "$1D09", "$298E", "$3A33", "$4EB8", "$635D"]
-    pal5_deck = ["$0843", "$1085", "$1CE9", "$256D", "$35F2", "$4A97", "$5F3C"]
+    pal2_deck = ["$0843", "$1087", "$190B", "$256F", "$3614", "$4ED9", "$6FBE"]
+    pal5_deck = ["$0843", "$1087", "$190B", "$256F", "$3614", "$4ED9", "$6FBE"]
     pal4_deck = ["$0421", "$0C64", "$14A7", "$1D2B", "$298F", "$3A14", "$4AB9"]
     splices_deck = [
         {"first": 0, "words": list(pal2_deck)},
@@ -2216,8 +2305,8 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
         {"first": 53, "words": list(pal5_deck)},
     ]
 
-    pal2_0c0 = ["$0842", "$1085", "$1CE8", "$296C", "$35F0", "$4694", "$5738"]
-    pal5_0c0 = ["$0823", "$1085", "$1CE8", "$296C", "$35F0", "$4694", "$5738"]
+    pal2_0c0 = ["$0843", "$1087", "$190B", "$256F", "$3614", "$4ED9", "$6FBE"]
+    pal5_0c0 = ["$0843", "$1087", "$190B", "$256F", "$3614", "$4ED9", "$6FBE"]
     pal4_0c0 = ["$0421", "$0C43", "$1485", "$1CEE", "$2551", "$31B5", "$3E38"]
     splices_0c0 = [
         {"first": 0, "words": list(pal2_0c0)},
@@ -2318,7 +2407,7 @@ def build_d7_dragon_ship(rom: bytes, rom_sha: str, wp_doc: dict[str, Any]) -> No
 
     _register_editable_4page(
         asset_id="dragon_ship_timber",
-        label="D7 Dread Galleon — 4-Tile MC md02 Ship Timber Walls & Un-clipped Doors",
+        label="D7 Dread Galleon — 4-Tile MC House Timber Walls & Un-clipped Doors",
         slots_3bpp=slots_3bpp,
         page_slots=(0, 1, 2, 3),
         page_labels=[

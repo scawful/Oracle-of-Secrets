@@ -806,16 +806,16 @@ WallSel_ExpandedPal_d8_spire_marble:
   dw read2($1BD890), read2($1BD892), read2($1BD894), read2($1BD896), $1863, $1863
 assert read2($1BEC4F) == $0168, "kit dragon_ship_timber expanded palette source $04 offset moved"
 WallSel_ExpandedPal_dragon_ship_timber:
-  dw $0842, $10A5, $1D09, $298E, $3A33, $4EB8
-  dw $635D, read2($1BD8AA), $0842, $10A5, $1D09, $298E
-  dw $3A33, $4EB8, $635D, read2($1BD8BA), read2($1BD8BC), read2($1BD8BE)
+  dw $0843, $1087, $190B, $256F, $3614, $4ED9
+  dw $6FBE, read2($1BD8AA), $0843, $1087, $190B, $256F
+  dw $3614, $4ED9, $6FBE, read2($1BD8BA), read2($1BD8BC), read2($1BD8BE)
   dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), read2($1BD8CA)
   dw read2($1BD8CC), read2($1BD8CE), read2($1BD8D0), read2($1BD8D2), read2($1BD8D4), read2($1BD8D6)
   dw read2($1BD8D8), read2($1BD8DA), read2($1BD8DC), read2($1BD8DE), read2($1BD8E0), read2($1BD8E2)
   dw read2($1BD8E4), read2($1BD8E6), $0421, $0C64, $14A7, $1D2B
   dw $298F, $3A14, $4AB9, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
   dw read2($1BD8FC), read2($1BD8FE), read2($1BD900), read2($1BD902), read2($1BD904), $0843
-  dw $1085, $1CE9, $256D, $35F2, $4A97, $5F3C
+  dw $1087, $190B, $256F, $3614, $4ED9, $6FBE
   dw read2($1BD914), read2($1BD916), read2($1BD918), read2($1BD91A), read2($1BD91C), read2($1BD91E)
   dw read2($1BD920), read2($1BD922), read2($1BD924), read2($1BD926), read2($1BD928), read2($1BD92A)
   dw read2($1BD92C), read2($1BD92E), read2($1BD930), read2($1BD932), read2($1BD934), read2($1BD936)
@@ -823,16 +823,16 @@ WallSel_ExpandedPal_dragon_ship_timber:
   dw read2($1BD944), read2($1BD946), read2($1BD948), read2($1BD94A), read2($1BD94C), read2($1BD94E)
 assert read2($1BEC69) == $0A8C, "kit dragon_ship_timber_0c0 expanded palette source $1E offset moved"
 WallSel_ExpandedPal_dragon_ship_timber_0c0:
-  dw $0842, $1085, $1CE8, $296C, $35F0, $4694
-  dw $5738, read2($1BE1CE), $0842, $1085, $1CE8, $296C
-  dw $35F0, $4694, $5738, read2($1BE1DE), read2($1BE1E0), read2($1BE1E2)
+  dw $0843, $1087, $190B, $256F, $3614, $4ED9
+  dw $6FBE, read2($1BE1CE), $0843, $1087, $190B, $256F
+  dw $3614, $4ED9, $6FBE, read2($1BE1DE), read2($1BE1E0), read2($1BE1E2)
   dw read2($1BE1E4), read2($1BE1E6), read2($1BE1E8), read2($1BE1EA), read2($1BE1EC), read2($1BE1EE)
   dw read2($1BE1F0), read2($1BE1F2), read2($1BE1F4), read2($1BE1F6), read2($1BE1F8), read2($1BE1FA)
   dw read2($1BE1FC), read2($1BE1FE), read2($1BE200), read2($1BE202), read2($1BE204), read2($1BE206)
   dw read2($1BE208), read2($1BE20A), $0421, $0C43, $1485, $1CEE
   dw $2551, $31B5, $3E38, read2($1BE21A), read2($1BE21C), read2($1BE21E)
-  dw read2($1BE220), read2($1BE222), read2($1BE224), read2($1BE226), read2($1BE228), $0823
-  dw $1085, $1CE8, $296C, $35F0, $4694, $5738
+  dw read2($1BE220), read2($1BE222), read2($1BE224), read2($1BE226), read2($1BE228), $0843
+  dw $1087, $190B, $256F, $3614, $4ED9, $6FBE
   dw read2($1BE238), read2($1BE23A), read2($1BE23C), read2($1BE23E), read2($1BE240), read2($1BE242)
   dw read2($1BE244), read2($1BE246), read2($1BE248), read2($1BE24A), read2($1BE24C), read2($1BE24E)
   dw read2($1BE250), read2($1BE252), read2($1BE254), read2($1BE256), read2($1BE258), read2($1BE25A)
@@ -840,16 +840,16 @@ WallSel_ExpandedPal_dragon_ship_timber_0c0:
   dw read2($1BE268), read2($1BE26A), read2($1BE26C), read2($1BE26E), read2($1BE270), read2($1BE272)
 assert read2($1BEC4F) == $0168, "kit dragon_ship_timber_bs09 expanded palette source $04 offset moved"
 WallSel_ExpandedPal_dragon_ship_timber_bs09:
-  dw $0842, $10A5, $1D09, $298E, $3A33, $4EB8
-  dw $635D, read2($1BD8AA), $0842, $10A5, $1D09, $298E
-  dw $3A33, $4EB8, $635D, read2($1BD8BA), read2($1BD8BC), read2($1BD8BE)
+  dw $0843, $1087, $190B, $256F, $3614, $4ED9
+  dw $6FBE, read2($1BD8AA), $0843, $1087, $190B, $256F
+  dw $3614, $4ED9, $6FBE, read2($1BD8BA), read2($1BD8BC), read2($1BD8BE)
   dw read2($1BD8C0), read2($1BD8C2), read2($1BD8C4), read2($1BD8C6), read2($1BD8C8), read2($1BD8CA)
   dw read2($1BD8CC), read2($1BD8CE), read2($1BD8D0), read2($1BD8D2), read2($1BD8D4), read2($1BD8D6)
   dw read2($1BD8D8), read2($1BD8DA), read2($1BD8DC), read2($1BD8DE), read2($1BD8E0), read2($1BD8E2)
   dw read2($1BD8E4), read2($1BD8E6), $0421, $0C64, $14A7, $1D2B
   dw $298F, $3A14, $4AB9, read2($1BD8F6), read2($1BD8F8), read2($1BD8FA)
   dw read2($1BD8FC), read2($1BD8FE), read2($1BD900), read2($1BD902), read2($1BD904), $0843
-  dw $1085, $1CE9, $256D, $35F2, $4A97, $5F3C
+  dw $1087, $190B, $256F, $3614, $4ED9, $6FBE
   dw read2($1BD914), read2($1BD916), read2($1BD918), read2($1BD91A), read2($1BD91C), read2($1BD91E)
   dw read2($1BD920), read2($1BD922), read2($1BD924), read2($1BD926), read2($1BD928), read2($1BD92A)
   dw read2($1BD92C), read2($1BD92E), read2($1BD930), read2($1BD932), read2($1BD934), read2($1BD936)
