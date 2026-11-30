@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 190,
+    "expanded": 193,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -954,6 +954,21 @@
       "bank": "expanded",
       "id": 189,
       "text": "Ki ki?! A talking stick![2]I don't open doors for[3]shrubs. Shoo! Ki ki!"
+    },
+    {
+      "bank": "expanded",
+      "id": 190,
+      "text": "Those twin witches at Tail[2]Pond don't just change your[3]shape. Their curse sinks[K][V]into your heart."
+    },
+    {
+      "bank": "expanded",
+      "id": 191,
+      "text": "Hee hee! This powder can[2]shake a curse loose, but[3]only for a moment."
+    },
+    {
+      "bank": "expanded",
+      "id": 192,
+      "text": "Powder fools a curse, but it[2]cannot mend one. A cursed[3]heart needs a song."
     }
   ],
   "version": 1

@@ -167,6 +167,34 @@ TailPond_HealCurse:
   RTL
 }
 
+; Potion shop witch, Witch_DiscussMushroom .give_me_shroom (vanilla 0x4A).
+; Cursed Link who already has the Powder hears hint 2 ($024C) instead.
+; In: A = $4A. Keeps X.
+TailPond_WitchPowderMessage:
+{
+  LDY.b #$00
+  PHA
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BEQ .vanilla
+  LDA.l MagicPowder : CMP.b #$02 : BNE .vanilla
+    PLA
+    LDA.b #$4C : LDY.b #$02
+    BRA .show
+  .vanilla
+  PLA
+  .show
+  JSL Sprite_ShowSolicitedMessage
+  RTL
+}
+
+pushpc
+; Witch_DiscussMushroom .give_me_shroom: LDA #$4A / LDY #$00 / JSL Sprite_ShowSolicitedMessage
+org $05E484 ; @hook module=Sprites name=Witch_CursedPowderHint kind=inline target=TailPond_WitchPowderMessage expected_m=8 expected_x=8
+  assert read1($05E484) == $A9 && read1($05E485) == $4A, "Witch 0x4A message moved"
+  LDA.b #$4A
+  JSL TailPond_WitchPowderMessage
+  NOP #2
+pullpc
+
 ; User-supplied Southern Swamp sheet, Kotake (139,27)-(157,54); identical
 ; indices as the 2026-11-20 Koume/Kotake SP3/SP4 study. Four 16x16 blocks.
 TailPond_WitchGfx:
