@@ -43,7 +43,7 @@
 ; kalyxo_regional_caves_p02 (KRC_0x8D) [routed]: Kalyxo Indigo-Slate Caves ($8D, 7 rooms incl. 003/115 + shared Kalyxo/Abyss 114/11E): sync_streams to $8C + Cave DFR1.
 ; kalyxo_regional_caves_p0e (KRC_0x8E) [routed]: Kalyxo Rust-Red Caves ($8E, rooms 0E3/127): sync_streams to $8C + Cave DFR1.
 ; lw_fortune_smith_timber (W3_0xA2) [routed]: Wing 3 Fortune & Smithy Interiors ($A2, rooms 111/121): sync_streams sharing $A0 Slots 1/2/3 (0 B ROM) + tamed mahogany/forge palette.
-; lw_houses_timber (W3_0xA0) [routed]: Wing 3 Light World Houses & Link's House ($A0, 16 rooms incl. 11F/128/14F, Bank $66): minish_inside_04 4-tile timber + DFR1 doors + fixed Row 4 LO.
+; lw_houses_timber (W3_0xA0) [routed]: Wing 3 Light World Houses & Link's House ($A0, 18 rooms incl. 11F/128/14F + shared Kalyxo/Abyss 102/107, Bank $66): minish_inside_04 4-tile timber + DFR1 doors + fixed Row 4 LO.
 ; lw_ranch_timber (W3_0xA1) [routed]: Wing 3 Ranch Interiors ($A1, rooms 101/108): sync_streams sharing $A0 Slots 1/2/3 (0 B ROM) + golden barn palette.
 ; s1_shrine_wisdom (S1W) [routed]: S1 Shrine of Wisdom — MC Deepwood Emerald-Slate 4-Tile Temple Walls & Doors
 ; s3_courage (S3) [routed]: S3 Shrine of Courage 4-tile md03 Deepwood Shrine emerald-limestone kit + un-clipped DFR1 doors (Bank $70).
@@ -435,9 +435,11 @@ assert read1(($220000|read2($228000+$156))+2) == $03 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$1D2))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$1D2))+1)*4)) == $04, "room $0E9 header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$1E4))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$1E4))+1)*4)) == $04, "room $0F2 header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$1E6))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$1E6))+1)*4)) == $04, "room $0F3 header no longer matches kit lw_houses_timber"
+assert read1(($220000|read2($228000+$204))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$204))+1)*4)) == $04, "room $102 header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$206))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$206))+1)*4)) == $04, "room $103 header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$208))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$208))+1)*4)) == $04, "room $104 header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$20C))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$20C))+1)*4)) == $04, "room $106 header no longer matches kit lw_houses_timber"
+assert read1(($220000|read2($228000+$20E))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$20E))+1)*4)) == $04, "room $107 header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$212))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$212))+1)*4)) == $04, "room $109 header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$21E))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$21E))+1)*4)) == $04, "room $10F header no longer matches kit lw_houses_timber"
 assert read1(($220000|read2($228000+$230))+2) == $03 && read1($0ED460+(read1(($220000|read2($228000+$230))+1)*4)) == $04, "room $118 header no longer matches kit lw_houses_timber"
