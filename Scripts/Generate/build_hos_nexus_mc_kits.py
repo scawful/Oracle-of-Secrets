@@ -36,6 +36,16 @@ HOS_ROW5_HI = [0x0843, 0x0C87, 0x110C, 0x1591, 0x1E36, 0x2AFC, 0x475E]
 HOS_ROW7_HI = [0x0C42, 0x1505, 0x1D88, 0x2A0C, 0x3A91, 0x4F16, 0x677B]
 
 
+# Diagonal floor-side fill: old-timber plank (pal 5, the $022 floor) behind the 2px cast shadow,
+# so bottom diagonals don't punch black stair-steps through the floor (scawful 2026-11-30 "B floor tone").
+_DIAG_PLANK = ["22222222", "33344433", "44444444", "44444442", "33344444", "44444444", "44444444", "22222222"]
+
+
+def _diag_plank_fill(north_2x4: list[list[list[list[int]]]]) -> list[list[int]]:
+    w4 = imc.build_interior_4tile_diagonals(north_2x4)[4]
+    return [[v or int(_DIAG_PLANK[y][x]) for x, v in enumerate(row)] for y, row in enumerate(w4)]
+
+
 def _clear_throat_tiles(grid: list[list[list[list[int]]]], coords: list[tuple[int, int]]) -> list[list[list[list[int]]]]:
     out = [[list(row) for row in r] for r in grid]
     for r, c in coords:
@@ -212,7 +222,8 @@ def build_wing1() -> dict[str, object]:
         nw_outer_4x4=nw_out,
         sw_outer_4x4=sw_out,
         nw_inner_4x4=nw_in,
-        diag_pal=2,
+        diag_pal=5,
+        diag_floor_tile=_diag_plank_fill(n_2x4),
         include_timber_trims=True,
     )
     s1_used = len(atlas.allocated[1])

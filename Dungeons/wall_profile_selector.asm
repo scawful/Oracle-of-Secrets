@@ -100,19 +100,20 @@ WallSel_Common:
     LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BEQ .fallback_pop
     LDA.b $A0
   .not_abyss_sanctuary
-  TAX
-  LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BNE .have_profile
-  ; Shared LW/Abyss rooms stay 0 in WallSel_RoomProfile (preserving vanilla LW
-  ; and WSR1 editor views) and resolve here only when in Eon Abyss ($7EF3CA=$40).
-  LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE .fallback_pop
+  ; Eon Abyss ($7EF3CA=$40): shared Kalyxo/Abyss rooms take their Abyss binding
+  ; before WallSel_RoomProfile, so a shared room's LW kit stays Light World only.
+  LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE .room_profile
   LDX.w #$0000
 .abyss_scan
-  LDA.l WallSel_AbyssOnlyRooms,X : CMP.w #$FFFF : BEQ .fallback_pop
+  LDA.l WallSel_AbyssOnlyRooms,X : CMP.w #$FFFF : BEQ .room_profile
   CMP.b $A0 : BEQ .abyss_hit
   INX #3
   BRA .abyss_scan
 .abyss_hit
-  LDA.l WallSel_AbyssOnlyRooms+2,X : AND.w #$00FF : BEQ .fallback_pop
+  LDA.l WallSel_AbyssOnlyRooms+2,X : AND.w #$00FF : BNE .have_profile
+.room_profile
+  LDX.b $A0
+  LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BEQ .fallback_pop
 .have_profile
   CMP.w #!WALLSEL_PROFILE_COUNT+1 : BCS .fallback_pop
   ASL : TAX
@@ -312,6 +313,17 @@ WallSel_HeaderGfx:
     PLA
   .do_check_profile
   TAX
+  ; Eon Abyss: an Abyss-bound shared room keeps its own header gfx (its LW kit
+  ; blockset/palette/sync style stays Light World only).
+  LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE .hdr_room_profile
+  LDX.w #$0000
+.hdr_abyss_scan
+  LDA.l WallSel_AbyssOnlyRooms,X : CMP.w #$FFFF : BEQ .hdr_room_profile
+  CMP.b $A0 : BEQ .done
+  INX #3
+  BRA .hdr_abyss_scan
+.hdr_room_profile
+  LDX.b $A0
   LDA.l WallSel_RoomProfile,X : AND.w #$00FF : BEQ .done
   CMP.w #!WALLSEL_PROFILE_COUNT+1 : BCS .done
   TAX

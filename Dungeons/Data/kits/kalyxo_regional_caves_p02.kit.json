@@ -10,7 +10,9 @@
   "0E7",
   "11B",
   "003",
-  "115"
+  "115",
+  "114",
+  "11E"
  ],
  "base_blockset": "0x06",
  "base_palette": "0x02",
@@ -261,5 +263,5 @@
   "stair_down_n": "Oracle_KalyxoCaveArt_StairDown_N",
   "json": "Dungeons/Data/mc_kits/kalyxo_regional_caves/kalyxo_regional_caves_door_frames.json"
  },
- "note": "Kalyxo Indigo-Slate Caves ($8D, 5 rooms incl. 003/115): sync_streams to $8C + Cave DFR1."
+ "note": "Kalyxo Indigo-Slate Caves ($8D, 7 rooms incl. 003/115 + shared Kalyxo/Abyss 114/11E): sync_streams to $8C + Cave DFR1."
 }
