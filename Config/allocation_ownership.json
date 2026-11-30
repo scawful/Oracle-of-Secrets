@@ -5461,10 +5461,10 @@
     },
     {
       "id": "boss_fx_wram_7fa000",
-      "owner": "BossFx shared boss screen effects (HDMA ch6 BG1 wave/twist tables, palette seek, mosaic, ch5 window-2 light column) WRAM ($7FA000-$7FA40F)",
+      "owner": "BossFx shared boss screen effects (HDMA ch6 BG1 wave/twist tables, palette seek, mosaic, ch5 window-2 light column) WRAM ($7FA000-$7FA6DF)",
       "space": "wram",
       "base": 8364032,
-      "size": 1040,
+      "size": 1760,
       "status": "shared",
       "condition": {
         "DISABLE_SPRITES": 0

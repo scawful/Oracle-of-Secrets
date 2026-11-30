@@ -39,9 +39,9 @@
 ; Hardware: HDMA channel 6, mode $02 (write twice) to $210D BG1HOFS, table in
 ; bank $7F, double buffered (the frame being shown never reads the table being
 ; written). Channel 5 stays free for the Lens of Truth; channel 7 is vanilla's.
-; 112 entries of 2 lines; one sine step per entry (period 64 lines).
-; The twist costs about 12 more lines of CPU while it runs (Bresenham step per
-; entry, no table); the drift is free.
+; 112 visible entries of 2 lines; one sine step per entry (period 64 lines).
+; The plain wave is an unrolled build (about 10 lines of CPU a frame); the
+; twist adds a Bresenham step per entry (about 25 lines while it runs).
 ; The NMI already writes $9B to $420C every frame.
 ;
 ; Calling convention: JSL, M=8 X=8 in and out; X and Y kept; any DBR (every
@@ -49,15 +49,15 @@
 ; =========================================================
 
 ; WRAM $7FA000-$7FA3FF (vanilla UNUSED_7F74D8 block, Core/ram.asm).
-BossFx_TblA      = $7FA000 ; 337 B: 112 x (hdr $02, lo, hi) + $00
-BossFx_TblB      = $7FA160 ; 337 B
+BossFx_Row3      = $7FA000 ; 144 x 3 B: amp * sin(k) words at the tables' 3-byte stride
+; $7FA1B0-$7FA2B1 spare.
 BossFx_ShearTarget = $7FA2B2 ; twist target (0-16)
 BossFx_ShearPeak   = $7FA2B3 ; current twist peak
 BossFx_ShearSpeed  = $7FA2B4 ; swing phase step per frame
 BossFx_ShearPhase  = $7FA2B5 ; swing phase (sine index = phase / 8)
 BossFx_DriftVel    = $7FA2B6 ; signed px/frame
 BossFx_Drift       = $7FA2B8 ; word: sky slide added to $0120
-BossFx_Row       = $7FA2C0 ; 144 words: amp * sin(k), repeated so phase + 112 never wraps
+; $7FA2C0-$7FA3DF spare (the old 2-byte-stride row cache).
 BossFx_Marker    = $7FA3E0 ; word: !BossFx_MarkerVal while BossFx owns something
 BossFx_Buf       = $7FA3E2 ; 0 = table A was built last, 1 = table B
 BossFx_Amp       = $7FA3E3 ; current amplitude, px
@@ -83,14 +83,17 @@ BossFx_ColSub    = $7FA409 ; TSW bits we set
 BossFx_ColFix    = $7FA40A ; 3 B: saved $9C-$9E
 assert BossFx_ColFix+3 <= $7FA410, "BossFx column state left $7FA400-$7FA40F"
 
+; WRAM $7FA420-$7FA6DF: the wave tables (double buffered).
+BossFx_TblA      = $7FA420 ; 337 B: 112 x (hdr $02, lo, hi) + $00
+BossFx_TblB      = $7FA580 ; 337 B
+
 !BossFx_MarkerVal = $4642 ; 'BF'
 !BossFx_Entries   = 112
 !BossFx_TblSize   = ((!BossFx_Entries*3)+1)
 !BossFx_RowWords  = (!BossFx_Entries+32)
+assert BossFx_Row3+(!BossFx_RowWords*3) <= BossFx_ShearTarget, "BossFx row cache overlaps the twist state"
 assert BossFx_TblA+!BossFx_TblSize <= BossFx_TblB, "BossFx table A overlaps B"
-assert BossFx_TblB+!BossFx_TblSize <= BossFx_ShearTarget, "BossFx table B overlaps the twist state"
-assert BossFx_Drift+2 <= BossFx_Row, "BossFx twist state overlaps the row cache"
-assert BossFx_Row+(!BossFx_RowWords*2) <= BossFx_Marker, "BossFx row cache overlaps state"
+assert BossFx_TblB+!BossFx_TblSize <= $7FA6E0, "BossFx table B left $7FA420-$7FA6DF"
 assert BossFx_PalTarget+16 == $7FA400, "BossFx state left $7FA000-$7FA3FF"
 
 ; ---------------------------------------------------------
@@ -367,39 +370,45 @@ BossFx_WaveFrame:
   PHB
   REP #$30
   LDA.l $7E0120 : CLC : ADC.l BossFx_Drift : STA.b $00
-  LDA.l BossFx_Phase : AND.w #$001F : ASL A : TAX
-  LDY.w #BossFx_TblB-BossFx_TblA
+  LDA.l BossFx_Phase : AND.w #$001F : STA.b $06
+  ASL A : CLC : ADC.b $06 : TAX           ; X = phase * 3 (row cache index)
+  LDY.w #BossFx_TblB-BossFx_TblA         ; Y = the back buffer
   LDA.l BossFx_Buf : AND.w #$0001 : BEQ +
     LDY.w #$0000                          ; B was built last: build A
   +
   STY.b $04
-  LDA.w #!BossFx_Entries : STA.b $02
   PEA.w $7F7F : PLB : PLB
-  LDA.b $08 : BNE .twist
-  .entry
-    LDA.w BossFx_Row&$FFFF, X : CLC : ADC.b $00 : STA.w (BossFx_TblA+1)&$FFFF, Y
-    INX #2
-    INY #3
-    DEC.b $02 : BNE .entry
+  LDA.b $08 : BEQ + : BRL .twist : +
+  ; Plain wave, unrolled (about 18 cycles an entry; the sky scroll moves
+  ; every frame in D8, so the table cannot be cached).
+  !BossFx_k = 0
+  while !BossFx_k < !BossFx_Entries
+    LDA.w (BossFx_Row3+(!BossFx_k*3))&$FFFF, X : CLC : ADC.b $00
+    STA.w (BossFx_TblA+1+(!BossFx_k*3))&$FFFF, Y
+    !BossFx_k #= !BossFx_k+1
+  endwhile
   BRA .built
   .twist
   ; Top entry starts E px against the twist; each carry out of the 16-bit
   ; error steps the base 1 px with it ($0E = 0 adds 1, $FFFE takes 1).
+  LDA.w #!BossFx_Entries : STA.b $02
   LDA.b $00 : SEC : SBC.b $08 : STA.b $00
   .tentry
-    LDA.w BossFx_Row&$FFFF, X : CLC : ADC.b $00 : STA.w (BossFx_TblA+1)&$FFFF, Y
+    LDA.w BossFx_Row3&$FFFF, X : CLC : ADC.b $00 : STA.w (BossFx_TblA+1)&$FFFF, Y
     LDA.b $0A : CLC : ADC.b $0C : STA.b $0A : BCC +
       LDA.b $00 : ADC.b $0E : STA.b $00
     +
-    INX #2
+    INX #3
     INY #3
     DEC.b $02 : BNE .tentry
   .built
-  PLB
+  SEP #$20
+  LDA.l BossFx_Buf : EOR.b #$01 : STA.l BossFx_Buf
+  REP #$20
   ; Point ch6 at the table just built; the next frame shows it.
   LDA.b $04 : CLC : ADC.w #BossFx_TblA : STA.l $004362
+  PLB
   SEP #$30
-  LDA.l BossFx_Buf : EOR.b #$01 : STA.l BossFx_Buf
   LDA.b $9B : ORA.b #$40 : STA.b $9B
   RTS
 }
@@ -459,11 +468,20 @@ BossFx_BuildRows:
     REP #$30
     LDA.b $05 : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
     STA.b $04
-    TXA : ASL A : TAX
-    LDA.b $04 : STA.l BossFx_Row, X
-    TXA : LSR A : TAX
+    STX.b $0C
+    TXA : ASL A : CLC : ADC.b $0C : TAX   ; 3-byte stride
+    LDA.b $04 : STA.l BossFx_Row3, X
+    LDX.b $0C
     SEP #$30
-    INX : CPX.b #!BossFx_RowWords : BCC .k
+    INX : CPX.b #32 : BCC .k
+  ; One sine period is computed; the rest repeats it (phase + 112 never wraps).
+  REP #$30
+  LDX.w #$0000
+  .rep
+    LDA.l BossFx_Row3, X : STA.l BossFx_Row3+(32*3), X
+    INX #3
+    CPX.w #(!BossFx_RowWords-32)*3 : BCC .rep
+  SEP #$30
   RTS
 }
 

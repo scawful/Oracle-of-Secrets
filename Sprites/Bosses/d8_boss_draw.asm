@@ -1124,14 +1124,14 @@ Sprite_D8Boss_Draw:
 {
   PHX : PHY
   JSL Sprite_PrepOamCoord
+  STZ.b $0D
+  LDA.w SprAction, X : CMP.b #!MACT_Combat : BNE + : BRL .draw_combat : +
   LDY.b #27*4+1
   LDA.b #$F0
   .clr_oam
     STA.b ($90), Y
     DEY : DEY : DEY : DEY
     BPL .clr_oam
-
-  STZ.b $0D
 
   LDA.w SprAction, X
   CMP.b #!MACT_IntroSeal : BEQ .draw_intro_seal
@@ -1160,11 +1160,27 @@ Sprite_D8Boss_Draw:
     RTS
 
   .draw_combat
+    ; OAM by priority (28 boss slots, first come; past 28 is dropped): ground,
+    ; hazards, armor, then cosmetic drafts. Per phase:
+    ;   calm, Mother here: Gale 10, eye 1, pad 6, orbs 3, puffs 6, drafts 2 = 28
+    ;   Mother away:       Gale 10, pad 6, orbs 3, puffs 3, drafts 2 = 24 (+4 free)
+    ;   storm, Gale down:  eye 1, pad 6, orbs 3, puffs 3, drafts 2 = 15 (+13 free)
+    ;   storm, Mother down: Gale 10, pad 6, orbs 3, puffs 3, drafts 2 = 24
+    ; Region C (own blocks): minis + charge 8, storm strike 6, bolt/vortex none.
+    ; No pre-clear here: slots left after the draw are hidden at the end.
     JSR Manta_DrawBothMantas
     JSR Manta_DrawCloudPad
-    JSR Manta_DrawActivePuffs
     JSR Manta_DrawActiveOrbs
+    JSR Manta_DrawActivePuffs
     JSR Manta_DrawActiveDrafts
+    LDA.b $0D : CMP.b #28 : BCS .full
+      ASL #2 : INC A : TAY
+      LDA.b #$F0
+      .hide
+        STA.b ($90), Y
+        INY #4
+        CPY.b #28*4 : BCC .hide
+    .full
     JSR Manta_DrawMinisAndCharge
     JSL Manta_DrawBolt_Long
     PLY : PLX

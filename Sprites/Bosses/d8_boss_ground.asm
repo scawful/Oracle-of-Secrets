@@ -442,7 +442,9 @@ Manta_SkyFlash:
 ;   return   she flies in from the other side to the arena centre (3 px/f)
 ; Every 2nd glide ends in a departure, only in the calm stage with the Gale up;
 ; the storm turn (one Manta down) calls her back at once. While an eclipse is
-; live she hovers. During tell/exit/away/return she cannot charge or stagger.
+; live she hovers, and she braces (hovers) through a storm vortex so the push
+; works against a still carrier. During tell/exit/away/return she cannot
+; charge or stagger.
 ; ---------------------------------------------------------
 
 ; M=8 X=8, X = boss slot, DBR=$2E. Keeps X/Y.
@@ -551,7 +553,7 @@ Manta_MPatCount:
 
 Manta_MPat_Glide:
 {
-  LDA.l Manta_EclTmr : BEQ +
+  LDA.l Manta_EclTmr : ORA.l Manta_VortexTmr : BEQ + ; she braces for an eclipse or a vortex
     JMP Manta_MotherHold
   +
   JSR Manta_MPatCount : BEQ + : RTS : +
@@ -581,7 +583,7 @@ Manta_MPat_Glide:
 
 Manta_MPat_Sweep:
 {
-  LDA.l Manta_EclTmr : BEQ +
+  LDA.l Manta_EclTmr : ORA.l Manta_VortexTmr : BEQ + ; she braces for an eclipse or a vortex
     JMP Manta_MotherHold
   +
   ; Wide passes: X = centre + 3/4 of the orbit table swing, one lap per 256 f.
