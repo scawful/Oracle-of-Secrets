@@ -326,6 +326,9 @@ pullpc
         LDA.l Cucco_VramState : BMI .check_module
         LDA.l Cat_VramState : BMI .check_module
       endif
+      if defined("GROTTO_MANHANDLA_NMI")
+        LDA.l GrottoManhandla_VramState : BMI .check_module
+      endif
       if defined("KING_DODONGO_NMI_UPLOAD")
         LDA.l KingDodongo_VramState : BMI .check_module
       endif
@@ -404,6 +407,13 @@ pullpc
       if defined("RUNNING_MAN_NMI_UPLOAD")
         LDA.l RunningMan_VramState : BPL +
           JSL RunningMan_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_manhandla
+      if defined("GROTTO_MANHANDLA_NMI")
+        LDA.l GrottoManhandla_VramState : BPL +
+          JSL GrottoManhandla_NmiUpload|$800000
           BCS .done_custom_dma
         +
       endif

@@ -1,0 +1,770 @@
+; Full-size Manhandla, Mushroom Grotto room $005A.
+; The body, four heads and spores use sprite $88. Each head owns its hitbox
+; and keeps its parent's slot in SprMiscA. No BG scroll registers are used.
+!ManhandlaIntro = 0
+!ManhandlaPatrol = 1
+!ManhandlaHeadTell = 2
+!ManhandlaBloom = 3
+!ManhandlaGuard = 4
+!ManhandlaRushTell = 5
+!ManhandlaRush = 6
+!ManhandlaOpen = 7
+!ManhandlaSpore = $0A
+
+pushpc
+!GrottoManhandlaGuard = 0
+while !GrottoManhandlaGuard < $2000
+  assert read4($3CE000+!GrottoManhandlaGuard) == $00000000, "Grotto Manhandla ROM range is occupied"
+  !GrottoManhandlaGuard #= !GrottoManhandlaGuard+4
+endwhile
+org $3CE000 ; @manifest-org-bank=$3C
+GrottoManhandla_CodeStart:
+
+; M/X=8. C=1 only in the exact dungeon room. DBR is a low-WRAM mirror.
+GrottoManhandla_IsRoom:
+{
+  LDA.b $1B : BEQ .other
+  LDA.b $A1 : BNE .other
+  LDA.b $A0 : CMP.b #$5A : BEQ .yes
+  .other
+    CLC : RTS
+  .yes
+    SEC : RTS
+}
+
+GrottoManhandla_TryPrep:
+{
+  JSR GrottoManhandla_IsRoom : BCC .other
+  LDA.b #$00 : STA.l GrottoManhandla_VramState
+  STZ.w SprAction, X
+  STZ.w SprMiscD, X
+  STZ.w SprMiscG, X
+  LDA.b #$08 : STA.w SprNbrOAM, X     ; nine flower pieces
+  LDA.b #$01 : STA.w SprFrame, X
+  LDA.b #$2D : STA.w SprHitbox, X     ; persistent core hitbox
+  LDA.b #$01 : STA.w SprBump, X
+  LDA.b #$80 : STA.w SprDefl, X
+  LDA.b #$C0 : STA.w SprGfxProps, X  ; boss death, immune while hidden
+  LDA.b #$08 : STA.w SprHealth, X
+  SEC
+  .other
+  RTL
+}
+
+; Called before the legacy Manhandla dispatcher. C=1 means this room handled it.
+GrottoManhandla_TryRun:
+{
+  JSR GrottoManhandla_IsRoom : BCC .other
+  PHB : PHK : PLB
+  LDA.l GrottoManhandla_VramState : CMP.b #$01 : BEQ .draw
+    CMP.b #$80 : BCS .done
+    LDA.b $11 : BNE .done
+    JSR GrottoManhandla_LoadPalette
+    LDA.b #$80 : STA.l GrottoManhandla_VramState
+    BRA .done
+
+  .draw
+    JSR GrottoManhandla_Draw
+    JSL Sprite_CheckActive : BCC .done
+    LDA.w SprSubtype, X : BEQ .body
+    CMP.b #!ManhandlaSpore : BEQ .spore
+      JSR GrottoManhandla_Head
+      BRA .done
+    .spore
+      JSR GrottoManhandla_UpdateSpore
+      BRA .done
+    .body
+      JSR GrottoManhandla_Body
+  .done
+  PLB
+  SEC
+  .other
+  RTL
+}
+
+GrottoManhandla_Body:
+{
+  LDA.w SprAction, X
+  JSL JumpTableLocal
+  dw GrottoManhandla_Intro
+  dw GrottoManhandla_Patrol
+  dw GrottoManhandla_HeadTell
+  dw GrottoManhandla_Bloom
+  dw GrottoManhandla_Guard
+  dw GrottoManhandla_RushTell
+  dw GrottoManhandla_Rush
+  dw GrottoManhandla_Open
+}
+
+; SprMiscB: firing slot, SprMiscC: alive head count, SprMiscD: spawn progress.
+; SprMiscE: consecutive frames of inhale, SprMiscG: next glade waypoint.
+; SprTimerD: beat timer. Body and head SprFrame are offsets into the OBJ atlas.
+GrottoManhandla_Intro:
+{
+  LDA.w SprMiscD, X : CMP.b #$04 : BCS .delay
+    LDA.b #Sprite_Manhandla
+    JSL Sprite_SpawnDynamically : BMI .delay
+    TXA : STA.w SprMiscA, Y
+    LDA.w SprMiscD, X : INC A : STA.w SprMiscD, X : STA.w SprSubtype, Y
+    LDA.b #$03 : STA.w SprNbrOAM, Y
+    LDA.b #$20 : STA.w SprHitbox, Y
+    LDA.b #$01 : STA.w SprBump, Y
+    LDA.b #$02 : STA.w SprHealth, Y
+    LDA.b #$80 : STA.w SprGfxProps, Y ; vanish in a short poof, no prize
+    LDA.b #$90 : STA.w SprTileDie, Y
+    LDA.b #$80 : STA.w SprDefl, Y
+    TXA : PHX : TYX : TAY
+    JSR GrottoManhandla_PlaceHead
+    PLX
+    LDA.b #$28 : STA.w SprTimerD, X
+    RTS
+  .delay
+  ; Let Link get out of the south entrance and see the plant before it wakes.
+  REP #$20
+  LDA.b $20 : CMP.w #$0B88
+  SEP #$20
+  BCS .done
+  LDA.w SprTimerD, X : BNE .done
+    LDA.b #$68 : STA.w SprTimerD, X
+    LDA.b #$01 : STA.w SprFrame, X
+    LDA.b #!ManhandlaPatrol : STA.w SprAction, X
+    LDA.b #$2A : JSL Sound_SetSfx3PanLong
+  .done
+  RTS
+}
+
+GrottoManhandla_Patrol:
+{
+  JSR GrottoManhandla_CountHeads
+  LDA.w SprMiscC, X : BEQ GrottoManhandla_StartBloom
+  TAY : LDA.w .speeds-1, Y : JSR GrottoManhandla_FollowRoute
+  JSL Sprite_CheckDamageToPlayerSameLayer
+  LDA.w SprTimerD, X : BNE .done
+    JSR GrottoManhandla_PickHead : BCC .done
+    LDA.b #!ManhandlaHeadTell : STA.w SprAction, X
+    LDA.b #$26 : STA.w SprTimerD, X
+    LDA.b #$2A : JSL Sound_SetSfx3PanLong
+  .done
+  RTS
+  .speeds
+  db $20, $1C, $18, $16
+}
+
+GrottoManhandla_HeadTell:
+{
+  JSR GrottoManhandla_CountHeads
+  LDA.w SprMiscC, X : BEQ GrottoManhandla_StartBloom
+  JSL Sprite_CheckDamageToPlayerSameLayer
+  LDY.w SprMiscB, X
+  JSR GrottoManhandla_IsLiveHead : BCC .reset
+  JSR GrottoManhandla_BoomerangHitsHead : BCC .fire
+    LDA.b #$20 : STA.w SprTimerC, Y
+    LDA.b #$05 : JSL Sound_SetSfx2PanLong
+    BRA .reset
+  .fire
+  LDA.w SprTimerD, X : BNE .done
+  JSR GrottoManhandla_IsVisible : BCC .reset
+    PHX : TYX
+    JSR GrottoManhandla_SpawnSpore
+    PLX
+  .reset
+  LDA.b #!ManhandlaPatrol : STA.w SprAction, X
+  LDY.w SprMiscC, X : LDA.w .intervals-1, Y : STA.w SprTimerD, X
+  .done
+  RTS
+  .intervals
+  db $45, $53, $62, $70
+}
+
+GrottoManhandla_StartBloom:
+{
+  LDA.b #!ManhandlaBloom : STA.w SprAction, X
+  LDA.b #$38 : STA.w SprTimerD, X
+  LDA.b #$35 : JSL Sound_SetSfx2PanLong
+  RTS
+}
+
+GrottoManhandla_Bloom:
+{
+  LDA.w SprTimerD, X : CMP.b #$1C : BCS .done
+  LDA.b #$00 : STA.w SprFrame, X
+  LDA.w SprTimerD, X : BNE .done
+    JSR GrottoManhandla_Expose
+  .done
+  RTS
+}
+
+GrottoManhandla_Guard:
+{
+  JSR GrottoManhandla_CheckWind : BCS GrottoManhandla_Expose
+  LDA.b #$18 : JSR GrottoManhandla_FollowRoute
+  JSL Sprite_CheckDamageToPlayerSameLayer
+  LDA.w SprTimerD, X : BNE .done
+    ; Wait for Link to see the tell. Keep moving into view in a scrolling arena.
+    TXY
+    JSR GrottoManhandla_IsVisible : BCC .done
+    LDA.b #!ManhandlaRushTell : STA.w SprAction, X
+    LDA.b #$29 : STA.w SprTimerD, X
+    LDA.b #$21 : JSL Sound_SetSfx2PanLong
+  .done
+  RTS
+}
+
+GrottoManhandla_RushTell:
+{
+  JSR GrottoManhandla_CheckWind : BCS GrottoManhandla_Expose
+  LDA.w SprTimerD, X : BNE .done
+    LDA.b #$2A : JSL Sprite_ApplySpeedTowardsPlayer
+    LDA.b #!ManhandlaRush : STA.w SprAction, X
+    LDA.b #$30 : STA.w SprTimerD, X
+    LDA.b #$26 : JSL Sound_SetSfx3PanLong
+  .done
+  RTS
+}
+
+GrottoManhandla_Rush:
+{
+  JSL Sprite_Move
+  JSL Sprite_CheckTileCollision : BNE GrottoManhandla_Expose
+  JSL Sprite_CheckDamageToPlayerSameLayer
+  LDA.w SprTimerD, X : BNE .done
+    JSR GrottoManhandla_Expose
+  .done
+  RTS
+}
+
+GrottoManhandla_Expose:
+{
+  LDA.b #!ManhandlaOpen : STA.w SprAction, X
+  STZ.w SprFrame, X
+  STZ.w SprMiscE, X
+  LDA.b #$68 : STA.w SprTimerD, X
+  LDA.b #$80 : STA.w SprGfxProps, X
+  LDA.b #$30 : JSL Sound_SetSfx3PanLong
+  RTS
+}
+
+GrottoManhandla_Open:
+{
+  JSL Sprite_DamageFlash_Long
+  JSL Sprite_CheckDamageFromPlayer
+  ; Vanilla boss explosion and heart-container prize. Use the same body slot;
+  ; the room tag consumes the normal prize and unlocks the existing shutters.
+  LDA.w SprHealth, X : BEQ .dead
+  LDA.w SprState, X : CMP.b #$09 : BNE .dead
+  LDA.w SprTimerD, X : BNE .done
+    LDA.b #$C0 : STA.w SprGfxProps, X
+    LDA.b #$01 : STA.w SprFrame, X
+    LDA.b #$40 : STA.w SprTimerD, X
+    LDA.b #!ManhandlaGuard : STA.w SprAction, X
+  .done
+  RTS
+
+  .dead
+  JSL Sprite_KillFriends
+  LDA.b #$50 : STA.w SprTimerA, X
+  LDA.b #$13 : STA.w $012C
+  LDA.b #$FF : STA.w $0BC0, X
+  LDA.b #$04 : STA.w SprState, X
+  RTS
+}
+
+GrottoManhandla_IsLiveHead:
+{
+  LDA.w SprState, Y : CMP.b #$09 : BNE .no
+  LDA.w SprType, Y : CMP.b #Sprite_Manhandla : BNE .no
+  LDA.w SprSubtype, Y : BEQ .no
+  CMP.b #$05 : BCS .no
+  TXA : CMP.w SprMiscA, Y : BNE .no
+  SEC : RTS
+  .no
+  CLC : RTS
+}
+
+GrottoManhandla_CountHeads:
+{
+  STZ.w SprMiscC, X
+  LDY.b #$0F
+  .loop
+    JSR GrottoManhandla_IsLiveHead : BCC .next
+    INC.w SprMiscC, X
+  .next
+    DEY : BPL .loop
+  RTS
+}
+
+; Rotate through occupied head slots. Only a visible head can begin a tell.
+GrottoManhandla_PickHead:
+{
+  LDY.w SprMiscB, X
+  LDA.b #$10 : STA.b $0D
+  .loop
+    TYA : DEC A : AND.b #$0F : TAY
+    JSR GrottoManhandla_IsLiveHead : BCC .next
+    JSR GrottoManhandla_IsVisible : BCS .found
+  .next
+    DEC.b $0D : BNE .loop
+  CLC : RTS
+  .found
+    TYA : STA.w SprMiscB, X
+    SEC : RTS
+}
+
+; Test the emitter's actual position against the current camera, with a margin
+; for its tell artwork and the HUD. Keeps attacks fair across scroll seams.
+GrottoManhandla_IsVisible:
+{
+  LDA.w SprXH, Y : XBA : LDA.w SprX, Y
+  REP #$20
+  SEC : SBC.b $E2 : SEC : SBC.w #$0010
+  CMP.w #$00E0 : BCS .out
+  SEP #$20
+  LDA.w SprYH, Y : XBA : LDA.w SprY, Y
+  REP #$20
+  SEC : SBC.b $E8 : SEC : SBC.w #$0020
+  CMP.w #$0098 : BCS .out
+  SEP #$20
+  SEC : RTS
+  .out
+  SEP #$20
+  CLC : RTS
+}
+
+GrottoManhandla_FollowRoute:
+{
+  STA.b $0B
+  LDA.w SprMiscG, X : ASL A : TAY
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  STA.b $00
+  LDA.w .x, Y : SEC : SBC.b $00
+  JSR GrottoManhandla_WaypointSpeed
+  STA.w SprXSpeed, X
+
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  STA.b $00
+  LDA.w .y, Y : SEC : SBC.b $00
+  JSR GrottoManhandla_WaypointSpeed
+  STA.w SprYSpeed, X
+  ORA.w SprXSpeed, X : BNE .move
+
+  LDA.w SprMiscG, X : INC A : AND.b #$07 : STA.w SprMiscG, X
+  STZ.w SprXRound, X : STZ.w SprYRound, X
+  RTS
+
+  .move
+  JSL Sprite_Move
+  RTS
+
+  ; West, center, north, center, east, center, south, center.
+  ; The return legs keep the body and buds clear of the concave corners.
+  .x
+  dw $1480, $1500, $1500, $1500, $1580, $1500, $1548, $1500
+  .y
+  dw $0B00, $0B00, $0AA0, $0B00, $0B00, $0B00, $0B70, $0B00
+}
+
+; A16 is the signed distance to the waypoint. Return an A8 velocity.
+GrottoManhandla_WaypointSpeed:
+{
+  CLC : ADC.w #$0003 : CMP.w #$0007 : BCC .arrived
+  BPL .forward
+    SEP #$20
+    LDA.b $0B : EOR.b #$FF : INC A : RTS
+  .forward
+    SEP #$20
+    LDA.b $0B : RTS
+  .arrived
+    SEP #$20
+    LDA.b #$00 : RTS
+}
+
+; Check world-space coordinates of boomerang ancilla against the firing bud.
+; Preserve Y (the chosen head) and X (the parent) for HeadTell.
+GrottoManhandla_BoomerangHitsHead:
+{
+  LDA.w SprXH, Y : XBA : LDA.w SprX, Y : STA.b $04 : XBA : STA.b $05
+  LDA.w SprYH, Y : XBA : LDA.w SprY, Y : STA.b $06 : XBA : STA.b $07
+  PHY
+  LDY.b #$04
+  .scan
+    LDA.w AnciType, Y : CMP.b #$05 : BNE .next
+    LDA.w AnciXH, Y : XBA : LDA.w AnciX, Y
+    REP #$20
+    SEC : SBC.b $04 : JSR GrottoManhandla_Abs
+    CMP.w #$0012
+    SEP #$20
+    BCS .next
+    LDA.w AnciYH, Y : XBA : LDA.w AnciY, Y
+    REP #$20
+    SEC : SBC.b $06 : JSR GrottoManhandla_Abs
+    CMP.w #$0012
+    SEP #$20
+    BCC .hit
+  .next
+    DEY : BPL .scan
+    PLY : CLC : RTS
+  .hit
+    PLY : SEC : RTS
+}
+
+; Follow the parent on both sides of each 256px coordinate seam. Only the
+; charged head extends. The jaw center is also its damage/contact position.
+GrottoManhandla_Head:
+{
+  LDY.w SprMiscA, X
+  LDA.w SprState, Y : CMP.b #$09 : BNE .orphan
+  LDA.w SprType, Y : CMP.b #Sprite_Manhandla : BNE .orphan
+  LDA.w SprSubtype, Y : BNE .orphan
+  JSR GrottoManhandla_PlaceHead
+  LDA.w SprAction, Y : BEQ .done
+  JSL Sprite_DamageFlash_Long
+  JSL Sprite_CheckDamageFromPlayer
+  LDA.w SprDeath, X : BMI .done
+  LDA.w SprTimerC, X : BNE .done
+  JSL Sprite_CheckDamageToPlayerSameLayer
+  .done
+  RTS
+  .orphan
+  STZ.w SprState, X
+  RTS
+}
+
+; In X=head, Y=parent. A frame bit opens the mouth, another extends the vine.
+GrottoManhandla_PlaceHead:
+{
+  STZ.w SprFrame, X
+  LDA.w SprSubtype, X : ASL #3 : CLC : ADC.b $1A : AND.b #$18 : BNE +
+    INC.w SprFrame, X
+  +
+  LDA.w SprAction, Y : CMP.b #!ManhandlaHeadTell : BNE .idle
+  TXA : CMP.w SprMiscB, Y : BNE .idle
+    LDA.b #$03 : STA.w SprFrame, X
+  .idle
+  LDA.w SprTimerC, X : BEQ +
+    STZ.w SprFrame, X
+  +
+  LDA.w SprSubtype, X : DEC A : ASL A
+  LDY.w SprFrame, X : CPY.b #$03 : BNE +
+    CLC : ADC.b #$08
+  +
+  PHA
+  LDY.w SprMiscA, X
+  LDA.w SprXH, Y : XBA : LDA.w SprX, Y : STA.b $04 : XBA : STA.b $05
+  LDA.w SprYH, Y : XBA : LDA.w SprY, Y : STA.b $06 : XBA : STA.b $07
+  PLY
+  REP #$20
+  LDA.b $04 : CLC : ADC.w .x, Y
+  SEP #$20
+  STA.w SprX, X : XBA : STA.w SprXH, X
+  REP #$20
+  LDA.b $06 : CLC : ADC.w .y, Y
+  SEP #$20
+  STA.w SprY, X : XBA : STA.w SprYH, X
+  LDY.w SprMiscA, X
+  RTS
+  .x
+  dw 0, 33, 0, -33, 0, 42, 0, -42
+  .y
+  dw -27, 0, 27, 0, -36, 0, 36, 0
+}
+
+GrottoManhandla_SpawnSpore:
+{
+  LDA.b #Sprite_Manhandla
+  JSL Sprite_SpawnDynamically : BMI .done
+    LDA.w SprX, X : STA.w SprX, Y
+    LDA.w SprXH, X : STA.w SprXH, Y
+    LDA.w SprY, X : STA.w SprY, Y
+    LDA.w SprYH, X : STA.w SprYH, Y
+    LDA.w SprFloor, X : STA.w SprFloor, Y
+    LDA.b #!ManhandlaSpore : STA.w SprSubtype, Y
+    LDA.b #$00 : STA.w SprNbrOAM, Y : STA.w SprTileDie, Y
+    LDA.b #$40 : STA.w SprGfxProps, Y
+    LDA.b #$FF : STA.w SprBulletproof, Y
+    LDA.b #$24 : STA.w SprHitbox, Y
+    LDA.b #$01 : STA.w SprBump, Y
+    LDA.b #$58 : STA.w SprTimerD, Y
+    PHX : TYX
+    LDA.b #$1A : JSL Sprite_ApplySpeedTowardsPlayer
+    PLX
+    LDA.b #$36 : JSL Sound_SetSfx3PanLong
+  .done
+  RTS
+}
+
+GrottoManhandla_UpdateSpore:
+{
+  LDA.w SprTimerD, X : BEQ .gone
+  JSR GrottoManhandla_WindHits : BCC .move
+    LDA.b #$05 : JSL Sound_SetSfx3PanLong
+    BRA .gone
+  .move
+  JSL Sprite_Move
+  JSL Sprite_CheckTileCollision : BNE .gone
+  JSL Sprite_CheckDamageToPlayerSameLayer : BCC .done
+  .gone
+    STZ.w SprState, X
+  .done
+  RTS
+}
+
+GrottoManhandla_CheckWind:
+{
+  JSR GrottoManhandla_WindHits : BCC .release
+  LDA.w $0273 : CMP.b #$02 : BEQ .open
+  INC.w SprMiscE, X
+  LDA.w SprMiscE, X : CMP.b #$0C
+  RTS
+  .release
+    STZ.w SprMiscE, X
+    CLC : RTS
+  .open
+    SEC : RTS
+}
+
+; Signed 16-bit world-space collision. Inhale follows the facing cone; release
+; follows the actual travelling blast position, including across 256px seams.
+GrottoManhandla_WindHits:
+{
+  LDA.w SprFloor, X : CMP.b $EE : BEQ + : CLC : RTS : +
+  LDA.w $0273 : BNE + : CLC : RTS : +
+  LDA.w SprXH, X : XBA : LDA.w SprX, X : STA.b $00 : XBA : STA.b $01
+  LDA.w SprYH, X : XBA : LDA.w SprY, X : STA.b $02 : XBA : STA.b $03
+  LDA.w $0273 : CMP.b #$02 : BEQ .wave
+  REP #$20
+  LDA.b $00 : SEC : SBC.b $22 : STA.b $00
+  LDA.b $02 : SEC : SBC.b $20 : STA.b $02
+  LDA.w $0277 : AND.w #$0006 : TAY
+  LDA.b $00 : CPY.b #$04 : BCS .horizontal
+    LDA.b $02
+  .horizontal
+  CPY.b #$00 : BEQ .negative
+  CPY.b #$04 : BNE .forward
+  .negative
+    EOR.w #$FFFF : INC A
+  .forward
+  CMP.w #$004C : BCS .miss16
+  LDA.b $02 : CPY.b #$04 : BCS .perpendicular
+    LDA.b $00
+  .perpendicular
+  JSR GrottoManhandla_Abs
+  CMP.w #$001C : BRA .result
+  .wave
+  REP #$20
+  LDA.b $00 : SEC : SBC.w $027B : JSR GrottoManhandla_Abs
+  CMP.w #$0018 : BCS .miss16
+  LDA.b $02 : SEC : SBC.w $027D : JSR GrottoManhandla_Abs
+  CMP.w #$0018
+  .result
+  BCS .miss16
+  SEP #$20
+  SEC : RTS
+  .miss16
+  SEP #$20
+  CLC : RTS
+}
+
+GrottoManhandla_Abs:
+{
+  BPL +
+    EOR.w #$FFFF : INC A
+  +
+  RTS
+}
+
+; Nine 16x16 pieces make the torso. Jaws and vines consume three pieces
+; front/back or four from either side. Keep the reserved OAM count bounded
+; and clip individual pieces as the actor crosses the camera edges.
+GrottoManhandla_Draw:
+{
+  REP #$20
+  LDA.w SprCachedX : SEC : SBC.b $E2 : STA.b $00
+  LDA.w SprCachedY : SEC : SBC.b $E8 : STA.b $02
+  SEP #$20
+  LDA.b $00 : STA.w $0FA8
+  LDA.b $02 : STA.w $0FA9
+
+  LDA.b #$37 : STA.b $0B
+  LDA.w SprDeath, X : AND.b #$7F : BEQ .pose
+  LDA.b $1A : AND.b #$02 : BEQ .pose
+    LDA.b #$33 : STA.b $0B
+  .pose
+  LDA.w SprSubtype, X : BEQ .body
+  CMP.b #!ManhandlaSpore : BEQ .spore
+    DEC A : ASL A : STA.b $06
+    LDA.w SprFrame, X : AND.b #$01 : ORA.b $06 : TAY
+    LDA.w .mouth_table, Y : STA.b $06
+    LDA.w SprSubtype, X : AND.b #$01 : EOR.b #$01
+    CLC : ADC.b #$03
+    BRA .draw
+  .body
+    LDA.w SprAction, X : CMP.b #!ManhandlaRushTell : BEQ .quiver
+    LDA.w SprMiscE, X : BEQ .body_pose
+  .quiver
+    LDA.b $1A : AND.b #$02 : BEQ .body_pose
+      REP #$20
+      DEC.b $02
+      SEP #$20
+  .body_pose
+    LDA.w SprFrame, X : BEQ .open
+    LDA.b #(.closed_pose-.poses) : STA.b $06
+    BRA .draw_body
+  .open
+    LDA.b #$00 : STA.b $06
+  .draw_body
+    LDA.b #$09
+    BRA .draw
+  .spore
+    LDA.b #(.spore_0-.poses) : STA.b $06
+    LDA.b $1A : AND.b #$04 : BEQ +
+      LDA.b #(.spore_1-.poses) : STA.b $06
+    +
+    LDA.b #$01
+  .draw
+  STA.b $07
+  PHX
+  LDX.b $06
+  LDY.b #$00
+  .piece
+    LDA.w .poses, X : PHA
+    LDA.w .poses+1, X : STA.b $04
+    STZ.b $05
+    CMP.b #$80 : BCC +
+      DEC.b $05
+    +
+    PLA : STA.b $08
+    STZ.b $09
+    CMP.b #$80 : BCC +
+      DEC.b $09
+    +
+    REP #$20
+    LDA.b $00 : CLC : ADC.b $08 : STA.b $08
+    LDA.b $02 : CLC : ADC.b $04 : STA.b $04
+    CLC : ADC.w #$0010 : CMP.w #$00F0
+    SEP #$20
+    BCS .hide
+    REP #$20
+    LDA.b $08 : CLC : ADC.w #$0010 : CMP.w #$0110
+    SEP #$20
+    BCS .hide
+      LDA.b $08 : STA.b ($90), Y : INY
+      LDA.b $04 : STA.b ($90), Y
+      BRA .chr
+    .hide
+      INY : LDA.b #$F0 : STA.b ($90), Y
+    .chr
+    INY : LDA.w .poses+2, X : STA.b ($90), Y
+    INY : LDA.w .poses+3, X : EOR.b $0B : STA.b ($90), Y
+    PHY
+    TYA : LSR A : LSR A : TAY
+    LDA.b $09 : AND.b #$01 : ORA.b #$02 : STA.b ($92), Y
+    PLY : INY
+    INX : INX : INX : INX
+    DEC.b $07 : BNE .piece
+  PLX
+  RTS
+
+  ; Piece record: signed x, signed y, 16x16 CHR, XOR into priority 3, page 1, OBJ palette 3.
+  ; $80-$FF address the dedicated two sheets in sprite Slots 2 and 3.
+  .poses
+  db -16,-19,$80,$00,   0,-19,$82,$00,  16,-19,$84,$00
+  db -16, -3,$86,$00,   0, -3,$88,$00,  16, -3,$8A,$00
+  db -16, 13,$8C,$00,   0, 13,$8E,$00,  16, 13,$A0,$00
+  .closed_pose
+  db -16,-19,$A2,$00,   0,-19,$A4,$00,  16,-19,$A6,$00
+  db -16, -3,$A8,$00,   0, -3,$AA,$00,  16, -3,$AC,$00
+  db -16, 13,$AE,$00,   0, 13,$C0,$00,  16, 13,$C2,$00
+  .spore_0
+  db   0,  0,$EC,$00
+  .spore_1
+  db   0,  0,$EE,$00
+  .north_open
+  db   0, -8,$C6,$80,   0,  8,$C4,$80,   0, 14,$EA,$80
+  .north_closed
+  db   0, -8,$CA,$80,   0,  8,$C8,$80,   0, 14,$EA,$80
+  .east_open
+  db  -3, -1,$CC,$00,   0,  5,$CE,$00,   3, -5,$E0,$00, -17,  0,$E8,$00
+  .east_closed
+  db  -4, -2,$E2,$00,  -2,  1,$E4,$00,   4, -1,$E6,$00, -17,  0,$E8,$00
+  .south_open
+  db   0, -8,$C4,$00,   0,  8,$C6,$00,   0,-17,$EA,$00
+  .south_closed
+  db   0, -8,$C8,$00,   0,  8,$CA,$00,   0,-17,$EA,$00
+  .west_open
+  db   3, -1,$CC,$40,   0,  5,$CE,$40,  -3, -5,$E0,$40,  17,  0,$E8,$40
+  .west_closed
+  db   4, -2,$E2,$40,   2,  1,$E4,$40,  -4, -1,$E6,$40,  17,  0,$E8,$40
+  .mouth_table
+  db .north_closed-.poses, .north_open-.poses
+  db .east_closed-.poses, .east_open-.poses
+  db .south_closed-.poses, .south_open-.poses
+  db .west_closed-.poses, .west_open-.poses
+  assert .mouth_table-.poses < 256
+}
+
+GrottoManhandla_LoadPalette:
+{
+  PHX
+  REP #$20
+  LDX.b #$1C
+  .copy
+    LDA.l GrottoManhandla_Palette+2, X
+    STA.l PALB_SPR3A+2, X
+    STA.l PAL_SPR3A+2, X
+    DEX : DEX : BPL .copy
+  SEP #$20
+  PLX
+  INC.b $15
+  RTS
+}
+
+; One 256 B transaction per VBlank. Never exceed the shared byte budget or
+; write PPU registers from active display. Abort on exit, including a reset
+; into a non-dungeon module before a subsequent room load.
+GrottoManhandla_NmiUpload:
+{
+  PHP
+  JSR GrottoManhandla_IsRoom : BCC .abort
+  LDA.b $10 : CMP.b #$07 : BNE .abort
+  LDA.b $11 : BNE .yield
+  REP #$20
+  LDA.w #$0100 : JSL NmiArbiter_TrySpend|$800000
+  BCS .yield
+  LDA.l GrottoManhandla_VramState : AND.w #$000F
+  XBA : PHA
+  LSR A : CLC : ADC.w #$5800 : STA.l $2116
+  PLA : CLC : ADC.w #GrottoManhandla_Graphics : STA.l $4302
+  LDA.w #$1801 : STA.l $4300
+  LDA.w #$0100 : STA.l $4305
+  SEP #$20
+  LDA.b #GrottoManhandla_Graphics>>16 : STA.l $4304
+  LDA.b #$01 : STA.l $420B
+  LDA.b #$7E : STA.l $4304
+  REP #$20
+  LDA.w #$0ADC : STA.l $4302
+  SEP #$20
+  LDA.l GrottoManhandla_VramState : INC A
+  CMP.b #$90 : BCC +
+    LDA.b #$01
+  +
+  STA.l GrottoManhandla_VramState
+  PLP : SEC : RTL
+  .abort
+    LDA.b #$00 : STA.l GrottoManhandla_VramState
+  .yield
+    PLP : CLC : RTL
+}
+
+GrottoManhandla_Palette:
+  incbin "../../Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal"
+GrottoManhandla_CodeEnd:
+assert pc() <= $3CF000, "Grotto Manhandla code exceeds $3CE000-$3CEFFF"
+
+org $3CF000 ; @manifest-org-bank=$3C
+GrottoManhandla_Graphics:
+  incbin "../../Data/graphics/editable/manhandla_grotto/manhandla_grotto.4bpp"
+GrottoManhandla_GraphicsEnd:
+assert pc() == $3D0000, "Grotto Manhandla must occupy exactly two 4BPP slots"
+pullpc

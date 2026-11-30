@@ -1,6 +1,43 @@
-# Manhandla / Big Chuchu Sprite Analysis
+# Manhandla
 
-## Overview
+## Mushroom Grotto
+
+Room `$005A` runs `Sprites/Bosses/manhandla_grotto.asm`. Four heads patrol
+with the body through the west, north, east, and south glades, returning
+through the central clearing between legs. One head extends its vine and
+opens its jaw before firing an aimed spore. A Slingshot pebble or a sword
+strike removes a head. The Boomerang interrupts a head during its wind-up.
+Each lost head makes the body move a little faster.
+
+After the fourth head is cut, the bloom opens for a sword window. It then
+guards, telegraphs a charge, and opens again after the charge. A correctly
+aimed Gust Jar disperses a spore or opens the bud early. Ordinary contact costs
+half a heart. The arena preserves the original shutter, four heart pots, and
+standard dungeon prize.
+
+`Data/dungeons/manhandla_arena.plan.json` contains the room object edits.
+Layout 7 uses the full 512×512 room. The grotto rim uses native upper walls
+with a continuous ceiling outside the playable floor. The body and heads use
+world coordinates and the standard scrolling camera. The `manhandla_grotto`
+asset in the Yaze editable manifest supplies two 4BPP OBJ sheets and the
+boss palette in OBJ3. The shared DMA arbiter uploads 256 bytes per grant.
+
+Stage the room on an isolated copy of a verified editable base with:
+
+```sh
+python3 Scripts/Proposals/stage_manhandla_arena.py \
+  --source /path/to/editable-base.sfc --manifest /path/to/hack_manifest.json \
+  --output /path/to/private/manhandla-arena.sfc
+```
+
+Build from that editable copy for a playable ROM.
+
+The boss art uses Pepeztyle's custom Manhandla sheet provided for this
+revision. The violet bud and crimson open bloom share a 15-color OBJ palette.
+The two-part vertical jaws and three-part side jaws retain the directionality
+of the source with separate open and closed poses.
+
+## Legacy Manhandla / Big ChuChu dispatcher
 The `manhandla` sprite (ID: `Sprite_Manhandla`, which is `$88`) is a multi-phase boss. It begins as Manhandla, a multi-headed plant-like enemy, and upon the defeat of its individual heads, it transforms into a Big Chuchu. This design creates a dynamic and evolving boss encounter.
 
 ## Key Properties:

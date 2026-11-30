@@ -7,6 +7,10 @@
     "vanilla": "Local usdasm reference; bind explicitly"
   },
   "sources": {
+    "shared:Sprites/Bosses/manhandla_grotto.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/manhandla_grotto.asm"
+    },
     "shared:Sprites/Objects/minecart.asm": {
       "source_set": "shared",
       "path": "Sprites/Objects/minecart.asm"
@@ -3688,6 +3692,30 @@
         "symbol": "Weather_Current",
         "bank00_mirror": false
       }
+    },
+    {
+      "id": "grotto_manhandla_bank3c",
+      "owner": "Mushroom Grotto Manhandla sprite, OBJ atlas and palette",
+      "space": "snes_rom",
+      "base": 3989504,
+      "size": 8192,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Compiled room $005A actor and 4096-byte OBJ atlas in the former zero padding after Attract Royal graphics.",
+      "reset": "Immutable ROM. Code ends by $3CF000 and atlas ends at the bank boundary.",
+      "save": "Uses the standard boss heart-container and dungeon prize state.",
+      "provenance": [
+        "shared:Sprites/Bosses/manhandla_grotto.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "GrottoManhandla_CodeStart:",
+        "GrottoManhandla_CodeEnd:",
+        "GrottoManhandla_Graphics:",
+        "GrottoManhandla_GraphicsEnd:"
+      ]
     },
     {
       "id": "boss_raw_graphics_bank54",

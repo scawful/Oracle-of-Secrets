@@ -4495,6 +4495,68 @@
       }
     },
     {
+      "id": "manhandla_grotto",
+      "category": "bosses",
+      "label": "Mushroom Grotto Manhandla (4BPP, Slots 2–3)",
+      "compiled_4bpp": "Data/graphics/editable/manhandla_grotto/manhandla_grotto.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/manhandla_grotto/manhandla_grotto.4bpp",
+      "yaze_pal": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import manhandla_grotto --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "manhandla_grotto_obj3",
+        "label": "Manhandla OBJ3",
+        "editable_palette": true,
+        "pal_file": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal"
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "OBJ Slot 2 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "OBJ Slot 3 (y=32..63)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "4096 B linear 4BPP (256 B per VBlank)",
+        "strict_gutters": true
+      }
+    },
+    {
       "id": "manhandla",
       "category": "bosses",
       "label": "Manhandla D1 Boss Sheet (4p 8 KB 4BPP)",

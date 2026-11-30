@@ -122,7 +122,9 @@ incsrc "Sprites/NPCs/dream_power.asm"
 
 !ABYSS_MINIBOSS_HOOKS = 1
 %log_start("manhandla", !LOG_SPRITES)
+!GROTTO_MANHANDLA_NMI = 1
 incsrc "Sprites/Bosses/manhandla.asm"
+incsrc "Sprites/Bosses/manhandla_grotto.asm"
 %log_end("manhandla", !LOG_SPRITES)
 
 %log_start("business_scrub", !LOG_SPRITES)
@@ -212,11 +214,6 @@ Graphics_Transfer:
   PHX
   PHY
   PHB : PHK : PLB
-
-  LDA.b $A0 : CMP.b #$5A : BNE +
-    JSR ApplyManhandlaGraphics
-    JSR ApplyManhandlaPalette
-  +
 
   JSL D8Boss_LoadGfx ; room $96 only (Sprites/Bosses/d8_boss.asm)
   JSL AbyssGbc_GraphicsTransfer ; Eon Abyss ($7EF3CA == #$40) mini-boss & GBC Manhandla
