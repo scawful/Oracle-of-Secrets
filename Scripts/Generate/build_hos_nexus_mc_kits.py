@@ -93,7 +93,7 @@ BARK_MAP = {
     (160, 88, 104): 5, (184, 120, 88): 6, (192, 120, 104): 6, (208, 152, 96): 7, (224, 168, 136): 7,
 }
 BARK_LOBE_X0, BARK_LOBE_Y0 = 68, 7  # off-grid 16 px window, symmetric crowns cut (scawful 2026-11-22)
-BARK_ROOF_X0, BARK_ROOF_Y0 = 48, 0  # dark ceiling bark above the lobes
+BARK_CAP_Y0 = 13  # lobe-body rows reused for the textured wall cap
 
 
 def _bark_index(rgb: tuple[int, int, int]) -> int:
@@ -110,13 +110,14 @@ def _tiles(px: list[list[int]], tw: int, th: int) -> list[list[list[list[int]]]]
 def _bark_walls() -> dict[str, list[list[list[list[int]]]]]:
     """4-tile wall grids cut from the b4 bark lobe window.
 
-    North depth (32 px, outer -> room): 8 rows of dark ceiling bark, then 24 lobe rows (y7..30)
+    North depth (32 px, outer -> room): 8 cap rows (outline + darkened lobe bark), then 24 lobe rows (y7..30)
     whose bottom rows turn donor floor into crevice shadow. West = transpose of North,
     S = vflip(N), E = hflip(W); corners are mitred from the same N/W pixels.
     """
     p = Image.open(BARK_DONOR).convert("RGB").load()
-    # ceiling band drawn two steps darker, as the b4 dark roof
-    roof = [[max(1, _bark_index(p[BARK_ROOF_X0 + (a % 8), BARK_ROOF_Y0 + d]) - 2) for a in range(16)] for d in range(8)]
+    # textured cap: dark outline, then upper lobe-body bark one step darker
+    # (the flat dark band read as a brown block, scawful 2026-11-29)
+    roof = [[1] * 16] + [[max(1, _bark_index(p[BARK_LOBE_X0 + a, BARK_CAP_Y0 + d]) - 1) for a in range(16)] for d in range(7)]
     lobe = [[_bark_index(p[BARK_LOBE_X0 + a, BARK_LOBE_Y0 + d]) for a in range(16)] for d in range(24)]
     for d in range(20, 24):
         lobe[d] = [(1 if d == 23 else 2) if v >= 6 else v for v in lobe[d]]
@@ -132,6 +133,54 @@ def _bark_walls() -> dict[str, list[list[list[list[int]]]]]:
         "w": _tiles(west, 4, 2), "e": _tiles(hf(west), 4, 2),
         "nw_out": _tiles(outer, 4, 4), "sw_out": _tiles(vf(outer), 4, 4),
         "nw_in": _tiles(inner, 4, 4),
+        "north_px": north,
+    }
+
+
+def _bark_door_px(north: list[list[int]]) -> list[list[int]]:
+    """N door 48 along x 32 depth: bark wall with a round-topped hole cut in the middle 16 px.
+
+    Rim rings around the hole: dark outline, light lip, mid shade (MC tree-hole look).
+    """
+    W, D = 48, 32
+    cx, top = 23.5, 16
+
+    def inside(x: int, d: int) -> bool:
+        if not 16 <= x < 32:
+            return False
+        return d >= top or (x - cx) ** 2 + (d - top) ** 2 <= 8.5 ** 2
+
+    px = [[north[d][x % 16] for x in range(W)] for d in range(D)]
+    dist = {}
+    for d in range(D):
+        for x in range(W):
+            if inside(x, d):
+                continue
+            best = 9
+            for dd in range(-3, 4):
+                for dx in range(-3, 4):
+                    if 0 <= d + dd < D and 0 <= x + dx < W and inside(x + dx, d + dd):
+                        best = min(best, max(abs(dd), abs(dx)))
+            dist[(d, x)] = best
+    for d in range(D):
+        for x in range(W):
+            if inside(x, d):
+                px[d][x] = 1
+            elif dist[(d, x)] == 1:
+                px[d][x] = 2
+            elif dist[(d, x)] == 2:
+                px[d][x] = 6
+            elif dist[(d, x)] == 3:
+                px[d][x] = 4
+    return px
+
+
+def _bark_doors(north: list[list[int]]) -> dict[str, list[list[list[list[int]]]]]:
+    n = _bark_door_px(north)
+    w = [[n[x][y] for x in range(32)] for y in range(48)]  # [along][depth]
+    return {
+        "n": _tiles(n, 6, 4), "s": _tiles(n[::-1], 6, 4),
+        "w": _tiles(w, 4, 6), "e": _tiles([r[::-1] for r in w], 4, 6),
     }
 
 
@@ -190,12 +239,10 @@ def build_wing1() -> dict[str, object]:
 
     # ---- 3. Full DFR1 Doors in Slot 0 ($61) ----
     door_slots = [0, 2]
-    # Use matching md03 Key N/S/W/E arches as unified door frames for Passage/Key/Shutter
-    # so jamb tiles 100% deduplicate across types and match the 4-tile stone wall relief.
-    key_n_raw = imc.crop_patch_grid(md03, 336, 128, 6, 4, ramp_wall)
-    key_s_raw = imc.crop_patch_grid(md03, 432, 128, 6, 4, ramp_wall)
-    key_w_raw = imc.crop_patch_grid(md03, 448, 80, 4, 6, ramp_wall)
-    key_e_raw = imc.crop_patch_grid(md03, 400, 80, 4, 6, ramp_wall)
+    # Bark tree-hole frames cut from the bark wall itself (pal 2), so doors match the walls
+    # (scawful 2026-11-29: "Yes, bark doors"); S = vflip(N), W = transpose(N), E = hflip(W).
+    bark_doors = _bark_doors(bark["north_px"])
+    key_n_raw, key_s_raw, key_w_raw, key_e_raw = bark_doors["n"], bark_doors["s"], bark_doors["w"], bark_doors["e"]
 
     pass_n_grid = _clear_throat_tiles(key_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)])
     pass_s_grid = _clear_throat_tiles(key_s_raw, [(0, 2), (0, 3), (1, 2), (1, 3)])
@@ -220,16 +267,16 @@ def build_wing1() -> dict[str, object]:
         badge_grid: list[list[list[list[int]]]],
         badge_pal: int,
     ) -> list[list[str]]:
-        wgrid = atlas.alloc_grid(base_grid, 5, door_slots)
+        wgrid = atlas.alloc_grid(base_grid, 2, door_slots)
         bwords = atlas.alloc_grid(badge_grid, badge_pal, door_slots)
         for idx, (r, c) in enumerate(badge_cells):
             wgrid[r][c] = bwords[idx // 2][idx % 2]
         return wgrid
 
-    w_pass_n = atlas.alloc_grid(pass_n_grid, 5, door_slots)
-    w_pass_s = atlas.alloc_grid(pass_s_grid, 5, door_slots)
-    w_pass_w = atlas.alloc_grid(pass_w_grid, 5, door_slots)
-    w_pass_e = atlas.alloc_grid(pass_e_grid, 5, door_slots)
+    w_pass_n = atlas.alloc_grid(pass_n_grid, 2, door_slots)
+    w_pass_s = atlas.alloc_grid(pass_s_grid, 2, door_slots)
+    w_pass_w = atlas.alloc_grid(pass_w_grid, 2, door_slots)
+    w_pass_e = atlas.alloc_grid(pass_e_grid, 2, door_slots)
 
     w_key_n = alloc_door_with_badge(key_n_raw, [(2, 2), (2, 3), (3, 2), (3, 3)], key_n_badge, 3)
     w_key_s = alloc_door_with_badge(key_s_raw, [(0, 2), (0, 3), (1, 2), (1, 3)], key_s_badge, 3)
@@ -245,9 +292,9 @@ def build_wing1() -> dict[str, object]:
     cr_n = _overlay_cracks(_make_grid_6x4_from_walls(n_2x4), [(2, 2), (2, 3), (3, 2), (3, 3)], vertical=True)
     cr_w = _overlay_cracks(_make_grid_4x6_from_walls(w_4x2), [(2, 2), (2, 3), (3, 2), (3, 3)], vertical=False)
 
-    w_cr_n = atlas.alloc_grid(cr_n, 5, door_slots)
+    w_cr_n = atlas.alloc_grid(cr_n, 2, door_slots)
     w_cr_s = [[imc.flip_door_word(w, fv=True) for w in row] for row in reversed(w_cr_n)]
-    w_cr_w = atlas.alloc_grid(cr_w, 5, door_slots)
+    w_cr_w = atlas.alloc_grid(cr_w, 2, door_slots)
     w_cr_e = [[imc.flip_door_word(w, fh=True) for w in reversed(row)] for row in w_cr_w]
 
     stamps = {
