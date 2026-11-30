@@ -16,6 +16,7 @@ KD_Shot       = $7ED314 ; 1=framing, 2=last home frame
 KD_Visibility = $7ED315 ; player visibility on entry to the shot
 KD_Race       = $7ED316 ; 0 before clash, 1 on first opening, 2 after crossing
 KD_JawDir     = $7ED317
+KD_Intercept  = $7ED318 ; room-local coordinate along the chosen landing bank (word)
 KD_Queue      = $7ED400 ; at most twelve (VRAM word address, tile word) pairs
 assert MinishReturn_WramEnd <= KD_CameraX && KD_Queue+48 <= $7EE000
 
@@ -308,19 +309,19 @@ KD_LeadingEdge:
   SBC.w #288 : PHA : PHX : TYX : SEP #$20
   LDA.l .next,X : STA.b $0A : PLX : REP #$20 : PLA
 .inner
-  STA.b $04 : LSR #2 : STA.b $06 : LDA.b $04 : SEC : SBC.b $06 ; 0..216
-  STA.b $04 : CMP.w #44 : BCC .near_corner
-  CMP.w #172 : BCC .straight
-  SEC : SBC.w #172 : LSR : STA.b $06
+  STA.b $04 : LSR #3 : STA.b $06 : LDA.b $04 : LSR : CLC : ADC.b $06 ; 0..180
+  STA.b $04 : CMP.w #40 : BCC .near_corner
+  CMP.w #140 : BCC .straight
+  SEC : SBC.w #140 : LSR : STA.b $06
   LDA.b $04 : SEC : SBC.b $06 : BRA .point
 .near_corner
-  EOR.w #$FFFF : INC : CLC : ADC.w #44 : LSR : STA.b $06
+  EOR.w #$FFFF : INC : CLC : ADC.w #40 : LSR : STA.b $06
   CLC : ADC.b $04 : BRA .point
 .straight
   STZ.b $06 : LDA.b $04
 .point
-  CLC : ADC.w #136 : STA.b $00
-  LDA.b $06 : CLC : ADC.w #136 : STA.b $02
+  CLC : ADC.w #152 : STA.b $00
+  LDA.b $06 : CLC : ADC.w #152 : STA.b $02
   LDY.b $0A : CPY.b #3 : BEQ .done
   CPY.b #2 : BEQ .mirror_both
   LDA.b $00 : PHA : LDA.b $02 : STA.b $00 : PLA : STA.b $02
@@ -550,21 +551,42 @@ KD_SetHdma:
 KD_SwimAcross:
 {
   PHX : LDA.w !KD_RingDir,X : ASL : TAX
-  REP #$20 : LDA.l .goal_x,X : STA.b $00 : LDA.l .goal_y,X : STA.b $02 : SEP #$20 : PLX
+  REP #$20 : LDA.l .goal_x,X : STA.b $00 : LDA.l .goal_y,X : STA.b $02
+  SEP #$20 : PLX
+  ; Hold the crest just inside the opposite lava lip. Climb the last few
+  ; body lengths only after the rumble, so the wake can be seen from the lane.
+  LDA.w SprTimerA,X : CMP.b #28 : BCC .target_runner
+  PHX : LDA.w !KD_RingDir,X : ASL : TAX
+  REP #$20 : LDA.l .lip_x,X : STA.b $00 : LDA.l .lip_y,X : STA.b $02
+  SEP #$20 : PLX
+.target_runner
+  LDA.w !KD_RingDir,X : CMP.b #2 : REP #$20 : LDA.l KD_Intercept
+  BCS .horizontal_bank
+  STA.b $02 : BRA .move
+.horizontal_bank
+  STA.b $00
+.move
+  SEP #$20
   LDA.w SprXH,X : XBA : LDA.w SprX,X : REP #$20
   JSR .approach : SEP #$20 : STA.w SprX,X : XBA : STA.w SprXH,X
   REP #$20 : LDA.b $02 : STA.b $00 : SEP #$20
   LDA.w SprYH,X : XBA : LDA.w SprY,X : REP #$20
   JSR .approach : SEP #$20 : STA.w SprY,X : XBA : STA.w SprYH,X
-  ; Lower the waterline while wading in, then reveal the shell on the far side.
-  LDA.w SprTimerA,X : CMP.b #152 : BCC .swim
-  EOR.b #$FF : CLC : ADC.b #185 : LSR #3 : BRA .depth
-.swim
-  CMP.b #48 : BCS .submerged
-  LSR #3 : CMP.b #4 : BCC .depth
-.submerged
-  LDA.b #4
+  ; Clip by distance inside the actual central lake, in both directions.
+  ; A full shell stands on stone and a crown breaks the surface at the lip.
+  LDA.w !KD_RingDir,X : CMP.b #2 : BCS .along_y
+  LDA.w SprXH,X : XBA : LDA.w SprX,X : BRA .shore_distance
+.along_y
+  LDA.w SprYH,X : XBA : LDA.w SprY,X
+.shore_distance
+  REP #$20 : AND.w #$01FF : CMP.w #256 : BCC +
+  EOR.w #$01FF
++ SEC : SBC.w #144 : BCS .wet
+  LDA.w #0 : BRA .depth
+.wet
+  LSR #3 : INC : CMP.w #4 : BCC .depth : LDA.w #4
 .depth
+  SEP #$20
   STA.w SprMiscF,X
   LDA.w SprTimerA,X : CMP.b #40 : BNE + : LDA.b #$0C : JSL Sound_SetSfx2PanLong : +
   LDA.w SprTimerA,X : BNE .done
@@ -582,8 +604,12 @@ KD_SwimAcross:
   CMP.w #$FFFE : BCS .add : LDA.w #$FFFE
 .add
   CLC : ADC.b $06 : ORA.b $04 : RTS
+.lip_x
+  dw 160,352,256,256
+.lip_y
+  dw 256,256,160,352
 .goal_x
-  dw !KD_RingNear,!KD_RingFar,256,256
+  dw 128,!KD_RingFar,256,256
 .goal_y
   dw 256,256,!KD_RingNear,!KD_RingFar
 }
@@ -611,6 +637,50 @@ KD_FurnaceImpact:
 .done
   RTL
 }
+
+; UpdateFacingTowardLink supplies signed dx/dy in $04/$08. Require the
+; cross-track displacement to fit within the boss's combined charge hitboxes.
+KD_ClearChargeLane:
+  LDA.w !KD_RingDir,X : CMP.b #2 : REP #$20 : LDA.b $04 : BCC +
+  LDA.b $08
++ CLC : ADC.w #32 : CMP.w #65 : SEP #$20 : BCS .miss
+  SEC : RTL
+.miss
+  CLC : RTL
+
+KD_PickIntercept:
+  LDA.w !KD_RingDir,X : CMP.b #2 : REP #$20 : LDA.b $20 : BCC +
+  LDA.b $22
++ BIT.w #$0100 : BEQ .low_half
+  LDA.w #288 : BRA .lock
+.low_half
+  LDA.w #224
+.lock
+  STA.l KD_Intercept : SEP #$20 : RTL
+
+; Native hardhat beetles use sheet $92 in slot 0. Dodongo's two streamed
+; buffers occupy slots 2 and 3. Release each on its own dry shoulder.
+KD_CallSouthBeetle:
+  LDY.b #0 : BRA KD_SpawnBeetle
+KD_CallWestBeetle:
+  LDY.b #2
+KD_SpawnBeetle:
+  PHX : PHY : LDA.b #$26 : JSL Sprite_SpawnDynamically : BPL .place
+  PLY : PLX : RTL
+.place
+  LDA.w SprFloor,X : STA.w SprFloor,Y
+  LDA.w SprXH,X : AND.b #$FE : STA.w SprXH,Y
+  LDA.w SprYH,X : AND.b #$FE : STA.w SprYH,Y
+  PLX ; position-table byte offset; the parent slot remains on the stack
+  LDA.l .x,X : STA.w SprX,Y
+  LDA.l .y,X : STA.w SprY,Y
+  LDA.w SprYH,Y : ORA.l .y+1,X : STA.w SprYH,Y
+  LDA.w SprHitbox,Y : ORA.b #$20 : STA.w SprHitbox,Y
+  PLX : RTL
+.x
+  dw 212,122
+.y
+  dw 386,250
 
 assert pc() <= $73E000, "Dodongo chamber crossed into D3 prison"
 org $0287E1 ; @hook module=Sprites name=DodongoChamberCamera kind=jsl target=KD_CameraGateway protected_size=4

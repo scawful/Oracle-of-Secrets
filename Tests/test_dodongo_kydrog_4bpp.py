@@ -875,9 +875,11 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         step_frame(4)
         self.assertEqual(h.read_wram(0x0D80), 0x01)  # ActRoar
         self.assertEqual(h.read_wram(0x0DB0), 0x00)  # Fire breath is armored
-        self.assertEqual(h.read_wram(0x0D90), 2)     # KD_Frm_DownRoar
-        # Wait down to timer <= $2C for fireball breath
-        h.write_wram(0x0DF0, 0x2B)
+        self.assertEqual(h.read_wram(0x0D90), 0)  # feet planted, closed mouth
+        step_frame(25)
+        self.assertEqual(h.read_wram(0x0D90), 2)  # inhale before projectile
+        self.assertEqual(spawned, [0x26])         # south beetle, once
+        h.write_wram(0x0DF0, 40)
         step_frame(2)
         self.assertIn(0x70, spawned, "Open-Maw Roar should spit Sprite $70 volcanic fireball")
         self.assertEqual(h.read_wram(0x0D81), 0x04)  # Fireball uses Action 4 straight travel
@@ -914,6 +916,8 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
         step_frame(1)
         self.assertEqual(h.read_wram(0x0D80), 0x04)  # ActCurlTuck
         step_frame(8)
+        self.assertNotEqual(h.read_wram(0x0D90), 11)  # face the lane first
+        step_frame(12)
         self.assertEqual(h.read_wram(0x0D90), 11)    # KD_Frm_Curl
         h.write_wram(0x0DF0, 0x01)
         step_frame(2)
@@ -938,6 +942,49 @@ class TestDodongoKydrog4bpp(unittest.TestCase):
             h.write_wram(axis + 0x20, position >> 8)
             step_frame(6)
             self.assertEqual(h.read_wram(0x0E30), next_direction)
+
+        # Same boss position and heading, different player lanes. A straight
+        # charge is valid only ahead of his nose and within 32px of his track.
+        for link_x, link_y, attack in ((0x10C0, 0x1990, 4), (0x10C0, 0x1960, 1),
+                                      (0x1190, 0x1990, 1), (0x1140, 0x1870, 1)):
+            h.write_wram(0x0D80, 0)
+            h.write_wram(0x0DF0, 1)
+            h.write_wram(0x0ED0, 2)
+            h.write_wram(0x0E30, 2)
+            h.write_wram(0x0D10, 0x40)
+            h.write_wram(0x0D30, 0x11)
+            h.write_wram(0x0D00, 0x90)
+            h.write_wram(0x0D20, 0x19)
+            h.write_wram16(0x22, link_x)
+            h.write_wram16(0x20, link_y)
+            step_frame()
+            self.assertEqual(h.read_wram(0x0D80), attack, (link_x, link_y))
+        self.assertEqual(h.read_wram(0x0DA0), 1)  # can now fire north
+        h.write_wram(0x0D80, 0)
+        h.write_wram(0x0DF0, 1)
+        step_frame()
+        self.assertEqual(h.read_wram(0x0D80), 4)  # close distance after a breath
+        h.write_wram16(0x22, 0x10C0)
+        h.call_jsl(h.addr("KD_PickIntercept"), x_reg=0)
+        self.assertEqual(h.read_wram16(h.addr("KD_Intercept")), 224)
+        h.write_wram16(0x22, 0x1140)
+
+        # Pick a breach on the player's half at takeoff. Changing sides during
+        # the crossing cannot move the target or spawn another beetle.
+        h.write_wram(0x0D80, 9)
+        h.write_wram(0x0DF0, 1)
+        step_frame(10)
+        self.assertEqual(h.read_wram(0x0D80), 7)
+        self.assertEqual(h.read_wram16(h.addr("KD_Intercept")), 288)
+        h.write_wram16(0x22, 0x1070)
+        step_frame(145)
+        self.assertEqual(h.read_wram(0x0D00), 160)  # crest waits on the lava lip
+        self.assertGreater(h.read_wram(0x0EC0), 0)
+        step_frame(38)
+        self.assertEqual(h.read_wram(0x0D80), 8)
+        self.assertEqual(h.read_wram(0x0EC0), 0)  # whole shell visible on stone
+        self.assertEqual(h.read_wram(0x0D10), 32)  # local x=288
+        self.assertEqual(spawned.count(0x26), 2)
 
         # 6. The skid ends on a dry heart spawn. Native collection owns the heart bit.
         h.write_wram(0x0E50, 10)  # <= 12 HP remaining

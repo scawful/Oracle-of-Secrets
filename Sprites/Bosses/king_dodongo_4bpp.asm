@@ -686,7 +686,7 @@ KingDodongo_C8Main:
   LDA.w SprRecoil, X : BEQ + : DEC.w SprRecoil, X : +
   INC.w SprDelay, X
 
-  LDA.w SprAction, X : CMP.b #$09 : BCC +
+  LDA.w SprAction, X : CMP.b #$0A : BCC +
     STZ.w SprAction, X
     LDA.b #$00
   +
@@ -728,6 +728,7 @@ KingDodongo_C8Main:
     dw KingDodongo_ActWalk-1     ; 6 belongs to the death handler
     dw KingDodongo_Dive-1        ; 7
     dw KingDodongo_Breach-1      ; 8
+    dw KingDodongo_DiveTell-1    ; 9
 }
 
 ; -----------------------------------------------------------------------------
@@ -817,6 +818,9 @@ KingDodongo_TurnAtCorner:
     REP #$20 : CMP.w #!KD_RingFar : SEP #$20 : BCC .done
     BRA .turn
 .decreasing
+  CPY.b #!KD_Dir_Left : BNE +
+  REP #$20 : CMP.w #129 : SEP #$20 : BCS .done : BRA .turn
+  +
   REP #$20 : CMP.w #!KD_RingNear+1 : SEP #$20 : BCS .done
 .turn
   PHX : TYX : LDA.l .next_dir, X : PLX
@@ -835,14 +839,18 @@ KingDodongo_ActWalk:
   JSR KingDodongo_SetArmored
 
   LDA.w SprTimerA, X : BNE .keep_walking
-    ; Alternate Roar ($01) and Curl/Roll ($04), opening with Roar first!
-    INC.w SprMiscG, X
-    LDA.w SprMiscG, X : AND.b #$01 : BEQ .start_curl
-      ; Roar toward Link (Down, Left, or Right — never Up)
+    ; Teach the mouth and charge once. After that, punish a runner ahead
+    ; in this lane with a roll; stop and take aim when Link cuts across.
+    LDA.w SprMiscG,X : CMP.b #2 : BCS .read_lane
+    INC.w SprMiscG,X : CMP.b #1 : BEQ .start_curl : BRA .aim
+    .read_lane
+    LDA.w SprMiscG,X : CMP.b #3 : BEQ .start_curl ; close distance after a missed breath
+    JSR KingDodongo_UpdateFacingTowardLink
+    LDA.w SprMiscA,X : CMP.w !KD_RingDir,X : BNE .aim
+    JSL KD_ClearChargeLane : BCS .start_curl
+    .aim
+      LDA.w SprMiscG,X : CMP.b #2 : BCC + : INC.w SprMiscG,X : +
       JSR KingDodongo_UpdateFacingTowardLink
-      LDA.w SprMiscA, X : CMP.b #!KD_Dir_Up : BNE +
-        LDA.b #!KD_Dir_Down : STA.w SprMiscA, X
-      +
       LDA.b #!KD_Act_Roar : STA.w SprAction, X
       LDA.b #$58 : STA.w SprTimerA, X
       STZ.w SprMiscF, X
@@ -850,8 +858,9 @@ KingDodongo_ActWalk:
       STZ.w SprYSpeed, X
       RTS
     .start_curl
+      LDA.b #2 : STA.w SprMiscG,X
       LDA.b #!KD_Act_CurlTuck : STA.w SprAction, X
-      LDA.b #$16 : STA.w SprTimerA, X
+      LDA.b #36 : STA.w SprTimerA, X
       STZ.w SprMiscF, X
       STZ.w SprXSpeed, X
       STZ.w SprYSpeed, X
@@ -929,30 +938,26 @@ KingDodongo_ActRoar:
   STZ.w SprXSpeed, X
   STZ.w SprYSpeed, X
 
-  ; Ensure body block (DownClosed or Side0) is ActiveBuf, then Jaw in ActiveBuf^1
-  LDA.w SprMiscA, X : CMP.b #!KD_Dir_Left : BCS .need_side_roar
-    LDA.b #!KD_Blk_DownClosed : LDY.b #$00 : JSR KingDodongo_QueueBlock : BCC .wait_roar
-    LDA.b #!KD_Blk_DownJaw    : LDY.b #$01 : JSR KingDodongo_QueueBlock : BCC .wait_roar
-    LDA.b #!KD_Frm_DownRoar : BRA .roar_open
-  .need_side_roar
-    LDA.b #!KD_Blk_Side0   : LDY.b #$00 : JSR KingDodongo_QueueBlock : BCC .wait_roar
-    LDA.b #!KD_Blk_SideJaw : LDY.b #$01 : JSR KingDodongo_QueueBlock : BCC .wait_roar
-    LDA.w SprMiscA, X : CMP.b #!KD_Dir_Right : BEQ +
-      LDA.b #!KD_Frm_SideRoarL : BRA .roar_open
-    +
-      LDA.b #!KD_Frm_SideRoarR : BRA .roar_open
-
-  .wait_roar
-  RTS
-
-  .roar_open
-  STA.w SprFrame, X
-  JSR KingDodongo_SetArmored
-
-  ; Breathe volcanic fireball once per roar around timer == $28
-  LDA.w SprMiscF, X : BNE .chk_end
-  LDA.w SprTimerA, X : CMP.b #$2C : BCS .chk_end
-    INC.w SprMiscF, X
+  ; Plant the feet, hold the aim, then open the jaw before firing.
+  LDA.w SprTimerA,X : CMP.b #68 : BCC .inhale
+  JSR KingDodongo_Brace : RTS
+.inhale
+  LDA.w SprMiscF,X : BNE +
+    INC.w SprMiscF,X
+    LDA.b #$26 : JSL Sound_SetSfx2PanLong
+    LDA.w SprMiscG,X : CMP.b #1 : BNE +
+    JSL KD_CallSouthBeetle
+  +
+  LDA.w SprMiscA,X : CMP.b #!KD_Dir_Up : BNE .open
+  ; The donor has a rear view without a jaw overlay. Raise the shoulders.
+  JSR KingDodongo_Brace
+  LDA.b #!KD_Frm_BackUp1 : STA.w SprFrame,X : BRA .release
+.open
+  JSR KingDodongo_QueueOpenJaw : BCC .done
+.release
+  LDA.w SprMiscF,X : CMP.b #2 : BCS .chk_end
+  LDA.w SprTimerA,X : CMP.b #40 : BCS .chk_end
+    INC.w SprMiscF,X
     JSR KingDodongo_SpitFireball
 
   .chk_end
@@ -1000,6 +1005,18 @@ KingDodongo_SpitFireball:
   .no_slot
   RTS
 }
+
+; Keep the planted pose in the actual attack direction while the player can dodge.
+KingDodongo_Brace:
+  PHX : LDY.w SprMiscA,X : TYX : LDA.l .blocks,X : PLX
+  LDY.b #0 : JSR KingDodongo_QueueBlock : BCC .done
+  PHX : LDY.w SprMiscA,X : TYX : LDA.l .frames,X : PLX : STA.w SprFrame,X
+.done
+  RTS
+.blocks
+  db !KD_Blk_DownClosed,!KD_Blk_BackUp,!KD_Blk_Side0,!KD_Blk_Side0
+.frames
+  db !KD_Frm_DownWalk0,!KD_Frm_BackUp0,!KD_Frm_SideWalk0L,!KD_Frm_SideWalk0R
 
 KingDodongo_MouthDx:
   db   0,   0, -24,  24
@@ -1126,14 +1143,14 @@ KingDodongo_ActStunned:
   LDA.w SprTimerA, X : BNE .stay_stunned
     LDA.l KD_Race : CMP.b #1 : BNE +
     LDA.b #2 : STA.l KD_Race
-    LDA.b #7 : STA.w SprAction,X
-    LDA.b #184 : STA.w SprTimerA,X
+    LDA.b #9 : STA.w SprAction,X
+    LDA.b #24 : STA.w SprTimerA,X
     STZ.w SprMiscF,X : JSR KingDodongo_SetArmored
     LDA.b #$0C : JSL Sound_SetSfx2PanLong : RTS
     +
     JSR KingDodongo_SetArmored
     LDA.b #!KD_Act_CurlTuck : STA.w SprAction, X
-    LDA.b #$16 : STA.w SprTimerA, X
+    LDA.b #36 : STA.w SprTimerA, X
     STZ.w SprMiscF, X
     RTS
   .stay_stunned
@@ -1167,6 +1184,22 @@ KingDodongo_QueueOpenJaw:
   RTS
 }
 
+KingDodongo_DiveTell:
+{
+  ; An extra anticipation beat after the full stun. The shell tucks and
+  ; the boss commits to the runner's side of the opposite bank at takeoff.
+  LDA.b #!KD_Blk_Curl : LDY.b #0 : JSR KingDodongo_QueueBlock : BCC .wait
+  LDA.b #!KD_Frm_Curl : STA.w SprFrame,X
+  LDA.w SprTimerA,X : CMP.b #12 : BNE + : LDA.b #$21 : JSL Sound_SetSfx2PanLong : +
+  LDA.w SprTimerA,X : BNE .wait
+  JSL KD_PickIntercept
+  JSL KD_CallWestBeetle
+  LDA.b #7 : STA.w SprAction,X
+  LDA.b #184 : STA.w SprTimerA,X
+.wait
+  RTS
+}
+
 KingDodongo_Dive:
 {
   JSL KD_SwimAcross
@@ -1186,7 +1219,7 @@ KingDodongo_Breach:
   JSR KingDodongo_CheckBombSwallow
   LDA.w SprAction,X : CMP.b #8 : BNE .done
   LDA.w SprTimerA,X : BNE .done
-  LDA.b #4 : STA.w SprAction,X : LDA.b #14 : STA.w SprTimerA,X : STZ.w SprMiscF,X
+  LDA.b #4 : STA.w SprAction,X : LDA.b #36 : STA.w SprTimerA,X : STZ.w SprMiscF,X
 .done
   RTS
 }
@@ -1205,6 +1238,11 @@ KingDodongo_ActCurlTuck:
     LDA.w !KD_RingDir, X : STA.w SprMiscA, X
     LDA.b #$01 : STA.w SprMiscF, X
   .sub_active
+  LDA.w SprTimerA,X : CMP.b #24 : BCC .curl
+  BNE + : LDA.b #$21 : JSL Sound_SetSfx2PanLong : +
+  JSR KingDodongo_Brace : RTS
+.curl
+  CMP.b #8 : BNE + : LDA.b #$21 : JSL Sound_SetSfx2PanLong : +
 
   ; Wait for Curl block -> then show Curl while simultaneously preloading Roll block
   LDA.w SprMiscF, X : CMP.b #$02 : BEQ .preload_roll
@@ -1237,7 +1275,8 @@ KingDodongo_ActCurlTuck:
     STA.w SprFrame, X
     LDA.b #$2A : JSL Sound_SetSfx3PanLong
     LDA.b #!KD_Act_Roll : STA.w SprAction, X
-    LDA.b #$C0 : STA.w SprTimerA, X
+    LDA.w SprHealth,X : CMP.b #21 : LDA.b #$C0 : BCS + : LDA.b #$80 : +
+    STA.w SprTimerA, X
   .done
   RTS
 }
