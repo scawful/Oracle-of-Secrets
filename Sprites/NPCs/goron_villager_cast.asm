@@ -477,39 +477,32 @@ GoronCast_D6CrewMainHook:
 .set_bob
   STA.w SprMiscC, X
 
-  LDA.b $A0 : CMP.b #$98 : BEQ .entry_foreman
-
-  ; B2 Deep Rail Crew ($D7 / $D9)
-  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .b2_cleared
-  LDA.l $7E02B2 : CMP.b #$0B : BEQ .b2_goron_mask
-  LDA.l Hammer : BNE .b2_hammer
-    %ShowSolicitedMessage(!D6Msg_B2CrewNeedHammer)
-    PLB : RTL
-.b2_goron_mask
-  %ShowSolicitedMessage(!D6Msg_B2CrewGoronMask)
+  ; Both crews react in the same priority order. Select the role row,
+  ; then the cleared / transformed / hammer / entry message within it.
+  PHX
+  LDX.b #0
+  LDA.b $A0 : CMP.b #$98 : BNE .role_ready
+  LDX.b #8
+.role_ready
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
+  LDA.w $02B2 : CMP.b #$0B : BEQ .transformed
+  LDA.l Hammer : BNE .hammer
+  BRA .show
+.cleared
+  INX : INX
+.transformed
+  INX : INX
+.hammer
+  INX : INX
+.show
+  REP #$20 : LDA.l .messages,X : SEP #$20
+  XBA : TAY : XBA
+  PLX
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
   PLB : RTL
-.b2_hammer
-  %ShowSolicitedMessage(!D6Msg_B2CrewHasHammer)
-  PLB : RTL
-.b2_cleared
-  %ShowSolicitedMessage(!D6Msg_B2CrewCleared)
-  PLB : RTL
-
-.entry_foreman
-  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .foreman_cleared
-  LDA.l $7E02B2 : CMP.b #$0B : BEQ .foreman_goron_mask
-  LDA.l Hammer : BNE .foreman_hammer
-    %ShowSolicitedMessage(!D6Msg_ForemanEntry)
-    PLB : RTL
-.foreman_goron_mask
-  %ShowSolicitedMessage(!D6Msg_ForemanGoronMask)
-  PLB : RTL
-.foreman_hammer
-  %ShowSolicitedMessage(!D6Msg_ForemanHasHammer)
-  PLB : RTL
-.foreman_cleared
-  %ShowSolicitedMessage(!D6Msg_ForemanCleared)
-  PLB : RTL
+.messages
+  dw !D6Msg_B2CrewNeedHammer, !D6Msg_B2CrewHasHammer, !D6Msg_B2CrewGoronMask, !D6Msg_B2CrewCleared
+  dw !D6Msg_ForemanEntry, !D6Msg_ForemanHasHammer, !D6Msg_ForemanGoronMask, !D6Msg_ForemanCleared
 }
 
 ; ------------------------------------------------------------------------------
