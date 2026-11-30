@@ -6,9 +6,12 @@
 ; Kalyxo Castle (decisions.org 2026-11-24 "Red Rock Desert & D6"). In Act I the
 ; only way in is the wooden bridge from Beach Path ($35, area tiles 29..31,
 ; rows 13..14) into $36. Until the D3 crystal is set, this seals the bridge's
-; west mouth with a 2x2 rockslide (Tile16 $226/$227/$228/$229 at 28..29,
-; 13..14) in the $7E2000 Map16 buffer, the same runtime pattern as
+; west mouth with a 2x2 boulder (Tile16 $36D/$36E/$374/$375 at 28..29,
+; 13..14; tile type $55) in the $7E2000 Map16 buffer, the same runtime pattern as
 ; Overworld/courage_island_gate.asm. The map data in the ROM is not changed.
+; Pegasus Boots arrive in Act I (between D2 and D3) and break $57 rock piles,
+; so the gate uses the $55 boulder: dashing bonks off it and lifting it needs
+; the Glove, which comes after D5.
 ;
 ; Removal: set !ENABLE_ACT1_REDROCK_GATE = 0 in Util/macros.asm (then
 ; `python3 Scripts/Build/set_feature_flags.py`), or delete this file and every
@@ -36,8 +39,8 @@ RedRockGate_FrameTick:
   LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .idle
 
   REP #$20
-  LDA.l $7E2000+!RedRockGate_OffTL : CMP.w #$0226 : BNE .seal
-  LDA.l $7E2000+!RedRockGate_OffBR : CMP.w #$0229 : BNE .seal
+  LDA.l $7E2000+!RedRockGate_OffTL : CMP.w #$036D : BNE .seal
+  LDA.l $7E2000+!RedRockGate_OffBR : CMP.w #$0375 : BNE .seal
 
 .idle
   REP #$20
@@ -51,13 +54,13 @@ RedRockGate_FrameTick:
   PEA.w $0000 : PLB : PLB
   PEA.w $0000 : PLD
   LDX.b $00 : PHX : LDX.b $02 : PHX : LDX.b $0C : PHX
-  LDA.w #$0226 : LDX.w #!RedRockGate_OffTL : JSL Overworld_DrawMap16_Persist
+  LDA.w #$036D : LDX.w #!RedRockGate_OffTL : JSL Overworld_DrawMap16_Persist
   REP #$30
-  LDA.w #$0227 : LDX.w #!RedRockGate_OffTR : JSL Overworld_DrawMap16_Persist
+  LDA.w #$036E : LDX.w #!RedRockGate_OffTR : JSL Overworld_DrawMap16_Persist
   REP #$30
-  LDA.w #$0228 : LDX.w #!RedRockGate_OffBL : JSL Overworld_DrawMap16_Persist
+  LDA.w #$0374 : LDX.w #!RedRockGate_OffBL : JSL Overworld_DrawMap16_Persist
   REP #$30
-  LDA.w #$0229 : LDX.w #!RedRockGate_OffBR : JSL Overworld_DrawMap16_Persist
+  LDA.w #$0375 : LDX.w #!RedRockGate_OffBR : JSL Overworld_DrawMap16_Persist
   REP #$30
   PLX : STX.b $0C : PLX : STX.b $02 : PLX : STX.b $00
   SEP #$20
