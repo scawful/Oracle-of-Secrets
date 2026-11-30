@@ -1715,7 +1715,7 @@ Manta_Sanctuary          = $7ED406 ; 1B: 1=Sanctuary Cloud active beneath Link
 Manta_FrameFlags         = $7ED407 ; 1B: bit0=blowout committed to SkyQuestFlags
 Manta_X                  = $7ED408 ; 4B (2 words: Solar Manta 0, Gale Manta 1)
 Manta_Y                  = $7ED40C ; 4B (2 words)
-Manta_State              = $7ED410 ; 2B (0=Orbit, 1=Charge, 2=Staggered, 3=Hurt, 4=Recover, 5=Dead)
+Manta_State              = $7ED410 ; 2B (0=Orbit, 1=Charge, 2=Staggered, 3=Hurt, 4=Recover, 5=Dead, 6=Dive)
 Manta_HP                 = $7ED412 ; 2B (per-Manta HP: 5 -> 0)
 Manta_PuffMask           = $7ED414 ; 2B (bits 0..2 = 3 Cloud Armor puffs per Manta)
 Manta_Timer              = $7ED416 ; 2B (per-Manta state countdown)
@@ -1793,7 +1793,21 @@ Manta_PadAnchor          = $7ED4D4 ; 1B: pad anchor 0 = W, 1 = NE, 2 = E
 Manta_AirFrom            = $7ED4D5 ; 1B: carrier Link last stood on (1 Mother, 2 Gale, 0 none); carries him in a Cape jump
 Manta_IntroStep          = $7ED4D6 ; 1B: entry cinematic 0 off, 1 wait, 2 sky upload, 3 fly-in, 4 drop, 5 done
 Manta_IntroT             = $7ED4D7 ; 1B: frames in the cinematic step
-TwinMantas_WramEnd       = $7ED4D8
+Manta_DiveT              = $7ED4D8 ; 1B: Gale dive pass countdown (tell > !Dive_Dash, then the dash)
+Manta_DiveY              = $7ED4D9 ; 2B: dive row (world Y of the Gale's centre)
+Manta_DiveDir            = $7ED4DB ; 1B: dash direction, $01 = right, $FF = left
+Manta_DiveLeft           = $7ED4DC ; 1B: bits 0-6 = passes left after this one; bit 7 = hit Link this pass
+Manta_GaleNext           = $7ED4DD ; 1B: Gale's next attack while it may fire: 0 = orb, 1 = dive pass
+Manta_Volley             = $7ED4DE ; 1B: 1 while the second orb of a storm volley charges
+Manta_TinkTmr            = $7ED4DF ; 1B: sword-on-armor tink spark / cooldown (20 -> 0)
+Manta_TinkX              = $7ED4E0 ; 2B: tink spark world X
+Manta_TinkY              = $7ED4E2 ; 2B: tink spark world Y
+Manta_EclMode            = $7ED4E4 ; 1B: Mirror Eclipse 0 = tracking beam, 1 = sweeping beam
+Manta_EclDir             = $7ED4E5 ; 1B: sweep direction, $01 = right, $FF = left
+Manta_BoltMode           = $7ED4E6 ; 1B: storm strike 0 = one spot, 1 = line of 3
+Manta_BoltDir            = $7ED4E7 ; 1B: line order, $01 = left to right, $FF = right to left
+Manta_EclStart           = $7ED4E8 ; 2B: sweeping beam start X (world)
+TwinMantas_WramEnd       = $7ED4EA
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,

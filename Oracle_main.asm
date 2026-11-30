@@ -258,6 +258,10 @@ org $76F060 ; @manifest-org-bank=$76
   ; Twin Cloud Mantas helpers (the D8 bank $2E slots are full).
   incsrc "Sprites/Bosses/d8_boss_bank73.asm"
   assert pc() <= $770000, "D8 helpers exceeded the Bank $76 tail ($76F060..$76FFFF)"
+org $79F060 ; @manifest-org-bank=$79
+  ; Twin Cloud Mantas eclipse helpers + storm strike (the $76/$77 tails are full).
+  incsrc "Sprites/Bosses/d8_boss_storm.asm"
+  assert pc() <= $7A0000, "D8 storm exceeded the Bank $79 tail ($79F060..$79FFFF)"
 endif
 pullpc
   else

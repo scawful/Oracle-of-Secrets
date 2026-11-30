@@ -166,33 +166,6 @@ Manta_GustOrbs:
     RTS
 }
 
-; (Moved from d8_boss_ground.asm: the D8 part of bank $6B is full.)
-; Entry M=8 X=8, A = manta (0 Mother, 1 Gale), X = manta. Exit: carry set =
-; may charge an orb now; on clear, Manta_Timer,X is set to wait 30 f. X kept.
-Manta_MayCharge_Long:
-{
-  PHA
-  LDA.l Manta_Phase2 : BEQ +
-    ; Storm: no new orb while a strike or the vortex is on (one demand at a time).
-    LDA.l Manta_VortexTmr : ORA.l Manta_BoltTmr : BEQ .yes
-    PLA : BRA .no
-  +
-  PLA : BNE .gale
-  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCC .yes2
-  BRA .no
-  .gale
-  LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCS .yes2
-  .no
-  LDA.b #30 : STA.l Manta_Timer, X
-  CLC
-  RTL
-  .yes
-  PLA
-  .yes2
-  SEC
-  RTL
-}
-
 ; Link over open sky (from Manta_UpdateRidePhysics; M=8, X = boss slot, DBR as
 ; the boss code). Before combat (arrival) he is set down on the Mother's back.
 ; In combat the patch under him is pit again and the native pit fall (1 heart)
@@ -296,13 +269,14 @@ Manta_ShapeHit:
     LSR #3 : STA.b $04                  ; row 0..5
     ; scawful 2026-11-30: "when the blue manta turns to its side and dips link
     ; should get less collision space". The shape follows the drawn pose
-    ; (Manta_PickPoseTile): Charge 1 / Recover 4 = Bank (on her side, narrow and
-    ; lopsided), Staggered 2 = Under (belly up), else Hover/Spread.
+    ; (Manta_PickPoseTile): Charge 1 / Dive 6 = Bank (on her side, narrow and
+    ; lopsided), Staggered 2 = Under (belly up), else Hover/Spread. Bank
+    ; only for a real attack: Charge 1 and Dive 6 (not Recover).
     LDA.l Manta_State+1 : AND.w #$00FF
-    CMP.w #$0002 : BNE +
+    CMP.w #!MState_Staggered : BNE +
       LDA.w #24 : BRA .gale_pose
-    + CMP.w #$0001 : BEQ .gale_bank
-    CMP.w #$0004 : BEQ .gale_bank
+    + CMP.w #!MState_Charge : BEQ .gale_bank
+    CMP.w #!MState_Dive : BEQ .gale_bank
       LDA.w #0 : BRA .gale_pose
     .gale_bank
       LDA.w #12
@@ -540,78 +514,6 @@ D8Intro_LandGate:
   RTL
 }
 
-; ---- Moved from d8_boss_ground.asm (bank $77 tail is full). ----
-; Sprite_D8Boss_Draw combat (after the minis). M=8 X=8, DBR=$2E. 6 OAM slots
-; from region C while a strike is live.
-Manta_DrawBolt_Long:
-{
-  LDA.l Manta_BoltTmr : BNE + : RTL : +
-  PHX : PHY
-  JSL Manta_BoltCenter_Long
-  REP #$20
-  LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
-  LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
-  SEP #$20
-  LDA.l Manta_BoltTmr : CMP.b #!Bolt_Strike+1 : BCS + : BRL .strike : +
-    LDA.b #$AA : STA.b $08               ; ring
-    LDA.b #$2D : STA.b $0C               ; SP-6 gold (wing drafts are SP-3 blue)
-    JSR Manta_BoltEmit
-    LDA.l Manta_BoltTmr : CMP.b #!Bolt_Steady : BCC .reticle
-    LDA.b $1A : AND.b #$02 : BNE .reticle : BRL .done
-    .reticle
-    ; Corner offset d = 8 + (timer - 8) / 2; 8x8 corner tiles of the star.
-    LDA.l Manta_BoltTmr : SEC : SBC.b #!Bolt_Strike : LSR A : CLC : ADC.b #$08 : STA.b $0A
-    LDA.b #$2B : STA.b $0C               ; SP-5 flash
-    LDX.b #$03
-    .corner
-      REP #$20
-      LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0004 : STA.b $04
-      LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0004 : STA.b $06
-      LDA.b $0A : AND.w #$00FF : STA.b $0E
-      TXA : AND.w #$0001 : BNE +
-        LDA.b $04 : SEC : SBC.b $0E : BRA ++
-      + : LDA.b $04 : CLC : ADC.b $0E
-      ++ : STA.b $04
-      TXA : AND.w #$0002 : BNE +
-        LDA.b $06 : SEC : SBC.b $0E : BRA ++
-      + : LDA.b $06 : CLC : ADC.b $0E
-      ++ : STA.b $06
-      SEP #$20
-      LDA.l Manta_BoltCornerChr, X : STA.b $08
-      JSR Manta_BoltEmit8
-      DEX : BPL .corner
-    BRA .done
-  .strike
-    LDA.b #$C8 : STA.b $08               ; burst at the spot
-    LDA.b #$2B : STA.b $0C
-    JSR Manta_BoltEmit
-    LDX.b #$04
-    .bolt
-      REP #$20
-      LDA.b $06 : SEC : SBC.w #$0010 : STA.b $06
-      SEP #$20
-      LDA.b #$AC : STA.b $08             ; forked spine, flipped per piece and frame
-      TXA : EOR.b $1A : AND.b #$01 : ASL #6 : ORA.b #$2B : STA.b $0C
-      JSR Manta_BoltEmit
-      DEX : BNE .bolt
-  .done
-  PLY : PLX
-  RTL
-}
-
-Manta_BoltCornerChr: db $A8, $A9, $B8, $B9 ; TL, TR, BL, BR quarter of the star
-
-; One piece: $04/$06 screen X/Y (words), $08 tile, $0C props, into the boss's
-; OAM block (slot $0D; Manta_EmitOamSized clips and caps). Clobbers Y.
-Manta_BoltEmit8:
-  STZ.b $09
-  BRA Manta_BoltEmitSized
-Manta_BoltEmit:
-  LDA.b #$02 : STA.b $09
-Manta_BoltEmitSized:
-  JSL Manta_EmitOamSized_Long|$800000
-  RTS
-
 ; BGR15. Room sky: $7EAF, $7FD3, $7FF7 (!SKY_ROOM_COLOR1-3).
 Manta_EclipseSky: dw $2866, $34A9, $450D ; dim violet
 Manta_StormSky:  dw $38E6, $4D8B, $5E51 ; navy, slate, grey-blue
@@ -706,4 +608,567 @@ Manta_KeepLinkOnCarrier_Long:
   +
   PLA : PLP
   RTL
+}
+
+; =========================================================
+; Phase patterns, telegraphs and weak-point cues (scawful 2026-11-30: "help
+; improve the gameplay further ... telegraphing of attacks, light beams and
+; mirror shield reflection, different attack patterns").
+;   calm, Mother here:  her orbs and Mirror Eclipse (tracking and sweeping
+;                       beams in turn); the Gale's only attack is the dive pass.
+;   calm, Mother away:  the Gale alternates orb shots and dive passes.
+;   storm, Gale left:   figure-8 orbit, 2-orb volleys and chained dive passes
+;                       (there and back), in turn.
+;   storm, Mother left: sweeping beam, strike lines (3 in turn), vortex, minis.
+; One demand at a time: no dive while a beam, strike or vortex is live, and
+; none of those (nor the Mother's orbs) while the Gale dives.
+; Every damaging attack tells >= 30 f and shows where it lands.
+; ---------------------------------------------------------
+
+!Dive_Tell      = 40                   ; calm: run to the edge, bank, row markers
+!Dive_TellStorm = 32
+!Dive_TellChain = 30                   ; the storm's pass back
+!Dive_RowLo     = $0030                ; dive row limits (local Y)
+!Dive_RowHi     = $00B8
+
+; Fight start (Manta_FxCombat_Long, first combat frame). M=8 X=8; X kept.
+Manta_PatternsReset_Long:
+{
+  PHX
+  LDX.b #TwinMantas_WramEnd-Manta_DiveT-1
+  LDA.b #$00
+  .clr
+    STA.l Manta_DiveT, X
+    DEX : BPL .clr
+  LDA.b #$01 : STA.l Manta_EclMode     ; the first eclipse toggles to 0 = tracking
+  PLX
+  RTL
+}
+
+; Entry M=8 X=8, A = X = manta (0 Mother, 1 Gale), from the orbit state when
+; its timer is out. Exit: carry set = charge an orb now. Carry clear: either a
+; dive pass started (Gale) or wait (Manta_Timer,X = 30). X kept.
+Manta_MayCharge_Long:
+{
+  CPX.b #$01 : BEQ .gale
+  LDA.l Manta_Phase2 : BEQ .m_calm
+    LDA.l Manta_VortexTmr : ORA.l Manta_BoltTmr : ORA.l Manta_EclTmr : BNE .no
+    BRA .yes
+  .m_calm
+  LDA.l Manta_EclTmr : BNE .no
+  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .no
+  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCC .yes
+  BRA .no
+  .gale
+  LDA.l Manta_Phase2 : BEQ .g_calm
+    LDA.l Manta_VortexTmr : ORA.l Manta_BoltTmr : BNE .no
+    BRA .g_pick
+  .g_calm
+  LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCS .g_pick
+    ; Mother here: the Gale only dives (no Gale orbs while she is here).
+    JSR Manta_TryDive : BCS .started
+    BRA .no
+  .g_pick
+  ; Free to attack: orb and dive pass in turn (an orb when no pass is possible).
+  LDA.l Manta_GaleNext : BEQ .yes
+  JSR Manta_TryDive : BCS .started
+  .yes
+  SEC
+  RTL
+  .started
+  CLC
+  RTL
+  .no
+  LDA.b #30 : STA.l Manta_Timer, X
+  CLC
+  RTL
+}
+
+; Starts a dive pass on Link's row (X = 1). Not while he rides the Gale (she
+; fires orbs then) or another attack is live. Carry set = started. M=8.
+Manta_TryDive:
+{
+  LDA.l Manta_RideState : CMP.b #$02 : BEQ .no
+  LDA.l Manta_EclTmr : ORA.l Manta_BoltTmr : ORA.l Manta_VortexTmr : BNE .no
+  LDA.l Manta_State+0 : CMP.b #!MState_Charge : BEQ .no
+  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BEQ .no
+  JSR Manta_DiveRow
+  ; From the far side of the arena, so the pass comes at him.
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_OriginX : CMP.w #$0080
+  SEP #$20
+  LDA.b #$FF : BCC + : LDA.b #$01 : +
+  STA.l Manta_DiveDir
+  LDA.l Manta_Phase2 : STA.l Manta_DiveLeft ; storm: one pass back after this
+  LDA.l Manta_Phase2 : BEQ + : LDA.b #!Dive_TellStorm : BRA ++ : + : LDA.b #!Dive_Tell : ++
+  STA.l Manta_DiveT
+  LDA.b #!MState_Dive : STA.l Manta_State+1
+  LDA.b #$1E : STA.w $012F             ; SFX3.1E wing flapping
+  SEC
+  RTS
+  .no
+  CLC
+  RTS
+}
+
+; Manta_DiveY = Link's centre row, kept inside the arena. M=8 in/out.
+Manta_DiveRow:
+{
+  REP #$20
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.l Manta_OriginY
+  CMP.w #!Dive_RowLo : BCS + : LDA.w #!Dive_RowLo : +
+  CMP.w #!Dive_RowHi : BCC + : LDA.w #!Dive_RowHi : +
+  CLC : ADC.l Manta_OriginY : STA.l Manta_DiveY
+  SEP #$20
+  RTS
+}
+
+; The Gale's dive state (Manta_TickOne, X = 1, M=8). Tell (Manta_DiveT > 0):
+; she runs to the start edge on the dive row, banked, while three markers
+; blink along the row (Manta_DrawHazardCues_Long). Dash (Manta_DiveT = 0):
+; 5 px/f (storm 6) across to the far edge; her banked body hits Link once
+; (1 heart) unless he rides her, is in the air (Roc's Cape) or left the row.
+; A Cape jump that comes down on her back as she passes boards her.
+Manta_DiveTick_Long:
+{
+  PHX : PHY
+  LDA.l Manta_DiveT : BEQ .dash
+    DEC A : STA.l Manta_DiveT
+    LDA.l Manta_DiveDir : BMI .from_right
+      REP #$20 : LDA.w #$0018 : BRA .edge
+    .from_right
+      REP #$20 : LDA.w #$00E8
+    .edge
+    CLC : ADC.l Manta_OriginX : STA.l Manta_X+2
+    LDA.l Manta_DiveY : STA.l Manta_Y+2
+    SEP #$20
+    LDA.l Manta_DiveT : BEQ + : BRL .out : +
+      LDA.b #$06 : STA.w $012F         ; SFX3.06 swoosh: the dash
+    BRL .out
+  .dash
+  LDA.l Manta_Phase2 : CLC : ADC.b #$05 : STA.b $00 : STZ.b $01
+  LDA.l Manta_DiveDir : BPL +
+    REP #$20 : LDA.b $00 : EOR.w #$FFFF : INC A : STA.b $00 : SEP #$20
+  +
+  REP #$20
+  LDA.l Manta_X+2 : CLC : ADC.b $00 : STA.l Manta_X+2
+  LDA.l Manta_DiveY : STA.l Manta_Y+2
+  LDA.l Manta_X+2 : SEC : SBC.l Manta_OriginX
+  CMP.w #$0010 : BCC .far_edge         ; (left of the arena wraps high)
+  CMP.w #$00F0 : BCS .far_edge
+  SEP #$20
+  JSR Manta_DiveHitsLink
+  BRA .out
+  .far_edge
+  SEP #$20
+  LDA.l Manta_DiveLeft : AND.b #$7F : BEQ .done
+    DEC A : STA.l Manta_DiveLeft       ; also clears the hit bit
+    LDA.l Manta_DiveDir : EOR.b #$FF : INC A : STA.l Manta_DiveDir
+    JSR Manta_DiveRow
+    LDA.b #!Dive_TellChain : STA.l Manta_DiveT
+    LDA.b #$1E : STA.w $012F
+    BRA .out
+  .done
+  LDA.b #!MState_Orbit : STA.l Manta_State+1
+  LDA.b #$00 : STA.l Manta_GaleNext
+  ; Cooldown: 150 f while the Mother is here (calm), else 60 f.
+  LDA.b #60
+  PHA
+  LDA.l Manta_Phase2 : BNE +
+  LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCS +
+    PLA : LDA.b #150 : PHA
+  +
+  PLA : STA.l Manta_Timer+1
+  .out
+  PLY : PLX
+  RTL
+}
+
+; Dash frame: the Gale's banked body (its ride shape + !Manta_Slack) against
+; Link's centre. Once per pass (Manta_DiveLeft bit 7). M=8.
+Manta_DiveHitsLink:
+{
+  LDA.l Manta_DiveLeft : BMI .out
+  LDA.l Manta_RideState : CMP.b #$02 : BEQ .out
+  LDA.b $5B : CMP.b #$02 : BCS .out    ; falling
+  LDA.b $24 : BMI + : CMP.b #$06 : BCS .out : + ; airborne (Cape jump/glide)
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.b $20 : CLC : ADC.w #$000C : STA.b $02
+  LDY.b #$01
+  LDA.w #!Manta_Slack : JSL Manta_PointHitsBody_Long
+  SEP #$20
+  BCC .out
+    LDA.l Manta_DiveLeft : ORA.b #$80 : STA.l Manta_DiveLeft
+    LDX.w $0FA0
+    LDA.b #$04 : STA.w SprBump, X      ; bump class 4: one heart (as the orbs)
+    JSL Sprite_AttemptDamageToPlayerPlusRecoil
+    JSL Manta_KeepLinkOnCarrier_Long
+  .out
+  RTS
+}
+
+; After an orb leaves (Manta_TickOne, X = manta, M=8). Gale: the next attack
+; is a dive pass. Storm Gale: the first orb of a volley charges 12 f more for
+; a second one at Link's new spot; carry set = still charging. X kept.
+Manta_AfterOrb_Long:
+{
+  CPX.b #$01 : BNE .no
+  LDA.b #$01 : STA.l Manta_GaleNext
+  LDA.l Manta_Phase2 : BEQ .no
+  LDA.l Manta_Volley : BNE .second
+    LDA.b #$01 : STA.l Manta_Volley
+    LDA.b #12 : STA.l Manta_Timer+1
+    SEC
+    RTL
+  .second
+  LDA.b #$00 : STA.l Manta_Volley
+  .no
+  CLC
+  RTL
+}
+
+; Storm Gale orbit (after Manta_UpdateOrbitPos, X = manta, M=8): Y follows
+; sin(2p) instead, so her path is a figure-8 across the arena. Scratch $00.
+Manta_StormOrbit_Long:
+{
+  CPX.b #$01 : BNE .out
+  LDA.l Manta_Phase2 : BEQ .out
+  PHX
+  LDA.l Manta_Angle+1 : LSR #2 : ASL A : AND.b #$3F : TAX ; 2p
+  LDA.l Manta_OrbitDX, X
+  REP #$20
+  AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080 ; -104..104
+  CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A : STA.b $00 ; /4
+  CMP.w #$8000 : ROR A : CLC : ADC.b $00                ; 3/8: -39..39
+  CLC : ADC.w #$0078
+  CLC : ADC.l Manta_OriginY : STA.l Manta_Y+2
+  SEP #$20
+  PLX
+  .out
+  RTL
+}
+
+; Staggered Gale (Manta_TickOne, X = 1, M=8): she comes alongside the ground
+; Link stands on (Mother or pad), 34 px to the arena-centre side with her
+; widest rows at his feet, so his sword reaches her core. On her back or in
+; the air: she holds where she is.
+Manta_GaleStaggerSpot_Long:
+{
+  LDA.l Manta_RideState : CMP.b #$01 : BEQ .beside
+  CMP.b #$03 : BEQ .beside
+  RTL
+  .beside
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_OriginX
+  CMP.w #$0080 : BCS .left
+    CLC : ADC.w #34 : BRA .clamp
+  .left
+    SEC : SBC.w #34
+  .clamp
+  CMP.w #$0028 : BCS + : LDA.w #$0028 : +
+  CMP.w #$00D8 : BCC + : LDA.w #$00D8 : +
+  CLC : ADC.l Manta_OriginX : STA.l Manta_X+2
+  LDA.b $20 : CLC : ADC.w #$000A : STA.l Manta_Y+2
+  SEP #$20
+  RTL
+}
+
+; Gale body props (Manta_DrawOneManta, M=8): hit flash 2/2; staggered, a 2 f
+; white pulse every 16 f, then 4/4 blinking for the last 40 f before she
+; recovers. Out: A = props. X/Y kept.
+Manta_GaleProps_Long:
+{
+  LDA.l Manta_Flash+1 : BEQ .stag
+    LDA.b $1A : AND.b #$02 : BNE .flash
+  .stag
+  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BNE .plain
+  LDA.l Manta_Timer+1 : CMP.b #40 : BCS .pulse
+    LDA.b $1A : AND.b #$04 : BNE .flash
+    BRA .plain
+  .pulse
+  LDA.b $1A : AND.b #$0F : CMP.b #$02 : BCC .flash
+  .plain
+  LDA.b #!MProp_Gale
+  RTL
+  .flash
+  LDA.b #!MProp_Flash
+  RTL
+}
+
+; Staggered Gale: her weak-point core (gold / white, 8 f each) over her centre
+; in front of the body: "strike here". Blinks 4/4 for the last 40 f.
+; $00/$02 = her screen centre (kept). Uses $04-$09/$0C; Y changed.
+Manta_GaleCore_Long:
+{
+  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BNE .out
+  LDA.l Manta_Timer+1 : CMP.b #40 : BCS +
+    LDA.b $1A : AND.b #$04 : BEQ .out
+  +
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #$0008 : STA.b $04
+  LDA.b $02 : SEC : SBC.w #$0008 : STA.b $06
+  SEP #$20
+  LDA.b #!MTile_OrbRefl : STA.b $08
+  LDA.b #$02 : STA.b $09
+  LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #!MProp_Flash : BRA ++ : + : LDA.b #!MProp_Solar : ++
+  STA.b $0C
+  JSL Manta_EmitOamSized_Long|$800000
+  .out
+  RTL
+}
+
+; Mother's eye props (Manta_DrawMotherDorsalEye, $08 = tile, M=8). Hit flash
+; 2/2. Staggered: gold / white every 8 f, blinking 4/4 for the last 40 f before
+; she recovers. Out: carry clear = not drawn this frame; else A = props.
+Manta_EyeProps_Long:
+{
+  LDA.l Manta_Flash+0 : BEQ +
+    LDA.b $1A : AND.b #$02 : BNE .flash
+    BRA .solar
+  +
+  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BNE .solar
+  LDA.l Manta_Timer+0 : CMP.b #40 : BCS +
+    LDA.b $1A : AND.b #$04 : BEQ .hide
+  +
+  LDA.b $1A : AND.b #$08 : BNE .flash
+  .solar
+  LDA.b #!MProp_Solar
+  SEC
+  RTL
+  .flash
+  LDA.b #!MProp_Flash
+  SEC
+  RTL
+  .hide
+  CLC
+  RTL
+}
+
+; A Mini Gyorg's props (Manta_DrawMinisAndCharge, Y = mini, M=8): it flashes
+; 2/2 for the last 30 f it circles before it swoops. X/Y kept.
+Manta_MiniProps_Long:
+{
+  PHX
+  TYX
+  LDA.l Manta_MiniState, X : CMP.b #$01 : BNE .plain ; !MiniSt_Circle
+  LDA.l Manta_MiniTimer, X : CMP.b #30 : BCS .plain
+  LDA.b $1A : AND.b #$02 : BEQ .plain
+    PLX
+    LDA.b #!MProp_Flash
+    RTL
+  .plain
+  PLX
+  LDA.b #!MProp_Gale
+  RTL
+}
+
+; Enemy orb vs Link (Manta_UpdateOrbs, M=8, X = orb*2, Y = orb). A Mirror
+; Shield facing the orb meets it !Manta_ShieldR px before it would touch him;
+; otherwise it hits at its drawn radius + !Manta_Slack (d8_boss.asm).
+; Out: carry clear = no contact; carry set with A = 0 reflect, 1 hit. X/Y
+; kept; scratch $0A/$0C.
+Manta_OrbVsLink_Long:
+{
+  REP #$20
+  LDA.l Manta_OrbX, X : SEC : SBC.b $22 : SEC : SBC.w #$0008
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #!Manta_OrbR+!Manta_Slack+!Manta_ShieldR : BCS .none
+  STA.b $0A
+  LDA.l Manta_OrbY, X : SEC : SBC.b $20 : SEC : SBC.w #$000C
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #!Manta_OrbR+!Manta_Slack+!Manta_ShieldR : BCS .none
+  STA.b $0C
+  SEP #$20
+  JSR Manta_CanMirrorReflect : BCC .no_shield
+    LDA.b #$00
+    SEC
+    RTL
+  .no_shield
+  REP #$20
+  LDA.b $0A : CMP.w #!Manta_OrbR+!Manta_Slack : BCS .none
+  LDA.b $0C : CMP.w #!Manta_OrbR+!Manta_Slack : BCS .none
+  SEP #$20
+  LDA.b #$01
+  SEC
+  RTL
+  .none
+  SEP #$20
+  CLC
+  RTL
+}
+
+; Entry: X = orb*2, M=8. Out: carry set if the Mirror Shield ($7EF35A == 3)
+; faces the orb: it is on his shield side of his centre, with a few px of
+; tolerance (so one coming in at an angle still bounces). Not while swinging,
+; hidden, recoiling or inhaling. Y kept. (Moved from d8_boss_draw.asm.)
+Manta_CanMirrorReflect:
+{
+  LDA.l $7EF35A : CMP.b #$03 : BNE .no
+  LDA.b $3C : ORA.b $4B : ORA.b $4D : BNE .no
+  LDA.w !Manta_GustState : BNE .no
+  LDA.b $2F : AND.b #$06
+  BEQ .face_up
+  CMP.b #$02 : BEQ .face_down
+  CMP.b #$04 : BEQ .face_left
+    REP #$20 : LDA.b $22 : CLC : ADC.w #$0004 : CMP.l Manta_OrbX, X : SEP #$20
+    BCC .yes : BEQ .yes : BRA .no
+  .face_left                           ; orb left of Link's shield side (OrbX <= $22+12)
+    REP #$20 : LDA.b $22 : CLC : ADC.w #12 : CMP.l Manta_OrbX, X : SEP #$20
+    BCS .yes : BRA .no
+  .face_up                             ; orb above (OrbY <= $20+16): one from above is
+    REP #$20 : LDA.b $20 : CLC : ADC.w #16 : CMP.l Manta_OrbY, X : SEP #$20 ; first met above his top
+    BCS .yes : BRA .no
+  .face_down
+    REP #$20 : LDA.b $20 : CLC : ADC.w #$0006 : CMP.l Manta_OrbY, X : SEP #$20
+    BCC .yes : BEQ .yes
+  .no
+  CLC
+  RTS
+  .yes
+  SEC
+  RTS
+}
+
+; Sword on an armored or unstaggered Manta (Manta_CheckSwordAndContact, X =
+; manta, $00/$02 = blade tip, M=8): a clink and a spark at the tip, at most
+; once per 20 f. X/Y kept.
+Manta_Tink_Long:
+{
+  LDA.l Manta_TinkTmr : BNE .out
+  LDA.b #20 : STA.l Manta_TinkTmr
+  REP #$20
+  LDA.b $00 : STA.l Manta_TinkX
+  LDA.b $02 : STA.l Manta_TinkY
+  SEP #$20
+  LDA.b #$05 : STA.w $012E             ; SFX2.05 clink
+  .out
+  RTL
+}
+
+; ---------------------------------------------------------
+; Telegraph draw (Sprite_D8Boss_Draw combat, after the strike, before the
+; Mantas: hazards in front). M=8 X=8, DBR = the boss bank. Pieces:
+;   orb charge, per charging Manta: 1. At the orb's spawn point (above Link
+;     when he stands at point blank). The small charge glow for the first
+;     part, the full orb from 20 f out, flashing 2/2 for the last 12 f.
+;   dive row: 3 wing-draft markers along the row, pointing the dash's way,
+;     blinking 4/4, steady for the last 12 f of the tell.
+; ---------------------------------------------------------
+Manta_DrawHazardCues_Long:
+{
+  PHX : PHY
+  LDY.b #$00
+  .chg
+    TYX
+    LDA.l Manta_State, X : CMP.b #!MState_Charge : BNE .chg_next
+    LDA.l Manta_Timer, X : STA.b $0E
+    LDA.b #!MProp_Solar : STA.b $0C
+    LDA.b #!MTile_OrbSolar : STA.b $0F
+    CPY.b #$00 : BEQ +
+      LDA.b #!MProp_Gale : STA.b $0C
+      LDA.b #!MTile_OrbGale : STA.b $0F
+    +
+    LDA.b $0E : CMP.b #20 : BCC .grown
+      LDA.b #!MTile_OrbCharge : STA.b $0F
+      BRA .tile_ok
+    .grown
+    CMP.b #12 : BCS .tile_ok
+      LDA.b $1A : AND.b #$02 : BEQ .tile_ok
+      LDA.b #!MProp_Flash : STA.b $0C
+    .tile_ok
+    LDA.b $0F : STA.b $08
+    TYA : ASL A : TAX
+    PHY
+    REP #$20
+    LDA.l Manta_X, X : STA.b $00
+    LDA.l Manta_Y, X : CLC : ADC.w #$0008 : STA.b $02
+    JSL Manta_OrbSpawnPoint_Long
+    LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
+    LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+    SEP #$20
+    LDA.b #$02 : STA.b $09
+    JSL Manta_EmitOamSized_Long|$800000
+    PLY
+    .chg_next
+    INY : CPY.b #$02 : BCS + : BRL .chg : +
+
+  ; Dive row markers (tell only).
+  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BNE .done
+  LDA.l Manta_DiveT : BEQ .done
+  CMP.b #12 : BCC .steady
+    LDA.b $1A : AND.b #$04 : BEQ .done
+  .steady
+  LDA.b #!MTile_WingDraft : STA.b $08
+  LDA.b #$02 : STA.b $09
+  LDA.l Manta_DiveDir : ASL A           ; carry = dashing left: flip
+  LDA.b #!MProp_Flash : BCC + : ORA.b #$40 : +
+  STA.b $0C
+  LDX.b #$02
+  .mark
+    REP #$20
+    LDA.l .mark_x, X : AND.w #$00FF : CLC : ADC.l Manta_OriginX : SEC : SBC.b $E2 : STA.b $04
+    LDA.l Manta_DiveY : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+    SEP #$20
+    JSL Manta_EmitOamSized_Long|$800000
+    DEX : BPL .mark
+  .done
+  PLY : PLX
+  RTL
+  .mark_x : db $38, $78, $B8               ; left edges: centres at local $40/$80/$C0
+}
+
+; ---------------------------------------------------------
+; Cosmetic pieces (Sprite_D8Boss_Draw combat, last: these are the only pieces
+; that can fall past the 32-slot block). M=8 X=8.
+;   reflected orb trail: 1 per Mirror-reflected orb (state 2), even frames
+;     (flicker), 2 frames of travel behind it: the bounced light.
+;   sword clink spark: 1, the first 8 of Manta_TinkTmr's 20 frames.
+; Also counts Manta_TinkTmr down.
+; ---------------------------------------------------------
+Manta_DrawCosmetic_Long:
+{
+  PHX : PHY
+  LDA.b #$02 : STA.b $09
+  LDA.b $1A : LSR A : BCS .tink
+  LDY.b #$02
+  .orb
+    TYX
+    LDA.l Manta_OrbState, X : CMP.b #$02 : BNE .orb_next
+    LDA.l Manta_OrbVX, X : JSR .twice : STA.b $0A
+    LDA.l Manta_OrbVY, X : JSR .twice : STA.b $0E
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.b $0A : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080 : STA.b $0A
+    LDA.l Manta_OrbX, X : SEC : SBC.b $0A : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
+    LDA.b $0E : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080 : STA.b $0E
+    LDA.l Manta_OrbY, X : SEC : SBC.b $0E : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+    SEP #$20
+    LDA.b #!MTile_OrbCharge : STA.b $08
+    LDA.b #!MProp_Draft : STA.b $0C
+    PHY
+    JSL Manta_EmitOamSized_Long|$800000
+    PLY
+    .orb_next
+    DEY : BPL .orb
+  .tink
+  LDA.l Manta_TinkTmr : BEQ .done
+  DEC A : STA.l Manta_TinkTmr
+  CMP.b #12 : BCC .done
+    REP #$20
+    LDA.l Manta_TinkX : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
+    LDA.l Manta_TinkY : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+    SEP #$20
+    LDA.b #!MTile_OrbCharge : STA.b $08
+    LDA.b #!MProp_Flash : STA.b $0C
+    LDA.b #$02 : STA.b $09
+    JSL Manta_EmitOamSized_Long|$800000
+  .done
+  PLY : PLX
+  RTL
+
+  ; M=8: A = signed px/f -> twice that (signed byte).
+  .twice
+  ASL A
+  RTS
 }

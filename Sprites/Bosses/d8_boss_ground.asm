@@ -332,6 +332,7 @@ Manta_FxCombat_Long:
 {
   LDA.l BossFx_HostStage : BNE .started
     JSL BossKit_Reset|$800000                  ; quake/meter may hold another fight's bytes
+    JSL Manta_PatternsReset_Long|$800000       ; dive, volley, clink, beam/strike modes
     LDA.b #$00 : STA.l Manta_BoltTmr : STA.l Manta_VortexTmr : STA.l Manta_EclTmr
     LDA.b #60  : STA.l Manta_BoltCool
     LDA.b #150 : STA.l Manta_EclCool     ; first eclipse ~5 s in
@@ -368,12 +369,16 @@ Manta_FxCombat_Long:
     BRA .tick
   .storm
   CMP.b #$02 : BNE .tick
+  ; Storm with the Gale down: the Mother keeps her beam (always the sweep).
+  LDA.l Manta_HP+1 : BNE +
+    PHY : JSR Manta_EclipseStep : PLY
+  +
   JSR Manta_VortexStep
   LDA.l Manta_VortexTmr : BNE .tick    ; no strikes or lightning inside a vortex
-  JSR Manta_BoltStep
+  JSL Manta_BoltStep_Long|$800000
   ; Ambient lightning (no marker, no damage) once the storm colours have
-  ; settled and no strike is live.
-  LDA.l Manta_BoltTmr : BNE .tick
+  ; settled and no strike or beam is live.
+  LDA.l Manta_BoltTmr : ORA.l Manta_EclTmr : BNE .tick
   LDA.l BossFx_PalCount : BNE .tick
   LDA.b $1A : BEQ .flash
   CMP.b #$A0 : BNE .tick
@@ -412,6 +417,9 @@ Manta_FxGolden:
 }
 
 ; Sky goes white and decays back to the storm colours; thunder + small quake. M=8 X=8.
+Manta_SkyFlash_Long:
+  JSR Manta_SkyFlash
+  RTL
 Manta_SkyFlash:
 {
   PHY
@@ -707,6 +715,12 @@ Manta_GaleTarget:
   LDA.l Manta_Y+2 : STA.b $02
   LDA.w #$0004 : STA.b $04
   SEP #$20
+  ; Dive pass (bank $76): it sets its own path; 8 px/f lets the dash through
+  ; and the tell's run to the edge; it finishes before any tell below.
+  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BNE +
+    LDA.b #$08 : STA.b $04
+    RTS
+  +
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BNE .out
     REP #$20
     LDA.l Manta_MPosY : CLC : ADC.w #$0008 : STA.b $02
@@ -927,6 +941,7 @@ Manta_EclipseStep:
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCS .wait ; not while she leaves or is away
   LDA.l Manta_RideState : BEQ .wait    ; Link is on some ground
   LDA.l BossFx_PalCount : BNE .wait
+  JSL Manta_EclMayArm_Long|$800000 : BCC .wait ; one demand at a time (strike, vortex, dive)
   ; No BossKit_CanSpend gate: the column is a fixed 7-byte HDMA table and the
   ; calm stage sits over the soft line most frames, so the gate never opens.
   PHY
@@ -942,6 +957,7 @@ Manta_EclipseStep:
   LDA.l $7EC5E6 : STA.l Manta_EclSky+4
   LDA.l Manta_X+0 : STA.l Manta_EclX   ; the light starts over the eye
   SEP #$20
+  JSL Manta_EclPickMode_Long|$800000   ; tracking / sweeping beam, in turn
   LDA.b #$00 : STA.l Manta_EclFlags
   LDA.b #!Ecl_Total : STA.l Manta_EclTmr
   PHY
@@ -960,29 +976,16 @@ Manta_EclipseStep:
   CMP.b #!Ecl_Tell+1 : BCC + : RTS : +
   CMP.b #!Ecl_Fade+1 : BCS + : BRL .fade : +
 
-  ; Tell and beam: the light tracks Link (2 px/f, then 1 px/f).
-  LDY.b #$02
-  CMP.b #!Ecl_Beam+1 : BCS + : LDY.b #$01 : +
-  STY.b $04 : STZ.b $05
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_EclX
-  BEQ .tracked
-  BMI .go_left
-    CMP.b $04 : BCC + : LDA.b $04 : +
-    BRA .step
-  .go_left
-    EOR.w #$FFFF : INC A
-    CMP.b $04 : BCC + : LDA.b $04 : +
-    EOR.w #$FFFF : INC A
-  .step
-  CLC : ADC.l Manta_EclX : STA.l Manta_EclX
-  .tracked
-  SEP #$20
+  ; Tell and beam: the light moves (Manta_EclMove_Long: tracks Link or sweeps;
+  ; it holds still for the last 12 f of the tell so the column is readable).
+  JSL Manta_EclMove_Long|$800000
 
   LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+1 : BCC .beam
-    ; Tell: 2 px gold line, pulsing.
+    ; Tell: 2 px gold line, pulsing; steady and bright once it locks.
     LDA.b #14 : STA.b $00 : LDA.b #11 : STA.b $01 : LDA.b #4 : STA.b $02
+    LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+13 : BCC ++
     LDA.b $1A : AND.b #$04 : BEQ +
+    ++
       LDA.b #22 : STA.b $00 : LDA.b #17 : STA.b $01 : LDA.b #7 : STA.b $02
     +
     JSL BossFx_ColumnColor|$800000
@@ -1042,13 +1045,14 @@ Manta_EclipsePlace:
   RTS
 }
 
-; Beam frames. $06 = half width. X = boss slot.
+; Beam frames. $06 = half width (the drawn column is 2 x $06 wide); a hit is
+; Link's centre within it + !Manta_Slack. X = boss slot.
 Manta_EclipseHit:
 {
   LDA.l Manta_EclFlags : BNE .out
   LDA.b $5B : CMP.b #$02 : BCS .out    ; falling
   LDA.b $24 : BMI + : CMP.b #$06 : BCS .out : + ; airborne (Cape jump/glide)
-  LDA.b $06 : CLC : ADC.b #$04 : STA.b $00 : STZ.b $01
+  LDA.b $06 : CLC : ADC.b #!Manta_Slack : STA.b $00 : STZ.b $01
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_EclX
   BPL + : EOR.w #$FFFF : INC A : +
@@ -1062,10 +1066,12 @@ Manta_EclipseHit:
   LDA.w !Manta_GustState : BNE .burn
     LDA.b #$02 : STA.l Manta_EclFlags
     JSR Manta_EclipseReflect
-    LDA.b #$06 : STA.w $012E           ; reflect ping (as the orbs)
+    JSL Manta_EclReflectFx_Long|$800000 ; flash, sword-beam ring, quake
     LDA.b #!Ecl_Fade+1 : STA.l Manta_EclTmr ; the beam breaks
     RTS
   .burn
+  ; Grace: the first 6 beam frames only reflect (time to face up).
+  LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam-5 : BCS .out
   LDA.b #$01 : STA.l Manta_EclFlags
   LDA.b #$05 : STA.w SprBump, X        ; bump class 5: 2 hearts (green mail)
   PHX
@@ -1138,7 +1144,8 @@ Manta_VortexStep:
     LDA.l Manta_VortexCool : DEC A : STA.l Manta_VortexCool
     RTS
   .arm
-  LDA.l Manta_BoltTmr : BNE .wait      ; a strike finishes first
+  LDA.l Manta_BoltTmr : ORA.l Manta_EclTmr : BNE .wait ; a strike or a beam finishes first
+  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .wait
   LDA.l BossFx_PalCount : BNE .wait    ; and its flash
   LDA.l Manta_RideState : CMP.b #$01 : BEQ .lock
   CMP.b #$02 : BEQ .lock
@@ -1205,112 +1212,5 @@ Manta_VortexStep:
   RTS
 }
 
-; ---------------------------------------------------------
-; Storm strike (stage 2): the Mother calls lightning onto the spot where Link
-; stands on a Manta's back. The marker rides that Manta, so walking off the
-; spot (or a Roc's Cape jump/glide) dodges it.
-;   tell   36 f: gold ring on the spot and four star corners that close in
-;               from 26 px to 8 px around it (blink 2/2, steady for the last 12 f),
-;               so the reticle shows around Link even while he covers the ring
-;   strike  8 f: bolt column + burst, thunder, quake; 1 heart + recoil if
-;               Link's center is within 14 px and he is on the ground. The sky
-;               flash comes 4 f later, so the bolt reads on the dark storm first
-;   cooldown 110-173 f, and only while Link rides the Mother or the Gale.
-; ---------------------------------------------------------
-
-!Bolt_Total  = 44
-!Bolt_Strike = 8
-!Bolt_Steady = 20
-
-; M=8 X=8, X = boss slot, DBR=$2E.
-Manta_BoltStep:
-{
-  LDA.l Manta_BoltTmr : BNE .live
-  LDA.l Manta_BoltCool : BEQ .arm
-    DEC A : STA.l Manta_BoltCool
-    RTS
-  .arm
-  LDA.l Manta_RideState : CMP.b #$01 : BEQ .lock
-  CMP.b #$02 : BEQ .lock
-  RTS                                  ; wait until Link stands on a Manta
-  .lock
-  DEC A : ASL A : STA.l Manta_BoltCarrier ; 1 -> 0 (Mother), 2 -> 2 (Gale)
-  PHX
-  TAX
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_X, X : STA.l Manta_BoltDX
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.l Manta_Y, X : STA.l Manta_BoltDY
-  SEP #$20
-  PLX
-  LDA.b #!Bolt_Total : STA.l Manta_BoltTmr
-  LDA.b #$2D : STA.w $012E             ; low wind rumble: the storm gathers
-  RTS
-
-  .live
-  ; Carrier gone (its HP hit 0): no strike.
-  PHX
-  LDA.l Manta_BoltCarrier : LSR A : TAX
-  LDA.l Manta_HP, X
-  PLX
-  CMP.b #$00 : BNE +
-    LDA.b #$00 : STA.l Manta_BoltTmr
-    BRA .cool
-  +
-  LDA.l Manta_BoltTmr : DEC A : STA.l Manta_BoltTmr : BEQ .cool
-  CMP.b #!Bolt_Strike-4 : BNE +
-    JSR Manta_SkyFlash                 ; the bolt shows on the dark sky first
-  +
-  CMP.b #!Bolt_Strike : BNE .out
-    LDA.b #$26 : STA.w $012F           ; SFX3.26 lightning
-    LDA.b #$14 : STA.l BossKit_Quake
-    JSR Manta_BoltHitsLink
-  .out
-  RTS
-  .cool
-  LDA.b $1A : AND.b #$3F : CLC : ADC.b #110 : STA.l Manta_BoltCool
-  RTS
-}
-
-; Long entry for Manta_DrawBolt_Long (d8_boss_bank73.asm, another bank).
-Manta_BoltCenter_Long:
-  JSR Manta_BoltCenter
-  RTL
-
-; Out: $00/$02 = strike center (world). M=8 on entry and exit. Keeps X.
-Manta_BoltCenter:
-{
-  PHX
-  LDA.l Manta_BoltCarrier : TAX
-  REP #$20
-  LDA.l Manta_X, X : CLC : ADC.l Manta_BoltDX : STA.b $00
-  LDA.l Manta_Y, X : CLC : ADC.l Manta_BoltDY : STA.b $02
-  SEP #$20
-  PLX
-  RTS
-}
-
-; X = boss slot.
-Manta_BoltHitsLink:
-{
-  LDA.b $5B : CMP.b #$02 : BCS .miss    ; already falling
-  LDA.b $24 : BMI + : CMP.b #$06 : BCS .miss : + ; airborne (Cape jump/glide)
-  JSR Manta_BoltCenter
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00
-  BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #14 : BCS .miss16
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02
-  BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #14 : BCS .miss16
-  SEP #$20
-  LDA.b #$04 : STA.w SprBump, X         ; bump class 4: one heart (as the orbs)
-  PHX
-  JSL Sprite_AttemptDamageToPlayerPlusRecoil
-  PLX
-  JSL Manta_KeepLinkOnCarrier_Long|$800000
-  RTS
-  .miss16
-  SEP #$20
-  .miss
-  RTS
-}
+; Storm strike (stage 2): Manta_BoltStep_Long and its draw live in
+; d8_boss_bank73.asm (bank $76).

@@ -575,6 +575,10 @@
       "source_set": "shared",
       "path": "Sprites/Bosses/d8_boss_bank73.asm"
     },
+    "shared:Sprites/Bosses/d8_boss_storm.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/d8_boss_storm.asm"
+    },
     "shared:Sprites/Bosses/d8_boss_ground.asm": {
       "source_set": "shared",
       "path": "Sprites/Bosses/d8_boss_ground.asm"
@@ -5704,7 +5708,7 @@
     },
     {
       "id": "d8_boss_helpers_bank76_tail",
-      "owner": "Twin Cloud Mantas helpers (rider orbs, bolt draw, palette guards, intro land gate) ($76F060-$76FFFF, wardrobe bank tail)",
+      "owner": "Twin Cloud Mantas helpers (rider orbs, body shapes, phase patterns + telegraphs, palette guards, intro land gate) ($76F060-$76FFFF, wardrobe bank tail)",
       "space": "snes_rom",
       "base": 7794784,
       "size": 4000,
@@ -5723,6 +5727,29 @@
       "anchors": [
         "org $76F060 ; @manifest-org-bank=$76",
         "Manta_CarryRiderOrbs_Long:"
+      ]
+    },
+    {
+      "id": "d8_boss_storm_bank79_tail",
+      "owner": "Twin Cloud Mantas eclipse helpers + storm strike ($79F060-$79FFFF, wardrobe bank tail)",
+      "space": "snes_rom",
+      "base": 7991392,
+      "size": 4000,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only code in the unused tail of wardrobe Bank $79 after its sheet + mail palettes ($79F000..$79F05F).",
+      "reset": "Bounded by assert pc() <= $7A0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/d8_boss_storm.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $79F060 ; @manifest-org-bank=$79",
+        "Manta_EclMayArm_Long:"
       ]
     },
     {

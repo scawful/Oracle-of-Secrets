@@ -111,6 +111,21 @@ endif
 !MState_Hurt        = $03
 !MState_Recover     = $04
 !MState_Dead        = $05
+!MState_Dive        = $06 ; Gale only: banked dive pass across the arena (bank $76)
+
+; One hitbox convention for the whole fight (scawful 2026-11-30: "more
+; consistent hitboxes"). A hit is the drawn shapes touching:
+;   - hazard vs Link: |hazard centre - Link centre ($22+8, $20+12)| < drawn
+;     radius + !Manta_Slack, per axis (orb 6, bolt burst 8, mini 8, beam = its
+;     drawn half width, dive = the Gale's body rows).
+;   - Link's tools vs a Manta: point within her drawn body rows + slack (sword
+;     tip !Manta_Slack, reflected orb !Manta_OrbR).
+;   - Mirror Shield: an orb is met !Manta_ShieldR px before it reaches him.
+!Manta_Slack        = 4
+!Manta_OrbR         = 6
+!Manta_BoltR        = 8
+!Manta_MiniR        = 8
+!Manta_ShieldR      = 6
 
 ; Boss room action phases (SprAction, X)
 !MACT_IntroSeal     = $00
@@ -653,20 +668,21 @@ Manta_MiniCheckHits:
     RTS
   .no_contact
 
-  ; Sword tip (same point as Manta_CheckSwordAndContact): |dx|,|dy| < 14.
+  ; Sword tip (same point as Manta_CheckSwordAndContact): within the mini's
+  ; drawn radius + slack (d8_boss.asm hitbox convention).
   SEP #$20
   LDA.b $3C : ORA.w $037A : BEQ .no_sword
     LDA.b $2F : AND.b #$06 : TAX
     REP #$20
     LDA.b $22 : CLC : ADC.w #$0008 : CLC : ADC.l Manta_SwordOffX, X : SEC : SBC.b $00 : JSR Manta_MiniAbs
-    CMP.w #14 : BCS .no_sword_16
+    CMP.w #!Manta_MiniR+!Manta_Slack : BCS .no_sword_16
     LDA.b $20 : CLC : ADC.w #$000C : CLC : ADC.l Manta_SwordOffY, X : SEC : SBC.b $02 : JSR Manta_MiniAbs
-    CMP.w #14 : BCC .pop
+    CMP.w #!Manta_MiniR+!Manta_Slack : BCC .pop
     .no_sword_16
     SEP #$20
   .no_sword
 
-  ; Mirror-reflected orbs: |dx|,|dy| < 12.
+  ; Mirror-reflected orbs: the two drawn radii touching.
   LDX.b #$00
   .orb
     LDA.w Manta_OrbState, X : CMP.b #$02 : BNE .orb_next
@@ -674,9 +690,9 @@ Manta_MiniCheckHits:
     TXA : ASL A : TAX
     REP #$20
     LDA.w Manta_OrbX, X : SEC : SBC.b $00 : JSR Manta_MiniAbs
-    CMP.w #12 : BCS .orb_miss
+    CMP.w #!Manta_MiniR+!Manta_OrbR : BCS .orb_miss
     LDA.w Manta_OrbY, X : SEC : SBC.b $02 : JSR Manta_MiniAbs
-    CMP.w #12 : BCS .orb_miss
+    CMP.w #!Manta_MiniR+!Manta_OrbR : BCS .orb_miss
       SEP #$20
       LDX.b $04
       STZ.w Manta_OrbState, X
@@ -704,9 +720,9 @@ Manta_MiniAbs:
   RTS
 }
 
-; Draws Mini Gyorgs (3 OAM each: 16x16 $60+c, 8x8 $62+c at +16,0, 16x16 $71+c at +8,+8; c = 0/3/6),
-; their pop puffs, and the $6D charge flicker on a Manta about to fire (at most 2x3 + 2 = 8
-; pieces) into the boss's own OAM block ($0D runs on). Region C stays free for Link's items.
+; Draws Mini Gyorgs (3 OAM each: 16x16 $60+c, 8x8 $62+c at +16,0, 16x16 $71+c at +8,+8; c = 0/3/6)
+; and their pop puffs (at most 2x3 = 6 pieces) into the boss's own OAM block ($0D runs on).
+; A mini about to swoop flashes (Manta_MiniProps_Long). Region C stays free for Link's items.
 ; Entry/exit M=8, X=8, DBR=$2E. Preserves X/Y.
 Manta_DrawMinisAndCharge:
 {
@@ -728,7 +744,7 @@ Manta_DrawMinisAndCharge:
       LDA.b #!MTile_PuffB : JSR Manta_MiniEmit16
       BRA .mini_next
     .body
-    LDA.b #!MProp_Gale : STA.b $0C
+    JSL Manta_MiniProps_Long|$800000 : STA.b $0C
     LDA.b $1A : LSR #3 : AND.b #$03 : TAX
     LDA.w Manta_MiniFlapCol, X : STA.b $0A
     CLC : ADC.b #!MTile_MiniA : JSR Manta_MiniEmit16
@@ -742,25 +758,6 @@ Manta_DrawMinisAndCharge:
     .mini_next
     INY : CPY.b #$02 : BCS + : BRL .mini : +
 
-  ; Charge tell: small orb on a charging Manta's muzzle, 2 frames on / 2 off,
-  ; last 24 frames (DESIGN quality bar: every damaging attack tells >= 24 f).
-  LDY.b #$00
-  .chg
-    TYX
-    LDA.l Manta_State, X : CMP.b #!MState_Charge : BNE .chg_next
-    LDA.l Manta_Timer, X : CMP.b #24 : BCS .chg_next
-    LDA.b $1A : AND.b #$02 : BEQ .chg_next
-    LDA.b #!MProp_Solar
-    CPY.b #$00 : BEQ + : LDA.b #!MProp_Gale : +
-    STA.b $0C
-    TYA : ASL A : TAX
-    REP #$20
-    LDA.l Manta_X, X : SEC : SBC.b $E2 : SEC : SBC.w #8 : STA.b $04
-    LDA.l Manta_Y, X : SEC : SBC.b $E8 : STA.b $06   ; orb spawn point Manta_Y+8, minus 8
-    SEP #$20
-    LDA.b #!MTile_OrbCharge : JSR Manta_MiniEmit16
-    .chg_next
-    INY : CPY.b #$02 : BCC .chg
   PLY : PLX
   RTS
 }
