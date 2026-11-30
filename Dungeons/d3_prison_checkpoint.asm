@@ -149,7 +149,7 @@ D3Prison_TryResumeLoadCheckpoint:
     BRA .arm_entrance
   .not_captured
   JSL D3Prison_ShouldResumeHall : BCC .not_pending
-    LDA.b #$2A
+    LDA.b #$28
     BRA .arm_entrance
   .not_pending
   ; Spawn_Prison is a saved selector, not an entrance number. Its vanilla

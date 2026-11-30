@@ -25,7 +25,7 @@
    "remap_from": "0x0A",
    "copy_of": "0x0A",
    "source": "d3_kalyxo_prison.slot0.txt",
-   "decoded_sha256": "84910e2995cb02f7fad948404a13f4d0b35804fbffd7185b676c200a6641112f"
+   "decoded_sha256": "60676dcc1997eb3a090e29ba1e4a0a35399209eb215eeea78c5667dd842316df"
   },
   {
    "slot": 1,
@@ -41,7 +41,7 @@
    "remap_from": "0x08",
    "copy_of": "0x08",
    "source": "d3_kalyxo_prison.slot3.txt",
-   "decoded_sha256": "fe54b846a9b1d6c44744ddd8e176d6bca94559ff6fb9eb963762916fcbadd585"
+   "decoded_sha256": "e6dc75e25a21da8fb3cc0ea03bef10a9012b44889051513e848be784797cbaaa"
   }
  ],
  "sync_streams": [
@@ -52,6 +52,14 @@
  ],
  "char_map": {},
  "in_place": [
+  "001",
+  "003",
+  "004",
+  "005",
+  "006",
+  "007",
+  "009",
+  "00A",
   "00B",
   "00C",
   "00E",
@@ -163,7 +171,7 @@
  "tile_types": {
   "0C0": "0x00",
   "0C1": "0x00",
-  "0C2": "0x00",
+  "0C2": "0x01",
   "0C3": "0x01",
   "0C4": "0x01",
   "0C5": "0x00",
@@ -195,11 +203,19 @@
   "0F5": "0x00",
   "0F6": "0x01",
   "0F7": "0x01",
-  "0F8": "0x00",
+  "0F8": "0x01",
   "0F9": "0x01",
   "0FA": "0x00",
   "0FC": "0x28",
-  "0FD": "0x00"
+  "0FD": "0x00",
+  "001": "0x01",
+  "003": "0x01",
+  "004": "0x01",
+  "005": "0x01",
+  "006": "0x01",
+  "007": "0x01",
+  "009": "0x01",
+  "00A": "0x00"
  },
  "palette": null,
  "expanded_palette": {

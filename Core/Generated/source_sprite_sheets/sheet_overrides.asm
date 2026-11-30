@@ -259,49 +259,49 @@ org $5DFC04 ; @hook module=Core kind=data protected_size=1
 org $5DFC84 ; @hook module=Core kind=data protected_size=1
   db $84
 org $5DFD04 ; @hook module=Core kind=data protected_size=1
-  db $62
+  db $D6
 ; Global $E4 [world 0:LW] (sprite-relative $71): Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload.
 org $5DFC05 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC85 ; @hook module=Core kind=data protected_size=1
   db $89
 org $5DFD05 ; @hook module=Core kind=data protected_size=1
-  db $7F
+  db $F3
 ; Global $E4 [world 2:Special] (sprite-relative $71): Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload.
 org $5DFC45 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCC5 ; @hook module=Core kind=data protected_size=1
   db $89
 org $5DFD45 ; @hook module=Core kind=data protected_size=1
-  db $7F
+  db $F3
 ; Global $E5 [world 0:LW] (sprite-relative $72): Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload.
 org $5DFC06 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC86 ; @hook module=Core kind=data protected_size=1
-  db $8E
+  db $8F
 org $5DFD06 ; @hook module=Core kind=data protected_size=1
-  db $AA
+  db $1E
 ; Global $E5 [world 2:Special] (sprite-relative $72): Kalyxo Docks ordinary 3bpp background; native HIGH background slot; no map-specific graphics upload.
 org $5DFC46 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCC6 ; @hook module=Core kind=data protected_size=1
-  db $8E
+  db $8F
 org $5DFD46 ; @hook module=Core kind=data protected_size=1
-  db $AA
+  db $1E
 ; Global $E6 [world 0:LW] (sprite-relative $73): Kalyxo Docks ordinary 3bpp background (MC pilings, playable swim ladder, West Ship stairs/barrels, H1-B open square hole & 16 harbor props); native HIGH background slot.
 org $5DFC07 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC87 ; @hook module=Core kind=data protected_size=1
-  db $93
+  db $94
 org $5DFD07 ; @hook module=Core kind=data protected_size=1
-  db $A6
+  db $1A
 ; Global $E6 [world 2:Special] (sprite-relative $73): Kalyxo Docks ordinary 3bpp background (MC pilings, playable swim ladder, West Ship stairs/barrels, H1-B open square hole & 16 harbor props); native HIGH background slot.
 org $5DFC47 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCC7 ; @hook module=Core kind=data protected_size=1
-  db $93
+  db $94
 org $5DFD47 ; @hook module=Core kind=data protected_size=1
-  db $A6
+  db $1A
 ; Global $E8 [world 3:Dungeon] (sprite-relative $75): Selected Minish Cap A Sky Tower normal background sheet; clone of legacy 15; normal graphics group binding follows separately.
 ; Global $E8 [world 3:Dungeon] (sprite-relative $75): [ENABLE_SKY_ROOM_SKY] Sky room sky layer: mcA sheet 15 with tile $2F colour 6->3 and 7->4 (blue/white inner corner, joints 104-107); replaces the $E8 pointer under the flag.
 org $5DFC69 ; @hook module=Core kind=data protected_size=1
@@ -314,13 +314,13 @@ org $5DFCE9 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
   db $B4
 else
-  db $97
+  db $98
 endif
 org $5DFD69 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
   db $77
 else
-  db $BF
+  db $33
 endif
 ; Global $E9 [world 3:Dungeon] (sprite-relative $76): Selected Minish Cap A Sky Tower normal background sheet (slot 3, Pal 3 HIGH SkyFloorColors); preserves all 32 used Sky chars and packs 15 walkable D8 Fractured Spire sky-crack/cliff-edge/inlay tiles in verified-unused $07-$0B ($0C7-$0CB), $14-$1B ($0D4-$0DB), and $29-$2A ($0E9-$0EA).
 org $5DFC6A ; @hook module=Core kind=data protected_size=1
@@ -328,77 +328,77 @@ org $5DFC6A ; @hook module=Core kind=data protected_size=1
 org $5DFCEA ; @hook module=Core kind=data protected_size=1
   db $9D
 org $5DFD6A ; @hook module=Core kind=data protected_size=1
-  db $19
+  db $8D
 ; Global $F6 [world 2:Special] (sprite-relative $83): Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 3 HIGH (SW $A8/$A9): 5x5 Royal Crimson Pagoda, 4x4 Royal Valley Gnarlwood Tree, Misery Mire Sanctuary Dais/Greek-Key Rims/Steps, and 1:1 MC Horizontal & Vertical Bridges.
 org $5DFC57 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCD7 ; @hook module=Core kind=data protected_size=1
-  db $A1
+  db $A2
 org $5DFD57 ; @hook module=Core kind=data protected_size=1
-  db $E0
+  db $54
 ; Global $F6 [world 0:LW] (sprite-relative $83): Map $22 slot-4 copy of sheet $64 with Kalyxo pit chars $007/$017 copied to solid chars $104/$107 and side char $110.
 org $5DFC17 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC97 ; @hook module=Core kind=data protected_size=1
   db $A6
 org $5DFD17 ; @hook module=Core kind=data protected_size=1
-  db $64
+  db $D8
 ; Global $F7 [world 2:Special] (sprite-relative $84): Sky Islands NPC 3BPP Global $F7 (spr $84, Slot 1): literal Capcom Loomi (Minish) villagers, Elder Gentari, Feather Loomi, and Lakitu cumulus cloud puffs (W2 Special + W3 Dungeon).
 org $5DFC58 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCD8 ; @hook module=Core kind=data protected_size=1
   db $A8
 org $5DFD58 ; @hook module=Core kind=data protected_size=1
-  db $02
+  db $76
 ; Global $F7 [world 3:Dungeon] (sprite-relative $84): Sky Islands NPC 3BPP Global $F7 (spr $84, Slot 1): literal Capcom Loomi (Minish) villagers, Elder Gentari, Feather Loomi, and Lakitu cumulus cloud puffs (W2 Special + W3 Dungeon).
 org $5DFC78 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCF8 ; @hook module=Core kind=data protected_size=1
   db $A8
 org $5DFD78 ; @hook module=Core kind=data protected_size=1
-  db $02
+  db $76
 ; Global $F7 [world 1:DW] (sprite-relative $84): Abyss $63 windmill (screen $64) slot 4: copy of sheet $34 with W2 brown-stone tower and sail chars in locals no other $63 cell uses (scawful picked option 2).
 org $5DFC38 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCB8 ; @hook module=Core kind=data protected_size=1
   db $AD
 org $5DFD38 ; @hook module=Core kind=data protected_size=1
-  db $1E
+  db $92
 ; Global $F8 [world 2:Special] (sprite-relative $85): Sky Islands NPC 3BPP Global $F8 (spr $85, Slot 2): literal Capcom Wind Tribe cast (Elder Gregal, Maiden Hailey, Matriarch Siroc, Sky Scholar) for W2 Special + W3 Dungeon (Room $00F7).
 org $5DFC59 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCD9 ; @hook module=Core kind=data protected_size=1
-  db $B1
+  db $B2
 org $5DFD59 ; @hook module=Core kind=data protected_size=1
-  db $A2
+  db $16
 ; Global $F8 [world 3:Dungeon] (sprite-relative $85): Sky Islands NPC 3BPP Global $F8 (spr $85, Slot 2): literal Capcom Wind Tribe cast (Elder Gregal, Maiden Hailey, Matriarch Siroc, Sky Scholar) for W2 Special + W3 Dungeon (Room $00F7).
 org $5DFC79 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCF9 ; @hook module=Core kind=data protected_size=1
-  db $B1
+  db $B2
 org $5DFD79 ; @hook module=Core kind=data protected_size=1
-  db $A2
+  db $16
 ; Global $F8 [world 1:DW] (sprite-relative $85): Abyss $63 windmill (screen $64) slot 6: copy of sheet $3F (area set 65 default) with brown-stone tower chars in locals no other $63 cell uses.
 org $5DFC39 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCB9 ; @hook module=Core kind=data protected_size=1
-  db $B6
+  db $B7
 org $5DFD39 ; @hook module=Core kind=data protected_size=1
-  db $AD
+  db $21
 ; Global $F9 [world 0:LW] (sprite-relative $86): Mt. Crenel & Volcanic Caldera unified Slot-3 sheet ($36-$3F LW world 0 + $B0-$B9 SW world 2): Minish Cap Cave of Flames 6x5 sanctuary portal, 3x2 stone-lintel side portals, 2x2 craggy crimson-cliff mountain caves, Wolf Mask soft-ash dig spot, and preserved bridges.
 org $5DFC1A ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC9A ; @hook module=Core kind=data protected_size=1
-  db $BA
+  db $BB
 org $5DFD1A ; @hook module=Core kind=data protected_size=1
-  db $EE
+  db $62
 ; Global $F9 [world 2:Special] (sprite-relative $86): Mt. Crenel & Volcanic Caldera unified Slot-3 sheet ($36-$3F LW world 0 + $B0-$B9 SW world 2): Minish Cap Cave of Flames 6x5 sanctuary portal, 3x2 stone-lintel side portals, 2x2 craggy crimson-cliff mountain caves, Wolf Mask soft-ash dig spot, and preserved bridges.
 org $5DFC5A ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCDA ; @hook module=Core kind=data protected_size=1
-  db $BA
+  db $BB
 org $5DFD5A ; @hook module=Core kind=data protected_size=1
-  db $EE
+  db $62
 ; Global $FA [world 0:LW] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC1B ; @hook module=Core kind=data protected_size=1
   db $C7
@@ -487,30 +487,30 @@ org $5DFD54 ; @hook module=Core kind=data protected_size=1
 org $5DFC34 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCB4 ; @hook module=Core kind=data protected_size=1
-  db $EA
+  db $EB
 org $5DFD34 ; @hook module=Core kind=data protected_size=1
-  db $A5
+  db $2D
 ; Global $E8 [world 0:LW] (sprite-relative $75): Area $06 D5 Glacia Citadel Slot 3 HIGH (copy of $3D + 39 solid + 2 walk chars for 160px PW tribute citadel); isolated to Area $06.
 org $5DFC09 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC89 ; @hook module=Core kind=data protected_size=1
   db $EE
 org $5DFD09 ; @hook module=Core kind=data protected_size=1
-  db $65
+  db $ED
 ; Global $E9 [world 0:LW] (sprite-relative $76): Area $06 D5 Glacia Citadel Slot 5 HIGH (copy of $2E + 21 solid chars for 160px PW tribute citadel + PW $07 stone arch); isolated to Area $06.
 org $5DFC0A ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC8A ; @hook module=Core kind=data protected_size=1
-  db $F2
+  db $F3
 org $5DFD0A ; @hook module=Core kind=data protected_size=1
-  db $AE
+  db $36
 ; Global $F4 [world 2:Special] (sprite-relative $81): Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 6 LOW (SW $A8/$A9): 1:1 MC Fern Bush (0x0036 at $00/$01/$10/$11), 3x2 Hollow Deku Stump & 1:1 MC Timber Bridges/Woven Deck (Row 3L == Row 3R) preserving base $3E locals.
 org $5DFC55 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCD5 ; @hook module=Core kind=data protected_size=1
   db $F7
 org $5DFD55 ; @hook module=Core kind=data protected_size=1
-  db $11
+  db $99
 ; Global $F4 [world 0:LW] (sprite-relative $81): Area $06 D5 Glacia Citadel Slot 6 LOW (copy of $3E + 3 solid + 3 walk lower wall/foundation chars); isolated to Area $06.
 org $5DFC15 ; @hook module=Core kind=data protected_size=1
   db $C4

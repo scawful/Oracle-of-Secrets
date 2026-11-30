@@ -71,15 +71,15 @@ D3CastleArt_Shutter_E:
   dw $C822, $C820, $C801, $E828
   dw $C835, $C837, $C830, $FFFF
 D3CastleArt_StairUp_N:
-  dw $FFFF, $283A, $280C, $680C, $683A, $FFFF
-  dw $081C, $081B, $080B, $480B, $481B, $481C
-  dw $0811, $0829, $0804, $0810, $4829, $4811
-  dw $081E, $0823, $0827, $4827, $4823, $481E
+  dw $FFFE, $283A, $280C, $680C, $683A, $FFFE
+  dw $FFFE, $081B, $080B, $480B, $481B, $FFFE
+  dw $FFFE, $0829, $082E, $082F, $4829, $FFFE
+  dw $FFFE, $0823, $083E, $083F, $4823, $FFFE
 D3CastleArt_StairDown_N:
-  dw $FFFF, $283A, $280C, $680C, $683A, $FFFF
-  dw $081C, $081B, $080B, $480B, $481B, $481C
-  dw $0811, $0829, $0834, $082B, $4829, $4811
-  dw $081E, $0823, $0802, $0805, $4823, $481E
+  dw $FFFE, $283A, $280C, $680C, $683A, $FFFE
+  dw $FFFE, $081B, $080B, $480B, $481B, $FFFE
+  dw $FFFE, $0829, $09EF, $09EF, $4829, $FFFE
+  dw $FFFE, $0823, $0819, $081A, $4823, $FFFE
 D3CastleArt_Grandexit_S:
   dw $083B, $080A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $480A, $083B
   dw $0839, $0838, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $4838, $4839
