@@ -259,6 +259,12 @@
    "name": "triforce_sanctuary",
    "words": "triforce_sanctuary.words.json",
    "kit": "triforce_sanctuary"
+  },
+  {
+   "id": 43,
+   "name": "frostpeak_caves_p0e",
+   "words": "frostpeak_caves.words.json",
+   "kit": "frostpeak_caves_p0e"
   }
  ],
  "groups": [
@@ -820,6 +826,14 @@
     "0D4",
     "0E4",
     "0E5"
+   ]
+  },
+  {
+   "name": "frostpeak_caves_p0e",
+   "kind": "room_group",
+   "profile": "frostpeak_caves_p0e",
+   "rooms": [
+    "10E"
    ]
   },
   {

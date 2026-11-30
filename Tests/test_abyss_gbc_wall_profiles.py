@@ -50,6 +50,7 @@ LAKESNES_CANDIDATES = [
 SHARED_KALYXO_ABYSS_ROOMS = (0x102, 0x107, 0x10E, 0x114, 0x11E, 0x122, 0x124)
 # Shared rooms that also carry a Light World cave kit (Abyss binding still wins at $7EF3CA == $40).
 SHARED_LW_KIT_ROOMS = {
+    0x10E: "frostpeak_caves_p0e",
     0x114: "kalyxo_regional_caves_p02",
     0x11E: "kalyxo_regional_caves_p02",
     0x124: "kalyxo_regional_caves",
@@ -392,10 +393,11 @@ class AbyssGbcWallProfileCompiledCpuTests(unittest.TestCase):
             f.close()
 
     def test_shared_kalyxo_abyss_rooms_world_gate_lw_vs_abyss(self) -> None:
+        words_file = {p["name"]: p["words"] for p in gw.load_config()[0]}  # profiles may share a words file
         words_cache = {
             name: {
                 int(k, 16): [int(v.lstrip("$"), 16) for v in ws]
-                for k, ws in json.loads((PROFILES_DIR / f"{name}.words.json").read_text())["classes"].items()
+                for k, ws in json.loads((PROFILES_DIR / words_file[name]).read_text())["classes"].items()
             }
             for name in ABYSS_PROFILE_NAMES + tuple(sorted(set(SHARED_LW_KIT_ROOMS.values())))
         }

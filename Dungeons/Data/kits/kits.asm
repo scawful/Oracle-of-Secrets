@@ -20,6 +20,7 @@
 ; dragon_ship_timber_0c0 (D7_0C0) [routed]: D7 Dread Galleon abyss captain cabin (room 0C0, bs=$09, pal=$1E, shares Bank $71 slice 1).
 ; dragon_ship_timber_bs09 (D7_BS09) [routed]: D7 Dread Galleon hold wing (3 rooms 0B7/0C6/0C7, bs=$09, pal=$04, shares Bank $71 slice 1).
 ; frostpeak_caves (KRC_0x9E) [routed]: Frostpeak Ice Caves ($9E, bs=$14 rooms 0D3/0D4/0E4/0E5): shares $8C Slots 0/1/3 + Cave DFR1.
+; frostpeak_caves_p0e (KRC_0xA7) [routed]: Frostpeak Rust-Red Cave ($A7, bs=$14 room 10E, shared Kalyxo/Abyss): frostpeak_caves sheets/words/DFR1 + kalyxo_regional_caves_p0e rust-red palette.
 ; glacia_cave_art17 (N9) [partial]: Literal Minish Cap Temple of Droplets C1 kit (glacia_droplets_cave): 1:1 md04/ex24 full 4-tile trimless faceted rock walls with dynamic WallSel row-4 solid collision ($01), preserved lower-ledge jump rims ($28/$2A), seamless 45-deg rock diagonals (0 $0CAB cyan), 6-tile pale-marble doors & iron-slat shutters, and R1 frosted stone ceiling ($3C15).
 ;   blocked object 090: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0CD 0CF 0DC 0DD
 ;   blocked object 091: not a selector class: the candidate draws other words in rooms 09E 09F 0AE 0AF 0BE 0BF 0CD 0DC 0DD
@@ -546,9 +547,9 @@ pushpc
 org $62E000
 !WallSel_RowRemapTableBytes = 55
 !WallSel_SyncRemapTableBytes = 12
-!WallSel_ExpandedPalTableBytes = 136
-!WallSel_SyncStreamTableBytes = 690
-!WallSel_DoorFrameStyleTableBytes = 494
+!WallSel_ExpandedPalTableBytes = 140
+!WallSel_SyncStreamTableBytes = 715
+!WallSel_DoorFrameStyleTableBytes = 507
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
   LDA.l $7E001B : BNE .in_uw
@@ -873,6 +874,23 @@ WallSel_ExpandedPal_frostpeak_caves:
   dw read2($1BDA94), read2($1BDA96), read2($1BDA98), read2($1BDA9A), read2($1BDA9C), read2($1BDA9E)
   dw read2($1BDAA0), read2($1BDAA2), read2($1BDAA4), read2($1BDAA6), read2($1BDAA8), read2($1BDAAA)
   dw read2($1BDAAC), read2($1BDAAE), read2($1BDAB0), read2($1BDAB2), read2($1BDAB4), read2($1BDAB6)
+assert read2($1BEC59) == $04EC, "kit frostpeak_caves_p0e expanded palette source $0E offset moved"
+WallSel_ExpandedPal_frostpeak_caves_p0e:
+  dw $0844, $0C89, $14EE, $1D73, $2DF8, $467D
+  dw $635F, read2($1BDC2E), $0844, $0C89, $14EE, $1D73
+  dw $2DF8, $467D, $635F, read2($1BDC3E), read2($1BDC40), read2($1BDC42)
+  dw read2($1BDC44), read2($1BDC46), read2($1BDC48), read2($1BDC4A), read2($1BDC4C), $0843
+  dw $1087, $1D0B, $298F, $3E34, $52D9, $6F7E
+  dw $0843, $1086, $1D0A, $296E, $35F2, $4E77
+  dw $631B, read2($1BDC6A), read2($1BDC6C), read2($1BDC6E), read2($1BDC70), read2($1BDC72)
+  dw read2($1BDC74), read2($1BDC76), read2($1BDC78), read2($1BDC7A), read2($1BDC7C), read2($1BDC7E)
+  dw read2($1BDC80), read2($1BDC82), read2($1BDC84), read2($1BDC86), read2($1BDC88), $0842
+  dw $0C86, $14E9, $214D, $31F2, $4E97, $677D
+  dw read2($1BDC98), read2($1BDC9A), read2($1BDC9C), read2($1BDC9E), read2($1BDCA0), read2($1BDCA2)
+  dw read2($1BDCA4), read2($1BDCA6), read2($1BDCA8), read2($1BDCAA), read2($1BDCAC), read2($1BDCAE)
+  dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
+  dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), read2($1BDCC6)
+  dw read2($1BDCC8), read2($1BDCCA), read2($1BDCCC), read2($1BDCCE), read2($1BDCD0), read2($1BDCD2)
 assert read2($1BEC53) == $02D0, "kit glacia_cave_b2_red expanded palette source $08 offset moved"
 WallSel_ExpandedPal_glacia_cave_b2_red:
   dw $0846, $146A, $1CCE, $2932, $3996, $4E5A
@@ -1264,6 +1282,7 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $99 : dl WallSel_ExpandedPal_dragon_ship_timber_0c0
   db $98 : dl WallSel_ExpandedPal_dragon_ship_timber_bs09
   db $9E : dl WallSel_ExpandedPal_frostpeak_caves
+  db $A7 : dl WallSel_ExpandedPal_frostpeak_caves_p0e
   db $89 : dl WallSel_ExpandedPal_glacia_cave_b2_red
   db $A4 : dl WallSel_ExpandedPal_goron_storage
   db $A6 : dl WallSel_ExpandedPal_graveyard_cavern
@@ -1372,6 +1391,11 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $9E, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $9E, $0A : dl WallSel_KitRemap_kalyxo_regional_caves_slot0
   db $9E, $01 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
+  db $A7, $02 : dl WallSel_KitRemap_kalyxo_regional_caves_slot0
+  db $A7, $03 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
+  db $A7, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
+  db $A7, $0A : dl WallSel_KitRemap_kalyxo_regional_caves_slot0
+  db $A7, $01 : dl WallSel_KitRemap_kalyxo_regional_caves_slot1
   db $81, $61 : dl Oracle_GlaciaCave_Slot0_61
   db $81, $14 : dl Oracle_GlaciaCave_Slot2_14
   db $81, $27 : dl Oracle_GlaciaCave_Slot5_27
@@ -1440,6 +1464,7 @@ WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, st
   db $99 : dl Oracle_DragonShipDoor_PatternLookup, Oracle_DragonShipArt_Grandexit_S, Oracle_DragonShipArt_StairUp_N, Oracle_DragonShipArt_StairDown_N
   db $98 : dl Oracle_DragonShipDoor_PatternLookup, Oracle_DragonShipArt_Grandexit_S, Oracle_DragonShipArt_StairUp_N, Oracle_DragonShipArt_StairDown_N
   db $9E : dl Oracle_KalyxoCaveDoor_PatternLookup, Oracle_KalyxoCaveArt_Grandexit_S, Oracle_KalyxoCaveArt_StairUp_N, Oracle_KalyxoCaveArt_StairDown_N
+  db $A7 : dl Oracle_KalyxoCaveDoor_PatternLookup, Oracle_KalyxoCaveArt_Grandexit_S, Oracle_KalyxoCaveArt_StairUp_N, Oracle_KalyxoCaveArt_StairDown_N
   db $81 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
   db $89 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
   db $82 : dl Oracle_EstateDoor_PatternLookup, Oracle_EstateArt_Grandexit_S, Oracle_EstateArt_StairUp_N, Oracle_EstateArt_StairDown_N
