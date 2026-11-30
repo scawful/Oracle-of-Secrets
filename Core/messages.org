@@ -1210,14 +1210,14 @@ Hoo hoot! [L]...
 [2]Look up here!
 [3]You have done well to make it[K]
 [V]this far. Hoo hoot!
-[V]You must be wondering to
-[V]yourself now, how to get to[K]
-[V]Kydrog's lair? Hoo hoot!
-[V]With the Song of Soaring,
-[V]this will be no problem! If you[K]
-[V]forgot, press L or R to switch
-[V]song on your Ocarina!
+[V]That Ocarina of yours holds
+[V]the Song of Soaring. Play it[K]
+[V]to fly back to any place
+[V]you have already been.
 [V]Hoo hoot![K]
+[V]But Abyss skies are wild.
+[V]There, seek the owl who
+[V]waits by the windmill.[K]
 [V]Did you get all that?
 [V]    > Nope, tell me again.
 [V]       Yes, totally![CH2I]

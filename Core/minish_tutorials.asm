@@ -22,12 +22,14 @@ MinishTutorialPointers:
   LDA.w #EonOwl_0E6 : STA.l $7F71C0+($0E6*3)
   LDA.w #MinishTutorial_15B : STA.l $7F71C0+($15B*3)
   LDA.w #MinishTutorial_15C : STA.l $7F71C0+($15C*3)
+  LDA.w #Kaepora_146 : STA.l $7F71C0+($146*3)
   LDA.w #FinaleTriforceSpeech_173 : STA.l $7F71C0+($173*3) ; Core/finale_triforce_speech.asm
   SEP #$20
   LDA.b #MinishTutorial_038>>16 : STA.l $7F71C2+($038*3)
   LDA.b #EonOwl_0E6>>16 : STA.l $7F71C2+($0E6*3)
   LDA.b #MinishTutorial_15B>>16 : STA.l $7F71C2+($15B*3)
   LDA.b #MinishTutorial_15C>>16 : STA.l $7F71C2+($15C*3)
+  LDA.b #Kaepora_146>>16 : STA.l $7F71C2+($146*3)
   LDA.b #FinaleTriforceSpeech_173>>16 : STA.l $7F71C2+($173*3)
   REP #$20
   PLA
@@ -107,6 +109,34 @@ EonOwl_0E6:
   db $1E, $32, $59, $1D, $28, $41, $59, $13, $21, $1E, $59, $1B, $25, $1A, $1D, $1E
   db $73, $30, $1A, $22, $2D, $2C, $59, $1A, $2D, $59, $2D, $21, $1E, $59, $1F, $28
   db $2B, $1E, $2C, $2D, $51, $2C, $59, $21, $1E, $1A, $2B, $2D, $41, $7F
+
+Kaepora_146:
+; Approved Kaepora Song of Soaring text (scawful 2026-11-29, decisions.org Kaepora/Soaring entry item 7;
+; mirrors Core/messages.org ** 146). Drops the outdated L/R song-switch and Kydrog's-lair lines.
+; The closing [CH2I] ($68) choice is unchanged: KaeporaGaebora_Respond reads the answer.
+; Hoo hoot! [L]...[2]Look up here![3]You have done well to make it[K][V]this far. Hoo hoot![V]That Ocarina of yours holds[V]the Song of Soaring. Play it[K][V]to fly back to any place[V]you have already been.[V]Hoo hoot![K][V]But Abyss skies are wild.[V]There, seek the owl who[V]waits by the windmill.[K][V]Did you get all that?[V]    > Nope, tell me again.[V]       Yes, totally![CH2I]
+  db $07, $28, $28, $59, $21, $28, $28, $2D, $3E, $59, $6A, $41, $41, $41, $75, $0B
+  db $28, $28, $24, $59, $2E, $29, $59, $21, $1E, $2B, $1E, $3E, $76, $18, $28, $2E
+  db $59, $21, $1A, $2F, $1E, $59, $1D, $28, $27, $1E, $59, $30, $1E, $25, $25, $59
+  db $2D, $28, $59, $26, $1A, $24, $1E, $59, $22, $2D, $7E, $73, $2D, $21, $22, $2C
+  db $59, $1F, $1A, $2B, $41, $59, $07, $28, $28, $59, $21, $28, $28, $2D, $3E, $73
+  db $13, $21, $1A, $2D, $59, $0E, $1C, $1A, $2B, $22, $27, $1A, $59, $28, $1F, $59
+  db $32, $28, $2E, $2B, $2C, $59, $21, $28, $25, $1D, $2C, $73, $2D, $21, $1E, $59
+  db $12, $28, $27, $20, $59, $28, $1F, $59, $12, $28, $1A, $2B, $22, $27, $20, $41
+  db $59, $0F, $25, $1A, $32, $59, $22, $2D, $7E, $73, $2D, $28, $59, $1F, $25, $32
+  db $59, $1B, $1A, $1C, $24, $59, $2D, $28, $59, $1A, $27, $32, $59, $29, $25, $1A
+  db $1C, $1E, $73, $32, $28, $2E, $59, $21, $1A, $2F, $1E, $59, $1A, $25, $2B, $1E
+  db $1A, $1D, $32, $59, $1B, $1E, $1E, $27, $41, $73, $07, $28, $28, $59, $21, $28
+  db $28, $2D, $3E, $7E, $73, $01, $2E, $2D, $59, $00, $1B, $32, $2C, $2C, $59, $2C
+  db $24, $22, $1E, $2C, $59, $1A, $2B, $1E, $59, $30, $22, $25, $1D, $41, $73, $13
+  db $21, $1E, $2B, $1E, $42, $59, $2C, $1E, $1E, $24, $59, $2D, $21, $1E, $59, $28
+  db $30, $25, $59, $30, $21, $28, $73, $30, $1A, $22, $2D, $2C, $59, $1B, $32, $59
+  db $2D, $21, $1E, $59, $30, $22, $27, $1D, $26, $22, $25, $25, $41, $7E, $73, $03
+  db $22, $1D, $59, $32, $28, $2E, $59, $20, $1E, $2D, $59, $1A, $25, $25, $59, $2D
+  db $21, $1A, $2D, $3F, $73, $59, $59, $59, $59, $44, $59, $0D, $28, $29, $1E, $42
+  db $59, $2D, $1E, $25, $25, $59, $26, $1E, $59, $1A, $20, $1A, $22, $27, $41, $73
+  db $59, $59, $59, $59, $59, $59, $59, $18, $1E, $2C, $42, $59, $2D, $28, $2D, $1A
+  db $25, $25, $32, $3E, $68, $7F
 
 ; Share the existing dialogue allocation; progression owns $2FFE00 onward.
 assert pc() <= $2FFE00, "Minish tutorials crossed dialogue allocation"
