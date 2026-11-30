@@ -22,12 +22,16 @@ NEXUS_ROOMS = [0x020]
 
 # Warm Sacred Timber (Maku Heartwood) — fixes bright-green Pal 0x16 LO rows while
 # keeping Row 2 LO == HI monotonic and preserving Row 6 LO chests & Row 7 LO water.
-HOS_ROW2_WORDS = [0x0843, 0x0C87, 0x110C, 0x1591, 0x1E36, 0x2AFC, 0x577F]
+# Row 2 = heartwood bark ramp (MC Interior5 hollow-tree lobes; b4 cut, scawful 2026-11-22/23 + 2026-11-29
+# "the hall of secrets needs the tree root interior walls" -> "2: MC hollow tree").
+_BARK_RGB5 = [(3, 2, 4), (8, 3, 5), (11, 6, 7), (14, 9, 8), (18, 12, 9), (22, 15, 11), (26, 20, 14)]
+HOS_ROW2_WORDS = [(b << 10) | (g << 5) | r for r, g, b in _BARK_RGB5]
+HOS_OLD_TIMBER_WORDS = [0x0843, 0x0C87, 0x110C, 0x1591, 0x1E36, 0x2AFC, 0x577F]
 HOS_ROW3_LO_METALLIC = [0x18C6, 0x2D6B, 0x5294, 0x77BD, 0x252F, 0x1AD5, 0x29F5]
 HOS_ROW3_HI = [0x0C43, 0x1486, 0x1928, 0x21E9, 0x2E6C, 0x3F11, 0x5777]
 HOS_ROW4_WORDS = [0x0843, 0x10A6, 0x1509, 0x196C, 0x2610, 0x32B5, 0x4F39]
 # Keep Row 2 LO untouched for 0x012 teal runner; put warm oak timber in Row 5 LO/HI for Wing 1 Slot-0 doors & Slot-2 windows.
-HOS_ROW5_LO = list(HOS_ROW2_WORDS)
+HOS_ROW5_LO = list(HOS_OLD_TIMBER_WORDS)
 HOS_ROW5_HI = [0x0843, 0x0C87, 0x110C, 0x1591, 0x1E36, 0x2AFC, 0x475E]
 HOS_ROW7_HI = [0x0C42, 0x1505, 0x1D88, 0x2A0C, 0x3A91, 0x4F16, 0x677B]
 
@@ -81,6 +85,56 @@ def _make_grid_4x6_from_walls(w_4x2: list[list[list[list[int]]]]) -> list[list[l
     return [[w_4x2[r % 2][c] for c in range(4)] for r in range(6)]
 
 
+# ---- MC hollow-tree bark walls (Interior5 root-arch lobes) ----
+BARK_DONOR = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/Graphics/MCGFX/Interior5.png")
+# Interior5 bark colours -> ramp index 1 (darkest) .. 7 (lightest)
+BARK_MAP = {
+    (8, 8, 40): 1, (72, 0, 40): 2, (80, 48, 96): 3, (112, 64, 80): 4, (120, 56, 104): 4,
+    (160, 88, 104): 5, (184, 120, 88): 6, (192, 120, 104): 6, (208, 152, 96): 7, (224, 168, 136): 7,
+}
+BARK_LOBE_X0, BARK_LOBE_Y0 = 68, 7  # off-grid 16 px window, symmetric crowns cut (scawful 2026-11-22)
+BARK_ROOF_X0, BARK_ROOF_Y0 = 48, 0  # dark ceiling bark above the lobes
+
+
+def _bark_index(rgb: tuple[int, int, int]) -> int:
+    """Ramp index of the nearest Interior5 bark colour."""
+    if rgb in BARK_MAP:
+        return BARK_MAP[rgb]
+    return BARK_MAP[min(BARK_MAP, key=lambda k: sum((a - b) ** 2 for a, b in zip(k, rgb)))]
+
+
+def _tiles(px: list[list[int]], tw: int, th: int) -> list[list[list[list[int]]]]:
+    return [[[px[r * 8 + y][c * 8 : c * 8 + 8] for y in range(8)] for c in range(tw)] for r in range(th)]
+
+
+def _bark_walls() -> dict[str, list[list[list[list[int]]]]]:
+    """4-tile wall grids cut from the b4 bark lobe window.
+
+    North depth (32 px, outer -> room): 8 rows of dark ceiling bark, then 24 lobe rows (y7..30)
+    whose bottom rows turn donor floor into crevice shadow. West = transpose of North,
+    S = vflip(N), E = hflip(W); corners are mitred from the same N/W pixels.
+    """
+    p = Image.open(BARK_DONOR).convert("RGB").load()
+    # ceiling band drawn two steps darker, as the b4 dark roof
+    roof = [[max(1, _bark_index(p[BARK_ROOF_X0 + (a % 8), BARK_ROOF_Y0 + d]) - 2) for a in range(16)] for d in range(8)]
+    lobe = [[_bark_index(p[BARK_LOBE_X0 + a, BARK_LOBE_Y0 + d]) for a in range(16)] for d in range(24)]
+    for d in range(20, 24):
+        lobe[d] = [(1 if d == 23 else 2) if v >= 6 else v for v in lobe[d]]
+    N = roof + lobe  # N[depth][along], 32 x 16
+    north = N
+    west = [[N[x][y] for x in range(32)] for y in range(16)]  # [along][depth]
+    outer = [[N[y][x % 16] if x > y else N[x][y % 16] if x < y else min(N[y][x % 16], N[x][y % 16]) for x in range(32)] for y in range(32)]
+    inner = [[N[x][y % 16] if x > y else N[y][x % 16] if x < y else min(N[y][x % 16], N[x][y % 16]) for x in range(32)] for y in range(32)]
+    vf = lambda px: px[::-1]  # noqa: E731
+    hf = lambda px: [r[::-1] for r in px]  # noqa: E731
+    return {
+        "n": _tiles(north, 2, 4), "s": _tiles(vf(north), 2, 4),
+        "w": _tiles(west, 4, 2), "e": _tiles(hf(west), 4, 2),
+        "nw_out": _tiles(outer, 4, 4), "sw_out": _tiles(vf(outer), 4, 4),
+        "nw_in": _tiles(inner, 4, 4),
+    }
+
+
 def build_wing1() -> dict[str, object]:
     """Build hos_timber_a ($87) + hos_nexus_020 ($9C) kits, words, DFR1 doors, and editable assets."""
     rom = imc.resolve_base_rom()
@@ -106,13 +160,9 @@ def build_wing1() -> dict[str, object]:
     atlas = imc.TileAtlas(rom, {0: 0x61, 1: 0x01, 2: 0x13}, free_pools)
 
     # ---- 1. Walls, corners, diagonals, trims strictly in Slot 1 ($01) so $9C 0x020 shares 100% ----
-    n_2x4 = imc.crop_patch_grid(md03, 256, 0, 2, 4, ramp_wall)
-    s_2x4 = imc.crop_patch_grid(md03, 256, 0, 2, 4, ramp_wall, vflip=True)
-    w_4x2 = imc.crop_patch_grid(md03, 224, 0, 4, 2, ramp_wall)
-    e_4x2 = imc.crop_patch_grid(md03, 224, 0, 4, 2, ramp_wall, hflip=True)
-    nw_out = imc.crop_patch_grid(md03, 192, 64, 4, 4, ramp_wall)
-    sw_out = imc.crop_patch_grid(md03, 192, 64, 4, 4, ramp_wall, vflip=True)
-    nw_in = imc.crop_patch_grid(md03, 224, 160, 4, 4, ramp_wall)
+    bark = _bark_walls()
+    n_2x4, s_2x4, w_4x2, e_4x2 = bark["n"], bark["s"], bark["w"], bark["e"]
+    nw_out, sw_out, nw_in = bark["nw_out"], bark["sw_out"], bark["nw_in"]
 
     wall_classes = imc.build_4tile_wall_classes(
         atlas,

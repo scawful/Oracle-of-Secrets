@@ -926,8 +926,8 @@ WallSel_ExpandedPal_graveyard_cavern:
 assert read2($1BEC61) == $07BC, "kit hos_nexus_020 expanded palette source $16 offset moved"
 WallSel_ExpandedPal_hos_nexus_020:
   dw read2($1BDEF0), read2($1BDEF2), read2($1BDEF4), read2($1BDEF6), read2($1BDEF8), read2($1BDEFA)
-  dw read2($1BDEFC), read2($1BDEFE), $0843, $0C87, $110C, $1591
-  dw $1E36, $2AFC, $577F, read2($1BDF0E), read2($1BDF10), read2($1BDF12)
+  dw read2($1BDEFC), read2($1BDEFE), $1043, $1468, $1CCB, $212E
+  dw $2592, $2DF6, $3A9A, read2($1BDF0E), read2($1BDF10), read2($1BDF12)
   dw read2($1BDF14), read2($1BDF16), read2($1BDF18), read2($1BDF1A), read2($1BDF1C), $0C43
   dw $1486, $1928, $21E9, $2E6C, $3F11, $5777
   dw $0843, $10A6, $1509, $196C, $2610, $32B5
@@ -943,8 +943,8 @@ WallSel_ExpandedPal_hos_nexus_020:
 assert read2($1BEC61) == $07BC, "kit hos_timber_a expanded palette source $16 offset moved"
 WallSel_ExpandedPal_hos_timber_a:
   dw read2($1BDEF0), read2($1BDEF2), read2($1BDEF4), read2($1BDEF6), read2($1BDEF8), read2($1BDEFA)
-  dw read2($1BDEFC), read2($1BDEFE), $0843, $0C87, $110C, $1591
-  dw $1E36, $2AFC, $577F, read2($1BDF0E), read2($1BDF10), read2($1BDF12)
+  dw read2($1BDEFC), read2($1BDEFE), $1043, $1468, $1CCB, $212E
+  dw $2592, $2DF6, $3A9A, read2($1BDF0E), read2($1BDF10), read2($1BDF12)
   dw read2($1BDF14), read2($1BDF16), read2($1BDF18), read2($1BDF1A), read2($1BDF1C), $0C43
   dw $1486, $1928, $21E9, $2E6C, $3F11, $5777
   dw $0843, $10A6, $1509, $196C, $2610, $32B5
