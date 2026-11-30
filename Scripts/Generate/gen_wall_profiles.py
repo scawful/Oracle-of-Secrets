@@ -56,7 +56,23 @@ AUTHORED_CLASSES = SUB1 + SUB2 + DIAG + CARPET_TRIM + EXTRA_WALL_PROPS
 # over kit chars (scawful 2026-11-30 "fix diagonals first", rust-red $10E/$0E3).
 DIAG_BOTH = list(range(0x015, 0x021))
 DIAG_BOTH_FROM = {o: o - 0x00C for o in DIAG_BOTH}
-CLASSES = AUTHORED_CLASSES + DIAG_BOTH  # keep existing class indices stable (append only)
+# Wall columns $005/$006/$065/$066 (8 words, the Nx4 / 4x2 layout of $001/$002/
+# $061/$062). Rooms use them as door-flank columns: one row/column sticks out past
+# the wall into the ceiling. Kits never author them, so in a kit room that outer
+# line drew stray vanilla pieces (dark/light stubs, blue caps) above or below the
+# wall (scawful 2026-11-30: fix leftover vanilla pieces systematically). A profile
+# with "column_caps": "blank" keeps the vanilla column words and draws the outer
+# line with the ceiling word $3C15 (the $0C0 / diagonal-ceiling fill). Kits whose
+# columns are real decor (D1 heads, D2 pillars, D8 statues) leave it unset.
+WALL_COLUMNS_VANILLA = {
+    0x005: ([0x0950, 0x0960, 0x0940, 0x0970, 0x4950, 0x4960, 0x4940, 0x4970], (0, 4)),
+    0x006: ([0x8970, 0x8940, 0x8960, 0x8950, 0xC970, 0xC940, 0xC960, 0xC950], (3, 7)),
+    0x065: ([0x0951, 0x0961, 0x0941, 0x0971, 0x8951, 0x8961, 0x8941, 0x8971], (0, 4)),
+    0x066: ([0x4971, 0x4941, 0x4961, 0x4951, 0xC971, 0xC941, 0xC961, 0xC951], (3, 7)),
+}
+CEILING_WORD = 0x3C15
+WALL_COLUMNS = list(WALL_COLUMNS_VANILLA)
+CLASSES = AUTHORED_CLASSES + DIAG_BOTH + WALL_COLUMNS  # keep existing class indices stable (append only)
 ROOM_COUNT = 0x150
 OOSR2_ROOM_BASE = 0x140
 OOSR2_ROOM_HEADERS = 0x22FE00
@@ -948,6 +964,12 @@ def render() -> str:
             for o, top in DIAG_BOTH_FROM.items():
                 if top in cls:
                     cls[o] = list(cls[top])
+        caps = p.get("column_caps")
+        if caps not in (None, "blank"):
+            raise SystemExit(f"profile {p['name']}: column_caps must be \"blank\" or unset")
+        if caps == "blank":
+            for o, (vals, outer) in WALL_COLUMNS_VANILLA.items():
+                cls[o] = [CEILING_WORD if i in outer else w for i, w in enumerate(vals)]
         kit = bound.get(p["name"])
         eff_cmap = kit["_cmap"] if kit and kit["_cmap"] else (
             kit["_shared_kit"]["_cmap"] if kit and kit.get("_shared_kit") else {}

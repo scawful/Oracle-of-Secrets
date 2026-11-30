@@ -8,14 +8,14 @@
 ; profile 5 abyss_gbc_ee_p3: 42 classes, source ROM 78f4fa69, base 78f4fa69
 ; profile 6 abyss_gbc_ec_p5: 42 classes, source ROM 78f4fa69, base 78f4fa69
 ; profile 7 abyss_gbc_ec_p3: 42 classes, source ROM 78f4fa69, base 78f4fa69
-; profile 8 d6_goron_timber: 50 classes, source ROM 68f81c68, base 68f81c68, kit d6_goron_timber
-; profile 9 d6_goron_faceted: 50 classes, source ROM 68f81c68, base 68f81c68, kit d6_goron_faceted
-; profile 10 d4_zora_dark: 50 classes, source ROM b4204a2b, base b4204a2b, kit zora_dark_v10
+; profile 8 d6_goron_timber: 54 classes, source ROM 68f81c68, base 68f81c68, kit d6_goron_timber
+; profile 9 d6_goron_faceted: 54 classes, source ROM 68f81c68, base 68f81c68, kit d6_goron_faceted
+; profile 10 d4_zora_dark: 54 classes, source ROM b4204a2b, base b4204a2b, kit zora_dark_v10
 ; profile 11 d8_aether_sandstone: 56 classes, source ROM b4204a2b, base b4204a2b, kit d8_aether_sandstone
 ; profile 12 hos_timber_a: 54 classes, source ROM bd071cef, base bd071cef, kit hos_timber_a
 ; profile 13 d8_spire_marble: 56 classes, source ROM b4204a2b, base b4204a2b, kit d8_spire_marble
 ; profile 14 glacia_cave_b2_red: 49 classes, source ROM 63809fc2, base 5d6b461b, kit glacia_cave_b2_red
-; profile 15 d3_kalyxo_throne_059: 42 classes, source ROM b4204a2b, base b4204a2b, kit d3_kalyxo_throne_059
+; profile 15 d3_kalyxo_throne_059: 46 classes, source ROM b4204a2b, base b4204a2b, kit d3_kalyxo_throne_059
 ; profile 16 shrine_power_lava: 50 classes, source ROM b4204a2b, base b4204a2b, kit shrine_power_lava
 ; profile 17 kalyxo_regional_caves: 49 classes, source ROM 2a05f537, base 2a05f537, kit kalyxo_regional_caves
 ; profile 18 kalyxo_regional_caves_p02: 49 classes, source ROM 2a05f537, base 2a05f537, kit kalyxo_regional_caves_p02
@@ -24,11 +24,11 @@
 ; profile 21 dragon_ship_timber: 56 classes, source ROM 68f81c68, base 68f81c68, kit dragon_ship_timber
 ; profile 22 dragon_ship_timber_bs09: 56 classes, source ROM 68f81c68, base 68f81c68, kit dragon_ship_timber_bs09
 ; profile 23 dragon_ship_timber_0c0: 56 classes, source ROM 68f81c68, base 68f81c68, kit dragon_ship_timber_0c0
-; profile 24 d3_kalyxo_castle: 34 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_castle
+; profile 24 d3_kalyxo_castle: 38 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_castle
 ; profile 25 d2_tail_palace: 50 classes, source ROM 68f81c68, base 68f81c68, kit d2_tail_palace
-; profile 26 d3_kalyxo_main: 42 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_main
-; profile 27 d3_kalyxo_prison: 22 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_prison
-; profile 28 d3_kalyxo_prison_4f: 14 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_prison_4f
+; profile 26 d3_kalyxo_main: 46 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_main
+; profile 27 d3_kalyxo_prison: 26 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_prison
+; profile 28 d3_kalyxo_prison_4f: 18 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_prison_4f
 ; profile 29 d3_kalyxo_sewer: 14 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_sewer
 ; profile 30 d3_kalyxo_sewer_072: 14 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_sewer_072
 ; profile 31 s1_shrine_wisdom: 50 classes, source ROM b4204a2b, base b4204a2b, kit s1_shrine_wisdom
@@ -40,8 +40,8 @@
 ; profile 37 lw_houses_timber: 54 classes, source ROM 2a05f537, base 2a05f537, kit lw_houses_timber
 ; profile 38 lw_ranch_timber: 54 classes, source ROM 2a05f537, base 2a05f537, kit lw_ranch_timber
 ; profile 39 lw_fortune_smith_timber: 54 classes, source ROM 2a05f537, base 2a05f537, kit lw_fortune_smith_timber
-; profile 40 zora_jabu_chambers: 48 classes, source ROM b4204a2b, base b4204a2b, kit zora_jabu_chambers
-; profile 41 goron_storage: 49 classes, source ROM 2a05f537, base 2a05f537, kit goron_storage
+; profile 40 zora_jabu_chambers: 52 classes, source ROM b4204a2b, base b4204a2b, kit zora_jabu_chambers
+; profile 41 goron_storage: 53 classes, source ROM 2a05f537, base 2a05f537, kit goron_storage
 ; profile 42 triforce_sanctuary: 24 classes, source ROM b4204a2b, base b4204a2b, kit triforce_sanctuary
 ; profile 43 frostpeak_caves_p0e: 49 classes, source ROM 2a05f537, base 2a05f537, kit frostpeak_caves_p0e
 ; profile 44 lw_fortune_teller_timber: 54 classes, source ROM 2a05f537, base 2a05f537, kit lw_fortune_teller_timber
@@ -96,18 +96,18 @@
 ; group zora_jabu_chambers -> zora_jabu_chambers: 105 130 131 132 133 134
 ; group goron_storage -> goron_storage: 10D
 ; group triforce_sanctuary -> triforce_sanctuary: 000 010
-!WALLSEL_CLASS_COUNT = 62
+!WALLSEL_CLASS_COUNT = 66
 !WALLSEL_PROFILE_COUNT = 44
 
 ; class index per subtype-1 object ($FF = vanilla). Indexed by obj.
 WallSel_Sub1Class:
-  db $FF, $02, $03, $06, $07, $FF, $FF, $FF, $FF, $1E, $1F, $20, $21, $22, $23, $24
+  db $FF, $02, $03, $06, $07, $3E, $3F, $FF, $FF, $1E, $1F, $20, $21, $22, $23, $24
   db $25, $26, $27, $28, $29, $32, $33, $34, $35, $36, $37, $38, $39, $3A, $3B, $3C
   db $3D, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $2A, $FF, $FF, $FF, $FF, $FF, $08, $09, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $2C, $FF, $FF
-  db $FF, $00, $01, $04, $05, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+  db $FF, $00, $01, $04, $05, $40, $41, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $2B, $FF, $FF, $FF, $FF, $0A, $0B, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $FF, $0C, $0D, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
   db $2D, $2E, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
@@ -158,7 +158,7 @@ WallSel_AbyssOnlyRooms:
   dw $0124 : db $04
   dw $FFFF
 WallSel_ProfileBase:  ; (profile-1)*CLASS_COUNT*2
-  dw $0000, $007C, $00F8, $0174, $01F0, $026C, $02E8, $0364, $03E0, $045C, $04D8, $0554, $05D0, $064C, $06C8, $0744, $07C0, $083C, $08B8, $0934, $09B0, $0A2C, $0AA8, $0B24, $0BA0, $0C1C, $0C98, $0D14, $0D90, $0E0C, $0E88, $0F04, $0F80, $0FFC, $1078, $10F4, $1170, $11EC, $1268, $12E4, $1360, $13DC, $1458, $14D4
+  dw $0000, $0084, $0108, $018C, $0210, $0294, $0318, $039C, $0420, $04A4, $0528, $05AC, $0630, $06B4, $0738, $07BC, $0840, $08C4, $0948, $09CC, $0A50, $0AD4, $0B58, $0BDC, $0C60, $0CE4, $0D68, $0DEC, $0E70, $0EF4, $0F78, $0FFC, $1080, $1104, $1188, $120C, $1290, $1314, $1398, $141C, $14A0, $1524, $15A8, $162C
 
 ; Place WallSel_SlotSrc/SlotLen in Bank $68 ($68C000-$68EFFF, 12,288 B) so $44E000-$44FFFF stays small as profiles scale.
 pushpc
@@ -170,29 +170,31 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $02E8, $02F2, $02FC, $0306, $02E8, $02F2, $02FC, $0306, $0310, $031A
   dw $0324, $032E, $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $02E8, $02F2, $02FC, $0306, $02E8, $02F2, $02FC, $0306, $0310, $031A
-  dw $0324, $032E, $0340, $0350, $0360, $0370, $0340, $0350, $0360, $0370
-  dw $0388, $03A0, $03B8, $03D0, $03B8, $03D0, $03F0, $0410, $0430, $0450
-  dw $0470, $0490, $04B0, $04D0, $03F0, $0410, $0430, $0450, $0470, $0490
-  dw $04B0, $04D0, $04DA, $04E4, $04EE, $04F8, $04DA, $04E4, $04EE, $04F8
-  dw $04DA, $04E4, $04EE, $04F8, $FFFF, $FFFF, $FFFF, $0508, $0518, $0528
-  dw $0538, $0548, $04DA, $04E4, $04EE, $04F8, $04DA, $04E4, $04EE, $04F8
-  dw $04DA, $04E4, $04EE, $04F8, $0558, $0568, $0578, $0588, $0598, $05A8
-  dw $05B8, $05C8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $05E8, $0608
-  dw $0628, $0648, $0668, $0688, $06A8, $06C8, $06E8, $0708, $0728, $0748
-  dw $0768, $0788, $07A8, $07C8, $07D2, $07DC, $07E6, $07F0, $07D2, $07DC
-  dw $07E6, $07F0, $07FA, $0804, $080E, $0818, $FFFF, $FFFF, $0828, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $07D2, $07DC, $07E6, $07F0, $07D2, $07DC
-  dw $07E6, $07F0, $07FA, $0804, $080E, $0818, $0838, $0848, $0858, $0868
-  dw $0878, $0888, $0898, $08A8, $08C0, $08D8, $08F0, $0908, $08F0, $0908
-  dw $0928, $0948, $0968, $0988, $09A8, $09C8, $09E8, $0A08, $0A28, $0A48
-  dw $0A68, $0A88, $0AA8, $0AC8, $0AE8, $0B08, $0B12, $0B1C, $0B26, $0B30
-  dw $0B12, $0B1C, $0B26, $0B30, $0B12, $0B1C, $0B26, $0B30, $FFFF, $FFFF
+  dw $0324, $032E, $FFFF, $FFFF, $FFFF, $FFFF, $0340, $0350, $0360, $0370
+  dw $0340, $0350, $0360, $0370, $0388, $03A0, $03B8, $03D0, $03B8, $03D0
+  dw $03F0, $0410, $0430, $0450, $0470, $0490, $04B0, $04D0, $03F0, $0410
+  dw $0430, $0450, $0470, $0490, $04B0, $04D0, $04DA, $04E4, $04EE, $04F8
+  dw $04DA, $04E4, $04EE, $04F8, $04DA, $04E4, $04EE, $04F8, $FFFF, $FFFF
+  dw $FFFF, $0508, $0518, $0528, $0538, $0548, $04DA, $04E4, $04EE, $04F8
+  dw $04DA, $04E4, $04EE, $04F8, $04DA, $04E4, $04EE, $04F8, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $0558, $0568, $0578, $0588, $0598, $05A8, $05B8, $05C8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $05E8, $0608, $0628, $0648
+  dw $0668, $0688, $06A8, $06C8, $06E8, $0708, $0728, $0748, $0768, $0788
+  dw $07A8, $07C8, $07D2, $07DC, $07E6, $07F0, $07D2, $07DC, $07E6, $07F0
+  dw $07FA, $0804, $080E, $0818, $FFFF, $FFFF, $0828, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $07D2, $07DC, $07E6, $07F0, $07D2, $07DC, $07E6, $07F0
+  dw $07FA, $0804, $080E, $0818, $FFFF, $FFFF, $FFFF, $FFFF, $0838, $0848
+  dw $0858, $0868, $0878, $0888, $0898, $08A8, $08C0, $08D8, $08F0, $0908
+  dw $08F0, $0908, $0928, $0948, $0968, $0988, $09A8, $09C8, $09E8, $0A08
+  dw $0A28, $0A48, $0A68, $0A88, $0AA8, $0AC8, $0AE8, $0B08, $0B12, $0B1C
+  dw $0B26, $0B30, $0B12, $0B1C, $0B26, $0B30, $0B12, $0B1C, $0B26, $0B30
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0B40, $0B50
-  dw $0B60, $0B70, $0B80, $0B90, $0BA0, $0BB0, $08C0, $08D8, $08F0, $0908
-  dw $08F0, $0908, $0BD0, $0BF0, $0C10, $0C30, $0C50, $0C70, $0C90, $0CB0
-  dw $0CD0, $0CF0, $0D10, $0D30, $0D50, $0D70, $0D90, $0DB0, $0DBA, $0DC4
-  dw $0DCE, $0DD8, $0DBA, $0DC4, $0DCE, $0DD8, $0DBA, $0DC4, $0DCE, $0DD8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $0B40, $0B50, $0B60, $0B70, $0B80, $0B90
+  dw $0BA0, $0BB0, $08C0, $08D8, $08F0, $0908, $08F0, $0908, $0BD0, $0BF0
+  dw $0C10, $0C30, $0C50, $0C70, $0C90, $0CB0, $0CD0, $0CF0, $0D10, $0D30
+  dw $0D50, $0D70, $0D90, $0DB0, $0DBA, $0DC4, $0DCE, $0DD8, $0DBA, $0DC4
+  dw $0DCE, $0DD8, $0DBA, $0DC4, $0DCE, $0DD8, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0DE8, $0DF8, $0E08, $0E18, $0E28, $0E38, $0E48, $0E58, $08C0, $08D8
@@ -201,242 +203,258 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $1062, $106C, $1076, $1080, $1062, $106C, $1076, $1080, $1062, $106C
   dw $1076, $1080, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $1090, $10A0, $10B0, $10C0, $10D0, $10E0, $10F0, $1100
-  dw $08C0, $08D8, $08F0, $0908, $08F0, $0908, $1120, $1140, $1160, $1180
-  dw $11A0, $11C0, $11E0, $1200, $1220, $1240, $1260, $1280, $12A0, $12C0
-  dw $12E0, $1300, $130A, $1314, $131E, $1328, $130A, $1314, $131E, $1328
-  dw $130A, $1314, $131E, $1328, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $1090, $10A0, $10B0, $10C0
+  dw $10D0, $10E0, $10F0, $1100, $08C0, $08D8, $08F0, $0908, $08F0, $0908
+  dw $1120, $1140, $1160, $1180, $11A0, $11C0, $11E0, $1200, $1220, $1240
+  dw $1260, $1280, $12A0, $12C0, $12E0, $1300, $130A, $1314, $131E, $1328
+  dw $130A, $1314, $131E, $1328, $130A, $1314, $131E, $1328, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $1338, $1348, $1358, $1368, $1378, $1388
-  dw $1398, $13A8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $13C8, $13E8
-  dw $1408, $1428, $1448, $1468, $1488, $14A8, $14C8, $14E8, $1508, $1528
-  dw $1548, $1568, $1588, $15A8, $15B2, $15BC, $15C6, $15D0, $15B2, $15BC
-  dw $15C6, $15D0, $15DA, $15E4, $15EE, $15F8, $15FA, $15FA, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $15B2, $15BC, $15C6, $15D0, $15B2, $15BC
-  dw $15C6, $15D0, $15DA, $15E4, $15EE, $15F8, $160A, $161A, $1358, $162A
-  dw $163A, $164A, $165A, $166A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $168A, $16AA, $16CA, $16EA, $170A, $172A, $174A, $176A, $178A, $17AA
-  dw $17CA, $17EA, $180A, $182A, $184A, $186A, $1874, $187E, $1888, $1892
-  dw $1874, $187E, $1888, $1892, $189C, $18A6, $18B0, $18BA, $15FA, $15FA
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $1874, $187E, $1888, $1892
-  dw $1874, $187E, $1888, $1892, $189C, $18A6, $18B0, $18BA, $18CA, $18DA
-  dw $18EA, $18FA, $190A, $191A, $192A, $193A, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $195A, $197A, $199A, $19BA, $19DA, $19FA, $1A1A, $1A3A
-  dw $1A5A, $1A7A, $1A9A, $1ABA, $1ADA, $1AFA, $1B1A, $1B3A, $1B44, $1B4E
-  dw $1B58, $1B62, $1B44, $1B4E, $1B58, $1B62, $1B6C, $1B76, $1B80, $1B8A
-  dw $1B8C, $1B8C, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $1B44, $1B4E
-  dw $1B58, $1B62, $1B44, $1B4E, $1B58, $1B62, $1B6C, $1B76, $1B80, $1B8A
-  dw $1B9C, $1BAC, $1BBC, $1BCC, $1BDC, $1BEC, $1BFC, $1C0C, $0096, $00AE
-  dw $00C6, $00DE, $00C6, $00DE, $1C2C, $1C4C, $1C6C, $1C8C, $1CAC, $1CCC
-  dw $1CEC, $1D0C, $1D2C, $1D4C, $1D6C, $1D8C, $1DAC, $1DCC, $1DEC, $1E0C
-  dw $1E16, $1E20, $1E2A, $1E34, $1E16, $1E20, $1E2A, $1E34, $1E3E, $1E48
-  dw $1E52, $1E5C, $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $1E16, $1E20, $1E2A, $1E34, $1E16, $1E20, $1E2A, $1E34, $1E3E, $1E48
-  dw $1E52, $1E5C, $1E6C, $1E7C, $1E8C, $1E9C, $1E6C, $1E7C, $1E8C, $1E9C
-  dw $1EB4, $1ECC, $1EE4, $1EFC, $1EE4, $1EFC, $1F1C, $1F3C, $1F5C, $1F7C
-  dw $1F9C, $1FBC, $1FDC, $1FFC, $1F1C, $1F3C, $1F5C, $1F7C, $1F9C, $1FBC
-  dw $1FDC, $1FFC, $2006, $2010, $201A, $2024, $2006, $2010, $201A, $2024
-  dw $2006, $2010, $201A, $2024, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $2006, $2010, $201A, $2024, $2006, $2010, $201A, $2024
-  dw $2006, $2010, $201A, $2024, $2034, $2044, $2054, $2064, $2074, $2084
-  dw $2094, $20A4, $0096, $00AE, $00C6, $00DE, $00C6, $00DE, $20C4, $20E4
-  dw $2104, $2124, $2144, $2164, $2184, $21A4, $21C4, $21E4, $2204, $2224
-  dw $2244, $2264, $2284, $22A4, $22AE, $22B8, $22C2, $22CC, $22AE, $22B8
-  dw $22C2, $22CC, $1E3E, $1E48, $1E52, $1E5C, $0330, $0330, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $22AE, $22B8, $22C2, $22CC, $22AE, $22B8
-  dw $22C2, $22CC, $1E3E, $1E48, $1E52, $1E5C, $0558, $0568, $0578, $0588
-  dw $0598, $05A8, $05B8, $05C8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $05E8, $0608, $0628, $0648, $0668, $0688, $06A8, $06C8, $06E8, $0708
-  dw $0728, $0748, $0768, $0788, $07A8, $07C8, $07D2, $07DC, $07E6, $07F0
-  dw $07D2, $07DC, $07E6, $07F0, $07FA, $0804, $080E, $0818, $FFFF, $FFFF
-  dw $0828, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $07D2, $07DC, $07E6, $07F0
-  dw $07D2, $07DC, $07E6, $07F0, $07FA, $0804, $080E, $0818, $22DC, $22EC
-  dw $22FC, $230C, $231C, $232C, $233C, $234C, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $236C, $238C, $23AC, $23CC, $23EC, $240C, $242C, $244C
-  dw $246C, $248C, $24AC, $24CC, $24EC, $250C, $252C, $254C, $2556, $2560
-  dw $256A, $2574, $2556, $2560, $256A, $2574, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $2576, $2576, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2556, $2560
-  dw $256A, $2574, $2556, $2560, $256A, $2574, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $2586, $2596, $25A6, $25B6, $25C6, $25D6, $25E6, $25F6, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $2616, $2636, $2656, $2676, $2696, $26B6
-  dw $26D6, $26F6, $2716, $2736, $2756, $2776, $2796, $27B6, $27D6, $27F6
-  dw $2800, $280A, $2814, $281E, $2800, $280A, $2814, $281E, $2828, $2832
-  dw $283C, $2846, $2848, $2848, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $2800, $280A, $2814, $281E, $2800, $280A, $2814, $281E, $2828, $2832
-  dw $283C, $2846, $2858, $2868, $2878, $2888, $2858, $2868, $2878, $2888
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $28A8, $28C8, $28E8, $2908
-  dw $2928, $2948, $2968, $2988, $28A8, $28C8, $28E8, $2908, $2928, $2948
-  dw $2968, $2988, $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0
-  dw $2992, $299C, $29A6, $29B0, $FFFF, $FFFF, $29C0, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0
-  dw $2992, $299C, $29A6, $29B0, $2858, $2868, $2878, $2888, $2858, $2868
-  dw $2878, $2888, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $28A8, $28C8
-  dw $28E8, $2908, $2928, $2948, $2968, $2988, $28A8, $28C8, $28E8, $2908
-  dw $2928, $2948, $2968, $2988, $2992, $299C, $29A6, $29B0, $2992, $299C
-  dw $29A6, $29B0, $2992, $299C, $29A6, $29B0, $FFFF, $FFFF, $29C0, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $2992, $299C, $29A6, $29B0, $2992, $299C
-  dw $29A6, $29B0, $2992, $299C, $29A6, $29B0, $2858, $2868, $2878, $2888
-  dw $2858, $2868, $2878, $2888, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $28A8, $28C8, $28E8, $2908, $2928, $2948, $2968, $2988, $28A8, $28C8
-  dw $28E8, $2908, $2928, $2948, $2968, $2988, $2992, $299C, $29A6, $29B0
-  dw $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0, $FFFF, $FFFF
-  dw $29C0, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2992, $299C, $29A6, $29B0
-  dw $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0, $29D0, $29E0
-  dw $29F0, $2A00, $2A10, $2A20, $2A30, $2A40, $0096, $00AE, $00C6, $00DE
-  dw $00C6, $00DE, $2A60, $2A80, $2AA0, $2AC0, $2AE0, $2B00, $2B20, $2B40
-  dw $2B60, $2B80, $2BA0, $2BC0, $2BE0, $2C00, $2C20, $2C40, $2C4A, $2C54
-  dw $2C5E, $2C68, $2C4A, $2C54, $2C5E, $2C68, $2C72, $2C7C, $2C86, $2C90
-  dw $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2C4A, $2C54
-  dw $2C5E, $2C68, $2C4A, $2C54, $2C5E, $2C68, $2C72, $2C7C, $2C86, $2C90
-  dw $2CA0, $2CB0, $2CC0, $2CD0, $2CE0, $2CF0, $2D00, $2D10, $0096, $00AE
-  dw $00C6, $00DE, $00C6, $00DE, $2D30, $2D50, $2D70, $2D90, $2DB0, $2DD0
-  dw $2DF0, $2E10, $2E30, $2E50, $2E70, $2E90, $2EB0, $2ED0, $2EF0, $2F10
-  dw $2F1A, $2F24, $2F2E, $2F38, $2F1A, $2F24, $2F2E, $2F38, $2F42, $2F4C
-  dw $2F56, $2F60, $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $2F1A, $2F24, $2F2E, $2F38, $2F1A, $2F24, $2F2E, $2F38, $2F42, $2F4C
-  dw $2F56, $2F60, $2CA0, $2CB0, $2CC0, $2CD0, $2CE0, $2CF0, $2D00, $2D10
-  dw $0096, $00AE, $00C6, $00DE, $00C6, $00DE, $2D30, $2D50, $2D70, $2D90
-  dw $2DB0, $2DD0, $2DF0, $2E10, $2E30, $2E50, $2E70, $2E90, $2EB0, $2ED0
-  dw $2EF0, $2F10, $2F1A, $2F24, $2F2E, $2F38, $2F1A, $2F24, $2F2E, $2F38
-  dw $2F42, $2F4C, $2F56, $2F60, $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $2F1A, $2F24, $2F2E, $2F38, $2F1A, $2F24, $2F2E, $2F38
-  dw $2F42, $2F4C, $2F56, $2F60, $2CA0, $2CB0, $2CC0, $2CD0, $2CE0, $2CF0
-  dw $2D00, $2D10, $0096, $00AE, $00C6, $00DE, $00C6, $00DE, $2D30, $2D50
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $1338, $1348, $1358, $1368, $1378, $1388, $1398, $13A8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $13C8, $13E8, $1408, $1428
+  dw $1448, $1468, $1488, $14A8, $14C8, $14E8, $1508, $1528, $1548, $1568
+  dw $1588, $15A8, $15B2, $15BC, $15C6, $15D0, $15B2, $15BC, $15C6, $15D0
+  dw $15DA, $15E4, $15EE, $15F8, $15FA, $15FA, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $15B2, $15BC, $15C6, $15D0, $15B2, $15BC, $15C6, $15D0
+  dw $15DA, $15E4, $15EE, $15F8, $160A, $161A, $162A, $163A, $164A, $165A
+  dw $1358, $166A, $167A, $168A, $169A, $16AA, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $16CA, $16EA, $170A, $172A, $174A, $176A, $178A, $17AA
+  dw $17CA, $17EA, $180A, $182A, $184A, $186A, $188A, $18AA, $18B4, $18BE
+  dw $18C8, $18D2, $18B4, $18BE, $18C8, $18D2, $18DC, $18E6, $18F0, $18FA
+  dw $15FA, $15FA, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $18B4, $18BE
+  dw $18C8, $18D2, $18B4, $18BE, $18C8, $18D2, $18DC, $18E6, $18F0, $18FA
+  dw $160A, $161A, $162A, $163A, $190A, $191A, $192A, $193A, $194A, $195A
+  dw $196A, $197A, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $199A, $19BA
+  dw $19DA, $19FA, $1A1A, $1A3A, $1A5A, $1A7A, $1A9A, $1ABA, $1ADA, $1AFA
+  dw $1B1A, $1B3A, $1B5A, $1B7A, $1B84, $1B8E, $1B98, $1BA2, $1B84, $1B8E
+  dw $1B98, $1BA2, $1BAC, $1BB6, $1BC0, $1BCA, $1BCC, $1BCC, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $1B84, $1B8E, $1B98, $1BA2, $1B84, $1B8E
+  dw $1B98, $1BA2, $1BAC, $1BB6, $1BC0, $1BCA, $160A, $161A, $162A, $163A
+  dw $1BDC, $1BEC, $1BFC, $1C0C, $1C1C, $1C2C, $1C3C, $1C4C, $0096, $00AE
+  dw $00C6, $00DE, $00C6, $00DE, $1C6C, $1C8C, $1CAC, $1CCC, $1CEC, $1D0C
+  dw $1D2C, $1D4C, $1D6C, $1D8C, $1DAC, $1DCC, $1DEC, $1E0C, $1E2C, $1E4C
+  dw $1E56, $1E60, $1E6A, $1E74, $1E56, $1E60, $1E6A, $1E74, $1E7E, $1E88
+  dw $1E92, $1E9C, $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $1E56, $1E60, $1E6A, $1E74, $1E56, $1E60, $1E6A, $1E74, $1E7E, $1E88
+  dw $1E92, $1E9C, $FFFF, $FFFF, $FFFF, $FFFF, $1EAC, $1EBC, $1ECC, $1EDC
+  dw $1EAC, $1EBC, $1ECC, $1EDC, $1EF4, $1F0C, $1F24, $1F3C, $1F24, $1F3C
+  dw $1F5C, $1F7C, $1F9C, $1FBC, $1FDC, $1FFC, $201C, $203C, $1F5C, $1F7C
+  dw $1F9C, $1FBC, $1FDC, $1FFC, $201C, $203C, $2046, $2050, $205A, $2064
+  dw $2046, $2050, $205A, $2064, $2046, $2050, $205A, $2064, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2046, $2050, $205A, $2064
+  dw $2046, $2050, $205A, $2064, $2046, $2050, $205A, $2064, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $2074, $2084, $2094, $20A4, $20B4, $20C4, $20D4, $20E4
+  dw $0096, $00AE, $00C6, $00DE, $00C6, $00DE, $2104, $2124, $2144, $2164
+  dw $2184, $21A4, $21C4, $21E4, $2204, $2224, $2244, $2264, $2284, $22A4
+  dw $22C4, $22E4, $22EE, $22F8, $2302, $230C, $22EE, $22F8, $2302, $230C
+  dw $1E7E, $1E88, $1E92, $1E9C, $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $22EE, $22F8, $2302, $230C, $22EE, $22F8, $2302, $230C
+  dw $1E7E, $1E88, $1E92, $1E9C, $FFFF, $FFFF, $FFFF, $FFFF, $0558, $0568
+  dw $0578, $0588, $0598, $05A8, $05B8, $05C8, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $05E8, $0608, $0628, $0648, $0668, $0688, $06A8, $06C8
+  dw $06E8, $0708, $0728, $0748, $0768, $0788, $07A8, $07C8, $07D2, $07DC
+  dw $07E6, $07F0, $07D2, $07DC, $07E6, $07F0, $07FA, $0804, $080E, $0818
+  dw $FFFF, $FFFF, $0828, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $07D2, $07DC
+  dw $07E6, $07F0, $07D2, $07DC, $07E6, $07F0, $07FA, $0804, $080E, $0818
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $231C, $232C, $233C, $234C, $235C, $236C
+  dw $237C, $238C, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $23AC, $23CC
+  dw $23EC, $240C, $242C, $244C, $246C, $248C, $24AC, $24CC, $24EC, $250C
+  dw $252C, $254C, $256C, $258C, $2596, $25A0, $25AA, $25B4, $2596, $25A0
+  dw $25AA, $25B4, $FFFF, $FFFF, $FFFF, $FFFF, $25B6, $25B6, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $2596, $25A0, $25AA, $25B4, $2596, $25A0
+  dw $25AA, $25B4, $FFFF, $FFFF, $FFFF, $FFFF, $160A, $161A, $162A, $163A
+  dw $25C6, $25D6, $25E6, $25F6, $2606, $2616, $2626, $2636, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $2656, $2676, $2696, $26B6, $26D6, $26F6
+  dw $2716, $2736, $2756, $2776, $2796, $27B6, $27D6, $27F6, $2816, $2836
+  dw $2840, $284A, $2854, $285E, $2840, $284A, $2854, $285E, $2868, $2872
+  dw $287C, $2886, $2888, $2888, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $2840, $284A, $2854, $285E, $2840, $284A, $2854, $285E, $2868, $2872
+  dw $287C, $2886, $FFFF, $FFFF, $FFFF, $FFFF, $2898, $28A8, $28B8, $28C8
+  dw $2898, $28A8, $28B8, $28C8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $28E8, $2908, $2928, $2948, $2968, $2988, $29A8, $29C8, $28E8, $2908
+  dw $2928, $2948, $2968, $2988, $29A8, $29C8, $29D2, $29DC, $29E6, $29F0
+  dw $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF
+  dw $2A00, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $29D2, $29DC, $29E6, $29F0
+  dw $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $2898, $28A8, $28B8, $28C8, $2898, $28A8, $28B8, $28C8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $28E8, $2908, $2928, $2948
+  dw $2968, $2988, $29A8, $29C8, $28E8, $2908, $2928, $2948, $2968, $2988
+  dw $29A8, $29C8, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF, $2A00, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF, $FFFF, $FFFF, $2898, $28A8
+  dw $28B8, $28C8, $2898, $28A8, $28B8, $28C8, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $28E8, $2908, $2928, $2948, $2968, $2988, $29A8, $29C8
+  dw $28E8, $2908, $2928, $2948, $2968, $2988, $29A8, $29C8, $29D2, $29DC
+  dw $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $FFFF, $FFFF, $2A00, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $29D2, $29DC
+  dw $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $2A10, $2A20, $2A30, $2A40, $2A50, $2A60
+  dw $2A70, $2A80, $0096, $00AE, $00C6, $00DE, $00C6, $00DE, $2AA0, $2AC0
+  dw $2AE0, $2B00, $2B20, $2B40, $2B60, $2B80, $2BA0, $2BC0, $2BE0, $2C00
+  dw $2C20, $2C40, $2C60, $2C80, $2C8A, $2C94, $2C9E, $2CA8, $2C8A, $2C94
+  dw $2C9E, $2CA8, $2CB2, $2CBC, $2CC6, $2CD0, $0330, $0330, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $2C8A, $2C94, $2C9E, $2CA8, $2C8A, $2C94
+  dw $2C9E, $2CA8, $2CB2, $2CBC, $2CC6, $2CD0, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $2CE0, $2CF0, $2D00, $2D10, $2D20, $2D30, $2D40, $2D50, $0096, $00AE
+  dw $00C6, $00DE, $00C6, $00DE, $2D70, $2D90, $2DB0, $2DD0, $2DF0, $2E10
+  dw $2E30, $2E50, $2E70, $2E90, $2EB0, $2ED0, $2EF0, $2F10, $2F30, $2F50
+  dw $2F5A, $2F64, $2F6E, $2F78, $2F5A, $2F64, $2F6E, $2F78, $2F82, $2F8C
+  dw $2F96, $2FA0, $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $2F5A, $2F64, $2F6E, $2F78, $2F5A, $2F64, $2F6E, $2F78, $2F82, $2F8C
+  dw $2F96, $2FA0, $FFFF, $FFFF, $FFFF, $FFFF, $2CE0, $2CF0, $2D00, $2D10
+  dw $2D20, $2D30, $2D40, $2D50, $0096, $00AE, $00C6, $00DE, $00C6, $00DE
   dw $2D70, $2D90, $2DB0, $2DD0, $2DF0, $2E10, $2E30, $2E50, $2E70, $2E90
-  dw $2EB0, $2ED0, $2EF0, $2F10, $2F1A, $2F24, $2F2E, $2F38, $2F1A, $2F24
-  dw $2F2E, $2F38, $2F42, $2F4C, $2F56, $2F60, $0330, $0330, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $2F1A, $2F24, $2F2E, $2F38, $2F1A, $2F24
-  dw $2F2E, $2F38, $2F42, $2F4C, $2F56, $2F60, $22DC, $22EC, $22FC, $230C
-  dw $231C, $232C, $233C, $234C, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $236C, $238C, $23AC, $23CC, $23EC, $240C, $242C, $244C, $246C, $248C
-  dw $24AC, $24CC, $24EC, $250C, $252C, $254C, $2556, $2560, $256A, $2574
-  dw $2556, $2560, $256A, $2574, $FFFF, $FFFF, $FFFF, $FFFF, $2576, $2576
+  dw $2EB0, $2ED0, $2EF0, $2F10, $2F30, $2F50, $2F5A, $2F64, $2F6E, $2F78
+  dw $2F5A, $2F64, $2F6E, $2F78, $2F82, $2F8C, $2F96, $2FA0, $0330, $0330
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2F5A, $2F64, $2F6E, $2F78
+  dw $2F5A, $2F64, $2F6E, $2F78, $2F82, $2F8C, $2F96, $2FA0, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $2CE0, $2CF0, $2D00, $2D10, $2D20, $2D30, $2D40, $2D50
+  dw $0096, $00AE, $00C6, $00DE, $00C6, $00DE, $2D70, $2D90, $2DB0, $2DD0
+  dw $2DF0, $2E10, $2E30, $2E50, $2E70, $2E90, $2EB0, $2ED0, $2EF0, $2F10
+  dw $2F30, $2F50, $2F5A, $2F64, $2F6E, $2F78, $2F5A, $2F64, $2F6E, $2F78
+  dw $2F82, $2F8C, $2F96, $2FA0, $0330, $0330, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $2F5A, $2F64, $2F6E, $2F78, $2F5A, $2F64, $2F6E, $2F78
+  dw $2F82, $2F8C, $2F96, $2FA0, $FFFF, $FFFF, $FFFF, $FFFF, $231C, $232C
+  dw $233C, $234C, $235C, $236C, $237C, $238C, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $23AC, $23CC, $23EC, $240C, $242C, $244C, $246C, $248C
+  dw $24AC, $24CC, $24EC, $250C, $252C, $254C, $256C, $258C, $2596, $25A0
+  dw $25AA, $25B4, $2596, $25A0, $25AA, $25B4, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $25B6, $25B6, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2F70, $2F80
-  dw $2F90, $2FA0, $2FB0, $2FC0, $2FD0, $2FE0, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $3000, $3020, $3040, $3060, $3080, $30A0, $30C0, $30E0
-  dw $3100, $3120, $3140, $3160, $3180, $31A0, $31C0, $31E0, $31EA, $31F4
-  dw $31FE, $3208, $31EA, $31F4, $31FE, $3208, $3212, $321C, $3226, $3230
-  dw $3232, $3232, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $31EA, $31F4
-  dw $31FE, $3208, $31EA, $31F4, $31FE, $3208, $3212, $321C, $3226, $3230
-  dw $22DC, $22EC, $22FC, $230C, $231C, $232C, $233C, $234C, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $236C, $238C, $23AC, $23CC, $23EC, $240C
-  dw $242C, $244C, $246C, $248C, $24AC, $24CC, $24EC, $250C, $252C, $254C
-  dw $2556, $2560, $256A, $2574, $2556, $2560, $256A, $2574, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $2576, $2576, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $2556, $2560, $256A, $2574, $2556, $2560, $256A, $2574, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $3242, $3252, $3262, $3272, $3282, $3292, $32A2, $32B2
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $32D2, $32F2, $3312, $3332
-  dw $3352, $3372, $3392, $33B2, $33D2, $33F2, $3412, $3432, $FFFF, $FFFF
+  dw $160A, $161A, $162A, $163A, $2FB0, $2FC0, $2FD0, $2FE0, $2FF0, $3000
+  dw $3010, $3020, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3040, $3060
+  dw $3080, $30A0, $30C0, $30E0, $3100, $3120, $3140, $3160, $3180, $31A0
+  dw $31C0, $31E0, $3200, $3220, $322A, $3234, $323E, $3248, $322A, $3234
+  dw $323E, $3248, $3252, $325C, $3266, $3270, $3272, $3272, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $322A, $3234, $323E, $3248, $322A, $3234
+  dw $323E, $3248, $3252, $325C, $3266, $3270, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $231C, $232C, $233C, $234C, $235C, $236C, $237C, $238C, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $23AC, $23CC, $23EC, $240C, $242C, $244C
+  dw $246C, $248C, $24AC, $24CC, $24EC, $250C, $252C, $254C, $256C, $258C
+  dw $2596, $25A0, $25AA, $25B4, $2596, $25A0, $25AA, $25B4, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $25B6, $25B6, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $2596, $25A0, $25AA, $25B4, $2596, $25A0, $25AA, $25B4, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $160A, $161A, $162A, $163A, $3282, $3292, $32A2, $32B2
+  dw $32C2, $32D2, $32E2, $32F2, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $3312, $3332, $3352, $3372, $3392, $33B2, $33D2, $33F2, $3412, $3432
+  dw $3452, $3472, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3474, $3474
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $3434, $3434, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $160A, $161A
+  dw $162A, $163A, $3282, $3292, $32A2, $32B2, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3312, $3332, $3352, $3372
+  dw $3392, $33B2, $33D2, $33F2, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $3242, $3252, $3262, $3272, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $32D2, $32F2
-  dw $3312, $3332, $3352, $3372, $3392, $33B2, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3474, $3474, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3434, $3434, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3444, $3454, $3464, $3474
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3494, $34B4, $34D4, $34F4, $3514, $3534, $3554, $3574, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3576, $3576
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3444, $3454
-  dw $3464, $3474, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $3494, $34B4, $34D4, $34F4, $3514, $3534, $3554, $3574
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3576, $3576, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3586, $3596, $35A6, $35B6, $35C6, $35D6, $35E6, $35F6, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $3616, $3636, $3656, $3676, $3696, $36B6
-  dw $36D6, $36F6, $3716, $3736, $3756, $3776, $3796, $37B6, $37D6, $37F6
-  dw $3800, $380A, $3814, $381E, $3800, $380A, $3814, $381E, $3828, $3832
-  dw $383C, $3846, $3848, $3848, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3800, $380A, $3814, $381E, $3800, $380A, $3814, $381E, $3828, $3832
-  dw $383C, $3846, $1E6C, $1E7C, $1E8C, $1E9C, $1E6C, $1E7C, $1E8C, $1E9C
-  dw $1EB4, $1ECC, $1EE4, $1EFC, $1EE4, $1EFC, $1F1C, $1F3C, $1F5C, $1F7C
-  dw $1F9C, $1FBC, $1FDC, $1FFC, $1F1C, $1F3C, $1F5C, $1F7C, $1F9C, $1FBC
-  dw $1FDC, $1FFC, $2006, $2010, $201A, $2024, $2006, $2010, $201A, $2024
-  dw $2006, $2010, $201A, $2024, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $2006, $2010, $201A, $2024, $2006, $2010, $201A, $2024
-  dw $2006, $2010, $201A, $2024, $2858, $2868, $2878, $2888, $2858, $2868
-  dw $2878, $2888, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $28A8, $28C8
-  dw $28E8, $2908, $2928, $2948, $2968, $2988, $28A8, $28C8, $28E8, $2908
-  dw $2928, $2948, $2968, $2988, $2992, $299C, $29A6, $29B0, $2992, $299C
-  dw $29A6, $29B0, $2992, $299C, $29A6, $29B0, $FFFF, $FFFF, $29C0, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $2992, $299C, $29A6, $29B0, $2992, $299C
-  dw $29A6, $29B0, $2992, $299C, $29A6, $29B0, $2858, $2868, $2878, $2888
-  dw $2858, $2868, $2878, $2888, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $28A8, $28C8, $28E8, $2908, $2928, $2948, $2968, $2988, $28A8, $28C8
-  dw $28E8, $2908, $2928, $2948, $2968, $2988, $2992, $299C, $29A6, $29B0
-  dw $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0, $FFFF, $FFFF
-  dw $29C0, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2992, $299C, $29A6, $29B0
-  dw $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0, $2858, $2868
-  dw $2878, $2888, $2858, $2868, $2878, $2888, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $28A8, $28C8, $28E8, $2908, $2928, $2948, $2968, $2988
-  dw $28A8, $28C8, $28E8, $2908, $2928, $2948, $2968, $2988, $2992, $299C
-  dw $29A6, $29B0, $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0
-  dw $FFFF, $FFFF, $29C0, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2992, $299C
-  dw $29A6, $29B0, $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0
-  dw $3858, $3868, $3878, $3888, $3858, $3868, $3878, $3888, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $38A8, $38C8, $38E8, $3908, $3928, $3948
-  dw $3968, $3988, $38A8, $38C8, $38E8, $3908, $3928, $3948, $3968, $3988
-  dw $3992, $399C, $39A6, $39B0, $3992, $399C, $39A6, $39B0, $3992, $399C
-  dw $39A6, $39B0, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3992, $399C, $39A6, $39B0, $3992, $399C, $39A6, $39B0, $3992, $399C
-  dw $39A6, $39B0, $39C0, $39D0, $39E0, $39F0, $39C0, $39D0, $39E0, $39F0
-  dw $3A08, $3A20, $3A38, $3A50, $3A38, $3A50, $3A70, $3A90, $3AB0, $3AD0
-  dw $3AF0, $3B10, $3B30, $3B50, $3A70, $3A90, $3AB0, $3AD0, $3AF0, $3B30
-  dw $3B10, $3B50, $3B5A, $3B64, $3B6E, $3B78, $3B5A, $3B64, $3B6E, $3B78
-  dw $3B5A, $3B64, $3B6E, $3B78, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $3B5A, $3B64, $3B6E, $3B78, $3B5A, $3B64, $3B6E, $3B78
-  dw $3B5A, $3B64, $3B6E, $3B78, $39C0, $39D0, $39E0, $39F0, $39C0, $39D0
-  dw $39E0, $39F0, $3A08, $3A20, $3A38, $3A50, $3A38, $3A50, $3A70, $3A90
-  dw $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B50, $3A70, $3A90, $3AB0, $3AD0
-  dw $3AF0, $3B30, $3B10, $3B50, $3B5A, $3B64, $3B6E, $3B78, $3B5A, $3B64
-  dw $3B6E, $3B78, $3B5A, $3B64, $3B6E, $3B78, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $3B5A, $3B64, $3B6E, $3B78, $3B5A, $3B64
-  dw $3B6E, $3B78, $3B5A, $3B64, $3B6E, $3B78, $39C0, $39D0, $39E0, $39F0
-  dw $39C0, $39D0, $39E0, $39F0, $3A08, $3A20, $3A38, $3A50, $3A38, $3A50
-  dw $3A70, $3A90, $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B50, $3A70, $3A90
-  dw $3AB0, $3AD0, $3AF0, $3B30, $3B10, $3B50, $3B5A, $3B64, $3B6E, $3B78
-  dw $3B5A, $3B64, $3B6E, $3B78, $3B5A, $3B64, $3B6E, $3B78, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3B5A, $3B64, $3B6E, $3B78
-  dw $3B5A, $3B64, $3B6E, $3B78, $3B5A, $3B64, $3B6E, $3B78, $3B88, $3B98
-  dw $3BA8, $3BB8, $3B88, $3B98, $3BA8, $3BB8, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $3BD8, $3BF8, $3C18, $3C38, $3C58, $3C78, $3C98, $3CB8
-  dw $3BD8, $3BF8, $3C18, $3C38, $3C58, $3C78, $3C98, $3CB8, $3CC2, $3CCC
-  dw $3CD6, $3CE0, $3CC2, $3CCC, $3CD6, $3CE0, $3CC2, $3CCC, $3CD6, $3CE0
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3CC2, $3CCC
-  dw $3CD6, $3CE0, $3CC2, $3CCC, $3CD6, $3CE0, $3CC2, $3CCC, $3CD6, $3CE0
-  dw $2858, $2868, $2878, $2888, $2858, $2868, $2878, $2888, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $28A8, $28C8, $28E8, $2908, $2928, $2948
-  dw $2968, $2988, $28A8, $28C8, $28E8, $2908, $2928, $2948, $2968, $2988
-  dw $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0, $2992, $299C
-  dw $29A6, $29B0, $FFFF, $FFFF, $29C0, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $2992, $299C, $29A6, $29B0, $2992, $299C, $29A6, $29B0, $2992, $299C
-  dw $29A6, $29B0, $3CF0, $3D00, $3D10, $3D20, $3CF0, $3D00, $3D10, $3D20
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3D40, $3D60, $3D80, $3DA0
-  dw $3DC0, $3DE0, $3E00, $3E20, $3D40, $3D60, $3D80, $3DA0, $3DC0, $3DE0
-  dw $3E00, $3E20, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $160A, $161A, $162A, $163A, $3484, $3494
+  dw $34A4, $34B4, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $34D4, $34F4, $3514, $3534, $3554, $3574, $3594, $35B4
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $2858, $2868, $2878, $2888, $2858, $2868
-  dw $2878, $2888, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $28A8, $28C8
-  dw $28E8, $2908, $2928, $2948, $2968, $2988, $28A8, $28C8, $28E8, $2908
-  dw $2928, $2948, $2968, $2988, $2992, $299C, $29A6, $29B0, $2992, $299C
-  dw $29A6, $29B0, $2992, $299C, $29A6, $29B0, $FFFF, $FFFF, $29C0, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $2992, $299C, $29A6, $29B0, $2992, $299C
-  dw $29A6, $29B0, $2992, $299C, $29A6, $29B0, $39C0, $39D0, $39E0, $39F0
-  dw $39C0, $39D0, $39E0, $39F0, $3A08, $3A20, $3A38, $3A50, $3A38, $3A50
-  dw $3A70, $3A90, $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B50, $3A70, $3A90
-  dw $3AB0, $3AD0, $3AF0, $3B30, $3B10, $3B50, $3B5A, $3B64, $3B6E, $3B78
-  dw $3B5A, $3B64, $3B6E, $3B78, $3B5A, $3B64, $3B6E, $3B78, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3B5A, $3B64, $3B6E, $3B78
-  dw $3B5A, $3B64, $3B6E, $3B78, $3B5A, $3B64, $3B6E, $3B78
+  dw $35B6, $35B6, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3484, $3494, $34A4, $34B4, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $34D4, $34F4
+  dw $3514, $3534, $3554, $3574, $3594, $35B4, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $35B6, $35B6, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $35C6, $35D6, $35E6, $35F6, $3606, $3616, $3626, $3636, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3656, $3676, $3696, $36B6, $36D6, $36F6
+  dw $3716, $3736, $3756, $3776, $3796, $37B6, $37D6, $37F6, $3816, $3836
+  dw $3840, $384A, $3854, $385E, $3840, $384A, $3854, $385E, $3868, $3872
+  dw $387C, $3886, $3888, $3888, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $3840, $384A, $3854, $385E, $3840, $384A, $3854, $385E, $3868, $3872
+  dw $387C, $3886, $FFFF, $FFFF, $FFFF, $FFFF, $1EAC, $1EBC, $1ECC, $1EDC
+  dw $1EAC, $1EBC, $1ECC, $1EDC, $1EF4, $1F0C, $1F24, $1F3C, $1F24, $1F3C
+  dw $1F5C, $1F7C, $1F9C, $1FBC, $1FDC, $1FFC, $201C, $203C, $1F5C, $1F7C
+  dw $1F9C, $1FBC, $1FDC, $1FFC, $201C, $203C, $2046, $2050, $205A, $2064
+  dw $2046, $2050, $205A, $2064, $2046, $2050, $205A, $2064, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2046, $2050, $205A, $2064
+  dw $2046, $2050, $205A, $2064, $2046, $2050, $205A, $2064, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $2898, $28A8, $28B8, $28C8, $2898, $28A8, $28B8, $28C8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $28E8, $2908, $2928, $2948
+  dw $2968, $2988, $29A8, $29C8, $28E8, $2908, $2928, $2948, $2968, $2988
+  dw $29A8, $29C8, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF, $2A00, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF, $FFFF, $FFFF, $2898, $28A8
+  dw $28B8, $28C8, $2898, $28A8, $28B8, $28C8, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $28E8, $2908, $2928, $2948, $2968, $2988, $29A8, $29C8
+  dw $28E8, $2908, $2928, $2948, $2968, $2988, $29A8, $29C8, $29D2, $29DC
+  dw $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $FFFF, $FFFF, $2A00, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $29D2, $29DC
+  dw $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $2898, $28A8, $28B8, $28C8, $2898, $28A8
+  dw $28B8, $28C8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $28E8, $2908
+  dw $2928, $2948, $2968, $2988, $29A8, $29C8, $28E8, $2908, $2928, $2948
+  dw $2968, $2988, $29A8, $29C8, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC
+  dw $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF, $2A00, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC
+  dw $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $3898, $38A8, $38B8, $38C8, $3898, $38A8, $38B8, $38C8, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $38E8, $3908, $3928, $3948, $3968, $3988
+  dw $39A8, $39C8, $38E8, $3908, $3928, $3948, $3968, $3988, $39A8, $39C8
+  dw $39D2, $39DC, $39E6, $39F0, $39D2, $39DC, $39E6, $39F0, $39D2, $39DC
+  dw $39E6, $39F0, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $39D2, $39DC, $39E6, $39F0, $39D2, $39DC, $39E6, $39F0, $39D2, $39DC
+  dw $39E6, $39F0, $FFFF, $FFFF, $FFFF, $FFFF, $3A00, $3A10, $3A20, $3A30
+  dw $3A00, $3A10, $3A20, $3A30, $3A48, $3A60, $3A78, $3A90, $3A78, $3A90
+  dw $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B50, $3B70, $3B90, $3AB0, $3AD0
+  dw $3AF0, $3B10, $3B30, $3B70, $3B50, $3B90, $3B9A, $3BA4, $3BAE, $3BB8
+  dw $3B9A, $3BA4, $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3B9A, $3BA4, $3BAE, $3BB8
+  dw $3B9A, $3BA4, $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $3A00, $3A10, $3A20, $3A30, $3A00, $3A10, $3A20, $3A30
+  dw $3A48, $3A60, $3A78, $3A90, $3A78, $3A90, $3AB0, $3AD0, $3AF0, $3B10
+  dw $3B30, $3B50, $3B70, $3B90, $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B70
+  dw $3B50, $3B90, $3B9A, $3BA4, $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8
+  dw $3B9A, $3BA4, $3BAE, $3BB8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $3B9A, $3BA4, $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8
+  dw $3B9A, $3BA4, $3BAE, $3BB8, $FFFF, $FFFF, $FFFF, $FFFF, $3A00, $3A10
+  dw $3A20, $3A30, $3A00, $3A10, $3A20, $3A30, $3A48, $3A60, $3A78, $3A90
+  dw $3A78, $3A90, $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B50, $3B70, $3B90
+  dw $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B70, $3B50, $3B90, $3B9A, $3BA4
+  dw $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3B9A, $3BA4
+  dw $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3BC8, $3BD8, $3BE8, $3BF8, $3BC8, $3BD8
+  dw $3BE8, $3BF8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3C18, $3C38
+  dw $3C58, $3C78, $3C98, $3CB8, $3CD8, $3CF8, $3C18, $3C38, $3C58, $3C78
+  dw $3C98, $3CB8, $3CD8, $3CF8, $3D02, $3D0C, $3D16, $3D20, $3D02, $3D0C
+  dw $3D16, $3D20, $3D02, $3D0C, $3D16, $3D20, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3D02, $3D0C, $3D16, $3D20, $3D02, $3D0C
+  dw $3D16, $3D20, $3D02, $3D0C, $3D16, $3D20, $160A, $161A, $162A, $163A
+  dw $2898, $28A8, $28B8, $28C8, $2898, $28A8, $28B8, $28C8, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $28E8, $2908, $2928, $2948, $2968, $2988
+  dw $29A8, $29C8, $28E8, $2908, $2928, $2948, $2968, $2988, $29A8, $29C8
+  dw $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC
+  dw $29E6, $29F0, $FFFF, $FFFF, $2A00, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC
+  dw $29E6, $29F0, $160A, $161A, $162A, $163A, $3D30, $3D40, $3D50, $3D60
+  dw $3D30, $3D40, $3D50, $3D60, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $3D80, $3DA0, $3DC0, $3DE0, $3E00, $3E20, $3E40, $3E60, $3D80, $3DA0
+  dw $3DC0, $3DE0, $3E00, $3E20, $3E40, $3E60, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $2898, $28A8, $28B8, $28C8, $2898, $28A8, $28B8, $28C8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $28E8, $2908, $2928, $2948
+  dw $2968, $2988, $29A8, $29C8, $28E8, $2908, $2928, $2948, $2968, $2988
+  dw $29A8, $29C8, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF, $2A00, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $29D2, $29DC, $29E6, $29F0, $29D2, $29DC, $29E6, $29F0
+  dw $29D2, $29DC, $29E6, $29F0, $FFFF, $FFFF, $FFFF, $FFFF, $3A00, $3A10
+  dw $3A20, $3A30, $3A00, $3A10, $3A20, $3A30, $3A48, $3A60, $3A78, $3A90
+  dw $3A78, $3A90, $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B50, $3B70, $3B90
+  dw $3AB0, $3AD0, $3AF0, $3B10, $3B30, $3B70, $3B50, $3B90, $3B9A, $3BA4
+  dw $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3B9A, $3BA4
+  dw $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8, $3B9A, $3BA4, $3BAE, $3BB8
+  dw $FFFF, $FFFF, $FFFF, $FFFF
 WallSel_SlotLen:  ; span bytes - 2
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016
   dw $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E
@@ -444,29 +462,31 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E
-  dw $000E, $000E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
   dw $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
+  dw $FFFF, $000E, $000E, $000E, $000E, $000E, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
   dw $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016
   dw $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016
@@ -475,124 +495,132 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $0008, $0008, $0008, $0008, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
   dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0000, $0000, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0000, $0000
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016
   dw $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0000, $0000, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
-  dw $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
   dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $0000, $0000, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
   dw $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
   dw $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016
-  dw $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
+  dw $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0000, $0000, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016
   dw $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0000, $0000
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
   dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0000, $0000, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $0000, $0000
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
@@ -600,10 +628,24 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $FFFF, $FFFF, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
   dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0000, $0000
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $FFFF, $FFFF
+  dw $001E, $001E, $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
@@ -611,18 +653,6 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0000, $0000, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0000, $0000
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
-  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E
@@ -630,62 +660,66 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
-  dw $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
   dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
+  dw $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E
   dw $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016
+  dw $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
@@ -693,24 +727,26 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $0008, $0008, $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
-  dw $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008, $0008, $0008
-  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $000E, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $FFFF, $FFFF, $FFFF, $FFFF, $000E, $000E
+  dw $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016, $0016, $0016
+  dw $0016, $0016, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
+  dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
+  dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
+  dw $FFFF, $FFFF, $FFFF, $FFFF
 WallSel_SlotTables_End:
 assert pc() <= $68F000, "WallSel_SlotSrc/SlotLen exceeded $68C000-$68EFFF"
 pullpc
@@ -718,7 +754,7 @@ pullpc
 ; Place WallSel_Data in Bank $63 ($63C000-$63FFFF) so $44E000-$44FFFF keeps headroom and Bank $55 stays free for Yaze PageTile16 spill.
 pushpc
 org $63C000
-WallSel_Data:  ; 7953 words
+WallSel_Data:  ; 7985 words
   dw $14D9, $14DC, $14DD, $1477, $14DE, $14DF, $14E8, $1478
   dw $5477, $54DD, $54DC, $54D9, $5478, $54E8, $54DF, $54DE
   dw $14C0, $14C3, $14C5, $1473, $14C2, $14C4, $14C7, $1474
@@ -1070,7 +1106,11 @@ WallSel_Data:  ; 7953 words
   dw $5461, $5464, $5466, $5868, $D868, $D466, $D464, $D461
   dw $DC60, $1C60, $0C61, $0C64, $0C66, $1868, $9868, $8C66
   dw $8C64, $8C61, $9C60, $5C60, $4C61, $4C64, $4C66, $5868
-  dw $D868, $CC66, $CC64, $CC61, $DC60, $1573, $1451, $1452
+  dw $D868, $CC66, $CC64, $CC61, $DC60, $1573, $3C15, $0960
+  dw $0940, $0970, $3C15, $4960, $4940, $4970, $8970, $8940
+  dw $8960, $3C15, $C970, $C940, $C960, $3C15, $3C15, $0961
+  dw $0941, $0971, $3C15, $8961, $8941, $8971, $4971, $4941
+  dw $4961, $3C15, $C971, $C941, $C961, $3C15, $1451, $1452
   dw $1453, $1454, $1456, $1457, $1458, $145B, $5454, $5453
   dw $5452, $5451, $545B, $5458, $5457, $5456, $1449, $144B
   dw $144D, $144F, $144A, $144C, $144E, $1450, $0CD5, $0C52
@@ -1791,7 +1831,7 @@ WallSel_KitHighPalette:  ; 64 bytes per kit; slot-6 tile index, 0=low/1=high
 WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   db "WSR3"
   dw $0150
-  db 62, 44, $17, 4
+  db 66, 44, $17, 4
   dl WallSel_RoomProfile
   dl WallSel_Sub1Class
   dl WallSel_Sub2Class
