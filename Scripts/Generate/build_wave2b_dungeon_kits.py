@@ -1276,6 +1276,9 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     s2_skip = shrine_skip | {"Sealed_W", "Sealed_E", "Blasted_W", "Blasted_E"}
     s2_doors_raw = {k: v for k, v in _make_md01_door_dict(md_wn, md_ws, md_ww, md_we, True).items() if k not in s2_skip}
     s2_stamps_json, s2_stamps_asm = _encode_stamps(s2_alloc, "S2PowerArt", s2_doors_raw, (3, 5, 2, 1), (1, 3, 2, 5))
+    # Not emitted here: S2PowerArt_CaveExit_S (md01 lit exit 416,48 6x4, unflipped,
+    # slot-5 chars $140-$149/$14B, row 3 priority) is appended to the committed
+    # pattern file for EstateDoor_CaveExitStamps. A regenerated S2 must re-add it.
     s2_splices = [
         {"first": 0, "words": S2_DOORS},
         {"first": 8, "words": S2_DOORS},

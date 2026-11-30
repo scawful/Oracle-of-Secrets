@@ -439,6 +439,73 @@ EstateDoor_GrandExit:
     JML $01AAD6
   endif
 
+; South cave exits ($0E/$10, BG1) draw obj26F6 with RoomDraw_4x4 and never reach the
+; copy-loop hooks. A kit opts in through EstateDoor_CaveExitStamps: the native
+; mouth is drawn first (records keep its words, so collision stays native), then
+; the kit's 6x4 frame is stamped one column wider on each side.
+pushpc
+assert read3($01AA42) == $26F6A2 && read3($01AA45) == $000AA9 && read3($01AA48) == $97ED4C
+org $01AA42 ; @hook module=Dungeons name=EstateDoor_CaveExit kind=jml target=EstateDoor_CaveExit expected_m=16 expected_x=16 protected_size=9
+  JML EstateDoor_CaveExit
+EstateDoor_CaveExitVanilla:
+  JSR $97ED : RTL
+  NOP
+assert pc() <= $01AA4B
+pullpc
+
+EstateDoor_CaveExit:
+  ; Entry M=16, X=16, Y = $08 = 4x4 origin, DB = RoomDrawObjectData bank.
+  if !EstateDoor_UseDfr1 == 1
+    ; Exit doors ($04) reach this through RoomDraw_HighPriorityExitLight with
+    ; $08 |= $2000 (BG2 plane); only the BG1 cave mouths ($0E/$10) are framed.
+    LDA.b $08 : AND.w #$2000 : BEQ + : JMP .vanilla
+  +
+    PHB : JSR EstateDoor_CaveExitFind : PLB : BCS + : JMP .vanilla
+  +
+    LDY.b $08 : LDX.w #$26F6 : JSL EstateDoor_CaveExitVanilla
+    PHP : PHX : PHY : PHA
+    %estate_save_dp()
+    LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
+    LDA.b $08 : DEC : DEC : STA.b $08
+    LDA.w #6 : STA.b $0A : LDA.w #4 : STA.b $0C
+    LDA.w #1 : STA.b $06
+    PHB : JSR EstateDoor_CaveExitFind : BCC +
+    JSR EstateDoor_Stamp
+  + PLB
+    %estate_restore_dp()
+    PLA : PLY : PLX : PLP
+    JML $01AAD6
+  .vanilla
+  endif
+  LDY.b $08 : LDX.w #$26F6 : JML $0197ED
+
+if !EstateDoor_UseDfr1 == 1
+  ; Entry M=16, X=16. Exit: SEC + X = 6x4 stamp + DB = its bank when the room's
+  ; sync style is listed below, else CLC. Callers bracket with PHB/PLB.
+  EstateDoor_CaveExitFind:
+    JSR EstateDoor_GetStyle : BEQ .miss
+    PHA
+    LDX.w #0
+  .scan
+    LDA.l EstateDoor_CaveExitStamps,X : AND.w #$00FF : BEQ .miss_pla
+    CMP $01,S : BEQ .hit
+    INX #4 : BRA .scan
+  .hit
+    PLA
+    SEP #$20 : LDA.l EstateDoor_CaveExitStamps+3,X : PHA : PLB : REP #$20
+    LDA.l EstateDoor_CaveExitStamps+1,X : TAX : SEC : RTS
+  .miss_pla
+    PLA
+  .miss
+    CLC : RTS
+
+  ; sync_style, 6x4 south-face stamp. Only built kits whose south cave exit
+  ; reads as a rock mouth opt in; caves keep the native lit mouth.
+  EstateDoor_CaveExitStamps:
+    db $8B : dl S2PowerArt_CaveExit_S
+    db $00
+endif
+
 ; Spiral staircases (0x0138 UP / 0x0139 DOWN): run vanilla 4x3 copy + priority
 ; writes, then upgrade to 6x4 Minish Cap frames in Estate ($82) & Caves ($81/$89).
 pushpc

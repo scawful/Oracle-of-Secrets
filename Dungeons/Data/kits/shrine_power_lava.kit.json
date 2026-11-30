@@ -44,7 +44,7 @@
    "remap_from": "0x29",
    "copy_of": "0x29",
    "source": "shrine_power_lava.slot5.txt",
-   "decoded_sha256": "b9b97c496f53c968ca383a9934e9a5e7bc2052d977e10aa74c141691943667ee"
+   "decoded_sha256": "1e143d64ca635094db451d67ffd9086a512df14b0e49c8df438c8e31f95ab394"
   }
  ],
  "sync_streams": [
@@ -131,7 +131,18 @@
   "0FA",
   "0FC",
   "0FD",
+  "140",
+  "141",
+  "142",
+  "143",
+  "144",
+  "145",
+  "146",
+  "147",
+  "148",
+  "149",
   "14A",
+  "14B",
   "15B",
   "165",
   "167",
