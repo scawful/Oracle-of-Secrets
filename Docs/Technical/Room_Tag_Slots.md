@@ -16,7 +16,7 @@ Each vanilla Holes slot is 4 bytes: `LDA.b #n` then `BRA RoomTag_TriggerHoles` (
 | Address  | Tag ID | Name      | Purpose                     | File                     |
 |----------|--------|-----------|----------------------------|--------------------------|
 | $01CC00  | 0x21   | Holes(0)  | Floor Puzzle               | floor_puzzle.asm:5       |
-| $01CC04  | 0x23   | Holes(1)  | Minish Switch (only if !ENABLE_D3_PRISON_SEQUENCE=1, default 0) | custom_tag.asm:16 |
+| $01CC04  | 0x23   | Holes(1)  | Minish Switch (only if !ENABLE_D3_PRISON_SEQUENCE=1, default 1 since 2026-11-30) | custom_tag.asm:16 |
 | $01CC08  | 0x34   | Holes(3)  | Crumble Floor              | crumblefloor_tag.asm:4   |
 | $01CC10  | 0x36   | Holes(5)  | Minish Shutter Door        | custom_tag.asm:12        |
 | $01CC14  | 0x37   | Holes(6)  | Cart-Required Shutters (gated by !ENABLE_MINECART_CART_SHUTTERS, default 0) | minecart.asm:1541 |

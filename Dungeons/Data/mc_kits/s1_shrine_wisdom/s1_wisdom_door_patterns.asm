@@ -86,15 +86,15 @@ S1WisdomArt_Shutter_E:
   dw $C8DE, $C8DF, $C8F0, $E8C8
   dw $C97E, $C96E, $C95E, $FFFF
 S1WisdomArt_StairUp_N:
-  dw $FFFF, $2977, $2978, $2979, $6977, $FFFF
-  dw $0976, $0973, $0972, $4972, $4973, $4976
-  dw $0974, $0975, $08D4, $08D3, $4975, $4974
-  dw $0947, $094E, $08D5, $48D5, $494E, $4947
+  dw $FFFE, $2977, $2978, $2979, $6977, $FFFE
+  dw $FFFE, $0973, $0972, $4972, $4973, $FFFE
+  dw $FFFE, $0975, $082E, $082F, $4975, $FFFE
+  dw $FFFE, $094E, $083E, $083F, $494E, $FFFE
 S1WisdomArt_StairDown_N:
-  dw $FFFF, $2977, $2978, $2979, $6977, $FFFF
-  dw $0976, $0973, $0972, $4972, $4973, $4976
-  dw $0974, $0975, $08C7, $085C, $4975, $4974
-  dw $0947, $094E, $09AF, $098B, $494E, $4947
+  dw $FFFE, $2977, $2978, $2979, $6977, $FFFE
+  dw $FFFE, $0973, $0972, $4972, $4973, $FFFE
+  dw $FFFE, $0975, $09EF, $09EF, $4975, $FFFE
+  dw $FFFE, $094E, $0819, $081A, $494E, $FFFE
 S1WisdomDoor_PatternLookup:
   dw $2716, S1WisdomArt_Passage_N
   dw $28F6, S1WisdomArt_Passage_N
