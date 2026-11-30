@@ -235,7 +235,7 @@ assert pc() == $1BE10C, "kit palette must be exactly 90 words"
 pullpc
 
 ; ---- kit d8_aether_sandstone -> profile 11 d8_aether_sandstone ----
-assert read1(($220000|read2($228000+$1EE))+2) == $0A, "room $0F7 header no longer matches kit d8_aether_sandstone"
+assert read1(($220000|read2($228000+$1EE))+2) == $0A && read1($0ED460+(read1(($220000|read2($228000+$1EE))+1)*4)) == $02, "room $0F7 header no longer matches kit d8_aether_sandstone"
 assert read1($00E0C3) == $00, "kit d8_aether_sandstone slot 0 source is not sheet $00"
 assert read1($00E0C5) == $11, "kit d8_aether_sandstone slot 2 source is not sheet $11"
 
@@ -545,7 +545,7 @@ pushpc
 org $62E000
 !WallSel_RowRemapTableBytes = 55
 !WallSel_SyncRemapTableBytes = 12
-!WallSel_ExpandedPalTableBytes = 132
+!WallSel_ExpandedPalTableBytes = 136
 !WallSel_SyncStreamTableBytes = 690
 !WallSel_DoorFrameStyleTableBytes = 494
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
@@ -770,6 +770,23 @@ WallSel_ExpandedPal_d6_goron_faceted:
   dw read2($1BDCB0), read2($1BDCB2), read2($1BDCB4), read2($1BDCB6), read2($1BDCB8), read2($1BDCBA)
   dw read2($1BDCBC), read2($1BDCBE), read2($1BDCC0), read2($1BDCC2), read2($1BDCC4), $0C63
   dw $14A7, $1D0B, $254F, $29B3, $0843, $0843
+assert read2($1BEC4D) == $00B4, "kit d8_aether_sandstone expanded palette source $02 offset moved"
+WallSel_ExpandedPal_d8_aether_sandstone:
+  dw $14A7, $214F, $21B3, $3215, $3EBA, $56F8
+  dw $6B7C, $7FFF, $14A7, $214F, $21B3, $3215
+  dw $3EBA, $56F8, $6B7C, $18C6, $2D6B, $5294
+  dw $77BD, $252F, $1ABA, $29F5, $7FFF, $20C7
+  dw $210C, $21B4, $2E79, $473D, $63BF, $5DC7
+  dw $14A7, $214F, $21B3, $3258, $64C8, $7DAF
+  dw $7FFF, $7FFF, $0CA5, $192D, $216F, $29B1
+  dw $192D, $214F, $18CA, $0864, $0CEB, $1171
+  dw $1A17, $2ABB, $3F3E, $5BBF, $7FFF, $0864
+  dw $0CEB, $1171, $1A17, $2ABB, $3F3E, $5BBF
+  dw $18C6, $2110, $35B8, $739C, $3D08, $1ABA
+  dw $5DCE, $7FFF, $0CA5, $2504, $3166, $39A8
+  dw $7FFF, $214F, $18CA, $7EAF, $7FD3, $7FF7
+  dw $4609, $460A, $5ED1, $6B36, $7FFF, $0CA5
+  dw $0885, $14E8, $2984, $2984, $14A7, $14A7
 assert read2($1BEC4D) == $00B4, "kit d8_spire_marble expanded palette source $02 offset moved"
 WallSel_ExpandedPal_d8_spire_marble:
   dw $1C63, $2CE7, $418C, $5652, $6B18, $77BD
@@ -1240,6 +1257,7 @@ WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry
   db $96 : dl WallSel_ExpandedPal_d3_kalyxo_sewer_072
   db $8A : dl WallSel_ExpandedPal_d3_kalyxo_throne_059
   db $84 : dl WallSel_ExpandedPal_d6_goron_faceted
+  db $86 : dl WallSel_ExpandedPal_d8_aether_sandstone
   db $88 : dl WallSel_ExpandedPal_d8_spire_marble
   db $97 : dl WallSel_ExpandedPal_dragon_ship_timber
   db $99 : dl WallSel_ExpandedPal_dragon_ship_timber_0c0

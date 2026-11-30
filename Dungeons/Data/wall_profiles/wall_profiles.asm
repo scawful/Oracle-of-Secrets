@@ -1601,7 +1601,7 @@ pullpc
 ; kit d3_kalyxo_throne_059 [routed] profile d3_kalyxo_throne_059: expanded_palette (sync $8A), door_frames
 ; kit d6_goron_faceted [routed] profile d6_goron_faceted: row $1A (kit 3), expanded_palette (sync $84), door_frames
 ; kit d6_goron_timber [routed] profile d6_goron_timber: row $19 (kit 2), palette $1A, door_frames
-; kit d8_aether_sandstone [routed] profile d8_aether_sandstone: sync_streams (sync $86), door_frames
+; kit d8_aether_sandstone [routed] profile d8_aether_sandstone: expanded_palette (sync $86), door_frames
 ; kit d8_spire_marble [routed] profile d8_spire_marble: expanded_palette (sync $88), door_frames
 ; kit dragon_ship_timber [routed] profile dragon_ship_timber: expanded_palette (sync $97), door_frames
 ; kit dragon_ship_timber_0c0 [routed] profile dragon_ship_timber_0c0: expanded_palette (sync $99), door_frames
@@ -1670,7 +1670,7 @@ WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   dl WallSel_ProfileBlockset
   dl WallSel_ProfilePalette
   dl WallSel_KitHighPalette
-  db 11, 3, 33
+  db 11, 3, 34
   dl WallSel_ProfileSyncStyle
   pushns
   namespace off

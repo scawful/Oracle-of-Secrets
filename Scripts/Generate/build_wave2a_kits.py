@@ -150,6 +150,18 @@ MD02_WOOD_RAMP: list[tuple[int, int, int]] = [
 SANDSTONE_WALL_WORDS: list[str] = [
     "$1884", "$2108", "$256B", "$2DAE", "$3A33", "$4AD8", "$5B5B",
 ]
+# Runtime palette set 8 -> $1C ($09D8) after Dungeons/sky_tower_graphics.asm clones global $04 and
+# splices the sky floor colours; read from a build of e15a918a2. The kit assert sees the base-ROM
+# set byte $02, so the kit copies $02 and overrides all 90 words with these.
+WT_ROOM_PAL_1C_WORDS: list[str] = [
+    "$14A7", "$214F", "$21B3", "$3215", "$3EBA", "$56F8", "$6B7C", "$7FFF", "$14A7", "$214F", "$21B3", "$3215", "$3EBA", "$56F8", "$6B7C",
+    "$18C6", "$2D6B", "$5294", "$77BD", "$252F", "$1ABA", "$29F5", "$7FFF", "$20C7", "$210C", "$21B4", "$2E79", "$473D", "$63BF", "$5DC7",
+    "$14A7", "$214F", "$21B3", "$3258", "$64C8", "$7DAF", "$7FFF", "$7FFF", "$0CA5", "$192D", "$216F", "$29B1", "$192D", "$214F", "$18CA",
+    "$14E9", "$21B1", "$3657", "$3A9A", "$77BD", "$56D9", "$4A77", "$7FFF", "$0CA5", "$192D", "$216F", "$29B1", "$192D", "$2193", "$1CEC",
+    "$18C6", "$2110", "$35B8", "$739C", "$3D08", "$1ABA", "$5DCE", "$7FFF", "$0CA5", "$2504", "$3166", "$39A8", "$7FFF", "$214F", "$18CA",
+    "$7EAF", "$7FD3", "$7FF7", "$4609", "$460A", "$5ED1", "$6B36", "$7FFF", "$0CA5", "$0885", "$14E8", "$2984", "$2984", "$14A7", "$14A7",
+]
+WT_GOLD_WALL_WORDS: list[str] = ["$0864", "$0CEB", "$1171", "$1A17", "$2ABB", "$3F3E", "$5BBF"]
 FLOOR_SKYSLATE_WORDS: list[str] = [
     "$1863", "$2928", "$3DCD", "$5272", "$6717", "$77BC", "$6E09",
 ]
@@ -2035,9 +2047,16 @@ def build_wt_sandstone(rom: bytes, rom_sha: str, existing_wt_kit: dict[str, Any]
         "in_place": [f"{c:03X}" for c in in_place],
         "tile_types": {f"{c:03X}": f"0x{t:02X}" for c, t in sorted(wpk["tile_types"].items())},
         "palette": None,
-        # Room palette $02 as-is (scawful 2026-11-29: "put the wind tribe temple back to its old
-        # palette"; the grey sky-slate splices belong to ToTT, not Wind Tribe).
-        "expanded_palette": None,
+        # Room palette (header $08 -> runtime set $1C / $09D8, the gold-floor palette; see
+        # WT_ROOM_PAL_1C_WORDS) as-is, except wall row 5 lo/hi (where the 4-tile walls draw) takes the
+        # pre-f41c37aaf gold wall splice (scawful 2026-11-29: "put the wind tribe temple
+        # back to its old palette", "why didnt we bring back the yellow wind tribe palette ?";
+        # the grey sky-slate splices belong to ToTT).
+        "expanded_palette": {
+            "copy_of": "0x02",
+            "copy_offset": "0x00B4",
+            "splices": [{"first": 0, "words": WT_ROOM_PAL_1C_WORDS[:45] + WT_GOLD_WALL_WORDS + WT_ROOM_PAL_1C_WORDS[52:53] + WT_GOLD_WALL_WORDS + WT_ROOM_PAL_1C_WORDS[60:]}],
+        },
         "blocked": [],
         "free_chars_left": len(wpk["door_pool"]) - len(door_mod),
         "note": "Wind Tribe Temple ($00F7 only) 44-class sandstone + OOSG $EC + Bank $70 Slot 0/2 un-clipped DFR1.",
