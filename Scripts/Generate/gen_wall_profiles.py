@@ -831,6 +831,14 @@ def load_kits() -> list[dict]:
                 if used & rng or max(rng) >= PAL_WORDS:
                     raise SystemExit(f"{f.name}: expanded_palette splices overlap or exceed {PAL_WORDS} words")
                 used |= rng
+        if k.get("expanded_palette_bank") is not None:
+            # Opt-in: place this kit's 180 B palette after its stream bank's streams instead of the
+            # full Bank $62 WSR3 block (WallSel_ExpandedPalTable stores a dl, so any bank works).
+            epb = hx(k["expanded_palette_bank"])
+            if not epal:
+                raise SystemExit(f"{f.name}: expanded_palette_bank requires expanded_palette")
+            if epb == 0x62 or len(STREAM_BANK_RANGES.get(epb, ())) != 1:
+                raise SystemExit(f"{f.name}: expanded_palette_bank ${epb:02X} must be a single-range stream bank other than $62")
         k["_row"], k["_cmap"], k["_types"], k["_shared_kit"] = row, cmap, types, None
         kits.append(k)
     by_kit = {k["kit"]: k for k in kits}
@@ -1562,7 +1570,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
         E(f"org ${WSR3_BANK_ORG:06X}")
         _emit_remap_bg()
         # Expanded 90-word palettes (used when PRIVATE_PALETTES $1A/$22/$24/$26 are exhausted)
-        for k in epal_kits:
+        def _emit_expanded_pal(k: dict) -> None:
             ep = k["expanded_palette"]
             cp, cp_off = hx(ep["copy_of"]), hx(ep["copy_offset"])
             E(f"assert read2(${PAL_INDEX + cp:06X}) == ${cp_off:04X}, "
@@ -1576,6 +1584,13 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                 E("  dw " + ", ".join(
                     w if w else f"read2(${PAL_DATA + cp_off + 2 * j:06X})"
                     for j, w in ((j, words[j]) for j in range(i, min(i + 6, PAL_WORDS)))))
+
+        def _epal_bank(k: dict) -> int:
+            return hx(k["expanded_palette_bank"]) if k.get("expanded_palette_bank") is not None else 0x62
+
+        for k in epal_kits:
+            if _epal_bank(k) == 0x62:
+                _emit_expanded_pal(k)
         E("; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.")
         E("WallSel_LoadExpandedPal:")
         if epal_kits:
@@ -1624,7 +1639,8 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             if sb == 0x62:
                 continue
             items = _bank_items(sb)
-            if not items:
+            bank_epals = [k for k in epal_kits if _epal_bank(k) == sb]
+            if not items and not bank_epals:
                 continue
             slices = STREAM_BANK_RANGES[sb]
             if len(slices) == 1:
@@ -1633,6 +1649,8 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                 for label, rel_path, comment, _slice in items:
                     E(f"{label}:  ; {comment}")
                     E(f"  incbin \"{rel_path}\"")
+                for k in bank_epals:
+                    _emit_expanded_pal(k)
                 E(f"assert pc() <= ${s_end:06X}, \"bank ${sb:02X} kit streams exceeded ${s_org:06X}-${s_end - 1:06X}\"")
             else:
                 slice_bins: list[list[tuple[int, str, str, str]]] = [[] for _ in slices]

@@ -56,6 +56,7 @@ SHARED_LW_KIT_ROOMS = {
     0x124: "kalyxo_regional_caves",
     0x102: "lw_houses_timber",
     0x107: "lw_houses_timber",
+    0x122: "lw_fortune_teller_timber",
 }
 SHARED_LW_VANILLA_ROOMS = tuple(r for r in SHARED_KALYXO_ABYSS_ROOMS if r not in SHARED_LW_KIT_ROOMS)
 # Rooms in no wall-profile group (2026-11-30); $104/$111/$001/$0FF have since gained LW kits.
