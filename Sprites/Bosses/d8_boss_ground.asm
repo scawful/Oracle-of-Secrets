@@ -812,6 +812,10 @@ Manta_PadUpdate_Long:
     PLY : PLX
     RTL
   .shown
+  REP #$20
+  LDA.l Manta_CloudPadX : STA.b $04    ; before this frame's bob (Manta_PadCarry)
+  LDA.l Manta_CloudPadY : STA.b $06
+  SEP #$20
   LDA.b $1A : AND.b #$3F : TAX
   LDA.l Manta_PuffOrbitY, X
   REP #$20
@@ -824,8 +828,36 @@ Manta_PadUpdate_Long:
   LDA.l Manta_PadAnchorX, X : CLC : ADC.b $00 : ADC.l Manta_OriginX : STA.l Manta_CloudPadX
   LDA.l Manta_PadAnchorY, X : CLC : ADC.b $00 : ADC.l Manta_OriginY : STA.l Manta_CloudPadY
   SEP #$20
+  JSR Manta_PadCarry
   PLY : PLX
   RTL
+}
+
+; Link on the pad (standing or in its updraft bounce) moves with its bob, so
+; its footing (|dx| <= 22, |dy| <= 18 in Manta_UpdateRidePhysics) and the drawn
+; pad stay under him; before, a rider off its centre was left behind by the
+; +-11 px bob and fell through. Not on a Manta, not falling, and only a bob
+; step (a jump to a new anchor is not carried). In: $04/$06 = the pad's X/Y
+; before this frame. M=8 X=8.
+Manta_PadCarry:
+{
+  LDA.l Manta_RideState : DEC A : CMP.b #$02 : BCC .out ; riding the Mother/Gale
+  LDA.b $5B : BNE .out
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $04 : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #23 : BCS .out16
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $06 : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #19 : BCS .out16
+  LDA.l Manta_CloudPadX : SEC : SBC.b $04 : STA.b $04
+  CLC : ADC.w #$0002 : CMP.w #$0005 : BCS .out16
+  LDA.l Manta_CloudPadY : SEC : SBC.b $06 : STA.b $06
+  CLC : ADC.w #$0002 : CMP.w #$0005 : BCS .out16
+  LDA.b $22 : CLC : ADC.b $04 : STA.b $22
+  LDA.b $20 : CLC : ADC.b $06 : STA.b $20
+  .out16
+  SEP #$20
+  .out
+  RTS
 }
 
 Manta_PadNextAnchor:
