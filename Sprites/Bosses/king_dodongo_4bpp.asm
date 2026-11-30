@@ -331,6 +331,12 @@ KingDodongo_Draw:
   LDA.w SprTimerA,X : BIT.b #2 : BEQ +
   REP #$20 : DEC.b $00 : DEC.b $00 : SEP #$20
   +
+  ; His head lifts twice before the vulnerable jaw closes. This shifts only
+  ; the drawn pose; the movement and mouth hitboxes stay put through the tell.
+  LDA.w SprAction,X : CMP.b #!KD_Act_Stunned : BNE .no_head_lift
+  LDA.w SprTimerA,X : CMP.b #17 : BCS .no_head_lift : BIT.b #4 : BEQ .no_head_lift
+  REP #$20 : DEC.b $02 : DEC.b $02 : SEP #$20
+.no_head_lift
   ; Verify required VRAM block(s) are resident; fall back cleanly to valid buffer
   ; so zero partial-load or stale-tile frames can ever appear on screen.
   LDA.w SprFrame, X : STA.b $04
@@ -711,6 +717,7 @@ KingDodongo_C8Main:
   ; Skip contact damage during Bomb Swallow ($02) and Stunned ($03) reward window
   LDA.w SprAction, X
   CMP.b #7 : BCS .skip_contact
+  CMP.b #!KD_Act_CurlTuck : BEQ .skip_contact ; armor is stationary during both warning beats
   CMP.b #!KD_Act_Swallow : BEQ .skip_contact
   CMP.b #!KD_Act_Stunned : BEQ .skip_contact
     JSL Sprite_CheckDamageToPlayerSameLayer
@@ -1154,6 +1161,7 @@ KingDodongo_ActStunned:
     STZ.w SprMiscF, X
     RTS
   .stay_stunned
+  LDA.w SprTimerA,X : CMP.b #16 : BNE + : LDA.b #$21 : JSL Sound_SetSfx2PanLong : +
   LDA.w SprTimerA,X : CMP.b #$6C : BCC .jaw
   CMP.b #$71 : BCS .jaw
   LDA.b #!KD_Blk_Curl : LDY.b #0 : JSR KingDodongo_QueueBlock : BCC .wait
