@@ -20,6 +20,11 @@ if not(defined("CurrentMask"))
 endif
 
 !GORON_MASK_DEFINED = 1
+if defined("DISABLE_ITEMS")
+  if !DISABLE_ITEMS == 0
+    !GORON_EXPLOSIVES = 1
+  endif
+endif
 !GORON_FORM_ID      = $0B
 !GORON_FRAME_COUNT  = 54
 
@@ -199,6 +204,7 @@ endif
   ; 2. Check all active sprites in room/area
   LDY.b #$0F
 .scan
+  LDA.w SprState,Y : CMP.b #$09 : BEQ + : BRL .next : +
   LDA.w SprType, Y
   CMP.b #$54 : BEQ .use_boss_box
   CMP.b #$92 : BNE .use_std_box
@@ -216,10 +222,10 @@ endif
 .not_csw
     CMP.b #$AF : BNE .not_msw
       JSR Goron_HitMineswitch_Near
-      BRA .next
+      BRL .next
 .not_msw
-    CMP.b #$D8 : BCS .next
-    LDA.w SprNbrOAM, Y : BMI .next
+    CMP.b #$D8 : BCC + : BRL .next : +
+    LDA.w SprNbrOAM, Y : BPL + : BRL .next : +
 if !DISABLE_SPRITES == 0
     LDA.w SprType, Y : CMP.b #$92 : BNE .ordinary_armor
     LDA.b $1B : BEQ .ordinary_armor
@@ -227,7 +233,7 @@ if !DISABLE_SPRITES == 0
     LDA.b $A0 : CMP.b #$C8 : BNE .ordinary_armor
       ; Dodongo owns his armor response, including the impervious rolling form.
       LDA.w !GORON_SPR_MISCB, Y : CMP.b #$03 : BCS .exposed
-      LDA.w SprAction, Y : CMP.b #$05 : BEQ .rolling
+      LDA.w SprAction, Y : CMP.b #$08 : BEQ .rolling : CMP.b #$05 : BEQ .rolling
         JSR Goron_ArmoredTink_Near : BRA .next
 .rolling
       JSR Goron_HitDodongo_Near : BRA .next
@@ -254,6 +260,13 @@ endif
       LDA.b 1, S : STA.b $06                ; restore caller recoil dir
       LDA.b 2, S                            ; damage
       JSL ExtraMasks_DamageSprite_Long|$800000
+      LDA.l Goron_PunchTimer : BEQ +
+      PHY : PHX
+      REP #$20 : LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+      SEP #$20 : LDY.b #0 : LDA.b #$1B : JSL $099395 ; native fist-height impact spark
+      REP #$20 : PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+      SEP #$20 : PLX : PLY
+    +
       ; Brief punch impact SFX3 enhancement
       LDA.b #$08 : STA.w $012F
 .next
@@ -300,7 +313,7 @@ Goron_ArmoredTink_Near:
 Goron_HitDodongo_Near:
 {
   LDA.w !GORON_SPR_MISCB, Y : CMP.b #$03 : BCC + : CLC : RTS : +
-    LDA.w SprRecoil, Y : BNE .handled
+    LDA.w SprRecoil, Y : BEQ + : BRL .handled : +
     LDA.l Goron_RollState : CMP.b #$03 : BNE Goron_ArmoredTink_Near
       LDA.w SprHealth, Y : CMP.b #$09 : BCC .hp_kept
         SEC : SBC.b #$02
@@ -313,7 +326,9 @@ if !DISABLE_SPRITES == 0
       LDA.b $1B : BEQ .rebound
       LDA.b $A1 : BNE .rebound
       LDA.b $A0 : CMP.b #$C8 : BNE .rebound
-      LDA.w SprAction, Y : CMP.b #$05 : BNE .rebound
+      LDA.w SprAction, Y : CMP.b #$08 : BEQ + : CMP.b #$05 : BNE .rebound : +
+        PHX : LDA.l Goron_RollDir : LSR : TAX : LDA.l .jaw_from_roll,X : PLX : STA.l KD_JawDir
+        LDA.l KD_Race : BNE + : LDA.b #1 : STA.l KD_Race : +
         LDA.b #$03 : STA.w SprAction, Y ; both rolls collide, exposing the boss
         LDA.b #$70 : STA.w SprTimerA, Y
 .rebound
@@ -330,6 +345,8 @@ endif
       LDA.b #$02 : STA.l $7E011C : LDA.b #$00 : STA.l $7E011D
 .handled
     SEC : RTS
+.jaw_from_roll
+  db 0,0,3,2 ; face the punch coming from the side, or use the front jaw
 }
 
 ; Compute 16-bit target point ahead of Link ($22/$20 + Goron_HitOffX/Y[dir]) into $00/$02.
@@ -382,7 +399,10 @@ Goron_YActionTick:
 
 ; --- STATE 0: Idle / Walk — press Y to begin 8-frame Curl ---
 .state_idle
-  LDA.l Goron_PunchTimer : BEQ + : BRL .done : +
+if defined("GORON_EXPLOSIVES")
+  JSR Goron_UseExplosive
+endif
+  LDA.l Goron_PunchTimer : CMP.b #4 : BCC + : BRL .done : +
   LDA.b $35 : BEQ + : BRL .done : +
   LDA.b $F4 : AND.b #$40 : BNE + : BRL .done : +
   LDA.b #$40 : TRB.b $F4
@@ -435,12 +455,21 @@ Goron_YActionTick:
     BRL .lock_freeze_controls
 .still_rolling
 
-  ; Allow clean cardinal D-pad steering while rolling
+  ; At a bend accept the newly pressed direction while the old one is still held.
+  LDA.b $F4 : AND.b #$0F : TAX
+  LDA.l Goron_DpadToDir,X : BPL .steer
   LDA.b $F0 : AND.b #$0F : TAX
   LDA.l Goron_DpadToDir, X
   BMI .keep_roll_dir
-    STA.l Goron_RollDir
+.steer
+  CMP.l Goron_RollDir : BEQ .keep_roll_dir
+  STA.l Goron_RollDir
+  JSR Goron_RollDust
 .keep_roll_dir
+if defined("GORON_EXPLOSIVES")
+  LDA.l Goron_RollDir : STA.b $2F
+  JSR Goron_UseExplosive
+endif
 
   ; Wall collision stall check (skip first 2 frames so roll velocity starts cleanly)
   LDA.l Goron_RollState : CMP.b #$03 : BEQ .chk_stall
@@ -470,6 +499,7 @@ Goron_YActionTick:
       DEC A : STA.l $7EF36E
       LDA.b #$03 : STA.l Goron_RollState
       LDA.b #!GORON_SPIKE_MP_INTERVAL : STA.l Goron_SpikeMpTimer
+      JSR Goron_RollDust
       LDA.b #$27 : STA.l $7E012E            ; power spike erupt chime SFX2
       BRA .roll_hit
 
@@ -511,7 +541,7 @@ Goron_YActionTick:
   ; Cut bush / rock trigger right ahead of impact point
   LDA.l Goron_RollDir : JSR Goron_ProjectAhead_Near
   LDA.b #$04 : JSR Goron_HitAtPoint_Near
-  BRA .apply_bonk_controls
+  BRL .apply_bonk_controls
 
 ; --- STATE 4: Wall Bonk Recoil (10f) ---
 .state_bonk
@@ -582,6 +612,53 @@ Goron_YActionTick:
 ; Goron_FrameTick (called every frame from ExtraMasks_FrameTick when $02B2 == $0B)
 ; Entry: M/X=8, DBR=$7E. Ticks punch timers/hitbox & selects Goron_Frame (0..53).
 ; ------------------------------------------------------------------------------
+Goron_RollDust:
+  LDA.w $0351 : BNE .done
+  LDY.b #0 : LDA.b #$1E : JSL $098FBA
+.done
+  RTS
+
+if defined("GORON_EXPLOSIVES")
+; X drops the equipped explosive without surrendering the roll or facing.
+Goron_MapX:
+  LDA.l $7E02B2 : CMP.b #$0B : BNE .map
+  JSL Goron_ExplosiveEquipped : BCC .map
+  LDA.b #0 : RTL
+.map
+  LDA.b $F6 : AND.b #$40 : RTL
+
+; Carry signals a bound X explosive. HUD uses M16, input and map use M8.
+Goron_ExplosiveEquipped:
+{
+  PHP : SEP #$20
+  LDA.l ItemBindingSavedVersion : CMP.b #1 : BNE .none
+  LDA.l ItemBindingSavedX : CMP.b #4 : BEQ .yes : CMP.b #$1C : BNE .none
+  LDA.l BombchuOwned : CMP.b #1 : BNE .none
+.yes
+  PLP : SEC : RTL
+.none
+  PLP : CLC : RTL
+}
+
+Goron_UseExplosive:
+{
+  LDA.b $F6 : AND.b #$50 : CMP.b #$40 : BNE .done
+  JSL Goron_ExplosiveEquipped : BCC .done
+  LDA.b #$40 : TRB.b $F6
+  LDA.b $10 : CMP.b #7 : BEQ + : CMP.b #9 : BEQ + : CMP.b #$0B : BNE .done : +
+  LDA.b $11 : ORA.b $6C : ORA.b $5D : ORA.b $46 : ORA.b $35 : ORA.b $3C
+  ORA.w $02E4 : ORA.w $0FFC : ORA.w $0301 : ORA.w $037A : ORA.w $02EC : BNE .done
+  LDA.l $7EF3CC : CMP.b #$0D : BEQ .done
+  LDA.l Goron_PunchTimer : BNE .done
+  LDA.l Goron_RollState : BEQ .throw : CMP.b #2 : BEQ .throw : CMP.b #3 : BNE .done
+.throw
+  LDA.l ItemBindingSavedX : JSL Bombchu_AddSelected
+.done
+  RTS
+}
+endif
+
+
 Goron_FrameTick:
 {
   LDA.l GoronMaskOwned : CMP.b #$01 : BEQ + : BRL .done : +

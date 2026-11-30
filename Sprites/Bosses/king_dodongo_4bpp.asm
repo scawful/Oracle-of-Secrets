@@ -325,6 +325,12 @@ KingDodongo_Draw:
 
   BCC + : RTS : +             ; far side of the ring is outside OAM range
 
+  ; Belly tremble is strictly visual, including at a 256px screen seam.
+  LDA.w SprAction,X : CMP.b #2 : BNE +
+  REP #$20 : LDA.b $00 : INC : STA.b $00 : SEP #$20
+  LDA.w SprTimerA,X : BIT.b #2 : BEQ +
+  REP #$20 : DEC.b $00 : DEC.b $00 : SEP #$20
+  +
   ; Verify required VRAM block(s) are resident; fall back cleanly to valid buffer
   ; so zero partial-load or stale-tile frames can ever appear on screen.
   LDA.w SprFrame, X : STA.b $04
@@ -391,7 +397,9 @@ KingDodongo_Draw:
 
   .draw_oams
   LDA.b #$FF : STA.b $05
+  LDA.w SprAction,X : CMP.b #7 : BEQ .waterline
   LDA.w SprState,X : CMP.b #6 : BNE .clip_ready
+.waterline
   LDA.w SprMiscF,X : BEQ .clip_ready
   ASL #3 : STA.b $05
   LDA.b #24 : SEC : SBC.b $05 : EOR.b #$80 : STA.b $05
@@ -678,7 +686,7 @@ KingDodongo_C8Main:
   LDA.w SprRecoil, X : BEQ + : DEC.w SprRecoil, X : +
   INC.w SprDelay, X
 
-  LDA.w SprAction, X : CMP.b #$06 : BCC +
+  LDA.w SprAction, X : CMP.b #$09 : BCC +
     STZ.w SprAction, X
     LDA.b #$00
   +
@@ -702,6 +710,7 @@ KingDodongo_C8Main:
 
   ; Skip contact damage during Bomb Swallow ($02) and Stunned ($03) reward window
   LDA.w SprAction, X
+  CMP.b #7 : BCS .skip_contact
   CMP.b #!KD_Act_Swallow : BEQ .skip_contact
   CMP.b #!KD_Act_Stunned : BEQ .skip_contact
     JSL Sprite_CheckDamageToPlayerSameLayer
@@ -716,6 +725,9 @@ KingDodongo_C8Main:
     dw KingDodongo_ActStunned-1  ; 3
     dw KingDodongo_ActCurlTuck-1 ; 4
     dw KingDodongo_ActRoll-1     ; 5
+    dw KingDodongo_ActWalk-1     ; 6 belongs to the death handler
+    dw KingDodongo_Dive-1        ; 7
+    dw KingDodongo_Breach-1      ; 8
 }
 
 ; -----------------------------------------------------------------------------
@@ -1080,7 +1092,7 @@ KingDodongo_ActSwallow:
 
   ; Tremble subtly before exploding inside
   LDA.w SprTimerA, X : BEQ .boom
-    AND.b #$02 : BEQ + : INC.w SprX, X : RTS : + : DEC.w SprX, X : RTS
+    RTS
 
   .boom
   LDA.b #$0C : JSL Sound_SetSfx2PanLong
@@ -1112,19 +1124,70 @@ KingDodongo_ActStunned:
   JSR KingDodongo_SetVulnerable
 
   LDA.w SprTimerA, X : BNE .stay_stunned
+    LDA.l KD_Race : CMP.b #1 : BNE +
+    LDA.b #2 : STA.l KD_Race
+    LDA.b #7 : STA.w SprAction,X
+    LDA.b #184 : STA.w SprTimerA,X
+    STZ.w SprMiscF,X : JSR KingDodongo_SetArmored
+    LDA.b #$0C : JSL Sound_SetSfx2PanLong : RTS
+    +
     JSR KingDodongo_SetArmored
     LDA.b #!KD_Act_CurlTuck : STA.w SprAction, X
     LDA.b #$16 : STA.w SprTimerA, X
     STZ.w SprMiscF, X
     RTS
   .stay_stunned
-  STZ.w SprMiscA, X            ; the exposed jaw opens toward the bottom of the screen
-  ; Uncurl on impact so the exposed window can be seen from either lane.
-  LDA.b #!KD_Blk_DownClosed : LDY.b #$00 : JSR KingDodongo_QueueBlock : BCC .wait
-  LDA.b #!KD_Blk_DownJaw : LDY.b #$01 : JSR KingDodongo_QueueBlock : BCC .wait
-  LDA.b #!KD_Frm_DownRoar : STA.w SprFrame, X
+  LDA.w SprTimerA,X : CMP.b #$6C : BCC .jaw
+  CMP.b #$71 : BCS .jaw
+  LDA.b #!KD_Blk_Curl : LDY.b #0 : JSR KingDodongo_QueueBlock : BCC .wait
+  LDA.b #!KD_Frm_Curl : STA.w SprFrame,X : RTS
+.jaw
+  LDA.l KD_JawDir : STA.w SprMiscA,X
+  JSR KingDodongo_QueueOpenJaw
+  BCC .wait
   JSR KingDodongo_CheckBombSwallow
 .wait
+  RTS
+}
+
+KingDodongo_QueueOpenJaw:
+{
+  LDA.w SprMiscA,X : CMP.b #2 : BCS .side
+  LDA.b #!KD_Blk_DownClosed : LDY.b #0 : JSR KingDodongo_QueueBlock : BCC .wait
+  LDA.b #!KD_Blk_DownJaw : LDY.b #1 : JSR KingDodongo_QueueBlock : BCC .wait
+  LDA.b #!KD_Frm_DownRoar : BRA .show
+.side
+  LDA.b #!KD_Blk_Side0 : LDY.b #0 : JSR KingDodongo_QueueBlock : BCC .wait
+  LDA.b #!KD_Blk_SideJaw : LDY.b #1 : JSR KingDodongo_QueueBlock : BCC .wait
+  LDA.w SprMiscA,X : CMP.b #2 : BEQ + : LDA.b #!KD_Frm_SideRoarR : BRA .show
++ LDA.b #!KD_Frm_SideRoarL
+.show
+  STA.w SprFrame,X : SEC
+.wait
+  RTS
+}
+
+KingDodongo_Dive:
+{
+  JSL KD_SwimAcross
+  LDA.w SprAction,X : CMP.b #7 : BNE .done
+  ; Expose the crown of the actual back sprite above the moving wake.
+  LDA.b #!KD_Blk_BackUp : LDY.b #0 : JSR KingDodongo_QueueBlock : BCC .done
+  LDA.w SprDelay,X : LSR #3 : AND.b #1 : CLC : ADC.b #!KD_Frm_BackUp0 : STA.w SprFrame,X
+.done
+  RTS
+}
+
+KingDodongo_Breach:
+{
+  JSR KingDodongo_SetArmored
+  LDA.w !KD_RingDir,X : CMP.b #2 : BCS + : LDA.b #0 : +
+  STA.w SprMiscA,X : JSR KingDodongo_QueueOpenJaw : BCC .done
+  JSR KingDodongo_CheckBombSwallow
+  LDA.w SprAction,X : CMP.b #8 : BNE .done
+  LDA.w SprTimerA,X : BNE .done
+  LDA.b #4 : STA.w SprAction,X : LDA.b #14 : STA.w SprTimerA,X : STZ.w SprMiscF,X
+.done
   RTS
 }
 
@@ -1215,6 +1278,7 @@ KingDodongo_ActRoll:
   LDA.b $02 : STA.w SprYSpeed, X
   JSL Sprite_MoveLong
 
+  JSL KD_FurnaceImpact
   JSR KingDodongo_TurnAtCorner
   LDA.w SprTimerA, X : BNE .stay_rolling
     STZ.w SprXSpeed, X

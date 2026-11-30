@@ -96,6 +96,7 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     rom_path.write_bytes(image)
     asm = folder / "fixture.asm"
     asm.write_text(f"""lorom
+!DISABLE_SPRITES = 1 ; this mask-only fixture omits the Dodongo sprite bank
 function menu_offset(r, c) = (r*64)+(c*2)
 
 MagicPower = $7EF36E
@@ -148,6 +149,10 @@ org $06A526 : LDA.b #$55 : RTL  ; vanilla drain continuation sentinel
 org $06A538 : LDA.b #$AA : RTL  ; .dont_drain_magic sentinel
 org $1D863F : LDA.b #$55 : RTL  ; vanilla bunny-beam curse sentinel
 org $1D8647 : LDA.b #$AA : RTL  ; .no_hit blocked sentinel
+
+; Effect spawners in the base game. The mask-only ROM has no ancilla engine.
+org $098FBA : RTL  ; roll dust
+org $099395 : RTL  ; punch impact
 
 ; Stubs intercepted by LakeSNES fixture
 org ${STUB_OAM_B:06X} : RTL

@@ -14,6 +14,8 @@ KD_ShotX      = $7ED310
 KD_ShotY      = $7ED312
 KD_Shot       = $7ED314 ; 1=framing, 2=last home frame
 KD_Visibility = $7ED315 ; player visibility on entry to the shot
+KD_Race       = $7ED316 ; 0 before clash, 1 on first opening, 2 after crossing
+KD_JawDir     = $7ED317
 KD_Queue      = $7ED400 ; at most twelve (VRAM word address, tile word) pairs
 assert MinishReturn_WramEnd <= KD_CameraX && KD_Queue+48 <= $7EE000
 
@@ -28,6 +30,7 @@ assert read4($73D000) == 0 && read4($73DFFC) == 0
 KD_InitScene:
   LDA.b #$FF : STA.l KD_Intro : STA.l KD_Stamp : STA.l KD_Stamp+1
   LDA.b #0 : STA.l KD_QueueBytes : STA.l KD_Hdma : STA.l KD_Shot
+  STA.l KD_Race : STA.l KD_JawDir
   RTL
 
 KD_SaveCamera:
@@ -230,11 +233,18 @@ KD_WakeFrame:
   LDA.b $11 : BEQ + : BRL .idle : +
   LDA.w SprState,X : CMP.b #6 : BEQ .death
   LDA.l KD_Intro : BNE .live
-  LDA.w SprAction,X : CMP.b #4 : BEQ .live : CMP.b #5 : BEQ .live
+  LDA.w SprAction,X : CMP.b #7 : BEQ .swimming : CMP.b #4 : BEQ .live : CMP.b #5 : BEQ .live
 .idle
   LDA.b #0 : STA.l KD_Hdma
   REP #$20 : LDA.w #$FFFF : STA.b $08
-  SEP #$20 : BRA .queue
+  SEP #$20 : BRL .queue
+.swimming
+  LDA.w !KD_RingDir,X : TAY : PHX : TYX : LDA.l KD_CrossHeading,X : PLX
+  STA.b $0A
+  LDA.w SprXH,X : XBA : LDA.w SprX,X
+  REP #$20 : AND.w #$01FF : STA.b $00 : SEP #$20
+  LDA.w SprYH,X : XBA : LDA.w SprY,X
+  REP #$20 : AND.w #$01FF : STA.b $02 : SEP #$20 : BRA .placed
 .death
   LDA.w SprTimerA,X : CMP.b #16 : BCC .idle
 .live
@@ -533,6 +543,73 @@ KD_SetHdma:
   LDA.b #0 : STA.l KD_HdmaOwned
 .native
   LDA.b $9B : STA.w $420C : RTL
+}
+
+; Swim along the lake normal, recentering toward the middle of the opposite
+; bank. The active camera remains Link's throughout the crossing and breach.
+KD_SwimAcross:
+{
+  PHX : LDA.w !KD_RingDir,X : ASL : TAX
+  REP #$20 : LDA.l .goal_x,X : STA.b $00 : LDA.l .goal_y,X : STA.b $02 : SEP #$20 : PLX
+  LDA.w SprXH,X : XBA : LDA.w SprX,X : REP #$20
+  JSR .approach : SEP #$20 : STA.w SprX,X : XBA : STA.w SprXH,X
+  REP #$20 : LDA.b $02 : STA.b $00 : SEP #$20
+  LDA.w SprYH,X : XBA : LDA.w SprY,X : REP #$20
+  JSR .approach : SEP #$20 : STA.w SprY,X : XBA : STA.w SprYH,X
+  ; Lower the waterline while wading in, then reveal the shell on the far side.
+  LDA.w SprTimerA,X : CMP.b #152 : BCC .swim
+  EOR.b #$FF : CLC : ADC.b #185 : LSR #3 : BRA .depth
+.swim
+  CMP.b #48 : BCS .submerged
+  LSR #3 : CMP.b #4 : BCC .depth
+.submerged
+  LDA.b #4
+.depth
+  STA.w SprMiscF,X
+  LDA.w SprTimerA,X : CMP.b #40 : BNE + : LDA.b #$0C : JSL Sound_SetSfx2PanLong : +
+  LDA.w SprTimerA,X : BNE .done
+  LDA.w !KD_RingDir,X : EOR.b #1 : STA.w !KD_RingDir,X
+  STZ.w SprMiscF,X
+  LDA.b #8 : STA.w SprAction,X : LDA.b #54 : STA.w SprTimerA,X
+  LDA.b #$22 : JSL Sound_SetSfx3PanLong
+.done
+  RTL
+.approach
+  PHA : AND.w #$FE00 : STA.b $04 : PLA : AND.w #$01FF : STA.b $06
+  LDA.b $00 : SEC : SBC.b $06 : BMI .negative
+  CMP.w #2 : BCC .add : LDA.w #2 : BRA .add
+.negative
+  CMP.w #$FFFE : BCS .add : LDA.w #$FFFE
+.add
+  CLC : ADC.b $06 : ORA.b $04 : RTS
+.goal_x
+  dw !KD_RingNear,!KD_RingFar,256,256
+.goal_y
+  dw 256,256,!KD_RingNear,!KD_RingFar
+}
+KD_CrossHeading:
+  db 2,3,1,0
+
+; As his shell clips the east furnace lip, a single recoverable magic drop
+; bounces onto its dry west foot. Replenish on another lap after collection.
+KD_FurnaceImpact:
+{
+  LDA.w !KD_RingDir,X : BNE .done
+  LDA.w SprYH,X : AND.b #1 : BEQ .done
+  LDA.w SprY,X : CMP.b #16 : BCC .done : CMP.b #20 : BCS .done
+  LDY.b #15
+.scan
+  LDA.w SprState,Y : BEQ + : LDA.w SprType,Y : CMP.b #$DF : BEQ .done : +
+  DEY : BPL .scan
+  LDA.b #$DF : JSL Sprite_SpawnDynamically : BMI .done
+  LDA.b #$92 : STA.w SprX,Y : LDA.b #$10 : STA.w SprY,Y
+  LDA.w SprXH,X : ORA.b #1 : STA.w SprXH,Y
+  LDA.w SprYH,X : STA.w SprYH,Y
+  LDA.w SprFloor,X : STA.w SprFloor,Y
+  LDA.b #12 : STA.w SprHeight,Y
+  LDA.b #$21 : JSL Sound_SetSfx2PanLong
+.done
+  RTL
 }
 
 assert pc() <= $73E000, "Dodongo chamber crossed into D3 prison"
