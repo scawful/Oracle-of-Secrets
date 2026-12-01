@@ -378,5 +378,37 @@ class NativeSessionTest(unittest.TestCase):
         self.assertFalse(alive(pid))
 
 
+    def test_mesen_run_cap_stops_own_run_and_releases_lock(self):
+        # deadline 0 used to mean "no timer": one run held the lane for 26+ minutes.
+        since = time.time()
+        pid, socket = self.fake_mesen("capped")
+        with mock.patch.object(hl, "MESEN_RUN_CAP", 0.5):
+            with self.assertRaises(ns.SessionInterrupted) as caught:
+                with self.session(deadline=0, lane="mesen") as session:
+                    session.register(socket, since=since, timeout=5)
+                    self.assertTrue(hl.read_owner()["expires_at"])
+                    time.sleep(10)
+        self.assertEqual(caught.exception.exit_code, 124)
+        self.assertFalse(alive(pid))
+        self.assertEqual(hl.status()["state"], "free")
+        log = self.log_text()
+        self.assertIn("deadline none capped to 0.5s", log)
+        self.assertIn("interrupted: deadline 0.5s", log)
+        self.assertIn("lock released", log)
+
+    def test_mesen_max_run_raises_the_cap_and_is_logged(self):
+        with mock.patch.object(hl, "MESEN_RUN_CAP", 1):
+            session = self.session(deadline=5000, lane="mesen", max_run=3)
+            self.assertEqual(session.deadline, 3)
+            self.assertIn("run cap raised to 3s by --max-run", session.cap_note)
+            self.assertEqual(self.session(deadline=0, lane="heavy").deadline, 0)
+
+    def test_queue_command_lists_holder_and_line(self):
+        with self.session():
+            q = hl.queue_status("heavy")
+            self.assertEqual(q["holders"][0]["owner"], "Unit Test")
+            self.assertIn("native_session test", hl.format_queue(q))
+
+
 if __name__ == "__main__":
     unittest.main()

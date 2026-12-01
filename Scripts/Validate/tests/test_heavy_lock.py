@@ -124,7 +124,7 @@ class HeavyLockTest(unittest.TestCase):
         original = hl.slot_status
         def interleave(path):
             snapshot = original(path)
-            self.assertFalse(hl.release("old"))
+            self.assertFalse(hl.release("old", retry=0))
             self.assertIsNone(hl.acquire("new", "test"))
             return snapshot
         with patch.object(hl, "slot_status", side_effect=interleave):
@@ -277,6 +277,110 @@ class HeavyLockTest(unittest.TestCase):
         self.assertEqual(len(reasons), 1)
         self.assertIn("regular file", reasons[0].read_text())
         self.assertTrue(hl.release(token))
+
+
+    # ---- waiting line (tickets) ----
+
+    def waiter(self, name: str, wait: float = 20) -> subprocess.Popen:
+        """A separate process that waits in line, then prints its name and holds briefly."""
+        code = (f"import sys; sys.path.insert(0, {str(SCRIPT.parent)!r}); import heavy_lock as hl; "
+                f"from pathlib import Path; hl.LOCK = Path({str(hl.LOCK)!r}); "
+                f"hl.ARCHIVE = Path({str(hl.ARCHIVE)!r}); hl.MODE_FILE = Path({str(hl.MODE_FILE)!r}); "
+                f"hl.QUEUE_POLL = 0.05; "
+                f"t = hl.acquire({name!r}, 'queue test', wait={wait}, poll=0.05); "
+                f"print({name!r} if t else 'timeout', flush=True); "
+                f"open({str(Path(self.tmp.name) / 'order.txt')!r}, 'a').write({name!r} + '\\n') if t else None; "
+                f"import time; time.sleep(0.2); hl.release(t) if t else None")
+        return subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+
+    def wait_for_tickets(self, count: int, timeout: float = 10):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if len(hl.tickets()) >= count:
+                return
+            time.sleep(0.02)
+        self.fail(f"expected {count} tickets, saw {hl.tickets()}")
+
+    def test_waiters_get_the_lock_in_ticket_order(self):
+        token = hl.acquire("holder", "unit test")
+        procs = []
+        for i, name in enumerate(("first", "second", "third")):
+            procs.append(self.waiter(name))
+            self.wait_for_tickets(i + 1)
+        self.assertEqual([t["owner"] for t in hl.tickets()], ["first", "second", "third"])
+        q = hl.queue_status("heavy")
+        self.assertEqual(q["holders"][0]["owner"], "holder")
+        self.assertIn("1. first", hl.format_queue(q))
+        self.assertTrue(hl.release(token))
+        for proc in procs:
+            proc.communicate(timeout=20)
+        order = (Path(self.tmp.name) / "order.txt").read_text().split()
+        self.assertEqual(order, ["first", "second", "third"])
+        self.assertEqual(hl.tickets(), [])
+        self.assertEqual(hl.status()["state"], "free")
+
+    def test_wait_zero_caller_does_not_jump_the_line(self):
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            qdir = hl.queue_dir()
+            qdir.mkdir(parents=True)
+            (qdir / "00000000000000000001-aaaaaaaa.json").write_text(json.dumps(
+                {"owner": "earlier", "pid": sleeper.pid, "pid_start": hl.process_start(sleeper.pid)}))
+            self.assertEqual(hl.status()["state"], "free")
+            self.assertIsNone(hl.acquire("late", "unit test", wait=0))  # free, but not first
+            self.assertEqual([t["owner"] for t in hl.tickets()], ["earlier"])
+        finally:
+            sleeper.kill()
+            sleeper.wait()
+        self.assertIsNotNone(hl.acquire("late", "unit test", wait=0))  # earlier ticket died
+
+    def test_dead_ticket_is_archived_and_skipped(self):
+        qdir = hl.queue_dir()
+        qdir.mkdir(parents=True)
+        (qdir / "00000000000000000001-deadbeef.json").write_text(json.dumps(
+            {"owner": "crashed", "pid": dead_pid(), "pid_start": "Mon Jan  1 00:00:00 2001"}))
+        self.assertEqual(hl.tickets(), [])  # not live
+        token = hl.acquire("t", "unit test", wait=0)
+        self.assertIsNotNone(token)
+        self.assertEqual(list(qdir.glob("*.json")), [])
+        self.assertEqual(len(list(hl.ARCHIVE.glob("*dead-ticket*"))), 1)
+        hl.release(token)
+
+    def test_dead_holder_reclaimed_by_next_ticket_and_record_kept(self):
+        holder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            token = hl.acquire("crashing-holder", "unit test", pid=holder.pid)
+            self.assertIsNotNone(token)
+            proc = self.waiter("next")
+            self.wait_for_tickets(1)
+            self.assertEqual(hl.status()["state"], "held")
+        finally:
+            holder.kill()
+            holder.wait()
+        out, _ = proc.communicate(timeout=20)
+        self.assertEqual(out.strip(), "next")
+        archived = list(hl.ARCHIVE.glob("*-owner.json"))
+        self.assertEqual(len(archived), 1)
+        self.assertEqual(json.loads(archived[0].read_text())["owner"], "crashing-holder")
+        self.assertIn("has exited", next(hl.ARCHIVE.glob("*-reason.txt")).read_text())
+
+    def test_overdue_holder_is_flagged_not_signalled(self):
+        token = hl.acquire("slow", "unit test", max_run=0.01)
+        time.sleep(0.05)
+        q = hl.queue_status("heavy")
+        self.assertTrue(q["holders"][0]["overdue"])
+        self.assertIn("OVERDUE", hl.format_queue(q))
+        self.assertEqual(hl.status()["state"], "held")
+        hl.release(token)
+
+    def test_run_cap(self):
+        self.assertEqual(hl.run_cap("mesen", 0), (900, hl.run_cap("mesen", 0)[1]))
+        self.assertIn("capped to 900s", hl.run_cap("mesen", 5400)[1])
+        self.assertEqual(hl.run_cap("mesen", 300), (300, None))
+        deadline, note = hl.run_cap("mesen", 0, max_run=5400)
+        self.assertEqual(deadline, 5400)
+        self.assertIn("raised to 5400s", note)
+        self.assertEqual(hl.run_cap("heavy", 0), (0, None))
 
 
 if __name__ == "__main__":
