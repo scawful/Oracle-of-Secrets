@@ -5,9 +5,9 @@
  "profile": "d2_tail_palace",
  "stream_bank": "0x60",
  "sync_style": "0x90",
- "source_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "origin_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
- "base_rom_sha256": "68f81c68aeae11fe10e58888e31d6df7d481d72433d59337d1da2a0672423a3b",
+ "source_rom_sha256": "7b7fea994e28a9b4a1b51bf2c84f2047051fe243145d1f0e64d250809f717e5a",
+ "origin_rom_sha256": "7b7fea994e28a9b4a1b51bf2c84f2047051fe243145d1f0e64d250809f717e5a",
+ "base_rom_sha256": "7b7fea994e28a9b4a1b51bf2c84f2047051fe243145d1f0e64d250809f717e5a",
  "rooms": [
   "00E",
   "01E",
@@ -52,7 +52,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d2_tail_palace.slot2.txt",
-   "decoded_sha256": "c52a4d75136ebb3577438e96ee938fe5a583bbc32b47615ad49aa166ba593d24"
+   "decoded_sha256": "c30ad1dc88d956150d9405ade6e34bbcba74ec4d798715c11240a8aeeb652ad9"
   },
   {
    "slot": 3,

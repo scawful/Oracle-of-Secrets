@@ -122,6 +122,23 @@ PRESERVED_TRIM_CHARS = frozenset({
 # box (1152,704,1184,728). Left half only (the crest is H-symmetric). Digits are
 # wall-ramp indices; the donor's red/orange fills map to 4/6. The donor's top
 # band is dropped: the emblem's cap row is the wall's own cap tile.
+# Cave rock rubble for bombable walls (scawful's pick A, 2026-12-01). Literal
+# 16x10 cut of the in-game cave bombable wall in room $114 (z3ed dungeon-render,
+# room pixels y305..314, left outline column dropped), shades mapped onto the
+# wall ramp; '.' keeps the wall pixel under it, 1 is the dark outline.
+SEALED_ROCKS = (
+    "1111167761411461",
+    "466447777416611.",
+    "677743666167761.",
+    "4776133311677741",
+    "11111111.146641.",
+    ".11117741.1111..",
+    "177367771111411.",
+    "47761661.1167741",
+    "14411441.111661.",
+    ".11..11..14111..",
+)
+
 D2_CREST_LEFT = (
     "7753211235555531",
     "7532333123333317",
@@ -189,6 +206,9 @@ class DungeonSpec:
     # Wall emblems 03A/03B/076/077/081/082 draw the triangle crest under the
     # wall's own cap line instead of the vanilla (Desert-derived) medallion.
     wall_crest: bool = False
+    # Bombable walls (Sealed_*, also drawn by objects $FE7-$FEA) show the cave
+    # rock rubble instead of the painted crack (scawful, 2026-12-01: pick A).
+    sealed_rocks: bool = False
 
 
 # Exact non-wall + floor + ceiling chars derived from full z3ed all-states traces
@@ -222,6 +242,7 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
         kit_id="d2_tail_palace",
         convex_corner_wrap=True,
         wall_crest=True,
+        sealed_rocks=True,
         profile_id=21,
         profile_name="d2_tail_palace",
         group_name="d2_tail",
@@ -738,10 +759,22 @@ def _build_dfr1_stamps(
         out[r0 + 1][c0 + 1] = d6b._paint_cracks(out[r0 + 1][c0 + 1], crack_br)
         return out
 
-    stamps_raw["Sealed_N"] = (with_cracks(base_sn, 1, 2), 5)
-    stamps_raw["Sealed_S"] = (with_cracks(base_ss, 1, 2), 5)
-    stamps_raw["Sealed_W"] = (with_cracks(base_sw, 2, 1), 5)
-    stamps_raw["Sealed_E"] = (with_cracks(base_se, 2, 1), 5)
+    def with_rocks(grid: list[list[Tile8]], r0: int, c0: int) -> list[list[Tile8 | None]]:
+        """SEALED_ROCKS centred in the 2x2 tiles at (r0, c0); '.' keeps the wall pixel."""
+        out: list[list[Tile8 | None]] = [[d6b._clone_tile(t) for t in row] for row in grid]
+        top = (16 - len(SEALED_ROCKS)) // 2
+        for y, row in enumerate(SEALED_ROCKS):
+            py = top + y
+            for x, ch in enumerate(row):
+                if ch != ".":
+                    out[r0 + py // 8][c0 + x // 8][py % 8][x % 8] = int(ch)
+        return out
+
+    seal = with_rocks if spec.sealed_rocks else with_cracks
+    stamps_raw["Sealed_N"] = (seal(base_sn, 1, 2), 5)
+    stamps_raw["Sealed_S"] = (seal(base_ss, 1, 2), 5)
+    stamps_raw["Sealed_W"] = (seal(base_sw, 2, 1), 5)
+    stamps_raw["Sealed_E"] = (seal(base_se, 2, 1), 5)
 
     stamps_raw["Blasted_N"] = (d6b._carve_blast_hole(base_sn, "N"), 5)
     stamps_raw["Blasted_S"] = (d6b._carve_blast_hole(base_ss, "S"), 5)
