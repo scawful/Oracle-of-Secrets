@@ -9,6 +9,9 @@ tracked files (--all):
       3. Scripts/Generate/gen_wall_profiles.py build --check
   - *.py:
       python3 -m py_compile (with top-level-await AST check for Scripts/Workflows/*.py)
+  - *.py (added, changed or deleted) and Data/qa/python_rom_writer_allowlist.json:
+      Scripts/Build/check_python_rom_writers.py (shrink-only: no NEW Python
+      ROM/map/room writers; stale allowlist entries must be removed)
   - Scripts/Build/{check_vram_layout,pre_commit_gate}.py & their tests:
       python3 -m unittest on gate test suites
 
@@ -40,15 +43,19 @@ KIT_ONLY_PREFIXES = (
     "Dungeons/Data/kits/",
 )
 WORKFLOW_DSL_PREFIX = "Scripts/Workflows/"
+ROM_WRITER_ALLOWLIST = "Data/qa/python_rom_writer_allowlist.json"
 GATE_SELF_PATHS = frozenset(
     {
         "Scripts/Build/check_vram_layout.py",
+        "Scripts/Build/check_python_rom_writers.py",
         "Scripts/Build/pre_commit_gate.py",
+        "Scripts/Build/tests/test_check_python_rom_writers.py",
         "Scripts/Build/tests/test_check_vram_layout.py",
         "Scripts/Build/tests/test_pre_commit_gate.py",
     }
 )
 GATE_TEST_FILES = (
+    "Scripts/Build/tests/test_check_python_rom_writers.py",
     "Scripts/Build/tests/test_check_vram_layout.py",
     "Scripts/Build/tests/test_pre_commit_gate.py",
 )
@@ -64,8 +71,14 @@ REMEDIATION = {
         "(a yaze kit page edit: kit_hand_edits.py yaze-sync <asset>)"
     ),
     "py_compile": "python3 -m py_compile <file.py>",
+    "python_rom_writers": (
+        "Do not add Python ROM/map/room writers (AFS agent_rules.md §3); author in yaze / z3ed. "
+        "For a deleted or ported legacy writer, remove its entry from "
+        "Data/qa/python_rom_writer_allowlist.json. Check: python3 Scripts/Build/check_python_rom_writers.py"
+    ),
     "gate_unittests": (
-        "python3 -m unittest Scripts/Build/tests/test_check_vram_layout.py "
+        "python3 -m unittest Scripts/Build/tests/test_check_python_rom_writers.py "
+        "Scripts/Build/tests/test_check_vram_layout.py "
         "Scripts/Build/tests/test_pre_commit_gate.py"
     ),
 }
@@ -173,6 +186,20 @@ def plan_checks(
             }
         )
 
+    # Deleted .py files count too: a deleted legacy writer must leave the allowlist.
+    writer_paths = [p for p in norm_paths if p.endswith(".py") or p == ROM_WRITER_ALLOWLIST]
+    if writer_paths:
+        writer_cmd = [
+            sys.executable,
+            # The gate's own copy: a staged snapshot or fixture root may not hold it.
+            str(Path(__file__).resolve().parent / "check_python_rom_writers.py"),
+            "--root",
+            str(root),
+        ]
+        if mode != "all" and ROM_WRITER_ALLOWLIST not in writer_paths:
+            writer_cmd.extend(["--paths", *writer_paths])
+        steps.append({"name": "python_rom_writers", "cmd": writer_cmd, "cwd": str(root)})
+
     if include_self_tests and any(p in GATE_SELF_PATHS for p in norm_paths):
         existing_tests = [t for t in GATE_TEST_FILES if (root / t).is_file()]
         if existing_tests:
@@ -216,7 +243,10 @@ def run_gate(
     root = root.resolve()
     paths = paths_override if paths_override is not None else _git_paths(root, mode=mode)
     if mode == "staged" and paths_override is None:
-        full_snapshot = any(p.startswith(GRAPHICS_PREFIXES) or p in GATE_SELF_PATHS for p in paths)
+        full_snapshot = any(
+            p.startswith(GRAPHICS_PREFIXES) or p in GATE_SELF_PATHS or p == ROM_WRITER_ALLOWLIST
+            for p in paths
+        )
         python_paths = {p for p in paths if p.endswith(".py")}
         if full_snapshot or python_paths:
             # The worktree can contain later edits or omit an indexed file entirely.
@@ -230,6 +260,12 @@ def run_gate(
                 else:
                     indexed = subprocess.check_output(["git", "ls-files", "-z", "--", "*.py"], cwd=root)
                     input_paths = b"".join(p + b"\0" for p in indexed.split(b"\0") if os.fsdecode(p) in python_paths)
+                    # The ROM-writer check reads the indexed allowlist next to the staged files.
+                    if subprocess.run(
+                        ["git", "ls-files", "--error-unmatch", ROM_WRITER_ALLOWLIST],
+                        cwd=root, capture_output=True, check=False,
+                    ).returncode == 0:
+                        input_paths += os.fsencode(ROM_WRITER_ALLOWLIST) + b"\0"
                     cmd.extend(["-z", "--stdin"])
                 subprocess.run(cmd, cwd=root, input=input_paths, check=True)
                 return _run_checks(snapshot, paths, mode, emit_json)

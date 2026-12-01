@@ -67,7 +67,9 @@ class PreCommitGatePlanTests(unittest.TestCase):
                 root=root,
                 mode="staged",
             )
-            self.assertEqual([s["name"] for s in steps], ["py_compile", "gate_unittests"])
+            self.assertEqual(
+                [s["name"] for s in steps], ["py_compile", "python_rom_writers", "gate_unittests"]
+            )
 
 
 class PreCommitGateGitFixtureTests(unittest.TestCase):
