@@ -8,8 +8,11 @@
 ;   - riding a minecart ($35, !LinkInCart in Sprites/Objects/minecart.asm)
 ; Masks and Sprites are included after Dungeons, so raw addresses are used.
 ;
-; Allocation: fixed bank $07 tail $07FFA0-$07FFFF. Items/ocarina.asm asserts
-; that the bank $07 free-space chain stays below $07FFA0.
+; Allocation: fixed bank $07 tail $07FFD4-$07FFFF (strictly past SkyElev
+; Bank $07 bridges at $07FFC0-$07FFD3; Items/ocarina.asm stays <= $07FFA0).
+; Placing HotFloor at $07FFA0 (35 B -> $07FFC2) caused SkyElev_Bank07Bridges
+; at $07FFC0 to overwrite .safe (REP #$20 : RTS), crashing any cart/Goron/
+; Garo/airborne contact with $DE hot floor into an infinite loop.
 
 pushpc
 
@@ -21,7 +24,7 @@ org $07D7D8+($DE*2) ; @hook module=Dungeons name=HotFloor_Vector kind=data
 org $1DF6CF+$DE ; @hook module=Dungeons name=HotFloor_SpriteClass kind=data
   db $00
 
-org $07FFA0
+org $07FFD4 ; @hook module=Dungeons name=TileBehavior_HotFloor kind=code protected_size=35
 ; Entered from TileDetection_Execute_underworld with 16-bit A and X/Y.
 TileBehavior_HotFloor:
 {
