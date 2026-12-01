@@ -161,6 +161,9 @@ class DungeonSpec:
     # Inter-room stairs = the kit's own Passage_N frame around the vanilla stair
     # interiors (interiors_mc_common.vanilla_stair_words) instead of the md01 crops.
     vanilla_stairs: bool = False
+    # "all": outer columns keep the room's wall; "corners": keep the kit's outer
+    # door columns, room wall only in the two top corners.
+    vanilla_stairs_outer: str = "all"
 
 
 # Exact non-wall + floor + ceiling chars derived from full z3ed all-states traces
@@ -287,6 +290,8 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
         walls_ramp=D4_WALLS_RAMP,
         doors_ramp=D4_DOORS_RAMP,
         lower_ramp=D4_LOWER_RAMP,
+        vanilla_stairs=True,
+        vanilla_stairs_outer="corners",
         nonwall_chars_by_slot={
             0: frozenset({0x000, 0x008, 0x014, 0x015, 0x018, 0x019, 0x01A, 0x02E, 0x02F, 0x03E, 0x03F}),
             1: frozenset({
@@ -747,7 +752,9 @@ def _build_dfr1_stamps(
         stamps_asm[label] = words
     if spec.vanilla_stairs:
         # The md01 crop tiles above stay allocated, so tile numbering is unchanged.
-        up_w, dn_w = imc.vanilla_stair_words(stamps_asm[f"{prefix}_Passage_N"])
+        up_w, dn_w = imc.vanilla_stair_words(
+            stamps_asm[f"{prefix}_Passage_N"], outer=spec.vanilla_stairs_outer
+        )
         for lab, words in ((f"{prefix}_StairUp_N", up_w), (f"{prefix}_StairDown_N", dn_w)):
             stamps_json[lab] = {**stamps_json[lab], "words": words}
             stamps_asm[lab] = words

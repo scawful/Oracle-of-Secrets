@@ -34,7 +34,7 @@
    "remap_from": "0x00",
    "copy_of": "0x00",
    "source": "d3_kalyxo_main.slot0.txt",
-   "decoded_sha256": "eeb3135b0238acbdd81bdde4aac3f0bb47307045d17dcec7e49d2631ab6451d2"
+   "decoded_sha256": "6499c8b788a48e6b8f0e16d71896ef9df11a1d67b91a0a7ba3f7e4b98cf56dba"
   },
   {
    "slot": 1,
@@ -42,7 +42,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "d3_kalyxo_main.slot1.txt",
-   "decoded_sha256": "0b155604edf90b33c6f87ef6206fca4042e406e9500d36a18daba3a6a87e2d60"
+   "decoded_sha256": "8c261b1d6d8c21e374495c555fb4b7670e74bb84585056a69580592a20234fbe"
   },
   {
    "slot": 2,
@@ -50,7 +50,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d3_kalyxo_main.slot2.txt",
-   "decoded_sha256": "403ca9c6ccec5e75cadd472f608d8ef35b43391953cb775c3a8d40d96ad43d95"
+   "decoded_sha256": "1549b5cec431d1ffc635adfa6e886f51eab99a755a359e9a98b637ce897988af"
   }
  ],
  "char_map": {},
@@ -104,6 +104,9 @@
   "03C",
   "03D",
   "045",
+  "049",
+  "04A",
+  "04B",
   "04C",
   "04F",
   "052",
@@ -152,6 +155,7 @@
   "090",
   "09A",
   "09B",
+  "09C",
   "09F",
   "0A0",
   "0A1",
@@ -162,6 +166,7 @@
   "0A8",
   "0A9",
   "0AA",
+  "0AB",
   "0B0",
   "0B1",
   "0B2",
@@ -293,7 +298,7 @@
     "first": 88,
     "words": [
      "$1C85",
-     "$1C85"
+     "$6B1B"
     ]
    }
   ]
