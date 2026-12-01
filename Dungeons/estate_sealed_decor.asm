@@ -38,7 +38,7 @@ EstateDoor_SealedDecor:
   ; Stack: $01 shape (0 N/S, 2 W/E), $03 data offset, $05 tilemap offset.
   LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE + : JMP .vanilla : +
   SEP #$30
-  JSL WallSel_GetSyncStyle
+  JSL Oracle_WallSel_GetSyncStyle
   REP #$30
   AND.w #$00FF : CMP.w #!SealedDecor_Style : BEQ + : JMP .vanilla : +
   LDX.w #$0000
