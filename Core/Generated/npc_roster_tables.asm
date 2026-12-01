@@ -81,8 +81,8 @@ WaywardRoster_TradeMsgTable:
   dw $0019, $0019, $0019, $0019 ; $0D unassigned $0D
   dw $0019, $0019, $0019, $0019 ; $0E unassigned $0E
   dw $0019, $0019, $0019, $0019 ; $0F wise_elder
-  dw $0019, $00AD, $0188, $0019 ; $10 talon
+  dw $025C, $00AD, $0188, $025C ; $10 talon
   dw $0019, $00AD, $0188, $0019 ; $11 mc_elder
-  dw $0019, $0019, $00AD, $00AD ; $12 ranch_hand
+  dw $025B, $025B, $025B, $025B ; $12 ranch_hand
 assert pc()-WaywardRoster_TradeMsgTable == (WaywardRoster_MaxSubtype*8)
 endmacro

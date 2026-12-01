@@ -2612,15 +2612,8 @@ WaywardSub_RanchHand_Main:
   LDA.w $02B2 : CMP.b #!Wayward_HorseMaskId : BEQ .done
   ; Cucco Roundup -> Bunny Hood (Sprites/NPCs/ranch_cucco_roundup.asm)
   JSL CuccoRoundup_RanchHandTalk : BCS .done
-  ; Day vs Night oddball Ranch flavor (existing approved placeholders $0019 / $00AD)
-  LDA.l TimeState.Hours
-  CMP.b #$12 : BCS .night_msg
-  CMP.b #$06 : BCC .night_msg
-    LDY.b #$00 : LDA.b #$19
-    BRA .try_talk
-.night_msg
-  LDY.b #$00 : LDA.b #$AD
-.try_talk
+  ; Ranch hint, day and night (msg $025B, scawful 2026-12-01 pick A)
+  LDY.b #$02 : LDA.b #$5B
   JSL Sprite_ShowSolicitedMessageIfPlayerFacing : BCC .done
     JSR WaywardNpc_MaskReactionChime
 .done

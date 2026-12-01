@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x25A",
-  "next_append_id": "0x25B",
+  "current_expanded_end": "0x25C",
+  "next_append_id": "0x25D",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -364,7 +364,7 @@
       "status": "occupied",
       "expected_content": "authored",
       "owner": "act1-deku-curse",
-      "purpose": "Deku curse sequence: Ranch Girl to cursed Deku Link (0x248), Ranch Girl return beat teaching Epona's Song (0x249), Kiki refuses cursed Link (0x24A); approved by scawful 2026-11-30 (picks 2A, 3B, 4A; 0x1BE ending 1A). Cursed townsfolk hints: Sweet Granny 0x24B (H1A), potion shop witch with Powder 0x24C (H2A, ranch girl cut), Village Elder 0x24D (H3A, last sentence cut); approved by scawful 2026-11-30."
+      "purpose": "Deku curse sequence: Ranch Girl to cursed Deku Link (0x248), Ranch Girl return beat teaching Epona's Song (0x249), Kiki refuses cursed Link (0x24A); approved by scawful 2026-11-30 (picks 2A, 3B, 4A; 0x1BE ending 1A). Cursed townsfolk hints: Sweet Granny 0x24B (H1A), potion shop witch with Powder 0x24C (H2A, ranch girl cut), Village Elder 0x24D (H3A, last sentence cut); approved by scawful 2026-11-30. Ranch Girl 0x248 page 2 'When you're yourself again...' approved by scawful 2026-12-01 (pick A)."
     },
     {
       "start": "0x24E",
@@ -381,6 +381,14 @@
       "expected_content": "authored",
       "owner": "act1-harbor-close",
       "purpose": "Act I harbor close (scawful 2026-11-30, Marked set): Docks guard before D3 G1 0x256, guard after D3 G3 0x257 (shown once); ferryman before D3 F1 0x258, crossing offer F2 0x259 (Yes/No), decline F3 0x25A."
+    },
+    {
+      "start": "0x25B",
+      "end": "0x25C",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "act1-ranch-hints",
+      "purpose": "Toto Ranch hints (scawful 2026-12-01 picks A/A): Ranch Dairy Hand day+night line 0x25B (replaces placeholders $0019/$00AD), Talon pre/post-trade line 0x25C (replaces placeholder $0019)."
     }
   ]
 }
