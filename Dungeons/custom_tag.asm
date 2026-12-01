@@ -72,6 +72,10 @@ endif
     JSR DiveGate_Main
     BRA .game_has_begun
   .ordinary_room
+  ; A room may keep tag $39 when its optional handler is disabled.
+  ; Only Link's house owns the intro position, dialogue and music.
+  LDA.b $A0 : CMP.b #$04 : BNE .game_has_begun
+  LDA.b $A1 : CMP.b #$01 : BNE .game_has_begun
 if !DISABLE_MUSIC == 0
   JSR HouseTag_ControlMusic
 endif
@@ -174,8 +178,6 @@ if !DISABLE_MUSIC == 0
 ; Keep Deku through the bed/jump sequence; request Rain once Link can walk.
 HouseTag_ControlMusic:
 {
-  LDA.w $00A0 : CMP.b #$04 : BNE .done
-  LDA.w $00A1 : CMP.b #$01 : BNE .done
   LDA.l StoryState : CMP.b #$02 : BNE .done
   LDA.l GameState : BNE .done
   LDA.l MODE : CMP.b #$07 : BNE .done

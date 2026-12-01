@@ -1,0 +1,386 @@
+{
+ "schema_version": 2,
+ "sheet_tiles": 64,
+ "slot": 5,
+ "char_base": 320,
+ "kept_tiles": {
+  "50": "sheet $24",
+  "51": "sheet $24"
+ },
+ "props": [
+  {
+   "name": "acorn",
+   "source": "src/acorn_48x40.png",
+   "source_sha256": "f0d7226a477af5dbb03faebd582a79a84226714aecdeb7dec598478b7468900e",
+   "width": 48,
+   "height": 40,
+   "palette_row": 2,
+   "cells": [
+    [
+     null,
+     {
+      "tile": 0,
+      "hflip": false
+     },
+     {
+      "tile": 1,
+      "hflip": false
+     },
+     {
+      "tile": 2,
+      "hflip": false
+     },
+     {
+      "tile": 3,
+      "hflip": false
+     },
+     null
+    ],
+    [
+     {
+      "tile": 4,
+      "hflip": false
+     },
+     {
+      "tile": 5,
+      "hflip": false
+     },
+     {
+      "tile": 6,
+      "hflip": false
+     },
+     {
+      "tile": 7,
+      "hflip": false
+     },
+     {
+      "tile": 8,
+      "hflip": false
+     },
+     {
+      "tile": 9,
+      "hflip": false
+     }
+    ],
+    [
+     {
+      "tile": 10,
+      "hflip": false
+     },
+     {
+      "tile": 11,
+      "hflip": false
+     },
+     {
+      "tile": 12,
+      "hflip": false
+     },
+     {
+      "tile": 13,
+      "hflip": false
+     },
+     {
+      "tile": 14,
+      "hflip": false
+     },
+     {
+      "tile": 15,
+      "hflip": false
+     }
+    ],
+    [
+     {
+      "tile": 16,
+      "hflip": false
+     },
+     {
+      "tile": 17,
+      "hflip": false
+     },
+     {
+      "tile": 18,
+      "hflip": false
+     },
+     {
+      "tile": 19,
+      "hflip": false
+     },
+     {
+      "tile": 20,
+      "hflip": false
+     },
+     {
+      "tile": 21,
+      "hflip": false
+     }
+    ],
+    [
+     null,
+     {
+      "tile": 22,
+      "hflip": false
+     },
+     {
+      "tile": 23,
+      "hflip": false
+     },
+     {
+      "tile": 24,
+      "hflip": false
+     },
+     {
+      "tile": 25,
+      "hflip": false
+     },
+     {
+      "tile": 26,
+      "hflip": false
+     }
+    ]
+   ]
+  },
+  {
+   "name": "leaf",
+   "source": "src/leaf_64x48.png",
+   "source_sha256": "3e0a6d82e2dc40eaf6f1e22f0ac3895fbb1800086177ede51255cbdd68f09a6b",
+   "width": 64,
+   "height": 48,
+   "palette_row": 5,
+   "cells": [
+    [
+     {
+      "tile": 27,
+      "hflip": false
+     },
+     {
+      "tile": 28,
+      "hflip": false
+     },
+     {
+      "tile": 29,
+      "hflip": false
+     },
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     {
+      "tile": 30,
+      "hflip": false
+     },
+     {
+      "tile": 31,
+      "hflip": false
+     },
+     {
+      "tile": 32,
+      "hflip": false
+     },
+     {
+      "tile": 33,
+      "hflip": false
+     },
+     {
+      "tile": 34,
+      "hflip": false
+     },
+     {
+      "tile": 35,
+      "hflip": false
+     },
+     {
+      "tile": 36,
+      "hflip": false
+     },
+     null
+    ],
+    [
+     {
+      "tile": 37,
+      "hflip": false
+     },
+     {
+      "tile": 38,
+      "hflip": false
+     },
+     {
+      "tile": 39,
+      "hflip": false
+     },
+     {
+      "tile": 40,
+      "hflip": false
+     },
+     {
+      "tile": 32,
+      "hflip": false
+     },
+     {
+      "tile": 32,
+      "hflip": false
+     },
+     {
+      "tile": 41,
+      "hflip": false
+     },
+     null
+    ],
+    [
+     null,
+     {
+      "tile": 42,
+      "hflip": false
+     },
+     {
+      "tile": 43,
+      "hflip": false
+     },
+     {
+      "tile": 32,
+      "hflip": false
+     },
+     {
+      "tile": 32,
+      "hflip": false
+     },
+     {
+      "tile": 32,
+      "hflip": false
+     },
+     {
+      "tile": 44,
+      "hflip": false
+     },
+     {
+      "tile": 45,
+      "hflip": false
+     }
+    ],
+    [
+     null,
+     {
+      "tile": 46,
+      "hflip": false
+     },
+     {
+      "tile": 47,
+      "hflip": false
+     },
+     {
+      "tile": 32,
+      "hflip": false
+     },
+     {
+      "tile": 48,
+      "hflip": false
+     },
+     {
+      "tile": 49,
+      "hflip": false
+     },
+     {
+      "tile": 52,
+      "hflip": false
+     },
+     {
+      "tile": 53,
+      "hflip": false
+     }
+    ],
+    [
+     null,
+     null,
+     {
+      "tile": 54,
+      "hflip": false
+     },
+     {
+      "tile": 55,
+      "hflip": false
+     },
+     {
+      "tile": 56,
+      "hflip": false
+     },
+     {
+      "tile": 57,
+      "hflip": false
+     },
+     {
+      "tile": 58,
+      "hflip": false
+     },
+     {
+      "tile": 59,
+      "hflip": false
+     }
+    ]
+   ]
+  }
+ ],
+ "tiles_used": 60,
+ "tile_palette_row": {
+  "0": 2,
+  "1": 2,
+  "2": 2,
+  "3": 2,
+  "4": 2,
+  "5": 2,
+  "6": 2,
+  "7": 2,
+  "8": 2,
+  "9": 2,
+  "10": 2,
+  "11": 2,
+  "12": 2,
+  "13": 2,
+  "14": 2,
+  "15": 2,
+  "16": 2,
+  "17": 2,
+  "18": 2,
+  "19": 2,
+  "20": 2,
+  "21": 2,
+  "22": 2,
+  "23": 2,
+  "24": 2,
+  "25": 2,
+  "26": 2,
+  "27": 5,
+  "28": 5,
+  "29": 5,
+  "30": 5,
+  "31": 5,
+  "32": 5,
+  "33": 5,
+  "34": 5,
+  "35": 5,
+  "36": 5,
+  "37": 5,
+  "38": 5,
+  "39": 5,
+  "40": 5,
+  "41": 5,
+  "42": 5,
+  "43": 5,
+  "44": 5,
+  "45": 5,
+  "46": 5,
+  "47": 5,
+  "48": 5,
+  "49": 5,
+  "52": 5,
+  "53": 5,
+  "54": 5,
+  "55": 5,
+  "56": 5,
+  "57": 5,
+  "58": 5,
+  "59": 5
+ },
+ "sheet_sha256": "4814c169539998715a1d27da542dce20ef6aa4ba9f431f6fd05d2a228c10d507"
+}

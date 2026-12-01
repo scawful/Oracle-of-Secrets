@@ -4497,7 +4497,7 @@
     {
       "id": "manhandla_grotto",
       "category": "bosses",
-      "label": "Mushroom Grotto Manhandla (4BPP, Slots 2–3)",
+      "label": "Mushroom Grotto Manhandla (4BPP, Slots 2\u20133)",
       "compiled_4bpp": "Data/graphics/editable/manhandla_grotto/manhandla_grotto.4bpp",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_editable.png",

@@ -211,13 +211,13 @@ Graphics_Transfer:
   PHY
   PHB : PHK : PLB
 
-  ; Room $003B (D1 Giant Helmet ChuChu Miniboss, Light World only):
+  ; Room $005B (D1 Giant Helmet ChuChu Miniboss arena, D1 v4; Light World only):
   ; DMA only Slots 2-3 ($5800-$5FFF = ManhandlaGraphics+$1000) so Slot 0-1
   ; dungeon enemies ($7E/$23/$24/$61) retain intact VRAM.
   ; Room $005A is owned by GrottoManhandla (manhandla_grotto.asm): no load here.
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .post_d1_miniboss
   LDA.b $A1 : BNE .post_d1_miniboss
-  LDA.b $A0 : CMP.b #$3B : BNE .post_d1_miniboss
+  LDA.b $A0 : CMP.b #$5B : BNE .post_d1_miniboss
     JSL ApplyGiantChuchuGraphics
     JSL ApplyManhandlaPalette
   .post_d1_miniboss

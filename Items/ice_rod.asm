@@ -190,8 +190,5 @@ org $0EFC90
 org $0E95DC ; get a 0e written here (first byte) to enable gliding on new tiles
   ASL $5757
 
-org $0F85B8 ; get new tile values (83 1d) written 4 times here
-  STA $1D, S
-  STA $1D, S
-  STA $1D, S
-  STA $1D, S
+; $0F:85B8 was vanilla Tile16 data when this patch was written (2024). ZScream
+; moved the entrance tables there, so it overwrote entrance $77's camera bounds.

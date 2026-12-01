@@ -11,7 +11,7 @@ Sprite_VillageElder = $07 ; Wayward Village Elder (nonzero subtype fallback)
 Sprite_Mermaid = $F0 ; Mermaid NPC (default fallback subtype)
 Sprite_Maple = $F0 ; Subtype 1
 Sprite_Librarian = $F0 ; Subtype 2
-Sprite_Manhandla = $88 ; D1 Mushroom Grotto boss (runtime spawns petal/vine subtypes $03/$08/$0A)
+Sprite_Manhandla = $88 ; D1 Mushroom Grotto boss (four heads $01–$04 and spore $0A)
 Sprite_BusinessScrub = $14 ; Kalyxo Business Scrub (LW Slot 2 $B8)
 Sprite_Goriya = $2C ; Auto-palette Goriya (Red/Blue or Desert Sand/Red on OW $36)
 Sprite_Darknut = $1D ; Dungeon Darknut enemy
@@ -72,7 +72,7 @@ Sprite_Octoboss = $A2 ; D2/Abyss Octoboss (hooks vanilla Kholdstare $A2 at $1E:9
 Sprite_Pedestal = $B3 ; Magic Pedestal Plaque (hooks vanilla $B3 at $1E:E05F)
 Sprite_D8SkyBoss = $C3 ; D8 Sky Temple 3-stage Somaria boss (d8_boss.asm locally equates Sprite_D8Boss=$C3)
 Sprite_GreatFairy = $C8 ; Green Great Fairy vanilla Fairy Fountain / Wishing Pond wrapper (hooks $06:BFF4 & $1D:C5D0)
-Sprite_Goron = $F2 ; Kalyxo Goron mine guard (WORLDFLAG==0; Rock Meat quest)
+Sprite_Goron = $F2 ; Kalyxo Goron mine foreman (WORLDFLAG==0)
 Sprite_WaywardVillager = $30 ; Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1; Ranch<->Wayward traveler)
 Sprite_Loomi = $2F ; The Loomi Sky-Blue ground Picori villager (OOSG W2/3 $F7 Slot 1; universal LW SP4)
 Sprite_WindTribe = $3E ; Wind Tribe Elder Gregal (Literal 1:1 MC Gregal; OOSG W2/3 $F8 Slot 2; universal LW SP4)
@@ -206,6 +206,10 @@ Sprite_StretchMushroom = $66 ; Minish Cap Stretch-Mushroom Red/Orange 4-way (Han
 !Sub_DungeonWeb_Horiz = $00 ; $B7 Dungeon Web (Horizontal 32x16) [UW]
 !Sub_DungeonWeb_Vert = $01 ; $B7 Dungeon Web (Vertical 16x32) [UW]
 !Sub_DungeonWeb_Sky = $02 ; $B7 Dungeon Web (Sky 32x16)
+!Sub_GoronRubble = $03 ; $B7 Loose Rubble (Legacy Sprite) [UW]
+!Sub_OreWagonRubble = $04 ; $B7 Ore Wagon Wedge [UW / Room $099]
+!Sub_MinecartGateEW = $05 ; $B7 Minecart Gate (East-West Rail) [UW]
+!Sub_MinecartGateNS = $06 ; $B7 Minecart Gate (North-South Rail) [UW]
 !Sub_Zora_Sea = $00 ; $B8 Sea Zora (Kalyxo / Lyra) [LW]
 !Sub_Zora_EonElder = $01 ; $B8 Eon Zora Elder [LW]
 !Sub_Zora_D4Protector = $02 ; $B8 D4 Zora Protector (Room $0046) [UW / Room $0046]
@@ -254,7 +258,7 @@ Sprite_StretchMushroom = $66 ; Minish Cap Stretch-Mushroom Red/Orange 4-way (Han
 !Sub_Korok_Makar = $00 ; $F1 Korok (Makar)
 !Sub_Korok_Hollo = $01 ; $F1 Korok (Hollo)
 !Sub_Korok_Rown = $02 ; $F1 Korok (Rown)
-!Sub_Goron_Guard = $00 ; $F2 Goron (Kalyxo Guard) [LW]
+!Sub_Goron_Guard = $00 ; $F2 Goron (Kalyxo Foreman) [LW]
 !Sub_Goron_Punching = $02 ; $F2 Goron (MC Punching)
 !Sub_Goron_Elder = $03 ; $F2 Goron (Village Elder)
 !Sub_Goron_MmKalyxo = $04 ; $F2 Goron (MM Kalyxo Villager)

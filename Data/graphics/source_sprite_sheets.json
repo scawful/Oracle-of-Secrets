@@ -37,7 +37,7 @@
       "source": "spr0f.txt",
       "base_sha256": "13532b9c4cc295e6efdb7c2532436a912f7392531b4c1228bd00484b26c9ca84",
       "identity": false,
-      "why": "Goron Mines switch track sprite $B0 (scawful rulings 9/17/19, 2026-11-02): tiles 04/05/14/15 (block $44) carry the room's BG rail corner pixels, indices remapped from BG palette 7 to OBJ palette 6. No other tile changes."
+      "why": "Goron Mines switch track sprite $B0 (scawful rulings 9/17/19, 2026-11-02): tiles 04/05/14/15 (block $44) carry the room's BG rail corner pixels, indices remapped from BG palette 7 to OBJ palette 6. Block $46 holds the Light World liftable stone from ALTTP sheet $74 (OBJ $44) for Goron rubble and wagon cargo."
     },
     {
       "sprite_sheet": "0x38",

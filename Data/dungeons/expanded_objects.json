@@ -1556,6 +1556,276 @@
         "slice2b",
         "oosg_w3_e6"
       ]
+    },
+    {
+      "id": "0x01F",
+      "slug": "d1.giant_acorn",
+      "display_name": "D1 Giant Acorn (Minish scale)",
+      "category": "d1",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 6,
+      "height_tiles": 5,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Giant acorn, solid (room $5B props sheet)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/d1_giant_acorn.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/d1_giant_acorn.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          6,
+          5
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0xFF",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0xFF"
+          ],
+          [
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ],
+          [
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ],
+          [
+            "0xFF",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01",
+            "0x01"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "room_sheets": [
+          "d1_giant_arena room 0x05B slot 5"
+        ],
+        "tile_ids": [
+          "0x140",
+          "0x141",
+          "0x142",
+          "0x143",
+          "0x144",
+          "0x145",
+          "0x146",
+          "0x147",
+          "0x148",
+          "0x149",
+          "0x14A",
+          "0x14B",
+          "0x14C",
+          "0x14D",
+          "0x14E",
+          "0x14F",
+          "0x150",
+          "0x151",
+          "0x152",
+          "0x153",
+          "0x154",
+          "0x155",
+          "0x156",
+          "0x157",
+          "0x158",
+          "0x159",
+          "0x15A"
+        ],
+        "palette_row": 2
+      },
+      "tags": [
+        "d1",
+        "minish_scale",
+        "giant_props",
+        "decor",
+        "solid",
+        "room_05B"
+      ]
+    },
+    {
+      "id": "0x020",
+      "slug": "d1.giant_leaf",
+      "display_name": "D1 Giant Leaf (Minish scale)",
+      "category": "d1",
+      "draw_kind": "bytecode_tilemap",
+      "width_tiles": 8,
+      "height_tiles": 6,
+      "default_param": 0,
+      "param_schema": {
+        "kind": "enum",
+        "values": [
+          {
+            "value": 0,
+            "name": "default",
+            "label": "Giant leaf lying flat, walkable (room $5B props sheet)"
+          }
+        ]
+      },
+      "assets": {
+        "default": "Dungeons/Objects/Data/d1_giant_leaf.bin",
+        "variants": {
+          "default": {
+            "file": "Dungeons/Objects/Data/d1_giant_leaf.bin",
+            "h_flip": false,
+            "v_flip": false
+          }
+        }
+      },
+      "collision": {
+        "kind": "pattern_grid",
+        "footprint_tiles": [
+          8,
+          6
+        ],
+        "preserve_sentinel": "0xFF",
+        "grid": [
+          [
+            "0x00",
+            "0x00",
+            "0x00",
+            "0xFF",
+            "0xFF",
+            "0xFF",
+            "0xFF",
+            "0xFF"
+          ],
+          [
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0xFF"
+          ],
+          [
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0xFF"
+          ],
+          [
+            "0xFF",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00"
+          ],
+          [
+            "0xFF",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00"
+          ],
+          [
+            "0xFF",
+            "0xFF",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00",
+            "0x00"
+          ]
+        ]
+      },
+      "tileset_hint": {
+        "room_sheets": [
+          "d1_giant_arena room 0x05B slot 5"
+        ],
+        "tile_ids": [
+          "0x15B",
+          "0x15C",
+          "0x15D",
+          "0x15E",
+          "0x15F",
+          "0x160",
+          "0x161",
+          "0x162",
+          "0x163",
+          "0x164",
+          "0x165",
+          "0x166",
+          "0x167",
+          "0x168",
+          "0x169",
+          "0x16A",
+          "0x16B",
+          "0x16C",
+          "0x16D",
+          "0x16E",
+          "0x16F",
+          "0x170",
+          "0x171",
+          "0x174",
+          "0x175",
+          "0x176",
+          "0x177",
+          "0x178",
+          "0x179",
+          "0x17A",
+          "0x17B"
+        ],
+        "palette_row": 5
+      },
+      "tags": [
+        "d1",
+        "minish_scale",
+        "giant_props",
+        "decor",
+        "floor",
+        "room_05B"
+      ]
     }
   ]
 }

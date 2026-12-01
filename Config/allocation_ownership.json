@@ -27,6 +27,10 @@
       "source_set": "shared",
       "path": "Masks/mask_routines.asm"
     },
+    "shared:Masks/goron_mask.asm": {
+      "source_set": "shared",
+      "path": "Masks/goron_mask.asm"
+    },
     "shared:Masks/mermaid_form.asm": {
       "source_set": "shared",
       "path": "Masks/mermaid_form.asm"
@@ -4749,7 +4753,17 @@
         "shared:Core/symbols.asm",
         "shared:Masks/extra_masks.asm"
       ],
-      "aliases": [],
+      "aliases": [
+        "Goron_PrevX = $7ECF07",
+        "Goron_PrevY = $7ECF08",
+        "Goron_PunchCombo = $7ECF02",
+        "Goron_PunchHand = $7ECF01",
+        "Goron_PunchTimer = $7ECF00",
+        "Goron_RollDir = $7ECF05",
+        "Goron_RollState = $7ECF03",
+        "Goron_RollTimer = $7ECF04",
+        "Goron_SpikeMpTimer = $7ECF06"
+      ],
       "anchors": [
         "ExtraMask_WramStart         = $7ECF00",
         "ExtraMask_WramEnd           = $7ECF30"
@@ -4899,10 +4913,10 @@
     },
     {
       "id": "rings_polish_wram_7ecf40",
-      "owner": "Magic Rings polish feedback & smooth regen WRAM ($7ECF40-$7ECF4F)",
+      "owner": "Magic Rings polish feedback & smooth regen WRAM ($7ECF40-$7ECF4A)",
       "space": "wram",
       "base": 8310592,
-      "size": 16,
+      "size": 11,
       "status": "shared",
       "condition": {},
       "lifetime": "Volatile 16-byte WRAM state inside UNUSED_7EC900 ($7ECF40-$7ECF4F) holding Ring_ActiveFlashTimer ($7ECF40), Ring_ActiveFlashStyle ($7ECF41), Ring_SfxCooldown ($7ECF42), Ring_PrevEquipped ($7ECF43), Ring_HeartTimer ($7ECF44), Ring_BlastBurstTimer ($7ECF45), Ring_BlastBurstXLo/Hi ($7ECF46-$7ECF47), Ring_BlastBurstYLo/Hi ($7ECF48-$7ECF49), and Ring_ChargeReadyChime ($7ECF4A).",
@@ -4933,6 +4947,38 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "RingsPolish_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "goron_form_tail_wram_7ecf4b",
+      "owner": "Goron Link form pose/DMA cache and roll/punch latches ($7ECF4B-$7ECF4F)",
+      "space": "wram",
+      "base": 8310603,
+      "size": 5,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Volatile; follows RingsPolish_WramEnd inside UNUSED_7EC900. Goron_ClearState zeroes it and sets Goron_UploadedFrame=$FF; ExtraMasks_ClearAll clears only the rings before it.",
+      "reset": "Goron_ClearState (from ExtraMasks_ClearAll on boot, unmask, Save & Quit).",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Masks/extra_masks.asm",
+        "shared:Masks/goron_mask.asm"
+      ],
+      "aliases": [
+        "Goron_Frame = $7ECF4B",
+        "Goron_UploadedFrame = $7ECF4C",
+        "Goron_StallCount = $7ECF4D",
+        "Goron_AreaKey = $7ECF4E",
+        "Goron_PunchDir = $7ECF4F"
+      ],
+      "anchors": [
+        "Goron_WramEnd = $7ECF50"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Goron_Frame",
         "bank00_mirror": false
       }
     },
@@ -5462,14 +5508,14 @@
     },
     {
       "id": "minish_warps_return_wram_7ed200",
-      "owner": "Minish Door / OOSR Return Stack & Entrance Override WRAM ($7ED200-$7ED23D)",
+      "owner": "Minish Door / OOSR Return Stack & Entrance Override WRAM + tiny-room flag ($7ED200-$7ED23E)",
       "space": "wram",
       "base": 8311296,
-      "size": 62,
+      "size": 63,
       "status": "shared",
       "condition": {},
-      "lifetime": "62-byte WRAM return context & pending Module06 OOSR entrance override immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200) through MinishReturn_PendingFacing ($7ED235), plus MinishOosr_Pending ($7ED236), MinishOosr_Dir ($7ED237), MinishOosr_Room ($7ED238..$7ED239), MinishOosr_X ($7ED23A..$7ED23B), and MinishOosr_Y ($7ED23C..$7ED23D).",
-      "reset": "Initialized by StartupMasks and on Game Over / Save & Quit ($7ED200..$7ED23D zeroed, MinishReturn_PendingFacing=$FF); preserved across room transitions while entering/exiting Minish interiors.",
+      "lifetime": "63-byte WRAM return context & pending Module06 OOSR entrance override immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200) through MinishReturn_PendingFacing ($7ED235), plus MinishOosr_Pending ($7ED236), MinishOosr_Dir ($7ED237), MinishOosr_Room ($7ED238..$7ED239), MinishOosr_X ($7ED23A..$7ED23B), MinishOosr_Y ($7ED23C..$7ED23D), and MinishTinyRoom_Active ($7ED23E, Masks/minish_tiny_room.asm).",
+      "reset": "Initialized by StartupMasks ($7ED200..$7ED23E zeroed, MinishReturn_PendingFacing=$FF); Game Over / Save & Quit clear MinishReturn_Valid, ExitHold, MinishOosr_Pending and MinishTinyRoom_Active; preserved across room transitions while entering/exiting Minish interiors.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
         "shared:Core/symbols.asm",
@@ -5503,11 +5549,12 @@
         "MinishOosr_Dir              = $7ED237",
         "MinishOosr_Room             = $7ED238",
         "MinishOosr_X                = $7ED23A",
-        "MinishOosr_Y                = $7ED23C"
+        "MinishOosr_Y                = $7ED23C",
+        "MinishTinyRoom_Active       = $7ED23E"
       ],
       "anchors": [
         "MinishReturn_WramStart      = $7ED200",
-        "MinishReturn_WramEnd        = $7ED23E"
+        "MinishReturn_WramEnd        = $7ED23F"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
@@ -5564,6 +5611,33 @@
       "binding": {
         "source": "shared:Dungeons/Collision/custom_collision.asm",
         "symbol": "OOSR2_CustomCollisionPtrs",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "loose_rubble_wram_7ed500",
+      "owner": "Goron Mines loose rubble visit/cracked masks, room attrs and minecart rubble parking ($7ED500-$7EDD7F)",
+      "space": "wram",
+      "base": 8312064,
+      "size": 2176,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Per-visit dungeon state above the D8 sky block ($7ED300-$7ED4FF: MirrorLight_HdmaTable, Twin Mantas) and below TimeState ($7EE000). Survives interior room transitions.",
+      "reset": "DungeonWeb_ClearAll (Dungeons/Objects/loose_rubble.asm) zeroes both masks on overworld entry and Link init; parking words are cleared per route by the minecart.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm"
+      ],
+      "aliases": [
+        "LooseRubble_VisitMask = $7ED500",
+        "LooseRubble_CrackedMask = $7ED900",
+        "LooseRubble_RoomAttrs = $7EDD00",
+        "Minecart_RubbleParking = $7EDD40"
+      ],
+      "anchors": [],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "LooseRubble_VisitMask",
         "bank00_mirror": false
       }
     },

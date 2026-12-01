@@ -706,13 +706,16 @@ OverworldDoor_FindOpenStyle:
 ; unrelated tiles.
 OverworldDoorStyles:
   ;  closed L, closed R, open L, open R
-  dw $00FB, $00FC, $0DA4, $0DA6 ; house door
-  dw $075D, $075E, $0DA4, $0DA6 ; house door, palette 6 panel ($06, $4B)
-  dw $05D8, $05D9, $0DA4, $0DA6 ; house door, palette 7 ($23 entrance $42)
-  dw $0B82, $0B83, $0FFC, $0FFD ; Kalyxo boat cabin ($38); $38's sheet lacks FE/FF
+  ; Open halves re-homed 2026-12-01: vanilla $0DA4/$0DA6 and $0FFC/$0FFD were
+  ; reused for Toadstool/Deku art. Same defs, pinned in Data/tile16_pins.json.
+  dw $00FB, $00FC, $0126, $01A9 ; house door
+  dw $075D, $075E, $0126, $01A9 ; house door, palette 6 panel ($06, $4B)
+  dw $05D8, $05D9, $0126, $01A9 ; house door, palette 7 ($23 entrance $42)
+  dw $0B82, $0B83, $01BB, $0476 ; Kalyxo boat cabin ($38); $38's sheet lacks FE/FF
 OverworldDoorStyles_end:
 
-; $02EEE8 opens the exit door at $0696 with fixed house tiles $0DA4/$0DA6.
+; $02EEE8 opens the exit door at $0696 with fixed house tiles $0DA4/$0DA6
+; (vanilla); the hook uses OverworldDoorStyles instead.
 ; M=16 X=16; X = $0696 (below $8000). The bit-15 $0DB4/$0DB5 path is unchanged.
 OverworldDoor_ExitOpen:
 {
@@ -733,6 +736,13 @@ assert read4($02EF1A) == $7E20029F && read3($02EF26) == $06969C, "Exit open-door
 org $02EEF7 ; @hook module=Overworld name=OverworldDoor_ExitOpen kind=jml target=OverworldDoor_ExitOpen expected_m=16 expected_x=16 protected_size=7
   JML OverworldDoor_ExitOpen : NOP #3
 assert pc() == $02EEFE
+
+; Overworld_DrawWoodenDoor (snitch door) opens with the same house halves.
+assert read3($1BC954) == $0DA4A9 && read3($1BC95B) == $0DA6A9, "Overworld_DrawWoodenDoor open halves moved"
+org $1BC955 ; @hook module=Overworld name=OverworldDoor_WoodenOpenL kind=patch expected_m=16 expected_x=16 protected_size=2
+  dw $0126
+org $1BC95C ; @hook module=Overworld name=OverworldDoor_WoodenOpenR kind=patch expected_m=16 expected_x=16 protected_size=2
+  dw $01A9
 pullpc
 
 

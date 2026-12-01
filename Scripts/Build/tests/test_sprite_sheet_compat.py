@@ -156,6 +156,18 @@ class SyntheticRomBuilder:
 
 
 class TestSpriteSheetCompat(unittest.TestCase):
+    def test_mini_helmasaur_uses_cart_sheet_slot(self):
+        rom = SyntheticRomBuilder()
+        rom.set_spriteset(0x48, [0x92, 0x82, 0xA1, 0xC5])
+        rom.set_spriteset(0x49, [0x92, 0x91, 0xA1, 0xC5])
+        for room_id, spriteset in [(0x099, 0x08), (0x04C, 0x09)]:
+            rom.set_room(room_id, spriteset, [(9, 7, 0x13), (20, 15, 0xA7)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        self.assertEqual(
+            [(row["room_id"], row["sprite_id"]) for row in report["dungeon_sheet_mismatches"]],
+            [("0x0099", "0x13")],
+        )
+
     def test_every_vanilla_id_through_f2_is_mapped(self):
         covered = (
             set(cssc.PAGE0_INDEPENDENT_SPRITES)

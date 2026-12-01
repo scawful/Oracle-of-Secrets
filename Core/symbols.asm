@@ -285,6 +285,8 @@ assert MagicBean_WramEnd <= $7ECE60
 ; and strictly below TimeState ($7EE000). Cleared on boot, unmask, and Save & Quit; not saved to SRAM.
 !EXTRA_MASK_WRAM_DEFINED    = 1
 ExtraMask_WramStart         = $7ECF00
+; Room $099 uses chest 0. Reserve native chest flag 2 for the ore express.
+GoronOreExpressFlag         = $0400 ; $0402 live word; packed right four on room exit
 Goron_PunchTimer            = $7ECF00 ; 0=idle, 14..1 active punch countdown
 Goron_PunchHand             = $7ECF01 ; bit 0: 0=L hand, 1=R hand alternating combo
 Goron_PunchCombo            = $7ECF02 ; window frames (26..0) to chain 2nd stronger punch
@@ -372,7 +374,7 @@ Ring_BlastBurstXHi          = $7ECF47
 Ring_BlastBurstYLo          = $7ECF48 ; 16-bit world Y of exploding Bomb/Bombchu
 Ring_BlastBurstYHi          = $7ECF49
 Ring_ChargeReadyChime       = $7ECF4A ; 1-shot latch once $79 >= #$30
-RingsPolish_WramEnd         = $7ECF4B ; Cleared $7ECF40..$7ECF4F by ExtraMasks_ClearAll
+RingsPolish_WramEnd         = $7ECF4B ; ExtraMasks_ClearAll clears $7ECF40..$7ECF4A; Goron_ClearState owns the tail
 Goron_Frame                 = $7ECF4B ; selected pose frame 0..53
 Goron_UploadedFrame         = $7ECF4C ; NMI DMA cache tag ($FF = force upload)
 Goron_StallCount            = $7ECF4D ; consecutive stalled roll frames (>= 2 -> bonk)
@@ -509,7 +511,7 @@ Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px
 Lens_HdmaTableEnd           = $7ED200
 assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
-; Minish interior/OOSR return stack context & pending entrance ($7ED200..$7ED23D, 62 B)
+; Minish interior/OOSR return stack context & pending entrance + tiny-room flag ($7ED200..$7ED23E, 63 B)
 ; inside UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
 !MINISH_WARPS_WRAM_DEFINED  = 1
 MinishReturn_WramStart      = $7ED200
@@ -540,7 +542,21 @@ MinishOosr_Dir              = $7ED237 ; 1B: target OOSR Link facing ($00/$02/$04
 MinishOosr_Room             = $7ED238 ; 2B: target OOSR room ID ($014B/$014C/$014D/etc.)
 MinishOosr_X                = $7ED23A ; 2B: target OOSR Link X
 MinishOosr_Y                = $7ED23C ; 2B: target OOSR Link Y
-MinishReturn_WramEnd        = $7ED23E
+MinishTinyRoom_Active       = $7ED23E ; 1B: 1 while a Minish tiny-room box grew Link (Masks/minish_tiny_room.asm)
+MinishReturn_WramEnd        = $7ED23F
+
+; One bit per native interactive slot in each of 512 dungeon rooms, per visit.
+; Both a cracked face and a cleared space survive an interior room transition.
+; $7ED300..$7ED4FF belongs to the D8 sky rooms (MirrorLight_HdmaTable, Twin Mantas).
+LooseRubble_VisitMask       = $7ED500
+LooseRubble_VisitBytes      = $0400
+assert LooseRubble_VisitMask >= $7ED500 && LooseRubble_VisitMask >= MinishReturn_WramEnd
+LooseRubble_CrackedMask     = LooseRubble_VisitMask+LooseRubble_VisitBytes
+LooseRubble_RoomAttrs       = LooseRubble_CrackedMask+LooseRubble_VisitBytes ; 16 slots x 4 cells
+; One word per route, indexed with the native room/X/Y table offset.
+; Low byte = $80 | heading for a temporary rubble stop, high byte = floor.
+Minecart_RubbleParking = LooseRubble_RoomAttrs+$40
+assert Minecart_RubbleParking+$40 <= $7EE000
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
@@ -1924,7 +1940,7 @@ Kydrog4bpp_StageEnd    = $7F5AFA ; 1B: exclusive NMI end stage ($88 for Mode 1, 
 GrottoManhandla_VramState = $7F5AFD ; 0=idle, 1=guard, 2=bloom, $80..$8F guard DMA, $A0..$A5 bloom DMA
 assert Kydrog4bpp_StageEnd+1 <= $7F5B00, "Kydrog4bpp WRAM overlapped TEXTDECOMP ($7F5B00)"
 
-; D1 Light World Boss/Miniboss ($003B Giant ChuChu / $005A Manhandla) NMI VRAM stream ($7F5AFB..$7F5AFC)
+; D1 Light World Boss/Miniboss ($005B Giant ChuChu / $005A Manhandla) NMI VRAM stream ($7F5AFB..$7F5AFC)
 !D1BOSS_GFX_WRAM_DEFINED = 1
 D1BossGfx_VramState    = $7F5AFB ; 1B: 0=idle, $80..$9F=256B/f NMI DMA ($5000..$5FFF), $01=live
 D1BossGfx_LoadedRoom   = $7F5AFC ; 1B: cached $A0 ($3B or $5A)

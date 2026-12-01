@@ -50,8 +50,9 @@ endif
 ; Pure Bank $6F mechanics/Boss/Baby/Quest code stays active; room hooks stay off until Wave 5 layouts land.
 !ENABLE_D4_LIVING_WATER_ROOMS       = 0
 !ENABLE_MINECART_CART_SHUTTERS       = 0
-; Qualified Room97 Bombchu target; tag39/AF binding remains required.
-!ENABLE_D6_CHU_GATE_97              = 1
+; Room97 Bombchu shutter gate: off since the D6 Rail Layout $97 (scawful 2026-12-01)
+; has no north shutter; the handler asserts the old door set when enabled.
+!ENABLE_D6_CHU_GATE_97              = 0
 !ENABLE_MINECART_LIFT_TOSS           = 0
 !ENABLE_OCARINA_SONG_TINT            = 0
 ; Aux ABI 1 needs an explicitly bound authoring table; preserve ordinary ROMs.

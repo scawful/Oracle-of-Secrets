@@ -103,8 +103,11 @@ EstateDoor_SealedDecor:
   PLB
 .vanilla
   PLA : BNE .vanilla_we
-  PLX : PLY : LDA.w #$0004 : JML $0199E9
+  ; Jump to the vanilla targets, never back into $0199E9/$0199EF: those bytes
+  ; are now the tails of the two JMLs above. RoomDraw_BigChest falls through
+  ; into $0199E6, so a bad return there breaks every big chest's $0496 count.
+  PLX : PLY : LDA.w #$0004 : JML $018D80 ; RoomDraw_1x3N_rightwards
 .vanilla_we
-  PLX : PLY : LDA.w #$0003 : JML $0199EF
+  PLX : PLY : LDA.w #$0003 : JML $0197F0
 }
 pullns

@@ -32,19 +32,20 @@ class TestD1EnemiesAndMinibossStager(unittest.TestCase):
                 d1_stager.check_protected_write_path(target)
 
     @unittest.skipUnless(BASE_ROM.is_file(), "Base project ROM not present")
-    def test_stage_003b_giant_chuchu_and_puffshroom_rooms(self) -> None:
+    def test_stage_005b_giant_chuchu_and_puffshroom_rooms(self) -> None:
         buf = bytearray(BASE_ROM.read_bytes())
+        before3b = d1_stager._read_room_sprites(buf, 0x003B)
+        _, before5b = d1_stager._read_room_sprites(buf, 0x005B)
         rep = d1_stager.stage_d1_enemies_and_miniboss(buf)
 
-        # Room 0x003B: Vampire Bat ($11 sub 2) replaced by Giant Helmet ChuChu ($05 sub 1),
-        # while keeping original Room 0x003B enemies ($7E, $23, $24, $61, $80, $D1, $A4).
-        self.assertTrue(rep["room_003B"]["replaced_vampire_bat"])
-        _, spr3b = d1_stager._read_room_sprites(buf, 0x003B)
-        sids_subs = [(s, sub) for s, _, _, sub, _ in spr3b]
-        self.assertNotIn((0x11, 2), sids_subs)
-        self.assertIn((0x05, 1), sids_subs)
-        for keep in (0x7E, 0x23, 0x24, 0x61, 0x80, 0xD1, 0xA4):
-            self.assertIn((keep, 0), sids_subs)
+        # Room 0x005B arena: Giant Helmet ChuChu ($05 sub 1) at Tile16 (24,20); others kept.
+        self.assertTrue(rep["room_005B"]["added_giant_chuchu"])
+        _, spr5b = d1_stager._read_room_sprites(buf, 0x005B)
+        self.assertIn(d1_stager.GIANT_CHUCHU_5B, spr5b)
+        for keep in before5b:
+            self.assertIn(keep, spr5b)
+        # Room 0x003B belongs to the D1 design lane now: untouched.
+        self.assertEqual(d1_stager._read_room_sprites(buf, 0x003B), before3b)
 
         # D1 Puffshroom rooms (0x4A, 0x3A, 0x2B): Helmet ChuChu ($05 sub 0) added idempotently
         for rid, adds in d1_stager.D1_HELMET_CHUCHU_ADDS.items():
@@ -54,7 +55,7 @@ class TestD1EnemiesAndMinibossStager(unittest.TestCase):
 
         # Re-staging must be idempotent (0 duplicates added)
         rep2 = d1_stager.stage_d1_enemies_and_miniboss(buf)
-        self.assertFalse(rep2["room_003B"]["replaced_vampire_bat"])
+        self.assertFalse(rep2["room_005B"]["added_giant_chuchu"])
         for rid in d1_stager.D1_HELMET_CHUCHU_ADDS:
             self.assertEqual(rep2[f"room_{rid:04X}"]["added_helmet_chuchus"], 0)
 

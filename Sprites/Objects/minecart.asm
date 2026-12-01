@@ -144,6 +144,8 @@ assert MenuScrollLevelV >= $7E0000+!MinecartCurrent+$02 || SongTintColor < $7E00
 ; Set only when boarding south from the two-way yard platform.
 !MinecartLeavingYardStop = SprMiscD
 ; SprMiscG mode values: 0 = idle/riding, 1 = lifted/tossed, 2 = empty coasting.
+!OreWagonTrack = $13
+!OreWagonLoose = $03 ; stationary, wheel chock broken (SprMiscG)
 !MinecartCoastFlag = $02
 ; Mirrors Masks/all_masks.asm (!CurrentMask is defined after Sprites/).
 !Minecart_CurrentMask = $02B2
@@ -189,6 +191,11 @@ if defined("MINECART_4BPP_NMI_UPLOAD")
 endif
   JSR Sprite_Minecart_DrawTop    ; Draw behind Link
   JSR Sprite_Minecart_DrawBottom ; Draw in front of Link
+if !DISABLE_MASKS == 0
+  LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BNE +
+    JSL Goron_DrawOreWagon
+  +
+endif
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_Minecart_Main
   .SpriteIsNotActive
@@ -244,9 +251,13 @@ Sprite_Minecart_Prep:
   ; If cart isn't appearing in room, check here for values to match
   ; against the MinecartTrack table values.
   ; print "MinecartPrep_CheckCoords ", pc
+  ; The ore wagon returns to the placed Yaze sprite when the berth reloads.
+  CPY.b #(!OreWagonTrack*2) : BEQ .placed
+  JSL Minecart_RestoreRubblePosition
   JSR D6Yard_RestoreParkedCart
   LDA.w !MinecartTrackX, Y : CMP.w SprCachedX : BNE .killMinecart
     LDA.w !MinecartTrackY, Y : CMP.w SprCachedY : BNE .killMinecart
+  .placed
       SEP #$20
   .active1
 if defined("MINECART_4BPP_NMI_UPLOAD")
@@ -311,15 +322,18 @@ endif
 
 Minecart_SetStartFromStopTile:
 {
-  ; Setup Minecart position to look for tile IDs
-  ; We use AND #$F8 to clamp to a 8x8 grid.
+  LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BEQ .goWest
+
+  ; Between docks the ordinary rail does not encode a departure direction.
+  JSL Minecart_RubbleHeading : BPL .read_stop
+    AND.b #$03 : STA.w SprMiscB,X
+    AND.b #$01 : EOR.b #$01 : STA.w SprAction,X
+    RTS
+  .read_stop
   LDA.w SprY, X : AND #$F8 : STA.b $00
   LDA.w SprYH, X           : STA.b $01
-
   LDA.w SprX, X : AND #$F8 : STA.b $02
   LDA.w SprXH, X           : STA.b $03
-
-  ; Fetch tile attributes based on current coordinates and active floor plane
   LDA.w SprFloor, X : JSL Sprite_GetTileAttr
 
   ; Set our starting direction based on the stop tile we are on.
@@ -407,6 +421,15 @@ Sprite_Minecart_Main:
       JSR Minecart_SetFacingFromMiscB
   .startKnown
 
+  JSL LooseRubble_CartAhead : BCC .dispatch
+  ; Park on this side of the rock. The ordinary release clears riding,
+  ; resets the camera drag and returns the cart to its facing wait state.
+  LDA.b #$0A : STA.w $012E
+  STZ.w SprTimerD,X
+  JSR Minecart_Release
+  JSL Minecart_RememberRubbleStop
+  RTS
+.dispatch
   LDA.w SprAction, X
   JSL UseImplicitRegIndexedLocalJumpTable
 
@@ -423,13 +446,25 @@ Sprite_Minecart_Main:
   Minecart_WaitHoriz:
   {
     %PlayAnimation(0,1,8)
-
+    LDA.w SprSubtype,X : CMP.b #!OreWagonTrack : BNE .standard_board
+      ; Only the rolling hit may board this track. The scanner sets TimerE
+      ; for the cart to consume with its own sprite slot and cached coords.
+      LDA.w SprTimerE,X : BEQ .parked
+      STZ.w SprTimerE,X
+      REP #$20
+      LDA.w SprCachedX : STA.b $22
+      SEP #$20
+      BRA .board_cart
+    .parked
+      RTS
+    .standard_board
     LDA.w LinkCarryOrToss : AND #$03 : BNE .lifting
       LDA.w SprTimerA, X : BNE .not_ready
         JSR CheckIfPlayerCanBoard : BCC .not_ready
           ; Check for B button
           LDA $F4 : AND.b #$80 : BEQ .not_ready
 
+        .board_cart
           ; Save what track we are currently riding.
           LDA.w SprSubtype, X : STA.w !MinecartTrackCache
 
@@ -507,7 +542,7 @@ Sprite_Minecart_Main:
     JSL Minecart_TryMidRideFeatherJump : BCS Minecart_MoveNorth_Coast
 
     JSR InitMovement
-    JSR D6Cart_ApproachSpeed
+    JSL D6Cart_ApproachSpeed
 
     JSL Sprite_MoveVert
 
@@ -527,7 +562,7 @@ Sprite_Minecart_Main:
     RTS
 
     Minecart_MoveNorth_Coast:
-    JSR D6Cart_ApproachSpeed
+    JSL D6Cart_ApproachSpeed
     JSL Sprite_MoveVert
     JSR HandleTileDirections
     RTS
@@ -543,7 +578,7 @@ Sprite_Minecart_Main:
     JSL Minecart_TryMidRideFeatherJump : BCS .coast
 
     JSR InitMovement
-    JSR D6Cart_HaulSpeed
+    JSL D6Cart_HaulSpeed
 
     JSL Sprite_MoveHoriz
 
@@ -557,7 +592,7 @@ Sprite_Minecart_Main:
     RTS
 
     .coast
-    JSR D6Cart_HaulSpeed
+    JSL D6Cart_HaulSpeed
     JSL Sprite_MoveHoriz
     JSR HandleTileDirections
     RTS
@@ -607,7 +642,7 @@ Sprite_Minecart_Main:
     JSL Minecart_TryMidRideFeatherJump : BCS .coast
 
     JSR InitMovement
-    JSR D6Cart_HaulSpeed
+    JSL D6Cart_HaulSpeed
 
     JSL Sprite_MoveHoriz
 
@@ -621,7 +656,7 @@ Sprite_Minecart_Main:
     RTS
 
     .coast
-    JSR D6Cart_HaulSpeed
+    JSL D6Cart_HaulSpeed
     JSL Sprite_MoveHoriz
     JSR HandleTileDirections
     RTS
@@ -651,57 +686,6 @@ Sprite_Minecart_Main:
 }
 
 ; =========================================================
-
-; Pilot lane speeds in signed 4.4 px/frame. Outside the marked straight or
-; approach the calling movement action has already loaded the ordinary speed.
-!D6CartHaulSpeed = 56            ; 3.5 px/frame
-!D6CartApproachSpeed = 48        ; 3 px/frame
-
-; Horizontal rail in $87, row 26, columns 20 through 37. Either direction
-; gets an uninterrupted straight. The station and the junction have 6
-; ordinary-speed tiles at their ends. Coordinates are world pixels.
-D6Cart_HaulSpeed:
-{
-  LDA.b $1B : BEQ .done
-  REP #$20
-  LDA.b $A0 : CMP.w #$0087 : BNE .restore
-  LDA.w SprCachedY : AND.w #$FFF8 : CMP.w #$10D0 : BNE .restore
-  LDA.w SprCachedX : CMP.w #$0EA0 : BCC .restore
-  CMP.w #$0F30 : BCS .restore
-  SEP #$20
-  LDA.w SprXSpeed, X : BMI .west
-  LDA.b #!D6CartHaulSpeed : BRA .set
-  .west
-  LDA.b #-!D6CartHaulSpeed
-  .set
-  STA.w SprXSpeed, X
-  RTS
-
-  .restore
-  SEP #$20
-  .done
-  RTS
-}
-
-; Northbound approach in $77, column 44, rows 38 through 48. The slow
-; approach includes the whole decision cell. The exit arm returns to 4.
-D6Cart_ApproachSpeed:
-{
-  LDA.b $1B : BEQ .done
-  REP #$20
-  LDA.b $A0 : CMP.w #$0077 : BNE .restore
-  LDA.w SprCachedX : AND.w #$FFF8 : CMP.w #$0F60 : BNE .restore
-  LDA.w SprCachedY : CMP.w #$0F30 : BCC .restore
-  CMP.w #$0F88 : BCS .restore
-  SEP #$20
-  LDA.b #-!D6CartApproachSpeed : STA.w SprYSpeed, X
-  RTS
-
-  .restore
-  SEP #$20
-  .done
-  RTS
-}
 
 HandlePlayerCameraAndMoveCart:
 {
@@ -779,7 +763,11 @@ StopCart:
   REP #$20
   LDA.w SprCachedX : STA.w !MinecartTrackX, Y
   LDA.w SprCachedY : STA.w !MinecartTrackY, Y
-  LDA.w $A0 : STA.w !MinecartTrackRoom, Y
+  ; Return the empty wagon to its placed berth on the next room load.
+  LDA.w $A0 : CPY.b #(!OreWagonTrack*2) : BNE +
+    LDA.w #$0000
+  + STA.w !MinecartTrackRoom,Y
+  PHX : TYX : LDA.w #$0000 : STA.l Minecart_RubbleParking,X : PLX
   SEP #$20
 
   RTS
@@ -1734,6 +1722,7 @@ ResetTrackVars:
   LDX.b #$40
   .loop
   DEX
+    STA.l Minecart_RubbleParking, X
     STA.w !MinecartTrackRoom, X
     STA.w !MinecartTrackX, X
     STA.w !MinecartTrackY, X
@@ -2499,6 +2488,58 @@ Minecart_OnPlayerFeatherJump:
 
   .done
   PLY : PLX : PLB
+  RTL
+}
+
+incsrc "Sprites/Objects/minecart_gate.asm"
+; Pilot lane speeds in signed 4.4 px/frame. Outside the marked straight or
+; approach the calling movement action has already loaded the ordinary speed.
+!D6CartHaulSpeed = 56            ; 3.5 px/frame
+!D6CartApproachSpeed = 48        ; 3 px/frame
+
+; Horizontal rail in $87, row 26, columns 20 through 37. Either direction
+; gets an uninterrupted straight. The station and the junction have 6
+; ordinary-speed tiles at their ends. Coordinates are world pixels.
+D6Cart_HaulSpeed:
+{
+  LDA.b $1B : BEQ .done
+  REP #$20
+  LDA.b $A0 : CMP.w #$0087 : BNE .restore
+  LDA.w SprCachedY : AND.w #$FFF8 : CMP.w #$10D0 : BNE .restore
+  LDA.w SprCachedX : CMP.w #$0EA0 : BCC .restore
+  CMP.w #$0F30 : BCS .restore
+  SEP #$20
+  LDA.w SprXSpeed, X : BMI .west
+  LDA.b #!D6CartHaulSpeed : BRA .set
+  .west
+  LDA.b #-!D6CartHaulSpeed
+  .set
+  STA.w SprXSpeed, X
+  RTL
+
+  .restore
+  SEP #$20
+  .done
+  RTL
+}
+
+; Northbound approach in $77, column 44, rows 38 through 48. The slow
+; approach includes the whole decision cell. The exit arm returns to 4.
+D6Cart_ApproachSpeed:
+{
+  LDA.b $1B : BEQ .done
+  REP #$20
+  LDA.b $A0 : CMP.w #$0077 : BNE .restore
+  LDA.w SprCachedX : AND.w #$FFF8 : CMP.w #$0F60 : BNE .restore
+  LDA.w SprCachedY : CMP.w #$0F30 : BCC .restore
+  CMP.w #$0F88 : BCS .restore
+  SEP #$20
+  LDA.b #-!D6CartApproachSpeed : STA.w SprYSpeed, X
+  RTL
+
+  .restore
+  SEP #$20
+  .done
   RTL
 }
 

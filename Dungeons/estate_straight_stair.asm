@@ -53,3 +53,23 @@ EstateDoor_GrandExitOrigin:
 .done
   RTL
 }
+
+; Called (JSL) from EstateDoor_SpiralStair in bank $45, which is full.
+; The 6x4 frame fills the 4-deep kit wall (rows 0-3 from the stair origin),
+; so its throat is row 3. Vanilla stair attributes use the $06B0 entry
+; (origin - 1 row) and cover rows -1..2, which leaves the throat as wall and
+; Link cannot step in. Move the entry down one row so $5E reaches the throat;
+; this also aligns the entry wall-priority rows ($01F528) with the frame.
+; A = #$1148 (UP, counter $047E) / #$1160 (DOWN, counter $0480). Keeps A/X/Y.
+EstateDoor_ShiftStairEntry:
+  PHX : PHA
+  CMP.w #$1148 : BEQ .up
+  LDA.l $7E0480 : BRA .shift
+.up
+  LDA.l $7E047E
+.shift
+  TAX
+  LDA.l $7E06AE,X : CLC : ADC.w #$0040 : STA.l $7E06AE,X
+  PLA : PLX
+  RTL
+

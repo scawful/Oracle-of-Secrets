@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tests"))
 sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
 
+from test_abyss_gbc_interiors import seed_abyss_hook_sites  # noqa: E402
 from _lakesnes_cache import find_lakesnes as _cache_find_lakesnes, load_lakesnes_lib  # noqa: E402
 from d4_compiled_fight_check import Cpu, Fixture  # noqa: E402
 import audit_wall_kit_combos as aw  # noqa: E402
@@ -169,15 +170,7 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         image[_snes_to_pc(0x220000 | hdr_off) + 1] = ps
         image[_snes_to_pc(0x220000 | hdr_off) + 2] = blk
 
-    # abyss_gbc_interiors.asm vanilla hook assertions
-    struct.pack_into("<I", image, _snes_to_pc(0x00E219), 0x00A930C2)
-    struct.pack_into("<I", image, _snes_to_pc(0x00E21D), 0x21168D20)
-    struct.pack_into("<I", image, _snes_to_pc(0x028A63), 0x00D6F922)
-    struct.pack_into("<I", image, _snes_to_pc(0x028CED), 0x00D66E22)
-    struct.pack_into("<I", image, _snes_to_pc(0x02940F), 0x00D66E22)
-    struct.pack_into("<H", image, _snes_to_pc(0x1BEE74), 0x21C2)
-    image[_snes_to_pc(0x1BEE76)] = 0xAE
-    struct.pack_into("<H", image, _snes_to_pc(0x1BEE77), 0x0AB6)
+    seed_abyss_hook_sites(image)
 
     # estate_door_frames.asm vanilla hook assertions (included by abyss_gbc_interiors.asm)
     for site, target in (
@@ -207,6 +200,8 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "lorom\n"
         "!DISABLE_SPRITES = 0\n"
         "!DISABLE_DUNGEON = 0\n"
+        "!ENABLE_D3_PRISON_SEQUENCE = 0\n"
+        "org $2C8E00 : RoomState_TestRoom_Long: CLC : RTL\n"
         "!SHRINE_POWER_LAVA_ANIM = 0\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
         "Dungeon_LoadCustomTileAttr = $0E9430\n"

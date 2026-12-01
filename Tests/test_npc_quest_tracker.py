@@ -160,7 +160,7 @@ class NpcQuestTrackerTest(unittest.TestCase):
         self.assertTrue(self.msg_alloc.check_id(0x022F)[0])
 
         for bad_mid, expect_word in (
-            ("$01CC", "reserved-placeholder"),
+            ("$01CD", "reserved-placeholder"),
             ("$01D2", "reservation-disputed"),
             (f"${self.msg_alloc.next_append_id:04X}", "unallocated"),
         ):

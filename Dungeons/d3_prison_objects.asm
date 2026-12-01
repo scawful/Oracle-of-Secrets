@@ -1,6 +1,6 @@
 ; Type-1 custom object 0x6E handler in Bank $73 tail (invoked via ExpandedObject3 in Bank $01).
 ; Subtype 0: prison wood table (room $64). Subtype 1: Minish cell wall hole (room $65).
-; Subtypes >= 2 return immediately without touching [$BF],Y.
+; Subtype 2 is two-hit mine rubble; subtype 3 accepts earlier placements.
 
 ; Entered M16/X16 from Bank $01 RoomDraw via ExpandedObject3 (JSL).
 ; [$BF] is a 24-bit DP pointer to the tilemap buffer; Y is current offset.
@@ -10,13 +10,21 @@ CustomObjectHandler3:
   PHB : PHK : PLB
   PHX
 
+  LDA $B2 : ASL #2 : ORA $B4
+  CMP.w #$0002 : BCC .prison
+  CMP.w #$0004 : BCS .unused
+  ; Registration returns the current visual subtype for this visit.
+  JSL LooseRubble_Register : BCC .unused
+  BRA .draw
+.prison
+  CMP.w #$0002 : BCC .draw
+.unused
+  PLX : PLB : RTL
+.draw
+  ASL : TAX
   STZ $03
   LDA $00 : PHA
   LDA $02 : PHA
-  LDA $B2 : ASL #2 : ORA $B4
-  CMP.w #$0002 : BCS .Done
-
-  ASL : TAX
   LDA .ObjOffset, X
   TAX
 
@@ -57,10 +65,17 @@ CustomObjectHandler3:
     dw .PrisonTable-.ObjData    ; 00: room $64 wood table
     dw .MinishWallHole-.ObjData ; 01: room $65 Minish wall hole
 
+    dw .LooseRubble-.ObjData    ; 02: intact
+    dw .CrackedRubble-.ObjData  ; 03: damage frame
+
   .ObjData
     .PrisonTable
       incbin Objects/Data/prison_table.bin
     .MinishWallHole
       incbin Objects/Data/minish_wall_hole.bin
+    .LooseRubble
+      incbin Objects/Data/loose_rubble.bin
+    .CrackedRubble
+      incbin Objects/Data/cracked_rubble.bin
 }
 

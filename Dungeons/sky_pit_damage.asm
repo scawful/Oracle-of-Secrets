@@ -11,10 +11,10 @@
 ; a base-table edit cannot drift from this copy.
 
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  !PIT_DAMAGE_EXT_WORDS = 71
+  !PIT_DAMAGE_EXT_WORDS = 75
 else
   ; AF + BF pit-damage always shipped (DNG-01); was (65+flags).
-  !PIT_DAMAGE_EXT_WORDS = 68
+  !PIT_DAMAGE_EXT_WORDS = 72
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -66,9 +66,9 @@ endif
 
 pushpc
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=142 name=RoomsWithPitDamageExt
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=150 name=RoomsWithPitDamageExt
 else
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=136 name=RoomsWithPitDamageExt
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=144 name=RoomsWithPitDamageExt
 endif
 for pit_byte = $33F860..($33F860+!PIT_DAMAGE_EXT_BYTES)
   assert read1(!pit_byte) == 0, "Extended pit table in bank $33 is not free"
@@ -86,6 +86,7 @@ RoomsWithPitDamage_Ext:
   dw $0097, $00B8
   dw $00C8  ; King Dodongo lava chamber.
   dw $0079  ; Goron Mines NE hall has walk-in pits and no room below.
+  dw $0099, $00A8, $00D9, $00DA  ; Goron Mines empty shafts return Link to the entrance.
   ; One room list serves Link's room-entry recovery and the ice-block test.
 if !ENABLE_D5_GLACIA_CHUTES == 1
 Glacia_PitRooms:
