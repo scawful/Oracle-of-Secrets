@@ -10,6 +10,8 @@ Tests real assembled ASM across:
 """
 from __future__ import annotations
 
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -432,6 +434,13 @@ class TestSkyD8EndingChoreography(unittest.TestCase):
         h.put(MAX_HP, 0x50)
         h.put(CUR_HP, 0x18)
         h.put(CUR_MAGIC, 0x10)
+        h.put(0x7EF372, 0x08)  # pending heart refill counter
+        h.put(0x7EF373, 0x10)  # pending magic refill counter
+        h.put(0x0200, 0x01)    # ITEMGET $20 HUD-lock (blocks RefillLogic_long!)
+        h.put(0x020A, 0x02)    # HUD animation counter
+        h.put(0x012A, 0x01)    # CrystalMaiden 3D Polyhedral IRQ thread active
+        h.put(0x1F0C, 0x01)    # Polyhedral DMA flag
+        h.put(0x1F00, 0x01)    # Polyhedral thread run flag
         h.put(0x003A, 0x01)
         h.put(0x003C, 0x04)
         h.put(0x0372, 0x02)
@@ -445,6 +454,13 @@ class TestSkyD8EndingChoreography(unittest.TestCase):
         self.assertEqual(self._get16(h, 0x7EC14A), 0x08E0)
         self.assertEqual(h.get(CUR_HP), 0x50, "Hearts must refill instantly")
         self.assertEqual(h.get(CUR_MAGIC), 0x80, "Magic must refill instantly")
+        self.assertEqual(h.get(0x7EF372), 0x00, "Pending heart refill must clear")
+        self.assertEqual(h.get(0x7EF373), 0x00, "Pending magic refill must clear")
+        self.assertEqual(h.get(0x0200), 0x00, "ITEMGET $0200 HUD-lock must clear so OW HUD updates")
+        self.assertEqual(h.get(0x020A), 0x00, "$020A HUD counter must clear")
+        self.assertEqual(h.get(0x012A), 0x00, "Polyhedral IRQ thread $012A must shut down before Module $08")
+        self.assertEqual(h.get(0x1F0C), 0x00, "Polyhedral DMA flag $1F0C must clear")
+        self.assertEqual(h.get(0x1F00), 0x00, "Polyhedral thread flag $1F00 must clear")
         self.assertEqual(h.get(MUSIC_CMD), 0xF1)
         self.assertEqual(h.get(MUSIC_CUR), 0xF1)
         self.assertEqual(h.get(GAMEMODE), 0x16, "Must enter Module $16")
@@ -465,11 +481,15 @@ class TestSkyD8EndingChoreography(unittest.TestCase):
         h.put(GAMEMODE, 0x10)
         h.put(SUBMODULE, 0x00)
         h.put(SPR_STATE + 3, 0x09)
+        h.put(0x012A, 0x01)
+        h.put(0x0200, 0x01)
         h.call_jsl("Test_Module10OpenCall")
         self.assertEqual(h.get(self.labels["Test_VanillaIrisCount"]), 1)
         self.assertEqual(h.get(SUBMODULE), 0x01, "Vanilla path must advance Module10 sub 0->1")
         self.assertEqual(h.get(SKYD8_ARRIVE_STAGE), 0x00)
         self.assertEqual(h.get(SPR_STATE + 3), 0x09, "Vanilla path must not clear sprites")
+        self.assertEqual(h.get(0x012A), 0x01, "Vanilla passthrough must not touch $012A")
+        self.assertEqual(h.get(0x0200), 0x01, "Vanilla passthrough must not touch $0200")
 
         # 2) Vanilla passthrough on wrong area ($A5) even if flag armed
         h.put(SKYD8_LYRA_DROP_PENDING, 0xA4)
@@ -484,6 +504,11 @@ class TestSkyD8EndingChoreography(unittest.TestCase):
         h.put(INDOORS, 0x00)
         h.put(GAMEMODE, 0x10)
         h.put(SUBMODULE, 0x00)
+        h.put(0x012A, 0x01)    # ensure Polyhedral IRQ thread cleared on OW $A4 entry
+        h.put(0x1F0C, 0x01)    # ensure Polyhedral DMA flag cleared
+        h.put(0x1F00, 0x01)    # trailing $1ECE35 write after CrystalMaiden_KickOutOfDungeon
+        h.put(0x0200, 0x01)    # ensure HUD-lock cleared
+        h.put(0x020A, 0x03)
         h.put(0x7EC900 + 0xA4, 0x30)  # !OverworldMusicCache ambiance high nibble -> 0x03
         h.put(0x7F5B00 + 0xA4, 0xF0)  # poison TEXTDECOMP so stale $7F5B00 read would fail!
         h.put(QUEUED_MUSIC, 0x1C)
@@ -500,6 +525,11 @@ class TestSkyD8EndingChoreography(unittest.TestCase):
 
         self.assertEqual(h.get(self.labels["Test_VanillaIrisCount"]), 2, "Must skip IrisSpotlight_open")
         self.assertEqual(h.get(SKYD8_LYRA_DROP_PENDING), 0x00)
+        self.assertEqual(h.get(0x012A), 0x00, "Must clear $012A Polyhedral IRQ flag")
+        self.assertEqual(h.get(0x1F0C), 0x00, "Must clear $1F0C Polyhedral DMA flag")
+        self.assertEqual(h.get(0x1F00), 0x00, "Must clear trailing $1F00 from $1ECE35")
+        self.assertEqual(h.get(0x0200), 0x00, "Must clear $0200 HUD-lock")
+        self.assertEqual(h.get(0x020A), 0x00, "Must clear $020A HUD anim counter")
         self.assertEqual(h.get(GAMEMODE), 0x09, "Must enter Module $09 directly")
         self.assertEqual(h.get(SUBMODULE), 0x00, "$FF + INC $11 must wrap to sub $00 (skipping sub $0A!)")
         self.assertEqual(h.get(BRIGHTNESS), 0x00, "Must start dark for crisp Stage 1 fade-in")
@@ -891,6 +921,55 @@ Test_RunFull0:
         v_new, _, _ = probe(rom_new, lbl_new, 0x00, 0x0045)
         self.assertEqual(v_old, 0x0201)
         self.assertEqual(v_new, v_old, "LW fast bypass must be bit-exact")
+
+    def test_08_compiled_rom_clears_hud_lock_and_polyhedral_irq_and_uses_music_cache(self) -> None:
+        rom_env = os.environ.get("OOS_SKY_AWARD_ROM")
+        if not rom_env:
+            self.skipTest("Set OOS_SKY_AWARD_ROM to verify compiled ROM opcodes")
+        rom_path = Path(rom_env)
+        sym_path = rom_path.with_suffix(".sym")
+        if not rom_path.exists() or not sym_path.exists():
+            self.skipTest(f"Missing ROM or sym alongside {rom_path}")
+        rom = rom_path.read_bytes()
+        sym = sym_path.read_text()
+
+        def sym_slice(name: str, length: int = 0xA0) -> bytes:
+            m = re.search(rf"([0-9A-Fa-f]{{2}}):([0-9A-Fa-f]{{4}})\s+.*{re.escape(name)}\b", sym)
+            self.assertIsNotNone(m, f"Symbol {name} not found in {sym_path}")
+            bank, addr = int(m.group(1), 16), int(m.group(2), 16)
+            pc = lorom_pc((bank << 16) | addr)
+            return rom[pc : pc + length]
+
+        exit_bytes = sym_slice("SkyD8_LyraSeaDropExit", 0x90)
+        gate_bytes = sym_slice("SkyD8_Module10OpenGate", 0xA0)
+
+        # SkyD8_LyraSeaDropExit clears refill counters, HUD-lock ($0200/$020A), and Polyhedral IRQ ($012A/$1F0C/$1F00 + $4200/$4211)
+        for label, seq in (
+            ("STA.l $7EF372 + STA.l $7EF373", bytes([0xA9, 0x00, 0x8F, 0x72, 0xF3, 0x7E, 0x8F, 0x73, 0xF3, 0x7E])),
+            ("STZ.w $0200 : STZ.w $020A", bytes([0x9C, 0x00, 0x02, 0x9C, 0x0A, 0x02])),
+            ("STZ.w $012A : STZ.w $1F0C : STZ.w $1F00", bytes([0x9C, 0x2A, 0x01, 0x9C, 0x0C, 0x1F, 0x9C, 0x00, 0x1F])),
+            ("LDA #$81 : STA $4200 : LDA $4211", bytes([0xA9, 0x81, 0x8D, 0x00, 0x42, 0xAD, 0x11, 0x42])),
+        ):
+            self.assertIn(seq, exit_bytes, f"SkyD8_LyraSeaDropExit missing {label}")
+        self.assertLess(
+            exit_bytes.index(bytes([0x9C, 0x2A, 0x01])),
+            exit_bytes.index(bytes([0xA9, 0x81, 0x8D, 0x00, 0x42])),
+            "$012A must clear BEFORE NMITIMEN=$81 to avoid NMI re-arming V-IRQ",
+        )
+
+        # SkyD8_Module10OpenGate clears Polyhedral/HUD locks AND reads !OverworldMusicCache ($7EC900, never $7F5B00)
+        for label, seq in (
+            ("STZ.w $012A : STZ.w $1F0C : STZ.w $1F00", bytes([0x9C, 0x2A, 0x01, 0x9C, 0x0C, 0x1F, 0x9C, 0x00, 0x1F])),
+            ("STZ.w $0200 : STZ.w $020A", bytes([0x9C, 0x00, 0x02, 0x9C, 0x0A, 0x02])),
+            ("LDA #$81 : STA $4200 : LDA $4211", bytes([0xA9, 0x81, 0x8D, 0x00, 0x42, 0xAD, 0x11, 0x42])),
+            ("LDA.l $7EC900, X", bytes([0xBF, 0x00, 0xC9, 0x7E])),
+        ):
+            self.assertIn(seq, gate_bytes, f"SkyD8_Module10OpenGate missing {label}")
+        self.assertNotIn(
+            bytes([0xBF, 0x00, 0x5B, 0x7F]),
+            gate_bytes,
+            "SkyD8_Module10OpenGate must NEVER read stale $7F5B00 (TEXTDECOMP)",
+        )
 
 
 if __name__ == "__main__":
