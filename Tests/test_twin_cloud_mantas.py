@@ -66,6 +66,8 @@ MANTA_PAD_STATE = 0x7ED4D1
 MANTA_INTRO_STEP = 0x7ED4D6
 MANTA_WITHDRAW = 0x7ED4F5
 MANTA_STANCE = 0x7ED4F6
+MANTA_LIGHT_CASTER = 0x7ED4EA
+MANTA_ECL_MODE = 0x7ED4E4
 MANTA_STANCE_TMR = 0x7ED4F7
 MANTA_STANCE_PAL = 0x7ED4F9
 MANTA_PAD_PHASE = 0x7ED4FA
@@ -104,6 +106,7 @@ SPR_STATE = 0x0DD0
 SPR_ACTION = 0x0D80
 SPR_XH = 0x0D30
 SPR_XL = 0x0D10
+SPR_TYPE = 0x0E20
 SPR_YH = 0x0D20
 SPR_YL = 0x0D00
 SPR_DEFL = 0x0E60
@@ -785,10 +788,48 @@ class TestTwinCloudMantas(unittest.TestCase):
         self._put16(h, 0x0600, 0x1300)
         h.put(0x00AA, 1)
         h.put(INDOORS, 1)
+        h.put(SPR_TYPE + 0, 0xC3)   # the live Twin Mantas sprite the camera lock requires
         h.call_jsl("Manta_PreLinkOam_Long", db=0x02)
         self.assertEqual(self._get16(h, 0x00E8), 0x1200, "Manta_PreLinkOam_Long must pin $E8 to $1200")
         self.assertEqual(self._get16(h, 0x0600), 0x1200, "Manta_PreLinkOam_Long must pin $0600 to $1200")
         self.assertEqual(h.get(0x00AA), 0, "Manta_PreLinkOam_Long must keep $AA = 0")
+
+        # 4) D3: a later visit to a beaten $96 keeps IntroStep=5 (prep exits early), but
+        #    with no live $C3 sprite the hook must leave the camera alone.
+        for slot in range(16):
+            h.put(SPR_STATE + slot, 0x00)
+        self._put16(h, 0x00E8, 0x1300)
+        self._put16(h, 0x0600, 0x1300)
+        h.put(0x00AA, 1)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.call_jsl("Manta_PreLinkOam_Long", db=0x02)
+        self.assertEqual(self._get16(h, 0x00E8), 0x1300, "Beaten $96: hook must not pin $E8")
+        self.assertEqual(self._get16(h, 0x0600), 0x1300, "Beaten $96: hook must not pin $0600")
+        self.assertEqual(h.get(0x00AA), 1, "Beaten $96: hook must not touch $AA")
+
+    def test_cast_bias_cap_only_for_high_stance_mother(self) -> None:
+        # D1: up = 80 px above Link -> uncapped need is up+40 = 120 px; the 84 px cap is
+        # only for the Mother (X=0) in the HIGH stance.
+        cases = (
+            ("Gale, calm", 4, 1, 0, 120),
+            ("Mother, LOW stance", 0, 0, 0, 120),
+            ("Mother, HIGH stance", 0, 0, 1, 84),
+        )
+        for name, x_index, caster, stance, need in cases:
+            with self.subTest(name):
+                h = self.make()
+                self._put16(h, MANTA_ORIGIN_X, 0x0000)
+                self._put16(h, LINK_X, 0x0020)          # centre X = $28 (no edge flip / Mother clamp)
+                self._put16(h, LINK_Y, 0x00A4)          # Link row (+12) = $B0
+                h.put(MANTA_ECL_TMR, 40)
+                h.put(MANTA_LIGHT_CASTER, caster)
+                h.put(MANTA_ECL_MODE, 0)
+                h.put(MANTA_RIDE_STATE, 0)
+                h.put(MANTA_STANCE, stance)
+                self._put16(h, 0x0000, 0x0028 + 10)     # caster target 10 px right of Link
+                self._put16(h, 0x0002, 0x00B0 - 80)     # 80 px above his row
+                h.call_jsl("Manta_CastBias_Long", x=x_index, db=0x7E)
+                self.assertEqual(self._get16(h, 0x0000), 0x0028 + need, f"{name}: |dx| must be {need}")
 
     def test_sanctuary_hold_disables_bg2_and_locks_0122_to_origin_y(self) -> None:
         h = self.make()

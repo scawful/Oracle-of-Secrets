@@ -647,7 +647,7 @@ GaroGlide_DrawCapeOAM:
 }
 
 ; Bounded behind-Link OAM allocator: uses Region B ($0DBA84) while $0FE2 + req <= $0200,
-; else scans behind-Link slots #112..#127 ($01C0..$0200) for contiguous hidden ($F0) slots
+; else scans behind-Link slots #116..#127 ($01D0..$0200) for contiguous hidden ($F0) slots
 ; (protecting D8 Cloud Pad/Gale carrier & preventing $0AA0/$0AA1 overflow), else returns C=0.
 ; In:  M=8, X=8, DBR=$0D, A = req_bytes ($0C or $10).
 ; Out: M=8, X=8, C=1 ($90/$92 set) or C=0 (skip). Preserves $00..$0D.
@@ -666,7 +666,7 @@ GaroGlide_AllocBehindOam:
   PLA : STA.b $0E               ; $0E = req_bytes
   STZ.b $0F                     ; $0F = run_bytes
   REP #$10
-  LDX.w #$01C0
+  LDX.w #$01D0                  ; vanilla Region B = $01D0-$01FF
 .loop
   CPX.w #$0200 : BCS .fail
   LDA.w $0801, X : CMP.b #$F0 : BNE .reset
@@ -685,6 +685,13 @@ GaroGlide_AllocBehindOam:
   TAX
   CLC : ADC.w #$0800 : STA.b $90
   TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  ; I1: advance the region offset past the claimed run (C: X<$30 -> $0FE4, else B -> $0FE2)
+  TXA : CLC : ADC.b $0E : ADC.w #$0004
+  CPX.w #$0030 : BCS .found_adv_b
+    CMP.w $0FE4 : BCC .found_adv_done : STA.w $0FE4 : BRA .found_adv_done
+.found_adv_b
+  CMP.w $0FE2 : BCC .found_adv_done : STA.w $0FE2
+.found_adv_done
   SEP #$30
   PLY : PLX : SEC : RTS
 .fail
