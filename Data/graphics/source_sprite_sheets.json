@@ -679,6 +679,15 @@
       "source": "abyss_forest/gF5_slot1_canopy.txt",
       "decoded_sha256": "472dc4199aca3528693db4c688243ca7c3b21561b07f916733f321bbf2caf768",
       "why": "Forest of Dreams ($58) Option A Canopy Tree-House Slot 1 LOW clone of $43: packs 9 mirrored canopy tiles at unused solid locals $02/$03/$05/$0A/$0E/$12/$15/$21/$22 (Row 6 LOW, err=0); preserves all $50-$63 chars."
+    },
+    {
+      "global_sheet": "0xEE",
+      "worlds": [
+        0
+      ],
+      "source": "loom_beach/gEE_links_house.txt",
+      "decoded_sha256": "a862255521364b1686782ca8acc08842d3260b0903f34bf1d35c2397bab56a98",
+      "why": "Loom Beach ($33/$34/$3B/$3C) Slot 3 Minish Cap Link's House cottage art (exported verbatim from live yaze ROM $C6D000; World 0 only so W2 Sky and W3 Spire $EE stay isolated)."
     }
   ]
 }
