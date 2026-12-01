@@ -1854,8 +1854,9 @@ Manta_Stance             = $7ED4F6 ; 1B: aggro Mother stance (0 = LOW warm gold,
 Manta_StanceTmr          = $7ED4F7 ; 2B: frames left in current aggro Mother stance
 Manta_StancePal          = $7ED4F9 ; 1B: currently loaded Mother BG2 Row 5 palette (0 = gold, 1 = crimson flare)
 Manta_PadPhase           = $7ED4FA ; 1B: cloud pad lower-sky wave drift phase (0..255)
-Manta_PadSubTick         = $7ED4FB ; 1B: fractional tick for calm 0.5x cloud pad drift
-TwinMantas_WramEnd       = $7ED4FC
+Manta_PadSubTick         = $7ED4FB ; 1B: fractional tick for 0.5x cloud pad drift
+Manta_Breather           = $7ED4FC ; 1B: global inter-attack breather countdown (Option A pacing)
+TwinMantas_WramEnd       = $7ED4FD
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
