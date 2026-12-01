@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "dungeon": "D1",
+  "name": "Mushroom Grotto",
+  "stop_id": "D1",
+  "entrance_room": "0x4A",
+  "source_handoff": "scratchpad/handoffs/clean_house_2026-12-01/d1.md",
+  "rooms": [
+    "0x4A",
+    "0x4B",
+    "0x3A",
+    "0x3B",
+    "0x2A",
+    "0x2B",
+    "0x1A",
+    "0x1B",
+    "0x09",
+    "0x0A",
+    "0x0B",
+    "0x19",
+    "0x5A",
+    "0x5B",
+    "0x6A"
+  ],
+  "default_capabilities": ["foot"],
+  "legs": [
+    {
+      "id": "4a_entry_to_east_wing",
+      "room": "0x4A",
+      "from": "0x4A:door_S_pos7_0x0A(30,58)",
+      "to": "0x4A:door_E_pos8_0x00(58,47)",
+      "capabilities": ["foot"],
+      "note": "Entrance to E door toward $4B"
+    },
+    {
+      "id": "4a_north_key_to_chest",
+      "room": "0x4A",
+      "from": "0x4A:door_N_pos1_0x1C(30,4)",
+      "to": "0x4A:chest_0(54,10)",
+      "capabilities": ["foot"],
+      "note": "Upper $4A N key door to Small Key chest"
+    },
+    {
+      "id": "4b_west_to_north_shutter",
+      "room": "0x4B",
+      "from": "0x4B:door_W_pos2_0x00(2,47)",
+      "to": "0x4B:door_N_pos6_0x36(14,36)",
+      "capabilities": ["foot"],
+      "note": "East wing W door to inner N shutter"
+    },
+    {
+      "id": "3a_south_to_east",
+      "room": "0x3A",
+      "from": "0x3A:door_S_pos7_0x1C(30,58)",
+      "to": "0x3A:door_E_pos7_0x18(58,31)",
+      "capabilities": ["foot"],
+      "note": "Center hub S key door to E shutter toward $3B"
+    },
+    {
+      "id": "3a_south_to_north",
+      "room": "0x3A",
+      "from": "0x3A:door_S_pos7_0x1C(30,58)",
+      "to": "0x3A:door_N_pos1_0x00(30,4)",
+      "capabilities": ["foot"],
+      "note": "Center hub S key door to N door toward $2A"
+    },
+    {
+      "id": "3b_west_to_upper_stair",
+      "room": "0x3B",
+      "from": "0x3B:door_W_pos1_0x00(2,31)",
+      "to": "0x3B:stair_0(18,28)",
+      "capabilities": ["foot"],
+      "note": "Miniboss wing W door to stair toward $1A"
+    },
+    {
+      "id": "2a_south_to_big_chest",
+      "room": "0x2A",
+      "from": "0x2A:door_S_pos7_0x00(30,58)",
+      "to": "0x2A:chest_0(30,7)",
+      "capabilities": ["foot"],
+      "note": "Big Chest hub S door to Conn's Slingshot Big Chest"
+    },
+    {
+      "id": "2a_se_to_east_key",
+      "room": "0x2A",
+      "from": "0x2A:door_S_pos8_0x00(46,58)",
+      "to": "0x2A:door_E_pos7_0x1C(58,31)",
+      "capabilities": ["foot"],
+      "note": "Big Chest hub SE door to E key door toward $2B"
+    },
+    {
+      "id": "2b_west_to_south",
+      "room": "0x2B",
+      "from": "0x2B:door_W_pos1_0x1C(2,31)",
+      "to": "0x2B:door_S_pos8_0x18(46,58)",
+      "capabilities": ["foot"],
+      "note": "Minish loop W key door to S shutter toward $3B"
+    },
+    {
+      "id": "1a_stair_to_west_bomb",
+      "room": "0x1A",
+      "from": "0x1A:stair_0(18,28)",
+      "to": "0x1A:door_W_pos0_0x2E(2,15)",
+      "capabilities": ["foot"],
+      "note": "Upper stair room to W bombable door toward $19"
+    },
+    {
+      "id": "1b_west_to_big_key_chest",
+      "room": "0x1B",
+      "from": "0x1B:door_W_pos2_0x00(2,47)",
+      "to": "0x1B:chest_0(15,29)",
+      "capabilities": ["foot"],
+      "note": "Big Key room W door to Big Key chest"
+    },
+    {
+      "id": "19_east_bomb_to_shutter",
+      "room": "0x19",
+      "from": "0x19:door_E_pos6_0x2E(58,15)",
+      "to": "0x19:door_W_pos6_0x36(34,15)",
+      "capabilities": ["foot"],
+      "note": "Dark maze E bombable door to inner W shutter"
+    },
+    {
+      "id": "0a_south_to_north_shutter",
+      "room": "0x0A",
+      "from": "0x0A:door_S_pos6_0x18(14,58)",
+      "to": "0x0A:door_N_pos6_0x36(14,36)",
+      "capabilities": ["foot"],
+      "note": "NW key-block corridor S door to inner N shutter"
+    },
+    {
+      "id": "0b_west_to_mushroom_chest",
+      "room": "0x0B",
+      "from": "0x0B:door_W_pos8_0x38(34,47)",
+      "to": "0x0B:chest_0(54,44)",
+      "capabilities": ["foot"],
+      "note": "Mushroom room W shutter to chest"
+    },
+    {
+      "id": "6a_west_to_north",
+      "room": "0x6A",
+      "from": "0x6A:door_W_pos8_0x00(34,47)",
+      "to": "0x6A:door_N_pos6_0x18(14,36)",
+      "capabilities": ["foot"],
+      "note": "Pre-boss room $6A W inner door to N shutter toward $5A Manhandla"
+    }
+  ]
+}

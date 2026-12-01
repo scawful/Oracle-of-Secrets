@@ -20,6 +20,7 @@
 #include "input.h"
 
 #define GAUNTLET_DMA_LOG_CAP 128
+#define GAUNTLET_PC_TRAIL_CAP 256
 
 typedef struct GauntletDmaEvent {
   uint32_t frame;
@@ -69,6 +70,13 @@ typedef struct GauntletFrameStats {
   uint8_t  range_over;
   uint8_t  time_over;
   uint8_t  reserved1[3];
+  uint32_t end_pc;
+  uint32_t wild_pc;
+  uint32_t oam_overflow_pc;
+  uint16_t oam_overflow_addr;
+  uint16_t reserved2;
+  uint32_t spc_wait_ops;
+  uint32_t active_ops;
 } GauntletFrameStats;
 
 typedef struct GauntletPpuSnapshot {
@@ -126,7 +134,124 @@ typedef struct GauntletContext {
   GauntletDmaEvent dma_log[GAUNTLET_DMA_LOG_CAP];
   uint32_t dma_log_total;
   uint32_t dma_log_head;
+  uint32_t pc_trail[GAUNTLET_PC_TRAIL_CAP];
+  uint32_t pc_trail_total;
+  uint32_t pc_trail_head;
+  uint32_t rom_bank_count;
 } GauntletContext;
+
+static inline bool is_valid_lorom_code_pc(uint32_t pc24, uint32_t max_banks) {
+  uint8_t bank = (uint8_t)((pc24 >> 16) & 0xFFu);
+  uint16_t adr = (uint16_t)(pc24 & 0xFFFFu);
+  if (bank == 0x7Eu || bank == 0x7Fu) return false;
+  if (adr < 0x8000u) return false;
+  uint8_t lo_bank = bank & 0x7Fu;
+  if (max_banks > 0 && lo_bank >= max_banks) return false;
+  return true;
+}
+
+static inline bool peek_lorom_byte(const Snes* snes, uint32_t pc24, uint8_t* out) {
+  if (!snes || !snes->cart || !snes->cart->rom || snes->cart->romSize == 0) return false;
+  uint8_t bank = (uint8_t)((pc24 >> 16) & 0xFFu);
+  uint16_t adr = (uint16_t)(pc24 & 0xFFFFu);
+  if (bank == 0x7Eu || bank == 0x7Fu || adr < 0x8000u) return false;
+  uint32_t off = (((uint32_t)(bank & 0x7Fu) << 15) | (uint32_t)(adr & 0x7FFFu));
+  if (off >= snes->cart->romSize) off &= (snes->cart->romSize - 1u);
+  *out = snes->cart->rom[off];
+  return true;
+}
+
+static inline void check_opcode_tripwires(
+    GauntletContext* ctx,
+    GauntletFrameStats* stats,
+    uint32_t op_pc,
+    bool in_active) {
+  ctx->pc_trail[ctx->pc_trail_head] = op_pc;
+  ctx->pc_trail_head = (ctx->pc_trail_head + 1u) & (GAUNTLET_PC_TRAIL_CAP - 1u);
+  ctx->pc_trail_total++;
+
+  bool valid_pc = is_valid_lorom_code_pc(op_pc, ctx->rom_bank_count);
+  if (!valid_pc && stats->wild_pc == 0) {
+    stats->wild_pc = op_pc;
+  }
+
+  if (in_active) {
+    stats->active_ops++;
+    uint32_t masked = op_pc & 0x7FFFFFu;
+    if (masked >= 0x008891u && masked <= 0x008894u) {
+      stats->spc_wait_ops++;
+    }
+  }
+
+  if (stats->oam_overflow_pc == 0 && valid_pc) {
+    const Snes* snes = ctx->snes;
+    const Cpu* cpu = snes->cpu;
+    uint8_t op = 0;
+    if (!peek_lorom_byte(snes, op_pc, &op)) return;
+    if (op == 0x91u || op == 0x92u) {
+      /* STA ($dp),Y or STA ($dp) */
+      if (cpu->dp != 0) return;
+      uint8_t db = cpu->db;
+      if (db != 0x7Eu && (db & 0x7Fu) >= 0x40u) return;
+      uint8_t dp = 0;
+      if (!peek_lorom_byte(snes, (op_pc & 0xFF0000u) | ((op_pc + 1u) & 0xFFFFu), &dp)) return;
+      if (dp != 0x90u && dp != 0x92u) return;
+      uint16_t base = (uint16_t)snes->ram[dp] | ((uint16_t)snes->ram[dp + 1u] << 8);
+      uint16_t idx = (op == 0x91u) ? (cpu->xf ? (cpu->y & 0xFFu) : cpu->y) : 0u;
+      uint32_t eff = (uint32_t)base + (uint32_t)idx;
+      uint32_t end = eff + (cpu->mf ? 0u : 1u);
+      if (dp == 0x90u && base >= 0x0800u && base < 0x0C00u && end >= 0x0A00u) {
+        stats->oam_overflow_pc = op_pc;
+        stats->oam_overflow_addr = (uint16_t)(eff & 0xFFFFu);
+      } else if (dp == 0x92u && base >= 0x0A20u && base < 0x0C00u && end >= 0x0AA0u) {
+        stats->oam_overflow_pc = op_pc;
+        stats->oam_overflow_addr = (uint16_t)(eff & 0xFFFFu);
+      }
+    } else if (op == 0x99u || op == 0x9Du) {
+      /* STA abs,Y or STA abs,X */
+      uint8_t db = cpu->db;
+      if (db != 0x7Eu && (db & 0x7Fu) >= 0x40u) return;
+      uint8_t lo = 0, hi = 0;
+      uint32_t bank_hi = op_pc & 0xFF0000u;
+      if (!peek_lorom_byte(snes, bank_hi | ((op_pc + 1u) & 0xFFFFu), &lo)) return;
+      if (!peek_lorom_byte(snes, bank_hi | ((op_pc + 2u) & 0xFFFFu), &hi)) return;
+      uint16_t base = (uint16_t)lo | ((uint16_t)hi << 8);
+      if (!((base >= 0x0800u && base < 0x0A00u) || (base >= 0x0A20u && base < 0x0AA0u))) return;
+      uint16_t idx = (op == 0x99u)
+                         ? (cpu->xf ? (cpu->y & 0xFFu) : cpu->y)
+                         : (cpu->xf ? (cpu->x & 0xFFu) : cpu->x);
+      uint32_t eff = (uint32_t)base + (uint32_t)idx;
+      uint32_t end = eff + (cpu->mf ? 0u : 1u);
+      if (base < 0x0A00u && end >= 0x0A00u) {
+        stats->oam_overflow_pc = op_pc;
+        stats->oam_overflow_addr = (uint16_t)(eff & 0xFFFFu);
+      } else if (base >= 0x0A20u && end >= 0x0AA0u) {
+        stats->oam_overflow_pc = op_pc;
+        stats->oam_overflow_addr = (uint16_t)(eff & 0xFFFFu);
+      }
+    } else if (op == 0x9Fu) {
+      /* STA long,X */
+      uint8_t lo = 0, hi = 0, b = 0;
+      uint32_t bank_hi = op_pc & 0xFF0000u;
+      if (!peek_lorom_byte(snes, bank_hi | ((op_pc + 1u) & 0xFFFFu), &lo)) return;
+      if (!peek_lorom_byte(snes, bank_hi | ((op_pc + 2u) & 0xFFFFu), &hi)) return;
+      if (!peek_lorom_byte(snes, bank_hi | ((op_pc + 3u) & 0xFFFFu), &b)) return;
+      if (b != 0x7Eu && (b & 0x7Fu) >= 0x40u) return;
+      uint16_t base = (uint16_t)lo | ((uint16_t)hi << 8);
+      if (!((base >= 0x0800u && base < 0x0A00u) || (base >= 0x0A20u && base < 0x0AA0u))) return;
+      uint16_t idx = cpu->xf ? (cpu->x & 0xFFu) : cpu->x;
+      uint32_t eff = (uint32_t)base + (uint32_t)idx;
+      uint32_t end = eff + (cpu->mf ? 0u : 1u);
+      if (base < 0x0A00u && end >= 0x0A00u) {
+        stats->oam_overflow_pc = op_pc;
+        stats->oam_overflow_addr = (uint16_t)(eff & 0xFFFFu);
+      } else if (base >= 0x0A20u && end >= 0x0AA0u) {
+        stats->oam_overflow_pc = op_pc;
+        stats->oam_overflow_addr = (uint16_t)(eff & 0xFFFFu);
+      }
+    }
+  }
+}
 
 static uint8_t pack_layers(const Ppu* ppu, bool sub) {
   uint8_t mask = 0;
@@ -253,6 +378,10 @@ int gauntlet_load_rom(GauntletContext* ctx, const uint8_t* data, int length) {
   ctx->nmi_vector = (uint16_t)lo | ((uint16_t)hi << 8);
   ctx->dma_log_total = 0;
   ctx->dma_log_head = 0;
+  ctx->pc_trail_total = 0;
+  ctx->pc_trail_head = 0;
+  uint32_t banks = ((uint32_t)length + 0x7FFFu) / 0x8000u;
+  ctx->rom_bank_count = banks > 128u ? 128u : banks;
   return 1;
 }
 
@@ -262,6 +391,8 @@ void gauntlet_reset(GauntletContext* ctx, int hard) {
   snes_setPixelFormat(ctx->snes, pixelFormatXRGB);
   ctx->dma_log_total = 0;
   ctx->dma_log_head = 0;
+  ctx->pc_trail_total = 0;
+  ctx->pc_trail_head = 0;
 }
 
 int gauntlet_load_sram(GauntletContext* ctx, const uint8_t* data, int size) {
@@ -336,6 +467,7 @@ void gauntlet_run_frame(GauntletContext* ctx, GauntletFrameStats* out_stats) {
       stats.lag_frame = (stats.lag_byte_at_nmi != 0) ? 1 : 0;
     }
 
+    check_opcode_tripwires(ctx, &stats, op_pc, false);
     cpu_runOpcode(snes->cpu);
 
     if (snes->dma->dmaState == 1) {
@@ -364,6 +496,7 @@ void gauntlet_run_frame(GauntletContext* ctx, GauntletFrameStats* out_stats) {
     uint16_t pre_vpos = snes->vPos;
     uint16_t pre_hpos = snes->hPos;
 
+    check_opcode_tripwires(ctx, &stats, op_pc, true);
     cpu_runOpcode(snes->cpu);
 
     if (in_nmi_handler && snes->cpu->sp >= (uint16_t)(nmi_entry_sp + 4)) {
@@ -447,6 +580,7 @@ void gauntlet_run_frame(GauntletContext* ctx, GauntletFrameStats* out_stats) {
   stats.fast_mem = snes->fastMem ? 1 : 0;
   stats.range_over = snes->ppu->rangeOver ? 1 : 0;
   stats.time_over = snes->ppu->timeOver ? 1 : 0;
+  stats.end_pc = ((uint32_t)snes->cpu->k << 16) | snes->cpu->pc;
 
   if (out_stats) *out_stats = stats;
 }
@@ -631,6 +765,25 @@ int gauntlet_get_dma_log(
   uint32_t start = (ctx->dma_log_head + GAUNTLET_DMA_LOG_CAP - n) % GAUNTLET_DMA_LOG_CAP;
   for (uint32_t i = 0; i < n; i++) {
     out_events[i] = ctx->dma_log[(start + i) % GAUNTLET_DMA_LOG_CAP];
+  }
+  return (int)n;
+}
+
+int gauntlet_get_pc_trail(
+    GauntletContext* ctx,
+    uint32_t* out_pcs,
+    int max_pcs,
+    uint32_t* out_total_count) {
+  if (!ctx) return 0;
+  if (out_total_count) *out_total_count = ctx->pc_trail_total;
+  if (!out_pcs || max_pcs <= 0) return 0;
+  uint32_t avail = ctx->pc_trail_total < GAUNTLET_PC_TRAIL_CAP
+                       ? ctx->pc_trail_total
+                       : GAUNTLET_PC_TRAIL_CAP;
+  uint32_t n = (uint32_t)max_pcs < avail ? (uint32_t)max_pcs : avail;
+  uint32_t start = (ctx->pc_trail_head + GAUNTLET_PC_TRAIL_CAP - n) & (GAUNTLET_PC_TRAIL_CAP - 1u);
+  for (uint32_t i = 0; i < n; i++) {
+    out_pcs[i] = ctx->pc_trail[(start + i) & (GAUNTLET_PC_TRAIL_CAP - 1u)];
   }
   return (int)n;
 }

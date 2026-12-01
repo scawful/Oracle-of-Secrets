@@ -626,8 +626,11 @@ def route_paths(
                     t0_gates.append("Scripts/Generate/validate_expanded_message_source.py")
                 if "collision" in path or "room_state" in path:
                     t0_gates.append("Scripts/Generate/validate_custom_collision_source.py")
+                    t0_gates.append("Scripts/QA/prewalk.py")
                     tier = _max_tier(tier, "T2")
                     t1_tests.append("Tests/test_dungeon_contact_translator.py")
+                elif path.startswith(("Data/Rooms/", "Data/dungeons/", "Data/routes/")):
+                    t0_gates.append("Scripts/QA/prewalk.py")
                 if "tile16" in path or "overworld" in path or "location_registry" in path:
                     t0_gates.extend([
                         "Scripts/Build/check_tile16_pins.py",
