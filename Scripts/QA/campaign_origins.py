@@ -823,6 +823,12 @@ def girl_maku_pearl(runtime, state, live, atlas, remaining_frames):
                 return control("a", "seek the Moon Pearl", "The item message is open.",
                                "Close the message.", 4, 16)
         elif stage == 8:  # north mouth
+            if settled(state) and matches_scope(state, FOREST):
+                # A series that stops at forest-of-dreams resumes here with the
+                # $014C motor still saved; the forest arrival already ends the stage.
+                live["complete"] = True
+                live.pop("motor", None)
+                return None
             if cursor < len(MOUTH_POINTS):
                 x, y = MOUTH_POINTS[cursor]
                 move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": 2, "scope": MAKU_ROOM},

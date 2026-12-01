@@ -482,11 +482,10 @@ Pool:
 
     ; When non 0 this will cause rain to appear on all areas in the beginning
     ; phase. Default is $FF. Disabled for Oracle of Secrets.
+    ; Authored in yaze ($00 = off); the build only checks it.
     org $288146 ; $140146
     .EnableBeginningRain ; 0x01
-    ;if !UseVanillaPool > 0
-    db $00
-    ;endif
+    assert read1($288146) == $00, "ZS beginning-rain flag ($140146) is not $00"
 
     ; TODO: Add a place to change this in ZS. Once that is done add this to the 
     ; vanilla pool checks as well.
