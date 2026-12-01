@@ -667,6 +667,34 @@ class TestVideoExportAndTelemetryAudit(unittest.TestCase):
             self.assertEqual(rep["summary"]["errors"], 0)
             self.assertEqual(rep["telemetry_frames_matched"], 2)
 
+    def test_corrupt_video_fails_instead_of_passing(self):
+        """Review 2026-12-02 HIGH 7: an undecodable video must not report passed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            bad = tmp_p / "corrupt.mp4"
+            bad.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"garbage" * 64)
+            rep = vpi.audit_video_file(bad, tmp_p / "audit")
+            self.assertFalse(rep["passed"])
+            self.assertEqual(rep["video_frames_decoded"], 0)
+            self.assertTrue(any("ffmpeg exited" in e for e in rep["decode_errors"]), rep["decode_errors"])
+            on_disk = json.loads(Path(rep["json_path"]).read_text())
+            self.assertFalse(on_disk["passed"])
+            self.assertEqual(vpi._cli(["audit-video", str(bad), "--out", str(tmp_p / "cli")]), 1)
+
+    def test_telemetry_with_zero_matches_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            mp4 = tmp_p / "clip.mp4"
+            vpi.export_mp4_from_frames([make_textured_frame(seed=i) for i in range(3)], mp4,
+                                       fps=60, scale=3, verify=False)
+            tlog = tmp_p / "t.jsonl"
+            with vpi.TelemetryRecorder(tlog) as tr:
+                tr.write_snapshot(video_frame=500, emu_frame=500, phase="x", wram={"module": 7})
+            rep = vpi.audit_video_with_telemetry(mp4, tlog, tmp_p / "audit")
+            self.assertEqual(rep["video_frames_decoded"], 3)
+            self.assertEqual(rep["telemetry_frames_matched"], 0)
+            self.assertFalse(rep["passed"])
+
     def test_oam_region_matches_alttp_0dba9e_bands(self):
         entries = vpi.decode_oam(make_oam([
             {"index": 0, "x": 10, "y": 10},

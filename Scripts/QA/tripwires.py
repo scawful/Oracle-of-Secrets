@@ -514,3 +514,39 @@ class TripwireMonitor:
             if self.config.raise_on_hit:
                 raise TripwireTriggered(hit)
         return hit
+
+
+# --- Runner wiring -----------------------------------------------------------
+# Runners (lakesnes_gauntlet, campaign_play, campaign_replay) expose
+# `--tripwires`; receipts always record whether they were on, and a hit fails
+# the run. An empty "last tripwire" column must never read as "clean" when the
+# monitor was simply off.
+
+
+def add_cli_flag(parser: Any) -> None:
+    parser.add_argument(
+        "--tripwires",
+        action="store_true",
+        help="Attach runtime tripwires (crash/wild PC/SPC hang/OAM/HP); a hit fails the run",
+    )
+
+
+def make_monitor(enabled: bool, *, dump_dir: Path | None = None) -> TripwireMonitor | None:
+    if not enabled:
+        return None
+    return TripwireMonitor(TripwireConfig(dump_dir=dump_dir))
+
+
+def receipt_summary(monitor: TripwireMonitor | None) -> dict[str, Any]:
+    """Receipt block: `{"tripwires": "off"}` or the on-state with any first hit."""
+    if monitor is None:
+        return {"tripwires": "off"}
+    return {
+        "tripwires": "on",
+        "frames_checked": monitor.frames_checked,
+        "hit": monitor.first_hit.to_dict() if monitor.first_hit is not None else None,
+    }
+
+
+def tripped(monitor: TripwireMonitor | None) -> bool:
+    return monitor is not None and monitor.first_hit is not None

@@ -45,6 +45,7 @@ ROOM_HEADER_BANK_PC = 0x00B5E7
 ROOM_HEADER_SIZE = 14
 
 ROOM_OBJECT_TABLE_PTR_PC = 0x00874C
+ROOM_OBJECT_TABLE_HOOK_PC = 0x008745  # D4Water_SelectObjects JSL on the patched ROM
 ROOM_SPRITE_TABLE_PTR_PC = 0x04C298
 ROOM_SPRITE_BANK_DEFAULT = 0x09
 
@@ -134,6 +135,33 @@ def _read_custom_collision_stream(rom: bytes, start_pc: int) -> bytes:
     return rom[start_pc:min(pos, len(rom))]
 
 
+def _object_table_snes(rom: bytes) -> int:
+    """Locate the room object pointer table (vanilla `$1F8000`).
+
+    Vanilla LoadRoom reads it with `LDA.l table,X` whose operand sits at PC
+    `0x874C`. On the patched Oracle ROM, `Dungeons/d4_water_control.asm` hooks
+    `$018745` with `JSL D4Water_SelectObjects` + NOPs, so the operand is gone;
+    the selector's `.original` path still does `LDA.l table,X : STA.b $B7`, so
+    follow the JSL and read the operand there. Raises when neither is found:
+    hashing garbage here would let object/door edits keep stale states valid.
+    """
+    if len(rom) > ROOM_OBJECT_TABLE_PTR_PC + 3 and rom[ROOM_OBJECT_TABLE_PTR_PC - 1] == 0xBF:
+        return _u24(rom, ROOM_OBJECT_TABLE_PTR_PC)
+    hook_pc = ROOM_OBJECT_TABLE_HOOK_PC
+    if len(rom) > hook_pc + 4 and rom[hook_pc] == 0x22:  # JSL long
+        target_pc = snes_to_pc(_u24(rom, hook_pc + 1))
+        if target_pc >= 0:
+            window = rom[target_pc:target_pc + 0x80]
+            for i in range(len(window) - 5):
+                # LDA.l table,X (BF lo hi bank) ; STA.b $B7 (85 B7)
+                if window[i] == 0xBF and window[i + 4] == 0x85 and window[i + 5] == 0xB7:
+                    return int.from_bytes(window[i + 1:i + 4], "little")
+    raise ValueError(
+        "state_library: cannot locate the room object pointer table "
+        f"(no LDA.l at PC 0x{ROOM_OBJECT_TABLE_PTR_PC:X}, no selector JSL at PC 0x{hook_pc:X})"
+    )
+
+
 def room_data_sha_from_rom(rom_bytes: bytes, room_id: int) -> str:
     """Compute a deterministic 16-hex-char SHA-256 digest of a dungeon room's ROM data.
 
@@ -157,12 +185,17 @@ def room_data_sha_from_rom(rom_bytes: bytes, room_id: int) -> str:
         hasher.update(rom_bytes[hdr_pc:hdr_pc + ROOM_HEADER_SIZE])
 
     # 2. Room object/door stream
-    obj_table_snes = _u24(rom_bytes, ROOM_OBJECT_TABLE_PTR_PC)
-    obj_table_pc = snes_to_pc(obj_table_snes)
-    obj_snes = _u24(rom_bytes, obj_table_pc + room_id * 3)
+    obj_table_pc = snes_to_pc(_object_table_snes(rom_bytes))
+    obj_snes = _u24(rom_bytes, obj_table_pc + room_id * 3) if obj_table_pc >= 0 else 0
     obj_pc = snes_to_pc(obj_snes)
+    obj_stream = _read_object_stream(rom_bytes, obj_pc)
+    if len(obj_stream) < 4:
+        raise ValueError(
+            f"state_library: room 0x{room_id:03X} object stream did not decode "
+            f"(table PC 0x{obj_table_pc:X}, room ptr ${obj_snes:06X})"
+        )
     hasher.update(b"O:")
-    hasher.update(_read_object_stream(rom_bytes, obj_pc))
+    hasher.update(obj_stream)
 
     # 3. Room sprite stream
     spr_table_addr = _u16(rom_bytes, ROOM_SPRITE_TABLE_PTR_PC)
@@ -362,23 +395,28 @@ class StateLibrary:
         door: str = "default",
         room_data_sha: str | None = None,
         rom_bytes: bytes | None = None,
-        provenance: str = "natural",
+        provenance: str = "unknown",
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Capture and index a LakeSnes save state at room arrival."""
+        """Capture and index a LakeSnes save state at room arrival.
+
+        `provenance` defaults to `unknown`: callers that walked in with normal
+        input must say `natural` themselves.
+        """
         tag = validate_provenance(provenance)
         probe = runtime.probe() if hasattr(runtime, "probe") else {}
         actual_room = int(room if room is not None else probe.get("room", 0))
 
+        if rom_bytes is None:
+            # Always try to resolve the ROM so the entry records rom_sha256.
+            raw_attr = getattr(runtime, "rom_bytes", None)
+            if isinstance(raw_attr, (bytes, bytearray)):
+                rom_bytes = bytes(raw_attr)
+            else:
+                rom_path = getattr(runtime, "rom_path", None)
+                if rom_path is not None and Path(rom_path).is_file():
+                    rom_bytes = Path(rom_path).read_bytes()
         if room_data_sha is None:
-            if rom_bytes is None:
-                raw_attr = getattr(runtime, "rom_bytes", None)
-                if isinstance(raw_attr, (bytes, bytearray)):
-                    rom_bytes = bytes(raw_attr)
-                else:
-                    rom_path = getattr(runtime, "rom_path", None)
-                    if rom_path is not None and Path(rom_path).is_file():
-                        rom_bytes = Path(rom_path).read_bytes()
             if rom_bytes is None:
                 raise ValueError("save_arrival requires room_data_sha or rom_bytes / runtime.rom_path")
             room_data_sha = room_data_sha_from_rom(rom_bytes, actual_room)
@@ -434,9 +472,19 @@ class StateLibrary:
         room_data_sha: str | None = None,
         rom_bytes: bytes | None = None,
         allowed_provenance: tuple[str, ...] = ("natural", "fixture", "warp"),
+        allow_other_build: bool = False,
     ) -> dict[str, Any] | None:
-        """Find the best matching valid state for a room (preferring natural provenance)."""
-        if room_data_sha is None and rom_bytes is not None:
+        """Find the best matching valid state for a room (preferring natural provenance).
+
+        `rom_bytes` is required and the entry's `rom_sha256` must match it: the
+        room key leaves out ASM/GFX/palettes, so a state saved on another build
+        could resume at a PC that now points into different code. Pass
+        `allow_other_build=True` to reuse states across builds by room key only.
+        """
+        if rom_bytes is None:
+            raise ValueError("StateLibrary.lookup requires rom_bytes (the ROM the state will resume on)")
+        rom_sha = hashlib.sha256(rom_bytes).hexdigest()
+        if room_data_sha is None:
             room_data_sha = room_data_sha_from_rom(rom_bytes, room)
         safe_door = _sanitize_door(door) if door is not None else None
 
@@ -449,6 +497,8 @@ class StateLibrary:
                 continue
             if room_data_sha is not None and entry.get("room_data_sha") != room_data_sha:
                 continue
+            if not allow_other_build and entry.get("rom_sha256") != rom_sha:
+                continue
             prov = entry.get("provenance", "unknown")
             if prov not in allowed_provenance:
                 continue
@@ -460,9 +510,8 @@ class StateLibrary:
         if not candidates:
             return None
         # Prefer stricter provenance (natural < fixture < warp), then most recent save.
-        candidates.sort(
-            key=lambda e: (PROVENANCE_RANK.get(e.get("provenance", "unknown"), 99), e.get("saved_at", "")),
-        )
+        candidates.sort(key=lambda e: e.get("saved_at", ""), reverse=True)
+        candidates.sort(key=lambda e: PROVENANCE_RANK.get(e.get("provenance", "unknown"), 99))
         return candidates[0]
 
     def load_arrival(
@@ -474,6 +523,7 @@ class StateLibrary:
         room_data_sha: str | None = None,
         rom_bytes: bytes | None = None,
         allowed_provenance: tuple[str, ...] = ("natural", "fixture", "warp"),
+        allow_other_build: bool = False,
     ) -> dict[str, Any] | None:
         """Load the best matching state into runtime after verifying its SHA-256."""
         entry = self.lookup(
@@ -482,6 +532,7 @@ class StateLibrary:
             room_data_sha=room_data_sha,
             rom_bytes=rom_bytes,
             allowed_provenance=allowed_provenance,
+            allow_other_build=allow_other_build,
         )
         if entry is None:
             return None
@@ -499,7 +550,7 @@ class StateLibrary:
         *,
         door: str = "default",
         rom_bytes: bytes | None = None,
-        provenance: str = "natural",
+        provenance: str = "unknown",
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         """Room-change hook: saves a state whenever Link arrives in a new indoor room."""

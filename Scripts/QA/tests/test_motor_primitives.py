@@ -269,14 +269,35 @@ class TestOverworldDoorAlignment(unittest.TestCase):
             door_min_x=3328, door_max_x=3330, door_trigger_y=3536,
         )
         with tempfile.TemporaryDirectory() as tmp:
+            # The run declares it began naturally (e.g. file select + walking).
             res = motor.enter_ow_door(
-                rt, 0x36, 0x27, rom_bytes=rom, run_dir=Path(tmp)
+                rt, 0x36, 0x27, rom_bytes=rom, run_dir=Path(tmp), run_provenance="natural"
             )
             self.assertTrue(res["ok"], res)
             self.assertEqual(res["provenance"], "natural")
             self.assertEqual(res["room"], 0x98)
             prov = json.loads((Path(tmp) / "provenance.json").read_text(encoding="utf-8"))
             self.assertEqual(prov["provenance"], "natural")
+            # The real walk_progress module received a record.
+            lines = (Path(tmp) / "progress.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(json.loads(lines[-1])["provenance"], "natural")
+
+    def test_enter_ow_door_without_run_history_is_unknown(self) -> None:
+        """Review 2026-12-02 MEDIUM 17: no recorded run provenance -> unknown, not natural."""
+        rom = _make_synthetic_rom()
+        rt = FakeRuntime(
+            x=3310, y=3560, area=0x36,
+            ow_x_off=384, ow_y_off=3072,
+            door_tile_index=0x0EA0, door_room=0x98,
+            door_min_x=3328, door_max_x=3330, door_trigger_y=3536,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            res = motor.enter_ow_door(rt, 0x36, 0x27, rom_bytes=rom, run_dir=Path(tmp))
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["provenance"], "unknown")
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "provenance.json").write_text(json.dumps({"provenance": "warp"}))
+            self.assertEqual(motor.carried_provenance("natural", run_dir=tmp), "warp")
 
     def test_enter_ow_door_reports_failure_when_blocked(self) -> None:
         rt = FakeRuntime(x=3328, y=3560, door_tile_index=None)
@@ -337,10 +358,29 @@ class TestDismissMessagesAndHpPin(unittest.TestCase):
         with mock.patch.object(motor, "_walk_progress_mod", None):
             self.assertFalse(motor.emit_walk_progress(rt, step_label="test"))
 
-        fake_mod = mock.MagicMock()
-        with mock.patch.object(motor, "_walk_progress_mod", fake_mod):
-            self.assertTrue(motor.emit_walk_progress(rt, step_label="enter_room", provenance="natural"))
-            fake_mod.record_progress.assert_called_once()
+        # No run dir known: nothing to write.
+        with mock.patch.dict("os.environ", {"OOS_NATIVE_SESSION_RUN_DIR": ""}):
+            self.assertFalse(motor.emit_walk_progress(rt, step_label="test"))
+
+    def test_walk_progress_writes_through_real_module(self) -> None:
+        """Review 2026-12-02 MEDIUM 16: use the real walk_progress signature, no MagicMock."""
+        import walk_progress
+
+        self.assertIs(motor._walk_progress_mod, walk_progress)
+        rt = FakeRuntime()
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(motor.emit_walk_progress(
+                rt, step_label="enter_room", provenance="natural", run_dir=tmp, extra={"ok": True}
+            ))
+            rec = json.loads((Path(tmp) / "progress.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+            self.assertEqual(rec["step_label"], "enter_room")
+            self.assertEqual(rec["provenance"], "natural")
+        # A real write failure propagates instead of returning False silently.
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / "file"
+            blocker.write_text("x")
+            with self.assertRaises(OSError):
+                motor.emit_walk_progress(rt, step_label="x", run_dir=blocker / "sub")
 
 
 class TestProvenanceHelpers(unittest.TestCase):

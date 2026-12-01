@@ -220,6 +220,28 @@ class LakeSnesNativeSessionTests(unittest.TestCase):
             self.assertEqual(reg_rc, 1)
 
 
+class LakeSnesMesenLauncherGuardTests(unittest.TestCase):
+    """Review 2026-12-02 HIGH 8: the launcher must refuse before starting Mesen."""
+
+    def test_launcher_refuses_under_lakesnes_lane_before_launch(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as td:
+            fake_app = Path(td) / "Fake Mesen.app"
+            env = {**os.environ, "OOS_NATIVE_SESSION_LANE": "lakesnes"}
+            proc = subprocess.run(
+                [
+                    "bash", str(REPO / "Scripts/Mesen2/mesen2_launch_instance.sh"),
+                    "--headless", "--no-register", "--app", str(fake_app),
+                    "--home", str(Path(td) / "home"), "--socket", str(Path(td) / "s.sock"),
+                ],
+                env=env, capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("lakesnes", proc.stderr)
+            self.assertFalse((Path(td) / "home").exists())
+
+
 class LakeSnesSwarmHealthTests(unittest.TestCase):
     def test_swarm_health_shows_lakesnes_lane(self) -> None:
         self.assertIn("lakesnes", sh.LOCK_SLOT_MAP)

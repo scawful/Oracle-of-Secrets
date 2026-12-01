@@ -97,6 +97,11 @@ def _gate_command(
         if rom_path is not None and rom_path.is_file():
             cmd.extend(["--rom", str(rom_path)])
         return cmd, None
+    if gate_rel == "Scripts/QA/prewalk.py":
+        # prewalk needs a route and a ROM; a bare invocation exits 2 (usage).
+        if dry_rom is None or (not dry_run and not dry_rom.is_file()):
+            return None, f"{gate_rel} requires --rom (route reachability needs a built ROM)"
+        return [py, script, "--route", "all", "--rom", str(dry_rom)], None
     if gate_rel == "Scripts/Build/check_intro_containment.py":
         cmd = [py, script, "--root", str(repo_root), "--json"]
         if rom_path is not None and rom_path.is_file():

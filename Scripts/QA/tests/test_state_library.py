@@ -29,7 +29,8 @@ def _make_room_rom(room_a_byte: int = 0x11, room_b_byte: int = 0x22, room_a_col:
     rom[0x020000 + 0x5F * 2:0x020000 + 0x5F * 2 + 2] = (0x9020).to_bytes(2, "little")
     rom[0x021020:0x021020 + 14] = bytes([room_b_byte] * 14)
 
-    # Room object pointer table at $0A:$8000 (PC 0x050000)
+    # Room object pointer table at $0A:$8000 (PC 0x050000), read by LDA.l (BF) at $01:874B
+    rom[sl.ROOM_OBJECT_TABLE_PTR_PC - 1] = 0xBF
     rom[sl.ROOM_OBJECT_TABLE_PTR_PC:sl.ROOM_OBJECT_TABLE_PTR_PC + 3] = (0x0A8000).to_bytes(3, "little")
     # Room 0x25 object stream at $0A:$9000 (PC 0x051000)
     rom[0x050000 + 0x25 * 3:0x050000 + 0x25 * 3 + 3] = (0x0A9000).to_bytes(3, "little")
@@ -128,16 +129,18 @@ class TestStateLibrary(unittest.TestCase):
         rom2 = _make_room_rom(room_a_byte=0x99, room_b_byte=0x22)
         with tempfile.TemporaryDirectory() as tmp:
             lib = sl.StateLibrary(tmp)
-            lib.save_arrival(DummyRuntime(room=0x25), room=0x25, door="s", rom_bytes=rom1)
-            lib.save_arrival(DummyRuntime(room=0x5F), room=0x5F, door="s", rom_bytes=rom1)
+            lib.save_arrival(DummyRuntime(room=0x25), room=0x25, door="s", rom_bytes=rom1, provenance="natural")
+            lib.save_arrival(DummyRuntime(room=0x5F), room=0x5F, door="s", rom_bytes=rom1, provenance="natural")
 
             dropped = lib.invalidate_for_rom(rom2)
             self.assertEqual([d["room"] for d in dropped], [0x25])
             self.assertIsNone(lib.lookup(0x25, rom_bytes=rom2))
-            self.assertIsNotNone(lib.lookup(0x5F, rom_bytes=rom2))
+            # 0x5F's room key still matches, but the state came from another build.
+            self.assertIsNone(lib.lookup(0x5F, rom_bytes=rom2))
+            self.assertIsNotNone(lib.lookup(0x5F, rom_bytes=rom2, allow_other_build=True))
 
             # Now test invalidate_from_room_diff using mocked z3ed output
-            lib.save_arrival(DummyRuntime(room=0x25), room=0x25, door="s", rom_bytes=rom2)
+            lib.save_arrival(DummyRuntime(room=0x25), room=0x25, door="s", rom_bytes=rom2, provenance="natural")
             fake_json = json.dumps({
                 "rooms": [
                     {"room": "0x5F", "changed": True, "objects": [{"op": "add"}]},
@@ -150,8 +153,65 @@ class TestStateLibrary(unittest.TestCase):
                 report = lib.invalidate_from_room_diff(Path("/a.sfc"), Path("/b.sfc"))
             self.assertEqual(report["changed_rooms"], [0x5F])
             self.assertEqual(report["dropped_count"], 1)
-            self.assertIsNone(lib.lookup(0x5F, rom_bytes=rom2))
+            self.assertIsNone(lib.lookup(0x5F, rom_bytes=rom2, allow_other_build=True))
             self.assertIsNotNone(lib.lookup(0x25, rom_bytes=rom2))
+
+
+class TestStateLibraryFailsLoudly(unittest.TestCase):
+    """Empty/failed-input cases from the 2026-12-02 tooling review (HIGH 3/4, MEDIUM 17)."""
+
+    def test_room_key_follows_d4_selector_jsl_on_patched_rom(self) -> None:
+        rom = bytearray(_make_room_rom())
+        base_key = sl.room_data_sha_from_rom(bytes(rom), 0x25)
+        # Patched ROM: JSL $3F8000 + NOPs replaces LDA.l table at $018745.
+        rom[0x8745:0x8751] = b"\x22\x00\x80\x3F" + b"\xEA" * 8
+        sel = sl.snes_to_pc(0x3F8000)
+        rom[sel:sel + 12] = b"\xAF\xA0\x00\x7E" + b"\xBF\x01\x80\x0A\x85\xB8" + b"\xBF\x00"
+        rom[sel + 10:sel + 16] = b"\xBF\x00\x80\x0A\x85\xB7"
+        self.assertEqual(sl._object_table_snes(bytes(rom)), 0x0A8000)
+        self.assertEqual(sl.room_data_sha_from_rom(bytes(rom), 0x25), base_key)
+        # An object byte flip must change the key.
+        rom[0x051000 + 2] = 0x07
+        self.assertNotEqual(sl.room_data_sha_from_rom(bytes(rom), 0x25), base_key)
+
+    def test_room_key_raises_when_object_table_not_found(self) -> None:
+        rom = bytearray(_make_room_rom())
+        rom[0x8745:0x8751] = b"\xEA" * 12
+        with self.assertRaises(ValueError):
+            sl.room_data_sha_from_rom(bytes(rom), 0x25)
+
+    def test_room_key_raises_when_object_stream_empty(self) -> None:
+        rom = _make_room_rom()
+        with self.assertRaises(ValueError):
+            sl.room_data_sha_from_rom(rom, 0x40)  # no object pointer for this room
+
+    def test_lookup_requires_rom_bytes(self) -> None:
+        rom = _make_room_rom()
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = sl.StateLibrary(tmp)
+            lib.save_arrival(DummyRuntime(room=0x25), room=0x25, door="s", rom_bytes=rom, provenance="natural")
+            with self.assertRaises(ValueError):
+                lib.lookup(0x25)
+
+    def test_lookup_picks_newest_state(self) -> None:
+        rom = _make_room_rom()
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = sl.StateLibrary(tmp)
+            with mock.patch.object(sl.time, "strftime", return_value="2026-01-01T00:00:00Z"):
+                lib.save_arrival(DummyRuntime(room=0x25, state=b"OLD"), room=0x25, door="a",
+                                 rom_bytes=rom, provenance="natural")
+            with mock.patch.object(sl.time, "strftime", return_value="2026-06-01T00:00:00Z"):
+                lib.save_arrival(DummyRuntime(room=0x25, state=b"NEW"), room=0x25, door="b",
+                                 rom_bytes=rom, provenance="natural")
+            self.assertEqual(lib.lookup(0x25, rom_bytes=rom)["door"], "b")
+
+    def test_save_arrival_defaults_to_unknown_provenance(self) -> None:
+        rom = _make_room_rom()
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = sl.StateLibrary(tmp)
+            entry = lib.save_arrival(DummyRuntime(room=0x25), room=0x25, door="s", rom_bytes=rom)
+            self.assertEqual(entry["provenance"], "unknown")
+            self.assertIsNone(lib.lookup(0x25, rom_bytes=rom))
 
 
 if __name__ == "__main__":

@@ -707,8 +707,21 @@ def run_difficulty_census(
             "max_hit_hearts": round(max((r.max_hit_hp for r in s_rooms), default=0) / 8.0, 3),
         }
 
+    coverage_errors: list[str] = []
+    if not room_results:
+        coverage_errors.append(
+            f"0 rooms checked (census rooms={len(census_rooms)}, stop-map rooms={len(room_to_stop)})"
+        )
+    if selected_stops:
+        for sid in sorted(selected_stops):
+            if sid not in by_stop:
+                coverage_errors.append(f"selected stop {sid} is not a known stop")
+            elif by_stop[sid]["rooms_checked"] == 0:
+                coverage_errors.append(f"selected stop {sid} checked 0 rooms")
+
     return {
         "profile": "vanilla" if vanilla else "oracle",
+        "coverage_errors": coverage_errors,
         "sprite_registry": "vanilla" if vanilla else "oracle",
         "data_source": data_source,
         "z3ed_census_error": z3ed_census_error,
@@ -735,6 +748,8 @@ def format_text_report(report: dict[str, Any]) -> str:
         f"Summary: {report['total_flagged_rooms']}/{report['total_rooms_checked']} rooms flagged "
         f"(one_hit_danger={report['one_hit_danger_rooms']}, hazard_near_path={report['hazard_near_path_rooms']})"
     )
+    for err in report.get("coverage_errors", []):
+        lines.append(f"  FAIL [coverage] {err}")
     lines.append("")
     lines.append("Stop  Label                 Hearts  Thresh  Checked  Flagged  1-Hit  PathHaz  MaxHit")
     for s in report["stops"]:
@@ -807,6 +822,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(format_text_report(report))
 
+    if report["coverage_errors"]:
+        # Checked nothing: never a pass, with or without --fail-on-flags.
+        return 2
     if args.fail_on_flags and report["total_flagged_rooms"] > 0:
         return 1
     return 0
