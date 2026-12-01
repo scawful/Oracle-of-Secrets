@@ -3,7 +3,7 @@
 
 Inspects five operational dimensions without mutating processes, locks, or files:
   1. Active/expired lane leases (scratchpad/leases.json).
-  2. Heavy lock build mode and held/stale slots (heavy, mesen, yaze-build).
+  2. Heavy lock build mode and held/stale slots (heavy, mesen, yaze-build, lakesnes).
   3. Runaway CPU processes (z3ed, Mesen, python >= 80% CPU and >= 30m elapsed).
   4. OOS & Yaze git worktree inventory + clean 0-ahead prune candidates.
   5. Review queue strict-gate/staleness summary (:55260) and gateway vs live ROM drift (:8080).
@@ -313,6 +313,7 @@ LOCK_SLOT_MAP = {
     "heavy": [Path("/tmp/oos-heavy.lock"), Path("/tmp/oos-heavy.lock.1"), Path("/tmp/oos-heavy.lock.2")],
     "mesen": [Path("/tmp/oos-mesen-headless.lock"), Path("/tmp/oos-mesen-headless.lock.1")],
     "yaze-build": [Path("/tmp/oos-yaze-build.lock")],
+    "lakesnes": [Path("/tmp/oos-lakesnes.lock")] + [Path(f"/tmp/oos-lakesnes.lock.{i}") for i in range(1, 6)],
 }
 
 ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$")
@@ -866,6 +867,33 @@ def collect_mesen_queue(queue_fn: Any = None) -> dict[str, Any]:
     }
 
 
+def collect_lakesnes_queue(queue_fn: Any = None) -> dict[str, Any]:
+    """LakeSnes lane holders and waiting line from heavy_lock.queue_status("lakesnes")."""
+    if queue_fn is None:
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import heavy_lock  # noqa: PLC0415
+            queue_fn = heavy_lock.queue_status
+        except Exception as exc:  # noqa: BLE001
+            return {"available": False, "error": f"heavy_lock import failed: {exc}",
+                    "holders": [], "queue": [], "queue_length": 0}
+    try:
+        q = queue_fn("lakesnes")
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "error": f"queue_status failed: {exc}",
+                "holders": [], "queue": [], "queue_length": 0}
+    holders = list(q.get("holders") or [])
+    line = list(q.get("queue") or [])
+    return {
+        "available": True,
+        "mode": q.get("mode"),
+        "capacity": q.get("capacity"),
+        "holders": holders,
+        "queue": line,
+        "queue_length": len(line),
+    }
+
+
 def collect_swarm_health(
     *,
     oos_repo: Path = DEFAULT_OOS_REPO,
@@ -883,11 +911,13 @@ def collect_swarm_health(
     usage_data: dict[str, Any] | None = None,
     include_quota: bool = False,
     mesen_queue: dict[str, Any] | None = None,
+    lakesnes_queue: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble the complete read-only swarm health snapshot."""
     leases = collect_lane_leases(leases_file, now=now)
     locks = collect_heavy_locks(build_mode_file)
     mq = mesen_queue if mesen_queue is not None else collect_mesen_queue()
+    lq = lakesnes_queue if lakesnes_queue is not None else collect_lakesnes_queue()
     runaways = detect_runaway_processes(ps_output)
     worktrees = {
         "oos": inspect_repo_worktrees(oos_repo),
@@ -953,6 +983,7 @@ def collect_swarm_health(
         "leases": leases,
         "heavy_locks": locks,
         "mesen_queue": mq,
+        "lakesnes_queue": lq,
         "runaway_processes": runaways,
         "worktrees": worktrees,
         "services": services,
@@ -982,6 +1013,20 @@ def _render_mesen_queue(mq: dict[str, Any] | None) -> str:
             f"line={mq.get('queue_length', 0)} overdue={len(mq.get('overdue') or [])}{nxt}")
 
 
+def _render_lakesnes_queue(locks: dict[str, Any], lq: dict[str, Any] | None) -> str:
+    if isinstance(lq, dict) and lq.get("available"):
+        holders = lq.get("holders") or []
+        cap = lq.get("capacity") or len((locks.get("lanes") or {}).get("lakesnes", {}).get("slots") or []) or 6
+        who = ", ".join(f"{h.get('owner')} {h.get('held_s')}s" for h in holders) or "none"
+        nxt = ""
+        if lq.get("queue"):
+            nxt = " next=" + ", ".join(str(t.get("owner")) for t in lq["queue"][:3])
+        return f"  LakeSnesQueue: capacity={cap} holders={len(holders)} ({who}) line={lq.get('queue_length', 0)}{nxt}"
+    lane = (locks.get("lanes") or {}).get("lakesnes") or {}
+    slots = lane.get("slots") or []
+    return f"  LakeSnesQueue: capacity={len(slots) or 6} holders={lane.get('held', 0)} stale={lane.get('stale', 0)}"
+
+
 def render_text(snapshot: dict[str, Any]) -> str:
     """Render a concise human-readable swarm health report."""
     leases = snapshot["leases"]
@@ -998,6 +1043,7 @@ def render_text(snapshot: dict[str, Any]) -> str:
         f"  Leases: active={len(leases['active'])} expired={leases['expired_count']} ({leases['path']})",
         f"  HeavyLocks: mode={locks['mode']} held={locks['held_total']} stale={locks['stale_total']}",
         _render_mesen_queue(snapshot.get("mesen_queue")),
+        _render_lakesnes_queue(locks, snapshot.get("lakesnes_queue")),
         f"  RunawayCPU (>=80% & >=30m): {len(runaways)}",
         (
             f"  Worktrees: oos={wt['oos']['total']} (prune_cand={len(wt['oos']['prune_candidates'])}) | "
