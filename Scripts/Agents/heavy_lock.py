@@ -39,11 +39,11 @@ logged. The wrapper that took the lock enforces the cap on its own run
 process.
 
 Commands:
-  heavy_lock.py status [--lane heavy|mesen|yaze-build|all]
-  heavy_lock.py queue [--lane mesen] [--json]
+  heavy_lock.py status [--lane heavy|mesen|yaze-build|lakesnes|all]
+  heavy_lock.py queue [--lane mesen|lakesnes|heavy|yaze-build] [--json]
   heavy_lock.py mode [desk|laptop]
-  heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC] [--lane heavy|mesen|yaze-build]
-  heavy_lock.py release --token TOKEN [--lane heavy|mesen|yaze-build]
+  heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC] [--lane heavy|mesen|yaze-build|lakesnes]
+  heavy_lock.py release --token TOKEN [--lane heavy|mesen|yaze-build|lakesnes]
 `acquire` prints the token. --pid defaults to the caller's parent process,
 which is the shell or script that ran the command; pass the PID of the process
 that does the heavy work (for example a Mesen window) when it lives longer.
@@ -70,6 +70,8 @@ DEFAULT_MESEN_LOCK = Path("/tmp/oos-mesen-headless.lock")
 DEFAULT_MESEN_ARCHIVE = Path("/tmp/oos-mesen-lock-reclaimed")
 DEFAULT_YAZE_BUILD_LOCK = Path("/tmp/oos-yaze-build.lock")
 DEFAULT_YAZE_BUILD_ARCHIVE = Path("/tmp/oos-yaze-build-lock-reclaimed")
+DEFAULT_LAKESNES_LOCK = Path("/tmp/oos-lakesnes.lock")
+DEFAULT_LAKESNES_ARCHIVE = Path("/tmp/oos-lakesnes-lock-reclaimed")
 DEFAULT_MODE_FILE = Path("~/.config/oos/build_mode").expanduser()
 
 LOCK = Path(os.environ.get("OOS_HEAVY_LOCK", str(DEFAULT_HEAVY_LOCK)))
@@ -78,11 +80,14 @@ MESEN_LOCK = Path(os.environ.get("OOS_MESEN_LOCK", str(DEFAULT_MESEN_LOCK)))
 MESEN_ARCHIVE = Path(os.environ.get("OOS_MESEN_LOCK_ARCHIVE", str(DEFAULT_MESEN_ARCHIVE)))
 YAZE_BUILD_LOCK = Path(os.environ.get("OOS_YAZE_BUILD_LOCK", str(DEFAULT_YAZE_BUILD_LOCK)))
 YAZE_BUILD_ARCHIVE = Path(os.environ.get("OOS_YAZE_BUILD_LOCK_ARCHIVE", str(DEFAULT_YAZE_BUILD_ARCHIVE)))
+LAKESNES_LOCK = Path(os.environ.get("OOS_LAKESNES_LOCK", str(DEFAULT_LAKESNES_LOCK)))
+LAKESNES_ARCHIVE = Path(os.environ.get("OOS_LAKESNES_LOCK_ARCHIVE", str(DEFAULT_LAKESNES_ARCHIVE)))
 MODE_FILE = Path(os.environ.get("OOS_BUILD_MODE_FILE", str(DEFAULT_MODE_FILE))).expanduser()
 SLOTS = {"laptop": 1, "desk": 3}  # holders allowed at once (heavy lane)
 MESEN_SLOTS = {"laptop": 1, "desk": 2}  # holders allowed at once (mesen lane)
 YAZE_BUILD_SLOTS = {"laptop": 1, "desk": 1}  # strictly 1 local Mac C++ Yaze build at a time
-LANES = ("heavy", "mesen", "yaze-build")
+LAKESNES_SLOTS = {"laptop": 6, "desk": 6}  # holders allowed at once (lakesnes lane; 1 core/run, headless)
+LANES = ("heavy", "mesen", "yaze-build", "lakesnes")
 ORPHAN_AGE = 120  # seconds a lock directory may exist without an owner file
 MESEN_RUN_CAP = 900  # seconds a mesen-lane run may hold the lock without --max-run
 QUEUE_POLL = 2.0  # seconds between checks while waiting in line
@@ -135,6 +140,18 @@ def _lane_config(lane: str = "heavy") -> tuple[Path, Path, dict[str, int]]:
             else YAZE_BUILD_ARCHIVE
         )
         return lock, archive, YAZE_BUILD_SLOTS
+    if lane == "lakesnes":
+        lock = (
+            Path(os.environ["OOS_LAKESNES_LOCK"])
+            if LAKESNES_LOCK == DEFAULT_LAKESNES_LOCK and "OOS_LAKESNES_LOCK" in os.environ
+            else LAKESNES_LOCK
+        )
+        archive = (
+            Path(os.environ["OOS_LAKESNES_LOCK_ARCHIVE"])
+            if LAKESNES_ARCHIVE == DEFAULT_LAKESNES_ARCHIVE and "OOS_LAKESNES_LOCK_ARCHIVE" in os.environ
+            else LAKESNES_ARCHIVE
+        )
+        return lock, archive, LAKESNES_SLOTS
     raise ValueError(f"lane must be one of {LANES}, got {lane!r}")
 
 

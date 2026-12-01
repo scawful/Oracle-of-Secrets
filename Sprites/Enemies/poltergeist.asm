@@ -506,7 +506,16 @@ Sprite_Poltergeist_Draw:
     RTS
   .on_screen
   LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
-    LDA #$08
+    ; Near Link, the defer call ignores A and reserves (SprNbrOAM & $1F) + 1
+    ; entries from Region B ($0FE2, base $01D0, 12 entries). Region B ends at
+    ; $0200; past it the size bytes run into $0AA0+ (D5 $DB's 8 Poltergeists
+    ; wrote the main blockset $0AA1). Keep the Region A entries already
+    ; reserved for SprNbrOAM when Region B lacks room.
+    LDA.w SprNbrOAM, X : AND.b #$1F : INC A : ASL #2
+    REP #$20
+    AND.w #$00FF : CLC : ADC.w $0FE2 : CMP.w #$0201
+    SEP #$20
+    BCS .alloc_done
     JSL Sprite_OAM_AllocateDeferToPlayer
   .alloc_done
 
