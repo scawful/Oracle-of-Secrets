@@ -341,6 +341,7 @@ Manta_EclipseCore:
   PHA
   JSR Manta_LightArmedCue
   JSR Manta_LightHit
+  JSR Manta_LightCutHeld
   PLY
   BRL Manta_LightPlace
 
@@ -361,7 +362,9 @@ Manta_EclipseCore:
   JSL BossFx_ColumnColor|$800000
   LDA.b #$FF : JSR Manta_BandSpan
   LDA.l Manta_EclTmr : LSR #2 : CMP.b #10 : BCC + : LDA.b #10 : +
-  TAY
+  STA.b $06
+  JSR Manta_LightCutHeld
+  LDY.b $06
   BRL Manta_LightPlace
 
   .end
@@ -526,6 +529,27 @@ Manta_LightHit:
     +
     LDA.b #!Shield_Hold : STA.l Manta_ShieldChg
   .cut
+  JMP Manta_LightCut
+  .out
+  RTS
+  .burn
+  LDA.l Manta_ShieldImm : BNE .out     ; just fired: 10 f to step out
+  LDA.l Manta_EclFlags : BNE .out      ; once per beam
+  ; Grace: the first 6 beam frames do not burn (time to face up).
+  LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam-5 : BCS .out
+  LDA.b #$01 : STA.l Manta_EclFlags
+  LDA.b #$05 : STA.w SprBump, X        ; bump class 5: 2 hearts (green mail)
+  PHX
+  JSL Sprite_AttemptDamageToPlayerPlusRecoil
+  PLX
+  JSL Manta_KeepLinkOnCarrier_Long|$800000
+  RTS
+}
+
+; The light stops at Link's shield: a column lights rows 0 .. his shield, a
+; band ends at his shield on its side. M=8.
+Manta_LightCut:
+{
   LDA.l Manta_EclMode : CMP.b #$02 : BCS .cut_band
   ; The light stops at the shield: lit rows 0 .. his shield (screen Y + 4).
   REP #$20
@@ -554,17 +578,24 @@ Manta_LightHit:
     LDA.b $00 : CLC : ADC.b #$0C
     CMP.l Manta_EclStart : BCC + : STA.l Manta_EclStart : +
     RTS
-  .burn
-  LDA.l Manta_ShieldImm : BNE .out     ; just fired: 10 f to step out
-  LDA.l Manta_EclFlags : BNE .out      ; once per beam
-  ; Grace: the first 6 beam frames do not burn (time to face up).
-  LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam-5 : BCS .out
-  LDA.b #$01 : STA.l Manta_EclFlags
-  LDA.b #$05 : STA.w SprBump, X        ; bump class 5: 2 hearts (green mail)
-  PHX
-  JSL Sprite_AttemptDamageToPlayerPlusRecoil
-  PLX
-  JSL Manta_KeepLinkOnCarrier_Long|$800000
+}
+
+; Once Link holds the light or has fired it this cast, it ends at him (as an
+; absorb does) while he stands in its lane, through the beam and the fade,
+; instead of crossing the whole screen. $06 = half width. M=8; X kept.
+Manta_LightCutHeld:
+{
+  LDA.l Manta_ShieldChg : BNE .lane
+  LDA.l Manta_ShieldCue : AND.b #!Cue_Fired : BEQ .out
+  .lane
+  LDA.b $06 : CLC : ADC.b #!Manta_Slack : STA.b $00 : STZ.b $01
+  REP #$20
+  JSR Manta_LightAxisDelta
+  CMP.b $00
+  SEP #$20
+  BCS .out
+  JMP Manta_LightCut
+  .out
   RTS
 }
 
