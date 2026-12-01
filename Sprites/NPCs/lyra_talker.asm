@@ -90,8 +90,13 @@ LyraTalker_Main:
   ; Light World clerk body (Shopkeeper_StandardClerk .light_world): head +
   ; body 16x16 pair, palette 7. SingleLarge is the Dark World clerk path and
   ; draws a generic class tile instead.
+  LDA.w SprMiscA,X : CMP.b #$04 : BCS .villager
   LDA.b #$07 : STA.w $0F50,X
   JSL $05F91B                              ; SpriteDraw_Shopkeeper
+  BRA .drawn
+  .villager
+  JSR LyraTalker_DrawVillager
+  .drawn
 
   ; Sprite_CheckIfActive_Bank1E ($1EFE78), inline.
   LDA.w $0DD0,X : CMP.b #$09 : BNE .exit
@@ -114,6 +119,27 @@ LyraTalker_Main:
   JSL $05E1A7                              ; Sprite_ShowSolicitedMessage
   .exit
   RTL
+}
+
+; Fishing-village talkers (index 4-8) each get their own head/body from sprite
+; sheet $4B (slot 0, already in day set $1B and night set $32) and palette.
+; In: X = slot, SprMiscA = 4..8, $0DC0 = idle frame 0/1.
+LyraTalker_DrawVillager:
+{
+  PHB : PHK : PLB
+  LDA.w SprMiscA,X : SEC : SBC.b #$04
+  TAY
+  LDA.w LyraTalker_VillagerProps,Y : STA.w $0F50,X
+  TYA : ASL A : ORA.w $0DC0,X              ; look*2 + frame
+  REP #$20
+  AND.w #$00FF : ASL #4                    ; 16 bytes per frame
+  CLC : ADC.w #LyraTalker_VillagerOam : STA.b $08
+  SEP #$20
+  LDA.b #$02 : STA.b $06 : STZ.b $07
+  JSL $05DF75                              ; SpriteDraw_Tabulated_player_deferred
+  JSL $06DC54                              ; SpriteDraw_Shadow_long
+  PLB
+  RTS
 }
 
 ; One row per talker. Position = spawn X/Y (low nibble ignored). Parent $B3
@@ -166,3 +192,28 @@ LyraTalker_Messages:
   dw $0165                                 ; V3 net-mender
   dw $0165                                 ; V4 storyteller
   dw $0165                                 ; V5 kid
+
+
+; One look per villager V1-V5 (sheet $4B heads: $00 hood, $04 bald,
+; $06 long hair, $0A/$0C cap; bodies $10 robe, $24 vest, $26 holding a tool).
+; $0F50 = palette*2 | OBJ page 1: $05 light blue, $07 red, $09 purple,
+; $0B green, $0D yellow.
+LyraTalker_VillagerProps:
+  db $05                                   ; V1 old boatman: bald, light blue
+  db $0D                                   ; V2 cartographer: hood, yellow
+  db $07                                   ; V3 net-mender: long hair + tool, red
+  db $09                                   ; V4 storyteller: cap + tool, purple
+  db $0B                                   ; V5 kid: cap, green
+
+; Two frames per look (body still / body H-flipped), 16 bytes each.
+LyraTalker_VillagerOam:
+  dw 0, -8 : db $04, $00, $00, $02 : dw 0, 0 : db $24, $00, $00, $02
+  dw 0, -8 : db $04, $00, $00, $02 : dw 0, 0 : db $24, $40, $00, $02
+  dw 0, -8 : db $00, $00, $00, $02 : dw 0, 0 : db $10, $00, $00, $02
+  dw 0, -8 : db $00, $00, $00, $02 : dw 0, 0 : db $10, $40, $00, $02
+  dw 0, -8 : db $06, $00, $00, $02 : dw 0, 0 : db $26, $00, $00, $02
+  dw 0, -8 : db $06, $00, $00, $02 : dw 0, 0 : db $26, $40, $00, $02
+  dw 0, -8 : db $0C, $00, $00, $02 : dw 0, 0 : db $26, $00, $00, $02
+  dw 0, -8 : db $0C, $00, $00, $02 : dw 0, 0 : db $26, $40, $00, $02
+  dw 0, -8 : db $0A, $00, $00, $02 : dw 0, 0 : db $10, $00, $00, $02
+  dw 0, -8 : db $0A, $00, $00, $02 : dw 0, 0 : db $10, $40, $00, $02
