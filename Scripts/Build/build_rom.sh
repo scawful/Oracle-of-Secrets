@@ -670,6 +670,11 @@ run_check native_overworld_preservation 1 python3 "$repo_root/Scripts/Build/lyra
 run_check wall_kit_palette_ownership 1 python3 "$repo_root/Scripts/Generate/gen_wall_profiles.py" \
   verify-rom --rom "$patched_rom"
 
+# OOSG window rows are per world: a json row must not reach a map outside its
+# claim in Data/graphics/window_sheet_claims.json (review 2026-12-02 F1).
+run_check window_sheet_claims "$(check_required window_sheet_claims 1)" python3 \
+  "$repo_root/Scripts/Validate/check_window_sheet_claims.py" --rom "$patched_rom"
+
 # Sprite code banks $30-$32: warn below 512 B free, fail below 64 B.
 # The summary line goes to the console and into the receipt check detail.
 check_bank_headroom() {

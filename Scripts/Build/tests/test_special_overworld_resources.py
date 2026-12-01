@@ -578,6 +578,31 @@ class SavedNativeTerrainResourcesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'GRAPHICS_SOURCE_ROWS_MISMATCH'):
             R.plan_saved_native_terrain(self.source, self.seal(missing), graphics_root=root)
 
+    def test_world2_row_wins_page_pixels_over_flagged_other_world_entry(self):
+        # $E8 pattern (review 2026-12-02 F1): an unflagged world-2 entry shares
+        # its ID with an active flagged world-3 entry. Yaze's provenance names
+        # the flagged entry; world-2 pages still draw the world-2 entry.
+        root, value, _ = self.bound_global()
+        spec_path = root / 'Data/graphics/source_sprite_sheets.json'
+        spec_data = json.loads(spec_path.read_text())
+        spec_data['sheets'][1]['worlds'] = [3]
+        spec_path.write_text(json.dumps(spec_data))
+        value['graphics_source']['spec_sha1'] = hashlib.sha1(spec_path.read_bytes()).hexdigest()
+        base_flat = bytes([1] * 4096)
+        for page in value['pages']:
+            for state in page['resolved_states']:
+                state['slots'][0].update(decoded_sheet_sha256=R._sha(base_flat),
+                    resolved_slot_sha256=R._sha(bytes([0x89] * 4096)))
+        result = R.plan_saved_native_terrain(self.source, self.seal(value), graphics_root=root)
+        row, = [s for s in result['decoded_sheets'] if s['sheet_id'] == 0xEB]
+        self.assertEqual(row['source_provenance']['source'], 'base.txt')
+        # Provenance must still be Yaze's row (the flagged entry), not the W2 one.
+        wrong = copy.deepcopy(value)
+        wrong['graphics_source']['sheets'][0].update(source='base.txt', flag=None,
+            decoded_sheet_sha256=R._sha(base_flat))
+        with self.assertRaisesRegex(ValueError, 'GRAPHICS_SOURCE_ROWS_MISMATCH'):
+            R.plan_saved_native_terrain(self.source, self.seal(wrong), graphics_root=root)
+
     def test_special_world_refuses_rows_the_runtime_leaves_empty(self):
         root, value, _ = self.bound_global()
         for row in sorted(R.SPECIAL_WORLD_EMPTY_WINDOW_ROWS):
