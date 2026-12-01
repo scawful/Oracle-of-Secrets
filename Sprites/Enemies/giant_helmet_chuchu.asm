@@ -493,8 +493,12 @@ Sprite_GiantChuchu_Draw:
   JSL Sprite_PrepOamCoord : BCC .on_screen
     RTS
   .on_screen
+  ; Region B's player-defer fallback ($01F8) only has 2 safe slots before $0AA0
+  ; (MAINGFX/BGSET1/BGSET2/PALBUFNL). Reserve the 11-tile miniboss from large
+  ; Region A (max backup $0170) so OAM size/X9 writes never smash $0AA0..$0AA8.
   LDA.w SprState, X : CMP.b #$06 : BEQ .alloc_done
-    JSL Sprite_OAM_AllocateDeferToPlayer
+    LDA.w SprNbrOAM, X : AND.b #$1F : INC A : ASL #2
+    JSL OAM_AllocateFromRegionA
   .alloc_done
 
   LDA.w SprFrame, X : CMP.b #$03 : BCC + : LDA.b #$00 : +
@@ -606,7 +610,7 @@ Sprite_GiantChuchu_Draw:
 GiantChuchu_DrawDetachedHelmet:
 {
   JSL Sprite_PrepOamCoord : BCC + : RTS : +
-  JSL Sprite_OAM_AllocateDeferToPlayer
+  LDA.b #$08 : JSL OAM_AllocateFromRegionA
   LDY.b #$00
   REP #$20
   LDA.b $00 : SEC : SBC.w #$0004 : STA.b ($90), Y : AND.w #$0100 : STA.b $0E : INY

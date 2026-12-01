@@ -71,14 +71,14 @@ class ExpandedObjectPlacementTests(unittest.TestCase):
         self.assertEqual(hook[4], 0xEA)
         self.assertEqual(self.rom_bytes[_pc(0x01B1E1):_pc(0x01B1E1) + 4], bytes.fromhex("20E4886B"))
 
-    def test_4a_pot_and_roots_draw_and_arm_collision(self) -> None:
+    def test_4a_roots_draw_without_dup_pot_and_arm_collision(self) -> None:
         cpu = self._draw_room(0x004A)
         try:
-            pot = [self._tile(cpu, x, y) for y in range(48, 52) for x in range(40, 44)]
+            # Duplicate OOSO pot at (40,48) removed (native pot at (30,48) already handles shrinking).
+            dup_pot = [self._tile(cpu, x, y) for y in range(48, 52) for x in range(40, 44)]
             roots = [self._tile(cpu, x, y) for y in range(15, 18) for x in range(51, 59)]
-            self.assertTrue(any(pot), "pot drew nothing")
+            self.assertFalse(any(dup_pot), "removed dup pot still drew")
             self.assertTrue(all(roots), "roots left gaps")
-            self.assertEqual(self._tile(cpu, 39, 48), 0)
             self.assertEqual(cpu.get16(MAGIC), 0x5452)
             self.assertEqual(cpu.get16(MAGIC_ROOM), 0x004A)
             self.assertEqual(cpu.bad_writes, [])

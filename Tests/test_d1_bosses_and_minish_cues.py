@@ -123,6 +123,17 @@ org $328000
             fx.cpu.n = False
             self.spawned.append((slot, fx.cpu.a & 0xFF))
 
+        self.oam_region_a_bytes: list[int] = []
+        self.defer_to_player_calls: int = 0
+
+        def stub_region_a(fx):
+            self.oam_region_a_bytes.append(fx.cpu.a & 0xFF)
+            fx.put16(0x90, 0x0830)
+            fx.put16(0x92, 0x0A2C)
+
+        def stub_defer(fx):
+            self.defer_to_player_calls += 1
+
         for name, fn in (
             ("Sprite_CheckActive", lambda fx: setattr(fx.cpu, "c", True)),
             ("Sprite_Move", None),
@@ -131,8 +142,9 @@ org $328000
             ("Sprite_CheckDamageToPlayer", None),
             ("Sprite_CheckDamageToPlayerSameLayer", None),
             ("Sprite_SpawnDynamically", stub_spawn),
-            ("Sprite_PrepOamCoord", lambda fx: setattr(fx.cpu, "c", False)),
-            ("Sprite_OAM_AllocateDeferToPlayer", None),
+            ("Sprite_PrepOamCoord", lambda fx: (setattr(fx.cpu, "c", False), fx.put16(0x00, 0x0080), fx.put16(0x02, 0x0080))),
+            ("Sprite_OAM_AllocateDeferToPlayer", stub_defer),
+            ("OAM_AllocateFromRegionA", stub_region_a),
             ("Sprite_DrawShadow", None),
             ("Sprite_CheckTileCollision", lambda fx: (setattr(fx.cpu, "a", 0), setattr(fx.cpu, "z", True))),
             ("Sprite_BounceFromTileCollision", None),
@@ -210,6 +222,20 @@ org $328000
         h.put(0x0AA3, 64 + 43)
         h.call_jsl(h.addr("HelmetChuchu_GetChrSlotOffset"), x=0, db=0x31)
         self.assertEqual(h.cpu.a & 0xFF, 0x80, "D1 spr=43 must resolve Sheet 0xB0 to Slot 2 (+$80)")
+
+    def test_giant_chuchu_draw_uses_region_a_not_defer_to_player(self) -> None:
+        h = self._make_harness()
+        h.put(0x0DD0, 9)
+        h.put(0x0E30, 1)  # Subtype 1 = Giant Helmet ChuChu
+        h.call_jsl(h.addr("Sprite_HelmetChuchu_Prep"), x=0)
+        # Seed sentinel values in $0AA0..$0AA9 (MAINGFX..PALBUFNH) to prove no OAM overflow
+        for off in range(10):
+            h.put(0x0AA0 + off, 0xA0 + off)
+        h.call_jsr(h.addr("Sprite_GiantChuchu_Draw"), x=0, db=0x32)
+        self.assertEqual(self.defer_to_player_calls, 0, "11-slot Giant ChuChu must not use Region B defer-to-player")
+        self.assertEqual(self.oam_region_a_bytes, [0x30], "Must reserve ($0B+1)*4 = 48 bytes from Region A")
+        for off in range(10):
+            self.assertEqual(h.get(0x0AA0 + off), 0xA0 + off, f"$0AA{off:X} smashed by OAM draw")
 
     def test_minish_wall_cue_contracts(self) -> None:
         mf = (ROOT / "Masks/minish_form.asm").read_text(encoding="utf-8")
