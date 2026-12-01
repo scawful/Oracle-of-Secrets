@@ -610,6 +610,16 @@
     },
     {
       "global_sheet": "0xFC",
+      "source": "redrock_crenel/gFC_slot1.txt",
+      "decoded_sha256": "3a2ccb0a99f31166efd3fa98e2c7e37dca2988461f461d43d607b4c5fc998948",
+      "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-1 sheet: Mt Crenel kit (main-row tiles) + 16 D6 door-overlay tiles copied from $3B at the same indices.",
+      "worlds": [
+        0,
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xFC",
       "source": "sprites/gFC_d3_blade_armos.txt",
       "decoded_sha256": "778c98a85d706cca7510072fdfb72cbac57f0b286e92ca9d376f8574853f9488",
       "why": "Kalyxo Castle room $54 Slot 3 (spr $89, W3 Dungeon only): Armos Knight ($1D) preserving all 58 native Armos tiles with room $54 reclaimed Blade tiles in verified-empty slots $CE-$CF/$DE-$DF/$EE-$EF; leaves OOSG W3 $E3-$E6 untouched.",
@@ -661,6 +671,16 @@
       "source": "minish/oosg_w3_sheet_e6.png",
       "decoded_sha256": "3f317c5ea187b7f24e540bbfe6d04b9e3a4683ce59906e8af97fcfc356a8d236",
       "why": "Abyss Minish props in dungeons."
+    },
+    {
+      "global_sheet": "0xF2",
+      "source": "redrock_crenel/gF2_slot0.txt",
+      "decoded_sha256": "b8d5cd60bfcd3d9da7da9ab9d12436e82c5582e61724c7545863a582c1bf1ee1",
+      "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles) + 16 D6 door-overlay tiles copied from $3A at the same indices.",
+      "worlds": [
+        0,
+        2
+      ]
     },
     {
       "global_sheet": "0xF2",
