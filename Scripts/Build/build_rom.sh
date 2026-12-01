@@ -768,6 +768,24 @@ else
   omit_check rom_pack_overlap skipped "$(check_required rom_pack_overlap 0)" "--no-symbols requested; no fresh emission map"
 fi
 
+# Verify built-vs-base diffs inside yaze-owned tables stay on the explicit allowlist
+# and live Map16 boat tiles match Data/overworld/kalyxo_boat_placements.asm.
+if [[ "$fast_asm" == "1" ]]; then
+  omit_check yaze_owned_writes skipped "$(check_required yaze_owned_writes 0)" "fast_asm mode: skipped manifest-backed yaze_owned_writes check"
+else
+  yaze_write_args=(
+    --base-rom "$base_rom"
+    --rom "$patched_rom"
+    --manifest "$manifest_output"
+    --root "$repo_root"
+  )
+  if [[ $emit_symbols -eq 1 && -f "$symbols_path" ]]; then
+    yaze_write_args+=(--symbols "$symbols_path")
+  fi
+  run_check yaze_owned_writes 1 python3 "$repo_root/Scripts/Build/check_yaze_owned_writes.py" \
+    "${yaze_write_args[@]}"
+fi
+
 # Generate annotations.json if requested (ASM @watch/@assert tags)
 if [[ "${OOS_GENERATE_ANNOTATIONS:-0}" == "1" || "$(check_required annotations 0)" == "1" ]]; then
   annotations_out="$repo_root/.cache/annotations.json"
