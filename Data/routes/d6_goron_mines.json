@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "dungeon": "D6",
+  "name": "Goron Mines",
+  "stop_id": "D6",
+  "entrance_room": "0x98",
+  "source_handoff": "scratchpad/handoffs/clean_house_2026-12-01/d6_goron_land.md",
+  "rooms": [
+    "0x98",
+    "0x97",
+    "0x87",
+    "0x88",
+    "0x78",
+    "0x77",
+    "0x79",
+    "0x89",
+    "0x99",
+    "0xA8",
+    "0xA9",
+    "0xB8",
+    "0xB9",
+    "0x69",
+    "0xD7",
+    "0xD8",
+    "0xD9",
+    "0xDA",
+    "0xC8"
+  ],
+  "default_capabilities": ["foot"],
+  "legs": [
+    {
+      "id": "98_entry_to_west_door",
+      "room": "0x98",
+      "from": "0x98:door_S_pos7_0x0A(30,58)",
+      "to": "0x98:door_W_pos0_0x36(2,15)",
+      "capabilities": ["foot"],
+      "note": "Entrance to W door toward $97"
+    },
+    {
+      "id": "98_entry_to_north_key_door",
+      "room": "0x98",
+      "from": "0x98:door_S_pos7_0x0A(30,58)",
+      "to": "0x98:door_N_pos0_0x1C(14,4)",
+      "capabilities": ["foot"],
+      "note": "Entrance to N Small Key door toward $88"
+    },
+    {
+      "id": "98_entry_to_east_door",
+      "room": "0x98",
+      "from": "0x98:door_S_pos7_0x0A(30,58)",
+      "to": "0x98:door_E_pos8_0x18(58,47)",
+      "capabilities": ["foot"],
+      "note": "Entrance to E door toward $99"
+    },
+    {
+      "id": "98_entry_to_west_rail",
+      "room": "0x98",
+      "from": "0x98:door_S_pos7_0x0A(30,58)",
+      "to": "0x98:rail_seam_W(0,48)",
+      "capabilities": ["foot", "cart"],
+      "note": "Entrance to W minecart rail seam toward $97"
+    },
+    {
+      "id": "97_east_to_chest",
+      "room": "0x97",
+      "from": "0x97:door_E_pos6_0x00(58,15)",
+      "to": "0x97:chest_0(33,31)",
+      "capabilities": ["foot"],
+      "note": "SW hall E door to chest"
+    },
+    {
+      "id": "97_east_to_north_rail",
+      "room": "0x97",
+      "from": "0x97:door_E_pos6_0x00(58,15)",
+      "to": "0x97:rail_seam_N(16,0)",
+      "capabilities": ["foot"],
+      "note": "SW hall E door to N rail seam toward $87"
+    },
+    {
+      "id": "97_east_to_b1_stair",
+      "room": "0x97",
+      "from": "0x97:door_E_pos6_0x00(58,15)",
+      "to": "0x97:stair_0(46,4)",
+      "capabilities": ["foot"],
+      "note": "SW hall E door to B1 stair toward $B8"
+    },
+    {
+      "id": "87_south_rail_to_east_door",
+      "room": "0x87",
+      "from": "0x87:rail_seam_S(16,63)",
+      "to": "0x87:door_E_pos8_0x00(58,47)",
+      "capabilities": ["foot", "cart"],
+      "note": "West hall S rail seam to E door toward $88"
+    },
+    {
+      "id": "87_south_rail_to_north_rail",
+      "room": "0x87",
+      "from": "0x87:rail_seam_S(16,63)",
+      "to": "0x87:rail_seam_N(44,0)",
+      "capabilities": ["foot", "cart"],
+      "note": "West hall S rail seam to N rail seam toward $77"
+    },
+    {
+      "id": "77_south_rail_to_chest",
+      "room": "0x77",
+      "from": "0x77:rail_seam_S(44,63)",
+      "to": "0x77:chest_0(38,12)",
+      "capabilities": ["foot", "cart"],
+      "note": "NW hall S rail seam to chest"
+    },
+    {
+      "id": "77_south_rail_to_a8_stair",
+      "room": "0x77",
+      "from": "0x77:rail_seam_S(44,63)",
+      "to": "0x77:stair_0(7,4)",
+      "capabilities": ["foot", "cart"],
+      "note": "NW hall S rail seam to B1 NW stair toward $A8"
+    },
+    {
+      "id": "88_south_to_big_chest",
+      "room": "0x88",
+      "from": "0x88:door_S_pos6_0x1C(14,58)",
+      "to": "0x88:chest_0(11,33)",
+      "capabilities": ["foot"],
+      "note": "Center hall S key door to Big Chest"
+    },
+    {
+      "id": "88_west_to_big_chest",
+      "room": "0x88",
+      "from": "0x88:door_W_pos2_0x00(2,47)",
+      "to": "0x88:chest_0(11,33)",
+      "capabilities": ["foot"],
+      "note": "Center hall W door from $87 to Big Chest"
+    },
+    {
+      "id": "78_south_to_chest",
+      "room": "0x78",
+      "from": "0x78:door_S_pos7_0x00(30,58)",
+      "to": "0x78:chest_0(29,10)",
+      "capabilities": ["foot"],
+      "note": "Miniboss room S door to chest"
+    },
+    {
+      "id": "89_west_lower_to_north",
+      "room": "0x89",
+      "from": "0x89:door_W_pos5_0x02(5,47)",
+      "to": "0x89:door_N_pos2_0x00(46,4)",
+      "capabilities": ["foot", "cart"],
+      "note": "East hall lower W door to N door toward $79"
+    },
+    {
+      "id": "99_north_to_chest",
+      "room": "0x99",
+      "from": "0x99:door_N_pos1_0x00(30,4)",
+      "to": "0x99:chest_0(10,40)",
+      "capabilities": ["foot"],
+      "note": "SE hall N door to chest"
+    },
+    {
+      "id": "da_stair_to_west_shutter",
+      "room": "0xDA",
+      "from": "0xDA:stair_0(46,4)",
+      "to": "0xDA:door_W_pos8_0x38(34,47)",
+      "capabilities": ["foot"],
+      "note": "B2 East stair from $A9 to W shutter"
+    },
+    {
+      "id": "d9_east_bomb_to_chest",
+      "room": "0xD9",
+      "from": "0xD9:door_E_pos8_0x2E(58,47)",
+      "to": "0xD9:chest_0(47,41)",
+      "capabilities": ["foot"],
+      "note": "B2 Mid E bombable door to key chest"
+    },
+    {
+      "id": "d8_west_key_to_boss_door",
+      "room": "0xD8",
+      "from": "0xD8:door_W_pos0_0x1C(2,15)",
+      "to": "0xD8:door_N_pos2_0x1E(46,4)",
+      "capabilities": ["foot", "cart"],
+      "note": "Pre-boss W key door to N Big Key door toward $C8 King Dodongo"
+    },
+    {
+      "id": "d8_boss_door_to_chest",
+      "room": "0xD8",
+      "from": "0xD8:door_N_pos2_0x1E(46,4)",
+      "to": "0xD8:chest_0(35,24)",
+      "capabilities": ["foot"],
+      "note": "Pre-boss Big Key door ledge to chest"
+    }
+  ]
+}
