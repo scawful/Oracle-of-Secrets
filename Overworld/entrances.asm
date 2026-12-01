@@ -70,10 +70,7 @@ Overworld_UseEntrance:
 
   ; Sea Zora region door cells ($90 temple gate, $A0 village huts).
   JSL SeaZoraRegion_DoorCell : BCC .not_sea_zora_region
-    BNE .sea_zora_region_no_door
     JMP FindEntrance
-  .sea_zora_region_no_door
-    BRL .no_door
   .not_sea_zora_region
 
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1

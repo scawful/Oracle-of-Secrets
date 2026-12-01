@@ -130,10 +130,10 @@ LyraTalker_PosX:
   ; against the 3-hut layout (Q2 A, 2026-12-01); each spawn is a phase-1 $BB
   ; in the $A0 sprite list at the same tile. The south pier is scenery.
   dw $0000+(32*16)                           ; 4 V1 old boatman, lake beach (32,25)
-  dw $0000+(13*16)                           ; 5 V2 cartographer, west hut porch (13,14)
+  dw $0000+(36*16)                           ; 5 V2 cartographer, village path (36,20)
   dw $0000+(40*16)                           ; 6 V3 net-mender, lake shore (40,22)
   dw $0000+(45*16)                           ; 7 V4 storyteller, east grass (45,19)
-  dw $0000+(14*16)                           ; 8 V5 kid, west field (14,20)
+  dw $0000+(34*16)                           ; 8 V5 kid, west of the hut (34,17)
   dw $FFFF
 LyraTalker_PosY:
   dw $0C00+(44*16)
@@ -141,10 +141,10 @@ LyraTalker_PosY:
   dw $0C00+(38*16)
   dw $0C00+(16*16)
   dw $0800+(25*16)                           ; 4 V1
-  dw $0800+(14*16)                           ; 5 V2
+  dw $0800+(20*16)                           ; 5 V2
   dw $0800+(22*16)                           ; 6 V3
   dw $0800+(19*16)                           ; 7 V4
-  dw $0800+(20*16)                           ; 8 V5
+  dw $0800+(17*16)                           ; 8 V5
   dw $FFFF
 
 ; Initial $0DC0 frame (0/1 = SpriteDraw_Shopkeeper body pose); the idle
