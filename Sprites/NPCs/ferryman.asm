@@ -53,7 +53,7 @@ endif
 ; Harbor close (Act I, scawful 2026-11-30 "Marked set"). Expanded-bank IDs
 ; 0x256-0x25A (registry owner act1-harbor-close). Vanilla $0165 is no longer used.
 !HarborMsg_GuardClosed    = $0256   ; G1 guard before D3
-!HarborMsg_GuardOpen      = $0257   ; G3 guard after D3 (once, then he leaves)
+!HarborMsg_GuardOpen      = $0257   ; G3 guard after D3 (once, then he walks to the boat)
 !HarborMsg_FerryClosed    = $0258   ; F1 ferryman before D3
 !FerryMsg_Prompt_ToQuay   = $0259   ; F2 "Need a ride across?" Yes/No
 !FerryMsg_Prompt_ToDocks  = $0259
@@ -65,6 +65,11 @@ endif
 !HarborGuard_Subtype      = $01
 !HarborGuard_CellKey      = $00FB
 !HarborGuard_YLowMin      = $E0     ; ferryman rows sit at Y low $40; guard at $F0
+; One man (scawful 2026-12-01): the guard IS the ferryman. While he guards the gate the
+; stop-0 boat cell stays empty; after G3 he walks to stop 0 tile (10,20) and turns ferryman.
+!HarborGuard_BoatX        = $A0     ; stop 0 pixel X (tile 10), X high = $00
+!HarborGuard_BoatY        = $0D40   ; stop 0 pixel Y ($0C00 area origin + tile 20 * 16)
+!HarborGuard_ActWalk      = $01     ; SprAction while walking to the boat
 
 ; ---------------------------------------------------------
 ; Sprite Properties for custom slot !Sprite_Ferryman ($D0)
@@ -242,6 +247,7 @@ endif
   LDA.b $02
   TAX
   SEP #$20
+  JSL HarborGuard_IsActive : BCS .skip_write ; one man: he is at the gate, boat stop empty
   LDA.l $7FDF80, X : BNE .skip_write     ; never clobber an authored room actor
     LDA.b #(!Sprite_Ferryman+1)
     STA.l $7FDF80, X
@@ -269,14 +275,9 @@ Ferryman_StageDocksGuard:
   LDA.b #$00 : PHA : PLB
 
   LDA.b $1B : BNE .done                  ; Overworld only
-  LDA.b $8A : AND.b #$FE : CMP.b #$30 : BNE .done
   LDA.w $0FBD : CMP.b #$02 : BEQ .done   ; east subscreen view: pier is not loaded
-  LDA.l GameState : CMP.b #!GameState_KydrogComplete : BCC .done ; intro arrival unaffected
+  JSL HarborGuard_IsActive : BCC .done
 
-  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BEQ .stage
-  LDA.l HarborGuardFlags : AND.b #!HarborGuard_GateOpenSeen : BNE .done ; stepped aside for good
-
-.stage
   REP #$10
   LDX.w #!HarborGuard_CellKey
   SEP #$20
@@ -287,6 +288,26 @@ Ferryman_StageDocksGuard:
   SEP #$10
 .done
   PLB : PLP
+  RTL
+}
+
+; ---------------------------------------------------------
+; HarborGuard_IsActive
+; C=1 while the Docks dockhand holds the west pier gate: area $30/$31, after the
+; intro, and not (D3 done AND gate-open line seen). In: M=8 (X any width), DBR any.
+; Clobbers A only.
+; ---------------------------------------------------------
+HarborGuard_IsActive:
+{
+  LDA.b $8A : AND.b #$FE : CMP.b #$30 : BNE .no
+  LDA.l GameState : CMP.b #!GameState_KydrogComplete : BCC .no ; intro arrival unaffected
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BEQ .yes
+  LDA.l HarborGuardFlags : AND.b #!HarborGuard_GateOpenSeen : BNE .no
+.yes
+  SEC
+  RTL
+.no
+  CLC
   RTL
 }
 
@@ -388,11 +409,15 @@ Ferryman_Main:
 ; and within $0C px of the guard's Y, Link is pushed back to sprY +/- $0C on the
 ; side he is on (blocks both directions). Within $18 px, the guard speaks once per
 ; $60-frame cooldown: G1 before D3. After D3 he says G3, the "seen" bit is set and
-; he despawns (never staged again, see Ferryman_StageDocksGuard).
+; he walks 1 px/frame to the stop-0 boat tile, then becomes the ferryman there
+; (subtype 0). Later loads stage him only at the boat (Ferryman_StageCurrentArea).
 ; ---------------------------------------------------------
 HarborGuard_Process:
 {
   SEP #$20
+  LDA.w SprAction, X : CMP.b #!HarborGuard_ActWalk : BNE .guarding
+    JMP HarborGuard_WalkToBoat
+.guarding
   LDA.w SprXH, X : XBA : LDA.w SprX, X   ; A16 = guard X
   REP #$20
   EOR.w #$FFFF : SEC : ADC.b $22         ; LinkX - guardX
@@ -434,11 +459,46 @@ HarborGuard_Process:
   STA.l HarborGuardFlags
   LDA.b #!HarborMsg_GuardOpen&$FF : LDY.b #!HarborMsg_GuardOpen>>8
   JSL $05E219
-  LDA.b #$00 : STA.w SprState, X         ; steps aside (despawn)
+  LDA.b #!HarborGuard_ActWalk : STA.w SprAction, X ; walks to his boat next
   RTS
 
 .none
   SEP #$20
+  RTS
+}
+
+; ---------------------------------------------------------
+; HarborGuard_WalkToBoat
+; In: X = sprite slot, DBR=$00, M=8, X=8. One px per frame west to BoatX, then
+; south to BoatY. On arrival he turns into the stop-0 ferryman: subtype 0, idle
+; menu, MiscB=$FF (ProcessState re-reads the stop row), claims Ferryman_SprSlot.
+; ---------------------------------------------------------
+HarborGuard_WalkToBoat:
+{
+  LDA.w SprX, X : CMP.b #!HarborGuard_BoatX : BEQ .south
+    BCC .east
+    DEC.w SprX, X
+    RTS
+.east
+    INC.w SprX, X
+    RTS
+.south
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  CMP.w #!HarborGuard_BoatY : BCS .arrived
+  INC A
+  SEP #$20
+  STA.w SprY, X : XBA : STA.w SprYH, X
+  RTS
+.arrived
+  SEP #$20
+  LDA.b #$00
+  STA.w SprSubtype, X
+  STA.w SprAction, X
+  STA.w SprMiscA, X
+  STA.l Ferryman_MenuState
+  LDA.b #$FF : STA.w SprMiscB, X
+  TXA : STA.l Ferryman_SprSlot
   RTS
 }
 

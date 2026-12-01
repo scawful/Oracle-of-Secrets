@@ -14,7 +14,9 @@ Covers (Docks guard on the shared Ferryman sprite, subtype 1):
   3. Wall: Link is pushed back to guardY +/- $0C inside pier columns 10-13 from
      either side, and is untouched outside them.
   4. Messages: G1 (0x256) before D3 with a cooldown; G3 (0x257) once after D3,
-     which sets HarborGuardFlags bit 0 and despawns the guard.
+     which sets HarborGuardFlags bit 0; then he walks to the stop-0 boat tile
+     (10,20) and becomes the ferryman (one man, scawful 2026-12-01). While he
+     holds the gate the boat-stop ferryman is not staged.
   5. Ferry: F1 (0x258) before D3; F2 (0x259) offer after D3; Yes crosses, No
      shows F3 (0x25A); a forced Yes before D3 stays blocked (real
      Boat_TravelBlocked bytes).
@@ -45,6 +47,7 @@ SLOT = 5
 SPR_Y, SPR_X, SPR_YH, SPR_XH = 0x0D00, 0x0D10, 0x0D20, 0x0D30
 SPR_STATE, SPR_TIMER_A, SPR_SUBTYPE = 0x0DD0, 0x0DF0, 0x0E30
 SPR_MISC_B = 0x0DB0
+SPR_ACTION = 0x0D80
 
 CRYSTALS = 0x7EF37A
 GAME_STATE = 0x7EF3C5
@@ -243,16 +246,29 @@ class HarborGuardGateTests(unittest.TestCase):
             finally:
                 fx.close()
 
-    def test_guard_staging_keeps_ferryman_and_authored_cells(self) -> None:
-        fx = self._fx()
-        try:
-            fx.write(GAME_STATE, 2)
-            fx.write(0x8A, 0x30)
-            self._reload(fx)
-            self.assertEqual(fx.read(CELL_BASE + FERRY_CELL), 0xD1, "ferryman still staged")
-            self.assertEqual(fx.read(CELL_BASE + GUARD_CELL), 0xD1)
-        finally:
-            fx.close()
+    def test_one_man_boat_stop_empty_while_guarding(self) -> None:
+        cases = (
+            # gs, crystals, flags, expect_guard, expect_ferry
+            (2, 0x00, 0x00, True, False),   # before D3: only the gate man
+            (2, 0x40, 0x00, True, False),   # D3 done, G3 not yet seen
+            (2, 0x40, 0x01, False, True),   # after G3: he is at the boat
+            (0, 0x00, 0x00, False, True),   # intro arrival unchanged
+        )
+        for gs, crystals, flags, guard, ferry in cases:
+            fx = self._fx()
+            try:
+                fx.write(GAME_STATE, gs)
+                fx.write(CRYSTALS, crystals)
+                fx.write(HARBOR_FLAGS, flags)
+                fx.write(0x8A, 0x30)
+                self._reload(fx)
+                msg = f"gs={gs} crystals=${crystals:02X} flags=${flags:02X}"
+                self.assertEqual(fx.read(CELL_BASE + GUARD_CELL), 0xD1 if guard else 0x00, msg)
+                self.assertEqual(fx.read(CELL_BASE + FERRY_CELL), 0xD1 if ferry else 0x00, msg)
+            finally:
+                fx.close()
+
+    def test_guard_staging_keeps_authored_cells(self) -> None:
         fx = self._fx()
         try:
             fx.write(GAME_STATE, 2)
@@ -354,22 +370,43 @@ class HarborGuardGateTests(unittest.TestCase):
         finally:
             fx.close()
 
-    def test_g3_after_d3_once_then_guard_gone_and_not_restaged(self) -> None:
+    def test_g3_after_d3_once_then_walks_to_boat_and_becomes_ferryman(self) -> None:
         fx = self._fx()
         try:
             fx.write(GAME_STATE, 2)
             fx.write(CRYSTALS, 0x40)
+            fx.write(HAS_STOP, 1)
+            fx.write(SPR_SLOT_VAR, 0xAA)
             self._set_guard(fx, 0x00B8, 0x0D00)
             self._main(fx)
             self.assertEqual(fx.msgs, [("uncond", MSG_G3)])  # type: ignore[attr-defined]
             self.assertEqual(fx.read(HARBOR_FLAGS) & 0x01, 0x01)
-            self.assertEqual(fx.read(SPR_STATE + SLOT), 0x00, "guard steps aside (despawned)")
-            # Next screen load: gate-open line seen, so he is not staged again.
+            self.assertEqual(fx.read(SPR_STATE + SLOT), 0x09, "he stays, walking")
+            self.assertEqual(fx.read(SPR_ACTION + SLOT), 0x01)
+            frames = 0
+            while fx.read(SPR_SUBTYPE + SLOT) == 0x01 and frames < 200:
+                self._main(fx)
+                frames += 1
+            self.assertLess(frames, 200, "never reached the boat")
+            self.assertEqual(len(fx.msgs), 1, "no lines while walking")  # type: ignore[attr-defined]
+            self.assertEqual(fx.read(SPR_X + SLOT), 0xA0)
+            self.assertEqual(fx.read(SPR_XH + SLOT), 0x00)
+            self.assertEqual(fx.read(SPR_Y + SLOT) | (fx.read(SPR_YH + SLOT) << 8), 0x0D40)
+            self.assertEqual(fx.read(SPR_ACTION + SLOT), 0x00)
+            self.assertEqual(fx.read(SPR_MISC_B + SLOT), 0xFF)
+            self.assertEqual(fx.read(SPR_SLOT_VAR), SLOT, "claims the ferryman slot")
+            # Now he is the ferryman: talking offers F2.
+            fx.write(MENU_STATE, 0x00)
+            self._main(fx)
+            self.assertEqual(fx.msgs[-1], ("solicited", MSG_F2))  # type: ignore[attr-defined]
+            # Next screen load: gate-open line seen, so only the boat stop is staged.
             fx.write(CELL_BASE + GUARD_CELL, 0x00)
+            fx.write(CELL_BASE + FERRY_CELL, 0x00)
             fx.write(0x0FBD, 0x00)
             fx.write(0x1B, 0x00)
             self._reload(fx)
             self.assertEqual(fx.read(CELL_BASE + GUARD_CELL), 0x00)
+            self.assertEqual(fx.read(CELL_BASE + FERRY_CELL), 0xD1)
         finally:
             fx.close()
 
