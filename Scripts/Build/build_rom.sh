@@ -341,6 +341,18 @@ check_menu_icon_sheets() {
 }
 run_check menu_icon_sheets 1 check_menu_icon_sheets
 
+# MC kit sheets: yaze page edits, hand-edit pins (kit_hand_edits.py) and the
+# kit streams kits.asm includes must agree, so no generator output overrides a
+# hand edit in the ROM.
+check_wall_kit_sources() {
+  if [[ -n "${YAZE_PROJECT_FILE:-}" && "${YAZE_PROJECT_CODE_FOLDER:-}" -ef "$repo_root" ]]; then
+    # Pack yaze kit page saves whose sync did not run.
+    python3 "$repo_root/Scripts/Generate/gen_wall_profiles.py" build >/dev/null || return $?
+  fi
+  python3 "$repo_root/Scripts/Generate/gen_wall_profiles.py" build --check
+}
+run_check wall_kit_sources 1 check_wall_kit_sources
+
 # Audited dungeon BG overrides preserve every unallocated tile in the editable base.
 run_check dungeon_bg_sheets 1 python3 "$repo_root/Scripts/Generate/dungeon_bg_overrides.py" \
   --root "$repo_root" --base-rom "$base_rom" --check

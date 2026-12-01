@@ -159,6 +159,15 @@ Arrival_Init:
   STZ.b $9A : STZ.b $9B                   ; no color math, no HDMA
   JSR Opening_HideHUD                     ; only Link and the text on screen
 
+if defined("FORM_ABILITIES_DEFINED")
+  ; The title's WRAM clear (Intro_Clear1kbBlocksOfWRAM, $7EC000-$7EDFFF) runs
+  ; after StartupMasks and leaves FormAnim_Pose = 0. FormAnim_PoseOamHook reads
+  ; anything but $FF as a pose override (pose 0, step 0: standing), and only
+  ; Link's first gameplay tick puts $FF back. This module draws Link before
+  ; that tick, so without this reset the spin frames below never show.
+  JSL FormAbilities_ClearAll|$800000
+endif
+
   STZ.b $5D : STZ.b $4D : STZ.b $4B       ; leave the bed pose
   LDA.b #$03 : STA.b $5B                  ; falling (LinkOAM fall pose)
   LDA.b #$06 : STA.b $5A                  ; spin frames 6-9
