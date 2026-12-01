@@ -459,14 +459,14 @@ class CampaignDirector:
                     return None
             return atlas.underworld_exit_goal(state)
         # Grove and Tree House share $80. Only the western grove entered
-        # through fake room $180 has the south passage back to Kalyxo.
+        # through fake room $180 (or $150, Girl Maku's return) has the south passage back to Kalyxo.
         if (runtime.rom_sha256 in HARBOR_R7_ROMS and state["area"] == 0x80
-                and state["room"] == 0x180 and state["x"] < 256 and state["saved_world"] == 0
+                and state["room"] in (0x180, 0x150) and state["x"] < 256 and state["saved_world"] == 0
                 and ((kind == "area" and target < 0x40) or
                      (kind == "room" and not any(e["room"] == target for e in atlas.available_entrances(state))
                       and any(e["room"] == target and e["area"] < 0x40 for e in atlas.entrances())))):
             return {"kind": "transition", "x": 128, "y": 478, "tolerance": 5, "direction": "down",
-                    "scope": {"indoors": 0, "area": 0x80, "room": 0x180},
+                    "scope": {"indoors": 0, "area": 0x80, "room": state["room"]},
                     "destination": {"indoors": 0, "area": 0x2A}}
         if kind == "area":
             return self.next_area(state, target)
