@@ -646,6 +646,27 @@ def _quantize_mc_orb_16(donor: Image.Image, box: tuple[int, int, int, int], pal_
     return grid
 
 
+def _widen_under_half(grid: kit.Grid, last_row: int = 35, max_scale: float = 1.5) -> None:
+    """Belly-up half (x 96..127, centre line at x 128; drawn V-flipped): the MC
+    underbelly tapers to a narrow V and read thinner than her upright body
+    (scawful 2026-12-01: "the old belly up had the right vision just wasnt wide
+    enough"). Each row is resampled outward from the centre line toward the hover
+    half's width on that row (x 0..31), at most 1.5x so the tail keeps its taper;
+    the wing curls (rows 36+) already match the upright width and stay as drawn."""
+    for y in range(last_row + 1):
+        wu = 32 - next((x for x in range(32) if grid[y][96 + x]), 32)
+        wh = 32 - next((x for x in range(32) if grid[y][x]), 32)
+        wt = min(wh, round(wu * max_scale))
+        if wu == 0 or wt <= wu:
+            continue
+        src = grid[y][96:128]
+        row = [0] * 32
+        for d in range(1, wt + 1):  # d = px from the centre line
+            s = max(1, min(wu, round(d * wu / wt)))
+            row[32 - d] = src[32 - s]
+        grid[y][96:128] = row
+
+
 def build_obj_sheet_grid() -> kit.Grid:
     donor = _load_donor_rgba()
     sp3_rgb = kit.palette_words_to_rgb(GALE_GYORG_SP3_BGR555)
@@ -676,6 +697,7 @@ def build_obj_sheet_grid() -> kit.Grid:
     for y in range(under_full.height):
         for x in range(uw):
             grid[2 + y][128 - uw + x] = under_q[y][x]
+    _widen_under_half(grid)
 
     mini_a = _tight_crop(donor, (652, 186, 675, 212))  # 20x24
     mini_b = _tight_crop(donor, (652, 212, 675, 238))  # 20x24

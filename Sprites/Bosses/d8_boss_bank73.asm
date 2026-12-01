@@ -320,7 +320,7 @@ Manta_BodyHalfW:
 Manta_GaleBodyW:
   db  0, 10, 15, 18, 22, 12 : db  0, 10, 15, 18, 22, 12 ; +0  Hover/Spread
   db  0,  5,  9, 10,  9,  4 : db  0,  2,  4,  6,  8,  9 ; +12 Bank (tilted, narrow)
-  db  0,  7, 10, 14, 21, 18 : db  0,  7, 10, 14, 21, 18 ; +24 Under (belly up)
+  db  0, 10, 14, 18, 22, 18 : db  0, 10, 14, 18, 22, 18 ; +24 Under (belly up, rows widened toward Hover)
 
 ; =========================================================
 ; Entry cinematic (scawful 2026-11-30: "have link fall and then show cinematic
