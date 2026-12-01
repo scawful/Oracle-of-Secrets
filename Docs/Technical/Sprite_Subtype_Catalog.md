@@ -177,8 +177,8 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$77` | 119 | `Sprite_DekuLeaf` | `$00` | — | `LW` | OW $3D | Beach Whirlpool (OW $3D) | Auto-selected when outdoors ($1B=0) on Area $3D; uses Whirlpool tiles ($C4/$C6/$E4/$E6) |
 | `$7A` | 122 | `Sprite_Kydreeok` | `$00` | — | `UW` | Room $00A4 | Kydreeok (Body) | Spawns Left ($00) and Right ($01) $CF KydreeokHead children |
 | `$7B` | 123 | `Sprite_KydrogNPC` | `$00` | `!Sub_KydrogNPC_Default` | `Any` | Any | Kydrog (Cutscene NPC) | Slot 0 $C4/$B3; despawns when $7EF300 != 0 |
-| `$7B` | 123 | `Sprite_KydrogNPC` | `$01` | `!Sub_KydrogNPC_GladeStalfos` | `SpecialOW` | OW $80 | Kydrog Glade Ambush Stalfos | Code-spawned by Kydrog in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1 |
-| `$7B` | 123 | `Sprite_KydrogNPC` | `$02` | `!Sub_KydrogNPC_GladePatrol` | `SpecialOW` | OW $80 | Kydrog Glade Patrol Stalfos | Code-spawned patrol Stalfos in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1 |
+| `$7B` | 123 | `Sprite_KydrogNPC` | `$01` | `!Sub_KydrogNPC_GladeStalfos` | `SpecialOW` | OW $80 | Kydrog Glade Ambush Stalfos | Code-spawned by Kydrog in Forest Glade ($80) |
+| `$7B` | 123 | `Sprite_KydrogNPC` | `$02` | `!Sub_KydrogNPC_GladePatrol` | `SpecialOW` | OW $80 | Kydrog Glade Patrol Stalfos | Code-spawned patrol Stalfos in Forest Glade ($80) |
 | `$86` | 134 | `Sprite_DekuBaba` | `$00` | `!Sub_DekuBaba_Enemy` | `Any` | Any | Deku Baba (Kalyxo Bush) | 6 HP; Gust Jar pullable; universal SP1 bush + SP4 head; NMI SP2 $84-$8E/$AA-$BB; 0 CGRAM writes |
 | `$86` | 134 | `Sprite_DekuStickDrop` | `$01` | `!Sub_DekuBaba_StickDrop` | `Any` | Any | Deku Stick Drop | Harmless bouncing pickup; Page-0 resident tile $1A (0 VRAM); adds +1 to $7EF395 (cap 10) |
 | `$88` | 136 | `Sprite_Manhandla` | `$00` | — | `UW` | Room $005A | Manhandla (D1 Boss) | Room $005A loads Manhandla graphics/palette via Graphics_Transfer; do not hand-place child subtypes |
