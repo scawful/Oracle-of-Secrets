@@ -186,7 +186,8 @@ Sprite_EonScrub_Main:
     .no_collision
 
     JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
-      ; Apply force in the opposite direction
+      ; Apply force in the opposite direction and keep nut alive through sword deflect
+      LDA.b #$FF : STA.w SprHealth, X
       LDA #-16 : STA.w SprYSpeed, X
     .no_damage
     RTS
