@@ -1209,20 +1209,26 @@ Sprite_D8Boss_Draw:
 ; Sanctuary cloud): eye 1, Gale 10 (+ its core while staggered), pad 6 of its 12 slots.
 Manta_DrawCarrierBehindLink:
 {
-  JSR Manta_BehindId : BEQ .out
-  PHA
-  TAY : LDA.w .bytes-1, Y
+  JSR Manta_BehindId : BNE .carrier
+    LDA.b #12 : JMP Manta_DrawPuffsBehindLink ; region B: 12 slots
+  .carrier
+  PHA                                  ; carrier id
+  TAY : LDA.w .bytes-1, Y : PHA
   JSL $0DBA84|$800000                  ; SpriteDraw_AllocateOAMFromRegionB
   STZ.b $0D
-  PLA : DEC A : BEQ .eye
+  PLA : LSR #2 : EOR.b #$FF : SEC : ADC.b #12 ; slots left for puffs over Link
+  PLY
+  PHA
+  TYA : DEC A : BEQ .eye
   DEC A : BEQ .gale
-    JMP Manta_DrawCloudPad
+    JSR Manta_DrawCloudPad : BRA .puffs
   .gale
-    LDA.b #$01 : JMP Manta_DrawOneManta
+    LDA.b #$01 : JSR Manta_DrawOneManta : BRA .puffs
   .eye
-    LDA.b #$00 : JMP Manta_DrawOneManta
-  .out
-  RTS
+    LDA.b #$00 : JSR Manta_DrawOneManta
+  .puffs
+  PLA
+  JMP Manta_DrawPuffsBehindLink
   .bytes : db $04, $2C, $18                ; eye 1, Gale 10 + core 1, pad 6
 }
 
@@ -1350,7 +1356,15 @@ Manta_PickPoseTile:
   LDA.b #!MPose_Hover : RTS
 }
 
+; Armor puffs draw at OBJ priority 1 (behind Link). One over Link waits for
+; the region-B pass after his OAM (Manta_DrawPuffsBehindLink): drawn here in
+; region A it would win the sprite-vs-sprite test over him and then lose to
+; the Mother's BG2 tiles, so her deck showed through his body (scawful
+; 2026-12-01: "little invisible sprite action over links head").
 Manta_DrawActivePuffs:
+  STZ.b $0B                            ; region A: puffs clear of Link
+; $0B bit 7 set = region-B pass: only puffs over Link, at most $0A of them.
+Manta_DrawPuffsPass:
 {
   PHX : PHY
   LDY.b #$00
@@ -1386,6 +1400,12 @@ Manta_DrawActivePuffs:
     STA.b $08
 
     TYA : ASL A : TAX
+    JSR Manta_PuffNearLink
+    LDA.b #$00 : ROR A                 ; $80 = over Link
+    EOR.b $0B : BMI .next              ; the other pass draws it
+    BIT.b $0B : BPL +
+      LDA.b $0D : CMP.b $0A : BCS .next ; region B used up: hidden behind him
+    +
     REP #$20
     LDA.l Manta_PuffX, X : SEC : SBC.w #8 : SEC : SBC.b $E2 : STA.b $04
     LDA.l Manta_PuffY, X : SEC : SBC.w #8 : SEC : SBC.b $E8 : STA.b $06
@@ -1394,6 +1414,43 @@ Manta_DrawActivePuffs:
     .next
     INY : CPY.b #$06 : BCS + : BRL .loop : +
   PLY : PLX
+  RTS
+}
+
+; X = puff index * 2. Carry set = the puff's 16x16 box overlaps Link's body
+; (16 x 24 px from $22/$20). M=8 in/out; A changed, X/Y kept.
+Manta_PuffNearLink:
+{
+  REP #$20
+  LDA.l Manta_PuffX, X : SEC : SBC.b $22 : SEC : SBC.w #$0008 ; puff centre - his centre
+  CLC : ADC.w #16 : CMP.w #32 : BCS .no
+  LDA.l Manta_PuffY, X : SEC : SBC.b $20 : SEC : SBC.w #$000C
+  CLC : ADC.w #20 : CMP.w #40 : BCS .no
+  SEP #$20 : SEC : RTS
+  .no
+  SEP #$20 : CLC : RTS
+}
+
+; A = region-B slots left after the carrier. Draws the armor puffs over Link
+; there (after his OAM, so he stays in front) and hides the slots it took but
+; did not fill. M=8 X=8.
+Manta_DrawPuffsBehindLink:
+{
+  STA.b $0A : BEQ .out
+  ASL #2
+  JSL $0DBA84|$800000                  ; SpriteDraw_AllocateOAMFromRegionB
+  STZ.b $0D
+  LDA.b #$80 : STA.b $0B
+  JSR Manta_DrawPuffsPass
+  LDA.b $0D : CMP.b $0A : BCS .out
+  ASL #2 : INC A : TAY
+  LDA.b $0A : ASL #2 : STA.b $00
+  LDA.b #$F0
+  .hide
+    STA.b ($90), Y
+    INY #4
+    CPY.b $00 : BCC .hide
+  .out
   RTS
 }
 
