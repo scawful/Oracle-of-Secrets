@@ -122,6 +122,8 @@ def _build_compiled_rom() -> tuple[bytes, dict[str, int]]:
 
     asm_source = f"""
 lorom
+!DISABLE_DUNGEON = 0
+!DISABLE_ITEMS   = 0
 incsrc "Config/feature_flags.asm"
 incsrc "Core/sram.asm"
 incsrc "Core/symbols.asm"
@@ -149,6 +151,7 @@ BossKit_FxAtOffset                        = $30FE50
 Sprite_Move                               = $30FE60
 Sprite_BounceFromTileCollision            = $30FE70
 Link_SetupHitBox                          = $30FE80
+RocsCape_ApplyUpdraftBoost                = $30FE90
 NewMainSprFunction                        = $308000
 NewSprPrepFunction                        = $308010
 NewSprRoutinesLong                        = $309000
@@ -178,29 +181,14 @@ Test_CallWolfosApply:
   PLB
   RTL
 
-; Real Sprites/Bosses/d8_boss.asm (places code $2EB800..$2EBFFF, Stage1 $2BE000, Stage2+/Death $2EC000)
+; Real Sprites/Bosses/d8_boss.asm (places code $2EB800..$2EBFFF, static 8 KiB art $2EC000..$2EE03F, helpers/draw $2EE040..$2EFFFF)
 org $2C8000
 incsrc "Sprites/Bosses/d8_boss.asm"
 pushpc
 org $2EBEE0
-Test_CallD8LoadStage3:
+Test_CallD8LoadPalettes:
   PHB : PHK : PLB
-  JSR D8Boss_LoadStage3Gfx
-  PLB
-  RTL
-Test_CallD8LoadDeath:
-  PHB : PHK : PLB
-  JSR D8Boss_LoadDeathGfx
-  PLB
-  RTL
-Test_CallD8Open:
-  PHB : PHK : PLB
-  JSR D8Boss_Open
-  PLB
-  RTL
-Test_CallD8Recoil:
-  PHB : PHK : PLB
-  JSR D8Boss_Recoil
+  JSR D8Boss_LoadPalettes
   PLB
   RTL
 assert pc() <= $2EC000
@@ -217,6 +205,10 @@ pullpc
         # Preimage asserted at $008B25: LDA.w $0AF4 : BEQ $008B50
         rom[lorom_pc(ADDR_NMI_8B25) : lorom_pc(ADDR_NMI_8B25) + 5] = bytes.fromhex(
             "ADF40AF026"
+        )
+        # Preimage asserted at $00F870: STA.w $0124 : SEP #$20 : RTL
+        rom[lorom_pc(0x00F870) : lorom_pc(0x00F870) + 6] = bytes.fromhex(
+            "8D2401E2206B"
         )
         rom_path.write_bytes(rom)
 
@@ -583,18 +575,18 @@ class TestMidframeNmiUploads(unittest.TestCase):
 
         d8_src = (ROOT / "Sprites/Bosses/d8_boss.asm").read_text(encoding="utf-8")
         load_gfx = strip_comments(
-            d8_src[d8_src.index("D8Boss_LoadGfx:") : d8_src.index("D8Boss_LoadStage3Gfx:")]
+            d8_src[d8_src.index("D8Boss_LoadGfx:") : d8_src.index("D8Boss_LoadPalettes:")]
         )
         self.assertNotIn("LDX.b #$0F : STX.w $2100", load_gfx)
         self.assertIn("LDX.b $13 : STX.w $2100", load_gfx)
-        stage3_fn = strip_comments(
-            d8_src[d8_src.index("D8Boss_LoadStage3Gfx:") : d8_src.index("D8Boss_LoadDeathGfx:")]
+        load_pal = strip_comments(
+            d8_src[d8_src.index("D8Boss_LoadPalettes:") : d8_src.index("D8Boss_CodeEnd:")]
         )
-        death_fn = strip_comments(
-            d8_src[d8_src.index("D8Boss_LoadDeathGfx:") : d8_src.index("D8Boss_LoadPalette:")]
+        self.assertNotIn("$2100", load_pal)
+        d8_draw_src = strip_comments(
+            (ROOT / "Sprites/Bosses/d8_boss_draw.asm").read_text(encoding="utf-8")
         )
-        self.assertNotIn("$2100", stage3_fn)
-        self.assertNotIn("$2100", death_fn)
+        self.assertNotIn("$2100", d8_draw_src)
 
         gs_src = (ROOT / "Items/goldstar.asm").read_text(encoding="utf-8")
         gs_xfer = strip_comments(
@@ -673,6 +665,10 @@ class TestMidframeNmiUploads(unittest.TestCase):
         self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x01)
 
     def test_d8boss_loadgfx_restores_inidispq_and_clears_nmi_state(self) -> None:
+        sheet_expected = (ROOT / "Sprites/Bosses/twin_cloud_mantas.4bpp").read_bytes()
+        bg2_expected = (ROOT / "Sprites/Bosses/solar_manta_bg2.4bpp").read_bytes()
+        self.assertEqual(len(sheet_expected), 8192)
+        self.assertEqual(len(bg2_expected), 1792)
         for shadow in (0x06, 0x0F, 0x80):
             h = self.make()
             h.put(INIDISPQ, shadow)
@@ -682,7 +678,15 @@ class TestMidframeNmiUploads(unittest.TestCase):
             h.call_jsl("D8Boss_LoadGfx")
             self.assertEqual(h.inidisp_writes, [0x80, shadow])
             self.assertEqual(h.get(D8BOSS_NMI_STATE), 0x00)
-            self.assertEqual(len(h.dma_transfers), 3)
+            self.assertEqual(len(h.dma_transfers), 2)
+            vmadd, _, count = h.dma_transfers[0]
+            self.assertEqual(vmadd, 0x5000)
+            self.assertEqual(count, 8192)
+            self.assertEqual(bytes(h.vram[0xA000:0xC000]), sheet_expected)
+            vmadd2, _, count2 = h.dma_transfers[1]
+            self.assertEqual(vmadd2, 0x3400)
+            self.assertEqual(count2, 1792)
+            self.assertEqual(bytes(h.vram[0x6800:0x6F00]), bg2_expected)
 
         # Non-boss room ($95) is a clean no-op
         h2 = self.make()
@@ -694,83 +698,20 @@ class TestMidframeNmiUploads(unittest.TestCase):
         self.assertEqual(h2.dma_transfers, [])
         self.assertEqual(h2.get(D8BOSS_NMI_STATE), 0x01)
 
-    def test_d8boss_stage3_and_death_nmi_streaming_bit_exact_no_midframe_blank(self) -> None:
-        break2_expected = (
-            (ROOT / "Sprites/Bosses/d8_boss_row6_b2.bin").read_bytes()
-            + (ROOT / "Sprites/Bosses/d8_boss_stage3.bin").read_bytes()
-            + (ROOT / "Sprites/Bosses/d8_boss_rowE_b2.bin").read_bytes()
-        )
-        death_expected = (ROOT / "Sprites/Bosses/d8_boss_death.bin").read_bytes()
-        self.assertEqual(len(break2_expected), 5120)
-        self.assertEqual(len(death_expected), 2208)
-
+    def test_d8boss_zero_midfight_vram_streaming_required(self) -> None:
         h = self.make()
         h.put(INIDISPQ, 0x0F)
         h.put(INDOORS, 0x01)
         h.put(ROOM_ID_LO, 0x96)
         h.put(ROOM_ID_HI, 0x00)
-
-        # Phase 3 / Break 2: 20 VBlank stages x 256 B = 5,120 B to VRAM $5600..$5FFF
-        h.call_jsl("Test_CallD8LoadStage3")
+        h.call_jsl("Test_CallD8LoadPalettes")
         self.assertEqual(h.inidisp_writes, [])
         self.assertEqual(h.dma_transfers, [])
-        self.assertEqual(h.get(D8BOSS_NMI_STATE), 0x80)
-
-        for frame in range(20):
-            h.clear_monitors()
-            cont = h.run_nmi_8b25(gamemode=0x07)
-            self.assertEqual(cont, ADDR_NMI_8B50)
-            self.assertEqual(h.inidisp_writes, [])
-            self.assertEqual(len(h.dma_transfers), 1)
-            vmadd, _, count = h.dma_transfers[0]
-            self.assertEqual(vmadd, 0x5600 + frame * 0x0080)
-            self.assertEqual(count, 256)
-
-        self.assertEqual(h.get(D8BOSS_NMI_STATE), 0x01)
-        self.assertEqual(bytes(h.vram[0xAC00:0xC000]), break2_expected)
-
-        # Death: 8 x 256 B + 1 x 160 B = 2,208 B to VRAM $5000..$544F
-        h.clear_monitors()
-        h.call_jsl("Test_CallD8LoadDeath")
-        self.assertEqual(h.inidisp_writes, [])
-        self.assertEqual(h.dma_transfers, [])
-        self.assertEqual(h.get(D8BOSS_NMI_STATE), 0xC0)
-
-        for frame in range(9):
-            h.clear_monitors()
-            cont = h.run_nmi_8b25(gamemode=0x07)
-            self.assertEqual(cont, ADDR_NMI_8B50)
-            self.assertEqual(h.inidisp_writes, [])
-            self.assertEqual(len(h.dma_transfers), 1)
-            vmadd, _, count = h.dma_transfers[0]
-            self.assertEqual(vmadd, 0x5000 + frame * 0x0080)
-            self.assertEqual(count, 160 if frame == 8 else 256)
-
-        self.assertEqual(h.get(D8BOSS_NMI_STATE), 0x02)
-        self.assertEqual(bytes(h.vram[0xA000:0xA8A0]), death_expected)
-
-        # Pre-staging integration check: D8Boss_Open credit #2 on stage 1 immediately
-        # arms Break2 NMI stream cleanly before 32-frame D8Boss_Recoil starts.
-        h2 = self.make()
-        h2.put(INIDISPQ, 0x0F)
-        h2.put(INDOORS, 0x01)
-        h2.put(ROOM_ID_LO, 0x96)
-        h2.put(SPR_ACTION + 0, 0x03)  # Open
-        h2.put(SPR_MISCA + 0, 0x01)   # Stage 1 -> finishing Stage 1 queues Stage 3
-        h2.put(SPR_MISCB + 0, 0x01)   # 1 prior hit -> next credit hits quota 2
-        h2.stubs[self.labels["Sprite_CheckDamageFromPlayer"]] = lambda fx: setattr(fx.cpu, "c", True)
-        h2.call_jsl("Test_CallD8Open", x=0)
-        self.assertEqual(h2.get(SPR_ACTION + 0), 0x04)  # Recoil
-        self.assertEqual(h2.get(D8BOSS_NMI_STATE), 0x80)
-        self.assertEqual(h2.inidisp_writes, [])
-
-        # Leaving room $96 aborts active D8Boss stream cleanly
-        h2.put(ROOM_ID_LO, 0x95)
-        h2.clear_monitors()
-        cont = h2.run_nmi_8b25(gamemode=0x07)
+        self.assertEqual(h.get(D8BOSS_NMI_STATE), 0x00)
+        cont = h.run_nmi_8b25(gamemode=0x07)
         self.assertEqual(cont, ADDR_NMI_8B50)
-        self.assertEqual(h2.dma_transfers, [])
-        self.assertEqual(h2.get(D8BOSS_NMI_STATE), 0x00)
+        self.assertEqual(h.inidisp_writes, [])
+        self.assertEqual(h.dma_transfers, [])
 
     def test_goldstar_eliminates_4212_spinwait_and_streams_in_1_nmi(self) -> None:
         gfx_d680 = self.rom[lorom_pc(self.labels["GFX_D680"]) : lorom_pc(self.labels["GFX_D680"]) + 32]

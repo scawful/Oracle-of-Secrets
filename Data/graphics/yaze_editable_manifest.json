@@ -9387,6 +9387,77 @@
       }
     },
     {
+      "id": "d8_aether_sandstone",
+      "category": "dungeon_kits",
+      "label": "Wind Tribe Temple \u2014 MC Sandstone Staircase Slots 0 & 2 ($E3-$E4)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d8_aether_sandstone/d8_aether_sandstone_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d8_aether_sandstone/d8_aether_sandstone_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d8_aether_sandstone/d8_aether_sandstone_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d8_aether_sandstone/stairs_row2.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_wind_tribe_stair_kit.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export d8_aether_sandstone",
+      "palette_spec": {
+        "primary": "wind_tribe_stairs_row2",
+        "bgr555_words": [
+          0,
+          5287,
+          8527,
+          8627,
+          12821,
+          16058,
+          22264,
+          27516,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "label": "Wind Tribe Row 2 HI Sandstone Staircases (3BPP indices 0-7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 0 ($0A remap) \u2014 MC Sandstone Stair Jambs & Treads ($E3)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 2 ($E8/$15 remap) \u2014 MC Sandstone Stair Lintels ($E4)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP OOSG World-3 sheets ($E3-$E4, indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
       "id": "maple_event_lw",
       "category": "npcs",
       "label": "Overworld Maple Event LW (Minish Cap Maple by Silverbolt; Bank $6F Slot 1 SP-6)",

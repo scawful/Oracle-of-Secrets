@@ -215,6 +215,16 @@ if defined("COL21_ITEMS_DEFINED")
   JSL Col21Items_RenderOam|$800000
   PLY : PLX
 endif
+if defined("MIRROR_SHIELD_LIGHT_DEFINED")
+  PHX : PHY
+  JSL MirrorLight_RenderOam|$800000
+  PLY : PLX
+endif
+if defined("SKY_D8_GATE_DEFINED")
+  PHX : PHY
+  JSL SkyD8Gate_RenderOam|$800000
+  PLY : PLX
+endif
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_RenderOam|$800000
 endif
@@ -2051,6 +2061,9 @@ endif
 if defined("COL21_ITEMS_DEFINED")
     JSL Col21Items_NmiUpload
 endif
+if defined("MIRROR_SHIELD_LIGHT_DEFINED")
+    JSL MirrorLight_NmiUpload|$800000
+endif
 if defined("PORTAL_V2_DEFINED")
     JSL PortalRod_NmiUpload
 endif
@@ -2149,6 +2162,9 @@ endif
   LDA.w $0ADC : STA.w $4302 ; restore animated BG tile DMA source for $008B5C
   SEP #$20
   PLY : PLX : PLA : PLP
+if defined("MIRROR_SHIELD_LIGHT_DEFINED")
+  JSL MirrorLight_NmiUpload|$800000
+endif
 if defined("PORTAL_V2_DEFINED")
   JSL PortalRod_NmiUpload
 endif

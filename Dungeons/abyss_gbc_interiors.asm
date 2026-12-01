@@ -247,13 +247,30 @@ AbyssGbc_PalWrap:
   LDA.l $7EC005 : BNE .out
   REP #$30
   LDA.l $7E0AA8 : BNE .out
+  ; D8 boss room $0096: the copy would recolour the old room for the frames
+  ; before the scroll; Sprite_D8Boss_Long calls AbyssGbc_CopyBgRows_Long from
+  ; the first scroll frame ($B0 >= 8) instead.
+  LDA.b $A0 : CMP.w #$0096 : BEQ .out
+  JSL AbyssGbc_CopyBgRows_Long
+.out
+  PLP
+  RTL
+}
+
+; Copies BG rows 2-7 from the aux palette buffer to the main one and asks NMI
+; for the upload. Any M/X/DBR; P and X preserved.
+AbyssGbc_CopyBgRows_Long:
+{
+  PHP
+  REP #$30
+  PHX
   LDX.w #$0042
 .copy
   LDA.l $7EC300,X : STA.l $7EC500,X
   INX #2 : CPX.w #$0100 : BCC .copy
   SEP #$20
   INC.b $15
-.out
+  PLX
   PLP
   RTL
 }

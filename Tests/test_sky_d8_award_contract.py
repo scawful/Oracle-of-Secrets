@@ -46,7 +46,7 @@ EXITS = {
     "SkyD8_HeartPrizeTag": {"$01C70E", "$01C742", "$01C749", "$01C74D"},
     "SkyD8_CrystalCollector": {"$08CC48", "$08CC40", "$08C453"},
     "SkyD8_CrystalTilemap": {"$0298A7", "$02989B"},
-    "SkyD8_BossExit": {"$00F96A", "$00F95D"},
+    "SkyD8_BossExit": {"SkyD8_LyraSeaDropExit", "$00F95D"},
     "SkyD8_MaidenFollowerGfx": {"SkyD8_EssenceSpawn", "$1ECD90"},
     "SkyD8_MaidenDraw": {"SkyD8_EssenceDraw", "$1ECE20"},
     "SkyD8_MaidenSpeech": {"SkyD8_EssenceSpeech", "$1ECED2"},
@@ -425,13 +425,10 @@ class SkyAwardModel(unittest.TestCase):
 
     # --- PrepareDungeonExitFromBossFight ($00F959) --------------------------
 
-    def test_boss_exit_sky_selects_room_90_crystal_victory(self):
+    def test_boss_exit_sky_routes_to_lyra_sea_drop(self):
         target, machine = self.execute("SkyD8_BossExit", wram())
-        self.assertEqual(target, "$00F96A")
-        self.assertEqual(machine.writes, {0x00A0: 0x90})
-        self.assertEqual((machine.memory[0x00A1], machine.acc()), (0x00, 0x90))
-        self.assertNotIn(machine.acc(), (0x20, 0x0D), "not an Agahnim exit")
-        self.assertGreaterEqual(machine.x, 0x03, "CPX #$03 at $00F9BF -> module $16")
+        self.assertEqual(target, "SkyD8_LyraSeaDropExit")
+        self.assertEqual(machine.writes, {})
         self.assertFalse(set(range(0x00F92D, 0x00F945)) & set(machine.reads))
 
     def test_boss_exit_legacy_keeps_native_search(self):

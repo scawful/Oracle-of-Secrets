@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x25C",
-  "next_append_id": "0x25D",
+  "current_expanded_end": "0x261",
+  "next_append_id": "0x262",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -389,6 +389,14 @@
       "expected_content": "authored",
       "owner": "act1-ranch-hints",
       "purpose": "Toto Ranch hints (scawful 2026-12-01 picks A/A): Ranch Dairy Hand day+night line 0x25B (replaces placeholders $0019/$00AD), Talon pre/post-trade line 0x25C (replaces placeholder $0019)."
+    },
+    {
+      "start": "0x25D",
+      "end": "0x261",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "act1-bunny-hood-roundup",
+      "purpose": "Toto Ranch Bunny Hood Cucco roundup + Running Man rematch provisional text (scawful 2026-11-28, decisions.org): Ranch Hand ask 0x25D, progress 0x25E, reward 0x25F, thanks 0x260, Running Man rematch 0x261."
     }
   ]
 }

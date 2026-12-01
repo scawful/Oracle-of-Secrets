@@ -43,7 +43,7 @@ AbyssGbcEnm_Sheet_A1: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_a1.
 AbyssGbcEnm_Sheet_B0: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_b0.lz2"
 AbyssGbcEnm_Sheet_BC: incbin "Data/graphics/editable/abyss_gbc_enemies/sheet_bc.lz2"
 AbyssGbcEnm_Bank70End:
-assert pc() <= $710000, "AbyssGbcEnm Bank $70 compressed sheets exceeded $70FFFF"
+assert pc() <= $70C000, "AbyssGbcEnm Bank $70 compressed sheets exceeded $70BFFF"
 
 org $6F8000 ; @manifest-org-bank=$6F
 AbyssGbcEnm_Bank6FDataStart:

@@ -246,7 +246,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$C1` | 193 | `Sprite_DarkLink` | `$00` | `!Sub_DarkLink_Boss` | `UW` | Any | Dark Link (Boss) | Custom boss; spawns Sword hitbox ($01) and Ganon shadow controller ($05) |
 | `$C1` | 193 | `Sprite_DarkLink` | `$01` | `!Sub_DarkLink_SwordChild` | `UW` | Any | Dark Link (Sword Hitbox Child) | Dynamically spawned sword child; do not hand-place |
 | `$C1` | 193 | `Sprite_DarkLink` | `$05` | `!Sub_DarkLink_GanonShadow` | `UW` | Any | Dark Link (Ganon Shadow Phase) | Dynamically spawned Ganon controller child; do not hand-place |
-| `$C3` | 195 | `Sprite_D8SkyBoss` | `$00` | — | `UW` | Room $0096 | D8 Sky Boss (Room $0096) | Room $0096; Bank $2E ($2EB800); 3-stage Somaria socket fight |
+| `$C3` | 195 | `Sprite_D8SkyBoss` | `$00` | — | `UW` | Room $0096 | Twin Cloud Mantas (Room $0096) | Room $0096; Bank $2E ($2EB800); Intro blowout + Gust Jar armor strip + Mirror Shield stun + Rocs Cape punish -> 8th Essence & Lyra Sea KORL catch |
 | `$C8` | 200 | `Sprite_GreatFairy` | `$00` | `!Sub_GreatFairy_VanillaFountain` | `Any` | Rooms $008/$02C/$114-$116/$72 | Green Great Fairy (Vanilla Fountain) | Preserves 100% vanilla healing & Wishing Pond with native 3BPP emerald 29x48 art (spr39/$AC cols 10-15: $8A-$8E/$AA-$AE; 0 NMI DMA); syncs OBJ5 C1-C7 |
 | `$C8` | 200 | `Sprite_GreatFairy` | `$01` | `!Sub_GreatFairy_Blessing` | `Any` | Any | Green Great Fairy (Blessing) | Place in any room/OW; solicited dialogue (GreatFairy_CustomMsgTable default $015A) + full HP/Magic + chime |
 | `$C8` | 200 | `Sprite_GreatFairy` | `$02` | `!Sub_GreatFairy_CustomEvent` | `Any` | Any | Green Great Fairy (Custom Event) | Extensible story/reward slot; sets SprMiscB=1 on talk + full HP/Magic restore |

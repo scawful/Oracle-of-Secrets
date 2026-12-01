@@ -78,6 +78,7 @@ Sprite_Loomi_IsAllowedLocation:
     LDA.b $A0
     CMP.w #$00F7 : BEQ .yes16    ; Wind Tribe Temple 1F Sanctuary
     CMP.w #$0065 : BEQ .yes16    ; Optional Wind Tribe 2F Observatory
+    CMP.w #$013F : BEQ .yes16    ; Wind Tribe 4F Rescue Peak
     CMP.w #$0129 : BCC .no16
     CMP.w #$012E : BCC .yes16    ; OOSR Loomi Homes Interiors ($0129..$012D)
   .no16
@@ -132,7 +133,15 @@ Sprite_Loomi_Prep:
   .causeway_8e
     LDA.b #$06 : BRA .store_sub  ; Sun-Gold Lakitu Cloud-Rider Crossroads Guide
   .indoor_default
-    LDA.b #$00 : BRA .store_sub  ; Sky-Blue Loomi Emissary (Room $00F7)
+if defined("SKY_D8_GATE_DEFINED")
+    JSL SkyLoomi_ResolveIndoorPrep|$800000
+    CMP.b #$FF : BNE .store_sub
+      STZ.w SprState, X
+      PLB : RTL
+else
+    LDA.b #$00
+endif
+    BRA .store_sub
   .fallback_hash
     LDA.b $00 : CLC : ADC.b $01 : AND.b #$03
 
@@ -149,6 +158,11 @@ Sprite_Loomi_Prep:
   STA.w SprFrame, X
   ; Seed hover/wave phase from X tile so nearby Loomi bob naturally out of sync
   LDA.w SprX, X : LSR #2 : STA.w SprMiscC, X
+  ; Sprite_Loomi_Long draws (Sprite_PrepOamCoord) before Sprite_CheckActive, and
+  ; vanilla PrepOamCoord ($06E485) kills a sprite >$40 px horizontally offscreen
+  ; unless $0CAA bit 7 is set (!Persist only covers vertical). Room $013F places
+  ; the Emissary 384 px east of the SW arrival camera, so deactivate instead.
+  LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
   ; Lakitu Cloud-Riders ($04..$06) suppress ground shadow ($0E60 bit 4 = 0)
   TYA : CMP.b #$04 : BCC .ground
   CMP.b #$07 : BCS .ground
@@ -216,6 +230,10 @@ Sprite_Loomi_Main:
 
   ; Gentle wave/idle cadence (every 32 frames)
   LDA.w SprMiscC, X : LSR #5 : AND.b #$01 : STA.w SprFrame, X
+
+if defined("SKY_D8_GATE_DEFINED")
+  JSL SkyLoomi_Interact|$800000
+endif
   RTS
 
   .dir_map

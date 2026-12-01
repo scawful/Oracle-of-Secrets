@@ -463,11 +463,14 @@ OOSR_ResolveStairSlot:
 OOSR_StairOverrides:
   dw $00FD : db $03 : dw $013C ; Intro Docks (0x0FD stair2 -> 0x13C; preserves stair0/1 $ED)
   dw $0022 : db $02 : dw $0135 ; HoS Root Nexus (0x022 stair1 -> 0x135; preserves stair0 $12)
-  dw $0065 : db $01 : dw $012E ; Wind Tribe Temple (0x065 stair0 -> 0x12E; preserves hole $66)
+  dw $00F7 : db $01 : dw $012E ; Wind Tribe 1F -> 2F (0x0F7 stair0 -> 0x12E)
+  dw $012E : db $01 : dw $013B ; Wind Tribe 2F -> 3F (0x12E stair0 -> 0x13B; preserves stair1 $F7)
+  dw $013B : db $01 : dw $012E ; Wind Tribe 3F -> 2F (0x13B stair0 -> 0x12E)
+  dw $013B : db $00 : dw $012E ; Wind Tribe 3F hole -> 2F (0x13B hole -> 0x12E safety)
   dw $00CC : db $02 : dw $012F ; Glacia Fire Rod Gallery (0x0CC stair1 -> 0x12F)
   dw $00BB : db $01 : dw $012F ; Glacia Maiden Threshold (0x0BB stair0 -> 0x12F)
-  ; 10 reserved expansion slots + terminator (52 bytes)
-  fillbyte $FF : fill 52
+  ; 7 reserved expansion slots + terminator (37 bytes)
+  fillbyte $FF : fill 37
 
 OOSR_Stairs_Bank6C_End:
 print "OOSR Stairs Bank6C Free Space ($6CA000): ", dec($6CA000-OOSR_Stairs_Bank6C_End), " bytes"

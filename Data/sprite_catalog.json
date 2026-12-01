@@ -3017,7 +3017,7 @@
       "asm_names": [
         "Sprite_D8SkyBoss"
       ],
-      "yaze_label": "D8 Sky Boss (Room $0096)",
+      "yaze_label": "Twin Cloud Mantas (Room $0096)",
       "group": "d8_boss",
       "paths": [
         "Sprites/Bosses/d8_boss.asm",
@@ -3032,10 +3032,10 @@
           "subtype_hex": "$00",
           "world_scope": "UW",
           "room_scope": "Room $0096",
-          "display_label": "D8 Sky Boss (Room $0096)",
+          "display_label": "Twin Cloud Mantas (Room $0096)",
           "subtype_const": "",
-          "notes": "D8 Sky Temple 3-stage Somaria boss (d8_boss.asm locally equates Sprite_D8Boss=$C3)",
-          "placement_notes": "Room $0096; Bank $2E ($2EB800); 3-stage Somaria socket fight"
+          "notes": "D8 Sky Temple Twin Cloud Mantas boss (Solar Gold + Gale Azure; Hardware Option A)",
+          "placement_notes": "Room $0096; Bank $2E ($2EB800); Intro blowout + Gust Jar armor strip + Mirror Shield stun + Rocs Cape punish -> 8th Essence & Lyra Sea KORL catch"
         }
       ]
     },
@@ -5726,7 +5726,7 @@
     "184": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
     "190": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "193": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
-    "195": "D8 Sky Boss (Room $0096)",
+    "195": "Twin Cloud Mantas (Room $0096)",
     "200": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",
     "203": "Kydrog (D7 Boss)",
     "204": "Booki",
@@ -5800,7 +5800,7 @@
     "0xB8": "Zora Princess (Legacy Room $0105) / Sea Zora (Kalyxo / Lyra) / Eon Zora (Abyss) (+6 more)",
     "0xBE": "Big Tektite (Abyss Mini-Boss) / GBC Dodongo (Abyss Mini-Boss) / GBC Kholdstare (Abyss Mini-Boss) / GBC Gleeok (Abyss Mini-Boss)",
     "0xC1": "Dark Link (Boss / Sword Hitbox Child / Ganon Shadow Phase)",
-    "0xC3": "D8 Sky Boss (Room $0096)",
+    "0xC3": "Twin Cloud Mantas (Room $0096)",
     "0xC8": "Green Great Fairy (Vanilla Fountain / Blessing / Custom Event)",
     "0xCB": "Kydrog (D7 Boss)",
     "0xCC": "Booki",
