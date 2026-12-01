@@ -125,6 +125,10 @@ CHEST_TABLE_RECORDS = 168
 
 A7_OBJ_START_PC = 0x13F100
 A7_OBJ_END_PC = 0x13FFEF
+# Expanded rooms $140-$14F (Dungeons/expanded_rooms.asm): $22:FE20 obj, $22:FE50 door ptrs.
+EXT_OBJ_PTR_TABLE_PC = 0x117E20
+EXT_DOOR_PTR_TABLE_PC = 0x117E50
+EXT_ROOM_COUNT = 16
 HEADER_ALLOC_START_PC = 0x113680
 HEADER_ALLOC_END_PC = 0x114000
 
@@ -183,19 +187,69 @@ def _resume_bank29_cursor(buf: bytearray) -> int:
     return max_end
 
 
+def _object_stream_end(buf: bytearray, pc: int) -> int:
+    """End PC of an object stream at `pc` (2-byte floor/layout, 3 layers, optional doors)."""
+    pos = pc + 2
+    layer = 0
+    while layer < 3 and pos + 2 <= len(buf):
+        word = struct.unpack_from("<H", buf, pos)[0]
+        pos += 2
+        if word == 0xFFFF:
+            layer += 1
+        elif word == 0xFFF0:
+            while pos + 2 <= len(buf):
+                dw = struct.unpack_from("<H", buf, pos)[0]
+                pos += 2
+                if dw == 0xFFFF:
+                    layer += 1
+                    break
+        else:
+            pos += 1
+    return pos
+
+
+def _door_stream_end(buf: bytearray, pc: int) -> int:
+    pos = pc
+    while pos + 2 <= len(buf):
+        word = struct.unpack_from("<H", buf, pos)[0]
+        pos += 2
+        if word == 0xFFFF:
+            break
+    return pos
+
+
 def _resume_a7_cursor(buf: bytearray) -> int:
+    """First free PC in the Bank $A7 object pool.
+
+    Rooms $140-$14F keep their object and door pointers in the expanded tables
+    at $22:FE20 / $22:FE50 (Dungeons/expanded_rooms.asm), not in the vanilla
+    table. Missing them let the 2026-11-30 write overwrite rooms $14B/$14C.
+    """
     max_end = A7_OBJ_START_PC
-    for r in range(0x140):
-        off = p2.OBJ_PTR_TABLE_PC + r * 3
+
+    def note(pc: int, end: int) -> None:
+        nonlocal max_end
+        if A7_OBJ_START_PC <= pc < A7_OBJ_END_PC and end > max_end:
+            max_end = end
+
+    def read_ptr(off: int) -> int | None:
         snes = buf[off] | (buf[off + 1] << 8) | (buf[off + 2] << 16)
         try:
-            pc = p2.snes_to_pc(snes)
+            return p2.snes_to_pc(snes)
         except ValueError:
-            continue
-        if A7_OBJ_START_PC <= pc < A7_OBJ_END_PC:
-            parsed = p2.parse_room_object_stream(buf, r)
-            if parsed["end_pc"] > max_end:
-                max_end = parsed["end_pc"]
+            return None
+
+    for r in range(0x140):
+        pc = read_ptr(p2.OBJ_PTR_TABLE_PC + r * 3)
+        if pc is not None:
+            note(pc, _object_stream_end(buf, pc))
+    for i in range(EXT_ROOM_COUNT):
+        pc = read_ptr(EXT_OBJ_PTR_TABLE_PC + i * 3)
+        if pc is not None:
+            note(pc, _object_stream_end(buf, pc))
+        pc = read_ptr(EXT_DOOR_PTR_TABLE_PC + i * 3)
+        if pc is not None:
+            note(pc, _door_stream_end(buf, pc))
     return max_end
 
 
