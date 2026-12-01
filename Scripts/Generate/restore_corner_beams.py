@@ -89,7 +89,7 @@ GROUPS = {
     "d3_kalyxo_prison": (("d3_kalyxo_prison", "d3_kalyxo_prison_4f"), (3, 0), "d3_kalyxo_prison"),
     "d3_kalyxo_sewer": (("d3_kalyxo_sewer", "d3_kalyxo_sewer_072"), (3,), "d3_kalyxo_sewer"),
     "s1_shrine_wisdom": (("s1_shrine_wisdom",), (1, 3, 0), "s1_shrine_wisdom"),
-    "zora_dark_v10": (("zora_dark_v10",), (1, 3, 0, 2), "d4_zora_temple"),
+    # zora_dark_v10 (D4) is owned by mitre_kit_corners.py since 2026-12-02 (same as d3_kalyxo_main).
     "d6_goron_timber": (("d6_goron_timber",), (1, 3, 0, 2), "d6_goron_timber"),
 }
 # Chars no kit may take (animated $5D chars, universal floor/chest chars).

@@ -1167,11 +1167,11 @@ WallSel_Data:  ; 8137 words
   dw $1062, $1063, $905C, $905B, $9041, $905A, $9063, $9062
   dw $9041, $905F, $146F, $D474, $144B, $1455, $D475, $D477
   dw $147A, $144C, $1440, $147B, $D47F, $5438, $1445, $1441
-  dw $D43C, $943D, $144B, $1455, $5474, $946F, $144C, $947A
-  dw $5477, $5475, $D438, $547F, $947B, $9440, $143D, $543C
-  dw $9441, $9445, $1440, $1441, $943C, $D43D, $1445, $547B
+  dw $943C, $D43D, $144B, $1455, $5474, $946F, $144C, $947A
+  dw $5477, $5475, $D426, $547F, $947B, $9440, $543D, $143C
+  dw $9441, $9445, $1440, $1441, $D427, $94BA, $1445, $547B
   dw $947F, $1438, $9475, $9477, $547A, $544C, $546F, $9474
-  dw $544B, $5455, $543D, $143C, $9441, $9440, $9438, $147F
+  dw $544B, $5455, $14BA, $5427, $9441, $9440, $9426, $147F
   dw $D47B, $9445, $544C, $D47A, $1477, $1475, $544B, $5455
   dw $1474, $D46F, $14C1, $1455, $144B, $1455, $1445, $14C2
   dw $144C, $144C, $1440, $1441, $14C3, $1456, $1445, $1441
@@ -1890,6 +1890,7 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$00B : STA.l $7EFE00+$00B
   LDA.l read3($0E97F6)-$C0+$010 : STA.l $7EFE00+$010
   LDA.l read3($0E97F6)-$C0+$01D : STA.l $7EFE00+$01D
+  LDA.l read3($0E97F6)-$C0+$026 : STA.l $7EFE00+$026
   LDA.l read3($0E97F6)-$C0+$027 : STA.l $7EFE00+$027
   LDA.l read3($0E97F6)-$C0+$02B : STA.l $7EFE00+$02B
   LDA.l read3($0E97F6)-$C0+$02C : STA.l $7EFE00+$02C
@@ -2016,6 +2017,7 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$0B3 : STA.l $7EFE00+$0B3
   LDA.l read3($0E97F6)-$C0+$0B4 : STA.l $7EFE00+$0B4
   LDA.l read3($0E97F6)-$C0+$0B8 : STA.l $7EFE00+$0B8
+  LDA.l read3($0E97F6)-$C0+$0BA : STA.l $7EFE00+$0BA
   LDA.l read3($0E97F6)-$C0+$0BC : STA.l $7EFE00+$0BC
   LDA.l read3($0E97F6)-$C0+$0BF : STA.l $7EFE00+$0BF
   RTS
@@ -3372,6 +3374,7 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$078
   STA.l $7EFE00+$081
   STA.l $7EFE00+$087
+  STA.l $7EFE00+$0BA
   STA.l $7EFE00+$0C4
   STA.l $7EFE00+$0C8
   STA.l $7EFE00+$0C9
@@ -3384,6 +3387,8 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0F8
   STA.l $7EFE00+$0FB
   LDA.b #$01
+  STA.l $7EFE00+$026
+  STA.l $7EFE00+$027
   STA.l $7EFE00+$038
   STA.l $7EFE00+$03C
   LDX.b #$02
