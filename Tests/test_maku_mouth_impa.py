@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compiled 65816 LakeSNES tests for Slice 1:
-  - Decoupled GladeAmbush_TickCameraPan_Long (!ENABLE_GLADE_AMBUSH = 0)
+  - GladeAmbush_TickCameraPan_Long
   - Old Maku Tree SW $80 smooth camera pan up -> $20 -> mouth-open overlay ($04C6=6) -> pan down
   - Old Maku Tree SW $80 sealed mouth before $20, open persistence after $20, and revisit pan
   - Hall of Secrets Impa (Zelda_AtSanctuary $05EE15 hook) progression dispatch + Impa_SetSpawnPointFlag
@@ -124,13 +124,11 @@ def _build_fixture() -> tuple[bytes, dict[str, int]]:
 !LOG_SPRITES = 0
 !LOG_OVERWORLD = 0
 !DISABLE_SPRITES = 0
-!ENABLE_GLADE_AMBUSH = 0
 !ENABLE_D8_FARORE_GRAPHICS = 0
 !SPECIAL_OVERWORLD_NATIVE = 0
 
 incsrc "Util/macros.asm"
 incsrc "Config/module_flags.asm"
-!ENABLE_GLADE_AMBUSH = 0
 !ENABLE_D8_FARORE_GRAPHICS = 0
 !SPECIAL_OVERWORLD_NATIVE = 0
 incsrc "Core/structs.asm"

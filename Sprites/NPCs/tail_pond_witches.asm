@@ -28,10 +28,9 @@ TailPond_WitchScene:
   BRL .interrupted
   +
   LDA.w SprMiscC,X : BNE .playing
-  LDA.l Crystals : BIT.b #$02 : BNE +
-  RTL
-  +
-  BIT.b #$10 : BEQ +
+  ; Owning the Magic Mushroom (1) or the Powder traded for it (2) arms the
+  ; curse (scawful 2026-11-30), so Deku Link can trade for Powder at once.
+  LDA.l MagicPowder : BNE +
   RTL
   +
   LDA.l DekuMaskQuestDone : ORA.l DekuMask : BNE .done
@@ -126,6 +125,19 @@ TailPond_RestoreForm:
   RTL
 }
 
+; MaskBinding_Tick, cursed Deku form only. The curse keeps two Y items:
+; the Ocarina ($0D) for the Song of Healing and the Magic Powder ($05) for
+; the Ranch Cucco. Out: C set + A = $0303 action, else C clear. Clobbers X.
+TailPond_CursedYAction:
+{
+  LDA.w $0202 : CMP.b #$0D : BEQ .item
+  CMP.b #$05 : BEQ .item
+  CLC : RTL
+.item
+  TAX : LDA.l Menu_ItemIndex, X
+  SEC : RTL
+}
+
 ; Entered on the validated Song of Healing cast, including legacy save
 ; song migration. Learning the song alone does not release the player.
 TailPond_OnHealingCast:
@@ -154,6 +166,34 @@ TailPond_HealCurse:
 .done
   RTL
 }
+
+; Potion shop witch, Witch_DiscussMushroom .give_me_shroom (vanilla 0x4A).
+; Cursed Link who already has the Powder hears hint 2 ($024C) instead.
+; In: A = $4A. Keeps X.
+TailPond_WitchPowderMessage:
+{
+  LDY.b #$00
+  PHA
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BEQ .vanilla
+  LDA.l MagicPowder : CMP.b #$02 : BNE .vanilla
+    PLA
+    LDA.b #$4C : LDY.b #$02
+    BRA .show
+  .vanilla
+  PLA
+  .show
+  JSL Sprite_ShowSolicitedMessage
+  RTL
+}
+
+pushpc
+; Witch_DiscussMushroom .give_me_shroom: LDA #$4A / LDY #$00 / JSL Sprite_ShowSolicitedMessage
+org $05E484 ; @hook module=Sprites name=Witch_CursedPowderHint kind=inline target=TailPond_WitchPowderMessage expected_m=8 expected_x=8
+  assert read1($05E484) == $A9 && read1($05E485) == $4A, "Witch 0x4A message moved"
+  LDA.b #$4A
+  JSL TailPond_WitchPowderMessage
+  NOP #2
+pullpc
 
 ; User-supplied Southern Swamp sheet, Kotake (139,27)-(157,54); identical
 ; indices as the 2026-11-20 Koume/Kotake SP3/SP4 study. Four 16x16 blocks.

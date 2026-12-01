@@ -1582,4 +1582,5 @@ GanondorfFloorGraphics:
 
 print "End of Ganondorf (bank $2A)        ", pc
 assert pc() <= $2B0000, "Ganondorf code left bank $2A"
+assert pc() <= $2AF000, "Ganondorf reached the Dream 0 Zelda sheet at $2AF000 (Sprites/NPCs/dream_wisdom.asm)"
 pullpc

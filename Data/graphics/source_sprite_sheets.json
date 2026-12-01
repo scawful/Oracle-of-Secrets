@@ -56,7 +56,7 @@
     {
       "global_sheet": "0xE3",
       "source": "deku_twilight_mire/gE3.txt",
-      "decoded_sha256": "08927e703c120cdf5aecee097292009c2fb4430d8f028421ebdc2578d2b3a743",
+      "decoded_sha256": "aaf1112bae5691b22e7db1472a93b2cf316e3d2a4bfe527a12592d99cbcf3b95",
       "why": "Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 4 HIGH (SW $A8/$A9): 1:1 MC swamp lilies (0x0A75), ripples, reeds (0x0A74), twilight shore banks, and 5x5 Crimson Pagoda / 4x4 Gnarlwood chars; 100% decoupled from OW $2E/$2F Sheet $2B.",
       "worlds": [
         2
@@ -512,7 +512,7 @@
     {
       "global_sheet": "0xF3",
       "source": "deku_twilight_mire/gF3.txt",
-      "decoded_sha256": "87715ba80c797d3272a3bf0e5f1f8d1dc96d0e34c2fa5f6dc7175c180b499cc8",
+      "decoded_sha256": "bcb03c0a6dd47b29c71be722b1fd6e60eb7e59ae24298dce050e2b888fb26a94",
       "why": "Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 5 HIGH (SW $A8/$A9): deep twilight indigo-teal bog water at $13 (Tile8 $0153 -> @deku-hover-mech hover immunity), 1:1 MC woven timber plinths (0x0AA3/0x0AAD), reeds bottom, twilight shores, and Pagoda/Gnarlwood overflow; 100% decoupled from OW $2E/$2F Sheet $2C.",
       "worlds": [
         2
@@ -548,7 +548,7 @@
     {
       "global_sheet": "0xF4",
       "source": "deku_twilight_mire/gF4.txt",
-      "decoded_sha256": "9f7e95cd2ff0ee73b86c4f6f27fe02aef0653c07d88f8d4f55fd68429fb13e8a",
+      "decoded_sha256": "1215216526b0df7ebee2c94b517b684d3de5bba6965ec3715de77c0b2812eae6",
       "why": "Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 6 LOW (SW $A8/$A9): 1:1 MC Fern Bush (0x0036 at $00/$01/$10/$11), 3x2 Hollow Deku Stump & 1:1 MC Timber Bridges/Woven Deck (Row 3L == Row 3R) preserving base $3E locals.",
       "worlds": [
         2
@@ -594,7 +594,6 @@
       "global_sheet": "0xFC",
       "source": "sprites/gFC_d3_blade_armos.txt",
       "decoded_sha256": "778c98a85d706cca7510072fdfb72cbac57f0b286e92ca9d376f8574853f9488",
-      "flag": "ENABLE_D3_PRISON_SEQUENCE",
       "why": "Kalyxo Castle room $54 Slot 3 (spr $89, W3 Dungeon only): Armos Knight ($1D) preserving all 58 native Armos tiles with room $54 reclaimed Blade tiles in verified-empty slots $CE-$CF/$DE-$DF/$EE-$EF; leaves OOSG W3 $E3-$E6 untouched.",
       "worlds": [
         3

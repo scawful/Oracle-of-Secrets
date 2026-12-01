@@ -6,6 +6,8 @@ This helper does not alter game or save memory.
 """
 from __future__ import annotations
 
+import os
+
 from campaign_motor import choose_action
 from lakesnes_gauntlet import SRAM_FOLLOWER_ID
 
@@ -13,7 +15,13 @@ B68_SHA256 = "9d3dc56473a15a223cea86b4318fc4640e59288b85abf8f23da5f9dcb034584e"
 B72_SHA256 = "1205beaa7392d7c4b3777632235e5c7ce34d2ad57900aeb1ec791f535a257fc8"
 HARBOR_R7_SHA256 = "a6a7f22585d15006104d7201f41b9197216e0e36fe38e2005bc8cd86fc19d4d9"
 HARBOR_MAKU_SHA256 = "fc242b826243749e067b6d816035d197c22f1ee5dc3f8d0a84ef5d987162245d"
-HARBOR_R7_ROMS = frozenset((HARBOR_R7_SHA256, HARBOR_MAKU_SHA256))
+# A newer build with the same harbor layout opts in by SHA-256 (comma list).
+# The route data stays measured against the published harbor rooms.
+EXTRA_HARBOR_ROMS = frozenset(h.strip().lower() for h in
+                              os.environ.get("OOS_CAMPAIGN_HARBOR_ROMS", "").split(",") if h.strip())
+HARBOR_R7_ROMS = frozenset((HARBOR_R7_SHA256, HARBOR_MAKU_SHA256)) | EXTRA_HARBOR_ROMS
+# Maku-era routes (woods, grotto, respawn) accept the same opt-in builds.
+HARBOR_MAKU_ROMS = frozenset((HARBOR_MAKU_SHA256,)) | EXTRA_HARBOR_ROMS
 DOCKS_ROUTE_ROMS = HARBOR_R7_ROMS | {B72_SHA256}
 VILLAGE = 0x23
 HOLE_ROOM = 0x00FE
@@ -37,6 +45,17 @@ WEST_PASSAGE = ((7584, 8060), (7584, 7840), (7584, 7812), (7392, 7804),
 DOCKS_PASSAGE = ((6960, 7760), (6920, 7800), (6880, 7840), (6800, 7840),
                  (6790, 7920), (6800, 7950), (6978, 7950), (6992, 8000),
                  (6992, 8040), (6900, 8032), (6900, 8076), (6772, 8076), (6768, 8090))
+
+
+# Room $FD bench layout (bench at tile row 51, columns 38-43): measured legs
+# from the bench's east side to the south exit gap between the torches.
+FD_BENCH_TILE = 0x7F2000 + 51 * 64 + 40
+FD_BENCH_LEGS = (("down", "y", 8064), ("left", "x", 6936), ("down", "y", 8096), ("left", "x", 6816),
+                 ("up", "y", 8072), ("left", "x", 6780))
+
+
+def fd_bench_layout(runtime) -> bool:
+    return runtime.u8(FD_BENCH_TILE) == 0x02
 
 
 def control(action: str, skill: str, cue: str, expectation: str, hold: int,
@@ -151,6 +170,23 @@ def docks_passage(runtime, state, live, remaining_frames):
                                "Align with the dry path above the pool.", frames, contact_y=contact_y)
             return contact("left", "cross north bank",
                            "Hold Left across the pool's dry north bank.", 64, contact_y=contact_y)
+        if harbor_contact and room == WEST_ROOM and step == 9 and fd_bench_layout(runtime):
+            # Newer rooms put a bench north of the lower corridor and torch
+            # pedestals beside the exit. Pass west of the bench, run the
+            # corridor under the pool, then enter the exit gap from above.
+            x, y = state["x"], state["y"]
+            leg = live.setdefault("bench_leg", 0)
+            while leg < len(FD_BENCH_LEGS):
+                press, axis, target = FD_BENCH_LEGS[leg]
+                here = x if axis == "x" else y
+                remaining = (here - target) if press in ("left", "up") else (target - here)
+                if remaining <= 0:
+                    leg = live["bench_leg"] = leg + 1
+                    continue
+                return contact(press, "cave bench detour", "Walk around the bench and torches to the exit.",
+                               min(64, max(1, remaining * 2 // 3 + 2)), leg=leg, target=target)
+            live["point"] = step = len(points)
+            continue
         if harbor_contact and room == WEST_ROOM and step == 9:
             # Move below the enemy before crossing the lower corridor. The
             # older route turns west first and takes contact damage in this ROM.

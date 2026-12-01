@@ -40,6 +40,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import build_d6_goron_kits as d6b  # noqa: E402
 import build_wave1_dungeon_kits as w1  # noqa: E402
 import gen_wall_profiles as gwp  # noqa: E402
+import interiors_mc_common as imc  # noqa: E402
 import lz2  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
 import sheet_codec  # noqa: E402
@@ -780,6 +781,15 @@ def _write_dfr1_pair(
 ) -> int:
     dfr_dir = MC_KITS_DIR / dfr_subdir
     dfr_dir.mkdir(parents=True, exist_ok=True)
+    # Inter-room stairs: the kit's own Passage_N frame around the vanilla stair
+    # interiors (the md01 stair crops read as a flat slab / mismatched jambs).
+    # The crop tiles stay allocated so tile numbering is unchanged.
+    pas_l, up_l, dn_l = f"{prefix}_Passage_N", f"{prefix}_StairUp_N", f"{prefix}_StairDown_N"
+    if pas_l in stamps_asm and up_l in stamps_asm and dn_l in stamps_asm:
+        up_w, dn_w = imc.vanilla_stair_words(stamps_asm[pas_l])
+        for lab, words in ((up_l, up_w), (dn_l, dn_w)):
+            stamps_asm[lab] = words
+            stamps_json[lab] = {**stamps_json[lab], "words": words}
     native_patterns: dict[str, str] = {}
     for off_hex, base_stamp in native_offsets.items():
         # Alias Steelshutter_* directly to Shutter_* to save 192 B/set cleanly
@@ -997,20 +1007,23 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     c_crw = with_cracks_we(c_sw)
     c_cre = [[None if t is None else d6b._hflip_tile(t) for t in reversed(row)] for row in c_crw]
 
+    # Doors draw on the lavender wall row (Pal 5), not the tan Pal 2 row (scawful 2026-12-01:
+    # "door palette all wrong"; "revert the palette to the lavender for the doors").
+    D3_CASTLE_DOOR_PAL = 5
     c_stamps_raw: dict[str, tuple[list[list[Tile8 | None]], int]] = {
-        "Passage_N": (_make_passage(c_kn, {(3, 2), (3, 3)}, {(2, 2), (2, 3)}), 2),  # type: ignore[arg-type]
-        "Passage_S": (_make_passage(c_ks, {(0, 2), (0, 3)}, {(1, 2), (1, 3)}), 2),  # type: ignore[arg-type]
-        "Passage_W": (_make_passage(c_kw, {(2, 3), (3, 3)}, {(2, 2), (3, 2)}), 2),  # type: ignore[arg-type]
-        "Passage_E": (_make_passage(c_ke, {(2, 0), (3, 0)}, {(2, 1), (3, 1)}), 2),  # type: ignore[arg-type]
-        "Key_W": (c_kw, 2), "Key_E": (c_ke, 2),
-        "Bigkey_N": (_insert_2x2(c_kn, c_bigkey, 2, 2), 2),  # type: ignore[arg-type]
-        "Shutter_N": (_insert_2x2(c_kn, c_shut_ns, 2, 2), 2),  # type: ignore[arg-type]
-        "Shutter_S": (_insert_2x2(c_ks, c_shut_ns, 0, 2), 2),  # type: ignore[arg-type]
-        "Shutter_W": (_insert_2x2(c_kw, c_shut_we, 2, 2), 2),  # type: ignore[arg-type]
-        "Shutter_E": (_insert_2x2(c_ke, c_shut_we, 2, 0), 2),  # type: ignore[arg-type]
-        "StairUp_N": (c_stn, 2),  # type: ignore[dict-item]
-        "StairDown_N": (c_std, 2),  # type: ignore[dict-item]
-        "Grandexit_S": (_quant_mc01_grandexit(mc01), 2),
+        "Passage_N": (_make_passage(c_kn, {(3, 2), (3, 3)}, {(2, 2), (2, 3)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Passage_S": (_make_passage(c_ks, {(0, 2), (0, 3)}, {(1, 2), (1, 3)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Passage_W": (_make_passage(c_kw, {(2, 3), (3, 3)}, {(2, 2), (3, 2)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Passage_E": (_make_passage(c_ke, {(2, 0), (3, 0)}, {(2, 1), (3, 1)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Key_W": (c_kw, D3_CASTLE_DOOR_PAL), "Key_E": (c_ke, D3_CASTLE_DOOR_PAL),
+        "Bigkey_N": (_insert_2x2(c_kn, c_bigkey, 2, 2), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Shutter_N": (_insert_2x2(c_kn, c_shut_ns, 2, 2), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Shutter_S": (_insert_2x2(c_ks, c_shut_ns, 0, 2), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Shutter_W": (_insert_2x2(c_kw, c_shut_we, 2, 2), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Shutter_E": (_insert_2x2(c_ke, c_shut_we, 2, 0), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "StairUp_N": (c_stn, D3_CASTLE_DOOR_PAL),  # type: ignore[dict-item]
+        "StairDown_N": (c_std, D3_CASTLE_DOOR_PAL),  # type: ignore[dict-item]
+        "Grandexit_S": (_quant_mc01_grandexit(mc01), D3_CASTLE_DOOR_PAL),
         "Sealed_W": (c_crw, 5), "Sealed_E": (c_cre, 5),
         "Blasted_W": (c_bw, 5), "Blasted_E": (c_be, 5),
     }
@@ -1019,8 +1032,9 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     )
 
     castle_splices = [
-        {"first": 0, "words": D3_CASTLE_DOORS},
-        {"first": 8, "words": D3_CASTLE_DOORS},
+        # Row 2 = the wall ramp: banner/window frames match the lavender walls (scawful 2026-12-01).
+        {"first": 0, "words": D3_CASTLE_WALLS},
+        {"first": 8, "words": D3_CASTLE_WALLS},
         {"first": 38, "words": D3_CASTLE_LOWER},
         {"first": 53, "words": D3_CASTLE_WALLS},
         {"first": 88, "words": D3_CASTLE_CEIL},

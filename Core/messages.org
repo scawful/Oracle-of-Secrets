@@ -362,17 +362,15 @@ You found the Mirror of Time!
 [V]Eon Abyss and save Farore!
 
 ** 70 - Meadow Blade Kalyxo Castle Telepathy
-[W:02][S:03]As you grasp the hilt,
-[2]a familiar essence stirs[...]
-[3][...] [...] [...][K]
-[V][L], it is I, Farore, bound
-[V]within the Meadow Blade[...]
-[V]Though captive, my spirit aids[K]
-[V]you! Wield this blade to unleash
-[V]bursts of light upon foes!
-[V]This power flows when you are[K]
-[V]in full health. Guard it well
-[V]and press onward, [L][...]
+(Source-owned: Core/farore_meadow_blade_070.asm.)
+[W:02][S:03][L]... can you hear me?
+[2]It is Farore. My voice
+[3]reaches you, not my hand.[K]
+[V]That blade was forged to
+[V]hold the light. While your
+[V]heart is whole, it will[K]
+[V]strike from afar. Keep
+[V]going, [L]. I am waiting.
 
 ** 74 - Roc's Feather
 You got the Roc's Feather!

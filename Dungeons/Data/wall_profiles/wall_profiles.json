@@ -22,7 +22,9 @@
   {
    "id": 4,
    "name": "abyss_gbc_ee_p5",
-   "diag_both": false,
+   "diag_both": "face",
+   "diag_both_pal": 3,
+   "note": "bottom diagonals ($10E): vanilla words in pal 3 (cave accent row = wall + floor colours) over the cave style's diag_face_row glyphs",
    "words": "abyss_gbc_ee_p5.words.json"
   },
   {
@@ -151,8 +153,9 @@
    "name": "d3_kalyxo_castle",
    "words": "d3_kalyxo_castle.words.json",
    "kit": "d3_kalyxo_castle",
-   "diag_both": false,
-   "note": "D3 Kalyxo Castle Entrance/Halls (bs=$00); diag_both=false: its top-diagonal words leave blue fill squares on the $061 stair diagonals",
+   "diag_both": "face",
+   "diag_both_pal": [5, 4, 4, 4, 4],
+   "note": "D3 Kalyxo Castle Entrance/Halls (bs=$00); bottom diagonals: vanilla words over the kit's sheared west-wall art ($49 pink pal 5, $4A/$4B/$9C/$AB grey pal 4; d3_kalyxo_main slot1/2)",
    "column_caps": "blank"
   },
   {

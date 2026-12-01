@@ -465,7 +465,8 @@ assert read1(($220000|read2($228000+$134))+2) == $08 && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$154))+2) == $08 && read1($0ED460+(read1(($220000|read2($228000+$154))+1)*4)) == $12, "room $0AA header no longer matches kit s1_shrine_wisdom"
 assert read1(($220000|read2($228000+$174))+2) == $08 && read1($0ED460+(read1(($220000|read2($228000+$174))+1)*4)) == $12, "room $0BA header no longer matches kit s1_shrine_wisdom"
 assert read1(($220000|read2($228000+$194))+2) == $08 && read1($0ED460+(read1(($220000|read2($228000+$194))+1)*4)) == $12, "room $0CA header no longer matches kit s1_shrine_wisdom"
-assert read1($00E0B4) == $01, "kit s1_shrine_wisdom slot 1 source is not sheet $01"
+assert read1($00E0B3) == $61, "kit s1_shrine_wisdom slot 0: base main group changed (rewritten to $0A)"
+assert read1($00E0B4) == $01, "kit s1_shrine_wisdom slot 1: base main group changed (rewritten to $01)"
 assert read1($00DDB7) == $62, "kit s1_shrine_wisdom slot 3 source is not sheet $62"
 assert read1($00DDB9) == $26, "kit s1_shrine_wisdom slot 5 source is not sheet $26"
 assert read1($00DDBA) == $1B, "kit s1_shrine_wisdom slot 6 source is not sheet $1B"
@@ -556,7 +557,7 @@ org $62E000
 !WallSel_RowRemapTableBytes = 55
 !WallSel_SyncRemapTableBytes = 12
 !WallSel_ExpandedPalTableBytes = 144
-!WallSel_SyncStreamTableBytes = 725
+!WallSel_SyncStreamTableBytes = 730
 !WallSel_DoorFrameStyleTableBytes = 520
 !WallSel_RoomSheetTableBytes = 6
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
@@ -645,9 +646,9 @@ WallSel_RemapBg:
   PLX : PLY : RTL
 assert read2($1BEC57) == $0438, "kit d2_tail_palace expanded palette source $0C offset moved"
 WallSel_ExpandedPal_d2_tail_palace:
-  dw $0424, $0C67, $18CC, $2531, $31B5, $3E39
-  dw $4EDD, read2($1BDB7A), $0424, $0C67, $18CC, $2531
-  dw $31B5, $3E39, $4EDD, read2($1BDB8A), read2($1BDB8C), read2($1BDB8E)
+  dw $0C40, $1880, $2500, $3180, $3E05, $4A6C
+  dw $5AF1, read2($1BDB7A), $0C40, $1880, $2500, $3180
+  dw $3E05, $4A6C, $5AF1, read2($1BDB8A), read2($1BDB8C), read2($1BDB8E)
   dw read2($1BDB90), read2($1BDB92), read2($1BDB94), read2($1BDB96), read2($1BDB98), read2($1BDB9A)
   dw read2($1BDB9C), read2($1BDB9E), read2($1BDBA0), read2($1BDBA2), read2($1BDBA4), read2($1BDBA6)
   dw read2($1BDBA8), read2($1BDBAA), read2($1BDBAC), read2($1BDBAE), read2($1BDBB0), read2($1BDBB2)
@@ -662,9 +663,9 @@ WallSel_ExpandedPal_d2_tail_palace:
   dw $1880, $2500, $3180, $3E05, $0842, $0842
 assert read2($1BEC4B) == $0000, "kit d3_kalyxo_castle expanded palette source $00 offset moved"
 WallSel_ExpandedPal_d3_kalyxo_castle:
-  dw $0C44, $1488, $20EC, $2D70, $3A14, $4697
-  dw $573B, read2($1BD742), $0C44, $1488, $20EC, $2D70
-  dw $3A14, $4697, $573B, read2($1BD752), read2($1BD754), read2($1BD756)
+  dw $1464, $20C8, $2D2C, $3D90, $4E14, $5E97
+  dw $6B1B, read2($1BD742), $1464, $20C8, $2D2C, $3D90
+  dw $4E14, $5E97, $6B1B, read2($1BD752), read2($1BD754), read2($1BD756)
   dw read2($1BD758), read2($1BD75A), read2($1BD75C), read2($1BD75E), read2($1BD760), read2($1BD762)
   dw read2($1BD764), read2($1BD766), read2($1BD768), read2($1BD76A), read2($1BD76C), read2($1BD76E)
   dw read2($1BD770), read2($1BD772), read2($1BD774), read2($1BD776), read2($1BD778), read2($1BD77A)
@@ -676,12 +677,12 @@ WallSel_ExpandedPal_d3_kalyxo_castle:
   dw read2($1BD7B8), read2($1BD7BA), read2($1BD7BC), read2($1BD7BE), read2($1BD7C0), read2($1BD7C2)
   dw read2($1BD7C4), read2($1BD7C6), read2($1BD7C8), read2($1BD7CA), read2($1BD7CC), read2($1BD7CE)
   dw read2($1BD7D0), read2($1BD7D2), read2($1BD7D4), read2($1BD7D6), read2($1BD7D8), read2($1BD7DA)
-  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), read2($1BD7E2), $1C85, $1C85
+  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), read2($1BD7E2), $1C85, $6B1B
 assert read2($1BEC4B) == $0000, "kit d3_kalyxo_main expanded palette source $00 offset moved"
 WallSel_ExpandedPal_d3_kalyxo_main:
-  dw $0C44, $1488, $20EC, $2D70, $3A14, $4697
-  dw $573B, read2($1BD742), $0C44, $1488, $20EC, $2D70
-  dw $3A14, $4697, $573B, read2($1BD752), read2($1BD754), read2($1BD756)
+  dw $1464, $20C8, $2D2C, $3D90, $4E14, $5E97
+  dw $6B1B, read2($1BD742), $1464, $20C8, $2D2C, $3D90
+  dw $4E14, $5E97, $6B1B, read2($1BD752), read2($1BD754), read2($1BD756)
   dw read2($1BD758), read2($1BD75A), read2($1BD75C), read2($1BD75E), read2($1BD760), read2($1BD762)
   dw read2($1BD764), read2($1BD766), read2($1BD768), read2($1BD76A), read2($1BD76C), read2($1BD76E)
   dw read2($1BD770), read2($1BD772), read2($1BD774), read2($1BD776), read2($1BD778), read2($1BD77A)
@@ -693,7 +694,7 @@ WallSel_ExpandedPal_d3_kalyxo_main:
   dw read2($1BD7B8), read2($1BD7BA), read2($1BD7BC), read2($1BD7BE), read2($1BD7C0), read2($1BD7C2)
   dw read2($1BD7C4), read2($1BD7C6), read2($1BD7C8), read2($1BD7CA), read2($1BD7CC), read2($1BD7CE)
   dw read2($1BD7D0), read2($1BD7D2), read2($1BD7D4), read2($1BD7D6), read2($1BD7D8), read2($1BD7DA)
-  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), read2($1BD7E2), $1C85, $1C85
+  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), read2($1BD7E2), $1C85, $6B1B
 assert read2($1BEC4D) == $00B4, "kit d3_kalyxo_prison expanded palette source $02 offset moved"
 WallSel_ExpandedPal_d3_kalyxo_prison:
   dw $0842, $1485, $20E9, $2D4D, $39B1, $4635
@@ -1365,6 +1366,7 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $8C, $0B : dl WallSel_KitRemap_kalyxo_regional_caves_slot3
   db $A0, $01 : dl WallSel_KitRemap_lw_houses_timber_slot1
   db $A0, $13 : dl WallSel_KitRemap_lw_houses_timber_slot2
+  db $9A, $0A : dl WallSel_KitRemap_s1_shrine_wisdom_slot0
   db $9A, $01 : dl WallSel_KitRemap_s1_shrine_wisdom_slot1
   db $9A, $62 : dl WallSel_KitRemap_s1_shrine_wisdom_slot3
   db $9A, $26 : dl WallSel_KitRemap_s1_shrine_wisdom_slot5
@@ -1666,10 +1668,10 @@ WallSel_KitRemap_d3_kalyxo_prison_slot1:  ; d3_kalyxo_prison slot 1
   incbin "Dungeons/Data/kits/d3_kalyxo_prison.slot1.lz2"
 WallSel_KitRemap_d3_kalyxo_prison_slot3:  ; d3_kalyxo_prison slot 3
   incbin "Dungeons/Data/kits/d3_kalyxo_prison.slot3.lz2"
-WallSel_KitRemap_d3_kalyxo_sewer_slot3:  ; d3_kalyxo_sewer slot 3
-  incbin "Dungeons/Data/kits/d3_kalyxo_sewer.slot3.lz2"
 assert pc() <= $60E100, "bank $71 slice 0 kit streams exceeded $60C400-$60E0FF"
 org $71C000
+WallSel_KitRemap_d3_kalyxo_sewer_slot3:  ; d3_kalyxo_sewer slot 3
+  incbin "Dungeons/Data/kits/d3_kalyxo_sewer.slot3.lz2"
 WallSel_KitRemap_dragon_ship_timber_slot0:  ; dragon_ship_timber slot 0
   incbin "Dungeons/Data/kits/dragon_ship_timber.slot0.lz2"
 WallSel_KitRemap_dragon_ship_timber_slot1:  ; dragon_ship_timber slot 1
@@ -1680,26 +1682,28 @@ WallSel_KitRemap_dragon_ship_timber_slot3:  ; dragon_ship_timber slot 3
   incbin "Dungeons/Data/kits/dragon_ship_timber.slot3.lz2"
 assert pc() <= $71D600, "bank $71 slice 1 kit streams exceeded $71C000-$71D5FF"
 org $72C000
-WallSel_KitRemap_s1_shrine_wisdom_slot1:  ; s1_shrine_wisdom slot 1
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot1.lz2"
-WallSel_KitRemap_s1_shrine_wisdom_slot6:  ; s1_shrine_wisdom slot 6
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot6.lz2"
+WallSel_KitRemap_s1_shrine_wisdom_slot0:  ; s1_shrine_wisdom slot 0
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot0.lz2"
+WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
+  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $72C800, "bank $72 slice 0 kit streams exceeded $72C000-$72C7FF"
 org $72CC80
+WallSel_KitRemap_s1_shrine_wisdom_slot1:  ; s1_shrine_wisdom slot 1
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot1.lz2"
 WallSel_KitRemap_s1_shrine_wisdom_slot3:  ; s1_shrine_wisdom slot 3
   incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot3.lz2"
 WallSel_KitRemap_s1_shrine_wisdom_slot5:  ; s1_shrine_wisdom slot 5
   incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot5.lz2"
+WallSel_KitRemap_s1_shrine_wisdom_slot6:  ; s1_shrine_wisdom slot 6
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot6.lz2"
 WallSel_KitRemap_shrine_power_lava_slot1:  ; shrine_power_lava slot 1
   incbin "Dungeons/Data/kits/shrine_power_lava.slot1.lz2"
 WallSel_KitRemap_shrine_power_lava_slot3:  ; shrine_power_lava slot 3
   incbin "Dungeons/Data/kits/shrine_power_lava.slot3.lz2"
-WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
-  incbin "Dungeons/Data/kits/shrine_power_lava.slot5.lz2"
 assert pc() <= $72E600, "bank $72 slice 1 kit streams exceeded $72CC80-$72E5FF"
 org $649900
-WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
-  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
+WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
+  incbin "Dungeons/Data/kits/shrine_power_lava.slot5.lz2"
 assert pc() <= $64A000, "bank $72 slice 2 kit streams exceeded $649900-$649FFF"
 org $74DD00
 WallSel_KitRemap_d1_grotto_v6_slot0:  ; d1_grotto_v6 slot 0

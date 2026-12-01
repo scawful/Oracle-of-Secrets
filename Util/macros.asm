@@ -53,15 +53,9 @@ endif
 ; Qualified Room97 Bombchu target; tag39/AF binding remains required.
 !ENABLE_D6_CHU_GATE_97              = 1
 !ENABLE_MINECART_LIFT_TOSS           = 0
-!ENABLE_D3_PRISON_SEQUENCE           = 0
 !ENABLE_OCARINA_SONG_TINT            = 0
 ; Aux ABI 1 needs an explicitly bound authoring table; preserve ordinary ROMs.
 !ENABLE_OW_AUX_EXTENSION              = 1
-; Forest Glade ambush (prototype, off): after Kydrog's msg $21 the glade
-; animals flee, a thunder blackout swaps stalfos art into the glade slots,
-; stalfos rise around Link, and a mosaic ramp leads into the module $15
-; banish (Sprites/Bosses/kydrog.asm).
-!ENABLE_GLADE_AMBUSH                = 0
 ; M2 pause menu (decisions.org 2026-09-28: "Masks & Rings page after the M1
 ; playtest: layout A, one ring", "Masks stay Y items"). Permanent.
 ; One ring: one worn ring (RingSlot1). A new ring replaces the worn one; A on
@@ -100,6 +94,8 @@ endif
 !ENABLE_FINALE_BREACH_SPOT_WARP     = 0
 ; Temporary Beta 1 in-game activation rules & grant hooks (Core/beta1_temp_unlocks.asm).
 !ENABLE_BETA1_TEMP_UNLOCKS          = 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
+; Act I beta: rockslide on the Beach Path -> Red Rock Desert bridge until D3 (Overworld/act1_redrock_gate.asm).
+!ENABLE_ACT1_REDROCK_GATE           = 1 ; [ACT1_REDROCK_GATE_REMOVE]
 
 ; --- Section-specific Log Flags ---
 ; Set these to 1 to see detailed logs for that section, or 0 to hide them.

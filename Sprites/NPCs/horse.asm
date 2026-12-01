@@ -197,10 +197,7 @@ endif
 
   STZ.b $5D                           ; Clear A-press grab/pull pose
   LDA.b #$80 : TRB.b $F6              ; Consume A press cleanly
-  ; Unlocked once Ranch Girl is permanently cured and gives the Ocarina.
-  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .locked
-  LDA.l $7EF34C : BEQ .locked
-  BRA .mount_now
+  JSR HorseNPC_CanRide : BCS .mount_now
   .locked
     ; Pre-cure: gentle refusal SFX + brief hop.
     LDA.b #$3C : STA.w $012E          ; SFX2.3C error beep
@@ -228,6 +225,19 @@ endif
   STZ.w $0DD0, X
   LDA.b #$00 : STA.l Horse_NpcActive
   RTS
+}
+
+; Epona's Song, which the Ranch Girl teaches human Link after the Tail Pond
+; curse lifts, unlocks riding. Deku Link can never ride (scawful 2026-11-30).
+; Out: C set = may mount. M8, keeps X/Y.
+HorseNPC_CanRide:
+{
+  LDA.w $02B2 : CMP.b #$01 : BEQ .no
+  LDA.l SideQuestProg2 : AND.b #!SideQuest2_EponaSong : BEQ .no
+  LDA.l $7EF34C : BEQ .no
+  SEC : RTS
+  .no
+  CLC : RTS
 }
 
 ; Computes |LinkX - SprX| -> DP $00 (16-bit), |LinkY - SprY| -> DP $02 (16-bit).

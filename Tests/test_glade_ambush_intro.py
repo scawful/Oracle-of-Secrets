@@ -21,7 +21,7 @@ Covers:
      - SW $80 arrival releases Link (InCutScene=0, $49=0, $02E4=0, $0FFC=0) while
        Farore walks to (108, 336); pressing A beside Farore cues KydrogNPC.
   4. SW $80 Peaceful Beat, Thunder Scatter, Slot 0/3 Swap & South Ambush
-     (Sprites/Bosses/kydrog.asm with !ENABLE_GLADE_AMBUSH=1):
+     (Sprites/Bosses/kydrog.asm):
      - Prep stages Kydrog off-screen south (128, 536) with !Persist, suppresses
        Maku Tree ($9E) premature trigger, and keeps squirrels/birds calm.
      - Thunder + quake ($011C) startle critters outward; lightning blackout calls
@@ -230,7 +230,6 @@ def _assemble_glade_actors_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     asm_path.write_text(
         "lorom\n"
         'incsrc "Util/macros.asm"\n'
-        "!ENABLE_GLADE_AMBUSH = 1\n"
         "!ENABLE_D8_FARORE_GRAPHICS = 0\n"
         'incsrc "Core/ram.asm"\n'
         "namespace Oracle\n"

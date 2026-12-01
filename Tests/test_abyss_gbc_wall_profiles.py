@@ -120,7 +120,6 @@ def _assemble_wall_selector(folder: Path) -> tuple[bytes, dict[str, int], int]:
         "lorom\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
         "Dungeon_LoadCustomTileAttr = $0E9430\n"
-        "!ENABLE_D3_PRISON_SEQUENCE = 0\n"
         # Render-metadata pointers into kits.asm tables (not exercised by these CPU calls)
         "WallSel_RowRemapTable = $0E9440\n"
         "WallSel_SyncRemapTable = $0E9440\n"

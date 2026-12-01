@@ -35,12 +35,9 @@ ImpaHint_Valid = $7FF341        ; !ImpaHintMarker, else the flags are garbage
 !ImpaMsg_Hole     = $01C8
 !ImpaMsg_Forest   = $01C9
 
-; Guarded Harbor intro beats (enable once scawful approves dialogue text & IDs).
-if not(defined("IMPA_HARBOR_BEATS_READY"))
-  !IMPA_HARBOR_BEATS_READY = 0
-endif
-!ImpaMsg_HarborPreBoat  = $01BF ; TODO(scawful approval): new ID at next_append_id
-!ImpaMsg_HarborPostBoat = $01BF ; TODO(scawful approval): new ID at next_append_id
+; Harbor intro beats (text batch 2, scawful 2026-11-30: H1 + P1).
+!ImpaMsg_HarborPreBoat  = $024E ; rain easing, more Stalfos rowing in
+!ImpaMsg_HarborPostBoat = $024F ; sky clearing, the Stalfos are gone
 
 pushpc
 ; Follower_HandleTrigger: LDA.b $11 : BNE .fail_fast (4 bytes)
@@ -125,7 +122,6 @@ ImpaHint_Check:
     BRA .next
 
   .check_harbor
-  if !IMPA_HARBOR_BEATS_READY == 1
     LDA.l GameState : CMP.b #$02 : BCS .exit
     LDX.b #$00
     .h_next
@@ -155,14 +151,12 @@ ImpaHint_Check:
       .h_skip
       TXA : CLC : ADC.b #$0D : TAX
       BRA .h_next
-  endif
 
   .exit
   PLB
   RTS
 }
 
-if !IMPA_HARBOR_BEATS_READY == 1
 ; Harbor ($30, Wide $30/$31) follower beat table:
 ;   db area, flag_bit, boat_exited_req ($00 or !Part00_BoatExited) : dw x0, x1, y0, y1, message
 ImpaHint_HarborTable:
@@ -171,7 +165,6 @@ ImpaHint_HarborTable:
   ; Beat B: Harbor -> Horon/Maku east exit ($31 -> $32) post-boat ($00E9 -> $30)
   db $30, $20, !Part00_BoatExited : dw 896, 1023, 3072, 3583, !ImpaMsg_HarborPostBoat
   db $FF
-endif
 
 print "End of Impa follower hints        ", pc
 assert pc() <= $3AEA00, "Impa follower hints crossed $3AEA00 (Core/text_shade.asm)"

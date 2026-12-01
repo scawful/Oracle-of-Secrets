@@ -1798,8 +1798,8 @@
           "room_scope": "OW $80",
           "display_label": "Kydrog Glade Ambush Stalfos",
           "subtype_const": "!Sub_KydrogNPC_GladeStalfos",
-          "notes": "Glade ambush Stalfos actor (!ENABLE_GLADE_AMBUSH=1)",
-          "placement_notes": "Code-spawned by Kydrog in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1"
+          "notes": "Glade ambush Stalfos actor",
+          "placement_notes": "Code-spawned by Kydrog in Forest Glade ($80)"
         },
         {
           "name": "Sprite_KydrogNPC",
@@ -1809,8 +1809,8 @@
           "room_scope": "OW $80",
           "display_label": "Kydrog Glade Patrol Stalfos",
           "subtype_const": "!Sub_KydrogNPC_GladePatrol",
-          "notes": "Glade ambush patrol Stalfos (!ENABLE_GLADE_AMBUSH=1)",
-          "placement_notes": "Code-spawned patrol Stalfos in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1"
+          "notes": "Glade ambush patrol Stalfos",
+          "placement_notes": "Code-spawned patrol Stalfos in Forest Glade ($80)"
         }
       ]
     },

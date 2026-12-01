@@ -407,11 +407,9 @@ class TestD3PrisonCpu(unittest.TestCase):
 
         cand_rom = td / "d3_candidate_assembled.sfc"
         cand_sym = td / "d3_candidate_assembled.sym"
-        def_rom = td / "d3_default_assembled.sfc"
-        for out_rom, flags in (
-            (cand_rom, ["--enable", "ENABLE_D3_PRISON_SEQUENCE"]),
-            (def_rom, []),
-        ):
+        # The prison is always built: the default build is the candidate.
+        def_rom = cand_rom
+        for out_rom, flags in ((cand_rom, []),):
             proc = subprocess.run(
                 [
                     "bash", str(build_sh), "168",
@@ -518,10 +516,11 @@ class TestD3PrisonCpu(unittest.TestCase):
             off = snes_to_pc(hook_addr)
             self.assertEqual(self.rom[off : off + 4], want, f"JML hook ${hook_addr:06X} -> {target_name}")
 
-        # Verify post-decomp Slot-3 sites remain native (no inline 3bpp RAM patch hooks) and OOSG W3 $E3..$E6 stay free
+        # Verify post-decomp Slot-3 sites remain native (no inline 3bpp RAM patch hooks) and OOSG W3 $E3..$E5 stay free
+        # ($E6 W3 now holds the Abyss Minish dungeon props, a9d14dd9c; the prison never used it).
         self.assertEqual(self.rom[snes_to_pc(0x00E58B) : snes_to_pc(0x00E58F)], b"\xC2\x20\xA0\x3F")
         self.assertEqual(self.rom[snes_to_pc(0x00D783) : snes_to_pc(0x00D788)], b"\x9C\x12\x04\xAB\x6B")
-        fc_stream = self._sym("SourceGlobalSheet_FC_d3_prison_sequence")
+        fc_stream = self._sym("SourceGlobalSheet_FC")
         w3_fc_idx = 3 * 0x20 + (0xFC - 0xDF)
         fc_ptr = (
             (self.rom[snes_to_pc(0x5DFC00 + w3_fc_idx)] << 16)
@@ -529,7 +528,7 @@ class TestD3PrisonCpu(unittest.TestCase):
             | self.rom[snes_to_pc(0x5DFD00 + w3_fc_idx)]
         )
         self.assertEqual(fc_ptr & 0x7FFFFF, fc_stream & 0x7FFFFF)
-        for reserved_g in range(0xE3, 0xE7):
+        for reserved_g in range(0xE3, 0xE6):
             idx = 3 * 0x20 + (reserved_g - 0xDF)
             self.assertEqual(self.rom[snes_to_pc(0x5DFC00 + idx)], 0, f"OOSG W3 ${reserved_g:02X} must remain untouched")
 
@@ -561,7 +560,7 @@ class TestD3PrisonCpu(unittest.TestCase):
             expected_flags: int
             expected_sword: int
             carry: int | None
-            room: int = 0x58
+            room: int = 0x56
             dungeon: int = 0x10
             indoors: int = 1
             module: int = 7
@@ -584,7 +583,7 @@ class TestD3PrisonCpu(unittest.TestCase):
         for name, ch in (
             ("receipt-other-item", dict(item=0)),
             ("receipt-room-alias", dict(room=0x158)),
-            ("receipt-old-room56", dict(room=0x56)),
+            ("receipt-room58", dict(room=0x58)),
             ("receipt-other-room", dict(room=0x54)),
             ("receipt-old-wrong-dungeon", dict(dungeon=0x0A)),
             ("receipt-outdoors", dict(indoors=0)),
@@ -605,7 +604,7 @@ class TestD3PrisonCpu(unittest.TestCase):
             ("capture-no-sword", dict(sword=0)),
             ("capture-smith-sentinel", dict(sword=0xFF)),
             ("capture-invalid-sword-5", dict(sword=5)),
-            ("capture-old-room56", dict(room=0x56)),
+            ("capture-room58", dict(room=0x58)),
             ("capture-full-room-id", dict(room=0x158)),
             ("capture-other-room", dict(room=0x55)),
             ("capture-other-dungeon", dict(dungeon=0x0A)),
@@ -714,13 +713,13 @@ class TestD3PrisonCpu(unittest.TestCase):
                 run_region_check(self, m, REGIONS, before, expected, allowed, label=c.name)
 
         # Native receipt completion ($08C515 -> $08C43B hook) and Ancilla22_ItemReceipt
-        # draw-only (module 0E/02) + post-message arming in room $58 ($80 -> $84, no direct warp!)
+        # draw-only (module 0E/02) + post-message arming in room $56 ($80 -> $84, no direct warp!)
         m = self._new()
         x = 2
         m.add_stub(0x08C5F7, "ItemReceipt_Animate", rts=True)
         for addr, val in (
             (0x7E0010, 0x0E), (0x7E0011, 2), (0x7E001B, 1), (0x7E040C, 0x10),
-            (0x7E00A0, 0x58), (0x7E00A1, 0), (FLAGS, 0x80), (SWORD, 2), (0x7EF3C8, 0),
+            (0x7E00A0, 0x56), (0x7E00A1, 0), (FLAGS, 0x80), (SWORD, 2), (0x7EF3C8, 0),
             (0x7E03B1 + x, 0xFF), (0x7E0C54 + x, 1), (0x7E0C4A + x, 0x22),
             (0x7E0C5E + x, 1), (0x7E02E9, 0x5A),
         ):
@@ -733,7 +732,7 @@ class TestD3PrisonCpu(unittest.TestCase):
         m.put(0x7E0010, 7)
         m.put(0x7E0011, 0)
         m.run(0x08C38A, a=0xFF, x=x, y=0x42, p=0x34, db=8, long_return=False)
-        self.assertEqual(m.get(0x7E0010), 7, "Receipt must stay in gameplay until $58 TL arrest")
+        self.assertEqual(m.get(0x7E0010), 7, "Receipt must stay in gameplay until the $56 SW hall arrest")
         self.assertEqual(m.get(FLAGS), 0x84)
         self.assertEqual(m.get(0x7E0C4A + x), 0)
         self.assertEqual(m.get(0x7E02E9), 0)
@@ -742,7 +741,7 @@ class TestD3PrisonCpu(unittest.TestCase):
         before = m.seed_pattern(REGIONS)
         for addr, val in (
             (0x7E0010, 7), (0x7E0011, 0), (0x7E001B, 1), (0x7E040C, 0x10),
-            (0x7E00A0, 0x58), (0x7E00A1, 0), (FLAGS, 0x80), (SWORD, 2),
+            (0x7E00A0, 0x56), (0x7E00A1, 0), (FLAGS, 0x80), (SWORD, 2),
             (0x7E03B1 + x, 0), (0x7E0C54 + x, 1), (0x7E0C4A + x, 0x22),
             (0x7E0C5E + x, 1), (0x7E02E9, 1), (0x7E02E4, 1), (0x7E0FC1, 1),
         ):
@@ -753,19 +752,19 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get(FLAGS), 0x84)
         self.assertEqual((m.get(0x7E02E9), m.get(0x7E0C4A + x), m.get(0x7E02E4), m.get(0x7E0FC1)), (0, 0, 0, 0))
 
-        # Direct $58 TL pickup helper (D3Prison_PickupMeadowBlade)
+        # Direct $56 pickup helper (D3Prison_PickupMeadowBlade; unused while the blade is the $56 chest)
         STORY_BLADE = self._sym("SwordStoryBlade")
         SLOT_FLAGS = self._sym("SwordSlotFlags")
         pickup_cases = (
-            ("unarmed-grants-lv2", 0x58, 0x80, 0, 0, 0x80, 1, 0x84, 2, 2, 0x80),
-            ("fighter-upgrades-lv2", 0x58, 0x00, 1, 1, 0x80, 1, 0x04, 2, 2, 0x80),
-            ("heavy-broken-switches-to-meadow", 0x58, 0x80, 1, 1, 0x83, 1, 0x84, 2, 2, 0x81),
-            ("heavy-reforged-switches-to-meadow", 0x58, 0x80, 3, 1, 0x87, 1, 0x84, 2, 2, 0x85),
-            ("higher-story-preserved", 0x58, 0x80, 4, 4, 0x80, 1, 0x84, 4, 4, 0x80),
-            ("smith-sentinel-rejected", 0x58, 0x80, 0xFF, 2, 0x80, 0, 0x80, 0xFF, 2, 0x80),
-            ("wrong-room56-rejected", 0x56, 0x80, 0, 0, 0x80, 0, 0x80, 0, 0, 0x80),
-            ("already-pending-rejected", 0x58, 0x84, 2, 2, 0x80, 0, 0x84, 2, 2, 0x80),
-            ("already-captured-rejected", 0x58, 0xA1, 0, 2, 0x80, 0, 0xA1, 0, 2, 0x80),
+            ("unarmed-grants-lv2", 0x56, 0x80, 0, 0, 0x80, 1, 0x84, 2, 2, 0x80),
+            ("fighter-upgrades-lv2", 0x56, 0x00, 1, 1, 0x80, 1, 0x04, 2, 2, 0x80),
+            ("heavy-broken-switches-to-meadow", 0x56, 0x80, 1, 1, 0x83, 1, 0x84, 2, 2, 0x81),
+            ("heavy-reforged-switches-to-meadow", 0x56, 0x80, 3, 1, 0x87, 1, 0x84, 2, 2, 0x85),
+            ("higher-story-preserved", 0x56, 0x80, 4, 4, 0x80, 1, 0x84, 4, 4, 0x80),
+            ("smith-sentinel-rejected", 0x56, 0x80, 0xFF, 2, 0x80, 0, 0x80, 0xFF, 2, 0x80),
+            ("wrong-room58-rejected", 0x58, 0x80, 0, 0, 0x80, 0, 0x80, 0, 0, 0x80),
+            ("already-pending-rejected", 0x56, 0x84, 2, 2, 0x80, 0, 0x84, 2, 2, 0x80),
+            ("already-captured-rejected", 0x56, 0xA1, 0, 2, 0x80, 0, 0xA1, 0, 2, 0x80),
         )
         for name, rm, fl, sw, sb, sf, want_c, exp_fl, exp_sw, exp_sb, exp_sf in pickup_cases:
             with self.subTest(pickup=name):
@@ -1172,10 +1171,10 @@ class TestD3PrisonCpu(unittest.TestCase):
                 self.assertEqual(m.cpu.a & 0xFF, want)
                 self.assertEqual(m.get(0x7EC2FF), want)
 
-        # Source-backed OOSG W3 $FC (spr $89 -> SourceGlobalSheet_FC_d3_prison_sequence):
+        # Source-backed OOSG W3 $FC (spr $89 -> SourceGlobalSheet_FC):
         # verify GfxSheet_GetPtr_Spr / SprCA resolve Y=$89 in Dungeon ($1B=1) to the compiled LZ2 stream,
         # whose decompressed 3bpp data preserves all 58 Armos ($1D) tiles and places Blade ($36) tiles in $CE-$EF.
-        fc_addr = self._sym("SourceGlobalSheet_FC_d3_prison_sequence")
+        fc_addr = self._sym("SourceGlobalSheet_FC")
         for helper, dp_base in (("GfxSheet_GetPtr_Spr", 0x00), ("GfxSheet_GetPtr_SprCA", 0xC8)):
             m = self._new()
             m.put(0x7E001B, 1)
@@ -1311,8 +1310,8 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.stub_calls, [])
         self.assertEqual(m.get(0x7E012E), 0x3C)
 
-        # PendingExitGate ($0283CE) saves & reloads room $58 (Ent $2A) on exit attempt during pending arrest; room $56 is native
-        for room_id, should_intercept in ((0x58, True), (0x56, False)):
+        # PendingExitGate ($0283CE) saves & reloads room $56 (Ent $28) on exit attempt during pending arrest; room $58 is native
+        for room_id, should_intercept in ((0x56, True), (0x58, False)):
             with self.subTest(pending_exit_room=hex(room_id)):
                 m = self._new()
                 m.add_stub(0x02856A, "AdjustLinkBunnyStatus")
@@ -1327,7 +1326,7 @@ class TestD3PrisonCpu(unittest.TestCase):
                 if should_intercept:
                     self.assertEqual(get_p(m.cpu) & 1, 1)
                     self.assertEqual(m.get(0x7E0010), 5)
-                    self.assertEqual(m.get16(0x7E010E), 0x002A)
+                    self.assertEqual(m.get16(0x7E010E), 0x0028)
                     self.assertEqual(m.get(0x7EF384), 3)
                 else:
                     self.assertEqual(get_p(m.cpu) & 1, 0)
@@ -1343,11 +1342,11 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get(FLAGS), 0xAB)
         self.assertEqual(m.get16(EXIT_MESSAGE_PENDING), EXIT_MESSAGE_MARKER)
 
-        # Old room $56 and $58 BL (south of doorway) do NOT trigger $58 TL ambush staging
+        # Room $58 and $56 outside the SW hall (NW blade room, NE) do NOT trigger the arrest staging
         for name, rm, px, py in (
-            ("old-room56-ignored", 0x0056, 0x0C80, 0x0B80),
-            ("room58-bl-outside-tl", 0x0058, 0x1078, 0x0BD8),
-            ("room58-tr-outside-tl", 0x0058, 0x1140, 0x0A68),
+            ("room58-ignored", 0x0058, 0x1078, 0x0A68),
+            ("room56-nw-blade-room", 0x0056, 0x0C80, 0x0A80),
+            ("room56-ne-outside-hall", 0x0056, 0x0D40, 0x0B80),
         ):
             with self.subTest(hall_ignore=name):
                 m = self._new()
@@ -1364,13 +1363,13 @@ class TestD3PrisonCpu(unittest.TestCase):
                 self.assertEqual(m.get(0x7E02E4), 0)
                 self.assertEqual(m.get(0x7E0DD0 + 15), 0)
 
-        # Hall arrest PlayerControl: stage 2 guards in $58 TL ($1020..$10E0, $0A20..$0B00),
-        # march north across $0B00->$0AFF (SprYH $0B->$0A) with non-zero Y speed, hold with 0 speed,
+        # Hall arrest PlayerControl: stage 2 guards in the $56 SW hall ($0C20..$0CE0, $0B20..$0BE0),
+        # walk west from the east door then north with non-zero speed, hold with 0 speed,
         # then tick to $BF taunt ($1CC) -> $C1 capture ($32 cell fade)
         m = self._new()
         for addr, val, w in (
             (0x7E0010, 7, 1), (0x7E0011, 0, 1), (0x7E001B, 1, 1), (0x7E040C, 0x10, 1),
-            (0x7E00A0, 0x58, 2), (0x7E0022, 0x1078, 2), (0x7E0020, 0x0A68, 2),
+            (0x7E00A0, 0x56, 2), (0x7E0022, 0x0C78, 2), (0x7E0020, 0x0B50, 2),
             (0x7E00EE, 0, 1), (0x7E005D, 0, 1), (0x7E02E4, 0, 1), (0x7E0FFC, 0, 1),
             (FLAGS, 0x84, 1), (SWORD, 2, 1),
         ):
@@ -1388,23 +1387,28 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get(0x7E0E30 + 14), 0xD4)
         self.assertLessEqual((m.get(0x7E0F50 + 15) >> 4) & 0x03, 2, "Guard OAM priority must stay <= 2")
         self.assertLessEqual((m.get(0x7E0F50 + 14) >> 4) & 0x03, 2, "Guard OAM priority must stay <= 2")
-        # Staged at (0x1070, 0x0B17) & (0x1080, 0x0B27) after tick 1; non-zero SprYSpeed drives HylianGuard stride
-        self.assertEqual(m.get(0x7E0D00 + 15) | (m.get(0x7E0D20 + 15) << 8), 0x0B17)
-        self.assertEqual(m.get(0x7E0D00 + 14) | (m.get(0x7E0D20 + 14) << 8), 0x0B27)
-        self.assertNotEqual(m.get(0x7E0D40 + 15), 0, "SprYSpeed must be non-zero while marching")
-        # March across $0B00 -> $0AFF boundary through frame $80 -> stops at $0A98 / $0AA8 without 8-bit wrap
+        # Staged at the east door: X $0CEF / $0CF7 (Y $0B88 / $0B98) after tick 1; non-zero SprXSpeed drives the stride
+        self.assertEqual(m.get(0x7E0D10 + 15) | (m.get(0x7E0D30 + 15) << 8), 0x0CEF)
+        self.assertEqual(m.get(0x7E0D10 + 14) | (m.get(0x7E0D30 + 14) << 8), 0x0CF7)
+        self.assertEqual(m.get(0x7E0D00 + 15) | (m.get(0x7E0D20 + 15) << 8), 0x0B88)
+        self.assertNotEqual(m.get(0x7E0D50 + 15), 0, "SprXSpeed must be non-zero while walking west")
+        # 96 steps west then 32 north through frame $80 -> stops at ($0C90,$0B68) / ($0C98,$0B78)
         for _ in range(128):
             m.run(self._sym("D3Prison_PlayerControl"), p=0x75)
         self.assertEqual(m.get(0x7E0F80 + 15), 0x81)
-        self.assertEqual(m.get(0x7E0D00 + 15) | (m.get(0x7E0D20 + 15) << 8), 0x0A98)
-        self.assertEqual(m.get(0x7E0D00 + 14) | (m.get(0x7E0D20 + 14) << 8), 0x0AA8)
+        self.assertEqual(m.get(0x7E0D00 + 15) | (m.get(0x7E0D20 + 15) << 8), 0x0B68)
+        self.assertEqual(m.get(0x7E0D00 + 14) | (m.get(0x7E0D20 + 14) << 8), 0x0B78)
+        self.assertEqual(m.get(0x7E0D10 + 15) | (m.get(0x7E0D30 + 15) << 8), 0x0C90)
+        self.assertEqual(m.get(0x7E0D10 + 14) | (m.get(0x7E0D30 + 14) << 8), 0x0C98)
         # Hold phase zeroes speeds so HylianGuard stops stepping and stays parked
         self.assertEqual(m.get(0x7E0D50 + 15), 0)
         self.assertEqual(m.get(0x7E0D40 + 15), 0)
         self.assertEqual(m.get(0x7E0D40 + 14), 0)
         m.run(self._sym("D3Prison_PlayerControl"), p=0x75)
-        self.assertEqual(m.get(0x7E0D00 + 15) | (m.get(0x7E0D20 + 15) << 8), 0x0A98)
-        self.assertEqual(m.get(0x7E0D00 + 14) | (m.get(0x7E0D20 + 14) << 8), 0x0AA8)
+        self.assertEqual(m.get(0x7E0D00 + 15) | (m.get(0x7E0D20 + 15) << 8), 0x0B68)
+        self.assertEqual(m.get(0x7E0D00 + 14) | (m.get(0x7E0D20 + 14) << 8), 0x0B78)
+        self.assertEqual(m.get(0x7E0D10 + 15) | (m.get(0x7E0D30 + 15) << 8), 0x0C90)
+        self.assertEqual(m.get(0x7E0D10 + 14) | (m.get(0x7E0D30 + 14) << 8), 0x0C98)
         self.assertEqual(m.get(0x7E0D50 + 15), 0)
         self.assertEqual(m.get(0x7E0D40 + 15), 0)
         self.assertEqual(m.get(0x7E0D40 + 14), 0)
@@ -1562,11 +1566,11 @@ class TestD3PrisonCpu(unittest.TestCase):
             self.assertEqual(m.get(0x7E010A), 1)
             self.assertEqual(m.get16(0x7E04AA), 0)
 
-        # Pending hall arrest -> Ent $2A (room $58) via $028208 (both selector=1 and 0xA4 w/ Sword=1..4)
+        # Pending hall arrest -> Ent $28 (room $56) via $028208 (both selector=1 and 0xA4 w/ Sword=1..4)
         for sel, fl, sw in ((1, 0x84, 2), (2, 0xA4, 2), (2, 0xA4, 3), (2, 0x84, 1)):
             end_pc, m = run_loader(sel, fl, sw)
             self.assertEqual(end_pc, 0x028208)
-            self.assertEqual(m.get16(0x7E010E), 0x002A)
+            self.assertEqual(m.get16(0x7E010E), 0x0028)
             self.assertEqual(m.get(0x7E010A), 1)
 
         # Stale Spawn_Prison (2) on non-captured/non-resumable/escaped files migrates -> Spawn_Sanctuary (1)
@@ -1578,19 +1582,19 @@ class TestD3PrisonCpu(unittest.TestCase):
             self.assertEqual(m.get(0x7EF3C8), 1)
 
     def test_10_lens_peel_bg1_room65_and_default_guard(self) -> None:
-        """Room $0065 uses !LENS_MODE_PEEL_BG1 ($02) when enabled; default build leaves Lens table and W3 $FC empty."""
+        """Room $0065 uses !LENS_MODE_PEEL_BG1 ($02); the prison ships default-on, so the default build carries it too."""
         if self.default_rom is not None and self.default_labels is not None:
             tbl_pc = snes_to_pc(resolve_sym(self.default_labels, "Lens_IndoorRoomTable"))
             self.assertEqual(
                 self.default_rom[tbl_pc : tbl_pc + 2],
-                b"\xFF\xFF",
-                "Default build (ENABLE_D3_PRISON_SEQUENCE=0) must leave Lens_IndoorRoomTable empty",
+                b"\x65\x00",
+                "Default build must register room $0065 in Lens_IndoorRoomTable",
             )
             w3_fc_idx = 3 * 0x20 + (0xFC - 0xDF)
-            self.assertEqual(
+            self.assertNotEqual(
                 self.default_rom[snes_to_pc(0x5DFC00 + w3_fc_idx)],
                 0,
-                "Default build (ENABLE_D3_PRISON_SEQUENCE=0) must leave OOSG W3 $FC unbound",
+                "Default build must bind OOSG W3 $FC",
             )
 
         m = self._new()
@@ -1631,16 +1635,23 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get(0x7E001E), 0x00)
 
     def test_11_d3_prison_only_wall_profile(self) -> None:
-        """Only the three authored prison rooms acquire the castle beam profile."""
-        d3_rooms = (
-            0x29, 0x39, 0x47, 0x48, 0x49, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59,
-            0x64, 0x65, 0x66, 0x67, 0x68, 0x70, 0x71, 0x72, 0x80, 0x81, 0x82,
-        )
+        """Prison rooms use the prison wall kits from wall_profiles.json (MC 4-tile pass), not castle_beam."""
+        import json as _json
+        src = _json.loads((ROOT / "Dungeons/Data/wall_profiles/wall_profiles.json").read_text(encoding="utf-8"))
+        names = [p["name"] for p in src["profiles"]]
+        want = {}
+        for group in src["groups"]:
+            if group.get("profile", "").startswith("d3_kalyxo"):
+                for r in group["rooms"]:
+                    want[int(r, 16)] = names.index(group["profile"]) + 1
         tbl_pc = snes_to_pc(resolve_sym(self.labels, "WallSel_RoomProfile"))
-        for room in d3_rooms:
-            expected = 0x0C if room in (0x54, 0x64, 0x65) else 0
+        prison = {0x54: "d3_kalyxo_prison", 0x64: "d3_kalyxo_prison_4f", 0x65: "d3_kalyxo_prison_4f"}
+        for room, prof in prison.items():
             with self.subTest(room=hex(room)):
-                self.assertEqual(self.rom[tbl_pc + room], expected)
+                self.assertEqual(want.get(room), names.index(prof) + 1)
+        for room, pid in sorted(want.items()):
+            with self.subTest(room=hex(room)):
+                self.assertEqual(self.rom[tbl_pc + room], pid)
 
     def test_12_sword_tier_names_and_capture_equip_lock(self) -> None:
         """Meadow Blade = Lv2 naming, and captured Sword=0 / HasBeenCaptured locks BOTH sword slots."""

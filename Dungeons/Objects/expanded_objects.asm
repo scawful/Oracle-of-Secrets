@@ -1277,6 +1277,7 @@ ExpandedObj_IsRailTile:
 }
 
 incsrc "Dungeons/Objects/expanded_object_placements.asm"
+incsrc "Dungeons/estate_sealed_decor.asm"
 
 ExpandedObj_Bank73_End:
 print "ExpandedObjects Bank73 Free Space ($73D000): ", dec($73D000-ExpandedObj_Bank73_End), " bytes"

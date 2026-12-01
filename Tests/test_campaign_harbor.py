@@ -73,8 +73,8 @@ class HarborPassageTest(unittest.TestCase):
         self.assertEqual((memory["stage"], decision["action"]), (2, "up"))
 
     def test_improved_exit_waits_for_measured_switch(self):
-        state = pose(x=4731, y=7456, indoors=1, room=0xE9)
-        memory = {"stage": 6, "pulse": 4}
+        state = pose(x=4733, y=7453, indoors=1, room=0xE9)
+        memory = {"stage": 6, "pulse": 7}
         runtime = HarborRuntime(state, sha=HARBOR_R7_SHA256)
         self.assertEqual(harbor_passage(runtime, state, memory, 20)["reason"],
                          "harbor_expected_interaction_missing")

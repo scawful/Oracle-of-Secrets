@@ -471,14 +471,15 @@ class D3WalkthroughRuntime:
         require((rt.u8(ADDR["CLOAK"]) != 0) == want, f"Stone Mask ($55) failed to reach {want} on R press")
 
     def reclaim_blade_at_plinth(self) -> None:
-        """Walk to $54 plinth south front (X=$0878, Y=$0A90) and press A to reclaim the sword."""
+        """Walk to the $54 BL blade table south front (X=$0878, Y=$0B90; 1b96cd568) and press A."""
         rt = self.cur
         for _ in range(10):
             if rt.u8(ADDR["SWORD"]) == 2:
                 return
             rt._until(lambda: rt.u8(ADDR["LINK_STATE"]) == 0 and rt.u8(0x7E004D) == 0, 90, 4)
+            self.walk_to_axis("y", 0x0BB0, tol=2, max_steps=60)  # clear the table, approach from the south
             self.walk_to_axis("x", 0x0878, tol=2, max_steps=60)
-            self.walk_to_axis("y", 0x0A90, tol=2, max_steps=60)
+            self.walk_to_axis("y", 0x0B90, tol=2, max_steps=60)
             rt.tap("Up", 2, 2)
             rt.tap("A", 6, 12)
             if rt.u8(ADDR["SWORD"]) == 2:
@@ -782,11 +783,18 @@ def run_loop3(w: D3WalkthroughRuntime) -> None:
         closest = sorted(cur_patrols, key=lambda s: abs(s["y"] - cy) + abs(s["x"] - cx))[0]
         w.walk_to_axis("x", closest["x"], max_steps=45, stop_pred=lambda: w.room() == 0x65 or rt.u8(ADDR["SUB"]) != 0)
         w.walk_to_axis("y", closest["y"], max_steps=45, stop_pred=lambda: w.room() == 0x65 or rt.u8(ADDR["SUB"]) != 0)
-    rt._until(
-        lambda: w.room() == 0x65 and rt.u8(ADDR["MODULE"]) == 0x07 and rt.u8(ADDR["SUB"]) == 0,
-        420,
-        8,
-    )
+    # The catch shows the $1CC taunt before the fade; close it so the reset can run.
+    for _ in range(6):
+        if w.room() == 0x65 and rt.u8(ADDR["MODULE"]) == 0x07 and rt.u8(ADDR["SUB"]) == 0:
+            break
+        if rt.u8(ADDR["MSG_SUB"]) != 0 or rt.u8(ADDR["MODULE"]) == 0x0E:
+            w.dismiss_msg()
+        rt._until(
+            lambda: (w.room() == 0x65 and rt.u8(ADDR["MODULE"]) == 0x07 and rt.u8(ADDR["SUB"]) == 0)
+            or rt.u8(ADDR["MSG_SUB"]) != 0,
+            120,
+            8,
+        )
     require(w.room() == 0x65, f"Expected patrol catch to return Link to $65, got ${w.room():02X}")
     require(rt.u8(ADDR["SWORD"]) == 0 and rt.u8(ADDR["AMBUSH_FLAGS"]) == 0x21, "Unarmed checkpoint state mismatch after catch")
     w.record("loop3_caught_reset_65")
@@ -817,6 +825,9 @@ def run_loop4(w: D3WalkthroughRuntime) -> None:
     # Walk from $54 plinth to East doorway (rx54+176, ry54+116 -> East into $55), re-aligning Y if a Rat/Rope bumps Link
     rx54 = (0x54 & 0x0F) << 9
     ry54 = (0x54 >> 4) << 9
+    # The blade table is in the BL chamber (1b96cd568): go north through the BL/TL door lane first.
+    w.walk_to_axis("x", rx54 + 0x78, tol=2, max_steps=40)
+    w.walk_to_axis("y", ry54 + 116, tol=2, max_steps=120)
     w.walk_to_axis("x", rx54 + 176, tol=2, max_steps=40)
     entered_55 = False
     for _ in range(90):
@@ -925,6 +936,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--proof-dir", type=Path, default=DEFAULT_PROOF_DIR)
     ap.add_argument("--brain-dir", type=Path, default=DEFAULT_BRAIN_DIR)
     ap.add_argument("--deadline", type=float, default=900.0)
+    ap.add_argument("--skip-castle-flow", action="store_true",
+                    help="Skip loop 1 (pre-rework $59/$48/$49 castle flow, dropped 2026-11-24); run the prison loops 2-4 only")
     ap.add_argument("--dry-run", action="store_true", help="Validate seed SRM, safe paths, and plan without launching Mesen2")
     args = ap.parse_args(argv)
 
@@ -962,12 +975,14 @@ def main(argv: list[str] | None = None) -> int:
     ) as w:
         rt = w.open_session("main_walkthrough", srm_path=seed_srm)
         rt.boot()
-        run_loop1(w)
+        if not args.skip_castle_flow:
+            run_loop1(w)
         run_loop2(w)
         run_loop3(w)
         run_loop4(w)
 
-        missing_shots = [name for name, _ in SHOT_NAMES if name not in w.captures]
+        loop1_shots = {"01_59_flow.png", "02_39_gate_blocked.png"} if args.skip_castle_flow else set()
+        missing_shots = [name for name, _ in SHOT_NAMES if name not in w.captures and name not in loop1_shots]
         require(not missing_shots, f"Missing proof screenshots: {missing_shots}")
 
         report = {

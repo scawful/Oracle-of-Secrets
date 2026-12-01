@@ -64,7 +64,10 @@ IMPROVED_ROUTE = (
     Pulse(CABIN, (("right", 6), ("neutral", 4), ("a", 4), ("neutral", 18)),
           "lift the cabin pot", "Pick up the pot facing the crystal switch.", CABIN, (4680, 7456),
           observed_flag=(0x7E0308, 0x80)),
-    Pulse(CABIN, (("right", 41), ("neutral", 4), ("a", 4), ("neutral", 100)),
+    # A second pot sits east of the lifted one. Step below it, then come
+    # back up to the pit's west edge and face east before throwing.
+    Pulse(CABIN, (("down", 10), ("right", 40), ("up", 10), ("right", 2),
+                  ("neutral", 4), ("a", 4), ("neutral", 100)),
           "throw the pot across the pit", "Lower the blue pegs with the crystal switch.",
           CABIN, (4731, 7456), observed_flag=(0x7EC172, 0x01)),
     Pulse(CABIN, (("down", 230), ("neutral", 240)),

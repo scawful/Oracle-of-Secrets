@@ -71,7 +71,7 @@ assert pc() <= $7E1F00, "Ferry transient state exceeds its bounded WRAM tail"
 }
 base off
 
-; Glade ambush Abyss landing (!ENABLE_GLADE_AMBUSH, Sprites/Bosses/kydrog.asm).
+; Glade ambush Abyss landing (Sprites/Bosses/kydrog.asm).
 ; Vanilla-unused $7E02B8-$7E02B9 (usdasm UNUSED_7E02B8/B9, zero at boot); the
 ; item binding bytes end at $7E02B7. The $7E1E70 block has no room: the ferry
 ; block starts at $7E1ECB. Not persistent; no bulk owner clears it.
@@ -768,6 +768,8 @@ DreamWisdom_Marker   = $7FF370 ; word: $D1A5 while the scene owns Link (garbage-
 DreamWisdom_Watchdog = $7FF372 ; word
 DreamWisdom_Save99   = $7FF374 ; $99,$9A,$9C,$9D,$9E during the flash
 DreamWisdom_Flash    = $7FF379 ; nonzero while the flash is on
+DreamWisdom_WorldTag = $7FF37C ; word: !DW_WorldTag while DreamWisdom_SavedWorld is live
+DreamWisdom_SavedWorld = $7FF37E ; $7EF3CA (world) before the hall was staged
 
 ; Power dream scene (!ENABLE_DREAM_POWER_SCENE, Sprites/NPCs/dream_power.asm).
 ; Two more staged $73 actors; the scene uses the Wisdom marker and locks.

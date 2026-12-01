@@ -1,3 +1,10 @@
+; Dream 0 (Zelda's memory) lines, defined here because this file assembles
+; before Sprites/NPCs/maple.asm (Sprites/all_sprites.asm include order).
+!MapleMsg_MemoryZelda    = $0253
+!MapleMsg_MemoryReceipt  = $0254
+; Dream 0 Zelda: the MC sheet (dream_wisdom.asm loads it into slot 3).
+!HD_FrameMemZelda        = 13
+
 Sprite_HyruleDream_Prep:
 {
     ; Wisdom scene actors (subtypes $D1/$D2, Sprites/NPCs/dream_wisdom.asm),
@@ -12,6 +19,13 @@ Sprite_HyruleDream_Prep:
                CMP.b #$60 : BEQ .soldier
                LDA.b #$00 : JMP .done
   .king
+  ; Dream 0 (Dream_Memory, CurrentDream 3): Zelda stands in the king's place
+  ; (action 0) so the king stays hidden. DreamReturn_IsDreaming gates it to
+  ; the dream itself.
+  JSL DreamReturn_IsDreaming : BCC .king_actor
+  LDA.w CurrentDream : CMP.b #$03 : BNE .king_actor
+  LDA.b #$00 : JMP .done
+  .king_actor
   LDA.b #$01 : JMP .done
   .soldier
   LDA.b #$02
@@ -30,11 +44,62 @@ Sprite_HyruleDream_Main:
     .by_room
   %SpriteJumpTable(Zelda_Idle,
                    King_Idle,
-                   Soldier_Idle)
+                   Soldier_Idle,
+                   Memory_Speak,
+                   Memory_Grant,
+                   Memory_Done)
 
   Zelda_Idle:
   {
     STZ.w SprFrame, X
+    ; Dream 0 (Dream_Memory): Zelda speaks 0x253 once, then Memory_Grant.
+    JSL DreamReturn_IsDreaming : BCC .done
+    LDA.w CurrentDream : CMP.b #$03 : BNE .done
+    LDA.b #!HD_FrameMemZelda : STA.w SprFrame, X
+    LDA.l DreamMemoryFlags : AND.b #!DreamMemory_Done : BNE .done
+      %GotoAction(3)
+      LDA.b #$00 : STA.w SprTimerA, X
+    .done
+    RTS
+  }
+
+  ; Action 3 (Dream 0 only): Zelda's line 0x253. The grant follows on the
+  ; next action once the timer runs out. The timer is a stand-in for the
+  ; text box's length; the native check confirms the 0x254 timing.
+  Memory_Speak:
+  {
+    LDA.b #!HD_FrameMemZelda : STA.w SprFrame, X
+    LDA.w SprTimerA, X : BNE .wait
+      PHX
+      %ShowUnconditionalMessage(!MapleMsg_MemoryZelda)
+      PLX
+      LDA.b #$C0 : STA.w SprTimerA, X
+      %GotoAction(4)
+    .wait
+    RTS
+  }
+
+  ; Action 4 (Dream 0 only): the Song of Time grant (Maple_FinishSongOfTime_Long,
+  ; SFX3 $27), the Done bit (once only), then the receipt 0x254.
+  Memory_Grant:
+  {
+    LDA.b #!HD_FrameMemZelda : STA.w SprFrame, X
+    LDA.w SprTimerA, X : BNE .wait
+      PHX                                  ; the grant and the message may clobber X (sprite slot)
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      JSL Maple_FinishSongOfTime_Long
+endif
+      LDA.l DreamMemoryFlags : ORA.b #!DreamMemory_Done : STA.l DreamMemoryFlags
+      %ShowUnconditionalMessage(!MapleMsg_MemoryReceipt)
+      PLX
+      %GotoAction(5)
+    .wait
+    RTS
+  }
+
+  Memory_Done:
+  {
+    LDA.b #!HD_FrameMemZelda : STA.w SprFrame, X
     RTS
   }
 
@@ -51,8 +116,33 @@ Sprite_HyruleDream_Main:
   }
 }
 
+; Dream 0 Zelda's colours in OBJ palette 4 (DreamMemory_ZeldaPal, the MC
+; sheet's 16 words). The room's own palette loads after the stage can put
+; the old Zelda colours back, so check one word each frame and rewrite both
+; buffers when it differs (as horse.asm does for its cached colour).
+; M = 8, X = slot (preserved).
+HyruleDream_SyncMemZeldaPal:
+{
+  PHX
+  REP #$30
+  LDA.l PAL_SPR4A+$1C : CMP.l DreamMemory_ZeldaPal+$1C : BEQ .done
+    LDX.w #$001E
+    .copy
+      LDA.l DreamMemory_ZeldaPal, X : STA.l PALB_SPR4A, X : STA.l PAL_SPR4A, X
+      DEX : DEX : BPL .copy
+    SEP #$30
+    LDA.b #$01 : STA.b $15                ; palette upload
+  .done
+  SEP #$30
+  PLX
+  RTS
+}
+
 Sprite_HyruleDream_Draw:
 {
+  LDA.w SprFrame, X : CMP.b #!HD_FrameMemZelda : BNE +
+    JSR HyruleDream_SyncMemZeldaPal
+  +
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 
@@ -125,11 +215,13 @@ Sprite_HyruleDream_Draw:
     db $0A, $0D, $0F, $11
     db $14, $16, $18, $1A
     db $1C, $1D
+    db $23 ; 13 Dream 0 Zelda (MC sheet in slot 3: head $C6, body $E6)
   .nbr_of_tiles
   db 2, 3, 2
     db 2, 1, 1, 2
     db 1, 1, 1, 1
     db 0, 5
+    db 1
   .x_offsets
   dw -8, 8, 0
   dw -8, 8, -8, 8
@@ -144,6 +236,7 @@ Sprite_HyruleDream_Draw:
     dw 0, 0
     dw 0
     dw -8, 8, 8, -8, -8, 8
+    dw 0, 0
   .y_offsets
   dw -4, -4, -14
   dw -16, -16, 0, 0
@@ -158,6 +251,7 @@ Sprite_HyruleDream_Draw:
     dw -8, 4
     dw 240
     dw -12, -12, 4, 4, 20, 20
+    dw -12, -4 ; the sheet's body tile repeats the head's lower 8 rows
   .chr
   db $A8, $A8, $84
   db $8E, $8E, $AE, $AE
@@ -172,6 +266,7 @@ Sprite_HyruleDream_Draw:
     db $E8, $EA
     db $00
     db $4C, $4E, $6E, $6C, $68, $6A
+    db $C6, $E6
   .properties
   db $39, $79, $39
   db $39, $79, $39, $79
@@ -186,6 +281,7 @@ Sprite_HyruleDream_Draw:
     db $3B, $3B
     db $3B
     db $3D, $3D, $3D, $3D, $3D, $3D
+    db $39, $39 ; OBJ palette 4 = the sheet's palette (dream_wisdom.asm)
   .sizes
   db $02, $02, $02
   db $02, $02, $02, $02
@@ -200,4 +296,5 @@ Sprite_HyruleDream_Draw:
     db $02, $02
     db $00
     db $02, $02, $02, $02, $02, $02
+    db $02, $02
 }

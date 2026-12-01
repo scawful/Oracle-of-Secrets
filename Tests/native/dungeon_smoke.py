@@ -6,7 +6,7 @@ One case per dungeon. Each case runs inside its own
 deadline, teardown), so a failed or hung case cannot leave a Mesen behind.
 
 Per case (all RAM pokes on a copy of the ROM; the ROM file is never written):
-  1. boot   - the SRAM seed (default: all-items fixture.srm) in a private Mesen
+  1. boot   - the SRAM seed (default: Roms/SaveStates/oos168x/oos168x.srm) in a private Mesen
               home; press Start until play (module $07/$09).
   2. enter  - clear the boss room's save-flag word and the follower, then the
               entrance reload (module $05 with $010E = entrance). PASS when
@@ -49,7 +49,9 @@ sys.path.insert(0, str(REPO / "Scripts" / "Agents"))
 from dungeon_maps import MapRom, SLOTS  # noqa: E402
 
 SCRATCH = Path.home() / "src/hobby/oracle-of-secrets-scratch"
-DEFAULT_SEED = SCRATCH / "claude-d8-boss-20261116/fixture.srm"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seed_save import require_seed, resolve_default_seed  # noqa: E402
+DEFAULT_SEED = resolve_default_seed(REPO)
 DEFAULT_OUT = SCRATCH / "claude-dungeon-smoke-build-l"
 OWNER = "Claude-Dungeon-Smoke"
 
@@ -317,8 +319,7 @@ def main(argv=None) -> int:
 
     if not args.rom.is_file():
         parser.error(f"ROM not found: {args.rom}")
-    if not args.seed.is_file():
-        parser.error(f"seed not found: {args.seed}")
+    args.seed = require_seed(args.seed, what="the smoke run")
     rom = args.rom.read_bytes()
     cases = plan(rom)
     if args.only:

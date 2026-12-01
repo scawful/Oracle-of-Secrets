@@ -344,6 +344,7 @@ def _build_cave_dfr1(
     key_pal: int = 3,
     include_sealed: bool = True,
     ex24: Image.Image | None = None,
+    stair_in_wall: bool = True,
 ) -> dict[str, str]:
     """Extract unified Cave DFR1 doors from ex24 + md04 badges + wall-matched Cracked faces."""
     ex24_img = ex24 if ex24 is not None else Image.open(imc.resolve_donor("minish_example_24.png"))
@@ -449,7 +450,9 @@ def _build_cave_dfr1(
         "Blasted_W": w_pass_w,
         "Blasted_E": w_pass_e,
     }
-    stair_up, stair_dn = imc.make_stair_door_grids(w_pass_n, wall_classes["001"])
+    # stair_in_wall: the stair is a hole in the cave wall; otherwise it sits in the kit's
+    # N door frame like the other MC kits (Kalyxo caves, scawful 2026-11-30).
+    stair_up, stair_dn = imc.make_stair_door_grids(w_pass_n, wall_classes["001"] if stair_in_wall else None)
     grand_s = imc.make_grandexit_s_from_passage_s(w_pass_s)
     return imc.write_door_frames_bundle(
         kit_id,
@@ -655,6 +658,7 @@ def build_wing2() -> dict[str, object]:
         nw_inner_4x4=g_nwi,
         diag_pal=5,
         include_timber_trims=False,
+        stair_in_wall=False,
     )
     g_door_frames = _build_cave_dfr1(
         g_atlas,

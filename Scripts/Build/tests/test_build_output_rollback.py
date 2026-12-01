@@ -30,7 +30,8 @@ class BuildOutputRollbackTest(unittest.TestCase):
         fixtures.BuildPipelineReceiptTest.setUp(self)
         self.env.update(OOS_SKIP_WATER_TABLE_GEN='0',
                         OOS_SKIP_WATER_FILL_TABLE_GEN='0',
-                        OOS_GENERATE_ANNOTATIONS='1', OOS_ANALYSIS_FATAL='1')
+                        OOS_GENERATE_ANNOTATIONS='1', OOS_ANALYSIS_FATAL='1',
+                        OOS_ACCEPT_GENERATED_CONTRACT='1')
         self.write_water_producer_fixture()
         self.write('Scripts/Generate/generate_water_fill_table.py',
                        'import os,pathlib,sys\n'
@@ -133,6 +134,38 @@ class BuildOutputRollbackTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(int(water_fill.stat().st_mtime), old_mtime)
         self.assertEqual(water_fill.read_text(), '; newly generated water\n')
+
+    def test_success_restores_rom_derived_includes_when_only_room_rows_change(self):
+        self.env.pop('OOS_ACCEPT_GENERATED_CONTRACT')
+        tracked = {
+            'Dungeons/generated/water_gate_runtime_tables.asm': self.write(
+                'Dungeons/generated/water_gate_runtime_tables.asm',
+                'WaterOverlayData_RoomA2:\n  db $A2, $58, $3C\n').read_bytes(),
+            'Dungeons/generated/water_fill_table.asm': self.write(
+                'Dungeons/generated/water_fill_table.asm',
+                '; newly generated water\nWaterFillData_Room25:\n  db $01\n').read_bytes(),
+        }
+        result = self.build('--disable', 'fixture')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name, data in tracked.items():
+            self.assertEqual((self.root / name).read_bytes(), data, name)
+        self.assertEqual(self.check('generated_contract')['status'], 'passed')
+        assembled = self.receipt['artifacts']['assembled_water_gate_runtime_tables']['sha256']
+        self.assertEqual(assembled, hashlib.sha256(
+            b'new coupled water_gate_runtime_tables.asm').hexdigest())
+        self.assertIn('Restored tracked water_gate_runtime_tables.asm', result.stderr)
+        self.assert_inputs_preserved()
+
+    def test_content_contract_change_fails_and_restores_tracked_include(self):
+        self.env.pop('OOS_ACCEPT_GENERATED_CONTRACT')
+        before = self.write('Dungeons/generated/water_fill_table.asm',
+                            '; Count width: 16-bit\n').read_bytes()
+        result = self.build('--disable', 'fixture')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.receipt['finish']['stage'], 'generated_contract')
+        self.assertIn('content contract changed', result.stderr)
+        self.assertIn('+; newly generated water', result.stderr)
+        self.assertEqual((self.root / 'Dungeons/generated/water_fill_table.asm').read_bytes(), before)
 
     def test_final_receipt_failure_rolls_back_outputs_but_preserves_new_source(self):
         before = self.seed_outputs()
