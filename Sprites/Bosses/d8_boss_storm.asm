@@ -582,13 +582,14 @@ Manta_LightCut:
 
 ; Once Link holds the light or has fired it this cast, it ends at him (as an
 ; absorb does) while he stands in its lane, through the beam and the fade,
-; instead of crossing the whole screen. $06 = half width. M=8; X kept.
+; instead of crossing the whole screen. The lane is the beam's full half
+; width (10) + slack, also while the fade narrows it. M=8; X kept.
 Manta_LightCutHeld:
 {
   LDA.l Manta_ShieldChg : BNE .lane
   LDA.l Manta_ShieldCue : AND.b #!Cue_Fired : BEQ .out
   .lane
-  LDA.b $06 : CLC : ADC.b #!Manta_Slack : STA.b $00 : STZ.b $01
+  LDA.b #10+!Manta_Slack : STA.b $00 : STZ.b $01
   REP #$20
   JSR Manta_LightAxisDelta
   CMP.b $00
