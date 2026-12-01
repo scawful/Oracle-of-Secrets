@@ -87,7 +87,8 @@ Manta_AirCarry_Long:
 
 ; Mini contact with Link's body center ($22+8, $20+12): |dx|,|dy| < 12. A mini
 ; in the first 24 of its 90 circling frames has just been sent from under Link's
-; carrier and is not clear of her yet: launch grace, no contact. Called from
+; carrier and is not clear of her yet: launch grace, no contact; nor while the
+; Mirror light is live (Link holds the shield). Called from
 ; Manta_MiniCheckHits with M=16, DBR=$7E, Y = mini index, $00/$02 = mini X/Y.
 ; Carry set = contact. Exit M=8 or 16 (the caller sets it); X/Y kept.
 Manta_MiniContact_Long:
@@ -98,6 +99,7 @@ Manta_MiniContact_Long:
   CMP.w #12 : BCS .no
   SEP #$20
   LDA.w Manta_MiniState, Y : CMP.b #$01 : BNE .yes ; !MiniSt_Circle
+  LDA.w Manta_EclTmr : BNE .no                    ; light live: circling minis hold off
   LDA.w Manta_MiniTimer, Y : CMP.b #66 : BCS .no   ; timer counts 90 -> 0
   .yes
   SEC

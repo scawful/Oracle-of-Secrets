@@ -531,8 +531,8 @@ Manta_MiniCircleStep:
   LDA.w Manta_MiniAngle, X : INC A : AND.b #$3F : STA.w Manta_MiniAngle, X
   TAX
   REP #$20
-  LDA.l Manta_OrbitDX, X : JSR Manta_MiniHalfSigned : CLC : ADC.b $22 : CLC : ADC.w #$0008 : STA.b $00
-  LDA.l Manta_OrbitDY, X : JSR Manta_MiniHalfSigned : CLC : ADC.b $20 : CLC : ADC.w #$000C : STA.b $02
+  LDA.l Manta_OrbitDX, X : JSR Manta_MiniOrbitOffset : CLC : ADC.b $22 : CLC : ADC.w #$0008 : STA.b $00
+  LDA.l Manta_OrbitDY, X : JSR Manta_MiniOrbitOffset : CLC : ADC.b $20 : CLC : ADC.w #$000C : STA.b $02
   TYA : AND.w #$00FF : ASL A : TAX
   LDA.b $00 : SEC : SBC.w Manta_MiniX, X : JSR Manta_MiniClamp : STA.b $00
   LDA.b $02 : SEC : SBC.w Manta_MiniY, X : JSR Manta_MiniClamp : STA.b $02
@@ -557,6 +557,22 @@ Manta_MiniCircleStep:
   +
   SEP #$20
   RTS
+}
+
+; M=16, DBR=$7E. A = orbit table byte (signed) -> the circle offset: half the Manta
+; orbit, or the full orbit while the light is live so the minis hold off Link (he
+; is busy at the shield; one threat at a time) and do not hide him.
+Manta_MiniOrbitOffset:
+{
+  PHA
+  LDA.w Manta_EclTmr : AND.w #$00FF : BEQ .half
+    PLA
+    AND.w #$00FF : CMP.w #$0080 : BCC .out : ORA.w #$FF00
+    .out
+    RTS
+  .half
+  PLA
+  BRA Manta_MiniHalfSigned
 }
 
 ; M=16. A = table byte (signed) -> A = sign-extended value / 2.
