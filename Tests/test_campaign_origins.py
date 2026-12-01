@@ -11,6 +11,7 @@ from campaign_origins import (
     origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl,
     origins_sword_return,
 )
+import campaign_origins
 
 
 class Runtime:
@@ -128,6 +129,65 @@ class OriginsApproachTest(unittest.TestCase):
         runtime.flags[SAVED_WORLD] = 0
         self.assertIsNone(origins_sword_return(runtime, state, live, None, 16))
         self.assertTrue(live["complete"])
+
+
+class NoRoute:
+    def seam_goal(self, state, destination):
+        return None
+
+    def waypoints(self, state, goal, max_nodes=0):
+        return None
+
+
+class GirlMakuPearlTest(unittest.TestCase):
+    def setUp(self):
+        self.saved = campaign_origins.GIRL_MAKU_PEARL_ROMS
+        campaign_origins.GIRL_MAKU_PEARL_ROMS = frozenset((HARBOR_R7_SHA256,))
+
+    def tearDown(self):
+        campaign_origins.GIRL_MAKU_PEARL_ROMS = self.saved
+
+    def test_only_opted_in_builds_after_the_owl_start(self):
+        runtime = Runtime()
+        pyramid = {"indoors": 0, "area": 0x40, "room": 0x20, "x": 744, "y": 536,
+                   "module": 9, "sub": 0, "bright_q": 15, "msg_sub": 0, "game_state": 2}
+        campaign_origins.GIRL_MAKU_PEARL_ROMS = frozenset()
+        self.assertIsNone(campaign_origins.girl_maku_pearl(runtime, pyramid, {}, None, 60))
+        campaign_origins.GIRL_MAKU_PEARL_ROMS = frozenset((HARBOR_R7_SHA256,))
+        runtime.flags[OWL_FLAGS] = 0
+        self.assertIsNone(campaign_origins.girl_maku_pearl(runtime, pyramid, {}, None, 60))
+        runtime.flags[OWL_FLAGS] = 1
+        live = {}
+        self.assertIsNone(campaign_origins.girl_maku_pearl(runtime, pyramid, live, None, 0))
+        self.assertEqual((live["stage"], live["cursor"]), (0, 1))
+
+    def test_bush_probe_reports_a_stop_when_link_stays_north(self):
+        runtime = Runtime()
+        west_62 = {"indoors": 0, "area": 0x62, "room": 0, "x": 1052, "y": 2136,
+                   "module": 9, "sub": 0, "bright_q": 15, "msg_sub": 0, "game_state": 2}
+        probe = len(campaign_origins.BUSH_PROBE)
+        live = {"stage": campaign_origins.BUSH_STAGE, "cursor": 1}
+        first = campaign_origins.girl_maku_pearl(runtime, west_62, live, None, 60)
+        self.assertEqual((first["action"], first["hold_frames"]), ("down", 40))
+        self.assertEqual(live["cursor"], 2)
+        live = {"stage": campaign_origins.BUSH_STAGE, "cursor": 1 + probe}
+        self.assertEqual(campaign_origins.girl_maku_pearl(runtime, west_62, live, None, 60)["reason"],
+                         "maku_pearl_bushes_block_62_west")
+        live = {"stage": campaign_origins.BUSH_STAGE, "cursor": 1 + probe}
+        self.assertEqual(campaign_origins.girl_maku_pearl(runtime, {**west_62, "y": 2176}, live, NoRoute(), 60)["reason"],
+                         "maku_pearl_no_walk_to_5a_after_bushes")
+        self.assertEqual(live["stage"], 5)
+
+    def test_chest_needs_the_pearl_and_a_settled_message(self):
+        runtime = Runtime()
+        room = {"indoors": 1, "area": 0, "room": 0x14C, "x": 0x18E8, "y": 0x2968,
+                "module": 7, "sub": 0, "bright_q": 15, "msg_sub": 0, "game_state": 2}
+        live = {"stage": 7, "cursor": len(campaign_origins.CHEST_OPEN)}
+        self.assertEqual(campaign_origins.girl_maku_pearl(runtime, room, live, None, 60)["reason"],
+                         "maku_pearl_chest_did_not_award_pearl")
+        runtime.flags[MOON_PEARL] = 1
+        decision = campaign_origins.girl_maku_pearl(runtime, {**room, "bright_q": 0}, live, None, 60)
+        self.assertEqual((decision["action"], live["stage"]), ("a", 7))
 
 
 if __name__ == "__main__":
