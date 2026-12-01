@@ -811,19 +811,51 @@ def _load_heavy_lock():
     return heavy_lock
 
 
-def _acquire_lane_lock(owner: str, purpose: str, lane: str):
+class RunCapExceeded(BaseException):
+    """The lane's run cap ran out. BaseException so a step's `except Exception`
+    cannot swallow it; the caller's finally stops this run's Mesen and releases."""
+
+
+def _acquire_lane_lock(owner: str, purpose: str, lane: str, wait: float = 0,
+                       max_run: float | None = None, log=None):
+    """Wait in line for `lane`, then arm the lane's run cap on this process.
+    Returns (heavy_lock, token, slot, disarm); call disarm() first in the finally."""
     heavy_lock = _load_heavy_lock()
-    token = heavy_lock.acquire(owner, purpose, pid=os.getpid(), wait=0, lane=lane)
+    cap, note = heavy_lock.run_cap(lane, 0, max_run)
+    token = heavy_lock.acquire(owner, purpose, pid=os.getpid(), wait=wait, poll=heavy_lock.QUEUE_POLL,
+                               lane=lane, log=log, max_run=cap if cap > 0 else None)
     if token is None:
         raise LockBusyError(
             f"{lane} lock is busy; not starting Mesen "
-            f"(python3 Scripts/Agents/heavy_lock.py status --lane {lane})"
+            f"(python3 Scripts/Agents/heavy_lock.py queue --lane {lane})"
         )
     slot = next(
         p for p in heavy_lock.slot_paths(lane=lane)
         if (heavy_lock.read_owner(p) or {}).get("token") == token
     )
-    return heavy_lock, token, slot
+    return heavy_lock, token, slot, _arm_run_cap(cap, lane, note, log)
+
+
+def _arm_run_cap(cap: float, lane: str, note: str | None, log):
+    """SIGALRM after `cap` seconds raises RunCapExceeded in this (main) thread."""
+    import threading
+    if cap <= 0 or threading.current_thread() is not threading.main_thread():
+        return lambda: None
+    if note and log:
+        log(note)
+
+    def expire(_signum, _frame):
+        if log:
+            log(f"run cap {cap:g}s reached: stopping this run's Mesen and releasing the {lane} lock")
+        raise RunCapExceeded(f"{lane} run cap {cap:g}s reached")
+
+    saved = signal.signal(signal.SIGALRM, expire)
+    signal.setitimer(signal.ITIMER_REAL, cap)
+
+    def disarm():
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, saved)
+    return disarm
 
 
 def _wram_sha256(session: SceneSession) -> str:
@@ -1128,6 +1160,8 @@ def run_scene(
     *,
     lane: str = "mesen",
     detectors: bool = False,
+    wait: float = 0,
+    max_run: float | None = None,
 ):
     """Run `scene` on a copy of `rom`. Returns the result dict; raises SceneFailed on a failed check."""
     load = scene.load
@@ -1139,7 +1173,8 @@ def run_scene(
     work = Path(out).resolve() if out else Path(tempfile.mkdtemp(prefix=f"oos-scene-{scene.name}-"))
     work.mkdir(parents=True, exist_ok=True)
     owner = f"scene-director-{os.getpid()}"
-    heavy_lock, token, slot = _acquire_lane_lock(owner, f"scene {scene.name}", lane)
+    heavy_lock, token, slot, disarm = _acquire_lane_lock(owner, f"scene {scene.name}", lane,
+                                                         wait=wait, max_run=max_run, log=log)
     mesen = None
     try:
         mesen = PrivateMesen(rom, work, load.args.get("srm"), owner)
@@ -1163,9 +1198,12 @@ def run_scene(
             log=log,
         )
     finally:
-        if mesen is not None:
-            mesen.stop()
-        heavy_lock.release(token, lane=lane)
+        disarm()
+        try:
+            if mesen is not None:
+                mesen.stop()
+        finally:
+            heavy_lock.release(token, lane=lane)
 
 
 def run_batch(
@@ -1177,6 +1215,8 @@ def run_batch(
     out: Path | None = None,
     lane: str = "mesen",
     log=print,
+    wait: float = 0,
+    max_run: float | None = None,
 ) -> dict:
     """Run multiple scenes against ONE persistent headless Mesen2 session under one lock lease."""
     if not scenes:
@@ -1192,7 +1232,8 @@ def run_batch(
     bank = checkpoints.CheckpointBank(Path(checkpoints_dir).resolve()) if checkpoints_dir is not None else None
 
     owner = f"scene-batch-{os.getpid()}"
-    heavy_lock, token, slot = _acquire_lane_lock(owner, f"scene-batch ({len(scenes)} scenes)", lane)
+    heavy_lock, token, slot, disarm = _acquire_lane_lock(owner, f"scene-batch ({len(scenes)} scenes)", lane,
+                                                         wait=wait, max_run=max_run, log=log)
     mesen = None
     batch_t0 = time.monotonic()
     per_scene: list[dict] = []
@@ -1278,6 +1319,9 @@ def run_batch(
         (work / "batch_result.json").write_text(json.dumps(batch_result, indent=2, default=str) + "\n")
         return batch_result
     finally:
-        if mesen is not None:
-            mesen.stop()
-        heavy_lock.release(token, lane=lane)
+        disarm()
+        try:
+            if mesen is not None:
+                mesen.stop()
+        finally:
+            heavy_lock.release(token, lane=lane)

@@ -108,13 +108,56 @@ MD01_DOOR_RGB: dict[tuple[int, int, int], int] = {
     (248, 248, 248): 7,
 }
 
-# Slot-5 architectural divider tiles (03A/03B/076/077/081/082) kept untouched
-# so room wall medallions never corrupt when DFR1 occupies Slot 5.
+# Slot-5 wall emblem tiles (03A/03B/076/077/081/082) are kept out of the DFR1
+# pool so room wall medallions never corrupt. D4 leaves them vanilla; D2 redraws
+# them in place as the triangle crest (see _build_wall_crest).
 PRESERVED_TRIM_CHARS = frozenset({
     0x142, 0x143, 0x144, 0x145,
     0x152, 0x153, 0x154, 0x155,
     0x162, 0x163, 0x164, 0x165,
 })
+
+# Triangle crest for the D2 wall emblems (scawful's pick, 2026-11-30). Literal
+# rows 5..20 of the 32x24 crest in ReferenceLibrary
+# sources/documents-zelda/Graphics/zelda_3.png, crop (1480,872,2888,2720) then
+# box (1152,704,1184,728). Left half only (the crest is H-symmetric). Digits are
+# wall-ramp indices; the donor's red/orange fills map to 4/6. The donor's top
+# band is dropped: the emblem's cap row is the wall's own cap tile.
+# Cave rock rubble for bombable walls (scawful's pick A, 2026-12-01). Literal
+# 16x10 cut of the in-game cave bombable wall in room $114 (z3ed dungeon-render,
+# room pixels y305..314, left outline column dropped), shades mapped onto the
+# wall ramp; '.' keeps the wall pixel under it, 1 is the dark outline.
+SEALED_ROCKS = (
+    "1111167761411461",
+    "466447777416611.",
+    "677743666167761.",
+    "4776133311677741",
+    "11111111.146641.",
+    ".11117741.1111..",
+    "177367771111411.",
+    "47761661.1167741",
+    "14411441.111661.",
+    ".11..11..14111..",
+)
+
+D2_CREST_LEFT = (
+    "7753211235555531",
+    "7532333123333317",
+    "5323333312222177",
+    "3222222331111751",
+    "3213777233217517",
+    "3321355722175144",
+    "3332135531751444",
+    "3332212377516666",
+    "3332321275555555",
+    "2223321755711111",
+    "3333217511571111",
+    "2222175177157111",
+    "1111751444415711",
+    "2217514444441571",
+    "2175166666666157",
+    "2155555555555555",
+)
 
 # D2 pit rim chars (007/008/067/068/118..11B/FA2..FA5) -> upgraded to MC rims.
 PIT_RIM_CHARS = frozenset({0x045, 0x055, 0x06A, 0x06B, 0x06C, 0x07A, 0x07B, 0x07C})
@@ -158,9 +201,21 @@ class DungeonSpec:
     dark_passage: bool = False
     grandexit_style: str = "mdhc"  # "mdhc" | "south_door"
     blank_chars: tuple[int, ...] = ()
+    # Wall bands wrap round convex corners (scawful, 2026-11-30: D2 outer
+    # corners drew as flat boxes). D4 still uses the old layout.
+    convex_corner_wrap: bool = False
+    # Wall emblems 03A/03B/076/077/081/082 draw the triangle crest under the
+    # wall's own cap line instead of the vanilla (Desert-derived) medallion.
+    wall_crest: bool = False
+    # Bombable walls (Sealed_*, also drawn by objects $FE7-$FEA) show the cave
+    # rock rubble instead of the painted crack (scawful, 2026-12-01: pick A).
+    sealed_rocks: bool = False
     # Inter-room stairs = the kit's own Passage_N frame around the vanilla stair
     # interiors (interiors_mc_common.vanilla_stair_words) instead of the md01 crops.
     vanilla_stairs: bool = False
+    # "all": outer columns keep the room's wall; "corners": keep the kit's outer
+    # door columns, room wall only in the two top corners.
+    vanilla_stairs_outer: str = "all"
 
 
 # Exact non-wall + floor + ceiling chars derived from full z3ed all-states traces
@@ -175,9 +230,10 @@ D4_ROOMS = (
 )
 
 # Color-theory grounded ramps (Pal 5 HI walls, Pal 4 HI lower ledges,
-# Pal 2 LO==HI weathered antique bronze/coral doors, Pal 7 HI[5..6] dark void).
+# Pal 2 LO==HI doors/rails/blocks, Pal 7 HI[5..6] dark void).
 D2_WALLS_RAMP = ["$0C40", "$1880", "$2500", "$3180", "$3E05", "$4A6C", "$5AF1"]
-D2_DOORS_RAMP = ["$0424", "$0C67", "$18CC", "$2531", "$31B5", "$3E39", "$4EDD"]
+# Doors, rails and blocks share the wall teal (scawful, 2026-11-30).
+D2_DOORS_RAMP = list(D2_WALLS_RAMP)
 D2_LOWER_RAMP = ["$0C62", "$18E5", "$2549", "$31AD", "$3A11", "$4674", "$52D8"]
 D2_CEIL_FLOOR = ["$0C40", "$1880", "$2500", "$3180", "$3E05", "$0842", "$0842"]
 
@@ -191,6 +247,9 @@ D4_CEIL_DARK  = ["$1040", "$1CA0", "$2920", "$31A4", "$3E2A", "$0842", "$0842"]
 WAVE1_SPECS: tuple[DungeonSpec, ...] = (
     DungeonSpec(
         kit_id="d2_tail_palace",
+        convex_corner_wrap=True,
+        wall_crest=True,
+        sealed_rocks=True,
         profile_id=21,
         profile_name="d2_tail_palace",
         group_name="d2_tail",
@@ -287,6 +346,8 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
         walls_ramp=D4_WALLS_RAMP,
         doors_ramp=D4_DOORS_RAMP,
         lower_ramp=D4_LOWER_RAMP,
+        vanilla_stairs=True,
+        vanilla_stairs_outer="corners",
         nonwall_chars_by_slot={
             0: frozenset({0x000, 0x008, 0x014, 0x015, 0x018, 0x019, 0x01A, 0x02E, 0x02F, 0x03E, 0x03F}),
             1: frozenset({
@@ -508,9 +569,14 @@ class PoolAllocator:
 
 def _build_corner_grid(
     hor: TileGrid, ver: TileGrid, seams: list[Tile8], *,
-    east: bool, south: bool, flip_hor: bool, flip_ver: bool,
+    east: bool, south: bool, flip_hor: bool, flip_ver: bool, concave: bool = True,
 ) -> list[list[Tile8]]:
-    """Build 4x4 Tile8 grid matching _wall_motifs miter corner orientation."""
+    """Build 4x4 Tile8 grid matching _wall_motifs miter corner orientation.
+
+    A convex corner (floor wraps the wall block, $104-$107/$10C-$10F) takes its
+    straight strips from the opposite triangles to a room corner, the same rule
+    its seam tiles are drawn with.
+    """
     grid: list[list[Tile8]] = [[None] * 4 for _ in range(4)]  # type: ignore[list-item]
     for y in range(4):
         for x in range(4):
@@ -518,7 +584,7 @@ def _build_corner_grid(
             v = 3 - y if south else y
             if u == v:
                 grid[y][x] = seams[u]
-            elif u > v:
+            elif (u > v) == concave:
                 t = hor[y][x % 2]
                 grid[y][x] = d6b._hflip_tile(t) if flip_hor else t
             else:
@@ -703,10 +769,34 @@ def _build_dfr1_stamps(
         out[r0 + 1][c0 + 1] = d6b._paint_cracks(out[r0 + 1][c0 + 1], crack_br)
         return out
 
-    stamps_raw["Sealed_N"] = (with_cracks(base_sn, 1, 2), 5)
-    stamps_raw["Sealed_S"] = (with_cracks(base_ss, 1, 2), 5)
-    stamps_raw["Sealed_W"] = (with_cracks(base_sw, 2, 1), 5)
-    stamps_raw["Sealed_E"] = (with_cracks(base_se, 2, 1), 5)
+    def with_rocks(
+        grid: list[list[Tile8]], r0: int, c0: int, top: int | None = None
+    ) -> list[list[Tile8 | None]]:
+        """SEALED_ROCKS in the 2x2 tiles at (r0, c0), `top` pixels down (default
+        centred); '.' keeps the wall pixel."""
+        out: list[list[Tile8 | None]] = [[d6b._clone_tile(t) for t in row] for row in grid]
+        if top is None:
+            top = (16 - len(SEALED_ROCKS)) // 2
+        for y, row in enumerate(SEALED_ROCKS):
+            py = top + y
+            for x, ch in enumerate(row):
+                if ch != ".":
+                    out[r0 + py // 8][c0 + x // 8][py % 8][x % 8] = int(ch)
+        return out
+
+    if spec.sealed_rocks:
+        # Rubble sits at the foot of the 4-deep wall, on the floor side
+        # (scawful, 2026-12-01: "lower it to the bottom of the wall").
+        foot = 16 - len(SEALED_ROCKS) - 1
+        stamps_raw["Sealed_N"] = (with_rocks(base_sn, 2, 2, foot), 5)
+        stamps_raw["Sealed_S"] = (with_rocks(base_ss, 0, 2, 1), 5)
+        stamps_raw["Sealed_W"] = (with_rocks(base_sw, 2, 2), 5)
+        stamps_raw["Sealed_E"] = (with_rocks(base_se, 2, 0), 5)
+    else:
+        stamps_raw["Sealed_N"] = (with_cracks(base_sn, 1, 2), 5)
+        stamps_raw["Sealed_S"] = (with_cracks(base_ss, 1, 2), 5)
+        stamps_raw["Sealed_W"] = (with_cracks(base_sw, 2, 1), 5)
+        stamps_raw["Sealed_E"] = (with_cracks(base_se, 2, 1), 5)
 
     stamps_raw["Blasted_N"] = (d6b._carve_blast_hole(base_sn, "N"), 5)
     stamps_raw["Blasted_S"] = (d6b._carve_blast_hole(base_ss, "S"), 5)
@@ -747,11 +837,62 @@ def _build_dfr1_stamps(
         stamps_asm[label] = words
     if spec.vanilla_stairs:
         # The md01 crop tiles above stay allocated, so tile numbering is unchanged.
-        up_w, dn_w = imc.vanilla_stair_words(stamps_asm[f"{prefix}_Passage_N"])
+        up_w, dn_w = imc.vanilla_stair_words(
+            stamps_asm[f"{prefix}_Passage_N"], outer=spec.vanilla_stairs_outer
+        )
         for lab, words in ((f"{prefix}_StairUp_N", up_w), (f"{prefix}_StairDown_N", dn_w)):
             stamps_json[lab] = {**stamps_json[lab], "words": words}
             stamps_asm[lab] = words
     return stamps_json, stamps_asm
+
+
+def _build_wall_crest(
+    alloc: "PoolAllocator", wn: TileGrid, ws: TileGrid, ww: TileGrid, we: TileGrid,
+) -> dict[str, list[str]]:
+    """Words for wall emblems 03A/03B (4x3) and 076/077/081/082 (3x4).
+
+    The cap row/column reuses the straight wall's cap tile (Pal 5, no new
+    cell), so the wall's cap line runs through the emblem. The crest face is
+    written in place over the vanilla emblem chars in Slot 5 and drawn with
+    Pal 2, which this kit splices with the wall ramp.
+    """
+    face = [[int(ch) for ch in row] for row in D2_CREST_LEFT]  # 16 rows x 16 px
+
+    def cut(grid: list[list[int]], tx: int, ty: int) -> Tile8:
+        return [row[tx * 8:tx * 8 + 8] for row in grid[ty * 8:ty * 8 + 8]]
+
+    # North: rows 1..2 of the emblem. Column a is the outer one.
+    n_chars = {(0, 0): 0x162, (1, 0): 0x163, (0, 1): 0x152, (1, 1): 0x153}
+    for (tx, ty), ch in n_chars.items():
+        alloc.write_in_place_tile(ch, cut(face, tx, ty))
+    # West: the same face turned so its top meets the wall cap on the left.
+    side = [[face[x][y] for x in range(16)] for y in range(16)]
+    w_chars = {(0, 0): 0x164, (0, 1): 0x165, (1, 0): 0x145, (1, 1): 0x155}
+    for (tx, ty), ch in w_chars.items():
+        alloc.write_in_place_tile(ch, cut(side, tx, ty))
+
+    def cap(tile: Tile8) -> str:
+        return alloc.alloc_tile(tile, 5, "wall", (1, 3, 2), tile_type=0x01)
+
+    cap_n, cap_s, cap_w, cap_e = cap(wn[0][0]), cap(ws[3][0]), cap(ww[0][0]), cap(we[0][3])
+
+    def face_word(ch: int, fh: bool, fv: bool) -> str:
+        return mck.make_word(ch, 2, int(fh), int(fv))
+
+    north: list[str] = []
+    south: list[str] = []
+    for col in range(4):  # column-major, 3 rows
+        fh = col >= 2
+        tx = 3 - col if fh else col
+        north += [cap_n, face_word(n_chars[(tx, 0)], fh, False), face_word(n_chars[(tx, 1)], fh, False)]
+        south += [face_word(n_chars[(tx, 1)], fh, True), face_word(n_chars[(tx, 0)], fh, True), cap_s]
+    west: list[str] = []
+    for tx in range(2):  # column-major, 4 rows; column 0 is the cap
+        west += [face_word(w_chars[(tx, ty if ty < 2 else 3 - ty)], False, ty >= 2) for ty in range(4)]
+    east = [mck.flip_word(w, fh=True) for tx in (1, 0) for w in west[tx * 4:tx * 4 + 4]]
+    west = [cap_w] * 4 + west
+    east = east + [cap_e] * 4
+    return {"03A": north, "03B": south, "076": west, "077": east, "081": list(west), "082": list(east)}
 
 
 def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Image, dws1: Image.Image, *, write: bool) -> dict[str, Any]:
@@ -831,7 +972,10 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
         ("10F", ls, le, l_inner_t[3], True,  True,  False, False, 4),
     ]
     for cid, hor, ver, seams, east, south, fh, fv, pal in corner_specs:
-        cgrid = _build_corner_grid(hor, ver, seams, east=east, south=south, flip_hor=fh, flip_ver=fv)
+        # $104-$107 and $10C-$10F are the convex corners.
+        convex = spec.convex_corner_wrap and int(cid, 16) & 0x4 != 0
+        cgrid = _build_corner_grid(
+            hor, ver, seams, east=east, south=south, flip_hor=fh, flip_ver=fv, concave=not convex)
         cwords = []
         for col in range(4):
             for row in range(4):
@@ -840,6 +984,12 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
                     (not south and row == 3 and (east and col == 0 or not east and col == 3))
                     or (south and row == 0 and (east and col == 0 or not east and col == 3))
                 ) else 0x01
+                if convex:
+                    # The floor-side row and column are the straight walls'
+                    # walkable lip tiles; keep their type so they dedupe.
+                    u = 3 - col if east else col
+                    v = 3 - row if south else row
+                    edge_tt = 0x00 if 3 in (u, v) else 0x01
                 cwords.append(alloc.alloc_tile(cgrid[row][col], pal, "wall", (1, 3, 2), tile_type=edge_tt))
         words_classes[cid] = cwords
 
@@ -873,6 +1023,9 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
     if spec.theme_pits:
         for ch, ptile in sorted(deep_glyphs.items()):
             alloc.write_in_place_tile(ch, ptile)
+
+    if spec.wall_crest:
+        words_classes.update(_build_wall_crest(alloc, wn, ws, ww, we))
 
     # 2. DFR1 door frames, stairs & Grandexit_S
     stamps_json, stamps_asm = _build_dfr1_stamps(

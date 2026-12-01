@@ -96,7 +96,18 @@ SRAM_BASE = 0x7EF000
 
 WLA_LABEL_RE = re.compile(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$")
 
-DEFAULT_SEED = Path.home() / "src/hobby/oracle-of-secrets-scratch/claude-d8-boss-20261116/fixture.srm"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seed_save import (COMMON_REPO, SEED_REL, MissingSeedError,  # noqa: E402,F401
+                       require_seed as _require_seed, resolve_default_seed)
+
+DEFAULT_SEED = resolve_default_seed(REPO)
+MAX_RUN: float | None = None  # --max-run: raise the 900 s mesen run cap (logged)
+
+
+def require_seed(seed: Path | None) -> Path:
+    return _require_seed(seed, what="the suite")
+
+
 MESEN_CLIENT = Path("/Users/scawful/src/hobby/mesen2-oos/tools/oos_client")
 
 
@@ -1218,7 +1229,9 @@ HANDLERS = {
 class MesenRuntime:
     """One NativeSession, one headless Mesen, many scenarios."""
 
-    def __init__(self, rom: Path, work: Path, seed: Path | None, deadline: float):
+    def __init__(self, rom: Path, work: Path, seed: Path | None, deadline: float,
+                 max_run: float | None = None):
+        self.max_run = max_run
         self.rom = rom
         self.work = work
         self.seed = seed if seed and seed.is_file() else None
@@ -1245,6 +1258,7 @@ class MesenRuntime:
             (saves / "suite.srm").write_bytes(self.seed.read_bytes())
         self.session = NativeSession(
             "oos-runtime-suite", "beta runtime suite", self.work, deadline=self.deadline,
+            max_run=self.max_run,
         ).__enter__()
         try:
             _pid, socket = self.session.launch_mesen(rom_copy, home=home)
@@ -1760,8 +1774,9 @@ def run_suite(suite: dict, *, checkpoints: dict[str, dict], scenarios: list[dict
                 if rom is None:
                     raise ValueError("a live suite needs --rom")
                 work_dir = Path(tempfile.mkdtemp(prefix="oos-runtime-suite-"))
-                seed = DEFAULT_SEED if DEFAULT_SEED.is_file() else None
-                runtime = MesenRuntime(rom, work_dir, seed, deadline=max(900, 90 * len(scenarios)))
+                seed = require_seed(DEFAULT_SEED)
+                runtime = MesenRuntime(rom, work_dir, seed, deadline=max(900, 90 * len(scenarios)),
+                                       max_run=MAX_RUN)
                 owned = runtime
                 runtime.open()
         for scenario in scenarios:
@@ -1836,6 +1851,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--export-retroid-cards", type=Path)
     parser.add_argument("--seed", type=Path, default=None)
+    parser.add_argument("--max-run", type=float, default=None,
+                        help="raise the 900 s mesen run cap for long suites; logged")
     parser.add_argument("--symbols", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -1859,9 +1876,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     # A caller-supplied seed replaces the default fixture for this process only.
-    global DEFAULT_SEED
+    global DEFAULT_SEED, MAX_RUN
     if args.seed is not None:
         DEFAULT_SEED = args.seed
+    MAX_RUN = args.max_run
 
     try:
         report = run_suite(

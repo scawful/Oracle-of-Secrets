@@ -636,16 +636,22 @@ def make_stair_door_grids(
     return up, dn
 
 
-def vanilla_stair_words(passage_n: list[str], width: int = 6) -> tuple[list[str], list[str]]:
+def vanilla_stair_words(
+    passage_n: list[str], width: int = 6, outer: str = "all"
+) -> tuple[list[str], list[str]]:
     """Kit Passage_N (flat 6x4 hex words, no '$') -> StairUp_N / StairDown_N words.
 
     Same recipe as make_stair_door_grids: the kit's own N door frame around the
     vanilla Slot 0 stair interiors ($02E/$02F/$03E/$03F up, $1EF/$019/$01A down),
     drawn in the frame's palette. Vanilla $1EF only reads as a dark opening on
     Pal 2, so a frame on another palette keeps its own passage shadow row there.
-    The outer columns of these md01-cut passages are md01 wall pieces, so they
-    become $FFFE (EstateDoor_Stamp keeps the room's own wall word there).
+    outer="all": the outer columns of md01-cut passages are md01 wall pieces, so
+    they become $FFFE (EstateDoor_Stamp keeps the room's own wall word there).
+    outer="corners": keep the kit's outer door columns and $FFFE only the two
+    top corners, so they read as the room's wall top (D4 Zora, scawful 2026-11-30).
     """
+    if outer not in ("all", "corners"):
+        raise ValueError(f"outer must be 'all' or 'corners', not {outer!r}")
     probe = passage_n[2 * width + 2]
     pal = 0x0800 if probe.upper() == "FFFF" else int(probe, 16) & 0x1C00
 
@@ -653,7 +659,8 @@ def vanilla_stair_words(passage_n: list[str], width: int = 6) -> tuple[list[str]
         out = list(passage_n)
         for (r, c), v in cells.items():
             out[r * width + c] = f"{(v & ~0x1C00) | pal:04X}"
-        for r in range(len(out) // width):
+        rows = range(len(out) // width) if outer == "all" else range(1)
+        for r in rows:
             out[r * width] = out[r * width + width - 1] = "FFFE"
         return out
 

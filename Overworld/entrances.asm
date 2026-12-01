@@ -378,6 +378,24 @@ endif
       JMP FindEntrance
   .not_sw80_maku
 
+  ; OW $18 Korok door tree, dungeon-style door -> Root Nexus (Ent $87, expanded row).
+  ; Door Tile16 $0246/$0247 at cells 30..31, row 33 (screen $20, parent $18).
+  ; Tree doors carry no ValidDoorTypes pair, so key the cell and the Tile16 pair:
+  ; Y=$10BC (left cell) or Y=$10BE (right cell, normalize to the left).
+  ; Glade-style tree doors ($2A, $17) stay special-overworld warps
+  ; (Overworld/overworld.asm $0EDE29 table).
+  LDA.w $040A : CMP.w #$0018 : BNE .not_ow18_root_door
+    TYX
+    CPX.w #$10BE : BNE .ow18_root_cell
+      DEX : DEX
+    .ow18_root_cell
+    CPX.w #$10BC : BNE .not_ow18_root_door
+    LDA.l $7E2000, X : CMP.w #$0246 : BNE .not_ow18_root_door
+    LDA.l $7E2002, X : CMP.w #$0247 : BNE .not_ow18_root_door
+    TXY
+    JMP FindEntrance
+  .not_ow18_root_door
+
   ; D5 Glacia Citadel ($06) arched portal ($0DAC/$0DAD at [10..11, 14], cell $0714 -> Ent $34).
   LDA.w $040A : CMP.w #$0006 : BNE .not_glacia_citadel
     CPY.w #$0714 : BNE .not_glacia_citadel
@@ -602,14 +620,16 @@ if !OOSX_EntNeedsInit == 1
   Overworld_ExpandedEntranceScreens:
     ; DW $63 Windmill dual-arch companion cells alongside vanilla row 41 ($035E):
     ; Y=$035C (checks Y+2=FE6), Y=$0360 (checks Y+2=FE8), Y=$0362 (checks Y+2=FE9) -> Ent $33.
-    ; OW $22 Toadstool Woods East hollow root burrow (cells 7..8,7..8; right cell
-    ; $0919 carries ValidDoorTypesExpanded pair 10 $00FE/$01BD) -> Ent $87 ->
-    ; shallow Root Nexus room $0135 (Act I Gust Jar route; exit $49 returns here).
-    dw $0063, $0063, $0063, $0022
+    ; OW $18 Korok door tree ($0246/$0247 at area cells 30..31, row 33; screen $20)
+    ; -> Ent $87 -> shallow Root Nexus room $0135 (Act I Gust Jar route; exit $49
+    ; returns here). Dungeon-style tree door: the Root Nexus door check in
+    ; Overworld_UseEntrance routes the cell here. Replaces the OW $22 burrow
+    ; (scawful 2026-11-30: potion shop moves to $22).
+    dw $0063, $0063, $0063, $0018
     fillbyte $FF : fill 248
   assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
   Overworld_ExpandedEntranceTileIndex:
-    dw $035C, $0360, $0362, $038E
+    dw $035C, $0360, $0362, $10BC
     fillbyte $FF : fill 248
   assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
   Overworld_ExpandedEntranceID:
