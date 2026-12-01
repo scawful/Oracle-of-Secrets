@@ -1032,8 +1032,9 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     )
 
     castle_splices = [
-        {"first": 0, "words": D3_CASTLE_DOORS},
-        {"first": 8, "words": D3_CASTLE_DOORS},
+        # Row 2 = the wall ramp: banner/window frames match the lavender walls (scawful 2026-12-01).
+        {"first": 0, "words": D3_CASTLE_WALLS},
+        {"first": 8, "words": D3_CASTLE_WALLS},
         {"first": 38, "words": D3_CASTLE_LOWER},
         {"first": 53, "words": D3_CASTLE_WALLS},
         {"first": 88, "words": D3_CASTLE_CEIL},
