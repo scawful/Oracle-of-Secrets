@@ -3334,6 +3334,9 @@ WallSel_SyncStyleTileAttr:
   CMP.b #$A1 : BEQ .sync_tt_body_13
   BRL .sync_tt_next_13
 .sync_tt_body_13
+  LDA.b #$00
+  STA.l $7EFE00+$049
+  STA.l $7EFE00+$04A
   LDA.b #$01
   STA.l $7EFE00+$043
   STA.l $7EFE00+$044
@@ -3341,8 +3344,6 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$046
   STA.l $7EFE00+$047
   STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
   STA.l $7EFE00+$04B
   STA.l $7EFE00+$04C
   STA.l $7EFE00+$04F
