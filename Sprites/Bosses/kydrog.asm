@@ -86,7 +86,6 @@
 Sprite_Kydrog_Long:
 {
   PHB : PHK : PLB
-  if !ENABLE_GLADE_AMBUSH == 1
     LDA.w SprSubtype, X : BEQ .kydrog
       JSR KydrogStal_Draw
       JSL Sprite_CheckActive : BCC .SpriteIsNotActive
@@ -105,9 +104,6 @@ Sprite_Kydrog_Long:
       .do_ensure_4bpp
       JSL Kydrog4bpp_EnsureNpcLoaded|$800000
     .skip_4bpp
-  else
-    LDA.b #$00 : JSL Kydrog4bpp_EnsureNpcLoaded|$800000
-  endif
   JSR Sprite_Kydrog_Draw
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
     JSR Sprite_Kydrog_Main
@@ -125,10 +121,6 @@ Sprite_Kydrog_Prep:
     PLB
     RTL
   .PlayIntro
-  if !ENABLE_GLADE_AMBUSH == 0
-    LDA.b #$00 : JSL Kydrog4bpp_EnsureNpcLoaded|$800000
-  endif
-  if !ENABLE_GLADE_AMBUSH == 1
     LDA.b #$00 : STA.l GladeCameraTargetY
     STZ.w SprMiscA, X
     STZ.w SprMiscB, X
@@ -146,7 +138,6 @@ Sprite_Kydrog_Prep:
     .not_glade
       LDA.b #$02 : STA.w SprMiscC, X ; legacy Slot 3 standing Kydrog outside SW $80
     .prep_done
-  endif
   PLB
   RTL
 }
@@ -160,7 +151,6 @@ Sprite_Kydrog_Main:
   dw Kydrog_AttractPlayer
   dw Kydrog_SpawnOffspring
   dw Kydrog_WarpPlayerAway
-  if !ENABLE_GLADE_AMBUSH == 1
     dw Kydrog_MarchNorth
     dw Kydrog_ConfrontAndTalk
     dw Kydrog_EncircleAndCharge
@@ -171,11 +161,9 @@ Sprite_Kydrog_Main:
     dw Kydrog_ArrivalReveal
     dw Kydrog_ArrivalLook
     dw Kydrog_ArrivalPan
-  endif
 
   Kydrog_StartCutscene:
   {
-    if !ENABLE_GLADE_AMBUSH == 1
       LDA.b $8A : CMP.b #$80 : BNE .legacy_cutscene
         ; SW $80 Peaceful Beat: animate glade birds & squirrels while waiting
         ; for Farore's signal (SprMiscE == 1 when Link talks to Farore).
@@ -192,7 +180,6 @@ Sprite_Kydrog_Main:
         .stay_peaceful
         RTS
       .legacy_cutscene
-    endif
     LDA #$03 : STA $012C ; Play music
     LDA.b #WALKSPEED : NOP : STA.b $57 ; Preserve the original instruction span
     LDA.b #$08 : STA.b $49 ; Auto-movement north
@@ -226,7 +213,6 @@ Sprite_Kydrog_Main:
     RTS
   }
 
-  if !ENABLE_GLADE_AMBUSH == 1
   ; Action 4: Kydrog storms in from the SOUTH (Y $01EC -> $0110) marching
   ; north with WalkBackward frames 9-11 on 0x43, flanked by Stalfos pirates,
   ; and stops south of Link, Farore & Impa below the Maku Tree still facing north.
@@ -440,7 +426,6 @@ Sprite_Kydrog_Main:
     %GotoAction(0)
     RTS
   }
-  endif
 
   !AbyssLanding_Reload = $04 ; AbyssLanding state: reload OW $40 via module $08
   Kydrog_WarpPlayerAway:
@@ -448,7 +433,6 @@ Sprite_Kydrog_Main:
     ; TODO: Trigger "Abyss" background effect here (BG3 mosaic or HDMA scanlines)
     ;       to emphasize the banishment sequence.
     
-    if !ENABLE_GLADE_AMBUSH == 1
       LDA.b #$00 : STA.l GladeCameraTargetY
       ; Action 6 locked InCutScene; module $15 shows Impa's telepathy text,
       ; which the $0083F8 input clamp would make impossible to close.
@@ -459,7 +443,6 @@ Sprite_Kydrog_Main:
       STZ.b $1D : STZ.b $9A : STZ.b $95
       STZ.w $011C : STZ.w $011D
       LDA.b #$00 : STA.l AbyssLanding
-    endif
 
     ; Put us in the Dark World.
     LDA $7EF3CA : EOR.b #$40 : STA $7EF3CA
@@ -498,7 +481,6 @@ Sprite_Kydrog_Main:
 
 Sprite_Kydrog_Draw:
 {
-  if !ENABLE_GLADE_AMBUSH == 1
     ; SprMiscC: 0 = hidden off-screen during peaceful beat,
     ; 1 = Slot 1 (0x43 -$40 shifted) WalkSouth(0) / WalkNorth(1..3),
     ; 2 = legacy Slot 3 (0x42) standing pose outside SW $80.
@@ -508,7 +490,6 @@ Sprite_Kydrog_Draw:
     .hidden
       RTS
     .legacy_42
-  endif
 
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
@@ -570,7 +551,6 @@ Sprite_Kydrog_Draw:
     db $39, $39, $39, $39, $39, $39
 }
 
-if !ENABLE_GLADE_AMBUSH == 1
 ; Draws Kydrog from SW $80 Slot 1 (sheet 0x43, D7 $80..$B3 shifted -$40 -> $40..$73).
 ; SprFrame: 0 = WalkForward/South face (boss frame 0),
 ;           1..3 = WalkBackward/North (boss frames 9, 10, 11).
@@ -643,11 +623,9 @@ KydrogBossSheet43_Draw:
   db  0,  0,$69,$39,$00,  8,  0,$69,$79,$00, 16,-4,$43,$79,$00, 16,  4,$53,$79,$00
   db 16, 12,$63,$79,$00, -8,  4,$72,$79,$00, -8,-4,$43,$39,$00
 }
-endif
 
-if !ENABLE_GLADE_AMBUSH == 1
 ; =========================================================
-; Forest Glade ambush (!ENABLE_GLADE_AMBUSH)
+; Forest Glade ambush
 ; Pirate Stalfos art and poses come from the mirror experiment scene
 ; (Core/Cutscene/experiment.asm Exp_Poses, Exp_LoadSheets, Exp_BoneStalfos).
 ; There the Stalfos sheet sits in slot 1; here it sits in slot 3, so every
@@ -1207,4 +1185,3 @@ KydrogStal_Draw:
   .north
   db 5 : db 0,-9,$C4,$3D,$02, 4,0,$E4,$7D,$02, -4,0,$E4,$3D,$02, 14,5,$38,$79,$00, 6,-11,$26,$39,$02
 }
-endif

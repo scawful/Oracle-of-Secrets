@@ -11,7 +11,6 @@
 !ENABLE_D8_FARORE_GRAPHICS         = 1
 !ENABLE_DEBUG_TOOLS                = 0
 !ENABLE_FINALE_BREACH_SPOT_WARP    = 0
-!ENABLE_GLADE_AMBUSH               = 1
 !ENABLE_HORSE_FORM                 = 1
 !ENABLE_HORSE_PARK_ANYWHERE        = 1
 !ENABLE_LYRA_TALKERS               = 0
