@@ -348,14 +348,14 @@ SkyRoom_Subscreen:
   db $00, $01, $01, $FF, $01, $01, $01, $01
 
 SkyRoom_List:
-  dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7, $012E, $013B, $013F
+  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7, $012E, $013B, $013F
 SkyRoom_List_end:
 
 SkyRoom_Enclosed:
-  ; $0090-$0092 moved to SkyRoom_List (open sky). Room $0059 (Kalyxo Castle Royal
-  ; Throne Hall) uses header bg2=6 (TM=$16, TS=$01, CGADSUB=$20) for its paired-arch
-  ; subscreen underlay across all door/stair loads.
-  dw $008C, $009B, $009C, $009D, $0059, $00C8 ; Dodongo uses the same type-6 backdrop math.
+  ; $0090-$0092 are enclosed 1F rooms (header bg2=0, MirrorLight Case-1 BG1 skylight).
+  ; Room $0059 (Kalyxo Castle Royal Throne Hall) & $00C8 (Dodongo) use header bg2=6
+  ; (TM=$16, TS=$01, CGADSUB=$20) for paired-arch/backdrop math across all door/stair loads.
+  dw $008C, $0090, $0091, $0092, $009B, $009C, $009D, $0059, $00C8
 SkyRoom_Enclosed_end:
 
 ; Vanilla pit-lip chars $1DA-$1DF -> sunlit Sky sandstone cliff chars (Pal 3 HIGH).
