@@ -484,7 +484,8 @@ class TestSkyD8EndingChoreography(unittest.TestCase):
         h.put(INDOORS, 0x00)
         h.put(GAMEMODE, 0x10)
         h.put(SUBMODULE, 0x00)
-        h.put(0x7F5B00 + 0xA4, 0x30)  # ambiance high nibble -> 0x03
+        h.put(0x7EC900 + 0xA4, 0x30)  # !OverworldMusicCache ambiance high nibble -> 0x03
+        h.put(0x7F5B00 + 0xA4, 0xF0)  # poison TEXTDECOMP so stale $7F5B00 read would fail!
         h.put(QUEUED_MUSIC, 0x1C)
         # Seed hostile OW $A4 sprites + sentinel SP-4 / SP-6 palettes
         for i in range(16):

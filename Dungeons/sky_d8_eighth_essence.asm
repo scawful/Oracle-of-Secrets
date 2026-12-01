@@ -892,9 +892,14 @@ SkyD8_Module10OpenGate:
   STZ.b $96 : STZ.b $97 : STZ.b $98
   STZ.b $1E : STZ.b $1F : STZ.b $9B
   STZ.w $420C : STZ.w $03EF : STZ.w $069A
-  ; Start Lyra Sea OW $A4 ambiance & queued music (matches $00F3FF..$00F415).
+  ; Start Lyra Sea OW $A4 ambiance & queued music (matches Overworld/music_cache.asm $00F401).
   LDX.b $8A
-  LDA.l $7F5B00, X : LSR #4 : STA.w $012D
+  if defined("OverworldMusicCache")
+    LDA.l !OverworldMusicCache, X
+  else
+    LDA.l $7EC900, X
+  endif
+  LSR #4 : STA.w $012D
   LDA.w $0132 : CMP.b #$FF : BEQ .no_song
     STA.w $012C
 .no_song
