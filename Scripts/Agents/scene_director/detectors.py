@@ -594,6 +594,92 @@ def minish_form_retention_detector(
     return _result("minish_form_retention", True, "", details)
 
 
+def _load_oam_analyzer():
+    import sys
+    qa_dir = str(Path(__file__).resolve().parents[2] / "QA")
+    if qa_dir not in sys.path:
+        sys.path.insert(0, qa_dir)
+    from video_pixel_inspector import analyze_oam_frame
+    return analyze_oam_frame
+
+
+def oam_hole_detector(
+    raw_oam: Any,
+    *,
+    link_screen_xy: tuple[int, int] | None = None,
+    oam_ext: bytes | bytearray | None = None,
+) -> dict[str, Any]:
+    """Promoted HOLEPROBE: flag lower-index, lower-priority OAM entries overlapping Link."""
+    analyze = _load_oam_analyzer()
+    info = analyze(raw_oam, oam_ext=oam_ext, link_screen_xy=link_screen_xy)
+    risks = info["hole_risks"]
+    details = {
+        "visible_count": info["visible_count"],
+        "link_count": info["link_count"],
+        "hole_risks": risks,
+    }
+    if risks:
+        r0 = risks[0]
+        return _result(
+            "oam_hole",
+            False,
+            (
+                f"OAM hole over Link: OAM[{r0['offender_index']}] tile {r0['offender_tile']} "
+                f"(prio={r0['offender_priority']}) < Link OAM[{r0['link_index']}] (prio={r0['link_priority']})"
+            ),
+            details,
+        )
+    return _result("oam_hole", True, "", details)
+
+
+def oam_overflow_detector(
+    raw_oam: Any,
+    *,
+    oam_ext: bytes | bytearray | None = None,
+    bgset1: int | None = None,
+    prev_bgset1: int | None = None,
+    maingfx: int | None = None,
+    prev_maingfx: int | None = None,
+    oam_region_b_cursor: int | None = None,
+    oam_region_c_cursor: int | None = None,
+    same_room: bool = True,
+) -> dict[str, Any]:
+    """Flag OAM >128 overflow, $0AA0/$0AA1 clobber, Region B/C spillover, or scanline Range/Time Over."""
+    analyze = _load_oam_analyzer()
+    info = analyze(
+        raw_oam,
+        oam_ext=oam_ext,
+        bgset1=bgset1,
+        prev_bgset1=prev_bgset1,
+        maingfx=maingfx,
+        prev_maingfx=prev_maingfx,
+        oam_region_b_cursor=oam_region_b_cursor,
+        oam_region_c_cursor=oam_region_c_cursor,
+        same_room=same_room,
+    )
+    violations: list[str] = []
+    if info["count_overflow"]:
+        violations.append(f"OAM count overflow ({info['visible_count']}/128)")
+    if info["overflow_0aa1"]:
+        violations.append(info["overflow_0aa1_reason"])
+    violations.extend(info.get("region_overflow_reasons") or ())
+    if info["range_over_scanlines"]:
+        worst = max(info["range_over_scanlines"], key=lambda r: r["sprites"])
+        violations.append(f"Range Over: {worst['sprites']} sprites (>32) on scanline y={worst['scanline']}")
+    if info["time_over_scanlines"]:
+        worst = max(info["time_over_scanlines"], key=lambda r: r["slivers"])
+        violations.append(f"Time Over: {worst['slivers']} tile slivers (>34) on scanline y={worst['scanline']}")
+    details = {
+        "visible_count": info["visible_count"],
+        "scanline_max_sprites": info["scanline_max_sprites"],
+        "scanline_max_slivers": info["scanline_max_slivers"],
+        "violations": violations,
+    }
+    if violations:
+        return _result("oam_overflow", False, "; ".join(violations), details)
+    return _result("oam_overflow", True, "", details)
+
+
 def _format_load_dict(initial_state: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     extra_steps: list[dict[str, Any]] = []
     if initial_state is None:
@@ -641,6 +727,13 @@ def _step_to_dict(step: Any) -> dict[str, Any] | None:
         if k == "face":
             return {"face": a["dir"]}
         if k == "equip":
+            if "button" in a or "method" in a:
+                out_e: dict[str, Any] = {"item": f"0x{int(a['item']):02X}"}
+                if "button" in a:
+                    out_e["button"] = a["button"]
+                if "method" in a:
+                    out_e["method"] = a["method"]
+                return {"equip": out_e}
             return {"equip": f"0x{int(a['item']):02X}"}
         if k == "poke":
             return {
@@ -665,6 +758,13 @@ def _step_to_dict(step: Any) -> dict[str, Any] | None:
             return {"hold": out_h}
         if k == "record":
             return {"record": a["action"]}
+        if k == "snap":
+            return {"snap": a["name"]}
+        if k in ("rocs_cape_jump", "rocs_cape_glide", "gust_jar_suck", "gust_jar_fire", "face_target"):
+            out_act = {key: val for key, val in a.items() if val is not None}
+            if "puff_watch_addr" in out_act:
+                out_act["puff_watch_addr"] = f"0x{int(out_act['puff_watch_addr']):06X}"
+            return {k: out_act}
         raise ValueError(f"unknown step kind: {k!r}")
     if isinstance(step, dict):
         if "load" in step and len(step) == 1:

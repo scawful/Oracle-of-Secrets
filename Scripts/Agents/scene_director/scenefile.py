@@ -85,9 +85,20 @@ from pathlib import Path
 BUTTONS = frozenset({"A", "B", "X", "Y", "L", "R", "Start", "Select", "Up", "Down", "Left", "Right"})
 DIRECTIONS = {"up": "Up", "down": "Down", "left": "Left", "right": "Right"}
 STEP_KINDS = ("load", "walk_to", "face", "equip", "poke", "press", "wait_until", "check", "hold", "record",
-              "snap", "walk_path", "fight")
-NAMES = frozenset({"room", "lx", "ly", "x", "y", "layer", "module", "submodule", "hp", "frame",
+              "snap", "walk_path", "fight", "rocs_cape_jump", "rocs_cape_glide", "gust_jar_suck",
+              "gust_jar_fire", "face_target")
+NAMES = frozenset({"room", "lx", "ly", "x", "y", "z", "pit", "nmi", "cape_state", "gust_state",
+                   "layer", "module", "submodule", "hp", "frame",
                    "indoors", "dir", "sx", "sy", "foes", "near"})
+_ITEM_NAMES = {
+    "bow": 0x01, "boomerang": 0x02, "hookshot": 0x03, "bombs": 0x04, "powder": 0x05, "bottle1": 0x06,
+    "hammer": 0x07, "lamp": 0x08, "fire_rod": 0x09, "ice_rod": 0x0A, "mirror": 0x0B, "bottle2": 0x0C,
+    "ocarina": 0x0D, "book": 0x0E, "somaria": 0x0F, "fishing_rod": 0x10,
+    "rocs_feather": 0x11, "rocs_cape": 0x11, "feather": 0x11, "cape": 0x11, "bottle3": 0x12,
+    "portal_rod": 0x19, "goldstar": 0x1A, "byrna": 0x1B, "bombchu": 0x1C,
+    "gust_jar": 0x1D, "gust": 0x1D, "beetle": 0x1F, "switch_hook": 0x20, "lens": 0x21, "tempest_harp": 0x22,
+}
+_CARRIER_PRESETS = frozenset({"mother", "gale", "pad"})
 _SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
 MAX_FRAMES = 36000  # ten minutes at 60 fps; scenes are short takes
 
@@ -231,6 +242,64 @@ def _path(base: Path, value, where):
     return path if path.is_absolute() else (base / path).resolve()
 
 
+def _item_id(value, where):
+    if isinstance(value, str):
+        slug = value.strip().lower().replace("-", "_").replace(" ", "_").replace("'", "")
+        if slug in _ITEM_NAMES:
+            return _ITEM_NAMES[slug]
+    return _int(_hex(value, where), where, 1, 0xFF)
+
+
+def _dir_or_buttons(value, where):
+    if value is None:
+        return None
+    if isinstance(value, str):
+        low = value.strip().lower()
+        if low in DIRECTIONS:
+            return low
+        return _buttons(value, where)
+    if isinstance(value, list) and value:
+        out = []
+        for entry in value:
+            if isinstance(entry, str) and entry.strip().lower() in DIRECTIONS:
+                out.append(DIRECTIONS[entry.strip().lower()])
+            else:
+                out.append(_buttons(entry, where))
+        return out
+    raise SceneError(f"{where}: expected direction or button list, got {value!r}")
+
+
+def _slot_button(value, where, default="Y"):
+    raw = default if value is None else value
+    if not isinstance(raw, str) or raw.strip().upper() not in ("Y", "X"):
+        raise SceneError(f"{where}: button must be 'Y' or 'X', got {value!r}")
+    return raw.strip().upper()
+
+
+def _target_spec(value, where):
+    if value is None:
+        return None
+    if isinstance(value, str):
+        low = value.strip().lower()
+        if low in _CARRIER_PRESETS or low in DIRECTIONS:
+            return low
+        raise SceneError(f"{where}: unknown carrier/direction {value!r}")
+    if isinstance(value, list) and len(value) == 2 and all(type(v) is int for v in value):
+        return [value[0], value[1]]
+    if isinstance(value, dict):
+        allowed = {"name", "x", "y", "x_addr", "y_addr", "ride_addr", "ride_value",
+                   "y_offset", "radius_x", "radius_y", "sprite_slot", "sprite_type"}
+        unknown = set(value) - allowed
+        if unknown:
+            raise SceneError(f"{where}: unknown target keys {sorted(unknown)}")
+        out = dict(value)
+        for k in ("x_addr", "y_addr", "ride_addr", "sprite_type"):
+            if k in out and out[k] is not None:
+                out[k] = _int(_hex(out[k], f"{where}.{k}"), f"{where}.{k}", 0, 0xFFFFFF)
+        return out
+    raise SceneError(f"{where}: expected carrier preset, [x, y], or target object")
+
+
 def _normalize(index, kind, raw, base: Path):
     where = f"step {index} {kind}"
     if kind == "load":
@@ -267,8 +336,20 @@ def _normalize(index, kind, raw, base: Path):
             raise SceneError(f"{where}: direction must be one of {sorted(DIRECTIONS)}")
         return {"dir": value, "button": DIRECTIONS[value]}
     if kind == "equip":
-        value = raw.get("item") if isinstance(raw, dict) else raw
-        return {"item": _int(_hex(value, where + ".item"), where + ".item", 1, 0xFF)}
+        if isinstance(raw, dict):
+            unknown = set(raw) - {"item", "button", "method"}
+            if unknown:
+                raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+            out = {"item": _item_id(raw.get("item"), where + ".item")}
+            if "button" in raw:
+                out["button"] = _slot_button(raw["button"], where + ".button")
+            if "method" in raw:
+                method = str(raw["method"]).strip().lower()
+                if method not in ("auto", "menu", "poke"):
+                    raise SceneError(f"{where}.method: expected auto|menu|poke")
+                out["method"] = method
+            return out
+        return {"item": _item_id(raw, where + ".item")}
     if kind == "poke":
         if not isinstance(raw, dict) or set(raw) != {"writes"}:
             raise SceneError(f"{where}: expected {{'writes': [...]}}")
@@ -284,6 +365,13 @@ def _normalize(index, kind, raw, base: Path):
         out = {"expr": Expr(raw["expr"]), "label": str(raw.get("label", raw["expr"]))}
         if kind == "wait_until":
             out["max_frames"] = _int(raw.get("max_frames"), where + ".max_frames", 1, MAX_FRAMES)
+            if "abort_on_death" in raw:
+                out["abort_on_death"] = bool(raw["abort_on_death"])
+            if "abort_on_pit" in raw:
+                out["abort_on_pit"] = bool(raw["abort_on_pit"])
+            if "abort_on_softlock_frames" in raw:
+                out["abort_on_softlock_frames"] = _int(raw["abort_on_softlock_frames"],
+                                                       where + ".abort_on_softlock_frames", 0, MAX_FRAMES)
         return out
     if kind == "hold":
         if not isinstance(raw, dict):
@@ -346,6 +434,121 @@ def _normalize(index, kind, raw, base: Path):
                 "charge": _int(raw.get("charge", 0), where + ".charge", 0, 600),
                 "only": only,
                 "min_attacks": _int(raw.get("min_attacks", 0), where + ".min_attacks", 0, 999)}
+    if kind == "rocs_cape_jump":
+        if not isinstance(raw, dict):
+            raise SceneError(f"{where}: expected an object")
+        unknown = set(raw) - {"button", "dir", "hold_frames", "wait_landing", "max_air_frames",
+                              "pit_safe", "require_safe_landing", "carrier", "auto_equip", "equip_method"}
+        if unknown:
+            raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+        return {
+            "button": _slot_button(raw.get("button", "X"), where + ".button", default="X"),
+            "dir": _dir_or_buttons(raw.get("dir"), where + ".dir"),
+            "hold_frames": _int(raw.get("hold_frames", 6), where + ".hold_frames", 1, 60),
+            "wait_landing": bool(raw.get("wait_landing", True)),
+            "max_air_frames": _int(raw.get("max_air_frames", 90), where + ".max_air_frames", 1, 600),
+            "pit_safe": bool(raw.get("pit_safe", True)),
+            "require_safe_landing": bool(raw.get("require_safe_landing", False)),
+            "carrier": _target_spec(raw.get("carrier"), where + ".carrier"),
+            "auto_equip": bool(raw.get("auto_equip", False)),
+            "equip_method": str(raw.get("equip_method", "auto")).lower(),
+        }
+    if kind == "rocs_cape_glide":
+        if not isinstance(raw, dict):
+            raise SceneError(f"{where}: expected an object")
+        unknown = set(raw) - {"button", "dir", "glide_frames", "steer", "wait_landing", "max_frames",
+                              "pit_safe", "require_safe_landing", "require_glide", "carrier",
+                              "auto_equip", "equip_method"}
+        if unknown:
+            raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+        steer = raw.get("steer")
+        if isinstance(steer, list) and steer and isinstance(steer[0], dict):
+            norm_steer = []
+            for i, entry in enumerate(steer):
+                if not isinstance(entry, dict) or "frame" not in entry:
+                    raise SceneError(f"{where}.steer[{i}]: expected {{'frame': N, 'dir': ..}}")
+                norm_steer.append({
+                    "frame": _int(entry["frame"], f"{where}.steer[{i}].frame", 0, 600),
+                    "dir": _dir_or_buttons(entry.get("dir"), f"{where}.steer[{i}].dir"),
+                })
+            steer = norm_steer
+        elif steer is not None:
+            steer = _dir_or_buttons(steer, where + ".steer")
+        return {
+            "button": _slot_button(raw.get("button", "X"), where + ".button", default="X"),
+            "dir": _dir_or_buttons(raw.get("dir"), where + ".dir"),
+            "glide_frames": _int(raw.get("glide_frames", 34), where + ".glide_frames", 1, 240),
+            "steer": steer,
+            "wait_landing": bool(raw.get("wait_landing", True)),
+            "max_frames": _int(raw.get("max_frames", 140), where + ".max_frames", 1, 600),
+            "pit_safe": bool(raw.get("pit_safe", True)),
+            "require_safe_landing": bool(raw.get("require_safe_landing", False)),
+            "require_glide": bool(raw.get("require_glide", False)),
+            "carrier": _target_spec(raw.get("carrier"), where + ".carrier"),
+            "auto_equip": bool(raw.get("auto_equip", False)),
+            "equip_method": str(raw.get("equip_method", "auto")).lower(),
+        }
+    if kind == "gust_jar_suck":
+        if not isinstance(raw, dict):
+            raise SceneError(f"{where}: expected an object")
+        unknown = set(raw) - {"button", "dir", "target", "max_frames", "min_frames", "target_tier",
+                              "stop_on_capture", "puff_watch_addr", "release_after", "auto_equip",
+                              "equip_method", "face_method"}
+        if unknown:
+            raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+        puff_addr = raw.get("puff_watch_addr")
+        if puff_addr is not None:
+            puff_addr = _int(_hex(puff_addr, where + ".puff_watch_addr"), where + ".puff_watch_addr", 0x7E0000, 0x7FFFFF)
+        target_tier = raw.get("target_tier")
+        if target_tier is not None:
+            target_tier = _int(target_tier, where + ".target_tier", 1, 3)
+        return {
+            "button": _slot_button(raw.get("button", "Y"), where + ".button", default="Y"),
+            "dir": _dir_or_buttons(raw.get("dir"), where + ".dir"),
+            "target": _target_spec(raw.get("target"), where + ".target"),
+            "max_frames": _int(raw.get("max_frames", 90), where + ".max_frames", 1, 600),
+            "min_frames": _int(raw.get("min_frames", 8), where + ".min_frames", 0, 600),
+            "target_tier": target_tier,
+            "stop_on_capture": bool(raw.get("stop_on_capture", True)),
+            "puff_watch_addr": puff_addr,
+            "release_after": bool(raw.get("release_after", False)),
+            "auto_equip": bool(raw.get("auto_equip", False)),
+            "equip_method": str(raw.get("equip_method", "auto")).lower(),
+            "face_method": str(raw.get("face_method", "input")).lower(),
+        }
+    if kind == "gust_jar_fire":
+        if not isinstance(raw, dict):
+            raise SceneError(f"{where}: expected an object")
+        unknown = set(raw) - {"button", "dir", "target", "tap_frames", "wait_wave_end", "max_frames", "face_method"}
+        if unknown:
+            raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+        return {
+            "button": _slot_button(raw.get("button", "Y"), where + ".button", default="Y"),
+            "dir": _dir_or_buttons(raw.get("dir"), where + ".dir"),
+            "target": _target_spec(raw.get("target"), where + ".target"),
+            "tap_frames": _int(raw.get("tap_frames", 6), where + ".tap_frames", 1, 60),
+            "wait_wave_end": bool(raw.get("wait_wave_end", True)),
+            "max_frames": _int(raw.get("max_frames", 45), where + ".max_frames", 1, 240),
+            "face_method": str(raw.get("face_method", "input")).lower(),
+        }
+    if kind == "face_target":
+        if isinstance(raw, str):
+            return {"target": _target_spec(raw, where), "method": "input", "verify": False}
+        if not isinstance(raw, dict):
+            raise SceneError(f"{where}: expected target name or object")
+        unknown = set(raw) - {"target", "carrier", "x", "y", "method", "verify"}
+        if unknown:
+            raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+        if "x" in raw and "y" in raw:
+            tgt = [_int(raw["x"], where + ".x"), _int(raw["y"], where + ".y")]
+        else:
+            tgt = _target_spec(raw.get("target", raw.get("carrier")), where + ".target")
+        if tgt is None:
+            raise SceneError(f"{where}: give 'target', 'carrier', or 'x'/'y'")
+        method = str(raw.get("method", "input")).lower()
+        if method not in ("input", "poke"):
+            raise SceneError(f"{where}.method: expected input|poke")
+        return {"target": tgt, "method": method, "verify": bool(raw.get("verify", False))}
     raise SceneError(f"{where}: unknown step kind")
 
 
