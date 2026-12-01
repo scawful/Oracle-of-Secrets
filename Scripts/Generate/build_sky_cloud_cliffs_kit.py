@@ -1084,7 +1084,8 @@ def build_sheet_df(
     wd = _pack_field_8x8(144, 136)
     w_bl_l = _pack_field_8x8(152, 136)
     w_bl_r = _pack_field_8x8(160, 136)
-    synth_df["MC_SKY_SPROUT"] = [w_bl_l, w_bl_r, w_bud, wd ^ 0x4000]
+    # Keep w_bud packed so gDF.txt stays bit-exact; use walkable wd ($0FA=$00) instead of w_bud ($0F9=$64 solid).
+    synth_df["MC_SKY_SPROUT"] = [w_bl_l, w_bl_r, wd, wd ^ 0x4000]
     synth_df["MC_MEADOW_DAISY"] = [wd, wd ^ 0x4000, wd ^ 0x8000, wd ^ 0xC000]
 
     # 8d. Literal Core 7 MCGFX/Clouds1.png Cloud-Cliff Platforms (Row 4 HI PAL_CLOUD_CLIFF_HI, 24 solid chars!)

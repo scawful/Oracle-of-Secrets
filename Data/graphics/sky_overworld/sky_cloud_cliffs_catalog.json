@@ -4082,7 +4082,7 @@
       ]
     },
     {
-      "id": "0x752",
+      "id": "0x76A",
       "name": "C2_DECK_W",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4094,7 +4094,7 @@
       ]
     },
     {
-      "id": "0x754",
+      "id": "0x7A0",
       "name": "C2_DECK_E",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4106,7 +4106,7 @@
       ]
     },
     {
-      "id": "0x756",
+      "id": "0x7C6",
       "name": "C2_DECK_SW",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4118,7 +4118,7 @@
       ]
     },
     {
-      "id": "0x758",
+      "id": "0x7C7",
       "name": "C2_DECK_SE",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4130,7 +4130,7 @@
       ]
     },
     {
-      "id": "0x760",
+      "id": "0x7F1",
       "name": "C2_DECK_S",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4142,7 +4142,7 @@
       ]
     },
     {
-      "id": "0x76A",
+      "id": "0x7F2",
       "name": "MC_SPIRAL_PILLAR_TOP",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4154,7 +4154,7 @@
       ]
     },
     {
-      "id": "0x7A0",
+      "id": "0x7F7",
       "name": "MC_SPIRAL_PILLAR_BOT",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4166,7 +4166,7 @@
       ]
     },
     {
-      "id": "0x7C6",
+      "id": "0x7F9",
       "name": "WT_SPIRAL_PILLAR_TOP",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4178,7 +4178,7 @@
       ]
     },
     {
-      "id": "0x7C7",
+      "id": "0x7FA",
       "name": "WT_SPIRAL_PILLAR_BOT",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4190,19 +4190,19 @@
       ]
     },
     {
-      "id": "0x7F1",
+      "id": "0x7FB",
       "name": "MC_SKY_SPROUT",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
       "global_words": [
         "0x0CFB",
         "0x0CFD",
-        "0x0CF9",
+        "0x0CFA",
         "0x4CFA"
       ]
     },
     {
-      "id": "0x7F2",
+      "id": "0x7FD",
       "name": "MC_MEADOW_DAISY",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4214,7 +4214,7 @@
       ]
     },
     {
-      "id": "0x7F7",
+      "id": "0x8C5",
       "name": "C1_PLAT_NW",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4226,7 +4226,7 @@
       ]
     },
     {
-      "id": "0x7F9",
+      "id": "0x8D0",
       "name": "C1_PLAT_NE",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4238,7 +4238,7 @@
       ]
     },
     {
-      "id": "0x7FA",
+      "id": "0x8EE",
       "name": "C1_PLAT_N",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4250,7 +4250,7 @@
       ]
     },
     {
-      "id": "0x7FB",
+      "id": "0xC06",
       "name": "C1_PLAT_W",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4262,7 +4262,7 @@
       ]
     },
     {
-      "id": "0x7FD",
+      "id": "0xC6B",
       "name": "C1_PLAT_E",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4274,7 +4274,7 @@
       ]
     },
     {
-      "id": "0x7FE",
+      "id": "0xC93",
       "name": "C1_PLAT_SW_TOP",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4286,7 +4286,7 @@
       ]
     },
     {
-      "id": "0x8C5",
+      "id": "0xC6D",
       "name": "C1_PLAT_S_TOP",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4298,7 +4298,7 @@
       ]
     },
     {
-      "id": "0x8D0",
+      "id": "0xC6E",
       "name": "C1_PLAT_SE_TOP",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4310,7 +4310,7 @@
       ]
     },
     {
-      "id": "0x8EE",
+      "id": "0xC94",
       "name": "C1_PLAT_SW_BOT",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4322,7 +4322,7 @@
       ]
     },
     {
-      "id": "0xC06",
+      "id": "0xC9F",
       "name": "C1_PLAT_S_BOT",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4334,7 +4334,7 @@
       ]
     },
     {
-      "id": "0xC6B",
+      "id": "0xCA4",
       "name": "C1_PLAT_SE_BOT",
       "group": "synth_cloud_cliffs_df",
       "sheet": "0xDF",
@@ -4346,7 +4346,7 @@
       ]
     },
     {
-      "id": "0xC93",
+      "id": "0xCAF",
       "name": "C1_CLOUD_DECK_FLOOR",
       "group": "cloud_deck_f1",
       "sheet": "0xF1",
@@ -4968,32 +4968,32 @@
       ],
       "tile16_ids": [
         [
-          "0x7F7",
-          "0x7FA",
-          "0x7FA",
-          "0x7FA",
-          "0x7F9"
-        ],
-        [
-          "0x7FB",
-          "0xC93",
-          "0xC93",
-          "0xC93",
-          "0x7FD"
-        ],
-        [
-          "0x7FE",
           "0x8C5",
-          "0x8C5",
-          "0x8C5",
+          "0x8EE",
+          "0x8EE",
+          "0x8EE",
           "0x8D0"
         ],
         [
-          "0x8EE",
           "0xC06",
-          "0xC06",
-          "0xC06",
+          "0xCAF",
+          "0xCAF",
+          "0xCAF",
           "0xC6B"
+        ],
+        [
+          "0xC93",
+          "0xC6D",
+          "0xC6D",
+          "0xC6D",
+          "0xC6E"
+        ],
+        [
+          "0xC94",
+          "0xC9F",
+          "0xC9F",
+          "0xC9F",
+          "0xCA4"
         ]
       ]
     },

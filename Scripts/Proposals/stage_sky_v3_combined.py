@@ -361,12 +361,12 @@ PAL_COOL_CLOUD_BLUE_HI = (0x38E5, 0x61A9, 0x766E, 0x7F14, 0x7ECF, 0x7F77, 0x7FFF
 PC_OW_AUX_PAL_EXT = 0x22F900
 
 
-def apply_c1_plat_perimeter_8c(g: list[list[int]]) -> list[list[int]]:
-    """Replace $8C's spiky CAPCOM_8C_* perimeter with rounded gDF C1_PLAT_* (0x7F7..0xC6B)."""
-    NW, N, NE = 0x7F7, 0x7FA, 0x7F9
-    W, E = 0x7FB, 0x7FD
-    SW_T, S_T, SE_T = 0x7FE, 0x8C5, 0x8D0
-    SW_B, S_B, SE_B = 0x8EE, 0xC06, 0xC6B
+def apply_c1_plat_perimeter_8c(g: list[list[int]], T: dict[str, int]) -> list[list[int]]:
+    """Replace $8C's spiky CAPCOM_8C_* perimeter with rounded gDF C1_PLAT_* from catalog."""
+    NW, N, NE = T["C1_PLAT_NW"], T["C1_PLAT_N"], T["C1_PLAT_NE"]
+    W, E = T["C1_PLAT_W"], T["C1_PLAT_E"]
+    SW_T, S_T, SE_T = T["C1_PLAT_SW_TOP"], T["C1_PLAT_S_TOP"], T["C1_PLAT_SE_TOP"]
+    SW_B, S_B, SE_B = T["C1_PLAT_SW_BOT"], T["C1_PLAT_S_BOT"], T["C1_PLAT_SE_BOT"]
     FLOOR = 0xEC1
 
     out = [list(r) for r in g]
@@ -420,6 +420,7 @@ def apply_c1_plat_perimeter_8c(g: list[list[int]]) -> list[list[int]]:
 def _build_map_8c(
     purged_8c: list[list[int]],
     reloc_terrace: dict[int, int],
+    T: dict[str, int],
 ) -> list[list[int]]:
     """Restore crisp white Minish Cap cloud cliffs with rounded Cool-Blue C1_PLAT perimeter on $8C."""
     g = [list(r) for r in purged_8c]
@@ -430,7 +431,7 @@ def _build_map_8c(
                 g[y][x] = 0xEC1
             elif t in reloc_terrace:
                 g[y][x] = reloc_terrace[t]
-    g = apply_c1_plat_perimeter_8c(g)
+    g = apply_c1_plat_perimeter_8c(g, T)
     # Guarantee Soaring Pin 8 landing (14,12) clean, Note Crest (14..15,10..11), Warp (13..15,18..20)
     assert (g[10][14], g[10][15], g[11][14], g[11][15]) == (0xDA7, 0xDA8, 0xDA9, 0xDAA)
     assert g[12][14] == 0xEC1
@@ -900,16 +901,34 @@ def run_stage(in_rom: Path, out_rom: Path, receipt_path: Path | None, *, verify_
             t for t in _collect_free_global_tile16_pool(before_bytes, before_ctx, purged_ctx_obj, cat_v3_safe)
             if t not in protected_global and t not in used_in_94 and t not in {0xEC6}
         ]
-        # Need 2 global slots for $85 WT doorway + len(rehomed_94_needed) for $94 + 13 for $8C terraces & solid cradles
-        need_global = 15 + len(rehomed_94_needed)
+        # Compute active $8C terrace tiles that still appear after C1_PLAT perimeter replacement
+        T_pre = {t["name"]: int(t["id"], 0) for t in cat_v3["tiles"]}
+        g8c_preview = _build_map_8c(purged_grids[0x8C], {}, T_pre)
+        g8c_used_tids = {t for r in g8c_preview for t in r}
+        active_reloc_terrace = [tid for tid in RELOCATED_TERRACE_IDS if tid in g8c_used_tids]
+
+        # Need 2 global slots for $85 WT doorway + len(rehomed_94_needed) for $94 + 3 solid cradles + active_reloc_terrace
+        need_global = 5 + len(active_reloc_terrace) + len(rehomed_94_needed)
         if len(free_t16) < need_global:
-            # Also include Sky-only unpinned tiles from old Sky maps that are NOT in final purged/kept Sky sets
+            # Include any Sky-only unpinned <0x1000 slot NOT used by non-Sky, pins, purged Sky grids,
+            # $94 clouds, or the catalog tiles actually stamped by v3 (plus in-place fixes).
             used_purged_sky = {t for g in purged_grids.values() for r in g for t in r} | used_in_94
+            v3_cat_names = {
+                "C1_CLOUD_DECK_FLOOR",
+                "C1_PLAT_NW", "C1_PLAT_N", "C1_PLAT_NE", "C1_PLAT_W", "C1_PLAT_E",
+                "C1_PLAT_SW_TOP", "C1_PLAT_S_TOP", "C1_PLAT_SE_TOP",
+                "C1_PLAT_SW_BOT", "C1_PLAT_S_BOT", "C1_PLAT_SE_BOT",
+                "MC_CLF_IN_NE", "MC_MEADOW_DAISY", "MC_SKY_SPROUT",
+                "WT_WIND_ALTAR_TL", "WT_WIND_ALTAR_TR", "WT_WIND_ALTAR_BL", "WT_WIND_ALTAR_BR",
+            }
+            kept_cat_tids = {
+                int(t["id"], 0) for t in cat_v3["tiles"] if t["name"] in v3_cat_names
+            } | {int(k, 0) for k in cat_v3.get("in_place_corner_fixes", {})}
             extra_free = [
                 t for t in range(0x1000)
                 if t not in protected_global
                 and t not in used_purged_sky
-                and t not in cat_tids
+                and t not in kept_cat_tids
                 and t not in vanilla_defs
                 and t not in sscp.SKY_CLIFF_FOOT_DEFS
                 and t not in {0xEC6}
@@ -929,14 +948,14 @@ def run_stage(in_rom: Path, out_rom: Path, receipt_path: Path | None, *, verify_
             struct.pack_into("<4H", rom, TILE16_PC + new_tid * 8, *ws)
         base_94 = [[rehomed_94_map.get(t, t) for t in row] for row in base_94_raw]
 
-        # Prefer high clean slots >=0x800 for $8C terrace, solid cradles, and $85 doorway
+        # Prefer high clean slots >=0x800 for $8C terrace (if any), solid cradles, and $85 doorway
         pool_rem = pool_high + pool_low
-        assert len(pool_rem) >= 15
+        assert len(pool_rem) >= 5 + len(active_reloc_terrace)
 
-        # 3a) Allocate 10 <0x1000 slots for relocated $8C TERRACE_* + fix 0xEC6 in-place ('0x8C'-only!)
+        # 3a) Allocate <0x1000 slots for any active relocated $8C TERRACE_* + fix 0xEC6 in-place ('0x8C'-only!)
         wt_by_id = {int(t["id"], 0): t for t in wt_cat["tiles"] if isinstance(t, dict) and "id" in t}
         reloc_terrace: dict[int, int] = {}
-        for old_tid in RELOCATED_TERRACE_IDS:
+        for old_tid in active_reloc_terrace:
             new_tid = pool_rem.pop(0)
             reloc_terrace[old_tid] = new_tid
             ws = tuple(int(w, 0) for w in wt_by_id[old_tid]["global_words"])
@@ -973,7 +992,7 @@ def run_stage(in_rom: Path, out_rom: Path, receipt_path: Path | None, *, verify_
         T = {t["name"]: int(t["id"], 0) for t in cat_v3["tiles"]}
         grids: dict[int, list[list[int]]] = {
             0x94: base_94,
-            0x8C: _build_map_8c(purged_grids[0x8C], reloc_terrace),
+            0x8C: _build_map_8c(purged_grids[0x8C], reloc_terrace, T),
             0x8D: _build_map_8d(purged_grids[0x8D], T),
             0x8E: _build_map_8e(purged_grids[0x8E], before_ctx.screen_grid(0x8E), T),
             0x8F: _build_map_8f(purged_grids[0x8F], before_ctx.screen_grid(0x8F), T),
@@ -1181,7 +1200,15 @@ def run_stage(in_rom: Path, out_rom: Path, receipt_path: Path | None, *, verify_
     g8c_a = after_ctx.screen_grid(0x8C)
     assert all(t != 0x3C0 for r in g8c_a for t in r)
     assert (g8c_a[10][14], g8c_a[10][15], g8c_a[11][14], g8c_a[11][15]) == (0xDA7, 0xDA8, 0xDA9, 0xDAA)
-    c1_base_8c = {0x7F7, 0x7FA, 0x7F9, 0x7FB, 0x7FD, 0x7FE, 0x8C5, 0x8D0, 0x8EE, 0xC06, 0xC6B}
+    T_v = {t["name"]: int(t["id"], 0) for t in cat_v3["tiles"]}
+    c1_base_8c = {
+        T_v[nm]
+        for nm in (
+            "C1_PLAT_NW", "C1_PLAT_N", "C1_PLAT_NE", "C1_PLAT_W", "C1_PLAT_E",
+            "C1_PLAT_SW_TOP", "C1_PLAT_S_TOP", "C1_PLAT_SE_TOP",
+            "C1_PLAT_SW_BOT", "C1_PLAT_S_BOT", "C1_PLAT_SE_BOT",
+        )
+    }
     c1_set_8c = c1_base_8c if verify_only else {rehomed_sky_map.get(t, t) for t in c1_base_8c}
     assert after_bytes[lnl.pc(0x09C635) + 0x8C] == 0x18
     non_c1_pal4 = [

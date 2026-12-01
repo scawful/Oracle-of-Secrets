@@ -219,7 +219,7 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
         def quad_types(name: str) -> list[int]:
             return [sky_tbl[w & 0x3FF] for w in by_name[name]]
 
-        for nm in ("LOOMI_STEP_PATH", "WT_PLAZA_PAVE", "MC_BRIDGE_V_M", "C1_CLOUD_DECK_FLOOR"):
+        for nm in ("LOOMI_STEP_PATH", "WT_PLAZA_PAVE", "MC_BRIDGE_V_M", "C1_CLOUD_DECK_FLOOR", "MC_SKY_SPROUT", "MC_MEADOW_DAISY"):
             self.assertEqual(quad_types(nm), [0x00, 0x00, 0x00, 0x00], f"{nm} must be 100% walkable $00")
 
         for nm in ("LOOMI_CLOVER_TL", "LOOMI_FENCE_H", "LOOMI_SIGNPOST", "WT_BASIN_N", "SKY8C_SLIM_BOLLARD"):
