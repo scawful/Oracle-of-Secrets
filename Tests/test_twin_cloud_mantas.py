@@ -3,8 +3,8 @@
 and the 8th Essence -> Lyra Sea OW $A4 King of Red Lions catch finale.
 
 Tests real assembled ASM across:
-  - Scripts/Generate/build_twin_cloud_mantas_art.py (VRAM $5000-$5FFF + 2-row SP-6/SP-3)
-  - Sprites/Bosses/d8_boss.asm + Sprites/Bosses/d8_boss_draw.asm
+  - Scripts/Generate/build_d8_gyorg_manta_hybrid_4bpp.py + build_twin_cloud_mantas_art.py
+  - Sprites/Bosses/d8_boss.asm + d8_boss_draw.asm + d8_boss_ground.asm + d8_boss_bank73.asm + d8_boss_storm.asm + boss_fx.asm
   - Dungeons/sky_d8_award.asm + Dungeons/sky_d8_eighth_essence.asm
   - Masks/korl_mount.asm (SkyD8_LyraDropPending -> KORL_Mount)
 """
@@ -57,10 +57,15 @@ MANTA_DRAFT_X = 0x7ED458
 MANTA_DRAFT_Y = 0x7ED45C
 MANTA_DEBRIS_X = 0x7ED460
 MANTA_DEBRIS_Y = 0x7ED468
+MANTA_RIDE_STATE = 0x7ED489
+MANTA_INTRO_STEP = 0x7ED4D6
+MANTA_WITHDRAW = 0x7ED4F5
 
 SKYD8_LYRA_DROP_PENDING = 0x7F5F36
 BOSSKIT_QUAKE = 0x7FF384
 SKY_QUEST_FLAGS = 0x7EF484
+CRYSTALS = 0x7EF37A
+CRYSTAL_D8_SKY = 0x80
 MIRROR_SHIELD = 0x7EF35A
 KORL_UNLOCKED = 0x7EF439
 KORL_MOUNTED = 0x7FF3D4
@@ -74,10 +79,13 @@ LINK_Y = 0x0020
 LINK_X = 0x0022
 LINK_SWORD_TMR = 0x003C
 GAMEMODE = 0x0010
+SUBMODULE = 0x0011
+FRAME_CTR = 0x001A
 INDOORS = 0x001B
 OW_AREA = 0x008A
 ROOM_LO = 0x00A0
 ROOM_HI = 0x00A1
+SUBSUBMODULE = 0x00B0
 CURRENT_HP = 0x7EF36D
 OAM_PTR_LO = 0x0090
 OAM_EXT_LO = 0x0092
@@ -97,6 +105,8 @@ def _build_mantas_test_rom() -> tuple[bytes, dict[str, int]]:
 lorom
 !DISABLE_DUNGEON = 0
 !DISABLE_ITEMS   = 0
+!DISABLE_SPRITES = 0
+!ROCS_CAPE_MANTLE_TAG_DEFINED = 1
 incsrc "Config/feature_flags.asm"
 incsrc "Core/sram.asm"
 incsrc "Core/symbols.asm"
@@ -125,6 +135,7 @@ HorseItemRestore                          = $539000
 Sprite_CheckActive                        = $30FE00
 RocsCape_ApplyUpdraftBoost                = $30FE40
 Test_RocsCapeBoostCount                   = $7F5F40
+Test_HeartSpawnCount                      = $7F5F41
 NewMainSprFunction                        = $308000
 NewSprPrepFunction                        = $308010
 NewSprRoutinesLong                        = $309000
@@ -136,12 +147,22 @@ GetMap16Tile_long                         = $30FE80
 !ZoraDiving                               = $0AAB
 !CurrentMask                              = $02B2
 Horse_IsSafeOverlay                       = $30FE90
+AbyssGbc_CopyBgRows_Long                  = $30FEA0
+BossKit_Reset                             = $30FEB0
+BossKit_CanSpend                          = $30FEC0
+BossKit_FrameEnd                          = $30FED0
 
 org $30FE00 : SEC : RTL
 org Sprite_PrepOamCoord : REP #$20 : LDA.w #$0800 : STA.b $90 : LDA.w #$0A00 : STA.b $92 : SEP #$20 : RTL
+org $0DBA84 : REP #$20 : LDA.w #$09D0 : STA.b $90 : LDA.w #$0A74 : STA.b $92 : SEP #$20 : RTL
 org Sprite_AttemptDamageToPlayerPlusRecoil : RTL
 org SpriteSFX_QueueSFX3WithPan : RTL
+org Sprite_SpawnDynamically_slot_limited : PHP : SEP #$20 : LDA.l Test_HeartSpawnCount : INC : STA.l Test_HeartSpawnCount : PLP : LDY.b #$09 : TYA : RTL
+org Sprite_SetSpawnedCoordinates : RTL
 org $07983A : RTL
+org $079520 : RTL
+org $0091D3 : RTL
+org $00913F : RTL
 org $0DBB67 : RTL
 org $30FE40 : PHP : SEP #$20 : PHA : LDA.l Test_RocsCapeBoostCount : INC : STA.l Test_RocsCapeBoostCount : PLA : PLP : RTL
 org $30FE50 : RTL
@@ -149,6 +170,10 @@ org $30FE60 : RTL
 org $30FE70 : RTL
 org $30FE80 : RTL
 org $30FE90 : CLC : RTL
+org $30FEA0 : RTL
+org $30FEB0 : RTL
+org $30FEC0 : SEC : RTL
+org $30FED0 : RTL
 org FeatherFlip_LinkDmaPrefix : RTL
 org HorseItemRestore : fillbyte $00 : fill 512
 
@@ -158,11 +183,17 @@ incsrc "Dungeons/sky_d8_award.asm"
 org $2CE000
 incsrc "Dungeons/sky_d8_eighth_essence.asm"
 
-; Real Twin Cloud Mantas (Bank $2E) + ground rule / finale helpers (Bank $6B)
+; Real Twin Cloud Mantas (Bank $2E) + wardrobe-tail helpers (Banks $75/$76/$77/$79, matching Oracle_main.asm)
 org $2CF000
 incsrc "Sprites/Bosses/d8_boss.asm"
-org $6BB000
+org $75F060
+incsrc "Sprites/Bosses/boss_fx.asm"
+org $77F060
 incsrc "Sprites/Bosses/d8_boss_ground.asm"
+org $76F060
+incsrc "Sprites/Bosses/d8_boss_bank73.asm"
+org $79F060
+incsrc "Sprites/Bosses/d8_boss_storm.asm"
 
 ; Real KORL Mount (Bank $60)
 org $608000
@@ -191,7 +222,9 @@ SkyD8_BossExit_Tramp:
             pc = lorom_pc(addr)
             rom[pc : pc + len(data)] = data
 
-        # Seed vanilla ROM preimages asserted by sky_d8_award.asm / eighth_essence.asm / korl_mount.asm
+        # Seed vanilla ROM preimages asserted by sky_d8_award.asm / eighth_essence.asm / d8_boss*.asm / korl_mount.asm
+        seed(0x00F870, bytes.fromhex("8D2401E2206B"))
+        seed(0x028EE0, bytes.fromhex("22209507"))
         seed(0x00E33A, bytes.fromhex("6B"))
         seed(0x00E772, bytes.fromhex("B90000"))
         seed(0x00DFB8, bytes.fromhex("840C"))
@@ -269,7 +302,13 @@ class TestTwinCloudMantas(unittest.TestCase):
 
     def make(self) -> MidframeDmaHarness:
         h = MidframeDmaHarness(self.rom, self.labels)
-        h.stubs.pop(self.labels["Sprite_PrepOamCoord"], None)
+        for sym in (
+            "Sprite_PrepOamCoord",
+            "Sprite_CheckActive",
+            "Sprite_SetSpawnedCoordinates",
+        ):
+            if sym in self.labels:
+                h.stubs.pop(self.labels[sym], None)
         self.addCleanup(h.close)
         return h
 
@@ -280,22 +319,38 @@ class TestTwinCloudMantas(unittest.TestCase):
     def _get16(self, h: MidframeDmaHarness, addr: int) -> int:
         return h.get(addr) | (h.get(addr + 1) << 8)
 
+    def _tick_boss(self, h: MidframeDmaHarness, steps: int = 1) -> None:
+        for _ in range(steps):
+            h.put(FRAME_CTR, (h.get(FRAME_CTR) + 1) & 0xFF)
+            h.call_jsl("Sprite_D8Boss_Long", x=0)
+
     def test_art_binaries_and_registry_catalog_consistent(self) -> None:
-        res = subprocess.run(
-            [sys.executable, "Scripts/Generate/build_twin_cloud_mantas_art.py", "--check"],
-            cwd=str(ROOT),
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertEqual((ROOT / "Sprites/Bosses/twin_cloud_mantas.4bpp").stat().st_size, 8192)
-        self.assertEqual((ROOT / "Sprites/Bosses/twin_cloud_mantas_solar.pal").stat().st_size, 32)
-        self.assertEqual((ROOT / "Sprites/Bosses/twin_cloud_mantas_gale.pal").stat().st_size, 32)
+        for script in (
+            "Scripts/Generate/build_twin_cloud_mantas_art.py",
+            "Scripts/Generate/build_d8_gyorg_manta_hybrid_4bpp.py",
+        ):
+            res = subprocess.run(
+                [sys.executable, script, "--check"],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual((ROOT / "Sprites/Bosses/d8_gyorg_obj.4bpp").stat().st_size, 8192)
+        self.assertEqual((ROOT / "Sprites/Bosses/d8_gyorg_obj_solar_sp6.pal").stat().st_size, 32)
+        self.assertEqual((ROOT / "Sprites/Bosses/d8_gyorg_obj_gale_sp3.pal").stat().st_size, 32)
+        self.assertEqual((ROOT / "Sprites/Bosses/d8_gyorg_obj_mini_violet_sp4.pal").stat().st_size, 32)
+        self.assertEqual((ROOT / "Sprites/Bosses/d8_solar_mother_bg2.4bpp").stat().st_size, 3840)
+        self.assertEqual((ROOT / "Sprites/Bosses/d8_solar_mother_bg2.pal").stat().st_size, 32)
         cat = json.loads((ROOT / "Data/sprite_catalog.json").read_text(encoding="utf-8"))
         self.assertIn("Twin Cloud Mantas", cat["sprites"]["$C3"]["yaze_label"])
 
     def test_prep_palettes_and_fairy_revival_restore_both_rows(self) -> None:
         h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
         h.put(SPR_STATE + 0, 0x09)
         h.put(SPR_XL + 0, 0x00)
         h.put(SPR_XH + 0, 0x0D)  # Room origin $0C00
@@ -310,24 +365,39 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(MANTA_HP + 1), 5)
         self.assertEqual(h.get(MANTA_PUFF_MASK + 0), 0x07)
         self.assertEqual(h.get(MANTA_PUFF_MASK + 1), 0x07)
-        # SP-6 Solar Gold & SP-3 Gale Azure loaded into both buffer & live CGRAM
-        solar_pal = (ROOT / "Sprites/Bosses/twin_cloud_mantas_solar.pal").read_bytes()
-        gale_pal = (ROOT / "Sprites/Bosses/twin_cloud_mantas_gale.pal").read_bytes()
+        # Prep loads target CGRAM rows for SP-6 Solar, SP-3 Gale, SP-4 Mini Violet, BG2 Row 5 Mother
+        solar_pal = (ROOT / "Sprites/Bosses/d8_gyorg_obj_solar_sp6.pal").read_bytes()
+        gale_pal = (ROOT / "Sprites/Bosses/d8_gyorg_obj_gale_sp3.pal").read_bytes()
+        violet_pal = (ROOT / "Sprites/Bosses/d8_gyorg_obj_mini_violet_sp4.pal").read_bytes()
+        bg2_pal = (ROOT / "Sprites/Bosses/d8_solar_mother_bg2.pal").read_bytes()
         self.assertEqual(bytes(h.ram[0xC4C2:0xC4E0]), solar_pal[2:32])
         self.assertEqual(bytes(h.ram[0xC462:0xC480]), gale_pal[2:32])
+        self.assertEqual(bytes(h.ram[0xC482:0xC4A0]), violet_pal[2:32])
+        self.assertEqual(bytes(h.ram[0xC3A2:0xC3C0]), bg2_pal[2:32])
 
-        # Fairy revival overwrites SP-6/SP-3 while HP==0, then boss restores on revival
+        # Fairy revival in combat overwrites SP-6/SP-3 while HP==0, then boss restores both buffer & live rows
+        h.put(SPR_ACTION + 0, 2)  # !MACT_Combat
+        h.put(MANTA_INTRO_STEP, 5)
         h.put(CURRENT_HP, 0x00)
-        h.call_jsl("Sprite_D8Boss_Long", x=0)
+        self._tick_boss(h)
         h.put(0x7EC4C2, 0x00)
+        h.put(0x7EC6C2, 0x00)
         h.put(0x7EC462, 0x00)
+        h.put(0x7EC662, 0x00)
         h.put(CURRENT_HP, 0x18)
-        h.call_jsl("Sprite_D8Boss_Long", x=0)
+        self._tick_boss(h)
         self.assertEqual(h.get(0x7EC4C2), solar_pal[2])
+        self.assertEqual(h.get(0x7EC6C2), solar_pal[2])
         self.assertEqual(h.get(0x7EC462), gale_pal[2])
+        self.assertEqual(h.get(0x7EC662), gale_pal[2])
 
     def test_intro_blowout_three_item_combat_loop_and_sanctuary_victory(self) -> None:
         h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x07)
+        h.put(SUBSUBMODULE, 0x10)  # Hole drop fade-in complete, landing gated
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
         h.put(SPR_STATE + 0, 0x09)
         h.put(SPR_XL + 0, 0x00)
         h.put(SPR_XH + 0, 0x0D)  # Origin X = $0C00
@@ -336,18 +406,19 @@ class TestTwinCloudMantas(unittest.TestCase):
         h.put(CURRENT_HP, 0x20)
         h.put(MIRROR_SHIELD, 0x03)
         h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        self.assertEqual(h.get(MANTA_INTRO_STEP), 1)
 
-        # 1. Step through IntroSeal (44f) -> Abyssal Blowout!
-        for _ in range(46):
-            h.call_jsl("Sprite_D8Boss_Long", x=0)
-        self.assertEqual(h.get(SPR_ACTION + 0), 1)
-        self.assertEqual(h.get(MANTA_STATE + 0), 0)
+        # 1. Step through pit-fall entry cinematic (wait -> fly 112f -> drop -> done -> BlowTimer 36f -> Combat)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(MANTA_INTRO_STEP), 3, "Hole drop must trigger fly-in cinematic")
+        self._tick_boss(h, 112)
+        self.assertEqual(h.get(MANTA_INTRO_STEP), 4, "Fly-in must hand off to Link drop")
+        h.put(SUBMODULE, 0x00)  # Pit landing finished
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(MANTA_INTRO_STEP), 5)
+        self._tick_boss(h, 38)
+        self.assertEqual(h.get(SPR_ACTION + 0), 2, "Intro beat must enter combat")
         self.assertEqual(h.get(SKY_QUEST_FLAGS) & 0x08, 0x08)
-        self.assertGreater(h.get(BOSSKIT_QUAKE), 0)
-
-        for _ in range(42):
-            h.call_jsl("Sprite_D8Boss_Long", x=0)
-        self.assertEqual(h.get(SPR_ACTION + 0), 2)
 
         # 2. (a) Gust Jar suction strips all 3 Cloud Armor puffs off Solar Manta (0)
         h.put(GUST_JAR_STATE, 1)  # Inhale
@@ -357,43 +428,43 @@ class TestTwinCloudMantas(unittest.TestCase):
             my0 = self._get16(h, MANTA_Y + 0)
             self._put16(h, LINK_X, mx0 - 8)
             self._put16(h, LINK_Y, my0 + 28)
-            h.call_jsl("Sprite_D8Boss_Long", x=0)
+            self._tick_boss(h)
             if h.get(MANTA_PUFF_MASK + 0) == 0:
                 break
         self.assertEqual(h.get(MANTA_PUFF_MASK + 0), 0, "Gust Jar inhale must strip Solar Manta puffs")
         h.put(GUST_JAR_STATE, 0)
 
         # 3. (b) Mirror Shield ($7EF35A=3) reflects incoming Orb -> staggers unarmored Manta onto deck
-        self._put16(h, LINK_X, 0x0C90)
-        self._put16(h, LINK_Y, 0x1380)
+        self._put16(h, LINK_X, 0x0C80)
+        self._put16(h, LINK_Y, 0x1294)
         h.put(LINK_FACING, 0)  # Up
         h.put(LINK_SWORD_TMR, 0)
         h.put(MANTA_ORB_STATE + 0, 1)
         h.put(MANTA_ORB_OWNER + 0, 0)
-        self._put16(h, MANTA_ORB_X + 0, 0x0C98)
-        self._put16(h, MANTA_ORB_Y + 0, 0x1386)
+        self._put16(h, MANTA_ORB_X + 0, 0x0C88)
+        self._put16(h, MANTA_ORB_Y + 0, 0x129A)
         h.put(MANTA_ORB_VX + 0, 0)
         h.put(MANTA_ORB_VY + 0, 2)
-        h.call_jsl("Sprite_D8Boss_Long", x=0)
+        self._tick_boss(h)
         self.assertEqual(h.get(MANTA_ORB_STATE + 0), 2, "Mirror Shield facing orb must reflect it")
 
         for _ in range(80):
-            h.call_jsl("Sprite_D8Boss_Long", x=0)
+            self._tick_boss(h)
             if h.get(MANTA_STATE + 0) == 2:
                 break
         self.assertEqual(h.get(MANTA_STATE + 0), 2, "Reflected orb must stagger unarmored Manta")
         self.assertIn(h.get(MANTA_TARGET_DECK + 0), (0, 1, 2))
 
-        # 4. (c) Wing-Draft calls RocsCape_ApplyUpdraftBoost & Master Sword slays Mantas -> Sanctuary Cloud
+        # 4. (c) Wing-Draft calls RocsCape_ApplyUpdraftBoost
         h.put(MANTA_DRAFT_TMR + 0, 30)
         self._put16(h, MANTA_DRAFT_X + 0, self._get16(h, LINK_X) + 8)
         self._put16(h, MANTA_DRAFT_Y + 0, self._get16(h, LINK_Y) + 12)
-        h.put("Test_RocsCapeBoostCount" if False else self.labels["Test_RocsCapeBoostCount"], 0)
-        h.call_jsl("Sprite_D8Boss_Long", x=0)
+        h.put(self.labels["Test_RocsCapeBoostCount"], 0)
+        self._tick_boss(h)
         self.assertGreater(h.get(self.labels["Test_RocsCapeBoostCount"]), 0)
 
-        # Set Solar Manta at deck target with HP=1, slash with Master Sword -> triggers Phase 2!
-        h.put(MANTA_HP + 0, 1)
+        # 5. Mother HP floor: dropping Mother to 2 HP while Gale lives triggers Manta_Withdraw
+        h.put(MANTA_HP + 0, 3)
         h.put(MANTA_STATE + 0, 2)
         h.put(0x7ED41A, 0)  # flash=0
         mx0 = self._get16(h, MANTA_X + 0)
@@ -402,31 +473,58 @@ class TestTwinCloudMantas(unittest.TestCase):
         self._put16(h, LINK_Y, my0 + 8)
         h.put(LINK_FACING, 0)
         h.put(LINK_SWORD_TMR, 2)
-        h.call_jsl("Sprite_D8Boss_Long", x=0)
-        self.assertEqual(h.get(MANTA_HP + 0), 0)
-        self.assertEqual(h.get(MANTA_PHASE2), 1)
+        self._tick_boss(h)
+        self.assertEqual(h.get(MANTA_HP + 0), 2)
+        self._tick_boss(h)
+        self.assertEqual(h.get(MANTA_WITHDRAW), 1, "Mother at HP floor while Gale lives must withdraw")
 
-        # Finish Gale Manta too -> spawns Sanctuary Cloud under Link -> native Boss Explode!
-        h.put(MANTA_HP + 2 - 1, 1)  # Manta_HP + 1
+        # 6. Slaying Gale triggers Phase 2 (storm turn) and calls Mother back
+        h.put(MANTA_HP + 1, 1)
         h.put(MANTA_STATE + 1, 2)
         h.put(0x7ED41B, 0)
         mx1 = self._get16(h, MANTA_X + 2)
         my1 = self._get16(h, MANTA_Y + 2)
         self._put16(h, LINK_X, mx1 - 8)
         self._put16(h, LINK_Y, my1 + 8)
+        h.put(LINK_FACING, 0)
         h.put(LINK_SWORD_TMR, 2)
-        h.call_jsl("Sprite_D8Boss_Long", x=0)
+        self._tick_boss(h)
         self.assertEqual(h.get(MANTA_HP + 1), 0)
+        self.assertEqual(h.get(MANTA_PHASE2), 1)
+
+        # 7. Finish Solar Mother -> Sanctuary Cloud -> Finale Explode -> Heart Container -> Hold -> 8th Essence clears sprite
+        h.put(MANTA_HP + 0, 1)
+        h.put(MANTA_STATE + 0, 2)
+        h.put(0x7ED41A, 0)
+        mx0 = self._get16(h, MANTA_X + 0)
+        my0 = self._get16(h, MANTA_Y + 0)
+        self._put16(h, LINK_X, mx0 - 8)
+        self._put16(h, LINK_Y, my0 + 8)
+        h.put(LINK_SWORD_TMR, 2)
+        self._tick_boss(h)
+        self.assertEqual(h.get(MANTA_HP + 0), 0)
         self.assertEqual(h.get(MANTA_SANCTUARY), 1)
         self.assertEqual(h.get(SPR_ACTION + 0), 3)
 
-        for _ in range(55):
-            h.call_jsl("Sprite_D8Boss_Long", x=0)
-        self.assertEqual(h.get(SPR_STATE + 0), 4, "Must enter native boss death explode after Sanctuary Cloud")
+        self._tick_boss(h, 55)
+        self.assertEqual(h.get(SPR_ACTION + 0), 4, "Sanctuary must enter Mother sink finale (!MACT_Explode)")
+
+        h.put(self.labels["Test_HeartSpawnCount"], 0)
+        self._tick_boss(h, 165)
+        self.assertEqual(h.get(self.labels["Test_HeartSpawnCount"]), 1, "Finale must spawn Heart Container on Link")
+        self.assertEqual(h.get(SPR_ACTION + 0), 5, "After Heart Container, boss must hold Link on Sanctuary Cloud")
+
+        h.put(CRYSTALS, CRYSTAL_D8_SKY)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(SPR_STATE + 0), 0, "Once 8th Essence is owned, boss sprite must retire cleanly")
 
     def test_lyra_sea_drop_and_korl_catch_finale(self) -> None:
         h_rom = bytearray(self.rom)
-        h_rom[lorom_pc(0x00F96A)] = 0x6B
+        h_rom[lorom_pc(0x00F96A)] = 0x6B  # SkyD8_BossExit vanilla continuation -> RTL
+        h_rom[lorom_pc(0x00E772)] = 0x60  # Decompress_sprite_arbitrary -> RTS (via SkyD8_Bank00RTL)
+        h_rom[lorom_pc(0x00DFB8)] = 0x60  # Do3To4Low16Bit -> RTS (via SkyD8_Bank00RTL)
+        h_rom[lorom_pc(0x1BECC5)] = 0x6B  # Palettes_Load_SpriteAux1 -> RTL
+        h_rom[lorom_pc(0x00DEFF)] = 0x6B  # Graphics_IncrementalVRAMUpload -> RTL
         h = MidframeDmaHarness(bytes(h_rom), self.labels)
         self.addCleanup(h.close)
         h.put(ROOM_LO, 0x96)
