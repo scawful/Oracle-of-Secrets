@@ -50,11 +50,21 @@ endif
 !Sprite_Ferryman          = $D0
 !Ferryman_StopStride      = 10
 
-; Placeholder message IDs (zero invented story/canon dialogue)
-!FerryMsg_Prompt_ToQuay   = $0165
-!FerryMsg_Prompt_ToDocks  = $0165
-!FerryMsg_Blocked         = $0165
-!FerryMsg_Declined        = $0165
+; Harbor close (Act I, scawful 2026-11-30 "Marked set"). Expanded-bank IDs
+; 0x256-0x25A (registry owner act1-harbor-close). Vanilla $0165 is no longer used.
+!HarborMsg_GuardClosed    = $0256   ; G1 guard before D3
+!HarborMsg_GuardOpen      = $0257   ; G3 guard after D3 (once, then he leaves)
+!HarborMsg_FerryClosed    = $0258   ; F1 ferryman before D3
+!FerryMsg_Prompt_ToQuay   = $0259   ; F2 "Need a ride across?" Yes/No
+!FerryMsg_Prompt_ToDocks  = $0259
+!FerryMsg_Blocked         = $025A   ; follower/world/indoors refusal reuses F3
+!FerryMsg_Declined        = $025A   ; F3 "Suit yourself."
+
+; Docks guard: shared sprite !Sprite_Ferryman with SprSubtype = 1, spawned by code
+; at west pier tile (11,15) of area $30 (cell key $00FB, pixel X=$00B0 Y=$0CF0).
+!HarborGuard_Subtype      = $01
+!HarborGuard_CellKey      = $00FB
+!HarborGuard_YLowMin      = $E0     ; ferryman rows sit at Y low $40; guard at $F0
 
 ; ---------------------------------------------------------
 ; Sprite Properties for custom slot !Sprite_Ferryman ($D0)
@@ -144,6 +154,7 @@ Ferryman_OnOWReload:
   PHP : PHX : PHY
   SEP #$30
   JSL Ferryman_StageCurrentArea
+  JSL Ferryman_StageDocksGuard
   PLY : PLX : PLP
   PEA $C59B                              ; $09:C59C (PLB : RTL) - 1
   JML $09C55E                            ; Sprite_OverworldReloadAll_part_two
@@ -246,6 +257,40 @@ endif
 }
 
 ; ---------------------------------------------------------
+; Ferryman_StageDocksGuard
+; Stages the Docks guard (shared sprite, subtype set in Prep) on the west pier of
+; $30 until D3 is done AND his gate-open line has been shown once. No ROM
+; sprite-table write: the cell lives only in $7FDF80 for the current load.
+; Called from Ferryman_OnOWReload with M=8, X=8. Preserves caller state.
+; ---------------------------------------------------------
+Ferryman_StageDocksGuard:
+{
+  PHP : SEP #$30 : PHB
+  LDA.b #$00 : PHA : PLB
+
+  LDA.b $1B : BNE .done                  ; Overworld only
+  LDA.b $8A : AND.b #$FE : CMP.b #$30 : BNE .done
+  LDA.w $0FBD : CMP.b #$02 : BEQ .done   ; east subscreen view: pier is not loaded
+  LDA.l GameState : CMP.b #!GameState_KydrogComplete : BCC .done ; intro arrival unaffected
+
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BEQ .stage
+  LDA.l HarborGuardFlags : AND.b #!HarborGuard_GateOpenSeen : BNE .done ; stepped aside for good
+
+.stage
+  REP #$10
+  LDX.w #!HarborGuard_CellKey
+  SEP #$20
+  LDA.l $7FDF80, X : BNE .skip_write     ; never clobber an authored room actor
+    LDA.b #(!Sprite_Ferryman+1)
+    STA.l $7FDF80, X
+.skip_write
+  SEP #$10
+.done
+  PLB : PLP
+  RTL
+}
+
+; ---------------------------------------------------------
 ; Ferryman_Prep (Sprite !Sprite_Ferryman = $D0)
 ; Called with X = sprite slot, DBR=$06 (reset to $00 safely), M=8, X=8.
 ; ---------------------------------------------------------
@@ -264,6 +309,17 @@ Ferryman_Prep:
   STA.w SprAction, X
   STA.w SprMiscA, X
   STA.w SprMiscB, X
+  STA.w SprSubtype, X
+
+  ; Docks guard: same sprite, Y low >= $E0 on $30/$31 (ferryman rows are at $40).
+  ; He must not claim Ferryman_SprSlot / Ferryman_DestStop from the ferryman.
+  LDA.b $8A : AND.b #$FE : CMP.b #$30 : BNE .not_guard
+  LDA.w SprY, X : CMP.b #!HarborGuard_YLowMin : BCC .not_guard
+    LDA.b #!HarborGuard_Subtype : STA.w SprSubtype, X
+    LDA.b #$FF : STA.w SprMiscB, X
+    PLB : PLP
+    RTL
+.not_guard
   TXA : STA.l Ferryman_SprSlot
 
   PHX
@@ -314,11 +370,76 @@ Ferryman_Main:
   LDA.w $0F00, X : BNE .exit
 
   JSL $1EF4F3                            ; Sprite_PlayerCantPassThrough
+  LDA.w SprSubtype, X : CMP.b #!HarborGuard_Subtype : BNE .ferryman
+    JSR HarborGuard_Process
+    BRA .exit
+.ferryman
   JSR Ferryman_ProcessState
 
 .exit
   PLB
   RTL
+}
+
+; ---------------------------------------------------------
+; HarborGuard_Process (shared sprite, SprSubtype = !HarborGuard_Subtype)
+; In: X = sprite slot, DBR=$00, M=8, X=8, active gameplay already checked.
+; Wall: while Link's X is within tiles 10-13 of the pier (sprX-$10 .. sprX+$2F)
+; and within $0C px of the guard's Y, Link is pushed back to sprY +/- $0C on the
+; side he is on (blocks both directions). Within $18 px, the guard speaks once per
+; $60-frame cooldown: G1 before D3. After D3 he says G3, the "seen" bit is set and
+; he despawns (never staged again, see Ferryman_StageDocksGuard).
+; ---------------------------------------------------------
+HarborGuard_Process:
+{
+  SEP #$20
+  LDA.w SprXH, X : XBA : LDA.w SprX, X   ; A16 = guard X
+  REP #$20
+  EOR.w #$FFFF : SEC : ADC.b $22         ; LinkX - guardX
+  CLC : ADC.w #$0010
+  CMP.w #$0040 : BCS .none               ; outside pier columns 10-13
+
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X   ; A16 = guard Y
+  REP #$20
+  EOR.w #$FFFF : SEC : ADC.b $20         ; dY = LinkY - guardY (signed)
+  PHA
+  CLC : ADC.w #$0018
+  CMP.w #$0030 : BCC .near
+    PLA
+    BRA .none
+.near
+  PLA
+  BMI .north
+  CMP.w #$000C : BCS .talk               ; at least $0C south: not touching
+  EOR.w #$FFFF : SEC : ADC.w #$000C      ; push south: delta = $0C - dY
+  BRA .apply
+.north
+  CMP.w #$FFF4 : BCC .talk               ; more than $0C north: not touching
+  CLC : ADC.w #$000C : EOR.w #$FFFF : INC A ; push north: delta = -(dY + $0C)
+.apply
+  CLC : ADC.b $20 : STA.b $20
+
+.talk
+  SEP #$20
+  LDA.w SprTimerA, X : BNE .none
+  LDA.b #$60 : STA.w SprTimerA, X
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .open
+  LDA.b #!HarborMsg_GuardClosed&$FF : LDY.b #!HarborMsg_GuardClosed>>8
+  JSL $05E219                            ; Sprite_ShowMessageUnconditional
+  RTS
+
+.open
+  LDA.l HarborGuardFlags : ORA.b #!HarborGuard_GateOpenSeen
+  STA.l HarborGuardFlags
+  LDA.b #!HarborMsg_GuardOpen&$FF : LDY.b #!HarborMsg_GuardOpen>>8
+  JSL $05E219
+  LDA.b #$00 : STA.w SprState, X         ; steps aside (despawn)
+  RTS
+
+.none
+  SEP #$20
+  RTS
 }
 
 ; ---------------------------------------------------------
@@ -416,6 +537,12 @@ Ferryman_ProcessState:
     RTS
 
 .state_idle
+  ; Harbor closed until D3 (F1). Every stop, before any crossing offer.
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BNE .harbor_open
+    LDA.b #!HarborMsg_FerryClosed&$FF : LDY.b #!HarborMsg_FerryClosed>>8
+    JSL $05E1A7                          ; Sprite_ShowSolicitedMessage
+    RTS
+.harbor_open
   ; First check if ferry crossing preconditions allow prompt, else show blocked msg on talk
   PHX
   TYX

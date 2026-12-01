@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 201,
+    "expanded": 206,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1009,6 +1009,31 @@
       "bank": "expanded",
       "id": 200,
       "text": "Oho, a princess! You keep[2]fancy company. That one[3]was free.[K][V]Bring me a Pendant and[V]I'll find you a deeper[V]dream. Deal?[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 201,
+      "text": "Harbor's closed. Captain's[2]orders, while the castle[3]sorts out its troubles.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 202,
+      "text": "The castle's quiet again.[2]Captain says the harbor[3]can open. Go on through.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 203,
+      "text": "No crossings while the[2]harbor's shut. Try me[3]when the castle's calm.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 204,
+      "text": "Need a ride across?[V]    > Yes[V]       No[CH2I]"
+    },
+    {
+      "bank": "expanded",
+      "id": 205,
+      "text": "Suit yourself.[K]"
     }
   ],
   "version": 1
