@@ -1241,6 +1241,8 @@ ExpandedObj_IsRailTile:
   RTS
 }
 
+incsrc "Dungeons/estate_sealed_decor.asm"
+
 ExpandedObj_Bank73_End:
 print "ExpandedObjects Bank73 Free Space ($73D000): ", dec($73D000-ExpandedObj_Bank73_End), " bytes"
 assert pc() <= $73D000, "ExpandedObjects exceeded Bank $73 OOSO slice ($739000-$73CFFF)"

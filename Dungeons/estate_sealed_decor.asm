@@ -1,5 +1,6 @@
-; Sealed-wall decor objects for kit rooms (Bank $2C; Bank $45 is full).
-; Included by Dungeons/abyss_gbc_interiors.asm after the Bank $45 block.
+; Sealed-wall decor objects for kit rooms (Bank $73 OOSO slice; $45 and $2C
+; are full). Included by Dungeons/Objects/expanded_objects.asm before its
+; bank-end marker.
 ;
 ; Objects $FE7/$FE8 (4x3, N/S) and $FE9/$FEA (3x4, W/E) draw the bombable
 ; door's own tile data ($281E/$2AE0/$2D2A/$2F2A). In a room of an opted-in kit
@@ -9,8 +10,14 @@
 ; are seen.
 
 !SealedDecor_Style = $0090
+!SealedDecor_On = 0
+if defined("WALLSEL_GFX")
+  if !WALLSEL_GFX == 1
+    !SealedDecor_On = 1
+  endif
+endif
 
-if !EstateDoor_UseDfr1 == 1
+if !SealedDecor_On == 1
 pushpc
 assert read1($0199E6) == $A9 && read2($0199E7) == $0004 && read1($0199E9) == $4C && read2($0199EA) == $8D80
 assert read1($0199EC) == $A9 && read2($0199ED) == $0003 && read1($0199EF) == $4C && read2($0199F0) == $97F0
