@@ -202,6 +202,7 @@ S2_NONWALL = {
 
 # Palettes (strictly monotonic 1..7)
 D3_CASTLE_WALLS = ["$1464", "$20C8", "$2D2C", "$3D90", "$4E14", "$5E97", "$6B1B"]
+D3_CASTLE_DOORS_LIGHT = ["$1464", "$2D2C", "$4E14", "$5E97", "$6B1B", "$737D", "$7FDF"]
 D3_CASTLE_DOORS = ["$0C44", "$1488", "$20EC", "$2D70", "$3A14", "$4697", "$573B"]
 D3_CASTLE_LOWER = ["$1064", "$18C7", "$252B", "$318E", "$3DF2", "$4E75", "$5AF8"]
 D3_CASTLE_CEIL  = ["$1C85", "$1C85"]
@@ -1007,9 +1008,9 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     c_crw = with_cracks_we(c_sw)
     c_cre = [[None if t is None else d6b._hflip_tile(t) for t in reversed(row)] for row in c_crw]
 
-    # Doors draw on the lavender wall row (Pal 5), not the tan Pal 2 row (scawful 2026-12-01:
+    # Doors draw on Pal 2, now a light lavender ramp (was tan) (scawful 2026-12-01:
     # "door palette all wrong"); same row the throne $059 frames already use.
-    D3_CASTLE_DOOR_PAL = 5
+    D3_CASTLE_DOOR_PAL = 2
     c_stamps_raw: dict[str, tuple[list[list[Tile8 | None]], int]] = {
         "Passage_N": (_make_passage(c_kn, {(3, 2), (3, 3)}, {(2, 2), (2, 3)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
         "Passage_S": (_make_passage(c_ks, {(0, 2), (0, 3)}, {(1, 2), (1, 3)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
@@ -1032,9 +1033,9 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     )
 
     castle_splices = [
-        # Row 2 = the wall ramp: banner/window frames match the lavender walls (scawful 2026-12-01).
-        {"first": 0, "words": D3_CASTLE_WALLS},
-        {"first": 8, "words": D3_CASTLE_WALLS},
+        # Row 2 = light pearl-lavender ramp for doors, banner/window frames (scawful 2026-12-01).
+        {"first": 0, "words": D3_CASTLE_DOORS_LIGHT},
+        {"first": 8, "words": D3_CASTLE_DOORS_LIGHT},
         {"first": 38, "words": D3_CASTLE_LOWER},
         {"first": 53, "words": D3_CASTLE_WALLS},
         {"first": 88, "words": D3_CASTLE_CEIL},
