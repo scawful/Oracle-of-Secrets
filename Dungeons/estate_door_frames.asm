@@ -452,7 +452,7 @@ EstateDoor_GrandExit:
     PHP : PHX : PHY : PHA
     %estate_save_dp()
     LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
-    LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
+    JSL EstateDoor_GrandExitOrigin ; $08 += 2 rows (4 for D3 Kalyxo), Bank $2C
     LDA.w #10 : STA.b $0A : LDA.w #6 : STA.b $0C
     LDA.w #1 : STA.b $06
     JSR EstateDoor_GetStyle : JSR EstateDoor_FindStyleEntry
