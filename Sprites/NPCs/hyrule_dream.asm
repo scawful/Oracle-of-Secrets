@@ -12,6 +12,13 @@ Sprite_HyruleDream_Prep:
                CMP.b #$60 : BEQ .soldier
                LDA.b #$00 : JMP .done
   .king
+  ; Dream 0 (Dream_Memory, CurrentDream 3): Zelda stands in the king's place
+  ; (action 0) so the king stays hidden. DreamReturn_IsDreaming gates it to
+  ; the dream itself.
+  JSL DreamReturn_IsDreaming : BCC .king_actor
+  LDA.w CurrentDream : CMP.b #$03 : BNE .king_actor
+  LDA.b #$00 : JMP .done
+  .king_actor
   LDA.b #$01 : JMP .done
   .soldier
   LDA.b #$02
@@ -30,9 +37,59 @@ Sprite_HyruleDream_Main:
     .by_room
   %SpriteJumpTable(Zelda_Idle,
                    King_Idle,
-                   Soldier_Idle)
+                   Soldier_Idle,
+                   Memory_Speak,
+                   Memory_Grant,
+                   Memory_Done)
 
   Zelda_Idle:
+  {
+    STZ.w SprFrame, X
+    ; Dream 0 (Dream_Memory): Zelda speaks 0x253 once, then Memory_Grant.
+    JSL DreamReturn_IsDreaming : BCC .done
+    LDA.w CurrentDream : CMP.b #$03 : BNE .done
+    LDA.l DreamMemoryFlags : AND.b #!DreamMemory_Done : BNE .done
+      %GotoAction(3)
+      LDA.b #$00 : STA.w SprTimerA, X
+    .done
+    RTS
+  }
+
+  ; Action 3 (Dream 0 only): Zelda's line 0x253. The grant follows on the
+  ; next action once the timer runs out. The timer is a stand-in for the
+  ; text box's length; the native check confirms the 0x254 timing.
+  Memory_Speak:
+  {
+    STZ.w SprFrame, X
+    LDA.w SprTimerA, X : BNE .wait
+      PHX
+      %ShowUnconditionalMessage(!MapleMsg_MemoryZelda)
+      PLX
+      LDA.b #$C0 : STA.w SprTimerA, X
+      %GotoAction(4)
+    .wait
+    RTS
+  }
+
+  ; Action 4 (Dream 0 only): the Song of Time grant (Maple_FinishSongOfTime_Long,
+  ; SFX3 $27), the Done bit (once only), then the receipt 0x254.
+  Memory_Grant:
+  {
+    STZ.w SprFrame, X
+    LDA.w SprTimerA, X : BNE .wait
+      PHX                                  ; the grant and the message may clobber X (sprite slot)
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+      JSL Maple_FinishSongOfTime_Long
+endif
+      LDA.l DreamMemoryFlags : ORA.b #!DreamMemory_Done : STA.l DreamMemoryFlags
+      %ShowUnconditionalMessage(!MapleMsg_MemoryReceipt)
+      PLX
+      %GotoAction(5)
+    .wait
+    RTS
+  }
+
+  Memory_Done:
   {
     STZ.w SprFrame, X
     RTS

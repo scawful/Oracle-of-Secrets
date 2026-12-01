@@ -1196,6 +1196,19 @@ TotoCuccoRoundupFlags         = $7EF485
   !CuccoRoundup_RunnerRematch = $08 ; bit 3 - Running Man ($74) Bunny Hood rematch prize claimed
 assert TotoCuccoRoundupFlags+1 <= $7EF49F, "TotoCuccoRoundupFlags overlapped $7EF49F"
 
+; Act I segment E: Maple's broom ambush (Sprites/NPCs/maple_event.asm) and
+; Dream 0, the Zelda memory that teaches Song of Time (Sprites/NPCs/maple.asm).
+; $7EF486 is inside FreeBlock_Dreams ($7EF43E..$7EF49E), inside the checksum
+; page ($7EF000..$7EF4FF), and cleared on new-file init. Proof it is free:
+; no other .asm, Core/sram.asm symbol, or Docs/ reference uses $7EF486 or
+; $F486 (grep 2026-11-30). $7EF484 (SkyQuestFlags, other branch) and $7EF485
+; (TotoCuccoRoundupFlags) stay untouched.
+DreamMemoryFlags              = $7EF486
+  !DreamMemory_Done           = $01 ; bit 0 - Dream 0 finished: Song of Time granted (set by Zelda's grant)
+  !DreamMemory_AmbushSeen     = $02 ; bit 1 - broom ambush spawned once (set at spawn, never cleared)
+  !DreamMemory_AmbushActive   = $04 ; bit 2 - this spawn is the ambush (gates 0x250/0x251); cleared at cleanup
+assert DreamMemoryFlags+1 <= $7EF49F, "DreamMemoryFlags overlapped $7EF49F"
+
 ; =========================================================
 ; Jabu offering route & OOA water level state.
 ; Exact signatures keep unrelated old-save values inert.
