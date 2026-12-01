@@ -37,8 +37,7 @@
       "capabilities": [
         "foot"
       ],
-      "note": "Entrance to E door toward $4B (walked natural: scratchpad/headless_runs/agy_d1_walk_g6_20261201/11_4B_entry_natural.png)",
-      "known_issue": "z3ed false negative: static row 58 solid above the entrance (x 5-46); runtime COLMAPA row 58 open (scratchpad/headless_runs/agy_d1_walk_g6_20261201/colmap_4A_all_killed.txt). bug Z1 (z3ed static door-wall collision; AFS handoffs/prewalk_routes_2026-12-02/HANDOFF.md)"
+      "note": "Entrance to E door toward $4B (walked natural: scratchpad/headless_runs/agy_d1_walk_g6_20261201/11_4B_entry_natural.png)"
     },
     {
       "id": "4a_entry_to_north_key_door",
@@ -71,8 +70,7 @@
       "capabilities": [
         "foot"
       ],
-      "note": "SW floor puzzle (W door from $4A) to inner N shutter toward NW Lamp (walked natural: scratchpad/headless_runs/agy_d1_walk_g6_20261201/100_4B_sw_puzzle_solved.png)",
-      "known_issue": "z3ed false negative: W door isolated in static; runtime COLMAPA x 5-8 rows 39-58 open to the shutter at (15,37) (scratchpad/headless_runs/agy_d1_walk_g6_20261201/colmap_4B_real.txt). bug Z1 (z3ed static door-wall collision; AFS handoffs/prewalk_routes_2026-12-02/HANDOFF.md)"
+      "note": "SW floor puzzle (W door from $4A) to inner N shutter toward NW Lamp (walked natural: scratchpad/headless_runs/agy_d1_walk_g6_20261201/100_4B_sw_puzzle_solved.png)"
     },
     {
       "id": "4b_north_shutter_to_lamp_chest",
@@ -171,7 +169,8 @@
       "capabilities": [
         "foot"
       ],
-      "note": "E bombable door to Secret Scroll chest (top half, runtime connected: scratchpad/headless_runs/agy_d1_walk_g6_20261201/colmap_19_scroll_audit.txt)"
+      "note": "E bombable door to Secret Scroll chest (top half, runtime connected: scratchpad/headless_runs/agy_d1_walk_g6_20261201/colmap_19_scroll_audit.txt)",
+      "known_issue": "z3ed model gap Z4 (no solved-room state): the closed inner shutter's F0+ cells, plus the kit frame row under them, block a leg that crosses it mid-leg (W6 bottom-sided shutter 0x36, x35-36 rows 16-17); the game opens it when the room is solved. AFS handoffs/z3ed_path_audit_2026-12-02/HANDOFF.md Runtime: scratchpad/headless_runs/agy_d1_walk_g6_20261201/colmap_19_scroll_audit.txt (shutter open, connected)."
     },
     {
       "id": "2a_south_to_big_chest",
@@ -192,7 +191,7 @@
         "foot"
       ],
       "note": "S door from $3A N1 to E7 key door toward $2B (G6 crossed it: scratchpad/headless_runs/agy_d1_walk_g6_20261201/243_2B_entered.png)",
-      "known_issue": "z3ed false negative (no runtime COLMAPA captured for $2A; G6 walked S7 -> E7 -> $2B). bug Z1 (z3ed static door-wall collision; AFS handoffs/prewalk_routes_2026-12-02/HANDOFF.md)"
+      "known_issue": "z3ed model gap Z5 (2x2 Link footprint): in game Link's tile box is 16x8 at his feet (LakeSnes d32de420 $DB: Link stops at y=360 with solid row 45 under his head), so 1-row gaps pass sideways; with a 16x8 box this leg connects. AFS handoffs/z3ed_path_audit_2026-12-02/HANDOFF.md Candidate: S7 side reaches the E7 column only through 1-tile gaps; G6 walked S7 -> E7 -> $2B (scratchpad/headless_runs/agy_d1_walk_g6_20261201/243_2B_entered.png)."
     },
     {
       "id": "2b_west_to_south_shutter",
