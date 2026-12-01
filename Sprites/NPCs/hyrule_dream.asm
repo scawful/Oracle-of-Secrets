@@ -116,8 +116,33 @@ endif
   }
 }
 
+; Dream 0 Zelda's colours in OBJ palette 4 (DreamMemory_ZeldaPal, the MC
+; sheet's 16 words). The room's own palette loads after the stage can put
+; the old Zelda colours back, so check one word each frame and rewrite both
+; buffers when it differs (as horse.asm does for its cached colour).
+; M = 8, X = slot (preserved).
+HyruleDream_SyncMemZeldaPal:
+{
+  PHX
+  REP #$30
+  LDA.l PAL_SPR4A+$1C : CMP.l DreamMemory_ZeldaPal+$1C : BEQ .done
+    LDX.w #$001E
+    .copy
+      LDA.l DreamMemory_ZeldaPal, X : STA.l PALB_SPR4A, X : STA.l PAL_SPR4A, X
+      DEX : DEX : BPL .copy
+    SEP #$30
+    LDA.b #$01 : STA.b $15                ; palette upload
+  .done
+  SEP #$30
+  PLX
+  RTS
+}
+
 Sprite_HyruleDream_Draw:
 {
+  LDA.w SprFrame, X : CMP.b #!HD_FrameMemZelda : BNE +
+    JSR HyruleDream_SyncMemZeldaPal
+  +
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 
