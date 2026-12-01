@@ -1887,10 +1887,22 @@ def kit_streams() -> dict[Path, bytes]:
 
 
 def cmd_build(a: argparse.Namespace) -> int:
+    # Hand edits (kit_hand_edits.py / hand_edits.json) win over any generator that wrote a
+    # slot sheet or words file, and the Yaze pages always show the slot sheets.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import kit_hand_edits
+    hand = kit_hand_edits.enforce(REPO, check=a.check)
+    if not a.check:
+        for m in hand:
+            print(m)
     bins = kit_streams()
     texts = {OUT_ASM: render(), KITS_ASM: render_kits(bins)}
     if a.check:
+        for m in hand:
+            print(f"{m}; run gen_wall_profiles.py build")
         stale = [f for f, t in texts.items() if not f.exists() or f.read_text() != t]
+        if hand:
+            return 1
         stale += [f for f, b in bins.items() if not f.exists() or f.read_bytes() != b]
         known = set(bins) | {KITS_ASM}
         stale += [f for f in KITS_DIR.glob("*.lz2") if f not in known]

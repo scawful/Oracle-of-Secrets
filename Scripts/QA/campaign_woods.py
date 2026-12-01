@@ -32,6 +32,22 @@ RETURN_CHANNEL = ((648, 2923), (
     ("right", 26, 695, 2952), ("right", 26, 734, 2952),
     ("down", 26, 744, 2992), ("right", 26, 783, 3000), ("down", 26, 783, 3039),
 ))
+# Since the 2026-12 woods guard ($42) idles at the channel bend (~657, 2933),
+# so the measured return path walks into it. Stage two instead runs these legs
+# (direction, axis target) from the channel mouth and Scurry-Rolls (B, Minish
+# i-frames) past the guard. LakeSnes p3 405b67e9: walking dies, this costs 1 hit.
+CHANNEL_BOX = (600, 2880, 800, 3070)
+CHANNEL_LEGS = (("left", 648), ("down", 2948), ("right", 734), ("down", 2992),
+                ("right", 783), ("down", 3060))
+# Stage three arrives north (~785, 2568). The direct line west crosses the
+# northwest stump (~684, 2608), which grows Link back to normal size. These
+# poses were all observed in p12/p13 Minish walks and pass south of the stump.
+STAGE3_TRAIL = ((776, 2600), (768, 2600), (768, 2611), (720, 2611), (720, 2620),
+                (712, 2620), (712, 2636), (695, 2636), (695, 2707), (672, 2707),
+                (672, 2756), (664, 2756), (664, 2734), (656, 2734), (656, 2728),
+                (536, 2728), (536, 2716))
+GUARD_TYPE = 0x42
+GUARD_REACH = 28
 EXITS = (("up", 786, 2592), ("left", 536, 2712), ("down", 792, 3048), ("left", 536, 2712))
 INTERMEDIATE_EXITS = {"north": 1, "first-west": 2, "south": 3}
 
@@ -91,7 +107,73 @@ def follow(state, lane, path, label, walk, capacity):
                    hold, min(2, capacity - hold), contact=[x, y])
 
 
-def navigate(state, flags, memory, walk, capacity):
+def channel(state, lane, guards, label, capacity):
+    """Stage-two channel legs; Scurry-Roll when the guard is within reach."""
+    phase = lane.pop("scurry", None)
+    if phase:
+        if phase == "face":
+            lane["scurry"] = "roll"
+            return control("b", "scurry past guard", label, "Roll through the guard with i-frames.",
+                           1, 0)
+        return control(lane["scurry_dir"], "scurry past guard", label, "Keep moving after the roll.",
+                       min(19, capacity), 0)
+    index = lane.setdefault("leg", 0)
+    while index < len(CHANNEL_LEGS):
+        direction, target = CHANNEL_LEGS[index]
+        axis, sign = ("x", -1) if direction == "left" else ("x", 1) if direction == "right" else (
+            ("y", -1) if direction == "up" else ("y", 1))
+        if (state[axis] - target) * sign < 0:
+            break
+        index += 1
+    lane["leg"] = index
+    if index == len(CHANNEL_LEGS):
+        return None
+    pose = [index, state["x"], state["y"]]
+    lane["stalls"] = lane.get("stalls", 0) + 1 if lane.get("pose") == pose else 0
+    lane["pose"] = pose
+    if lane["stalls"] >= 6:
+        return {"status": "blocked", "reason": "woods_guard_channel_stalled"}
+    if any(max(abs(x - state["x"]), abs(y - state["y"])) <= GUARD_REACH for x, y in guards):
+        lane["scurry"], lane["scurry_dir"] = "face", direction
+        return control(direction, "scurry past guard", label, "Face the way out before rolling.", 1, 0)
+    # Scale the hold to the remaining distance: an 8-frame press from x=651 on
+    # the first leg overshoots ~18 px into the growth stump at the channel's
+    # northwest corner (~610,2880), which knocks Minish Link back full-size.
+    hold = min(capacity, 8, max(1, round(abs(state[axis] - target) / 1.5)))
+    return control(direction, "follow forest path", label, "Check Link's position and form.",
+                   hold, min(1, capacity - hold), contact=[state["x"], state["y"]])
+
+
+def stage3_trail(state, lane, label, capacity):
+    """Walk the observed stump-free poses toward the final west exit."""
+    index = lane.get("trail", 0)
+    while index < len(STAGE3_TRAIL) and near(state, *STAGE3_TRAIL[index], 3):
+        index += 1
+    lane["trail"] = index
+    if index == len(STAGE3_TRAIL):
+        return None
+    x, y = STAGE3_TRAIL[index]
+    dx, dy = x - state["x"], y - state["y"]
+    if abs(dx) >= abs(dy):
+        direction, delta = ("right" if dx > 0 else "left"), abs(dx)
+    else:
+        direction, delta = ("down" if dy > 0 else "up"), abs(dy)
+    pose = [index, state["x"], state["y"]]
+    lane["stalls"] = lane.get("stalls", 0) + 1 if lane.get("pose") == pose else 0
+    lane["pose"] = pose
+    if lane["stalls"] >= 6:
+        return {"status": "blocked", "reason": "woods_stage3_trail_stalled"}
+    hold = min(capacity, 8, max(1, round(delta / 1.5)))
+    return control(direction, "follow forest path", label, "Keep south of the northwest stump.",
+                   hold, min(2, capacity - hold), contact=[x, y])
+
+
+def in_channel(state):
+    x0, y0, x1, y1 = CHANNEL_BOX
+    return x0 <= state["x"] <= x1 and y0 <= state["y"] <= y1
+
+
+def navigate(state, flags, memory, walk, capacity, guards=()):
     if state["area"] != 0x29:
         memory.pop("lost_woods", None)
         goal = approach(state, memory)
@@ -117,6 +199,17 @@ def navigate(state, flags, memory, walk, capacity):
             return control("down" if delta > 0 else "up", "align forest path", label,
                            "Line up with the east path.", min(capacity, max(1, round(abs(delta) / 1.5))))
         lane["east_aligned"] = True
+    if combo == 3 and not lane.get("trail_done"):
+        pick = stage3_trail(state, lane, label, capacity)
+        if pick:
+            return pick
+        lane["trail_done"] = True
+    if combo == 2 and (lane.get("channel") or in_channel(state)):
+        lane["channel"] = True
+        pick = channel(state, lane, guards, label, capacity)
+        if pick:
+            return pick
+        return {"status": "blocked", "reason": "woods_channel_south_exit_did_not_scroll"}
     if combo == 2 and near(state, *RETURN_CHANNEL[0], 8):
         lane["return_channel"] = True
     path = {0: NORTH, 1: SOUTHERN_CHANNEL}.get(combo)

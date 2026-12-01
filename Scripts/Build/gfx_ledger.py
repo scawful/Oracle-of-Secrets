@@ -86,6 +86,7 @@ OWNERS = {
     0x63: "PR #228 claude/volcano-57-import-442b78 (clone of $33 for the 9 volcano areas, slot 5)",
     0x6F: "D3 B/V20 sheet clone at $23C000 (source policy; application pending)",
     0x70: "D3 B/V20 trim clone at $23C800 (source policy; application pending)",
+    0x37: "Lyra $90/$98 slot 3 + $91 slots 3/5 (Sea Zora gate, Shrine of Wisdom): pre-Courage-Jungle $6E art stream at $A3:9981 (PC 0x119981-0x119E48); live write 2026-12-01",
 }
 
 # --- Bank ownership (PLAN.md piece 0) ---------------------------------------

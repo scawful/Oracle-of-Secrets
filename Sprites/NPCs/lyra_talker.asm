@@ -90,8 +90,13 @@ LyraTalker_Main:
   ; Light World clerk body (Shopkeeper_StandardClerk .light_world): head +
   ; body 16x16 pair, palette 7. SingleLarge is the Dark World clerk path and
   ; draws a generic class tile instead.
+  LDA.w SprMiscA,X : CMP.b #$04 : BCS .villager
   LDA.b #$07 : STA.w $0F50,X
   JSL $05F91B                              ; SpriteDraw_Shopkeeper
+  BRA .drawn
+  .villager
+  JSR LyraTalker_DrawVillager
+  .drawn
 
   ; Sprite_CheckIfActive_Bank1E ($1EFE78), inline.
   LDA.w $0DD0,X : CMP.b #$09 : BNE .exit
@@ -105,9 +110,6 @@ LyraTalker_Main:
   ; Same idle animation as the Light World clerk: body frame flips every 16 frames.
   LDA.b $1A : LSR #4 : AND.b #$01 : STA.w $0DC0,X
 
-  LDA.w SprMiscA,X : CMP.b #$04 : BNE .plain_talker
-    JML Ferryman_LyraTalkerInteract
-  .plain_talker
   PHB : PHK : PLB
   LDA.w SprMiscA,X : ASL A : TAY
   LDA.w LyraTalker_Messages,Y : PHA
@@ -117,6 +119,27 @@ LyraTalker_Main:
   JSL $05E1A7                              ; Sprite_ShowSolicitedMessage
   .exit
   RTL
+}
+
+; Fishing-village talkers (index 4-8) each get their own head/body from sprite
+; sheet $4B (slot 0, already in day set $1B and night set $32) and palette.
+; In: X = slot, SprMiscA = 4..8, $0DC0 = idle frame 0/1.
+LyraTalker_DrawVillager:
+{
+  PHB : PHK : PLB
+  LDA.w SprMiscA,X : SEC : SBC.b #$04
+  TAY
+  LDA.w LyraTalker_VillagerProps,Y : STA.w $0F50,X
+  TYA : ASL A : ORA.w $0DC0,X              ; look*2 + frame
+  REP #$20
+  AND.w #$00FF : ASL #4                    ; 16 bytes per frame
+  CLC : ADC.w #LyraTalker_VillagerOam : STA.b $08
+  SEP #$20
+  LDA.b #$02 : STA.b $06 : STZ.b $07
+  JSL $05DF75                              ; SpriteDraw_Tabulated_player_deferred
+  JSL $06DC54                              ; SpriteDraw_Shadow_long
+  PLB
+  RTS
 }
 
 ; One row per talker. Position = spawn X/Y (low nibble ignored). Parent $B3
@@ -129,24 +152,25 @@ LyraTalker_PosX:
   dw $0600+(40*16)                           ; 1 T2 camp trader (40,46)
   dw $0600+(15*16)                           ; 2 T3 shell-game thief (15,38)
   dw $0600+(30*16)                           ; 3 T4 brawler (30,16)
-  ; Fishing village: parent $A0 (2x1) at X $0000, Y $0800. Tiles from the
-  ; north roster board (AFS scratch lyra-npcs-north).
-  dw $0000+(26*16)                           ; 4 V1 ferry boatman, pier end (26,29)
-  dw $0000+(22*16)                           ; 5 V2 cartographer, house porch (22,19)
-  dw $0000+(27*16)                           ; 6 V3 net-mender, pier (27,24)
-  dw $0000+(35*16)                           ; 7 V4 storyteller, east grass (35,16)
-  dw $0000+(6*16)                            ; 8 V5 kid, southwest shore (6,29)
+  ; Fishing village: parent $A0 (2x1) at X $0000, Y $0800. Tiles rechecked
+  ; against the 3-hut layout (Q2 A, 2026-12-01); each spawn is a phase-1 $BB
+  ; in the $A0 sprite list at the same tile. The south pier is scenery.
+  dw $0000+(32*16)                           ; 4 V1 old boatman, lake beach (32,25)
+  dw $0000+(36*16)                           ; 5 V2 cartographer, village path (36,20)
+  dw $0000+(40*16)                           ; 6 V3 net-mender, lake shore (40,22)
+  dw $0000+(45*16)                           ; 7 V4 (unused: (45,19) is now a Sea Zora citizen $B8, Q villagers B)
+  dw $0000+(34*16)                           ; 8 V5 kid, west of the hut (34,17)
   dw $FFFF
 LyraTalker_PosY:
   dw $0C00+(44*16)
   dw $0C00+(46*16)
   dw $0C00+(38*16)
   dw $0C00+(16*16)
-  dw $0800+(29*16)                           ; 4 V1
-  dw $0800+(19*16)                           ; 5 V2
-  dw $0800+(24*16)                           ; 6 V3
-  dw $0800+(16*16)                           ; 7 V4
-  dw $0800+(29*16)                           ; 8 V5
+  dw $0800+(25*16)                           ; 4 V1
+  dw $0800+(20*16)                           ; 5 V2
+  dw $0800+(22*16)                           ; 6 V3
+  dw $0800+(19*16)                           ; 7 V4
+  dw $0800+(17*16)                           ; 8 V5
   dw $FFFF
 
 ; Initial $0DC0 frame (0/1 = SpriteDraw_Shopkeeper body pose); the idle
@@ -168,3 +192,28 @@ LyraTalker_Messages:
   dw $0165                                 ; V3 net-mender
   dw $0165                                 ; V4 storyteller
   dw $0165                                 ; V5 kid
+
+
+; One look per villager V1-V5 (sheet $4B heads: $00 hood, $04 bald,
+; $06 long hair, $0A/$0C cap; bodies $10 robe, $24 vest, $26 holding a tool).
+; $0F50 = palette*2 | OBJ page 1. Bare faces (bald, cap) keep natural skin
+; only in $07/$09/$0B; the hood shades the face, so it takes light blue.
+LyraTalker_VillagerProps:
+  db $0B                                   ; V1 old boatman: bald, green
+  db $05                                   ; V2 cartographer: hood, light blue
+  db $07                                   ; V3 net-mender: long hair + tool, red
+  db $09                                   ; V4 storyteller: cap + tool, purple
+  db $0D                                   ; V5 kid: cap, yellow
+
+; Two frames per look (body still / body H-flipped), 16 bytes each.
+LyraTalker_VillagerOam:
+  dw 0, -8 : db $04, $00, $00, $02 : dw 0, 0 : db $24, $00, $00, $02
+  dw 0, -8 : db $04, $00, $00, $02 : dw 0, 0 : db $24, $40, $00, $02
+  dw 0, -8 : db $00, $00, $00, $02 : dw 0, 0 : db $10, $00, $00, $02
+  dw 0, -8 : db $00, $00, $00, $02 : dw 0, 0 : db $10, $40, $00, $02
+  dw 0, -8 : db $06, $00, $00, $02 : dw 0, 0 : db $26, $00, $00, $02
+  dw 0, -8 : db $06, $00, $00, $02 : dw 0, 0 : db $26, $40, $00, $02
+  dw 0, -8 : db $0C, $00, $00, $02 : dw 0, 0 : db $26, $00, $00, $02
+  dw 0, -8 : db $0C, $00, $00, $02 : dw 0, 0 : db $26, $40, $00, $02
+  dw 0, -8 : db $0A, $00, $00, $02 : dw 0, 0 : db $10, $00, $00, $02
+  dw 0, -8 : db $0A, $00, $00, $02 : dw 0, 0 : db $10, $40, $00, $02

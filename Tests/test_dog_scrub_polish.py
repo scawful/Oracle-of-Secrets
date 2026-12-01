@@ -536,6 +536,9 @@ class DogScrubFixture(Fixture):
             self.items_received.append(c.y & 0xFF)
         elif name == "show_solicited":
             mid = ((c.y & 0xFF) << 8) | (c.a & 0xFF)
+            if not hasattr(self, "talk_hitboxes"):
+                self.talk_hitboxes = []
+            self.talk_hitboxes.append(self.get(0x0F60 + slot))
             if self.talk_accept:
                 self.messages.append(mid)
                 c.c = True
@@ -1002,6 +1005,7 @@ def case_scrub_recoil_subdue_gift_and_poof_away(f: DogScrubFixture):
         f.put(0x0EC0 + slot, 0x00)  # SprMiscF = 0
         f.put(0x0BE0 + slot, 0x03)  # Pre-existing SprPrize (must be cleared on gift!)
         f.put(0x0E40 + slot, 0x04)  # Non-harmless initially
+        f.put(0x0F60 + slot, 0x23)  # !Hitbox=$03 + upper flag bit 5 ($20)
         f.put(0x0DD0 + slot, 0x09)
         f.put(0x0D80 + slot, 0x01)  # Attack
         f._set_spr_xy(slot, 0x0100, 0x0100)
@@ -1016,12 +1020,23 @@ def case_scrub_recoil_subdue_gift_and_poof_away(f: DogScrubFixture):
 
         f.messages.clear()
         f.items_received.clear()
-        f.talk_accept = True
+        f.talk_hitboxes = []
+        f.talk_accept = False
         for _ in range(200):
             f.tick_timers(slot)
             f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
-            if f.get(0x0DD0 + slot) == 0x06:
+            if f.talk_hitboxes:
                 break
+        assert f.talk_hitboxes == [0x29], f"{world_name}: Subdued talk must widen SprHitbox $23->$29, got {f.talk_hitboxes}"
+        assert f.get(0x0F60 + slot) == 0x23, f"{world_name}: Failed talk (C=0) must restore SprHitbox to $23"
+        assert f.get(0x0DD0 + slot) == 0x09, f"{world_name}: Failed talk must keep scrub alive in Subdued"
+
+        f.talk_hitboxes = []
+        f.talk_accept = True
+        f.tick_timers(slot)
+        f.call_jsl("Sprite_BusinessScrub_Long", x=slot)
+        assert f.talk_hitboxes == [0x29], f"{world_name}: Accepted talk must use widened SprHitbox $29"
+        assert f.get(0x0F60 + slot) == 0x23, f"{world_name}: Accepted talk (C=1) must restore SprHitbox to $23"
         assert f.get(0x0DD0 + slot) == 0x06, f"{world_name}: Subdued gift must transition to SprState=$06 smoke poof!"
         assert f.get(0x0DF0 + slot) == 0x1F, f"{world_name}: Subdued poof must arm SprTimerA=$1F"
         assert f.get(0x0BE0 + slot) == 0x00, f"{world_name}: Subdued poof must clear SprPrize (no duplicate drop)"

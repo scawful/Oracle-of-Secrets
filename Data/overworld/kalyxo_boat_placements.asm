@@ -40,6 +40,19 @@ if !KALYXO_BOAT_ENDPOINTS_BOUND == 1
   assert !Boat_DocksOpenTile != !Boat_DocksWaterTile
   assert !Boat_IslandOpenTile != !Boat_IslandWaterTile
   assert !Boat_StopCount == 2 && !Boat_EndpointWords == 4
+  ; Verify live base-ROM map properties mirrored by Boat_Caches so Yaze edits
+  ; fail the build instead of silently desyncing the ferry. (Overworld Map32
+  ; tiles are LZ2-compressed; Scripts/Build/check_yaze_owned_writes.py also
+  ; asserts the live Map16 tiles at $30 (10,21) and $99 (23,19).)
+  assert read1($02F88D+$30) == $02, "Docks $30 area size is no longer Wide ($02) in base ROM; update Boat_DocksCache"
+  assert read1($288998+$30) == $30, "Docks $30 parent changed in base ROM; update Boat_DocksCache"
+  assert (read1($00FC9C+$30)|$20) == $38, "Docks $30 area GFX ($0AA2) changed from $38 in base ROM; update Boat_DocksCache"
+  assert read1($02F88D+$99) == $00, "Quay $99 area size is no longer Small ($00) in base ROM; update Boat_IslandCache"
+  assert read1($288998+$99) == $99, "Quay $99 parent changed in base ROM; update Boat_IslandCache"
+  assert (read1($00FC9C+$99)|$20) == $2B, "Quay $99 area GFX ($0AA2) changed from $2B in base ROM; update Boat_IslandCache"
+  assert read1($05FD28) != $0F, "Expanded Tile16 table ($3D:8000) not active in base ROM"
+  assert read2($3D8000+(!Boat_DocksOpenTile*8)) != $0000 || read2($3D8000+(!Boat_DocksOpenTile*8)+2) != $0000, "Boat_DocksOpenTile ($0FC0) is empty in base ROM Tile16 table"
+  assert read2($3D8000+(!Boat_IslandOpenTile*8)) != $0000 || read2($3D8000+(!Boat_IslandOpenTile*8)+2) != $0000, "Boat_IslandOpenTile ($085E) is empty in base ROM Tile16 table"
 endif
 Boat_Caches:
 Boat_DocksCache:

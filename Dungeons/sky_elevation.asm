@@ -50,15 +50,17 @@ pushpc
 ; Vanilla & Oracle Hook Sites (Banks $02, $07, $09, $1D)
 ; ==============================================================================
 
-; 1. UnderworldSyncBG1and2Scroll ($02:BB7B, 13 bytes) — Hera half-rate parallax
+; 1. UnderworldSyncBG1and2Scroll ($02:BB7B, 10 of 13 bytes) — Hera half-rate parallax
 assert read4($02BB7B) == $E2A520C2 && read4($02BB7F) == $E8A5E085, "UnderworldSyncBG1and2Scroll bytes moved"
 assert read4($02BB83) == $20E2E685 && read1($02BB87) == $60, "UnderworldSyncBG1and2Scroll tail moved"
-org $02BB7B ; @hook module=Dungeons name=SkyElev_SyncOrParallaxBG1 kind=jsl target=SkyElev_SyncOrParallaxBG1 expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=13
+; $02BB85-$02BB87 (vanilla .exit: SEP #$20 : RTS) stays untouched: the BEQ at
+; $02BB64 and the BNE at $02BB79 branch there when $A0 == $FFFF or $0414 is 1/5.
+org $02BB7B ; @hook module=Dungeons name=SkyElev_SyncOrParallaxBG1 kind=jsl target=SkyElev_SyncOrParallaxBG1 expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=10
   JSL SkyElev_SyncOrParallaxBG1
   SEP #$20
   RTS
-  NOP #6
-assert pc() == $02BB88
+  NOP #3
+assert pc() == $02BB85
 
 ; 2. Module07_07_0F_FallingFadeIn ($02:8EC7, 7 bytes) — floor INC $A4 on ascent
 assert read4($028EC7) == $01A9A4C6 && read3($028ECB) == $04A08D, "Module07_07_0F DEC $A4 site moved"
@@ -973,6 +975,9 @@ RocsCape_ItemReceiptUpgrade:
   LDA.l $7EF34D : BNE .grant_cape
   PLA
 .chain
+  ; KeepGoldstar opens with BMI on .sram_value: re-derive N from A, since the
+  ; CPY above left N from Y-$21 (every receipt below $21 skipped its write).
+  ORA.b #$00
   JML ItemReceipt_KeepGoldstar
 
 .grant_cape

@@ -366,7 +366,15 @@ class TestD3PrisonCpu(unittest.TestCase):
             and int.from_bytes(base_bytes[0x147008:0x14700A], "little") == 5
         )
         env = os.environ.copy()
-        if (ROOT / "Dungeons" / "generated" / "water_gate_runtime_tables.asm").is_file():
+        d4_water_dir = ROOT / "Dungeons" / "generated" / "d4_water"
+        required_water_outputs = (
+            ROOT / "Dungeons" / "generated" / "water_gate_runtime_tables.asm",
+            d4_water_dir / "25-low.bin",
+            d4_water_dir / "25-high.bin",
+            d4_water_dir / "25-low-collision.bin",
+            d4_water_dir / "25-high-collision.bin",
+        )
+        if all(p.is_file() for p in required_water_outputs):
             env["OOS_SKIP_WATER_TABLE_GEN"] = "1"
         if (ROOT / "Dungeons" / "generated" / "water_fill_table.asm").is_file():
             env["OOS_SKIP_WATER_FILL_TABLE_GEN"] = "1"
@@ -1623,15 +1631,15 @@ class TestD3PrisonCpu(unittest.TestCase):
             (0x7E0014, 0x00, 1), (0x7E1000, 0x0000, 2),
         ):
             m.put(addr, val) if w == 1 else m.word(addr, val)
-        # BG1 buffer under the mouth (27..29, 26..29) is the blank $01EB cover.
+        # BG1 buffer under the mouth (27..29, 27..30) is the blank $01EB cover.
         for row in range(4):
             for col in range(3):
-                m.word(0x7E4000 + ((26 + row) * 64 + 27 + col) * 2, 0x01EB)
+                m.word(0x7E4000 + ((27 + row) * 64 + 27 + col) * 2, 0x01EB)
 
         def stripe(words: list[int]) -> bytes:
             out = bytearray()
             for row in range(4):
-                vram = 0x1000 + (26 + row) * 32 + 27
+                vram = 0x1000 + (27 + row) * 32 + 27
                 out += bytes([vram >> 8, vram & 0xFF, 0x00, 0x05])
                 for word in words[row * 3 : row * 3 + 3]:
                     out += word.to_bytes(2, "little")

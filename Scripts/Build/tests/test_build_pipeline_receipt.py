@@ -58,6 +58,7 @@ class BuildPipelineReceiptTest(unittest.TestCase):
         self.write('Scripts/Build/check_zscream_overlap.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_bank_overlap.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_rom_pack_overlap.py', 'import sys\nsys.exit(0)\n')
+        self.write('Scripts/Build/check_yaze_owned_writes.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_overlay_tile16.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_vram_layout.py', 'import sys\nsys.exit(0)\n')
         self.assembler = self.write('tools/fake-asar', f'#!{sys.executable}\n' + '''import json,hashlib,os,pathlib,sys
@@ -433,7 +434,8 @@ if '--constants' in args:
     def test_private_palette_consumer_failure_rolls_back_output(self):
         output = self.write('Roms/oos999x.sfc', 'previous candidate')
         self.write('Scripts/Generate/gen_wall_profiles.py',
-                   'import sys\nprint("room $00C uses private kit palette $1A")\nsys.exit(23)\n')
+                   'import sys\nif sys.argv[1:2] == ["verify-rom"]:\n'
+                   '    print("room $00C uses private kit palette $1A")\n    sys.exit(23)\n')
         self.assertEqual(self.build().returncode, 23, self.result.stderr)
         check = self.check('wall_kit_palette_ownership')
         self.assertTrue(check['required'])
@@ -543,6 +545,17 @@ if '--constants' in args:
         result = self.build()
         self.assertEqual(result.returncode, 6, result.stderr)
         check = self.check('rom_pack_overlap')
+        self.assertTrue(check['required'])
+        self.assertEqual(check['status'], 'failed')
+        self.assertEqual(output.read_text(), 'previous candidate')
+        self.assertEqual(self.check('output_rollback')['status'], 'passed')
+
+    def test_yaze_owned_writes_failure_fails_build_and_rolls_back(self):
+        output = self.write('Roms/oos999x.sfc', 'previous candidate')
+        self.write('Scripts/Build/check_yaze_owned_writes.py', 'import sys\nsys.exit(7)\n')
+        result = self.build()
+        self.assertEqual(result.returncode, 7, result.stderr)
+        check = self.check('yaze_owned_writes')
         self.assertTrue(check['required'])
         self.assertEqual(check['status'], 'failed')
         self.assertEqual(output.read_text(), 'previous candidate')

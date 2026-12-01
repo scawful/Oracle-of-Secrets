@@ -510,11 +510,10 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
         def ow_cell(tx, ty):
             return ((((ty >> 4) << 2) + (tx >> 4)) << 8) | ((ty & 0x0F) << 4) | (tx & 0x0F)
 
-        # Verify stop staging on all 4 dock areas ($30, $99, $A0, $31)
+        # Verify stop staging on all 3 dock areas ($30, $99, $31); $A0 pier is scenery
         expected_cells = [
             (0x30, 0, ow_cell(10, 20), 0x01),
             (0x99, 2, ow_cell(23, 18), 0x00),
-            (0xA0, 0, ow_cell(26, 29), 0x00),
             (0x31, 0, ow_cell(10, 20), 0x01),
         ]
         for area, x_hi_orig, cell_off, dest_stop in expected_cells:
@@ -548,12 +547,12 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
         c.jsl(self.labels["Ferryman_StageCurrentArea"])
         self.assertEqual(c.rb(0x7FDF80 + ow_cell(10, 20)), 0x00)
 
-        # Extensible stop selector API checks valid range 0..3 and rejects 4
-        for idx, exp_dest in [(0, 1), (1, 0), (2, 0), (3, 1)]:
+        # Extensible stop selector API checks valid range 0..2 and rejects 3
+        for idx, exp_dest in [(0, 1), (1, 0), (2, 1)]:
             res = c.jsl(self.labels["Ferryman_SelectStop"], a=idx)
             self.assertTrue(res["C"], f"SelectStop({idx}) failed")
             self.assertEqual(c.rb(0x7F5F63), exp_dest)
-        res_bad = c.jsl(self.labels["Ferryman_SelectStop"], a=4)
+        res_bad = c.jsl(self.labels["Ferryman_SelectStop"], a=3)
         self.assertFalse(res_bad["C"], "Out-of-bounds stop must clear carry")
 
         # Full Yes/No $1CE8 state machine + kalyxo_boat.asm crossing from Kalyxo Docks ($30 West Pier)
@@ -630,36 +629,12 @@ class PostB1QuestsGameplayTests(unittest.TestCase):
         self.assertEqual(c.rw(self.labels["Boat_Marker"]), 0xB04F)
         self.assertEqual((c.rb(self.labels["Boat_Endpoint"]) >> 5) & 0x01, 0x01)
 
-        # Verify LyraTalker entry 4 bridge works cleanly on $A0 -> crosses back to stop 0 ($30)
+        # $A0 is not a dock stop: no Boatman is staged there
         c.reset_wram()
-        c.wb(0x7EF3C5, 0x02)
         c.wb(0x7E001B, 0x00)
-        c.wb(0x7E0010, 0x09)
         c.wb(0x7E008A, 0xA0)
-        c.wb(0x7E002F, 0x00)
-        c.ww(0x7E0022, 0x01A0)
-        c.ww(0x7E0020, 0x21D4)
-        c.wb(0x7E0DD0 + 3, 0x09)
-        c.wb(0x7E0E20 + 3, 0xBB)
-        c.wb(0x7E0D10 + 3, 0xA0)
-        c.wb(0x7E0D30 + 3, 0x01)
-        c.wb(0x7E0D00 + 3, 0xD0)
-        c.wb(0x7E0D20 + 3, 0x21)
-        c.wb(0x7E0E40 + 3, 0x82) # Harmless NPC bit7 set on ShopMan
-        c.wb(0x7E0F60 + 3, 0x09)
-        c.wb(0x7E0CD2 + 3, 0x02)
-        c.wb(0x7E0D90 + 3, 0xFF) # Uncached initially
-        c.wb(0x7E001A, 0x03)     # Match frame parity (slot 3 ^ $1A) & 3 == 0
-        c.wb(0x7E00F6, 0x80)
-        c.jsl(self.labels["Ferryman_LyraTalkerInteract"], x=3)
-        self.assertEqual(c.rb(0x7F5F62), 0x01)
-        self.assertEqual(c.rb(0x7F5F63), 0x00) # Dest is Kalyxo Docks stop 0
-        c.wb(0x7E0010, 0x09)
-        c.wb(0x7E0011, 0x00)
-        c.wb(0x7E1CE8, 0x00)
-        c.jsl(self.labels["Ferryman_LyraTalkerInteract"], x=3)
-        self.assertEqual(c.rb(0x7E0010), 0x0C)
-        self.assertEqual((c.rb(self.labels["Boat_Endpoint"]) >> 5) & 0x01, 0x00)
+        c.jsl(self.labels["Ferryman_StageCurrentArea"])
+        self.assertEqual(c.rb(0x7FDF80 + ow_cell(26, 29)), 0x00)
 
         # Verify extended dock stop ($31 Kalyxo East Pier) -> crosses cleanly to stop 1 (Sea Zora Quay)
         c.reset_wram()

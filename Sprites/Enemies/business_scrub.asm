@@ -216,7 +216,7 @@ Sprite_BusinessScrub_Main:
     JSL Sprite_PlayerCantPassThrough
 
     LDA.w SprMiscF, X : BNE .no_talk
-      %ShowSolicitedMessage($12D) : BCC .no_talk
+      JSR BusinessScrub_ShowSubduedMessage : BCC .no_talk
         JSR DekuScrub_GiveRandomPrize
         LDA.b #$01 : STA.w SprMiscF, X
         STZ.w SprPrize, X
@@ -261,6 +261,27 @@ Sprite_BusinessScrub_Main:
 }
 
 ; =========================================================
+
+; Shared by BusinessScrub_Subdued and EonScrub_Subdued (both in Bank $30).
+; Temporarily widens only the hitbox index ($1F) to $09 (24x24, off_y=-4 h=24,
+; bottom +20 -> talk band dy<=12, matching Vasu/Ferryman/Village Dog) while
+; preserving SprHitbox upper flags ($E0) and keeping combat !Hitbox=$03 in
+; hostile actions 0..4. Without this, !Hitbox=$03 (bottom +17) leaves only a
+; 2 px south talk band (dy=8..9) past Sprite_PlayerCantPassThrough (dy=8), so
+; standing flush at dy=10..11 misses talk and releases into Tap-Roll recoil.
+; Entry/Exit: M=8, X=8, X=sprite slot; returns C=1 if $12D shown, C=0 otherwise.
+BusinessScrub_ShowSubduedMessage:
+{
+  LDA.w SprHitbox, X : PHA
+  AND.b #$E0 : ORA.b #$09 : STA.w SprHitbox, X
+  %ShowSolicitedMessage($12D)
+  BCS .shown
+    PLA : STA.w SprHitbox, X
+    CLC : RTS
+  .shown
+  PLA : STA.w SprHitbox, X
+  SEC : RTS
+}
 
 DekuScrub_GiveRandomPrize:
 {

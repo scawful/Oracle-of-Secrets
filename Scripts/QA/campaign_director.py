@@ -812,9 +812,12 @@ class CampaignDirector:
                     if pick.get("status") == "reached":
                         return {"status": "blocked", "reason": "grotto_contact_reached_without_expected_change"}
                     return pick
+            guards = [(s["x"], s["y"]) for s in runtime.list_active_sprites()
+                      if s["type"] == campaign_woods.GUARD_TYPE] if state["area"] == 0x29 else []
             pick = campaign_woods.navigate(
                 state, flags, self.memory,
-                lambda goal, label: self.walk(runtime, state, goal, label, capacity), capacity)
+                lambda goal, label: self.walk(runtime, state, goal, label, capacity), capacity,
+                guards)
             if pick:
                 return pick
 
