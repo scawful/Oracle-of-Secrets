@@ -136,19 +136,33 @@ def _graphics_sources(value, graphics_root):
     if 'ENABLE_SOURCE_SPRITE_SHEETS' in defines:
         _require(defines['ENABLE_SOURCE_SPRITE_SHEETS'] == 1,
                  'GRAPHICS_SOURCE_FEATURE_DISABLED')
-    selected = {}
+    # Two selections. `selected` mirrors Yaze's export provenance (one row per
+    # ID: the first unflagged entry, replaced by the first active flagged one),
+    # so it must equal the export byte for byte. `world2` is what
+    # GfxSheetWindowEmit puts in the special-world window: the active flagged
+    # world-2 entry, else the first unflagged world-2 entry. They differ when a
+    # world-2 row shares its ID with a flagged entry of another world.
+    selected, world2 = {}, {}
     for entry in globals_:
-        if entry.get('flag') and defines[entry['flag']] == 0:
+        active = not entry.get('flag') or defines[entry['flag']] != 0
+        if not active:
             continue
         sheet = sheet_overrides.number(entry['global_sheet'])
-        if sheet not in selected:
-            selected[sheet] = entry
-        elif 2 in entry.get('worlds', ()) and 2 not in selected[sheet].get('worlds', ()):
-            selected[sheet] = entry
-        elif (2 in entry.get('worlds', ())) == (2 in selected[sheet].get('worlds', ())) and entry.get('flag'):
-            selected[sheet] = entry
-    authenticated, expected = {}, []
-    for sheet, entry in sorted(selected.items()):
+        if not entry.get('flag'):
+            selected.setdefault(sheet, entry)
+        if 2 in entry.get('worlds', (2,)):
+            if entry.get('flag'):
+                world2[sheet] = entry
+            else:
+                world2.setdefault(sheet, entry)
+    flagged_seen = set()
+    for entry in globals_:
+        if entry.get('flag') and defines[entry['flag']] != 0:
+            sheet = sheet_overrides.number(entry['global_sheet'])
+            if sheet not in flagged_seen:
+                flagged_seen.add(sheet)
+                selected[sheet] = entry
+    def authenticate(sheet, entry):
         path = spec_path.parent / entry['source']
         # read_spec checks both lexical traversal and symlink containment.
         _require(path.suffix == '.txt', 'GRAPHICS_SOURCE_FORMAT_UNSUPPORTED')
@@ -161,21 +175,23 @@ def _graphics_sources(value, graphics_root):
         attributes = sheet_overrides.collision_attributes(entry)
         if attributes is not None:
             row.update({key: entry[key] for key in sheet_overrides.COLLISION_FIELDS})
-        expected.append(row)
         source_record = dict(spec=spec_name,
             spec_sha1=provenance['spec_sha1'], source=entry['source'],
             flag=entry.get('flag'), define_files_sha256=define_files)
         if attributes is not None:
             source_record.update({key: entry[key] for key in sheet_overrides.COLLISION_FIELDS})
-        authenticated[sheet] = (raw, grid, source_record)
+        return row, (raw, grid, source_record)
+
+    expected = [authenticate(sheet, entry)[0] for sheet, entry in sorted(selected.items())]
     _require(set(provenance) == {'spec', 'spec_sha1', 'sheets'}
              and provenance.get('sheets') == expected, 'GRAPHICS_SOURCE_ROWS_MISMATCH')
-    # The provenance rows above name every selected global entry. Pixels for
-    # the special world (world 2) follow GfxSheetWindowEmit instead: an entry
+    # The provenance rows above name Yaze's one row per ID. Pixels for the
+    # special world (world 2) follow GfxSheetWindowEmit instead: an entry
     # scoped only to other worlds does not own the row here, so the page reads
     # the base ROM sheet (e.g. $FA/$FB stay the Dragon Ship, not Goron/Tingle).
-    return {sheet: authenticated[sheet] for sheet, entry in selected.items()
-            if not entry.get('worlds') or 2 in entry['worlds']}
+    # A world-2 entry is bound to the export through spec_sha1 above and its
+    # own decoded hash.
+    return {sheet: authenticate(sheet, entry)[1] for sheet, entry in world2.items()}
 
 
 def selected_sky_overlay_contexts(value, graphics_root):

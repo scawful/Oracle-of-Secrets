@@ -19,6 +19,8 @@ SourceGlobalSheet_E3_w0: incbin "sheets/gE3_w0.bin"
 SourceGlobalSheet_E4_w02: incbin "sheets/gE4_w02.bin"
 SourceGlobalSheet_E5: incbin "sheets/gE5.bin"
 SourceGlobalSheet_E6_w02: incbin "sheets/gE6_w02.bin"
+SourceGlobalSheet_E8_w2: incbin "sheets/gE8_w2.bin"
+SourceGlobalSheet_E9_w2: incbin "sheets/gE9_w2.bin"
 SourceGlobalSheet_E8_w3: incbin "sheets/gE8_w3.bin"
 SourceGlobalSheet_E9_w3: incbin "sheets/gE9_w3.bin"
 SourceGlobalSheet_F6_w2: incbin "sheets/gF6_w2.bin"
@@ -26,12 +28,11 @@ SourceGlobalSheet_F6_w0: incbin "sheets/gF6_w0.bin"
 SourceGlobalSheet_F7_w23: incbin "sheets/gF7_w23.bin"
 SourceGlobalSheet_F7_w1: incbin "sheets/gF7_w1.bin"
 SourceGlobalSheet_F8_w23: incbin "sheets/gF8_w23.bin"
+org $47D000
 SourceGlobalSheet_F8_w1: incbin "sheets/gF8_w1.bin"
 SourceGlobalSheet_F9: incbin "sheets/gF9.bin"
-org $47D000
 SourceGlobalSheet_FA: incbin "sheets/gFA.bin"
-SourceGlobalSheet_FB_w2: incbin "sheets/gFB_w2.bin"
-SourceGlobalSheet_FB_w13: incbin "sheets/gFB_w13.bin"
+SourceGlobalSheet_FB: incbin "sheets/gFB.bin"
 SourceGlobalSheet_DF: incbin "sheets/gDF.bin"
 SourceGlobalSheet_E0: incbin "sheets/gE0.bin"
 SourceGlobalSheet_E1: incbin "sheets/gE1.bin"
@@ -40,17 +41,17 @@ SourceGlobalSheet_E7_w23: incbin "sheets/gE7_w23.bin"
 SourceGlobalSheet_E3_w3: incbin "sheets/gE3_w3.bin"
 SourceGlobalSheet_E4_w3: incbin "sheets/gE4_w3.bin"
 SourceGlobalSheet_F3_w2: incbin "sheets/gF3_w2.bin"
-SourceGlobalSheet_F3_w1: incbin "sheets/gF3_w1.bin"
-SourceGlobalSheet_E8_w0: incbin "sheets/gE8_w0.bin"
 assert pc() <= $480000 || pc() == $488000, "New global sheets crossed bank $47"
 org $448000
+SourceGlobalSheet_F3_w1: incbin "sheets/gF3_w1.bin"
+SourceGlobalSheet_E8_w0: incbin "sheets/gE8_w0.bin"
 SourceGlobalSheet_E9_w0: incbin "sheets/gE9_w0.bin"
 SourceGlobalSheet_F4_w2: incbin "sheets/gF4_w2.bin"
 SourceGlobalSheet_F4_w0: incbin "sheets/gF4_w0.bin"
 SourceGlobalSheet_E7_w0: incbin "sheets/gE7_w0.bin"
 SourceGlobalSheet_F5_w3: incbin "sheets/gF5_w3.bin"
 SourceGlobalSheet_F6_w3: incbin "sheets/gF6_w3.bin"
-SourceGlobalSheet_FC_w02: incbin "sheets/gFC_w02.bin"
+SourceGlobalSheet_FC_w0: incbin "sheets/gFC_w0.bin"
 SourceGlobalSheet_FC_w3: incbin "sheets/gFC_w3.bin"
 SourceGlobalSheet_ED: incbin "sheets/gED.bin"
 SourceGlobalSheet_EA: incbin "sheets/gEA.bin"
@@ -62,28 +63,18 @@ SourceGlobalSheet_F2_w1: incbin "sheets/gF2_w1.bin"
 SourceGlobalSheet_F5_w1: incbin "sheets/gF5_w1.bin"
 SourceGlobalSheet_EE: incbin "sheets/gEE.bin"
 assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44C870
-SourceGlobalSheet_E8_sky_overworld_graphics: incbin "sheets/gE8_sky_overworld_graphics.bin"
-  assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
-endif
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44CC50
-SourceGlobalSheet_E9_sky_overworld_graphics: incbin "sheets/gE9_sky_overworld_graphics.bin"
-  assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
-endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44D10B
+  org $44D079
 SourceGlobalSheet_E8_sky_room_sky: incbin "sheets/gE8_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44D664
+  org $44D5D2
 SourceGlobalSheet_EA_sky_overworld_graphics: incbin "sheets/gEA_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
 if !ENABLE_SKY_ROOM_SKY
-  org $44D9D9
+  org $44D947
 SourceGlobalSheet_EA_sky_room_sky: incbin "sheets/gEA_sky_room_sky.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
@@ -98,7 +89,7 @@ SourceGlobalSheet_EC_sky_overworld_graphics: incbin "sheets/gEC_sky_overworld_gr
   assert pc() <= $410000 || pc() == $418000, "New global sheets crossed bank $40"
 endif
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
-  org $44DC6D
+  org $44DBDB
 SourceGlobalSheet_EE_sky_overworld_graphics: incbin "sheets/gEE_sky_overworld_graphics.bin"
   assert pc() <= $44E000, "New global sheets crossed bank $44 overflow slot"
 endif
@@ -304,6 +295,20 @@ org $5DFCC7 ; @hook module=Core kind=data protected_size=1
   db $94
 org $5DFD47 ; @hook module=Core kind=data protected_size=1
   db $1A
+; Global $E8 [world 2:Special] (sprite-relative $75): Goron Coast ($B0/$B1/$B8/$B9, world 2) own static slot-1 sheet: same Mt Crenel kit as Red Rock W0 $FC. Moved off W2 $FC, which Seashore $90/$91/$98 and the Kalyxo quay $99 load from yaze (review 2026-12-02 F1).
+org $5DFC49 ; @hook module=Core kind=data protected_size=1
+  db $C7
+org $5DFCC9 ; @hook module=Core kind=data protected_size=1
+  db $98
+org $5DFD49 ; @hook module=Core kind=data protected_size=1
+  db $33
+; Global $E9 [world 2:Special] (sprite-relative $76): Goron Coast ($B0/$B1/$B8/$B9, world 2) own static slot-6 sheet: Mt Crenel kit overflow + the 15 used $96 lava tiles copied at the same indices. Moved off W2 $FB, which the pirate ship $AD/$B5 loads from yaze (review 2026-12-02 F1).
+org $5DFC4A ; @hook module=Core kind=data protected_size=1
+  db $C7
+org $5DFCCA ; @hook module=Core kind=data protected_size=1
+  db $9C
+org $5DFD4A ; @hook module=Core kind=data protected_size=1
+  db $55
 ; Global $E8 [world 3:Dungeon] (sprite-relative $75): Selected Minish Cap A Sky Tower normal background sheet; clone of legacy 15; normal graphics group binding follows separately.
 ; Global $E8 [world 3:Dungeon] (sprite-relative $75): [ENABLE_SKY_ROOM_SKY] Sky room sky layer: mcA sheet 15 with tile $2F colour 6->3 and 7->4 (blue/white inner corner, joints 104-107); replaces the $E8 pointer under the flag.
 org $5DFC69 ; @hook module=Core kind=data protected_size=1
@@ -314,371 +319,339 @@ else
 endif
 org $5DFCE9 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
-  db $D1
+  db $D0
 else
-  db $98
+  db $9F
 endif
 org $5DFD69 ; @hook module=Core kind=data protected_size=1
 if !ENABLE_SKY_ROOM_SKY
-  db $0B
+  db $79
 else
-  db $33
+  db $29
 endif
 ; Global $E9 [world 3:Dungeon] (sprite-relative $76): Selected Minish Cap A Sky Tower normal background sheet (slot 3, Pal 3 HIGH SkyFloorColors); preserves all 32 used Sky chars and packs 15 walkable D8 Fractured Spire sky-crack/cliff-edge/inlay tiles in verified-unused $07-$0B ($0C7-$0CB), $14-$1B ($0D4-$0DB), and $29-$2A ($0E9-$0EA).
 org $5DFC6A ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCEA ; @hook module=Core kind=data protected_size=1
-  db $9D
+  db $A4
 org $5DFD6A ; @hook module=Core kind=data protected_size=1
-  db $8D
+  db $83
 ; Global $F6 [world 2:Special] (sprite-relative $83): Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 3 HIGH (SW $A8/$A9): 5x5 Royal Crimson Pagoda, 4x4 Royal Valley Gnarlwood Tree, Misery Mire Sanctuary Dais/Greek-Key Rims/Steps, and 1:1 MC Horizontal & Vertical Bridges.
 org $5DFC57 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCD7 ; @hook module=Core kind=data protected_size=1
-  db $A2
+  db $A9
 org $5DFD57 ; @hook module=Core kind=data protected_size=1
-  db $54
+  db $4A
 ; Global $F6 [world 0:LW] (sprite-relative $83): Map $22 slot-4 copy of sheet $64 with Kalyxo pit chars $007/$017 copied to solid chars $104/$107 and side char $110.
 org $5DFC17 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC97 ; @hook module=Core kind=data protected_size=1
-  db $A6
+  db $AD
 org $5DFD17 ; @hook module=Core kind=data protected_size=1
-  db $D8
+  db $CE
 ; Global $F7 [world 2:Special] (sprite-relative $84): Sky Islands NPC 3BPP Global $F7 (spr $84, Slot 1): literal Capcom Loomi (Minish) villagers, Elder Gentari, Feather Loomi, and Lakitu cumulus cloud puffs (W2 Special + W3 Dungeon).
 org $5DFC58 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCD8 ; @hook module=Core kind=data protected_size=1
-  db $A8
+  db $AF
 org $5DFD58 ; @hook module=Core kind=data protected_size=1
-  db $76
+  db $6C
 ; Global $F7 [world 3:Dungeon] (sprite-relative $84): Sky Islands NPC 3BPP Global $F7 (spr $84, Slot 1): literal Capcom Loomi (Minish) villagers, Elder Gentari, Feather Loomi, and Lakitu cumulus cloud puffs (W2 Special + W3 Dungeon).
 org $5DFC78 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCF8 ; @hook module=Core kind=data protected_size=1
-  db $A8
+  db $AF
 org $5DFD78 ; @hook module=Core kind=data protected_size=1
-  db $76
+  db $6C
 ; Global $F7 [world 1:DW] (sprite-relative $84): Abyss $63 windmill (screen $64) slot 4: copy of sheet $34 with W2 brown-stone tower and sail chars in locals no other $63 cell uses (scawful picked option 2).
 org $5DFC38 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCB8 ; @hook module=Core kind=data protected_size=1
-  db $AD
+  db $B4
 org $5DFD38 ; @hook module=Core kind=data protected_size=1
-  db $92
+  db $88
 ; Global $F8 [world 2:Special] (sprite-relative $85): Sky Islands NPC 3BPP Global $F8 (spr $85, Slot 2): literal Capcom Wind Tribe cast (Elder Gregal, Maiden Hailey, Matriarch Siroc, Sky Scholar) for W2 Special + W3 Dungeon (Room $00F7).
 org $5DFC59 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCD9 ; @hook module=Core kind=data protected_size=1
-  db $B2
+  db $B9
 org $5DFD59 ; @hook module=Core kind=data protected_size=1
-  db $16
+  db $0C
 ; Global $F8 [world 3:Dungeon] (sprite-relative $85): Sky Islands NPC 3BPP Global $F8 (spr $85, Slot 2): literal Capcom Wind Tribe cast (Elder Gregal, Maiden Hailey, Matriarch Siroc, Sky Scholar) for W2 Special + W3 Dungeon (Room $00F7).
 org $5DFC79 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCF9 ; @hook module=Core kind=data protected_size=1
-  db $B2
+  db $B9
 org $5DFD79 ; @hook module=Core kind=data protected_size=1
-  db $16
+  db $0C
 ; Global $F8 [world 1:DW] (sprite-relative $85): Abyss $63 windmill (screen $64) slot 6: copy of sheet $3F (area set 65 default) with brown-stone tower chars in locals no other $63 cell uses.
 org $5DFC39 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCB9 ; @hook module=Core kind=data protected_size=1
-  db $B7
+  db $D0
 org $5DFD39 ; @hook module=Core kind=data protected_size=1
-  db $21
+  db $00
 ; Global $F9 [world 0:LW] (sprite-relative $86): Mt. Crenel & Volcanic Caldera unified Slot-3 sheet ($36-$3F LW world 0 + $B0-$B9 SW world 2): Minish Cap Cave of Flames 6x5 sanctuary portal, 3x2 stone-lintel side portals, 2x2 craggy crimson-cliff mountain caves, Wolf Mask soft-ash dig spot, and preserved bridges.
 org $5DFC1A ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC9A ; @hook module=Core kind=data protected_size=1
-  db $BB
+  db $D4
 org $5DFD1A ; @hook module=Core kind=data protected_size=1
-  db $62
+  db $41
 ; Global $F9 [world 2:Special] (sprite-relative $86): Mt. Crenel & Volcanic Caldera unified Slot-3 sheet ($36-$3F LW world 0 + $B0-$B9 SW world 2): Minish Cap Cave of Flames 6x5 sanctuary portal, 3x2 stone-lintel side portals, 2x2 craggy crimson-cliff mountain caves, Wolf Mask soft-ash dig spot, and preserved bridges.
 org $5DFC5A ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCDA ; @hook module=Core kind=data protected_size=1
-  db $BB
+  db $D4
 org $5DFD5A ; @hook module=Core kind=data protected_size=1
-  db $62
+  db $41
 ; Global $FA [world 0:LW] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC1B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFC9B ; @hook module=Core kind=data protected_size=1
-  db $D0
+  db $D8
 org $5DFD1B ; @hook module=Core kind=data protected_size=1
-  db $00
+  db $68
 ; Global $FA [world 1:DW] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC3B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCBB ; @hook module=Core kind=data protected_size=1
-  db $D0
+  db $D8
 org $5DFD3B ; @hook module=Core kind=data protected_size=1
-  db $00
+  db $68
 ; Global $FA [world 3:Dungeon] (sprite-relative $87): Minish Cap Punching Goron ($F2 Subtype 2) migrated off NMI 4BPP to native 3BPP Global $FA (spr $87, 14x 16x16 blocks $C0-$EA, 7/7 lossless OBJ5; NightPoe $EC/$EE blank).
 org $5DFC7B ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCFB ; @hook module=Core kind=data protected_size=1
-  db $D0
+  db $D8
 org $5DFD7B ; @hook module=Core kind=data protected_size=1
-  db $00
-; Global $FB [world 2:Special] (sprite-relative $88): Goron Coast ($B0-$B9, world 2) own static slot-6 sheet: Mt Crenel kit overflow + the 15 used $96 lava tiles copied at the same indices.
-org $5DFC5C ; @hook module=Core kind=data protected_size=1
-  db $C7
-org $5DFCDC ; @hook module=Core kind=data protected_size=1
-  db $D3
-org $5DFD5C ; @hook module=Core kind=data protected_size=1
-  db $E0
+  db $68
 ; Global $FB [world 1:DW] (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $5DFC3C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCBC ; @hook module=Core kind=data protected_size=1
-  db $D6
+  db $DC
 org $5DFD3C ; @hook module=Core kind=data protected_size=1
-  db $B4
+  db $48
 ; Global $FB [world 3:Dungeon] (sprite-relative $88): GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).
 org $5DFC7C ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCFC ; @hook module=Core kind=data protected_size=1
-  db $D6
+  db $DC
 org $5DFD7C ; @hook module=Core kind=data protected_size=1
-  db $B4
+  db $48
 ; Global $DF [world 3:Dungeon] (sprite-relative $6C): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC60 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE0 ; @hook module=Core kind=data protected_size=1
-  db $D9
+  db $DE
 org $5DFD60 ; @hook module=Core kind=data protected_size=1
-  db $66
+  db $FA
 ; Global $E0 [world 3:Dungeon] (sprite-relative $6D): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC61 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE1 ; @hook module=Core kind=data protected_size=1
-  db $DC
+  db $E1
 org $5DFD61 ; @hook module=Core kind=data protected_size=1
-  db $50
+  db $E4
 ; Global $E1 [world 3:Dungeon] (sprite-relative $6E): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC62 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE2 ; @hook module=Core kind=data protected_size=1
-  db $DE
+  db $E4
 org $5DFD62 ; @hook module=Core kind=data protected_size=1
-  db $D1
+  db $65
 ; Global $E2 [world 3:Dungeon] (sprite-relative $6F): D4 complete private warden/protector fight; preserves Princess and Baby upload slots.
 org $5DFC63 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE3 ; @hook module=Core kind=data protected_size=1
-  db $E2
+  db $E7
 org $5DFD63 ; @hook module=Core kind=data protected_size=1
-  db $23
+  db $B7
 ; Global $E7 [world 2:Special] (sprite-relative $74): Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.
 org $5DFC48 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCC8 ; @hook module=Core kind=data protected_size=1
-  db $E4
+  db $EA
 org $5DFD48 ; @hook module=Core kind=data protected_size=1
-  db $C0
+  db $54
 ; Global $E7 [world 3:Dungeon] (sprite-relative $74): Private105 refuge: preserves Sea Zora DE/EE cells; accepted River front head/body in C0/C2, with room-specific spriteset4E.
 org $5DFC68 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE8 ; @hook module=Core kind=data protected_size=1
-  db $E4
+  db $EA
 org $5DFD68 ; @hook module=Core kind=data protected_size=1
-  db $C0
+  db $54
 ; Global $E3 [world 3:Dungeon] (sprite-relative $70): Wind Tribe Temple Slot 0 (sync_style $86): Sheet $0A + Minish Cap sandstone staircase jambs & stepped treads ($008/$018/$019/$01A/$02E/$02F/$03E/$03F).
 org $5DFC64 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE4 ; @hook module=Core kind=data protected_size=1
-  db $E9
+  db $EE
 org $5DFD64 ; @hook module=Core kind=data protected_size=1
-  db $2C
+  db $C0
 ; Global $E4 [world 3:Dungeon] (sprite-relative $71): Wind Tribe Temple Slot 2 (sync_style $86): mcA-sheet-15-sky.txt + Minish Cap sandstone staircase lintels & shoulders ($0B8/$0B9/$09D).
 org $5DFC65 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCE5 ; @hook module=Core kind=data protected_size=1
-  db $ED
+  db $F3
 org $5DFD65 ; @hook module=Core kind=data protected_size=1
-  db $BE
+  db $52
 ; Global $F3 [world 2:Special] (sprite-relative $80): Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 5 HIGH (SW $A8/$A9): deep twilight indigo-teal bog water at $13 (Tile8 $0153 -> @deku-hover-mech hover immunity), 1:1 MC woven timber plinths (0x0AA3/0x0AAD), reeds bottom, twilight shores, and Pagoda/Gnarlwood overflow; 100% decoupled from OW $2E/$2F Sheet $2C.
 org $5DFC54 ; @hook module=Core kind=data protected_size=1
   db $C7
 org $5DFCD4 ; @hook module=Core kind=data protected_size=1
-  db $F3
+  db $F8
 org $5DFD54 ; @hook module=Core kind=data protected_size=1
-  db $02
+  db $96
 ; Global $F3 [world 1:DW] (sprite-relative $80): Girl Maku body BG tiles on $5A slot 0 (high colors, BG row 5 colors 9-15); the face stays a sprite.
 org $5DFC34 ; @hook module=Core kind=data protected_size=1
-  db $C7
+  db $C4
 org $5DFCB4 ; @hook module=Core kind=data protected_size=1
-  db $F7
+  db $80
 org $5DFD34 ; @hook module=Core kind=data protected_size=1
-  db $D7
+  db $00
 ; Global $E8 [world 0:LW] (sprite-relative $75): Area $06 D5 Glacia Citadel Slot 3 HIGH (copy of $3D + 39 solid + 2 walk chars for 160px PW tribute citadel); isolated to Area $06.
 org $5DFC09 ; @hook module=Core kind=data protected_size=1
-  db $C7
+  db $C4
 org $5DFC89 ; @hook module=Core kind=data protected_size=1
-  db $FB
+  db $83
 org $5DFD09 ; @hook module=Core kind=data protected_size=1
-  db $97
+  db $C0
 ; Global $E9 [world 0:LW] (sprite-relative $76): Area $06 D5 Glacia Citadel Slot 5 HIGH (copy of $2E + 21 solid chars for 160px PW tribute citadel + PW $07 stone arch); isolated to Area $06.
 org $5DFC0A ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC8A ; @hook module=Core kind=data protected_size=1
-  db $80
+  db $88
 org $5DFD0A ; @hook module=Core kind=data protected_size=1
-  db $00
+  db $09
 ; Global $F4 [world 2:Special] (sprite-relative $81): Deku Village V2 1:1 Twilight Gnarlwood Mire Slot 6 LOW (SW $A8/$A9): 1:1 MC Fern Bush (0x0036 at $00/$01/$10/$11), 3x2 Hollow Deku Stump & 1:1 MC Timber Bridges/Woven Deck (Row 3L == Row 3R) preserving base $3E locals.
 org $5DFC55 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD5 ; @hook module=Core kind=data protected_size=1
-  db $84
+  db $8C
 org $5DFD55 ; @hook module=Core kind=data protected_size=1
-  db $63
+  db $6C
 ; Global $F4 [world 0:LW] (sprite-relative $81): Area $06 D5 Glacia Citadel Slot 6 LOW (copy of $3E + 3 solid + 3 walk lower wall/foundation chars); isolated to Area $06.
 org $5DFC15 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC95 ; @hook module=Core kind=data protected_size=1
-  db $89
+  db $91
 org $5DFD15 ; @hook module=Core kind=data protected_size=1
-  db $A6
+  db $AF
 ; Global $E7 [world 0:LW] (sprite-relative $74): Mount Snowpeak ($03-$07) Slot 0 conifer pine variant (Sheet $3A base + 30 SePH Lost Woods pine detail chars replacing vanilla snowy tree chars); isolated to World 0.
 org $5DFC08 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC88 ; @hook module=Core kind=data protected_size=1
-  db $8E
+  db $96
 org $5DFD08 ; @hook module=Core kind=data protected_size=1
-  db $B3
+  db $BC
 ; Global $F5 [world 3:Dungeon] (sprite-relative $82): Kalyxo Castle Prison Aux $4F Slot 6 (V20 sheet6F copy): Minish wall holes and wood table tiles for rooms $64/$65 (preserves global $6F for Special OW $83/$8B).
 org $5DFC76 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCF6 ; @hook module=Core kind=data protected_size=1
-  db $94
+  db $9C
 org $5DFD76 ; @hook module=Core kind=data protected_size=1
-  db $25
+  db $2E
 ; Global $F6 [world 3:Dungeon] (sprite-relative $83): Kalyxo Castle Prison Aux $4F Slot 5 (V20 sheet70 copy): remapped stone wall surrounds and trim for rooms $64/$65 (preserves global $70 for Special OW $83/$8B).
 org $5DFC77 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCF7 ; @hook module=Core kind=data protected_size=1
-  db $97
+  db $9F
 org $5DFD77 ; @hook module=Core kind=data protected_size=1
-  db $12
-; Global $FC [world 0:LW] (sprite-relative $89): Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices.
+  db $1B
+; Global $FC [world 0:LW] (sprite-relative $89): Red Rock Desert ($36-$3F, world 0) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices. Goron Coast W2 uses the same art as $E8.
 org $5DFC1D ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC9D ; @hook module=Core kind=data protected_size=1
-  db $9B
+  db $A3
 org $5DFD1D ; @hook module=Core kind=data protected_size=1
-  db $E4
-; Global $FC [world 2:Special] (sprite-relative $89): Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices.
-org $5DFC5D ; @hook module=Core kind=data protected_size=1
-  db $C4
-org $5DFCDD ; @hook module=Core kind=data protected_size=1
-  db $9B
-org $5DFD5D ; @hook module=Core kind=data protected_size=1
-  db $E4
+  db $ED
 ; Global $FC [world 3:Dungeon] (sprite-relative $89): Kalyxo Castle room $54 Slot 3 (spr $89, W3 Dungeon only): Armos Knight ($1D) preserving all 58 native Armos tiles with room $54 reclaimed Blade tiles in verified-empty slots $CE-$CF/$DE-$DF/$EE-$EF; leaves OOSG W3 $E3-$E6 untouched.
 org $5DFC7D ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCFD ; @hook module=Core kind=data protected_size=1
-  db $A0
+  db $A8
 org $5DFD7D ; @hook module=Core kind=data protected_size=1
-  db $06
+  db $0F
 ; Global $ED [world 0:LW] (sprite-relative $7A): OW $10 slot-3 copy of sheet $3D with 43 Minish Cap mushroom-house chars (D1 Mushroom Grotto door, entrance 0x26) and 14 mushroom-dress chars; chars $0D4/$0FE/$0F4-$0F6 kept; generated by Scripts/Generate/stage_grotto_mushroom.py + stage_grotto_mushroom_dress.py.
 org $5DFC0E ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC8E ; @hook module=Core kind=data protected_size=1
-  db $A5
+  db $AD
 org $5DFD0E ; @hook module=Core kind=data protected_size=1
-  db $78
+  db $81
 ; Global $EA [world 0:LW] (sprite-relative $77): OW $10 slot-4 copy of sheet $57 with 8 Minish Cap mushroom-dress chars ($104/$105/$114/$115/$11D/$11E/$128/$12F; none drawn by $10 or its $9E canopy overlay); every other map keeps $57; generated by Scripts/Generate/stage_grotto_mushroom_dress.py.
 org $5DFC0B ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC8B ; @hook module=Core kind=data protected_size=1
-  db $A9
+  db $B1
 org $5DFD0B ; @hook module=Core kind=data protected_size=1
-  db $C1
+  db $CA
 ; Global $EB [world 0:LW] (sprite-relative $78): OW $10 slot-5 copy of sheet $4C with 6 Minish Cap mushroom-dress chars ($153/$158/$15B/$15E/$16F/$17D; none drawn by $10 or its $9E canopy overlay); every other map keeps $4C; generated by Scripts/Generate/stage_grotto_mushroom_dress.py.
 org $5DFC0C ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC8C ; @hook module=Core kind=data protected_size=1
-  db $AE
+  db $B6
 org $5DFD0C ; @hook module=Core kind=data protected_size=1
-  db $5E
+  db $67
 ; Global $EC [world 0:LW] (sprite-relative $79): OW $03 slot-4 copy of sheet $37 plus the 20 sheet-$64 chars of the Swordsmiths lodge (log gable, chimney cap; 7 moved to blank $37 indices); $04-$07 keep $37; generated by Scripts/Generate/stage_toadstool_east.py.
 org $5DFC0D ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC8D ; @hook module=Core kind=data protected_size=1
-  db $B2
+  db $BA
 org $5DFD0D ; @hook module=Core kind=data protected_size=1
-  db $E8
+  db $F1
 ; Global $E6 [world 3:Dungeon] (sprite-relative $73): Abyss Minish props in dungeons.
 org $5DFC67 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCE7 ; @hook module=Core kind=data protected_size=1
-  db $B4
+  db $BC
 org $5DFD67 ; @hook module=Core kind=data protected_size=1
-  db $DE
-; Global $F2 [world 0:LW] (sprite-relative $7F): Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices.
+  db $E7
+; Global $F2 [world 0:LW] (sprite-relative $7F): Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices. W2 $F2 is Goron Coast only: Sky $87 slot 1 reads $F5 (same pixels on all 32 chars $87 draws).
 org $5DFC13 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC93 ; @hook module=Core kind=data protected_size=1
-  db $B8
+  db $C0
 org $5DFD13 ; @hook module=Core kind=data protected_size=1
-  db $2B
-; Global $F2 [world 2:Special] (sprite-relative $7F): Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices.
+  db $34
+; Global $F2 [world 2:Special] (sprite-relative $7F): Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices. W2 $F2 is Goron Coast only: Sky $87 slot 1 reads $F5 (same pixels on all 32 chars $87 draws).
 org $5DFC53 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCD3 ; @hook module=Core kind=data protected_size=1
-  db $B8
+  db $C0
 org $5DFD53 ; @hook module=Core kind=data protected_size=1
-  db $2B
+  db $34
 ; Global $F2 [world 1:DW] (sprite-relative $7F): Forest of Dreams ($58) Option A Canopy Tree-House Slot 4 HIGH clone of $65: packs 3 trunk & small arched Minish door tiles at unused solid locals $03/$04/$10 (Row 2 HIGH, err=0); preserves all $50-$63 chars.
 org $5DFC33 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCB3 ; @hook module=Core kind=data protected_size=1
-  db $BC
+  db $C4
 org $5DFD33 ; @hook module=Core kind=data protected_size=1
-  db $EE
+  db $F7
 ; Global $F5 [world 1:DW] (sprite-relative $82): Forest of Dreams ($58) Option A Canopy Tree-House Slot 1 LOW clone of $43: packs 9 mirrored canopy tiles at unused solid locals $02/$03/$05/$0A/$0E/$12/$15/$21/$22 (Row 6 LOW, err=0); preserves all $50-$63 chars.
 org $5DFC36 ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCB6 ; @hook module=Core kind=data protected_size=1
-  db $BF
+  db $C7
 org $5DFD36 ; @hook module=Core kind=data protected_size=1
-  db $E9
+  db $F2
 ; Global $EE [world 0:LW] (sprite-relative $7B): Loom Beach ($33/$34/$3B/$3C) Slot 3 Minish Cap Link's House cottage art (exported verbatim from live yaze ROM $C6D000; World 0 only so W2 Sky and W3 Spire $EE stay isolated).
 org $5DFC0F ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFC8F ; @hook module=Core kind=data protected_size=1
-  db $C3
+  db $CB
 org $5DFD0F ; @hook module=Core kind=data protected_size=1
-  db $D9
-; Global $E8 [world 2:Special] (sprite-relative $75): [ENABLE_SKY_OVERWORLD_GRAPHICS] Korok Cove KC-1 Slot 5 HIGH ($81/$82/$89/$8A): literal Capcom Minish Cap Golden Acorn Shrine, Horizontal Log Bridge, Timber Pier, and forest ground tiles.
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-org $5DFC49 ; @hook module=Core kind=data protected_size=1
-  db $C4
-org $5DFCC9 ; @hook module=Core kind=data protected_size=1
-  db $C8
-org $5DFD49 ; @hook module=Core kind=data protected_size=1
-  db $70
-endif
-; Global $E9 [world 2:Special] (sprite-relative $76): [ENABLE_SKY_OVERWORLD_GRAPHICS] Korok Cove KC-1 Slot 3 HIGH ($81/$82/$89/$8A): preserves all 6 live $3D locals ($14/$16/$26/$2B/$36/$3B); packs Hollow Stump, Lily/Lotus pads, Deepwood Ivy Stone, Lantern, and Clover Canopy.
-if !ENABLE_SKY_OVERWORLD_GRAPHICS
-org $5DFC4A ; @hook module=Core kind=data protected_size=1
-  db $C4
-org $5DFCCA ; @hook module=Core kind=data protected_size=1
-  db $CC
-org $5DFD4A ; @hook module=Core kind=data protected_size=1
-  db $50
-endif
+  db $E2
 ; Global $EA [world 2:Special] (sprite-relative $77): [ENABLE_SKY_OVERWORLD_GRAPHICS] Unified Sky Islands Slot 3 HIGH ($87 Aeranima Tower Bank A): preserves 10 retained Turtle-Rock gED.txt locals + Aeranima Tower HI chars.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4B ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCB ; @hook module=Core kind=data protected_size=1
-  db $D6
+  db $D5
 org $5DFD4B ; @hook module=Core kind=data protected_size=1
-  db $64
+  db $D2
 endif
 ; Global $EA [world 3:Dungeon] (sprite-relative $77): [ENABLE_SKY_ROOM_SKY] Sky room sky layer: legacy 1B with tiles 00-18 replaced by the picked candidate-A cloud chars (scawful 2026-11-10 'Sky in $A0'); 30-3F kept; binding is flag-gated.
 if !ENABLE_SKY_ROOM_SKY
@@ -687,7 +660,7 @@ org $5DFC6B ; @hook module=Core kind=data protected_size=1
 org $5DFCEB ; @hook module=Core kind=data protected_size=1
   db $D9
 org $5DFD6B ; @hook module=Core kind=data protected_size=1
-  db $D9
+  db $47
 endif
 ; Global $EB [world 2:Special] (sprite-relative $78): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky shared slot 0 (HIGH): preserves all 41 used Sky chars + $1D; packs 22 Wind Tribe Ramp B chars (Wind Crest, Steps, Threshold, Bridges, Pylon) in free locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS
@@ -712,9 +685,9 @@ if !ENABLE_SKY_OVERWORLD_GRAPHICS
 org $5DFC4F ; @hook module=Core kind=data protected_size=1
   db $C4
 org $5DFCCF ; @hook module=Core kind=data protected_size=1
-  db $DC
+  db $DB
 org $5DFD4F ; @hook module=Core kind=data protected_size=1
-  db $6D
+  db $DB
 endif
 ; Global $EF [world 2:Special] (sprite-relative $7C): [ENABLE_SKY_OVERWORLD_GRAPHICS] Sky slot 5 (HIGH): preserves all 41 used Sky chars; packs 23 Wind Tribe Ramp B chars (5<->6 swapped for $87 Row 7 HI) in free locals.
 if !ENABLE_SKY_OVERWORLD_GRAPHICS

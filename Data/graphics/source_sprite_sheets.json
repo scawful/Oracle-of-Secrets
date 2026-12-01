@@ -103,23 +103,21 @@
     },
     {
       "global_sheet": "0xE8",
-      "source": "korok_cove/gE8.txt",
-      "decoded_sha256": "db43e4b1840e77d37fa8d7ee56907e16095d69656b542c0d0a2ceab737724cad",
-      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Korok Cove KC-1 Slot 5 HIGH ($81/$82/$89/$8A): literal Capcom Minish Cap Golden Acorn Shrine, Horizontal Log Bridge, Timber Pier, and forest ground tiles.",
+      "source": "redrock_crenel/gE8_slot1_w2.txt",
+      "decoded_sha256": "e5d6e5c7bc97d1b8bfd5ead3bea7dca1fb62f3b06f4ad6b5721b98b258693c61",
       "worlds": [
         2
-      ]
+      ],
+      "why": "Goron Coast ($B0/$B1/$B8/$B9, world 2) own static slot-1 sheet: same Mt Crenel kit as Red Rock W0 $FC. Moved off W2 $FC, which Seashore $90/$91/$98 and the Kalyxo quay $99 load from yaze (review 2026-12-02 F1)."
     },
     {
       "global_sheet": "0xE9",
-      "source": "korok_cove/gE9.txt",
-      "decoded_sha256": "fcac70563a81f0a71eb1fbcfe057af884fd96a9a0fbb8ce47bcdc466f176c8f7",
-      "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
-      "why": "Korok Cove KC-1 Slot 3 HIGH ($81/$82/$89/$8A): preserves all 6 live $3D locals ($14/$16/$26/$2B/$36/$3B); packs Hollow Stump, Lily/Lotus pads, Deepwood Ivy Stone, Lantern, and Clover Canopy.",
+      "source": "redrock_crenel/gE9_slot6_w2.txt",
+      "decoded_sha256": "ce9b570782b13ae0efb422149bced719d22032f1eb03a4fec45f7a96e30fd197",
       "worlds": [
         2
-      ]
+      ],
+      "why": "Goron Coast ($B0/$B1/$B8/$B9, world 2) own static slot-6 sheet: Mt Crenel kit overflow + the 15 used $96 lava tiles copied at the same indices. Moved off W2 $FB, which the pirate ship $AD/$B5 loads from yaze (review 2026-12-02 F1)."
     },
     {
       "global_sheet": "0xE8",
@@ -321,15 +319,6 @@
         0,
         1,
         3
-      ]
-    },
-    {
-      "global_sheet": "0xFB",
-      "source": "redrock_crenel/gFB_slot6_w2.txt",
-      "decoded_sha256": "ce9b570782b13ae0efb422149bced719d22032f1eb03a4fec45f7a96e30fd197",
-      "why": "Goron Coast ($B0-$B9, world 2) own static slot-6 sheet: Mt Crenel kit overflow + the 15 used $96 lava tiles copied at the same indices.",
-      "worlds": [
-        2
       ]
     },
     {
@@ -621,10 +610,9 @@
       "global_sheet": "0xFC",
       "source": "redrock_crenel/gFC_slot1.txt",
       "decoded_sha256": "e5d6e5c7bc97d1b8bfd5ead3bea7dca1fb62f3b06f4ad6b5721b98b258693c61",
-      "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices.",
+      "why": "Red Rock Desert ($36-$3F, world 0) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices. Goron Coast W2 uses the same art as $E8.",
       "worlds": [
-        0,
-        2
+        0
       ]
     },
     {
@@ -685,7 +673,7 @@
       "global_sheet": "0xF2",
       "source": "redrock_crenel/gF2_slot0.txt",
       "decoded_sha256": "a4a2eb6a1a1c5ba4886603c05d5a32925392c93d2c2b2a73ece3b901a5cef8d9",
-      "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices.",
+      "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices. W2 $F2 is Goron Coast only: Sky $87 slot 1 reads $F5 (same pixels on all 32 chars $87 draws).",
       "worlds": [
         0,
         2

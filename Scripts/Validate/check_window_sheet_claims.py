@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Fail when an OOSG window sheet row reaches a map it was not authored for.
+
+The OOSG window ($DF..$FE, Core/gfx_sheet_table.asm) is per world, not per map:
+a `Data/graphics/source_sprite_sheets.json` entry for world 2 replaces that
+sheet ID for every area $80-$BF. Each entry's maps are declared in
+`Data/graphics/window_sheet_claims.json` as `"W<world> $<sheet>": ["B0", ...]`.
+
+For every json entry and each overworld world it lists (0, 1, 2), this lists
+the maps of that world whose area header loads the sheet (static slots 0-15
+and the sheets of the spritesets of all three phases) and fails when a map
+outside the claim loads it, or when a used row has no claim. World 3 (dungeon
+rooms) is reported as skipped.
+
+Area data comes from `z3ed gfx-sheet-inventory` (game-side tables, maps
+$00-$9F) plus the native tail-map directory ($A0-$BF), both via
+Scripts/Build/gfx_ledger.py. The inventory needs a built ROM (it reads the
+OOSG window header the build writes).
+
+Usage:
+  python3 Scripts/Validate/check_window_sheet_claims.py --rom Roms/oos168x.sfc
+  python3 Scripts/Validate/check_window_sheet_claims.py --rom <rom> --seed   # print current users
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = ROOT / "Data/graphics/source_sprite_sheets.json"
+CLAIMS = ROOT / "Data/graphics/window_sheet_claims.json"
+WINDOW = range(0xDF, 0xFF)
+OVERWORLD_WORLDS = (0, 1, 2)
+SPRITE_SHEET_OFFSET = 0x73
+
+
+def claim_key(world: int, sheet: int) -> str:
+    return f"W{world} ${sheet:02X}"
+
+
+def area_loads(inv: dict) -> dict[int, set[int]]:
+    """Map id -> every global sheet its header loads (statics + spritesets)."""
+    spritesets = {int(k): v for k, v in inv.get("spritesets", {}).items()}
+    areas: dict[int, dict] = {int(k): v for k, v in inv.get("overworld_areas", {}).items()}
+    for k, v in inv.get("tail_areas", {}).items():
+        areas[int(k)] = v
+    loads: dict[int, set[int]] = {}
+    for area, row in areas.items():
+        sheets = set(row.get("static_graphics", []))
+        for sid in row.get("sprite_graphics", []):
+            sheets.update(s + SPRITE_SHEET_OFFSET for s in spritesets.get(sid, []) if s)
+        loads[area] = sheets
+    return loads
+
+
+def window_rows(spec: dict) -> dict[tuple[int, int], list[str]]:
+    """(world, sheet) -> sources of the json entries that own that window row."""
+    rows: dict[tuple[int, int], list[str]] = {}
+    for entry in spec["sheets"]:
+        if "global_sheet" not in entry:
+            continue
+        sheet = int(entry["global_sheet"], 16)
+        for world in entry["worlds"]:
+            rows.setdefault((world, sheet), []).append(entry["source"])
+    return rows
+
+
+def users(loads: dict[int, set[int]], world: int, sheet: int) -> list[int]:
+    return sorted(m for m, s in loads.items() if m >> 6 == world and sheet in s)
+
+
+def check(spec: dict, claims: dict[str, list[str]], loads: dict[int, set[int]]):
+    errors, notes = [], []
+    if len(loads) < 0xC0:
+        errors.append(f"area data covers {len(loads)} of 192 maps; refusing a partial check")
+    for (world, sheet), sources in sorted(window_rows(spec).items()):
+        key = claim_key(world, sheet)
+        if world not in OVERWORLD_WORLDS:
+            notes.append(f"{key}: dungeon rooms, skipped")
+            continue
+        found = users(loads, world, sheet)
+        if key not in claims:
+            if found:
+                errors.append(f"{key} ({', '.join(sources)}): loaded by "
+                              f"{' '.join(f'${m:02X}' for m in found)} but has no claim in {CLAIMS.name}")
+            else:
+                notes.append(f"{key}: no map loads this row and no claim")
+            continue
+        claimed = {int(m, 16) for m in claims[key]}
+        foreign = [m for m in found if m not in claimed]
+        if foreign:
+            errors.append(f"{key} ({', '.join(sources)}): window row leaks into "
+                          f"{' '.join(f'${m:02X}' for m in foreign)} (claim: {' '.join(claims[key])})")
+        stale = sorted(claimed - set(found))
+        if stale:
+            notes.append(f"{key}: claimed maps no longer load it: {' '.join(f'${m:02X}' for m in stale)}")
+    for key in sorted(set(claims) - {claim_key(w, s) for w, s in window_rows(spec)}):
+        errors.append(f"{key}: claim has no json entry")
+    return errors, notes
+
+
+def seed(spec: dict, loads: dict[int, set[int]]) -> dict[str, list[str]]:
+    out = {}
+    for world, sheet in sorted(window_rows(spec)):
+        if world in OVERWORLD_WORLDS:
+            found = users(loads, world, sheet)
+            if found:
+                out[claim_key(world, sheet)] = [f"{m:02X}" for m in found]
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--rom", type=Path, help="built ROM (copied; never written)")
+    src.add_argument("--inventory", type=Path, help="gfx_ledger inventory JSON with tail_areas")
+    ap.add_argument("--spec", type=Path, default=SPEC)
+    ap.add_argument("--claims", type=Path, default=CLAIMS)
+    ap.add_argument("--seed", action="store_true", help="print claims from current users and exit")
+    args = ap.parse_args(argv)
+
+    if args.rom:
+        sys.path.insert(0, str(ROOT / "Scripts/Build"))
+        import gfx_ledger  # noqa: E402
+        inv = gfx_ledger.run_inventory(args.rom)
+    else:
+        inv = json.loads(args.inventory.read_text())
+    spec = json.loads(args.spec.read_text())
+    loads = area_loads(inv)
+    if args.seed:
+        print(json.dumps({"claims": seed(spec, loads)}, indent=2))
+        return 0
+    claims = json.loads(args.claims.read_text())["claims"]
+    errors, notes = check(spec, claims, loads)
+    for line in notes:
+        print(f"note: {line}")
+    for line in errors:
+        print(f"FAIL: {line}")
+    print(f"window sheet claims: {len(errors)} failure(s), {len(window_rows(spec))} rows checked")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
