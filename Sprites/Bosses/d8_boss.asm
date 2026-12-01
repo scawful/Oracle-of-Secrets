@@ -775,9 +775,9 @@ Manta_DrawMinisAndCharge:
     LDA.l Manta_MiniY, X : SEC : SBC.b $E8 : SEC : SBC.w #12 : STA.b $06
     SEP #$20
     LDA.b $0A : CMP.b #!MiniSt_Pop : BNE .body
-      ; Pop: one cloud puff over the center.
+      ; Pop: one cloud puff over the center (prio 2 so Region A never punches a BG2 hole through Link).
       LDA.b #$04 : JSR Manta_MiniNudge
-      LDA.b #$17 : STA.b $0C
+      LDA.b #$27 : STA.b $0C
       LDA.b #!MTile_PuffB : JSR Manta_MiniEmit16
       BRA .mini_next
     .body

@@ -916,6 +916,32 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(mini0_props, [0x27, 0x27, 0x27], "Even Mini Gyorg OAM must draw with SP-3 ($27)")
         self.assertEqual(mini1_props, [0x21, 0x21, 0x21], "Odd Mini Gyorg OAM must draw with SP-0 ($21), keeping SP-4 for Link shadow & Gust Jar")
 
+        # Verify Mini Gyorg pop puff & active armor puffs emit OBJ priority 2 ($27/$67, NEVER prio-1 $17/$57)
+        # so Region-A boss slots never punch an invisible BG2 hole through Link.
+        h.put(0x7ED490, 3)  # Manta_MiniState[0] = !MiniSt_Pop
+        h.put(0x7ED491, 0)  # Manta_MiniState[1] = rest
+        h.put(0x7ED492, 10)  # Pop timer > 0
+        h.put(MANTA_PUFF_MASK + 0, 0x07)  # 3 active armor puffs on Mother
+        h.put(MANTA_PUFF_MASK + 1, 0x00)
+        self._put16(h, LINK_X, 0x0C20)  # far from Mother puffs so they emit in Region A
+        self._put16(h, LINK_Y, 0x1220)
+        h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+        self._tick_boss(h, 1)
+        pop_tile = h.get(0x0800 + 2)
+        pop_prop = h.get(0x0800 + 3)
+        self.assertEqual(pop_tile, 0xA2, "Popping Mini Gyorg must draw !MTile_PuffB ($A2)")
+        self.assertEqual(pop_prop, 0x27, "Mini Gyorg pop puff in Region A must use prio 2 ($27), never prio 1 ($17)")
+        # Scan all active Region-A OAM entries emitted by boss ($0800..$087F) for prio < 2
+        region_a_low_prio = []
+        for slot in range(32):
+            base = 0x0800 + slot * 4
+            if h.get(base + 1) != 0xF0:
+                attr = h.get(base + 3)
+                prio = (attr >> 4) & 0x03
+                if prio < 2:
+                    region_a_low_prio.append((slot, h.get(base + 2), attr))
+        self.assertEqual(region_a_low_prio, [], f"Region-A D8 boss OAM must never emit prio < 2 (OAM hole over Link): {region_a_low_prio}")
+
     def test_no_midair_floor_after_carrier_death_or_past_wingtip(self) -> None:
         h = self.make()
         h.put(GAMEMODE, 0x07)
