@@ -766,6 +766,14 @@ SkyD8_LyraSeaDropExit:
   ; Instant full heart & magic refill (replaces slow Module16_01/02 refill ticks).
   LDA.l $7EF36C : STA.l $7EF36D
   LDA.b #$80    : STA.l $7EF36E
+  ; Clear pending refill counters + ITEMGET HUD-lock ($0200/$020A) so Module08's
+  ; RefillLogic_long refreshes full hearts/magic and clears dungeon keys ($7EF36F=$FF).
+  LDA.b #$00 : STA.l $7EF372 : STA.l $7EF373
+  STZ.w $0200 : STZ.w $020A
+  ; Shut down Sprite_AB_CrystalMaiden's 3D Polyhedral IRQ thread before Module $08
+  ; ($012A cleared BEFORE $4200 so any intervening NMI takes NMI_NoIRQThread).
+  STZ.w $012A : STZ.w $1F0C : STZ.w $1F00
+  LDA.b #$81 : STA.w $4200 : LDA.w $4211
   STZ.b $3A : STZ.b $3C : STZ.w $0372 : STZ.w $03EF
   LDA.b #$F1 : STA.w $012C : STA.w $0130 ; smooth dungeon music fade
   ; Enter Module $16 sub $04 ($13=1): next frame runs Module16_04_FadeAndEnd
@@ -892,6 +900,11 @@ SkyD8_Module10OpenGate:
   STZ.b $96 : STZ.b $97 : STZ.b $98
   STZ.b $1E : STZ.b $1F : STZ.b $9B
   STZ.w $420C : STZ.w $03EF : STZ.w $069A
+  ; Clear trailing Polyhedral IRQ thread state ($1F00=1 written at $1ECE35 after
+  ; CrystalMaiden_KickOutOfDungeon returns) and ensure HUD/RefillLogic is unlocked.
+  STZ.w $012A : STZ.w $1F0C : STZ.w $1F00
+  STZ.w $0200 : STZ.w $020A
+  LDA.b #$81 : STA.w $4200 : LDA.w $4211
   ; Start Lyra Sea OW $A4 ambiance & queued music (matches Overworld/music_cache.asm $00F401).
   LDX.b $8A
   if defined("OverworldMusicCache")
