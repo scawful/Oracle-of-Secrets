@@ -971,11 +971,20 @@ Goron_DrawPose:
   LDA.b $24 : CMP.b #$F0 : BCC .z_ok
     LDA.b #$00
 .z_ok
+  STA.b $0E : STZ.b $0F
+  ; LinkOAM low-byte camera delta (immune to D8 camera hi-byte offset; X=16 here).
+  LDA.b $22 : SEC : SBC.b $E2
   REP #$20
-  AND.w #$00FF : STA.b $0E
-  LDA.b $22 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $0A ; BaseSX16
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.w #$0008
-  SEC : SBC.b $0E : STA.b $06                                  ; BaseSY16
+  AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  SEC : SBC.w #$0008 : STA.b $0A            ; BaseSX16
+  SEP #$20
+  LDA.b $20 : SEC : SBC.b $E8
+  REP #$20
+  AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  SEC : SBC.w #$0008
+  SEC : SBC.b $0E : STA.b $06               ; BaseSY16
   SEP #$20
 
   ; Validate frame index & check if H-flip ($40) applies (side-facing pose + facing Right $06)

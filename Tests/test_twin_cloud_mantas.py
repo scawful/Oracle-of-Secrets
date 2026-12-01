@@ -174,6 +174,7 @@ org $079520 : RTL
 org $0091D3 : RTL
 org $00913F : RTL
 org $0DBB67 : RTL
+org $0DA18E : RTL
 org $30FE40 : PHP : SEP #$20 : PHA : LDA.l Test_RocsCapeBoostCount : INC : STA.l Test_RocsCapeBoostCount : PLA : PLP : RTL
 org $30FE50 : RTL
 org $30FE60 : RTL
@@ -234,6 +235,7 @@ SkyD8_BossExit_Tramp:
 
         # Seed vanilla ROM preimages asserted by sky_d8_award.asm / eighth_essence.asm / d8_boss*.asm / korl_mount.asm
         seed(0x00F870, bytes.fromhex("8D2401E2206B"))
+        seed(0x028852, bytes.fromhex("228EA10D"))
         seed(0x028EE0, bytes.fromhex("22209507"))
         seed(0x00E33A, bytes.fromhex("6B"))
         seed(0x00E772, bytes.fromhex("B90000"))
@@ -722,6 +724,115 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_X), stall_x, "Pad X must stall during Mirror Light")
         self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_Y), stall_y, "Pad Y must stall during Mirror Light")
         self.assertEqual(h.get(MANTA_RIDE_STATE), 3)
+
+    def test_door_intro_to_fall_reloads_cloud_vram_and_snaps_nw_camera(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(CURRENT_HP, 0x20)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+
+        # Capture authoritative Cloud Pad / Sanctuary Cloud VRAM bytes ($5C00-$5DFF = byte $B800-$BC00)
+        expected_cloud_vram = bytes(h.vram[0xB800:0xBC00])
+        self.assertTrue(any(expected_cloud_vram), "Cloud Pad VRAM must be non-empty after prep")
+
+        # Simulate $A6 -> $96 North Boss Door entry:
+        # 1) Module07_02 Slot-3 incremental upload & stale Puffstool NMI streamer clobbered VRAM $5C00-$5DFF
+        h.vram[0xB800:0xBC00] = b"\xEE" * 0x400
+        h.put(0x7F5ABA, 0x82)    # Puffstool_VramState armed mid-stream
+        h.put(0x7E0412, 0x0D)    # $0412 still mid-upload
+        # 2) Camera bounds & quadrant landed in South quadrant ($1300)
+        for addr in (0x0600, 0x0602, 0x00E6, 0x00E8):
+            self._put16(h, addr, 0x1300)
+        for addr in (0x0604, 0x0606):
+            self._put16(h, addr, 0x1310)
+        for addr in (0x0608, 0x060A, 0x060C, 0x060E, 0x00E0, 0x00E2):
+            self._put16(h, addr, 0x0D00)
+        h.put(0x00A9, 1)
+        h.put(0x00AA, 1)
+        h.put(0x0013, 0)         # screen still black during .upload -> .to_fall
+        h.put(MANTA_INTRO_STEP, 2)  # !Intro_Upload
+        h.put(0x7ED4D7, 8)          # Manta_IntroT == 8 -> takes .to_fall
+
+        self._tick_boss(h, 1)
+
+        # 1) VRAM $5C00-$5DFF (Cloud Pad & Sanctuary Cloud) must be cleanly restored & streamers closed
+        self.assertEqual(h.get(0x7F5ABA), 0, ".to_fall must abort stale Puffstool_VramState streamer")
+        self.assertEqual(h.get(0x7E0412), 0x10, ".to_fall must close vanilla $0412 incremental upload")
+        self.assertEqual(bytes(h.vram[0xB800:0xBC00]), expected_cloud_vram,
+                         ".to_fall must restore Cloud Pad / Sanctuary Cloud VRAM after $0412 clobber")
+        # 2) Camera bounds & scroll must be snapped to NW arena quadrant ($0C00, $1200)
+        for addr in (0x0600, 0x0602, 0x00E6, 0x00E8):
+            self.assertEqual(self._get16(h, addr), 0x1200, f"${addr:04X} must snap to Manta_OriginY ($1200)")
+        for addr in (0x0604, 0x0606):
+            self.assertEqual(self._get16(h, addr), 0x1210, f"${addr:04X} must snap to Manta_OriginY+$10")
+        for addr in (0x0608, 0x060A, 0x060C, 0x060E, 0x00E0, 0x00E2):
+            self.assertEqual(self._get16(h, addr), 0x0C00, f"${addr:04X} must snap to Manta_OriginX ($0C00)")
+        self.assertEqual(h.get(0x00A9), 0, "$A9 quadrant X must reset to 0")
+        self.assertEqual(h.get(0x00AA), 0, "$AA quadrant Y must reset to 0")
+        self.assertEqual(h.get(MANTA_INTRO_STEP), 3, ".to_fall must advance into !Intro_Fly")
+
+        # 3) Manta_PreLinkOam_Long ($02:8852, after $02:884B restores $E8) must re-lock $E8/$0600 to NW
+        self._put16(h, 0x00E8, 0x1300)
+        self._put16(h, 0x00E6, 0x1300)
+        self._put16(h, 0x0600, 0x1300)
+        h.put(0x00AA, 1)
+        h.put(INDOORS, 1)
+        h.call_jsl("Manta_PreLinkOam_Long", db=0x02)
+        self.assertEqual(self._get16(h, 0x00E8), 0x1200, "Manta_PreLinkOam_Long must pin $E8 to $1200")
+        self.assertEqual(self._get16(h, 0x0600), 0x1200, "Manta_PreLinkOam_Long must pin $0600 to $1200")
+        self.assertEqual(h.get(0x00AA), 0, "Manta_PreLinkOam_Long must keep $AA = 0")
+
+    def test_sanctuary_hold_disables_bg2_and_locks_0122_to_origin_y(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(CURRENT_HP, 0x20)
+        h.put(CRYSTALS, 0x7F)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+
+        # Enter end of Manta_RunFinale_Long (.heart transition) with BG2 currently enabled
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(MANTA_SANCTUARY, 1)
+        h.put(MANTA_BLOW_TIMER, 0)
+        h.put(SPR_ACTION + 0, 4)  # !MACT_Explode
+        h.put(0x001C, 0x17)       # TM: BG1+BG2+BG3+OBJ
+        h.put(0x001D, 0x17)       # TS: BG1+BG2+BG3+OBJ
+        self._put16(h, 0x7ED4AA, 0x0C80)  # Manta_IslandX
+        self._put16(h, 0x7ED4AC, 0x1290)  # Manta_IslandY
+
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(SPR_ACTION + 0), 5, "Finale .heart must advance into !MACT_Hold")
+        self.assertEqual(h.get(0x001C) & 0x02, 0, "Finale .heart must switch off BG2 on TM ($1C)")
+        self.assertEqual(h.get(0x001D) & 0x02, 0, "Finale .heart must switch off BG2 on TS ($1D)")
+
+        # Tick Manta_RunHold_Long while waiting for 8th Essence receipt + Ancilla3E rise
+        self._tick_boss(h, 3)
+        self.assertEqual(h.get(0x001C) & 0x02, 0, "Sanctuary hold must keep BG2 off on TM ($1C)")
+        self.assertEqual(h.get(0x001D) & 0x02, 0, "Sanctuary hold must keep BG2 off on TS ($1D)")
+        self.assertEqual(self._get16(h, 0x7ED486), 0x1200, "Manta_Bg2Vofs must equal Manta_OriginY ($1200)")
+        self.assertEqual(self._get16(h, 0x0122), 0x1200,
+                         "$0122 must equal Manta_OriginY ($1200) so Ancilla3E_RisingCrystal finishes on-screen")
+        # Once 8th Essence crystal bit is set, hold retires boss sprite & parks BG2 offscreen ($0180)
+        h.put(CRYSTALS, 0xFF)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(SPR_STATE + 0), 0, "Sanctuary hold must retire boss sprite once Crystals bit 7 is set")
+        self.assertEqual(self._get16(h, 0x7ED486), 0x0180, "Hold .done must park Manta_Bg2Vofs at blank row $0180")
+        self.assertEqual(self._get16(h, 0x0122), 0x0180, "Hold .done must park $0122 at blank row $0180 before Module07_18")
 
 
 if __name__ == "__main__":

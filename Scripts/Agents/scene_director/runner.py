@@ -38,6 +38,7 @@ from .scenefile import Scene, SceneError, load_fixture
 REPO = Path(__file__).resolve().parents[3]
 NATIVE = REPO / "Tests" / "native"
 CLIENT = REPO / "Scripts" / "Mesen2"
+QA_DIR = REPO / "Scripts" / "QA"
 LAUNCHER = REPO / "Scripts" / "Mesen2" / "mesen2_launch_instance.sh"
 APP = Path("/Applications/Mesen2 OOS.app")
 SETTINGS_TEMPLATES = (
@@ -62,12 +63,15 @@ FACING = {"up": 0, "down": 2, "left": 4, "right": 6}
 # oracle-of-secrets-worktrees/ has none, so fall back to the usual checkout.
 if not os.environ.get("MESEN2_OOS_ROOT") and not (REPO.parent / "mesen2-oos").is_dir():
     os.environ["MESEN2_OOS_ROOT"] = str(Path.home() / "src/hobby/mesen2-oos")
-for path in (NATIVE, CLIENT):
+for path in (NATIVE, CLIENT, QA_DIR):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 sys.dont_write_bytecode = True
 import portal_rod_spawn_return as native  # noqa: E402
 import goron97_cart_gate as goron  # noqa: E402
+import cpu_profiler as qa_cpu_profiler  # noqa: E402
+import item_actions as qa_item_actions  # noqa: E402
+import video_pixel_inspector as qa_pixel_inspector  # noqa: E402
 
 require = native.require
 SCENE_DEADLINE = 900  # seconds; the Fixture default (120 s) is too short for a take
@@ -105,7 +109,7 @@ class SceneSession(native.Fixture):
         self.recorder = None
         self.watch = {}
         self.trace: list[dict] = []
-        self.result.update(checks=[], steps=[], walks=[])
+        self.result.update(checks=[], steps=[], walks=[], actions=[])
         self.log = log_path.open("w")
         self.promo = promo.PromoConfig()
         self.pstats = promo.PromoStats()
@@ -113,6 +117,13 @@ class SceneSession(native.Fixture):
         self.foes: list = []
         self.work = log_path.parent
         self.scene_records = False
+        self._last_low_wram: bytes | None = None
+        self.cpu_profiler: qa_cpu_profiler.CpuProfiler | None = None
+        self.oam_monitor: qa_item_actions.OamMonitor | None = None
+        self.pixel_inspector: qa_pixel_inspector.VideoPixelInspector | None = None
+        self.telemetry_recorder: qa_pixel_inspector.TelemetryRecorder | None = None
+        self.telemetry_every: int = 1
+        self._telemetry_tick: int = 0
 
     def _promo_pre_frame(self):
         """Promo staging pokes before each frame (no readback: they run every frame)."""
@@ -150,19 +161,69 @@ class SceneSession(native.Fixture):
                     st.crowded_frames += 1
         st.hp_low = s["hp"] if st.hp_low is None else min(st.hp_low, s["hp"])
 
-    def still(self, name):
+    def still(self, name, *, skip_hurt_flicker: bool = False):
+        if skip_hurt_flicker and self.r8(0x7E031F) >= 4:
+            self.advance("", 1)
         shot = self.b.screenshot()
         require(shot, f"SCREENSHOT failed for still {name}")
         folder = self.work / "stills"
         folder.mkdir(exist_ok=True)
-        path = folder / f"{len(self.pstats.stills):02d}-{name}.png"
+        still_idx = len(self.pstats.stills)
+        path = folder / f"{still_idx:02d}-{name}.png"
         path.write_bytes(shot)
-        self.pstats.stills.append({"name": name, "path": str(path), "frame": self.frame_count,
-                                   "phase": self.phase, "sx": promo.signed16(self.last["sx"]),
-                                   "sy": promo.signed16(self.last["sy"]),
-                                   "in_safe_area": promo.in_safe_area(self.last["sx"], self.last["sy"],
-                                                                      self.promo.safe_area)})
+        entry = {"name": name, "path": str(path), "frame": self.frame_count,
+                 "phase": self.phase, "sx": promo.signed16(self.last["sx"]),
+                 "sy": promo.signed16(self.last["sy"]),
+                 "in_safe_area": promo.in_safe_area(self.last["sx"], self.last["sy"],
+                                                    self.promo.safe_area)}
+        if self.oam_monitor is not None:
+            oam_rep = self.oam_monitor.sample_session(self, label=f"still:{name}", force=True)
+            if oam_rep is not None:
+                entry["oam_visible"] = oam_rep["visible_count"]
+                entry["oam_issues"] = len(oam_rep["issues"])
+        if self.pixel_inspector is not None:
+            anoms = self.pixel_inspector.inspect_session_frame(
+                self, frame_index=still_idx, shot_png=shot, label=name,
+            )
+            self.pixel_inspector.add_milestone(name, shot, f"f{self.frame_count}")
+            entry["pixel_anomalies"] = len(anoms)
+        self.pstats.stills.append(entry)
         return path
+
+    # ---- High-level item & boss playtest helpers (usable from Python drivers) ----
+
+    def equip_item(self, item, *, button: str = "Y", method: str = "auto", max_steps: int = 28):
+        return qa_item_actions.equip_item(self, item, button=button, method=method, max_steps=max_steps)
+
+    def rocs_cape_jump(self, **kwargs):
+        kwargs.setdefault("oam_monitor", self.oam_monitor)
+        return qa_item_actions.rocs_cape_jump(self, **kwargs)
+
+    def rocs_cape_glide(self, **kwargs):
+        kwargs.setdefault("oam_monitor", self.oam_monitor)
+        return qa_item_actions.rocs_cape_glide(self, **kwargs)
+
+    def gust_jar_suck(self, **kwargs):
+        kwargs.setdefault("oam_monitor", self.oam_monitor)
+        return qa_item_actions.gust_jar_suck(self, **kwargs)
+
+    def gust_jar_fire(self, **kwargs):
+        kwargs.setdefault("oam_monitor", self.oam_monitor)
+        return qa_item_actions.gust_jar_fire(self, **kwargs)
+
+    def face_toward(self, target, **kwargs):
+        return qa_item_actions.face_toward(self, target, **kwargs)
+
+    def jump_to_carrier(self, carrier, **kwargs):
+        kwargs.setdefault("oam_monitor", self.oam_monitor)
+        return qa_item_actions.jump_to_carrier(self, carrier, **kwargs)
+
+    def wait_until_safe(self, predicate, max_frames: int, **kwargs):
+        return qa_item_actions.wait_until_safe(self, predicate, max_frames, **kwargs)
+
+    def holeprobe(self, label: str = ""):
+        mon = self.oam_monitor or qa_item_actions.OamMonitor()
+        return mon.sample_session(self, label=label or self.phase, force=True)
 
     def r8(self, address):
         return self.block(address, 1)[0]
@@ -173,12 +234,14 @@ class SceneSession(native.Fixture):
 
     def snap(self):
         low = self.block(0x7E0000, 0x100)
+        self._last_low_wram = bytes(low)
         save = self.block(0x7EF36D, 1)
         word = lambda o: low[o] | low[o + 1] << 8  # noqa: E731
         room = word(0xA0)
         bx, by = (room & 15) * 512, (room >> 4) * 512
         self.last = {"module": low[0x10], "submodule": low[0x11], "indoors": low[0x1B], "room": room,
                      "x": word(0x22), "y": word(0x20), "lx": word(0x22) - bx, "ly": word(0x20) - by,
+                     "z": low[0x24], "pit": low[0x5B], "nmi": low[0x1A],
                      "layer": low[0xEE], "dir": low[0x2F], "mounted": low[0x35], "hp": save[0],
                      "frame": self.frame_count or 0}
         self.last["sx"], self.last["sy"] = promo.screen_pos(low)
@@ -213,6 +276,17 @@ class SceneSession(native.Fixture):
         if self.recorder is not None:
             self.recorder.capture(self.b, after)
         s = self.snap()
+        if self.cpu_profiler is not None:
+            self.cpu_profiler.sample_live(
+                self.b, emu_frame=self.frame_count, phase=self.phase, low_wram=self._last_low_wram,
+            )
+        if self.oam_monitor is not None:
+            self.oam_monitor.sample_session(self, label=self.phase)
+        if self.telemetry_recorder is not None and (self.recorder is not None or not self.scene_records):
+            self._telemetry_tick += 1
+            if self._telemetry_tick == 1 or (self._telemetry_tick - 1) % max(1, self.telemetry_every) == 0:
+                vf = telemetry_video_frame(self.recorder, self.frame_count)
+                self.telemetry_recorder.sample_session(self, video_frame=vf, phase=self.phase)
         if self.promo.active or self.need_foes:
             self._promo_post_frame(s)
         row = {"phase": self.phase, "button": button, "frames": frames, **s}
@@ -239,7 +313,12 @@ class SceneSession(native.Fixture):
         names = dict(self.last)
         foes = self.read_foes()
         near = promo.nearest(foes, names["x"], names["y"])
-        names.update(foes=len(foes), near=999 if near is None else promo.distance(near, names["x"], names["y"]))
+        names.update(
+            foes=len(foes),
+            near=999 if near is None else promo.distance(near, names["x"], names["y"]),
+            cape_state=self.r8(qa_item_actions.ROCS_CAPE_STATE),
+            gust_state=self.r8(qa_item_actions.GUST_JAR_STATE),
+        )
         return names
 
     def evaluate(self, expr):
@@ -440,20 +519,15 @@ def _menu_tap(s: SceneSession, button):
 
 
 def _equip(s: SceneSession, step):
-    """new_items_prototype.equip by controller: Start, Right until $0202 = item, Start."""
+    """Equip an item onto Y (default) or X via controller menu or poke."""
     item = step.args["item"]
-    if s.r8(EQUIPPED) == item:
-        return
-    _menu_tap(s, "Start")
-    _wait(s, lambda v: v["module"] == 0x0E and s.r8(MENU) == 4, 240, "Items screen (module $0E, $0200=4)")
-    for _ in range(24):
-        if s.r8(EQUIPPED) == item:
-            break
-        _menu_tap(s, "Right")
-    else:
-        raise SceneFailed(f"{step.label()}: item {item:#04x} not reachable on the Items screen")
-    _menu_tap(s, "Start")
-    _wait(s, lambda v: v["module"] in (7, 9) and v["submodule"] == 0, 240, "gameplay after the menu")
+    button = step.args.get("button", "Y")
+    method = step.args.get("method", "menu")
+    try:
+        res = qa_item_actions.equip_item(s, item, button=button, method=method)
+    except qa_item_actions.ActionFailed as err:
+        raise SceneFailed(f"{step.label()}: {err}") from None
+    s.result.setdefault("actions", []).append({"step": step.index, "kind": "equip", **res})
 
 
 # Native recording route: Codex's accepted capture (promo_campaign_2026-11-02/
@@ -508,12 +582,13 @@ def mean_volume(log):
 class Recorder:
     """Native Mesen AVI (ZMBV, 256x224) + WAV between record start/stop, muxed to mp4.
 
-    The mp4 keeps every AVI frame (no trim, crop or frame-rate change), scaled 4x
-    nearest-neighbour to 1024x896, with the WAV as AAC audio. The AVI and WAV stay.
+    The mp4 keeps every AVI frame (no trim, crop or frame-rate change), scaled
+    `scale`x nearest-neighbour (default 3x -> 768x672; 4x -> 1024x896), with
+    the WAV as AAC audio. The AVI and WAV stay.
     """
 
-    def __init__(self, work: Path, mp4: Path):
-        self.work, self.mp4 = work, mp4
+    def __init__(self, work: Path, mp4: Path, *, scale: int = 3):
+        self.work, self.mp4, self.scale = work, mp4, max(1, int(scale))
         self.avi, self.wav = mp4.with_suffix(".avi"), mp4.with_suffix(".wav")
         self.count, self.first, self.active, self.report = 0, None, False, {}
         for path in (self.mp4, self.avi, self.wav):
@@ -615,7 +690,7 @@ class Recorder:
             stills[label] = {"index": index, "path": str(path), "sha256": _sha(path)}
 
         cmd = [ffmpeg, "-hide_banner", "-loglevel", "warning", "-nostdin", "-i", str(self.avi), "-i", str(self.wav),
-               "-map", "0:v:0", "-map", "1:a:0", "-vf", "scale=iw*4:ih*4:flags=neighbor,format=yuv420p",
+               "-map", "0:v:0", "-map", "1:a:0", "-vf", f"scale=iw*{self.scale}:ih*{self.scale}:flags=neighbor,format=yuv420p",
                "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-c:a", "aac", "-b:a", "192k",
                "-ar", "48000", "-ac", "2", "-movflags", "+faststart", str(self.mp4)]
         subprocess.run(cmd, check=True, timeout=900)
@@ -639,8 +714,56 @@ class Recorder:
             mp4_av_difference_seconds=mp4_audio_s - mp4_video_s, mean_volume_db=mean,
             wav_mean_volume_db=mean_volume(wav_log), mp4_size=f"{mv['width']}x{mv['height']}",
             video_frames_sha256=hashlib.sha256(frame_hashes.encode()).hexdigest(), stills=stills,
-            export_command=cmd)
+            scale=self.scale, export_command=cmd)
         return self.report
+
+
+class FrameRecorder(qa_pixel_inspector.StreamingVideoRecorder):
+    """Fallback PNG-stream -> crisp 3x 768x672 @ 60fps MP4 recorder (no mesen_studio.py needed)."""
+
+    def __init__(self, work: Path, mp4: Path, *, scale: int = 3, fps: int = 60, save_pngs: bool = False):
+        require(not mp4.exists(), f"{mp4} exists; record never overwrites")
+        self.work = work
+        self.mp4 = mp4
+        self.avi = None
+        super().__init__(
+            mp4,
+            fps=fps,
+            scale=scale,
+            save_png_dir=(work / "frames") if save_pngs else None,
+            overwrite=False,
+        )
+
+    def start(self, s):
+        s.check_owner()
+        require(s.paused(), "record start needs a paused CPU")
+        super().start(s)
+
+
+def telemetry_video_frame(recorder, frame_count: int | None) -> int | None:
+    """Compute exact 0-based video frame index for paired telemetry snapshots.
+
+    Native Mesen AVI (`Recorder`) records every emulated frame after `start_frame`,
+    so derive the index from `frame_count - start_frame - 1` rather than the
+    number of `advance()` calls. `FrameRecorder` writes one PNG per `capture()`,
+    so `recorder.count - 1` matches the encoded stream directly.
+    """
+    if recorder is None:
+        return None
+    if getattr(recorder, "avi", None) is not None:
+        start = (getattr(recorder, "report", None) or {}).get("start_frame")
+        if start is not None and frame_count is not None:
+            return max(0, int(frame_count) - int(start) - 1)
+    count = getattr(recorder, "count", 0)
+    return max(0, int(count) - 1) if count > 0 else 0
+
+
+def make_recorder(work: Path, mp4: Path, *, scale: int = 3, mode: str = "auto"):
+    """Select native Mesen AVI+WAV Recorder or PNG-stream FrameRecorder."""
+    mode = str(mode).strip().lower()
+    if mode == "frames" or (mode == "auto" and not STUDIO.is_file()):
+        return FrameRecorder(work, mp4, scale=scale)
+    return Recorder(work, mp4, scale=scale)
 
 
 def _sha(path):
@@ -767,12 +890,80 @@ def _run_step(s: SceneSession, step):
     elif step.kind == "hold":
         s.hold(a["button"], a["frames"])
     elif step.kind == "wait_until":
-        spent = 0
-        while not s.evaluate(a["expr"]):
-            if spent >= a["max_frames"]:
+        if any(k in a for k in ("abort_on_death", "abort_on_pit", "abort_on_softlock_frames")):
+            try:
+                res = qa_item_actions.wait_until_safe(
+                    s,
+                    lambda sess: sess.evaluate(a["expr"]),
+                    a["max_frames"],
+                    abort_on_death=a.get("abort_on_death", True),
+                    abort_on_pit=a.get("abort_on_pit", False),
+                    abort_on_softlock_frames=a.get("abort_on_softlock_frames", 0),
+                    label=a["label"],
+                )
+            except qa_item_actions.SafetyAbort as err:
+                raise SceneFailed(f"{step.label()}: {err}") from None
+            if not res["matched"]:
                 raise SceneFailed(f"{step.label()}: {a['label']!r} still false after {a['max_frames']} frames")
-            s.advance("", 1)
-            spent += s.last_advance
+        else:
+            spent = 0
+            while not s.evaluate(a["expr"]):
+                if spent >= a["max_frames"]:
+                    raise SceneFailed(f"{step.label()}: {a['label']!r} still false after {a['max_frames']} frames")
+                s.advance("", 1)
+                spent += s.last_advance
+    elif step.kind == "rocs_cape_jump":
+        try:
+            res = s.rocs_cape_jump(
+                button=a["button"], direction=a["dir"], hold_frames=a["hold_frames"],
+                wait_landing=a["wait_landing"], max_air_frames=a["max_air_frames"],
+                pit_safe=a["pit_safe"], require_safe_landing=a["require_safe_landing"],
+                carrier=a["carrier"], auto_equip=a["auto_equip"], equip_method=a["equip_method"],
+            )
+        except qa_item_actions.ActionFailed as err:
+            raise SceneFailed(f"{step.label()}: {err}") from None
+        s.result.setdefault("actions", []).append({"step": step.index, **res})
+    elif step.kind == "rocs_cape_glide":
+        try:
+            res = s.rocs_cape_glide(
+                button=a["button"], direction=a["dir"], glide_frames=a["glide_frames"],
+                steer=a["steer"], wait_landing=a["wait_landing"], max_frames=a["max_frames"],
+                pit_safe=a["pit_safe"], require_safe_landing=a["require_safe_landing"],
+                require_glide=a["require_glide"], carrier=a["carrier"],
+                auto_equip=a["auto_equip"], equip_method=a["equip_method"],
+            )
+        except qa_item_actions.ActionFailed as err:
+            raise SceneFailed(f"{step.label()}: {err}") from None
+        s.result.setdefault("actions", []).append({"step": step.index, **res})
+    elif step.kind == "gust_jar_suck":
+        try:
+            res = s.gust_jar_suck(
+                button=a["button"], direction=a["dir"], target=a["target"],
+                max_frames=a["max_frames"], min_frames=a["min_frames"],
+                target_tier=a["target_tier"], stop_on_capture=a["stop_on_capture"],
+                puff_watch_addr=a["puff_watch_addr"], release_after=a["release_after"],
+                auto_equip=a["auto_equip"], equip_method=a["equip_method"],
+                face_method=a["face_method"],
+            )
+        except qa_item_actions.ActionFailed as err:
+            raise SceneFailed(f"{step.label()}: {err}") from None
+        s.result.setdefault("actions", []).append({"step": step.index, **res})
+    elif step.kind == "gust_jar_fire":
+        try:
+            res = s.gust_jar_fire(
+                button=a["button"], direction=a["dir"], target=a["target"],
+                tap_frames=a["tap_frames"], wait_wave_end=a["wait_wave_end"],
+                max_frames=a["max_frames"], face_method=a["face_method"],
+            )
+        except qa_item_actions.ActionFailed as err:
+            raise SceneFailed(f"{step.label()}: {err}") from None
+        s.result.setdefault("actions", []).append({"step": step.index, **res})
+    elif step.kind == "face_target":
+        try:
+            res = s.face_toward(a["target"], method=a["method"], verify=a["verify"])
+        except qa_item_actions.ActionFailed as err:
+            raise SceneFailed(f"{step.label()}: {err}") from None
+        s.result.setdefault("actions", []).append({"step": step.index, "kind": "face_target", **res})
     elif step.kind == "check":
         if not s.evaluate(a["expr"]):
             s.result["checks"].append({"phase": s.phase, "name": a["label"], "passed": False})
@@ -924,6 +1115,15 @@ def _run_detectors(
             "oam": bytes(oam) if oam else None,
             "cgram": bytes(cgram) if cgram else None,
         }))
+    if oam:
+        link_xy = (promo.signed16(session.last["sx"]), promo.signed16(session.last["sy"]))
+        findings.append(detectors.oam_hole_detector(bytes(oam), link_screen_xy=link_xy))
+        cursors = session.block(qa_pixel_inspector.OAM_REGION_B_CURSOR_ADDR, 4)
+        findings.append(detectors.oam_overflow_detector(
+            bytes(oam),
+            oam_region_b_cursor=cursors[0] | (cursors[1] << 8),
+            oam_region_c_cursor=cursors[2] | (cursors[3] << 8),
+        ))
 
     touched_mask = any(
         step.kind == "poke" and any(addr == 0x7E02B2 for addr, _, _ in step.args["writes"])
@@ -960,6 +1160,13 @@ def _execute_scene(
     slot: Path,
     owner: str,
     record: Path | None = None,
+    record_scale: int = 3,
+    record_mode: str = "auto",
+    profile_cpu: bool = False,
+    mlb_path: Path | None = None,
+    pixel_audit: bool = False,
+    oam_monitor: bool = False,
+    telemetry_every: int = 1,
     checkpoint_bank: checkpoints.CheckpointBank | None = None,
     run_detectors_flag: bool = False,
     need_reset: bool = False,
@@ -1003,7 +1210,21 @@ def _execute_scene(
         session.scene_records = scene.uses_record()
         if record is not None or scene.uses_record():
             mp4 = Path(record).resolve() if record is not None else work / f"{scene.name}.mp4"
-            session.pending_recorder = Recorder(work, mp4)
+            session.pending_recorder = make_recorder(work, mp4, scale=record_scale, mode=record_mode)
+        if profile_cpu:
+            sym_tbl = (
+                qa_cpu_profiler.SymbolTable.from_paths(mlb_path)
+                if mlb_path is not None
+                else qa_cpu_profiler.SymbolTable.discover(rom_path=rom, repo_root=REPO)
+            )
+            session.cpu_profiler = qa_cpu_profiler.CpuProfiler(symbols=sym_tbl)
+        if oam_monitor or pixel_audit:
+            session.oam_monitor = qa_item_actions.OamMonitor()
+        if pixel_audit:
+            session.pixel_inspector = qa_pixel_inspector.VideoPixelInspector()
+            if session.pending_recorder is not None:
+                session.telemetry_recorder = qa_pixel_inspector.TelemetryRecorder(work / "telemetry.jsonl")
+                session.telemetry_every = max(1, int(telemetry_every))
         session.check_owner()
 
         if "state" in load.args:
@@ -1124,6 +1345,42 @@ def _execute_scene(
             if allow_stop_mesen_on_record:
                 mesen.stop()  # the AVI/WAV are closed by record stop; check and mux them offline
             result["record"] = session.pending_recorder.finish()
+
+        if session.telemetry_recorder is not None:
+            session.telemetry_recorder.close()
+        if session.cpu_profiler is not None:
+            cpu_json, cpu_md = session.cpu_profiler.write_reports(work)
+            result["cpu_profile"] = {
+                "json": str(cpu_json),
+                "md": str(cpu_md),
+                "summary": session.cpu_profiler.report(include_timeline=False)["summary"],
+            }
+        if session.oam_monitor is not None:
+            result["oam_monitor"] = session.oam_monitor.report()
+        if session.pixel_inspector is not None:
+            video_src = None
+            if session.pending_recorder is not None:
+                avi_cand = getattr(session.pending_recorder, "avi", None)
+                if avi_cand is not None and Path(avi_cand).is_file():
+                    video_src = Path(avi_cand)
+                elif session.pending_recorder.mp4.is_file():
+                    video_src = session.pending_recorder.mp4
+            if video_src is not None and (work / "telemetry.jsonl").is_file():
+                pa_rep = qa_pixel_inspector.audit_video_with_telemetry(
+                    video_src,
+                    work / "telemetry.jsonl",
+                    work,
+                    inspector=session.pixel_inspector,
+                )
+            else:
+                pa_rep = session.pixel_inspector.write_reports(work)
+            result["pixel_audit"] = {
+                "passed": pa_rep["passed"],
+                "json": pa_rep["json_path"],
+                "md": pa_rep["md_path"],
+                "summary": pa_rep["summary"],
+                "contact_sheets": pa_rep.get("contact_sheets", []),
+            }
         result["passed"] = True
         return result
     finally:
@@ -1135,8 +1392,26 @@ def _execute_scene(
                 walks=session.result["walks"],
                 writes=session.result["writes"],
                 fights=session.result.get("fights", []),
+                actions=session.result.get("actions", []),
             )
             result.setdefault("promo", session.pstats.report())
+            if session.telemetry_recorder is not None:
+                try:
+                    session.telemetry_recorder.close()
+                except BaseException:  # noqa: BLE001
+                    pass
+            if session.cpu_profiler is not None and "cpu_profile" not in result:
+                try:
+                    cpu_json, cpu_md = session.cpu_profiler.write_reports(work)
+                    result["cpu_profile"] = {
+                        "json": str(cpu_json),
+                        "md": str(cpu_md),
+                        "summary": session.cpu_profiler.report(include_timeline=False)["summary"],
+                    }
+                except BaseException:  # noqa: BLE001
+                    pass
+            if session.oam_monitor is not None and "oam_monitor" not in result:
+                result["oam_monitor"] = session.oam_monitor.report()
             try:
                 session.input("")
             except BaseException:  # noqa: BLE001 - cleanup must continue
@@ -1162,6 +1437,13 @@ def run_scene(
     detectors: bool = False,
     wait: float = 0,
     max_run: float | None = None,
+    record_scale: int = 3,
+    record_mode: str = "auto",
+    profile_cpu: bool = False,
+    mlb_path: Path | None = None,
+    pixel_audit: bool = False,
+    oam_monitor: bool = False,
+    telemetry_every: int = 1,
 ):
     """Run `scene` on a copy of `rom`. Returns the result dict; raises SceneFailed on a failed check."""
     load = scene.load
@@ -1191,6 +1473,13 @@ def run_scene(
             slot=slot,
             owner=owner,
             record=record,
+            record_scale=record_scale,
+            record_mode=record_mode,
+            profile_cpu=profile_cpu,
+            mlb_path=mlb_path,
+            pixel_audit=pixel_audit,
+            oam_monitor=oam_monitor,
+            telemetry_every=telemetry_every,
             checkpoint_bank=None,
             run_detectors_flag=detectors,
             need_reset=False,

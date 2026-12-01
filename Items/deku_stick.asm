@@ -8,6 +8,7 @@
 ;   DekuStickWear        ($7EF39F): Stored burn ticks of stowed worn stick (1-74, 0 = none)
 ; ==============================================================================
 
+!DEKU_STICK_DEFINED = 1
 Entity_GetTileAttr  = $06E87B
 Dungeon_LightTorch  = $01F3EC
 
@@ -180,9 +181,8 @@ DekuStick_Main:
 
 .guards_ok
   ; During room transitions / submodules / pauses ($11 != 0):
-  ; Freeze burn timer and swipe, preserve fire and stick, and draw
+  ; Freeze burn timer and swipe, preserve fire and stick (OAM renders post-Ancilla).
   LDA.b $11 : BEQ +
-    JSR DekuStick_DrawOAM
     PLP : RTL
   +
 
@@ -247,7 +247,6 @@ DekuStick_Main:
   PLP : RTL
 
 .draw_and_exit
-  JSR DekuStick_DrawOAM
   PLP : RTL
 }
 
@@ -424,27 +423,74 @@ DekuStick_CheckWallContact:
 }
 
 ; ==============================================================================
-; DekuStick_DrawOAM: Renders Stick and Flame into OAM Sprite 4 and 5
+; DekuStick_RenderOam: Post-Ancilla OAM renderer called from GustJar_LinkPoseOamHook.
+; Entry/Exit: M=8, X=8, DBR=$0D; preserves DBR and DP $00..$0F (caller keeps X/Y).
+; ==============================================================================
+DekuStick_RenderOam:
+{
+  LDA.l DekuStick_State : BNE +
+    RTL
+  +
+  LDA.b $10
+  CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+    RTL
+.mod_ok
+  LDA.b $4B : CMP.b #$0C : BNE + : RTL : +
+  LDA.b $55 : BEQ + : RTL : +
+
+  PHB
+  REP #$20
+  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA : LDA.b $06 : PHA
+  LDA.b $08 : PHA : LDA.b $0A : PHA : LDA.b $0C : PHA : LDA.b $0E : PHA
+  SEP #$30
+  JSR DekuStick_DrawOAM
+  REP #$20
+  PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
+  PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
+  SEP #$30
+  PLB
+  RTL
+}
+
+; ==============================================================================
+; DekuStick_DrawOAM: Renders Stick (and Flame if lit) via bounded Region C ($0DBA88)
+; with 16-bit screen-edge clipping, exact $0A20 X-MSB, and Link-matched $65 priority.
 ; ==============================================================================
 DekuStick_DrawOAM:
 {
   PHB : PHK : PLB
 
-  ; Calculate Link viewport coordinates (matches LinkOAM_Main $0DA1D1-$0DA1DD):
-  ;   Screen X ($04..$05) = (POSX $22 - BG2H $E2) & $FF
-  ;   Screen Y ($06..$07) = (POSY $20 - BG2V $E8) & $FF
-  ; Using 8-bit low-byte camera deltas keeps Link-attached sprites visible even
-  ; when ZSCustomOverworld non-adjacent transitions leave $E3/$E9 offset from $23/$21.
-  LDA.b $22 : SEC : SBC.b $E2 : STA.b $04
-  STZ.b $05
-  LDA.b $20 : SEC : SBC.b $E8 : STA.b $06
-  STZ.b $07
+  ; AirZ height matching LinkOAM ($0DA97C)
+  LDA.b $25 : BMI .z_neg
+    LDA.b $24 : BRA .have_z
+.z_neg
+  LDA.b $24 : CMP.b #$F0 : BCC .have_z
+    LDA.b #$00
+.have_z
+  STA.b $0A : STZ.b $0B
+
+  ; Link viewport origin (matches LinkOAM_Main low-byte camera delta; D8-safe)
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  STA.b $04
+  LDA.b $20 : SEC : SBC.b $E8 : AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  SEC : SBC.b $0A : STA.b $06
+  SEP #$20
+
+  ; Inherit Link's finalized OAM BG priority ($65 & $30; fallback $20 if unset)
+  LDA.b $65 : AND.b #$30 : BNE +
+    LDA.b #$20
+  +
+  STA.b $0A
 
   ; Direction index for table lookups (DIR/2: 0..3)
-  LDA.b $2F : LSR A : TAX
+  LDA.b $2F : LSR A : AND.b #$03 : TAX
 
-  ; Default attribute: Priority 3, Palette 1
-  LDA.b #$32 : STA.b $09
+  ; Default stick attribute: Link priority | Palette 1 ($02)
+  LDA.b $0A : ORA.b #$02 : STA.b $09
 
   ; Check if currently swiping
   LDA.l DekuStick_State : CMP.b #$03 : BNE .held_pose
@@ -459,17 +505,17 @@ DekuStick_DrawOAM:
   LDA.l Deku_ActiveStickTile, X : STA.b $08
   LDA.l Deku_ActiveFlameX, X : STA.b $02
   LDA.l Deku_ActiveFlameY, X : STA.b $03
-  BRA .write_sprites
+  BRA .check_lit
 
 .angled_pose
-  ; Angled startup/recovery pose (diagonal tile $1A):
+  ; Angled startup/recovery pose (diagonal tile $1A): preserve H/V flips + Link prio
   LDA.l Deku_AngledStickX, X : STA.b $00
   LDA.l Deku_AngledStickY, X : STA.b $01
   LDA.b #$1A : STA.b $08
-  LDA.l Deku_AngledStickAttr, X : STA.b $09
+  LDA.l Deku_AngledStickAttr, X : AND.b #$CF : ORA.b $0A : STA.b $09
   LDA.l Deku_AngledFlameX, X : STA.b $02
   LDA.l Deku_AngledFlameY, X : STA.b $03
-  BRA .write_sprites
+  BRA .check_lit
 
 .held_pose
   ; Normal held pose:
@@ -479,52 +525,118 @@ DekuStick_DrawOAM:
   LDA.l Deku_HeldFlameX, X : STA.b $02
   LDA.l Deku_HeldFlameY, X : STA.b $03
 
-.write_sprites
-  ; Write Sprite 4 (Deku Stick) with 9-bit signed X + 8x8 size in unpacked high table $0A24:
-  LDA.b $00
-  BPL .stick_x_pos
-    LDY.b #$FF
-    BRA .stick_x_add
-.stick_x_pos
-  LDY.b #$00
-.stick_x_add
-  CLC : ADC.b $04 : STA.w $0810 ; Stick X
-  TYA : ADC.b $05 : AND.b #$01 : STA.w $0A24 ; Sprite 4 unpacked OAM high byte (bit1=0 8x8, bit0=X9)
-  LDA.b $06 : CLC : ADC.b $01 : STA.w $0811 ; Stick Y
-  LDA.b $08 : STA.w $0812 ; Stick Tile
-  LDA.b $09 : STA.w $0813 ; Stick Attr
-
-  ; Write Sprite 5 (Flame, if lit):
+.check_lit
   ; Lit if State == 2 OR (State == 3 AND bit 7 set)
+  STZ.b $0B
   LDA.l DekuStick_State
-  CMP.b #$02 : BEQ .draw_flame
-  CMP.b #$03 : BNE .hide_flame
-  LDA.l DekuStick_SwipeTimer : BPL .hide_flame
+  CMP.b #$02 : BEQ .is_lit
+  CMP.b #$03 : BNE .alloc_slots
+  LDA.l DekuStick_SwipeTimer : BPL .alloc_slots
+.is_lit
+  INC.b $0B
 
-.draw_flame
-  LDA.b $02
-  BPL .flame_x_pos
-    LDY.b #$FF
-    BRA .flame_x_add
-.flame_x_pos
-  LDY.b #$00
-.flame_x_add
-  CLC : ADC.b $04 : STA.w $0814 ; Flame X
-  TYA : ADC.b $05 : AND.b #$01 : STA.w $0A25 ; Sprite 5 unpacked OAM high byte (bit1=0 8x8, bit0=X9)
-  LDA.b $06 : CLC : ADC.b $03 : STA.w $0815 ; Flame Y
-  LDA.b #$9C : STA.w $0816 ; Flame Tile $9C
-  ; Flame attribute: Palette 4, priority 3 ($38), flicker H-flip with frame counter bit 2
-  LDA.b $1A : AND.b #$04 : BEQ +
-    LDA.b #$78 : BRA ++
-  + LDA.b #$38
-  ++ STA.w $0817
+.alloc_slots
+  LDA.b $0B : BEQ .need_1
+    LDA.b #$08 : BRA .do_alloc
+.need_1
+  LDA.b #$04
+.do_alloc
+  JSR DekuStick_AllocFrontOam : BCS .write_sprites
+    PLB
+    RTS
+
+.write_sprites
+  ; Slot 0: Deku Stick (8x8, 16-bit clipped)
+  LDY.b #$00 : LDX.b #$00
+  LDA.b $00 : STA.b $0C
+  LDA.b $01 : STA.b $0D
+  LDA.b $08 : STA.b $0E
+  LDA.b $09 : STA.b $0F
+  JSR DekuStick_EmitOam8
+
+  ; Slot 1: Flame (if lit, 8x8, 16-bit clipped)
+  LDA.b $0B : BEQ .done
+  LDA.b $02 : STA.b $0C
+  LDA.b $03 : STA.b $0D
+  LDA.b #$9C : STA.b $0E
+  LDA.b $1A : AND.b #$04 : ASL #4 : ORA.b $0A : ORA.b #$08 : STA.b $0F
+  JSR DekuStick_EmitOam8
+
+.done
   PLB
   RTS
+}
 
-.hide_flame
-  LDA.b #$E0 : STA.w $0815
-  STZ.w $0A25
-  PLB
+; Bounded Region C ($0DBA88) allocator for Deku Stick (DBR=$2B, M=8/X=8).
+; Preserves $00..$0B. Out: C=1 => ($90)/($92) inside $0800..$082F; C=0 => skip.
+DekuStick_AllocFrontOam:
+{
+  STA.b $0C : STZ.b $0D
+  REP #$20
+  LDA.w $0FE4 : CLC : ADC.b $0C : CMP.w #$0031
+  SEP #$20
+  BCS .scan_c
+    LDA.b $0C : JSL OAM_AllocateFromRegionC
+    SEC : RTS
+.scan_c
+  LDX.b #$00
+.loop
+  CPX.b #$30 : BCS .fail
+  LDA.w $0801, X : CMP.b #$F0 : BNE .reset
+    LDA.b $0D : CLC : ADC.b #$04 : STA.b $0D
+    CMP.b $0C : BCS .found
+    INX #4 : BRA .loop
+.reset
+  STZ.b $0D
+  INX #4 : BRA .loop
+.found
+  TXA : SEC : SBC.b $0C : CLC : ADC.b #$04
+  REP #$20
+  AND.w #$00FF : TAX
+  CLC : ADC.w #$0800 : STA.b $90
+  TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  SEP #$20
+  SEC : RTS
+.fail
+  CLC : RTS
+}
+
+; Emit one 8x8 OAM sprite at ($04 + s8($0C), $06 + s8($0D)) with tile $0E, attr $0F.
+; Entry/Exit: M=8, X=8, Y=low byte off, X=slot idx. Advances Y+=4, X+=1; preserves $00..$0B.
+DekuStick_EmitOam8:
+{
+  LDA.b $0D
+  REP #$20
+  AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $06 : PHA
+  CLC : ADC.w #$0007 : CMP.w #$00E7 : BCS .off_pop1
+  SEP #$20
+  LDA.b $0C
+  REP #$20
+  AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $04 : PHA
+  CLC : ADC.w #$0007 : CMP.w #$0107 : BCS .off_pop2
+  SEP #$20
+  PLA : STA.b ($90), Y : INY        ; X low
+  PLA : AND.b #$01 : PHA            ; 1,S = X-MSB (bit 0; bit 1=0 for 8x8)
+  LDA 2, S : STA.b ($90), Y : INY   ; Y low
+  LDA.b $0E : STA.b ($90), Y : INY  ; tile
+  LDA.b $0F : STA.b ($90), Y : INY  ; attr
+  PLA                               ; A = X-MSB
+  PHY : TXY : STA.b ($92), Y : PLY
+  PLA : PLA                         ; discard SY16
+  INX
+  RTS
+.off_pop2
+  PLA
+.off_pop1
+  PLA
+  SEP #$20
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$F0 : STA.b ($90), Y : INY
+  LDA.b #$00 : STA.b ($90), Y : INY : STA.b ($90), Y : INY
+  PHY : TXY : INC A : STA.b ($92), Y : PLY
+  INX
   RTS
 }
 
@@ -557,13 +669,6 @@ DekuStick_Stow:
   STA.l DekuStick_BurnTimer
   STA.l DekuStick_SwipeTimer
 
-  ; Move OAM sprites off-screen
-  LDA.b #$E0
-  STA.w $0811
-  STA.w $0815
-  STZ.w $0A24
-  STZ.w $0A25
-
   ; Play equip / stow sound
   LDA.b #$20 : STA.w $012F
   PLB
@@ -583,13 +688,6 @@ DekuStick_Drop:
   STA.l DekuStick_State
   STA.l DekuStick_BurnTimer
   STA.l DekuStick_SwipeTimer
-
-  ; Move OAM sprites off-screen
-  LDA.b #$E0
-  STA.w $0811
-  STA.w $0815
-  STZ.w $0A24
-  STZ.w $0A25
   PLB
   RTL
 }
@@ -658,26 +756,8 @@ DekuStick_SubmoduleCheck:
   CMP.b #$2E : BEQ .drop
 
 .preserve_and_draw
-  ; Submodule 0 renders in DekuStick_Main after Link_ControlHandler.
-  ; During non-destructive transitions ($11 != 0), ClearOAMBuffer has already
-  ; reset OAM Y bytes to $F0 and PlayerControl is skipped, so render here
-  ; while preserving caller DP scratch $00-$09.
-  LDA.b $11 : BEQ .done
-  REP #$20
-  LDA.b $00 : PHA
-  LDA.b $02 : PHA
-  LDA.b $04 : PHA
-  LDA.b $06 : PHA
-  LDA.b $08 : PHA
-  SEP #$20
-  JSR DekuStick_DrawOAM
-  REP #$20
-  PLA : STA.b $08
-  PLA : STA.b $06
-  PLA : STA.b $04
-  PLA : STA.b $02
-  PLA : STA.b $00
-  SEP #$20
+  ; Non-destructive transitions keep DekuStick_State live; OAM renders post-Ancilla
+  ; from GustJar_LinkPoseOamHook without clobbering hardcoded Region C slots.
   BRA .done
 
 .drop

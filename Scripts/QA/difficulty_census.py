@@ -33,6 +33,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import oracle_sprite_registry  # noqa: E402
 import stop_saves  # noqa: E402
 import vanilla_profile  # noqa: E402
 
@@ -380,11 +381,13 @@ def build_fallback_census_rooms(
             name = sp.get("name") or f"Sprite_{sid:02X}"
             x = int(sp.get("x", 0))
             y = int(sp.get("y", 0))
-            overlord = int(sp.get("subtype", 0)) == 7
+            subtype = int(sp.get("subtype", 0))
+            overlord = subtype == 7
             prop = props[sid] if 0 <= sid < 256 else SpriteProperties(0, 0, 0)
             raw_sprites.append({
                 "sprite_id": f"0x{sid:02X}",
                 "name": name,
+                "subtype": subtype,
                 "x": x,
                 "y": y,
                 "hp": prop.hp,
@@ -433,6 +436,8 @@ def evaluate_room(
     damage_groups: tuple[tuple[int, int, int], ...] = VANILLA_BUMP_DAMAGE_GROUPS,
     portal_anchors: list[tuple[int, int]] | None = None,
     stop_hearts_override: int | None = None,
+    vanilla: bool = False,
+    sprite_registry: dict[str, Any] | None = None,
 ) -> RoomDifficultyResult:
     """Evaluate one room's encounter list against the stop's HEARTS budget."""
     room_id = parse_hex_int(room_entry["room"])
@@ -444,6 +449,20 @@ def evaluate_room(
     max_hp = stop_hearts * 8
     threshold_hp = max_hp * threshold
 
+    if vanilla:
+        eff_registry: dict[str, Any] | None = None
+        eff_hazard_ids: frozenset[int] = HAZARD_SPRITE_IDS
+    else:
+        eff_registry = (
+            sprite_registry
+            if sprite_registry is not None
+            else oracle_sprite_registry.load_oracle_sprite_registry()
+        )
+        exempt_ids = frozenset(
+            parse_hex_int(x) for x in (eff_registry.get("hazard_exempt_ids") or ())
+        )
+        eff_hazard_ids = HAZARD_SPRITE_IDS - exempt_ids
+
     anchors = portal_anchors if portal_anchors else list(DOOR_ANCHOR_COORDS)
     enemies = room_entry.get("enemies") or []
     dangerous: list[EnemyFlag] = []
@@ -454,13 +473,30 @@ def evaluate_room(
 
     for enemy in enemies:
         count = int(enemy.get("count", 1))
-        total_enemies += count
         dclass = int(enemy.get("damage", 0))
-        hit_hp = damage_class_to_hp(dclass, mail=mail, groups=damage_groups)
-        max_hit_hp = max(max_hit_hp, hit_hp)
         sid_str = str(enemy.get("sprite_id", "0x00"))
         sid_int = parse_hex_int(sid_str)
         name = str(enemy.get("name", sid_str))
+        meta = (
+            oracle_sprite_registry.resolve_oracle_sprite(
+                eff_registry,
+                sid_int,
+                subtype=enemy.get("subtype"),
+                room_id=room_id,
+            )
+            if eff_registry is not None
+            else None
+        )
+        if meta is not None:
+            name = str(meta.get("oracle_name") or name)
+            if meta.get("harmless") or meta.get("hazard_exempt"):
+                continue
+            if meta.get("damage_class") is not None:
+                dclass = int(meta["damage_class"])
+
+        total_enemies += count
+        hit_hp = damage_class_to_hp(dclass, mail=mail, groups=damage_groups)
+        max_hit_hp = max(max_hit_hp, hit_hp)
         placements = [
             {"x": int(p["x"]), "y": int(p["y"])}
             for p in (enemy.get("placements") or [])
@@ -482,7 +518,7 @@ def evaluate_room(
                 )
             )
 
-        is_hazard_type = sid_int in HAZARD_SPRITE_IDS
+        is_hazard_type = sid_int in eff_hazard_ids
         if is_hazard_type or is_one_hit:
             for p in placements:
                 best_anchor = min(anchors, key=lambda a: abs(p["x"] - a[0]) + abs(p["y"] - a[1]))
@@ -505,11 +541,23 @@ def evaluate_room(
                             )
                         )
 
-    # Also check 0-HP static hazards (e.g. Poltergeist 0xEF, Spike Trap 0x7F/0x80) if raw sprites are present
+    # Also check 0-HP static hazards (e.g. SpikeBlock 0x8A; Poltergeist 0xEF in vanilla only) if raw sprites are present
     for sp in room_entry.get("all_sprites") or []:
         sid_str = str(sp.get("sprite_id", "0x00"))
         sid_int = parse_hex_int(sid_str)
-        if sid_int not in HAZARD_SPRITE_IDS:
+        meta = (
+            oracle_sprite_registry.resolve_oracle_sprite(
+                eff_registry,
+                sid_int,
+                subtype=sp.get("subtype"),
+                room_id=room_id,
+            )
+            if eff_registry is not None
+            else None
+        )
+        if meta is not None and (meta.get("harmless") or meta.get("hazard_exempt")):
+            continue
+        if sid_int not in eff_hazard_ids:
             continue
         x, y = int(sp.get("x", 0)), int(sp.get("y", 0))
         key = (sid_str, x, y)
@@ -520,11 +568,16 @@ def evaluate_room(
         if dist <= hazard_radius:
             seen_hazard_keys.add(key)
             dclass = int(sp.get("damage", 0))
+            sp_name = str(sp.get("name", sid_str))
+            if meta is not None:
+                sp_name = str(meta.get("oracle_name") or sp_name)
+                if meta.get("damage_class") is not None:
+                    dclass = int(meta["damage_class"])
             hit_hp = damage_class_to_hp(dclass, mail=mail, groups=damage_groups)
             path_hazards.append(
                 HazardFlag(
                     sprite_id=sid_str,
-                    name=str(sp.get("name", sid_str)),
+                    name=sp_name,
                     x=x,
                     y=y,
                     reason="hazard_sprite_near_path",
@@ -562,6 +615,7 @@ def run_difficulty_census(
     threshold: float = 0.25,
     hazard_radius: int = 4,
     vanilla: bool = False,
+    sprite_registry: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run the full difficulty census and return structured report dict."""
     rom_bytes: bytes | None = rom_path.read_bytes() if rom_path else None
@@ -621,6 +675,8 @@ def run_difficulty_census(
             damage_groups=damage_groups,
             portal_anchors=portals_by_room.get(rid),
             stop_hearts_override=hearts_table[sid],
+            vanilla=vanilla,
+            sprite_registry=sprite_registry,
         )
         room_results.append(res)
 
@@ -653,6 +709,7 @@ def run_difficulty_census(
 
     return {
         "profile": "vanilla" if vanilla else "oracle",
+        "sprite_registry": "vanilla" if vanilla else "oracle",
         "data_source": data_source,
         "z3ed_census_error": z3ed_census_error,
         "mail": mail,

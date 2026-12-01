@@ -101,6 +101,15 @@ def main(argv=None) -> int:
     run.add_argument("--max-run", type=float, metavar="SEC",
                         help="raise the 900 s mesen run cap; logged")
     run.add_argument("--detectors", action="store_true", help="run deterministic anomaly detectors")
+    run.add_argument("--profile-cpu", action="store_true", help="write cpu_profile.json and cpu_profile.md")
+    run.add_argument("--mlb", type=Path, default=None, help="symbol file (.mlb or .sym) for CPU profiling")
+    run.add_argument("--pixel-audit", action="store_true", help="run video/frame pixel-inspection audit + contact sheets")
+    run.add_argument("--oam-monitor", action="store_true", help="monitor OAM holes/overflow on ticks and stills")
+    run.add_argument("--record-scale", type=int, default=3, help="nearest-neighbor MP4 scale factor (default: 3 -> 768x672)")
+    run.add_argument("--record-mode", choices=("auto", "avi", "frames"), default="auto",
+                     help="video capture backend (default: auto -> native AVI+WAV, fallback PNG pipe)")
+    run.add_argument("--telemetry-every", type=int, default=1,
+                     help="OAM/WRAM telemetry snapshot cadence during --pixel-audit recording (default: 1)")
 
     batch = sub.add_parser("batch", help="run multiple scenes on one persistent headless Mesen")
     batch.add_argument("scenes", nargs="+", type=Path, metavar="SCENE")
@@ -149,6 +158,13 @@ def main(argv=None) -> int:
             log=lambda m: print(m, file=sys.stderr, flush=True),
             wait=args.wait,
             max_run=args.max_run,
+            record_scale=args.record_scale,
+            record_mode=args.record_mode,
+            profile_cpu=args.profile_cpu,
+            mlb_path=args.mlb,
+            pixel_audit=args.pixel_audit,
+            oam_monitor=args.oam_monitor,
+            telemetry_every=args.telemetry_every,
         )
     except runner.RunCapExceeded as error:
         print(f"ERROR: {error}", file=sys.stderr)
@@ -162,7 +178,8 @@ def main(argv=None) -> int:
     except Exception as error:  # noqa: BLE001 - any setup/runtime failure is exit 1
         print(f"ERROR: {type(error).__name__}: {error}", file=sys.stderr)
         return 3 if _is_lock_busy(error, runner) else 1
-    print(json.dumps({k: result[k] for k in ("scene", "passed", "frame_count", "wram_sha256", "work", "record")
+    print(json.dumps({k: result[k] for k in ("scene", "passed", "frame_count", "wram_sha256", "work", "record",
+                                             "cpu_profile", "pixel_audit", "oam_monitor")
                       if k in result}, indent=2))
     return 0 if result.get("passed") else 1
 

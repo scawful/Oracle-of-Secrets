@@ -393,6 +393,28 @@ Manta_IntroCine_Long:
   LDA.l Manta_IntroT : INC A : STA.l Manta_IntroT
   BRA .out
   .to_fall
+  ; Door/warp entry ($A6->$96): Module07_02's LoadNewSpriteGFXSet + $0412 upload
+  ; and any outgoing $A6 Puffstool NMI streamer ($5C00-$5DFF) ran/armed after
+  ; Sprite_D8Boss_Prep. Screen is black ($13 == 0), so abort stale streamers,
+  ; close $0412, and restore the static boss/cloud VRAM cleanly here.
+  LDA.b #$00 : STA.l Puffstool_VramState
+  LDA.b #$10 : STA.w $0412
+  PHX
+  JSL D8Boss_LoadGfx|$800000
+  PLX
+  ; Snap room camera bounds & scroll to the NW arena quadrant (Manta_OriginX/Y).
+  ; Entering from $A6 through the boss door lands in $96's South quadrant
+  ; ($0600/$0602 = $1300); Manta_LockArenaCamera_Long then keeps $E2/$E8/$0600..
+  ; pinned outside Sprite_Main's stack save/restore ($02:87F2-$02:884E).
+  REP #$20
+  LDA.l Manta_OriginY
+  STA.w $0600 : STA.w $0602 : STA.b $E6 : STA.b $E8
+  CLC : ADC.w #$0010 : STA.w $0604 : STA.w $0606
+  LDA.l Manta_OriginX
+  STA.w $0608 : STA.w $060A : STA.w $060C : STA.w $060E
+  STA.b $E0 : STA.b $E2
+  SEP #$20
+  STZ.b $A9 : STZ.b $AA
   ; Same state the hole drop arrives in (Module11_02 / pit fall values).
   ; $0200 = 0: Module07_07 reloads the tile attributes in its stages (0-5)
   ; and its last step waits for 5; another value would index past them.
@@ -441,6 +463,43 @@ Manta_IntroCine_Long:
     LDA.b #36 : STA.l Manta_BlowTimer    ; a beat on her back, then the fight
   .drop_out
   BRL .out
+}
+
+; Hooked at $02:8852 (Module07_Underworld JSL LinkOAM_Main, M=8, X=8, DBR=$02).
+; Runs every Module07 frame IMMEDIATELY AFTER $02:8844-$02:884E pops the saved
+; $E6/$E0/$E8/$E2 camera words and BEFORE LinkOAM_Main ($0D:A18E) draws Link.
+; In Room $0096 once the intro leaves door scroll (IntroStep >= !Intro_Fly),
+; pins $E0/$E2/$E6/$E8 and quadrant bounds ($0600..$060E) to Manta_OriginX/Y
+; so LinkOAM_Main, Underworld_HandleCamera, $02:87FB ($0122), and Ancilla_Main
+; ($06:8394, including Ancilla29/22/3C/3E) always share exact NW coordinates
+; (both on $A6->$96 boss door entry and after Module07_14 pit fall recovery).
+Manta_PreLinkOam_Long:
+{
+  LDA.l Manta_Bg2ScrollActive : BEQ .chain
+  LDA.b $1B : BEQ .chain
+  LDA.b $A0 : CMP.b #$96 : BNE .chain
+  LDA.b $A1 : BNE .chain
+  JSL Manta_LockArenaCamera_Long|$800000
+.chain
+  JML $0DA18E
+}
+
+Manta_LockArenaCamera_Long:
+{
+  PHP
+  REP #$20
+  LDA.l Manta_IntroStep : AND.w #$00FF
+  CMP.w #!Intro_Fly : BCC .done
+    LDA.l Manta_OriginY
+    STA.b $E6 : STA.b $E8 : STA.w $0600 : STA.w $0602
+    CLC : ADC.w #$0010 : STA.w $0604 : STA.w $0606
+    LDA.l Manta_OriginX
+    STA.b $E0 : STA.b $E2 : STA.w $0608 : STA.w $060A : STA.w $060C : STA.w $060E
+    SEP #$20
+    STZ.b $A9 : STZ.b $AA
+  .done
+  PLP
+  RTL
 }
 
 ; Mother below the screen, Gale off its right edge (start of the fly-in). M=8.

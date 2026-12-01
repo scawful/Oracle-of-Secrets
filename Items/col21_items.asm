@@ -1713,8 +1713,9 @@ Col21_DrawBeetleOam:
   SEP #$20
   JSR Col21_WorldToScreen : BCS + : RTS : +
 
-  LDA.b #$1C                    ; 7 OAM sprites (beetle + shadow + 4 pips + boost trail)
-  JSL !Col21_OamAllocC
+  LDA.b #$07                    ; up to 7 OAM sprites (beetle + shadow + 4 pips + boost trail)
+  JSR Col21_AllocC_Clamped : BCS + : RTS : +
+  STA.b $0D                     ; $0D = allocated slot cap (1..7)
   LDX.b #$00 : LDY.b #$00
 
   ; Save base screen (sx, sy) for shadow, pips, and boost trail
@@ -1731,14 +1732,14 @@ Col21_DrawBeetleOam:
     PLA
 .st_bs_y
   STA.b $05
-  ; Base priority + Pal 2 ($04), flashing Pal 1 ($02) in final 48 frames
+  ; Base priority ($65 & $30, fallback $EE) + Pal 2 ($04), flashing Pal 1 ($02) in final 48 frames
   LDA.b #$04 : STA.b $0A
   LDA.l Beetle_Timer : CMP.b #49 : BCS .b_pal_ok
     LDA.b $1A : AND.b #$04 : BEQ .b_pal_ok
       LDA.b #$02 : STA.b $0A
 .b_pal_ok
-  LDA.b $EE : AND.b #$03 : PHX : TAX
-  LDA.l Col21_OamPrioTbl, X : ORA.b $0A : STA.b $06
+  JSR Col21_GetLinkPrio : ORA.b $0A : STA.b $06
+  PHX
   LDA.l Beetle_Dir : LSR A : AND.b #$03 : TAX
   LDA.l Col21_BeetleDirFlip, X : ORA.b $06 : STA.b $06
   PLX
@@ -1746,6 +1747,7 @@ Col21_DrawBeetleOam:
   JSR Col21_EmitOam16
 
   ; Sprite 1: complete vanilla 8x8 oval ground drop-shadow ($38, Pal 4 = $28)
+  CPX.b $0D : BCC + : BRL .fly_pad : +
   LDA.b $08 : CLC : ADC.b #$04 : STA.b $04
   LDA.b $09 : CLC : ADC.b #$0D : STA.b $05
   LDA.b #$28 : STA.b $06
@@ -1771,12 +1773,13 @@ Col21_DrawBeetleOam:
 .pips_draw
   LDA.b #$00 : STA.b $0C
 .pip_loop
+  CPX.b $0D : BCS .fly_pad
   LDA.b $0C : CMP.b $0A : BCS .chk_trail
   PHX : TAX
-  LDA.l Col21_BeetlePipOffX, X : CLC : ADC.b $08 : STA.b $04
-  LDA.l Col21_BeetlePipOffY, X : CLC : ADC.b $09 : STA.b $05
+  LDA.l Col21_BeetlePipOffY, X : STA.b $05
+  LDA.l Col21_BeetlePipOffX, X
   PLX
-  CMP.b #$2A : BCC .pip_next    ; stay cleanly below HUD
+  JSR Col21_BeetleAddOffsetXY : BCC .pip_next ; 16-bit clip: no left/right/top wrap!
     LDA.b $0B : STA.b $06
     LDA.b #$8D : JSR Col21_EmitOam8
 .pip_next
@@ -1785,18 +1788,19 @@ Col21_DrawBeetleOam:
 
 .chk_trail
   ; Sprite 6: A-boost golden exhaust spark opposite facing
+  CPX.b $0D : BCS .fly_pad
   LDA.l Beetle_Flags : BIT.b #$01 : BEQ .fly_pad
     LDA.l Beetle_Dir : LSR A : AND.b #$03 : PHX : TAX
-    LDA.l Col21_BeetleTrailX, X : CLC : ADC.b $08 : STA.b $04
-    LDA.l Col21_BeetleTrailY, X : CLC : ADC.b $09 : STA.b $05
+    LDA.l Col21_BeetleTrailY, X : STA.b $05
+    LDA.l Col21_BeetleTrailX, X
     PLX
-    LDA.b $1A : AND.b #$01 : BEQ + : INC.b $04 : +
-    LDA.b $05 : CMP.b #$2A : BCC .fly_pad
+    JSR Col21_BeetleAddOffsetXY : BCC .fly_pad
+      LDA.b $1A : AND.b #$01 : BEQ + : INC.b $04 : +
       LDA.b #$32 : STA.b $06
       LDA.b #$8D : JSR Col21_EmitOam8
 
 .fly_pad
-  CPX.b #$07 : BCS .fly_done
+  CPX.b $0D : BCS .fly_done
   LDA.b #$F0 : STA.b $05
   LDA.b #$8D : JSR Col21_EmitOam8
   BRA .fly_pad
@@ -1811,8 +1815,9 @@ Col21_DrawBeetleOam:
   SEP #$20
   JSR Col21_WorldToScreen : BCS + : RTS : +
 
-  LDA.b #$18                    ; 6 OAM sprites
-  JSL !Col21_OamAllocC
+  LDA.b #$06                    ; up to 6 OAM sprites
+  JSR Col21_AllocC_Clamped : BCS + : RTS : +
+  STA.b $0D                     ; $0D = allocated slot cap (1..6)
   LDX.b #$00 : LDY.b #$00
   LDA.b $04 : STA.b $08
   LDA.b $05 : STA.b $09
@@ -1821,8 +1826,8 @@ Col21_DrawBeetleOam:
     LDA.b $09 : SEC : SBC.b #$04 : STA.b $05
     LDA.b #$04 : STA.b $0A
     LDA.l Beetle_AuxTimer : AND.b #$02 : BEQ + : LDA.b #$02 : STA.b $0A : +
-    LDA.b $EE : AND.b #$03 : PHX : TAX
-    LDA.l Col21_OamPrioTbl, X : ORA.b $0A : STA.b $06
+    JSR Col21_GetLinkPrio : ORA.b $0A : STA.b $06
+    PHX
     LDA.l Beetle_Dir : LSR A : AND.b #$03 : TAX
     LDA.l Col21_BeetleDirFlip, X : ORA.b $06 : STA.b $06
     PLX
@@ -1834,7 +1839,7 @@ Col21_DrawBeetleOam:
   LDA.b #$00 : STA.b $0C
 .end_loop
   LDA.b $0C : CMP.b #$04 : BCS .end_pad
-  CPX.b #$06 : BCS .end_pad
+  CPX.b $0D : BCS .end_pad
   ; X: odd indices (+8 + dist), even indices (-dist)
   LDA.b $0C : BIT.b #$01 : BNE .es_right
     LDA.b $08 : CMP.b $0A : BCC .es_next
@@ -1873,7 +1878,7 @@ Col21_DrawBeetleOam:
   BRA .end_loop
 
 .end_pad
-  CPX.b #$06 : BCS .end_done
+  CPX.b $0D : BCS .end_done
   LDA.b #$F0 : STA.b $05
   LDA.b #$8D : JSR Col21_EmitOam8
   BRA .end_pad
@@ -1975,22 +1980,29 @@ pullpc
 Col21_DrawLensOam:
 {
   LDA.l Lens_Active : BNE + : RTS : +
+  REP #$20
+  LDA.w $0FE4 : CLC : ADC.w #$0018 : CMP.w #$0031
+  SEP #$20
+  BCC .alloc_full
+    ; Region C has < 6 free slots: degrade cleanly to 1-slot glint (or skip if full).
+    LDA.b #$01 : JSR Col21_AllocC_Clamped : BCS + : RTS : +
+    JSR Col21_GetLinkPrio : ORA.b #$08 : STA.b $06
+    LDX.b #$00 : LDY.b #$00
+    JSR Col21_DrawLensSlot0
+    CPX.b #$01 : BCS .slot0_done
+      LDA.b #$F0 : STA.b $05
+      LDA.b #$8D : JSR Col21_EmitOam8
+.slot0_done
+    RTS
+
+.alloc_full
   LDA.b #$18                    ; up to 6 shimmer markers (24 bytes)
   JSL !Col21_OamAllocC
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.l Col21_OamPrioTbl, X : ORA.b #$08 : STA.b $06 ; mystical pal 4
+  JSR Col21_GetLinkPrio : ORA.b #$08 : STA.b $06 ; mystical pal 4
   LDX.b #$00 : LDY.b #$00
 
-  ; Slot 0: subtle orbiting glint above Link confirming Lens active.
-  LDA.b $1A : LSR A : AND.b #$07 : PHX : TAX
-  LDA.l Col21_BobTbl, X : PLX : STA.b $07
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0004 : STA.b $00
-  LDA.b $20 : SEC : SBC.w #$0006 : STA.b $02
-  SEP #$20
-  JSR Col21_WorldToScreen : BCC .draw_extras
-  LDA.b $04 : CLC : ADC.b $07 : STA.b $04
-  LDA.b #$8D : JSR Col21_EmitOam8
+  ; Slot 0: subtle orbiting glint above Link confirming Lens active (16-bit clipped).
+  JSR Col21_DrawLensSlot0
 
 .draw_extras
   ; Arbitrate shared VRAM $4090 / tile $09: $07 = 0 iff free for Lens item reveal.
@@ -2007,8 +2019,7 @@ Col21_DrawLensOam:
   LDA.b $07 : BNE .reload_mystic
     LDA.b #$00 : STA.l Lens_RevealArtReady
 .reload_mystic
-  LDA.b $EE : AND.b #$03 : PHX : TAX
-  LDA.l Col21_OamPrioTbl, X : PLX : ORA.b #$08 : STA.b $06
+  JSR Col21_GetLinkPrio : ORA.b #$08 : STA.b $06
 
 .scan_hidden
   LDA.b #$0F : STA.b $0D
@@ -2179,8 +2190,9 @@ Col21_DrawTempestOam:
   BRL .draw_act3
 
 .draw_act1
-  LDA.b #$1C                    ; 7 OAM sprites (1 close harp + 6 rising helical sparkles)
-  JSL !Col21_OamAllocC
+  LDA.b #$07                    ; up to 7 OAM sprites (1 close harp + 6 rising helical sparkles)
+  JSR Col21_AllocC_Clamped : BCS + : RTS : +
+  PHA                           ; 1,S = allocated slot cap (1..7)
   LDX.b #$00 : LDY.b #$00
   LDA.l Tempest_Timer : LSR #3 : AND.b #$01
   JSR Col21_DrawCloseHarpOam
@@ -2194,6 +2206,7 @@ Col21_DrawTempestOam:
   SEP #$20
   LDA.b #$00 : STA.b $0C
 .a1_loop
+  TXA : CMP 1, S : BCS .a1_pad
   LDA.b $0C : CMP.b #$06 : BCS .a1_pad
   LDA.b #15 : STA.b $0D         ; 15 px horizontal spiral radius
   LDA.b #5  : STA.b $0E         ; 5 px vertical perspective radius
@@ -2206,16 +2219,18 @@ Col21_DrawTempestOam:
   INC.b $0C
   BRA .a1_loop
 .a1_pad
-  CPX.b #$07 : BCS .a1_done
+  TXA : CMP 1, S : BCS .a1_done
   LDA.b #$F0 : STA.b $05
   LDA.b #$8D : JSR Col21_EmitOam8
   BRA .a1_pad
 .a1_done
+  PLA
   RTS
 
 .draw_act2
-  LDA.b #$1C                    ; 7 OAM sprites (1 close glowing harp + 6 converging motes)
-  JSL !Col21_OamAllocC
+  LDA.b #$07                    ; up to 7 OAM sprites (1 close glowing harp + 6 converging motes)
+  JSR Col21_AllocC_Clamped : BCS + : RTS : +
+  PHA                           ; 1,S = allocated slot cap (1..7)
   LDX.b #$00 : LDY.b #$00
   LDA.l Tempest_Timer : LSR #2 : AND.b #$01
   JSR Col21_DrawCloseHarpOam
@@ -2226,6 +2241,7 @@ Col21_DrawTempestOam:
   SEP #$20
   LDA.b #$00 : STA.b $0C
 .a2_loop
+  TXA : CMP 1, S : BCS .a2_pad
   LDA.b $0C : CMP.b #$06 : BCS .a2_pad
   LDA.l Tempest_Timer : CLC : ADC.b #$06
   STA.b $0D : STA.b $0E         ; 42 -> 7 px smooth radial convergence over 36f
@@ -2238,11 +2254,12 @@ Col21_DrawTempestOam:
   INC.b $0C
   BRA .a2_loop
 .a2_pad
-  CPX.b #$07 : BCS .a2_done
+  TXA : CMP 1, S : BCS .a2_done
   LDA.b #$F0 : STA.b $05
   LDA.b #$8D : JSR Col21_EmitOam8
   BRA .a2_pad
 .a2_done
+  PLA
   RTS
 
 .draw_act3
@@ -2250,106 +2267,21 @@ Col21_DrawTempestOam:
   BRL .draw_vortex
 
 .draw_pillars
-  ; Staggered descending sky-to-ground forked lightning pillars (15 sprites = $3C B).
-  LDA.b #$3C
-  JSL !Col21_OamAllocC
-  LDX.b #$00 : LDY.b #$00
-  LDA.b #$00 : STA.b $0C        ; bolt index c = 0..Tempest_BoltCount-1
-.pil_bolt_loop
-  LDA.b $0C : CMP.l Tempest_BoltCount : BCC + : BRL .pil_pad : +
-  CPX.b #$0F : BCC + : BRL .pil_pad : +
-
-  ; Stagger: elapsed = (60 - Tempest_Timer) - c*2; skip until >= 0.
-  LDA.b $0C : ASL A : STA.b $0E
-  LDA.b #!Col21_TempestStrike : SEC : SBC.l Tempest_Timer
-  SEC : SBC.b $0E : BCS + : BRL .pil_bolt_next : +
-  LSR A : INC A
-  CMP.b #$05 : BCC + : LDA.b #$04 : +
-  STA.b $0E                     ; $0E = max descending segments (1..4)
-
-  LDA.b $0C : ASL #2 : PHX : TAX
-  LDA.l Tempest_Bolt0XLo, X : STA.b $00
-  LDA.l Tempest_Bolt0XHi, X : STA.b $01
-  LDA.l Tempest_Bolt0YLo, X : STA.b $02
-  LDA.l Tempest_Bolt0YHi, X : STA.b $03
-  PLX
-  JSR Col21_WorldToScreen : BCS + : BRL .pil_bolt_next : +
-    LDA.b $04 : STA.b $08 : STZ.b $09 ; $08/$09 = 16-bit target_sx
-    LDA.b $05 : STA.b $0A : STZ.b $0B ; $0A/$0B = 16-bit target_sy
-
-    ; Once bolt reaches ground (4 segments), draw ground starburst $B7!
-    LDA.b $0E : CMP.b #$04 : BCC .pil_segs
-      LDA.b $08 : CLC : ADC.b #$04 : CMP.b #$F8 : BCS .pil_segs
-        STA.b $04
-        LDA.b $0A : CLC : ADC.b #$02
-        CMP.b #$2A : BCC .pil_segs
-        CMP.b #$E0 : BCS .pil_segs
-        STA.b $05
-        LDA.b $1A : AND.b #$02 : BEQ .base_cyan
-          LDA.b #$32 : BRA .base_emit
-.base_cyan
-          LDA.b #$34
-.base_emit
-        STA.b $06
-        LDA.b #$B7 : JSR Col21_EmitOam8
-
-.pil_segs
-    LDA.b #$00 : STA.b $0F        ; segment index s = 0..$0E-1 (top-down!)
-.seg_loop
-    CPX.b #$0F : BCS .pil_bolt_next
-    LDA.b $0F : CMP.b $0E : BCS .pil_bolt_next
-    ASL A : PHX : TAX
-    REP #$20
-    LDA.b $0A : CLC : ADC.l Tempest_SegOffY, X
-    CMP.w #$002A : BCC .seg_skip16
-    CMP.w #$00E0 : BCS .seg_skip16
-    SEP #$20
-    PLX
-    STA.b $05
-    LDA.b $08 : STA.b $04
-    LDA.b $1A : LSR A : EOR.b $0F : EOR.b $0C : AND.b #$01 : BEQ .seg_noflip
-      LDA.b #$74 : STA.b $06
-      LDA.b $04 : CMP.b #$F6 : BCS .seg_emit
-        INC.b $04
-        BRA .seg_emit
-.seg_noflip
-      LDA.b #$34 : STA.b $06
-      LDA.b $04 : BEQ .seg_emit
-        DEC.b $04
-.seg_emit
-    LDA.b #$09 : JSR Col21_EmitOam16
-    BRA .seg_next
-.seg_skip16
-    SEP #$20
-    PLX
-.seg_next
-    INC.b $0F
-    BRA .seg_loop
-
-.pil_bolt_next
-  INC.b $0C
-  BRL .pil_bolt_loop
-
-.pil_pad
-  CPX.b #$0F : BCS .pil_done
-  LDA.b #$F0 : STA.b $05
-  LDA.b #$8D : JSR Col21_EmitOam8
-  BRA .pil_pad
-.pil_done
-  RTS
+  JMP Col21_DrawTempestPillars_Bank69Tail
 
 .draw_vortex
-  ; Ground bursts (Timer 33..20) + 6-orb rotating expanding storm vortex (12 sprites = $30 B).
-  LDA.b #$30
-  JSL !Col21_OamAllocC
+  ; Ground bursts (Timer 33..20) + 6-orb rotating expanding storm vortex (up to 12 sprites).
+  LDA.b #$0C
+  JSR Col21_AllocC_Clamped : BCS + : RTS : +
+  PHA                           ; 1,S = allocated slot cap (1..12)
   LDX.b #$00 : LDY.b #$00
 
   LDA.l Tempest_Timer : CMP.b #20 : BCC .vx_ring
     LDA.b #$00 : STA.b $0C
 .br_loop
     LDA.b $0C : CMP.l Tempest_BoltCount : BCS .vx_ring
-    CPX.b #$0C : BCS .vx_ring
-    ASL #2 : PHX : TAX
+    TXA : CMP 1, S : BCS .vx_ring
+    LDA.b $0C : ASL #2 : PHX : TAX
     LDA.l Tempest_Bolt0XLo, X : STA.b $00
     LDA.l Tempest_Bolt0XHi, X : STA.b $01
     LDA.l Tempest_Bolt0YLo, X : STA.b $02
@@ -2368,7 +2300,7 @@ Col21_DrawTempestOam:
   JSR Col21_LinkCenterScreen16
   LDA.b #$00 : STA.b $0C
 .vx_loop
-  CPX.b #$0C : BCS .vx_pad
+  TXA : CMP 1, S : BCS .vx_pad
   LDA.b $0C : CMP.b #$06 : BCS .vx_pad
   LDA.l Tempest_RingRad : STA.b $0D : STA.b $0E
   PHX : TAX
@@ -2380,11 +2312,12 @@ Col21_DrawTempestOam:
   BRA .vx_loop
 
 .vx_pad
-  CPX.b #$0C : BCS .vx_done
+  TXA : CMP 1, S : BCS .vx_done
   LDA.b #$F0 : STA.b $05
   LDA.b #$8D : JSR Col21_EmitOam8
   BRA .vx_pad
 .vx_done
+  PLA
   RTS
 }
 
@@ -2780,8 +2713,7 @@ Col21_DrawLensWispAndChests:
   JSR Lens_DrawChestXRay_V25
   JSR Lens_DrawPotSecrets
   JSR Lens_DrawBombableFloors
-  LDA.b $EE : AND.b #$03 : PHX : TAX
-  LDA.l Col21_OamPrioTbl, X : PLX : ORA.b #$08 : STA.b $06
+  JSR Col21_GetLinkPrio : ORA.b #$08 : STA.b $06
   JMP Lens_DrawSecretGlints
 }
 
@@ -2878,6 +2810,98 @@ Lens_SecretGlintTable:
   db $01 : dw $0065, !LensHole65_WorldX, !LensHole65_WorldY, $0000, $00 ; Kalyxo Prison Cell ($65) north wall Minish hole (entry)
   db $01 : dw $0065, $0A44, $0CE4, $0000, $00 ; Kalyxo Prison Cell ($65) west cell Minish hole (exit)
   db $FF
+
+; =============================================================================
+; 12B. BOUNDED OAM HELPERS (BANK $69 MAIN SLICE, SAME BANK AS TEMPEST PILLARS)
+; =============================================================================
+; Resolve Link's finalized BG priority ($65 & $30), falling back to $EE table when $65==0.
+; Entry/Exit: M8/X8, DBR=$7E. Preserves X, Y. Returns priority bits ($10/$20/$30) in A.
+Col21_GetLinkPrio:
+{
+  LDA.b $65 : AND.b #$30 : BNE .done
+    PHX
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l Col21_OamPrioTbl, X
+    PLX
+.done
+  RTS
+}
+
+; Clamped Region C allocator: allocates min(A_slots, ($0030 - $0FE4) >> 2) slots via !Col21_OamAllocC.
+; Entry: M8/X8, DBR=$7E, A = desired slot count (1..12).
+; Exit:  M8/X8, A = actual allocated slot count (0..desired), C=1 if >0 else C=0.
+Col21_AllocC_Clamped:
+{
+  PHA                           ; 1,S = desired slots
+  REP #$20
+  LDA.w #$0030 : SEC : SBC.w $0FE4
+  BMI .zero16
+  BEQ .zero16
+  LSR #2                        ; avail_slots (1..12)
+  SEP #$20
+  CMP 1, S : BCC .use_avail
+    PLA : BRA .do_alloc
+.use_avail
+  TAX : PLA : TXA
+.do_alloc
+  PHA
+  ASL #2
+  JSL !Col21_OamAllocC
+  PLA
+  SEC : RTS
+.zero16
+  SEP #$20
+  PLA
+  LDA.b #$00
+  CLC : RTS
+}
+
+; 16-bit signed ($08 + s8(A), $09 + s8($05)) clipped to [0..247] x [$2A..$DF].
+; In: M8/X8, DBR=$7E, $08=base_sx, $09=base_sy, A=s8(dx), $05=s8(dy).
+; Out: C=1 ($04=sx, $05=sy) or C=0 (clipped). Clobbers $00..$03; preserves X, Y, $06..$0F.
+Col21_BeetleAddOffsetXY:
+{
+  STA.b $00
+  LDA.b $05 : STA.b $02
+  REP #$20
+  LDA.b $00 : AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  STA.b $00
+  LDA.b $08 : AND.w #$00FF : CLC : ADC.b $00
+  CMP.w #$00F8 : BCS .off16
+  STA.b $00
+  LDA.b $02 : AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  STA.b $02
+  LDA.b $09 : AND.w #$00FF : CLC : ADC.b $02
+  CMP.w #$002A : BCC .off16
+  CMP.w #$00E0 : BCS .off16
+  SEP #$20
+  STA.b $05
+  LDA.b $00 : STA.b $04
+  SEC : RTS
+.off16
+  SEP #$20
+  CLC : RTS
+}
+
+; Emit Lens Slot 0 orbiting glint above Link with signed 16-bit X clip (no edge wrap).
+; In/Out: M8/X8, DBR=$7E, $06=attr, X/Y=OAM cursors.
+Col21_DrawLensSlot0:
+{
+  LDA.b $1A : LSR A : AND.b #$07 : PHX : TAX
+  LDA.l Col21_BobTbl, X : PLX
+  REP #$20
+  AND.w #$00FF
+  BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.b $22 : CLC : ADC.w #$0004 : STA.b $00
+  LDA.b $20 : SEC : SBC.w #$0006 : STA.b $02
+  SEP #$20
+  JSR Col21_WorldToScreen : BCC .done
+  LDA.b #$8D : JSR Col21_EmitOam8
+.done
+  RTS
+}
 
 ; Opt-in indoor Lens table: [dw room_id, db mode] terminated by $FFFF.
 ; Kept immediately before Col21Items_Bank69End so test/preview harnesses can append entries.
@@ -3178,8 +3202,7 @@ Lens_EmitRevealedItem:
   RTS
 .fallback
   CPX.b #$06 : BCS .done
-  LDA.b $EE : AND.b #$03 : PHX : TAX
-  LDA.l Col21_OamPrioTbl, X : PLX : ORA.b #$08 : STA.b $06
+  JSR Col21_GetLinkPrio : ORA.b #$08 : STA.b $06
   LDA.b #$8D : JSR Col21_EmitOam8
 .done
   RTS
@@ -3264,8 +3287,7 @@ Lens_DrawChestXRay_V25:
     JSR Lens_EmitRevealedItem
     BRA .c_next
 .c_fallback_pop
-  LDA.b $EE : AND.b #$03 : PHX : TAX
-  LDA.l Col21_OamPrioTbl, X : PLX : ORA.b #$08 : STA.b $06
+  JSR Col21_GetLinkPrio : ORA.b #$08 : STA.b $06
   JSR Col21_WorldToScreen : BCC .c_miss_pop
   PLA
   BMI .c_big_tile
@@ -3541,6 +3563,169 @@ Lens_ChestGame100Roll:
   JSL $0DBA71
   AND.b #$0F
   JML $01EF08
+}
+
+; =============================================================================
+; 13B. TEMPEST PILLAR 2-BATCH RENDERER (BANK $69 TAIL)
+; =============================================================================
+; Open Batch 2 for remaining Tempest Pillar slots ($0D > 0) without overflowing Region C.
+; Uses Region C only while $0FE4 + rem*4 <= $0030; on real SNES (Region C full), uses free
+; Region A tail ($0FE0 < $0170) strictly after Boss/Sprite OAM, else returns C=0.
+; Entry/Exit: M8/X8, DBR=$7E. Preserves $00..$06, $08..$0C, $0E..$0F. Sets $07=cap, X=0, Y=0, $0D=0.
+Col21_PillarOpenBatch2:
+{
+  LDA.b $0D : BNE .have_rem
+    CLC : RTS
+.have_rem
+  STZ.b $0D
+  PHA                           ; 3,S after $0E/$0F push
+  REP #$20
+  LDA.b $0E : PHA               ; preserve $0E/$0F across $0DBA80/$0DBA88
+  LDA 3, S : AND.w #$00FF : ASL #2
+  CLC : ADC.w $0FE4 : CMP.w #$0031
+  SEP #$20
+  BCS .try_region_a
+    LDA 3, S : ASL #2
+    JSL !Col21_OamAllocC
+    REP #$20 : PLA : STA.b $0E : SEP #$20
+    PLA : STA.b $07
+    LDX.b #$00 : LDY.b #$00
+    SEC : RTS
+.try_region_a
+  REP #$20
+  LDA.w #$0170 : SEC : SBC.w $0FE0
+  BMI .fail16
+  BEQ .fail16
+  LSR #2
+  SEP #$20
+  CMP 3, S : BCC .use_avail_a
+    LDA 3, S
+.use_avail_a
+  STA.b $07
+  ASL #2
+  JSL $0DBA80
+  REP #$20 : PLA : STA.b $0E : SEP #$20
+  PLA
+  LDX.b #$00 : LDY.b #$00
+  SEC : RTS
+.fail16
+  PLA : STA.b $0E
+  SEP #$20
+  PLA
+  CLC : RTS
+}
+
+Col21_PillarEnsureSlot:
+{
+  CPX.b $07 : BCS .need_b2
+    SEC : RTS
+.need_b2
+  JMP Col21_PillarOpenBatch2
+}
+
+; Staggered descending sky-to-ground forked lightning pillars (up to 15 sprites across 2 bounded batches).
+Col21_DrawTempestPillars_Bank69Tail:
+{
+  LDA.b #12 : JSR Col21_AllocC_Clamped
+  STA.b $07                     ; Batch 1 cap (0..12)
+  LDA.b #15 : SEC : SBC.b $07 : STA.b $0D ; remaining slots for Batch 2 (3..15)
+  LDX.b #$00 : LDY.b #$00
+  LDA.b $07 : BNE .have_b1
+    JSR Col21_PillarOpenBatch2 : BCS .have_b1
+      RTS
+.have_b1
+  LDA.b #$00 : STA.b $0C        ; bolt index c = 0..Tempest_BoltCount-1
+.pil_bolt_loop
+  LDA.b $0C : CMP.l Tempest_BoltCount : BCC + : BRL .pil_pad : +
+
+  ; Stagger: elapsed = (60 - Tempest_Timer) - c*2; skip until >= 0.
+  LDA.b $0C : ASL A : STA.b $0E
+  LDA.b #!Col21_TempestStrike : SEC : SBC.l Tempest_Timer
+  SEC : SBC.b $0E : BCS + : BRL .pil_bolt_next : +
+  LSR A : INC A
+  CMP.b #$05 : BCC + : LDA.b #$04 : +
+  STA.b $0E                     ; $0E = max descending segments (1..4)
+
+  LDA.b $0C : ASL #2 : PHX : TAX
+  LDA.l Tempest_Bolt0XLo, X : STA.b $00
+  LDA.l Tempest_Bolt0XHi, X : STA.b $01
+  LDA.l Tempest_Bolt0YLo, X : STA.b $02
+  LDA.l Tempest_Bolt0YHi, X : STA.b $03
+  PLX
+  JSR Col21_WorldToScreen : BCS + : BRL .pil_bolt_next : +
+    LDA.b $04 : STA.b $08 : STZ.b $09
+    LDA.b $05 : STA.b $0A : STZ.b $0B
+
+    ; Once bolt reaches ground (4 segments), draw ground starburst $B7!
+    LDA.b $0E : CMP.b #$04 : BCC .pil_segs
+      LDA.b $08 : CLC : ADC.b #$04 : CMP.b #$F8 : BCS .pil_segs
+        STA.b $04
+        LDA.b $0A : CLC : ADC.b #$02
+        CMP.b #$2A : BCC .pil_segs
+        CMP.b #$E0 : BCS .pil_segs
+        STA.b $05
+        LDA.b $1A : AND.b #$02 : BEQ .base_cyan
+          LDA.b #$32 : BRA .base_emit
+.base_cyan
+          LDA.b #$34
+.base_emit
+        STA.b $06
+        JSR Col21_PillarEnsureSlot : BCC .pil_pad
+        LDA.b #$B7 : JSR Col21_EmitOam8
+
+.pil_segs
+    LDA.b #$00 : STA.b $0F      ; segment index s = 0..$0E-1 (top-down!)
+.seg_loop
+    LDA.b $0F : CMP.b $0E : BCS .pil_bolt_next
+    ASL A : PHX : TAX
+    REP #$20
+    LDA.b $0A : CLC : ADC.l Tempest_SegOffY, X
+    CMP.w #$002A : BCC .seg_skip16
+    CMP.w #$00E0 : BCS .seg_skip16
+    SEP #$20
+    PLX
+    STA.b $05
+    LDA.b $08 : STA.b $04
+    LDA.b $1A : LSR A : EOR.b $0F : EOR.b $0C : AND.b #$01 : BEQ .seg_noflip
+      LDA.b #$74 : STA.b $06
+      LDA.b $04 : CMP.b #$F6 : BCS .seg_emit
+        INC.b $04
+        BRA .seg_emit
+.seg_noflip
+      LDA.b #$34 : STA.b $06
+      LDA.b $04 : BEQ .seg_emit
+        DEC.b $04
+.seg_emit
+    JSR Col21_PillarEnsureSlot : BCC .pil_pad
+    LDA.b #$09 : JSR Col21_EmitOam16
+    BRA .seg_next
+.seg_skip16
+    SEP #$20
+    PLX
+.seg_next
+    INC.b $0F
+    BRA .seg_loop
+
+.pil_bolt_next
+  INC.b $0C
+  BRL .pil_bolt_loop
+
+.pil_pad
+  CPX.b $07 : BCS .pil_chk_mock_b2
+  LDA.b #$F0 : STA.b $05
+  LDA.b #$8D : JSR Col21_EmitOam8
+  BRA .pil_pad
+.pil_chk_mock_b2
+  LDA.b $0D : BEQ .pil_done
+  REP #$20
+  AND.w #$00FF : ASL #2 : CLC : ADC.w $0FE4
+  CMP.w #$0031
+  SEP #$20
+  BCS .pil_done
+  JSR Col21_PillarOpenBatch2 : BCC .pil_done
+  BRA .pil_pad
+.pil_done
+  RTS
 }
 
 LensReveal_Bank69End:

@@ -38,6 +38,11 @@ assert read4($00F870) == $E201248D && read2($00F874) == $6B20, "Unexpected bytes
 ; Module0E_00_Nothing, a RunInterface table target; it must stay intact.
 JML Manta_FinishNmiScroll
 assert pc() == $00F874
+
+org $028852 ; @hook module=Sprites name=Manta_PreLinkOam_Long kind=jsl target=Manta_PreLinkOam_Long expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+assert read4($028852) == $0DA18E22, "Unexpected bytes at $02:8852 LinkOAM_Main call"
+JSL Manta_PreLinkOam_Long|$800000
+assert pc() == $028856
 pullpc
 
 pushpc
@@ -250,7 +255,10 @@ Manta_BehindId:
 {
   LDA.l Manta_RideState : BNE .out
   LDA.b $24 : DEC A : BMI .none        ; $24 = 1..$7F: in the air (Cape)
+    LDA.l Manta_HP+1 : BEQ .pad        ; Gale down: keep Cloud Pad behind jumping Link
     LDA.b #$02 : RTS
+  .pad
+    LDA.b #$03 : RTS
   .none
   LDA.b #$00
   .out

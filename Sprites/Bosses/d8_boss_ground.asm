@@ -186,6 +186,8 @@ Manta_RunFinale_Long:
     RTL
   .heart
   LDA.b #$01 : STA.l Manta_Sanctuary
+  LDA.b $1C : AND.b #$FD : STA.b $1C   ; Mother gone: hide BG2 before $0122 restores
+  LDA.b $1D : AND.b #$FD : STA.b $1D
   STZ.w $02E4                          ; vanilla releases Link when the heart spawns
   JSL BossFx_Release|$800000                   ; sky stays gold; HDMA ch6 + mosaic off before the ceremony
   LDA.b #$00 : STA.l BossKit_Quake     ; no quake ticker after this: drop any shake offset
@@ -199,10 +201,17 @@ Manta_RunFinale_Long:
 ; Action 5: Link waits on the Sanctuary Cloud while the heart and the falling
 ; 8th Essence (aimed at Link, Dungeons/sky_d8_award.asm) land on him. Once the
 ; essence is owned the native ceremony draws the cloud; BG2 (the Mother's
-; layer) is switched off so the native scroll cannot bring her back.
+; layer) stays off so $0122 can sit at Manta_OriginY ($1200) for vanilla
+; Ancilla3E_RisingCrystal ($08:CC19 SBC.w $0122 < #$0049) without bringing her back.
 Manta_RunHold_Long:
 {
   JSL Manta_SyncOpenSkyFrame_Long|$800000
+  LDA.b $1C : AND.b #$FD : STA.b $1C
+  LDA.b $1D : AND.b #$FD : STA.b $1D
+  REP #$20
+  LDA.l Manta_OriginY
+  STA.l Manta_Bg2Vofs : STA.w $0122
+  SEP #$20
   LDA.l Crystals : AND.b #!Crystal_D8_Sky : BNE .done
     REP #$20
     LDA.l Manta_IslandX : STA.b $22
@@ -226,8 +235,12 @@ Manta_RunHold_Long:
     PLX
     RTL
   .done
-  LDA.b $1C : AND.b #$FD : STA.b $1C
-  LDA.b $1D : AND.b #$FD : STA.b $1D
+  ; Ancilla3E_RisingCrystal is done (Crystals bit 7 set); restore BG2 VOFS to
+  ; the blank row ($0180) before Module07_18 re-enables BG2 ($1C = $16) so the
+  ; defeated Mother cannot reappear behind the 8th Essence Ring Ceremony.
+  REP #$20
+  LDA.w #$0180 : STA.l Manta_Bg2Vofs : STA.w $0122
+  SEP #$20
   STZ.w SprState, X
   RTL
 }
