@@ -5,7 +5,6 @@
 ; Capture/Reclaim/CompleteEscape return C=1 only when a transaction committed.
 ; The receipt hook only arms the later hall ambush and retains Farore's callout.
 
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 ; Ancilla22_ItemReceipt .check_if_hp, native M8/X8, X=item ancilla slot.
 ; Chest receipts bypass .not_in_water; this common completion runs after text.
@@ -25,11 +24,11 @@ Oracle_PrisonSequence_PostMeadowBlade:
   RTL
 }
 
-; Shared room-$58 ambush-pending latch (internal M8 helper, caller checked
+; Shared room-$56 ambush-pending latch (internal M8 helper, caller checked
 ; D3Prison_InDungeon). Preserves X/Y/DB; returns C=1 if AmbushPending was armed.
 D3Prison_TryArmPendingAmbush:
 {
-  LDA.l $7E00A0 : CMP.b #$58 : BNE .no
+  LDA.l $7E00A0 : CMP.b #$56 : BNE .no
   LDA.l CastleAmbushFlags
   AND.b #!CastleAmbush_HasBeenCaptured|!CastleAmbush_HasEscaped|!CastleAmbush_BladeReclaimed|!CastleAmbush_AmbushPending
   BNE .no
@@ -42,8 +41,8 @@ D3Prison_TryArmPendingAmbush:
   RTS
 }
 
-; Direct pickup entry point for the room-$58 TL sword sprite/pedestal actor
-; alongside Ancilla22_ItemReceipt. Grants Meadow Blade (Sword=$02, preserving
+; Direct pickup entry point for a room-$56 blade actor alongside
+; Ancilla22_ItemReceipt. Unused while the blade is the $56 big chest. Grants Meadow Blade (Sword=$02, preserving
 ; higher story swords) and arms !CastleAmbush_AmbushPending cleanly.
 ; Native mode, DP=0; preserves X/Y, DB and M/X. Returns C=1 when armed.
 D3Prison_PickupMeadowBlade:
@@ -81,7 +80,7 @@ D3Prison_Capture:
   PHP
   SEP #$20
   JSR D3Prison_InPlayerControl : BCC .no
-  LDA.l $7E00A0 : CMP.b #$58 : BNE .no
+  LDA.l $7E00A0 : CMP.b #$56 : BNE .no
   LDA.l CastleAmbushFlags : AND.b #$0F
   CMP.b #!CastleAmbush_AmbushPending : BNE .no
   LDA.l Sword : BEQ .no : CMP.b #$05 : BCS .no
@@ -202,4 +201,3 @@ org $08C43B ; @hook module=Dungeons name=Oracle_PrisonSequence_PostMeadowBlade k
 assert pc() == $08C441
 pullpc
 
-endif

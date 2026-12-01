@@ -344,7 +344,7 @@ incsrc "Sprites/Objects/deku_leaf.asm"
 incsrc "Sprites/Objects/portal_sprite.asm"
 %log_end("portal_sprite", !LOG_SPRITES)
 
-; impa moved to free Bank $2F tail ($2FF600-$2FFDFF) for Bank $31 headroom.
+; impa lives in the Bank $2E far tail ($2EA800-$2EAFFF) for Bank $31 headroom.
 
 %log_start("poltergeist", !LOG_SPRITES)
 incsrc "Sprites/Enemies/poltergeist.asm"
@@ -389,7 +389,7 @@ incsrc "Sprites/NPCs/garo.asm"
 ; Unconditional Darknut weapon publication; DBR remains bank $30.
 incsrc "Sprites/Enemies/darknut_weapon_hitbox.asm"
 
-; business_scrub_shield moved to free Bank $2F tail ($2FF600-$2FFDFF) for Bank $31 headroom.
+; business_scrub_shield lives in the Bank $2E far tail ($2EA800-$2EAFFF) for Bank $31 headroom.
 
   ; Room $78 key-after-Lanmolas hook + helper macros used by lanmola.asm.
   incsrc "Sprites/Bosses/lanmola_room78.asm"
@@ -614,30 +614,31 @@ incsrc "Sprites/NPCs/lost_woods_squirrel.asm"
 %log_end("lost_woods_squirrel", !LOG_SPRITES)
 
 ; Giant Helmet ChuChu Miniboss ($05 sub $01..$03) & Helmet ChuChu Gust/Slot helpers
-; (relocated off tight Banks $31/$32 into free Bank $2F tail $2FEC00-$2FF5FF;
-; < $40 WRAM mirror, 0 ZScream overlap, 0 bank overlap).
+; in the Bank $2B tail after Dream Entry FX ($2BF600-$2BFFFF). The code runs
+; with DBR = its own bank (PHK : PLB), so the bank must stay < $40 to mirror
+; low WRAM. It left Bank $2F so expanded messages own $2F8026-$2FFDFF alone.
 pushpc
-org $2FEC00
+org $2BF600
 GiantHelmetChuchu_CodeStart:
 %log_start("giant_helmet_chuchu", !LOG_SPRITES)
 incsrc "Sprites/Enemies/giant_helmet_chuchu.asm"
 %log_end("giant_helmet_chuchu", !LOG_SPRITES)
 GiantHelmetChuchu_CodeEnd:
-assert pc() <= $2FF600, "Giant Helmet ChuChu exceeded Bank $2F slice ($2FEC00-$2FF5FF)"
+assert pc() <= $2C0000, "Giant Helmet ChuChu exceeded Bank $2B slice ($2BF600-$2BFFFF)"
 pullpc
 
-; Relocated from tight Bank $31 into free Bank $2F tail immediately after
-; Manhandla_Bank2FHelpersEnd before Core/progression.asm ($2FFE00).
+; Relocated from tight Bank $31 into the Bank $2E far tail immediately after
+; Manhandla_FarHelpersEnd ($2EA800-$2EAFFF, below D7 Farore at $2EB000).
 ; Both files are bank-neutral (JSL/RTL/JML only, low WRAM mirror, no JSR).
 pushpc
-org Manhandla_Bank2FHelpersEnd ; @manifest-org-bank=$2F
-Bank2F_Act1Tail_Start:
+org Manhandla_FarHelpersEnd ; @manifest-org-bank=$2E
+Act1FarTail_Start:
 %log_start("impa", !LOG_SPRITES)
 incsrc "Sprites/NPCs/impa.asm"
 %log_end("impa", !LOG_SPRITES)
 incsrc "Sprites/Enemies/business_scrub_shield.asm"
-Bank2F_Act1Tail_End:
-assert pc() <= $2FFE00, "Bank $2F Act I tail exceeded $2FF600-$2FFDFF"
+Act1FarTail_End:
+assert pc() <= $2EB000, "Bank $2E far tail exceeded $2EA800-$2EAFFF (D7 Farore owns $2EB000)"
 pullpc
 
 ; The mantle branches on Z with an 8-bit accumulator. Keep the full room

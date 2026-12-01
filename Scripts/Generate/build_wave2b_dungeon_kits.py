@@ -40,6 +40,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import build_d6_goron_kits as d6b  # noqa: E402
 import build_wave1_dungeon_kits as w1  # noqa: E402
 import gen_wall_profiles as gwp  # noqa: E402
+import interiors_mc_common as imc  # noqa: E402
 import lz2  # noqa: E402
 import mc_dungeon_kit as mck  # noqa: E402
 import sheet_codec  # noqa: E402
@@ -533,6 +534,7 @@ def _build_walls_for_kit(
     allowed_wall_chars: set[int] | None = None,
     include_lower_and_diags: bool = True,
     include_lower_diags: bool = True,
+    trim_tile_type: int = 0x01,
 ) -> dict[str, list[str]]:
     ln, ls, lw, le = _compact_lower_ledges(wn, ws, ww, we)
     floor_tile = [[3] * 8 for _ in range(8)]
@@ -559,7 +561,9 @@ def _build_walls_for_kit(
     words["061"] = reg_block(ww, 5, lambda r, c: 0x00 if c == 3 else 0x01, col_major=False)
     words["062"] = reg_block(we, 5, lambda r, c: 0x00 if c == 0 else 0x01, col_major=False)
 
-    solid_w = alloc.alloc_tile([[4] * 8 for _ in range(8)], 5, "wall", wall_slots, tile_type=0x01, allowed_chars=allowed_wall_chars)
+    # 034/071 are vanilla carpet trim: floor in rooms that use it as a dais rim (D3 $56
+    # Meadow Blade chest), so kits with such rooms pass trim_tile_type=0x00.
+    solid_w = alloc.alloc_tile([[4] * 8 for _ in range(8)], 5, "wall", wall_slots, tile_type=trim_tile_type, allowed_chars=allowed_wall_chars)
     words["034"] = [solid_w]
     words["071"] = [solid_w]
 
@@ -777,6 +781,15 @@ def _write_dfr1_pair(
 ) -> int:
     dfr_dir = MC_KITS_DIR / dfr_subdir
     dfr_dir.mkdir(parents=True, exist_ok=True)
+    # Inter-room stairs: the kit's own Passage_N frame around the vanilla stair
+    # interiors (the md01 stair crops read as a flat slab / mismatched jambs).
+    # The crop tiles stay allocated so tile numbering is unchanged.
+    pas_l, up_l, dn_l = f"{prefix}_Passage_N", f"{prefix}_StairUp_N", f"{prefix}_StairDown_N"
+    if pas_l in stamps_asm and up_l in stamps_asm and dn_l in stamps_asm:
+        up_w, dn_w = imc.vanilla_stair_words(stamps_asm[pas_l])
+        for lab, words in ((up_l, up_w), (dn_l, dn_w)):
+            stamps_asm[lab] = words
+            stamps_json[lab] = {**stamps_json[lab], "words": words}
     native_patterns: dict[str, str] = {}
     for off_hex, base_stamp in native_offsets.items():
         # Alias Steelshutter_* directly to Shutter_* to save 192 B/set cleanly
@@ -938,7 +951,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     c_we = _crop_sheet(mc01, 192, 96, 4, 2, MC01_WALL_RGB, hflip=True)
     c_words = _build_walls_for_kit(
         castle_alloc, c_wn, c_ws, c_ww, c_we, (1, 2, 0), floor_pal_idx=3,
-        include_lower_diags=False,
+        include_lower_diags=False, trim_tile_type=0x00,
     )
 
     # Castle doors: genuine minish_castle_01.png crimson arched doors + upright locks/bars + Grandexit_S

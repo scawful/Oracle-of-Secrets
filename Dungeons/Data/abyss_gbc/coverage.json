@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "styles_sha256": "8c1d9b7314ed6abceed312b615d512246223d060d6eb05518a55a9fe8a2a36e5",
+ "styles_sha256": "f72e3e68444a76cebfd0d96d4b621d68dc05977916a4b4a72f54910e89eaa12c",
  "streams": [
   "onox.00",
   "onox.01",
@@ -4486,6 +4486,9 @@
       "046",
       "047",
       "048",
+      "049",
+      "04A",
+      "04B",
       "04D",
       "04E",
       "050",
@@ -4511,7 +4514,7 @@
       "07D",
       "07E"
      ],
-     "posterized_chars": 33,
+     "posterized_chars": 30,
      "stream": "cave.03"
     },
     "12": {
@@ -4544,6 +4547,7 @@
       "099",
       "09A",
       "09B",
+      "09C",
       "09E",
       "09F",
       "0A2",
@@ -4566,7 +4570,7 @@
       "0BE",
       "0BF"
      ],
-     "posterized_chars": 17,
+     "posterized_chars": 16,
      "stream": "cave.12"
     },
     "0B": {

@@ -211,11 +211,7 @@ IntroPatrol_GuardContact:
       CLC : RTL
     +
   endif
-  if !ENABLE_D3_PRISON_SEQUENCE == 1
-    JML Guard_CheckDamageToLink_CaptureWrapper
-  else
-    JML IntroPatrol_CheckDamageToLink
-  endif
+  JML Guard_CheckDamageToLink_CaptureWrapper
 
   .patrol
   LDA.w $031F : ORA.w $037B : PHA                       ; 0 = Link can be hurt

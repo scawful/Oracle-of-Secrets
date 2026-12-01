@@ -1,7 +1,6 @@
 ; A pending hall arrest cannot be skipped by leaving while the sprite pool
 ; lacks two guard slots. Reload the hall before the outdoor loader starts.
 ; No capture/ownership write, new RAM, or manipulation of return addresses.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 ; Module08_00_LoadProperties, native M8/X8, DB02, DP0.
 ; C=1: caller's local RTS aborts this submodule after preparing Module05.
@@ -14,7 +13,7 @@ D3Prison_PendingExitGate:
   LDA.b $10 : CMP.b #$08 : BNE .native
   LDA.b $11 : BNE .native
   JSR D3Prison_InDungeon : BCC .native
-  LDA.b $A0 : CMP.b #$58 : BNE .native
+  LDA.b $A0 : CMP.b #$56 : BNE .native
   JSL D3Prison_ShouldResumeHall : BCC .native
 
   ; The old indoor room and dungeon still exist. Keep opened chests/doors
@@ -23,7 +22,7 @@ D3Prison_PendingExitGate:
   JSL $02A1C7 ; SaveDungeonKeys (no mirror fade or inventory side effects)
 
   LDA.b #$01 : STA.w $010A ; do not recache interior coordinates as outdoors
-  LDA.b #$2A : STA.w $010E ; room58 entrance, pending arrest retained
+  LDA.b #$28 : STA.w $010E ; normal room56 south entrance, pending retained
   STZ.w $010F
   STZ.w $04AA : STZ.w $04AB
   LDA.b #$05 : STA.b $10
@@ -55,4 +54,3 @@ org $0283CE ; @hook module=Dungeons name=D3Prison_PendingExitGate kind=jsl targe
 assert pc() == $0283D6
 pullpc
 
-endif

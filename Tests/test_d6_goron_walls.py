@@ -207,7 +207,6 @@ def _assemble_d6_full_module(folder: Path) -> tuple[bytes, dict[str, int]]:
         "lorom\n"
         "!DISABLE_SPRITES = 0\n"
         "!DISABLE_DUNGEON = 0\n"
-        "!ENABLE_D3_PRISON_SEQUENCE = 0\n"
         "!SHRINE_POWER_LAVA_ANIM = 0\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
         "Dungeon_LoadCustomTileAttr = $0E9430\n"
