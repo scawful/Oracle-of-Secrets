@@ -19,8 +19,8 @@
 ; 0x253 Zelda in the throne room, 0x254 the Song of Time receipt, 0x255 Maple at
 ; the hut after the wake-up. Dream_Memory is CurrentDream = 3.
 !MapleMsg_MemoryOffer    = $0252
-!MapleMsg_MemoryZelda    = $0253
-!MapleMsg_MemoryReceipt  = $0254
+; !MapleMsg_MemoryZelda ($0253) and !MapleMsg_MemoryReceipt ($0254) live in
+; Sprites/NPCs/hyrule_dream.asm, which is assembled first and uses them.
 !DreamMsg_MemoryWake     = $0255
 
 MapleHandler:

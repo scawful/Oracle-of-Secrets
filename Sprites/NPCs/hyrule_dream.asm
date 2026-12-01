@@ -1,3 +1,8 @@
+; Dream 0 (Zelda's memory) lines, defined here because this file assembles
+; before Sprites/NPCs/maple.asm (Sprites/all_sprites.asm include order).
+!MapleMsg_MemoryZelda    = $0253
+!MapleMsg_MemoryReceipt  = $0254
+
 Sprite_HyruleDream_Prep:
 {
     ; Wisdom scene actors (subtypes $D1/$D2, Sprites/NPCs/dream_wisdom.asm),
