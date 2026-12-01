@@ -2084,6 +2084,13 @@ ExtraMasks_AllocFrontOam_Near:
   TAX
   CLC : ADC.w #$0800 : STA.b $90
   TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  ; I1: advance the region offset past the claimed run (C: X<$30 -> $0FE4, else B -> $0FE2)
+  TXA : CLC : ADC.b $0E : ADC.w #$0004
+  CPX.w #$0030 : BCS .found_adv_b
+    CMP.w $0FE4 : BCC .found_adv_done : STA.w $0FE4 : BRA .found_adv_done
+.found_adv_b
+  CMP.w $0FE2 : BCC .found_adv_done : STA.w $0FE2
+.found_adv_done
   SEP #$30
   PLY : PLX : SEC : RTS
 .fail
@@ -2121,7 +2128,7 @@ ExtraMasks_AllocC_Clamped_Near:
 }
 
 ; Clamped behind-Link allocator (Frog Tongue Up): uses Region B ($0DBA84) up to remaining
-; headroom ($0200 - $0FE2), or when Region B is full scans slots #112..#127 ($01C0..$0200)
+; headroom ($0200 - $0FE2), or when Region B is full scans slots #116..#127 ($01D0..$0200)
 ; for a contiguous hidden ($F0) run (protecting D8 carrier & $0AA0/$0AA1), else C=0.
 ; Entry: M8/X8, DBR=$7E, A = desired slots (1..7).
 ; Exit:  M8/X8, A = actual slots (0..desired), C=1 if >0 else C=0. Preserves $00..$0D.
@@ -2150,7 +2157,7 @@ ExtraMasks_AllocBehindOam_Clamped_Near:
   PLA : STA.b $0E               ; $0E = desired slots
   STZ.b $0F                     ; $0F = run slots
   REP #$10
-  LDX.w #$01C0
+  LDX.w #$01D0                  ; vanilla Region B = $01D0-$01FF
 .sb_find
   CPX.w #$0200 : BCS .sb_fail
   LDA.w $0801, X : CMP.b #$F0 : BEQ .sb_got_start
@@ -2167,6 +2174,11 @@ ExtraMasks_AllocBehindOam_Clamped_Near:
   REP #$20
   TYA : CLC : ADC.w #$0800 : STA.b $90
   TYA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  ; I1: advance $0FE2 past the claimed run (start Y + run_slots*4)
+  LDA.b $0F : AND.w #$00FF : ASL #2
+  PHY : CLC : ADC 1, S : PLY      ; keeps $00..$0D intact
+  CMP.w $0FE2 : BCC .sb_adv_done : STA.w $0FE2
+.sb_adv_done
   SEP #$30
   LDA.b $0F
   SEC : RTS

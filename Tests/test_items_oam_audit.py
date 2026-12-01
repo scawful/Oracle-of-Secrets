@@ -208,7 +208,9 @@ class OamAuditFixture(Fixture):
             self.put(0x0A20 + slot, 0x02)
 
         # Seed D8 Room $96 Region B carrier slots #116..#123 ($09D0..$09EF, 8 live carrier tiles)
-        # Slots #112..#115 ($09C0..$09CF) and #124..#127 ($09F0..$09FF) remain hidden ($F0) unless behind_all_busy.
+        # Slots #124..#127 ($09F0..$09FF) remain hidden ($F0) unless behind_all_busy.
+        # Slots #112..#115 ($09C0..$09CF) are Region F's tail (vanilla Region B is $01D0-$01FF):
+        # hidden here, but items must never claim them (see assert_oam_guards_intact).
         if d8_boss:
             for slot in range(116, 124):
                 off = slot * 4
@@ -229,6 +231,7 @@ class OamAuditFixture(Fixture):
         # Seed $0AA0..$0AA5 (including $0AA1 BGSET1!) with sentinel pattern
         for i, b in enumerate(SENTINEL_0AA0):
             self.put(0x0AA0 + i, b)
+        self.region_f_tail_before = [self.slot(idx) for idx in range(112, 116)]
 
     def setup_link(
         self,
@@ -319,6 +322,13 @@ class OamAuditFixture(Fixture):
                     (y, t, hi),
                     (CARRIER_Y_SENTINEL, CARRIER_TILE_SENTINEL, 0x02),
                     f"D8 Region B carrier slot #{idx} (${0x0800 + idx * 4:04X}) was clobbered!",
+                )
+            # Region F tail #112..#115 ($09C0..$09CF) is not Region B: the behind-Link scan
+            # starts at $01D0, so no item may write these slots.
+            for idx, before in zip(range(112, 116), self.region_f_tail_before):
+                tc.assertEqual(
+                    self.slot(idx), before,
+                    f"Region F slot #{idx} (${0x0800 + idx * 4:04X}) was claimed by a Region B scan!",
                 )
 
         # 4. Pre-allocated Region C prefix slots MUST NEVER be clobbered!
@@ -455,7 +465,7 @@ class TestItemsOamRuntimeAudit(unittest.TestCase):
             finally:
                 fx.close()
 
-        # B. Down glide in D8 Room $96 ($0FE2=$0200, carrier in $09D0..$09EF): lands in free $09C0..$09CF, zero clobber!
+        # B. Down glide in D8 Room $96 ($0FE2=$0200, carrier in $09D0..$09EF): lands in free $09F0..$09FF, zero clobber!
         fx_d = self.make_fx()
         try:
             fx_d.init_oam_frame(d8_boss=True)
@@ -470,8 +480,8 @@ class TestItemsOamRuntimeAudit(unittest.TestCase):
             res = fx_d.run_jsl(self.sym("FeatherFlip_DrawPoseHook"), db=0x0D, stop_addrs=(0x0DAA18,))
             self.assertEqual(res, 0x0DAA18)
             fx_d.assert_oam_guards_intact(self, check_boss_a=True, check_d8_carrier=True)
-            behind = [s for s in fx_d.written_slots(112, 116) if s[3] == 0x07 and s[2] != 0xF0]
-            self.assertEqual(len(behind), 2, "Down mantle in D8 must use behind-Link free slots #112..#113")
+            behind = [s for s in fx_d.written_slots(124, 128) if s[3] == 0x07 and s[2] != 0xF0]
+            self.assertEqual(len(behind), 2, "Down mantle in D8 must use behind-Link free slots #124..#125")
         finally:
             fx_d.close()
 
@@ -491,6 +501,39 @@ class TestItemsOamRuntimeAudit(unittest.TestCase):
             fx_full.assert_oam_guards_intact(self, check_boss_a=True, check_d8_carrier=True)
         finally:
             fx_full.close()
+
+    def test_behind_scan_claim_advances_region_b_offset(self) -> None:
+        # I1: Region B nearly full ($0FE2=$01FC, 1 slot left) and slots #116..#125 live.
+        # The 2-slot Down mantle must scan into the free #126..#127 ($01F8..$01FF) and
+        # advance $0FE2 past them, so a later vanilla Region B alloc cannot reuse them.
+        fx = self.make_fx()
+        try:
+            fx.init_oam_frame()
+            for slot in range(116, 126):
+                off = slot * 4
+                fx.put(0x0800 + off + 0, 0x70)
+                fx.put(0x0800 + off + 1, CARRIER_Y_SENTINEL)
+                fx.put(0x0800 + off + 2, CARRIER_TILE_SENTINEL)
+                fx.put(0x0800 + off + 3, 0x2E)
+                fx.put(0x0A20 + slot, 0x02)
+            fx.set_word(0x0FE2, 0x01FC)
+            fx.setup_link(x=0x0D80, y=0x1370, cam_x=0x0C00, cam_y=0x1200, facing=0x02, prio65=0x30, floor_ee=1)
+            fx.put(0x5D, 0x02); fx.put(0x4D, 0x02)
+            fx.put(self.sym("RocsCape_State"), 0x02)
+            fx.put(self.sym("RocsCape_Timer"), 30)
+            fx.put(self.sym("RocsCape_Dir"), 0x02)
+            fx.put(self.sym("RocsCape_Frame"), 7)
+            fx.put(0x7FF3BB, 0x40)
+            res = fx.run_jsl(self.sym("FeatherFlip_DrawPoseHook"), db=0x0D, stop_addrs=(0x0DAA18,))
+            self.assertEqual(res, 0x0DAA18)
+            fx.assert_oam_guards_intact(self, check_boss_a=True)
+            for idx in range(112, 116):
+                self.assertEqual(fx.get(0x0A20 + idx), 0xFF, f"Region F slot #{idx} must stay untouched")
+            mantle = [s for s in fx.written_slots(126, 128) if s[3] == 0x07 and s[2] != 0xF0]
+            self.assertEqual(len(mantle), 2, "Down mantle must claim the free #126..#127")
+            self.assertEqual(fx.get_word(0x0FE2), 0x0200, "$0FE2 must advance past the claimed run")
+        finally:
+            fx.close()
 
     # ------------------------------------------------------------------
     # 2. Gust Jar
@@ -535,8 +578,8 @@ class TestItemsOamRuntimeAudit(unittest.TestCase):
             res = fx_u.run_jsl(self.sym("GustJar_LinkPoseOamHook"), db=0x0D)
             self.assertEqual(res, "RETURN")
             fx_u.assert_oam_guards_intact(self, check_boss_a=True, check_d8_carrier=True, check_reg_c_prefix=10)
-            # Behind-Link held jar uses #112..#113 without touching carrier #116..#123
-            jar_behind = [s for s in fx_u.written_slots(112, 116) if s[3] == 0x07 and s[2] != 0xF0]
+            # Behind-Link held jar uses #124..#125 without touching carrier #116..#123
+            jar_behind = [s for s in fx_u.written_slots(124, 128) if s[3] == 0x07 and s[2] != 0xF0]
             self.assertEqual(len(jar_behind), 1, "Held Jar Up in D8 must use behind-Link free slots")
         finally:
             fx_u.close()
@@ -586,8 +629,8 @@ class TestItemsOamRuntimeAudit(unittest.TestCase):
             self.assertEqual(res, "RETURN")
             fx.assert_oam_guards_intact(self, check_boss_a=True, check_d8_carrier=True, check_reg_c_prefix=1)
 
-            # Hilt behind Link at #112, Spark + Reticle in Region C #1..#2 (NEVER Boss Region A!)
-            hilt = [s for s in fx.written_slots(112, 116) if s[3] == 0x07 and s[2] != 0xF0]
+            # Hilt behind Link at #124, Spark + Reticle in Region C #1..#2 (NEVER Boss Region A!)
+            hilt = [s for s in fx.written_slots(124, 128) if s[3] == 0x07 and s[2] != 0xF0]
             self.assertEqual(len(hilt), 1, "Portal Rod Up hilt must render in behind-Link free slot in D8")
             self.assertEqual(hilt[0][4] & 0x30, 0x30, "Hilt must inherit $65=$30 priority")
 
@@ -840,14 +883,14 @@ class TestItemsOamRuntimeAudit(unittest.TestCase):
                     self.assertEqual(res, "RETURN")
                     fx.assert_oam_guards_intact(self, check_boss_a=True, check_d8_carrier=True)
                     if not all_busy:
-                        wings = [s for s in fx.written_slots(112, 116) if s[2] != 0xF0]
-                        self.assertGreaterEqual(len(wings), 3, f"Garo Glide facing={facing} must draw in #112..#115")
+                        wings = [s for s in fx.written_slots(124, 128) if s[2] != 0xF0]
+                        self.assertGreaterEqual(len(wings), 3, f"Garo Glide facing={facing} must draw in #124..#127")
                         self.assertEqual(wings[0][4] & 0x30, 0x30, "Garo Glide must inherit $65=$30")
                 finally:
                     fx.close()
 
     def test_frog_tongue_d8_full_region_b_and_upward_clip_no_phantom_wrap(self) -> None:
-        # A. Facing Up (7 segments = $1C B!) in D8 Room $96 ($0FE2=$0200): clamps cleanly to #112..#115, ZERO $0AA0 write!
+        # A. Facing Up (7 segments = $1C B!) in D8 Room $96 ($0FE2=$0200): clamps cleanly to #124..#127, ZERO $0AA0 write!
         fx = self.make_fx()
         try:
             fx.init_oam_frame(d8_boss=True)
@@ -859,7 +902,7 @@ class TestItemsOamRuntimeAudit(unittest.TestCase):
             res = fx.run_jsl(self.sym("ExtraMasks_RenderOam"), db=0x0D)
             self.assertEqual(res, "RETURN")
             fx.assert_oam_guards_intact(self, check_boss_a=True, check_d8_carrier=True)
-            segs = [s for s in fx.written_slots(112, 116) if s[2] != 0xF0]
+            segs = [s for s in fx.written_slots(124, 128) if s[2] != 0xF0]
             self.assertEqual(len(segs), 4, "Frog Tongue Up in D8 clamps cleanly to 4 free behind-Link slots")
         finally:
             fx.close()

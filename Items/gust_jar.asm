@@ -1422,6 +1422,74 @@ GustJar_TryCutOverworldFoliage:
   RTS
 }
 
+; Bounded Region C/B allocator bodies, called long from the bank $34 near stubs.
+GustJar_AllocFrontOam_Long:
+{
+  STA.b $0C : STZ.b $0D
+  REP #$20
+  LDA.w $0FE4 : CLC : ADC.b $0C : CMP.w #$0031
+  SEP #$20
+  BCS .scan_c
+    LDA.b $0C : JSL !GustJarOamAllocC
+    SEC : RTL
+.scan_c
+  REP #$30
+  LDA.w #$0030 : SEC : SBC.b $0C : STA.b $0E
+  LDX.w #$0000
+  BRA GustJar_ScanFreeOam_Long
+}
+
+GustJar_AllocBehindOam_Long:
+{
+  STA.b $0C : STZ.b $0D
+  REP #$20
+  LDA.w $0FE2 : CLC : ADC.b $0C : CMP.w #$0201
+  SEP #$20
+  BCS .scan_b
+    LDA.b $0C : JSL !GustJarOamAllocB
+    SEC : RTL
+.scan_b
+  REP #$30
+  LDA.w #$0200 : SEC : SBC.b $0C : STA.b $0E
+  LDX.w #$01D0                  ; vanilla Region B = $01D0-$01FF ($01C0-$01CF is Region F)
+  ; fall through into GustJar_ScanFreeOam_Long
+}
+
+GustJar_ScanFreeOam_Long:
+{
+.outer
+  TXA : CMP.b $0E : BEQ .try_here : BCS .fail
+.try_here
+  LDY.w #$0000
+  PHX
+.inner
+  SEP #$20
+  LDA.w $0801, X : CMP.b #$F0 : BNE .not_free
+  REP #$20
+  INX #4 : INY #4
+  CPY.b $0C : BCC .inner
+  PLX
+  TXA : CLC : ADC.w #$0800 : STA.b $90
+  TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  ; I1: advance the region offset past the claimed run (C: X<$30 -> $0FE4, else B -> $0FE2)
+  TXA : CLC : ADC.b $0C
+  CPX.w #$0030 : BCS .scan_adv_b
+    CMP.w $0FE4 : BCC .scan_adv_done : STA.w $0FE4 : BRA .scan_adv_done
+.scan_adv_b
+  CMP.w $0FE2 : BCC .scan_adv_done : STA.w $0FE2
+.scan_adv_done
+  SEP #$30
+  SEC : RTL
+.not_free
+  REP #$20
+  PLX
+  INX #4
+  BRA .outer
+.fail
+  SEP #$30
+  CLC : RTL
+}
+
 GustJar_CodeEnd:
 print "End of Items/gust_jar.asm ($39)   ", pc
 assert pc() <= $3A0000, "Items/gust_jar.asm exceeded Bank $39 tail ($39F000-$39FFFF)"
@@ -1555,65 +1623,10 @@ GustJar_WorldToScreenCE:
 ; Bounded Region C ($0DBA88) / Region B ($0DBA84) allocators (DBR=$34, M=8/X=8).
 ; Never overflow Region C into Boss Region A, never wrap Region B onto D8 carriers
 ; or past $09FF/$0A9F into $0AA0/$0AA1. Preserves $00..$0B; clobbers A, X, Y, $0C..$0F.
-GustJar_AllocFrontOam:
-{
-  STA.b $0C : STZ.b $0D
-  REP #$20
-  LDA.w $0FE4 : CLC : ADC.b $0C : CMP.w #$0031
-  SEP #$20
-  BCS .scan_c
-    LDA.b $0C : JSL !GustJarOamAllocC
-    SEC : RTS
-.scan_c
-  REP #$30
-  LDA.w #$0030 : SEC : SBC.b $0C : STA.b $0E
-  LDX.w #$0000
-  BRA GustJar_ScanFreeOam
-}
-
-GustJar_AllocBehindOam:
-{
-  STA.b $0C : STZ.b $0D
-  REP #$20
-  LDA.w $0FE2 : CLC : ADC.b $0C : CMP.w #$0201
-  SEP #$20
-  BCS .scan_b
-    LDA.b $0C : JSL !GustJarOamAllocB
-    SEC : RTS
-.scan_b
-  REP #$30
-  LDA.w #$0200 : SEC : SBC.b $0C : STA.b $0E
-  LDX.w #$01C0
-  ; fall through into GustJar_ScanFreeOam
-}
-
-GustJar_ScanFreeOam:
-{
-.outer
-  TXA : CMP.b $0E : BEQ .try_here : BCS .fail
-.try_here
-  LDY.w #$0000
-  PHX
-.inner
-  SEP #$20
-  LDA.w $0801, X : CMP.b #$F0 : BNE .not_free
-  REP #$20
-  INX #4 : INY #4
-  CPY.b $0C : BCC .inner
-  PLX
-  TXA : CLC : ADC.w #$0800 : STA.b $90
-  TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
-  SEP #$30
-  SEC : RTS
-.not_free
-  REP #$20
-  PLX
-  INX #4
-  BRA .outer
-.fail
-  SEP #$30
-  CLC : RTS
-}
+; Near entry points for the bank $34 callers (bodies live in the bank $39 block;
+; bank $34 is full). Same contract as the _Long bodies.
+GustJar_AllocFrontOam:  JSL GustJar_AllocFrontOam_Long : RTS
+GustJar_AllocBehindOam: JSL GustJar_AllocBehindOam_Long : RTS
 
 ; Allocate up to A wind-FX slots (1..6) strictly within Region C ($0DBA88).
 ; Clamps to available Region C headroom ($0030 - $0FE4) so it NEVER overflows
