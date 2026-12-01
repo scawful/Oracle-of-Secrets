@@ -433,7 +433,8 @@ if '--constants' in args:
     def test_private_palette_consumer_failure_rolls_back_output(self):
         output = self.write('Roms/oos999x.sfc', 'previous candidate')
         self.write('Scripts/Generate/gen_wall_profiles.py',
-                   'import sys\nprint("room $00C uses private kit palette $1A")\nsys.exit(23)\n')
+                   'import sys\nif sys.argv[1:2] == ["verify-rom"]:\n'
+                   '    print("room $00C uses private kit palette $1A")\n    sys.exit(23)\n')
         self.assertEqual(self.build().returncode, 23, self.result.stderr)
         check = self.check('wall_kit_palette_ownership')
         self.assertTrue(check['required'])

@@ -4497,7 +4497,7 @@
     {
       "id": "manhandla_grotto",
       "category": "bosses",
-      "label": "Mushroom Grotto Manhandla (4BPP, Slots 2–3)",
+      "label": "Mushroom Grotto Manhandla (4BPP, Slots 2\u20133)",
       "compiled_4bpp": "Data/graphics/editable/manhandla_grotto/manhandla_grotto.4bpp",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_editable.png",
@@ -6468,7 +6468,7 @@
         "ice": "Data/graphics/editable/mc_kits/glacia_droplets_cave/ice_row7.pal"
       },
       "generator_script": "Scripts/Generate/stage_wall_kit.py",
-      "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync glacia_droplets_cave",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync glacia_droplets_cave",
       "palette_spec": {
         "primary": "glacia_walls_row5",
         "bgr555_words": [
@@ -6540,37 +6540,49 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 3 \u2014 Faceted Walls & Trimless Curbs ($0C0-$0FF)"
+            "label": "Slot 3 \u2014 Faceted Walls & Trimless Curbs ($0C0-$0FF)",
+            "kit_sheet": "glacia_cave_art17.slot3.txt",
+            "kit_users": [
+              "glacia_cave_art17"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 6 \u2014 Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)"
+            "label": "Slot 6 \u2014 Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)",
+            "kit_sheet": "glacia_cave_art17.slot6.txt",
+            "kit_users": [
+              "glacia_cave_art17"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 0 \u2014 MC Doors, Iron Shutters & Keyholes ($000-$03F)"
+            "label": "[not in build] Slot 0 \u2014 MC Doors, Iron Shutters & Keyholes ($000-$03F)",
+            "kit_sheet": null
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "doors",
-            "label": "Slot 2 \u2014 MC Door Arches & Overlays ($080-$0BF)"
+            "label": "[not in build] Slot 2 \u2014 MC Door Arches & Overlays ($080-$0BF)",
+            "kit_sheet": null
           },
           {
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 \u2014 Door Buttresses & Rock Dividers ($140-$17F)"
+            "label": "[not in build] Slot 5 \u2014 Door Buttresses & Rock Dividers ($140-$17F)",
+            "kit_sheet": null
           },
           {
             "offset": 10240,
             "hex": "0x2800",
             "palette": "ice",
-            "label": "Anim $5D \u2014 3-Frame Glossy Crystal Ice ($1BA-$1BD)"
+            "label": "[not in build] Anim $5D \u2014 3-Frame Glossy Crystal Ice ($1BA-$1BD)",
+            "kit_sheet": null
           }
         ]
       },
@@ -6657,19 +6669,22 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)"
+            "label": "[not in build] Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)",
+            "kit_sheet": null
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)"
+            "label": "[not in build] Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)",
+            "kit_sheet": null
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)"
+            "label": "[not in build] Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)",
+            "kit_sheet": null
           }
         ]
       },
@@ -6756,19 +6771,22 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)"
+            "label": "[not in build] Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)",
+            "kit_sheet": null
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)"
+            "label": "[not in build] Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)",
+            "kit_sheet": null
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)"
+            "label": "[not in build] Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)",
+            "kit_sheet": null
           }
         ]
       },
@@ -6855,19 +6873,22 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)"
+            "label": "[not in build] Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)",
+            "kit_sheet": null
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)"
+            "label": "[not in build] Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)",
+            "kit_sheet": null
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)"
+            "label": "[not in build] Door Stencil \u2014 Literal Capcom Open & Key Doors (cols 0-5 & 8-13)",
+            "kit_sheet": null
           }
         ]
       },
@@ -6933,13 +6954,15 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)"
+            "label": "[not in build] Slot 3 \u2014 Straight Walls (N/S/W) & Seamless 45-Deg Diagonals ($0C0-$0FF)",
+            "kit_sheet": null
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)"
+            "label": "[not in build] Slot 6 \u2014 Outer Corners ($180-$1A3) & Inner Corners ($188-$1AB)",
+            "kit_sheet": null
           }
         ]
       },
@@ -7049,7 +7072,7 @@
         "doors": "Data/graphics/editable/mc_kits/glacia_estate_timber/doors_row2.pal"
       },
       "generator_script": "Scripts/Generate/stage_wall_kit.py",
-      "sync_command": "python3 Scripts/Generate/stage_wall_kit.py sync glacia_estate_timber",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync glacia_estate_timber",
       "palette_spec": {
         "primary": "glacia_estate_walls_row5",
         "bgr555_words": [
@@ -7096,43 +7119,64 @@
       "tile_layout": {
         "kind": "linear_4bpp",
         "sheet_width": 128,
-        "sheet_height": 160,
-        "compiled_bytes": 10240,
+        "sheet_height": 192,
+        "compiled_bytes": 12288,
         "pages": [
           {
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 3 \u2014 Frozen-Timber Straight Walls & Beams ($0C0-$0FF)"
+            "label": "Slot 3 \u2014 Frozen-Timber Straight Walls & Beams ($0C0-$0FF)",
+            "kit_sheet": "glacia_estate_timber.slot3.txt",
+            "kit_users": [
+              "glacia_estate_timber"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 6 \u2014 Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)"
+            "label": "Slot 6 \u2014 Outer/Inner Corners & 45-Deg Diagonals ($180-$1BF)",
+            "kit_sheet": "glacia_estate_timber.slot6.txt",
+            "kit_users": [
+              "glacia_estate_timber"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 0 \u2014 MC Timber Doors, Shutters & Keyholes ($000-$03F)"
+            "label": "[not in build] Slot 0 \u2014 MC Timber Doors, Shutters & Keyholes ($000-$03F)",
+            "kit_sheet": null
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "doors",
-            "label": "Slot 2 \u2014 MC Timber Arches & Bombable Planks ($080-$0BF)"
+            "label": "[not in build] Slot 2 \u2014 MC Timber Arches & Bombable Planks ($080-$0BF)",
+            "kit_sheet": null
           },
           {
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 \u2014 Timber Pilasters & Preserved Gargoyles ($140-$17F)"
+            "label": "[not in build] Slot 5 \u2014 Timber Pilasters & Preserved Gargoyles ($140-$17F)",
+            "kit_sheet": null
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 glacia_estate_timber",
+            "kit_sheet": "glacia_estate_timber.slot1.txt",
+            "kit_users": [
+              "glacia_estate_timber"
+            ]
           }
         ]
       },
       "guardrails": {
-        "max_bytes": 10240,
+        "max_bytes": 12288,
         "allowed_indices": [
           0,
           1,
@@ -7161,7 +7205,7 @@
         "sand": "Data/graphics/editable/mc_kits/d6_goron_timber/sand_row6.pal"
       },
       "generator_script": "Scripts/Generate/build_d6_goron_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d6_goron_timber --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d6_goron_timber",
       "palette_spec": {
         "primary": "d6_goron_timber_row5",
         "bgr555_words": [
@@ -7233,31 +7277,51 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($02 remap) \u2014 d6_goron_timber Door Jambs, Key Plates & Shutters"
+            "label": "Slot 0 ($02 remap) \u2014 d6_goron_timber Door Jambs, Key Plates & Shutters",
+            "kit_sheet": "d6_goron_timber.slot0.txt",
+            "kit_users": [
+              "d6_goron_timber"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($03 remap) \u2014 d6_goron_timber Walls & Corners (34-42 Free High-Half Cells)"
+            "label": "Slot 1 ($03 remap) \u2014 d6_goron_timber Walls & Corners (34-42 Free High-Half Cells)",
+            "kit_sheet": "d6_goron_timber.slot1.txt",
+            "kit_users": [
+              "d6_goron_timber"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "primary",
-            "label": "Slot 2 ($12 remap) \u2014 d6_goron_timber Wall Cells, Bomb Cracks & Door Arches"
+            "label": "Slot 2 ($12 remap) \u2014 d6_goron_timber Wall Cells, Bomb Cracks & Door Arches",
+            "kit_sheet": "d6_goron_timber.slot2.txt",
+            "kit_users": [
+              "d6_goron_timber"
+            ]
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($09 remap) \u2014 d6_goron_timber Wall/Diag Cells (Preserves Floors & $0C1)"
+            "label": "Slot 3 ($09 remap) \u2014 d6_goron_timber Wall/Diag Cells (Preserves Floors & $0C1)",
+            "kit_sheet": "d6_goron_timber.slot3.txt",
+            "kit_users": [
+              "d6_goron_timber"
+            ]
           },
           {
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap) \u2014 Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)"
+            "label": "Slot 5 ($29 remap) \u2014 Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)",
+            "kit_sheet": "d6_goron_timber.slot5.txt",
+            "kit_users": [
+              "d6_goron_timber"
+            ]
           }
         ]
       },
@@ -7291,7 +7355,7 @@
         "sand": "Data/graphics/editable/mc_kits/d6_goron_faceted/sand_row6.pal"
       },
       "generator_script": "Scripts/Generate/build_d6_goron_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d6_goron_faceted --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d6_goron_faceted",
       "palette_spec": {
         "primary": "d6_goron_faceted_row5",
         "bgr555_words": [
@@ -7363,31 +7427,51 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($02 remap) \u2014 d6_goron_faceted Door Jambs, Key Plates & Shutters"
+            "label": "Slot 0 ($02 remap) \u2014 d6_goron_faceted Door Jambs, Key Plates & Shutters",
+            "kit_sheet": "d6_goron_faceted.slot0.txt",
+            "kit_users": [
+              "d6_goron_faceted"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($03 remap) \u2014 d6_goron_faceted Walls & Corners (34-42 Free High-Half Cells)"
+            "label": "Slot 1 ($03 remap) \u2014 d6_goron_faceted Walls & Corners (34-42 Free High-Half Cells)",
+            "kit_sheet": "d6_goron_faceted.slot1.txt",
+            "kit_users": [
+              "d6_goron_faceted"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "primary",
-            "label": "Slot 2 ($12 remap) \u2014 d6_goron_faceted Wall Cells, Bomb Cracks & Door Arches"
+            "label": "Slot 2 ($12 remap) \u2014 d6_goron_faceted Wall Cells, Bomb Cracks & Door Arches",
+            "kit_sheet": "d6_goron_faceted.slot2.txt",
+            "kit_users": [
+              "d6_goron_faceted"
+            ]
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($09 remap) \u2014 d6_goron_faceted Wall/Diag Cells (Preserves Floors & $0C1)"
+            "label": "Slot 3 ($09 remap) \u2014 d6_goron_faceted Wall/Diag Cells (Preserves Floors & $0C1)",
+            "kit_sheet": "d6_goron_faceted.slot3.txt",
+            "kit_users": [
+              "d6_goron_faceted"
+            ]
           },
           {
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap) \u2014 Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)"
+            "label": "Slot 5 ($29 remap) \u2014 Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)",
+            "kit_sheet": "d6_goron_faceted.slot5.txt",
+            "kit_users": [
+              "d6_goron_faceted"
+            ]
           }
         ]
       },
@@ -7689,7 +7773,8 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 3 \u2014 D4 Zora Dark v10 Walls, Lower Rims ($0D2/$0D6) & Diagonals ($0C1/$0C8/$0D4/$0D5)"
+            "label": "[not in build] Slot 3 \u2014 D4 Zora Dark v10 Walls, Lower Rims ($0D2/$0D6) & Diagonals ($0C1/$0C8/$0D4/$0D5)",
+            "kit_sheet": null
           }
         ]
       },
@@ -8989,31 +9074,36 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($02 remap): door jambs, key plates, shutters"
+            "label": "[not in build] Slot 0 ($02 remap): door jambs, key plates, shutters",
+            "kit_sheet": null
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($03 remap): walls and corners"
+            "label": "[not in build] Slot 1 ($03 remap): walls and corners",
+            "kit_sheet": null
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "primary",
-            "label": "Slot 2 ($12 remap): wall cells, bomb cracks, door arches"
+            "label": "[not in build] Slot 2 ($12 remap): wall cells, bomb cracks, door arches",
+            "kit_sheet": null
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($0B remap): wall and diagonal cells"
+            "label": "[not in build] Slot 3 ($0B remap): wall and diagonal cells",
+            "kit_sheet": null
           },
           {
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap): door surrounds"
+            "label": "[not in build] Slot 5 ($29 remap): door surrounds",
+            "kit_sheet": null
           }
         ]
       },
@@ -9119,31 +9209,36 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($02 remap): door jambs, key plates, shutters"
+            "label": "[not in build] Slot 0 ($02 remap): door jambs, key plates, shutters",
+            "kit_sheet": null
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($03 remap): walls and corners"
+            "label": "[not in build] Slot 1 ($03 remap): walls and corners",
+            "kit_sheet": null
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "primary",
-            "label": "Slot 2 ($12 remap): wall cells, bomb cracks, door arches"
+            "label": "[not in build] Slot 2 ($12 remap): wall cells, bomb cracks, door arches",
+            "kit_sheet": null
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($0B remap): wall and diagonal cells"
+            "label": "[not in build] Slot 3 ($0B remap): wall and diagonal cells",
+            "kit_sheet": null
           },
           {
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap): door surrounds"
+            "label": "[not in build] Slot 5 ($29 remap): door surrounds",
+            "kit_sheet": null
           }
         ]
       },
@@ -9177,7 +9272,7 @@
         "windows": "Data/graphics/editable/mc_kits/hos_timber_a/windows.pal"
       },
       "generator_script": "Scripts/Generate/build_hos_nexus_mc_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export hos_timber_a",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync hos_timber_a",
       "palette_spec": {
         "primary": "hos_timber_a_walls",
         "bgr555_words": [
@@ -9249,19 +9344,34 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 0 ($61) \u2014 MC Doors, Locks & Shutters ($000-$03F)"
+            "label": "Slot 0 ($61) \u2014 MC Doors, Locks & Shutters ($000-$03F)",
+            "kit_sheet": "hos_timber_a.slot0.txt",
+            "kit_users": [
+              "hos_nexus_020",
+              "hos_timber_a"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($01) \u2014 MC 4-Tile Walls, Corners, Diagonals & Trims ($040-$07F)"
+            "label": "Slot 1 ($01) \u2014 MC 4-Tile Walls, Corners, Diagonals & Trims ($040-$07F)",
+            "kit_sheet": "hos_timber_a.slot1.txt",
+            "kit_users": [
+              "hos_nexus_020",
+              "hos_timber_a"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "windows",
-            "label": "Slot 2 ($13) \u2014 MC Sunlit Wood Windows ($080-$0BF)"
+            "label": "Slot 2 ($13) \u2014 MC Sunlit Wood Windows ($080-$0BF)",
+            "kit_sheet": "hos_timber_a.slot2.txt",
+            "kit_users": [
+              "hos_nexus_020",
+              "hos_timber_a"
+            ]
           }
         ]
       },
@@ -9348,25 +9458,29 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($0A remap) \u2014 Celestial Marble Doors & Keyholes ($EE)"
+            "label": "[not in build] Slot 0 ($0A remap) \u2014 Celestial Marble Doors & Keyholes ($EE)",
+            "kit_sheet": null
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($01 remap) \u2014 Celestial Marble Ashlar Walls & Corners ($EF)"
+            "label": "[not in build] Slot 1 ($01 remap) \u2014 Celestial Marble Ashlar Walls & Corners ($EF)",
+            "kit_sheet": null
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 2 ($E8 remap) \u2014 Marble Door Lintels & Bombable Walls ($F0)"
+            "label": "[not in build] Slot 2 ($E8 remap) \u2014 Marble Door Lintels & Bombable Walls ($F0)",
+            "kit_sheet": null
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "doors",
-            "label": "Slot 5 ($22 remap) \u2014 Marble Door Surrounds & Fancy Exit Columns ($F1)"
+            "label": "[not in build] Slot 5 ($22 remap) \u2014 Marble Door Surrounds & Fancy Exit Columns ($F1)",
+            "kit_sheet": null
           }
         ]
       },
@@ -13398,7 +13512,7 @@
         "sunken": "Data/graphics/editable/mc_kits/d1_grotto_v6/sunken_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_d1_grotto_kit.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d1_grotto_v6 --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d1_grotto_v6",
       "palette_spec": {
         "primary": "d1_grotto_v6_row5",
         "bgr555_words": [
@@ -13470,25 +13584,41 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($00 remap) \u2014 d1_grotto_v6 Doors, Stairs & Key Plates"
+            "label": "Slot 0 ($00 remap) \u2014 d1_grotto_v6 Doors, Stairs & Key Plates",
+            "kit_sheet": "d1_grotto_v6.slot0.txt",
+            "kit_users": [
+              "d1_grotto_v6"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($01 remap) \u2014 d1_grotto_v6 Walls & Corners"
+            "label": "Slot 1 ($01 remap) \u2014 d1_grotto_v6 Walls & Corners",
+            "kit_sheet": "d1_grotto_v6.slot1.txt",
+            "kit_users": [
+              "d1_grotto_v6"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 2 ($11 remap) \u2014 d1_grotto_v6 Door Arches, Grandexit & Overflows"
+            "label": "Slot 2 ($11 remap) \u2014 d1_grotto_v6 Door Arches, Grandexit & Overflows",
+            "kit_sheet": "d1_grotto_v6.slot2.txt",
+            "kit_users": [
+              "d1_grotto_v6"
+            ]
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($0C remap) \u2014 d1_grotto_v6 Walls, Ledges & Banisters"
+            "label": "Slot 3 ($0C remap) \u2014 d1_grotto_v6 Walls, Ledges & Banisters",
+            "kit_sheet": "d1_grotto_v6.slot3.txt",
+            "kit_users": [
+              "d1_grotto_v6"
+            ]
           }
         ]
       },
@@ -13522,7 +13652,7 @@
         "sunken": "Data/graphics/editable/mc_kits/s3_courage/sunken_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2a_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s3_courage --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync s3_courage",
       "palette_spec": {
         "primary": "s3_courage_row5",
         "bgr555_words": [
@@ -13594,25 +13724,41 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($00) \u2014 S3 Doors, Stairs & Key Plates"
+            "label": "Slot 0 ($00) \u2014 S3 Doors, Stairs & Key Plates",
+            "kit_sheet": "s3_courage.slot0.txt",
+            "kit_users": [
+              "s3_courage"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($01) \u2014 S3 Walls & Corners"
+            "label": "Slot 1 ($01) \u2014 S3 Walls & Corners",
+            "kit_sheet": "s3_courage.slot1.txt",
+            "kit_users": [
+              "s3_courage"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 2 ($11) \u2014 S3 Arches, Grandexit & Overflows"
+            "label": "Slot 2 ($11) \u2014 S3 Arches, Grandexit & Overflows",
+            "kit_sheet": "s3_courage.slot2.txt",
+            "kit_users": [
+              "s3_courage"
+            ]
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($0C) \u2014 S3 Walls, Ledges & Banisters"
+            "label": "Slot 3 ($0C) \u2014 S3 Walls, Ledges & Banisters",
+            "kit_sheet": "s3_courage.slot3.txt",
+            "kit_users": [
+              "s3_courage"
+            ]
           }
         ]
       },
@@ -13646,7 +13792,7 @@
         "sunken": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/sunken_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2a_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_spire_marble_bank70 --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d8_spire_marble_bank70",
       "palette_spec": {
         "primary": "d8_spire_marble_bank70_row5",
         "bgr555_words": [
@@ -13718,13 +13864,21 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($00/$0A) \u2014 D8 DFR1 Doors, Keyplates & Grandexit"
+            "label": "Slot 0 ($00/$0A) \u2014 D8 DFR1 Doors, Keyplates & Grandexit",
+            "kit_sheet": "d8_spire_marble.slot0.txt",
+            "kit_users": [
+              "d8_spire_marble"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 2 ($11/$F0) \u2014 D8 Walkable Inner Corners, Diagonals & Doors"
+            "label": "Slot 2 ($11/$F0) \u2014 D8 Walkable Inner Corners, Diagonals & Doors",
+            "kit_sheet": "d8_spire_marble.slot2.txt",
+            "kit_users": [
+              "d8_spire_marble"
+            ]
           }
         ]
       },
@@ -13758,7 +13912,7 @@
         "sunken": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/sunken_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2a_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_aether_sandstone_bank70 --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d8_aether_sandstone_bank70",
       "palette_spec": {
         "primary": "d8_aether_sandstone_bank70_row5",
         "bgr555_words": [
@@ -13830,13 +13984,21 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($0A/$00) \u2014 Wind Tribe Doors & Stairs"
+            "label": "Slot 0 ($0A/$00) \u2014 Wind Tribe Doors & Stairs",
+            "kit_sheet": "d8_aether_sandstone.slot0.txt",
+            "kit_users": [
+              "d8_aether_sandstone"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 2 ($15/$11/$E8) \u2014 Wind Tribe Grandexit, Walkable Corners & Doors"
+            "label": "Slot 2 ($15/$11/$E8) \u2014 Wind Tribe Grandexit, Walkable Corners & Doors",
+            "kit_sheet": "d8_aether_sandstone.slot2.txt",
+            "kit_users": [
+              "d8_aether_sandstone"
+            ]
           }
         ]
       },
@@ -13870,7 +14032,7 @@
         "sunken": "Data/graphics/editable/mc_kits/dragon_ship_timber/sunken_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2a_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import dragon_ship_timber --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync dragon_ship_timber",
       "palette_spec": {
         "primary": "dragon_ship_timber_row5",
         "bgr555_words": [
@@ -13942,25 +14104,47 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($61) \u2014 D7 bs=$03 Overflow Key, Bigkey & Grandexit"
+            "label": "Slot 0 ($61) \u2014 D7 bs=$03 Overflow Key, Bigkey & Grandexit",
+            "kit_sheet": "dragon_ship_timber.slot0.txt",
+            "kit_users": [
+              "dragon_ship_timber"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($01) \u2014 D7 Ship Timber Walls & Corners"
+            "label": "Slot 1 ($01) \u2014 D7 Ship Timber Walls & Corners",
+            "kit_sheet": "dragon_ship_timber.slot1.txt",
+            "kit_users": [
+              "dragon_ship_timber",
+              "dragon_ship_timber_0c0",
+              "dragon_ship_timber_bs09"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 2 ($13) \u2014 D7 Passages, Shutters & Stairs"
+            "label": "Slot 2 ($13) \u2014 D7 Passages, Shutters & Stairs",
+            "kit_sheet": "dragon_ship_timber.slot2.txt",
+            "kit_users": [
+              "dragon_ship_timber",
+              "dragon_ship_timber_0c0",
+              "dragon_ship_timber_bs09"
+            ]
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($07) \u2014 D7 Walls, Ledges & Banisters"
+            "label": "Slot 3 ($07) \u2014 D7 Walls, Ledges & Banisters",
+            "kit_sheet": "dragon_ship_timber.slot3.txt",
+            "kit_users": [
+              "dragon_ship_timber",
+              "dragon_ship_timber_0c0",
+              "dragon_ship_timber_bs09"
+            ]
           }
         ]
       },
@@ -13994,7 +14178,7 @@
         "lower": "Data/graphics/editable/mc_kits/d2_tail_palace/lower_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave1_dungeon_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d2_tail_palace --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d2_tail_palace",
       "palette_spec": {
         "primary": "d2_tail_palace_row5",
         "bgr555_words": [
@@ -14066,31 +14250,51 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 \u2014 d2_tail_palace Doors & Stairs"
+            "label": "Slot 0 \u2014 d2_tail_palace Doors & Stairs",
+            "kit_sheet": "d2_tail_palace.slot0.txt",
+            "kit_users": [
+              "d2_tail_palace"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 \u2014 d2_tail_palace Upper Walls & Corners"
+            "label": "Slot 1 \u2014 d2_tail_palace Upper Walls & Corners",
+            "kit_sheet": "d2_tail_palace.slot1.txt",
+            "kit_users": [
+              "d2_tail_palace"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 2 \u2014 d2_tail_palace Overflow Walls/Doors"
+            "label": "Slot 2 \u2014 d2_tail_palace Overflow Walls/Doors",
+            "kit_sheet": "d2_tail_palace.slot2.txt",
+            "kit_users": [
+              "d2_tail_palace"
+            ]
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 \u2014 d2_tail_palace Corners, Diagonals & Floors"
+            "label": "Slot 3 \u2014 d2_tail_palace Corners, Diagonals & Floors",
+            "kit_sheet": "d2_tail_palace.slot3.txt",
+            "kit_users": [
+              "d2_tail_palace"
+            ]
           },
           {
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 \u2014 d2_tail_palace Doors & Grand Exit"
+            "label": "Slot 5 \u2014 d2_tail_palace Doors & Grand Exit",
+            "kit_sheet": "d2_tail_palace.slot5.txt",
+            "kit_users": [
+              "d2_tail_palace"
+            ]
           }
         ]
       },
@@ -14124,7 +14328,7 @@
         "lower": "Data/graphics/editable/mc_kits/d4_zora_temple/lower_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave1_dungeon_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d4_zora_temple --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d4_zora_temple",
       "palette_spec": {
         "primary": "zora_dark_v10_row5",
         "bgr555_words": [
@@ -14196,31 +14400,51 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 \u2014 zora_dark_v10 Doors & Stairs"
+            "label": "Slot 0 \u2014 zora_dark_v10 Doors & Stairs",
+            "kit_sheet": "zora_dark_v10.slot0.txt",
+            "kit_users": [
+              "zora_dark_v10"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 \u2014 zora_dark_v10 Upper Walls & Corners"
+            "label": "Slot 1 \u2014 zora_dark_v10 Upper Walls & Corners",
+            "kit_sheet": "zora_dark_v10.slot1.txt",
+            "kit_users": [
+              "zora_dark_v10"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 2 \u2014 zora_dark_v10 Overflow Walls/Doors"
+            "label": "Slot 2 \u2014 zora_dark_v10 Overflow Walls/Doors",
+            "kit_sheet": "zora_dark_v10.slot2.txt",
+            "kit_users": [
+              "zora_dark_v10"
+            ]
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 \u2014 zora_dark_v10 Corners, Diagonals & Floors"
+            "label": "Slot 3 \u2014 zora_dark_v10 Corners, Diagonals & Floors",
+            "kit_sheet": "zora_dark_v10.slot3.txt",
+            "kit_users": [
+              "zora_dark_v10"
+            ]
           },
           {
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 \u2014 zora_dark_v10 Doors & Grand Exit"
+            "label": "Slot 5 \u2014 zora_dark_v10 Doors & Grand Exit",
+            "kit_sheet": "zora_dark_v10.slot5.txt",
+            "kit_users": [
+              "zora_dark_v10"
+            ]
           }
         ]
       },
@@ -14254,7 +14478,7 @@
         "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/lower_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_castle --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d3_kalyxo_castle",
       "palette_spec": {
         "primary": "d3_kalyxo_castle_row5",
         "bgr555_words": [
@@ -14326,19 +14550,167 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 \u2014 d3_kalyxo_castle"
+            "label": "Slot 0 \u2014 d3_kalyxo_castle",
+            "kit_sheet": "d3_kalyxo_main.slot0.txt",
+            "kit_users": [
+              "d3_kalyxo_castle",
+              "d3_kalyxo_main",
+              "d3_kalyxo_throne_059"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 \u2014 d3_kalyxo_castle"
+            "label": "Slot 1 \u2014 d3_kalyxo_castle",
+            "kit_sheet": "d3_kalyxo_main.slot1.txt",
+            "kit_users": [
+              "d3_kalyxo_castle",
+              "d3_kalyxo_main",
+              "d3_kalyxo_throne_059"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 2 \u2014 d3_kalyxo_castle"
+            "label": "Slot 2 \u2014 d3_kalyxo_castle",
+            "kit_sheet": "d3_kalyxo_main.slot2.txt",
+            "kit_users": [
+              "d3_kalyxo_castle",
+              "d3_kalyxo_main",
+              "d3_kalyxo_throne_059"
+            ]
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP Bank-$71 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d3_kalyxo_throne_059",
+      "category": "dungeon_kits",
+      "label": "D3 Kalyxo Royal Throne Hall $059 \u2014 crest, paired arches (Slot 0-2 shared with D3 Castle)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d3_kalyxo_throne_059/d3_kalyxo_throne_059_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d3_kalyxo_throne_059/d3_kalyxo_throne_059_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d3_kalyxo_throne_059/d3_kalyxo_throne_059_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d3_kalyxo_throne_059/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d3_kalyxo_throne_059/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_throne_059/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d3_kalyxo_throne_059",
+      "palette_spec": {
+        "primary": "d3_kalyxo_castle_row5",
+        "bgr555_words": [
+          0,
+          5220,
+          8392,
+          11564,
+          15760,
+          19988,
+          24215,
+          27419,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3140,
+            5256,
+            8428,
+            11632,
+            14868,
+            18071,
+            22331,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            4196,
+            6343,
+            9515,
+            12686,
+            15858,
+            20085,
+            23288,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "D3 Kalyxo Royal Throne Hall $059 \u2014 crest, paired arches (Slot 0-2 shared with D3 Castle)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 d3_kalyxo_throne_059",
+            "kit_sheet": "d3_kalyxo_throne_059.slot3.txt",
+            "kit_users": [
+              "d3_kalyxo_throne_059"
+            ]
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 d3_kalyxo_throne_059",
+            "kit_sheet": "d3_kalyxo_throne_059.slot5.txt",
+            "kit_users": [
+              "d3_kalyxo_throne_059"
+            ]
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 d3_kalyxo_throne_059",
+            "kit_sheet": "d3_kalyxo_throne_059.slot6.txt",
+            "kit_users": [
+              "d3_kalyxo_throne_059"
+            ]
           }
         ]
       },
@@ -14372,7 +14744,7 @@
         "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/lower_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_prison --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d3_kalyxo_prison",
       "palette_spec": {
         "primary": "d3_kalyxo_prison_row5",
         "bgr555_words": [
@@ -14444,19 +14816,35 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 \u2014 d3_kalyxo_prison"
+            "label": "Slot 0 \u2014 d3_kalyxo_prison",
+            "kit_sheet": "d3_kalyxo_prison.slot0.txt",
+            "kit_users": [
+              "d3_kalyxo_prison",
+              "d3_kalyxo_prison_4f"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 \u2014 d3_kalyxo_prison"
+            "label": "Slot 1 \u2014 d3_kalyxo_prison",
+            "kit_sheet": "d3_kalyxo_prison.slot1.txt",
+            "kit_users": [
+              "d3_kalyxo_prison",
+              "d3_kalyxo_sewer",
+              "d3_kalyxo_sewer_072"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "primary",
-            "label": "Slot 3 \u2014 d3_kalyxo_prison"
+            "label": "Slot 3 \u2014 d3_kalyxo_prison",
+            "kit_sheet": "d3_kalyxo_prison.slot3.txt",
+            "kit_users": [
+              "d3_kalyxo_prison",
+              "d3_kalyxo_prison_4f"
+            ]
           }
         ]
       },
@@ -14490,7 +14878,7 @@
         "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/lower_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_sewer --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d3_kalyxo_sewer",
       "palette_spec": {
         "primary": "d3_kalyxo_sewer_row5",
         "bgr555_words": [
@@ -14562,13 +14950,24 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 1 \u2014 d3_kalyxo_sewer"
+            "label": "Slot 1 \u2014 d3_kalyxo_sewer",
+            "kit_sheet": "d3_kalyxo_prison.slot1.txt",
+            "kit_users": [
+              "d3_kalyxo_prison",
+              "d3_kalyxo_sewer",
+              "d3_kalyxo_sewer_072"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 3 \u2014 d3_kalyxo_sewer"
+            "label": "Slot 3 \u2014 d3_kalyxo_sewer",
+            "kit_sheet": "d3_kalyxo_sewer.slot3.txt",
+            "kit_users": [
+              "d3_kalyxo_sewer",
+              "d3_kalyxo_sewer_072"
+            ]
           }
         ]
       },
@@ -14602,7 +15001,7 @@
         "lower": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/lower_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s1_shrine_wisdom --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync s1_shrine_wisdom",
       "palette_spec": {
         "primary": "s1_shrine_wisdom_row5",
         "bgr555_words": [
@@ -14667,37 +15066,63 @@
       "tile_layout": {
         "kind": "linear_4bpp",
         "sheet_width": 128,
-        "sheet_height": 128,
-        "compiled_bytes": 8192,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
         "pages": [
           {
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 1 \u2014 s1_shrine_wisdom"
+            "label": "Slot 1 \u2014 s1_shrine_wisdom",
+            "kit_sheet": "s1_shrine_wisdom.slot1.txt",
+            "kit_users": [
+              "s1_shrine_wisdom"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 3 \u2014 s1_shrine_wisdom"
+            "label": "Slot 3 \u2014 s1_shrine_wisdom",
+            "kit_sheet": "s1_shrine_wisdom.slot3.txt",
+            "kit_users": [
+              "s1_shrine_wisdom"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 5 \u2014 s1_shrine_wisdom"
+            "label": "Slot 5 \u2014 s1_shrine_wisdom",
+            "kit_sheet": "s1_shrine_wisdom.slot5.txt",
+            "kit_users": [
+              "s1_shrine_wisdom"
+            ]
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 6 \u2014 s1_shrine_wisdom"
+            "label": "Slot 6 \u2014 s1_shrine_wisdom",
+            "kit_sheet": "s1_shrine_wisdom.slot6.txt",
+            "kit_users": [
+              "s1_shrine_wisdom"
+            ]
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 s1_shrine_wisdom",
+            "kit_sheet": "s1_shrine_wisdom.slot0.txt",
+            "kit_users": [
+              "s1_shrine_wisdom"
+            ]
           }
         ]
       },
       "guardrails": {
-        "max_bytes": 8192,
+        "max_bytes": 10240,
         "allowed_indices": [
           0,
           1,
@@ -14726,7 +15151,7 @@
         "lower": "Data/graphics/editable/mc_kits/s2_shrine_power/lower_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s2_shrine_power --from-png",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync s2_shrine_power",
       "palette_spec": {
         "primary": "s2_shrine_power_row5",
         "bgr555_words": [
@@ -14798,19 +15223,31 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 1 \u2014 s2_shrine_power"
+            "label": "Slot 1 \u2014 s2_shrine_power",
+            "kit_sheet": "shrine_power_lava.slot1.txt",
+            "kit_users": [
+              "shrine_power_lava"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 3 \u2014 s2_shrine_power"
+            "label": "Slot 3 \u2014 s2_shrine_power",
+            "kit_sheet": "shrine_power_lava.slot3.txt",
+            "kit_users": [
+              "shrine_power_lava"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 5 \u2014 s2_shrine_power"
+            "label": "Slot 5 \u2014 s2_shrine_power",
+            "kit_sheet": "shrine_power_lava.slot5.txt",
+            "kit_users": [
+              "shrine_power_lava"
+            ]
           }
         ]
       },
@@ -14844,7 +15281,7 @@
         "bronze": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/bronze.pal"
       },
       "generator_script": "Scripts/Generate/build_kalyxo_caves_mc_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export kalyxo_regional_caves",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync kalyxo_regional_caves",
       "palette_spec": {
         "primary": "kalyxo_regional_caves_walls",
         "bgr555_words": [
@@ -14916,19 +15353,52 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($02) \u2014 MC Cavern DFR1 Doors ($000-$03F)"
+            "label": "Slot 0 ($02) \u2014 MC Cavern DFR1 Doors ($000-$03F)",
+            "kit_sheet": "kalyxo_regional_caves.slot0.txt",
+            "kit_users": [
+              "frostpeak_caves",
+              "frostpeak_caves_p0e",
+              "goron_storage",
+              "kalyxo_caves_ice_slate",
+              "kalyxo_fairy_fountain",
+              "kalyxo_regional_caves",
+              "kalyxo_regional_caves_p02",
+              "kalyxo_regional_caves_p0e"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($03) \u2014 MinishCave2 Corners, Rims & Dividers ($040-$07F)"
+            "label": "Slot 1 ($03) \u2014 MinishCave2 Corners, Rims & Dividers ($040-$07F)",
+            "kit_sheet": "kalyxo_regional_caves.slot1.txt",
+            "kit_users": [
+              "frostpeak_caves",
+              "frostpeak_caves_p0e",
+              "goron_storage",
+              "kalyxo_caves_ice_slate",
+              "kalyxo_fairy_fountain",
+              "kalyxo_regional_caves",
+              "kalyxo_regional_caves_p02",
+              "kalyxo_regional_caves_p0e"
+            ]
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "primary",
-            "label": "Slot 3 ($0B) \u2014 MinishCave2 Rock Walls, Diagonals & CaveMouth ($0C0-$0FF)"
+            "label": "Slot 3 ($0B) \u2014 MinishCave2 Rock Walls, Diagonals & CaveMouth ($0C0-$0FF)",
+            "kit_sheet": "kalyxo_regional_caves.slot3.txt",
+            "kit_users": [
+              "frostpeak_caves",
+              "frostpeak_caves_p0e",
+              "goron_storage",
+              "kalyxo_caves_ice_slate",
+              "kalyxo_fairy_fountain",
+              "kalyxo_regional_caves",
+              "kalyxo_regional_caves_p02",
+              "kalyxo_regional_caves_p0e"
+            ]
           }
         ]
       },
@@ -14962,7 +15432,7 @@
         "bronze": "Data/graphics/editable/mc_kits/graveyard_cavern/bronze.pal"
       },
       "generator_script": "Scripts/Generate/build_kalyxo_caves_mc_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export graveyard_cavern",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync graveyard_cavern",
       "palette_spec": {
         "primary": "graveyard_cavern_walls",
         "bgr555_words": [
@@ -15034,13 +15504,21 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 1 ($01) \u2014 Graveyard Crypt Walls & Corners ($040-$07F)"
+            "label": "Slot 1 ($01) \u2014 Graveyard Crypt Walls & Corners ($040-$07F)",
+            "kit_sheet": "graveyard_cavern.slot1.txt",
+            "kit_users": [
+              "graveyard_cavern"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "doors",
-            "label": "Slot 3 ($07) \u2014 Graveyard DFR1 Doors & Wall Overflow ($0C0-$0FF)"
+            "label": "Slot 3 ($07) \u2014 Graveyard DFR1 Doors & Wall Overflow ($0C0-$0FF)",
+            "kit_sheet": "graveyard_cavern.slot3.txt",
+            "kit_users": [
+              "graveyard_cavern"
+            ]
           }
         ]
       },
@@ -15074,7 +15552,7 @@
         "bronze": "Data/graphics/editable/mc_kits/lw_houses_timber/bronze.pal"
       },
       "generator_script": "Scripts/Generate/build_lw_houses_mc_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export lw_houses_timber",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync lw_houses_timber",
       "palette_spec": {
         "primary": "lw_houses_timber_walls",
         "bgr555_words": [
@@ -15146,13 +15624,27 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 1 ($01) \u2014 MC 4-Tile Timber Walls, Corners & Diagonals ($040-$07F)"
+            "label": "Slot 1 ($01) \u2014 MC 4-Tile Timber Walls, Corners & Diagonals ($040-$07F)",
+            "kit_sheet": "lw_houses_timber.slot1.txt",
+            "kit_users": [
+              "lw_fortune_smith_timber",
+              "lw_fortune_teller_timber",
+              "lw_houses_timber",
+              "lw_ranch_timber"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "windows",
-            "label": "Slot 2 ($13) \u2014 MC Doors, Locks, Shutters & Sunlit Windows ($080-$0BF)"
+            "label": "Slot 2 ($13) \u2014 MC Doors, Locks, Shutters & Sunlit Windows ($080-$0BF)",
+            "kit_sheet": "lw_houses_timber.slot2.txt",
+            "kit_users": [
+              "lw_fortune_smith_timber",
+              "lw_fortune_teller_timber",
+              "lw_houses_timber",
+              "lw_ranch_timber"
+            ]
           }
         ]
       },
@@ -15185,7 +15677,7 @@
         "bronze": "Data/graphics/editable/mc_kits/zora_jabu_chambers/bronze.pal"
       },
       "generator_script": "Scripts/Generate/build_special_interiors_mc_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export zora_jabu_chambers",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync zora_jabu_chambers",
       "palette_spec": {
         "primary": "zora_jabu_chambers_walls",
         "bgr555_words": [
@@ -15239,13 +15731,21 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 2 ($15) \u2014 Water-Temple 4-Tile Walls & Corners ($080-$0BF)"
+            "label": "Slot 2 ($15) \u2014 Water-Temple 4-Tile Walls & Corners ($080-$0BF)",
+            "kit_sheet": "zora_jabu_chambers.slot2.txt",
+            "kit_users": [
+              "zora_jabu_chambers"
+            ]
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "bronze",
-            "label": "Slot 3 ($08) \u2014 MC Doors & Shutters ($0C0-$0FF)"
+            "label": "Slot 3 ($08) \u2014 MC Doors & Shutters ($0C0-$0FF)",
+            "kit_sheet": "zora_jabu_chambers.slot3.txt",
+            "kit_users": [
+              "zora_jabu_chambers"
+            ]
           }
         ]
       },
@@ -15278,7 +15778,7 @@
         "bronze": "Data/graphics/editable/mc_kits/triforce_sanctuary/bronze.pal"
       },
       "generator_script": "Scripts/Generate/build_special_interiors_mc_kits.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export triforce_sanctuary",
+      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync triforce_sanctuary",
       "palette_spec": {
         "primary": "triforce_sanctuary_walls",
         "bgr555_words": [
@@ -15332,7 +15832,11 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 2 ($10) \u2014 Minish Castle 4-Tile Stone & Passage_W ($080-$0BF)"
+            "label": "Slot 2 ($10) \u2014 Minish Castle 4-Tile Stone & Passage_W ($080-$0BF)",
+            "kit_sheet": "triforce_sanctuary.slot2.txt",
+            "kit_users": [
+              "triforce_sanctuary"
+            ]
           }
         ]
       },
