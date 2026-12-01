@@ -9,15 +9,13 @@
 ; other room keeps the vanilla draw; add a kit's style only after its rooms
 ; are seen.
 
-!SealedDecor_Style = $0090
-!SealedDecor_On = 0
-if defined("WALLSEL_GFX")
-  if !WALLSEL_GFX == 1
-    !SealedDecor_On = 1
-  endif
-endif
+; Needs the WallSel kit tables (Dungeons/wall_profile_selector.asm, always
+; assembled; labels resolve across passes, defines would not).
 
-if !SealedDecor_On == 1
+!SealedDecor_Style = $0090
+
+pushns
+namespace off
 pushpc
 assert read1($0199E6) == $A9 && read2($0199E7) == $0004 && read1($0199E9) == $4C && read2($0199EA) == $8D80
 assert read1($0199EC) == $A9 && read2($0199ED) == $0003 && read1($0199EF) == $4C && read2($0199F0) == $97F0
@@ -45,21 +43,17 @@ EstateDoor_SealedDecor:
   AND.w #$00FF : CMP.w #!SealedDecor_Style : BEQ + : JMP .vanilla : +
   LDX.w #$0000
 .scan
-  pushns : namespace off
   LDA.l WallSel_DoorFrameStyleTable,X
-  pullns
   AND.w #$00FF : BNE + : JMP .vanilla : +
   CMP.w #!SealedDecor_Style : BEQ .entry
   TXA : CLC : ADC.w #13 : TAX : BRA .scan
 .entry
   PHB
   ; Stack: $01 DB, $02 shape, $04 data offset, $06 tilemap offset.
-  pushns : namespace off
   SEP #$20
   LDA.l WallSel_DoorFrameStyleTable+3,X : PHA : PLB
   REP #$20
   LDA.l WallSel_DoorFrameStyleTable+1,X : TAY
-  pullns
 .lookup
   LDA.w $0000,Y : CMP.w #$FFFF : BNE + : JMP .vanilla_plb : +
   CMP $04,S : BEQ .found
@@ -105,4 +99,4 @@ EstateDoor_SealedDecor:
 .vanilla_we
   PLX : PLY : LDA.w #$0003 : JML $0199EF
 }
-endif
+pullns
