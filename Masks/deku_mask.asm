@@ -534,6 +534,8 @@ LinkState_UsingQuake:
     db   5,   5,   5,   5
     db   5,   5,   5,  19
 
+  ; The Link state vector at $078055 still points at the vanilla entry.
+  assert pc() == $07A6D6, "LinkState_UsingQuake entry moved off $07A6D6"
   JSR $F514 ; CacheCameraPropertiesIfOutdoors
 
 if defined("FORM_ABILITIES_DEFINED")

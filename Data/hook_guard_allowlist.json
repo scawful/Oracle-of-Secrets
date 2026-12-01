@@ -6,11 +6,91 @@
       "span_len",
       "sha256",
       "rule",
+      "target",
+      "source",
       "reason",
       "reviewed_by",
       "commit"
     ],
-    "notes": "Phase 0 empty allowlist. Entries go stale when emitted bytes sha256 changes. Only Claude or scawful sets reviewed_by."
+    "notes": "Phase 1 (Claude review 2026-12-01). Key = rule + address + span_len; an entry goes stale when the span's emitted sha256 changes. Run with --rom and --base-rom (the build's OOS_BASE_ROM). Only Claude or scawful sets reviewed_by."
   },
-  "entries": []
+  "entries": [
+    {
+      "address": "$01CC00",
+      "span_len": 5,
+      "sha256": "43d675bb5772aadd9d43dfca182892d36a580a00b324521227e61d52d81ad3c4",
+      "rule": "H1",
+      "target": "$01CC04",
+      "source": "Dungeons/floor_puzzle.asm:5",
+      "reason": "Latent, tag $23 only: StarFloorPuzzle's RTS at $01CC04 turns tag $23 (RoomTag_Holes1) into a no-op. 0 of 336 room headers use tag $23 (census on live 75e2b921, 2026-12-01). Re-check before assigning tag $23 to a room.",
+      "reviewed_by": "claude",
+      "commit": "5251faaca"
+    },
+    {
+      "address": "$01CC1C",
+      "span_len": 4,
+      "sha256": "6d8a8a68b7bd6c05d76f6564abe54a64b9cf206e5b3deae68c71d214bfab6366",
+      "rule": "H1",
+      "target": "$01CC1E",
+      "source": "Dungeons/together_warp_tag.asm:11",
+      "reason": "Latent, tag $37 only: WarpTag's JML covers RoomTag_TriggerHoles ($01CC1E). Its live callers are gone (Holes0/3/5/7/8 hooked; Holes1 source $01CC06 sits behind StarFloorPuzzle's RTS). Holes6 (tag $37) would land mid-JML while !ENABLE_MINECART_CART_SHUTTERS=0; 0 of 336 room headers use tag $37 (census 75e2b921).",
+      "reviewed_by": "claude",
+      "commit": "5251faaca"
+    },
+    {
+      "address": "$07A6BE",
+      "span_len": 187,
+      "sha256": "65c057a34253a38b18dd588b746fbb20401cebcd2ea89682aee65a4e3131f4c3",
+      "rule": "H1",
+      "target": "$07A6D6",
+      "source": "Masks/deku_mask.asm:524",
+      "reason": "Entry kept: the rewritten LinkState_UsingQuake keeps its 24-byte anim tables, so code still starts at $07A6D6 where the $078055 Link state vector points (assert added in deku_mask.asm).",
+      "reviewed_by": "claude",
+      "commit": "5251faaca"
+    },
+    {
+      "address": "$0CF1AE",
+      "span_len": 413,
+      "sha256": "a9281dac07d57966315e807a8b196540781d3bdf3efb8572b8e0239247d93773",
+      "rule": "H1",
+      "target": "$0CF324",
+      "source": "Dungeons/attract_royal_scenes.asm:18",
+      "reason": "Retired attract puppet routines: vectors $0CF120-$0CF125 now name AttractRoyal_DrawCard, so Dramaghanim_MoveAndSpin ($0CF3AA) and AttractDramatize_AgahnimAltar ($0CF427) are unreachable.",
+      "reviewed_by": "claude",
+      "commit": "5251faaca"
+    },
+    {
+      "address": "$06F2D6",
+      "span_len": 7,
+      "sha256": "3f0ec669e36ac5ae66e506ab7500345f24ab6ea3d2f0b6273fd48cd914fb0412",
+      "rule": "H2",
+      "target": "$06F2D8",
+      "source": "Items/fist_damage.asm:16",
+      "reason": "Intentional trampoline: BRA +5 at $06F2D6 skips it in line; $06F3C7 JMP $F2D8 enters JSL FistBump2 : RTS on an instruction boundary.",
+      "reviewed_by": "claude",
+      "commit": "5251faaca"
+    },
+    {
+      "address": "$09D010",
+      "span_len": 16,
+      "sha256": "0c8a93464403a2caaae1871e702ddf3f784f6844e65025ffc111ffe86eb566a2",
+      "rule": "H3",
+      "target": "$09D013",
+      "source": "Data/overworld/sprite_sets_night_p2_vram.asm:111",
+      "reason": "Generated night sprite list (sprite_sets_night_p2_vram.asm, asserts $289722 -> $D010). Vanilla Overworld_SpritePointers entry $09C921 is dead: its readers $09C4EF/$09C4F4 are ZS-patched.",
+      "reviewed_by": "claude",
+      "commit": "5251faaca"
+    },
+    {
+      "address": "$1BB8BF",
+      "span_len": 176,
+      "sha256": "4d476202649dee4e1474b00b77ed6efa9950c1e734a9ced2c0a2d3992f54fea0",
+      "rule": "H3",
+      "target": "$1BB917",
+      "source": "Overworld/entrances.asm:819",
+      "reason": "Intended rewrite of the door CHR whitelist (ValidDoorTypes_low/_high, 0x2C words each); vanilla Overworld_UseEntrance $1BBCD8/$1BBCE0 is meant to read the new values.",
+      "reviewed_by": "claude",
+      "commit": "5251faaca"
+    }
+  ]
 }

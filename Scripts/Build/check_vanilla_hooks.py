@@ -9,15 +9,21 @@ WLA symbols (`asar --symbols=wla`) for three high-signal hazard classes:
       A vanilla branch/jump (BRA/Bxx/BRL/JMP/JSR/JML/JSL, or jump-table `dw`
       targeting code) *outside* a hook span targets an address strictly *inside*
       the span (not the span start). Not a hit if every incoming source is
-      itself patched by Oracle.
+      itself patched by Oracle. Phase 1 refinements: with --rom and --base-rom,
+      a target whose vanilla instruction bytes the hook left unchanged is not a
+      hit; sources inside UNREACHABLE_* routines, or in the vanilla tail a hook
+      leaves dead after its RTS/RTL/JML/JMP/BRA (up to the first live entry),
+      do not count.
 
   H2 (self-tail jump):
       A JML/JMP/JSL emitted by the hook or its handler/fallback path lands
-      strictly inside the same hook's span, past its start.
+      strictly inside the same hook's span, past its start. Local jumps inside
+      the span's own new code (`JMP ++` to its RTS) are not hits.
 
   H3 (runs into data):
       A hook span extends past its start into a usdasm data label (`db`/`dw`/
-      `dl`/`dd` table).
+      `dl`/`dd` table) that vanilla code outside the span still reads (or, for a
+      code hook, a table with no resolvable reader).
 
 Phase 0 policy: report only, ALWAYS exit 0. Does not modify any ROM or ASM.
 """
@@ -64,6 +70,14 @@ LABEL_OFFSET_RE = re.compile(
     r"^([A-Za-z_.][A-Za-z0-9_.]*)(?:\s*([+-])\s*(\$?[0-9A-Fa-f]+))?$"
 )
 HEX_ADDR_RE = re.compile(r"^\$([0-9A-Fa-f]{4,6})$")
+# Any non-branch instruction operand that names a label (`LDA.l Table,X`,
+# `CMP.w .local,X`, `LDA.w #Table_offset`). Used to find vanilla readers of
+# data tables for H3.
+OPERAND_INSN_RE = re.compile(r"^[A-Za-z]{3}(?:\.[bwl])?\s+(.+)$")
+
+# Opcodes after which execution never falls through to the next byte.
+UNCONDITIONAL_EXIT_OPS = frozenset({0x40, 0x4C, 0x5C, 0x60, 0x6B, 0x6C, 0x7C, 0x80, 0x82, 0xDC})
+RELATIVE_BRANCH_OPS = frozenset({0x10, 0x30, 0x50, 0x70, 0x80, 0x90, 0xB0, 0xD0, 0xF0})
 
 HOOK_TAG_RE = re.compile(r"@hook\b(.*)$", re.IGNORECASE)
 HOOK_KV_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=([^\s;]+)")
@@ -192,15 +206,62 @@ class UsdasmIndex:
     incoming_branches: dict[int, list[BranchSource]] = field(
         default_factory=lambda: defaultdict(list)
     )
+    # data_refs: referenced pc -> list of vanilla src pcs that name it (readers,
+    # pointer-table entries, immediate `#Label` loads).
+    data_refs: dict[int, list[int]] = field(default_factory=lambda: defaultdict(list))
     _routine_pcs: list[int] = field(default_factory=list)
     _data_label_pcs: list[int] = field(default_factory=list)
     _branch_target_pcs: list[int] = field(default_factory=list)
+    _insn_pcs: list[int] = field(default_factory=list)
+    _label_pcs: list[int] = field(default_factory=list)
+    _data_ref_pcs: list[int] = field(default_factory=list)
 
     def finalize(self) -> None:
         self.routine_starts.sort()
         self._routine_pcs = [pc for pc, _ in self.routine_starts]
         self._data_label_pcs = sorted(self.data_labels.keys())
         self._branch_target_pcs = sorted(self.incoming_branches.keys())
+        self._insn_pcs = sorted(self.code_pcs | self.data_pcs)
+        self._label_pcs = sorted(self.pc_to_labels.keys())
+        self._data_ref_pcs = sorted(self.data_refs.keys())
+
+    def insn_len(self, pc: int) -> int:
+        """Byte length of the usdasm statement at pc (distance to the next one)."""
+        i = bisect.bisect_right(self._insn_pcs, pc)
+        if i < len(self._insn_pcs) and (self._insn_pcs[i] >> 15) == (pc >> 15):
+            return max(1, min(4, self._insn_pcs[i] - pc))
+        return 1
+
+    def next_routine_start(self, pc: int) -> int:
+        """First global label at or after pc in the same bank (else bank end)."""
+        i = bisect.bisect_left(self._routine_pcs, pc)
+        bank_end = ((pc >> 15) + 1) << 15
+        if i < len(self._routine_pcs) and self._routine_pcs[i] < bank_end:
+            return self._routine_pcs[i]
+        return bank_end
+
+    def data_label_extent(self, d_pc: int) -> int:
+        """End (exclusive) of the table starting at a data label: next label or code."""
+        bank_end = ((d_pc >> 15) + 1) << 15
+        end = bank_end
+        i = bisect.bisect_right(self._label_pcs, d_pc)
+        if i < len(self._label_pcs):
+            end = min(end, self._label_pcs[i])
+        i = bisect.bisect_right(self._insn_pcs, d_pc)
+        while i < len(self._insn_pcs) and self._insn_pcs[i] < end:
+            if self._insn_pcs[i] in self.code_pcs:
+                end = self._insn_pcs[i]
+                break
+            i += 1
+        return end
+
+    def readers_in(self, lo: int, hi: int) -> list[int]:
+        a = bisect.bisect_left(self._data_ref_pcs, lo)
+        b = bisect.bisect_left(self._data_ref_pcs, hi)
+        out: list[int] = []
+        for ref_pc in self._data_ref_pcs[a:b]:
+            out.extend(self.data_refs[ref_pc])
+        return sorted(set(out))
 
     def routine_for_pc(self, pc: int) -> str:
         if pc in self.pc_to_routine:
@@ -441,6 +502,19 @@ def load_usdasm_index(usdasm_dir: Path) -> UsdasmIndex:
                             raw_refs.append(
                                 (pc, bank, scope, op, operand, current_routine, False)
                             )
+                        elif operand.startswith("("):
+                            # JMP (.vectors,X) reads the vector table.
+                            tok = operand.strip("([").split(",")[0].split(")")[0].strip()
+                            raw_refs.append((pc, bank, scope, "ref", tok, current_routine, False))
+                    else:
+                        om = OPERAND_INSN_RE.match(stmt)
+                        if om:
+                            tok = om.group(1).strip().lstrip("#([").strip()
+                            tok = re.split(r"[,)\]]", tok, maxsplit=1)[0].strip()
+                            if tok and not tok.startswith("$") and not tok[0].isdigit():
+                                raw_refs.append(
+                                    (pc, bank, scope, "ref", tok, current_routine, False)
+                                )
                 elif dm and dm.group(1).lower() == "dw":
                     # Jump-table dw entries: comma-separated items
                     args_str = dm.group(2).strip()
@@ -515,8 +589,13 @@ def load_usdasm_index(usdasm_dir: Path) -> UsdasmIndex:
 
         if target_pc is None:
             continue
-        # Only count dw entries as jump-table branch sources when they target code.
+        if op == "ref":
+            idx.data_refs[target_pc].append(src_pc)
+            continue
+        # Only count dw entries as jump-table branch sources when they target code;
+        # pointer-table entries naming data are readers of that data.
         if is_dw and target_pc not in idx.code_pcs:
+            idx.data_refs[target_pc].append(src_pc)
             continue
         idx.incoming_branches[target_pc].append(
             BranchSource(
@@ -751,21 +830,111 @@ class IntervalSet:
 # ---------------------------------------------------------------------------
 
 
+def _span_ends_unconditionally(span: HookSpan, rom_bytes: bytes) -> bool:
+    """True when the last non-NOP instruction the hook emits never falls through."""
+    pcs = sorted({snes_to_lorom_pc(b, a) for b, a, _, _ in span.mappings}, reverse=True)
+    for pc in pcs:
+        if not (0 <= pc < len(rom_bytes)):
+            return False
+        op = rom_bytes[pc]
+        if op == 0xEA:  # NOP padding after the real exit
+            continue
+        return op in UNCONDITIONAL_EXIT_OPS
+    return False
+
+
+def collect_oracle_jump_targets(
+    all_mappings: list[tuple[int, int, str, int]], rom_bytes: Optional[bytes]
+) -> set[int]:
+    """LoROM PCs in banks $00-$1F that Oracle code jumps or branches to."""
+    targets: set[int] = set()
+    if rom_bytes is None:
+        return targets
+    for b, a, _, _ in all_mappings:
+        insn_pc = snes_to_lorom_pc(b, a)
+        decoded = _decode_rom_jump_target(rom_bytes, b, insn_pc)
+        if decoded is not None:
+            targets.add(decoded[1])
+            continue
+        if (b & 0x7F) >= 0x20 or not (0 <= insn_pc + 2 < len(rom_bytes)):
+            continue
+        op = rom_bytes[insn_pc]
+        if op in RELATIVE_BRANCH_OPS:
+            rel = rom_bytes[insn_pc + 1]
+            rel = rel - 0x100 if rel >= 0x80 else rel
+            targets.add(insn_pc + 2 + rel)
+        elif op == 0x82:
+            rel = rom_bytes[insn_pc + 1] | (rom_bytes[insn_pc + 2] << 8)
+            rel = rel - 0x10000 if rel >= 0x8000 else rel
+            targets.add(insn_pc + 3 + rel)
+    return targets
+
+
+def dead_tail_end(
+    span: HookSpan,
+    usdasm: UsdasmIndex,
+    rom_bytes: Optional[bytes],
+    oracle_targets: set[int],
+) -> int:
+    """End (exclusive) of the vanilla bytes left unreachable after a hook.
+
+    When a hook ends in RTS/RTL/JML/JMP/BRA, the vanilla code after it falls
+    out of the control flow until the first address something still enters:
+    a vanilla branch from outside the dead region, an Oracle jump, or the next
+    global routine label. Branches *from* that dead region are not live.
+    Returns span.end_pc when no dead tail can be proven.
+    """
+    if rom_bytes is None or not _span_ends_unconditionally(span, rom_bytes):
+        return span.end_pc
+    end = usdasm.next_routine_start(span.end_pc)
+    changed = True
+    while changed and end > span.end_pc:
+        changed = False
+        for t in usdasm.branch_targets_strictly_inside(span.end_pc - 1, end):
+            if any(not (span.start_pc <= s.src_pc < end) for s in usdasm.incoming_branches[t]):
+                end, changed = t, True
+                break
+        for t in oracle_targets:
+            if span.end_pc <= t < end:
+                end, changed = t, True
+    return end
+
+
 def _check_h1(
     spans: list[HookSpan],
     usdasm: UsdasmIndex,
     patched: IntervalSet,
+    rom_bytes: Optional[bytes] = None,
+    base_bytes: Optional[bytes] = None,
+    oracle_targets: Optional[set[int]] = None,
 ) -> list[HookHit]:
     hits: list[HookHit] = []
+    oracle_targets = oracle_targets or set()
     for span in spans:
         targets = usdasm.branch_targets_strictly_inside(span.start_pc, span.end_pc)
+        if not targets:
+            continue
+        tail_end = dead_tail_end(span, usdasm, rom_bytes, oracle_targets)
         for target_pc in targets:
+            # The branch still lands on the same vanilla instruction when the
+            # hook left those bytes untouched relative to the build's base ROM.
+            if rom_bytes is not None and base_bytes is not None:
+                n = usdasm.insn_len(target_pc)
+                if (
+                    target_pc + n <= min(len(rom_bytes), len(base_bytes))
+                    and rom_bytes[target_pc : target_pc + n]
+                    == base_bytes[target_pc : target_pc + n]
+                ):
+                    continue
             sources = usdasm.incoming_branches[target_pc]
             unpatched = [
                 src
                 for src in sources
                 if not (span.start_pc <= src.src_pc < span.end_pc)
                 and not patched.contains(src.src_pc)
+                # Sources in vanilla code nothing can reach any more.
+                and not src.routine.startswith("UNREACHABLE_")
+                and not (span.end_pc <= src.src_pc < tail_end)
             ]
             if not unpatched:
                 continue
@@ -926,6 +1095,17 @@ def _check_h2(
                 )
                 if is_named_oracle_entry and not is_nop_target:
                     continue
+                # Local flow inside newly written code (`JMP ++` to its own RTS):
+                # source and target are both emitted instruction boundaries of
+                # this span, and the target is real code, not NOP padding.
+                is_intra_span_local = (
+                    span.start_pc <= insn_pc < span.end_pc
+                    and target_pc in span_insn_pcs
+                    and rom_bytes is not None
+                    and not is_nop_target
+                )
+                if is_intra_span_local:
+                    continue
 
                 pair = (fn, ln, target_pc)
                 if pair in reported_pairs:
@@ -960,8 +1140,18 @@ def _check_h2(
 def _check_h3(
     spans: list[HookSpan],
     usdasm: UsdasmIndex,
+    patched: Optional[IntervalSet] = None,
 ) -> list[HookHit]:
+    """Hook spans that overwrite a usdasm data table vanilla code still reads.
+
+    A table whose every vanilla reader lies inside the same span (or in other
+    Oracle-patched bytes) went away with the code that read it. A data patch
+    over a table with no resolvable vanilla reader is a table rewrite, not a
+    hazard. A code hook over a table with no resolvable reader is still
+    reported (the reader may be computed).
+    """
     hits: list[HookHit] = []
+    patched = patched or IntervalSet([])
     for span in spans:
         is_code_hook = (
             span.hook_kind != "data" and span.start_pc in usdasm.code_pcs
@@ -973,6 +1163,16 @@ def _check_h3(
                 continue
             if not is_code_hook and not is_global:
                 # Local sublabel inside a data table patched by a data hook.
+                continue
+            readers = usdasm.readers_in(d_pc, usdasm.data_label_extent(d_pc))
+            live_readers = [
+                r
+                for r in readers
+                if not (span.start_pc <= r < span.end_pc) and not patched.contains(r)
+            ]
+            if readers and not live_readers:
+                continue
+            if not readers and not is_code_hook:
                 continue
             routine = usdasm.routine_for_pc(span.start_pc)
             kind_note = "code hook" if is_code_hook else "data patch"
@@ -988,6 +1188,10 @@ def _check_h3(
                         f"({span.size} B) extends into usdasm data label "
                         f"{d_label} (${pc_to_snes(d_pc):06X})"
                     ),
+                    incoming_sources=[
+                        f"${pc_to_snes(r):06X} (reads {d_label}, in {usdasm.routine_for_pc(r)})"
+                        for r in live_readers
+                    ],
                 )
             )
     return hits
@@ -1043,8 +1247,12 @@ def analyze_vanilla_hooks(
     hooks_json_path: Optional[Path] = None,
     rom_path: Optional[Path] = None,
     allowlist_path: Optional[Path] = None,
+    base_rom_path: Optional[Path] = None,
 ) -> tuple[list[HookSpan], list[HookHit]]:
     rom_bytes = rom_path.read_bytes() if rom_path and rom_path.is_file() else None
+    base_bytes = (
+        base_rom_path.read_bytes() if base_rom_path and base_rom_path.is_file() else None
+    )
     usdasm = load_usdasm_index(usdasm_dir)
     spans, all_mappings, file_mappings = extract_vanilla_spans(
         sym_path=sym_path,
@@ -1057,11 +1265,14 @@ def analyze_vanilla_hooks(
     patched = IntervalSet([(s.start_pc, s.end_pc) for s in spans])
 
     hits: list[HookHit] = []
-    hits.extend(_check_h1(spans, usdasm, patched))
+    oracle_targets = collect_oracle_jump_targets(all_mappings, rom_bytes)
+    hits.extend(
+        _check_h1(spans, usdasm, patched, rom_bytes, base_bytes, oracle_targets)
+    )
     hits.extend(
         _check_h2(spans, file_mappings, all_mappings, wla_labels, inspector, usdasm, rom_bytes)
     )
-    hits.extend(_check_h3(spans, usdasm))
+    hits.extend(_check_h3(spans, usdasm, patched))
 
     hits.sort(key=lambda h: (h.rule, h.span.start_pc, h.target_pc))
     apply_allowlist(hits, allowlist_path)
@@ -1156,6 +1367,13 @@ def main() -> int:
         help="Optional path to assembled ROM for exact H2 jump decoding and SHA-256",
     )
     ap.add_argument(
+        "--base-rom",
+        type=Path,
+        default=None,
+        help="Optional base ROM the build patched (OOS_BASE_ROM); with --rom, an H1 "
+        "target whose vanilla instruction bytes are unchanged is not reported",
+    )
+    ap.add_argument(
         "--allowlist",
         type=Path,
         default=None,
@@ -1191,6 +1409,7 @@ def main() -> int:
         hooks_json_path=args.hooks_json.resolve() if args.hooks_json else None,
         rom_path=args.rom.resolve() if args.rom else None,
         allowlist_path=allowlist.resolve() if allowlist else None,
+        base_rom_path=args.base_rom.resolve() if args.base_rom else None,
     )
 
     active = [h for h in hits if not h.allowlisted]

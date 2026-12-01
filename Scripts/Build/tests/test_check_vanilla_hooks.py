@@ -28,6 +28,7 @@ def _write_fixture(
     hooks_json: dict | None = None,
     rom_patches: dict[int, bytes] | None = None,
     allowlist: dict | None = None,
+    base_patches: dict[int, bytes] | None = None,
 ) -> dict[str, Path]:
     usdasm_dir = tmp / "usdasm"
     usdasm_dir.mkdir(parents=True, exist_ok=True)
@@ -79,6 +80,14 @@ def _write_fixture(
         rp = tmp / "test.sfc"
         rp.write_bytes(bytes(buf))
         out["rom"] = rp
+
+    if base_patches is not None:
+        buf = bytearray(0x400000)
+        for pc, data in base_patches.items():
+            buf[pc : pc + len(data)] = data
+        bp = tmp / "base.sfc"
+        bp.write_bytes(bytes(buf))
+        out["base_rom"] = bp
 
     if allowlist is not None:
         ap = tmp / "allowlist.json"
@@ -322,6 +331,218 @@ org $02FEFC
             self.assertEqual(h3[0].target_label, "OverworldTransitionDirections")
             self.assertEqual(h3[0].target_hex, "$02BB88")
 
+    def test_h1_preserved_target_instruction_with_base_rom(self) -> None:
+        """Bunny-hood shape: JSR + CLC hook keeps the CLC a BRA lands on."""
+        bank07 = """
+Link_HandleVelocity:
+#_07E32A: BRA .zero_subvelocity
+.load_subvel
+#_07E330: LDA.w SubVelocityValues,X
+.zero_subvelocity
+#_07E333: CLC
+#_07E334: ADC.b $57
+"""
+        asm = "org $07E330\n  JSR Run\n  CLC\n"
+        pc = cvh.snes_to_lorom_pc(0x07, 0xE330)
+        with tempfile.TemporaryDirectory() as td:
+            fx = _write_fixture(
+                Path(td),
+                usdasm_banks={"bank_07.asm": bank07},
+                asm_files={"Masks/bunny.asm": asm},
+                wla_labels=["07:F89D Run"],
+                wla_mappings=["07:E330 0001:00000002", "07:E333 0001:00000003"],
+                rom_patches={pc: bytes([0x20, 0x9D, 0xF8, 0x18, 0x65, 0x57])},
+                base_patches={pc: bytes([0xBD, 0x27, 0xE2, 0x18, 0x65, 0x57])},
+            )
+            _, hits = cvh.analyze_vanilla_hooks(fx["sym"], fx["root"], fx["usdasm"])
+            self.assertEqual(len([h for h in hits if h.rule == "H1"]), 1)
+            _, hits = cvh.analyze_vanilla_hooks(
+                fx["sym"], fx["root"], fx["usdasm"],
+                rom_path=fx["rom"], base_rom_path=fx["base_rom"],
+            )
+            self.assertEqual([h for h in hits if h.rule == "H1"], [])
+
+    def test_h1_base_rom_keeps_d6_reset_flagged(self) -> None:
+        """The a059cbf13 NOP pad over .exit differs from the base: still a hit."""
+        bank02 = """
+Caller:
+#_02BB79: BNE .exit
+#Target:
+#_02BB7B: REP #$20
+#_02BB7D: LDA.b $E2
+.exit
+#_02BB85: SEP #$20
+#_02BB87: RTS
+"""
+        asm = "org $02BB7B ; @hook protected_size=13\n  JSL Sync\n  SEP #$20\n  RTS\n  NOP #6\n"
+        pc = cvh.snes_to_lorom_pc(0x02, 0xBB7B)
+        emitted = bytes([0x22, 0x00, 0x80, 0x65, 0xE2, 0x20, 0x60] + [0xEA] * 6)
+        vanilla = bytes([0xC2, 0x20, 0xA5, 0xE2] + [0x00] * 6 + [0xE2, 0x20, 0x60])
+        with tempfile.TemporaryDirectory() as td:
+            fx = _write_fixture(
+                Path(td),
+                usdasm_banks={"bank_02.asm": bank02},
+                asm_files={"Dungeons/sky.asm": asm},
+                wla_labels=["65:8000 Sync"],
+                wla_mappings=[
+                    "02:BB7B 0001:00000002",
+                    "02:BB7F 0001:00000003",
+                    "02:BB81 0001:00000004",
+                    "02:BB82 0001:00000005",
+                ],
+                rom_patches={pc: emitted},
+                base_patches={pc: vanilla},
+            )
+            _, hits = cvh.analyze_vanilla_hooks(
+                fx["sym"], fx["root"], fx["usdasm"],
+                rom_path=fx["rom"], base_rom_path=fx["base_rom"],
+            )
+            h1 = [h for h in hits if h.rule == "H1"]
+            self.assertEqual([h.target_hex for h in h1], ["$02BB85"])
+
+    def test_h1_dead_tail_and_unreachable_sources_ignored(self) -> None:
+        """HUD-hearts shape: JSL + RTS replaces a loop; the loop's BRA is dead."""
+        bank0d = """
+UpdateHUDBuffer_UpdateHearts:
+#_0DFDAB: LDX.w #$0000
+.next_heart
+#_0DFDAE: LDA.b $00
+#_0DFDB0: INX
+#_0DFDB1: BRA .next_heart
+NextRoutine:
+#_0DFDB3: RTS
+UNREACHABLE_0DFE00:
+#_0DFE00: LDY.w #$0008
+.next_tile
+#_0DFE03: DEY
+#_0DFE04: BNE .next_tile
+"""
+        asm = (
+            "org $0DFDAB\n  JSL Hearts\n  RTS\n"
+            "org $0DFE00\n  JSL Other\n  RTL\n"
+        )
+        pc1 = cvh.snes_to_lorom_pc(0x0D, 0xFDAB)
+        pc2 = cvh.snes_to_lorom_pc(0x0D, 0xFE00)
+        with tempfile.TemporaryDirectory() as td:
+            fx = _write_fixture(
+                Path(td),
+                usdasm_banks={"bank_0D.asm": bank0d},
+                asm_files={"Menu/hud.asm": asm},
+                wla_labels=["2E:8306 Hearts", "2E:8400 Other"],
+                wla_mappings=[
+                    "0D:FDAB 0001:00000002",
+                    "0D:FDAF 0001:00000003",
+                    "0D:FE00 0001:00000005",
+                    "0D:FE04 0001:00000006",
+                ],
+                rom_patches={
+                    pc1: bytes([0x22, 0x06, 0x83, 0x2E, 0x60]),
+                    pc2: bytes([0x22, 0x00, 0x84, 0x2E, 0x6B]),
+                },
+            )
+            _, hits = cvh.analyze_vanilla_hooks(
+                fx["sym"], fx["root"], fx["usdasm"], rom_path=fx["rom"]
+            )
+            self.assertEqual([h for h in hits if h.rule == "H1"], [])
+
+            # Without proof the hook exits (no ROM), the loop branch is reported.
+            _, hits = cvh.analyze_vanilla_hooks(fx["sym"], fx["root"], fx["usdasm"])
+            h1 = [h for h in hits if h.rule == "H1"]
+            self.assertEqual([h.target_hex for h in h1], ["$0DFDAE"])
+
+    def test_h1_live_entry_after_hook_keeps_tail_sources(self) -> None:
+        """A vanilla branch into the tail makes code after it live again."""
+        bank0d = """
+Routine:
+#_0DFDAB: LDX.w #$0000
+.loop
+#_0DFDAE: LDA.b $00
+.reentry
+#_0DFDB0: INX
+#_0DFDB1: BRA .loop
+Other:
+#_0DFDC0: BRA Routine_reentry
+"""
+        asm = "org $0DFDAB\n  JSL Hearts\n  RTS\n"
+        pc1 = cvh.snes_to_lorom_pc(0x0D, 0xFDAB)
+        with tempfile.TemporaryDirectory() as td:
+            fx = _write_fixture(
+                Path(td),
+                usdasm_banks={"bank_0D.asm": bank0d},
+                asm_files={"Menu/hud.asm": asm},
+                wla_labels=["2E:8306 Hearts"],
+                wla_mappings=["0D:FDAB 0001:00000002", "0D:FDAF 0001:00000003"],
+                rom_patches={pc1: bytes([0x22, 0x06, 0x83, 0x2E, 0x60])},
+            )
+            _, hits = cvh.analyze_vanilla_hooks(
+                fx["sym"], fx["root"], fx["usdasm"], rom_path=fx["rom"]
+            )
+            h1 = [h for h in hits if h.rule == "H1"]
+            self.assertEqual([h.target_hex for h in h1], ["$0DFDAE"])
+
+    def test_h2_intra_span_local_jump_ignored(self) -> None:
+        """Leever shape: new routine in free space does JMP ++ to its own RTS."""
+        bank06 = """
+UNREACHABLE_06A540:
+#_06A540: dw $FFE8, $FFF8, $0008, $0018
+"""
+        asm = (
+            "org $06A540\nAlt:\n  LDA.w $0FFF : BEQ +\n  JSL Long\n  JMP ++\n"
+            "+\n  JSR $CBA2\n++\n  RTS\n"
+        )
+        pc = cvh.snes_to_lorom_pc(0x06, 0xA540)
+        code = bytes(
+            [0xAD, 0xFF, 0x0F, 0xF0, 0x07, 0x22, 0x00, 0x80, 0x30, 0x4C, 0x4F, 0xA5,
+             0x20, 0xA2, 0xCB, 0x60]
+        )
+        with tempfile.TemporaryDirectory() as td:
+            fx = _write_fixture(
+                Path(td),
+                usdasm_banks={"bank_06.asm": bank06},
+                asm_files={"Sprites/leever.asm": asm},
+                wla_labels=["06:A540 Alt", "30:8000 Long"],
+                wla_mappings=[
+                    "06:A540 0001:00000003",
+                    "06:A545 0001:00000004",
+                    "06:A549 0001:00000005",
+                    "06:A54C 0001:00000007",
+                    "06:A54F 0001:00000009",
+                ],
+                rom_patches={pc: code},
+            )
+            _, hits = cvh.analyze_vanilla_hooks(
+                fx["sym"], fx["root"], fx["usdasm"], rom_path=fx["rom"]
+            )
+            self.assertEqual([h for h in hits if h.rule == "H2"], [])
+
+    def test_h3_only_tables_with_live_vanilla_readers(self) -> None:
+        bank05 = """
+SpriteDraw_Boss:
+#_05A377: LDA.l Boss_Targets,X
+#_05A37B: RTS
+Boss_Targets:
+#_05A37C: db $01, $02
+Shared_Table:
+#_05A37E: db $03, $04
+Outside:
+#_05B000: LDA.l Shared_Table,X
+"""
+        whole = "org $05A377 ; @hook kind=data protected_size=8\n  db 0,0,0,0\n  dw 0\n"
+        with tempfile.TemporaryDirectory() as td:
+            fx = _write_fixture(
+                Path(td),
+                usdasm_banks={"bank_05.asm": bank05},
+                asm_files={"Sprites/boss.asm": whole},
+                wla_labels=[],
+                wla_mappings=["05:A377 0001:00000002", "05:A37B 0001:00000003"],
+            )
+            spans, hits = cvh.analyze_vanilla_hooks(fx["sym"], fx["root"], fx["usdasm"])
+            h3 = [h for h in hits if h.rule == "H3"]
+            # Boss_Targets is read only from inside the span; Shared_Table has a
+            # live reader at $05B000.
+            self.assertEqual([h.target_label for h in h3], ["Shared_Table"])
+            self.assertTrue(any("$05B000" in s for s in h3[0].incoming_sources))
+
     def test_allowlist_matching_and_stale_sha256_rereport(self) -> None:
         bank02 = """
 Caller:
@@ -406,11 +627,17 @@ org $02BB7B ; @hook protected_size=13
             self.assertFalse(hits2[0].allowlisted)
             self.assertTrue(hits2[0].stale_allowlist)
 
-    def test_cli_phase0_always_exits_zero_and_repo_allowlist_is_empty(self) -> None:
+    def test_cli_phase0_always_exits_zero_and_repo_allowlist_is_reviewed(self) -> None:
         repo_al = REPO_ROOT / "Data" / "hook_guard_allowlist.json"
         data = json.loads(repo_al.read_text(encoding="utf-8"))
         self.assertEqual(data["version"], 1)
-        self.assertEqual(data["entries"], [])
+        for e in data["entries"]:
+            self.assertIn(e["rule"], ("H1", "H2", "H3"))
+            self.assertRegex(e["address"], r"^\$[0-9A-F]{6}$")
+            self.assertGreater(int(e["span_len"]), 0)
+            self.assertRegex(e["sha256"], r"^[0-9a-f]{64}$")
+            self.assertTrue(e["reason"].strip())
+            self.assertIn(e["reviewed_by"], ("claude", "scawful"))
 
         bank02 = """
 Caller:
