@@ -50,17 +50,13 @@ endif
 ; Pure Bank $6F mechanics/Boss/Baby/Quest code stays active; room hooks stay off until Wave 5 layouts land.
 !ENABLE_D4_LIVING_WATER_ROOMS       = 0
 !ENABLE_MINECART_CART_SHUTTERS       = 0
-; Qualified Room97 Bombchu target; tag39/AF binding remains required.
-!ENABLE_D6_CHU_GATE_97              = 1
+; Room97 Bombchu shutter gate: off since the D6 Rail Layout $97 (scawful 2026-12-01)
+; has no north shutter; the handler asserts the old door set when enabled.
+!ENABLE_D6_CHU_GATE_97              = 0
 !ENABLE_MINECART_LIFT_TOSS           = 0
 !ENABLE_OCARINA_SONG_TINT            = 0
 ; Aux ABI 1 needs an explicitly bound authoring table; preserve ordinary ROMs.
 !ENABLE_OW_AUX_EXTENSION              = 1
-; Forest Glade ambush (prototype, off): after Kydrog's msg $21 the glade
-; animals flee, a thunder blackout swaps stalfos art into the glade slots,
-; stalfos rise around Link, and a mosaic ramp leads into the module $15
-; banish (Sprites/Bosses/kydrog.asm).
-!ENABLE_GLADE_AMBUSH                = 0
 ; M2 pause menu (decisions.org 2026-09-28: "Masks & Rings page after the M1
 ; playtest: layout A, one ring", "Masks stay Y items"). Permanent.
 ; One ring: one worn ring (RingSlot1). A new ring replaces the worn one; A on

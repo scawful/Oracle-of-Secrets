@@ -84,7 +84,8 @@ PALETTES = {"d3_kalyxo_sewer_072": 2}
 OUTER = (0x100, 0x101, 0x102, 0x103)
 # art kit (owns the sheet) -> kits whose rooms draw it, sheet slots to use, editable asset
 GROUPS = {
-    "d3_kalyxo_main": (("d3_kalyxo_main", "d3_kalyxo_castle", "d3_kalyxo_throne_059"), (1, 0, 2), "d3_kalyxo_castle"),
+    # d3_kalyxo_main (main, castle, throne $059) is owned by mitre_kit_corners.py since 2026-12-01:
+    # its corners are mitred kit walls + donor knob/beam; `apply` here would undo that.
     "d3_kalyxo_prison": (("d3_kalyxo_prison", "d3_kalyxo_prison_4f"), (3, 0), "d3_kalyxo_prison"),
     "d3_kalyxo_sewer": (("d3_kalyxo_sewer", "d3_kalyxo_sewer_072"), (3,), "d3_kalyxo_sewer"),
     "s1_shrine_wisdom": (("s1_shrine_wisdom",), (1, 3, 0), "s1_shrine_wisdom"),

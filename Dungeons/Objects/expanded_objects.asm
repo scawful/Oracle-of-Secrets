@@ -32,7 +32,7 @@ assert pc() <= $01B1A4
 org $739000 ; @manifest-org-bank=$73
 assert read4($739000) == $00000000 || read4($739000) == $FFFFFFFF, "Bank $73 OOSO slot preimage is non-empty"
 
-OOSO_EntryCount = $001F         ; 31 entries: $000..$01E ($002..$00F reserved null)
+OOSO_EntryCount = $0021         ; 33 entries: $000..$020 ($004..$00F reserved null)
 
 OOSO_Header:
   db "OOSO"                     ; +0x00: magic
@@ -279,6 +279,31 @@ OOSO_Entries:
   dl Minish_AbyssCrumbleRoot_PatternGrid
   dw $FFFF
 
+  ; Entry $01F: d1.giant_acorn (6x5, D1 $5B arena giant props sheet slot 5, PatternGrid $01)
+  ; Tiles + grid: Scripts/Generate/build_d1_giant_props.py (room $5B loads the sheet).
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $06, $05                   ; width_tiles = 6, height_tiles = 5
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl D1_GiantAcorn_Bin
+  dl D1_GiantAcorn_PatternGrid
+  dw $FFFF
+
+  ; Entry $020: d1.giant_leaf (8x6, D1 $5B arena giant props sheet slot 5, PatternGrid $00 walkable)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $08, $06                   ; width_tiles = 8, height_tiles = 6
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl D1_GiantLeaf_Bin
+  dl D1_GiantLeaf_PatternGrid
+  dw $FFFF
+
 assert pc() == $739010+(OOSO_EntryCount*16)
 
 CartStop_VariantTable:
@@ -363,6 +388,11 @@ Minish_AbyssTinySwitchDown_Bin:
 Minish_AbyssCrumbleRoot_Bin:
   incbin Data/minish_abyss/abyss_crumble_root.bin
 
+D1_GiantAcorn_Bin:
+  incbin Data/d1_giant_acorn.bin
+D1_GiantLeaf_Bin:
+  incbin Data/d1_giant_leaf.bin
+
 Minish_Portal_PatternGrid_4x4:
   db 4, 4
   db $27, $27, $27, $27
@@ -405,6 +435,11 @@ Minish_AbyssCrumbleRoot_PatternGrid:
   db $01, $01, $01, $01
   db $FF, $FF, $FF, $FF
   db $01, $01, $01, $01
+
+D1_GiantAcorn_PatternGrid:      ; $01 solid, $FF = keep (transparent corners)
+  incbin Data/d1_giant_acorn.grid.bin
+D1_GiantLeaf_PatternGrid:       ; $00 walkable (leaf lies flat), $FF = keep
+  incbin Data/d1_giant_leaf.grid.bin
 
 ; =============================================================================
 ; ExpandedObj_Dispatch
@@ -1241,8 +1276,14 @@ ExpandedObj_IsRailTile:
   RTS
 }
 
+incsrc "Dungeons/Objects/expanded_object_placements.asm"
+incsrc "Dungeons/estate_sealed_decor.asm"
+
 ExpandedObj_Bank73_End:
 print "ExpandedObjects Bank73 Free Space ($73D000): ", dec($73D000-ExpandedObj_Bank73_End), " bytes"
+incsrc "Dungeons/d3_prison_objects.asm"
+incsrc "Dungeons/Objects/loose_rubble.asm"
+
 assert pc() <= $73D000, "ExpandedObjects exceeded Bank $73 OOSO slice ($739000-$73CFFF)"
 if defined("CatsCuccos4Bpp_Bank73Start")
   assert pc() <= CatsCuccos4Bpp_Bank73Start, "ExpandedObjects overlapped CatsCuccos4Bpp Bank $73 slice"

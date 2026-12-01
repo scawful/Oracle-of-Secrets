@@ -133,3 +133,23 @@ z3ed dungeon-group --rom=<path> --dungeon=0x##
 # Get ASCII map (if applicable)
 z3ed dungeon-map --rom=<path> --room=0x##
 ```
+
+### Reusing or retiring dungeon graphics
+
+Run the catalog on the actual cartridge when a room change needs new background
+art. To inspect a character, keep the full room corpus and use the target room
+as the viewing context. For a PNG import, the dry run supplies the equivalent
+`dungeon_usage_argv` for its changed cells.
+
+```sh
+z3ed dungeon-tile8-catalog --rom "Goron Mines - Rockfall.sfc" --room=099 --character=142 --format=text
+z3ed dungeon-tile8-catalog --rom "Goron Mines - Rockfall.sfc" --budget=discretionary_retirement_review --format=text
+```
+
+Record which objects and rooms use the art, which physical sheet would change,
+and what any unresolved references leave open. Prefer art that is already
+loaded with the right palette. Use an existing private kit for a local
+replacement, or retire a shared decoration when the replacement improves its
+other rooms too. Review the expanded sheet budget before adding another copy.
+In Goron Mines, both punch stages belong to the same placed rock. Its private
+art occupies four cells, while shared character `$1EC` supplies the lamp mask.

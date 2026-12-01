@@ -452,7 +452,7 @@ EstateDoor_GrandExit:
     PHP : PHX : PHY : PHA
     %estate_save_dp()
     LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
-    LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
+    JSL EstateDoor_GrandExitOrigin ; $08 += 2 rows (4 for D3 Kalyxo), Bank $2C
     LDA.w #10 : STA.b $0A : LDA.w #6 : STA.b $0C
     LDA.w #1 : STA.b $06
     JSR EstateDoor_GetStyle : JSR EstateDoor_FindStyleEntry
@@ -601,6 +601,7 @@ EstateDoor_SpiralStair:
     PLX : JML $01A583
   +
     PLA
+    JSL EstateDoor_ShiftStairEntry
     PHB
     pushns : namespace off
     SEP #$20
@@ -620,6 +621,7 @@ EstateDoor_SpiralStair:
     JML $01A583
   else
     PLA                              ; A = #$1148 (UP) or #$1160 (DOWN)
+    JSL EstateDoor_ShiftStairEntry
     CPY.w #$0082 : BEQ .estate_stair
     CMP.w #$1148 : BEQ +
     LDX.w #CaveArt_StairDown_N : BRA .do_stamp

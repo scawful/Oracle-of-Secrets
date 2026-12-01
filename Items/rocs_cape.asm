@@ -107,6 +107,11 @@ RocsCape_IsActive:
   REP #$20 : PLA : PLP : CLC : RTL
 }
 
+; Long entry for Dungeons/sky_elevation.asm (Bank $64).
+RocsCape_ContextEligible_Long:
+  JSR RocsCape_ContextEligible_Near
+  RTL
+
 ; ------------------------------------------------------------------------------
 ; RocsCape_ContextEligible_Near (M=8, any DBR) — C=1 if Roc's Cape Lv2 allowed.
 ; Clobbers A.
@@ -234,6 +239,9 @@ RocsCape_FrameTick:
   LDA.l RocsCape_Timer : ORA.l RocsCape_State : ORA.l RocsCape_Frame : BNE .active_entry
   SEP #$20
   LDA.l RocsCape_MantleUploadedTag : BNE .active_entry8
+  if defined("SKY_ELEV_DEFINED")
+    JSL SkyElev_FrameTick
+  endif
   REP #$20 : PLA : PLP
   RTL
 .active_entry
@@ -300,7 +308,11 @@ RocsCape_FrameTick:
   BRA .apply_glide
 
 .tick_glide
+  if defined("SKY_ELEV_WRAM_DEFINED")
+    LDA.l Elev_UpdraftZ : BNE .skip_btn_chk
+  endif
   JSR RocsCape_CheckHeldButton_Near : BEQ .cancel_glide
+.skip_btn_chk
   LDA.b $24 : BMI .cancel_glide
   CMP.b #$02 : BCC .cancel_glide
   LDA.l RocsCape_Timer : BEQ .cancel_glide
@@ -330,6 +342,14 @@ RocsCape_FrameTick:
   STZ.b $6B
 
   ; Z-velocity curve ($29; Link_HandleChangeInZVelocity subtracts 2/f when $46>0)
+  if defined("SKY_ELEV_WRAM_DEFINED")
+    LDA.l Elev_UpdraftZ : BEQ .chk_updraft_tmr
+      LDA.b $24 : CMP.b #$26 : BCS .hold_ceiling
+        LDA.b #$18 : STA.b $29 : BRA .z_done
+    .hold_ceiling
+      LDA.b #$00 : STA.b $29 : BRA .z_done
+  .chk_updraft_tmr
+  endif
   LDA.l RocsCape_UpdraftTmr : CMP.b #$14 : BCC .no_updraft_lift
     LDA.b #$02 : STA.b $29 : BRA .z_done
 .no_updraft_lift
@@ -411,6 +431,9 @@ RocsCape_FrameTick:
   PLA
 
 .done
+  if defined("SKY_ELEV_DEFINED")
+    JSL SkyElev_FrameTick
+  endif
   PLY : PLX
   REP #$20 : PLA
   PLP
@@ -501,9 +524,15 @@ RocsCape_DrawPose:
 .have_z
   STA.b $0E : STZ.b $0F
 
+  ; Screen origin from the low byte of $22-$E2 / $20-$E8, as vanilla LinkOAM_Main
+  ; (see FeatherFlip_DrawPoseHook): right in rooms whose camera high byte is off.
   REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : STA.b $0A
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $0E : STA.b $06
+  LDA.b $22 : SEC : SBC.b $E2 : AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  STA.b $0A
+  LDA.b $20 : SEC : SBC.b $E8 : AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  SEC : SBC.b $0E : STA.b $06
   SEP #$20
 
   LDA.b $65 : ORA.w $0347

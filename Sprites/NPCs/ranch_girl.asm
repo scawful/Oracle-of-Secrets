@@ -25,7 +25,8 @@
 ;           Salesman); replaces vanilla 0x17D, whose longer text does not
 ;           fit vanilla text region 2
 ;   0x10E - Already has Ocarina (curse reminder)
-;   0x248 - Deku-cursed Link with the Ocarina (see the Mask Salesman)
+;   0x248 - Deku-cursed Link with the Ocarina (see the Mask Salesman;
+;           page 2: come back once human again)
 ;   0x249 - Human Link returns after the curse: teaches Epona's Song
 ;   0x187/0x188/0x189/0x18B, 0x033 - Toto Ranch milk sale on later visits
 ;           (BottleMan's texts, replaces 0x10E)

@@ -24,7 +24,7 @@ Covers the 4 tracked Dream / Opening / Post-Kydrog Warp technical bugs:
      - MirrorWarp_NoOverlayUploadTable repoints $7F4000-$7F407F to unused BG1
        tilemap $1000-$1FC0 when $8C==$FF, leaving real overlays untouched.
      - Core/patches.asm ($00EF80) and Masks/gbc_form.asm ($07AB09) contracts.
-     - KydrogLanding_Tick (!ENABLE_GLADE_AMBUSH=1): locks $0FFC (NOMENU) during
+     - KydrogLanding_Tick: locks $0FFC (NOMENU) during
        states 2-3, guards $95 mosaic decrement against underflow ($00->$F0),
        pans $011C smoothly back to $0000, and restores Link/camera/mosaic/menu
        state on both normal completion and mid-pan abort.
@@ -338,8 +338,7 @@ def _assemble_storm_module(folder: Path) -> tuple[bytes, dict[str, int]]:
 
 def _assemble_warp_and_kydrog_module(folder: Path) -> tuple[bytes, dict[str, int]]:
     """Compile real MirrorWarp_NoOverlayUploadTable, .noSubscreenOverlay from
-    Overworld/ZSCustomOverworld.asm, and real Sprites/Bosses/kydrog.asm with
-    !ENABLE_GLADE_AMBUSH = 1."""
+    Overworld/ZSCustomOverworld.asm, and real Sprites/Bosses/kydrog.asm."""
     folder.mkdir(parents=True, exist_ok=True)
     rom_path = folder / "warp_kydrog.sfc"
     rom_path.write_bytes(b"\xFF" * 0x200000)
@@ -363,7 +362,6 @@ def _assemble_warp_and_kydrog_module(folder: Path) -> tuple[bytes, dict[str, int
     asm_path.write_text(
         "lorom\n"
         'incsrc "Util/macros.asm"\n'
-        "!ENABLE_GLADE_AMBUSH = 1\n"
         'incsrc "Core/ram.asm"\n'
         "namespace Oracle\n"
         "{\n"

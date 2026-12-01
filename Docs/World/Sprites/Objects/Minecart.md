@@ -3,6 +3,23 @@
 ## Overview
 The Minecart sprite (`!SPRID = Sprite_Minecart`) is a highly complex and interactive object primarily used in the Goron Mines. It allows Link to ride it through a network of tracks, with its movement dictated by various track tile types, player input, and seamless dungeon transitions. The Minecart system features persistent state across rooms and intricate collision detection.
 
+## Authoring a passenger line with more than one stop
+
+A passenger cart has one route ID (the subtype of sprite `$A3`). Give its home and its other docks the same route ID. The three start tables choose the one home that appears at the beginning of a dungeon visit. Other placements let the room loader recreate the same cart when it parks there. Yaze sprite coordinates are in 16-pixel cells; track collision uses 8-pixel cells. For the East Hall shuttle, the home sprite is at (7,17) in `$089` and the return placement is at (21,24) in `$099`. Both use subtype `$0A`. The roll-operated ore wagon is a separate route, `$13`.
+
+| Stop collision | Arriving movement that docks | Next departure |
+| --- | --- | --- |
+| `$B7` | North | South |
+| `$B8` | South | North |
+| `$B9` | West | East |
+| `$BA` | East | West |
+
+- Put a same-route placement in each room where Link should be able to leave a parked cart and return. Multiple rockfalls in that room share it. A permanent dock needs its placement aligned with the stop. A temporary rockfall stop borrows a placement from the room and restores the parked position, floor and incoming direction. A room containing only scenery and collision cannot recreate a sprite by itself.
+- Place loose rubble on the rail plane. Either leading wheel hitting intact or cracked rubble releases Link before the rock. The first Goron punch cracks one object; the second restores its four underlying cells. Clearing one rock leaves the others independent. Keep a walkable place to dismount, face the rock and reboard from each intended approach. The room has 16 native interactive slots shared with pots, pegs and other registered objects.
+- A standing cart on the same rail reverses a moving cart that bumps it. Give a second vehicle either its own line or an intentional encounter whose return has been played. The placed minecart gate has separate sprite behavior and leaves rail collision intact.
+- Parking and rock damage last for the dungeon visit. A normal dock and a recall post replace the temporary heading; entering from outside starts a new visit. Preview arrival and departure from both ends. For a player-facing camera check, enter through the real dungeon doorway.
+- Run `z3ed dungeon-minecart-audit` on the authored rooms, then `Scripts/Validate/validate_minecart_starts.py` with the built ROM and matching symbols. These inspect data. `Tests/test_minecart_roadblocks_compiled.py ROM --symbols FILE` also exercises the compiled collision and parking routines. A controller ride covers room loading, dismount space and camera behavior.
+
 ## Sprite Properties
 *   **`!SPRID`**: `Sprite_Minecart` (Custom symbol, likely a remapped vanilla ID)
 *   **`!NbrTiles`**: `08`

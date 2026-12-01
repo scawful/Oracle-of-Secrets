@@ -36,6 +36,7 @@ endif
 !GORON_SPIKE_DIAG   = $28
 !GORON_BONK_VEL     = $10
 
+!GORON_ADD_DASH_DUST       = $098FBA ; AncillaAdd_DashDust
 !GORON_SPIKE_CHARGE_FRAMES = 36
 !GORON_SPIKE_MP_INTERVAL   = 16
 !GORON_SWITCH_RAM          = $0240 ; SwitchRam in Sprites/Objects/mineswitch.asm & switch_track.asm
@@ -229,6 +230,18 @@ if !DISABLE_SPRITES == 0
     JSL KD_StrikeRubble : BCC + : BRL .next : +
     LDA.w SprType,Y
 endif
+if defined("OreWagonTrack")
+if defined("GoronRubbleEnabled")
+    CMP.b #Sprite_DungeonWeb : BNE +
+      JSL Goron_StrikeRubble_Long
+      BRL .next
+    +
+endif
+    CMP.b #$A3 : BNE +
+      JSR Goron_StrikeOreWagon
+      BRL .next
+    +
+endif
     CMP.b #$D8 : BCC + : BRL .next : +
     LDA.w SprNbrOAM, Y : BPL + : BRL .next : +
 if !DISABLE_SPRITES == 0
@@ -280,6 +293,50 @@ endif
   PLA : PLA
   RTS
 }
+
+if defined("OreWagonTrack")
+; Called only for a same-floor point hit on a live cart, DBR=$7E.
+Goron_StrikeOreWagon:
+{
+  LDA.b $1B : BNE + : RTS : +
+  LDA.b $35 : ORA.b $A1 : BEQ + : RTS : +
+  LDA.b $A0 : CMP.b #$99 : BNE .done
+  LDA.w SprSubtype,Y : CMP.b #!OreWagonTrack : BNE .done
+  LDA.w SprAction,Y : BNE .done
+  LDA.l Goron_RollState : BNE .rolling
+  LDA.l Goron_PunchTimer : CMP.b #$04 : BCC .done
+  CMP.b #$08 : BCS .done
+  LDA.w $0403 : BIT.b #(GoronOreExpressFlag>>8) : BNE .done
+  LDA.w SprMiscG,Y : BNE .done
+if defined("GoronRubbleEnabled")
+  JSL Goron_FindBerthRubble_Long : BCS .done
+endif
+  LDA.b #!OreWagonLoose : STA.w SprMiscG,Y
+  LDA.b #$1F : STA.w $012F ; break
+  RTS
+.rolling
+  CMP.b #$03 : BEQ .has_momentum
+  CMP.b #$02 : BNE .done
+  LDA.l Goron_RollTimer : CMP.b #$08 : BCC .done
+.has_momentum
+  LDA.l Goron_RollDir : CMP.b #$04 : BNE .done
+  LDA.w $0403 : BIT.b #(GoronOreExpressFlag>>8) : BNE .board
+  LDA.w SprMiscG,Y : CMP.b #!OreWagonLoose : BNE .done
+if defined("GoronRubbleEnabled")
+  JSL Goron_FindBerthRubble_Long : BCS .done
+endif
+  LDA.w $0403 : ORA.b #(GoronOreExpressFlag>>8) : STA.w $0403
+.board
+  LDA.b #$00 : STA.w SprMiscG,Y
+  JSR Goron_CancelRoll_Near
+  LDA.b #$03 : STA.w SprTimerE,Y
+.done
+  RTS
+}
+
+; Goron_DrawOreWagon, Goron_DrawStone and goron_rubble.asm live in the Bank $6C
+; ExtraMasks slice (Sprites/Objects/goron_ore_wagon.asm) for Bank $7B headroom.
+endif
 
 ; Room $78 surfacing Lanmolas (Action $06): Spiked Roll ($03) staggers into Action $07;
 ; unspiked punch/roll tinks harmlessly to block bypass damage. Returns C=1 if handled.
@@ -488,6 +545,18 @@ endif
     +
     BRA .after_stall
 .moved
+  ; Use the moving boots puff on dry ground. Avoid the allocator's
+  ; replacement path when all five gameplay ancilla slots are busy.
+  LDA.b $1A : AND.b #$07 : BNE .save_pos_only
+  LDA.w $0351 : BNE .save_pos_only
+  LDX.b #$04
+.dust_slot
+  LDA.w $0C4A, X : BEQ .dust
+  DEX : BPL .dust_slot
+  BRA .save_pos_only
+.dust
+  LDY.b #$00 : LDA.b #$1E
+  JSL !GORON_ADD_DASH_DUST
 .save_pos_only
   LDA.b $22 : STA.l Goron_PrevX
   LDA.b $20 : STA.l Goron_PrevY
@@ -531,6 +600,7 @@ endif
 .do_hit
     JSR Goron_HitAtPoint_Near
 .go_roll_ctrl
+  LDA.l Goron_RollState : BNE + : BRL .done : +
   BRL .apply_roll_controls
 
 .trigger_bonk
@@ -676,6 +746,7 @@ Goron_FrameTick:
     CMP.b #$08 : BCS .select_frame
       ; Active strike frames 7..4 (hit damage scales up on right-hand combo follow-up!)
       LDA.l Goron_PunchDir : JSR Goron_ProjectAhead_Near
+      JSL LooseRubble_Punch
       LDA.l Goron_PunchHand : AND.b #$01 : BEQ .dmg_first
         LDA.b #$06 : BRA .apply_punch_hit
 .dmg_first
@@ -1162,7 +1233,7 @@ Goron_HitMineswitch_Near:
 ; ------------------------------------------------------------------------------
 ; D6HotFloor_OnRoomLoad
 ; Called at the end of CustomRoomCollision so Goron Mines embers ($DE) stamp
-; strictly onto walkable ($00) tiles in verified zones ($99/$B9/$DA/$C8),
+; strictly onto walkable ($00) tiles in verified zones ($99/$DA/$C8),
 ; preserving all tracks ($B0..$D3), walls, doors, statues, and chests.
 ; ABI-transparent: preserves A/X/Y/D/DBR/P across M=8 or M=16 callers.
 ; ------------------------------------------------------------------------------
@@ -1233,18 +1304,15 @@ D6HotFloor_OnRoomLoad:
 }
 
 D6HotFloor_RoomIds:
-  db $99, $B9, $DA, $C8, $FF
+  ; The Wave 10 quarry vault ($B9) has a small-key chest on this approach.
+  db $99, $DA, $C8, $FF
 D6HotFloor_RoomRectPtrs:
   dw D6HotFloor_Rects_99
-  dw D6HotFloor_Rects_B9
   dw D6HotFloor_Rects_DA
   dw D6HotFloor_Rects_C8
 
 D6HotFloor_Rects_99:
   db 42, 46, 12,  8
-  db $FF
-D6HotFloor_Rects_B9:
-  db 48,  9,  4,  5
   db $FF
 D6HotFloor_Rects_DA:
   db 10, 45, 12,  2

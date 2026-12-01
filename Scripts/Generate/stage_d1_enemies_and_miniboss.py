@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Deterministic, dry-run-by-default ROM stager for D1 Mushroom Grotto enemies & miniboss:
-  - Room 0x003B (SE miniboss chamber): replace relocated Vampire Bat ($11 sub 2 at 24,23)
-    with Giant Helmet ChuChu Miniboss ($05 sub 1 at 24,23), preserving all other 0x003B
-    original enemies (FireBlade $7E, Red/Blue Bari $23/$24, Beamos $61, $80, $D1, $A4).
+  - Room 0x005B (D1 v4 Giant ChuChu arena, its own room behind the Minish warp from
+    $3B NE; scawful 2026-11-30): add Giant Helmet ChuChu Miniboss ($05 sub 1) on the
+    cleared east-hall fight floor at Tile16 (24,20), keeping every other 0x005B sprite.
+    Room 0x003B is no longer touched (D1 design lane owns it; its SE quadrant is sealed).
   - D1 Puffshroom rooms (spr=43, Slot 2 = Sheet 0xB0 via helmet_chuchu.asm):
     add Helmet ChuChus ($05 sub 0) alongside Puffstools ($B1) in 0x004A, 0x003A, and 0x002B.
 
@@ -27,6 +28,9 @@ if str(PROPOSALS_DIR) not in sys.path:
 import stage_dungeon_overhaul_20261123 as p2  # noqa: E402
 
 MAIN_CHECKOUT_ROOT = Path("/Users/scawful/src/hobby/oracle-of-secrets").resolve()
+
+# Giant Helmet ChuChu miniboss in the $5B arena: (sid, x, y, sub, layer), Tile16 units.
+GIANT_CHUCHU_5B = (0x05, 24, 20, 1, 0)
 
 # Helmet ChuChu ($05 sub 0) additions for D1 Puffshroom rooms (spr=43 -> Slot 2 0xB0)
 D1_HELMET_CHUCHU_ADDS: dict[int, list[tuple[int, int, int, int]]] = {
@@ -69,27 +73,21 @@ def _read_room_sprites(buf: bytearray, rid: int) -> tuple[int, list[tuple[int, i
 
 
 def stage_d1_enemies_and_miniboss(buf: bytearray) -> dict[str, Any]:
-    """Apply D1 Giant Helmet ChuChu (0x003B) and regular Helmet ChuChu additions in-memory."""
+    """Apply D1 Giant Helmet ChuChu (0x005B) and regular Helmet ChuChu additions in-memory."""
     alloc09 = p2.Bank09SpriteAllocator(buf)
     report: dict[str, Any] = {}
 
-    # 1. Room 0x003B: replace Vampire Bat ($11 sub 2 at 24,23) with Giant Helmet ChuChu ($05 sub 1)
-    sort3b, cur3b = _read_room_sprites(buf, 0x003B)
-    new3b_tuples: list[tuple[int, int, int, int, int]] = []
-    replaced = False
-    for sid, x, y, sub, layer in cur3b:
-        if sid == 0x11 and sub == 2:
-            new3b_tuples.append((0x05, x, y, 1, layer))
-            replaced = True
-        else:
-            new3b_tuples.append((sid, x, y, sub, layer))
-    if not replaced and not any(s == 0x05 and sub == 1 for s, _, _, sub, _ in new3b_tuples):
-        new3b_tuples.append((0x05, 24, 23, 1, 0))
-    new3b_recs = [p2._sp(sid, x, y, sub=sub, layer=layer) for sid, x, y, sub, layer in new3b_tuples]
-    report["room_003B"] = {
-        "replaced_vampire_bat": replaced,
-        "count": len(new3b_recs),
-        "write": alloc09.write_room_sprites(0x003B, sort3b, new3b_recs),
+    # 1. Room 0x005B arena: add Giant Helmet ChuChu ($05 sub 1) once, east hall Tile16 (24,20)
+    sort5b, cur5b = _read_room_sprites(buf, 0x005B)
+    new5b = list(cur5b)
+    added_giant = not any(s == 0x05 and sub == 1 for s, _, _, sub, _ in new5b)
+    if added_giant:
+        new5b.append(GIANT_CHUCHU_5B)
+    new5b_recs = [p2._sp(sid, x, y, sub=sub, layer=layer) for sid, x, y, sub, layer in new5b]
+    report["room_005B"] = {
+        "added_giant_chuchu": added_giant,
+        "count": len(new5b_recs),
+        "write": alloc09.write_room_sprites(0x005B, sort5b, new5b_recs),
     }
 
     # 2. D1 Puffshroom rooms (spr=43): append Helmet ChuChus ($05 sub 0) idempotently

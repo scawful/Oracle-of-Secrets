@@ -1,50 +1,10 @@
 ; =========================================================
 ; Goron NPCs (Kalyxo & Eon Abyss Variants)
 ;
-; NARRATIVE ROLE: Dual-world Goron NPCs. In Kalyxo (Light World), Gorons
-;   guard the mines and require Rock Meat trade to open access. In the
-;   Eon Abyss (Dark World), the Eon Gorons give Shrine of Power hints
-;   (beat 19; decisions.org "Beat sheet crux 5").
-;
-; TERMINOLOGY: "Goron" = Goron
-;   - "Kalyxo Goron" - Light World variant, mine guards
-;   - "Eon Goron" - Dark World variant (Shrine of Power hints)
-;
-; CONTEXT-DEPENDENT BEHAVIOR:
-;   - WORLDFLAG = 0 (Kalyxo): Uses KalyxoGoron_Draw, Rock Meat quest
-;   - WORLDFLAG = 1 (Eon Abyss): Uses EonGoron_Draw, lore dialogue
-;
-; STATES (Kalyxo):
-;   0: Main - Check Rock Meat, show appropriate message
-;   1: OpenMines - Animation, set flag $04C6
-;   2: MinesOpened - Post-quest idle
-;
-; STATES (Eon Abyss):
-;   3: Main - Default dialogue (0x1B0)
-;   4: Sing - Singing animation, area 0x55 (0x1B2)
-;   5: Punch - Punching animation (0x1B1)
-;
-; MESSAGES:
-;   0x1A7 - Kalyxo: No Rock Meat ("We're hungry...")
-;   0x1A8 - Kalyxo: Some Rock Meat (1-4 pieces)
-;   0x1A9 - Kalyxo: Enough Rock Meat (5+), opens mines
-;   0x1B0 - Eon: Default lore dialogue
-;   0x1B1 - Eon: Punch animation dialogue
-;   0x1B2 - Eon: Singing dialogue (area 0x55)
-;
-; FLAGS READ:
-;   WORLDFLAG - Determines Kalyxo vs Eon variant
-;   AreaIndex - Special behavior at 0x55 (singing)
-;   RockMeat - Trade item count (0-5+)
-;   $7EF280,X - Room flag check for mines state
-;
-; FLAGS WRITTEN:
-;   $04C6 = 4 - Triggers mine opening sequence
-;
-; RELATED:
-;   - Sprites/Objects/collectible.asm (Rock Meat pickup)
-;   - goron_mines (D6 dungeon)
-;   - Docs/Planning/Status/decisions.org (story rulings)
+; Red Rock: subtype 0 stands beside the open entrance. Actions 0..2
+; share his talk routine so earlier loaded sprite states remain valid.
+; Eon Abyss: actions 3..5 handle Lupo Mountain villagers, singing and
+; punching Gorons. The cook and chief use the feast in eon_goron_feast.asm.
 ; =========================================================
 
 !SPRID              = $F2
@@ -157,7 +117,7 @@ Sprite_Goron_Prep:
     ; Broken Greatblade gift (HeavySword_LupoGoronTalk) — always start in
     ; Action 3 (EonGoron_Main) so the gift check never randomly skips!
     CMP.b #$5E : BNE .eon_rand
-    LDA.w SprYH, X : CMP.b #$07 : BCS .eon_rand
+    JSL EonGoron_LupoRole : NOP : BEQ .eon_rand
       LDA.b #$03 : STA.w SprAction, X
       JMP ++
     .eon_rand
@@ -171,23 +131,8 @@ Sprite_Goron_Prep:
   LDA.b #$04 : JSR Goron_SetOamSlots
   STZ.w SprMiscC, X
   STZ.w SprMiscD, X
-  PHX
-  LDX $8A
-  if !SPECIAL_OVERWORLD_NATIVE == 1
-  JSL Lyra_TailEvent_Load
-  else
-  LDA.l $7EF280, X
-  endif
-  AND.b #$20
-  BNE +++
-    PLX
-    STZ.w SprAction, X
-  ++
-  PLB
-  RTL
-  +++
-  PLX
   LDA.b #$02 : STA.w SprAction, X
+  ++
   PLB
   RTL
 }
@@ -221,57 +166,18 @@ Sprite_Goron_Main:
   LDA.w SprAction, X
   JSL JumpTableLocal
 
-  dw KalyxoGoron_Main
-  dw KalyxoGoron_OpenMines
-  dw KalyxoGoron_MinesOpened
+  ; Older in-room states may still carry either of the two former gate actions.
+  dw KalyxoGoron_Foreman
+  dw KalyxoGoron_Foreman
+  dw KalyxoGoron_Foreman
   dw EonGoron_Main
   dw EonGoron_Sing
   dw EonGoron_Punch
   dw KalyxoGoron_Punching
 
-  KalyxoGoron_Main:
+  KalyxoGoron_Foreman:
   {
     STZ.w SprFrame, X
-    LDA.l RockMeat : BEQ .zero_meat
-    CMP.b #$05 : BCC .some_meat
-      ; 5+ Rock Meat: excited joyful cheer hop (2px every 8f)!
-      LDA.b $1A : LSR #3 : AND.b #$01 : ASL A : STA.w SprMiscC, X
-      %ShowSolicitedMessage($01A9) : BCC .done
-        INC.w SprAction, X
-    .done
-      RTS
-    .zero_meat
-    ; 0 Rock Meat: slow hungry breathe bob (1px every 32f)
-    LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprMiscC, X
-    %ShowSolicitedMessage($01A7)
-    RTS
-    .some_meat
-    ; 1-4 Rock Meat: eager faster bob (1px every 16f)
-    LDA.b $1A : LSR #4 : AND.b #$01 : STA.w SprMiscC, X
-    %ShowSolicitedMessage($01A8)
-    RTS
-  }
-
-  KalyxoGoron_OpenMines:
-  {
-    STZ.w SprFrame, X
-    LDA.b #$02 : STA.w SprMiscC, X
-    LDA.b #$50 : STA.w SprMiscD, X ; 80f joyful celebration hop while mines open
-    LDA.b #$04 : STA $04C6
-    INC.w SprAction, X
-    RTS
-  }
-
-  KalyxoGoron_MinesOpened:
-  {
-    ; Face Link warmly with celebration cheer while opening, then steady idle bob
-    ; and post-open solicited response (never replays $01A9 or re-triggers $04C6).
-    STZ.w SprFrame, X
-    LDA.w SprMiscD, X : BEQ .post_idle
-      DEC A : STA.w SprMiscD, X
-      LDA.b $1A : LSR #2 : AND.b #$01 : ASL A : STA.w SprMiscC, X
-      RTS
-    .post_idle
     LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprMiscC, X
     if defined("GORON_CAST_NMI_UPLOAD")
       JSL GoronCast_OutsideMinesTalk

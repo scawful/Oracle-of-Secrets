@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 201,
+    "expanded": 208,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -198,7 +198,7 @@
     {
       "bank": "expanded",
       "id": 38,
-      "text": "Oho-ho! Well, [D:33]ok [D:59]o [D:4B]um[D:0D]d[2][D:2C][D:52] my D[D:46]am Hut! Che[D:14][D:2C]g[3][D:3D][D:50] E[D:3F] Abyss, [D:05][D:58]?[K][V]I'm Ma[D:42], yes, th[D:09]Ma[D:42]![V]We've cross[D:1C]p[D:0C]hs [D:0F][D:20]e [D:2C][V]Ho[D:33]drum[...] [D:40] [D:57]s [D:2E] Labrynna?[K][V]Heh, [D:5B] w[D:1E]e a b[D:2E] [D:3E] a pe[D:4B][V][D:3F] my broom route, but I [D:48]e[V][D:5B]ve [D:13]e a [D:33]ng [D:57]y![K][V]> L[D:3F]g ti[D:36] no [D:48]e, Ma[D:42]![V][D:01]Wh[D:09][D:2D] t[D:28]s p[D:32]ce?[V][D:01]I'll [D:13]e [D:0E][D:14] l[D:0C][D:1E].[CH3]"
+      "text": "Oho-ho! You came! Told you[2]I'd find you a dream.[3]Welcome to my Dream Hut![K][V]I'm Ma[D:42], yes, th[D:09]Ma[D:42]![V]We've cross[D:1C]p[D:0C]hs [D:0F][D:20]e [D:2C][V]Ho[D:33]drum[...] [D:40] [D:57]s [D:2E] Labrynna?[K][V]Heh, [D:5B] w[D:1E]e a b[D:2E] [D:3E] a pe[D:4B][V][D:3F] my broom route, but I [D:48]e[V][D:5B]ve [D:13]e a [D:33]ng [D:57]y![K][V]> L[D:3F]g ti[D:36] no [D:48]e, Ma[D:42]![V][D:01]Wh[D:09][D:2D] t[D:28]s p[D:32]ce?[V][D:01]I'll [D:13]e [D:0E][D:14] l[D:0C][D:1E].[CH3]"
     },
     {
       "bank": "expanded",
@@ -943,7 +943,7 @@
     {
       "bank": "expanded",
       "id": 187,
-      "text": "Those witches got you too?[2]The Mask Salesman will know[3]a song for curses like that."
+      "text": "Those witches got you too?[2]The Mask Salesman will know[3]a song for curses like that.[K][V]When you're yourself again,[V]come back. I'll have a[V]tune waiting for you."
     },
     {
       "bank": "expanded",
@@ -1009,6 +1009,41 @@
       "bank": "expanded",
       "id": 200,
       "text": "Oho, a princess! You keep[2]fancy company. That one[3]was free.[K][V]Bring me a Pendant and[V]I'll find you a deeper[V]dream. Deal?[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 201,
+      "text": "Harbor's closed. Captain's[2]orders, while the castle[3]sorts out its troubles.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 202,
+      "text": "The castle's quiet again.[2]Captain says the harbor[3]can open. Go on through.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 203,
+      "text": "No crossings while the[2]harbor's shut. Try me[3]when the castle's calm.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 204,
+      "text": "Need a ride across?[V]    > Yes[V]       No[CH2I]"
+    },
+    {
+      "bank": "expanded",
+      "id": 205,
+      "text": "Suit yourself.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 206,
+      "text": "That horse won't trust a[2]stranger. Only the ranch[3]song settles her down."
+    },
+    {
+      "bank": "expanded",
+      "id": 207,
+      "text": "Ho hum... My girl's been a[2]Cucco for weeks. The[3]horses miss her singing."
     }
   ],
   "version": 1

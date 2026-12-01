@@ -99,6 +99,11 @@ Sprite_CheckActive = $30FE00
 D6ChuActor_IsRoom = $30FE10
 D6ChuActor_IsLoadedRoom = $30FE14
 HeavySword_LupoGoronTalk = $30FE18
+Link_ReceiveItem = $0799AD
+pushpc
+org $30F800
+incsrc "Sprites/NPCs/eon_goron_feast.asm"
+pullpc
 
 org $30FE20
 LoadDayNightPaletteEffect:

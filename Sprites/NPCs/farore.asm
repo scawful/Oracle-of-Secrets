@@ -59,7 +59,7 @@
 !Damage             = 0   ; (08 is a whole heart), 04 is half heart
 !DeathAnimation     = 00  ; 00 = normal death, 01 = no death animation
 !ImperviousAll      = 00  ; 00 = Can be attack, 01 = attack will clink on it
-!SmallShadow        = 01  ; 01 = small shadow, 00 = no shadow
+!SmallShadow        = 00  ; 00 = standard 16x16 oval shadow ($6C) matching Link
 !Shadow             = 01  ; 00 = don't draw shadow, 01 = draw a shadow
 !Palette            = 0   ; Unused in this template (can be 0 to 7)
 !Hitbox             = 0   ; 00 to 31, can be viewed in sprite draw tool
@@ -110,6 +110,12 @@ endif
   JSR Sprite_Farore_Draw
   JSR Farore_DrawOutdoorShadow
   JSL Sprite_CheckActive : BCC .SpriteIsNotActive
+if defined("SKY_D8_GATE_DEFINED")
+    LDA.b OWSCR : CMP.b #$87 : BNE .normal_outdoor
+      JSL SkyD8Gate_FaroreMain|$800000
+      BRA .SpriteIsNotActive
+  .normal_outdoor
+endif
     JSR Sprite_Farore_Main
   .SpriteIsNotActive
   PLB
@@ -120,14 +126,14 @@ Farore_DrawOutdoorShadow:
 {
   PHP
   REP #$20
-  LDA.b $00 : CLC : ADC.w #$0004
+  LDA.b $00
   CMP.w #$0100 : BCC .visible_x
   CMP.w #$FFF9 : BCC .done
 .visible_x
   STA.b $00
   SEP #$20
   LDA.b #$0A
-  JSL $06DC5C ; native SpriteDraw_Shadow_custom_long (small shadow $38 at X+4, Y+11)
+  JSL $06DC5C ; native SpriteDraw_Shadow_custom_long (full 16x16 oval at X+0, Y+10)
 .done
   PLP
   RTS
@@ -147,6 +153,7 @@ endif
     JSR Sprite_HyruleDream_Prep
     JMP .PlayIntro
   .outdoors
+  LDA.b OWSCR : CMP.b #$87 : BEQ .PlayIntro ; D8 Wind-Bell seal: Farore stays (sky arc)
   LDA.l $7EF300 : BEQ .alive
     STZ.w SprState, X ; Kill the sprite
     BRA .PlayIntro
@@ -261,7 +268,6 @@ Sprite_Farore_Main:
     JSL Farore_FollowNorthToGlade_Long
     RTS
 
-if !ENABLE_GLADE_AMBUSH == 1
   ; 06
   MakuArea_FaroreFollowPlayer:
     JSL Farore_SW80_FollowPlayer_Long
@@ -271,27 +277,6 @@ if !ENABLE_GLADE_AMBUSH == 1
   MakuArea_FaroreWaitForKydrog:
     JSL Farore_SW80_WaitForKydrog_Long
     RTS
-else
-  ; 06 (legacy Kydrog cutscene drives Link; unchanged from master)
-  MakuArea_FaroreFollowPlayer:
-  {
-    %PlayAnimation(3, 4, 8)
-
-    LDA.b #$15
-    JSL Sprite_ApplySpeedTowardsPlayer
-    JSL Sprite_MoveVert
-
-    %GotoAction(6)
-    RTS
-  }
-
-  ; 07
-  MakuArea_FaroreWaitForKydrog:
-  {
-    %PlayAnimation(5, 5, 8)
-    RTS
-  }
-endif
 
   ; 08
   MakuArea_FaroreWatchAmbush:
@@ -630,6 +615,9 @@ pullpc
 
 Sprite_Farore_Draw:
 {
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  JSL D8Farore_HideInBossArena : BCC + : RTS : +
+endif
   JSL Sprite_PrepOamCoord
   JSL Sprite_OAM_AllocateDeferToPlayer
 

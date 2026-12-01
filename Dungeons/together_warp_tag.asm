@@ -25,7 +25,8 @@ WarpTag:
   ; | 2  | 3  |
   ; |    |    |
   ; -----------
-  LDA $A9 : CLC : ADC $AA : TAX
+  ; D1 $3A west arm always uses slot 0 (Sprites/Objects/stretch_mushroom.asm)
+  JSL D1Warp_Quadrant : TAX
   LDA $7EC001, X : STA $7EC000
 
   PLX

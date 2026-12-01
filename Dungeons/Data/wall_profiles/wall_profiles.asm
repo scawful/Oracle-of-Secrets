@@ -25,7 +25,7 @@
 ; profile 22 dragon_ship_timber_bs09: 56 classes, source ROM 68f81c68, base 68f81c68, kit dragon_ship_timber_bs09
 ; profile 23 dragon_ship_timber_0c0: 56 classes, source ROM 68f81c68, base 68f81c68, kit dragon_ship_timber_0c0
 ; profile 24 d3_kalyxo_castle: 50 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_castle
-; profile 25 d2_tail_palace: 50 classes, source ROM 68f81c68, base 68f81c68, kit d2_tail_palace
+; profile 25 d2_tail_palace: 56 classes, source ROM 68f81c68, base 68f81c68, kit d2_tail_palace
 ; profile 26 d3_kalyxo_main: 46 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_main
 ; profile 27 d3_kalyxo_prison: 26 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_prison
 ; profile 28 d3_kalyxo_prison_4f: 18 classes, source ROM 68f81c68, base 68f81c68, kit d3_kalyxo_prison_4f
@@ -65,7 +65,7 @@
 ; group d6_goron_lower -> d6_goron_faceted: 069 0A8 0A9 0B8 0B9 0C8 0D7 0D8 0D9 0DA
 ; group d4_zora -> d4_zora_dark: 006 016 018 025 026 027 028 034 035 036 037 038 044 045 046 10B
 ; group d8_aether_spire -> d8_spire_marble: 090 091 092 093 094 095 096 0A0 0A6 0A7 0B0
-; group wind_tribe_temple -> d8_aether_sandstone: 0F7
+; group wind_tribe_temple -> d8_aether_sandstone: 0F7 12E 13B
 ; group hall_of_secrets_timber -> hos_timber_a: 011 012 021 022 040 041 042 135 136 137 138 139 13A
 ; group d3_kalyxo_prison -> d3_kalyxo_prison: 054 055 070 080
 ; group d3_kalyxo_throne_059 -> d3_kalyxo_throne_059: 059
@@ -142,8 +142,8 @@ WallSel_RoomProfile:
   db $11, $11, $25, $25, $06, $06, $04, $0B, $11, $11, $11, $21, $21, $11, $11, $11
   db $06, $26, $25, $25, $25, $28, $25, $25, $26, $25, $11, $0A, $11, $29, $2B, $25
   db $06, $27, $04, $24, $12, $12, $05, $04, $25, $25, $25, $12, $06, $25, $12, $25
-  db $21, $27, $2C, $04, $11, $04, $11, $13, $25, $00, $00, $00, $00, $00, $00, $03
-  db $28, $28, $28, $28, $28, $0C, $0C, $0C, $0C, $0C, $0C, $00, $11, $11, $11, $00
+  db $21, $27, $2C, $04, $11, $04, $11, $13, $25, $00, $00, $00, $00, $00, $0B, $03
+  db $28, $28, $28, $28, $28, $0C, $0C, $0C, $0C, $0C, $0C, $0B, $11, $11, $11, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $25
 ; Abyss ($7EF3CA == $40) shared-room bindings: (dw room, db profile), $FFFF end.
 ; Checked before WallSel_RoomProfile in the Abyss; a shared room's LW kit (if any) stays LW-only.
@@ -323,52 +323,52 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $25DE, $25DE, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $2FD2, $2FDC
   dw $2FE6, $2FF0, $2FD2, $2FDC, $2FE6, $2FF0, $2FD2, $2FDC, $2FE6, $2FF0
   dw $1632, $1642, $1652, $1662, $3000, $3010, $3020, $3030, $3040, $3050
-  dw $3060, $3070, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3090, $30B0
-  dw $30D0, $30F0, $3110, $3130, $3150, $3170, $3190, $31B0, $31D0, $31F0
-  dw $3210, $3230, $3250, $3270, $327A, $3284, $328E, $3298, $327A, $3284
-  dw $328E, $3298, $32A2, $32AC, $32B6, $32C0, $32C2, $32C2, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $327A, $3284, $328E, $3298, $327A, $3284
-  dw $328E, $3298, $32A2, $32AC, $32B6, $32C0, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $3060, $3070, $3088, $30A0, $30B8, $30D0, $30B8, $30D0, $30F0, $3110
+  dw $3130, $3150, $3170, $3190, $31B0, $31D0, $31F0, $3210, $3230, $3250
+  dw $3270, $3290, $32B0, $32D0, $32DA, $32E4, $32EE, $32F8, $32DA, $32E4
+  dw $32EE, $32F8, $3302, $330C, $3316, $3320, $3322, $3322, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $32DA, $32E4, $32EE, $32F8, $32DA, $32E4
+  dw $32EE, $32F8, $3302, $330C, $3316, $3320, $FFFF, $FFFF, $FFFF, $FFFF
   dw $2344, $2354, $2364, $2374, $2384, $2394, $23A4, $23B4, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $23D4, $23F4, $2414, $2434, $2454, $2474
   dw $2494, $24B4, $24D4, $24F4, $2514, $2534, $2554, $2574, $2594, $25B4
   dw $25BE, $25C8, $25D2, $25DC, $25BE, $25C8, $25D2, $25DC, $FFFF, $FFFF
   dw $FFFF, $FFFF, $25DE, $25DE, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $25BE, $25C8, $25D2, $25DC, $25BE, $25C8, $25D2, $25DC, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $1632, $1642, $1652, $1662, $32D2, $32E2, $32F2, $3302
-  dw $3312, $3322, $3332, $3342, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3362, $3382, $33A2, $33C2, $33E2, $3402, $3422, $3442, $3462, $3482
-  dw $34A2, $34C2, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $34C4, $34C4
+  dw $FFFF, $FFFF, $1632, $1642, $1652, $1662, $3332, $3342, $3352, $3362
+  dw $3372, $3382, $3392, $33A2, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $33C2, $33E2, $3402, $3422, $3442, $3462, $3482, $34A2, $34C2, $34E2
+  dw $3502, $3522, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3524, $3524
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $1632, $1642
-  dw $1652, $1662, $32D2, $32E2, $32F2, $3302, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3362, $3382, $33A2, $33C2
-  dw $33E2, $3402, $3422, $3442, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $1652, $1662, $3332, $3342, $3352, $3362, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $33C2, $33E2, $3402, $3422
+  dw $3442, $3462, $3482, $34A2, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $34C4, $34C4, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3524, $3524, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $1632, $1642, $1652, $1662, $34D4, $34E4
-  dw $34F4, $3504, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $3524, $3544, $3564, $3584, $35A4, $35C4, $35E4, $3604
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3606, $3606, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $34D4, $34E4, $34F4, $3504, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3626, $3646
-  dw $3666, $3686, $35A4, $35C4, $35E4, $3604, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3606, $3606, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $1632, $1642, $1652, $1662, $3534, $3544
+  dw $3554, $3564, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $3584, $35A4, $35C4, $35E4, $3604, $3624, $3644, $3664
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3696, $36A6, $36B6, $36C6, $36D6, $36E6, $36F6, $3706, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $3726, $3746, $3766, $3786, $37A6, $37C6
-  dw $37E6, $3806, $3826, $3846, $3866, $3886, $38A6, $38C6, $38E6, $3906
-  dw $3910, $391A, $3924, $392E, $3910, $391A, $3924, $392E, $3938, $3942
-  dw $394C, $3956, $3958, $3958, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3910, $391A, $3924, $392E, $3910, $391A, $3924, $392E, $3938, $3942
-  dw $394C, $3956, $FFFF, $FFFF, $FFFF, $FFFF, $1ED4, $1EE4, $1EF4, $1F04
+  dw $3666, $3666, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3534, $3544, $3554, $3564, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3686, $36A6
+  dw $36C6, $36E6, $3604, $3624, $3644, $3664, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3666, $3666, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $36F6, $3706, $3716, $3726, $3736, $3746, $3756, $3766, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3786, $37A6, $37C6, $37E6, $3806, $3826
+  dw $3846, $3866, $3886, $38A6, $38C6, $38E6, $3906, $3926, $3946, $3966
+  dw $3970, $397A, $3984, $398E, $3970, $397A, $3984, $398E, $3998, $39A2
+  dw $39AC, $39B6, $39B8, $39B8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $3970, $397A, $3984, $398E, $3970, $397A, $3984, $398E, $3998, $39A2
+  dw $39AC, $39B6, $FFFF, $FFFF, $FFFF, $FFFF, $1ED4, $1EE4, $1EF4, $1F04
   dw $1ED4, $1EE4, $1EF4, $1F04, $1F1C, $1F34, $1F4C, $1F64, $1F4C, $1F64
   dw $1F84, $1FA4, $1FC4, $1FE4, $2004, $2024, $2044, $2064, $1F84, $1FA4
   dw $1FC4, $1FE4, $2004, $2024, $2044, $2064, $206E, $2078, $2082, $208C
@@ -395,49 +395,49 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $2A0E, $2A18, $29FA, $2A04, $2A0E, $2A18, $FFFF, $FFFF, $2A28, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $29FA, $2A04, $2A0E, $2A18, $29FA, $2A04
   dw $2A0E, $2A18, $29FA, $2A04, $2A0E, $2A18, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3968, $3978, $3988, $3998, $3968, $3978, $3988, $3998, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $39B8, $39D8, $39F8, $3A18, $3A38, $3A58
-  dw $3A78, $3A98, $39B8, $39D8, $39F8, $3A18, $3A38, $3A58, $3A78, $3A98
-  dw $3AA2, $3AAC, $3AB6, $3AC0, $3AA2, $3AAC, $3AB6, $3AC0, $3AA2, $3AAC
-  dw $3AB6, $3AC0, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3AA2, $3AAC, $3AB6, $3AC0, $3AA2, $3AAC, $3AB6, $3AC0, $3AA2, $3AAC
-  dw $3AB6, $3AC0, $FFFF, $FFFF, $FFFF, $FFFF, $3AD0, $3AE0, $3AF0, $3B00
-  dw $3AD0, $3AE0, $3AF0, $3B00, $3B18, $3B30, $3B48, $3B60, $3B48, $3B60
-  dw $3B80, $3BA0, $3BC0, $3BE0, $3C00, $3C20, $3C40, $3C60, $3B80, $3BA0
-  dw $3BC0, $3BE0, $3C00, $3C40, $3C20, $3C60, $3C6A, $3C74, $3C7E, $3C88
-  dw $3C6A, $3C74, $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3C6A, $3C74, $3C7E, $3C88
-  dw $3C6A, $3C74, $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $3AD0, $3AE0, $3AF0, $3B00, $3AD0, $3AE0, $3AF0, $3B00
-  dw $3B18, $3B30, $3B48, $3B60, $3B48, $3B60, $3B80, $3BA0, $3BC0, $3BE0
-  dw $3C00, $3C20, $3C40, $3C60, $3B80, $3BA0, $3BC0, $3BE0, $3C00, $3C40
-  dw $3C20, $3C60, $3C6A, $3C74, $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88
-  dw $3C6A, $3C74, $3C7E, $3C88, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $3C6A, $3C74, $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88
-  dw $3C6A, $3C74, $3C7E, $3C88, $FFFF, $FFFF, $FFFF, $FFFF, $3AD0, $3AE0
-  dw $3AF0, $3B00, $3AD0, $3AE0, $3AF0, $3B00, $3B18, $3B30, $3B48, $3B60
-  dw $3B48, $3B60, $3B80, $3BA0, $3BC0, $3BE0, $3C00, $3C20, $3C40, $3C60
-  dw $3B80, $3BA0, $3BC0, $3BE0, $3C00, $3C40, $3C20, $3C60, $3C6A, $3C74
-  dw $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3C6A, $3C74
-  dw $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $3C98, $3CA8, $3CB8, $3CC8, $3C98, $3CA8
-  dw $3CB8, $3CC8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3CE8, $3D08
-  dw $3D28, $3D48, $3D68, $3D88, $3DA8, $3DC8, $3CE8, $3D08, $3D28, $3D48
-  dw $3D68, $3D88, $3DA8, $3DC8, $3DD2, $3DDC, $3DE6, $3DF0, $3DD2, $3DDC
-  dw $3DE6, $3DF0, $3DD2, $3DDC, $3DE6, $3DF0, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $3DD2, $3DDC, $3DE6, $3DF0, $3DD2, $3DDC
-  dw $3DE6, $3DF0, $3DD2, $3DDC, $3DE6, $3DF0, $1632, $1642, $1652, $1662
+  dw $39C8, $39D8, $39E8, $39F8, $39C8, $39D8, $39E8, $39F8, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3A18, $3A38, $3A58, $3A78, $3A98, $3AB8
+  dw $3AD8, $3AF8, $3A18, $3A38, $3A58, $3A78, $3A98, $3AB8, $3AD8, $3AF8
+  dw $3B02, $3B0C, $3B16, $3B20, $3B02, $3B0C, $3B16, $3B20, $3B02, $3B0C
+  dw $3B16, $3B20, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $3B02, $3B0C, $3B16, $3B20, $3B02, $3B0C, $3B16, $3B20, $3B02, $3B0C
+  dw $3B16, $3B20, $FFFF, $FFFF, $FFFF, $FFFF, $3B30, $3B40, $3B50, $3B60
+  dw $3B30, $3B40, $3B50, $3B60, $3B78, $3B90, $3BA8, $3BC0, $3BA8, $3BC0
+  dw $3BE0, $3C00, $3C20, $3C40, $3C60, $3C80, $3CA0, $3CC0, $3BE0, $3C00
+  dw $3C20, $3C40, $3C60, $3CA0, $3C80, $3CC0, $3CCA, $3CD4, $3CDE, $3CE8
+  dw $3CCA, $3CD4, $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3CCA, $3CD4, $3CDE, $3CE8
+  dw $3CCA, $3CD4, $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $3B30, $3B40, $3B50, $3B60, $3B30, $3B40, $3B50, $3B60
+  dw $3B78, $3B90, $3BA8, $3BC0, $3BA8, $3BC0, $3BE0, $3C00, $3C20, $3C40
+  dw $3C60, $3C80, $3CA0, $3CC0, $3BE0, $3C00, $3C20, $3C40, $3C60, $3CA0
+  dw $3C80, $3CC0, $3CCA, $3CD4, $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8
+  dw $3CCA, $3CD4, $3CDE, $3CE8, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $3CCA, $3CD4, $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8
+  dw $3CCA, $3CD4, $3CDE, $3CE8, $FFFF, $FFFF, $FFFF, $FFFF, $3B30, $3B40
+  dw $3B50, $3B60, $3B30, $3B40, $3B50, $3B60, $3B78, $3B90, $3BA8, $3BC0
+  dw $3BA8, $3BC0, $3BE0, $3C00, $3C20, $3C40, $3C60, $3C80, $3CA0, $3CC0
+  dw $3BE0, $3C00, $3C20, $3C40, $3C60, $3CA0, $3C80, $3CC0, $3CCA, $3CD4
+  dw $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3CCA, $3CD4
+  dw $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3CF8, $3D08, $3D18, $3D28, $3CF8, $3D08
+  dw $3D18, $3D28, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3D48, $3D68
+  dw $3D88, $3DA8, $3DC8, $3DE8, $3E08, $3E28, $3D48, $3D68, $3D88, $3DA8
+  dw $3DC8, $3DE8, $3E08, $3E28, $3E32, $3E3C, $3E46, $3E50, $3E32, $3E3C
+  dw $3E46, $3E50, $3E32, $3E3C, $3E46, $3E50, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $3E32, $3E3C, $3E46, $3E50, $3E32, $3E3C
+  dw $3E46, $3E50, $3E32, $3E3C, $3E46, $3E50, $1632, $1642, $1652, $1662
   dw $28C0, $28D0, $28E0, $28F0, $28C0, $28D0, $28E0, $28F0, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $2910, $2930, $2950, $2970, $2990, $29B0
   dw $29D0, $29F0, $2910, $2930, $2950, $2970, $2990, $29B0, $29D0, $29F0
   dw $29FA, $2A04, $2A0E, $2A18, $29FA, $2A04, $2A0E, $2A18, $29FA, $2A04
   dw $2A0E, $2A18, $FFFF, $FFFF, $2A28, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $29FA, $2A04, $2A0E, $2A18, $29FA, $2A04, $2A0E, $2A18, $29FA, $2A04
-  dw $2A0E, $2A18, $1632, $1642, $1652, $1662, $3E00, $3E10, $3E20, $3E30
-  dw $3E00, $3E10, $3E20, $3E30, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
-  dw $3E50, $3E70, $3E90, $3EB0, $3ED0, $3EF0, $3F10, $3F30, $3E50, $3E70
-  dw $3E90, $3EB0, $3ED0, $3EF0, $3F10, $3F30, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $2A0E, $2A18, $1632, $1642, $1652, $1662, $3E60, $3E70, $3E80, $3E90
+  dw $3E60, $3E70, $3E80, $3E90, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  dw $3EB0, $3ED0, $3EF0, $3F10, $3F30, $3F50, $3F70, $3F90, $3EB0, $3ED0
+  dw $3EF0, $3F10, $3F30, $3F50, $3F70, $3F90, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF
@@ -447,13 +447,13 @@ WallSel_SlotSrc:  ; byte offset of LAST word in WallSel_Data, $FFFF = vanilla
   dw $29D0, $29F0, $29FA, $2A04, $2A0E, $2A18, $29FA, $2A04, $2A0E, $2A18
   dw $29FA, $2A04, $2A0E, $2A18, $FFFF, $FFFF, $2A28, $FFFF, $FFFF, $FFFF
   dw $FFFF, $FFFF, $29FA, $2A04, $2A0E, $2A18, $29FA, $2A04, $2A0E, $2A18
-  dw $29FA, $2A04, $2A0E, $2A18, $FFFF, $FFFF, $FFFF, $FFFF, $3AD0, $3AE0
-  dw $3AF0, $3B00, $3AD0, $3AE0, $3AF0, $3B00, $3B18, $3B30, $3B48, $3B60
-  dw $3B48, $3B60, $3B80, $3BA0, $3BC0, $3BE0, $3C00, $3C20, $3C40, $3C60
-  dw $3B80, $3BA0, $3BC0, $3BE0, $3C00, $3C40, $3C20, $3C60, $3C6A, $3C74
-  dw $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88
-  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3C6A, $3C74
-  dw $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88, $3C6A, $3C74, $3C7E, $3C88
+  dw $29FA, $2A04, $2A0E, $2A18, $FFFF, $FFFF, $FFFF, $FFFF, $3B30, $3B40
+  dw $3B50, $3B60, $3B30, $3B40, $3B50, $3B60, $3B78, $3B90, $3BA8, $3BC0
+  dw $3BA8, $3BC0, $3BE0, $3C00, $3C20, $3C40, $3C60, $3C80, $3CA0, $3CC0
+  dw $3BE0, $3C00, $3C20, $3C40, $3C60, $3CA0, $3C80, $3CC0, $3CCA, $3CD4
+  dw $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8
+  dw $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $3CCA, $3CD4
+  dw $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8, $3CCA, $3CD4, $3CDE, $3CE8
   dw $FFFF, $FFFF, $FFFF, $FFFF
 WallSel_SlotLen:  ; span bytes - 2
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $0016, $0016
@@ -615,7 +615,7 @@ WallSel_SlotLen:  ; span bytes - 2
   dw $0000, $0000, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008, $0008
   dw $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E, $000E
-  dw $000E, $000E, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $FFFF, $001E, $001E
+  dw $000E, $000E, $0016, $0016, $0016, $0016, $0016, $0016, $001E, $001E
   dw $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E, $001E
   dw $001E, $001E, $001E, $001E, $0008, $0008, $0008, $0008, $0008, $0008
   dw $0008, $0008, $0008, $0008, $0008, $0008, $0000, $0000, $FFFF, $FFFF
@@ -754,7 +754,7 @@ pullpc
 ; Place WallSel_Data in Bank $63 ($63C000-$63FFFF) so $44E000-$44FFFF keeps headroom and Bank $55 stays free for Yaze PageTile16 spill.
 pushpc
 org $63C000
-WallSel_Data:  ; 8089 words
+WallSel_Data:  ; 8137 words
   dw $14D9, $14DC, $14DD, $1477, $14DE, $14DF, $14E8, $1478
   dw $5477, $54DD, $54DC, $54D9, $5478, $54E8, $54DF, $54DE
   dw $14C0, $14C3, $14C5, $1473, $14C2, $14C4, $14C7, $1474
@@ -1318,22 +1318,22 @@ WallSel_Data:  ; 8089 words
   dw $9062, $9061, $1060, $105F, $105E, $905D, $105C, $0880
   dw $0881, $0882, $0883, $0884, $8884, $8883, $8882, $8881
   dw $8880, $4880, $4881, $4882, $4883, $4884, $C884, $C883
-  dw $C882, $C881, $C880, $146F, $1467, $144F, $1474, $146F
-  dw $1459, $145F, $147B, $5474, $544F, $5467, $546F, $547B
-  dw $545F, $5459, $546F, $147C, $145B, $1472, $1473, $147C
+  dw $C882, $C881, $C880, $146F, $544F, $5467, $1491, $146F
+  dw $545F, $5459, $1491, $5491, $1467, $144F, $546F, $5491
+  dw $1459, $145F, $546F, $147C, $145B, $1472, $1473, $147C
   dw $146B, $1465, $1473, $1475, $1477, $1476, $947C, $9473
   dw $146A, $1456, $947C, $106F, $1067, $10B4, $1085, $106F
   dw $1059, $1083, $10A8, $5085, $50B4, $5067, $506F, $50A8
   dw $5083, $5059, $506F, $107C, $105B, $10B1, $1073, $107C
   dw $106B, $10B0, $1073, $10A6, $10BF, $1076, $907C, $9073
   dw $108F, $1056, $907C, $D46C, $5479, $146F, $146F, $D409
-  dw $D41D, $942C, $1459, $147C, $542D, $543C, $D43D, $147C
-  dw $146B, $D48C, $9490, $146F, $146F, $D479, $546C, $1467
-  dw $142C, $541D, $5409, $543D, $D43C, $D42D, $947C, $1490
-  dw $548C, $1456, $947C, $547C, $546B, $948C, $D490, $547C
-  dw $142D, $143C, $943D, $9409, $941D, $D42C, $5459, $946C
-  dw $1479, $546F, $546F, $5490, $148C, $5456, $D47C, $143D
-  dw $943C, $942D, $D47C, $5467, $542C, $141D, $1409, $546F
+  dw $D41D, $142C, $545F, $147C, $142D, $943C, $543D, $147C
+  dw $146B, $948C, $D490, $146F, $146F, $D479, $546C, $544F
+  dw $9404, $541D, $5409, $D405, $143C, $9410, $947C, $5490
+  dw $1427, $1456, $947C, $147C, $145B, $D42B, $9490, $147C
+  dw $5434, $D4A2, $143D, $9409, $941D, $542C, $145F, $946C
+  dw $1479, $546F, $546F, $1490, $54A3, $1476, $947C, $9405
+  dw $543C, $D4BC, $947C, $144F, $D404, $141D, $1409, $546F
   dw $546F, $9479, $146C, $1464, $145B, $1472, $1473, $1467
   dw $1455, $1465, $1473, $144F, $145F, $1445, $1473, $1474
   dw $147B, $1474, $1452, $1475, $1477, $1476, $9464, $9473
@@ -1530,7 +1530,13 @@ WallSel_Data:  ; 8089 words
   dw $1062, $505C, $505B, $5049, $505A, $5062, $5061, $5049
   dw $5060, $1053, $1041, $1054, $1056, $1057, $1041, $1058
   dw $1059, $9056, $9054, $9041, $9053, $9059, $9058, $9041
-  dw $9057, $1465, $1450, $1448, $1450, $1444, $1467, $1449
+  dw $9057, $1440, $0962, $0952, $1440, $0963, $0953, $1440
+  dw $4963, $4953, $1440, $4962, $4952, $8952, $8962, $9440
+  dw $8953, $8963, $9440, $C953, $C963, $9440, $C952, $C962
+  dw $9440, $1448, $1448, $1448, $1448, $0964, $0965, $8965
+  dw $8964, $0945, $0955, $8955, $8945, $4945, $4955, $C955
+  dw $C945, $4964, $4965, $C965, $C964, $5448, $5448, $5448
+  dw $5448, $1465, $1450, $1448, $1450, $1444, $1467, $1449
   dw $1449, $1440, $1441, $1468, $1451, $1444, $1441, $1446
   dw $1469, $1448, $1450, $1448, $1470, $1449, $1449, $9467
   dw $9444, $144A, $1471, $9441, $9440, $1472, $9446, $9441
@@ -1538,14 +1544,14 @@ WallSel_Data:  ; 8089 words
   dw $5451, $1440, $5467, $5449, $5449, $1475, $5450, $5448
   dw $5450, $1476, $9442, $9441, $9440, $544A, $1477, $9441
   dw $9444, $5449, $5449, $D467, $9440, $5448, $5450, $5448
-  dw $1478, $1479, $1450, $1448, $1450, $1444, $14C2, $1449
-  dw $1449, $1440, $1441, $14C3, $1451, $1444, $1441, $1446
-  dw $14C4, $1448, $1450, $1448, $14C5, $1449, $1449, $94C2
-  dw $9444, $144A, $14C7, $9441, $9440, $14CA, $9446, $9441
-  dw $9444, $1440, $1441, $1442, $14CB, $1444, $1441, $14CE
-  dw $5451, $1440, $54C2, $5449, $5449, $14CF, $5450, $5448
-  dw $5450, $14D1, $9442, $9441, $9440, $544A, $14D4, $9441
-  dw $9444, $5449, $5449, $D4C2, $9440, $5448, $5450, $5448
+  dw $1478, $1479, $1441, $1442, $1443, $1449, $14C2, $1446
+  dw $1447, $144A, $1451, $14C3, $1443, $144B, $1452, $144B
+  dw $14C4, $9443, $9442, $9441, $14C5, $9447, $9446, $94C2
+  dw $1449, $9443, $14C7, $144A, $1451, $14CA, $1452, $144B
+  dw $1452, $544B, $5452, $544B, $14CB, $544A, $5451, $14CE
+  dw $1447, $5449, $54C2, $1442, $1443, $14CF, $1441, $1446
+  dw $1447, $14D1, $5452, $544B, $5452, $9447, $14D4, $544A
+  dw $5451, $9443, $9442, $D4C2, $5449, $9447, $9446, $9441
   dw $14D5, $10D6, $1060, $105A, $1060, $1057, $1067, $1049
   dw $1049, $1053, $1041, $1068, $1051, $1057, $1041, $1046
   dw $10D7, $105A, $1060, $105A, $10DA, $1049, $1049, $9067
@@ -1554,14 +1560,14 @@ WallSel_Data:  ; 8089 words
   dw $5051, $1053, $5067, $5049, $5049, $10DF, $5060, $505A
   dw $5060, $10E8, $9042, $9041, $9053, $504A, $1077, $9041
   dw $9057, $5049, $5049, $D067, $9053, $505A, $5060, $505A
-  dw $10E9, $10EA, $1060, $105A, $1060, $1057, $10C2, $1049
-  dw $1049, $1053, $1041, $10C3, $1051, $1057, $1041, $1046
-  dw $10F5, $105A, $1060, $105A, $10F8, $1049, $1049, $90C2
-  dw $9057, $104A, $10C7, $9041, $9053, $10F9, $9046, $9041
-  dw $9057, $1053, $1041, $1042, $10FA, $1057, $1041, $10CE
-  dw $5051, $1053, $50C2, $5049, $5049, $1080, $5060, $505A
-  dw $5060, $1081, $9042, $9041, $9053, $504A, $10D4, $9041
-  dw $9057, $5049, $5049, $D0C2, $9053, $505A, $5060, $505A
+  dw $10E9, $10EA, $1041, $1042, $1056, $1049, $10C2, $1046
+  dw $1059, $104A, $1051, $10C3, $1056, $105C, $1062, $105C
+  dw $10F5, $9056, $9042, $9041, $10F8, $9059, $9046, $90C2
+  dw $1049, $9056, $10C7, $104A, $1051, $10F9, $1062, $105C
+  dw $1062, $505C, $5062, $505C, $10FA, $504A, $5051, $10CE
+  dw $1059, $5049, $50C2, $1042, $1056, $1080, $1041, $1046
+  dw $1059, $1081, $5062, $505C, $5062, $9059, $10D4, $504A
+  dw $5051, $9056, $9042, $D0C2, $5049, $9059, $9046, $9041
   dw $1082, $1C83, $1484, $1485, $1486, $0C87, $8C87, $9486
   dw $9485, $9484, $9C83, $5C83, $5484, $5485, $5486, $4C87
   dw $CC87, $D486, $D485, $D484, $DC83, $1C83, $1084, $1088
@@ -1773,6 +1779,7 @@ pullpc
 
 ; ---- kit graphics routes (Dungeons/Data/kits/kits.asm writes the rows,
 ; palettes and sheets; Dungeons/wall_profile_selector.asm swaps them in)
+; kit d1_giant_arena [routed] profile -: room $05B slot 5 sheet $24 (kits.asm)
 ; kit d1_grotto_v6 [routed] profile d1_a3052e1d: palette $22, door_frames
 ; kit d2_tail_palace [routed] profile d2_tail_palace: expanded_palette (sync $90), door_frames
 ; kit d3_kalyxo_castle [routed] profile d3_kalyxo_castle: expanded_palette (sync $93), door_frames
@@ -1855,7 +1862,7 @@ WallSel_RenderMetadata:  ; compiled read-only view of the SAME selector tables
   dl WallSel_ProfileBlockset
   dl WallSel_ProfilePalette
   dl WallSel_KitHighPalette
-  db 11, 3, 36
+  db 11, 6, 36
   dl WallSel_ProfileSyncStyle
   pushns
   namespace off
@@ -1881,9 +1888,13 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$009 : STA.l $7EFE00+$009
   LDA.l read3($0E97F6)-$C0+$00A : STA.l $7EFE00+$00A
   LDA.l read3($0E97F6)-$C0+$00B : STA.l $7EFE00+$00B
+  LDA.l read3($0E97F6)-$C0+$010 : STA.l $7EFE00+$010
   LDA.l read3($0E97F6)-$C0+$01D : STA.l $7EFE00+$01D
+  LDA.l read3($0E97F6)-$C0+$027 : STA.l $7EFE00+$027
+  LDA.l read3($0E97F6)-$C0+$02B : STA.l $7EFE00+$02B
   LDA.l read3($0E97F6)-$C0+$02C : STA.l $7EFE00+$02C
   LDA.l read3($0E97F6)-$C0+$02D : STA.l $7EFE00+$02D
+  LDA.l read3($0E97F6)-$C0+$034 : STA.l $7EFE00+$034
   LDA.l read3($0E97F6)-$C0+$038 : STA.l $7EFE00+$038
   LDA.l read3($0E97F6)-$C0+$03C : STA.l $7EFE00+$03C
   LDA.l read3($0E97F6)-$C0+$03D : STA.l $7EFE00+$03D
@@ -2005,6 +2016,7 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$0B3 : STA.l $7EFE00+$0B3
   LDA.l read3($0E97F6)-$C0+$0B4 : STA.l $7EFE00+$0B4
   LDA.l read3($0E97F6)-$C0+$0B8 : STA.l $7EFE00+$0B8
+  LDA.l read3($0E97F6)-$C0+$0BC : STA.l $7EFE00+$0BC
   LDA.l read3($0E97F6)-$C0+$0BF : STA.l $7EFE00+$0BF
   RTS
 WallSel_KitPatch0:  ; glacia_estate_timber: 45 chars
@@ -2307,8 +2319,8 @@ WallSel_RoomSyncStyle:
   db $8C, $8C, $A0, $A0, $00, $00, $00, $86, $8C, $8C, $8C, $9D, $9D, $8C, $8C, $8C
   db $00, $A1, $A0, $A0, $A0, $A3, $A0, $A0, $A1, $A0, $8C, $85, $8C, $A4, $A7, $A0
   db $00, $A2, $00, $A6, $8D, $8D, $00, $00, $A0, $A0, $A0, $8D, $00, $A0, $8D, $A0
-  db $9D, $A2, $A8, $00, $8C, $00, $8C, $8E, $A0, $00, $00, $00, $00, $00, $00, $81
-  db $A3, $A3, $A3, $A3, $A3, $87, $87, $87, $87, $87, $87, $00, $8C, $8C, $8C, $00
+  db $9D, $A2, $A8, $00, $8C, $00, $8C, $8E, $A0, $00, $00, $00, $00, $00, $86, $81
+  db $A3, $A3, $A3, $A3, $A3, $87, $87, $87, $87, $87, $87, $86, $8C, $8C, $8C, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $A0
 ; Entry/exit M=8 X=8 -> A = sync style for room $A0.
 WallSel_GetSyncStyle:
@@ -2328,74 +2340,64 @@ WallSel_GetSyncStyle:
 WallSel_SyncStyleTileAttr:
   JSL WallSel_GetSyncStyle
   CMP.b #$8F : BEQ + : BRL .sync_tt_next_0 : +
+  PHX
   LDA.b #$00
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
-  STA.l $7EFE00+$076
-  STA.l $7EFE00+$077
-  STA.l $7EFE00+$078
-  STA.l $7EFE00+$079
+  LDX.b #$06
+  -
+  STA.l $7EFE00+$073,X : DEX : BPL -
   STA.l $7EFE00+$081
-  STA.l $7EFE00+$083
-  STA.l $7EFE00+$084
-  STA.l $7EFE00+$085
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$083,X : DEX : BPL -
   LDA.b #$01
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
-  STA.l $7EFE00+$04B
-  STA.l $7EFE00+$04F
-  STA.l $7EFE00+$050
-  STA.l $7EFE00+$051
-  STA.l $7EFE00+$052
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$049,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$04F,X : DEX : BPL -
   STA.l $7EFE00+$056
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$059,X : DEX : BPL -
   STA.l $7EFE00+$05F
-  STA.l $7EFE00+$062
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
-  STA.l $7EFE00+$068
+  LDX.b #$06
+  -
+  STA.l $7EFE00+$062,X : DEX : BPL -
   STA.l $7EFE00+$06F
   STA.l $7EFE00+$072
   STA.l $7EFE00+$0C0
-  STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
-  STA.l $7EFE00+$0C4
-  STA.l $7EFE00+$0C5
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0C2,X : DEX : BPL -
   STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0CC,X : DEX : BPL -
   STA.l $7EFE00+$0D1
   STA.l $7EFE00+$0D8
   STA.l $7EFE00+$0D9
-  STA.l $7EFE00+$0DC
-  STA.l $7EFE00+$0DD
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
-  STA.l $7EFE00+$0E8
-  STA.l $7EFE00+$0E9
-  STA.l $7EFE00+$0EA
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0DC,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0E8,X : DEX : BPL -
   STA.l $7EFE00+$0F5
-  STA.l $7EFE00+$0F8
-  STA.l $7EFE00+$0F9
-  STA.l $7EFE00+$0FA
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0F8,X : DEX : BPL -
   LDA.b #$28
   STA.l $7EFE00+$086
   STA.l $7EFE00+$087
   LDA.b #$2A
   STA.l $7EFE00+$088
   STA.l $7EFE00+$089
+  PLX
   RTL
 .sync_tt_next_0
   CMP.b #$90 : BEQ + : BRL .sync_tt_next_1 : +
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$043
   STA.l $7EFE00+$047
@@ -2423,14 +2425,14 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0F9
   STA.l $7EFE00+$0FA
   LDA.b #$01
-  STA.l $7EFE00+$040
-  STA.l $7EFE00+$041
-  STA.l $7EFE00+$042
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$040,X : DEX : BPL -
   STA.l $7EFE00+$044
   STA.l $7EFE00+$046
-  STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$048,X : DEX : BPL -
   STA.l $7EFE00+$050
   STA.l $7EFE00+$051
   STA.l $7EFE00+$053
@@ -2445,22 +2447,22 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$071
   STA.l $7EFE00+$074
   STA.l $7EFE00+$075
-  STA.l $7EFE00+$077
-  STA.l $7EFE00+$078
-  STA.l $7EFE00+$079
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$077,X : DEX : BPL -
   STA.l $7EFE00+$080
-  STA.l $7EFE00+$082
-  STA.l $7EFE00+$083
-  STA.l $7EFE00+$084
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$082,X : DEX : BPL -
   STA.l $7EFE00+$0C2
   STA.l $7EFE00+$0C3
   STA.l $7EFE00+$0C5
   STA.l $7EFE00+$0C7
   STA.l $7EFE00+$0CE
   STA.l $7EFE00+$0CF
-  STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D5
-  STA.l $7EFE00+$0D6
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0D4,X : DEX : BPL -
   STA.l $7EFE00+$0DA
   STA.l $7EFE00+$0DF
   STA.l $7EFE00+$0E9
@@ -2478,15 +2480,17 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$2A
   STA.l $7EFE00+$05B
   STA.l $7EFE00+$061
+  PLX
   RTL
 .sync_tt_next_1
   CMP.b #$93 : BEQ + : BRL .sync_tt_next_2 : +
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$052
   STA.l $7EFE00+$066
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$073,X : DEX : BPL -
   STA.l $7EFE00+$07B
   STA.l $7EFE00+$081
   STA.l $7EFE00+$082
@@ -2494,15 +2498,23 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$085
   STA.l $7EFE00+$08A
   STA.l $7EFE00+$090
+  STA.l $7EFE00+$091
+  STA.l $7EFE00+$095
   STA.l $7EFE00+$09A
-  STA.l $7EFE00+$0A6
-  STA.l $7EFE00+$0A7
-  STA.l $7EFE00+$0A8
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0A6,X : DEX : BPL -
   LDA.b #$01
+  STA.l $7EFE00+$004
+  STA.l $7EFE00+$005
   STA.l $7EFE00+$009
+  STA.l $7EFE00+$010
   STA.l $7EFE00+$01D
-  STA.l $7EFE00+$02C
-  STA.l $7EFE00+$02D
+  STA.l $7EFE00+$027
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$02B,X : DEX : BPL -
+  STA.l $7EFE00+$034
   STA.l $7EFE00+$03C
   STA.l $7EFE00+$03D
   STA.l $7EFE00+$045
@@ -2510,19 +2522,17 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$04F
   STA.l $7EFE00+$055
   STA.l $7EFE00+$056
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$059,X : DEX : BPL -
   STA.l $7EFE00+$05F
-  STA.l $7EFE00+$062
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$062,X : DEX : BPL -
   STA.l $7EFE00+$067
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06C
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$06A,X : DEX : BPL -
   STA.l $7EFE00+$06F
   STA.l $7EFE00+$072
   STA.l $7EFE00+$076
@@ -2534,7 +2544,11 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$080
   STA.l $7EFE00+$08B
   STA.l $7EFE00+$08C
+  STA.l $7EFE00+$092
   STA.l $7EFE00+$09B
+  STA.l $7EFE00+$0A2
+  STA.l $7EFE00+$0A3
+  STA.l $7EFE00+$0BC
   LDA.b #$10
   STA.l $7EFE00+$087
   LDA.b #$18
@@ -2547,16 +2561,18 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$2A
   STA.l $7EFE00+$083
   STA.l $7EFE00+$0B4
+  PLX
   RTL
 .sync_tt_next_2
   CMP.b #$92 : BEQ + : BRL .sync_tt_next_3 : +
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$052
   STA.l $7EFE00+$05A
   STA.l $7EFE00+$066
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$073,X : DEX : BPL -
   STA.l $7EFE00+$07B
   STA.l $7EFE00+$081
   STA.l $7EFE00+$082
@@ -2564,15 +2580,23 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$085
   STA.l $7EFE00+$08A
   STA.l $7EFE00+$090
+  STA.l $7EFE00+$091
+  STA.l $7EFE00+$095
   STA.l $7EFE00+$09A
-  STA.l $7EFE00+$0A6
-  STA.l $7EFE00+$0A7
-  STA.l $7EFE00+$0A8
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0A6,X : DEX : BPL -
   LDA.b #$01
+  STA.l $7EFE00+$004
+  STA.l $7EFE00+$005
   STA.l $7EFE00+$009
+  STA.l $7EFE00+$010
   STA.l $7EFE00+$01D
-  STA.l $7EFE00+$02C
-  STA.l $7EFE00+$02D
+  STA.l $7EFE00+$027
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$02B,X : DEX : BPL -
+  STA.l $7EFE00+$034
   STA.l $7EFE00+$03C
   STA.l $7EFE00+$03D
   STA.l $7EFE00+$045
@@ -2584,14 +2608,13 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$05B
   STA.l $7EFE00+$05C
   STA.l $7EFE00+$05F
-  STA.l $7EFE00+$062
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$062,X : DEX : BPL -
   STA.l $7EFE00+$067
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06C
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$06A,X : DEX : BPL -
   STA.l $7EFE00+$06F
   STA.l $7EFE00+$072
   STA.l $7EFE00+$076
@@ -2603,7 +2626,11 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$080
   STA.l $7EFE00+$08B
   STA.l $7EFE00+$08C
+  STA.l $7EFE00+$092
   STA.l $7EFE00+$09B
+  STA.l $7EFE00+$0A2
+  STA.l $7EFE00+$0A3
+  STA.l $7EFE00+$0BC
   LDA.b #$10
   STA.l $7EFE00+$087
   LDA.b #$18
@@ -2616,12 +2643,14 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$2A
   STA.l $7EFE00+$083
   STA.l $7EFE00+$0B4
+  PLX
   RTL
 .sync_tt_next_3
   CMP.b #$94 : BEQ .sync_tt_body_4
   CMP.b #$91 : BEQ .sync_tt_body_4
   BRL .sync_tt_next_4
 .sync_tt_body_4
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$00A
   STA.l $7EFE00+$0C0
@@ -2638,15 +2667,13 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0FD
   LDA.b #$01
   STA.l $7EFE00+$001
-  STA.l $7EFE00+$003
-  STA.l $7EFE00+$004
-  STA.l $7EFE00+$005
-  STA.l $7EFE00+$006
-  STA.l $7EFE00+$007
+  LDX.b #$04
+  -
+  STA.l $7EFE00+$003,X : DEX : BPL -
   STA.l $7EFE00+$009
-  STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
-  STA.l $7EFE00+$0C4
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0C2,X : DEX : BPL -
   STA.l $7EFE00+$0CA
   STA.l $7EFE00+$0CB
   STA.l $7EFE00+$0CE
@@ -2660,25 +2687,26 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0DE
   STA.l $7EFE00+$0DF
   STA.l $7EFE00+$0E6
-  STA.l $7EFE00+$0E8
-  STA.l $7EFE00+$0E9
-  STA.l $7EFE00+$0EA
-  STA.l $7EFE00+$0F6
-  STA.l $7EFE00+$0F7
-  STA.l $7EFE00+$0F8
-  STA.l $7EFE00+$0F9
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0E8,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0F6,X : DEX : BPL -
   LDA.b #$28
   STA.l $7EFE00+$0E7
   STA.l $7EFE00+$0FC
   LDA.b #$2A
   STA.l $7EFE00+$0E5
   STA.l $7EFE00+$0EC
+  PLX
   RTL
 .sync_tt_next_4
   CMP.b #$95 : BEQ .sync_tt_body_5
   CMP.b #$96 : BEQ .sync_tt_body_5
   BRL .sync_tt_next_5
 .sync_tt_body_5
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$0C1
   STA.l $7EFE00+$0C2
@@ -2690,32 +2718,22 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0FF
   LDA.b #$01
   STA.l $7EFE00+$0C0
-  STA.l $7EFE00+$0C3
-  STA.l $7EFE00+$0C4
-  STA.l $7EFE00+$0C5
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0C3,X : DEX : BPL -
   STA.l $7EFE00+$0C8
-  STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
-  STA.l $7EFE00+$0D0
-  STA.l $7EFE00+$0D1
-  STA.l $7EFE00+$0D2
-  STA.l $7EFE00+$0D3
-  STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D6
-  STA.l $7EFE00+$0D7
-  STA.l $7EFE00+$0D8
-  STA.l $7EFE00+$0D9
-  STA.l $7EFE00+$0DC
-  STA.l $7EFE00+$0DD
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
-  STA.l $7EFE00+$0E0
-  STA.l $7EFE00+$0E4
-  STA.l $7EFE00+$0E5
-  STA.l $7EFE00+$0E6
-  STA.l $7EFE00+$0E7
+  LDX.b #$08
+  -
+  STA.l $7EFE00+$0CC,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0D6,X : DEX : BPL -
+  LDX.b #$04
+  -
+  STA.l $7EFE00+$0DC,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0E4,X : DEX : BPL -
   STA.l $7EFE00+$0EB
   STA.l $7EFE00+$0EE
   STA.l $7EFE00+$0EF
@@ -2723,15 +2741,17 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0F8
   STA.l $7EFE00+$0FB
   STA.l $7EFE00+$0FE
+  PLX
   RTL
 .sync_tt_next_5
   CMP.b #$8A : BEQ + : BRL .sync_tt_next_6 : +
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$052
   STA.l $7EFE00+$066
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$073,X : DEX : BPL -
   STA.l $7EFE00+$07B
   STA.l $7EFE00+$081
   STA.l $7EFE00+$082
@@ -2741,91 +2761,65 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$08D
   STA.l $7EFE00+$08E
   STA.l $7EFE00+$090
-  STA.l $7EFE00+$095
-  STA.l $7EFE00+$096
-  STA.l $7EFE00+$097
-  STA.l $7EFE00+$098
-  STA.l $7EFE00+$099
-  STA.l $7EFE00+$09A
-  STA.l $7EFE00+$0A6
-  STA.l $7EFE00+$0A7
-  STA.l $7EFE00+$0A8
+  STA.l $7EFE00+$091
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$095,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0A6,X : DEX : BPL -
   STA.l $7EFE00+$0C1
-  STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0C8
-  STA.l $7EFE00+$0C9
-  STA.l $7EFE00+$0CA
-  STA.l $7EFE00+$0CB
-  STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
-  STA.l $7EFE00+$0D2
-  STA.l $7EFE00+$0D3
-  STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D5
-  STA.l $7EFE00+$0D6
-  STA.l $7EFE00+$0D7
-  STA.l $7EFE00+$0D8
-  STA.l $7EFE00+$0D9
-  STA.l $7EFE00+$0DA
-  STA.l $7EFE00+$0DB
-  STA.l $7EFE00+$0DC
-  STA.l $7EFE00+$0DD
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
-  STA.l $7EFE00+$0E0
-  STA.l $7EFE00+$0E1
-  STA.l $7EFE00+$146
-  STA.l $7EFE00+$147
-  STA.l $7EFE00+$148
-  STA.l $7EFE00+$149
+  LDX.b #$08
+  -
+  STA.l $7EFE00+$0C7,X : DEX : BPL -
+  LDX.b #$0F
+  -
+  STA.l $7EFE00+$0D2,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$146,X : DEX : BPL -
   STA.l $7EFE00+$14E
-  STA.l $7EFE00+$156
-  STA.l $7EFE00+$157
-  STA.l $7EFE00+$158
-  STA.l $7EFE00+$159
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$156,X : DEX : BPL -
   STA.l $7EFE00+$15E
-  STA.l $7EFE00+$166
-  STA.l $7EFE00+$167
-  STA.l $7EFE00+$168
-  STA.l $7EFE00+$169
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$166,X : DEX : BPL -
   STA.l $7EFE00+$16E
-  STA.l $7EFE00+$174
-  STA.l $7EFE00+$175
-  STA.l $7EFE00+$176
-  STA.l $7EFE00+$177
-  STA.l $7EFE00+$178
-  STA.l $7EFE00+$179
-  STA.l $7EFE00+$180
-  STA.l $7EFE00+$181
-  STA.l $7EFE00+$182
-  STA.l $7EFE00+$184
-  STA.l $7EFE00+$185
-  STA.l $7EFE00+$186
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$174,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$180,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$184,X : DEX : BPL -
   STA.l $7EFE00+$190
   STA.l $7EFE00+$191
-  STA.l $7EFE00+$194
-  STA.l $7EFE00+$195
-  STA.l $7EFE00+$196
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$194,X : DEX : BPL -
   STA.l $7EFE00+$199
   STA.l $7EFE00+$19D
-  STA.l $7EFE00+$1A4
-  STA.l $7EFE00+$1A5
-  STA.l $7EFE00+$1A6
-  STA.l $7EFE00+$1A7
-  STA.l $7EFE00+$1A8
-  STA.l $7EFE00+$1A9
-  STA.l $7EFE00+$1AA
-  STA.l $7EFE00+$1AB
-  STA.l $7EFE00+$1AD
-  STA.l $7EFE00+$1AE
-  STA.l $7EFE00+$1AF
+  LDX.b #$07
+  -
+  STA.l $7EFE00+$1A4,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$1AD,X : DEX : BPL -
   LDA.b #$01
+  STA.l $7EFE00+$004
+  STA.l $7EFE00+$005
   STA.l $7EFE00+$009
+  STA.l $7EFE00+$010
   STA.l $7EFE00+$01D
-  STA.l $7EFE00+$02C
-  STA.l $7EFE00+$02D
+  STA.l $7EFE00+$027
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$02B,X : DEX : BPL -
+  STA.l $7EFE00+$034
   STA.l $7EFE00+$03C
   STA.l $7EFE00+$03D
   STA.l $7EFE00+$045
@@ -2833,19 +2827,17 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$04F
   STA.l $7EFE00+$055
   STA.l $7EFE00+$056
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$059,X : DEX : BPL -
   STA.l $7EFE00+$05F
-  STA.l $7EFE00+$062
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$062,X : DEX : BPL -
   STA.l $7EFE00+$067
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06C
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$06A,X : DEX : BPL -
   STA.l $7EFE00+$06F
   STA.l $7EFE00+$072
   STA.l $7EFE00+$076
@@ -2857,10 +2849,12 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$080
   STA.l $7EFE00+$08B
   STA.l $7EFE00+$08C
-  STA.l $7EFE00+$091
   STA.l $7EFE00+$092
   STA.l $7EFE00+$09B
   STA.l $7EFE00+$09E
+  STA.l $7EFE00+$0A2
+  STA.l $7EFE00+$0A3
+  STA.l $7EFE00+$0BC
   LDA.b #$10
   STA.l $7EFE00+$087
   STA.l $7EFE00+$094
@@ -2878,9 +2872,11 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$2A
   STA.l $7EFE00+$083
   STA.l $7EFE00+$0B4
+  PLX
   RTL
 .sync_tt_next_6
   CMP.b #$86 : BEQ + : BRL .sync_tt_next_7 : +
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$042
   STA.l $7EFE00+$043
@@ -2889,146 +2885,115 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$054
   STA.l $7EFE00+$055
   STA.l $7EFE00+$084
-  STA.l $7EFE00+$08B
-  STA.l $7EFE00+$08C
-  STA.l $7EFE00+$08D
-  STA.l $7EFE00+$08E
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$08B,X : DEX : BPL -
   LDA.b #$01
   STA.l $7EFE00+$040
   STA.l $7EFE00+$041
-  STA.l $7EFE00+$044
-  STA.l $7EFE00+$045
-  STA.l $7EFE00+$046
-  STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
-  STA.l $7EFE00+$04B
-  STA.l $7EFE00+$04C
-  STA.l $7EFE00+$04D
-  STA.l $7EFE00+$04E
-  STA.l $7EFE00+$050
-  STA.l $7EFE00+$051
-  STA.l $7EFE00+$052
-  STA.l $7EFE00+$053
-  STA.l $7EFE00+$056
-  STA.l $7EFE00+$057
-  STA.l $7EFE00+$058
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
-  STA.l $7EFE00+$05D
-  STA.l $7EFE00+$05E
-  STA.l $7EFE00+$05F
-  STA.l $7EFE00+$060
-  STA.l $7EFE00+$061
-  STA.l $7EFE00+$062
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
-  STA.l $7EFE00+$068
-  STA.l $7EFE00+$069
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06C
-  STA.l $7EFE00+$06D
-  STA.l $7EFE00+$06E
-  STA.l $7EFE00+$06F
-  STA.l $7EFE00+$070
-  STA.l $7EFE00+$071
-  STA.l $7EFE00+$072
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
-  STA.l $7EFE00+$076
-  STA.l $7EFE00+$077
-  STA.l $7EFE00+$080
-  STA.l $7EFE00+$081
-  STA.l $7EFE00+$082
-  STA.l $7EFE00+$083
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$044,X : DEX : BPL -
+  LDX.b #$06
+  -
+  STA.l $7EFE00+$048,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$050,X : DEX : BPL -
+  LDX.b #$21
+  -
+  STA.l $7EFE00+$056,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$080,X : DEX : BPL -
   LDA.b #$28
   STA.l $7EFE00+$085
   STA.l $7EFE00+$086
   LDA.b #$2A
   STA.l $7EFE00+$087
   STA.l $7EFE00+$08A
+  PLX
   RTL
 .sync_tt_next_7
   CMP.b #$88 : BEQ + : BRL .sync_tt_next_8 : +
+  PHX
   LDA.b #$00
-  STA.l $7EFE00+$043
-  STA.l $7EFE00+$04A
   STA.l $7EFE00+$084
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0CD,X : DEX : BPL -
   STA.l $7EFE00+$0D1
+  STA.l $7EFE00+$198
+  STA.l $7EFE00+$19C
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$1A5,X : DEX : BPL -
   LDA.b #$01
-  STA.l $7EFE00+$040
-  STA.l $7EFE00+$041
-  STA.l $7EFE00+$042
-  STA.l $7EFE00+$044
-  STA.l $7EFE00+$045
-  STA.l $7EFE00+$046
-  STA.l $7EFE00+$047
-  STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04B
-  STA.l $7EFE00+$04C
-  STA.l $7EFE00+$04D
-  STA.l $7EFE00+$04E
-  STA.l $7EFE00+$04F
-  STA.l $7EFE00+$050
-  STA.l $7EFE00+$051
-  STA.l $7EFE00+$052
-  STA.l $7EFE00+$053
-  STA.l $7EFE00+$054
-  STA.l $7EFE00+$055
-  STA.l $7EFE00+$056
-  STA.l $7EFE00+$057
-  STA.l $7EFE00+$058
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
-  STA.l $7EFE00+$05D
-  STA.l $7EFE00+$05E
-  STA.l $7EFE00+$05F
-  STA.l $7EFE00+$060
-  STA.l $7EFE00+$061
-  STA.l $7EFE00+$062
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
-  STA.l $7EFE00+$068
-  STA.l $7EFE00+$069
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06C
-  STA.l $7EFE00+$06D
-  STA.l $7EFE00+$06E
-  STA.l $7EFE00+$06F
-  STA.l $7EFE00+$071
-  STA.l $7EFE00+$072
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
-  STA.l $7EFE00+$076
-  STA.l $7EFE00+$077
-  STA.l $7EFE00+$080
-  STA.l $7EFE00+$081
-  STA.l $7EFE00+$082
-  STA.l $7EFE00+$083
+  LDX.b #$2F
+  -
+  STA.l $7EFE00+$040,X : DEX : BPL -
+  LDX.b #$06
+  -
+  STA.l $7EFE00+$071,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$080,X : DEX : BPL -
+  LDA.b #$02
+  STA.l $7EFE00+$187
+  LDX.b #$04
+  -
+  STA.l $7EFE00+$189,X : DEX : BPL -
+  STA.l $7EFE00+$195
+  STA.l $7EFE00+$197
+  STA.l $7EFE00+$199
+  STA.l $7EFE00+$1A0
+  STA.l $7EFE00+$1A1
+  STA.l $7EFE00+$1A4
   LDA.b #$28
   STA.l $7EFE00+$085
   STA.l $7EFE00+$086
   LDA.b #$2A
   STA.l $7EFE00+$087
   STA.l $7EFE00+$08A
+  LDA.b #$B0
+  STA.l $7EFE00+$186
+  STA.l $7EFE00+$190
+  STA.l $7EFE00+$196
+  STA.l $7EFE00+$1A3
+  LDA.b #$B1
+  STA.l $7EFE00+$180
+  STA.l $7EFE00+$185
+  STA.l $7EFE00+$19A
+  STA.l $7EFE00+$1A2
+  LDA.b #$B2
+  STA.l $7EFE00+$181
+  STA.l $7EFE00+$191
+  LDA.b #$B3
+  STA.l $7EFE00+$182
+  STA.l $7EFE00+$192
+  LDA.b #$B4
+  STA.l $7EFE00+$183
+  STA.l $7EFE00+$193
+  LDA.b #$B5
+  STA.l $7EFE00+$184
+  STA.l $7EFE00+$194
+  LDA.b #$B7
+  STA.l $7EFE00+$18E
+  LDA.b #$B8
+  STA.l $7EFE00+$18F
+  LDA.b #$B9
+  STA.l $7EFE00+$19E
+  LDA.b #$BA
+  STA.l $7EFE00+$19F
+  LDA.b #$BC
+  STA.l $7EFE00+$1A9
+  LDA.b #$BD
+  STA.l $7EFE00+$19D
+  STA.l $7EFE00+$1A8
+  LDA.b #$BE
+  STA.l $7EFE00+$188
+  STA.l $7EFE00+$19B
+  PLX
   RTL
 .sync_tt_next_8
   CMP.b #$97 : BEQ .sync_tt_body_9
@@ -3036,63 +3001,46 @@ WallSel_SyncStyleTileAttr:
   CMP.b #$98 : BEQ .sync_tt_body_9
   BRL .sync_tt_next_9
 .sync_tt_body_9
+  PHX
   LDA.b #$00
-  STA.l $7EFE00+$04E
-  STA.l $7EFE00+$04F
-  STA.l $7EFE00+$050
-  STA.l $7EFE00+$051
-  STA.l $7EFE00+$052
+  LDX.b #$04
+  -
+  STA.l $7EFE00+$04E,X : DEX : BPL -
   STA.l $7EFE00+$054
-  STA.l $7EFE00+$056
-  STA.l $7EFE00+$057
-  STA.l $7EFE00+$058
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
+  LDX.b #$04
+  -
+  STA.l $7EFE00+$056,X : DEX : BPL -
   LDA.b #$01
   STA.l $7EFE00+$044
-  STA.l $7EFE00+$047
-  STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
-  STA.l $7EFE00+$04B
-  STA.l $7EFE00+$04C
-  STA.l $7EFE00+$04D
-  STA.l $7EFE00+$0C0
-  STA.l $7EFE00+$0C1
-  STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
-  STA.l $7EFE00+$0C4
-  STA.l $7EFE00+$0C5
+  LDX.b #$06
+  -
+  STA.l $7EFE00+$047,X : DEX : BPL -
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$0C0,X : DEX : BPL -
   STA.l $7EFE00+$0C7
   STA.l $7EFE00+$0C8
-  STA.l $7EFE00+$0CA
-  STA.l $7EFE00+$0CB
-  STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$0CA,X : DEX : BPL -
   STA.l $7EFE00+$0D1
-  STA.l $7EFE00+$0D8
-  STA.l $7EFE00+$0D9
-  STA.l $7EFE00+$0DA
-  STA.l $7EFE00+$0DB
-  STA.l $7EFE00+$0DC
-  STA.l $7EFE00+$0DD
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
-  STA.l $7EFE00+$0E8
-  STA.l $7EFE00+$0E9
-  STA.l $7EFE00+$0EA
+  LDX.b #$07
+  -
+  STA.l $7EFE00+$0D8,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0E8,X : DEX : BPL -
   STA.l $7EFE00+$0F5
-  STA.l $7EFE00+$0F8
-  STA.l $7EFE00+$0F9
-  STA.l $7EFE00+$0FA
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0F8,X : DEX : BPL -
   LDA.b #$28
   STA.l $7EFE00+$05B
   STA.l $7EFE00+$05D
   LDA.b #$2A
   STA.l $7EFE00+$05E
   STA.l $7EFE00+$05F
+  PLX
   RTL
 .sync_tt_next_9
   CMP.b #$9E : BEQ .sync_tt_body_10
@@ -3105,183 +3053,85 @@ WallSel_SyncStyleTileAttr:
   CMP.b #$8E : BEQ .sync_tt_body_10
   BRL .sync_tt_next_10
 .sync_tt_body_10
+  PHX
   LDA.b #$01
-  STA.l $7EFE00+$043
-  STA.l $7EFE00+$044
-  STA.l $7EFE00+$045
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$043,X : DEX : BPL -
   STA.l $7EFE00+$047
   STA.l $7EFE00+$048
   STA.l $7EFE00+$04C
   STA.l $7EFE00+$04F
-  STA.l $7EFE00+$052
-  STA.l $7EFE00+$053
-  STA.l $7EFE00+$054
-  STA.l $7EFE00+$055
-  STA.l $7EFE00+$056
-  STA.l $7EFE00+$057
-  STA.l $7EFE00+$058
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
-  STA.l $7EFE00+$05F
-  STA.l $7EFE00+$060
-  STA.l $7EFE00+$061
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
-  STA.l $7EFE00+$069
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06C
-  STA.l $7EFE00+$06F
-  STA.l $7EFE00+$070
-  STA.l $7EFE00+$071
-  STA.l $7EFE00+$072
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
-  STA.l $7EFE00+$076
-  STA.l $7EFE00+$077
-  STA.l $7EFE00+$078
-  STA.l $7EFE00+$079
-  STA.l $7EFE00+$07A
-  STA.l $7EFE00+$07B
-  STA.l $7EFE00+$07C
+  LDX.b #$0A
+  -
+  STA.l $7EFE00+$052,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$05F,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$064,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$069,X : DEX : BPL -
+  LDX.b #$0D
+  -
+  STA.l $7EFE00+$06F,X : DEX : BPL -
   STA.l $7EFE00+$07F
   STA.l $7EFE00+$0C0
   STA.l $7EFE00+$0C2
+  PLX
   RTL
 .sync_tt_next_10
   CMP.b #$A6 : BEQ + : BRL .sync_tt_next_11 : +
+  PHX
   LDA.b #$01
-  STA.l $7EFE00+$040
-  STA.l $7EFE00+$041
-  STA.l $7EFE00+$042
-  STA.l $7EFE00+$043
-  STA.l $7EFE00+$044
-  STA.l $7EFE00+$045
-  STA.l $7EFE00+$046
-  STA.l $7EFE00+$047
-  STA.l $7EFE00+$048
+  LDX.b #$08
+  -
+  STA.l $7EFE00+$040,X : DEX : BPL -
   STA.l $7EFE00+$04C
-  STA.l $7EFE00+$04F
-  STA.l $7EFE00+$050
-  STA.l $7EFE00+$051
-  STA.l $7EFE00+$052
-  STA.l $7EFE00+$053
-  STA.l $7EFE00+$054
-  STA.l $7EFE00+$055
-  STA.l $7EFE00+$056
-  STA.l $7EFE00+$057
-  STA.l $7EFE00+$058
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
-  STA.l $7EFE00+$05F
-  STA.l $7EFE00+$060
-  STA.l $7EFE00+$061
-  STA.l $7EFE00+$062
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
-  STA.l $7EFE00+$068
-  STA.l $7EFE00+$069
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06C
-  STA.l $7EFE00+$06F
-  STA.l $7EFE00+$070
-  STA.l $7EFE00+$071
-  STA.l $7EFE00+$0C0
-  STA.l $7EFE00+$0C1
-  STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
-  STA.l $7EFE00+$0C4
-  STA.l $7EFE00+$0C5
-  STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0C8
-  STA.l $7EFE00+$0C9
-  STA.l $7EFE00+$0CA
-  STA.l $7EFE00+$0CB
-  STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
-  STA.l $7EFE00+$0D0
-  STA.l $7EFE00+$0D1
-  STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D5
-  STA.l $7EFE00+$0D6
-  STA.l $7EFE00+$0D7
-  STA.l $7EFE00+$0D8
-  STA.l $7EFE00+$0D9
-  STA.l $7EFE00+$0DA
-  STA.l $7EFE00+$0DB
-  STA.l $7EFE00+$0DC
-  STA.l $7EFE00+$0DD
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
-  STA.l $7EFE00+$0E0
-  STA.l $7EFE00+$0E3
-  STA.l $7EFE00+$0E4
-  STA.l $7EFE00+$0E5
-  STA.l $7EFE00+$0E6
-  STA.l $7EFE00+$0E7
-  STA.l $7EFE00+$0E8
-  STA.l $7EFE00+$0E9
-  STA.l $7EFE00+$0EA
-  STA.l $7EFE00+$0F0
-  STA.l $7EFE00+$0F1
-  STA.l $7EFE00+$0F2
-  STA.l $7EFE00+$0F3
-  STA.l $7EFE00+$0F4
-  STA.l $7EFE00+$0F5
-  STA.l $7EFE00+$0F6
-  STA.l $7EFE00+$0F7
-  STA.l $7EFE00+$0F8
-  STA.l $7EFE00+$0F9
-  STA.l $7EFE00+$0FA
+  LDX.b #$0D
+  -
+  STA.l $7EFE00+$04F,X : DEX : BPL -
+  LDX.b #$0D
+  -
+  STA.l $7EFE00+$05F,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$06F,X : DEX : BPL -
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$0C0,X : DEX : BPL -
+  LDX.b #$0A
+  -
+  STA.l $7EFE00+$0C7,X : DEX : BPL -
+  LDX.b #$0C
+  -
+  STA.l $7EFE00+$0D4,X : DEX : BPL -
+  LDX.b #$07
+  -
+  STA.l $7EFE00+$0E3,X : DEX : BPL -
+  LDX.b #$0A
+  -
+  STA.l $7EFE00+$0F0,X : DEX : BPL -
+  PLX
   RTL
 .sync_tt_next_11
   CMP.b #$9C : BEQ .sync_tt_body_12
   CMP.b #$87 : BEQ .sync_tt_body_12
   BRL .sync_tt_next_12
 .sync_tt_body_12
+  PHX
   LDA.b #$01
-  STA.l $7EFE00+$040
-  STA.l $7EFE00+$041
-  STA.l $7EFE00+$042
-  STA.l $7EFE00+$043
-  STA.l $7EFE00+$044
-  STA.l $7EFE00+$045
-  STA.l $7EFE00+$046
-  STA.l $7EFE00+$047
-  STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
-  STA.l $7EFE00+$04B
-  STA.l $7EFE00+$04C
-  STA.l $7EFE00+$04F
-  STA.l $7EFE00+$050
-  STA.l $7EFE00+$051
-  STA.l $7EFE00+$052
-  STA.l $7EFE00+$053
-  STA.l $7EFE00+$054
-  STA.l $7EFE00+$055
-  STA.l $7EFE00+$056
-  STA.l $7EFE00+$057
-  STA.l $7EFE00+$058
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
+  LDX.b #$0C
+  -
+  STA.l $7EFE00+$040,X : DEX : BPL -
+  LDX.b #$0D
+  -
+  STA.l $7EFE00+$04F,X : DEX : BPL -
   STA.l $7EFE00+$05F
   STA.l $7EFE00+$061
+  PLX
   RTL
 .sync_tt_next_12
   CMP.b #$A2 : BEQ .sync_tt_body_13
@@ -3290,85 +3140,49 @@ WallSel_SyncStyleTileAttr:
   CMP.b #$A1 : BEQ .sync_tt_body_13
   BRL .sync_tt_next_13
 .sync_tt_body_13
-  LDA.b #$01
-  STA.l $7EFE00+$043
-  STA.l $7EFE00+$044
-  STA.l $7EFE00+$045
-  STA.l $7EFE00+$046
-  STA.l $7EFE00+$047
-  STA.l $7EFE00+$048
+  PHX
+  LDA.b #$00
   STA.l $7EFE00+$049
   STA.l $7EFE00+$04A
+  LDA.b #$01
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$043,X : DEX : BPL -
   STA.l $7EFE00+$04B
   STA.l $7EFE00+$04C
-  STA.l $7EFE00+$04F
-  STA.l $7EFE00+$050
-  STA.l $7EFE00+$051
-  STA.l $7EFE00+$052
-  STA.l $7EFE00+$053
-  STA.l $7EFE00+$054
-  STA.l $7EFE00+$055
-  STA.l $7EFE00+$056
-  STA.l $7EFE00+$057
-  STA.l $7EFE00+$058
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
-  STA.l $7EFE00+$05F
-  STA.l $7EFE00+$060
-  STA.l $7EFE00+$061
-  STA.l $7EFE00+$062
-  STA.l $7EFE00+$063
-  STA.l $7EFE00+$064
-  STA.l $7EFE00+$065
-  STA.l $7EFE00+$066
-  STA.l $7EFE00+$067
-  STA.l $7EFE00+$068
-  STA.l $7EFE00+$069
-  STA.l $7EFE00+$06A
-  STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06C
-  STA.l $7EFE00+$06F
-  STA.l $7EFE00+$070
-  STA.l $7EFE00+$071
-  STA.l $7EFE00+$080
-  STA.l $7EFE00+$081
-  STA.l $7EFE00+$082
-  STA.l $7EFE00+$083
-  STA.l $7EFE00+$084
-  STA.l $7EFE00+$085
-  STA.l $7EFE00+$086
-  STA.l $7EFE00+$087
-  STA.l $7EFE00+$088
-  STA.l $7EFE00+$089
-  STA.l $7EFE00+$08C
-  STA.l $7EFE00+$08D
-  STA.l $7EFE00+$08E
-  STA.l $7EFE00+$08F
+  LDX.b #$0D
+  -
+  STA.l $7EFE00+$04F,X : DEX : BPL -
+  LDX.b #$0D
+  -
+  STA.l $7EFE00+$05F,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$06F,X : DEX : BPL -
+  LDX.b #$09
+  -
+  STA.l $7EFE00+$080,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$08C,X : DEX : BPL -
   STA.l $7EFE00+$091
-  STA.l $7EFE00+$094
-  STA.l $7EFE00+$095
-  STA.l $7EFE00+$096
-  STA.l $7EFE00+$097
-  STA.l $7EFE00+$09A
-  STA.l $7EFE00+$09B
-  STA.l $7EFE00+$09C
-  STA.l $7EFE00+$09E
-  STA.l $7EFE00+$09F
-  STA.l $7EFE00+$0A0
-  STA.l $7EFE00+$0A1
-  STA.l $7EFE00+$0A2
-  STA.l $7EFE00+$0A3
-  STA.l $7EFE00+$0A6
-  STA.l $7EFE00+$0A7
-  STA.l $7EFE00+$0A8
-  STA.l $7EFE00+$0A9
-  STA.l $7EFE00+$0AA
-  STA.l $7EFE00+$0AB
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$094,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$09A,X : DEX : BPL -
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$09E,X : DEX : BPL -
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$0A6,X : DEX : BPL -
+  PLX
   RTL
 .sync_tt_next_13
   CMP.b #$9A : BEQ + : BRL .sync_tt_next_14 : +
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$00B
   STA.l $7EFE00+$043
@@ -3382,27 +3196,25 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$065
   STA.l $7EFE00+$066
   STA.l $7EFE00+$072
-  STA.l $7EFE00+$078
-  STA.l $7EFE00+$079
-  STA.l $7EFE00+$07A
-  STA.l $7EFE00+$07B
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$078,X : DEX : BPL -
   LDA.b #$01
   STA.l $7EFE00+$001
-  STA.l $7EFE00+$003
-  STA.l $7EFE00+$004
-  STA.l $7EFE00+$005
-  STA.l $7EFE00+$006
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$003,X : DEX : BPL -
   STA.l $7EFE00+$009
   STA.l $7EFE00+$00A
   STA.l $7EFE00+$044
   STA.l $7EFE00+$047
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
-  STA.l $7EFE00+$04B
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$049,X : DEX : BPL -
   STA.l $7EFE00+$04F
-  STA.l $7EFE00+$054
-  STA.l $7EFE00+$055
-  STA.l $7EFE00+$056
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$054,X : DEX : BPL -
   STA.l $7EFE00+$058
   STA.l $7EFE00+$05B
   STA.l $7EFE00+$061
@@ -3410,14 +3222,12 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$067
   STA.l $7EFE00+$06A
   STA.l $7EFE00+$06B
-  STA.l $7EFE00+$06F
-  STA.l $7EFE00+$070
-  STA.l $7EFE00+$071
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
-  STA.l $7EFE00+$076
-  STA.l $7EFE00+$077
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$06F,X : DEX : BPL -
+  LDX.b #$04
+  -
+  STA.l $7EFE00+$073,X : DEX : BPL -
   STA.l $7EFE00+$07C
   LDA.b #$10
   STA.l $7EFE00+$045
@@ -3429,82 +3239,62 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$2A
   STA.l $7EFE00+$06C
   STA.l $7EFE00+$07F
+  PLX
   RTL
 .sync_tt_next_14
   CMP.b #$9B : BEQ + : BRL .sync_tt_next_15 : +
+  PHX
   LDA.b #$00
-  STA.l $7EFE00+$050
-  STA.l $7EFE00+$051
-  STA.l $7EFE00+$052
-  STA.l $7EFE00+$053
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$050,X : DEX : BPL -
   STA.l $7EFE00+$055
   STA.l $7EFE00+$056
-  STA.l $7EFE00+$059
-  STA.l $7EFE00+$05A
-  STA.l $7EFE00+$05B
-  STA.l $7EFE00+$05C
-  STA.l $7EFE00+$05D
+  LDX.b #$04
+  -
+  STA.l $7EFE00+$059,X : DEX : BPL -
   LDA.b #$01
   STA.l $7EFE00+$043
   STA.l $7EFE00+$045
   STA.l $7EFE00+$046
-  STA.l $7EFE00+$049
-  STA.l $7EFE00+$04A
-  STA.l $7EFE00+$04B
-  STA.l $7EFE00+$04C
-  STA.l $7EFE00+$04D
-  STA.l $7EFE00+$04E
-  STA.l $7EFE00+$04F
-  STA.l $7EFE00+$0C0
-  STA.l $7EFE00+$0C1
-  STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
-  STA.l $7EFE00+$0C4
-  STA.l $7EFE00+$0C5
-  STA.l $7EFE00+$0C6
-  STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0C8
-  STA.l $7EFE00+$0C9
-  STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
-  STA.l $7EFE00+$0D1
-  STA.l $7EFE00+$0D2
-  STA.l $7EFE00+$0D3
-  STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D5
-  STA.l $7EFE00+$0D6
-  STA.l $7EFE00+$0D7
-  STA.l $7EFE00+$0D8
-  STA.l $7EFE00+$0D9
-  STA.l $7EFE00+$0DC
-  STA.l $7EFE00+$0DD
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
-  STA.l $7EFE00+$0E8
-  STA.l $7EFE00+$0E9
-  STA.l $7EFE00+$0EA
-  STA.l $7EFE00+$0EB
+  LDX.b #$06
+  -
+  STA.l $7EFE00+$049,X : DEX : BPL -
+  LDX.b #$09
+  -
+  STA.l $7EFE00+$0C0,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0CC,X : DEX : BPL -
+  LDX.b #$08
+  -
+  STA.l $7EFE00+$0D1,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0DC,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0E8,X : DEX : BPL -
   STA.l $7EFE00+$0F5
-  STA.l $7EFE00+$0F8
-  STA.l $7EFE00+$0F9
-  STA.l $7EFE00+$0FA
-  STA.l $7EFE00+$0FB
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0F8,X : DEX : BPL -
   LDA.b #$28
   STA.l $7EFE00+$05E
   STA.l $7EFE00+$05F
   LDA.b #$2A
   STA.l $7EFE00+$062
   STA.l $7EFE00+$063
+  PLX
   RTL
 .sync_tt_next_15
   CMP.b #$8B : BEQ + : BRL .sync_tt_next_16 : +
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$040
-  STA.l $7EFE00+$047
-  STA.l $7EFE00+$048
-  STA.l $7EFE00+$049
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$047,X : DEX : BPL -
   STA.l $7EFE00+$04C
   STA.l $7EFE00+$054
   STA.l $7EFE00+$056
@@ -3529,10 +3319,9 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$050
   STA.l $7EFE00+$053
   STA.l $7EFE00+$058
-  STA.l $7EFE00+$05F
-  STA.l $7EFE00+$060
-  STA.l $7EFE00+$061
-  STA.l $7EFE00+$062
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$05F,X : DEX : BPL -
   STA.l $7EFE00+$064
   STA.l $7EFE00+$068
   STA.l $7EFE00+$069
@@ -3552,55 +3341,24 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$2A
   STA.l $7EFE00+$042
   STA.l $7EFE00+$071
+  PLX
   RTL
 .sync_tt_next_16
   CMP.b #$A5 : BEQ + : BRL .sync_tt_next_17 : +
+  PHX
   LDA.b #$01
-  STA.l $7EFE00+$080
-  STA.l $7EFE00+$081
-  STA.l $7EFE00+$082
-  STA.l $7EFE00+$083
-  STA.l $7EFE00+$084
-  STA.l $7EFE00+$085
-  STA.l $7EFE00+$086
-  STA.l $7EFE00+$087
-  STA.l $7EFE00+$08A
-  STA.l $7EFE00+$08B
-  STA.l $7EFE00+$08C
-  STA.l $7EFE00+$08D
-  STA.l $7EFE00+$08E
-  STA.l $7EFE00+$08F
-  STA.l $7EFE00+$090
-  STA.l $7EFE00+$091
-  STA.l $7EFE00+$092
-  STA.l $7EFE00+$093
-  STA.l $7EFE00+$094
-  STA.l $7EFE00+$095
-  STA.l $7EFE00+$096
-  STA.l $7EFE00+$097
-  STA.l $7EFE00+$098
-  STA.l $7EFE00+$099
-  STA.l $7EFE00+$09A
-  STA.l $7EFE00+$09B
-  STA.l $7EFE00+$09C
-  STA.l $7EFE00+$09D
-  STA.l $7EFE00+$09E
-  STA.l $7EFE00+$09F
-  STA.l $7EFE00+$0A0
-  STA.l $7EFE00+$0A1
-  STA.l $7EFE00+$0A2
-  STA.l $7EFE00+$0A3
-  STA.l $7EFE00+$0A4
-  STA.l $7EFE00+$0A5
-  STA.l $7EFE00+$0A6
-  STA.l $7EFE00+$0A7
-  STA.l $7EFE00+$0A8
-  STA.l $7EFE00+$0A9
-  STA.l $7EFE00+$0AA
+  LDX.b #$07
+  -
+  STA.l $7EFE00+$080,X : DEX : BPL -
+  LDX.b #$20
+  -
+  STA.l $7EFE00+$08A,X : DEX : BPL -
   STA.l $7EFE00+$0B8
+  PLX
   RTL
 .sync_tt_next_17
   CMP.b #$85 : BEQ + : BRL .sync_tt_next_18 : +
+  PHX
   LDA.b #$00
   STA.l $7EFE00+$03D
   STA.l $7EFE00+$044
@@ -3628,9 +3386,9 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$01
   STA.l $7EFE00+$038
   STA.l $7EFE00+$03C
-  STA.l $7EFE00+$040
-  STA.l $7EFE00+$041
-  STA.l $7EFE00+$042
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$040,X : DEX : BPL -
   STA.l $7EFE00+$045
   STA.l $7EFE00+$049
   STA.l $7EFE00+$04B
@@ -3644,31 +3402,27 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$067
   STA.l $7EFE00+$06C
   STA.l $7EFE00+$06F
-  STA.l $7EFE00+$072
-  STA.l $7EFE00+$073
-  STA.l $7EFE00+$074
-  STA.l $7EFE00+$075
-  STA.l $7EFE00+$076
-  STA.l $7EFE00+$077
-  STA.l $7EFE00+$079
-  STA.l $7EFE00+$07A
-  STA.l $7EFE00+$07B
-  STA.l $7EFE00+$07C
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$072,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$079,X : DEX : BPL -
   STA.l $7EFE00+$07F
   STA.l $7EFE00+$080
-  STA.l $7EFE00+$082
-  STA.l $7EFE00+$083
-  STA.l $7EFE00+$084
-  STA.l $7EFE00+$0C1
-  STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$082,X : DEX : BPL -
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0C1,X : DEX : BPL -
   STA.l $7EFE00+$0C5
   STA.l $7EFE00+$0C7
   STA.l $7EFE00+$0D1
   STA.l $7EFE00+$0D2
-  STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D5
-  STA.l $7EFE00+$0D6
+  LDX.b #$02
+  -
+  STA.l $7EFE00+$0D4,X : DEX : BPL -
   STA.l $7EFE00+$0D8
   STA.l $7EFE00+$0E7
   STA.l $7EFE00+$0EB
@@ -3686,98 +3440,36 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$2A
   STA.l $7EFE00+$065
   STA.l $7EFE00+$06A
+  PLX
   RTL
 .sync_tt_next_18
   CMP.b #$A3 : BEQ + : BRL .sync_tt_next_19 : +
+  PHX
   LDA.b #$01
-  STA.l $7EFE00+$080
-  STA.l $7EFE00+$081
-  STA.l $7EFE00+$082
-  STA.l $7EFE00+$083
-  STA.l $7EFE00+$084
-  STA.l $7EFE00+$085
-  STA.l $7EFE00+$086
-  STA.l $7EFE00+$087
-  STA.l $7EFE00+$088
-  STA.l $7EFE00+$089
-  STA.l $7EFE00+$08A
-  STA.l $7EFE00+$08B
-  STA.l $7EFE00+$08C
-  STA.l $7EFE00+$08D
-  STA.l $7EFE00+$08E
-  STA.l $7EFE00+$08F
-  STA.l $7EFE00+$090
-  STA.l $7EFE00+$091
-  STA.l $7EFE00+$092
-  STA.l $7EFE00+$093
-  STA.l $7EFE00+$094
-  STA.l $7EFE00+$095
-  STA.l $7EFE00+$096
-  STA.l $7EFE00+$097
-  STA.l $7EFE00+$098
-  STA.l $7EFE00+$099
-  STA.l $7EFE00+$09A
-  STA.l $7EFE00+$09B
-  STA.l $7EFE00+$09C
-  STA.l $7EFE00+$09D
-  STA.l $7EFE00+$09E
-  STA.l $7EFE00+$09F
-  STA.l $7EFE00+$0A0
-  STA.l $7EFE00+$0A1
-  STA.l $7EFE00+$0A2
-  STA.l $7EFE00+$0A3
-  STA.l $7EFE00+$0A4
-  STA.l $7EFE00+$0A5
-  STA.l $7EFE00+$0A6
-  STA.l $7EFE00+$0A7
-  STA.l $7EFE00+$0A8
-  STA.l $7EFE00+$0A9
-  STA.l $7EFE00+$0AA
-  STA.l $7EFE00+$0AB
-  STA.l $7EFE00+$0AC
-  STA.l $7EFE00+$0AD
-  STA.l $7EFE00+$0AE
-  STA.l $7EFE00+$0AF
-  STA.l $7EFE00+$0B0
-  STA.l $7EFE00+$0B1
-  STA.l $7EFE00+$0B2
-  STA.l $7EFE00+$0B3
-  STA.l $7EFE00+$0B4
-  STA.l $7EFE00+$0C0
-  STA.l $7EFE00+$0C1
-  STA.l $7EFE00+$0C2
-  STA.l $7EFE00+$0C3
-  STA.l $7EFE00+$0C4
-  STA.l $7EFE00+$0C5
+  LDX.b #$34
+  -
+  STA.l $7EFE00+$080,X : DEX : BPL -
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$0C0,X : DEX : BPL -
   STA.l $7EFE00+$0C7
-  STA.l $7EFE00+$0CA
-  STA.l $7EFE00+$0CB
-  STA.l $7EFE00+$0CC
-  STA.l $7EFE00+$0CD
-  STA.l $7EFE00+$0CE
-  STA.l $7EFE00+$0CF
+  LDX.b #$05
+  -
+  STA.l $7EFE00+$0CA,X : DEX : BPL -
   STA.l $7EFE00+$0D1
-  STA.l $7EFE00+$0D4
-  STA.l $7EFE00+$0D5
-  STA.l $7EFE00+$0D6
-  STA.l $7EFE00+$0D7
-  STA.l $7EFE00+$0DA
-  STA.l $7EFE00+$0DB
-  STA.l $7EFE00+$0DC
-  STA.l $7EFE00+$0DD
-  STA.l $7EFE00+$0DE
-  STA.l $7EFE00+$0DF
-  STA.l $7EFE00+$0E0
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0D4,X : DEX : BPL -
+  LDX.b #$06
+  -
+  STA.l $7EFE00+$0DA,X : DEX : BPL -
   STA.l $7EFE00+$0E2
-  STA.l $7EFE00+$0E4
-  STA.l $7EFE00+$0E5
-  STA.l $7EFE00+$0E6
-  STA.l $7EFE00+$0E7
-  STA.l $7EFE00+$0E8
-  STA.l $7EFE00+$0E9
-  STA.l $7EFE00+$0EA
+  LDX.b #$06
+  -
+  STA.l $7EFE00+$0E4,X : DEX : BPL -
   STA.l $7EFE00+$0F0
   STA.l $7EFE00+$0F1
+  PLX
   RTL
 .sync_tt_next_19
   RTL

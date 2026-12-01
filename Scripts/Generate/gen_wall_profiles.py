@@ -12,6 +12,9 @@ global sheets), its private BG palette (a copy of the rooms' palette with the
 kit's words spliced in), the char remap applied to the profile words, and the
 tile types of the relocated chars. A kit without a private row or palette is a
 registry entry only (words-only, or already in the base ROM).
+A kit may also list room_sheets: one room loads a new stream in place of one
+row sheet (slot 3-6), with no profile, row or palette (e.g. D1 $5B giant props).
+Collision for what the room draws from it comes from its objects (OOSO grids).
 
 Steps:
   extract      read one profile's class words from a candidate ROM into
@@ -713,6 +716,7 @@ def load_kits() -> list[dict]:
     kits = []
     sheets_seen: dict[int, str] = {}
     pal_seen: dict[int, str] = {}
+    room_sheets_seen: set[tuple[int, int]] = set()
     for f in sorted(KITS_DIR.glob("*.kit.json")):
         k = json.loads(f.read_text())
         name = f.name[: -len(".kit.json")]
@@ -800,6 +804,23 @@ def load_kits() -> list[dict]:
             raise SystemExit(f"{f.name}: a kit with a private row, shared row, palette, oosg_remaps, sync_streams or door_frames needs a profile")
         if (row is not None or shared_row_kit is not None or pal or epal or oosg_remaps or sync_streams or door_frames) and k["verdict"] not in ("routed", "partial"):
             raise SystemExit(f"{f.name}: only routed/partial kits may claim a row, palette, oosg_remaps, sync_streams or door_frames")
+        room_sheets = k.get("room_sheets") or []
+        if room_sheets:
+            if k["verdict"] != "routed" or hx(k.get("base_blockset")) is None or hx(k.get("stream_bank")) is None:
+                raise SystemExit(f"{f.name}: room_sheets need verdict routed, base_blockset and stream_bank")
+            seen_rs = set()
+            for rs in room_sheets:
+                rr, rf, slot = hx(rs.get("room")), hx(rs.get("remap_from")), int(rs.get("slot", -1))
+                if rr is None or not 0 <= rr < ROOM_COUNT or rf is None or not 3 <= slot <= 6:
+                    raise SystemExit(f"{f.name}: invalid room_sheets entry {rs}")
+                if hx(rs.get("copy_of")) != rf or not rs.get("source") or not rs.get("decoded_sha256"):
+                    raise SystemExit(f"{f.name}: room_sheets entry needs copy_of == remap_from, source and decoded_sha256")
+                if any(not 0 <= int(i) < 64 for i in rs.get("keep_tiles", [])):
+                    raise SystemExit(f"{f.name}: room_sheets keep_tiles must be 0..63")
+                if (rr, rf) in seen_rs or (rr, rf) in room_sheets_seen:
+                    raise SystemExit(f"{f.name}: room ${rr:03X} sheet ${rf:02X} already has a room sheet")
+                seen_rs.add((rr, rf))
+            room_sheets_seen |= seen_rs
         slots_seen = set()
         for s in sheets:
             sid, rf, slot = hx(s.get("sheet")), hx(s.get("remap_from")), int(s["slot"])
@@ -1136,6 +1157,8 @@ def render() -> str:
             route.append(f"sync_streams (sync ${hx(k['sync_style']):02X})")
         if k.get("door_frames"):
             route.append("door_frames")
+        for rs in k.get("room_sheets") or []:
+            route.append(f"room ${hx(rs['room']):03X} slot {rs['slot']} sheet ${hx(rs['remap_from']):02X} (kits.asm)")
         E(f"; kit {k['kit']} [{k['verdict']}] profile {k.get('profile') or '-'}: "
           + (", ".join(route) if route else "no route"))
     has_route = any(k["_row"] is not None or k.get("palette") or k.get("share_row_kit") or k.get("expanded_palette") or k.get("sheets") or k.get("oosg_remaps") or k.get("sync_streams") or k.get("door_frames") for k in kits)
@@ -1298,10 +1321,26 @@ def render() -> str:
             by_type_s: dict[int, list[int]] = collections.defaultdict(list)
             for n, t in sorted(tmap.items()):
                 by_type_s[t].append(n)
+            # Runs of >=3 consecutive chars become an X-indexed loop (9 bytes vs 4/char);
+            # the bank $62 slice is too small for fully unrolled stores.
+            E("  PHX")
             for t in sorted(by_type_s):
                 E(f"  LDA.b #${t:02X}")
-                for n in by_type_s[t]:
-                    E(f"  STA.l $7EFE00+${n:03X}")
+                chars = by_type_s[t]
+                i = 0
+                while i < len(chars):
+                    j = i
+                    while j + 1 < len(chars) and chars[j + 1] == chars[j] + 1 and j - i < 127:
+                        j += 1
+                    if j - i + 1 >= 3:
+                        E(f"  LDX.b #${j - i:02X}")
+                        E("  -")
+                        E(f"  STA.l $7EFE00+${chars[i]:03X},X : DEX : BPL -")
+                    else:
+                        for n in chars[i:j + 1]:
+                            E(f"  STA.l $7EFE00+${n:03X}")
+                    i = j + 1
+            E("  PLX")
             E("  RTL")
             E(f".sync_tt_next_{s_idx}")
     E("  RTL")
@@ -1428,6 +1467,16 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             E("pullpc")
         E("")
     all_sheets = [(k, s) for k in kits for s in sorted(k.get("sheets") or [], key=lambda s: int(s["slot"]))]
+    all_room_sheets = [(k, s) for k in kits for s in (k.get("room_sheets") or [])]
+    for k, s in all_room_sheets:
+        r, bs, rf, slot = hx(s["room"]), hx(k["base_blockset"]), hx(s["remap_from"]), int(s["slot"])
+        ptr = f"read2($228000+${r * 2:03X})"
+        E(f"; ---- kit {k['kit']} -> room ${r:03X} slot {slot} sheet ${rf:02X} ----")
+        E(f"assert read1(($220000|{ptr})+2) == ${bs:02X}, \"room ${r:03X} header no longer matches kit {k['kit']}\"")
+        E(f"assert read1(${AA2_ROWS + bs * 4 + slot - 3:06X}) == ${rf:02X}, "
+          f"\"kit {k['kit']} room ${r:03X} slot {slot} source is not sheet ${rf:02X}\"")
+    if all_room_sheets:
+        E("")
     all_sync_streams = [
         (k, ss)
         for k in kits
@@ -1446,7 +1495,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
     door_frame_kits = [
         k for k in kits if k.get("door_frames") and k.get("sync_style") is not None
     ]
-    if all_sheets or all_sync_streams or door_frame_kits:
+    if all_sheets or all_sync_streams or door_frame_kits or all_room_sheets:
         E("; ---- kit sheet streams (3bpp LC-LZ2) and their pointer rows ----")
         E("assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "
           "\"gfx sheet arrays moved\"")
@@ -1488,6 +1537,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             E(f"!WallSel_ExpandedPalTableBytes = {len(epal_kits) * 4}")
             E(f"!WallSel_SyncStreamTableBytes = {len(sync_stream_table) * 5}")
             E(f"!WallSel_DoorFrameStyleTableBytes = {len(door_frame_kits) * 13}")
+            E(f"!WallSel_RoomSheetTableBytes = {len(all_room_sheets) * 6}")
 
         def _emit_remap_bg() -> None:
             row_entries = [
@@ -1498,12 +1548,28 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             _emit_wsr3_table_sizes()
             E("; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----")
             E("WallSel_RemapBg:")
-            if row_entries or oosg_sync_remaps or sync_stream_table:
+            if row_entries or oosg_sync_remaps or sync_stream_table or all_room_sheets:
                 E("  LDA.l $7E001B : BNE .in_uw")
                 E("  RTL")
                 E(".in_uw")
                 E("  PHY : PHX")
                 E("  CPX.w #$0100 : BCS .try_sync")
+                if all_room_sheets:
+                    E("  LDX.w #$0000")
+                    E(".room_loop")
+                    E("  CPX.w #!WallSel_RoomSheetTableBytes : BCS .rows")
+                    E("  LDA.l $7E00A0 : CMP.l WallSel_RoomSheetTable,X : BNE .room_next")
+                    E("  LDA.l $7E00A1 : CMP.l WallSel_RoomSheetTable+1,X : BNE .room_next")
+                    E("  LDA $01,S")
+                    E("  CMP.l WallSel_RoomSheetTable+2,X : BNE .room_next")
+                    E("  LDA.l WallSel_RoomSheetTable+3,X : STA.b $C8")
+                    E("  LDA.l WallSel_RoomSheetTable+4,X : STA.b $C9")
+                    E("  LDA.l WallSel_RoomSheetTable+5,X : STA.b $CA")
+                    E("  PLX : PLY : RTL")
+                    E(".room_next")
+                    E("  INX #6")
+                    E("  BRA .room_loop")
+                    E(".rows")
                 if row_entries:
                     E("  LDX.w #$0000")
                     E(".row_loop")
@@ -1588,6 +1654,9 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             E("WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry")
             for st, rf, lbl in sync_stream_table:
                 E(f"  db ${st:02X}, ${rf:02X} : dl {lbl}")
+            E("WallSel_RoomSheetTable:  ; (dw room, remap_from, dl stream), 6 B/entry")
+            for k, s in all_room_sheets:
+                E(f"  dw ${hx(s['room']):04X} : db ${hx(s['remap_from']):02X} : dl {room_sheet_label(k, s)}")
             E("WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00")
             for k in door_frame_kits:
                 st = hx(k["sync_style"])
@@ -1622,6 +1691,14 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                     f"{k['kit']} slot {s['slot']}",
                     k.get("stream_slice"),
                 ))
+            for k, s in all_room_sheets:
+                if hx(k["stream_bank"]) == sb:
+                    items.append((
+                        room_sheet_label(k, s),
+                        f"Dungeons/Data/kits/{stream_name(k, s)}",
+                        f"{k['kit']} room ${hx(s['room']):03X} slot {s['slot']}",
+                        k.get("stream_slice"),
+                    ))
             for k, ss, lbl in inline_sync_by_bank.get(sb, []):
                 items.append((
                     lbl,
@@ -1780,7 +1857,13 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
 
 
 def stream_name(k: dict, s: dict) -> str:
+    if s.get("room") is not None:
+        return f"{k['kit']}.room{hx(s['room']):03X}.slot{int(s['slot'])}.lz2"
     return f"{k['kit']}.slot{int(s['slot'])}.lz2"
+
+
+def room_sheet_label(k: dict, s: dict) -> str:
+    return f"WallSel_RoomSheet_{k['kit']}_{hx(s['room']):03X}_{hx(s['remap_from']):02X}"
 
 
 def kit_streams() -> dict[Path, bytes]:
@@ -1790,7 +1873,7 @@ def kit_streams() -> dict[Path, bytes]:
     import sheet_codec
     out: dict[Path, bytes] = {}
     for k in load_kits():
-        for s in k.get("sheets") or []:
+        for s in (k.get("sheets") or []) + (k.get("room_sheets") or []):
             raw = bytes(sheet_codec.grid_to_sheet(
                 sheet_codec.text_to_grid((KITS_DIR / s["source"]).read_text())))
             if hashlib.sha256(raw).hexdigest() != s["decoded_sha256"]:
@@ -1900,6 +1983,49 @@ def kit_sheet_ptr(data: bytes, sid: int) -> int:
     return (bank << 16) | (high << 8) | low
 
 
+# Native draw-table users of private D6 rubble chars $142/$143/$152/$153.
+# Verified with z3ed dungeon-object-validate across object sizes and draw
+# states. Other dungeons retain their original slot-5 pixels for these props.
+D6_RUBBLE_PROP_CHARS = {
+    0x03A: (0x142, 0x143, 0x152, 0x153),  # north wall decoration
+    0x03B: (0x142, 0x143, 0x152, 0x153),  # south wall decoration
+    0x050: (0x152,), 0x07C: (0x142,),     # horizontal/vertical Somaria route
+    0x125: (0x153,), 0x13C: (0x142, 0x143, 0x152, 0x153),
+    0xF83: (0x153,), 0xF84: (0x143,),     # Somaria spawn/node
+    0xFF9: (0x142, 0x143,),
+}
+
+
+def verify_d6_rubble_props(data: bytes, rooms: list[int]) -> int:
+    """Check all recorded placements in the two private D6 rock-art kits."""
+    from generate_water_gate_runtime_tables import decode_room_object
+    sys.path.insert(0, str(REPO / 'Scripts/Rooms'))
+    from sky_d8_room_writer import parse_object_stream, PlanError
+
+    table = room_object_table(data, rooms)
+    conflicts = []
+    for room in rooms:
+        entry = snes_pc(table + room * 3)
+        raw = int.from_bytes(data[entry:entry + 3], 'little')
+        if raw & 0xFFFF < 0x8000 or (raw >> 16) & 0x7F >= 0x7E:
+            raise ValueError(f"D6 room ${room:03X} has invalid object pointer ${raw:06X}")
+        start = snes_pc(raw)
+        try:
+            stream = parse_object_stream(data, start, min(len(data), (start | 0x7FFF) + 1))
+        except PlanError as exc:
+            raise ValueError(f"D6 room ${room:03X}: {exc}") from exc
+        for layer, records in enumerate(stream.lists):
+            for record in records:
+                obj = decode_room_object(*record, layer)
+                if obj.obj_id in D6_RUBBLE_PROP_CHARS:
+                    chars = "/".join(f"${v:03X}" for v in D6_RUBBLE_PROP_CHARS[obj.obj_id])
+                    conflicts.append(f"${room:03X} object ${obj.obj_id:03X} at ({obj.x},{obj.y}) "
+                                     f"layer {layer} shares private rubble Tile8 {chars}")
+    if conflicts:
+        raise ValueError("D6 slot 5 graphics conflict: " + "; ".join(conflicts))
+    return len(rooms)
+
+
 def verify_kit_glyph_ownership(data: bytes) -> dict:
     """Preserve native floors/animation and protect doors in the new mask slot."""
     import lz2
@@ -1959,14 +2085,50 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
                 if char in protected or char not in owned or (slot == 6 and char in doors):
                     raise ValueError(f"kit {kit['kit']} overwrites protected/unowned glyph ${char:03X}")
             sheets_checked += 1
+        for rs in kit.get("room_sheets", []):
+            # A room-only sheet replaces the whole slot for one room; only the
+            # tiles that room still draws (keep_tiles) must match the original.
+            rf, slot = hx(rs["remap_from"]), int(rs["slot"])
+            bs = hx(kit["base_blockset"])
+            aa2_byte = data[snes_pc(AA2_ROWS) + bs * 4 + (slot - 3)]
+            if aa2_byte != rf:
+                raise ValueError(f"kit {kit['kit']} row ${bs:02X} slot {slot} is ${aa2_byte:02X} != remap_from ${rf:02X}")
+            comp = (KITS_DIR / stream_name(kit, rs)).read_bytes()
+            sb = hx(kit["stream_bank"])
+            if not any(comp in data[snes_pc(s):snes_pc(e)] for s, e in STREAM_BANK_RANGES[sb]):
+                raise ValueError(f"kit {kit['kit']} room stream {stream_name(kit, rs)} not in compiled bank ${sb:02X}")
+            actual = bytes(lz2.decompress(comp)[0])
+            original = bytes(decomp(data, ptr(data, rf))[0])
+            tag = f"room ${hx(rs['room']):03X} slot {slot} (${rf:02X})"
+            if len(actual) != 1536 or hashlib.sha256(actual).hexdigest() != rs["decoded_sha256"]:
+                raise ValueError(f"kit {kit['kit']} {tag} differs from source")
+            for tile in (int(i) for i in rs.get("keep_tiles", [])):
+                if actual[tile * 24:(tile + 1) * 24] != original[tile * 24:(tile + 1) * 24]:
+                    raise ValueError(f"kit {kit['kit']} {tag} changed kept tile {tile}")
+            sheets_checked += 1
     return {"kit_sheets_checked": sheets_checked}
+
+
+def verify_lamp_fill(data: bytes) -> dict:
+    # Object $12A and the dark-room flood fill use $1EC on the subscreen.
+    # Its blank pixels are functional even when the visible BG has no reference.
+    from sheet_table import decomp, ptr
+    sheet = decomp(data, ptr(data, 0x0F))[0]
+    if len(sheet) != 0x600 or any(sheet[0x2C * 24:0x2D * 24]):
+        raise ValueError("shared sheet $0F tile $2C (lamp mask $1EC) must be transparent")
+    return {"lamp_fill_char": "0x1EC"}
 
 
 def cmd_verify_rom(a: argparse.Namespace) -> int:
     try:
         data = Path(a.rom).read_bytes()
         facts = verify_palette_ownership(data)
+        facts.update(verify_lamp_fill(data))
         facts.update(verify_kit_glyph_ownership(data))
+        rubble_rooms = [hx(room) for kit in load_kits()
+                        if kit["kit"] in ("d6_goron_timber", "d6_goron_faceted")
+                        for room in kit["rooms"]]
+        facts["d6_rubble_rooms_checked"] = verify_d6_rubble_props(data, rubble_rooms)
     except (OSError, ValueError) as error:
         print(f"Wall-kit palette ownership: {error}", file=sys.stderr)
         return 1

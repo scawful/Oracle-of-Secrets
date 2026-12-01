@@ -165,7 +165,9 @@ FollowerId     = $7EF3CC
 SavedWorld     = $7EF3CA
 GameState      = $7EF3C5
 StoryProgress2 = $7EF3C6
+Crystals       = $7EF37A
 !GameState_KydrogComplete = $02
+!Crystal_D3_KalyxoCastle  = $40
 !Story2_Part0Storm        = $80
 !Story2_KydrogEncounter   = $04
 
@@ -193,20 +195,27 @@ Call_BoatTravelBlocked:
             syms = parse_sym(sym_p)
             cpu = CpuHarness(lib, rom_p.read_bytes(), syms)
             entry = syms["Call_BoatTravelBlocked"]
-            for gs, s2, expected_blocked in (
-                (0x00, 0x90, 1),
-                (0x01, 0x90, 1),
-                (0x02, 0x80, 1),
-                (0x02, 0x84, 0),
-                (0x02, 0x00, 0),
+            for gs, s2, crystals, expected_blocked in (
+                (0x00, 0x90, 0x40, 1),
+                (0x01, 0x90, 0x40, 1),
+                (0x02, 0x80, 0x40, 1),
+                (0x02, 0x84, 0x40, 0),
+                (0x02, 0x00, 0x40, 0),
+                # Act I harbor close: closed until D3 Kalyxo Castle is done.
+                (0x02, 0x84, 0x00, 1),
+                (0x02, 0x00, 0x10, 1),
             ):
                 for addr in (0x7E001B, 0x7E0112, 0x7E02E4, 0x7E0FFC, 0x7E04C6,
                              0x7EF3CC, 0x7EF3CA, 0x7E005D, 0x7E004B, 0x7E004D, 0x7E0308):
                     cpu.put(addr, 0)
                 cpu.put(0x7EF3C5, gs)
                 cpu.put(0x7EF3C6, s2)
+                cpu.put(0x7EF37A, crystals)
                 cpu.call_jsl(entry, a=0xAA, x=0, y=0)
-                self.assertEqual(cpu.cpu.a & 0xFF, expected_blocked, f"gs={gs} s2=${s2:02X}")
+                self.assertEqual(
+                    cpu.cpu.a & 0xFF, expected_blocked,
+                    f"gs={gs} s2=${s2:02X} crystals=${crystals:02X}",
+                )
 
 
 if __name__ == "__main__":

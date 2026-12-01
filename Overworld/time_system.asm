@@ -11,9 +11,7 @@ HUD_ClockDisplay:
 {
   PHP ; Preserve caller M/X flags
   JSR RunClock
-  if !ENABLE_GLADE_AMBUSH == 1
     JSL KydrogLanding_Tick ; Abyss landing pan (Sprites/Bosses/kydrog.asm)
-  endif
   JSL SongTintTick|$800000 ; After RunClock: repaints over an hourly palette refresh
     JSL DreamWisdom_HUDHidden|$800000 : BCS .no_clock ; Wisdom scene: HUD blank
   JSR DrawClockToHud

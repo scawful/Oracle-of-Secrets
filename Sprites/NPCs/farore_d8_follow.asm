@@ -56,26 +56,26 @@ D8Farore_Follow:
     LDA.b #$00 : STA.l D8Farore_HoldActive
     LDA.b #$14 : STA.l D8Farore_HoldTouchGrace
     LDA.b #$2C : STA.w $012F
-    BRA .follow_check_idle
+    BRL .follow_check_idle
 
   .not_holding
   STZ.w SprGfx,X ; never leave a walking frame during holds/blocked movement
 
   ; Check manual [A] Hold-on-Plate latch when Link stands beside Farore on a switch
-  LDA.l D8Farore_HoldTouchGrace : BNE .follow_check_idle
+  LDA.l D8Farore_HoldTouchGrace : BEQ + : BRL .follow_check_idle : +
   LDA.b $5D : BEQ + : JMP .hold : +
-  LDA.w SprFloor,X : CMP.b $EE : BNE .layer_mismatch
-  LDA.b $F6 : AND.b #$80 : BEQ .follow_check_idle
+  LDA.w SprFloor,X : CMP.b $EE : BEQ + : BRL .layer_mismatch : +
+  LDA.b $F6 : AND.b #$80 : BNE + : BRL .follow_check_idle : +
     JSR .position
     REP #$20
     LDA.b $22 : SEC : SBC.b $08 : BPL + : EOR.w #$FFFF : INC : +
     STA.b $00
     LDA.b $20 : SEC : SBC.b $0A : BPL + : EOR.w #$FFFF : INC : +
     CMP.b $00 : BCS + : LDA.b $00 : +
-    CMP.w #$0015
+    CMP.w #$0022
     SEP #$20
     BCS .follow_check_idle
-    JSR D8Farore_ProbeSpriteOnPlate : BCC .follow_check_idle
+    JSR D8Farore_ProbeSpriteOnPlate : BCC .talk_npc
       LDA.b #$01 : STA.l D8Farore_HoldActive
       LDA.b $A0  : STA.l D8Farore_HoldRoomLo
       LDA.b #$18 : STA.l D8Farore_HoldTouchGrace
@@ -84,6 +84,13 @@ D8Farore_Follow:
       LDA.b #$2B : STA.w $012F
       STZ.w SprMiscA,X
       JMP .done
+  .talk_npc
+    STZ.w SprGfx,X
+    STZ.w SprMiscA,X
+    LDA.b #$18 : STA.l D8Farore_HoldTouchGrace
+    LDY.b #$00 : LDA.b #$70
+    JSL Sprite_ShowMessageUnconditional
+    JMP .done
 
   .follow_check_idle
   LDA.b $5D : BEQ + : JMP .hold : + ; don't chase while Link uses a special movement state
@@ -323,7 +330,6 @@ D8Farore_JoinBehind:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   SEP #$30
-  LDA.b $A0 : CMP.b #$A6 : BEQ .wait_anchor
   LDY.b #$00
 .try
   PHY
@@ -408,19 +414,19 @@ D8Farore_JoinDy:
   dw 32,32,32, -32,-32,-32, 0,-32,32, 0,-32,32
 
 ; Existing D8 frames are 16px wide, with the lower body ending at Y+19.
-; Native small-shadow glyph 38 is 8px wide: center it at X+4, Y+19.
+; Full 16x16 vanilla NPC oval shadow ($6C, !SmallShadow=00): center at X+0, Y+10.
 D8Farore_DrawGroundShadow:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   JSL D8Farore_IsMember : BCC .done
   REP #$20
-  LDA.b $00 : CLC : ADC.w #$0004
+  LDA.b $00
   CMP.w #$0100 : BCC .visible_x
   CMP.w #$FFF9 : BCC .done
 .visible_x
   STA.b $00
   SEP #$20
-  LDA.b #$12
+  LDA.b #$0A
   JSL $06DC5C ; native SpriteDraw_Shadow_custom_long
 .done
   PLB : PLP : RTL

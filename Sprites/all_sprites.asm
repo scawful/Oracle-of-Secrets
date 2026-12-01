@@ -26,7 +26,6 @@ incsrc "Sprites/NPCs/hyrule_dream.asm"
 %log_end("hyrule_dream", !LOG_SPRITES)
 
 %log_start("Sprite_KydrogNPC", !LOG_SPRITES)
-if !ENABLE_GLADE_AMBUSH == 1
   ; The glade arrival and ambush grow Kydrog past bank $30's free space.
   ; Bank $3B mirrors low WRAM like $30, and its tail after the GBC form is
   ; unused (Masks/all_masks.asm asserts the GBC form stays below $3BF400).
@@ -35,9 +34,6 @@ if !ENABLE_GLADE_AMBUSH == 1
     incsrc "Sprites/Bosses/kydrog.asm"
     assert pc() <= $3C0000, "Kydrog (glade ambush) crossed bank $3B"
   pullpc
-else
-  incsrc "Sprites/Bosses/kydrog.asm"
-endif
 %log_end("Sprite_KydrogNPC", !LOG_SPRITES)
 
 %log_start("Sprite_MakuTree", !LOG_SPRITES)
@@ -215,13 +211,13 @@ Graphics_Transfer:
   PHY
   PHB : PHK : PLB
 
-  ; Room $003B (D1 Giant Helmet ChuChu Miniboss, Light World only):
+  ; Room $005B (D1 Giant Helmet ChuChu Miniboss arena, D1 v4; Light World only):
   ; DMA only Slots 2-3 ($5800-$5FFF = ManhandlaGraphics+$1000) so Slot 0-1
   ; dungeon enemies ($7E/$23/$24/$61) retain intact VRAM.
   ; Room $005A is owned by GrottoManhandla (manhandla_grotto.asm): no load here.
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .post_d1_miniboss
   LDA.b $A1 : BNE .post_d1_miniboss
-  LDA.b $A0 : CMP.b #$3B : BNE .post_d1_miniboss
+  LDA.b $A0 : CMP.b #$5B : BNE .post_d1_miniboss
     JSL ApplyGiantChuchuGraphics
     JSL ApplyManhandlaPalette
   .post_d1_miniboss

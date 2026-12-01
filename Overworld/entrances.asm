@@ -259,19 +259,45 @@ endif
 
   .facing_up_door_checks
 if !ENABLE_SKY_OVERWORLD_ROUTE == 1
-  ; The selected stone arch is already open. Require its map, trigger cell,
-  ; recessed arch depth ($20 - $0708 <= $00E2 so Link steps INTO row 14's
-  ; walkable bottom rather than triggering 8px early on row 15), and
-  ; original dictionary pair before taking the normal registration lookup.
-  ; Source graphics may remap rendered words while retaining these Tile16 IDs.
-  LDA.w $040A : CMP.w #$0087 : BNE .scan_door_types
-  CPY.w #$071E : BNE .scan_door_types
-  LDA.b $00 : CMP.w #$01AD : BNE .scan_door_types
-  LDA.b $02 : CMP.w #$01AE : BNE .scan_door_types
-  LDA.b $20 : SEC : SBC.w $0708 : CMP.w #$00E3 : BCC .sky87_enter
-    BRL .no_door
-  .sky87_enter
-  JMP FindEntrance
+  ; OW $87 Ent 0x29 (mpos=$049E left Tile16 $025F, mpos=$04A0 right Tile16 $0264).
+  ; Sealed until Tempest Harp Act 3 unseals !SkyQuest_D8GateOpen in SkyQuestFlags ($7EF484).
+  LDA.w $040A : CMP.w #$0087 : BNE .not_sky87_gate
+    CPY.w #$049E : BEQ .sky87_left_pair
+    CPY.w #$04A0 : BNE .not_sky87_gate
+      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0264 : BNE .not_sky87_gate
+      DEY : DEY
+      BRA .sky87_gate_state
+    .sky87_left_pair
+      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$025F : BEQ .sky87_gate_state
+      LDA.b $00 : CMP.w #$0109 : BNE .not_sky87_gate
+      LDA.b $02 : CMP.w #$0114 : BNE .not_sky87_gate
+    .sky87_gate_state
+if defined("SKY_QUEST_SRAM_DEFINED")
+      LDA.l SkyQuestFlags : AND.w #$00FF : BIT.w #!SkyQuest_D8GateOpen : BNE .sky87_enter
+        SEP #$20
+        LDA.w $04B8 : BNE .sky87_blocked
+          LDA.b #$01 : STA.w $04B8
+          LDA.b #$3C : STA.w $012E ; SFX2.3C sealed chime (throttled per bump)
+        .sky87_blocked
+        BRL .message_received
+    .sky87_enter
+endif
+      JMP FindEntrance
+  .not_sky87_gate
+
+  ; OW $84 Loomi Temple entrance (Ent #127 eid=0x87 -> $0129, mpos=$039E/$03A0, $0D87/$0D88).
+  LDA.w $040A : CMP.w #$0084 : BNE .scan_door_types
+    CPY.w #$039E : BEQ .sky84_left_pair
+    CPY.w #$03A0 : BNE .scan_door_types
+      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D88 : BNE .scan_door_types
+      DEY : DEY
+      JMP FindEntrance
+    .sky84_left_pair
+      TYX : LDA.l $7E2000, X : AND.w #$3FFF : CMP.w #$0D87 : BEQ .sky84_enter
+      LDA.b $00 : CMP.w #$00BF : BNE .scan_door_types
+      LDA.b $02 : CMP.w #$00BE : BNE .scan_door_types
+    .sky84_enter
+      JMP FindEntrance
   .scan_door_types
 endif
 
@@ -300,6 +326,22 @@ endif
       LDY.w #$0E04
       JMP FindEntrance
   .not_crenel_cave
+
+  ; Goron Mines door ($36, entrance $27 -> room $98, cell $0EA0):
+  ; The Red Rock v7 door (11-24) draws $0BD8 in the doorway between two
+  ; $0BE4 gates, so the right-neighbor pair ($0171/$0171) no longer matches
+  ; ValidDoorTypesExpanded. Key on the doorway Tile16 instead; a Link cell
+  ; one tile left of the doorway resolves to the registered cell.
+  LDA.w $040A : CMP.w #$0036 : BNE .not_goron_mines
+    CPY.w #$0EA0 : BNE .goron_mines_check_left
+      TYX : LDA.l $7E2000, X : CMP.w #$0BD8 : BNE .not_goron_mines
+      JMP FindEntrance
+    .goron_mines_check_left
+    CPY.w #$0E9E : BNE .not_goron_mines
+      TYX : LDA.l $7E2002, X : CMP.w #$0BD8 : BNE .not_goron_mines
+      LDY.w #$0EA0
+      JMP FindEntrance
+  .not_goron_mines
 
   ; OW-01 / Q-OOS-09 W2-02..W2-06 recessed alcove contract:
   ; Wisdom $91 (Ent $81, $7CD), Power $B0 x4 (Ent $03/$05/$0B/$09), Courage $A6
@@ -377,6 +419,24 @@ endif
       DEY : DEY
       JMP FindEntrance
   .not_sw80_maku
+
+  ; OW $18 Korok door tree, dungeon-style door -> Root Nexus (Ent $87, expanded row).
+  ; Door Tile16 $0246/$0247 at cells 30..31, row 33 (screen $20, parent $18).
+  ; Tree doors carry no ValidDoorTypes pair, so key the cell and the Tile16 pair:
+  ; Y=$10BC (left cell) or Y=$10BE (right cell, normalize to the left).
+  ; Glade-style tree doors ($2A, $17) stay special-overworld warps
+  ; (Overworld/overworld.asm $0EDE29 table).
+  LDA.w $040A : CMP.w #$0018 : BNE .not_ow18_root_door
+    TYX
+    CPX.w #$10BE : BNE .ow18_root_cell
+      DEX : DEX
+    .ow18_root_cell
+    CPX.w #$10BC : BNE .not_ow18_root_door
+    LDA.l $7E2000, X : CMP.w #$0246 : BNE .not_ow18_root_door
+    LDA.l $7E2002, X : CMP.w #$0247 : BNE .not_ow18_root_door
+    TXY
+    JMP FindEntrance
+  .not_ow18_root_door
 
   ; D5 Glacia Citadel ($06) arched portal ($0DAC/$0DAD at [10..11, 14], cell $0714 -> Ent $34).
   LDA.w $040A : CMP.w #$0006 : BNE .not_glacia_citadel
@@ -602,14 +662,16 @@ if !OOSX_EntNeedsInit == 1
   Overworld_ExpandedEntranceScreens:
     ; DW $63 Windmill dual-arch companion cells alongside vanilla row 41 ($035E):
     ; Y=$035C (checks Y+2=FE6), Y=$0360 (checks Y+2=FE8), Y=$0362 (checks Y+2=FE9) -> Ent $33.
-    ; OW $22 Toadstool Woods East hollow root burrow (cells 7..8,7..8; right cell
-    ; $0919 carries ValidDoorTypesExpanded pair 10 $00FE/$01BD) -> Ent $87 ->
-    ; shallow Root Nexus room $0135 (Act I Gust Jar route; exit $49 returns here).
-    dw $0063, $0063, $0063, $0022
+    ; OW $18 Korok door tree ($0246/$0247 at area cells 30..31, row 33; screen $20)
+    ; -> Ent $87 -> shallow Root Nexus room $0135 (Act I Gust Jar route; exit $49
+    ; returns here). Dungeon-style tree door: the Root Nexus door check in
+    ; Overworld_UseEntrance routes the cell here. Replaces the OW $22 burrow
+    ; (scawful 2026-11-30: potion shop moves to $22).
+    dw $0063, $0063, $0063, $0018
     fillbyte $FF : fill 248
   assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
   Overworld_ExpandedEntranceTileIndex:
-    dw $035C, $0360, $0362, $038E
+    dw $035C, $0360, $0362, $10BC
     fillbyte $FF : fill 248
   assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
   Overworld_ExpandedEntranceID:
@@ -660,13 +722,16 @@ OverworldDoor_FindOpenStyle:
 ; unrelated tiles.
 OverworldDoorStyles:
   ;  closed L, closed R, open L, open R
-  dw $00FB, $00FC, $0DA4, $0DA6 ; house door
-  dw $075D, $075E, $0DA4, $0DA6 ; house door, palette 6 panel ($06, $4B)
-  dw $05D8, $05D9, $0DA4, $0DA6 ; house door, palette 7 ($23 entrance $42)
-  dw $0B82, $0B83, $0FFC, $0FFD ; Kalyxo boat cabin ($38); $38's sheet lacks FE/FF
+  ; Open halves re-homed 2026-12-01: vanilla $0DA4/$0DA6 and $0FFC/$0FFD were
+  ; reused for Toadstool/Deku art. Same defs, pinned in Data/tile16_pins.json.
+  dw $00FB, $00FC, $0126, $01A9 ; house door
+  dw $075D, $075E, $0126, $01A9 ; house door, palette 6 panel ($06, $4B)
+  dw $05D8, $05D9, $0126, $01A9 ; house door, palette 7 ($23 entrance $42)
+  dw $0B82, $0B83, $01BB, $0476 ; Kalyxo boat cabin ($38); $38's sheet lacks FE/FF
 OverworldDoorStyles_end:
 
-; $02EEE8 opens the exit door at $0696 with fixed house tiles $0DA4/$0DA6.
+; $02EEE8 opens the exit door at $0696 with fixed house tiles $0DA4/$0DA6
+; (vanilla); the hook uses OverworldDoorStyles instead.
 ; M=16 X=16; X = $0696 (below $8000). The bit-15 $0DB4/$0DB5 path is unchanged.
 OverworldDoor_ExitOpen:
 {
@@ -687,6 +752,13 @@ assert read4($02EF1A) == $7E20029F && read3($02EF26) == $06969C, "Exit open-door
 org $02EEF7 ; @hook module=Overworld name=OverworldDoor_ExitOpen kind=jml target=OverworldDoor_ExitOpen expected_m=16 expected_x=16 protected_size=7
   JML OverworldDoor_ExitOpen : NOP #3
 assert pc() == $02EEFE
+
+; Overworld_DrawWoodenDoor (snitch door) opens with the same house halves.
+assert read3($1BC954) == $0DA4A9 && read3($1BC95B) == $0DA6A9, "Overworld_DrawWoodenDoor open halves moved"
+org $1BC955 ; @hook module=Overworld name=OverworldDoor_WoodenOpenL kind=patch expected_m=16 expected_x=16 protected_size=2
+  dw $0126
+org $1BC95C ; @hook module=Overworld name=OverworldDoor_WoodenOpenR kind=patch expected_m=16 expected_x=16 protected_size=2
+  dw $01A9
 pullpc
 
 

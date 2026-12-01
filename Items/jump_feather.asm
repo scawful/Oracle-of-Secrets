@@ -289,6 +289,15 @@ FeatherFlip_StartExternal:
   RTL
 }
 
+; External JSL entry for Stretch-Mushroom launches (hand pull and Gust Jar pull).
+; Same flip as a Roc's Feather takeoff; does not set MinishHop_FlipActive, so the
+; flip ends at the touchdown bounce like a feather jump. M=8, X=8; preserves X, Y, DBR.
+FeatherFlip_StartLaunch:
+{
+  JSR FeatherFlip_Start
+  RTL
+}
+
 ; External JSL entry to disarm somersault flip cleanly (M=8, X=8; preserves X, Y, DBR).
 FeatherFlip_ClearExternal:
 {
@@ -459,12 +468,18 @@ endif
   .have_z
   STA.b $0E : STZ.b $0F               ; 16-bit little-endian AirZ in $0E/$0F
 
-  ; Base 16-bit screen origin:
-  ;   BaseSX16 ($0A/$0B) = $22 - $E2
-  ;   BaseSY16 ($06/$07) = $20 - $E8 - AirZ
+  ; Base 16-bit screen origin, as vanilla LinkOAM_Main sees it: only the low
+  ; byte of $22-$E2 / $20-$E8 (a room whose camera high byte is not the view's,
+  ; e.g. the D8 boss arena, still draws Link right); X >= $F8 / Y >= $F0 are
+  ; just off the left/top edge.
+  ;   BaseSX16 ($0A/$0B) = lo($22 - $E2)
+  ;   BaseSY16 ($06/$07) = lo($20 - $E8) - AirZ
   REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : STA.b $0A
-  LDA.b $20 : SEC : SBC.b $E8
+  LDA.b $22 : SEC : SBC.b $E2 : AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  STA.b $0A
+  LDA.b $20 : SEC : SBC.b $E8 : AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
   SEC : SBC.b $0E : STA.b $06
   SEP #$20
 

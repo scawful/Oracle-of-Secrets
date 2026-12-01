@@ -47,7 +47,7 @@ assert read4($33F400) == 0 && read4($33F800) == 0, "Sky cloud table slot in bank
 incsrc "Dungeons/sky_room_sky_data.asm"
 assert pc() <= $33F860, "Sky cloud table collided with RoomsWithPitDamageExt ($33F860)"
 
-; Q-OOS-03 pipe-backing helper in Bank $33 free tail past RoomsWithPitDamageExt ($33F860..$33F8EC).
+; Q-OOS-03 pipe-backing helper in Bank $33 free tail past RoomsWithPitDamageExt ($33F860..$33F8F4).
 org $33F980 ; @hook module=Dungeons kind=code protected_size=192 name=SkyRoomPipeBacking
 assert read4($33F980) == 0 && read4($33FA00) == 0, "SkyRoomPipeBacking slot in bank $33 is not free"
 
@@ -167,14 +167,22 @@ SkyRoom_LoadRoom:
   PHP
   REP #$30
   PHA : PHX : PHY
-  ; Open-air Sky Tower rooms (v3 board): every room with a sky opening.
-  ; $A6, $96 and the B1 rooms ($8C $9B $9C $9D) stay enclosed and are not listed.
+  if defined("SKY_ELEV_WRAM_DEFINED")
+    SEP #$20
+    LDA.l Elev_Flags : AND.b #$04 : STA.l Elev_Flags ; preserve only ascent_pending across load
+    LDA.b #$00 : STA.l Elev_UpdraftZ : STA.l Elev_LayerGrace
+    REP #$20
+  endif
+  ; Open-air Sky Tower & Wind Tribe rooms: every room with a sky opening.
   LDA.b $A0
   JSR SkyRoom_Classify
   BNE + : BRL .done : +
   JSR SkyRoom_ArmLayer
   CMP.w #$0001 : BEQ + : BRL .done : +
 
+  if defined("SKY_ELEV_DEFINED")
+    JSL SkyElev_FillRoomBG1
+  else
   PHB
   SEP #$20 : LDA.b #$7E : PHA : PLB : REP #$20
 
@@ -236,11 +244,13 @@ SkyRoom_LoadRoom:
     CPX.w #SkyRoom_CloudsEnd-SkyRoom_Clouds : BCC .cloud
 
   PLB
+  endif
   .done
   PLY : PLX : PLA
   PLP
   RTL
 
+  if not(defined("SKY_ELEV_DEFINED"))
   ; Y = BG1 buffer offset; word at 3,S (under the return address).
   ; Only stamp clouds onto plain sky ($1D00), preserving blank ($01E9) and floor-backed pipes.
   .stamp
@@ -248,6 +258,7 @@ SkyRoom_LoadRoom:
     LDA 3,S : STA.w $4000,Y
     ..skip
     RTS
+  endif
 }
 
 ; A = room id. Returns A = 1 open, 2 enclosed, 0 neither. X clobbered. M=16.
@@ -328,18 +339,23 @@ SkyRoom_ArmLayer:
   RTS
 }
 
+pushpc
+org $33FB00 ; @hook module=Dungeons kind=data protected_size=80 name=SkyRoomTables
+assert read4($33FB00) == 0 && read4($33FB40) == 0, "SkyRoomTables slot in bank $33 is not free"
+
 ; Vanilla Underworld_SubscreenEnable ($02894C). $FF -> TM $17, TS $00.
 SkyRoom_Subscreen:
   db $00, $01, $01, $FF, $01, $01, $01, $01
 
 SkyRoom_List:
-  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7
+  dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7, $012E, $013B, $013F
 SkyRoom_List_end:
 
 SkyRoom_Enclosed:
-  ; Room $0059 (Kalyxo Castle Royal Throne Hall) uses header bg2=6 (TM=$16, TS=$01,
-  ; CGADSUB=$20) for its paired-arch subscreen underlay across all door/stair loads.
-  dw $008C, $0090, $0091, $0092, $009B, $009C, $009D, $0059, $00C8 ; Dodongo uses the same type-6 backdrop math.
+  ; $0090-$0092 moved to SkyRoom_List (open sky). Room $0059 (Kalyxo Castle Royal
+  ; Throne Hall) uses header bg2=6 (TM=$16, TS=$01, CGADSUB=$20) for its paired-arch
+  ; subscreen underlay across all door/stair loads.
+  dw $008C, $009B, $009C, $009D, $0059, $00C8 ; Dodongo uses the same type-6 backdrop math.
 SkyRoom_Enclosed_end:
 
 ; Vanilla pit-lip chars $1DA-$1DF -> sunlit Sky sandstone cliff chars (Pal 3 HIGH).
@@ -352,3 +368,5 @@ SkyRoom_CliffRemap:
   dw $0CDB ; $1DE -> $0DB west/east cliff edge
   dw $0CEA ; $1DF (V=0) -> $0EA top-outer convex cliff corner
 SkyRoom_CliffRemap_end:
+assert pc() <= $33FB50, "SkyRoomTables exceeded $33FB00..$33FB50"
+pullpc

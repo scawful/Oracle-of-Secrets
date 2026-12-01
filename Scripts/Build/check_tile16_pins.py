@@ -8,7 +8,7 @@ Pins ALL engine-referenced Tile16 IDs across five categories:
                              Overworld_DrawMap16_Anywhere and OverworldDoorStyles
   3. bank1b_interactive    : Bank $1B lift/cut/dash/bomb/powder/hammer match & reveal IDs
   4. bank02_map32_update   : Bank $02 $02AD0A-$02AD41 Map32UpdateTiles grave reveals
-                             (including Q326 Option A relocated slots $0EB1-$0EB8, $0F83-$0F86)
+                             + $02ACDA church doors; patched IDs read from liftables_palette_fix.asm
   5. custom_reveal_override: per-map overrides from Overworld/liftables_palette_fix.asm
 
 Modes:
@@ -84,25 +84,54 @@ BANK1B_INTERACTIVE_PINS: dict[int, dict[str, Any]] = {
     0x0DC5: {"users": ["bank1b:tall_grass_rock_reveal"], "policy": "block"},
     0x0DC6: {"users": ["bank1b:sign_reveal"], "policy": "block"},
     0x0DC7: {"users": ["bank1b:bush_reveal"], "policy": "block"},
-    0x0DC8: {"users": ["bank1b:dark_bush_reveal"], "policy": "block"},
-    0x0DC9: {"users": ["bank1b:rock_dirt_reveal"], "policy": "block"},
+    # $0DC8 (dark bush) is unreachable: Oracle hooks replace all three loads.
+    # $0DC9 $0DCB $0DCC $0DCD-$0DCF were re-homed 2026-12-01; the new IDs are
+    # read from liftables_palette_fix.asm (BANK1B_PATCH_ORGS / $02AD02).
     0x0DCA: {"users": ["bank1b:hammer_stake_reveal"], "policy": "block"},
-    0x0DCB: {"users": ["bank1b:hammer_stake_reveal"], "policy": "block"},
-    0x0DCC: {"users": ["bank1b:stump_reveal"], "policy": "block"},
-    0x0DCD: {"users": ["bank1b:stump_reveal"], "policy": "block"},
-    0x0DCE: {"users": ["bank1b:stump_reveal"], "policy": "block"},
-    0x0DCF: {"users": ["bank1b:stump_reveal"], "policy": "block"},
     0x0DD0: {"users": ["bank1b:stump_reveal"], "policy": "block"},
 }
 
-# Q326 Option A grave reveal IDs patched into $02AD0A-$02AD41 by Overworld/liftables_palette_fix.asm.
-Q326_GRAVE_REVEALS = (
-    0x0EB1, 0x0EB2, 0x0EB3, 0x0EB4,
-    0x0EB5, 0x0EB6, 0x0EB7, 0x0EB8,
-    0x0F83, 0x0F84, 0x0F85, 0x0F86,
-    0x0DD1, 0x0DD2,
-    0x0918, 0x0919, 0x091A, 0x091B,
-)
+# Map32UpdateTiles tables patched by Overworld/liftables_palette_fix.asm (Q325 church
+# doors at $02ACDA, Q326 grave reveals at $02AD0A/$02AD32). The re-homed IDs are read
+# from the ASM so a future move cannot leave stale pins behind (2026-12-01: the
+# church frames were never pinned and the old grave slots were reused for art).
+LIFTABLES_FIX_ASM = Path("Overworld") / "liftables_palette_fix.asm"
+MAP32_PATCH_ORGS = ("02ACDA", "02AD02", "02AD0A", "02AD32")
+# Bank $1B / $0E reveal immediates patched by the same file (2026-12-01 re-home):
+# peg $1BBDE4, dig $1BBE59 (+ memorize skip $0EDD46), secret hole $1BC89C.
+BANK1B_PATCH_ORGS = ("1BBDE4", "1BBE59", "0EDD46", "1BC89C")
+
+# Untouched vanilla IDs the patched reveals still draw (top edges + cave stairs).
+Q326_FIXED_REVEALS = (0x0DD1, 0x0DD2, 0x0918, 0x0919, 0x091A, 0x091B)
+
+
+def extract_asm_map32_patch_refs(
+    root: Path = ROOT, orgs: tuple[str, ...] = MAP32_PATCH_ORGS
+) -> dict[int, set[str]]:
+    """Tile16 IDs in liftables_palette_fix.asm `org` dw tables (default: the Map32UpdateTiles orgs)."""
+    refs: dict[int, set[str]] = {}
+    path = root / LIFTABLES_FIX_ASM
+    if not path.exists():
+        return refs
+    org_re = re.compile(r"^\s*org\s+\$([0-9A-Fa-f]{6})")
+    cur: str | None = None
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        code = raw.split(";", 1)[0]
+        m = org_re.match(code)
+        if m:
+            cur = m.group(1).upper() if m.group(1).upper() in orgs else None
+            continue
+        if cur is None:
+            continue
+        if re.match(r"^\s*dw\b", code, re.IGNORECASE):
+            for h in re.findall(r"\$([0-9A-Fa-f]{4})", code):
+                tid = int(h, 16)
+                if tid < TILE16_COUNT:
+                    refs.setdefault(tid, set()).add(f"liftables_palette_fix.asm:${cur}")
+        elif code.strip():
+            cur = None
+    return refs
+
 
 # Custom per-map reveal overrides from Overworld/liftables_palette_fix.asm
 CUSTOM_REVEAL_OVERRIDES: dict[int, list[str]] = {
@@ -449,7 +478,7 @@ def extract_asm_draw_persist_refs(root: Path = ROOT) -> dict[int, set[str]]:
     return refs
 
 
-def extract_bank02_map32_update_refs(rom: bytes) -> dict[int, set[str]]:
+def extract_bank02_map32_update_refs(rom: bytes, root: Path = ROOT) -> dict[int, set[str]]:
     """Extract Tile16 IDs from Bank $02 $02AD0A-$02AD41 Map32UpdateTiles plus Q326 ASM IDs."""
     refs: dict[int, set[str]] = {}
     if len(rom) >= MAP32_UPDATE_TILES_PC + 56:
@@ -459,8 +488,10 @@ def extract_bank02_map32_update_refs(rom: bytes) -> dict[int, set[str]]:
                 # Base ROM still has overwritten $0DD3-$0DDE; Q326 ASM replaces them at patch time
                 tag = "bank02:Map32UpdateTiles_base_legacy" if 0x0DD3 <= tid <= 0x0DDE else "bank02:Map32UpdateTiles"
                 refs.setdefault(tid, set()).add(tag)
-    for tid in Q326_GRAVE_REVEALS:
+    for tid in Q326_FIXED_REVEALS:
         refs.setdefault(tid, set()).add("bank02:Map32UpdateTiles_q326")
+    for tid, users in extract_asm_map32_patch_refs(root).items():
+        refs.setdefault(tid, set()).update(users)
     return refs
 
 
@@ -493,7 +524,11 @@ def collect_all_pins(rom: bytes, root: Path = ROOT) -> dict[int, dict[str, Any]]
         for u in meta["users"]:
             add(tid, "bank1b_interactive", u, policy=meta["policy"], extra=extra)
 
-    for tid, users in extract_bank02_map32_update_refs(rom).items():
+    for tid, users in extract_asm_map32_patch_refs(root, BANK1B_PATCH_ORGS).items():
+        for u in users:
+            add(tid, "bank1b_interactive", u)
+
+    for tid, users in extract_bank02_map32_update_refs(rom, root).items():
         for u in users:
             # Base legacy $0DD3-$0DDE were overwritten before Q326; mark warn if ONLY base legacy
             pol = "warn" if (0x0DD3 <= tid <= 0x0DDE) else "block"

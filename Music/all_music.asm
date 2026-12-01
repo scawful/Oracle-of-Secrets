@@ -76,20 +76,48 @@ assert pc() <= $1BB800, "UW aux songs overrun the bank $1B free run"
 org $1BACC3
   dw UWSongChainEnd-$1BACC7
 
+; ---------------------------------------------------------
+; Underworld extension chain (boss music): second upload after the UW chain,
+; sent by LoadUnderworldSongsExpanded (Music/song_banks.asm). Fixed-size
+; blocks; the zero padding is uploaded too.
+
+assert uwaux_aram(UWSongChainEnd) <= !UWExtAuxAram, "UW aux block reaches the UW extension block"
+org $208000
+UWExtSongChain:
+  dw !UWExtAuxSize, !UWExtAuxAram
+assert pc() == $208004
+incsrc "Music/boss_sky_mother.asm"
+print  "End of Music/boss_sky_mother.asm  ", pc
+incsrc "Music/boss_spire_gale.asm"
+print  "End of Music/boss_spire_gale.asm  ", pc
+UWExtAuxEnd:
+assert pc() <= $208004+!UWExtAuxSize, "UW ext aux songs overrun ARAM $3C00"
+padbyte $00 : pad $208004+!UWExtAuxSize
+  dw !UWExtMainSize, !UWExtMainAram
+assert pc() == $2085C8
+incsrc "Music/boss_final_battle.asm"
+print  "End of Music/boss_final_battle.asm", pc
+UWExtMainEnd:
+assert pc() <= $2085C8+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
+padbyte $00 : pad $2085C8+!UWExtMainSize
+UWExtSongChainEnd:
+  dw $0000, $0800
+assert pc() <= $20AF20, "UW extension chain overruns the bunny hood code"
+
+org $1B8004+$12 : dw uwextaux_aram(BossSkyMother)         ; UW $0A
+org $1B8004+$10 : dw uwextaux_aram(BossSpireGale)         ; UW $09
+org $1B8004+$0E : dw uwextmain_aram(BossFinalBattle)      ; UW $08
 org $1B8004+$16 : dw uwaux_aram(GanondorfBattle)          ; UW $0C
 org $1B8004+$18 : dw uwaux_aram(DungeonTheme)             ; UW $0D
 org $1B8004+$1C : dw uwmain_aram(StoneTowerTempleTheme)   ; UW $0F
 
 ; ---------------------------------------------------------
 ; Entrance songs: base table $0F9F00, one byte per entrance ID.
-; The assert fails the build if the base ROM byte changes (yaze edit), so
-; this override never silently replaces an editor choice.
+; The songs are authored in yaze; these asserts fail the build if they change.
 
 ; D8 Sky (entrance $29, room $90): vanilla dungeon $11 -> Stone Tower $0F.
-assert read1($0F9F00+$29) == $11, "entrance $29 song changed in the base ROM"
-org $0F9F00+$29 : db $0F
+assert read1($0F9F00+$29) == $0F, "entrance $29 song is no longer Stone Tower $0F"
 
 ; Fortress of Secrets (entrance $37, room $00C): Color Dungeon $16 -> Z1
 ; Dungeon Theme $0D. The planned move to OW $4B will need this byte re-checked.
-assert read1($0F9F00+$37) == $16, "entrance $37 song changed in the base ROM"
-org $0F9F00+$37 : db $0D
+assert read1($0F9F00+$37) == $0D, "entrance $37 song is no longer Dungeon Theme $0D"

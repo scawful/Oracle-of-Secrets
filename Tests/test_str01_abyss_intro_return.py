@@ -671,6 +671,31 @@ class TestStr01AbyssIntroReturn(unittest.TestCase):
         self.assertEqual(h.get(SAVED_WORLD), 0x00)
         self.assertEqual(h.get(MODE), 0x08)
 
+    def test_rock_meat_pickup_only_on_lupo_with_glove(self) -> None:
+        h = self.make()
+        self.addCleanup(h.close)
+        slot = 4
+        for area in (0xB0, 0xB1, 0xB8, 0xB9, 0x36):
+            h.put(AREA_INDEX, area)
+            h.put(SPR_ACTION + slot, 0)
+            h.call_jsl("Sprite_Collectible_Prep", x=slot)
+            self.assertEqual(h.get(SPR_ACTION + slot), 0)
+        h.put(AREA_INDEX, 0x5E)
+        h.put(SPR_STATE + slot, 9)
+        h.call_jsl("Sprite_Collectible_Prep", x=slot)
+        self.assertEqual(h.get(SPR_ACTION + slot), 3)
+        for glove, contact, count, result, state in (
+            (0, True, 4, 4, 9), (1, False, 4, 4, 9),
+            (1, True, 4, 5, 0), (2, True, 255, 255, 0),
+        ):
+            h.put(0x7EF354, glove)
+            h.put(0x7EF38F, count)
+            h.put(SPR_STATE + slot, 9)
+            h.damage_to_player_hit = contact
+            h.call_jsl("Sprite_Collectible_Long", x=slot)
+            self.assertEqual(h.get(0x7EF38F), result)
+            self.assertEqual(h.get(SPR_STATE + slot), state)
+
     def test_sword_pickup_despawns_cleanly_without_warp_action(self) -> None:
         slot = 4
 

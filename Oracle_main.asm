@@ -159,6 +159,9 @@ namespace Oracle
     !TAP_ROLL_DEFINED = 1
     incsrc "Items/rocs_cape.asm"
     incsrc "Items/all_items.asm"
+    if !DISABLE_DUNGEON == 0
+      incsrc "Dungeons/sky_elevation.asm"
+    endif
     incsrc "Items/col21_items.asm"
     incsrc "Core/Generated/extended_receipts.asm"
     if defined("SpecialSoaring_Count") && defined("FEATHER_FLIP_DEFINED")
@@ -237,6 +240,29 @@ org $6BA000 ; @manifest-org-bank=$6B
     assert pc() <= $6BC000, "CrescentThieves overran Wayward MC Cast Bank $6B slice ($6BC000)"
   endif
   assert pc() <= $6C0000, "Bank $6B allocations exceeded $6BFFFF!"
+pullpc
+; Boss overflow in the unused wardrobe/mask bank tails. Each wardrobe sheet and its
+; mail palettes end at $xxF060 (Core/Generated/wardrobe_sheets.asm), leaving
+; $xxF060..$xxFFFF (4000 B) per bank. Bank $73 $D000 is King Dodongo's chamber.
+pushpc
+if !DISABLE_SPRITES == 0
+org $75F060 ; @manifest-org-bank=$75
+  ; HDMA ch6 wave/twist, palette seek, mosaic, ch5 window-2 light column.
+  incsrc "Sprites/Bosses/boss_fx.asm"
+  assert pc() <= $760000, "BossFx exceeded the Bank $75 tail ($75F060..$75FFFF)"
+org $77F060 ; @manifest-org-bank=$77
+  ; Twin Cloud Mantas ground rule + Sanctuary Cloud finale (JSL from bank $2E). Defines !MPat_*, so it comes first.
+  incsrc "Sprites/Bosses/d8_boss_ground.asm"
+  assert pc() <= $780000, "D8 ground exceeded the Bank $77 tail ($77F060..$77FFFF)"
+org $76F060 ; @manifest-org-bank=$76
+  ; Twin Cloud Mantas helpers (the D8 bank $2E slots are full).
+  incsrc "Sprites/Bosses/d8_boss_bank73.asm"
+  assert pc() <= $770000, "D8 helpers exceeded the Bank $76 tail ($76F060..$76FFFF)"
+org $79F060 ; @manifest-org-bank=$79
+  ; Twin Cloud Mantas eclipse helpers + storm strike (the $76/$77 tails are full).
+  incsrc "Sprites/Bosses/d8_boss_storm.asm"
+  assert pc() <= $7A0000, "D8 storm exceeded the Bank $79 tail ($79F060..$79FFFF)"
+endif
 pullpc
   else
     print "*** PATCHES DISABLED ***"

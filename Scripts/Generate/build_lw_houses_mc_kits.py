@@ -306,10 +306,16 @@ def build_wing3() -> dict[str, object]:
     assert lz2_a0 <= 0x2000, f"Bank $66 stream space tight: {lz2_a0} B"
 
     in_place_w3 = sorted({f"{c:03X}" for sl in (1, 2) for c in atlas.allocated[sl]})
-    # Walls/corners/diags solid ($01), windows $09D/$0B8/$0B9 walkable/preserve
+    # Walls/corners/diags solid ($01), windows $09D/$0B8/$0B9 walkable/preserve.
+    # $049/$04A are floor ($00), as in d6_goron_timber: they draw the 4th
+    # (room-facing) row of the 4-tile walls, one row into the vanilla floor.
+    # A south door's attributes only cover the 3 native rows below it, so a
+    # solid 4th row blocks every south exit (Link's House $104 could not be
+    # left). Their default type is $01, so they need an explicit $00.
     tile_types_w3 = atlas.build_tile_types(wall_slots=[1, 2])
     for ch in ("09D", "0B8", "0B9"):
         tile_types_w3.pop(ch, None)
+    tile_types_w3.update({"049": "0x00", "04A": "0x00"})
 
     for kit_id, spec in W3_SPECS.items():
         splices_map: dict[int, tuple[list[int] | None, list[int] | None]] = {

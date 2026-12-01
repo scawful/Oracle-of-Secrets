@@ -824,7 +824,7 @@
     },
     {
       "quest_id": "main_d6_goron_mines_rock_meat",
-      "label": "D6 Goron Mines & Rock Meat Quest",
+      "label": "D6 Goron Mines",
       "category": "main",
       "status": "shipped",
       "sram_address": "$7EF37A",
@@ -838,46 +838,47 @@
           "bit_const": "!Crystal_D6_GoronMines",
           "exclusive": true,
           "ownership_mode": "bitflag"
-        },
-        {
-          "symbol": "SideQuestProgress",
-          "address": "$7EF3D7",
-          "bitmask": "$20",
-          "bit_const": "!SideQuest_GoronQuest",
-          "exclusive": true,
-          "ownership_mode": "bitflag"
         }
       ],
       "stages": [
         {
           "stage_id": "goron_guard_request",
-          "label": "Kalyxo Goron Mine Guard",
+          "label": "Red Rock foreman beside the mine entrance",
           "npc_id": "goron_kalyxo_guard",
           "location_kind": "ow",
           "location_id": "$36",
           "required_items": [],
           "required_flags": [],
           "grants_item": "",
-          "sets_flag": {
-            "symbol": "SideQuestProgress",
-            "address": "$7EF3D7",
-            "bitmask": "$20",
-            "bit_const": "!SideQuest_GoronQuest"
-          },
+          "sets_flag": null,
           "message_ids": [
-            "$01A7",
-            "$01A8",
-            "$01A9",
-            "$01E0",
-            "$01E1"
+            "$0032",
+            "$01E4"
           ]
         },
         {
           "stage_id": "goron_elder_chamber",
-          "label": "Goron Cave Elder & D6 Clear",
+          "label": "B2 deep rail crew",
           "npc_id": "goron_kalyxo_guard",
           "location_kind": "room",
           "location_id": "$00D7",
+          "required_items": [],
+          "required_flags": [],
+          "grants_item": "",
+          "sets_flag": null,
+          "message_ids": [
+            "$01B1",
+            "$01E1",
+            "$01E2",
+            "$01E4"
+          ]
+        },
+        {
+          "stage_id": "goron_mines_boss_crystal",
+          "label": "D6 boss crystal",
+          "npc_id": null,
+          "location_kind": "room",
+          "location_id": "$00C8",
           "required_items": [],
           "required_flags": [],
           "grants_item": "",
@@ -887,26 +888,26 @@
             "bitmask": "$01",
             "bit_const": "!Crystal_D6_GoronMines"
           },
-          "message_ids": [
-            "$01B1",
-            "$01B2",
-            "$01E4"
-          ]
+          "message_ids": []
         },
         {
           "stage_id": "goron_punch_cast",
-          "label": "Punching Goron Ambient Cast",
+          "label": "Canyon Town punch trainer",
           "npc_id": "goron_punching",
           "location_kind": "ow",
-          "location_id": "$5E",
+          "location_id": "$B0",
           "required_items": [],
           "required_flags": [],
           "grants_item": "",
           "sets_flag": null,
-          "message_ids": []
+          "message_ids": [
+            "$01B1",
+            "$01B2",
+            "$01E1"
+          ]
         }
       ],
-      "notes": "Kalyxo Goron Rock Meat access flag ($7EF3D7:$20) and D6 Goron Mines crystal ($01)."
+      "notes": "The Red Rock foreman gives cart controls and the B2 crew react to equipment and completion. The D6 boss crystal unlocks the cook's Rock Meat exchange in Lupo Mountain."
     },
     {
       "quest_id": "main_d7_dragon_ship_and_farore_rescue",
@@ -2273,7 +2274,7 @@
     },
     {
       "quest_id": "side_eon_goron_roll_call_and_feast",
-      "label": "Eon Abyss Goron Roll Call & Meat Feast",
+      "label": "Lupo Mountain Goron Feast & Titan's Mitt",
       "category": "side",
       "status": "shipped",
       "sram_address": "$7EF3BE",
@@ -2291,48 +2292,87 @@
       ],
       "stages": [
         {
-          "stage_id": "eon_goron_chief",
-          "label": "Eon Goron Roll Call Chief & Sentries (OW $55/$57/$5E)",
-          "npc_id": "goron_eon_roll_call",
+          "stage_id": "lupo_rock_meat_pickups",
+          "label": "Five Rock Meat pickups around Lupo Mountain",
+          "npc_id": null,
           "location_kind": "ow",
           "location_id": "$5E",
           "required_items": [],
           "required_flags": [],
+          "grants_item": "RockMeatCount",
+          "sets_flag": null,
+          "message_ids": []
+        },
+        {
+          "stage_id": "eon_goron_feast_cook",
+          "label": "Lupo cook at (12,29), five or more Rock Meat for the feast",
+          "npc_id": "goron_eon_roll_call",
+          "location_kind": "ow",
+          "location_id": "$5E",
+          "required_items": [
+            "RockMeatCount"
+          ],
+          "required_flags": [
+            {
+              "symbol": "Crystals",
+              "address": "$7EF37A",
+              "bitmask": "$01",
+              "bit_const": "!Crystal_D6_GoronMines"
+            }
+          ],
           "grants_item": "",
           "sets_flag": {
             "symbol": "EonGoronQuest",
             "address": "$7EF3BE",
-            "bitmask": "$FF"
+            "bitmask": "$80"
           },
           "message_ids": [
-            "$021C",
-            "$021D",
-            "$021E",
-            "$021F",
-            "$0220",
-            "$0221",
-            "$0222",
-            "$0223"
+            "$01B1",
+            "$01E1",
+            "$0225",
+            "$0226"
           ]
         },
         {
-          "stage_id": "eon_goron_feast_cook",
-          "label": "Eon Goron Meat Feast Cook",
+          "stage_id": "eon_goron_chief",
+          "label": "Lupo chief at (21,40), Titan's Mitt",
           "npc_id": "goron_eon_roll_call",
           "location_kind": "ow",
           "location_id": "$5E",
           "required_items": [],
-          "required_flags": [],
-          "grants_item": "",
+          "required_flags": [
+            {
+              "symbol": "EonGoronQuest",
+              "address": "$7EF3BE",
+              "bitmask": "$80"
+            },
+            {
+              "symbol": "Crystals",
+              "address": "$7EF37A",
+              "bitmask": "$01",
+              "bit_const": "!Crystal_D6_GoronMines"
+            },
+            {
+              "symbol": "MiscProgress",
+              "address": "$7EF3C9",
+              "bitmask": "$20"
+            },
+            {
+              "symbol": "SwordSlotFlags",
+              "address": "$7EF3BD",
+              "bitmask": "$01",
+              "bit_const": "!SwordSlot_HeavyOwned"
+            }
+          ],
+          "grants_item": "Gloves",
           "sets_flag": null,
           "message_ids": [
-            "$0224",
-            "$0225",
-            "$0226"
+            "$01B0",
+            "$01E1"
           ]
         }
       ],
-      "notes": "EonGoronQuest ($7EF3BE) covering messages $021C-$0226."
+      "notes": "Five Rock Meat pickups appear on parent OW $5E in both day and night placements. After D6, the cook consumes the whole bag once and sets EonGoronQuest bit 7. Lower bits retain their existing roll-call reservations. The chief also checks the beach smith rescue, Greatblade ownership and glove level below 2 before giving native item $1C."
     },
     {
       "quest_id": "side_desert_garo_duel",

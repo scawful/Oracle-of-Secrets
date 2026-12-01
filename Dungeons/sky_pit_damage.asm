@@ -11,10 +11,10 @@
 ; a base-table edit cannot drift from this copy.
 
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  !PIT_DAMAGE_EXT_WORDS = 71
+  !PIT_DAMAGE_EXT_WORDS = 82
 else
-  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags).
-  !PIT_DAMAGE_EXT_WORDS = 68
+  ; AF + BF pit-damage always shipped (DNG-01); was (65+flags). +7 Sky Tower/Wind Tribe rooms.
+  !PIT_DAMAGE_EXT_WORDS = 79
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -66,9 +66,9 @@ endif
 
 pushpc
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=142 name=RoomsWithPitDamageExt
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=164 name=RoomsWithPitDamageExt
 else
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=136 name=RoomsWithPitDamageExt
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=158 name=RoomsWithPitDamageExt
 endif
 for pit_byte = $33F860..($33F860+!PIT_DAMAGE_EXT_BYTES)
   assert read1(!pit_byte) == 0, "Extended pit table in bank $33 is not free"
@@ -86,6 +86,7 @@ RoomsWithPitDamage_Ext:
   dw $0097, $00B8
   dw $00C8  ; King Dodongo lava chamber.
   dw $0079  ; Goron Mines NE hall has walk-in pits and no room below.
+  dw $0099, $00A8, $00D9, $00DA  ; Goron Mines empty shafts return Link to the entrance.
   ; One room list serves Link's room-entry recovery and the ice-block test.
 if !ENABLE_D5_GLACIA_CHUTES == 1
 Glacia_PitRooms:
@@ -96,7 +97,7 @@ else
   dw $00AF, $00BF
 endif
   ; Sky Tower (SkyRoom_List order)
-  dw $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096
+  dw $0090, $0091, $0092, $0093, $0094, $0095, $00A0, $00B0, $00A7, $00A6, $0096, $00F7, $012E, $013B, $013F
   ; Root Nexus log room $012B and vent room $012D: a fall costs a heart
   ; and Link returns to the room entry.
   dw $012B, $012D

@@ -37,7 +37,7 @@
       "source": "spr0f.txt",
       "base_sha256": "13532b9c4cc295e6efdb7c2532436a912f7392531b4c1228bd00484b26c9ca84",
       "identity": false,
-      "why": "Goron Mines switch track sprite $B0 (scawful rulings 9/17/19, 2026-11-02): tiles 04/05/14/15 (block $44) carry the room's BG rail corner pixels, indices remapped from BG palette 7 to OBJ palette 6. No other tile changes."
+      "why": "Goron Mines switch track sprite $B0 (scawful rulings 9/17/19, 2026-11-02): tiles 04/05/14/15 (block $44) carry the room's BG rail corner pixels, indices remapped from BG palette 7 to OBJ palette 6. Block $46 holds the Light World liftable stone from ALTTP sheet $74 (OBJ $44) for Goron rubble and wagon cargo."
     },
     {
       "sprite_sheet": "0x38",
@@ -412,7 +412,7 @@
     {
       "global_sheet": "0xEE",
       "source": "sky_tower/spire_slot0_doors_EE.txt",
-      "decoded_sha256": "d8314f59273b52693da7a57260f369e5ab354b1ed2569a825acd0e5c359c8882",
+      "decoded_sha256": "519dadc1ae435202ea65f153769eed9215e8b31f2043639e1cc550737559b674",
       "why": "Aether Spire D8 Slot 0 (sync_style $88): Sheet $0A preserving $015 void + literal Minish Cap Celestial Marble whole-family doors ($00/$18/$1C/$1E/$02/$A6 NE arch).",
       "flag": "ENABLE_SKY_ROOM_SKY",
       "worlds": [
@@ -442,9 +442,27 @@
     {
       "global_sheet": "0xF1",
       "source": "sky_tower/spire_slot5_surrounds_F1.txt",
-      "decoded_sha256": "467b0668638c495c927e11d2be92a3439288156f5eecdb1706a7c17b4af98c84",
-      "why": "Aether Spire D8 Slot 5 (sync_style $88): Sheet $22 preserving chests/statues/switches + fluted marble door surrounds ($140-$171) and Rm $90 South Fancy Exit columns ($14C-$17F).",
+      "decoded_sha256": "6cdb845a262447c319c6692bf86c49551f84ffe7ab1d5d4091ba3bcb5df15fcd",
+      "why": "Aether Spire D8 Slot 5 (sync_style $88): Sheet $22 preserving chests/statues/switches + fluted marble door surrounds ($140-$171), Rm $90 columns ($14C-$17F), PoW $124 gold medallion ($14A-$17B) & banners ($142-$163).",
       "flag": "ENABLE_SKY_ROOM_SKY",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xE3",
+      "source": "sky_tower/wind_tribe_slot0_stairs_E3.txt",
+      "decoded_sha256": "54decc38e398b04150104fd1563e49398c862390cd3030b3077d2f514b5a7c2f",
+      "why": "Wind Tribe Temple Slot 0 (sync_style $86): Sheet $0A + Minish Cap sandstone staircase jambs & stepped treads ($008/$018/$019/$01A/$02E/$02F/$03E/$03F).",
+      "worlds": [
+        3
+      ]
+    },
+    {
+      "global_sheet": "0xE4",
+      "source": "sky_tower/wind_tribe_slot2_stairs_E4.txt",
+      "decoded_sha256": "8ef47839cf6494f399ae89d3d144922e7b5501fa0bedbb83d76e7a5c2305e0c1",
+      "why": "Wind Tribe Temple Slot 2 (sync_style $86): mcA-sheet-15-sky.txt + Minish Cap sandstone staircase lintels & shoulders ($0B8/$0B9/$09D).",
       "worlds": [
         3
       ]

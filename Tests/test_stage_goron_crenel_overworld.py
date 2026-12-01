@@ -81,7 +81,7 @@ class TestGoronCrenelOverworldStaging(unittest.TestCase):
             rm = {(s["x"], s["y"]) for s in spots}
             self.assertEqual(b0_npcs & rm, set())
         lw_npcs = {(n["x"], n["y"]) for n in st.GORON_NPC_CLEARINGS["0x36"]}
-        self.assertIn((16, 34), lw_npcs)  # Mine Foreman
+        self.assertIn((19, 35), lw_npcs)  # Mine Foreman
         self.assertIn((47, 44), lw_npcs)  # Garo Watchman
 
     def test_mt_crenel_canonical_3bpp_art_and_tile16_contract(self) -> None:

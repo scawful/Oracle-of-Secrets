@@ -67,6 +67,8 @@ VALID_STEP_KINDS = (
     "warp",
     "snapshot",
     "check_minecart",
+    "walk_dungeon_entrance",
+    "check_dungeon_camera",
     "check_chute",
     "check_water",
     "check_wram",
@@ -418,6 +420,22 @@ def _validate_step(raw: Any, *, mode: str, idx: int) -> dict[str, Any]:
     elif kind == "snapshot":
         if not out.get("label"):
             out["label"] = f"snap-{idx}"
+    elif kind in ("walk_dungeon_entrance", "check_dungeon_camera"):
+        if mode != "dungeon":
+            raise ScenarioValidationError(f"{field}: {kind} requires dungeon mode")
+        room = parse_int(raw.get("room"), field=f"{field}.room")
+        if not 0 <= room <= 0xFFFF:
+            raise ScenarioValidationError(f"{field}.room outside 0..65535")
+        out["room"] = room
+        if kind == "walk_dungeon_entrance":
+            entrance = parse_int(raw.get("entrance"), field=f"{field}.entrance")
+            button = raw.get("button", "Up")
+            if not 0 <= entrance <= 255 or button not in ("Up", "Down", "Left", "Right"):
+                raise ScenarioValidationError(f"{field}: require entrance byte and cardinal button")
+            out.update(entrance=entrance, button=button)
+            out["max_frames"] = parse_int(raw.get("max_frames", 360), field=f"{field}.max_frames")
+            if out["max_frames"] <= 0:
+                raise ScenarioValidationError(f"{field}.max_frames must be positive")
     elif kind == "check_minecart":
         if mode != "dungeon":
             raise ScenarioValidationError(f"{field}: check_minecart is only valid in dungeon mode")
@@ -489,10 +507,14 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
     warp = None
     if raw_setup.get("warp") is not None:
         warp = _validate_warp(raw_setup["warp"], mode=mode, field="setup.warp")
-    elif not writes:
-        raise ScenarioValidationError("setup requires 'warp' (or explicit 'writes')")
+    elif not writes and raw_setup.get("from_file_select") is not True:
+        raise ScenarioValidationError("setup requires from_file_select, warp, or explicit writes")
+    if raw_setup.get("from_file_select") is True and (writes or warp):
+        raise ScenarioValidationError("from_file_select requires a controller-only setup")
 
-    provenance = str(raw_setup.get("provenance") or "warp").strip().lower()
+    from_file_select = raw_setup.get("from_file_select") is True
+    default_provenance = "fixture" if from_file_select else "warp"
+    provenance = str(raw_setup.get("provenance") or default_provenance).strip().lower()
     if provenance not in VALID_PROVENANCES:
         raise ScenarioValidationError(
             f"setup.provenance '{provenance}' must be one of {VALID_PROVENANCES}"
@@ -521,6 +543,9 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
         raise ScenarioValidationError("Scenario requires a non-empty 'input_steps' list")
     input_steps = [_validate_step(st, mode=mode, idx=i) for i, st in enumerate(raw_steps)]
 
+    if from_file_select and any(step["kind"] in ("warp", "write") for step in input_steps):
+        raise ScenarioValidationError("from_file_select runs must use controller input throughout")
+
     raw_assertions = raw.get("wram_assertions")
     if raw_assertions is None:
         raw_assertions = raw.get("assertions") or []
@@ -547,6 +572,7 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
         "stop_bookmark": stop_bookmark,
         "deadline": deadline,
         "setup": {
+            "from_file_select": from_file_select,
             "writes": writes,
             "warp": warp,
             "extra_probes": extra_probes,
@@ -1078,6 +1104,55 @@ def _collect_referenced_addrs(scenario: dict[str, Any]) -> set[tuple[int, int]]:
     return addrs
 
 
+def dungeon_camera_sample(bridge) -> dict[str, Any]:
+    """Read Link's signed screen position and the camera state used at dungeon edges."""
+    def word(offset):
+        return bridge.read_memory16(0x7E0000 + offset)
+
+    def displacement(position, scroll):
+        return ((position - scroll + 0x8000) & 0xFFFF) - 0x8000
+
+    x, y = word(0x22), word(0x20)
+    cam_x, cam_y = word(0xE2), word(0xE8)
+    sx, sy = displacement(x, cam_x), displacement(y, cam_y)
+    return {
+        "module": bridge.read_memory(WRAM["MOD"]), "submodule": bridge.read_memory(WRAM["SUB"]),
+        "indoors": bridge.read_memory(WRAM["INDOORS"]), "room": word(0xA0),
+        "entrance": bridge.read_memory(WRAM["ENTRANCE"]),
+        "link_x": x, "link_y": y, "cam_x": cam_x, "cam_y": cam_y,
+        "screen_x": sx, "screen_y": sy,
+        # A sprite can straddle an edge. Reject a fully off-screen Link at rest.
+        "on_screen": -15 <= sx <= 255 and -15 <= sy <= 223,
+        "quadrant_x": bridge.read_memory(0x7E00A9), "quadrant_y": bridge.read_memory(0x7E00AA),
+        "room_bounds": [word(a) for a in range(0x600, 0x610, 2)],
+        "camera_bounds": [word(a) for a in range(0x618, 0x620, 2)],
+    }
+
+
+def _camera_settled_in(sample: dict[str, Any], room: int) -> bool:
+    return (sample["module"] == 7 and sample["submodule"] == 0 and sample["indoors"] != 0
+            and sample["room"] == room and sample["on_screen"])
+
+
+def walk_dungeon_entrance(bridge, entrance: int, room: int, button: str, max_frames: int) -> dict[str, Any]:
+    """Walk from a settled exterior. Let the cartridge select and load the entrance."""
+    if (bridge.read_memory(WRAM["MOD"]) != 9 or bridge.read_memory(WRAM["SUB"]) != 0
+            or bridge.read_memory(WRAM["INDOORS"]) != 0):
+        raise ValueError("walk_dungeon_entrance must start outside at a settled overworld doorway")
+    for _ in range(max_frames):
+        _step_frames(bridge, 1, button)
+        if bridge.read_memory(WRAM["MOD"]) != 9:
+            break
+    else:
+        raise RuntimeError(f"Controller never left the exterior at entrance ${entrance:02X}")
+    _wait_until(bridge, lambda: bridge.read_memory(WRAM["MOD"]) == 7
+                and bridge.read_memory(WRAM["SUB"]) == 0, 720, 2, "walked dungeon entrance")
+    sample = dungeon_camera_sample(bridge)
+    if sample["entrance"] != entrance or not _camera_settled_in(sample, room):
+        raise RuntimeError(f"Wrong entrance, room, or camera after walking inside: {sample}")
+    return sample
+
+
 def _warp_target(bridge, warp: dict[str, Any]) -> None:
     _pause_wait(bridge)
     kind = warp["kind"]
@@ -1110,6 +1185,10 @@ def _warp_target(bridge, warp: dict[str, Any]) -> None:
         ]
         for i, val in enumerate(words):
             bridge.write_memory16(0x7EC140 + i * 2, val)
+        if kind == "overworld":
+            # The seed save may sit in the Eon Abyss ($40). Left stale, Kalyxo interiors
+            # entered from this warp load Abyss GBC wall art (looked like garbled $135/$113).
+            bridge.write_memory(WRAM["SAVED_WORLD"], 0x40 if 0x40 <= parent < 0x80 else 0x00)
         bridge.write_memory16(0x7E0696, 0)
         bridge.write_memory16(0x7E0698, 0)
         bridge.write_memory(WRAM["INDOORS"], 1)
@@ -1425,6 +1504,14 @@ def _run_single_target(
         elif kind == "snapshot":
             snap_png = out_dir / f"{slug}-{slugify(step_label)}.png"
             snap_png.write_bytes(bridge.screenshot())
+        elif kind == "walk_dungeon_entrance":
+            sample = walk_dungeon_entrance(bridge, step["entrance"], step["room"],
+                                           step["button"], step["max_frames"])
+            step_checks.append({"label": step_label, "kind": kind, "passed": True, "camera": sample})
+        elif kind == "check_dungeon_camera":
+            sample = dungeon_camera_sample(bridge)
+            step_checks.append({"label": step_label, "kind": kind,
+                                "passed": _camera_settled_in(sample, step["room"]), "camera": sample})
         elif kind == "check_minecart":
             cur_s = sample_state(bridge, scenario, extra_addrs=extra_addrs)
             mc = cur_s.get("minecart") or {}
@@ -1460,7 +1547,8 @@ def _run_single_target(
     final = sample_state(bridge, scenario, extra_addrs=extra_addrs)
     end_png = out_dir / f"{slug}-end.png"
     end_png.write_bytes(bridge.screenshot())
-    end_bm = _ns_bookmark(f"{label}: {scenario['title']} outcome", "fixture", rom_path)
+    walked = setup["from_file_select"] and any(check["kind"] == "walk_dungeon_entrance" for check in step_checks)
+    end_bm = _ns_bookmark(f"{label}: {scenario['title']} outcome", "natural" if walked else "fixture", rom_path)
     if end_bm:
         bookmarks.append({"phase": "end", "manifest": end_bm})
 

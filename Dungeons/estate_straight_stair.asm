@@ -34,3 +34,42 @@ EstateDoor_StraightStep:
 .mirror
   dw $0000, $4000, $0000, $4000, $0000, $4000
 }
+
+; Grand exit origin for the 10x6 kit frame (JSL from EstateDoor_GrandExit; Bank $45 is full).
+; Entry M=16, X=16, $08 = vanilla obj2656 tilemap offset. Exit $08 moved down 2 rows
+; (skips vanilla rows 0..1), or 4 rows for D3 Kalyxo castle ($92 main, $93 halls) so the
+; pillar tops meet the bottom wall's top edge (scawful 2026-12-01: "pull those forward").
+; Preserves X/Y.
+EstateDoor_GrandExitOrigin:
+{
+  LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
+  PHX : PHY
+  SEP #$30 : JSL WallSel_GetSyncStyle : REP #$30
+  PLY : PLX
+  AND.w #$00FF : CMP.w #$0092 : BEQ .drop
+  CMP.w #$0093 : BNE .done
+.drop
+  LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
+.done
+  RTL
+}
+
+; Called (JSL) from EstateDoor_SpiralStair in bank $45, which is full.
+; The 6x4 frame fills the 4-deep kit wall (rows 0-3 from the stair origin),
+; so its throat is row 3. Vanilla stair attributes use the $06B0 entry
+; (origin - 1 row) and cover rows -1..2, which leaves the throat as wall and
+; Link cannot step in. Move the entry down one row so $5E reaches the throat;
+; this also aligns the entry wall-priority rows ($01F528) with the frame.
+; A = #$1148 (UP, counter $047E) / #$1160 (DOWN, counter $0480). Keeps A/X/Y.
+EstateDoor_ShiftStairEntry:
+  PHX : PHA
+  CMP.w #$1148 : BEQ .up
+  LDA.l $7E0480 : BRA .shift
+.up
+  LDA.l $7E047E
+.shift
+  TAX
+  LDA.l $7E06AE,X : CLC : ADC.w #$0040 : STA.l $7E06AE,X
+  PLA : PLX
+  RTL
+
