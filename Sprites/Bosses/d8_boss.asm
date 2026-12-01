@@ -32,11 +32,12 @@
 ; =========================================================
 
 pushpc
-org $00F870 ; @hook module=Sprites name=Manta_FinishNmiScroll kind=jml target=Manta_FinishNmiScroll expected_m=16 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+org $00F870 ; @hook module=Sprites name=Manta_FinishNmiScroll kind=jml target=Manta_FinishNmiScroll expected_m=16 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
 assert read4($00F870) == $E201248D && read2($00F874) == $6B20, "Unexpected bytes at $00:F870 NMI scroll tail"
+; $00F874 (old SEP operand) is unreachable after the JML. $00F875 is the RTL of
+; Module0E_00_Nothing, a RunInterface table target; it must stay intact.
 JML Manta_FinishNmiScroll
-NOP #2
-assert pc() == $00F876
+assert pc() == $00F874
 pullpc
 
 pushpc
