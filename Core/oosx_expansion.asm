@@ -141,7 +141,7 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
-        dw $000F
+        dw $000E
       else
         dw $0000
       endif
