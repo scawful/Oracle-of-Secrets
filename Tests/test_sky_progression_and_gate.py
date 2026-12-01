@@ -65,8 +65,8 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
 
     # UnderworldSyncBG1and2Scroll ($02:BB7B -> PC 0x013B7B):
     image[0x013B7B:0x013B88] = bytes.fromhex("C220A5E285E0A5E885E6E22060")
-    # $02:8EC7 -> PC 0x010EC7:
-    image[0x010EC7:0x010ECE] = bytes.fromhex("C6A4A9018DA004")
+    # $02:8EC3 -> PC 0x010EC3 (Hera check + DEC $A4 + PlayBlip head):
+    image[0x010EC3:0x010ECE] = bytes.fromhex("C9A7F011C6A4A9018DA004")
     # $07:8867 -> PC 0x038867:
     image[0x038867:0x03886F] = bytes.fromhex("A901855DA904855E")
     # $07:9427 -> PC 0x039427:

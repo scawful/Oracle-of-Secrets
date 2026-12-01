@@ -318,33 +318,41 @@ endif
     JMP FindEntrance
   .not_courage_right
 
-  ; Mt. Crenel west cliff cave ($36, entrance $1B):
+  ; Mt. Crenel crimson caves ($36, entrance $1B at $0E04 and $5E at $01A6):
   ; The crimson art uses $04F6/$04FF in the registered mouth row.
   ; Funnel either half into the normal entrance and follower lookup.
   LDA.w $040A : CMP.w #$0036 : BNE .not_crenel_cave
-    CPY.w #$0E04 : BNE .crenel_check_right
+    CPY.w #$0E04 : BEQ .crenel_check_left
+    CPY.w #$01A6 : BNE .crenel_check_right
+    .crenel_check_left
       TYX : LDA.l $7E2000, X : CMP.w #$04F6 : BNE .not_crenel_cave
       JMP FindEntrance
     .crenel_check_right
-    CPY.w #$0E06 : BNE .not_crenel_cave
+    CPY.w #$0E06 : BEQ .crenel_check_right_tile
+    CPY.w #$01A8 : BNE .not_crenel_cave
+    .crenel_check_right_tile
       TYX : LDA.l $7E2000, X : CMP.w #$04FF : BNE .not_crenel_cave
-      LDY.w #$0E04
+      DEY : DEY
       JMP FindEntrance
   .not_crenel_cave
 
-  ; Goron Mines door ($36, entrance $27 -> room $98, cell $0EA0):
+  ; Goron Mines & Storage doors ($36, entrance $27 at $0EA0 and $5F at $188E):
   ; The Red Rock v7 door (11-24) draws $0BD8 in the doorway between two
   ; $0BE4 gates, so the right-neighbor pair ($0171/$0171) no longer matches
   ; ValidDoorTypesExpanded. Key on the doorway Tile16 instead; a Link cell
   ; one tile left of the doorway resolves to the registered cell.
   LDA.w $040A : CMP.w #$0036 : BNE .not_goron_mines
-    CPY.w #$0EA0 : BNE .goron_mines_check_left
+    CPY.w #$0EA0 : BEQ .goron_mines_check_center
+    CPY.w #$188E : BNE .goron_mines_check_left
+    .goron_mines_check_center
       TYX : LDA.l $7E2000, X : CMP.w #$0BD8 : BNE .not_goron_mines
       JMP FindEntrance
     .goron_mines_check_left
-    CPY.w #$0E9E : BNE .not_goron_mines
+    CPY.w #$0E9E : BEQ .goron_mines_check_left_tile
+    CPY.w #$188C : BNE .not_goron_mines
+    .goron_mines_check_left_tile
       TYX : LDA.l $7E2002, X : CMP.w #$0BD8 : BNE .not_goron_mines
-      LDY.w #$0EA0
+      INY : INY
       JMP FindEntrance
   .not_goron_mines
 

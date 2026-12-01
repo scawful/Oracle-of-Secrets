@@ -628,6 +628,11 @@ StretchMushroom_TurnstileCarry:
   JSL HandleIndoorCameraAndDoors
   PLX
 
+  ; If a warp pad, pit, or door triggered mid-carry, release LinkSomaria immediately
+  ; so Link never arrives frozen in the target room.
+  LDA.b $10 : CMP.b #$07 : BNE .abort_carry
+  LDA.b $11 : BNE .abort_carry
+
   LDA.w SprMiscE, X : INC A : STA.w SprMiscE, X
   CMP.b #$11 : BCC .done
     ; Arrived: release Link facing out of the end arm
@@ -636,6 +641,7 @@ StretchMushroom_TurnstileCarry:
     AND.b #$03
     PHX : TAX : LDA.l .face_out, X : PLX
     STA.b $2F
+.abort_carry
     STZ.w LinkSomaria
     STZ.b $30 : STZ.b $31
     STZ.w SprAction, X
@@ -780,6 +786,10 @@ D1Warp_Quadrant:
   CMP.w #$0118 : BCS .vanilla16
   SEP #$20
   LDA.b #$00
+  ; Red Turnstile drops Link onto the $3A west warp pad while LinkSomaria=$02
+  ; (1 frame before TurnstileCarry finishes); clear it so Link is never frozen in $09.
+  STA.l $7E02F5
+  STA.b $30 : STA.b $31
   RTL
 .vanilla16
   SEP #$20

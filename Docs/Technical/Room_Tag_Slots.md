@@ -29,13 +29,13 @@ Tag 0x38 is vanilla Agahnim (`RoomTag_Agahnim`, bank_01.asm tag table). Do not u
 
 | Address  | Tag ID | Name      | Status    |
 |----------|--------|-----------|-----------|
-| $01CC0C  | 0x35   | Holes(4)  | AVAILABLE in code (no hook at $01CC0C); room headers not checked |
+| $01CC0C  | 0x35   | Holes(4)  | Song of Secrets reveal (`Items/song_secrets_stone.asm`); 0 room users on live b21d6dde |
 
 The table continues until $01CC5A, which is the return address all tag handlers JML to. $01CC20 onward is the shared `RoomTag_TriggerHoles` body, not Holes(9) or Holes(10).
 
 ## Next Free Slot
 
-Next free slot: $01CC0C (tag 0x35). Prison escape logic already lives in RoomTag_MinishSwitch (custom_tag.asm:135,170); do not reuse $01CC04.
+No free slot in $01CC00-$01CC1F: $01CC0C (tag 0x35) is Song of Secrets. Prison escape logic already lives in RoomTag_MinishSwitch (custom_tag.asm:135,170); do not reuse $01CC04.
 
 ## Notes
 
@@ -43,8 +43,8 @@ Next free slot: $01CC0C (tag 0x35). Prison escape logic already lives in RoomTag
 - Tags are processed during room initialization
 - Tag IDs are set in room headers via yaze editor
 - Feature-gated tags (like Cart-Required Shutters) use compile-time flags
-- Each slot is 4 bytes (`LDA.b #n` : `BRA`). A JSL+RTS patch spills its RTS into the next slot (floor_puzzle.asm:6-7 into $01CC04; crumblefloor_tag.asm:5-6 into $01CC0C). The JML at $01CC1C overwrites the shared RoomTag_TriggerHoles entry at $01CC1E, so do not put an unhooked Holes tag in a room header. Static reading of asar write order; runtime unverified.
-- Tag 0x35 ($01CC0C) is free in code only. Vanilla room headers live in ROM and were not checked; run yaze `dungeon_room_header` on candidate rooms before assigning.
+- Each slot is 4 bytes (`LDA.b #n` : `BRA`). A JSL+RTS patch spills its RTS into the next slot (floor_puzzle.asm:6-7 into $01CC04); crumblefloor_tag.asm uses a 4-byte JML so $01CC0C stays tag $35. The JML at $01CC1C overwrites the shared RoomTag_TriggerHoles entry at $01CC1E, so do not put an unhooked Holes tag in a room header. Static reading of asar write order; runtime unverified.
+- Tag 0x35 ($01CC0C) is Song of Secrets (`RoomTag_SongOfSecrets`). `z3ed dungeon-find --tag 0x35 --kind header` found 0 of 336 rooms using it on live b21d6dde (2026-12-01).
 
 ## Additional Available Slots
 

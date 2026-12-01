@@ -32,6 +32,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import hashlib
 import json
 import math
@@ -50,9 +51,13 @@ CATALOG_PATH = OUT_DIR / "sky_cloud_cliffs_catalog.json"
 REF_ROOT = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda")
 REF_GFX = REF_ROOT / "Graphics"
 DONOR_CLOUDS1 = REF_GFX / "MCGFX" / "Clouds1.png"
+DONOR_CLOUDS2 = REF_GFX / "MCGFX" / "Clouds2.png"
+DONOR_FIELD1 = REF_GFX / "MCGFX" / "Field1.png"
 DONOR_MV11 = REF_GFX / "MCGFX" / "MinishVillage11.png"
 DONOR_WIND_TRIBE = REF_GFX / "oracle" / "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Home of the Wind Tribe.png"
 DONOR_MINISH_VILLAGE = REF_GFX / "oracle" / "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Minish Village.gif"
+DONOR_MINISH_WOODS = REF_GFX / "oracle" / "minish_woods_mc.png"
+DONOR_SOUTH_HYRULE_FIELD = REF_GFX / "oracle" / "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - South Hyrule Field.png"
 DONOR_WIND_SHRINE = REF_GFX / "oracle" / "Game Boy Advance - The Legend of Zelda_ The Minish Cap - Maps - Wind Shrine.gif"
 DONOR_CASTLE2 = (
     REF_ROOT
@@ -222,6 +227,10 @@ PAL_ANIM_0A = [
     0x7FDB,  # 6: #DEF6FF
     0x7FFF,  # 7: #FFFFFF
 ]
+PAL_RAMP_B_SANDSTONE_HI = [0x1464, 0x254E, 0x29F6, 0x32BC, 0x479F, 0x7F11, 0x7FFF]
+PAL_SHRINE_R3LO = [0x7F58, 0x10E7, 0x192A, 0x218D, 0x7FFF, 0x2669, 0x25CF]
+PAL_SHRINE_R4LO = [0x0C63, 0x2928, 0x3DCE, 0x4E52, 0x5EF7, 0x6B59, 0x7BDE]
+PAL_SHRINE_R5LO = [0x14A5, 0x194C, 0x21D1, 0x3255, 0x1DE5, 0x2669, 0x2628]
 
 # 7. $87 Monumental 2-Tier Grand-Stair Aeranima Tower Dual-State Harmonized Palettes
 #    (100% bit-for-bit port of eec0f5eb make_consistent_beaten_cgram & make_consistent_unbeaten_cgram!)
@@ -300,7 +309,7 @@ AERA_SLOT5_RETAINED_GEF = {18, 20, 23, 24, 25, 26, 62}
 # (0 non-$87 users across all 192 maps, 0 pins, 0 overlays, 0 retained Turtle-Rock tiles,
 # 0 $D28-$D36, 0 $EB1-$ED7). Consumes ZERO of the 64 free global Tile16s reserved for Korok/Wisdom!
 RECLAIMED_87_EXCL_TILE16_POOL = [
-    0x11E, 0x11F, 0x123, 0x12E, 0x131, 0x132, 0x133, 0x135, 0x136, 0x137,
+    0x6E3, 0x11F, 0x123, 0x12E, 0x131, 0x132, 0x133, 0x135, 0x136, 0x137,
     0x138, 0x139, 0x13A, 0x13B, 0x13C, 0x13D, 0x13E, 0x13F, 0x140, 0x14B,
     0x14C, 0x14D, 0x14E, 0x150, 0x151, 0x153, 0x157, 0x159, 0x15A, 0x15D,
     0x15E, 0x162, 0x163, 0x181, 0x187, 0x1A5, 0x1B0, 0x1B1, 0x1B5, 0x1B8,
@@ -328,17 +337,17 @@ SLOT3_PRESERVED_GED = {0x08, 0x0D, 0x1A, 0x22, 0x25, 0x27, 0x29, 0x30, 0x3C}
 SLOT3_SOLID = [
     c for c in [
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x09, 0x0A, 0x0E,
-        0x10, 0x11, 0x12, 0x13, 0x15, 0x17, 0x18, 0x19, 0x1B, 0x1E,
-        0x26, 0x2A, 0x2B, 0x31, 0x32, 0x33, 0x36, 0x38,
+        0x10, 0x11, 0x12, 0x13, 0x15, 0x17, 0x18, 0x19, 0x1B, 0x1C, 0x1E,
+        0x20, 0x21, 0x23, 0x26, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F,
+        0x31, 0x32, 0x36, 0x38,
     ]
     if c not in SLOT3_PRESERVED_GED
 ]
-# Additional Slot 3 solid on SkyTileTypes ($84-$87,$8D-$8F) or WestLanding ($8C)
+# Walkable Slot 3 locals matching BOTH SkyTileTypes and WestLanding:
 SLOT3_WALKABLE = [
     c for c in [
         0x0B, 0x0C, 0x0F, 0x14, 0x16, 0x1D, 0x1F,
-        0x24, 0x28, 0x2C, 0x2D, 0x2E, 0x2F,
-        0x37, 0x3B, 0x3D, 0x3E, 0x3F,
+        0x24, 0x28, 0x33, 0x34, 0x35, 0x37, 0x39, 0x3A, 0x3B, 0x3D, 0x3E, 0x3F,
     ]
     if c not in SLOT3_PRESERVED_GED
 ]
@@ -358,10 +367,18 @@ SLOT4_WALKABLE = [
 ]
 SLOT4_STAIRS = [0x0B, 0x1B]
 
+# Slot 6 ($180-$1BF) for Loomi Deepwood Shrine Sanctuary ($EE on $86 Synthesis v2):
+SLOT6_PRESERVED = {0x20, 0x24, 0x30}
+SLOT6_WALKABLE = list(range(0x37, 0x40))
+SLOT6_SOLID = [
+    c for c in range(0x40)
+    if c not in SLOT6_PRESERVED and c not in SLOT6_WALKABLE
+]
+
 # Slot 7 ($1C0-$1FF) — ONLY static $20..$3F allowed ($00..$1F owned by anim=$59!):
-SLOT7_PRESERVED = {0x23, 0x27}
+SLOT7_PRESERVED = {0x23, 0x27, 0x2B}
 SLOT7_SOLID = [
-    0x20, 0x21, 0x22, 0x24, 0x25, 0x26, 0x2B, 0x2C, 0x2E,
+    0x20, 0x21, 0x22, 0x24, 0x25, 0x26, 0x2C, 0x2E,
     0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F,
 ]
 SLOT7_WALKABLE = [0x28, 0x29, 0x2A, 0x2D, 0x2F, 0x32, 0x37]
@@ -516,6 +533,22 @@ class SheetPacker:
         self.tile_kind[loc] = kind
         return loc, False, False
 
+    def pin_char(
+        self,
+        loc: int,
+        t: tuple[tuple[int, ...], ...],
+        kind: str,
+    ) -> int:
+        """Reserve and assign a specific char slot (preserves stable VRAM Tile8 indices)."""
+        if loc in self.tiles:
+            raise RuntimeError(f"Sheet ${self.sheet_id:02X} local 0x{loc:02X} already occupied")
+        pool = self._pool_for(kind)
+        if loc in pool:
+            pool.remove(loc)
+        self.tiles[loc] = t
+        self.tile_kind[loc] = kind
+        return loc
+
     def pack_tile16(
         self,
         grid16: list[list[int]],
@@ -627,72 +660,242 @@ def _crop_grid(g: list[list[int]], x0: int, y0: int, w: int, h: int) -> list[lis
     return [[g[y0 + y][x0 + x] for x in range(w)] for y in range(h)]
 
 
-def _blend_cliff_into_cloud(
-    cliff_rock: list[list[int]],
-    cloud_domes: list[list[int]],
-    scallop_y: list[int],
-    *,
-    cloud_outline: int = 1,
-    cloud_shadow: int = 5,
-    cloud_mid: int = 6,
-    cloud_white: int = 7,
-    left_curl: bool = False,
-    right_curl: bool = False,
-    fade_top_to_rock: int = 3,
-) -> list[list[int]]:
-    """Merge literal cliff rock face (top) seamlessly into literal cumulus cloud
-    scallops (bottom), matching MCGFX/Clouds1.png's cloud-cradled cliff look."""
-    out = [[0] * 16 for _ in range(16)]
-    for x in range(16):
-        sy = scallop_y[x]
-        for y in range(16):
-            # Optional side-cloud wrapping at outer SW/SE cliff corners
-            if left_curl and x < 3 and y >= max(3, sy - 4):
-                if x == 0 and y < sy - 1:
-                    out[y][x] = 0
-                elif x <= 1 and y == sy - 2:
-                    out[y][x] = cloud_mid
-                else:
-                    out[y][x] = cloud_white if y < 12 else cloud_mid
-                continue
-            if right_curl and x >= 13 and y >= max(3, sy - 4):
-                if x == 15 and y < sy - 1:
-                    out[y][x] = 0
-                elif x >= 14 and y == sy - 2:
-                    out[y][x] = cloud_mid
-                else:
-                    out[y][x] = cloud_white if y < 12 else cloud_mid
-                continue
+def _is_mc_bg(
+    im: Image.Image,
+    x: int,
+    y: int,
+    bg_pair: tuple[tuple[int, int, int], tuple[int, int, int]] = ((32, 168, 24), (176, 120, 104)),
+) -> bool:
+    """Detect Capcom MCGFX alternating transparency stripe without erasing genuine interior brown pixels."""
+    c = im.getpixel((x, y))[:3]
+    if c == bg_pair[0]:
+        return True
+    if c == bg_pair[1]:
+        up = im.getpixel((x, y - 1))[:3] if y > 0 else None
+        dn = im.getpixel((x, y + 1))[:3] if y + 1 < im.height else None
+        if up == bg_pair[0] or dn == bg_pair[0]:
+            return True
+    return False
 
-            if y < sy - 1:
-                v = cliff_rock[y][x]
-                # Softly darken cliff rock just above the cloud contact line
-                if y >= sy - 3 and v > 2:
-                    v = max(2, v - 1)
-                if y == 0 and v == 0:
-                    v = fade_top_to_rock
-                out[y][x] = v
-            elif y == sy - 1:
-                # 1px soft cliff-crevice contact shadow tucked right behind cumulus dome
-                out[y][x] = cloud_outline if cliff_rock[y][x] != 0 else 0
-            elif y == sy:
-                # Bright snow-white top crest of the cumulus puff hugging the cliff!
-                out[y][x] = cloud_white
-            elif y <= sy + 3:
-                # Silky fluffy pure snow-white cumulus body (zero jagged cyan X-ticks!)
-                out[y][x] = cloud_white
+
+def _quantize_box_pal(
+    im: Image.Image,
+    box: tuple[int, int, int, int],
+    pal7: list[int],
+    *,
+    allowed: list[int] | None = None,
+    detect_mc_bg: bool = False,
+    bg_to: int = 0,
+) -> list[list[int]]:
+    """Quantize box (W x H) directly from literal Capcom donor pixels onto pal7 (1..7)."""
+    rgb_im = im.convert("RGB")
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    pal_rgb = {idx: bgr555_to_rgb(c) for idx, c in zip(range(1, 8), pal7)}
+    allowed = allowed or list(range(1, 8))
+    grid: list[list[int]] = []
+    for py in range(h):
+        row: list[int] = []
+        for px in range(w):
+            if detect_mc_bg and _is_mc_bg(rgb_im, x0 + px, y0 + py):
+                v = bg_to
             else:
-                # Subtle soft pale-ice cumulus puff contour right near bottom transition into belly
-                out[y][x] = cloud_mid if (y == 15 and ((x % 8) in (0, 7))) else cloud_white
-    return out
+                rgb = rgb_im.getpixel((x0 + px, y0 + py))
+                v = min(allowed, key=lambda idx: _color_dist(rgb, pal_rgb[idx]))
+            row.append(v)
+        grid.append(row)
+    return grid
+
+
+CLOUDS1_MAP_DF_HI: dict[tuple[int, int, int], int] = {
+    (32, 168, 24): 0,
+    (216, 200, 168): 0,
+    (168, 160, 168): 0,
+    (8, 8, 48): 1,
+    (112, 88, 96): 2,
+    (176, 120, 104): 3,
+    (160, 136, 128): 3,
+    (224, 160, 112): 4,
+    (248, 192, 120): 4,
+    (248, 224, 120): 4,
+    (248, 240, 176): 4,
+    (96, 120, 232): 5,
+    (120, 176, 248): 5,
+    (160, 216, 248): 6,
+    (224, 248, 248): 7,
+}
+
+CLOUDS1_MAP_SPIRE_LO: dict[tuple[int, int, int], int] = {
+    **CLOUDS1_MAP_DF_HI,
+    (96, 120, 232): 7,
+    (120, 176, 248): 7,
+    (160, 216, 248): 7,
+    (224, 248, 248): 6,
+}
+
+# Indices 3..7 of PAL_ANIM_0A are identical across Anim $09 ($86, $8C-$8F) and Anim $0A ($84, $85, $87).
+CLOUDS1_MAP_DECK_7LO: dict[tuple[int, int, int], int] = {
+    (32, 168, 24): 0,
+    (216, 200, 168): 0,
+    (168, 160, 168): 0,
+    (8, 8, 48): 3,
+    (96, 120, 232): 3,
+    (120, 176, 248): 4,
+    (160, 216, 248): 5,
+    (224, 248, 248): 7,
+    (112, 88, 96): 3,
+    (176, 120, 104): 4,
+    (160, 136, 128): 4,
+    (224, 160, 112): 5,
+    (248, 192, 120): 6,
+    (248, 224, 120): 6,
+    (248, 240, 176): 7,
+}
+
+
+def _map_clouds1_grid(
+    im: Image.Image,
+    x0: int,
+    y0: int,
+    cmap: dict[tuple[int, int, int], int],
+    *,
+    w: int = 16,
+    h: int = 16,
+    hflip: bool = False,
+) -> list[list[int]]:
+    """Map a literal MCGFX/Clouds1.png box directly using an exact RGB-to-3BPP lookup."""
+    rgb_im = im.convert("RGB")
+    px = rgb_im.load()
+    grid: list[list[int]] = []
+    for y in range(h):
+        row: list[int] = []
+        for x in range(w):
+            sx = x0 + ((w - 1 - x) if hflip else x)
+            rgb = px[sx, y0 + y]
+            idx = cmap.get(rgb)
+            if idx is None:
+                best = min(cmap.keys(), key=lambda k: _color_dist(rgb, k))
+                idx = cmap[best]
+            row.append(idx)
+        grid.append(row)
+    return grid
+
+
+def _find_char_in_packer(
+    pk: SheetPacker,
+    t8: tuple[tuple[int, ...], ...],
+    kind: str,
+) -> tuple[int, bool, bool] | None:
+    cands = [
+        (t8, False, False),
+        (tile_hflip(t8), True, False),
+        (tile_vflip(t8), False, True),
+        (tile_vflip(tile_hflip(t8)), True, True),
+    ]
+    for loc, existing in pk.tiles.items():
+        if pk.tile_kind.get(loc) != kind:
+            continue
+        for cand, hf, vf in cands:
+            if existing == cand:
+                return loc, hf, vf
+    return None
+
+
+def _pack_tile16_overflow(
+    grid16: list[list[int]],
+    pal: int,
+    kind: str,
+    primary_pk: SheetPacker,
+    overflow_pk: SheetPacker | None = None,
+) -> list[int]:
+    """Pack a 16x16 grid into primary_pk, cleanly overflowing excess chars to overflow_pk."""
+    words: list[int] = []
+    for ox, oy in ((0, 0), (8, 0), (0, 8), (8, 8)):
+        t8 = extract_8x8(grid16, ox, oy)
+        hit = _find_char_in_packer(primary_pk, t8, kind)
+        if hit is not None:
+            loc, hf, vf = hit
+            words.append(tile_word(primary_pk.vram_slot, loc, pal, hf=hf, vf=vf))
+            continue
+        if overflow_pk is not None:
+            hit2 = _find_char_in_packer(overflow_pk, t8, kind)
+            if hit2 is not None:
+                loc, hf, vf = hit2
+                words.append(tile_word(overflow_pk.vram_slot, loc, pal, hf=hf, vf=vf))
+                continue
+        pool1 = primary_pk._pool_for(kind)
+        while pool1 and pool1[0] in primary_pk.tiles:
+            pool1.pop(0)
+        if pool1:
+            loc, hf, vf = primary_pk.alloc_char(t8, kind)
+            words.append(tile_word(primary_pk.vram_slot, loc, pal, hf=hf, vf=vf))
+        elif overflow_pk is not None:
+            loc, hf, vf = overflow_pk.alloc_char(t8, kind)
+            words.append(tile_word(overflow_pk.vram_slot, loc, pal, hf=hf, vf=vf))
+        else:
+            raise RuntimeError(f"Exhausted {kind} pool on sheet 0x{primary_pk.sheet_id:02X}")
+    return words
+
+
+def _pack_clouds1_core7(
+    im_c1: Image.Image,
+    prefix: str,
+    cmap: dict[tuple[int, int, int], int],
+    *,
+    pal: int,
+    pk: SheetPacker,
+    overflow_pk: SheetPacker | None = None,
+) -> dict[str, list[int]]:
+    """Pack Core 7 literal Clouds1.png cloud-cliff platform (23 H/V-deduped solid chars -> 11 Tile16s)."""
+    g_w_grid = _map_clouds1_grid(im_c1, 80, 0, cmap)
+    w_w = _pack_tile16_overflow(g_w_grid, pal, "solid", pk, overflow_pk)
+    w_e = [w_w[1] ^ 0x4000, w_w[0] ^ 0x4000, w_w[3] ^ 0x4000, w_w[2] ^ 0x4000]
+
+    # Seamless slit-free literal Capcom brow: NW top=(176,104)+(208,104) atop W's top half; N=(208,104) H-mirrored atop (0,80) cloud.
+    g_nw_tl = _map_clouds1_grid(im_c1, 176, 104, cmap, w=8, h=8)
+    g_n_top = _map_clouds1_grid(im_c1, 208, 104, cmap, w=8, h=8)
+    g_deck_top = _map_clouds1_grid(im_c1, 0, 80, cmap, w=8, h=8)
+    g_nw = [g_nw_tl[y] + g_n_top[y] for y in range(8)] + [g_w_grid[y][:16] for y in range(8)]
+    w_nw = _pack_tile16_overflow(g_nw, pal, "solid", pk, overflow_pk)
+    w_ne = [w_nw[1] ^ 0x4000, w_nw[0] ^ 0x4000, w_nw[3] ^ 0x4000, w_nw[2] ^ 0x4000]
+
+    g_n = [g_n_top[y] + list(reversed(g_n_top[y])) for y in range(8)] + [
+        g_deck_top[y] + list(reversed(g_deck_top[y])) for y in range(8)
+    ]
+    w_n = _pack_tile16_overflow(g_n, pal, "solid", pk, overflow_pk)
+
+    w_sw_t = _pack_tile16_overflow(_map_clouds1_grid(im_c1, 64, 96, cmap, hflip=True), pal, "solid", pk, overflow_pk)
+    w_se_t = [w_sw_t[1] ^ 0x4000, w_sw_t[0] ^ 0x4000, w_sw_t[3] ^ 0x4000, w_sw_t[2] ^ 0x4000]
+    w_s_t = _pack_tile16_overflow(_map_clouds1_grid(im_c1, 0, 96, cmap), pal, "solid", pk, overflow_pk)
+
+    w_sw_b = _pack_tile16_overflow(_map_clouds1_grid(im_c1, 64, 112, cmap, hflip=True), pal, "solid", pk, overflow_pk)
+    w_se_b = [w_sw_b[1] ^ 0x4000, w_sw_b[0] ^ 0x4000, w_sw_b[3] ^ 0x4000, w_sw_b[2] ^ 0x4000]
+    w_s_b = _pack_tile16_overflow(_map_clouds1_grid(im_c1, 0, 112, cmap), pal, "solid", pk, overflow_pk)
+
+    return {
+        f"{prefix}_NW": w_nw,
+        f"{prefix}_NE": w_ne,
+        f"{prefix}_N": w_n,
+        f"{prefix}_W": w_w,
+        f"{prefix}_E": w_e,
+        f"{prefix}_SW_TOP": w_sw_t,
+        f"{prefix}_S_TOP": w_s_t,
+        f"{prefix}_SE_TOP": w_se_t,
+        f"{prefix}_SW_BOT": w_sw_b,
+        f"{prefix}_S_BOT": w_s_b,
+        f"{prefix}_SE_BOT": w_se_b,
+    }
 
 
 def build_sheet_df(
-    im_clouds1: Image.Image,
     im_wt: Image.Image,
-) -> tuple[SheetPacker, dict[str, list[int]], dict[str, list[int]]]:
-    """Build Sheet $DF (Slot 3 HIGH): Cloud-Cradled Cliffs, Merged Skirts,
-    Sculpted Cumulus Clouds, Fixed Grass/Snow Corners, & Clean Cloud Bridges."""
+    im_shf: Image.Image,
+    im_c1: Image.Image,
+    im_c2: Image.Image,
+    im_fld: Image.Image,
+) -> tuple[SheetPacker, dict[str, list[int]], dict[str, list[int]], dict[str, list[int]], dict[str, list[int]]]:
+    """Build Sheet $DF (Slot 3 HIGH): Literal Capcom Grass/Snow Inner Corners,
+    Clean Sky Bridges, $8C Slim Bollard & Synthesized Literal Clouds1/Clouds2/Field1 Props."""
     pk = SheetPacker(
         sheet_id=0xDF,
         vram_slot=3,
@@ -702,233 +905,11 @@ def build_sheet_df(
         preserve_locals=SLOT3_PRESERVED_GED,
     )
 
-    gf5 = _load_live_sheet("gF5.txt")
-    gec = _load_live_sheet("gEC.txt")
-
-    # 1. Extract literal rock cliff texture from MCGFX/Clouds1.png (x=0..64, y=96..112)
-    #    and harmonize with live $47F upper cliff face so y=0 connects seamlessly to $8DA!
-    c1_rock_a = quantize_patch(
-        im_clouds1, (0, 100, 16, 116), PAL_CLOUD_CLIFF_HI,
-        transparent_rgbs=[(32, 168, 24)], allowed_indices=[1, 2, 3, 4],
-    )
-    c1_rock_b = quantize_patch(
-        im_clouds1, (32, 100, 48, 116), PAL_CLOUD_CLIFF_HI,
-        transparent_rgbs=[(32, 168, 24)], allowed_indices=[1, 2, 3, 4],
-    )
-    # Extract live $47F / $46E upper cliff rows (exact color match to $8D9/$8DA/$8E0!)
-    # Live $8D9/$8DA/$8E0 use Row 3 LO: 2=#393920, 3=#524A31, 4=#6A6241 -> maps to Row 4 HI: 1, 2, 3
-    live_to_r4 = {0: 0, 2: 1, 3: 2, 4: 3, 5: 3, 6: 2, 7: 4}
-    live_47f = _remap_grid(
-        _compose_16x16(
-            _get_live_char(gf5, 0x0F, vf=True),
-            _get_live_char(gf5, 0x10, hf=True, vf=True),
-            _get_live_char(gf5, 0x27, vf=True),
-            _get_live_char(gf5, 0x29, hf=True, vf=True),
-        ),
-        live_to_r4,
-    )
-    live_46e = _remap_grid(
-        _compose_16x16(
-            _get_live_char(gf5, 0x21, vf=True),
-            _get_live_char(gf5, 0x10, hf=True, vf=True),
-            _get_live_char(gf5, 0x22, vf=True),
-            _get_live_char(gf5, 0x26, hf=True, vf=True),
-        ),
-        live_to_r4,
-    )
-    # Blend top 3 rows of live $47F into Clouds1 sculpted cliff rock for seamless top join
-    rock_mid_a = [live_47f[y][:] if y < 3 else c1_rock_a[y][:] for y in range(16)]
-    rock_mid_b = [live_47f[y][:] if y < 3 else c1_rock_b[y][:] for y in range(16)]
-    rock_sw = [live_46e[y][:] if y < 5 else ([0 if live_46e[y][x] == 0 else c1_rock_a[y][x] for x in range(16)]) for y in range(16)]
-
-    # 2. Extract literal sculpted cumulus rim & belly from Home of the Wind Tribe.png
-    #    Bottom cloud rim in wt_palace_ext_grid.png sits at (992..1056, 992..1016)
-    wt_rim_a = quantize_patch(
-        im_wt, (1003, 992, 1019, 1008), PAL_CLOUD_CLIFF_HI,
-        transparent_rgbs=[(0, 144, 0), (0, 0, 0)], allowed_indices=[5, 6, 7],
-    )
-    wt_rim_b = quantize_patch(
-        im_wt, (1019, 992, 1035, 1008), PAL_CLOUD_CLIFF_HI,
-        transparent_rgbs=[(0, 144, 0), (0, 0, 0)], allowed_indices=[5, 6, 7],
-    )
-    wt_sw_rim = quantize_patch(
-        im_wt, (987, 992, 1003, 1008), PAL_CLOUD_CLIFF_HI,
-        transparent_rgbs=[(0, 144, 0), (0, 0, 0)], allowed_indices=[5, 6, 7],
-    )
-
-    # Billowing cumulus scallop profiles (symmetric 8px-tileable curves -> ultra-clean char sharing!)
-    scallop_a = [10, 9, 8, 8, 8, 9, 10, 11, 11, 10, 9, 8, 8, 8, 9, 10]
-    scallop_b = [9, 8, 7, 7, 8, 9, 10, 10, 10, 10, 9, 8, 7, 7, 8, 9]
-    scallop_sw = [9, 8, 7, 7, 8, 9, 10, 11, 11, 10, 9, 8, 8, 8, 9, 10]
-
-    # Make rock_mid_a and rock_mid_b cleanly H-symmetric across x=0..7 | x=8..15 (doubles rock variety at half char cost!)
-    for y in range(16):
-        for x in range(8):
-            rock_mid_a[y][15 - x] = rock_mid_a[y][x]
-            rock_mid_b[y][15 - x] = rock_mid_b[y][x]
-            wt_rim_a[y][15 - x] = wt_rim_a[y][x]
-            wt_rim_b[y][15 - x] = wt_rim_b[y][x]
-
-    skirt_s_a = _blend_cliff_into_cloud(rock_mid_a, wt_rim_a, scallop_a)
-    skirt_s_b = _blend_cliff_into_cloud(rock_mid_b, wt_rim_b, scallop_b)
-    # Left half of SW uses outer left-curling rock+cloud; right half reuses skirt_s_a right half for seamless join!
-    skirt_sw_raw = _blend_cliff_into_cloud(rock_sw, wt_sw_rim, scallop_sw, left_curl=True)
-    skirt_sw = [[skirt_sw_raw[y][x] if x < 8 else skirt_s_a[y][x] for x in range(16)] for y in range(16)]
-    skirt_se = _hflip_grid(skirt_sw)
-
-    # Inner-corner cloud skirt: smooth billowing cloud curving up cleanly against descending vertical cliff wall on right!
-    skirt_in_sw = [[0] * 16 for _ in range(16)]
-    for y in range(16):
-        for x in range(16):
-            if x < 9:
-                skirt_in_sw[y][x] = skirt_s_a[y][x]
-            elif x == 9:
-                # Curved dark cliff shadow tucked against cloud puff
-                skirt_in_sw[y][x] = 1 if y >= 6 else skirt_s_a[y][x]
-            elif x == 10:
-                skirt_in_sw[y][x] = 2 if y >= 5 else 3
-            elif x in (11, 12, 13):
-                skirt_in_sw[y][x] = 3 if (x + y) % 3 else 2
-            elif x == 14:
-                skirt_in_sw[y][x] = 2 if y >= 3 else 3
-            else:
-                skirt_in_sw[y][x] = 1
-    skirt_in_se = _hflip_grid(skirt_in_sw)
-
-    # Stair/Bridge abutment cloud skirt: cloud billows smoothly up against stone balustrade on right!
-    skirt_abut_l = [[0] * 16 for _ in range(16)]
-    for y in range(16):
-        for x in range(16):
-            if x < 12:
-                skirt_abut_l[y][x] = skirt_s_a[y][x]
-            elif x == 12:
-                skirt_abut_l[y][x] = 7 if y >= 8 else (1 if y == 7 else 2)
-            elif x == 13:
-                skirt_abut_l[y][x] = 6 if y >= 9 else (7 if y == 8 else 1)
-            elif x == 14:
-                skirt_abut_l[y][x] = 5 if y >= 10 else (6 if y >= 8 else 1)
-            else:
-                skirt_abut_l[y][x] = 1 if y < 12 else 5
-    skirt_abut_r = _hflip_grid(skirt_abut_l)
-
-    # 3. Cumulus Cloud Belly Row (sits directly under the cliff-into-cloud skirt row!)
-    #    Symmetric 8px domes: shares 1 pure snow-white top char across all belly tiles -> only 4 solid chars total!
-    belly_m_a = [[0] * 16 for _ in range(16)]
-    belly_m_b = [[0] * 16 for _ in range(16)]
-    belly_l = [[0] * 16 for _ in range(16)]
-    bot_a = [10, 11, 12, 13, 13, 12, 11, 10, 10, 11, 12, 13, 13, 12, 11, 10]
-    bot_b = [11, 12, 13, 14, 14, 13, 12, 11, 11, 12, 13, 14, 14, 13, 12, 11]
-    bot_l = [0, 0, 5, 7, 9, 10, 11, 10, 10, 11, 12, 13, 13, 12, 11, 10]
-    for x in range(16):
-        for y in range(16):
-            for grid, bot in ((belly_m_a, bot_a), (belly_m_b, bot_b), (belly_l, bot_l)):
-                b = bot[x]
-                if b == 0 or y >= b:
-                    grid[y][x] = 0
-                elif y >= b - 2:
-                    grid[y][x] = 5  # cerulean ice-blue underside shadow
-                elif y >= b - 4:
-                    grid[y][x] = 6  # pale ice-blue midtone
-                else:
-                    grid[y][x] = 7  # pure snow-white dome
-
-    # 4. Vertical Cloud-Cradled Side Cliffs from MCGFX/Clouds1.png (x=80..96, y=0..16)
-    #    Clean 16x16 vertical cloud-wrapped rock wall; V-flips for B variation, H-flips for East!
-    c1_side_w_a = _hflip_grid(quantize_patch(
-        im_clouds1, (80, 0, 96, 16), PAL_CLOUD_CLIFF_HI,
-        transparent_rgbs=[(32, 168, 24)], allowed_indices=[1, 2, 3, 4, 5, 6, 7],
-    ))
-    c1_side_w_b = list(reversed(c1_side_w_a))
-
-    # 5. Sculpted Free-Floating Minish Cap Cumulus Cloud Bank (reuses belly_m_a V-flipped for N top + 2 corner/side chars!)
-    cld_fill = [[7] * 16 for _ in range(16)]
-    cld_n = [[0 if belly_m_a[15 - y][x] == 0 else (6 if belly_m_a[15 - y][x] == 5 else 7) for x in range(16)] for y in range(16)]
-    # Construct cld_nw using clean symmetric rounded corner (matches cld_n y=2..5 cleanly, shares cld_fill on q3!)
-    cld_nw = [[0] * 16 for _ in range(16)]
-    for y in range(16):
-        for x in range(16):
-            if y < 3 or x < 2:
-                cld_nw[y][x] = 0
-            elif x >= 8 and y >= 8:
-                cld_nw[y][x] = 7
-            else:
-                dx = max(0.0, 11.5 - x)
-                dy = max(0.0, 11.5 - y)
-                d = math.hypot(dx, dy)
-                if d > 8.6:
-                    cld_nw[y][x] = 0
-                elif d > 7.5:
-                    cld_nw[y][x] = 6
-                else:
-                    cld_nw[y][x] = 7
-    cld_w = [[0 if x < (3 if (y % 8) in (0, 7) else 2) else (6 if x == (3 if (y % 8) in (0, 7) else 2) else 7) for x in range(16)] for y in range(16)]
-
-    # 6. Fixed Clean Grass/Snow Inner Cliff Corners (Row 3 HI — cures broken $8DC & $8F4!)
-    #    Built directly from live $8DA (south lip), $8BF (west wall), $87A (north lip), $8D7 (east wall)!
-    #    Row 3 HI: 1=outline, 2=dark cliff, 3=mid cliff, 4=light cliff, 5=dark grass/ice, 6=mid grass/snow, 7=hi
-    live_8da = _remap_grid(
-        _compose_16x16(
-            _get_live_char(gec, 0x25, vf=True),
-            _get_live_char(gec, 0x26, hf=True, vf=True),
-            _get_live_char(gec, 0x28, hf=True, vf=True),
-            _get_live_char(gec, 0x2A, hf=True),
-        ),
-        {0: 6, 2: 1, 3: 2, 4: 3, 6: 6},
-    )
-    live_87a_top = _remap_grid(
-        _compose_16x16(
-            _get_live_char(gf5, 0x3E),
-            _get_live_char(gf5, 0x3F, hf=True),
-            [[6]*8 for _ in range(8)],
-            [[6]*8 for _ in range(8)],
-        ),
-        {0: 6, 2: 1, 3: 2, 4: 3, 6: 6},
-    )
-    # Inner SW corner ($8DC fix): grass in top-right (x>=5, y<5), south cliff lip curving down into east side of west wall
-    # Matches live $8DA on the left (x=0..4) and live $8BF below (x=0..8) and grass on right (x>=8)
-    in_sw = [[6] * 16 for _ in range(16)]
-    for y in range(16):
-        for x in range(16):
-            # Grass sits in top-right quadrant & upper rows; cliff rim curves from left (y=3..15) into bottom-left (x=0..8, y=15)
-            if x < 9:
-                # Left column connects cleanly to $8DA on left and $8BF below
-                if y < 3:
-                    in_sw[y][x] = live_8da[y][x]
-                elif x <= 6:
-                    in_sw[y][x] = live_8da[y][x]
-                elif x == 7:
-                    in_sw[y][x] = 2 if y >= 4 else 6
-                else:
-                    in_sw[y][x] = 1 if y >= 6 else (5 if y >= 4 else 6)
-            else:
-                # Right half is pure walkable grass meeting the right neighbor seamlessly!
-                in_sw[y][x] = 5 if (x == 9 and y >= 7) else 6
-    in_se = _hflip_grid(in_sw)
-
-    # Inner NE corner ($8F4 in-place fix: ALL 6 live Sky placements sit at U=0x8D7, R=0x87A, L=0x8D6, D=0x8D6):
-    # Only the TOP-RIGHT quadrant (x=8..15, y=0..5) holds the dark olive/brown cliff pocket joining 0x8D7 above
-    # and 0x87A to the right; left half (x=0..7) and bottom half (y>=6) are pure walkable grass — ZERO jutting lip!
-    in_ne = [[6] * 16 for _ in range(16)]
-    for y in range(16):
-        for x in range(16):
-            if x >= 8 and y < 7:
-                if y < 5:
-                    in_ne[y][x] = live_87a_top[y][x] if x >= 9 else (2 if y < 4 else 5)
-                elif y == 5:
-                    in_ne[y][x] = live_87a_top[y][x] if x >= 11 else (5 if x >= 9 else 6)
-                else:  # y == 6
-                    in_ne[y][x] = 5 if x >= 12 else 6
-            elif x == 7 and y < 4:
-                in_ne[y][x] = 5  # soft 1px grass-edge shadow against 0x8D7 cliff toe
-            else:
-                in_ne[y][x] = 6
-    # H-mirror of 0x8F4 (cliff pocket in TOP-LEFT x=0..7, y=0..5 joining 0x8BF above & 0x87A left;
-    # bound to MC_CLF_IN_NE for downstream autotiler compatibility as H-flip of 0x8F4).
-    in_nw = _hflip_grid(in_ne)
+    # Literal Capcom Minish Cap South Hyrule Field Grass Inside-SW corner (264,470)-(280,486) -> PAL_GRASS_CORNER_HI
+    # Rows 0..7 + TR/BR quadrants use native textured grass 0x14A0 (s2:$20 pal=5) so there is zero twig and zero flat-green box!
+    in_sw = _quantize_box_pal(im_shf, (264, 470, 280, 486), PAL_GRASS_CORNER_HI, allowed=[1, 2, 3, 5, 6])
 
     # 7. Clean Vertical & Horizontal Sky Cloud Bridges (for $85<->$8D, $86<->$8E, $85<->$86)
-    #    Extracted from Wind Tribe sandstone deck + cloud tufts underneath (Row 4 HI)
-    #    Vertical bridge L/M/R (walkable deck on inner columns, solid low stone rail on outer 4px)
     vbr_m = [[4 if ((x % 8 == 0) or (y % 8 == 0)) else 3 for x in range(16)] for y in range(16)]
     for y in range(16):
         for x in range(16):
@@ -954,7 +935,6 @@ def build_sheet_df(
             else:
                 vbr_l[y][x] = vbr_m[y][x]
 
-    # Horizontal scenic sky bridge (top rail + walkable deck + cloud-tuft bottom)
     hbr_top = [[0] * 16 for _ in range(16)]
     hbr_bot = [[0] * 16 for _ in range(16)]
     for y in range(16):
@@ -980,72 +960,31 @@ def build_sheet_df(
             elif y == 12:
                 hbr_bot[y][x] = 1
             else:
-                # Soft white/ice-blue cloud underside tufts beneath bridge!
-                hbr_bot[y][x] = 7 if (y == 13 and (x % 8 in (1, 2, 3, 4, 5, 6))) else (6 if (y == 14 and (x % 8 in (2, 3, 4, 5))) else 0)
+                hbr_bot[y][x] = 0
 
-    # Pack all tiles into $DF
+    # Pin exact bridge & bollard char slots ($18, $19, $1B, $1E, $26, $3E) so existing ROM bridges & $8C bollards stay invariant!
+    pk.pin_char(0x18, extract_8x8(vbr_l, 0, 0), "solid")
+    pk.pin_char(0x3E, extract_8x8(vbr_m, 0, 0), "walk")
+    pk.pin_char(0x19, extract_8x8(hbr_top, 0, 0), "solid")
+    pk.pin_char(0x1B, extract_8x8(hbr_bot, 0, 8), "solid")
+
     tiles: dict[str, list[int]] = {}
     in_place_fixes: dict[str, list[int]] = {}
 
     # In-place fixes (0 non-Sky users!)
-    # $7FF & $16E = exact clean H-mirror of $166 (NW lip: 1CB6 1CB6 4C6E 4C6F -> 1CB6 1CB6 0C6F 0C6E)
     in_place_fixes["0x7FF"] = [0x1CB6, 0x1CB6, 0x0C6F, 0x0C6E]
     in_place_fixes["0x16E"] = [0x1CB6, 0x1CB6, 0x0C6F, 0x0C6E]
-    # $8CE = exact clean H-mirror of $801 (NW corner: 8C72 4C77 0C4E 0C4D -> 0C77 CC72 4C4D 4C4E)
     in_place_fixes["0x8CE"] = [0x0C77, 0xCC72, 0x4C4D, 0x4C4E]
-    # $8DC = fixed Inner SW corner (Row 3 HI); $8F4 = fixed Inner NE corner (Row 3 HI: 6/6 live $8F4 sit at U=$8D7, R=$87A)
-    w_in_sw = pk.pack_tile16(in_sw, pal=3, quad_kinds=("solid", "walk", "solid", "walk"))
-    w_in_se = [w_in_sw[1] ^ 0x4000, w_in_sw[0] ^ 0x4000, w_in_sw[3] ^ 0x4000, w_in_sw[2] ^ 0x4000]
-    w_in_ne = pk.pack_tile16(in_ne, pal=3, quad_kinds=("walk", "solid", "walk", "walk"))
-    w_in_nw = [w_in_ne[1] ^ 0x4000, w_in_ne[0] ^ 0x4000, w_in_ne[3] ^ 0x4000, w_in_ne[2] ^ 0x4000]
-    in_place_fixes["0x8DC"] = w_in_sw
-    in_place_fixes["0x8F4"] = w_in_ne
 
-    tiles["MC_CLF_IN_SE"] = w_in_se
-    tiles["MC_CLF_IN_NE"] = w_in_nw  # H-flip of 0x8F4 (top-left pocket for U=$8BF, L=$87A; matches layout autotiler)
+    # $8DC = fixed Inside SW corner (literal South Hyrule Field q2 curve + 0x14A0 textured grass TL/TR/BR)
+    loc_sw_bl, hf2, vf2 = pk.alloc_char(extract_8x8(in_sw, 0, 8), "solid")
+    w_bl = tile_word(3, loc_sw_bl, 3, hf=hf2, vf=vf2)
+    in_place_fixes["0x8DC"] = [0x14A0, 0x14A0, w_bl, 0x14A0]
+    in_place_fixes["0x8D8"] = [0x14AC, 0x14A0, 0x14A0, 0x14A0]  # Pal 5 LOW grass lip (no 0x1416 pal5-HI blue/gold bleed!)
+    in_place_fixes["0x8F4"] = [0x14A0, 0x54AC, 0x14A0, 0x14A0]  # Clean NE grass lip matching H-mirror of 0x8D8
 
-    # Merged Cliff-into-Cloud Skirts (Row 4 HI, all solid)
-    w_sw = pk.pack_tile16(skirt_sw, pal=4, quad_kinds="solid")
-    tiles["MC_CLF_CLD_SW"] = w_sw
-    tiles["MC_CLF_CLD_SE"] = [w_sw[1] ^ 0x4000, w_sw[0] ^ 0x4000, w_sw[3] ^ 0x4000, w_sw[2] ^ 0x4000]
-    tiles["MC_CLF_CLD_S_A"] = pk.pack_tile16(skirt_s_a, pal=4, quad_kinds="solid")
-    tiles["MC_CLF_CLD_S_B"] = pk.pack_tile16(skirt_s_b, pal=4, quad_kinds="solid")
-    w_isw = pk.pack_tile16(skirt_in_sw, pal=4, quad_kinds="solid")
-    tiles["MC_CLF_CLD_IN_SW"] = w_isw
-    tiles["MC_CLF_CLD_IN_SE"] = [w_isw[1] ^ 0x4000, w_isw[0] ^ 0x4000, w_isw[3] ^ 0x4000, w_isw[2] ^ 0x4000]
-    w_abl = pk.pack_tile16(skirt_abut_l, pal=4, quad_kinds="solid")
-    tiles["MC_CLF_CLD_STAIR_L"] = w_abl
-    tiles["MC_CLF_CLD_STAIR_R"] = [w_abl[1] ^ 0x4000, w_abl[0] ^ 0x4000, w_abl[3] ^ 0x4000, w_abl[2] ^ 0x4000]
-
-    # Cumulus Cloud Belly Row (sits below the SOLID cliff-skirt row over open sky)
-    w_bl = pk.pack_tile16(belly_l, pal=4, quad_kinds="walk")
-    tiles["MC_CLD_BELLY_L"] = w_bl
-    tiles["MC_CLD_BELLY_R"] = [w_bl[1] ^ 0x4000, w_bl[0] ^ 0x4000, w_bl[3] ^ 0x4000, w_bl[2] ^ 0x4000]
-    tiles["MC_CLD_BELLY_M_A"] = pk.pack_tile16(belly_m_a, pal=4, quad_kinds="walk")
-    tiles["MC_CLD_BELLY_M_B"] = pk.pack_tile16(belly_m_b, pal=4, quad_kinds="walk")
-
-    # Sculpted Free-Floating Minish Cap Cumulus Clouds (decorative sky puffs, Row 4 HI)
-    w_cnw = pk.pack_tile16(cld_nw, pal=4, quad_kinds="walk")
-    w_cn = pk.pack_tile16(cld_n, pal=4, quad_kinds="walk")
-    w_cw = pk.pack_tile16(cld_w, pal=4, quad_kinds="walk")
-    w_cf = pk.pack_tile16(cld_fill, pal=4, quad_kinds="walk")
-    tiles["MC_CLD_NW"] = w_cnw
-    tiles["MC_CLD_N"] = w_cn
-    tiles["MC_CLD_NE"] = [w_cnw[1] ^ 0x4000, w_cnw[0] ^ 0x4000, w_cnw[3] ^ 0x4000, w_cnw[2] ^ 0x4000]
-    tiles["MC_CLD_W"] = w_cw
-    tiles["MC_CLD_FILL"] = w_cf
-    tiles["MC_CLD_E"] = [w_cw[1] ^ 0x4000, w_cw[0] ^ 0x4000, w_cw[3] ^ 0x4000, w_cw[2] ^ 0x4000]
-    tiles["MC_CLD_SW"] = w_bl
-    tiles["MC_CLD_S"] = tiles["MC_CLD_BELLY_M_A"]
-    tiles["MC_CLD_SE"] = tiles["MC_CLD_BELLY_R"]
-
-    # Cloud-Cradled Vertical Side Cliffs from MCGFX/Clouds1.png (Row 4 HI, solid)
-    w_swa = pk.pack_tile16(c1_side_w_a, pal=4, quad_kinds="solid")
-    w_swb = pk.pack_tile16(c1_side_w_b, pal=4, quad_kinds="solid")
-    tiles["MC_CLF_SIDE_W_A"] = w_swa
-    tiles["MC_CLF_SIDE_W_B"] = w_swb
-    tiles["MC_CLF_SIDE_E_A"] = [w_swa[1] ^ 0x4000, w_swa[0] ^ 0x4000, w_swa[3] ^ 0x4000, w_swa[2] ^ 0x4000]
-    tiles["MC_CLF_SIDE_E_B"] = [w_swb[1] ^ 0x4000, w_swb[0] ^ 0x4000, w_swb[3] ^ 0x4000, w_swb[2] ^ 0x4000]
+    tiles["MC_CLF_IN_SE"] = [0x14A0, 0x14A0, 0x14A0, w_bl ^ 0x4000]
+    tiles["MC_CLF_IN_NE"] = [0xCC46, 0xDC4C, 0x8C7D, 0x0C7C]  # Clean H-mirror of native 0x8D2 (0 extra chars!)
 
     # Clean Sky Bridges (Row 4 HI — walkable decks, solid side rails!)
     w_vbl = pk.pack_tile16(vbr_l, pal=4, quad_kinds=("solid", "walk", "solid", "walk"))
@@ -1055,8 +994,7 @@ def build_sheet_df(
     tiles["MC_BRIDGE_H_TOP"] = pk.pack_tile16(hbr_top, pal=4, quad_kinds=("solid", "solid", "walk", "walk"))
     tiles["MC_BRIDGE_H_BOT"] = pk.pack_tile16(hbr_bot, pal=4, quad_kinds=("walk", "walk", "solid", "solid"))
 
-    # Clean $8C Capcom Slim Cloud-Deck Bollard (ripped from Home of the Wind Tribe (10,13), Row 4 HI, solid)
-    # Kept in extra_reclaimed so all 149 existing Tile16 IDs stay 100% invariant!
+    # Clean $8C Capcom Slim Cloud-Deck Bollard ($1E, $26)
     wt_px = im_wt.convert("RGB").load()
     bollard_q = [[7] * 16 for _ in range(16)]
     bx0, by0 = 908 + 10 * 16, 760 + 13 * 16
@@ -1065,22 +1003,95 @@ def build_sheet_df(
             r, g, b = wt_px[bx0 + x, by0 + y]
             lum = 0.299 * r + 0.587 * g + 0.114 * b
             if lum < 65:
-                v = 1  # deep dark bollard outline
+                v = 1
             elif lum < 120:
-                v = 2  # warm wooden stake core
+                v = 2
             elif lum < 185:
-                v = 5  # soft cerulean cloud shadow around base
+                v = 5
             elif lum < 220:
-                v = 6  # pale ice-blue shadow edge
+                v = 6
             else:
-                v = 7  # snowy white cloud deck
+                v = 7
             bollard_q[y][x] = v
             bollard_q[y][15 - x] = v
+    pk.pin_char(0x1E, extract_8x8(bollard_q, 0, 0), "solid")
+    pk.pin_char(0x26, extract_8x8(bollard_q, 0, 8), "solid")
     extra_df_tiles = {
         "SKY8C_SLIM_BOLLARD": pk.pack_tile16(bollard_q, pal=4, quad_kinds="solid"),
     }
 
-    return pk, tiles, in_place_fixes, extra_df_tiles
+    # --- Synthesis Additions (allocated AFTER the 277 existing catalog tiles!) ---
+    synth_df: dict[str, list[int]] = {}
+
+    # 8a. Literal MCGFX/Clouds2.png Sandstone Deck & Spiral Ruin Pillars (Row 6 HI PAL_RAMP_B_SANDSTONE_HI)
+    # Consolidate C2_DECK_FLOOR to 2 chars (top 8px rows tiled cleanly) and keep C2_DECK_NW/SW walkable
+    # so $8D's ground Wind Crest dais corners have zero snags AND gDF frees 2 solid chars (24 solid free)!
+    c2_stone_allowed = [1, 2, 3, 4, 5, 7]
+    c2_floor = _quantize_box_pal(im_c2, (80, 192, 96, 208), PAL_RAMP_B_SANDSTONE_HI, allowed=c2_stone_allowed)
+    c2_floor_tiled = [c2_floor[y % 8][:] for y in range(16)]
+    synth_df["C2_DECK_FLOOR"] = pk.pack_tile16(c2_floor_tiled, pal=6, quad_kinds="walk")
+
+    c2_nw = _quantize_box_pal(im_c2, (64, 176, 80, 192), PAL_RAMP_B_SANDSTONE_HI, allowed=c2_stone_allowed, detect_mc_bg=True, bg_to=4)
+    c2_n = _quantize_box_pal(im_c2, (80, 176, 96, 192), PAL_RAMP_B_SANDSTONE_HI, allowed=c2_stone_allowed, detect_mc_bg=True, bg_to=4)
+    c2_w = _quantize_box_pal(im_c2, (64, 192, 80, 208), PAL_RAMP_B_SANDSTONE_HI, allowed=c2_stone_allowed, detect_mc_bg=True, bg_to=4)
+    c2_sw = _quantize_box_pal(im_c2, (64, 208, 80, 224), PAL_RAMP_B_SANDSTONE_HI, allowed=c2_stone_allowed, detect_mc_bg=True, bg_to=4)
+    c2_s = _quantize_box_pal(im_c2, (80, 208, 96, 224), PAL_RAMP_B_SANDSTONE_HI, allowed=c2_stone_allowed, detect_mc_bg=True, bg_to=4)
+    w_d_nw = pk.pack_tile16(c2_nw, pal=6, quad_kinds="walk")
+    w_d_w = pk.pack_tile16(c2_w, pal=6, quad_kinds="walk")
+    w_d_sw = pk.pack_tile16(c2_sw, pal=6, quad_kinds="walk")
+    synth_df["C2_DECK_NW"] = w_d_nw
+    synth_df["C2_DECK_NE"] = [w_d_nw[1] ^ 0x4000, w_d_nw[0] ^ 0x4000, w_d_nw[3] ^ 0x4000, w_d_nw[2] ^ 0x4000]
+    synth_df["C2_DECK_N"] = pk.pack_tile16(c2_n, pal=6, quad_kinds="walk")
+    synth_df["C2_DECK_W"] = w_d_w
+    synth_df["C2_DECK_E"] = [w_d_w[1] ^ 0x4000, w_d_w[0] ^ 0x4000, w_d_w[3] ^ 0x4000, w_d_w[2] ^ 0x4000]
+    synth_df["C2_DECK_SW"] = w_d_sw
+    synth_df["C2_DECK_SE"] = [w_d_sw[1] ^ 0x4000, w_d_sw[0] ^ 0x4000, w_d_sw[3] ^ 0x4000, w_d_sw[2] ^ 0x4000]
+    synth_df["C2_DECK_S"] = pk.pack_tile16(c2_s, pal=6, quad_kinds="walk")
+
+    # Fluted Spiral Pillar (Clouds2 (176,80)-(192,96) cap + symmetric shaft (184,96)-(192,112))
+    sp_top = _quantize_box_pal(im_c2, (176, 80, 192, 96), PAL_RAMP_B_SANDSTONE_HI, allowed=c2_stone_allowed, detect_mc_bg=True, bg_to=1)
+    sp_bot_r = _quantize_box_pal(im_c2, (184, 96, 192, 112), PAL_RAMP_B_SANDSTONE_HI, allowed=c2_stone_allowed, detect_mc_bg=True, bg_to=1)
+    sp_bot = [[sp_bot_r[y][7 - x] for x in range(8)] + sp_bot_r[y] for y in range(16)]
+    w_sp_top = pk.pack_tile16(sp_top, pal=6, quad_kinds="solid")
+    w_sp_bot = pk.pack_tile16(sp_bot, pal=6, quad_kinds="solid")
+    synth_df["MC_SPIRAL_PILLAR_TOP"] = w_sp_top
+    synth_df["MC_SPIRAL_PILLAR_BOT"] = w_sp_bot
+    synth_df["WT_SPIRAL_PILLAR_TOP"] = [(w & ~0x1C00) | (5 << 10) for w in w_sp_top]
+    synth_df["WT_SPIRAL_PILLAR_BOT"] = [(w & ~0x1C00) | (5 << 10) for w in w_sp_bot]
+
+    # 8c. Literal Meadow Flora (MCGFX/Field1.png (136..168,136)-(144) Meadow Blossoms & Daisies)
+    fld_px = im_fld.convert("RGB").load()
+    fld_ramp = {
+        (192, 232, 64): 6,   # exact $8C-$8F/$86 Sky grass #4A9C4A
+        (136, 200, 104): 5,  # crisp grass shadow #297B39
+        (248, 248, 248): 7,  # bright petal highlight #6AC55A
+        (248, 192, 104): 4,  # warm golden bud center #947B52
+    }
+
+    def _pack_field_8x8(bx: int, by: int) -> int:
+        grid = tuple(
+            tuple(
+                fld_ramp.get(fld_px[bx + x, by + y])
+                or fld_ramp[min(fld_ramp.keys(), key=lambda k: _color_dist(fld_px[bx + x, by + y], k))]
+                for x in range(8)
+            )
+            for y in range(8)
+        )
+        loc, hf, vf = pk.alloc_char(grid, "walk")
+        return tile_word(3, loc, 3, hf=hf, vf=vf)
+
+    w_bud = _pack_field_8x8(136, 136)
+    wd = _pack_field_8x8(144, 136)
+    w_bl_l = _pack_field_8x8(152, 136)
+    w_bl_r = _pack_field_8x8(160, 136)
+    # Keep w_bud packed so gDF.txt stays bit-exact; use walkable wd ($0FA=$00) instead of w_bud ($0F9=$64 solid).
+    synth_df["MC_SKY_SPROUT"] = [w_bl_l, w_bl_r, wd, wd ^ 0x4000]
+    synth_df["MC_MEADOW_DAISY"] = [wd, wd ^ 0x4000, wd ^ 0x8000, wd ^ 0xC000]
+
+    # 8d. Literal Core 7 MCGFX/Clouds1.png Cloud-Cliff Platforms (Row 4 HI PAL_CLOUD_CLIFF_HI, 24 solid chars!)
+    synth_df.update(_pack_clouds1_core7(im_c1, "C1_PLAT", CLOUDS1_MAP_DF_HI, pal=4, pk=pk))
+
+    return pk, tiles, in_place_fixes, extra_df_tiles, synth_df
 
 
 def build_sheet_e0(
@@ -1671,26 +1682,138 @@ def build_sheet_e1(
     tiles["WT_WIND_ALTAR_BR"] = [w_atl[3] ^ 0xC000, w_atl[2] ^ 0xC000, w_atl[1] ^ 0xC000, w_atl[0] ^ 0xC000]
     footprints["WT_WIND_ALTAR_2x2"] = [["WT_WIND_ALTAR_TL", "WT_WIND_ALTAR_TR"], ["WT_WIND_ALTAR_BL", "WT_WIND_ALTAR_BR"]]
 
+    # Candidate A v3 Combined ($85 Wind Tribe Tower overflow into unused solid Slot 4 locals)
+    v3_ge1_wt_cells: dict[int, tuple[str, ...]] = {
+        0x00: ("66622455", "22224555", "55555555", "55555555", "55555555", "55555555", "44444444", "44444444"),
+        0x01: ("33333444", "44443344", "33344344", "34344344", "34443343", "33333443", "44444443", "33333333"),
+        0x03: ("44444444", "44444444", "44444444", "44444333", "33333334", "34444444", "44443322", "44111111"),
+        0x04: ("55555555", "55555555", "55555555", "55555555", "55555555", "55555555", "44444444", "44444444"),
+        0x05: ("44444444", "44444444", "44444443", "33333333", "44444444", "44444433", "21111111", "11112211"),
+        0x06: ("44444444", "44444444", "33333333", "34444444", "44444444", "22111111", "11111111", "11122344"),
+        0x07: ("44444444", "44444444", "33333333", "44444444", "44444444", "11111111", "11111111", "44322111"),
+        0x08: ("77777777", "77777774", "77777774", "77777775", "77777775", "77777745", "77777755", "77777775"),
+        0x10: ("52243222", "55243223", "55243222", "55243333", "55243222", "55333333", "55555555", "55555555"),
+        0x11: ("77777775", "77777774", "77777777", "77777777", "77777777", "77777777", "77777777", "77777777"),
+        0x12: ("55555555", "44444444", "33333333", "73333333", "73333377", "77337777", "77777777", "77777777"),
+        0x13: ("55555555", "44444444", "33333333", "33337777", "33777777", "77777777", "77777777", "77777777"),
+        0x14: ("55555555", "44444444", "33333333", "77777333", "77777733", "77777777", "77777777", "77777777"),
+        0x15: ("14544444", "14444444", "12222222", "12222222", "21444444", "21433333", "51433444", "51433344"),
+        0x16: ("55555555", "44444444", "33333333", "33333333", "33333333", "77773337", "77777777", "77777777"),
+        0x17: ("51433334", "31343333", "31244444", "33144333", "44144344", "55144343", "55144244", "75144233"),
+        0x18: ("44444444", "44444444", "22222221", "22222221", "44444441", "33333341", "44444341", "44443341"),
+        0x19: ("44111111", "43121122", "11122122", "12222112", "11111113", "33333213", "44444213", "44444313"),
+        0x1A: ("44433341", "33333341", "44444441", "33333341", "44444341", "33333341", "44444341", "33333241"),
+        0x20: ("44444312", "33333321", "22222221", "11111111", "33333321", "33444431", "33555554", "33555555"),
+    }
+    for loc, rows in v3_ge1_wt_cells.items():
+        pk.tiles[loc] = tuple(tuple(int(ch) for ch in row) for row in rows)
+        pk.tile_kind[loc] = "solid"
+
     return pk, tiles, footprints
 
 
+def build_sheet_ee(
+    im_mw: Image.Image,
+) -> tuple[SheetPacker, dict[str, list[int]], dict[str, list[list[str]]]]:
+    """Build Sheet $EE (Slot 6 LOW on $86 Synthesis v2): Loomi Deepwood Shrine."""
+    pk = SheetPacker(
+        sheet_id=0xEE,
+        vram_slot=6,
+        solid_pool=SLOT6_SOLID,
+        walk_pool=SLOT6_WALKABLE,
+    )
+    mw = im_mw.convert("RGB")
+    crop = mw.crop((565, 1020, 613, 1116))
+    px = crop.load()
+
+    vis = [[False] * 48 for _ in range(96)]
+    q = deque()
+    for sx in range(48):
+        r, g, b = px[sx, 0]
+        if r >= 170 and g >= 225 and b >= 225:
+            q.append((sx, 0))
+            vis[0][sx] = True
+    while q:
+        x, y = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < 48 and 0 <= ny < 32 and not vis[ny][nx]:
+                r, g, b = px[nx, ny]
+                if r >= 170 and g >= 225 and b >= 225:
+                    vis[ny][nx] = True
+                    q.append((nx, ny))
+
+    pal4_rgb = [bgr555_to_rgb(w) for w in PAL_SHRINE_R4LO]
+    pal3_rgb = [bgr555_to_rgb(w) for w in PAL_SHRINE_R3LO]
+    tiles: dict[str, list[int]] = {}
+    left_half_rows: list[list[str]] = []
+
+    for ty in range(6):
+        row_names: list[str] = []
+        for tx in range(3):
+            if ty == 5 and tx in (0, 1):
+                row_names.append("NATIVE_0x08D6")
+                continue
+            words_cell: list[int] = []
+            for qi, (ox, oy) in enumerate(((0, 0), (8, 0), (0, 8), (8, 8))):
+                px0, py0 = tx * 16 + ox, ty * 16 + oy
+                if all(vis[py0 + yy][px0 + xx] for yy in range(8) for xx in range(8)):
+                    words_cell.append(0x14A0)
+                    continue
+                kind = "walk" if ((ty == 5) or (ty == 4 and tx == 2)) else "solid"
+                has_vis = any(vis[py0 + yy][px0 + xx] for yy in range(8) for xx in range(8))
+                if has_vis:
+                    pal_idx = 3
+                    blk = tuple(
+                        tuple(
+                            6 if vis[py0 + yy][px0 + xx]
+                            else min([2, 3, 4, 5], key=lambda i: _color_dist(px[px0 + xx, py0 + yy], pal3_rgb[i - 1]))
+                            for xx in range(8)
+                        )
+                        for yy in range(8)
+                    )
+                else:
+                    pal_idx = 4
+                    blk = tuple(
+                        tuple(
+                            min(range(1, 8), key=lambda i: _color_dist(px[px0 + xx, py0 + yy], pal4_rgb[i - 1]))
+                            for xx in range(8)
+                        )
+                        for yy in range(8)
+                    )
+                loc, hf, vf = pk.alloc_char(blk, kind)
+                words_cell.append(tile_word(6, loc, pal_idx, hf=hf, vf=vf))
+            tname = f"EE_SHRINE_R{ty}_C{tx}"
+            tiles[tname] = words_cell
+            row_names.append(tname)
+
+        right_names: list[str] = []
+        for tx_rev in (2, 1, 0):
+            src = row_names[tx_rev]
+            if src == "NATIVE_0x08D6":
+                right_names.append("NATIVE_0x08D6")
+            else:
+                sw = tiles[src]
+                rname = f"EE_SHRINE_R{ty}_C{5 - tx_rev}"
+                tiles[rname] = [
+                    (0x14A0 if sw[1] == 0x14A0 else sw[1] ^ 0x4000),
+                    (0x14A0 if sw[0] == 0x14A0 else sw[0] ^ 0x4000),
+                    (0x14A0 if sw[3] == 0x14A0 else sw[3] ^ 0x4000),
+                    (0x14A0 if sw[2] == 0x14A0 else sw[2] ^ 0x4000),
+                ]
+                right_names.append(rname)
+        left_half_rows.append(row_names + right_names)
+
+    return pk, tiles, {"LOOMI_DEEPWOOD_SHRINE_6x6": left_half_rows}
+
+
 def build_sheet_e2(
-    im_clouds1: Image.Image,
-    im_wt: Image.Image,
+    im_c1: Image.Image | None = None,
 ) -> tuple[SheetPacker, dict[str, list[int]], dict[str, list[list[str]]]]:
     """Build Sheet $E2 (Slot 7 LOW on $87 Aether Spire):
     HARDWARE GUARD: Locals $00..$1F copied VERBATIM from gF1.txt (anim=$59 owns
     $00..$1F at runtime!). ALL static $E2 art lives strictly in $20..$3F,
-    preserving $23 (void pit $20) and $27 (snow $EC1 walkable $00)!
-
-    Contains:
-      - $87 Merged Snow-Cliff-into-Cloud Bottom Skirts (Row 4 LO: exact $87 cliff
-        browns + snow #E6F6F6 + patched idx 7 #7BB4FF ice-blue cloud shadow!)
-      - $87 Cumulus Cloud Belly & Sculpted Cloud Corners (Anim $0A Row 7 LO)
-      - Fixed 4-Wide Aether Spire Grand Stairs (x=14..17, y=24..31):
-        Chunky cool slate-blue stone balustrades ($E2 Row 5 LO) paired with
-        crisp 3D warm sandstone treads ($EF Slot 5 Row 7 HI, char $169/$16A!)
-        per @aether-spire #12!
+    preserving $23 (void pit $20), $27 (snow [7] $00), and $2B (shared cloud shadow [5]).
     """
     preserve = set(range(0x00, 0x20)) | SLOT7_PRESERVED
     pk = SheetPacker(
@@ -1702,77 +1825,6 @@ def build_sheet_e2(
         preserve_locals=preserve,
     )
 
-    gf2 = _load_live_sheet("gF2.txt")
-    # Live $87 cliff bottom ($47F uses $F2 chars $0F/$10/$27/$29 with Row 3 LO: 2=#393118, 3=#4A4129, 4=#625A31)
-    # Note Row 4 LO on $87 has THE EXACT SAME 1..4 browns: 1=#292929, 2=#393118, 3=#4A4129, 4=#625A31, 5=#6A8383, 6=#E6F6F6, 7=#7BB4FF!
-    live87_47f = _compose_16x16(
-        _get_live_char(gf2, 0x0F, vf=True),
-        _get_live_char(gf2, 0x10, hf=True, vf=True),
-        _get_live_char(gf2, 0x27, vf=True),
-        _get_live_char(gf2, 0x29, hf=True, vf=True),
-    )
-    live87_46e = _compose_16x16(
-        _get_live_char(gf2, 0x21, vf=True),
-        _get_live_char(gf2, 0x10, hf=True, vf=True),
-        _get_live_char(gf2, 0x22, vf=True),
-        _get_live_char(gf2, 0x26, hf=True, vf=True),
-    )
-    c1_rock87 = quantize_patch(
-        im_clouds1, (0, 100, 16, 116), PAL_SPIRE_R4LO,
-        transparent_rgbs=[(32, 168, 24)], allowed_indices=[1, 2, 3, 4],
-    )
-    wt_rim87 = quantize_patch(
-        im_wt, (1003, 992, 1019, 1008), PAL_SPIRE_R4LO,
-        transparent_rgbs=[(0, 144, 0), (0, 0, 0)], allowed_indices=[6, 7],
-    )
-
-    rock87_m = [live87_47f[y][:] if y < 4 else c1_rock87[y][:] for y in range(16)]
-    rock87_sw = [live87_46e[y][:] if y < 5 else ([0 if live87_46e[y][x] == 0 else c1_rock87[y][x] for x in range(16)]) for y in range(16)]
-
-    # Note: In Row 4 LO, index 6 = #E6F6F6 (snow-white) and index 7 = #7BB4FF (ice-blue shadow!)
-    scallop_a = [10, 9, 8, 8, 8, 9, 10, 11, 10, 9, 8, 7, 7, 8, 9, 10]
-    scallop_b = [10, 11, 10, 9, 8, 7, 7, 8, 9, 10, 11, 10, 9, 8, 9, 10]
-    scallop_sw = [9, 8, 7, 7, 8, 9, 10, 9, 8, 8, 9, 10, 11, 10, 9, 10]
-
-    sp_skirt_a = _blend_cliff_into_cloud(
-        rock87_m, wt_rim87, scallop_a,
-        cloud_outline=1, cloud_shadow=7, cloud_mid=7, cloud_white=6, fade_top_to_rock=3,
-    )
-    sp_skirt_b = _blend_cliff_into_cloud(
-        rock87_m, wt_rim87, scallop_b,
-        cloud_outline=1, cloud_shadow=7, cloud_mid=7, cloud_white=6, fade_top_to_rock=3,
-    )
-    sp_skirt_sw = _blend_cliff_into_cloud(
-        rock87_sw, wt_rim87, scallop_sw,
-        cloud_outline=1, cloud_shadow=7, cloud_mid=7, cloud_white=6, left_curl=True, fade_top_to_rock=3,
-    )
-    # Trim any stray outer-bottom brown rock pixels on SW curl so snow-cliff merges cleanly into white ALTTP clouds
-    for y in range(10, 16):
-        for x in range(0, 4):
-            if sp_skirt_sw[y][x] in (1, 2, 3, 4):
-                sp_skirt_sw[y][x] = 6 if (x >= 1 and y < 14) else 0
-
-    # Compact cumulus belly (Row 7 LO Anim $0A: 4=#7BB4FF, 5=#ACDEFF, 6=#DEF6FF, 7=#FFFFFF!)
-    sp_belly_m = [[0] * 16 for _ in range(16)]
-    sp_belly_l = [[0] * 16 for _ in range(16)]
-    bot_m = [10, 11, 12, 13, 13, 12, 11, 10, 11, 12, 13, 14, 14, 13, 12, 10]
-    bot_l = [0, 0, 5, 7, 9, 10, 11, 12, 12, 11, 10, 11, 12, 13, 12, 10]
-    for x in range(16):
-        for y in range(16):
-            for g, bot in ((sp_belly_m, bot_m), (sp_belly_l, bot_l)):
-                b = bot[x]
-                if b == 0 or y >= b:
-                    g[y][x] = 0
-                elif y >= b - 2:
-                    g[y][x] = 4  # cerulean shadow
-                elif y >= b - 4:
-                    g[y][x] = 5  # pale ice blue
-                else:
-                    g[y][x] = 7  # snow white
-
-    # Fixed Aether Spire Grand Stairs Balustrades (Row 5 LO: 1=#292929, 2=#BDCDFF, 3=#FFFFFF, 4=#52626A, 5=#416A83, 6=#E6F6F6, 7=#94B4AC)
-    # Left 8px column = chunky carved slate-blue stone balustrade matching Aether Spire courtyard!
-    # Right 8px column in Tile16 uses existing $EF Slot 5 Row 7 HI warm sandstone horizontal steps ($169/$16A)!
     bal_top_l = [
         [1, 1, 1, 1, 1, 1, 1, 1],
         [1, 6, 6, 6, 6, 7, 4, 1],
@@ -1801,9 +1853,8 @@ def build_sheet_e2(
         [1, 6, 7, 7, 7, 4, 5, 1],
         [1, 7, 7, 4, 4, 5, 5, 1],
         [1, 4, 4, 5, 5, 5, 1, 1],
-        [2, 2, 1, 1, 1, 1, 2, 3],  # cloud-kissed stone plinth base!
+        [2, 2, 1, 1, 1, 1, 2, 3],
     ]
-    # Clean horizontal stone-and-sandstone step landing for $87 y=31 seam (Row 5 LO, walkable!)
     land_step = [
         [1, 1, 1, 1, 1, 1, 1, 1],
         [6, 6, 6, 6, 6, 6, 6, 7],
@@ -1812,12 +1863,21 @@ def build_sheet_e2(
         [1, 1, 1, 1, 1, 1, 1, 1],
         [6, 6, 6, 6, 6, 6, 6, 7],
         [7, 7, 7, 7, 7, 7, 7, 4],
-        [2, 2, 3, 3, 3, 2, 2, 2],  # crisp sky-frost landing matching $8F[0]!
+        [2, 2, 3, 3, 3, 2, 2, 2],
     ]
-    # Clean courtyard threshold joining $87 grey courtyard paving at y=24 into golden sandstone stairs!
     thresh_top = [
         [7, 7, 7, 7, 7, 7, 7, 4],
         [7, 6, 6, 6, 6, 6, 7, 4],
+        [4, 4, 4, 4, 4, 4, 4, 5],
+        [1, 1, 1, 1, 1, 1, 1, 1],
+        [6, 6, 6, 6, 6, 6, 6, 7],
+        [7, 7, 7, 7, 7, 7, 7, 4],
+        [4, 4, 4, 4, 4, 4, 4, 5],
+        [1, 1, 1, 1, 1, 1, 1, 1],
+    ]
+    step_mid = [
+        [6, 6, 6, 6, 6, 6, 6, 7],
+        [7, 7, 7, 7, 7, 7, 7, 4],
         [4, 4, 4, 4, 4, 4, 4, 5],
         [1, 1, 1, 1, 1, 1, 1, 1],
         [6, 6, 6, 6, 6, 6, 6, 7],
@@ -1829,47 +1889,29 @@ def build_sheet_e2(
     tiles: dict[str, list[int]] = {}
     footprints: dict[str, list[list[str]]] = {}
 
-    # Pack $87 cliff-to-cloud skirts (Row 4 LO, solid)
-    w_sp_sw = pk.pack_tile16(sp_skirt_sw, pal=4, quad_kinds="solid")
-    tiles["SPIRE_CLF_CLD_SW"] = w_sp_sw
-    tiles["SPIRE_CLF_CLD_SE"] = [w_sp_sw[1] ^ 0x4000, w_sp_sw[0] ^ 0x4000, w_sp_sw[3] ^ 0x4000, w_sp_sw[2] ^ 0x4000]
-    tiles["SPIRE_CLF_CLD_S_A"] = pk.pack_tile16(sp_skirt_a, pal=4, quad_kinds="solid")
-    tiles["SPIRE_CLF_CLD_S_B"] = pk.pack_tile16(sp_skirt_b, pal=4, quad_kinds="solid")
-
-    # Pack $87 cumulus belly (Anim $0A Row 7 LO, solid)
-    w_sbl = pk.pack_tile16(sp_belly_l, pal=7, quad_kinds="solid")
-    tiles["SPIRE_CLD_BELLY_L"] = w_sbl
-    tiles["SPIRE_CLD_BELLY_R"] = [w_sbl[1] ^ 0x4000, w_sbl[0] ^ 0x4000, w_sbl[3] ^ 0x4000, w_sbl[2] ^ 0x4000]
-    tiles["SPIRE_CLD_BELLY_M"] = pk.pack_tile16(sp_belly_m, pal=7, quad_kinds="solid")
-
-    # Pack $87 Aether Spire Grand Stairs (4-wide, x=14..17, y=24..31):
-    # Outer left/right 8px = slate-stone balustrade ($E2 Row 5 LO, solid);
-    # Inner 8px + middle 2 cols = warm golden-sandstone 3D horizontal steps ($EF Slot 5 ch=$169 Row 7 HI = 0x1D69, walkable!)
-    # Check SkyTileTypes[$169] = $00 (walkable)! Verified!
-    loc_btop, _, _ = pk.alloc_char(tuple(tuple(r) for r in bal_top_l), "solid")
-    loc_bmid, _, _ = pk.alloc_char(tuple(tuple(r) for r in bal_mid_l), "solid")
-    loc_bbot, _, _ = pk.alloc_char(tuple(tuple(r) for r in bal_bot_l), "solid")
-    loc_land, _, _ = pk.alloc_char(tuple(tuple(r) for r in land_step), "walk")
-    loc_thrs, _, _ = pk.alloc_char(tuple(tuple(r) for r in thresh_top), "walk")
+    loc_btop = pk.pin_char(0x3D, tuple(tuple(r) for r in bal_top_l), "solid")
+    loc_bmid = pk.pin_char(0x3E, tuple(tuple(r) for r in bal_mid_l), "solid")
+    loc_bbot = pk.pin_char(0x3F, tuple(tuple(r) for r in bal_bot_l), "solid")
+    loc_land = pk.pin_char(0x28, tuple(tuple(r) for r in land_step), "walk")
+    loc_thrs = pk.pin_char(0x29, tuple(tuple(r) for r in thresh_top), "walk")
+    loc_step = pk.pin_char(0x2A, tuple(tuple(r) for r in step_mid), "walk")
+    pk.pin_char(0x34, ((7,) * 8,) * 8, "solid")  # v3 ALTTP $59 solid sky-void cradle tile ($1F4)
 
     w_btop = tile_word(7, loc_btop, pal=5)
     w_bmid = tile_word(7, loc_bmid, pal=5)
     w_bbot = tile_word(7, loc_bbot, pal=5)
     w_land = tile_word(7, loc_land, pal=5)
     w_thrs = tile_word(7, loc_thrs, pal=5)
-    w_gold_step = 0x1D69  # Existing $EF Slot 5 local $29 (warm sandstone horizontal step, pal 7 HI, SkyTileTypes=$00!)
+    w_gold_step = tile_word(7, loc_step, pal=5)
 
-    # Top row (y=24): Slate post cap + courtyard-to-sandstone threshold
     tiles["SPIRE_STAIR_TOP_L"] = [w_btop, w_thrs, w_bmid, w_gold_step]
     tiles["SPIRE_STAIR_TOP_M"] = [w_thrs, w_thrs, w_gold_step, w_gold_step]
     tiles["SPIRE_STAIR_TOP_R"] = [w_thrs ^ 0x4000, w_btop ^ 0x4000, w_gold_step, w_bmid ^ 0x4000]
 
-    # Middle rows (y=25..30): Slate-stone balustrades flanking warm golden-sandstone horizontal steps!
     tiles["SPIRE_STAIR_MID_L"] = [w_bmid, w_gold_step, w_bmid, w_gold_step]
     tiles["SPIRE_STAIR_MID_M"] = [w_gold_step, w_gold_step, w_gold_step, w_gold_step]
     tiles["SPIRE_STAIR_MID_R"] = [w_gold_step, w_bmid ^ 0x4000, w_gold_step, w_bmid ^ 0x4000]
 
-    # Bottom landing row (y=31, seamless join into $8F north causeway!):
     tiles["SPIRE_STAIR_BOT_L"] = [w_bmid, w_gold_step, w_bbot, w_land]
     tiles["SPIRE_STAIR_BOT_M"] = [w_gold_step, w_gold_step, w_land, w_land]
     tiles["SPIRE_STAIR_BOT_R"] = [w_gold_step, w_bmid ^ 0x4000, w_land, w_bbot ^ 0x4000]
@@ -1911,6 +1953,50 @@ SAFE_FREE_TILE16_POOL: list[int] = [
     0xEDD, 0xEDE, 0xEDF, 0xEE0, 0xEE1, 0xEE2, 0x8E4, 0x8F8, 0x90F, 0x913,
     0x91F, 0x921, 0x85D, 0x86C, 0x7B2, 0x7B4, 0x549, 0x527, 0x4FF, 0x4F6,
     0x3E0, 0x16A, 0x11B,
+]
+
+# Reserved Map $94 23-Tile16 vanilla 0x95 blockset slots
+# + 3 pre_fy Sky cliff-foot clones (0x6E0..0x6E2) + native $87 snow-crag slots + 0x196/0x46E/0x47F/0x529.
+CLOUD95_RESERVED_TILE16_IDS: frozenset[int] = frozenset({
+    0x07D, 0x0C1, 0x0D0, 0x0E7, 0x0F8, 0x0FD, 0x105, 0x10D, 0x118, 0x119,
+    0x15F, 0x161, 0x16A, 0x326, 0x3CE, 0x3D0, 0x3DF, 0x3E0, 0x668, 0x669, 0x66A, 0x66C, 0x800,
+    0x6E0, 0x6E1, 0x6E2,
+})
+
+PROTECTED_C3A3DE2F_TILE16_IDS: frozenset[int] = frozenset({
+    # Live 9146c52d / c3a3de2f changed / non-Sky used slots + native $87 snow-crag borders preserved untouched:
+    0x11E, 0x166, 0x167, 0x16E, 0x176, 0x17F, 0x196, 0x1C4, 0x1C5, 0x1D5, 0x1D8,
+    0x3C1, 0x3C2, 0x3C5, 0x3C6, 0x3DC, 0x3DE, 0x424,
+    0x46E, 0x47F, 0x502, 0x503, 0x504, 0x519, 0x525, 0x529, 0x54A, 0x54B, 0xD3C,
+    0x56B, 0x5CC, 0x5CD, 0x604, 0x606, 0x608, 0x663, 0x664, 0x673, 0x6EE, 0x7A1,
+    0x74D, 0x74E, 0x74F, 0x750, 0x751, 0x753, 0x755, 0x759, 0x75A, 0x75B, 0x75C,
+    0x75F, 0x763, 0x764,
+})
+
+# Purged procedural cloud skirts, bellies & free-floating cloud blobs (reclaimed cleanly,
+# while excluding non-Sky-repurposed slots $C9C/$C9D/$CC9/$CED/$CEE/$CF1 and $ABC..$B0C on 9146c52d).
+PURGED_CLOUD_TILE16_IDS: frozenset[int] = frozenset({
+    0xC06, 0xC6B, 0xC6D, 0xC6E, 0xC93, 0xC94, 0xC9C, 0xC9D,
+    0xC9F, 0xCA4, 0xCAF, 0xCB4, 0xCB5, 0xCC9, 0xCD6, 0xCD8,
+    0xCDD, 0xCE0, 0xCE1, 0xCE2, 0xCE3, 0xCED, 0xCEE, 0xCF0, 0xCF1,
+    0xABC, 0xABF, 0xACB, 0xAE9, 0xB03, 0xB0C, 0xB84,
+})
+
+# Verified free global Tile16 slots on live 9146c52d
+# (0 non-Sky users, 0 pins, 0 overlays, 0 $94 overlap, 0 $87 snow-crag/retained overlap):
+SYNTHESIS_FREE_TILE16_POOL: list[int] = [
+    # 26 slots for synth_cloud_cliffs_df:
+    0x325, 0x421, 0x54E, 0x58A, 0x752, 0x754, 0x756, 0x758, 0x760, 0x76A,
+    0x7A0, 0x7C6, 0x7C7, 0x7F1, 0x7F2, 0x7F7, 0x7F9, 0x7FA, 0x7FB, 0x7FD,
+    0x7FE, 0x8C5, 0x8D0, 0x8EE, 0xC06, 0xC6B,
+    # 1 slot for C1_CLOUD_DECK_FLOOR (always 0xC93):
+    0xC93,
+    # 32 slots for optional Synthesis v2 deepwood_shrine_ee + headroom:
+    0xC6D, 0xC6E, 0xC94, 0xC9F, 0xCA4, 0xCAF, 0xCB4, 0xCB5, 0xCD6, 0xCD8,
+    0xCDD, 0xCE0, 0xCE1, 0xCE2, 0xCE3, 0xCF0, 0xB84, 0xDB0, 0xDB1, 0xDB4,
+    0xF8E, 0xF8F, 0xF90, 0xF91, 0xF92, 0xF93, 0xF94, 0xF95, 0xF96, 0xF97,
+    0xF98, 0xF99, 0xF9A, 0xF9B, 0xF9C, 0xF9D, 0xF9E, 0xF9F, 0xFA0, 0xFA1,
+    0xFA2, 0xFA3, 0xFA4, 0xFA5, 0xFA6, 0xFA9,
 ]
 
 
@@ -2066,9 +2152,12 @@ def build_aeranima_sheets_ea_fd_fe(
                 continue
             vram_ch = sl * 64 + loc
             tt = sky_tt[vram_ch]
-            # $16C/$16D are solid ($01) for 0x317 north Sky bridge rails; preserve their
-            # rem_pool upper-crown tail position (past walk_keys=5) so $EA/$FD/$FE stay bit-exact.
-            if tt == 0x00 or vram_ch in (0x16C, 0x16D):
+            # $16C/$16D are solid ($01) for 0x317 north Sky bridge rails; $0DC/$0E0/$0E1/$0E3/
+            # $0EC-$0EF/$176 preserve their pre-$87-lintel rem_pool position so $EA/$FD/$FE &
+            # 0x131..0x69E stay bit-identical to baseline 9146c52d while lintels stay solid.
+            if tt == 0x00 or vram_ch in (
+                0x16C, 0x16D, 0x0DC, 0x0E0, 0x0E1, 0x0E3, 0x0EC, 0x0ED, 0x0EE, 0x0EF, 0x176,
+            ):
                 free_walk.append((sl, loc, vram_ch))
             elif tt in (0x01, 0x02):
                 free_solid.append((sl, loc, vram_ch))
@@ -2318,6 +2407,10 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
                 for y in range(16):
                     if grid[y] != gf1[y]:
                         raise ValueError("gE2_editable.png modified anim=$59 region ($00..$1F / rows 0..15)!")
+                for keep in sorted(SLOT7_PRESERVED):
+                    cx, cy = (keep % 16) * 8, (keep // 16) * 8
+                    if [grid[cy + y][cx : cx + 8] for y in range(8)] != [gf1[cy + y][cx : cx + 8] for y in range(8)]:
+                        raise ValueError(f"gE2_editable.png modified preserved gF1 local 0x{keep:02X}!")
             raw_3bpp = sheet_codec.grid_to_sheet(grid)
             new_sha = hashlib.sha256(raw_3bpp).hexdigest()
             txt_p.write_text(sheet_codec.grid_to_text(grid), encoding="utf-8")
@@ -2326,31 +2419,26 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
         return {"mode": "from_png", "sheets": list(cat["sheets"].keys())}
 
     im_clouds1 = Image.open(DONOR_CLOUDS1)
+    im_clouds2 = Image.open(DONOR_CLOUDS2)
+    im_field1 = Image.open(DONOR_FIELD1)
     im_mv11 = Image.open(DONOR_MV11)
     im_wt = Image.open(DONOR_WIND_TRIBE)
     im_mv = Image.open(DONOR_MINISH_VILLAGE)
     im_shrine = Image.open(DONOR_WIND_SHRINE)
 
-    pk_df, tiles_df, fixes_df, extra_df_tiles = build_sheet_df(im_clouds1, im_wt)
+    pk_df, tiles_df, fixes_df, extra_df_tiles, synth_df_tiles = build_sheet_df(
+        im_wt, Image.open(DONOR_SOUTH_HYRULE_FIELD), im_clouds1, im_clouds2, im_field1
+    )
     pk_e0, tiles_e0, fp_e0 = build_sheet_e0(im_mv11, im_mv)
     pk_e1, tiles_e1, fp_e1 = build_sheet_e1(im_clouds1, im_wt, im_shrine)
-    pk_e2, tiles_e2, fp_e2 = build_sheet_e2(im_clouds1, im_wt)
+    pk_e2, tiles_e2, fp_e2 = build_sheet_e2(im_clouds1)
     pk_ea, pk_fd, pk_fe, aera_tiles, aera_fp_matrix, aera_stats = build_aeranima_sheets_ea_fd_fe(DONOR_CASTLE2)
 
-    # Zero-new-char 2x2 symmetric Capcom Cloud-Drop Warp Hole (composed from live gF1 0xECF/0xED3!)
-    w_w2_tl = [0x1DE9, 0x1DEA, 0x1DED, 0x1DF7]
-    sky8c_warp2_tiles = {
-        "SKY8C_WARP_2x2_TL": w_w2_tl,
-        "SKY8C_WARP_2x2_TR": [w_w2_tl[1] ^ 0x4000, w_w2_tl[0] ^ 0x4000, w_w2_tl[3] ^ 0x4000, w_w2_tl[2] ^ 0x4000],
-        "SKY8C_WARP_2x2_BL": [w_w2_tl[2] ^ 0x8000, w_w2_tl[3] ^ 0x8000, w_w2_tl[0] ^ 0x8000, w_w2_tl[1] ^ 0x8000],
-        "SKY8C_WARP_2x2_BR": [w_w2_tl[3] ^ 0xC000, w_w2_tl[2] ^ 0xC000, w_w2_tl[1] ^ 0xC000, w_w2_tl[0] ^ 0xC000],
-    }
-
     packers = [
-        ("0xDF", pk_df, PAL_CLOUD_CLIFF_HI, True, "Shared Sky Minish Cap Cloud-Cradled Cliffs, Merged Skirts, Fixed Corners, Sky Bridges & $8C Slim Bollard (Slot 3 HIGH)"),
+        ("0xDF", pk_df, PAL_CLOUD_CLIFF_HI, True, "Shared Sky Minish Cap Cliffs, Cloud-Cliff Platforms, Decks, Pillars, Flora & Bridges (Slot 3 HIGH)"),
         ("0xE0", pk_e0, PAL_LOOMI_AZURE_HI, True, "Dedicated Loomi Homes / Minish Sky-Village Cottages, Pot House & Clover Garden (Slot 4 HIGH, $86)"),
         ("0xE1", pk_e1, PAL_WT_SANDSTONE_HI, True, "Dedicated Wind Tribe Temple Facade, Portal, Cloud Base & Stepped Basin Kit (Slot 4 HIGH, $84+$85)"),
-        ("0xE2", pk_e2, PAL_SPIRE_R4LO, False, "$87 Aether Spire Cloud-Cradled Snow-Cliff Skirts & Fixed South Stairs (Slot 7 LOW $20..$3F, anim=$59 safe)"),
+        ("0xE2", pk_e2, PAL_SPIRE_R4LO, False, "$87 Aether Spire Fixed South Stairs & Shared Cloud Shadow $2B (Slot 7 LOW $20..$3F, anim=$59 safe)"),
         ("0xEA", pk_ea, PAL_AERA_BEATEN_R5HI, True, "$87 Monumental Grand-Stair Aeranima Tower HI Bank A + 10 retained $ED locals (Slot 3 HIGH, $87-only)"),
         ("0xFD", pk_fd, PAL_AERA_BEATEN_R5HI, True, "$87 Monumental Grand-Stair Aeranima Tower HI Bank B (Slot 4 HIGH, $87-only)"),
         ("0xFE", pk_fe, PAL_AERA_BEATEN_R4HI, True, "$87 Monumental Grand-Stair Aeranima Tower HI Bank C + 7 retained $EF locals (Slot 5 HIGH, $87-only)"),
@@ -2359,9 +2447,16 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
     # Check Tile16 pins file (3-char hex keys under "tile16") to guarantee 0 conflicts
     pins_data = json.loads((ROOT / "Data" / "tile16_pins.json").read_text(encoding="utf-8"))
     pinned = {int(k, 16) for k in pins_data.get("tile16", {})}
-    forbidden = set(range(0xD28, 0xD37)) | set(range(0xEB1, 0xED8)) | pinned
-    pool_global = [tid for tid in SAFE_FREE_TILE16_POOL if tid not in forbidden]
+    forbidden = (
+        set(range(0xD28, 0xD37))
+        | set(range(0xEB1, 0xED8))
+        | pinned
+        | CLOUD95_RESERVED_TILE16_IDS
+        | PROTECTED_C3A3DE2F_TILE16_IDS
+    )
+    pool_global = [tid for tid in SAFE_FREE_TILE16_POOL if tid not in forbidden and tid not in PURGED_CLOUD_TILE16_IDS]
     pool_reclaimed_87 = [tid for tid in RECLAIMED_87_EXCL_TILE16_POOL if tid not in forbidden]
+    pool_synth = [tid for tid in SYNTHESIS_FREE_TILE16_POOL if tid not in forbidden]
 
     tile_entries: list[dict[str, Any]] = []
     name_to_tid: dict[str, str] = {}
@@ -2372,12 +2467,24 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
         mapping: dict[str, list[int]],
         *,
         use_reclaimed_87: bool = False,
+        use_synth: bool = False,
     ) -> None:
-        src_pool = pool_reclaimed_87 if use_reclaimed_87 else pool_global
         for tname, words in mapping.items():
-            if not src_pool:
-                raise RuntimeError(f"Exhausted Tile16 pool ({'reclaimed_87' if use_reclaimed_87 else 'global'}) at {tname}")
-            tid = src_pool.pop(0)
+            if use_reclaimed_87:
+                if not pool_reclaimed_87:
+                    raise RuntimeError(f"Exhausted Tile16 pool (reclaimed_87) at {tname}")
+                tid = pool_reclaimed_87.pop(0)
+            elif use_synth:
+                if pool_synth:
+                    tid = pool_synth.pop(0)
+                elif pool_global:
+                    tid = pool_global.pop(0)
+                else:
+                    raise RuntimeError(f"Exhausted Tile16 pool (synth+global) at {tname}")
+            else:
+                if not pool_global:
+                    raise RuntimeError(f"Exhausted Tile16 pool (global) at {tname}")
+                tid = pool_global.pop(0)
             tid_hex = f"0x{tid:03X}"
             name_to_tid[tname] = tid_hex
             entry: dict[str, Any] = {
@@ -2391,14 +2498,16 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
                 entry["reclaimed_from_map"] = "0x87"
             tile_entries.append(entry)
 
-    # First 149 entries keep 100% EXACT unchanged global Tile16 IDs for downstream compatibility!
+    # First group keeps exact unchanged global Tile16 IDs for kept tiles
     add_group("cloud_cliffs_df", "0xDF", tiles_df)
     add_group("loomi_homes_e0", "0xE0", tiles_e0)
     add_group("wind_tribe_temple_e1", "0xE1", tiles_e1)
     add_group("aether_spire_e2", "0xE2", tiles_e2)
-    # Next 160 entries reclaim strictly $87-EXCLUSIVE legacy church Tile16s (0 global free Tile16s consumed!)
     add_group("aeranima_tower_87", "0xEA/0xFD/0xFE", aera_tiles, use_reclaimed_87=True)
-    add_group("sky8c_sanctuary_helpers", "0xDF/0xF1", {**extra_df_tiles, **sky8c_warp2_tiles}, use_reclaimed_87=True)
+    add_group("sky8c_sanctuary_helpers", "0xDF", extra_df_tiles, use_reclaimed_87=True)
+    add_group("synth_cloud_cliffs_df", "0xDF", synth_df_tiles, use_synth=True)
+    # C1_CLOUD_DECK_FLOOR uses gF1 free mutually-unused locals $25,$26,$35,$36 -> 0x1DE5..0x1DF6 (gF0 stays untouched!)
+    add_group("cloud_deck_f1", "0xF1", {"C1_CLOUD_DECK_FLOOR": [0x1DE5, 0x1DE6, 0x1DF5, 0x1DF6]}, use_synth=True)
 
     # Build resolved footprints with both names AND hex Tile16 IDs for @sky-islands-layout
     def resolve_cell_tid(name: str) -> str:
@@ -2411,11 +2520,13 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
         **fp_e0,
         **fp_e1,
         **fp_e2,
-        "AERANIMA_TOWER_12x18": aera_fp_matrix,
-        "SKY8C_WARP_HOLE_2x2": [
-            ["SKY8C_WARP_2x2_TL", "SKY8C_WARP_2x2_TR"],
-            ["SKY8C_WARP_2x2_BL", "SKY8C_WARP_2x2_BR"],
+        "C1_CLOUD_PLATFORM_5x4": [
+            ["C1_PLAT_NW", "C1_PLAT_N", "C1_PLAT_N", "C1_PLAT_N", "C1_PLAT_NE"],
+            ["C1_PLAT_W", "C1_CLOUD_DECK_FLOOR", "C1_CLOUD_DECK_FLOOR", "C1_CLOUD_DECK_FLOOR", "C1_PLAT_E"],
+            ["C1_PLAT_SW_TOP", "C1_PLAT_S_TOP", "C1_PLAT_S_TOP", "C1_PLAT_S_TOP", "C1_PLAT_SE_TOP"],
+            ["C1_PLAT_SW_BOT", "C1_PLAT_S_BOT", "C1_PLAT_S_BOT", "C1_PLAT_S_BOT", "C1_PLAT_SE_BOT"],
         ],
+        "AERANIMA_TOWER_12x18": aera_fp_matrix,
         "SKY8C_WARP_HOLE_3x3": [
             ["NATIVE_0xECF", "NATIVE_0xED0", "NATIVE_0xED1"],
             ["NATIVE_0xED2", "NATIVE_0xED3", "NATIVE_0xED4"],
@@ -2479,6 +2590,7 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
     companions = {
         "gDF_corners_grass.pal": make_pal_bytes(PAL_GRASS_CORNER_HI, high_half=True),
         "gDF_corners_snow.pal": make_pal_bytes(PAL_SNOW_CORNER_HI, high_half=True),
+        "gDF_sandstone.pal": make_pal_bytes(PAL_RAMP_B_SANDSTONE_HI, high_half=True),
         "gE0_coral.pal": make_pal_bytes(PAL_LOOMI_CORAL_HI, high_half=True),
         "gE0_mint.pal": make_pal_bytes(PAL_LOOMI_MINT_HI, high_half=True),
         "gE1_stone_azure.pal": make_pal_bytes(PAL_WT_STONE_AZURE_HI, high_half=True),
@@ -2582,17 +2694,9 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
             },
             "main_09_wind_tribe": {
                 "pc": "0x22F4D2",
-                "clone_from_pc": "0x22F446",
+                "clone_from_pc": "0x22F400",
                 "words": 35,
-                "patch_words": {
-                    "12": "0x7FFF",
-                    "20": "0x7ECF",
-                    "24": "0x7FFF",
-                    "25": "0x7FDB",
-                    "26": "0x7FFF",
-                    "27": "0x7F77",
-                },
-                "why": "Clones Main $07 into Bank $45 Main $09 for Wind Tribe Temple Island ($84+$85) with clean snow-white cliff rims",
+                "why": "Clones Main $06 (lush Sky Island grass & olive cliff browns, removing snow slivers) into Bank $45 Main $09 for Wind Tribe Acropolis ($84+$85)",
             },
             "aux1_20_loomi": {
                 "pc": "0x22FAF8",
@@ -2616,9 +2720,9 @@ def build_all(*, from_png: bool = False, check_only: bool = False) -> dict[str, 
                 "words": 21,
                 "patch_slice": {
                     "start": 7,
-                    "values": [f"0x{w:04X}" for w in (PAL_SNOW_CORNER_HI + PAL_CLOUD_CLIFF_HI)],
+                    "values": [f"0x{w:04X}" for w in (PAL_GRASS_CORNER_HI + PAL_CLOUD_CLIFF_HI)],
                 },
-                "why": "Wind Tribe Temple Island ($84+$85) Aux1 $22: Row 3 HI Snow-Cliff Corners + Row 4 HI Minish Cap Cloud-Cliff Merge",
+                "why": "Wind Tribe Acropolis ($84+$85) Aux1 $22: Row 3 HI Grass-Cliff Corners + Row 4 HI Minish Cap Cloud-Cliff Merge",
             },
             "aux2_23_wind_tribe": {
                 "pc": "0x22FB76",

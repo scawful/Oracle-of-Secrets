@@ -1,9 +1,12 @@
 ; Crumble Floor Room Tag
 
+; Tag slots are 4 bytes each. A JSL+RTS here would spill the RTS into
+; $01CC0C, which is tag $35 (Song of Secrets, Items/song_secrets_stone.asm).
+; A 4-byte JML keeps $01CC0C owned by tag $35 alone.
 pushpc
-org $01CC08 ; Holes3 / tag $34 ; @hook module=Dungeons name=CrumbleFloor
-JSL CrumbleFloorTag_ThinIceEntry
-RTS
+org $01CC08 ; Holes3 / tag $34 ; @hook module=Dungeons name=CrumbleFloor kind=jml target=CrumbleFloorTag_Dispatch
+JML CrumbleFloorTag_Dispatch
+assert pc() == $01CC0C, "Crumble tag $34 hook must stay inside its 4-byte slot"
 pullpc
 
 ; check under link feet what tile he is standing on
@@ -196,6 +199,14 @@ CrumbleFloorTag_ThinIceEntry:
   JSR ThinIce_TickFuses
   SEP #$30
   RTL
+}
+
+; Tag $34 slot entry ($01CC08 JML). The native tag dispatcher JSR'd into the
+; slot, so return through RoomTag_Return ($01CC5A, RTS) in bank $01.
+CrumbleFloorTag_Dispatch:
+{
+  JSL CrumbleFloorTag_ThinIceEntry
+  JML $01CC5A
 }
 
 ; Crack the ice cell Link just stepped off and start its fuse.
