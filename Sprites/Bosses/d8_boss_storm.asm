@@ -129,6 +129,54 @@ Manta_EclReflectFx_Long:
 }
 
 ; ---------------------------------------------------------
+; Cloud pad footing (Manta_UpdateRidePhysics step 3). Link stands with his
+; feet in the pad's white top (no hover): on while his centre is within
+; !Pad_HalfW of its X and 0..!Pad_TopY px above its Y, so he falls once his
+; feet pass the top's edge (never on the blue cliff or the air beside it).
+; In: $00/$02 = Link's centre (X+8, Y+12). M=8. Carry set = on the pad.
+; ---------------------------------------------------------
+Manta_PadStand_Long:
+{
+  REP #$20
+  LDA.b $00 : SEC : SBC.l Manta_CloudPadX : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #!Pad_HalfW+1 : BCS .off
+  LDA.b $02 : CLC : ADC.w #!Pad_TopY : SEC : SBC.l Manta_CloudPadY
+  CMP.w #!Pad_TopY+1 : BCS .off
+  SEP #$20
+  LDA.b #$03 : STA.l Manta_RideState
+  STZ.b $24                            ; feet on the top (no hover)
+  LDA.l Manta_AirFrom : BEQ +          ; landed from a Manta (a Cape jump)
+    LDA.b #$21 : STA.w $012F
+  +
+  JSL Manta_WriteGroundBlock|$800000
+  SEC
+  RTL
+  .off
+  SEP #$20
+  CLC
+  RTL
+}
+
+; Link in the air over the pad's top (a Cape jump or glide): the pad's updraft
+; boosts the glide, as a wing draft does. M=8 X=8 in/out; keeps X/Y.
+Manta_PadAirBoost_Long:
+{
+  REP #$20
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_CloudPadX
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #!Pad_HalfW+1 : BCS .out
+  LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY : SEC : SBC.l Manta_CloudPadY
+  CMP.w #!Pad_TopY+1 : BCS .out
+  SEP #$20
+  if defined("ROCS_CAPE_MANTLE_TAG_DEFINED")
+    JSL RocsCape_ApplyUpdraftBoost|$800000
+  endif
+  .out
+  SEP #$20
+  RTL
+}
+
+; ---------------------------------------------------------
 ; Storm strike (stage 2, moved from d8_boss_ground.asm). The Mother calls
 ; lightning onto the spot where Link stands on a Manta's back; the markers
 ; ride that Manta, so walking off the spot (or a Roc's Cape jump/glide)

@@ -13,6 +13,13 @@
 ; follows him; open sky is a native pit fall. M=8 X=8 on entry and exit.
 ; ---------------------------------------------------------
 
+; Cloud pad footing (rev 3 art: white top rows Y-11..Y+8 of Manta_CloudPadY,
+; blue cliff below). Link's feet ($20+20) stand on it while his centre
+; ($22+8, $20+12) is within !Pad_HalfW of the pad's X and 0..!Pad_TopY px
+; above its Y (feet Y-10..Y+8).
+!Pad_HalfW = 20
+!Pad_TopY  = 18
+
 ; Writes the 4x4 floor patch at Link's feet and remembers its offset.
 Manta_WriteGroundBlock:
 {
@@ -57,7 +64,7 @@ Manta_FillBlock4x4:
   RTS
 }
 
-; Both Mantas are down: the 64x32 Sanctuary Cloud becomes Link's only ground.
+; Both Mantas are down: the 64x48 Sanctuary Cloud becomes Link's only ground.
 ; Floor = 8 columns x 4 rows under the cloud art (X-24..X+40, Y+8..Y+40).
 Manta_RaiseSanctuaryIsland:
 {
@@ -119,7 +126,7 @@ Manta_RespawnOnCarrier:
   .pad
   REP #$20
   LDA.l Manta_CloudPadX : SEC : SBC.w #$0008 : STA.b $22
-  LDA.l Manta_CloudPadY : SEC : SBC.w #$000C : STA.b $20
+  LDA.l Manta_CloudPadY : SEC : SBC.w #$0016 : STA.b $20 ; feet ($20+20) mid white top
   .hop
   SEP #$20
   STZ.b $24                            ; set down on the back (no hop: a hop could land in open sky)
@@ -833,8 +840,8 @@ Manta_PadUpdate_Long:
   RTL
 }
 
-; Link on the pad (standing or in its updraft bounce) moves with its bob, so
-; its footing (|dx| <= 22, |dy| <= 18 in Manta_UpdateRidePhysics) and the drawn
+; Link on the pad (standing or in a Cape jump over it) moves with its bob, so
+; its footing (Manta_PadStand_Long, d8_boss_storm.asm) and the drawn
 ; pad stay under him; before, a rider off its centre was left behind by the
 ; +-11 px bob and fell through. Not on a Manta, not falling, and only a bob
 ; step (a jump to a new anchor is not carried). In: $04/$06 = the pad's X/Y
@@ -845,9 +852,9 @@ Manta_PadCarry:
   LDA.b $5B : BNE .out
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $04 : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #23 : BCS .out16
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $06 : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #19 : BCS .out16
+  CMP.w #!Pad_HalfW+3 : BCS .out16
+  LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY+2 : SEC : SBC.b $06 ; footing rows + 2 px either way
+  CMP.w #!Pad_TopY+5 : BCS .out16
   LDA.l Manta_CloudPadX : SEC : SBC.b $04 : STA.b $04
   CLC : ADC.w #$0002 : CMP.w #$0005 : BCS .out16
   LDA.l Manta_CloudPadY : SEC : SBC.b $06 : STA.b $06
@@ -885,8 +892,10 @@ Manta_PadVisible_Long:
   RTL
 }
 
-Manta_PadAnchorX: dw $002C, $00D0, $00D4
-Manta_PadAnchorY: dw $00A4, $0034, $00A4
+; Inset so every white-top edge (+-11 px bob) stays inside Link's viewport
+; clamp (centre X 28..236, Y 40..208): he can walk off each side and fall.
+Manta_PadAnchorX: dw $0040, $00C8, $00C8
+Manta_PadAnchorY: dw $00A4, $004C, $00A4
 
 ; ---------------------------------------------------------
 ; Cast per stage: each stage has its own effects, so the screen stays readable

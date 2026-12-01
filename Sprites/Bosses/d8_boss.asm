@@ -25,7 +25,7 @@
 ;     boss writes a floor patch under Link while he is carried, so open sky
 ;     (background clouds included) is a native pit fall (1 heart, room pit
 ;     rule) and Link respawns on the Mother's back.
-;   - Victory: defeating both Mantas leaves Link on the 64x32 golden Sanctuary
+;   - Victory: defeating both Mantas leaves Link on the 64x48 golden Sanctuary
 ;     Cloud (a floor island). The Mother flickers and sinks through the clouds,
 ;     the heart container and the 8th Essence drop onto Link, then the native
 ;     crystal ceremony -> Lyra Sea OW $A4 drop + King of Red Lions catch.

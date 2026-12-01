@@ -598,7 +598,7 @@ SkyD8_EssPal6:
   ; SP-6 HIGH ($7EC6D0): D3 Sapphire - literal PaletteData_environment_04 (tile $24, props $3C)
   dw $0000, $7FFF, $0000, $5907, $6E0E, $0000, $7FBB, $7672
 
-; Draws 64x32 H-mirrored Sanctuary Cloud (CHR $8C/$8E/$A0/$A2, SP-3 priority 2)
+; Draws 64x48 H-mirrored Sanctuary Cloud (CHR $C0/$C2, $CA/$CC, $C4/$C6; SP-3 priority 2)
 ; in Region B OAM slots 0..7 beneath Link's boots (($00,$01), ($02,$03)). M/X=8, DBR=$00.
 SkyD8_DrawSanctuaryCloud:
 {
@@ -647,8 +647,8 @@ SkyD8_CloudDY:
   db  36,  36,  36,  36
 SkyD8_CloudChr:
   db $C0, $C2, $C2, $C0
-  db $C4, $C6, $C6, $C4
   db $CA, $CC, $CC, $CA
+  db $C4, $C6, $C6, $C4
 SkyD8_CloudProps:
   db $27, $27, $67, $67
   db $27, $27, $67, $67

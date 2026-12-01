@@ -63,7 +63,7 @@ Manta_InitArenaAndTwins:
   LDA.l Manta_OriginY : CLC : ADC.w #$0060
   STA.l Manta_Y+2 : STA.l Manta_GalePrevY
 
-  LDA.l Manta_OriginX : CLC : ADC.w #$002C : STA.l Manta_CloudPadX
+  LDA.l Manta_OriginX : CLC : ADC.w #$0040 : STA.l Manta_CloudPadX
   LDA.l Manta_OriginY : CLC : ADC.w #$00A4 : STA.l Manta_CloudPadY
   SEP #$20
 
@@ -1054,6 +1054,12 @@ Manta_UpdateRidePhysics:
   LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
   LDA.b $20 : CLC : ADC.w #$000C : STA.b $02
 
+  ; 0. Cloud pad first: it is drawn over both Mantas, so a Manta gliding under
+  ; it never lifts Link off it. Feet on its white top (Manta_PadStand_Long).
+  SEP #$20
+  JSL Manta_PadStand_Long|$800000 : BCC + : BRL .store_prev : +
+  REP #$20
+
   ; 1. Mother Manta 0 ride check (160x96 BG2 body vs Manta_MotherPrev)
   LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .chk_gale
   ; Her body stays ground while it is under Link: leaving (Exit) she carries him
@@ -1086,19 +1092,6 @@ Manta_UpdateRidePhysics:
     BRL .store_prev
 
   .chk_pad
-  ; 3. Buoyant Cloud-Puff Spring Pad (|dx| <= 22, |dy| <= 18) -> launch updraft!
-  LDA.b $00 : SEC : SBC.l Manta_CloudPadX : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #23 : BCS .open_sky_fall
-  LDA.b $02 : SEC : SBC.l Manta_CloudPadY : BPL + : EOR.w #$FFFF : INC A : +
-  CMP.w #19 : BCS .open_sky_fall
-    SEP #$20
-    LDA.b #$03 : STA.l Manta_RideState
-    LDA.b #$0C : STA.b $24
-    LDA.l Elev_Flags : ORA.b #$01 : STA.l Elev_Flags ; !ElevFlag_UpdraftBoost
-    LDA.b #$21 : STA.w $012F
-    JSL Manta_WriteGroundBlock|$800000
-    BRL .store_prev
-
   .open_sky_fall
   ; Open sky (bank $73): before combat he is set down on the Mother's back; in
   ; combat the native pit fall takes him, unless his carrier was just finished

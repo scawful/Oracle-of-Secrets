@@ -77,8 +77,8 @@ Manta_SancDY:       db   4,   4,   4,   4
                     db  20,  20,  20,  20
                     db  36,  36,  36,  36
 Manta_SancChr:      db !MTile_SancTL, !MTile_SancTC, !MTile_SancTC, !MTile_SancTL
-                    db !MTile_SancBL, !MTile_SancBC, !MTile_SancBC, !MTile_SancBL
                     db !MTile_SancSL, !MTile_SancSC, !MTile_SancSC, !MTile_SancSL
+                    db !MTile_SancBL, !MTile_SancBC, !MTile_SancBC, !MTile_SancBL
 Manta_SancProps:    db !MProp_CloudL, !MProp_CloudL, !MProp_CloudR, !MProp_CloudR
                     db !MProp_CloudL, !MProp_CloudL, !MProp_CloudR, !MProp_CloudR
                     db !MProp_CloudL, !MProp_CloudL, !MProp_CloudR, !MProp_CloudR

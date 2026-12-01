@@ -65,6 +65,7 @@ Manta_RideReset_Long:
 Manta_AirCarry_Long:
 {
   PHP : SEP #$30 : PHX
+  JSL Manta_PadAirBoost_Long           ; Cape over the cloud pad: its updraft
   LDA.l Manta_AirFrom : DEC A : CMP.b #$02 : BCS .floor
   TAX
   LDA.l Manta_HP, X : BEQ .floor
