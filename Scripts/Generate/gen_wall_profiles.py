@@ -1321,10 +1321,26 @@ def render() -> str:
             by_type_s: dict[int, list[int]] = collections.defaultdict(list)
             for n, t in sorted(tmap.items()):
                 by_type_s[t].append(n)
+            # Runs of >=3 consecutive chars become an X-indexed loop (9 bytes vs 4/char);
+            # the bank $62 slice is too small for fully unrolled stores.
+            E("  PHX")
             for t in sorted(by_type_s):
                 E(f"  LDA.b #${t:02X}")
-                for n in by_type_s[t]:
-                    E(f"  STA.l $7EFE00+${n:03X}")
+                chars = by_type_s[t]
+                i = 0
+                while i < len(chars):
+                    j = i
+                    while j + 1 < len(chars) and chars[j + 1] == chars[j] + 1 and j - i < 127:
+                        j += 1
+                    if j - i + 1 >= 3:
+                        E(f"  LDX.b #${j - i:02X}")
+                        E("  -")
+                        E(f"  STA.l $7EFE00+${chars[i]:03X},X : DEX : BPL -")
+                    else:
+                        for n in chars[i:j + 1]:
+                            E(f"  STA.l $7EFE00+${n:03X}")
+                    i = j + 1
+            E("  PLX")
             E("  RTL")
             E(f".sync_tt_next_{s_idx}")
     E("  RTL")
