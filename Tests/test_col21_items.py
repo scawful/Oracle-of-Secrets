@@ -156,6 +156,17 @@ Lens_RevealArtWidth      = $7ECF39
 Lens_RevealArtProp       = $7ECF3A
 Lens_ChestGameWin        = $7ECF3B
 Lens_ChestGameSeen       = $7ECF3C
+Lens_HoleShown           = $7ECF3D
+
+; D3 cell $65 Lens-only crawl mouth defines (Core/symbols.asm, ccd91cd16 y27)
+!LensHole65_Room         = $0065
+!LensHole65_TileX        = 27
+!LensHole65_TileY        = 27
+!LensHole65_Offset       = (!LensHole65_TileY*64+!LensHole65_TileX)*2
+!LensHole65_Buf          = $7E4000
+!LensHole65_Vram         = $1000+(!LensHole65_TileY*32)+!LensHole65_TileX
+!LensHole65_WorldX       = $0A00+(!LensHole65_TileX*8)+12
+!LensHole65_WorldY       = $0C00+(!LensHole65_TileY*8)+20
 
 SprY         = $0D00
 SprX         = $0D10
@@ -234,6 +245,11 @@ org $0DBA71
 ; Stub OAM_AllocateFromRegionC (intercepted by harness)
 org ${STUB_OAM_C:06X}
   RTL
+
+; Stub CustomObjectHandler3_MinishWallHole (Dungeons/d3_prison_objects.asm)
+org $73B800
+CustomObjectHandler3_MinishWallHole:
+  incbin "Dungeons/Objects/Data/minish_wall_hole.bin"
 
 incsrc "{(ROOT / 'Items/col21_items.asm').as_posix()}"
 """)

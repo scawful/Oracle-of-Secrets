@@ -465,7 +465,9 @@ class TestD3PrisonCpu(unittest.TestCase):
         return m
 
     def test_01_hooks_and_bank73_residency(self) -> None:
-        # All ported D3 prison code & CustomObjectHandler3 live in Bank $73 tail ($73:E000..$73:FFFF)
+        # All ported D3 prison code lives in Bank $73 tail ($73:E000..$73:FFFF).
+        # CustomObjectHandler3 moved into the Bank $73 OOSO slice ($73:9000..$73:CFFF)
+        # alongside D6 loose_rubble.asm in d1bc28c88 / dc9a44b1f.
         bank73_syms = (
             "Oracle_PrisonSequence_PostMeadowBlade", "D3Prison_TryArmPendingAmbush",
             "D3Prison_PickupMeadowBlade",
@@ -487,12 +489,16 @@ class TestD3PrisonCpu(unittest.TestCase):
             "D3Prison_WingWarpGate",
             "D3Prison_BossGateIsOpen", "D3Prison_BossGateDispatch", "D3Prison_BossGateStopCrossing",
             "D3Prison_ShowCaptureTaunt", "D3Prison_TryExitMessage",
-            "CustomObjectHandler3",
         )
         for name in bank73_syms:
             addr = self._sym(name)
             self.assertEqual(addr >> 16, 0x73, f"{name} expected in Bank $73, got ${addr:06X}")
             self.assertTrue(0x73E000 <= addr <= 0x73FFFF, f"{name} outside $73E000..$73FFFF: ${addr:06X}")
+        obj6e_addr = self._sym("CustomObjectHandler3")
+        self.assertTrue(
+            0x739000 <= obj6e_addr <= 0x73CFFF,
+            f"CustomObjectHandler3 outside Bank $73 OOSO slice ($739000..$73CFFF): ${obj6e_addr:06X}",
+        )
 
         # Verify all vanilla hook targets
         jsl_hooks = (
@@ -524,8 +530,9 @@ class TestD3PrisonCpu(unittest.TestCase):
             off = snes_to_pc(hook_addr)
             self.assertEqual(self.rom[off : off + 4], want, f"JML hook ${hook_addr:06X} -> {target_name}")
 
-        # Verify post-decomp Slot-3 sites remain native (no inline 3bpp RAM patch hooks) and OOSG W3 $E3..$E5 stay free
-        # ($E6 W3 now holds the Abyss Minish dungeon props, a9d14dd9c; the prison never used it).
+        # Verify post-decomp Slot-3 sites remain native (no inline 3bpp RAM patch hooks) and OOSG W3 $E5 stays free
+        # ($E3/$E4 W3 now hold Wind Tribe Temple stairs, 3c1a40620; $E6 W3 holds Abyss Minish dungeon props, a9d14dd9c;
+        # the prison never used them).
         self.assertEqual(self.rom[snes_to_pc(0x00E58B) : snes_to_pc(0x00E58F)], b"\xC2\x20\xA0\x3F")
         self.assertEqual(self.rom[snes_to_pc(0x00D783) : snes_to_pc(0x00D788)], b"\x9C\x12\x04\xAB\x6B")
         fc_stream = self._sym("SourceGlobalSheet_FC")
@@ -536,7 +543,7 @@ class TestD3PrisonCpu(unittest.TestCase):
             | self.rom[snes_to_pc(0x5DFD00 + w3_fc_idx)]
         )
         self.assertEqual(fc_ptr & 0x7FFFFF, fc_stream & 0x7FFFFF)
-        for reserved_g in range(0xE3, 0xE6):
+        for reserved_g in (0xE5,):
             idx = 3 * 0x20 + (reserved_g - 0xDF)
             self.assertEqual(self.rom[snes_to_pc(0x5DFC00 + idx)], 0, f"OOSG W3 ${reserved_g:02X} must remain untouched")
 
@@ -1512,14 +1519,17 @@ class TestD3PrisonCpu(unittest.TestCase):
         self.assertEqual(m.get16(0x7E1CF0), 0xBEEF)
 
         # Verify $1CC, $1CF, $1D1 texts exist in Data/dialogue/expanded_messages.json
+        # $1CF = scawful pick C (27e0f64f5 / 0f80971f2): Lens-only crawl lore hint, not a crack.
         msgs_raw = json.loads((ROOT / "Data" / "dialogue" / "expanded_messages.json").read_text(encoding="utf-8"))
         msgs = {e["id"]: e["text"] for e in (msgs_raw["messages"] if isinstance(msgs_raw, dict) else msgs_raw)}
         self.assertIn("Another thief in the castle?", msgs[63])
-        self.assertIn("Little folk use cracks", msgs[66])
+        self.assertIn("Little folk made a", msgs[66])
+        self.assertIn("eyes can't catch", msgs[66])
         self.assertIn("lightning gate upstairs", msgs[68])
 
-        # Object 0x6E (CustomObjectHandler3): subtype 0 (table), subtype 1 (wall hole), >=2 (noop bounds)
-        for sub, exp_first in ((0, 0x1987), (1, 0x6890), (2, 0xA5A5), (15, 0xA5A5)):
+        # Object 0x6E (CustomObjectHandler3): subtype 0 (table), subtype 1 (wall hole),
+        # subtypes 2..3 (D6 mine rubble, d1bc28c88), >=4 (noop bounds)
+        for sub, exp_first in ((0, 0x1987), (1, 0x6890), (4, 0xA5A5), (15, 0xA5A5)):
             with self.subTest(obj6e_sub=sub):
                 m = self._new()
                 m.ram[0x2000:0x2800] = b"\xA5" * 0x800
