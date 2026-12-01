@@ -16,7 +16,7 @@
 ;   4. Intra-room $EE elevation promotion (1->0 when $24 >= $1A + Map A clear)
 ;      and safe upper-to-lower drop probe (0->1 at $07:8867 & $07:9427 when
 ;      Map B below is walkable).
-;   5. Inverse ascent-shaft room transitions ($02:8EC7 INC $A4, $07:9520 pop-up).
+;   5. Inverse ascent-shaft room transitions ($02:8EC3 INC $A4, $07:9520 pop-up).
 ;   6. Roc's Cape Lv2 chest upgrade hook ($09:863E: item $21 in $012E or when
 ;      $7EF34D >= 1 upgrades $7EF34D -> $02 without touching Bank $2B).
 ;
@@ -62,12 +62,16 @@ org $02BB7B ; @hook module=Dungeons name=SkyElev_SyncOrParallaxBG1 kind=jsl targ
   NOP #3
 assert pc() == $02BB85
 
-; 2. Module07_07_0F_FallingFadeIn ($02:8EC7, 7 bytes) — floor INC $A4 on ascent
-assert read4($028EC7) == $01A9A4C6 && read3($028ECB) == $04A08D, "Module07_07_0F DEC $A4 site moved"
-org $028EC7 ; @hook module=Dungeons name=SkyElev_FloorCounter kind=jsl target=SkyElev_FloorCounter expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=7
+; 2. Module07_07_0F_FallingFadeIn ($02:8EC3, 6 bytes) — floor INC $A4 on ascent
+;    Replaces CMP #$A7 : BEQ .is_hera_fairies : DEC $A4. $02:8EC9
+;    (Underworld_PlayBlipAndCacheQuadrantVisits) stays vanilla: stairs, drowning
+;    and Module11 JSR into it to set the floor banner ($04A0).
+assert read4($028EC3) == $11F0A7C9 && read2($028EC7) == $A4C6, "Module07_07_0F Hera/DEC $A4 site moved"
+assert read2($028EC9) == $01A9 && read3($028ECB) == $04A08D, "Underworld_PlayBlipAndCacheQuadrantVisits moved"
+org $028EC3 ; @hook module=Dungeons name=SkyElev_FloorCounter kind=jsl target=SkyElev_FloorCounter expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
   JSL SkyElev_FloorCounter
-  NOP #3
-assert pc() == $028ECE
+  db $B0, $0F                  ; BCS $028ED8 (.is_hera_fairies) when room $A7
+assert pc() == $028EC9
 
 ; 3. Link_HandleRecoilVelocity pit trigger ($07:8867, 8 bytes, past $07:885F)
 assert read4($078867) == $5D8501A9 && read4($07886B) == $5E8504A9, "Link_HandleRecoilVelocity pit trigger moved"
@@ -896,17 +900,24 @@ SkyElev_PitRule:
 }
 
 ; ------------------------------------------------------------------------------
-; SkyElev_FloorCounter (JSL from $02:8EC7, replaces DEC $A4 : LDA #$01 : STA $04A0)
-; Entry/Exit: M=8, X=8. Increments floor $A4 on upward ascent shaft; else DEC $A4.
+; SkyElev_FloorCounter (JSL from $02:8EC3, replaces CMP #$A7 : BEQ : DEC $A4)
+; Entry: M=8, X=8, A = room ($A0). Exit: C=1 for room $A7 (vanilla Hera fairy
+; path); else C=0 after INC $A4 on upward ascent shaft or DEC $A4 on a fall.
+; Vanilla $02:8EC9 then sets the floor banner.
 ; ------------------------------------------------------------------------------
 SkyElev_FloorCounter:
 {
+  CMP.b #$A7 : BEQ .hera
   LDA.l Elev_Flags : BIT.b #!ElevFlag_AscentPending : BEQ .down
-    INC.b $A4 : BRA .finish
+    INC.b $A4
+    CLC
+    RTL
 .down
   DEC.b $A4
-.finish
-  LDA.b #$01 : STA.l $7E04A0
+  CLC
+  RTL
+.hera
+  SEC
   RTL
 }
 
