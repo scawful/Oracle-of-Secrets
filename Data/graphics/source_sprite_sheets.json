@@ -172,7 +172,7 @@
     {
       "global_sheet": "0xEB",
       "source": "sky_overworld/gEB.txt",
-      "decoded_sha256": "ccaf1dc93e2443dcecd28d9393ab843bdf864f9f3a91699193580883c19a4ab6",
+      "decoded_sha256": "58cd74be07390aa0d0e1e875ddbe9e6763deebec33c74aea6229d504cb0545cb",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Sky shared slot 0 (HIGH): preserves all 41 used Sky chars + $1D; packs 22 Wind Tribe Ramp B chars (Wind Crest, Steps, Threshold, Bridges, Pylon) in free locals.",
       "worlds": [
@@ -182,7 +182,7 @@
     {
       "global_sheet": "0xEC",
       "source": "sky_overworld/gEC.txt",
-      "decoded_sha256": "98d94e339e11e6d8881fb728407e83563762bc696e18690caf3de4453d388022",
+      "decoded_sha256": "2d3965569263afde2d17dc8ce78674617edc667e085ba147b40384c262109130",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Selected Revision03 Sky material binding; page-local definitions preserve the shared dictionary; private composition.",
       "worlds": [
@@ -192,7 +192,7 @@
     {
       "global_sheet": "0xEE",
       "source": "sky_overworld/gEE.txt",
-      "decoded_sha256": "9772370e178afcab2e6d577b4913fc3a2988677bf6add27cf57326f9300bd49d",
+      "decoded_sha256": "cc94417579a6b5b4429552748f930db45fba0675e1a58a23d0c573c8d78f5a2f",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Sky port slot 4 (be8a E2): pack86 rim art; proposal only.",
       "worlds": [
@@ -202,7 +202,7 @@
     {
       "global_sheet": "0xEF",
       "source": "sky_overworld/gEF.txt",
-      "decoded_sha256": "5013a7d5e8f6a8f9d9494bb3c78dfc0caccf77583f2d1dfbd95d61d4c6363e60",
+      "decoded_sha256": "7c6e0781ad92c9bb5e470ce3da542ee52b562bbbe03e8b47124c293a944fd3b6",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Sky slot 5 (HIGH): preserves all 41 used Sky chars; packs 23 Wind Tribe Ramp B chars (5<->6 swapped for $87 Row 7 HI) in free locals.",
       "worlds": [
@@ -222,7 +222,7 @@
     {
       "global_sheet": "0xF1",
       "source": "sky_overworld/gF1.txt",
-      "decoded_sha256": "96ea13cdee59ebf98aed65eebc04f2089708101b202562a3d6e6f53555266b12",
+      "decoded_sha256": "6fb10eb6dea8ad5aaceff00499c0b998e2b2fbe1d4680b7cd630f901249b63f3",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Sky shared slot 7 (LOW): preserves 18 used $59 top locals + $23 void + 7 $F1 cliff corners; packs 24 static Wind Tribe Ramp A chars (terraces, collars, bollards, Soaring pad, Wind-Birds).",
       "worlds": [
@@ -232,7 +232,7 @@
     {
       "global_sheet": "0xF5",
       "source": "sky_overworld/gF5.txt",
-      "decoded_sha256": "365e4049546f5332bd28180604a72313f068b961afe2b854575775e6cfe5b26b",
+      "decoded_sha256": "079e08a82ec5b25701fe99478f534f8226fbb7f062273249e58b7433e3be203f",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Consolidated Sky slot-1 material variant ($84-$87, $8C-$8F, $94; merges $F2's 4 unique $87 s1 locals $00/$07/$1A/$36 with zero pixel conflicts, freeing World-2 $F2); F5 removed from wall-kit eligibility; F3/F4 remain Glacia-owned.",
       "worlds": [
@@ -470,7 +470,7 @@
     {
       "global_sheet": "0xDF",
       "source": "sky_overworld/gDF.txt",
-      "decoded_sha256": "e3a095f0871d1a001d7f5718504c0a95e59ebf8018ce661f9c529eacab11ad7a",
+      "decoded_sha256": "428a63c2a78d69f451cd730cf4499317f7cb1f53ffc862dba30b93b790a7db55",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Unified Sky Islands Slot 3 HIGH ($84-$86, $8C-$8F): Minish Cap cloud-cradled cliffs, cumulus bellies, sculpted clouds, inner corners ($8DC/$8F4), sky bridges, and $8C slim bollard; preserves all 9 gED.txt Wind Tribe Ramp B locals.",
       "worlds": [
@@ -490,7 +490,7 @@
     {
       "global_sheet": "0xE1",
       "source": "sky_overworld/gE1.txt",
-      "decoded_sha256": "a41344bd04b9f95a5d4b49243353a55e7a4808c3b28f7e8396f45377fd89ee3e",
+      "decoded_sha256": "699545777e8bb76b05267d10e22a06e7a54b3b38af2cee8333e92ff9daa2742a",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Unified Sky Islands Slot 4 HIGH ($84+$85 Wind Tribe Temple & Basin): modular 6x5/8x5 sandstone Temple Facade, stepped Wind Shrine basin rim & $22 stairs, plaza pavers, pillars, and 2x2 Wind Altar.",
       "worlds": [
@@ -500,7 +500,7 @@
     {
       "global_sheet": "0xE2",
       "source": "sky_overworld/gE2.txt",
-      "decoded_sha256": "7349af2b8fce232436e0b010253a9358f14ab41deec0498202dd1bfdc1e91d42",
+      "decoded_sha256": "4a6652b6fc6bfd3aa57fd174b67225833c7403667cbaf226af0b2da2e8f3d36f",
       "flag": "ENABLE_SKY_OVERWORLD_GRAPHICS",
       "why": "Unified Sky Islands Slot 7 LOW ($87 Aether Spire): preserves gF1.txt $00..$1F (anim=$59 DMA guard) + $23 void + $27 snow; packs snow-cliff cumulus skirts, bellies, and 4x8 south stairs in $20..$3F.",
       "worlds": [
