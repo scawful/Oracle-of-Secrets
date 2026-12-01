@@ -366,13 +366,13 @@ assert Lens_HoleShown < $7ECF40
 !LensHole65_Room            = $0065
 ; Must match the room's object position (x 27, y !LensHole65_TileY).
 !LensHole65_TileX           = 27
-!LensHole65_TileY           = 26 ; 27 once the live room moves the object (needs scawful OK)
+!LensHole65_TileY           = 27 ; live room $65 object row (moved to the wall base 2026-12-01)
 assert !LensHole65_TileX+2 < 32 && !LensHole65_TileY+3 < 32, "Lens hole stripe assumes one BG1 screen block"
 !LensHole65_Offset          = (!LensHole65_TileY*64+!LensHole65_TileX)*2 ; byte offset in the BG1 tilemap buffer
 !LensHole65_Buf             = $7E4000        ; BG1 buffer (object layer 1); under the mouth it is blank $01EB over the BG2 wall
 !LensHole65_Vram            = $1000+(!LensHole65_TileY*32)+!LensHole65_TileX ; BG1 tilemap word address (64x64 map at $1000)
 !LensHole65_WorldX          = $0A00+(!LensHole65_TileX*8)+12 ; mouth center ($0AE4)
-!LensHole65_WorldY          = $0C00+(!LensHole65_TileY*8)+20 ; ($0CE4 at y 26)
+!LensHole65_WorldY          = $0C00+(!LensHole65_TileY*8)+20 ; ($0CEC at y 27)
 
 ; Magic Rings polish volatile WRAM ($7ECF40..$7ECF4F inside UNUSED_7EC900)
 !RINGS_POLISH_WRAM_DEFINED  = 1
