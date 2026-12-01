@@ -91,18 +91,12 @@ PROBES: dict[str, Probe] = {
         refusal_exceptions=("PlanError", "RuntimeError"),
     ),
     "apply_glacia_estate_house_polish_20261121": Probe(_STAGE, output="{stage}/input.sfc"),
-    "apply_goron_mines_87_77_20261121": Probe(
-        _STAGE + ("--collision-registry", "{registry}"),
-        output="{stage}/authoring.sfc",
-        needs=("registry",),
-    ),
     "apply_graveyard_k1_kalyxo_20261121": Probe(
         ("--rom", "{rom}"),
         output="{rom}",
         applied_check=False,
         refusal_exceptions=("RuntimeError",),
     ),
-    "apply_kalyxo_ladder_to_stair": Probe(_IN_OUT, applied_check=False),
     "apply_lane_a_goron_biome_20261121": Probe(_STAGE, output="{stage}/staged_lane_a_biome.sfc"),
     "apply_lane_b_deku_swamp_20261121": Probe(
         ("--source", "{rom}", "--work-dir", "{stage}", "--mode", "apply"),
@@ -114,9 +108,6 @@ PROBES: dict[str, Probe] = {
         _STAGE, output="{stage}/staged_lane_c_wisdom_coast.sfc"
     ),
     "apply_lyra_sea_quick_cleanup_20261121": Probe(_STAGE, output="{stage}/input.sfc"),
-    "apply_minish_cap_sky_overlay_94": Probe(
-        _IN_OUT, applied_check=False, refusal_exceptions=("RuntimeError",)
-    ),
     "apply_post_b1_missing_items": Probe(_STAGE_NAMED),
     "apply_slingshot_bow_chests": Probe(_STAGE_NAMED),
     "apply_snowpeak_glacier": Probe(
@@ -130,18 +121,6 @@ PROBES: dict[str, Probe] = {
         output="{rom}",
         needs=("z3ed",),
         refusal_exceptions=("RuntimeError",),
-    ),
-    "apply_wind_tribe_sky_islands": Probe(
-        _IN_OUT, applied_check=False, refusal_exceptions=("RuntimeError",)
-    ),
-    "stage_abyss_dungeons_polish_20261122": Probe(
-        ("--rom", "{rom}", "--manifest", "{manifest}", "--z3ed", "{z3ed}", "--stage-rom", "{out}"),
-        needs=("manifest", "z3ed"),
-        applied_check=False,
-        refusal_exceptions=("RuntimeError",),
-    ),
-    "stage_abyss_houses_caves_20261122": Probe(
-        ("--rom", "{rom}", "--output", "{out}", "--z3ed", "{z3ed}"), needs=("z3ed",)
     ),
     "stage_abyss_indoor_enemies_20261122": Probe(
         ("--rom", "{rom}", "--write", "--output", "{out}"),
@@ -166,9 +145,6 @@ PROBES: dict[str, Probe] = {
     ),
     "stage_expanded_rooms_and_ent85": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
     "stage_gfx_sheet_reclaim": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
-    "stage_glacia_ce_magic_pot": Probe(
-        _MANIFEST, output="{stage}/glacia-ce-magic.sfc", needs=("manifest", "z3ed")
-    ),
     "stage_glacia_ice_chutes": Probe(
         _MANIFEST, output="{stage}/glacia-ice-chutes.sfc", needs=("manifest", "z3ed")
     ),
@@ -207,7 +183,6 @@ PROBES: dict[str, Probe] = {
         applied_check=False,
         refusal_exceptions=("RuntimeError",),
     ),
-    "stage_rm011a_church_palette_20261122": Probe(("--rom", "{rom}", "--output", "{out}", "--apply")),
     "stage_ship_c3_somaria_deck": Probe(
         _MANIFEST, output="{stage}/ship-c3-somaria-deck.sfc", needs=("manifest", "z3ed")
     ),
@@ -234,9 +209,6 @@ PROBES: dict[str, Probe] = {
         needs=("z3ed",),
         applied_check=False,
         refusal_exceptions=("RuntimeError",),
-    ),
-    "stage_zora_37_26": Probe(
-        _STAGE + ("--z3ed", "{z3ed}"), output="{stage}/zora-37-26.sfc", needs=("z3ed",)
     ),
 }
 

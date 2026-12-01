@@ -172,11 +172,6 @@
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
-      "path": "Scripts/Proposals/apply_kalyxo_ladder_to_stair.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
       "path": "Scripts/Proposals/apply_lane_a_goron_biome_20261121.py",
       "reason": "One-off proposal stager (writes a private staged ROM); applied on live 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
@@ -217,11 +212,6 @@
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
-      "path": "Scripts/Proposals/apply_wind_tribe_sky_islands.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
       "path": "Scripts/Proposals/clean_village_p0_intro_sprites.py",
       "reason": "One-off proposal stager (writes a private staged ROM); status on live unverified 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
@@ -237,16 +227,6 @@
       "port_target": "delete with the last recipe"
     },
     {
-      "path": "Scripts/Proposals/stage_abyss_dungeons_polish_20261122.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); applied on live 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
-      "path": "Scripts/Proposals/stage_abyss_houses_caves_20261122.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); applied on live 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
       "path": "Scripts/Proposals/stage_abyss_indoor_enemies_20261122.py",
       "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
@@ -259,11 +239,6 @@
     {
       "path": "Scripts/Proposals/stage_audit_p1_sprite_placements.py",
       "reason": "One-off proposal stager (writes a private staged ROM); status on live unverified 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
-      "path": "Scripts/Proposals/stage_church_seal.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
@@ -284,21 +259,6 @@
     {
       "path": "Scripts/Proposals/stage_d5_fire_rod_proto.py",
       "reason": "One-off proposal stager (writes a private staged ROM); status on live unverified 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
-      "path": "Scripts/Proposals/stage_d6_foreman_20261124.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
-      "path": "Scripts/Proposals/stage_d6_minecart_dedup_20261124.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
-      "path": "Scripts/Proposals/stage_d6_wave1_fixes_20261123.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
@@ -352,11 +312,6 @@
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
-      "path": "Scripts/Proposals/stage_glacia_ce_magic_pot.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); applied on live 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
       "path": "Scripts/Proposals/stage_glacia_citadel_exterior.py",
       "reason": "One-off proposal stager (writes a private staged ROM); status on live unverified 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
@@ -372,11 +327,6 @@
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
-      "path": "Scripts/Proposals/stage_glacia_v4_and_snowpeak_pines.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
       "path": "Scripts/Proposals/stage_glacia_wave5_proposals.py",
       "reason": "One-off proposal stager (writes a private staged ROM); status on live unverified 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
@@ -388,11 +338,6 @@
     },
     {
       "path": "Scripts/Proposals/stage_goron_npcs_20261122.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
-      "path": "Scripts/Proposals/stage_harbor_and_intro_boat.py",
       "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
@@ -462,11 +407,6 @@
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
-      "path": "Scripts/Proposals/stage_rm011a_church_palette_20261122.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); applied on live 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
       "path": "Scripts/Proposals/stage_ship_c3_somaria_deck.py",
       "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
@@ -502,11 +442,6 @@
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
     {
-      "path": "Scripts/Proposals/stage_sky_v3_combined.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
       "path": "Scripts/Proposals/stage_upcoming_dungeons_20261123.py",
       "reason": "One-off proposal stager (writes a private staged ROM); status on live unverified 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
@@ -518,11 +453,6 @@
     },
     {
       "path": "Scripts/Proposals/stage_wind_tribe_temple_room.py",
-      "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
-      "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
-    },
-    {
-      "path": "Scripts/Proposals/stage_zora_37_26.py",
       "reason": "One-off proposal stager (writes a private staged ROM); refused by live (preimage gone) 2026-12-02.",
       "port_target": "yaze editors / z3ed dungeon+overworld commands (no Python port)"
     },
