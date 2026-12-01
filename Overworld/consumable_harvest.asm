@@ -1,10 +1,10 @@
 ; =========================================================
 ; Overworld In-Place Consumable Harvesting (Q-OOS-06, Option A)
 ;
-; Allows Link to harvest the 12 approved non-sprite overworld supply pins from
+; Allows Link to harvest the 16 approved non-sprite overworld supply pins from
 ; Scripts/Proposals/plan_consumable_islands.py without consuming sprite slots
 ; or Bank $2B bytes:
-;   - Bananas ($7EF38B, offset +$00): Tiny Atoll palms ($A5)
+;   - Bananas ($7EF38B, offset +$00): Tiny Atoll palms ($A5), Loom Beach palms ($33)
 ;   - Seashells ($7EF391, offset +$06): Tide-pool shallows ($A2/$9A/$92/$AB)
 ;   - Honeycombs ($7EF393, offset +$08): Forest Glade / Korok apiary ($80/$81)
 ;   - Deku Sticks ($7EF395, offset +$0A): Deku Grove ($A8/$A9) & Tail Swamp ($2E/$2F)
@@ -17,7 +17,7 @@
 ; =========================================================
 
 !CONSUMABLE_HARVEST_DEFINED        = 1
-!ConsumableHarvest_PinCount        = 12
+!ConsumableHarvest_PinCount        = 16
 !ConsumableHarvest_Cap             = $0A ; matches early_game_balance Banana cap
 !ConsumableHarvest_PickupCooldown  = $0C ; 12 frames (0.2 s) after harvest
 !ConsumableHarvest_FullCooldown    = $18 ; 24 frames (0.4 s) after bag-full buzz
@@ -70,12 +70,7 @@ ConsumableHarvest_FrameTick:
     BRA .exit
   .cooldown_clear
 
-  ; Fast area filter: skip coordinate math on maps with no harvest pins.
-  ; Lower-world maps (< $80) only have pins on $2E and $2F.
-  LDA.b $8A : BMI .area_scan_init
-    EOR.b #$2E : AND.b #$FE : BEQ .area_has_pins
-    BRA .exit
-  .area_scan_init
+  ; Area filter: skip coordinate math on maps with no harvest pins.
   LDA.b $8A
   LDX.b #!ConsumableHarvest_PinCount-1
   .area_scan
@@ -221,7 +216,7 @@ ConsumableHarvest_FrameTick:
 }
 
 ; =========================================================
-; Harvest Pin Tables (12 entries, parallel to plan_consumable_islands.py)
+; Harvest Pin Tables (16 entries, parallel to plan_consumable_islands.py)
 ;   0: banana_atoll_palm  ($A5, area 16,16)  -> Bananas (+$00), kind 0
 ;   1: banana_atoll_west  ($A5, area  6, 8)  -> Bananas (+$00), kind 0
 ;   2: seashell_a2        ($A2, area 25,15)  -> Seashells (+$06), kind 1
@@ -234,21 +229,25 @@ ConsumableHarvest_FrameTick:
 ;   9: stick_grove_a9     ($A8, area 46, 8)  -> DekuSticks (+$0A), kind 0 (map $A9 on wide parent $A8)
 ;  10: stick_swamp_2e     ($2E, area 24,24)  -> DekuSticks (+$0A), kind 0
 ;  11: stick_swamp_2f     ($2F, area 22,14)  -> DekuSticks (+$0A), kind 0
+;  12: loom_palm_west     ($33, area  7,40)  -> Bananas (+$00), kind 0
+;  13: loom_palm_twin_west($33, area 26,43)  -> Bananas (+$00), kind 0
+;  14: loom_palm_twin_east($33, area 29,43)  -> Bananas (+$00), kind 0
+;  15: loom_palm_east     ($33, area 40,39)  -> Bananas (+$00), kind 0
 ; =========================================================
 ConsumableHarvest_PinParent:
-  db $A5, $A5, $A2, $9A, $92, $AB, $80, $81, $A8, $A8, $2E, $2F
+  db $A5, $A5, $A2, $9A, $92, $AB, $80, $81, $A8, $A8, $2E, $2F, $33, $33, $33, $33
 
 ConsumableHarvest_PinX:
-  db 16, 6, 25, 25, 21, 9, 8, 2, 23, 46, 24, 22
+  db 16, 6, 25, 25, 21, 9, 8, 2, 23, 46, 24, 22, 7, 26, 29, 40
 
 ConsumableHarvest_PinY:
-  db 16, 8, 15, 11, 13, 18, 15, 26, 17, 8, 24, 14
+  db 16, 8, 15, 11, 13, 18, 15, 26, 17, 8, 24, 14, 40, 43, 43, 39
 
 ConsumableHarvest_PinSramOff:
-  db $00, $00, $06, $06, $06, $06, $08, $08, $0A, $0A, $0A, $0A
+  db $00, $00, $06, $06, $06, $06, $08, $08, $0A, $0A, $0A, $0A, $00, $00, $00, $00
 
 ConsumableHarvest_PinKind:
-  db $00, $00, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00
+  db $00, $00, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 
 ConsumableHarvest_BitMask:
-  db $01, $02, $04, $08, $10, $20, $40, $80, $01, $02, $04, $08
+  db $01, $02, $04, $08, $10, $20, $40, $80, $01, $02, $04, $08, $10, $20, $40, $80
