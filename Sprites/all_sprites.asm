@@ -26,7 +26,6 @@ incsrc "Sprites/NPCs/hyrule_dream.asm"
 %log_end("hyrule_dream", !LOG_SPRITES)
 
 %log_start("Sprite_KydrogNPC", !LOG_SPRITES)
-if !ENABLE_GLADE_AMBUSH == 1
   ; The glade arrival and ambush grow Kydrog past bank $30's free space.
   ; Bank $3B mirrors low WRAM like $30, and its tail after the GBC form is
   ; unused (Masks/all_masks.asm asserts the GBC form stays below $3BF400).
@@ -35,9 +34,6 @@ if !ENABLE_GLADE_AMBUSH == 1
     incsrc "Sprites/Bosses/kydrog.asm"
     assert pc() <= $3C0000, "Kydrog (glade ambush) crossed bank $3B"
   pullpc
-else
-  incsrc "Sprites/Bosses/kydrog.asm"
-endif
 %log_end("Sprite_KydrogNPC", !LOG_SPRITES)
 
 %log_start("Sprite_MakuTree", !LOG_SPRITES)
@@ -215,6 +211,17 @@ Graphics_Transfer:
   PHY
   PHB : PHK : PLB
 
+  ; Room $005B (D1 Giant Helmet ChuChu Miniboss arena, D1 v4; Light World only):
+  ; DMA only Slots 2-3 ($5800-$5FFF = ManhandlaGraphics+$1000) so Slot 0-1
+  ; dungeon enemies ($7E/$23/$24/$61) retain intact VRAM.
+  ; Room $005A is owned by GrottoManhandla (manhandla_grotto.asm): no load here.
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .post_d1_miniboss
+  LDA.b $A1 : BNE .post_d1_miniboss
+  LDA.b $A0 : CMP.b #$5B : BNE .post_d1_miniboss
+    JSL ApplyGiantChuchuGraphics
+    JSL ApplyManhandlaPalette
+  .post_d1_miniboss
+
   JSL D8Boss_LoadGfx ; room $96 only (Sprites/Bosses/d8_boss.asm)
   JSL AbyssGbc_GraphicsTransfer ; Eon Abyss ($7EF3CA == #$40) mini-boss & GBC Manhandla
 
@@ -333,9 +340,7 @@ incsrc "Sprites/Objects/deku_leaf.asm"
 incsrc "Sprites/Objects/portal_sprite.asm"
 %log_end("portal_sprite", !LOG_SPRITES)
 
-%log_start("impa", !LOG_SPRITES)
-incsrc "Sprites/NPCs/impa.asm"
-%log_end("impa", !LOG_SPRITES)
+; impa lives in the Bank $2E far tail ($2EA800-$2EAFFF) for Bank $31 headroom.
 
 %log_start("poltergeist", !LOG_SPRITES)
 incsrc "Sprites/Enemies/poltergeist.asm"
@@ -380,8 +385,7 @@ incsrc "Sprites/NPCs/garo.asm"
 ; Unconditional Darknut weapon publication; DBR remains bank $30.
 incsrc "Sprites/Enemies/darknut_weapon_hitbox.asm"
 
-; Returned from Bank $2C once boss raw graphics moved to Bank $54.
-incsrc "Sprites/Enemies/business_scrub_shield.asm"
+; business_scrub_shield lives in the Bank $2E far tail ($2EA800-$2EAFFF) for Bank $31 headroom.
 
   ; Room $78 key-after-Lanmolas hook + helper macros used by lanmola.asm.
   incsrc "Sprites/Bosses/lanmola_room78.asm"
@@ -562,6 +566,10 @@ incsrc "Sprites/NPCs/running_man_epona.asm"
 incsrc "Sprites/Enemies/anti_kirby.asm"
 %log_end("anti_kirby", !LOG_SPRITES)
 
+%log_start("stretch_mushroom", !LOG_SPRITES)
+incsrc "Sprites/Objects/stretch_mushroom.asm"
+%log_end("stretch_mushroom", !LOG_SPRITES)
+
 %log_start("puffstool", !LOG_SPRITES)
 incsrc "Sprites/Enemies/puffstool.asm"
 %log_end("puffstool", !LOG_SPRITES)
@@ -600,6 +608,34 @@ incsrc "Sprites/NPCs/glacia_lw_witches.asm"
 %log_start("lost_woods_squirrel", !LOG_SPRITES)
 incsrc "Sprites/NPCs/lost_woods_squirrel.asm"
 %log_end("lost_woods_squirrel", !LOG_SPRITES)
+
+; Giant Helmet ChuChu Miniboss ($05 sub $01..$03) & Helmet ChuChu Gust/Slot helpers
+; in the Bank $2B tail after Dream Entry FX ($2BF600-$2BFFFF). The code runs
+; with DBR = its own bank (PHK : PLB), so the bank must stay < $40 to mirror
+; low WRAM. It left Bank $2F so expanded messages own $2F8026-$2FFDFF alone.
+pushpc
+org $2BF600
+GiantHelmetChuchu_CodeStart:
+%log_start("giant_helmet_chuchu", !LOG_SPRITES)
+incsrc "Sprites/Enemies/giant_helmet_chuchu.asm"
+%log_end("giant_helmet_chuchu", !LOG_SPRITES)
+GiantHelmetChuchu_CodeEnd:
+assert pc() <= $2C0000, "Giant Helmet ChuChu exceeded Bank $2B slice ($2BF600-$2BFFFF)"
+pullpc
+
+; Relocated from tight Bank $31 into the Bank $2E far tail immediately after
+; Manhandla_FarHelpersEnd ($2EA800-$2EAFFF, below D7 Farore at $2EB000).
+; Both files are bank-neutral (JSL/RTL/JML only, low WRAM mirror, no JSR).
+pushpc
+org Manhandla_FarHelpersEnd ; @manifest-org-bank=$2E
+Act1FarTail_Start:
+%log_start("impa", !LOG_SPRITES)
+incsrc "Sprites/NPCs/impa.asm"
+%log_end("impa", !LOG_SPRITES)
+incsrc "Sprites/Enemies/business_scrub_shield.asm"
+Act1FarTail_End:
+assert pc() <= $2EB000, "Bank $2E far tail exceeded $2EA800-$2EAFFF (D7 Farore owns $2EB000)"
+pullpc
 
 ; The mantle branches on Z with an 8-bit accumulator. Keep the full room
 ; comparison here at the bank tail, leaving existing sprite addresses stable.

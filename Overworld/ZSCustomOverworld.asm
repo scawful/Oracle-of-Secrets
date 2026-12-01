@@ -6562,11 +6562,9 @@ if !Func02A5D3 == $01
 org $02A5D3 ; $0125D3 ; @hook module=Overworld
 Overworld_PlayerControl_Interupt:
 {
-    if !ENABLE_D3_PRISON_SEQUENCE == 1
-      JSL.l Oracle_D3Prison_TryExitMessage : BCC +
-        RTS ; text owns Module0E; do not run entrance/transition code
-      +
-    endif
+    JSL.l Oracle_D3Prison_TryExitMessage : BCC +
+      RTS ; text owns Module0E; do not run entrance/transition code
+    +
 
     ; NOTE: Lost Woods camera drift fix was attempted here but broke small-to-large
     ; transitions. See Docs/Debugging/Issues/lost_woods_camera_desync.md for details.
@@ -6846,6 +6844,12 @@ Sprite_LoadGfxProperties_Interupt:
         LDA.b #$00
         STA.l Oracle_Kydrog4bpp_VramState
         STA.l Oracle_Kydrog4bpp_Mode
+      endif
+      if defined("STRETCH_MUSHROOM_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_StretchMushroom_VramState
+      endif
+      if defined("PUFFSTOOL_WRAM_DEFINED")
+        LDA.b #$00 : STA.l Oracle_Puffstool_VramState
       endif
       if defined("NMI_ARBITER_DEFINED")
         LDA.b #$00 : JSL Oracle_Slot1_InvalidateAll|$800000

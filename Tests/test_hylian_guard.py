@@ -83,10 +83,8 @@ PAL_SPR5A  = $7EC6A0
 incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
 
-; Stub D3 capture wrapper if enabled in feature_flags.asm
-if !ENABLE_D3_PRISON_SEQUENCE == 1
-  Guard_CheckDamageToLink_CaptureWrapper = $30FE10
-endif
+; Stub D3 capture wrapper (the D3 prison is always built)
+Guard_CheckDamageToLink_CaptureWrapper = $30FE10
 
 ; Synthetic LoadDayNightPaletteEffect matching Overworld/time_system.asm ABI (M=16, X=16):
 ; writes raw word outdoors at daytime/indoors/pause, or halves brightness at night hour $14 outdoors.

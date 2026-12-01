@@ -12,9 +12,9 @@ def inactive_gameplay_text(runtime, state: dict) -> bool:
     $0E/$02. A retained text phase and buffer cursor in settled Light World
     play do not imply that the message ID currently names a visible textbox.
     """
-    from campaign_intro import HARBOR_MAKU_SHA256
+    from campaign_intro import HARBOR_MAKU_ROMS
 
-    return (getattr(runtime, "rom_sha256", None) == HARBOR_MAKU_SHA256
+    return (getattr(runtime, "rom_sha256", None) in HARBOR_MAKU_ROMS
             and state["module"] in (7, 9, 11) and state["sub"] == 0 and state["bright_q"] == 15
             and state.get("game_state") == 2 and state.get("saved_world") == 0
             and state.get("msg_sub") == 1
@@ -23,9 +23,9 @@ def inactive_gameplay_text(runtime, state: dict) -> bool:
 
 def house_respawn_exit(runtime, state: dict, memory: dict, remaining_frames: int) -> dict | None:
     """Cross the south door after a continue leaves an inactive message byte."""
-    from campaign_intro import HARBOR_MAKU_SHA256, control
+    from campaign_intro import HARBOR_MAKU_ROMS, control
 
-    if (runtime.rom_sha256 != HARBOR_MAKU_SHA256 or state["game_state"] != 2
+    if (runtime.rom_sha256 not in HARBOR_MAKU_ROMS or state["game_state"] != 2
             or state["saved_world"] != 0 or state["msg_sub"] != 1 or state["message"] != 3
             or remaining_frames <= 0):
         memory.clear()

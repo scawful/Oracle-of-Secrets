@@ -81,6 +81,11 @@ Part0Storm_CarryClearIfStorm:
 ; so outdoor rain clears across $30 -> $32 -> $2A -> $80 while keeping
 ; !Story2_Part0Storm intact for progression/edge guards until post-Kydrog return.
 Part0Storm_AdjustAmbience:
+if defined("WEATHER_SYSTEM_6D")
+  ; Host full 4-stage intro ambience logic in Bank $6D ($6DDC00) so Bank $34
+  ; gains >100 B of free space before Wayward_Bank34 ($34BC00).
+  JML Weather_AdjustAmbience_Long
+else
 {
   PHP
   SEP #$20
@@ -126,6 +131,7 @@ Part0Storm_AdjustAmbience:
     +
     RTS
 }
+endif
 
 ; ---------------------------------------------------------
 ; Back on Kalyxo after the Abyss: clear the storm bit and strip the rain
@@ -143,13 +149,16 @@ Part0Storm_EndIfBackOnKalyxo:
   LDA.l StoryProgress2 : AND.b #$FF^!Story2_Part0Storm : STA.l StoryProgress2
 }
 
-; Shared helper (M=8, X=16): strips $10 rain SFX nibbles from LW cache $00-$3F.
-; Preserves Y.
+; Shared helper (M=8, X=16): strips $10 (storm) and $30 (light rain) SFX
+; nibbles from LW cache $00-$3F. Preserves Y.
 Part0Storm_StripRainCache:
 {
   LDX.w #!OverworldMusicLightCount-1
   .next_area
-    LDA.l !OverworldMusicCache, X : AND.b #$F0 : CMP.b #$10 : BNE .keep_area
+    LDA.l !OverworldMusicCache, X : AND.b #$F0
+    CMP.b #$10 : BEQ .strip_sfx
+    CMP.b #$30 : BNE .keep_area
+    .strip_sfx
       LDA.l !OverworldMusicCache, X : AND.b #$0F : STA.l !OverworldMusicCache, X
     .keep_area
   DEX : BPL .next_area

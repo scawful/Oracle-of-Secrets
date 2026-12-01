@@ -1,7 +1,6 @@
 ; D3 boss admission uses the existing room-$39 lightning-gate actor. Its
 ; native zap runs first; a scoped position guard also stops invulnerable Link.
 ; Do not change the generic damage/Cape paths or other barriers.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 ; HasEscaped is a permanent story unlock, separate from the currently held
 ; blade required at the boss entrance. A smith-held $FF is not a valid sword.
@@ -129,4 +128,3 @@ org $05D543 ; @hook module=Dungeons name=D3Prison_BossGateDispatch kind=jsl targ
 assert pc() == $05D547
 pullpc
 
-endif

@@ -6,9 +6,15 @@
 BombchuReceipt_Id = $4C
 BombchuReceipt_GfxId = $39
 BombchuReceipt_Message = $01BD
+; Receipt $4D belongs to Gust Jar (OOSI_Receipt_GustJar -> GustJarOwned $7EF3AE,
+; gust_jar.4bpp, silent $FFFF until approved) in OOSI builds; Switch Hook moved
+; to Col 21 receipt $50 (OOSI_Receipt_SwitchHookCol21 -> $7EF45B, msg $021A).
+; Keep SwitchHookReceipt_Id = $4D as a legacy alias for collectible.asm and
+; non-OOSI unit-test harnesses.
+GustJarReceipt_Id = $4D
 SwitchHookReceipt_Id = $4D
 SwitchHookReceipt_GfxId = $3A
-; Exact pickup text approved by scawful 2026-11-11; chest binding remains separate.
+; Exact pickup text approved by scawful 2026-11-11 (served by $50 in OOSI builds).
 SwitchHookReceipt_Message = $021A
 BombchuReceipt_CodeStart = pc()
 

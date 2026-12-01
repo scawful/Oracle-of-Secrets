@@ -2,7 +2,7 @@ OverworldLocationNames:
   dw "RANCH___________" ; 00
   dw "RANCH___________" ; 01
   dw "PYRAMID_________" ; 02
-  dw "LAND_OF_TREE____" ; 03
+  dw "SWORDSMITHS_____" ; 03
   dw "SNOW_MOUNTAIN___" ; 04
   dw "SNOW_MOUNTAIN___" ; 05
   dw "SNOW_MOUNTAIN___" ; 06
@@ -33,7 +33,7 @@ OverworldLocationNames:
   dw "SUNKEN_CITY_____" ; 1F
   dw "TOADSTOOL_WOODS_" ; 20
   dw "TOADSTOOL_WOODS_" ; 21
-  dw "SWORDSMITHS_____" ; 22
+  dw "TOADSTOOL_WOODS_" ; 22
   dw "WAYWARD_VILLAGE_" ; 23
   dw "WAYWARD_VILLAGE_" ; 24
   dw "VILLAGE_ROAD____" ; 25

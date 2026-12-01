@@ -36,6 +36,8 @@
 ;     validates every entry against all 192 OW areas x 3 phases.
 ; =============================================================================
 
+!WEATHER_DYNAMIC_6D = 1
+
 !WB_NONE      = 0 ; no ambient weather (Abyss, Sky, special OW, permanent-rain areas)
 !WB_TEMPERATE = 1 ; Clear / Overcast / Rain / Storm
 !WB_COASTAL   = 2 ; Clear / Overcast / Rain / Storm
@@ -137,32 +139,9 @@ Weather_ComputeAmbient:
   RTS
 }
 
-; Sets Weather_Source / Weather_Current for the current area.
+; Sets Weather_Source / Weather_Current for the current area (implementation in $6DDF00 slice).
 Weather_ResolveEffective:
-{
-  JSR Weather_Validate
-  JSL Part0Storm_CarryClearIfStorm : BCC .story ; keeps M/X and X
-  LDA.b $8A : CMP.b #$70 : BNE .not_mire
-  LDA.l Pool_EnableRainMireEvent : BEQ .not_mire
-  LDA.l $7EF2F0 : AND.b #$20 : BEQ .story ; Misery Mire not yet opened
-  .not_mire
-  LDA.l $7EE00E : BEQ .ambient
-    LDA.b #$02 : BRA .forced
-  .story
-  LDA.b #$01
-  .forced
-  STA.l Weather_Source
-  LDA.b #$03 : STA.l Weather_Current
-  BRA .tag
-  .ambient
-  LDA.b #$00 : STA.l Weather_Source
-  JSR Weather_ComputeAmbient : STA.l Weather_Current
-  .tag
-  ; Sync tag: Source in bits 4-5, Current in bits 0-1 (debug/readback).
-  LDA.l Weather_Source : ASL #4 : ORA.l Weather_Current
-  STA.l Weather_OverlaySubState
-  RTS
-}
+  JMP Weather_ResolveEffective_Bank6D
 
 ; C=1 when the resolved ambient tier shows rain here (not story, not Song of
 ; Storms, which keep their own paths).
@@ -224,8 +203,13 @@ Weather_CarryClearIfRain:
   PHX : PHY
   SEP #$30
   JSR Weather_ResolveEffective
-  LDA.l Weather_Source : BNE .rain
+  LDA.l Weather_Source : BEQ .check_ambient
+    ; Tier 1 (Overcast) keeps rain overlay/SFX off; Tiers 2-3 (Rain/Storm) rain.
+    LDA.l Weather_Current : CMP.b #$02 : BCS .rain
+    BRA .not_rain
+  .check_ambient
   JSR Weather_IsAmbientRainHere : BCS .rain
+  .not_rain
   REP #$10
   PLY : PLX
   PLP
@@ -420,6 +404,70 @@ Weather_SwapSpriteID:
 }
 
 Weather_Bank6DDynamicEnd:
+
+pushpc
+org $6DDF00 ; @manifest-org-bank=$6D
+; Same-bank ($6D) resolver & 4-stage Part 0 weather helpers.
+Weather_ResolveEffective_Bank6D:
+{
+  JSR Weather_Validate
+  JSL Part0Storm_CarryClearIfStorm : BCS .not_p0 ; keeps M/X and X
+    LDA.b #$01 : STA.l Weather_Source
+    LDY.b $8A : CPY.b #$40 : BCS .storm_tier3
+      LDA.l Part00Flags : AND.b #!Part00_CaveExited : BEQ .storm_tier3
+        LDA.b #$02
+        BRA .store_p0
+    .storm_tier3
+    LDA.b #$03
+    .store_p0
+    STA.l Weather_Current
+    BRA .tag
+  .not_p0
+  LDA.b $8A : CMP.b #$70 : BNE .not_mire
+  LDA.l Pool_EnableRainMireEvent : BEQ .not_mire
+  LDA.l $7EF2F0 : AND.b #$20 : BEQ .story ; Misery Mire not yet opened
+  .not_mire
+  LDA.l $7EE00E : BEQ .check_overcast
+    LDA.b #$02 : BRA .forced
+  .check_overcast
+  ; Tier 1 Overcast: !Story2_Part0Storm + $8A < $40 + BoatExited && !HoronReached
+  LDA.l StoryProgress2 : BPL .ambient
+  LDA.b $8A : CMP.b #$40 : BCS .ambient
+  LDA.l Part00Flags
+  AND.b #(!Part00_BoatExited|!Part00_HoronReached)
+  CMP.b #!Part00_BoatExited : BNE .ambient
+    LDA.b #$01 : STA.l Weather_Source : STA.l Weather_Current
+    BRA .tag
+  .story
+  LDA.b #$01
+  .forced
+  STA.l Weather_Source
+  LDA.b #$03 : STA.l Weather_Current
+  BRA .tag
+  .ambient
+  LDA.b #$00 : STA.l Weather_Source
+  JSR Weather_ComputeAmbient : STA.l Weather_Current
+  .tag
+  ; Sync tag: Source in bits 4-5, Current in bits 0-1 (debug/readback).
+  LDA.l Weather_Source : ASL #4 : ORA.l Weather_Current
+  STA.l Weather_OverlaySubState
+  RTS
+}
+
+Weather_ResolveEffective_Long:
+{
+  PHP
+  REP #$10
+  PHX : PHY
+  SEP #$30
+  JSR Weather_ResolveEffective
+  REP #$10
+  PLY : PLX
+  PLP
+  RTL
+}
+assert pc() <= $6DE000, "weather_dynamic.asm Bank $6D overflow crossed $6DE000"
+pullpc
 
 pushpc
 assert read4($09C54F) == $05A600B1, "Overworld_LoadSprites sprite-ID read at $09C54F moved"

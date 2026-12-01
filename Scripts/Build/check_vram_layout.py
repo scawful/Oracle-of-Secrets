@@ -1078,7 +1078,7 @@ def check_kits_and_wall_profiles(
                             f"{p['words']}: object {o_hex} has {len(vals)} words, expected {gwp.span_words(o_id)}",
                         )
 
-            room_owner: dict[int, str] = {}
+            room_owner: dict[tuple[int, str | None], str] = {}
             for g in cfg.get("groups") or []:
                 pname = g.get("profile")
                 if pname not in by_name:
@@ -1113,15 +1113,16 @@ def check_kits_and_wall_profiles(
                             g.get("name", "?"),
                             f"group {g.get('name')}: room ${r_id:03X} out of range",
                         )
-                    elif r_id in room_owner:
+                    # One Light World group plus one world='abyss' group per room (shared Kalyxo/Abyss rooms).
+                    elif (r_id, world) in room_owner:
                         _add_violation(
                             violations,
                             "wall_profiles",
                             g.get("name", "?"),
-                            f"room ${r_id:03X} appears in both '{room_owner[r_id]}' and '{g.get('name')}'",
+                            f"room ${r_id:03X} appears in both '{room_owner[(r_id, world)]}' and '{g.get('name')}'",
                         )
                     else:
-                        room_owner[r_id] = g.get("name", "?")
+                        room_owner[(r_id, world)] = g.get("name", "?")
 
             by_kit = {k.get("kit"): k for k in kits}
             bound_kits: set[str] = set()

@@ -86,15 +86,15 @@ S2PowerArt_Shutter_E:
   dw $C8FA, $C8E0, $C8E1, $E8F1
   dw $C8E3, $C8E9, $C8EA, $FFFF
 S2PowerArt_StairUp_N:
-  dw $FFFF, $28F7, $28EC, $28CA, $68F7, $FFFF
-  dw $08ED, $08FC, $08F6, $48F6, $48FC, $48ED
-  dw $08E6, $08F0, $0965, $0967, $48F0, $48E6
-  dw $08DA, $08DB, $094A, $494A, $48DB, $48DA
+  dw $FFFE, $28F7, $28EC, $28CA, $68F7, $FFFE
+  dw $FFFE, $08FC, $08F6, $48F6, $48FC, $FFFE
+  dw $FFFE, $08F0, $082E, $082F, $48F0, $FFFE
+  dw $FFFE, $08DB, $083E, $083F, $48DB, $FFFE
 S2PowerArt_StairDown_N:
-  dw $FFFF, $28F7, $28EC, $28CA, $68F7, $FFFF
-  dw $08ED, $08FC, $08F6, $48F6, $48FC, $48ED
-  dw $08E6, $08F0, $096A, $097A, $48F0, $48E6
-  dw $08DA, $08DB, $096B, $097B, $48DB, $48DA
+  dw $FFFE, $28F7, $28EC, $28CA, $68F7, $FFFE
+  dw $FFFE, $08FC, $08F6, $48F6, $48FC, $FFFE
+  dw $FFFE, $08F0, $09EF, $09EF, $48F0, $FFFE
+  dw $FFFE, $08DB, $0819, $081A, $48DB, $FFFE
 S2PowerDoor_PatternLookup:
   dw $2716, S2PowerArt_Passage_N
   dw $28F6, S2PowerArt_Passage_N

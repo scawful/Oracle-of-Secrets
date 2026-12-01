@@ -2203,5 +2203,5 @@ GustJarWorldGfxEnd:
 assert GustJarWorldGfxEnd-GustJarWorldGfx == $0500, "Gust Jar world GFX must be 10 x 16x16 frames (1280B)"
 assert (GustJarWorldGfx>>16) == ((GustJarWorldGfxEnd-1)>>16), "Gust Jar DMA source crosses bank"
 print "End of GustJar Bank $34 block     ", pc
-assert pc() <= $34F000, "Gust Jar Bank $34 NMI upload/GFX exceeded $34E000-$34EFFF"
+assert pc() <= $34EE00, "Gust Jar Bank $34 NMI upload/GFX exceeded $34E000-$34EDFF (reserved $34EE00-$34EFFF for MakuTree_MouthOpenAnimation)"
 pullpc

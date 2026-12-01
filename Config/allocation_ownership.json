@@ -586,6 +586,14 @@
     "shared:Sprites/Bosses/d8_boss_draw.asm": {
       "source_set": "shared",
       "path": "Sprites/Bosses/d8_boss_draw.asm"
+    },
+    "shared:Core/message.asm": {
+      "source_set": "shared",
+      "path": "Core/message.asm"
+    },
+    "shared:Sprites/Enemies/giant_helmet_chuchu.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/giant_helmet_chuchu.asm"
     }
   },
   "claims": [
@@ -2273,7 +2281,7 @@
       "condition": {},
       "lifetime": "Compiled ROM code; fixed slot before existing D8 graphics at $2EC000.",
       "reset": "Build owns this slot; no runtime allocation or SRAM.",
-      "save": "No saved data. The menu stream must end at or before $2EB800.",
+      "save": "No saved data. The menu stream must end at or before $2EA800.",
       "provenance": [
         "shared:Sprites/Bosses/d8_boss.asm"
       ],
@@ -5298,10 +5306,8 @@
       "base": 7593984,
       "size": 8192,
       "status": "proposed",
-      "condition": {
-        "ENABLE_D3_PRISON_SEQUENCE": 1
-      },
-      "lifetime": "Compiled Bank $73 tail code/data ($73:E000..$73:FFFF) via Dungeons/d3_prison.asm; emits zero bytes in Bank $2C and zero bytes when ENABLE_D3_PRISON_SEQUENCE=0.",
+      "condition": {},
+      "lifetime": "Compiled Bank $73 tail code/data ($73:E000..$73:FFFF) via Dungeons/d3_prison.asm; emits zero bytes in Bank $2C.",
       "reset": "ROM-only; assertions guard pc() <= $740000 and zero Bank $2C growth.",
       "save": "No new SRAM; reuses CastleAmbushFlags ($7EF306).",
       "provenance": [
@@ -5322,11 +5328,9 @@
       "base": 111371,
       "size": 5,
       "status": "shared",
-      "condition": {
-        "ENABLE_D3_PRISON_SEQUENCE": 1
-      },
+      "condition": {},
       "lifetime": "5-byte JSL/RTS bridge placed in orphaned RoomDraw_WeirdUglyPot ($01B30B..$01B30F; replaced at $018650 by HeavyPot), leaving $01B558..$01B55F owned by Dungeons/door_surrounds.asm.",
-      "reset": "Preimage-asserted at assembly time; active only when ENABLE_D3_PRISON_SEQUENCE=1.",
+      "reset": "Preimage-asserted at assembly time.",
       "save": "ROM bridge only.",
       "provenance": [
         "shared:Dungeons/Objects/object_handler.asm"
@@ -5344,9 +5348,7 @@
       "base": 8385384,
       "size": 2,
       "status": "shared",
-      "condition": {
-        "ENABLE_D3_PRISON_SEQUENCE": 1
-      },
+      "condition": {},
       "lifetime": "Transient word ($D355 armed on D3Prison_CompleteEscape, consumed/cleared on Overworld_PlayerControl_Interupt or indoor load) inside UNUSED_7FF180 ($7FF368-$7FF369 between TextShade end $7FF367 and DreamWisdom $7FF370).",
       "reset": "Cleared on indoor room control, non-eligible overworld return, or dialogue display.",
       "save": "Volatile WRAM; not saved.",
@@ -5500,14 +5502,14 @@
     },
     {
       "id": "minish_warps_return_wram_7ed200",
-      "owner": "Minish Door / OOSR Return Stack & Entrance Override WRAM ($7ED200-$7ED23D)",
+      "owner": "Minish Door / OOSR Return Stack & Entrance Override WRAM + tiny-room flag ($7ED200-$7ED23E)",
       "space": "wram",
       "base": 8311296,
-      "size": 62,
+      "size": 63,
       "status": "shared",
       "condition": {},
-      "lifetime": "62-byte WRAM return context & pending Module06 OOSR entrance override immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200) through MinishReturn_PendingFacing ($7ED235), plus MinishOosr_Pending ($7ED236), MinishOosr_Dir ($7ED237), MinishOosr_Room ($7ED238..$7ED239), MinishOosr_X ($7ED23A..$7ED23B), and MinishOosr_Y ($7ED23C..$7ED23D).",
-      "reset": "Initialized by StartupMasks and on Game Over / Save & Quit ($7ED200..$7ED23D zeroed, MinishReturn_PendingFacing=$FF); preserved across room transitions while entering/exiting Minish interiors.",
+      "lifetime": "63-byte WRAM return context & pending Module06 OOSR entrance override immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200) through MinishReturn_PendingFacing ($7ED235), plus MinishOosr_Pending ($7ED236), MinishOosr_Dir ($7ED237), MinishOosr_Room ($7ED238..$7ED239), MinishOosr_X ($7ED23A..$7ED23B), MinishOosr_Y ($7ED23C..$7ED23D), and MinishTinyRoom_Active ($7ED23E, Masks/minish_tiny_room.asm).",
+      "reset": "Initialized by StartupMasks ($7ED200..$7ED23E zeroed, MinishReturn_PendingFacing=$FF); Game Over / Save & Quit clear MinishReturn_Valid, ExitHold, MinishOosr_Pending and MinishTinyRoom_Active; preserved across room transitions while entering/exiting Minish interiors.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
         "shared:Core/symbols.asm",
@@ -5541,11 +5543,12 @@
         "MinishOosr_Dir              = $7ED237",
         "MinishOosr_Room             = $7ED238",
         "MinishOosr_X                = $7ED23A",
-        "MinishOosr_Y                = $7ED23C"
+        "MinishOosr_Y                = $7ED23C",
+        "MinishTinyRoom_Active       = $7ED23E"
       ],
       "anchors": [
         "MinishReturn_WramStart      = $7ED200",
-        "MinishReturn_WramEnd        = $7ED23E"
+        "MinishReturn_WramEnd        = $7ED23F"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
@@ -6152,6 +6155,76 @@
         "symbol": "SkyD8Gate_Bank70Start",
         "bank00_mirror": false
       }
+    },
+    {
+      "id": "expanded_message_data_bank2f",
+      "owner": "Expanded message data, Minish tutorials and finale Triforce speech (Bank $2F, sole owner)",
+      "space": "snes_rom",
+      "base": 3112998,
+      "size": 32218,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Read-only message text reached by the MessageExpand loader ($2F8000) after the vanilla $0E region; yaze/z3ed read the bank at $2F8000-$2FFFFF.",
+      "reset": "ROM-only data; bounded by assert pc() <= $2FFE00 (Core/progression.asm owns $2FFE00+). No other code may emit here.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/message.asm"
+      ],
+      "anchors": [
+        "org $2F8026",
+        "MessageExpandedData:",
+        "assert pc() <= $2FFE00"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "giant_helmet_chuchu_bank2b",
+      "owner": "Giant Helmet ChuChu miniboss and Helmet ChuChu gust/slot helpers (moved out of Bank $2F)",
+      "space": "snes_rom",
+      "base": 2881024,
+      "size": 2560,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Static sprite code; PHK : PLB sets DBR to its own bank, so the bank must stay < $40 (low WRAM mirror). Dream Entry FX ($2BF000) asserts below $2BF600.",
+      "reset": "ROM-only code; bounded by assert pc() <= $2C0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/all_sprites.asm",
+        "shared:Sprites/Enemies/giant_helmet_chuchu.asm"
+      ],
+      "anchors": [
+        "org $2BF600",
+        "GiantHelmetChuchu_CodeStart:",
+        "GiantHelmetChuchu_CodeEnd:"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "far_sprite_tail_bank2e",
+      "owner": "Manhandla spawn/DMA helpers, Impa and Business Scrub shield (moved out of Bank $2F)",
+      "space": "snes_rom",
+      "base": 3057664,
+      "size": 2048,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Static sprite code in Bank $2E after the menu (< $40 low WRAM mirror); D1BossGfx_NmiUpload is called from NMI via JSL |$800000. Menu asserts below $2EA800; D7 Farore owns $2EB000.",
+      "reset": "ROM-only code; bounded by assert pc() <= $2EB000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/Bosses/manhandla.asm",
+        "shared:Sprites/all_sprites.asm"
+      ],
+      "anchors": [
+        "org $2EA800",
+        "Manhandla_FarHelpersStart:",
+        "Manhandla_FarHelpersEnd:",
+        "Act1FarTail_End:"
+      ],
+      "aliases": []
     }
   ],
   "lifetime_aliases": [],

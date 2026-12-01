@@ -548,7 +548,7 @@ class SourceSheets(unittest.TestCase):
             self.assertEqual(expanded[:-1], packed)
             self.assertEqual(expanded[-1]['snes'], sheets.MENU_BANK_SPILL_START)
             self.assertIn('org $43A000', sheets.asm_text(expanded))
-            self.assertIn('assert pc() <= $43C000', sheets.asm_text(expanded))
+            self.assertIn('assert pc() <= $43E000', sheets.asm_text(expanded))
             with mock.patch.object(sheets, 'MENU_BANK_SPILL_CAPACITY', stream_size - 1):
                 with self.assertRaisesRegex(ValueError, 'spill are full'):
                     sheets.build(self.spec_path, self.base)

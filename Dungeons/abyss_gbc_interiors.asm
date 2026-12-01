@@ -180,6 +180,11 @@ AbyssGbc_RemapBg:
   RTL
 }
 
+; Dodongo room $C8 style marker. Must stay outside the wall-kit sync_style range
+; ($81-$A6 today, Dungeons/Data/kits/*.kit.json): $8A is room $059's throne kit, and
+; sharing it loaded the Dodongo lava palette into the Kalyxo Castle entrance.
+!AbyssGbc_DodongoStyle = $FE
+
 ; Replaces REP #$21 : LDX.w $0AB6 at $1BEE74. Pushes a long return to .tail so
 ; the vanilla RTL at $1BEEA7 lands here, then the caller's return is used.
 AbyssGbc_PalWrap:
@@ -201,7 +206,7 @@ AbyssGbc_PalWrap:
   BMI .lw_pal                              ; bit-7 LW styles ($81-$83 keep WallSel pal; $84 loads expanded pal)
   BRA .abyss_pal
 .lw_pal
-  CPY.b #$8A : BNE +
+  CPY.b #!AbyssGbc_DodongoStyle : BNE +
     JSL Dodongo_LoadLavaPalette
     BRA .sync
   +
@@ -289,7 +294,7 @@ AbyssGbc_GetStyle:
   endif
   LDA.l $7E00A1 : BNE .wallsel_sync
   LDA.l $7E00A0 : CMP.b #$C8 : BNE +
-    LDA.b #$8A : RTS              ; Dodongo: refresh the molten sheet on entry and exit
+    LDA.b #!AbyssGbc_DodongoStyle : RTS ; Dodongo: refresh the molten sheet on entry and exit
   +
   SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
   TAX
@@ -424,3 +429,4 @@ incsrc "Dungeons/estate_door_frames.asm"
 assert pc() <= $45F000, "Estate door art and draw routines exceed bank $45 allocation"
 
 pullpc
+incsrc "Dungeons/estate_straight_stair.asm"

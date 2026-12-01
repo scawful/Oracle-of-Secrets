@@ -125,11 +125,18 @@ IntroPatrol_GuardCells:
 IntroPatrol_StageGuards:
 {
   CMP.b #$FF : BEQ .end_of_list
+  JSL IntroPatrol_CheckSkipRecord
+  BCS .skip_record
 if defined("PART00_POLISH_DEFINED")
   JML Part00_FilterOverworldSpriteRecord               ; returns to $09C516 or skips record
 else
   RTL
 endif
+
+  .skip_record
+  PLA : PLA : PLA                                       ; drop JSL return
+  INY : INY : INY
+  JML $09C510                                           ; Overworld_LoadSprites loop head
 
   .end_of_list
 if defined("PART00_POLISH_DEFINED")
@@ -137,10 +144,11 @@ if defined("PART00_POLISH_DEFINED")
 endif
   LDA.w $040A : CMP.b #!IntroPatrol_Area : BNE .done
   LDA.l GameState : CMP.b #$02 : BCS .done              ; phase-0 list only
+  LDA.l Part00Flags : AND.b #!Part00_BoatExited : BNE .done ; scurried off post-boat
   LDY.w #$0000
   .next
   TYX
-  LDA.l IntroPatrol_GuardCells+1, X : CMP.b #$FF : BEQ .done
+  LDA.l IntroPatrol_GuardCells+1, X : CMP.b #$FF : BEQ .stage_blockers
   REP #$20
   LDA.l IntroPatrol_GuardCells, X : TAX
   SEP #$20
@@ -149,6 +157,9 @@ endif
   +
   INY #2
   BRA .next
+
+  .stage_blockers
+  JSL IntroPatrol_StageExtraBlockers
 
   .done
   PLA : PLA : PLA                                       ; drop the JSL return
@@ -200,11 +211,7 @@ IntroPatrol_GuardContact:
       CLC : RTL
     +
   endif
-  if !ENABLE_D3_PRISON_SEQUENCE == 1
-    JML Guard_CheckDamageToLink_CaptureWrapper
-  else
-    JML IntroPatrol_CheckDamageToLink
-  endif
+  JML Guard_CheckDamageToLink_CaptureWrapper
 
   .patrol
   LDA.w $031F : ORA.w $037B : PHA                       ; 0 = Link can be hurt
@@ -498,4 +505,76 @@ IntroPatrol_DrawPirate:
 
 print "End of intro Stalfos patrol       ", pc
 assert pc() <= $3AC000, "Intro Stalfos patrol crossed the opening at $3AC000"
+
+; Bank $3A overflow slice ($3AED80-$3AEFFF, after Core/early_game_balance.asm,
+; before P2 main block at $3AF000). Holds post-boat Stalfos record filter and
+; pre-boat Wayward perimeter blocker cells.
+org $3AED80
+
+; Returns Carry set if the current OW list record is a Stalfos ($3F/$42) in
+; Wayward ($23) during GameState < 2 after !Part00_BoatExited is set.
+; Entry/Exit: M=8, X=16, DB=$09. Preserves A (byte 0) and Y when Carry clear.
+IntroPatrol_CheckSkipRecord:
+{
+  PHA
+  LDA.w $040A : CMP.b #!IntroPatrol_Area : BNE .pass
+  LDA.l GameState : CMP.b #$02 : BCS .pass
+  LDA.l Part00Flags : AND.b #!Part00_BoatExited : BEQ .pass
+  PHY
+  INY : INY
+  LDA ($00), Y
+  PLY
+  CMP.b #$3F : BEQ .skip
+  CMP.b #$42 : BEQ .skip
+  .pass
+  PLA
+  CLC
+  RTL
+  .skip
+  PLA
+  SEC
+  RTL
+}
+
+; Additional $3F pirate blockers plugging unguarded gaps out of Wayward Village
+; ($23/$24/$2B/$2C) during GameState < 2 before !Part00_BoatExited is set:
+; - SW West ($2B->$2A): ty=44..49 (ROM only had 46,48 -> 44,45,47,49 plug gaps)
+; - SE East ($2C->$2D): ty=43..45 (ROM only had 44 -> 43,45 plug gaps)
+; - NW Road ($23->$22/$1B): ty=8, tx=11..17 bottleneck seals north/west fork
+IntroPatrol_BlockerCells:
+  %IntroPatrol_Cell(1, 44)
+  %IntroPatrol_Cell(1, 45)
+  %IntroPatrol_Cell(1, 47)
+  %IntroPatrol_Cell(1, 49)
+  %IntroPatrol_Cell(62, 43)
+  %IntroPatrol_Cell(62, 45)
+  %IntroPatrol_Cell(11, 8)
+  %IntroPatrol_Cell(12, 8)
+  %IntroPatrol_Cell(13, 8)
+  %IntroPatrol_Cell(14, 8)
+  %IntroPatrol_Cell(15, 8)
+  %IntroPatrol_Cell(16, 8)
+  %IntroPatrol_Cell(17, 8)
+  dw $FFFF
+
+; Stage $3F pirate blockers into $7FDF80 if cell is free. M=8, X=16.
+IntroPatrol_StageExtraBlockers:
+{
+  LDY.w #$0000
+  .next
+  TYX
+  LDA.l IntroPatrol_BlockerCells+1, X : CMP.b #$FF : BEQ .done
+  REP #$20
+  LDA.l IntroPatrol_BlockerCells, X : TAX
+  SEP #$20
+  LDA.l $7FDF80, X : BNE +
+    LDA.b #$3F+1 : STA.l $7FDF80, X
+  +
+  INY #2
+  BRA .next
+  .done
+  RTL
+}
+
+assert pc() <= $3AF000, "Intro Stalfos overflow crossed 2P PoC at $3AF000"
 pullpc

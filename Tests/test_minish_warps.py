@@ -112,7 +112,7 @@ MINISH_OOSR_DIR = 0x7ED237
 MINISH_OOSR_ROOM = 0x7ED238
 MINISH_OOSR_X = 0x7ED23A
 MINISH_OOSR_Y = 0x7ED23C
-MINISH_RETURN_END = 0x7ED23E
+MINISH_RETURN_END = 0x7ED23F
 
 
 def _snes_to_pc(addr: int) -> int:
@@ -256,7 +256,8 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             "MinishOosr_Room": 0x7ED238,
             "MinishOosr_X": 0x7ED23A,
             "MinishOosr_Y": 0x7ED23C,
-            "MinishReturn_WramEnd": 0x7ED23E,
+            "MinishReturn_WramEnd": 0x7ED23F,
+            "MinishTinyRoom_Active": 0x7ED23E,
         }
         for name, addr in expected_wram.items():
             self.assertEqual(self._sym(name), addr, f"{name} mismatch")
@@ -269,7 +270,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
         claims = {c["id"]: c for c in alloc["claims"]}
         self.assertEqual(
             (claims["minish_warps_return_wram_7ed200"]["base"], claims["minish_warps_return_wram_7ed200"]["size"]),
-            (0x7ED200, 62),
+            (0x7ED200, 63),
         )
         self.assertEqual(
             (claims["minish_warps_bank62"]["base"], claims["minish_warps_bank62"]["size"]),
@@ -307,7 +308,12 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                           (9, 0x5A, 0, 0), (10, 0x14C, 2, 3),
                           (26, 0x14C, 0, 3), (25, 0x58, 0, 0),
                           (1, 0x58, 0, 0), (2, 0x14D, 2, 1)])
-        self.assertEqual(self.rom_bytes[table_pc+128:table_pc+130], b"\xFF\xFF")
+        # D1 Grotto: $4B roots/arches, $3B NE roots -> $5B arena, $5B exit back to $3B.
+        d1_rows = [self.rom_bytes[table_pc+i*16:table_pc+(i+1)*16] for i in range(8, 14)]
+        self.assertEqual([(r[0], int.from_bytes(r[1:3], "little"), r[7], r[8]) for r in d1_rows],
+                         [(2, 0x4B, 6, 0), (2, 0x4B, 4, 0), (2, 0x4B, 2, 0),
+                          (10, 0x4B, 0, 0), (2, 0x3B, 2, 0), (10, 0x5B, 2, 0)])
+        self.assertEqual(self.rom_bytes[table_pc+14*16:table_pc+14*16+2], b"\xFF\xFF")
 
         # Compiled LinkMain_FrameHook must wire JSL MinishWarp_Tick|$800000
         frame_hook_pc = _snes_to_pc(self._sym("LinkMain_FrameHook"))
@@ -1039,7 +1045,7 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
             cpu.call("MinishWarp_PreserveMaskOnLoad_DW", db=0x02, long_call=True, m8=True, x8=True)
             self.assertEqual(cpu.cpu.a & 0xFF, 0x00)
 
-            # 6) StartupMasks zeros $7ED200..$7ED23D except PendingFacing=$FF ($7ED235)
+            # 6) StartupMasks zeros $7ED200..$7ED23E except PendingFacing=$FF ($7ED235)
             cpu.clear_state()
             for off in range(MINISH_RETURN_END - MINISH_RETURN_CTX):
                 cpu.put(MINISH_RETURN_CTX + off, (0xA0 + off) & 0xFF)

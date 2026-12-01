@@ -19,7 +19,7 @@ Sprite_VampireBat_Main:
   VampireBat_Idle:
   {
     STZ.w SprFrame, X
-    JSL GetDistance8bit_Long : CMP.b #$24 : BCS +
+    JSL GetDistance8bit_Long : CMP.b #$48 : BCS +
       INC.w SprAction, X
       LDA.b #$40 : STA.w SprTimerA, X
     +

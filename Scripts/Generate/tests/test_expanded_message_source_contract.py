@@ -202,8 +202,9 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
         reg_path = root / REGISTRY_PATH
         registry = json.loads(reg_path.read_text(encoding="utf-8"))
         # Reproduce the exact Girl Maku $22F vs Richard $22F-$232 collision.
-        registry["ranges"][-1]["start"] = "0x22F"
-        registry["ranges"][-1]["end"] = "0x22F"
+        girl_maku = next(r for r in registry["ranges"] if r["owner"] == "girl-maku-tree")
+        girl_maku["start"] = "0x22F"
+        girl_maku["end"] = "0x22F"
         reg_path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
 
         with self.assertRaisesRegex(
@@ -226,32 +227,39 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
         # Restore and mutate a placeholder slot's text without updating registry.
         temp2, root2 = self.copy_contract()
         self.addCleanup(temp2.cleanup)
+        reg2 = json.loads((root2 / REGISTRY_PATH).read_text(encoding="utf-8"))
+        placeholder_range = next(
+            r for r in reg2["ranges"] if r["expected_content"] == "placeholder"
+        )
+        placeholder_id = int(placeholder_range["start"], 16)
         bundle = json.loads((root2 / BUNDLE_PATH).read_text(encoding="ascii"))
-        bundle["messages"][0x1CC - FIRST_MESSAGE_ID]["text"] = "Authored into placeholder."
+        bundle["messages"][placeholder_id - FIRST_MESSAGE_ID]["text"] = "Authored into placeholder."
         self.write_bundle_and_include(root2, bundle)
         with self.assertRaisesRegex(MessageSourceContractError, "expected_content='placeholder'"):
             validate_contract(root2)
 
     def test_cross_branch_registry_collision_catches_competing_appends(self) -> None:
         base_reg = json.loads((REPO_ROOT / REGISTRY_PATH).read_text(encoding="utf-8"))
-        # Simulate two branches independently appending at 0x234 with different owners.
+        next_id = int(base_reg["next_append_id"], 16)
+        next_hex = f"0x{next_id:03X}"
+        # Simulate two branches independently appending at next_append_id with different owners.
         branch_a = json.loads(json.dumps(base_reg))
-        branch_a["current_expanded_end"] = "0x235"
-        branch_a["next_append_id"] = "0x236"
+        branch_a["current_expanded_end"] = f"0x{next_id + 1:03X}"
+        branch_a["next_append_id"] = f"0x{next_id + 2:03X}"
         branch_a["ranges"].append({
-            "start": "0x234",
-            "end": "0x235",
+            "start": next_hex,
+            "end": f"0x{next_id + 1:03X}",
             "status": "occupied",
             "expected_content": "authored",
             "owner": "goron-npcs",
             "purpose": "Goron scout dialogue",
         })
         branch_b = json.loads(json.dumps(base_reg))
-        branch_b["current_expanded_end"] = "0x234"
-        branch_b["next_append_id"] = "0x235"
+        branch_b["current_expanded_end"] = next_hex
+        branch_b["next_append_id"] = f"0x{next_id + 1:03X}"
         branch_b["ranges"].append({
-            "start": "0x234",
-            "end": "0x234",
+            "start": next_hex,
+            "end": next_hex,
             "status": "occupied",
             "expected_content": "authored",
             "owner": "deku-village-npcs",
@@ -259,7 +267,7 @@ class ExpandedMessageSourceContractTest(unittest.TestCase):
         })
         collisions = compare_registries_for_collisions(branch_a, branch_b, other_label="branch-b")
         self.assertEqual(len(collisions), 1)
-        self.assertIn("0x234", collisions[0])
+        self.assertIn(next_hex, collisions[0])
         self.assertIn("goron-npcs", collisions[0])
         self.assertIn("deku-village-npcs", collisions[0])
 

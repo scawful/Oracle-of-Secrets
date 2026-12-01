@@ -321,5 +321,5 @@ DreamFX_Sine:
   dw 0, -25, -49, -71, -90, -106, -117, -125
   dw -127, -125, -117, -106, -90, -71, -49, -25
 
-assert pc() <= $2C0000, "Dream entry FX left bank $2B"
+assert pc() <= $2BF600, "Dream entry FX reached Giant Helmet ChuChu ($2BF600)"
 pullpc

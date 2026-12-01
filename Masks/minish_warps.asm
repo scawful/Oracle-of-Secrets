@@ -78,6 +78,7 @@ MinishWarp_Tick:
 {
   PHP
   SEP #$20
+  JSL MinishTinyRoom_Tick
   LDA.l $7E0011 : BNE .done
   LDA.l $7E02E4 : BNE .done
   LDA.l $7E005D : BEQ .controlled
@@ -287,6 +288,8 @@ MinishWarp_CheckAndTrigger:
   REP #$20
   PHA
   SEP #$20
+  ; Grown by a Minish tiny room: full-size Link still uses that room's Minish holes.
+  LDA.l MinishTinyRoom_Active : BNE .eligible
   LDA.l $7E02B2 : CMP.b #$05 : BEQ .eligible
   ; Normal GBC Link ($06) can enter Girl Maku ($5A), use the Pearl-opened Forest
   ; tree-mouth ($58 with MoonPearl != 0), and use Girl Maku's interior exits ($014C).
@@ -374,14 +377,22 @@ MinishWarp_CheckAndTrigger:
       JMP .next_entry
 .pearl_ok
   LDA.w !CurrentMask : CMP.b #$05 : BEQ .check_bounds
+  LDA.l MinishTinyRoom_Active : BNE .check_bounds ; grown in a Minish tiny room
   LDA.l MinishDoor_WarpTable, X : BIT.b #!MINISH_WARP_NORMAL_DOOR : BNE .check_bounds
     JMP .next_entry
 .check_bounds
-  LDA.b $04 : CMP.l MinishDoor_WarpTable+3, X : BCC .next_entry
-  LDA.l MinishDoor_WarpTable+4, X : CMP.b $04 : BCC .next_entry
-  LDA.b $06 : CMP.l MinishDoor_WarpTable+5, X : BCC .next_entry
-  LDA.l MinishDoor_WarpTable+6, X : CMP.b $06 : BCC .next_entry
+  ; Outside the box: show the proximity glint (Act 1), then try the next entry.
+  LDA.b $04 : CMP.l MinishDoor_WarpTable+3, X : BCC .miss_bbox
+  LDA.l MinishDoor_WarpTable+4, X : CMP.b $04 : BCC .miss_bbox
+  LDA.b $06 : CMP.l MinishDoor_WarpTable+5, X : BCC .miss_bbox
+  LDA.l MinishDoor_WarpTable+6, X : CMP.b $06 : BCC .miss_bbox
+  BRA .inside_bbox
 
+.miss_bbox
+  JSR MinishWarp_CheckProximityGlint
+  BRA .next_entry
+
+.inside_bbox
   LDA.l MinishDoor_WarpTable+8, X
   CMP.b #!MINISH_WARP_DST_OOSR : BEQ .active_entry
   CMP.b #!MINISH_WARP_DST_OW : BEQ .active_entry
@@ -414,6 +425,7 @@ MinishWarp_CheckAndTrigger:
 .trigger_oosr
   JSL MinishWarp_PushReturnCtx
   SEP #$20
+  LDA.b #$2B : STA.l $7E012F ; SFX3.$2B crisp Minish transporting warp chime
   LDA.l MinishDoor_WarpTable+15, X
   CMP.b #!MINISH_WARP_ANY_DIR : BEQ .keep_dir_oosr
     STA.b $2F
@@ -461,6 +473,8 @@ MinishWarp_CheckAndTrigger:
   JSL MinishWarp_RestoreReturnCtx : BCS +
     JMP .next_entry
   +
+  SEP #$20
+  LDA.b #$2B : STA.l $7E012F ; SFX3.$2B crisp Minish return warp chime
   REP #$20
   LDA.l MinishDoor_WarpTable+11, X : CMP.w #!MINISH_WARP_USE_SAVED : BEQ .keep_ret_x
     STA.b $22
@@ -588,6 +602,36 @@ MinishWarp_CheckAndTrigger:
   PLP
   CLC
   RTL
+}
+
+; Transporting doorway visual cue (called from MinishWarp_CheckAndTrigger with
+; M=8, X=16, DBR=$00, DP=$0000, X = warp table offset).
+; Emits a subtle periodic sparkle glint (every 32 frames) when Minish Link is
+; within <= 4 Tile8s (32 px) of an active doorway so recessed transporting
+; walls read distinctly from $65 same-room pass-through seams.
+MinishWarp_CheckProximityGlint:
+{
+  LDA.b $1A : AND.b #$1F : BNE .done
+  LDA.l MinishDoor_WarpTable+8, X
+  CMP.b #!MINISH_WARP_DST_OOSR : BEQ .near_dist
+  CMP.b #!MINISH_WARP_DST_RETURN : BNE .done
+    LDA.l MinishReturn_Valid : BEQ .done
+.near_dist
+  LDA.l MinishDoor_WarpTable+3, X : SEC : SBC.b #$04 : BCS + : LDA.b #$00 : +
+  CMP.b $04 : BEQ + : BCS .done : +
+  LDA.l MinishDoor_WarpTable+4, X : CLC : ADC.b #$04 : BCC + : LDA.b #$FF : +
+  CMP.b $04 : BCC .done
+  LDA.l MinishDoor_WarpTable+5, X : SEC : SBC.b #$04 : BCS + : LDA.b #$00 : +
+  CMP.b $06 : BEQ + : BCS .done : +
+  LDA.l MinishDoor_WarpTable+6, X : CLC : ADC.b #$04 : BCC + : LDA.b #$FF : +
+  CMP.b $06 : BCC .done
+  PHX : PHY
+  SEP #$30
+  JSL $0993C2 ; Minish doorway proximity sparkle glint
+  REP #$10
+  PLY : PLX
+.done
+  RTS
 }
 
 ; -----------------------------------------------------------------------------
@@ -822,7 +866,22 @@ MinishDoor_WarpTable:
   ; Forest of Dreams ($58) Option A Canopy Tree-House small door -> Minish house ($014D), Minish-only.
   %MinishWarpEntry(!MINISH_WARP_SRC_OW,$0058,50,51,30,31,$00,!MINISH_WARP_DST_OOSR,$014D,$1A78,$2998,$00)
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$014D,14,17,54,55,$02,!MINISH_WARP_DST_RETURN,0,$FFFF,$FFFF,$02)
+  ; Mushroom Grotto (D1) v4 Minish wall arches (OOSO $013/$014, drawn from expanded_object_placements.asm).
+  ; Link lands on plain floor 2+ tiles clear of each hole (decisions.org 2026-11-30, v4).
+  ; $4B Lamp room (NW) east-wall arch (x25-26, rows 17-18) <-> NE west-wall arch (x38-39, rows 17-18).
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,25,26,17,18,$06,!MINISH_WARP_DST_OOSR,$004B,$1740,$0880,$06)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,38,39,17,18,$04,!MINISH_WARP_DST_OOSR,$004B,$16A8,$0880,$04)
+  ; $4B NE -> SE Magic Mushroom chamber, and back (Link is full size in the chamber, so the way back fits both).
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,46,49,25,26,$02,!MINISH_WARP_DST_OOSR,$004B,$1770,$0938,$02)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$004B,46,49,39,40,$00,!MINISH_WARP_DST_OOSR,$004B,$1770,$08B0,$00)
+  ; $3B NE roots -> Giant Helmet ChuChu arena in its own room $5B (east hall, lands at x47 y52 facing up).
+  ; The UW->UW warp blacks out and loads $5B, so the arena can load its own props sheet. Walking down
+  ; into the arena's bottom wall (x46-49, rows 57-58) returns to $3B NE above the roots.
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$003B,46,49,25,26,$02,!MINISH_WARP_DST_OOSR,$005B,$1770,$0B90,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$005B,46,49,57,58,$02,!MINISH_WARP_DST_OOSR,$003B,$1770,$06B0,$00)
   dw !MINISH_WARP_END
+
+incsrc "Masks/minish_tiny_room.asm"
 
 MinishWarps_Bank62End:
 assert pc() <= $62BFC0, "Minish warps exceeded Bank $62 range ($62A800-$62BFBF) before OOSR2_CustomCollisionPtrs ($62BFC0)"

@@ -1,7 +1,7 @@
 """Informed controller route to the Shrine of Origins and its Moon Pearl."""
 from __future__ import annotations
 
-from campaign_intro import HARBOR_R7_ROMS, control
+from campaign_intro import EXTRA_HARBOR_ROMS, HARBOR_R7_ROMS, control
 from campaign_motor import choose_action, matches_scope, settled
 
 ABYSS = {"indoors": 0, "area": 0x40}
@@ -426,6 +426,7 @@ OWL_ROUTE_PULSES = {
     4: (("up", 90), ("neutral", 60)),
 }
 SWORD = 0x7EF359
+OWL_FROM_MAKU = 20
 
 
 def origins_forest_owl(runtime, state, live, atlas, remaining_frames):
@@ -440,10 +441,15 @@ def origins_forest_owl(runtime, state, live, atlas, remaining_frames):
         return blocked("origins_owl_progression_changed") if "stage" in live else None
     owl_heard = bool(runtime.u8(OWL_FLAGS) & 2)
     if "stage" not in live:
-        if (owl_heard or not settled(state) or not matches_scope(state, FOREST)
-                or not near(state, (847, 1544), 12)):
+        if owl_heard or not settled(state) or not matches_scope(state, FOREST):
             return None
-        live["stage"] = 0
+        if runtime.rom_sha256 in GIRL_MAKU_PEARL_ROMS:
+            # The forest was re-routed with the $014C Pearl; walk north to the Owl on $50.
+            live["stage"] = OWL_FROM_MAKU
+        elif near(state, (847, 1544), 12):
+            live["stage"] = 0
+        else:
+            return None
     if remaining_frames <= 0:
         return None
     dialogue = route_dialogue(state, live, remaining_frames, "hear the Eon Owl")
@@ -455,6 +461,33 @@ def origins_forest_owl(runtime, state, live, atlas, remaining_frames):
     while True:
         stage = live["stage"]
         cursor = live.get("cursor", 0)
+        if stage == OWL_FROM_MAKU:
+            if settled(state) and matches_scope(state, SOUTHWEST_OWL):
+                live["stage"] = 5
+                for key in ("cursor", "path", "motor"):
+                    live.pop(key, None)
+                continue
+            if settled(state) and not matches_scope(state, FOREST):
+                return blocked("origins_owl_left_expected_area")
+            if "path" not in live:
+                seam = atlas.seam_goal(state, 0x50) if settled(state) else None
+                path = atlas.waypoints(state, seam, max_nodes=48000) if seam else None
+                if path is None:
+                    return blocked("origins_owl_no_forest_route_to_50")
+                live["path"] = path + [seam]
+            goals = live["path"]
+            if cursor >= len(goals):
+                return blocked("origins_owl_seam_to_50_incomplete")
+            move = choose_action(runtime, goals[cursor], live.setdefault("motor", {}),
+                                 remaining_frames=remaining_frames)
+            if move["status"] == "running":
+                return control(move["action"], "find the Eon Owl", "Walk north out of the forest.",
+                               "Reach area $50.", move["hold_frames"], move["release_frames"],
+                               waypoint=[goals[cursor]["x"], goals[cursor]["y"]], motion=move["evidence"])
+            if move["status"] != "reached":
+                return move
+            live["cursor"] = cursor + 1
+            continue
         scope = SOUTHWEST_OWL if stage == 5 else FOREST
         cue = "Follow the western paths toward the Eon Owl."
         if settled(state) and not matches_scope(state, scope):
@@ -615,3 +648,477 @@ def origins_sword_return(runtime, state, live, atlas, remaining_frames):
                            "Settle outdoors with the sword and shield.", hold)
         live["stage"] = stage + 1
         live.pop("cursor", None)
+
+
+def seam_path(atlas, state, destination):
+    """Seam goal plus walking waypoints; retry from nearby poses when the 8 px lattice misses."""
+    for dx, dy in ((0, 0), (0, -6), (0, 6), (-6, 0), (6, 0), (0, -3), (0, 3), (-3, 0), (3, 0)):
+        probe = {**state, "x": state["x"] + dx, "y": state["y"] + dy}
+        seam = atlas.seam_goal(probe, destination)
+        path = atlas.waypoints(probe, seam, max_nodes=48000) if seam else None
+        if path is not None:
+            lead = [] if not (dx or dy) else [{"kind": "waypoint", "x": probe["x"], "y": probe["y"],
+                                               "tolerance": 2, "scope": seam["scope"]}]
+            return lead + path + [seam]
+    return None
+
+
+# Since 2026-11-29 the Moon Pearl is in Girl Maku's room $014C. Builds opted in
+# through OOS_CAMPAIGN_HARBOR_ROMS take this path; the pinned harbor ROMs keep
+# the $005 chest above. Leaving $014C by its north mouth lands in forest $60.
+GIRL_MAKU_PEARL_ROMS = EXTRA_HARBOR_ROMS
+GIRL_MAKU = {"indoors": 0, "area": 0x5A}
+MAKU_ROOM = {"indoors": 1, "room": 0x14C}
+MAKU_SEAMS = ((ABYSS, 0x51), (MINISH_BRIDGE, 0x58), (FOREST, 0x62), ({"indoors": 0, "area": 0x62}, 0x5A))
+# $62 (2..3,7) are bushes on the only walk from its west entrance to $5A.
+BUSH_62 = (1056, 2120)
+BUSH_PAST_Y = 2168  # Link's top below the bush row (tile y 7)
+STAIR_POINTS = ((0x510, 0x65C), (0x510, 0x656))
+MOUTH_POINTS = ((0x18D8, 0x2960), (0x18D8, 0x2942), (0x18E8, 0x2942))
+STAIR_UP = (("up", 60), ("neutral", 120))
+CHEST_OPEN = (("up", 90), ("neutral", 4), ("a", 4), ("neutral", 120))
+MOUTH_UP = (("up", 60), ("neutral", 160))
+BUSH_STAGE = 10
+BUSH_PROBE = (("down", 40), ("neutral", 8), ("a", 4), ("neutral", 30), ("down", 40), ("neutral", 8))
+
+
+def girl_maku_pearl(runtime, state, live, atlas, remaining_frames):
+    """From the post-Owl pyramid, walk to Girl Maku, take the Pearl and leave by the north mouth."""
+    def blocked(reason):
+        return {"status": "blocked", "reason": reason}
+
+    if live.get("complete"):
+        return None
+    if runtime.rom_sha256 not in GIRL_MAKU_PEARL_ROMS or not runtime.u8(OWL_FLAGS) & 1:
+        return blocked("maku_pearl_progression_changed") if "stage" in live else None
+    if "stage" not in live:
+        if runtime.u8(MOON_PEARL) or not settled(state):
+            return None
+        # A resumed checkpoint can start partway along the route.
+        if matches_scope(state, ABYSS) and (near(state, (704, 496), 24) or near(state, (744, 536), 24)):
+            live["stage"] = 0
+            live["cursor"] = 0 if state["y"] < 516 else 1
+        elif matches_scope(state, {"indoors": 0, "area": 0x62}):
+            live["stage"] = 2 + len(MAKU_SEAMS) - 1
+        elif matches_scope(state, GIRL_MAKU):
+            live["stage"] = 6
+        elif matches_scope(state, MAKU_ROOM):
+            live["stage"] = 7
+        else:
+            return None
+    if remaining_frames <= 0:
+        return None
+    dialogue = route_dialogue(state, live, remaining_frames, "seek Girl Maku")
+    if dialogue is not None:
+        return dialogue
+    if state["module"] in (0x12, 0x1B):
+        return blocked("maku_pearl_game_over")
+
+    def walk(goal, cue):
+        move = choose_action(runtime, goal, live.setdefault("motor", {}), remaining_frames=remaining_frames)
+        if move["status"] == "running":
+            return control(move["action"], "seek the Moon Pearl", cue, "Reach the next waypoint.",
+                           move["hold_frames"], move["release_frames"],
+                           waypoint=[goal["x"], goal["y"]], motion=move["evidence"])
+        return move
+
+    while True:
+        stage = live["stage"]
+        cursor = live.get("cursor", 0)
+        if stage == 0:  # pyramid stairs
+            if cursor < len(PYRAMID_POINTS):
+                x, y = PYRAMID_POINTS[cursor]
+                move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": 4, "scope": ABYSS},
+                            "Follow the pyramid stairs down.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+        elif stage == 1:
+            if cursor < len(DESCENT):
+                return timed_pulse(live, DESCENT, remaining_frames, "seek the Moon Pearl",
+                                   "Descend the pyramid's lower stairs.", "Reach the lower path.")
+            if not settled(state) or not near(state, (743, 600), 6):
+                return blocked("maku_pearl_pyramid_landing_missing")
+        elif 2 <= stage < 2 + len(MAKU_SEAMS):
+            scope, destination = MAKU_SEAMS[stage - 2]
+            if settled(state) and not state["indoors"] and state["area"] == destination and "path" in live:
+                live.pop("path")  # crossed the seam during the walk
+                live["stage"] = stage + 1
+                for key in ("cursor", "motor"):
+                    live.pop(key, None)
+                continue
+            if (settled(state) and not matches_scope(state, scope)
+                    and (state["indoors"] or state["area"] != destination)):
+                return blocked(f"maku_pearl_left_expected_area_{state['area']:02x}")
+            if "path" not in live:
+                seam = atlas.seam_goal(state, destination) if settled(state) else None
+                path = atlas.waypoints(state, seam, max_nodes=48000) if seam else None
+                if path is None:
+                    if destination == 0x5A and live.get("bush_passed"):
+                        return blocked("maku_pearl_no_walk_to_5a_after_bushes")
+                    if destination == 0x5A:
+                        live["stage"] = BUSH_STAGE
+                        live.pop("cursor", None)
+                        live.pop("motor", None)
+                        continue
+                    if not settled(state):
+                        return control("neutral", "seek the Moon Pearl", "The screen is changing.",
+                                       "Wait for control.", 12)
+                    return blocked(f"maku_pearl_no_walk_to_{destination:02x}")
+                live["path"] = path + [seam]
+            goals = live["path"]
+            if cursor < len(goals):
+                move = walk(goals[cursor], f"Walk toward area ${destination:02X}.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            live.pop("path", None)
+        elif stage == BUSH_STAGE:
+            # Static terrain says only liftable bushes separate $62's west half from $5A.
+            if cursor == 0:
+                move = walk({"kind": "waypoint", "x": BUSH_62[0], "y": BUSH_62[1], "tolerance": 4,
+                             "scope": {"indoors": 0, "area": 0x62}}, "Walk to the bushes south of the west entrance.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = 1
+                continue
+            if cursor - 1 < len(BUSH_PROBE):
+                live["cursor"] = cursor - 1
+                pick = timed_pulse(live, BUSH_PROBE, remaining_frames, "seek the Moon Pearl",
+                                   "Try to pass or lift the bushes.", "Get south of the bushes.")
+                live["cursor"] += 1
+                return pick
+            if state["y"] < BUSH_PAST_Y:
+                return blocked("maku_pearl_bushes_block_62_west")
+            live["stage"], live["bush_passed"] = 2 + len(MAKU_SEAMS) - 1, True
+            for key in ("cursor", "path", "motor"):
+                live.pop(key, None)
+            continue
+        elif stage == 6:  # $5A stair
+            if cursor < len(STAIR_POINTS):
+                x, y = STAIR_POINTS[cursor]
+                move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": 2, "scope": GIRL_MAKU},
+                            "Line up with Girl Maku's right-hand stair.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            if cursor - len(STAIR_POINTS) < len(STAIR_UP):
+                live["cursor"] = cursor - len(STAIR_POINTS)
+                pick = timed_pulse(live, STAIR_UP, remaining_frames, "seek the Moon Pearl",
+                                   "Walk up into the stair.", "Enter Girl Maku.")
+                live["cursor"] += len(STAIR_POINTS)
+                return pick
+            if not settled(state) or not matches_scope(state, MAKU_ROOM):
+                return blocked("maku_pearl_stair_did_not_enter_014c")
+        elif stage == 7:  # chest
+            if cursor < len(CHEST_OPEN):
+                return timed_pulse(live, CHEST_OPEN, remaining_frames, "seek the Moon Pearl",
+                                   "Open the chest ahead.", "Receive the Moon Pearl.")
+            if not runtime.u8(MOON_PEARL):
+                return blocked("maku_pearl_chest_did_not_award_pearl")
+            if not settled(state):
+                return control("a", "seek the Moon Pearl", "The item message is open.",
+                               "Close the message.", 4, 16)
+        elif stage == 8:  # north mouth
+            if cursor < len(MOUTH_POINTS):
+                x, y = MOUTH_POINTS[cursor]
+                move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": 2, "scope": MAKU_ROOM},
+                            "Walk around the chest to the opened north mouth.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            if cursor - len(MOUTH_POINTS) < len(MOUTH_UP):
+                live["cursor"] = cursor - len(MOUTH_POINTS)
+                pick = timed_pulse(live, MOUTH_UP, remaining_frames, "seek the Moon Pearl",
+                                   "Leave by the north mouth.", "Reach the Forest of Dreams.")
+                live["cursor"] += len(MOUTH_POINTS)
+                return pick
+            if not settled(state) or not matches_scope(state, FOREST):
+                return blocked("maku_pearl_mouth_did_not_reach_forest")
+            live["complete"] = True
+            return None
+        live["stage"] = stage + 1
+        for key in ("cursor", "path", "motor"):
+            live.pop(key, None)
+
+
+# Wave 4 forest (2026-11-29): the sword sits in the centre, reached as Minish
+# over a small bridge after standing still on the DW stump (20..21,15).
+STUMP_WEST = (0x14A, 0x708)
+MINISH_BRIDGE_POINTS = ((0x14A, 0x700), (0x1E0, 0x70E))
+# The bridge admits tiny Link only within a few pixels of y=$718 and then snaps him to it.
+BRIDGE_CROSS = (("right", 30), ("down", 8), ("right", 160), ("neutral", 8))
+SWORD_POINTS = ((0x280, 0x768), (0x2AA, 0x76C))
+LEDGE_POINTS = ((0x2DC, 0x780), (0x2B0, 0x780))
+LEDGE_FOOT_Y = 0x7B0
+
+
+def forest_sword_minish(runtime, state, live, atlas, remaining_frames):
+    """After the $50 Owl: shrink on the stump, cross the Minish bridge, take the sword, grow, drop the ledge."""
+    def blocked(reason):
+        return {"status": "blocked", "reason": reason}
+
+    if live.get("complete"):
+        return None
+    if (runtime.rom_sha256 not in GIRL_MAKU_PEARL_ROMS or not runtime.u8(MOON_PEARL)
+            or not runtime.u8(OWL_FLAGS) & 2):
+        return blocked("forest_sword_progression_changed") if "stage" in live else None
+    if "stage" not in live:
+        if runtime.u8(SWORD) or not settled(state):
+            return None
+        if matches_scope(state, SOUTHWEST_OWL):
+            live["stage"] = 0
+        elif matches_scope(state, FOREST):
+            live["stage"] = 1
+        else:
+            return None
+    if remaining_frames <= 0:
+        return None
+    dialogue = route_dialogue(state, live, remaining_frames, "read the sword and shield message")
+    if dialogue is not None:
+        return dialogue
+
+    def walk(goal, cue):
+        move = choose_action(runtime, goal, live.setdefault("motor", {}), remaining_frames=remaining_frames)
+        if move["status"] == "running":
+            return control(move["action"], "approach the Forest sword", cue, "Reach the next waypoint.",
+                           move["hold_frames"], move["release_frames"],
+                           waypoint=[goal["x"], goal["y"]], motion=move["evidence"])
+        return move
+
+    def hold(button, budget_key, limit, cue, expectation, frames=4):
+        spent = live.get(budget_key, 0)
+        if spent >= limit:
+            return None
+        frames = min(frames, remaining_frames, limit - spent)
+        live[budget_key] = spent + frames
+        return control(button, "approach the Forest sword", cue, expectation, frames, 0)
+
+    while True:
+        stage = live["stage"]
+        cursor = live.get("cursor", 0)
+        if stage == 0:  # $50 -> south into the forest
+            if settled(state) and matches_scope(state, FOREST):
+                live["stage"] = 1
+                for key in ("cursor", "path", "motor"):
+                    live.pop(key, None)
+                continue
+            if "path" not in live:
+                door = {"kind": "waypoint", "x": 0x110, "y": 0x568, "tolerance": 3, "scope": SOUTHWEST_OWL}
+                path = atlas.waypoints(state, {**door, "tolerance": 8}, max_nodes=48000)
+                if path is None:
+                    return blocked("forest_sword_no_walk_to_58_seam")
+                live["path"] = path + [door, {"kind": "transition", "x": 0x110, "y": 0x568, "tolerance": 4,
+                                              "direction": "down", "scope": SOUTHWEST_OWL, "destination": FOREST}]
+            goals = live["path"]
+            if cursor >= len(goals):
+                return blocked("forest_sword_seam_to_58_incomplete")
+            move = walk(goals[cursor], "Walk south into the forest.")
+            if move.get("status") != "reached":
+                return move
+            live["cursor"] = cursor + 1
+            continue
+        if stage == 1:  # stump
+            if runtime.u8(FORM) == MINISH and settled(state):
+                live["stage"] = 2
+                for key in ("cursor", "path", "motor"):
+                    live.pop(key, None)
+                continue
+            if "path" not in live:
+                stump = {"kind": "waypoint", "x": STUMP_WEST[0], "y": STUMP_WEST[1], "tolerance": 3, "scope": FOREST}
+                path = atlas.waypoints(state, {**stump, "tolerance": 8}, max_nodes=48000)
+                if path is None:
+                    return blocked("forest_sword_no_walk_to_stump")
+                live["path"] = path + [stump]
+            goals = live["path"]
+            if cursor < len(goals):
+                move = walk(goals[cursor], "Walk onto the hollow stump.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            pick = (hold("neutral", "stump_wait", 120, "Stand still on the stump.", "Shrink to Minish.", 12)
+                    or hold("up", "stump_up", 80, "Step up onto the stump.", "Shrink to Minish.", 2))
+            return pick or blocked("forest_sword_stump_did_not_shrink")
+        if stage == 2:  # Minish bridge
+            if runtime.u8(FORM) != MINISH and settled(state):
+                return blocked("forest_sword_lost_minish_form")
+            walked = len(MINISH_BRIDGE_POINTS)
+            if cursor < walked:
+                x, y = MINISH_BRIDGE_POINTS[cursor]
+                move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": 3, "scope": FOREST},
+                            "Walk to the small bridge while tiny.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            if cursor - walked < len(BRIDGE_CROSS):
+                live["cursor"] = cursor - walked
+                pick = timed_pulse(live, BRIDGE_CROSS, remaining_frames, "approach the Forest sword",
+                                   "Cross the small bridge while tiny.", "Reach the east bank.")
+                live["cursor"] += walked
+                return pick
+            if state["x"] < 0x270:
+                return blocked("forest_sword_minish_bridge_did_not_cross")
+            index = cursor - walked - len(BRIDGE_CROSS)
+            if index < len(SWORD_POINTS):
+                x, y = SWORD_POINTS[index]
+                move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": 3, "scope": FOREST},
+                            "Walk to the sword.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+        elif stage == 3:  # sword
+            if not runtime.u8(SWORD):
+                return (hold("right", "sword_push", 160, "Walk into the sword.", "Pick up the sword and shield.", 8)
+                        or blocked("forest_sword_pickup_missing"))
+            if not settled(state):
+                return hold("neutral", "sword_settle", 600, "The pickup is playing.", "Regain control.", 12) \
+                    or blocked("forest_sword_pickup_did_not_settle")
+        elif stage == 4:  # grow on the east stump
+            if runtime.u8(FORM) != ABYSS_FORM or not settled(state):
+                return (hold("right", "grow_push", 160, "Step onto the east stump.", "Grow back.", 2)
+                        or hold("neutral", "grow_wait", 240, "Stand still on the stump.", "Grow back.", 12)
+                        or blocked("forest_sword_east_stump_did_not_grow"))
+        elif stage == 5:  # ledge
+            if cursor < len(LEDGE_POINTS):
+                x, y = LEDGE_POINTS[cursor]
+                move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": 3, "scope": FOREST},
+                            "Walk to the ledge above the east road.")
+                if move.get("status") != "reached":
+                    return move
+                live["cursor"] = cursor + 1
+                continue
+            if state["y"] < LEDGE_FOOT_Y or not settled(state):
+                return (hold("down", "ledge_push", 180, "Jump down the ledge.", "Land on the east road.", 8)
+                        or blocked("forest_sword_ledge_drop_missing"))
+            live["complete"] = True
+            return None
+        live["stage"] = stage + 1
+        for key in ("cursor", "path", "motor"):
+            live.pop(key, None)
+
+
+# With the sword, the $62 bushes can be cut; Girl Maku sends Link home after msg $0233.
+MAKU_TALK = (1272, 1612)
+# Link must be flush against the bush (pushed down) for the swing to reach it.
+CUT_BUSHES = (("down", 20), ("neutral", 4), ("b", 2), ("neutral", 30), ("down", 50), ("neutral", 8))
+RETURN_HOME = {"indoors": 0, "area": 0x80}
+
+
+def maku_return_home(runtime, state, live, atlas, remaining_frames):
+    """With the sword, walk back to Girl Maku on $5A and let her send Link home."""
+    def blocked(reason):
+        return {"status": "blocked", "reason": reason}
+
+    if live.get("complete"):
+        return None
+    if (runtime.rom_sha256 not in GIRL_MAKU_PEARL_ROMS or not runtime.u8(MOON_PEARL)
+            or not runtime.u8(SWORD)):
+        return blocked("maku_return_progression_changed") if "stage" in live else None
+    if "stage" not in live:
+        if not settled(state) or runtime.u8(SAVED_WORLD) != 0x40:
+            return None
+        if matches_scope(state, FOREST):
+            live["stage"] = 0
+        elif matches_scope(state, {"indoors": 0, "area": 0x62}):
+            live["stage"] = 1
+        elif matches_scope(state, GIRL_MAKU):
+            live["stage"] = 2
+        else:
+            return None
+    if remaining_frames <= 0:
+        return None
+    if live.get("stage") == 3:
+        if settled(state) and runtime.u8(SAVED_WORLD) == 0:
+            live["complete"] = True
+            return None
+        spent = live.get("home_frames", 0)
+        if spent >= 2400:
+            return blocked("maku_return_did_not_reach_home")
+        if state["msg_sub"]:
+            return control("a", "return home", "Girl Maku is speaking.", "Advance her message.", 4, 16)
+        live["home_frames"] = spent + 16
+        return control("neutral", "return home", "Girl Maku is sending Link home.", "Arrive in the grove.", 16)
+    dialogue = route_dialogue(state, live, remaining_frames, "talk to Girl Maku")
+    if dialogue is not None:
+        return dialogue
+
+    def walk(goal, cue):
+        move = choose_action(runtime, goal, live.setdefault("motor", {}), remaining_frames=remaining_frames)
+        if move["status"] == "running":
+            return control(move["action"], "return to Girl Maku", cue, "Reach the next waypoint.",
+                           move["hold_frames"], move["release_frames"],
+                           waypoint=[goal["x"], goal["y"]], motion=move["evidence"])
+        return move
+
+    while True:
+        stage = live["stage"]
+        cursor = live.get("cursor", 0)
+        scope, destination = ((FOREST, 0x62), ({"indoors": 0, "area": 0x62}, 0x5A), (GIRL_MAKU, None))[stage]
+        if destination is not None:
+            if settled(state) and not state["indoors"] and state["area"] == destination:
+                live["stage"] = stage + 1
+                for key in ("cursor", "path", "motor", "cut"):
+                    live.pop(key, None)
+                continue
+            if "path" not in live:
+                path = seam_path(atlas, state, destination) if settled(state) else None
+                if path is None and destination == 0x5A and not live.get("cut_done"):
+                    # Bushes south of the west entrance: face them and swing.
+                    if cursor == 0:
+                        move = walk({"kind": "waypoint", "x": BUSH_62[0], "y": BUSH_62[1], "tolerance": 4,
+                                     "scope": scope}, "Walk to the bushes south of the west entrance.")
+                        if move.get("status") != "reached":
+                            return move
+                        live["cursor"] = cursor = 1
+                    if cursor - 1 < len(CUT_BUSHES):
+                        live["cursor"] = cursor - 1
+                        pick = timed_pulse(live, CUT_BUSHES, remaining_frames, "return to Girl Maku",
+                                           "Cut the bushes with the sword.", "Clear the path south.")
+                        live["cursor"] += 1
+                        return pick
+                    live["cut_done"] = True
+                    live.pop("cursor", None)
+                    continue
+                if path is None:
+                    if state["y"] < BUSH_PAST_Y and destination == 0x5A:
+                        return blocked("maku_return_bushes_still_block_62")
+                    return blocked(f"maku_return_no_walk_to_{destination:02x}")
+                live["path"] = path
+                live["cursor"] = cursor = 0
+            goals = live["path"]
+            if cursor >= len(goals):
+                return blocked(f"maku_return_seam_to_{destination:02x}_incomplete")
+            move = walk(goals[cursor], f"Walk toward area ${destination:02X}.")
+            if move.get("status") != "reached":
+                return move
+            live["cursor"] = cursor + 1
+            continue
+        # $5A: talk from below, left of the stair.
+        if "path" not in live:
+            talk = {"kind": "waypoint", "x": MAKU_TALK[0], "y": MAKU_TALK[1], "tolerance": 3, "scope": GIRL_MAKU}
+            path = atlas.waypoints(state, {**talk, "tolerance": 8}, max_nodes=48000)
+            if path is None:
+                return blocked("maku_return_no_walk_to_girl_maku")
+            live["path"] = path + [talk]
+        goals = live["path"]
+        if cursor < len(goals):
+            move = walk(goals[cursor], "Walk up to Girl Maku.")
+            if move.get("status") != "reached":
+                return move
+            live["cursor"] = cursor + 1
+            continue
+        taps = live.get("talk_taps", 0)
+        if taps >= 6:
+            return blocked("maku_return_girl_maku_did_not_speak")
+        live["talk_taps"] = taps + 1
+        if taps:
+            live["stage"] = 3  # the next observation shows dialogue or the warp
+        return control("up" if not taps else "a", "talk to Girl Maku", "Face Girl Maku.",
+                       "Open her message.", 8 if not taps else 4, 12)

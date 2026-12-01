@@ -268,7 +268,6 @@ Sprite_Farore_Main:
     JSL Farore_FollowNorthToGlade_Long
     RTS
 
-if !ENABLE_GLADE_AMBUSH == 1
   ; 06
   MakuArea_FaroreFollowPlayer:
     JSL Farore_SW80_FollowPlayer_Long
@@ -278,27 +277,6 @@ if !ENABLE_GLADE_AMBUSH == 1
   MakuArea_FaroreWaitForKydrog:
     JSL Farore_SW80_WaitForKydrog_Long
     RTS
-else
-  ; 06 (legacy Kydrog cutscene drives Link; unchanged from master)
-  MakuArea_FaroreFollowPlayer:
-  {
-    %PlayAnimation(3, 4, 8)
-
-    LDA.b #$15
-    JSL Sprite_ApplySpeedTowardsPlayer
-    JSL Sprite_MoveVert
-
-    %GotoAction(6)
-    RTS
-  }
-
-  ; 07
-  MakuArea_FaroreWaitForKydrog:
-  {
-    %PlayAnimation(5, 5, 8)
-    RTS
-  }
-endif
 
   ; 08
   MakuArea_FaroreWatchAmbush:
@@ -543,10 +521,10 @@ Farore_SW80_WaitForKydrog_Long:
   RTL
 }
 
-if !ENABLE_GLADE_AMBUSH == 1
-; Smooth vertical overworld camera pan during SW $80 Kydrog ambush (tail-called
-; from SpecialOverworld_NormalizeModule09 at $02A5D3 before OverworldHandleTransitions
-; -> OverworldHandleMapScroll -> PPU scroll copy -> Sprite_Main -> LinkOAM_Main).
+; Smooth vertical overworld camera pan on SW $80 (Maku Tree dialogue pan &
+; optional Kydrog glade ambush; tail-called from SpecialOverworld_NormalizeModule09
+; at $02A5D3 before OverworldHandleTransitions -> OverworldHandleMapScroll ->
+; PPU scroll copy -> Sprite_Main -> LinkOAM_Main).
 ; GladeCameraTargetY ($7E02B9) holds target_y_cam / 2 (0 = off).
 GladeAmbush_TickCameraPan_Long:
 {
@@ -631,7 +609,6 @@ GladeAmbush_TickCameraPan_Long:
   PLB
   RTL
 }
-endif
 
 assert pc() <= $6DE000, "Farore Bank $6D glade helpers crossed reserved $6DE000"
 pullpc

@@ -269,6 +269,16 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
         if accent_half not in ("both", "low", "high"):
             raise ValueError(f"{path}: style {name!r} invalid accent_half {accent_half!r}")
 
+        diag_face_row = None
+        if "diag_face_row" in entry:
+            diag_face_row = parse_int(entry["diag_face_row"])
+            if diag_face_row not in accent or diag_face_row not in row_pal:
+                raise ValueError(
+                    f"{path}: style {name!r} diag_face_row {diag_face_row} needs explicit row_pal and accent entries"
+                )
+            if triforce_gold_rgb is not None or accent_half != "both":
+                raise ValueError(f"{path}: style {name!r} diag_face_row needs plain accents (accent_half both, no gold)")
+
         norm = {
             "name": name,
             "notes": entry.get("notes", ""),
@@ -285,6 +295,7 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
             "inlays": inlays,
             "posterize_like": parse_int(entry["posterize_like"]) if "posterize_like" in entry else None,
             "triforce_gold_rgb": triforce_gold_rgb,
+            "diag_face_row": diag_face_row,
         }
         styles.append(norm)
 
@@ -652,6 +663,64 @@ def synthesize_slope45_diagonals(donor: Donor) -> list[list[list[int]]]:
                 else:
                     r_sh = 2
                 g[y][x] = rank_to_idx[r_sh]
+        tiles.append(g)
+    return tiles
+
+
+BOTTOM_DIAGONAL = 0x015  # $015-$020 both-BG diagonals: chars $049/$04A/$04B/$09C/$0AB, cells j=3..7
+FACE_RIM_END, FACE_FLOOR_T = 31, 63
+
+
+def synthesize_slope45_face(donor: Donor, style: dict, slope_tiles: list[list[list[int]]]) -> list[list[list[int]]]:
+    """Glyph values for the bottom-diagonal wall face ($049/$04A/$04B/$09C/$0AB), drawn in
+    the style's diag_face_row palette row (an accent row holding the wall AND floor colours).
+
+    A bottom diagonal sits 3 cells inside the slope45 top diagonal; in the unflipped $015 frame
+    its cells are j = 3..7 of the shared column and pixel (x, y) of cell j has perpendicular
+    distance T = 8*j + x + y from the void (same frame as synthesize_slope45_diagonals).
+      T <= 30: slope45 rim (cell j=3 only; it overdraws the top's $09B there)
+      T 31..62: the straight west wall ($061, donor meta $B3) rock lane, sheared 1 px per row
+      T == 63: one dark floor-shadow line, then plain floor.
+    Wall pixels use accent values 4..6 (or a floor shade of the same colour, e.g. black), so the
+    wall-to-floor edge needs no shared-colour seam.
+    """
+    row = style["diag_face_row"]
+    face_pal = style["row_pal"][row]
+    acc = sorted(donor.pal[style["accent"][row]][:3], key=lambda c: -lum(c5(c)))
+    base = donor.pal[face_pal]
+    _, wall_pal = donor.quadrant(0xB0, 0, 0)
+
+    def wall_val(k: int) -> int:
+        col = donor.pal[wall_pal][k]
+        if col in acc:
+            return 4 + acc.index(col)
+        if col in base:
+            return base.index(col)
+        raise ValueError(f"style {style['name']!r}: wall colour {col} missing from diag_face_row {row}")
+
+    meta = ROLE_OBJECTS[0x061][0]
+    (q0, p0), (q1, p1) = donor.quadrant(meta, 0, 0), donor.quadrant(meta, 1, 0)
+    if p0 != wall_pal or p1 != wall_pal:
+        raise ValueError(f"style {style['name']!r}: west wall meta ${meta:02X} is not in the slope45 wall palette")
+    lane = [q0[y] + q1[y] for y in range(8)]
+    floor_meta_pal = donor.quadrant(style["floor_meta"], 0, 0)[1]
+    if floor_meta_pal != face_pal:
+        raise ValueError(f"style {style['name']!r}: diag_face_row {row} base palette is not the floor palette")
+    by_lum = sorted(range(4), key=lambda k: -lum(c5(base[k])))
+    floor, shadow = by_lum[0], by_lum[2]
+
+    tiles = []
+    for j in range(3, 8):
+        g = [[0] * 8 for _ in range(8)]
+        for y in range(8):
+            for x in range(8):
+                d = 8 * j + x + y
+                if d < FACE_RIM_END:
+                    g[y][x] = wall_val(slope_tiles[3][y][x])
+                elif d < FACE_FLOOR_T:
+                    g[y][x] = wall_val(lane[y][(d - FACE_RIM_END) % 16])
+                else:
+                    g[y][x] = shadow if d == FACE_FLOOR_T else floor
         tiles.append(g)
     return tiles
 
@@ -1679,6 +1748,12 @@ def generate_artifacts(
                 c = w & 0x3FF
                 if c not in glyph:
                     glyph[c] = unflip(dg, w)
+            if style["diag_face_row"] is not None:
+                face_words = object_words(rom, BOTTOM_DIAGONAL, 5)
+                if [w & 0x3FF for w in face_words] != [0x049, 0x04A, 0x04B, 0x09C, 0x0AB]:
+                    raise ValueError(f"unexpected $015 words {[f'{w:04X}' for w in face_words]}")
+                for w, dg in zip(face_words, synthesize_slope45_face(donor, style, slope_tiles)):
+                    glyph[w & 0x3FF] = unflip(dg, w)
             # Keep 5th vanilla diagonal floor-edge tile ($0AB) remapped cleanly if ever referenced
             place(diag_words[4], 0xB0, 0, 1, None)
         else:

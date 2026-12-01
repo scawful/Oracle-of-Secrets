@@ -82,6 +82,7 @@ Sprite_Caromadillo = $49 ; Eon Abyss Red Caromadillo armadillo (walk patrol -> s
 Sprite_TheyGhost = $4D ; Eon Abyss They / Ghost spectral ambusher (floating pursuit -> phase vanish -> drop ambush; Mister Mike)
 Sprite_MapleEvent = $EA ; World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)
 Sprite_GlaciaWitches = $2E ; Light World Koume & Kotake Glacia Estate Courtyard interception (Bank $6D; Slot 2 $A0-$A6 NMI streamer; universal LW SP3/SP4)
+Sprite_StretchMushroom = $66 ; Minish Cap Stretch-Mushroom Red/Orange 4-way (Hand-grab A+pull or Gust Jar -> 3-4 tile chasm launch; Slot 2 $80-$9F LW SP4)
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)
@@ -151,6 +152,16 @@ Sprite_GlaciaWitches = $2E ; Light World Koume & Kotake Glacia Estate Courtyard 
 !Sub_TorchFreezeSlug_IceCrystal = $03 ; $47 Freeze Slug Ice Crystal [Eon]
 !Sub_Caromadillo_Red = $00 ; $49 Caromadillo (Red) [Eon]
 !Sub_Caromadillo_Orange = $01 ; $49 Caromadillo (Orange) [Eon]
+!Sub_StretchMushroom_Red = $00 ; $66 Stretch-Mushroom (Red 4-Way)
+!Sub_StretchMushroom_Blue = $01 ; $66 Stretch-Mushroom (Blue 4-Way)
+!Sub_StretchMushroom_RedUp = $02 ; $66 Stretch-Mushroom (Red Up)
+!Sub_StretchMushroom_BlueUp = $03 ; $66 Stretch-Mushroom (Blue Up)
+!Sub_StretchMushroom_RedLeft = $04 ; $66 Stretch-Mushroom (Red Left)
+!Sub_StretchMushroom_BlueLeft = $05 ; $66 Stretch-Mushroom (Blue Left)
+!Sub_StretchMushroom_RedRight = $06 ; $66 Stretch-Mushroom (Red Right)
+!Sub_StretchMushroom_BlueRight = $08 ; $66 Stretch-Mushroom (Blue Right)
+!Sub_StretchMushroom_RedDown = $09 ; $66 Stretch-Mushroom (Red Down)
+!Sub_StretchMushroom_BlueDown = $0A ; $66 Stretch-Mushroom (Blue Down)
 !Sub_Farore_Default = $00 ; $73 Farore (Oracle of Secrets) [LW / Overworld]
 !Sub_Farore_DreamWisdomCaptain = $D1 ; $73 Dream Actor (Wisdom Captain) [UW / Room $0051]
 !Sub_Farore_DreamWisdomFarore = $D2 ; $73 Dream Actor (Wisdom Farore Director) [UW / Room $0051]

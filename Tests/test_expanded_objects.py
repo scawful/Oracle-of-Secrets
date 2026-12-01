@@ -206,7 +206,7 @@ Test_ParametricHandler:
         pc_hdr = _snes_to_pc(0x739000)
         self.assertEqual(self.base_rom_bytes[pc_hdr : pc_hdr + 4], b"OOSO")
         ver, count, stride, flags = struct.unpack_from("<HHHH", self.base_rom_bytes, pc_hdr + 4)
-        self.assertEqual((ver, count, stride, flags), (1, 31, 16, 1))
+        self.assertEqual((ver, count, stride, flags), (1, 33, 16, 1))
         table_ptr = int.from_bytes(self.base_rom_bytes[pc_hdr + 12 : pc_hdr + 15], "little")
         self.assertEqual(table_ptr, 0x739010)
         self.assertEqual(self.base_rom_bytes[pc_hdr + 15], 0)
@@ -310,7 +310,7 @@ Test_ParametricHandler:
                     h.close()
 
         # Invalid or reserved null expanded IDs (0x000, reserved 0x004, and >= OOSO_EntryCount) MUST still advance $BA += 2 and preserve state
-        for bad_id in (0x000, 0x004, 0x01F, 0xFFF):
+        for bad_id in (0x000, 0x004, 0x021, 0xFFF):
             with self.subTest(bad_id=hex(bad_id)):
                 h = self._harness()
                 try:
@@ -561,7 +561,7 @@ Test_ParametricHandler:
         self.assertEqual(obj_doc["schema_version"], 1)
         self.assertEqual(obj_doc["rom_header_snes"], "0x739000")
         self.assertEqual(obj_doc["opcode"], "0xF7")
-        self.assertEqual(len(obj_doc["objects"]), 18)
+        self.assertEqual(len(obj_doc["objects"]), 20)
         cs = obj_doc["objects"][0]
         self.assertEqual(cs["id"], "0x001")
         self.assertEqual(cs["slug"], "minecart.cart_stop")

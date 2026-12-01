@@ -42,6 +42,20 @@ import unittest
 
 TESTS_DIR = Path(__file__).resolve().parent
 ROOT = TESTS_DIR.parent
+
+
+def deku_flight_defines() -> str:
+    """The !DekuFlight_* tuning defines from Core/link.asm (the build defines them there)."""
+    lines = (ROOT / "Core/link.asm").read_text().splitlines()
+    return "\n".join(ln for ln in lines if ln.startswith("!DekuFlight_")) + "\n"
+
+
+def deku_flight(name: str) -> int:
+    for ln in deku_flight_defines().splitlines():
+        key, _, val = ln.partition("=")
+        if key.strip() == f"!DekuFlight_{name}":
+            return int(val.split(";")[0].strip().lstrip("$"), 16)
+    raise KeyError(name)
 for p in (TESTS_DIR, ROOT / "Scripts" / "Proposals"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
@@ -176,7 +190,7 @@ def _assemble_combined_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     # Extract real Bank $35 Deku mask helpers (up to org $07A64B)
     dm_lines = (ROOT / "Masks/deku_mask.asm").read_text().splitlines()
     dm_cut = next(i for i, ln in enumerate(dm_lines) if ln.strip().startswith("org $07A64B"))
-    (folder / "deku_b35.asm").write_text("\n".join(dm_lines[:dm_cut]) + "\n")
+    (folder / "deku_b35.asm").write_text(deku_flight_defines() + "\n".join(dm_lines[:dm_cut]) + "\n")
 
     # Extract real ZoraSwim_TileBehavior_SeaCurrent from Masks/zora_mask.asm
     zora_sea = _extract_block(ROOT / "Masks/zora_mask.asm", "ZoraSwim_TileBehavior_SeaCurrent:")
@@ -728,8 +742,8 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
             fx.ram[0x0DB0 + 1] = 0x00  # SprMiscB fresh
 
         fx, _ = _run_jsr(self.lib, self.rom, self.syms, main_addr, x=1, dbr=0x31, setup=setup_midflight)
-        self.assertEqual(fx.ram[0x005C], 0xFF, "Chained updraft must refresh FallTimer=$FF")
-        self.assertEqual(fx.ram[0x0024], 0x16, "Chained updraft must lift LinkZ=$16")
+        self.assertEqual(fx.ram[0x005C], deku_flight("HoverTime"), "Chained updraft must refresh FallTimer to the hover time")
+        self.assertEqual(fx.ram[0x0024], deku_flight("HoverZ"), "Chained updraft must lift LinkZ to the hover height")
         self.assertEqual(fx.ram[0x0025], 0x00, "Chained updraft must clear LinkZH")
         self.assertEqual(fx.ram[CNT_SFX2 & 0xFFFF], 1, "Must queue SFX2.$21 updraft whoosh")
         self.assertEqual(fx.ram[LAST_SFX2 & 0xFFFF], 0x21)
@@ -772,8 +786,8 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
         self.assertEqual(fx.ram[0x005C], 0xFF)
         self.assertEqual(fx.ram[0x031D], 0x09)
         self.assertEqual(fx.ram[0x003D], 0x04)
-        self.assertEqual(fx.ram[0x0362], 0x24)
-        self.assertEqual(fx.ram[0x0363], 0x24)
+        self.assertEqual(fx.ram[0x0362], deku_flight("LaunchVel"))
+        self.assertEqual(fx.ram[0x0363], deku_flight("LaunchVel"))
 
         # Moosh ($02B2=$07) untouched
         def setup_moosh_launch(f: Fixture) -> None:
@@ -803,8 +817,8 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
         self.assertEqual(fx_ap.ram[0x031D], 0x0B)
         self.assertEqual(fx_ap.ram[0x0324], 0x01)
         self.assertEqual(fx_ap.ram[0x0070], 0x01)
-        self.assertEqual(fx_ap.ram[0x005C], 0xFF)
-        self.assertEqual(fx_ap.ram[0x0024], 0x16)
+        self.assertEqual(fx_ap.ram[0x005C], deku_flight("HoverTime"))
+        self.assertEqual(fx_ap.ram[0x0024], deku_flight("HoverZ"))
         self.assertEqual(fx_ap.ram[0x004D], 0x00)
         self.assertEqual(fx_ap.ram[0x0029], 0x00)
 

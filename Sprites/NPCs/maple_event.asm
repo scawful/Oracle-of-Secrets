@@ -291,6 +291,8 @@ MapleEvent_SyncIfNeeded:
 ; Release Slot 1 and restore SP-6 CGRAM if Maple Event held them.
 MapleEvent_CleanupSlot1AndPalette:
 {
+  ; The ambush marker lives only for its own spawn (see MapleEvent_TryAmbushTrigger).
+  LDA.l DreamMemoryFlags : AND.b #($FF-!DreamMemory_AmbushActive) : STA.l DreamMemoryFlags
   JSR MapleEvent_RestoreSp6
   LDA.b #$00 : STA.l MapleEvent_VramState
   LDA.b #$FF : STA.l MapleEvent_ActiveSlot
@@ -320,6 +322,8 @@ MapleEvent_FrameTick:
   LDA.l MapleEvent_Cooldown : BNE .need_full
   LDA.l MapleEvent_DebugTrigger : BNE .need_full
   LDA.l MapleKillCount : CMP.b #!Maple_KillsPerEvent : BCS .need_full
+  ; Unseen Act I ambush: keep polling the box (MapleEvent_TryAmbushTrigger).
+  LDA.l DreamMemoryFlags : AND.b #!DreamMemory_AmbushSeen : BEQ .need_full
   PLP
   RTL
 .need_full
@@ -353,6 +357,7 @@ MapleEvent_FrameTick:
     BRL .ret
   +
 
+  JSR MapleEvent_TryAmbushTrigger          ; Act I broom ambush box (DebugTrigger = 2)
   LDA.l MapleEvent_DebugTrigger : BNE .check_gates
   LDA.l MapleKillCount : CMP.b #!Maple_KillsPerEvent : BCS .check_gates
   BRL .ret
@@ -403,7 +408,13 @@ endif
   BRL .ret
 
 .have_free_slot
-  ; Consume debug trigger now that all gates succeeded
+  ; Consume debug trigger now that all gates succeeded. The ambush trigger
+  ; (value 2) marks the spawn: once spawned it is seen for good, and its
+  ; crash and drive-off lines play (0x250 / 0x251).
+  LDA.l MapleEvent_DebugTrigger : CMP.b #$02 : BNE .not_ambush
+    LDA.l DreamMemoryFlags : ORA.b #(!DreamMemory_AmbushSeen|!DreamMemory_AmbushActive)
+    STA.l DreamMemoryFlags
+  .not_ambush
   LDA.b #$00 : STA.l MapleEvent_DebugTrigger
 
   ; Acquire SP-6 snapshot + palette + Slot 1 NMI lane + init free slot directly
@@ -717,6 +728,45 @@ MapleEvent_TriggerCrash:
   LDA.b #$01 : STA.w SprAction, X
   LDA.b #$38 : STA.w SprTimerA, X
   LDA.b #$10 : STA.w SprTimerF, X
+
+  ; Ambush only: Maple's crash line (0x250). Crash is the first beat of the ambush.
+  LDA.l DreamMemoryFlags : BIT.b #!DreamMemory_AmbushActive : BEQ .no_crash_line
+    PHX
+    %ShowUnconditionalMessage($0250)
+    PLX
+  .no_crash_line
+  RTS
+}
+
+; -----------------------------------------------------------------------------
+; MapleEvent_TryAmbushTrigger (Act I segment E, Tail Pond return road)
+; Sets DebugTrigger = 2 while Link stands in the box and every gate holds, so
+; the normal spawn path runs next frame (its gates still apply). Once only:
+; DreamMemoryFlags !DreamMemory_AmbushSeen is set at spawn and stops the box.
+;   Box: OW screen $2D (Tail Pond), absolute X 2752..2783, Y 2712..2743.
+;        That is local (192..223, 152..183) on the grass road east of the
+;        Tail Pond cave mouth (entrance 46 at 2672,2704), before the bridge.
+;   Gates: Flute >= 1 (ocarina owned), Song of Healing learned (song 1),
+;          !DekuVillage_Cursed clear in DekuVillageQuestFlags (curse lifted),
+;          !DreamMemory_AmbushSeen clear.
+; Entry/exit: M=8, X=slot. Preserves X, Y.
+; -----------------------------------------------------------------------------
+MapleEvent_TryAmbushTrigger:
+{
+  LDA.l DreamMemoryFlags : AND.b #!DreamMemory_AmbushSeen : BNE .done
+  LDA.b $8A : CMP.b #$2D : BNE .done
+  LDA.l Flute : BEQ .done
+  LDA.b #$01 : JSL Ocarina_SongLearned_Bank6A : BCC .done
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BNE .done
+  REP #$20
+  LDA.b $22 : SEC : SBC.w #2752 : CMP.w #32 : BCS .out_sep
+  LDA.b $20 : SEC : SBC.w #2712 : CMP.w #32 : BCS .out_sep
+  SEP #$20
+  LDA.b #$02 : STA.l MapleEvent_DebugTrigger
+  RTS
+.out_sep
+  SEP #$20
+.done
   RTS
 }
 
@@ -893,6 +943,13 @@ MapleEvent_StateRecoverBroom:
     INC A : STA.l MapleMeetings
   +
   LDA.b #$00 : STA.l MapleKillCount
+
+  ; Ambush only: Maple's drive-off line (0x251) after the scramble, then fly off.
+  LDA.l DreamMemoryFlags : BIT.b #!DreamMemory_AmbushActive : BEQ .no_flyoff_line
+    PHX
+    %ShowUnconditionalMessage($0251)
+    PLX
+  .no_flyoff_line
 
   LDA.b #$04 : STA.w SprAction, X
   LDA.b #$78 : STA.w SprTimerA, X

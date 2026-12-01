@@ -289,6 +289,15 @@ FeatherFlip_StartExternal:
   RTL
 }
 
+; External JSL entry for Stretch-Mushroom launches (hand pull and Gust Jar pull).
+; Same flip as a Roc's Feather takeoff; does not set MinishHop_FlipActive, so the
+; flip ends at the touchdown bounce like a feather jump. M=8, X=8; preserves X, Y, DBR.
+FeatherFlip_StartLaunch:
+{
+  JSR FeatherFlip_Start
+  RTL
+}
+
 ; External JSL entry to disarm somersault flip cleanly (M=8, X=8; preserves X, Y, DBR).
 FeatherFlip_ClearExternal:
 {

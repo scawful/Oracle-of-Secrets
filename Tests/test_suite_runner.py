@@ -602,5 +602,18 @@ class StateContractTest(unittest.TestCase):
         self.assertEqual(report["findings"], [])
 
 
+class SeedTests(unittest.TestCase):
+    def test_missing_seed_fails_loudly_instead_of_stalling_at_name_entry(self):
+        with self.assertRaisesRegex(suite.MissingSeedError, "name entry"):
+            suite.require_seed(Path("/nonexistent/fixture.srm"))
+        with self.assertRaises(suite.MissingSeedError):
+            suite.require_seed(None)
+
+    def test_default_seed_is_the_tracked_savestate_path(self):
+        self.assertEqual(suite.DEFAULT_SEED.relative_to(suite.DEFAULT_SEED.parents[3]),
+                         suite.SEED_REL)
+        self.assertNotIn("claude-d8-boss", str(suite.DEFAULT_SEED))
+
+
 if __name__ == "__main__":
     unittest.main()

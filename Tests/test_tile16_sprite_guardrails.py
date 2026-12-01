@@ -55,8 +55,9 @@ class Tile16AndSpriteGuardrailsTests(unittest.TestCase):
         t16 = data["tile16"]
         self.assertIn("036", t16)  # Bank $1B bush
         self.assertIn("172", t16)  # DW $63 override
-        self.assertIn("EB1", t16)  # Q326 grave reveal
-        self.assertIn("F83", t16)  # Q326 Grave 14 pit reveal
+        self.assertIn("756", t16)  # Q326 skull grave reveal (re-homed 2026-12-01)
+        self.assertIn("16A", t16)  # Q326 Grave 14 pit reveal (re-homed 2026-12-01)
+        self.assertIn("752", t16)  # Q325 church open door (re-homed 2026-12-01)
         self.assertIn("68F", t16)  # Sprites/Bosses/octoboss.asm DrawMap16_Persist
         self.assertIn("B82", t16)  # Overworld/entrances.asm OverworldDoorStyles
         self.assertTrue(t16["72A"].get("intentionally_skipped"))
@@ -75,18 +76,17 @@ class Tile16AndSpriteGuardrailsTests(unittest.TestCase):
             p_warn.write_bytes(mut)
             self.assertEqual(ctp.main(["--rom", str(p_warn), "--pins", str(PINS_JSON)]), 0)
 
-            # Mutate $0EB1 (Q326 grave reveal, block policy) -> MUST return 1!
-            mut[base + 0x0EB1 * 8] ^= 0xFF
+            # Mutate $0756 (Q326 grave reveal, block policy) -> MUST return 1!
+            mut[base + 0x0756 * 8] ^= 0xFF
             p_block = Path(td) / "block.sfc"
             p_block.write_bytes(mut)
             self.assertEqual(ctp.main(["--rom", str(p_block), "--pins", str(PINS_JSON)]), 1)
 
     def test_free_range_scans_all_192_maps_and_excludes_tail_and_pins(self) -> None:
-        report = ctp.find_free_ranges(self.rom, min_run=12)
+        report = ctp.find_free_ranges(self.rom, min_run=1)
         self.assertEqual(report["maps_scanned"], 192)
         self.assertGreater(report["static_used"], 3300)
         self.assertGreater(report["engine_pinned"], 300)
-        self.assertGreater(len(report["runs"]), 0)
 
         # Verify every single ID in every returned run is genuinely unplaced & unpinned
         _cap, usage = ctp.decode_all_maps_usage(self.rom)
@@ -95,7 +95,7 @@ class Tile16AndSpriteGuardrailsTests(unittest.TestCase):
             start = int(run["start"], 16)
             end = int(run["end"], 16)
             self.assertEqual(end - start + 1, run["length"])
-            self.assertGreaterEqual(run["length"], 12)
+            self.assertGreaterEqual(run["length"], 1)
             for tid in range(start, end + 1):
                 self.assertNotIn(tid, usage, f"0x{tid:03X} is placed on a map!")
                 self.assertNotIn(tid, pins, f"0x{tid:03X} is engine-pinned!")

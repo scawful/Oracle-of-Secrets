@@ -191,7 +191,7 @@ if defined("POST_B1_WRAM_DEFINED")
   STA.l FaroreSwap_PartnerReady
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending : STA.l MinishTinyRoom_Active
   LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !ZoraDiving
@@ -232,7 +232,7 @@ if defined("WARDROBE_WRAM_DEFINED")
   LDA.b #$00 : STA.l WardrobeMenu_Active
 endif
 if defined("MINISH_WARPS_WRAM_DEFINED")
-  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending
+  LDA.b #$00 : STA.l MinishReturn_Valid : STA.l MinishReturn_ExitHold : STA.l MinishOosr_Pending : STA.l MinishTinyRoom_Active
   LDA.b #$FF : STA.l MinishReturn_PendingFacing
 endif
   STZ.w !CurrentMask
@@ -2074,6 +2074,9 @@ endif
 if !ENABLE_BETA1_TEMP_UNLOCKS == 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
   JSL Beta1_TempUnlocks_Tick|$800000 ; [BETA1_TEMP_REMOVE_FOR_1_0]
 endif ; [BETA1_TEMP_REMOVE_FOR_1_0]
+if !ENABLE_ACT1_REDROCK_GATE == 1 ; [ACT1_REDROCK_GATE_REMOVE]
+  JSL RedRockGate_FrameTick|$800000 ; [ACT1_REDROCK_GATE_REMOVE]
+endif ; [ACT1_REDROCK_GATE_REMOVE]
 if defined("KORL_MOUNT_DEFINED")
   JSL KORL_FrameTick|$800000
 endif
@@ -2234,6 +2237,26 @@ MinishTile_AllQuadrants:
   PLA : STA.b $02
   PLA : STA.b $00
   CLC
+  RTL
+}
+
+; Pass-through Minish wall ($65) tactile cue: while Minish Link ($05) actively
+; squeezes through a same-room $65 seam (d-pad held), emit periodic soft leaf/
+; brush rustle SFX (SFX2.$1F) + subtle rustle particle without moving the camera.
+; Entry/Exit: M=16, X=16 (called from LinkState_CheckMinishTile). Preserves A/X/Y/P.
+MinishTile_PassThroughCue:
+{
+  PHP
+  SEP #$30
+  PHA : PHX : PHY
+  LDA.l $7E02B2 : CMP.b #$05 : BNE .done      ; Minish form only (not Moosh $07)
+  LDA.b $F0 : AND.b #$0F : BEQ .done          ; only when walking/pushing through
+  LDA.b $1A : AND.b #$0F : BNE .done          ; throttle to every 16 frames
+    LDA.b #$1F : STA.l $7E012E                ; SFX2.$1F soft bush/leaf rustle
+    JSL $0993C2                               ; subtle leaf/dust rustle particle
+  .done
+  PLY : PLX : PLA
+  PLP
   RTL
 }
 

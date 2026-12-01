@@ -18,7 +18,7 @@
 ; 4. Shops: the Standard Stock middle item is the vanilla Heart again
 ;    (10 rupees; Core/patches.asm skips its Banana patch under this flag), except
 ;    in shop room !ShopBananaRoom, which sells Bananas
-;    (30 rupees) as the new shop item type !ShopItemBanana.
+;    (10 rupees; was 30, scawful 2026-12-01) as the new shop item type !ShopItemBanana.
 ; =========================================================
 
 pushpc
@@ -168,7 +168,7 @@ ShopBalance_Banana:
   JSL $1EF4F3                              ; Sprite_BehaveAsBarrier
   JSL ShopBalance_CheckForAPress : BCC .exit
   LDA.l Bananas : CMP.b #$0A : BCS .error
-  LDA.b #30 : LDY.b #$00
+  LDA.b #10 : LDY.b #$00
   JSL ShopBalance_HandleCost : BCC .error
   STZ.w $0DD0,X
   LDA.l Bananas : INC A : STA.l Bananas    ; old code did INC.b $8B (direct page)
@@ -182,8 +182,8 @@ ShopBalance_Banana:
 }
 
 ShopBalance_BananaOAM:
-  dw  -4,  16 : db $03, $02, $00, $00 ; 3
-  dw  -4,  16 : db $03, $02, $00, $00 ; 3
+  dw  -4,  16 : db $31, $02, $00, $00 ; 1
+  dw  -4,  16 : db $31, $02, $00, $00 ; 1
   dw   4,  16 : db $30, $02, $00, $00 ; 0
   dw   0,   0 : db $E5, $03, $00, $02 ; banana
   dw   4,  11 : db $38, $03, $00, $00 ; shadow

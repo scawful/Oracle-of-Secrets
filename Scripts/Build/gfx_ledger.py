@@ -114,7 +114,7 @@ BANK_CLAIMS = [
          "Core/Generated/menu_icons/menu_icon_overrides.asm",
          "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
      ],
-     "note": "Partitioned: menu_icon_overrides.asm owns $43:8000-$43:9FFF; sheet_overrides.asm owns overflow $43:A000-$43:BFFF."},
+     "note": "Partitioned: menu_icon_overrides.asm owns $43:8000-$43:9FFF; sheet_overrides.asm owns overflow $43:A000-$43:DFFF."},
     {"owner": "sheet overflow + docks + wall_profile_selector", "lo": 0x44, "hi": 0x44,
      "sources": ["Overworld/custom_gfx.asm", "Overworld/docks_profile.asm",
                  "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
@@ -777,10 +777,10 @@ def check_bank43_partition(
     repo_root: Path = REPO_ROOT,
     bank43_entries: list[tuple[str, int, int]] | None = None,
 ) -> list[str]:
-    """Verify Bank $43 writers stay disjoint: menu icons in $43:8000-$9FFF, OOSG in $43:A000-$BFFF."""
+    """Verify Bank $43 writers stay disjoint: menu icons in $43:8000-$9FFF, OOSG in $43:A000-$DFFF."""
     bounds = {
         "Core/Generated/menu_icons/menu_icon_overrides.asm": (0x438000, 0x43A000, "menu_icon_overrides.asm"),
-        "Core/Generated/source_sprite_sheets/sheet_overrides.asm": (0x43A000, 0x43C000, "sheet_overrides.asm overflow"),
+        "Core/Generated/source_sprite_sheets/sheet_overrides.asm": (0x43A000, 0x43E000, "sheet_overrides.asm overflow"),
     }
     if bank43_entries is None:
         bank43_entries = []

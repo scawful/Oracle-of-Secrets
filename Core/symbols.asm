@@ -71,7 +71,7 @@ assert pc() <= $7E1F00, "Ferry transient state exceeds its bounded WRAM tail"
 }
 base off
 
-; Glade ambush Abyss landing (!ENABLE_GLADE_AMBUSH, Sprites/Bosses/kydrog.asm).
+; Glade ambush Abyss landing (Sprites/Bosses/kydrog.asm).
 ; Vanilla-unused $7E02B8-$7E02B9 (usdasm UNUSED_7E02B8/B9, zero at boot); the
 ; item binding bytes end at $7E02B7. The $7E1E70 block has no room: the ferry
 ; block starts at $7E1ECB. Not persistent; no bulk owner clears it.
@@ -559,7 +559,7 @@ Lens_HdmaTable              = $7ED000 ; up to ~192 bytes per frame (radius 44 px
 Lens_HdmaTableEnd           = $7ED200
 assert Lens_HdmaTable == $7ED000 && Lens_HdmaTableEnd <= $7EE000
 
-; Minish interior/OOSR return stack context & pending entrance ($7ED200..$7ED23D, 62 B)
+; Minish interior/OOSR return stack context & pending entrance + tiny-room flag ($7ED200..$7ED23E, 63 B)
 ; inside UNUSED_7EC900 immediately after Lens_HdmaTableEnd and below TimeState ($7EE000).
 !MINISH_WARPS_WRAM_DEFINED  = 1
 MinishReturn_WramStart      = $7ED200
@@ -590,7 +590,8 @@ MinishOosr_Dir              = $7ED237 ; 1B: target OOSR Link facing ($00/$02/$04
 MinishOosr_Room             = $7ED238 ; 2B: target OOSR room ID ($014B/$014C/$014D/etc.)
 MinishOosr_X                = $7ED23A ; 2B: target OOSR Link X
 MinishOosr_Y                = $7ED23C ; 2B: target OOSR Link Y
-MinishReturn_WramEnd        = $7ED23E
+MinishTinyRoom_Active       = $7ED23E ; 1B: 1 while a Minish tiny-room box grew Link (Masks/minish_tiny_room.asm)
+MinishReturn_WramEnd        = $7ED23F
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.
@@ -817,6 +818,8 @@ DreamWisdom_Marker   = $7FF370 ; word: $D1A5 while the scene owns Link (garbage-
 DreamWisdom_Watchdog = $7FF372 ; word
 DreamWisdom_Save99   = $7FF374 ; $99,$9A,$9C,$9D,$9E during the flash
 DreamWisdom_Flash    = $7FF379 ; nonzero while the flash is on
+DreamWisdom_WorldTag = $7FF37C ; word: !DW_WorldTag while DreamWisdom_SavedWorld is live
+DreamWisdom_SavedWorld = $7FF37E ; $7EF3CA (world) before the hall was staged
 
 ; Power dream scene (!ENABLE_DREAM_POWER_SCENE, Sprites/NPCs/dream_power.asm).
 ; Two more staged $73 actors; the scene uses the Wisdom marker and locks.
@@ -2056,6 +2059,20 @@ RunningMan_LastArea  = $7F5ADC ; 1B: cached $8A overworld area
 RunningMan_LastInd   = $7F5ADD ; 1B: cached $00 outdoors
 assert RunningMan_LastInd+1 <= $7F5B00, "RunningMan WRAM overlapped TEXTDECOMP ($7F5B00)"
 
+; MC Stretch-Mushroom ($32) Slot-2 linear 4BPP NMI VRAM cache ($7F5AB7..$7F5AB9 inside UNUSED_7F5A58..$7F5AFF)
+!STRETCH_MUSHROOM_WRAM_DEFINED = 1
+StretchMushroom_VramState = $7F5AB7 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5800..$5BFF, $01=live
+StretchMushroom_LastArea  = $7F5AB8 ; 1B: cached $8A overworld area or $A0 room low byte
+StretchMushroom_LastInd   = $7F5AB9 ; 1B: cached $00 outdoors or ($80|($A1&$01)) indoors
+assert StretchMushroom_LastInd+1 <= $7F5AC0, "StretchMushroom WRAM overlapped Slot1_LaneIndCache ($7F5AC0)"
+
+; Puffstool ($B1) Slot-3 linear 4BPP NMI VRAM cache ($7F5ABA..$7F5ABC inside UNUSED_7F5A58..$7F5AFF)
+!PUFFSTOOL_WRAM_DEFINED = 1
+Puffstool_VramState = $7F5ABA ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5C00..$5FFF, $01=live
+Puffstool_LastArea  = $7F5ABB ; 1B: cached $8A overworld area or $A0 room low byte
+Puffstool_LastInd   = $7F5ABC ; 1B: cached $00 outdoors or ($80|($A1&$01)) indoors
+assert Puffstool_LastInd+1 <= $7F5AC0, "Puffstool WRAM overlapped Slot1_LaneIndCache ($7F5AC0)"
+
 ; Minecart/SwitchTrack 4BPP + Village Cats & Cuccos 4BPP WRAM ($7F5AE0..$7F5AEF)
 !MINECART_CUCCO_CAT_WRAM_DEFINED = 1
 Minecart_VramState   = $7F5AE0 ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5400..$57FF, $01=live
@@ -2096,3 +2113,9 @@ Kydrog4bpp_StageEnd    = $7F5AFA ; 1B: exclusive NMI end stage ($88 for Mode 1, 
 
 GrottoManhandla_VramState = $7F5AFD ; 0=idle, 1=guard, 2=bloom, $80..$8F guard DMA, $A0..$A5 bloom DMA
 assert Kydrog4bpp_StageEnd+1 <= $7F5B00, "Kydrog4bpp WRAM overlapped TEXTDECOMP ($7F5B00)"
+
+; D1 Light World Boss/Miniboss ($005B Giant ChuChu / $005A Manhandla) NMI VRAM stream ($7F5AFB..$7F5AFC)
+!D1BOSS_GFX_WRAM_DEFINED = 1
+D1BossGfx_VramState    = $7F5AFB ; 1B: 0=idle, $80..$9F=256B/f NMI DMA ($5000..$5FFF), $01=live
+D1BossGfx_LoadedRoom   = $7F5AFC ; 1B: cached $A0 ($3B or $5A)
+assert D1BossGfx_LoadedRoom+1 <= $7F5B00, "D1BossGfx WRAM overlapped TEXTDECOMP ($7F5B00)"
