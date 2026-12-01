@@ -210,6 +210,7 @@ def _setup_d8_room(f: FaroreFollowerFixture, room: int = 0x90, link_x: int = 0x1
     f.put(0x2F, 0)          # Link facing Up
     f.word(0x22, link_x)
     f.word(0x20, link_y)
+    f.word(0x24, 0xFFFF)    # Link grounded ($FFFF in real ALTTP; $01..$EF airborne)
     f.word(0xE2, link_x - 0x80)
     f.word(0xE8, link_y - 0x70)
     f.put(0x7EF303, 0)      # InCutScene = 0
@@ -309,13 +310,13 @@ class TestFaroreD8Follower(unittest.TestCase):
                     self.assertEqual(f.get(0x0F76), 0, "SprHeight must stay grounded")
                 self.assertEqual(seen, cycle, f"{name} 4-beat walk cycle mismatch")
 
-                # When Link stops within settle threshold (<=20px), Farore switches
-                # to directional Idle — NEVER snapping back to front pose $00.
+                # When Link stops nearby (<=20px), Farore seeds/holds on the trail
+                # in directional Idle — NEVER snapping back to front pose $00.
                 fx, fy = _pos(f)
                 f.word(0x22, fx + 12)
                 f.word(0x20, fy)
                 f.call("D8Farore_Follow", long_return=True)
-                self.assertEqual(f.get(0x0DA6), 0, "follow latch should clear when settled")
+                self.assertEqual(f.get(0x0DA6), 1, "trail should seed cleanly once near Link")
                 self.assertEqual(f.get(0x0DC6), idle_pose, f"{name} idle snapped to wrong pose")
                 self.assertEqual(f.get(0x7F5FA0), exp_dir)
 
@@ -326,47 +327,158 @@ class TestFaroreD8Follower(unittest.TestCase):
                 f.call("D8Farore_Follow", long_return=True)
                 self.assertEqual(f.get(0x0DC6), idle_pose, f"{name} pit-fall hold broke facing")
 
-    def test_hysteresis_catchup_and_no_moonwalk_on_wall_slide(self) -> None:
+    def test_breadcrumb_trail_follows_exact_corner_turn_like_regular_follower(self) -> None:
+        # Enter D8 room with Link facing Right -> Farore joins 24px behind (Left)
+        # and seeds the 20-entry vanilla follower ring ($7E1A00..$7E1A77, $02CF/$02D3).
         f = self._new_fixture()
-        _setup_d8_room(f, link_x=0x100 + 27, link_y=0x1300)
+        _setup_d8_room(f, link_x=0x100, link_y=0x1300)
+        _stage_companion(f, x=0, y=0, placed=0)
+        f.put(0x2F, 6)  # Facing Right
+        f.cpu.db = 0x30
+
+        f.call("D8Farore_Frame", long_return=True)
+        self.assertEqual(f.get(0x0DB6), 1)
+        self.assertEqual(_pos(f), (0x0E8, 0x1300))
+        self.assertEqual(f.get(0x0DA6), 1, "JoinBehind must seed breadcrumb trail")
+        self.assertEqual(f.get(0x02CF), 0)
+        self.assertEqual(f.get(0x02D3), 14)
+
+        # Link stands still -> Farore stays planted in Right Idle ($09, side body $A6).
+        for frame in range(5):
+            f.put(0x1A, frame * 4)
+            f.call("D8Farore_Follow", long_return=True)
+            self.assertEqual(_pos(f), (0x0E8, 0x1300))
+            self.assertEqual(f.get(0x0DC6), 0x09)
+
+        # Phase 1: Link walks East 20 frames (+2px/f -> corner X = 0x128, Y = 0x1300).
+        lx, ly = 0x100, 0x1300
+        east_poses = set()
+        for step in range(20):
+            lx += 2
+            f.word(0x22, lx)
+            f.put(0x2F, 6)
+            f.put(0x1A, (step * 4) & 0xFF)
+            f.call("D8Farore_Follow", long_return=True)
+            fx, fy = _pos(f)
+            self.assertEqual(fy, 0x1300, "must stay strictly on Link's horizontal path")
+            self.assertEqual(f.get(0x7F5FA0), 3, "must face Right along horizontal trail")
+            east_poses.add(f.get(0x0DC6))
+        self.assertEqual(east_poses, {0x09, 0x0A, 0x0B}, "Right trail must cycle side idle/strideA/strideB")
+        corner_x, corner_y = lx, ly  # (0x128, 0x1300)
+
+        # Phase 2: Link turns 90 degrees NORTH at (0x128, 0x1300) and walks Up 24 frames.
+        # Regular follower contract: Farore MUST keep walking straight East (y == 0x1300)
+        # until she reaches the exact corner (0x128, 0x1300), NEVER cutting diagonally!
+        turned_north_at = None
+        for step in range(24):
+            ly -= 2
+            f.word(0x20, ly)
+            f.put(0x2F, 0)  # Link now facing Up
+            f.put(0x1A, (step * 4) & 0xFF)
+            f.call("D8Farore_Follow", long_return=True)
+            fx, fy = _pos(f)
+            if fy == corner_y:
+                # Still approaching corner horizontally: X must not exceed corner_x, facing Right.
+                self.assertLessEqual(fx, corner_x)
+                self.assertEqual(f.get(0x7F5FA0), 3, "must keep facing Right until corner reached")
+            else:
+                # Past the corner: X must be locked at exact corner_x (zero diagonal cut!).
+                self.assertEqual(fx, corner_x, f"cut corner diagonally at ({hex(fx)}, {hex(fy)})")
+                self.assertEqual(f.get(0x7F5FA0), 0, "must face Up after turning corner")
+                if turned_north_at is None:
+                    turned_north_at = step
+        self.assertIsNotNone(turned_north_at, "Farore never turned North at corner")
+        self.assertGreaterEqual(turned_north_at, 12, "turned too early (cut corner)")
+        self.assertLessEqual(turned_north_at, 16, "turned too late")
+
+        # Phase 3: Link stops -> Farore stops immediately on the very next frame in Up Idle ($03).
+        stopped_pos = _pos(f)
+        f.put(0x1A, 4)
+        f.call("D8Farore_Follow", long_return=True)
+        self.assertEqual(_pos(f), stopped_pos, "must stop immediately when Link stops")
+        self.assertEqual(f.get(0x0DC6), 0x03, "must settle in Up Idle ($03)")
+
+    def test_breadcrumb_trail_stairs_layer_change_and_airborne_pit_safety(self) -> None:
+        # 1. Layer transition via stairs ($EE 0 -> 1): Farore follows Link onto
+        #    Floor 1 at the exact stair breadcrumb without freezing or teleporting.
+        f = self._new_fixture()
+        _setup_d8_room(f, link_x=0x100, link_y=0x1300)
+        _stage_companion(f, x=0, y=0, placed=0)
+        f.put(0x2F, 6)
+        f.cpu.db = 0x30
+        f.call("D8Farore_Frame", long_return=True)
+        self.assertEqual(f.get(0x0F26), 0)
+
+        lx = 0x100
+        # Walk 5 frames on floor 0, then flip $EE=1 at x=0x10C and walk 18 more frames.
+        flipped_at_x = None
+        for step in range(23):
+            lx += 2
+            f.word(0x22, lx)
+            if step == 5:
+                f.put(0xEE, 1)
+            f.call("D8Farore_Follow", long_return=True)
+            if f.get(0x0F26) == 1 and flipped_at_x is None:
+                flipped_at_x = _pos(f)[0]
+        self.assertEqual(f.get(0x0F26), 1, "Farore must transition onto Floor 1 via trail")
+        self.assertEqual(flipped_at_x, 0x10C, "SprFloor must flip at the exact stair breadcrumb")
+
+        # 2. Roc's Cape airborne ($24 > 0): never records pit coordinates into ring.
+        f2 = self._new_fixture()
+        _setup_d8_room(f2, link_x=0x100, link_y=0x1300)
+        _stage_companion(f2, x=0, y=0, placed=0)
+        f2.put(0x2F, 6)
+        f2.cpu.db = 0x30
+        f2.call("D8Farore_Frame", long_return=True)
+        before_pos = _pos(f2)
+        before_w = f2.get(0x02D3)
+        f2.put(0x24, 8)  # Link airborne (Roc's Cape)
+        for dx in range(2, 16, 2):
+            f2.word(0x22, 0x100 + dx)
+            f2.call("D8Farore_Follow", long_return=True)
+        self.assertEqual(f2.get(0x02D3), before_w, "must not record breadcrumbs while Link is airborne")
+        self.assertEqual(_pos(f2), before_pos, "must stay planted safely while Link flies over pit")
+
+        # 3. Freshly crumbled pit ($20) under a recorded breadcrumb -> refuses pit step.
+        f2.word(0x24, 0xFFFF)  # grounded again ($FFFF)
+        f2.word(0x22, 0x102)
+        f2.tile = lambda tx, ty: 0x20  # pit opened under trail!
+        f2.call("D8Farore_Follow", long_return=True)
+        self.assertEqual(_pos(f2), before_pos, "must refuse stepping onto crumbled pit $20")
+        self.assertEqual(f2.get(0x0DC6), 0x09, "must hold Right Idle when pit blocks trail")
+
+    def test_hysteresis_catchup_and_no_moonwalk_on_wall_slide(self) -> None:
+        # Unseeded Farore far from Link (e.g. L-swap across room):
+        # >=49px triggers 2px/f collision-checked catch-up; <=24px locks onto trail.
+        f = self._new_fixture()
+        _setup_d8_room(f, link_x=0x100 + 50, link_y=0x1300)
         _stage_companion(f, x=0x100, y=0x1300)
         f.cpu.db = 0x30
         f.put(0x1A, 4)
 
-        # At 27px ($1B), follow engages and walks 1px/f down to 20px ($14).
         f.call("D8Farore_Follow", long_return=True)
-        self.assertEqual(_pos(f), (0x101, 0x1300))
-        self.assertEqual(f.get(0x0DA6), 1)
-        for _ in range(7):
+        self.assertEqual(_pos(f), (0x102, 0x1300), ">=49px must catch up at 2px/f")
+        self.assertEqual(f.get(0x0DC6), 0x0A, "Right Walk A ($0A)")
+
+        # Walk down to within 24px -> automatically seeds breadcrumb trail (SprMiscA=1).
+        for _ in range(30):
             f.call("D8Farore_Follow", long_return=True)
-        self.assertEqual(_pos(f), (0x107, 0x1300))
-        self.assertEqual(f.get(0x0DA6), 0)
-        self.assertEqual(f.get(0x0DC6), 0x09, "must keep Right Idle ($09) on settle")
+            if f.get(0x0DA6) == 1:
+                break
+        self.assertEqual(f.get(0x0DA6), 1, "catch-up must re-attach to breadcrumb trail")
 
-        # Hysteresis band 21..26px causes zero jitter.
-        held = _pos(f)
-        for delta in (21, 26, 22, 25, 23, 24):
-            f.word(0x22, held[0] + delta)
-            f.call("D8Farore_Follow", long_return=True)
-            self.assertEqual(_pos(f), held)
-            self.assertEqual(f.get(0x0DC6), 0x09)
-
-        # >=49px triggers 2px/f catch-up.
-        f.word(0x22, held[0] + 50)
-        f.call("D8Farore_Follow", long_return=True)
-        self.assertEqual(_pos(f), (held[0] + 2, held[1]))
-
-        # Wall-slide: Link is 40px right and 40px down, but X >= x+16 is walled.
+        # Wall-slide during catch-up: Link is 40px right and 40px down, X >= x+16 walled.
         # Farore can only step South, so she must face South ($01/$02), NOT East!
-        fx, fy = _pos(f)
-        f.word(0x22, fx + 40)
-        f.word(0x20, fy + 40)
-        f.tile = lambda tx, ty: 1 if tx >= fx + 16 else 0
-        f.put(0x1A, 4)
-        f.call("D8Farore_Follow", long_return=True)
-        self.assertEqual(_pos(f), (fx, fy + 1))
-        self.assertEqual(f.get(0x7F5FA0), 1, "wall slide must face actual Y motion (Down)")
-        self.assertEqual(f.get(0x0DC6), 0x01, "wall slide must use Down Walk A ($01)")
+        f2 = self._new_fixture()
+        _setup_d8_room(f2, link_x=0x100 + 40, link_y=0x1300 + 40)
+        _stage_companion(f2, x=0x100, y=0x1300)
+        f2.tile = lambda tx, ty: 1 if tx >= 0x110 else 0
+        f2.cpu.db = 0x30
+        f2.put(0x1A, 4)
+        f2.call("D8Farore_Follow", long_return=True)
+        self.assertEqual(_pos(f2), (0x100, 0x1301))
+        self.assertEqual(f2.get(0x7F5FA0), 1, "wall slide must face actual Y motion (Down)")
+        self.assertEqual(f2.get(0x0DC6), 0x01, "wall slide must use Down Walk A ($01)")
 
     # ------------------------------------------------------------------
     # 2. Natural follower -> sprite conversion (room entry & L-swap)
@@ -520,17 +632,21 @@ class TestFaroreD8Follower(unittest.TestCase):
             (0x03, 0x84, 0x00, -1, 0xAC, 0x00, 11),  # Up Idle
             (0x04, 0x84, 0x00, 0, 0xA0, 0x00, 11),   # Up Walk A
             (0x05, 0x84, 0x00, 0, 0xA0, 0x40, 11),   # Up Walk B
-            (0x06, 0x80, 0x00, -1, 0xAA, 0x00, 11),  # Left Idle
-            (0x07, 0x80, 0x00, 0, 0x82, 0x00, 11),   # Left Walk A
-            (0x08, 0x80, 0x00, 0, 0x82, 0x40, 11),   # Left Walk B
-            (0x09, 0x80, 0x40, -1, 0xAA, 0x00, 11),  # Right Idle
-            (0x0A, 0x80, 0x40, 0, 0x82, 0x40, 11),   # Right Walk A
-            (0x0B, 0x80, 0x40, 0, 0x82, 0x00, 11),   # Right Walk B
+            (0x06, 0x80, 0x00, -1, 0xA6, 0x00, 11),  # Left Idle (true side stand)
+            (0x07, 0x80, 0x00, 0, 0xAE, 0x00, 11),   # Left Walk A (true side stride A)
+            (0x08, 0x80, 0x00, 0, 0xE8, 0x00, 11),   # Left Walk B (true side stride B)
+            (0x09, 0x80, 0x40, -1, 0xA6, 0x40, 11),  # Right Idle (H-flipped side stand)
+            (0x0A, 0x80, 0x40, 0, 0xAE, 0x40, 11),   # Right Walk A (H-flipped side stride A)
+            (0x0B, 0x80, 0x40, 0, 0xE8, 0x40, 11),   # Right Walk B (H-flipped side stride B)
             (0x0C, 0xA8, 0x00, 1, 0xAA, 0x00, 12),   # Sit/Hold Down
             (0x0D, 0x84, 0x00, 1, 0xAC, 0x00, 12),   # Sit/Hold Up
-            (0x0E, 0x80, 0x00, 1, 0xAA, 0x00, 12),   # Sit/Hold Left
-            (0x0F, 0x80, 0x40, 1, 0xAA, 0x00, 12),   # Sit/Hold Right
+            (0x0E, 0x80, 0x00, 1, 0xA6, 0x00, 12),   # Sit/Hold Left (side stand)
+            (0x0F, 0x80, 0x40, 1, 0xA6, 0x40, 12),   # Sit/Hold Right (H-flipped side stand)
         ]
+        # Side body CHRs ($A6/$AE/$E8) must be strictly distinct from Down/Up ($AA/$82/$AC/$A0).
+        front_back_chrs = {row[4] for row in expected_poses if row[0] in (0, 1, 2, 3, 4, 5, 0xC, 0xD)}
+        side_chrs = {row[4] for row in expected_poses if row[0] in (6, 7, 8, 9, 0xA, 0xB, 0xE, 0xF)}
+        self.assertTrue(front_back_chrs.isdisjoint(side_chrs), "side poses must not reuse front/back bodies")
         for floor, prio in ((0, 0x20), (1, 0x10)):
             for pose, h_chr, h_flip, h_dy, b_chr, b_flip, b_dy in expected_poses:
                 with self.subTest(floor=floor, pose=hex(pose)):
@@ -588,9 +704,9 @@ class TestFaroreD8Follower(unittest.TestCase):
         self.assertEqual(f.get(0x0E60 + 6) & 0x30, 0x10, "SmallShadow must be cleared")
 
         # Screen X = 0x101 - (0x130 - 0x80) = 0x51, Screen Y = 0x1300 - 0x1290 = 0x70.
-        # Slot 0 Head, Slot 1 Body, Slot 2 full 16x16 oval shadow ($6C) at exact same X=0x51, Y+17=0x81!
+        # Slot 0 Head ($80 H-flip), Slot 1 Body ($AE SideStrideA H-flip), Slot 2 full 16x16 oval shadow ($6C) at exact same X=0x51, Y+17=0x81!
         self.assertEqual(_oam_entry(f, 0), (0x51, 0x70 + 0, 0x80, 0x5D, 0x02))
-        self.assertEqual(_oam_entry(f, 1), (0x51, 0x70 + 11, 0x82, 0x5D, 0x02))
+        self.assertEqual(_oam_entry(f, 1), (0x51, 0x70 + 11, 0xAE, 0x5D, 0x02))
         self.assertEqual(
             _oam_entry(f, 2),
             (0x51, 0x70 + 17, 0x6C, 0x18, 0x02),
@@ -673,7 +789,7 @@ class TestFaroreD8Follower(unittest.TestCase):
         f.cpu.db = 0x30
         f.call("D8Farore_Follow", long_return=True)
         self.assertEqual(f.get(0x7F5FA1), 0)
-        self.assertEqual(f.get(0x0DA6), 0)
+        self.assertEqual(f.get(0x0DA6), 1, "fallback handoff within 32px seeds breadcrumb trail")
         self.assertEqual(f.get(0x0F76), 0)
         self.assertEqual(f.get(0x0DC6), 0x06, "fallback handoff must preserve Left Idle ($06)")
 

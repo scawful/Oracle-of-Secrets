@@ -87,72 +87,52 @@ D8Farore_HeaderPalette:
 }
 
 ; Native caller always runs first. Return its complete CPU state.
+; Copies 14 base rows (farore_d8_low.4bpp, Bank $3A) + 6 side-body rows
+; (D8Farore_SideBodyTiles, Bank $6A: CHR $A6/$AE/$E8) into the $7F1000-$7F1FFF
+; sprite conversion buffer with zero DP writes.
 D8Farore_LoadSet:
   JSL $00E031
 D8Farore_OverlayBuffer:
 {
-  PHP : REP #$30 : PHA : PHX : PHY
-  JSL D8Farore_IsMember : BCS .copy
-  JMP .done
-.copy
-  LDX.w #$003E
-.row0
-  LDA.l D8Farore_Tiles+$0000,X : STA.l $7F1500,X
-  DEX : DEX : BPL .row0
-  LDX.w #$003E
-.row1
-  LDA.l D8Farore_Tiles+$0040,X : STA.l $7F1700,X
-  DEX : DEX : BPL .row1
-  LDX.w #$003E
-.row2
-  LDA.l D8Farore_Tiles+$0080,X : STA.l $7F1540,X
-  DEX : DEX : BPL .row2
-  LDX.w #$003E
-.row3
-  LDA.l D8Farore_Tiles+$00C0,X : STA.l $7F1740,X
-  DEX : DEX : BPL .row3
-  LDX.w #$003E
-.row4
-  LDA.l D8Farore_Tiles+$0100,X : STA.l $7F1580,X
-  DEX : DEX : BPL .row4
-  LDX.w #$003E
-.row5
-  LDA.l D8Farore_Tiles+$0140,X : STA.l $7F1780,X
-  DEX : DEX : BPL .row5
-  LDX.w #$003E
-.row6
-  LDA.l D8Farore_Tiles+$0180,X : STA.l $7F1000,X
-  DEX : DEX : BPL .row6
-  LDX.w #$003E
-.row7
-  LDA.l D8Farore_Tiles+$01C0,X : STA.l $7F1200,X
-  DEX : DEX : BPL .row7
-  LDX.w #$003E
-.row8
-  LDA.l D8Farore_Tiles+$0200,X : STA.l $7F1040,X
-  DEX : DEX : BPL .row8
-  LDX.w #$003E
-.row9
-  LDA.l D8Farore_Tiles+$0240,X : STA.l $7F1240,X
-  DEX : DEX : BPL .row9
-  LDX.w #$003E
-.row10
-  LDA.l D8Farore_Tiles+$0280,X : STA.l $7F1080,X
-  DEX : DEX : BPL .row10
-  LDX.w #$003E
-.row11
-  LDA.l D8Farore_Tiles+$02C0,X : STA.l $7F1280,X
-  DEX : DEX : BPL .row11
-  LDX.w #$003E
-.row12
-  LDA.l D8Farore_Tiles+$0300,X : STA.l $7F1400,X
-  DEX : DEX : BPL .row12
-  LDX.w #$003E
-.row13
-  LDA.l D8Farore_Tiles+$0340,X : STA.l $7F1600,X
-  DEX : DEX : BPL .row13
+  PHP : REP #$30 : PHA : PHX : PHY : PHB
+  JSL D8Farore_IsMember : BCC .done
+  PEA $7F7F : PLB : PLB               ; DBR=$7F so STA.w $0000,Y writes $7F:YYYY
+
+  ; 14 base rows (896 B) -> Slot 2 ($A8/$AA/$AC/$80/$82/$84/$A0)
+  LDA.w #$0000 : PHA                  ; stack[1] = row_idx*2 (0..26)
+.base_row
+  LDA $01,S : TAX
+  LDA.l D8Farore_VramRows,X
+  SEC : SBC.w #$5000 : ASL A : TAY    ; Y = ($7F buffer offset) = (vram - $5000) * 2
+  TXA : ASL #5 : TAX                  ; X = row_idx * 64
+  LDA.w #$0020 : PHA                  ; stack[1] = 32 words (64 B)
+.base_word
+  LDA.l D8Farore_Tiles,X : STA.w $0000,Y
+  INX : INX : INY : INY
+  LDA $01,S : DEC A : STA $01,S : BNE .base_word
+  PLA
+  LDA $01,S : INC A : INC A : STA $01,S
+  CMP.w #$001C : BNE .base_row
+  PLA
+
+  ; 6 v8 MC7 side-profile body rows (384 B) -> Slot 2 ($A6/$AE) + Slot 3 ($E8)
+  LDA.w #$0000 : PHA                  ; stack[1] = row_idx*2 (0..10)
+.side_row
+  LDA $01,S : TAX
+  LDA.l D8Farore_SideVramRows,X
+  SEC : SBC.w #$5000 : ASL A : TAY
+  TXA : ASL #5 : TAX
+  LDA.w #$0020 : PHA
+.side_word
+  LDA.l D8Farore_SideBodyTiles,X : STA.w $0000,Y
+  INX : INX : INY : INY
+  LDA $01,S : DEC A : STA $01,S : BNE .side_word
+  PLA
+  LDA $01,S : INC A : INC A : STA $01,S
+  CMP.w #$000C : BNE .side_row
+  PLA
 .done
-  PLY : PLX : PLA : PLP
+  PLB : PLY : PLX : PLA : PLP
   JSL IceBlock_OverlayBuffer
   RTL
 }
@@ -162,10 +142,13 @@ D8Farore_InitializeTilesets:
 D8Farore_OverlayVram:
 {
   PHP : REP #$30 : PHA : PHX : PHY
-  JSL D8Farore_IsMember : BCC .done
+  JSL D8Farore_IsMember : BCC .skip
   SEP #$20
-  LDA.l $7E0013 : AND.b #$80 : BEQ .done
-  LDA.l $7E009B : AND.b #$01 : BNE .done ; channel0 cannot also own HDMA
+  LDA.l $7E0013 : AND.b #$80 : BEQ .skip
+  LDA.l $7E009B : AND.b #$01 : BEQ .can_dma ; channel0 cannot also own HDMA
+.skip
+  BRL .done
+.can_dma
   ; InitializeTilesets leaves VMAIN=$80; native NMI rebuilds DMA0MODE
   ; and source/destination before each upload ($0089EF onward). Channel0
   ; is scratch here, with HDMA0 refused above. Do not blank
@@ -184,6 +167,21 @@ D8Farore_OverlayVram:
   REP #$20
   TYA : CLC : ADC.w #$0040 : TAY
   INX : INX : CPX.w #$001C : BNE .row
+
+  ; 6 v8 MC7 side-profile body rows ($A6, $AE, $E8) from Bank $6A.
+  SEP #$20
+  LDA.b #D8Farore_SideBodyTiles>>16 : STA.l $004304
+  REP #$20
+  LDX.w #$0000 : LDY.w #$0000
+.side_row
+  LDA.l D8Farore_SideVramRows,X : STA.l $002116
+  TYA : CLC : ADC.w #D8Farore_SideBodyTiles : STA.l $004302
+  LDA.w #$0040 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+  REP #$20
+  TYA : CLC : ADC.w #$0040 : TAY
+  INX : INX : CPX.w #$000C : BNE .side_row
 .done
   REP #$30 : PLY : PLX : PLA : PLP
   JSL IceBlock_OverlayVram
@@ -221,6 +219,8 @@ D8Farore_RemapPalette:
 
 D8Farore_VramRows:
   dw $5A80,$5B80,$5AA0,$5BA0,$5AC0,$5BC0,$5800,$5900,$5820,$5920,$5840,$5940,$5A00,$5B00
+D8Farore_SideVramRows:
+  dw $5A60,$5B60,$5AE0,$5BE0,$5E80,$5F80
 D8Farore_Tiles:
   incbin "Sprites/NPCs/Data/farore_d8_low.4bpp"
 assert pc()-D8Farore_Tiles == $0380, "Farore must contain exactly28 Tile8"
