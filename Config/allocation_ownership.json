@@ -6160,7 +6160,7 @@
       ],
       "anchors": [
         "Manta_OriginX            = $7ED400",
-        "TwinMantas_WramEnd       = $7ED478"
+        "TwinMantas_WramEnd       = $7ED4FC"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",

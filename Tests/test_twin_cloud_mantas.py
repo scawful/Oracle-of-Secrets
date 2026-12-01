@@ -626,13 +626,32 @@ class TestTwinCloudMantas(unittest.TestCase):
             h.put(MANTA_TIMER + 0, 250)
             self._tick_boss(h, 1)
         high_y = self._get16(h, MANTA_Y + 0) - 0x1200
-        self.assertTrue(78 <= high_y <= 94, f"HIGH stance local Y={high_y} out of [78..94] (clear of HUD & pad)")
+        self.assertTrue(88 <= high_y <= 100, f"HIGH stance local Y={high_y} out of [88..100] (horns clear of HUD & tail clear of pad)")
 
-        # 3. Stance countdown pauses while Mirror Light is active
+        # 3. Stance countdown pauses while Mirror Light is active, and CastBias keeps
+        # Mother's 160 px wings strictly inside [80..176] even when Link stands near center.
         tmr_before = self._get16(h, MANTA_STANCE_TMR)
+        self._put16(h, LINK_X, 0x0C00 + 133)  # Link centre = 141
+        self._put16(h, LINK_Y, 0x1200 + 147)
         h.put(MANTA_ECL_TMR, 40)
-        self._tick_boss(h, 10)
+        h.put(0x7ED4E4, 1)  # vertical sweep column
+        h.put(0x7ED4EA, 0)  # LightCaster = Mother
+        self._tick_boss(h, 12)
         self.assertEqual(self._get16(h, MANTA_STANCE_TMR), tmr_before, "Stance timer must pause during Mirror Light")
+        bias_x = self._get16(h, MANTA_X + 0) - 0x0C00
+        self.assertTrue(80 <= bias_x <= 176, f"HIGH Mirror Light CastBias X={bias_x} must keep 160 px wings inside [80..176]")
+        # Mirror Shield left/right shot from center X=128 at HIGH Mother (X=80, Y~94) must home cleanly
+        self._put16(h, LINK_X, 0x0C00 + 120)  # Link centre = 128
+        self._put16(h, MANTA_X + 0, 0x0C00 + 80)
+        h.put(0x7ED4EC, 60)   # Manta_ShieldChg > 0
+        h.put(0x7ED4ED, 0)    # Manta_ShieldDir = Up (absorbed column)
+        h.put(0x7ED4EE, 0)    # Manta_ShieldTgt = Mother
+        h.put(0x7E002F, 4)    # Turn Left toward HIGH Mother
+        h.put(0x7ED43E, 0)    # Orb slot 0 free
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(0x7ED43E), 3, "Turning Left with charged shield must fire light bolt")
+        self.assertEqual(h.get(0x7ED441), 0, "Fired light bolt from X=128 toward HIGH Mother at X=80 must home on Mother")
+        h.put(0x7ED43E, 0)
         h.put(MANTA_ECL_TMR, 0)
 
         # 4. Stagger from HIGH crashes straight down to LOW (warm gold, Y ~ 152)

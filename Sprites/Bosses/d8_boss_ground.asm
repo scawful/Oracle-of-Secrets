@@ -638,8 +638,9 @@ Manta_MPatJump:
 ; Gale down, Mother alive in Glide/Sweep).
 ;   LOW  (0, warm sunlit gold, Y~$98): deck flush with the drifting cloud pad
 ;        for boarding, 3-ring storm strikes, and vortex push (~5.0 s).
-;   HIGH (1, crimson-ember flare BG2 Row 5, Y~$56): perched cleanly below the
-;        top HUD with open sky above the pad for Mirror Light + orbs (~5.5 s).
+;   HIGH (1, crimson-ember flare BG2 Row 5, Y~$5E): perched cleanly below the
+;        top HUD (horns >= y=45) with open sky above the pad for Mirror Light +
+;        orbs (~5.5 s).
 ; Staggering her from HIGH crashes her straight down to LOW (warm gold) beside
 ; the cloud pad at 4 px/f. Stance switches pause while a beam/strike/vortex runs.
 ; In/out: M=8 X=8, $00/$02 = Mother target, $04 = speed cap.
@@ -647,7 +648,7 @@ Manta_MPatJump:
 !Stance_InitLow = 180
 !Stance_HighDur = 330
 !Stance_LowDur  = 300
-!Stance_HighY   = $0056
+!Stance_HighY   = $005E
 !Stance_LowY    = $0098
 !Stance_MinX    = $0050
 !Stance_MaxX    = $00B0

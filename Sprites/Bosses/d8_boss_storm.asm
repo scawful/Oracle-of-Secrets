@@ -699,6 +699,14 @@ Manta_InFacingCone:
   .perp
   BPL + : EOR.w #$FFFF : INC A : +
   STA.b $06
+  ; HIGH Mother hovers ~62 px above the drifting pad while staying inside
+  ; [80..176] (min |dx| = 48 px at arena centre); widen horizontal cone to
+  ; |dx| >= |dy|/2 (~+-63 deg) so left/right shots at HIGH Mother connect.
+  CPY.b #$02 : BCC .chk
+  LDA.l Manta_ShieldTgt : AND.w #$00FF : BNE .chk
+  LDA.l Manta_Stance : AND.w #$00FF : BEQ .chk
+    LSR.b $06
+  .chk
   LDA.b $04 : BEQ .no : BMI .no
   CMP.b $06 : BCC .no
   SEP #$20
@@ -855,6 +863,7 @@ Manta_CastBias_Long:
     LDA.b $0A : CLC : ADC.b $0E
   .set
   STA.b $00
+  CPX.b #$00 : BEQ .mother_col
   SEC : SBC.l Manta_OriginX : CMP.w #24 : BCC .flip
   CMP.w #233 : BCC .out16
   .flip
@@ -864,16 +873,41 @@ Manta_CastBias_Long:
   .out
   PLX
   RTL
+
   .band
   ; A band: it keeps 32 px or more on the side away from the light's source.
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A
   LDA.l Manta_EclMode : AND.w #$0001 : BEQ .src_left
-    LDA.b $0A : SEC : SBC.w #32 : CMP.b $00 : BCS .out16
-    STA.b $00 : BRA .out16
+    LDA.b $0A : SEC : SBC.w #32 : CMP.b $00 : BCS .band_chk
+    STA.b $00 : BRA .band_chk
   .src_left
-    LDA.b $0A : CLC : ADC.w #32 : CMP.b $00 : BCC .out16 : BEQ .out16
-    STA.b $00 : BRA .out16
+    LDA.b $0A : CLC : ADC.w #32 : CMP.b $00 : BCC .band_chk : BEQ .band_chk
+    STA.b $00
+  .band_chk
+  CPX.b #$00 : BNE .out16
+  LDA.b $00 : BRA .mother_clamp
+
+  .mother_col
+  ; Mother is 160 px wide (+-80 px): keep [80..176] so wings never clip the
+  ; 256 px viewport, choosing the roomier side of Link if needed.
+  SEC : SBC.l Manta_OriginX
+  CMP.w #80 : BCC .mother_side
+  CMP.w #177 : BCC .out16
+  .mother_side
+  LDA.b $0A : SEC : SBC.l Manta_OriginX : CMP.w #128 : BCS .mother_left
+    LDA.b $0A : CLC : ADC.b $0E : BRA .mother_clamp
+  .mother_left
+    LDA.b $0A : SEC : SBC.b $0E
+  .mother_clamp
+  SEC : SBC.l Manta_OriginX
+  BPL + : LDA.w #80 : +
+  CMP.w #80 : BCS + : LDA.w #80 : +
+  CMP.w #177 : BCC + : LDA.w #176 : +
+  CLC : ADC.l Manta_OriginX : STA.b $00
+  SEP #$20
+  PLX
+  RTL
 }
 
 ; The Gale rolls belly-up (its core faces the sky) while it casts or is the
