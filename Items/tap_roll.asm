@@ -684,12 +684,24 @@ TapRoll_DrawPose:
   .visible
   TXY                                 ; preserve Link Head OAM slot offset in Y
 
-  ; Grounded base 16-bit screen origin:
-  ;   BaseSX16 ($0A/$0B) = $22 - $E2
-  ;   BaseSY16 ($06/$07) = $20 - $E8 (minus 2->1->0 px tiny bump-hop during State 4 bonk)
+  ; Grounded base 16-bit screen origin: preserve genuine negative/onscreen 16-bit delta
+  ; ([-32..255] so offscreen -20 clips), while falling back to LinkOAM low-byte delta
+  ; when the camera high byte is mismatched (e.g. D8 boss arena):
   REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : STA.b $0A
-  LDA.b $20 : SEC : SBC.b $E8 : STA.b $06
+  LDA.b $22 : SEC : SBC.b $E2
+  CMP.w #$FFE0 : BCS .sx_ok
+  CMP.w #$0100 : BCC .sx_ok
+    AND.w #$00FF
+    CMP.w #$00F8 : BCC .sx_ok : ORA.w #$FF00
+.sx_ok
+  STA.b $0A
+  LDA.b $20 : SEC : SBC.b $E8
+  CMP.w #$FFE0 : BCS .sy_ok
+  CMP.w #$0100 : BCC .sy_ok
+    AND.w #$00FF
+    CMP.w #$00F0 : BCC .sy_ok : ORA.w #$FF00
+.sy_ok
+  STA.b $06
   SEP #$20
 
   LDA.l TapRoll_State : CMP.b #$04 : BNE .no_bonk_hop

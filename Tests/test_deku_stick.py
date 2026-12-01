@@ -180,8 +180,8 @@ class DekuStickContractTest(unittest.TestCase):
         stick_text = DEKU_STICK.read_text(encoding="utf-8")
         self.assertIn("DekuStick_SubmoduleCheck:", stick_text)
         self.assertIn("DekuStick_OWLoadCheck:", stick_text)
+        self.assertIn("DekuStick_RenderOam:", stick_text)
         self.assertIn(".preserve_and_draw", stick_text)
-        self.assertIn("LDA.b $11 : BEQ .done", stick_text)
         self.assertIn("JSR DekuStick_DrawOAM", stick_text)
         self.assertIn("org $0287A8", stick_text)
         self.assertIn("JSL DekuStick_SubmoduleCheck", stick_text)
@@ -197,11 +197,16 @@ class DekuStickContractTest(unittest.TestCase):
         draw_idx = stick_text.index("DekuStick_DrawOAM:")
         stow_idx = stick_text.index("DekuStick_Stow:")
         draw_body = stick_text[draw_idx:stow_idx]
-        # Must match LinkOAM_Main ($0DA1D1-$0DA1DD) 8-bit camera delta and unpacked $0A24/$0A25
-        self.assertIn("LDA.b $22 : SEC : SBC.b $E2 : STA.b $04", draw_body)
-        self.assertIn("LDA.b $20 : SEC : SBC.b $E8 : STA.b $06", draw_body)
-        self.assertIn("STA.w $0A24", draw_body)
-        self.assertIn("STA.w $0A25", draw_body)
+        # Must match LinkOAM low-byte camera delta, allocate dynamically via bounded Region C,
+        # inherit Link's $65 priority, and write unpacked high-table via ($92), Y (no hardcoded slots!)
+        self.assertIn("LDA.b $22 : SEC : SBC.b $E2", draw_body)
+        self.assertIn("LDA.b $20 : SEC : SBC.b $E8", draw_body)
+        self.assertIn("JSL OAM_AllocateFromRegionC", draw_body)
+        self.assertIn("STA.b ($92), Y", draw_body)
+        self.assertNotIn("$0810", stick_text)
+        self.assertNotIn("$0814", stick_text)
+        self.assertNotIn("$0A24", stick_text)
+        self.assertNotIn("$0A25", stick_text)
         self.assertNotIn("$0A21", draw_body)
         self.assertNotIn("CMP.b #$FF : BNE .hide", draw_body)
 

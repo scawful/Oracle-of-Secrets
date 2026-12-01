@@ -587,8 +587,9 @@ RocsCape_MantleBobTbl:
   db $00, $FF, $01
 
 ; Draws 16x16 SP-2 high-half White/Blue & Gold Roc's Cape mantle (CHR $07):
-;   - Down ($02): Region B ($0DBA84) strictly behind MC Link & Fierce Deity ($00/$0D).
-;   - Up ($00) & Side ($04/$06): Region A ($0DBA80) strictly in front of Link's back/heel.
+;   - Down ($02): Region B ($0DBA84) behind Link, falling back to free $F0 behind-Link
+;     slots ($09C0..$09FF) when Region B is full (e.g. D8 boss $96) — never wraps or clobbers carrier.
+;   - Up ($00) & Side ($04/$06): bounded Region C ($0DBA88) in front of Link (isolated from Boss Region A).
 ; Skipped on GBC ($06/$3B).
 ; Entry: M=8, X=16, DBR=$0D; $0A/$0B = BaseSX16, $06/$07 = BaseSY16.
 ; Preserves X, Y, M/X, DBR, DP $00..$0E.
@@ -619,7 +620,7 @@ RocsCape_DrawMantleOam_Near:
   BRL .up_down
 
 .side
-  LDA.b #$04 : JSL $0DBA80 ; 1 Region-A OAM slot strictly in front of Link's heel
+  LDA.b #$04 : JSR RocsCape_AllocFrontOam_Near : BCS + : BRL .exit : +
   LDY.b #$00 : LDX.b #$00
   LDA.b $08 : CMP.b #$04 : BNE .side_right
     ; Facing Left: cape wraps snugly over crimson heel, feather rises behind cap (+11, +2, normal)
@@ -642,13 +643,13 @@ RocsCape_DrawMantleOam_Near:
 
 .up_down
   LDA.b $08 : BNE .down
-    ; Facing Up ($00): Region A ($0DBA80) strictly in front of Link's back/torso at fixed +7
-    LDA.b #$08 : JSL $0DBA80
+    ; Facing Up ($00): bounded Region C ($0DBA88) strictly in front of Link's back/torso at fixed +7
+    LDA.b #$08 : JSR RocsCape_AllocFrontOam_Near : BCS + : BRL .exit : +
     LDA.b #$07 : STA.b $09
     BRA .emit_wings
 .down
-    ; Facing Down ($02): Region B ($0DBA84) strictly behind Link at +5 + bob
-    LDA.b #$08 : JSL $0DBA84
+    ; Facing Down ($02): guarded Region B ($0DBA84) behind Link at +5 + bob (D8 carrier-safe)
+    LDA.b #$08 : JSR RocsCape_AllocBehindOam_Near : BCS + : BRL .exit : +
     LDA.b #$05 : CLC : ADC.b $06 : STA.b $09
 .emit_wings
   LDY.b #$00 : LDX.b #$00
@@ -715,6 +716,69 @@ RocsCape_DrawMantleOam_Near:
   LDA.b #$01 : STA.b ($92), Y
   PLY : INX
   RTS
+}
+
+; Bounded Region C ($0DBA88) / Region B ($0DBA84) allocators for Roc's Cape mantle.
+; Never overflow Region C into Boss Region A, never wrap Region B onto D8 carriers
+; or past $09FF/$0A9F into $0AA0/$0AA1. Entry/Exit: M=8, X=8, DBR=$0D; preserves $00..$0B.
+RocsCape_AllocFrontOam_Near:
+{
+  STA.b $0C : STZ.b $0D
+  REP #$20
+  LDA.w $0FE4 : CLC : ADC.b $0C : CMP.w #$0031
+  SEP #$20
+  BCS .scan_c
+    LDA.b $0C : JSL $0DBA88
+    SEC : RTS
+.scan_c
+  REP #$30
+  LDA.w #$0030 : SEC : SBC.b $0C : STA.b $0E
+  LDX.w #$0000
+  BRA RocsCape_ScanFreeOam_Near
+}
+
+RocsCape_AllocBehindOam_Near:
+{
+  STA.b $0C : STZ.b $0D
+  REP #$20
+  LDA.w $0FE2 : CLC : ADC.b $0C : CMP.w #$0201
+  SEP #$20
+  BCS .scan_b
+    LDA.b $0C : JSL $0DBA84
+    SEC : RTS
+.scan_b
+  REP #$30
+  LDA.w #$0200 : SEC : SBC.b $0C : STA.b $0E
+  LDX.w #$01C0
+  ; fall through into RocsCape_ScanFreeOam_Near
+}
+
+RocsCape_ScanFreeOam_Near:
+{
+.outer
+  TXA : CMP.b $0E : BEQ .try_here : BCS .fail
+.try_here
+  LDY.w #$0000
+  PHX
+.inner
+  SEP #$20
+  LDA.w $0801, X : CMP.b #$F0 : BNE .not_free
+  REP #$20
+  INX #4 : INY #4
+  CPY.b $0C : BCC .inner
+  PLX
+  TXA : CLC : ADC.w #$0800 : STA.b $90
+  TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  SEP #$30
+  SEC : RTS
+.not_free
+  REP #$20
+  PLX
+  INX #4
+  BRA .outer
+.fail
+  SEP #$30
+  CLC : RTS
 }
 
 RocsCape_EmitOamSlot_Near:

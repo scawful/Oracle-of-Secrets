@@ -83,24 +83,32 @@ ItemBindingButton = $7FF5C2
 HudChrCache = $7EC87A
 NmiArbiter_ForceSpend = $008000
 
-; Minimal stubs for FeatherFlip / TapRoll / Link_ResetSwimmingState / OAM_AllocateFromRegionA & B
+; Minimal stubs for FeatherFlip / TapRoll / Link_ResetSwimmingState / OAM_AllocateFromRegionA, B & C
 org $008000 : RTL
 org $07983A : RTL
 org $0DBA80
   JML Test_StubRegionA
 org $0DBA84
   JML Test_StubRegionB
+org $0DBA88
+  JML Test_StubRegionC
 org $5F8000
 Test_StubRegionA:
   REP #$20
-  LDA.w #$0810 : STA.b $90
-  LDA.w #$0A24 : STA.b $92
+  LDA.w #$0850 : STA.b $90
+  LDA.w #$0A34 : STA.b $92
   SEP #$20
   RTL
 Test_StubRegionB:
   REP #$20
   LDA.w #$0830 : STA.b $90
   LDA.w #$0A2C : STA.b $92
+  SEP #$20
+  RTL
+Test_StubRegionC:
+  REP #$20
+  LDA.w #$0810 : STA.b $90
+  LDA.w #$0A24 : STA.b $92
   SEP #$20
   RTL
 TapRoll_IsActive: CLC : RTL
@@ -583,15 +591,15 @@ class TestRocsCape(unittest.TestCase):
     def test_draw_pose_mantle_priority_and_side_offsets(self) -> None:
         # Test directional OAM priority across MC Link:
         #   - Down ($02): Region B ($0DBA84 -> $0830) strictly BEHIND Link ($0820/$0824)
-        #   - Up ($00) & Side ($04/$06): Region A ($0DBA80 -> $0810) strictly IN FRONT OF Link ($0820/$0824)
+        #   - Up ($00) & Side ($04/$06): Region C ($0DBA88 -> $0810) strictly IN FRONT OF Link ($0820/$0824), never Boss Region A
         #   - All directions inherit Link's BG priority ($0C & $30)
         #   - Side L/R wrap snugly behind crimson heel at (+11/-11, +2)
         cases = [
             # (facing, frame, expected_m_base, behind_link, expected_mantle_coords) -> BaseSX=120, BaseSY=98
-            (0x00, 12, 0x10, False, [(112, 105), (128, 105)]),  # Up: Region A IN FRONT at (-8,+7) / (+8,+7)
+            (0x00, 12, 0x10, False, [(112, 105), (128, 105)]),  # Up: Region C IN FRONT at (-8,+7) / (+8,+7)
             (0x02, 7,  0x30, True,  [(112, 103), (128, 103)]),  # Down: Region B BEHIND at (-8,+5) / (+8,+5)
-            (0x04, 2,  0x10, False, [(131, 100)]),              # Side Left: Region A IN FRONT at (+11, +2)
-            (0x06, 2,  0x10, False, [(109, 100)]),              # Side Right: Region A IN FRONT at (-11, +2) H-flipped
+            (0x04, 2,  0x10, False, [(131, 100)]),              # Side Left: Region C IN FRONT at (+11, +2)
+            (0x06, 2,  0x10, False, [(109, 100)]),              # Side Right: Region C IN FRONT at (-11, +2) H-flipped
         ]
         for facing, frame, m_base, behind_link, exp_coords in cases:
             with self.subTest(facing=hex(facing)):

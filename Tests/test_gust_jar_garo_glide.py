@@ -1184,9 +1184,10 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
                 self.assertEqual(len(fx.oam_records), 2)
                 self.assertEqual(fx.oam_records[0][0], "C")
                 self.assertEqual(fx.oam_records[0][1], 8)
-                self.assertEqual(fx.oam_records[1][0], "A")
+                self.assertEqual(fx.oam_records[1][0], "C")
                 self.assertEqual(fx.oam_records[1][1], exp_wind_cnt * 4)
-                wind_sprs = fx.read_oam_sprites("A")
+                self.assertEqual(fx.read_oam_sprites("A"), [], "Gust Jar inhale must never allocate from Boss Region A")
+                wind_sprs = fx.read_oam_sprites("C")[2:]
                 self.assertEqual(len(wind_sprs), exp_wind_cnt)
                 for _, x, y, tile, attr, hi in wind_sprs:
                     self.assertIn(tile, mc_inhale_tiles, f"Expected custom Minish inhale tile, got {tile:#04x}")
@@ -1206,7 +1207,8 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
             fx_v.put(0x1A, 1)
             fx_v.run_jsl("GustJar_FrameTick")
             fx_v.run_jsl("GustJar_LinkPoseOamHook", y=0x00, db=0x0D)
-            v_streaks = [s for s in fx_v.read_oam_sprites("A") if s[3] == 0x0A]
+            self.assertEqual(fx_v.read_oam_sprites("A"), [], "Vertical inhale must never allocate from Boss Region A")
+            v_streaks = [s for s in fx_v.read_oam_sprites("C") if s[3] == 0x0A]
             self.assertGreaterEqual(len(v_streaks), 1, f"Expected $0A vertical ribbon for facing={facing}")
             for s in v_streaks:
                 self.assertEqual(s[4] & 0x80, exp_vflip)
@@ -1227,7 +1229,10 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
                 fx.put(0x1A, 4)
                 fx.run_jsl("GustJar_FrameTick")
                 fx.run_jsl("GustJar_LinkPoseOamHook", y=0x00, db=0x0D)
-                wave_sprs = fx.read_oam_sprites("A")
+                self.assertEqual(fx.read_oam_sprites("A"), [], "Blast wave must never allocate from Boss Region A")
+                wave_rec = fx.oam_records[-1]
+                self.assertEqual(wave_rec[0], "C")
+                wave_sprs = fx.read_oam_sprites("C")[-(wave_rec[1] // 4):]
                 self.assertEqual(wave_sprs[0][3], 0x09, "Primary Blast Wave core must be custom 16x16 $09")
                 self.assertEqual(wave_sprs[0][5], 0x02, "Blast Crescent core must be 16x16 ($02)")
                 self.assertEqual(wave_sprs[0][4] & 0xC0, exp_flip, "Blast Crescent must orient in travel direction")
@@ -1245,9 +1250,9 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
                 fx.run_jsl("GustJar_FrameTick")
                 fx.run_jsl("GustJar_LinkPoseOamHook", y=0x00, db=0x0D)
                 wave_rec = fx.oam_records[-1]
-                self.assertEqual(wave_rec[0], "A")
+                self.assertEqual(wave_rec[0], "C")
                 self.assertEqual(wave_rec[1], exp_cnt * 4)
-                wave_sprs_early = fx.read_oam_sprites("A")
+                wave_sprs_early = fx.read_oam_sprites("C")[-exp_cnt:]
                 self.assertEqual(wave_sprs_early[0][3], 0x09)
                 self.assertEqual(wave_sprs_early[0][5], 0x02)
                 spread_early = abs(wave_sprs_early[1][2] - wave_sprs_early[2][2])
@@ -1259,7 +1264,7 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
                     fx.run_jsl("GustJar_LinkPoseOamHook", y=0x00, db=0x0D)
                     for s in fx.read_oam_sprites():
                         self.assertNotIn(s[3], (0xEE, 0x72), "Never emit Portal Rod $EE or Magic Jar $72")
-                wave_sprs_late = fx.read_oam_sprites("A")
+                wave_sprs_late = fx.read_oam_sprites("C")[-exp_cnt:]
                 self.assertEqual(wave_sprs_late[0][3], 0x09)
                 self.assertEqual(wave_sprs_late[0][5], 0x02)
                 spread_late = abs(wave_sprs_late[1][2] - wave_sprs_late[2][2])
@@ -1286,7 +1291,7 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
                 fx.put(0x1A, 12)
                 fx.run_jsl("GustJar_FrameTick")
                 fx.run_jsl("GustJar_LinkPoseOamHook", y=0x00, db=0x0D)
-                wave_sprs = fx.read_oam_sprites("A")
+                wave_sprs = fx.read_oam_sprites("C")
                 self.assertEqual(wave_sprs[0][3], 0x86, "Must fall back to resident cloud $86 on $0109 item conflict")
                 self.assertEqual(wave_sprs[0][5], 0x02, "Fallback cloud $86 must remain 16x16")
 
@@ -1476,8 +1481,8 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
         # When FULL / ABSORBED (!GustJarCapKind != 0):
         #   - Region C Slot 0 emits rapid spinning glowing mouth core orb ($19) cycling H/V flips!
         #   - Region C Slot 1 emits swollen pulsing jar ($07) with +/-1px tremble & Pal 4<->2!
-        #   - Region A collapses long suction funnel into tight 4-sprite orbiting pressure halo ($19/$1A)
-        #     strictly within 16 px of the nozzle!
+        #   - Bounded Region C collapses long suction funnel into tight 4-sprite orbiting pressure halo ($19/$1A)
+        #     strictly within 16 px of the nozzle (never touches Boss Region A)!
         fx = self.make_fx()
         self._start_gust(fx, button=1, facing=6)
         fx.place_sprite(0, 0xEC, 0x114, 0x102)  # Pot near nozzle -> absorbed!
@@ -1490,10 +1495,11 @@ class TestQ323GustJarAndGaroGlide(unittest.TestCase):
             fx.put(0x1A, f)
             fx.run_jsl("GustJar_FrameTick")
             fx.run_jsl("GustJar_LinkPoseOamHook", y=0x00, db=0x0D)
+            self.assertEqual(fx.read_oam_sprites("A"), [], "Coiled pressure halo must never allocate from Boss Region A")
             reg_c = fx.read_oam_sprites("C")
             self.assertEqual(reg_c[0][3], 0x19, "Full/primed mouth FX must be glowing pressure orb $19")
             mouth_flips.add(reg_c[0][4] & 0xC0)
-            halo = fx.read_oam_sprites("A")
+            halo = reg_c[2:]
             self.assertEqual(len(halo), 4, "Full/absorbed state must emit 4-sprite coiled pressure halo")
             nozzle_sx, nozzle_sy = 0x60 + 22 - 4, 0x60 + 10 - 4
             for _, sx, sy, tile, attr, hi in halo:

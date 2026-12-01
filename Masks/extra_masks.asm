@@ -2035,6 +2035,147 @@ ExtraMasks_RenderOam:
   RTL
 }
 
+; Resolve Link's finalized BG priority ($65 & $30), falling back to $EE table when $65==0.
+; Entry/Exit: M8/X8, DBR=$7E. Preserves X, Y. Returns priority bits ($10/$20/$30) in A.
+ExtraMasks_GetLinkPrio_Near:
+{
+  LDA.b $65 : AND.b #$30 : BNE .done
+    PHX
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l ExtraMasks_OamPrioTbl, X
+    PLX
+.done
+  RTS
+}
+
+; Bounded Region C ($0000..$0030) fixed-size allocator: uses !ExtraOamAllocC while headroom exists,
+; else scans Region C for contiguous hidden ($F0) slots, else returns C=0 (skip).
+; Entry: M8/X8, DBR=$7E, A = req_bytes ($04..$30).
+; Exit:  M8/X8, C=1 ($90/$92 set) or C=0 (skip). Preserves $00..$0D, X.
+ExtraMasks_AllocFrontOam_Near:
+{
+  PHX : PHY
+  PHA
+  REP #$20
+  AND.w #$00FF : CLC : ADC.w $0FE4
+  CMP.w #$0031
+  SEP #$20
+  BCS .scan_c
+    PLA : JSL !ExtraOamAllocC
+    PLY : PLX : SEC : RTS
+.scan_c
+  PLA : STA.b $0E
+  STZ.b $0F
+  REP #$10
+  LDX.w #$0000
+.loop
+  CPX.w #$0030 : BCS .fail
+  LDA.w $0801, X : CMP.b #$F0 : BNE .reset
+    LDA.b $0F : CLC : ADC.b #$04 : STA.b $0F
+    CMP.b $0E : BCS .found
+    INX #4 : BRA .loop
+.reset
+  STZ.b $0F
+  INX #4 : BRA .loop
+.found
+  REP #$20
+  LDA.b $0E : AND.w #$00FF : SEC : SBC.w #$0004 : STA.b $0E
+  TXA : SEC : SBC.b $0E
+  TAX
+  CLC : ADC.w #$0800 : STA.b $90
+  TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  SEP #$30
+  PLY : PLX : SEC : RTS
+.fail
+  SEP #$10
+  PLY : PLX : CLC : RTS
+}
+
+; Clamped Region C allocator: allocates min(A_slots, ($0030 - $0FE4) >> 2) via !ExtraOamAllocC.
+; Entry: M8/X8, DBR=$7E, A = desired slots (1..12).
+; Exit:  M8/X8, A = actual slots (0..desired), C=1 if >0 else C=0. Preserves $00..$0D.
+ExtraMasks_AllocC_Clamped_Near:
+{
+  PHA
+  REP #$20
+  LDA.w #$0030 : SEC : SBC.w $0FE4
+  BMI .zero16
+  BEQ .zero16
+  LSR #2
+  SEP #$20
+  CMP 1, S : BCC .use_avail
+    PLA : BRA .do_alloc
+.use_avail
+  TAX : PLA : TXA
+.do_alloc
+  PHA
+  ASL #2
+  JSL !ExtraOamAllocC
+  PLA
+  SEC : RTS
+.zero16
+  SEP #$20
+  PLA
+  LDA.b #$00
+  CLC : RTS
+}
+
+; Clamped behind-Link allocator (Frog Tongue Up): uses Region B ($0DBA84) up to remaining
+; headroom ($0200 - $0FE2), or when Region B is full scans slots #112..#127 ($01C0..$0200)
+; for a contiguous hidden ($F0) run (protecting D8 carrier & $0AA0/$0AA1), else C=0.
+; Entry: M8/X8, DBR=$7E, A = desired slots (1..7).
+; Exit:  M8/X8, A = actual slots (0..desired), C=1 if >0 else C=0. Preserves $00..$0D.
+ExtraMasks_AllocBehindOam_Clamped_Near:
+{
+  PHA
+  REP #$20
+  LDA.w #$0200 : SEC : SBC.w $0FE2
+  BMI .scan_behind16
+  BEQ .scan_behind16
+  LSR #2
+  SEP #$20
+  CMP 1, S : BCC .use_avail_b
+    PLA : BRA .do_alloc_b
+.use_avail_b
+  TAX : PLA : TXA
+.do_alloc_b
+  PHA
+  ASL #2
+  JSL !ExtraOamAllocB
+  PLA
+  SEC : RTS
+
+.scan_behind16
+  SEP #$20
+  PLA : STA.b $0E               ; $0E = desired slots
+  STZ.b $0F                     ; $0F = run slots
+  REP #$10
+  LDX.w #$01C0
+.sb_find
+  CPX.w #$0200 : BCS .sb_fail
+  LDA.w $0801, X : CMP.b #$F0 : BEQ .sb_got_start
+  INX #4 : BRA .sb_find
+.sb_got_start
+  TXY
+.sb_count
+  INC.b $0F
+  LDA.b $0F : CMP.b $0E : BCS .sb_done
+  INX #4
+  CPX.w #$0200 : BCS .sb_done
+  LDA.w $0801, X : CMP.b #$F0 : BEQ .sb_count
+.sb_done
+  REP #$20
+  TYA : CLC : ADC.w #$0800 : STA.b $90
+  TYA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  SEP #$30
+  LDA.b $0F
+  SEC : RTS
+.sb_fail
+  SEP #$10
+  LDA.b #$00
+  CLC : RTS
+}
+
 Ring_SparkleAOffX: db $04, $06, $04, $00
 Ring_SparkleAOffY: db $F4, $F8, $00, $F2
 Ring_SparkleBOffX: db $F4, $F2, $F4, $F8
@@ -2051,8 +2192,7 @@ Ring_DrawFlashOam_Near:
   LDA.b $00 : STA.b $08
   LDA.b $01 : STA.b $09
 
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
+  JSR ExtraMasks_GetLinkPrio_Near : STA.b $05
   LDA.l Ring_ActiveFlashStyle : AND.b #$0E : ORA.b $05 : STA.b $03
 
   LDA.b #$C7 : STA.b $02
@@ -2061,7 +2201,7 @@ Ring_DrawFlashOam_Near:
   +
   LDA.b #$00 : STA.b $07                ; 8x8
 
-  LDA.b #$08 : JSL !ExtraOamAllocC      ; 2 OAM sprites
+  LDA.b #$08 : JSR ExtraMasks_AllocFrontOam_Near : BCS + : RTS : + ; 2 OAM sprites
   LDX.b #$00 : LDY.b #$00
   LDA.l Ring_ActiveFlashTimer : LSR A : AND.b #$03 : STA.b $0C
 
@@ -2094,8 +2234,7 @@ Ring_DrawBlastBurstOam_Near:
   LDA.b $00 : STA.b $08
   LDA.b $01 : STA.b $09
 
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.l ExtraMasks_OamPrioTbl, X : ORA.b #$02 : STA.b $03 ; SP-1 Gold/Orange
+  JSR ExtraMasks_GetLinkPrio_Near : ORA.b #$02 : STA.b $03 ; SP-1 Gold/Orange
 
   LDA.b #12 : SEC : SBC.l Ring_BlastBurstTimer : ASL A : CLC : ADC.b #$04 : STA.b $0A
   SEC : SBC.b #$04 : STA.b $0B          ; +dist - 4 (0..22)
@@ -2103,7 +2242,7 @@ Ring_DrawBlastBurstOam_Near:
 
   LDA.b #$00 : STA.b $07                ; 8x8
 
-  LDA.b #$10 : JSL !ExtraOamAllocC      ; 4 OAM sprites
+  LDA.b #$10 : JSR ExtraMasks_AllocFrontOam_Near : BCS + : RTS : + ; 4 OAM sprites
   LDX.b #$00 : LDY.b #$00
   LDA.b #$00 : STA.b $0D
 
@@ -2168,12 +2307,15 @@ FrogTongue_DrawOam_Near:
   LDA.b $01 : STA.b $09
 
   LDA.l FrogTongue_Dir : LSR A : AND.b #$03 : STA.b $0B
-  LDA.b $0A : ASL #2
+  LDA.b $0A
   LDX.b $0B : BEQ .alloc_behind
-    JSL !ExtraOamAllocC
-    BRA .prep_loop
+    JSR ExtraMasks_AllocC_Clamped_Near
+    BRA .alloc_done
 .alloc_behind
-    JSL !ExtraOamAllocB
+    JSR ExtraMasks_AllocBehindOam_Clamped_Near
+.alloc_done
+  BCS + : RTS : +
+  STA.b $0A
 
 .prep_loop
   LDX.b $0B
@@ -2184,6 +2326,7 @@ FrogTongue_DrawOam_Near:
   LDA.l FrogTongue_TipTile, X   : STA.b $0C
   LDA.l FrogTongue_TipAttr, X   : STA.b $0D
 
+  STZ.b $00                     ; $00 = 0 (visible), 1 (clipped: hide all remaining segments)
   LDX.b #$00
   LDY.b #$00
 .seg_loop
@@ -2195,32 +2338,44 @@ FrogTongue_DrawOam_Near:
     LDA.b $0C : STA.b $0E
     LDA.b $0D : STA.b $0F
 .emit_seg
-  LDA.b $08 : STA.b ($90), Y : INY
-  LDA.b $09 : CMP.b #$E0 : BCC + : LDA.b #$F0 : +
-  STA.b ($90), Y : INY
-  LDA.b $0E : STA.b ($90), Y : INY
-  LDA.b $0F : STA.b ($90), Y : INY
-  PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY
+  LDA.b $00 : BNE .emit_hidden
+  LDA.b $09 : CMP.b #$E0 : BCS .mark_hidden
+    LDA.b $08 : STA.b ($90), Y : INY
+    LDA.b $09 : STA.b ($90), Y : INY
+    LDA.b $0E : STA.b ($90), Y : INY
+    LDA.b $0F : STA.b ($90), Y : INY
+    PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY
+    BRA .adv_xy
+.mark_hidden
+  LDA.b #$01 : STA.b $00
+.emit_hidden
+  LDA.b #$00 : STA.b ($90), Y : INY
+  LDA.b #$F0 : STA.b ($90), Y : INY
+  LDA.b $0E  : STA.b ($90), Y : INY
+  LDA.b $0F  : STA.b ($90), Y : INY
+  PHY : TXY : LDA.b #$01 : STA.b ($92), Y : PLY
+  BRA .adv_next
 
+.adv_xy
   LDA.b $04 : BEQ .adv_y
   BMI .adv_left
     LDA.b $08 : CLC : ADC.b $04 : STA.b $08
     BCC .adv_y
-    LDA.b #$F0 : STA.b $09 : BRA .adv_next
+    LDA.b #$01 : STA.b $00 : BRA .adv_next
 .adv_left
     LDA.b $08 : CLC : ADC.b $04 : STA.b $08
     BCS .adv_y
-    LDA.b #$F0 : STA.b $09 : BRA .adv_next
+    LDA.b #$01 : STA.b $00 : BRA .adv_next
 .adv_y
   LDA.b $05 : BEQ .adv_next
   BMI .adv_up
     LDA.b $09 : CLC : ADC.b $05 : STA.b $09
     BCC .adv_next
-    LDA.b #$F0 : STA.b $09 : BRA .adv_next
+    LDA.b #$01 : STA.b $00 : BRA .adv_next
 .adv_up
     LDA.b $09 : CLC : ADC.b $05 : STA.b $09
     BCS .adv_next
-    LDA.b #$F0 : STA.b $09
+    LDA.b #$01 : STA.b $00
 .adv_next
   INX : CPX.b $0A : BCS .seg_done
     BRL .seg_loop
@@ -2291,7 +2446,7 @@ HelixBeam_DrawOam_Near:
   LDA.l HelixBeam_YLo : SEC : SBC.w #$0004 : STA.b $02
   SEP #$20
   JSR ExtraMasks_WorldToScreen_Near : BCS + : RTS : +
-  LDA.b #$04 : JSL !ExtraOamAllocC
+  LDA.b #$04 : JSR ExtraMasks_AllocFrontOam_Near : BCS + : RTS : +
   LDY.b #$00
   LDA.b $00 : STA.b ($90), Y : INY
   LDA.b $01 : STA.b ($90), Y : INY
@@ -2331,7 +2486,7 @@ HelixBeam_DrawOam_Near:
 
 .draw_horiz
   ; 3 OAM sprites (12 B): 1x 16x16 CrescentR ($07) + 2x 8x8 trailing braided orbs
-  LDA.b #$0C : JSL !ExtraOamAllocC
+  LDA.b #$0C : JSR ExtraMasks_AllocFrontOam_Near : BCS + : RTS : +
   LDX.b #$00 : LDY.b #$00
 
   LDA.l HelixBeam_Dir : CMP.b #$04 : BEQ .h_left
@@ -2377,7 +2532,7 @@ HelixBeam_DrawOam_Near:
 
 .draw_vert
   ; 4 OAM sprites (16 B): 2x 8x8 mirrored CrescentD ($09) + 2x 8x8 trailing braided orbs
-  LDA.b #$10 : JSL !ExtraOamAllocC
+  LDA.b #$10 : JSR ExtraMasks_AllocFrontOam_Near : BCS + : RTS : +
   LDA.l HelixBeam_Dir : BEQ .v_up
     ; Down: attr L=$3A, R=$7A; trail above (-12, -20)
     LDA.b #$3A : STA.b $0C
@@ -2474,9 +2629,8 @@ HelixTempest_DrawOam_Near:
   LDA.l HelixTempest_BurstYLo : SEC : SBC.w #$0004 : STA.b $02
   SEP #$20
   JSR ExtraMasks_WorldToScreen_Near : BCS + : RTS : +
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
-  LDA.b #$04 : JSL !ExtraOamAllocC
+  JSR ExtraMasks_GetLinkPrio_Near : STA.b $05
+  LDA.b #$04 : JSR ExtraMasks_AllocFrontOam_Near : BCS + : RTS : +
   LDY.b #$00
   LDA.b $00 : STA.b ($90), Y : INY
   LDA.b $01 : STA.b ($90), Y : INY
@@ -2493,7 +2647,7 @@ HelixTempest_DrawOam_Near:
   BRL .draw_phase2
 
 .draw_phase1
-  ; --- PHASE 1: 4 Rotating Expanding Cyclone Blades + 2 Pal-2 Orbs + 1 Burst Slot (7 sprites = 28 B) ---
+  ; --- PHASE 1: 4 Rotating Expanding Cyclone Blades + 2 Pal-2 Orbs + 1 Burst Slot (up to 7 sprites) ---
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
   LDA.b $20 : CLC : ADC.w #$0008 : STA.b $02
@@ -2502,15 +2656,15 @@ HelixTempest_DrawOam_Near:
   LDA.b $00 : STA.b $08                 ; $08 = Link center SX
   LDA.b $01 : STA.b $09                 ; $09 = Link center SY
 
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05 ; set AFTER WorldToScreen ($04/$05 clobber)!
+  JSR ExtraMasks_GetLinkPrio_Near : STA.b $05 ; set AFTER WorldToScreen ($04/$05 clobber)!
 
   LDA.b #!HelixTempest_Frames : SEC : SBC.l HelixTempest_Timer : STA.b $04 ; elapsed 0..20
   LDA.b #$00
   LDX.b $04 : CPX.b #$0A : BCC + : LDA.b #$10 : +
   STA.b $06                             ; 0=inner (elapsed < 10), 16=outer (elapsed >= 10)
 
-  LDA.b #$1C : JSL !ExtraOamAllocC      ; 7 OAM sprites (28 B)
+  LDA.b #$07 : JSR ExtraMasks_AllocC_Clamped_Near : BCS + : RTS : +
+  PHA                                   ; 1,S = allocated slot cap (1..7)
   LDX.b #$00 : LDY.b #$00
 
   ; Slots 0..3: 4 rotating 16x16 TempestArc blades ($07)
@@ -2518,6 +2672,7 @@ HelixTempest_DrawOam_Near:
   LDA.b #$02 : STA.b $07                ; 16x16
   LDA.b #$00 : STA.b $0C
 .blade_loop
+  TXA : CMP 1, S : BCC + : BRL .p1_done : +
   PHX
   LDA.b $0C : ASL #2
   CLC : ADC.b $04 : AND.b #$0F : TAX
@@ -2530,6 +2685,7 @@ HelixTempest_DrawOam_Near:
   INC.b $0C : LDA.b $0C : CMP.b #$04 : BCC .blade_loop
 
   ; Slots 4..5: 2 counter-orbiting braided astral orbs in OBJ Pal 2 ($04 | prio)
+  TXA : CMP 1, S : BCC + : BRL .p1_done : +
   LDA.b #$00 : STA.b $07                ; 8x8
   PHX
   LDA.b #$0F : SEC : SBC.b $04 : AND.b #$0F : TAX
@@ -2545,6 +2701,7 @@ HelixTempest_DrawOam_Near:
   LDA.b #$04 : ORA.b $05 : STA.b $03
   JSR ExtraMasks_EmitRelOam_Near
 
+  TXA : CMP 1, S : BCC + : BRL .p1_done : +
   PHX
   LDA.b #$0F : SEC : SBC.b $04 : CLC : ADC.b #$08 : AND.b #$0F : TAX
   LDA.l HelixTempest_OrbX, X : STA.b $0E
@@ -2555,6 +2712,7 @@ HelixTempest_DrawOam_Near:
   JSR ExtraMasks_EmitRelOam_Near
 
   ; Slot 6: Dedicated projectile-vaporize $1A burst star (OBJ Pal 2) or offscreen
+  TXA : CMP 1, S : BCS .p1_done
   LDA.l HelixTempest_BurstTimer : BEQ .p1_no_burst
     PHX : PHY
     REP #$20
@@ -2566,15 +2724,14 @@ HelixTempest_DrawOam_Near:
     LDA.b $00 : STA.b ($90), Y : INY
     LDA.b $01 : STA.b ($90), Y : INY
     LDA.b #$1A : STA.b ($90), Y : INY
-    PHX
-    LDA.b $EE : AND.b #$03 : TAX
-    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
-    PLX
+    JSR ExtraMasks_GetLinkPrio_Near : STA.b $05
     LDA.l HelixTempest_BurstTimer : AND.b #$01 : BEQ + : LDA.b #$C4 : BRA .p1_ba
     + : LDA.b #$04
 .p1_ba
     ORA.b $05 : STA.b ($90), Y
     PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY
+.p1_done
+    PLA
     RTS
 .p1_burst_off
     PLY : PLX
@@ -2582,17 +2739,20 @@ HelixTempest_DrawOam_Near:
   LDA.b #$1A : STA.b $02
   LDA.b #$04 : ORA.b $05 : STA.b $03
   JSR ExtraMasks_EmitOffscreenOam_Near
+  PLA
   RTS
 
 .draw_phase2
-  ; --- PHASE 2: 8-Way Astral Starburst Nova (10 sprites = 40 B) ---
+  ; --- PHASE 2: 8-Way Astral Starburst Nova (up to 10 sprites, clamped to Region C headroom) ---
   LDA.l HelixTempest_WaveMask : ORA.l HelixTempest_DiagMask : BNE + : RTS : +
-  LDA.b #$28 : JSL !ExtraOamAllocC      ; 10 OAM sprites (40 B)
-  LDX.b #$00 : LDY.b #$00               ; X = OAM slot 0..9, Y = byte offset 0..36
+  LDA.b #$0A : JSR ExtraMasks_AllocC_Clamped_Near : BCS + : RTS : +
+  PHA                                   ; 1,S = allocated slot cap (1..10)
+  LDX.b #$00 : LDY.b #$00               ; X = OAM slot 0..cap-1, Y = byte offset
 
   ; 2A. Up (k=0) & Down (k=1) mirrored 16x8 Crescents (2x 8x8 tile $09 each)
   LDA.b #$00 : STA.b $0C
 .v_loop
+  TXA : CMP 1, S : BCC + : BRL .pad_done : +
   PHX
   LDX.b $0C
   LDA.l HelixTempest_WaveBits, X : STA.b $0D
@@ -2602,10 +2762,7 @@ HelixTempest_DrawOam_Near:
     PLX
     LDA.b $00 : STA.b $08
     LDA.b $01 : STA.b $09
-    PHX
-    LDA.b $EE : AND.b #$03 : TAX
-    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
-    PLX
+    JSR ExtraMasks_GetLinkPrio_Near : STA.b $05
     ; Choose attr by dir (0=Up V-flip $8A/$CA | prio, 1=Down $0A/$4A | prio)
     LDA.b $0C : BNE .v_dn
       LDA.b #$8A : ORA.b $05 : STA.b $0A
@@ -2621,6 +2778,7 @@ HelixTempest_DrawOam_Near:
     LDA.b #$F8 : STA.b $0E
     LDA.b $0A : STA.b $03
     JSR ExtraMasks_EmitRelOam_Near
+    TXA : CMP 1, S : BCC + : BRL .pad_done : +
     ; Right half (dx=0, dy=-4)
     LDA.b #$00 : STA.b $0E
     LDA.b $0B : STA.b $03
@@ -2629,10 +2787,11 @@ HelixTempest_DrawOam_Near:
 .v_skip
   PLX
 .v_next
-  INC.b $0C : LDA.b $0C : CMP.b #$02 : BCC .v_loop
+  INC.b $0C : LDA.b $0C : CMP.b #$02 : BCS + : BRL .v_loop : +
 
   ; 2B. Left (k=2) & Right (k=3) 16x16 Crescents (1x 16x16 tile $07 each)
 .h_loop
+  TXA : CMP 1, S : BCC + : BRL .pad_done : +
   PHX
   LDX.b $0C
   LDA.l HelixTempest_WaveBits, X : STA.b $0D
@@ -2642,10 +2801,7 @@ HelixTempest_DrawOam_Near:
     PLX
     LDA.b $00 : STA.b $08
     LDA.b $01 : STA.b $09
-    PHX
-    LDA.b $EE : AND.b #$03 : TAX
-    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
-    PLX
+    JSR ExtraMasks_GetLinkPrio_Near : STA.b $05
     LDA.b #$F8 : STA.b $0E : STA.b $0F
     LDA.b #$07 : STA.b $02
     LDA.b #$02 : STA.b $07              ; 16x16
@@ -2665,7 +2821,7 @@ HelixTempest_DrawOam_Near:
   ; 2C. 4 Diagonal Twirling Braided Helix Orbs (k=0..3: alternate OBJ Pal 2 $04 & SP-5 $0A)
   LDA.b #$00 : STA.b $0C
 .d_loop
-  CPX.b #$0A : BCC + : BRL .pad_done : +
+  TXA : CMP 1, S : BCC + : BRL .pad_done : +
   PHX
   LDX.b $0C
   LDA.l HelixTempest_WaveBits, X : STA.b $0D
@@ -2675,10 +2831,7 @@ HelixTempest_DrawOam_Near:
     PLX
     LDA.b $00 : STA.b $08
     LDA.b $01 : STA.b $09
-    PHX
-    LDA.b $EE : AND.b #$03 : TAX
-    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
-    PLX
+    JSR ExtraMasks_GetLinkPrio_Near : STA.b $05
     LDA.b #$FC : STA.b $0E : STA.b $0F
     LDA.b #$00 : STA.b $07              ; 8x8
     LDA.l HelixTempest_Timer : EOR.b $0C : AND.b #$02 : BEQ .d_f0
@@ -2701,7 +2854,7 @@ HelixTempest_DrawOam_Near:
   INC.b $0C : LDA.b $0C : CMP.b #$04 : BCC .d_loop
 
   ; 2D. If a Phase 2 wave/orb just burst on a wall/foe and a slot is free, draw $1A burst star (Pal 2)!
-  CPX.b #$0A : BCC + : BRL .pad_done : +
+  TXA : CMP 1, S : BCC + : BRL .pad_done : +
   LDA.l HelixTempest_BurstTimer : BEQ .pad_loop
     PHX
     REP #$20
@@ -2713,10 +2866,7 @@ HelixTempest_DrawOam_Near:
     LDA.b $00 : STA.b ($90), Y : INY
     LDA.b $01 : STA.b ($90), Y : INY
     LDA.b #$1A : STA.b ($90), Y : INY
-    PHX
-    LDA.b $EE : AND.b #$03 : TAX
-    LDA.l ExtraMasks_OamPrioTbl, X : STA.b $05
-    PLX
+    JSR ExtraMasks_GetLinkPrio_Near : STA.b $05
     LDA.l HelixTempest_BurstTimer : AND.b #$01 : BEQ .b2_n
       LDA.b #$C4 : BRA .b2_a
 .b2_n
@@ -2730,14 +2880,15 @@ HelixTempest_DrawOam_Near:
 
   ; Hide any unused allocated slots cleanly offscreen ($F0)
 .pad_loop
-  CPX.b #$0A : BCS .pad_done
+  TXA : CMP 1, S : BCS .pad_done
   LDA.b #$00 : STA.b ($90), Y : INY
   LDA.b #$F0 : STA.b ($90), Y : INY
   LDA.b #$0A : STA.b ($90), Y : INY
   LDA.b #$2A : STA.b ($90), Y : INY
-  PHY : TXY : LDA.b #$00 : STA.b ($92), Y : PLY : INX
+  PHY : TXY : LDA.b #$01 : STA.b ($92), Y : PLY : INX
   BRA .pad_loop
 .pad_done
+  PLA
   RTS
 }
 

@@ -1055,13 +1055,15 @@ endif
   LDA.b $4B : CMP.b #$0C : BEQ .vfx_exit_near
   LDA.b $55 : BNE .vfx_exit_near
 
-  ; Compute BG priority base into $04 (layer $EE & 3)
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.l FormAbilities_OamPrioTbl, X : STA.b $04
+  ; Match Link's finalized BG priority ($65 & $30), fallback to layer $EE table when $65==0.
+  LDA.b $65 : AND.b #$30 : BNE +
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l FormAbilities_OamPrioTbl, X
+  + : STA.b $04
 
   ; IMPORTANT ($0DBB0A contract): SpriteDraw_AllocateOAMFromRegion* ALWAYS clobbers
   ; DP $0E (requested byte count), $0F (0), and on region wraparound clobbers $0C/$0D.
-  ; Every emitter below MUST load $0C/$0D/$0E AFTER JSL !Form_OamAllocB/C.
+  ; Every emitter below MUST load $0C/$0D/$0E AFTER Form_AllocB/C_Safe.
 
   ; --- A. Moosh Ground-Pound Impact Shockwave (Moosh_State == 3, Region C 4 vanilla dust puffs) ---
   LDA.l Moosh_State : CMP.b #$03 : BEQ + : BRL .chk_spin_vfx : +
@@ -1077,7 +1079,7 @@ endif
     ; Expansion radius r = (15 - Moosh_Timer) * 2
     LDA.b #15 : SEC : SBC.l Moosh_Timer : ASL A : STA.b $07
 
-    LDA.b #$10 : JSL !Form_OamAllocC
+    LDA.b #$10 : JSR Form_AllocC_Safe : BCS + : BRL .chk_spin_vfx : +
     LDA.l Moosh_Timer
     CMP.b #10 : BCS .moosh_puff_a9
     CMP.b #$05 : BCS .moosh_puff_cf
@@ -1110,12 +1112,9 @@ endif
   .chk_spin_vfx
   LDA.l DekuSpin_Timer : BNE + : BRL .chk_water_vfx : +
     ; --- B. Deku Spin Leaf Swirl (2 x 8x8 bush leaves $C8/$C9 Pal 1 green in Region C) ---
-    REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
-    SEP #$20
+    LDA.b #$04 : LDY.b #$06 : JSR Form_LinkScreenXY_Add
 
-    LDA.b #$08 : JSL !Form_OamAllocC
+    LDA.b #$08 : JSR Form_AllocC_Safe : BCC .chk_water_vfx
     LDA.l DekuSpin_Timer : AND.b #$02 : BEQ +
       LDA.b #$C8 : BRA ++
     +
@@ -1138,14 +1137,11 @@ endif
   .chk_water_vfx
   LDA.l DekuWater_HopTimer : BNE + : BRL .chk_wolf_pounce_vfx : +
     ; --- C. Deku Water-Hop Splash Puffs (2 x 8x8 $CF/$DF Pal 2 droplets in Region B) ---
-    REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$000B : STA.b $02
-    SEP #$20
+    LDA.b #$04 : LDY.b #$0B : JSR Form_LinkScreenXY_Add
 
     LDA.b #15 : SEC : SBC.l DekuWater_HopTimer : LSR A : STA.b $07
 
-    LDA.b #$08 : JSL !Form_OamAllocB
+    LDA.b #$08 : JSR Form_AllocB_Safe : BCC .chk_wolf_pounce_vfx
     LDA.l DekuWater_HopTimer : CMP.b #$08 : BCS +
       LDA.b #$DF : BRA ++
     +
@@ -1175,12 +1171,12 @@ endif
       LDA.b #$00
     .wp_have_z
     STA.b $06 : STZ.b $07
+    LDA.b #$00 : LDY.b #$00 : JSR Form_LinkScreenXY_Add
     REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $06 : STA.b $02
+    LDA.b $02 : SEC : SBC.b $06 : STA.b $02
     SEP #$20
 
-    LDA.b #$04 : JSL !Form_OamAllocC
+    LDA.b #$04 : JSR Form_AllocC_Safe : BCC .chk_wolf_howl_vfx
     LDA.l WolfPounce_Dir : LSR A : AND.b #$03 : TAX
     LDA.l FormAbilities_WolfSlashX, X : STA.b $0A
     LDA.l FormAbilities_WolfClawDY, X : STA.b $0B
@@ -1195,17 +1191,14 @@ endif
   ; Pounce shares VRAM $07 when overlapping with active Howl
   LDA.l WolfPounce_Timer : BEQ + : BRL .chk_wolf_scent_vfx : +
     ; --- E. Wolf X Howl Twin Curved 16x16 Sonic Ripples (( Wolf )) on VRAM $07, Pal 2 ---
-    REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0002 : STA.b $02
-    SEP #$20
+    LDA.b #$00 : LDY.b #$02 : JSR Form_LinkScreenXY_Add
 
     ; Radial wave spread r = 12 + ((24 - WolfHowl_Timer) >> 1), clamped <= 24
     LDA.b #24 : SEC : SBC.l WolfHowl_Timer : LSR A : CLC : ADC.b #12
     CMP.b #25 : BCC + : LDA.b #24 : +
     STA.b $07
 
-    LDA.b #$08 : JSL !Form_OamAllocC
+    LDA.b #$08 : JSR Form_AllocC_Safe : BCC .chk_wolf_scent_vfx
     LDA.b #$07 : STA.b $0C
     LDA.b #$02 : STA.b $0E                 ; 16x16 size bit
     LDY.b #$00 : LDX.b #$00
@@ -1223,10 +1216,7 @@ endif
   .chk_wolf_scent_vfx
   LDA.l WolfScent_Timer : BNE + : BRL .chk_zora_vfx : +
     ; --- F. Wolf Scent Sense Live WolfDig_CacheTable Compass Beacon ($C7/$80 Pal 1/2) ---
-    REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
-    SEP #$20
+    LDA.b #$04 : LDY.b #$06 : JSR Form_LinkScreenXY_Add
 
     LDA.b $1B : BNE .to_no_cache
     LDA.l WORLDFLAG : BNE .to_no_cache
@@ -1291,7 +1281,7 @@ endif
       SEP #$20
 
       ; Both Wolf compass wisp + pulsing beacon on the buried cache!
-      LDA.b #$08 : JSL !Form_OamAllocC
+      LDA.b #$08 : JSR Form_AllocC_Safe : BCC .chk_zora_vfx
       JSR FormAbilities_LoadScentOamTileAttr
       JSR FormAbilities_EmitOamSlot
       REP #$20
@@ -1306,13 +1296,13 @@ endif
 
     .scent_offscreen
       SEP #$20
-      LDA.b #$04 : JSL !Form_OamAllocC
+      LDA.b #$04 : JSR Form_AllocC_Safe : BCC .chk_zora_vfx
       JSR FormAbilities_LoadScentOamTileAttr
       JSR FormAbilities_EmitOamSlot
       BRA .chk_zora_vfx
 
     .scent_no_cache
-      LDA.b #$04 : JSL !Form_OamAllocC
+      LDA.b #$04 : JSR Form_AllocC_Safe : BCC .chk_zora_vfx
       JSR FormAbilities_LoadScentOamTileAttr
       LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #$FC : BRA ++ : + : LDA.b #$04 : ++
       STA.b $0A
@@ -1322,11 +1312,8 @@ endif
   .chk_zora_vfx
   LDA.l !Form_CurrentMask : CMP.b #$02 : BEQ + : BRL .chk_bunny_vfx : +
   LDA.l ZoraSwipe_Timer : BEQ .chk_zora_barrier_vfx
-    REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : STA.b $02
-    SEP #$20
-    LDA.b #$08 : JSL !Form_OamAllocC
+    LDA.b #$00 : LDY.b #$00 : JSR Form_LinkScreenXY_Add
+    LDA.b #$08 : JSR Form_AllocC_Safe : BCC .chk_zora_barrier_vfx
     LDA.b $2F : LSR A : AND.b #$03 : TAX
     LDA.l FormAbilities_WolfSlashX, X : STA.b $0A
     LDA.l FormAbilities_WolfSlashY, X : STA.b $0B
@@ -1342,12 +1329,9 @@ endif
   .chk_zora_barrier_vfx
   LDA.l ZoraBarrier_Timer : BNE + : BRL .chk_bunny_vfx : +
     ; --- G. Zora Electric Fin Barrier (4 orbiting $B7/$80 stars in Region C, Pal 2/1) ---
-    REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$0006 : STA.b $02
-    SEP #$20
+    LDA.b #$04 : LDY.b #$06 : JSR Form_LinkScreenXY_Add
 
-    LDA.b #$10 : JSL !Form_OamAllocC
+    LDA.b #$10 : JSR Form_AllocC_Safe : BCC .chk_bunny_vfx
     LDA.b $1A : AND.b #$04 : BEQ .zora_tile_80
       LDA.b #$B7 : BRA .zora_set_tile
     .zora_tile_80
@@ -1398,12 +1382,9 @@ endif
   .bunny_t_a9 : LDA.b #$A9
   .bunny_draw
     ; --- H. Bunny Hood Long-Leap Twin Vanilla Dust Clouds (Region B, Pal 2 $04) ---
-    PHA ; save tile ID across JSL !Form_OamAllocB
-    REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$000C : STA.b $02
-    SEP #$20
-    LDA.b #$08 : JSL !Form_OamAllocB
+    PHA ; save tile ID across Form_AllocB_Safe
+    LDA.b #$04 : LDY.b #$0C : JSR Form_LinkScreenXY_Add
+    LDA.b #$08 : JSR Form_AllocB_Safe : BCS + : PLA : BRA .chk_minish_vfx : +
     PLA : STA.b $0C                        ; $A9 / $CF / $DF AFTER alloc
     LDA.b $04 : ORA.b #$04 : STA.b $0D     ; Pal 2 vanilla DashDust white/sky
     STZ.b $0E
@@ -1422,15 +1403,12 @@ endif
   LDA.l !Form_CurrentMask : CMP.b #$05 : BNE .vfx_exit
   LDA.l MinishScurry_Timer : CMP.b #$04 : BCC .vfx_exit
     ; --- I. Minish Scurry-Roll Trailing Dust Puff (Region B, $CF/$DF Pal 2) ---
-    REP #$20
-    LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w #$0004 : STA.b $00
-    LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w #$000B : STA.b $02
-    SEP #$20
+    LDA.b #$04 : LDY.b #$0B : JSR Form_LinkScreenXY_Add
     ; Opposite facing dir (U->+6Y, D->-6Y, L->+6X, R->-6X) using dir ^ 2!
     LDA.l MinishScurry_Dir : EOR.b #$02 : LSR A : AND.b #$03 : TAX
     LDA.l FormAbilities_WolfSlashX, X : STA.b $0A
     LDA.l FormAbilities_WolfSlashY, X : STA.b $0B
-    LDA.b #$04 : JSL !Form_OamAllocB
+    LDA.b #$04 : JSR Form_AllocB_Safe : BCC .vfx_exit
     LDA.l MinishScurry_Timer : CMP.b #$09 : BCS +
       LDA.b #$DF : BRA ++
     +
@@ -1449,6 +1427,51 @@ endif
   SEP #$20
   PLY : PLX
   RTL
+}
+
+; LinkOAM low-byte camera delta + unsigned (A=dx, Y=dy) -> $00/$01=SX16, $02/$03=SY16.
+; Preserves X and $04..$0F. Immune to D8 Room $96 camera hi-byte mismatch.
+Form_LinkScreenXY_Add:
+{
+  STA.b $00 : STZ.b $01
+  STY.b $02 : STZ.b $03
+  LDA.b $22 : SEC : SBC.b $E2
+  REP #$20
+  AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  CLC : ADC.b $00 : STA.b $00
+  SEP #$20
+  LDA.b $20 : SEC : SBC.b $E8
+  REP #$20
+  AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  CLC : ADC.b $02 : STA.b $02
+  SEP #$20
+  RTS
+}
+
+; Guarded Region B/C allocators (DBR=$0D, M8/X8, A=req_bytes -> C=1 ok, C=0 full/skip).
+; Never overflows Region B into D8 carrier / $0AA0..$0AA1 or Region C into Boss Region A.
+Form_AllocB_Safe:
+{
+  PHA
+  REP #$20 : AND.w #$00FF : CLC : ADC.w $0FE2 : CMP.w #$0201 : SEP #$20
+  PLA : BCS .full
+  JSL !Form_OamAllocB
+  SEC : RTS
+.full
+  CLC : RTS
+}
+
+Form_AllocC_Safe:
+{
+  PHA
+  REP #$20 : AND.w #$00FF : CLC : ADC.w $0FE4 : CMP.w #$0031 : SEP #$20
+  PLA : BCS .full
+  JSL !Form_OamAllocC
+  SEC : RTS
+.full
+  CLC : RTS
 }
 
 ; Loads Wolf Scent crisp sparkle tile ($C7/$80) & Gold/Cyan attr ($02/$04) AFTER JSL !Form_OamAllocC.
