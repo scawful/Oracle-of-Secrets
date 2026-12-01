@@ -192,5 +192,66 @@ class TestBlockSolverVanilla(unittest.TestCase):
         self.assertEqual(rep_vanilla.status, "no_blocks")
 
 
+class TestFullOracleBaseline(unittest.TestCase):
+    def test_full_oracle_catalog_covers_all_12_main_and_4_wings(self) -> None:
+        import vanilla_baseline
+
+        ids = [d["id"] for d in vanilla_baseline.ORACLE_FULL_DUNGEONS]
+        self.assertEqual(len(ids), len(set(ids)), "Duplicate Oracle dungeon IDs")
+        main_ids = [d["id"] for d in vanilla_baseline.ORACLE_FULL_DUNGEONS if d["is_main_campaign"]]
+        wing_ids = [d["id"] for d in vanilla_baseline.ORACLE_FULL_DUNGEONS if not d["is_main_campaign"]]
+        self.assertEqual(
+            main_ids,
+            ["D1", "D2", "D3", "S1", "D4", "D5", "S2", "D6", "D7", "S3", "D8", "FORT"],
+        )
+        self.assertEqual(wing_ids, ["S0", "FPC", "ALC", "MSC"])
+        for d in vanilla_baseline.ORACLE_FULL_DUNGEONS:
+            self.assertIn(d["maturity"], {"playable", "beta", "wip"})
+            self.assertIn(d["tier"], vanilla_baseline.TIER_BASELINE_HEARTS)
+
+    def test_compute_oracle_row_supports_unrouted_dungeon_and_blue_red_mail(self) -> None:
+        import vanilla_baseline
+
+        spec = next(d for d in vanilla_baseline.ORACLE_FULL_DUNGEONS if d["id"] == "D4")
+        scorer_entry = {
+            "dungeon_id": "D4",
+            "summary": {
+                "room_count": 4,
+                "topology": {"dead_end_ratio": 0.25, "loop_count": 1, "max_depth": 3},
+                "distinct_puzzles": ["water_control", "push_block"],
+                "pacing": {"escalation_slope": 0.5, "breather_ratio": 0.75},
+                "role_mix": {"entrance": 0.25, "puzzle_room": 0.5, "boss": 0.25},
+            },
+            "layer1_invariants": {"error_count": 0, "warning_count": 0, "findings": []},
+            "rooms": [
+                {"room_id": 0x28, "enemy_count": 0, "hazard_sprite_count": 0},
+                {"room_id": 0x16, "enemy_count": 4, "hazard_sprite_count": 2},
+                {"room_id": 0x45, "enemy_count": 3, "hazard_sprite_count": 1},
+                {"room_id": 0x06, "enemy_count": 1, "hazard_sprite_count": 0},
+            ],
+        }
+        row = vanilla_baseline._compute_oracle_dungeon_row(
+            "D4",
+            spec["name"],
+            spec["tier"],
+            None,
+            scorer_entry,
+            {"max_hit_hearts": 4.0, "flagged_rooms": 4, "one_hit_danger_rooms": 4, "hazard_near_path_rooms": 2},
+            None,
+            0,
+            0,
+            dict(spec, key_surplus=4),
+            census_blue={"max_hit_hearts": 3.0, "flagged_rooms": 3},
+            census_red={"max_hit_hearts": 2.0, "flagged_rooms": 2},
+        )
+        self.assertEqual(row["maturity"], "beta")
+        self.assertEqual(row["metrics"]["combat_rest_rhythm"], 0.25)
+        self.assertEqual(row["metrics"]["breather_ratio"], 0.75)
+        self.assertEqual(row["metrics"]["damage_to_heart_ratio"], 0.667)
+        self.assertEqual(row["raw"]["damage_to_heart_blue_mail"], 0.5)
+        self.assertEqual(row["raw"]["damage_to_heart_red_mail"], 0.333)
+        self.assertEqual(row["metrics"]["key_surplus"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()
