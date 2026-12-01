@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "schema": {
+    "entry_fields": [
+      "address",
+      "span_len",
+      "sha256",
+      "rule",
+      "reason",
+      "reviewed_by",
+      "commit"
+    ],
+    "notes": "Phase 0 empty allowlist. Entries go stale when emitted bytes sha256 changes. Only Claude or scawful sets reviewed_by."
+  },
+  "entries": []
+}
