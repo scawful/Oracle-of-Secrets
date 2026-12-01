@@ -467,6 +467,8 @@ else
   omit_check water_fill skipped 0 "OOS_SKIP_WATER_FILL_TABLE_GEN=1; tracked generated input retained"
 fi
 
+run_check generated_contract 1 check_rom_derived_contract
+
 echo "[*] Generating room-state table from Data/room_state.json"
 generate_room_state_table() {
   python3 "$repo_root/Scripts/Generate/generate_room_state_table.py" \

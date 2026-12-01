@@ -60,10 +60,14 @@ assert !MakuArchTriggerChar == $01EE || !MakuArchTriggerChar == $01EF, "OW $2A M
 org $0EDE29
 {
   ; corresponding warp types that lead to special overworld areas
-  dw !MakuArchTriggerChar, $01EF, $00AD, $00B9
+  ; Row 1: the OW $17 Korok door tree (Tile16 $0247 at (26,7)) is the Glade-style
+  ; door to Korok Cove ($81). It replaces the dead $01EF/$0018 row: no OW $18 Tile16
+  ; carries $01EF since the 11-27 repack, and the $18 door tree is now the
+  ; dungeon-style Root Nexus entrance (Overworld/entrances.asm, Ent $87).
+  dw !MakuArchTriggerChar, !MakuArchTriggerChar, $00AD, $00B9
 
   ; Lost woods, Hyrule Castle Bridge, Entrance to Zora falls, and in Zora Falls...
-  dw $002A, $0018, $000F, $0081
+  dw $002A, $0017, $000F, $0081
 
   ; Direction Link will face when he enters the special area
   dw $0008, $0008, $0008, $0008

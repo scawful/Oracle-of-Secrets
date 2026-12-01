@@ -132,6 +132,7 @@ class SwarmHealthTests(unittest.TestCase):
                     codex_sessions_dir=root / "no-codex",
                     brain_dir=root / "no-brain",
                     ps_output="",
+                    mesen_queue=sh.collect_mesen_queue(lambda lane: {"run_cap_s": 900, "holders": [], "queue": []}),
                 )
             self.assertEqual(snap["schema"], "oos.swarm_health.v1")
             self.assertEqual(snap["services"]["live_rom_sha1"], live_sha1)
@@ -241,11 +242,68 @@ class SwarmHealthTests(unittest.TestCase):
                     usage_data=_usage_payload(0.0159, 0.887, 0.0),
                     include_quota=True,
                     ps_output="",
+                    mesen_queue=sh.collect_mesen_queue(lambda lane: {"run_cap_s": 900, "holders": [], "queue": []}),
                 )
             self.assertEqual(snap["warnings"], [])
             txt = sh.render_text(snap)
             self.assertIn("Runway: band=RED mode=consolidate", txt)
             self.assertIn("RunwayAdvisory:", txt)
+
+
+def _queue(holders, line=(), cap=900):
+    return lambda lane: {"lane": lane, "mode": "laptop", "capacity": 1, "run_cap_s": cap,
+                         "holders": list(holders), "queue": list(line)}
+
+
+class MesenQueueTests(unittest.TestCase):
+    def test_reports_line_length_and_holder(self) -> None:
+        mq = sh.collect_mesen_queue(_queue(
+            [{"owner": "d1", "purpose": "fall check", "held_s": 120, "overdue": False}],
+            [{"owner": "d8", "ticket": "t1"}, {"owner": "act1", "ticket": "t2"}]))
+        self.assertTrue(mq["available"])
+        self.assertEqual(mq["queue_length"], 2)
+        self.assertEqual(mq["overdue"], [])
+        txt = sh._render_mesen_queue(mq)
+        self.assertIn("holders=1 (d1 120s)", txt)
+        self.assertIn("line=2", txt)
+        self.assertIn("next=d8, act1", txt)
+
+    def test_holder_past_cap_plus_grace_is_overdue(self) -> None:
+        held = 900 + sh.MESEN_OVERDUE_GRACE_S + 1
+        mq = sh.collect_mesen_queue(_queue([{"owner": "d1", "held_s": held, "overdue": False}]))
+        self.assertEqual([h["owner"] for h in mq["overdue"]], ["d1"])
+        self.assertIn("OVERDUE", sh._render_mesen_queue(mq))
+        at_grace = sh.collect_mesen_queue(_queue([{"owner": "d1", "held_s": 960, "overdue": False}]))
+        self.assertEqual(at_grace["overdue"], [])
+
+    def test_expired_record_is_overdue_even_under_cap(self) -> None:
+        mq = sh.collect_mesen_queue(_queue([{"owner": "x", "held_s": 10, "overdue": True}]))
+        self.assertEqual(len(mq["overdue"]), 1)
+
+    def test_queue_status_failure_is_reported_not_raised(self) -> None:
+        def boom(lane):
+            raise OSError("mutex busy")
+        mq = sh.collect_mesen_queue(boom)
+        self.assertFalse(mq["available"])
+        self.assertIn("mutex busy", sh._render_mesen_queue(mq))
+
+    def test_overdue_holder_becomes_a_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle = root / "Bundle.yazeproj"
+            bundle.mkdir()
+            (bundle / "rom").write_bytes(b"ROM")
+            mq = sh.collect_mesen_queue(_queue([{"owner": "d1", "purpose": "p", "held_s": 5000}]))
+            with patch.object(sh, "_fetch_json", return_value=(None, "offline")):
+                snap = sh.collect_swarm_health(
+                    oos_repo=root / "no", yaze_repo=root / "no", bundle_dir=bundle,
+                    leases_file=root / "none.json", build_mode_file=root / "none_mode",
+                    runway_state_file=root / "none_runway.json",
+                    codex_sessions_dir=root / "no-codex", brain_dir=root / "no-brain",
+                    ps_output="", mesen_queue=mq)
+            self.assertEqual(snap["mesen_queue"]["queue_length"], 0)
+            self.assertTrue(any("mesen holder d1 overdue" in w for w in snap["warnings"]))
+            self.assertIn("MesenQueue:", sh.render_text(snap))
 
 
 if __name__ == "__main__":

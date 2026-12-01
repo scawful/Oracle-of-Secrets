@@ -56,7 +56,12 @@ def _batch(args) -> int:
             out=args.out,
             lane=args.lane,
             log=lambda m: print(m, file=sys.stderr, flush=True),
+            wait=args.wait,
+            max_run=args.max_run,
         )
+    except runner.RunCapExceeded as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 124
     except SceneError as error:
         print(f"scene error: {error}", file=sys.stderr)
         return 2
@@ -91,6 +96,10 @@ def main(argv=None) -> int:
     run.add_argument("--record", type=Path, help="mp4 output; OUT.avi/OUT.wav are kept beside it (record start/stop, or all after load)")
     run.add_argument("--out", type=Path, help="work/result directory (default: a new temp dir)")
     run.add_argument("--lane", choices=("heavy", "mesen"), default="mesen", help="lock lane (default: mesen)")
+    run.add_argument("--wait", type=float, default=0,
+                        help="seconds to wait in line for the lane (default 0: refuse when busy)")
+    run.add_argument("--max-run", type=float, metavar="SEC",
+                        help="raise the 900 s mesen run cap; logged")
     run.add_argument("--detectors", action="store_true", help="run deterministic anomaly detectors")
 
     batch = sub.add_parser("batch", help="run multiple scenes on one persistent headless Mesen")
@@ -101,6 +110,10 @@ def main(argv=None) -> int:
     batch.add_argument("--out", type=Path, default=None, help="work/result directory (default: a new temp dir)")
     batch.add_argument("--json", action="store_true", help="print full batch result JSON to stdout")
     batch.add_argument("--lane", choices=("heavy", "mesen"), default="mesen", help="lock lane (default: mesen)")
+    batch.add_argument("--wait", type=float, default=0,
+                        help="seconds to wait in line for the lane (default 0: refuse when busy)")
+    batch.add_argument("--max-run", type=float, metavar="SEC",
+                        help="raise the 900 s mesen run cap; logged")
 
     chk = sub.add_parser("check", help="validate a scene file offline")
     chk.add_argument("scene", type=Path)
@@ -134,7 +147,12 @@ def main(argv=None) -> int:
             lane=args.lane,
             detectors=args.detectors,
             log=lambda m: print(m, file=sys.stderr, flush=True),
+            wait=args.wait,
+            max_run=args.max_run,
         )
+    except runner.RunCapExceeded as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 124
     except SceneError as error:
         print(f"scene error: {error}", file=sys.stderr)
         return 2

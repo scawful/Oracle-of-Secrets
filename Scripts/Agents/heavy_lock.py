@@ -23,8 +23,24 @@ Build mode (scawful, 2026-10-26: "restrict the builds when i ask"): the file
   - desk: up to 3 holders at once, in /tmp/oos-heavy.lock, .lock.1 and .lock.2.
 Switching to laptop drains: acquire refuses while any slot is held.
 
+Waiting line (2026-11-30, after agents negotiated the Mesen lane by message):
+every acquire writes a ticket to <lock>.queue/ (owner, session, purpose,
+enqueue time, the waiting PID and its start time) and takes a slot only when
+its ticket is first among the live tickets, so waiters get the lock in arrival
+order. A wait=0 caller behind a live ticket is refused. A ticket whose PID has
+exited is archived and dropped. `queue --lane mesen` prints the holders and
+the line.
+
+Run cap: a mesen-lane run may hold the lock for at most MESEN_RUN_CAP (900 s)
+unless its wrapper asks for longer with an explicit --max-run, which is
+logged. The wrapper that took the lock enforces the cap on its own run
+(native_session.py run, scene.py); the owner file records `expires_at`, and
+`queue` marks a holder past it as overdue. Nothing here signals another
+process.
+
 Commands:
   heavy_lock.py status [--lane heavy|mesen|yaze-build|all]
+  heavy_lock.py queue [--lane mesen] [--json]
   heavy_lock.py mode [desk|laptop]
   heavy_lock.py acquire --owner NAME --purpose TEXT [--pid PID] [--wait SEC] [--poll SEC] [--lane heavy|mesen|yaze-build]
   heavy_lock.py release --token TOKEN [--lane heavy|mesen|yaze-build]
@@ -68,6 +84,8 @@ MESEN_SLOTS = {"laptop": 1, "desk": 2}  # holders allowed at once (mesen lane)
 YAZE_BUILD_SLOTS = {"laptop": 1, "desk": 1}  # strictly 1 local Mac C++ Yaze build at a time
 LANES = ("heavy", "mesen", "yaze-build")
 ORPHAN_AGE = 120  # seconds a lock directory may exist without an owner file
+MESEN_RUN_CAP = 900  # seconds a mesen-lane run may hold the lock without --max-run
+QUEUE_POLL = 2.0  # seconds between checks while waiting in line
 
 
 class ProcessInspectionError(RuntimeError):
@@ -328,63 +346,225 @@ def reclaim_if_stale(lane: str = "heavy") -> dict | None:
         return found[0] if found else None
 
 
+def run_cap(lane: str, deadline: float, max_run: float | None = None) -> tuple[float, str | None]:
+    """The deadline a wrapper must enforce on its run, and a log note when it differs.
+    Only the mesen lane is capped: MESEN_RUN_CAP, or `max_run` when the caller passed one."""
+    if lane != "mesen":
+        return deadline, None
+    cap = float(max_run) if max_run and max_run > 0 else float(MESEN_RUN_CAP)
+    note = (f"run cap raised to {cap:g}s by --max-run (default {MESEN_RUN_CAP}s)"
+            if cap > MESEN_RUN_CAP else None)
+    if deadline <= 0 or deadline > cap:
+        asked = "none" if deadline <= 0 else f"{deadline:g}s"
+        capped = f"deadline {asked} capped to {cap:g}s (mesen run cap; pass --max-run SEC for longer)"
+        note = f"{note}; {capped}" if note else capped
+        return cap, note
+    return deadline, note
+
+
+def queue_dir(lane: str = "heavy") -> Path:
+    lock_path = _lane_config(lane)[0]
+    return lock_path.with_name(lock_path.name + ".queue")
+
+
+def _read_ticket(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _ticket_live(data: dict | None) -> bool:
+    if not data:
+        return False
+    pid = data.get("pid")
+    if type(pid) is not int or pid <= 0:
+        return False
+    try:
+        start = process_start(pid)
+    except ProcessInspectionError:
+        return True  # cannot tell; keep its place
+    return start is not None and start == data.get("pid_start")
+
+
+def tickets(lane: str = "heavy", prune: bool = False) -> list[dict]:
+    """Live tickets in arrival order, each with its `ticket` file name. With `prune`
+    (caller holds the lane mutex), dead tickets are archived and removed."""
+    qdir = queue_dir(lane)
+    out = []
+    for path in sorted(qdir.glob("*.json")) if qdir.is_dir() else []:
+        data = _read_ticket(path)
+        if _ticket_live(data):
+            out.append(dict(data, ticket=path.name))
+        elif prune and (data is not None or time.time() - path.stat().st_mtime > ORPHAN_AGE):
+            archive = _lane_config(lane)[1]
+            archive.mkdir(parents=True, exist_ok=True)
+            stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            try:
+                shutil.move(str(path), str(archive / f"{stamp}-dead-ticket-{path.name}"))
+            except OSError:
+                pass
+    return out
+
+
+def _enqueue(owner: str, purpose: str, session: str | None, lane: str) -> Path:
+    qdir = queue_dir(lane)
+    qdir.mkdir(parents=True, exist_ok=True)
+    data = {"owner": owner, "session": session, "purpose": purpose, "lane": lane,
+            "enqueued_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "pid": os.getpid(), "pid_start": process_start(os.getpid())}
+    path = qdir / f"{time.time_ns():020d}-{uuid.uuid4().hex[:8]}.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
 def acquire(owner: str, purpose: str, pid: int | None = None, wait: float = 0, poll: float = 60,
-            log=None, lane: str = "heavy") -> str | None:
-    """Take the lock on `lane` for `pid` (default: this process). Returns the token, or None
-    if `wait` seconds pass first."""
+            log=None, lane: str = "heavy", session: str | None = None,
+            max_run: float | None = None) -> str | None:
+    """Take the lock on `lane` for `pid` (default: this process), in ticket order.
+    Returns the token, or None if `wait` seconds pass first. `max_run` (seconds) is
+    recorded in the owner file as `expires_at`; the caller enforces it."""
     _lock_path, _archive, lane_slots = _lane_config(lane)
     pid = os.getpid() if pid is None else pid
     if type(pid) is not int or pid <= 0:
         return None
     deadline = time.monotonic() + wait
+    ticket: Path | None = None
+    position = None
+    try:
+        try:
+            ticket = _enqueue(owner, purpose, session, lane)
+        except ProcessInspectionError:
+            return None
+        while True:
+            with _critical_section(lane) as locked:
+                if locked:
+                    try:
+                        start = process_start(pid)
+                    except ProcessInspectionError:
+                        return None
+                    if start is None:
+                        return None
+                    paths = slot_paths(lane)
+                    for path in paths:
+                        st = _reclaim_if_stale(path, lane=lane) if path.exists() else None
+                        if st is not None and log:
+                            log(f"reclaimed stale lock: {st['reason']}")
+                    line = tickets(lane, prune=True)
+                    names = [t["ticket"] for t in line]
+                    if ticket.name not in names:  # dropped as uninspectable: rejoin at the back
+                        ticket.unlink(missing_ok=True)
+                        try:
+                            ticket = _enqueue(owner, purpose, session, lane)
+                        except ProcessInspectionError:
+                            return None
+                        line = tickets(lane)
+                        names = [t["ticket"] for t in line]
+                    mine = names.index(ticket.name) if ticket.name in names else len(names)
+                    free = [path for path in paths if not path.exists()]
+                    open_slots = lane_slots[mode()] - (len(paths) - len(free))
+                    if mine < open_slots and free:
+                        slot = free[0]
+                        slot.parent.mkdir(parents=True, exist_ok=True)
+                        slot.mkdir()
+                        token = str(uuid.uuid4())
+                        now = dt.datetime.now(dt.timezone.utc)
+                        data = {"owner": owner, "token": token,
+                                "acquired_at": now.isoformat(timespec="seconds"),
+                                "purpose": purpose, "pid": pid, "pid_start": start, "lane": lane}
+                        if session:
+                            data["session"] = session
+                        if max_run and max_run > 0:
+                            data["max_run"] = max_run
+                            data["expires_at"] = (now + dt.timedelta(seconds=max_run)).isoformat(
+                                timespec="seconds")
+                        try:
+                            tmp = slot / "owner.tmp"
+                            tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+                            tmp.replace(slot / "owner")
+                        except Exception:
+                            shutil.rmtree(slot)
+                            raise
+                        return token
+                    if log and mine != position:
+                        if position is None:
+                            log("lock busy")
+                        log(f"queue: position {mine + 1} of {len(names)} ({mine} ahead; "
+                            f"heavy_lock.py queue --lane {lane})")
+                    position = mine
+            if time.monotonic() >= deadline:
+                return None
+            time.sleep(max(0.0, min(poll, QUEUE_POLL, deadline - time.monotonic())))
+    finally:
+        if ticket is not None:
+            ticket.unlink(missing_ok=True)
+
+
+def queue_status(lane: str = "mesen") -> dict:
+    """Holders (with time held and overdue flag) and the waiting line, in order."""
+    now = dt.datetime.now(dt.timezone.utc)
+    holders = []
+    for slot in status(lane)["slots"]:
+        if slot["state"] == "free":
+            continue
+        owner = slot.get("owner") or {}
+        row = {"path": slot["path"], "state": slot["state"], "reason": slot["reason"],
+               "owner": owner.get("owner") or owner.get("legacy"), "purpose": owner.get("purpose"),
+               "session": owner.get("session"), "acquired_at": owner.get("acquired_at"),
+               "expires_at": owner.get("expires_at")}
+        try:
+            row["held_s"] = int((now - dt.datetime.fromisoformat(owner["acquired_at"])).total_seconds())
+        except (KeyError, TypeError, ValueError):
+            row["held_s"] = None
+        try:
+            row["overdue"] = now > dt.datetime.fromisoformat(owner["expires_at"])
+        except (KeyError, TypeError, ValueError):
+            row["overdue"] = False
+        holders.append(row)
+    line = [{k: t.get(k) for k in ("owner", "session", "purpose", "enqueued_at", "pid", "ticket")}
+            for t in tickets(lane)]
+    return {"lane": lane, "mode": mode(), "capacity": _lane_config(lane)[2][mode()],
+            "run_cap_s": MESEN_RUN_CAP if lane == "mesen" else None,
+            "holders": holders, "queue": line}
+
+
+def format_queue(q: dict) -> str:
+    out = [f"{q['lane']} lane ({q['mode']}, {q['capacity']} slot{'s' if q['capacity'] > 1 else ''}"
+           + (f", run cap {q['run_cap_s']}s" if q.get("run_cap_s") else "") + ")"]
+    if not q["holders"]:
+        out.append("  holder: none")
+    for h in q["holders"]:
+        held = f"{h['held_s']}s" if h.get("held_s") is not None else "?"
+        flag = " OVERDUE" if h.get("overdue") else ""
+        stale = f" [{h['state']}: {h['reason']}]" if h["state"] != "held" else ""
+        out.append(f"  holder: {h.get('owner')} - {h.get('purpose')} (held {held}"
+                   + (f", expires {h['expires_at']}" if h.get("expires_at") else "") + f"){flag}{stale}")
+    if not q["queue"]:
+        out.append("  line: empty")
+    for i, t in enumerate(q["queue"], 1):
+        out.append(f"  {i}. {t.get('owner')} - {t.get('purpose')} (since {t.get('enqueued_at')}, pid {t.get('pid')})")
+    return "\n".join(out)
+
+
+def release(token: str, lane: str = "heavy", retry: float = 10.0) -> bool:
+    """Remove the lease holding `token`. Waiters take the lane mutex briefly to check
+    their place in line, so a busy mutex is retried for up to `retry` seconds."""
+    end = time.monotonic() + retry
     while True:
         with _critical_section(lane) as locked:
             if locked:
-                try:
-                    start = process_start(pid)
-                except ProcessInspectionError:
-                    return None
-                if start is None:
-                    return None
-                paths = slot_paths(lane)
-                for path in paths:
-                    st = _reclaim_if_stale(path, lane=lane) if path.exists() else None
-                    if st is not None and log:
-                        log(f"reclaimed stale lock: {st['reason']}")
-                free = [path for path in paths if not path.exists()]
-                if len(paths) - len(free) < lane_slots[mode()]:
-                    slot = free[0]
-                    slot.parent.mkdir(parents=True, exist_ok=True)
-                    slot.mkdir()
-                    token = str(uuid.uuid4())
-                    data = {"owner": owner, "token": token,
-                            "acquired_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-                            "purpose": purpose, "pid": pid, "pid_start": start, "lane": lane}
-                    try:
-                        tmp = slot / "owner.tmp"
-                        tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-                        tmp.replace(slot / "owner")
-                    except Exception:
-                        shutil.rmtree(slot)
-                        raise
-                    return token
-        if time.monotonic() >= deadline:
-            return None
-        if log:
-            log("lock busy")
-        time.sleep(max(0.0, min(poll, deadline - time.monotonic())))
-
-
-def release(token: str, lane: str = "heavy") -> bool:
-    with _critical_section(lane) as locked:
-        if not locked:
+                for path in slot_paths(lane):
+                    owner = read_owner(path)
+                    if owner and owner.get("token") == token:
+                        shutil.rmtree(path)
+                        return True
+                return False
+        if time.monotonic() >= end:
             return False
-        for path in slot_paths(lane):
-            owner = read_owner(path)
-            if owner and owner.get("token") == token:
-                shutil.rmtree(path)
-                return True
-        return False
+        time.sleep(0.02)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -401,10 +581,18 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--wait", type=float, default=0)
     a.add_argument("--poll", type=float, default=60)
     a.add_argument("--lane", choices=LANES, default="heavy")
+    a.add_argument("--max-run", type=float, help="seconds; recorded as expires_at (mesen cap applies)")
     r = sub.add_parser("release")
     r.add_argument("--token", required=True)
     r.add_argument("--lane", choices=LANES, default="heavy")
+    q = sub.add_parser("queue", help="holders and the waiting line")
+    q.add_argument("--lane", choices=LANES, default="mesen")
+    q.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    if args.cmd == "queue":
+        result = queue_status(args.lane)
+        print(json.dumps(result, indent=2) if args.json else format_queue(result))
+        return 0
     if args.cmd == "status":
         print(json.dumps(status(lane=args.lane), indent=2))
         return 0
@@ -415,9 +603,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{cur} ({SLOTS[cur]} holder{'s' if SLOTS[cur] > 1 else ''})")
         return 0
     if args.cmd == "acquire":
+        max_run = args.max_run
+        if args.lane == "mesen":
+            max_run, _note = run_cap("mesen", 0, args.max_run)
         token = acquire(args.owner, args.purpose, os.getppid() if args.pid is None else args.pid,
                         args.wait, args.poll,
-                        log=lambda m: print(m, file=sys.stderr, flush=True), lane=args.lane)
+                        log=lambda m: print(m, file=sys.stderr, flush=True), lane=args.lane,
+                        max_run=max_run)
         if token is None:
             print(f"{args.lane} lock not free before --wait ran out", file=sys.stderr)
             return 3
