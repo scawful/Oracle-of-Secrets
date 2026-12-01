@@ -468,16 +468,19 @@ class StreamingVideoRecorder:
 # ---------------------------------------------------------------------------
 
 def _oam_region(index: int) -> str:
-    """Approximate ALTTP OAM region label for slot index 0..127."""
-    # ALTTP OAM buffer ($0800..$09FF):
-    #   slots 0..31  ($0800..$087F): HUD / Region C/D/E/F / top priority
-    #   slots 32..63 ($0880..$08FF): Link + sword + ancilla + Region B
-    #   slots 64..127 ($0900..$09FF): Region A (sprites / bosses)
-    if index < 32:
-        return "C/HUD"
-    if index < 64:
-        return "B/Link"
-    return "A/Sprite"
+    """ALTTP $0DBA9E OAM region label for slot index 0..127."""
+    # ALTTP OAM buffer ($0800..$09FF) per OAM_ResetRegionBases ($0DBA9E):
+    #   slots 0..11    ($0800..$082F): Region C (top priority / HUD / items)
+    #   slots 12..91   ($0830..$096F): Region A (sprites / bosses)
+    #   slots 92..115  ($0970..$09CF): Link / sword / shield / ancilla
+    #   slots 116..127 ($09D0..$09FF): Region B (behind Link)
+    if index < 12:
+        return "C"
+    if index < 92:
+        return "A"
+    if index < 116:
+        return "Link"
+    return "B"
 
 
 @dataclass(frozen=True)
@@ -2156,12 +2159,24 @@ def audit_video_with_telemetry(
     assert proc.stdout is not None
     idx = 0
     matched = 0
+    # Carry forward transition/context WRAM fields across untagged intermediate frames
+    # when telemetry_every > 1 so fades/door-scrolls/beams do not fire false positives.
+    _CARRY_KEYS = ("module", "submodule", "brightness", "allow_hdma_column", "hud_height", "room", "area")
+    last_context: dict[str, Any] = {}
+    last_phase: str = ""
     try:
         while True:
             buf = proc.stdout.read(frame_bytes)
             if len(buf) < frame_bytes:
                 break
             row = by_vframe.get(idx)
+            if row is not None:
+                row_wram = row.get("wram") or {}
+                for ck in _CARRY_KEYS:
+                    if ck in row_wram:
+                        last_context[ck] = row_wram[ck]
+                if row.get("phase"):
+                    last_phase = str(row["phase"])
             should_inspect = (row is not None) or (idx % max(1, sample_every) == 0)
             if should_inspect:
                 img = Image.frombytes("RGB", (NATIVE_WIDTH, NATIVE_HEIGHT), buf)
@@ -2184,7 +2199,12 @@ def audit_video_with_telemetry(
                         emu_frame=row.get("emu_frame"),
                     )
                 else:
-                    insp.inspect_frame(idx, img, phase="video")
+                    insp.inspect_frame(
+                        idx,
+                        img,
+                        wram=dict(last_context) if last_context else None,
+                        phase=last_phase or "video",
+                    )
             idx += 1
             if max_frames is not None and idx >= max_frames:
                 break

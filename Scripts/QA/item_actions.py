@@ -60,6 +60,7 @@ ITEM_BINDING_CURSOR = 0x7E02B3
 ITEM_BINDING_LOGICAL = 0x7E02B4
 ITEM_BINDING_ACTION = 0x7E02B5
 ITEM_BINDING_BUTTON = 0x7E02B6
+ITEM_BINDING_MENU_Y = 0x7E02B7  # Menu v5 active Y-bound item (restored to $0202 on close)
 ITEM_BINDING_VERSION = 0x7EF3B9
 ITEM_BINDING_SAVED_Y = 0x7EF3BA
 ITEM_BINDING_SAVED_X = 0x7EF3BB
@@ -668,13 +669,16 @@ def equip_item(
         _write_u8(session, ITEM_BINDING_VERSION, 1)
         if slot == "Y":
             _write_u8(session, EQUIPPED_Y, item_id)
+            _write_u8(session, ITEM_BINDING_MENU_Y, item_id)
             _write_u8(session, ITEM_BINDING_SAVED_Y, item_id)
             _write_u8(session, ITEM_BINDING_CURSOR, item_id)
         else:
             _write_u8(session, ITEM_BINDING_SAVED_X, item_id)
         return {"item": item_id, "button": slot, "previous": prev, "equipped": item_id, "method": "poke"}
 
-    # Controller-driven menu equip
+    # Controller-driven Menu v5 equip (Menu/menu_item_bindings.asm):
+    # Right moves cursor $0202; Y binds $0202 -> ItemBindingMenuY ($7E02B7);
+    # X assigns ItemBindingSavedX ($7EF3BB); Start close writes $7E02B7 -> $0202.
     def _tap_menu(btn: str) -> None:
         session.advance(btn, 2)
         for _ in range(6):
@@ -698,7 +702,16 @@ def equip_item(
     else:
         raise ActionFailed(f"equip_item({item_id:#04x}, {slot}): item not reachable on Items screen")
 
-    if slot == "X":
+    if slot == "Y":
+        # Press Y to latch ItemBindingMenuY ($7E02B7) so Menu_Bindings_Close keeps it
+        _tap_menu("Y")
+        if session.r8(ITEM_BINDING_MENU_Y) != item_id:
+            _tap_menu("Y")
+        if session.r8(ITEM_BINDING_MENU_Y) != item_id:
+            raise ActionFailed(
+                f"equip_item({item_id:#04x}, Y): ItemBindingMenuY={session.r8(ITEM_BINDING_MENU_Y):#04x}"
+            )
+    else:
         # Pressing X on the highlighted item assigns ItemBindingSavedX ($7EF3BB)
         _tap_menu("X")
         if session.r8(ITEM_BINDING_SAVED_X) != item_id:
@@ -708,12 +721,6 @@ def equip_item(
             raise ActionFailed(
                 f"equip_item({item_id:#04x}, X): ItemBindingSavedX={session.r8(ITEM_BINDING_SAVED_X):#04x}"
             )
-        # Restore previous Y cursor when possible so X binding does not disturb Y
-        if prev_y and prev_y != item_id:
-            for _ in range(max_steps):
-                if session.r8(EQUIPPED_Y) == prev_y:
-                    break
-                _tap_menu("Right")
 
     _tap_menu("Start")
     res_close = wait_until_safe(
@@ -726,6 +733,10 @@ def equip_item(
     if not res_close["matched"]:
         raise ActionFailed(f"equip_item({item_id:#04x}, {slot}): did not return to gameplay")
     actual = session.r8(EQUIPPED_Y) if slot == "Y" else session.r8(ITEM_BINDING_SAVED_X)
+    if actual != item_id:
+        raise ActionFailed(
+            f"equip_item({item_id:#04x}, {slot}): post-close equipped={actual:#04x}, wanted {item_id:#04x}"
+        )
     return {"item": item_id, "button": slot, "previous": prev, "equipped": actual, "method": "menu"}
 
 

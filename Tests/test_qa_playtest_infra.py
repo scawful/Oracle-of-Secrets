@@ -248,26 +248,34 @@ class FakeSession:
             self._w8(ia.GAME_MODULE, 0x12)
             return
 
-        # Menu simulation
+        # Menu simulation matching Oracle Menu v5 (Menu/menu_item_bindings.asm):
+        # Open copies $0202 -> ItemBindingMenuY ($7E02B7); Right moves $0202 cursor only;
+        # Y binds $0202 -> $7E02B7; X binds $7EF3BB; Close restores $7E02B7 -> $0202.
         mod = self.r8(ia.GAME_MODULE)
         if "Start" in new_press:
             if mod in (7, 9):
                 self._w8(ia.GAME_MODULE, 0x0E)
                 self._w8(ia.MENU_SUB, 4)
                 cur = self.r8(ia.EQUIPPED_Y)
+                self._w8(ia.ITEM_BINDING_MENU_Y, cur)
                 if cur in self.menu_items:
                     self._menu_idx = self.menu_items.index(cur)
                 return
             if mod == 0x0E:
                 self._w8(ia.GAME_MODULE, 0x07)
                 self._w8(ia.GAME_SUBMODULE, 0)
-                self._w8(ia.ITEM_BINDING_SAVED_Y, self.r8(ia.EQUIPPED_Y))
+                menu_y = self.r8(ia.ITEM_BINDING_MENU_Y)
+                if menu_y:
+                    self._w8(ia.EQUIPPED_Y, menu_y)
+                    self._w8(ia.ITEM_BINDING_SAVED_Y, menu_y)
                 return
 
         if mod == 0x0E:
             if "Right" in new_press:
                 self._menu_idx = (self._menu_idx + 1) % len(self.menu_items)
                 self._w8(ia.EQUIPPED_Y, self.menu_items[self._menu_idx])
+            if "Y" in new_press:
+                self._w8(ia.ITEM_BINDING_MENU_Y, self.r8(ia.EQUIPPED_Y))
             if "X" in new_press:
                 cur = self.r8(ia.EQUIPPED_Y)
                 if self.r8(ia.ITEM_BINDING_SAVED_X) == cur:
@@ -545,6 +553,22 @@ class TestCpuProfilerAndSymbols(unittest.TestCase):
         self.assertEqual(s_fb.pc, 0x39F042)
         self.assertIn("GustJar_Main", s_fb.symbol or "")
 
+    def test_cli_resolve_parses_numeric_only_hex_tokens(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mlb = Path(tmp) / "test.mlb"
+            mlb.write_text("SnesPrgRom:008040:NMI_Main\n", encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(REPO / "Scripts" / "QA" / "cpu_profiler.py"),
+                 "resolve", "808042", "$008040", "0x808042", "--mlb", str(mlb)],
+                capture_output=True, text=True, check=True,
+            )
+            rows = json.loads(proc.stdout)
+            self.assertEqual(rows[0]["pc"], "0x808042")
+            self.assertEqual(rows[0]["symbol"], "NMI_Main")
+            self.assertEqual(rows[0]["offset"], 2)
+            self.assertEqual(rows[1]["pc"], "0x008040")
+            self.assertEqual(rows[2]["pc"], "0x808042")
+
 
 # ---------------------------------------------------------------------------
 # 2. Video MP4 Export (3x 768x672 @ 60fps) & Paired Telemetry Audit
@@ -614,6 +638,54 @@ class TestVideoExportAndTelemetryAudit(unittest.TestCase):
             with Image.open(sheet_path) as sheet_img:
                 self.assertGreaterEqual(sheet_img.width, 256)
                 self.assertGreaterEqual(sheet_img.height, 224)
+
+    def test_sparse_telemetry_carries_transition_context_without_false_positives(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_p = Path(tmp)
+            # 6 frames: frames 0..2 are black door-transition frames, frames 3..5 have intentional HDMA beam
+            black = Image.new("RGB", (256, 224), (0, 0, 0))
+            beam = make_textured_frame(seed=3)
+            ImageDraw.Draw(beam).rectangle([110, 40, 127, 223], fill=(245, 250, 255))
+            frames = [black, black, black, beam, beam, beam]
+            mp4 = tmp_p / "fade_beam.mp4"
+            vpi.export_mp4_from_frames(frames, mp4, fps=60, scale=3, verify=False)
+
+            # Sparse telemetry (every 3 frames): tag frame 0 as transition & frame 3 as intentional HDMA beam
+            tlog_path = tmp_p / "sparse.jsonl"
+            with vpi.TelemetryRecorder(tlog_path) as tr:
+                tr.write_snapshot(
+                    video_frame=0, emu_frame=100, phase="door_fade",
+                    wram={"module": 7, "submodule": 1, "brightness": 0, "room": 0xA6},
+                )
+                tr.write_snapshot(
+                    video_frame=3, emu_frame=103, phase="eclipse_beam",
+                    wram={"module": 7, "submodule": 0, "brightness": 15, "room": 0x96, "allow_hdma_column": True},
+                )
+
+            rep = vpi.audit_video_with_telemetry(mp4, tlog_path, tmp_p / "audit")
+            self.assertTrue(rep["passed"], f"unexpected false positives on untagged frames: {rep['anomalies']}")
+            self.assertEqual(rep["summary"]["errors"], 0)
+            self.assertEqual(rep["telemetry_frames_matched"], 2)
+
+    def test_oam_region_matches_alttp_0dba9e_bands(self):
+        entries = vpi.decode_oam(make_oam([
+            {"index": 0, "x": 10, "y": 10},
+            {"index": 11, "x": 20, "y": 10},
+            {"index": 12, "x": 30, "y": 60},
+            {"index": 91, "x": 40, "y": 60},
+            {"index": 92, "x": 50, "y": 80},
+            {"index": 115, "x": 60, "y": 80},
+            {"index": 116, "x": 70, "y": 80},
+            {"index": 127, "x": 80, "y": 80},
+        ]))
+        self.assertEqual(entries[0].region, "C")
+        self.assertEqual(entries[11].region, "C")
+        self.assertEqual(entries[12].region, "A")
+        self.assertEqual(entries[91].region, "A")
+        self.assertEqual(entries[92].region, "Link")
+        self.assertEqual(entries[115].region, "Link")
+        self.assertEqual(entries[116].region, "B")
+        self.assertEqual(entries[127].region, "B")
 
 
 # ---------------------------------------------------------------------------
@@ -809,22 +881,36 @@ class TestPixelInspectionDetectors(unittest.TestCase):
 class TestItemActionsAndBossHelpers(unittest.TestCase):
     def test_equip_item_menu_and_poke_for_y_and_x(self):
         s = FakeSession()
-        # Menu equip Y -> Hammer ($07)
+        # Menu equip Y -> Hammer ($07): must tap Y to latch $7E02B7 so Menu_Bindings_Close keeps it!
         r_y = ia.equip_item(s, "hammer", button="Y", method="menu")
         self.assertEqual(r_y["equipped"], 0x07)
+        self.assertEqual(s.r8(ia.ITEM_BINDING_MENU_Y), 0x07)
         self.assertEqual(s.r8(ia.EQUIPPED_Y), 0x07)
+        self.assertIn("Y", s.button_log)
 
-        # Menu equip X -> Bombchu ($1C), preserving Y ($07)
+        # Menu equip X -> Bombchu ($1C), preserving Y ($07) via Menu_Bindings_Close
         r_x = ia.equip_item(s, "bombchu", button="X", method="menu")
         self.assertEqual(r_x["equipped"], 0x1C)
         self.assertEqual(s.r8(ia.ITEM_BINDING_SAVED_X), 0x1C)
         self.assertEqual(s.r8(ia.EQUIPPED_Y), 0x07)
 
-        # Poke equip back to Roc's Cape on X & Gust Jar on Y
+        # Poke equip back to Roc's Cape on X & Gust Jar on Y (also updates $7E02B7)
         r_px = ia.equip_item(s, "rocs_cape", button="X", method="poke")
         r_py = ia.equip_item(s, "gust_jar", button="Y", method="poke")
         self.assertEqual(r_px["equipped"], ia.ITEM_ROCS_CAPE)
         self.assertEqual(r_py["equipped"], ia.ITEM_GUST_JAR)
+        self.assertEqual(s.r8(ia.ITEM_BINDING_MENU_Y), ia.ITEM_GUST_JAR)
+
+        # Verify ActionFailed is raised if Y-bind does not stick (e.g. menu refuses bind)
+        class StuckMenuSession(FakeSession):
+            def _step_one(self, button: str) -> None:
+                super()._step_one(button)
+                if self.r8(ia.GAME_MODULE) == 0x0E:
+                    self._w8(ia.ITEM_BINDING_MENU_Y, 0x1D)  # refuse changing Y
+
+        s_bad = StuckMenuSession()
+        with self.assertRaises(ia.ActionFailed):
+            ia.equip_item(s_bad, "hammer", button="Y", method="menu")
 
     def test_rocs_cape_jump_and_pit_safe_abort(self):
         s = FakeSession()
@@ -1005,6 +1091,17 @@ class TestSceneDirectorIntegration(unittest.TestCase):
             rec_avi = runner.make_recorder(work, work / "take2.mp4", scale=3, mode="avi")
             self.assertIsInstance(rec_avi, runner.Recorder)
             self.assertEqual(rec_avi.scale, 3)
+
+            # Native AVI telemetry_video_frame derives index from frame_count - start_frame - 1
+            # so multi-frame advances never desync from Mesen's native AVI stream.
+            rec_avi.report["start_frame"] = 200
+            rec_avi.count = 3  # e.g. 3 advance() calls covering 10 emulated frames
+            self.assertEqual(runner.telemetry_video_frame(rec_avi, 210), 9)
+
+            # FrameRecorder uses exact written PNG count - 1
+            rec_frames.count = 5
+            self.assertEqual(runner.telemetry_video_frame(rec_frames, 210), 4)
+            self.assertIsNone(runner.telemetry_video_frame(None, 210))
 
 
 if __name__ == "__main__":

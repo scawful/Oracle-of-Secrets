@@ -1044,9 +1044,13 @@ def _cli(argv: list[str] | None = None) -> int:
     if args.cmd == "resolve":
         rows = []
         for token in args.pcs:
-            pc_val = _parse_int(token)
-            if pc_val is None:
-                raise SystemExit(f"bad PC address: {token!r}")
+            clean = token.strip().lstrip("$")
+            if clean.lower().startswith("0x"):
+                clean = clean[2:]
+            try:
+                pc_val = int(clean, 16)
+            except ValueError:
+                raise SystemExit(f"bad hex PC address: {token!r}")
             rows.append(symbols.resolve(pc_val).to_dict())
         print(json.dumps(rows, indent=2))
         return 0

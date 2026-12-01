@@ -285,7 +285,7 @@ class SceneSession(native.Fixture):
         if self.telemetry_recorder is not None and (self.recorder is not None or not self.scene_records):
             self._telemetry_tick += 1
             if self._telemetry_tick == 1 or (self._telemetry_tick - 1) % max(1, self.telemetry_every) == 0:
-                vf = (self.recorder.count - 1) if self.recorder is not None else None
+                vf = telemetry_video_frame(self.recorder, self.frame_count)
                 self.telemetry_recorder.sample_session(self, video_frame=vf, phase=self.phase)
         if self.promo.active or self.need_foes:
             self._promo_post_frame(s)
@@ -738,6 +738,24 @@ class FrameRecorder(qa_pixel_inspector.StreamingVideoRecorder):
         s.check_owner()
         require(s.paused(), "record start needs a paused CPU")
         super().start(s)
+
+
+def telemetry_video_frame(recorder, frame_count: int | None) -> int | None:
+    """Compute exact 0-based video frame index for paired telemetry snapshots.
+
+    Native Mesen AVI (`Recorder`) records every emulated frame after `start_frame`,
+    so derive the index from `frame_count - start_frame - 1` rather than the
+    number of `advance()` calls. `FrameRecorder` writes one PNG per `capture()`,
+    so `recorder.count - 1` matches the encoded stream directly.
+    """
+    if recorder is None:
+        return None
+    if getattr(recorder, "avi", None) is not None:
+        start = (getattr(recorder, "report", None) or {}).get("start_frame")
+        if start is not None and frame_count is not None:
+            return max(0, int(frame_count) - int(start) - 1)
+    count = getattr(recorder, "count", 0)
+    return max(0, int(count) - 1) if count > 0 else 0
 
 
 def make_recorder(work: Path, mp4: Path, *, scale: int = 3, mode: str = "auto"):
