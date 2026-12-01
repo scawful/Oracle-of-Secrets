@@ -44,6 +44,8 @@
 !DW_CaptainY        = $009C
 !DW_FaroreX         = $010C
 !DW_FaroreY         = $0096
+!DW_MemLinkX        = $00F0   ; Dream 0 (memory): Link visible, below Zelda
+!DW_MemLinkY        = $00BC
 !DW_Live            = $D1A5   ; DreamWisdom_Marker while the scene owns Link
 !DW_Watchdog        = 1200    ; active frames the director holds the timer
 !DW_FrameCaptain    = $03     ; Sprite_HyruleDream_Draw frames
@@ -67,7 +69,9 @@ DreamWisdom_Stage:
   PHB : PHK : PLB
   LDA.b $10 : CMP.b #$07 : BNE .release
   JSL DreamReturn_IsDreaming : BCC .release
-  LDA.w CurrentDream : BNE .release       ; Wisdom only
+  LDA.w CurrentDream : BEQ .hall          ; Wisdom
+  CMP.b #$03 : BNE .release               ; Dream 0 (memory) shares the hall
+  .hall
   LDA.w $048F : BNE .release              ; room being loaded
   LDA.w $048E : CMP.b #!DW_Room : BNE .release
   LDX.b $02 : CPX.b #$0F : BCC .stage     ; needs slots X and X+1
@@ -77,7 +81,11 @@ DreamWisdom_Stage:
   RTL
 
   .stage
+  ; Wisdom: actors 0-1 (Captain, Farore). Dream 0: actor 2 (Zelda, the
+  ; HyruleDream subtype 0 path, hyrule_dream.asm Memory_Speak/Grant).
   LDY.b #$00
+  LDA.w CurrentDream : BEQ .next_actor
+    LDY.b #$02
   .next_actor
     LDA.b #$08 : STA.w SprState, X        ; init: Prep runs in Sprite_Main
     LDA.b #Sprite_Farore : STA.w SprType, X
@@ -89,7 +97,9 @@ DreamWisdom_Stage:
     LDA.w .y_hi, Y : CLC : ADC.w $0FB1 : STA.w SprYH, X
     LDA.b #$FF : STA.w $0BC0, X           ; no room death bit
     STZ.w $0CBA, X                        ; no key drop
-    INX : INY : CPY.b #$02 : BCC .next_actor
+    INX : INY : CPY.b #$02 : BEQ .actors_done
+    CPY.b #$03 : BCC .next_actor
+  .actors_done
   STX.b $02
 
   ; Room base = $0FB0/$0FB1 << 8 (kept on the stack: $00 is the list
@@ -101,12 +111,18 @@ DreamWisdom_Stage:
   LDA.w $0FB1 : AND.w #$00FF : XBA : PHA
   CLC : ADC.w #!DW_CamY : STA.b $E8
   PLA : CLC : ADC.w #!DW_LinkY : STA.b $20
+  LDA.w CurrentDream : AND.w #$00FF : BEQ .wisdom_link
+    ; Dream 0: Link stands on the carpet below Zelda, facing her.
+    LDA.b $22 : SEC : SBC.w #!DW_LinkX-!DW_MemLinkX : STA.b $22
+    LDA.b $20 : CLC : ADC.w #!DW_MemLinkY-!DW_LinkY : STA.b $20
+  .wisdom_link
   LDA.w #!DW_Live : STA.l DreamWisdom_Marker
   LDA.w #$0000 : STA.l DreamWisdom_Watchdog
   SEP #$20
 
   STZ.b $30 : STZ.b $31                   ; no movement: the camera holds
   STZ.b LinkState : STZ.b $5C             ; drop Link_WarpToRoom's pit state
+  LDA.w CurrentDream : BNE .memory_setup
   LDA.b #$0C : STA.b $4B                  ; Link invisible
   LDA.b #$01
   STA.w $02E4                             ; frozen
@@ -118,10 +134,22 @@ DreamWisdom_Stage:
   ; Palettes_Load_SpriteAux1 reads $0AAD later in this Module07_15 step
   ; ($02A276), so OBJ5 fades in with her colors; the hut header resets it.
   LDA.b #!DW_FaroreAux1 : STA.w $0AAD
+  JSR DreamWisdom_LoadReachGfx
+  BRA .common_setup
+  .memory_setup
+  ; Dream 0: Link stays visible (he is in the memory), frozen while Zelda
+  ; speaks; the room header's own sprite palettes stay (no Farore art).
+  STZ.b $2F                               ; facing up, toward Zelda
+  LDA.b #$01
+  STA.w $02E4                             ; frozen
+  STA.w $0FFC                             ; no menu
+  STA.w $037B                             ; no damage
+  STA.w $02F9                             ; follower not drawn
+  STZ.w $04A0                             ; no floor indicator
+  .common_setup
   LDA.b #$00 : STA.l SongTintTimer        ; a running tint repaints the BG palette
   STA.l DreamWisdom_Flash
   JSR DreamWisdom_BlankHUD
-  JSR DreamWisdom_LoadReachGfx
   ; Room $51 would keep the hut's BG sheets (slot 5 $23 draws the thrones
   ; as stoves). Today $0AA2 = $02 = entrance $74: 00 01 10 06 0E 1F 18 0F.
   ; The blank HUD above is what DreamRoom_ClearPPU uploads.
@@ -129,16 +157,16 @@ DreamWisdom_Stage:
   PLB
   RTL
 
-  .subtype
-  db !DreamWisdom_SubCaptain, !DreamWisdom_SubFarore
+  .subtype ; Captain, Farore (Wisdom); Zelda (Dream 0, at the Captain's spot)
+  db !DreamWisdom_SubCaptain, !DreamWisdom_SubFarore, $00
   .x_lo
-  db !DW_CaptainX&$FF, !DW_FaroreX&$FF
+  db !DW_CaptainX&$FF, !DW_FaroreX&$FF, !DW_CaptainX&$FF
   .x_hi
-  db !DW_CaptainX>>8, !DW_FaroreX>>8
+  db !DW_CaptainX>>8, !DW_FaroreX>>8, !DW_CaptainX>>8
   .y_lo
-  db !DW_CaptainY&$FF, !DW_FaroreY&$FF
+  db !DW_CaptainY&$FF, !DW_FaroreY&$FF, !DW_CaptainY&$FF
   .y_hi
-  db !DW_CaptainY>>8, !DW_FaroreY>>8
+  db !DW_CaptainY>>8, !DW_FaroreY>>8, !DW_CaptainY>>8
 }
 
 ; Farore's reach pose (frame !DW_FrameFaroreReach) uses sheet $55's empty
