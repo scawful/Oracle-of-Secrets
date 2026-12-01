@@ -68,27 +68,13 @@ Overworld_UseEntrance:
     BRL .no_door
   .up_input_ok
 
-  ; Fishing village (wide $A0/$A1, parent $A0; cell = row*$80 + col*2).
-  ; The $A1 hut door ($00FB/$00FC at wide x39-40 y17, cells $08CE/$08D0)
-  ; enters straight through the closed door (expanded row -> Ent $47,
-  ; room $106 bottom-left house). This skips the OverworldDoorStyles
-  ; open-door draw, whose $0DA4/$0DA6 art is broken (entrance audit F4).
-  ; The two stamped huts (doors $083E/$0840 and $0694/$0696) are scenery:
-  ; no open-door draw, no entrance. Drop this block once F4 lands.
-  LDA.w $040A : CMP.w #$00A0 : BNE .not_village_hut
-    CPY.w #$08D0 : BNE .village_left_half
-      LDY.w #$08CE
-    .village_left_half
-    CPY.w #$08CE : BNE .village_decoys
-      JMP FindEntrance
-    .village_decoys
-    CPY.w #$083E : BEQ .village_no_door
-    CPY.w #$0840 : BEQ .village_no_door
-    CPY.w #$0694 : BEQ .village_no_door
-    CPY.w #$0696 : BNE .not_village_hut
-    .village_no_door
-      BRL .no_door
-  .not_village_hut
+  ; Sea Zora region door cells ($90 temple gate, $A0 village huts).
+  JSL SeaZoraRegion_DoorCell : BCC .not_sea_zora_region
+    BNE .sea_zora_region_no_door
+    JMP FindEntrance
+  .sea_zora_region_no_door
+    BRL .no_door
+  .not_sea_zora_region
 
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
     #Lyra_SemanticEntranceSite2:
@@ -339,16 +325,6 @@ endif
       JMP FindEntrance
   .not_goron_mines
 
-  ; Sea Zora temple gate (OW $90, Ent $88 -> room $0140, cell $031E): skeleton
-  ; door; key on the cell so it does not depend on ValidDoorTypesExpanded.
-  ; A Link cell one tile right of the gate resolves to the registered cell.
-  LDA.w $040A : CMP.w #$0090 : BNE .not_sea_zora_gate
-    CPY.w #$031E : BEQ .sea_zora_gate_enter
-    CPY.w #$0320 : BNE .not_sea_zora_gate
-      LDY.w #$031E
-    .sea_zora_gate_enter
-    JMP FindEntrance
-  .not_sea_zora_gate
 
   ; OW-01 / Q-OOS-09 W2-02..W2-06 recessed alcove contract:
   ; Wisdom $91 (Ent $81, $7CD), Power $B0 x4 (Ent $03/$05/$0B/$09), Courage $A6
