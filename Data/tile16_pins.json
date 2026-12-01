@@ -2,11 +2,11 @@
  "schema_version": 2,
  "about": "Unified engine-referenced Tile16 pins (overlay streams, active ASM DrawMap16 callers, Bank $1B interactive tiles, Bank $02 Map32UpdateTiles grave reveals, and custom reveal overrides). Regenerate: python3 Scripts/Build/check_tile16_pins.py --rom <base.sfc> --update",
  "category_counts": {
-  "asm_draw_persist": 98,
+  "asm_draw_persist": 106,
   "bank1b_interactive": 35,
   "overlay_stream": 244,
-  "custom_reveal_override": 2,
-  "bank02_map32_update": 30
+  "bank02_map32_update": 34,
+  "custom_reveal_override": 2
  },
  "tile16": {
   "001": {
@@ -229,6 +229,16 @@
     "ov1E"
    ]
   },
+  "16A": {
+   "def": "211d021d371dee1d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD32"
+   ]
+  },
   "172": {
    "def": "a01883188318a018",
    "categories": [
@@ -286,7 +296,7 @@
    ],
    "policy": "block",
    "users": [
-    "ov5E"
+    "ov4B"
    ]
   },
   "196": {
@@ -301,7 +311,7 @@
     "Overworld/overlays.asm:Fortress_Frame1",
     "Overworld/overlays.asm:Fortress_Frame2",
     "Overworld/overlays.asm:Fortress_Frame3",
-    "ov5E"
+    "ov4B"
    ]
   },
   "205": {
@@ -602,6 +612,66 @@
     "ov1E"
    ]
   },
+  "350": {
+   "def": "4535463555355635",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02ACDA"
+   ]
+  },
+  "351": {
+   "def": "4675457556755575",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02ACDA"
+   ]
+  },
+  "36D": {
+   "def": "a815a915b815b915",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick"
+   ]
+  },
+  "36E": {
+   "def": "a955a855b955b855",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick"
+   ]
+  },
+  "374": {
+   "def": "b895b995a895a995",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick"
+   ]
+  },
+  "375": {
+   "def": "b9d5b8d5a9d5a8d5",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick"
+   ]
+  },
   "37E": {
    "def": "8c198d199c199d19",
    "categories": [
@@ -610,6 +680,16 @@
    "policy": "block",
    "users": [
     "bank1b:tall_grass_match"
+   ]
+  },
+  "3E0": {
+   "def": "025d215dee1d375d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD32"
    ]
   },
   "3E7": {
@@ -710,6 +790,16 @@
    "users": [
     "Overworld/overlays.asm:Frame4",
     "ov1E"
+   ]
+  },
+  "571": {
+   "def": "ee1d385d2f5d2e5d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD32"
    ]
   },
   "57D": {
@@ -881,6 +971,16 @@
     "ov1B"
    ]
   },
+  "66C": {
+   "def": "381dee1d2e1d2f1d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD32"
+   ]
+  },
   "68F": {
    "def": "120d124d040d044d",
    "categories": [
@@ -937,6 +1037,46 @@
     "ov1E"
    ]
   },
+  "752": {
+   "def": "4a19fe105a19ff10",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02ACDA"
+   ]
+  },
+  "754": {
+   "def": "fe104a59ff105a59",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02ACDA"
+   ]
+  },
+  "756": {
+   "def": "211d021d371d0f0d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD0A"
+   ]
+  },
+  "758": {
+   "def": "025d215d0f4d375d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD0A"
+   ]
+  },
   "75D": {
    "def": "e808e918f808f918",
    "categories": [
@@ -955,6 +1095,16 @@
    "policy": "block",
    "users": [
     "Overworld/entrances.asm:OverworldDoorStyles"
+   ]
+  },
+  "760": {
+   "def": "381d1f0d2e1d2f1d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD0A"
    ]
   },
   "787": {
@@ -1027,6 +1177,26 @@
     "ov36"
    ]
   },
+  "7FE": {
+   "def": "1f4d385d2f5d2e5d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD0A"
+   ]
+  },
+  "800": {
+   "def": "213d023d371d3f0d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD0A"
+   ]
+  },
   "87B": {
    "def": "203d023d371d3f0d",
    "categories": [
@@ -1052,10 +1222,12 @@
   "87D": {
    "def": "381d3e0d2e1d2f1d",
    "categories": [
+    "bank02_map32_update",
     "overlay_stream"
    ],
    "policy": "block",
    "users": [
+    "liftables_palette_fix.asm:$02AD0A",
     "ov0F",
     "ov14"
    ]
@@ -1063,10 +1235,12 @@
   "87E": {
    "def": "3e4d385d2f5d2e5d",
    "categories": [
+    "bank02_map32_update",
     "overlay_stream"
    ],
    "policy": "block",
    "users": [
+    "liftables_palette_fix.asm:$02AD0A",
     "ov0F",
     "ov14"
    ]
@@ -2069,7 +2243,7 @@
    "policy": "block",
    "users": [
     "Overworld/overlays.asm:Fortress_Frame4",
-    "ov5E"
+    "ov4B"
    ]
   },
   "9A2": {
@@ -2084,7 +2258,7 @@
     "Overworld/overlays.asm:Fortress_Frame1",
     "Overworld/overlays.asm:Fortress_Frame2",
     "Overworld/overlays.asm:Fortress_Frame3",
-    "ov5E"
+    "ov4B"
    ]
   },
   "9A3": {
@@ -2099,7 +2273,7 @@
     "Overworld/overlays.asm:Fortress_Frame1",
     "Overworld/overlays.asm:Fortress_Frame2",
     "Overworld/overlays.asm:Fortress_Frame3",
-    "ov5E"
+    "ov4B"
    ]
   },
   "9C1": {
@@ -2348,6 +2522,46 @@
     "Overworld/entrances.asm:OverworldDoorStyles"
    ]
   },
+  "CCC": {
+   "def": "463147315a314b11",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/overlays.asm:MakuMouth_Frame1"
+   ]
+  },
+  "CCD": {
+   "def": "477146714b115a71",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/overlays.asm:MakuMouth_Frame1"
+   ]
+  },
+  "CCE": {
+   "def": "70314b117a114c11",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/overlays.asm:MakuMouth_Frame2"
+   ]
+  },
+  "CD5": {
+   "def": "4b1170714c517a51",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/overlays.asm:MakuMouth_Frame2"
+   ]
+  },
   "DA4": {
    "def": "e808fe08f808ff08",
    "categories": [
@@ -2355,7 +2569,6 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/entrances.asm:Lyra_SemanticNeighborSite0",
     "Overworld/entrances.asm:OverworldDoorStyles"
    ]
   },
@@ -2366,7 +2579,6 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/entrances.asm:Lyra_SemanticNeighborSite0",
     "Overworld/entrances.asm:OverworldDoorStyles"
    ]
   },
@@ -2578,6 +2790,8 @@
    "users": [
     "bank02:Map32UpdateTiles",
     "bank02:Map32UpdateTiles_q326",
+    "liftables_palette_fix.asm:$02AD0A",
+    "liftables_palette_fix.asm:$02AD32",
     "ov0F",
     "ov14"
    ]
@@ -2592,6 +2806,8 @@
    "users": [
     "bank02:Map32UpdateTiles",
     "bank02:Map32UpdateTiles_q326",
+    "liftables_palette_fix.asm:$02AD0A",
+    "liftables_palette_fix.asm:$02AD32",
     "ov0F",
     "ov14"
    ]
@@ -4004,7 +4220,7 @@
    ],
    "policy": "block",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E97": {
@@ -4014,7 +4230,7 @@
    ],
    "policy": "block",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E9A": {
@@ -4024,7 +4240,7 @@
    ],
    "policy": "block",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E9B": {
@@ -4034,7 +4250,7 @@
    ],
    "policy": "block",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E9C": {
@@ -4044,7 +4260,7 @@
    ],
    "policy": "block",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
   "E9D": {
@@ -4054,127 +4270,17 @@
    ],
    "policy": "block",
    "users": [
-    "ov4B"
+    "ov5E"
    ]
   },
-  "EB1": {
-   "def": "211d021d371d0f0d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "EB2": {
-   "def": "025d215d0f4d375d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "EB3": {
-   "def": "381d1f0d2e1d2f1d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "EB4": {
-   "def": "1f4d385d2f5d2e5d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "EB5": {
-   "def": "213d023d371d3f0d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "EB6": {
+  "EF2": {
    "def": "027d217d3f4d375d",
    "categories": [
     "bank02_map32_update"
    ],
    "policy": "block",
    "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "EB7": {
-   "def": "381d3e0d2e1d2f1d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "EB8": {
-   "def": "3e4d385d2f5d2e5d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "F83": {
-   "def": "211d021d371dee1d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "F84": {
-   "def": "025d215dee1d375d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "F85": {
-   "def": "381dee1d2e1d2f1d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
-   ]
-  },
-  "F86": {
-   "def": "ee1d385d2f5d2e5d",
-   "categories": [
-    "bank02_map32_update"
-   ],
-   "policy": "block",
-   "users": [
-    "bank02:Map32UpdateTiles_q326"
+    "liftables_palette_fix.asm:$02AD0A"
    ]
   },
   "FFC": {
