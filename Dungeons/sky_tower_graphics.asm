@@ -15,15 +15,13 @@ assert read4($00E07F) == $0F1B220E, "Sky source main group changed"
 assert read4($00E0B3) == $62100161, "Sky destination main group changed"
 assert read4($00E0B7) == $0F1B260E, "Sky destination main group changed"
 assert read1($02811F) == $5D && read1($028126) == $5D, "Sky animation group changed"
-assert read1($0F9629) == $01, "Sky entrance29 main group changed"
+; Entrance $29's blockset ($08) is authored in yaze; the build only checks it.
+assert read1($0F9629) == $08, "Sky entrance29 blockset is no longer $08 (edit it in yaze)"
 
 org $00E0B3 ; @hook module=Dungeons kind=data protected_size=8 name=SkyMainGroup08
 SkyTower_MainGroup08:
   db $0A, $01, $E8, $08, $0E, $22, $1B, $0F
 assert pc() == $00E0BB, "Sky main group size changed"
-
-org $0F9629 ; @hook module=Dungeons kind=data protected_size=1 name=SkyEntrance29Graphics
-  db $08
 
 assert read4($00DD9B) == $1B220008, "Sky source secondary group changed"
 assert read4($00DDBF) == $1B26000C, "Sky destination secondary group changed"

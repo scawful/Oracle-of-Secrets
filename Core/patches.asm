@@ -75,8 +75,7 @@ endif
 ; with bit 1 ($02) set, camera Y scrolls past $1900 early, so crossing (14,36)
 ; leaves Link's Y high byte at $19 and lands him at $19DE (south wall softlock).
 if read2($0F8000+($81*2)) == $00CA
-  assert read1($0F9B81) == $22 || read1($0F9B81) == $20, "Unexpected Entrance $81 scrollquad"
-  org $0F9B81 : db $20
+  assert read1($0F9B81) == $20, "Entrance $81 scrollquad must be $20 (authored in yaze)"
 endif
 
 ; D7 (Dragon Ship) has no big-key chest: the Stalfos Knight in room $A2 (NE
