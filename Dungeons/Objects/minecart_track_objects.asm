@@ -235,6 +235,7 @@ MinecartTrack_ApplyCollision:
   BRL .stream_next
 
 .finish_layers
+  JSL ExpandedObjPlacement_StampCollision ; ASM placement lists (expanded_object_placements.asm)
   LDA.b $04 : BPL .exit_pop
   JSL ExpandedObj_ResolveAutoStop
 

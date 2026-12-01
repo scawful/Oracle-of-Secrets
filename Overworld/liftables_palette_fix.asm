@@ -144,6 +144,31 @@ org $02AD32 ; @hook module=Overworld name=Liftables_GraveyardRevealsPit kind=pat
   dw $0DD1, $0DD2, $016A, $03E0 ; open grave with pit top half
 assert pc() == $02AD42
 
+; 4b. Dig / peg / secret-hole / big-rock reveals (2026-12-01):
+;    Base ROM Tile16s $0DC9 $0DCB $0DCC $0DCD-$0DCF were reused for Toadstool art
+;    (11-30), so dug spots, hammered pegs, bombed secret holes and lifted big
+;    rocks drew $10 art and blocked Link. The vanilla defs now live in
+;    $05D3 $05D5 $0704 $070C $0932 $093B (pinned in Data/tile16_pins.json).
+;    $0DC8 (dark bush) is unreachable: Liftables_SelectBushReveal and the
+;    small/bomb dispatch hooks replace all three $0DC8 loads.
+assert read3($1BBDE3) == $0DCBA9, "Hammer peg reveal LDA #$0DCB moved"
+org $1BBDE4 ; @hook module=Overworld name=Liftables_PegReveal kind=patch expected_m=16 expected_x=16 protected_size=2
+  dw $05D5
+assert read3($1BBE58) == $0DC9A0, "Dig reveal LDY #$0DC9 moved"
+org $1BBE59 ; @hook module=Overworld name=Liftables_DigReveal kind=patch expected_m=16 expected_x=16 protected_size=2
+  dw $05D3
+; Overworld_MemorizeMap16Change skips dug ground so it is not saved; keep that.
+assert read3($0EDD45) == $0DC9C9, "MemorizeMap16Change dirt-patch CMP moved"
+org $0EDD46 ; @hook module=Overworld name=Liftables_DigNoMemorize kind=patch expected_m=16 expected_x=16 protected_size=2
+  dw $05D3
+assert read2($1BC89C) == $0DCC && read2($1BC89E) == $0212, "Overworld_SecretTileType hole moved"
+org $1BC89C ; @hook module=Overworld name=Liftables_SecretHoleReveal kind=patch expected_m=16 expected_x=16 protected_size=2
+  dw $0704 ; hole (was $0DCC)
+assert read4($02AD02) == $0DCE0DCD && read4($02AD06) == $0DD00DCF, "Map32UpdateTiles big rock imprint moved"
+org $02AD02 ; @hook module=Overworld name=Liftables_BigRockImprint kind=patch expected_m=16 expected_x=16 protected_size=6
+  dw $070C, $0932, $093B ; big rock imprint (was $0DCD-$0DCF; $0DD0 unchanged)
+assert pc() == $02AD08
+
 ; 5. Ancilla24_Gravestone ($08EE0D, 6B):
 ;    Replaces: LDA.b #$10 : JSL $0DBA84 (OAM_AllocateFromRegionB).
 ;    Syncs SP6[1..7] ($01C2..$01CE, 3BPP Sheet $81 low half) from live BG Row 6 HI

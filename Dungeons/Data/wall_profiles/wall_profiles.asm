@@ -1779,6 +1779,7 @@ pullpc
 
 ; ---- kit graphics routes (Dungeons/Data/kits/kits.asm writes the rows,
 ; palettes and sheets; Dungeons/wall_profile_selector.asm swaps them in)
+; kit d1_giant_arena [routed] profile -: room $05B slot 5 sheet $24 (kits.asm)
 ; kit d1_grotto_v6 [routed] profile d1_a3052e1d: palette $22, door_frames
 ; kit d2_tail_palace [routed] profile d2_tail_palace: expanded_palette (sync $90), door_frames
 ; kit d3_kalyxo_castle [routed] profile d3_kalyxo_castle: expanded_palette (sync $93), door_frames

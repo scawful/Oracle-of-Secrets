@@ -224,6 +224,10 @@ def _seed_vanilla_for_track_asm(rom: bytearray) -> None:
     rom[0x0083EE:0x0083F0] = bytes.fromhex("A38A")
     # $01:B19E..$01:B1A3 -> dead UNREACHABLE_01B19E preimage
     rom[0x00B19E:0x00B1A4] = bytes.fromhex("AAA907008004")
+    # $01:B1E1..$01:B1E6 -> dead UNREACHABLE_01B1E1 preimage (ExpandedObj_DrawAllObjectsBridge)
+    rom[0x00B1E1:0x00B1E7] = bytes.fromhex("AAA907008004")
+    # $01:8874..$01:8878 -> JSR RoomDraw_DrawAllObjects : STZ.b $BA (ExpandedObjPlacement hook)
+    rom[0x008874:0x008879] = bytes.fromhex("20E48864BA")
     # $01:B955..$01:B95A -> STA $B2 : DEC $00 : BNE $B8FA
     rom[0x00B955:0x00B95B] = bytes.fromhex("85B2C600D09F")
     # $01:874B -> LDA.l $298000 (fallback room object table pointer)
