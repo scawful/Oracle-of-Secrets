@@ -58,8 +58,18 @@ MANTA_DRAFT_Y = 0x7ED45C
 MANTA_DEBRIS_X = 0x7ED460
 MANTA_DEBRIS_Y = 0x7ED468
 MANTA_RIDE_STATE = 0x7ED489
+MANTA_CLOUD_PAD_X = 0x7ED48C
+MANTA_CLOUD_PAD_Y = 0x7ED48E
+MANTA_ECL_TMR = 0x7ED4B8
+MANTA_MPAT = 0x7ED4C3
+MANTA_PAD_STATE = 0x7ED4D1
 MANTA_INTRO_STEP = 0x7ED4D6
 MANTA_WITHDRAW = 0x7ED4F5
+MANTA_STANCE = 0x7ED4F6
+MANTA_STANCE_TMR = 0x7ED4F7
+MANTA_STANCE_PAL = 0x7ED4F9
+MANTA_PAD_PHASE = 0x7ED4FA
+BOSSFX_HOST_STAGE = 0x7FA3EF
 
 SKYD8_LYRA_DROP_PENDING = 0x7F5F36
 BOSSKIT_QUAKE = 0x7FF384
@@ -550,6 +560,149 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(KORL_UNLOCKED) & 0x01, 0x01)
         self.assertEqual(h.get(LINK_STATE), 0x04)
         self.assertEqual(h.get(LINK_SUBSTATE), 0x01)
+
+    def test_aggro_mother_high_low_stances_and_stagger_crash(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(CURRENT_HP, 0x20)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+
+        # Enter aggro Mother solo storm phase cleanly
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)  # !MACT_Combat
+        self._tick_boss(h, 1)  # initialize BossFx & director
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 0)
+        h.put(MANTA_STATE + 1, 5)  # Gale dead
+        h.put(MANTA_HP + 0, 3)
+        h.put(MANTA_STATE + 0, 0)  # Mother orbiting
+        h.put(MANTA_WITHDRAW, 3)
+        h.put(MANTA_MPAT, 0)  # !MPat_Glide
+        # Keep Link safely on the cloud pad, quiet other attacks so stance timer ticks cleanly
+        h.put(MANTA_ECL_TMR, 0)
+        h.put(0x7ED4B9, 250)  # Manta_EclCool
+        h.put(0x7ED4AF, 250)  # Manta_BoltCool
+        h.put(0x7ED4B6, 250)  # Manta_VortexCool
+        h.put(MANTA_TIMER + 0, 250)
+        self._put16(h, LINK_X, self._get16(h, MANTA_CLOUD_PAD_X) - 8)
+        self._put16(h, LINK_Y, self._get16(h, MANTA_CLOUD_PAD_Y) - 22)
+
+        # 1. Starts in LOW stance (warm gold, Y ~ OriginY + $98)
+        self._tick_boss(h, 40)
+        self.assertEqual(h.get(MANTA_STANCE), 0, "Aggro Mother must start in LOW stance")
+        self.assertEqual(h.get(MANTA_STANCE_PAL), 0)
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x1097, "LOW stance must show warm gold BG2 Row 5")
+        low_y = self._get16(h, MANTA_Y + 0) - 0x1200
+        self.assertTrue(142 <= low_y <= 162, f"LOW stance local Y={low_y} out of [142..162]")
+
+        # 2. Timed cycle transitions LOW -> HIGH (crimson flare, Y ~ OriginY + $56)
+        for _ in range(170):
+            h.put(0x7ED4B9, 250)
+            h.put(0x7ED4AF, 250)
+            h.put(0x7ED4B6, 250)
+            h.put(MANTA_TIMER + 0, 250)
+            self._tick_boss(h, 1)
+            if h.get(MANTA_STANCE) == 1:
+                break
+        self.assertEqual(h.get(MANTA_STANCE), 1, "Aggro Mother must rise to HIGH stance after LOW cycle")
+        self.assertEqual(h.get(MANTA_STANCE_PAL), 1)
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x0C55, "HIGH stance must load crimson-ember wing color")
+        self.assertEqual(self._get16(h, 0x7EC5B8), 0x1BBF, "HIGH stance must load blazing molten-gold eye iris")
+        self.assertEqual(self._get16(h, 0x7EC5BE), 0x7FFF, "HIGH stance must keep crisp white cloud highlight")
+
+        # Let her finish climbing to HIGH altitude
+        for _ in range(35):
+            h.put(0x7ED4B9, 250)
+            h.put(0x7ED4AF, 250)
+            h.put(0x7ED4B6, 250)
+            h.put(MANTA_TIMER + 0, 250)
+            self._tick_boss(h, 1)
+        high_y = self._get16(h, MANTA_Y + 0) - 0x1200
+        self.assertTrue(78 <= high_y <= 94, f"HIGH stance local Y={high_y} out of [78..94] (clear of HUD & pad)")
+
+        # 3. Stance countdown pauses while Mirror Light is active
+        tmr_before = self._get16(h, MANTA_STANCE_TMR)
+        h.put(MANTA_ECL_TMR, 40)
+        self._tick_boss(h, 10)
+        self.assertEqual(self._get16(h, MANTA_STANCE_TMR), tmr_before, "Stance timer must pause during Mirror Light")
+        h.put(MANTA_ECL_TMR, 0)
+
+        # 4. Stagger from HIGH crashes straight down to LOW (warm gold, Y ~ 152)
+        h.put(MANTA_PUFF_MASK + 0, 0)
+        h.put(MANTA_STATE + 0, 2)  # !MState_Staggered
+        h.put(MANTA_TIMER + 0, 200)
+        self._tick_boss(h, 25)
+        self.assertEqual(h.get(MANTA_STANCE), 0, "Stagger from HIGH must crash Mother to LOW stance")
+        self.assertEqual(h.get(MANTA_STANCE_PAL), 0)
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x1097, "Crash to LOW must restore warm gold BG2 Row 5")
+        crash_y = self._get16(h, MANTA_Y + 0) - 0x1200
+        self.assertTrue(146 <= crash_y <= 158, f"Stagger crash local Y={crash_y} must settle at LOW deck ~152")
+
+    def test_cloud_pad_continuous_wave_drift_carry_and_light_stall(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(CURRENT_HP, 0x20)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)  # HostStage = 1 (calm)
+        self.assertEqual(h.get(BOSSFX_HOST_STAGE), 1)
+        # Put Link squarely on the cloud pad
+        px0 = self._get16(h, MANTA_CLOUD_PAD_X)
+        py0 = self._get16(h, MANTA_CLOUD_PAD_Y)
+        self._put16(h, LINK_X, px0 - 8)
+        self._put16(h, LINK_Y, py0 - 22)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(MANTA_RIDE_STATE), 3, "Link must stand on the cloud pad")
+
+        # 1. Calm continuous drift (520 frames): never vanishes, <= 1 px/f step, carries Link every frame
+        xs, ys = [], []
+        prev_x = self._get16(h, MANTA_CLOUD_PAD_X)
+        prev_y = self._get16(h, MANTA_CLOUD_PAD_Y)
+        for _ in range(520):
+            h.put(MANTA_ECL_TMR, 0)
+            h.put(0x7ED4B9, 250)  # keep Mirror Light off during drift sweep
+            h.put(MANTA_TIMER + 0, 250)
+            h.put(MANTA_TIMER + 1, 250)
+            self._tick_boss(h, 1)
+            self.assertEqual(h.get(MANTA_PAD_STATE), 0, "Drifting cloud pad must never fade or vanish")
+            self.assertEqual(h.get(MANTA_RIDE_STATE), 3, "Drifting cloud pad must carry Link without dropping him")
+            nx = self._get16(h, MANTA_CLOUD_PAD_X)
+            ny = self._get16(h, MANTA_CLOUD_PAD_Y)
+            self.assertLessEqual(abs(nx - prev_x), 1, f"Pad X stepped >1 px/f ({prev_x}->{nx})")
+            self.assertLessEqual(abs(ny - prev_y), 1, f"Pad Y stepped >1 px/f ({prev_y}->{ny})")
+            xs.append(nx - 0x0C00)
+            ys.append(ny - 0x1200)
+            prev_x, prev_y = nx, ny
+        self.assertLessEqual(min(xs), 68, f"Pad must sweep left side (min X={min(xs)})")
+        self.assertGreaterEqual(max(xs), 188, f"Pad must sweep right side (max X={max(xs)})")
+        self.assertTrue(160 <= min(ys) and max(ys) <= 172, f"Pad wave Y={min(ys)}..{max(ys)} out of [160..172]")
+
+        # 2. Mirror Light active: pad stalls dead-still so shield holds steady
+        h.put(MANTA_ECL_TMR, 40)
+        stall_x = self._get16(h, MANTA_CLOUD_PAD_X)
+        stall_y = self._get16(h, MANTA_CLOUD_PAD_Y)
+        self._tick_boss(h, 15)
+        self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_X), stall_x, "Pad X must stall during Mirror Light")
+        self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_Y), stall_y, "Pad Y must stall during Mirror Light")
+        self.assertEqual(h.get(MANTA_RIDE_STATE), 3)
 
 
 if __name__ == "__main__":

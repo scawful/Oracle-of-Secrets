@@ -6130,15 +6130,15 @@
     },
     {
       "id": "twin_cloud_mantas_wram_7ed400",
-      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4D7)",
+      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4FB)",
       "space": "wram",
       "base": 8311808,
-      "size": 216,
+      "size": 252,
       "status": "shared",
       "condition": {
         "DISABLE_SPRITES": 0
       },
-      "lifetime": "Volatile 181-byte WRAM block inside UNUSED_7EC900 strictly after MirrorLight_HdmaTableEnd ($7ED400) and strictly below $7EE000.",
+      "lifetime": "Volatile 252-byte WRAM block inside UNUSED_7EC900 strictly after MirrorLight_HdmaTableEnd ($7ED400) and strictly below $7EE000.",
       "reset": "Zero-initialized by Manta_InitArenaAndTwins on Room $0096 boss prep ($7ED400-$7ED47F); storm-strike bytes $7ED4AE-$7ED4B4 by Manta_FxCombat_Long on the first combat frame.",
       "save": "Volatile WRAM; blowout completion persists in SkyQuestFlags ($7EF484) and boss defeat in room flags.",
       "provenance": [
