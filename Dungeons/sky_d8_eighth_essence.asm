@@ -36,7 +36,7 @@
 !SkyD8_FaroreAux1    = $03   ; Farore Aux1 OBJ5 palette
 !SkyD8_EssenceHintMsg = $013B ; Existing Fortress barrier line pending final text
 !SkyD8_PlungePhase   = $04   ; SkyD8_RingPhase after the speech: cloud breaks, Link falls
-!SkyD8_PlungeFrames  = 96    ; plunge length; stage 8 (exit to Lyra Sea $A4) follows
+!SkyD8_PlungeFrames  = 64    ; crisp plunge length; stage 8 (exit to Lyra Sea $A4) follows
 !SkyD8_CloudPieces   = 12    ; 16x16 pieces in SkyD8_Cloud* tables (Region B holds 12: at the cap)
 SkyD8_Bank00RTL      = $00E33A
 if not(defined("SKYD8_LYRA_DROP_DEFINED"))
@@ -51,6 +51,17 @@ assert read1($00DEFF) == $AE, "SkyD8 Graphics_IncrementalVRAMUpload moved"
 assert read2($1BECC5) == $31C2, "SkyD8 Palettes_Load_SpriteAux1 moved"
 assert read1($0DBA80) == $A0, "SkyD8 SpriteDraw_AllocateOAMFromRegionA moved"
 assert read1($05E219) == $8D, "SkyD8 Sprite_ShowMessageUnconditional moved"
+
+; Module10_00_OpenIris ($029AE6): JSL IrisSpotlight_open ($00F295).
+; Intercepts D8 sky plunge arrival into OW $A4 to skip iris + water-walk and launch choreography.
+if read4($029AE6) != $00000000
+  assert read4($029AE6) == $00F29522, "Module10_00_OpenIris JSL IrisSpotlight_open moved"
+endif
+pushpc
+org $029AE6 ; @hook module=Dungeons name=SkyD8_Module10OpenGate kind=jsl target=SkyD8_Module10OpenGate expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
+  JSL SkyD8_Module10OpenGate
+assert pc() == $029AEA
+pullpc
 
 pushpc
 org $6AE000
@@ -375,15 +386,11 @@ SkyD8_EssenceDraw:
   LDA.b $10 : CMP.b #$07 : BNE .p4_draw
   LDA.b $11 : BNE .p4_draw
   LDA.l SkyD8_RingTimer : BNE .p4_tick
-    if !DISABLE_SPRITES == 0
-    JSL SkyD8_PlungeInit                ; d8_boss_ground.asm (bank $6B)
-    endif
+    JSR SkyD8_PlungeInit_6A
   .p4_tick
   LDA.l SkyD8_RingTimer : CMP.b #!SkyD8_PlungeFrames : BCS .p4_draw
     INC : STA.l SkyD8_RingTimer
-    if !DISABLE_SPRITES == 0
-    JSL SkyD8_PlungeStep                ; d8_boss_ground.asm (bank $6B)
-    endif
+    JSR SkyD8_PlungeStep_6A
   .p4_draw
   ; The cloud stays where Link stood (Manta_IslandX/Y), not under the falling Link.
   REP #$20
@@ -602,18 +609,17 @@ SkyD8_EssPal6:
 ; in Region B OAM slots 0..7 beneath Link's boots (($00,$01), ($02,$03)). M/X=8, DBR=$00.
 SkyD8_DrawSanctuaryCloud:
 {
-  ; Phase 4: pieces drift outward by $0A px and flicker out past 12 px.
+  ; Phase 4: pieces burst outward radially right away and fully dissolve by t=24.
   REP #$20 : STZ.b $0A : SEP #$20
   LDA.l SkyD8_RingPhase : CMP.b #!SkyD8_PlungePhase : BNE .spread_ok
-    LDA.l SkyD8_RingTimer : SEC : SBC.b #$08 : BCC .spread_ok
-    LSR : STA.b $0A
-    CMP.b #$28 : BCC .spread_ok
-      RTS                               ; fully dissolved
+    LDA.l SkyD8_RingTimer : ASL A : STA.b $0A
+    CMP.b #48 : BCC .spread_ok
+      RTS                               ; fully dissolved (zero lingering stubs)
   .spread_ok
   LDY.b #$00
   .loop
-    LDA.b $0A : CMP.b #$0C : BCC .draw_piece
-      TYA : EOR.b $1A : LSR : BCS .next ; dissolve flicker
+    LDA.b $0A : CMP.b #24 : BCC .draw_piece
+      TYA : EOR.b $1A : LSR : BCS .next ; dissolve flicker t=12..23
     .draw_piece
     PHY
     REP #$20
@@ -654,16 +660,97 @@ SkyD8_CloudProps:
   db $27, $27, $67, $67
   db $27, $27, $67, $67
 
+; ------------------------------------------------------------------------------
+; Bank $6A Room $0096 Plunge Sequence (64 frames, hides BG1 crystal, $13: 15->0)
+; ------------------------------------------------------------------------------
+
+; JSR from SkyD8_EssenceDraw .phase4 on frame 0. Entry/Exit: M=8, X=8, DBR=$00.
+SkyD8_PlungeInit_6A:
+{
+  LDA.b $99 : STA.l SkyD8_Saved99
+  LDA.b $9A : STA.l SkyD8_Saved9A
+  LDA.b $9C : STA.l SkyD8_Saved9C
+  LDA.b $9D : STA.l SkyD8_Saved9D
+  LDA.b $9E : STA.l SkyD8_Saved9E
+  LDA.b #$01 : STA.l SkyD8_FlashSaved
+  STA.w $02E4                           ; freeze player input through the plunge
+  ; Hide BG1 crystal layer (both main $1C and subscreen $1D) so no crystal ghost lingers during the fall.
+  LDA.b $1C : AND.b #$FE : STA.b $1C
+  STZ.b $1D
+  ; Floor Link's 4 collision columns in $7F2000/$7F3000 so Link never hits a room wall falling.
+  REP #$30
+  LDA.b $22 : CLC : ADC.w #$0008 : AND.w #$01FF
+  LSR #3 : DEC #2 : AND.w #$003F : TAX
+  LDY.w #$0040
+  .row
+    LDA.w #$0000
+    STA.l $7F2000, X : STA.l $7F2002, X
+    STA.l $7F3000, X : STA.l $7F3002, X
+    TXA : CLC : ADC.w #$0040 : TAX
+    DEY : BNE .row
+  SEP #$30
+  RTS
+}
+
+; JSR from SkyD8_EssenceDraw .phase4 on timer 1..64. Entry/Exit: M=8, X=8, DBR=$00.
+;   t  0..23  Sanctuary Cloud bursts outward and fully dissolves (SkyD8_DrawSanctuaryCloud)
+;   t  8..44  Link leaps (SFX2.20) and tumbles down (vy 1..6 px/f), hiding past screen Y 200
+;   t 20..51  Black backdrop deepens into Lyra Sea ocean blue
+;   t 48..63  Smooth brightness ramp $13: 15 -> 0 (reaches true black before Stage 8 exit)
+SkyD8_PlungeStep_6A:
+{
+  LDA.l SkyD8_RingTimer
+  CMP.b #8 : BCC .color
+  BNE .fall
+    LDA.b #$20 : STA.w $012E            ; SFX2.20 leap
+  .fall
+  LDA.l SkyD8_RingTimer : SEC : SBC.b #8 : LSR #2 : INC
+  CMP.b #$06 : BCC + : LDA.b #$06 : +
+  REP #$20
+  AND.w #$00FF : CLC : ADC.b $20 : STA.b $20
+  SEC : SBC.b $E8 : CMP.w #200
+  SEP #$20
+  BCC .tumble
+    LDA.b #$0C : STA.b $4B              ; hide Link cleanly below bottom of frame
+  .tumble
+  LDA.l SkyD8_RingTimer : LSR #2 : AND.b #$03 : TAX
+  LDA.l SkyD8_TumbleDir_6A, X : STA.b $2F
+
+  .color
+  LDA.l SkyD8_RingTimer : SEC : SBC.b #20 : BCC .bright
+  CMP.b #$1F : BCC + : LDA.b #$1F : +
+  PHA
+  LDA.l SkyD8_Saved99 : AND.b #$FD : STA.b $99
+  LDA.b #$20 : STA.b $9A                ; add fixed color to backdrop only
+  LDA.b #$20 : STA.b $9C                ; red = 0
+  PLA
+  PHA : LSR #2 : ORA.b #$40 : STA.b $9D ; green = k/4
+  PLA : ORA.b #$80 : STA.b $9E          ; blue = k
+
+  .bright
+  LDA.l SkyD8_RingTimer : CMP.b #48 : BCC .done
+  LDA.b #63 : SEC : SBC.l SkyD8_RingTimer
+  BCS + : LDA.b #$00 : +
+  CMP.b #$10 : BCC + : LDA.b #$0F : +
+  STA.b $13
+  .done
+  RTS
+}
+
+SkyD8_TumbleDir_6A:
+  db $02, $04, $00, $06                 ; down, left, up, right
+
 ; Entry from SkyD8_BossExit ($00F959) for Sky Room $0096 (M=8, X=8).
 ; Seeds the native Module08 exit cache ($7EC140-$7EC171) for Lyra Sea OW $A4
-; tile (14,25) = world ($08E0,$0990), arms SkyD8_LyraDropPending for
-; KORL_FrameTick to catch Link aboard King of Red Lions, sets unused exit room
-; $017F (>= $0124 so LoadCachedEntranceProperties runs cleanly), and continues
-; into vanilla Crystal exit fade (Module $16 -> Module $08) via $00F96A.
+; tile (14,25) = world ($08E0,$0990), arms SkyD8_LyraDropPending = $A4,
+; performs instant full heart/magic refill, and enters Module $16 sub $04
+; ($13=$01 -> 1-frame native teardown via Module16_04_FadeAndEnd -> Module $08),
+; eliminating the 115-frame dark spin wait of Module $16 sub $00..$03.
 SkyD8_LyraSeaDropExit:
 {
   PHP : PHB
   SEP #$30
+  PEA $0000 : PLB : PLB
   LDA.b #$A4 : STA.l SkyD8_LyraDropPending
   REP #$30
   LDX.w #$0030
@@ -676,10 +763,20 @@ SkyD8_LyraSeaDropExit:
   SEP #$30
   LDA.b #$7F : STA.b $A0
   LDA.b #$01 : STA.b $A1
+  ; Instant full heart & magic refill (replaces slow Module16_01/02 refill ticks).
+  LDA.l $7EF36C : STA.l $7EF36D
+  LDA.b #$80    : STA.l $7EF36E
+  STZ.b $3A : STZ.b $3C : STZ.w $0372 : STZ.w $03EF
+  LDA.b #$F1 : STA.w $012C : STA.w $0130 ; smooth dungeon music fade
+  ; Enter Module $16 sub $04 ($13=1): next frame runs Module16_04_FadeAndEnd
+  ; (Palette_RevertTranslucencySwap + EnableForceBlank + Module $08) in 1 frame!
+  LDA.b #$16 : STA.b $10
+  LDA.b #$08 : STA.w $010C
+  LDA.b #$04 : STA.b $11
+  STZ.b $B0
+  LDA.b #$01 : STA.b $13
   PLB : PLP
-  LDX.b #$04
-  LDA.b #$7F
-  JML $00F96A
+  RTL
 }
 
 ; Native $32-byte exit cache consumed by LoadCachedEntranceProperties ($02E5D4)
@@ -696,221 +793,6 @@ SkyD8_LyraDrop_Cache:
   dw $0000                      ; Unused cache word
   dw $0000, $0000, $0000, $0000 ; Fresh scroll modifiers
 assert pc()-SkyD8_LyraDrop_Cache == $32
-
-; ------------------------------------------------------------------------------
-; OW $A4 Post-D8 Victory Finale: Cloud-Rider Loomi Flies Farore Down to KORL
-; ------------------------------------------------------------------------------
-
-; JSL from KORL_FrameTick right when KORL_Mount catches Link on Lyra Sea OW $A4.
-; Entry: M=8, X=8. Exits: M=8, X=8.
-SkyD8_LyraLoomiDropInit:
-{
-  PHB : PHX : PHY
-  PEA $0000 : PLB : PLB
-
-  ; Decompress Farore sheet $55 -> $7E7800, convert -> $7F1800 (OBJ Slot 3: tiles $C0..$FF)
-  STZ.b $00
-  LDA.b #$78 : STA.b $01
-  LDA.b #$7E : STA.b $02
-  LDY.b #!SkyD8_FaroreSheet
-  PHK : PEA.w .decoded-1
-  PEA.w SkyD8_Bank00RTL-1
-  JML $00E772
-  .decoded
-
-  LDA.b #$7E : STA.b $02 : STA.b $05
-  REP #$31
-  LDA.w #$7800 : LDX.w #$1800 : LDY.w #$0040
-  PHK : PEA.w .converted-1
-  PEA.w SkyD8_Bank00RTL-1
-  JML $00DFB8
-  .converted
-
-  ; Overlay Cloud-Rider Loomi ($C0/$D0) & White Cloud ($C2/$D2) into Slot 3 ($7F1800)
-  REP #$30
-  LDX.w #$007E
-  .copy_gfx
-    LDA.l SkyD8_LoomiDrop4bpp, X     : STA.l $7F1800, X
-    LDA.l SkyD8_LoomiDrop4bpp+$80, X : STA.l $7F1A00, X
-    DEX : DEX : BPL .copy_gfx
-  SEP #$30
-
-  ; Load Farore Aux1 palette $03 -> OBJ SP-5 ($7EC4A2/$7EC6A2) cleanly
-  LDA.w $0AAD : PHA
-  LDA.w $0AA8 : PHA
-  LDA.w $0AA9 : PHA
-  LDA.b #!SkyD8_FaroreAux1 : STA.w $0AAD
-  STZ.w $0AA8
-  STZ.w $0AA9
-  JSL $1BECC5
-  PLA : STA.w $0AA9
-  PLA : STA.w $0AA8
-  PLA : STA.w $0AAD
-
-  ; Load authentic Loomi emerald (SP-6: $7EC4C0/$7EC6C0) & cloud (SP-4: $7EC480/$7EC680)
-  REP #$30
-  LDX.w #$001E
-  .copy_pal
-    LDA.l SkyD8_LoomiSp5Pal, X
-    STA.l $7EC4C0, X
-    STA.l $7EC6C0, X
-    LDA.l SkyD8_LoomiCloudPal, X
-    STA.l $7EC480, X
-    STA.l $7EC680, X
-    DEX : DEX : BPL .copy_pal
-  SEP #$30
-  INC.b $15
-
-  LDA.b #$0C : STA.w $0412
-  LDA.b #!SkyD8_FaroreSheet : STA.l LASTSPRSET3
-  LDA.b #$78 : STA.l SkyD8_LoomiDropTmr ; 120-frame descent & departure arc
-
-  PLY : PLX : PLB
-  RTL
-}
-
-; JSL from KORL_FrameTick while SkyD8_LoomiDropTmr != 0 on OW $A4.
-; Entry/Exit: M=8, X=8. Ticks incremental $5800 VRAM upload ($0412) & countdown.
-SkyD8_LyraLoomiDropTick:
-{
-  LDA.w $0412 : CMP.b #$0C : BCC .no_vram
-  CMP.b #$10 : BCS .no_vram
-  LDA.b $16 : ORA.b $14 : BNE .no_vram
-    PHX
-    JSL $00DEFF
-    PLX
-  .no_vram
-  LDA.l SkyD8_LoomiDropTmr : BEQ .done
-    CMP.b #46 : BNE +
-      LDA.b #$2B : STA.w $012E          ; Cheerful arrival sparkle when Farore sets down
-    +
-    DEC : STA.l SkyD8_LoomiDropTmr
-  .done
-  RTL
-}
-
-; JSL from KORL_DrawPlayerOam_Long right before .clear_unused.
-; Entry/Exit: M=8, X=16, DBR=$00, Y = $0800 OAM cursor, DP $00/$02 = Link screen X/Y.
-SkyD8_DrawLyraLoomiDrop:
-{
-  LDA.w $0412 : CMP.b #$10 : BCS + : RTL : +
-  LDA.l SkyD8_LoomiDropTmr : BNE + : RTL : +
-
-  PHY
-  ; Phase B (119..45): Loomi & Farore descend together to (LinkX+20, LinkY-4)
-  ; Phase C (44..1):  Farore rests beside Link on the waves; Loomi soars back up!
-  PHA                                   ; push raw timer
-  CMP.b #45 : BCC .departing
-    SEC : SBC.b #45                     ; 0..74 above KORL
-    REP #$20
-    AND.w #$00FF : ASL A                ; 0..148 px above landing
-    STA.b $0A                           ; Farore Y offset above landing
-    STA.b $0C                           ; Loomi Y offset above landing
-    BRA .offsets_ready
-
-  .departing
-  LDA.b #45 : SEC : SBC 1,S             ; 1..44 departure
-  REP #$20
-  AND.w #$00FF
-  STA.b $0A : ASL A : CLC : ADC.b $0A   ; 3*(45-tmr) soar speed
-  STA.b $0C                           ; Loomi rises upward
-  LDA.w #$0000 : STA.b $0A              ; Farore stays landed beside KORL!
-
-  .offsets_ready
-  ; Common landing anchor: X_base = LinkScreenX + 20, Y_base = LinkScreenY
-  LDA.b $00 : CLC : ADC.w #20 : STA.b $0E
-  SEP #$20
-  PLA                                   ; discard timer
-  LDY.w #$01FC
-
-  ; Emit back-to-front (DEY #4 -> lower OAM slot draws IN FRONT):
-  ; 1. Cumulus Cloud Left Puff ($C2, SP-4 $39) under Farore
-  REP #$20
-  LDA.b $0E : INC : STA.b $04
-  LDA.b $02 : SEC : SBC.w #$0002 : SEC : SBC.b $0C : STA.b $06
-  SEP #$20
-  LDA.b #$C2 : STA.b $08
-  LDA.b #$39 : STA.b $09
-  JSR .emit16
-
-  ; 2. Cumulus Cloud Right Puff ($C2, SP-4 H-flip $79) under Loomi
-  REP #$20
-  LDA.b $0E : CLC : ADC.w #13 : STA.b $04
-  LDA.b $02 : SEC : SBC.w #$0002 : SEC : SBC.b $0C : STA.b $06
-  SEP #$20
-  LDA.b #$C2 : STA.b $08
-  LDA.b #$79 : STA.b $09
-  JSR .emit16
-
-  ; 3. Farore Lower ($EA, SP-5 $3B) at (X_base, LinkY - 1 - FaroreUp)
-  REP #$20
-  LDA.b $0E : STA.b $04
-  LDA.b $02 : DEC : SEC : SBC.b $0A : STA.b $06
-  SEP #$20
-  LDA.b #$EA : STA.b $08
-  LDA.b #$3B : STA.b $09
-  JSR .emit16
-
-  ; 4. Farore Upper ($E8, SP-5 $3B) at (X_base, LinkY - 13 - FaroreUp)
-  REP #$20
-  LDA.b $0E : STA.b $04
-  LDA.b $02 : SEC : SBC.w #13 : SEC : SBC.b $0A : STA.b $06
-  SEP #$20
-  LDA.b #$E8 : STA.b $08
-  LDA.b #$3B : STA.b $09
-  JSR .emit16
-
-  ; 5. Cloud-Rider Loomi ($C0, SP-6 $3D) LAST (frontmost slot, unobstructed face)
-  REP #$20
-  LDA.b $0E : CLC : ADC.w #15 : STA.b $04
-  LDA.b $02 : SEC : SBC.w #16 : SEC : SBC.b $0C : STA.b $06
-  SEP #$20
-  LDA.b #$C0 : STA.b $08
-  LDA.b #$3D : STA.b $09
-  JSR .emit16
-  PLY
-  RTL
-
-  ; Emits one 16x16 OAM entry by scanning downward from Y ($01FC..$0100) for an unused
-  ; $F0 slot so all 4 sprites render without colliding with KORL's 9 OAM slots. Returns M=8, X=16.
-  .emit16
-  .find_slot
-  CPY.w #$0100 : BCC .skip_slot
-  LDA.w $0801, Y : CMP.b #$F0 : BEQ .slot_ok
-    DEY #4
-    BRA .find_slot
-  .slot_ok
-  REP #$20
-  LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .skip_slot
-  LDA.b $04 : CMP.w #$0100 : BCC .x_ok
-  CMP.w #$FFF1 : BCC .skip_slot
-    LDA.w #$0003 : BRA .do_write
-  .x_ok
-    LDA.w #$0002
-  .do_write
-  PHA                                   ; push 16-bit ext byte ($02 or $03)
-  SEP #$20
-  LDA.b $04 : STA.w $0800, Y
-  LDA.b $06 : STA.w $0801, Y
-  LDA.b $08 : STA.w $0802, Y
-  LDA.b $09 : STA.w $0803, Y
-  REP #$20
-  TYA : LSR #2 : TAX
-  SEP #$20
-  PLA : STA.w $0A20, X : PLA            ; low byte stored, pull high byte cleanly!
-  DEY #4
-  RTS
-  .skip_slot
-  SEP #$20
-  RTS
-}
-
-SkyD8_LoomiDrop4bpp:
-  incbin "Data/graphics/sprites/sky_d8_loomi_drop.4bpp"
-SkyD8_LoomiSp5Pal:
-  incbin "Data/graphics/sprites/gF7_loomi_sp5_green.pal"
-SkyD8_LoomiCloudPal:
-  incbin "Data/graphics/sprites/gF7_loomi_sp2_cloud.pal"
 
 SkyD8_SanctCloudTop:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $03, $01
@@ -978,4 +860,549 @@ SkyD8_SanctCloudPal:
 SkyD8_EssenceEnd:
 print "Bank6A SkyD8 8th Essence End:    ", pc, " (used ", dec(SkyD8_EssenceEnd-SkyD8_EssenceStart), " B / 4096 B)"
 assert pc() <= $6AF000, "Bank $6A SkyD8 8th Essence exceeded $6AE000-$6AEFFF"
+
+; ------------------------------------------------------------------------------
+; OW $A4 Post-D8 Victory Finale: Link Sky-Drop -> KoRL Left Sail-In -> Solo Farore
+; Lives strictly in Bank $6A tail ($6AF800..$6AFFFF, 2048 B, past OOST $6AF000..$6AF7FF).
+; ------------------------------------------------------------------------------
+org $6AF800 ; @manifest-org-bank=$6A
+SkyD8_LyraArriveStart:
+
+; Hook at Module10_00_OpenIris ($029AE6, replaces JSL IrisSpotlight_open).
+; Entry: M=8, X=8. Passthrough to $00F295 unless arriving from D8 sky plunge on OW $A4.
+; When intercepted: skips 36f iris + 16f walk-on-water, starts Lyra Sea ambiance & music,
+; clears hostile OW $A4 sprites, enters Module $09 sub $00 ($11=$FF -> INC $11 = $00),
+; and starts Stage 1 of the OW $A4 arrival choreography at brightness 0.
+SkyD8_Module10OpenGate:
+{
+  LDA.l SkyD8_LyraDropPending : CMP.b #$A4 : BNE .vanilla
+  LDA.b $1B : BNE .vanilla
+  LDA.b $8A : CMP.b #$A4 : BEQ .intercept
+.vanilla
+  JML $00F295
+
+.intercept
+  PHB : PHX : PHY
+  PEA $0000 : PLB : PLB
+  LDA.b #$00 : STA.l SkyD8_LyraDropPending
+  ; Neutral COLDATA & clear iris HDMA/windows (preserve $99/$9A Lyra Sea water color math).
+  LDA.b #$20 : STA.b $9C
+  LDA.b #$40 : STA.b $9D
+  LDA.b #$80 : STA.b $9E
+  STZ.b $96 : STZ.b $97 : STZ.b $98
+  STZ.b $1E : STZ.b $1F : STZ.b $9B
+  STZ.w $420C : STZ.w $03EF : STZ.w $069A
+  ; Start Lyra Sea OW $A4 ambiance & queued music (matches Overworld/music_cache.asm $00F401).
+  LDX.b $8A
+  if defined("OverworldMusicCache")
+    LDA.l !OverworldMusicCache, X
+  else
+    LDA.l $7EC900, X
+  endif
+  LSR #4 : STA.w $012D
+  LDA.w $0132 : CMP.b #$FF : BEQ .no_song
+    STA.w $012C
+.no_song
+  ; Clear all 16 OW sprite slots so no hostile enemy spawns onto the ending.
+  LDX.b #$0F
+.clr_spr
+    STZ.w $0DD0, X
+    DEX : BPL .clr_spr
+  ; Hide Link above top of screen in full-body pose ($5D=0, $24=116) ready to plunge.
+  STZ.b $13                             ; dark frame 0 -> Stage 1 fades in cleanly 0..15
+  LDA.b #$03 : STA.b $30
+  LDA.b #$0C : STA.b $4B
+  STZ.b $5D : STZ.w $0345
+  LDA.b #$02 : STA.b $2F
+  LDA.b #116 : STA.b $24
+  STZ.b $25
+  LDA.b #$01 : STA.w $02E4 : STA.l InCutScene
+  JSL SkyD8_LyraArriveInit
+  ; Enter Module $09 sub $00 directly AFTER Sheet $55 decompress ($029AEA runs INC $11 -> $00).
+  LDA.b #$09 : STA.b $10
+  LDA.b #$FF : STA.b $11
+  STZ.b $B0
+  PLY : PLX : PLB
+  RTL
+}
+
+; Shared helper: loads unmodified Farore Sheet $55 into Slot 3 staging ($7F1800) and
+; loads Farore Aux1 palette $03 into OBJ SP-5 target+live ($7EC4A0/$7EC6A0).
+; NEVER touches SP-4 (native water splashes) or SP-6 or Slot 3 tiles $C0..$DF (KoRL hull).
+; Entry/Exit: M=8, X=8, DBR=$00.
+SkyD8_LoadFaroreSheet55:
+{
+  STZ.b $00
+  LDA.b #$78 : STA.b $01
+  LDA.b #$7E : STA.b $02
+  LDY.b #!SkyD8_FaroreSheet
+  PHK : PEA.w .decoded-1
+  PEA.w SkyD8_Bank00RTL-1
+  JML $00E772
+  .decoded
+
+  LDA.b #$7E : STA.b $02 : STA.b $05
+  REP #$31
+  LDA.w #$7800 : LDX.w #$1800 : LDY.w #$0040
+  PHK : PEA.w .converted-1
+  PEA.w SkyD8_Bank00RTL-1
+  JML $00DFB8
+  .converted
+
+  ; Load Farore Aux1 palette $03 -> OBJ SP-5 target ($7EC4A2) and copy live ($7EC6A0..$7EC6BF).
+  SEP #$30
+  LDA.w $0AAD : PHA
+  LDA.w $0AA8 : PHA
+  LDA.w $0AA9 : PHA
+  LDA.b #!SkyD8_FaroreAux1 : STA.w $0AAD
+  STZ.w $0AA8
+  STZ.w $0AA9
+  JSL $1BECC5
+  PLA : STA.w $0AA9
+  PLA : STA.w $0AA8
+  PLA : STA.w $0AAD
+
+  REP #$30
+  LDX.w #$001E
+  .copy_sp5_live
+    LDA.l $7EC4A0, X : STA.l $7EC6A0, X
+    DEX #2 : BPL .copy_sp5_live
+  SEP #$30
+  INC.b $15
+
+  LDA.b #$0C : STA.w $0412
+  LDA.b #!SkyD8_FaroreSheet : STA.l LASTSPRSET3
+  RTS
+}
+
+; Initializes full 4-stage OW $A4 arrival choreography (called from SkyD8_Module10OpenGate).
+; Entry/Exit: M=8, X=8.
+SkyD8_LyraArriveInit:
+{
+  PHB : PHX : PHY
+  PEA $0000 : PLB : PLB
+  JSR SkyD8_LoadFaroreSheet55
+  LDA.b #$01 : STA.l SkyD8_ArriveStage
+  LDA.b #$00 : STA.l SkyD8_ArriveTmr : STA.l SkyD8_FaroreSway
+  LDA.b #116 : STA.l SkyD8_LinkDropY
+  REP #$20
+  LDA.w #$FF60 : STA.l SkyD8_BoatOffX   ; -160 px (fully off-screen LEFT)
+  SEP #$20
+  LDA.b #160 : STA.l SkyD8_FaroreOffY   ; 160 px above landing (off-screen TOP)
+  LDA.b #$FF : STA.l SkyD8_LoomiDropTmr ; compat busy flag for QA drivers
+  PLY : PLX : PLB
+  RTL
+}
+
+; Legacy compat entry (if KORL_FrameTick caught SkyD8_LyraDropPending directly without Module10):
+; launches clean Stage 3 solo-Farore descent onto already-mounted KoRL with ZERO SP-4 clobber.
+; Entry/Exit: M=8, X=8.
+SkyD8_LyraLoomiDropInit:
+{
+  PHB : PHX : PHY
+  PEA $0000 : PLB : PLB
+  JSR SkyD8_LoadFaroreSheet55
+  LDA.b #$03 : STA.l SkyD8_ArriveStage
+  LDA.b #$00 : STA.l SkyD8_ArriveTmr : STA.l SkyD8_LinkDropY : STA.l SkyD8_FaroreSway
+  LDA.b #148 : STA.l SkyD8_FaroreOffY
+  LDA.b #$FF : STA.l SkyD8_LoomiDropTmr
+  PLY : PLX : PLB
+  RTL
+}
+
+; Per-frame OW $A4 arrival choreography driver (called from KORL_FrameTick).
+; Entry: M=8, X=8, DBR=$00.
+; Exit:  M=8, X=8, DBR=$00; A = KORL action code:
+;   0 = no KORL action
+;   1 = pre-arm approaching empty KoRL hull at LinkX + BoatOffX (Stage 1, once $0412 >= $10)
+;   2 = update approaching empty KoRL hull anchor X = LinkX + BoatOffX (Stage 2)
+;   3 = boat reached Link -> unlock, clear anchor, face right, call KORL_Mount (Stage 2->3)
+SkyD8_LyraArriveTick:
+SkyD8_LyraLoomiDropTick:
+{
+  ; Finish Sheet $55 incremental VRAM upload ($0412 = $0C..$0F -> $5C00..$5FFF).
+  LDA.w $0412 : CMP.b #$0C : BCC .no_vram
+  CMP.b #$10 : BCS .no_vram
+  LDA.b $16 : ORA.b $14 : BNE .no_vram
+    PHX
+    JSL $00DEFF
+    PLX
+  .no_vram
+
+  LDA.l SkyD8_ArriveStage
+  BEQ .idle_ret
+  CMP.b #$01 : BEQ .stage1
+  CMP.b #$02 : BEQ .stage2_jmp
+  CMP.b #$03 : BEQ .stage3_jmp
+  JMP .stage4
+.stage2_jmp
+  JMP .stage2
+.stage3_jmp
+  JMP .stage3
+.idle_ret
+  LDA.b #$00
+  RTL
+
+  ; --- Stage 1 (56f): Fade-in 0..15 + Link sky drop 116->0 + Splash! + Water bob ---
+  .stage1
+  LDA.l SkyD8_ArriveTmr
+  CMP.b #$0F : BCC + : LDA.b #$0F : +
+  STA.b $13
+
+  ; Wait until t=14 so Lyra Sea fades in cleanly before Link enters from top of viewport.
+  LDA.l SkyD8_ArriveTmr : CMP.b #14 : BCC .s1_pre_drop
+  BNE .s1_falling
+    STZ.b $4B                           ; show full-body Link at top edge (Y = 4)
+  .s1_falling
+  LDA.l SkyD8_LinkDropY : BEQ .s1_after_drop
+    ; Gravity acceleration: vy = min(2 + ((t - 14) >> 2), 7)
+    LDA.l SkyD8_ArriveTmr : SEC : SBC.b #14 : LSR #2 : CLC : ADC.b #$02
+    CMP.b #$07 : BCC + : LDA.b #$07 : +
+    STA.b $00
+    LDA.l SkyD8_LinkDropY : SEC : SBC.b $00
+    BCC .s1_splash : BEQ .s1_splash
+      STA.l SkyD8_LinkDropY
+      STA.b $24 : STZ.b $25
+      LDA.l SkyD8_ArriveTmr : LSR #2 : AND.b #$03 : TAX
+      LDA.l SkyD8_TumbleDir_6A, X : STA.b $2F
+      BRA .s1_step_tmr
+
+    .s1_splash
+    LDA.b #$00 : STA.l SkyD8_LinkDropY
+    STZ.b $24 : STZ.b $25
+    LDA.b #$04 : STA.b $5D              ; submerge into deep water!
+    LDA.b #$01 : STA.w $0345
+    LDA.b #$02 : STA.b $2F              ; face camera/down
+    PHX : PHY
+    LDA.b #$15 : LDY.b #$00 : JSL $0998FC ; native Ancilla #$15 splash + SFX2.24
+    SEP #$30 : PLY : PLX
+    LDA.b #$02 : STA.w $011C : STZ.w $011D ; crisp 2px splash impact bump
+    BRA .s1_step_tmr
+
+  .s1_pre_drop
+  LDA.b #$0C : STA.b $4B
+  LDA.b #116 : STA.b $24 : STZ.b $25
+  BRA .s1_step_tmr
+
+  .s1_after_drop
+  ; Decay splash micro-quake cleanly over 3 frames (t=40..42), then hold 0.
+  LDA.l SkyD8_ArriveTmr
+  CMP.b #40 : BNE .s1_chk41
+    LDA.b #$FE : STA.w $011C : LDA.b #$FF : STA.w $011D
+    BRA .s1_step_tmr
+  .s1_chk41
+  CMP.b #41 : BNE .s1_clr_q
+    LDA.b #$01 : STA.w $011C : STZ.w $011D
+    BRA .s1_step_tmr
+  .s1_clr_q
+    STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
+
+  .s1_step_tmr
+  LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
+  CMP.b #56 : BCS .s1_to_s2
+    ; Return cmd=1 once $0412 >= $10 (t=8..20) so KORL pre-arms empty hull VRAM in Stage 1.
+    CMP.b #8 : BCC .s1_cmd0
+    CMP.b #21 : BCS .s1_cmd0
+      LDA.b #$01 : RTL
+    .s1_cmd0
+    LDA.b #$00 : RTL
+
+  .s1_to_s2
+  LDA.b #$02 : STA.l SkyD8_ArriveStage
+  LDA.b #$00 : STA.l SkyD8_ArriveTmr : STA.l SkyD8_FaroreSway
+  REP #$20
+  LDA.w #$FF60 : STA.l SkyD8_BoatOffX   ; -160 px
+  SEP #$20
+  LDA.b #160 : STA.l SkyD8_FaroreOffY
+  LDA.b #$02 : RTL
+
+  ; --- Stage 2 (~70f): KoRL sails in from off-screen LEFT; Farore starts from TOP at t=22 ---
+  .stage2
+  LDA.b #$0F : STA.b $13
+  STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
+
+  ; Ease KoRL X offset (-160 -> 0): +3 (<-52), +2 (-52..-17), +1 (-16..-1).
+  REP #$20
+  LDA.l SkyD8_BoatOffX
+  CMP.w #$FFCC : BCC .s2_spd3
+  CMP.w #$FFF0 : BCC .s2_spd2
+    CLC : ADC.w #$0001 : BRA .s2_chk_zero
+  .s2_spd2
+    CLC : ADC.w #$0002 : BRA .s2_chk_zero
+  .s2_spd3
+    CLC : ADC.w #$0003
+  .s2_chk_zero
+  BPL .s2_at_zero
+    STA.l SkyD8_BoatOffX
+    BRA .s2_boat_done
+  .s2_at_zero
+    LDA.w #$0000 : STA.l SkyD8_BoatOffX
+  .s2_boat_done
+  SEP #$20
+
+  ; Bow-wake splashes at t=18, 34, 50 right at KoRL's prow (natural left->center pan!).
+  LDA.l SkyD8_ArriveTmr
+  CMP.b #18 : BEQ .s2_wake
+  CMP.b #34 : BEQ .s2_wake
+  CMP.b #50 : BNE .s2_after_wake
+  .s2_wake
+    REP #$20
+    LDA.b $22 : PHA
+    CLC : ADC.l SkyD8_BoatOffX : CLC : ADC.w #20 : STA.b $22
+    SEP #$20
+    PHX : PHY
+    LDA.b #$15 : LDY.b #$00 : JSL $0998FC
+    SEP #$30 : PLY : PLX
+    REP #$20
+    PLA : STA.b $22
+    SEP #$20
+  .s2_after_wake
+
+  ; At t >= 22, solo Farore glides into upper sky (160 -> 68) while KoRL closes in!
+  LDA.l SkyD8_ArriveTmr : CMP.b #22 : BCC .s2_step_tmr
+    LDA.l SkyD8_FaroreSway : CLC : ADC.b #$02 : STA.l SkyD8_FaroreSway
+    LDA.l SkyD8_FaroreOffY : CMP.b #70 : BCC .s2_step_tmr
+      SEC : SBC.b #$02 : STA.l SkyD8_FaroreOffY
+
+  .s2_step_tmr
+  LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
+
+  ; Check whether KoRL has reached Link (BoatOffX == 0).
+  REP #$20
+  LDA.l SkyD8_BoatOffX
+  SEP #$20
+  ORA.l SkyD8_BoatOffX+1 : BNE .s2_keep_sailing
+    LDA.b #$03 : STA.l SkyD8_ArriveStage
+    LDA.b #$00 : STA.l SkyD8_ArriveTmr
+    LDA.b #$03 : RTL                    ; cmd=3: mount KoRL facing RIGHT now!
+  .s2_keep_sailing
+  LDA.b #$02 : RTL                      ; cmd=2: update KORL_AnchorX
+
+  ; --- Stage 3 (~46f): Mounted on KoRL, solo Farore glides gently down & lands beside boat ---
+  .stage3
+  LDA.b #$0F : STA.b $13
+  LDA.b #$06 : STA.b $2F                ; Link + KoRL facing RIGHT
+  LDA.l SkyD8_FaroreOffY : BEQ .s3_landed
+  CMP.b #25 : BCC .s3_slow
+    SEC : SBC.b #$02 : STA.l SkyD8_FaroreOffY
+    LDA.l SkyD8_FaroreSway : CLC : ADC.b #$02 : STA.l SkyD8_FaroreSway
+    BRA .s3_inc
+  .s3_slow
+    DEC : STA.l SkyD8_FaroreOffY
+    LDA.l SkyD8_FaroreSway : INC : STA.l SkyD8_FaroreSway
+    LDA.l SkyD8_FaroreOffY : BEQ .s3_landed
+  .s3_inc
+  LDA.l SkyD8_ArriveTmr : INC : STA.l SkyD8_ArriveTmr
+  LDA.b #$00 : RTL
+
+  .s3_landed
+  LDA.b #$2B : STA.w $012F              ; bright fairy arrival chime
+  LDA.b #$04 : STA.l SkyD8_ArriveStage
+  LDA.b #$00 : STA.l SkyD8_ArriveTmr
+  LDA.b #$00 : RTL
+
+  ; --- Stage 4 (46f): Framed hero beat (0..33) + smooth sparkle-merge (34..45) -> release ---
+  .stage4
+  LDA.b #$0F : STA.b $13
+  LDA.b #$06 : STA.b $2F
+  LDA.l SkyD8_ArriveTmr
+  CMP.b #34 : BNE +
+    PHA
+    LDA.b #$2B : STA.w $012F            ; soft sparkle-merge chime
+    PLA
+  +
+  INC : STA.l SkyD8_ArriveTmr
+  CMP.b #46 : BCC .s4_hold
+    ; Release cleanly into full player sailing control!
+    LDA.b #$00
+    STA.l SkyD8_ArriveStage
+    STA.l SkyD8_ArriveTmr
+    STA.l SkyD8_LoomiDropTmr
+    STA.l InCutScene
+    STZ.w $02E4
+    STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
+  .s4_hold
+  LDA.b #$00 : RTL
+}
+
+; Renders Solo Farore ($E8/$EA, SP-5 $3B, Page 1) + Page 0 8x8 sparkle trail ($8D/$B7, SP-5 $3A)
+; across Stages 2, 3, and 4 (called from KORL_FrameEndDockedOam in Stage 2 AND
+; KORL_DrawPlayerOam_Long in Stages 3-4).
+; Entry/Exit: M=8, X=16, DBR=$00, Y preserved, DP $00/$02 = Link screen X/Y (16-bit).
+SkyD8_DrawLyraArrive:
+SkyD8_DrawLyraLoomiDrop:
+{
+  LDA.w $0412 : CMP.b #$10 : BCS + : RTL : +
+  LDA.l SkyD8_ArriveStage : CMP.b #$02 : BCS + : RTL : +
+  ; Keep Farore hidden off-screen top during early Stage 2 before t=22.
+  CMP.b #$02 : BNE .visible
+  LDA.l SkyD8_FaroreOffY : CMP.b #156 : BCC .visible
+    RTL
+  .visible
+  PHY
+
+  ; Compute Farore base screen X ($0E) = LinkScreenX + 30 + sway (clean separation beside KoRL prow).
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #30 : STA.b $0E
+  SEP #$20
+  LDA.l SkyD8_ArriveStage : CMP.b #$04 : BEQ .x_stage4
+    ; Damped sinusoidal sway while descending (full >=28, half 12..27, 0 <12).
+    LDA.l SkyD8_FaroreOffY : CMP.b #12 : BCC .x_ready
+    LDA.l SkyD8_FaroreSway : LSR #2
+    REP #$20
+    AND.w #$000F : TAX
+    LDA.l SkyD8_SwaySin, X : AND.w #$00FF
+    BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+    SEP #$20
+    PHA
+    LDA.l SkyD8_FaroreOffY : CMP.b #28 : BCS .sway_full
+      ; Arithmetic shift right by 1 for gentle damping near landing
+      PLA : CMP.b #$80 : ROR A : BRA .sway_add
+    .sway_full
+    PLA
+    .sway_add
+    REP #$20
+    AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+    CLC : ADC.b $0E : STA.b $0E
+    SEP #$20
+    BRA .x_ready
+
+  .x_stage4
+  LDA.l SkyD8_ArriveTmr : CMP.b #34 : BCC .x_ready
+    SEC : SBC.b #34 : ASL A             ; 0..22 px inward glide toward KoRL
+    REP #$20
+    AND.w #$00FF : STA.b $0A
+    LDA.b $0E : SEC : SBC.b $0A : STA.b $0E
+    SEP #$20
+
+  .x_ready
+  ; Compute Farore base screen Y ($0A) = LinkScreenY - 4 - FaroreOffY (+ gentle Stage 4 bob).
+  REP #$20
+  LDA.l SkyD8_FaroreOffY : AND.w #$00FF : STA.b $0A
+  LDA.b $02 : SEC : SBC.w #$0004 : SEC : SBC.b $0A : STA.b $0A
+  SEP #$20
+  LDA.l SkyD8_ArriveStage : CMP.b #$04 : BNE .y_ready
+  LDA.l SkyD8_ArriveTmr : CMP.b #34 : BCS .y_ready
+  AND.b #$10 : BEQ .y_ready
+    REP #$20 : INC.b $0A : SEP #$20
+  .y_ready
+
+  LDY.w #$01FC
+
+  ; 1) 8x8 emerald-gold Page 0 sparkles ($8D/$B7, SP-5 $3A):
+  ;    - Descending (FaroreOffY > 0): 2 gentle trailing sparkles above Farore.
+  ;    - Stage 4 merge (t >= 34): 2 expanding sparkle bursts around Farore.
+  LDA.l SkyD8_FaroreOffY : BEQ .chk_s4_sparkle
+    JMP .emit_trail
+  .chk_s4_sparkle
+  LDA.l SkyD8_ArriveStage : CMP.b #$04 : BEQ .chk_s4_merge
+    JMP .emit_body
+  .chk_s4_merge
+  LDA.l SkyD8_ArriveTmr : CMP.b #34 : BCS .do_s4_merge
+    JMP .emit_body
+  .do_s4_merge
+    ; Merge sparkle burst: delta = 6 + ((t - 34) >> 1)
+    SEC : SBC.b #34 : LSR A : CLC : ADC.b #$06
+    REP #$20
+    AND.w #$00FF : STA.b $06            ; save spread in $06 temporarily -> move to stack
+    PHA
+    LDA.b $0E : CLC : ADC.w #$0004 : SEC : SBC 1,S : STA.b $04
+    LDA.b $0A : SEC : SBC.w #$0006 : SEC : SBC 1,S : STA.b $06
+    SEP #$20
+    LDA.b #$8D : STA.b $08 : LDA.b #$3A : STA.b $09 : STZ.b $0C
+    JSR .emit_oam
+    REP #$20
+    LDA.b $0E : CLC : ADC.w #$0004 : CLC : ADC 1,S : STA.b $04
+    LDA.b $0A : SEC : SBC.w #$0006 : CLC : ADC 1,S : STA.b $06
+    PLA
+    SEP #$20
+    LDA.b #$B7 : STA.b $08 : LDA.b #$3A : STA.b $09 : STZ.b $0C
+    JSR .emit_oam
+    BRA .emit_body
+
+  .emit_trail
+  LDA.b $1A : AND.b #$07 : SEC : SBC.b #$04
+  REP #$20
+  AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  PHA                                   ; signed jitter -4..+3
+  LDA.b $0E : CLC : ADC.w #$0002 : CLC : ADC 1,S : STA.b $04
+  LDA.b $0A : SEC : SBC.w #18 : STA.b $06
+  SEP #$20
+  LDA.b #$8D : STA.b $08 : LDA.b #$3A : STA.b $09 : STZ.b $0C
+  JSR .emit_oam
+  REP #$20
+  LDA.b $0E : CLC : ADC.w #10 : SEC : SBC 1,S : STA.b $04
+  LDA.b $0A : SEC : SBC.w #26 : STA.b $06
+  PLA
+  SEP #$20
+  LDA.b #$B7 : STA.b $08 : LDA.b #$3A : STA.b $09 : STZ.b $0C
+  JSR .emit_oam
+
+  .emit_body
+  ; During Stage 4 merge (t >= 34), shimmer out gracefully on odd frames.
+  LDA.l SkyD8_ArriveStage : CMP.b #$04 : BNE .draw_farore
+  LDA.l SkyD8_ArriveTmr : CMP.b #34 : BCC .draw_farore
+  LSR A : BCS .done_draw
+
+  .draw_farore
+  ; 2) Solo Farore Lower ($EA, SP-5 $3B, 16x16) at (FaroreX, FaroreY - 1)
+  REP #$20
+  LDA.b $0E : STA.b $04
+  LDA.b $0A : DEC : STA.b $06
+  SEP #$20
+  LDA.b #$EA : STA.b $08 : LDA.b #$3B : STA.b $09 : LDA.b #$02 : STA.b $0C
+  JSR .emit_oam
+
+  ; 3) Solo Farore Upper ($E8, SP-5 $3B, 16x16) at (FaroreX, FaroreY - 13)
+  REP #$20
+  LDA.b $0E : STA.b $04
+  LDA.b $0A : SEC : SBC.w #13 : STA.b $06
+  SEP #$20
+  LDA.b #$E8 : STA.b $08 : LDA.b #$3B : STA.b $09 : LDA.b #$02 : STA.b $0C
+  JSR .emit_oam
+
+  .done_draw
+  PLY
+  RTL
+
+  ; Emits one OAM entry ($0C=0 for 8x8, $0C=2 for 16x16) scanning downward from Y ($01FC..$0100)
+  ; for a free $F0 slot. Clips Y cleanly to [-15..239] so top-edge glide-in never wraps.
+  ; Entry: M=8, X=16, DBR=$00. Exit: M=8, X=16.
+  .emit_oam
+  .find_slot
+  CPY.w #$0100 : BCC .skip_slot
+  LDA.w $0801, Y : CMP.b #$F0 : BEQ .slot_ok
+    DEY #4
+    BRA .find_slot
+  .slot_ok
+  REP #$20
+  LDA.b $06 : CLC : ADC.w #$000F : CMP.w #$00FF : BCS .skip_slot
+  LDA.b $04 : CMP.w #$0100 : BCC .x_pos
+  CMP.w #$FFF1 : BCC .skip_slot
+    SEP #$20 : LDA.b $0C : ORA.b #$01 : BRA .do_write
+  .x_pos
+    SEP #$20 : LDA.b $0C
+  .do_write
+  PHA                                   ; 8-bit ext byte ($00/$01/$02/$03)
+  LDA.b $04 : STA.w $0800, Y
+  LDA.b $06 : STA.w $0801, Y
+  LDA.b $08 : STA.w $0802, Y
+  LDA.b $09 : STA.w $0803, Y
+  REP #$20
+  TYA : LSR #2 : TAX
+  SEP #$20
+  PLA : STA.w $0A20, X
+  DEY #4
+  RTS
+  .skip_slot
+  SEP #$20
+  RTS
+}
+
+SkyD8_SwaySin:
+  db  0,  2,  4,  5,  6,  5,  4,  2,  0, -2, -4, -5, -6, -5, -4, -2
+
+SkyD8_LyraArriveEnd:
+print "Bank6A SkyD8 Lyra Arrive End:    ", pc, " (used ", dec(SkyD8_LyraArriveEnd-SkyD8_LyraArriveStart), " B / 2048 B)"
+assert pc() <= $6B0000, "Bank $6A SkyD8 Lyra Arrive exceeded $6AF800-$6AFFFF"
 pullpc

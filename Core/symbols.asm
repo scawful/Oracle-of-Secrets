@@ -1930,6 +1930,18 @@ Elev_ShaftDstEE         = $7F5FBA ; 1B: destination $EE layer (0=upper, 1=lower)
 Elev_WramEnd            = $7F5FBB
 assert Elev_WramStart == $7F5FB3 && Elev_WramEnd <= $7F5FC2, "SkyElevation WRAM escaped $7F5FB3..$7F5FC1"
 
+; Sky D8 Victory Ending OW $A4 Arrival Choreography WRAM ($7F5FBB..$7F5FC1, 7 B).
+; Strictly after Elev_WramEnd ($7F5FBB) and strictly below Col21_WramStart ($7F5FC2).
+SkyD8_ArriveWramStart   = $7F5FBB
+SkyD8_ArriveStage       = $7F5FBB ; 1B: 0=idle, 1=FadeIn+LinkDrop+Splash, 2=BoatLeft+FaroreTop, 3=Catch+FaroreLand, 4=Settle+Merge
+SkyD8_ArriveTmr         = $7F5FBC ; 1B: per-stage frame timer
+SkyD8_LinkDropY         = $7F5FBD ; 1B: Link height above Lyra Sea water surface (116 -> 0)
+SkyD8_BoatOffX          = $7F5FBE ; 2B: signed KoRL X offset relative to Link (-160 -> 0)
+SkyD8_FaroreOffY        = $7F5FC0 ; 1B: solo Farore height above landing beside KoRL (160 -> 0)
+SkyD8_FaroreSway        = $7F5FC1 ; 1B: sinusoidal horizontal glide phase while Farore descends
+SkyD8_ArriveWramEnd     = $7F5FC2
+assert SkyD8_ArriveWramStart == $7F5FBB && SkyD8_ArriveWramEnd <= $7F5FC2, "SkyD8 Arrive WRAM escaped $7F5FBB..$7F5FC1"
+
 ; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
 ; Exclusive 52-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FF5),
 ; strictly after Horse_ArrowVramLoaded (< $7F5FC2) and strictly below DMGTABLE ($7F6000).

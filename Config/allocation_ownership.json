@@ -5319,6 +5319,30 @@
       ]
     },
     {
+      "id": "sky_d8_lyra_arrive_bank6a",
+      "owner": "Sky D8 Victory OW $A4 Arrival Choreography & Module10 Gate ($6AF800-$6AFFFF)",
+      "space": "snes_rom",
+      "base": 7010304,
+      "size": 2048,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Bounded read-only 65816 Bank $6A tail slice ($6AF800..$6AFFFF, 2 KiB, strictly after AbyssTile16 OOST_CODE_LIMIT $6AF800 and before $6B0000). Owns Module10_00_OpenIris OW $A4 gate and 4-stage Link sky-drop, approaching KoRL hull, and solo Farore descent choreography.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $6B0000.",
+      "save": "No new SRAM fields; KORL unlock persists in KORL_Unlocked ($7EF439).",
+      "provenance": [
+        "shared:Dungeons/sky_d8_eighth_essence.asm",
+        "shared:Dungeons/dungeons.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $6AF800 ; @manifest-org-bank=$6A",
+        "SkyD8_LyraArriveStart:",
+        "SkyD8_LyraArriveEnd:"
+      ]
+    },
+    {
       "id": "d8_farore_essence_wram",
       "owner": "D8 Farore companion hold/stuck state & 8th Essence ring ceremony WRAM ($7F5F92-$7F5FA1)",
       "space": "wram",
@@ -5943,6 +5967,43 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "Elev_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_d8_arrive_wram_7f5fbb",
+      "owner": "Sky D8 Victory OW $A4 Arrival Choreography WRAM ($7F5FBB-$7F5FC1)",
+      "space": "wram",
+      "base": 8347579,
+      "size": 7,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_MASKS": 0
+      },
+      "lifetime": "Volatile 7-byte WRAM block inside UNUSED_7F5F02 ($7F5FBB..$7F5FC1, strictly after Elev_WramEnd $7F5FBB and below Col21_WramStart $7F5FC2): SkyD8_ArriveStage, SkyD8_ArriveTmr, SkyD8_LinkDropY, SkyD8_BoatOffX (2B), SkyD8_FaroreOffY, SkyD8_FaroreSway.",
+      "reset": "Initialized by SkyD8_LyraArriveInit on OW $A4 entry from Sky D8 plunge and cleared to 0 when Stage 4 releases sailing control.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/sky_d8_eighth_essence.asm",
+        "shared:Masks/korl_mount.asm"
+      ],
+      "aliases": [
+        "SkyD8_ArriveStage       = $7F5FBB",
+        "SkyD8_ArriveTmr         = $7F5FBC",
+        "SkyD8_LinkDropY         = $7F5FBD",
+        "SkyD8_BoatOffX          = $7F5FBE",
+        "SkyD8_FaroreOffY        = $7F5FC0",
+        "SkyD8_FaroreSway        = $7F5FC1"
+      ],
+      "anchors": [
+        "SkyD8_ArriveWramStart   = $7F5FBB",
+        "SkyD8_ArriveWramEnd     = $7F5FC2"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SkyD8_ArriveWramStart",
         "bank00_mirror": false
       }
     },
