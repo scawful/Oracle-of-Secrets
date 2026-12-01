@@ -549,10 +549,12 @@ D8Boss_GuardIntroPalettes_Long:
   REP #$20
   LDA.l D8Boss_SolarPal+4    : CMP.l $7EC4C4 : BNE .wrong
   LDA.l D8Boss_GalePal+4     : CMP.l $7EC464 : BNE .wrong
+  LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC498 : BNE .wrong
   LDA.l D8Boss_SolarBg2Pal+4 : CMP.l $7EC3A4 : BNE .wrong
   LDA.b $10 : CMP.w #$1507 : BEQ .ok        ; $10/$11 = module 7, warp $15
   LDA.l D8Boss_SolarPal+4    : CMP.l $7EC6C4 : BNE .reload
   LDA.l D8Boss_GalePal+4     : CMP.l $7EC664 : BNE .reload
+  LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC698 : BNE .reload
   LDA.l D8Boss_SolarBg2Pal+4 : CMP.l $7EC5A4 : BNE .reload
   .ok
   PLP : CLC : RTL
@@ -600,6 +602,7 @@ D8Boss_LoadTargetPalettes_Long:
   .loop
     LDA.l D8Boss_SolarPal, X    : STA.l $7EC4C0, X
     LDA.l D8Boss_GalePal, X     : STA.l $7EC460, X
+    LDA.l D8Boss_MiniVioletPal, X : STA.l $7EC480, X
     LDA.l D8Boss_SolarBg2Pal, X : STA.l $7EC3A0, X
     DEX #2
     CPX.w #$0002 : BCS .loop
@@ -1004,7 +1007,12 @@ Manta_MiniProps_Long:
     RTL
   .plain
   PLX
+  TYA : LSR A : BCS .violet            ; odd minis violet (SP-4), even green (SP-3)
   LDA.b #!MProp_Gale
+  SEC
+  RTL
+  .violet
+  LDA.b #!MProp_MiniViolet
   SEC
   RTL
 }

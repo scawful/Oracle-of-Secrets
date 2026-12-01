@@ -407,6 +407,9 @@ D8Boss_LoadPalettes:
     LDA.l D8Boss_GalePal, X
     STA.l $7EC460, X
     STA.l $7EC660, X
+    LDA.l D8Boss_MiniVioletPal, X
+    STA.l $7EC480, X
+    STA.l $7EC680, X
     LDA.l D8Boss_SolarBg2Pal, X
     STA.l $7EC3A0, X
     STA.l $7EC5A0, X
@@ -831,6 +834,13 @@ D8Boss_GalePal:
   incbin "d8_gyorg_obj_gale_sp3.pal"
 D8Boss_GalePalEnd:
 assert D8Boss_GalePalEnd-D8Boss_GalePal == $0020
+
+; Odd Mini Gyorgs (SP-4): the Gale row with violet at 12-15 (the minis' colours),
+; so the swarm mixes green and violet (scawful 2026-12-01: "F").
+D8Boss_MiniVioletPal:
+  incbin "d8_gyorg_obj_mini_violet_sp4.pal"
+D8Boss_MiniVioletPalEnd:
+assert D8Boss_MiniVioletPalEnd-D8Boss_MiniVioletPal == $0020
 
 D8Boss_SolarBg2Gfx:
   incbin "d8_solar_mother_bg2.4bpp"

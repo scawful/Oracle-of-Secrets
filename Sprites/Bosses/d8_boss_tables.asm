@@ -40,6 +40,7 @@
 
 !MProp_Solar      = $2D ; OAM pal 6 (SP-6) | NT1 | prio 2
 !MProp_Gale       = $27 ; OAM pal 3 (SP-3) | NT1 | prio 2
+!MProp_MiniViolet = $29 ; odd Mini Gyorgs: OAM pal 4 (SP-4, D8Boss_MiniVioletPal) | NT1 | prio 2
 !MProp_Flash      = $27 ; white flash: OAM pal 3 (SP-3 white/ice) | NT1 | prio 2 (SP-5 is the room's vanilla row: green/red)
 !MProp_Draft      = $27 ; OAM pal 3 (SP-3) | NT1 | prio 2
 !MProp_Strike     = $27 ; storm strike + shield glint: SP-3 (white/ice cyan) | NT1 | prio 2
