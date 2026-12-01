@@ -139,8 +139,14 @@ class KitHandEditsTest(unittest.TestCase):
         self.assertTrue(any("copied and pinned" in m for m in msgs), msgs)  # pinned like a yaze edit
         self.assertTrue(json.loads((self.root / khe.LEDGER_REL).read_text())["chars"])
         self.assertEqual(khe.enforce(self.root, check=True), [])
-        with self.assertRaises(SystemExit):  # different char reuse: refuse, do it by hand in yaze
+        # Synthesize a char-reuse mismatch in the temp fixture (commit fd1925d9b aligned d2/d3 class 104)
+        src_words_path = self.root / khe.WORDS_REL / words
+        src_doc = json.loads(src_words_path.read_text())
+        src_doc["classes"]["104"][1] = src_doc["classes"]["104"][0]
+        src_words_path.write_text(json.dumps(src_doc, indent=1) + "\n")
+        with self.assertRaises(SystemExit) as cm:  # different char reuse: refuse, do it by hand in yaze
             khe.copy_object(src, "d3_kalyxo_sewer", ["104"], root=self.root, dry_run=True)
+        self.assertIn("reuse chars differently", str(cm.exception))
 
 
 class RepoInvariantTest(unittest.TestCase):
