@@ -17,9 +17,7 @@ CustomObjectHandler3:
   JSL LooseRubble_Register : BCC .unused
   BRA .draw
 .prison
-if !ENABLE_D3_PRISON_SEQUENCE == 1
   CMP.w #$0002 : BCC .draw
-endif
 .unused
   PLX : PLB : RTL
 .draw
