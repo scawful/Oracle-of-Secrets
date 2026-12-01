@@ -18,7 +18,8 @@ from campaign_harbor import harbor_passage
 from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, HARBOR_R7_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
 from campaign_maku import BRIEFING_SETTLE_FRAMES, maku_briefing
 from campaign_origins import (
-    origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl, origins_sword_return,
+    GIRL_MAKU_PEARL_ROMS, girl_maku_pearl, origins_approach, origins_exit, origins_forest, origins_forest_owl,
+    origins_pearl, origins_sword_return,
 )
 
 DIRECTIONS = ("up", "down", "left", "right")
@@ -636,6 +637,16 @@ class CampaignDirector:
             pick = origins_pearl(runtime, state, self.memory.setdefault("origins_pearl", {}), capacity)
             if pick:
                 return pick
+        maku = self.memory.get("maku_pearl", {})
+        if runtime.rom_sha256 in GIRL_MAKU_PEARL_ROMS and not maku.get("complete") and (
+                maku.get("stage") is not None
+                or ("moon_pearl" not in inventory and not state["msg_sub"]
+                    and ((state["module"] == 9 and state["area"] in (0x40, 0x62, 0x5A))
+                         or (state["indoors"] and state["room"] == 0x14C)))):
+            # Since 2026-11-29 the Pearl is in Girl Maku's $014C, not the $005 chest.
+            pick = girl_maku_pearl(runtime, state, self.memory.setdefault("maku_pearl", {}), self.atlas, capacity)
+            if pick or "moon_pearl" not in inventory:
+                return pick
         if "moon_pearl" not in inventory:
             if (not state["msg_sub"] and state["module"] != 0x0E
                     and (self.memory.get("origins") or (state["module"] == 9 and state["area"] == 0x40))):
@@ -668,7 +679,7 @@ class CampaignDirector:
             # The game loads a spawn after a death. Timed inputs and waypoints
             # earned before the death no longer describe the player's position.
             for key in ("docks_passage", "village_passage", "harbor", "east_rail",
-                        "origins", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword",
+                        "origins", "maku_pearl", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword",
                         "maku_briefing", "maku_settled_at", "rail_witness", "recovery", "walk_plan",
                         "motor", "house_respawn", "lost_woods", "woods_approach", "woods_grotto", "woods_final_west"):
                 self.memory.pop(key, None)
