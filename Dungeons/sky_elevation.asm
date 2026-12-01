@@ -973,6 +973,9 @@ RocsCape_ItemReceiptUpgrade:
   LDA.l $7EF34D : BNE .grant_cape
   PLA
 .chain
+  ; KeepGoldstar opens with BMI on .sram_value: re-derive N from A, since the
+  ; CPY above left N from Y-$21 (every receipt below $21 skipped its write).
+  ORA.b #$00
   JML ItemReceipt_KeepGoldstar
 
 .grant_cape
