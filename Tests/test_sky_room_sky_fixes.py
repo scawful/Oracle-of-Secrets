@@ -15,16 +15,18 @@ ROOT = Path(__file__).resolve().parents[1]
 SKY = (ROOT / "Dungeons" / "sky_room_sky.asm").read_text(encoding="utf-8")
 DATA = (ROOT / "Dungeons" / "sky_room_sky_data.asm").read_text(encoding="utf-8")
 
-OPEN_ROOMS = (0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0xA0, 0xB0, 0xA7, 0xA6, 0x96, 0xF7, 0x12E, 0x13B, 0x13F)
-ENCLOSED_ROOMS = (0x8C, 0x9B, 0x9C, 0x9D)
+OPEN_ROOMS = (0x93, 0x94, 0x95, 0xA0, 0xB0, 0xA7, 0xA6, 0x96, 0xF7, 0x12E, 0x13B, 0x13F)
+ENCLOSED_ROOMS = (0x8C, 0x90, 0x91, 0x92, 0x9B, 0x9C, 0x9D, 0x59, 0xC8)
 # Header layer type ($0414) after Underworld_LoadHeader, before ArmLayer.
 # Taken from the read-only yaze ROM audit (dungeon-room-header) + Room $00F7 Wind Tribe Temple.
 HEADER_LAYER = {
+    0x59: 0x06,
     0x8C: 0x03,
-    0x90: 0x01, 0x91: 0x01, 0x92: 0x01, 0x93: 0x01, 0x94: 0x01, 0x95: 0x01,
+    0x90: 0x00, 0x91: 0x00, 0x92: 0x00, 0x93: 0x01, 0x94: 0x01, 0x95: 0x01,
     0x96: 0x06,
     0x9B: 0x00, 0x9C: 0x00, 0x9D: 0x00,
     0xA0: 0x01, 0xA6: 0x01, 0xA7: 0x01, 0xB0: 0x01,
+    0xC8: 0x06,
     0xF7: 0x01, 0x12E: 0x01, 0x13B: 0x01, 0x13F: 0x01,
 }
 PLAIN_SKY = 0x1D00
@@ -337,7 +339,7 @@ class SkyRoomTransferTests(unittest.TestCase):
             self.assertEqual(state.e6, 0x0080, hex(room))
 
     def test_open_to_enclosed_restores_layer3_main_screen(self):
-        """$8C is layer 3 and $9B is layer 0: BG1 returns to the main screen and the subscreen drops."""
+        """$8C is layer 3 and $90/$9B are layer 0: BG1 returns to the main screen and the subscreen drops."""
         state = LayerState()
         load_room(0x93, state, None, [0] * 0x1000)
         self.assertEqual(state.ts, 0x01)
@@ -346,10 +348,11 @@ class SkyRoomTransferTests(unittest.TestCase):
         self.assertEqual((state.tm, state.ts), (0x17, 0x00))
         self.assertEqual(state.cgadsub, 0x20)
         self.assertEqual(state.cgwsel, 0x02)
-        kind_9b = load_room(0x9B, state, None, [0] * 0x1000)
-        self.assertEqual(kind_9b, 2)
-        self.assertEqual(state.layer, 0x00)
-        self.assertEqual((state.tm, state.ts), (0x16, 0x00))
+        for enc_room in (0x90, 0x91, 0x92, 0x9B):
+            kind = load_room(enc_room, state, None, [0] * 0x1000)
+            self.assertEqual(kind, 2, hex(enc_room))
+            self.assertEqual(state.layer, 0x00, hex(enc_room))
+            self.assertEqual((state.tm, state.ts), (0x16, 0x00), hex(enc_room))
 
     def test_enclosed_to_open_clears_parallax_on_both_axes(self):
         """A stair or pit can arrive with only one axis already copied."""
