@@ -89,12 +89,15 @@ class DifficultyCensusTest(unittest.TestCase):
         self.assertFalse(res.flagged)
 
     def test_zero_hp_static_hazard_near_portal_flagged(self) -> None:
-        # Poltergeist (0xEF) has hp=0 so it's in all_sprites, not enemies,
-        # and sits right next to a path-audit portal at 8x8 tile (30, 8) -> 16x16 (15, 4).
+        # SpikeBlock (0x8A) is a static hazard in all_sprites right next to a path-audit
+        # portal at 8x8 tile (30, 8) -> 16x16 (15, 4).
+        # Meanwhile Poltergeist (0xEF) haunted furniture is exempted in Oracle mode
+        # (vanilla=False) and remains flagged in vanilla mode (vanilla=True).
         room_entry = {
             "room": "0x0CB",
             "enemies": [],
             "all_sprites": [
+                {"sprite_id": "0x8A", "name": "SpikeBlock", "x": 16, "y": 5, "hp": 0, "damage": 0},
                 {"sprite_id": "0xEF", "name": "Poltergeist", "x": 16, "y": 5, "hp": 0, "damage": 0},
             ],
         }
@@ -104,17 +107,26 @@ class DifficultyCensusTest(unittest.TestCase):
             ]
         }
         portals = dc.parse_path_audit_portals(path_audit)
-        res = dc.evaluate_room(
+        res_oracle = dc.evaluate_room(
             room_entry,
             "D5",
             "Glacia Estate",
             portal_anchors=portals[0x0CB],
+            vanilla=False,
         )
-        self.assertFalse(res.one_hit_danger)
-        self.assertTrue(res.hazard_near_path)
-        self.assertEqual(len(res.path_hazards), 1)
-        self.assertEqual(res.path_hazards[0].sprite_id, "0xEF")
-        self.assertEqual(res.path_hazards[0].distance, 2)
+        self.assertFalse(res_oracle.one_hit_danger)
+        self.assertTrue(res_oracle.hazard_near_path)
+        self.assertEqual([h.sprite_id for h in res_oracle.path_hazards], ["0x8A"])
+        self.assertEqual(res_oracle.path_hazards[0].distance, 2)
+
+        res_vanilla = dc.evaluate_room(
+            room_entry,
+            "D5",
+            "Glacia Estate",
+            portal_anchors=portals[0x0CB],
+            vanilla=True,
+        )
+        self.assertEqual({h.sprite_id for h in res_vanilla.path_hazards}, {"0x8A", "0xEF"})
 
     def test_run_difficulty_census_with_provided_json(self) -> None:
         census_json = {
