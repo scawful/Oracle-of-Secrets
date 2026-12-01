@@ -539,6 +539,13 @@ Manta_MotherFloor:
     LDA.b #!MState_Dead : STA.l Manta_State+0
     LDA.b #$00 : STA.l Manta_PuffMask+0 : STA.l Manta_Flash+0
     LDA.b #$01 : STA.l Manta_Phase2
+    ; Her orbit tick (Manta_TickOne) already wrote this frame's orbit spot to
+    ; Manta_X/Y and the parked director skips Manta_EaseTo from now on: put her
+    ; at the parking spot, or she stays drawn mid-screen.
+    REP #$20
+    LDA.l Manta_MPosX : STA.l Manta_X+0
+    LDA.l Manta_MPosY : STA.l Manta_Y+0
+    SEP #$20
     RTS
   .away
   LDA.l Manta_HP+1 : BNE .out
