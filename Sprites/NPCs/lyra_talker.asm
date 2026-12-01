@@ -105,9 +105,6 @@ LyraTalker_Main:
   ; Same idle animation as the Light World clerk: body frame flips every 16 frames.
   LDA.b $1A : LSR #4 : AND.b #$01 : STA.w $0DC0,X
 
-  LDA.w SprMiscA,X : CMP.b #$04 : BNE .plain_talker
-    JML Ferryman_LyraTalkerInteract
-  .plain_talker
   PHB : PHK : PLB
   LDA.w SprMiscA,X : ASL A : TAY
   LDA.w LyraTalker_Messages,Y : PHA
@@ -129,24 +126,25 @@ LyraTalker_PosX:
   dw $0600+(40*16)                           ; 1 T2 camp trader (40,46)
   dw $0600+(15*16)                           ; 2 T3 shell-game thief (15,38)
   dw $0600+(30*16)                           ; 3 T4 brawler (30,16)
-  ; Fishing village: parent $A0 (2x1) at X $0000, Y $0800. Tiles from the
-  ; north roster board (AFS scratch lyra-npcs-north).
-  dw $0000+(26*16)                           ; 4 V1 ferry boatman, pier end (26,29)
-  dw $0000+(22*16)                           ; 5 V2 cartographer, house porch (22,19)
-  dw $0000+(27*16)                           ; 6 V3 net-mender, pier (27,24)
-  dw $0000+(35*16)                           ; 7 V4 storyteller, east grass (35,16)
-  dw $0000+(6*16)                            ; 8 V5 kid, southwest shore (6,29)
+  ; Fishing village: parent $A0 (2x1) at X $0000, Y $0800. Tiles rechecked
+  ; against the 3-hut layout (Q2 A, 2026-12-01); each spawn is a phase-1 $BB
+  ; in the $A0 sprite list at the same tile. The south pier is scenery.
+  dw $0000+(32*16)                           ; 4 V1 old boatman, lake beach (32,25)
+  dw $0000+(13*16)                           ; 5 V2 cartographer, west hut porch (13,14)
+  dw $0000+(40*16)                           ; 6 V3 net-mender, lake shore (40,22)
+  dw $0000+(45*16)                           ; 7 V4 storyteller, east grass (45,19)
+  dw $0000+(14*16)                           ; 8 V5 kid, west field (14,20)
   dw $FFFF
 LyraTalker_PosY:
   dw $0C00+(44*16)
   dw $0C00+(46*16)
   dw $0C00+(38*16)
   dw $0C00+(16*16)
-  dw $0800+(29*16)                           ; 4 V1
-  dw $0800+(19*16)                           ; 5 V2
-  dw $0800+(24*16)                           ; 6 V3
-  dw $0800+(16*16)                           ; 7 V4
-  dw $0800+(29*16)                           ; 8 V5
+  dw $0800+(25*16)                           ; 4 V1
+  dw $0800+(14*16)                           ; 5 V2
+  dw $0800+(22*16)                           ; 6 V3
+  dw $0800+(19*16)                           ; 7 V4
+  dw $0800+(20*16)                           ; 8 V5
   dw $FFFF
 
 ; Initial $0DC0 frame (0/1 = SpriteDraw_Shopkeeper body pose); the idle

@@ -29,6 +29,9 @@
 !OOSX_OW_EXT_STRIDE  = $0100
 
 !OOSX_VANILLA_EXITS  = 79
+; Appended exit rows (matched by room id in OOSX_CheckExpandedExit).
+; Row 79: Sea Zora hall room $0140 -> OW $90 gate (Ent $88, tile16 (15,6)).
+!OOSX_SEA_ZORA_HALL_EXIT = 79
 !OOSX_VANILLA_HOLES  = 19
 
 ; Stage A Overworld Exit SOA tables ($68:A040..$68:B73F = 5,888 B)
@@ -101,7 +104,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $FFFF
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $0140
+      else
+        dw $FFFF
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68A240
@@ -113,7 +120,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      db $00
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        db $90
+      else
+        db $00
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68A340
@@ -129,7 +140,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $0000
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $000F
+      else
+        dw $0000
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68A540
@@ -145,7 +160,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $0000
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $0408
+      else
+        dw $0000
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68A740
@@ -161,7 +180,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $0000
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $0078
+      else
+        dw $0000
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68A940
@@ -177,7 +200,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $FFFF
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $0458
+      else
+        dw $FFFF
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68AB40
@@ -193,7 +220,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $FFFF
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $00F0
+      else
+        dw $FFFF
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68AD40
@@ -209,7 +240,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $0000
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $0477
+      else
+        dw $0000
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68AF40
@@ -225,7 +260,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $0000
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $00F7
+      else
+        dw $0000
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68B140
@@ -237,7 +276,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      db $00
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        db $00
+      else
+        db $00
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68B240
@@ -249,7 +292,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      db $00
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        db $00
+      else
+        db $00
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68B340
@@ -261,7 +308,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $0000
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $0000
+      else
+        dw $0000
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68B540
@@ -273,7 +324,11 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
       !oosx_i #= !oosx_i+1
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
-      dw $0000
+      if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
+        dw $0000
+      else
+        dw $0000
+      endif
       !oosx_i #= !oosx_i+1
     endwhile
     assert pc() == $68B740

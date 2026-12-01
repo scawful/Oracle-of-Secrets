@@ -750,12 +750,17 @@ SeaZoraCast_GfxEnd:
 assert SeaZoraCast_GfxEnd-SeaZoraCast_GfxStart == $0800, "SeaZoraCast GFX must be 2048 bytes (128x32 linear)"
 assert (SeaZoraCast_GfxStart>>16) == ((SeaZoraCast_GfxEnd-1)>>16), "SeaZoraCast DMA source crossed bank"
 
-; Reserved OW Subtype Selector table (9 x 7-byte entries + $FF terminator = 64 B,
+; OW Subtype Selector table (9 x 7-byte entries + $FF terminator = 64 B,
 ; $FF-filled so unlisted OW $B8 actors like LW $1E / SW $90 retain vanilla visuals).
 ; Entry format: db area_id, subtype, facing_and_flags : dw world_x, world_y
 SeaZoraCast_OwAreaTable:
   db $A6, !Sub_SeaZora_Sentinel, $00 : dw $0E70, $0B70 ; SW $A6 (39,55) South Wreck Cove Sentinel
-  fillbyte $FF : fill 57
+  ; Sea Zora region cast (Q3 A). Position = existing/added $B8 list entry (tile*16 + map origin).
+  db $90, !Sub_SeaZora_Sentinel, $00 : dw $0100, $04A0 ; $90 plaza (16,10): repurposes the existing $B8
+  db $98, !Sub_SeaZora_Sentinel, $00 : dw $0100, $04A0 ; same actor if $8A latches the tall map's lower half
+  db $99, !Sub_SeaZora_Docker,   $00 : dw $0310, $0760 ; $99 quay south spur (17,22): new $B8 list entry
+  db $A2, !Sub_SeaZora_Citizen,  $00 : dw $04E0, $0970 ; $A2 south shore (14,23): repurposes the existing $B8
+  fillbyte $FF : fill 29
 SeaZoraCast_OwAreaTableEnd:
 assert SeaZoraCast_OwAreaTableEnd-SeaZoraCast_OwAreaTable == 64
 

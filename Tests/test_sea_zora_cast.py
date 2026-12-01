@@ -469,7 +469,14 @@ class SeaZoraCastTests(unittest.TestCase):
         # Active Sentinel ($A6 -> $0A at $0E70,$0B70), rest $FF
         self.assertEqual(bytes(self.rom[ow_tbl_pc : ow_tbl_pc + 7]),
                          bytes([0xA6, SUB_SENTINEL, 0x00, 0x70, 0x0E, 0x70, 0x0B]))
-        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 7 : ow_tbl_pc + 64]))
+        # Sea Zora region cast (Q3 A): $90/$98 sentinel, $99 docker, $A2 citizen
+        self.assertEqual(bytes(self.rom[ow_tbl_pc + 7 : ow_tbl_pc + 35]), bytes([
+            0x90, SUB_SENTINEL, 0x00, 0x00, 0x01, 0xA0, 0x04,
+            0x98, SUB_SENTINEL, 0x00, 0x00, 0x01, 0xA0, 0x04,
+            0x99, SUB_DOCKER, 0x00, 0x10, 0x03, 0x60, 0x07,
+            0xA2, SUB_CITIZEN, 0x00, 0xE0, 0x04, 0x70, 0x09,
+        ]))
+        self.assertTrue(all(b == 0xFF for b in self.rom[ow_tbl_pc + 35 : ow_tbl_pc + 64]))
 
     def test_nmi_8_stage_dma_and_slot1_mutual_exclusion(self):
         h = self.make_h()

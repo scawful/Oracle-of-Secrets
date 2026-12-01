@@ -68,6 +68,28 @@ Overworld_UseEntrance:
     BRL .no_door
   .up_input_ok
 
+  ; Fishing village (wide $A0/$A1, parent $A0; cell = row*$80 + col*2).
+  ; The $A1 hut door ($00FB/$00FC at wide x39-40 y17, cells $08CE/$08D0)
+  ; enters straight through the closed door (expanded row -> Ent $47,
+  ; room $106 bottom-left house). This skips the OverworldDoorStyles
+  ; open-door draw, whose $0DA4/$0DA6 art is broken (entrance audit F4).
+  ; The two stamped huts (doors $083E/$0840 and $0694/$0696) are scenery:
+  ; no open-door draw, no entrance. Drop this block once F4 lands.
+  LDA.w $040A : CMP.w #$00A0 : BNE .not_village_hut
+    CPY.w #$08D0 : BNE .village_left_half
+      LDY.w #$08CE
+    .village_left_half
+    CPY.w #$08CE : BNE .village_decoys
+      JMP FindEntrance
+    .village_decoys
+    CPY.w #$083E : BEQ .village_no_door
+    CPY.w #$0840 : BEQ .village_no_door
+    CPY.w #$0694 : BEQ .village_no_door
+    CPY.w #$0696 : BNE .not_village_hut
+    .village_no_door
+      BRL .no_door
+  .not_village_hut
+
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
     #Lyra_SemanticEntranceSite2:
     JSL Lyra_SemanticEntrance2
@@ -316,6 +338,17 @@ endif
       LDY.w #$0EA0
       JMP FindEntrance
   .not_goron_mines
+
+  ; Sea Zora temple gate (OW $90, Ent $88 -> room $0140, cell $031E): skeleton
+  ; door; key on the cell so it does not depend on ValidDoorTypesExpanded.
+  ; A Link cell one tile right of the gate resolves to the registered cell.
+  LDA.w $040A : CMP.w #$0090 : BNE .not_sea_zora_gate
+    CPY.w #$031E : BEQ .sea_zora_gate_enter
+    CPY.w #$0320 : BNE .not_sea_zora_gate
+      LDY.w #$031E
+    .sea_zora_gate_enter
+    JMP FindEntrance
+  .not_sea_zora_gate
 
   ; OW-01 / Q-OOS-09 W2-02..W2-06 recessed alcove contract:
   ; Wisdom $91 (Ent $81, $7CD), Power $B0 x4 (Ent $03/$05/$0B/$09), Courage $A6
@@ -641,16 +674,20 @@ if !OOSX_EntNeedsInit == 1
     ; returns here). Dungeon-style tree door: the Root Nexus door check in
     ; Overworld_UseEntrance routes the cell here. Replaces the OW $22 burrow
     ; (scawful 2026-11-30: potion shop moves to $22).
-    dw $0063, $0063, $0063, $0018
-    fillbyte $FF : fill 248
+    ; OW $90 Sea Zora temple gate (tile16 (15,6), index $031E) -> Ent $88 -> Zora hall room $0140.
+    ; Fishing village $A1 hut door (wide $A0 x39 y17, cell $08CE) -> Ent $47
+    ; (room $106 bottom-left house; no exit row, so leaving uses the cached
+    ; OW position). Entered by the village door case in Overworld_UseEntrance.
+    dw $0063, $0063, $0063, $0018, $0090, $00A0
+    fillbyte $FF : fill 244
   assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
   Overworld_ExpandedEntranceTileIndex:
-    dw $035C, $0360, $0362, $10BC
-    fillbyte $FF : fill 248
+    dw $035C, $0360, $0362, $10BC, $031E, $08CE
+    fillbyte $FF : fill 244
   assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
   Overworld_ExpandedEntranceID:
-    db $33, $33, $33, $87
-    fillbyte $FF : fill 252
+    db $33, $33, $33, $87, $88, $47
+    fillbyte $FF : fill 250
   assert pc() == $5E8300, "Overworld_ExpandedEntranceID must end at $5E8300"
   Overworld_ExpandedEntrances_End:
   pullpc
@@ -873,7 +910,7 @@ pullpc
 ; 0x44 - OW 23 - Village House
 ; 0x45 - OW 1E - Zora Princess House
 ; 0x46 - OW 23 - Village Shop
-; 0x47 - OW
+; 0x47 - OW A0 - Fishing Village Hut ($A1 hut, room $106 bottom-left)
 ; 0x48 - OW
 ; 0x49 - OW 23 - Village Library
 ; 0x4A - OW
