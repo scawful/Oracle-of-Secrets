@@ -2250,6 +2250,7 @@ MinishTile_PassThroughCue:
   LDA.b $F0 : AND.b #$0F : BEQ .done          ; only when walking/pushing through
   LDA.b $1A : AND.b #$0F : BNE .done          ; throttle to every 16 frames
     LDA.b #$1F : STA.l $7E012E                ; SFX2.$1F soft bush/leaf rustle
+    LDY.b #$04 : LDA.b #$26                   ; A = ancilla $26 sparkle, Y = last slot
     JSL $0993C2                               ; subtle leaf/dust rustle particle
   .done
   PLY : PLX : PLA
