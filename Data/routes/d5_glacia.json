@@ -71,7 +71,8 @@
       "capabilities": [
         "foot"
       ],
-      "note": "W bombable door to Fire Rod Big Chest"
+      "note": "W bombable door to Fire Rod Big Chest",
+      "known_issue": "z3ed model gap Z5 (2x2 Link footprint): in game Link's tile box is 16x8 at his feet (LakeSnes d32de420 $DB: Link stops at y=360 with solid row 45 under his head), so 1-row gaps pass sideways; with a 16x8 box this leg connects. AFS handoffs/z3ed_path_audit_2026-12-02/HANDOFF.md $CC: the lower floor joins the corridor only past the Big Chest top row (row 34, 1 row tall)."
     },
     {
       "id": "dc_stair_to_east_door",
@@ -125,7 +126,8 @@
       "capabilities": [
         "foot"
       ],
-      "note": "Gated 2026-12-02 (was a predicted blocker; passes on e9fa5dbb): $CD NW stair -> $AE is isolated on live"
+      "note": "Gated 2026-12-02 (was a predicted blocker; passes on e9fa5dbb): $CD NW stair -> $AE is isolated on live",
+      "known_issue": "Candidate real blocker (static, not yet checked in game): pit x37-49 rows 7-21 spans $CD wall to wall between the E door and the NW stair; on e9fa5dbb this leg passed only along the 0x00 edge ring (bug Z2). AFS handoffs/z3ed_path_audit_2026-12-02/HANDOFF.md"
     },
     {
       "id": "ce_west_to_north",
@@ -175,7 +177,8 @@
       "capabilities": [
         "foot"
       ],
-      "note": "Gated 2026-12-02 (Blocker E fixed; passes on e9fa5dbb): upper ice field to lower W door via top-sided shutter 0x38"
+      "note": "Gated 2026-12-02 (Blocker E fixed; passes on e9fa5dbb): upper ice field to lower W door via top-sided shutter 0x38",
+      "known_issue": "z3ed model gap Z4 (no solved-room state): the closed inner shutter's F0+ cells, plus the kit frame row under them, block a leg that crosses it mid-leg (N8 top-sided shutter 0x38: F9 rows 27-28, frame row 29); the game opens it when the room is solved. AFS handoffs/z3ed_path_audit_2026-12-02/HANDOFF.md Blocker E fix was walked (see note)."
     },
     {
       "id": "ce_north_to_bk_chest",
@@ -255,7 +258,8 @@
       "capabilities": [
         "foot"
       ],
-      "note": "F4: BR up through N shutter (46,36) / new S door (46,23) to TR; both Penguins open it"
+      "note": "F4: BR up through N shutter (46,36) / new S door (46,23) to TR; both Penguins open it",
+      "known_issue": "z3ed model gap Z4 (no solved-room state): the closed inner shutter's F0+ cells, plus the kit frame row under them, block a leg that crosses it mid-leg (N8 top-sided shutter 0x38: FA rows 27-28, frame row 29; both Penguins open it); the game opens it when the room is solved. AFS handoffs/z3ed_path_audit_2026-12-02/HANDOFF.md"
     },
     {
       "id": "bc_tr_to_bd",

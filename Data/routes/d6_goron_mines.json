@@ -173,8 +173,7 @@
       "capabilities": [
         "foot"
       ],
-      "note": "Miniboss room S door to chest",
-      "known_issue": "z3ed false negative: static row 58 solid over the S doorway (x 30-33); runtime grid row 58 open and walk p7 entered S and opened the Big Key chest (scratchpad/headless_runs/d6_walk_20261201/p7/out/grid_78_L0_78_L0.txt, p10b/out/01_78_got_bigkey.png). bug Z1 (z3ed static door-wall collision; AFS handoffs/prewalk_routes_2026-12-02/HANDOFF.md)"
+      "note": "Miniboss room S door to chest"
     },
     {
       "id": "89_west_lower_to_north",
@@ -215,8 +214,7 @@
       "capabilities": [
         "foot"
       ],
-      "note": "B2 Mid E bombable door to key chest",
-      "known_issue": "UNVERIFIED: static isolates the optional spare Small Key chest (0x24) from every portal; the G2 walk never opened it. Needs a runtime look (candidate real bug if the chest pocket has no entry)."
+      "note": "B2 Mid E bombable door to key chest"
     },
     {
       "id": "d8_west_key_to_boss_door",
@@ -227,8 +225,7 @@
         "foot",
         "cart"
       ],
-      "note": "Pre-boss W key door to N Big Key door toward $C8 King Dodongo",
-      "known_issue": "z3ed false negative: static W door cannot reach the NW Track 16 stop (14,14); walk p32 went W key door -> NW cart -> NE Big Key door -> $C8 (scratchpad/headless_runs/d6_walk_20261201/walk_p32_d9sw_to_c8.py, p36/out/cp_d8_ne_earned.state). bug Z1 (z3ed static door-wall collision; AFS handoffs/prewalk_routes_2026-12-02/HANDOFF.md)"
+      "note": "Pre-boss W key door to N Big Key door toward $C8 King Dodongo"
     },
     {
       "id": "d8_boss_door_to_chest",

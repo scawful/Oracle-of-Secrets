@@ -421,8 +421,8 @@ class TestEdgeRingWitness(unittest.TestCase):
 class TestRouteSpecRegressions(unittest.TestCase):
     """Per-route regression against a trimmed z3ed audit of the current game.
 
-    Fixtures: Scripts/QA/tests/fixtures/prewalk_<route>_e9fa5dbb.json = z3ed
-    dungeon-path-audit on a master build of live project ROM e9fa5dbb, trimmed
+    Fixtures: Scripts/QA/tests/fixtures/prewalk_<route>_d32de420.json = z3ed
+    dungeon-path-audit on a master build of live project ROM d32de420, trimmed
     to the route's leg pairs. Regenerate when the route or the live rooms change
     (run prewalk on a private build, then re-trim). A leg may only fail when it
     names its bug in `known_issue`; advisory legs must name the mechanic z3ed
@@ -430,26 +430,25 @@ class TestRouteSpecRegressions(unittest.TestCase):
     """
 
     FIXTURES = REPO_ROOT / "Scripts" / "QA" / "tests" / "fixtures"
-    # Expected gated failures on e9fa5dbb, each with a named cause (see known_issue).
+    # Expected gated failures on d32de420, each with a named cause (see known_issue).
     EXPECTED = {
         "d1_mushroom_grotto": {
             "passed": False,
-            "failures": {"4a_entry_to_east_door", "4b_west_to_north_shutter", "2a_south_to_east_key"},
-            "advisories": {"4a_minish_roots_key_chest", "4b_minish_arch_to_mushroom_chest",
-                           "3a_south_turnstile_to_east", "1a_gust_launch_to_treasure_chest",
-                           "2b_west_to_south_shutter"},
+            "failures": {"19_east_bomb_to_scroll_chest", "2a_south_to_east_key"},
+            "advisories": {"4b_minish_arch_to_mushroom_chest", "1a_gust_launch_to_treasure_chest",
+                           "6a_north_shutter_to_boss_door"},
         },
-        "d5_glacia": {"passed": True, "failures": set(), "advisories": set()},
-        "d6_goron_mines": {
+        "d5_glacia": {
             "passed": False,
-            "failures": {"78_south_to_chest", "d9_east_bomb_to_chest", "d8_west_key_to_boss_door"},
-            "advisories": set(),
+            "failures": {"cc_entry_to_big_chest", "cd_nw_stair_to_ae", "cf_north_to_west", "bc_br_to_tr"},
+            "advisories": {"cb_east_corridor_hookshot"},
         },
+        "d6_goron_mines": {"passed": True, "failures": set(), "advisories": set()},
     }
 
     def _run(self, route: str) -> tuple[dict, dict]:
         spec = prewalk.load_route_spec(REPO_ROOT / "Data" / "routes" / f"{route}.json")
-        doc = prewalk.load_audit_doc(self.FIXTURES / f"prewalk_{route}_e9fa5dbb.json")
+        doc = prewalk.load_audit_doc(self.FIXTURES / f"prewalk_{route}_d32de420.json")
         return spec, prewalk.evaluate_route(spec, doc)
 
     def _check(self, route: str) -> None:
@@ -481,10 +480,11 @@ class TestRouteSpecRegressions(unittest.TestCase):
     def test_d5_glacia(self) -> None:
         self._check("d5_glacia")
         _, res = self._run("d5_glacia")
-        # F4 (live e9fa5dbb) $BC chain TL -> BL -> BR -> TR -> $BD must stay foot-passable.
+        # F4 $BC chain TL -> BL -> BR -> TR -> $BD. BR -> TR crosses the closed N8
+        # shutter mid-leg (z3ed gap Z4); on e9fa5dbb it passed only along the edge ring.
         bc = {leg["id"]: leg["status"] for leg in res["legs"] if leg["id"].startswith("bc_")}
         self.assertEqual(bc, {"bc_tl_west_to_bl": "pass", "bc_bl_to_br": "pass",
-                              "bc_br_to_tr": "pass", "bc_tr_to_bd": "pass"})
+                              "bc_br_to_tr": "unreachable", "bc_tr_to_bd": "pass"})
 
     def test_d6_goron_mines(self) -> None:
         self._check("d6_goron_mines")
