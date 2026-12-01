@@ -3,7 +3,7 @@
 
 Inspects five operational dimensions without mutating processes, locks, or files:
   1. Active/expired lane leases (scratchpad/leases.json).
-  2. Heavy lock build mode and held/stale slots (heavy, mesen, yaze-build).
+  2. Heavy lock build mode and held/stale slots (heavy, mesen, yaze-build, lakesnes).
   3. Runaway CPU processes (z3ed, Mesen, python >= 80% CPU and >= 30m elapsed).
   4. OOS & Yaze git worktree inventory + clean 0-ahead prune candidates.
   5. Review queue strict-gate/staleness summary (:55260) and gateway vs live ROM drift (:8080).
@@ -14,6 +14,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,9 @@ DEFAULT_RUNWAY_STATE_FILE = Path(
 ).expanduser()
 DEFAULT_CODEX_SESSIONS_DIR = Path("~/.codex/sessions").expanduser()
 DEFAULT_BRAIN_DIR = Path("~/.gemini/antigravity/brain").expanduser()
+DEFAULT_NATIVE_SESSIONS_DIR = Path(
+    "~/.context/projects/oracle-of-secrets/scratchpad/native_sessions"
+).expanduser()
 DEFAULT_BOARD_URL = "http://127.0.0.1:55260/api/review-items"
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:8080/api/v1/health"
 
@@ -48,6 +52,9 @@ LIAISON_SILENT_MINUTES = 45
 TRANSCRIPT_BLOAT_MB = 25.0
 CLAUDE_PARALLEL_ADVISORY = 4
 MESEN_OVERDUE_GRACE_S = 60  # a holder past the run cap plus this is overdue
+RUN_NO_PROGRESS_WARN_S = 120
+RUN_DEATH_COUNT_WARN = 2
+RUN_QUEUE_WAIT_WARN_S = 600
 
 
 def _count_codex_compactions(rollout_path: Path) -> tuple[int, str]:
@@ -313,6 +320,7 @@ LOCK_SLOT_MAP = {
     "heavy": [Path("/tmp/oos-heavy.lock"), Path("/tmp/oos-heavy.lock.1"), Path("/tmp/oos-heavy.lock.2")],
     "mesen": [Path("/tmp/oos-mesen-headless.lock"), Path("/tmp/oos-mesen-headless.lock.1")],
     "yaze-build": [Path("/tmp/oos-yaze-build.lock")],
+    "lakesnes": [Path("/tmp/oos-lakesnes.lock")] + [Path(f"/tmp/oos-lakesnes.lock.{i}") for i in range(1, 6)],
 }
 
 ETIME_RE = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$")
@@ -866,6 +874,158 @@ def collect_mesen_queue(queue_fn: Any = None) -> dict[str, Any]:
     }
 
 
+def collect_lakesnes_queue(queue_fn: Any = None) -> dict[str, Any]:
+    """LakeSnes lane holders and waiting line from heavy_lock.queue_status("lakesnes")."""
+    if queue_fn is None:
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import heavy_lock  # noqa: PLC0415
+            queue_fn = heavy_lock.queue_status
+        except Exception as exc:  # noqa: BLE001
+            return {"available": False, "error": f"heavy_lock import failed: {exc}",
+                    "holders": [], "queue": [], "queue_length": 0}
+    try:
+        q = queue_fn("lakesnes")
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "error": f"queue_status failed: {exc}",
+                "holders": [], "queue": [], "queue_length": 0}
+    holders = list(q.get("holders") or [])
+    line = list(q.get("queue") or [])
+    return {
+        "available": True,
+        "mode": q.get("mode"),
+        "capacity": q.get("capacity"),
+        "holders": holders,
+        "queue": line,
+        "queue_length": len(line),
+    }
+
+
+def _load_run_monitor():
+    mod = sys.modules.get("run_monitor")
+    if mod is not None and hasattr(mod, "collect_monitor_data"):
+        return mod
+    rm_path = Path(__file__).resolve().with_name("run_monitor.py")
+    spec = importlib.util.spec_from_file_location("run_monitor", rm_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {rm_path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["run_monitor"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def collect_run_stalls(
+    *,
+    sessions_dir: Path = DEFAULT_NATIVE_SESSIONS_DIR,
+    now: datetime | None = None,
+    no_progress_warn_s: float = RUN_NO_PROGRESS_WARN_S,
+    death_count_warn: int = RUN_DEATH_COUNT_WARN,
+    queue_wait_warn_s: float = RUN_QUEUE_WAIT_WARN_S,
+    hours: float = 24.0,
+    pid_alive_fn: Any = None,
+) -> dict[str, Any]:
+    """Evaluate active native/LakeSnes runs against stall, repeated-death, and queue-wait rules."""
+    try:
+        rm = _load_run_monitor()
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "available": False,
+            "error": f"run_monitor import failed: {exc}",
+            "active_runs": 0,
+            "no_progress_stalls": [],
+            "repeated_deaths": [],
+            "long_queue_waits": [],
+            "warnings": [],
+        }
+
+    kwargs: dict[str, Any] = {
+        "sessions_dir": sessions_dir,
+        "hours": hours,
+        "now": now,
+        "no_progress_warn_s": no_progress_warn_s,
+        "death_count_warn": death_count_warn,
+        "queue_wait_warn_s": queue_wait_warn_s,
+    }
+    if pid_alive_fn is not None:
+        kwargs["pid_alive_fn"] = pid_alive_fn
+
+    try:
+        data = rm.collect_monitor_data(**kwargs)
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "available": False,
+            "error": f"run_monitor failed: {exc}",
+            "active_runs": 0,
+            "no_progress_stalls": [],
+            "repeated_deaths": [],
+            "long_queue_waits": [],
+            "warnings": [],
+        }
+
+    no_progress_stalls: list[dict[str, Any]] = []
+    repeated_deaths: list[dict[str, Any]] = []
+    long_queue_waits: list[dict[str, Any]] = []
+    warnings: list[str] = []
+
+    for r in data.get("active_runs") or []:
+        rid = str(r.get("id") or "")
+        owner = str(r.get("owner") or "unknown")
+        lane = str(r.get("lane") or "mesen")
+        state = str(r.get("shown_state") or "")
+        no_prog = float(r.get("no_progress_s") or 0.0)
+        deaths = int(r.get("death_count") or 0)
+        qwait = float(r.get("queue_wait_s") or 0.0)
+
+        if state == "running" and no_prog > no_progress_warn_s:
+            entry = {
+                "id": rid,
+                "owner": owner,
+                "lane": lane,
+                "no_progress_s": round(no_prog, 1),
+                "current_room": r.get("current_room"),
+            }
+            no_progress_stalls.append(entry)
+            warnings.append(
+                f"run {rid} ({owner}/{lane}) has no progress for {int(no_prog)}s (>{int(no_progress_warn_s)}s)"
+            )
+
+        if deaths >= death_count_warn:
+            entry = {
+                "id": rid,
+                "owner": owner,
+                "lane": lane,
+                "death_count": deaths,
+                "current_room": r.get("current_room"),
+            }
+            repeated_deaths.append(entry)
+            warnings.append(
+                f"run {rid} ({owner}/{lane}) hit 0 HP {deaths} times (>={death_count_warn})"
+            )
+
+        if state == "waiting" and qwait > queue_wait_warn_s:
+            entry = {
+                "id": rid,
+                "owner": owner,
+                "lane": lane,
+                "queue_wait_s": round(qwait, 1),
+            }
+            long_queue_waits.append(entry)
+            warnings.append(
+                f"run {rid} ({owner}/{lane}) waited {int(qwait)}s in queue (>{int(queue_wait_warn_s)}s)"
+            )
+
+    return {
+        "available": True,
+        "sessions_dir": str(sessions_dir),
+        "active_runs": len(data.get("active_runs") or []),
+        "no_progress_stalls": no_progress_stalls,
+        "repeated_deaths": repeated_deaths,
+        "long_queue_waits": long_queue_waits,
+        "warnings": warnings,
+    }
+
+
 def collect_swarm_health(
     *,
     oos_repo: Path = DEFAULT_OOS_REPO,
@@ -876,6 +1036,7 @@ def collect_swarm_health(
     runway_state_file: Path = DEFAULT_RUNWAY_STATE_FILE,
     codex_sessions_dir: Path = DEFAULT_CODEX_SESSIONS_DIR,
     brain_dir: Path = DEFAULT_BRAIN_DIR,
+    native_sessions_dir: Path = DEFAULT_NATIVE_SESSIONS_DIR,
     now: datetime | None = None,
     board_url: str = DEFAULT_BOARD_URL,
     gateway_url: str = DEFAULT_GATEWAY_URL,
@@ -883,11 +1044,17 @@ def collect_swarm_health(
     usage_data: dict[str, Any] | None = None,
     include_quota: bool = False,
     mesen_queue: dict[str, Any] | None = None,
+    lakesnes_queue: dict[str, Any] | None = None,
+    run_stalls: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble the complete read-only swarm health snapshot."""
     leases = collect_lane_leases(leases_file, now=now)
     locks = collect_heavy_locks(build_mode_file)
     mq = mesen_queue if mesen_queue is not None else collect_mesen_queue()
+    lq = lakesnes_queue if lakesnes_queue is not None else collect_lakesnes_queue()
+    rs = run_stalls if run_stalls is not None else collect_run_stalls(
+        sessions_dir=native_sessions_dir, now=now
+    )
     runaways = detect_runaway_processes(ps_output)
     worktrees = {
         "oos": inspect_repo_worktrees(oos_repo),
@@ -944,6 +1111,8 @@ def collect_swarm_health(
         warnings.append(
             f"active swarm {item['swarm_title']} {item['member']} silent {item['silent_minutes']}m (>{LIAISON_SILENT_MINUTES}m)"
         )
+    for w in rs.get("warnings") or []:
+        warnings.append(w)
 
     return {
         "schema": "oos.swarm_health.v1",
@@ -953,6 +1122,8 @@ def collect_swarm_health(
         "leases": leases,
         "heavy_locks": locks,
         "mesen_queue": mq,
+        "lakesnes_queue": lq,
+        "run_stalls": rs,
         "runaway_processes": runaways,
         "worktrees": worktrees,
         "services": services,
@@ -982,6 +1153,20 @@ def _render_mesen_queue(mq: dict[str, Any] | None) -> str:
             f"line={mq.get('queue_length', 0)} overdue={len(mq.get('overdue') or [])}{nxt}")
 
 
+def _render_lakesnes_queue(locks: dict[str, Any], lq: dict[str, Any] | None) -> str:
+    if isinstance(lq, dict) and lq.get("available"):
+        holders = lq.get("holders") or []
+        cap = lq.get("capacity") or len((locks.get("lanes") or {}).get("lakesnes", {}).get("slots") or []) or 6
+        who = ", ".join(f"{h.get('owner')} {h.get('held_s')}s" for h in holders) or "none"
+        nxt = ""
+        if lq.get("queue"):
+            nxt = " next=" + ", ".join(str(t.get("owner")) for t in lq["queue"][:3])
+        return f"  LakeSnesQueue: capacity={cap} holders={len(holders)} ({who}) line={lq.get('queue_length', 0)}{nxt}"
+    lane = (locks.get("lanes") or {}).get("lakesnes") or {}
+    slots = lane.get("slots") or []
+    return f"  LakeSnesQueue: capacity={len(slots) or 6} holders={lane.get('held', 0)} stale={lane.get('stale', 0)}"
+
+
 def render_text(snapshot: dict[str, Any]) -> str:
     """Render a concise human-readable swarm health report."""
     leases = snapshot["leases"]
@@ -998,6 +1183,7 @@ def render_text(snapshot: dict[str, Any]) -> str:
         f"  Leases: active={len(leases['active'])} expired={leases['expired_count']} ({leases['path']})",
         f"  HeavyLocks: mode={locks['mode']} held={locks['held_total']} stale={locks['stale_total']}",
         _render_mesen_queue(snapshot.get("mesen_queue")),
+        _render_lakesnes_queue(locks, snapshot.get("lakesnes_queue")),
         f"  RunawayCPU (>=80% & >=30m): {len(runaways)}",
         (
             f"  Worktrees: oos={wt['oos']['total']} (prune_cand={len(wt['oos']['prune_candidates'])}) | "
@@ -1048,6 +1234,14 @@ def render_text(snapshot: dict[str, Any]) -> str:
         )
         for adv in hyg.get("advisories") or []:
             lines.append(f"  SessionAdvisory: {adv}")
+    rs = snapshot.get("run_stalls")
+    if isinstance(rs, dict) and rs.get("available"):
+        lines.append(
+            f"  RunStalls: active={rs.get('active_runs', 0)} "
+            f"no_progress>{RUN_NO_PROGRESS_WARN_S}s={len(rs.get('no_progress_stalls') or [])} "
+            f"deaths>={RUN_DEATH_COUNT_WARN}={len(rs.get('repeated_deaths') or [])} "
+            f"queue_wait>{RUN_QUEUE_WAIT_WARN_S}s={len(rs.get('long_queue_waits') or [])}"
+        )
     for w in snapshot["warnings"]:
         lines.append(f"  WARN: {w}")
     return "\n".join(lines)
@@ -1065,6 +1259,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runway-state", type=Path, default=Path(os.environ.get("OOS_RUNWAY_STATE_FILE", str(DEFAULT_RUNWAY_STATE_FILE))).expanduser())
     parser.add_argument("--codex-sessions-dir", type=Path, default=DEFAULT_CODEX_SESSIONS_DIR)
     parser.add_argument("--brain-dir", type=Path, default=DEFAULT_BRAIN_DIR)
+    parser.add_argument(
+        "--native-sessions-dir",
+        type=Path,
+        default=Path(os.environ.get("OOS_NATIVE_SESSIONS_DIR", str(DEFAULT_NATIVE_SESSIONS_DIR))).expanduser(),
+    )
     parser.add_argument("--no-quota", action="store_true", help="Skip live `agy -p /usage` quota probe.")
     parser.add_argument("--board-url", default=DEFAULT_BOARD_URL)
     parser.add_argument("--gateway-url", default=DEFAULT_GATEWAY_URL)
@@ -1079,6 +1278,7 @@ def main(argv: list[str] | None = None) -> int:
         runway_state_file=args.runway_state.expanduser(),
         codex_sessions_dir=args.codex_sessions_dir.expanduser(),
         brain_dir=args.brain_dir.expanduser(),
+        native_sessions_dir=args.native_sessions_dir.expanduser(),
         board_url=args.board_url,
         gateway_url=args.gateway_url,
         include_quota=not args.no_quota,

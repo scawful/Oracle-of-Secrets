@@ -134,6 +134,25 @@ class GiantPropsCompiledTests(unittest.TestCase):
                 self.assertEqual(self.rom[_pc(payload):_pc(payload) + len(obj)], obj)
                 self.assertEqual(self.rom[_pc(aux):_pc(aux) + len(grid)], grid)
 
+    def test_vram_style_forces_reload_on_5b_entry_and_exit(self) -> None:
+        """AbyssGbc_StyleForVram marks Light World $005B as $FD so Module07_15 reloads BG Slot 5."""
+        cpu = tso.OriginsCpu(self.lib, bytearray(self.rom), self.labels)
+        try:
+            for room, world, style_in, exp in (
+                (0x005B, 0x00, 0x99, 0xFD),  # Light World $5B -> distinct $FD
+                (0x003B, 0x00, 0x99, 0x99),  # Light World $3B -> parent style (reloads $24 on exit)
+                (0x015B, 0x00, 0x99, 0x99),  # High room $015B -> untouched
+                (0x005B, 0x40, 0x12, 0x12),  # Dark World $5B -> untouched
+            ):
+                with self.subTest(room=hex(room), world=hex(world)):
+                    cpu.clear_state()
+                    cpu.word(0x7E00A0, room)
+                    cpu.put(0x7EF3CA, world)
+                    cpu.call("AbyssGbc_StyleForVram", a=style_in, db=0x5A, long_call=False, m8=True, x8=True)
+                    self.assertEqual(cpu.cpu.a & 0xFF, exp)
+        finally:
+            cpu.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -465,6 +465,43 @@ MinishWarp_CheckAndTrigger:
   LDA.l MinishDoor_WarpTable+9, X : STA.b $A0 : STA.b $A2
   LDA.l MinishDoor_WarpTable+11, X : STA.b $22
   LDA.l MinishDoor_WarpTable+13, X : STA.b $20
+  ; Sync quadrant ($A9/$AA), camera bounds ($0600..$060F), and initial scroll
+  ; ($E0/$E2/$E6/$E8 + $011E..$0124) for Module07_15 so UW->UW warps into
+  ; another quadrant or room (e.g. $4B NW<->NE<->SE, $3B NE<->$5B) frame the
+  ; destination instead of staying locked on the caller's quadrant.
+  LDA.b $A0 : AND.w #$000F : ASL A
+  SEP #$20
+  STA.b $00                         ; BX = (room & $0F) << 1
+  REP #$20
+  LDA.b $A0 : AND.w #$0FF0 : LSR #3
+  SEP #$20
+  STA.b $01                         ; BY = (room & $FF0) >> 3
+  LDA.b $23 : AND.b #$01 : STA.b $A9 : STA.b $02
+  LDA.b $21 : AND.b #$01 : STA.b $03 : ASL A : STA.b $AA
+  STZ.w $0600 : STZ.w $0602
+  LDA.b #$10 : STA.w $0604 : STA.w $0606
+  STZ.w $0608 : STZ.w $060A : STZ.w $060C : STZ.w $060E
+  LDA.b $01 : STA.w $0603
+  CLC : ADC.b #$01 : STA.w $0607
+  LDA.b $01 : CLC : ADC.b $03 : STA.w $0601 : STA.w $0605
+  LDA.b $00 : STA.w $060B
+  CLC : ADC.b #$01 : STA.w $060F
+  LDA.b $00 : CLC : ADC.b $02 : STA.w $0609 : STA.w $060D
+  STZ.b $A6 : STZ.b $A7
+  REP #$20
+  LDA.w $0608 : STA.b $E2 : STA.b $E0 : STA.w $011E : STA.w $0120
+  AND.w #$01FF : CLC : ADC.w #$007F : STA.w $061C
+  INC A : INC A : STA.w $061E
+  LDA.b $20 : SEC : SBC.w #$0068 : BCC .uw_sy_lo
+  CMP.w $0600 : BCC .uw_sy_lo
+  CMP.w $0604 : BCC .uw_sy_ok
+  LDA.w $0604 : BRA .uw_sy_ok
+.uw_sy_lo
+  LDA.w $0600
+.uw_sy_ok
+  STA.b $E8 : STA.b $E6 : STA.w $0122 : STA.w $0124
+  AND.w #$01FF : CLC : ADC.w #$0077 : STA.w $0618
+  INC A : INC A : STA.w $061A
   LDA.w #$0000
   STA.w $0610 : STA.w $0612 : STA.w $0614 : STA.w $0616
   BRA .found
@@ -886,9 +923,10 @@ MinishDoor_WarpTable:
   %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$004B,46,49,39,40,$00,!MINISH_WARP_DST_OOSR,$004B,$1770,$08B0,$00)
   ; $3B NE roots -> Giant Helmet ChuChu arena in its own room $5B (east hall, lands at x47 y52 facing up).
   ; The UW->UW warp blacks out and loads $5B, so the arena can load its own props sheet. Walking down
-  ; into the arena's bottom wall (x46-49, rows 57-58) returns to $3B NE above the roots.
+  ; into the arena's bottom wall (x46-49, rows 56-58; full-size feet stop at ty=56 against row 57 arch)
+  ; returns to $3B NE above the roots.
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$003B,46,49,25,26,$02,!MINISH_WARP_DST_OOSR,$005B,$1770,$0B90,$00)
-  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$005B,46,49,57,58,$02,!MINISH_WARP_DST_OOSR,$003B,$1770,$06B0,$00)
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$005B,46,49,56,58,$02,!MINISH_WARP_DST_OOSR,$003B,$1770,$06B0,$00)
   dw !MINISH_WARP_END
 
 incsrc "Masks/minish_tiny_room.asm"

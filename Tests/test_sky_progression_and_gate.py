@@ -65,8 +65,8 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
 
     # UnderworldSyncBG1and2Scroll ($02:BB7B -> PC 0x013B7B):
     image[0x013B7B:0x013B88] = bytes.fromhex("C220A5E285E0A5E885E6E22060")
-    # $02:8EC7 -> PC 0x010EC7:
-    image[0x010EC7:0x010ECE] = bytes.fromhex("C6A4A9018DA004")
+    # $02:8EC3 -> PC 0x010EC3 (Hera check + DEC $A4 + PlayBlip head):
+    image[0x010EC3:0x010ECE] = bytes.fromhex("C9A7F011C6A4A9018DA004")
     # $07:8867 -> PC 0x038867:
     image[0x038867:0x03886F] = bytes.fromhex("A901855DA904855E")
     # $07:9427 -> PC 0x039427:
@@ -78,10 +78,12 @@ def _assemble(folder: Path) -> tuple[bytes, dict[str, int]]:
     # $07:D998 -> PC 0x03D998:
     image[0x03D998:0x03D9A0] = bytes.fromhex("54DC54DC54DC54DC")
 
-    # Overworld/entrances.asm ($02:EEF7 -> PC 0x016EF7)
+    # Overworld/entrances.asm ($02:EEF7 -> PC 0x016EF7, $1B:C954/$1B:C95B -> PC 0x0DC954/0x0DC95B)
     image[0x016EF7:0x016EFE] = bytes.fromhex("A9A40D9F00207E")
     image[0x016F1A:0x016F1E] = bytes.fromhex("9F02207E")
     image[0x016F26:0x016F29] = bytes.fromhex("9C9606")
+    image[0x0DC954:0x0DC957] = bytes.fromhex("A9A40D")
+    image[0x0DC95B:0x0DC95E] = bytes.fromhex("A9A60D")
 
     # Map16 definitions at $3D8000 (PC 0x1E8000):
     def set_tile16(tid: int, bl: int, br: int) -> None:
@@ -253,6 +255,21 @@ org $2B9500
 ItemReceipt_KeepGoldstar:
   LDA.b #$01 : STA.b [$00] : RTL
 
+; Cross-module stubs required by Overworld/entrances.asm, sky_wind_tribe.asm, and sky_elevation.asm
+SeaZoraCast_Bank67End = $679600
+org $34F000
+SeaZoraRegion_DoorCell:
+  CLC : RTL
+D3Prison_WingEntranceAllowed:
+  SEC : RTL
+Sprite_SeaUrchin_Long:
+Sprite_SeaUrchin_Prep:
+Sprite_RotatingTrack_Long:
+Sprite_RotatingTrack_Prep:
+Sprite_LeverSwitch_Long:
+Sprite_LeverSwitch_Prep:
+  RTL
+
 ; Include target modules in same logical order as Oracle_main.asm
 org $70E000
 incsrc "{ROOT / 'Dungeons/sky_d8_gate.asm'}"
@@ -278,6 +295,11 @@ RocsCape_ContextEligible_Near:
     SEC : RTS
 .no
   CLC : RTS
+RocsCape_ContextEligible_Long:
+  LDA.l TEST_CAPE_ELIGIBLE : BEQ .no
+    SEC : RTL
+.no
+  CLC : RTL
 RocsCape_IsActive:
   LDA.l TEST_CAPE_IS_ACTIVE : BEQ .no
     SEC : RTL
@@ -391,7 +413,7 @@ Drive_QuestGetStage:
 Drive_QuestGetStage_Done:
   NOP
 
-org $65FB00
+org $64CF00
 Bank65_Tramp_Updraft:
   JSR SkyElev_TriggerUpdraft_Near
   RTL
@@ -404,6 +426,7 @@ Bank65_Tramp_Ascent:
     sym_path = folder / "sky_prog_gate.sym"
     res = subprocess.run(
         ["asar", "--no-title-check", "--symbols=wla", f"--symbols-path={sym_path}", str(asm), str(rom_path)],
+        cwd=ROOT,
         capture_output=True,
         text=True,
         check=False,

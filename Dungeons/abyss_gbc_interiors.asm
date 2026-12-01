@@ -183,7 +183,8 @@ AbyssGbc_RemapBg:
 ; Dodongo room $C8 style marker. Must stay outside the wall-kit sync_style range
 ; ($81-$A6 today, Dungeons/Data/kits/*.kit.json): $8A is room $059's throne kit, and
 ; sharing it loaded the Dodongo lava palette into the Kalyxo Castle entrance.
-!AbyssGbc_DodongoStyle = $FE
+!AbyssGbc_DodongoStyle      = $FE
+!AbyssGbc_D1GiantArenaStyle = $FD ; D1 $005B Giant ChuChu arena (WallSel_RoomSheet Slot-5 swap)
 
 ; Replaces REP #$21 : LDX.w $0AB6 at $1BEE74. Pushes a long return to .tail so
 ; the vanilla RTL at $1BEEA7 lands here, then the caller's return is used.
@@ -342,12 +343,32 @@ GlaciaCave_RoomStyle:
   db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $BE-$CD ($BE,$BF,$CD B1 blue; $CB,$CC estate)
   db $81, $81, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $82, $82, $81 ; $CE-$DD ($CE,$CF,$DD B1 blue; $DB,$DC estate)
 
+; Distinguish rooms with room-only BG sheet overrides (D1 $005B giant props in
+; WallSel_RoomSheetTable) from their parent wall-kit style in !AbyssGbc_LoadedStyle,
+; without altering AbyssGbc_GetStyle for AbyssGbc_PalWrap / WallSel_LoadExpandedPal.
+; Entry/Exit: M=8, X=8; A = VRAM style tag.
+AbyssGbc_StyleForVram:
+{
+  PHA
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .keep
+  LDA.l $7E00A1 : BNE .keep
+  LDA.l $7E00A0 : CMP.b #$5B : BNE .keep
+    PLA
+    LDA.b #!AbyssGbc_D1GiantArenaStyle
+    RTS
+.keep
+  PLA
+  RTS
+}
+
 ; Replaces REP #$30 : LDA.w #$2000 : STA.w VMADDR at $00E219. Every full BG
 ; sheet load passes here, so the recorded style always matches VRAM.
 AbyssGbc_FullLoadEntry:
 {
   SEP #$30
-  JSR AbyssGbc_GetStyle : STA.l !AbyssGbc_LoadedStyle
+  JSR AbyssGbc_GetStyle
+  JSR AbyssGbc_StyleForVram
+  STA.l !AbyssGbc_LoadedStyle
   REP #$30
   LDA.w #$2000 : STA.l $002116
   RTL
@@ -363,6 +384,7 @@ AbyssGbc_SyncStyle:
   PHA : PHX : PHY
   SEP #$30
   JSR AbyssGbc_GetStyle
+  JSR AbyssGbc_StyleForVram
   CMP.l !AbyssGbc_LoadedStyle : BEQ .done
   LDA.b $13 : PHA
   LDA.b #$80 : STA.b $13 : STA.l $002100

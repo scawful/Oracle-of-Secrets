@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Scripts" / "Generate"))
+import build_sky_cloud_cliffs_kit as kit  # noqa: E402
 ART_DIR = ROOT / "Data" / "graphics" / "sky_overworld"
 CATALOG_PATH = ART_DIR / "sky_cloud_cliffs_catalog.json"
 BUILD_SCRIPT = ROOT / "Scripts" / "Generate" / "build_sky_cloud_cliffs_kit.py"
@@ -97,7 +100,7 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
                 self.assertEqual(im.mode, "P", f"{sh}_editable.png must be indexed mode P")
 
     def test_e2_preserves_gf1_anim59_guard_and_pit_snow(self) -> None:
-        """Sheet $E2 must copy gF1.txt $00..$1F verbatim (anim=$59 guard) and keep $23/$27."""
+        """Sheet $E2 must copy gF1.txt $00..$1F verbatim (anim=$59 guard) and keep $23/$27/$2B."""
         gf1 = parse_sheet_txt(ART_DIR / "gF1.txt")
         ge2 = parse_sheet_txt(ART_DIR / "gE2.txt")
         self.assertEqual(len(gf1), 64)
@@ -108,11 +111,11 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
                 gf1[idx],
                 f"$E2 local 0x{idx:02X} diverged from gF1.txt (breaks anim=$59 guard!)",
             )
-        for keep in (0x23, 0x27):
+        for keep in (0x23, 0x27, 0x2B):
             self.assertEqual(
                 ge2[keep],
                 gf1[keep],
-                f"$E2 local 0x{keep:02X} must preserve gF1.txt void/snow tile",
+                f"$E2 local 0x{keep:02X} must preserve gF1.txt void/snow/cloud-shadow tile",
             )
 
     def test_df_ea_fe_preserve_retained_live_locals(self) -> None:
@@ -149,20 +152,26 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
         self.assertEqual(self.catalog["palettes"]["main_07_r4lo_idx7_fix"]["pc"], "0x22F46E")
 
     def test_tile16_safety_no_pins_no_hud_palettes(self) -> None:
-        """All 309 Tile16s (149 global + 160 $87-reclaimed) avoid pins, $D28-$D36, $EB1-$ED7, and HUD Rows 0/1."""
+        """All 300 Tile16s (144 global/synth + 156 $87-reclaimed) avoid pins, $94 0x95 slots, $D28-$D36, $EB1-$ED7, and HUD Rows 0/1."""
         pins_doc = json.loads(PINS_PATH.read_text())
         pinned = {int(k, 16) for k in pins_doc.get("tile16", {}).keys()}
-        forbidden = pinned | set(range(0xD28, 0xD37)) | set(range(0xEB1, 0xED8))
+        forbidden = (
+            pinned
+            | set(range(0xD28, 0xD37))
+            | set(range(0xEB1, 0xED8))
+            | kit.CLOUD95_RESERVED_TILE16_IDS
+            | kit.PROTECTED_C3A3DE2F_TILE16_IDS
+        )
 
         fixes = self.catalog["in_place_corner_fixes"]
-        self.assertEqual(set(fixes.keys()), {"0x16E", "0x7FF", "0x8CE", "0x8DC", "0x8F4"})
+        self.assertEqual(set(fixes.keys()), {"0x16E", "0x7FF", "0x8CE", "0x8D8", "0x8DC", "0x8F4"})
 
         tiles = self.catalog["tiles"]
-        self.assertEqual(len(tiles), 309)
+        self.assertEqual(len(tiles), 300)
         global_count = sum(1 for t in tiles if "reclaimed_from_map" not in t)
         reclaimed_count = sum(1 for t in tiles if t.get("reclaimed_from_map") == "0x87")
-        self.assertEqual(global_count, 149)
-        self.assertEqual(reclaimed_count, 160)
+        self.assertEqual(global_count, 144)
+        self.assertEqual(reclaimed_count, 156)
 
         seen_ids: set[int] = set()
         for entry in tiles:
@@ -188,7 +197,7 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
 
         self.assertEqual(len(self.catalog["footprints"]), 13)
         self.assertIn("AERANIMA_TOWER_12x18", self.catalog["footprints"])
-        self.assertIn("SKY8C_WARP_HOLE_2x2", self.catalog["footprints"])
+        self.assertIn("C1_CLOUD_PLATFORM_5x4", self.catalog["footprints"])
         self.assertIn("SKY8C_WARP_HOLE_3x3", self.catalog["footprints"])
         for fp_name, fp in self.catalog["footprints"].items():
             self.assertEqual(len(fp["names"]), fp["height"], f"{fp_name} height mismatch")
@@ -210,17 +219,37 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
         def quad_types(name: str) -> list[int]:
             return [sky_tbl[w & 0x3FF] for w in by_name[name]]
 
-        for nm in ("LOOMI_STEP_PATH", "WT_PLAZA_PAVE", "MC_BRIDGE_V_M", "MC_CLD_BELLY_M_A"):
+        for nm in ("LOOMI_STEP_PATH", "WT_PLAZA_PAVE", "MC_BRIDGE_V_M", "C1_CLOUD_DECK_FLOOR", "MC_SKY_SPROUT", "MC_MEADOW_DAISY"):
             self.assertEqual(quad_types(nm), [0x00, 0x00, 0x00, 0x00], f"{nm} must be 100% walkable $00")
 
-        for nm in ("MC_CLF_CLD_S_A", "MC_CLF_CLD_SW", "SPIRE_CLF_CLD_S_A", "LOOMI_CLOVER_TL", "LOOMI_FENCE_H", "LOOMI_SIGNPOST", "WT_BASIN_N", "SKY8C_SLIM_BOLLARD"):
+        for nm in ("LOOMI_CLOVER_TL", "LOOMI_FENCE_H", "LOOMI_SIGNPOST", "WT_BASIN_N", "SKY8C_SLIM_BOLLARD"):
             qts = quad_types(nm)
             self.assertTrue(all(t in (0x01, 0x02) for t in qts), f"{nm} must be solid, got {qts}")
+
+        for purged in ("MC_CLF_CLD_S_A", "MC_CLF_CLD_SW", "MC_CLD_BELLY_M_A", "MC_CLD_FILL", "SPIRE_CLF_CLD_S_A", "SPIRE_CLD_BELLY_M"):
+            self.assertNotIn(purged, by_name, f"Purged procedural cloud tile {purged} must not be in catalog")
 
         self.assertTrue(
             all(t == 0x22 for t in quad_types("WT_BASIN_STEP_M")),
             f"WT_BASIN_STEP_M must use $22 stairs, got {quad_types('WT_BASIN_STEP_M')}",
         )
+
+        for tbl_name in ("SkyTileTypes", "SkyTileTypes_WestLanding"):
+            tbl = parse_sky_tile_types_table(SKY_TILE_TYPES_ASM, tbl_name)
+            self.assertEqual(tbl[0x0B6], 0x20, f"{tbl_name} void char $0B6 must remain pit $20")
+            self.assertEqual(tbl[0x1E3], 0x20, f"{tbl_name} void char $1E3 must remain pit $20")
+            self.assertEqual(
+                [tbl[w & 0x3FF] for w in by_name["C1_CLOUD_DECK_FLOOR"]],
+                [0x00, 0x00, 0x00, 0x00],
+                f"{tbl_name}: C1_CLOUD_DECK_FLOOR must be 100% walkable $00",
+            )
+            for name, words in by_name.items():
+                if name.startswith("C1_PLAT_"):
+                    qts = [tbl[w & 0x3FF] for w in words]
+                    self.assertTrue(
+                        all(t in (0x01, 0x02) for t in qts),
+                        f"{tbl_name}: {name} must be 100% solid cliff/wall, got {qts}",
+                    )
 
         # Verify Aeranima Grand Stairs center column (Tx=5..6, Ty=10..17 -> inner x8=11..12) is 100% walkable $00!
         aera_fp = self.catalog["footprints"]["AERANIMA_TOWER_12x18"]["names"]
@@ -295,6 +324,45 @@ class SkyCloudCliffsKitTests(unittest.TestCase):
             base_sha_before,
             "Read-only base_rom.sfc must never be modified!",
         )
+
+    def test_cloud95_blockset_grid_and_tile8_seams(self) -> None:
+        """Verify 23 vanilla 0x95 Map $94 clouds, sweeping32/vanilla95 grids, and 16384/16384 Tile8 seams."""
+        sys.path.insert(0, str(ROOT / "Scripts" / "Proposals"))
+        import stage_sky_cloud_purge as scp  # noqa: E402
+
+        self.assertEqual(len(scp.VANILLA95_TO_TARGET_TILE16), 23)
+        self.assertEqual(len(scp.CLOUD95_TILE16_DEFS), 23)
+        self.assertNotIn(0x018, scp.CLOUD95_TILE16_DEFS)
+        self.assertTrue(all(tid < 0xC00 for tid in scp.CLOUD95_TILE16_DEFS))
+        self.assertEqual(scp.CLOUD95_TILE16_DEFS[0x0F8], (0x1DE7, 0x1DE7, 0x1DE7, 0x1DE7))
+        self.assertEqual(scp.CLOUD95_TILE16_DEFS[0x10D], (0x1DEB, 0x1DEB, 0x1DEB, 0x1DEB))
+        self.assertEqual(scp.CLOUD95_TILE16_DEFS[0x0FD], (0x1DEB, 0x1DD7, 0x1DD7, 0x1DE3))
+
+        if scp.DEFAULT_VANILLA_ROM.is_file():
+            extracted_defs, van_grid = scp.extract_vanilla95_cloud_blockset(scp.DEFAULT_VANILLA_ROM)
+            self.assertEqual(extracted_defs, scp.CLOUD95_TILE16_DEFS)
+            self.assertEqual(scp.build_cloud_94_grid("vanilla95", vanilla_rom=scp.DEFAULT_VANILLA_ROM), van_grid)
+
+        rom = bytearray(scp.TILE16_PC + 0x1000 * 8)
+        struct.pack_into("<4H", rom, scp.TILE16_PC + 0x018 * 8, 0x1DC2, 0x1DC2, 0x1DC2, 0x1DC2)
+        for tid, ws in scp.CLOUD95_TILE16_DEFS.items():
+            struct.pack_into("<4H", rom, scp.TILE16_PC + tid * 8, *ws)
+
+        for mode, sky_lo, sky_hi in (("sweeping32", 45.0, 55.0), ("vanilla95", 45.0, 60.0)):
+            grid = scp.build_cloud_94_grid(mode, vanilla_rom=None)
+            self.assertEqual(len(grid), 32)
+            self.assertTrue(all(len(row) == 32 for row in grid))
+            report = scp.verify_94_tile8_seams(bytes(rom), grid)
+            self.assertEqual(report["seam_errors"], 0)
+            self.assertEqual(report["seams_checked"], 16384)
+            self.assertGreaterEqual(report["sky_tile_pct"], sky_lo)
+            self.assertLessEqual(report["sky_tile_pct"], sky_hi)
+
+        broken_grid = scp.build_cloud_94_grid("sweeping32", vanilla_rom=None)
+        broken_grid[0][0] = 0x0F8
+        broken_grid[0][1] = 0x018
+        with self.assertRaises(AssertionError):
+            scp.verify_94_tile8_seams(bytes(rom), broken_grid)
 
 
 if __name__ == "__main__":

@@ -38,8 +38,7 @@ ExpandedObjPlacement_Rooms:
 
 ; Mushroom Grotto (D1) v4 Minish route.
 ExpandedObjPlacement_Room04A:
-  ; Teach: pot right of the entrance; roots fill the key alcove mouth (x51-58, rows 15-17).
-  %ExpandedObjPlace(40, 48, !EOP_POT_UPRIGHT, 0, 0)
+  ; Native Minish pot already sits at (30,48); roots fill the key alcove mouth (x51-58, rows 15-17).
   %ExpandedObjPlace(51, 15, !EOP_ROOTS, 0, 0)
   %ExpandedObjPlace(55, 15, !EOP_ROOTS, 0, 0)
   dw $FFFF

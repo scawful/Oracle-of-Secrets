@@ -1,0 +1,2696 @@
+{
+  "schema_version": 1,
+  "description": "Oracle of Secrets custom sprite & ASM damage-stats registry. Maps hijacked vanilla sprite slots, runtime SprBump classes, vanilla damage-table patches, and decor/utility hazard exemptions for QA tools running in Oracle mode (vanilla=False).",
+  "sources": [
+    "Sprites/registry.csv",
+    "Dungeons/enemy_damage.asm",
+    "Core/early_game_balance.asm",
+    "Sprites/Bosses/*.asm",
+    "Sprites/Enemies/*.asm",
+    "Sprites/Objects/*.asm"
+  ],
+  "hazard_exempt_ids": [
+    "0x66",
+    "0xEF"
+  ],
+  "sprite_count": 88,
+  "sprites": {
+    "0x03": {
+      "sprite_id": "0x03",
+      "oracle_name": "Portal (Auto)",
+      "vanilla_name": "Kalyxo/Unused",
+      "category": "object",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/portal_sprite.asm",
+      "notes": "Portal Rod bolt / auto-color spawn",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Portal (Auto)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Portal (Orange)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Portal (Blue)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x05": {
+      "sprite_id": "0x05",
+      "oracle_name": "Helmet Chuchu",
+      "vanilla_name": "Unused",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 16,
+      "asm_source": "Sprites/Enemies/helmet_chuchu.asm",
+      "notes": "Dungeon Helmet Chuchu (Hookshot removes helmet)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Helmet Chuchu",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x07": {
+      "sprite_id": "0x07",
+      "oracle_name": "Bean Vendor & Soil Spot",
+      "vanilla_name": "Unused",
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/bean_vendor.asm",
+      "notes": "Magic Bean Vendor and soil planting spot",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Bean Vendor & Soil Spot",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Village Elder",
+          "world_scope": "Any",
+          "room_scope": "Default"
+        },
+        "0x02": {
+          "oracle_name": "House Villager (Link's House)",
+          "world_scope": "UW",
+          "room_scope": "Room $0104",
+          "room_ids": [
+            "0x104"
+          ]
+        }
+      }
+    },
+    "0x08": {
+      "sprite_id": "0x08",
+      "oracle_name": "Octorok (Kalyxo Land)",
+      "vanilla_name": "Octorok",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": 2,
+      "asm_source": "Sprites/Enemies/octorok.asm",
+      "notes": "Kalyxo Land Octorok (16-bit; auto-converts to sub 1 on water tiles $08/$09)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Octorok (Kalyxo Land)",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Octorok (Kalyxo Water)",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x0A": {
+      "sprite_id": "0x0A",
+      "oracle_name": "Eon Owl",
+      "vanilla_name": "Moldorm (unused)",
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/eon_owl.asm",
+      "notes": "Eon Abyss Owl warp/guide",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Eon Owl",
+          "world_scope": "Any",
+          "room_scope": "Default"
+        },
+        "0x01": {
+          "oracle_name": "Kaepora Gaebora (Hall of Secrets)",
+          "world_scope": "LW",
+          "room_scope": "OW $0E"
+        }
+      }
+    },
+    "0x0E": {
+      "sprite_id": "0x0E",
+      "oracle_name": "Piratian",
+      "vanilla_name": "Snapdragon",
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/piratian.asm",
+      "notes": "Piratian (friendly peacetime / hostile combat)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Piratian",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x11": {
+      "sprite_id": "0x11",
+      "oracle_name": "Keese (Ice/Fire)",
+      "vanilla_name": "Hinox",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 1,
+      "asm_source": "Sprites/Enemies/keese.asm",
+      "notes": "Hijacks vanilla Hinox ($11, class 8 = 3.00H). Default subtypes $00/$01 are 1-HP Ice/Fire Keese (class 0 = 0.25H); subtype $02 is Vampire Bat (32 HP, class 0); subtype $03 in Room $0046 is D4 Pressure Warden (24 HP, class 3 = 1.00H).",
+      "subtypes": {
+        "0x02": {
+          "oracle_name": "Vampire Bat (Miniboss)",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "category": "boss",
+          "damage_class": 0,
+          "hp": 32,
+          "asm_source": "Sprites/Bosses/vampire_bat.asm"
+        },
+        "0x00": {
+          "oracle_name": "Keese (Ice)",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "category": "enemy",
+          "damage_class": 0,
+          "hp": 1
+        },
+        "0x01": {
+          "oracle_name": "Keese (Fire)",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "category": "enemy",
+          "damage_class": 0,
+          "hp": 1
+        },
+        "0x03": {
+          "oracle_name": "D4 Pressure Warden (Room $0046)",
+          "world_scope": "UW",
+          "room_scope": "Room $0046",
+          "room_ids": [
+            "0x046"
+          ],
+          "category": "boss",
+          "damage_class": 3,
+          "hp": 24,
+          "asm_source": "Sprites/Bosses/d4_pressure_warden.asm"
+        }
+      }
+    },
+    "0x12": {
+      "sprite_id": "0x12",
+      "oracle_name": "Moblin",
+      "vanilla_name": "Moblin",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$12 : db $01 (0.50H)"
+    },
+    "0x14": {
+      "sprite_id": "0x14",
+      "oracle_name": "Business Scrub (Kalyxo)",
+      "vanilla_name": "MiniHelmasaur",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 8,
+      "asm_source": "Sprites/Enemies/business_scrub.asm",
+      "notes": "Kalyxo Business Scrub (LW Slot 2 $B8)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Business Scrub (Kalyxo)",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Business Scrub Pea Shot",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x1D": {
+      "sprite_id": "0x1D",
+      "oracle_name": "Darknut",
+      "vanilla_name": "Unused",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": 12,
+      "asm_source": "Sprites/Enemies/darknut.asm",
+      "notes": "Walk contact class 1 (0.50H); lunge contact !Darknut_LungeBump=$03 (class 3 = 1.00H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Darknut",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x20": {
+      "sprite_id": "0x20",
+      "oracle_name": "Sluggula",
+      "vanilla_name": "Sluggula",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": null,
+      "asm_source": "Core/early_game_balance.asm",
+      "notes": "org $0DB266+$20 : db $04 (class 6 -> 4, 1.00H)"
+    },
+    "0x22": {
+      "sprite_id": "0x22",
+      "oracle_name": "Tingle (Kalyxo Light World)",
+      "vanilla_name": "Ropa",
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/gbc_tingle_gfx.asm",
+      "notes": "Kalyxo Light World Tingle map merchant (WORLDFLAG==0)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Tingle (Kalyxo Light World)",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x23": {
+      "sprite_id": "0x23",
+      "oracle_name": "Red Bari",
+      "vanilla_name": "RedBari",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Core/early_game_balance.asm",
+      "notes": "org $0DB266+$23 : db $01 (class 3 -> 1, 0.50H)"
+    },
+    "0x25": {
+      "sprite_id": "0x25",
+      "oracle_name": "Village Dog (Stray)",
+      "vanilla_name": "TalkingTree",
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/village_animals.asm",
+      "notes": "Wayward Village stray dog (sleeps 18:00-05:59; LW Slot 0 $9E)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Village Dog (Stray)",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Village Dog (Richard's Dog)",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x2C": {
+      "sprite_id": "0x2C",
+      "oracle_name": "Goriya (Auto Palette)",
+      "vanilla_name": "Lumberjacks",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": 8,
+      "asm_source": "Sprites/Enemies/goriya.asm",
+      "notes": "Auto-palette Goriya (Red/Blue or Desert Sand/Red on OW $36)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Goriya (Auto Palette)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Goriya Boomerang (Projectile)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Goriya (Red)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Goriya (Blue / Teal)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Goriya (Green)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x05": {
+          "oracle_name": "Goriya (Sand)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x06": {
+          "oracle_name": "Goriya (Gold)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x2D": {
+      "sprite_id": "0x2D",
+      "oracle_name": "Horse NPC (Epona)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Items/fishing_rod.asm",
+      "notes": "Toto Ranch Epona; SprMiscA $F1 dispatches to the fishing floater",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Horse NPC (Epona)",
+          "world_scope": "LW",
+          "room_scope": "OW $00 / Parked"
+        }
+      }
+    },
+    "0x2E": {
+      "sprite_id": "0x2E",
+      "oracle_name": "Glacia Witches (Courtyard)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/glacia_lw_witches.asm",
+      "notes": "Light World Koume & Kotake Glacia Estate Courtyard interception (Bank $6D; Slot 2 $A0-$A6 NMI streamer; universal LW SP3/SP4)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Glacia Witches (Courtyard)",
+          "world_scope": "LW",
+          "room_scope": "OW $06 (Glacia Courtyard)"
+        },
+        "0x01": {
+          "oracle_name": "Glacia Witches (Mountain)",
+          "world_scope": "LW",
+          "room_scope": "OW $07 (Snow Mountain)"
+        }
+      }
+    },
+    "0x2F": {
+      "sprite_id": "0x2F",
+      "oracle_name": "Loomi Villager (Sky-Blue)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/sky_loomi.asm",
+      "notes": "The Loomi Sky-Blue ground Picori villager (OOSG W2/3 $F7 Slot 1; universal LW SP4)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Loomi Villager (Sky-Blue)",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x01": {
+          "oracle_name": "Loomi Villager (Dawn-Pink)",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x02": {
+          "oracle_name": "Loomi Villager (Sun-Gold)",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x03": {
+          "oracle_name": "Loomi Villager (Meadow-Green)",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x04": {
+          "oracle_name": "Loomi Cloud-Rider (Sky-Blue)",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x05": {
+          "oracle_name": "Loomi Cloud-Rider (Dawn-Pink)",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x06": {
+          "oracle_name": "Loomi Cloud-Rider (Sun-Gold)",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x07": {
+          "oracle_name": "Loomi Elder Gentari",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x08": {
+          "oracle_name": "Loomi Feather-Carrier",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        }
+      }
+    },
+    "0x30": {
+      "sprite_id": "0x30",
+      "oracle_name": "Horse & Lon Lon Milk Cart",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/wayward_villager.asm",
+      "notes": "Horse & Lon Lon Milk Cart (48x32 2-frame NMI SP1; Ranch<->Wayward traveler)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Horse & Lon Lon Milk Cart",
+          "world_scope": "LW",
+          "room_scope": "OW $00/$11/$23"
+        },
+        "0x01": {
+          "oracle_name": "Malon (Wayward Milk Stand)",
+          "world_scope": "LW",
+          "room_scope": "OW $11/$23"
+        },
+        "0x02": {
+          "oracle_name": "Pack Peddler (Curio Merchant)",
+          "world_scope": "LW",
+          "room_scope": "OW $0A/$12/$23"
+        },
+        "0x03": {
+          "oracle_name": "Postman (Express Courier)",
+          "world_scope": "LW",
+          "room_scope": "OW $11/$1A/$23"
+        },
+        "0x04": {
+          "oracle_name": "Master Carpenter (Bridge Builder)",
+          "world_scope": "LW",
+          "room_scope": "OW $12/$2A/$23"
+        },
+        "0x06": {
+          "oracle_name": "Anju (Cucco Keeper)",
+          "world_scope": "LW",
+          "room_scope": "OW $23"
+        },
+        "0x0B": {
+          "oracle_name": "Sweet Granny (Village Elder)",
+          "world_scope": "LW",
+          "room_scope": "OW $23"
+        },
+        "0x0F": {
+          "oracle_name": "Wise Staff Elder",
+          "world_scope": "Any",
+          "room_scope": "Any / Room $119",
+          "room_ids": [
+            "0x119"
+          ]
+        },
+        "0x10": {
+          "oracle_name": "Talon (MC Ranch Owner)",
+          "world_scope": "LW",
+          "room_scope": "OW $00/$23"
+        },
+        "0x11": {
+          "oracle_name": "MC Elder (Village Elder)",
+          "world_scope": "LW",
+          "room_scope": "OW $23"
+        }
+      }
+    },
+    "0x34": {
+      "sprite_id": "0x34",
+      "oracle_name": "River Zora (Coral-Teal Walk)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/mm_deku_cast.asm",
+      "notes": "Animated River Zora NPC land walker/speaker (4-way Walk + Mouth-Open Talk; Coral-Teal SP-6 Preset 0)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "River Zora (Coral-Teal Walk)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "River Zora (Coral-Teal Swim)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "River Zora (Swamp Jade Walk)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "River Zora (Swamp Jade Swim)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "River Zora (Cobalt Walk)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x05": {
+          "oracle_name": "River Zora (Cobalt Swim)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x39": {
+      "sprite_id": "0x39",
+      "oracle_name": "Zora Baby",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": null,
+      "asm_source": "Sprites/NPCs/followers.asm",
+      "notes": "Zora Baby NPC/follower (hooks vanilla Locksmith $39)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Zora Baby",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x3E": {
+      "sprite_id": "0x3E",
+      "oracle_name": "Wind Tribe Elder Gregal",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/sky_wind_tribe.asm",
+      "notes": "Wind Tribe Elder Gregal (Literal 1:1 MC Gregal; OOSG W2/3 $F8 Slot 2; universal LW SP4)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Wind Tribe Elder Gregal",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x01": {
+          "oracle_name": "Wind Tribe Maiden Hailey",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x02": {
+          "oracle_name": "Wind Tribe Matriarch Siroc",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        },
+        "0x03": {
+          "oracle_name": "Wind Tribe Sky Scholar",
+          "world_scope": "Any",
+          "room_scope": "Sky OW $84-$87/$8C-$8F / Rooms $00F7/$0065/$0129-$012D"
+        }
+      }
+    },
+    "0x46": {
+      "sprite_id": "0x46",
+      "oracle_name": "Ganon Ball (Energy Volley)",
+      "vanilla_name": "Unused",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 0,
+      "asm_source": "Sprites/Bosses/ganondorf.asm",
+      "notes": "Ganondorf energy ball (volley)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Ganon Ball (Energy Volley)",
+          "world_scope": "UW",
+          "room_scope": "Room $0000",
+          "room_ids": [
+            "0x000"
+          ]
+        },
+        "0x01": {
+          "oracle_name": "Ganon Ball (Fire Bat)",
+          "world_scope": "UW",
+          "room_scope": "Room $0000",
+          "room_ids": [
+            "0x000"
+          ]
+        }
+      }
+    },
+    "0x47": {
+      "sprite_id": "0x47",
+      "oracle_name": "Torch Slug (Eon Abyss)",
+      "vanilla_name": "Buzzblob",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 2,
+      "damage_hearts_green": 0.0,
+      "damage_hearts_blue": 0.0,
+      "damage_hearts_red": 0.0,
+      "hp": 6,
+      "asm_source": "Sprites/Enemies/abyss_gbc_enemies.asm",
+      "notes": "Eon Abyss Torch Slug leaving damaging Fire Trail hazards (sub 0; gpYoshifan04)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Torch Slug (Eon Abyss)",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Freeze Slug (Eon Abyss)",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Torch Slug Fire Hazard",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Freeze Slug Ice Crystal",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x49": {
+      "sprite_id": "0x49",
+      "oracle_name": "Caromadillo (Red)",
+      "vanilla_name": "RedBari (unused)",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 2,
+      "damage_hearts_green": 0.0,
+      "damage_hearts_blue": 0.0,
+      "damage_hearts_red": 0.0,
+      "hp": 6,
+      "asm_source": "Sprites/Enemies/abyss_gbc_enemies.asm",
+      "notes": "Eon Abyss Red Caromadillo armadillo (walk patrol -> shell curl -> wall-ricochet boost; gpYoshifan04)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Caromadillo (Red)",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Caromadillo (Orange)",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x4D": {
+      "sprite_id": "0x4D",
+      "oracle_name": "They / Ghost (Eon Abyss)",
+      "vanilla_name": "Toppo",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 2,
+      "damage_hearts_green": 0.0,
+      "damage_hearts_blue": 0.0,
+      "damage_hearts_red": 0.0,
+      "hp": 6,
+      "asm_source": "Sprites/Enemies/abyss_gbc_enemies.asm",
+      "notes": "Eon Abyss They / Ghost spectral ambusher (floating pursuit -> phase vanish -> drop ambush; Mister Mike)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "They / Ghost (Eon Abyss)",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x52": {
+      "sprite_id": "0x52",
+      "oracle_name": "Collectible (Pineapple & Seashell)",
+      "vanilla_name": null,
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/collectible.asm",
+      "notes": "Overworld Pineapple / Seashell pickup (default areas)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Collectible (Pineapple & Seashell)",
+          "world_scope": "Any",
+          "room_scope": "Default"
+        }
+      }
+    },
+    "0x53": {
+      "sprite_id": "0x53",
+      "oracle_name": "Armos Knight",
+      "vanilla_name": "ArmosKnight",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": 64,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$53 : db $13 (class 3 = 1.00H), HP=64"
+    },
+    "0x55": {
+      "sprite_id": "0x55",
+      "oracle_name": "Zora",
+      "vanilla_name": "Zora",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$55 : db $03 (1.00H)"
+    },
+    "0x56": {
+      "sprite_id": "0x56",
+      "oracle_name": "Zora Fireball",
+      "vanilla_name": "ZoraFireball",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$56 : db $03 (1.00H)"
+    },
+    "0x57": {
+      "sprite_id": "0x57",
+      "oracle_name": "Desert Garo NPC",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": null,
+      "asm_source": "Sprites/NPCs/garo.asm",
+      "notes": "Desert Garo NPC (hooks vanilla Desert Statue $57 on OW $36)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Desert Garo NPC",
+          "world_scope": "LW",
+          "room_scope": "OW $36"
+        }
+      }
+    },
+    "0x5D": {
+      "sprite_id": "0x5D",
+      "oracle_name": "Roller (Vertical Down)",
+      "vanilla_name": "RollerVerticalDown",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 5,
+      "damage_hearts_green": 2.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$5D : db $05 (2.00H)"
+    },
+    "0x5E": {
+      "sprite_id": "0x5E",
+      "oracle_name": "Roller (Vertical Up)",
+      "vanilla_name": "RollerVerticalUp",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 5,
+      "damage_hearts_green": 2.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$5E : db $05 (2.00H)"
+    },
+    "0x5F": {
+      "sprite_id": "0x5F",
+      "oracle_name": "Roller (Horizontal Right)",
+      "vanilla_name": "RollerHorizontalRight",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 5,
+      "damage_hearts_green": 2.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$5F : db $05 (2.00H)"
+    },
+    "0x60": {
+      "sprite_id": "0x60",
+      "oracle_name": "Roller (Horizontal Left)",
+      "vanilla_name": "RollerHorizontalLeft",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 5,
+      "damage_hearts_green": 2.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$60 : db $05 (2.00H)"
+    },
+    "0x66": {
+      "sprite_id": "0x66",
+      "oracle_name": "Stretch-Mushroom (Utility Pad)",
+      "vanilla_name": "WallCannon",
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/stretch_mushroom.asm",
+      "notes": "Hijacks vanilla Wall Cannon ($66). Minish Cap chasm-launch utility pad (!Harmless=01, !Damage=00). Exempted from combat-hazard flags.",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Stretch-Mushroom (Red 4-Way)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Stretch-Mushroom (Blue 4-Way)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Stretch-Mushroom (Red Up)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Stretch-Mushroom (Blue Up)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Stretch-Mushroom (Red Left)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x05": {
+          "oracle_name": "Stretch-Mushroom (Blue Left)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x06": {
+          "oracle_name": "Stretch-Mushroom (Red Right)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x08": {
+          "oracle_name": "Stretch-Mushroom (Blue Right)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x09": {
+          "oracle_name": "Stretch-Mushroom (Red Down)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x0A": {
+          "oracle_name": "Stretch-Mushroom (Blue Down)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x73": {
+      "sprite_id": "0x73",
+      "oracle_name": "Farore (Oracle of Secrets)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/dream_power.asm",
+      "notes": "Oracle of Secrets outdoors",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Farore (Oracle of Secrets)",
+          "world_scope": "LW",
+          "room_scope": "Overworld"
+        },
+        "0xD1": {
+          "oracle_name": "Dream Actor (Wisdom Captain)",
+          "world_scope": "UW",
+          "room_scope": "Room $0051",
+          "room_ids": [
+            "0x051"
+          ]
+        },
+        "0xD2": {
+          "oracle_name": "Dream Actor (Wisdom Farore Director)",
+          "world_scope": "UW",
+          "room_scope": "Room $0051",
+          "room_ids": [
+            "0x051"
+          ]
+        },
+        "0xD3": {
+          "oracle_name": "Dream Actor (Power King)",
+          "world_scope": "UW",
+          "room_scope": "Room $0000",
+          "room_ids": [
+            "0x000"
+          ]
+        },
+        "0xD4": {
+          "oracle_name": "Dream Actor (Power Farore Director)",
+          "world_scope": "UW",
+          "room_scope": "Rooms $0000/$0051"
+        },
+        "0xD5": {
+          "oracle_name": "Dream Actor (Wisdom Fall Soldier 0-2)",
+          "world_scope": "UW",
+          "room_scope": "Room $0051",
+          "room_ids": [
+            "0x051"
+          ]
+        },
+        "0xD8": {
+          "oracle_name": "Dream Actor (Kydrog Silhouette)",
+          "world_scope": "UW",
+          "room_scope": "Room $0051",
+          "room_ids": [
+            "0x051"
+          ]
+        }
+      }
+    },
+    "0x76": {
+      "sprite_id": "0x76",
+      "oracle_name": "Impa (Sheikah Guide)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": null,
+      "asm_source": "Sprites/NPCs/impa.asm",
+      "notes": "Sheikah intro guide / Hall of Secrets sage (hooks vanilla Zelda $76)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Impa (Sheikah Guide)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x77": {
+      "sprite_id": "0x77",
+      "oracle_name": "Deku Flower",
+      "vanilla_name": null,
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/deku_flower_gfx.asm",
+      "notes": "Majora's Mask ground Deku Flower (burrow and launch in Deku form)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Deku Flower",
+          "world_scope": "Any",
+          "room_scope": "Default"
+        }
+      }
+    },
+    "0x7A": {
+      "sprite_id": "0x7A",
+      "oracle_name": "Kydreeok (D7 Boss Body)",
+      "vanilla_name": "Agahnim (unused)",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 9,
+      "damage_hearts_green": 8.0,
+      "damage_hearts_blue": 6.0,
+      "damage_hearts_red": 3.0,
+      "hp": 200,
+      "asm_source": "Sprites/Bosses/kydreeok.asm",
+      "notes": "kydreeok.asm L211 sets SprBump=#$09 (class 9 = 8.00H green / 6.00H blue / 3.00H red) on body contact; spawned fire/ice projectiles use class 4 (1.00H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Kydreeok (Body)",
+          "world_scope": "UW",
+          "room_scope": "Room $00A4",
+          "room_ids": [
+            "0x0A4"
+          ]
+        }
+      }
+    },
+    "0x7B": {
+      "sprite_id": "0x7B",
+      "oracle_name": "Kydrog (Cutscene NPC)",
+      "vanilla_name": null,
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Bosses/kydrog.asm",
+      "notes": "Cutscene Kydrog NPC",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Kydrog (Cutscene NPC)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Kydrog Glade Ambush Stalfos",
+          "world_scope": "SpecialOW",
+          "room_scope": "OW $80"
+        },
+        "0x02": {
+          "oracle_name": "Kydrog Glade Patrol Stalfos",
+          "world_scope": "SpecialOW",
+          "room_scope": "OW $80"
+        }
+      }
+    },
+    "0x86": {
+      "sprite_id": "0x86",
+      "oracle_name": "Deku Baba (Kalyxo Bush)",
+      "vanilla_name": "Kodongo",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 6,
+      "asm_source": "Sprites/Enemies/deku_baba.asm",
+      "notes": "Minish Cap Deku Baba in Kalyxo bush (sub 0; drops Deku Stick)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Deku Baba (Kalyxo Bush)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Deku Stick Drop",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x88": {
+      "sprite_id": "0x88",
+      "oracle_name": "Manhandla (D1 Boss)",
+      "vanilla_name": "Mothula",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": 8,
+      "asm_source": "Sprites/Bosses/manhandla_grotto.asm",
+      "notes": "GrottoManhandla_TryPrep (L55), Intro Heads (L124), and Spores (L1035) in Room $005A set SprBump=#$01 (class 1 = 0.50H across all mails). Base ROM still holds vanilla Mothula class 5 (2.00H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Manhandla (D1 Boss)",
+          "world_scope": "UW",
+          "room_scope": "Room $005A",
+          "room_ids": [
+            "0x05A"
+          ]
+        }
+      }
+    },
+    "0x8C": {
+      "sprite_id": "0x8C",
+      "oracle_name": "Arrghus",
+      "vanilla_name": "Arrghus",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$8C : db $14 (class 4 = 1.00H)"
+    },
+    "0x8D": {
+      "sprite_id": "0x8D",
+      "oracle_name": "Arrgi",
+      "vanilla_name": "Arrgi",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$8D : db $14 (class 4 = 1.00H)"
+    },
+    "0x8E": {
+      "sprite_id": "0x8E",
+      "oracle_name": "Swap Diamond",
+      "vanilla_name": "Terrorpin",
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/swap_diamond.asm",
+      "notes": "Switch Hook target",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Swap Diamond",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0x91": {
+      "sprite_id": "0x91",
+      "oracle_name": "Stalfos Knight",
+      "vanilla_name": "StalfosKnight",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB266+$91 : db $04 (class 5 -> 4, 1.00H)"
+    },
+    "0x92": {
+      "sprite_id": "0x92",
+      "oracle_name": "King Dodongo (D6 Boss)",
+      "vanilla_name": "HelmasaurKing",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": 40,
+      "asm_source": "Sprites/Bosses/king_dodongo_4bpp.asm",
+      "notes": "King Dodongo hooks vanilla Helmasaur King ($92). king_dodongo_4bpp.asm L534/L540 set SprHealth=#$28 (40 HP) and SprBump=#$83 (class 3 = 1.00H green / 0.50H blue / 0.25H red). Base ROM holds vanilla Helmasaur class 6 (4.00H)."
+    },
+    "0x9B": {
+      "sprite_id": "0x9B",
+      "oracle_name": "Wizzrobe",
+      "vanilla_name": "Wizzrobe",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": null,
+      "asm_source": "Core/early_game_balance.asm",
+      "notes": "org $0DB266+$9B : db $03 (class 6 -> 3, 1.00H)"
+    },
+    "0x9C": {
+      "sprite_id": "0x9C",
+      "oracle_name": "Pig Moblin",
+      "vanilla_name": "Zoro",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 12,
+      "asm_source": "Sprites/Enemies/pig_moblin.asm",
+      "notes": "Green Fortress Guard ($00): !Damage=04 (class 4 = 1.00H across all mails). Blue Elite Captain ($01): SprBump=#$08 (class 8 = 3.00H green / 2.00H blue / 1.00H red).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Pig Moblin (Green Fortress Guard)",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "damage_class": 4,
+          "hp": 12
+        },
+        "0x01": {
+          "oracle_name": "Pig Moblin (Blue Elite Captain)",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "damage_class": 8,
+          "hp": 20
+        }
+      }
+    },
+    "0x9E": {
+      "sprite_id": "0x9E",
+      "oracle_name": "Maku Tree",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/maku_tree.asm",
+      "notes": "Hall of Secrets quest hub and essence tracker",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Maku Tree",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xA0": {
+      "sprite_id": "0xA0",
+      "oracle_name": "Deku Scrub (Withering)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/deku_scrub.asm",
+      "notes": "Withering Deku Scrub (Song of Healing -> Deku Mask; OW $2E/$2F auto-peacetime)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Deku Scrub (Withering)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Deku Butler",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Deku Princess",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Deku King (MM Royal)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Deku Butler (Village)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x05": {
+          "oracle_name": "Deku Princess (Village)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x06": {
+          "oracle_name": "Deku Citizen (Village)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x07": {
+          "oracle_name": "Deku Merchant (Village)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x08": {
+          "oracle_name": "Deku Scout (Village)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xA2": {
+      "sprite_id": "0xA2",
+      "oracle_name": "Octoboss",
+      "vanilla_name": "Kholdstare",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 7,
+      "damage_hearts_green": 4.0,
+      "damage_hearts_blue": 3.0,
+      "damage_hearts_red": 2.0,
+      "hp": 64,
+      "asm_source": "Sprites/Bosses/octoboss.asm",
+      "notes": "Hooks vanilla Kholdstare ($A2) main; inherits ROM class 7 (4.00H) and 64 HP.",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Octoboss",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xA3": {
+      "sprite_id": "0xA3",
+      "oracle_name": "Minecart / Ore Wagon (Track 19)",
+      "vanilla_name": "KholdstareShell",
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/minecart.asm",
+      "notes": "D6 rideable minecart (subtype = route/track index 0..N)"
+    },
+    "0xA4": {
+      "sprite_id": "0xA4",
+      "oracle_name": "Pols Voice",
+      "vanilla_name": "FallingIce",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": 8,
+      "asm_source": "Sprites/Enemies/pols_voice.asm",
+      "notes": "pols_voice.asm sets !Health=08 and !Damage=01 (class 1 = 0.50H). Base ROM holds class 3 (1.00H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Pols Voice",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xA8": {
+      "sprite_id": "0xA8",
+      "oracle_name": "Anti Kirby",
+      "vanilla_name": "Zazak",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 8,
+      "damage_hearts_green": 3.0,
+      "damage_hearts_blue": 2.0,
+      "damage_hearts_red": 1.0,
+      "hp": 20,
+      "asm_source": "Sprites/Enemies/anti_kirby.asm",
+      "notes": "anti_kirby.asm .bump_damage table sets $81/$88/$88/$88 (class 1=0.50H or class 8=3.00H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Anti Kirby",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xA9": {
+      "sprite_id": "0xA9",
+      "oracle_name": "Wolfos",
+      "vanilla_name": "Stalfos",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": 30,
+      "asm_source": "Sprites/Bosses/wolfos.asm",
+      "notes": "wolfos.asm L325 sets SprBump=#$03 (class 3 = 1.00H green / 0.50H blue / 0.25H red) for Alpha/Ice Wolfos and #$01 (0.50H) for standard variants.",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Wolfos (Auto-Detect)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Wolfos (Ice Roving)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Wolfos (Alpha Ice Mini-Boss)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Wolfos (Standard Blue)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Wolfos (Quest Grey)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x80": {
+          "oracle_name": "Wolfos Frost Shard (Projectile)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xAB": {
+      "sprite_id": "0xAB",
+      "oracle_name": "Cheep-Cheep (Lyra Sea)",
+      "vanilla_name": "Gibo",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 4,
+      "asm_source": "Sprites/Enemies/lyra_sea_enemies.asm",
+      "notes": "Lyra Sea leaping Cheep-Cheep (sub 0; GameyFireBro art)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Cheep-Cheep (Lyra Sea)",
+          "world_scope": "Any",
+          "room_scope": "Lyra Sea / D4 Water"
+        },
+        "0x01": {
+          "oracle_name": "Blooper (Lyra Sea)",
+          "world_scope": "Any",
+          "room_scope": "Lyra Sea / D4 Water"
+        }
+      }
+    },
+    "0xAD": {
+      "sprite_id": "0xAD",
+      "oracle_name": "Lily Pad (Gust Jar Rideable)",
+      "vanilla_name": null,
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/lily_pad.asm",
+      "notes": "Rideable Gust Jar lily pad (D4 Zora & Lyra Sea)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Lily Pad (Gust Jar Rideable)",
+          "world_scope": "Any",
+          "room_scope": "D4 / Lyra Sea ($90-$BF)"
+        }
+      }
+    },
+    "0xAE": {
+      "sprite_id": "0xAE",
+      "oracle_name": "Sea Urchin",
+      "vanilla_name": "Popo",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 1,
+      "damage_hearts_green": 0.5,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.5,
+      "hp": 4,
+      "asm_source": "Sprites/Enemies/sea_urchin.asm",
+      "notes": "Under !ENABLE_EARLY_GAME_BALANCE=1: !Health=04, !Damage=01 (class 1 = 0.50H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Sea Urchin (Kalyxo)",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xAF": {
+      "sprite_id": "0xAF",
+      "oracle_name": "Mineswitch (Channel Index)",
+      "vanilla_name": "Popo2",
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 1,
+      "asm_source": "Sprites/Objects/mineswitch.asm",
+      "notes": "D6 minecart lever switch (subtype = SwitchRam channel 0..N)"
+    },
+    "0xB0": {
+      "sprite_id": "0xB0",
+      "oracle_name": "Switch Track (Channel Index)",
+      "vanilla_name": "Wallmaster",
+      "category": "object",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 1,
+      "asm_source": "Sprites/Objects/switch_track.asm",
+      "notes": "D6 rotating minecart switch track (subtype = SwitchRam channel 0..N)"
+    },
+    "0xB1": {
+      "sprite_id": "0xB1",
+      "oracle_name": "Puffstool",
+      "vanilla_name": "Pirogusu",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Enemies/puffstool.asm",
+      "notes": "Forest mushroom enemy",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Puffstool",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Puffstool Spore (Projectile)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xB2": {
+      "sprite_id": "0xB2",
+      "oracle_name": "Windmill Guy",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/windmill_guy.asm",
+      "notes": "Windmill Guy NPC",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Windmill Guy",
+          "world_scope": "UW",
+          "room_scope": "Room $00C9",
+          "room_ids": [
+            "0x0C9"
+          ]
+        }
+      }
+    },
+    "0xB3": {
+      "sprite_id": "0xB3",
+      "oracle_name": "Magic Pedestal Plaque",
+      "vanilla_name": null,
+      "category": "object",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": null,
+      "damage_hearts_green": null,
+      "damage_hearts_blue": null,
+      "damage_hearts_red": null,
+      "hp": null,
+      "asm_source": "Sprites/Objects/pedestal.asm",
+      "notes": "Magic Pedestal Plaque (hooks vanilla $B3 at $1E:E05F)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Magic Pedestal Plaque",
+          "world_scope": "OW",
+          "room_scope": "OW $1E/$36/$4B"
+        }
+      }
+    },
+    "0xB4": {
+      "sprite_id": "0xB4",
+      "oracle_name": "Night Poe (Nighttime OW)",
+      "vanilla_name": "Poe",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 2,
+      "damage_hearts_green": 0.0,
+      "damage_hearts_blue": 0.0,
+      "damage_hearts_red": 0.0,
+      "hp": 6,
+      "asm_source": "Sprites/Enemies/abyss_gbc_enemies.asm",
+      "notes": "Nighttime EoW Lantern Poe (sub 0=night OW/always UW+Abyss; sub 1=always)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Night Poe (Nighttime OW)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Night Poe (Always Active)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Sharp (Abyss Poe Composer)",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Flat (Abyss Poe Composer)",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Poe Blue Flame Orb",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        },
+        "0x05": {
+          "oracle_name": "Poe Crimson Flame Orb",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        },
+        "0x06": {
+          "oracle_name": "Poe Emerald Flame Orb",
+          "world_scope": "Eon",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xB7": {
+      "sprite_id": "0xB7",
+      "oracle_name": "Dungeon Web (Horizontal 32x16)",
+      "vanilla_name": "DwarvenSmithy",
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/dungeon_web.asm",
+      "notes": "Doorway web (0=horiz 32x16; 1=vert 16x32)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Dungeon Web (Horizontal 32x16)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Dungeon Web (Vertical 16x32)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Dungeon Web (Sky 32x16)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Loose Rubble (Legacy Sprite)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Ore Wagon Wedge",
+          "world_scope": "UW",
+          "room_scope": "Room $099",
+          "room_ids": [
+            "0x099"
+          ]
+        },
+        "0x05": {
+          "oracle_name": "Minecart Gate (East-West Rail)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x06": {
+          "oracle_name": "Minecart Gate (North-South Rail)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xB8": {
+      "sprite_id": "0xB8",
+      "oracle_name": "Zora Princess (Legacy Room $0105)",
+      "vanilla_name": "Locksmith/Zora",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Bosses/d4_pressure_warden.asm",
+      "notes": "Legacy D4 Zora Princess (Room $0105; Song of Healing -> Zora Mask)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Zora Princess (Legacy Room $0105)",
+          "world_scope": "LW",
+          "room_scope": "Room $0105",
+          "room_ids": [
+            "0x105"
+          ]
+        },
+        "0x01": {
+          "oracle_name": "Eon Zora Elder",
+          "world_scope": "LW",
+          "room_scope": "Default"
+        },
+        "0x02": {
+          "oracle_name": "D4 Zora Protector (Room $0046)",
+          "world_scope": "UW",
+          "room_scope": "Room $0046",
+          "room_ids": [
+            "0x046"
+          ]
+        },
+        "0x03": {
+          "oracle_name": "D4 Living Zora Princess (Room $0046)",
+          "world_scope": "UW",
+          "room_scope": "Room $0046",
+          "room_ids": [
+            "0x046"
+          ]
+        },
+        "0x04": {
+          "oracle_name": "D4 Refuge River Witness",
+          "world_scope": "UW",
+          "room_scope": "Room $0105",
+          "room_ids": [
+            "0x105"
+          ]
+        },
+        "0x05": {
+          "oracle_name": "D4 Refuge Sea Caretaker",
+          "world_scope": "UW",
+          "room_scope": "Room $0105",
+          "room_ids": [
+            "0x105"
+          ]
+        },
+        "0x06": {
+          "oracle_name": "D4 Refuge Sea Water Keeper",
+          "world_scope": "UW",
+          "room_scope": "Room $0105",
+          "room_ids": [
+            "0x105"
+          ]
+        }
+      }
+    },
+    "0xBE": {
+      "sprite_id": "0xBE",
+      "oracle_name": "Big Tektite / VitreousEye",
+      "vanilla_name": "VitreousEye",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 7,
+      "damage_hearts_green": 4.0,
+      "damage_hearts_blue": 3.0,
+      "damage_hearts_red": 2.0,
+      "hp": 48,
+      "asm_source": "Sprites/Bosses/abyss_big_tektite.asm",
+      "notes": "abyss_big_tektite.asm L124-L125 set SprHealth=#$30 (48 HP) and SprBump=#$17 (class 7 = 4.00H green / 3.00H blue / 2.00H red). LW Room $0007 delegates to VitreousEye.",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Big Tektite (Abyss Mini-Boss)",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+        },
+        "0x01": {
+          "oracle_name": "GBC Dodongo (Abyss Mini-Boss)",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+        },
+        "0x02": {
+          "oracle_name": "GBC Kholdstare (Abyss Mini-Boss)",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+        },
+        "0x03": {
+          "oracle_name": "GBC Gleeok (Abyss Mini-Boss)",
+          "world_scope": "Eon",
+          "room_scope": "Abyss rooms ($7EF3CA == #$40)"
+        }
+      }
+    },
+    "0xC1": {
+      "sprite_id": "0xC1",
+      "oracle_name": "Dark Link (Boss)",
+      "vanilla_name": "AgahnimTeleport",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 192,
+      "asm_source": "Sprites/Bosses/dark_link.asm",
+      "notes": "dark_link.asm sets !Damage=0 and SprHealth=#$C0 (192 HP); contact uses class 0 (0.25H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Dark Link (Boss)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Dark Link (Sword Hitbox Child)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x05": {
+          "oracle_name": "Dark Link (Ganon Shadow Phase)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xC3": {
+      "sprite_id": "0xC3",
+      "oracle_name": "Twin Cloud Mantas (D8 Boss)",
+      "vanilla_name": "Gibo",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 5,
+      "damage_hearts_green": 2.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 0.5,
+      "hp": 100,
+      "asm_source": "Sprites/Bosses/d8_boss_storm.asm",
+      "notes": "d8_boss.asm header uses !Damage=00/!Harmless=01 while d8_boss_storm.asm L541 sets SprBump=#$05 (class 5 = 2.00H green / 1.00H blue / 0.50H red) on storm dive and class 4 (1.00H) on orbs (L1233 / d8_boss_draw.asm L791).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Twin Cloud Mantas (Room $0096)",
+          "world_scope": "UW",
+          "room_scope": "Room $0096",
+          "room_ids": [
+            "0x096"
+          ]
+        }
+      }
+    },
+    "0xC8": {
+      "sprite_id": "0xC8",
+      "oracle_name": "Green Great Fairy (Vanilla Fountain)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": null,
+      "asm_source": "Sprites/NPCs/great_fairy.asm",
+      "notes": "Green Great Fairy vanilla Fairy Fountain / Wishing Pond wrapper (hooks $06:BFF4 & $1D:C5D0)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Green Great Fairy (Vanilla Fountain)",
+          "world_scope": "Any",
+          "room_scope": "Rooms $008/$02C/$114-$116/$72"
+        },
+        "0x01": {
+          "oracle_name": "Green Great Fairy (Blessing)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Green Great Fairy (Custom Event)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xCA": {
+      "sprite_id": "0xCA",
+      "oracle_name": "Chain Chomp",
+      "vanilla_name": "ChainChomp",
+      "category": "enemy",
+      "hijacked_vanilla": false,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 5,
+      "damage_hearts_green": 2.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 0.5,
+      "hp": null,
+      "asm_source": "Dungeons/enemy_damage.asm",
+      "notes": "org $0DB330 ($0DB266+$CA) : db $05 (class 6 -> 5, 2.00H)"
+    },
+    "0xCB": {
+      "sprite_id": "0xCB",
+      "oracle_name": "Kydrog (D7 Boss)",
+      "vanilla_name": "TrinexxBody",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 7,
+      "damage_hearts_green": 4.0,
+      "damage_hearts_blue": 3.0,
+      "damage_hearts_red": 2.0,
+      "hp": 160,
+      "asm_source": "Sprites/Bosses/kydrog_boss.asm",
+      "notes": "kydrog_boss.asm L74/L78 set SprHealth=#$A0 (160 HP) and SprBump=#$07 (class 7 = 4.00H green / 3.00H blue / 2.00H red; phase transition drops to class 5 = 2.00H at L753).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Kydrog (D7 Boss)",
+          "world_scope": "UW",
+          "room_scope": "Room $00A4",
+          "room_ids": [
+            "0x0A4"
+          ]
+        }
+      }
+    },
+    "0xCC": {
+      "sprite_id": "0xCC",
+      "oracle_name": "Booki",
+      "vanilla_name": "TrinexxFireHead",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Enemies/booki.asm",
+      "notes": "Nighttime overworld ghost enemy",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Booki",
+          "world_scope": "OW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xCD": {
+      "sprite_id": "0xCD",
+      "oracle_name": "Thunder Ghost",
+      "vanilla_name": "TrinexxIceHead",
+      "category": "enemy",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 3,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 0.5,
+      "damage_hearts_red": 0.25,
+      "hp": 16,
+      "asm_source": "Sprites/Enemies/thunder_ghost.asm",
+      "notes": "Body !Damage=01 (0.50H); spawned lightning bolts set SprBump=#$03 (class 3 = 1.00H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Thunder Ghost",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Thunder Ghost Bolt (Left)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Thunder Ghost Bolt (Right)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xCE": {
+      "sprite_id": "0xCE",
+      "oracle_name": "Twinrova (D5 Boss)",
+      "vanilla_name": "Blind",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 90,
+      "asm_source": "Sprites/Bosses/twinrova.asm",
+      "notes": "twinrova.asm L114/L116 set SprHealth=#$5A (90 HP) and SprBump=#$04 (class 4 = 1.00H across all mails; ASM comment says '4 hearts' but class 4 is 1.00H). Base ROM holds vanilla Blind class 5 (2.00H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Twinrova (D5 Boss)",
+          "world_scope": "UW",
+          "room_scope": "Room $00AC",
+          "room_ids": [
+            "0x0AC"
+          ]
+        }
+      }
+    },
+    "0xCF": {
+      "sprite_id": "0xCF",
+      "oracle_name": "Kydreeok Head (D7 Boss)",
+      "vanilla_name": "Swamola",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 7,
+      "damage_hearts_green": 4.0,
+      "damage_hearts_blue": 3.0,
+      "damage_hearts_red": 2.0,
+      "hp": 200,
+      "asm_source": "Sprites/Bosses/kydreeok_head.asm",
+      "notes": "kydreeok_head.asm L78-L79 set SprHealth=#$C8 (200 HP) and SprBump=#$07 (class 7 = 4.00H green / 3.00H blue / 2.00H red); breath attacks use class 4 (1.00H).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Kydreeok Head (Left)",
+          "world_scope": "UW",
+          "room_scope": "Room $00A4",
+          "room_ids": [
+            "0x0A4"
+          ]
+        },
+        "0x01": {
+          "oracle_name": "Kydreeok Head (Right)",
+          "world_scope": "UW",
+          "room_scope": "Room $00A4",
+          "room_ids": [
+            "0x0A4"
+          ]
+        }
+      }
+    },
+    "0xD2": {
+      "sprite_id": "0xD2",
+      "oracle_name": "Cloud Bridge",
+      "vanilla_name": null,
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/cloud_bridge.asm",
+      "notes": "Moving sky/overworld cloud bridge platform",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Cloud Bridge",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xD3": {
+      "sprite_id": "0xD3",
+      "oracle_name": "Ganondorf (Finale Phase 1)",
+      "vanilla_name": "Stal",
+      "category": "boss",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": false,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 255,
+      "asm_source": "Sprites/Bosses/ganondorf.asm",
+      "notes": "ganondorf.asm sets !Damage=04 (class 4 = 1.00H); hits tracked in SprMiscF.",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Ganondorf (Finale Phase 1)",
+          "world_scope": "UW",
+          "room_scope": "Room $0000",
+          "room_ids": [
+            "0x000"
+          ]
+        }
+      }
+    },
+    "0xD5": {
+      "sprite_id": "0xD5",
+      "oracle_name": "Ice Block",
+      "vanilla_name": "PushSwitch",
+      "category": "utility",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/Objects/ice_block.asm",
+      "notes": "D5 Glacia Estate pushable sliding puzzle block",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Ice Block",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xD7": {
+      "sprite_id": "0xD7",
+      "oracle_name": "Vasu (Ring Appraiser)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/vasu.asm",
+      "notes": "Ring Shop appraiser NPC",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Vasu (Ring Appraiser)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Error (Easter Egg NPC)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xE8": {
+      "sprite_id": "0xE8",
+      "oracle_name": "Happy Mask Salesman",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/mask_salesman.asm",
+      "notes": "Happy Mask Salesman (Song of Healing / mask shop)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Happy Mask Salesman",
+          "world_scope": "LW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xEA": {
+      "sprite_id": "0xEA",
+      "oracle_name": "Maple (Overworld Event)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/maple_event.asm",
+      "notes": "World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Maple (Overworld Event)",
+          "world_scope": "Any",
+          "room_scope": "LW/Abyss Overworld"
+        }
+      }
+    },
+    "0xEF": {
+      "sprite_id": "0xEF",
+      "oracle_name": "Poltergeist (Haunted Furniture)",
+      "vanilla_name": "Poltergeist",
+      "category": "decor",
+      "hijacked_vanilla": true,
+      "harmless": false,
+      "hazard_exempt": true,
+      "damage_class": 4,
+      "damage_hearts_green": 1.0,
+      "damage_hearts_blue": 1.0,
+      "damage_hearts_red": 1.0,
+      "hp": 1,
+      "asm_source": "Sprites/Enemies/poltergeist.asm",
+      "notes": "Haunted-manor furniture (subtypes $00-$15) in D5 Glacia Estate. Exempted from combat-hazard flags per scawful design intent (preserve haunted furniture density).",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Poltergeist (Chair)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Poltergeist (Lantern)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Poltergeist (Pot)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Poltergeist (Alt Chair 1)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x05": {
+          "oracle_name": "Poltergeist (Alt Chair 2)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x06": {
+          "oracle_name": "Poltergeist (Plate)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x08": {
+          "oracle_name": "Poltergeist (Block)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x09": {
+          "oracle_name": "Poltergeist (Pillar)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x0A": {
+          "oracle_name": "Poltergeist (Barrel)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x0B": {
+          "oracle_name": "Poltergeist (Small Vase)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x0C": {
+          "oracle_name": "Poltergeist (Right Wall Window)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x0D": {
+          "oracle_name": "Poltergeist (Left Wall Window)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x10": {
+          "oracle_name": "Poltergeist (Picture Frame)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x11": {
+          "oracle_name": "Poltergeist (Axe)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x12": {
+          "oracle_name": "Poltergeist (Knife)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x13": {
+          "oracle_name": "Poltergeist (Fork)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x14": {
+          "oracle_name": "Poltergeist (Bed)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        },
+        "0x15": {
+          "oracle_name": "Poltergeist (Shutter Door)",
+          "world_scope": "UW",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xF0": {
+      "sprite_id": "0xF0",
+      "oracle_name": "Mermaid",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/mermaid.asm",
+      "notes": "Mermaid NPC (default fallback subtype)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Mermaid",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Maple",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Librarian",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xF1": {
+      "sprite_id": "0xF1",
+      "oracle_name": "Korok (Makar)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Sprites/NPCs/korok.asm",
+      "notes": "Makar forest spirit (Prep hashes placement coords to 0..2)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Korok (Makar)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x01": {
+          "oracle_name": "Korok (Hollo)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x02": {
+          "oracle_name": "Korok (Rown)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    },
+    "0xF2": {
+      "sprite_id": "0xF2",
+      "oracle_name": "Goron (Kalyxo Foreman)",
+      "vanilla_name": null,
+      "category": "npc",
+      "hijacked_vanilla": true,
+      "harmless": true,
+      "hazard_exempt": true,
+      "damage_class": 0,
+      "damage_hearts_green": 0.25,
+      "damage_hearts_blue": 0.125,
+      "damage_hearts_red": 0.125,
+      "hp": 0,
+      "asm_source": "Dungeons/d6_cart_circuit.asm",
+      "notes": "Kalyxo Goron mine foreman (WORLDFLAG==0)",
+      "subtypes": {
+        "0x00": {
+          "oracle_name": "Goron (Kalyxo Foreman)",
+          "world_scope": "LW",
+          "room_scope": "Default"
+        },
+        "0x02": {
+          "oracle_name": "Goron (MC Punching)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x03": {
+          "oracle_name": "Goron (Village Elder)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x04": {
+          "oracle_name": "Goron (MM Kalyxo Villager)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x05": {
+          "oracle_name": "Goron (Weathered Veteran)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x06": {
+          "oracle_name": "Goron (Young Goron)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        },
+        "0x07": {
+          "oracle_name": "Goron (Curled Boulder)",
+          "world_scope": "Any",
+          "room_scope": "Any"
+        }
+      }
+    }
+  }
+}

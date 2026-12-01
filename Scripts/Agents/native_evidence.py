@@ -14,9 +14,96 @@ import time
 
 PNG = b"\x89PNG\r\n\x1a\n"
 PROVENANCE = ("natural", "fixture", "warp", "unknown")
+PROVENANCE_RANK = {"natural": 0, "fixture": 1, "warp": 2, "unknown": 3}
 SAMPLE_INTERVAL = 10
 SAMPLE_LIMIT = 120
 PAUSED_REFRESH = 60
+
+
+def validate_provenance(provenance: str) -> str:
+    """Validate and return a canonical provenance tag."""
+    if not isinstance(provenance, str) or provenance not in PROVENANCE:
+        raise ValueError(f"invalid provenance {provenance!r}; expected one of {PROVENANCE}")
+    return provenance
+
+
+def combine_provenance(*tags: str) -> str:
+    """Merge provenance tags conservatively (natural < fixture < warp < unknown)."""
+    if not tags:
+        return "unknown"
+    validated = [validate_provenance(tag) for tag in tags]
+    return max(validated, key=lambda tag: PROVENANCE_RANK[tag])
+
+
+def provenance_record(
+    provenance: str,
+    *,
+    reason: str = "",
+    fixtures: list[str] | None = None,
+    metadata: dict | None = None,
+) -> dict:
+    """Build a structured provenance tag record for QA runs and state libraries."""
+    tag = validate_provenance(provenance)
+    record = {
+        "schema": "oracle.provenance.v1",
+        "provenance": tag,
+        "reason": str(reason or ""),
+        "fixtures": list(fixtures or []),
+        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    if metadata:
+        record["metadata"] = dict(metadata)
+    return record
+
+
+def tag_run_provenance(
+    run_dir: Path | str,
+    provenance: str,
+    *,
+    reason: str = "",
+    fixtures: list[str] | None = None,
+    metadata: dict | None = None,
+) -> Path:
+    """Write or conservatively merge provenance.json inside a run directory."""
+    directory = Path(run_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / "provenance.json"
+    tag = validate_provenance(provenance)
+    merged_fixtures: list[str] = []
+    merged_reasons: list[str] = []
+    merged_metadata: dict = {}
+    if target.is_file():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            existing = {}
+        if isinstance(existing, dict):
+            prev_tag = existing.get("provenance")
+            if prev_tag in PROVENANCE:
+                tag = combine_provenance(prev_tag, tag)
+            for item in existing.get("fixtures", []) or []:
+                if isinstance(item, str) and item not in merged_fixtures:
+                    merged_fixtures.append(item)
+            prev_reason = existing.get("reason")
+            if isinstance(prev_reason, str) and prev_reason.strip():
+                merged_reasons.append(prev_reason.strip())
+            if isinstance(existing.get("metadata"), dict):
+                merged_metadata.update(existing["metadata"])
+    for item in fixtures or []:
+        if item not in merged_fixtures:
+            merged_fixtures.append(item)
+    if reason and reason.strip() and reason.strip() not in merged_reasons:
+        merged_reasons.append(reason.strip())
+    if metadata:
+        merged_metadata.update(metadata)
+    payload = provenance_record(
+        tag,
+        reason="; ".join(merged_reasons),
+        fixtures=merged_fixtures,
+        metadata=merged_metadata or None,
+    )
+    replace_sample_file(target, (json.dumps(payload, indent=2) + "\n").encode("utf-8"))
+    return target
 
 
 def connect(socket):
