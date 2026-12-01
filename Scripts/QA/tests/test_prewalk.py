@@ -377,3 +377,114 @@ class TestPrewalkFailsOnEmptyInput(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEdgeRingWitness(unittest.TestCase):
+    """z3ed walks the room's outer ring (rows/cols 0-1, 62-63); flag it, ignore door approaches."""
+
+    def test_counts_ring_cells_away_from_endpoints(self) -> None:
+        # Start at an S door approach (31,60), walk down to row 62, west along it, up col 1.
+        path = [{"x": 31, "y": 60}, {"x": 31, "y": 61}, {"x": 31, "y": 62}]
+        path += [{"x": x, "y": 62} for x in range(30, 0, -1)]
+        path += [{"x": 1, "y": y} for y in range(61, 40, -1)]
+        path += [{"x": 2, "y": 40}, {"x": 3, "y": 40}, {"x": 4, "y": 40}, {"x": 5, "y": 40}]
+        steps = prewalk.edge_ring_steps(path)
+        self.assertGreater(steps, 30)
+
+    def test_door_approach_cells_are_not_counted(self) -> None:
+        path = [{"x": 31, "y": 62}, {"x": 31, "y": 61}, {"x": 31, "y": 60}, {"x": 31, "y": 59}]
+        path += [{"x": 31, "y": y} for y in range(58, 30, -1)]
+        self.assertEqual(prewalk.edge_ring_steps(path), 0)
+        self.assertEqual(prewalk.edge_ring_steps([]), 0)
+        self.assertEqual(prewalk.edge_ring_steps(None), 0)
+
+    def test_edge_ring_note_does_not_change_pass(self) -> None:
+        ring = [{"x": 2, "y": 2}] + [{"x": x, "y": 0} for x in range(2, 40)] + [{"x": 40, "y": 10}]
+        room = _make_room("0xBF", [("0xBF:a", "0xBF:b", "foot")])
+        room["portal_pairs"][0]["witness_path"] = ring
+        spec = {"dungeon": "DX", "name": "t", "rooms": ["0xBF"],
+                "legs": [{"id": "l0", "room": "0xBF", "from": "0xBF:a", "to": "0xBF:b"}]}
+        res = prewalk.evaluate_route(spec, _make_audit([room]))
+        self.assertTrue(res["passed"])
+        self.assertEqual([leg["id"] for leg in res["edge_ring_legs"]], ["l0"])
+        self.assertIn("NOTE  [l0]", prewalk._format_route_text(res))
+
+    def test_known_issue_is_printed_but_still_fails(self) -> None:
+        spec = {"dungeon": "DX", "name": "t", "rooms": ["0xBF"],
+                "legs": [{"id": "l0", "room": "0xBF", "from": "0xBF:a", "to": "0xBF:b",
+                          "known_issue": "bug Z1"}]}
+        res = prewalk.evaluate_route(spec, _make_audit([_make_room("0xBF", [("0xBF:a", "0xBF:b", "unreachable")])]))
+        self.assertFalse(res["passed"])
+        self.assertIn("[known: bug Z1]", prewalk._format_route_text(res))
+
+
+class TestRouteSpecRegressions(unittest.TestCase):
+    """Per-route regression against a trimmed z3ed audit of the current game.
+
+    Fixtures: Scripts/QA/tests/fixtures/prewalk_<route>_e9fa5dbb.json = z3ed
+    dungeon-path-audit on a master build of live project ROM e9fa5dbb, trimmed
+    to the route's leg pairs. Regenerate when the route or the live rooms change
+    (run prewalk on a private build, then re-trim). A leg may only fail when it
+    names its bug in `known_issue`; advisory legs must name the mechanic z3ed
+    cannot model and the walk evidence.
+    """
+
+    FIXTURES = REPO_ROOT / "Scripts" / "QA" / "tests" / "fixtures"
+    # Expected gated failures on e9fa5dbb, each with a named cause (see known_issue).
+    EXPECTED = {
+        "d1_mushroom_grotto": {
+            "passed": False,
+            "failures": {"4a_entry_to_east_door", "4b_west_to_north_shutter", "2a_south_to_east_key"},
+            "advisories": {"4a_minish_roots_key_chest", "4b_minish_arch_to_mushroom_chest",
+                           "3a_south_turnstile_to_east", "1a_gust_launch_to_treasure_chest",
+                           "2b_west_to_south_shutter"},
+        },
+        "d5_glacia": {"passed": True, "failures": set(), "advisories": set()},
+        "d6_goron_mines": {
+            "passed": False,
+            "failures": {"78_south_to_chest", "d9_east_bomb_to_chest", "d8_west_key_to_boss_door"},
+            "advisories": set(),
+        },
+    }
+
+    def _run(self, route: str) -> tuple[dict, dict]:
+        spec = prewalk.load_route_spec(REPO_ROOT / "Data" / "routes" / f"{route}.json")
+        doc = prewalk.load_audit_doc(self.FIXTURES / f"prewalk_{route}_e9fa5dbb.json")
+        return spec, prewalk.evaluate_route(spec, doc)
+
+    def _check(self, route: str) -> None:
+        spec, res = self._run(route)
+        exp = self.EXPECTED[route]
+        self.assertEqual(res["legs_evaluated"], len(spec["legs"]))
+        self.assertEqual(res["coverage_errors"], [])
+        self.assertEqual(res["passed"], exp["passed"])
+        self.assertEqual({leg["id"] for leg in res["failures"]}, exp["failures"])
+        self.assertEqual({leg["id"] for leg in res["advisories"]}, exp["advisories"])
+        # Every leg names a door/chest/stair that exists on the current ROM.
+        self.assertFalse([leg["id"] for leg in res["legs"] if leg["status"] == "missing_portal"])
+        for leg in res["failures"]:
+            self.assertTrue(leg["known_issue"], f"{route}:{leg['id']} fails without a named bug")
+        for leg in spec["legs"]:
+            if leg.get("advisory"):
+                self.assertTrue(leg.get("mechanic") and leg.get("evidence"),
+                                f"{route}:{leg['id']} advisory needs mechanic + evidence")
+            if leg.get("known_issue"):
+                self.assertFalse(leg.get("advisory"), f"{route}:{leg['id']} known_issue legs stay gated")
+
+    def test_d1_mushroom_grotto(self) -> None:
+        self._check("d1_mushroom_grotto")
+        spec, _ = self._run("d1_mushroom_grotto")
+        # V4 cut rooms stay out; Option 1 East 7 is a normal door.
+        self.assertFalse({"0x0A", "0x0B", "0x1B"} & set(spec["rooms"]))
+        self.assertTrue(any("door_E_pos7_0x00(58,31)" in leg["to"] for leg in spec["legs"]))
+
+    def test_d5_glacia(self) -> None:
+        self._check("d5_glacia")
+        _, res = self._run("d5_glacia")
+        # F4 (live e9fa5dbb) $BC chain TL -> BL -> BR -> TR -> $BD must stay foot-passable.
+        bc = {leg["id"]: leg["status"] for leg in res["legs"] if leg["id"].startswith("bc_")}
+        self.assertEqual(bc, {"bc_tl_west_to_bl": "pass", "bc_bl_to_br": "pass",
+                              "bc_br_to_tr": "pass", "bc_tr_to_bd": "pass"})
+
+    def test_d6_goron_mines(self) -> None:
+        self._check("d6_goron_mines")

@@ -4,7 +4,7 @@
   "name": "Goron Mines",
   "stop_id": "D6",
   "entrance_room": "0x98",
-  "source_handoff": "scratchpad/handoffs/clean_house_2026-12-01/d6_goron_land.md",
+  "source_handoff": "scratchpad/handoffs/clean_house_2026-12-01/d6_walk_g2.md",
   "rooms": [
     "0x98",
     "0x97",
@@ -26,14 +26,18 @@
     "0xDA",
     "0xC8"
   ],
-  "default_capabilities": ["foot"],
+  "default_capabilities": [
+    "foot"
+  ],
   "legs": [
     {
       "id": "98_entry_to_west_door",
       "room": "0x98",
       "from": "0x98:door_S_pos7_0x0A(30,58)",
       "to": "0x98:door_W_pos0_0x36(2,15)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "Entrance to W door toward $97"
     },
     {
@@ -41,7 +45,9 @@
       "room": "0x98",
       "from": "0x98:door_S_pos7_0x0A(30,58)",
       "to": "0x98:door_N_pos0_0x1C(14,4)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "Entrance to N Small Key door toward $88"
     },
     {
@@ -49,7 +55,9 @@
       "room": "0x98",
       "from": "0x98:door_S_pos7_0x0A(30,58)",
       "to": "0x98:door_E_pos8_0x18(58,47)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "Entrance to E door toward $99"
     },
     {
@@ -57,7 +65,10 @@
       "room": "0x98",
       "from": "0x98:door_S_pos7_0x0A(30,58)",
       "to": "0x98:rail_seam_W(0,48)",
-      "capabilities": ["foot", "cart"],
+      "capabilities": [
+        "foot",
+        "cart"
+      ],
       "note": "Entrance to W minecart rail seam toward $97"
     },
     {
@@ -65,7 +76,9 @@
       "room": "0x97",
       "from": "0x97:door_E_pos6_0x00(58,15)",
       "to": "0x97:chest_0(33,31)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "SW hall E door to chest"
     },
     {
@@ -73,7 +86,9 @@
       "room": "0x97",
       "from": "0x97:door_E_pos6_0x00(58,15)",
       "to": "0x97:rail_seam_N(16,0)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "SW hall E door to N rail seam toward $87"
     },
     {
@@ -81,7 +96,9 @@
       "room": "0x97",
       "from": "0x97:door_E_pos6_0x00(58,15)",
       "to": "0x97:stair_0(46,4)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "SW hall E door to B1 stair toward $B8"
     },
     {
@@ -89,7 +106,10 @@
       "room": "0x87",
       "from": "0x87:rail_seam_S(16,63)",
       "to": "0x87:door_E_pos8_0x00(58,47)",
-      "capabilities": ["foot", "cart"],
+      "capabilities": [
+        "foot",
+        "cart"
+      ],
       "note": "West hall S rail seam to E door toward $88"
     },
     {
@@ -97,7 +117,10 @@
       "room": "0x87",
       "from": "0x87:rail_seam_S(16,63)",
       "to": "0x87:rail_seam_N(44,0)",
-      "capabilities": ["foot", "cart"],
+      "capabilities": [
+        "foot",
+        "cart"
+      ],
       "note": "West hall S rail seam to N rail seam toward $77"
     },
     {
@@ -105,7 +128,10 @@
       "room": "0x77",
       "from": "0x77:rail_seam_S(44,63)",
       "to": "0x77:chest_0(38,12)",
-      "capabilities": ["foot", "cart"],
+      "capabilities": [
+        "foot",
+        "cart"
+      ],
       "note": "NW hall S rail seam to chest"
     },
     {
@@ -113,7 +139,10 @@
       "room": "0x77",
       "from": "0x77:rail_seam_S(44,63)",
       "to": "0x77:stair_0(7,4)",
-      "capabilities": ["foot", "cart"],
+      "capabilities": [
+        "foot",
+        "cart"
+      ],
       "note": "NW hall S rail seam to B1 NW stair toward $A8"
     },
     {
@@ -121,7 +150,9 @@
       "room": "0x88",
       "from": "0x88:door_S_pos6_0x1C(14,58)",
       "to": "0x88:chest_0(11,33)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "Center hall S key door to Big Chest"
     },
     {
@@ -129,7 +160,9 @@
       "room": "0x88",
       "from": "0x88:door_W_pos2_0x00(2,47)",
       "to": "0x88:chest_0(11,33)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "Center hall W door from $87 to Big Chest"
     },
     {
@@ -137,15 +170,21 @@
       "room": "0x78",
       "from": "0x78:door_S_pos7_0x00(30,58)",
       "to": "0x78:chest_0(29,10)",
-      "capabilities": ["foot"],
-      "note": "Miniboss room S door to chest"
+      "capabilities": [
+        "foot"
+      ],
+      "note": "Miniboss room S door to chest",
+      "known_issue": "z3ed false negative: static row 58 solid over the S doorway (x 30-33); runtime grid row 58 open and walk p7 entered S and opened the Big Key chest (scratchpad/headless_runs/d6_walk_20261201/p7/out/grid_78_L0_78_L0.txt, p10b/out/01_78_got_bigkey.png). bug Z1 (z3ed static door-wall collision; AFS handoffs/prewalk_routes_2026-12-02/HANDOFF.md)"
     },
     {
       "id": "89_west_lower_to_north",
       "room": "0x89",
       "from": "0x89:door_W_pos5_0x02(5,47)",
       "to": "0x89:door_N_pos2_0x00(46,4)",
-      "capabilities": ["foot", "cart"],
+      "capabilities": [
+        "foot",
+        "cart"
+      ],
       "note": "East hall lower W door to N door toward $79"
     },
     {
@@ -153,7 +192,9 @@
       "room": "0x99",
       "from": "0x99:door_N_pos1_0x00(30,4)",
       "to": "0x99:chest_0(10,40)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "SE hall N door to chest"
     },
     {
@@ -161,7 +202,9 @@
       "room": "0xDA",
       "from": "0xDA:stair_0(46,4)",
       "to": "0xDA:door_W_pos8_0x38(34,47)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "B2 East stair from $A9 to W shutter"
     },
     {
@@ -169,23 +212,32 @@
       "room": "0xD9",
       "from": "0xD9:door_E_pos8_0x2E(58,47)",
       "to": "0xD9:chest_0(47,41)",
-      "capabilities": ["foot"],
-      "note": "B2 Mid E bombable door to key chest"
+      "capabilities": [
+        "foot"
+      ],
+      "note": "B2 Mid E bombable door to key chest",
+      "known_issue": "UNVERIFIED: static isolates the optional spare Small Key chest (0x24) from every portal; the G2 walk never opened it. Needs a runtime look (candidate real bug if the chest pocket has no entry)."
     },
     {
       "id": "d8_west_key_to_boss_door",
       "room": "0xD8",
       "from": "0xD8:door_W_pos0_0x1C(2,15)",
       "to": "0xD8:door_N_pos2_0x1E(46,4)",
-      "capabilities": ["foot", "cart"],
-      "note": "Pre-boss W key door to N Big Key door toward $C8 King Dodongo"
+      "capabilities": [
+        "foot",
+        "cart"
+      ],
+      "note": "Pre-boss W key door to N Big Key door toward $C8 King Dodongo",
+      "known_issue": "z3ed false negative: static W door cannot reach the NW Track 16 stop (14,14); walk p32 went W key door -> NW cart -> NE Big Key door -> $C8 (scratchpad/headless_runs/d6_walk_20261201/walk_p32_d9sw_to_c8.py, p36/out/cp_d8_ne_earned.state). bug Z1 (z3ed static door-wall collision; AFS handoffs/prewalk_routes_2026-12-02/HANDOFF.md)"
     },
     {
       "id": "d8_boss_door_to_chest",
       "room": "0xD8",
       "from": "0xD8:door_N_pos2_0x1E(46,4)",
       "to": "0xD8:chest_0(35,24)",
-      "capabilities": ["foot"],
+      "capabilities": [
+        "foot"
+      ],
       "note": "Pre-boss Big Key door ledge to chest"
     }
   ]

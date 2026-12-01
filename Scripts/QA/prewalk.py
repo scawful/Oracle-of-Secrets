@@ -213,6 +213,36 @@ def load_route_spec(path: Path) -> dict[str, Any]:
     return data
 
 
+EDGE_RING_MARGIN = 3
+
+
+def edge_ring_steps(witness_path: Sequence[dict[str, Any]] | None) -> int:
+    """Count witness cells on the room's outer 2-cell ring away from both endpoints.
+
+    z3ed dungeon-path-audit classes attr 0x00 cells on rows/cols 0-1 and 62-63
+    as walkable, so a witness can run around a room outside its walls. In game,
+    Link reaching the room edge triggers a transition, so such a witness is not
+    a walkable path. Cells within EDGE_RING_MARGIN of the witness start/end
+    (door approaches) are not counted.
+    """
+    if not witness_path:
+        return 0
+    first, last = witness_path[0], witness_path[-1]
+
+    def _near(cell: dict[str, Any], end: dict[str, Any]) -> bool:
+        return max(abs(int(cell["x"]) - int(end["x"])), abs(int(cell["y"]) - int(end["y"]))) <= EDGE_RING_MARGIN
+
+    count = 0
+    for cell in witness_path:
+        x, y = int(cell.get("x", 32)), int(cell.get("y", 32))
+        if not (x <= 1 or y <= 1 or x >= 62 or y >= 62):
+            continue
+        if _near(cell, first) or _near(cell, last):
+            continue
+        count += 1
+    return count
+
+
 def evaluate_route(
     route_spec: dict[str, Any],
     audit_doc: dict[str, Any],
@@ -258,6 +288,7 @@ def evaluate_route(
         ] or ["foot"]
         advisory = bool(leg.get("advisory", False))
         note = str(leg.get("note", ""))
+        known_issue = str(leg.get("known_issue", ""))
 
         if rooms_filter is not None:
             leg_rooms = {r for r in (from_room, to_room) if r is not None}
@@ -300,6 +331,7 @@ def evaluate_route(
             else:
                 status = "pass"
                 reason = f"ok ({min_cap})"
+        edge_steps = edge_ring_steps(pair.get("witness_path")) if pair is not None else 0
 
         entry = {
             "id": leg_id,
@@ -312,6 +344,8 @@ def evaluate_route(
             "advisory": advisory,
             "reason": reason,
             "note": note,
+            "known_issue": known_issue,
+            "edge_ring_steps": edge_steps,
         }
         leg_results.append(entry)
         if status != "pass":
@@ -356,6 +390,10 @@ def evaluate_route(
         "coverage_errors": coverage_errors,
         "failures": failures,
         "advisories": advisories,
+        "edge_ring_legs": [
+            leg for leg in leg_results
+            if leg["status"] == "pass" and leg.get("edge_ring_steps", 0) > 0
+        ],
         "unreachable_portals": findings,
         "legs": leg_results,
         "passed": passed,
@@ -716,11 +754,17 @@ def _format_route_text(result: dict[str, Any]) -> str:
     for leg in result["failures"]:
         lines.append(
             f"  FAIL  [{leg['id']}] {leg['from']} -> {leg['to']}: {leg['reason']}"
+            + (f" [known: {leg['known_issue']}]" if leg.get("known_issue") else "")
         )
     for leg in result["advisories"]:
         lines.append(
             f"  WARN  [{leg['id']}] {leg['from']} -> {leg['to']}: {leg['reason']}"
             + (f" ({leg['note']})" if leg["note"] else "")
+        )
+    for leg in result.get("edge_ring_legs", []):
+        lines.append(
+            f"  NOTE  [{leg['id']}] passes on a witness with {leg['edge_ring_steps']} room-edge "
+            "cell(s) (z3ed edge-ring walk; not proof the leg is walkable)"
         )
     if result["unreachable_portals"]:
         lines.append("  Unreachable portals in dungeon rooms:")
