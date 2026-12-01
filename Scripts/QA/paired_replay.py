@@ -1110,6 +1110,10 @@ def _warp_target(bridge, warp: dict[str, Any]) -> None:
         ]
         for i, val in enumerate(words):
             bridge.write_memory16(0x7EC140 + i * 2, val)
+        if kind == "overworld":
+            # The seed save may sit in the Eon Abyss ($40). Left stale, Kalyxo interiors
+            # entered from this warp load Abyss GBC wall art (looked like garbled $135/$113).
+            bridge.write_memory(WRAM["SAVED_WORLD"], 0x40 if 0x40 <= parent < 0x80 else 0x00)
         bridge.write_memory16(0x7E0696, 0)
         bridge.write_memory16(0x7E0698, 0)
         bridge.write_memory(WRAM["INDOORS"], 1)
