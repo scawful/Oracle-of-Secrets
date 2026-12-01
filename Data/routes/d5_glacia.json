@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "dungeon": "D5",
+  "name": "Glacia Estate",
+  "stop_id": "D5",
+  "entrance_room": "0xDB",
+  "source_handoff": "scratchpad/handoffs/clean_house_2026-12-01/d5_glacia_walk.md",
+  "rooms": [
+    "0xDB",
+    "0xCB",
+    "0xCC",
+    "0xDC",
+    "0xDD",
+    "0xCD",
+    "0xCE",
+    "0xBE",
+    "0xBF",
+    "0xCF",
+    "0xBB",
+    "0xBC",
+    "0xBD",
+    "0xAD",
+    "0xAC",
+    "0xAE",
+    "0xAF",
+    "0x9E",
+    "0x9F"
+  ],
+  "default_capabilities": ["foot"],
+  "legs": [
+    {
+      "id": "db_entry_to_cb_east",
+      "room": "0xDB",
+      "from": "0xDB:door_S_pos7_0x0A(30,58)",
+      "to": "0xDB:door_N_pos2_0x00(46,4)",
+      "capabilities": ["foot"],
+      "note": "Entrance room to NE door leading to $CB east corridor"
+    },
+    {
+      "id": "cb_east_corridor_hookshot",
+      "room": "0xCB",
+      "from": "0xCB:door_S_pos8_0x00(46,58)",
+      "to": "0xCB:door_E_pos6_0x2E(58,15)",
+      "capabilities": ["foot"],
+      "advisory": true,
+      "note": "Uses Hookshot across two damage pits (not modeled by z3ed path-audit)"
+    },
+    {
+      "id": "cc_entry_to_nw_stair",
+      "room": "0xCC",
+      "from": "0xCC:door_W_pos0_0x2E(2,15)",
+      "to": "0xCC:stair_0(9,6)",
+      "capabilities": ["foot"],
+      "note": "W bombable door to NW spiral stair down to $DC"
+    },
+    {
+      "id": "cc_entry_to_big_chest",
+      "room": "0xCC",
+      "from": "0xCC:door_W_pos0_0x2E(2,15)",
+      "to": "0xCC:chest_0(36,35)",
+      "capabilities": ["foot"],
+      "note": "W bombable door to Fire Rod Big Chest"
+    },
+    {
+      "id": "dc_stair_to_east_door",
+      "room": "0xDC",
+      "from": "0xDC:stair_0(9,6)",
+      "to": "0xDC:door_E_pos8_0x00(58,47)",
+      "capabilities": ["foot"],
+      "note": "B1 stair foyer to E door toward $DD"
+    },
+    {
+      "id": "dc_stair_to_key_chest",
+      "room": "0xDC",
+      "from": "0xDC:stair_0(9,6)",
+      "to": "0xDC:chest_0(48,41)",
+      "capabilities": ["foot"],
+      "note": "B1 stair foyer to Small Key chest"
+    },
+    {
+      "id": "dd_west_to_north_layer1",
+      "room": "0xDD",
+      "from": "0xDD:door_W_pos2_0x00(2,47)",
+      "to": "0xDD:door_N_pos3_0x40(14,7)",
+      "capabilities": ["foot", "feather"],
+      "note": "W door through crystal-peg tall room to N layer-1 door toward $CD"
+    },
+    {
+      "id": "cd_south_to_east_shutter",
+      "room": "0xCD",
+      "from": "0xCD:door_S_pos9_0x40(14,55)",
+      "to": "0xCD:door_E_pos11_0x44(55,47)",
+      "capabilities": ["foot"],
+      "advisory": true,
+      "note": "Sunken BG2 kill-tag room (layer 1 path unmodeled in z3ed)"
+    },
+    {
+      "id": "cd_nw_stair_to_ae",
+      "room": "0xCD",
+      "from": "0xCD:door_E_pos6_0x00(58,15)",
+      "to": "0xCD:stair_0(8,4)",
+      "capabilities": ["foot"],
+      "advisory": true,
+      "note": "Predicted blocker: doc route $CD NW stair -> $AE is isolated on live"
+    },
+    {
+      "id": "ce_west_to_north",
+      "room": "0xCE",
+      "from": "0xCE:door_W_pos5_0x40(5,47)",
+      "to": "0xCE:door_N_pos2_0x00(46,4)",
+      "capabilities": ["foot"],
+      "note": "Sunken SW pit stair up to N door toward $BE"
+    },
+    {
+      "id": "be_south_to_east",
+      "room": "0xBE",
+      "from": "0xBE:door_S_pos8_0x00(46,58)",
+      "to": "0xBE:door_E_pos8_0x18(58,47)",
+      "capabilities": ["foot"],
+      "note": "S door from $CE to E shutter toward $BF"
+    },
+    {
+      "id": "bf_west_to_south",
+      "room": "0xBF",
+      "from": "0xBF:door_W_pos2_0x00(2,47)",
+      "to": "0xBF:door_S_pos8_0x00(46,58)",
+      "capabilities": ["foot"],
+      "note": "Blocker D gate: W door to S door walkway past corridor-head pit (must be foot, not feather)"
+    },
+    {
+      "id": "cf_west_to_south_shutter",
+      "room": "0xCF",
+      "from": "0xCF:door_W_pos2_0x00(2,47)",
+      "to": "0xCF:door_N_pos8_0x38(46,36)",
+      "capabilities": ["foot"],
+      "note": "Lower sunken room W door to S shutter"
+    },
+    {
+      "id": "cf_north_to_west",
+      "room": "0xCF",
+      "from": "0xCF:door_N_pos2_0x18(46,4)",
+      "to": "0xCF:door_W_pos2_0x00(2,47)",
+      "capabilities": ["foot"],
+      "advisory": true,
+      "note": "Blocker E: upper ice field to lower W door via top-sided shutter 0x38"
+    },
+    {
+      "id": "ce_north_to_bk_chest",
+      "room": "0xCE",
+      "from": "0xCE:door_N_pos2_0x00(46,4)",
+      "to": "0xCE:chest_0(34,38)",
+      "capabilities": ["foot"],
+      "note": "Blocker C gate: N door to Big Key chest"
+    },
+    {
+      "id": "ce_west_to_bk_chest",
+      "room": "0xCE",
+      "from": "0xCE:door_W_pos5_0x40(5,47)",
+      "to": "0xCE:chest_0(34,38)",
+      "capabilities": ["foot"],
+      "note": "Blocker C gate: W sunken door to Big Key chest"
+    },
+    {
+      "id": "ce_east_to_bk_chest",
+      "room": "0xCE",
+      "from": "0xCE:door_E_pos8_0x00(58,47)",
+      "to": "0xCE:chest_0(34,38)",
+      "capabilities": ["foot"],
+      "note": "SE corridor from $CF to Big Key chest"
+    },
+    {
+      "id": "bb_sw_to_bk_door",
+      "room": "0xBB",
+      "from": "0xBB:door_S_pos6_0x00(14,58)",
+      "to": "0xBB:door_N_pos6_0x1E(14,36)",
+      "capabilities": ["foot"],
+      "note": "West foyer S door to Big Key door"
+    },
+    {
+      "id": "bb_nw_to_east",
+      "room": "0xBB",
+      "from": "0xBB:door_W_pos6_0x36(34,15)",
+      "to": "0xBB:door_E_pos6_0x00(58,15)",
+      "capabilities": ["foot"],
+      "note": "Upper $BB to E door toward $BC"
+    },
+    {
+      "id": "bd_west_to_boss_antechamber",
+      "room": "0xBD",
+      "from": "0xBD:door_W_pos0_0x00(2,15)",
+      "to": "0xBD:door_N_pos2_0x00(46,4)",
+      "capabilities": ["foot"],
+      "note": "Library W door to N door leading to $AD boss antechamber -> $AC Twinrova"
+    }
+  ]
+}
