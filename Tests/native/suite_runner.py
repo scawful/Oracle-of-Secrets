@@ -96,33 +96,18 @@ SRAM_BASE = 0x7EF000
 
 WLA_LABEL_RE = re.compile(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$")
 
-# A battery save with a valid file 1, so boot skips name entry. The old default
-# (oracle-of-secrets-scratch/claude-d8-boss-20261116/fixture.srm) was deleted and
-# runs silently stalled at name entry; now a missing seed fails before launch.
-SEED_REL = Path("Roms/SaveStates/oos168x/oos168x.srm")
-COMMON_REPO = Path.home() / "src/hobby/oracle-of-secrets"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seed_save import (COMMON_REPO, SEED_REL, MissingSeedError,  # noqa: E402,F401
+                       require_seed as _require_seed, resolve_default_seed)
 
-
-def resolve_default_seed() -> Path:
-    """This checkout's seed save, else the common checkout's (worktrees have no Roms/)."""
-    local = REPO / SEED_REL
-    return local if local.is_file() else COMMON_REPO / SEED_REL
-
-
-DEFAULT_SEED = resolve_default_seed()
+DEFAULT_SEED = resolve_default_seed(REPO)
 MAX_RUN: float | None = None  # --max-run: raise the 900 s mesen run cap (logged)
 
 
-class MissingSeedError(RuntimeError):
-    """No seed save: without one the boot stops at name entry."""
-
-
 def require_seed(seed: Path | None) -> Path:
-    if seed is None or not Path(seed).is_file():
-        raise MissingSeedError(
-            f"seed save not found: {seed}. Without a save the suite stalls at name entry; "
-            f"pass --seed PATH (default {REPO / SEED_REL}, else {COMMON_REPO / SEED_REL})")
-    return Path(seed)
+    return _require_seed(seed, what="the suite")
+
+
 MESEN_CLIENT = Path("/Users/scawful/src/hobby/mesen2-oos/tools/oos_client")
 
 
