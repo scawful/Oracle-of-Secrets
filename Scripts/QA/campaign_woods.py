@@ -136,8 +136,12 @@ def channel(state, lane, guards, label, capacity):
     if any(max(abs(x - state["x"]), abs(y - state["y"])) <= GUARD_REACH for x, y in guards):
         lane["scurry"], lane["scurry_dir"] = "face", direction
         return control(direction, "scurry past guard", label, "Face the way out before rolling.", 1, 0)
+    # Scale the hold to the remaining distance: an 8-frame press from x=651 on
+    # the first leg overshoots ~18 px into the growth stump at the channel's
+    # northwest corner (~610,2880), which knocks Minish Link back full-size.
+    hold = min(capacity, 8, max(1, round(abs(state[axis] - target) / 1.5)))
     return control(direction, "follow forest path", label, "Check Link's position and form.",
-                   min(8, capacity), min(1, capacity - min(8, capacity)), contact=[state["x"], state["y"]])
+                   hold, min(1, capacity - hold), contact=[state["x"], state["y"]])
 
 
 def stage3_trail(state, lane, label, capacity):

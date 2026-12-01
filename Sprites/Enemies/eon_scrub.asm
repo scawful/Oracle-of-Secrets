@@ -159,7 +159,7 @@ Sprite_EonScrub_Main:
     JSL Sprite_PlayerCantPassThrough
 
     LDA.w SprMiscF, X : BNE .no_talk
-      %ShowSolicitedMessage($12D) : BCC .no_talk
+      JSR BusinessScrub_ShowSubduedMessage : BCC .no_talk
       JSR DekuScrub_GiveRandomPrize
       LDA.b #$01 : STA.w SprMiscF, X
       STZ.w SprPrize, X
