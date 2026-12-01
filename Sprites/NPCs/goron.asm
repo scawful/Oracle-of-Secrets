@@ -11,13 +11,12 @@
 ;   - "Eon Goron" - Dark World variant (Shrine of Power hints)
 ;
 ; CONTEXT-DEPENDENT BEHAVIOR:
-;   - WORLDFLAG = 0 (Kalyxo): Uses KalyxoGoron_Draw, Rock Meat quest
+;   - WORLDFLAG = 0 (Kalyxo): Uses KalyxoGoron_Draw, open-mines talk
 ;   - WORLDFLAG = 1 (Eon Abyss): Uses EonGoron_Draw, lore dialogue
 ;
 ; STATES (Kalyxo):
-;   0: Main - Check Rock Meat, show appropriate message
-;   1: OpenMines - Animation, set flag $04C6
-;   2: MinesOpened - Post-quest idle
+;   0/1: Main/OpenMines - retired meat gate; fall through to MinesOpened
+;   2: MinesOpened - Idle + GoronCast_OutsideMinesTalk (Prep starts here)
 ;
 ; STATES (Eon Abyss):
 ;   3: Main - Default dialogue (0x1B0)
@@ -25,9 +24,6 @@
 ;   5: Punch - Punching animation (0x1B1)
 ;
 ; MESSAGES:
-;   0x1A7 - Kalyxo: No Rock Meat ("We're hungry...")
-;   0x1A8 - Kalyxo: Some Rock Meat (1-4 pieces)
-;   0x1A9 - Kalyxo: Enough Rock Meat (5+), opens mines
 ;   0x1B0 - Eon: Default lore dialogue
 ;   0x1B1 - Eon: Punch animation dialogue
 ;   0x1B2 - Eon: Singing dialogue (area 0x55)
@@ -35,11 +31,6 @@
 ; FLAGS READ:
 ;   WORLDFLAG - Determines Kalyxo vs Eon variant
 ;   AreaIndex - Special behavior at 0x55 (singing)
-;   RockMeat - Trade item count (0-5+)
-;   $7EF280,X - Room flag check for mines state
-;
-; FLAGS WRITTEN:
-;   $04C6 = 4 - Triggers mine opening sequence
 ;
 ; RELATED:
 ;   - Sprites/Objects/collectible.asm (Rock Meat pickup)
@@ -171,23 +162,10 @@ Sprite_Goron_Prep:
   LDA.b #$04 : JSR Goron_SetOamSlots
   STZ.w SprMiscC, X
   STZ.w SprMiscD, X
-  PHX
-  LDX $8A
-  if !SPECIAL_OVERWORLD_NATIVE == 1
-  JSL Lyra_TailEvent_Load
-  else
-  LDA.l $7EF280, X
-  endif
-  AND.b #$20
-  BNE +++
-    PLX
-    STZ.w SprAction, X
-  ++
-  PLB
-  RTL
-  +++
-  PLX
+  ; Open mines (decisions.org 2026-11-24 item 3, 2026-11-28): the $36 door is
+  ; drawn open in the map, so the Kalyxo Goron always starts in MinesOpened.
   LDA.b #$02 : STA.w SprAction, X
+  ++
   PLB
   RTL
 }
@@ -229,37 +207,15 @@ Sprite_Goron_Main:
   dw EonGoron_Punch
   dw KalyxoGoron_Punching
 
+  ; Actions 0/1 are kept for jump-table order only. The 5 Rock Meat gate and
+  ; the $04C6=4 door animation are retired: the Rock Meat feast moved to Lupo
+  ; Mountain ($5E), and the animation would stamp pre-restyle tiles over the
+  ; Red Rock v7 door art.
   KalyxoGoron_Main:
-  {
-    STZ.w SprFrame, X
-    LDA.l RockMeat : BEQ .zero_meat
-    CMP.b #$05 : BCC .some_meat
-      ; 5+ Rock Meat: excited joyful cheer hop (2px every 8f)!
-      LDA.b $1A : LSR #3 : AND.b #$01 : ASL A : STA.w SprMiscC, X
-      %ShowSolicitedMessage($01A9) : BCC .done
-        INC.w SprAction, X
-    .done
-      RTS
-    .zero_meat
-    ; 0 Rock Meat: slow hungry breathe bob (1px every 32f)
-    LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprMiscC, X
-    %ShowSolicitedMessage($01A7)
-    RTS
-    .some_meat
-    ; 1-4 Rock Meat: eager faster bob (1px every 16f)
-    LDA.b $1A : LSR #4 : AND.b #$01 : STA.w SprMiscC, X
-    %ShowSolicitedMessage($01A8)
-    RTS
-  }
-
   KalyxoGoron_OpenMines:
   {
-    STZ.w SprFrame, X
-    LDA.b #$02 : STA.w SprMiscC, X
-    LDA.b #$50 : STA.w SprMiscD, X ; 80f joyful celebration hop while mines open
-    LDA.b #$04 : STA $04C6
-    INC.w SprAction, X
-    RTS
+    STZ.w SprMiscD, X
+    LDA.b #$02 : STA.w SprAction, X
   }
 
   KalyxoGoron_MinesOpened:

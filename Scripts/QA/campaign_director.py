@@ -18,7 +18,8 @@ from campaign_harbor import harbor_passage
 from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, HARBOR_R7_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
 from campaign_maku import BRIEFING_SETTLE_FRAMES, maku_briefing
 from campaign_origins import (
-    origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl, origins_sword_return,
+    GIRL_MAKU_PEARL_ROMS, forest_sword_minish, girl_maku_pearl, maku_return_home, origins_approach, origins_exit, origins_forest, origins_forest_owl,
+    origins_pearl, origins_sword_return,
 )
 
 DIRECTIONS = ("up", "down", "left", "right")
@@ -458,14 +459,14 @@ class CampaignDirector:
                     return None
             return atlas.underworld_exit_goal(state)
         # Grove and Tree House share $80. Only the western grove entered
-        # through fake room $180 has the south passage back to Kalyxo.
+        # through fake room $180 (or $150, Girl Maku's return) has the south passage back to Kalyxo.
         if (runtime.rom_sha256 in HARBOR_R7_ROMS and state["area"] == 0x80
-                and state["room"] == 0x180 and state["x"] < 256 and state["saved_world"] == 0
+                and state["room"] in (0x180, 0x150) and state["x"] < 256 and state["saved_world"] == 0
                 and ((kind == "area" and target < 0x40) or
                      (kind == "room" and not any(e["room"] == target for e in atlas.available_entrances(state))
                       and any(e["room"] == target and e["area"] < 0x40 for e in atlas.entrances())))):
             return {"kind": "transition", "x": 128, "y": 478, "tolerance": 5, "direction": "down",
-                    "scope": {"indoors": 0, "area": 0x80, "room": 0x180},
+                    "scope": {"indoors": 0, "area": 0x80, "room": state["room"]},
                     "destination": {"indoors": 0, "area": 0x2A}}
         if kind == "area":
             return self.next_area(state, target)
@@ -636,6 +637,16 @@ class CampaignDirector:
             pick = origins_pearl(runtime, state, self.memory.setdefault("origins_pearl", {}), capacity)
             if pick:
                 return pick
+        maku = self.memory.get("maku_pearl", {})
+        if runtime.rom_sha256 in GIRL_MAKU_PEARL_ROMS and not maku.get("complete") and (
+                maku.get("stage") is not None
+                or ("moon_pearl" not in inventory and not state["msg_sub"]
+                    and ((state["module"] == 9 and state["area"] in (0x40, 0x62, 0x5A))
+                         or (state["indoors"] and state["room"] == 0x14C)))):
+            # Since 2026-11-29 the Pearl is in Girl Maku's $014C, not the $005 chest.
+            pick = girl_maku_pearl(runtime, state, self.memory.setdefault("maku_pearl", {}), self.atlas, capacity)
+            if pick or "moon_pearl" not in inventory:
+                return pick
         if "moon_pearl" not in inventory:
             if (not state["msg_sub"] and state["module"] != 0x0E
                     and (self.memory.get("origins") or (state["module"] == 9 and state["area"] == 0x40))):
@@ -653,6 +664,14 @@ class CampaignDirector:
             pick = origins_forest_owl(runtime, state, self.memory.setdefault("forest_owl", {}), self.atlas, capacity)
             if pick:
                 return pick
+        if runtime.rom_sha256 in GIRL_MAKU_PEARL_ROMS:
+            # Wave 4 forest: Minish stump and bridge to the sword, then Girl Maku sends Link home.
+            if self.memory.get("forest_sword_minish") or (not state["indoors"] and state["area"] in (0x50, 0x58)):
+                pick = forest_sword_minish(runtime, state, self.memory.setdefault("forest_sword_minish", {}),
+                                           self.atlas, capacity)
+                if pick:
+                    return pick
+            return maku_return_home(runtime, state, self.memory.setdefault("maku_return", {}), self.atlas, capacity)
         if self.memory.get("forest_sword") or (not state["indoors"] and state["area"] == 0x50):
             return origins_sword_return(runtime, state, self.memory.setdefault("forest_sword", {}), self.atlas, capacity)
         return None
@@ -668,7 +687,7 @@ class CampaignDirector:
             # The game loads a spawn after a death. Timed inputs and waypoints
             # earned before the death no longer describe the player's position.
             for key in ("docks_passage", "village_passage", "harbor", "east_rail",
-                        "origins", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword",
+                        "origins", "maku_pearl", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword", "forest_sword_minish", "maku_return",
                         "maku_briefing", "maku_settled_at", "rail_witness", "recovery", "walk_plan",
                         "motor", "house_respawn", "lost_woods", "woods_approach", "woods_grotto", "woods_final_west"):
                 self.memory.pop(key, None)

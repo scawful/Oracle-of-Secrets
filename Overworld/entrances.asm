@@ -301,6 +301,22 @@ endif
       JMP FindEntrance
   .not_crenel_cave
 
+  ; Goron Mines door ($36, entrance $27 -> room $98, cell $0EA0):
+  ; The Red Rock v7 door (11-24) draws $0BD8 in the doorway between two
+  ; $0BE4 gates, so the right-neighbor pair ($0171/$0171) no longer matches
+  ; ValidDoorTypesExpanded. Key on the doorway Tile16 instead; a Link cell
+  ; one tile left of the doorway resolves to the registered cell.
+  LDA.w $040A : CMP.w #$0036 : BNE .not_goron_mines
+    CPY.w #$0EA0 : BNE .goron_mines_check_left
+      TYX : LDA.l $7E2000, X : CMP.w #$0BD8 : BNE .not_goron_mines
+      JMP FindEntrance
+    .goron_mines_check_left
+    CPY.w #$0E9E : BNE .not_goron_mines
+      TYX : LDA.l $7E2002, X : CMP.w #$0BD8 : BNE .not_goron_mines
+      LDY.w #$0EA0
+      JMP FindEntrance
+  .not_goron_mines
+
   ; OW-01 / Q-OOS-09 W2-02..W2-06 recessed alcove contract:
   ; Wisdom $91 (Ent $81, $7CD), Power $B0 x4 (Ent $03/$05/$0B/$09), Courage $A6
   ; (Ent $0C, $FA7/$FA8), DW Windmill $63 (Ent $33, $FE6/$FE7/$FE8). Each mouth is
