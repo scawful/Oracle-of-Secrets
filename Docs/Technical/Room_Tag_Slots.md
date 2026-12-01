@@ -43,7 +43,7 @@ Next free slot: $01CC0C (tag 0x35). Prison escape logic already lives in RoomTag
 - Tags are processed during room initialization
 - Tag IDs are set in room headers via yaze editor
 - Feature-gated tags (like Cart-Required Shutters) use compile-time flags
-- Each slot is 4 bytes (`LDA.b #n` : `BRA`). A JSL+RTS patch spills its RTS into the next slot (floor_puzzle.asm:6-7 into $01CC04; crumblefloor_tag.asm:5-6 into $01CC0C). The JML at $01CC1C overwrites the shared RoomTag_TriggerHoles entry at $01CC1E, so do not put an unhooked Holes tag in a room header. Static reading of asar write order; runtime unverified.
+- Each slot is 4 bytes (`LDA.b #n` : `BRA`). A JSL+RTS patch spills its RTS into the next slot (floor_puzzle.asm:6-7 into $01CC04); crumblefloor_tag.asm uses a 4-byte JML so $01CC0C stays tag $35. The JML at $01CC1C overwrites the shared RoomTag_TriggerHoles entry at $01CC1E, so do not put an unhooked Holes tag in a room header. Static reading of asar write order; runtime unverified.
 - Tag 0x35 ($01CC0C) is free in code only. Vanilla room headers live in ROM and were not checked; run yaze `dungeon_room_header` on candidate rooms before assigning.
 
 ## Additional Available Slots
