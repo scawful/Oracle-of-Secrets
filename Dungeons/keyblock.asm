@@ -30,26 +30,8 @@ endif
 org $01EB8C
 Object_KeyBlock:
 {
-if !ENABLE_D3_PRISON_SEQUENCE == 1
-  ; The cell lock never spends a key during an unfinished capture.
-  JML D3Prison_CellKeyBlockGate
-else
-  ; $7EF36F: Small key counter (Index into SRAM).
-  LDA $7EF36F
-  AND #$00FF              ; Mask high byte just in case.
-  BNE .has_key
-
-  ; No key: vanilla .cannot_open_big_key_lock (PLY, PLA, PLB, CLC, RTL).
-  JMP.w $EBE1
-
-.has_key
-  ; Decrement the counter, then run vanilla .open_big_key_lock
-  ; (set the room flag, play the SFX, redraw the tiles).
-  LDA $7EF36F
-  DEC A
-  STA $7EF36F
-  JMP.w $EBA6
-endif
+; The cell lock never spends a key during an unfinished capture.
+JML D3Prison_CellKeyBlockGate
 }
 assert pc() <= $01EBA6, "Object_KeyBlock overruns vanilla .open_big_key_lock"
 

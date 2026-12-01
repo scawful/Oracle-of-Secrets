@@ -11,9 +11,7 @@ HUD_ClockDisplay:
 {
   PHP ; Preserve caller M/X flags
   JSR RunClock
-  if !ENABLE_GLADE_AMBUSH == 1
     JSL KydrogLanding_Tick ; Abyss landing pan (Sprites/Bosses/kydrog.asm)
-  endif
   JSL SongTintTick|$800000 ; After RunClock: repaints over an hourly palette refresh
     JSL DreamWisdom_HUDHidden|$800000 : BCS .no_clock ; Wisdom scene: HUD blank
   JSR DrawClockToHud
@@ -25,6 +23,7 @@ HUD_ClockDisplay:
     JSL RichardQuest_Tick|$800000 ; Overworld/richard_quest.asm
   if !DISABLE_SPRITES == 0
     JSL WaywardTravel_Tick|$800000 ; Sprites/NPCs/wayward_villager.asm (Bank $34)
+    JSL CuccoRoundup_Tick ; Sprites/NPCs/ranch_cucco_roundup.asm (Bank $6B)
   endif
   JSL $09B06E ; Restore Garnish_ExecuteUpperSlots_long
   PLP

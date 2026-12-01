@@ -189,11 +189,11 @@ This section details the allocation of custom code and data within the ROM banks
 | $21-$27    |                       | ZScream Reserved                                       |
 | $28        | `$288000` - `$28FFFF` | ZSCustomOverworld data and code                        |
 | $29-$2A    |                       | ZScream Reserved                                       |
-| $2B        | `$2B8000` - `$2BFFFF` | Items                                                  |
+| $2B        | `$2B8000` - `$2BFFFF` | Items; Giant Helmet ChuChu `$2BF600`-`$2BFFFF`         |
 | $2C        | `$2C8000` - `$2CFFFF` | Underworld/Dungeons                                    |
 | $2D        | `$2D8000` - `$2DFFFF` | Menu                                                   |
-| $2E        | `$2E8000` - `$2EFFFF` | HUD                                                    |
-| $2F        | `$2F8000` - `$2FFFFF` | Expanded Message Bank                                  |
+| $2E        | `$2E8000` - `$2EFFFF` | HUD/Menu; Manhandla/Impa/Scrub tail `$2EA800`-`$2EAFFF` |
+| $2F        | `$2F8000` - `$2FFFFF` | Expanded Message Bank (messages alone `$2F8026`-`$2FFDFF`; progression `$2FFE00`+) |
 | $30        | `$308000` - `$30FFFF` | Sprites                                                |
 | $31        | `$318000` - `$31FFFF` | Sprites                                                |
 | $32        | `$328000` - `$32FFFF` | Sprites                                                |

@@ -161,13 +161,22 @@ assert KORL_Graphics_End-KORL_Graphics == !KORL_DictionaryBytes, "KORL sparse di
 assert pc() <= $60C000, "King of Red Lions exceeded its bounded Bank $60 slice ($608000-$60BFFF)"
 print "End of Masks/korl_mount.asm       ", pc
 
-; Temporary Beta 1 in-game unlock/activation rules in Bank $60 free slice ($60C000-$60FFFF) ; [BETA1_TEMP_REMOVE_FOR_1_0]
+; Temporary Beta 1 in-game unlock/activation rules in Bank $60 slice ($60C000-$60C3FF) ; [BETA1_TEMP_REMOVE_FOR_1_0]
 if !ENABLE_BETA1_TEMP_UNLOCKS == 1 ; [BETA1_TEMP_REMOVE_FOR_1_0]
 org $60C000 ; [BETA1_TEMP_REMOVE_FOR_1_0]
   incsrc "Core/beta1_temp_unlocks.asm" ; [BETA1_TEMP_REMOVE_FOR_1_0]
-assert pc() <= $610000, "Core/beta1_temp_unlocks.asm exceeded Bank $60 free slice ($60C000-$60FFFF)" ; [BETA1_TEMP_REMOVE_FOR_1_0]
+assert pc() <= $60C400, "Core/beta1_temp_unlocks.asm ran into the wall-kit streams at $60C400 (gen_wall_profiles STREAM_BANK_RANGES)" ; [BETA1_TEMP_REMOVE_FOR_1_0]
 print "End of Core/beta1_temp_unlocks.asm ", pc ; [BETA1_TEMP_REMOVE_FOR_1_0]
 endif ; [BETA1_TEMP_REMOVE_FOR_1_0]
+; Act I beta Red Rock gate: same Bank $60 slice, after the beta unlocks when they are on ; [ACT1_REDROCK_GATE_REMOVE]
+if !ENABLE_ACT1_REDROCK_GATE == 1 ; [ACT1_REDROCK_GATE_REMOVE]
+if !ENABLE_BETA1_TEMP_UNLOCKS == 0 ; [ACT1_REDROCK_GATE_REMOVE]
+org $60C000 ; [ACT1_REDROCK_GATE_REMOVE]
+endif ; [ACT1_REDROCK_GATE_REMOVE]
+  incsrc "Overworld/act1_redrock_gate.asm" ; [ACT1_REDROCK_GATE_REMOVE]
+assert pc() <= $60C400, "Act I Red Rock gate ran into the wall-kit streams at $60C400" ; [ACT1_REDROCK_GATE_REMOVE]
+print "End of Overworld/act1_redrock_gate.asm ", pc ; [ACT1_REDROCK_GATE_REMOVE]
+endif ; [ACT1_REDROCK_GATE_REMOVE]
 
 ; Playable Farore Form in dedicated empty bank $61 ($618000-$61FFFF, PC 0x308000-0x30FFFF;
 ; outside $51-$5F special-overworld atlas/resource span and ZScream regions).

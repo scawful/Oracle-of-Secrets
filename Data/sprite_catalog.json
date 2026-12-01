@@ -3,11 +3,11 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 71,
-    "total_entries": 217,
-    "multi_variant_ids": 45,
+    "base_sprite_ids": 72,
+    "total_entries": 227,
+    "multi_variant_ids": 46,
     "parameterized_ids": 3,
-    "subtype_constants": 167
+    "subtype_constants": 177
   },
   "sprites": {
     "$03": {
@@ -1406,6 +1406,135 @@
         }
       ]
     },
+    "$66": {
+      "id_hex": "$66",
+      "id_dec": 102,
+      "primary_name": "Sprite_StretchMushroom",
+      "asm_names": [
+        "Sprite_StretchMushroom"
+      ],
+      "yaze_label": "Stretch-Mushroom (10 variants: Red 4-Way / Blue 4-Way / Red Up / ...)",
+      "group": "stretch_mushroom",
+      "paths": [
+        "Sprites/Objects/stretch_mushroom.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Red 4-Way)",
+          "subtype_const": "!Sub_StretchMushroom_Red",
+          "notes": "Minish Cap Stretch-Mushroom Red/Orange 4-way (Hand-grab A+pull or Gust Jar -> 3-4 tile chasm launch; Slot 2 $80-$9F LW SP4)",
+          "placement_notes": "Slot 2 4BPP ($5800-$5BFF; Bank $68; 0 B CGRAM on LW SP4; 0 OW Slot-1); stretches toward Link from any side and launches across 3-4 tile pits/water"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Blue 4-Way)",
+          "subtype_const": "!Sub_StretchMushroom_Blue",
+          "notes": "Minish Cap Stretch-Mushroom Blue/Gold 4-way heavy Gust Jar (3-stage stretch -> 5-6 tile launch or flings Bombs/Puffstools; Slot 2 $A0-$BF LW SP2)",
+          "placement_notes": "Slot 2 4BPP ($5800-$5BFF; Bank $68; 0 B CGRAM on LW SP2); heavy Gust Jar 3-stage stretch for 5-6 tile chasms and Bomb/Puffstool flinging"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 2,
+          "subtype_hex": "$02",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Red Up)",
+          "subtype_const": "!Sub_StretchMushroom_RedUp",
+          "notes": "Anchored Facing-Up Stretch-Mushroom Red/Orange (pulls Up launches South)",
+          "placement_notes": "Direction-locked Up pull / South launch; LW SP4 Red/Orange tier"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 3,
+          "subtype_hex": "$03",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Blue Up)",
+          "subtype_const": "!Sub_StretchMushroom_BlueUp",
+          "notes": "Anchored Facing-Up Stretch-Mushroom Blue/Gold heavy Gust Jar (pulls Up launches South)",
+          "placement_notes": "Direction-locked Up pull / South launch; LW SP2 Blue/Gold heavy tier"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 4,
+          "subtype_hex": "$04",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Red Left)",
+          "subtype_const": "!Sub_StretchMushroom_RedLeft",
+          "notes": "Anchored Facing-Left Stretch-Mushroom Red/Orange (pulls Left launches East)",
+          "placement_notes": "Direction-locked Left pull / East launch; LW SP4 Red/Orange tier"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 5,
+          "subtype_hex": "$05",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Blue Left)",
+          "subtype_const": "!Sub_StretchMushroom_BlueLeft",
+          "notes": "Anchored Facing-Left Stretch-Mushroom Blue/Gold heavy Gust Jar (pulls Left launches East)",
+          "placement_notes": "Direction-locked Left pull / East launch; LW SP2 Blue/Gold heavy tier"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 6,
+          "subtype_hex": "$06",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Red Right)",
+          "subtype_const": "!Sub_StretchMushroom_RedRight",
+          "notes": "Anchored Facing-Right Stretch-Mushroom Red/Orange (pulls Right launches West)",
+          "placement_notes": "Direction-locked Right pull / West launch; LW SP4 Red/Orange tier"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 8,
+          "subtype_hex": "$08",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Blue Right)",
+          "subtype_const": "!Sub_StretchMushroom_BlueRight",
+          "notes": "Anchored Facing-Right Stretch-Mushroom Blue/Gold heavy Gust Jar ($07 skipped for Overlord safety)",
+          "placement_notes": "Direction-locked Right pull / West launch; LW SP2 Blue/Gold heavy tier (skips $07 Overlord hazard)"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 9,
+          "subtype_hex": "$09",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Red Down)",
+          "subtype_const": "!Sub_StretchMushroom_RedDown",
+          "notes": "Anchored Facing-Down Stretch-Mushroom Red/Orange (pulls Down launches North)",
+          "placement_notes": "Direction-locked Down pull / North launch; LW SP4 Red/Orange tier"
+        },
+        {
+          "name": "Sprite_StretchMushroom",
+          "subtype": 10,
+          "subtype_hex": "$0A",
+          "world_scope": "Any",
+          "room_scope": "Any",
+          "display_label": "Stretch-Mushroom (Blue Down)",
+          "subtype_const": "!Sub_StretchMushroom_BlueDown",
+          "notes": "Anchored Facing-Down Stretch-Mushroom Blue/Gold heavy Gust Jar (pulls Down launches North)",
+          "placement_notes": "Direction-locked Down pull / North launch; LW SP2 Blue/Gold heavy tier"
+        }
+      ]
+    },
     "$73": {
       "id_hex": "$73",
       "id_dec": 115,
@@ -1669,8 +1798,8 @@
           "room_scope": "OW $80",
           "display_label": "Kydrog Glade Ambush Stalfos",
           "subtype_const": "!Sub_KydrogNPC_GladeStalfos",
-          "notes": "Glade ambush Stalfos actor (!ENABLE_GLADE_AMBUSH=1)",
-          "placement_notes": "Code-spawned by Kydrog in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1"
+          "notes": "Glade ambush Stalfos actor",
+          "placement_notes": "Code-spawned by Kydrog in Forest Glade ($80)"
         },
         {
           "name": "Sprite_KydrogNPC",
@@ -1680,8 +1809,8 @@
           "room_scope": "OW $80",
           "display_label": "Kydrog Glade Patrol Stalfos",
           "subtype_const": "!Sub_KydrogNPC_GladePatrol",
-          "notes": "Glade ambush patrol Stalfos (!ENABLE_GLADE_AMBUSH=1)",
-          "placement_notes": "Code-spawned patrol Stalfos in Forest Glade ($80) when !ENABLE_GLADE_AMBUSH=1"
+          "notes": "Glade ambush patrol Stalfos",
+          "placement_notes": "Code-spawned patrol Stalfos in Forest Glade ($80)"
         }
       ]
     },
@@ -1750,8 +1879,8 @@
           "room_scope": "Room $005A",
           "display_label": "Manhandla (D1 Boss)",
           "subtype_const": "",
-          "notes": "D1 Mushroom Grotto boss (runtime spawns petal/vine subtypes $03/$08/$0A)",
-          "placement_notes": "Room $005A loads Manhandla graphics/palette via Graphics_Transfer; do not hand-place child subtypes"
+          "notes": "D1 Mushroom Grotto boss (four heads $01–$04 and spore $0A)",
+          "placement_notes": "Room $005A streams its Manhandla OBJ atlas via VBlank; place only subtype $00"
         }
       ]
     },
@@ -4410,6 +4539,106 @@
       "world_scope": "Eon",
       "room_scope": "Any"
     },
+    "!Sub_StretchMushroom_Red": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Red 4-Way)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_Blue": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Blue 4-Way)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_RedUp": {
+      "value_hex": "$02",
+      "value_dec": 2,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Red Up)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_BlueUp": {
+      "value_hex": "$03",
+      "value_dec": 3,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Blue Up)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_RedLeft": {
+      "value_hex": "$04",
+      "value_dec": 4,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Red Left)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_BlueLeft": {
+      "value_hex": "$05",
+      "value_dec": 5,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Blue Left)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_RedRight": {
+      "value_hex": "$06",
+      "value_dec": 6,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Red Right)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_BlueRight": {
+      "value_hex": "$08",
+      "value_dec": 8,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Blue Right)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_RedDown": {
+      "value_hex": "$09",
+      "value_dec": 9,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Red Down)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
+    "!Sub_StretchMushroom_BlueDown": {
+      "value_hex": "$0A",
+      "value_dec": 10,
+      "sprite_id": "$66",
+      "sprite_id_dec": 102,
+      "sprite_name": "Sprite_StretchMushroom",
+      "display_label": "Stretch-Mushroom (Blue Down)",
+      "world_scope": "Any",
+      "room_scope": "Any"
+    },
     "!Sub_Farore_Default": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -5467,6 +5696,7 @@
     "77": "They / Ghost (Eon Abyss)",
     "82": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar)",
     "87": "Desert Garo NPC",
+    "102": "Stretch-Mushroom (10 variants: Red 4-Way / Blue 4-Way / Red Up / ...)",
     "115": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
     "118": "Impa (Sheikah Guide)",
     "119": "Deku Flower / Beach Whirlpool (OW $3D)",
@@ -5540,6 +5770,7 @@
     "0x4D": "They / Ghost (Eon Abyss)",
     "0x52": "Collectible (Pineapple & Seashell / Meadow Blade / Rock Meat / Early Gust Jar)",
     "0x57": "Desert Garo NPC",
+    "0x66": "Stretch-Mushroom (10 variants: Red 4-Way / Blue 4-Way / Red Up / ...)",
     "0x73": "Farore (Oracle of Secrets) / Hyrule Dream Actors (By Room) / Dream Actor (Wisdom Captain) (+6 more)",
     "0x76": "Impa (Sheikah Guide)",
     "0x77": "Deku Flower / Beach Whirlpool (OW $3D)",

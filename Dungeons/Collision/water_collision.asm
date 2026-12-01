@@ -514,6 +514,33 @@ endif
 if defined("RUNNING_MAN_WRAM_DEFINED")
   LDA.b #$00 : STA.l RunningMan_VramState
 endif
+if defined("MINECART_CUCCO_CAT_WRAM_DEFINED")
+  if !DISABLE_SPRITES == 0
+    JSL Minecart_CleanupOnRoomOrAreaChange|$800000
+  else
+    LDA.b #$00 : STA.l Minecart_VramState : STA.l Cat_VramState : STA.l Cucco_VramState
+  endif
+endif
+if defined("KING_DODONGO_WRAM_DEFINED")
+  LDA.l KingDodongo_PalApplied : BEQ +
+    JSL KingDodongo_RestorePalette|$800000
+  +
+  LDA.b #$00 : STA.l KingDodongo_VramState
+endif
+if defined("KYDROG_4BPP_WRAM_DEFINED")
+  LDA.l Kydrog4bpp_PalApplied : BEQ +
+    JSL Kydrog4bpp_RestorePalette|$800000
+  +
+  LDA.b #$00
+  STA.l Kydrog4bpp_VramState
+  STA.l Kydrog4bpp_Mode
+endif
+if defined("STRETCH_MUSHROOM_WRAM_DEFINED")
+  LDA.b #$00 : STA.l StretchMushroom_VramState
+endif
+if defined("PUFFSTOOL_WRAM_DEFINED")
+  LDA.b #$00 : STA.l Puffstool_VramState
+endif
   LDA.b $A0
   CMP.b #$27 : BEQ .do_watergate
   CMP.b #$25 : BNE .skip_watergate

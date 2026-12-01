@@ -313,7 +313,7 @@ class NativeSessionTest(unittest.TestCase):
                 self.assertEqual(result.returncode, code or 1, result.stderr)
                 self.assertIn("pending launch still unidentified", result.stderr)
                 self.assertIn("lock kept", result.stderr)
-        self.assertEqual(ns.main(["teardown", "--registry",
+        self.assertEqual(ns.main(["teardown", "--owner", "Unit Test", "--registry",
                                  str(self.root / "run" / "owned_pids.jsonl")]), 1)
 
     def test_run_reports_unverified_cleanup_or_lock_release_refusal(self):
@@ -343,6 +343,71 @@ class NativeSessionTest(unittest.TestCase):
         ns.register(ns.Registry(registry), socket, since, 5, "killed-run")
         self.assertEqual(ns.main(["teardown", "--registry", str(registry)]), 0)
         self.assertFalse(alive(pid))
+
+    def test_teardown_refuses_another_owners_run_without_force_owner(self):
+        since = time.time()
+        pid, socket = self.fake_mesen("foreign")
+        registry = self.root / "foreign.jsonl"
+        instance = ns.records.new_session_id("Claude-D8", "probe")
+        ns.records.start(instance, owner="Claude-D8", purpose="probe", lane="mesen",
+                         run_dir=self.root / "d8", deadline=60, pid=os.getpid())
+        ns.register(ns.Registry(registry), socket, since, 5, instance)
+        with mock.patch.dict(os.environ, {"AGENT_NAME": "Claude-Other"}):
+            self.assertEqual(ns.main(["teardown", "--registry", str(registry)]), 2)
+            self.assertTrue(alive(pid))
+            self.assertEqual(ns.main(["teardown", "--registry", str(registry),
+                                      "--force-owner", "  "]), 2)
+            self.assertTrue(alive(pid))
+        os.environ.pop("AGENT_NAME", None)
+        self.assertEqual(ns.main(["teardown", "--registry", str(registry)]), 2)
+        self.assertTrue(alive(pid))
+        self.assertEqual(ns.main(["teardown", "--registry", str(registry),
+                                  "--owner", "claude-d8"]), 0)
+        self.assertFalse(alive(pid))
+
+    def test_teardown_force_owner_stops_another_owners_run(self):
+        since = time.time()
+        pid, socket = self.fake_mesen("forced")
+        registry = self.root / "forced.jsonl"
+        instance = ns.records.new_session_id("Claude-D8", "probe")
+        ns.records.start(instance, owner="Claude-D8", purpose="probe", lane="mesen",
+                         run_dir=self.root / "d8", deadline=60, pid=os.getpid())
+        ns.register(ns.Registry(registry), socket, since, 5, instance)
+        self.assertEqual(ns.main(["teardown", "--registry", str(registry), "--owner", "Claude-Other",
+                                  "--force-owner", "owner session crashed, confirmed by scawful"]), 0)
+        self.assertFalse(alive(pid))
+
+
+    def test_mesen_run_cap_stops_own_run_and_releases_lock(self):
+        # deadline 0 used to mean "no timer": one run held the lane for 26+ minutes.
+        since = time.time()
+        pid, socket = self.fake_mesen("capped")
+        with mock.patch.object(hl, "MESEN_RUN_CAP", 0.5):
+            with self.assertRaises(ns.SessionInterrupted) as caught:
+                with self.session(deadline=0, lane="mesen") as session:
+                    session.register(socket, since=since, timeout=5)
+                    self.assertTrue(hl.read_owner()["expires_at"])
+                    time.sleep(10)
+        self.assertEqual(caught.exception.exit_code, 124)
+        self.assertFalse(alive(pid))
+        self.assertEqual(hl.status()["state"], "free")
+        log = self.log_text()
+        self.assertIn("deadline none capped to 0.5s", log)
+        self.assertIn("interrupted: deadline 0.5s", log)
+        self.assertIn("lock released", log)
+
+    def test_mesen_max_run_raises_the_cap_and_is_logged(self):
+        with mock.patch.object(hl, "MESEN_RUN_CAP", 1):
+            session = self.session(deadline=5000, lane="mesen", max_run=3)
+            self.assertEqual(session.deadline, 3)
+            self.assertIn("run cap raised to 3s by --max-run", session.cap_note)
+            self.assertEqual(self.session(deadline=0, lane="heavy").deadline, 0)
+
+    def test_queue_command_lists_holder_and_line(self):
+        with self.session():
+            q = hl.queue_status("heavy")
+            self.assertEqual(q["holders"][0]["owner"], "Unit Test")
+            self.assertIn("native_session test", hl.format_queue(q))
 
 
 if __name__ == "__main__":

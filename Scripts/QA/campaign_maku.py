@@ -31,9 +31,15 @@ def maku_briefing(runtime, state, live, remaining_frames):
         return blocked("maku_briefing_progression_changed") if "stage" in live else None
     met = bool(runtime.u8(MAKU) & 1)
     if "stage" not in live:
-        if met or not settled(state) or not matches_scope(state, MEADOW) or not near(state, (1328, 2755), 12):
+        if met or not settled(state):
             return None
-        live.update(stage=0, health_before=runtime.u8(HEALTH), max_health_before=runtime.u8(MAX_HEALTH))
+        if matches_scope(state, MEADOW) and near(state, (1328, 2755), 12):
+            stage = 0
+        elif matches_scope(state, GROVE):
+            stage = 2  # Girl Maku's return (2026-11-29 builds) lands in the grove itself
+        else:
+            return None
+        live.update(stage=stage, health_before=runtime.u8(HEALTH), max_health_before=runtime.u8(MAX_HEALTH))
     if remaining_frames <= 0:
         return None
 
@@ -102,6 +108,11 @@ def maku_briefing(runtime, state, live, remaining_frames):
             spent = live.get("approach_frames", 0)
             if spent >= 480:
                 return blocked("maku_briefing_did_not_start")
+            if state["msg_sub"]:
+                # The tree can speak before it sets the met bit.
+                live["approach_frames"] = spent + 4
+                return control("a", "read the Maku briefing", "The Maku Tree is speaking.",
+                               "Advance the briefing text.", 4, 16)
             hold = min(16, remaining_frames, 480 - spent)
             live["approach_frames"] = spent + hold
             action = "neutral" if not settled(state) else ("up" if state["y"] > 218 else "left")

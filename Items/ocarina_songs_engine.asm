@@ -428,6 +428,29 @@ Maple_CanTeachSongOfTime_Long:
   PLP : CLC : RTL
 }
 
+; -----------------------------------------------------------------------------
+; Maple_CanDreamMemory_Long (Dream 0, Zelda's memory, Dream Hut)
+; Eligible when: Flute >= 1 (ocarina owned) AND no Pendant owned ($7EF374 == 0)
+; AND !DreamMemory_AmbushSeen set AND !DreamMemory_Done clear AND Song 4 not
+; learned. Pendant owners never get Dream 0: their Song of Time comes from
+; Maple_CanTeachSongOfTime_Long (Dreams != 0), so the two paths never overlap.
+; Entry: M=8, any X. Exit: C=1 eligible, C=0 not eligible. Preserves X, Y.
+; -----------------------------------------------------------------------------
+Maple_CanDreamMemory_Long:
+{
+  PHP
+  SEP #$20
+  LDA.l Flute : BEQ .no
+  LDA.l Pendants : BNE .no
+  LDA.l DreamMemoryFlags
+  AND.b #(!DreamMemory_AmbushSeen|!DreamMemory_Done)
+  CMP.b #!DreamMemory_AmbushSeen : BNE .no
+  LDA.b #$04 : JSL Ocarina_SongLearned_Bank6A : BCS .no
+  PLP : SEC : RTL
+  .no
+  PLP : CLC : RTL
+}
+
 ; Grants Song of Time (Song 4) + plays centered SFX3.$27 cleanly.
 ; Entry: M=8, any X. Preserves X, Y.
 Maple_FinishSongOfTime_Long:

@@ -301,13 +301,20 @@ endif
       JMP FindEntrance
   .not_crenel_cave
 
-  ; The open mine mouth uses cliff art shared with other doorways. At the
-  ; Red Rock mine, use its registered center rather than a global
-  ; graphics-pair match. FindEntrance retains normal follower and entry setup.
+  ; Goron Mines door ($36, entrance $27 -> room $98, cell $0EA0):
+  ; The Red Rock v7 door (11-24) draws $0BD8 in the doorway between two
+  ; $0BE4 gates, so the right-neighbor pair ($0171/$0171) no longer matches
+  ; ValidDoorTypesExpanded. Key on the doorway Tile16 instead; a Link cell
+  ; one tile left of the doorway resolves to the registered cell.
   LDA.w $040A : CMP.w #$0036 : BNE .not_goron_mines
-  CPY.w #$0EA0 : BNE .not_goron_mines
-  TYX : LDA.l $7E2000,X : CMP.w #$0BD8 : BNE .not_goron_mines
-    JMP FindEntrance
+    CPY.w #$0EA0 : BNE .goron_mines_check_left
+      TYX : LDA.l $7E2000, X : CMP.w #$0BD8 : BNE .not_goron_mines
+      JMP FindEntrance
+    .goron_mines_check_left
+    CPY.w #$0E9E : BNE .not_goron_mines
+      TYX : LDA.l $7E2002, X : CMP.w #$0BD8 : BNE .not_goron_mines
+      LDY.w #$0EA0
+      JMP FindEntrance
   .not_goron_mines
 
   ; OW-01 / Q-OOS-09 W2-02..W2-06 recessed alcove contract:
@@ -386,6 +393,24 @@ endif
       DEY : DEY
       JMP FindEntrance
   .not_sw80_maku
+
+  ; OW $18 Korok door tree, dungeon-style door -> Root Nexus (Ent $87, expanded row).
+  ; Door Tile16 $0246/$0247 at cells 30..31, row 33 (screen $20, parent $18).
+  ; Tree doors carry no ValidDoorTypes pair, so key the cell and the Tile16 pair:
+  ; Y=$10BC (left cell) or Y=$10BE (right cell, normalize to the left).
+  ; Glade-style tree doors ($2A, $17) stay special-overworld warps
+  ; (Overworld/overworld.asm $0EDE29 table).
+  LDA.w $040A : CMP.w #$0018 : BNE .not_ow18_root_door
+    TYX
+    CPX.w #$10BE : BNE .ow18_root_cell
+      DEX : DEX
+    .ow18_root_cell
+    CPX.w #$10BC : BNE .not_ow18_root_door
+    LDA.l $7E2000, X : CMP.w #$0246 : BNE .not_ow18_root_door
+    LDA.l $7E2002, X : CMP.w #$0247 : BNE .not_ow18_root_door
+    TXY
+    JMP FindEntrance
+  .not_ow18_root_door
 
   ; D5 Glacia Citadel ($06) arched portal ($0DAC/$0DAD at [10..11, 14], cell $0714 -> Ent $34).
   LDA.w $040A : CMP.w #$0006 : BNE .not_glacia_citadel
@@ -511,7 +536,7 @@ FindEntrance:
   LDA.l Overworld_ExpandedEntranceID, X
 
   .commit_entrance_id
-if !ENABLE_D3_PRISON_SEQUENCE == 1 && !DISABLE_DUNGEON == 0
+if !DISABLE_DUNGEON == 0
   JSL D3Prison_WingEntranceAllowed : BCC .no_entrance_found
 endif
 if defined("EON_JABU_QUEST")
@@ -611,16 +636,21 @@ if !OOSX_EntNeedsInit == 1
   Overworld_ExpandedEntranceScreens:
     ; DW $63 Windmill dual-arch companion cells alongside vanilla row 41 ($035E):
     ; Y=$035C (checks Y+2=FE6), Y=$0360 (checks Y+2=FE8), Y=$0362 (checks Y+2=FE9) -> Ent $33.
-    dw $0063, $0063, $0063
-    fillbyte $FF : fill 250
+    ; OW $18 Korok door tree ($0246/$0247 at area cells 30..31, row 33; screen $20)
+    ; -> Ent $87 -> shallow Root Nexus room $0135 (Act I Gust Jar route; exit $49
+    ; returns here). Dungeon-style tree door: the Root Nexus door check in
+    ; Overworld_UseEntrance routes the cell here. Replaces the OW $22 burrow
+    ; (scawful 2026-11-30: potion shop moves to $22).
+    dw $0063, $0063, $0063, $0018
+    fillbyte $FF : fill 248
   assert pc() == $5E8100, "Overworld_ExpandedEntranceScreens must end at $5E8100"
   Overworld_ExpandedEntranceTileIndex:
-    dw $035C, $0360, $0362
-    fillbyte $FF : fill 250
+    dw $035C, $0360, $0362, $10BC
+    fillbyte $FF : fill 248
   assert pc() == $5E8200, "Overworld_ExpandedEntranceTileIndex must end at $5E8200"
   Overworld_ExpandedEntranceID:
-    db $33, $33, $33
-    fillbyte $FF : fill 253
+    db $33, $33, $33, $87
+    fillbyte $FF : fill 252
   assert pc() == $5E8300, "Overworld_ExpandedEntranceID must end at $5E8300"
   Overworld_ExpandedEntrances_End:
   pullpc

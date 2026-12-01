@@ -11,7 +11,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "Scripts" / "Agents"))
 
-from scene_director import pathfind  # noqa: E402
+from scene_director import pathfind, promo  # noqa: E402
 from scene_director.pathfind import Grid, NeedsRoomChangeError, NoPathError, find_path  # noqa: E402
 from scene_director.scenefile import Expr, SceneError, load_scene, parse_scene  # noqa: E402
 
@@ -407,6 +407,79 @@ class ShippedScenes(unittest.TestCase):
                 scene = load_scene(path)
                 self.assertEqual(scene.name, path.stem)
                 self.assertEqual(scene.steps[0].kind, "load")
+
+
+def sprite_block(*slots):
+    """$0D00..$0E5F block with (slot, type, x, y, hp, state) foes filled in."""
+    block = bytearray(promo.SPRITE_LEN)
+    for slot, kind, x, y, hp, state in slots:
+        block[slot], block[0x20 + slot] = y & 0xFF, y >> 8
+        block[0x10 + slot], block[0x30 + slot] = x & 0xFF, x >> 8
+        block[0xDD0 - 0xD00 + slot] = state
+        block[0xE20 - 0xD00 + slot] = kind
+        block[0xE50 - 0xD00 + slot] = hp
+    return bytes(block)
+
+
+class Promo(unittest.TestCase):
+    def test_screen_position_and_safe_area(self):
+        low = bytearray(0x100)
+        low[0x22:0x24] = (0x1180).to_bytes(2, "little")
+        low[0x20:0x22] = (0x0890).to_bytes(2, "little")
+        low[0xE2:0xE4] = (0x1100).to_bytes(2, "little")
+        low[0xE8:0xEA] = (0x0800).to_bytes(2, "little")
+        sx, sy = promo.screen_pos(bytes(low))
+        self.assertEqual((sx, sy), (0x80, 0x90))
+        self.assertTrue(promo.in_safe_area(sx, sy, promo.DEFAULT_SAFE_AREA))
+        self.assertFalse(promo.in_safe_area(4, 100, promo.DEFAULT_SAFE_AREA))   # left edge
+        self.assertFalse(promo.in_safe_area(100, 20, promo.DEFAULT_SAFE_AREA))  # under the HUD
+        self.assertFalse(promo.in_safe_area(0xFFF0, 100, promo.DEFAULT_SAFE_AREA))  # negative x wraps
+
+    def test_parse_foes_skips_inactive_pickups_and_ignored(self):
+        block = sprite_block((0, 0x92, 0x1150, 0x1990, 40, 9), (1, 0xD8, 0x1100, 0x1900, 0, 9),
+                             (2, 0x41, 0x1000, 0x1900, 4, 0), (3, 0x41, 0x1010, 0x1910, 4, 9))
+        kinds = [f.kind for f in promo.parse_foes(block)]
+        self.assertEqual(kinds, [0x92, 0x41])
+        cfg = promo.PromoConfig(ignore=frozenset({0x41}))
+        self.assertEqual([f.kind for f in promo.parse_foes(block, cfg)], [0x92])
+        cfg = promo.PromoConfig(only=frozenset({0x41}))
+        self.assertEqual([f.slot for f in promo.parse_foes(block, cfg)], [3])
+
+    def test_decide_approach_attack_retreat_sidestep(self):
+        plan = promo.FightPlan()
+        far = promo.Foe(0, 0x41, 200, 100, 4, 9)
+        action, buttons = promo.decide(far, 100, 92, plan)  # Link center (108,108); foe center (208,108)
+        self.assertEqual((action, buttons), ("move", ["Right"]))
+        diag = promo.Foe(0, 0x41, 200, 160, 4, 9)
+        self.assertEqual(promo.decide(diag, 100, 92, plan), ("move", ["Right", "Down"]))
+        in_range = promo.Foe(0, 0x41, 120, 100, 4, 9)  # 20 px right, aligned
+        self.assertEqual(promo.decide(in_range, 100, 92, plan), ("attack", ["Right"]))
+        off_axis = promo.Foe(0, 0x41, 120, 112, 4, 9)  # in range, 12 px low
+        self.assertEqual(promo.decide(off_axis, 100, 92, plan), ("move", ["Down"]))
+        crowding = promo.Foe(0, 0x41, 104, 100, 4, 9)
+        self.assertEqual(promo.decide(crowding, 100, 92, plan), ("retreat", ["Left"]))
+        self.assertEqual(promo.decide(far, 100, 92, plan, stuck=plan.stuck_ticks), ("sidestep", ["Down"]))
+        self.assertEqual(promo.decide(None, 100, 92, plan), ("idle", []))
+
+    def test_scene_promo_and_new_steps_parse(self):
+        scene = parse_scene({"scene": "p", "promo": {"invincible": True, "refill_hp": True, "foe_buffer": 12,
+                                                     "max_offscreen_frames": 0, "ignore": ["0xD8"]},
+                             "steps": [{"load": {"srm": "a.srm"}}, {"snap": "hero"},
+                                       {"walk_path": {"points": [{"x": 10, "y": 20, "face": "up", "hold": 5,
+                                                                  "snap": "north"}], "clearance_px": 4}},
+                                       {"fight": {"frames": 120, "attack": "B", "until": "foes == 0 or near > 80",
+                                                  "only": ["0x92"], "charge": 48}}]}, Path("/tmp/p.json"))
+        self.assertTrue(scene.promo.invincible and scene.promo.active)
+        self.assertEqual(scene.promo.ignore, frozenset({0xD8}))
+        self.assertEqual(scene.steps[2].args["points"][0]["walk"]["clearance_px"], 4)
+        self.assertEqual(scene.steps[3].args["only"], frozenset({0x92}))
+        for bad in ({"promo": {"safe_area": [0, 0, 300, 10]}}, {"promo": {"bogus": 1}},
+                    {"steps": [{"load": {"srm": "a"}}, {"snap": "Bad Name"}]},
+                    {"steps": [{"load": {"srm": "a"}}, {"fight": {"frames": 10, "until": "open()"}}]}):
+            with self.subTest(bad=bad):
+                data = {"scene": "p", "steps": [{"load": {"srm": "a.srm"}}], **bad}
+                with self.assertRaises(SceneError):
+                    parse_scene(data, Path("/tmp/p.json"))
 
 
 if __name__ == "__main__":

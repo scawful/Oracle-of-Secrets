@@ -7,9 +7,17 @@
     "vanilla": "Local usdasm reference; bind explicitly"
   },
   "sources": {
+    "shared:Sprites/Bosses/manhandla_grotto.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/manhandla_grotto.asm"
+    },
     "shared:Sprites/Objects/minecart.asm": {
       "source_set": "shared",
       "path": "Sprites/Objects/minecart.asm"
+    },
+    "shared:Masks/goron_mask.asm": {
+      "source_set": "shared",
+      "path": "Masks/goron_mask.asm"
     },
     "shared:Masks/all_masks.asm": {
       "source_set": "shared",
@@ -538,6 +546,18 @@
     "shared:Dungeons/Objects/minecart_track_objects.asm": {
       "source_set": "shared",
       "path": "Dungeons/Objects/minecart_track_objects.asm"
+    },
+    "shared:Dungeons/Data/mc_kits/s3_courage/s3_courage_door_patterns.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/Data/mc_kits/s3_courage/s3_courage_door_patterns.asm"
+    },
+    "shared:Core/message.asm": {
+      "source_set": "shared",
+      "path": "Core/message.asm"
+    },
+    "shared:Sprites/Enemies/giant_helmet_chuchu.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Enemies/giant_helmet_chuchu.asm"
     }
   },
   "claims": [
@@ -2194,6 +2214,28 @@
       "stride": 14
     },
     {
+      "id": "ow_palette_set_extension_table",
+      "owner": "Overworld PaletteSet extension records ($1F-$56)",
+      "space": "snes_rom",
+      "base": 4587296,
+      "size": 224,
+      "status": "shared",
+      "condition": {
+        "ENABLE_OW_AUX_EXTENSION": 1,
+        "DISABLE_OVERWORLD": 0
+      },
+      "lifetime": "ROM storage under the explicitly bound overworld palette-set extension ABI.",
+      "reset": "Table is authoring-owned in the base ROM and retained by rebuilds.",
+      "save": "Palette-set edits persist in the authoring ROM; no SRAM format change.",
+      "provenance": [
+        "shared:Overworld/aux_palette_extension.asm"
+      ],
+      "aliases": [],
+      "anchors": [],
+      "count": 56,
+      "stride": 4
+    },
+    {
       "id": "d8_boss_code",
       "owner": "D8 Sky boss compiled sprite routines",
       "space": "snes_rom",
@@ -2203,7 +2245,7 @@
       "condition": {},
       "lifetime": "Compiled ROM code; fixed slot before existing D8 graphics at $2EC000.",
       "reset": "Build owns this slot; no runtime allocation or SRAM.",
-      "save": "No saved data. The menu stream must end at or before $2EB800.",
+      "save": "No saved data. The menu stream must end at or before $2EA800.",
       "provenance": [
         "shared:Sprites/Bosses/d8_boss.asm"
       ],
@@ -3666,6 +3708,52 @@
         "symbol": "Weather_Current",
         "bank00_mirror": false
       }
+    },
+    {
+      "id": "grotto_manhandla_patrol_bank3c",
+      "owner": "Mushroom Grotto Manhandla patrol and bloom attack",
+      "space": "snes_rom",
+      "base": 3976192,
+      "size": 1024,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Room $005A patrol and spore routines in the gap after the debug hotkey entry and before the debug loader.",
+      "reset": "Immutable ROM. Guarded input and end at or before $3CB000.",
+      "save": "Volatile sprite behavior uses standard room and boss save state.",
+      "provenance": [
+        "shared:Sprites/Bosses/manhandla_grotto.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "GrottoManhandla_PatrolCodeStart:",
+        "GrottoManhandla_PatrolCodeEnd:"
+      ]
+    },
+    {
+      "id": "grotto_manhandla_bank3c",
+      "owner": "Mushroom Grotto Manhandla sprite, OBJ atlas and palette",
+      "space": "snes_rom",
+      "base": 3989504,
+      "size": 8192,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Compiled room $005A actor, 1280-byte bloom overlay, and 4096-byte initial OBJ atlas in the former zero padding after Attract Royal graphics.",
+      "reset": "Immutable ROM. Code and bloom overlay end by $3CF000 and the initial atlas ends at the bank boundary.",
+      "save": "Uses the standard boss heart-container and dungeon prize state.",
+      "provenance": [
+        "shared:Sprites/Bosses/manhandla_grotto.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "GrottoManhandla_CodeStart:",
+        "GrottoManhandla_CodeEnd:",
+        "GrottoManhandla_Graphics:",
+        "GrottoManhandla_GraphicsEnd:"
+      ]
     },
     {
       "id": "boss_raw_graphics_bank54",
@@ -5224,10 +5312,8 @@
       "base": 7593984,
       "size": 8192,
       "status": "proposed",
-      "condition": {
-        "ENABLE_D3_PRISON_SEQUENCE": 1
-      },
-      "lifetime": "Compiled Bank $73 tail code/data ($73:E000..$73:FFFF) via Dungeons/d3_prison.asm; emits zero bytes in Bank $2C and zero bytes when ENABLE_D3_PRISON_SEQUENCE=0.",
+      "condition": {},
+      "lifetime": "Compiled Bank $73 tail code/data ($73:E000..$73:FFFF) via Dungeons/d3_prison.asm; emits zero bytes in Bank $2C.",
       "reset": "ROM-only; assertions guard pc() <= $740000 and zero Bank $2C growth.",
       "save": "No new SRAM; reuses CastleAmbushFlags ($7EF306).",
       "provenance": [
@@ -5248,11 +5334,9 @@
       "base": 111371,
       "size": 5,
       "status": "shared",
-      "condition": {
-        "ENABLE_D3_PRISON_SEQUENCE": 1
-      },
+      "condition": {},
       "lifetime": "5-byte JSL/RTS bridge placed in orphaned RoomDraw_WeirdUglyPot ($01B30B..$01B30F; replaced at $018650 by HeavyPot), leaving $01B558..$01B55F owned by Dungeons/door_surrounds.asm.",
-      "reset": "Preimage-asserted at assembly time; active only when ENABLE_D3_PRISON_SEQUENCE=1.",
+      "reset": "Preimage-asserted at assembly time.",
       "save": "ROM bridge only.",
       "provenance": [
         "shared:Dungeons/Objects/object_handler.asm"
@@ -5270,9 +5354,7 @@
       "base": 8385384,
       "size": 2,
       "status": "shared",
-      "condition": {
-        "ENABLE_D3_PRISON_SEQUENCE": 1
-      },
+      "condition": {},
       "lifetime": "Transient word ($D355 armed on D3Prison_CompleteEscape, consumed/cleared on Overworld_PlayerControl_Interupt or indoor load) inside UNUSED_7FF180 ($7FF368-$7FF369 between TextShade end $7FF367 and DreamWisdom $7FF370).",
       "reset": "Cleared on indoor room control, non-eligible overworld return, or dialogue display.",
       "save": "Volatile WRAM; not saved.",
@@ -5426,14 +5508,14 @@
     },
     {
       "id": "minish_warps_return_wram_7ed200",
-      "owner": "Minish Door / OOSR Return Stack Context WRAM ($7ED200-$7ED235)",
+      "owner": "Minish Door / OOSR Return Stack & Entrance Override WRAM ($7ED200-$7ED23D)",
       "space": "wram",
       "base": 8311296,
-      "size": 54,
+      "size": 62,
       "status": "shared",
       "condition": {},
-      "lifetime": "54-byte WRAM return context immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200), MinishReturn_Mode ($7ED201), MinishReturn_Indoors ($7ED202), MinishReturn_Facing ($7ED203), MinishReturn_AreaOrRoom ($7ED204..$7ED205), MinishReturn_X ($7ED206..$7ED207), MinishReturn_Y ($7ED208..$7ED209), MinishReturn_ScrollX ($7ED20A..$7ED20B), MinishReturn_ScrollY ($7ED20C..$7ED20D), MinishReturn_Layer ($7ED20E), MinishReturn_SavedWorld ($7ED20F), OW entrance-cache restoration ($1C, $84, $0618, $061C, $0600..$0606, $0610..$0616, $0624..$062A, $0AA0..$0AA3 in $7ED210..$7ED233), MinishReturn_ExitHold ($7ED234), and MinishReturn_PendingFacing ($7ED235).",
-      "reset": "Initialized by StartupMasks and on Game Over / Save & Quit ($7ED200..$7ED234 zeroed, MinishReturn_PendingFacing=$FF); preserved across room transitions while entering/exiting Minish interiors.",
+      "lifetime": "62-byte WRAM return context & pending Module06 OOSR entrance override immediately after Lens_HdmaTableEnd ($7ED200) and below TimeState ($7EE000): MinishReturn_Valid ($7ED200) through MinishReturn_PendingFacing ($7ED235), plus MinishOosr_Pending ($7ED236), MinishOosr_Dir ($7ED237), MinishOosr_Room ($7ED238..$7ED239), MinishOosr_X ($7ED23A..$7ED23B), and MinishOosr_Y ($7ED23C..$7ED23D).",
+      "reset": "Initialized by StartupMasks and on Game Over / Save & Quit ($7ED200..$7ED23D zeroed, MinishReturn_PendingFacing=$FF); preserved across room transitions while entering/exiting Minish interiors.",
       "save": "Volatile WRAM; not saved to SRAM.",
       "provenance": [
         "shared:Core/symbols.asm",
@@ -5462,11 +5544,16 @@
         "MinishReturn_OwBounds2      = $7ED228",
         "MinishReturn_OwMainGfx      = $7ED230",
         "MinishReturn_ExitHold       = $7ED234",
-        "MinishReturn_PendingFacing  = $7ED235"
+        "MinishReturn_PendingFacing  = $7ED235",
+        "MinishOosr_Pending          = $7ED236",
+        "MinishOosr_Dir              = $7ED237",
+        "MinishOosr_Room             = $7ED238",
+        "MinishOosr_X                = $7ED23A",
+        "MinishOosr_Y                = $7ED23C"
       ],
       "anchors": [
         "MinishReturn_WramStart      = $7ED200",
-        "MinishReturn_WramEnd        = $7ED236"
+        "MinishReturn_WramEnd        = $7ED23E"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
@@ -5552,6 +5639,154 @@
         "symbol": "LooseRubble_VisitMask",
         "bank00_mirror": false
       }
+    },
+    {
+      "id": "wall_kit_streams_bank41_tail",
+      "owner": "Wall-kit LC-LZ2 sheet streams, $70 group (D8 Aether/Spire, S3 Courage) in the unused Bank $41 tail",
+      "space": "snes_rom",
+      "base": 4315136,
+      "size": 10240,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Generated by Scripts/Generate/gen_wall_profiles.py (STREAM_BANK_RANGES[0x70]) into Dungeons/Data/kits/kits.asm. Starts after the DW map + DMAOwMap code, which Overworld/world_map.asm bounds with assert pc() <= $41D800.",
+      "reset": "Build owns this slot; no runtime allocation or SRAM.",
+      "save": "No saved data.",
+      "provenance": [
+        "shared:Dungeons/Data/kits/kits.asm"
+      ],
+      "anchors": [
+        "org $41D800"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "wall_kit_streams_bank60",
+      "owner": "Wall-kit LC-LZ2 sheet streams: $71 slice 0 (D3 Kalyxo, pinned) and $60 group slice 0 (D2 Tail Palace)",
+      "space": "snes_rom",
+      "base": 6341632,
+      "size": 12032,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Generated by Scripts/Generate/gen_wall_profiles.py into Dungeons/Data/kits/kits.asm. Beta1 unlock rules below are bounded by assert pc() <= $60C400 (Masks/all_masks.asm); the D2 DFR1 door table follows at $60F300.",
+      "reset": "Build owns this slot; no runtime allocation or SRAM.",
+      "save": "No saved data.",
+      "provenance": [
+        "shared:Dungeons/Data/kits/kits.asm"
+      ],
+      "anchors": [
+        "org $60C400",
+        "org $60E100"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "wall_kit_streams_bank64_gap",
+      "owner": "Wall-kit LC-LZ2 sheet streams: $60 group slice 1 (D2) and $72 group slice 2 (Shrine of Power lava sync stream)",
+      "space": "snes_rom",
+      "base": 6591232,
+      "size": 3328,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Generated by Scripts/Generate/gen_wall_profiles.py into Dungeons/Data/kits/kits.asm. GoronCast below is bounded by assert pc() <= $649300 (Sprites/NPCs/goron_villager_cast.asm); throne sync streams follow at $64A000.",
+      "reset": "Build owns this slot; no runtime allocation or SRAM.",
+      "save": "No saved data.",
+      "provenance": [
+        "shared:Dungeons/Data/kits/kits.asm"
+      ],
+      "anchors": [
+        "org $649300",
+        "org $649900"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "s3_courage_dfr1_door_table",
+      "owner": "S3 Shrine of Courage DFR1 door stamp patterns + lookup in the kit-owned Bank $63 tail",
+      "space": "snes_rom",
+      "base": 6535168,
+      "size": 1536,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Generated by Scripts/Generate/build_wave2a_kits.py; bounded by assert pc() <= $63BE00. The $63 kit-stream group ends at $63B800 (STREAM_BANK_RANGES[0x63]).",
+      "reset": "Build owns this slot; no runtime allocation or SRAM.",
+      "save": "No saved data.",
+      "provenance": [
+        "shared:Dungeons/Data/mc_kits/s3_courage/s3_courage_door_patterns.asm"
+      ],
+      "anchors": [
+        "org $63B800 ; @manifest-org-bank=0x63"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "expanded_message_data_bank2f",
+      "owner": "Expanded message data, Minish tutorials and finale Triforce speech (Bank $2F, sole owner)",
+      "space": "snes_rom",
+      "base": 3112998,
+      "size": 32218,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Read-only message text reached by the MessageExpand loader ($2F8000) after the vanilla $0E region; yaze/z3ed read the bank at $2F8000-$2FFFFF.",
+      "reset": "ROM-only data; bounded by assert pc() <= $2FFE00 (Core/progression.asm owns $2FFE00+). No other code may emit here.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Core/message.asm"
+      ],
+      "anchors": [
+        "org $2F8026",
+        "MessageExpandedData:",
+        "assert pc() <= $2FFE00"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "giant_helmet_chuchu_bank2b",
+      "owner": "Giant Helmet ChuChu miniboss and Helmet ChuChu gust/slot helpers (moved out of Bank $2F)",
+      "space": "snes_rom",
+      "base": 2881024,
+      "size": 2560,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Static sprite code; PHK : PLB sets DBR to its own bank, so the bank must stay < $40 (low WRAM mirror). Dream Entry FX ($2BF000) asserts below $2BF600.",
+      "reset": "ROM-only code; bounded by assert pc() <= $2C0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/all_sprites.asm",
+        "shared:Sprites/Enemies/giant_helmet_chuchu.asm"
+      ],
+      "anchors": [
+        "org $2BF600",
+        "GiantHelmetChuchu_CodeStart:",
+        "GiantHelmetChuchu_CodeEnd:"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "far_sprite_tail_bank2e",
+      "owner": "Manhandla spawn/DMA helpers, Impa and Business Scrub shield (moved out of Bank $2F)",
+      "space": "snes_rom",
+      "base": 3057664,
+      "size": 2048,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Static sprite code in Bank $2E after the menu (< $40 low WRAM mirror); D1BossGfx_NmiUpload is called from NMI via JSL |$800000. Menu asserts below $2EA800; D7 Farore owns $2EB000.",
+      "reset": "ROM-only code; bounded by assert pc() <= $2EB000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/Bosses/manhandla.asm",
+        "shared:Sprites/all_sprites.asm"
+      ],
+      "anchors": [
+        "org $2EA800",
+        "Manhandla_FarHelpersStart:",
+        "Manhandla_FarHelpersEnd:",
+        "Act1FarTail_End:"
+      ],
+      "aliases": []
     }
   ],
   "lifetime_aliases": [],

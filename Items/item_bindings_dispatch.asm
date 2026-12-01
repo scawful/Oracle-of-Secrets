@@ -352,7 +352,11 @@ endif
   JSR ItemBindings_OwnsX
   PLY : PLX
   BCS .owned
+if defined("GORON_MASK_DEFINED")
+  JML Goron_MapX
+else
   LDA.b $F6 : AND.b #$40 : RTL
+endif
   .owned
   LDA.b #$00 : RTL
 }

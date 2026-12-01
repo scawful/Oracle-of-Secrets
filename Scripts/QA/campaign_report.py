@@ -289,11 +289,13 @@ EVENT_LABELS = {
     "supply_balances_increased": "Supply balances increased",
     "follower_changed": "Follower ID changed",
     "part00_bits_set": "Part 0 flags set",
+    "form_changed": "Link's form changed",
+    "woods_combo_changed": "Lost Woods combo changed",
 }
 
 
 def observed_event_text(event: dict) -> str:
-    text = EVENT_LABELS[event["event"]]
+    text = EVENT_LABELS.get(event["event"], event["event"].replace("_", " ").capitalize())
     if event["event"] == "max_health_changed":
         return f"{text} from {event['previous']} to {event['current']} HP units"
     if "mask" in event:

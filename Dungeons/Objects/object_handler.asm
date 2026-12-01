@@ -63,13 +63,13 @@ org $01B53C ; @hook module=Dungeons
 
 assert pc() <= $01B558
 
-  ; Orphaned 5B RoomDraw_WeirdUglyPot slot (replaced at $018650 by HeavyPot).
-  assert read4($01B30B) == $801212A9 && read1($01B30F) == $2A, "RoomDraw_WeirdUglyPot preimage changed"
-  org $01B30B ; @hook module=Dungeons name=ExpandedObject3 kind=rtl target=CustomObjectHandler3
-  ExpandedObject3:
-    JSL CustomObjectHandler3
-    RTS
-  assert pc() == $01B310
+; Orphaned 5B RoomDraw_WeirdUglyPot slot (replaced at $018650 by HeavyPot).
+assert read4($01B30B) == $801212A9 && read1($01B30F) == $2A, "RoomDraw_WeirdUglyPot preimage changed"
+org $01B30B ; @hook module=Dungeons name=ExpandedObject3 kind=rtl target=CustomObjectHandler3
+ExpandedObject3:
+  JSL CustomObjectHandler3
+  RTS
+assert pc() == $01B310
 
 ; The removed InitHeavyPot occupied $2C8000-$2C8016. Keep all following
 ; custom object routines/data at their existing addresses.

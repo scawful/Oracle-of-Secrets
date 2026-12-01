@@ -35,6 +35,10 @@ ImpaHint_Valid = $7FF341        ; !ImpaHintMarker, else the flags are garbage
 !ImpaMsg_Hole     = $01C8
 !ImpaMsg_Forest   = $01C9
 
+; Harbor intro beats (text batch 2, scawful 2026-11-30: H1 + P1).
+!ImpaMsg_HarborPreBoat  = $024E ; rain easing, more Stalfos rowing in
+!ImpaMsg_HarborPostBoat = $024F ; sky clearing, the Stalfos are gone
+
 pushpc
 ; Follower_HandleTrigger: LDA.b $11 : BNE .fail_fast (4 bytes)
 org $09A59E ; @hook module=Sprites name=ImpaHint_FollowerTrigger kind=jml target=ImpaHint_FollowerTrigger
@@ -76,10 +80,14 @@ ImpaHint_Check:
 {
   PHB : PHK : PLB
   SEP #$30
-  LDA.l $7EF3CC : CMP.b #!ImpaFollowerId : BNE .exit
-  LDA.b $10 : CMP.b #$09 : BNE .exit      ; overworld play only
-  LDA.b $11 : BNE .exit
-  LDA.b $1B : BNE .exit
+  LDA.l $7EF3CC : CMP.b #!ImpaFollowerId : BEQ +
+  .early_exit
+    PLB
+    RTS
++
+  LDA.b $10 : CMP.b #$09 : BNE .early_exit ; overworld play only
+  LDA.b $11 : BNE .early_exit
+  LDA.b $1B : BNE .early_exit
 
   LDA.l ImpaHint_Valid : CMP.b #!ImpaHintMarker : BEQ .valid
     LDA.b #$00 : STA.l ImpaHint_Flags
@@ -88,7 +96,7 @@ ImpaHint_Check:
 
   LDX.b #$00
   .next
-    LDA.w ImpaHint_Table, X : CMP.b #$FF : BEQ .exit
+    LDA.w ImpaHint_Table, X : CMP.b #$FF : BEQ .check_harbor
     CMP.b $8A : BNE .skip
     LDA.w ImpaHint_Table+1, X : AND.l ImpaHint_Flags : BNE .skip
     REP #$20
@@ -113,10 +121,50 @@ ImpaHint_Check:
     TXA : CLC : ADC.b #$0C : TAX
     BRA .next
 
+  .check_harbor
+    LDA.l GameState : CMP.b #$02 : BCS .exit
+    LDX.b #$00
+    .h_next
+      LDA.w ImpaHint_HarborTable, X : CMP.b #$FF : BEQ .exit
+      CMP.b $8A : BNE .h_skip
+      LDA.w ImpaHint_HarborTable+1, X : AND.l ImpaHint_Flags : BNE .h_skip
+      LDA.l Part00Flags : AND.b #!Part00_BoatExited
+      CMP.w ImpaHint_HarborTable+2, X : BNE .h_skip
+      REP #$20
+      LDA.b $22
+      CMP.w ImpaHint_HarborTable+3, X : BCC .h_skip16
+      CMP.w ImpaHint_HarborTable+5, X : BEQ .hx_ok
+      BCS .h_skip16
+      .hx_ok
+      LDA.b $20
+      CMP.w ImpaHint_HarborTable+7, X : BCC .h_skip16
+      CMP.w ImpaHint_HarborTable+9, X : BEQ .hy_ok
+      BCS .h_skip16
+      .hy_ok
+        LDA.w ImpaHint_HarborTable+11, X : STA.w $1CF0
+        SEP #$20
+        LDA.w ImpaHint_HarborTable+1, X : ORA.l ImpaHint_Flags : STA.l ImpaHint_Flags
+        JSL ImpaHint_ShowMessage
+        BRA .exit
+      .h_skip16
+      SEP #$20
+      .h_skip
+      TXA : CLC : ADC.b #$0D : TAX
+      BRA .h_next
+
   .exit
   PLB
   RTS
 }
+
+; Harbor ($30, Wide $30/$31) follower beat table:
+;   db area, flag_bit, boat_exited_req ($00 or !Part00_BoatExited) : dw x0, x1, y0, y1, message
+ImpaHint_HarborTable:
+  ; Beat A: Cave exit ($00FD -> $30 at (552,3208)) pre-boat
+  db $30, $10, $00 : dw 480, 640, 3136, 3296, !ImpaMsg_HarborPreBoat
+  ; Beat B: Harbor -> Horon/Maku east exit ($31 -> $32) post-boat ($00E9 -> $30)
+  db $30, $20, !Part00_BoatExited : dw 896, 1023, 3072, 3583, !ImpaMsg_HarborPostBoat
+  db $FF
 
 print "End of Impa follower hints        ", pc
 assert pc() <= $3AEA00, "Impa follower hints crossed $3AEA00 (Core/text_shade.asm)"

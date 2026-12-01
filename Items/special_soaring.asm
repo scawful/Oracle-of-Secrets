@@ -6,9 +6,9 @@
 ;
 ; Lyra Sea Pins 1..8 ($1AF0 = 0..7):
 ;   0 (Pin 1): Korok Cove     ($81, NW)           - visited-unlock (bit 0 = $01)
-;   1 (Pin 2): Royal Garrison ($83, North)        - baseline hub   (bit 1 = $02)
-;   2 (Pin 3): Zora Quay      ($99, West Harbor)  - baseline hub   (bit 2 = $04)
-;   3 (Pin 4): Goron Coast    ($B0, SW)           - baseline hub   (bit 3 = $08)
+;   1 (Pin 2): Royal Garrison ($83, North)        - visited-unlock (bit 1 = $02)
+;   2 (Pin 3): Zora Quay      ($99, West Harbor)  - visited-unlock (bit 2 = $04)
+;   3 (Pin 4): Goron Coast    ($B0, SW)           - visited-unlock (bit 3 = $08)
 ;   4 (Pin 5): Crescent Isle  ($B3, South-Center) - visited-unlock (bit 4 = $10)
 ;   5 (Pin 6): Courage Isle   ($A6, East)         - visited-unlock (bit 5 = $20)
 ;   6 (Pin 7): Frost Glacier  ($BE, SE)           - visited-unlock (bit 6 = $40)
@@ -290,7 +290,9 @@ Soaring_ExecuteTransportCommon:
   CMP.b #!SpecialSoaring_Count : BCS .reject
   TAX
   LDA.b $01, S : CMP.b #$01 : BEQ .abyss_mask
-    LDA.l SpecialTravelSpotsVisited : AND.b #$7F : ORA.b #$0E
+    ; Lyra Sea pins unlock by visit only (decisions.org 2026-11-23); no
+    ; baseline hubs. An empty Lyra map can still flip to Kalyxo.
+    LDA.l SpecialTravelSpotsVisited : AND.b #$7F
     PHA
     LDA.l SkySoaringLearned : CMP.b #!SKY_SOARING_LEARNED : BNE .sw_mask_ready
       PLA : ORA.b #$80 : PHA
@@ -477,8 +479,8 @@ SpecialTravelDest_Masks:
 assert (SpecialTravelDest_AreasEnd-SpecialTravelDest_Areas) == (pc()-SpecialTravelDest_Masks)
 
 ; Eon Abyss ($40-$7F) region membership -> AbyssTravelSpotsVisited ($7EF43A) bits
-;   $01 (Pin 1): Temporal Pyramid ($40/$41/$48/$49) - baseline hub
-;   $02 (Pin 2): Abyss Windmill   ($63/$64/$6B/$6C) - baseline hub
+;   $01 (Pin 1): Temporal Pyramid ($40/$41/$48/$49) - baseline (arrival map, always visited)
+;   $02 (Pin 2): Abyss Windmill   ($63/$64/$6B/$6C) - baseline (Owl teaches Soaring here)
 ;   $04 (Pin 3): Fortress Secrets ($4B/$4C/$53/$54) - visited-unlock
 ;   $08 (Pin 4): Twin Brothers    ($56)             - visited-unlock
 ;   $10 (Pin 5): Shrine Courage   ($50)             - visited-unlock

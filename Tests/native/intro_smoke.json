@@ -113,9 +113,9 @@
           "name": "area_33"
         },
         {
-          "addr": "0x7FE8BB",
+          "addr": "0x7FE92B",
           "value": 119,
-          "name": "beach_impa_staged_cell_93B"
+          "name": "beach_impa_staged_cell_9AB"
         },
         {
           "addr": "0x7FE02C",
@@ -129,7 +129,7 @@
         "x": 1968,
         "y": 3632
       },
-      "note": "Part00_StageBeachImpa stages Impa ($77 -> $7FDF80+$093B = $7FE8BB) on open sand south of Link's House stairs while suppressing the unreachable NW cell ($00AC)."
+      "note": "Part00_StageBeachImpa stages Impa ($77 -> $7FDF80+$09AB = $7FE92B) on mid-beach sand (27,42) while suppressing the unreachable NW cell ($00AC)."
     },
     {
       "id": "intro_impa_beach_talk_joins_follower",
@@ -170,7 +170,7 @@
         "kind": "overworld",
         "id": 51,
         "x": 1976,
-        "y": 3608
+        "y": 3720
       },
       "note": "Walking south down Link's House beach stairs triggers Impa ($76) msg $0025, sets FollowerId=$01 via Impa_SetFollowerAndFlag, and latches !Part00_ImpaJoined ($10)."
     },

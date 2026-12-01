@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x23C",
-  "next_append_id": "0x23D",
+  "current_expanded_end": "0x25C",
+  "next_append_id": "0x25D",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -349,6 +349,46 @@
       "expected_content": "authored",
       "owner": "glacia-lw-twinrova-draft",
       "purpose": "Working draft dialogue only for LW Twinrova encounters ($2E, Sprites/NPCs/glacia_lw_witches.asm): 0x23B Courtyard (Draft A), 0x23C Mountain (Draft B). Approved as working draft by scawful 2026-11-23, not canon yet. Font punctuation adapted (: and em-dash -> -)."
+    },
+    {
+      "start": "0x23D",
+      "end": "0x247",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "toadstool-maku-impa",
+      "purpose": "Girl Maku Essence return (0x23D verbatim), Old Maku first briefing (0x23E), Gust Jar $4D receipt (0x23F), and Impa Hall of Secrets progression tiers 0..7 (0x240..0x247); approved by scawful 2026-11-28."
+    },
+    {
+      "start": "0x248",
+      "end": "0x24D",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "act1-deku-curse",
+      "purpose": "Deku curse sequence: Ranch Girl to cursed Deku Link (0x248), Ranch Girl return beat teaching Epona's Song (0x249), Kiki refuses cursed Link (0x24A); approved by scawful 2026-11-30 (picks 2A, 3B, 4A; 0x1BE ending 1A). Cursed townsfolk hints: Sweet Granny 0x24B (H1A), potion shop witch with Powder 0x24C (H2A, ranch girl cut), Village Elder 0x24D (H3A, last sentence cut); approved by scawful 2026-11-30. Ranch Girl 0x248 page 2 'When you're yourself again...' approved by scawful 2026-12-01 (pick A)."
+    },
+    {
+      "start": "0x24E",
+      "end": "0x255",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "act1-text-batch2",
+      "purpose": "Act I text batch 2 (scawful picks 2026-11-30, TEXT_BATCH2_DRAFT): Impa harbor H1 pre-boat 0x24E, P1 post-boat 0x24F; Maple ambush M1 crash 0x250, fly-off 0x251; Dream 0 Z1: Maple before sleep 0x252, Zelda memory 0x253, Song of Time receipt 0x254, Maple on waking 0x255 (narration reuses 0x204)."
+    },
+    {
+      "start": "0x256",
+      "end": "0x25A",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "act1-harbor-close",
+      "purpose": "Act I harbor close (scawful 2026-11-30, Marked set): Docks guard before D3 G1 0x256, guard after D3 G3 0x257 (shown once); ferryman before D3 F1 0x258, crossing offer F2 0x259 (Yes/No), decline F3 0x25A."
+    },
+    {
+      "start": "0x25B",
+      "end": "0x25C",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "act1-ranch-hints",
+      "purpose": "Toto Ranch hints (scawful 2026-12-01 picks A/A): Ranch Dairy Hand day+night line 0x25B (replaces placeholders $0019/$00AD), Talon pre/post-trade line 0x25C (replaces placeholder $0019)."
     }
   ]
 }

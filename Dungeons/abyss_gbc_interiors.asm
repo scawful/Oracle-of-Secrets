@@ -60,7 +60,13 @@ AbyssGbc_RemapBg:
 {
   LDA.l $7E001B : BNE + : RTL : +
   LDA.l $7EF3CA : CMP.b #$40 : BNE + : JMP .abyss : +
-  ; Light-World D5 Glacia Caves ($81) and Glacia Estate House ($82):
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      ; Light-World remaps (Glacia Caves $81/$89, Estate $82, D3 $059 $8A, Shrine $8B) run in WallSel_RemapBg (WSR3).
+      RTL
+    endif
+  endif
+  ; Standalone/legacy fallback when WallSel WSR3 is disabled/omitted:
   ;   $81: MC pale marble doors & surrounds (Slot 0 $61, Slot 2 $14, Slot 5 $27) + Anim $5D ice floor.
   ;   $82: MC frozen-timber doors, bombable planks & house pilasters (Slot 0/2/5); $5D stays vanilla.
   LDA.l $7E00A1 : BEQ .lw_low_bank
@@ -73,7 +79,9 @@ AbyssGbc_RemapBg:
     PHX
     BRA .glacia_cave_sheets
 .lw_low_bank
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCC +
+  LDA.l $7E00A0 : CMP.b #$C8 : BEQ .lava
+  SEC : SBC.b #$9E : CMP.b #$40 : BCC +
+.lava
     if defined("SHRINE_POWER_LAVA_ANIM")
       if !SHRINE_POWER_LAVA_ANIM == 1
         JML ShrinePower_RemapLavaAnim
@@ -143,7 +151,16 @@ AbyssGbc_RemapBg:
 .abyss
   PHX
   REP #$20
-  LDA.l $7E00A0 : CMP.w #$0128 : BCS .pop
+  LDA.l $7E00A0 : CMP.w #$0150 : BCS .pop
+  CMP.w #$014B : BEQ .minish_props
+  CMP.w #$014D : BNE .style
+.minish_props
+  CPX.w #$000F : BNE .style
+  LDA.w #SourceGlobalSheet_E6_w3 : STA.b $C8
+  SEP #$20
+  LDA.b #SourceGlobalSheet_E6_w3>>16 : STA.b $CA
+  BRA .pop
+.style
   TAX
   SEP #$20
   LDA.l AbyssGbc_RoomStyle,X : BEQ .pop
@@ -162,6 +179,11 @@ AbyssGbc_RemapBg:
 .done
   RTL
 }
+
+; Dodongo room $C8 style marker. Must stay outside the wall-kit sync_style range
+; ($81-$A6 today, Dungeons/Data/kits/*.kit.json): $8A is room $059's throne kit, and
+; sharing it loaded the Dodongo lava palette into the Kalyxo Castle entrance.
+!AbyssGbc_DodongoStyle = $FE
 
 ; Replaces REP #$21 : LDX.w $0AB6 at $1BEE74. Pushes a long return to .tail so
 ; the vanilla RTL at $1BEEA7 lands here, then the caller's return is used.
@@ -184,6 +206,10 @@ AbyssGbc_PalWrap:
   BMI .lw_pal                              ; bit-7 LW styles ($81-$83 keep WallSel pal; $84 loads expanded pal)
   BRA .abyss_pal
 .lw_pal
+  CPY.b #!AbyssGbc_DodongoStyle : BNE +
+    JSL Dodongo_LoadLavaPalette
+    BRA .sync
+  +
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
       JSL WallSel_LoadExpandedPal
@@ -243,8 +269,17 @@ AbyssGbc_GetStyle:
 {
   LDA.l $7E001B : BEQ .none
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .abyss
+  if defined("WALLSEL_GFX")
+    if !WALLSEL_GFX == 1
+      JSL WallSel_GetSyncStyle
+      RTS
+    endif
+  endif
   LDA.l $7E00A1 : BNE .wallsel_sync
-  LDA.l $7E00A0 : SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
+  LDA.l $7E00A0 : CMP.b #$C8 : BNE +
+    LDA.b #!AbyssGbc_DodongoStyle : RTS ; Dodongo: refresh the molten sheet on entry and exit
+  +
+  SEC : SBC.b #$9E : CMP.b #$40 : BCS .wallsel_sync
   TAX
   LDA.l GlaciaCave_RoomStyle,X : BNE .glacia_hit
 .wallsel_sync
@@ -271,7 +306,7 @@ AbyssGbc_GetStyle:
   RTS
 .abyss
   REP #$30
-  LDA.l $7E00A0 : CMP.w #$0128 : BCS .wide_none
+  LDA.l $7E00A0 : CMP.w #$0150 : BCS .wide_none
   TAX
   LDA.l AbyssGbc_RoomStyle,X
   SEP #$30
@@ -377,3 +412,4 @@ incsrc "Dungeons/estate_door_frames.asm"
 assert pc() <= $45F000, "Estate door art and draw routines exceed bank $45 allocation"
 
 pullpc
+incsrc "Dungeons/estate_straight_stair.asm"

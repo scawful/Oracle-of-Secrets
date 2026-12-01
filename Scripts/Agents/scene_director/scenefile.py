@@ -15,8 +15,13 @@ A scene is one JSON object:
         {"wait_until": {"expr": "u8(0x7E0010) == 7", "max_frames": 120}},
         {"check": {"expr": "room == 0x104", "label": "still in the house"}},
         {"hold": {"frames": 60}},
-        {"record": "start"}
-      ]
+        {"record": "start"},
+        {"snap": "hero-shot"},
+        {"walk_path": {"points": [{"x": 120, "y": 200, "face": "up", "hold": 30, "snap": "north"}]}},
+        {"fight": {"frames": 600, "attack": "B", "standoff": 20, "until": "foes == 0"}}
+      ],
+      "promo": {"invincible": true, "refill_hp": true, "safe_area": [16, 40, 240, 208],
+                "max_offscreen_frames": 0, "foe_buffer": 12}
     }
 
 Steps:
@@ -42,27 +47,48 @@ Steps:
   record      "start" | "stop". Between them Mesen records its native AVI + WAV (1-frame
               advances); the runner muxes them to mp4 with audio. Without "stop",
               recording runs to the end.
+  snap        "name" or {"name"}: save the current frame as stills/NN-name.png (promo stills).
+  walk_path   {"points": [{"x", "y", "face"?, "hold"?, "snap"?}, ...], "clearance_px"?,
+              "allow_doors"?}: walk_to each point in turn; at each, optionally face a
+              direction, hold still N frames and save a still. One take, several angles.
+  fight       {"frames": N, "attack"?: "B", "until"?: expr, "standoff"?: 20, "reach"?: 10,
+              "align"?: 10, "retreat"?: 10, "swing_frames"?: 2, "recover"?: 8,
+              "charge"?: frames, "only"?: [sprite ids], "min_attacks"?: 0}: enemy-aware
+              movement (Scripts/Agents/scene_director/promo.py decide()): approach the
+              nearest foe, line up, attack in range, back off when crowded, sidestep when
+              stuck. Ends when "until" is true, no foe is left, or after N frames.
+              "charge" holds the attack button that many frames first (spin attack,
+              Goron roll) and releases it in range.
+
+Top-level "promo" (optional, see promo.py): {"invincible", "refill_hp", "refill_magic",
+"safe_area": [x0,y0,x1,y1], "max_offscreen_frames", "foe_buffer", "ignore", "only"}.
+Applied before every frame; result.json gets a "promo" report (frames with Link outside
+the safe area, frames with a foe inside foe_buffer, closest foe, lowest HP, stills).
 
 Top-level "watch" (optional): {name: expr}, up to 32, evaluated after every frame
 and logged as "watch" in frames.jsonl (diagnostics only; never changes the run).
 
 Expressions: integers, + - * // % & | ^ << >> ~, comparisons, and/or/not,
 u8(addr), u16(addr), and names: room lx ly x y layer module submodule hp frame
-indoors dir. No other names, calls or attributes are accepted.
+indoors dir sx sy (Link on screen) foes (active foe count) near (px to the nearest foe,
+999 when none). No other names, calls or attributes are accepted.
 """
 from __future__ import annotations
 
 import ast
 import json
 import operator
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 BUTTONS = frozenset({"A", "B", "X", "Y", "L", "R", "Start", "Select", "Up", "Down", "Left", "Right"})
 DIRECTIONS = {"up": "Up", "down": "Down", "left": "Left", "right": "Right"}
-STEP_KINDS = ("load", "walk_to", "face", "equip", "poke", "press", "wait_until", "check", "hold", "record")
+STEP_KINDS = ("load", "walk_to", "face", "equip", "poke", "press", "wait_until", "check", "hold", "record",
+              "snap", "walk_path", "fight")
 NAMES = frozenset({"room", "lx", "ly", "x", "y", "layer", "module", "submodule", "hp", "frame",
-                   "indoors", "dir"})
+                   "indoors", "dir", "sx", "sy", "foes", "near"})
+_SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
 MAX_FRAMES = 36000  # ten minutes at 60 fps; scenes are short takes
 
 
@@ -163,6 +189,7 @@ class Scene:
     steps: list
     description: str = ""
     watch: dict = None  # name -> Expr, logged every frame in frames.jsonl
+    promo: object = None  # promo.PromoConfig
 
     @property
     def load(self):
@@ -269,13 +296,63 @@ def _normalize(index, kind, raw, base: Path):
         if value not in ("start", "stop"):
             raise SceneError(f"{where}: expected 'start' or 'stop'")
         return {"action": value}
+    if kind == "snap":
+        value = raw.get("name") if isinstance(raw, dict) else raw
+        if not isinstance(value, str) or not _SLUG.fullmatch(value):
+            raise SceneError(f"{where}: name must match [a-z0-9][a-z0-9_-]*")
+        return {"name": value}
+    if kind == "walk_path":
+        if not isinstance(raw, dict) or not isinstance(raw.get("points"), list) or not raw["points"]:
+            raise SceneError(f"{where}: expected {{'points': [{{'x', 'y'}}, ...]}}")
+        unknown = set(raw) - {"points", "clearance_px", "allow_doors", "allow_hazard_edge"}
+        if unknown:
+            raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+        points = []
+        for i, point in enumerate(raw["points"]):
+            at = f"{where}.points[{i}]"
+            if not isinstance(point, dict) or set(point) - {"x", "y", "face", "hold", "snap"}:
+                raise SceneError(f"{at}: expected {{'x', 'y', 'face'?, 'hold'?, 'snap'?}}")
+            walk = _normalize(index, "walk_to", {"x": point.get("x"), "y": point.get("y"),
+                                                 **{k: raw[k] for k in ("clearance_px", "allow_doors",
+                                                                        "allow_hazard_edge") if k in raw}}, base)
+            if "face" in point and point["face"] not in DIRECTIONS:
+                raise SceneError(f"{at}.face: one of {sorted(DIRECTIONS)}")
+            if "snap" in point and not (isinstance(point["snap"], str) and _SLUG.fullmatch(point["snap"])):
+                raise SceneError(f"{at}.snap: name must match [a-z0-9][a-z0-9_-]*")
+            points.append({"walk": walk, "face": point.get("face"),
+                           "hold": _int(point.get("hold", 0), at + ".hold", 0, MAX_FRAMES),
+                           "snap": point.get("snap")})
+        return {"points": points}
+    if kind == "fight":
+        if not isinstance(raw, dict):
+            raise SceneError(f"{where}: expected {{'frames': N, ...}}")
+        unknown = set(raw) - {"frames", "attack", "until", "standoff", "reach", "align", "retreat",
+                              "swing_frames", "recover", "charge", "only", "min_attacks"}
+        if unknown:
+            raise SceneError(f"{where}: unknown keys {sorted(unknown)}")
+        only = raw.get("only", [])
+        if not isinstance(only, list):
+            raise SceneError(f"{where}.only: expected a list of sprite ids")
+        only = frozenset(_int(_hex(v, where + ".only"), where + ".only", 0, 0xFF) for v in only)
+        return {"frames": _int(raw.get("frames"), where + ".frames", 1, MAX_FRAMES),
+                "attack": _buttons(raw.get("attack", "B"), where + ".attack"),
+                "until": Expr(raw["until"]) if "until" in raw else None,
+                "standoff": _int(raw.get("standoff", 20), where + ".standoff", 0, 128),
+                "reach": _int(raw.get("reach", 10), where + ".reach", 0, 64),
+                "align": _int(raw.get("align", 10), where + ".align", 0, 64),
+                "retreat": _int(raw.get("retreat", 10), where + ".retreat", 0, 128),
+                "swing_frames": _int(raw.get("swing_frames", 2), where + ".swing_frames", 1, 120),
+                "recover": _int(raw.get("recover", 8), where + ".recover", 0, 240),
+                "charge": _int(raw.get("charge", 0), where + ".charge", 0, 600),
+                "only": only,
+                "min_attacks": _int(raw.get("min_attacks", 0), where + ".min_attacks", 0, 999)}
     raise SceneError(f"{where}: unknown step kind")
 
 
 def parse_scene(data: dict, path: Path) -> Scene:
     if not isinstance(data, dict):
         raise SceneError("scene file must be a JSON object")
-    unknown = set(data) - {"scene", "description", "steps", "version", "watch"}
+    unknown = set(data) - {"scene", "description", "steps", "version", "watch", "promo"}
     if unknown:
         raise SceneError(f"unknown top-level keys {sorted(unknown)}")
     if data.get("version", 1) != 1:
@@ -305,8 +382,9 @@ def parse_scene(data: dict, path: Path) -> Scene:
             watch[str(key)] = Expr(text)
         except SceneError as error:
             raise SceneError(f"watch {key}: {error}") from None
+    from .promo import parse_promo
     return Scene(name=name, path=path, steps=steps, description=str(data.get("description", "")),
-                 watch=watch)
+                 watch=watch, promo=parse_promo(data.get("promo")))
 
 
 def load_scene(path) -> Scene:

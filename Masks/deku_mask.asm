@@ -54,12 +54,14 @@ pullpc
 
 ; Chained at the tail of Horse_NmiUpload ($008B5C).
 ; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
-; Fast-exits in 5 cycles (+RTL) whenever DekuFloating == 0.
+; Fast-exits unless DekuFloating is $01 (hover) or $02 (launch rise).
 ; Exit: X, Y, P, DBR preserved; $4304=#$7E & $4302=$0ADC restored.
 !DEKU_WINGS_NMI_DEFINED = 1
 DekuWings_NmiUpload:
 {
-  LDA.b DekuFloating : BNE .chk_mask
+  LDA.b DekuFloating : BEQ .ret
+  CMP.b #$03 : BCC .chk_mask
+  .ret
     RTL
   .chk_mask
   LDA.w !CurrentMask : CMP.b #$01 : BEQ .chk_state
@@ -176,32 +178,46 @@ DekuWings_DrawHoverOam:
   ; Facing direction index ($0D = (LinkFaceDir >> 1) & 3: 0=Up, 1=Down, 2=Left, 3=Right)
   LDA.b LinkFaceDir : LSR A : AND.b #$03 : STA.b $0D
 
-  ; 2-phase motion (synchronized with DekuWings_NmiUpload):
-  ;   Launch rise (DekuFloating == $02) or Phase 1 (FallTimer >= $50): serene 1px bob ($0F), spread=0 ($0E)
-  ;   Phase 2 (FallTimer <  $50): Flap-Up (-2px Y, spread=0) <-> Flap-Down (+2px Y, spread=1)
-  LDA.b DekuFloating : CMP.b #$02 : BEQ .phase_levitate
+  ; Synchronized MM phase motion + 0D Carrying leg-kick Y tracking ($0E = carry_dy: +0/+1):
+  ;   Launch rise ($02): steady s0 (carry_dy=0, bob_y=0, shudder=0)
+  ;   Phase 1 (FallTimer >= $50): steady spin (bob_y=0, carry_dy = ($1A>>3)&1, shudder=0)
+  ;   Phase 2a ($20..$4F): wilting Flap-Up (-1px Y) <-> Flap-Down (+1px Y) at 4f cadence
+  ;   Phase 2b (<  $20): rapid panic flap (2f), fast leg kick, and +-1px X shudder
+  STZ.b $08 : STZ.b $09
+  LDA.b DekuFloating : CMP.b #$02 : BEQ .phase_launch
   LDA.b FallTimer : CMP.b #$50 : BCS .phase_levitate
     CMP.b #$20 : BCC .flap_fast
+      LDA.b $1A : LSR #3 : AND.b #$01 : STA.b $0E
       LDA.b $1A : LSR #2 : BRA .flap_parity
     .flap_fast
+    LDA.b $1A : LSR #2 : AND.b #$01 : STA.b $0E
+    LDA.b $1A : AND.b #$01 : BNE .shudder_pos
+      LDA.b #$FF : STA.b $08 : STA.b $09
+      BRA .shudder_done
+    .shudder_pos
+    LDA.b #$01 : STA.b $08
+    .shudder_done
     LDA.b $1A : LSR A
     .flap_parity
     AND.b #$01 : BNE .flap_down
-      STZ.b $0E
-      LDA.b #$FE ; -2 px on Flap-Up (F4 / S4)
+      LDA.b #$FF ; -1 px on Flap-Up (F4 / S4)
       BRA .have_bob
     .flap_down
-    LDA.b #$01 : STA.b $0E ; +-1 px splay on Front/Back Flap-Down (F5)
-    LDA.b #$02             ; +2 px on Flap-Down (F5 / S5)
+    LDA.b #$01 ; +1 px on Flap-Down (F5 / S5)
     BRA .have_bob
 
-  .phase_levitate
+  .phase_launch
   STZ.b $0E
-  LDA.b $1A : LSR #3 : AND.b #$03 : TAX
-  LDA.w .bob_y, X
+  LDA.b #$00
+  BRA .have_bob
+
+  .phase_levitate
+  LDA.b $1A : LSR #3 : AND.b #$01 : STA.b $0E
+  LDA.b #$00
 
   .have_bob
-  STA.b $0F ; signed 8-bit bob_y (-2..+2)
+  CLC : ADC.b $0E
+  STA.b $0F ; signed 8-bit carry_dy + bob_y (-1..+2)
 
   ; Screen base: $00/$01 = LinkSX16, $02/$03 = BaseSY16 = (LinkY - CamY) - AirZ
   REP #$20
@@ -215,7 +231,7 @@ DekuWings_DrawHoverOam:
   LDA.b $EE : AND.b #$03 : TAX
   LDA.w .prio_tbl, X : ORA.b #$0E : STA.b $04
 
-  ; Overhead Y16 ($02/$03) = BaseSY16 + signext(.dir_dy[dir] + bob_y)
+  ; Overhead Y16 ($02/$03) = BaseSY16 + signext(.dir_dy[dir] + carry_dy + bob_y)
   ; Precomputed BEFORE OAM_AllocateFromRegionC, because vanilla $0DBB0A clobbers $0C..$0F.
   LDX.b $0D
   LDA.b $0F : CLC : ADC.w .dir_dy, X : STA.b $0A
@@ -227,6 +243,7 @@ DekuWings_DrawHoverOam:
   STA.b $0B
 
   REP #$20
+  LDA.b $00 : CLC : ADC.b $08 : STA.b $00 ; apply Phase 2b panic shudder_x
   LDA.b $02 : CLC : ADC.b $0A : STA.b $02 ; $02/$03 = Y0 (shared by both slots on Up/Down)
   SEP #$20
 
@@ -236,7 +253,7 @@ DekuWings_DrawHoverOam:
     ; Allocate 1 OAM slot (4 B) from Region C (leaves Y non-zero, clobbers $0C..$0F).
     LDA.b #$04 : JSL OAM_AllocateFromRegionC
     REP #$20
-    LDA.b $00 : STA.b $0A ; X0 = LinkSX16 (dx = 0, centered right down the middle)
+    LDA.b $00 : STA.b $0A ; X0 = LinkSX16 + shudder_x (dx = 0)
     LDA.b $02 : STA.b $0C ; Y0
     SEP #$20
     LDY.b #$00 : LDX.b #$00
@@ -249,14 +266,8 @@ DekuWings_DrawHoverOam:
   ; Precompute X0 ($00/$01), X1 ($06/$07), attr1 ($05) BEFORE OAM_AllocateFromRegionC.
   LDA.b $04 : ORA.b #$40 : STA.b $05 ; Slot 1 attr (H-flipped)
 
-  LDA.b $0E : BEQ .fb_nosp
-    LDA.b #-14 : STA.b $0A
-    LDA.b #14  : STA.b $06
-    BRA .fb_addx
-  .fb_nosp
   LDA.b #-13 : STA.b $0A
   LDA.b #13  : STA.b $06
-  .fb_addx
   LDA.b #$FF : STA.b $0B
   STZ.b $07
 
@@ -334,13 +345,12 @@ DekuWings_DrawHoverOam:
   LDA.b $0F : STA.b ($92), Y
   RTS
 
-  .bob_y
-    db 0, -1, -1, 0
   ; Per-facing hand-anchored Deku Flower-Leaf tables indexed by (LinkFaceDir >> 1) & 3:
   ;   0=Up, 1=Down, 2=Left, 3=Right
-  ; Anchored down by Deku Link's hands (not sticking out of his cap/head).
+  ; Front/Back (-5): stem bottom rows 14..15 meet 0D Carrying gloves at BaseSY16+9..10.
+  ; Side (-8): canopy rides cleanly above Deku Link's green cap while stem tucks down behind cap.
   .dir_dy
-    db -7, -6, -9, -9
+    db -5, -5, -8, -8
   .dir_flip0
     db $00, $00, $00, $40
   .prio_tbl
@@ -373,7 +383,7 @@ DekuLaunch_EnsureLaunchWings:
       LDA.w $031D : BNE .done
         LDA.b #$09 : STA.w $031D
         LDA.b #$04 : STA.b $3D
-        LDA.b #$24 : STA.w $0362 : STA.w $0363
+        LDA.b #!DekuFlight_LaunchVel : STA.w $0362 : STA.w $0363
   .done
   RTL
 }
@@ -399,15 +409,16 @@ DekuLaunch_CheckSwishSfx:
 DekuLaunch_StartHover:
 {
   LDA.b #$01 : STA.w $0324 : STA.b DekuFloating
-  LDA.b #$12 : STA.b $24
+  LDA.b #!DekuFlight_HoverZ : STA.b $24
   STZ.b $25
-  LDA.b #$FF : STA.b FallTimer
+  STZ.b $2C
+  LDA.b #!DekuFlight_HoverTime : STA.b FallTimer
   RTL
 }
 
 ; Called via JSL from LinkState_UsingQuake Step $0A when LinkZ >= 0 and LinkRecoilZ < 0 (apex).
 ; For Deku Link (!CurrentMask == #$01), seamlessly enters hover right at the parabola apex
-; (Z=$12, DekuFloating=$01, FallTimer=$FF, $4D=0) instead of dropping back to Z=0 and popping up.
+; (Z=$16, DekuFloating=$01, FallTimer=$FF, $4D=0) instead of dropping back to Z=0 and popping up.
 ; Returns Carry SET when Deku hover began (caller exits), Carry CLEAR for Moosh/other forms.
 DekuLaunch_TryApexHover:
 {
@@ -415,9 +426,10 @@ DekuLaunch_TryApexHover:
     LDA.b #$0B : STA.w $031D
     LDA.b #$01 : STA.w $0324
     STA.b DekuFloating
-    LDA.b #$FF : STA.b FallTimer
-    LDA.b #$12 : STA.b $24
+    LDA.b #!DekuFlight_HoverTime : STA.b FallTimer
+    LDA.b #!DekuFlight_HoverZ : STA.b $24
     STZ.b $25
+    STZ.b $2C
     STZ.b $4D
     STZ.b $29
     STZ.w $0362
@@ -584,8 +596,8 @@ endif
   RTS
 
   .special
-  LDA.b DekuFloating : CMP.b #$01 : BNE +
-    DEC $5C
+  LDA.b DekuFloating : BEQ +
+  CMP.b #$02 : BEQ +
     JSL DekuLink_HoverBasedOnInput
   +
   RTS

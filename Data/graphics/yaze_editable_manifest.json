@@ -2991,15 +2991,15 @@
       "yaze_4bpp_bin": "Data/graphics/editable/deku_flower_wings/deku_flower_wings_yaze_4bpp.bin",
       "yaze_pal": "Data/graphics/editable/deku_flower_wings/deku_flower_wings_yaze_palette.pal",
       "companion_pals": {},
-      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
-      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import deku_flower_wings --from-yaze-4bpp",
+      "generator_script": "Scripts/Generate/build_deku_wings_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import deku_flower_wings --from-png",
       "palette_spec": {
-        "primary": "sp1_universal",
-        "label": "Universal SP1",
+        "primary": "deku_mask",
+        "label": "Deku Mask SP-7 (OAM palette $07, attr $2F / $6F H-flip)",
         "editable_palette": false
       },
       "tile_layout": {
-        "kind": "linear_4bpp",
+        "kind": "block_map",
         "sheet_width": 128,
         "sheet_height": 32,
         "compiled_bytes": 1536,
@@ -3008,7 +3008,117 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Page 0 (y=0..31)"
+            "label": "Front F0..F5 (y=0, x=0..80) + Side S0..S5 (y=16, x=0..80)"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "front_f0_wide",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f1_tilt_cw",
+            "src_offset": 128,
+            "sheet_x": 16,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f2_edge_on",
+            "src_offset": 256,
+            "sheet_x": 32,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f3_tilt_ccw",
+            "src_offset": 384,
+            "sheet_x": 48,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f4_flap_up",
+            "src_offset": 512,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "front_f5_flap_down",
+            "src_offset": 640,
+            "sheet_x": 80,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s0_front_up",
+            "src_offset": 768,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s1_level_glide",
+            "src_offset": 896,
+            "sheet_x": 16,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s2_rear_up",
+            "src_offset": 1024,
+            "sheet_x": 32,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s3_bloom_wave",
+            "src_offset": 1152,
+            "sheet_x": 48,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s4_flap_up",
+            "src_offset": 1280,
+            "sheet_x": 64,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "side_s5_flap_down",
+            "src_offset": 1408,
+            "sheet_x": 80,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
           }
         ]
       },
@@ -3029,10 +3139,9 @@
           11,
           12,
           13,
-          14,
-          15
+          14
         ],
-        "dma_budget": "1536 B linear 4BPP (1 Yaze page(s))",
+        "dma_budget": "1536 B linear 4BPP (12 x 16x16 OBJ frames in Bank $38 tail)",
         "strict_gutters": true
       }
     },
@@ -4382,6 +4491,134 @@
           15
         ],
         "dma_budget": "8192 B linear 4BPP (4 Yaze page(s))",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "manhandla_grotto",
+      "category": "bosses",
+      "label": "Mushroom Grotto Manhandla (4BPP, Slots 2\u20133)",
+      "compiled_4bpp": "Data/graphics/editable/manhandla_grotto/manhandla_grotto.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/manhandla_grotto/manhandla_grotto.4bpp",
+      "yaze_pal": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import manhandla_grotto --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "manhandla_grotto_obj3",
+        "label": "Manhandla OBJ3",
+        "editable_palette": true,
+        "pal_file": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal"
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "OBJ Slot 2 (y=0..31)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "OBJ Slot 3 (y=32..63)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "4096 B linear 4BPP (256 B per VBlank)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "manhandla_grotto_bloom",
+      "category": "bosses",
+      "label": "Manhandla bloom replacement tiles (OBJ3)",
+      "compiled_4bpp": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_bloom.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_bloom_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_bloom_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/sync_yaze_editable_art.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import manhandla_grotto_bloom --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "manhandla_grotto_obj3",
+        "label": "Manhandla OBJ3",
+        "editable_palette": true,
+        "pal_file": "Data/graphics/editable/manhandla_grotto/manhandla_grotto_yaze_palette.pal"
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 1280,
+        "blocks": [
+          {
+            "name": "slot_3_top",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 128,
+            "height": 16
+          },
+          {
+            "name": "slot_2_last_two_cells",
+            "src_offset": 1024,
+            "sheet_x": 0,
+            "sheet_y": 16,
+            "width": 32,
+            "height": 16
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 1280,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "256 B per VBlank",
         "strict_gutters": true
       }
     },
@@ -6802,7 +7039,7 @@
     {
       "id": "glacia_estate_timber",
       "category": "dungeon_kits",
-      "label": "D5 Glacia Estate \u2014 Citadel Walls, Doors, Pilasters & Corner Braces (6p 3BPP)",
+      "label": "D5 Glacia Estate \u2014 MC Frozen-Timber Walls, Doors & House Pilasters Kit (5p 3BPP)",
       "compiled_4bpp": "Data/graphics/editable/mc_kits/glacia_estate_timber/glacia_estate_timber_yaze_4bpp.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/mc_kits/glacia_estate_timber/glacia_estate_timber_editable.png",
@@ -6859,8 +7096,8 @@
       "tile_layout": {
         "kind": "linear_4bpp",
         "sheet_width": 128,
-        "sheet_height": 192,
-        "compiled_bytes": 12288,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
         "pages": [
           {
             "offset": 0,
@@ -6891,17 +7128,11 @@
             "hex": "0x2000",
             "palette": "doors",
             "label": "Slot 5 \u2014 Timber Pilasters & Preserved Gargoyles ($140-$17F)"
-          },
-          {
-            "offset": 10240,
-            "hex": "0x2800",
-            "palette": "primary",
-            "label": "Slot 1 \u2014 Corner Brace Sides ($040-$07F)"
           }
         ]
       },
       "guardrails": {
-        "max_bytes": 12288,
+        "max_bytes": 10240,
         "allowed_indices": [
           0,
           1,
@@ -6912,7 +7143,7 @@
           6,
           7
         ],
-        "dma_budget": "6x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "dma_budget": "5x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
         "strict_gutters": true
       }
     },
@@ -7026,7 +7257,7 @@
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds, Rockfall and Minecart Tracks"
+            "label": "Slot 5 ($29 remap) \u2014 Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)"
           }
         ]
       },
@@ -7156,7 +7387,7 @@
             "offset": 8192,
             "hex": "0x2000",
             "palette": "doors",
-            "label": "Slot 5 ($29 remap) \u2014 Door Surrounds, Rockfall and Minecart Tracks"
+            "label": "Slot 5 ($29 remap) \u2014 Preserves Vanilla $29 & All 0x31 Tracks (DFR1 Doors)"
           }
         ]
       },
@@ -8935,31 +9166,29 @@
     {
       "id": "hos_timber_a",
       "category": "dungeon_kits",
-      "label": "Hall of Secrets Option A gold heartwood timber walls (rooms $012/$022, sync $87, row $1C)",
-      "compiled_4bpp": "Data/graphics/editable/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
+      "label": "Wing 1 Hall of Secrets \u2014 MC 4-Tile Timber Walls, Doors & Windows (3p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
       "compiled_extra": [],
-      "editable_png": "Data/graphics/editable/hos_timber_a/hos_timber_a_editable.png",
-      "yaze_4bpp_bin": "Data/graphics/editable/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
-      "yaze_pal": "Data/graphics/editable/hos_timber_a/walls_row2.pal",
+      "editable_png": "Data/graphics/editable/mc_kits/hos_timber_a/hos_timber_a_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/hos_timber_a/hos_timber_a_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/hos_timber_a/walls.pal",
       "companion_pals": {
-        "row3": "Data/graphics/editable/hos_timber_a/row3.pal",
-        "row4": "Data/graphics/editable/hos_timber_a/row4.pal",
-        "row5": "Data/graphics/editable/hos_timber_a/row5.pal",
-        "row7": "Data/graphics/editable/hos_timber_a/row7.pal"
+        "bronze_key": "Data/graphics/editable/mc_kits/hos_timber_a/bronze_key.pal",
+        "windows": "Data/graphics/editable/mc_kits/hos_timber_a/windows.pal"
       },
-      "generator_script": "Scripts/Generate/gen_wall_profiles.py",
+      "generator_script": "Scripts/Generate/build_hos_nexus_mc_kits.py",
       "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export hos_timber_a",
       "palette_spec": {
-        "primary": "hos_timber_a_row2",
+        "primary": "hos_timber_a_walls",
         "bgr555_words": [
           0,
-          2115,
-          3207,
-          4364,
-          5521,
-          7734,
-          11004,
-          22399,
+          4163,
+          5224,
+          7371,
+          8494,
+          9618,
+          11766,
+          15002,
           0,
           0,
           0,
@@ -8970,7 +9199,7 @@
           0
         ],
         "secondary": {
-          "row3": [
+          "bronze_key": [
             0,
             3139,
             5254,
@@ -8988,51 +9217,15 @@
             0,
             0
           ],
-          "row4": [
+          "windows": [
             0,
             2115,
-            4262,
-            5385,
-            6508,
-            9744,
-            12981,
-            20281,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "row5": [
-            0,
-            5254,
-            7400,
-            9580,
-            13808,
-            18036,
-            22297,
-            28606,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "row7": [
-            0,
-            3138,
-            5381,
-            7560,
-            10764,
-            14993,
-            20246,
-            26491,
+            3207,
+            4364,
+            5521,
+            7734,
+            11004,
+            22399,
             0,
             0,
             0,
@@ -9043,7 +9236,7 @@
             0
           ]
         },
-        "label": "hos_timber_a expanded palette splices: Row 2 HI gold walls + Rows 3/4/5/7 HI (3BPP 0..7)",
+        "label": "HoS Warm Sacred Timber Row 2 (3BPP 0..7 walls/doors) + Row 3 Bronze + Row 5 Timber Furniture",
         "editable_palette": false
       },
       "tile_layout": {
@@ -9056,19 +9249,19 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "primary",
-            "label": "Slot 0 ($61 remap): source hos_timber_a.slot0.txt"
+            "label": "Slot 0 ($61) \u2014 MC Doors, Locks & Shutters ($000-$03F)"
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 2 ($13 remap): source hos_timber_a.slot2.txt"
+            "label": "Slot 1 ($01) \u2014 MC 4-Tile Walls, Corners, Diagonals & Trims ($040-$07F)"
           },
           {
             "offset": 4096,
             "hex": "0x1000",
-            "palette": "primary",
-            "label": "Slot 3 ($07 remap): source hos_timber_a.slot3.txt"
+            "palette": "windows",
+            "label": "Slot 2 ($13) \u2014 MC Sunlit Wood Windows ($080-$0BF)"
           }
         ]
       },
@@ -9084,7 +9277,7 @@
           6,
           7
         ],
-        "dma_budget": "3x 3BPP LZ2 kit sheets in Bank $45 (indices 0..7 only); edit the .slotN.txt sources",
+        "dma_budget": "3x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
         "strict_gutters": true
       }
     },
@@ -12333,6 +12526,2829 @@
           15
         ],
         "dma_budget": "2048 B 8-stage NMI Slot 3 ($5C00..$5FFF, 256 B/f, 0 B CGRAM DMA)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "village_cats_4bpp",
+      "category": "npcs",
+      "active": true,
+      "compiled_4bpp": "Data/graphics/npcs/village_cats_4bpp.4bpp",
+      "yaze_4bpp_bin": "Data/graphics/npcs/village_cats_4bpp.4bpp",
+      "editable_png": "Data/graphics/npcs/village_cats_4bpp_editable.png",
+      "yaze_pal": "Data/graphics/npcs/village_cats_4bpp_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_cats_cuccos_4bpp.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Grey Tabby Coat (Walk1, Walk2, Sit Profile, Sleep Curled)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "White Emerald-Eyes Coat (Walk1, Walk2, Sit Profile, Sleep Curled)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Brown Tabby Coat (Walk1, Walk2, Sit Profile, Sleep Curled)"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Orange Ginger Coat (Walk1, Walk2, Sit Profile, Sleep Curled)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B active coat page -> 8-stage NMI Slot 2 ($5800..$5BFF, 256 B/f, 0 B CGRAM DMA)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "village_cuccos_4bpp",
+      "category": "npcs",
+      "active": true,
+      "compiled_4bpp": "Data/graphics/npcs/village_cuccos_4bpp.4bpp",
+      "yaze_4bpp_bin": "Data/graphics/npcs/village_cuccos_4bpp.4bpp",
+      "editable_png": "Data/graphics/npcs/village_cuccos_4bpp_editable.png",
+      "yaze_pal": "Data/graphics/npcs/village_cuccos_4bpp_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_cats_cuccos_4bpp.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272, attr $29 / $69 H-flip)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Village Cuccos (White, Gold, Yellow, Red, Brown + Chicks + Feathers)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B 8-stage NMI (256 B/f, 0 B CGRAM DMA)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "minecart_switch",
+      "category": "sprites",
+      "active": true,
+      "label": "Minecarts ($40/$60 Horiz, $42/$62 Vert) & SwitchTrack ($44) \u2014 4BPP Iron, Brass & Emerald (SP-6)",
+      "compiled_4bpp": "Data/graphics/sprites/minecart_switch.4bpp",
+      "compiled_extra": [
+        "Data/graphics/sprites/minecart_switch.pal"
+      ],
+      "editable_png": "Data/graphics/editable/minecart_switch/minecart_switch_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/minecart_switch/minecart_switch_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/minecart_switch/minecart_switch_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_minecart_switch_4bpp.py",
+      "palette_spec": {
+        "primary": "minecart_switch_4bpp",
+        "pal_file": "Data/graphics/editable/minecart_switch/minecart_switch_yaze_palette.pal",
+        "label": "Minecart & SwitchTrack 15-color Iron+Brass+Emerald SP-6 ($7EC4C0/$7EC6C0, C0 transparent)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 CHR $40-$7F (Minecart Horiz $40/$60, Vert $42/$62, SwitchTrack $44)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "2048 B -> VRAM $5400-$57FF via 8x 256 B/f NmiArbiter Slot-1 stages + 32 B SP-6 CGRAM sync",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "king_dodongo",
+      "category": "bosses",
+      "active": true,
+      "label": "Goron Mines Boss - King Dodongo (Volcanic Armored 4BPP)",
+      "compiled_4bpp": "Data/graphics/bosses/king_dodongo.4bpp",
+      "compiled_extra": [
+        "Data/graphics/bosses/king_dodongo_slot2.4bpp",
+        "Data/graphics/bosses/king_dodongo.pal"
+      ],
+      "editable_png": "Data/graphics/editable/king_dodongo/king_dodongo_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/king_dodongo/king_dodongo_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/king_dodongo/king_dodongo_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_king_dodongo_4bpp.py",
+      "palette_spec": {
+        "primary": "king_dodongo_volcanic_sp5",
+        "pal_file": "Data/graphics/bosses/king_dodongo.pal",
+        "label": "Volcanic Armored Dodongo SP-5 (15 colors: umber/terracotta, sandy belly, weathered bone, amber eyes, sage frill)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 256,
+        "compiled_bytes": 14048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Down Walk + Back Up + Front/Hind Claws + Fireballs 0/1"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Down Walk Lower + Back Up Lower + Fireball 0 Lower"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Side Walk 0 + Roll Down Top"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Side Walk 0 Bottom + Roll Down Bottom"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "primary",
+            "label": "Side Walk 1 + Roll Side Top"
+          },
+          {
+            "offset": 10240,
+            "hex": "0x2800",
+            "palette": "primary",
+            "label": "Side Walk 1 Bottom + Roll Side Bottom"
+          },
+          {
+            "offset": 12288,
+            "hex": "0x3000",
+            "palette": "primary",
+            "label": "Curl Tuck + Roll Up + Side Roar Jaw + Down Roar Maw"
+          },
+          {
+            "offset": 14336,
+            "hex": "0x3800",
+            "palette": "primary",
+            "label": "Curl Bottom + Roll Up Bottom + Side Roar Jaw + Down Roar Maw Bottom"
+          }
+        ],
+        "blocks": [
+          {
+            "name": "kd_down_closed",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 64,
+            "height": 80,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_back_up",
+            "src_offset": 2560,
+            "sheet_x": 64,
+            "sheet_y": 0,
+            "width": 48,
+            "height": 72,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_claw_front",
+            "src_offset": 4288,
+            "sheet_x": 112,
+            "sheet_y": 0,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_claw_hind",
+            "src_offset": 4416,
+            "sheet_x": 112,
+            "sheet_y": 16,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_fireball_1",
+            "src_offset": 4544,
+            "sheet_x": 112,
+            "sheet_y": 32,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_fireball_0",
+            "src_offset": 4672,
+            "sheet_x": 112,
+            "sheet_y": 48,
+            "width": 16,
+            "height": 16,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_side_walk_0",
+            "src_offset": 4800,
+            "sheet_x": 0,
+            "sheet_y": 80,
+            "width": 80,
+            "height": 40,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_roll_down",
+            "src_offset": 6400,
+            "sheet_x": 80,
+            "sheet_y": 80,
+            "width": 48,
+            "height": 48,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_side_walk_1",
+            "src_offset": 7552,
+            "sheet_x": 0,
+            "sheet_y": 128,
+            "width": 80,
+            "height": 40,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_roll_side",
+            "src_offset": 9152,
+            "sheet_x": 80,
+            "sheet_y": 128,
+            "width": 48,
+            "height": 48,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_curl",
+            "src_offset": 10304,
+            "sheet_x": 0,
+            "sheet_y": 176,
+            "width": 56,
+            "height": 56,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_roll_up",
+            "src_offset": 11872,
+            "sheet_x": 56,
+            "sheet_y": 176,
+            "width": 48,
+            "height": 48,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_side_jaw_roar",
+            "src_offset": 13024,
+            "sheet_x": 56,
+            "sheet_y": 224,
+            "width": 32,
+            "height": 32,
+            "palette": "primary"
+          },
+          {
+            "name": "kd_down_jaw",
+            "src_offset": 13536,
+            "sheet_x": 88,
+            "sheet_y": 224,
+            "width": 32,
+            "height": 32,
+            "palette": "primary"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 16384,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "14048 B compiled in Bank $70; <=2048 B active Slot 2 ($5800..$5BFF) NMI staged 256B/f DMA",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "kydrog",
+      "category": "bosses",
+      "active": true,
+      "label": "Captain Kydrog ($7B NPC / $CB D7 Boss, spr40 + spr43 + spr47 4BPP)",
+      "compiled_4bpp": "Data/graphics/bosses/kydrog.4bpp",
+      "compiled_extra": [
+        "Data/graphics/bosses/kydrog.pal"
+      ],
+      "editable_png": "Data/graphics/editable/kydrog/kydrog_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/kydrog/kydrog_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/kydrog/kydrog_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_kydrog_4bpp.py",
+      "palette_spec": {
+        "primary": "kydrog_pirate_sp4",
+        "pal_file": "Data/graphics/bosses/kydrog.pal",
+        "label": "Captain Kydrog SP-4 (15 colors: steel hook, navy/indigo cloak, ivory bone, scarlet sash, pirate gold)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "spr40 ($40..$7F / D7 Slot 1 $5400..$57FF): Summon, Teleport, Cape & Hook"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "spr43 ($80..$BF / D7 Slot 2 $5800..$5BFF, SW $80 Slot 1): Front/Back Walk & Hook"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "spr47 ($C0..$FF / D7 Slot 3 $5C00..$5FFF): Side Walk & Side Hook"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "dma_budget": "6144 B in Bank $71; 2048 B per-slot 256B/f NMI staged DMA (SW $80 Slot 1; D7 $A4 Slots 1-3)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "impa_4bpp",
+      "category": "npcs",
+      "active": true,
+      "label": "MC Sheik Impa (Follower Row 0 + Down/Up/Side/Harp 4BPP)",
+      "compiled_4bpp": "Data/graphics/npcs/impa_4bpp.4bpp",
+      "yaze_4bpp_bin": "Data/graphics/npcs/impa_4bpp.4bpp",
+      "editable_png": "Data/graphics/npcs/impa_4bpp_editable.png",
+      "yaze_pal": "Data/graphics/npcs/impa_4bpp_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_impa_sheik_4bpp.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Row 0 Follower $00-$0E + Row 1 MC Sheik Down/WalkD1/Up/WalkU"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Rows 2-3 MC Sheik Side/WalkS + Harp Cast/Ready/WalkD2/Strum"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "zelda_hybrid_4bpp",
+      "category": "npcs",
+      "active": true,
+      "label": "Princess Zelda Hybrid (ALTTP + Minish Cap Dress & White Eyes 4BPP)",
+      "compiled_4bpp": "Data/graphics/npcs/zelda_hybrid_4bpp.4bpp",
+      "yaze_4bpp_bin": "Data/graphics/npcs/zelda_hybrid_4bpp.4bpp",
+      "editable_png": "Data/graphics/npcs/zelda_hybrid_4bpp_editable.png",
+      "yaze_pal": "Data/graphics/npcs/zelda_hybrid_4bpp_yaze_palette.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_zelda_hybrid_4bpp.py",
+      "palette_spec": {
+        "primary": "lw_sp4_universal",
+        "label": "Universal LW SP4 (ROM $1BD272)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Sheet Page 0: Zelda Standing / Idle Heads & Emerald/Crimson Trim"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Sheet Page 1: Zelda Down / Up / Side Bodies & Gown"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Sheet Page 2: Zelda Walk & Action Poses"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Sheet Page 3: Zelda Accessory / Prayer & Portrait Frames"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          14,
+          15
+        ],
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d4_pressure_warden",
+      "category": "bosses",
+      "active": true,
+      "label": "D4 Pressure Warden (Option C Brass Diver Helmet + Dual-Green Vent 4BPP)",
+      "compiled_4bpp": "Data/graphics/bosses/d4_pressure_warden.4bpp",
+      "compiled_extra": [
+        "Data/graphics/bosses/d4_pressure_warden_armor.pal",
+        "Data/graphics/bosses/d4_pressure_warden_iron.pal"
+      ],
+      "yaze_4bpp_bin": "Data/graphics/editable/d4_pressure_warden/d4_pressure_warden_yaze_4bpp.bin",
+      "editable_png": "Data/graphics/editable/d4_pressure_warden/d4_pressure_warden_editable.png",
+      "yaze_pal": "Data/graphics/editable/d4_pressure_warden/d4_pressure_warden_yaze_palette.pal",
+      "companion_pals": {
+        "iron": "Data/graphics/editable/d4_pressure_warden/d4_pressure_warden_iron_palette.pal"
+      },
+      "generator_script": "Scripts/Generate/build_d4_warden_4bpp.py",
+      "palette_spec": {
+        "primary": "d4_pressure_warden_armor",
+        "pal_file": "Data/graphics/bosses/d4_pressure_warden_armor.pal",
+        "secondary": {
+          "iron": [
+            0,
+            3171,
+            10537,
+            20083,
+            3274,
+            4466,
+            15031,
+            23486,
+            2081,
+            27615,
+            11103,
+            3148,
+            6329,
+            13763,
+            25511,
+            31574
+          ]
+        },
+        "label": "Warden Brass Armor + Iron Anchor/Hydro Vent Dual-15-Color 4BPP",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot $DF: Diver Helmet Side Charge / Brass Chest / Anchor Parts"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot $E0: Diver Helmet Front & Side Stride Heads + Pauldrons"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot $E1: Greaves, Chain, Hydro Vent Jet & Protector Parts"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot $E2: Rear Diver Helmet, Windup & Anchor Slam Poses"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_gyorg_obj",
+      "category": "bosses",
+      "active": true,
+      "label": "D8 Sky Twin Mantas OBJ (Male Blue Gyorg + Mini Gyorgs + Orbs 4BPP)",
+      "compiled_4bpp": "Data/graphics/bosses/d8_gyorg_obj.4bpp",
+      "compiled_extra": [
+        "Data/graphics/bosses/d8_gyorg_obj_gale_sp3.pal",
+        "Data/graphics/bosses/d8_gyorg_obj_solar_sp6.pal"
+      ],
+      "yaze_4bpp_bin": "Data/graphics/editable/d8_gyorg_manta_hybrid/d8_gyorg_obj_yaze_4bpp.bin",
+      "editable_png": "Data/graphics/editable/d8_gyorg_manta_hybrid/d8_gyorg_obj_editable.png",
+      "yaze_pal": "Data/graphics/editable/d8_gyorg_manta_hybrid/d8_gyorg_obj_gale_sp3.pal",
+      "companion_pals": {
+        "solar": "Data/graphics/editable/d8_gyorg_manta_hybrid/d8_gyorg_obj_solar_sp6.pal"
+      },
+      "generator_script": "Scripts/Generate/build_d8_gyorg_manta_hybrid_4bpp.py",
+      "palette_spec": {
+        "primary": "d8_gyorg_gale_sp3",
+        "pal_file": "Data/graphics/bosses/d8_gyorg_obj_gale_sp3.pal",
+        "secondary": {
+          "solar": [
+            0,
+            32767,
+            5188,
+            19423,
+            6975,
+            3644,
+            2356,
+            2222,
+            31743,
+            24479,
+            16983,
+            12575,
+            7283,
+            26600,
+            23421,
+            12655
+          ]
+        },
+        "label": "D8 Gale Male Gyorg SP-3 + Solar Orb SP-6 (15-Color 4BPP)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slots 0-1: Male Blue Gyorg Hover / Spread / Underbelly"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slots 1-2: Mini Gyorgs & Side Bank"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 2: Cloud Armor Puffs, Orbs & Swirls"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3: Tail Spine, Debris & Blast Props"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_solar_mother_bg2",
+      "category": "bosses",
+      "active": true,
+      "label": "D8 Sky Solar Mother BG2 Rideable Manta (80x96 Half-Mirrored 4BPP)",
+      "compiled_4bpp": "Data/graphics/bosses/d8_solar_mother_bg2.4bpp",
+      "compiled_extra": [
+        "Data/graphics/bosses/d8_solar_mother_bg2.pal"
+      ],
+      "yaze_4bpp_bin": "Data/graphics/editable/d8_gyorg_manta_hybrid/d8_solar_mother_bg2_yaze_4bpp.bin",
+      "editable_png": "Data/graphics/editable/d8_gyorg_manta_hybrid/d8_solar_mother_bg2_editable.png",
+      "yaze_pal": "Data/graphics/editable/d8_gyorg_manta_hybrid/d8_solar_mother_bg2_pal5.pal",
+      "companion_pals": {},
+      "generator_script": "Scripts/Generate/build_d8_gyorg_manta_hybrid_4bpp.py",
+      "palette_spec": {
+        "primary": "d8_solar_mother_pal5",
+        "pal_file": "Data/graphics/bosses/d8_solar_mother_bg2.pal",
+        "label": "D8 Solar Mother BG2 Pal 5 (Crimson-Gold Manta Dorsal Deck)",
+        "editable_palette": true
+      },
+      "tile_layout": {
+        "kind": "block_map",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 3840,
+        "blocks": [
+          {
+            "name": "solar_mother_bg2_left_half",
+            "src_offset": 0,
+            "sheet_x": 0,
+            "sheet_y": 0,
+            "width": 80,
+            "height": 96,
+            "palette": "primary"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 3840,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d1_grotto_v6",
+      "category": "dungeon_kits",
+      "label": "D1 Mushroom Grotto \u2014 4-Tile MC md03 Walls & Un-clipped Doors \u2014 Toadstool Crimson Stone",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d1_grotto_v6/d1_grotto_v6_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d1_grotto_v6/d1_grotto_v6_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d1_grotto_v6/d1_grotto_v6_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d1_grotto_v6/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d1_grotto_v6/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/d1_grotto_v6/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_d1_grotto_kit.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d1_grotto_v6 --from-png",
+      "palette_spec": {
+        "primary": "d1_grotto_v6_row5",
+        "bgr555_words": [
+          0,
+          2116,
+          4232,
+          5324,
+          6414,
+          7472,
+          10677,
+          13815,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2082,
+            3171,
+            4266,
+            6414,
+            10677,
+            13881,
+            19229,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            2082,
+            3140,
+            4198,
+            5289,
+            7405,
+            9553,
+            11732,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d1_grotto_v6 Row 5 HI Walls + Row 2 Doors/Banisters + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($00 remap) \u2014 d1_grotto_v6 Doors, Stairs & Key Plates"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($01 remap) \u2014 d1_grotto_v6 Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 ($11 remap) \u2014 d1_grotto_v6 Door Arches, Grandexit & Overflows"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($0C remap) \u2014 d1_grotto_v6 Walls, Ledges & Banisters"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$74 WallSel_SyncStreamTable sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "s3_courage",
+      "category": "dungeon_kits",
+      "label": "S3 Shrine of Courage \u2014 4-Tile MC md03 & Un-clipped Doors \u2014 Deepwood Jade Limestone",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/s3_courage/s3_courage_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/s3_courage/s3_courage_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/s3_courage/s3_courage_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/s3_courage/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/s3_courage/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/s3_courage/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2a_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s3_courage --from-png",
+      "palette_spec": {
+        "primary": "s3_courage_row5",
+        "bgr555_words": [
+          0,
+          3139,
+          5285,
+          7465,
+          11726,
+          15987,
+          21272,
+          27548,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3170,
+            5316,
+            7495,
+            10731,
+            13968,
+            18228,
+            23514,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            2082,
+            4196,
+            5319,
+            8523,
+            11726,
+            15954,
+            20214,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "s3_courage Row 5 HI Walls + Row 2 Doors + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($00) \u2014 S3 Doors, Stairs & Key Plates"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($01) \u2014 S3 Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 ($11) \u2014 S3 Arches, Grandexit & Overflows"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($0C) \u2014 S3 Walls, Ledges & Banisters"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$70 WallSel_SyncStreamTable sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_spire_marble_bank70",
+      "category": "dungeon_kits",
+      "label": "D8 Aether Spire \u2014 Bank $70 Slot 0/2 MC Un-clipped Doors & Corner Extensions",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/d8_spire_marble_bank70_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/d8_spire_marble_bank70_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/d8_spire_marble_bank70_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/d8_spire_marble_bank70/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2a_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_spire_marble_bank70 --from-png",
+      "palette_spec": {
+        "primary": "d8_spire_marble_bank70_row5",
+        "bgr555_words": [
+          0,
+          7267,
+          11495,
+          16780,
+          22098,
+          27416,
+          30653,
+          32767,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            7267,
+            11495,
+            16780,
+            22098,
+            27416,
+            30653,
+            32767,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            5186,
+            8357,
+            12585,
+            16845,
+            21106,
+            25366,
+            29563,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d8_spire_marble_bank70 Row 5 HI Walls + Row 2 Doors + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($00/$0A) \u2014 D8 DFR1 Doors, Keyplates & Grandexit"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 2 ($11/$F0) \u2014 D8 Walkable Inner Corners, Diagonals & Doors"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP Bank-$70 WallSel_SyncStreamTable sheets + preserved OOSG $EF/$F0/$F1/$E9",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d8_aether_sandstone_bank70",
+      "category": "dungeon_kits",
+      "label": "Wind Tribe Temple ($00F7) \u2014 Bank $70 Slot 0/2 Sandstone DFR1 Doors & Walkable Lips",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/d8_aether_sandstone_bank70_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/d8_aether_sandstone_bank70_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/d8_aether_sandstone_bank70_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/d8_aether_sandstone_bank70/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2a_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d8_aether_sandstone_bank70 --from-png",
+      "palette_spec": {
+        "primary": "d8_aether_sandstone_bank70_row5",
+        "bgr555_words": [
+          0,
+          2148,
+          3307,
+          4465,
+          6679,
+          10939,
+          16190,
+          23487,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            5287,
+            8527,
+            8627,
+            12821,
+            16058,
+            22264,
+            27516,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            3237,
+            6445,
+            8559,
+            10673,
+            6445,
+            8527,
+            6346,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d8_aether_sandstone_bank70 Row 5 HI Walls + Row 2 Doors + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($0A/$00) \u2014 Wind Tribe Doors & Stairs"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 2 ($15/$11/$E8) \u2014 Wind Tribe Grandexit, Walkable Corners & Doors"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP Bank-$70 WallSel_SyncStreamTable sheets + preserved OOSG $EC",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "dragon_ship_timber",
+      "category": "dungeon_kits",
+      "label": "D7 Dread Galleon \u2014 4-Tile MC House Timber Walls & Un-clipped Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/dragon_ship_timber/dragon_ship_timber_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/dragon_ship_timber/dragon_ship_timber_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/dragon_ship_timber/dragon_ship_timber_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/dragon_ship_timber/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/dragon_ship_timber/doors_row2.pal",
+        "sunken": "Data/graphics/editable/mc_kits/dragon_ship_timber/sunken_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2a_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import dragon_ship_timber --from-png",
+      "palette_spec": {
+        "primary": "dragon_ship_timber_row5",
+        "bgr555_words": [
+          0,
+          2115,
+          4231,
+          6411,
+          9583,
+          13844,
+          20185,
+          28606,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2115,
+            4231,
+            6411,
+            9583,
+            13844,
+            20185,
+            28606,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sunken": [
+            0,
+            1057,
+            3172,
+            5287,
+            7467,
+            10639,
+            14868,
+            19129,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "dragon_ship_timber Row 5 HI Walls + Row 2 Doors + Row 4 HI Sunken (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($61) \u2014 D7 bs=$03 Overflow Key, Bigkey & Grandexit"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($01) \u2014 D7 Ship Timber Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 ($13) \u2014 D7 Passages, Shutters & Stairs"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 ($07) \u2014 D7 Walls, Ledges & Banisters"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$71 slice 1 WallSel_SyncStreamTable sheets ($71C000..$71D5FF)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d2_tail_palace",
+      "category": "dungeon_kits",
+      "label": "D2 Tail Palace \u2014 MC Lilystone Teal 4-Tile Walls & Doors (Pal 5/2 HI)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d2_tail_palace/d2_tail_palace_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d2_tail_palace/d2_tail_palace_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d2_tail_palace/d2_tail_palace_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d2_tail_palace/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d2_tail_palace/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d2_tail_palace/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave1_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d2_tail_palace --from-png",
+      "palette_spec": {
+        "primary": "d2_tail_palace_row5",
+        "bgr555_words": [
+          0,
+          3136,
+          6272,
+          9472,
+          12672,
+          15877,
+          19052,
+          23281,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3136,
+            6272,
+            9472,
+            12672,
+            15877,
+            19052,
+            23281,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            3170,
+            6373,
+            9545,
+            12717,
+            14865,
+            18036,
+            21208,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "d2_tail_palace Row 5 HI Walls & Row 2 Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 d2_tail_palace Doors & Stairs"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 d2_tail_palace Upper Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 d2_tail_palace Overflow Walls/Doors"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 d2_tail_palace Corners, Diagonals & Floors"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 d2_tail_palace Doors & Grand Exit"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP Bank-$60 WallSel_RemapBg sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d4_zora_temple",
+      "category": "dungeon_kits",
+      "label": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls & Doors (Pal 5/2 HI)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d4_zora_temple/d4_zora_temple_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d4_zora_temple/d4_zora_temple_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d4_zora_temple/d4_zora_temple_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d4_zora_temple/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d4_zora_temple/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d4_zora_temple/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave1_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d4_zora_temple --from-png",
+      "palette_spec": {
+        "primary": "zora_dark_v10_row5",
+        "bgr555_words": [
+          0,
+          4160,
+          7328,
+          10528,
+          12708,
+          15914,
+          20143,
+          23348,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3237,
+            10407,
+            14698,
+            17932,
+            21134,
+            23283,
+            27478,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            2081,
+            5217,
+            8354,
+            11523,
+            13670,
+            16840,
+            17932,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "zora_dark_v10 Row 5 HI Walls & Row 2 Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 160,
+        "compiled_bytes": 10240,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 zora_dark_v10 Doors & Stairs"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 zora_dark_v10 Upper Walls & Corners"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 zora_dark_v10 Overflow Walls/Doors"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 zora_dark_v10 Corners, Diagonals & Floors"
+          },
+          {
+            "offset": 8192,
+            "hex": "0x2000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 zora_dark_v10 Doors & Grand Exit"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 10240,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "5x 3BPP Bank-$6F WallSel_RemapBg sheets (0 global $DF-$FE sheets used)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d3_kalyxo_castle",
+      "category": "dungeon_kits",
+      "label": "D3 Kalyxo Castle \u2014 MC Pearl Marble Walls & Crimson Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/d3_kalyxo_castle_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/d3_kalyxo_castle_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/d3_kalyxo_castle_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_castle/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_castle --from-png",
+      "palette_spec": {
+        "primary": "d3_kalyxo_castle_row5",
+        "bgr555_words": [
+          0,
+          5220,
+          8392,
+          11564,
+          15760,
+          19988,
+          24215,
+          27419,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3140,
+            5256,
+            8428,
+            11632,
+            14868,
+            18071,
+            22331,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            4196,
+            6343,
+            9515,
+            12686,
+            15858,
+            20085,
+            23288,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "D3 Kalyxo Castle \u2014 MC Pearl Marble Walls & Crimson Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 d3_kalyxo_castle"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 d3_kalyxo_castle"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 2 \u2014 d3_kalyxo_castle"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP Bank-$71 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d3_kalyxo_prison",
+      "category": "dungeon_kits",
+      "label": "D3 Kalyxo Prison \u2014 MC Pewter Stone Walls & Iron Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/d3_kalyxo_prison_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/d3_kalyxo_prison_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/d3_kalyxo_prison_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_prison/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_prison --from-png",
+      "palette_spec": {
+        "primary": "d3_kalyxo_prison_row5",
+        "bgr555_words": [
+          0,
+          3171,
+          5287,
+          8458,
+          11630,
+          15858,
+          19062,
+          23257,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2114,
+            5253,
+            8425,
+            11597,
+            14769,
+            17973,
+            22200,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            3171,
+            5254,
+            7401,
+            10572,
+            13743,
+            16946,
+            20149,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "D3 Kalyxo Prison \u2014 MC Pewter Stone Walls & Iron Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 \u2014 d3_kalyxo_prison"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 d3_kalyxo_prison"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 d3_kalyxo_prison"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP Bank-$71 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "d3_kalyxo_sewer",
+      "category": "dungeon_kits",
+      "label": "D3 Kalyxo Sewer \u2014 MC Moss-Slate Walls & Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/d3_kalyxo_sewer_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/d3_kalyxo_sewer_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/d3_kalyxo_sewer_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/d3_kalyxo_sewer/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d3_kalyxo_sewer --from-png",
+      "palette_spec": {
+        "primary": "d3_kalyxo_sewer_row5",
+        "bgr555_words": [
+          0,
+          2114,
+          4261,
+          6408,
+          8555,
+          11726,
+          15954,
+          20182,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2114,
+            4229,
+            7401,
+            10573,
+            13777,
+            16981,
+            20216,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            2114,
+            4228,
+            6343,
+            8490,
+            11661,
+            13840,
+            17043,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "D3 Kalyxo Sewer \u2014 MC Moss-Slate Walls & Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 d3_kalyxo_sewer"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 d3_kalyxo_sewer"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP Bank-$71 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "s1_shrine_wisdom",
+      "category": "dungeon_kits",
+      "label": "S1 Shrine of Wisdom \u2014 MC Deepwood Emerald Walls & Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/s1_shrine_wisdom_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/s1_shrine_wisdom_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/s1_shrine_wisdom_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/s1_shrine_wisdom/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s1_shrine_wisdom --from-png",
+      "palette_spec": {
+        "primary": "s1_shrine_wisdom_row5",
+        "bgr555_words": [
+          0,
+          2114,
+          4292,
+          6472,
+          8652,
+          11856,
+          15060,
+          18263,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2114,
+            4229,
+            7433,
+            10605,
+            13809,
+            17013,
+            20216,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            2114,
+            4260,
+            6375,
+            8522,
+            10702,
+            13905,
+            17108,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "S1 Shrine of Wisdom \u2014 MC Deepwood Emerald Walls & Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 s1_shrine_wisdom"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 s1_shrine_wisdom"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 s1_shrine_wisdom"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 s1_shrine_wisdom"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "4x 3BPP Bank-$72 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "s2_shrine_power",
+      "category": "dungeon_kits",
+      "label": "S2 Shrine of Power \u2014 MC Volcanic Crimson Walls & Bronze Doors",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/s2_shrine_power/walls_row5.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/s2_shrine_power/doors_row2.pal",
+        "lower": "Data/graphics/editable/mc_kits/s2_shrine_power/lower_row4.pal"
+      },
+      "generator_script": "Scripts/Generate/build_wave2b_dungeon_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import s2_shrine_power --from-png",
+      "palette_spec": {
+        "primary": "s2_shrine_power_row5",
+        "bgr555_words": [
+          0,
+          3139,
+          3178,
+          3249,
+          4376,
+          6557,
+          9791,
+          17151,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            4163,
+            4231,
+            5356,
+            6513,
+            9750,
+            12986,
+            18205,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "lower": [
+            0,
+            3139,
+            4197,
+            5256,
+            6347,
+            8462,
+            10578,
+            13750,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "S2 Shrine of Power \u2014 MC Volcanic Crimson Walls & Bronze Doors",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 s2_shrine_power"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 s2_shrine_power"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "doors",
+            "label": "Slot 5 \u2014 s2_shrine_power"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP Bank-$72 WallSel_RemapBg sheets",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "kalyxo_regional_caves",
+      "category": "dungeon_kits",
+      "label": "Wing 2 Kalyxo & Frostpeak Caves \u2014 MC 4-Tile Rock Walls, CaveMouth & Doors (3p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/kalyxo_regional_caves_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/kalyxo_regional_caves_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/kalyxo_regional_caves_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/walls.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/doors.pal",
+        "bronze": "Data/graphics/editable/mc_kits/kalyxo_regional_caves/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_kalyxo_caves_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export kalyxo_regional_caves",
+      "palette_spec": {
+        "primary": "kalyxo_regional_caves_walls",
+        "bgr555_words": [
+          0,
+          2114,
+          4261,
+          6408,
+          8554,
+          11726,
+          17011,
+          26491,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            2114,
+            4261,
+            6408,
+            8554,
+            11726,
+            15954,
+            21206,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bronze": [
+            0,
+            2114,
+            5253,
+            7432,
+            10635,
+            14895,
+            20181,
+            26491,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Kalyxo Caves Row 5 HI Earth Boulders + Row 2 HI Cavern Doors (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 96,
+        "compiled_bytes": 6144,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "doors",
+            "label": "Slot 0 ($02) \u2014 MC Cavern DFR1 Doors ($000-$03F)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 1 ($03) \u2014 MinishCave2 Corners, Rims & Dividers ($040-$07F)"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 3 ($0B) \u2014 MinishCave2 Rock Walls, Diagonals & CaveMouth ($0C0-$0FF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 6144,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "3x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "graveyard_cavern",
+      "category": "dungeon_kits",
+      "label": "Wing 2 Graveyard Cavern (0x113) \u2014 MC 4-Tile Crypt/Rock Walls & Doors (2p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/graveyard_cavern/graveyard_cavern_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/graveyard_cavern/graveyard_cavern_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/graveyard_cavern/graveyard_cavern_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/graveyard_cavern/walls.pal",
+      "companion_pals": {
+        "doors": "Data/graphics/editable/mc_kits/graveyard_cavern/doors.pal",
+        "bronze": "Data/graphics/editable/mc_kits/graveyard_cavern/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_kalyxo_caves_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export graveyard_cavern",
+      "palette_spec": {
+        "primary": "graveyard_cavern_walls",
+        "bgr555_words": [
+          0,
+          3170,
+          5317,
+          8520,
+          12748,
+          16976,
+          22261,
+          29595,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "doors": [
+            0,
+            3170,
+            5317,
+            7463,
+            10634,
+            13837,
+            18097,
+            22325,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bronze": [
+            0,
+            3170,
+            6341,
+            9544,
+            13772,
+            18000,
+            23285,
+            29563,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Graveyard Crypt Slate Row 5 HI + Row 2 HI Doors (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 ($01) \u2014 Graveyard Crypt Walls & Corners ($040-$07F)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "doors",
+            "label": "Slot 3 ($07) \u2014 Graveyard DFR1 Doors & Wall Overflow ($0C0-$0FF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "lw_houses_timber",
+      "category": "dungeon_kits",
+      "label": "Wing 3 Light World Houses, Ranch & Shops \u2014 MC 4-Tile Timber Walls, Doors & Windows (2p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/lw_houses_timber/lw_houses_timber_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/lw_houses_timber/lw_houses_timber_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/lw_houses_timber/lw_houses_timber_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/lw_houses_timber/walls.pal",
+      "companion_pals": {
+        "windows": "Data/graphics/editable/mc_kits/lw_houses_timber/windows.pal",
+        "bronze": "Data/graphics/editable/mc_kits/lw_houses_timber/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_lw_houses_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export lw_houses_timber",
+      "palette_spec": {
+        "primary": "lw_houses_timber_walls",
+        "bgr555_words": [
+          0,
+          2115,
+          4231,
+          6411,
+          9583,
+          13844,
+          20185,
+          28606,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "windows": [
+            0,
+            5353,
+            8625,
+            13911,
+            15002,
+            30653,
+            22233,
+            19063,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bronze": [
+            0,
+            2115,
+            5254,
+            7434,
+            10638,
+            14899,
+            20184,
+            26493,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Light World Houses Row 2 Warm Cedar (3BPP 0..7) + Row 3 Bronze + Row 5 Pine",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 ($01) \u2014 MC 4-Tile Timber Walls, Corners & Diagonals ($040-$07F)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "windows",
+            "label": "Slot 2 ($13) \u2014 MC Doors, Locks, Shutters & Sunlit Windows ($080-$0BF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "zora_jabu_chambers",
+      "category": "dungeon_kits",
+      "label": "Wing 4 Zora Shrine & Jabu Chambers ($A3) \u2014 MC 4-Tile Water Stone & Doors (2p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/zora_jabu_chambers/zora_jabu_chambers_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/zora_jabu_chambers/zora_jabu_chambers_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/zora_jabu_chambers/zora_jabu_chambers_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/zora_jabu_chambers/walls.pal",
+      "companion_pals": {
+        "bronze": "Data/graphics/editable/mc_kits/zora_jabu_chambers/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_special_interiors_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export zora_jabu_chambers",
+      "palette_spec": {
+        "primary": "zora_jabu_chambers_walls",
+        "bgr555_words": [
+          0,
+          2114,
+          4260,
+          6439,
+          9707,
+          13966,
+          20275,
+          28635,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "bronze": [
+            0,
+            3170,
+            6373,
+            9577,
+            13837,
+            18097,
+            23382,
+            29660,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Zora/Jabu Row 2 Sea-Teal Stone + Row 3 Bronze Locks",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 64,
+        "compiled_bytes": 4096,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 2 ($15) \u2014 Water-Temple 4-Tile Walls & Corners ($080-$0BF)"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "bronze",
+            "label": "Slot 3 ($08) \u2014 MC Doors & Shutters ($0C0-$0FF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 4096,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "2x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
+        "strict_gutters": true
+      }
+    },
+    {
+      "id": "triforce_sanctuary",
+      "category": "dungeon_kits",
+      "label": "Wing 4 Triforce Sanctuary ($A5, 000/010 LW) \u2014 MC Royal Stone & Passage (1p 3BPP)",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/triforce_sanctuary/triforce_sanctuary_yaze_4bpp.bin",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/triforce_sanctuary/triforce_sanctuary_editable.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/triforce_sanctuary/triforce_sanctuary_yaze_4bpp.bin",
+      "yaze_pal": "Data/graphics/editable/mc_kits/triforce_sanctuary/walls.pal",
+      "companion_pals": {
+        "bronze": "Data/graphics/editable/mc_kits/triforce_sanctuary/bronze.pal"
+      },
+      "generator_script": "Scripts/Generate/build_special_interiors_mc_kits.py",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --export triforce_sanctuary",
+      "palette_spec": {
+        "primary": "triforce_sanctuary_walls",
+        "bgr555_words": [
+          0,
+          3139,
+          6375,
+          10603,
+          15856,
+          21141,
+          26426,
+          31711,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "bronze": [
+            0,
+            2114,
+            5285,
+            9545,
+            13806,
+            19091,
+            24376,
+            30686,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "label": "Triforce Sanctuary Row 2 Royal Cream-Gold Stone (3BPP 0..7)",
+        "editable_palette": false
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 32,
+        "compiled_bytes": 2048,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 2 ($10) \u2014 Minish Castle 4-Tile Stone & Passage_W ($080-$0BF)"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 2048,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dma_budget": "1x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
         "strict_gutters": true
       }
     }

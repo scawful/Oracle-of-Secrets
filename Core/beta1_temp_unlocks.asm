@@ -14,7 +14,7 @@
 ;      `python3 Scripts/Build/set_feature_flags.py --profile defaults`), OR
 ;   2. Delete this file and every line tagged `; [BETA1_TEMP_REMOVE_FOR_1_0]`.
 ;   Zero bytes are emitted into Bank $2B; this module lives in Bank $60 free
-;   space ($60C000-$60FFFF) and wires via one guarded JSL in LinkMain_FrameHook.
+;   space ($60C000-$60C3FF; wall-kit streams follow) and wires via one guarded JSL in LinkMain_FrameHook.
 ;
 ; Phase 1 + Phase 2 Rules:
 ;   1. King of Red Lions (KORL_Unlocked $7EF439, Masks/korl_mount.asm):

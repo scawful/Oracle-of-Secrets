@@ -411,13 +411,19 @@ VillageCat_Main:
 }
 
 ; Out: C=1 if custom Village Cat drawn (returns via RTS at $06:AF20);
-;      C=0 with A = (SprAction*2)+SprFrame if vanilla table should draw.
+;      C=0 with A = ($0E80*2)+$0DC0 if vanilla table should draw.
 VillageCat_Draw:
 {
-  LDA.w SprAction, X : CMP.b #$03 : BNE .vanilla
-  LDA.b $1B : BEQ .check_bc
+  LDA.w $0E80, X : CMP.b #$03 : BNE .vanilla
+  LDA.b $1B : BEQ .try_4bpp
     ; Preserve legacy Maple's Hut ($000F) draw until removed cleanly.
     REP #$20 : LDA.b $A0 : CMP.w #$000F : SEP #$20 : BEQ .vanilla
+  .try_4bpp
+  if defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
+    JSL Cat_TryDraw4Bpp|$800000 : BCC .check_bc
+      SEC
+      RTL
+  endif
   .check_bc
   ; If current spriteset ALREADY has 0xC0 in slot 1, vanilla $6A/$6C draws the sitting cat.
   LDA.w $0AA3
@@ -442,7 +448,7 @@ VillageCat_Draw:
   RTL
 
   .vanilla
-  LDA.w SprAction, X : ASL A : ADC.w SprFrame, X
+  LDA.w $0E80, X : ASL A : ADC.w $0DC0, X
   CLC
   RTL
 

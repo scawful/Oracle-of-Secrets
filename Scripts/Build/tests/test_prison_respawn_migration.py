@@ -1,7 +1,7 @@
 """Compiled saved-selector routing, with declared loader/HUD service probes.
 
 Uses the existing Asar/65816 runner; no game ROM, native capture, or room-art
-qualification. Source flag off preserves the old selector policy.
+qualification.
 """
 import unittest
 import test_special_overworld_semantic_kernel as T
@@ -9,11 +9,10 @@ import test_special_overworld_semantic_kernel as T
 
 @unittest.skipUnless(T.R.ASSEMBLER and T.RUNNER, 'Asar and existing OOS_65816_RUNNER required')
 class PrisonRespawnMigrationTest(unittest.TestCase):
-    def build(self, enabled, checkpoint_source=None):
+    def build(self, checkpoint_source=None):
         checkpoint_source = checkpoint_source or T.R.ROOT / "Overworld/goron_checkpoint.asm"
         extra = f'''
 !ENABLE_KALYXO_BOAT = 0
-!ENABLE_D3_PRISON_SEQUENCE = {enabled}
 !SPECIAL_OVERWORLD_NATIVE = 0
 !Spawn_Prison = 2
 !Spawn_Sanctuary = 1
@@ -79,7 +78,7 @@ org $0DDD32
         return result, out
 
     def test_enabled_migrates_only_stale_prison_selector(self):
-        art = self.build(1)
+        art = self.build()
         for flags in (0, 2, 3, 0xA4, 0xA6, 0xA7):
             for world in (0, 0x40):
                 with self.subTest(flags=flags, world=world):
@@ -93,7 +92,7 @@ org $0DDD32
                     self.assertEqual(out[0xF03] & 0x82, 2 if world == 0 else 0)
 
     def test_active_capture_keeps_complete_entrance_selection(self):
-        art = self.build(1)
+        art = self.build()
         for flags in (1, 0xA5):
             _, out = self.run_case(art, 2, flags)
             self.assertEqual(out[0xF3C8], 2)
@@ -102,18 +101,16 @@ org $0DDD32
             self.assertEqual(out[0x10A], 1)
             self.assertEqual(out[0x4AA:0x4AC], b'\x00\x00')
 
-    def test_feature_off_and_other_selectors_keep_legacy_policy(self):
-        for enabled in (0, 1):
-            art = self.build(enabled)
-            selectors = range(7) if not enabled else (0, 1, 3, 4, 5, 6)
-            for selector in selectors:
-                for flags in (0, 1, 2, 3):
-                    _, out = self.run_case(art, selector, flags)
-                    self.assertEqual(out[0xF3C8], selector)
-                    self.assertEqual(out[0xF00:0xF02], b'\x01\x00')
+    def test_other_selectors_keep_legacy_policy(self):
+        art = self.build()
+        for selector in (0, 1, 3, 4, 5, 6):
+            for flags in (0, 1, 2, 3):
+                _, out = self.run_case(art, selector, flags)
+                self.assertEqual(out[0xF3C8], selector)
+                self.assertEqual(out[0xF00:0xF02], b'\x01\x00')
 
     def test_goron_selector_consumption_and_valid_checkpoint_unchanged(self):
-        art = self.build(1)
+        art = self.build()
         for state, world, follower, valid in ((2, 0, 0, True), (1, 0, 0, False),
                                             (2, 0x40, 0, False), (2, 0, 1, False)):
             # The native checkpoint uses X while copying; only this preexisting

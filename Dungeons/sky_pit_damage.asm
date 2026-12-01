@@ -11,10 +11,10 @@
 ; a base-table edit cannot drift from this copy.
 
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  !PIT_DAMAGE_EXT_WORDS = 74
+  !PIT_DAMAGE_EXT_WORDS = 75
 else
   ; AF + BF pit-damage always shipped (DNG-01); was (65+flags).
-  !PIT_DAMAGE_EXT_WORDS = 71
+  !PIT_DAMAGE_EXT_WORDS = 72
 endif
 !PIT_DAMAGE_EXT_BYTES = (!PIT_DAMAGE_EXT_WORDS*2)
 
@@ -66,14 +66,13 @@ endif
 
 pushpc
 if !ENABLE_D5_GLACIA_CHUTES == 1
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=148 name=RoomsWithPitDamageExt
-  for glacia_pit_byte = $33F860..$33F8F4
-    assert read1(!glacia_pit_byte) == 0, "Extended Glacia pit table slot in bank $33 is not free"
-  endfor
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=150 name=RoomsWithPitDamageExt
 else
-  org $33F860 ; @hook module=Dungeons kind=data protected_size=142 name=RoomsWithPitDamageExt
-  assert read4($33F860) == 0 && read4($33F8E2) == 0 && read4($33F8E6) == 0 && read4($33F8EA) == 0, "Extended pit-damage table slot in bank $33 is not free"
+  org $33F860 ; @hook module=Dungeons kind=data protected_size=144 name=RoomsWithPitDamageExt
 endif
+for pit_byte = $33F860..($33F860+!PIT_DAMAGE_EXT_BYTES)
+  assert read1(!pit_byte) == 0, "Extended pit table in bank $33 is not free"
+endfor
 RoomsWithPitDamage_Ext:
   ; base ROM table (oos168 $00:990C..$00:9972), order preserved
   dw $000B, $000E, $0014, $001A, $001C, $001E, $003C, $003F
@@ -85,6 +84,7 @@ RoomsWithPitDamage_Ext:
   dw $00D7, $00D8, $00DE, $010B
   ; D6 (Core/patches.asm $00997A/$00997C)
   dw $0097, $00B8
+  dw $00C8  ; King Dodongo lava chamber.
   dw $0079  ; Goron Mines NE hall has walk-in pits and no room below.
   dw $0099, $00A8, $00D9, $00DA  ; Goron Mines empty shafts return Link to the entrance.
   ; One room list serves Link's room-entry recovery and the ice-block test.

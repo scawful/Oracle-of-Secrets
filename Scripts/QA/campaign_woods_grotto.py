@@ -1,5 +1,5 @@
 """Controller route from the Lost Woods exit to Mushroom Grotto on fc242b82."""
-from campaign_intro import HARBOR_MAKU_SHA256
+from campaign_intro import HARBOR_MAKU_ROMS, HARBOR_MAKU_SHA256  # noqa: F401 (tests)
 
 FORM = 0x7E02B2
 FACING = 0x7E002F
@@ -117,7 +117,7 @@ def _scrub(runtime, state, progress):
 
 def approach(runtime, state, memory):
     """Return a goal, a running control, or an explicit guarded stall."""
-    if (runtime.rom_sha256 != HARBOR_MAKU_SHA256 or state["indoors"] or state["module"] != 9
+    if (runtime.rom_sha256 not in HARBOR_MAKU_ROMS or state["indoors"] or state["module"] != 9
             or state["sub"] != 0 or state["area"] not in (0x28, 0x18, 0x10)):
         return None
     area = state["area"]

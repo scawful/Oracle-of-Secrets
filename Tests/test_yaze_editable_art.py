@@ -51,7 +51,7 @@ LOCKED_COMPILED_SHA256 = {
     "korl": "56fbd4835e57ab9ba73bb823ff390d1d070b6ccedd31f974121f9b30fd66da83",
     "feather_flip": "7a7aa3964c649b98ef2fc5828e8088116ebfeed10db2ef59f0e70110396121a5",
     "tap_roll": "fbaa8fc3b791084f4f2b34a7196a526c3e757dc97f20b6bf3515ed89673858dd",
-    "deku_flower": "b24792a83f37f567e4aeb3230e694ca62e664fca63e046e237462bd0e7ce88da",
+    "deku_flower": "58fc7cc8a26644bdab468d1b33175d32156edb843f11f23db3ccb1ac3d465b36",
     "deku_baba": "6361e9dfbcca3d12e125642fd4e1e9cf1a2b0bcbde969233d08a9adbef42ee59",
     "wayward_wave1": "2b8ff039bb9179268f602c5cd55ff1669596fa503783dc76bc86908d4989ab92",
     "wayward_wave2": "836fe59a055aa8e08e1d35073aee6e4f7f1ff67b751f0f11bb4ad6a4269b6969",

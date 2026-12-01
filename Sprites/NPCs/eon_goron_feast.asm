@@ -30,7 +30,8 @@ EonGoron_FeastCook:
 {
   LDA.l EonGoronQuest : BMI .thanked
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BEQ .waiting
-  LDA.l RockMeat : CMP.b #$05 : BCC .short
+  LDA.l RockMeat : BEQ .empty
+  CMP.b #$05 : BCC .short
   LDY.b #$02 : LDA.b #$26 : JSL Sprite_ShowSolicitedMessage
   BCC .done
   LDA.b #$00 : STA.l RockMeat      ; the feast takes the whole bag once
@@ -39,8 +40,10 @@ EonGoron_FeastCook:
   RTS
 .waiting
   LDY.b #$01 : LDA.b #$B1 : BRA .show    ; Rock Meat needs the Power Glove
+.empty
+  LDY.b #$02 : LDA.b #$25 : BRA .show
 .short
-  LDY.b #$02 : LDA.b #$25 : BRA .show    ; request five, explain full-bag donation
+  LDY.b #$01 : LDA.b #$E0 : BRA .show    ; bring Rock Meat offerings
 .thanked
   LDY.b #$01 : LDA.b #$E1                ; acknowledge the offerings
 .show

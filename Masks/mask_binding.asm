@@ -302,8 +302,7 @@ endif
 if defined("TAIL_POND_WITCHES_DEFINED")
   CMP.b #$01 : BNE .normal_route
   LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BEQ .deku_action
-  LDA.w $0202 : CMP.b #$0D : BNE .deku_action
-  LDA.l Menu_ItemIndex+$0D : BRA .set_action ; equipped Y Ocarina
+  JSL TailPond_CursedYAction : BCS .set_action ; Ocarina / Magic Powder
 .deku_action
   LDA.b #$01
 .normal_route

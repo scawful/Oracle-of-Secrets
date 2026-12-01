@@ -14,12 +14,13 @@
 ; Preserves exact pullpc/pushpc Bank $2B pairing with Items/jump_feather.asm
 ; and Items/sword_collect.asm.
 ;
-; Documented placeholder message ID pending scawful/ridoyie copy:
-;   $023D - D8 Sky Tower Secret Scroll translation (matches Sprites/NPCs/mermaid.asm)
+; D8 Sky Tower Secret Scroll translation: text not written yet; shows the
+; undeciphered Ancient Hylian glyph message ($00B6) until approved copy gets
+; its own ID at next_append_id (matches Sprites/NPCs/mermaid.asm).
 ;
 ; Originally by XaserLE, updated by scawful
 
-!BookMsg_D8_SkyTower    = $023D
+!BookMsg_D8_SkyTower    = $00B6
 
 ; Tight moat/bridge-approach coordinate box on OW $1B (Small 32x32, origin $0600,$0600):
 ; Covers south bank posts (cols 14-17, row 12) and the two flanking wooden signs

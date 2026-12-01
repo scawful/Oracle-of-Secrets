@@ -431,6 +431,9 @@ Sprite_DamageFlash_Long = $318008
 Sprite_ApplySpeedTowardsPlayerXOrY = $31800C
 MoveBody = $328004
 BossDefeated_Remnant = $318010
+GetDistance8bit_Long = $318014
+BigChuchu_CheckGustInhale_Long = $318018
+!DISABLE_ITEMS = 0
 NewMainSprFunction = $06FFF8
 NewSprPrepFunction = $068EB9
 !FinaleContinue_Magic = $A5
@@ -504,6 +507,8 @@ org $309000
             ("Sprite_ProjectSpeedTowardsPlayer", stub_project),
             ("Sprite_IsBelowPlayer", None),
             ("Sprite_SetSpawnedCoordinates", None),
+            ("GetDistance8bit_Long", lambda fx: setattr(fx.cpu, "a", 0x60)),
+            ("BigChuchu_CheckGustInhale_Long", lambda fx: setattr(fx.cpu, "c", False)),
             ("GetRandomInt", None),
             ("Sound_SetSfx2PanLong", stub_sfx2),
             ("Sound_SetSfx3PanLong", stub_sfx3),
@@ -512,6 +517,7 @@ org $309000
         ):
             h.add_stub(h.addr(name), name, fn)
         h.add_stub(0x0DBB8A, "SpriteSFX_QueueSFX3WithPan", stub_sfx3)
+        h.add_stub(0x800000 | h.addr("BigChuchu_CheckGustInhale_Long"), "BigChuchu_CheckGustInhale_Long", lambda fx: setattr(fx.cpu, "c", False))
         return h
 
     def test_transformation_emerge_flicker_smooth_bloom_no_oob(self):
@@ -565,30 +571,25 @@ org $309000
                 self.assertEqual(h.get(0x0E90), 1, "SprMiscD stays 1 throughout Flower_Flicker")
                 self.assertIn(h.get(0x0D90), (11, 12), "Flower_Flicker frame must stay 11..12")
 
-        self.assertEqual(h.get(0x0D80), 4, "Must reach Action 4 (BigChuchu_Main)")
-        self.assertEqual(h.get(0x0E90), 2, "SprMiscD becomes 2 ONLY on BigChuchu reveal")
-        self.assertEqual(h.get(0x0D90), 0, "SprFrame snapped cleanly to 0 for BigChuchu")
-        self.assertEqual(h.get(0x0E60) & 0x40, 0, "Invulnerability cleared on reveal")
+        self.assertEqual(h.get(0x0D80), 4, "Must reach Action 4 (Bloomed Manhandla Core)")
+        self.assertEqual(h.get(0x0E90), 2, "SprMiscD becomes 2 on bloom reveal")
+        self.assertEqual(h.get(0x0D90), 11, "SprFrame snapped cleanly to 11 (open crimson petals)")
+        self.assertEqual(h.get(0x0E60) & 0x40, 0, "Invulnerability cleared on bloom reveal")
         self.assertEqual(h.get16(0x011A), 0, "Quake X cleared")
         self.assertEqual(h.get16(0x011C), 0, "Quake Y cleared")
-        self.assertIn(0x32, h.sfx3, "Elastic BOING reveal SFX must play")
-        # Crown flower spawned at CachedY + $10 (NOT +$20) with TimerC = $10 for seamless 16px rise
-        flower_slot = h.get(h.addr("Offspring3_Id"))
-        self.assertEqual(h.get(0x0E30 + flower_slot), 8)
-        self.assertEqual(h.get(0x0D00 + flower_slot), (0x70 + 0x10) & 0xFF)
-        self.assertEqual(h.get(0x0E10 + flower_slot), 0x10)
+        self.assertIn(0x30, h.sfx3, "Full petal bloom snap SFX must play")
 
     def test_bounds_left_right_bounce_signs_fixed(self):
         h = self._make_harness()
         # Left OOB moving left (-12) -> must bounce RIGHT (+8)!
-        h.put16(0x0FD8, 0x1520)  # < $153A
+        h.put16(0x0FD8, 0x1518)  # < $1528
         h.put16(0x0FDA, 0x0B70)
         h.put(0x0D50, 0xF4)      # -12
         h.call_jsr(h.addr("Manhandla_StopIfOutOfBounds"), x=0)
         self.assertEqual(h.get(0x0D50), 0x08, "Left OOB must bounce RIGHT (+8)")
 
         # Right OOB moving right (+12) -> must bounce LEFT (-8 = $F8)!
-        h.put16(0x0FD8, 0x15E0)  # >= $15C8
+        h.put16(0x0FD8, 0x15E0)  # >= $15D4
         h.put(0x0D50, 0x0C)      # +12
         h.call_jsr(h.addr("Manhandla_StopIfOutOfBounds"), x=0)
         self.assertEqual(h.get(0x0D50), 0xF8, "Right OOB must bounce LEFT (-8)")
@@ -597,43 +598,42 @@ org $309000
         h = self._make_harness()
         h.put(0x0DD0, 9)
         h.put(0x0E90, 2)      # Phase 2
-        h.put(0x0D80, 4)      # BigChuchu_Main
+        h.put(0x0D80, 4)      # Bloomed Manhandla Core
         h.put(0x0E50, 0x30)   # Normal HP (> $20)
         h.put(0x0E10, 0)      # TimerC = 0 (active)
-        h.put(0x0EB0, 0)      # Beat 0 Stalk
-        h.put(0x0EE0, 0)      # TimerD = 0 -> enters Swell Telegraph!
+        h.put(0x0EB0, 0)      # Beat 0 Petal-Shield Patrol
+        h.put(0x0EE0, 0)      # TimerD = 0 -> enters Charge Telegraph!
         h.call_jsr(h.addr("BigChuchu_RunBeat"), x=0)
-        self.assertEqual(h.get(0x0EB0), 1, "Must enter Beat 1 (Swell Telegraph)")
-        self.assertEqual(h.get(0x0EE0), 0x1E, "Normal swell telegraph = 30 frames")
-        self.assertIn(0x32, h.sfx3)
+        self.assertEqual(h.get(0x0EB0), 1, "Must enter Beat 1 (Spore Charge Telegraph)")
+        self.assertEqual(h.get(0x0EE0), 0x1E, "Normal telegraph = 30 frames")
+        self.assertIn(0x2A, h.sfx3)
 
-        # Expire Swell -> Pattern A (Aimed Pair) -> Punish Window
+        # Expire Charge -> Pattern A (3 Vine Beams + 2 Spore Orbs) -> Open Core Punish Window
         h.put(0x0EE0, 0)
         h.call_jsr(h.addr("BigChuchu_RunBeat"), x=0)
-        self.assertEqual(h.get(0x0EB0), 3, "Pattern A must enter Beat 3 (Punish Window)")
-        self.assertEqual(len(self.spawned_slots), 2, "Aimed Pair must spawn 2 ChuchuBlast orbs")
-        for s in self.spawned_slots:
-            self.assertEqual(h.get(0x0F10 + s), 0x78, "Each orb must have 2s lifetime TimerE=$78")
+        self.assertEqual(h.get(0x0EB0), 3, "Pattern A must enter Beat 3 (Open Core Punish)")
+        self.assertEqual(len(self.spawned_slots), 5, "Pattern A must spawn 3 Vine Beams + 2 Spore Orbs")
 
-        # Next Swell (enraged HP <= $20!) -> Pattern B (Elastic Lunge, faster!)
+        # Next Charge (enraged HP <= $20!) -> Pattern B (Full-Room Vine Rush, faster!)
         h.put(0x0E50, 0x18)
         h.put(0x0EB0, 0)
         h.put(0x0EE0, 0)
         h.call_jsr(h.addr("BigChuchu_RunBeat"), x=0)
-        self.assertEqual(h.get(0x0EE0), 0x16, "Enraged swell telegraph = 22 frames")
+        self.assertEqual(h.get(0x0EE0), 0x16, "Enraged telegraph = 22 frames")
         h.put(0x0EE0, 0)
         h.call_jsr(h.addr("BigChuchu_RunBeat"), x=0)
-        self.assertEqual(h.get(0x0EB0), 2, "Pattern B must enter Beat 2 (Elastic Lunge)")
-        self.assertEqual(h.get(0x0D50), 0x22, "Enraged lunge speed = $22")
+        self.assertEqual(h.get(0x0EB0), 2, "Pattern B must enter Beat 2 (Full-Room Vine Rush)")
+        self.assertEqual(h.get(0x0D50), 0x22, "Enraged vine rush speed = $22")
 
     def test_manhandla_phase1_telegraphed_volley_and_blast_despawn(self):
         h = self._make_harness()
-        # Phase 1 body with 1 living head (slot 13 alive, 14 & 15 dead)
+        # Phase 1 body with 1 living bud (slot 13 alive, 14 & 15 & 4th dead)
         h.put(0x0DD0 + 0, 9)
         h.put(0x0D80 + 0, 6)  # Manhandla_Body
         h.put(h.addr("Offspring1_Id"), 13); h.put(0x0DD0 + 13, 9); h.put(0x0E20 + 13, 0x88); h.put(0x0E30 + 13, 1)
         h.put(h.addr("Offspring2_Id"), 14); h.put(0x0DD0 + 14, 0)
         h.put(h.addr("Offspring3_Id"), 15); h.put(0x0DD0 + 15, 0)
+        h.put(0x0EC0 + 0, 0)  # SprMiscA = self (not subtype $0B)
         h.put(0x0EB0 + 0, 0)  # Stalking
         h.put(0x0EE0 + 0, 0)  # TimerD expired -> enter telegraphed volley!
         h.call_jsr(h.addr("Sprite_Manhandla_Main"), x=0)
@@ -641,13 +641,13 @@ org $309000
         self.assertEqual(h.get(0x0EE0 + 0), 0x22, "Phase 1 volley telegraph = 34 frames")
         self.assertIn(0x2A, h.sfx3, "Bud charge SFX3.$2A cue")
 
-        # Expire telegraph -> spawns 3 Mothula beams, scales next cooldown to $44 (1 head left!)
+        # Expire telegraph -> spawns 3 Vine Beams, scales next cooldown to $40 (1 bud left!)
         h.put(0x0EE0 + 0, 0)
         self.spawned_slots.clear()
         h.call_jsr(h.addr("Sprite_Manhandla_Main"), x=0)
         self.assertEqual(h.get(0x0EB0 + 0), 0)
-        self.assertEqual(h.get(0x0EE0 + 0), 0x44, "1 head remaining must scale volley CD to $44")
-        self.assertEqual(len(self.spawned_slots), 3, "Must spawn 3 Mothula beams")
+        self.assertEqual(h.get(0x0EE0 + 0), 0x40, "1 bud remaining must scale volley CD to $40")
+        self.assertEqual(len(self.spawned_slots), 3, "Must spawn 3 Mothula vine beams")
 
         # ChuchuBlast despawns cleanly when TimerE hits 0
         h.put(0x0DD0 + 5, 9)

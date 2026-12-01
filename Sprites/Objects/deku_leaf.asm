@@ -127,12 +127,13 @@ Sprite_DekuLeaf_Main:
           LDA.b #$01 : STA.w SprMiscA, X
           LDA.w SprMiscB, X : BNE .done_on
             ; Gliding ($70 == $01) over a fresh second flower (FallTimer < $E0):
-            ; Chained Updraft Boost refreshes FallTimer=$FF, lifts LinkZ=$12, plays SFX2.$21.
+            ; Chained Updraft Boost refreshes FallTimer=$FF, lifts LinkZ=$16, plays SFX2.$21.
             LDA.b $70 : CMP.b #$01 : BNE .do_launch_burst
-            LDA.b $5C : CMP.b #$E0 : BCS .done_on
-              LDA.b #$FF : STA.b $5C
-              LDA.b #$12 : STA.b $24
+            LDA.b $5C : CMP.b #!DekuFlight_ChainGate : BCS .done_on
+              LDA.b #!DekuFlight_HoverTime : STA.b $5C
+              LDA.b #!DekuFlight_HoverZ : STA.b $24
               STZ.b $25
+              STZ.b $2C
               PHX
               LDA.b #$21 : JSL SpriteSFX_QueueSFX2WithPan
               PLX

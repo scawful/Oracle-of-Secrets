@@ -114,7 +114,7 @@ Part00_RoomSprites:
   if !ENABLE_D8_FARORE_GRAPHICS == 1 && !DISABLE_SPRITES == 0
     JSL D8Farore_Stage                    ; before Part00's story-state gate
   endif
-  if !ENABLE_D3_PRISON_SEQUENCE == 1 && !DISABLE_SPRITES == 0
+  if !DISABLE_SPRITES == 0
     JSL D3Prison_BladeStage               ; D3 prison; any GameState
     JSL D3Prison_ThiefStage               ; neighboring-cell hint actor
   endif
@@ -362,10 +362,10 @@ Part00_ImpaGreeting:
   RTL
 }
 
-; Stage Impa ($76) on Loom Beach sand south of Link's house stairs (tx=27, ty=35 -> $093B)
+; Stage Impa ($76) on Loom Beach sand south of Link's house stairs (tx=27, ty=42 -> $09AB; scawful 2026-11-30 spot A, mid-beach)
 ; during GameState < 2, and skip her legacy unreachable NW ledge entry ($0A, $0C, $76).
 ; In: A = byte 0 of [Y, X, ID] record, M = 8, X = 16, DB = $09.
-!Part00_BeachImpaCell = (((35&$30)<<6)|((27&$30)<<4)|((35&$0F)<<4)|(27&$0F))
+!Part00_BeachImpaCell = (((42&$30)<<6)|((27&$30)<<4)|((42&$0F)<<4)|(27&$0F))
 
 assert read2($09C510) == $00B1, "Overworld_LoadSprites loop head moved"
 Part00_FilterOverworldSpriteRecord:

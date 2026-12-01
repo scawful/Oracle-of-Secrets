@@ -588,6 +588,7 @@ DMAOwMapGfx:
 
   RTL
 }
+assert pc() <= $41D800, "DW map / DMAOwMap ran into the wall-kit streams at $41D800 (gen_wall_profiles STREAM_BANK_RANGES)"
 
 org $5F8000 ; @hook module=Overworld
   SWWorldMap_Tiles:

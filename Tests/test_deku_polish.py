@@ -25,6 +25,12 @@ import unittest
 
 TESTS_DIR = Path(__file__).resolve().parent
 ROOT = TESTS_DIR.parent
+
+
+def deku_flight_defines() -> str:
+    """The !DekuFlight_* tuning defines from Core/link.asm (the build defines them there)."""
+    lines = (ROOT / "Core/link.asm").read_text().splitlines()
+    return "\n".join(ln for ln in lines if ln.startswith("!DekuFlight_")) + "\n"
 for p in (TESTS_DIR, ROOT / "Scripts" / "Generate"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
@@ -88,7 +94,7 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     deku_mask_lines = (ROOT / "Masks/deku_mask.asm").read_text().splitlines()
     cut_idx = next(i for i, ln in enumerate(deku_mask_lines) if ln.strip().startswith("org $07A64B"))
     deku_b35_asm = folder / "deku_b35.asm"
-    deku_b35_asm.write_text("\n".join(deku_mask_lines[:cut_idx]) + "\n")
+    deku_b35_asm.write_text(deku_flight_defines() + "\n".join(deku_mask_lines[:cut_idx]) + "\n")
 
     # Minimal CheckIfPlayerIsOn matching Sprites/Objects/minecart.asm:1242 verbatim
     minecart_lines = (ROOT / "Sprites/Objects/minecart.asm").read_text().splitlines()
@@ -96,23 +102,26 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     chk_end = next(i for i in range(chk_start + 1, len(minecart_lines)) if minecart_lines[i].strip() == "}")
     check_on_src = "\n".join(minecart_lines[chk_start:chk_end + 1])
 
-    # Extract real Mask_LoadSp7PaletteTimed from Masks/mask_routines.asm
+    # Extract real Mask_LoadSp7PaletteTimed and DekuLink_SpinOrRecoil from Masks/mask_routines.asm
     mr_lines = (ROOT / "Masks/mask_routines.asm").read_text().splitlines()
-    mp_start = next(i for i, ln in enumerate(mr_lines) if ln.strip() == "Mask_LoadSp7PaletteTimed:")
-    mp_depth, mp_end = 0, mp_start
-    for i in range(mp_start, len(mr_lines)):
-        mp_depth += mr_lines[i].count("{") - mr_lines[i].count("}")
-        if "{" in mr_lines[i] and mp_depth > 0:
-            pass
-        if mp_depth == 0 and i > mp_start and "}" in mr_lines[i]:
-            mp_end = i
-            break
-    mask_pal_helper = "\n".join(mr_lines[mp_start:mp_end + 1])
+    def _extract_mr_block(label: str) -> str:
+        st = next(i for i, ln in enumerate(mr_lines) if ln.strip() == label)
+        dp, en = 0, st
+        for i in range(st, len(mr_lines)):
+            dp += mr_lines[i].count("{") - mr_lines[i].count("}")
+            if dp == 0 and i > st and "}" in mr_lines[i]:
+                en = i
+                break
+        return "\n".join(mr_lines[st:en + 1])
+
+    mask_pal_helper = _extract_mr_block("Mask_LoadSp7PaletteTimed:")
+    deku_spin_or_recoil = _extract_mr_block("DekuLink_SpinOrRecoil:")
 
     asm = folder / "deku_fixture.asm"
     asm.write_text(f"""lorom
 !DEBUG = 0
 !LOG_SPRITES = 0
+!DISABLE_ITEMS = 0
 !ENABLE_HORSE_FORM = 1
 !ENABLE_HORSE_PARK_ANYWHERE = 0
 !ENABLE_OCARINA_SONG_TINT = 0
@@ -279,6 +288,37 @@ LoadDayNightPaletteEffect:
   REP #$20 : PLA
   STA.l $7EC300, X
   RTL
+
+; Synthetic $0DA40B / $0DA435 pose capture targets for DekuLink_SpinOrRecoil tests
+DekuPose_OutY   = $7E1F10
+DekuPose_OutStep = $7E1F11
+DekuPose_Path   = $7E1F12 ; 1=$0DA40B (.spin), 2=$0DA435 (.pose)
+org $0DA40B
+  TYA : STA.l DekuPose_OutY
+  LDA.b $02 : STA.l DekuPose_OutStep
+  LDA.b #$01 : STA.l DekuPose_Path
+  RTL
+org $0DA435
+  TYA : STA.l DekuPose_OutY
+  LDA.b $02 : STA.l DekuPose_OutStep
+  LDA.b #$02 : STA.l DekuPose_Path
+  RTL
+
+; Moosh air/hover stubs if DekuLink_SpinOrRecoil takes Moosh branch
+Moosh_SelectAirPose:
+  LDY.b #$1C
+Moosh_SelectHoverFrame:
+  RTL
+
+; Cross-file labels referenced by Sprites/Objects/deku_leaf.asm
+RootNexus_Device_Long:
+RootNexus_Device_Prep:
+RocsCape_TryDekuFlowerUpdraft:
+  RTL
+
+; Bank $3A DekuLink_SpinOrRecoil slice
+org $3A8000
+{deku_spin_or_recoil}
 
 ; Bank $35: real Masks/deku_mask.asm Bank-$35 code + Data/graphics/items/deku_flower_wings.4bpp
 org $35F000
@@ -546,27 +586,28 @@ class DekuPolishTests(unittest.TestCase):
         # All 12 frames (6 Front/Back + 6 Side Profile) must be distinct
         frames = [raw[i * 128:(i + 1) * 128] for i in range(12)]
         self.assertEqual(len(set(frames)), 12)
-        # Front/Back frames (0..5): curved stem anchors in bottom-inner corner
+        # Front/Back frames (0..5): stem anchors down into Deku Link's raised red gloves
         # (cols 12..15, rows 10..15) while keeping face-clearance cols 14..15 clear on rows 0..7.
         for name, rows in wings_art.FRONT_FRAMES:
             grid = wings_art.parse_grid(name, rows)
             grip_pixels = sum(1 for r in range(10, 16) for c in range(12, 16) if grid[r][c] != 0)
-            self.assertGreaterEqual(grip_pixels, 8, f"{name}: missing bottom-inner stem grip pixels")
+            self.assertGreaterEqual(grip_pixels, 10, f"{name}: missing bottom-inner stem grip pixels")
             face_intrusions = sum(1 for r in range(0, 8) for c in range(14, 16) if grid[r][c] != 0)
             self.assertEqual(face_intrusions, 0, f"{name}: blossom intrudes into face-clearance cols 14..15")
-        # Side Profile frames (6..11): strictly ONE centered overhead flower (stem cols 6..9)
-        # and S5 Flap-Down leaves rows 13..15 clear so drooping petals never cover cap/eyes.
+        # Side Profile frames (6..11): strictly ONE centered overhead flower (stem cols 7..10 down to row 15)
+        # and S5 Flap-Down keeps Deku Link's snout/face cols 0..6 empty on rows 9..15.
         for name, rows in wings_art.SIDE_FRAMES:
             grid = wings_art.parse_grid(name, rows)
-            stem_pixels = sum(1 for r in range(9, 15) for c in range(6, 10) if grid[r][c] != 0)
-            self.assertGreaterEqual(stem_pixels, 10, f"{name}: missing centered overhead side stem pixels (cols 6..9)")
+            stem_pixels = sum(1 for r in range(9, 16) for c in range(7, 11) if grid[r][c] != 0)
+            self.assertGreaterEqual(stem_pixels, 12, f"{name}: missing centered overhead side stem pixels (cols 7..10)")
             if name == "side5_flap_down":
-                for r in range(13, 16):
-                    self.assertTrue(all(v == 0 for v in grid[r]), f"{name}: row {r} should stay clear above Deku Link's cap/eyes")
+                face_left = sum(1 for r in range(9, 16) for c in range(0, 7) if grid[r][c] != 0)
+                self.assertEqual(face_left, 0, f"{name}: drooping wing intrudes into snout/face cols 0..6 rows 9..15")
 
     def test_nmi_upload_fast_exits_when_not_deku_hovering(self):
         cases = [
             ("DekuFloating=0",     0, 0x01, 0x0A, 0x09),
+            ("Dropped freefall=3", 3, 0x01, 0x0A, 0x09),
             ("Human mask=0",       1, 0x00, 0x0A, 0x09),
             ("Zora mask=2",        1, 0x02, 0x0A, 0x09),
             ("Moosh mask=7",       1, 0x07, 0x0A, 0x09),
@@ -711,87 +752,89 @@ class DekuPolishTests(unittest.TestCase):
                 self.assertEqual(fx.cpu.y, 0x5566)
 
     def test_wings_draw_hover_oam_overhead_all_4_dirs_single_side_and_2phase_flap(self):
-        # Per-facing overhead Deku Flower-Leaf layout:
-        #   - Up/Down:    2 OAM slots (8 B) — symmetric twin flowers at dx=+-13, hand-anchored (dy=-7/-6)
-        #   - Left/Right: 1 OAM slot  (4 B) — ONE single centered flower at dx=0, dy=-9
+        # Per-facing hand-anchored Deku Flower-Leaf layout:
+        #   - Up/Down:    2 OAM slots (8 B) — symmetric twin flowers at dx=+-13, dy=-5 (gloves Y=9..10)
+        #   - Left/Right: 1 OAM slot  (4 B) — ONE single centered flower at dx=0, dy=-8 (above cap crown)
         front_back = [
-            ("Up",   0x00, -13, -7, 0x2E, +13, -7, 0x6E),
-            ("Down", 0x02, -13, -6, 0x2E, +13, -6, 0x6E),
+            ("Up",   0x00, -13, -5, 0x2E, +13, -5, 0x6E),
+            ("Down", 0x02, -13, -5, 0x2E, +13, -5, 0x6E),
         ]
         side_single = [
-            ("Left",  0x04, 0, -9, 0x2E),
-            ("Right", 0x06, 0, -9, 0x6E),
+            ("Left",  0x04, 0, -8, 0x2E),
+            ("Right", 0x06, 0, -8, 0x6E),
         ]
-        # Phase 1: FallTimer = $C0, $1A = $08 (bob index 1 -> -1px), SX = 128, SY_air = 94
-        for name, dval, dx0, dy0, attr0, dx1, dy1, attr1 in front_back:
-            with self.subTest(phase=1, dir=name):
-                fx = self.make_fx()
-                fx.ram[0x10] = 0x09
-                fx.ram[0x11] = 0x00
-                fx.ram[0x22] = 0x80; fx.ram[0x23] = 0x01  # LinkX = $0180
-                fx.ram[0x20] = 0x70; fx.ram[0x21] = 0x01  # LinkY = $0170
-                fx.ram[0xE2] = 0x00; fx.ram[0xE3] = 0x01  # CamX  = $0100 -> SX = 128
-                fx.ram[0xE8] = 0x00; fx.ram[0xE9] = 0x01  # CamY  = $0100 -> SY = 112
-                fx.ram[0x24] = 0x12; fx.ram[0x25] = 0x00  # AirZ  = 18 -> SY_air = 94
-                fx.ram[0x2F] = dval
-                fx.ram[0x5C] = 0xC0                       # Phase 1 steady levitation
-                fx.ram[0xEE] = 0x00                       # prio $20
-                fx.ram[0x1A] = 0x08                       # bob index 1 -> -1 px
-                canary = bytes(range(0xA0, 0xB0))
-                fx.ram[0x00:0x10] = canary
+        # Phase 1: FallTimer = $C0; test both carry_dy=0 ($1A=$00) and carry_dy=+1 ($1A=$08)
+        for fc, exp_carry_dy in ((0x00, 0), (0x08, 1)):
+            for name, dval, dx0, dy0, attr0, dx1, dy1, attr1 in front_back:
+                with self.subTest(phase=1, fc=fc, dir=name):
+                    fx = self.make_fx()
+                    fx.ram[0x10] = 0x09
+                    fx.ram[0x11] = 0x00
+                    fx.ram[0x22] = 0x80; fx.ram[0x23] = 0x01  # LinkX = $0180
+                    fx.ram[0x20] = 0x70; fx.ram[0x21] = 0x01  # LinkY = $0170
+                    fx.ram[0xE2] = 0x00; fx.ram[0xE3] = 0x01  # CamX  = $0100 -> SX = 128
+                    fx.ram[0xE8] = 0x00; fx.ram[0xE9] = 0x01  # CamY  = $0100 -> SY = 112
+                    fx.ram[0x24] = 0x12; fx.ram[0x25] = 0x00  # AirZ  = 18 -> SY_air = 94
+                    fx.ram[0x2F] = dval
+                    fx.ram[0x5C] = 0xC0                       # Phase 1 steady levitation
+                    fx.ram[0xEE] = 0x00                       # prio $20
+                    fx.ram[0x1A] = fc                         # ($1A >> 3) & 1 -> carry_dy
+                    canary = bytes(range(0xA0, 0xB0))
+                    fx.ram[0x00:0x10] = canary
 
-                fx.run_jsl("DekuWings_DrawHoverOam", x=0x33, y=0x05, db=0x0D, mf=True, xf=True)
+                    fx.run_jsl("DekuWings_DrawHoverOam", x=0x33, y=0x05, db=0x0D, mf=True, xf=True)
 
-                self.assertEqual(bytes(fx.ram[0x00:0x10]), canary)
-                self.assertEqual(fx.cpu.db, 0x0D)
-                self.assertEqual(fx.cpu.x, 0x33)
-                self.assertEqual(fx.cpu.y, 0x05)
-                self.assertEqual(len(fx.oam_allocs), 1)
-                region, size, low_addr, hi_addr = fx.oam_allocs[0]
-                self.assertEqual((region, size), ("C", 8))
-                slots = fx.read_oam_slots(low_addr, hi_addr, 2)
-                self.assertEqual(slots[0], (128 + dx0, 94 + dy0 - 1, 0x07, attr0, 0x02))
-                self.assertEqual(slots[1], (128 + dx1, 94 + dy1 - 1, 0x07, attr1, 0x02))
+                    self.assertEqual(bytes(fx.ram[0x00:0x10]), canary)
+                    self.assertEqual(fx.cpu.db, 0x0D)
+                    self.assertEqual(fx.cpu.x, 0x33)
+                    self.assertEqual(fx.cpu.y, 0x05)
+                    self.assertEqual(len(fx.oam_allocs), 1)
+                    region, size, low_addr, hi_addr = fx.oam_allocs[0]
+                    self.assertEqual((region, size), ("C", 8))
+                    slots = fx.read_oam_slots(low_addr, hi_addr, 2)
+                    self.assertEqual(slots[0], (128 + dx0, 94 + dy0 + exp_carry_dy, 0x07, attr0, 0x02))
+                    self.assertEqual(slots[1], (128 + dx1, 94 + dy1 + exp_carry_dy, 0x07, attr1, 0x02))
 
-        for name, dval, dx0, dy0, attr0 in side_single:
-            with self.subTest(phase=1, dir=name):
-                fx = self.make_fx()
-                fx.ram[0x10] = 0x09
-                fx.ram[0x11] = 0x00
-                fx.ram[0x22] = 0x80; fx.ram[0x23] = 0x01
-                fx.ram[0x20] = 0x70; fx.ram[0x21] = 0x01
-                fx.ram[0xE2] = 0x00; fx.ram[0xE3] = 0x01
-                fx.ram[0xE8] = 0x00; fx.ram[0xE9] = 0x01
-                fx.ram[0x24] = 0x12; fx.ram[0x25] = 0x00
-                fx.ram[0x2F] = dval
-                fx.ram[0x5C] = 0xC0
-                fx.ram[0xEE] = 0x00
-                fx.ram[0x1A] = 0x08
-                canary = bytes(range(0xA0, 0xB0))
-                fx.ram[0x00:0x10] = canary
+            for name, dval, dx0, dy0, attr0 in side_single:
+                with self.subTest(phase=1, fc=fc, dir=name):
+                    fx = self.make_fx()
+                    fx.ram[0x10] = 0x09
+                    fx.ram[0x11] = 0x00
+                    fx.ram[0x22] = 0x80; fx.ram[0x23] = 0x01
+                    fx.ram[0x20] = 0x70; fx.ram[0x21] = 0x01
+                    fx.ram[0xE2] = 0x00; fx.ram[0xE3] = 0x01
+                    fx.ram[0xE8] = 0x00; fx.ram[0xE9] = 0x01
+                    fx.ram[0x24] = 0x12; fx.ram[0x25] = 0x00
+                    fx.ram[0x2F] = dval
+                    fx.ram[0x5C] = 0xC0
+                    fx.ram[0xEE] = 0x00
+                    fx.ram[0x1A] = fc
+                    canary = bytes(range(0xA0, 0xB0))
+                    fx.ram[0x00:0x10] = canary
 
-                fx.run_jsl("DekuWings_DrawHoverOam", x=0x33, y=0x05, db=0x0D, mf=True, xf=True)
+                    fx.run_jsl("DekuWings_DrawHoverOam", x=0x33, y=0x05, db=0x0D, mf=True, xf=True)
 
-                self.assertEqual(bytes(fx.ram[0x00:0x10]), canary)
-                self.assertEqual(fx.cpu.db, 0x0D)
-                self.assertEqual(fx.cpu.x, 0x33)
-                self.assertEqual(fx.cpu.y, 0x05)
-                self.assertEqual(len(fx.oam_allocs), 1)
-                region, size, low_addr, hi_addr = fx.oam_allocs[0]
-                self.assertEqual((region, size), ("C", 4))  # strictly 1 OAM slot!
-                slots = fx.read_oam_slots(low_addr, hi_addr, 1)
-                self.assertEqual(slots[0], (128 + dx0, 94 + dy0 - 1, 0x07, attr0, 0x02))
+                    self.assertEqual(bytes(fx.ram[0x00:0x10]), canary)
+                    self.assertEqual(fx.cpu.db, 0x0D)
+                    self.assertEqual(fx.cpu.x, 0x33)
+                    self.assertEqual(fx.cpu.y, 0x05)
+                    self.assertEqual(len(fx.oam_allocs), 1)
+                    region, size, low_addr, hi_addr = fx.oam_allocs[0]
+                    self.assertEqual((region, size), ("C", 4))  # strictly 1 OAM slot!
+                    slots = fx.read_oam_slots(low_addr, hi_addr, 1)
+                    self.assertEqual(slots[0], (128 + dx0, 94 + dy0 + exp_carry_dy, 0x07, attr0, 0x02))
 
-        # Phase 2a ($38) & Phase 2b ($14): Flap-Up (-2px Y) vs Flap-Down (+2px Y)
-        # Front/Back splay +-1px on Flap-Down; Side stays centered (dx=0, 1 OAM slot)!
+        # Phase 2a ($38) & Phase 2b ($14): compact Flap-Up (-1px) / Flap-Down (+1px) + carry_dy
+        # Plus Phase 2b +-1px horizontal shudder (-1 if $1A&1==0, +1 if $1A&1==1), no splay!
         flap_cases = [
-            ("2a_up",   0x38, 0x00, -2, False),
-            ("2a_down", 0x38, 0x04, +2, True),
-            ("2b_up",   0x14, 0x00, -2, False),
-            ("2b_down", 0x14, 0x02, +2, True),
+            ("2a_up",      0x38, 0x00, -1, 0,  0),
+            ("2a_down",    0x38, 0x04, +1, 0,  0),
+            ("2b_up_shL",  0x14, 0x00, -1, 0, -1),
+            ("2b_dn_shR",  0x14, 0x03, +1, 0, +1),
+            ("2b_up_c1",   0x14, 0x04, -1, 1, -1),
         ]
-        for dname, dval, dy0 in (("Up", 0x00, -7), ("Down", 0x02, -6)):
-            for label, ft, fc, bob_y, is_down in flap_cases:
+        for dname, dval, dy0 in (("Up", 0x00, -5), ("Down", 0x02, -5)):
+            for label, ft, fc, bob_y, carry_dy, shx in flap_cases:
                 with self.subTest(dir=dname, flap=label):
                     fx = self.make_fx()
                     fx.ram[0x10] = 0x09
@@ -807,12 +850,11 @@ class DekuPolishTests(unittest.TestCase):
                     region, size, low_addr, hi_addr = fx.oam_allocs[0]
                     self.assertEqual((region, size), ("C", 8))
                     slots = fx.read_oam_slots(low_addr, hi_addr, 2)
-                    dx = 14 if is_down else 13
-                    self.assertEqual(slots[0], (128 - dx, 94 + dy0 + bob_y, 0x07, 0x2E, 0x02))
-                    self.assertEqual(slots[1], (128 + dx, 94 + dy0 + bob_y, 0x07, 0x6E, 0x02))
+                    self.assertEqual(slots[0], (128 + shx - 13, 94 + dy0 + bob_y + carry_dy, 0x07, 0x2E, 0x02))
+                    self.assertEqual(slots[1], (128 + shx + 13, 94 + dy0 + bob_y + carry_dy, 0x07, 0x6E, 0x02))
 
         for dname, dval, attr0 in (("Left", 0x04, 0x2E), ("Right", 0x06, 0x6E)):
-            for label, ft, fc, bob_y, _ in flap_cases:
+            for label, ft, fc, bob_y, carry_dy, shx in flap_cases:
                 with self.subTest(dir=dname, flap=label):
                     fx = self.make_fx()
                     fx.ram[0x10] = 0x09
@@ -828,7 +870,42 @@ class DekuPolishTests(unittest.TestCase):
                     region, size, low_addr, hi_addr = fx.oam_allocs[0]
                     self.assertEqual((region, size), ("C", 4))
                     slots = fx.read_oam_slots(low_addr, hi_addr, 1)
-                    self.assertEqual(slots[0], (128, 94 - 9 + bob_y, 0x07, attr0, 0x02))
+                    self.assertEqual(slots[0], (128 + shx, 94 - 8 + bob_y + carry_dy, 0x07, attr0, 0x02))
+
+    def test_deku_spin_or_recoil_raises_arms_0d_carrying_and_recoil_on_drop(self):
+        # 1. Hovering ($70=$01): draws twin wings, sets Y=$0D (Carrying) and step [0,1,0,4] in $02!
+        step_table = (0x00, 0x01, 0x00, 0x04)
+        for ft, shift, mode in ((0xC0, 3, "Phase1"), (0x14, 2, "Phase2b_fast")):
+            for idx in range(4):
+                with self.subTest(mode=mode, idx=idx):
+                    fx = self.make_fx()
+                    fx.ram[0x10] = 0x09
+                    fx.ram[0x70] = 0x01
+                    fx.ram[0x02B2] = 0x01
+                    fx.ram[0x5C] = ft
+                    fx.ram[0x1A] = idx << shift
+                    fx.ram[0x2F] = 0x02
+                    fx.ram[0x22] = 0x80; fx.ram[0x20] = 0x70; fx.ram[0x24] = 0x16
+                    fx.run_jsl("DekuLink_SpinOrRecoil", db=0x0D, mf=True, xf=True)
+                    self.assertEqual(fx.ram[0x1F10], 0x0D, "Hovering Deku must use raised-arms $0D Carrying pose")
+                    self.assertEqual(fx.ram[0x1F11], step_table[idx], "0D Carrying step must track [0,1,0,4]")
+                    self.assertEqual(fx.ram[0x1F12], 0x02, "Must jump to $0DA435")
+                    self.assertEqual(len(fx.oam_allocs), 1, "Must also render DekuWings_DrawHoverOam")
+
+        # 2. Launch rise ($70=$02): uses Y=$0D step 0 + wings
+        fx_l = self.make_fx()
+        fx_l.ram[0x10] = 0x09; fx_l.ram[0x70] = 0x02; fx_l.ram[0x02B2] = 0x01; fx_l.ram[0x1A] = 0x0C
+        fx_l.ram[0x22] = 0x80; fx_l.ram[0x20] = 0x70
+        fx_l.run_jsl("DekuLink_SpinOrRecoil", db=0x0D)
+        self.assertEqual((fx_l.ram[0x1F10], fx_l.ram[0x1F11], len(fx_l.oam_allocs)), (0x0D, 0x00, 1))
+
+        # 3. Dropped freefall ($70=$03): NO wings drawn, startled Y=$05 Recoil with $02=0!
+        fx_d = self.make_fx()
+        fx_d.ram[0x10] = 0x09; fx_d.ram[0x70] = 0x03; fx_d.ram[0x02B2] = 0x01; fx_d.ram[0x02] = 0x04
+        fx_d.run_jsl("DekuLink_SpinOrRecoil", db=0x0D)
+        self.assertEqual(fx_d.ram[0x1F10], 0x05, "Freefall drop ($70=$03) must switch to $05 Recoil pose")
+        self.assertEqual(fx_d.ram[0x1F11], 0x00, "Drop recoil must zero $02 step")
+        self.assertEqual(fx_d.oam_allocs, [], "Freefall drop must not emit overhead propeller wings")
 
     def test_wings_draw_hover_oam_hidden_and_left_edge_clip(self):
         # Hidden via $4B=$0C or $55=1 -> zero OAM allocated
@@ -851,19 +928,20 @@ class DekuPolishTests(unittest.TestCase):
         self.assertEqual((slots[0][0], slots[0][4]), (0xF7, 0x03))  # X=-9 with X-msb=1
         self.assertEqual((slots[1][0], slots[1][4]), (17, 0x02))
 
-        # Full off-left clip: Down + Flap-Down (dx0=-14, dx1=+14); SX=-4 -> Left X=-18 (clipped!), Right X=-4+14=10
+        # Full off-left clip: Down + Phase 2b shudder_x=+1 ($1A=$02->0, wait $1A=$03->shudder=+1);
+        # Test $1A=$00 (shudder=-1): SX=-4 -> -4 - 1 - 13 = -18 (clipped!), Right X=-4 - 1 + 13 = 8
         fx2 = self.make_fx()
         fx2.ram[0x10] = 0x09
         fx2.ram[0x2F] = 0x02
         fx2.ram[0x5C] = 0x14
-        fx2.ram[0x1A] = 0x02  # Flap-Down (spread=1 -> dx0=-14, dx1=+14)
+        fx2.ram[0x1A] = 0x00  # Phase 2b shudder_x=-1 -> dx0=-14, dx1=+12
         fx2.ram[0x22] = 0xFC; fx2.ram[0x23] = 0xFF  # LinkSX = -4 -> Left X = -18 (clipped!)
         fx2.ram[0x20] = 0x50; fx2.ram[0x24] = 0x10
         fx2.run_jsl("DekuWings_DrawHoverOam", db=0x0D)
         _, _, low2, hi2 = fx2.oam_allocs[0]
         slots2 = fx2.read_oam_slots(low2, hi2, 2)
         self.assertEqual(slots2[0][1], 0xF0)        # Left wing cleanly clipped offscreen
-        self.assertEqual((slots2[1][0], slots2[1][4]), (10, 0x02))  # Right wing at -4 + 14 = 10
+        self.assertEqual((slots2[1][0], slots2[1][4]), (8, 0x02))  # Right wing at -4 - 1 + 13 = 8
 
         # Side Right smooth partial left-edge clip (1 slot): SX=-4 -> X=-4 ($FC, hi=$03)
         fx3 = self.make_fx()
@@ -947,8 +1025,8 @@ class DekuPolishTests(unittest.TestCase):
         # 5. During launch rise (DekuFloating=$02), DekuWings_DrawHoverOam renders overhead spinning
         #    petals cleanly across rising AirZ ($00, $0C, $18, even with $25=$FF!) & FallTimer=0!
         for dval, dy0, exp_slots in (
-            (0x02, -6, 2),  # Down: twin overhead flowers at dx=-13/+13
-            (0x04, -9, 1),  # Left: single centered overhead flower at dx=0
+            (0x02, -5, 2),  # Down: twin overhead flowers at dx=-13/+13, dy=-5
+            (0x04, -8, 1),  # Left: single centered overhead flower at dx=0, dy=-8
         ):
             for air_z, z_hi in ((0x00, 0x00), (0x0C, 0xFF), (0x18, 0x00)):
                 with self.subTest(launch_oam_dir=dval, air_z=air_z, z_hi=z_hi):

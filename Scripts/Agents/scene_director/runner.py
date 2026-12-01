@@ -30,7 +30,9 @@ from pathlib import Path
 from fractions import Fraction
 from types import SimpleNamespace
 
-from . import checkpoints, detectors, pathfind
+from dataclasses import replace
+
+from . import checkpoints, detectors, pathfind, promo
 from .scenefile import Scene, SceneError, load_fixture
 
 REPO = Path(__file__).resolve().parents[3]
@@ -105,6 +107,62 @@ class SceneSession(native.Fixture):
         self.trace: list[dict] = []
         self.result.update(checks=[], steps=[], walks=[])
         self.log = log_path.open("w")
+        self.promo = promo.PromoConfig()
+        self.pstats = promo.PromoStats()
+        self.need_foes = False
+        self.foes: list = []
+        self.work = log_path.parent
+        self.scene_records = False
+
+    def _promo_pre_frame(self):
+        """Promo staging pokes before each frame (no readback: they run every frame)."""
+        cfg = self.promo
+        if cfg.invincible:
+            self.b.write_memory(promo.INVULN, 1)
+        if cfg.refill_hp or cfg.refill_magic:
+            save = self.block(promo.HP_MAX, 3)  # $7EF36C max, $7EF36D hp, $7EF36E magic
+            if cfg.refill_hp and save[1] < save[0]:
+                self.b.write_memory(promo.HP, save[0])
+            if cfg.refill_magic and save[2] < 0x80:
+                self.b.write_memory(promo.MAGIC, 0x80)
+
+    def read_foes(self, cfg=None):
+        self.foes = promo.parse_foes(self.block(promo.SPRITE_BASE, promo.SPRITE_LEN), cfg or self.promo)
+        return self.foes
+
+    def _promo_post_frame(self, s):
+        cfg, st = self.promo, self.pstats
+        if self.scene_records and self.recorder is None:
+            return  # framing is judged on the recorded take only
+        st.frames += 1
+        if not promo.in_safe_area(s["sx"], s["sy"], cfg.safe_area):
+            st.offscreen_frames += 1
+            if st.first_offscreen is None:
+                st.first_offscreen = {"frame": s["frame"], "phase": self.phase,
+                                      "sx": promo.signed16(s["sx"]), "sy": promo.signed16(s["sy"])}
+        if self.need_foes or cfg.foe_buffer:
+            foes = self.read_foes()
+            near = promo.nearest(foes, s["x"], s["y"])
+            if near is not None:
+                d = promo.distance(near, s["x"], s["y"])
+                st.min_foe_distance = d if st.min_foe_distance is None else min(st.min_foe_distance, d)
+                if cfg.foe_buffer and d < cfg.foe_buffer:
+                    st.crowded_frames += 1
+        st.hp_low = s["hp"] if st.hp_low is None else min(st.hp_low, s["hp"])
+
+    def still(self, name):
+        shot = self.b.screenshot()
+        require(shot, f"SCREENSHOT failed for still {name}")
+        folder = self.work / "stills"
+        folder.mkdir(exist_ok=True)
+        path = folder / f"{len(self.pstats.stills):02d}-{name}.png"
+        path.write_bytes(shot)
+        self.pstats.stills.append({"name": name, "path": str(path), "frame": self.frame_count,
+                                   "phase": self.phase, "sx": promo.signed16(self.last["sx"]),
+                                   "sy": promo.signed16(self.last["sy"]),
+                                   "in_safe_area": promo.in_safe_area(self.last["sx"], self.last["sy"],
+                                                                      self.promo.safe_area)})
+        return path
 
     def r8(self, address):
         return self.block(address, 1)[0]
@@ -123,6 +181,7 @@ class SceneSession(native.Fixture):
                      "x": word(0x22), "y": word(0x20), "lx": word(0x22) - bx, "ly": word(0x20) - by,
                      "layer": low[0xEE], "dir": low[0x2F], "mounted": low[0x35], "hp": save[0],
                      "frame": self.frame_count or 0}
+        self.last["sx"], self.last["sy"] = promo.screen_pos(low)
         return self.last
 
     def chunk(self):
@@ -134,6 +193,7 @@ class SceneSession(native.Fixture):
             frames = 1  # one PNG per emulated frame; callers count self.last_advance
         info = self.check_owner()
         require(self.paused(), "FRAME requires paused owned CPU")
+        self._promo_pre_frame()
         self.input(button)
         before = native.number(info["frameCount"])
         try:
@@ -153,6 +213,8 @@ class SceneSession(native.Fixture):
         if self.recorder is not None:
             self.recorder.capture(self.b, after)
         s = self.snap()
+        if self.promo.active or self.need_foes:
+            self._promo_post_frame(s)
         row = {"phase": self.phase, "button": button, "frames": frames, **s}
         self.trace.append({
             "phase": self.phase,
@@ -174,7 +236,11 @@ class SceneSession(native.Fixture):
             spent += self.last_advance
 
     def names(self):
-        return dict(self.last)
+        names = dict(self.last)
+        foes = self.read_foes()
+        near = promo.nearest(foes, names["x"], names["y"])
+        names.update(foes=len(foes), near=999 if near is None else promo.distance(near, names["x"], names["y"]))
+        return names
 
     def evaluate(self, expr):
         return expr.evaluate(self.read, self.names())
@@ -284,16 +350,7 @@ def _connect(m: PrivateMesen):
         time.sleep(0.1)
     else:
         raise RuntimeError("ROM identity did not settle")
-    bridge.pause()
-    for _ in range(100):
-        state = bridge.send_command("STATE").get("data", {})
-        if isinstance(state, str):
-            state = json.loads(state)
-        if state.get("paused"):
-            break
-        time.sleep(0.02)
-    else:
-        raise RuntimeError("pause did not settle")
+    _pause_settled(bridge)
     for _ in range(50):
         if bridge.send_command("INPUT", {"buttons": "", "frames": "0", "player": "0"}).get("success"):
             break
@@ -619,10 +676,81 @@ def _walk_to(s: SceneSession, step):
                           f"target ({a['x']}, {a['y']}); nearest free node was used")
 
 
+def _walk_path(s: SceneSession, step):
+    for i, point in enumerate(step.args["points"]):
+        sub = SimpleNamespace(args=point["walk"], index=step.index,
+                              label=lambda i=i: f"{step.label()} point {i}")
+        _walk_to(s, sub)
+        if point["face"]:
+            s.advance(DIRECTION_BUTTON[point["face"]], 1)
+            s.neutral(2)
+        if point["hold"]:
+            s.hold("", point["hold"])
+        if point["snap"]:
+            s.still(point["snap"])
+
+
+DIRECTION_BUTTON = {"up": "Up", "down": "Down", "left": "Left", "right": "Right"}
+
+
+def _fight(s: SceneSession, step):
+    """Enemy-aware take: promo.decide() each tick, 4-frame moves, swings in range."""
+    a = step.args
+    plan = promo.FightPlan(standoff=a["standoff"], reach=a["reach"], align=a["align"], retreat=a["retreat"])
+    cfg = replace(s.promo, only=a["only"] or s.promo.only)
+    start = s.frame_count or 0
+    attacks, stuck, ticks = 0, 0, {"idle": 0, "move": 0, "attack": 0, "retreat": 0, "sidestep": 0}
+    hits, last_hp = 0, {}
+    s.need_foes = True
+    try:
+        while (s.frame_count or 0) - start < a["frames"]:
+            if a["until"] is not None and s.evaluate(a["until"]):
+                break
+            foes = s.read_foes(cfg)
+            for foe in foes:
+                if foe.slot in last_hp and foe.hp < last_hp[foe.slot]:
+                    hits += 1
+                last_hp[foe.slot] = foe.hp
+            if not foes and a["until"] is None:
+                break
+            x, y = s.last["x"], s.last["y"]
+            target = promo.nearest(foes, x, y)
+            action, buttons = promo.decide(target, x, y, plan, stuck)
+            ticks[action] += 1
+            if action == "attack":
+                s.advance(buttons[0], 1)
+                if a["charge"]:
+                    s.hold(a["attack"], a["charge"])
+                else:
+                    s.hold(a["attack"], a["swing_frames"])
+                s.neutral(max(1, a["recover"]))
+                attacks += 1
+                stuck = 0
+            elif action == "idle":
+                s.neutral(4)
+            else:
+                s.hold(",".join(buttons), 12 if action == "sidestep" else 4)
+                moved = (s.last["x"], s.last["y"]) != (x, y)
+                stuck = 0 if (moved or action == "sidestep") else stuck + 1
+    finally:
+        s.need_foes = bool(s.promo.foe_buffer)
+    report = {"step": step.index, "attacks": attacks, "foe_hp_drops": hits, "ticks": ticks,
+              "frames": (s.frame_count or 0) - start, "foes_left": len(s.foes)}
+    s.result.setdefault("fights", []).append(report)
+    if attacks < a["min_attacks"]:
+        raise SceneFailed(f"{step.label()}: {attacks} attacks, wanted at least {a['min_attacks']} ({report})")
+
+
 def _run_step(s: SceneSession, step):
     a = step.args
     if step.kind == "walk_to":
         _walk_to(s, step)
+    elif step.kind == "walk_path":
+        _walk_path(s, step)
+    elif step.kind == "fight":
+        _fight(s, step)
+    elif step.kind == "snap":
+        s.still(a["name"])
     elif step.kind == "face":
         # One frame turns Link ($2F) and moves him at most ~2 px; two frames moved 4 px live.
         s.advance(a["button"], 1)
@@ -662,6 +790,19 @@ def _run_step(s: SceneSession, step):
         raise SceneError(f"{step.label()}: unexpected step")
 
 
+def _pause_settled(bridge) -> None:
+    """Pause and wait until Mesen reports paused (a bare PAUSE can race FRAME)."""
+    bridge.pause()
+    for _ in range(100):
+        state = bridge.send_command("STATE").get("data", {})
+        if isinstance(state, str):
+            state = json.loads(state)
+        if state.get("paused"):
+            return
+        time.sleep(0.02)
+    raise RuntimeError("pause did not settle")
+
+
 def _load_heavy_lock():
     agents_dir = str(REPO / "Scripts" / "Agents")
     if agents_dir not in sys.path:
@@ -670,19 +811,51 @@ def _load_heavy_lock():
     return heavy_lock
 
 
-def _acquire_lane_lock(owner: str, purpose: str, lane: str):
+class RunCapExceeded(BaseException):
+    """The lane's run cap ran out. BaseException so a step's `except Exception`
+    cannot swallow it; the caller's finally stops this run's Mesen and releases."""
+
+
+def _acquire_lane_lock(owner: str, purpose: str, lane: str, wait: float = 0,
+                       max_run: float | None = None, log=None):
+    """Wait in line for `lane`, then arm the lane's run cap on this process.
+    Returns (heavy_lock, token, slot, disarm); call disarm() first in the finally."""
     heavy_lock = _load_heavy_lock()
-    token = heavy_lock.acquire(owner, purpose, pid=os.getpid(), wait=0, lane=lane)
+    cap, note = heavy_lock.run_cap(lane, 0, max_run)
+    token = heavy_lock.acquire(owner, purpose, pid=os.getpid(), wait=wait, poll=heavy_lock.QUEUE_POLL,
+                               lane=lane, log=log, max_run=cap if cap > 0 else None)
     if token is None:
         raise LockBusyError(
             f"{lane} lock is busy; not starting Mesen "
-            f"(python3 Scripts/Agents/heavy_lock.py status --lane {lane})"
+            f"(python3 Scripts/Agents/heavy_lock.py queue --lane {lane})"
         )
     slot = next(
         p for p in heavy_lock.slot_paths(lane=lane)
         if (heavy_lock.read_owner(p) or {}).get("token") == token
     )
-    return heavy_lock, token, slot
+    return heavy_lock, token, slot, _arm_run_cap(cap, lane, note, log)
+
+
+def _arm_run_cap(cap: float, lane: str, note: str | None, log):
+    """SIGALRM after `cap` seconds raises RunCapExceeded in this (main) thread."""
+    import threading
+    if cap <= 0 or threading.current_thread() is not threading.main_thread():
+        return lambda: None
+    if note and log:
+        log(note)
+
+    def expire(_signum, _frame):
+        if log:
+            log(f"run cap {cap:g}s reached: stopping this run's Mesen and releasing the {lane} lock")
+        raise RunCapExceeded(f"{lane} run cap {cap:g}s reached")
+
+    saved = signal.signal(signal.SIGALRM, expire)
+    signal.setitimer(signal.ITIMER_REAL, cap)
+
+    def disarm():
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, saved)
+    return disarm
 
 
 def _wram_sha256(session: SceneSession) -> str:
@@ -825,6 +998,9 @@ def _execute_scene(
         session = SceneSession(args, bridge, work / "frames.jsonl")
         session.pending_recorder = None
         session.watch = scene.watch or {}
+        session.promo = scene.promo or promo.PromoConfig()
+        session.need_foes = bool(session.promo.foe_buffer)
+        session.scene_records = scene.uses_record()
         if record is not None or scene.uses_record():
             mp4 = Path(record).resolve() if record is not None else work / f"{scene.name}.mp4"
             session.pending_recorder = Recorder(work, mp4)
@@ -832,7 +1008,7 @@ def _execute_scene(
 
         if "state" in load.args:
             require(bridge.load_state(path=str(load.args["state"])), f"load_state failed: {load.args['state']}")
-            bridge.pause()
+            _pause_settled(bridge)
             session.snap()
             result["boot_mode"] = "load_state"
             _apply_fixtures(session, load.args["fixtures"])
@@ -924,6 +1100,12 @@ def _execute_scene(
             session.recorder.stop(session)
             session.recorder = None
 
+        result["promo"] = session.pstats.report()
+        limit = session.promo.max_offscreen_frames
+        if limit is not None and session.pstats.offscreen_frames > limit:
+            raise SceneFailed(f"promo: Link left the safe area {session.promo.safe_area} for "
+                              f"{session.pstats.offscreen_frames} frames (limit {limit}); first "
+                              f"{session.pstats.first_offscreen}")
         wram_hex = _wram_sha256(session)
         shot = bridge.screenshot()
         if shot:
@@ -952,7 +1134,9 @@ def _execute_scene(
                 steps=session.result["steps"],
                 walks=session.result["walks"],
                 writes=session.result["writes"],
+                fights=session.result.get("fights", []),
             )
+            result.setdefault("promo", session.pstats.report())
             try:
                 session.input("")
             except BaseException:  # noqa: BLE001 - cleanup must continue
@@ -976,6 +1160,8 @@ def run_scene(
     *,
     lane: str = "mesen",
     detectors: bool = False,
+    wait: float = 0,
+    max_run: float | None = None,
 ):
     """Run `scene` on a copy of `rom`. Returns the result dict; raises SceneFailed on a failed check."""
     load = scene.load
@@ -987,7 +1173,8 @@ def run_scene(
     work = Path(out).resolve() if out else Path(tempfile.mkdtemp(prefix=f"oos-scene-{scene.name}-"))
     work.mkdir(parents=True, exist_ok=True)
     owner = f"scene-director-{os.getpid()}"
-    heavy_lock, token, slot = _acquire_lane_lock(owner, f"scene {scene.name}", lane)
+    heavy_lock, token, slot, disarm = _acquire_lane_lock(owner, f"scene {scene.name}", lane,
+                                                         wait=wait, max_run=max_run, log=log)
     mesen = None
     try:
         mesen = PrivateMesen(rom, work, load.args.get("srm"), owner)
@@ -1011,9 +1198,12 @@ def run_scene(
             log=log,
         )
     finally:
-        if mesen is not None:
-            mesen.stop()
-        heavy_lock.release(token, lane=lane)
+        disarm()
+        try:
+            if mesen is not None:
+                mesen.stop()
+        finally:
+            heavy_lock.release(token, lane=lane)
 
 
 def run_batch(
@@ -1025,6 +1215,8 @@ def run_batch(
     out: Path | None = None,
     lane: str = "mesen",
     log=print,
+    wait: float = 0,
+    max_run: float | None = None,
 ) -> dict:
     """Run multiple scenes against ONE persistent headless Mesen2 session under one lock lease."""
     if not scenes:
@@ -1040,7 +1232,8 @@ def run_batch(
     bank = checkpoints.CheckpointBank(Path(checkpoints_dir).resolve()) if checkpoints_dir is not None else None
 
     owner = f"scene-batch-{os.getpid()}"
-    heavy_lock, token, slot = _acquire_lane_lock(owner, f"scene-batch ({len(scenes)} scenes)", lane)
+    heavy_lock, token, slot, disarm = _acquire_lane_lock(owner, f"scene-batch ({len(scenes)} scenes)", lane,
+                                                         wait=wait, max_run=max_run, log=log)
     mesen = None
     batch_t0 = time.monotonic()
     per_scene: list[dict] = []
@@ -1126,6 +1319,9 @@ def run_batch(
         (work / "batch_result.json").write_text(json.dumps(batch_result, indent=2, default=str) + "\n")
         return batch_result
     finally:
-        if mesen is not None:
-            mesen.stop()
-        heavy_lock.release(token, lane=lane)
+        disarm()
+        try:
+            if mesen is not None:
+                mesen.stop()
+        finally:
+            heavy_lock.release(token, lane=lane)

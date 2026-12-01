@@ -448,7 +448,7 @@ Bank2B_EndMarker:
         for meat, cleared, accepted, expected, held in (
             (5, False, True, 0x1B1, False),
             (0, True, True, 0x225, False),
-            (4, True, True, 0x225, False),
+            (4, True, True, 0x1E0, False),
             (5, True, False, 0x226, False),
             (5, True, True, 0x226, True),
             (7, True, True, 0x226, True),

@@ -18,7 +18,8 @@ from campaign_harbor import harbor_passage
 from campaign_intro import DOCKS, DOCKS_ROUTE_ROMS, HARBOR_R7_ROMS, UPPER_CABIN, WEST_ROOM, east_rail, village_passage
 from campaign_maku import BRIEFING_SETTLE_FRAMES, maku_briefing
 from campaign_origins import (
-    origins_approach, origins_exit, origins_forest, origins_forest_owl, origins_pearl, origins_sword_return,
+    GIRL_MAKU_PEARL_ROMS, forest_sword_minish, girl_maku_pearl, maku_return_home, origins_approach, origins_exit, origins_forest, origins_forest_owl,
+    origins_pearl, origins_sword_return,
 )
 
 DIRECTIONS = ("up", "down", "left", "right")
@@ -30,6 +31,9 @@ HOUSE_DOOR = {"kind": "transition", "x": 2424, "y": 8648, "tolerance": 7,
 VILLAGE_CLIFF = {"kind": "transition", "x": 0x970, "y": 0xAD0, "tolerance": 5,
                  "direction": "down", "scope": {"indoors": 0},
                  "destination": {"indoors": 1, "room": 0xFE}}
+# Room $FE (hole $80 landing): east chamber -> north stair -> upper hall ->
+# west stair -> west of the bench, read from the room's collision map.
+CAVE_FE_WAYPOINTS = ((7572, 8016), (7568, 7892), (7408, 7896), (7408, 8008), (7392, 8008), (7392, 8080))
 FLOOR_MODULES = (0x07, 0x09, 0x0B)
 PROFILES = ("average", "careful", "sloppy")
 AFTER_ABYSS = ("origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return", "maku-briefing")
@@ -455,14 +459,14 @@ class CampaignDirector:
                     return None
             return atlas.underworld_exit_goal(state)
         # Grove and Tree House share $80. Only the western grove entered
-        # through fake room $180 has the south passage back to Kalyxo.
+        # through fake room $180 (or $150, Girl Maku's return) has the south passage back to Kalyxo.
         if (runtime.rom_sha256 in HARBOR_R7_ROMS and state["area"] == 0x80
-                and state["room"] == 0x180 and state["x"] < 256 and state["saved_world"] == 0
+                and state["room"] in (0x180, 0x150) and state["x"] < 256 and state["saved_world"] == 0
                 and ((kind == "area" and target < 0x40) or
                      (kind == "room" and not any(e["room"] == target for e in atlas.available_entrances(state))
                       and any(e["room"] == target and e["area"] < 0x40 for e in atlas.entrances())))):
             return {"kind": "transition", "x": 128, "y": 478, "tolerance": 5, "direction": "down",
-                    "scope": {"indoors": 0, "area": 0x80, "room": 0x180},
+                    "scope": {"indoors": 0, "area": 0x80, "room": state["room"]},
                     "destination": {"indoors": 0, "area": 0x2A}}
         if kind == "area":
             return self.next_area(state, target)
@@ -633,6 +637,16 @@ class CampaignDirector:
             pick = origins_pearl(runtime, state, self.memory.setdefault("origins_pearl", {}), capacity)
             if pick:
                 return pick
+        maku = self.memory.get("maku_pearl", {})
+        if runtime.rom_sha256 in GIRL_MAKU_PEARL_ROMS and not maku.get("complete") and (
+                maku.get("stage") is not None
+                or ("moon_pearl" not in inventory and not state["msg_sub"]
+                    and ((state["module"] == 9 and state["area"] in (0x40, 0x62, 0x5A))
+                         or (state["indoors"] and state["room"] == 0x14C)))):
+            # Since 2026-11-29 the Pearl is in Girl Maku's $014C, not the $005 chest.
+            pick = girl_maku_pearl(runtime, state, self.memory.setdefault("maku_pearl", {}), self.atlas, capacity)
+            if pick or "moon_pearl" not in inventory:
+                return pick
         if "moon_pearl" not in inventory:
             if (not state["msg_sub"] and state["module"] != 0x0E
                     and (self.memory.get("origins") or (state["module"] == 9 and state["area"] == 0x40))):
@@ -650,6 +664,14 @@ class CampaignDirector:
             pick = origins_forest_owl(runtime, state, self.memory.setdefault("forest_owl", {}), self.atlas, capacity)
             if pick:
                 return pick
+        if runtime.rom_sha256 in GIRL_MAKU_PEARL_ROMS:
+            # Wave 4 forest: Minish stump and bridge to the sword, then Girl Maku sends Link home.
+            if self.memory.get("forest_sword_minish") or (not state["indoors"] and state["area"] in (0x50, 0x58)):
+                pick = forest_sword_minish(runtime, state, self.memory.setdefault("forest_sword_minish", {}),
+                                           self.atlas, capacity)
+                if pick:
+                    return pick
+            return maku_return_home(runtime, state, self.memory.setdefault("maku_return", {}), self.atlas, capacity)
         if self.memory.get("forest_sword") or (not state["indoors"] and state["area"] == 0x50):
             return origins_sword_return(runtime, state, self.memory.setdefault("forest_sword", {}), self.atlas, capacity)
         return None
@@ -665,7 +687,7 @@ class CampaignDirector:
             # The game loads a spawn after a death. Timed inputs and waypoints
             # earned before the death no longer describe the player's position.
             for key in ("docks_passage", "village_passage", "harbor", "east_rail",
-                        "origins", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword",
+                        "origins", "maku_pearl", "origins_pearl", "origins_exit", "origins_forest", "forest_owl", "forest_sword", "forest_sword_minish", "maku_return",
                         "maku_briefing", "maku_settled_at", "rail_witness", "recovery", "walk_plan",
                         "motor", "house_respawn", "lost_woods", "woods_approach", "woods_grotto", "woods_final_west"):
                 self.memory.pop(key, None)
@@ -839,9 +861,13 @@ class CampaignDirector:
                     if "skill" in pick:
                         return pick
                 self.memory["beach_cleared"] = True
-            # The two published placements use different cells of the live
-            # sprite staging table. The newer hook suppresses the older cell.
-            if runtime.u8(0x7FE8BB) == 0x77:
+            # Published placements use different cells of the live sprite
+            # staging table. Newer hooks suppress the older cells. Spot A
+            # (Part00_StageBeachImpa, tile 27,42 of $33) is the current one.
+            if runtime.u8(0x7FDF80 + 0x9AB) == 0x77:
+                x, y = 1968, 3744
+                approach = (x + 8, y - 24)
+            elif runtime.u8(0x7FE8BB) == 0x77:
                 x, y = 1968, 3632
                 approach = (x + 8, y - 24)
             elif runtime.u8(0x7FE02C) == 0x77:
@@ -862,12 +888,25 @@ class CampaignDirector:
             if flags.get("part00", 0) & 2 and not needs_passage:
                 objective = "Reach the forest glade and meet Farore."
                 if area == 0x2A:
-                    locations = self.atlas.sprite_positions(area, 0, 0x73) if self.atlas else []
+                    try:
+                        locations = self.atlas.sprite_positions(area, 0, 0x73) if self.atlas else []
+                    except ValueError as error:
+                        # z3ed refuses a ROM whose placement metadata disagrees
+                        # with its rows. The loaded sprite table is the game's own
+                        # placement; use it while Farore is on screen.
+                        self.memory["atlas_sprite_error"] = str(error).splitlines()[-2:]
+                        locations = [(s["x"], s["y"]) for s in runtime.list_active_sprites()
+                                     if s["type"] == 0x73]
                     if len(locations) == 1:
                         x, y = locations[0]
                         # Approaching the glade triggers automatic movement toward Farore.
                         approach = (x + 4, y + 62) if boat_route else (x, y + 20)
                         goal = {"kind": "waypoint", "x": approach[0], "y": approach[1], "tolerance": 5,
+                                "scope": {"indoors": 0, "area": area}}
+                    elif not locations and "atlas_sprite_error" in self.memory and state["y"] > 2790:
+                        # Farore loads only near the clearing. Walk up the
+                        # forest path from Secret Beach until she is in the table.
+                        goal = {"kind": "waypoint", "x": state["x"], "y": 2780, "tolerance": 6,
                                 "scope": {"indoors": 0, "area": area}}
                 elif boat_route and area == DOCKS and (
                         self.memory.get("east_rail", {}).get("complete") or reached("boat-landing", capture)):
@@ -878,9 +917,32 @@ class CampaignDirector:
             else:
                 goal = VILLAGE_CLIFF if area == 0x23 else self.next_area(state, 0x23)
                 objective = "Cross into Wayward Village and drop from the cliff road."
+        elif (boat_route and state["game_state"] == 2 and not state["indoors"] and area == 0x80
+              and flags.get("follower") == 1 and not flags.get("story2", 0) & 4):
+            # Farore_SW80_WaitForKydrog: A beside her (0x6C, 0xE8) ends the
+            # peaceful beat and cues Kydrog's ambush.
+            objective = "Talk to Farore in the glade."
+            goal = {"kind": "waypoint", "x": 116, "y": 256, "tolerance": 6,
+                    "scope": {"indoors": 0, "area": 0x80}}
         elif state["game_state"] == 0 and state["indoors"] and room == 0xFE:
-            goal = self.atlas.underworld_exit_goal(state) if self.atlas else None
             objective = "Climb the interior stair and leave the cave by its south exit."
+            # Hole $80 lands in the walled east chamber. Its north stair leads to
+            # the upper hall; the west chamber's stair (tile columns 30-31) and
+            # the gap west of its bench reach the south exit. A straight line to
+            # the exit door cannot get around these walls.
+            leg = self.memory.get("cave_fe_leg", 0)
+            while leg < len(CAVE_FE_WAYPOINTS):
+                wx, wy = CAVE_FE_WAYPOINTS[leg]
+                if max(abs(state["x"] - wx), abs(state["y"] - wy)) > 6:
+                    break
+                leg += 1
+            self.memory["cave_fe_leg"] = leg
+            if leg < len(CAVE_FE_WAYPOINTS):
+                wx, wy = CAVE_FE_WAYPOINTS[leg]
+                goal = {"kind": "waypoint", "x": wx, "y": wy, "tolerance": 4,
+                        "scope": {"indoors": 1, "room": 0xFE}}
+            else:
+                goal = self.atlas.underworld_exit_goal(state) if self.atlas else None
         elif not state["indoors"]:
             marker = next((g for g in candidates if g.get("entrance_room")), None)
             if target_kind == "crystal":
@@ -942,8 +1004,14 @@ class CampaignDirector:
             self.memory["active_goal"] = goal
             result = self.walk(runtime, state, goal, objective, capacity)
             if result.get("status") == "reached" and goal["kind"] == "waypoint":
+                if state["indoors"] and room == 0xFE:
+                    self.memory["cave_fe_leg"] = self.memory.get("cave_fe_leg", 0) + 1
+                    self.memory.pop("walk_plan", None)
+                    return control("neutral", "next cave leg", objective, "Walk the next cave leg.", 1, 0)
                 if area == 0x2A:
                     return control("neutral", "observe Farore", objective, "Check for the story conversation.", 18, 0)
+                if area == 0x80 and boat_route and state["game_state"] == 2:
+                    return control("a", "talk to Farore", objective, "Farore ends the peaceful beat.", 3, 30)
                 sprites = runtime.list_active_sprites()
                 impa = next((s for s in sprites if (s["type"], s["subtype"]) == (0x76, 0)), None)
                 if impa:

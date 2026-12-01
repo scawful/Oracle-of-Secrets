@@ -182,7 +182,7 @@ Sprite_Goron_Main:
     if defined("GORON_CAST_NMI_UPLOAD")
       JSL GoronCast_OutsideMinesTalk
     else
-      %ShowSolicitedMessage($0032)
+      %ShowSolicitedMessage($01E2)
     endif
     RTS
   }

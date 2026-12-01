@@ -1,7 +1,6 @@
 ; D3 prison-wing phase gates. Keep the basement, Mad Batter and original
 ; entrance/warp records intact. The native room55 outward exit is separate
 ; from both of these entry paths and remains usable during the escape.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 ; Persistent unlock, independent of the current sword or temporary form.
 ; Native DP=0. Preserve A/X/Y/DB and P except C; C=1 means wing open.
@@ -83,4 +82,3 @@ org $07D133 ; @hook module=Dungeons name=D3Prison_WingWarpGate kind=jml target=D
 assert pc() == $07D137
 pullpc
 
-endif

@@ -190,7 +190,7 @@ SPRITE_SHEET_RULES: dict[int, dict[str, Any]] = {
     0x01: {"name": "Vulture",             "slot": 2, "sheets": {0x85, 0x8C}, "scope": "ow"},
     0x02: {"name": "StalfosHead",         "slot": 0, "sheets": {0x92}, "alt_slot": (2, {0x95, 0x98, 0x9A, 0x9C}), "scope": "both"},
     0x04: {"name": "PullSwitch_Good",     "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
-    0x05: {"name": "HelmetChuchu",        "slot": 0, "sheets": {0xB0, 0xB1}, "scope": "both"},
+    0x05: {"name": "HelmetChuchu",        "slot": 0, "sheets": {0xB0, 0xB1}, "alt_slot": (2, {0xB0, 0xB1}), "scope": "both"},
     0x06: {"name": "PullSwitch_Bad",      "slot": 0, "sheets": {0x92}, "scope": "dungeon"},
     0x07: {"name": "BeanVendor",          "slot": 2, "sheets": {0xBD, 0xBF}, "scope": "both"},
     0x08: {"name": "Octorok",             "slot": 2, "sheets": {0x7F, 0x8B}, "scope": "both"},

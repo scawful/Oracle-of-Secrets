@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 176,
+    "expanded": 208,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -198,7 +198,7 @@
     {
       "bank": "expanded",
       "id": 38,
-      "text": "Oho-ho! Well, [D:33]ok [D:59]o [D:4B]um[D:0D]d[2][D:2C][D:52] my D[D:46]am Hut! Che[D:14][D:2C]g[3][D:3D][D:50] E[D:3F] Abyss, [D:05][D:58]?[K][V]I'm Ma[D:42], yes, th[D:09]Ma[D:42]![V]We've cross[D:1C]p[D:0C]hs [D:0F][D:20]e [D:2C][V]Ho[D:33]drum[...] [D:40] [D:57]s [D:2E] Labrynna?[K][V]Heh, [D:5B] w[D:1E]e a b[D:2E] [D:3E] a pe[D:4B][V][D:3F] my broom route, but I [D:48]e[V][D:5B]ve [D:13]e a [D:33]ng [D:57]y![K][V]> L[D:3F]g ti[D:36] no [D:48]e, Ma[D:42]![V][D:01]Wh[D:09][D:2D] t[D:28]s p[D:32]ce?[V][D:01]I'll [D:13]e [D:0E][D:14] l[D:0C][D:1E].[CH3]"
+      "text": "Oho-ho! You came! Told you[2]I'd find you a dream.[3]Welcome to my Dream Hut![K][V]I'm Ma[D:42], yes, th[D:09]Ma[D:42]![V]We've cross[D:1C]p[D:0C]hs [D:0F][D:20]e [D:2C][V]Ho[D:33]drum[...] [D:40] [D:57]s [D:2E] Labrynna?[K][V]Heh, [D:5B] w[D:1E]e a b[D:2E] [D:3E] a pe[D:4B][V][D:3F] my broom route, but I [D:48]e[V][D:5B]ve [D:13]e a [D:33]ng [D:57]y![K][V]> L[D:3F]g ti[D:36] no [D:48]e, Ma[D:42]![V][D:01]Wh[D:09][D:2D] t[D:28]s p[D:32]ce?[V][D:01]I'll [D:13]e [D:0E][D:14] l[D:0C][D:1E].[CH3]"
     },
     {
       "bank": "expanded",
@@ -253,7 +253,7 @@
     {
       "bank": "expanded",
       "id": 49,
-      "text": "Cluck cluck[...]  What?![2]I'm finally back to normal![3]Thank you so much![K][V]An evil witch came asking about[V]'essences' and then used her [V]magic to transform me into a[K][V]Cucco when I didn't have any[V]answers for her[...][V]Since you went to the trouble[K][V]of changing me back, I'd[V]like to give you this Ocarina[V]as a token of my thanks![K][V]The Mask Salesman at Tail[V]Pond knows the old songs.[V]Show him this Ocarina![K][V]I'll even teach you the song[V]I use to water my plants![V]Here, let me play it for you![K]"
+      "text": "Cluck cluck[...]  What?![2]I'm finally back to normal![3]Thank you so much![K][V]An evil witch came asking about[V]'essences' and then used her [V]magic to transform me into a[K][V]Cucco when I didn't have any[V]answers for her[...][V]Since you went to the trouble[K][V]of changing me back, I'd[V]like to give you this Ocarina[V]as a token of my thanks![K][V]The Mask Salesman at Tail[V]Pond knows the old songs.[V]Show him this Ocarina![K][V]And come visit anytime once[V]you're yourself again. You're[V]always welcome at the ranch![K]"
     },
     {
       "bank": "expanded",
@@ -768,7 +768,7 @@
     {
       "bank": "expanded",
       "id": 152,
-      "text": "A feast takes five Rock Meat.[2]Bring me at least five, and[3]I'll cook all you carry."
+      "text": "The mine's open, but your bag[2]is empty! A feast needs Rock[3]Sirloins, friend.[K][V]Bring me every one you can[V]carry. I'll cook them all!"
     },
     {
       "bank": "expanded",
@@ -884,6 +884,166 @@
       "bank": "expanded",
       "id": 175,
       "text": "[W:02]Kotake - First that snooping[2]old hermit, and now a brat[3]clinging to the peaks?[K][V]Koume - Tossing him onto[V]frozen rock wasn't enough[V]to keep mortals away![K][V]Kotake - No matter - neither[V]the beasts in yonder cave[V]nor Glacia's chill will[K][V]spare a trespasser![V]Come to our mirror realm if[V]you dare! Hohoho!"
+    },
+    {
+      "bank": "expanded",
+      "id": 176,
+      "text": "[W:02][S:03]The eight Essences keep the[2]Abyss sealed. Their light is[3]fading."
+    },
+    {
+      "bank": "expanded",
+      "id": 177,
+      "text": "[W:02][S:03]Ah, [L][...] My sister across[2]the veil kept her word and[3]sent you safely home.[K][V]Kydrog has seized Farore.[V]Without her song, the Essences[V]sustaining Kalyxo are dimming.[K][V]Step inside my roots - Impa[V]awaits you within the Hall of[V]Secrets.[K][V]When you are ready, seek the[V]first Essence deep inside[V]Toadstool Woods to the west."
+    },
+    {
+      "bank": "expanded",
+      "id": 178,
+      "text": "You got the Gust Jar![2]Hold the button to pull webs,[3]mushrooms, and foes, then let[K][V]go to fire a gust of wind!"
+    },
+    {
+      "bank": "expanded",
+      "id": 179,
+      "text": "[W:02][S:03]Thank the Goddesses you made[2]it back, [L]. Kydrog told me[3]to run and warn the princess.[K][V][...]Hyrule's princess already[V]knows enough. Until Farore is[V]free, I guard this Hall.[K][V]Start west in Toadstool Woods.[V]Spores and scouts gather near[V]the Mushroom Grotto."
+    },
+    {
+      "bank": "expanded",
+      "id": 180,
+      "text": "[W:02][S:03]One Essence shines within the[2]roots already, [L]. Well done[3]in the Mushroom Grotto.[K][V]Word came from Toto Ranch - a[V]witch meddled there. Seek the[V]Tail Pond and Magic Powder."
+    },
+    {
+      "bank": "expanded",
+      "id": 181,
+      "text": "[W:02][S:03]The Tail Palace is quiet at[2]last. Yet scouts report unrest[3]east at Kalyxo Castle.[K][V]The garrison locks its gates[V]and hides something deep[V]beneath the throne hall."
+    },
+    {
+      "bank": "expanded",
+      "id": 182,
+      "text": "[W:02][S:03]Three Essences now answer the[2]Maku Tree, [L]. Next, look to[3]Kalyxo Docks and the sea.[K][V]The Sea Zoras whisper of a[V]missing princess and a sunken[V]temple past the falls."
+    },
+    {
+      "bank": "expanded",
+      "id": 183,
+      "text": "[W:02][S:03]The tide calms at last - you[2]have earned the Zoras' trust,[3][L].[K][V]A bitter frost creeps up from[V]the southern ridge. Seek the[V]cursed halls of Glacia Estate."
+    },
+    {
+      "bank": "expanded",
+      "id": 184,
+      "text": "[W:02][S:03]Five Essences burn bright.[2]Only Kalyxo's scorching peaks[3]and southern sands remain.[K][V]The Gorons guard their mines[V]closely, yet they trade warmly[V]for Rock Sirloin."
+    },
+    {
+      "bank": "expanded",
+      "id": 185,
+      "text": "[W:02][S:03]The Goron Mines are free, [L].[2]Kydrog's flagship now looms[3]off the coast - the Dragon Ship.[K][V]Farore is held aboard that[V]vessel. Ready your blade and[V]claim the seventh Essence."
+    },
+    {
+      "bank": "expanded",
+      "id": 186,
+      "text": "[W:02][S:03]Seven Essences answer your[2]call, [L]. The ancient Shrines[3]stir across Kalyxo's sea.[K][V]Gather the three Pendants and[V]claim the Master Sword - the[V]final reckoning draws near."
+    },
+    {
+      "bank": "expanded",
+      "id": 187,
+      "text": "Those witches got you too?[2]The Mask Salesman will know[3]a song for curses like that.[K][V]When you're yourself again,[V]come back. I'll have a[V]tune waiting for you."
+    },
+    {
+      "bank": "expanded",
+      "id": 188,
+      "text": "There you are, the real you![2]Epona only answers to this[3]song. Play it with me!"
+    },
+    {
+      "bank": "expanded",
+      "id": 189,
+      "text": "Ki ki?! A talking stick![2]I don't open doors for[3]shrubs. Shoo! Ki ki!"
+    },
+    {
+      "bank": "expanded",
+      "id": 190,
+      "text": "Those twin witches at Tail[2]Pond don't just change your[3]shape. Their curse sinks[K][V]into your heart."
+    },
+    {
+      "bank": "expanded",
+      "id": 191,
+      "text": "Hee hee! This powder can[2]shake a curse loose, but[3]only for a moment."
+    },
+    {
+      "bank": "expanded",
+      "id": 192,
+      "text": "Powder fools a curse, but it[2]cannot mend one. A cursed[3]heart needs a song."
+    },
+    {
+      "bank": "expanded",
+      "id": 193,
+      "text": "[W:02][S:03]The rain is easing...[2]but look. More of them[3]rowing in to shore.[K][V]That ship is theirs. Slip[V]aboard and we'll get past[V]them unseen.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 194,
+      "text": "[W:02][S:03]The sky is clearing...[2]and the Stalfos are gone.[3]All of them, at once?[K][V]I don't like it. Let's[V]find Farore, quickly.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 195,
+      "text": "Oho-ho! Who parks in the[2]middle of my flight path?[3]...Wait. I know you![K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 196,
+      "text": "Heh, sorry about your[2]stuff! Grab what you can.[3]I'll keep the rest.[K][V]Come nap at my hut in[V]the Abyss sometime. I'll[V]show you a dream. Bye![K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 197,
+      "text": "No Pendant? Heh, no[2]matter. The first dream's[3]on the house. Eyes shut![K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 198,
+      "text": "[W:02][S:03][L]... you're leaving[2]Hyrule again, aren't you?[K][V]Then take this song with[V]you. When a night runs[V]too long, play it.[K][V]Time will listen, and[V]the dawn will come.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 199,
+      "text": "You learned the[2]Song of Time! Play it to[3]move from day to night.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 200,
+      "text": "Oho, a princess! You keep[2]fancy company. That one[3]was free.[K][V]Bring me a Pendant and[V]I'll find you a deeper[V]dream. Deal?[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 201,
+      "text": "Harbor's closed. Captain's[2]orders, while the castle[3]sorts out its troubles.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 202,
+      "text": "The castle's quiet again.[2]Captain says the harbor[3]can open. Go on through.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 203,
+      "text": "No crossings while the[2]harbor's shut. Try me[3]when the castle's calm.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 204,
+      "text": "Need a ride across?[V]    > Yes[V]       No[CH2I]"
+    },
+    {
+      "bank": "expanded",
+      "id": 205,
+      "text": "Suit yourself.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 206,
+      "text": "That horse won't trust a[2]stranger. Only the ranch[3]song settles her down."
+    },
+    {
+      "bank": "expanded",
+      "id": 207,
+      "text": "Ho hum... My girl's been a[2]Cucco for weeks. The[3]horses miss her singing."
     }
   ],
   "version": 1

@@ -32,7 +32,7 @@ assert pc() <= $01B1A4
 org $739000 ; @manifest-org-bank=$73
 assert read4($739000) == $00000000 || read4($739000) == $FFFFFFFF, "Bank $73 OOSO slot preimage is non-empty"
 
-OOSO_EntryCount = $0018         ; 24 entries: $000..$017 ($002..$00F reserved null)
+OOSO_EntryCount = $001F         ; 31 entries: $000..$01E ($002..$00F reserved null)
 
 OOSO_Header:
   db "OOSO"                     ; +0x00: magic
@@ -195,6 +195,90 @@ OOSO_Entries:
   dl Minish_RootCrevice_PatternGrid
   dw $FFFF
 
+  ; Entry $018: minish.abyss_pot_portal (4x4 GBC, PatternGrid $27 rim + $64 core)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $04                   ; width_tiles = 4, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_AbyssPotPortal_Bin
+  dl Minish_Portal_PatternGrid_4x4
+  dw $FFFF
+
+  ; Entry $019: minish.abyss_rock_portal (4x4 GBC, PatternGrid $27 rim + $64 core)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $04                   ; width_tiles = 4, height_tiles = 4
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_AbyssRockPortal_Bin
+  dl Minish_Portal_PatternGrid_4x4
+  dw $FFFF
+
+  ; Entry $01A: minish.abyss_root_arch (4x3 GBC N/S, OrientedVariants + PatternGrid $01/$65)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $03                   ; width_tiles = 4, height_tiles = 3
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $02                        ; variant_count = 2 (0=north_wall, 1=south_wall)
+  db $00                        ; reserved
+  dl Minish_AbyssRootArchNS_VariantTable
+  dl Minish_WallArchNS_PatternGrid
+  dw $FFFF
+
+  ; Entry $01B: minish.abyss_stone_arch (4x3 GBC N/S, OrientedVariants + PatternGrid $01/$65)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $03                   ; width_tiles = 4, height_tiles = 3
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $02                        ; variant_count = 2 (0=north_wall, 1=south_wall)
+  db $00                        ; reserved
+  dl Minish_AbyssStoneArchNS_VariantTable
+  dl Minish_WallArchNS_PatternGrid
+  dw $FFFF
+
+  ; Entry $01C: minish.abyss_gear_grate (3x3 GBC, PatternGrid $65)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $03, $03                   ; width_tiles = 3, height_tiles = 3
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_AbyssGearGrate_Bin
+  dl Minish_FloorGrate_PatternGrid
+  dw $FFFF
+
+  ; Entry $01D: minish.abyss_tiny_switch (2x2 GBC, OrientedVariants + PatternGrid $65)
+  db $02                        ; draw_kind = 2 (OrientedVariants)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $02, $02                   ; width_tiles = 2, height_tiles = 2
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $02                        ; variant_count = 2 (0=unpressed, 1=pressed)
+  db $00                        ; reserved
+  dl Minish_AbyssTinySwitch_VariantTable
+  dl Minish_TinySwitch_PatternGrid
+  dw $FFFF
+
+  ; Entry $01E: minish.abyss_crumble_root (4x3 GBC rails, PatternGrid $01 rows 0/2 + $FF row 1)
+  db $01                        ; draw_kind = 1 (BytecodeTilemap)
+  db $01                        ; entry_flags = bit 0 (allow_hv_flip)
+  db $04, $03                   ; width_tiles = 4, height_tiles = 3
+  db $05                        ; collision_kind = 5 (PatternGrid)
+  db $00                        ; collision_arg = 0
+  db $00                        ; variant_count = 0
+  db $00                        ; reserved
+  dl Minish_AbyssCrumbleRoot_Bin
+  dl Minish_AbyssCrumbleRoot_PatternGrid
+  dw $FFFF
+
 assert pc() == $739010+(OOSO_EntryCount*16)
 
 CartStop_VariantTable:
@@ -231,6 +315,18 @@ Minish_TinySwitch_VariantTable:
   dl Minish_TinySwitchUp_Bin   : db $00 ; param 0: unpressed
   dl Minish_TinySwitchDown_Bin : db $00 ; param 1: pressed
 
+Minish_AbyssRootArchNS_VariantTable:
+  dl Minish_AbyssRootArchNS_Bin : db $00 ; param 0: north_wall
+  dl Minish_AbyssRootArchNS_Bin : db $02 ; param 1: south_wall (V-flip)
+
+Minish_AbyssStoneArchNS_VariantTable:
+  dl Minish_AbyssStoneArchNS_Bin : db $00 ; param 0: north_wall
+  dl Minish_AbyssStoneArchNS_Bin : db $02 ; param 1: south_wall (V-flip)
+
+Minish_AbyssTinySwitch_VariantTable:
+  dl Minish_AbyssTinySwitchUp_Bin   : db $00 ; param 0: unpressed
+  dl Minish_AbyssTinySwitchDown_Bin : db $00 ; param 1: pressed
+
 Minish_PotPortalOverturned_Bin:
   incbin Data/minish/pot_portal_overturned.bin
 Minish_PotPortalUpright_Bin:
@@ -249,6 +345,23 @@ Minish_TinySwitchDown_Bin:
   incbin Data/minish/tiny_switch_down.bin
 Minish_RootCrevice_Bin:
   incbin Data/minish/root_crevice.bin
+
+Minish_AbyssPotPortal_Bin:
+  incbin Data/minish_abyss/abyss_pot_portal.bin
+Minish_AbyssRockPortal_Bin:
+  incbin Data/minish_abyss/abyss_rock_portal.bin
+Minish_AbyssRootArchNS_Bin:
+  incbin Data/minish_abyss/abyss_root_arch_ns.bin
+Minish_AbyssStoneArchNS_Bin:
+  incbin Data/minish_abyss/abyss_stone_arch_ns.bin
+Minish_AbyssGearGrate_Bin:
+  incbin Data/minish_abyss/abyss_gear_grate.bin
+Minish_AbyssTinySwitchUp_Bin:
+  incbin Data/minish_abyss/abyss_tiny_switch_up.bin
+Minish_AbyssTinySwitchDown_Bin:
+  incbin Data/minish_abyss/abyss_tiny_switch_down.bin
+Minish_AbyssCrumbleRoot_Bin:
+  incbin Data/minish_abyss/abyss_crumble_root.bin
 
 Minish_Portal_PatternGrid_4x4:
   db 4, 4
@@ -286,6 +399,12 @@ Minish_RootCrevice_PatternGrid:
   db $65, $65, $65, $65
   db $65, $65, $65, $65
   db $65, $65, $65, $65
+
+Minish_AbyssCrumbleRoot_PatternGrid:
+  db 4, 3
+  db $01, $01, $01, $01
+  db $FF, $FF, $FF, $FF
+  db $01, $01, $01, $01
 
 ; =============================================================================
 ; ExpandedObj_Dispatch
@@ -1122,11 +1241,16 @@ ExpandedObj_IsRailTile:
   RTS
 }
 
+incsrc "Dungeons/estate_sealed_decor.asm"
+
 ExpandedObj_Bank73_End:
 print "ExpandedObjects Bank73 Free Space ($73D000): ", dec($73D000-ExpandedObj_Bank73_End), " bytes"
 incsrc "Dungeons/d3_prison_objects.asm"
 incsrc "Dungeons/Objects/loose_rubble.asm"
 
 assert pc() <= $73D000, "ExpandedObjects exceeded Bank $73 OOSO slice ($739000-$73CFFF)"
+if defined("CatsCuccos4Bpp_Bank73Start")
+  assert pc() <= CatsCuccos4Bpp_Bank73Start, "ExpandedObjects overlapped CatsCuccos4Bpp Bank $73 slice"
+endif
 
 pullpc

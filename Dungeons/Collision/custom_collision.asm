@@ -181,9 +181,9 @@ OOSR2_CustomCollisionPtrs:
   dl $000000 ; Room $0148
   dl $000000 ; Room $0149
   dl $000000 ; Room $014A
-  dl $000000 ; Room $014B
-  dl $000000 ; Room $014C
-  dl $000000 ; Room $014D
+  dl $000000 ; Room $014B (Yesterwind Mill shell)
+  dl $000000 ; Room $014C (Girl Maku Moon Pearl room; 0xF7 PatternGrid stamps $64/$65/$27/$01)
+  dl $000000 ; Room $014D (Forest of Dreams Minish house; 0xF7 PatternGrid stamps $64/$65/$27/$01)
   dl $000000 ; Room $014E
   dl $000000 ; Room $014F
 assert pc() == $62BFF0

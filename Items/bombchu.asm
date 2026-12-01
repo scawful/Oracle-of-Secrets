@@ -69,6 +69,11 @@ pullpc
 Bombchu_AddBomb:
 {
   %SelectedItem()
+  ; Goron can dispatch the logical item on X while Y owns the roll.
+}
+
+Bombchu_AddSelected:
+{
   CMP.b #$1C : BEQ .bombchu
     LDY.b #$01 : LDA.b #$07
     JML $09811F ; original AncillaAdd_Bomb, returns to our caller

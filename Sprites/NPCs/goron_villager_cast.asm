@@ -80,7 +80,9 @@
 !D6Msg_B2CrewHasHammer       = $01E2
 !D6Msg_B2CrewGoronMask       = $01E1 ; Safe verified placeholder ID until scawful approves dialogue
 !D6Msg_B2CrewCleared         = $01E4
-!GoronMsg_OutsideMinesCart      = $0032
+!GoronMsg_OutsideMinesOpen      = $01E2
+!GoronMsg_OutsideMinesHammer    = $01E1
+!GoronMsg_OutsideMinesGoronMask = $01B2 ; Safe verified placeholder ID until scawful approves dialogue
 !GoronMsg_OutsideMinesCleared   = $01E4
 !GoronMsg_ElderHasHammer        = $01E1
 !GoronMsg_ElderGoronMask        = $01E2 ; Safe verified placeholder ID until scawful approves dialogue
@@ -475,39 +477,32 @@ GoronCast_D6CrewMainHook:
 .set_bob
   STA.w SprMiscC, X
 
-  LDA.b $A0 : CMP.b #$98 : BEQ .entry_foreman
-
-  ; B2 Deep Rail Crew ($D7 / $D9)
-  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .b2_cleared
-  LDA.l $7E02B2 : CMP.b #$0B : BEQ .b2_goron_mask
-  LDA.l Hammer : BNE .b2_hammer
-    %ShowSolicitedMessage(!D6Msg_B2CrewNeedHammer)
-    PLB : RTL
-.b2_goron_mask
-  %ShowSolicitedMessage(!D6Msg_B2CrewGoronMask)
+  ; Both crews react in the same priority order. Select the role row,
+  ; then the cleared / transformed / hammer / entry message within it.
+  PHX
+  LDX.b #0
+  LDA.b $A0 : CMP.b #$98 : BNE .role_ready
+  LDX.b #8
+.role_ready
+  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
+  LDA.w $02B2 : CMP.b #$0B : BEQ .transformed
+  LDA.l Hammer : BNE .hammer
+  BRA .show
+.cleared
+  INX : INX
+.transformed
+  INX : INX
+.hammer
+  INX : INX
+.show
+  REP #$20 : LDA.l .messages,X : SEP #$20
+  XBA : TAY : XBA
+  PLX
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
   PLB : RTL
-.b2_hammer
-  %ShowSolicitedMessage(!D6Msg_B2CrewHasHammer)
-  PLB : RTL
-.b2_cleared
-  %ShowSolicitedMessage(!D6Msg_B2CrewCleared)
-  PLB : RTL
-
-.entry_foreman
-  LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .foreman_cleared
-  LDA.l $7E02B2 : CMP.b #$0B : BEQ .foreman_goron_mask
-  LDA.l Hammer : BNE .foreman_hammer
-    %ShowSolicitedMessage(!D6Msg_ForemanEntry)
-    PLB : RTL
-.foreman_goron_mask
-  %ShowSolicitedMessage(!D6Msg_ForemanGoronMask)
-  PLB : RTL
-.foreman_hammer
-  %ShowSolicitedMessage(!D6Msg_ForemanHasHammer)
-  PLB : RTL
-.foreman_cleared
-  %ShowSolicitedMessage(!D6Msg_ForemanCleared)
-  PLB : RTL
+.messages
+  dw !D6Msg_B2CrewNeedHammer, !D6Msg_B2CrewHasHammer, !D6Msg_B2CrewGoronMask, !D6Msg_B2CrewCleared
+  dw !D6Msg_ForemanEntry, !D6Msg_ForemanHasHammer, !D6Msg_ForemanGoronMask, !D6Msg_ForemanCleared
 }
 
 ; ------------------------------------------------------------------------------
@@ -519,7 +514,15 @@ GoronCast_OutsideMinesTalk:
   SEP #$30
 
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BNE .cleared
-  %ShowSolicitedMessage(!GoronMsg_OutsideMinesCart)
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .goron_mask
+  LDA.l Hammer : BNE .hammer
+    %ShowSolicitedMessage(!GoronMsg_OutsideMinesOpen)
+    PLB : RTL
+.goron_mask
+  %ShowSolicitedMessage(!GoronMsg_OutsideMinesGoronMask)
+  PLB : RTL
+.hammer
+  %ShowSolicitedMessage(!GoronMsg_OutsideMinesHammer)
   PLB : RTL
 .cleared
   %ShowSolicitedMessage(!GoronMsg_OutsideMinesCleared)
@@ -1336,6 +1339,6 @@ assert GoronCast_OwAreaTableEnd-GoronCast_OwAreaTable == !GoronCast_OwTableBytes
 
 GoronCast_Bank64End:
 print "GoronCast Bank $64 end PC: ", pc, " (", dec(GoronCast_Bank64End-GoronCast_Bank64Start), " bytes)"
-assert pc() <= $64A000, "GoronCast overlapped the throne kit streams at $64A000"
+assert pc() <= $649300, "GoronCast overlapped the kit streams at $649300 (gen_wall_profiles STREAM_BANK_RANGES)"
 
 pullpc

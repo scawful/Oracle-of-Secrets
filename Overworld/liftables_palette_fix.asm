@@ -108,34 +108,40 @@ assert pc() == $1BC197
 
 ; 3. Map32UpdateTiles Sanctuary big-door animation ($02ACDA-$02ACF1):
 ;    Base ROM Tile16s $0DA8-$0DB3 were overwritten by Snowpeak/Sky tiles
-;    ($0DA8/$0DA9/$0DAA/$0DB3 still used on SW $8D-$8F). Restore the 6 original
-;    Sanctuary open-door lower halves in globally unreferenced slots $098A-$098F
-;    and reuse identical top arch $0350/$0351.
+;    ($0DA8/$0DA9/$0DAA/$0DB3 still used on SW $8D-$8F). Q325 first restored the
+;    open-door halves in $098A-$098F; those slots were reused for sea/sky art by
+;    11-23, so the church door opened onto garbage. 2026-12-01: the fully-open
+;    halves now live in $0752/$0754 (pinned in Data/tile16_pins.json) and all
+;    three animation frames show the open door. Top arch reuses $0350/$0351.
 assert read4($02ACDA) == $0DA90DA8 && read4($02ACEA) == $0DB10DB0, "Map32UpdateTiles sanctuary doors moved"
 org $02ACDA ; @hook module=Overworld name=Liftables_SanctuaryOpenDoors kind=patch expected_m=16 expected_x=16 protected_size=24
-  dw $0350, $0351, $098A, $098B ; sanc doors half open
-  dw $0350, $0351, $098C, $098D ; sanc doors 2/3 open
-  dw $0350, $0351, $098E, $098F ; sanc doors fully open
+  dw $0350, $0351, $0752, $0754 ; sanc doors half open (shows fully open)
+  dw $0350, $0351, $0752, $0754 ; sanc doors 2/3 open (shows fully open)
+  dw $0350, $0351, $0752, $0754 ; sanc doors fully open
 assert pc() == $02ACF2
 
 ; 4. Map32UpdateTiles Graveyard push reveals ($02AD0A-$02AD41, Q326 Option A):
 ;    Base ROM Tile16s $0DD3-$0DDE were overwritten by water/cliffs placed 140x on
-;    SW $87/$B5/$BD. The 12 restored vanilla grave reveals live in globally
-;    unreferenced slots $0EB1-$0EB8 (corpse dirt + Grave 13 stairs) and
-;    $0F83-$0F86 (Grave 14 t20 pit); $0DD1/$0DD2 top edges and $0918-$091B
-;    cave stairs at $02AD2A remain untouched.
+;    SW $87/$B5/$BD. Q326 put the 12 vanilla grave reveals in $0EB1-$0EB8 and
+;    $0F83-$0F86; those slots were reused for Goron/coast art (wave2a 11-19), so
+;    every pushed grave on $0F drew terrain and the crypt stairs (Ent $5B) lost
+;    their door pair. 2026-12-01 re-home (pinned in Data/tile16_pins.json):
+;      skull grave  $0756 $0758 $0760 $07FE
+;      crypt stairs $0800 $0EF2 + $087D $087E (identical defs already used by ov0F/ov14)
+;      pit grave    $016A $03E0 $066C $0571
+;    $0DD1/$0DD2 top edges and $0918-$091B cave stairs at $02AD2A stay untouched.
 assert read4($02AD0A) == $0DD40DD3 && read4($02AD12) == $0DD80DD7 && read4($02AD1A) == $0DD20DD1 && read4($02AD22) == $0DD20DD1, "Map32UpdateTiles grave reveals (corpse/stairs) moved"
 org $02AD0A ; @hook module=Overworld name=Liftables_GraveyardRevealsTop kind=patch expected_m=16 expected_x=16 protected_size=32
-  dw $0EB1, $0EB2, $0EB3, $0EB4 ; open grave with corpse bottom half (was $0DD3-$0DD6)
-  dw $0EB5, $0EB6, $0EB7, $0EB8 ; open grave with stairs bottom half (was $0DD7-$0DDA)
-  dw $0DD1, $0DD2, $0EB1, $0EB2 ; open grave with corpse top half
-  dw $0DD1, $0DD2, $0EB5, $0EB6 ; open grave with stairs top half
+  dw $0756, $0758, $0760, $07FE ; open grave with corpse bottom half (was $0DD3-$0DD6)
+  dw $0800, $0EF2, $087D, $087E ; open grave with stairs bottom half (was $0DD7-$0DDA)
+  dw $0DD1, $0DD2, $0756, $0758 ; open grave with corpse top half
+  dw $0DD1, $0DD2, $0800, $0EF2 ; open grave with stairs top half
 assert pc() == $02AD2A
 
 assert read4($02AD32) == $0DDC0DDB && read4($02AD3A) == $0DD20DD1, "Map32UpdateTiles grave reveals (pit) moved"
 org $02AD32 ; @hook module=Overworld name=Liftables_GraveyardRevealsPit kind=patch expected_m=16 expected_x=16 protected_size=16
-  dw $0F83, $0F84, $0F85, $0F86 ; open grave with pit bottom half (was $0DDB-$0DDE)
-  dw $0DD1, $0DD2, $0F83, $0F84 ; open grave with pit top half
+  dw $016A, $03E0, $066C, $0571 ; open grave with pit bottom half (was $0DDB-$0DDE)
+  dw $0DD1, $0DD2, $016A, $03E0 ; open grave with pit top half
 assert pc() == $02AD42
 
 ; 5. Ancilla24_Gravestone ($08EE0D, 6B):

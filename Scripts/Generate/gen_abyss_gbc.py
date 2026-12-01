@@ -32,6 +32,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import abyss_gbc_custom_styles as custom_styles  # noqa: E402
 import gen_wall_profiles as gw  # noqa: E402
 import lz2  # noqa: E402
 import sheet_codec as sc  # noqa: E402
@@ -47,6 +48,11 @@ BANK5B_CAPACITY = 0x5BEE00 - 0x5B8000  # reserve $5BEE00..$5BFFFF strictly for G
 BANK56_START = 0x56B800
 BANK56_END = 0x570000
 BANK56_CAPACITY = BANK56_END - BANK56_START
+# 4th LZ2 overflow segment in Bank $72: strictly above AbyssGbcMiniBoss ($728000..$72BFFF + 2 KiB buffer)
+# and strictly below AbyssGbcSpr_Sheet_AC/AD ($72F000..$72FFFF). Zero base-ROM / ZScream / Bank $6D overlap.
+BANK72_START = 0x72C800
+BANK72_END = 0x72F000
+BANK72_CAPACITY = BANK72_END - BANK72_START
 CODE_RESERVE = 0x0300  # headroom reserved for Dungeons/abyss_gbc_interiors.asm code in Bank $5A
 DUNG_ANIM_TABLE_SNES = 0x02811E
 SHARED_ANIM_SHEET = 0x5C
@@ -194,9 +200,14 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
         has_prebuilt = all(k in donor for k in ("png", "map", "pal"))
         has_disasm = bool(donor.get("disasm"))
         has_png_grid = bool(donor.get("png_grid"))
-        if not isinstance(donor, dict) or not (has_prebuilt or has_disasm or has_png_grid):
+        has_custom = bool(donor.get("custom"))
+        if not isinstance(donor, dict) or not (has_prebuilt or has_disasm or has_png_grid or has_custom):
             raise ValueError(
-                f"{path}: style {name!r} donor must specify png/map/pal, disasm, and/or png_grid"
+                f"{path}: style {name!r} donor must specify png/map/pal, disasm, png_grid, and/or custom"
+            )
+        if has_custom and donor["custom"] not in custom_styles.CUSTOM_BUILDERS:
+            raise ValueError(
+                f"{path}: style {name!r} references unknown custom builder {donor['custom']!r}"
             )
         if has_png_grid:
             pg = donor["png_grid"]
@@ -258,6 +269,16 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
         if accent_half not in ("both", "low", "high"):
             raise ValueError(f"{path}: style {name!r} invalid accent_half {accent_half!r}")
 
+        diag_face_row = None
+        if "diag_face_row" in entry:
+            diag_face_row = parse_int(entry["diag_face_row"])
+            if diag_face_row not in accent or diag_face_row not in row_pal:
+                raise ValueError(
+                    f"{path}: style {name!r} diag_face_row {diag_face_row} needs explicit row_pal and accent entries"
+                )
+            if triforce_gold_rgb is not None or accent_half != "both":
+                raise ValueError(f"{path}: style {name!r} diag_face_row needs plain accents (accent_half both, no gold)")
+
         norm = {
             "name": name,
             "notes": entry.get("notes", ""),
@@ -274,6 +295,7 @@ def load_styles_config(path: Path = DEFAULT_STYLES) -> tuple[dict, dict, list[di
             "inlays": inlays,
             "posterize_like": parse_int(entry["posterize_like"]) if "posterize_like" in entry else None,
             "triforce_gold_rgb": triforce_gold_rgb,
+            "diag_face_row": diag_face_row,
         }
         styles.append(norm)
 
@@ -641,6 +663,64 @@ def synthesize_slope45_diagonals(donor: Donor) -> list[list[list[int]]]:
                 else:
                     r_sh = 2
                 g[y][x] = rank_to_idx[r_sh]
+        tiles.append(g)
+    return tiles
+
+
+BOTTOM_DIAGONAL = 0x015  # $015-$020 both-BG diagonals: chars $049/$04A/$04B/$09C/$0AB, cells j=3..7
+FACE_RIM_END, FACE_FLOOR_T = 31, 63
+
+
+def synthesize_slope45_face(donor: Donor, style: dict, slope_tiles: list[list[list[int]]]) -> list[list[list[int]]]:
+    """Glyph values for the bottom-diagonal wall face ($049/$04A/$04B/$09C/$0AB), drawn in
+    the style's diag_face_row palette row (an accent row holding the wall AND floor colours).
+
+    A bottom diagonal sits 3 cells inside the slope45 top diagonal; in the unflipped $015 frame
+    its cells are j = 3..7 of the shared column and pixel (x, y) of cell j has perpendicular
+    distance T = 8*j + x + y from the void (same frame as synthesize_slope45_diagonals).
+      T <= 30: slope45 rim (cell j=3 only; it overdraws the top's $09B there)
+      T 31..62: the straight west wall ($061, donor meta $B3) rock lane, sheared 1 px per row
+      T == 63: one dark floor-shadow line, then plain floor.
+    Wall pixels use accent values 4..6 (or a floor shade of the same colour, e.g. black), so the
+    wall-to-floor edge needs no shared-colour seam.
+    """
+    row = style["diag_face_row"]
+    face_pal = style["row_pal"][row]
+    acc = sorted(donor.pal[style["accent"][row]][:3], key=lambda c: -lum(c5(c)))
+    base = donor.pal[face_pal]
+    _, wall_pal = donor.quadrant(0xB0, 0, 0)
+
+    def wall_val(k: int) -> int:
+        col = donor.pal[wall_pal][k]
+        if col in acc:
+            return 4 + acc.index(col)
+        if col in base:
+            return base.index(col)
+        raise ValueError(f"style {style['name']!r}: wall colour {col} missing from diag_face_row {row}")
+
+    meta = ROLE_OBJECTS[0x061][0]
+    (q0, p0), (q1, p1) = donor.quadrant(meta, 0, 0), donor.quadrant(meta, 1, 0)
+    if p0 != wall_pal or p1 != wall_pal:
+        raise ValueError(f"style {style['name']!r}: west wall meta ${meta:02X} is not in the slope45 wall palette")
+    lane = [q0[y] + q1[y] for y in range(8)]
+    floor_meta_pal = donor.quadrant(style["floor_meta"], 0, 0)[1]
+    if floor_meta_pal != face_pal:
+        raise ValueError(f"style {style['name']!r}: diag_face_row {row} base palette is not the floor palette")
+    by_lum = sorted(range(4), key=lambda k: -lum(c5(base[k])))
+    floor, shadow = by_lum[0], by_lum[2]
+
+    tiles = []
+    for j in range(3, 8):
+        g = [[0] * 8 for _ in range(8)]
+        for y in range(8):
+            for x in range(8):
+                d = 8 * j + x + y
+                if d < FACE_RIM_END:
+                    g[y][x] = wall_val(slope_tiles[3][y][x])
+                elif d < FACE_FLOOR_T:
+                    g[y][x] = wall_val(lane[y][(d - FACE_RIM_END) % 16])
+                else:
+                    g[y][x] = shadow if d == FACE_FLOOR_T else floor
         tiles.append(g)
     return tiles
 
@@ -1356,7 +1436,7 @@ def render_abyss_asm(
     if len(streams) > 255:
         raise ValueError(f"Abyss GBC sheet_map 1-byte stream ID overflow: {len(streams)} > 255")
 
-    used_a, used_b, used_56 = 0, 0, 0
+    used_a, used_b, used_56, used_72 = 0, 0, 0, 0
     cur_bank = 0x5A
     for stem in streams:
         size = stream_sizes[stem]
@@ -1366,25 +1446,34 @@ def render_abyss_asm(
         if cur_bank == 0x5B and used_b + size > BANK5B_CAPACITY:
             lines += ['assert pc() <= $5BEE00, "Abyss GBC bank $5B overrun (GlaciaCave tail)"', f"org ${BANK56_START:06X}"]
             cur_bank = 0x56
+        if cur_bank == 0x56 and used_56 + size > BANK56_CAPACITY:
+            lines += [f'assert pc() <= ${BANK56_END:06X}, "Abyss GBC bank $56 upper-tail overrun"', f"org ${BANK72_START:06X}"]
+            cur_bank = 0x72
         if cur_bank == 0x5A:
             used_a += size
         elif cur_bank == 0x5B:
             used_b += size
-        else:
+        elif cur_bank == 0x56:
             used_56 += size
+        else:
+            used_72 += size
         lines.append(f'AbyssGbc_{stem.replace(".", "_")}: incbin "Dungeons/Data/abyss_gbc/{stem}.lz2"')
 
     if cur_bank == 0x5A:
         lines.append('assert pc() <= $5B0000, "Abyss GBC bank $5A overrun"')
     elif cur_bank == 0x5B:
         lines.append('assert pc() <= $5BEE00, "Abyss GBC bank $5B overrun (GlaciaCave tail)"')
-    else:
+    elif cur_bank == 0x56:
         lines.append(f'assert pc() <= ${BANK56_END:06X}, "Abyss GBC bank $56 upper-tail overrun"')
+    else:
+        lines.append(f'assert pc() <= ${BANK72_END:06X}, "Abyss GBC bank $72 overflow-segment overrun"')
 
     if used_b > BANK5B_CAPACITY:
         raise ValueError(f"Abyss GBC Bank $5B stream overflow: {used_b} > {BANK5B_CAPACITY}")
     if used_56 > BANK56_CAPACITY:
         raise ValueError(f"Abyss GBC Bank $56 upper-tail overflow: {used_56} > {BANK56_CAPACITY}")
+    if used_72 > BANK72_CAPACITY:
+        raise ValueError(f"Abyss GBC Bank $72 overflow-segment overflow: {used_72} > {BANK72_CAPACITY}")
 
     metrics = {
         "bank5a_stream_budget": budget_a,
@@ -1393,7 +1482,9 @@ def render_abyss_asm(
         "bank5b_free_bytes": BANK5B_CAPACITY - used_b,
         "bank56_stream_bytes": used_56,
         "bank56_free_bytes": BANK56_CAPACITY - used_56,
-        "total_lz2_bytes": used_a + used_b + used_56,
+        "bank72_stream_bytes": used_72,
+        "bank72_free_bytes": BANK72_CAPACITY - used_72,
+        "total_lz2_bytes": used_a + used_b + used_56 + used_72,
     }
     return "\n".join(lines) + "\n", metrics
 
@@ -1408,6 +1499,8 @@ def generate_artifacts(
     diagonal: str | None = None,
     deep: str | None = None,
     stairs: str | None = None,
+    only_styles: set[str] | None = None,
+    existing_out_dir: Path | None = None,
 ) -> tuple[dict[str, bytes | str], dict[str, int]]:
     """Build all Abyss GBC artifacts in memory. Returns ({filename: content}, metrics)."""
     _, defaults, styles, styles_sha = load_styles_config(styles_path)
@@ -1416,6 +1509,12 @@ def generate_artifacts(
     stairs_mode = stairs or defaults["stairs"]
     skip_unchanged = defaults["skip_unchanged_sheets"]
 
+    existing_cov_styles: dict[str, dict] = {}
+    if only_styles and existing_out_dir is not None:
+        cov_p = existing_out_dir / "coverage.json"
+        if cov_p.is_file():
+            existing_cov_styles = json.loads(cov_p.read_text(encoding="utf-8")).get("styles", {})
+
     streams: list[str] = []
     sheet_map: list[dict[int, int]] = []
     palettes: list[list[int]] = []
@@ -1423,11 +1522,43 @@ def generate_artifacts(
     seen_lz2: dict[bytes, tuple[str, int]] = {}
     artifacts: dict[str, bytes | str] = {}
     coverage_styles: dict[str, dict] = {}
+    built_style_sheets: dict[str, dict[int, tuple[bytes, list[str], int]]] = {}
 
     for style in styles:
-        donor = Donor(donor_root, disasm_root, style, sodacoma_root=sodacoma_root)
         voters = set(style["rooms"])
         rooms = style["rooms"] + style["more_rooms"]
+
+        if only_styles and style["name"] not in only_styles and style["name"] in existing_cov_styles and existing_out_dir is not None:
+            prev = existing_cov_styles[style["name"]]
+            words = [int(w, 16) for w in prev["palette_words"]]
+            palettes.append(words)
+            smap_p: dict[int, int] = {}
+            style_built_p: dict[int, tuple[bytes, list[str], int]] = {}
+            prev_sheets = prev.get("sheets", {})
+            for shex, sinfo in prev_sheets.items():
+                if not isinstance(sinfo, dict) or not sinfo.get("remapped", True):
+                    continue
+                s_id = int(shex, 16)
+                stem = sinfo.get("stream", f"{style['name']}.{shex}")
+                lz2_data = (existing_out_dir / f"{stem}.lz2").read_bytes()
+                if lz2_data in seen_lz2:
+                    canon_stem, sid_num = seen_lz2[lz2_data]
+                else:
+                    canon_stem = stem
+                    artifacts[f"{canon_stem}.txt"] = (existing_out_dir / f"{stem}.txt").read_text(encoding="utf-8")
+                    artifacts[f"{canon_stem}.lz2"] = lz2_data
+                    streams.append(canon_stem)
+                    stream_sizes[canon_stem] = len(lz2_data)
+                    sid_num = len(streams)
+                    seen_lz2[lz2_data] = (canon_stem, sid_num)
+                smap_p[s_id] = sid_num
+                style_built_p[s_id] = (lz2_data, list(sinfo.get("donor_chars", [])), int(sinfo.get("posterized_chars", 0)))
+            built_style_sheets[style["name"]] = style_built_p
+            sheet_map.append(smap_p)
+            preserved = dict(prev)
+            preserved["rooms"] = [f"{r:02X}" for r in rooms]
+            coverage_styles[style["name"]] = preserved
+            continue
 
         slot_sheets: dict[int, set[int]] = defaultdict(set)
         slot_rooms: dict[tuple[int, int], list[int]] = defaultdict(list)
@@ -1444,6 +1575,122 @@ def generate_artifacts(
                 slot_rooms[(7, anim_sheet)].append(r)
             slot_sheets[7].add(SHARED_ANIM_SHEET)
             slot_rooms[(7, SHARED_ANIM_SHEET)].append(r)
+
+        if "custom" in style["donor"]:
+            cspec = custom_styles.build_custom_style(style["donor"]["custom"])
+            dedupe_base = style["donor"].get("dedupe_base")
+            words = list(cspec["pal_words"])
+            palettes.append(words)
+            smap_c: dict[int, int] = {}
+            cov_c: dict[str, dict | str] = {}
+            style_built_c: dict[int, tuple[bytes, list[str], int]] = {}
+            custom_sheets = cspec["sheets"]
+            sheet_slots = dict(cspec.get("sheet_slots", {}))
+            dedupe_sheets = set(cspec.get("dedupe_sheets", ()))
+            dedupe_aliases = dict(cspec.get("dedupe_aliases", {}))
+            sheet_aliases = dict(cspec.get("sheet_aliases", {}))
+            base_map = built_style_sheets.get(dedupe_base, {}) if dedupe_base else {}
+
+            # Ensure explicitly declared custom sheets (e.g. Slot 7 $0F) and aliases are included in slot_sheets.
+            for cs_id, cs_slot in sheet_slots.items():
+                slot_sheets[cs_slot].add(cs_id)
+            for al_id, (al_slot, _) in dedupe_aliases.items():
+                slot_sheets[al_slot].add(al_id)
+            for al_id, (al_slot, _) in sheet_aliases.items():
+                slot_sheets[al_slot].add(al_id)
+
+            # Build primary custom sheets first so sheet_aliases can always reference them.
+            for slot in sorted(slot_sheets):
+                for s in sorted(slot_sheets[slot]):
+                    if s not in custom_sheets or s in smap_c:
+                        continue
+                    g = custom_sheets[s]
+                    non_empty = custom_styles.assert_sheet_gbc_4color(g, f"{style['name']}.{s:02X}")
+                    lz2_data = lz2.compress(sc.grid_to_sheet(g))
+                    if lz2_data in seen_lz2:
+                        canon_stem, sid_num = seen_lz2[lz2_data]
+                    else:
+                        canon_stem = f"{style['name']}.{s:02X}"
+                        artifacts[f"{canon_stem}.txt"] = sc.grid_to_text(g)
+                        artifacts[f"{canon_stem}.lz2"] = lz2_data
+                        streams.append(canon_stem)
+                        stream_sizes[canon_stem] = len(lz2_data)
+                        sid_num = len(streams)
+                        seen_lz2[lz2_data] = (canon_stem, sid_num)
+                    smap_c[s] = sid_num
+                    dchars_hex = [f"{slot * 64 + t:03X}" for t in non_empty]
+                    style_built_c[s] = (lz2_data, dchars_hex, 0)
+                    cov_c[f"{s:02X}"] = {
+                        "slot": slot,
+                        "remapped": True,
+                        "donor_chars": dchars_hex,
+                        "posterized_chars": 0,
+                        "stream": canon_stem,
+                    }
+
+            for slot in sorted(slot_sheets):
+                for s in sorted(slot_sheets[slot]):
+                    if s in smap_c or f"{s:02X}" in cov_c:
+                        continue
+                    if s in sheet_aliases:
+                        _, target_s = sheet_aliases[s]
+                        t_lz2, t_dchars, t_fb = style_built_c[target_s]
+                        canon_stem, sid_num = seen_lz2[t_lz2]
+                        smap_c[s] = sid_num
+                        style_built_c[s] = (t_lz2, t_dchars, t_fb)
+                        cov_c[f"{s:02X}"] = {
+                            "slot": slot,
+                            "remapped": True,
+                            "donor_chars": list(t_dchars),
+                            "posterized_chars": t_fb,
+                            "stream": canon_stem,
+                        }
+                    elif s in dedupe_aliases and dedupe_aliases[s][1] in base_map:
+                        _, base_s = dedupe_aliases[s]
+                        base_lz2, base_dchars, base_fb = base_map[base_s]
+                        canon_stem, sid_num = seen_lz2[base_lz2]
+                        smap_c[s] = sid_num
+                        style_built_c[s] = (base_lz2, base_dchars, base_fb)
+                        cov_c[f"{s:02X}"] = {
+                            "slot": slot,
+                            "remapped": True,
+                            "donor_chars": list(base_dchars),
+                            "posterized_chars": base_fb,
+                            "stream": canon_stem,
+                        }
+                    elif s in dedupe_sheets and s in base_map:
+                        base_lz2, base_dchars, base_fb = base_map[s]
+                        canon_stem, sid_num = seen_lz2[base_lz2]
+                        smap_c[s] = sid_num
+                        style_built_c[s] = (base_lz2, base_dchars, base_fb)
+                        cov_c[f"{s:02X}"] = {
+                            "slot": slot,
+                            "remapped": True,
+                            "donor_chars": list(base_dchars),
+                            "posterized_chars": base_fb,
+                            "stream": canon_stem,
+                        }
+                    else:
+                        cov_c[f"{s:02X}"] = {
+                            "slot": slot,
+                            "remapped": False,
+                            "donor_chars": [],
+                            "posterized_chars": 0,
+                        }
+            built_style_sheets[style["name"]] = style_built_c
+            sheet_map.append(smap_c)
+            row_pal_c = cspec.get("row_pal", {r: r for r in range(2, 8)})
+            coverage_styles[style["name"]] = {
+                "rooms": [f"{r:02X}" for r in rooms],
+                "row_palettes": {str(k): v for k, v in row_pal_c.items()},
+                "row_votes": {str(r): {} for r in range(2, 8)},
+                "extra_row_votes": {str(r): {} for r in range(2, 8)},
+                "palette_words": [f"{w:04X}" for w in words],
+                "sheets": cov_c,
+            }
+            continue
+
+        donor = Donor(donor_root, disasm_root, style, sodacoma_root=sodacoma_root)
 
         glyph: dict[int, list] = {}
         votes: dict[int, Counter] = defaultdict(Counter)
@@ -1501,6 +1748,12 @@ def generate_artifacts(
                 c = w & 0x3FF
                 if c not in glyph:
                     glyph[c] = unflip(dg, w)
+            if style["diag_face_row"] is not None:
+                face_words = object_words(rom, BOTTOM_DIAGONAL, 5)
+                if [w & 0x3FF for w in face_words] != [0x049, 0x04A, 0x04B, 0x09C, 0x0AB]:
+                    raise ValueError(f"unexpected $015 words {[f'{w:04X}' for w in face_words]}")
+                for w, dg in zip(face_words, synthesize_slope45_face(donor, style, slope_tiles)):
+                    glyph[w & 0x3FF] = unflip(dg, w)
             # Keep 5th vanilla diagonal floor-edge tile ($0AB) remapped cleanly if ever referenced
             place(diag_words[4], 0xB0, 0, 1, None)
         else:
@@ -1597,6 +1850,7 @@ def generate_artifacts(
 
         smap: dict[int, int] = {}
         cov: dict[str, dict | str] = {}
+        style_built: dict[int, tuple[bytes, list[str], int]] = {}
         for slot in sorted(slot_sheets):
             for s in sorted(slot_sheets[slot]):
                 if s in smap or f"{s:02X}" in cov:
@@ -1674,6 +1928,7 @@ def generate_artifacts(
                         sid_num = len(streams)
                         seen_lz2[lz2_data] = (canon_stem, sid_num)
                     smap[s] = sid_num
+                    style_built[s] = (lz2_data, [f"{c:03X}" for c in donor_chars], len(fallback))
                 entry_cov = {
                     "slot": slot,
                     "remapped": remapped,
@@ -1683,6 +1938,7 @@ def generate_artifacts(
                 if canon_stem is not None:
                     entry_cov["stream"] = canon_stem
                 cov[f"{s:02X}"] = entry_cov
+        built_style_sheets[style["name"]] = style_built
         sheet_map.append(smap)
         coverage_styles[style["name"]] = {
             "rooms": [f"{r:02X}" for r in rooms],
@@ -1723,10 +1979,17 @@ def cmd_build(a: argparse.Namespace) -> int:
     disasm_root = Path(a.oracles_disasm) if a.oracles_disasm else (DEFAULT_DISASM if DEFAULT_DISASM.is_dir() else None)
     sodacoma_root = Path(a.sodacoma) if a.sodacoma else (DEFAULT_SODACOMA if DEFAULT_SODACOMA.is_dir() else None)
 
+    only_styles = (
+        {tok.strip() for tok in a.only_styles.split(",") if tok.strip()}
+        if getattr(a, "only_styles", None)
+        else None
+    )
     artifacts, metrics = generate_artifacts(
         rom, styles_path, donor_root, disasm_root,
         sodacoma_root=sodacoma_root,
         diagonal=a.diagonal, deep=a.deep, stairs=a.stairs,
+        only_styles=only_styles,
+        existing_out_dir=out_dir if only_styles else None,
     )
     out_dir.mkdir(parents=True, exist_ok=True)
     expected_names = set(artifacts.keys())
@@ -1746,7 +2009,8 @@ def cmd_build(a: argparse.Namespace) -> int:
         f"lz2_bytes={metrics['total_lz2_bytes']} "
         f"bank5A_streams={metrics['bank5a_stream_bytes']}/{metrics['bank5a_stream_budget']} "
         f"bank5B_streams={metrics['bank5b_stream_bytes']}/{BANK5B_CAPACITY} "
-        f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY}"
+        f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY} "
+        f"bank72_streams={metrics['bank72_stream_bytes']}/{BANK72_CAPACITY}"
     )
     return 0
 
@@ -1907,7 +2171,8 @@ def cmd_check(a: argparse.Namespace) -> int:
         f"streams={len(streams)} lz2_bytes={metrics['total_lz2_bytes']} "
         f"bank5A_streams={metrics['bank5a_stream_bytes']}/{metrics['bank5a_stream_budget']} "
         f"bank5B_streams={metrics['bank5b_stream_bytes']}/{BANK5B_CAPACITY} "
-        f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY}"
+        f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY} "
+        f"bank72_streams={metrics['bank72_stream_bytes']}/{BANK72_CAPACITY}"
     )
     return 0
 
@@ -2238,6 +2503,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--diagonal", choices=sorted(DIAGONAL_STYLES), default=None)
     ap.add_argument("--deep", choices=sorted(DEEP_STYLES), default=None)
     ap.add_argument("--stairs", choices=sorted(STAIR_STYLES), default=None)
+    ap.add_argument("--only-styles", default=None,
+                    help="Comma-separated style names to rebuild while preserving existing streams for other styles")
     return ap
 
 

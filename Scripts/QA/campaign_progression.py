@@ -220,7 +220,8 @@ def suggest(capture: dict) -> dict:
 
     if settled(capture) and observed:
         if (game_state is not None and game_state >= 2 and state.get("saved_world") == 0
-                and flags.get("follower") == 0 and story2 & 0x84 != 0x80):
+                and flags.get("follower") == 0 and story2 & 0x84 != 0x80
+                and (crystals or 0) & 0x40):
             unlocks.append({"id": "kalyxo_ferry", "kind": "persistent_gate_conditions_met",
                             "areas": ["0x30"],
                             "evidence": "Boat_TravelBlocked SRAM predicates are met. "

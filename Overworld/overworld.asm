@@ -53,23 +53,21 @@ org $01C769 : LDA.w SprState, X : CMP.b #$02
 ; these tables. Derive the OW $2A entry from the base ROM's ZScream Map16
 ; dictionary ($3D8000) so a sheet repack cannot silently break the walk-in
 ; (the 2026-11-27 ow-gfx-phase2 landing moved the old door char $01EF ->
-; $01EE). Bases staged by Scripts/Generate/stage_toadstool_corridor.py carry
-; the grassy canopy trail Tile16 $07F9 (fringe char $018); older bases keep
-; the dark tree-door Tile16 $0247.
-if (read2($3D8000+($07F9*8))&$01FF) == $0018
-  !MakuArchTriggerChar = $0018
-else
-  !MakuArchTriggerChar #= read2($3D8000+($0247*8))&$01FF
-  assert !MakuArchTriggerChar == $01EE || !MakuArchTriggerChar == $01EF, "OW $2A Maku door Tile16 $0247 lost its door Tile8 (expected char $01EE/$01EF)"
-endif
+; $01EE).
+!MakuArchTriggerChar #= read2($3D8000+($0247*8))&$01FF
+assert !MakuArchTriggerChar == $01EE || !MakuArchTriggerChar == $01EF, "OW $2A Maku door Tile16 $0247 lost its door Tile8"
 
 org $0EDE29
 {
   ; corresponding warp types that lead to special overworld areas
-  dw !MakuArchTriggerChar, $01EF, $00AD, $00B9
+  ; Row 1: the OW $17 Korok door tree (Tile16 $0247 at (26,7)) is the Glade-style
+  ; door to Korok Cove ($81). It replaces the dead $01EF/$0018 row: no OW $18 Tile16
+  ; carries $01EF since the 11-27 repack, and the $18 door tree is now the
+  ; dungeon-style Root Nexus entrance (Overworld/entrances.asm, Ent $87).
+  dw !MakuArchTriggerChar, !MakuArchTriggerChar, $00AD, $00B9
 
   ; Lost woods, Hyrule Castle Bridge, Entrance to Zora falls, and in Zora Falls...
-  dw $002A, $0018, $000F, $0081
+  dw $002A, $0017, $000F, $0081
 
   ; Direction Link will face when he enters the special area
   dw $0008, $0008, $0008, $0008

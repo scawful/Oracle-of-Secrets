@@ -303,6 +303,11 @@ DungeonWeb_MarkBurnedLong:
 ; Entry: M=8, X=8, X = sprite slot (via NewSprTable)
 Sprite_DungeonWeb_Long:
 {
+if defined("KD_ARENA_RUBBLE")
+  LDA.w SprSubtype,X : CMP.b #!KD_ARENA_RUBBLE : BNE .normal
+  JML KD_RubbleEntry
+.normal
+endif
   LDA.b $1B : BEQ .not_blind_maiden
   LDA.b $A1 : BNE .not_blind_maiden
   LDA.b $A0 : CMP.b #$BB : BNE .not_blind_maiden

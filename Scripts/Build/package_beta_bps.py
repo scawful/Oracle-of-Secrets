@@ -55,7 +55,6 @@ DEFAULT_FLIPS_CANDIDATES = (
 DEFAULT_BETA_ENABLE_FLAGS = (
     "d3_prison_sequence,"
     "d8_farore_graphics,"
-    "glade_ambush,"
     "lyra_talkers,"
     "minecart_cart_shutters,"
     "ocarina_song_tint,"

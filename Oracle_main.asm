@@ -273,7 +273,7 @@ pullpc
     !ABYSS_GBC_ITEMS_FX_NMI_UPLOAD = 1
   endif
   !ABYSS_MINIBOSS_NMI_UPLOAD = 1
-  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD")
+  if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD") || defined("ABYSS_MINIBOSS_NMI_UPLOAD") || defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD") || defined("GLACIA_WITCHES_NMI_UPLOAD") || defined("RUNNING_MAN_NMI_UPLOAD") || defined("MINECART_4BPP_NMI_UPLOAD") || defined("CATS_CUCCOS_4BPP_NMI_UPLOAD") || defined("KING_DODONGO_NMI_UPLOAD") || defined("KYDROG_NMI_UPLOAD") || defined("D1BOSS_GFX_NMI_UPLOAD")
     pushpc
     org $008B25 ; @hook module=Core name=MidframeGuards_NmiDispatch kind=jml target=MidframeGuards_NmiDispatch
       assert read4($008B25) == $F00AF4AD && read1($008B29) == $26, "Expected LDA $0AF4 : BEQ $008B50 at $008B25"
@@ -290,6 +290,11 @@ pullpc
     ; $008B50 / $008B2A state ($4304=#$7E, X=#$0040, M=8, X=16).
     MidframeGuards_NmiDispatch:
     {
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KD_QueueBytes : BEQ +
+          JSL KD_FlushWake
+        +
+      endif
       if defined("GOLDSTAR_NMI_UPLOAD")
         LDA.l Goldstar_NmiPending : BNE .check_module
       endif
@@ -320,6 +325,31 @@ pullpc
       if defined("RUNNING_MAN_NMI_UPLOAD")
         LDA.l RunningMan_VramState : BMI .check_module
       endif
+      if defined("MINECART_4BPP_NMI_UPLOAD")
+        LDA.l Minecart_VramState : BMI .check_module
+      endif
+      if defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
+        LDA.l Cucco_VramState : BMI .check_module
+        LDA.l Cat_VramState : BMI .check_module
+      endif
+      if defined("GROTTO_MANHANDLA_NMI")
+        LDA.l GrottoManhandla_VramState : BMI .check_module
+      endif
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KingDodongo_VramState : BMI .check_module
+      endif
+      if defined("KYDROG_NMI_UPLOAD")
+        LDA.l Kydrog4bpp_VramState : BMI .check_module
+      endif
+      if defined("STRETCH_MUSHROOM_NMI_UPLOAD")
+        LDA.l StretchMushroom_VramState : BMI .check_module
+      endif
+      if defined("PUFFSTOOL_NMI_UPLOAD")
+        LDA.l Puffstool_VramState : BMI .check_module
+      endif
+      if defined("D1BOSS_GFX_NMI_UPLOAD")
+        LDA.l D1BossGfx_VramState : BMI .check_module
+      endif
     .vanilla_continue
       LDA.w $0AF4 : BNE .bird
         JML $008B50
@@ -335,25 +365,25 @@ pullpc
       if defined("GOLDSTAR_NMI_UPLOAD")
         LDA.l Goldstar_NmiPending : BEQ .try_wolfos
           JSR Goldstar_NmiUpload
-          BRA .done_custom_dma
+          BRL .done_custom_dma
       endif
     .try_wolfos
       if defined("WOLFOS_NMI_UPLOAD")
         LDA.l Wolfos_VramState : BPL .try_d8boss
           JSR Wolfos_NmiUpload
-          BCS .done_custom_dma
+          BCC + : BRL .done_custom_dma : +
       endif
     .try_d8boss
       if defined("D8BOSS_NMI_UPLOAD")
         LDA.l D8Boss_NmiState : BPL .try_slingshot
           JSR D8Boss_NmiUpload
-          BCS .done_custom_dma
+          BCC + : BRL .done_custom_dma : +
       endif
     .try_slingshot
       if defined("SLINGSHOT_NMI_UPLOAD")
         LDA.l Slingshot_NmiPending : BEQ .try_abyss_items_fx
           JSL Slingshot_NmiUpload|$800000
-          BCS .done_custom_dma
+          BCC + : BRL .done_custom_dma : +
       endif
     .try_abyss_items_fx
       if defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")
@@ -395,7 +425,42 @@ pullpc
           BCS .done_custom_dma
         +
       endif
-      BRL .vanilla_continue
+    .try_manhandla
+      if defined("GROTTO_MANHANDLA_NMI")
+        LDA.l GrottoManhandla_VramState : BPL +
+          JSL GrottoManhandla_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_king_dodongo
+      if defined("KING_DODONGO_NMI_UPLOAD")
+        LDA.l KingDodongo_VramState : BPL +
+          JSL KingDodongo_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_kydrog
+      if defined("KYDROG_NMI_UPLOAD")
+        LDA.l Kydrog4bpp_VramState : BPL +
+          JSL Kydrog4bpp_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_stretch_mushroom
+      if defined("STRETCH_MUSHROOM_NMI_UPLOAD")
+        LDA.l StretchMushroom_VramState : BPL +
+          JSL StretchMushroom_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+    .try_puffstool
+      if defined("PUFFSTOOL_NMI_UPLOAD")
+        LDA.l Puffstool_VramState : BPL +
+          JSL Puffstool_NmiUpload|$800000
+          BCS .done_custom_dma
+        +
+      endif
+      BRA .try_minecart
     .done_custom_dma
       if defined("NMI_CUSTOM_DMA_WRAM_DEFINED")
         LDA.b #$01 : STA.l Nmi_CustomDmaUsed
@@ -404,6 +469,36 @@ pullpc
       REP #$10
       LDA.b #$7E : STA.w $4304
       LDX.w #$0040
+      BRL .vanilla_continue
+    .try_minecart
+      if defined("MINECART_4BPP_NMI_UPLOAD")
+        LDA.l Minecart_VramState : BPL +
+          JSL Minecart_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+      endif
+    .try_cats_cuccos
+      if defined("CATS_CUCCOS_4BPP_NMI_UPLOAD")
+        LDA.l Cucco_VramState : BPL +
+          JSL Cucco_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+        LDA.l Cat_VramState : BPL +
+          JSL Cat_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+      endif
+    .try_d1_boss_gfx
+      if defined("D1BOSS_GFX_NMI_UPLOAD")
+        LDA.l D1BossGfx_VramState : BPL +
+          JSL D1BossGfx_NmiUpload|$800000
+          BCC +
+            BRL .done_custom_dma
+        +
+      endif
       BRL .vanilla_continue
     }
 

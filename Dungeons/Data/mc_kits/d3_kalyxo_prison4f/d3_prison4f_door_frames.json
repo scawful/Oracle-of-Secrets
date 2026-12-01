@@ -1,0 +1,171 @@
+{
+ "format_version": 1,
+ "material": "d3_kalyxo_prison4f",
+ "room_styles": [
+  "91"
+ ],
+ "placement": "native_door",
+ "coordinate_unit": "tile8",
+ "floor_word": "FFFF",
+ "regular_faces": {
+  "N": {
+   "origin": [
+    -1,
+    0
+   ],
+   "size": [
+    6,
+    4
+   ],
+   "floor_sample": [
+    0,
+    2
+   ]
+  },
+  "S": {
+   "origin": [
+    -1,
+    0
+   ],
+   "size": [
+    6,
+    4
+   ],
+   "floor_sample": [
+    0,
+    -2
+   ]
+  },
+  "W": {
+   "origin": [
+    0,
+    -1
+   ],
+   "size": [
+    4,
+    6
+   ],
+   "floor_sample": [
+    2,
+    0
+   ]
+  },
+  "E": {
+   "origin": [
+    0,
+    -1
+   ],
+   "size": [
+    4,
+    6
+   ],
+   "floor_sample": [
+    -2,
+    0
+   ]
+  }
+ },
+ "native_patterns": {
+  "2716": "D3Prison4FArt_Passage_N",
+  "28F6": "D3Prison4FArt_Passage_N",
+  "272E": "D3Prison4FArt_Passage_N",
+  "2C6A": "D3Prison4FArt_Passage_W",
+  "2E02": "D3Prison4FArt_Passage_W",
+  "2C82": "D3Prison4FArt_Passage_W",
+  "2E6A": "D3Prison4FArt_Passage_E",
+  "3002": "D3Prison4FArt_Passage_E",
+  "2E82": "D3Prison4FArt_Passage_E"
+ },
+ "stamps": {
+  "D3Prison4FArt_Passage_N": {
+   "width": 6,
+   "height": 4,
+   "words": [
+    "FFFF",
+    "280C",
+    "281C",
+    "281B",
+    "680C",
+    "FFFF",
+    "080B",
+    "083A",
+    "0829",
+    "4829",
+    "483A",
+    "480B",
+    "080E",
+    "081E",
+    "0827",
+    "0827",
+    "481E",
+    "480E",
+    "0834",
+    "082A",
+    "FFFF",
+    "FFFF",
+    "482A",
+    "4834"
+   ]
+  },
+  "D3Prison4FArt_Passage_W": {
+   "width": 4,
+   "height": 6,
+   "words": [
+    "FFFF",
+    "0828",
+    "0823",
+    "0830",
+    "2837",
+    "0835",
+    "0824",
+    "0826",
+    "283F",
+    "0820",
+    "0827",
+    "FFFF",
+    "2822",
+    "8820",
+    "0827",
+    "FFFF",
+    "A837",
+    "8835",
+    "8824",
+    "8826",
+    "FFFF",
+    "8828",
+    "8823",
+    "8830"
+   ]
+  },
+  "D3Prison4FArt_Passage_E": {
+   "width": 4,
+   "height": 6,
+   "words": [
+    "4830",
+    "4823",
+    "4828",
+    "FFFF",
+    "4826",
+    "4824",
+    "4835",
+    "6837",
+    "FFFF",
+    "0827",
+    "4820",
+    "683F",
+    "FFFF",
+    "0827",
+    "C820",
+    "6822",
+    "C826",
+    "C824",
+    "C835",
+    "E837",
+    "C830",
+    "C823",
+    "C828",
+    "FFFF"
+   ]
+  }
+ }
+}

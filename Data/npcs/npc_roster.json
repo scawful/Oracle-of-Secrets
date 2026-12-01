@@ -728,10 +728,10 @@
       "trade_step": 1,
       "trade_give_step": 2,
       "message_ids": [
-        "$0019",
+        "$025C",
         "$00AD",
         "$0188",
-        "$0019"
+        "$025C"
       ],
       "schedule": [
         {
@@ -869,8 +869,8 @@
       "trade_step": -1,
       "trade_give_step": -1,
       "message_ids": [
-        "$0019",
-        "$00AD"
+        "$025B",
+        "$025B"
       ],
       "schedule": [
         {

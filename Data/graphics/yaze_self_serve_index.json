@@ -2,12 +2,12 @@
   "schema_version": 1,
   "generated_by": "Scripts/Generate/build_yaze_self_serve_index.py",
   "summary": {
-    "total_entries": 219,
+    "total_entries": 266,
     "by_category": {
       "yaze_library": 5,
       "palette_preset": 45,
-      "yaze_editable": 134,
-      "wall_profile": 15,
+      "yaze_editable": 154,
+      "wall_profile": 42,
       "biome_kit": 17,
       "dungeon_kit": 2,
       "donor_library": 1
@@ -1844,272 +1844,8 @@
       "notes": ""
     },
     {
-      "id": "editable.wayward_mc_cast",
-      "name": "wayward_mc_cast",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
       "id": "editable.ranch_mc_cast",
       "name": "ranch_mc_cast",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_talon",
-      "name": "mc_talon",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_elder",
-      "name": "mc_elder",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_woman",
-      "name": "mc_woman",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_01_blonde_woman",
-      "name": "mc_donor_01_blonde_woman",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_02_blonde_bun",
-      "name": "mc_donor_02_blonde_bun",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_03_red_bonnet",
-      "name": "mc_donor_03_red_bonnet",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_04_blue_bonnet",
-      "name": "mc_donor_04_blue_bonnet",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_05_milk_blonde",
-      "name": "mc_donor_05_milk_blonde",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_06_milk_brunette",
-      "name": "mc_donor_06_milk_brunette",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_07_bonnet_cook",
-      "name": "mc_donor_07_bonnet_cook",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_08_waitress",
-      "name": "mc_donor_08_waitress",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_09_blue_skirt_girl",
-      "name": "mc_donor_09_blue_skirt_girl",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_10_orange_pigtails",
-      "name": "mc_donor_10_orange_pigtails",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_11_town_boy",
-      "name": "mc_donor_11_town_boy",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_12_yellow_kid",
-      "name": "mc_donor_12_yellow_kid",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_13_red_bandana",
-      "name": "mc_donor_13_red_bandana",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_14_yellow_cap",
-      "name": "mc_donor_14_yellow_cap",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_15_glasses_scholar",
-      "name": "mc_donor_15_glasses_scholar",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_16_cap_merchant",
-      "name": "mc_donor_16_cap_merchant",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_17_mc_postman",
-      "name": "mc_donor_17_mc_postman",
-      "category": "yaze_editable.npcs",
-      "target_area": "npcs",
-      "paths": {
-        "manifest": "Data/graphics/yaze_editable_manifest.json"
-      },
-      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
-      "recommended_yaze_workflow": "Graphics -> Image Import",
-      "notes": ""
-    },
-    {
-      "id": "editable.mc_donor_18_staff_elder",
-      "name": "mc_donor_18_staff_elder",
       "category": "yaze_editable.npcs",
       "target_area": "npcs",
       "paths": {
@@ -2396,19 +2132,529 @@
       "notes": ""
     },
     {
-      "id": "wall_profile.d1_grotto_floor",
-      "name": "Wall Profile 1: d1_grotto_floor",
+      "id": "editable.wayward_mc_cast",
+      "name": "wayward_mc_cast",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_talon",
+      "name": "mc_talon",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_elder",
+      "name": "mc_elder",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_woman",
+      "name": "mc_woman",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_01_blonde_woman",
+      "name": "mc_donor_01_blonde_woman",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_02_blonde_bun",
+      "name": "mc_donor_02_blonde_bun",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_03_red_bonnet",
+      "name": "mc_donor_03_red_bonnet",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_04_blue_bonnet",
+      "name": "mc_donor_04_blue_bonnet",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_05_milk_blonde",
+      "name": "mc_donor_05_milk_blonde",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_06_milk_brunette",
+      "name": "mc_donor_06_milk_brunette",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_07_bonnet_cook",
+      "name": "mc_donor_07_bonnet_cook",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_08_waitress",
+      "name": "mc_donor_08_waitress",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_09_blue_skirt_girl",
+      "name": "mc_donor_09_blue_skirt_girl",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_10_orange_pigtails",
+      "name": "mc_donor_10_orange_pigtails",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_11_town_boy",
+      "name": "mc_donor_11_town_boy",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_12_yellow_kid",
+      "name": "mc_donor_12_yellow_kid",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_13_red_bandana",
+      "name": "mc_donor_13_red_bandana",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_14_yellow_cap",
+      "name": "mc_donor_14_yellow_cap",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_15_glasses_scholar",
+      "name": "mc_donor_15_glasses_scholar",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_16_cap_merchant",
+      "name": "mc_donor_16_cap_merchant",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_17_mc_postman",
+      "name": "mc_donor_17_mc_postman",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_donor_18_staff_elder",
+      "name": "mc_donor_18_staff_elder",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_ingo",
+      "name": "mc_ingo",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_carpenters",
+      "name": "mc_carpenters",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.mc_running_man_4bpp",
+      "name": "mc_running_man_4bpp",
+      "category": "yaze_editable.npcs",
+      "target_area": "npcs",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Graphics -> Image Import",
+      "notes": ""
+    },
+    {
+      "id": "editable.d1_grotto_v6",
+      "name": "d1_grotto_v6",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.s3_courage",
+      "name": "s3_courage",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_spire_marble_bank70",
+      "name": "d8_spire_marble_bank70",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d8_aether_sandstone_bank70",
+      "name": "d8_aether_sandstone_bank70",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.dragon_ship_timber",
+      "name": "dragon_ship_timber",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d2_tail_palace",
+      "name": "d2_tail_palace",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d4_zora_temple",
+      "name": "d4_zora_temple",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d3_kalyxo_castle",
+      "name": "d3_kalyxo_castle",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d3_kalyxo_prison",
+      "name": "d3_kalyxo_prison",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.d3_kalyxo_sewer",
+      "name": "d3_kalyxo_sewer",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.s1_shrine_wisdom",
+      "name": "s1_shrine_wisdom",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.s2_shrine_power",
+      "name": "s2_shrine_power",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.kalyxo_regional_caves",
+      "name": "kalyxo_regional_caves",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.graveyard_cavern",
+      "name": "graveyard_cavern",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.lw_houses_timber",
+      "name": "lw_houses_timber",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.zora_jabu_chambers",
+      "name": "zora_jabu_chambers",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "editable.triforce_sanctuary",
+      "name": "triforce_sanctuary",
+      "category": "yaze_editable.dungeon_kits",
+      "target_area": "dungeon_kits",
+      "paths": {
+        "manifest": "Data/graphics/yaze_editable_manifest.json"
+      },
+      "format": "Indexed 16-color PNG w/ 8px swatch + yaze_4bpp.bin + .pal",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": ""
+    },
+    {
+      "id": "wall_profile.d1_a3052e1d",
+      "name": "Wall Profile 1: d1_a3052e1d",
       "category": "wall_profile",
-      "target_area": "d1_grotto_floor",
+      "target_area": "d1_a3052e1d",
       "paths": {
         "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
         "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
-        "words_json": "Dungeons/Data/wall_profiles/d1_grotto_floor.words.json",
-        "kit_json": "Dungeons/Data/kits/d1_grotto_floor.kit.json"
+        "words_json": "Dungeons/Data/wall_profiles/d1_a3052e1d.words.json",
+        "kit_json": "Dungeons/Data/kits/d1_grotto_v6.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d1_grotto_v6.slot0.txt",
+          "Dungeons/Data/kits/d1_grotto_v6.slot1.txt",
+          "Dungeons/Data/kits/d1_grotto_v6.slot2.txt",
+          "Dungeons/Data/kits/d1_grotto_v6.slot3.txt"
+        ]
       },
       "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
       "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
-      "notes": "kit=d1_grotto_floor"
+      "notes": "kit=d1_grotto_v6"
     },
     {
       "id": "wall_profile.glacia_frozen_timber",
@@ -2421,6 +2667,7 @@
         "words_json": "Dungeons/Data/wall_profiles/glacia_frozen_timber.words.json",
         "kit_json": "Dungeons/Data/kits/glacia_estate_timber.kit.json",
         "slot_txts": [
+          "Dungeons/Data/kits/glacia_estate_timber.slot1.txt",
           "Dungeons/Data/kits/glacia_estate_timber.slot3.txt",
           "Dungeons/Data/kits/glacia_estate_timber.slot6.txt"
         ]
@@ -2558,7 +2805,11 @@
         "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
         "kit_json": "Dungeons/Data/kits/zora_dark_v10.kit.json",
         "slot_txts": [
-          "Dungeons/Data/kits/zora_dark_v10.slot3.txt"
+          "Dungeons/Data/kits/zora_dark_v10.slot0.txt",
+          "Dungeons/Data/kits/zora_dark_v10.slot1.txt",
+          "Dungeons/Data/kits/zora_dark_v10.slot2.txt",
+          "Dungeons/Data/kits/zora_dark_v10.slot3.txt",
+          "Dungeons/Data/kits/zora_dark_v10.slot5.txt"
         ]
       },
       "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
@@ -2574,29 +2825,19 @@
         "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
         "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
         "words_json": "Dungeons/Data/wall_profiles/d8_aether_sandstone.words.json",
-        "kit_json": "Dungeons/Data/kits/d8_aether_sandstone.kit.json"
+        "kit_json": "Dungeons/Data/kits/d8_aether_sandstone.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d8_aether_sandstone.slot0.txt",
+          "Dungeons/Data/kits/d8_aether_sandstone.slot2.txt"
+        ]
       },
       "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
       "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
       "notes": "kit=d8_aether_sandstone"
     },
     {
-      "id": "wall_profile.castle_beam",
-      "name": "Wall Profile 12: castle_beam",
-      "category": "wall_profile",
-      "target_area": "castle_beam",
-      "paths": {
-        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
-        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
-        "words_json": "Dungeons/Data/wall_profiles/castle_beam.words.json"
-      },
-      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
-      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
-      "notes": "kit=words-only"
-    },
-    {
       "id": "wall_profile.hos_timber_a",
-      "name": "Wall Profile 13: hos_timber_a",
+      "name": "Wall Profile 12: hos_timber_a",
       "category": "wall_profile",
       "target_area": "hos_timber_a",
       "paths": {
@@ -2606,6 +2847,7 @@
         "kit_json": "Dungeons/Data/kits/hos_timber_a.kit.json",
         "slot_txts": [
           "Dungeons/Data/kits/hos_timber_a.slot0.txt",
+          "Dungeons/Data/kits/hos_timber_a.slot1.txt",
           "Dungeons/Data/kits/hos_timber_a.slot2.txt",
           "Dungeons/Data/kits/hos_timber_a.slot3.txt"
         ]
@@ -2616,14 +2858,18 @@
     },
     {
       "id": "wall_profile.d8_spire_marble",
-      "name": "Wall Profile 14: d8_spire_marble",
+      "name": "Wall Profile 13: d8_spire_marble",
       "category": "wall_profile",
       "target_area": "d8_spire_marble",
       "paths": {
         "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
         "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
         "words_json": "Dungeons/Data/wall_profiles/d8_spire_marble.words.json",
-        "kit_json": "Dungeons/Data/kits/d8_spire_marble.kit.json"
+        "kit_json": "Dungeons/Data/kits/d8_spire_marble.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d8_spire_marble.slot0.txt",
+          "Dungeons/Data/kits/d8_spire_marble.slot2.txt"
+        ]
       },
       "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
       "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
@@ -2631,7 +2877,7 @@
     },
     {
       "id": "wall_profile.glacia_cave_b2_red",
-      "name": "Wall Profile 15: glacia_cave_b2_red",
+      "name": "Wall Profile 14: glacia_cave_b2_red",
       "category": "wall_profile",
       "target_area": "glacia_cave_b2_red",
       "paths": {
@@ -2643,6 +2889,493 @@
       "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
       "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
       "notes": "kit=glacia_cave_b2_red"
+    },
+    {
+      "id": "wall_profile.d3_kalyxo_throne_059",
+      "name": "Wall Profile 15: d3_kalyxo_throne_059",
+      "category": "wall_profile",
+      "target_area": "d3_kalyxo_throne_059",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d3_kalyxo_throne_059.words.json",
+        "kit_json": "Dungeons/Data/kits/d3_kalyxo_throne_059.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d3_kalyxo_throne_059.slot3.txt",
+          "Dungeons/Data/kits/d3_kalyxo_throne_059.slot5.txt",
+          "Dungeons/Data/kits/d3_kalyxo_throne_059.slot6.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d3_kalyxo_throne_059"
+    },
+    {
+      "id": "wall_profile.shrine_power_lava",
+      "name": "Wall Profile 16: shrine_power_lava",
+      "category": "wall_profile",
+      "target_area": "shrine_power_lava",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/shrine_power_lava.words.json",
+        "kit_json": "Dungeons/Data/kits/shrine_power_lava.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/shrine_power_lava.slot1.txt",
+          "Dungeons/Data/kits/shrine_power_lava.slot2.txt",
+          "Dungeons/Data/kits/shrine_power_lava.slot3.txt",
+          "Dungeons/Data/kits/shrine_power_lava.slot5.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=shrine_power_lava"
+    },
+    {
+      "id": "wall_profile.kalyxo_regional_caves",
+      "name": "Wall Profile 17: kalyxo_regional_caves",
+      "category": "wall_profile",
+      "target_area": "kalyxo_regional_caves",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/kalyxo_regional_caves.words.json",
+        "kit_json": "Dungeons/Data/kits/kalyxo_regional_caves.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/kalyxo_regional_caves.slot0.txt",
+          "Dungeons/Data/kits/kalyxo_regional_caves.slot1.txt",
+          "Dungeons/Data/kits/kalyxo_regional_caves.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=kalyxo_regional_caves"
+    },
+    {
+      "id": "wall_profile.kalyxo_regional_caves_p02",
+      "name": "Wall Profile 18: kalyxo_regional_caves_p02",
+      "category": "wall_profile",
+      "target_area": "kalyxo_regional_caves_p02",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/kalyxo_regional_caves_p02.words.json",
+        "kit_json": "Dungeons/Data/kits/kalyxo_regional_caves_p02.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=kalyxo_regional_caves_p02"
+    },
+    {
+      "id": "wall_profile.kalyxo_regional_caves_p0e",
+      "name": "Wall Profile 19: kalyxo_regional_caves_p0e",
+      "category": "wall_profile",
+      "target_area": "kalyxo_regional_caves_p0e",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/kalyxo_regional_caves_p0e.words.json",
+        "kit_json": "Dungeons/Data/kits/kalyxo_regional_caves_p0e.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=kalyxo_regional_caves_p0e"
+    },
+    {
+      "id": "wall_profile.s3_courage",
+      "name": "Wall Profile 20: s3_courage",
+      "category": "wall_profile",
+      "target_area": "s3_courage",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/s3_courage.words.json",
+        "kit_json": "Dungeons/Data/kits/s3_courage.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/s3_courage.slot0.txt",
+          "Dungeons/Data/kits/s3_courage.slot1.txt",
+          "Dungeons/Data/kits/s3_courage.slot2.txt",
+          "Dungeons/Data/kits/s3_courage.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=s3_courage"
+    },
+    {
+      "id": "wall_profile.dragon_ship_timber",
+      "name": "Wall Profile 21: dragon_ship_timber",
+      "category": "wall_profile",
+      "target_area": "dragon_ship_timber",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/dragon_ship_timber.words.json",
+        "kit_json": "Dungeons/Data/kits/dragon_ship_timber.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/dragon_ship_timber.slot0.txt",
+          "Dungeons/Data/kits/dragon_ship_timber.slot1.txt",
+          "Dungeons/Data/kits/dragon_ship_timber.slot2.txt",
+          "Dungeons/Data/kits/dragon_ship_timber.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=dragon_ship_timber"
+    },
+    {
+      "id": "wall_profile.dragon_ship_timber_bs09",
+      "name": "Wall Profile 22: dragon_ship_timber_bs09",
+      "category": "wall_profile",
+      "target_area": "dragon_ship_timber_bs09",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "kit_json": "Dungeons/Data/kits/dragon_ship_timber_bs09.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=dragon_ship_timber_bs09"
+    },
+    {
+      "id": "wall_profile.dragon_ship_timber_0c0",
+      "name": "Wall Profile 23: dragon_ship_timber_0c0",
+      "category": "wall_profile",
+      "target_area": "dragon_ship_timber_0c0",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "kit_json": "Dungeons/Data/kits/dragon_ship_timber_0c0.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=dragon_ship_timber_0c0"
+    },
+    {
+      "id": "wall_profile.d3_kalyxo_castle",
+      "name": "Wall Profile 24: d3_kalyxo_castle",
+      "category": "wall_profile",
+      "target_area": "d3_kalyxo_castle",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d3_kalyxo_castle.words.json",
+        "kit_json": "Dungeons/Data/kits/d3_kalyxo_castle.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d3_kalyxo_castle"
+    },
+    {
+      "id": "wall_profile.d2_tail_palace",
+      "name": "Wall Profile 25: d2_tail_palace",
+      "category": "wall_profile",
+      "target_area": "d2_tail_palace",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d2_tail_palace.words.json",
+        "kit_json": "Dungeons/Data/kits/d2_tail_palace.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d2_tail_palace.slot0.txt",
+          "Dungeons/Data/kits/d2_tail_palace.slot1.txt",
+          "Dungeons/Data/kits/d2_tail_palace.slot2.txt",
+          "Dungeons/Data/kits/d2_tail_palace.slot3.txt",
+          "Dungeons/Data/kits/d2_tail_palace.slot5.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d2_tail_palace"
+    },
+    {
+      "id": "wall_profile.d3_kalyxo_main",
+      "name": "Wall Profile 26: d3_kalyxo_main",
+      "category": "wall_profile",
+      "target_area": "d3_kalyxo_main",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d3_kalyxo_main.words.json",
+        "kit_json": "Dungeons/Data/kits/d3_kalyxo_main.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d3_kalyxo_main.slot0.txt",
+          "Dungeons/Data/kits/d3_kalyxo_main.slot1.txt",
+          "Dungeons/Data/kits/d3_kalyxo_main.slot2.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d3_kalyxo_main"
+    },
+    {
+      "id": "wall_profile.d3_kalyxo_prison",
+      "name": "Wall Profile 27: d3_kalyxo_prison",
+      "category": "wall_profile",
+      "target_area": "d3_kalyxo_prison",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d3_kalyxo_prison.words.json",
+        "kit_json": "Dungeons/Data/kits/d3_kalyxo_prison.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d3_kalyxo_prison.slot0.txt",
+          "Dungeons/Data/kits/d3_kalyxo_prison.slot1.txt",
+          "Dungeons/Data/kits/d3_kalyxo_prison.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d3_kalyxo_prison"
+    },
+    {
+      "id": "wall_profile.d3_kalyxo_prison_4f",
+      "name": "Wall Profile 28: d3_kalyxo_prison_4f",
+      "category": "wall_profile",
+      "target_area": "d3_kalyxo_prison_4f",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d3_kalyxo_prison_4f.words.json",
+        "kit_json": "Dungeons/Data/kits/d3_kalyxo_prison_4f.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d3_kalyxo_prison_4f"
+    },
+    {
+      "id": "wall_profile.d3_kalyxo_sewer",
+      "name": "Wall Profile 29: d3_kalyxo_sewer",
+      "category": "wall_profile",
+      "target_area": "d3_kalyxo_sewer",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d3_kalyxo_sewer.words.json",
+        "kit_json": "Dungeons/Data/kits/d3_kalyxo_sewer.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/d3_kalyxo_sewer.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d3_kalyxo_sewer"
+    },
+    {
+      "id": "wall_profile.d3_kalyxo_sewer_072",
+      "name": "Wall Profile 30: d3_kalyxo_sewer_072",
+      "category": "wall_profile",
+      "target_area": "d3_kalyxo_sewer_072",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/d3_kalyxo_sewer_072.words.json",
+        "kit_json": "Dungeons/Data/kits/d3_kalyxo_sewer_072.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=d3_kalyxo_sewer_072"
+    },
+    {
+      "id": "wall_profile.s1_shrine_wisdom",
+      "name": "Wall Profile 31: s1_shrine_wisdom",
+      "category": "wall_profile",
+      "target_area": "s1_shrine_wisdom",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/s1_shrine_wisdom.words.json",
+        "kit_json": "Dungeons/Data/kits/s1_shrine_wisdom.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/s1_shrine_wisdom.slot1.txt",
+          "Dungeons/Data/kits/s1_shrine_wisdom.slot3.txt",
+          "Dungeons/Data/kits/s1_shrine_wisdom.slot5.txt",
+          "Dungeons/Data/kits/s1_shrine_wisdom.slot6.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=s1_shrine_wisdom"
+    },
+    {
+      "id": "wall_profile.hos_nexus_020",
+      "name": "Wall Profile 32: hos_nexus_020",
+      "category": "wall_profile",
+      "target_area": "hos_nexus_020",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/hos_nexus_020.words.json",
+        "kit_json": "Dungeons/Data/kits/hos_nexus_020.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=hos_nexus_020"
+    },
+    {
+      "id": "wall_profile.kalyxo_caves_ice_slate",
+      "name": "Wall Profile 33: kalyxo_caves_ice_slate",
+      "category": "wall_profile",
+      "target_area": "kalyxo_caves_ice_slate",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/kalyxo_caves_ice_slate.words.json",
+        "kit_json": "Dungeons/Data/kits/kalyxo_caves_ice_slate.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=kalyxo_caves_ice_slate"
+    },
+    {
+      "id": "wall_profile.frostpeak_caves",
+      "name": "Wall Profile 34: frostpeak_caves",
+      "category": "wall_profile",
+      "target_area": "frostpeak_caves",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/frostpeak_caves.words.json",
+        "kit_json": "Dungeons/Data/kits/frostpeak_caves.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=frostpeak_caves"
+    },
+    {
+      "id": "wall_profile.kalyxo_fairy_fountain",
+      "name": "Wall Profile 35: kalyxo_fairy_fountain",
+      "category": "wall_profile",
+      "target_area": "kalyxo_fairy_fountain",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/kalyxo_fairy_fountain.words.json",
+        "kit_json": "Dungeons/Data/kits/kalyxo_fairy_fountain.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=kalyxo_fairy_fountain"
+    },
+    {
+      "id": "wall_profile.graveyard_cavern",
+      "name": "Wall Profile 36: graveyard_cavern",
+      "category": "wall_profile",
+      "target_area": "graveyard_cavern",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/graveyard_cavern.words.json",
+        "kit_json": "Dungeons/Data/kits/graveyard_cavern.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/graveyard_cavern.slot1.txt",
+          "Dungeons/Data/kits/graveyard_cavern.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=graveyard_cavern"
+    },
+    {
+      "id": "wall_profile.lw_houses_timber",
+      "name": "Wall Profile 37: lw_houses_timber",
+      "category": "wall_profile",
+      "target_area": "lw_houses_timber",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/lw_houses_timber.words.json",
+        "kit_json": "Dungeons/Data/kits/lw_houses_timber.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/lw_houses_timber.slot1.txt",
+          "Dungeons/Data/kits/lw_houses_timber.slot2.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=lw_houses_timber"
+    },
+    {
+      "id": "wall_profile.lw_ranch_timber",
+      "name": "Wall Profile 38: lw_ranch_timber",
+      "category": "wall_profile",
+      "target_area": "lw_ranch_timber",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/lw_ranch_timber.words.json",
+        "kit_json": "Dungeons/Data/kits/lw_ranch_timber.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=lw_ranch_timber"
+    },
+    {
+      "id": "wall_profile.lw_fortune_smith_timber",
+      "name": "Wall Profile 39: lw_fortune_smith_timber",
+      "category": "wall_profile",
+      "target_area": "lw_fortune_smith_timber",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/lw_fortune_smith_timber.words.json",
+        "kit_json": "Dungeons/Data/kits/lw_fortune_smith_timber.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=lw_fortune_smith_timber"
+    },
+    {
+      "id": "wall_profile.zora_jabu_chambers",
+      "name": "Wall Profile 40: zora_jabu_chambers",
+      "category": "wall_profile",
+      "target_area": "zora_jabu_chambers",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/zora_jabu_chambers.words.json",
+        "kit_json": "Dungeons/Data/kits/zora_jabu_chambers.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/zora_jabu_chambers.slot2.txt",
+          "Dungeons/Data/kits/zora_jabu_chambers.slot3.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=zora_jabu_chambers"
+    },
+    {
+      "id": "wall_profile.goron_storage",
+      "name": "Wall Profile 41: goron_storage",
+      "category": "wall_profile",
+      "target_area": "goron_storage",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/goron_storage.words.json",
+        "kit_json": "Dungeons/Data/kits/goron_storage.kit.json"
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=goron_storage"
+    },
+    {
+      "id": "wall_profile.triforce_sanctuary",
+      "name": "Wall Profile 42: triforce_sanctuary",
+      "category": "wall_profile",
+      "target_area": "triforce_sanctuary",
+      "paths": {
+        "wall_profiles_json": "Dungeons/Data/wall_profiles/wall_profiles.json",
+        "wall_profiles_asm": "Dungeons/Data/wall_profiles/wall_profiles.asm",
+        "words_json": "Dungeons/Data/wall_profiles/triforce_sanctuary.words.json",
+        "kit_json": "Dungeons/Data/kits/triforce_sanctuary.kit.json",
+        "slot_txts": [
+          "Dungeons/Data/kits/triforce_sanctuary.slot2.txt"
+        ]
+      },
+      "format": "WallSel selector word table + Bank $45 3bpp LC-LZ2 kit",
+      "recommended_yaze_workflow": "Dungeon -> Wall-Kit Studio",
+      "notes": "kit=triforce_sanctuary"
     },
     {
       "id": "biome.deku_twilight_mire",

@@ -26,7 +26,6 @@ incsrc "Sprites/NPCs/hyrule_dream.asm"
 %log_end("hyrule_dream", !LOG_SPRITES)
 
 %log_start("Sprite_KydrogNPC", !LOG_SPRITES)
-if !ENABLE_GLADE_AMBUSH == 1
   ; The glade arrival and ambush grow Kydrog past bank $30's free space.
   ; Bank $3B mirrors low WRAM like $30, and its tail after the GBC form is
   ; unused (Masks/all_masks.asm asserts the GBC form stays below $3BF400).
@@ -35,9 +34,6 @@ if !ENABLE_GLADE_AMBUSH == 1
     incsrc "Sprites/Bosses/kydrog.asm"
     assert pc() <= $3C0000, "Kydrog (glade ambush) crossed bank $3B"
   pullpc
-else
-  incsrc "Sprites/Bosses/kydrog.asm"
-endif
 %log_end("Sprite_KydrogNPC", !LOG_SPRITES)
 
 %log_start("Sprite_MakuTree", !LOG_SPRITES)
@@ -122,7 +118,9 @@ incsrc "Sprites/NPCs/dream_power.asm"
 
 !ABYSS_MINIBOSS_HOOKS = 1
 %log_start("manhandla", !LOG_SPRITES)
+!GROTTO_MANHANDLA_NMI = 1
 incsrc "Sprites/Bosses/manhandla.asm"
+incsrc "Sprites/Bosses/manhandla_grotto.asm"
 %log_end("manhandla", !LOG_SPRITES)
 
 %log_start("business_scrub", !LOG_SPRITES)
@@ -213,10 +211,16 @@ Graphics_Transfer:
   PHY
   PHB : PHK : PLB
 
-  LDA.b $A0 : CMP.b #$5A : BNE +
-    JSR ApplyManhandlaGraphics
-    JSR ApplyManhandlaPalette
-  +
+  ; Room $003B (D1 Giant Helmet ChuChu Miniboss, Light World only):
+  ; DMA only Slots 2-3 ($5800-$5FFF = ManhandlaGraphics+$1000) so Slot 0-1
+  ; dungeon enemies ($7E/$23/$24/$61) retain intact VRAM.
+  ; Room $005A is owned by GrottoManhandla (manhandla_grotto.asm): no load here.
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .post_d1_miniboss
+  LDA.b $A1 : BNE .post_d1_miniboss
+  LDA.b $A0 : CMP.b #$3B : BNE .post_d1_miniboss
+    JSL ApplyGiantChuchuGraphics
+    JSL ApplyManhandlaPalette
+  .post_d1_miniboss
 
   JSL D8Boss_LoadGfx ; room $96 only (Sprites/Bosses/d8_boss.asm)
   JSL AbyssGbc_GraphicsTransfer ; Eon Abyss ($7EF3CA == #$40) mini-boss & GBC Manhandla
@@ -296,6 +300,15 @@ incsrc "Sprites/Enemies/helmet_chuchu.asm"
 incsrc "Sprites/Enemies/thunder_ghost.asm"
 %log_end("thunder_ghost", !LOG_SPRITES)
 
+; Predeclare Wave 2 NMI upload flags so switch_track.asm / minecart.asm / village_animals.asm
+; emit their JSL hooks even when included before minecart_4bpp.asm / cats_cuccos_4bpp.asm.
+if not(defined("MINECART_4BPP_NMI_UPLOAD"))
+  !MINECART_4BPP_NMI_UPLOAD = 1
+endif
+if not(defined("CATS_CUCCOS_4BPP_NMI_UPLOAD"))
+  !CATS_CUCCOS_4BPP_NMI_UPLOAD = 1
+endif
+
 %log_start("switch_track", !LOG_SPRITES)
 incsrc "Sprites/Objects/switch_track.asm"
 %log_end("switch_track", !LOG_SPRITES)
@@ -327,9 +340,7 @@ incsrc "Sprites/Objects/deku_leaf.asm"
 incsrc "Sprites/Objects/portal_sprite.asm"
 %log_end("portal_sprite", !LOG_SPRITES)
 
-%log_start("impa", !LOG_SPRITES)
-incsrc "Sprites/NPCs/impa.asm"
-%log_end("impa", !LOG_SPRITES)
+; impa lives in the Bank $2E far tail ($2EA800-$2EAFFF) for Bank $31 headroom.
 
 %log_start("poltergeist", !LOG_SPRITES)
 incsrc "Sprites/Enemies/poltergeist.asm"
@@ -374,8 +385,7 @@ incsrc "Sprites/NPCs/garo.asm"
 ; Unconditional Darknut weapon publication; DBR remains bank $30.
 incsrc "Sprites/Enemies/darknut_weapon_hitbox.asm"
 
-; Returned from Bank $2C once boss raw graphics moved to Bank $54.
-incsrc "Sprites/Enemies/business_scrub_shield.asm"
+; business_scrub_shield lives in the Bank $2E far tail ($2EA800-$2EAFFF) for Bank $31 headroom.
 
   ; Room $78 key-after-Lanmolas hook + helper macros used by lanmola.asm.
   incsrc "Sprites/Bosses/lanmola_room78.asm"
@@ -475,6 +485,7 @@ incsrc "Sprites/Enemies/chain_chomp_opt.asm"
 
 ; Burnable doorway web ($B7): main code + tiles own fixed bank $36 slot
 ; $36F200-$36F7FF (pushpc/pullpc); Gust Jar helper emits into Bank $32.
+!KD_ARENA_RUBBLE = $D6 ; dynamic C8 debris, outside the placed-subtype range
 %log_start("dungeon_web", !LOG_SPRITES)
 incsrc "Sprites/Objects/dungeon_web.asm"
 %log_end("dungeon_web", !LOG_SPRITES)
@@ -555,6 +566,10 @@ incsrc "Sprites/NPCs/running_man_epona.asm"
 incsrc "Sprites/Enemies/anti_kirby.asm"
 %log_end("anti_kirby", !LOG_SPRITES)
 
+%log_start("stretch_mushroom", !LOG_SPRITES)
+incsrc "Sprites/Objects/stretch_mushroom.asm"
+%log_end("stretch_mushroom", !LOG_SPRITES)
+
 %log_start("puffstool", !LOG_SPRITES)
 incsrc "Sprites/Enemies/puffstool.asm"
 %log_end("puffstool", !LOG_SPRITES)
@@ -575,6 +590,16 @@ incsrc "Sprites/NPCs/sky_wind_tribe.asm"
 incsrc "Sprites/NPCs/running_man_4bpp.asm"
 %log_end("running_man_4bpp", !LOG_SPRITES)
 
+; Minecarts ($A3) & SwitchTrack ($B0) 4BPP Slot 1 + SP-6: Bank $74 tail ($74D200+); 0 B in Bank $30-$32/$2B.
+%log_start("minecart_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Objects/minecart_4bpp.asm"
+%log_end("minecart_4bpp", !LOG_SPRITES)
+
+; Village Cats ($28 Action 3) & Cuccos ($0B) 4BPP LW SP4: Bank $73 ($739E00+); 0 B in Bank $30-$32.
+%log_start("cats_cuccos_4bpp", !LOG_SPRITES)
+incsrc "Sprites/NPCs/cats_cuccos_4bpp.asm"
+%log_end("cats_cuccos_4bpp", !LOG_SPRITES)
+
 ; Light World Koume & Kotake ($2E): Bank $6D ($6DCB00+); 0 B in Bank $32/$2B.
 %log_start("glacia_lw_witches", !LOG_SPRITES)
 incsrc "Sprites/NPCs/glacia_lw_witches.asm"
@@ -583,6 +608,34 @@ incsrc "Sprites/NPCs/glacia_lw_witches.asm"
 %log_start("lost_woods_squirrel", !LOG_SPRITES)
 incsrc "Sprites/NPCs/lost_woods_squirrel.asm"
 %log_end("lost_woods_squirrel", !LOG_SPRITES)
+
+; Giant Helmet ChuChu Miniboss ($05 sub $01..$03) & Helmet ChuChu Gust/Slot helpers
+; in the Bank $2B tail after Dream Entry FX ($2BF600-$2BFFFF). The code runs
+; with DBR = its own bank (PHK : PLB), so the bank must stay < $40 to mirror
+; low WRAM. It left Bank $2F so expanded messages own $2F8026-$2FFDFF alone.
+pushpc
+org $2BF600
+GiantHelmetChuchu_CodeStart:
+%log_start("giant_helmet_chuchu", !LOG_SPRITES)
+incsrc "Sprites/Enemies/giant_helmet_chuchu.asm"
+%log_end("giant_helmet_chuchu", !LOG_SPRITES)
+GiantHelmetChuchu_CodeEnd:
+assert pc() <= $2C0000, "Giant Helmet ChuChu exceeded Bank $2B slice ($2BF600-$2BFFFF)"
+pullpc
+
+; Relocated from tight Bank $31 into the Bank $2E far tail immediately after
+; Manhandla_FarHelpersEnd ($2EA800-$2EAFFF, below D7 Farore at $2EB000).
+; Both files are bank-neutral (JSL/RTL/JML only, low WRAM mirror, no JSR).
+pushpc
+org Manhandla_FarHelpersEnd ; @manifest-org-bank=$2E
+Act1FarTail_Start:
+%log_start("impa", !LOG_SPRITES)
+incsrc "Sprites/NPCs/impa.asm"
+%log_end("impa", !LOG_SPRITES)
+incsrc "Sprites/Enemies/business_scrub_shield.asm"
+Act1FarTail_End:
+assert pc() <= $2EB000, "Bank $2E far tail exceeded $2EA800-$2EAFFF (D7 Farore owns $2EB000)"
+pullpc
 
 ; The mantle branches on Z with an 8-bit accumulator. Keep the full room
 ; comparison here at the bank tail, leaving existing sprite addresses stable.
@@ -715,3 +768,13 @@ assert AbyssGbcMiniBoss_PC_After == AbyssGbcMiniBoss_PC_Before, "abyss_gbc_minib
 
 ; Lane 7 Eon Abyss GBC enemy skins + variants (Bank $6F/$70 only; 0 B in $2B/$2C/$32).
 incsrc "Sprites/Enemies/abyss_gbc_enemies.asm"
+
+; Goron Mines King Dodongo ($92, Bank $70 tail) & Captain Kydrog ($7B/$CB, Bank $71).
+; Zero bytes consumed in Bank $2B/$2C/$30-$32.
+%log_start("king_dodongo_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Bosses/king_dodongo_4bpp.asm"
+%log_end("king_dodongo_4bpp", !LOG_SPRITES)
+
+%log_start("kydrog_4bpp", !LOG_SPRITES)
+incsrc "Sprites/Bosses/kydrog_4bpp.asm"
+%log_end("kydrog_4bpp", !LOG_SPRITES)

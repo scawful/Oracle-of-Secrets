@@ -347,6 +347,7 @@ class Part00IntroCompiledTests(unittest.TestCase):
         put_bytes(0x09C510, bytes.fromhex("B100C9FFF045"))
         put_bytes(0x01C39C, bytes.fromhex("C2208C6204A5A085A2"))
         put_bytes(0x05ED50, bytes.fromhex("A9018FCCF37E"))
+        put_bytes(0x05EE15, bytes.fromhex("A000AF74"))
         put_bytes(0x02AC12, bytes.fromhex("AFF3C57E")[:4])  # overwritten below with exact bytes
         put_bytes(0x02AC12, bytes.fromhex("AFC5F37EC902"))
         put_bytes(0x02C4B6, bytes.fromhex("A5008F"))
@@ -485,6 +486,9 @@ org $02C4BC
 
 org $1BC983 : RTL
 org $0EDD40 : RTL
+org $2FFE00
+SelectReactionMessage:
+  RTL
 
 org $358000
 incsrc "Overworld/entrances.asm"
@@ -585,12 +589,12 @@ Test_CallFilterRecord:
                 self.assertEqual(msg_calls, [])
 
     def test_beach_impa_staging_and_village_npc_filtering(self) -> None:
-        # Compute cell key matching Overworld_LoadSprites for (tx=27, ty=35) and list items
+        # Compute cell key matching Overworld_LoadSprites for (tx=27, ty=42) and list items
         def cell_key(tx: int, ty: int) -> int:
             return ((((ty >> 4) << 2) + (tx >> 4)) << 8) | ((ty & 15) << 4) | (tx & 15)
 
         nw_cell = cell_key(0x0C // 1, 0x0A // 1)
-        beach_cell = cell_key(27, 35)
+        beach_cell = cell_key(27, 42)
         keep_cell = cell_key(0x18, 0x14)
 
         # A. Loom Beach ($33): GameState 0 & 1 skips NW ($0A,$0C,$76), stages beach $77 if FollowerId != 1
