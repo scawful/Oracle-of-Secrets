@@ -325,6 +325,15 @@
     },
     {
       "global_sheet": "0xFB",
+      "source": "redrock_crenel/gFB_slot6_w2.txt",
+      "decoded_sha256": "ce9b570782b13ae0efb422149bced719d22032f1eb03a4fec45f7a96e30fd197",
+      "why": "Goron Coast ($B0-$B9, world 2) own static slot-6 sheet: Mt Crenel kit overflow + the 15 used $96 lava tiles copied at the same indices.",
+      "worlds": [
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xFB",
       "source": "sprites/gFB_gbc_tingle.txt",
       "decoded_sha256": "eee6b865047f02db6caa1189818529f88c7b52cea6b2a8bafa21d34b6b0b75a5",
       "why": "GBC World Tingle ($22 WORLDFLAG!=0) migrated off NMI 4BPP to native 3BPP Global $FB (spr $88, 8x 16x16 blocks $C8-$CE/$E0-$E6, aux3[$03] OBJ5 + DW SP1 balloon; $C0-$C6 & $EC/$EE blank).",
@@ -610,6 +619,16 @@
     },
     {
       "global_sheet": "0xFC",
+      "source": "redrock_crenel/gFC_slot1.txt",
+      "decoded_sha256": "e5d6e5c7bc97d1b8bfd5ead3bea7dca1fb62f3b06f4ad6b5721b98b258693c61",
+      "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices.",
+      "worlds": [
+        0,
+        2
+      ]
+    },
+    {
+      "global_sheet": "0xFC",
       "source": "sprites/gFC_d3_blade_armos.txt",
       "decoded_sha256": "778c98a85d706cca7510072fdfb72cbac57f0b286e92ca9d376f8574853f9488",
       "why": "Kalyxo Castle room $54 Slot 3 (spr $89, W3 Dungeon only): Armos Knight ($1D) preserving all 58 native Armos tiles with room $54 reclaimed Blade tiles in verified-empty slots $CE-$CF/$DE-$DF/$EE-$EF; leaves OOSG W3 $E3-$E6 untouched.",
@@ -661,6 +680,16 @@
       "source": "minish/oosg_w3_sheet_e6.png",
       "decoded_sha256": "3f317c5ea187b7f24e540bbfe6d04b9e3a4683ce59906e8af97fcfc356a8d236",
       "why": "Abyss Minish props in dungeons."
+    },
+    {
+      "global_sheet": "0xF2",
+      "source": "redrock_crenel/gF2_slot0.txt",
+      "decoded_sha256": "a4a2eb6a1a1c5ba4886603c05d5a32925392c93d2c2b2a73ece3b901a5cef8d9",
+      "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices.",
+      "worlds": [
+        0,
+        2
+      ]
     },
     {
       "global_sheet": "0xF2",

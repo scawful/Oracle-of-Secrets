@@ -177,7 +177,10 @@ endif
   ; Special Overworld ($90-$BF) common Slot-6 sea currents & rough water:
   ;   $018C..$018F -> Rough Water N/S/W/E ($6C..$6F)
   ;   $019C..$019F -> Strong Sea Currents N/S/W/E ($68..$6B)
-  ; ($1B == 0 and $90 <= $8A < $C0 already guaranteed above).
+  ; Exclude Goron Coast ($B0/$B1/$B8/$B9): volcanic mountain area using its own
+  ; Slot-6 sheet ($FB) for Crenel terrain/ladders ($019F) and lava, never sea currents.
+  ; ($1B == 0 and $90 <= $8A < $C0 already guaranteed above; A holds $8A & $00FF).
+  AND.w #$00F6 : CMP.w #$00B0 : BEQ .to_vanilla
   TXA
   CMP.w #$018C : BCC .to_vanilla
   CMP.w #$01A0 : BCS .to_vanilla
