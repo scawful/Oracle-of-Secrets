@@ -769,10 +769,14 @@ def _build_dfr1_stamps(
         out[r0 + 1][c0 + 1] = d6b._paint_cracks(out[r0 + 1][c0 + 1], crack_br)
         return out
 
-    def with_rocks(grid: list[list[Tile8]], r0: int, c0: int) -> list[list[Tile8 | None]]:
-        """SEALED_ROCKS centred in the 2x2 tiles at (r0, c0); '.' keeps the wall pixel."""
+    def with_rocks(
+        grid: list[list[Tile8]], r0: int, c0: int, top: int | None = None
+    ) -> list[list[Tile8 | None]]:
+        """SEALED_ROCKS in the 2x2 tiles at (r0, c0), `top` pixels down (default
+        centred); '.' keeps the wall pixel."""
         out: list[list[Tile8 | None]] = [[d6b._clone_tile(t) for t in row] for row in grid]
-        top = (16 - len(SEALED_ROCKS)) // 2
+        if top is None:
+            top = (16 - len(SEALED_ROCKS)) // 2
         for y, row in enumerate(SEALED_ROCKS):
             py = top + y
             for x, ch in enumerate(row):
@@ -780,11 +784,19 @@ def _build_dfr1_stamps(
                     out[r0 + py // 8][c0 + x // 8][py % 8][x % 8] = int(ch)
         return out
 
-    seal = with_rocks if spec.sealed_rocks else with_cracks
-    stamps_raw["Sealed_N"] = (seal(base_sn, 1, 2), 5)
-    stamps_raw["Sealed_S"] = (seal(base_ss, 1, 2), 5)
-    stamps_raw["Sealed_W"] = (seal(base_sw, 2, 1), 5)
-    stamps_raw["Sealed_E"] = (seal(base_se, 2, 1), 5)
+    if spec.sealed_rocks:
+        # Rubble sits at the foot of the 4-deep wall, on the floor side
+        # (scawful, 2026-12-01: "lower it to the bottom of the wall").
+        foot = 16 - len(SEALED_ROCKS) - 1
+        stamps_raw["Sealed_N"] = (with_rocks(base_sn, 2, 2, foot), 5)
+        stamps_raw["Sealed_S"] = (with_rocks(base_ss, 0, 2, 1), 5)
+        stamps_raw["Sealed_W"] = (with_rocks(base_sw, 2, 2), 5)
+        stamps_raw["Sealed_E"] = (with_rocks(base_se, 2, 0), 5)
+    else:
+        stamps_raw["Sealed_N"] = (with_cracks(base_sn, 1, 2), 5)
+        stamps_raw["Sealed_S"] = (with_cracks(base_ss, 1, 2), 5)
+        stamps_raw["Sealed_W"] = (with_cracks(base_sw, 2, 1), 5)
+        stamps_raw["Sealed_E"] = (with_cracks(base_se, 2, 1), 5)
 
     stamps_raw["Blasted_N"] = (d6b._carve_blast_hole(base_sn, "N"), 5)
     stamps_raw["Blasted_S"] = (d6b._carve_blast_hole(base_ss, "S"), 5)

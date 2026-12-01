@@ -35,7 +35,8 @@ EstateDoor_SealedDecorWE:
   PHY : PHX : LDA.w #$0002 : PHA
 EstateDoor_SealedDecor:
 {
-  ; Stack: $01 shape (0 N/S, 2 W/E), $03 data offset, $05 tilemap offset.
+  ; Stack: $01 shape (0 N/S, 2 W/E; vanilla fallback only), $03 data offset,
+  ; $05 tilemap offset.
   LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BNE + : JMP .vanilla : +
   SEP #$30
   JSL Oracle_WallSel_GetSyncStyle
@@ -59,28 +60,35 @@ EstateDoor_SealedDecor:
   CMP $04,S : BEQ .found
   INY #4 : BRA .lookup
 .found
-  ; First stamp word of the 4x3 / 3x4 window: N rows 0-2 cols 1-4, S rows 1-3
-  ; cols 1-4 (6-word rows); W rows 1-4 cols 0-2, E rows 1-4 cols 1-3 (4-word rows).
+  ; The kit wall is 4 tiles deep; the vanilla objects draw 3. Draw a 4x4 window
+  ; of the 6x4 / 4x6 stamp that covers the whole wall depth: N rows 0-3 cols
+  ; 1-4 from the object origin; S the same, one row up (the object sits one row
+  ; in from the floor); W/E rows 1-4 cols 0-3 from the origin, E one column
+  ; left (same reason). Only the four
+  ; Sealed keys reach here (the lookup matched the object's own data offset).
   LDA $04,S
-  CMP.w #$281E : BNE + : LDA.w #2 : BRA .start
-+ CMP.w #$2AE0 : BNE + : LDA.w #14 : BRA .start
-+ CMP.w #$2D2A : BNE + : LDA.w #8 : BRA .start
-+ CMP.w #$2F2A : BEQ + : JMP .vanilla_plb
-+ LDA.w #10
-.start
-  CLC : ADC.w $0002,Y : TAX
+  CMP.w #$2D2A : BEQ .we
+  CMP.w #$2F2A : BEQ .we
+  LDA.w #2 : CLC : ADC.w $0002,Y : TAX
   LDA $06,S : TAY
-  LDA $02,S : BNE .we
-  LDA.w #4 : STA.b $0E
+  LDA $04,S : CMP.w #$2AE0 : BNE +
+  TYA : SEC : SBC.w #$0080 : TAY
++ LDA.w #4 : STA.b $0E
 .ns_col
   LDA.w $0000,X : CMP.w #$FFFF : BEQ + : STA.b [$BF],Y
 + LDA.w $000C,X : CMP.w #$FFFF : BEQ + : STA.b [$CB],Y
 + LDA.w $0018,X : CMP.w #$FFFF : BEQ + : STA.b [$D7],Y
++ LDA.w $0024,X : CMP.w #$FFFF : BEQ + : STA.b [$DA],Y
 + INX #2 : INY #2
   DEC.b $0E : BNE .ns_col
   BRA .done
 .we
-  LDA.w #3 : STA.b $0E
+  LDA.w #8 : CLC : ADC.w $0002,Y : TAX
+  LDA $06,S : TAY
+  LDA $04,S : CMP.w #$2F2A : BNE +
+  DEY #2
++
+  LDA.w #4 : STA.b $0E
 .we_col
   LDA.w $0000,X : CMP.w #$FFFF : BEQ + : STA.b [$BF],Y
 + LDA.w $0008,X : CMP.w #$FFFF : BEQ + : STA.b [$CB],Y

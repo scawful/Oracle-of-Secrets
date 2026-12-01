@@ -52,7 +52,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d2_tail_palace.slot2.txt",
-   "decoded_sha256": "c30ad1dc88d956150d9405ade6e34bbcba74ec4d798715c11240a8aeeb652ad9"
+   "decoded_sha256": "fc916017de29e86d4d65085cdb2bc1b22ed9ed68d63bb47dacef5f5485576272"
   },
   {
    "slot": 3,
