@@ -3,9 +3,9 @@
  "about": "Unified engine-referenced Tile16 pins (overlay streams, active ASM DrawMap16 callers, Bank $1B interactive tiles, Bank $02 Map32UpdateTiles grave reveals, and custom reveal overrides). Regenerate: python3 Scripts/Build/check_tile16_pins.py --rom <base.sfc> --update",
  "category_counts": {
   "asm_draw_persist": 106,
-  "bank1b_interactive": 35,
+  "bank1b_interactive": 31,
   "overlay_stream": 244,
-  "bank02_map32_update": 34,
+  "bank02_map32_update": 37,
   "custom_reveal_override": 2
  },
  "tile16": {
@@ -205,6 +205,16 @@
     "ov1B"
    ]
   },
+  "126": {
+   "def": "e808fe08f808ff08",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:OverworldDoorStyles"
+   ]
+  },
   "156": {
    "def": "630864084a084a08",
    "categories": [
@@ -312,6 +322,26 @@
     "Overworld/overlays.asm:Fortress_Frame2",
     "Overworld/overlays.asm:Fortress_Frame3",
     "ov4B"
+   ]
+  },
+  "1A9": {
+   "def": "fe08e848ff08f848",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:OverworldDoorStyles"
+   ]
+  },
+  "1BB": {
+   "def": "e808ef09f808ef09",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:OverworldDoorStyles"
    ]
   },
   "205": {
@@ -722,6 +752,16 @@
     "ov23"
    ]
   },
+  "476": {
+   "def": "ef09e848ef09f808",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:OverworldDoorStyles"
+   ]
+  },
   "479": {
    "def": "1d3d1d3d1d3d1d3d",
    "categories": [
@@ -836,6 +876,27 @@
    "users": [
     "Overworld/overlays.asm:Frame3",
     "ov1E"
+   ]
+  },
+  "5D3": {
+   "def": "8e098e498e898ec9",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$0EDD46",
+    "liftables_palette_fix.asm:$1BBE59"
+   ]
+  },
+  "5D5": {
+   "def": "ab19ab59bb19bb59",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$1BBDE4"
    ]
   },
   "5D8": {
@@ -1009,6 +1070,26 @@
    "policy": "block",
    "users": [
     "Sprites/Bosses/octoboss.asm:SpawnPirateHats"
+   ]
+  },
+  "704": {
+   "def": "0710075017101750",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$1BC89C"
+   ]
+  },
+  "70C": {
+   "def": "8e09ba09aa098308",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD02"
    ]
   },
   "72A": {
@@ -2207,6 +2288,26 @@
     "ov77"
    ]
   },
+  "932": {
+   "def": "ba498e498348aa49",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD02"
+   ]
+  },
+  "93B": {
+   "def": "aa8983088e89ba89",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "block",
+   "users": [
+    "liftables_palette_fix.asm:$02AD02"
+   ]
+  },
   "952": {
    "def": "5c895d896c096c09",
    "categories": [
@@ -2562,26 +2663,6 @@
     "Overworld/overlays.asm:MakuMouth_Frame2"
    ]
   },
-  "DA4": {
-   "def": "e808fe08f808ff08",
-   "categories": [
-    "asm_draw_persist"
-   ],
-   "policy": "block",
-   "users": [
-    "Overworld/entrances.asm:OverworldDoorStyles"
-   ]
-  },
-  "DA6": {
-   "def": "fe08e848ff08f848",
-   "categories": [
-    "asm_draw_persist"
-   ],
-   "policy": "block",
-   "users": [
-    "Overworld/entrances.asm:OverworldDoorStyles"
-   ]
-  },
   "DBE": {
    "def": "1e0d0c091e4d0c09",
    "categories": [
@@ -2690,26 +2771,6 @@
     "bank1b:bush_reveal"
    ]
   },
-  "DC8": {
-   "def": "8f0d8f4d9f0d9f4d",
-   "categories": [
-    "bank1b_interactive"
-   ],
-   "policy": "block",
-   "users": [
-    "bank1b:dark_bush_reveal"
-   ]
-  },
-  "DC9": {
-   "def": "8e098e498e898ec9",
-   "categories": [
-    "bank1b_interactive"
-   ],
-   "policy": "block",
-   "users": [
-    "bank1b:rock_dirt_reveal"
-   ]
-  },
   "DCA": {
    "def": "8e098e498e898ec9",
    "categories": [
@@ -2718,56 +2779,6 @@
    "policy": "block",
    "users": [
     "bank1b:hammer_stake_reveal"
-   ]
-  },
-  "DCB": {
-   "def": "ab19ab59bb19bb59",
-   "categories": [
-    "bank1b_interactive"
-   ],
-   "policy": "block",
-   "users": [
-    "bank1b:hammer_stake_reveal"
-   ]
-  },
-  "DCC": {
-   "def": "0710075017101750",
-   "categories": [
-    "bank1b_interactive"
-   ],
-   "policy": "block",
-   "users": [
-    "bank1b:stump_reveal"
-   ]
-  },
-  "DCD": {
-   "def": "8e09ba09aa098308",
-   "categories": [
-    "bank1b_interactive"
-   ],
-   "policy": "block",
-   "users": [
-    "bank1b:stump_reveal"
-   ]
-  },
-  "DCE": {
-   "def": "ba498e498348aa49",
-   "categories": [
-    "bank1b_interactive"
-   ],
-   "policy": "block",
-   "users": [
-    "bank1b:stump_reveal"
-   ]
-  },
-  "DCF": {
-   "def": "aa8983088e89ba89",
-   "categories": [
-    "bank1b_interactive"
-   ],
-   "policy": "block",
-   "users": [
-    "bank1b:stump_reveal"
    ]
   },
   "DD0": {
@@ -4281,26 +4292,6 @@
    "policy": "block",
    "users": [
     "liftables_palette_fix.asm:$02AD0A"
-   ]
-  },
-  "FFC": {
-   "def": "e808ef09f808ef09",
-   "categories": [
-    "asm_draw_persist"
-   ],
-   "policy": "block",
-   "users": [
-    "Overworld/entrances.asm:OverworldDoorStyles"
-   ]
-  },
-  "FFD": {
-   "def": "ef09e848ef09f808",
-   "categories": [
-    "asm_draw_persist"
-   ],
-   "policy": "block",
-   "users": [
-    "Overworld/entrances.asm:OverworldDoorStyles"
    ]
   }
  }

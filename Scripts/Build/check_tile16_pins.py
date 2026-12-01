@@ -84,14 +84,10 @@ BANK1B_INTERACTIVE_PINS: dict[int, dict[str, Any]] = {
     0x0DC5: {"users": ["bank1b:tall_grass_rock_reveal"], "policy": "block"},
     0x0DC6: {"users": ["bank1b:sign_reveal"], "policy": "block"},
     0x0DC7: {"users": ["bank1b:bush_reveal"], "policy": "block"},
-    0x0DC8: {"users": ["bank1b:dark_bush_reveal"], "policy": "block"},
-    0x0DC9: {"users": ["bank1b:rock_dirt_reveal"], "policy": "block"},
+    # $0DC8 (dark bush) is unreachable: Oracle hooks replace all three loads.
+    # $0DC9 $0DCB $0DCC $0DCD-$0DCF were re-homed 2026-12-01; the new IDs are
+    # read from liftables_palette_fix.asm (BANK1B_PATCH_ORGS / $02AD02).
     0x0DCA: {"users": ["bank1b:hammer_stake_reveal"], "policy": "block"},
-    0x0DCB: {"users": ["bank1b:hammer_stake_reveal"], "policy": "block"},
-    0x0DCC: {"users": ["bank1b:stump_reveal"], "policy": "block"},
-    0x0DCD: {"users": ["bank1b:stump_reveal"], "policy": "block"},
-    0x0DCE: {"users": ["bank1b:stump_reveal"], "policy": "block"},
-    0x0DCF: {"users": ["bank1b:stump_reveal"], "policy": "block"},
     0x0DD0: {"users": ["bank1b:stump_reveal"], "policy": "block"},
 }
 
@@ -100,14 +96,19 @@ BANK1B_INTERACTIVE_PINS: dict[int, dict[str, Any]] = {
 # from the ASM so a future move cannot leave stale pins behind (2026-12-01: the
 # church frames were never pinned and the old grave slots were reused for art).
 LIFTABLES_FIX_ASM = Path("Overworld") / "liftables_palette_fix.asm"
-MAP32_PATCH_ORGS = ("02ACDA", "02AD0A", "02AD32")
+MAP32_PATCH_ORGS = ("02ACDA", "02AD02", "02AD0A", "02AD32")
+# Bank $1B / $0E reveal immediates patched by the same file (2026-12-01 re-home):
+# peg $1BBDE4, dig $1BBE59 (+ memorize skip $0EDD46), secret hole $1BC89C.
+BANK1B_PATCH_ORGS = ("1BBDE4", "1BBE59", "0EDD46", "1BC89C")
 
 # Untouched vanilla IDs the patched reveals still draw (top edges + cave stairs).
 Q326_FIXED_REVEALS = (0x0DD1, 0x0DD2, 0x0918, 0x0919, 0x091A, 0x091B)
 
 
-def extract_asm_map32_patch_refs(root: Path = ROOT) -> dict[int, set[str]]:
-    """Tile16 IDs in the liftables_palette_fix.asm `org $02ACDA/$02AD0A/$02AD32` dw tables."""
+def extract_asm_map32_patch_refs(
+    root: Path = ROOT, orgs: tuple[str, ...] = MAP32_PATCH_ORGS
+) -> dict[int, set[str]]:
+    """Tile16 IDs in liftables_palette_fix.asm `org` dw tables (default: the Map32UpdateTiles orgs)."""
     refs: dict[int, set[str]] = {}
     path = root / LIFTABLES_FIX_ASM
     if not path.exists():
@@ -118,7 +119,7 @@ def extract_asm_map32_patch_refs(root: Path = ROOT) -> dict[int, set[str]]:
         code = raw.split(";", 1)[0]
         m = org_re.match(code)
         if m:
-            cur = m.group(1).upper() if m.group(1).upper() in MAP32_PATCH_ORGS else None
+            cur = m.group(1).upper() if m.group(1).upper() in orgs else None
             continue
         if cur is None:
             continue
@@ -522,6 +523,10 @@ def collect_all_pins(rom: bytes, root: Path = ROOT) -> dict[int, dict[str, Any]]
         extra = {"intentionally_skipped": True} if meta.get("intentionally_skipped") else None
         for u in meta["users"]:
             add(tid, "bank1b_interactive", u, policy=meta["policy"], extra=extra)
+
+    for tid, users in extract_asm_map32_patch_refs(root, BANK1B_PATCH_ORGS).items():
+        for u in users:
+            add(tid, "bank1b_interactive", u)
 
     for tid, users in extract_bank02_map32_update_refs(rom, root).items():
         for u in users:
