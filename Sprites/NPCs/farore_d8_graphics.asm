@@ -58,6 +58,22 @@ D8Farore_IsMember:
   REP #$20 : PLA : PLP : SEC : RTL
 }
 
+; Carry set while the room id is already D8's sky boss arena ($0096): a
+; Farore sprite still drawing through the door scroll from $00A6 has lost her
+; D8 tiles/palette (not a member there) and would draw as garbage; she does not
+; follow into the fight. All registers and other P bits kept.
+D8Farore_HideInBossArena:
+{
+  PHP : REP #$20 : PHA
+  SEP #$20
+  LDA.l $7E001B : BEQ .no
+  REP #$20
+  LDA.l $7E00A0 : CMP.w #$0096 : BNE .no
+  PLA : PLP : SEC : RTL
+.no
+  REP #$20 : PLA : PLP : CLC : RTL
+}
+
 ; Header ABI M8/X16. Original aux2 load remains exact for every nonmember.
 ; Only OBJ6 colors1..7 are selected here. $0AB1 owns colors9..15/pots.
 D8Farore_HeaderPalette:

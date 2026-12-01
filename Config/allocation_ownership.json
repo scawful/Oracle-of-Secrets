@@ -551,6 +551,46 @@
       "source_set": "shared",
       "path": "Dungeons/Data/mc_kits/s3_courage/s3_courage_door_patterns.asm"
     },
+    "shared:Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm": {
+      "source_set": "shared",
+      "path": "Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm"
+    },
+    "shared:Dungeons/sky_elevation.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/sky_elevation.asm"
+    },
+    "shared:Dungeons/sky_d8_gate.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/sky_d8_gate.asm"
+    },
+    "shared:Dungeons/mirror_shield_light.asm": {
+      "source_set": "shared",
+      "path": "Dungeons/mirror_shield_light.asm"
+    },
+    "shared:Masks/korl_mount.asm": {
+      "source_set": "shared",
+      "path": "Masks/korl_mount.asm"
+    },
+    "shared:Sprites/Bosses/boss_fx.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/boss_fx.asm"
+    },
+    "shared:Sprites/Bosses/d8_boss_bank73.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/d8_boss_bank73.asm"
+    },
+    "shared:Sprites/Bosses/d8_boss_storm.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/d8_boss_storm.asm"
+    },
+    "shared:Sprites/Bosses/d8_boss_ground.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/d8_boss_ground.asm"
+    },
+    "shared:Sprites/Bosses/d8_boss_draw.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/d8_boss_draw.asm"
+    },
     "shared:Core/message.asm": {
       "source_set": "shared",
       "path": "Core/message.asm"
@@ -4475,7 +4515,7 @@
       "owner": "Wardrobe Slot 01 (ALTTP LINK) 4BPP sheet + 3x32 B SP-7 mail palettes ($758000-$75F05F)",
       "space": "snes_rom",
       "base": 7700480,
-      "size": 32768,
+      "size": 28768,
       "status": "shared",
       "condition": {
         "DISABLE_MENU": 0
@@ -4498,7 +4538,7 @@
       "owner": "Wardrobe Slot 02 (PARALLEL WORLDS) 4BPP sheet + 3x32 B SP-7 mail palettes ($768000-$76F05F)",
       "space": "snes_rom",
       "base": 7766016,
-      "size": 32768,
+      "size": 28768,
       "status": "shared",
       "condition": {
         "DISABLE_MENU": 0
@@ -4521,7 +4561,7 @@
       "owner": "Wardrobe Slot 03 (AWAKENING) 4BPP sheet + 3x32 B SP-7 mail palettes ($778000-$77F05F)",
       "space": "snes_rom",
       "base": 7831552,
-      "size": 32768,
+      "size": 28768,
       "status": "shared",
       "condition": {
         "DISABLE_MENU": 0
@@ -5718,6 +5758,476 @@
         "org $63B800 ; @manifest-org-bank=0x63"
       ],
       "aliases": []
+    },
+    {
+      "id": "boss_fx_code_bank75_tail",
+      "owner": "BossFx shared boss screen effects code ($75F060-$75FFFF, wardrobe bank tail)",
+      "space": "snes_rom",
+      "base": 7729248,
+      "size": 4000,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only code in the unused tail of wardrobe Bank $75 after the slot 01 sheet + mail palettes ($758000-$75F05F).",
+      "reset": "Bounded by assert pc() <= $760000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/boss_fx.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $75F060 ; @manifest-org-bank=$75",
+        "BossFx_WaveStart:"
+      ]
+    },
+    {
+      "id": "d8_boss_helpers_bank76_tail",
+      "owner": "Twin Cloud Mantas helpers (rider orbs, body shapes, phase patterns + telegraphs, palette guards, intro land gate) ($76F060-$76FFFF, wardrobe bank tail)",
+      "space": "snes_rom",
+      "base": 7794784,
+      "size": 4000,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only code in the unused tail of wardrobe Bank $76 after its sheet + mail palettes.",
+      "reset": "Bounded by assert pc() <= $770000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/d8_boss_bank73.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $76F060 ; @manifest-org-bank=$76",
+        "Manta_CarryRiderOrbs_Long:"
+      ]
+    },
+    {
+      "id": "d8_boss_storm_bank79_tail",
+      "owner": "Twin Cloud Mantas eclipse helpers + storm strike ($79F060-$79FFFF, wardrobe bank tail)",
+      "space": "snes_rom",
+      "base": 7991392,
+      "size": 4000,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only code in the unused tail of wardrobe Bank $79 after its sheet + mail palettes ($79F000..$79F05F).",
+      "reset": "Bounded by assert pc() <= $7A0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/d8_boss_storm.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $79F060 ; @manifest-org-bank=$79",
+        "Manta_EclMayArm_Long:"
+      ]
+    },
+    {
+      "id": "d8_boss_ground_bank77_tail",
+      "owner": "Twin Cloud Mantas ground rule + Sanctuary Cloud finale ($77F060-$77FFFF, wardrobe bank tail)",
+      "space": "snes_rom",
+      "base": 7860320,
+      "size": 4000,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only code in the unused tail of wardrobe Bank $77 after its sheet + mail palettes.",
+      "reset": "Bounded by assert pc() <= $780000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/d8_boss_ground.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $77F060 ; @manifest-org-bank=$77",
+        "Manta_WriteGroundBlock:"
+      ]
+    },
+    {
+      "id": "sky_elevation_bank64",
+      "owner": "Sky Elevation & Hera-Parallax engine code/tables ($64C000-$64CFFF)",
+      "space": "snes_rom",
+      "base": 6602752,
+      "size": 4096,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Read-only 65816 Bank $64 slot ($64C000-$64CFFF) after the Bank $64 kit streams ($64A000-$64BFFF); Bank $65 $F000 is a kit-stream slice.",
+      "reset": "Bounded by assert pc() <= $64D000.",
+      "save": "ROM code and tables.",
+      "provenance": [
+        "shared:Dungeons/sky_elevation.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $64C000 ; @manifest-org-bank=$64",
+        "SkyElev_Bank65Start:",
+        "SkyElev_Bank65End:"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/sky_elevation.asm",
+        "symbol": "SkyElev_Bank65Start",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_quest_flags_sram_7ef484",
+      "owner": "Wind Tribe & Loomi Sky Quest Progression SRAM ($7EF484)",
+      "space": "save_buffer",
+      "base": 8320132,
+      "size": 1,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Persistent per-file inside FreeBlock_Dreams ($7EF484, right after GlaciaWitchesFlags $7EF483 and strictly below $7EF49F): SkyQuestFlags ($01=Rescued4F, $02=HarpGifted, $04=D8GateOpen, $08=BossBlowoutDone).",
+      "reset": "Vanilla new-file clear ($0CC321) zeros $7EF484.",
+      "save": "Saved in SRAM page 7E:F000..7E:F4FF.",
+      "provenance": [
+        "shared:Core/sram.asm"
+      ],
+      "aliases": [
+        "!SkyQuest_Rescued4F         = $01",
+        "!SkyQuest_HarpGifted        = $02",
+        "!SkyQuest_D8GateOpen        = $04",
+        "!SkyQuest_BossBlowoutDone   = $08"
+      ],
+      "anchors": [
+        "SkyQuestFlags                 = $7EF484"
+      ],
+      "binding": {
+        "source": "shared:Core/sram.asm",
+        "symbol": "SkyQuestFlags",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_elevation_wram_7f5fb3",
+      "owner": "Sky Elevation & Hera-Parallax Engine WRAM ($7F5FB3-$7F5FBA)",
+      "space": "wram",
+      "base": 8347571,
+      "size": 8,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 8-byte WRAM block inside UNUSED_7F5F02 ($7F5FB3..$7F5FBA): Elev_Flags, Elev_UpdraftZ, Elev_LayerGrace, Elev_ShaftDstRoom (2B), Elev_ShaftDstX, Elev_ShaftDstY, Elev_ShaftDstEE.",
+      "reset": "Cleared on module/room changes and pit landing.",
+      "save": "Volatile WRAM; not saved to SRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/sky_elevation.asm"
+      ],
+      "aliases": [
+        "Elev_Flags              = $7F5FB3",
+        "Elev_UpdraftZ           = $7F5FB4",
+        "Elev_LayerGrace         = $7F5FB5",
+        "Elev_ShaftDstRoom       = $7F5FB6",
+        "Elev_ShaftDstX          = $7F5FB8",
+        "Elev_ShaftDstY          = $7F5FB9",
+        "Elev_ShaftDstEE         = $7F5FBA"
+      ],
+      "anchors": [
+        "Elev_WramStart          = $7F5FB3",
+        "Elev_WramEnd            = $7F5FBB"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Elev_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "mirror_shield_light_wram_7ecfcb",
+      "owner": "Mirror Shield Light-Beam & Color-Math Runtime WRAM ($7ECFCB-$7ECFED)",
+      "space": "wram",
+      "base": 8310731,
+      "size": 35,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Volatile 35-byte runtime WRAM block inside UNUSED_7EC900 strictly after RocsCape_MantleWramEnd ($7ECFCB) and below Lens_HdmaTable ($7ED000).",
+      "reset": "Cold-initialized via $4D4C sentinel and cleared on room/module exit.",
+      "save": "Volatile WRAM; solved room secrets persist via $7EF000,X / OOSR2.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/mirror_shield_light.asm"
+      ],
+      "aliases": [
+        "MirrorLight_Magic           = $7ECFCB",
+        "MirrorLight_SolvedMask      = $7ECFD9",
+        "MirrorLight_NmiStage        = $7ECFDA",
+        "MirrorLight_SourceLit       = $7ECFE3",
+        "MirrorLight_Case2SavedPpu   = $7ECFE7",
+        "MirrorLight_ObjUploaded     = $7ECFED"
+      ],
+      "anchors": [
+        "MirrorLight_WramStart       = $7ECFCB",
+        "MirrorLight_WramEnd         = $7ECFEE"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MirrorLight_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "mirror_shield_light_hdma_7ed300",
+      "owner": "Mirror Shield Light Case-2 Window-1 HDMA Ch4 Table ($7ED300-$7ED3FF)",
+      "space": "wram",
+      "base": 8311552,
+      "size": 256,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "256-byte direct Window-1 HDMA Channel 4 table strictly past MinishReturn_Ctx ($7ED200..$7ED20F) and below TimeState ($7EE000).",
+      "reset": "Cleared/disabled when leaving Case-2 rooms or when Lens/Tempest/Lamp owns HDMA.",
+      "save": "Volatile WRAM.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/mirror_shield_light.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "MirrorLight_HdmaTable       = $7ED300",
+        "MirrorLight_HdmaTableEnd    = $7ED400"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "MirrorLight_HdmaTable",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "abyss_gbc_enemies_bank70",
+      "owner": "Eon Abyss GBC Enemy Compressed 3BPP Sheets ($708000-$70BFFF)",
+      "space": "snes_rom",
+      "base": 7372800,
+      "size": 16384,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only 65816 Bank $70 low-half ($708000-$70BFFF) for LZ2 compressed GBC enemy sprite sheets; Bank $6E-$7D reclaimed region.",
+      "reset": "Bounded by assert pc() <= $70C000.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $708000",
+        "AbyssGbcEnm_Bank70Start:",
+        "AbyssGbcEnm_Bank70End:"
+      ],
+      "binding": {
+        "source": "shared:Data/graphics/editable/abyss_gbc_enemies/abyss_gbc_enemies_data.asm",
+        "symbol": "AbyssGbcEnm_Bank70Start",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "mirror_shield_light_bank64",
+      "owner": "D8 Mirror Shield Light-Beam & Color-Math Engine ($64D000-$64EFFF)",
+      "space": "snes_rom",
+      "base": 6606848,
+      "size": 8192,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0
+      },
+      "lifetime": "Read-only 65816 Bank $64 slot ($64D000-$64EFFF) after Sky Elevation ($64C000-$64CFFF); Bank $70 $C000 is King Dodongo's 4bpp. 0 B Bank $2B/$2C delta.",
+      "reset": "Bounded by assert pc() <= $64F000.",
+      "save": "ROM code and tables.",
+      "provenance": [
+        "shared:Dungeons/mirror_shield_light.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $64D000 ; @manifest-org-bank=$64",
+        "MirrorLight_Bank70Start:",
+        "MirrorLight_Bank70End:"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/mirror_shield_light.asm",
+        "symbol": "MirrorLight_Bank70Start",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_d8_gate_wram_7ecfee",
+      "owner": "Sky Quest Ceremony & OW $87 Tempest Harp Gate WRAM ($7ECFEE-$7ECFF0)",
+      "space": "wram",
+      "base": 8310766,
+      "size": 3,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Volatile 3-byte WRAM block inside UNUSED_7EC900 strictly after MirrorLight_WramEnd ($7ECFEE) and strictly below Lens_HdmaTable ($7ED000), leaving $7F5FBB..$7F5FC1 free for ExpandedArch OOSD 0x81.",
+      "reset": "Auto-decays to 0 per frame tick.",
+      "save": "Volatile WRAM; gate unseal & quest beats persist in SkyQuestFlags ($7EF484) and TempestHarpOwned ($7EF45D).",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/sky_d8_gate.asm"
+      ],
+      "aliases": [
+        "SkyD8Gate_ShatterTmr    = $7ECFEE",
+        "SkyD8Gate_BeatPending   = $7ECFEF",
+        "SkyD8Gate_CeremonyTmr   = $7ECFF0"
+      ],
+      "anchors": [
+        "SkyD8Gate_WramStart     = $7ECFEE",
+        "SkyD8Gate_WramEnd       = $7ECFF1"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SkyD8Gate_WramStart",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_d8_lyra_drop_pending_7f5f36",
+      "owner": "Sky D8 Victory Lyra Sea KORL Drop Handoff WRAM ($7F5F36)",
+      "space": "wram",
+      "base": 8347446,
+      "size": 1,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_MASKS": 0
+      },
+      "lifetime": "Volatile 1-byte WRAM handoff inside MidframeGuards slice ($7F5F36, after Slingshot_PebbleTimers $7F5F2C..$7F5F35 and below MidframeGuards_WramEnd $7F5F37): armed to $A4 by SkyD8_LyraSeaDropExit and consumed by KORL_FrameTick on arrival in OW $A4.",
+      "reset": "Cleared to $00 by KORL_FrameTick upon mounting King of Red Lions in Lyra Sea OW $A4.",
+      "save": "Volatile WRAM; KORL unlock persists in KORL_Unlocked ($7EF439).",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Dungeons/sky_d8_eighth_essence.asm",
+        "shared:Masks/korl_mount.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "SkyD8_LyraDropPending    = $7F5F36",
+        "MidframeGuards_WramEnd   = $7F5F37"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "SkyD8_LyraDropPending",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "twin_cloud_mantas_wram_7ed400",
+      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4D7)",
+      "space": "wram",
+      "base": 8311808,
+      "size": 216,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Volatile 181-byte WRAM block inside UNUSED_7EC900 strictly after MirrorLight_HdmaTableEnd ($7ED400) and strictly below $7EE000.",
+      "reset": "Zero-initialized by Manta_InitArenaAndTwins on Room $0096 boss prep ($7ED400-$7ED47F); storm-strike bytes $7ED4AE-$7ED4B4 by Manta_FxCombat_Long on the first combat frame.",
+      "save": "Volatile WRAM; blowout completion persists in SkyQuestFlags ($7EF484) and boss defeat in room flags.",
+      "provenance": [
+        "shared:Core/symbols.asm",
+        "shared:Sprites/Bosses/d8_boss.asm",
+        "shared:Sprites/Bosses/d8_boss_draw.asm"
+      ],
+      "aliases": [
+        "Manta_OriginY            = $7ED402",
+        "Manta_X                  = $7ED408",
+        "Manta_Y                  = $7ED40C",
+        "Manta_State              = $7ED410",
+        "Manta_HP                 = $7ED412",
+        "Manta_PuffMask           = $7ED414",
+        "Manta_OrbState           = $7ED43E",
+        "Manta_DebrisVY           = $7ED474",
+        "Manta_GroundBlk          = $7ED4A6",
+        "Manta_IslandY            = $7ED4AC"
+      ],
+      "anchors": [
+        "Manta_OriginX            = $7ED400",
+        "TwinMantas_WramEnd       = $7ED478"
+      ],
+      "binding": {
+        "source": "shared:Core/symbols.asm",
+        "symbol": "Manta_OriginX",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "boss_fx_wram_7fa000",
+      "owner": "BossFx shared boss screen effects (HDMA ch6 BG1 wave/twist tables, palette seek, mosaic, ch5 window-2 light column) WRAM ($7FA000-$7FA6DF)",
+      "space": "wram",
+      "base": 8364032,
+      "size": 1760,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Volatile 1 KB block inside vanilla UNUSED_7F74D8 ($7F74D8-$7FDD7F): two 337-byte HDMA tables, a 144-word row cache and 32 bytes of state. Live only while a boss owns BossFx (BossFx_Marker = $4642).",
+      "reset": "BossFx_Claim zeroes the state on first use; BossFx_Release (boss end, Part00_RoomSprites room load) clears the marker, HDMA ch6 and mosaic.",
+      "save": "Volatile WRAM; not saved.",
+      "provenance": [
+        "shared:Sprites/Bosses/boss_fx.asm"
+      ],
+      "aliases": [
+        "BossFx_TblB      = $7FA160",
+        "BossFx_Row       = $7FA2C0",
+        "BossFx_Marker    = $7FA3E0",
+        "BossFx_HostStage = $7FA3EF",
+        "BossFx_PalTarget = $7FA3F0"
+      ],
+      "anchors": [
+        "BossFx_TblA      = $7FA000"
+      ],
+      "binding": {
+        "source": "shared:Sprites/Bosses/boss_fx.asm",
+        "symbol": "BossFx_TblA",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "sky_d8_gate_bank70",
+      "owner": "Sky Quest Progression & OW $87 Tempest Harp Gate Engine ($78F060-$78FFFF)",
+      "space": "snes_rom",
+      "base": 7925856,
+      "size": 4000,
+      "status": "shared",
+      "condition": {
+        "DISABLE_DUNGEON": 0,
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Read-only 65816 Bank $78 wardrobe tail ($78F060-$78FFFF); Bank $70 $B400-$FFFF is King Dodongo's 4bpp. 0 B Bank $2B/$2C delta.",
+      "reset": "Bounded by assert pc() <= $790000.",
+      "save": "ROM code and tables.",
+      "provenance": [
+        "shared:Dungeons/sky_d8_gate.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $78F060 ; @manifest-org-bank=$78",
+        "SkyD8Gate_Bank70Start:",
+        "SkyD8Gate_Bank70End:"
+      ],
+      "binding": {
+        "source": "shared:Dungeons/sky_d8_gate.asm",
+        "symbol": "SkyD8Gate_Bank70Start",
+        "bank00_mirror": false
+      }
     },
     {
       "id": "expanded_message_data_bank2f",

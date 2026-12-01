@@ -17,7 +17,14 @@ CustomObjectHandler3:
   JSL LooseRubble_Register : BCC .unused
   BRA .draw
 .prison
-  CMP.w #$0002 : BCC .draw
+  CMP.w #$0001 : BNE .draw
+  ; The $65 crawl mouth is a Lens secret: leave the wall cover in the buffer.
+  ; Lens_SyncHiddenHole (Items/col21_items.asm) puts the mouth in VRAM.
+  LDA $A0 : CMP.w #!LensHole65_Room : BNE .hole
+  CPY.w #!LensHole65_Offset : BEQ .unused
+.hole
+  LDA.w #$0001
+  BRA .draw
 .unused
   PLX : PLB : RTL
 .draw

@@ -311,8 +311,12 @@ class LocalCartShutter(unittest.TestCase):
 
     def test_lever_prep_resets_only_locked_room97_group1(self):
         lever = ROOT / "Sprites/Objects/mineswitch.asm"
-        self.assertIn("%Set_Sprite_Properties(Sprite_LeverSwitch_Prep, Sprite_LeverSwitch_Long);",
+        # D8 sky-pipe rooms route through Bank $64 wrappers that fall back to these.
+        self.assertIn("%Set_Sprite_Properties(SkyElev_D8LeverSwitch_Prep, SkyElev_D8LeverSwitch_Long);",
                       lever.read_text())
+        elev = (ROOT / "Dungeons/sky_elevation.asm").read_text()
+        self.assertIn("  JML Sprite_LeverSwitch_Prep\n", elev)
+        self.assertIn("  JML Sprite_LeverSwitch_Long\n", elev)
         self.assertRegex(lever.read_text(), r"(?m)^Sprite_LeverSwitch_Prep:\n"
                                           r"\s+JML D9Actor_PrepDispatch\n")
         # Check the actual loaded-room dispatch before executing the ordinary

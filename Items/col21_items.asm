@@ -835,6 +835,7 @@ if not(defined("LENS_V2_WRAM_DEFINED"))
   Lens_RevealArtProp  = $7ECF3A
   Lens_ChestGameWin   = $7ECF3B
   Lens_ChestGameSeen  = $7ECF3C
+  Lens_HoleShown      = $7ECF3D
 endif
 
 Col21_UseLensOfTruth:
@@ -1105,6 +1106,7 @@ Col21_DeactivateLens:
 ; Per-frame Lens of Truth tick (M8/X8, DBR=$7E).
 Col21_TickLens:
 {
+  JSR Lens_SyncHiddenHole
   LDA.l Lens_Active : BNE .active
     RTS
 .active
@@ -1466,6 +1468,9 @@ Col21_TickTempest:
   LDA.b #$01 : STA.w $012F      ; SFX3.01 (MagicBat_SpawnLightning) thunderbolt crash
   LDA.b #$02 : JSR Col21_SetTempestShake
   JSR Col21_SetTempestFlash
+if defined("SKY_D8_GATE_DEFINED")
+  JSL SkyD8Gate_OnTempestStrike|$800000
+endif
 
 .rad_calc
   ; Strike radius & damage: 96px/8dmg normal, 120px/10dmg wet or rain storm.
@@ -1565,7 +1570,7 @@ Col21Items_FrameTick:
   ; Fast idle exit before PHB/PHX/PHY when WRAM initialized and all items idle.
   LDA.l Col21_Magic   : CMP.b #(!Col21_MagicWord&$FF) : BNE .full
   LDA.l Col21_Magic+1 : CMP.b #(!Col21_MagicWord>>8)  : BNE .full
-  LDA.l Beetle_Active : ORA.l Lens_Active : ORA.l Tempest_State : ORA.l Lens_ChestGameSeen : BNE .full
+  LDA.l Beetle_Active : ORA.l Lens_Active : ORA.l Tempest_State : ORA.l Lens_ChestGameSeen : ORA.l Lens_HoleShown : BNE .full
   PLA : PLP
   RTL
 .full
@@ -1578,6 +1583,9 @@ Col21Items_FrameTick:
   JSR Col21_TickLens
   JSR Lens_MaintainChestGameState
   JSR Col21_TickTempest
+if defined("SKY_D8_GATE_DEFINED")
+  JSL SkyD8Gate_FrameTick|$800000
+endif
 
   REP #$30 : PLY : PLX : PLB : SEP #$20 : PLA : PLP
   RTL
@@ -2867,14 +2875,15 @@ Lens_MinigameChestY:
 Lens_SecretGlintTable:
   db $00 : dw $000F, $0EC8, $02A8, $F227, $01 ; Graveyard Shadow Crypt stairs (clears on Crypt room 0x113 chest)
   db $00 : dw $000F, $0E78, $0238, $0000, $00 ; Graveyard northern crypt stairs
-  db $01 : dw $0065, $0AE4, $0CE4, $0000, $00 ; Kalyxo Prison Cell ($65) north wall Minish hole (entry)
+  db $01 : dw $0065, !LensHole65_WorldX, !LensHole65_WorldY, $0000, $00 ; Kalyxo Prison Cell ($65) north wall Minish hole (entry)
   db $01 : dw $0065, $0A44, $0CE4, $0000, $00 ; Kalyxo Prison Cell ($65) west cell Minish hole (exit)
   db $FF
 
 ; Opt-in indoor Lens table: [dw room_id, db mode] terminated by $FFFF.
 ; Kept immediately before Col21Items_Bank69End so test/preview harnesses can append entries.
+; Room $65 is not listed: its walls are BG1, so PEEL erased the crawl mouth and
+; REVEAL would drop the walls outside the circle. Lens_SyncHiddenHole handles it.
 Lens_IndoorRoomTable:
-  dw $0065 : db !LENS_MODE_PEEL_BG1 ; Kalyxo Prison Cell ($65): peel BG1 ceiling to reveal hidden Minish crawlspace
   dw $FFFF
 
 Col21Items_Bank69End:
@@ -2899,6 +2908,84 @@ Lens_ResetV25Wram:
   STA.l Lens_RevealArtProp
   STA.l Lens_ChestGameWin
   STA.l Lens_ChestGameSeen
+  RTS
+}
+
+; D3 cell $65 crawl mouth: show it in VRAM while the Lens circle covers it, else
+; put the buffer's wall cover back. The room draw never writes the mouth, so the
+; buffer always holds the cover; collision is the room's custom map (unchanged).
+; Queues one native $14=1 stripe (4 rows x 3 words, 41 B) per state change.
+; Entry/Exit: M8/X8, DBR=$7E. Clobbers A, X, Y, $00..$0F.
+Lens_SyncHiddenHole:
+{
+  LDA.b $1B : BEQ .forget
+  REP #$20
+  LDA.b $A0 : CMP.w #!LensHole65_Room
+  SEP #$20
+  BNE .forget
+  ; Same room, mid-transition or not in play: wait (a reload redraws the cover).
+  LDA.b $11 : BNE .done
+  LDA.b $10 : CMP.b #$07 : BNE .done
+  LDA.l Lens_Active : BEQ .want
+    REP #$20
+    LDA.w #!LensHole65_WorldX : STA.b $00
+    LDA.w #!LensHole65_WorldY : STA.b $02
+    SEP #$20
+    JSR Lens_IsPointRevealed_Local
+    LDA.b #$00 : ROL A
+.want
+  CMP.l Lens_HoleShown : BEQ .done
+  STA.b $04                     ; $04 = wanted state (0 cover, 1 mouth)
+  LDA.b $14 : CMP.b #$02 : BCS .done
+  JSR Lens_QueueHoleStripe
+.done
+  RTS
+.forget
+  LDA.b #$00 : STA.l Lens_HoleShown
+  RTS
+}
+
+; Append the 4x3 mouth/cover stripe at $1002+$1000 and set $14=1.
+; In: $04 = 0 cover / 1 mouth. M8/X8, DBR=$7E. Clobbers A, X, Y, $00..$0F.
+Lens_QueueHoleStripe:
+{
+  REP #$30
+  LDA.w $1000 : CMP.w #$00B0 : BCC + : SEP #$30 : RTS : + ; queue full: retry next frame
+  TAX                           ; X = stripe write cursor ($1002+X)
+  LDA.w #!LensHole65_Vram   : STA.b $00 ; VRAM word address of this row
+  LDA.w #!LensHole65_Offset : STA.b $02 ; buffer byte offset of this row
+  LDA.w #CustomObjectHandler3_MinishWallHole : STA.b $0A
+  LDA.w #CustomObjectHandler3_MinishWallHole>>16 : STA.b $0C
+  LDY.w #$0000                  ; Y = byte index into the object data
+  LDA.w #$0004 : STA.b $0E      ; rows
+.row
+  LDA.b $00 : XBA : STA.w $1002,X ; big-endian VRAM address
+  LDA.w #$0500 : STA.w $1004,X    ; 6 data bytes, increment 1
+  INX #4
+  INY #2                        ; skip the row's count/stride word
+  LDA.w #$0003 : STA.b $06      ; cells per row
+.cell
+  PHX
+  LDX.b $02 : LDA.l !LensHole65_Buf,X : STA.b $08
+  PLX
+  LDA.b $04 : AND.w #$00FF : BEQ .put
+  LDA [$0A],Y : BEQ .put        ; 0 = object leaves the cell alone
+  STA.b $08
+.put
+  LDA.b $08 : STA.w $1002,X
+  INX #2 : INY #2
+  INC.b $02 : INC.b $02
+  DEC.b $06 : BNE .cell
+  LDA.b $00 : CLC : ADC.w #$0020 : STA.b $00
+  LDA.b $02 : CLC : ADC.w #($0080-6) : STA.b $02
+  DEC.b $0E : BNE .row
+  SEP #$20
+  LDA.b #$FF : STA.w $1002,X
+  REP #$20
+  TXA : STA.w $1000
+  SEP #$30
+  LDA.b #$01 : STA.b $14
+  LDA.b $04 : STA.l Lens_HoleShown
   RTS
 }
 

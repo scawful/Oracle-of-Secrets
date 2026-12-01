@@ -1581,14 +1581,18 @@ class TestD3PrisonCpu(unittest.TestCase):
             self.assertEqual(end_pc, abyss_chk)
             self.assertEqual(m.get(0x7EF3C8), 1)
 
-    def test_10_lens_peel_bg1_room65_and_default_guard(self) -> None:
-        """Room $0065 uses !LENS_MODE_PEEL_BG1 ($02); the prison ships default-on, so the default build carries it too."""
+    def test_10_lens_reveals_room65_crawl_mouth_and_default_guard(self) -> None:
+        """Room $0065 crawl mouth is hidden until the Lens circle covers it (scawful: "Hidden, Lens reveals").
+
+        The room uses Lens mode 0 (its walls are BG1, so PEEL/REVEAL would break them). The room draw
+        leaves the mouth out of the BG1 buffer; Lens_SyncHiddenHole stripes it into VRAM and back.
+        """
         if self.default_rom is not None and self.default_labels is not None:
             tbl_pc = snes_to_pc(resolve_sym(self.default_labels, "Lens_IndoorRoomTable"))
             self.assertEqual(
                 self.default_rom[tbl_pc : tbl_pc + 2],
-                b"\x65\x00",
-                "Default build must register room $0065 in Lens_IndoorRoomTable",
+                b"\xff\xff",
+                "Room $0065 must not use a BG1 Lens mode",
             )
             w3_fc_idx = 3 * 0x20 + (0xFC - 0xDF)
             self.assertNotEqual(
@@ -1600,6 +1604,7 @@ class TestD3PrisonCpu(unittest.TestCase):
         m = self._new()
         lens_active = resolve_sym(self.labels, "Lens_Active")
         lens_mode = resolve_sym(self.labels, "Lens_RoomMode")
+        hole_shown = resolve_sym(self.labels, "Lens_HoleShown")
         item_btn = resolve_sym(self.labels, "ItemBindingButton")
         tempest_state = resolve_sym(self.labels, "Tempest_State")
         m.put(resolve_sym(self.labels, "LensOfTruthOwned"), 1)
@@ -1615,24 +1620,46 @@ class TestD3PrisonCpu(unittest.TestCase):
             (0x7E009A, 0x20, 1), (0x7E009B, 0x80, 1), (0x7E00F4, 0x40, 1),
             (0x7E0022, 0x0AE0, 2), (0x7E0020, 0x0CD0, 2),
             (0x7E00E2, 0x0A00, 2), (0x7E00E8, 0x0C00, 2),
+            (0x7E0014, 0x00, 1), (0x7E1000, 0x0000, 2),
         ):
             m.put(addr, val) if w == 1 else m.word(addr, val)
+        # BG1 buffer under the mouth (27..29, 26..29) is the blank $01EB cover.
+        for row in range(4):
+            for col in range(3):
+                m.word(0x7E4000 + ((26 + row) * 64 + 27 + col) * 2, 0x01EB)
 
+        def stripe(words: list[int]) -> bytes:
+            out = bytearray()
+            for row in range(4):
+                vram = 0x1000 + (26 + row) * 32 + 27
+                out += bytes([vram >> 8, vram & 0xFF, 0x00, 0x05])
+                for word in words[row * 3 : row * 3 + 3]:
+                    out += word.to_bytes(2, "little")
+            return bytes(out) + b"\xff"
+
+        mouth = [0x6890, 0x2890, 0x6890, 0x2897, 0x2980, 0x2981, 0x0982, 0x0983, 0x0984, 0x01EB, 0x0985, 0x0986]
         dispatch = resolve_sym(self.labels, "Col21Items_Dispatch")
+        tick = resolve_sym(self.labels, "Col21Items_FrameTick")
         m.run(dispatch, a=0x21, p=0x34, db=0x07, max_steps=6000)
         self.assertEqual(m.get(lens_active), 1)
-        self.assertEqual(m.get(lens_mode), 2, "Room $0065 must activate !LENS_MODE_PEEL_BG1 ($02)")
-        self.assertEqual(m.get(0x7E001C), 0x17)
-        self.assertEqual(m.get(0x7E0096) & 0x0F, 0x08, "Win2 NORMAL must peel BG1 ceiling inside circle")
-        self.assertEqual(m.get(0x7E001E) & 0x01, 0x01)
+        self.assertEqual(m.get(lens_mode), 0, "Room $0065 keeps Lens mode 0 (BG1 walls stay)")
+        self.assertEqual(m.get(0x7E0096), 0x33, "Mode 0 leaves W12SEL alone")
+
+        m.run(tick, p=0x34, db=0x07, max_steps=8000)
+        self.assertEqual(m.get(hole_shown), 1, "Lens circle over the mouth must show it")
+        self.assertEqual(m.get(0x7E0014), 1)
+        self.assertEqual(m.get16(0x7E1000), 40)
+        self.assertEqual(bytes(m.get(0x7E1002 + i) for i in range(41)), stripe(mouth))
 
         m.put(0x7E00F4, 0x40)
         m.run(dispatch, a=0x21, p=0x34, db=0x07, max_steps=6000)
         self.assertEqual(m.get(lens_active), 0)
-        self.assertEqual(m.get(lens_mode), 0)
-        self.assertEqual(m.get(0x7E001C), 0x17)
         self.assertEqual(m.get(0x7E0096), 0x33)
-        self.assertEqual(m.get(0x7E001E), 0x00)
+        m.put(0x7E0014, 0)
+        m.word(0x7E1000, 0)
+        m.run(tick, p=0x34, db=0x07, max_steps=8000)
+        self.assertEqual(m.get(hole_shown), 0, "Lens off must put the wall cover back")
+        self.assertEqual(bytes(m.get(0x7E1002 + i) for i in range(41)), stripe([0x01EB] * 12))
 
     def test_11_d3_prison_only_wall_profile(self) -> None:
         """Prison rooms use the prison wall kits from wall_profiles.json (MC 4-tile pass), not castle_beam."""

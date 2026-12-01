@@ -35,7 +35,7 @@
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
-%Set_Sprite_Properties(Sprite_SeaUrchin_Prep, Sprite_SeaUrchin_Long);
+%Set_Sprite_Properties(SkyElev_D8SeaUrchin_Prep, SkyElev_D8SeaUrchin_Long);
 
 Sprite_SeaUrchin_Long:
 {

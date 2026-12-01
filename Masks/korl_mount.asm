@@ -412,12 +412,37 @@ KORL_FrameTick:
   LDA.l KORL_Marker+1 : CMP.b #(!KORL_MagicMarker>>8) : BNE .full
   LDA.l KORL_Cooldown : ORA.l KORL_Mounted : ORA.l KORL_HasAnchor : BNE .full
   LDA.b $5D : CMP.b #$04 : BEQ .full
+  if defined("SKYD8_LYRA_DROP_DEFINED")
+    ; The Sky D8 drop catch and the Loomi delivery run while the boat is idle.
+    LDA.l SkyD8_LyraDropPending : ORA.l SkyD8_LoomiDropTmr : BNE .full
+  endif
   PLP
   RTL
 .full
   PHB : SEP #$30
   LDA.b #$00 : PHA : PLB
   JSL KORL_EnsureInit|$800000
+
+  ; Sky D8 Victory Drop -> catch Link aboard King of Red Lions on Lyra Sea OW $A4
+  if defined("SKYD8_LYRA_DROP_DEFINED")
+    LDA.l SkyD8_LyraDropPending : CMP.b #$A4 : BNE .no_sky_drop
+    LDA.b $1B : BNE .no_sky_drop
+    LDA.b $8A : CMP.b #$A4 : BNE .no_sky_drop
+    LDA.b $10 : CMP.b #$09 : BNE .no_sky_drop
+      LDA.b #$00 : STA.l SkyD8_LyraDropPending
+      LDA.l KORL_Unlocked : ORA.b #!KORL_Flag_Unlocked : STA.l KORL_Unlocked
+      JSL KORL_Mount
+      JSL SkyD8_LyraLoomiDropInit
+    .no_sky_drop
+
+    ; Tick active Loomi-delivers-Farore animation & incremental Slot 3 VRAM DMA on OW $A4
+    LDA.b $1B : BNE .no_loomi_tick
+    LDA.b $8A : CMP.b #$A4 : BNE .no_loomi_tick
+    LDA.b $10 : CMP.b #$09 : BNE .no_loomi_tick
+    LDA.l SkyD8_LoomiDropTmr : BEQ .no_loomi_tick
+      JSL SkyD8_LyraLoomiDropTick
+    .no_loomi_tick
+  endif
 
   LDA.l KORL_Cooldown : BEQ +
     DEC : STA.l KORL_Cooldown
@@ -1349,6 +1374,16 @@ KORL_DrawPlayerOam_Long:
     JSR KORL_EmitRider
 
   .clear_unused
+  SEP #$20
+  ; Render Cloud-Rider Loomi flying Farore down beside KORL during OW $A4 D8 finale
+  if defined("SKYD8_LYRA_DROP_DEFINED")
+    LDA.b $1B : BNE +
+    LDA.b $8A : CMP.b #$A4 : BNE +
+    LDA.l SkyD8_LoomiDropTmr : BEQ +
+      JSL SkyD8_DrawLyraLoomiDrop
+    +
+  endif
+
   ; Clear remaining player OAM slots up to 12 entries (48 bytes).
   REP #$30
   TYA : SEC : SBC.w $0352 : CMP.w #48 : BCS .exit

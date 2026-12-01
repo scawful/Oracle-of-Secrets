@@ -233,6 +233,16 @@ D3Prison_Bank2C_Before = pc()
 incsrc "Dungeons/d3_prison.asm"
 assert pc() == D3Prison_Bank2C_Before, "d3_prison consumed bank $2C"
 
+; D8 Mirror Shield Color-Math & Light-Beam Engine (MECH-07) owns bank $70 ($70C000..$70DFFF); 0 B in $2C/$2B.
+MirrorShieldLight_Bank2C_Before = pc()
+incsrc "Dungeons/mirror_shield_light.asm"
+assert pc() == MirrorShieldLight_Bank2C_Before, "mirror_shield_light consumed bank $2C"
+
+; Sky Quest NPC Progression, Ceremony, & OW $87 Tempest Harp Gate owns the Bank $78 tail ($78F060..$78FFFF); 0 B in $2C/$2B.
+SkyD8Gate_Bank2C_Before = pc()
+incsrc "Dungeons/sky_d8_gate.asm"
+assert pc() == SkyD8Gate_Bank2C_Before, "sky_d8_gate consumed bank $2C"
+
 assert pc() <= $2CF700 ; Somaria internal-landing helper owns the fixed tail
 print "End of dungeons.asm               ", pc
 

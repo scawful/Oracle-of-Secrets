@@ -29,7 +29,8 @@
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
-%Set_Sprite_Properties(Sprite_RotatingTrack_Prep, Sprite_RotatingTrack_Long)
+; D8 sky-pipe rooms swap this sprite for a static pipe (Dungeons/sky_elevation.asm).
+%Set_Sprite_Properties(SkyElev_D8RotatingTrack_Prep, SkyElev_D8RotatingTrack_Long)
 
 Sprite_RotatingTrack_Long:
 {

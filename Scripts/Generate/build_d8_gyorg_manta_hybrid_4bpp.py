@@ -374,77 +374,119 @@ WING_DRAFT_16 = (
     "................",
     "................",
 )
+# Cloud pad / Sanctuary Cloud rev 3 (2026-11-30): real MC art cut 1:1 from the Cloud Tops
+# block (scalloped white top) and the Home of the Wind Tribe map (side rim, bottom puff cliff),
+# remapped by brightness straight to SP-3 indices (hex digits = palette index, "." = 0).
+# Pad = TL/TC over BL/BC (48x32, left column H-mirrored). Sanctuary = TL/TC, SL/SC, BL/BC (64x48).
+# Builder + donor rects: oracle-of-secrets-scratch/d8-intro-20261130/padart/ (build_padart3.py).
+CLOUD_PAD_HEX_REMAP = {".": 0, **{format(i, "X"): i for i in range(1, 16)}}
 SANCTUARY_TL = (
-    "................",
-    "..........222222",
-    "........22CC1111",
-    "......22CC111111",
-    "....22CC11111111",
-    "...2CC1111111111",
-    "..2C111111111111",
-    ".2C1111CC1111111",
-    ".2C11CCCCCC11111",
-    "2CC1CCCCCCCCCC11",
-    "2CCCCCCCCCCCCCCC",
-    "2CCDDCCCCCCCCCCC",
-    "2CDDDDCCCCCCCDDD",
-    "2CDDDDDDDDDDDDDD",
-    "2EDDDDDDDDDDDDDD",
-    ".2EEDDDDDDDDDDDD",
+    "....55555....555",
+    "..551111155.5111",
+    ".531111111151111",
+    ".511111111141111",
+    "5311111111111111",
+    "5111111111111111",
+    "5543343311111111",
+    "5543333111111111",
+    "5543331111111111",
+    ".553311111111111",
+    ".553311111111111",
+    "..53311111111111",
+    "..53311111111111",
+    ".554111111111111",
+    ".554111111111111",
+    ".554111111111111",
 )
 SANCTUARY_TC = (
-    "......2222222222",
-    "....22CC11111111",
-    "..22CC1111111111",
-    "11CC111111111111",
+    "5....555555....5",
+    "15..53111135..51",
+    "1155111111115511",
+    "1141111111111411",
     "1111111111111111",
     "1111111111111111",
     "1111111111111111",
     "1111111111111111",
     "1111111111111111",
     "1111111111111111",
-    "CCCCCCCCCCCCCCCC",
-    "CCCCCCCCCCCCCCCC",
-    "DDDDCCCCCCCCCCCC",
-    "DDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDD",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
 )
 SANCTUARY_BL = (
-    "..22EEEDDDDDDDDD",
-    "....22EEEEDDDDDD",
-    "......222EEEEEEF",
-    ".........22222FF",
-    ".............222",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
+    ".554111111111111",
+    "..54111111111111",
+    "...4311111111111",
+    "...4311111111111",
+    "...4431111133111",
+    "..54433111333333",
+    ".555544444411333",
+    ".555443111331113",
+    "..55431111133111",
+    "..55311111113444",
+    ".533354433344444",
+    "5533354333334455",
+    "5455554433334555",
+    "6346665444445666",
+    ".66..66665556666",
+    ".......666666...",
 )
 SANCTUARY_BC = (
-    "DDDDDDDDDDDDDDDD",
-    "DDDDDDDDEEEEDDDD",
-    "EEEEEEEEEEEEFFFF",
-    "FFFFFFFFFFFFFFFF",
-    "2222FFFFFFFF2222",
-    "....22222222....",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1331111111111331",
+    "3333311111133333",
+    "3333333333333333",
+    "3333333113333333",
+    "3333331111333333",
+    "1333111441113331",
+    "4111144444411114",
+    "5554444444444555",
+    "5444444444444445",
+    "5544444444444455",
+    "6655444444445566",
+    ".66665555556666.",
+    "....66666666....",
+)
+SANCTUARY_SL = (
+    ".554111111111111",
+    ".554111111111111",
+    ".554111111111111",
+    ".554111111111111",
+    "..54111111111111",
+    "...4311111111111",
+    "...4311111111111",
+    "...4431111111111",
+    "..54433111111111",
+    ".554443311111111",
+    ".554444311111111",
+    ".554444311111111",
+    ".554443311111111",
+    ".554433111111111",
+    "..54431111111111",
+    "..54311111111111",
+)
+SANCTUARY_SC = (
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
+    "1111111111111111",
 )
 TAIL_SPINE_16 = (
     "......2222......",
@@ -502,6 +544,85 @@ ABYSS_BLAST_16 = (
 )
 
 
+# Storm strike + Mirror Shield cue art (SP-3 indices: 1 white, 3 ice cyan,
+# 4 cerulean, 5 azure). Row 8 cells $89/$8B/$8D (16x16) and $8F/$9F (8x8);
+# $87/$88 stay blank (the bottom of mini_c's 16x16 at $77).
+STRIKE_BOLT_16 = (
+    "....4331134.....",
+    "....4311334.....",
+    "...4331134......",
+    "...4311334......",
+    "..4331134444....",
+    "..43113333334...",
+    "..433111111334..",
+    "...43333331134..",
+    "....4444331134..",
+    ".......4311334..",
+    "......4331134...",
+    "......4311334...",
+    "......431134....",
+    ".....4331134....",
+    ".....4311334....",
+    ".....431134.....",
+)
+STRIKE_FLASH_16 = (
+    ".......4........",
+    ".......4........",
+    ".......4........",
+    ".......1........",
+    "....1.3333.1....",
+    ".....331133.....",
+    "....33111133....",
+    "....31111113....",
+    "4441311111131444",
+    "....33111133....",
+    ".....331133.....",
+    "....1.3333.1....",
+    "........1.......",
+    "........4.......",
+    "........4.......",
+    "........4.......",
+)
+STRIKE_RING_16 = (
+    "................",
+    "....55533555....",
+    "...5333113335...",
+    "..533441144335..",
+    ".5334......4335.",
+    ".534........435.",
+    ".534........435.",
+    ".311........113.",
+    ".311........113.",
+    ".534........435.",
+    ".534........435.",
+    ".5334......4335.",
+    "..533441144335..",
+    "...5333113335...",
+    "....55533555....",
+    "................",
+)
+STRIKE_BRACKET_8 = (
+    "1111114.",
+    "133333..",
+    "13......",
+    "13......",
+    "13......",
+    "13......",
+    "4.......",
+    "........",
+)
+SHIELD_SPARK_8 = (
+    "........",
+    "...3....",
+    "..414...",
+    ".311133.",
+    "..414...",
+    "...3....",
+    "...3....",
+    "........",
+)
+
+
 def _parse_prop_16(rows: Sequence[str], remap: dict[str, int]) -> kit.Grid:
     return [[remap[ch] for ch in r] for r in rows]
 
@@ -523,6 +644,27 @@ def _quantize_mc_orb_16(donor: Image.Image, box: tuple[int, int, int, int], pal_
                 continue
             grid[y][x] = _nearest_index((r, g, b), pal_rgb, range(1, 16))
     return grid
+
+
+def _widen_under_half(grid: kit.Grid, last_row: int = 35, max_scale: float = 1.5) -> None:
+    """Belly-up half (x 96..127, centre line at x 128; drawn V-flipped): the MC
+    underbelly tapers to a narrow V and read thinner than her upright body
+    (scawful 2026-12-01: "the old belly up had the right vision just wasnt wide
+    enough"). Each row is resampled outward from the centre line toward the hover
+    half's width on that row (x 0..31), at most 1.5x so the tail keeps its taper;
+    the wing curls (rows 36+) already match the upright width and stay as drawn."""
+    for y in range(last_row + 1):
+        wu = 32 - next((x for x in range(32) if grid[y][96 + x]), 32)
+        wh = 32 - next((x for x in range(32) if grid[y][x]), 32)
+        wt = min(wh, round(wu * max_scale))
+        if wu == 0 or wt <= wu:
+            continue
+        src = grid[y][96:128]
+        row = [0] * 32
+        for d in range(1, wt + 1):  # d = px from the centre line
+            s = max(1, min(wu, round(d * wu / wt)))
+            row[32 - d] = src[32 - s]
+        grid[y][96:128] = row
 
 
 def build_obj_sheet_grid() -> kit.Grid:
@@ -555,6 +697,7 @@ def build_obj_sheet_grid() -> kit.Grid:
     for y in range(under_full.height):
         for x in range(uw):
             grid[2 + y][128 - uw + x] = under_q[y][x]
+    _widen_under_half(grid)
 
     mini_a = _tight_crop(donor, (652, 186, 675, 212))  # 20x24
     mini_b = _tight_crop(donor, (652, 212, 675, 238))  # 20x24
@@ -576,14 +719,31 @@ def build_obj_sheet_grid() -> kit.Grid:
         (80, 80, WING_DRAFT_16),
         (96, 80, TAIL_SPINE_16),
         (112, 80, MARBLE_DEBRIS_16),
-        (0, 96, SANCTUARY_TL),
-        (16, 96, SANCTUARY_TC),
-        (32, 96, SANCTUARY_BL),
-        (48, 96, SANCTUARY_BC),
         (64, 96, ABYSS_BLAST_16),
     ]
     for px0, py0, rows in props:
         _blit(grid, _parse_prop_16(rows, LEGACY_PROP_REMAP), px0, py0)
+
+    cloud_pad = [
+        (0, 96, SANCTUARY_TL),   # chr $C0
+        (16, 96, SANCTUARY_TC),  # chr $C2
+        (32, 96, SANCTUARY_BL),  # chr $C4
+        (48, 96, SANCTUARY_BC),  # chr $C6
+        (80, 96, SANCTUARY_SL),  # chr $CA (Sanctuary middle row)
+        (96, 96, SANCTUARY_SC),  # chr $CC
+    ]
+    for px0, py0, rows in cloud_pad:
+        _blit(grid, _parse_prop_16(rows, CLOUD_PAD_HEX_REMAP), px0, py0)
+
+    strike = [
+        (72, 64, STRIKE_BOLT_16),     # chr $89 bolt segment (stacks every 16 px)
+        (88, 64, STRIKE_FLASH_16),    # chr $8B ground flash
+        (104, 64, STRIKE_RING_16),    # chr $8D tell ring
+        (120, 64, STRIKE_BRACKET_8),  # chr $8F tell corner (8x8, flipped per corner)
+        (120, 72, SHIELD_SPARK_8),    # chr $9F shield glint (8x8)
+    ]
+    for px0, py0, rows in strike:
+        _blit(grid, _parse_prop_16(rows, CLOUD_PAD_HEX_REMAP), px0, py0)
 
     return grid
 

@@ -63,7 +63,43 @@ endmacro
 %BombchuReceiptReader(BombchuReceipt_Gfx, $098404, $4C, BombchuReceipt_GfxId, SwitchHookReceipt_Id, SwitchHookReceipt_GfxId, 1)
 %BombchuReceiptReader(BombchuReceipt_WidthY, $098450, $4C, $0002, SwitchHookReceipt_Id, $0002, 1)
 %BombchuReceiptReader(BombchuReceipt_WidthX, $098450, $4C, $0002, SwitchHookReceipt_Id, $0002, 0)
-%BombchuReceiptReader(BombchuReceipt_Prop, $09849C, $4C, $0002, SwitchHookReceipt_Id, $0001, 0)
+; Upgraded Roc's Cape Lv2 receipt ($21 while $7EF34D >= 2) uses SP-2 (prop=2) for Blue/White/Gold art.
+BombchuReceipt_Prop:
+  PHP : REP #$30 : PHA : PHX
+  LDA $05,S : BIT.w #$0020 : BNE .byte
+  CPX.w #$004C : BEQ .bombchu_word
+  CPX.w #SwitchHookReceipt_Id : BNE .chk_cape_word
+  LDA.w #$0001 : BRA .word_ready
+.chk_cape_word
+  CPX.w #$0021 : BNE .native_word
+  LDA.l $7EF34D : AND.w #$00FF : CMP.w #$0002 : BCC .native_word
+  LDA.w #$0002 : BRA .word_ready
+.bombchu_word
+  LDA.w #$0002 : BRA .word_ready
+.native_word
+  LDA.l $09849C,X
+.word_ready
+  STA $03,S : BRA .restore
+.byte
+  SEP #$20
+  CPX.w #$004C : BEQ .bombchu_byte
+  CPX.w #SwitchHookReceipt_Id : BNE .chk_cape_byte
+  LDA.b #$01 : BRA .byte_ready
+.chk_cape_byte
+  CPX.w #$0021 : BNE .native_byte
+  LDA.l $7EF34D : CMP.b #$02 : BCC .native_byte
+  LDA.b #$02 : BRA .byte_ready
+.bombchu_byte
+  LDA.b #$02 : BRA .byte_ready
+.native_byte
+  LDA.l $09849C,X
+.byte_ready
+  STA $03,S
+  REP #$20
+.restore
+  PLX : PLA : PLP
+  PHA : PLA : RTL
+BombchuReceipt_Prop_End:
 %BombchuReceiptReader(BombchuReceipt_SramLow, $0984E8, $98, BombchuOwned&$FFFF, $9A, SwitchHookOwned&$FFFF, 0)
 %BombchuReceiptReader(BombchuReceipt_SramHigh, $0984E9, $98, BombchuOwned>>8, $9A, SwitchHookOwned>>8, 0)
 %BombchuReceiptReader(BombchuReceipt_Value, $098580, $4C, $0001, SwitchHookReceipt_Id, $0001, 1)
