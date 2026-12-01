@@ -259,7 +259,7 @@ CastleAmbushFlags       = $7EF306
 !CastleAmbush_SwordMask       = $70  ; bits 4-6 - Confiscated sword level (1-4)
 ; Bit 7 is preserved by D3 state transactions. No additional save byte.
 
-; Reserved: $7EF307-30F available for future use
+; $7EF307 = HarborGuardFlags (Act I harbor close). $7EF308-30E reserved for future use
 
 ; ---------------------------------------------------------
 ; Main Story State ($7EF3C5)
@@ -784,7 +784,11 @@ SideQuestProg2          = SideQuestProgress2
 ;            $7EF306 = CastleAmbushFlags
 ;            $7EF30F = Part00Flags (2026-09-27)
 ;
-FreeBlock_Story    = $7EF307  ; 8 bytes ($7EF307-30E)
+; Act I harbor close (2026-11-30): Docks guard gate-open line shown once.
+HarborGuardFlags   = $7EF307
+!HarborGuard_GateOpenSeen = $01  ; bit 0 - guard said G3 after D3, then stepped aside
+
+FreeBlock_Story    = $7EF308  ; 7 bytes ($7EF308-30E)
 
 ; ---------------------------------------------------------
 ; Item Extension Block ($7EF310-33F) - 48 bytes
@@ -1027,7 +1031,8 @@ FreeBlock_DreamsTail   = $7EF4E1 ; 29 bytes [F4E1,F4FE)
 ; ---------------------------------------------------------
 ; | Start    | End      | Size  | Purpose            |
 ; |----------|----------|-------|--------------------|
-; | $7EF307  | $7EF30E  | 8     | Story extension    |
+; | $7EF307  | $7EF307  | 1     | HarborGuardFlags   |
+; | $7EF308  | $7EF30E  | 7     | Story extension    |
 ; | $7EF310  | $7EF33F  | 48    | Item extension     |
 ; | $7EF3A0  | $7EF3A0  | bits  | Wolf dig: bit 0 used |
 ; | $7EF3B3  | $7EF3B3  | 1     | Large prefix       |

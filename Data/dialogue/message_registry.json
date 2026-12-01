@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x255",
-  "next_append_id": "0x256",
+  "current_expanded_end": "0x25A",
+  "next_append_id": "0x25B",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -373,6 +373,14 @@
       "expected_content": "authored",
       "owner": "act1-text-batch2",
       "purpose": "Act I text batch 2 (scawful picks 2026-11-30, TEXT_BATCH2_DRAFT): Impa harbor H1 pre-boat 0x24E, P1 post-boat 0x24F; Maple ambush M1 crash 0x250, fly-off 0x251; Dream 0 Z1: Maple before sleep 0x252, Zelda memory 0x253, Song of Time receipt 0x254, Maple on waking 0x255 (narration reuses 0x204)."
+    },
+    {
+      "start": "0x256",
+      "end": "0x25A",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "act1-harbor-close",
+      "purpose": "Act I harbor close (scawful 2026-11-30, Marked set): Docks guard before D3 G1 0x256, guard after D3 G3 0x257 (shown once); ferryman before D3 F1 0x258, crossing offer F2 0x259 (Yes/No), decline F3 0x25A."
     }
   ]
 }

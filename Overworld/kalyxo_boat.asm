@@ -115,7 +115,8 @@ else
 endif
 }
 
-; M8. SEC = indoor, frozen, following, wrong world, or a busy Link state.
+; M8. SEC = indoor, frozen, following, wrong world, harbor closed (D3 not done),
+; or a busy Link state.
 ; Shared by the plank A-press and Boat_StartCrossingFromNpc.
 Boat_TravelBlocked:
 {
@@ -127,6 +128,7 @@ Boat_TravelBlocked:
   LDA.l StoryProgress2
   AND.b #(!Story2_Part0Storm|!Story2_KydrogEncounter)
   CMP.b #!Story2_Part0Storm : BEQ .block
+  LDA.l Crystals : AND.b #!Crystal_D3_KalyxoCastle : BEQ .block ; harbor closed until D3 (Act I close)
   LDA.b $5D : ORA.b $4B : ORA.b $4D : ORA.w $0308 : BNE .block
   CLC : RTS
   .block
