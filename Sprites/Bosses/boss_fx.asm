@@ -27,6 +27,12 @@
 ;                     shows the fixed colour: this needs a room that adds the
 ;                     subscreen to the backdrop (D8 sky: TM BG2, TS BG1, CGADSUB $20).
 ;   BossFx_ColumnSet  A = screen X of the column's centre, Y = half width (0 = hidden).
+;   BossFx_ColumnSpan A = first lit scanline, Y = last lit scanline + 1 (0..224).
+;                     Stored only: the next ColumnSet/ColumnLR builds it. The
+;                     start is the full height (0, 224); a cut column stops at
+;                     a shield, a band lights only its rows.
+;   BossFx_ColumnLR   A = left screen X, Y = right screen X (inclusive; $FF/$00
+;                     = hidden): a lit span set by its edges (a side band).
 ;   BossFx_ColumnColor $00/$01/$02 = R/G/B (0-31) of the light.
 ;   BossFx_ColumnStop masks, ch5 and fixed colour back as they were.
 ;   BossFx_Tick       per frame: mosaic, palette, wave ramp + HDMA table.
@@ -34,7 +40,10 @@
 ;   BossFx_RoomLoaded Part00_RoomSprites: release if a fight left anything on.
 ;
 ; Column: HDMA channel 5, mode $01 to $2128/$2129 (window 2; vanilla ch7 owns
-; window 1 in some rooms), a 7-byte table of two 112-line entries.
+; window 1 in some rooms). Table: up to 5 entries (hidden rows above, lit rows,
+; hidden rows below, each split at 112 lines) + $00, double buffered at
+; $7FA2C0/$7FA2D0: each build fills the buffer the frame on screen is not
+; reading and points ch5 at it for the next frame.
 ;
 ; Hardware: HDMA channel 6, mode $02 (write twice) to $210D BG1HOFS, table in
 ; bank $7F, double buffered (the frame being shown never reads the table being
@@ -75,8 +84,15 @@ BossFx_PalTick   = $7FA3EE
 BossFx_HostStage = $7FA3EF ; free for the owner (D8: storm stage)
 BossFx_PalTarget = $7FA3F0 ; 8 words
 
+; WRAM $7FA2C0-$7FA2DF: the column's two HDMA tables (16 B each).
+BossFx_ColTblA   = $7FA2C0
+BossFx_ColTblB   = $7FA2D0
 ; WRAM $7FA400-$7FA40F: the light column.
-BossFx_ColTbl    = $7FA400 ; 7 B: $70, L, R, $70, L, R, $00
+BossFx_ColTop    = $7FA400 ; first lit scanline
+BossFx_ColL      = $7FA401 ; window 2 left
+BossFx_ColR      = $7FA402 ; window 2 right
+BossFx_ColBot    = $7FA403 ; last lit scanline + 1
+BossFx_ColBuf    = $7FA404 ; 0 = table A was built last, 1 = B
 BossFx_ColOn     = $7FA407 ; 1 = ch5 + window 2 are ours
 BossFx_ColMain   = $7FA408 ; TMW bits we set
 BossFx_ColSub    = $7FA409 ; TSW bits we set
@@ -505,18 +521,16 @@ BossFx_ColumnStart:
   LDA.b $96 : AND.b #$CC : BEQ + : BRL .busy : + ; window 2 already on BG1/BG2
   LDA $01, S : AND.b #$03 : STA.l BossFx_ColMain
   TYA : AND.b #$03 : STA.l BossFx_ColSub
-  LDX.b #$06
-  .tbl
-    LDA.l BossFx_ColEmpty, X : STA.l BossFx_ColTbl, X
-    DEX : BPL .tbl
+  LDA.b #$00 : STA.l BossFx_ColTop : STA.l BossFx_ColR : STA.l BossFx_ColBuf
+  LDA.b #224 : STA.l BossFx_ColBot
+  LDA.b #$FF : STA.l BossFx_ColL
   LDA.b $9C : STA.l BossFx_ColFix
   LDA.b $9D : STA.l BossFx_ColFix+1
   LDA.b $9E : STA.l BossFx_ColFix+2
   LDA.b #$01 : STA.l $004350           ; two registers, direct, A -> B
   LDA.b #$28 : STA.l $004351           ; WH2/WH3
-  LDA.b #BossFx_ColTbl>>0  : STA.l $004352
-  LDA.b #BossFx_ColTbl>>8  : STA.l $004353
-  LDA.b #BossFx_ColTbl>>16 : STA.l $004354
+  LDA.b #BossFx_ColTblA>>16 : STA.l $004354
+  JSR BossFx_ColBuild                  ; hidden until the first ColumnSet
   LDA.l BossFx_ColMain : ORA.l BossFx_ColSub : TAX
   LDA.b $96 : ORA.l BossFx_ColWinBits, X : STA.b $96
   LDA.b $1E : ORA.l BossFx_ColMain : STA.b $1E
@@ -547,11 +561,71 @@ BossFx_ColumnSet:
   .hide
   LDA.b #$FF : STA.b $02 : STZ.b $03
   .write
-  LDA.b $02 : STA.l BossFx_ColTbl+1 : STA.l BossFx_ColTbl+4
-  LDA.b $03 : STA.l BossFx_ColTbl+2 : STA.l BossFx_ColTbl+5
+  LDA.b $02 : STA.l BossFx_ColL
+  LDA.b $03 : STA.l BossFx_ColR
+  JSR BossFx_ColBuild
   PLY : PLX
   RTL
 }
+
+BossFx_ColumnSpan:
+{
+  STA.l BossFx_ColTop
+  PHA
+  TYA : STA.l BossFx_ColBot
+  PLA
+  RTL
+}
+
+BossFx_ColumnLR:
+{
+  PHX : PHY
+  STA.l BossFx_ColL
+  TYA : STA.l BossFx_ColR
+  JSR BossFx_ColBuild
+  PLY : PLX
+  RTL
+}
+
+; Window table from ColTop/ColBot/ColL/ColR into the back buffer; ch5 points
+; at it from the next frame. M=8 X=8; uses X/Y, $00-$03.
+BossFx_ColBuild:
+{
+  LDA.l BossFx_ColBuf : EOR.b #$01 : STA.l BossFx_ColBuf
+  ASL #4 : TAX                         ; X = 0 (A) or 16 (B)
+  TXY
+  LDA.l BossFx_ColTop : STA.b $00
+  LDA.b #$FF : STA.b $02 : STZ.b $03
+  JSR .seg                             ; hidden rows above
+  LDA.l BossFx_ColBot : CMP.b #225 : BCC + : LDA.b #224 : +
+  SEC : SBC.l BossFx_ColTop : BCS + : LDA.b #$00 : +
+  STA.b $00
+  LDA.l BossFx_ColL : STA.b $02
+  LDA.l BossFx_ColR : STA.b $03
+  JSR .seg                             ; lit rows
+  LDA.l BossFx_ColBot : CMP.b #225 : BCC + : LDA.b #224 : +
+  EOR.b #$FF : SEC : ADC.b #224 : STA.b $00 ; 224 - bottom
+  LDA.b #$FF : STA.b $02 : STZ.b $03
+  JSR .seg                             ; hidden rows below
+  LDA.b #$00 : STA.l BossFx_ColTblA, X ; end
+  TYA : CLC : ADC.b #BossFx_ColTblA : STA.l $004352
+  LDA.b #BossFx_ColTblA>>8 : STA.l $004353
+  RTS
+
+  ; $00 lines (split at 112) of L $02 / R $03.
+  .seg
+  LDA.b $00 : BEQ .sdone
+  CMP.b #$71 : BCC + : LDA.b #$70 : +
+  STA.l BossFx_ColTblA, X : STA.b $01
+  LDA.b $02 : STA.l BossFx_ColTblA+1, X
+  LDA.b $03 : STA.l BossFx_ColTblA+2, X
+  INX #3
+  LDA.b $00 : SEC : SBC.b $01 : STA.b $00
+  BRA .seg
+  .sdone
+  RTS
+}
+assert (BossFx_ColTblA&$FF)+32 <= $100, "BossFx column tables cross a page"
 
 BossFx_ColumnColor:
 {
@@ -574,7 +648,7 @@ BossFx_ColumnOff:
 {
   LDA.l BossFx_ColOn : BEQ .done
   LDA.l $004351 : CMP.b #$28 : BNE .no_ch5
-  LDA.l $004354 : CMP.b #BossFx_ColTbl>>16 : BNE .no_ch5
+  LDA.l $004354 : CMP.b #BossFx_ColTblA>>16 : BNE .no_ch5
     LDA.b $9B : AND.b #$DF : STA.b $9B
   .no_ch5
   LDA.l BossFx_ColMain : ORA.l BossFx_ColSub : TAX
@@ -589,7 +663,6 @@ BossFx_ColumnOff:
   RTS
 }
 
-BossFx_ColEmpty:   db $70, $FF, $00, $70, $FF, $00, $00
 BossFx_ColWinBits: db $00, $08, $80, $88 ; W12SEL window-2 enable: BG1 $08, BG2 $80
 
 ; ---------------------------------------------------------

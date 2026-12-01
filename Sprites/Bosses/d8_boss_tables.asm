@@ -32,11 +32,17 @@
 !MTile_OrbGale    = $69
 !MTile_OrbSolar   = $6B
 !MTile_OrbCharge  = $6D
+!MTile_StrikeBolt   = $89 ; storm strike bolt segment (16x16, stacks)
+!MTile_StrikeFlash  = $8B ; storm strike ground flash
+!MTile_StrikeRing   = $8D ; storm strike tell ring
+!MTile_StrikeCorner = $8F ; storm strike tell corner bracket (8x8)
+!MTile_ShieldSpark  = $9F ; Mirror Shield glint (8x8)
 
 !MProp_Solar      = $2D ; OAM pal 6 (SP-6) | NT1 | prio 2
 !MProp_Gale       = $27 ; OAM pal 3 (SP-3) | NT1 | prio 2
-!MProp_Flash      = $2B ; OAM pal 5 (SP-5) | NT1 | prio 2
+!MProp_Flash      = $27 ; white flash: OAM pal 3 (SP-3 white/ice) | NT1 | prio 2 (SP-5 is the room's vanilla row: green/red)
 !MProp_Draft      = $27 ; OAM pal 3 (SP-3) | NT1 | prio 2
+!MProp_Strike     = $27 ; storm strike + shield glint: SP-3 (white/ice cyan) | NT1 | prio 2
 !MProp_SancLeft   = $1D ; behind Link prio 1 | SP-6 NT1
 !MProp_SancRight  = $5D
 !MProp_CloudL     = $17 ; Sanctuary cloud: SP-3 (gale) NT1, behind Link prio 1

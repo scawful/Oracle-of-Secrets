@@ -539,8 +539,10 @@ Manta_MiniCircleStep:
   JSR Manta_MiniMove
   SEP #$20
   TYX
+  LDA.w Manta_EclTmr : BNE .wait     ; one threat at a time: no swoop while the light is live
   LDA.w Manta_MiniTimer, X : BEQ .swoop
     DEC.w Manta_MiniTimer, X
+  .wait
     RTS
   .swoop
   INC.w Manta_MiniState, X           ; -> !MiniSt_Swoop
@@ -744,7 +746,8 @@ Manta_DrawMinisAndCharge:
       LDA.b #!MTile_PuffB : JSR Manta_MiniEmit16
       BRA .mini_next
     .body
-    JSL Manta_MiniProps_Long|$800000 : STA.b $0C
+    JSL Manta_MiniProps_Long|$800000 : BCS + : BRL .mini_next : + ; blinks before the swoop
+    STA.b $0C
     LDA.b $1A : LSR #3 : AND.b #$03 : TAX
     LDA.w Manta_MiniFlapCol, X : STA.b $0A
     CLC : ADC.b #!MTile_MiniA : JSR Manta_MiniEmit16

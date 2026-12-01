@@ -1807,7 +1807,18 @@ Manta_EclDir             = $7ED4E5 ; 1B: sweep direction, $01 = right, $FF = lef
 Manta_BoltMode           = $7ED4E6 ; 1B: storm strike 0 = one spot, 1 = line of 3
 Manta_BoltDir            = $7ED4E7 ; 1B: line order, $01 = left to right, $FF = right to left
 Manta_EclStart           = $7ED4E8 ; 2B: sweeping beam start X (world)
-TwinMantas_WramEnd       = $7ED4EA
+Manta_LightCaster        = $7ED4EA ; 1B: Manta calling the light now (0 Mother, 1 Gale)
+Manta_ShieldAbs          = $7ED4EB ; 1B: frames the Mirror Shield has absorbed this light (saturates)
+Manta_ShieldChg          = $7ED4EC ; 1B: held-light frames left (0 = no charge)
+Manta_ShieldDir          = $7ED4ED ; 1B: Link facing ($2F) while absorbing; any other facing fires
+Manta_ShieldTgt          = $7ED4EE ; 1B: the held light's target (the caster, 0/1)
+Manta_ShieldImm          = $7ED4EF ; 1B: burn immunity after firing inside a live beam
+Manta_PadTime            = $7ED4F0 ; 1B: frames Link has stood on the cloud pad (saturates)
+Manta_ShieldCue          = $7ED4F1 ; 1B: bit0 tick played this cast, bit1 absorbing, bit2 armed
+Manta_GaleFlip           = $7ED4F2 ; 1B: bit7 Gale belly-up, bits 0-6 roll frames left
+Manta_BankPrevX          = $7ED4F3 ; 2B: the Mother's X last storm frame (Manta_MotherBank_Long)
+Manta_Withdraw           = $7ED4F5 ; 1B: Mother at her HP floor: 0 no, 1 leaving, 2 away (Gale solo), 3 back
+TwinMantas_WramEnd       = $7ED4F6
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,

@@ -229,6 +229,11 @@ Manta_OpenSky_Long:
 ; A changed; X, Y, $00/$02 kept; scratch $04/$06/$0A/$0C/$0E.
 Manta_OnBody_Long:
 {
+  CPY.b #$01 : BNE +
+    LDA.l Manta_GaleFlip : AND.w #$00FF : BEQ +
+    CLC                                 ; the Gale rolled / belly-up: no footing
+    RTL
+  +
   PHX
   TYA : ASL #2 : TAX                    ; X = carrier offset in the prev X/Y pairs
   LDA.b $00 : SEC : SBC.l Manta_MotherPrevX, X : STA.b $0C
@@ -261,7 +266,7 @@ Manta_ShapeHit:
   PHX
   LDA.b $0E
   CPY.b #$00 : BNE .gale
-    CLC : ADC.w #48 : CMP.w #96 : BCS .no
+    CLC : ADC.w #48 : CMP.w #96 : BCC + : PLX : CLC : RTS : +
     LSR #3 : TAX
     LDA.l Manta_BodyHalfW, X : AND.w #$00FF : STA.b $04 : STA.b $06
     BRA .test
@@ -273,6 +278,10 @@ Manta_ShapeHit:
     ; (Manta_PickPoseTile): Charge 1 / Dive 6 = Bank (on her side, narrow and
     ; lopsided), Staggered 2 = Under (belly up), else Hover/Spread. Bank
     ; only for a real attack: Charge 1 and Dive 6 (not Recover).
+    LDA.l Manta_GaleFlip : AND.w #$0080 : BEQ +
+      LDA.w #5 : SEC : SBC.b $04 : STA.b $04 ; belly-up (V-flipped Under): rows mirrored
+      LDA.w #24 : BRA .gale_pose
+    +
     LDA.l Manta_State+1 : AND.w #$00FF
     CMP.w #!MState_Staggered : BNE +
       LDA.w #24 : BRA .gale_pose
@@ -661,6 +670,7 @@ Manta_MayCharge_Long:
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCC .yes
   BRA .no
   .gale
+  LDA.l Manta_GaleFlip : BNE .no       ; belly-up calling the light
   LDA.l Manta_Phase2 : BEQ .g_calm
     LDA.l Manta_VortexTmr : ORA.l Manta_BoltTmr : BNE .no
     BRA .g_pick
@@ -875,48 +885,74 @@ Manta_GaleStaggerSpot_Long:
   RTL
 }
 
-; Gale body props (Manta_DrawOneManta, M=8): hit flash 2/2; staggered, a 2 f
-; white pulse every 16 f, then 4/4 blinking for the last 40 f before she
-; recovers. Out: A = props. X/Y kept.
+; Gale body props (Manta_DrawOneManta, M=8). The body keeps its own SP-3
+; colours in every state (no palette swap): a hit blinks it 2/2, and a stagger
+; blinks it 4/4 for the last 40 f before she recovers (the core shows the
+; stagger). Belly-up (Manta_GaleFlip = $80, the roll done): V-flipped.
+; Out: carry set + A = props; carry clear = hidden this frame. X/Y kept.
 Manta_GaleProps_Long:
 {
   LDA.l Manta_Flash+1 : BEQ .stag
-    LDA.b $1A : AND.b #$02 : BNE .flash
+    LDA.b $1A : AND.b #$02 : BNE .hide
   .stag
   LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BNE .plain
-  LDA.l Manta_Timer+1 : CMP.b #40 : BCS .pulse
-    LDA.b $1A : AND.b #$04 : BNE .flash
-    BRA .plain
-  .pulse
-  LDA.b $1A : AND.b #$0F : CMP.b #$02 : BCC .flash
+  LDA.l Manta_Timer+1 : CMP.b #40 : BCS .plain
+    LDA.b $1A : AND.b #$04 : BNE .hide
   .plain
+  LDA.l Manta_GaleFlip : CMP.b #$80
   LDA.b #!MProp_Gale
+  BCC +
+    ORA.b #$80
+  +
+  SEC
   RTL
-  .flash
-  LDA.b #!MProp_Flash
+  .hide
+  CLC
   RTL
 }
 
-; Staggered Gale: her weak-point core (gold / white, 8 f each) over her centre
-; in front of the body: "strike here". Blinks 4/4 for the last 40 f.
+; Staggered Gale, or the Gale calling the light / holding a charge's aim: her
+; weak-point core (gold / white, 8 f each) over her centre in front of the
+; body: "strike here". Staggered, it blinks 4/4 for the last 40 f.
 ; $00/$02 = her screen centre (kept). Uses $04-$09/$0C; Y changed.
 Manta_GaleCore_Long:
 {
-  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BNE .out
-  LDA.l Manta_Timer+1 : CMP.b #40 : BCS +
-    LDA.b $1A : AND.b #$04 : BEQ .out
+  LDA.b #$01 : JSL Manta_CasterGlow_Long|$800000 : BCS .show ; calling the light / its target
+  LDA.l Manta_Withdraw : CMP.b #$01 : BNE +
+    LDA.b $1A : AND.b #$08 : BNE .show   ; the Mother leaves at her floor: strike the Gale
   +
+  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BNE .out
+  LDA.l Manta_Timer+1 : CMP.b #40 : BCS .show
+    LDA.b $1A : AND.b #$04 : BEQ .out
+  .show
   REP #$20
   LDA.b $00 : SEC : SBC.w #$0008 : STA.b $04
   LDA.b $02 : SEC : SBC.w #$0008 : STA.b $06
   SEP #$20
   LDA.b #!MTile_OrbRefl : STA.b $08
   LDA.b #$02 : STA.b $09
-  LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #!MProp_Flash : BRA ++ : + : LDA.b #!MProp_Solar : ++
+  LDA.b #$01 : JSR Manta_CueBlink      ; gold / white: 8 f, 2/2 as the light lands
+  BEQ + : LDA.b #!MProp_Flash : BRA ++ : + : LDA.b #!MProp_Solar : ++
   STA.b $0C
   JSL Manta_EmitOamSized_Long|$800000
   .out
   RTL
+}
+
+; A = manta. Out: A = nonzero on the weak spot's white frames: every other
+; frame for the first 16 beam frames when A is the caster (the light lands),
+; else 8 f on / 8 f off. Scratch $0F (Manta_CasterGlow_Long).
+Manta_CueBlink:
+{
+  JSL Manta_CasterGlow_Long|$800000 : BCC .slow
+  LDA.l Manta_LightCaster : CMP.b $0F : BNE .slow
+  LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+1 : BCS .slow
+  CMP.b #!Ecl_Beam-15 : BCC .slow
+    LDA.b $1A : AND.b #$02
+    RTS
+  .slow
+  LDA.b $1A : AND.b #$08
+  RTS
 }
 
 ; Mother's eye props (Manta_DrawMotherDorsalEye, $08 = tile, M=8). Hit flash
@@ -928,11 +964,16 @@ Manta_EyeProps_Long:
     LDA.b $1A : AND.b #$02 : BNE .flash
     BRA .solar
   +
-  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BNE .solar
+  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BNE .glow
   LDA.l Manta_Timer+0 : CMP.b #40 : BCS +
     LDA.b $1A : AND.b #$04 : BEQ .hide
   +
   LDA.b $1A : AND.b #$08 : BNE .flash
+  BRA .solar
+  .glow
+  ; Calling the light / a held light's target: gold, white as the light lands.
+  LDA.b #$00 : JSL Manta_CasterGlow_Long|$800000 : BCC .solar
+  LDA.b #$00 : JSR Manta_CueBlink : BNE .flash
   .solar
   LDA.b #!MProp_Solar
   SEC
@@ -946,8 +987,9 @@ Manta_EyeProps_Long:
   RTL
 }
 
-; A Mini Gyorg's props (Manta_DrawMinisAndCharge, Y = mini, M=8): it flashes
-; 2/2 for the last 30 f it circles before it swoops. X/Y kept.
+; A Mini Gyorg's props (Manta_DrawMinisAndCharge, Y = mini, M=8): it blinks
+; 2/2 for the last 30 f it circles before it swoops. Carry clear = hidden this
+; frame, else A = props. X/Y kept.
 Manta_MiniProps_Long:
 {
   PHX
@@ -956,11 +998,12 @@ Manta_MiniProps_Long:
   LDA.l Manta_MiniTimer, X : CMP.b #30 : BCS .plain
   LDA.b $1A : AND.b #$02 : BEQ .plain
     PLX
-    LDA.b #!MProp_Flash
+    CLC                                ; blinks 2/2 before the swoop (no palette swap)
     RTL
   .plain
   PLX
   LDA.b #!MProp_Gale
+  SEC
   RTL
 }
 
@@ -1124,6 +1167,8 @@ Manta_DrawHazardCues_Long:
 ; that can fall past the 32-slot block). M=8 X=8.
 ;   reflected orb trail: 1 per Mirror-reflected orb (state 2), even frames
 ;     (flicker), 2 frames of travel behind it: the bounced light.
+;   fired Mirror light (state 3): a second white star 2 frames behind it,
+;     every frame (it reads larger and brighter than any orb).
 ;   sword clink spark: 1, the first 8 of Manta_TinkTmr's 20 frames.
 ; Also counts Manta_TinkTmr down.
 ; ---------------------------------------------------------
@@ -1131,11 +1176,20 @@ Manta_DrawCosmetic_Long:
 {
   PHX : PHY
   LDA.b #$02 : STA.b $09
-  LDA.b $1A : LSR A : BCS .tink
   LDY.b #$02
   .orb
     TYX
-    LDA.l Manta_OrbState, X : CMP.b #$02 : BNE .orb_next
+    LDA.l Manta_OrbState, X : CMP.b #$02 : BCC .orb_next
+    BEQ .refl
+      ; Fired Mirror light: a second white star 2 frames behind, every frame.
+      LDA.b #!MTile_StrikeFlash : STA.b $08
+      LDA.b $1A : AND.b #$04 : ASL #4 : ORA.b #!MProp_Strike : STA.b $0C
+      BRA .trail
+    .refl
+      LDA.b $1A : LSR A : BCS .orb_next ; reflected orb: even frames (flicker)
+      LDA.b #!MTile_OrbCharge : STA.b $08
+      LDA.b #!MProp_Draft : STA.b $0C
+    .trail
     LDA.l Manta_OrbVX, X : JSR .twice : STA.b $0A
     LDA.l Manta_OrbVY, X : JSR .twice : STA.b $0E
     TYA : ASL A : TAX
@@ -1145,13 +1199,12 @@ Manta_DrawCosmetic_Long:
     LDA.b $0E : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080 : STA.b $0E
     LDA.l Manta_OrbY, X : SEC : SBC.b $0E : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
     SEP #$20
-    LDA.b #!MTile_OrbCharge : STA.b $08
-    LDA.b #!MProp_Draft : STA.b $0C
     PHY
     JSL Manta_EmitOamSized_Long|$800000
     PLY
     .orb_next
-    DEY : BPL .orb
+    DEY : BMI .tink
+    BRL .orb
   .tink
   LDA.l Manta_TinkTmr : BEQ .done
   DEC A : STA.l Manta_TinkTmr

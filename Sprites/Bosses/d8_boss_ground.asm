@@ -351,9 +351,7 @@ Manta_FxCombat_Long:
   .started
   CMP.b #$01 : BNE .storm
     LDA.l Manta_Phase2 : BNE .turn
-    PHY
-    JSR Manta_EclipseStep
-    PLY
+    JSL Manta_EclipseStep_Long|$800000
     BRA .tick
   .turn
     JSR Manta_EclipseAbort
@@ -376,11 +374,10 @@ Manta_FxCombat_Long:
     BRA .tick
   .storm
   CMP.b #$02 : BNE .tick
-  ; Storm with the Gale down: the Mother keeps her beam (always the sweep).
-  LDA.l Manta_HP+1 : BNE +
-    PHY : JSR Manta_EclipseStep : PLY
-  +
+  ; Storm: the Manta Link is not on still calls the light (Manta_PickCaster).
+  JSL Manta_EclipseStep_Long|$800000
   JSR Manta_VortexStep
+  JSL Manta_MotherBank_Long|$800000    ; the sky rocks as she glides (storm)
   LDA.l Manta_VortexTmr : BNE .tick    ; no strikes or lightning inside a vortex
   JSL Manta_BoltStep_Long|$800000
   ; Ambient lightning (no marker, no damage) once the storm colours have
@@ -479,17 +476,95 @@ Manta_Director_Long:
     LDA.b #!MPat_Glide : STA.l Manta_MPat
     LDA.b #$00 : STA.l Manta_MCycle
   .run
+  JSR Manta_MotherFloor                 ; HP floor: she leaves, the Gale fights alone
   LDA.l Manta_HP+0 : BEQ .gale          ; dead: the room hides her BG2
+  LDA.l Manta_Withdraw : CMP.b #$02 : BEQ .gale ; parked off screen until the Gale is down
   JSR Manta_MotherPattern               ; $00/$02 target, $04 cap
   LDX.b #$00
+  JSL Manta_CastBias_Long|$800000      ; caster: out of the cone above Link
   JSR Manta_EaseTo
   .gale
   LDA.l Manta_HP+1 : BEQ .out
   JSR Manta_GaleTarget
   LDX.b #$04
+  JSL Manta_CastBias_Long|$800000      ; caster: out of the cone above Link
   JSR Manta_EaseTo
   .out
   PLY : PLX
+  RTL
+}
+
+; ---------------------------------------------------------
+; Mother HP floor (scawful 2026-11-30): while the Gale lives the Mother does not
+; go below !Manta_MotherAggroHP, and she never dies first. The sword hit that
+; brings her there sends her off: no new stagger (reflected light clinks off
+; her, Manta_GuardHit_Long), the Gale's core pulses (strike it), and she
+; leaves by her normal departure (tell with the Gale alongside, exit) and stays
+; away: the storm turns (Manta_Phase2) and the Gale fights alone (its storm
+; patterns) with the cloud pad held up. When the Gale goes down she flies back
+; in from the other side for the last phase; no Gale, no floor.
+; Manta_Withdraw: 0 watching, 1 leaving, 2 away (Gale solo), 3 back / done.
+; From Manta_Director_Long. M=8 X=8.
+; ---------------------------------------------------------
+!Manta_MotherAggroHP = 2
+
+Manta_MotherFloor:
+{
+  LDA.l Manta_Withdraw : CMP.b #$03 : BCS .ret
+  CMP.b #$02 : BNE + : BRL .away : +
+  CMP.b #$01 : BEQ .leaving
+  LDA.l Manta_HP+1 : BEQ .ret
+  LDA.l Manta_HP+0 : BEQ .ret
+  CMP.b #!Manta_MotherAggroHP+1 : BCS .ret
+    LDA.b #$01 : STA.l Manta_Withdraw
+    BRA .leaving
+  .ret
+  RTS
+  .leaving
+  LDA.l Manta_HP+1 : BNE +
+    LDA.b #$03 : STA.l Manta_Withdraw  ; the Gale fell first: the storm calls her back
+    RTS
+  +
+  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCS .left
+    LDA.l Manta_State+0 : BNE .out     ; let the hurt flash finish
+    ; Depart at the next glide tick (Manta_MPat_Glide: odd cycle).
+    LDA.b #!MPat_Glide : STA.l Manta_MPat
+    LDA.l Manta_MCycle : AND.b #$FE : STA.l Manta_MCycle
+    REP #$20 : LDA.w #$0001 : STA.l Manta_MPatTmr : SEP #$20
+    RTS
+  .left
+  CMP.b #!MPat_Away : BNE .out
+    ; Parked off screen: she stays. The storm turns; the Gale is alone.
+    LDA.b #$02 : STA.l Manta_Withdraw
+    LDA.b #!MState_Dead : STA.l Manta_State+0
+    LDA.b #$00 : STA.l Manta_PuffMask+0 : STA.l Manta_Flash+0
+    LDA.b #$01 : STA.l Manta_Phase2
+    RTS
+  .away
+  LDA.l Manta_HP+1 : BNE .out
+    ; The Gale is down: she flies back in for the last phase.
+    LDA.b #$03 : STA.l Manta_Withdraw
+    LDA.b #!MState_Orbit : STA.l Manta_State+0
+    LDA.b #60 : STA.l Manta_Timer+0
+    LDA.b #$07 : STA.l Manta_PuffMask+0
+    JSR Manta_MotherStartReturn
+  .out
+  RTS
+}
+
+; A reflected orb / fired Mirror light reaching the Mother while she leaves at
+; her floor clinks off her (no puff, no stagger). X = the Manta hit, $00/$02 =
+; the point. Carry set = guarded (handled). M=8; X/Y kept.
+Manta_GuardHit_Long:
+{
+  CPX.b #$00 : BNE .no
+  LDA.l Manta_Withdraw : BEQ .no
+  CMP.b #$03 : BCS .no
+  JSL Manta_Tink_Long|$800000
+  SEC
+  RTL
+  .no
+  CLC
   RTL
 }
 
@@ -950,205 +1025,12 @@ Manta_MiniMaySpawn_Long:
 }
 
 ; ---------------------------------------------------------
-; Mirror Eclipse (stage 1, both Mantas up): the Mother's eye opens, the sky
-; dims to violet and a column of sunlight falls from above (BossFx_Column).
-;   eclipse 30 f: sky seeks to violet, Agahnim-charge sound, the eye glows
-;   tell    40 f: a thin gold line tracks Link (2 px/f)
-;   beam    48 f: the column widens to 20 px, laser sound + quake, and keeps
-;               sweeping toward him at 1 px/f (walking is faster). On the
-;               ground inside it: Mirror Shield held facing up reflects it (a
-;               reflected orb flies to the Gale, the beam breaks); otherwise
-;               2 hearts once. No hit in the air (Roc's Cape).
-;   fade    32 f: the column narrows, the sky seeks back to its own colours
-;   cooldown 300-426 f (counted every other frame). The storm turn ends it.
+; Mirror light timeline (Manta_EclipseStep_Long, d8_boss_storm.asm).
 ; ---------------------------------------------------------
-
 !Ecl_Total = 150
 !Ecl_Tell  = 120
 !Ecl_Beam  = 80
 !Ecl_Fade  = 32
-
-; M=8 X=8, X = boss slot, DBR=$2E.
-Manta_EclipseStep:
-{
-  LDA.l Manta_EclTmr : BEQ + : BRL .live : +
-  LDA.l Manta_EclCool : BEQ .arm
-    LDA.b $1A : LSR A : BCS .wait
-    LDA.l Manta_EclCool : DEC A : STA.l Manta_EclCool
-  .wait
-  RTS
-  .arm
-  LDA.l Manta_HP+0 : BEQ .wait         ; the Mother casts it
-  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCS .wait ; not while she leaves or is away
-  LDA.l Manta_RideState : BEQ .wait    ; Link is on some ground
-  LDA.l BossFx_PalCount : BNE .wait
-  JSL Manta_EclMayArm_Long|$800000 : BCC .wait ; one demand at a time (strike, vortex, dive)
-  ; No BossKit_CanSpend gate: the column is a fixed 7-byte HDMA table and the
-  ; calm stage sits over the soft line most frames, so the gate never opens.
-  PHY
-  LDA.b #$02 : LDY.b #$01              ; cut the Mother (main BG2) and the sky (sub BG1)
-  JSL BossFx_ColumnStart|$800000
-  PLY
-  BCC .wait                            ; ch5/window 2 busy: no eclipse this time
-  LDA.b #$00 : TAY
-  JSL BossFx_ColumnSet|$800000                 ; hidden until the tell
-  REP #$20
-  LDA.l $7EC5E2 : STA.l Manta_EclSky
-  LDA.l $7EC5E4 : STA.l Manta_EclSky+2
-  LDA.l $7EC5E6 : STA.l Manta_EclSky+4
-  LDA.l Manta_X+0 : STA.l Manta_EclX   ; the light starts over the eye
-  SEP #$20
-  JSL Manta_EclPickMode_Long|$800000   ; tracking / sweeping beam, in turn
-  LDA.b #$00 : STA.l Manta_EclFlags
-  LDA.b #!Ecl_Total : STA.l Manta_EclTmr
-  PHY
-  LDA.b #Manta_EclipseSky>>0  : STA.b $00
-  LDA.b #Manta_EclipseSky>>8  : STA.b $01
-  LDA.b #Manta_EclipseSky>>16 : STA.b $02
-  LDA.b #$01 : STA.b $03
-  LDA.b #!Manta_SkyCgram : LDY.b #$03
-  JSL BossFx_PalSeek|$800000
-  PLY
-  LDA.b #$27 : STA.w $012F             ; SFX3.27 Agahnim charge
-  RTS
-
-  .live
-  DEC A : STA.l Manta_EclTmr : BNE + : BRL .end : +
-  CMP.b #!Ecl_Tell+1 : BCC + : RTS : +
-  CMP.b #!Ecl_Fade+1 : BCS + : BRL .fade : +
-
-  ; Tell and beam: the light moves (Manta_EclMove_Long: tracks Link or sweeps;
-  ; it holds still for the last 12 f of the tell so the column is readable).
-  JSL Manta_EclMove_Long|$800000
-
-  LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+1 : BCC .beam
-    ; Tell: 2 px gold line, pulsing; steady and bright once it locks.
-    LDA.b #14 : STA.b $00 : LDA.b #11 : STA.b $01 : LDA.b #4 : STA.b $02
-    LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+13 : BCC ++
-    LDA.b $1A : AND.b #$04 : BEQ +
-    ++
-      LDA.b #22 : STA.b $00 : LDA.b #17 : STA.b $01 : LDA.b #7 : STA.b $02
-    +
-    JSL BossFx_ColumnColor|$800000
-    LDY.b #$01
-    JMP Manta_EclipsePlace
-  .beam
-  CMP.b #!Ecl_Beam : BNE +
-    LDA.b #$19 : STA.w $012F           ; SFX3.19 laser shot
-    LDA.b #$10 : STA.l BossKit_Quake
-  +
-  LDA.b #31 : STA.b $00 : LDA.b #29 : STA.b $01 : LDA.b #18 : STA.b $02
-  LDA.b $1A : AND.b #$02 : BEQ +
-    LDA.b #27 : STA.b $01 : LDA.b #12 : STA.b $02
-  +
-  JSL BossFx_ColumnColor|$800000
-  ; Half width 2, 4, 6, 8, 10 over the first frames.
-  LDA.b #!Ecl_Beam : SEC : SBC.l Manta_EclTmr : INC A : ASL A
-  CMP.b #10 : BCC + : LDA.b #10 : +
-  PHA
-  STA.b $06
-  JSR Manta_EclipseHit
-  PLY
-  JMP Manta_EclipsePlace
-
-  .fade
-  CMP.b #!Ecl_Fade : BNE +
-    PHY
-    LDA.b #Manta_EclSky>>0  : STA.b $00
-    LDA.b #Manta_EclSky>>8  : STA.b $01
-    LDA.b #Manta_EclSky>>16 : STA.b $02
-    LDA.b #$02 : STA.b $03
-    LDA.b #!Manta_SkyCgram : LDY.b #$03
-    JSL BossFx_PalSeek|$800000
-    PLY
-  +
-  LDA.b #24 : STA.b $00 : LDA.b #20 : STA.b $01 : LDA.b #10 : STA.b $02
-  JSL BossFx_ColumnColor|$800000
-  LDA.l Manta_EclTmr : LSR #2 : CMP.b #10 : BCC + : LDA.b #10 : +
-  TAY
-  JMP Manta_EclipsePlace
-
-  .end
-  JSL BossFx_ColumnStop|$800000
-  LDA.b $1A : AND.b #$3F : CLC : ADC.b #150 : STA.l Manta_EclCool
-  RTS
-}
-
-; Y = half width. Puts the column at Manta_EclX on screen (hidden off screen).
-Manta_EclipsePlace:
-{
-  REP #$20
-  LDA.l Manta_EclX : SEC : SBC.b $E2
-  CMP.w #$0100 : SEP #$20 : BCC +
-    LDY.b #$00
-  +
-  JSL BossFx_ColumnSet|$800000
-  RTS
-}
-
-; Beam frames. $06 = half width (the drawn column is 2 x $06 wide); a hit is
-; Link's centre within it + !Manta_Slack. X = boss slot.
-Manta_EclipseHit:
-{
-  LDA.l Manta_EclFlags : BNE .out
-  LDA.b $5B : CMP.b #$02 : BCS .out    ; falling
-  LDA.b $24 : BMI + : CMP.b #$06 : BCS .out : + ; airborne (Cape jump/glide)
-  LDA.b $06 : CLC : ADC.b #!Manta_Slack : STA.b $00 : STZ.b $01
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_EclX
-  BPL + : EOR.w #$FFFF : INC A : +
-  CMP.b $00
-  SEP #$20
-  BCS .out
-  ; Mirror Shield, facing up toward the light, not swinging or using the Jar.
-  LDA.l $7EF35A : CMP.b #$03 : BNE .burn
-  LDA.b $2F : BNE .burn
-  LDA.b $3C : ORA.b $4B : ORA.b $4D : BNE .burn
-  LDA.w !Manta_GustState : BNE .burn
-    LDA.b #$02 : STA.l Manta_EclFlags
-    JSR Manta_EclipseReflect
-    JSL Manta_EclReflectFx_Long|$800000 ; flash, sword-beam ring, quake
-    LDA.b #!Ecl_Fade+1 : STA.l Manta_EclTmr ; the beam breaks
-    RTS
-  .burn
-  ; Grace: the first 6 beam frames only reflect (time to face up).
-  LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam-5 : BCS .out
-  LDA.b #$01 : STA.l Manta_EclFlags
-  LDA.b #$05 : STA.w SprBump, X        ; bump class 5: 2 hearts (green mail)
-  PHX
-  JSL Sprite_AttemptDamageToPlayerPlusRecoil
-  PLX
-  JSL Manta_KeepLinkOnCarrier_Long|$800000
-  .out
-  RTS
-}
-
-; A reflected orb (state 2) leaves Link's shield steering for the Gale (the
-; Mother when the Gale is down); the existing orb code strips a puff from, or
-; staggers, the first Manta it reaches, so near the eye it is her own light that
-; hits her. No free orb slot: the beam still breaks, nothing flies.
-Manta_EclipseReflect:
-{
-  PHX
-  LDX.b #$00
-  .find
-    LDA.l Manta_OrbState, X : BEQ .free
-    INX : CPX.b #$03 : BCC .find
-  PLX
-  RTS
-  .free
-  LDA.b #$02 : STA.l Manta_OrbState, X
-  LDA.b #$01 : STA.l Manta_OrbOwner, X
-  TXA : ASL A : TAX
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : STA.l Manta_OrbX, X
-  LDA.b $20 : CLC : ADC.w #$0004 : STA.l Manta_OrbY, X
-  SEP #$20
-  TXA : LSR A : TAX
-  JSL Manta_AimReflectedOrb_Long|$800000
-  PLX
-  RTS
-}
 
 ; Storm turn (or anything else) ends a running eclipse at once.
 Manta_EclipseAbort:

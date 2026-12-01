@@ -620,7 +620,11 @@ Manta_UpdateOrbs:
   .loop
     TYX
     LDA.l Manta_OrbState, X : BNE + : BRL .next : +
-    STA.b $07 ; 1=enemy, 2=reflected
+    STA.b $07 ; 1=enemy, 2=reflected, 3=fired Mirror light (bank $79)
+    CMP.b #$03 : BNE +
+      JSL Manta_LightBoltStep_Long|$800000
+      BRL .next
+    +
     CMP.b #$02 : BNE .advance
       JSR Manta_AimReflectedOrb ; entry X = orb byte index
     .advance
@@ -726,11 +730,6 @@ Manta_AimReflectedOrb:
   RTS
 }
 
-; Mirror Eclipse (bank $6B): X = orb byte index.
-Manta_AimReflectedOrb_Long:
-  JSR Manta_AimReflectedOrb
-  RTL
-
 ; Entry: A = orb index (0..2). Preserves Y.
 Manta_CheckReflectedHitManta:
 {
@@ -754,19 +753,7 @@ Manta_CheckReflectedHitManta:
     LDX.b $08
     LDA.b #$00 : STA.l Manta_OrbState, X
     TYX ; X = hit manta 0/1
-
-    LDA.l Manta_PuffMask, X : BEQ .stagger
-      DEC : AND.l Manta_PuffMask, X : STA.l Manta_PuffMask, X
-      LDA.b #$05 : STA.w $012E
-      PLY : PLX : RTS
-    .stagger
-    JSR Manta_SelectDeckForStagger
-    LDA.b #!MState_Staggered : STA.l Manta_State, X
-    LDA.b #200 : STA.l Manta_Timer, X
-    LDA.b #$00 : STA.l Manta_StunHits, X
-    LDA.b #18 : STA.l Manta_Flash, X
-    LDA.b #$10 : STA.l BossKit_Quake
-    LDA.b #$21 : STA.w $012E
+    JSR Manta_ReflectHitApply
     PLY : PLX : RTS
 
     .miss_m
@@ -774,6 +761,29 @@ Manta_CheckReflectedHitManta:
     .next_m
     INY : CPY.b #$02 : BCS + : BRL .chk_m : +
   PLY : PLX
+  RTS
+}
+
+; X = the Manta a reflected orb / fired Mirror light hits: strip a Cloud Armor
+; puff, or stagger it once bare. X kept.
+Manta_ReflectHitApply_Long:
+  JSR Manta_ReflectHitApply
+  RTL
+Manta_ReflectHitApply:
+{
+  JSL Manta_GuardHit_Long|$800000 : BCC + : RTS : + ; the Mother leaving at her floor
+  LDA.l Manta_PuffMask, X : BEQ .stagger
+    DEC : AND.l Manta_PuffMask, X : STA.l Manta_PuffMask, X
+    LDA.b #$05 : STA.w $012E
+    RTS
+  .stagger
+  JSR Manta_SelectDeckForStagger
+  LDA.b #!MState_Staggered : STA.l Manta_State, X
+  LDA.b #200 : STA.l Manta_Timer, X
+  LDA.b #$00 : STA.l Manta_StunHits, X
+  LDA.b #18 : STA.l Manta_Flash, X
+  LDA.b #$10 : STA.l BossKit_Quake
+  LDA.b #$21 : STA.w $012E
   RTS
 }
 
@@ -1163,12 +1173,14 @@ Sprite_D8Boss_Draw:
     ; fall past slot 32. Worst case per phase (the carrier Link stands on is
     ; drawn in region B instead and frees its slots here):
     ; (Cast per stage: Manta_MayCharge_Long in d8_boss_bank73.asm, the other gates in d8_boss_ground.asm.)
-    ;   calm, Mother here:  charge 1, dive row 3, Gale 10, eye 1, pad 6, orbs 3, puffs 6 = 30 (+2 cosmetic)
-    ;     (her charge and the Gale's dive never overlap; a staggered Gale: core 1, no dive)
-    ;   Mother away:        mini 3, charge or dive row 3, Gale 10, pad 6, orbs 3, puffs 3 = 28 (+drafts 2, cosmetic 2)
-    ;   storm, Gale down:   minis 6, strike line 6, charge 1, eye 1, pad 6, orbs 3, puffs 3 = 26 (+cosmetic 4)
-    ;   storm, Mother down: strike 6, charge or dive row 3, Gale 10, pad 6, orbs 3, puffs 3 = 31 (+cosmetic 1)
-    ;     (strike and dive never overlap: the strike needs Link on the Gale, the dive needs him off it)
+    ;   calm, Mother here:  glint 1, charge 1, dive row 3, Gale 10, eye 1, pad 6, orbs 3, puffs 6 = 31 (+1 cosmetic)
+    ;     (her charge and the Gale's dive never overlap; a staggered or belly-up Gale: core 1, no dive)
+    ;   Mother away:        glint 1, mini 3, charge or dive row 3, Gale 10, core 1, pad 6, orbs 3, puffs 3 = 30
+    ;   storm, Gale down:   glint 1, minis 6, strike line 6, charge 1, eye 1, pad 6, orbs 3, puffs 3 = 27 (+cosmetic 4)
+    ;   storm, Mother down: glint 1, strike 6, charge or dive row 3, Gale 10, pad 6, orbs 3, puffs 3 = 32
+    ;     (strike and dive never overlap: the strike needs Link on the Gale, the dive needs him off it;
+    ;     while the Gale casts or a held light aims at her she is belly-up: core 1, no charge or dive = 30)
+    ;   glint = Mirror Shield cue (Manta_DrawShieldCue), only while the light is live or held.
     ; No pre-clear here: slots left after the draw are hidden at the end.
     JSR Manta_DrawMinisAndCharge
     JSL Manta_DrawBolt_Long|$800000
@@ -1234,7 +1246,8 @@ Manta_DrawOneManta:
   .draw_oam_gale
   JSR Manta_PickPoseTile               ; A = !MPose_* id
   STA.b $0A
-  JSL Manta_GaleProps_Long|$800000 : STA.b $0B ; hit flash, stagger pulse/blink
+  JSL Manta_GaleProps_Long|$800000 : BCS + : PLX : RTS : + ; hit / stagger-end blink
+  STA.b $0B
 
   TXA : ASL A : TAX
   REP #$20
@@ -1252,6 +1265,9 @@ Manta_DrawOneManta:
     LDA.w Manta_PieceDX, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
     CLC : ADC.b $00 : STA.b $04
     LDA.w Manta_PieceDY, X : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    BIT.b $0A : BPL +                  ; props V-flip (belly-up Gale): DY -> -DY-16
+      EOR.w #$FFFF : SEC : SBC.w #$000F
+    +
     CLC : ADC.b $02 : STA.b $06
     SEP #$20
     LDA.w Manta_PieceChr, X : STA.b $08
@@ -1274,7 +1290,7 @@ Manta_DrawMotherDorsalEye:
   LDA.l Manta_State+0 : CMP.b #!MState_Hurt : BEQ .show
   LDA.b #!MTile_OrbA : STA.b $08
   LDA.l Manta_Flash+0 : BNE .show
-  LDA.l Manta_EclTmr : BEQ .done       ; the eye stays open through an eclipse
+  LDA.b #$00 : JSL Manta_CasterGlow_Long|$800000 : BCC .done ; calling the light / its target
   .show
   JSL Manta_EyeProps_Long|$800000 : BCC .done ; stagger pulse, blink before she recovers
   STA.b $0C
@@ -1316,6 +1332,7 @@ Manta_DrawCloudPad:
 ; Entry: X = manta index. Out: A = !MPose_* id.
 Manta_PickPoseTile:
 {
+  JSL Manta_GaleFlipPose_Long|$800000 : BCC + : RTS : + ; Gale rolling / belly-up
   LDA.l Manta_State, X
   CMP.b #!MState_Staggered : BNE + : LDA.b #!MPose_Under  : RTS : +
   CMP.b #!MState_Hurt      : BNE + : LDA.b #!MPose_Spread : RTS : +
@@ -1353,10 +1370,11 @@ Manta_DrawActivePuffs:
 
     ; Render all 6 armor puffs as clean white/sky-blue SP-3 cumulus behind Link ($17).
     ; Armor tell ("pull these with the Gust Jar"): the puffs pulse A/B and each
-    ; glints white (SP-5) 6 of every 64 frames, one after another round her.
+    ; shimmers (mirrors, same SP-3 colours) 6 of every 64 frames, one after
+    ; another round her. (SP-5 is the room's vanilla green/red row: never here.)
     LDA.b #$17 : STA.b $0C
     TYA : ASL #3 : ADC.b $1A : AND.b #$3F : CMP.b #$06 : BCS +
-      LDA.b #$1B : STA.b $0C
+      LDA.b #$57 : STA.b $0C
     +
     TYX
     LDA.l Manta_PuffMode, X : CMP.b #$01 : BNE .not_pulled
@@ -1386,12 +1404,17 @@ Manta_DrawActiveOrbs:
   .loop
     TYX
     LDA.l Manta_OrbState, X : BEQ .next
-    CMP.b #$02 : BEQ .refl
+    CMP.b #$02 : BCS .refl
       LDA.l Manta_OrbOwner, X : BNE +
         LDA.b #!MTile_OrbSolar : STA.b $08 : LDA.b #!MProp_Solar : BRA .prop_ok
       +
       LDA.b #!MTile_OrbGale : STA.b $08 : LDA.b #!MProp_Gale : BRA .prop_ok
     .refl
+      BEQ +
+        ; Fired Mirror light: the white star, V-flipping 2/2.
+        LDA.b #!MTile_StrikeFlash : STA.b $08
+        LDA.b $1A : AND.b #$02 : ASL #6 : ORA.b #!MProp_Strike : BRA .prop_ok
+      +
       LDA.b #!MTile_OrbRefl : STA.b $08
       LDA.b #!MProp_Draft
     .prop_ok
