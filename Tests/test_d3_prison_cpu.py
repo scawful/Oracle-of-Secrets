@@ -366,7 +366,15 @@ class TestD3PrisonCpu(unittest.TestCase):
             and int.from_bytes(base_bytes[0x147008:0x14700A], "little") == 5
         )
         env = os.environ.copy()
-        if (ROOT / "Dungeons" / "generated" / "water_gate_runtime_tables.asm").is_file():
+        d4_water_dir = ROOT / "Dungeons" / "generated" / "d4_water"
+        required_water_outputs = (
+            ROOT / "Dungeons" / "generated" / "water_gate_runtime_tables.asm",
+            d4_water_dir / "25-low.bin",
+            d4_water_dir / "25-high.bin",
+            d4_water_dir / "25-low-collision.bin",
+            d4_water_dir / "25-high-collision.bin",
+        )
+        if all(p.is_file() for p in required_water_outputs):
             env["OOS_SKIP_WATER_TABLE_GEN"] = "1"
         if (ROOT / "Dungeons" / "generated" / "water_fill_table.asm").is_file():
             env["OOS_SKIP_WATER_FILL_TABLE_GEN"] = "1"
