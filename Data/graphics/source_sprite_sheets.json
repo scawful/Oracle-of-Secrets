@@ -326,7 +326,7 @@
     {
       "global_sheet": "0xFB",
       "source": "redrock_crenel/gFB_slot6_w2.txt",
-      "decoded_sha256": "88d212c7c4179cb22b52cd49b9819ba760b60689904114aaaed27e170a3c8e8a",
+      "decoded_sha256": "ce9b570782b13ae0efb422149bced719d22032f1eb03a4fec45f7a96e30fd197",
       "why": "Goron Coast ($B0-$B9, world 2) own static slot-6 sheet: Mt Crenel kit overflow + the 15 used $96 lava tiles copied at the same indices.",
       "worlds": [
         2
@@ -620,7 +620,7 @@
     {
       "global_sheet": "0xFC",
       "source": "redrock_crenel/gFC_slot1.txt",
-      "decoded_sha256": "a0af4738f163603b1703458082ced0c2e54fc840c0f004fc02e5d7ca8ff89a25",
+      "decoded_sha256": "e5d6e5c7bc97d1b8bfd5ead3bea7dca1fb62f3b06f4ad6b5721b98b258693c61",
       "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices.",
       "worlds": [
         0,
@@ -684,7 +684,7 @@
     {
       "global_sheet": "0xF2",
       "source": "redrock_crenel/gF2_slot0.txt",
-      "decoded_sha256": "5c6780448122d3b5ae01ca8416b49cecff26b93ef86c17c2c350f0c44307aff5",
+      "decoded_sha256": "a4a2eb6a1a1c5ba4886603c05d5a32925392c93d2c2b2a73ece3b901a5cef8d9",
       "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices.",
       "worlds": [
         0,
