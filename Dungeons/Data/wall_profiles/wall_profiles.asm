@@ -47,8 +47,8 @@
 ; profile 44 lw_fortune_teller_timber: 54 classes, source ROM 2a05f537, base 2a05f537, kit lw_fortune_teller_timber
 ; group d1 -> d1_a3052e1d: 009 00A 00B 019 01A 01B 02A 02B 031 03A 03B 04A 04B 05A 05B 06A
 ; group d1_shrine23_extra -> s3_courage: 007 017 032 033 043 053 063
-; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC 0DC
-; group glacia_cave_b1 -> glacia_cave_art17: 0BE 0BF 0CD 0CE 0CF 0DD 12F 0AE 0AF
+; group glacia_estate -> glacia_frozen_timber: 0DB 0CB 0BB 0BC 0BD 0AD 0AC 0CC
+; group glacia_cave_b1 -> glacia_cave_art17: 0BE 0BF 0CD 0CE 0CF 0DC 0DD 12F 0AE 0AF
 ; group glacia_cave_b2 -> glacia_cave_b2_red: 09E 09F
 ; group abyss_gbc_fortress_finale -> abyss_gbc_ee_p5: 00C 01C 04C 05C 06B 06D 04D 05D 06C 07B 07C 07D 08B 08C 08D 09B 09C 09D 002
 ; group abyss_gbc_origins -> abyss_gbc_ee_p5: 005
@@ -137,7 +137,7 @@ WallSel_RoomProfile:
   db $0D, $15, $15, $15, $15, $15, $0D, $0D, $09, $09, $1F, $25, $02, $02, $03, $03
   db $0D, $15, $15, $15, $15, $15, $15, $16, $09, $09, $1F, $02, $02, $02, $03, $03
   db $17, $15, $15, $15, $15, $15, $16, $16, $09, $06, $1F, $02, $02, $03, $03, $03
-  db $04, $04, $04, $22, $22, $15, $15, $09, $09, $09, $09, $02, $02, $03, $19, $21
+  db $04, $04, $04, $22, $22, $15, $15, $09, $09, $09, $09, $02, $03, $03, $19, $21
   db $11, $11, $11, $13, $22, $22, $12, $12, $11, $25, $11, $21, $21, $11, $21, $21
   db $11, $11, $25, $25, $06, $06, $04, $0B, $11, $11, $11, $21, $21, $11, $11, $11
   db $06, $26, $25, $25, $25, $28, $25, $25, $26, $25, $11, $0A, $11, $29, $2B, $25
@@ -2314,7 +2314,7 @@ WallSel_RoomSyncStyle:
   db $88, $97, $97, $97, $97, $97, $88, $88, $84, $84, $9A, $A0, $82, $82, $81, $81
   db $88, $97, $97, $97, $97, $97, $97, $98, $84, $84, $9A, $82, $82, $82, $81, $81
   db $99, $97, $97, $97, $97, $97, $98, $98, $84, $00, $9A, $82, $82, $81, $81, $81
-  db $00, $00, $00, $9E, $9E, $97, $97, $84, $84, $84, $84, $82, $82, $81, $90, $9D
+  db $00, $00, $00, $9E, $9E, $97, $97, $84, $84, $84, $84, $82, $81, $81, $90, $9D
   db $8C, $8C, $8C, $8E, $9E, $9E, $8D, $8D, $8C, $A0, $8C, $9D, $9D, $8C, $9D, $9D
   db $8C, $8C, $A0, $A0, $00, $00, $00, $86, $8C, $8C, $8C, $9D, $9D, $8C, $8C, $8C
   db $00, $A1, $A0, $A0, $A0, $A3, $A0, $A0, $A1, $A0, $8C, $85, $8C, $A4, $A7, $A0

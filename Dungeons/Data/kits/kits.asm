@@ -295,6 +295,7 @@ assert read1(($220000|read2($228000+$17E))+2) == $0B && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$19A))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$19A))+1)*4)) == $08, "room $0CD header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$19C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$19C))+1)*4)) == $08, "room $0CE header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$19E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$19E))+1)*4)) == $08, "room $0CF header no longer matches kit glacia_cave_art17"
+assert read1(($220000|read2($228000+$1B8))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B8))+1)*4)) == $08, "room $0DC header no longer matches kit glacia_cave_art17"
 assert read1(($220000|read2($228000+$1BA))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1BA))+1)*4)) == $08, "room $0DD header no longer matches kit glacia_cave_art17"
 if read2($228000+$25E) >= $8000
   assert read1(($220000|read2($228000+$25E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$25E))+1)*4)) == $08, "room $12F header no longer matches kit glacia_cave_art17"
@@ -339,7 +340,6 @@ assert read1(($220000|read2($228000+$17A))+2) == $0B && read1($0ED460+(read1(($2
 assert read1(($220000|read2($228000+$196))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$196))+1)*4)) == $08, "room $0CB header no longer matches kit glacia_estate_timber"
 assert read1(($220000|read2($228000+$198))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$198))+1)*4)) == $08, "room $0CC header no longer matches kit glacia_estate_timber"
 assert read1(($220000|read2($228000+$1B6))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B6))+1)*4)) == $08, "room $0DB header no longer matches kit glacia_estate_timber"
-assert read1(($220000|read2($228000+$1B8))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B8))+1)*4)) == $08, "room $0DC header no longer matches kit glacia_estate_timber"
 assert read1($00E0CC) == $01, "kit glacia_estate_timber slot 1 source is not sheet $01"
 assert read1($00DDC3) == $0B, "kit glacia_estate_timber slot 3 source is not sheet $0B"
 assert read1($00DDC6) == $1D, "kit glacia_estate_timber slot 6 source is not sheet $1D"
