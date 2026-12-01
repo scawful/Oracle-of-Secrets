@@ -553,7 +553,7 @@ Sprite_Minecart_Main:
       JSL CartShutter97_DragPlayer
       CartShutter97_DragNorthCall_End:
     else
-      JSL DragPlayer
+      JSL Minecart_DragPlayerVert
     endif
     JSR HandlePlayerCameraAndMoveCart
 
@@ -618,7 +618,7 @@ Sprite_Minecart_Main:
       JSL CartShutter97_DragPlayer
       CartShutter97_DragSouthCall_End:
     else
-      JSL DragPlayer
+      JSL Minecart_DragPlayerVert
     endif
     JSR HandlePlayerCameraAndMoveCart
 
@@ -2540,6 +2540,25 @@ D6Cart_ApproachSpeed:
   .restore
   SEP #$20
   .done
+  RTL
+}
+
+; Vertical rails span 16 px [SprCachedX, SprCachedX+15], matching Link's
+; vertical collision probes (X+0, X+8, X+15). DragPlayer targets SprCachedX-2,
+; which snags Link's left probe on tight 16px vertical passages ($89 N seam
+; col 14-15, $79 S corridor col 14-15). Offset the temporary drag target by
+; +2 during DragPlayer so Link tracks SprCachedX cleanly, then restore.
+; @abi long_entry expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8
+Minecart_DragPlayerVert:
+{
+  REP #$20
+  LDA.w SprCachedX : PHA
+  CLC : ADC.w #$0002 : STA.w SprCachedX
+  SEP #$20
+  JSL DragPlayer
+  REP #$20
+  PLA : STA.w SprCachedX
+  SEP #$30
   RTL
 }
 
