@@ -223,6 +223,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--source", type=Path, required=True)
     ap.add_argument("--work-dir", type=Path, default=Path("/tmp/oos-gfx-snowpeak"))
     args = ap.parse_args(argv)
+    # Sheet $37 belongs to Lyra $90/$98/$91 since 2026-12-01 (see gfx_ledger OWNERS);
+    # Snowpeak maps use $EC now. This script must not rewrite $37.
+    raise SystemExit("apply_snowpeak_glacier.py is retired: sheet $37 is owned by Lyra $90/$91")
     source = args.source.resolve()
     if not source.is_file():
         raise SystemExit(f"missing source ROM {source}")
