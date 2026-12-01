@@ -59,7 +59,10 @@ REMEDIATION = {
         "python3 Scripts/Generate/sync_yaze_editable_art.py --import <id> --from-yaze-4bpp "
         "(or --from-png)"
     ),
-    "gen_wall_profiles": "python3 Scripts/Generate/gen_wall_profiles.py build",
+    "gen_wall_profiles": (
+        "python3 Scripts/Generate/gen_wall_profiles.py build "
+        "(a yaze kit page edit: kit_hand_edits.py yaze-sync <asset>)"
+    ),
     "py_compile": "python3 -m py_compile <file.py>",
     "gate_unittests": (
         "python3 -m unittest Scripts/Build/tests/test_check_vram_layout.py "

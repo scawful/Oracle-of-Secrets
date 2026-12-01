@@ -987,6 +987,17 @@ def forest_sword_minish(runtime, state, live, atlas, remaining_frames):
                 return hold("neutral", "sword_settle", 600, "The pickup is playing.", "Regain control.", 12) \
                     or blocked("forest_sword_pickup_did_not_settle")
         elif stage == 4:  # grow on the east stump
+            # The rim hop onto the stump only fires near y $76C; the 3 px sword
+            # waypoint tolerance can leave Link at $76F, where he slides under it.
+            if (runtime.u8(FORM) == MINISH and settled(state) and state["x"] < 0x2C0
+                    and abs(state["y"] - SWORD_POINTS[-1][1]) > 1):
+                tries = live.get("grow_align", 0)
+                if tries >= 12:
+                    return blocked("forest_sword_east_stump_alignment_failed")
+                live["grow_align"] = tries + 1
+                return control("up" if state["y"] > SWORD_POINTS[-1][1] else "down",
+                               "approach the Forest sword", "Line up with the east stump.",
+                               "Reach the stump's row.", 1, 2)
             if runtime.u8(FORM) != ABYSS_FORM or not settled(state):
                 return (hold("right", "grow_push", 160, "Step onto the east stump.", "Grow back.", 2)
                         or hold("neutral", "grow_wait", 240, "Stand still on the stump.", "Grow back.", 12)

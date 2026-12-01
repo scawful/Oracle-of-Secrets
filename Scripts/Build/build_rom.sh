@@ -341,6 +341,18 @@ check_menu_icon_sheets() {
 }
 run_check menu_icon_sheets 1 check_menu_icon_sheets
 
+# MC kit sheets: yaze page edits, hand-edit pins (kit_hand_edits.py) and the
+# kit streams kits.asm includes must agree, so no generator output overrides a
+# hand edit in the ROM.
+check_wall_kit_sources() {
+  if [[ -n "${YAZE_PROJECT_FILE:-}" && "${YAZE_PROJECT_CODE_FOLDER:-}" -ef "$repo_root" ]]; then
+    # Pack yaze kit page saves whose sync did not run.
+    python3 "$repo_root/Scripts/Generate/gen_wall_profiles.py" build >/dev/null || return $?
+  fi
+  python3 "$repo_root/Scripts/Generate/gen_wall_profiles.py" build --check
+}
+run_check wall_kit_sources 1 check_wall_kit_sources
+
 # Audited dungeon BG overrides preserve every unallocated tile in the editable base.
 run_check dungeon_bg_sheets 1 python3 "$repo_root/Scripts/Generate/dungeon_bg_overrides.py" \
   --root "$repo_root" --base-rom "$base_rom" --check
@@ -766,6 +778,24 @@ else
   omit_check overlap skipped "$(check_required overlap 0)" "--no-symbols requested; no fresh emission map"
   omit_check bank_overlap skipped "$(check_required bank_overlap 0)" "--no-symbols requested; no fresh emission map"
   omit_check rom_pack_overlap skipped "$(check_required rom_pack_overlap 0)" "--no-symbols requested; no fresh emission map"
+fi
+
+# Verify built-vs-base diffs inside yaze-owned tables stay on the explicit allowlist
+# and live Map16 boat tiles match Data/overworld/kalyxo_boat_placements.asm.
+if [[ "$fast_asm" == "1" ]]; then
+  omit_check yaze_owned_writes skipped "$(check_required yaze_owned_writes 0)" "fast_asm mode: skipped manifest-backed yaze_owned_writes check"
+else
+  yaze_write_args=(
+    --base-rom "$base_rom"
+    --rom "$patched_rom"
+    --manifest "$manifest_output"
+    --root "$repo_root"
+  )
+  if [[ $emit_symbols -eq 1 && -f "$symbols_path" ]]; then
+    yaze_write_args+=(--symbols "$symbols_path")
+  fi
+  run_check yaze_owned_writes 1 python3 "$repo_root/Scripts/Build/check_yaze_owned_writes.py" \
+    "${yaze_write_args[@]}"
 fi
 
 # Generate annotations.json if requested (ASM @watch/@assert tags)
