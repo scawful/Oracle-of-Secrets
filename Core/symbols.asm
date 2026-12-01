@@ -767,6 +767,8 @@ DreamWisdom_Marker   = $7FF370 ; word: $D1A5 while the scene owns Link (garbage-
 DreamWisdom_Watchdog = $7FF372 ; word
 DreamWisdom_Save99   = $7FF374 ; $99,$9A,$9C,$9D,$9E during the flash
 DreamWisdom_Flash    = $7FF379 ; nonzero while the flash is on
+DreamWisdom_WorldTag = $7FF37C ; word: !DW_WorldTag while DreamWisdom_SavedWorld is live
+DreamWisdom_SavedWorld = $7FF37E ; $7EF3CA (world) before the hall was staged
 
 ; Power dream scene (!ENABLE_DREAM_POWER_SCENE, Sprites/NPCs/dream_power.asm).
 ; Two more staged $73 actors; the scene uses the Wisdom marker and locks.

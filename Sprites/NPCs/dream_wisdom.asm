@@ -46,6 +46,7 @@
 !DW_FaroreY         = $0096
 !DW_MemLinkX        = $00F0   ; Dream 0 (memory): Link visible, below Zelda
 !DW_MemLinkY        = $00BC
+!DW_WorldTag        = $D1A6   ; DreamWisdom_WorldTag while the saved world is live
 !DW_Live            = $D1A5   ; DreamWisdom_Marker while the scene owns Link
 !DW_Watchdog        = 1200    ; active frames the director holds the timer
 !DW_FrameCaptain    = $03     ; Sprite_HyruleDream_Draw frames
@@ -81,6 +82,14 @@ DreamWisdom_Stage:
   RTL
 
   .stage
+  ; Impa ($76, vanilla Zelda code) is placed in $51 for the castle; she is
+  ; not part of either dream scene.
+  LDY.b #$0F
+  .no_impa
+    LDA.w SprType, Y : CMP.b #Sprite_Impa : BNE +
+      LDA.b #$00 : STA.w SprState, Y
+    +
+    DEY : BPL .no_impa
   ; Wisdom: actors 0-1 (Captain, Farore). Dream 0: actor 2 (Zelda, the
   ; HyruleDream subtype 0 path, hyrule_dream.asm Memory_Speak/Grant).
   LDY.b #$00
@@ -138,7 +147,21 @@ DreamWisdom_Stage:
   BRA .common_setup
   .memory_setup
   ; Dream 0: Link stays visible (he is in the memory), frozen while Zelda
-  ; speaks; the room header's own sprite palettes stay (no Farore art).
+  ; speaks. Zelda is the MC sheet (Data/graphics/npcs/mc_impa_zelda_4bpp):
+  ; its 2 KB fill slot 3 (chars $1C0-$1FF; frame 13 uses $C6/$E6), written
+  ; to the upload buffer like DreamWisdom_LoadReachGfx, and its 16 colours
+  ; go to OBJ palette 4 (this warp reloads only aux 1/2 after the stage).
+  REP #$30
+  LDX.w #$07FE
+  .zelda_gfx
+    LDA.l DreamMemory_ZeldaGfx, X : STA.l !DW_SprBufSlot3, X
+    DEX : DEX : BPL .zelda_gfx
+  LDX.w #$001E
+  .zelda_pal
+    LDA.l DreamMemory_ZeldaPal, X : STA.l PALB_SPR4A, X : STA.l PAL_SPR4A, X
+    DEX : DEX : BPL .zelda_pal
+  SEP #$30
+  LDA.b #$01 : STA.b $15                  ; palette upload
   STZ.b $2F                               ; facing up, toward Zelda
   LDA.b #$01
   STA.w $02E4                             ; frozen
@@ -153,6 +176,14 @@ DreamWisdom_Stage:
   ; Room $51 would keep the hut's BG sheets (slot 5 $23 draws the thrones
   ; as stoves). Today $0AA2 = $02 = entrance $74: 00 01 10 06 0E 1F 18 0F.
   ; The blank HUD above is what DreamRoom_ClearPPU uploads.
+  ; The hut is in the Abyss ($7EF3CA = $40), so WallSel_RemapBg and the
+  ; underworld palette wrap (AbyssGbc_GetStyle) would skip the hall's own
+  ; wall kit (D3 Kalyxo main, sync style $92): bark walls, wrong colours.
+  ; Light World while the hall is staged; DreamWisdom_RestoreWorld puts the
+  ; saved value back on the dream return.
+  LDA.l $7EF3CA : STA.l DreamWisdom_SavedWorld
+  REP #$20 : LDA.w #!DW_WorldTag : STA.l DreamWisdom_WorldTag : SEP #$20
+  LDA.b #$00 : STA.l $7EF3CA
   JSL DreamRoom_LoadSheets                ; dream_rooms.asm
   PLB
   RTL
@@ -209,6 +240,7 @@ assert DreamWisdom_ReachGfx_end-DreamWisdom_ReachGfx == $A0, "farore_reach.bin: 
 ; This is also the seam for D1.05's "just woke" marker.
 DreamWisdom_ReleaseLink:
 {
+  JSR DreamWisdom_RestoreWorld
   REP #$20
   LDA.l DreamWisdom_Marker : CMP.w #!DW_Live
   SEP #$20                                ; SEP keeps Z
@@ -241,6 +273,7 @@ DreamWisdom_ReleaseLink:
 ; Module07_19 and DreamWisdom_ReleaseLink shows him on the hut reload.
 DreamWisdom_Release:
 {
+  JSR DreamWisdom_RestoreWorld
   REP #$20
   LDA.l DreamWisdom_Marker : CMP.w #!DW_Live
   SEP #$20                                ; SEP keeps Z
@@ -251,6 +284,36 @@ DreamWisdom_Release:
   .done
   RTS
 }
+
+; World byte saved by DreamWisdom_Stage. M = 8 on entry and exit.
+DreamWisdom_RestoreWorld:
+{
+  REP #$20
+  LDA.l DreamWisdom_WorldTag : CMP.w #!DW_WorldTag
+  SEP #$20                                ; SEP keeps Z
+  BNE .done
+    LDA.l DreamWisdom_SavedWorld : STA.l $7EF3CA
+    LDA.b #$00 : STA.l DreamWisdom_WorldTag : STA.l DreamWisdom_WorldTag+1
+  .done
+  RTS
+}
+
+; Dream 0 Zelda (MC sheet, Scripts/Generate/build_mc_impa_zelda_4bpp.py):
+; Impa cols 0-2, Revealed Zelda cols 3-7; SNES 4bpp, 16 chars per row.
+; Bank $30 has no room for 2 KB: the free tail of bank $2A after Ganondorf
+; (Sprites/Bosses/ganondorf.asm asserts its end stays below $2AF000).
+pushpc
+org $2AF000 ; @manifest-org-bank=$2A
+DreamMemory_ZeldaGfx:
+  incbin "../../Data/graphics/npcs/mc_impa_zelda_4bpp.4bpp"
+.end
+assert DreamMemory_ZeldaGfx_end-DreamMemory_ZeldaGfx == $800, "mc_impa_zelda_4bpp: one 2 KB slot"
+DreamMemory_ZeldaPal:
+  incbin "../../Data/graphics/npcs/mc_impa_zelda_4bpp_yaze_palette.pal"
+.end
+assert DreamMemory_ZeldaPal_end-DreamMemory_ZeldaPal == $20, "mc_impa_zelda palette: 16 colours"
+assert pc() <= $2B0000, "Dream 0 Zelda sheet left bank $2A"
+pullpc
 
 ; ---------------------------------------------------------
 ; JMP from Sprite_HyruleDream_Prep (subtype >= $D1). X = slot, DB = $30.

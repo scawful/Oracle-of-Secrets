@@ -2,6 +2,8 @@
 ; before Sprites/NPCs/maple.asm (Sprites/all_sprites.asm include order).
 !MapleMsg_MemoryZelda    = $0253
 !MapleMsg_MemoryReceipt  = $0254
+; Dream 0 Zelda: the MC sheet (dream_wisdom.asm loads it into slot 3).
+!HD_FrameMemZelda        = 13
 
 Sprite_HyruleDream_Prep:
 {
@@ -53,6 +55,7 @@ Sprite_HyruleDream_Main:
     ; Dream 0 (Dream_Memory): Zelda speaks 0x253 once, then Memory_Grant.
     JSL DreamReturn_IsDreaming : BCC .done
     LDA.w CurrentDream : CMP.b #$03 : BNE .done
+    LDA.b #!HD_FrameMemZelda : STA.w SprFrame, X
     LDA.l DreamMemoryFlags : AND.b #!DreamMemory_Done : BNE .done
       %GotoAction(3)
       LDA.b #$00 : STA.w SprTimerA, X
@@ -65,7 +68,7 @@ Sprite_HyruleDream_Main:
   ; text box's length; the native check confirms the 0x254 timing.
   Memory_Speak:
   {
-    STZ.w SprFrame, X
+    LDA.b #!HD_FrameMemZelda : STA.w SprFrame, X
     LDA.w SprTimerA, X : BNE .wait
       PHX
       %ShowUnconditionalMessage(!MapleMsg_MemoryZelda)
@@ -80,7 +83,7 @@ Sprite_HyruleDream_Main:
   ; SFX3 $27), the Done bit (once only), then the receipt 0x254.
   Memory_Grant:
   {
-    STZ.w SprFrame, X
+    LDA.b #!HD_FrameMemZelda : STA.w SprFrame, X
     LDA.w SprTimerA, X : BNE .wait
       PHX                                  ; the grant and the message may clobber X (sprite slot)
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
@@ -96,7 +99,7 @@ endif
 
   Memory_Done:
   {
-    STZ.w SprFrame, X
+    LDA.b #!HD_FrameMemZelda : STA.w SprFrame, X
     RTS
   }
 
@@ -187,11 +190,13 @@ Sprite_HyruleDream_Draw:
     db $0A, $0D, $0F, $11
     db $14, $16, $18, $1A
     db $1C, $1D
+    db $23 ; 13 Dream 0 Zelda (MC sheet in slot 3: head $C6, body $E6)
   .nbr_of_tiles
   db 2, 3, 2
     db 2, 1, 1, 2
     db 1, 1, 1, 1
     db 0, 5
+    db 1
   .x_offsets
   dw -8, 8, 0
   dw -8, 8, -8, 8
@@ -206,6 +211,7 @@ Sprite_HyruleDream_Draw:
     dw 0, 0
     dw 0
     dw -8, 8, 8, -8, -8, 8
+    dw 0, 0
   .y_offsets
   dw -4, -4, -14
   dw -16, -16, 0, 0
@@ -220,6 +226,7 @@ Sprite_HyruleDream_Draw:
     dw -8, 4
     dw 240
     dw -12, -12, 4, 4, 20, 20
+    dw -20, -4
   .chr
   db $A8, $A8, $84
   db $8E, $8E, $AE, $AE
@@ -234,6 +241,7 @@ Sprite_HyruleDream_Draw:
     db $E8, $EA
     db $00
     db $4C, $4E, $6E, $6C, $68, $6A
+    db $C6, $E6
   .properties
   db $39, $79, $39
   db $39, $79, $39, $79
@@ -248,6 +256,7 @@ Sprite_HyruleDream_Draw:
     db $3B, $3B
     db $3B
     db $3D, $3D, $3D, $3D, $3D, $3D
+    db $39, $39 ; OBJ palette 4 = the sheet's palette (dream_wisdom.asm)
   .sizes
   db $02, $02, $02
   db $02, $02, $02, $02
@@ -262,4 +271,5 @@ Sprite_HyruleDream_Draw:
     db $02, $02
     db $00
     db $02, $02, $02, $02, $02, $02
+    db $02, $02
 }
