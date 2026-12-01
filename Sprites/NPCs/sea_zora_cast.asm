@@ -766,7 +766,9 @@ SeaZoraCast_OwAreaTable:
   db $98, !Sub_SeaZora_Sentinel, $00 : dw $0100, $04A0 ; same actor if $8A latches the tall map's lower half
   db $99, !Sub_SeaZora_Docker,   $00 : dw $0310, $0760 ; $99 quay south spur (17,22): new $B8 list entry
   db $A2, !Sub_SeaZora_Citizen,  $00 : dw $04E0, $0970 ; $A2 south shore (14,23): repurposes the existing $B8
-  fillbyte $FF : fill 29
+  db $A0, !Sub_SeaZora_Citizen,  $00 : dw $02D0, $0930 ; fishing village (45,19): Zora trader among the villagers
+  db $A1, !Sub_SeaZora_Citizen,  $00 : dw $02D0, $0930 ; same actor if $8A latches the wide map's east half
+  fillbyte $FF : fill 15
 SeaZoraCast_OwAreaTableEnd:
 assert SeaZoraCast_OwAreaTableEnd-SeaZoraCast_OwAreaTable == 64
 

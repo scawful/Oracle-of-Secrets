@@ -158,7 +158,7 @@ LyraTalker_PosX:
   dw $0000+(32*16)                           ; 4 V1 old boatman, lake beach (32,25)
   dw $0000+(36*16)                           ; 5 V2 cartographer, village path (36,20)
   dw $0000+(40*16)                           ; 6 V3 net-mender, lake shore (40,22)
-  dw $0000+(45*16)                           ; 7 V4 storyteller, east grass (45,19)
+  dw $0000+(45*16)                           ; 7 V4 (unused: (45,19) is now a Sea Zora citizen $B8, Q villagers B)
   dw $0000+(34*16)                           ; 8 V5 kid, west of the hut (34,17)
   dw $FFFF
 LyraTalker_PosY:
@@ -196,14 +196,14 @@ LyraTalker_Messages:
 
 ; One look per villager V1-V5 (sheet $4B heads: $00 hood, $04 bald,
 ; $06 long hair, $0A/$0C cap; bodies $10 robe, $24 vest, $26 holding a tool).
-; $0F50 = palette*2 | OBJ page 1: $05 light blue, $07 red, $09 purple,
-; $0B green, $0D yellow.
+; $0F50 = palette*2 | OBJ page 1. Bare faces (bald, cap) keep natural skin
+; only in $07/$09/$0B; the hood shades the face, so it takes light blue.
 LyraTalker_VillagerProps:
-  db $05                                   ; V1 old boatman: bald, light blue
-  db $0D                                   ; V2 cartographer: hood, yellow
+  db $0B                                   ; V1 old boatman: bald, green
+  db $05                                   ; V2 cartographer: hood, light blue
   db $07                                   ; V3 net-mender: long hair + tool, red
   db $09                                   ; V4 storyteller: cap + tool, purple
-  db $0B                                   ; V5 kid: cap, green
+  db $0D                                   ; V5 kid: cap, yellow
 
 ; Two frames per look (body still / body H-flipped), 16 bytes each.
 LyraTalker_VillagerOam:
