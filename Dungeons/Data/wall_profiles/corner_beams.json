@@ -10,19 +10,25 @@
    "minish_dungeon_02.png",
    192,
    80
+  ],
+  "darkcap": [
+   "MinishDarkHyruleCastle.png",
+   192,
+   96
   ]
  },
  "donors": {
   "minish_castle_01.png": "ffb7b1f58ebfa1ae5af9e2af59335169f73fefe7183737855e16d4618fc95d39",
-  "minish_dungeon_02.png": "7f73ad56602ce1373dad1eb5ee3c8ef2a695c2fd782870063f384acbc3152f38"
+  "minish_dungeon_02.png": "7f73ad56602ce1373dad1eb5ee3c8ef2a695c2fd782870063f384acbc3152f38",
+  "MinishDarkHyruleCastle.png": "2787ab7a03941f1812bdde78e87eb9e7e89105cf3c6382574d0fa384c89f213e"
  },
  "kit_variant": {
-  "d3_kalyxo_main": "knob",
-  "d3_kalyxo_castle": "knob",
-  "d3_kalyxo_throne_059": "knob",
+  "d3_kalyxo_main": "darkcap",
+  "d3_kalyxo_castle": "darkcap",
+  "d3_kalyxo_throne_059": "darkcap",
   "d3_kalyxo_prison": "knob",
   "d3_kalyxo_prison_4f": "knob",
-  "d3_kalyxo_sewer": "knob",
+  "d3_kalyxo_sewer": "darkcap",
   "d3_kalyxo_sewer_072": "wood",
   "s1_shrine_wisdom": "knob_smooth",
   "zora_dark_v10": "knob_smooth",
@@ -43,12 +49,21 @@
    6,
    6,
    7
+  ],
+  "darkcap": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
   ]
  },
  "lift": {
   "knob": 3
  },
- "alloc_rom_sha256": "5399ff02b9a1e77db6de440e104398fda617944b6a7e3680f905bf2ba0598e0b",
+ "alloc_rom_sha256": "10d605e6874f0b494c4d11587c8fd1fc6b1a5b406c92d955384e2a57db71b7bd",
  "groups": {
   "d3_kalyxo_main": {
    "members": [

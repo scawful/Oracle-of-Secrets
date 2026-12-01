@@ -47,6 +47,7 @@ SWARM_ACTIVE_HOURS = 4
 LIAISON_SILENT_MINUTES = 45
 TRANSCRIPT_BLOAT_MB = 25.0
 CLAUDE_PARALLEL_ADVISORY = 4
+MESEN_OVERDUE_GRACE_S = 60  # a holder past the run cap plus this is overdue
 
 
 def _count_codex_compactions(rollout_path: Path) -> tuple[int, str]:
@@ -826,6 +827,45 @@ def collect_runway(
     }
 
 
+def collect_mesen_queue(queue_fn: Any = None) -> dict[str, Any]:
+    """Mesen lane holders and waiting line from heavy_lock.queue_status("mesen").
+
+    A holder is overdue when its lock record has expired, or when it has held the
+    lane longer than the run cap plus MESEN_OVERDUE_GRACE_S (records written by
+    `native_session run` carry no expiry).
+    """
+    if queue_fn is None:
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import heavy_lock  # noqa: PLC0415
+            queue_fn = heavy_lock.queue_status
+        except Exception as exc:  # noqa: BLE001
+            return {"available": False, "error": f"heavy_lock import failed: {exc}",
+                    "holders": [], "queue": [], "queue_length": 0, "overdue": []}
+    try:
+        q = queue_fn("mesen")
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "error": f"queue_status failed: {exc}",
+                "holders": [], "queue": [], "queue_length": 0, "overdue": []}
+    cap = q.get("run_cap_s")
+    holders = []
+    for h in q.get("holders") or []:
+        held = h.get("held_s")
+        over_cap = cap is not None and held is not None and held > cap + MESEN_OVERDUE_GRACE_S
+        holders.append({**h, "overdue": bool(h.get("overdue")) or over_cap})
+    line = list(q.get("queue") or [])
+    return {
+        "available": True,
+        "mode": q.get("mode"),
+        "capacity": q.get("capacity"),
+        "run_cap_s": cap,
+        "holders": holders,
+        "queue": line,
+        "queue_length": len(line),
+        "overdue": [h for h in holders if h["overdue"]],
+    }
+
+
 def collect_swarm_health(
     *,
     oos_repo: Path = DEFAULT_OOS_REPO,
@@ -842,10 +882,12 @@ def collect_swarm_health(
     ps_output: str | None = None,
     usage_data: dict[str, Any] | None = None,
     include_quota: bool = False,
+    mesen_queue: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble the complete read-only swarm health snapshot."""
     leases = collect_lane_leases(leases_file, now=now)
     locks = collect_heavy_locks(build_mode_file)
+    mq = mesen_queue if mesen_queue is not None else collect_mesen_queue()
     runaways = detect_runaway_processes(ps_output)
     worktrees = {
         "oos": inspect_repo_worktrees(oos_repo),
@@ -870,6 +912,11 @@ def collect_swarm_health(
     warnings: list[str] = []
     if locks["stale_total"] > 0:
         warnings.append(f"{locks['stale_total']} stale lock slot(s)")
+    for h in mq["overdue"]:
+        warnings.append(
+            f"mesen holder {h.get('owner')} overdue (held {h.get('held_s')}s, cap {mq.get('run_cap_s')}s): "
+            f"{h.get('purpose')}"
+        )
     if runaways:
         pids = ", ".join(f"{r['comm']}:{r['pid']}({r['pcpu']}%/{r['etime']})" for r in runaways)
         warnings.append(f"runaway CPU process(es): {pids}")
@@ -905,6 +952,7 @@ def collect_swarm_health(
         "warnings": warnings,
         "leases": leases,
         "heavy_locks": locks,
+        "mesen_queue": mq,
         "runaway_processes": runaways,
         "worktrees": worktrees,
         "services": services,
@@ -917,6 +965,21 @@ def _fmt_pct(bucket: dict[str, Any] | None) -> str:
     if not isinstance(bucket, dict) or bucket.get("remaining_fraction") is None:
         return "?"
     return f"{float(bucket['remaining_fraction']):.1%}"
+
+
+def _render_mesen_queue(mq: dict[str, Any] | None) -> str:
+    if not isinstance(mq, dict):
+        return "  MesenQueue: n/a"
+    if not mq.get("available"):
+        return f"  MesenQueue: unavailable ({mq.get('error')})"
+    holders = mq.get("holders") or []
+    who = ", ".join(f"{h.get('owner')} {h.get('held_s')}s" + (" OVERDUE" if h.get("overdue") else "")
+                    for h in holders) or "none"
+    nxt = ""
+    if mq.get("queue"):
+        nxt = " next=" + ", ".join(str(t.get("owner")) for t in mq["queue"][:3])
+    return (f"  MesenQueue: cap={mq.get('run_cap_s')}s holders={len(holders)} ({who}) "
+            f"line={mq.get('queue_length', 0)} overdue={len(mq.get('overdue') or [])}{nxt}")
 
 
 def render_text(snapshot: dict[str, Any]) -> str:
@@ -934,6 +997,7 @@ def render_text(snapshot: dict[str, Any]) -> str:
         f"[SwarmHealth] generated_at={snapshot['generated_at']} healthy={snapshot['healthy']} warnings={len(snapshot['warnings'])}",
         f"  Leases: active={len(leases['active'])} expired={leases['expired_count']} ({leases['path']})",
         f"  HeavyLocks: mode={locks['mode']} held={locks['held_total']} stale={locks['stale_total']}",
+        _render_mesen_queue(snapshot.get("mesen_queue")),
         f"  RunawayCPU (>=80% & >=30m): {len(runaways)}",
         (
             f"  Worktrees: oos={wt['oos']['total']} (prune_cand={len(wt['oos']['prune_candidates'])}) | "

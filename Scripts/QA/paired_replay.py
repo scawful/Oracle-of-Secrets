@@ -1655,7 +1655,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--owner", default="paired-replay", help="Native session owner name")
     ap.add_argument("--deadline", type=int, default=None, help="Session deadline seconds (overrides scenario deadline)")
-    ap.add_argument("--wait", type=int, default=600, help="Seconds to wait for mesen lane lock")
+    ap.add_argument("--wait", type=int, default=600, help="Seconds to wait in line for the mesen lane")
+    ap.add_argument("--max-run", type=float, default=None,
+                    help="Raise the 900 s mesen run cap (native_session.py --max-run; logged)")
     ap.add_argument("--validate-only", action="store_true", help="Validate scenario JSON and exit without launching Mesen")
     ap.add_argument("--json", action="store_true", help="Emit JSON summary to stdout")
     ap.add_argument("--_worker", action="store_true", help=argparse.SUPPRESS)
@@ -1786,6 +1788,7 @@ def main(argv: list[str] | None = None) -> int:
         str(deadline),
         "--wait",
         str(args.wait),
+        *(["--max-run", str(args.max_run)] if args.max_run else []),
         "--",
         *worker_cmd,
     ]

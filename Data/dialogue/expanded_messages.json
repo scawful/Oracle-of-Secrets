@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 193,
+    "expanded": 201,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -969,6 +969,46 @@
       "bank": "expanded",
       "id": 192,
       "text": "Powder fools a curse, but it[2]cannot mend one. A cursed[3]heart needs a song."
+    },
+    {
+      "bank": "expanded",
+      "id": 193,
+      "text": "[W:02][S:03]The rain is easing...[2]but look. More of them[3]rowing in to shore.[K][V]That ship is theirs. Slip[V]aboard and we'll get past[V]them unseen.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 194,
+      "text": "[W:02][S:03]The sky is clearing...[2]and the Stalfos are gone.[3]All of them, at once?[K][V]I don't like it. Let's[V]find Farore, quickly.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 195,
+      "text": "Oho-ho! Who parks in the[2]middle of my flight path?[3]...Wait. I know you![K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 196,
+      "text": "Heh, sorry about your[2]stuff! Grab what you can.[3]I'll keep the rest.[K][V]Come nap at my hut in[V]the Abyss sometime. I'll[V]show you a dream. Bye![K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 197,
+      "text": "No Pendant? Heh, no[2]matter. The first dream's[3]on the house. Eyes shut![K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 198,
+      "text": "[W:02][S:03][L]... you're leaving[2]Hyrule again, aren't you?[K][V]Then take this song with[V]you. When a night runs[V]too long, play it.[K][V]Time will listen, and[V]the dawn will come.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 199,
+      "text": "You learned the[2]Song of Time! Play it to[3]move from day to night.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 200,
+      "text": "Oho, a princess! You keep[2]fancy company. That one[3]was free.[K][V]Bring me a Pendant and[V]I'll find you a deeper[V]dream. Deal?[K]"
     }
   ],
   "version": 1

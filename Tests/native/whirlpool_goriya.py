@@ -20,8 +20,9 @@ import time
 sys.dont_write_bytecode = True
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path.home() / "src/hobby/oracle-of-secrets-scratch"
-DEFAULT_SEED = SCRATCH / "claude-d8-boss-20261116/fixture.srm"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seed_save import require_seed, resolve_default_seed  # noqa: E402
+DEFAULT_SEED = resolve_default_seed(REPO)
 ARTIFACTS_DIR = Path("/tmp/oos-whirlpool-goriya-proof")
 
 sys.path.insert(0, str(REPO / "Scripts/Agents"))
@@ -685,8 +686,9 @@ def main(argv=None) -> int:
     if not args.rom:
         ap.error("--rom is required unless --describe is set")
     sym = args.sym or args.rom.with_suffix(".sym")
-    if not args.rom.is_file() or not sym.is_file() or not args.seed.is_file():
-        ap.error(f"Missing required input: rom={args.rom}, sym={sym}, seed={args.seed}")
+    if not args.rom.is_file() or not sym.is_file():
+        ap.error(f"Missing required input: rom={args.rom}, sym={sym}")
+    args.seed = require_seed(args.seed, what="the whirlpool/Goriya suite")
     report = run_suite(args.rom.resolve(), sym.resolve(), args.seed.resolve(), args.out)
     print(json.dumps(report, indent=2))
     return 0

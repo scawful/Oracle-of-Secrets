@@ -19,9 +19,9 @@ sys.path.insert(0, str(REPO / "Scripts" / "Agents"))
 from native_session import NativeSession  # noqa: E402
 
 OWNER = "auto-dng-01"
-SCRATCH = Path.home() / "src/hobby/oracle-of-secrets-scratch"
-DEFAULT_SEED = SCRATCH / "claude-d8-boss-20261116/fixture.srm"
-COMMON_SRM = Path.home() / "src/hobby/oracle-of-secrets/Roms/SaveStates/oos168x/oos168x.srm"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seed_save import require_seed, resolve_default_seed  # noqa: E402
+DEFAULT_SEED = resolve_default_seed(REPO)
 
 # WRAM mirrors (same map as dungeon_smoke, plus pit-fall state)
 M = dict(
@@ -342,16 +342,12 @@ def static_rom_checks(rom: Path) -> dict[str, dict]:
 
 
 def resolve_seed() -> Path:
-    if DEFAULT_SEED.exists():
-        return DEFAULT_SEED
-    if COMMON_SRM.exists():
-        return COMMON_SRM
-    raise FileNotFoundError(f"No SRAM seed at {DEFAULT_SEED} or {COMMON_SRM}")
+    return require_seed(DEFAULT_SEED, what="the DNG-01 proof")
 
 
 def run(rom: Path, out_dir: Path, seed: Path | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
-    seed = seed or resolve_seed()
+    seed = require_seed(seed, what="the DNG-01 proof") if seed else resolve_seed()
     rom_copy = out_dir / "dng01.sfc"
     shutil.copy2(rom, rom_copy)
     home = out_dir / "home"
