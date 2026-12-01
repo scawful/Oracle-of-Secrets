@@ -37,6 +37,7 @@ import json
 import math
 import shutil
 import subprocess
+import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -2155,10 +2156,14 @@ def audit_video_with_telemetry(
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     ]
     frame_bytes = NATIVE_WIDTH * NATIVE_HEIGHT * 3
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    # stderr goes to a temp file (never an unread PIPE, which can deadlock).
+    stderr_file = tempfile.TemporaryFile()
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=stderr_file)
     assert proc.stdout is not None
     idx = 0
     matched = 0
+    reached_eof = False
+    trailing_bytes = 0
     # Carry forward transition/context WRAM fields across untagged intermediate frames
     # when telemetry_every > 1 so fades/door-scrolls/beams do not fire false positives.
     _CARRY_KEYS = ("module", "submodule", "brightness", "allow_hdma_column", "hud_height", "room", "area")
@@ -2168,6 +2173,8 @@ def audit_video_with_telemetry(
         while True:
             buf = proc.stdout.read(frame_bytes)
             if len(buf) < frame_bytes:
+                reached_eof = True
+                trailing_bytes = len(buf)
                 break
             row = by_vframe.get(idx)
             if row is not None:
@@ -2218,10 +2225,32 @@ def audit_video_with_telemetry(
         if proc.poll() is None:
             proc.terminate()
         proc.wait(timeout=30)
+        stderr_file.seek(0)
+        ffmpeg_stderr = stderr_file.read().decode("utf-8", "replace").strip()
+        stderr_file.close()
+
+    # A video that was never (fully) decoded is a failed audit, never a pass.
+    decode_errors: list[str] = []
+    if reached_eof and proc.returncode != 0:
+        decode_errors.append(f"ffmpeg exited {proc.returncode}: {ffmpeg_stderr[-500:] or '(no stderr)'}")
+    if trailing_bytes:
+        decode_errors.append(f"truncated final frame ({trailing_bytes} of {frame_bytes} bytes)")
+    if idx == 0:
+        decode_errors.append("0 video frames decoded")
+    if rows and matched == 0:
+        decode_errors.append(f"telemetry given ({len(rows)} rows) but 0 frames matched")
 
     rep = insp.write_reports(out_dir)
     rep["video_frames_decoded"] = idx
     rep["telemetry_frames_matched"] = matched
+    rep["decode_errors"] = decode_errors
+    if decode_errors:
+        rep["passed"] = False
+        json_path = Path(rep["json_path"])
+        on_disk = json.loads(json_path.read_text(encoding="utf-8"))
+        on_disk.update(passed=False, decode_errors=decode_errors,
+                       video_frames_decoded=idx, telemetry_frames_matched=matched)
+        json_path.write_text(json.dumps(on_disk, indent=2) + "\n", encoding="utf-8")
     return rep
 
 
@@ -2282,7 +2311,8 @@ def _cli(argv: list[str] | None = None) -> int:
         first_emu_frame=args.first_emu_frame,
         max_frames=args.max_frames,
     )
-    print(json.dumps({"passed": rep["passed"], "summary": rep["summary"], "json_path": rep["json_path"]}, indent=2))
+    print(json.dumps({"passed": rep["passed"], "summary": rep["summary"], "json_path": rep["json_path"],
+                      "decode_errors": rep.get("decode_errors", [])}, indent=2))
     return 0 if rep["passed"] else 1
 
 

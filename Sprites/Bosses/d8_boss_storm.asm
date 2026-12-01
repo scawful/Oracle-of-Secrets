@@ -845,14 +845,23 @@ Manta_CastBias_Long:
   PLX : PHX
   .not_carrier
   TXA : LSR #2
-  JSL Manta_CasterGlow_Long : BCC .out
-  LDA.l Manta_EclMode : CMP.b #$02 : BCS .band
+  JSL Manta_CasterGlow_Long : BCS + : BRL .out : +
+  LDA.l Manta_EclMode : CMP.b #$02 : BCC + : BRL .band : +
   REP #$20
   LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : STA.b $0C ; up (> 0: above him)
   CLC : ADC.w #$0010 : BMI .out16      ; well below his row: clear
   LDA.b $0C : BPL + : LDA.w #$0000 : +
   CLC : ADC.w #40
-  CMP.w #85 : BCC + : LDA.w #84 : +    ; HIGH stance: keep |dx| > |dy| inside [44..212]
+  ; D1: the 84 px cap applies only to the Mother (X=0) in the HIGH stance; the
+  ; Gale and LOW/calm casts keep |dx| >= up+40 (outside Link's 45-degree up cone).
+  CMP.w #85 : BCC .dx_ready
+  CPX.b #$00 : BNE .dx_ready
+  STA.b $0E
+  LDA.l Manta_Stance : AND.w #$00FF : BEQ .dx_uncapped
+  LDA.w #84 : BRA .dx_ready            ; HIGH stance: keep |dx| > |dy| inside [44..212]
+  .dx_uncapped
+  LDA.b $0E
+  .dx_ready
   STA.b $0E                            ; |dx| it needs
   LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A ; Link's centre X
   LDA.b $00 : SEC : SBC.b $0A : BPL .right

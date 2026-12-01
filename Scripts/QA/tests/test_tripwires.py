@@ -257,5 +257,57 @@ class TestTripwireRules(unittest.TestCase):
         self.assertIsNone(mon.check_frame(tw.FrameSnapshot(frame=2, module=0x07, room=0x98, aa1=0x22, ee=1, hp=24, max_hp=72)))
 
 
+class TestTripwireRunnerWiring(unittest.TestCase):
+    """Review 2026-12-02 HIGH 5: tripwires must be switchable and must fail runs."""
+
+    def test_receipt_records_off_when_not_attached(self) -> None:
+        self.assertEqual(tw.receipt_summary(None), {"tripwires": "off"})
+        self.assertFalse(tw.tripped(None))
+        self.assertIsNone(tw.make_monitor(False))
+
+    def test_receipt_records_hit(self) -> None:
+        mon = tw.make_monitor(True)
+        self.assertEqual(tw.receipt_summary(mon)["hit"], None)
+        mon.check_frame(tw.FrameSnapshot(frame=1, module=0x07, room=0x10))
+        mon.check_frame(tw.FrameSnapshot(frame=2, module=0x00, room=0x10))
+        summary = tw.receipt_summary(mon)
+        self.assertEqual(summary["tripwires"], "on")
+        self.assertEqual(summary["hit"]["name"], tw.TRIPWIRE_MODULE_ZERO)
+        self.assertTrue(tw.tripped(mon))
+
+    def test_runtime_reset_keeps_latched_hit(self) -> None:
+        import lakesnes_gauntlet as lg
+
+        mon = tw.make_monitor(True)
+        mon.check_frame(tw.FrameSnapshot(frame=1, module=0x07))
+        mon.check_frame(tw.FrameSnapshot(frame=2, module=0x00))
+        rt = lg.LakeSnesRuntime.__new__(lg.LakeSnesRuntime)
+        rt.lib = SimpleNamespace(gauntlet_reset=lambda ctx, hard: None)
+        rt._ctx = 1
+        rt.tripwires = mon
+        rt.reset(hard=True)
+        self.assertTrue(mon.tripped)
+
+    def test_gauntlet_main_exits_nonzero_on_hit_without_strict(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        import lakesnes_gauntlet as lg
+
+        report = {
+            "label": "t", "build": {"rom_sha256": "0" * 64}, "timing_status": "x",
+            "performance": {"frames_run": 1, "emulation_seconds": 0, "effective_fps": 0, "wall_seconds": 0},
+            "total_scenarios": 1, "passed": 1, "failed": 0, "scenarios": [], "contact_sheets": [],
+            "tripwires": "on", "frames_checked": 2,
+            "hit": {"name": "module_zero", "frame": 2, "reason": "r", "details": {}, "artifacts": {}},
+        }
+        with mock.patch.object(lg, "run_gauntlet", return_value=report) as run, \
+             contextlib.redirect_stdout(io.StringIO()):
+            rc = lg.main(["--rom", "/nonexistent.sfc", "--tripwires"])
+        self.assertEqual(rc, 1)
+        self.assertTrue(run.call_args.kwargs["tripwires"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1024,6 +1024,13 @@ Portal_ScanFreeOam:
   TAX
   CLC : ADC.w #$0800 : STA.b $90
   TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  ; I1: advance the region offset past the claimed run (C: X<$30 -> $0FE4, else B -> $0FE2)
+  TXA : CLC : ADC.b $0E : ADC.w #$0004
+  CPX.w #$0030 : BCS .found_adv_b
+    CMP.w $0FE4 : BCC .found_adv_done : STA.w $0FE4 : BRA .found_adv_done
+.found_adv_b
+  CMP.w $0FE2 : BCC .found_adv_done : STA.w $0FE2
+.found_adv_done
   SEP #$30
   SEC : RTS
 .fail
@@ -1056,7 +1063,7 @@ Portal_AllocFrontOam:
 }
 
 ; Bounded behind-Link allocator: uses Region B ($0DBA84) while headroom exists
-; ($0FE2 + req <= $0200), else scans slots #112..#127 ($01C0..$0200) for contiguous
+; ($0FE2 + req <= $0200), else scans slots #116..#127 ($01D0..$0200) for contiguous
 ; hidden ($F0) slots (protecting D8 carrier & $0AA0/$0AA1), else returns C=0 (skip).
 Portal_AllocBehindOam:
 {
@@ -1072,7 +1079,7 @@ Portal_AllocBehindOam:
 .scan_b
   PLA
   REP #$10
-  LDX.w #$01C0 : LDY.w #$0200
+  LDX.w #$01D0 : LDY.w #$0200   ; vanilla Region B = $01D0-$01FF
   JSR Portal_ScanFreeOam
   PLY : PLX : RTS
 }

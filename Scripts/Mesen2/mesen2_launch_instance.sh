@@ -194,6 +194,15 @@ sys.exit(0)
 PY
 }
 
+# A LakeSnes-lane native session owns no Mesen slot: native_session.py would
+# refuse to register the instance only after it was already running, leaving an
+# unowned, unlocked Mesen outside the session's process group. Refuse first.
+if [[ "${OOS_NATIVE_SESSION_LANE:-}" == "lakesnes" ]]; then
+  echo "Error: refusing to launch Mesen2 inside a --lane lakesnes native session." >&2
+  echo "Use --lane mesen for Mesen drivers, or drive LakeSnes in-process." >&2
+  exit 2
+fi
+
 ROM_PATH="$(resolve_rom_path "${ROM_PATH}")"
 if [[ ! -f "${ROM_PATH}" ]]; then
   echo "Error: ROM not found: ${ROM_PATH}" >&2

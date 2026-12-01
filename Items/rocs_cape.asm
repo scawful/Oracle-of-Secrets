@@ -749,7 +749,7 @@ RocsCape_AllocBehindOam_Near:
 .scan_b
   REP #$30
   LDA.w #$0200 : SEC : SBC.b $0C : STA.b $0E
-  LDX.w #$01C0
+  LDX.w #$01D0                  ; vanilla Region B = $01D0-$01FF ($01C0-$01CF is Region F)
   ; fall through into RocsCape_ScanFreeOam_Near
 }
 
@@ -769,6 +769,13 @@ RocsCape_ScanFreeOam_Near:
   PLX
   TXA : CLC : ADC.w #$0800 : STA.b $90
   TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  ; I1: advance the region offset past the claimed run (C: X<$30 -> $0FE4, else B -> $0FE2)
+  TXA : CLC : ADC.b $0C
+  CPX.w #$0030 : BCS .scan_adv_b
+    CMP.w $0FE4 : BCC .scan_adv_done : STA.w $0FE4 : BRA .scan_adv_done
+.scan_adv_b
+  CMP.w $0FE2 : BCC .scan_adv_done : STA.w $0FE2
+.scan_adv_done
   SEP #$30
   SEC : RTS
 .not_free

@@ -470,7 +470,9 @@ def worker(args: argparse.Namespace, out: Path) -> int:
             from campaign_director import CampaignDirector
             director = CampaignDirector(run["policy"], run["policy_memory"], endpoint=args.endpoint, model=args.model,
                                         rom=args.rom, lakesnes_dir=args.lakesnes)
-        runtime = LakeSnesRuntime(args.rom.read_bytes(), lakesnes_dir=args.lakesnes)
+        import tripwires as tripwires_mod
+        monitor = tripwires_mod.make_monitor(getattr(args, "tripwires", False), dump_dir=out / "tripwire")
+        runtime = LakeSnesRuntime(args.rom.read_bytes(), lakesnes_dir=args.lakesnes, tripwires=monitor)
         with runtime:
             if run.get("runtime_sha256") and fingerprint_runtime(find_lakesnes(args.lakesnes)) != run["runtime_sha256"]:
                 raise ValueError("LakeSnes sources changed while preparing the checkpoint")
@@ -530,7 +532,12 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                         "sha256": hashlib.sha256(saved).hexdigest(), "bytes": len(saved),
                         "changed_since_start": saved != initial_sram,
                     }
-        run["status"] = "complete"
+        run.update(tripwires_mod.receipt_summary(monitor))
+        if tripwires_mod.tripped(monitor):
+            run.update(status="failed", stop_reason=f"tripwire:{monitor.first_hit.name}",
+                       error=f"Tripwire {monitor.first_hit.name}: {monitor.first_hit.reason}")
+        else:
+            run["status"] = "complete"
     except PlanningBudgetExpired as exc:
         run.update(status="timed_out", stop_reason="wall_budget_without_checkpoint", error=str(exc))
     except TimeoutError as exc:
@@ -705,6 +712,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--decisions", type=int, default=8)
     parser.add_argument("--max-frames", type=int, default=1600)
     parser.add_argument("--warmup-frames", type=int, help="Cold boot neutral frames (default: 600)")
+    import tripwires as tripwires_mod
+    tripwires_mod.add_cli_flag(parser)
     parser.add_argument("--_worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--_session-id", help=argparse.SUPPRESS)
     parser.add_argument("--_wall-deadline", type=float, help=argparse.SUPPRESS)

@@ -1011,7 +1011,12 @@ class LakeSnesRuntime:
     def reset(self, *, hard: bool = True) -> None:
         self.lib.gauntlet_reset(self._check_open(), 1 if hard else 0)
         if self.tripwires is not None and hasattr(self.tripwires, "reset"):
+            # A reset (e.g. boot_to_playable) re-arms the title baseline but must
+            # never erase a hit that already happened in this run.
+            latched = getattr(self.tripwires, "first_hit", None)
             self.tripwires.reset()
+            if latched is not None:
+                self.tripwires.first_hit = latched
 
     def load_sram(self, sram_bytes: bytes) -> bool:
         buf = (C.c_uint8 * len(sram_bytes)).from_buffer_copy(sram_bytes)
@@ -1488,8 +1493,10 @@ def run_gauntlet(
     out_dir: Path | None = None,
     stamp_version: bool = False,
     label: str = "run",
+    tripwires: bool = False,
 ) -> dict[str, Any]:
     import scenarios as scenarios_mod  # noqa: E402
+    import tripwires as tripwires_mod  # noqa: E402
 
     if (rom_path is None) == (assemble_from is None):
         raise ValueError("Specify exactly one of rom_path or assemble_from")
@@ -1533,7 +1540,10 @@ def run_gauntlet(
         all_panels: list[ContactPanel] = []
 
         t_start = time.monotonic()
-        with LakeSnesRuntime(rom_bytes, symbols=symbols, artifacts_dir=out_dir) as rt:
+        monitor = tripwires_mod.make_monitor(
+            tripwires, dump_dir=(out_dir / "tripwire") if out_dir is not None else None
+        )
+        with LakeSnesRuntime(rom_bytes, symbols=symbols, artifacts_dir=out_dir, tripwires=monitor) as rt:
             for sc_def in selected:
                 res = scenarios_mod.execute_scenario(sc_def, rt, out_dir=out_dir, run_label=label)
                 results.append(res)
@@ -1574,6 +1584,7 @@ def run_gauntlet(
             "failed": failed,
             "contact_sheets": contact_sheets,
             "scenarios": results,
+            **tripwires_mod.receipt_summary(monitor),
         }
         if out_dir is not None:
             (out_dir / f"gauntlet_report_{label}.json").write_text(
@@ -1594,6 +1605,9 @@ def format_text_report(report: dict[str, Any]) -> str:
         f"lakesnes-qa-gauntlet ({report['label']}) sha256={b['rom_sha256'][:16]} rev={b.get('base_rom_revision')}",
         f"perf: {p['frames_run']} frames in {p['emulation_seconds']}s ({p['effective_fps']} fps), total {p['wall_seconds']}s [timing={report.get('timing_status', TIMING_STATUS_UNCONFIRMED)}]",
         f"scenarios: {report['passed']}/{report['total_scenarios']} passed, {report['failed']} failed",
+        f"tripwires: {report.get('tripwires', 'off')}"
+        + (f" HIT {report['hit']['name']} @frame {report['hit']['frame']}: {report['hit']['reason']}"
+           if report.get("hit") else ""),
     ]
     for sc in report["scenarios"]:
         tag = "PASS" if sc["passed"] else "FAIL"
@@ -1616,6 +1630,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stamp-version", action="store_true", help="Run version_stamp.py on temporary copy when assembling")
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--strict", action="store_true", help="Exit non-zero if any scenario fails")
+    import tripwires as tripwires_mod  # noqa: E402
+    tripwires_mod.add_cli_flag(parser)
     args = parser.parse_args(argv)
 
     wanted = [s.strip() for s in args.scenario.split(",") if s.strip()] or None
@@ -1626,11 +1642,14 @@ def main(argv: list[str] | None = None) -> int:
         out_dir=args.out_dir,
         stamp_version=args.stamp_version,
         label=args.label,
+        tripwires=args.tripwires,
     )
     if args.format == "json":
         sys.stdout.write(json.dumps(report, indent=2) + "\n")
     else:
         sys.stdout.write(format_text_report(report))
+    if report.get("hit"):
+        return 1
     if args.strict and report["failed"] > 0:
         return 1
     return 0

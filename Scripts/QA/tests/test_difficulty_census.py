@@ -211,6 +211,33 @@ class DifficultyCensusTest(unittest.TestCase):
         self.assertEqual(report["total_flagged_rooms"], 1)
         self.assertEqual(report["flagged"][0]["room"], "0x0DC")
 
+    def test_zero_rooms_checked_fails_even_without_fail_on_flags(self) -> None:
+        """Review 2026-12-02 HIGH 6: an empty census must not exit 0."""
+        import contextlib
+        import io
+
+        report = dc.run_difficulty_census(census_json={"dungeons": [], "rooms": []}, mail="green")
+        self.assertEqual(report["total_rooms_checked"], 0)
+        self.assertTrue(report["coverage_errors"])
+        with tempfile.TemporaryDirectory() as td:
+            census = Path(td) / "census.json"
+            census.write_text(json.dumps({"dungeons": [], "rooms": []}))
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = dc.main(["--census-json", str(census), "--fail-on-flags"])
+        self.assertEqual(rc, 2)
+
+    def test_selected_stop_with_no_rooms_is_a_coverage_error(self) -> None:
+        census_json = {
+            "dungeons": [{"owner_id": "ID12", "rooms": ["0x0DB", "0x0BF"]}],
+            "rooms": [{"room": "0x0DB", "enemies": [{
+                "sprite_id": "0x71", "name": "Leever", "count": 1, "damage": 1,
+                "placements": [{"x": 15, "y": 15}],
+            }]}],
+        }
+        report = dc.run_difficulty_census(census_json=census_json, selected_stops={"D5", "D6"}, mail="green")
+        self.assertEqual(report["total_rooms_checked"], 1)
+        self.assertEqual(report["coverage_errors"], ["selected stop D6 checked 0 rooms"])
+
 
 if __name__ == "__main__":
     unittest.main()

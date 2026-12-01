@@ -219,10 +219,16 @@ def evaluate_route(
     *,
     rooms_filter: set[str] | None = None,
     allow_partial: bool = False,
+    allow_skips: bool = False,
     strict_findings: bool = False,
     vanilla: bool = False,
 ) -> dict[str, Any]:
-    """Evaluate all legs in `route_spec` against `audit_doc`."""
+    """Evaluate all legs in `route_spec` against `audit_doc`.
+
+    Fails loudly on empty input: 0 evaluated legs, skipped legs without
+    `allow_skips`, or (for leg-less specs such as `--vanilla --dungeon`) an
+    audit with 0 rooms.
+    """
     audit = _unwrap_audit(audit_doc)
     intra, inter, present_rooms = _index_audit_pairs(audit)
     allowed_caps = vanilla_profile.VANILLA_CAPABILITIES if vanilla else KNOWN_CAPABILITIES
@@ -315,15 +321,39 @@ def evaluate_route(
                 failures.append(entry)
 
     findings = collect_unreachable_portal_findings(audit_doc, rooms_filter=active_rooms)
-    passed = (len(failures) == 0) and (not strict_findings or len(findings) == 0)
+    rooms_checked = sorted(present_rooms & active_rooms) if active_rooms else sorted(present_rooms)
+    skipped = [leg for leg in leg_results if leg["status"] == "skipped_missing_room"]
+    evaluated = len(leg_results) - len(skipped)
+    leg_less_spec = not route_spec.get("legs")
+    coverage_errors: list[str] = []
+    if leg_less_spec:
+        # `--vanilla --dungeon X` builds a spec with no legs: the audit's
+        # unreachable-portal findings are the only signal, so they are strict.
+        strict_findings = True
+        if not rooms_checked:
+            coverage_errors.append("audit decoded 0 rooms for a spec with no legs")
+    elif evaluated == 0:
+        coverage_errors.append(
+            f"0 legs evaluated ({len(skipped)} skipped, "
+            f"{len(route_spec.get('legs', [])) - len(leg_results)} filtered out)"
+        )
+    if skipped and not allow_skips:
+        coverage_errors.append(f"{len(skipped)} leg(s) skipped; pass --allow-skips to accept")
+    passed = (
+        (len(failures) == 0)
+        and (not strict_findings or len(findings) == 0)
+        and not coverage_errors
+    )
 
     return {
         "mode": "route",
         "profile": "vanilla" if vanilla else "oracle",
         "dungeon": route_spec.get("dungeon", ""),
         "name": route_spec.get("name", ""),
-        "rooms_checked": sorted(present_rooms & active_rooms) if active_rooms else sorted(present_rooms),
-        "legs_evaluated": len(leg_results),
+        "rooms_checked": rooms_checked,
+        "legs_evaluated": evaluated,
+        "legs_skipped": len(skipped),
+        "coverage_errors": coverage_errors,
         "failures": failures,
         "advisories": advisories,
         "unreachable_portals": findings,
@@ -350,6 +380,20 @@ def diff_dungeon_audits(
     rooms_to_check = sorted(old_rooms & new_rooms)
     if rooms_filter is not None:
         rooms_to_check = [r for r in rooms_to_check if r in rooms_filter]
+
+    # A room that the OLD audit decoded but the NEW audit lost is a regression,
+    # never a silent skip (an empty NEW audit must not PASS).
+    for rh in sorted(old_rooms - new_rooms):
+        if rooms_filter is not None and rh not in rooms_filter:
+            continue
+        regressions.append({
+            "kind": "room_missing",
+            "room": rh,
+            "from": "",
+            "to": "",
+            "old_capability": "present",
+            "new_capability": "missing",
+        })
 
     for rh in rooms_to_check:
         for key, old_pair in old_intra.get(rh, {}).items():
@@ -389,6 +433,15 @@ def diff_dungeon_audits(
         old_cap = str(old_pair.get("min_capability", "unreachable")).lower()
         new_pair = new_inter.get(key)
         if new_pair is None:
+            if old_cap != "unreachable":
+                regressions.append({
+                    "kind": "inter_room_pair_missing",
+                    "room": f"{old_pair.get('from_room_id_hex', '')}->{old_pair.get('to_room_id_hex', '')}",
+                    "from": key[0],
+                    "to": key[1],
+                    "old_capability": old_cap,
+                    "new_capability": "missing",
+                })
             continue
         new_cap = str(new_pair.get("min_capability", "unreachable")).lower()
         if is_capability_worse(old_cap, new_cap):
@@ -630,10 +683,14 @@ def run_diff(
                 )
         overworld_result["regressions"] = ow_regressions
 
+    coverage_errors: list[str] = []
+    if not skip_dungeon and dungeon_result["rooms_compared"] == 0:
+        coverage_errors.append("dungeon diff compared 0 rooms")
     passed = (
         len(dungeon_result["regressions"]) == 0
         and len(dungeon_result["new_unreachable_portals"]) == 0
         and len(overworld_result["regressions"]) == 0
+        and not coverage_errors
     )
 
     return {
@@ -642,6 +699,7 @@ def run_diff(
         "new_rom": str(new_rom),
         "dungeon": dungeon_result,
         "overworld": overworld_result,
+        "coverage_errors": coverage_errors,
         "passed": passed,
     }
 
@@ -653,6 +711,8 @@ def _format_route_text(result: dict[str, Any]) -> str:
         f"(legs={result['legs_evaluated']}, failures={len(result['failures'])}, "
         f"advisories={len(result['advisories'])}, unreachable_portals={len(result['unreachable_portals'])})"
     ]
+    for err in result.get("coverage_errors", []):
+        lines.append(f"  FAIL  [coverage] {err}")
     for leg in result["failures"]:
         lines.append(
             f"  FAIL  [{leg['id']}] {leg['from']} -> {leg['to']}: {leg['reason']}"
@@ -680,6 +740,8 @@ def _format_diff_text(result: dict[str, Any]) -> str:
         f"ow_changed_maps={len(ow['changed_maps'])} "
         f"ow_regressions={len(ow['regressions'])}"
     ]
+    for err in result.get("coverage_errors", []):
+        lines.append(f"  FAIL  [coverage] {err}")
     for reg in d["regressions"]:
         lines.append(
             f"  DUNGEON FAIL [{reg['kind']}] {reg['room']}: {reg['from']} -> {reg['to']} "
@@ -701,15 +763,51 @@ def _parse_hex_list(raw: str | None) -> list[str] | None:
     return [normalize_hex(tok) for tok in raw.split(",") if tok.strip()]
 
 
+def _run_route(
+    args: argparse.Namespace,
+    route_path: Path,
+    spec: dict[str, Any],
+    rooms_list: list[str] | None,
+    rooms_filter: set[str] | None,
+) -> dict[str, Any]:
+    if args.audit_json:
+        audit_doc = load_audit_doc(args.audit_json)
+    else:
+        target_rooms = rooms_list or [normalize_hex(r) for r in spec.get("rooms", [])]
+        if not target_rooms:
+            raise ValueError(f"Route spec {route_path} has no rooms listed")
+        audit_doc = run_z3ed_json(
+            args.z3ed,
+            [
+                "dungeon-path-audit",
+                f"--rom={args.rom}",
+                "--rooms",
+                ",".join(target_rooms),
+                "--format",
+                "json",
+            ],
+        )
+    return evaluate_route(
+        spec,
+        audit_doc,
+        rooms_filter=rooms_filter,
+        allow_partial=args.partial,
+        allow_skips=args.allow_skips,
+        strict_findings=args.strict_findings,
+        vanilla=args.vanilla,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--route", help="Route spec path or name (e.g. Data/routes/d5_glacia.json or d5_glacia)")
+    parser.add_argument("--route", help="Route spec path or name (e.g. Data/routes/d5_glacia.json or d5_glacia), or 'all' for every Data/routes spec")
     parser.add_argument("--rom", type=Path, help="Path to ROM copy for route check")
     parser.add_argument("--audit-json", type=Path, help="Pre-dumped z3ed dungeon-path-audit JSON file")
     parser.add_argument("--diff", nargs=2, metavar=("OLD_ROM", "NEW_ROM"), help="Diff OLD_ROM vs NEW_ROM")
     parser.add_argument("--rooms", help="Comma-separated hex room filter (e.g. 0xBF,0xCE)")
     parser.add_argument("--maps", help="Comma-separated hex map filter for --diff overworld check")
     parser.add_argument("--partial", action="store_true", help="Skip legs whose room is absent from --audit-json")
+    parser.add_argument("--allow-skips", action="store_true", help="With --partial, accept skipped legs instead of failing")
     parser.add_argument("--strict-findings", action="store_true", help="Also fail on any unreachable_portal finding")
     parser.add_argument("--skip-dungeon", action="store_true", help="Skip dungeon audit during --diff")
     parser.add_argument("--skip-overworld", action="store_true", help="Skip overworld walk during --diff")
@@ -744,6 +842,23 @@ def main(argv: list[str] | None = None) -> int:
                 print(_format_diff_text(result))
             return 0 if result["passed"] else 1
 
+        if args.route and args.route.lower() == "all":
+            if args.audit_json is None and args.rom is None:
+                parser.error("--route all requires --rom <path> or --audit-json <path>")
+            route_paths = sorted(DEFAULT_ROUTES_DIR.glob("*.json"))
+            if not route_paths:
+                raise ValueError(f"--route all found 0 route specs in {DEFAULT_ROUTES_DIR}")
+            results = [
+                _run_route(args, path, load_route_spec(path), rooms_list, rooms_filter)
+                for path in route_paths
+            ]
+            if args.format == "json":
+                print(json.dumps({"mode": "route_all", "routes": results,
+                                  "passed": all(r["passed"] for r in results)}, indent=2))
+            else:
+                print("\n".join(_format_route_text(r) for r in results))
+            return 0 if all(r["passed"] for r in results) else 1
+
         if not args.route:
             if args.vanilla and args.dungeon:
                 did = args.dungeon.upper()
@@ -764,34 +879,9 @@ def main(argv: list[str] | None = None) -> int:
             route_path = resolve_route_path(args.route)
             spec = load_route_spec(route_path)
 
-        if args.audit_json:
-            audit_doc = load_audit_doc(args.audit_json)
-        elif args.rom:
-            target_rooms = rooms_list or [normalize_hex(r) for r in spec.get("rooms", [])]
-            if not target_rooms:
-                raise ValueError(f"Route spec {route_path} has no rooms listed")
-            audit_doc = run_z3ed_json(
-                args.z3ed,
-                [
-                    "dungeon-path-audit",
-                    f"--rom={args.rom}",
-                    "--rooms",
-                    ",".join(target_rooms),
-                    "--format",
-                    "json",
-                ],
-            )
-        else:
+        if not args.audit_json and not args.rom:
             parser.error("Route mode requires either --rom <path> or --audit-json <path>")
-
-        result = evaluate_route(
-            spec,
-            audit_doc,
-            rooms_filter=rooms_filter,
-            allow_partial=args.partial,
-            strict_findings=args.strict_findings,
-            vanilla=args.vanilla,
-        )
+        result = _run_route(args, route_path, spec, rooms_list, rooms_filter)
         if args.format == "json":
             print(json.dumps(result, indent=2))
         else:

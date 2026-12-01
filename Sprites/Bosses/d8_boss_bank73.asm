@@ -479,6 +479,19 @@ Manta_PreLinkOam_Long:
   LDA.b $1B : BEQ .chain
   LDA.b $A0 : CMP.b #$96 : BNE .chain
   LDA.b $A1 : BNE .chain
+  ; D3: pin only while a live Twin Mantas sprite ($C3) is in the room. Prep exits
+  ; early once the boss is beaten, so IntroStep can stay 5 on a later $96 visit.
+  PHX
+  LDX.b #$0F
+.find_boss
+  LDA.w $0E20, X : CMP.b #Sprite_D8Boss : BNE .next_slot
+  LDA.w $0DD0, X : BNE .boss_live
+.next_slot
+  DEX : BPL .find_boss
+  PLX
+  BRA .chain
+.boss_live
+  PLX
   JSL Manta_LockArenaCamera_Long|$800000
 .chain
   JML $0DA18E

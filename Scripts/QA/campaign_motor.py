@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import os
 import sys
 from typing import Any
 
@@ -33,7 +34,7 @@ AGENTS_DIR = Path(__file__).resolve().parents[1] / "Agents"
 if str(AGENTS_DIR) not in sys.path:
     sys.path.insert(0, str(AGENTS_DIR))
 
-from native_evidence import combine_provenance, provenance_record, tag_run_provenance
+from native_evidence import PROVENANCE, combine_provenance, provenance_record, tag_run_provenance
 
 try:
     import walk_progress as _walk_progress_mod
@@ -273,47 +274,64 @@ def emit_walk_progress(
     runtime: Any,
     *,
     step_label: str = "",
-    provenance: str = "natural",
+    provenance: str = "unknown",
     run_dir: Path | str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> bool:
-    """Optional hook to T3 walk_progress.py; graceful no-op if absent."""
+    """Write one walk_progress.py record; False only when there is nowhere to write.
+
+    Returns False when walk_progress is unavailable or no run directory is
+    known (neither `run_dir` nor `OOS_NATIVE_SESSION_RUN_DIR`). Real write or
+    signature errors propagate instead of being swallowed.
+    """
     if _walk_progress_mod is None:
+        return False
+    if run_dir is None and not os.environ.get("OOS_NATIVE_SESSION_RUN_DIR"):
         return False
     probe = runtime.probe() if hasattr(runtime, "probe") else {}
     layer = runtime.u8(WRAM_LAYER) if hasattr(runtime, "u8") else 0
     hp = runtime.u8(SRAM_CUR_HP) if hasattr(runtime, "u8") else 0
     max_hp = runtime.u8(SRAM_MAX_HP) if hasattr(runtime, "u8") else 0
-    payload = {
-        "step_label": step_label,
-        "provenance": provenance,
-        "indoors": probe.get("indoors", 0),
-        "room": probe.get("room", 0),
-        "area": probe.get("area", 0),
-        "x": probe.get("x", 0),
-        "y": probe.get("y", 0),
-        "layer": layer,
-        "module": probe.get("module", 0),
-        "hp": hp,
-        "max_hp": max_hp,
-    }
-    if extra:
-        payload.update(extra)
-    for fn_name in ("record_progress", "emit_progress", "write_progress", "emit"):
-        fn = getattr(_walk_progress_mod, fn_name, None)
-        if callable(fn):
-            try:
-                fn(run_dir=run_dir, **payload)
-                return True
-            except TypeError:
-                try:
-                    fn(payload, run_dir=run_dir)
-                    return True
-                except Exception:
-                    return False
-            except Exception:
-                return False
-    return False
+    _walk_progress_mod.emit_progress(
+        run_dir,
+        step_label=step_label,
+        provenance=provenance,
+        indoors=bool(probe.get("indoors", 0)),
+        room=probe.get("room", 0),
+        map_id=probe.get("area", 0),
+        x=probe.get("x", 0),
+        y=probe.get("y", 0),
+        ee=layer,
+        module=probe.get("module", 0),
+        hp=hp,
+        max_hp=max_hp,
+        extra=dict(extra) if extra else None,
+    )
+    return True
+
+
+def carried_provenance(
+    step_provenance: str,
+    *,
+    run_dir: Path | str | None = None,
+    run_provenance: str | None = None,
+) -> str:
+    """Combine a step's own tag with the run's history (default `unknown`).
+
+    A step taken with normal input is only `natural` when the run itself got
+    there naturally: a run that began from a warp, fixture or loaded state stays
+    at that weaker tag. Without an explicit `run_provenance` or a recorded
+    `<run_dir>/provenance.json`, the history is `unknown`.
+    """
+    base = run_provenance
+    if base is None and run_dir is not None:
+        try:
+            recorded = json.loads((Path(run_dir) / "provenance.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            recorded = {}
+        if isinstance(recorded, dict) and recorded.get("provenance") in PROVENANCE:
+            base = recorded["provenance"]
+    return combine_provenance(base or "unknown", step_provenance)
 
 
 def add_motor_cli_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -470,6 +488,7 @@ def dismiss_messages(
     settle_frames: int = 10,
     hp_pin: HpPinFixture | None = None,
     run_dir: Path | str | None = None,
+    run_provenance: str | None = None,
 ) -> dict[str, Any]:
     """Detect open message boxes in WRAM, press A until closed, and log message IDs."""
     message_ids: list[int] = []
@@ -496,7 +515,11 @@ def dismiss_messages(
         presses += 1
 
     still_open = is_message_open(runtime)
-    provenance = hp_pin.provenance if hp_pin is not None else "natural"
+    provenance = carried_provenance(
+        hp_pin.provenance if hp_pin is not None else "natural",
+        run_dir=run_dir,
+        run_provenance=run_provenance,
+    )
     if presses > 0:
         emit_walk_progress(
             runtime,
@@ -674,6 +697,7 @@ def enter_ow_door(
     hp_pin: HpPinFixture | None = None,
     state_lib: Any = None,
     run_dir: Path | str | None = None,
+    run_provenance: str | None = None,
 ) -> dict[str, Any]:
     """Enter an overworld doorway using normal controller input only (provenance=natural).
 
@@ -717,7 +741,11 @@ def enter_ow_door(
         "module": runtime.u8(WRAM_MODULE),
     }
 
-    provenance = hp_pin.provenance if hp_pin is not None else "natural"
+    provenance = carried_provenance(
+        hp_pin.provenance if hp_pin is not None else "natural",
+        run_dir=run_dir,
+        run_provenance=run_provenance,
+    )
     total_frames = 0
 
     def _in_transition_or_indoor() -> bool:

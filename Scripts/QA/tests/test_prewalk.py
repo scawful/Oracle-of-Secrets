@@ -312,5 +312,68 @@ class TestRouteSpecsAndRouterIntegration(unittest.TestCase):
             self.assertEqual(payload["failures"][0]["min_capability"], "feather")
 
 
+class TestPrewalkFailsOnEmptyInput(unittest.TestCase):
+    """Review 2026-12-02 HIGH 1/2: prewalk must not PASS when it checked nothing."""
+
+    ROUTE = {
+        "dungeon": "DX",
+        "name": "test",
+        "rooms": ["0xBF"],
+        "legs": [{"id": "l0", "room": "0xBF", "from": "0xBF:a", "to": "0xBF:b"}],
+    }
+
+    def test_rooms_filter_dropping_every_leg_fails(self) -> None:
+        doc = _make_audit([_make_room("0xBF", [("0xBF:a", "0xBF:b", "foot")])])
+        res = prewalk.evaluate_route(self.ROUTE, doc, rooms_filter={"0x01"})
+        self.assertEqual(res["legs_evaluated"], 0)
+        self.assertFalse(res["passed"])
+
+    def test_partial_with_empty_audit_fails_unless_skips_allowed(self) -> None:
+        empty = _make_audit([])
+        res = prewalk.evaluate_route(self.ROUTE, empty, allow_partial=True)
+        self.assertEqual(res["legs_skipped"], 1)
+        self.assertFalse(res["passed"])
+        # Even with --allow-skips, 0 evaluated legs is still a failure.
+        res = prewalk.evaluate_route(self.ROUTE, empty, allow_partial=True, allow_skips=True)
+        self.assertFalse(res["passed"])
+
+    def test_leg_less_vanilla_spec_fails_on_empty_audit(self) -> None:
+        spec = {"dungeon": "EP", "name": "v", "rooms": ["0xC9"], "legs": []}
+        self.assertFalse(prewalk.evaluate_route(spec, _make_audit([]), vanilla=True)["passed"])
+        ok = _make_audit([_make_room("0xC9", [("0xC9:a", "0xC9:b", "foot")])])
+        self.assertTrue(prewalk.evaluate_route(spec, ok, vanilla=True)["passed"])
+
+    def test_diff_with_empty_new_audit_reports_missing_rooms(self) -> None:
+        old = _make_audit([_make_room("0xBF", [("0xBF:a", "0xBF:b", "foot")])])
+        diff = prewalk.diff_dungeon_audits(old, _make_audit([]))
+        self.assertEqual(diff["rooms_compared"], 0)
+        self.assertEqual([r["kind"] for r in diff["regressions"]], ["room_missing"])
+
+    def test_run_diff_fails_when_zero_rooms_compared(self) -> None:
+        from unittest import mock
+
+        with mock.patch.object(prewalk, "run_z3ed_json", return_value=_make_audit([])):
+            res = prewalk.run_diff(Path("old.sfc"), Path("new.sfc"), skip_overworld=True)
+        self.assertFalse(res["passed"])
+        self.assertTrue(res["coverage_errors"])
+
+    def test_verify_dag_builds_runnable_prewalk_command(self) -> None:
+        import oos_verify_dag
+
+        cmd, reason = oos_verify_dag._gate_command(
+            "Scripts/QA/prewalk.py", REPO_ROOT, None, None, None, dry_run=False
+        )
+        self.assertIsNone(cmd)
+        self.assertIn("requires --rom", reason)
+        with tempfile.TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "x.sfc"
+            rom.write_bytes(b"\0")
+            cmd, reason = oos_verify_dag._gate_command(
+                "Scripts/QA/prewalk.py", REPO_ROOT, rom, None, None, dry_run=False
+            )
+        self.assertIsNone(reason)
+        self.assertEqual(cmd[2:], ["--route", "all", "--rom", str(rom)])
+
+
 if __name__ == "__main__":
     unittest.main()
