@@ -22,7 +22,9 @@
   {
    "id": 4,
    "name": "abyss_gbc_ee_p5",
-   "diag_both": false,
+   "diag_both": "face",
+   "diag_both_pal": 3,
+   "note": "bottom diagonals ($10E): vanilla words in pal 3 (cave accent row = wall + floor colours) over the cave style's diag_face_row glyphs",
    "words": "abyss_gbc_ee_p5.words.json"
   },
   {
@@ -47,20 +49,23 @@
    "id": 8,
    "name": "d6_goron_timber",
    "words": "d6_goron_timber.words.json",
-   "kit": "d6_goron_timber"
+   "kit": "d6_goron_timber",
+   "column_caps": "blank"
   },
   {
    "id": 9,
    "name": "d6_goron_faceted",
    "words": "d6_goron_faceted.words.json",
-   "kit": "d6_goron_faceted"
+   "kit": "d6_goron_faceted",
+   "column_caps": "blank"
   },
   {
    "id": 10,
    "name": "d4_zora_dark",
    "words": "zora_dark_v10.words.json",
    "kit": "zora_dark_v10",
-   "note": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls, Teal-Stone Doors & Grand Exit"
+   "note": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls, Teal-Stone Doors & Grand Exit",
+   "column_caps": "blank"
   },
   {
    "id": 11,
@@ -91,7 +96,8 @@
    "name": "d3_kalyxo_throne_059",
    "words": "d3_kalyxo_throne_059.words.json",
    "kit": "d3_kalyxo_throne_059",
-   "note": "D3 Royal Throne Hall $059 (Crest + MC 4-tile)"
+   "note": "D3 Royal Throne Hall $059 (Crest + MC 4-tile)",
+   "column_caps": "blank"
   },
   {
    "id": 16,
@@ -147,8 +153,10 @@
    "name": "d3_kalyxo_castle",
    "words": "d3_kalyxo_castle.words.json",
    "kit": "d3_kalyxo_castle",
-   "diag_both": false,
-   "note": "D3 Kalyxo Castle Entrance/Halls (bs=$00); diag_both=false: its top-diagonal words leave blue fill squares on the $061 stair diagonals"
+   "diag_both": "face",
+   "diag_both_pal": [5, 4, 4, 4, 4],
+   "note": "D3 Kalyxo Castle Entrance/Halls (bs=$00); bottom diagonals: vanilla words over the kit's sheared west-wall art ($49 pink pal 5, $4A/$4B/$9C/$AB grey pal 4; d3_kalyxo_main slot1/2)",
+   "column_caps": "blank"
   },
   {
    "id": 25,
@@ -162,21 +170,24 @@
    "name": "d3_kalyxo_main",
    "words": "d3_kalyxo_main.words.json",
    "kit": "d3_kalyxo_main",
-   "note": "D3 Kalyxo Castle Main Wing (bs=$02)"
+   "note": "D3 Kalyxo Castle Main Wing (bs=$02)",
+   "column_caps": "blank"
   },
   {
    "id": 27,
    "name": "d3_kalyxo_prison",
    "words": "d3_kalyxo_prison.words.json",
    "kit": "d3_kalyxo_prison",
-   "note": "D3 Kalyxo Prison Wing (bs=$01)"
+   "note": "D3 Kalyxo Prison Wing (bs=$01)",
+   "column_caps": "blank"
   },
   {
    "id": 28,
    "name": "d3_kalyxo_prison_4f",
    "words": "d3_kalyxo_prison_4f.words.json",
    "kit": "d3_kalyxo_prison_4f",
-   "note": "D3 Kalyxo Prison 4F ($064/$065 bs=$4F)"
+   "note": "D3 Kalyxo Prison 4F ($064/$065 bs=$4F)",
+   "column_caps": "blank"
   },
   {
    "id": 29,
@@ -251,13 +262,15 @@
    "id": 40,
    "name": "zora_jabu_chambers",
    "words": "zora_jabu_chambers.words.json",
-   "kit": "zora_jabu_chambers"
+   "kit": "zora_jabu_chambers",
+   "column_caps": "blank"
   },
   {
    "id": 41,
    "name": "goron_storage",
    "words": "goron_storage.words.json",
-   "kit": "goron_storage"
+   "kit": "goron_storage",
+   "column_caps": "blank"
   },
   {
    "id": 42,
@@ -270,6 +283,12 @@
    "name": "frostpeak_caves_p0e",
    "words": "frostpeak_caves.words.json",
    "kit": "frostpeak_caves_p0e"
+  },
+  {
+   "id": 44,
+   "name": "lw_fortune_teller_timber",
+   "words": "lw_fortune_smith_timber.words.json",
+   "kit": "lw_fortune_teller_timber"
   }
  ],
  "groups": [
@@ -877,7 +896,9 @@
     "11D",
     "11F",
     "128",
-    "14F"
+    "14F",
+    "102",
+    "107"
    ]
   },
   {
@@ -896,6 +917,14 @@
    "rooms": [
     "111",
     "121"
+   ]
+  },
+  {
+   "name": "lw_fortune_teller_timber",
+   "kind": "room_group",
+   "profile": "lw_fortune_teller_timber",
+   "rooms": [
+    "122"
    ]
   },
   {

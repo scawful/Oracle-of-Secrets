@@ -345,10 +345,17 @@ EstateDoor_Origins:
   dw $FFF6,$FFF6,$FF7A,$FF78,$FFF6,$FFF6,$FF7A,$FF7A
 
 EstateDoor_Stamp:
+  ; Stack while painting (16-bit words): column counter, roomward sample
+  ; offset, total rows, face (0 N, 1 S, 2 W, 3 E; bit 15 = V-flip: X points
+  ; at the source's last row, rows are read bottom-up and frame words get
+  ; $8000 toggled, the way vanilla builds south stairs from north ones;
+  ; bit 14 = straight stair, see EstateDoor_StraightStep).
+  LDA.b $06 : AND.w #$C003 : PHA
+  LDA.b $0C : PHA
   ; The signed roomward sample offset is fixed for this physical face.
   LDA.b $06 : AND.w #3 : ASL : PHX : TAX
   LDA.l EstateDoor_FloorOffset,X : PLX : PHA
-  PHX : JSR EstateDoor_FindTerrain : PLX : BCS .row : PLA : CLC : RTS
+  PHX : JSR EstateDoor_FindTerrain : PLX : BCS .row : PLA : PLA : PLA : CLC : RTS
 .row
   LDY.b $08 : LDA.b $0A : PHA
 .col
@@ -358,10 +365,19 @@ EstateDoor_Stamp:
 .capture
   LDA.b [$00],Y : STA.l !EstateDoor_Records,X
 .paint
-  PLX : LDA.w $0000,X : CMP.w #$FFFF : BNE .store
+  PLX : LDA.w $0000,X : CMP.w #$FFFE : BNE +
+  ; $FFFE keeps the room's own word (a stair frame narrower than its 6-wide stamp).
+  LDA.b [$00],Y : BRA .store
++ CMP.w #$FFFF : BNE .frame
   ; Each source is two tile8s inside the room, preserving the local repeat
   ; phase. Both stack words are 16-bit (column counter, then sample offset).
   TYA : CLC : ADC $03,S : PHY : TAY : LDA.b [$00],Y : PLY
+  BRA .store
+.frame
+  ; Stack: $01 word, $03 column counter, $05 sample offset, $07 rows, $09 face.
+  PHA : LDA $09,S : ASL : PLA : BCC +
+  EOR.w #$8000
++ JSR EstateDoor_LintelPriority
 .store
   STA.b [$00],Y
   PHX : LDX.b $04 : STA.l !EstateDoor_Records+2,X
@@ -370,9 +386,45 @@ EstateDoor_Stamp:
   PLA : DEC : BEQ .next
   PHA : BRA .col
 .next
-  LDA.b $08 : CLC : ADC.w #$0080 : STA.b $08
+  ; Stack: $01 sample offset, $03 rows, $05 face. A flipped stamp steps the
+  ; source back over the row just read and the one before it (4 x width bytes).
+  LDA $05,S : BPL +
+  TXA : SEC : SBC.b $0A : SEC : SBC.b $0A : SEC : SBC.b $0A : SEC : SBC.b $0A : TAX
++ LDA.b $08 : CLC : ADC.w #$0080 : STA.b $08
   DEC.b $0C : BNE .row
-  PLA : SEC : RTS
+  PLA : PLA : PLA : SEC : RTS
+
+; Every MC frame's lintel is two tiles thick on the outer edge of its face (the
+; vanilla door sets priority on one). Kit art over the throat must cover Link,
+; so the outer two rows (N/S) or columns (W/E) of a stamp get BG priority.
+; Sampled floor cells keep the room's own word. Straight stairs first swap in
+; their step tiles (EstateDoor_StraightStep, Bank $2C).
+; Entry M=16, X=16, A = stamp word. Exit A = word (bit 13 set on the lintel).
+; Stack: $03 column counter, $05 sample offset, $07 total rows, $09 face.
+EstateDoor_LintelPriority:
+  JSL EstateDoor_StraightStep
+  PHA
+  LDA $0B,S : AND.w #3 : BEQ .north
+  CMP.w #1 : BEQ .south
+  CMP.w #2 : BEQ .west
+  ; East: last two columns (column counter <= 2).
+  LDA $05,S : CMP.w #3 : BCC .set
+  PLA : RTS
+.west
+  ; First two columns (counter + 1 >= width).
+  LDA $05,S : INC : CMP.b $0A : BCS .set
+  PLA : RTS
+.south
+  ; Last two rows (rows left <= 2).
+  LDA.b $0C : CMP.w #3 : BCC .set
+  PLA : RTS
+.north
+  ; First two rows (rows left + 1 >= total rows).
+  LDA.b $0C : INC : CMP $09,S : BCS .set
+  PLA : RTS
+.set
+  PLA : ORA.w #$2000
+  RTS
 
 EstateDoor_FloorOffset:
   dw $0100,$FF00,$0004,$FFFC
@@ -666,6 +718,136 @@ if !EstateDoor_UseDfr1 == 1
   .vanilla_we
     PLX : PLY : LDA.w #$0003 : JML $0199EF
 endif
+; Every other inter-room stair a kit room can hold draws the kit's 6x4 MC stair
+; frame over the vanilla copy, like the top-layer spiral above: straight stairs
+; (0x21E-0x221 top, 0x228/0x229 south bottom) and bottom spiral stairs
+; (0x13A/0x13B). South faces reuse the kit's north stamp, V-flipped (vanilla
+; obj11E8/obj1208 are obj11A8/obj11C8 flipped, bar the lip tiles' H bits). The vanilla stair
+; lists ($06B0), layer priority writes and collision (EstateDoor_RestoreTerrain)
+; are unchanged; a kit without stair stamps keeps the vanilla stair.
+pushpc
+assert read2($01852C) == $11A8 && read2($01852E) == $11C8 && read2($018530) == $11E8 && read2($018532) == $1208
+assert read2($018540) == $1268 && read2($018542) == $1288
+assert read2($018464) == $1178 && read2($018466) == $1190
+assert read2($01A65F) == $0EC6 && read2($01A661) == $D8D0 && read1($01A663) == $60
+org $01A65F ; @hook module=Dungeons name=EstateDoor_StraightStair kind=jml target=EstateDoor_StraightStair expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JML EstateDoor_StraightStair
+assert read2($01A796) == $0EC6 && read2($01A798) == $D4D0 && read2($01A79A) == $08A5
+org $01A796 ; @hook module=Dungeons name=EstateDoor_StraightStairLowerS kind=jml target=EstateDoor_StraightStairLowerS expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=4
+  JML EstateDoor_StraightStairLowerS
+assert read3($01A5B1) == $0004A9 && read3($01A5B4) == $8D8020 && read1($01A5D1) == $60
+org $01A5B1 ; @hook module=Dungeons name=EstateDoor_SpiralStairLower kind=jml target=EstateDoor_SpiralStairLower expected_m=16 expected_x=16 expected_exit_m=16 expected_exit_x=16 protected_size=11
+  JML EstateDoor_SpiralStairLower
+EstateDoor_SpiralStairLowerVanilla:
+  LDA.w #$0004 : JSR $8D80 : RTL
+assert pc() <= $01A5D1
+pullpc
+
+; Entry at the 4-column copy's last DEC/BNE (vanilla $01A65F), M=16, X=16,
+; Y = object data offset + $20, $08 = object origin on $7E2000.
+EstateDoor_StraightStair:
+  DEC.b $0E : BEQ +
+  JML $01A63B
++ CPY.w #$11A8+$20 : BEQ .up_n
+  CPY.w #$11C8+$20 : BEQ .down_n
+  CPY.w #$11E8+$20 : BEQ .up_s
+  CPY.w #$1208+$20 : BNE .done
+  LDA.w #$C001 : BRA .stamp
+.up_n
+  LDA.w #$4000 : BRA .stamp
+.down_n
+  LDA.w #$4001 : BRA .stamp
+.up_s
+  LDA.w #$C000
+.stamp
+  LDY.w #$2000 : JSR EstateDoor_KitStair
+.done
+  JML $01A663
+
+; Entry at the south bottom-layer copy's last DEC/BNE (vanilla $01A796), M=16,
+; X=16, Y = object data offset + $20, $08 = object origin on $7E4000. Returns
+; to the vanilla priority pass below the stair ($01A79A).
+EstateDoor_StraightStairLowerS:
+  DEC.b $0E : BEQ +
+  JML $01A76E
++ CPY.w #$1268+$20 : BEQ .up
+  CPY.w #$1288+$20 : BNE .done
+  LDA.w #$C001 : BRA .stamp
+.up
+  LDA.w #$C000
+.stamp
+  LDY.w #$4000 : JSR EstateDoor_KitStair
+.done
+  JML $01A79A
+
+; Bottom-layer spiral stairs: vanilla 4x3 copy and $7E4000 priority writes,
+; then the kit frame. Entry M=16, X=16, X = obj1178 (UP) / obj1190 (DOWN).
+EstateDoor_SpiralStairLower:
+  PHX
+  JSL EstateDoor_SpiralStairLowerVanilla
+  LDX.b $08 : DEX : DEX
+  LDA.l $7E4000,X : ORA.w #$2000 : STA.l $7E4000,X
+  LDA.l $7E400A,X : ORA.w #$2000 : STA.l $7E400A,X
+  PLA : CMP.w #$1178 : BEQ +
+  LDA.w #$0001
+  BRA ++
++ LDA.w #$0000
+++
+  LDY.b $BF : JSR EstateDoor_KitStair
+  JML $01A5D1
+
+; Stamp the room kit's 6x4 stair frame one column left of a 4-wide stair.
+; Entry M=16, X=16, A = mode (bit 0 = DOWN stamp, bit 14 = straight stair,
+; bit 15 = south face, flipped),
+; Y = tilemap plane ($2000/$4000), $08 = object origin. Preserves A/X/Y/P and DP
+; (callers load Y with the plane, so their own Y is gone; no hook exit reads Y).
+EstateDoor_KitStair:
+  if !EstateDoor_UseDfr1 == 1
+    PHP : REP #$30
+    PHA : PHX : PHY
+    ; Stack: $01 plane, $03 X, $05 mode, $07 P.
+    JSR EstateDoor_GetStyle : BNE + : JMP .out
+  +
+    JSR EstateDoor_FindStyleEntry : BCS + : JMP .out
+  +
+    LDA $05,S : AND.w #1 : BEQ +
+    INX #3
+  +
+    pushns : namespace off
+    LDA.l WallSel_DoorFrameStyleTable+8,X
+    pullns
+    BNE + : JMP .out
+  +
+    PHB
+    ; Stack: $01 DB, $02 plane, $04 X, $06 mode, $08 P.
+    pushns : namespace off
+    SEP #$20
+    LDA.l WallSel_DoorFrameStyleTable+9,X : PHA : PLB
+    REP #$20
+    LDA.l WallSel_DoorFrameStyleTable+7,X : TAX
+    pullns
+    LDA $06,S : BPL +
+    TXA : CLC : ADC.w #3*6*2 : TAX   ; flipped: start on the stamp's last row
+  +
+    %estate_save_dp()
+    ; Stack +14: $0F DB, $10 plane, $12 X, $14 mode, $16 P.
+    LDA $10,S : STA.b $00 : LDA.w #$007E : STA.b $02
+    LDA.b $08 : DEC : DEC : STA.b $08
+    LDA.w #6 : STA.b $0A : LDA.w #4 : STA.b $0C
+    ; Stamp face: N, or $8001 (S, V-flipped); bit 14 carries the straight flag.
+    LDA $14,S : AND.w #$C000 : BPL +
+    ORA.w #$0001
+  +
+    STA.b $06
+    JSR EstateDoor_Stamp
+    %estate_restore_dp()
+    PLB
+  .out
+    PLY : PLX : PLA : PLP
+    RTS
+  else
+    RTS
+  endif
 
 incsrc "Dungeons/Data/mc_kits/glacia_estate_timber/estate_door_patterns.asm"
 incsrc "Dungeons/Data/mc_kits/glacia_droplets_cave/cave_door_patterns.asm"

@@ -2,8 +2,8 @@
 ; Giant Helmet ChuChu Miniboss ($05 Subtypes $01..$03) &
 ; Regular Helmet ChuChu Gust Jar / Slot-Aware Helpers
 ;
-; Resides in Bank $2F ($2FEC00-$2FF5FF, Sprites/all_sprites.asm) to keep tight
-; Banks $31/$32 clear. Bank $2F (< $40) mirrors low WRAM $0000-$1FFF natively.
+; Resides in Bank $2B ($2BF600-$2BFFFF, Sprites/all_sprites.asm) to keep tight
+; Banks $31/$32 clear. Bank $2B (< $40) mirrors low WRAM $0000-$1FFF natively.
 ; Uses Slots 2-3 ($5800-$5FFF = ManhandlaGraphics+$1000 via Graphics_Transfer)
 ; when Room $003B loads so Slot 0-1 dungeon enemies retain intact VRAM.
 ; =========================================================

@@ -88,9 +88,11 @@ MessageExpandedData:
 ; replace base-ROM text after the pointer walker reaches the generated $FF.
 incsrc "Core/minish_tutorials.asm"
 incsrc "Core/finale_triforce_speech.asm"
+incsrc "Core/farore_meadow_blade_070.asm"
 
 print "End of expanded dialogue          ", pc
 
 ; Keep message source-sync inside its fixed allocation. Core/progression.asm
-; owns the reserved tail beginning at $2FFE00.
+; owns the reserved tail beginning at $2FFE00. Nothing else may emit into
+; $2F8026-$2FFDFF: sprite code that used to share the bank lives in $2B/$2E.
 assert pc() <= $2FFE00, "Expanded messages crossed fixed allocation end $2FFDFF"

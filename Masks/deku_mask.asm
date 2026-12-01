@@ -383,7 +383,7 @@ DekuLaunch_EnsureLaunchWings:
       LDA.w $031D : BNE .done
         LDA.b #$09 : STA.w $031D
         LDA.b #$04 : STA.b $3D
-        LDA.b #$24 : STA.w $0362 : STA.w $0363
+        LDA.b #!DekuFlight_LaunchVel : STA.w $0362 : STA.w $0363
   .done
   RTL
 }
@@ -409,10 +409,10 @@ DekuLaunch_CheckSwishSfx:
 DekuLaunch_StartHover:
 {
   LDA.b #$01 : STA.w $0324 : STA.b DekuFloating
-  LDA.b #$16 : STA.b $24
+  LDA.b #!DekuFlight_HoverZ : STA.b $24
   STZ.b $25
   STZ.b $2C
-  LDA.b #$FF : STA.b FallTimer
+  LDA.b #!DekuFlight_HoverTime : STA.b FallTimer
   RTL
 }
 
@@ -426,8 +426,8 @@ DekuLaunch_TryApexHover:
     LDA.b #$0B : STA.w $031D
     LDA.b #$01 : STA.w $0324
     STA.b DekuFloating
-    LDA.b #$FF : STA.b FallTimer
-    LDA.b #$16 : STA.b $24
+    LDA.b #!DekuFlight_HoverTime : STA.b FallTimer
+    LDA.b #!DekuFlight_HoverZ : STA.b $24
     STZ.b $25
     STZ.b $2C
     STZ.b $4D

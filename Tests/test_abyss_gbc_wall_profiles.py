@@ -48,12 +48,15 @@ LAKESNES_CANDIDATES = [
 ]
 
 SHARED_KALYXO_ABYSS_ROOMS = (0x102, 0x107, 0x10E, 0x114, 0x11E, 0x122, 0x124)
-# Shared rooms that also carry a Light World cave kit (Abyss binding still wins at $7EF3CA == $40).
+# Shared rooms that also carry a Light World cave or house kit (Abyss binding still wins at $7EF3CA == $40).
 SHARED_LW_KIT_ROOMS = {
     0x10E: "frostpeak_caves_p0e",
     0x114: "kalyxo_regional_caves_p02",
     0x11E: "kalyxo_regional_caves_p02",
     0x124: "kalyxo_regional_caves",
+    0x102: "lw_houses_timber",
+    0x107: "lw_houses_timber",
+    0x122: "lw_fortune_teller_timber",
 }
 SHARED_LW_VANILLA_ROOMS = tuple(r for r in SHARED_KALYXO_ABYSS_ROOMS if r not in SHARED_LW_KIT_ROOMS)
 # Rooms in no wall-profile group (2026-11-30); $104/$111/$001/$0FF have since gained LW kits.
@@ -117,7 +120,6 @@ def _assemble_wall_selector(folder: Path) -> tuple[bytes, dict[str, int], int]:
         "lorom\n"
         f"WallSel_Buffer = ${WALLSEL_BUFFER:06X}\n"
         "Dungeon_LoadCustomTileAttr = $0E9430\n"
-        "!ENABLE_D3_PRISON_SEQUENCE = 0\n"
         # Render-metadata pointers into kits.asm tables (not exercised by these CPU calls)
         "WallSel_RowRemapTable = $0E9440\n"
         "WallSel_SyncRemapTable = $0E9440\n"

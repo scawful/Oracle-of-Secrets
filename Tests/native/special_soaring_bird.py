@@ -22,8 +22,9 @@ import time
 sys.dont_write_bytecode = True
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path.home() / "src/hobby/oracle-of-secrets-scratch"
-DEFAULT_SEED = SCRATCH / "claude-d8-boss-20261116/fixture.srm"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seed_save import require_seed, resolve_default_seed  # noqa: E402
+DEFAULT_SEED = resolve_default_seed(REPO)
 
 sys.path.insert(0, str(REPO / "Scripts/Agents"))
 sys.path.insert(0, "/Users/scawful/src/hobby/mesen2-oos/tools/oos_client")
@@ -273,6 +274,7 @@ def main() -> None:
     ap.add_argument("--proof-out", type=Path, default=None, help="Optional 8-panel proof strip PNG output path")
     ap.add_argument("--report-out", type=Path, default=None, help="Optional JSON report output path")
     args = ap.parse_args()
+    args.seed = require_seed(args.seed, what="the soaring bird check")
 
     shutil.rmtree(args.work, ignore_errors=True)
     args.work.mkdir(parents=True)

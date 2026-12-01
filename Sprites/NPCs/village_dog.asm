@@ -103,6 +103,32 @@ LiftOrTalk:
   RTS
 }
 
+; The dog does not know Deku Link: it bowls him over on arrival. Zero
+; damage; same recoil fields as the Maple broom bump. Keeps X/Y.
+Dog_BumpDekuLink:
+{
+  LDA.w $02B2 : CMP.b #$01 : BNE .done
+  LDA.b $4D : ORA.b $46 : ORA.b $5D : BNE .done
+  LDA.w SprX, X : STA.b $00 : LDA.w SprXH, X : STA.b $01
+  LDA.w SprY, X : STA.b $02 : LDA.w SprYH, X : STA.b $03
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $00
+  SEP #$20
+  BPL + : LDA.b #$E8 : BRA ++ : + : LDA.b #$18 : ++
+  STA.b $28
+  REP #$20
+  LDA.b $20 : SEC : SBC.b $02
+  SEP #$20
+  BPL + : LDA.b #$E8 : BRA ++ : + : LDA.b #$18 : ++
+  STA.b $27
+  LDA.b #$08 : STA.b $29
+  LDA.b #$10 : STA.b $46
+  LDA.b #$01 : STA.b $4D
+  LDA.b #$05 : STA.w $012E
+  .done
+  RTS
+}
+
 ; In: A = 8-bit axis radius ($01-$7F). Out: C set if |Link - SprCached| < r on both axes.
 Dog_NearPlayer:
 {
@@ -340,6 +366,7 @@ Sprite_VillageDog_Main:
       LDA.b #$18 ; Minish Link: stop slightly wider so dog doesn't bowl over tiny Link
     +
     JSR Dog_NearPlayer : BCC .keep_moving
+      JSR Dog_BumpDekuLink
       STZ.w SprXSpeed, X
       STZ.w SprYSpeed, X
       LDA.b #$50 : STA.w SprTimerD, X

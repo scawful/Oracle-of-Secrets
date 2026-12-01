@@ -57,6 +57,14 @@ LinkSpeedTbl = $5E
 LinkFalling  = $5B
 FallTimer    = $5C
 
+; Deku Flower flight tuning (Masks/deku_mask.asm, Masks/mask_routines.asm,
+; Sprites/Objects/deku_leaf.asm). Range target: longest pad hop on the maps
+; that use $77 pads (SW $A8 ~176 px) plus ~35% margin.
+!DekuFlight_LaunchVel = $2C ; launch Z velocity (4.4); was $24 (~20 px apex)
+!DekuFlight_HoverZ    = $1C ; hover start height (px); was $16
+!DekuFlight_HoverTime = $A0 ; hover frames (FallTimer); was $FF
+!DekuFlight_ChainGate = !DekuFlight_HoverTime-$20 ; updraft needs 32 f of glide first
+
 ; LinkState_Default                  : 0x00
 ; LinkState_Pits                     : 0x01
 ; LinkState_Recoil                   : 0x02

@@ -772,9 +772,9 @@ class TestIntroDocksFixes(unittest.TestCase):
         r = PpuRunner(self.ppu_lib, self.bytes_wt)
         try:
             r.boot_new_game()
-            # d91b87c1 stages Impa on Loom Beach sand at tile (27,35) = local (432,560)
+            # d91b87c1 stages Impa on Loom Beach sand at tile (27,42) = local (432,672) (spot A)
             # and filters her old NW ledge entry; stand Link just south of her.
-            r.native_ow_warp(self.bytes_wt, 0x33, 432, 600, gs=0)
+            r.native_ow_warp(self.bytes_wt, 0x33, 432, 712, gs=0)
             r.w8(0x7EF3CC, 0x00)
             r.step(20)
             ppu_npc = r.ppu_state()

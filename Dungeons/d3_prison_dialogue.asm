@@ -1,6 +1,5 @@
 ; Approved D3 capture/exit lines. Scene text runs only in player control;
 ; never enter Module0E from the middle of an indoor/outdoor loading routine.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 !D3Prison_ExitMessageLive = $D355
 
@@ -81,4 +80,3 @@ D3Prison_ShowSceneMessage:
   RTS
 }
 
-endif
