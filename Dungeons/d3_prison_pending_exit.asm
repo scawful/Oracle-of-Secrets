@@ -1,7 +1,6 @@
 ; A pending hall arrest cannot be skipped by leaving while the sprite pool
 ; lacks two guard slots. Reload the hall before the outdoor loader starts.
 ; No capture/ownership write, new RAM, or manipulation of return addresses.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 ; Module08_00_LoadProperties, native M8/X8, DB02, DP0.
 ; C=1: caller's local RTS aborts this submodule after preparing Module05.
@@ -55,4 +54,3 @@ org $0283CE ; @hook module=Dungeons name=D3Prison_PendingExitGate kind=jsl targe
 assert pc() == $0283D6
 pullpc
 
-endif

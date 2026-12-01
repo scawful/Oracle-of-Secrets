@@ -656,7 +656,7 @@ WallSel_ExpandedPal_d3_kalyxo_castle:
   dw read2($1BD7B8), read2($1BD7BA), read2($1BD7BC), read2($1BD7BE), read2($1BD7C0), read2($1BD7C2)
   dw read2($1BD7C4), read2($1BD7C6), read2($1BD7C8), read2($1BD7CA), read2($1BD7CC), read2($1BD7CE)
   dw read2($1BD7D0), read2($1BD7D2), read2($1BD7D4), read2($1BD7D6), read2($1BD7D8), read2($1BD7DA)
-  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), read2($1BD7E2), $1C85, $1C85
+  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), read2($1BD7E2), $1C85, $6B1B
 assert read2($1BEC4B) == $0000, "kit d3_kalyxo_main expanded palette source $00 offset moved"
 WallSel_ExpandedPal_d3_kalyxo_main:
   dw $0C44, $1488, $20EC, $2D70, $3A14, $4697
@@ -673,7 +673,7 @@ WallSel_ExpandedPal_d3_kalyxo_main:
   dw read2($1BD7B8), read2($1BD7BA), read2($1BD7BC), read2($1BD7BE), read2($1BD7C0), read2($1BD7C2)
   dw read2($1BD7C4), read2($1BD7C6), read2($1BD7C8), read2($1BD7CA), read2($1BD7CC), read2($1BD7CE)
   dw read2($1BD7D0), read2($1BD7D2), read2($1BD7D4), read2($1BD7D6), read2($1BD7D8), read2($1BD7DA)
-  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), read2($1BD7E2), $1C85, $1C85
+  dw read2($1BD7DC), read2($1BD7DE), read2($1BD7E0), read2($1BD7E2), $1C85, $6B1B
 assert read2($1BEC4D) == $00B4, "kit d3_kalyxo_prison expanded palette source $02 offset moved"
 WallSel_ExpandedPal_d3_kalyxo_prison:
   dw $0842, $1485, $20E9, $2D4D, $39B1, $4635

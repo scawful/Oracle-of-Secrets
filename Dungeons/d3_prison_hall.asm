@@ -3,7 +3,6 @@
 ; engine never runs an arbitrary entrance warp out from under itself.
 ; Bank $73 does not mirror LowRAM, so D3Prison_PlayerControl binds DB=$00 and
 ; D3Prison_MoveGuard briefly maps Bank $73 only for .left_frames / .up_frames.
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 !D3Prison_GuardLead = $D3
 !D3Prison_GuardRear = $D4
@@ -326,4 +325,3 @@ org $02E4A6 ; @hook module=Dungeons name=D3Prison_RecordExit kind=jsl target=D3P
   NOP
 assert pc() == $02E4AB
 pullpc
-endif

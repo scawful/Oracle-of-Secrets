@@ -5,7 +5,6 @@
 ; Capture/Reclaim/CompleteEscape return C=1 only when a transaction committed.
 ; The receipt hook only arms the later hall ambush and retains Farore's callout.
 
-if !ENABLE_D3_PRISON_SEQUENCE == 1
 
 ; Ancilla22_ItemReceipt .check_if_hp, native M8/X8, X=item ancilla slot.
 ; Chest receipts bypass .not_in_water; this common completion runs after text.
@@ -202,4 +201,3 @@ org $08C43B ; @hook module=Dungeons name=Oracle_PrisonSequence_PostMeadowBlade k
 assert pc() == $08C441
 pullpc
 
-endif

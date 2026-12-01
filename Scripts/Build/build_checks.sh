@@ -115,6 +115,66 @@ restore_build_outputs() {
   return "$code"
 }
 
+# Tracked includes the build regenerates from the base ROM. Their room rows
+# follow the ROM (scawful edits it live), so a successful build restores the
+# tracked copy and the checkout stays clean. Only a content-contract change
+# (Scripts/Build/generated_contract.py) fails the build; set
+# OOS_ACCEPT_GENERATED_CONTRACT=1 to keep the regenerated file for a commit.
+rom_derived_includes=(
+  "$repo_root/Dungeons/generated/water_gate_runtime_tables.asm"
+  "$repo_root/Dungeons/generated/water_fill_table.asm"
+)
+rom_derived_kept=0
+
+_build_output_index() {
+  local index
+  for index in "${!build_output_paths[@]}"; do
+    if [[ "${build_output_paths[$index]}" == "$1" ]]; then printf '%s' "$index"; return 0; fi
+  done
+  return 1
+}
+
+check_rom_derived_contract() {
+  local path index code=0
+  for path in "${rom_derived_includes[@]}"; do
+    index="$(_build_output_index "$path")" || continue
+    [[ "${build_output_existed[$index]}" == "1" && -f "$path" ]] || continue
+    receipt artifact --name "assembled_$(basename "$path" .asm)" --path "$path" || code=1
+    if ! python3 "$repo_root/Scripts/Build/generated_contract.py" check \
+         "$build_output_backup/$index" "$path"; then
+      code=1
+    fi
+  done
+  if [[ "$code" != "0" ]]; then
+    if [[ "${OOS_ACCEPT_GENERATED_CONTRACT:-0}" == "1" ]]; then
+      rom_derived_kept=1
+      echo "[*] OOS_ACCEPT_GENERATED_CONTRACT=1: keeping regenerated includes for commit." >&2
+      return 0
+    fi
+    echo "ERROR: a ROM-derived include changed its content contract. Review the diff above," \
+         "then rebuild with OOS_ACCEPT_GENERATED_CONTRACT=1 and commit the regenerated file." >&2
+  fi
+  return "$code"
+}
+
+restore_rom_derived_includes() {
+  local path index temporary code=0
+  [[ "$rom_derived_kept" == "1" ]] && return 0
+  for path in "${rom_derived_includes[@]}"; do
+    index="$(_build_output_index "$path")" || continue
+    [[ "${build_output_existed[$index]}" == "1" && -f "$path" && ! -L "$path" ]] || continue
+    cmp -s "$build_output_backup/$index" "$path" && continue
+    temporary="$(mktemp "${path}.restore.XXXXXX")" || { code=1; continue; }
+    if cp -p "$build_output_backup/$index" "$temporary" && mv -f "$temporary" "$path"; then
+      echo "[*] Restored tracked $(basename "$path"); the assembled copy's hash is in the receipt." >&2
+    else
+      rm -f "$temporary"
+      code=1
+    fi
+  done
+  return "$code"
+}
+
 finish_build() {
   local code=$? finish_code=0 restore_code=0 rollback_code=0
   trap - EXIT
@@ -146,6 +206,13 @@ finish_build() {
       record_check output_rollback failed 1 \
         "Output restoration incomplete; recover prior files from $build_output_backup. Artifact hashes describe the failed attempt." "$rollback_code"
       echo "ERROR: Output restoration incomplete; backups retained at $build_output_backup" >&2
+    fi
+  fi
+  if [[ "$code" == "0" && "$build_output_transaction" == "1" ]]; then
+    # After the receipt finalizes against the assembled sources.
+    if ! restore_rom_derived_includes; then
+      echo "ERROR: Could not restore tracked ROM-derived includes; backups retained at $build_output_backup" >&2
+      rollback_code=1
     fi
   fi
   if [[ -n "$build_output_backup" && "$rollback_code" == "0" ]]; then

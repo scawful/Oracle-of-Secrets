@@ -22,13 +22,22 @@ Library:
 
 Commands:
   native_session.py run --owner NAME --purpose TEXT --run-dir DIR
-                        [--deadline SEC] [--wait SEC] -- CMD [ARG...]
+                        [--deadline SEC] [--wait SEC] [--max-run SEC] -- CMD [ARG...]
+      Waits in line for the lane (heavy_lock.py tickets, arrival order). On the
+      mesen lane the run is capped at 900 s: --deadline 0 or above the cap
+      becomes the cap, and --max-run SEC raises it (logged). At the cap the
+      wrapper stops its own command and Mesens, then releases the lock.
+  native_session.py queue [--lane mesen] [--json]
+      Who holds the lane, for how long, and who is waiting, in order.
       Runs CMD in its own process group inside one session. Each Mesen that
       Scripts/Mesen2/mesen2_launch_instance.sh starts under CMD registers
       itself (the launcher sees OOS_NATIVE_SESSION_REGISTRY). On cancel or
       deadline the wrapper stops CMD's process group first, then the Mesens.
   native_session.py register --registry FILE --socket PATH [--since EPOCH] [--timeout SEC]
-  native_session.py teardown --registry FILE
+  native_session.py teardown --registry FILE [--owner NAME] [--force-owner REASON]
+      Refuses to signal a PID whose session record names another owner
+      (caller = --owner, else $AGENT_NAME). --force-owner REASON overrides
+      and logs the reason.
   native_session.py progress --step TEXT [--recording PATH]
   native_session.py bookmark NAME [--provenance natural|fixture|warp|unknown] [--rom PATH]
       A driver can update progress or bookmark its paused Mesen. A bookmark
@@ -558,7 +567,7 @@ def farm_hint_line(owner: str, purpose: str, farm=None) -> str | None:
 class NativeSession:
     def __init__(self, owner: str, purpose: str, run_dir, deadline: float = 600.0,
                  wait: float = 3600.0, poll: float = 10.0, term_wait: float = TERM_WAIT,
-                 lane: str = "mesen"):
+                 lane: str = "mesen", max_run: float | None = None):
         self.instance = records.new_session_id(owner, purpose)
         self.owner, self.purpose = owner, purpose
         self.run_dir = Path(run_dir)
@@ -566,6 +575,10 @@ class NativeSession:
         self.lane = _effective_lane(lane)
         inherited = os.environ.get(REGISTRY_ENV)
         self.nested = inherited is not None
+        # The wrapper that takes the mesen lock enforces the lane's run cap on its own run.
+        self.cap_note = None
+        if not self.nested:
+            self.deadline, self.cap_note = heavy_lock.run_cap(lane, self.deadline, max_run)
         # Nested sessions report their Mesens into the parent's record.
         self.record_id = (os.environ.get(RECORD_ENV) or os.environ.get(INSTANCE_ENV, self.instance)
                           if self.nested else self.instance)
@@ -629,6 +642,8 @@ class NativeSession:
         self.log(f"start: owner {self.owner}, purpose {self.purpose}, pid {os.getpid()}, "
                  f"lane {self.lane}, deadline {self.deadline:g}s, registry {self.registry.path}"
                  + (" (nested; the parent session holds the lock)" if self.nested else ""))
+        if self.cap_note:
+            self.log(self.cap_note)
         if not self.nested:
             records.start(self.instance, owner=self.owner, purpose=self.purpose, lane=self.lane,
                           run_dir=self.run_dir, deadline=self.deadline, pid=os.getpid())
@@ -639,7 +654,9 @@ class NativeSession:
             if not self.nested:
                 self.token = heavy_lock.acquire(self.owner, f"{self.purpose} [{self.instance}]",
                                                 pid=os.getpid(), wait=self.wait, poll=self.poll,
-                                                log=self._lock_log, lane=self.lane)
+                                                log=self._lock_log, lane=self.lane,
+                                                session=self.instance,
+                                                max_run=self.deadline if self.deadline > 0 else None)
                 if self.token is None:
                     raise SessionInterrupted(f"{self.lane} lock not free before the wait ran out", 3)
                 self.log(f"{self.lane} lock acquired")
@@ -829,7 +846,7 @@ def cmd_run(args) -> int:
         print("run: give the command after --", file=sys.stderr)
         return 2
     session = NativeSession(args.owner, args.purpose, args.run_dir, deadline=args.deadline,
-                            wait=args.wait, poll=args.poll, lane=args.lane)
+                            wait=args.wait, poll=args.poll, lane=args.lane, max_run=args.max_run)
     code = None
     try:
         with session:
@@ -890,6 +907,12 @@ def cmd_list(args) -> int:
     return 0
 
 
+def cmd_queue(args) -> int:
+    result = heavy_lock.queue_status(args.lane)
+    print(json.dumps(result, indent=2) if args.json else heavy_lock.format_queue(result))
+    return 0
+
+
 def cmd_gc(args) -> int:
     result = records.gc(apply=args.apply)
     print(json.dumps(result, indent=2))
@@ -899,10 +922,42 @@ def cmd_gc(args) -> int:
     return 0
 
 
+def _owner_key(name) -> str:
+    return " ".join(str(name or "").split()).casefold()
+
+
+def foreign_entries(entries: list[dict], caller: str | None) -> list[tuple[dict, str]]:
+    """Entries whose session record names an owner other than `caller`.
+    An entry with no record (or a record without an owner) is not foreign.
+    An unknown caller matches no recorded owner."""
+    out = []
+    for entry in entries:
+        instance = entry.get("instance")
+        record = records.load(instance) if instance and instance != "unknown" else None
+        owner = (record or {}).get("owner")
+        if owner and _owner_key(owner) != _owner_key(caller):
+            out.append((entry, owner))
+    return out
+
+
 def cmd_teardown(args) -> int:
+    def log(message):
+        print(message, file=sys.stderr)
     registry = Registry(args.registry)
-    unresolved = resolve_pending(registry, log=lambda m: print(m, file=sys.stderr))
-    result = stop_owned(registry.entries(), log=lambda m: print(m, file=sys.stderr))
+    caller = args.owner or os.environ.get("AGENT_NAME")
+    entries = registry.entries()
+    foreign = foreign_entries(entries + registry.pending(), caller)
+    if foreign:
+        owners = sorted({owner for _, owner in foreign})
+        if not args.force_owner or not args.force_owner.strip():
+            log(f"teardown refused: {args.registry} belongs to {', '.join(owners)}, "
+                f"caller is {caller or 'unknown (set --owner or AGENT_NAME)'}; "
+                "pass --force-owner REASON to stop another owner's run")
+            return 2
+        log(f"teardown --force-owner by {caller or 'unknown'} over {', '.join(owners)}: "
+            f"{args.force_owner.strip()}")
+    unresolved = resolve_pending(registry, log=log)
+    result = stop_owned(registry.entries(), log=log)
     print(f"teardown: stopped {result['stopped']} pids ({result['gone']} already exited, "
           f"{result['reused']} reused, {len(result['running'])} still running, "
           f"{len(unresolved)} unresolved launches)")
@@ -920,6 +975,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--wait", type=float, default=3600)
     r.add_argument("--poll", type=float, default=10)
     r.add_argument("--lane", choices=heavy_lock.LANES, default="mesen")
+    r.add_argument("--max-run", type=float, metavar="SEC",
+                   help=f"raise the mesen run cap ({heavy_lock.MESEN_RUN_CAP}s); logged")
     r.add_argument("command", nargs=argparse.REMAINDER)
     g = sub.add_parser("register")
     g.add_argument("--registry", required=True)
@@ -928,6 +985,9 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--timeout", type=float, default=30)
     t = sub.add_parser("teardown")
     t.add_argument("--registry", required=True)
+    t.add_argument("--owner", help="Caller's owner name (default $AGENT_NAME)")
+    t.add_argument("--force-owner", metavar="REASON",
+                   help="Stop a run recorded under another owner; REASON is logged")
     ls = sub.add_parser("list", help="Active sessions plus those started in the last --hours")
     ls.add_argument("--hours", type=float, default=24)
     ls.add_argument("--json", action="store_true")
@@ -938,11 +998,14 @@ def main(argv: list[str] | None = None) -> int:
     bookmark.add_argument("name")
     bookmark.add_argument("--provenance", choices=evidence.PROVENANCE, default="unknown")
     bookmark.add_argument("--rom", type=Path, help="Verify the live ROM hash against this local ROM file")
+    q = sub.add_parser("queue", help="Lane holders and the waiting line, in order")
+    q.add_argument("--lane", choices=heavy_lock.LANES, default="mesen")
+    q.add_argument("--json", action="store_true")
     gc = sub.add_parser("gc", help="Find stale Mesen status/socket files and orphaned session records")
     gc.add_argument("--apply", action="store_true")
     args = ap.parse_args(argv)
     return {"run": cmd_run, "register": cmd_register, "teardown": cmd_teardown,
-            "list": cmd_list, "gc": cmd_gc, "progress": cmd_progress, "bookmark": cmd_bookmark}[args.cmd](args)
+            "list": cmd_list, "gc": cmd_gc, "queue": cmd_queue, "progress": cmd_progress, "bookmark": cmd_bookmark}[args.cmd](args)
 
 
 if __name__ == "__main__":

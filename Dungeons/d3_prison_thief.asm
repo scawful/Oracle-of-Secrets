@@ -1,7 +1,7 @@
 ; The approved cellmate uses the vanilla thief art, standing beside the recessed bench.
 ; Only this staged C4 actor speaks the hint; ordinary thieves keep their AI.
 ; Bank $73 does not mirror LowRAM, so Dispatch and Main bind DB=$00 explicitly.
-if !ENABLE_D3_PRISON_SEQUENCE == 1 && !DISABLE_SPRITES == 0
+if !DISABLE_SPRITES == 0
 
 !D3Prison_ThiefMarker = $D3
 !D3Prison_ThiefMarker2 = $65
