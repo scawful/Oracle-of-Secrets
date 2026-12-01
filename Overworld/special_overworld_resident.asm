@@ -52,6 +52,15 @@ endif
 endif
 assert (!LYRA_CURRENT_MAP16_DEFINITIONS&$7FFFFF) == $3D8000, "Resident fallback dictionary differs from this engine"
 
+!_RES_PARENT #= !LYRA_CURRENT_TABLE_parent|$800000
+!_RES_SIZE   #= !LYRA_CURRENT_TABLE_area_size|$800000
+!_RES_DIR    #= !LYRA_CURRENT_RESIDENT_DIRECTORY|$800000
+if defined("LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY")
+if !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY != 0
+!_RES_OVL_DIR #= !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY|$800000
+endif
+endif
+
 ; Every hook enters M16/X16. Preserve X/Y/DBR/D and all caller flags except
 ; loaded-word N/Z. Capture the native word before classification, so every
 ; refused lookup retains its original operand. Use DP0 and binary arithmetic
@@ -93,25 +102,26 @@ endif
     RTL
 endif
 ?special:
-    PHP : PHD : PEA.w $0000 : PLD : CLD
 if <full> == 1
+    JML ?fast|$800000
+?fast:
+    PHP : PHD : PEA.w $0000 : PLD : CLD
     LDA.w <old>, Y
-else
-    LDA.l <old>, X
-endif
     PHA : PHX : PHY
     LDA.w #<quadrant> : PHA
     JSR <source>
     BCC ?restore
     STA $07,S
 ?restore:
-if <full> == 1
     PLA : PLY : PLX : PLA : PLD : PLP
     PHA : PLA
     STA.l <destination>, X
     RTL
 else
-    JMP.w Lyra_ResidentStripeRestore
+    PHP : PHD
+    LDA.l <old>, X : PHA
+    LDA.w #<quadrant>
+    JML <source>Tail|$800000
 endif
 <name>_End:
 endmacro
@@ -119,6 +129,23 @@ endmacro
 pushpc
 org !LYRA_CURRENT_RESIDENT_CODE_BASE
 Lyra_ResidentAtlasCodeStart:
+Lyra_ResidentHorizontalWordTail:
+    PEA.w $0000 : PLD : CLD
+    PHX : PHY : PHA
+    JSR Lyra_ResidentHorizontalWord
+    BRA Lyra_ResidentStripeFinish
+Lyra_ResidentVerticalWordTail:
+    PEA.w $0000 : PLD : CLD
+    PHX : PHY : PHA
+    JSR Lyra_ResidentVerticalWord
+    BRA Lyra_ResidentStripeFinish
+Lyra_ResidentMutableWordTail:
+    PEA.w $0000 : PLD : CLD
+    PHX : PHY : PHA
+    JSR Lyra_ResidentMutableWord
+Lyra_ResidentStripeFinish:
+    BCC Lyra_ResidentStripeRestore
+    STA $07,S
 Lyra_ResidentStripeRestore:
     PLA : PLY : PLX : PLA : PLD : PLP
     PHA : PLA
@@ -148,34 +175,47 @@ if !ENABLE_SKY_OVERWORLD_ROUTE == 1
     LDA.b $04 : CMP.w #$2000 : BEQ .foreground
     ; The full renderer also builds BG1 from $7E4000. Its temporary $8A
     ; identifies the overlay, while ZS retains the actual host at $7EC213.
-    CMP.w #$4000 : BNE .native
-    LDA.b $06 : AND.w #$00FF : CMP.w #$007E : BNE .native
-    LDA.b $1B : AND.w #$00FF : BNE .native
+    CMP.w #$4000 : BNE .native_near
+    LDA.b $06 : AND.w #$00FF : CMP.w #$007E : BNE .native_near
+    LDA.b $1B : AND.w #$00FF : BNE .native_near
     LDA.b $8A : CMP.w #!SKY_CLOUD_OVERLAY : BEQ .overlay
-    CMP.w #$009F : BNE .native
+    CMP.w #$009F : BNE .native_near
 .overlay:
     LDA $05,S : ORA $03,S : TAY
-    TYA : CMP.w #(!LYRA_CURRENT_RESIDENT_TILE16_COUNT*8) : BCS .native
+    TYA : CMP.w #(!LYRA_CURRENT_RESIDENT_TILE16_COUNT*8) : BCS .native_near
 if defined("LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY")
 if !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY != 0
     JMP Lyra_ResidentOverlayLookup
 endif
 endif
+.native_near:
     CLC : RTS
 .foreground:
 else
     LDA.b $04 : CMP.w #$2000 : BNE .native
 endif
     LDA.b $06 : AND.w #$00FF : CMP.w #$007E : BNE .native
+    LDA $05,S : ORA $03,S : CMP.w #(!LYRA_CURRENT_RESIDENT_TILE16_COUNT*8) : BCS .native
+    TAY                                ; Y = validated Tile16*8 + quadrant*2
+    ; Fast-path Small 32x32 pages (area_size == 0, e.g. Lyra Sea $A4): skip BufferDelta & quadrant math!
+    LDA.b $8A
+    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native
+    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native
+    TAX
+    LDA.l !_RES_SIZE, X : AND.w #$00FF : BNE .multi_quad
+    LDA.l !_RES_PARENT, X : AND.w #$00FF
+    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native
+    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native
+    JMP Lyra_ResidentPageLookup
+.multi_quad:
     LDA.b $86 : ASL : JSR Lyra_ResidentBufferDelta
     CLC : ADC.b $84 : SEC : SBC.w #$0410 : AND.w #$1FFF
-    PHA
-    LDA $07,S : ORA $05,S : TAY
-    PLA
-    JSR Lyra_ResidentLookup
-    RTS
+    JSR Lyra_ResidentPhysicalPage
+    BCS .page_ok
 .native:
     CLC : RTS
+.page_ok:
+    JMP Lyra_ResidentPageLookup
 Lyra_ResidentFullWord_End:
 
 Lyra_ResidentHorizontalWord:
@@ -186,7 +226,7 @@ Lyra_ResidentHorizontalWord:
     XBA : LSR : LSR
     CLC : ADC.b $84 : PHA
     LDA.w $0416 : AND.w #$0002 : TAX
-    LDA.l Lyra_ResidentHorizontalOffsets, X
+    LDA.l Lyra_ResidentHorizontalOffsets|$800000, X
     EOR.w #$FFFF : INC : CLC : ADC $01,S
     STA $01,S : PLA
     CMP.w #$2000 : BCS .native
@@ -206,7 +246,7 @@ Lyra_ResidentVerticalWord:
     LDA.b $86 : ASL : JSR Lyra_ResidentBufferDelta
     CLC : ADC.b $84 : PHA
     LDA.w $0416 : AND.w #$0004 : LSR : TAX
-    LDA.l Lyra_ResidentVerticalOffsets, X
+    LDA.l Lyra_ResidentVerticalOffsets|$800000, X
     EOR.w #$FFFF : INC : CLC : ADC $01,S
     STA $01,S : PLA
     CMP.w #$2000 : BCS .native
@@ -253,14 +293,18 @@ Lyra_ResidentPhysicalPage:
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native_source
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native_source
     TAX
-    LDA.l !LYRA_CURRENT_TABLE_parent, X : AND.w #$00FF
+    LDA.l !_RES_PARENT, X : AND.w #$00FF
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native_source
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native_source
     PHA
-    LDA.l !LYRA_CURRENT_TABLE_area_size, X : AND.w #$00FF
+    LDA.l !_RES_SIZE, X : AND.w #$00FF
+    BNE .sized
+    PLA : PLX                          ; Small 32x32: parent already validated
+    SEC : RTS
+.sized:
     CMP.w #$0004 : BCS .native_parent
     ASL : TAX
-    LDA.l Lyra_ResidentQuadrantMasks, X : PHA
+    LDA.l Lyra_ResidentQuadrantMasks|$800000, X : PHA
     LDA $05,S : AND.w #$1000 : XBA : LSR : PHA
     LDA $07,S : AND.w #$0040 : BEQ .qx0
     LDA.w #$0001
@@ -283,6 +327,8 @@ Lyra_ResidentPhysicalPage_End:
 if defined("SPECIAL_OVERWORLD_SEMANTIC_ENABLED")
 if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
 Lyra_ResidentPhysicalPageLong:
+    JML .fast|$800000
+.fast:
     JSR Lyra_ResidentPhysicalPage
     RTL
 endif
@@ -312,72 +358,73 @@ Lyra_ResidentOverlayLookup:
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native
     SEC : SBC.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST
-    ASL : ASL : ASL : ASL : TAX
+    ASL #4 : TAX
     LDA.b $8A : CMP.w #!SKY_CLOUD_OVERLAY : BEQ .selected_context
     TXA : CLC : ADC.w #$0008 : TAX
 .selected_context:
-    LDA.l !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY+7, X : AND.w #$00FF
-    BEQ .native
-    LDA.b $00 : PHA
-    LDA.b $02 : PHA
-    LDA.l !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY+3, X : PHA
-    LDA.l !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY+5, X : AND.w #$00FF : PHA
-    LDA.l !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY+7, X : AND.w #$00FF : PHA
-    LDA.l !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY, X : STA.b $00
-    LDA.l !LYRA_CURRENT_RESIDENT_OVERLAY_DIRECTORY+2, X : AND.w #$00FF : STA.b $02
-    BRA Lyra_ResidentIndexedLookup
+    LDA.l !_RES_OVL_DIR+7, X : AND.w #$00FF : BNE .has_rows
 .native:
+    CLC : RTS
+.has_rows:
+    LDA.b $00 : PHA : LDA.b $02 : PHA
+    LDA.l !_RES_OVL_DIR, X : STA.b $00
+    LDA.l !_RES_OVL_DIR+2, X : AND.w #$00FF : ORA.w #$0080 : STA.b $02
+    JSR Lyra_ResidentIndexToRow : BCC .miss
+    STA.b $00
+    LDA.l !_RES_OVL_DIR+7, X : AND.w #$00FF : CMP.b $00 : BCC .miss
+    LDA.b $00 : ASL #3 : STA.b $00
+    TYA : AND.w #$0006 : ORA.b $00 : TAY
+    LDA.l !_RES_OVL_DIR+3, X : STA.b $00
+    LDA.l !_RES_OVL_DIR+5, X : AND.w #$00FF : ORA.w #$0080 : STA.b $02
+    LDA.b [$00], Y : TAX
+    PLA : STA.b $02 : PLA : STA.b $00
+    TXA : SEC : RTS
+.miss:
+    PLA : STA.b $02 : PLA : STA.b $00
     CLC : RTS
 endif
 endif
 
+; Fast terrain-directory lookup (FastROM + lazy wordPtr load + zero SEP/REP).
+; In: A = physical page, Y = validated Tile16*8 + quadrant*2. Out: C=1 + A=word, or C=0.
 Lyra_ResidentPageLookup:
-    SEC : SBC.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : ASL : ASL : ASL : TAX
-    ; Sparse directories include untouched native pages. A zero row count is
-    ; an explicit fallback and must be checked before a null pointer is read.
-    LDA.l !LYRA_CURRENT_RESIDENT_DIRECTORY+7, X : AND.w #$00FF
-    BNE .selected
-    CLC : RTS
-.selected:
-    LDA.b $00 : PHA
-    LDA.b $02 : PHA
-    LDA.l !LYRA_CURRENT_RESIDENT_DIRECTORY+3, X : PHA
-    LDA.l !LYRA_CURRENT_RESIDENT_DIRECTORY+5, X : AND.w #$00FF : PHA
-    LDA.l !LYRA_CURRENT_RESIDENT_DIRECTORY+7, X : AND.w #$00FF : PHA
-    LDA.l !LYRA_CURRENT_RESIDENT_DIRECTORY, X : STA.b $00
-    LDA.l !LYRA_CURRENT_RESIDENT_DIRECTORY+2, X : AND.w #$00FF : STA.b $02
-Lyra_ResidentIndexedLookup:
-    TYA : AND.w #$0006 : PHA
-    TYA : LSR : LSR : LSR : PHA
-    TYA : XBA : AND.w #$00FF : TAY
-    SEP #$20
-    LDA.b [$00], Y
-    REP #$20
-    AND.w #$00FF : BEQ .missing_index
-    CMP.w #$0081 : BCS .missing_index
-    DEC : ASL : ASL : ASL : ASL : ASL
-    CLC : ADC.w #$0080 : PHA
-    LDA $03,S : AND.w #$001F : CLC : ADC $01,S : TAY
-    PLA
-    SEP #$20
-    LDA.b [$00], Y
-    REP #$20
-    AND.w #$00FF : BEQ .missing_index
-    CMP $05,S : BEQ .row_valid
-    BCS .missing_index
-.row_valid:
-    ASL : ASL : ASL : CLC : ADC $03,S : TAY
-    LDA $09,S : STA.b $00
-    LDA $07,S : STA.b $02
+    SEC : SBC.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : ASL #3 : TAX
+    ; Untouched native pages (row count 0) return immediately with 0 stack writes.
+    LDA.l !_RES_DIR+7, X : AND.w #$00FF : BEQ .native
+    LDA.b $00 : PHA : LDA.b $02 : PHA
+    LDA.l !_RES_DIR, X : STA.b $00
+    LDA.l !_RES_DIR+2, X : AND.w #$00FF : ORA.w #$0080 : STA.b $02
+    JSR Lyra_ResidentIndexToRow : BCC .miss
+    STA.b $00                          ; $00 = row_id (indexPtr no longer needed)
+    LDA.l !_RES_DIR+7, X : AND.w #$00FF : CMP.b $00 : BCC .miss
+    LDA.b $00 : ASL #3 : STA.b $00     ; row_id * 8
+    TYA : AND.w #$0006 : ORA.b $00 : TAY ; row_id * 8 + quad * 2
+    LDA.l !_RES_DIR+3, X : STA.b $00
+    LDA.l !_RES_DIR+5, X : AND.w #$00FF : ORA.w #$0080 : STA.b $02
     LDA.b [$00], Y : TAX
-    PLA : PLA : PLA : PLA : PLA
-    PLA : STA.b $02
-    PLA : STA.b $00
+    PLA : STA.b $02 : PLA : STA.b $00
     TXA : SEC : RTS
-.missing_index:
-    PLA : PLA : PLA : PLA : PLA
-    PLA : STA.b $02
-    PLA : STA.b $00
+.miss:
+    PLA : STA.b $02 : PLA : STA.b $00
+.native:
+    CLC : RTS
+
+; Shared two-level block->row index lookup.
+; In: [$00] = FastROM index table, Y = origY (Tile16*8 + quad*2).
+; Out: C=1, A = nonzero row_id (1..255), Y = origY; or C=0 on miss. Preserves X.
+Lyra_ResidentIndexToRow:
+    PHY                                ; 1,S = origY
+    TYA : XBA : AND.w #$00FF : TAY
+    LDA.b [$00], Y : AND.w #$00FF : BEQ .miss
+    CMP.w #$0081 : BCS .miss
+    DEC : ASL #5 : CLC : ADC.w #$0080 : PHA
+    LDA $03,S : LSR #3 : AND.w #$001F : CLC : ADC $01,S : TAY
+    PLA
+    LDA.b [$00], Y : AND.w #$00FF : BEQ .miss
+    PLY
+    SEC : RTS
+.miss:
+    PLY
     CLC : RTS
 Lyra_ResidentLookup_End:
 
@@ -389,10 +436,12 @@ Lyra_ResidentLookup_End:
 ; Preserve X, D, DBR and P except C/N/Z; no caller scratch survives changed.
 ; The caller owns bounds validation, just as the mutable renderer does.
 Lyra_ResidentReadTerrainWord:
+    JML .fast|$800000
+.fast:
     PHP : PHD : PEA.w $0000 : PLD : CLD
     PHY : PHX
     LDA.w #$0000 : PHA                 ; explicit-row result
-    TYX : LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS, X : PHA
+    TYX : LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS|$800000, X : PHA
     LDA $05,S                         ; terrain offset
     JSR Lyra_ResidentLookup
     BCC .fallback
