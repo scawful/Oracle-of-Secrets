@@ -973,7 +973,10 @@ def forest_sword_minish(runtime, state, live, atlas, remaining_frames):
             index = cursor - walked - len(BRIDGE_CROSS)
             if index < len(SWORD_POINTS):
                 x, y = SWORD_POINTS[index]
-                move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": 3, "scope": FOREST},
+                # Minish steps overshoot a 3 px box near the east stump; stage 4
+                # lines up the stump row with 1-frame pulses, so 6 px is enough.
+                tolerance = 6 if index == len(SWORD_POINTS) - 1 else 3
+                move = walk({"kind": "waypoint", "x": x, "y": y, "tolerance": tolerance, "scope": FOREST},
                             "Walk to the sword.")
                 if move.get("status") != "reached":
                     return move
@@ -986,6 +989,10 @@ def forest_sword_minish(runtime, state, live, atlas, remaining_frames):
             if not settled(state):
                 return hold("neutral", "sword_settle", 600, "The pickup is playing.", "Regain control.", 12) \
                     or blocked("forest_sword_pickup_did_not_settle")
+            # The item-raise pose reads as settled ~80 frames before its message opens.
+            pick = hold("neutral", "sword_after", 240, "The pickup is playing.", "Regain control.", 12)
+            if pick:
+                return pick
         elif stage == 4:  # grow on the east stump
             # The rim hop onto the stump only fires near y $76C; the 3 px sword
             # waypoint tolerance can leave Link at $76F, where he slides under it.
@@ -995,9 +1002,11 @@ def forest_sword_minish(runtime, state, live, atlas, remaining_frames):
                 if tries >= 12:
                     return blocked("forest_sword_east_stump_alignment_failed")
                 live["grow_align"] = tries + 1
+                # A 1-frame tap does not move Minish Link; 2 frames move ~2-3 px.
+                gap = abs(state["y"] - SWORD_POINTS[-1][1])
                 return control("up" if state["y"] > SWORD_POINTS[-1][1] else "down",
                                "approach the Forest sword", "Line up with the east stump.",
-                               "Reach the stump's row.", 1, 2)
+                               "Reach the stump's row.", 2 if gap >= 2 else 1, 2)
             if runtime.u8(FORM) != ABYSS_FORM or not settled(state):
                 return (hold("right", "grow_push", 160, "Step onto the east stump.", "Grow back.", 2)
                         or hold("neutral", "grow_wait", 240, "Stand still on the stump.", "Grow back.", 12)
