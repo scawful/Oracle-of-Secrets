@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 206,
+    "expanded": 208,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -943,7 +943,7 @@
     {
       "bank": "expanded",
       "id": 187,
-      "text": "Those witches got you too?[2]The Mask Salesman will know[3]a song for curses like that."
+      "text": "Those witches got you too?[2]The Mask Salesman will know[3]a song for curses like that.[K][V]When you're yourself again,[V]come back. I'll have a[V]tune waiting for you."
     },
     {
       "bank": "expanded",
@@ -1034,6 +1034,16 @@
       "bank": "expanded",
       "id": 205,
       "text": "Suit yourself.[K]"
+    },
+    {
+      "bank": "expanded",
+      "id": 206,
+      "text": "That horse won't trust a[2]stranger. Only the ranch[3]song settles her down."
+    },
+    {
+      "bank": "expanded",
+      "id": 207,
+      "text": "Ho hum... My girl's been a[2]Cucco for weeks. The[3]horses miss her singing."
     }
   ],
   "version": 1
