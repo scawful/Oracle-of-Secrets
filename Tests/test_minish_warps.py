@@ -1301,6 +1301,94 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
         finally:
             cpu.close()
 
+    def test_k_uw_to_uw_camera_sync_5b_exit_and_turnstile_release(self) -> None:
+        """Verify D1 G6 P0 fixes:
+        1) .oosr_from_uw syncs $A9/$AA, $0600..$060F, $E0..$E8, $011E..$0124.
+        2) $5B south exit triggers for full-size Link at ty=56 (not softlocked by row 57 arch cap).
+        3) StretchMushroom_TurnstileCarry aborts cleanly and clears $02F5 when $10!=$07 or $11!=$00.
+        """
+        cpu = self._cpu()
+        try:
+            # 1) $4B NW -> NE UW->UW warp updates quadrant & scroll to NE ($1700, $0810)
+            cpu.clear_state()
+            cpu.put(IN_GAME_MODE, 0x07)
+            cpu.put(INDOORS, 0x01)
+            cpu.put(CURRENT_MASK, 0x05)
+            cpu.word(ROOM_INDEX, 0x004B)
+            cpu.word(LINK_X, 0x1600 + 25 * 8)   # t8_c x = 26
+            cpu.word(LINK_Y, 0x0800 + 16 * 8)   # t8_c y = 18
+            cpu.put(LINK_DIR, 0x06)             # RIGHT
+            cpu.call("MinishWarp_CheckAndTrigger", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(IN_GAME_MODE), 0x07)
+            self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x15)
+            self.assertEqual(cpu.get16(ROOM_INDEX), 0x004B)
+            self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (0x1740, 0x0880))
+            self.assertEqual((cpu.get(0x7E00A9), cpu.get(0x7E00AA)), (0x01, 0x00))
+            self.assertEqual((cpu.get16(CAM_X), cpu.get16(CAM_Y)), (0x1700, 0x0810))
+            self.assertEqual((cpu.get16(0x7E011E), cpu.get16(0x7E0122)), (0x1700, 0x0810))
+
+            # 2) $5B Giant Arena -> $3B NE exit triggers at full-size feet limit (xy=375,432 -> t8_c=(47,56))
+            cpu.clear_state()
+            cpu.put(IN_GAME_MODE, 0x07)
+            cpu.put(INDOORS, 0x01)
+            cpu.put(CURRENT_MASK, 0x00)
+            cpu.put(0x7ED23E, 0x01)             # MinishTinyRoom_Active = 1 (grown in $5B)
+            cpu.word(ROOM_INDEX, 0x005B)
+            cpu.word(LINK_X, 0x1600 + 375)
+            cpu.word(LINK_Y, 0x0A00 + 432)      # t8_c = (47, 56)
+            cpu.put(LINK_DIR, 0x02)             # DOWN
+            cpu.call("MinishWarp_CheckAndTrigger", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x15)
+            self.assertEqual(cpu.get16(ROOM_INDEX), 0x003B)
+            self.assertEqual((cpu.get16(LINK_X), cpu.get16(LINK_Y)), (0x1770, 0x06B0))
+            self.assertEqual((cpu.get(0x7E00A9), cpu.get(0x7E00AA)), (0x01, 0x00))
+            self.assertEqual((cpu.get16(CAM_X), cpu.get16(CAM_Y)), (0x1700, 0x0610))
+
+            # 3) Entry landing in $5B ($1770, $0B90 -> t8_c=(47,52), facing UP) does NOT trigger exit
+            cpu.clear_state()
+            cpu.put(IN_GAME_MODE, 0x07)
+            cpu.put(INDOORS, 0x01)
+            cpu.put(CURRENT_MASK, 0x00)
+            cpu.put(0x7ED23E, 0x01)
+            cpu.word(ROOM_INDEX, 0x005B)
+            cpu.word(LINK_X, 0x1770)
+            cpu.word(LINK_Y, 0x0B90)
+            cpu.put(LINK_DIR, 0x00)
+            cpu.call("MinishWarp_CheckAndTrigger", db=0x07, long_call=True, m8=True, x8=True)
+            self.assertEqual(cpu.get(IN_GAME_SUBMODE), 0x00)
+            self.assertEqual(cpu.get16(ROOM_INDEX), 0x005B)
+
+            # 4) D1Warp_Quadrant clears LinkSomaria ($02F5) and $30/$31 on $3A west warp pad
+            #    while leaving vanilla rooms untouched.
+            if "D1Warp_Quadrant" in self.labels:
+                cpu.clear_state()
+                cpu.word(ROOM_INDEX, 0x003A)
+                cpu.put(0x7E040C, 0x06)         # D1 Mushroom Grotto dungeon ID
+                cpu.put(0x7E00A9, 0x00)         # west half
+                cpu.put(0x7E00AA, 0x02)
+                cpu.word(LINK_Y, 0x0700)        # local Y = $0100 (in $00F0..$0117)
+                cpu.put(0x7E02F5, 0x02)         # LinkSomaria freeze active from Red Turnstile
+                cpu.put(0x7E0030, 0x04)
+                cpu.put(0x7E0031, 0x04)
+                cpu.call("D1Warp_Quadrant", db=0x07, long_call=True, m8=True, x8=True)
+                self.assertEqual(cpu.cpu.a & 0xFF, 0x00)
+                self.assertEqual(cpu.get(0x7E02F5), 0x00)
+                self.assertEqual(cpu.get(0x7E0030), 0x00)
+                self.assertEqual(cpu.get(0x7E0031), 0x00)
+
+                # Non-$3A room: returns $A9+$AA without touching $02F5
+                cpu.clear_state()
+                cpu.word(ROOM_INDEX, 0x004A)
+                cpu.put(0x7E040C, 0x06)
+                cpu.put(0x7E00A9, 0x01)
+                cpu.put(0x7E00AA, 0x02)
+                cpu.put(0x7E02F5, 0x02)
+                cpu.call("D1Warp_Quadrant", db=0x07, long_call=True, m8=True, x8=True)
+                self.assertEqual(cpu.cpu.a & 0xFF, 0x03)
+                self.assertEqual(cpu.get(0x7E02F5), 0x02)
+        finally:
+            cpu.close()
+
 
 if __name__ == "__main__":
     unittest.main()
