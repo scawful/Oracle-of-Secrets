@@ -1387,13 +1387,15 @@ Manta_DrawPuffsPass:
     LDA.l Manta_PuffMask, X : AND.b $0F : BEQ .next
     LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRA .next : +
 
-    ; Render all 6 armor puffs as clean white/sky-blue SP-3 cumulus behind Link ($17).
+    ; Render all 6 armor puffs as clean white/sky-blue SP-3 cumulus at OBJ prio 2 ($27/$67):
+    ; Region-B puffs still layer strictly behind Link via SNES OAM index order, while
+    ; Region-A puffs never punch a prio-1 BG2 hole through Link if his sword/body clips them.
     ; Armor tell ("pull these with the Gust Jar"): the puffs pulse A/B and each
     ; shimmers (mirrors, same SP-3 colours) 6 of every 64 frames, one after
     ; another round her. (SP-5 is the room's vanilla green/red row: never here.)
-    LDA.b #$17 : STA.b $0C
+    LDA.b #$27 : STA.b $0C
     TYA : ASL #3 : ADC.b $1A : AND.b #$3F : CMP.b #$06 : BCS +
-      LDA.b #$57 : STA.b $0C
+      LDA.b #$67 : STA.b $0C
     +
     TYX
     LDA.l Manta_PuffMode, X : CMP.b #$01 : BNE .not_pulled
