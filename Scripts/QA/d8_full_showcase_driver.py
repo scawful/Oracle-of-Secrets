@@ -82,6 +82,14 @@ ADDR_GUST_STATE = 0x7E0273
 ADDR_SHUTTER = 0x7E0468
 ADDR_SWITCH_FLAG = 0x7E0642
 ADDR_BGSET1 = 0x7E0AA1
+ADDR_IRQ_THREAD = 0x7E012A
+ADDR_INT_SUBSUB = 0x7E0200
+ADDR_POLY_1F00 = 0x7E1F00
+ADDR_POLY_1F0C = 0x7E1F0C
+ADDR_HUD_CACHE_CUR_HP = 0x7EC9C2
+ADDR_HUD_CACHE_KEYS = 0x7EC9CB
+ADDR_SRAM_MAX_HP = 0x7EF36C
+ADDR_SRAM_CUR_HP = 0x7EF36D
 
 ADDR_SPR_YL = 0x7E0D00
 ADDR_SPR_XL = 0x7E0D10
@@ -1454,6 +1462,26 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
     ctx.milestone("ending_lyra_sea_korl", "Lyra Sea KoRL sailing freely after Farore merge")
     ctx.step("", 16, step_size=4)
 
+    # Verify live OW $A4 HUD refresh + Polyhedral IRQ thread cleanup (#62)
+    hud_irq = {
+        "int_subsub_0200": ctx.s.r8(ADDR_INT_SUBSUB),
+        "irq_thread_012a": ctx.s.r8(ADDR_IRQ_THREAD),
+        "poly_1f00": ctx.s.r8(ADDR_POLY_1F00),
+        "poly_1f0c": ctx.s.r8(ADDR_POLY_1F0C),
+        "sram_max_hp": ctx.s.r8(ADDR_SRAM_MAX_HP),
+        "sram_cur_hp": ctx.s.r8(ADDR_SRAM_CUR_HP),
+        "hud_cache_cur_hp": ctx.s.r8(ADDR_HUD_CACHE_CUR_HP),
+        "hud_cache_keys": ctx.s.r8(ADDR_HUD_CACHE_KEYS),
+    }
+    sd_runner.require(hud_irq["int_subsub_0200"] == 0, f"OW $A4 HUD frozen: $0200={hud_irq['int_subsub_0200']}")
+    sd_runner.require(hud_irq["irq_thread_012a"] == 0, f"OW $A4 leaked IRQ thread: $012A={hud_irq['irq_thread_012a']}")
+    sd_runner.require(hud_irq["poly_1f00"] == 0 and hud_irq["poly_1f0c"] == 0, f"OW $A4 leaked poly flags: {hud_irq}")
+    sd_runner.require(
+        hud_irq["sram_cur_hp"] == hud_irq["sram_max_hp"] and hud_irq["hud_cache_cur_hp"] == hud_irq["sram_max_hp"],
+        f"OW $A4 hearts not refilled on HUD: {hud_irq}",
+    )
+    sd_runner.require(hud_irq["hud_cache_keys"] == 0xFF, f"OW $A4 dungeon key stuck on HUD: {hud_irq}")
+
     black_frames = (
         (a4_first_bright_emu - plunge_fadeout_emu)
         if (a4_first_bright_emu is not None and plunge_fadeout_emu is not None)
@@ -1475,6 +1503,7 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
         "post_release_mounted": ctx.s.r8(ADDR_KORL_MOUNTED),
         "arrive_stage_end": read_arrive_state(ctx.s)["stage"],
     }
+    report["a4_hud_and_irq"] = hud_irq
     report["final_area"] = f"${ctx.s.r8(ADDR_AREA):02X}"
     report["final_crystals"] = f"${ctx.s.r8(0x7EF37A):02X}"
     report["loomi_drop_tmr_end"] = ctx.s.r8(0x7ED48B)
