@@ -34,3 +34,22 @@ EstateDoor_StraightStep:
 .mirror
   dw $0000, $4000, $0000, $4000, $0000, $4000
 }
+
+; Grand exit origin for the 10x6 kit frame (JSL from EstateDoor_GrandExit; Bank $45 is full).
+; Entry M=16, X=16, $08 = vanilla obj2656 tilemap offset. Exit $08 moved down 2 rows
+; (skips vanilla rows 0..1), or 4 rows for D3 Kalyxo castle ($92 main, $93 halls) so the
+; pillar tops meet the bottom wall's top edge (scawful 2026-12-01: "pull those forward").
+; Preserves X/Y.
+EstateDoor_GrandExitOrigin:
+{
+  LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
+  PHX : PHY
+  SEP #$30 : JSL WallSel_GetSyncStyle : REP #$30
+  PLY : PLX
+  AND.w #$00FF : CMP.w #$0092 : BEQ .drop
+  CMP.w #$0093 : BNE .done
+.drop
+  LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
+.done
+  RTL
+}

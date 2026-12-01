@@ -1007,20 +1007,23 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     c_crw = with_cracks_we(c_sw)
     c_cre = [[None if t is None else d6b._hflip_tile(t) for t in reversed(row)] for row in c_crw]
 
+    # Doors draw on the lavender wall row (Pal 5), not the tan Pal 2 row (scawful 2026-12-01:
+    # "door palette all wrong"); same row the throne $059 frames already use.
+    D3_CASTLE_DOOR_PAL = 5
     c_stamps_raw: dict[str, tuple[list[list[Tile8 | None]], int]] = {
-        "Passage_N": (_make_passage(c_kn, {(3, 2), (3, 3)}, {(2, 2), (2, 3)}), 2),  # type: ignore[arg-type]
-        "Passage_S": (_make_passage(c_ks, {(0, 2), (0, 3)}, {(1, 2), (1, 3)}), 2),  # type: ignore[arg-type]
-        "Passage_W": (_make_passage(c_kw, {(2, 3), (3, 3)}, {(2, 2), (3, 2)}), 2),  # type: ignore[arg-type]
-        "Passage_E": (_make_passage(c_ke, {(2, 0), (3, 0)}, {(2, 1), (3, 1)}), 2),  # type: ignore[arg-type]
-        "Key_W": (c_kw, 2), "Key_E": (c_ke, 2),
-        "Bigkey_N": (_insert_2x2(c_kn, c_bigkey, 2, 2), 2),  # type: ignore[arg-type]
-        "Shutter_N": (_insert_2x2(c_kn, c_shut_ns, 2, 2), 2),  # type: ignore[arg-type]
-        "Shutter_S": (_insert_2x2(c_ks, c_shut_ns, 0, 2), 2),  # type: ignore[arg-type]
-        "Shutter_W": (_insert_2x2(c_kw, c_shut_we, 2, 2), 2),  # type: ignore[arg-type]
-        "Shutter_E": (_insert_2x2(c_ke, c_shut_we, 2, 0), 2),  # type: ignore[arg-type]
-        "StairUp_N": (c_stn, 2),  # type: ignore[dict-item]
-        "StairDown_N": (c_std, 2),  # type: ignore[dict-item]
-        "Grandexit_S": (_quant_mc01_grandexit(mc01), 2),
+        "Passage_N": (_make_passage(c_kn, {(3, 2), (3, 3)}, {(2, 2), (2, 3)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Passage_S": (_make_passage(c_ks, {(0, 2), (0, 3)}, {(1, 2), (1, 3)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Passage_W": (_make_passage(c_kw, {(2, 3), (3, 3)}, {(2, 2), (3, 2)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Passage_E": (_make_passage(c_ke, {(2, 0), (3, 0)}, {(2, 1), (3, 1)}), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Key_W": (c_kw, D3_CASTLE_DOOR_PAL), "Key_E": (c_ke, D3_CASTLE_DOOR_PAL),
+        "Bigkey_N": (_insert_2x2(c_kn, c_bigkey, 2, 2), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Shutter_N": (_insert_2x2(c_kn, c_shut_ns, 2, 2), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Shutter_S": (_insert_2x2(c_ks, c_shut_ns, 0, 2), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Shutter_W": (_insert_2x2(c_kw, c_shut_we, 2, 2), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "Shutter_E": (_insert_2x2(c_ke, c_shut_we, 2, 0), D3_CASTLE_DOOR_PAL),  # type: ignore[arg-type]
+        "StairUp_N": (c_stn, D3_CASTLE_DOOR_PAL),  # type: ignore[dict-item]
+        "StairDown_N": (c_std, D3_CASTLE_DOOR_PAL),  # type: ignore[dict-item]
+        "Grandexit_S": (_quant_mc01_grandexit(mc01), D3_CASTLE_DOOR_PAL),
         "Sealed_W": (c_crw, 5), "Sealed_E": (c_cre, 5),
         "Blasted_W": (c_bw, 5), "Blasted_E": (c_be, 5),
     }

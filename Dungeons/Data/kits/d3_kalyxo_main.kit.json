@@ -50,7 +50,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d3_kalyxo_main.slot2.txt",
-   "decoded_sha256": "1549b5cec431d1ffc635adfa6e886f51eab99a755a359e9a98b637ce897988af"
+   "decoded_sha256": "1d6d2645b90fd98c5feba684e3a66db5d134826244ddd5d25a05684194d16af0"
   }
  ],
  "char_map": {},
@@ -153,6 +153,7 @@
   "08E",
   "08F",
   "090",
+  "091",
   "09A",
   "09B",
   "09C",
@@ -239,7 +240,8 @@
   "03C": "0x01",
   "03D": "0x01",
   "08C": "0x01",
-  "090": "0x00"
+  "090": "0x00",
+  "091": "0x00"
  },
  "palette": null,
  "expanded_palette": {
