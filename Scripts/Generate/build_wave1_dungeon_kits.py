@@ -313,6 +313,7 @@ WAVE1_SPECS: tuple[DungeonSpec, ...] = (
     ),
     DungeonSpec(
         kit_id="zora_dark_v10",
+        convex_corner_wrap=True,  # same fix as D2 fd1925d9b; words patched in place 2026-12-02
         profile_id=10,
         profile_name="d4_zora_dark",
         group_name="d4_zora",

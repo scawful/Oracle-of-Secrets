@@ -51,6 +51,19 @@ GROUPS = {
             0: [0x090, 0x095, 0x096],
         },
     },
+    "zora_dark_v10": {
+        "members": ("zora_dark_v10",),
+        "variant": "knob_smooth",
+        "asset": "d4_zora_temple",
+        # the ten chars restore_corner_beams.py gave the D4 corner (corner_beams.json groups)
+        "pool": {
+            # + chars traced free in all 16 D4 rooms, all states (d4_zora_walls_2026-12-02)
+            1: [0x06F, 0x074, 0x075, 0x077, 0x07A, 0x07B, 0x07F, 0x038, 0x03C,
+                0x026, 0x027, 0x02B, 0x02C, 0x02D, 0x030, 0x034, 0x035, 0x036, 0x037,
+                0x0A7, 0x0A8, 0x0A9, 0x0AA, 0x0AB, 0x0AD, 0x0B4, 0x0B5, 0x0B6, 0x0B7],
+            0: [0x03D, 0x0BA, 0x0BB],
+        },
+    },
 }
 
 
