@@ -34,6 +34,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import stop_saves  # noqa: E402
+import vanilla_profile  # noqa: E402
 
 DEFAULT_Z3ED = Path.home() / ".local" / "yaze" / "dev" / "current" / "z3ed"
 
@@ -284,8 +285,11 @@ def run_z3ed_encounter_census(
     text = proc.stdout.strip()
     if not text:
         return None, "empty stdout"
+    idx = text.find("{")
+    if idx < 0:
+        return None, "no JSON object in stdout"
     try:
-        return json.loads(text), None
+        return json.loads(text[idx:]), None
     except json.JSONDecodeError as exc:
         return None, f"invalid JSON: {exc}"
 
@@ -297,8 +301,14 @@ def run_z3ed_key_balance(z3ed_path: Path, rom_path: Path, timeout_s: int = 30) -
         f"--rom={rom_path}",
         "--format=json",
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=True)
-    return json.loads(proc.stdout)
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, check=False)
+    text = (proc.stdout or "").strip()
+    idx = text.find("{")
+    if idx >= 0:
+        return json.loads(text[idx:])
+    raise RuntimeError(
+        f"z3ed dungeon-key-balance failed (rc={proc.returncode}): {(proc.stderr or text)[:200]}"
+    )
 
 
 def run_z3ed_list_sprites(
@@ -324,8 +334,13 @@ def build_stop_room_map(
     keys_json: dict[str, Any] | None,
     census_json: dict[str, Any] | None = None,
     selected_stops: set[str] | None = None,
+    *,
+    vanilla: bool = False,
 ) -> dict[int, tuple[str, str]]:
-    """Map room_id -> (stop_id, stop_label) using stop_saves.STOPS."""
+    """Map room_id -> (stop_id, stop_label) using stop_saves.STOPS or vanilla_profile."""
+    if vanilla:
+        return vanilla_profile.vanilla_room_to_stop(selected_stops=selected_stops)
+
     groups: dict[int, list[int]] = {}
     if keys_json:
         groups = stop_saves.owner_rooms(keys_json)
@@ -417,10 +432,15 @@ def evaluate_room(
     hazard_radius: int = 4,
     damage_groups: tuple[tuple[int, int, int], ...] = VANILLA_BUMP_DAMAGE_GROUPS,
     portal_anchors: list[tuple[int, int]] | None = None,
+    stop_hearts_override: int | None = None,
 ) -> RoomDifficultyResult:
     """Evaluate one room's encounter list against the stop's HEARTS budget."""
     room_id = parse_hex_int(room_entry["room"])
-    stop_hearts = stop_saves.HEARTS[stop_id]
+    stop_hearts = (
+        stop_hearts_override
+        if stop_hearts_override is not None
+        else stop_saves.HEARTS[stop_id]
+    )
     max_hp = stop_hearts * 8
     threshold_hp = max_hp * threshold
 
@@ -541,6 +561,7 @@ def run_difficulty_census(
     mail: str = "green",
     threshold: float = 0.25,
     hazard_radius: int = 4,
+    vanilla: bool = False,
 ) -> dict[str, Any]:
     """Run the full difficulty census and return structured report dict."""
     rom_bytes: bytes | None = rom_path.read_bytes() if rom_path else None
@@ -559,10 +580,12 @@ def run_difficulty_census(
         else:
             data_source = "rom_fallback"
 
-    if keys_json is None and rom_path is not None and (data_source == "rom_fallback" or not (census_json or {}).get("dungeons")):
+    if not vanilla and keys_json is None and rom_path is not None and (data_source == "rom_fallback" or not (census_json or {}).get("dungeons")):
         keys_json = run_z3ed_key_balance(z3ed_path, rom_path)
 
-    room_to_stop = build_stop_room_map(keys_json, census_json, selected_stops=selected_stops)
+    room_to_stop = build_stop_room_map(
+        keys_json, census_json, selected_stops=selected_stops, vanilla=vanilla
+    )
 
     if data_source == "rom_fallback":
         assert rom_path is not None and rom_bytes is not None
@@ -573,31 +596,41 @@ def run_difficulty_census(
         assert census_json is not None
         census_rooms = list(census_json.get("rooms") or [])
 
+    stops_table = vanilla_profile.VANILLA_STOPS if vanilla else stop_saves.STOPS
+    hearts_table = vanilla_profile.VANILLA_HEARTS if vanilla else stop_saves.HEARTS
+    stop_order = [s[0] for s in stops_table]
+
     room_results: list[RoomDifficultyResult] = []
     for entry in census_rooms:
         rid = parse_hex_int(entry["room"])
         if rid not in room_to_stop:
             continue
         sid, slabel = room_to_stop[rid]
+        eff_mail = (
+            vanilla_profile.VANILLA_MAIL.get(sid, "green")
+            if (vanilla and mail == "auto")
+            else ("green" if mail == "auto" else mail)
+        )
         res = evaluate_room(
             entry,
             sid,
             slabel,
-            mail=mail,
+            mail=eff_mail,
             threshold=threshold,
             hazard_radius=hazard_radius,
             damage_groups=damage_groups,
             portal_anchors=portals_by_room.get(rid),
+            stop_hearts_override=hearts_table[sid],
         )
         room_results.append(res)
 
     room_results.sort(key=lambda r: (
-        [s[0] for s in stop_saves.STOPS].index(r.stop_id),
+        stop_order.index(r.stop_id),
         r.room_id,
     ))
 
     by_stop: dict[str, dict[str, Any]] = {}
-    for stop in stop_saves.STOPS:
+    for stop in stops_table:
         sid, slabel = stop[0], stop[1]
         if selected_stops and sid not in selected_stops:
             continue
@@ -608,9 +641,9 @@ def run_difficulty_census(
         by_stop[sid] = {
             "stop": sid,
             "label": slabel,
-            "hearts": stop_saves.HEARTS[sid],
-            "max_hp": stop_saves.HEARTS[sid] * 8,
-            "threshold_hp": stop_saves.HEARTS[sid] * 8 * threshold,
+            "hearts": hearts_table[sid],
+            "max_hp": hearts_table[sid] * 8,
+            "threshold_hp": hearts_table[sid] * 8 * threshold,
             "rooms_checked": len(s_rooms),
             "flagged_rooms": len(flagged),
             "one_hit_danger_rooms": len(one_hit),
@@ -619,6 +652,7 @@ def run_difficulty_census(
         }
 
     return {
+        "profile": "vanilla" if vanilla else "oracle",
         "data_source": data_source,
         "z3ed_census_error": z3ed_census_error,
         "mail": mail,
@@ -681,8 +715,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--census-json", type=Path, help="Pre-generated z3ed dungeon-encounter-census JSON")
     ap.add_argument("--keys-json", type=Path, help="Pre-generated z3ed dungeon-key-balance JSON")
     ap.add_argument("--path-audit", type=Path, help="Optional z3ed dungeon-path-audit JSON for portal proximity")
-    ap.add_argument("--stop", action="append", help="Filter to specific stop ID(s), e.g. D1, D5, D6")
-    ap.add_argument("--mail", choices=("green", "blue", "red"), default="green", help="Mail tier (default: green)")
+    ap.add_argument("--stop", action="append", help="Filter to specific stop ID(s), e.g. D1, D5, D6 (or EP, IP, TR with --vanilla)")
+    ap.add_argument("--mail", choices=("green", "blue", "red", "auto"), default="green", help="Mail tier (default: green; 'auto' uses expected mail per dungeon in --vanilla)")
+    ap.add_argument("--vanilla", action="store_true", help="Use vanilla ALTTP (US 1.0) dungeon stops, heart curve, and tables")
     ap.add_argument("--threshold", type=float, default=0.25, help="One-hit max-HP fraction threshold (default: 0.25)")
     ap.add_argument("--hazard-radius", type=int, default=4, help="Manhattan tile radius for path hazards (default: 4)")
     ap.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
@@ -707,6 +742,7 @@ def main(argv: list[str] | None = None) -> int:
         mail=args.mail,
         threshold=args.threshold,
         hazard_radius=args.hazard_radius,
+        vanilla=args.vanilla,
     )
 
     if args.format == "json":

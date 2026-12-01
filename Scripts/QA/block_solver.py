@@ -49,6 +49,7 @@ from Scripts.QA.layer_lint import (
     load_room_colmaps,
     load_room_data,
 )
+from Scripts.QA import vanilla_profile
 
 ICE_BLOCK_SPRITE_ID = 0xD5
 STATUE_SPRITE_ID = 0x1C
@@ -286,11 +287,12 @@ def extract_blocks(
     room: RoomData,
     *,
     vanilla_push_blocks: Sequence[BlockEntity] = (),
+    vanilla: bool = False,
 ) -> list[BlockEntity]:
-    """Collect all $D5 ice blocks, $1C statues, and vanilla pushable blocks."""
+    """Collect all $D5 ice blocks (Oracle only), $1C statues, and vanilla pushable blocks."""
     blocks: list[BlockEntity] = []
     for sp in room.sprites:
-        if sp.sprite_id == ICE_BLOCK_SPRITE_ID:
+        if not vanilla and sp.sprite_id == ICE_BLOCK_SPRITE_ID:
             blocks.append(
                 BlockEntity(
                     index=sp.index,
@@ -788,18 +790,25 @@ def solve_room(
     pit_recovery: Optional[bool] = None,
     cross_floor_drop: Optional[bool] = None,
     extra_link_starts: Sequence[tuple[int, int]] = (),
+    vanilla: bool = False,
 ) -> RoomBlockReport:
     """Solve all push/ice blocks against all floor switches in a single room."""
-    is_pit_recovery = (
-        pit_recovery if pit_recovery is not None else (room.room_id in PIT_RECOVERY_ROOMS)
-    )
-    is_cross_floor = (
-        cross_floor_drop
-        if cross_floor_drop is not None
-        else (room.room_id in CROSS_FLOOR_DROP_ROOMS)
-    )
+    if vanilla:
+        is_pit_recovery = False if pit_recovery is None else pit_recovery
+        is_cross_floor = False if cross_floor_drop is None else cross_floor_drop
+    else:
+        is_pit_recovery = (
+            pit_recovery if pit_recovery is not None else (room.room_id in PIT_RECOVERY_ROOMS)
+        )
+        is_cross_floor = (
+            cross_floor_drop
+            if cross_floor_drop is not None
+            else (room.room_id in CROSS_FLOOR_DROP_ROOMS)
+        )
 
-    blocks = extract_blocks(room, vanilla_push_blocks=vanilla_push_blocks)
+    blocks = extract_blocks(
+        room, vanilla_push_blocks=vanilla_push_blocks, vanilla=vanilla
+    )
     switches = extract_switches(colmaps, pot_switches=pot_switches)
 
     if not blocks:
@@ -923,6 +932,7 @@ def solve_rom_room(
     *,
     z3ed_path: Path | str = DEFAULT_Z3ED,
     timeout: int = 30,
+    vanilla: bool = False,
 ) -> RoomBlockReport:
     """Load room data, COLMAPA/B, and pot-switch/push-block metadata, then solve."""
     room = load_room_data(rom_path, room_id, z3ed_path=z3ed_path, timeout=timeout)
@@ -935,6 +945,7 @@ def solve_rom_room(
         colmaps,
         pot_switches=pot_switches,
         vanilla_push_blocks=vanilla_push_blocks,
+        vanilla=vanilla,
     )
 
 
@@ -944,10 +955,13 @@ def solve_rom_rooms(
     *,
     z3ed_path: Path | str = DEFAULT_Z3ED,
     timeout: int = 30,
+    vanilla: bool = False,
 ) -> list[RoomBlockReport]:
     """Solve all rooms in `room_ids`."""
     return [
-        solve_rom_room(rom_path, rid, z3ed_path=z3ed_path, timeout=timeout)
+        solve_rom_room(
+            rom_path, rid, z3ed_path=z3ed_path, timeout=timeout, vanilla=vanilla
+        )
         for rid in room_ids
     ]
 
@@ -1052,17 +1066,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--z3ed", default=str(DEFAULT_Z3ED), help="Path to z3ed binary")
+    parser.add_argument(
+        "--vanilla",
+        action="store_true",
+        help="Vanilla ALTTP profile (no Oracle $D5 ice blocks or pit-recovery hooks; --groups uses vanilla dungeon IDs)",
+    )
     args = parser.parse_args(argv)
 
+    group_map = vanilla_profile.VANILLA_ROOM_GROUPS if args.vanilla else BETA_ROOM_GROUPS
     room_ids: list[int] = []
     if args.rooms:
         room_ids.extend(_parse_room_ids(args.rooms))
     if args.groups:
         for g in args.groups.split(","):
             g = g.strip()
-            if g not in BETA_ROOM_GROUPS:
-                parser.error(f"Unknown group {g!r}; choices: {sorted(BETA_ROOM_GROUPS)}")
-            room_ids.extend(BETA_ROOM_GROUPS[g])
+            key = g.upper() if args.vanilla else g
+            if key not in group_map:
+                parser.error(f"Unknown group {g!r}; choices: {sorted(group_map)}")
+            room_ids.extend(group_map[key])
     if not room_ids:
         parser.error("Specify --rooms or --groups")
 
@@ -1074,11 +1095,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             seen_ids.add(rid)
             ordered_ids.append(rid)
 
-    reports = solve_rom_rooms(args.rom, ordered_ids, z3ed_path=args.z3ed)
+    reports = solve_rom_rooms(
+        args.rom, ordered_ids, z3ed_path=args.z3ed, vanilla=args.vanilla
+    )
 
     if args.format == "json":
         shown = [r for r in reports if (not args.only_block_rooms or r.blocks)]
         payload = {
+            "profile": "vanilla" if args.vanilla else "oracle",
             "rom": str(args.rom),
             "rooms_scanned": len(reports),
             "reports": [asdict(r) for r in shown],

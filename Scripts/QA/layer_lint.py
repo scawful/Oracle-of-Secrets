@@ -27,6 +27,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import vanilla_profile  # noqa: E402
+
 COLMAP_SIZE = 64
 DEFAULT_Z3ED = Path.home() / ".local/yaze/dev/current/z3ed"
 
@@ -634,10 +640,18 @@ def read_sprite_hitbox_table(rom_path: Path | str) -> bytes:
 
 
 def is_kill_target_sprite(
-    sprite: SpriteEntry, hitbox_table: Optional[bytes] = None
+    sprite: SpriteEntry,
+    hitbox_table: Optional[bytes] = None,
+    *,
+    vanilla: bool = False,
 ) -> bool:
     """Return True if `sprite` counts toward CheckIfScreenIsClear/CheckIfRoomIsClear."""
-    if sprite.sprite_id in NON_KILL_TARGET_SPRITE_IDS:
+    non_kill = (
+        vanilla_profile.VANILLA_NON_KILL_TARGET_SPRITE_IDS
+        if vanilla
+        else NON_KILL_TARGET_SPRITE_IDS
+    )
+    if sprite.sprite_id in non_kill:
         return False
     if hitbox_table and 0 <= sprite.sprite_id < len(hitbox_table):
         if hitbox_table[sprite.sprite_id] & SPRITE_HITBOX_IGNORE_KILL_BIT:
@@ -736,11 +750,16 @@ def _sprite_region_half(sprite: SpriteEntry) -> str:
 
 
 def _check_sprite_layer_mismatch(
-    room: RoomData, colmaps: RoomCollisionMaps
+    room: RoomData, colmaps: RoomCollisionMaps, *, vanilla: bool = False
 ) -> list[LintFinding]:
     """Rule 1: Flag sprites whose spawn footprint is wall/void/overlay on their own
     layer while the opposite layer is walkable floor."""
     findings: list[LintFinding] = []
+    wall_or_air = (
+        WALL_OR_AIR_SPRITE_IDS - vanilla_profile.VANILLA_ORACLE_ONLY_LAYER_EXEMPT_IDS
+        if vanilla
+        else WALL_OR_AIR_SPRITE_IDS
+    )
 
     for sp in room.sprites:
         tx, ty = sp.tile8_x, sp.tile8_y
@@ -812,7 +831,7 @@ def _check_sprite_layer_mismatch(
                     )
                 )
             elif (
-                sp.sprite_id not in WALL_OR_AIR_SPRITE_IDS
+                sp.sprite_id not in wall_or_air
                 and _region_bg2_active(room, colmaps, half)
                 and colmaps.has_overlay_cutout(half)
             ):
@@ -840,7 +859,7 @@ def _check_sprite_layer_mismatch(
                 )
         else:
             # Layer 1 sprite on COLMAPB wall/void while COLMAPA is walkable floor.
-            if sp.sprite_id in WALL_OR_AIR_SPRITE_IDS and not own_has_overlay:
+            if sp.sprite_id in wall_or_air and not own_has_overlay:
                 continue
             reason = (
                 f"sprite {sp.index} (0x{sp.sprite_id:02X} {sp.name}) at "
@@ -872,6 +891,8 @@ def _check_kill_tag_layer_mismatch(
     room: RoomData,
     colmaps: RoomCollisionMaps,
     hitbox_table: Optional[bytes] = None,
+    *,
+    vanilla: bool = False,
 ) -> list[LintFinding]:
     """Rule 2: Flag kill tags ($01-$0A, $26, $29-$32, $3F) whose kill-target enemies
     are on a layer Link cannot share in that region."""
@@ -890,7 +911,7 @@ def _check_kill_tag_layer_mismatch(
                 sp
                 for sp in room.sprites
                 if tile8_in_region(sp.tile8_x, sp.tile8_y, region)
-                and is_kill_target_sprite(sp, hitbox_table)
+                and is_kill_target_sprite(sp, hitbox_table, vanilla=vanilla)
             ]
             if not region_enemies:
                 continue
@@ -935,11 +956,12 @@ def lint_room(
     colmaps: RoomCollisionMaps,
     *,
     hitbox_table: Optional[bytes] = None,
+    vanilla: bool = False,
 ) -> RoomLintResult:
     """Run all sprite-layer and kill-tag lint checks on one room."""
     findings: list[LintFinding] = []
-    findings.extend(_check_sprite_layer_mismatch(room, colmaps))
-    findings.extend(_check_kill_tag_layer_mismatch(room, colmaps, hitbox_table))
+    findings.extend(_check_sprite_layer_mismatch(room, colmaps, vanilla=vanilla))
+    findings.extend(_check_kill_tag_layer_mismatch(room, colmaps, hitbox_table, vanilla=vanilla))
     return RoomLintResult(
         room_id=room.room_id,
         room_name=room.name,
@@ -955,6 +977,7 @@ def lint_rom_rooms(
     *,
     z3ed_path: Path | str = DEFAULT_Z3ED,
     timeout: int = 30,
+    vanilla: bool = False,
 ) -> list[RoomLintResult]:
     """Lint a sequence of rooms against a ROM copy using z3ed."""
     hitbox_table = read_sprite_hitbox_table(rom_path)
@@ -962,7 +985,7 @@ def lint_rom_rooms(
     for rid in room_ids:
         room = load_room_data(rom_path, rid, z3ed_path=z3ed_path, timeout=timeout)
         colmaps = load_room_colmaps(rom_path, rid, z3ed_path=z3ed_path, timeout=timeout)
-        results.append(lint_room(room, colmaps, hitbox_table=hitbox_table))
+        results.append(lint_room(room, colmaps, hitbox_table=hitbox_table, vanilla=vanilla))
     return results
 
 
@@ -1019,12 +1042,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     group.add_argument(
         "--beta",
         action="store_true",
-        help="Check all beta rooms (D1, D5, D6, Act I caves).",
+        help="Check all beta rooms (D1, D5, D6, Act I caves), or all vanilla dungeons with --vanilla.",
     )
     parser.add_argument(
         "--group",
-        choices=sorted(BETA_ROOM_GROUPS.keys()),
-        help="Optional single beta group when using --beta.",
+        help="Optional single group when using --beta (beta group or vanilla dungeon ID with --vanilla).",
+    )
+    parser.add_argument(
+        "--vanilla",
+        action="store_true",
+        help="Vanilla ALTTP profile (disable Oracle $A3/$D5 exemptions; --beta/--group use vanilla dungeons).",
     )
     parser.add_argument(
         "--z3ed",
@@ -1049,26 +1076,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    group_map = vanilla_profile.VANILLA_ROOM_GROUPS if args.vanilla else BETA_ROOM_GROUPS
     if args.room:
         room_ids = _parse_room_spec(args.room)
     elif args.rooms:
         room_ids = _parse_room_spec(args.rooms)
     else:
         if args.group:
-            room_ids = list(BETA_ROOM_GROUPS[args.group])
+            key = args.group.upper() if args.vanilla else args.group
+            if key not in group_map:
+                parser.error(f"Unknown group {args.group!r}; choices: {sorted(group_map.keys())}")
+            room_ids = list(group_map[key])
         else:
             seen: set[int] = set()
             room_ids = []
-            for grp_rooms in BETA_ROOM_GROUPS.values():
+            for grp_rooms in group_map.values():
                 for rid in grp_rooms:
                     if rid not in seen:
                         seen.add(rid)
                         room_ids.append(rid)
 
-    results = lint_rom_rooms(args.rom, room_ids, z3ed_path=args.z3ed)
+    results = lint_rom_rooms(args.rom, room_ids, z3ed_path=args.z3ed, vanilla=args.vanilla)
 
     if args.format == "json":
         payload = {
+            "profile": "vanilla" if args.vanilla else "oracle",
             "rom": str(args.rom),
             "rooms_checked": len(results),
             "rooms_with_issues": sum(1 for r in results if not r.clean),

@@ -27,6 +27,12 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import vanilla_profile  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_Z3ED = Path(os.environ.get("Z3ED_BIN", "~/.local/yaze/dev/current/z3ed")).expanduser()
 DEFAULT_ROUTES_DIR = REPO_ROOT / "Data" / "routes"
@@ -214,11 +220,17 @@ def evaluate_route(
     rooms_filter: set[str] | None = None,
     allow_partial: bool = False,
     strict_findings: bool = False,
+    vanilla: bool = False,
 ) -> dict[str, Any]:
     """Evaluate all legs in `route_spec` against `audit_doc`."""
     audit = _unwrap_audit(audit_doc)
     intra, inter, present_rooms = _index_audit_pairs(audit)
-    default_caps = [str(c).lower() for c in route_spec.get("default_capabilities", ["foot"])]
+    allowed_caps = vanilla_profile.VANILLA_CAPABILITIES if vanilla else KNOWN_CAPABILITIES
+    default_caps = [
+        str(c).lower()
+        for c in route_spec.get("default_capabilities", ["foot"])
+        if str(c).lower() in allowed_caps
+    ] or ["foot"]
 
     spec_rooms = {normalize_hex(r) for r in route_spec.get("rooms", [])}
     active_rooms = (spec_rooms & rooms_filter) if rooms_filter is not None else (spec_rooms or present_rooms)
@@ -233,7 +245,11 @@ def evaluate_route(
         to_pid = str(leg["to"])
         from_room = normalize_hex(leg["room"]) if "room" in leg else _portal_room_hex(from_pid)
         to_room = _portal_room_hex(to_pid) or from_room
-        held_caps = [str(c).lower() for c in leg.get("capabilities", default_caps)]
+        held_caps = [
+            str(c).lower()
+            for c in leg.get("capabilities", default_caps)
+            if str(c).lower() in allowed_caps
+        ] or ["foot"]
         advisory = bool(leg.get("advisory", False))
         note = str(leg.get("note", ""))
 
@@ -303,6 +319,7 @@ def evaluate_route(
 
     return {
         "mode": "route",
+        "profile": "vanilla" if vanilla else "oracle",
         "dungeon": route_spec.get("dungeon", ""),
         "name": route_spec.get("name", ""),
         "rooms_checked": sorted(present_rooms & active_rooms) if active_rooms else sorted(present_rooms),
@@ -697,6 +714,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip-dungeon", action="store_true", help="Skip dungeon audit during --diff")
     parser.add_argument("--skip-overworld", action="store_true", help="Skip overworld walk during --diff")
     parser.add_argument("--z3ed", type=Path, default=DEFAULT_Z3ED, help=f"Path to z3ed binary (default: {DEFAULT_Z3ED})")
+    parser.add_argument("--vanilla", action="store_true", help="Vanilla ALTTP profile (foot-only capabilities; no Roc's Feather or minecarts)")
+    parser.add_argument("--dungeon", help="Vanilla dungeon stop ID (e.g. EP, IP, TR) when using --vanilla without --route")
     parser.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = parser.parse_args(argv)
 
@@ -726,10 +745,24 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if result["passed"] else 1
 
         if not args.route:
-            parser.error("Provide either --route <spec> or --diff OLD NEW")
-
-        route_path = resolve_route_path(args.route)
-        spec = load_route_spec(route_path)
+            if args.vanilla and args.dungeon:
+                did = args.dungeon.upper()
+                if did not in vanilla_profile.VANILLA_DUNGEON_BY_ID:
+                    parser.error(f"Unknown vanilla dungeon {did!r}; choices: {sorted(vanilla_profile.VANILLA_DUNGEON_BY_ID)}")
+                vd = vanilla_profile.VANILLA_DUNGEON_BY_ID[did]
+                spec = {
+                    "dungeon": vd.stop_id,
+                    "name": vd.label,
+                    "default_capabilities": ["foot"],
+                    "rooms": [f"0x{r:02X}" for r in vd.rooms],
+                    "legs": [],
+                }
+                route_path = Path(f"<vanilla:{vd.stop_id}>")
+            else:
+                parser.error("Provide --route <spec>, --diff OLD NEW, or --vanilla --dungeon <ID>")
+        else:
+            route_path = resolve_route_path(args.route)
+            spec = load_route_spec(route_path)
 
         if args.audit_json:
             audit_doc = load_audit_doc(args.audit_json)
@@ -757,6 +790,7 @@ def main(argv: list[str] | None = None) -> int:
             rooms_filter=rooms_filter,
             allow_partial=args.partial,
             strict_findings=args.strict_findings,
+            vanilla=args.vanilla,
         )
         if args.format == "json":
             print(json.dumps(result, indent=2))
