@@ -308,7 +308,12 @@ class MinishWarpsPhase1Tests(unittest.TestCase):
                           (9, 0x5A, 0, 0), (10, 0x14C, 2, 3),
                           (26, 0x14C, 0, 3), (25, 0x58, 0, 0),
                           (1, 0x58, 0, 0), (2, 0x14D, 2, 1)])
-        self.assertEqual(self.rom_bytes[table_pc+128:table_pc+130], b"\xFF\xFF")
+        # D1 Grotto: $4B roots/arches, $3B NE roots -> $5B arena, $5B exit back to $3B.
+        d1_rows = [self.rom_bytes[table_pc+i*16:table_pc+(i+1)*16] for i in range(8, 14)]
+        self.assertEqual([(r[0], int.from_bytes(r[1:3], "little"), r[7], r[8]) for r in d1_rows],
+                         [(2, 0x4B, 6, 0), (2, 0x4B, 4, 0), (2, 0x4B, 2, 0),
+                          (10, 0x4B, 0, 0), (2, 0x3B, 2, 0), (10, 0x5B, 2, 0)])
+        self.assertEqual(self.rom_bytes[table_pc+14*16:table_pc+14*16+2], b"\xFF\xFF")
 
         # Compiled LinkMain_FrameHook must wire JSL MinishWarp_Tick|$800000
         frame_hook_pc = _snes_to_pc(self._sym("LinkMain_FrameHook"))
