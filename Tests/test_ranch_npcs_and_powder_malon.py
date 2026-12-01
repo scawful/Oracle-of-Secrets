@@ -84,6 +84,8 @@ DragPlayer = $30FE18
 HandleIndoorCameraAndDoors = $30FE1C
 Link_CancelDash = $30FE20
 Sprite_Move = $30FE24
+Sprite_InvertSpeed_XY = $30FE28
+Sprite_BounceFromTileCollision = $30FE2C
 
 ; Bank $1A stub for ChickenLady's local JSR Sprite_CheckIfActive_Bank1A ($1AF954)
 org $1AF954
@@ -484,12 +486,14 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
         self.assertEqual((hx, hy), (0x1050, 0x2180))
         h3.put(wt.CURRENT_MASK, MASK_DEKU)
         h3.talk_accept = True
+        # Uncured Ranch Girl -> Dairy Hand falls through to default ranch hint ($025B) + Deku chime
+        h3.put(wt.SIDEQUEST2, 0x00)
         h3.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=hand_sl, dbr=0x00)
         self.assertEqual([c for _, _, c, _, _ in h3.read_oam(5)], [0x46, 0x68, 0x69, 0x6C, 0x6D])
-        self.assertEqual(h3.msg_log[-1], 0x00AD)  # Night oddball placeholder
+        self.assertEqual(h3.msg_log[-1], 0x025B)  # Ranch hint (day & night, 90a7e8932)
         self.assertEqual(h3.get(0x012E), 0x2A, "Deku Mask must trigger wooden chirp reaction!")
 
-        # Daytime talk -> $0019 + animated walk frame 1 ($46/$78/$79)
+        # Daytime talk (uncured) -> still $025B + animated walk frame 1 ($46/$78/$79)
         h3.put(0x10, 0x07)
         h3.put(wt.TIME_HOURS, 8)
         h3.put(0x1A, 0x20)
@@ -497,7 +501,32 @@ class RanchNpcsAndPowderMalonTest(unittest.TestCase):
         h3.put(0x10, 0x07)
         h3.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=hand_sl, dbr=0x00)
         self.assertEqual([c for _, _, c, _, _ in h3.read_oam(5)], [0x46, 0x78, 0x79, 0x6C, 0x6D])
-        self.assertEqual(h3.msg_log[-1], 0x0019)
+        self.assertEqual(h3.msg_log[-1], 0x025B)
+
+        # Cured Ranch Girl -> Cucco Roundup provisional messages $025D..$0260
+        h3.put(wt.SIDEQUEST2, 0x01)
+        h3.put(0x7EF485, 0x00)  # TotoCuccoRoundupFlags: 0 home -> Ask ($025D)
+        h3.put(0x7EF348, 0x00)  # BunnyHood unowned
+        h3.put(0x10, 0x07)
+        h3.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=hand_sl, dbr=0x00)
+        self.assertEqual(h3.msg_log[-1], 0x025D)
+
+        h3.put(0x7EF485, 0x03)  # 2 home -> Progress ($025E)
+        h3.put(0x10, 0x07)
+        h3.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=hand_sl, dbr=0x00)
+        self.assertEqual(h3.msg_log[-1], 0x025E)
+
+        h3.put(0x7EF485, 0x07)  # All 3 home -> Reward ($025F) + latches HandRewardPending
+        h3.put(0x10, 0x07)
+        h3.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=hand_sl, dbr=0x00)
+        self.assertEqual(h3.msg_log[-1], 0x025F)
+        self.assertEqual(h3.get(wt.SPR_MISCD + hand_sl), 0x03)
+
+        h3.put(wt.SPR_MISCD + hand_sl, 0x00)
+        h3.put(0x7EF348, 0x01)  # BunnyHood owned + all 3 home -> Thanks ($0260)
+        h3.put(0x10, 0x07)
+        h3.call_jsl(self.labels["Sprite_WaywardVillager_Long"], x=hand_sl, dbr=0x00)
+        self.assertEqual(h3.msg_log[-1], 0x0260)
 
         # Midday cured (13:00) in Room $108: Dairy Hand yields indoors (she is outdoors on OW $00!)
         h3.put(wt.TIME_HOURS, 13)

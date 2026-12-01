@@ -24,15 +24,14 @@
 ; it and SpritePrep_ResetProperties ($0DB8BC) clears it on every spawn.
 ;   bit 7 = runaway Cucco, bit 6 = following Link, bits 0..1 = pocket index.
 ;
-; Dialogue IDs are placeholders that already exist in the ROM. The proposed
-; final lines are reserved as $0250..$0253 (not in Data/dialogue yet; needs
-; scawful's OK on the text).
+; Provisional dialogue IDs ($025D..$0261, approved by scawful 2026-11-28 in
+; decisions.org; registered in Data/dialogue/message_registry.json).
 ; ==============================================================================
 
-!CuccoRoundup_MsgAsk      = $00AD ; placeholder -> proposed $0250 (Ranch Hand ask)
-!CuccoRoundup_MsgProgress = $00AD ; placeholder -> proposed $0251 (1-2 home)
-!CuccoRoundup_MsgReward   = $0188 ; placeholder -> proposed $0252 (all 3 home)
-!CuccoRoundup_MsgThanks   = $0019 ; placeholder -> proposed $0253 (after the Hood)
+!CuccoRoundup_MsgAsk      = $025D ; Ranch Hand ask (provisional)
+!CuccoRoundup_MsgProgress = $025E ; Ranch Hand progress (1-2 home, provisional)
+!CuccoRoundup_MsgReward   = $025F ; Ranch Hand reward (all 3 home, provisional)
+!CuccoRoundup_MsgThanks   = $0260 ; Ranch Hand thanks (after the Hood, provisional)
 
 !CuccoRoundup_Marker      = $80
 !CuccoRoundup_Following   = $40
@@ -487,7 +486,7 @@ CuccoRoundup_RanchHandTalk:
 ; =========================================================
 !RunningBoy_BunnyHoodId  = $04
 !RunningBoy_MsgCaught    = $00A6 ; vanilla "you caught me" line
-!RunningBoy_MsgRematch   = $0188 ; PLACEHOLDER until proposed message $0254 is approved
+!RunningBoy_MsgRematch   = $0261 ; Running Man rematch (provisional, decisions.org 2026-11-28)
 !RunningBoy_RematchPrize = 50    ; rupees, paid once
 
 ; ---------------------------------------------------------

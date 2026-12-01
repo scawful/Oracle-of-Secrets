@@ -358,7 +358,21 @@ Lens_RevealArtWidth         = $7ECF39 ; Cached receipt width (0=8x16 narrow $09/
 Lens_RevealArtProp          = $7ECF3A ; Cached OAM attr ((prop << 1) | $30)
 Lens_ChestGameWin           = $7ECF3B ; Winning chest index (0..2) in Village Chest Game ($0100)
 Lens_ChestGameSeen          = $7ECF3C ; Nonzero once Room $0100 inspected with Lens this visit
-assert Lens_ChestGameSeen < $7ED000
+Lens_HoleShown              = $7ECF3D ; 1 while VRAM shows the Lens-only D3 $65 crawl mouth (0 = buffer cover)
+assert Lens_HoleShown < $7ECF40
+
+; D3 cell $65 Minish crawl mouth: object $6E subtype 1 at Tile8 (27,26), 3x4 cells.
+; Room draw skips it (d3_prison_objects.asm); Lens_SyncHiddenHole shows it in the Lens circle.
+!LensHole65_Room            = $0065
+; Must match the room's object position (x 27, y !LensHole65_TileY).
+!LensHole65_TileX           = 27
+!LensHole65_TileY           = 26 ; 27 once the live room moves the object (needs scawful OK)
+assert !LensHole65_TileX+2 < 32 && !LensHole65_TileY+3 < 32, "Lens hole stripe assumes one BG1 screen block"
+!LensHole65_Offset          = (!LensHole65_TileY*64+!LensHole65_TileX)*2 ; byte offset in the BG1 tilemap buffer
+!LensHole65_Buf             = $7E4000        ; BG1 buffer (object layer 1); under the mouth it is blank $01EB over the BG2 wall
+!LensHole65_Vram            = $1000+(!LensHole65_TileY*32)+!LensHole65_TileX ; BG1 tilemap word address (64x64 map at $1000)
+!LensHole65_WorldX          = $0A00+(!LensHole65_TileX*8)+12 ; mouth center ($0AE4)
+!LensHole65_WorldY          = $0C00+(!LensHole65_TileY*8)+20 ; ($0CE4 at y 26)
 
 ; Magic Rings polish volatile WRAM ($7ECF40..$7ECF4F inside UNUSED_7EC900)
 !RINGS_POLISH_WRAM_DEFINED  = 1
