@@ -1310,6 +1310,7 @@ Manta_DrawMotherDorsalEye:
 }
 
 ; Draws the West open-sky Buoyant Cloud-Puff spring pad (48x32 full closed-outline SP-3 cumulus island)
+; Uses OBJ priority 2 ($27/$67, matching Gale) so Region-A fallback never punches a priority-1 OAM hole through Link.
 Manta_DrawCloudPad:
 {
   JSL Manta_PadVisible_Long|$800000 : BCS + : RTS : +
@@ -1317,21 +1318,21 @@ Manta_DrawCloudPad:
   LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #24 : STA.b $04
   LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #12 : STA.b $06
   SEP #$20
-  LDA.b #!MTile_SancTL : STA.b $08 : LDA.b #$17 : STA.b $0C : JSR Manta_EmitOam16
+  LDA.b #!MTile_SancTL : STA.b $08 : LDA.b #$27 : STA.b $0C : JSR Manta_EmitOam16
   REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
-  LDA.b #!MTile_SancTC : STA.b $08 : LDA.b #$17 : STA.b $0C : JSR Manta_EmitOam16
+  LDA.b #!MTile_SancTC : STA.b $08 : LDA.b #$27 : STA.b $0C : JSR Manta_EmitOam16
   REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
-  LDA.b #!MTile_SancTL : STA.b $08 : LDA.b #$57 : STA.b $0C : JSR Manta_EmitOam16
+  LDA.b #!MTile_SancTL : STA.b $08 : LDA.b #$67 : STA.b $0C : JSR Manta_EmitOam16
 
   REP #$20
   LDA.b $04 : SEC : SBC.w #32 : STA.b $04
   LDA.b $06 : CLC : ADC.w #16 : STA.b $06
   SEP #$20
-  LDA.b #!MTile_SancBL : STA.b $08 : LDA.b #$17 : STA.b $0C : JSR Manta_EmitOam16
+  LDA.b #!MTile_SancBL : STA.b $08 : LDA.b #$27 : STA.b $0C : JSR Manta_EmitOam16
   REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
-  LDA.b #!MTile_SancBC : STA.b $08 : LDA.b #$17 : STA.b $0C : JSR Manta_EmitOam16
+  LDA.b #!MTile_SancBC : STA.b $08 : LDA.b #$27 : STA.b $0C : JSR Manta_EmitOam16
   REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
-  LDA.b #!MTile_SancBL : STA.b $08 : LDA.b #$57 : STA.b $0C : JSR Manta_EmitOam16
+  LDA.b #!MTile_SancBL : STA.b $08 : LDA.b #$67 : STA.b $0C : JSR Manta_EmitOam16
   RTS
 }
 
@@ -1417,15 +1418,15 @@ Manta_DrawPuffsPass:
   RTS
 }
 
-; X = puff index * 2. Carry set = the puff's 16x16 box overlaps Link's body
-; (16 x 24 px from $22/$20). M=8 in/out; A changed, X/Y kept.
+; X = puff index * 2. Carry set = the puff's 16x16 box overlaps Link's body,
+; sword/shield reach, or airborne Roc's Cape height ($24 <= 24). M=8 in/out; A changed, X/Y kept.
 Manta_PuffNearLink:
 {
   REP #$20
   LDA.l Manta_PuffX, X : SEC : SBC.b $22 : SEC : SBC.w #$0008 ; puff centre - his centre
-  CLC : ADC.w #16 : CMP.w #32 : BCS .no
+  CLC : ADC.w #28 : CMP.w #56 : BCS .no
   LDA.l Manta_PuffY, X : SEC : SBC.b $20 : SEC : SBC.w #$000C
-  CLC : ADC.w #20 : CMP.w #40 : BCS .no
+  CLC : ADC.w #40 : CMP.w #80 : BCS .no
   SEP #$20 : SEC : RTS
   .no
   SEP #$20 : CLC : RTS
