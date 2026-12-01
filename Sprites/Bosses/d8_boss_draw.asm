@@ -1014,6 +1014,8 @@ Manta_UpdateRidePhysics:
   ; on a living carrier.
   LDA.b $5B : CMP.b #$02 : BCC .not_falling
     LDA.b #$01 : STA.l Manta_FellFlag
+    LDA.b #$00 : STA.l Manta_AirFrom
+    JSL Manta_RestoreGroundBlock|$800000
     BRL .store_prev
   .not_falling
   LDA.l Manta_FellFlag : BEQ .no_respawn

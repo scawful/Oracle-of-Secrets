@@ -171,10 +171,11 @@ Manta_GustOrbs:
 
 ; Link over open sky (from Manta_UpdateRidePhysics; M=8, X = boss slot, DBR as
 ; the boss code). Before combat (arrival) he is set down on the Mother's back.
-; In combat the patch under him is pit again and the native pit fall (1 heart)
-; takes him, unless the Manta he last stood on (Manta_AirFrom) has just been
-; finished under him: then the patch stays solid and the survivor flies to him
-; (4 px/f, over the director) until her ride check picks him up. X kept.
+; In combat the patch under him stays pit (Manta_RestoreGroundBlock already
+; restored $7F2000/$7F3000 to $2020) so open sky is always a native pit fall —
+; never grant invisible midair floor over empty sky while a dead carrier's
+; partner is off-screen or clamped away. Clear stale Manta_AirFrom when its
+; carrier is dead. X kept.
 Manta_OpenSky_Long:
 {
   LDA.w SprAction, X : CMP.b #!MACT_Combat : BEQ .combat
@@ -184,33 +185,15 @@ Manta_OpenSky_Long:
     SEP #$20
     JML Manta_WriteGroundBlock
   .combat
-  PHX
   LDA.l Manta_AirFrom : DEC A : CMP.b #$02 : BCS .out
+  PHX
   TAX
-  LDA.l Manta_HP, X : BNE .out          ; carrier still up: a real miss
-  TXA : EOR.b #$01 : TAX
-  LDA.l Manta_HP, X : BEQ .out          ; no survivor
-  TXA : ASL A : TAX
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_X, X : JSR .step
-  CLC : ADC.l Manta_X, X : STA.l Manta_X, X
-  LDA.b $20 : CLC : ADC.w #$0010 : SEC : SBC.l Manta_Y, X : JSR .step
-  CLC : ADC.l Manta_Y, X : STA.l Manta_Y, X
-  SEP #$20
+  LDA.l Manta_HP, X : BNE .keep
+    LDA.b #$00 : STA.l Manta_AirFrom
+  .keep
   PLX
-  JML Manta_WriteGroundBlock
   .out
-  PLX
   RTL
-
-  ; M=16. A = target minus position; out A = that, clamped to +-4.
-  .step
-  BMI .sneg
-    CMP.w #5 : BCC + : LDA.w #4 : +
-    RTS
-  .sneg
-    CMP.w #-4 : BCS + : LDA.w #-4 : +
-    RTS
 }
 
 ; =========================================================
@@ -606,15 +589,15 @@ D8Boss_GuardIntroPalettes_Long:
 {
   PHP
   REP #$20
-  LDA.l D8Boss_SolarPal+4    : CMP.l $7EC4C4 : BNE .wrong
-  LDA.l D8Boss_GalePal+4     : CMP.l $7EC464 : BNE .wrong
-  LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC498 : BNE .wrong
-  LDA.l D8Boss_SolarBg2Pal+4 : CMP.l $7EC3A4 : BNE .wrong
+  LDA.l D8Boss_SolarPal+4        : CMP.l $7EC4C4 : BNE .wrong
+  LDA.l D8Boss_GalePal+4         : CMP.l $7EC464 : BNE .wrong
+  LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC418 : BNE .wrong
+  LDA.l D8Boss_SolarBg2Pal+4     : CMP.l $7EC3A4 : BNE .wrong
   LDA.b $10 : CMP.w #$1507 : BEQ .ok        ; $10/$11 = module 7, warp $15
-  LDA.l D8Boss_SolarPal+4    : CMP.l $7EC6C4 : BNE .reload
-  LDA.l D8Boss_GalePal+4     : CMP.l $7EC664 : BNE .reload
-  LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC698 : BNE .reload
-  LDA.l D8Boss_SolarBg2Pal+4 : CMP.l $7EC5A4 : BNE .reload
+  LDA.l D8Boss_SolarPal+4        : CMP.l $7EC6C4 : BNE .reload
+  LDA.l D8Boss_GalePal+4         : CMP.l $7EC664 : BNE .reload
+  LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC618 : BNE .reload
+  LDA.l D8Boss_SolarBg2Pal+4     : CMP.l $7EC5A4 : BNE .reload
   .ok
   PLP : CLC : RTL
   .wrong
@@ -648,10 +631,10 @@ Manta_OrbSpawnPoint_Long:
   RTL
 }
 
-; Writes only the boss target rows (SP-6, SP-3, BG row 5 at $7EC3xx/$7EC4xx);
+; Writes only the boss target rows (SP-6, SP-3, SP-0, BG row 5 at $7EC3xx/$7EC4xx);
 ; the live rows follow through the transition or the guard. Prep calls it: at
-; Prep the old room (door) or the fade (warp) still owns the screen. Any M/X/DBR,
-; P preserved; out: carry clear.
+; Prep the old room (door) or the fade (warp) still owns the screen. Keeps SP-4
+; ($7EC480) vanilla for Link shadow + Gust Jar. Any M/X/DBR, P preserved; out: carry clear.
 D8Boss_LoadTargetPalettes_Long:
 {
   PHP
@@ -659,10 +642,10 @@ D8Boss_LoadTargetPalettes_Long:
   PHX
   LDX.w #$001E
   .loop
-    LDA.l D8Boss_SolarPal, X    : STA.l $7EC4C0, X
-    LDA.l D8Boss_GalePal, X     : STA.l $7EC460, X
-    LDA.l D8Boss_MiniVioletPal, X : STA.l $7EC480, X
-    LDA.l D8Boss_SolarBg2Pal, X : STA.l $7EC3A0, X
+    LDA.l D8Boss_SolarPal, X      : STA.l $7EC4C0, X
+    LDA.l D8Boss_GalePal, X       : STA.l $7EC460, X
+    LDA.l D8Boss_MiniVioletPal, X : STA.l $7EC400, X
+    LDA.l D8Boss_SolarBg2Pal, X   : STA.l $7EC3A0, X
     DEX #2
     CPX.w #$0002 : BCS .loop
   PLX
@@ -1066,7 +1049,7 @@ Manta_MiniProps_Long:
     RTL
   .plain
   PLX
-  TYA : LSR A : BCS .violet            ; odd minis violet (SP-4), even green (SP-3)
+  TYA : LSR A : BCS .violet            ; odd minis violet (SP-0), even green (SP-3)
   LDA.b #!MProp_Gale
   SEC
   RTL

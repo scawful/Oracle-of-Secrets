@@ -119,6 +119,8 @@ Manta_RespawnOnCarrier:
     BRA .hop
   .gale
   LDA.l Manta_HP+1 : BEQ .pad
+  LDA.l Manta_GaleFlip : BNE .pad      ; rolled / belly-up Gale has no footing
+  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .pad ; diving Gale leaves Link behind
     REP #$20
     LDA.l Manta_X+2 : SEC : SBC.w #$0008 : STA.b $22
     LDA.l Manta_Y+2 : SEC : SBC.w #$0010 : STA.b $20
@@ -1311,6 +1313,7 @@ Manta_VortexStep:
   LDA.b $1A : AND.b #$03 : BEQ .out
   LDA.b $5B : CMP.b #$02 : BCS .out    ; already falling
   LDA.b $24 : BMI + : CMP.b #$06 : BCS .out : + ; airborne (Cape jump/glide)
+  LDA.l Manta_RideState : DEC A : CMP.b #$02 : BCS .out ; only push while standing on a Manta
   LDA.l Manta_VortexDir
   REP #$20
   AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080

@@ -403,7 +403,8 @@ D8Boss_LoadGfx:
   RTL
 }
 
-; Loads SP-6 ($7EC4C0/$7EC6C0), SP-3 ($7EC460/$7EC660), and BG2 Row 5 ($7EC3A0/$7EC5A0 Solar Mother).
+; Loads SP-6 ($7EC4C0/$7EC6C0), SP-3 ($7EC460/$7EC660), SP-0 ($7EC400/$7EC600 odd Mini Gyorgs),
+; and BG2 Row 5 ($7EC3A0/$7EC5A0 Solar Mother). Keeps SP-4 ($7EC480/$7EC680) vanilla for Link shadow & Gust Jar.
 D8Boss_LoadPalettes:
 {
   PHX
@@ -417,8 +418,8 @@ D8Boss_LoadPalettes:
     STA.l $7EC460, X
     STA.l $7EC660, X
     LDA.l D8Boss_MiniVioletPal, X
-    STA.l $7EC480, X
-    STA.l $7EC680, X
+    STA.l $7EC400, X
+    STA.l $7EC600, X
     LDA.l D8Boss_SolarBg2Pal, X
     STA.l $7EC3A0, X
     STA.l $7EC5A0, X
@@ -844,8 +845,8 @@ D8Boss_GalePal:
 D8Boss_GalePalEnd:
 assert D8Boss_GalePalEnd-D8Boss_GalePal == $0020
 
-; Odd Mini Gyorgs (SP-4): the Gale row with violet at 12-15 (the minis' colours),
-; so the swarm mixes green and violet (scawful 2026-12-01: "F").
+; Odd Mini Gyorgs (SP-0): the Gale row with violet at 12-15 (the minis' colours),
+; so the swarm mixes green and violet (scawful 2026-12-01: "F") without clobbering SP-4 (Link shadow + Gust Jar).
 D8Boss_MiniVioletPal:
   incbin "d8_gyorg_obj_mini_violet_sp4.pal"
 D8Boss_MiniVioletPalEnd:

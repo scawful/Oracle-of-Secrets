@@ -60,10 +60,16 @@ MANTA_DEBRIS_Y = 0x7ED468
 MANTA_RIDE_STATE = 0x7ED489
 MANTA_CLOUD_PAD_X = 0x7ED48C
 MANTA_CLOUD_PAD_Y = 0x7ED48E
+MANTA_GROUND_BLK = 0x7ED4A6
+MANTA_FELL_FLAG = 0x7ED4A8
+MANTA_VORTEX_TMR = 0x7ED4B5
+MANTA_VORTEX_DIR = 0x7ED4B7
 MANTA_ECL_TMR = 0x7ED4B8
 MANTA_MPAT = 0x7ED4C3
 MANTA_PAD_STATE = 0x7ED4D1
+MANTA_AIR_FROM = 0x7ED4D5
 MANTA_INTRO_STEP = 0x7ED4D6
+MANTA_GALE_FLIP = 0x7ED4F2
 MANTA_WITHDRAW = 0x7ED4F5
 MANTA_STANCE = 0x7ED4F6
 MANTA_STANCE_TMR = 0x7ED4F7
@@ -369,6 +375,11 @@ class TestTwinCloudMantas(unittest.TestCase):
         h.put(SPR_YL + 0, 0x00)
         h.put(SPR_YH + 0, 0x13)  # Room origin $1200
         h.put(CURRENT_HP, 0x20)
+        # Seed vanilla SP-4 ($7EC480/$7EC680: Link shadow + Gust Jar) with known sentinel bytes
+        sp4_sentinel = bytes((0x30 + i) & 0xFF for i in range(30))
+        h.ram[0xC482:0xC4A0] = sp4_sentinel
+        h.ram[0xC682:0xC6A0] = sp4_sentinel
+
         h.call_jsl("Sprite_D8Boss_Prep", x=0)
 
         self.assertEqual(self._get16(h, MANTA_ORIGIN_X), 0x0C00)
@@ -377,17 +388,20 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(MANTA_HP + 1), 5)
         self.assertEqual(h.get(MANTA_PUFF_MASK + 0), 0x07)
         self.assertEqual(h.get(MANTA_PUFF_MASK + 1), 0x07)
-        # Prep loads target CGRAM rows for SP-6 Solar, SP-3 Gale, SP-4 Mini Violet, BG2 Row 5 Mother
+        # Prep loads target CGRAM rows for SP-6 Solar, SP-3 Gale, SP-0 Mini Violet, BG2 Row 5 Mother
+        # and MUST leave SP-4 ($7EC480/$7EC680, Link shadow & Gust Jar) completely untouched!
         solar_pal = (ROOT / "Sprites/Bosses/d8_gyorg_obj_solar_sp6.pal").read_bytes()
         gale_pal = (ROOT / "Sprites/Bosses/d8_gyorg_obj_gale_sp3.pal").read_bytes()
         violet_pal = (ROOT / "Sprites/Bosses/d8_gyorg_obj_mini_violet_sp4.pal").read_bytes()
         bg2_pal = (ROOT / "Sprites/Bosses/d8_solar_mother_bg2.pal").read_bytes()
         self.assertEqual(bytes(h.ram[0xC4C2:0xC4E0]), solar_pal[2:32])
         self.assertEqual(bytes(h.ram[0xC462:0xC480]), gale_pal[2:32])
-        self.assertEqual(bytes(h.ram[0xC482:0xC4A0]), violet_pal[2:32])
+        self.assertEqual(bytes(h.ram[0xC402:0xC420]), violet_pal[2:32])
         self.assertEqual(bytes(h.ram[0xC3A2:0xC3C0]), bg2_pal[2:32])
+        self.assertEqual(bytes(h.ram[0xC482:0xC4A0]), sp4_sentinel, "Prep must NOT clobber target SP-4 (Link shadow / Gust Jar)")
+        self.assertEqual(bytes(h.ram[0xC682:0xC6A0]), sp4_sentinel, "Prep must NOT clobber live SP-4 (Link shadow / Gust Jar)")
 
-        # Fairy revival in combat overwrites SP-6/SP-3 while HP==0, then boss restores both buffer & live rows
+        # Fairy revival in combat overwrites SP-6/SP-3/SP-0 while HP==0, then boss restores buffer & live rows without touching SP-4
         h.put(SPR_ACTION + 0, 2)  # !MACT_Combat
         h.put(MANTA_INTRO_STEP, 5)
         h.put(CURRENT_HP, 0x00)
@@ -396,12 +410,18 @@ class TestTwinCloudMantas(unittest.TestCase):
         h.put(0x7EC6C2, 0x00)
         h.put(0x7EC462, 0x00)
         h.put(0x7EC662, 0x00)
+        h.put(0x7EC418, 0x00)
+        h.put(0x7EC618, 0x00)
         h.put(CURRENT_HP, 0x18)
         self._tick_boss(h)
         self.assertEqual(h.get(0x7EC4C2), solar_pal[2])
         self.assertEqual(h.get(0x7EC6C2), solar_pal[2])
         self.assertEqual(h.get(0x7EC462), gale_pal[2])
         self.assertEqual(h.get(0x7EC662), gale_pal[2])
+        self.assertEqual(h.get(0x7EC418), violet_pal[0x18])
+        self.assertEqual(h.get(0x7EC618), violet_pal[0x18])
+        self.assertEqual(bytes(h.ram[0xC482:0xC4A0]), sp4_sentinel, "D8Boss_LoadPalettes must preserve target SP-4")
+        self.assertEqual(bytes(h.ram[0xC682:0xC6A0]), sp4_sentinel, "D8Boss_LoadPalettes must preserve live SP-4")
 
     def test_intro_blowout_three_item_combat_loop_and_sanctuary_victory(self) -> None:
         h = self.make()
@@ -833,6 +853,168 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(SPR_STATE + 0), 0, "Sanctuary hold must retire boss sprite once Crystals bit 7 is set")
         self.assertEqual(self._get16(h, 0x7ED486), 0x0180, "Hold .done must park Manta_Bg2Vofs at blank row $0180")
         self.assertEqual(self._get16(h, 0x0122), 0x0180, "Hold .done must park $0122 at blank row $0180 before Module07_18")
+
+    def test_sp4_untouched_during_intro_guard_and_odd_mini_uses_sp0(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(CURRENT_HP, 0x20)
+
+        # Seed SP-4 ($7EC480/$7EC680) with vanilla emerald/gold/black shadow sentinel
+        sp4_vanilla = bytes((0x11 + i * 3) & 0xFF for i in range(30))
+        h.ram[0xC482:0xC4A0] = sp4_vanilla
+        h.ram[0xC682:0xC6A0] = sp4_vanilla
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+
+        # Trigger D8Boss_GuardIntroPalettes_Long during intro (SprAction == 0) after live fade-in
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(MANTA_BLOW_TIMER, 12)
+        h.put(0x7EC6C4, 0x11)  # nonzero live row so guard requests live reload
+        h.put(0x7EC618, 0x00)  # stale live SP-0 violet entry
+        self._tick_boss(h, 2)
+
+        violet_pal = (ROOT / "Sprites/Bosses/d8_gyorg_obj_mini_violet_sp4.pal").read_bytes()
+        self.assertEqual(bytes(h.ram[0xC402:0xC420]), violet_pal[2:32], "Intro guard must sync violet Mini row into target SP-0")
+        self.assertEqual(bytes(h.ram[0xC602:0xC620]), violet_pal[2:32], "Intro guard must sync violet Mini row into live SP-0")
+        self.assertEqual(bytes(h.ram[0xC482:0xC4A0]), sp4_vanilla, "Intro guard must never overwrite target SP-4")
+        self.assertEqual(bytes(h.ram[0xC682:0xC6A0]), sp4_vanilla, "Intro guard must never overwrite live SP-4")
+
+        # Verify Mini Gyorg OAM props: even mini (0) uses SP-3 ($27), odd mini (1) uses SP-0 ($21, NOT SP-4 $29)
+        h.put(SPR_ACTION + 0, 2)  # !MACT_Combat
+        h.put(0x7ED490, 1)  # Manta_MiniState[0] = Circle
+        h.put(0x7ED491, 1)  # Manta_MiniState[1] = Circle
+        h.put(0x7ED492, 60)  # Manta_MiniTimer[0] >= 30 (no blink)
+        h.put(0x7ED493, 60)  # Manta_MiniTimer[1] >= 30 (no blink)
+        self._put16(h, 0x7ED49E, 0x0C60)  # Manta_MiniX[0]
+        self._put16(h, 0x7ED4A0, 0x0CA0)  # Manta_MiniX[1]
+        self._put16(h, 0x7ED4A2, 0x1270)  # Manta_MiniY[0]
+        self._put16(h, 0x7ED4A4, 0x1270)  # Manta_MiniY[1]
+        h.put(0x7ED410, 0)  # Mother alive
+        h.put(0x7ED406, 0)  # Sanctuary=0
+        self._tick_boss(h, 1)
+        # First 6 OAM slots in boss block ($0800..) are mini 0 (slots 0..2) and mini 1 (slots 3..5)
+        mini0_props = [h.get(0x0800 + s * 4 + 3) for s in range(3)]
+        mini1_props = [h.get(0x0800 + s * 4 + 3) for s in range(3, 6)]
+        self.assertEqual(mini0_props, [0x27, 0x27, 0x27], "Even Mini Gyorg OAM must draw with SP-3 ($27)")
+        self.assertEqual(mini1_props, [0x21, 0x21, 0x21], "Odd Mini Gyorg OAM must draw with SP-0 ($21), keeping SP-4 for Link shadow & Gust Jar")
+
+    def test_no_midair_floor_after_carrier_death_or_past_wingtip(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(CURRENT_HP, 0x20)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+
+        # Enter combat cleanly so $7F2000/$7F3000 is pit-filled ($20) and BossFx initialized
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)  # !MACT_Combat
+        self._tick_boss(h, 1)
+
+        def _tile_at_feet(lx: int, ly: int) -> tuple[int, int]:
+            tx = ((lx + 8) & 0x1FF) >> 3
+            ty = ((ly + 18) & 0x1FF) >> 3
+            off = (ty << 6) + tx
+            return h.get(0x7F2000 + off), h.get(0x7F3000 + off)
+
+        # 1. Link standing on Mother's back gets solid floor ($00); walking 40px past Mother's right wingtip
+        #    MUST clear Manta_GroundBlk to $FFFF and restore BOTH old & new tiles in $7F2000/$7F3000 to pit ($20).
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 0)
+        h.put(MANTA_STATE + 1, 5)  # Gale dead
+        h.put(MANTA_HP + 0, 2)
+        h.put(MANTA_STATE + 0, 0)
+        h.put(MANTA_WITHDRAW, 3)
+        h.put(MANTA_MPAT, 0)       # !MPat_Glide
+        h.put(0x7ED4B9, 250)       # Manta_EclCool
+        h.put(0x7ED4AF, 250)       # Manta_BoltCool
+        h.put(0x7ED4B6, 250)       # Manta_VortexCool
+        h.put(MANTA_TIMER + 0, 250)
+        self._put16(h, MANTA_CLOUD_PAD_X, 0x0C40)
+        self._put16(h, MANTA_CLOUD_PAD_Y, 0x12A6)
+
+        # Sync Mother & Prev to center (0x0C80, 0x1298) and place Link on her back
+        self._put16(h, 0x7ED4C6, 0x0C80)  # Manta_MPosX
+        self._put16(h, 0x7ED4C8, 0x1298)  # Manta_MPosY
+        self._put16(h, MANTA_X + 0, 0x0C80)
+        self._put16(h, MANTA_Y + 0, 0x1298)
+        self._put16(h, 0x7ED478, 0x0C80)  # Manta_MotherPrevX
+        self._put16(h, 0x7ED47A, 0x1298)  # Manta_MotherPrevY
+        self._put16(h, LINK_X, 0x0C78)
+        self._put16(h, LINK_Y, 0x1288)
+        h.put(0x0024, 0)  # Z=0 (grounded)
+        h.put(0x005B, 0)  # not falling
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(MANTA_RIDE_STATE), 1, "Link centered on Mother must ride Mother")
+        old_blk = self._get16(h, MANTA_GROUND_BLK)
+        self.assertNotEqual(old_blk, 0xFFFF, "Riding Mother must stamp a floor block")
+        self.assertEqual(_tile_at_feet(self._get16(h, LINK_X), self._get16(h, LINK_Y)), (0x00, 0x00))
+
+        # Now place Link at screen X=228, Y=129 (40+ px past Mother's right wingtip, exact 1:24 repro coordinates!)
+        self._put16(h, LINK_X, 0x0C00 + 228)
+        self._put16(h, LINK_Y, 0x1200 + 129)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(MANTA_RIDE_STATE), 0, "Link 40px past Mother wingtip must not ride Mother")
+        self.assertEqual(self._get16(h, MANTA_GROUND_BLK), 0xFFFF, "Off-carrier Link must leave no active floor block")
+        self.assertEqual(h.get(0x7F2000 + old_blk), 0x20, "Previous floor patch in Map A must be restored to pit ($20)")
+        self.assertEqual(h.get(0x7F3000 + old_blk), 0x20, "Previous floor patch in Map B must be restored to pit ($20)")
+        self.assertEqual(_tile_at_feet(0x0C00 + 228, 0x1200 + 129), (0x20, 0x20), "Empty sky under Link's feet must be pit ($20)")
+
+        # 2. Exact 1:24 transition repro: Link was riding Gale (AirFrom=2) when Gale died (HP[1]=0) while
+        #    Mother is returning off-screen AND a Storm Vortex is surging right (+1). Link MUST NOT get
+        #    invisible midair floor and MUST NOT be shoved across empty sky by the vortex!
+        h.put(MANTA_AIR_FROM, 2)
+        h.put(MANTA_RIDE_STATE, 0)
+        h.put(MANTA_HP + 1, 0)
+        h.put(MANTA_HP + 0, 2)
+        h.put(MANTA_MPAT, 5)  # !MPat_Return (flying in from offscreen)
+        self._put16(h, 0x7ED4C6, 0x0C00 + 0x140)  # Manta_MPosX
+        self._put16(h, MANTA_X + 0, 0x0C00 + 0x140)
+        self._put16(h, 0x7ED478, 0x0C00 + 0x140)
+        h.put(MANTA_VORTEX_TMR, 100)  # active surge (< 140)
+        h.put(MANTA_VORTEX_DIR, 1)    # pushing right
+        self._put16(h, LINK_X, 0x0C00 + 151)
+        self._put16(h, LINK_Y, 0x1200 + 133)
+        h.put(0x0024, 0xFF)  # grounded Z=-1
+        h.put(0x005B, 0)
+        self._tick_boss(h, 4)
+        self.assertEqual(h.get(MANTA_RIDE_STATE), 0, "Dead Gale under Link must not hold Link riding")
+        self.assertEqual(h.get(MANTA_AIR_FROM), 0, "Stale dead-carrier Manta_AirFrom must be cleared")
+        self.assertEqual(self._get16(h, MANTA_GROUND_BLK), 0xFFFF, "Dead Gale over empty sky must NEVER stamp midair floor")
+        self.assertEqual(
+            _tile_at_feet(self._get16(h, LINK_X), self._get16(h, LINK_Y)),
+            (0x20, 0x20),
+            "Sky beneath Link after Gale death must remain pit ($20)",
+        )
+        self.assertEqual(self._get16(h, LINK_X), 0x0C00 + 151, "Storm vortex must not push Link while off a Manta (ride==0)")
+
+        # 3. Pit fall recovery while Mother is returning (MPat==5) respawns Link onto Cloud Pad cleanly,
+        #    and if Gale is alive but rolled belly-up (Manta_GaleFlip != 0), respawn also picks Cloud Pad.
+        h.put(MANTA_VORTEX_TMR, 0)
+        h.put(MANTA_FELL_FLAG, 1)
+        h.put(0x005B, 0)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(MANTA_RIDE_STATE), 3, "Pit respawn while Mother returns must land squarely on Cloud Pad")
+
+        h.put(MANTA_HP + 1, 2)
+        h.put(MANTA_STATE + 1, 0)
+        h.put(MANTA_GALE_FLIP, 0x80)  # belly-up Gale has no footing
+        h.put(MANTA_FELL_FLAG, 1)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(MANTA_RIDE_STATE), 3, "Pit respawn while Gale is belly-up must land on Cloud Pad, not fall twice")
 
 
 if __name__ == "__main__":
