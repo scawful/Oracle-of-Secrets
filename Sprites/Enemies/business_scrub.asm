@@ -2,6 +2,7 @@
 ; Business Scrub
 
 !SPRID              = Sprite_BusinessScrub
+!BusinessScrub_DmgTableRow = $7F6140 ; DMGTABLE ($7F6000) + ($14 * 16)
 !NbrTiles           = 08  ; 4 death poof + max 4 body + 1 shadow (allocates 9 slots)
 !Harmless           = 00  ; 00 = Sprite is Harmful,  01 = Sprite is Harmless
 !HVelocity          = 00  ; Is your sprite going super fast? put 01 if it is
@@ -66,6 +67,15 @@ Sprite_BusinessScrub_Long:
 Sprite_BusinessScrub_Prep:
 {
   PHB : PHK : PLB
+  ; Populate $7F6140..$7F614F (vanilla sprite $14 HintTile has zero sword/arrow
+  ; damage classes, preventing direct sword kills and blocking OW $10 return).
+  PHX
+  LDX.b #$0F
+  .dmg_loop
+    LDA.w .dmg_row, X
+    STA.l !BusinessScrub_DmgTableRow, X
+    DEX : BPL .dmg_loop
+  PLX
   LDA.w SprSubtype, X : CMP.b #$01 : BEQ .pea_shot
     LDA.b #$FF : STA.w SprMiscE, X ; No active PeaShot child yet
     STZ.w SprMiscF, X              ; Not subdued yet
@@ -73,9 +83,14 @@ Sprite_BusinessScrub_Prep:
   .pea_shot
     LDA.b #$06 : STA.w SprAction, X ; Pea Shot State
     LDA.b #$20 : STA.w SprPrize, X
+    LDA.b #$FF : STA.w SprHealth, X ; Stay alive on sword deflect so nut reflects back
   .done
   PLB
   RTL
+
+  .dmg_row
+    db $03, $01, $01, $01, $01, $01, $01, $03
+    db $01, $01, $02, $03, $03, $03, $01, $07
 }
 
 ; =========================================================
@@ -242,7 +257,8 @@ Sprite_BusinessScrub_Main:
     .no_collision
 
     JSL Sprite_CheckDamageFromPlayer : BCC .no_damage
-      ; Apply force in the opposite direction
+      ; Apply force in the opposite direction and restore nut HP so deflects never kill it
+      LDA.b #$FF : STA.w SprHealth, X
       LDA #-16 : STA.w SprYSpeed, X
     .no_damage
     RTS
@@ -340,6 +356,7 @@ SpawnPeaShot:
   LDA.b #$02 : STA.w SprMiscC, Y
   LDA.b #$01 : STA.w SprBump, Y
   LDA.b #$01 : STA.w SprNbrOAM, Y
+  LDA.b #$FF : STA.w SprHealth, Y ; Stay alive on sword deflect so nut reflects back
   LDA.w SprFloor, X : STA.w SprFloor, Y
 
   ; Track this child slot on the parent only (keep Offspring1_Id free for bosses).

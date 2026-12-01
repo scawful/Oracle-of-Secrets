@@ -966,6 +966,19 @@ def case_scrub_no_lift_and_duck(f: DogScrubFixture):
 
 
 def case_scrub_direct_kill_early_return_all_active_states(f: DogScrubFixture):
+    # Verify Sprite_BusinessScrub_Prep populates DMGTABLE ($7F6140..$7F614F) so swords/arrows
+    # deal real damage instead of vanilla HintTile 0, while PeaShot (sub 1) keeps HP=$FF.
+    for i in range(16):
+        f.put(0x7F6140 + i, 0x00)
+    f.put(0x0E30 + 2, 0x00)
+    f.call_jsl("Sprite_BusinessScrub_Prep", x=2)
+    dmg_row = [f.get(0x7F6140 + i) for i in range(16)]
+    assert dmg_row[:8] == [3, 1, 1, 1, 1, 1, 1, 3], f"Unexpected Scrub DMGTABLE low row: {dmg_row}"
+    f.put(0x0E30 + 3, 0x01)
+    f.put(0x0E50 + 3, 0x08)
+    f.call_jsl("Sprite_BusinessScrub_Prep", x=3)
+    assert f.get(0x0E50 + 3) == 0xFF, "PeaShot (sub 1) must keep HP=$FF so sword deflect never kills it"
+
     for world_name, worldflag in (("LW", 0x00), ("DW_Eon", 0x40)):
         for action in (0x00, 0x01, 0x02):
             slot = 2
