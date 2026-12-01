@@ -642,9 +642,10 @@ EstateDoor_SpiralStair:
   endif
 
 ; Sealed-wall decor objects $FE7/$FE8 (4x3, N/S) and $FE9/$FEA (3x4, W/E) draw
-; the bombable door's own tile data ($281E/$2AE0/$2D2A/$2F2A). In a room whose
-; kit has DFR1 stamps they draw the kit's Sealed_* face instead, so they match
-; the kit's bombable door. Other rooms keep the vanilla draw.
+; the bombable door's own tile data ($281E/$2AE0/$2D2A/$2F2A). In a room of an
+; opted-in kit they draw the kit's Sealed_* face instead, so they match the
+; kit's bombable door. Opted in: D2 Tail Palace (sync style $90). Every other
+; room keeps the vanilla draw; add a kit's style only after its rooms are seen.
 if !EstateDoor_UseDfr1 == 1
   pushpc
   assert read1($0199E6) == $A9 && read2($0199E7) == $0004 && read1($0199E9) == $4C && read2($0199EA) == $8D80
@@ -665,6 +666,7 @@ if !EstateDoor_UseDfr1 == 1
   EstateDoor_SealedDecor:
     ; 1,S = shape (0 N/S, 2 W/E), 3,S = data offset, 5,S = tilemap offset
     JSR EstateDoor_GetStyle : BEQ .vanilla
+    CMP.w #$0090 : BNE .vanilla      ; opt-in: d2_tail_palace
     JSR EstateDoor_FindStyleEntry : BCC .vanilla
     PHB                              ; shape 2,S, data offset 4,S, tilemap 6,S
     pushns
