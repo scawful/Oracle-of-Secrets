@@ -86,18 +86,21 @@ Sprite_Farore_Long:
   PHB : PHK : PLB
 if !ENABLE_D8_FARORE_GRAPHICS == 1
   LDA.w SprSubtype,X : CMP.b #D8Farore_Subtype : BNE +
-    ; Park companion silently only while actively L-swapped into Farore ($0A)
+    ; Park companion silently only while actively L-swapped into Farore ($0A),
+    ; mirroring Playable Farore's facing ($2F) so restoring to sprite is seamless.
     LDA.l $7F5F6F : CMP.b #$01 : BNE .d8_follow
     LDA.l $7E02B2 : CMP.b #$0A : BNE .d8_follow
       LDA.w SprMiscD,X : CMP.b $A0 : BNE .d8_follow
       LDA.w SprMiscE,X : CMP.b $A1 : BNE .d8_follow
         LDA.b #$01 : STA.l $7F5F70      ; FaroreSwap_PartnerReady
+        JSL D8Farore_SyncFromPlayable
         BRA .SpriteIsNotActive
     .d8_follow
     JSL D8Farore_Frame : BCC .SpriteIsNotActive
     LDA.b #$01 : STA.l $7F5F70          ; FaroreSwap_PartnerReady
+    JSL D8Farore_SyncRenderState        ; sync $0FD8/$0FDA, layer prio $0B89, SprHeight=0
     JSR Sprite_Farore_Draw
-    JSL D8Farore_DrawGroundShadow ; native glyph/palette at this body's foot anchor
+    JSL D8Farore_DrawGroundShadow       ; native 16x16 oval shadow locked to grounded feet
     BRA .SpriteIsNotActive
   +
 endif
@@ -128,7 +131,7 @@ Farore_DrawOutdoorShadow:
   REP #$20
   LDA.b $00
   CMP.w #$0100 : BCC .visible_x
-  CMP.w #$FFF9 : BCC .done
+  CMP.w #$FFF1 : BCC .done
 .visible_x
   STA.b $00
   SEP #$20
@@ -616,6 +619,10 @@ pullpc
 Sprite_Farore_Draw:
 {
 if !ENABLE_D8_FARORE_GRAPHICS == 1
+  LDA.w SprSubtype, X : CMP.b #D8Farore_Subtype : BNE .not_d8_companion
+    JSL D8Farore_Draw
+    RTS
+.not_d8_companion
   JSL D8Farore_HideInBossArena : BCC + : RTS : +
 endif
   JSL Sprite_PrepOamCoord
@@ -678,9 +685,9 @@ endif
   RTS
 
   .start_index
-    db $00, $02, $04, $06, $08, $0A, $0C
+    db $00, $02, $04, $06, $08, $0A, $0C, $0E
   .nbr_of_tiles
-    db 1, 1, 1, 1, 1, 1, 1
+    db 1, 1, 1, 1, 1, 1, 1, 1
   .x_offsets
     dw 0, 0
     dw 0, 0
@@ -689,6 +696,7 @@ endif
     dw 0, 0
     dw 0, 0
     dw 0, -1
+    dw 0, 1
   .y_offsets
     dw -8, 4
     dw -8, 4
@@ -696,6 +704,7 @@ endif
     dw 4, -8
     dw 4, -7
     dw -8, 4
+    dw 4, -7
     dw 4, -7
   .chr
     db $A8, $AA
@@ -705,6 +714,7 @@ endif
     db $8C, $8A
     db $8A, $AC
     db $AA, $86
+    db $AA, $86
   .properties
     db $3B, $3B
     db $3B, $7B
@@ -713,7 +723,9 @@ endif
     db $7B, $3B
     db $3B, $3B
     db $3B, $7B
+    db $3B, $3B
   .sizes
+    db $02, $02
     db $02, $02
     db $02, $02
     db $02, $02

@@ -746,9 +746,9 @@ SkyWindTribe_MsgHi:
   db (!SkyMsg_WindTribeF7_0>>8), (!SkyMsg_WindTribeF7_1>>8), (!SkyMsg_WindTribeF7_2>>8), (!SkyMsg_WindTribeF7_3>>8), (!SkyMsg_WindTribeF7_4>>8)
   db (!SkyMsg_WindTribeSanct0>>8), (!SkyMsg_WindTribeSanct1>>8), (!SkyMsg_WindTribeSanct2>>8), (!SkyMsg_WindTribeSanct3>>8), (!SkyMsg_WindTribeSanct4>>8)
 
-; Sprite_DirectionToFacePlayer Y (0:R, 1:L, 2:D, 3:U) -> Farore SprFrame (5=side, 0=front, 3=back)
+; Sprite_DirectionToFacePlayer Y (0:R, 1:L, 2:D, 3:U) -> Farore SprFrame (6=right, 7=left, 0=front, 5=back)
 SkyGate_FaroreDirFrame:
-  db $05, $05, $00, $03
+  db $06, $07, $00, $05
 
 SkyGate_TriDx:
   db $00, $F5, $0B              ; 0, -11, +11

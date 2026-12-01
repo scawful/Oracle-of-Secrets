@@ -89,14 +89,17 @@ D8Farore_Prep:
   STZ.w SprXSpeed,X : STZ.w SprYSpeed,X
   STZ.w SprHeight,X
   LDA.b #$80 : STA.w SprDefl,X
-  LDA.b #$82 : STA.w SprNbrOAM,X ; harmless, two existing large OAM pieces
+  LDA.b #$82 : STA.w SprNbrOAM,X ; harmless, two existing large OAM pieces + shadow slot
   LDA.b #$00
   STA.l D8Farore_HoldActive
   STA.l D8Farore_HoldTouchGrace
   STA.l D8Farore_StuckTimer
   STA.l D8Farore_HoldRoomLo
   STA.l D8Farore_CueTimer
-  STA.l D8Farore_LastDir
+  STA.l D8Farore_Reserved
+  LDA.b #$01
+  STA.l D8Farore_LastDir ; default facing Down (matches Frame 0 until JoinBehind aligns to $2F)
+  STA.w SprMiscC,X
   RTL
 }
 
