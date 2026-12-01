@@ -51,22 +51,22 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import tempfile
 import time
 from typing import Any, Callable
+import unittest
 
 sys.dont_write_bytecode = True
 
 os.environ.setdefault("MESEN2_OOS_ROOT", "/Users/scawful/src/hobby/mesen2-oos")
 
 REPO = Path(__file__).resolve().parents[1]
-SCRATCH_ROOT = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/d3-kalyxo-prison-20261124")
+SCRATCH_ROOT = Path("/Users/scawful/src/hobby/oracle-of-secrets-scratch/d3-prison-mesen-walkthrough")
 DEFAULT_ROM = SCRATCH_ROOT / "d3_candidate_assembled.sfc"
 DEFAULT_SYM = SCRATCH_ROOT / "d3_candidate_assembled.sym"
 DEFAULT_WORK = SCRATCH_ROOT / "mesen_walkthrough"
 DEFAULT_PROOF_DIR = SCRATCH_ROOT / "proof_shots"
-DEFAULT_BRAIN_DIR = Path(
-    "/Users/scawful/.gemini/antigravity/brain/e8fa85b5-8b7c-4b22-b335-60fa6ad92823"
-)
+DEFAULT_BRAIN_DIR: Path | None = None
 
 for _p in (REPO / "Tests" / "native", REPO / "Scripts" / "Agents", REPO / "Scripts" / "Build"):
     if str(_p) not in sys.path:
@@ -218,7 +218,7 @@ class D3WalkthroughRuntime:
         rom: Path,
         work: Path,
         seed_srm: Path,
-        brain_dir: Path,
+        brain_dir: Path | None,
         proof_dir: Path,
         deadline: float = 900.0,
     ) -> None:
@@ -308,15 +308,18 @@ class D3WalkthroughRuntime:
 
     def snap(self, filename: str) -> str:
         png = self.cur.screenshot()
-        brain_path = self.brain_dir / filename
         proof_path = self.proof_dir / filename
-        brain_path.parent.mkdir(parents=True, exist_ok=True)
         proof_path.parent.mkdir(parents=True, exist_ok=True)
-        brain_path.write_bytes(png)
         proof_path.write_bytes(png)
-        self.captures[filename] = str(brain_path)
+        primary_path = proof_path
+        if self.brain_dir is not None:
+            brain_path = self.brain_dir / filename
+            brain_path.parent.mkdir(parents=True, exist_ok=True)
+            brain_path.write_bytes(png)
+            primary_path = brain_path
+        self.captures[filename] = str(primary_path)
         print(f"[SNAP] {filename} ({len(png)} B)", flush=True)
-        return str(brain_path)
+        return str(primary_path)
 
     def walk_to_axis(
         self,
@@ -591,7 +594,18 @@ def run_loop2(w: D3WalkthroughRuntime) -> None:
     )
     require(w.room() == 0x56, "Link should remain in $56 after Farore dismissal")
 
-    # Walk south from TL chest into $56 SW hall arrest zone ($0C20..$0CE0, $0B20..$0BE0), then let guards march in
+    # Walk south from TL chest into $56 SW hall arrest zone ($0C20..$0CE0, $0B20..$0BE0), then let guards march in.
+    # The $56 octagon south exit can snag Link at y=$0AB8 on current builds; nudge X until he clears y=$0AE0.
+    for nx in (0x0C78, 0x0C7C, 0x0C74, 0x0C7A, 0x0C76, 0x0C80, 0x0C70, 0x0C78):
+        if rt.u8(ADDR["MSG_SUB"]) != 0 or w.xy()[1] > 0x0AE0:
+            break
+        w.walk_to_axis("x", nx, tol=1, max_steps=20, stop_pred=lambda: rt.u8(ADDR["MSG_SUB"]) != 0)
+        if w.walk_until("Down", lambda: rt.u8(ADDR["MSG_SUB"]) != 0 or w.xy()[1] > 0x0AE0, max_steps=15):
+            break
+    require(
+        rt.u8(ADDR["MSG_SUB"]) != 0 or w.xy()[1] > 0x0AE0,
+        f"Link snagged leaving $56 TL octagon south exit at {w.xy()}",
+    )
     w.walk_to_axis("x", 0x0C78, max_steps=40, stop_pred=lambda: rt.u8(ADDR["MSG_SUB"]) != 0)
     w.walk_to_axis("y", 0x0B50, max_steps=90, stop_pred=lambda: rt.u8(ADDR["MSG_SUB"]) != 0)
     msg = w.wait_msg(0x01CC, max_frames=360)
@@ -928,18 +942,29 @@ def run_loop4(w: D3WalkthroughRuntime) -> None:
     w.record("loop4_39_gate_open")
 
 
+def expected_shots(*, include_legacy_castle_flow: bool = False) -> tuple[str, ...]:
+    loop1_shots = set() if include_legacy_castle_flow else {"01_59_flow.png", "02_39_gate_blocked.png"}
+    return tuple(name for name, _ in SHOT_NAMES if name not in loop1_shots)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rom", type=Path, default=DEFAULT_ROM)
     ap.add_argument("--sym", type=Path, default=DEFAULT_SYM)
     ap.add_argument("--work", type=Path, default=DEFAULT_WORK)
     ap.add_argument("--proof-dir", type=Path, default=DEFAULT_PROOF_DIR)
-    ap.add_argument("--brain-dir", type=Path, default=DEFAULT_BRAIN_DIR)
+    ap.add_argument("--brain-dir", type=Path, default=DEFAULT_BRAIN_DIR,
+                    help="Optional secondary directory to mirror proof screenshots into")
     ap.add_argument("--deadline", type=float, default=900.0)
+    ap.add_argument("--include-legacy-castle-flow", action="store_true",
+                    help="Also run legacy loop 1 (pre-rework $59/$48/$49 Wave-5 castle layout, dropped 2026-11-24)")
     ap.add_argument("--skip-castle-flow", action="store_true",
-                    help="Skip loop 1 (pre-rework $59/$48/$49 castle flow, dropped 2026-11-24); run the prison loops 2-4 only")
+                    help="Backwards-compatible alias (loop 1 is already skipped by default on current ROMs)")
     ap.add_argument("--dry-run", action="store_true", help="Validate seed SRM, safe paths, and plan without launching Mesen2")
     args = ap.parse_args(argv)
+
+    run_legacy_loop1 = bool(args.include_legacy_castle_flow and not args.skip_castle_flow)
+    req_shots = expected_shots(include_legacy_castle_flow=run_legacy_loop1)
 
     assert_safe_path(args.rom)
     assert_safe_path(args.work)
@@ -957,7 +982,8 @@ def main(argv: list[str] | None = None) -> int:
             "sym_count": len(syms),
             "seed_srm": str(seed_srm),
             "seed_bytes": seed_srm.stat().st_size,
-            "screenshots": [name for name, _ in SHOT_NAMES],
+            "include_legacy_castle_flow": run_legacy_loop1,
+            "screenshots": list(req_shots),
             "mesen2_oos_root": os.environ.get("MESEN2_OOS_ROOT", ""),
         }, indent=2))
         return 0
@@ -975,14 +1001,13 @@ def main(argv: list[str] | None = None) -> int:
     ) as w:
         rt = w.open_session("main_walkthrough", srm_path=seed_srm)
         rt.boot()
-        if not args.skip_castle_flow:
+        if run_legacy_loop1:
             run_loop1(w)
         run_loop2(w)
         run_loop3(w)
         run_loop4(w)
 
-        loop1_shots = {"01_59_flow.png", "02_39_gate_blocked.png"} if args.skip_castle_flow else set()
-        missing_shots = [name for name, _ in SHOT_NAMES if name not in w.captures and name not in loop1_shots]
+        missing_shots = [name for name in req_shots if name not in w.captures]
         require(not missing_shots, f"Missing proof screenshots: {missing_shots}")
 
         report = {
@@ -995,6 +1020,61 @@ def main(argv: list[str] | None = None) -> int:
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({"passed": True, "report": str(report_path), "shots": len(w.captures)}))
     return 0
+
+
+class TestD3PrisonMesenHarness(unittest.TestCase):
+    """Offline sanity checks for the D3 prison Mesen walkthrough harness."""
+
+    def test_safe_path_blocks_protected_targets(self) -> None:
+        for bad in (
+            Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"),
+            REPO / "Roms/oos168x.sfc",
+            REPO / "DevBuilds/Latest.sfc",
+            Path("/tmp/oos-rc-play/save.srm"),
+        ):
+            with self.assertRaises(ValueError, msg=f"Should reject {bad}"):
+                assert_safe_path(bad)
+
+    def test_default_skips_dropped_wave5_loop1_and_has_no_hardcoded_brain_dir(self) -> None:
+        self.assertIsNone(DEFAULT_BRAIN_DIR)
+        self.assertNotIn("20261124", str(SCRATCH_ROOT))
+        default_shots = expected_shots(include_legacy_castle_flow=False)
+        self.assertEqual(len(default_shots), 6)
+        self.assertNotIn("01_59_flow.png", default_shots)
+        self.assertIn("03_56_taunt_1cc.png", default_shots)
+        self.assertIn("08_39_gate_open.png", default_shots)
+        legacy_shots = expected_shots(include_legacy_castle_flow=True)
+        self.assertEqual(len(legacy_shots), 8)
+
+    def test_dry_run_generates_valid_d3_seed_srm(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="oos-d3-harness-test-") as td:
+            work = Path(td) / "work"
+            proof = Path(td) / "proof"
+            fake_rom = Path(td) / "candidate.sfc"
+            buf = io.StringIO()
+            old_stdout = sys.stdout
+            try:
+                sys.stdout = buf
+                rc = main([
+                    "--dry-run",
+                    "--rom", str(fake_rom),
+                    "--sym", str(Path(td) / "candidate.sym"),
+                    "--work", str(work),
+                    "--proof-dir", str(proof),
+                ])
+            finally:
+                sys.stdout = old_stdout
+            self.assertEqual(rc, 0)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["mode"], "dry-run")
+            self.assertFalse(payload["include_legacy_castle_flow"])
+            self.assertEqual(payload["seed_bytes"], srm_mod.SRM_SIZE)
+            self.assertEqual(len(payload["screenshots"]), 6)
+            srm_data = Path(payload["seed_srm"]).read_bytes()
+            self.assertEqual(len(srm_data), srm_mod.SRM_SIZE)
+            self.assertEqual(srm_data[ADDR["SWORD"] - 0x7EF000], 0x02)
+            self.assertEqual(srm_data[ADDR["AMBUSH_FLAGS"] - 0x7EF000], 0x00)
+            self.assertEqual(srm_data[ADDR["SPAWN_POINT"] - 0x7EF000], SPAWN_SANCTUARY)
 
 
 if __name__ == "__main__":

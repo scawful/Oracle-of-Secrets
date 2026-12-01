@@ -31,14 +31,36 @@
 ; $FF until SPC posts $BBAA on $2140/$2141 (Engine_Start clears ports once),
 ; then LoadOverworldSongs ($008913) for the relocated $20B000 OW bank.
 
+;
+; Underworld extension chain (2026-11-29, boss music): the UW chain's ROM run
+; is full, so LoadUnderworldSongs ($008925) now sends a second upload stream
+; right after it, the same way the cold loader does: resend $FF until the SPC
+; posts $BBAA, then upload from $208000 (bank $20 zero run before the bunny
+; hood code at $20AF20). Both blocks have a fixed size, so the ARAM functions
+; below are constants.
+;   UW ext aux   ROM $208000 -> ARAM $3640-$3BFF, size $05C0 (data $208004)
+;   UW ext main  ROM $2085C4 -> ARAM $FCC0-$FFBF, size $0300 (data $2085C8)
+; ARAM $3640-$3BFF: after the UW aux block (ROM-capped at ARAM $3635), before
+; the sample pointers at $3C00. ARAM $FCC0-$FFBF: after the UW main block,
+; before the IPL ROM. The echo buffer is ESA = $D0 - EDL*8, always below $D000.
+; @source usdasm/resources/spc.asm:1404 (EDL/ESA)
+; Song IDs: UW $0A Sky Mother, UW $09 Spire Gale, UW $08 Final Battle
+; (Music/all_music.asm).
+
 function owrom(a) = a-$1A9EF5+$20B000
 function owmain_aram(x) = x-owrom($1A9EF9)+$D000
 function owaux_aram(x) = x-owrom($1ACCAB)+$2B00
 function uwmain_aram(x) = x-$1B8004+$D000
 function uwaux_aram(x) = x-$1BACC7+$2B00
+function uwextaux_aram(x) = x-$208004+$3640
+function uwextmain_aram(x) = x-$2085C8+$FCC0
 
 !SongAuxAramLimit = $3938
 !SongAuxAramOWLimit = $3C00
+!UWExtAuxAram = $3640
+!UWExtAuxSize = $05C0
+!UWExtMainAram = $FCC0
+!UWExtMainSize = $0300
 
 SamplePointers = $198000
 
@@ -103,6 +125,54 @@ LoadIntroSongBankExpanded:
   JSL $008913
   RTL
 }
+
+; LoadUnderworldSongs: LDA #$00 : STA $00 : LDA #$80 : STA $01 : LDA #$1B : BRA PrepareAPUTransfer
+assert read4($008925) == $008500A9, "LoadUnderworldSongs moved"
+assert read4($008929) == $018580A9, "LoadUnderworldSongs moved"
+assert read4($00892D) == $EC801BA9, "LoadUnderworldSongs moved"
+LoadUnderworldSongsExpanded:
+{
+  ; JML from $008925. Caller: Underworld_LoadSongBankIfNeeded ($029C02, JSL)
+  ; with NMI/IRQ off and $FF already on $2140. M=8; exits RTL.
+  LDA.b #$1B8000>>0 : STA.b $00
+  LDA.b #$1B8000>>8 : STA.b $01
+  LDA.b #$1B8000>>16
+  JSL $00891D ; vanilla UW chain
+
+  ; The engine's Data_Loader (SongCommand_FF) returns to the main loop; it
+  ; does not restart at $0800. Synchronize only acts when port 0 differs from
+  ; the last command in $08, which still holds $FF. So present $00 (a no-op
+  ; command) for ~20 ms, then $FF, and wait for the loader's $BBAA. Retry the
+  ; pair if the engine missed it.
+  PHP
+  REP #$10
+.restart
+  STZ.w $2140
+  LDX.w #$2000
+.hold_zero
+  DEX : BNE .hold_zero
+  LDA.b #$FF : STA.w $2140
+  LDX.w #$0000
+.restart_wait
+  LDA.w $2140 : CMP.b #$AA : BNE .not_ready
+  LDA.w $2141 : CMP.b #$BB : BEQ .restart_ready
+.not_ready
+  DEX : BNE .restart_wait
+  BRA .restart
+.restart_ready
+  PLP
+
+  LDA.b #UWExtSongChain>>0 : STA.b $00
+  LDA.b #UWExtSongChain>>8 : STA.b $01
+  LDA.b #UWExtSongChain>>16
+  JSL $00891D ; boss-song extension blocks
+  RTL
+}
 assert pc() <= $20F000, "Cold intro loader overruns $20F000"
+
+org $008925
+  JML LoadUnderworldSongsExpanded
+  NOP #8
+assert pc() == $008931, "LoadUnderworldSongs hook must end at LoadCreditsSongs"
 
 pullpc

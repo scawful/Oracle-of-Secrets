@@ -35,6 +35,9 @@
 
 Sprite_Puffstool_Long:
 {
+  JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
+    JML $1E8B11
+  .not_d8_pipe
   PHB : PHK : PLB
   JSL Puffstool_EnsureVramLoaded|$800000
   ; Keep drawing the body while SpriteModule_Die ($0DD0 == 6) counts SprTimerA
@@ -56,6 +59,9 @@ Sprite_Puffstool_Long:
 
 Sprite_Puffstool_Prep:
 {
+  JSL SkyElev_D8Pipe_IsActiveRoomLong : BCC .not_d8_pipe
+    JML SkyElev_D8Pipe_PrepLong
+  .not_d8_pipe
   PHB : PHK : PLB
   LDA.l Sword : BEQ +
     DEC A

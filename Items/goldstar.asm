@@ -1137,7 +1137,11 @@ pushpc
 ; AncillaAdd_ItemReceipt: BMI .dont_write : STA.b [$00]
 assert read2($09863E) == $0230 || read1($09863E) == $22, "AncillaAdd_ItemReceipt write moved"
 org $09863E ; @hook module=Items name=ItemReceipt_KeepGoldstar kind=jsl target=ItemReceipt_KeepGoldstar
-  JSL ItemReceipt_KeepGoldstar
+  if defined("SKY_ELEV_DEFINED")
+    JSL RocsCape_ItemReceiptUpgrade
+  else
+    JSL ItemReceipt_KeepGoldstar
+  endif
 
 ; =========================================================
 ; Main Hookshot/Goldstar hooks

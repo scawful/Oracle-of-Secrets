@@ -76,6 +76,37 @@ assert pc() <= $1BB800, "UW aux songs overrun the bank $1B free run"
 org $1BACC3
   dw UWSongChainEnd-$1BACC7
 
+; ---------------------------------------------------------
+; Underworld extension chain (boss music): second upload after the UW chain,
+; sent by LoadUnderworldSongsExpanded (Music/song_banks.asm). Fixed-size
+; blocks; the zero padding is uploaded too.
+
+assert uwaux_aram(UWSongChainEnd) <= !UWExtAuxAram, "UW aux block reaches the UW extension block"
+org $208000
+UWExtSongChain:
+  dw !UWExtAuxSize, !UWExtAuxAram
+assert pc() == $208004
+incsrc "Music/boss_sky_mother.asm"
+print  "End of Music/boss_sky_mother.asm  ", pc
+incsrc "Music/boss_spire_gale.asm"
+print  "End of Music/boss_spire_gale.asm  ", pc
+UWExtAuxEnd:
+assert pc() <= $208004+!UWExtAuxSize, "UW ext aux songs overrun ARAM $3C00"
+padbyte $00 : pad $208004+!UWExtAuxSize
+  dw !UWExtMainSize, !UWExtMainAram
+assert pc() == $2085C8
+incsrc "Music/boss_final_battle.asm"
+print  "End of Music/boss_final_battle.asm", pc
+UWExtMainEnd:
+assert pc() <= $2085C8+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
+padbyte $00 : pad $2085C8+!UWExtMainSize
+UWExtSongChainEnd:
+  dw $0000, $0800
+assert pc() <= $20AF20, "UW extension chain overruns the bunny hood code"
+
+org $1B8004+$12 : dw uwextaux_aram(BossSkyMother)         ; UW $0A
+org $1B8004+$10 : dw uwextaux_aram(BossSpireGale)         ; UW $09
+org $1B8004+$0E : dw uwextmain_aram(BossFinalBattle)      ; UW $08
 org $1B8004+$16 : dw uwaux_aram(GanondorfBattle)          ; UW $0C
 org $1B8004+$18 : dw uwaux_aram(DungeonTheme)             ; UW $0D
 org $1B8004+$1C : dw uwmain_aram(StoneTowerTempleTheme)   ; UW $0F

@@ -581,7 +581,9 @@
    "kind": "room_group",
    "profile": "d8_aether_sandstone",
    "rooms": [
-    "0F7"
+    "0F7",
+    "12E",
+    "13B"
    ]
   },
   {

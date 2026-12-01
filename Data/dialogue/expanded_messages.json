@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 208,
+    "expanded": 213,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1044,6 +1044,31 @@
       "bank": "expanded",
       "id": 207,
       "text": "Ho hum... My girl's been a[2]Cucco for weeks. The[3]horses miss her singing."
+    },
+    {
+      "bank": "expanded",
+      "id": 208,
+      "text": "Three of our Cuccos bolted[2]into the paddocks again.[3]They run from big folks...[K][V]Maybe someone small, or a[V]gentle tune, could bring[V]them home?"
+    },
+    {
+      "bank": "expanded",
+      "id": 209,
+      "text": "That's one more back in the[2]coop! The rest are still[3]hiding in the paddocks."
+    },
+    {
+      "bank": "expanded",
+      "id": 210,
+      "text": "All three home, safe and[2]sound! Take this hood.[3]With it on, you'll run[K][V]like a rabbit!"
+    },
+    {
+      "bank": "expanded",
+      "id": 211,
+      "text": "The Cuccos haven't run off[2]since. Thanks again!"
+    },
+    {
+      "bank": "expanded",
+      "id": 212,
+      "text": "Huff... huff...[2]You actually caught me![3]That hood's no joke.[K][V]Here, you earned these[V]rupees."
     }
   ],
   "version": 1

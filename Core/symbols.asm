@@ -358,7 +358,21 @@ Lens_RevealArtWidth         = $7ECF39 ; Cached receipt width (0=8x16 narrow $09/
 Lens_RevealArtProp          = $7ECF3A ; Cached OAM attr ((prop << 1) | $30)
 Lens_ChestGameWin           = $7ECF3B ; Winning chest index (0..2) in Village Chest Game ($0100)
 Lens_ChestGameSeen          = $7ECF3C ; Nonzero once Room $0100 inspected with Lens this visit
-assert Lens_ChestGameSeen < $7ED000
+Lens_HoleShown              = $7ECF3D ; 1 while VRAM shows the Lens-only D3 $65 crawl mouth (0 = buffer cover)
+assert Lens_HoleShown < $7ECF40
+
+; D3 cell $65 Minish crawl mouth: object $6E subtype 1 at Tile8 (27,26), 3x4 cells.
+; Room draw skips it (d3_prison_objects.asm); Lens_SyncHiddenHole shows it in the Lens circle.
+!LensHole65_Room            = $0065
+; Must match the room's object position (x 27, y !LensHole65_TileY).
+!LensHole65_TileX           = 27
+!LensHole65_TileY           = 26 ; 27 once the live room moves the object (needs scawful OK)
+assert !LensHole65_TileX+2 < 32 && !LensHole65_TileY+3 < 32, "Lens hole stripe assumes one BG1 screen block"
+!LensHole65_Offset          = (!LensHole65_TileY*64+!LensHole65_TileX)*2 ; byte offset in the BG1 tilemap buffer
+!LensHole65_Buf             = $7E4000        ; BG1 buffer (object layer 1); under the mouth it is blank $01EB over the BG2 wall
+!LensHole65_Vram            = $1000+(!LensHole65_TileY*32)+!LensHole65_TileX ; BG1 tilemap word address (64x64 map at $1000)
+!LensHole65_WorldX          = $0A00+(!LensHole65_TileX*8)+12 ; mouth center ($0AE4)
+!LensHole65_WorldY          = $0C00+(!LensHole65_TileY*8)+20 ; ($0CE4 at y 26)
 
 ; Magic Rings polish volatile WRAM ($7ECF40..$7ECF4F inside UNUSED_7EC900)
 !RINGS_POLISH_WRAM_DEFINED  = 1
@@ -492,6 +506,56 @@ RocsCape_MantleUploadedTag  = $7ECFCA ; 1B: 0=invalid/dirty, $80|frame=uploaded 
 RocsCape_MantleWramEnd      = $7ECFCB
 assert RocsCape_MantleWramEnd <= $7ED000
 
+; Mirror Shield Light-Beam & Color-Math Engine WRAM ($7ECFCB..$7ECFED + HDMA $7ED300..$7ED3FF)
+if not(defined("MIRROR_SHIELD_LIGHT_WRAM_DEFINED"))
+  !MIRROR_SHIELD_LIGHT_WRAM_DEFINED = 1
+  MirrorLight_WramStart       = $7ECFCB
+  MirrorLight_Magic           = $7ECFCB ; 2B: $4D4C ("ML") cold-init sentinel
+  MirrorLight_RoomLo          = $7ECFCD ; 1B: cached room low byte ($A0)
+  MirrorLight_RoomHi          = $7ECFCE ; 1B: cached room high byte ($A1)
+  MirrorLight_Mode            = $7ECFCF ; 1B: 0=off, 1=Case1, 2=Case2, 3=Case3
+  MirrorLight_Active          = $7ECFD0 ; 1B: 0=off, 1=Mirror Shield catching & reflecting light
+  MirrorLight_Dir             = $7ECFD1 ; 1B: beam direction (0=N, 2=S, 4=W, 6=E)
+  MirrorLight_LenPx           = $7ECFD2 ; 1B: raycast length in pixels (0..240)
+  MirrorLight_EndXLo          = $7ECFD3 ; 2B: beam impact room-local X
+  MirrorLight_EndXHi          = $7ECFD4
+  MirrorLight_EndYLo          = $7ECFD5 ; 2B: beam impact room-local Y
+  MirrorLight_EndYHi          = $7ECFD6
+  MirrorLight_HitKind         = $7ECFD7 ; 1B: 0=none, 1=wall, 2=receptor
+  MirrorLight_Charge          = $7ECFD8 ; 1B: receptor charge frames (0..24)
+  MirrorLight_SolvedMask      = $7ECFD9 ; 1B: cached solved mask synced with $7EF000,X / OOSR2
+  MirrorLight_NmiStage        = $7ECFDA ; 1B: NMI DMA stage (0,1,2..5,6..7,8,$80)
+  MirrorLight_PalLoaded       = $7ECFDB ; 1B: 1 when BG Pal 7 LOW C4..C6 synced
+  MirrorLight_HdmaActive      = $7ECFDC ; 1B: 1 while Case-2 HDMA Ch4 ($10) armed
+  MirrorLight_RoomIdx         = $7ECFDD ; 1B: matched MirrorLight_RoomTable index ($FF=none)
+  MirrorLight_OriginXLo       = $7ECFDE ; 2B: beam origin room-local X
+  MirrorLight_OriginXHi       = $7ECFDF
+  MirrorLight_OriginYLo       = $7ECFE0 ; 2B: beam origin room-local Y
+  MirrorLight_OriginYHi       = $7ECFE1
+  MirrorLight_Flags           = $7ECFE2 ; 1B: flags
+  MirrorLight_SourceLit       = $7ECFE3 ; 1B: 1 when current skylight/window gate is open
+  MirrorLight_PrevSrcLit      = $7ECFE4 ; 1B: last rendered SourceLit state
+  MirrorLight_QuadTop         = $7ECFE5 ; 1B: 0 or 32 (pool_ty & $20)
+  MirrorLight_Case2SavedValid = $7ECFE6 ; 1B: 1 if PPU $98/$99/$9A/$9C/$9D/$9E saved
+  MirrorLight_Case2SavedPpu   = $7ECFE7 ; 6B: saved $98, $99, $9A, $9C, $9D, $9E
+  MirrorLight_ObjUploaded     = $7ECFED ; 1B: 1 when static OBJ $DF & $FA..$FD are loaded
+  MirrorLight_WramEnd         = $7ECFEE
+  assert MirrorLight_WramEnd <= $7ED000, "MirrorLight WRAM overlapped Lens_HdmaTable ($7ED000)"
+
+  MirrorLight_HdmaTable       = $7ED300 ; 256B Case-2 Window-1 HDMA Ch4 table
+  MirrorLight_HdmaTableEnd    = $7ED400
+  assert MirrorLight_HdmaTable >= $7ED300 && MirrorLight_HdmaTableEnd <= $7EE000
+endif
+
+; OW $87 Ent 0x29 D8 Tempest Harp Seal & Sky Quest Ceremony WRAM ($7ECFEE..$7ECFF0, 3 B)
+; Strictly after MirrorLight_WramEnd ($7ECFEE) and strictly below Lens_HdmaTable ($7ED000).
+!SKY_D8_GATE_WRAM_DEFINED = 1
+SkyD8Gate_WramStart     = $7ECFEE
+SkyD8Gate_ShatterTmr    = $7ECFEE ; 1B: shatter FX countdown (0=idle, >0 counting down)
+SkyD8Gate_BeatPending   = $7ECFEF ; 1B: 1 when Farore post-unseal reaction beat triggers
+SkyD8Gate_CeremonyTmr   = $7ECFF0 ; 1B: 4F rescue sparkle / Harp celebration halo timer
+SkyD8Gate_WramEnd       = $7ECFF1
+assert MirrorLight_WramEnd <= SkyD8Gate_WramStart && SkyD8Gate_WramEnd <= $7ED000, "SkyD8Gate WRAM overlapped MirrorLight or Lens_HdmaTable"
 ; Dynamic weather (Overworld/weather_dynamic.asm), $7ECFF1..$7ECFF6, after the
 ; SkyArc MirrorLight/SkyD8Gate reservation ($7ECFCB..$7ECFF0), strictly < $7ED000.
 ; Volatile: garbage is reset to Clear by Weather_Validate on first use.
@@ -1660,15 +1724,134 @@ MidframeGuards_WramBase  = $7F5F22
 Wolfos_VramState         = $7F5F22 ; $00=idle, $80..$8F=16 VBlank 256B stages, $01=loaded
 Wolfos_LastArea          = $7F5F23 ; Cached $8A world area for Wolfos art residency
 Wolfos_LastInd           = $7F5F24 ; Cached $1B indoor flag for Wolfos art residency
-D8Boss_NmiState          = $7F5F25 ; $00=idle, $80..$93=Stage3(20x256B), $01=Stage3 done, $C0..$C8=Death(9 stages), $02=Death done
+D8Boss_NmiState          = $7F5F25 ; $00=idle, reserved cleanly for D8 boss GFX sync
 Goldstar_NmiPending      = $7F5F26 ; $00=idle, $01=queue 64B directional handle/link DMA ($41E0/$40E0)
 Goldstar_HandleSrc       = $7F5F27 ; 2B ($7F5F27..$7F5F28): 16-bit ROM offset (GFX_D6A0/C0)
 Slingshot_NmiPending     = $7F5F29 ; $00=idle, $01=upload pebble+drop DMA, $02=restore bow+arrow DMA
 Slingshot_VramTier       = $7F5F2A ; $00=dirty/uninit, $01=Slingshot VRAM+$7E9800, $02=Full Bow
 Slingshot_PrevBowTmp     = $7F5F2B ; Pre-receipt $7EF340 scratch across AncillaAdd_ItemReceipt
 Slingshot_PebbleTimers   = $7F5F2C ; 10B ($7F5F2C..$7F5F35): per-ancilla pebble range countdown
-MidframeGuards_WramEnd   = $7F5F36
+!SKYD8_LYRA_DROP_DEFINED = 1
+SkyD8_LyraDropPending    = $7F5F36 ; $00=idle, $A4=land mounted on KORL in Lyra Sea OW $A4
+MidframeGuards_WramEnd   = $7F5F37
 assert MidframeGuards_WramEnd <= $7F5F42, "Midframe NMI WRAM exceeded $7F5F22..$7F5F41"
+
+; Twin Cloud Mantas ($C3, Room $0096) runtime state ($7ED400..$7ED477), strictly
+; after MirrorLight_HdmaTableEnd ($7ED400) and strictly below $7EE000.
+!TWIN_MANTAS_WRAM_DEFINED = 1
+Manta_OriginX            = $7ED400 ; 2B: room $0096 base X (SprX & $FE00)
+Manta_OriginY            = $7ED402 ; 2B: room $0096 base Y (SprY & $FE00)
+Manta_BlowTimer          = $7ED404 ; 1B: intro blowout / death sub-timer
+Manta_Phase2             = $7ED405 ; 1B: 0=both alive, 1=one defeated -> survivor enraged
+Manta_Sanctuary          = $7ED406 ; 1B: 1=Sanctuary Cloud active beneath Link
+Manta_FrameFlags         = $7ED407 ; 1B: bit0=blowout committed to SkyQuestFlags
+Manta_X                  = $7ED408 ; 4B (2 words: Solar Manta 0, Gale Manta 1)
+Manta_Y                  = $7ED40C ; 4B (2 words)
+Manta_State              = $7ED410 ; 2B (0=Orbit, 1=Charge, 2=Staggered, 3=Hurt, 4=Recover, 5=Dead, 6=Dive)
+Manta_HP                 = $7ED412 ; 2B (per-Manta HP: 5 -> 0)
+Manta_PuffMask           = $7ED414 ; 2B (bits 0..2 = 3 Cloud Armor puffs per Manta)
+Manta_Timer              = $7ED416 ; 2B (per-Manta state countdown)
+Manta_Angle              = $7ED418 ; 2B (orbit / flap phase accumulator)
+Manta_Flash              = $7ED41A ; 2B (hit/stun flash countdown)
+Manta_TargetDeck         = $7ED41C ; 2B (0=DeckA SW, 1=DeckB N, 2=DeckC E)
+Manta_StunHits           = $7ED41E ; 2B (sword strikes landed during current stagger)
+Manta_PuffMode           = $7ED420 ; 6B (6 puffs: 0=orbit, 1=Gust-pulled, 2=popped)
+Manta_PuffX              = $7ED426 ; 12B (6 words)
+Manta_PuffY              = $7ED432 ; 12B (6 words)
+Manta_OrbState           = $7ED43E ; 3B (3 orbs: 0=free, 1=enemy, 2=Mirror-reflected)
+Manta_OrbOwner           = $7ED441 ; 3B (firing Manta 0/1)
+Manta_OrbX               = $7ED444 ; 6B (3 words)
+Manta_OrbY               = $7ED44A ; 6B (3 words)
+Manta_OrbVX              = $7ED450 ; 3B (signed px/f X velocity)
+Manta_OrbVY              = $7ED453 ; 3B (signed px/f Y velocity)
+Manta_DraftTmr           = $7ED456 ; 2B (2 wing-draft gale eddies)
+Manta_DraftX             = $7ED458 ; 4B (2 words)
+Manta_DraftY             = $7ED45C ; 4B (2 words)
+Manta_DebrisX            = $7ED460 ; 8B (4 blowout debris shards, words)
+Manta_DebrisY            = $7ED468 ; 8B (4 words)
+Manta_DebrisVX           = $7ED470 ; 4B (signed px/f)
+Manta_DebrisVY           = $7ED474 ; 4B (signed px/f)
+Manta_MotherPrevX        = $7ED478 ; 2B: previous Solar Mother Manta X (BG2 carry delta)
+Manta_MotherPrevY        = $7ED47A ; 2B: previous Solar Mother Manta Y
+Manta_GalePrevX          = $7ED47C ; 2B: previous Gale Azure Manta X (OAM carry delta)
+Manta_GalePrevY          = $7ED47E ; 2B: previous Gale Azure Manta Y
+Manta_SkyScrollX         = $7ED480 ; 2B: endless BG1 SkyRoom_Clouds scroll X
+Manta_SkyScrollY         = $7ED482 ; 2B: endless BG1 SkyRoom_Clouds scroll Y
+Manta_Bg2Hofs            = $7ED484 ; 2B: $0096 BG2 Solar Mother Manta HOFS shadow
+Manta_Bg2Vofs            = $7ED486 ; 2B: $0096 BG2 Solar Mother Manta VOFS shadow
+Manta_Bg2ScrollActive    = $7ED488 ; 1B: 1 while $0096 Option A1 BG2 Manta + endless BG1 sky active
+Manta_RideState          = $7ED489 ; 1B: 0=free, 1=riding Mother, 2=riding Gale, 3=cloud pad
+D8A0_BridgeState         = $7ED48A ; 1B: 1 after $00A0 SW bridge switch pressed (persistent per room visit)
+SkyD8_LoomiDropTmr       = $7ED48B ; 1B: Ow $A4 Loomi flies Farore down countdown (120 -> 0)
+Manta_CloudPadX          = $7ED48C ; 2B: emergency Buoyant Cloud-Puff spring pad X
+Manta_CloudPadY          = $7ED48E ; 2B: emergency Buoyant Cloud-Puff spring pad Y
+Manta_MiniState          = $7ED490 ; 2B: Mini Gyorg 0/1 (0=rest, 1=circle, 2=swoop, 3=pop)
+Manta_MiniTimer          = $7ED492 ; 2B: per-mini state countdown / respawn cooldown
+Manta_MiniAngle          = $7ED494 ; 2B: per-mini circle phase (0..63)
+Manta_MiniVX             = $7ED496 ; 4B (2 words): signed swoop px/f X
+Manta_MiniVY             = $7ED49A ; 4B (2 words): signed swoop px/f Y
+Manta_MiniX              = $7ED49E ; 4B (2 words, center)
+Manta_MiniY              = $7ED4A2 ; 4B (2 words, center)
+Manta_MiniWramEnd        = $7ED4A6
+Manta_GroundBlk          = $7ED4A6 ; 2B: collision offset of the floor patch under Link ($FFFF none)
+Manta_FellFlag           = $7ED4A8 ; 1B: 1 while Link falls through open sky; respawn on a back
+Manta_IslandX            = $7ED4AA ; 2B: Sanctuary Cloud island, Link X when both Mantas fell
+Manta_IslandY            = $7ED4AC ; 2B: Sanctuary Cloud island, Link Y
+Manta_BoltTmr            = $7ED4AE ; 1B: storm strike countdown (44 -> 0; tell > 8, strike <= 8)
+Manta_BoltCool           = $7ED4AF ; 1B: frames until the next storm strike
+Manta_BoltDX             = $7ED4B0 ; 2B: strike target X offset from its carrier Manta
+Manta_BoltDY             = $7ED4B2 ; 2B: strike target Y offset from its carrier Manta
+Manta_BoltCarrier        = $7ED4B4 ; 1B: carrier word index (0 = Mother, 2 = Gale)
+Manta_VortexTmr          = $7ED4B5 ; 1B: storm vortex countdown (200 -> 0; tell > 140, surge <= 140)
+Manta_VortexCool         = $7ED4B6 ; 1B: vortex cooldown (counts every other frame)
+Manta_VortexDir          = $7ED4B7 ; 1B: push direction, $01 = right, $FF = left
+Manta_EclTmr             = $7ED4B8 ; 1B: Mirror Eclipse countdown (150 -> 0; tell <= 120, beam <= 80, fade <= 32)
+Manta_EclCool            = $7ED4B9 ; 1B: eclipse cooldown (counts every other frame)
+Manta_EclX               = $7ED4BA ; 2B: light column world X
+Manta_EclFlags           = $7ED4BC ; 1B: 1 = burned Link, 2 = reflected (once per beam)
+Manta_EclSky             = $7ED4BD ; 6B: sky colours 113-115 saved at the eclipse
+Manta_MPat               = $7ED4C3 ; 1B: Mother pattern (0 glide, 1 sweep, 2 depart tell, 3 exit, 4 away, 5 return)
+Manta_MPatTmr            = $7ED4C4 ; 2B: frames left in the pattern
+Manta_MPosX              = $7ED4C6 ; 2B: Mother eased X (director)
+Manta_MPosY              = $7ED4C8 ; 2B: Mother eased Y
+Manta_GPosX              = $7ED4CA ; 2B: Gale eased X (= Manta_MPosX+4)
+Manta_GPosY              = $7ED4CC ; 2B: Gale eased Y
+Manta_MSide              = $7ED4CE ; 1B: departure side, 0 = right, 1 = left
+Manta_MSpeed             = $7ED4CF ; 1B: exit speed cap (px/f)
+Manta_MCycle             = $7ED4D0 ; 1B: glide count (every 2nd glide ends in a departure)
+Manta_PadState           = $7ED4D1 ; 1B: cloud pad 0 = up, 1 = fading, 2 = gone
+Manta_PadTmr             = $7ED4D2 ; 2B: frames left in the pad state
+Manta_PadAnchor          = $7ED4D4 ; 1B: pad anchor 0 = W, 1 = NE, 2 = E
+Manta_AirFrom            = $7ED4D5 ; 1B: carrier Link last stood on (1 Mother, 2 Gale, 0 none); carries him in a Cape jump
+Manta_IntroStep          = $7ED4D6 ; 1B: entry cinematic 0 off, 1 wait, 2 sky upload, 3 fly-in, 4 drop, 5 done
+Manta_IntroT             = $7ED4D7 ; 1B: frames in the cinematic step
+Manta_DiveT              = $7ED4D8 ; 1B: Gale dive pass countdown (tell > !Dive_Dash, then the dash)
+Manta_DiveY              = $7ED4D9 ; 2B: dive row (world Y of the Gale's centre)
+Manta_DiveDir            = $7ED4DB ; 1B: dash direction, $01 = right, $FF = left
+Manta_DiveLeft           = $7ED4DC ; 1B: bits 0-6 = passes left after this one; bit 7 = hit Link this pass
+Manta_GaleNext           = $7ED4DD ; 1B: Gale's next attack while it may fire: 0 = orb, 1 = dive pass
+Manta_Volley             = $7ED4DE ; 1B: 1 while the second orb of a storm volley charges
+Manta_TinkTmr            = $7ED4DF ; 1B: sword-on-armor tink spark / cooldown (20 -> 0)
+Manta_TinkX              = $7ED4E0 ; 2B: tink spark world X
+Manta_TinkY              = $7ED4E2 ; 2B: tink spark world Y
+Manta_EclMode            = $7ED4E4 ; 1B: Mirror Eclipse 0 = tracking beam, 1 = sweeping beam
+Manta_EclDir             = $7ED4E5 ; 1B: sweep direction, $01 = right, $FF = left
+Manta_BoltMode           = $7ED4E6 ; 1B: storm strike 0 = one spot, 1 = line of 3
+Manta_BoltDir            = $7ED4E7 ; 1B: line order, $01 = left to right, $FF = right to left
+Manta_EclStart           = $7ED4E8 ; 2B: sweeping beam start X (world)
+Manta_LightCaster        = $7ED4EA ; 1B: Manta calling the light now (0 Mother, 1 Gale)
+Manta_ShieldAbs          = $7ED4EB ; 1B: frames the Mirror Shield has absorbed this light (saturates)
+Manta_ShieldChg          = $7ED4EC ; 1B: held-light frames left (0 = no charge)
+Manta_ShieldDir          = $7ED4ED ; 1B: Link facing ($2F) while absorbing; any other facing fires
+Manta_ShieldTgt          = $7ED4EE ; 1B: the held light's target (the caster, 0/1)
+Manta_ShieldImm          = $7ED4EF ; 1B: burn immunity after firing inside a live beam
+Manta_PadTime            = $7ED4F0 ; 1B: frames Link has stood on the cloud pad (saturates)
+Manta_ShieldCue          = $7ED4F1 ; 1B: bit0 tick played this cast, bit1 absorbing, bit2 armed
+Manta_GaleFlip           = $7ED4F2 ; 1B: bit7 Gale belly-up, bits 0-6 roll frames left
+Manta_BankPrevX          = $7ED4F3 ; 2B: the Mother's X last storm frame (Manta_MotherBank_Long)
+Manta_Withdraw           = $7ED4F5 ; 1B: Mother at her HP floor: 0 no, 1 leaving, 2 away (Gale solo), 3 back
+TwinMantas_WramEnd       = $7ED4F6
+assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
 ; inside the post-Beta-1 block $7F5F62..$7F5F81 cleared by CrescentThieves_OnFileLoad).
@@ -1720,6 +1903,26 @@ D8Farore_LastDir        = $7F5FA0 ; last dominant walk axis/dir for facing/anim
 D8Farore_Reserved       = $7F5FA1
 D8Farore_WramEnd        = $7F5FA2
 assert D8Farore_WramEnd <= $7F5FA2, "D8Farore/SkyD8 WRAM escaped $7F5F92..$7F5FA1"
+
+; Sky Elevation & Hera-Parallax Engine volatile runtime WRAM ($7F5FB3..$7F5FBA, 8 B).
+; Strictly past Horse_ArrowVramLoaded ($7F5FA2) and planned OOSD slot table ($7F5FA3..$7F5FB2),
+; strictly below Col21_WramStart ($7F5FC2). Leaves $7F5FBB..$7F5FC1 (7 B) free.
+!SKY_ELEV_WRAM_DEFINED  = 1
+if defined("DISABLE_DUNGEON") && defined("DISABLE_ITEMS")
+  if !DISABLE_DUNGEON == 0 && !DISABLE_ITEMS == 0
+    !SKY_ELEV_DEFINED     = 1
+  endif
+endif
+Elev_WramStart          = $7F5FB3
+Elev_Flags              = $7F5FB3 ; bit0=updraft_boosted, bit1=dual_tier_sky, bit2=ascent_pending, bit3=forced_drop_E3, bit4=cloud_riding, bit5=parallax_sky_active
+Elev_UpdraftZ           = $7F5FB4 ; sustained updraft upward-lift frame counter (0..16)
+Elev_LayerGrace         = $7F5FB5 ; anti-oscillation cooldown frames after $EE flip or vent launch
+Elev_ShaftDstRoom       = $7F5FB6 ; 2B: 16-bit target room ID ($0000..$014F) for active ascent shaft
+Elev_ShaftDstX          = $7F5FB8 ; 1B: destination Tile8 X (0..63) on shaft arrival
+Elev_ShaftDstY          = $7F5FB9 ; 1B: destination Tile8 Y (0..63) on shaft arrival
+Elev_ShaftDstEE         = $7F5FBA ; 1B: destination $EE layer (0=upper, 1=lower)
+Elev_WramEnd            = $7F5FBB
+assert Elev_WramStart == $7F5FB3 && Elev_WramEnd <= $7F5FC2, "SkyElevation WRAM escaped $7F5FB3..$7F5FC1"
 
 ; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
 ; Exclusive 52-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FF5),

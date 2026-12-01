@@ -239,6 +239,12 @@ pullpc
 
 ; ---- kit d8_aether_sandstone -> profile 11 d8_aether_sandstone ----
 assert read1(($220000|read2($228000+$1EE))+2) == $0A && read1($0ED460+(read1(($220000|read2($228000+$1EE))+1)*4)) == $02, "room $0F7 header no longer matches kit d8_aether_sandstone"
+if read2($228000+$25C) >= $8000
+  assert read1(($220000|read2($228000+$25C))+2) == $0A && read1($0ED460+(read1(($220000|read2($228000+$25C))+1)*4)) == $02, "room $12E header no longer matches kit d8_aether_sandstone"
+endif
+if read2($228000+$276) >= $8000
+  assert read1(($220000|read2($228000+$276))+2) == $0A && read1($0ED460+(read1(($220000|read2($228000+$276))+1)*4)) == $02, "room $13B header no longer matches kit d8_aether_sandstone"
+endif
 assert read1($00E0C3) == $00, "kit d8_aether_sandstone slot 0 source is not sheet $00"
 assert read1($00E0C5) == $11, "kit d8_aether_sandstone slot 2 source is not sheet $11"
 
@@ -555,7 +561,7 @@ assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSh
 pushpc
 org $62E000
 !WallSel_RowRemapTableBytes = 55
-!WallSel_SyncRemapTableBytes = 12
+!WallSel_SyncRemapTableBytes = 24
 !WallSel_ExpandedPalTableBytes = 144
 !WallSel_SyncStreamTableBytes = 730
 !WallSel_DoorFrameStyleTableBytes = 520
@@ -1288,7 +1294,10 @@ WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
   db $1A, $09 : dl WallSel_KitRemap_d6_goron_faceted_slot3
   db $1A, $29 : dl WallSel_KitRemap_d6_goron_faceted_slot5
 WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/entry
+  db $86, $0A, $E3, $03
   db $86, $01, $EC, $03
+  db $86, $E8, $E4, $03
+  db $86, $15, $E4, $03
   db $88, $01, $EF, $03
   db $88, $22, $F1, $03
 WallSel_ExpandedPalTable:  ; (sync_style, dl palette_words), 4 B/entry

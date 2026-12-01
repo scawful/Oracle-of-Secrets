@@ -65,6 +65,15 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     image[_snes_to_pc(0x05E92B):_snes_to_pc(0x05E930)] = bytes([0xA9, 0x20, 0x9D, 0xF0, 0x0D])
     # $05E9A5: BD B0 0D 9D 80 0D 60 (LDA.w $0DB0, X : STA.w SprAction, X : RTS)
     image[_snes_to_pc(0x05E9A5):_snes_to_pc(0x05E9AC)] = bytes([0xBD, 0xB0, 0x0D, 0x9D, 0x80, 0x0D, 0x60])
+    # $05E998: A9 A6 A0 00 22 19 E2 05 (LDA #$A6 : LDY #$00 : JSL $05E219)
+    image[_snes_to_pc(0x05E998):_snes_to_pc(0x05E9A0)] = bytes([0xA9, 0xA6, 0xA0, 0x00, 0x22, 0x19, 0xE2, 0x05])
+    # $05E9BD: B9 AA E8 9D 50 0D B9 AE E8 9D 40 0D (RunningBoySpeedX/Y loads)
+    image[_snes_to_pc(0x05E9BD):_snes_to_pc(0x05E9C9)] = bytes(
+        [0xB9, 0xAA, 0xE8, 0x9D, 0x50, 0x0D, 0xB9, 0xAE, 0xE8, 0x9D, 0x40, 0x0D]
+    )
+    # Vanilla RunningBoySpeedX/Y tables at $05:E8AA/$05:E8AE (54 / -54 = $36 / $CA)
+    image[_snes_to_pc(0x05E8AA):_snes_to_pc(0x05E8AE)] = bytes([0x36, 0xCA, 0x00, 0x00])
+    image[_snes_to_pc(0x05E8AE):_snes_to_pc(0x05E8B2)] = bytes([0x00, 0x00, 0x36, 0xCA])
 
     rom_path = folder / "fixture.sfc"
     rom_path.write_bytes(image)
@@ -75,6 +84,12 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
         "!CurrentMask    = $02B2\n"
         "Horse_SpurTimer = $7F5672\n"
         "Horse_Momentum  = $7F57A8\n"
+        "SideQuestProg2        = $7EF42D\n"
+        "!SideQuest2_RanchGirl = $01\n"
+        "BunnyHood             = $7EF348\n"
+        "TotoCuccoRoundupFlags = $7EF485\n"
+        "!CuccoRoundup_All           = $07\n"
+        "!CuccoRoundup_RunnerRematch = $08\n"
         "SprY            = $0D00\n"
         "SprX            = $0D10\n"
         "SprYH           = $0D20\n"
@@ -82,11 +97,34 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
         "SprYSpeed       = $0D40\n"
         "SprXSpeed       = $0D50\n"
         "SprAction       = $0D80\n"
+        "SprFrame        = $0D90\n"
         "SprMiscA        = $0DA0\n"
+        "SprMiscB        = $0DB0\n"
+        "SprState        = $0DD0\n"
         "SprMiscC        = $0DE0\n"
         "SprTimerA       = $0DF0\n"
         "SprTimerB       = $0E00\n"
+        "SprType         = $0E20\n"
+        "SprMiscD        = $0E90\n"
         "SprMiscE        = $0EB0\n"
+        "SprFloor        = $0F20\n"
+        "SprHeight       = $0F70\n"
+        "Sprite_ApplySpeedTowardsPlayer = $05FE00\n"
+        "Sprite_InvertSpeed_XY          = $05FE04\n"
+        "Sprite_Move                    = $05FE08\n"
+        "Sprite_BounceFromTileCollision = $05FE0C\n"
+        "Sound_SetSfx2PanLong           = $05FE10\n"
+        "Sprite_SpawnDynamically        = $05FE14\n"
+        "Link_ReceiveItem               = $05FE18\n"
+        "Sprite_ShowSolicitedMessageIfPlayerFacing = $05FE1C\n"
+        "\n"
+        "; Vanilla $05E219 Sprite_ShowMessageUnconditional stub: captures A (lo), Y (hi) and increments $7E0412\n"
+        "org $05E219\n"
+        "Stub_ShowMessageUnconditional:\n"
+        "  STA.l $7E0410\n"
+        "  TYA : STA.l $7E0411\n"
+        "  LDA.l $7E0412 : INC A : STA.l $7E0412\n"
+        "  RTL\n"
         "\n"
         "; Vanilla $06F129 stub: increments $7E0400 and returns Carry = ($7E0401 != 0)\n"
         "org $06F129\n"
@@ -122,9 +160,14 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
         "  RTS\n"
         "org $05E930\n"
         "  RTS\n"
+        "org $05E9A0\n"
+        "  RTS\n"
+        "org $05E9C9\n"
+        "  RTS\n"
         "\n"
         "org $328000\n"
-        f'incsrc "{(ROOT / "Sprites" / "NPCs" / "running_man_epona.asm").as_posix()}"\n',
+        f'incsrc "{(ROOT / "Sprites" / "NPCs" / "running_man_epona.asm").as_posix()}"\n'
+        f'incsrc "{(ROOT / "Sprites" / "NPCs" / "ranch_cucco_roundup.asm").as_posix()}"\n',
         encoding="utf-8",
     )
 
@@ -372,6 +415,47 @@ class RunningManEponaCompiledTests(unittest.TestCase):
             f.put(0x02B2, 0x00)  # On foot
             _run_at(f, 0x05E8BC, x=slot)
             self.assertEqual(f.get(0x7E0402), 0x01, "On-foot must still call Sprite_BehaveAsBarrier")
+        finally:
+            f.close()
+
+    def test_bunny_hood_rematch_speed_message_and_one_time_prize(self) -> None:
+        f = self._fixture()
+        try:
+            slot = 3
+            # Pre-roundup with Bunny Hood: full speed and vanilla $00A6 message
+            f.put(0x02B2, 0x04)  # Bunny Hood
+            f.put(0x7EF485, 0x03)  # Only 2 of 3 Cuccos home
+            f.cpu.y = 0
+            f.put(0x0D50 + slot, 0x00)
+            f.put(0x0D40 + slot, 0x00)
+            _run_at(f, 0x05E9BD, x=slot)
+            self.assertEqual(f.get(0x0D50 + slot), 0x36, "Full speed before all 3 Cuccos home")
+
+            _run_at(f, 0x05E998, x=slot)
+            msg_pre = f.get(0x7E0410) | (f.get(0x7E0411) << 8)
+            self.assertEqual(msg_pre, 0x00A6, "Vanilla caught line before rematch unlocked")
+
+            # All 3 Cuccos home + Bunny Hood worn: half speed ($36 -> $1B, $CA -> $E5)
+            f.put(0x7EF485, 0x07)
+            _run_at(f, 0x05E9BD, x=slot)
+            self.assertEqual(f.get(0x0D50 + slot), 0x1B, "Positive run speed halved during rematch")
+
+            # First rematch tag: shows $0261, pays +50 rupees, sets bit 3 ($08)
+            f.put(0x7EF360, 100)
+            f.put(0x7EF361, 0)
+            _run_at(f, 0x05E998, x=slot)
+            msg_rematch = f.get(0x7E0410) | (f.get(0x7E0411) << 8)
+            self.assertEqual(msg_rematch, 0x0261, "First Bunny Hood rematch must show provisional $0261")
+            rupees = f.get(0x7EF360) | (f.get(0x7EF361) << 8)
+            self.assertEqual(rupees, 150, "First rematch must award 50 rupees")
+            self.assertEqual(f.get(0x7EF485), 0x0F, "First rematch must latch RunnerRematch bit 3")
+
+            # Second tag after prize claimed: falls back to vanilla $00A6 without extra rupees
+            _run_at(f, 0x05E998, x=slot)
+            msg_repeat = f.get(0x7E0410) | (f.get(0x7E0411) << 8)
+            self.assertEqual(msg_repeat, 0x00A6, "Repeat tag after prize must fall back to vanilla $00A6")
+            rupees2 = f.get(0x7EF360) | (f.get(0x7EF361) << 8)
+            self.assertEqual(rupees2, 150, "Repeat tag must not double-pay")
         finally:
             f.close()
 
