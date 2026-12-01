@@ -601,6 +601,7 @@ EstateDoor_SpiralStair:
     PLX : JML $01A583
   +
     PLA
+    JSL EstateDoor_ShiftStairEntry
     PHB
     pushns : namespace off
     SEP #$20
@@ -620,6 +621,7 @@ EstateDoor_SpiralStair:
     JML $01A583
   else
     PLA                              ; A = #$1148 (UP) or #$1160 (DOWN)
+    JSL EstateDoor_ShiftStairEntry
     CPY.w #$0082 : BEQ .estate_stair
     CMP.w #$1148 : BEQ +
     LDX.w #CaveArt_StairDown_N : BRA .do_stamp
