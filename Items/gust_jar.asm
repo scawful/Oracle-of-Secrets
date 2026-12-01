@@ -228,6 +228,11 @@ endif
 if defined("EXTRA_MASKS_DEFINED")
   JSL ExtraMasks_RenderOam|$800000
 endif
+if defined("DEKU_STICK_DEFINED")
+  PHX : PHY
+  JSL DekuStick_RenderOam|$800000
+  PLY : PLX
+endif
   STY.w $0354
   CPY.b #$05
   RTL
@@ -1496,12 +1501,147 @@ GustJar_IsHighCharge:
 }
 GustJar_GetPrio:
 {
+  ; Match Link's finalized OAM BG priority ($65, set before $0DA435) so Region C
+  ; Gust Jar / wind sprites never punch an OAM hole through Link; fall back to
+  ; $EE lookup only in unit fixtures that leave $65 zeroed.
+  LDA.b $65 : AND.b #$30 : BNE .use_65
   LDA.b $EE : AND.b #$03 : TAX
   LDA.w GustJar_OamPrioTbl, X
+.use_65
   RTS
 }
 GustJar_OamPrioTbl:
   db $20, $10, $30, $20
+
+; Clamp !GustJarTier to [1..3] (prevents 256-iter loop / OOB table read if 0 or >3).
+GustJar_ClampTier:
+{
+  LDA.w !GustJarTier : BNE + : LDA.b #$01 : +
+  CMP.b #$04 : BCC + : LDA.b #$03 : +
+  RTS
+}
+
+; Compute LinkOAM-parity 16-bit screen coords into $00/$01 (SX) and $02/$03 (SY).
+; Uses low-byte camera delta so rooms with mismatched camera high bytes (e.g. D8 $96)
+; render identically to Link. Preserves X, Y.
+GustJar_LinkScreenXY16:
+{
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  STA.b $00
+  LDA.b $20 : SEC : SBC.b $E8 : AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  STA.b $02
+  SEP #$20
+  RTS
+}
+
+; Convert world coords ($08=X16, $0A=Y16) to centered 8x8 screen anchor ($0C, $0E)
+; anchored to Link's low-byte camera delta. Preserves X, Y, $00..$0B.
+GustJar_WorldToScreenCE:
+{
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  CLC : ADC.b $08 : SEC : SBC.b $22 : SEC : SBC.w #$0004 : STA.b $0C
+  LDA.b $20 : SEC : SBC.b $E8 : AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  CLC : ADC.b $0A : SEC : SBC.b $20 : SEC : SBC.w #$0004 : STA.b $0E
+  SEP #$20
+  RTS
+}
+
+; Bounded Region C ($0DBA88) / Region B ($0DBA84) allocators (DBR=$34, M=8/X=8).
+; Never overflow Region C into Boss Region A, never wrap Region B onto D8 carriers
+; or past $09FF/$0A9F into $0AA0/$0AA1. Preserves $00..$0B; clobbers A, X, Y, $0C..$0F.
+GustJar_AllocFrontOam:
+{
+  STA.b $0C : STZ.b $0D
+  REP #$20
+  LDA.w $0FE4 : CLC : ADC.b $0C : CMP.w #$0031
+  SEP #$20
+  BCS .scan_c
+    LDA.b $0C : JSL !GustJarOamAllocC
+    SEC : RTS
+.scan_c
+  REP #$30
+  LDA.w #$0030 : SEC : SBC.b $0C : STA.b $0E
+  LDX.w #$0000
+  BRA GustJar_ScanFreeOam
+}
+
+GustJar_AllocBehindOam:
+{
+  STA.b $0C : STZ.b $0D
+  REP #$20
+  LDA.w $0FE2 : CLC : ADC.b $0C : CMP.w #$0201
+  SEP #$20
+  BCS .scan_b
+    LDA.b $0C : JSL !GustJarOamAllocB
+    SEC : RTS
+.scan_b
+  REP #$30
+  LDA.w #$0200 : SEC : SBC.b $0C : STA.b $0E
+  LDX.w #$01C0
+  ; fall through into GustJar_ScanFreeOam
+}
+
+GustJar_ScanFreeOam:
+{
+.outer
+  TXA : CMP.b $0E : BEQ .try_here : BCS .fail
+.try_here
+  LDY.w #$0000
+  PHX
+.inner
+  SEP #$20
+  LDA.w $0801, X : CMP.b #$F0 : BNE .not_free
+  REP #$20
+  INX #4 : INY #4
+  CPY.b $0C : BCC .inner
+  PLX
+  TXA : CLC : ADC.w #$0800 : STA.b $90
+  TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  SEP #$30
+  SEC : RTS
+.not_free
+  REP #$20
+  PLX
+  INX #4
+  BRA .outer
+.fail
+  SEP #$30
+  CLC : RTS
+}
+
+; Allocate up to A wind-FX slots (1..6) strictly within Region C ($0DBA88).
+; Clamps to available Region C headroom ($0030 - $0FE4) so it NEVER overflows
+; into Boss Region A. Out: A = allocated slot count, C=1 if >= 1 else C=0.
+GustJar_AllocWindC:
+{
+  STA.b $0C
+  REP #$20
+  LDA.w #$0030 : SEC : SBC.w $0FE4
+  BCC .none16
+  BEQ .none16
+  LSR #2
+  SEP #$20
+  CMP.b $0C : BCC .clamped
+    LDA.b $0C
+.clamped
+  BEQ .none
+  STA.b $0C
+  ASL #2
+  JSL !GustJarOamAllocC
+  LDA.b $0C
+  SEC : RTS
+.none16
+  SEP #$20
+.none
+  LDA.b #$00
+  CLC : RTS
+}
 
 ; C=1 if VRAM $4090/$4190 (tiles $09/$0A/$19/$1A) is safely owned by Gust Jar.
 ; Preserves X and Y.
@@ -1615,12 +1755,13 @@ GustJar_ApplyDirOffset16:
 ; ---------------------------------------------------------
 GustJar_DrawHeldJar:
 {
-  ; Compute 16-bit jar screen position ($00=sx16, $02=sy16) so left-edge
-  ; facing clips cleanly with X-msb ($03) instead of wrapping across screen.
+  ; Compute 16-bit jar screen position ($00=sx16, $02=sy16) anchored to LinkOAM's
+  ; low-byte camera delta (D8 $96 camera high-byte safe) with left-edge X-msb clip.
+  JSR GustJar_LinkScreenXY16
   LDA.w !GustJarDir : TAX ; X = 0(U), 2(D), 4(L), 6(R)
   REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.w .jar_dx, X : STA.b $00
-  LDA.b $20 : SEC : SBC.b $E8 : CLC : ADC.w .jar_dy, X : STA.b $02
+  LDA.b $00 : CLC : ADC.w .jar_dx, X : STA.b $00
+  LDA.b $02 : CLC : ADC.w .jar_dy, X : STA.b $02
   SEP #$20
 
   ; Blast peak recoil kickback (2px back) vs Inhale suction tremble (+/-1px).
@@ -1695,22 +1836,20 @@ GustJar_DrawHeldJar:
   LDX.w !GustJarDir : CPX.b #$04 : BNE + : ORA.b #$40 : +
   STA.b $05
 
-  ; Facing Up: Region B (4B) behind Link; D/L/R: Region C ($0DBA88, 8B) top-priority
-  ; in front of Link (above Somaria Blocks, Bombs & Enemies).
-  ; NOTE: Vanilla OAM_AllocateFromRegion* ($0DBB58) returns Y=$90 (non-zero!),
-  ; so LDY #$00 MUST occur AFTER the JSL allocator call.
+  ; Facing Up: guarded Region B (4B) behind Link (D8 carrier-safe); D/L/R: bounded Region C (8B).
   LDA.w !GustJarDir : BNE .in_front
-    LDA.b #$04 : JSL !GustJarOamAllocB
+    LDA.b #$04 : JSR GustJar_AllocBehindOam : BCC .done_held
     LDY.b #$00
     LDA.b $00 : STA.b ($90), Y : INY
     LDA.b $02 : STA.b ($90), Y : INY
     LDA.b #$07 : STA.b ($90), Y : INY ; Streamed 16x16 Minish Cap Gust Jar
     LDA.b $05 : STA.b ($90), Y
     LDA.b $03 : STA.b ($92)           ; 16x16 high OAM
+  .done_held
     RTS
 
   .in_front
-  LDA.b #$08 : JSL !GustJarOamAllocC
+  LDA.b #$08 : JSR GustJar_AllocFrontOam : BCC .done_held
   LDY.b #$00
   ; Slot 0 (8x8): Minish Cap nozzle suction sheen ($1A L/R, $19 Down) during
   ; inhale, muzzle burst ($A9) on blast peak, or hidden ($F0) during recovery.
@@ -1748,11 +1887,14 @@ GustJar_DrawHeldJar:
   LDA.w !GustJarDir : TAX ; 2=D, 4=L, 6=R
   REP #$20
   LDA.b $00 : CLC : ADC.w .mouth_dx, X : CMP.w #$00F8 : BCS .m_clip16
+  PHA
+  LDA.b $02 : CLC : ADC.w .mouth_dy, X : CMP.w #$00E0 : BCS .m_clip16_pop
   SEP #$20
-  STA.b $06
-  LDA.b $02 : CLC : ADC.w .mouth_dy, X : CMP.b #$E0 : BCS .m_emit_pop
   STA.b $07
+  PLA : STA.b $06 : PLA
   BRA .m_emit_pop
+  .m_clip16_pop
+  PLA
   .m_clip16
   SEP #$20
   .m_emit_pop
@@ -1805,22 +1947,23 @@ GustJar_DrawInhaleOAM:
     JMP .draw_full_halo
   +
 
-  LDA.w !GustJarTier : CLC : ADC.b #$03 : STA.b $04
-  ASL #2
-  JSL !GustJarOamAllocA
+  JSR GustJar_ClampTier
+  CLC : ADC.b #$03
+  JSR GustJar_AllocWindC : BCS + : RTS : +
+  STA.b $04
+
+  ; 16-bit nozzle screen anchor centered for 8x8 into ($0C, $0E) (D8 camera-safe; reads $08/$0A).
+  JSR GustJar_WorldToScreenCE
+
+  ; Now $0B is free for clamped Tier (1..3).
+  JSR GustJar_ClampTier : STA.b $0B
 
   JSR GustJar_GetPrio : ORA.b #$04 : STA.b $07 ; BG prio | Pal 2 (white/mint/aqua)
 
   ; Precompute frame * (Tier + 1) once into $02 (2x / 3x / 4x suction speed).
-  LDX.w !GustJarTier : LDA.b $1A
+  LDX.b $0B : LDA.b $1A
   - : CLC : ADC.b $1A : DEX : BNE -
   STA.b $02
-
-  ; 16-bit nozzle screen anchor centered for 8x8 into ($0C, $0E).
-  REP #$20
-  LDA.b $08 : SEC : SBC.b $E2 : SEC : SBC.w #$0004 : STA.b $0C
-  LDA.b $0A : SEC : SBC.b $E8 : SEC : SBC.w #$0004 : STA.b $0E
-  SEP #$20
 
   LDY.b #$00
   LDX.b #$00
@@ -1829,7 +1972,7 @@ GustJar_DrawInhaleOAM:
   EOR.b #$1F : STA.b $03 ; inv: 31 (outer cone) -> 0 (jar mouth)
 
   ; Forward distance ($05) scaled by Tier (4..42 / 4..66 / 4..81 px).
-  LDA.w !GustJarTier : CMP.b #$02 : BCC .d1 : BEQ .d2
+  LDA.b $0B : CMP.b #$02 : BCC .d1 : BEQ .d2
     LDA.b $03 : LSR A : STA.b $05
     LDA.b $03 : ASL A : CLC : ADC.b $05 : BRA .d_add
   .d2
@@ -1898,14 +2041,12 @@ GustJar_DrawInhaleOAM:
   RTS
 
   .draw_full_halo
-  ; FULL / ABSORBED state: 4 tightly orbiting pressure vortex sprites around nozzle!
-  LDA.b #$10 ; 4 x 4B OAM sprites
-  JSL !GustJarOamAllocA
+  ; FULL / ABSORBED state: up to 4 tightly orbiting pressure vortex sprites in Region C!
+  LDA.b #$04
+  JSR GustJar_AllocWindC : BCS + : RTS : +
+  STA.b $04
   JSR GustJar_GetPrio : ORA.b #$04 : STA.b $07 ; BG prio | Pal 2 (white/mint/aqua)
-  REP #$20
-  LDA.b $08 : SEC : SBC.b $E2 : SEC : SBC.w #$0004 : STA.b $0C
-  LDA.b $0A : SEC : SBC.b $E8 : SEC : SBC.w #$0004 : STA.b $0E
-  SEP #$20
+  JSR GustJar_WorldToScreenCE
   LDA.b $1A : LSR A : STA.b $02 ; orbit step advances every 2 frames
   LDY.b #$00
   LDX.b #$00
@@ -1921,7 +2062,7 @@ GustJar_DrawInhaleOAM:
     LDA.b #$1A                  ; pulsing pressure ring arc
   .halo_emit
   JSR GustJar_EmitWindOam8
-  INX : CPX.b #$04 : BCC .halo_loop
+  INX : CPX.b $04 : BCC .halo_loop
   RTS
 
   .phase_off : db 0, 11, 21, 5, 16, 26
@@ -1942,22 +2083,27 @@ GustJar_DrawInhaleOAM:
 ; ---------------------------------------------------------
 GustJar_DrawWaveOAM:
 {
-  LDA.w !GustJarTier : CLC : ADC.b #$02 : STA.b $04
-  ASL #2
-  JSL !GustJarOamAllocA
+  JSR GustJar_ClampTier
+  CLC : ADC.b #$02
+  JSR GustJar_AllocWindC : BCS + : RTS : +
+  STA.b $04
+
+  ; 16-bit screen anchor centered for 8x8 ($0C, $0E) relative to Link's low-byte camera delta.
+  REP #$20
+  LDA.w !GustJarWaveXL : STA.b $08
+  LDA.w !GustJarWaveYL : STA.b $0A
+  SEP #$20
+  JSR GustJar_WorldToScreenCE
+
+  ; Now $0B is free for clamped Tier (1..3).
+  JSR GustJar_ClampTier : STA.b $0B : TAX
 
   JSR GustJar_GetPrio : ORA.b #$04 : STA.b $07 ; BG prio | Pal 2 (white/mint/aqua)
 
   ; Wave age ($03) & expansion = age >> 2 ($02, 0..6 px).
-  LDX.w !GustJarTier
+  LDX.b $0B
   LDA.l GustJar_WaveLife-1, X : SEC : SBC.w !GustJarWaveTmr : STA.b $03
   LSR #2 : STA.b $02
-
-  ; 16-bit screen anchor centered for 8x8 ($0C, $0E).
-  REP #$20
-  LDA.w !GustJarWaveXL : SEC : SBC.b $E2 : SEC : SBC.w #$0004 : STA.b $0C
-  LDA.w !GustJarWaveYL : SEC : SBC.b $E8 : SEC : SBC.w #$0004 : STA.b $0E
-  SEP #$20
 
   ; --- Slot 0: 16x16 Minish Cap Directional Crescent Wave ($09) or $86 Fallback ---
   LDY.b #$00
@@ -2009,9 +2155,10 @@ GustJar_DrawWaveOAM:
   ; --- Slots 1..Count-1: Expanding Airy Wing Puffs & Trailing Wind Streak (8x8) ---
   LDX.b #$01
   .wloop
+  CPX.b $04 : BCS .w_done
   ; Tier 2 Slot 3 = trailing breeze streak behind crescent wave.
   CPX.b #$03 : BNE .table_wing
-  LDA.w !GustJarTier : CMP.b #$03 : BCS .table_wing
+  LDA.b $0B : CMP.b #$03 : BCS .table_wing
     LDA.b #$F6 : STA.b $05
     STZ.b $06
     LDA.w !GustJarDir : CMP.b #$04 : LDA.b #$CC : BCC .w_draw
@@ -2031,7 +2178,8 @@ GustJar_DrawWaveOAM:
   JSR GustJar_ApplyDirOffset16
   PLA
   JSR GustJar_EmitWindOam8
-  INX : CPX.b $04 : BCC .wloop
+  INX : BRA .wloop
+  .w_done
   RTS
 
   ; Directional flip for 16x16 Minish Crescent ($09): U=$80(V), D=$00, L=$40(H), R=$00.

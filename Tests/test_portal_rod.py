@@ -1330,15 +1330,18 @@ class TestPortalRod(unittest.TestCase):
         c_oam = fx.read_oam("C")
         self.assertEqual([t for _, _, _, t, _, _ in c_oam], [0x07, 0x09])
 
-        # Hold Aim facing Up ($2F=0 -> dir=0): pose $0E, Region B hilt ($07), Region C spark ($C7/$F9), Region A reticle ($09)
+        # Hold Aim facing Up ($2F=0 -> dir=0): pose $0E, Region B hilt ($07), Region C spark ($C7/$F9) + Region C reticle ($09), never Boss Region A
         fx.put(0x2F, 0)
         fx.put(0x7ECF91, 16); fx.put(0x7ECF93, 0); fx.set_word(0x7ECF94, 0x0140); fx.set_word(0x7ECF96, 0x0100); fx.put(0x7ECF98, 1)
         fx.reset_oam()
         fx.run_call("PortalRod_LinkPoseOamHook", y=0, db=0x0D, long_call=True)
         self.assertEqual(fx.cpu.y & 0xFF, 0x0E)
         self.assertEqual(fx.read_oam("B")[0][3], 0x07)
-        self.assertIn(fx.read_oam("C")[0][3], (0xC7, 0xF9))
-        self.assertEqual(fx.read_oam("A")[0][3], 0x09)
+        c_hold = fx.read_oam("C")
+        self.assertEqual(len(c_hold), 2)
+        self.assertIn(c_hold[0][3], (0xC7, 0xF9))
+        self.assertEqual(c_hold[1][3], 0x09)
+        self.assertEqual(fx.read_oam("A"), [], "Portal Rod hold reticle must never allocate from Boss Region A")
 
     def test_nmi_upload_lw_gbc_yield_and_vanilla_restore(self):
         # 1. LW Open portal at frame $08 (idle 1) & GBC Aim/Beetle yield + Vanilla $EE restore

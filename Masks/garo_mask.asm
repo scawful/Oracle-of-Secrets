@@ -447,15 +447,25 @@ GaroGlide_DrawCapeOAM:
   .have_z
   STA.b $06 : STZ.b $07
 
-  ; 16-bit screen anchor: $00/$01 = LinkSX16, $02/$03 = LinkSY16 - AirZ.
+  ; 16-bit screen anchor using LinkOAM low-byte camera delta (immune to D8 hi-byte mismatch).
+  LDA.b $22 : SEC : SBC.b $E2
   REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $06 : STA.b $02
+  AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  STA.b $00
+  SEP #$20
+  LDA.b $20 : SEC : SBC.b $E8
+  REP #$20
+  AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  SEC : SBC.b $06 : STA.b $02
   SEP #$20
 
-  ; Base BG priority from layer $EE -> $04 (Cape SP-7) and $05 (Wind Pal 2).
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.l .prio_tbl, X
+  ; Match Link's finalized BG priority ($65 & $30), fallback to layer $EE table when $65==0.
+  LDA.b $65 : AND.b #$30 : BNE .prio_ok
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l .prio_tbl, X
+  .prio_ok
   PHA
   ORA.b #$0E : STA.b $04 ; BG prio | SP-7 (Garo Master purple/gold/crimson)
   PLA
@@ -472,7 +482,8 @@ GaroGlide_DrawCapeOAM:
   .side_facing
 
   ; --- Left ($04) / Right ($06): 1x 16x16 streaming cape + 2x 8x8 $C2 streaks ---
-  LDA.b #$0C : JSL !GaroGlideOamAllocB ; 3 OAM slots strictly behind Link
+  LDA.b #$0C : JSR GaroGlide_AllocBehindOam ; 3 OAM slots strictly behind Link (bounded!)
+  BCS + : BRL .exit : +
   LDY.b #$00 : LDX.b #$00
 
   LDA.b $08 : CMP.b #$04 : BNE .face_right
@@ -523,7 +534,8 @@ GaroGlide_DrawCapeOAM:
 
   .up_down
   ; --- Up ($00) / Down ($02): 2x symmetric 16x16 cape wings + 2x 8x8 $CC streaks ---
-  LDA.b #$10 : JSL !GaroGlideOamAllocB ; 4 OAM slots strictly behind Link
+  LDA.b #$10 : JSR GaroGlide_AllocBehindOam ; 4 OAM slots strictly behind Link (bounded!)
+  BCS + : BRL .exit : +
   LDY.b #$00 : LDX.b #$00
 
   ; Cape base Y: Down = +5+bob (high mantle behind shoulders), Up = +8+bob.
@@ -632,6 +644,52 @@ GaroGlide_DrawCapeOAM:
 
   .prio_tbl : db $20, $30, $20, $20
   .bob_tbl  : db $00, $FF, $01
+}
+
+; Bounded behind-Link OAM allocator: uses Region B ($0DBA84) while $0FE2 + req <= $0200,
+; else scans behind-Link slots #112..#127 ($01C0..$0200) for contiguous hidden ($F0) slots
+; (protecting D8 Cloud Pad/Gale carrier & preventing $0AA0/$0AA1 overflow), else returns C=0.
+; In:  M=8, X=8, DBR=$0D, A = req_bytes ($0C or $10).
+; Out: M=8, X=8, C=1 ($90/$92 set) or C=0 (skip). Preserves $00..$0D.
+GaroGlide_AllocBehindOam:
+{
+  PHX : PHY
+  PHA
+  REP #$20
+  AND.w #$00FF : CLC : ADC.w $0FE2
+  CMP.w #$0201
+  SEP #$20
+  BCS .scan_behind
+    PLA : JSL !GaroGlideOamAllocB
+    PLY : PLX : SEC : RTS
+.scan_behind
+  PLA : STA.b $0E               ; $0E = req_bytes
+  STZ.b $0F                     ; $0F = run_bytes
+  REP #$10
+  LDX.w #$01C0
+.loop
+  CPX.w #$0200 : BCS .fail
+  LDA.w $0801, X : CMP.b #$F0 : BNE .reset
+    LDA.b $0F : CLC : ADC.b #$04 : STA.b $0F
+    CMP.b $0E : BCS .found
+    INX #4
+    BRA .loop
+.reset
+  STZ.b $0F
+  INX #4
+  BRA .loop
+.found
+  REP #$20
+  LDA.b $0E : AND.w #$00FF : SEC : SBC.w #$0004 : STA.b $0E
+  TXA : SEC : SBC.b $0E
+  TAX
+  CLC : ADC.w #$0800 : STA.b $90
+  TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  SEP #$30
+  PLY : PLX : SEC : RTS
+.fail
+  SEP #$10
+  PLY : PLX : CLC : RTS
 }
 
 ; =========================================================

@@ -813,11 +813,17 @@ class TestEquipMasksAndRings(unittest.TestCase):
         self.assertEqual(p1_oam[5][3] & 0x0E, 0x04, "Orb B uses canopy-piercing OBJ Pal 2 ($04)")
         self.assertEqual(p1_oam[6][2], 0x1A, "Slot 6 flashes vaporize burst tile $1A")
 
-        # Check floor 1 inherits priority $10
+        # Check floor 1 inherits priority $10 when $65==0, and Link's finalized $65=$30 overrides $EE=1 (no OAM holes)
+        fx.put(0x65, 0x00)
         fx.put(0xEE, 0x01)
         fx.reset_oam()
         fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
-        self.assertEqual(fx.read_oam()[0][3] & 0x30, 0x10, "Floor 1 inherits prio $10")
+        self.assertEqual(fx.read_oam()[0][3] & 0x30, 0x10, "Floor 1 fallback inherits prio $10 when $65==0")
+        fx.put(0x65, 0x30)
+        fx.reset_oam()
+        fx.run_jsl("ExtraMasks_RenderOam", db=0x0D)
+        self.assertEqual(fx.read_oam()[0][3] & 0x30, 0x30, "Link finalized $65=$30 must override $EE=1 to prevent OAM holes")
+        fx.put(0x65, 0x00)
         fx.put(0xEE, 0x00)
 
         # Tick through remaining Phase 1 + 3-frame shockwave release (timers 45..23 = 23 ticks)

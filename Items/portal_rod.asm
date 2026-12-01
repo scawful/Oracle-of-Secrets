@@ -958,21 +958,22 @@ PortalRod_UpdateAimTarget:
 
 ; Write 1 already-allocated OAM slot at ($90)/($92).
 ; In: $00/$01=sx16, $02/$03=sy16, $04=tile, $05=attr, A=size_bit ($00 or $02).
-; Clobbers A, Y. Preserves $04-$0F, X.
+; Clobbers A, Y. Preserves $00-$0F, X.
 Portal_WriteAllocedOam:
 {
-  PHA
+  AND.b #$02 : PHA              ; 1,S = size_bit ($00 or $02)
+  BNE .chk16
+    REP #$20
+    LDA.b $02 : CLC : ADC.w #$0007 : CMP.w #$00E7 : BCS .clip16
+    LDA.b $00 : CLC : ADC.w #$0007 : CMP.w #$0107 : BCS .clip16
+    BRA .vis16
+.chk16
   REP #$20
-  LDA.b $02 : CMP.w #$00E0 : BCS .clip16
-  LDA.b $00 : BPL .x_pos
-    CMP.w #$FFF1 : BCC .clip16
-    SEP #$20
-    LDA.b #$01 : ORA 1, S : STA 1, S
-    BRA .x_ok
-.x_pos
-  CMP.w #$0100 : BCS .clip16
+  LDA.b $02 : CLC : ADC.w #$000F : CMP.w #$00EF : BCS .clip16
+  LDA.b $00 : CLC : ADC.w #$000F : CMP.w #$010F : BCS .clip16
+.vis16
   SEP #$20
-.x_ok
+  LDA.b $01 : AND.b #$01 : ORA 1, S : STA 1, S
   LDY.b #$00
   LDA.b $00 : STA.b ($90), Y : INY
   LDA.b $02 : STA.b ($90), Y : INY
@@ -983,15 +984,97 @@ Portal_WriteAllocedOam:
 
 .clip16
   SEP #$20
-  PLA : AND.b #$02 : PHX : TAX
+  PLA
   LDY.b #$00
   LDA.b #$00 : STA.b ($90), Y : INY
   LDA.b #$F0 : STA.b ($90), Y : INY
   LDA.b $04 : STA.b ($90), Y : INY
   LDA.b $05 : STA.b ($90), Y
-  TXA : STA.b ($92)
-  PLX
+  LDA.b #$01 : STA.b ($92)
   RTS
+}
+
+; Scan OAM byte range [X .. Y) in $0800 for A contiguous hidden (Y==$F0) bytes.
+; In:  M=8, X=16, DBR=$00, A = req_bytes (multiple of 4, >0), X = start_off, Y = end_off.
+; Out: M=8, X=8, C=1 ($90/$92 set) or C=0. Clobbers $0E/$0F, A, X, Y. Preserves $00..$0D.
+Portal_ScanFreeOam:
+{
+  STA.b $0E
+  STZ.b $0F
+  PHY                           ; 1,S = end_off (16-bit)
+.loop
+  REP #$20
+  TXA : CMP 1, S
+  SEP #$20
+  BCS .fail
+  LDA.w $0801, X : CMP.b #$F0 : BNE .reset
+    LDA.b $0F : CLC : ADC.b #$04 : STA.b $0F
+    CMP.b $0E : BCS .found
+    INX #4
+    BRA .loop
+.reset
+  STZ.b $0F
+  INX #4
+  BRA .loop
+.found
+  PLY
+  REP #$20
+  LDA.b $0E : AND.w #$00FF : SEC : SBC.w #$0004 : STA.b $0E
+  TXA : SEC : SBC.b $0E
+  TAX
+  CLC : ADC.w #$0800 : STA.b $90
+  TXA : LSR #2 : CLC : ADC.w #$0A20 : STA.b $92
+  SEP #$30
+  SEC : RTS
+.fail
+  PLY
+  SEP #$10
+  CLC : RTS
+}
+
+; Bounded Region C ($0000..$0030) allocator: uses $0DBA88 while headroom exists,
+; else scans Region C for contiguous hidden ($F0) slots, else returns C=0 (skip).
+; In:  M=8, X=8, DBR=$00, A = req_bytes ($04..$30).
+; Out: C=1 ($90/$92 set) or C=0 (skip). Preserves $00..$0D, X.
+Portal_AllocFrontOam:
+{
+  PHX : PHY
+  PHA
+  REP #$20
+  AND.w #$00FF : CLC : ADC.w $0FE4
+  CMP.w #$0031
+  SEP #$20
+  BCS .scan_c
+    PLA : JSL $0DBA88
+    PLY : PLX : SEC : RTS
+.scan_c
+  PLA
+  REP #$10
+  LDX.w #$0000 : LDY.w #$0030
+  JSR Portal_ScanFreeOam
+  PLY : PLX : RTS
+}
+
+; Bounded behind-Link allocator: uses Region B ($0DBA84) while headroom exists
+; ($0FE2 + req <= $0200), else scans slots #112..#127 ($01C0..$0200) for contiguous
+; hidden ($F0) slots (protecting D8 carrier & $0AA0/$0AA1), else returns C=0 (skip).
+Portal_AllocBehindOam:
+{
+  PHX : PHY
+  PHA
+  REP #$20
+  AND.w #$00FF : CLC : ADC.w $0FE2
+  CMP.w #$0201
+  SEP #$20
+  BCS .scan_b
+    PLA : JSL $0DBA84
+    PLY : PLX : SEC : RTS
+.scan_b
+  PLA
+  REP #$10
+  LDX.w #$01C0 : LDY.w #$0200
+  JSR Portal_ScanFreeOam
+  PLY : PLX : RTS
 }
 
 ; LinkOAM_ContinueWithAnimation ($0DA435) hook via GustJar_LinkPoseOamHook.
@@ -1042,13 +1125,27 @@ PortalRod_LinkPoseOamHook:
     LDA.b #$00
 .have_z
   STA.b $00 : STZ.b $01
+  ; LinkOAM low-byte camera delta matching $0DA97C (immune to D8 camera hi-byte offset).
+  LDA.b $22 : SEC : SBC.b $E2
   REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : STA.b $06 ; LinkSX16
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $00 : STA.b $08 ; LinkSY16
+  AND.w #$00FF
+  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  STA.b $06                     ; LinkSX16
+  SEP #$20
+  LDA.b $20 : SEC : SBC.b $E8
+  REP #$20
+  AND.w #$00FF
+  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  STA.b $0C                     ; LinkSY16_gnd (preserved for ground reticle)
+  SEC : SBC.b $00 : STA.b $08   ; LinkSY16 = LinkSY16_gnd - AirZ
   SEP #$20
 
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.l PortalRod_OamPrioTbl, X : STA.b $0A
+  ; Match Link's finalized BG priority ($65 & $30) so Region C never punches an OAM hole.
+  LDA.b $65 : AND.b #$30 : BNE .prio_ok
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.l PortalRod_OamPrioTbl, X
+.prio_ok
+  STA.b $0A
   LDA.l Portal_AimDir : AND.b #$03 : STA.b $0B
 
   ; --- 1. Held 3-Prong Hilt (16x16 tile $07, SP-4 $08) ---
@@ -1067,13 +1164,15 @@ PortalRod_LinkPoseOamHook:
   LDA.b #$07 : STA.b $04
   LDA.b $0A : ORA.b #$08 : STA.b $05 ; SP-4 (bronze/gold/blue-orange winghilt)
   LDA.b $0B : BNE .hilt_front
-    LDA.b #$04 : JSL $0DBA84 ; Region B behind Link when facing Up
+    LDA.b #$04 : JSR Portal_AllocBehindOam ; Region B behind Link when facing Up
     BRA .emit_hilt
 .hilt_front
-  LDA.b #$04 : JSL $0DBA88   ; Region C in front of Link (D/L/R)
+  LDA.b #$04 : JSR Portal_AllocFrontOam    ; Region C in front of Link (D/L/R)
 .emit_hilt
+  BCC .after_hilt
   LDA.b #$02
   JSR Portal_WriteAllocedOam
+.after_hilt
 
   ; --- 2. Prong Energy Cue (16x16 $09 flare OR 8x8 $C7/$F9 spark when $4090 holds reticle/bolt/bloom) ---
   LDA.l Portal_AimState : CMP.b #$01 : BEQ .want_cue
@@ -1106,7 +1205,7 @@ PortalRod_LinkPoseOamHook:
   SEP #$20
   LDA.b #$09 : STA.b $04
   LDA.b $1A : AND.b #$0C : ASL #4 : ORA.b $05 : STA.b $05
-  LDA.b #$04 : JSL $0DBA88
+  LDA.b #$04 : JSR Portal_AllocFrontOam : BCC .after_cue
   LDA.b #$02
   JSR Portal_WriteAllocedOam
   BRA .after_cue
@@ -1118,18 +1217,18 @@ PortalRod_LinkPoseOamHook:
   SEP #$20
   LDA.b $1A : AND.b #$04 : BEQ + : LDA.b #$F9 : BRA ++ : + : LDA.b #$C7 : ++
   STA.b $04
-  LDA.b #$04 : JSL $0DBA88
+  LDA.b #$04 : JSR Portal_AllocFrontOam : BCC .after_cue
   LDA.b #$00
   JSR Portal_WriteAllocedOam
 
 .after_cue
-  ; --- 3. Hold-Aim Ground Reticle (HoldFrames >= 10, Region A $0DBA80) ---
+  ; --- 3. Hold-Aim Ground Reticle (HoldFrames >= 10, bounded Region C) ---
   LDA.l Portal_AimState : CMP.b #$01 : BEQ + : BRL .vfx_done : +
   LDA.l Portal_AimHoldFrames : CMP.b #10 : BCS + : BRL .vfx_done : +
 
   REP #$20
-  LDA.l Portal_AimXLo : SEC : SBC.b $E2 : STA.b $00
-  LDA.l Portal_AimYLo : SEC : SBC.b $E8 : STA.b $02
+  LDA.l Portal_AimXLo : SEC : SBC.b $22 : CLC : ADC.b $06 : STA.b $00
+  LDA.l Portal_AimYLo : SEC : SBC.b $20 : CLC : ADC.b $0C : STA.b $02
   SEP #$20
 
   JSR Portal_IsSlot09Free : BCC .ret_fallback
@@ -1144,7 +1243,7 @@ PortalRod_LinkPoseOamHook:
       LDA.b #$02
     .ret_pal
     ORA.b $0A : STA.b $05
-    LDA.b #$04 : JSL $0DBA80
+    LDA.b #$04 : JSR Portal_AllocFrontOam : BCC .vfx_done
     LDA.b #$02
     JSR Portal_WriteAllocedOam
     BRA .vfx_done
@@ -1157,7 +1256,7 @@ PortalRod_LinkPoseOamHook:
   LDA.b #$C7 : STA.b $04
   LDA.l Portal_AimColor : AND.b #$01 : BEQ + : LDA.b #$34 : BRA ++ : + : LDA.b #$32 : ++
   STA.b $05
-  LDA.b #$04 : JSL $0DBA80
+  LDA.b #$04 : JSR Portal_AllocFrontOam : BCC .vfx_done
   LDA.b #$00
   JSR Portal_WriteAllocedOam
 
@@ -1890,7 +1989,8 @@ Portal_DrawWarpBurst_Long:
   STA.b $05
   LDA.l Portal_WarpFxColor : AND.b #$0E : ORA.b #$30 : STA.b $06
 
-  LDA.b #$10 : JSL $0DBA88 ; OAM_AllocateFromRegionC (4 slots; preserves $00-$0B, X)
+  LDA.b #$10 : JSR Portal_AllocFrontOam ; bounded Region C (4 slots; preserves $00-$0D, X)
+  BCS + : BRL .after_burst : +
 
   LDX.b #$03
   .corner_loop
@@ -1939,6 +2039,7 @@ Portal_DrawWarpBurst_Long:
       JMP .corner_loop
     +
 
+.after_burst
   LDA.w SprFreeze : BNE .skip_dec
     LDA.l Portal_WarpFxTimer : DEC A : STA.l Portal_WarpFxTimer
   .skip_dec
