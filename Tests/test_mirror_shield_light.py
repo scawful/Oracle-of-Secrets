@@ -41,6 +41,8 @@ Nmi_CustomDmaUsed = $7F5F90
 Lens_Active = $7F5FE2
 Tempest_State = $7F5FD1
 !COL21_ITEMS_DEFINED = 1
+Elev_Flags = $7F5FB3
+!SKY_ELEV_WRAM_DEFINED = 1
 
 incsrc "{ROOT / 'Dungeons' / 'mirror_shield_light.asm'}"
 
@@ -645,6 +647,51 @@ Test_InvokeNmiUpload_Done:
         idx_active = src.index(".active", idx_nmi)
         idx_ret = src.index("PortalRod_NmiUpload", idx_active)
         self.assertIn("MirrorLight_NmiUpload", src[idx_active:idx_ret])
+
+    def test_08_enclosed_1f_mode1_receptors_0093_case3_and_parallax_clear(self) -> None:
+        """$0090-$0092 use Mode $01 with reachable $0178/$00B8 receptors, clear ElevFlag_ParallaxSky, and $0093 stays Case 3."""
+        # 1) $0090: Mode 1, clears ElevFlag_ParallaxSky ($20) while preserving $04, and sun-pool East hits ($01B0, $0178).
+        rig = self._new_rig()
+        self._seed_bg1_room_state(rig, 0x0090, link_x=0x016C, link_y=0x016C, ee=0)
+        rig.write(0x7F5FB3, 0x24)  # ElevFlag_ParallaxSky ($20) | ElevFlag_AscentPending ($04)
+        for _ in range(24):
+            rig.run_proc("Test_InvokeFrameTick")
+        self.assertEqual(rig.read(self.labels["MirrorLight_Mode"]), 1)
+        self.assertEqual(rig.read(0x7F5FB3), 0x04)  # ParallaxSky cleared, AscentPending preserved
+        self.assertEqual(rig.read(0x1C), 0x16)
+        self.assertEqual(rig.read(0x1D), 0x01)
+        self.assertEqual(rig.read(0x99), 0x02)
+        self.assertEqual(rig.read(0x9A), 0x22)
+        self.assertEqual(rig.read(self.labels["MirrorLight_HitKind"]), 2)
+        self.assertEqual(rig.read(self.labels["MirrorLight_SolvedMask"]) & 0x01, 0x01)
+        self.assertEqual(rig.read16(self.labels["MirrorLight_EndXLo"]), 0x01B0)
+        self.assertEqual(rig.read16(self.labels["MirrorLight_EndYLo"]), 0x0178)
+
+        # 2) $0092: Mode 1, sun-pool West hits ($0138, $00B8) cleanly below SW torch.
+        rig2 = self._new_rig()
+        self._seed_bg1_room_state(rig2, 0x0092, link_x=0x0174, link_y=0x00AC, ee=0)
+        rig2.write(0x2F, 0x04)  # Facing West
+        for _ in range(24):
+            rig2.run_proc("Test_InvokeFrameTick")
+        self.assertEqual(rig2.read(self.labels["MirrorLight_Mode"]), 1)
+        self.assertEqual(rig2.read(self.labels["MirrorLight_HitKind"]), 2)
+        self.assertEqual(rig2.read(self.labels["MirrorLight_SolvedMask"]) & 0x04, 0x04)
+        self.assertEqual(rig2.read16(self.labels["MirrorLight_EndXLo"]), 0x0138)
+        self.assertEqual(rig2.read16(self.labels["MirrorLight_EndYLo"]), 0x00B8)
+
+        # 3) $0093: remains Mode 3 (Case 3 Open-Sky OAM Sun-Crystal), leaves CGADSUB=$20 & ElevFlag_ParallaxSky untouched.
+        rig3 = self._new_rig()
+        self._seed_bg1_room_state(rig3, 0x0093, link_x=0x00EC, link_y=0x008C, ee=0)
+        rig3.write(0x99, 0x02)
+        rig3.write(0x9A, 0x20)
+        rig3.write(0x7F5FB3, 0x20)  # ElevFlag_ParallaxSky
+        rig3.run_proc("Test_InvokeFrameTick")
+        self.assertEqual(rig3.read(self.labels["MirrorLight_Mode"]), 3)
+        self.assertEqual(rig3.step_nmi_stages(10), 1)  # Stage 1 OBJ only -> $80 (no BG1 clear Stages 2..7)
+        self.assertEqual(rig3.read(self.labels["MirrorLight_NmiStage"]), 0x80)
+        self.assertEqual(rig3.read(0x99), 0x02)
+        self.assertEqual(rig3.read(0x9A), 0x20)
+        self.assertEqual(rig3.read(0x7F5FB3), 0x20)
 
 
 if __name__ == "__main__":

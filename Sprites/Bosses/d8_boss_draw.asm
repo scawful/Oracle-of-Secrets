@@ -159,7 +159,10 @@ Manta_TickOne:
 
   LDA.l Manta_Flash, X : BEQ + : DEC : STA.l Manta_Flash, X : +
 
-  LDA.l Manta_Phase2 : BEQ + : LDA.b #$02 : BRA .add_ang : + : LDA.b #$01
+  LDA.l Manta_Phase2 : BEQ .ang1
+    LDA.b $1A : AND.b #$01 : INC A : BRA .add_ang ; Storm 1.5x (alternating +1/+2)
+  .ang1
+    LDA.b #$01
   .add_ang
   CLC : ADC.l Manta_Angle, X : STA.l Manta_Angle, X
 
@@ -205,7 +208,7 @@ Manta_TickOne:
     TXA : JSR Manta_SpawnOrbAtLink
     JSL Manta_AfterOrb_Long|$800000 : BCC + : PLX : RTS : + ; storm Gale: 2-orb volley
     LDA.b #!MState_Orbit : STA.l Manta_State, X
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #90 : BRA .set_cd : + : LDA.b #75 ; storm: half rate
+    LDA.l Manta_Phase2 : BEQ + : LDA.b #130 : BRA .set_cd : + : LDA.b #105 ; Option A post-orb CD
     .set_cd
     STA.l Manta_Timer, X
     PLX : RTS
@@ -226,8 +229,7 @@ Manta_TickOne:
     LDA.b #!MState_Recover : STA.l Manta_State, X
     LDA.b #30 : STA.l Manta_Timer, X
     TXA : JSR Manta_SpawnWingDraft
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #$07 : BRA .set_pm : + : LDA.b #$03
-    .set_pm
+    JSL Manta_RecoverPuffsAndGap_Long|$800000 ; sets 90f post-stagger breather; A = $03 (or $07 at Storm HP=1)
     STA.l Manta_PuffMask, X
     TXA : JSR Manta_ResetMantaPuffs
     PLX : RTS
@@ -249,7 +251,7 @@ Manta_TickOne:
       PLX : RTS
     .back_to_orbit
     LDA.b #!MState_Orbit : STA.l Manta_State, X
-    LDA.b #50 : STA.l Manta_Timer, X
+    LDA.b #85 : STA.l Manta_Timer, X
     PLX : RTS
 }
 
@@ -1014,6 +1016,8 @@ Manta_UpdateRidePhysics:
   ; on a living carrier.
   LDA.b $5B : CMP.b #$02 : BCC .not_falling
     LDA.b #$01 : STA.l Manta_FellFlag
+    LDA.b #$00 : STA.l Manta_AirFrom
+    JSL Manta_RestoreGroundBlock|$800000
     BRL .store_prev
   .not_falling
   LDA.l Manta_FellFlag : BEQ .no_respawn
@@ -1383,13 +1387,15 @@ Manta_DrawPuffsPass:
     LDA.l Manta_PuffMask, X : AND.b $0F : BEQ .next
     LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRA .next : +
 
-    ; Render all 6 armor puffs as clean white/sky-blue SP-3 cumulus behind Link ($17).
+    ; Render all 6 armor puffs as clean white/sky-blue SP-3 cumulus at OBJ prio 2 ($27/$67):
+    ; Region-B puffs still layer strictly behind Link via SNES OAM index order, while
+    ; Region-A puffs never punch a prio-1 BG2 hole through Link if his sword/body clips them.
     ; Armor tell ("pull these with the Gust Jar"): the puffs pulse A/B and each
     ; shimmers (mirrors, same SP-3 colours) 6 of every 64 frames, one after
     ; another round her. (SP-5 is the room's vanilla green/red row: never here.)
-    LDA.b #$17 : STA.b $0C
+    LDA.b #$27 : STA.b $0C
     TYA : ASL #3 : ADC.b $1A : AND.b #$3F : CMP.b #$06 : BCS +
-      LDA.b #$57 : STA.b $0C
+      LDA.b #$67 : STA.b $0C
     +
     TYX
     LDA.l Manta_PuffMode, X : CMP.b #$01 : BNE .not_pulled

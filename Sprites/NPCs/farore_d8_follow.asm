@@ -2,6 +2,16 @@
 !D8Farore_A6WorldY = $1440
 !D8Farore_A6Layer  = 0
 
+; Regular ALTTP follower breadcrumb ring buffer (reuses vanilla $7E1A00..$7E1A77
+; and $02CF/$02D3 while $7EF3CC == 0, which always holds in D8):
+;   $1A00..$1A13 = TrailYL (20 entries)   $1A14..$1A27 = TrailYH (20 entries)
+;   $1A28..$1A3B = TrailXL (20 entries)   $1A3C..$1A4F = TrailXH (20 entries)
+;   $1A50..$1A63 = TrailZ  (20 entries)   $1A64..$1A77 = TrailAttr ($10 | floor<<2 | dir)
+;   $02CF        = Read index R (0..19)   $02D3        = Write index W (0..19)
+;   SprMiscA,X   = 0 unseeded/catch-up, 1 seeded breadcrumb trail active
+!D8Farore_TrailSize = $14             ; 20 entries (matches vanilla Follower_BasicMover)
+!D8Farore_TrailLag  = $0F             ; 15 steps behind Link (~22.5px, exact vanilla SBC #$0F)
+
 ; Pose indices (SprGfx,X for D8Farore_Draw, 0..15):
 ;   $00 Down Idle   $01 Down Walk A   $02 Down Walk B
 ;   $03 Up Idle     $04 Up Walk A     $05 Up Walk B
@@ -12,9 +22,6 @@
 ; Direction encoding (D8Farore_LastDir $7F5FA0 & SprMiscC,X):
 ;   0 = Up (North), 1 = Down (South), 2 = Left (West), 3 = Right (East)
 ;   Matches LinkFaceDir ($2F & #$06) >> 1 directly.
-;
-; Follow distances (natural regular-follower trail, ~1.25-1.6 tiles):
-;   Stop  <= $0014 (20px), Start >= $001B (27px), 2px catch-up >= $0031 (49px).
 ;
 ; Relocated to reclaimed Bank $6A ($6AD000..$6ADFFF) so Bank $30 stays untouched.
 ; Bank $6A sits in $40-$7D (no $0000-$1FFF WRAM mirror when DBR=$6A): every
@@ -33,7 +40,7 @@ D8Farore_Follow:
   STZ.w SprHeight,X
 
   ; Fresh conversion handoff from Playable Farore (L-swap -> companion sprite):
-  ; preserve Playable Farore's facing (D8Farore_LastDir) and settle smoothly.
+  ; preserve Playable Farore's facing (D8Farore_LastDir) and re-seed trail.
   LDA.l D8Farore_Reserved : BEQ .no_handoff
     LDA.b #$00
     STA.l D8Farore_Reserved
@@ -51,6 +58,7 @@ D8Farore_Follow:
   LDA.l D8Farore_HoldActive : BNE + : JMP .not_holding : +
     LDA.l D8Farore_HoldRoomLo : CMP.b $A0 : BEQ .hold_same_room
       LDA.b #$00 : STA.l D8Farore_HoldActive
+      STZ.w SprMiscA,X
       JSR D8Farore_ApplyIdlePose
       JMP .not_holding
     .hold_same_room
@@ -85,6 +93,7 @@ D8Farore_Follow:
     LDA.b #$00 : STA.l D8Farore_HoldActive
     LDA.b #$14 : STA.l D8Farore_HoldTouchGrace
     LDA.b #$2C : STA.w $012F
+    STZ.w SprMiscA,X                  ; re-seed trail cleanly on resume
     JSR D8Farore_ApplyIdlePose
     BRL .follow_check_idle
 
@@ -92,7 +101,7 @@ D8Farore_Follow:
   ; Check manual [A] Hold-on-Plate latch or NPC talk when Link stands beside Farore
   LDA.l D8Farore_HoldTouchGrace : BEQ + : BRL .follow_check_idle : +
   LDA.b $5D : BEQ + : JMP .hold : +
-  LDA.w SprFloor,X : CMP.b $EE : BEQ + : BRL .layer_mismatch : +
+  LDA.w SprFloor,X : CMP.b $EE : BEQ + : BRL .follow_check_idle : +
   LDA.b $F6 : AND.b #$80 : BNE + : BRL .follow_check_idle : +
     JSR .position
     REP #$20
@@ -124,45 +133,188 @@ D8Farore_Follow:
     JMP .done
 
   .follow_check_idle
-  LDA.b $5D : BEQ + : JMP .hold : + ; hold natural facing pose during special Link states/pit fall
-  LDA.w SprFloor,X : CMP.b $EE : BEQ .same_layer
+  LDA.b $5D : BEQ + : JMP .hold : +   ; hold natural facing pose during special Link states/pit fall
+  LDA.l $7EF3CC : BEQ + : JMP .catchup_check : + ; defensive guard: never touch ring if vanilla follower active
+  LDA.w SprMiscA,X : BNE .trail_active
+    JMP .catchup_check
 
-  .layer_mismatch
+; -----------------------------------------------------------------------------
+; Active Regular-Follower Breadcrumb Trail ($7E1A00..$7E1A77, $02CF/$02D3)
+; -----------------------------------------------------------------------------
+.trail_active
+  ; Validate ring indices and ensure Farore still stands near ring[R] (<= 4px).
+  LDY.w $02CF : CPY.b #!D8Farore_TrailSize : BCC + : JMP .trail_reset : +
+  LDA.w $02D3 : CMP.b #!D8Farore_TrailSize : BCC + : JMP .trail_reset : +
+  JSR .position                       ; $08=Fx, $0A=Fy
+  LDA.w $1A28,Y : STA.b $00
+  LDA.w $1A3C,Y : STA.b $01
+  LDA.w $1A00,Y : STA.b $02
+  LDA.w $1A14,Y : STA.b $03
+  REP #$20
+  LDA.b $08 : SEC : SBC.b $00 : BPL + : EOR.w #$FFFF : INC : +
+  CMP.w #$0005 : BCC + : SEP #$20 : JMP .trail_reset : +
+  LDA.b $0A : SEC : SBC.b $02 : BPL + : EOR.w #$FFFF : INC : +
+  CMP.w #$0005 : BCC + : SEP #$20 : JMP .trail_reset : +
+  SEP #$20
+
+  ; Record Link's grounded step relative to ring[W]. In ALTTP, $24 (LINKZ) is
+  ; $FF (or $00) while grounded and $01..$EF while airborne (matches $09:A11A).
+  LDA.b $24 : BEQ .link_grounded
+  CMP.b #$F0 : BCS .link_grounded
+    BRL .trail_check_step
+.link_grounded
+  LDY.w $02D3
+  LDA.w $1A28,Y : STA.b $00
+  LDA.w $1A3C,Y : STA.b $01
+  LDA.w $1A00,Y : STA.b $02
+  LDA.w $1A14,Y : STA.b $03
+  REP #$20
+  ; Reject room-wrap or >16px teleport jumps into catch-up mode.
+  LDA.b $22 : EOR.b $00 : AND.w #$FE00 : BEQ + : SEP #$20 : JMP .trail_reset : +
+  LDA.b $20 : EOR.b $02 : AND.w #$FE00 : BEQ + : SEP #$20 : JMP .trail_reset : +
+  LDA.b $22 : SEC : SBC.b $00 : STA.b $04
+  BPL + : EOR.w #$FFFF : INC : +
+  STA.b $08                           ; |dx|
+  CMP.w #$0011 : BCC + : SEP #$20 : JMP .trail_reset : +
+  LDA.b $20 : SEC : SBC.b $02 : STA.b $06
+  BPL + : EOR.w #$FFFF : INC : +
+  STA.b $0A                           ; |dy|
+  CMP.w #$0011 : BCC + : SEP #$20 : JMP .trail_reset : +
+  ORA.b $08 : BNE .record_step
+  SEP #$20
+  BRA .trail_check_step
+
+.record_step
+  SEP #$20
+  ; Tie-break 45-degree diagonal with Link's facing ($2F >> 1).
+  LDA.b $2F : AND.b #$06 : LSR A : STA.b $00
+  JSR D8Farore_DirFromDelta           ; A = stepDir (0..3)
+  STA.b $01
+  LDA.b $EE : AND.b #$03 : ASL #2 : ORA.b #$10 : ORA.b $01
+  STA.b $02                           ; TrailAttr = $10 | floor<<2 | dir
+  LDY.w $02D3 : INY : CPY.b #!D8Farore_TrailSize : BNE + : LDY.b #$00 : +
+  ; Never overwrite unread R slot if Farore is pit-blocked.
+  CPY.w $02CF : BEQ .trail_check_step
+  STY.w $02D3
+  LDA.b $20 : STA.w $1A00,Y
+  LDA.b $21 : STA.w $1A14,Y
+  LDA.b $22 : STA.w $1A28,Y
+  LDA.b $23 : STA.w $1A3C,Y
+  LDA.b #$00 : STA.w $1A50,Y
+  LDA.b $02 : STA.w $1A64,Y
+
+.trail_check_step
+  ; Compute buffered = (W - R + 20) mod 20. Advance R iff buffered >= 15 (vanilla lag).
+  LDA.w $02D3 : SEC : SBC.w $02CF
+  BPL + : CLC : ADC.b #!D8Farore_TrailSize : +
+  CMP.b #!D8Farore_TrailLag : BCS .trail_advance
+    ; Resting at trailing lag: if floor mismatches (e.g. Link dropped off a ledge
+    ; without walking stairs), tick 45-frame rejoin; otherwise hold directional idle.
+    LDA.w SprFloor,X : CMP.b $EE : BEQ + : JMP .layer_mismatch : +
+    LDA.b #$00 : STA.l D8Farore_StuckTimer
+    JSR D8Farore_ApplyIdlePose
+    JMP .done
+
+.trail_advance
+  LDY.w $02CF : INY : CPY.b #!D8Farore_TrailSize : BNE + : LDY.b #$00 : +
+  LDA.w $1A64,Y : PHA                 ; stack[2] = Tattr
+  PHY                                 ; stack[1] = nextR
+  LDA.w $1A28,Y : STA.b $08
+  LDA.w $1A3C,Y : STA.b $09
+  LDA.w $1A00,Y : STA.b $0A
+  LDA.w $1A14,Y : STA.b $0B
+
+  ; Pit-only safety probe at center foot (Tx+8, Ty+16) on Tfloor so Farore never
+  ; steps onto a freshly crumbled pit ($20), while trusting Link's recorded
+  ; walkable stairs, doorways, bridges, and wall-adjacent tiles.
+  REP #$20
+  LDA.b $08 : CLC : ADC.w #$0008 : STA.b $02
+  LDA.b $0A : CLC : ADC.w #$0010 : STA.b $00
+  SEP #$20
+  LDA $02,S : LSR #2 : AND.b #$03     ; Tfloor
+  PHX : JSL Sprite_GetTileAttr : PLX
+  LDA.w $0FA5 : CMP.b #$20 : BNE .trail_commit
+    PLY : PLA
+    JSR D8Farore_ApplyIdlePose
+    JMP .stuck_tick
+
+.trail_commit
+  PLY                                 ; Y = nextR (stack[1] = Tattr)
+  ; Load target (Tx, Ty) -> ($00, $02) and advance R = nextR.
+  LDA.w $1A28,Y : STA.b $00
+  LDA.w $1A3C,Y : STA.b $01
+  LDA.w $1A00,Y : STA.b $02
+  LDA.w $1A14,Y : STA.b $03
+  STY.w $02CF                         ; advance R = nextR
+
+  ; Delta = target ($00,$02) - current (SprX,SprY)
+  REP #$20
+  LDA.w SprX,X : AND.w #$00FF : STA.b $04
+  LDA.w SprXH,X : AND.w #$00FF : XBA : ORA.b $04 : STA.b $04
+  LDA.b $00 : SEC : SBC.b $04 : STA.b $04
+  BPL + : EOR.w #$FFFF : INC : +
+  STA.b $08                           ; |sdx|
+
+  LDA.w SprY,X : AND.w #$00FF : STA.b $06
+  LDA.w SprYH,X : AND.w #$00FF : XBA : ORA.b $06 : STA.b $06
+  LDA.b $02 : SEC : SBC.b $06 : STA.b $06
+  BPL + : EOR.w #$FFFF : INC : +
+  STA.b $0A                           ; |sdy|
+  SEP #$20
+
+  ; Commit new grounded position & per-step floor from trail entry.
+  LDA.b $00 : STA.w SprX,X
+  LDA.b $01 : STA.w SprXH,X
+  LDA.b $02 : STA.w SprY,X
+  LDA.b $03 : STA.w SprYH,X
+  PLA : STA.b $01                     ; $01 = Tattr
+  LSR #2 : AND.b #$03 : STA.w SprFloor,X
+  LDA.b #$00 : STA.l D8Farore_StuckTimer
+
+  ; Resolve step facing (actual step delta; tie-break with stored breadcrumb dir).
+  LDA.b $01 : AND.b #$03 : STA.b $00
+  JSR D8Farore_DirFromDelta
+  JMP .store_walk_dir
+
+.trail_reset
+  STZ.w SprMiscA,X
+
+; -----------------------------------------------------------------------------
+; Unseeded / Catch-up Mode (after L-swap across a room, chasm jump, or reset)
+; -----------------------------------------------------------------------------
+.catchup_check
+  LDA.w SprFloor,X : CMP.b $EE : BEQ .catchup_same_layer
+
+.layer_mismatch
   STZ.w SprMiscA,X
   JSR D8Farore_ApplyIdlePose
+.stuck_tick
   LDA.l D8Farore_StuckTimer : INC : STA.l D8Farore_StuckTimer
   CMP.b #$2D : BCC .done_jmp
     LDA.b #$00 : STA.l D8Farore_StuckTimer
     JSL D8Farore_JoinBehind
-  .done_jmp
+.done_jmp
   JMP .done
 
-  .same_layer
-  ; Start outside 26px ($001B), stop once both axes fit 20px ($0014).
-  ; Use 2px/frame catch-up (two validated 1px substeps) when max(|dx|,|dy|) > 48px.
+.catchup_same_layer
   JSR .position
   REP #$20
   LDA.b $22 : SEC : SBC.b $08 : BPL + : EOR.w #$FFFF : INC : +
   STA.b $00
   LDA.b $20 : SEC : SBC.b $0A : BPL + : EOR.w #$FFFF : INC : +
   CMP.b $00 : BCS + : LDA.b $00 : +
-  STA.b $00
-  CMP.w #$0015 : BCS + : JMP .settled : +
-  CMP.w #$001B : BCS .engage
-  SEP #$20
-  LDA.w SprMiscA,X : BNE .step_prep
-  JSR D8Farore_ApplyIdlePose
-  JMP .done
+  STA.b $00                           ; max(|dx|, |dy|)
+  CMP.w #$0021 : BCS .catchup_walk
+    ; Within 32px on same floor -> seed breadcrumb trail cleanly and rest idle!
+    SEP #$20
+    LDA.b #$00 : STA.l D8Farore_StuckTimer
+    JSR D8Farore_SeedTrail
+    JSR D8Farore_ApplyIdlePose
+    JMP .done
 
-.engage
-  SEP #$20
-  LDA.b #$01 : STA.w SprMiscA,X
-
-.step_prep
-  ; Substep count: 2 when max(|dx|,|dy|) > 48 ($0031+), else 1.
-  ; Push moved_bits ($02,S: bit0=W, bit1=E, bit2=N, bit3=S) first,
-  ; then remaining substeps ($01,S).
-  REP #$20
+.catchup_walk
+  ; Collision-checked 1px/f (or 2px/f when >= 49px) approach until within <= 24px.
+  ; Stack[2] = moved_bits (01=W, 02=E, 04=N, 08=S), Stack[1] = remaining substeps.
   LDA.b $00 : CMP.w #$0031
   SEP #$20
   LDA.b #$00 : PHA                    ; stack[2]: moved_bits
@@ -179,7 +331,7 @@ D8Farore_Follow:
   SEP #$20
   JSL D8Farore_CheckFootprintLong : BCS .retry_y
   JSR .commit
-  LDA $02,S : ORA.b #$01 : STA $02,S ; bit 0 = moved West
+  LDA $02,S : ORA.b #$01 : STA $02,S  ; bit 0 = moved West
   BRA .try_y
 .right
   CMP.w #$0015 : BCC .try_y
@@ -187,7 +339,7 @@ D8Farore_Follow:
   SEP #$20
   JSL D8Farore_CheckFootprintLong : BCS .retry_y
   JSR .commit
-  LDA $02,S : ORA.b #$02 : STA $02,S ; bit 1 = moved East
+  LDA $02,S : ORA.b #$02 : STA $02,S  ; bit 1 = moved East
   BRA .try_y
 .retry_y
   JSR .position
@@ -200,7 +352,7 @@ D8Farore_Follow:
   SEP #$20
   JSL D8Farore_CheckFootprintLong : BCS .substep_next
   JSR .commit
-  LDA $02,S : ORA.b #$04 : STA $02,S ; bit 2 = moved North
+  LDA $02,S : ORA.b #$04 : STA $02,S  ; bit 2 = moved North
   BRA .substep_next
 .down
   CMP.w #$0015 : BCC .substep_next
@@ -208,7 +360,7 @@ D8Farore_Follow:
   SEP #$20
   JSL D8Farore_CheckFootprintLong : BCS .substep_next
   JSR .commit
-  LDA $02,S : ORA.b #$08 : STA $02,S ; bit 3 = moved South
+  LDA $02,S : ORA.b #$08 : STA $02,S  ; bit 3 = moved South
 
 .substep_next
   SEP #$20
@@ -217,22 +369,29 @@ D8Farore_Follow:
   PLY                                 ; discard remaining substeps (0)
   PLA                                 ; pull moved_bits -> Z set iff 0
   BNE .did_move
-    ; Blocked on both X and Y while trying to follow -> keep facing, tick rejoin timer
     JSR D8Farore_ApplyIdlePose
-    LDA.l D8Farore_StuckTimer : INC : STA.l D8Farore_StuckTimer
-    CMP.b #$2D : BCS + : BRL .done : +
-      LDA.b #$00 : STA.l D8Farore_StuckTimer
-      JSL D8Farore_JoinBehind
-    BRL .done
+    BRL .stuck_tick
 
 .did_move
   STA.b $06                           ; save moved_bits (01=W, 02=E, 04=N, 08=S)
   LDA.b #$00 : STA.l D8Farore_StuckTimer
 
+  ; If catch-up closed within <= 24px, lock onto the breadcrumb trail right away.
+  JSR .position
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $08 : BPL + : EOR.w #$FFFF : INC : +
+  STA.b $00
+  LDA.b $20 : SEC : SBC.b $0A : BPL + : EOR.w #$FFFF : INC : +
+  CMP.b $00 : BCS + : LDA.b $00 : +
+  CMP.w #$0019
+  SEP #$20
+  BCS .resolve_catchup_dir
+    LDA.b $06 : PHA
+    JSR D8Farore_SeedTrail
+    PLA : STA.b $06
+
+.resolve_catchup_dir
   ; Resolve 4-way facing from actual movement (no moonwalking on wall slides):
-  ; - Horizontal-only movement -> Left ($02) or Right ($03)
-  ; - Vertical-only movement   -> Up ($00) or Down ($01)
-  ; - Diagonal movement        -> dominant axis between |dx| and |dy|
   LDA.b $06 : AND.b #$0C : BEQ .pick_horiz
   LDA.b $06 : AND.b #$03 : BEQ .pick_vert
   JSR .position
@@ -253,6 +412,7 @@ D8Farore_Follow:
     LDA.b #$02 : BRA .store_walk_dir  ; West (Left)
 .dir_right
   LDA.b #$03                          ; East (Right)
+
 .store_walk_dir
   STA.l D8Farore_LastDir
   STA.w SprMiscC,X
@@ -262,21 +422,15 @@ D8Farore_Follow:
   STA.b $07                           ; base idle pose (0=D, 3=U, 6=L, 9=R)
   LDA.b $1A : LSR #2 : AND.b #$03     ; 4-beat ALTTP stride (4f/beat, 16f full L+R cycle)
   TAX
-  LDA.l D8Farore_WalkPhaseOff,X       ; 0=Idle(-6), 1=WalkA(-5), 0=Idle(-6), 2=WalkB(-5)
+  LDA.l D8Farore_WalkPhaseOff,X       ; 0=Idle, 1=WalkA, 0=Idle, 2=WalkB
   CLC : ADC.b $07
   PLX
   STA.w SprGfx,X
   BRA .done
 
-.settled
-  SEP #$20
-  STZ.w SprMiscA,X
-  LDA.b #$00 : STA.l D8Farore_StuckTimer
-  JSR D8Farore_ApplyIdlePose
-  BRA .done
-
 .hold
-  STZ.w SprMiscA,X
+  ; Keep SprMiscA,X intact across transient special states ($5D != 0); any
+  ; teleport/pit-respawn jump will auto-reset on resume via the >16px guard.
   JSR D8Farore_ApplyIdlePose
 .done
   PLB : PLP : RTL
@@ -293,6 +447,142 @@ D8Farore_Follow:
   LDA.b $09 : STA.w SprXH,X
   LDA.b $0A : STA.w SprY,X
   LDA.b $0B : STA.w SprYH,X
+  RTS
+}
+
+; Resolves 4-way facing (0=Up, 1=Down, 2=Left, 3=Right) from 16-bit signed
+; deltas ($04=dx, $06=dy) and magnitudes ($08=|dx|, $0A=|dy|).
+; On exact 45-degree diagonal or zero delta, returns fallback dir in $00 (0..3).
+; Entry/Exit: M/X=8, DBR=$00, preserves X/Y.
+D8Farore_DirFromDelta:
+{
+  REP #$20
+  LDA.b $08 : ORA.b $0A : BEQ .fallback
+  LDA.b $08 : CMP.b $0A : BEQ .fallback
+  BCC .vertical
+    LDA.b $04 : BMI .left
+      SEP #$20 : LDA.b #$03 : RTS     ; Right
+    .left
+      SEP #$20 : LDA.b #$02 : RTS     ; Left
+.vertical
+    LDA.b $06 : BMI .up
+      SEP #$20 : LDA.b #$01 : RTS     ; Down
+    .up
+      SEP #$20 : LDA.b #$00 : RTS     ; Up
+.fallback
+  SEP #$20
+  LDA.b $00 : AND.b #$03
+  RTS
+}
+
+; Seeds the 20-entry vanilla follower ring ($7E1A00..$7E1A77, $02CF=0, $02D3=N)
+; linearly from Farore (SprX/Y,X) to Link ($22,$20) using exact integer Bresenham
+; stepping so room entry and trail handoffs never jump or stall.
+; Entry/Exit: M/X=8, DBR=$00, preserves X. Clobbers $00..$0B, Y.
+D8Farore_SeedTrail:
+{
+  LDA.l $7EF3CC : BEQ + : RTS : +     ; never clobber an active vanilla follower
+  LDA.w SprX,X  : STA.b $08
+  LDA.w SprXH,X : STA.b $09
+  LDA.w SprY,X  : STA.b $0A
+  LDA.w SprYH,X : STA.b $0B
+
+  STZ.b $02                           ; bit0: dx<0, bit1: dy<0
+  REP #$20
+  LDA.b $22 : EOR.b $08 : AND.w #$FE00 : BEQ + : SEP #$20 : RTS : +
+  LDA.b $20 : EOR.b $0A : AND.w #$FE00 : BEQ + : SEP #$20 : RTS : +
+  LDA.b $22 : SEC : SBC.b $08 : BPL .dx_pos
+    EOR.w #$FFFF : INC
+    SEP #$20 : INC.b $02 : REP #$20   ; set bit 0 (dx < 0)
+.dx_pos
+  CMP.w #$0021 : BCC + : SEP #$20 : RTS : +
+  STA.b $04                           ; |dx| (0..32)
+  LDA.b $20 : SEC : SBC.b $0A : BPL .dy_pos
+    EOR.w #$FFFF : INC
+    SEP #$20 : INC.b $02 : INC.b $02 : REP #$20 ; set bit 1 (dy < 0) without clobbering A
+.dy_pos
+  CMP.w #$0021 : BCC + : SEP #$20 : RTS : +
+  SEP #$20
+  STA.b $05                           ; |dy| (0..32)
+
+  ; dist = max(|dx|, |dy|). Seed span N = 0 if 0, 14 if >= 20, else dist - dist/4.
+  CMP.b $04 : BCS + : LDA.b $04 : +
+  BEQ .n_ready
+  CMP.b #$14 : BCC .scale_n
+    LDA.b #$0E : BRA .n_ready
+.scale_n
+  STA.b $00
+  LSR #2 : STA.b $01
+  LDA.b $00 : SEC : SBC.b $01
+  BNE + : INC : +
+  CMP.b #$0F : BCC .n_ready
+    LDA.b #$0E
+.n_ready
+  STA.b $06                           ; $06 = N (0..14)
+
+  ; TrailAttr = $10 | (floor << 2) | dir
+  LDA.l D8Farore_LastDir : AND.b #$03 : STA.b $07
+  LDA.b $EE : AND.b #$03 : ASL #2 : ORA.b #$10 : ORA.b $07
+  STA.b $07
+
+  STZ.w $02CF                         ; R = 0
+  LDA.b $06 : STA.w $02D3             ; W = N
+  LDA.b #$01 : STA.w SprMiscA,X       ; trail active
+
+  STZ.b $00                           ; errX = 0
+  STZ.b $01                           ; errY = 0
+  LDY.b #$00
+.seed_loop
+  CPY.b $06 : BEQ .seed_end_exact
+  LDA.b $0A : STA.w $1A00,Y
+  LDA.b $0B : STA.w $1A14,Y
+  LDA.b $08 : STA.w $1A28,Y
+  LDA.b $09 : STA.w $1A3C,Y
+  LDA.b #$00 : STA.w $1A50,Y
+  LDA.b $07 : STA.w $1A64,Y
+
+  ; Bresenham X step
+  LDA.b $00 : CLC : ADC.b $04
+.adj_x
+  CMP.b $06 : BCC .adj_x_done
+  SEC : SBC.b $06
+  PHA
+  LDA.b $02 : LSR A : BCS .dec_x
+    REP #$20 : INC.b $08 : SEP #$20 : BRA .adj_x_next
+.dec_x
+    REP #$20 : DEC.b $08 : SEP #$20
+.adj_x_next
+  PLA
+  BRA .adj_x
+.adj_x_done
+  STA.b $00
+
+  ; Bresenham Y step
+  LDA.b $01 : CLC : ADC.b $05
+.adj_y
+  CMP.b $06 : BCC .adj_y_done
+  SEC : SBC.b $06
+  PHA
+  LDA.b $02 : BIT.b #$02 : BNE .dec_y
+    REP #$20 : INC.b $0A : SEP #$20 : BRA .adj_y_next
+.dec_y
+    REP #$20 : DEC.b $0A : SEP #$20
+.adj_y_next
+  PLA
+  BRA .adj_y
+.adj_y_done
+  STA.b $01
+
+  INY
+  BRA .seed_loop
+
+.seed_end_exact
+  LDA.b $20 : STA.w $1A00,Y
+  LDA.b $21 : STA.w $1A14,Y
+  LDA.b $22 : STA.w $1A28,Y
+  LDA.b $23 : STA.w $1A3C,Y
+  LDA.b #$00 : STA.w $1A50,Y
+  LDA.b $07 : STA.w $1A64,Y
   RTS
 }
 
@@ -385,8 +675,8 @@ D8Farore_ProbeSpriteOnPlate:
 
 ; Called by FaroreSwap_RestoreLink (Y = companion slot, M/X=8, DBR=$00).
 ; Preserves Playable Farore's facing ($2F) on conversion to sprite, grounds
-; SprHeight=0, syncs render coordinates/priority, and latches seated HoldActive
-; if restored Farore sits on a plate in an active D8 room.
+; SprHeight=0, clears trail latch so next follow tick re-seeds cleanly, syncs
+; render coords/priority, and latches seated HoldActive if restored on a plate.
 ; Out: C=1 latched, C=0 not latched. Preserves X and Y.
 D8Farore_CheckPlateAutoLatch:
 {
@@ -452,8 +742,8 @@ D8Farore_IsHoldingPlate:
 
 ; Join behind Link's current facing across 8 connected trailing/side candidates
 ; (24px behind, 16px behind, diagonals, 32px behind, sides). Initializes facing
-; from Link's $2F and syncs render coords/priority immediately so frame 1 never
-; pops or glitches. Never places on pits or across walls.
+; from Link's $2F, seeds the breadcrumb trail immediately, and syncs render
+; coords/priority so frame 1 never pops or glitches. Never places on pits.
 D8Farore_JoinBehind:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
@@ -497,6 +787,7 @@ D8Farore_JoinBehind:
   STA.l D8Farore_LastDir
   STA.w SprMiscC,X
   JSR D8Farore_ApplyIdlePose
+  JSR D8Farore_SeedTrail
   JSR D8Farore_SyncRenderStateLocal
 .done
   PLB : PLP : RTL
@@ -546,7 +837,7 @@ D8Farore_JoinBehind:
 }
 
 ; Mirror Playable Farore's live facing ($2F) into D8Farore_LastDir while L-swapped
-; and arm D8Farore_Reserved so conversion back to companion sprite is seamless.
+; and arm D8Farore_Reserved + clear SprMiscA so conversion back to companion is seamless.
 D8Farore_SyncFromPlayable:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
@@ -554,6 +845,7 @@ D8Farore_SyncFromPlayable:
   LDA.b $2F : AND.b #$06 : LSR A
   STA.l D8Farore_LastDir
   STA.w SprMiscC,X
+  STZ.w SprMiscA,X
   STZ.w SprHeight,X
   LDA.b #$01 : STA.l D8Farore_Reserved
   PLB : PLP : RTL
@@ -595,10 +887,8 @@ D8Farore_SyncRenderStateLocal:
 ;   Sprite_OAM_AllocateDeferToPlayer
 ; - Draws OAM Slot 0 = Head (front), Slot 1 = Body (middle), leaving Slot 2 for
 ;   D8Farore_DrawGroundShadow (back)
-; - Uses layer-matched OAM priority ($05 & #$30) so Farore never floats above
-;   bridges/door lintels, and Link-matched grounded Y offsets (-1/+11 idle,
-;   0/+11 walk bob, +1/+12 grounded sit/hold) so conversion from Playable
-;   Farore ($20 -> SprY) has zero vertical pop and boots meet shadow cleanly.
+; - Uses layer-matched OAM priority ($05 & #$30) and true v8 MC7 side-profile
+;   body tiles ($A6 Stand, $AE Stride A, $E8 Stride B) for Left/Right poses.
 ; Preserves DP $00..$05, X, Y, DBR, and P for D8Farore_DrawGroundShadow.
 D8Farore_Draw:
 {
@@ -719,7 +1009,7 @@ D8Farore_DrawGroundShadow:
 D8Farore_IdlePoseByDir:
   db $03, $00, $06, $09
 ; 4-beat ALTTP walk cycle offsets added to D8Farore_IdlePoseByDir:
-;   Idle(-6) -> WalkA(-5) -> Idle(-6) -> WalkB(-5)
+;   Idle -> WalkA -> Idle -> WalkB
 D8Farore_WalkPhaseOff:
   db $00, $01, $00, $02
 D8Farore_SitPoseByDir:
@@ -743,9 +1033,13 @@ D8Farore_JoinDy:
   dw   0,   0, -16,  16,   0, -16, -16,  16 ; Link facing Left  ($2F=4)
   dw   0,   0, -16,  16,   0, -16, -16,  16 ; Link facing Right ($2F=6)
 
-; 16-entry D8 Farore OAM pose tables (using remapped D8 Slot-2 tiles:
-;   $A8=FrontHead, $AA=FrontStand, $AC=BackStand,
-;   $80=SideHead(L), $82=FrontStep, $84=BackHead, $A0=BackStep)
+; 16-entry D8 Farore OAM pose tables:
+;   Slot 2 ($5800..$5BFF):
+;     $A8=FrontHead, $AA=FrontStand, $AC=BackStand,
+;     $80=SideHead(L, v8), $82=FrontStep, $84=BackHead, $A0=BackStep,
+;     $A6=SideStand(L, v8 MC7), $AE=SideStrideA(L, v8 MC7)
+;   Slot 3 ($5C00..$5FFF):
+;     $E8=SideStrideB(L, v8 MC7)
 ; Props omit priority bits ($0D = OBJ6+Page1, $4D = H-flip+OBJ6+Page1);
 ; D8Farore_Draw ORs ($05 & #$30) for layer-accurate priority.
 D8Farore_HeadChr:
@@ -779,16 +1073,16 @@ D8Farore_HeadDy:
 D8Farore_BodyChr:
   db $AA, $82, $82 ; $00-$02 Down (Stand, StepR, StepL)
   db $AC, $A0, $A0 ; $03-$05 Up   (Stand, StepR, StepL)
-  db $AA, $82, $82 ; $06-$08 Left (Stand, StepA, StepB)
-  db $AA, $82, $82 ; $09-$0B Right(Stand, StepA, StepB)
-  db $AA, $AC, $AA, $AA ; $0C-$0F Sit/Hold (D, U, L, R)
+  db $A6, $AE, $E8 ; $06-$08 Left (SideStand, SideStrideA, SideStrideB)
+  db $A6, $AE, $E8 ; $09-$0B Right(SideStand, SideStrideA, SideStrideB)
+  db $AA, $AC, $A6, $A6 ; $0C-$0F Sit/Hold (D, U, L, R)
 
 D8Farore_BodyProp:
-  db $0D, $0D, $4D
-  db $0D, $0D, $4D
-  db $0D, $0D, $4D
-  db $0D, $4D, $0D
-  db $0D, $0D, $0D, $0D
+  db $0D, $0D, $4D ; $00-$02 Down (Stand, StepR, StepL H-flip)
+  db $0D, $0D, $4D ; $03-$05 Up   (Stand, StepR, StepL H-flip)
+  db $0D, $0D, $0D ; $06-$08 Left (unflipped facing Left)
+  db $4D, $4D, $4D ; $09-$0B Right(H-flipped facing Right)
+  db $0D, $0D, $0D, $4D ; $0C-$0F Sit/Hold (D, U, L unflipped, R H-flipped)
 
 D8Farore_BodyDx:
   db  0,  0,  0
@@ -803,6 +1097,41 @@ D8Farore_BodyDy:
   db 11, 11, 11
   db 11, 11, 11
   db 12, 12, 12, 12
+
+; 3 x 16x16 (384 B, 6 x 64 B rows) v8 MC7 side-profile body tiles facing Left,
+; quantized from Masks/gfx/farore_link.4bpp (v8 MC15 -> colors 1..7, plane 3 = 0)
+; to match farore_d8_low.4bpp and D8 OBJ6 Aux2[3] ($1BD50A) with zero pot bleed.
+; Uploaded by farore_d8_graphics.asm to CHR $A6 ($5A60/$5B60), $AE ($5AE0/$5BE0),
+; and $E8 ($5E80/$5F80).
+D8Farore_SideBodyTiles:
+  ; Block 0 ($A6): v8_side_stand (from farore_link $0400 sh=4, hflipped Left)
+  db $00, $00, $00, $00, $01, $01, $03, $03, $07, $07, $06, $02, $04, $02, $0C, $06
+  db $00, $00, $00, $00, $01, $00, $03, $00, $07, $00, $07, $00, $05, $00, $0F, $00
+  db $00, $00, $00, $00, $F0, $F0, $18, $F8, $18, $F8, $30, $20, $18, $30, $6C, $78
+  db $00, $00, $00, $00, $F0, $00, $F8, $00, $F8, $00, $F0, $00, $C8, $00, $BC, $00
+  db $10, $0F, $0C, $07, $0F, $07, $07, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $1F, $00, $0F, $00, $08, $00, $07, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $0E, $FC, $3C, $F8, $F0, $E0, $E0, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $FE, $00, $FC, $00, $10, $00, $E0, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  ; Block 1 ($AE): v8_side_stride_a (from farore_link $0480 sh=3, hflipped Left)
+  db $00, $00, $00, $00, $03, $03, $06, $07, $0F, $0F, $0F, $07, $08, $07, $10, $0F
+  db $00, $00, $00, $00, $03, $00, $07, $00, $0F, $00, $0F, $00, $08, $00, $1F, $00
+  db $00, $00, $00, $00, $E0, $E0, $30, $F0, $30, $30, $18, $10, $5C, $D8, $0C, $F8
+  db $00, $00, $00, $00, $E0, $00, $F0, $00, $F0, $00, $E8, $00, $24, $00, $FC, $00
+  db $30, $1F, $0C, $07, $3B, $19, $1C, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $3F, $00, $0F, $00, $27, $00, $1C, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $1E, $FC, $7C, $F8, $FC, $D8, $18, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $FE, $00, $FC, $00, $E4, $00, $18, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  ; Block 2 ($E8): v8_side_stride_b (from farore_link $45C0 sh=3, hflipped Left)
+  db $00, $00, $00, $00, $03, $03, $06, $07, $08, $08, $18, $08, $11, $11, $13, $03
+  db $00, $00, $00, $00, $03, $00, $07, $00, $0F, $00, $17, $00, $0F, $00, $1F, $00
+  db $00, $00, $00, $00, $E0, $E0, $30, $F0, $B0, $F0, $E0, $C0, $30, $E0, $18, $F0
+  db $00, $00, $00, $00, $E0, $00, $F0, $00, $F0, $00, $E0, $00, $10, $00, $F8, $00
+  db $20, $1F, $18, $0F, $1B, $09, $0C, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $3F, $00, $1F, $00, $17, $00, $0C, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $38, $F0, $F0, $E0, $F0, $60, $60, $00, $00, $00, $00, $00, $00, $00, $00, $00
+  db $F8, $00, $F0, $00, $90, $00, $60, $00, $00, $00, $00, $00, $00, $00, $00, $00
+assert pc()-D8Farore_SideBodyTiles == $0180, "D8Farore_SideBodyTiles must be 384 B (3x16x16)"
 
 D8Farore_FollowEnd:
 assert pc() <= $6AE000, "Bank $6A D8Farore follow exceeded $6AD000-$6ADFFF"

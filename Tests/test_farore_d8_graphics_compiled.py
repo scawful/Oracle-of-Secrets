@@ -19,7 +19,8 @@ from d4_compiled_fight_check import Cpu, Fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = [0x1500, 0x1700, 0x1540, 0x1740, 0x1580, 0x1780, 0x1000,
-        0x1200, 0x1040, 0x1240, 0x1080, 0x1280, 0x1400, 0x1600]
+        0x1200, 0x1040, 0x1240, 0x1080, 0x1280, 0x1400, 0x1600,
+        0x14C0, 0x16C0, 0x15C0, 0x17C0, 0x1D00, 0x1F00]
 MEMBERS = set(range(0x90, 0x96)) | {0xA0, 0xA6, 0xA7, 0xB0}
 HOOKS = {0x028A97: 0x00E031, 0x028D10: 0x00E031, 0x0294E6: 0x00E031,
          0x028286: 0x00E19B, 0x029BA7: 0x00E19B, 0x0AEF48: 0x00E19B}
@@ -47,8 +48,9 @@ def assemble(folder, enabled, source=None):
     draw = (ROOT/'Sprites/NPCs/farore.asm').read_text().split('Sprite_Farore_Draw:',1)[1]
     draw_source = 'Sprite_Farore_Draw:'+draw
     fields = '\n'.join(m[0] for m in re.finditer(r'(?m)^(?:Spr[A-Z]|D8Farore_|FaroreSwap_)\w*\s*=\s*\$[0-9a-fA-F]+', (ROOT/'Core/symbols.asm').read_text()))
-    asm.write_text(fields+'\nSprite_Farore = $73\nInCutScene = $7EF303\nSprite_GetTileAttr = $06E87B\n'+f'lorom\n!ENABLE_D8_FARORE_GRAPHICS = {enabled}\norg $308000\nincsrc "{helper}"\n'+
-                   ('Sprite_PrepOamCoord = $018000\nSprite_OAM_AllocateDeferToPlayer = $018010\n'+draw_source+'\nincsrc "'+str(ROOT/'Sprites/NPCs/farore_d8_follow.asm')+'"\n' if enabled else ''))
+    asm.write_text(fields+'\nSprite_Farore = $73\nInCutScene = $7EF303\nSprite_GetTileAttr = $06E87B\nSprite_ShowMessageUnconditional = $05E219\n'+f'lorom\n!ENABLE_D8_FARORE_GRAPHICS = {enabled}\n'+
+                   ('org $308000\nIceBlock_OverlayBuffer: RTL\nIceBlock_OverlayVram: RTL\nincsrc "'+str(helper)+'"\nSprite_PrepOamCoord = $018000\nSprite_OAM_AllocateDeferToPlayer = $018010\n'+draw_source+'\nincsrc "'+str(ROOT/'Sprites/NPCs/farore_d8_follow.asm')+'"\n'
+                    if enabled else f'org $308000\nincsrc "{helper}"\n'))
     result = subprocess.run(['asar', '-I'+str(ROOT), '--no-title-check', '--fix-checksum=off',
                              '--symbols=wla', str(asm), str(image)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout+result.stderr
@@ -160,11 +162,11 @@ def check(lib, rom, labels, blob):
                     if selected:
                         for row,dst in enumerate(ROWS):expected[0xA000+dst:0xA000+dst+64]=blob[row*64:(row+1)*64]
                     assert f.vram==expected, 'VRAM write outside selected rows or wrong bytes'
-                    assert len(f.dma)==(14 if selected else 0)
+                    assert len(f.dma)==(20 if selected else 0)
                     assert all(size==64 for _,_,size in f.dma)
                 assert [f.get(a) for a in (0x412,0xAB1,0x7EC2FE,0x7EC2FF)]==[9,10,0x29,0x52]
                 allowed=set(range(0x100,0x200))
-                assert all((addr&0xFFFFFF) in allowed or 0x7F1000<=addr<0x7F1800 or addr in (0xA0,0xA1,0x1B,0x40C,0x7EF37A,0x13,0x412,0xAB1,0x7EC2FE,0x7EC2FF) for addr,_ in f.writes)
+                assert all((addr&0xFFFFFF) in allowed or 0x7F1000<=addr<0x7F2000 or addr in (0xA0,0xA1,0x1B,0x40C,0x7EF37A,0x13,0x412,0xAB1,0x7EC2FE,0x7EC2FF) for addr,_ in f.writes)
                 cases.append(f'{name}-{room:03X}-{indoor}-{crystal:02X}')
             finally:f.close()
     for brightness in (0,15,127):
@@ -178,7 +180,7 @@ def check(lib, rom, labels, blob):
         f=GraphicsFixture(lib,rom,labels)
         try:
             setup(f);f.put(0x9B,hdma);call(f,'D8Farore_OverlayVram')
-            assert len(f.dma)==(0 if hdma&1 else 14)
+            assert len(f.dma)==(0 if hdma&1 else 20)
             assert f.get(0x9B)==hdma
         finally:f.close()
     cases.append('HDMA0 refuses; unrelated channels remain owned by engine')
@@ -215,7 +217,7 @@ def check(lib, rom, labels, blob):
         for selected in (False,True):
             f=GraphicsFixture(lib,rom,labels)
             try:
-                setup(f,0x90 if selected else 0x96)
+                setup(f,0x90 if selected else 0x97)
                 f.stubs={0x018000:'Sprite_PrepOamCoord',0x018010:'Sprite_OAM_AllocateDeferToPlayer'}
                 f.cpu.db=0x30;f.put(0xDC6,frame);f.put(0xD96,0)
                 f.call('Sprite_Farore_Draw')
@@ -244,18 +246,25 @@ def main():
         lib=load_lakesnes_lib(lakesnes=args.lakesnes,cpu_cls=Cpu)
         off,_,initial=assemble(p/'off',0);assert off==initial,'flag off emitted bytes'
         rom,labels,_=assemble(p/'on',1)
-        cases=check(lib,rom,labels,blob)
+        side_pc=pc(labels['D8Farore_SideBodyTiles'])
+        side_blob=rom[side_pc:side_pc+384]
+        assert len(side_blob)==384 and any(side_blob), 'missing D8Farore_SideBodyTiles'
+        for t in range(12):
+            tile=side_blob[t*32:(t+1)*32]
+            assert all(tile[16+k*2+1]==0 for k in range(8)), 'side-body tile bitplane 3 must be 0 (OBJ6 colors 1..7)'
+        full_blob=blob+side_blob
+        cases=check(lib,rom,labels,full_blob)
         size=labels['D8Farore_GraphicsEnd']-labels['D8Farore_GraphicsStart']
         support_size=labels['D8Farore_SupportEnd']-labels['D8Farore_GraphicsStart']
         assert support_size<=2048
         for address,target in HOOKS.items():
             expected=labels['D8Farore_LoadSet' if target==0x00E031 else 'D8Farore_InitializeTilesets']
             assert rom[pc(address):pc(address)+4]==b'\x22'+expected.to_bytes(3,'little')
-        # Mutation controls: room96 inclusion and one wrong destination must fail.
+        # Mutation controls: room96 inclusion and wrong base/side destinations must fail.
         controls=[];source=(ROOT/'Sprites/NPCs/farore_d8_graphics.asm').read_text()
-        for name,old,new in [('member96','CMP.w #$0096','CMP.w #$0097'),('row-destination','STA.l $7F1500,X','STA.l $7F1540,X')]:
+        for name,old,new in [('member96','CMP.w #$0096','CMP.w #$0097'),('row-destination','dw $5A80,$5B80','dw $5AA0,$5B80'),('side-row-destination','dw $5A60,$5B60','dw $5AA0,$5B60')]:
             mutant,mutlabels,_=assemble(p/name,1,source.replace(old,new,1))
-            try:check(lib,mutant,mutlabels,blob)
+            try:check(lib,mutant,mutlabels,full_blob)
             except AssertionError:controls.append(name)
             else:raise AssertionError('mutation not detected: '+name)
     result={'status':'PASS','source_sha256':hashlib.sha256(source.encode()).hexdigest(),'blob_sha256':hashlib.sha256(blob).hexdigest(),'slot_bytes':support_size,'graphics_bytes':size,'slot_capacity':2048,'checks':cases,'mutation_controls':controls,'scope':'compiled CPU, stubbed native load, emulated DMA registers; no native PPU/render or whole-game build'}

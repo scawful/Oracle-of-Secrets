@@ -1854,8 +1854,9 @@ Manta_Stance             = $7ED4F6 ; 1B: aggro Mother stance (0 = LOW warm gold,
 Manta_StanceTmr          = $7ED4F7 ; 2B: frames left in current aggro Mother stance
 Manta_StancePal          = $7ED4F9 ; 1B: currently loaded Mother BG2 Row 5 palette (0 = gold, 1 = crimson flare)
 Manta_PadPhase           = $7ED4FA ; 1B: cloud pad lower-sky wave drift phase (0..255)
-Manta_PadSubTick         = $7ED4FB ; 1B: fractional tick for calm 0.5x cloud pad drift
-TwinMantas_WramEnd       = $7ED4FC
+Manta_PadSubTick         = $7ED4FB ; 1B: fractional tick for 0.5x cloud pad drift
+Manta_Breather           = $7ED4FC ; 1B: global inter-attack breather countdown (Option A pacing)
+TwinMantas_WramEnd       = $7ED4FD
 assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
@@ -1928,6 +1929,18 @@ Elev_ShaftDstY          = $7F5FB9 ; 1B: destination Tile8 Y (0..63) on shaft arr
 Elev_ShaftDstEE         = $7F5FBA ; 1B: destination $EE layer (0=upper, 1=lower)
 Elev_WramEnd            = $7F5FBB
 assert Elev_WramStart == $7F5FB3 && Elev_WramEnd <= $7F5FC2, "SkyElevation WRAM escaped $7F5FB3..$7F5FC1"
+
+; Sky D8 Victory Ending OW $A4 Arrival Choreography WRAM ($7F5FBB..$7F5FC1, 7 B).
+; Strictly after Elev_WramEnd ($7F5FBB) and strictly below Col21_WramStart ($7F5FC2).
+SkyD8_ArriveWramStart   = $7F5FBB
+SkyD8_ArriveStage       = $7F5FBB ; 1B: 0=idle, 1=FadeIn+LinkDrop+Splash, 2=BoatLeft+FaroreTop, 3=Catch+FaroreLand, 4=Settle+Merge
+SkyD8_ArriveTmr         = $7F5FBC ; 1B: per-stage frame timer
+SkyD8_LinkDropY         = $7F5FBD ; 1B: Link height above Lyra Sea water surface (116 -> 0)
+SkyD8_BoatOffX          = $7F5FBE ; 2B: signed KoRL X offset relative to Link (-160 -> 0)
+SkyD8_FaroreOffY        = $7F5FC0 ; 1B: solo Farore height above landing beside KoRL (160 -> 0)
+SkyD8_FaroreSway        = $7F5FC1 ; 1B: sinusoidal horizontal glide phase while Farore descends
+SkyD8_ArriveWramEnd     = $7F5FC2
+assert SkyD8_ArriveWramStart == $7F5FBB && SkyD8_ArriveWramEnd <= $7F5FC2, "SkyD8 Arrive WRAM escaped $7F5FBB..$7F5FC1"
 
 ; Col 21 Main Items volatile runtime state (Items/col21_items.asm, Bank $69).
 ; Exclusive 52-byte slice inside vanilla-free UNUSED_7F5F02 ($7F5FC2..$7F5FF5),

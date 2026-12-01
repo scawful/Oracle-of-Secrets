@@ -122,7 +122,12 @@ KORL_SlotsBusy:
 {
   PHP : PHB : REP #$30 : PHA : PHX
   SEP #$20 : LDA.b #$00 : PHA : PLB
-  LDA.l InCutScene : BNE .busy
+  LDA.l InCutScene : BEQ .not_cutscene
+if defined("SKYD8_LYRA_DROP_DEFINED")
+  LDA.l SkyD8_ArriveStage : BNE .not_cutscene
+endif
+  BRA .busy
+.not_cutscene
   LDX.w #9
   .scan_anc
     LDA.w $0C4A, X : BEQ .next_anc
@@ -413,8 +418,8 @@ KORL_FrameTick:
   LDA.l KORL_Cooldown : ORA.l KORL_Mounted : ORA.l KORL_HasAnchor : BNE .full
   LDA.b $5D : CMP.b #$04 : BEQ .full
   if defined("SKYD8_LYRA_DROP_DEFINED")
-    ; The Sky D8 drop catch and the Loomi delivery run while the boat is idle.
-    LDA.l SkyD8_LyraDropPending : ORA.l SkyD8_LoomiDropTmr : BNE .full
+    ; The Sky D8 drop catch and OW $A4 arrival choreography run while the boat is idle.
+    LDA.l SkyD8_LyraDropPending : ORA.l SkyD8_LoomiDropTmr : ORA.l SkyD8_ArriveStage : BNE .full
   endif
   PLP
   RTL
@@ -423,8 +428,23 @@ KORL_FrameTick:
   LDA.b #$00 : PHA : PLB
   JSL KORL_EnsureInit|$800000
 
-  ; Sky D8 Victory Drop -> catch Link aboard King of Red Lions on Lyra Sea OW $A4
+  ; Sky D8 Victory Drop -> OW $A4 arrival choreography (Link drop -> KoRL left sail-in -> solo Farore)
   if defined("SKYD8_LYRA_DROP_DEFINED")
+    ; Failsafe: abort arrival choreography cleanly if player left OW $A4 / Module $09.
+    LDA.l SkyD8_ArriveStage : BEQ .no_arrive_abort
+    LDA.b $1B : BNE .do_arrive_abort
+    LDA.b $8A : CMP.b #$A4 : BNE .do_arrive_abort
+    LDA.b $10 : CMP.b #$09 : BEQ .no_arrive_abort
+    .do_arrive_abort
+      LDA.b #$00
+      STA.l SkyD8_ArriveStage : STA.l SkyD8_ArriveTmr : STA.l SkyD8_LoomiDropTmr
+      STA.l InCutScene
+      STZ.w $02E4 : STZ.b $24 : STZ.b $25 : STZ.b $4B
+      STZ.w $011A : STZ.w $011B : STZ.w $011C : STZ.w $011D
+    .no_arrive_abort
+
+    ; Legacy fallback (e.g. direct-call tests bypassing Module $10): mount immediately + Stage 3 Farore.
+    LDA.l SkyD8_ArriveStage : BNE .no_sky_drop
     LDA.l SkyD8_LyraDropPending : CMP.b #$A4 : BNE .no_sky_drop
     LDA.b $1B : BNE .no_sky_drop
     LDA.b $8A : CMP.b #$A4 : BNE .no_sky_drop
@@ -435,13 +455,41 @@ KORL_FrameTick:
       JSL SkyD8_LyraLoomiDropInit
     .no_sky_drop
 
-    ; Tick active Loomi-delivers-Farore animation & incremental Slot 3 VRAM DMA on OW $A4
-    LDA.b $1B : BNE .no_loomi_tick
-    LDA.b $8A : CMP.b #$A4 : BNE .no_loomi_tick
-    LDA.b $10 : CMP.b #$09 : BNE .no_loomi_tick
-    LDA.l SkyD8_LoomiDropTmr : BEQ .no_loomi_tick
-      JSL SkyD8_LyraLoomiDropTick
-    .no_loomi_tick
+    ; Tick active 4-stage OW $A4 arrival choreography & apply returned KORL command (0..3).
+    LDA.b $1B : BNE .no_arrive_near
+    LDA.b $8A : CMP.b #$A4 : BNE .no_arrive_near
+    LDA.b $10 : CMP.b #$09 : BNE .no_arrive_near
+    LDA.l SkyD8_ArriveStage : BNE .do_arrive_tick
+    .no_arrive_near
+    BRL .no_arrive_tick
+    .do_arrive_tick
+      JSL SkyD8_LyraArriveTick
+      CMP.b #$01 : BEQ .arrive_prearm
+      CMP.b #$02 : BEQ .arrive_update_x
+      CMP.b #$03 : BNE .no_arrive_tick
+        LDA.l KORL_Unlocked : ORA.b #!KORL_Flag_Unlocked : STA.l KORL_Unlocked
+        LDA.b #$00 : STA.l KORL_HasAnchor
+        LDA.b #$06 : STA.b $2F                  ; Link + KoRL facing RIGHT
+        JSL KORL_Mount|$800000
+        BRA .no_arrive_tick
+
+      .arrive_prearm
+      LDA.l KORL_HasAnchor : BNE .no_arrive_tick
+      LDA.w $0412 : CMP.b #$10 : BCC .no_arrive_tick
+        LDA.b #$04 : STA.l KORL_DockFrame       ; Side Cruise A
+        LDA.b #$02 : STA.l KORL_DockClear       ; enable NMI pre-upload in Stage 1
+        LDA.b #$01 : STA.l KORL_PalLoaded
+        JSL KORL_LoadPalette|$800000
+        ; fall through to seed AnchorX/Y/Area/Dir/HasAnchor
+      .arrive_update_x
+        REP #$20
+        LDA.b $22 : CLC : ADC.l SkyD8_BoatOffX : STA.l KORL_AnchorX
+        LDA.b $20 : STA.l KORL_AnchorY
+        SEP #$20
+        LDA.b #$A4 : STA.l KORL_AnchorArea
+        LDA.b #$06 : STA.l KORL_AnchorDir
+        LDA.b #$01 : STA.l KORL_HasAnchor
+    .no_arrive_tick
   endif
 
   LDA.l KORL_Cooldown : BEQ +
@@ -576,10 +624,10 @@ endif
     RTL
 
   .settled
-  ; If vanilla transitioned Link out of deep water (e.g. $5D=$06 hop onto shore or $5D=$00),
-  ; cleanly dock King of Red Lions at the water's edge!
+  ; If vanilla transitioned Link out of deep water ($5D != $04 or $4D >= $02 shore/ledge hop),
+  ; cleanly dock King of Red Lions at the water's edge! Keep Link aboard on $4D == $01 recoil.
   LDA.b $5D : CMP.b #$04 : BNE .shore_dock_near
-  LDA.b $4D : BEQ .on_water
+  LDA.b $4D : CMP.b #$02 : BCC .on_water
   .shore_dock_near
     BRL .shore_dock
   .on_water
@@ -1015,7 +1063,12 @@ endif
 
   .eligible
   ; Single-pass DBR=$00 busy check (matches Horse_LinkDmaPrefix fast path).
-  LDA.l InCutScene : BNE .native
+  LDA.l InCutScene : BEQ .not_cutscene
+if defined("SKYD8_LYRA_DROP_DEFINED")
+  LDA.l SkyD8_ArriveStage : BNE .not_cutscene
+endif
+  BRL .native
+.not_cutscene
   LDX.w #9
   .anc_scan
     LDA.w $0C4A, X : BEQ .next_anc
@@ -1375,12 +1428,12 @@ KORL_DrawPlayerOam_Long:
 
   .clear_unused
   SEP #$20
-  ; Render Cloud-Rider Loomi flying Farore down beside KORL during OW $A4 D8 finale
+  ; Render solo Farore & emerald-gold sparkle trail beside KORL during OW $A4 D8 finale (Stages 3-4)
   if defined("SKYD8_LYRA_DROP_DEFINED")
     LDA.b $1B : BNE +
     LDA.b $8A : CMP.b #$A4 : BNE +
-    LDA.l SkyD8_LoomiDropTmr : BEQ +
-      JSL SkyD8_DrawLyraLoomiDrop
+    LDA.l SkyD8_ArriveStage : BEQ +
+      JSL SkyD8_DrawLyraArrive
     +
   endif
 
@@ -1592,12 +1645,18 @@ KORL_NmiDockedBoat:
     CLC : RTL
   .not_overlay
   CMP.b #$09 : BEQ .mod_ok
-  CMP.b #$0B : BNE .unwant
+  CMP.b #$0B : BNE .unwant_near
   .mod_ok
-  LDA.b $1B : ORA.b $11 : BNE .unwant
-  LDA.l KORL_HasAnchor : BEQ .unwant
-  LDA.b $8A : CMP.l KORL_AnchorArea : BNE .unwant
-  LDA.l InCutScene : BNE .unwant
+  LDA.b $1B : ORA.b $11 : BNE .unwant_near
+  LDA.l KORL_HasAnchor : BEQ .unwant_near
+  LDA.b $8A : CMP.l KORL_AnchorArea : BNE .unwant_near
+  LDA.l InCutScene : BEQ .dock_not_cutscene
+if defined("SKYD8_LYRA_DROP_DEFINED")
+  LDA.l SkyD8_ArriveStage : BNE .dock_not_cutscene
+endif
+  .unwant_near
+  BRL .unwant
+.dock_not_cutscene
 if !ENABLE_HORSE_FORM == 1
   LDA.l Horse_NpcActive : BNE .unwant
 endif
@@ -1756,23 +1815,44 @@ KORL_FrameEndDockedOam:
 
   ; On non-$0E frames, Oam_Clear wiped $0800-$09FF at frame start -> clear old OAM pointer first.
   CMP.b #$09 : BEQ .mod_ok
-  CMP.b #$0B : BNE .hide_tramp
+  CMP.b #$0B : BNE .hide_top
   .mod_ok
-  LDA.b $1B : ORA.b $11 : BNE .hide_tramp
-  LDA.l KORL_Mounted : BNE .hide_tramp
-  LDA.l KORL_HasAnchor : BEQ .hide_tramp
-  LDA.b $8A : CMP.l KORL_AnchorArea : BNE .hide_tramp
-  LDA.l InCutScene : BNE .hide_tramp
+  LDA.b $1B : ORA.b $11 : BNE .hide_top
+  LDA.l KORL_Mounted : BNE .hide_top
+  LDA.l KORL_HasAnchor : BEQ .hide_top
+  LDA.b $8A : CMP.l KORL_AnchorArea : BNE .hide_top
+if defined("SKYD8_LYRA_DROP_DEFINED")
+  ; Stage 1 of OW $A4 ending pre-uploads empty hull VRAM while Link falls (keep hidden, keep DockClear!).
+  LDA.l SkyD8_ArriveStage : CMP.b #$01 : BNE .not_arrive_s1
+    BRL .exit
+  .not_arrive_s1
+endif
+  LDA.l InCutScene : BEQ .oam_not_cutscene
+if defined("SKYD8_LYRA_DROP_DEFINED")
+  LDA.l SkyD8_ArriveStage : BNE .oam_not_cutscene
+endif
+  .hide_top
+  BRL .hide_reset
+.oam_not_cutscene
 if !ENABLE_HORSE_FORM == 1
-  LDA.l Horse_NpcActive : BNE .hide_tramp
+  LDA.l Horse_NpcActive : BNE .hide_top
 endif
 
   ; Reset previous-frame OAM record before viewport cull / scanning finished OAM buffer!
   LDA.b #$00 : STA.l KORL_DockOam : STA.l KORL_DockOam+1
   ; 16-bit screen bounding-box early-cull: docked KORL outside viewport skips 128-slot OAM scan (~30k mc/f).
+  ; During Stage 2 of OW $A4 ending, widen left-edge cull so KoRL glides smoothly in from off-screen LEFT!
   REP #$20
   LDA.l KORL_AnchorX : SEC : SBC.b $E2
+if defined("SKYD8_LYRA_DROP_DEFINED")
+  PHA : SEP #$20 : LDA.l SkyD8_ArriveStage : CMP.b #$02 : BNE .normal_xcull
+    REP #$20 : PLA : CLC : ADC.w #$0048 : CMP.w #$0160 : BCS .offscreen_cull
+    BRA .chk_ycull
+  .normal_xcull
+  REP #$20 : PLA
+endif
   CLC : ADC.w #$0028 : CMP.w #$0140 : BCS .offscreen_cull
+.chk_ycull
   LDA.l KORL_AnchorY : SEC : SBC.b $E8
   CLC : ADC.w #$0020 : CMP.w #$0128 : BCS .offscreen_cull
   SEP #$20
@@ -1855,6 +1935,17 @@ endif
     JSR KORL_EmitSignedPiece
     PLX : INX
     REP #$20 : TXA : AND.w #$0003 : BNE .emit_loop
+if defined("SKYD8_LYRA_DROP_DEFINED")
+  ; During Stage 2 (before KORL_Mount), emit solo Farore + sparkles descending from TOP!
+  SEP #$20
+  LDA.l SkyD8_ArriveStage : CMP.b #$02 : BNE .no_stage2_farore
+    REP #$20
+    LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
+    LDA.b $20 : SEC : SBC.b $E8 : STA.b $02
+    SEP #$20
+    JSL SkyD8_DrawLyraArrive
+  .no_stage2_farore
+endif
   REP #$30
   PLA : STA.b $0E : PLA : STA.b $0C : PLA : STA.b $0A : PLA : STA.b $08
   PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
