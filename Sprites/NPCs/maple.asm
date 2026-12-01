@@ -14,6 +14,14 @@
 ; Song of Time quest grant placeholder until scawful approves dedicated text
 ; (see song_dialogue_alignment_proposals.md #9).
 !MapleMsg_TeachSongOfTime = $01B5
+; Dream 0, Zelda's memory (Act I segment E; story text decided by scawful).
+; 0x252 Maple's offer before the sleep, 0x204 the narration (shared with D1.01),
+; 0x253 Zelda in the throne room, 0x254 the Song of Time receipt, 0x255 Maple at
+; the hut after the wake-up. Dream_Memory is CurrentDream = 3.
+!MapleMsg_MemoryOffer    = $0252
+!MapleMsg_MemoryZelda    = $0253
+!MapleMsg_MemoryReceipt  = $0254
+!DreamMsg_MemoryWake     = $0255
 
 MapleHandler:
 {
@@ -121,6 +129,17 @@ endif
     LDA.b #$40 : STA.w SprTimerA, X
     RTS
     .none
+    ; No Pendant owned: Dream 0 (Zelda's memory) is offered once, after the
+    ; broom ambush (MapleEvent_TryAmbushTrigger). It sleeps Link like a Pendant dream.
+if defined("OCARINA_SONGS_ENGINE_INCLUDED")
+    JSL Maple_CanDreamMemory_Long : BCC .plain_none
+      LDA.b #$03 : STA.w CurrentDream
+      %ShowUnconditionalMessage(!MapleMsg_MemoryOffer)
+      LDA.b #$06 : STA.w SprAction, X
+      LDA.b #$40 : STA.w SprTimerA, X
+      RTS
+    .plain_none
+endif
     INC.w SprAction, X
     RTS
   }
@@ -142,8 +161,10 @@ endif
   Maple_HandleDreams:
   {
     LDA.w SprTimerA, X : BNE +
-        ; D1.01 over the sleeping Link, before the Wisdom dream only.
-        LDA.w CurrentDream : BNE .warp
+        ; D1.01 over the sleeping Link, before the Wisdom dream and Dream 0 (3).
+        LDA.w CurrentDream : BEQ .narrate
+        CMP.b #$03 : BNE .warp
+        .narrate
           %ShowUnconditionalMessage(!DreamMsg_WisdomNarration)
           %GotoAction(8)
           RTS
@@ -195,11 +216,11 @@ endif
       .none
       RTS
 
-      .lo ; by CurrentDream: Wisdom, Power, Courage
+      .lo ; by CurrentDream: Wisdom, Power, Courage, Dream 0 (memory)
         db !DreamMsg_WisdomWake&$FF
-      db !DreamMsg_PowerWake&$FF, $00
+      db !DreamMsg_PowerWake&$FF, $00, !DreamMsg_MemoryWake&$FF
       .hi
-      db !DreamMsg_WisdomWake>>8, !DreamMsg_PowerWake>>8, $00
+      db !DreamMsg_WisdomWake>>8, !DreamMsg_PowerWake>>8, $00, !DreamMsg_MemoryWake>>8
     }
 
     ; 0A - Runs on the first active frame after !MapleMsg_TeachSongOfTime closes.
@@ -260,8 +281,10 @@ Link_HandleDreams:
   dw Dream_Wisdom
   dw Dream_Power
   dw Dream_Courage
+  dw Dream_Memory
 
-  ; The dream's Dreams bit is set when it ends (DreamReturn_Begin).
+  ; The dream's Dreams bit is set when it ends (DreamReturn_Begin). Dream 0
+  ; (Dream_Memory) has no Dreams bit: its Done bit is set by the Zelda grant.
   Dream_Wisdom:
   {
       ; Farore's sheet for the great hall. Group $6A keeps slot 3 (entry 0),
@@ -291,6 +314,15 @@ Link_HandleDreams:
     JSR Link_WarpToRoom
     RTS
   }
+
+  ; Dream 0 (Zelda's memory): the castle throne room, Zelda in the king's
+  ; place (hyrule_dream.asm). Index 3 of the Link_WarpToRoom tables.
+  Dream_Memory:
+  {
+    LDX.b #$03
+    JSR Link_WarpToRoom
+    RTS
+  }
 }
 
 Link_WarpToRoom:
@@ -316,14 +348,14 @@ Link_WarpToRoom:
     LDA.b #$0C : STA.b $4B
   RTS
 
-  .room  ; Wisdom, Power, Courage
-    db $51, $00, $31 ; Wisdom: the great hall (attract card 3, entrance $74)
+  .room  ; Wisdom, Power, Courage, Dream 0 (memory: castle throne $51)
+    db $51, $00, $31, $51 ; Wisdom: the great hall (attract card 3, entrance $74)
   .x     ; in-room X low byte, SE quadrant
-  db $38, $48, $78
+  db $38, $48, $78, $38
   .y     ; in-room Y low byte, SE quadrant
-  db $70, $44, $70
-  .layer ; $EE: lower layer in all three rooms
-  db $00, $00, $00
+  db $70, $44, $70, $70
+  .layer ; $EE: lower layer in all rooms
+  db $00, $00, $00, $00
 }
 
 ; Takes X as argument for the entrance ID
@@ -414,6 +446,11 @@ DreamReturn_Begin:
   ; dying or quitting mid-dream leaves it offerable again.
   LDX.w CurrentDream
   LDA.l Dreams : ORA.l .bit, X : STA.l Dreams
+  ; Dream 0 (memory) has no Dreams bit; the hut's wake-up reads this word and
+  ; Maple says the memory's line ($0255) from Maple_SayWakeLine.
+  LDA.w CurrentDream : CMP.b #$03 : BNE +
+    REP #$20 : LDA.w #!DreamPower_WakeLive : STA.l DreamPower_WakeLine : SEP #$20
+  +
   ; Disarm the dream room's tags: room $00's Ganon-door tag would otherwise
   ; fire on the last fade frame, once DreamReturn_IsDreaming no longer gates it.
   STZ.b $AE : STZ.b $AF
@@ -430,8 +467,8 @@ DreamReturn_Begin:
   LDA.b #$33 : STA.w $012E ; SFX2.33, the vanilla warp sound
   RTS
 
-  .bit ; by CurrentDream: Wisdom, Power, Courage
-  db !Dream_Wisdom, !Dream_Power, !Dream_Courage
+  .bit ; by CurrentDream: Wisdom, Power, Courage, Dream 0 (none)
+  db !Dream_Wisdom, !Dream_Power, !Dream_Courage, $00
 }
 
 ; Carry set while a pendant dream runs: the wake-up timer is armed and the
