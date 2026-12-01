@@ -1,21 +1,20 @@
 ; ==============================================================================
 ; Sprites/NPCs/ferryman.asm — Ferryman Multi-Stop Fast Travel NPC (Q-OOS-05)
 ; ==============================================================================
-; Visible Boatman NPC at Kalyxo Docks ($30/$31) & Sea Zora Quay ($99/$A0).
+; Visible Boatman NPC at Kalyxo Docks ($30/$31) & Sea Zora Quay ($99).
+; The fishing village $A0 south pier is scenery (decided 11-06/11-17): no stop there.
 ; All code and stop tables live in Bank $6B (zero Bank $2B delta).
 ; Runs with DBR=$00 for all LowRAM/sprite table access (LoROM Bank $6B safety).
 ;
 ; Integrations:
 ;   1. Dedicated Ferryman sprite (!Sprite_Ferryman = $D0) auto-staged into
-;      $7FDF80 on OW $30, $31, $99 (and $A0 when LyraTalker is disabled).
+;      $7FDF80 on OW $30, $31, $99.
 ;      Sprite_OverworldReloadAll runs for day and night phase loads, so the
 ;      same staging covers both Day/Night sprite phases without a second hook.
 ;   2. Extensible Ferryman_StopTable mapping origin areas -> dock tile coords,
 ;      destination native boat stop index, and placeholder dialogue IDs.
 ;   3. Yes/No $1CE8 MsgChoice state machine calling Boat_StartCrossingFromDock
 ;      (no Map16 plank hunt; FollowerId/world/indoors refusals become blocked msgs).
-;   4. LyraTalker entry 4 bridge (Ferryman_LyraTalkerInteract) when
-;      !ENABLE_LYRA_TALKERS == 1.
 ; Dialogue: placeholder IDs only. Draft lines for scawful OK live in AFS
 ; scratchpad/auto_runs/.../MECH-02/evidence/BOATMAN_DIALOGUE_DRAFT.md.
 ; ==============================================================================
@@ -138,10 +137,7 @@ Ferryman_StopTable:
   ; Stop 1: Sea Zora Quay ($99) -> crosses to Kalyxo Docks (stop 0)
   db $99, 23, 18, $00
   dw !FerryMsg_Prompt_ToDocks, !FerryMsg_Blocked, !FerryMsg_Declined
-  ; Stop 2: Fishing Village Quay ($A0) -> crosses to Kalyxo Docks (stop 0)
-  db $A0, 26, 29, $00
-  dw !FerryMsg_Prompt_ToDocks, !FerryMsg_Blocked, !FerryMsg_Declined
-  ; Stop 3: Kalyxo Docks East Pier ($31) -> parent $30 West Pier (10,20) -> crosses to Sea Zora Quay (stop 1)
+  ; Stop 2: Kalyxo Docks East Pier ($31) -> parent $30 West Pier (10,20) -> crosses to Sea Zora Quay (stop 1)
   db $31, 10, 20, $01
   dw !FerryMsg_Prompt_ToQuay, !FerryMsg_Blocked, !FerryMsg_Declined
   db $FF
@@ -199,7 +195,6 @@ Ferryman_FindStopByArea:
 ; (!Sprite_Ferryman + 1) to Overworld_LoadSprites ($09C528) 4x4-block cell key:
 ;   (((tile_y >> 4) << 2) | (tile_x >> 4)) << 8 | ((tile_y & $0F) << 4) | (tile_x & $0F)
 ; when that cell in $7FDF80 is empty.
-; On $A0, yields to LyraTalker's ShopMan boatman when !ENABLE_LYRA_TALKERS == 1.
 ; ---------------------------------------------------------
 Ferryman_StageCurrentArea:
 {
@@ -208,9 +203,6 @@ Ferryman_StageCurrentArea:
 
   LDA.b $1B : BEQ + : JMP .done : +      ; Overworld only
   LDA.b $8A
-if !ENABLE_LYRA_TALKERS == 1
-  CMP.b #$A0 : BNE + : JMP .done : +     ; LyraTalker entry 4 already stands at (26,29)
-endif
   JSL Ferryman_FindStopByArea : BCS + : JMP .done : +
 
   PHA
@@ -500,35 +492,6 @@ HarborGuard_WalkToBoat:
   LDA.b #$FF : STA.w SprMiscB, X
   TXA : STA.l Ferryman_SprSlot
   RTS
-}
-
-; ---------------------------------------------------------
-; Ferryman_LyraTalkerInteract
-; JML target from Sprites/NPCs/lyra_talker.asm when SprMiscA == #$04 ($A0).
-; LyraTalker_Main has already drawn ShopMan and run CantPassThrough.
-; Runs with DBR=$00 and finishes via RTL cleanly.
-; ---------------------------------------------------------
-Ferryman_LyraTalkerInteract:
-{
-  PHB : LDA.b #$00 : PHA : PLB
-  SEP #$30
-  PHX
-  LDA.b $8A
-  JSL Ferryman_FindStopByArea : BCC .fallback
-    TYX
-    LDA.l Ferryman_StopTable+3, X
-    STA.l Ferryman_DestStop
-    TXA
-    PLX
-    STA.w SprMiscB, X
-    JSR Ferryman_ProcessState
-    PLB : RTL
-.fallback
-  PLX
-  LDA.b #!FerryMsg_Prompt_ToDocks&$FF : LDY.b #!FerryMsg_Prompt_ToDocks>>8
-  JSL $05E1A7
-  PLB
-  RTL
 }
 
 ; ---------------------------------------------------------

@@ -234,6 +234,7 @@ org $6BA000 ; @manifest-org-bank=$6B
     incsrc "Sprites/Objects/ice_block_gfx.asm"
   endif
   incsrc "Dungeons/glacia_proto_gates.asm"
+  incsrc "Overworld/sea_zora_region_doors.asm"
   Bank6B_FreeSpaceStart:
   print "Bank6B Free Space: ", dec($6C0000-Bank6B_FreeSpaceStart), " bytes"
   if !DISABLE_SPRITES == 0

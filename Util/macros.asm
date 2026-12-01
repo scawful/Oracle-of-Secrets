@@ -84,7 +84,7 @@ endif
 ; Lyra talkers: talk-only ShopMan ($BB) NPCs on the Lyra crescent island
 ; (parent $B3); placeholder text, no gates yet (Sprites/NPCs/lyra_talker.asm).
 ; Needs EARLY_GAME_BALANCE (its $BB dispatch).
-!ENABLE_LYRA_TALKERS                = 0
+!ENABLE_LYRA_TALKERS                = 1
 ; Dev/beta testing harness in Bank $3C (Util/item_cheat.asm): non-destructive
 ; L+R+X kit grant, runtime cache reinit, and WarpDispatcher (including Special
 ; Overworld $80-$BF cached-exit load and dungeon room fall). Default off so
