@@ -3,11 +3,11 @@
 
 Verifies:
 1. Overworld/consumable_harvest.asm pin tables match Scripts/Proposals/plan_consumable_islands.py
-   1:1 across all 12 non-sprite harvest pins (Banana, Seashell, Honeycomb, Deku Stick).
+   1:1 across all 16 non-sprite harvest pins (Banana, Seashell, Honeycomb, Deku Stick).
 2. Core/symbols.asm WRAM layout ($7F57F8-$7F57FB), Sprites/all_sprites.asm Bank $32 include,
    and Masks/mask_routines.asm LinkMain_FrameHook chain contracts.
 3. Compiled 65816 execution (Asar + LakeSnes CPU) of Overworld/consumable_harvest.asm:
-   - All 12 pins (including wide-area $A8/$A9 parent $A8 at area_x=46, area_y=8) harvest
+   - All 16 pins (including wide-area $A8/$A9 parent $A8 at area_x=46, area_y=8 and large Loom Beach $33) harvest
      into the right SRAM byte, latch once per visit, emit SFX3.$0B, set 12f cooldown,
      and preserve DP $00-$0F.
    - +/- 1 tile radius matches; +/- 2 tiles rejected.
@@ -216,9 +216,9 @@ class ConsumableHarvestContractTests(unittest.TestCase):
             for row in PLAN.PLACEMENTS
             if row["supply"] in {"banana", "seashell", "honeycomb", "deku_stick"}
         ]
-        self.assertEqual(len(expected_rows), 12)
-        self.assertEqual(len(parents), 12)
-        self.assertEqual(masks, [1 << (i % 8) for i in range(12)])
+        self.assertEqual(len(expected_rows), 16)
+        self.assertEqual(len(parents), 16)
+        self.assertEqual(masks, [1 << (i % 8) for i in range(16)])
 
         sram_off_map = {
             "banana": 0x00,
@@ -301,7 +301,7 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
         cls._put16(f, RAM_LINK_X, origin_x + area_x * 16)
         cls._put16(f, RAM_LINK_Y, origin_y + area_y * 16)
 
-    def test_all_12_pins_harvest_and_preserve_dp(self) -> None:
+    def test_all_16_pins_harvest_and_preserve_dp(self) -> None:
         sram_by_supply = {
             "banana": SRAM_BANANAS,
             "seashell": SRAM_SEASHELLS,
@@ -321,8 +321,11 @@ class ConsumableHarvestCpuTests(unittest.TestCase):
                 for i, val in enumerate(dp_before):
                     f.put(0x7E0000 + i, val)
 
-                wide = row["parent"] == 0xA8
-                self._set_area_and_pos(f, row["parent"], row["area_x"], row["area_y"], wide=wide)
+                large = row["parent"] == 0x33
+                wide = row["parent"] == 0xA8 or large
+                self._set_area_and_pos(
+                    f, row["parent"], row["area_x"], row["area_y"], wide=wide, tall=large
+                )
                 f.put(RAM_JOY1B_NEW, 0x80)  # fresh A press works on both kinds
 
                 _run_tick(f)
