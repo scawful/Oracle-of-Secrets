@@ -34,7 +34,7 @@
    "remap_from": "0x00",
    "copy_of": "0x00",
    "source": "d3_kalyxo_main.slot0.txt",
-   "decoded_sha256": "bfe5e34ada0b16c0c0639702bcaf2c4affb3a913bc9a4eecc560420dda28d543"
+   "decoded_sha256": "c102abfa2d857d69479313ea1148592a26c854893989262d797483056632abf8"
   },
   {
    "slot": 1,
@@ -50,7 +50,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d3_kalyxo_main.slot2.txt",
-   "decoded_sha256": "7437a5efad56f58287ae65805b21aae7b8964d9d15d4a1df6224f7566c024f34"
+   "decoded_sha256": "42f22f62158463c62338719f66bd96d54e1e9efe88e410bc0c813c210758439a"
   }
  ],
  "char_map": {},

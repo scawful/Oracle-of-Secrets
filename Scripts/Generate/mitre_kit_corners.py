@@ -62,10 +62,15 @@ def _lerp(a: float, b: float, t0: float, t1: float, t: float) -> float:
     return a if t <= t0 else b if t >= t1 else a + (b - a) * (t - t0) / (t1 - t0)
 
 
+# Donor pixels kept beside the beam's rim on each side: its own dark slate as a shadow
+# (scawful 2026-12-01 on the first mitre: "restore a little bit of shadow ... it's too flat now").
+SHADOW = 2
+
+
 def beam(x: int, y: int) -> bool:
     """The donor beam tapers from the knob to the room corner; its dark rim sits on x-y = -5/+4."""
     t = (x + y) / 2
-    return t >= 8 and _lerp(-5, -4, 20, 26, t) <= x - y <= _lerp(4, 2, 20, 26, t)
+    return t >= 8 and _lerp(-5, -4, 20, 26, t) - SHADOW <= x - y <= _lerp(4, 2, 20, 26, t) + SHADOW
 
 
 def donor_pixel(x: int, y: int) -> bool:
