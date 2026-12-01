@@ -96,8 +96,14 @@ ADDR_SPR_HEIGHT = 0x7E0F70
 ADDR_D8_HOLD_ACTIVE = 0x7F5F92
 ADDR_RING_PHASE = 0x7F5F97
 ADDR_RING_TIMER = 0x7F5F98
+ADDR_ELEV_FLAGS = 0x7F5FB3
+ADDR_ARRIVE_BASE = 0x7F5FBB
+ADDR_KORL_MOUNTED = 0x7FF3D4
+ADDR_MIRROR_LIGHT_MODE = 0x7ECFCF
+ADDR_MIRROR_LIGHT_NMI = 0x7ECFDA
 ADDR_MANTA_BASE = 0x7ED400
-ADDR_MANTA_LEN = 0xFC
+ADDR_MANTA_LEN = 0xFD
+ADDR_CGRAM_OBJ_LIVE = 0x7EC600
 
 DIR_TO_BUTTON = {0: "Up", 2: "Down", 4: "Left", 6: "Right"}
 BUTTON_TO_DIR = {"Up": 0, "Down": 2, "Left": 4, "Right": 6}
@@ -178,9 +184,12 @@ def read_manta_state(session: sd_runner.SceneSession) -> dict[str, Any]:
         "pad_y": _u16(b, 0x8E),
         "fell": b[0xA8],
         "bolt_tmr": b[0xAE],
+        "bolt_cool": b[0xAF],
         "vortex_tmr": b[0xB5],
+        "vortex_cool": b[0xB6],
         "vortex_dir": _s8(b[0xB7]),
         "ecl_tmr": b[0xB8],
+        "ecl_cool": b[0xB9],
         "ecl_x": _u16(b, 0xBA),
         "ecl_flags": b[0xBC],
         "mpat": b[0xC3],
@@ -196,7 +205,32 @@ def read_manta_state(session: sd_runner.SceneSession) -> dict[str, Any]:
         "withdraw": b[0xF5],
         "stance": b[0xF6],
         "stance_tmr": _u16(b, 0xF7),
+        "breather": b[0xFC],
     }
+
+
+def read_arrive_state(session: sd_runner.SceneSession) -> dict[str, int]:
+    """Read the 7-byte SkyD8 OW $A4 arrival choreography WRAM block ($7F5FBB..$7F5FC1)."""
+    b = session.block(ADDR_ARRIVE_BASE, 7)
+    boat_off = _u16(b, 3)
+    if boat_off >= 0x8000:
+        boat_off -= 0x10000
+    return {
+        "stage": b[0],
+        "tmr": b[1],
+        "link_drop_y": b[2],
+        "boat_off_x": boat_off,
+        "farore_off_y": b[5],
+        "farore_sway": b[6],
+    }
+
+
+def read_obj_pal_cf(session: sd_runner.SceneSession) -> dict[str, list[str]]:
+    """Read live CGRAM shadow OBJ SP-0 C..F ($7EC618..$7EC61F) & SP-4 C..F ($7EC698..$7EC69F)."""
+    b = session.block(ADDR_CGRAM_OBJ_LIVE, 0xA0)
+    sp0 = [f"${_u16(b, 0x18 + i * 2):04X}" for i in range(4)]
+    sp4 = [f"${_u16(b, 0x98 + i * 2):04X}" for i in range(4)]
+    return {"sp0_c_f": sp0, "sp4_c_f": sp4}
 
 
 def read_farore_sprite(session: sd_runner.SceneSession) -> dict[str, int] | None:
@@ -582,28 +616,38 @@ def room_fade_warp(ctx: ShowcaseContext, room: int, local_x: int, local_y: int,
 def run_act1_walkup(ctx: ShowcaseContext) -> dict[str, Any]:
     report: dict[str, Any] = {}
     ctx.s.phase = "walkup_90_farore_4dir"
-    log("Act 1A: Room $0090 — Farore joins behind Link & 4-dir multi-pose walk")
+    log("Act 1A: Room $0090 — 45-deg ceiling skylight shaft + Farore breadcrumb 90-deg cornering & side_v11 GFX")
 
-    # Walk Link North into $90 so Farore joins smoothly behind Link
+    # Walk Link North into $90 so Farore joins smoothly behind Link beneath the SE skylight shaft
     ctx.step("Up", 74)
     ctx.step("", 10)
     f90 = read_farore_sprite(ctx.s)
     sd_runner.require(f90 is not None, "Farore did not join in $0090")
     start_f = (f90["x"], f90["y"])
+    report["room90_skylight"] = {
+        "mode": ctx.s.r8(ADDR_MIRROR_LIGHT_MODE),
+        "nmi_stage": ctx.s.r8(ADDR_MIRROR_LIGHT_NMI),
+        "elev_flags": ctx.s.r8(ADDR_ELEV_FLAGS),
+        "parallax_sky_bit": bool(ctx.s.r8(ADDR_ELEV_FLAGS) & 0x20),
+    }
 
-    # Walk in all 4 directions so Farore's 4-dir stride + directional idle + $6C shadow are crystal clear
-    for btn, dur in (("Right", 34), ("Up", 28), ("Left", 34), ("Down", 24)):
+    # Walk crisp 90-deg East turn so Farore tracks the exact breadcrumb corner with side_v11 side-profile body GFX
+    ctx.step("Right", 24)
+    ctx.milestone("walkup_90_skylight_farore_side", "Room $90 golden skylight shaft and Farore side profile")
+    ctx.step("Right", 12)
+    ctx.step("", 6)
+    for btn, dur in (("Up", 28), ("Left", 34), ("Down", 24)):
         ctx.step(btn, dur)
         ctx.step("", 6)
     f90_end = read_farore_sprite(ctx.s)
     sd_runner.require(f90_end is not None, "Farore disappeared in $0090")
-    ctx.milestone("walkup_farore_follower_4dir", "Farore 4-dir follower stride and ground shadow")
+    ctx.milestone("walkup_farore_follower_4dir", "Farore 4-dir breadcrumb follower and ground shadow")
     report["room90_farore_start"] = list(start_f)
     report["room90_farore_end"] = [f90_end["x"], f90_end["y"], f90_end["z"]]
 
     # Act 1B: Walk naturally East through $90 -> $91 SE
     ctx.s.phase = "walkup_91_lswap_sit"
-    log("Act 1B: Room $0090 -> $0091 SE — natural door walk, L-swap & grounded plate sitting")
+    log("Act 1B: Room $0090 -> $0091 SE — natural door walk, skylight shaft, L-swap & grounded plate sitting")
     bx90, by90 = (0x90 & 0x0F) << 9, (0x90 & 0xF0) << 5
     steer_to_world(ctx, bx90 + 440, by90 + 376, tol=4, max_frames=360)
     for _ in range(70):
@@ -618,6 +662,12 @@ def run_act1_walkup(ctx: ShowcaseContext) -> dict[str, Any]:
         wait_playable(ctx, indoors=1, room=0x0091, max_frames=400)
     steer_to_world(ctx, bx91 + 368, by91 + 384, tol=4, max_frames=240)
     ctx.step("", 20)
+    report["room91_skylight"] = {
+        "mode": ctx.s.r8(ADDR_MIRROR_LIGHT_MODE),
+        "nmi_stage": ctx.s.r8(ADDR_MIRROR_LIGHT_NMI),
+        "elev_flags": ctx.s.r8(ADDR_ELEV_FLAGS),
+        "parallax_sky_bit": bool(ctx.s.r8(ADDR_ELEV_FLAGS) & 0x20),
+    }
 
     # L-swap into Playable Farore
     ctx.tap("L", hold=4, settle=32)
@@ -946,19 +996,56 @@ def _sword_punish_staggered(ctx: ShowcaseContext, target_idx: int) -> bool:
 def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
     ctx.keep_alive = True
     milestones_seen: set[str] = set()
+    option_a_stats: dict[str, Any] = {
+        "breather_ticks": 0,
+        "max_storm_minis_above_1hp": 0,
+        "stagger_light_interrupts": 0,
+        "midair_float_streak_max": 0,
+    }
+    _prev_ecl_tmr = 0
+    _float_streak = 0
+
+    def _record_boss_pacing(m: dict[str, Any]) -> None:
+        nonlocal _prev_ecl_tmr, _float_streak
+        if m["breather"] > 0:
+            option_a_stats["breather_ticks"] += 1
+        if m["phase2"] != 0 and m["hp1"] > 1:
+            active_m = sum(1 for mn in m["minis"] if mn["state"] in (1, 2))
+            if active_m > option_a_stats["max_storm_minis_above_1hp"]:
+                option_a_stats["max_storm_minis_above_1hp"] = active_m
+        if (m["st0"] == 2 or m["st1"] == 2) and _prev_ecl_tmr == 0 and m["ecl_tmr"] > 0:
+            option_a_stats["stagger_light_interrupts"] += 1
+        _prev_ecl_tmr = m["ecl_tmr"]
+        if (
+            m["blow_timer"] == 0
+            and m["sanctuary"] == 0
+            and m["ride"] == 0
+            and m["fell"] == 0
+            and ctx.s.last["z"] == 0
+            and ctx.s.last["pit"] == 0
+        ):
+            _float_streak += 1
+            if _float_streak > option_a_stats["midair_float_streak_max"]:
+                option_a_stats["midair_float_streak_max"] = _float_streak
+        else:
+            _float_streak = 0
+
     report: dict[str, Any] = {
         "gust_dirs_tested": [],
         "cape_glides": 0,
         "phases_reached": [],
+        "palette_check": {"boss_start": read_obj_pal_cf(ctx.s)},
+        "option_a_pacing": option_a_stats,
     }
 
     # --- Stage 2A: Calm Twin Phase (Gust Jar 4-dir + puffs, Mirror Shield, Master Sword -> Mother Withdraw) ---
     ctx.s.phase = "boss_calm_phase"
-    log("Act 2A: Calm Twin Phase — Gust Jar 4-dir OAM test + puffs, Mirror Shield, Master Sword")
+    log("Act 2A: Calm Twin Phase — Gust Jar 4-dir OAM & emerald/gold SP-4 test, Mirror Shield, Master Sword")
 
-    # Exercise Gust Jar across all 4 directions on Mother (strips Mother's puffs + proves @items-oam Region C & camera delta!)
+    # Exercise Gust Jar across all 4 directions on Mother (strips Mother's puffs + proves @items-oam Region C & vanilla SP-4!)
     for d_idx, direction in enumerate(("Up", "Right", "Down", "Left")):
         m = read_manta_state(ctx.s)
+        _record_boss_pacing(m)
         nudge = _button_to_keep_centered(ctx, m, deadzone=5)
         if nudge:
             ctx.step(nudge, 4)
@@ -968,9 +1055,10 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             direction,
             hold_frames=26 if d_idx == 0 else 14,
             snap_name=snap_n,
-            snap_caption="Gust Jar stripping Cloud Armor puffs in $96",
+            snap_caption="True emerald/gold Gust Jar and black shadow in $96",
         )
         report["gust_dirs_tested"].append(direction)
+    report["palette_check"]["after_gust_jar"] = read_obj_pal_cf(ctx.s)
 
     # Also showcase an in-place Roc's Cape glide facing Down over Mother (Region B behind-Link mantle OAM test!)
     m = read_manta_state(ctx.s)
@@ -986,9 +1074,10 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         report["cape_glides"] += 1
 
     # Calm combat loop until Mother enters Withdraw >= 1 (HP0 <= 2) or Phase2 == 1
-    calm_budget = 1400
+    calm_budget = 2200
     for tick in range(calm_budget):
         m = read_manta_state(ctx.s)
+        _record_boss_pacing(m)
         if m["sanctuary"] != 0 or m["withdraw"] >= 2 or m["phase2"] != 0:
             break
         # If Mother is departing (withdraw==1 or mpat==2), Roc's Cape over to Gale!
@@ -1046,10 +1135,11 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
     ctx.s.phase = "boss_storm_gale_solo"
     log("Act 2B: Storm Gale Solo — Drifting Cloud Pad, Roc's Cape, Gust Jar, Mirror Light -> Defeat Gale")
 
-    storm_gale_budget = 1800
+    storm_gale_budget = 2600
     pad_visited = False
     for tick in range(storm_gale_budget):
         m = read_manta_state(ctx.s)
+        _record_boss_pacing(m)
         if m["sanctuary"] != 0 or m["hp1"] == 0:
             break
         if m["fell"] != 0 or m["ride"] == 0:
@@ -1122,7 +1212,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
     ctx.s.phase = "boss_aggro_mother"
     log("Act 2C: Aggro Solo Mother — LOW warm gold, HIGH crimson flare, stagger crash, finishing blows")
 
-    aggro_budget = 2200
+    aggro_budget = 2800
     low_seen = False
     high_seen = False
     crash_seen = False
@@ -1130,6 +1220,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
 
     for tick in range(aggro_budget):
         m = read_manta_state(ctx.s)
+        _record_boss_pacing(m)
         if m["sanctuary"] != 0 or m["hp0"] == 0:
             break
         if m["fell"] != 0 or m["ride"] == 0:
@@ -1213,7 +1304,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
 
 def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
     ctx.s.phase = "ending_sanctuary_and_essence"
-    log("Act 3: Sanctuary Cloud -> Heart Container -> 8th Essence Ring Ceremony -> Lyra Sea $A4 KORL")
+    log("Act 3: Sanctuary Cloud -> Heart Container -> 8th Essence Ring Ceremony -> Fast Lyra Sea $A4 Arrival")
     report: dict[str, Any] = {"ring_phases_seen": []}
 
     seen_ring: set[int] = set()
@@ -1221,12 +1312,15 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
     farore_dialog_snapped = False
     plunge_snapped = False
     msg_hold = 0
+    plunge_start_emu: int | None = None
+    plunge_fadeout_emu: int | None = None
 
     for tick in range(950):
         mod = ctx.s.last["module"]
         sub = ctx.s.last["submodule"]
         indoors = ctx.s.last["indoors"]
         area = ctx.s.r8(ADDR_AREA)
+        bright = ctx.s.r8(ADDR_BRIGHT)
 
         # Arrived on Overworld $A4 Lyra Sea!
         if indoors == 0 and area == 0xA4:
@@ -1239,6 +1333,11 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
             report["ring_phases_seen"].append(rphase)
             log(f"Ending Ring Ceremony phase={rphase} mod=${mod:02X} sub=${sub:02X}")
 
+        if mod == 7 and rphase == 4 and plunge_start_emu is None:
+            plunge_start_emu = ctx.s.frame_count
+        if plunge_start_emu is not None and plunge_fadeout_emu is None and bright == 0:
+            plunge_fadeout_emu = ctx.s.frame_count
+
         if not essence_ring_snapped and rphase in (1, 2):
             ctx.step("", 16, step_size=4)
             ctx.milestone("ending_eighth_essence_ring", "8th Essence Ring Ceremony descending on Sanctuary Cloud")
@@ -1246,7 +1345,7 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
             continue
 
         if not plunge_snapped and mod == 7 and rphase == 4:
-            ctx.step("", 28, step_size=4)
+            ctx.step("", 10, step_size=2)
             ctx.milestone("ending_plunge_sky", "Sanctuary Cloud breaks as Link plunges toward Lyra Sea")
             plunge_snapped = True
             continue
@@ -1288,19 +1387,94 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
         f"Did not reach OW $A4 Lyra Sea ending: indoors={ctx.s.last['indoors']} area=${ctx.s.r8(ADDR_AREA):02X}",
     )
 
-    # OW $A4 Lyra Sea: wait for fade-in, KORL catch, and Loomi flying Farore down (`SkyD8_LoomiDropTmr` -> 0)
+    # OW $A4 Lyra Sea: measure fast transition + capture all 4 Round-2 arrival choreography stages!
     ctx.s.phase = "ending_lyra_sea_korl"
-    log("Act 3B: OW $A4 Lyra Sea — King of Red Lions catch + Cloud-Rider Loomi flying Farore down")
-    wait_playable(ctx, indoors=0, area=0xA4, max_frames=600)
-    for _ in range(70):
-        tmr = ctx.s.r8(0x7ED48B)
-        ctx.step("", 4, step_size=4)
-        if tmr == 0:
-            break
-    ctx.step("", 60, step_size=4)
-    ctx.milestone("ending_lyra_sea_korl", "Lyra Sea King of Red Lions catch with Farore")
-    ctx.step("", 28, step_size=4)
+    log("Act 3B: OW $A4 Lyra Sea — Fast transition + Link splash + KoRL left approach + solo Farore glide & merge")
 
+    a4_first_bright_emu: int | None = None
+    a4_full_bright_emu: int | None = None
+    stages_seen: list[int] = []
+    splash_snapped = False
+    boat_farore_snapped = False
+    catch_land_snapped = False
+    merge_snapped = False
+    min_boat_off_x = 0
+    max_farore_off_y = 0
+
+    for _ in range(420):
+        mod = ctx.s.last["module"]
+        sub = ctx.s.last["submodule"]
+        bright = ctx.s.r8(ADDR_BRIGHT)
+        if mod == 9 and sub == 0 and bright > 0 and a4_first_bright_emu is None:
+            a4_first_bright_emu = ctx.s.frame_count
+        if mod == 9 and sub == 0 and bright == 0x0F and a4_full_bright_emu is None:
+            a4_full_bright_emu = ctx.s.frame_count
+
+        arr = read_arrive_state(ctx.s)
+        st = arr["stage"]
+        if st != 0 and (not stages_seen or stages_seen[-1] != st):
+            stages_seen.append(st)
+            log(f"OW $A4 arrival stage={st} tmr={arr['tmr']} dropY={arr['link_drop_y']} boatX={arr['boat_off_x']} farY={arr['farore_off_y']}")
+        if arr["boat_off_x"] < min_boat_off_x:
+            min_boat_off_x = arr["boat_off_x"]
+        if arr["farore_off_y"] > max_farore_off_y:
+            max_farore_off_y = arr["farore_off_y"]
+
+        if mod == 9 and sub == 0 and bright == 0x0F:
+            # Stage 1: Link splashed into Lyra Sea water (`link_drop_y == 0` right at splash)
+            if st == 1 and not splash_snapped and arr["link_drop_y"] == 0:
+                ctx.step("", 2, step_size=2)
+                ctx.milestone("ending_a4_link_splash", "Link plunges into Lyra Sea with blue-white splash")
+                splash_snapped = True
+            # Stage 2: Empty KoRL hull sailing in from LEFT + solo Farore visibly descending below HUD with sparkles
+            elif st == 2 and not boat_farore_snapped and arr["boat_off_x"] >= -24 and arr["farore_off_y"] <= 84:
+                ctx.milestone("ending_a4_boat_farore_glide", "Empty KoRL hull approaches left as Farore glides down")
+                boat_farore_snapped = True
+            # Stage 4: KoRL caught Link facing RIGHT + Farore perched beside prow before sparkle-merge
+            elif st == 4 and not catch_land_snapped and arr["tmr"] >= 12:
+                ctx.milestone("ending_a4_korl_catch_farore", "KoRL catches Link right with Farore perched beside prow")
+                catch_land_snapped = True
+            # Stage 4 merge burst: Farore sparkle-merging cleanly aboard
+            elif st == 4 and not merge_snapped and arr["tmr"] >= 35:
+                ctx.milestone("ending_a4_farore_merge", "Farore sparkle-merges cleanly aboard King of Red Lions")
+                merge_snapped = True
+
+            # Choreography finished & released into full sailing control!
+            if st == 0 and stages_seen:
+                break
+
+        step_n = 2 if (mod == 9 and sub == 0) else 4
+        ctx.step("", step_n, step_size=step_n)
+
+    # Verify immediate clean post-release sailing with zero enemy knock-off/clobber!
+    sail_x0 = ctx.s.last["x"]
+    ctx.step("Right", 24, step_size=2)
+    sail_x1 = ctx.s.last["x"]
+    ctx.step("", 18, step_size=2)
+    ctx.milestone("ending_lyra_sea_korl", "Lyra Sea KoRL sailing freely after Farore merge")
+    ctx.step("", 16, step_size=4)
+
+    black_frames = (
+        (a4_first_bright_emu - plunge_fadeout_emu)
+        if (a4_first_bright_emu is not None and plunge_fadeout_emu is not None)
+        else None
+    )
+    report["transition_timing"] = {
+        "plunge_start_emu": plunge_start_emu,
+        "plunge_fadeout_emu": plunge_fadeout_emu,
+        "a4_first_bright_emu": a4_first_bright_emu,
+        "a4_full_bright_emu": a4_full_bright_emu,
+        "black_transition_frames": black_frames,
+        "black_transition_seconds": round(black_frames / 60.0988, 3) if black_frames is not None else None,
+    }
+    report["a4_arrival"] = {
+        "stages_seen": stages_seen,
+        "min_boat_off_x": min_boat_off_x,
+        "max_farore_off_y": max_farore_off_y,
+        "post_release_dx": sail_x1 - sail_x0,
+        "post_release_mounted": ctx.s.r8(ADDR_KORL_MOUNTED),
+        "arrive_stage_end": read_arrive_state(ctx.s)["stage"],
+    }
     report["final_area"] = f"${ctx.s.r8(ADDR_AREA):02X}"
     report["final_crystals"] = f"${ctx.s.r8(0x7EF37A):02X}"
     report["loomi_drop_tmr_end"] = ctx.s.r8(0x7ED48B)
@@ -1476,14 +1650,22 @@ def main(argv: list[str] | None = None) -> int:
             # Enter D8 Entrance $29 -> Room $0090
             sd_runner._load_entrance(session, 0x29)
             sd_runner.require(session.last["room"] == 0x0090, f"Expected room $0090, got ${session.last['room']:04X}")
+            # Wait for full brightness & Mode $01 skylight NMI upload to settle before opening menu
+            sd_runner._wait(session, lambda v: session.r8(ADDR_BRIGHT) == 0x0F, 180, "room $90 bright")
+            session.hold("", 16)
 
             # Equip Gust Jar ($1D) cleanly onto Y (writing both $0202 & $02B7 and refreshing HUD via menu open/close)
             sd_runner._poke(session, [(ADDR_EQUIPPED_Y, "u8", 0x1D), (ADDR_MENU_Y, "u8", 0x1D)], "equip_gust_y")
-            session.advance("Start", 2)
+            for _ in range(3):
+                session.advance("Start", 4)
+                session.hold("", 8)
+                if session.last["module"] == 0x0E:
+                    break
             sd_runner._wait(session, lambda v: v["module"] == 0x0E and session.r8(0x7E0200) == 4, 240, "Items menu")
             session.hold("", 10)
-            session.advance("Start", 2)
+            session.advance("Start", 4)
             sd_runner._wait(session, lambda v: v["module"] == 7 and v["submodule"] == 0, 240, "Menu closed")
+            session.hold("", 8)
             sd_runner.require(session.r8(ADDR_EQUIPPED_Y) == 0x1D, f"Gust Jar Y equip failed: ${session.r8(ADDR_EQUIPPED_Y):02X}")
 
             # Save pre-recording checkpoint so any re-takes skip cold boot in 1 second!
@@ -1604,9 +1786,15 @@ def main(argv: list[str] | None = None) -> int:
             for ms in ctx.milestones:
                 src = Path(ms["path"])
                 if src.is_file():
-                    dst = bdir / f"d8_{src.name}"
+                    dst = bdir / f"d8_v2_{src.name}"
                     shutil.copy2(src, dst)
                     brain_milestones.append({"path": str(dst), "caption": ms["caption"]})
+            if pa_rep.get("milestone_contact_sheet"):
+                ms_sheet = Path(pa_rep["milestone_contact_sheet"])
+                if ms_sheet.is_file():
+                    dst = bdir / "d8_v2_milestone_contact_sheet.png"
+                    shutil.copy2(ms_sheet, dst)
+                    brain_milestones.append({"path": str(dst), "caption": "Round-2 v2 milestone contact sheet"})
         summary["mirrored"] = mirrored
         summary["brain_milestones"] = brain_milestones
         summary["passed"] = True
