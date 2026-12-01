@@ -198,6 +198,9 @@ def choose_action(runtime: Any, goal: dict, memory: dict, *, remaining_frames: i
             return result("blocked", "transition_contact_stalled")
         if near or (memory["pushing_transition"] and lateral <= tolerance):
             memory["pushing_transition"] = True
-            return choose(direction, 8, "push_transition")
+            # Ledge hops and some doors need an unbroken hold: ALTTP resets the
+            # push timer whenever the pad is released. Hold longer after each
+            # stalled push so the 2-frame release cannot cancel the hop.
+            return choose(direction, min(48, 8 + 16 * memory["transition_stalls"]), "push_transition")
     action, hold = movement_action(goal, observed, memory, previous)
     return choose(action, hold, "approach_waypoint")

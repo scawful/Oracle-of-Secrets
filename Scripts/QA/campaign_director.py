@@ -30,6 +30,9 @@ HOUSE_DOOR = {"kind": "transition", "x": 2424, "y": 8648, "tolerance": 7,
 VILLAGE_CLIFF = {"kind": "transition", "x": 0x970, "y": 0xAD0, "tolerance": 5,
                  "direction": "down", "scope": {"indoors": 0},
                  "destination": {"indoors": 1, "room": 0xFE}}
+# Room $FE (hole $80 landing): east chamber -> north stair -> upper hall ->
+# west stair -> west of the bench, read from the room's collision map.
+CAVE_FE_WAYPOINTS = ((7572, 8016), (7568, 7892), (7408, 7896), (7408, 8008), (7392, 8008), (7392, 8080))
 FLOOR_MODULES = (0x07, 0x09, 0x0B)
 PROFILES = ("average", "careful", "sloppy")
 AFTER_ABYSS = ("origins-exit", "forest-of-dreams", "forest-owl", "kalyxo-return", "maku-briefing")
@@ -839,9 +842,13 @@ class CampaignDirector:
                     if "skill" in pick:
                         return pick
                 self.memory["beach_cleared"] = True
-            # The two published placements use different cells of the live
-            # sprite staging table. The newer hook suppresses the older cell.
-            if runtime.u8(0x7FE8BB) == 0x77:
+            # Published placements use different cells of the live sprite
+            # staging table. Newer hooks suppress the older cells. Spot A
+            # (Part00_StageBeachImpa, tile 27,42 of $33) is the current one.
+            if runtime.u8(0x7FDF80 + 0x9AB) == 0x77:
+                x, y = 1968, 3744
+                approach = (x + 8, y - 24)
+            elif runtime.u8(0x7FE8BB) == 0x77:
                 x, y = 1968, 3632
                 approach = (x + 8, y - 24)
             elif runtime.u8(0x7FE02C) == 0x77:
@@ -862,12 +869,25 @@ class CampaignDirector:
             if flags.get("part00", 0) & 2 and not needs_passage:
                 objective = "Reach the forest glade and meet Farore."
                 if area == 0x2A:
-                    locations = self.atlas.sprite_positions(area, 0, 0x73) if self.atlas else []
+                    try:
+                        locations = self.atlas.sprite_positions(area, 0, 0x73) if self.atlas else []
+                    except ValueError as error:
+                        # z3ed refuses a ROM whose placement metadata disagrees
+                        # with its rows. The loaded sprite table is the game's own
+                        # placement; use it while Farore is on screen.
+                        self.memory["atlas_sprite_error"] = str(error).splitlines()[-2:]
+                        locations = [(s["x"], s["y"]) for s in runtime.list_active_sprites()
+                                     if s["type"] == 0x73]
                     if len(locations) == 1:
                         x, y = locations[0]
                         # Approaching the glade triggers automatic movement toward Farore.
                         approach = (x + 4, y + 62) if boat_route else (x, y + 20)
                         goal = {"kind": "waypoint", "x": approach[0], "y": approach[1], "tolerance": 5,
+                                "scope": {"indoors": 0, "area": area}}
+                    elif not locations and "atlas_sprite_error" in self.memory and state["y"] > 2790:
+                        # Farore loads only near the clearing. Walk up the
+                        # forest path from Secret Beach until she is in the table.
+                        goal = {"kind": "waypoint", "x": state["x"], "y": 2780, "tolerance": 6,
                                 "scope": {"indoors": 0, "area": area}}
                 elif boat_route and area == DOCKS and (
                         self.memory.get("east_rail", {}).get("complete") or reached("boat-landing", capture)):
@@ -878,9 +898,32 @@ class CampaignDirector:
             else:
                 goal = VILLAGE_CLIFF if area == 0x23 else self.next_area(state, 0x23)
                 objective = "Cross into Wayward Village and drop from the cliff road."
+        elif (boat_route and state["game_state"] == 2 and not state["indoors"] and area == 0x80
+              and flags.get("follower") == 1 and not flags.get("story2", 0) & 4):
+            # Farore_SW80_WaitForKydrog: A beside her (0x6C, 0xE8) ends the
+            # peaceful beat and cues Kydrog's ambush.
+            objective = "Talk to Farore in the glade."
+            goal = {"kind": "waypoint", "x": 116, "y": 256, "tolerance": 6,
+                    "scope": {"indoors": 0, "area": 0x80}}
         elif state["game_state"] == 0 and state["indoors"] and room == 0xFE:
-            goal = self.atlas.underworld_exit_goal(state) if self.atlas else None
             objective = "Climb the interior stair and leave the cave by its south exit."
+            # Hole $80 lands in the walled east chamber. Its north stair leads to
+            # the upper hall; the west chamber's stair (tile columns 30-31) and
+            # the gap west of its bench reach the south exit. A straight line to
+            # the exit door cannot get around these walls.
+            leg = self.memory.get("cave_fe_leg", 0)
+            while leg < len(CAVE_FE_WAYPOINTS):
+                wx, wy = CAVE_FE_WAYPOINTS[leg]
+                if max(abs(state["x"] - wx), abs(state["y"] - wy)) > 6:
+                    break
+                leg += 1
+            self.memory["cave_fe_leg"] = leg
+            if leg < len(CAVE_FE_WAYPOINTS):
+                wx, wy = CAVE_FE_WAYPOINTS[leg]
+                goal = {"kind": "waypoint", "x": wx, "y": wy, "tolerance": 4,
+                        "scope": {"indoors": 1, "room": 0xFE}}
+            else:
+                goal = self.atlas.underworld_exit_goal(state) if self.atlas else None
         elif not state["indoors"]:
             marker = next((g for g in candidates if g.get("entrance_room")), None)
             if target_kind == "crystal":
@@ -942,8 +985,14 @@ class CampaignDirector:
             self.memory["active_goal"] = goal
             result = self.walk(runtime, state, goal, objective, capacity)
             if result.get("status") == "reached" and goal["kind"] == "waypoint":
+                if state["indoors"] and room == 0xFE:
+                    self.memory["cave_fe_leg"] = self.memory.get("cave_fe_leg", 0) + 1
+                    self.memory.pop("walk_plan", None)
+                    return control("neutral", "next cave leg", objective, "Walk the next cave leg.", 1, 0)
                 if area == 0x2A:
                     return control("neutral", "observe Farore", objective, "Check for the story conversation.", 18, 0)
+                if area == 0x80 and boat_route and state["game_state"] == 2:
+                    return control("a", "talk to Farore", objective, "Farore ends the peaceful beat.", 3, 30)
                 sprites = runtime.list_active_sprites()
                 impa = next((s for s in sprites if (s["type"], s["subtype"]) == (0x76, 0)), None)
                 if impa:

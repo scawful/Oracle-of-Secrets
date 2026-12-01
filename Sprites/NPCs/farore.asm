@@ -261,7 +261,6 @@ Sprite_Farore_Main:
     JSL Farore_FollowNorthToGlade_Long
     RTS
 
-if !ENABLE_GLADE_AMBUSH == 1
   ; 06
   MakuArea_FaroreFollowPlayer:
     JSL Farore_SW80_FollowPlayer_Long
@@ -271,27 +270,6 @@ if !ENABLE_GLADE_AMBUSH == 1
   MakuArea_FaroreWaitForKydrog:
     JSL Farore_SW80_WaitForKydrog_Long
     RTS
-else
-  ; 06 (legacy Kydrog cutscene drives Link; unchanged from master)
-  MakuArea_FaroreFollowPlayer:
-  {
-    %PlayAnimation(3, 4, 8)
-
-    LDA.b #$15
-    JSL Sprite_ApplySpeedTowardsPlayer
-    JSL Sprite_MoveVert
-
-    %GotoAction(6)
-    RTS
-  }
-
-  ; 07
-  MakuArea_FaroreWaitForKydrog:
-  {
-    %PlayAnimation(5, 5, 8)
-    RTS
-  }
-endif
 
   ; 08
   MakuArea_FaroreWatchAmbush:

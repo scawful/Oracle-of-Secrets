@@ -56,11 +56,6 @@ endif
 !ENABLE_OCARINA_SONG_TINT            = 0
 ; Aux ABI 1 needs an explicitly bound authoring table; preserve ordinary ROMs.
 !ENABLE_OW_AUX_EXTENSION              = 1
-; Forest Glade ambush (prototype, off): after Kydrog's msg $21 the glade
-; animals flee, a thunder blackout swaps stalfos art into the glade slots,
-; stalfos rise around Link, and a mosaic ramp leads into the module $15
-; banish (Sprites/Bosses/kydrog.asm).
-!ENABLE_GLADE_AMBUSH                = 0
 ; M2 pause menu (decisions.org 2026-09-28: "Masks & Rings page after the M1
 ; playtest: layout A, one ring", "Masks stay Y items"). Permanent.
 ; One ring: one worn ring (RingSlot1). A new ring replaces the worn one; A on
