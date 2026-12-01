@@ -355,9 +355,9 @@ Manta_FxCombat_Long:
   LDA.l BossFx_HostStage : BNE .started
     JSL BossKit_Reset|$800000                  ; quake/meter may hold another fight's bytes
     JSL Manta_PatternsReset_Long|$800000       ; dive, volley, clink, beam/strike modes
-    LDA.b #$00 : STA.l Manta_BoltTmr : STA.l Manta_VortexTmr : STA.l Manta_EclTmr
+    LDA.b #$00 : STA.l Manta_BoltTmr : STA.l Manta_VortexTmr : STA.l Manta_EclTmr : STA.l Manta_Breather
     LDA.b #60  : STA.l Manta_BoltCool
-    LDA.b #150 : STA.l Manta_EclCool     ; first eclipse ~5 s in
+    LDA.b #180 : STA.l Manta_EclCool     ; first eclipse ~6 s in (Option A)
     PHY
     LDA.b #$02 : LDY.b #$01
     JSL BossFx_WaveStart|$800000               ; carry clear = ch6 busy: fight goes on without the wave
@@ -385,7 +385,8 @@ Manta_FxCombat_Long:
     PLY
     LDA.b #$26 : STA.w $012F           ; SFX3.26 lightning
     LDA.b #$28 : STA.l BossKit_Quake
-    LDA.b #150 : STA.l Manta_VortexCool  ; first vortex ~5 s into the storm
+    LDA.b #150 : STA.l Manta_BoltCool    ; first storm strike 2.5 s in (never frame 1)
+    LDA.b #210 : STA.l Manta_VortexCool  ; first vortex ~7.0 s into the storm
     BRA .tick
   .storm
   CMP.b #$02 : BNE .tick
@@ -404,6 +405,7 @@ Manta_FxCombat_Long:
   .flash
     JSR Manta_SkyFlash
   .tick
+  JSL Manta_PaceTick_Long|$800000              ; Option A breather countdown
   JSL BossFx_Tick|$800000
   JSL BossKit_FrameEnd|$800000                 ; quake ticker + load meter (D8 set Quake but never ran it)
   RTL
@@ -660,9 +662,9 @@ Manta_MPatJump:
 ; the cloud pad at 4 px/f. Stance switches pause while a beam/strike/vortex runs.
 ; In/out: M=8 X=8, $00/$02 = Mother target, $04 = speed cap.
 ; ---------------------------------------------------------
-!Stance_InitLow = 180
-!Stance_HighDur = 330
-!Stance_LowDur  = 300
+!Stance_InitLow = 240
+!Stance_HighDur = 390
+!Stance_LowDur  = 360
 !Stance_HighY   = $005E
 !Stance_LowY    = $0098
 !Stance_MinX    = $0050
@@ -756,7 +758,7 @@ Manta_AggroStanceStep:
     LDA.w #!Stance_LowY
   .set_y
   CLC : ADC.b $06 : ADC.l Manta_OriginY : STA.b $02
-  LDA.w #$0003 : STA.b $04
+  LDA.w #$0002 : STA.b $04
   SEP #$20
   .sync_pal
   LDA.l Manta_Stance
@@ -1098,13 +1100,15 @@ Manta_PadUpdate_Long:
   LDA.l Manta_CloudPadX : STA.b $04    ; before this frame's drift (Manta_PadCarry)
   LDA.l Manta_CloudPadY : STA.b $06
   SEP #$20
-  ; Mirror Light live: stall dead-still so Link's Mirror Shield stays steady.
-  LDA.l Manta_EclTmr : BEQ + : BRL .done_move : +
-  ; Advance wave phase: 1/frame in storm (HostStage == 2), 0.5/frame in calm.
-  LDA.l BossFx_HostStage : CMP.b #$02 : BEQ .step_phase
-    LDA.l Manta_PadSubTick : INC A : AND.b #$01 : STA.l Manta_PadSubTick
-    BNE .target
-  .step_phase
+  ; Mirror Light live or a Manta staggered: stall dead-still for steady shield & boarding.
+  LDA.l Manta_EclTmr : BNE .stall_pad
+  JSL Manta_AnyStaggered_Long|$800000 : BCC +
+  .stall_pad
+    BRL .done_move
+  +
+  ; Advance wave phase at calm 0.5x in both calm and storm (Option A).
+  LDA.l Manta_PadSubTick : INC A : AND.b #$01 : STA.l Manta_PadSubTick
+  BNE .target
   LDA.l Manta_PadPhase : INC A : STA.l Manta_PadPhase
   .target
   ; Target X = OriginX + $80 + 5/8 * OrbitDX[PadPhase >> 2] ($3F..$C1)
@@ -1205,12 +1209,18 @@ Manta_DraftAllowed_Long:
 ; Entry M=8 X=8, DBR=$7E, Y = mini index. Exit: carry set = spawn, with
 ; Manta_MiniX/Y of this mini set at the source manta. X and Y kept.
 ;   calm:  mini 0 only, only while the Mother is away; it comes from the Gale
-;   storm: both minis, only while Link rides the Mother; they come from her
+;   storm: mini 0 while Link rides Mother; mini 1 only at final HP <= 1 (Option A);
+;          blocked while any spotlight/stagger/charge is live or BossKit shedding.
 Manta_MiniMaySpawn_Long:
 {
   PHX
+  JSL Manta_CoolFrozen_Long|$800000 : BCS .no
+  JSL BossKit_CanSpend|$800000 : BCC .no
   LDA.l Manta_Phase2 : BEQ .calm
     LDA.l Manta_RideState : CMP.b #$01 : BNE .no
+    CPY.b #$00 : BEQ .m0_ok
+      LDA.l Manta_HP+0 : CMP.b #$02 : BCS .no ; 2nd mini only when Mother HP <= 1
+    .m0_ok
     LDX.b #$00 : BRA .spawn
   .calm
     CPY.b #$00 : BNE .no
@@ -1245,6 +1255,7 @@ Manta_EclipseAbort:
 {
   LDA.l Manta_EclTmr : BEQ .out
     LDA.b #$00 : STA.l Manta_EclTmr
+    JSL Manta_SetBreather_Long|$800000
     JSL BossFx_ColumnStop|$800000
   .out
   RTS
@@ -1256,27 +1267,27 @@ Manta_EclipseAbort:
 ; Link toward the near edge of the Manta he rides. Walking against it holds
 ; him on; letting it carry him drops him into the sky (pit fall, 1 heart).
 ;   tell   60 f: rumble, the sky starts to twist (no push)
-;   surge 140 f: full twist, the sky slides the push's way, wind, 3 of 4
+;   surge 110 f: full twist, the sky slides the push's way, wind, 3 of 4
 ;               frames push Link 1 px (0.75 px/f, walking is faster). No push
 ;               while he is in the air (Roc's Cape) or already falling.
-;   cooldown 300-426 f between vortices (counted every other frame); bolts and
+;   cooldown 420-510 f between vortices (counted every other frame); bolts and
 ;   ambient lightning wait while one runs.
 ; ---------------------------------------------------------
 
-!Vortex_Total = 200
-!Vortex_Surge = 140
+!Vortex_Total = 170
+!Vortex_Surge = 110
 
 ; M=8 X=8, X = boss slot, DBR=$2E.
 Manta_VortexStep:
 {
   LDA.l Manta_VortexTmr : BNE .live
   LDA.l Manta_VortexCool : BEQ .arm
+    JSL Manta_CoolFrozen_Long|$800000 : BCS .wait
     LDA.b $1A : LSR A : BCS .wait
     LDA.l Manta_VortexCool : DEC A : STA.l Manta_VortexCool
     RTS
   .arm
-  LDA.l Manta_BoltTmr : ORA.l Manta_EclTmr : BNE .wait ; a strike or a beam finishes first
-  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .wait
+  JSL Manta_CanArmSpotlight_Long|$800000 : BCC .wait
   LDA.l BossFx_PalCount : BNE .wait    ; and its flash
   LDA.l Manta_RideState : CMP.b #$01 : BEQ .lock
   CMP.b #$02 : BEQ .lock
@@ -1340,7 +1351,8 @@ Manta_VortexStep:
   PLY
   LDA.b #$00 : JSL BossFx_DriftSet|$800000
   LDA.b #$05 : STA.w $012D             ; SFX1.05: the wind stops
-  LDA.b $1A : AND.b #$3F : CLC : ADC.b #150 : STA.l Manta_VortexCool
+  LDA.b #$00 : JSL Manta_SetBreather_Long|$800000
+  LDA.b $1A : AND.b #$3F : CLC : ADC.b #210 : BCC + : LDA.b #$FF : + : STA.l Manta_VortexCool
   RTS
 }
 

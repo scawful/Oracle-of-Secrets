@@ -10,7 +10,7 @@
 !Shield_Hold    = 180
 !Shield_Immune  = 10
 !LightBolt_V    = 7
-!Pad_CastWait   = 40
+!Pad_CastWait   = 55
 !Cue_Tick       = $01                  ; Manta_ShieldCue: armed tick played this cast
 !Cue_Absorb     = $02                  ; absorbing this frame
 !Cue_Armed      = $04                  ; would absorb now, light in reach
@@ -21,16 +21,10 @@
 ; Mirror light helpers (Manta_EclipseStep_Long, below).
 ; ---------------------------------------------------------
 
-; Carry set = the beam may arm (no strike, vortex or dive pass live). M=8.
+; Carry set = the beam may arm (no breather, spotlight, stagger, or charged shield). M=8.
 Manta_EclMayArm_Long:
 {
-  LDA.l Manta_BoltTmr : ORA.l Manta_VortexTmr : BNE .no
-  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .no
-  SEC
-  RTL
-  .no
-  CLC
-  RTL
+  JML Manta_CanArmSpotlight_Long|$800000
 }
 
 ; At arm (Manta_EclX = 48 px beside Link, away from the caster).
@@ -238,6 +232,7 @@ Manta_EclipseCore:
 {
   LDA.l Manta_EclTmr : BEQ + : BRL .live : +
   LDA.l Manta_EclCool : BEQ .arm
+    JSL Manta_CoolFrozen_Long|$800000 : BCS .wait
     LDA.b $1A : LSR A : BCS .wait
     LDA.l Manta_EclCool : DEC A : STA.l Manta_EclCool
   .wait
@@ -369,7 +364,8 @@ Manta_EclipseCore:
 
   .end
   JSL BossFx_ColumnStop|$800000
-  LDA.b $1A : AND.b #$3F : CLC : ADC.b #150 : STA.l Manta_EclCool
+  LDA.b #$00 : JSL Manta_SetBreather_Long|$800000
+  LDA.b $1A : AND.b #$3F : CLC : ADC.b #180 : STA.l Manta_EclCool
   RTS
 }
 
@@ -444,6 +440,7 @@ Manta_PickCaster:
   .mother_only
   JSR .on_pad : BCC .no
   .mother
+  LDA.l Manta_State+0 : BNE .no        ; orbiting only (never cast while staggered/hurt/charging)
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCS .no ; leaving or away
   LDA.b #$00
   .yes
@@ -1116,11 +1113,12 @@ Manta_BoltStep_Long:
 {
   LDA.l Manta_BoltTmr : BEQ + : BRL .live : +
   LDA.l Manta_BoltCool : BEQ .arm
-    DEC A : STA.l Manta_BoltCool
+    JSL Manta_CoolFrozen_Long|$800000 : BCS .wait
+    LDA.l Manta_BoltCool : DEC A : STA.l Manta_BoltCool
     RTL
   .arm
-  LDA.l Manta_EclTmr : BNE .wait
-  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .wait
+  JSL Manta_CanArmSpotlight_Long|$800000 : BCC .wait
+  JSL BossKit_CanSpend|$800000 : BCC .wait
   LDA.l Manta_RideState : CMP.b #$01 : BEQ .lock
   CMP.b #$02 : BEQ .lock
   .wait
@@ -1178,7 +1176,8 @@ Manta_BoltStep_Long:
   +
   RTL
   .cool
-  LDA.b $1A : AND.b #$3F : CLC : ADC.b #110 : STA.l Manta_BoltCool
+  LDA.b #$00 : JSL Manta_SetBreather_Long|$800000
+  LDA.b $1A : AND.b #$3F : CLC : ADC.b #195 : BCC + : LDA.b #$FF : + : STA.l Manta_BoltCool
   RTL
 }
 

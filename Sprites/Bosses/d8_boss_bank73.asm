@@ -98,9 +98,9 @@ Manta_MiniContact_Long:
   LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : BPL + : EOR.w #$FFFF : INC A : +
   CMP.w #12 : BCS .no
   SEP #$20
+  JSL Manta_MiniHoldOff_Long|$800000 : BCS .no    ; harmless during spotlights, staggers, or Cloud Pad
   LDA.w Manta_MiniState, Y : CMP.b #$01 : BNE .yes ; !MiniSt_Circle
-  LDA.w Manta_EclTmr : BNE .no                    ; light live: circling minis hold off
-  LDA.w Manta_MiniTimer, Y : CMP.b #66 : BCS .no   ; timer counts 90 -> 0
+  LDA.w Manta_MiniTimer, Y : CMP.b #96 : BCS .no   ; timer counts 120 -> 0 (24f launch grace)
   .yes
   SEC
   RTL
@@ -707,21 +707,14 @@ Manta_PatternsReset_Long:
 ; dive pass started (Gale) or wait (Manta_Timer,X = 30). X kept.
 Manta_MayCharge_Long:
 {
+  JSL Manta_CoolFrozen_Long|$800000 : BCS .no
   CPX.b #$01 : BEQ .gale
-  LDA.l Manta_Phase2 : BEQ .m_calm
-    LDA.l Manta_VortexTmr : ORA.l Manta_BoltTmr : ORA.l Manta_EclTmr : BNE .no
-    BRA .yes
-  .m_calm
-  LDA.l Manta_EclTmr : BNE .no
-  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .no
+  LDA.l Manta_Phase2 : BNE .yes
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCC .yes
   BRA .no
   .gale
   LDA.l Manta_GaleFlip : BNE .no       ; belly-up calling the light
-  LDA.l Manta_Phase2 : BEQ .g_calm
-    LDA.l Manta_VortexTmr : ORA.l Manta_BoltTmr : BNE .no
-    BRA .g_pick
-  .g_calm
+  LDA.l Manta_Phase2 : BNE .g_pick
   LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCS .g_pick
     ; Mother here: the Gale only dives (no Gale orbs while she is here).
     JSR Manta_TryDive : BCS .started
@@ -737,17 +730,18 @@ Manta_MayCharge_Long:
   CLC
   RTL
   .no
-  LDA.b #30 : STA.l Manta_Timer, X
+  LDA.b #50 : STA.l Manta_Timer, X
   CLC
   RTL
 }
 
 ; Starts a dive pass on Link's row (X = 1). Not while he rides the Gale (she
-; fires orbs then) or another attack is live. Carry set = started. M=8.
+; fires orbs then) or another spotlight/breather/stagger is live. Carry set = started. M=8.
 Manta_TryDive:
 {
   LDA.l Manta_RideState : CMP.b #$02 : BEQ .no
-  LDA.l Manta_EclTmr : ORA.l Manta_BoltTmr : ORA.l Manta_VortexTmr : BNE .no
+  JSL Manta_CanArmSpotlight_Long|$800000 : BCC .no
+  JSL BossKit_CanSpend|$800000 : BCC .no
   LDA.l Manta_State+0 : CMP.b #!MState_Charge : BEQ .no
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BEQ .no
   JSR Manta_DiveRow
@@ -829,14 +823,19 @@ Manta_DiveTick_Long:
   .done
   LDA.b #!MState_Orbit : STA.l Manta_State+1
   LDA.b #$00 : STA.l Manta_GaleNext
-  ; Cooldown: 150 f while the Mother is here (calm), else 60 f.
+  JSL Manta_SetBreather_Long|$800000   ; A=0: 75f Calm / 60f Storm breather
+  ; Cooldown: 150 f Calm Mother-here, 110 f Storm, 60 f Calm Mother-away.
+  LDA.l Manta_Phase2 : BEQ .cd_calm
+    LDA.b #110 : BRA .set_cd
+  .cd_calm
   LDA.b #60
   PHA
-  LDA.l Manta_Phase2 : BNE +
   LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCS +
     PLA : LDA.b #150 : PHA
   +
-  PLA : STA.l Manta_Timer+1
+  PLA
+  .set_cd
+  STA.l Manta_Timer+1
   .out
   PLY : PLX
   RTL
@@ -876,7 +875,7 @@ Manta_AfterOrb_Long:
   LDA.l Manta_Phase2 : BEQ .no
   LDA.l Manta_Volley : BNE .second
     LDA.b #$01 : STA.l Manta_Volley
-    LDA.b #12 : STA.l Manta_Timer+1
+    LDA.b #24 : STA.l Manta_Timer+1
     SEC
     RTL
   .second
@@ -1277,4 +1276,101 @@ Manta_DrawCosmetic_Long:
   .twice
   ASL A
   RTS
+}
+
+; =========================================================
+; Option A Single-Spotlight Director + Breather Gate (scawful 2026-12-01)
+; Shared long helpers in Bank $76 (all .l WRAM reads so any caller DBR works;
+; M=8 in/out, X/Y preserved).
+; =========================================================
+!Pace_GapCalm    = 75  ; 1.25 s calm breather after any spotlight
+!Pace_GapStorm   = 60  ; 1.00 s storm breather after any spotlight
+!Pace_GapStagger = 90  ; 1.50 s breather after stagger recovery
+
+; Carry SET = either Manta is Staggered or Hurt. M=8, X/Y kept.
+Manta_AnyStaggered_Long:
+{
+  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .yes
+  CMP.b #!MState_Hurt : BEQ .yes
+  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BEQ .yes
+  CMP.b #!MState_Hurt : BEQ .yes
+  CLC : RTL
+  .yes
+  SEC : RTL
+}
+
+; Carry SET = parallel spotlight cooldowns stay frozen (spotlight, charged shield,
+; or stagger/hurt currently live). M=8, X/Y kept.
+Manta_CoolFrozen_Long:
+{
+  JSL Manta_AnyStaggered_Long|$800000 : BCS .yes
+  LDA.l Manta_EclTmr : ORA.l Manta_BoltTmr : ORA.l Manta_VortexTmr : BNE .yes
+  LDA.l Manta_ShieldChg : BNE .yes
+  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .yes
+  CLC : RTL
+  .yes
+  SEC : RTL
+}
+
+; Carry SET = clear to arm a new spotlight attack (no breather, no spotlight/stagger/charge).
+Manta_CanArmSpotlight_Long:
+{
+  LDA.l Manta_Breather : BNE .no
+  JSL Manta_CoolFrozen_Long|$800000 : BCS .no
+  SEC : RTL
+  .no
+  CLC : RTL
+}
+
+; Runs once per combat frame (Manta_FxCombat_Long). Counts Manta_Breather down
+; only while no spotlight, charged shield, or stagger/hurt is live. M=8, X/Y kept.
+Manta_PaceTick_Long:
+{
+  JSL Manta_CoolFrozen_Long|$800000 : BCS .hold
+  LDA.l Manta_Breather : BEQ .hold
+    DEC A : STA.l Manta_Breather
+  .hold
+  RTL
+}
+
+; Entry: M=8, A = requested gap frames (0 = auto 75f Calm / 60f Storm).
+; Stores max(Manta_Breather, gap). X/Y kept.
+Manta_SetBreather_Long:
+{
+  CMP.b #$00 : BNE .have
+    LDA.l Manta_Phase2 : BEQ .calm
+      LDA.b #!Pace_GapStorm : BRA .have
+    .calm
+      LDA.b #!Pace_GapCalm
+  .have
+  CMP.l Manta_Breather : BCC .keep
+    STA.l Manta_Breather
+  .keep
+  RTL
+}
+
+; Carry SET = Mini-Gyorgs must orbit wide, stay harmless, and cancel any active swoop:
+; during EclTmr | BoltTmr | VortexTmr | Dive | ShieldChg | Staggered/Hurt | Cloud Pad (RideState==3).
+; M=8, any DBR, X/Y kept.
+Manta_MiniHoldOff_Long:
+{
+  LDA.l Manta_RideState : CMP.b #$03 : BEQ .yes
+  JML Manta_CoolFrozen_Long|$800000
+  .yes
+  SEC : RTL
+}
+
+; Post-stagger recovery (Manta_TickOne.recover_now, X = manta 0/1, M=8).
+; Arms the 90f post-stagger breather and returns puff mask in A: $03 (2 puffs),
+; or $07 (3 puffs) only in Storm on final HP <= 1. X/Y kept.
+Manta_RecoverPuffsAndGap_Long:
+{
+  LDA.b #!Pace_GapStagger
+  JSL Manta_SetBreather_Long|$800000
+  LDA.l Manta_Phase2 : BEQ .two
+  LDA.l Manta_HP, X : CMP.b #$02 : BCS .two
+    LDA.b #$07 : RTL
+  .two
+  LDA.b #$03
+  RTL
 }

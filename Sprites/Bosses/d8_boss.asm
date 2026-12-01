@@ -494,7 +494,7 @@ Manta_UpdateMinis:
       ; storm: from the Mother while Link rides her). See Manta_MiniMaySpawn_Long.
       JSL Manta_MiniMaySpawn_Long|$800000 : BCS + : BRL .next : +
       INC.w Manta_MiniState, X           ; -> !MiniSt_Circle
-      LDA.b #90 : STA.w Manta_MiniTimer, X
+      LDA.b #120 : STA.w Manta_MiniTimer, X
       TYA : ASL #5 : STA.w Manta_MiniAngle, X ; mini 1 starts half a turn away
       BRL .next
     .live
@@ -505,7 +505,7 @@ Manta_UpdateMinis:
       +
       STZ.w Manta_MiniState, X
       LDA.b #180
-      LDY.w Manta_Phase2 : BEQ + : LDA.b #120 : +
+      LDY.w Manta_Phase2 : BEQ + : LDA.b #240 : +
       TXY
       STA.w Manta_MiniTimer, X
       BRA .next
@@ -552,7 +552,7 @@ Manta_MiniCircleStep:
   JSR Manta_MiniMove
   SEP #$20
   TYX
-  LDA.w Manta_EclTmr : BNE .wait     ; one threat at a time: no swoop while the light is live
+  JSL Manta_MiniHoldOff_Long|$800000 : BCS .wait ; hold off during spotlights, staggers, or Cloud Pad
   LDA.w Manta_MiniTimer, X : BEQ .swoop
     DEC.w Manta_MiniTimer, X
   .wait
@@ -578,7 +578,10 @@ Manta_MiniCircleStep:
 Manta_MiniOrbitOffset:
 {
   PHA
-  LDA.w Manta_EclTmr : AND.w #$00FF : BEQ .half
+  SEP #$20
+  JSL Manta_MiniHoldOff_Long|$800000
+  REP #$20
+  BCC .half
     PLA
     AND.w #$00FF : CMP.w #$0080 : BCC .out : ORA.w #$FF00
     .out
@@ -638,6 +641,9 @@ Manta_MiniMove:
 ; Entry: Y = mini index, DBR=$7E. Moves by Manta_MiniVX/VY; back to circling on timeout or leaving the viewport.
 Manta_MiniSwoopStep:
 {
+  JSL Manta_MiniHoldOff_Long|$800000 : BCC +
+    TYX : BRA .end_swoop               ; cancel swoop immediately on spotlight, stagger, or Cloud Pad
+  +
   TYA : ASL A : TAX
   REP #$20
   LDA.w Manta_MiniVX, X : STA.b $00
@@ -652,7 +658,7 @@ Manta_MiniSwoopStep:
   .end_swoop
   DEC.w Manta_MiniState, X           ; -> !MiniSt_Circle
   LDA.b #70
-  LDY.w Manta_Phase2 : BEQ + : LDA.b #50 : +
+  LDY.w Manta_Phase2 : BEQ + : LDA.b #95 : +
   TXY
   STA.w Manta_MiniTimer, X
   RTS
