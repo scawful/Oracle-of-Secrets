@@ -71,6 +71,7 @@ class KitHandEditsTest(unittest.TestCase):
         g = sheet_codec.text_to_grid((self.root / khe.KITS_REL / self.sheet).read_text())
         sha = __import__("hashlib").sha256(bytes(sheet_codec.grid_to_sheet(g))).hexdigest()
         self.assertEqual(kit["sheets"][0]["decoded_sha256"], sha)
+        self.assertIn("0C7", kit["in_place"])  # verify-rom accepts the owned glyph
         self.assertEqual(khe.enforce(self.root, check=True), [])
         # any generator (wave builders, restore_corner_beams.py apply, ...) rewrites the sheet
         (self.root / khe.KITS_REL / self.sheet).write_text(before)
@@ -110,6 +111,36 @@ class KitHandEditsTest(unittest.TestCase):
         doc["classes"]["100"][3] = orig
         wp.write_text(json.dumps(doc, indent=1) + "\n")
         self.assertEqual(khe.enforce(self.root, check=True), [])
+
+    def test_copy_object_moves_one_kits_tiles_into_another(self):
+        cfg = json.loads((REPO / khe.WORDS_REL / "wall_profiles.json").read_text())
+        shutil.copy(REPO / khe.WORDS_REL / "wall_profiles.json", self.root / khe.WORDS_REL)
+        src = "d2_tail_palace"
+        kit = json.loads((REPO / khe.KITS_REL / f"{src}.kit.json").read_text())
+        shutil.copy(REPO / khe.KITS_REL / f"{src}.kit.json", self.root / khe.KITS_REL)
+        for s in kit["sheets"]:
+            shutil.copy(REPO / khe.KITS_REL / s["source"], self.root / khe.KITS_REL)
+        words = next(p["words"] for p in cfg["profiles"] if p["name"] == kit["profile"])
+        shutil.copy(REPO / khe.WORDS_REL / words, self.root / khe.WORDS_REL)
+        _, sw = khe._kit_words(self.root, src)
+        s_sheets = khe._kit_slot_sheets(self.root, src)
+        first = int(sw["001"][0][1:], 16) & 0x3FF  # make the source differ: D2 and D3 walls share pixels today
+        g = sheet_codec.text_to_grid((self.root / khe.KITS_REL / s_sheets[first >> 6]).read_text())
+        khe._put_cell(g, first & 0x3F, ["32323232"] * 8)
+        (self.root / khe.KITS_REL / s_sheets[first >> 6]).write_text(sheet_codec.grid_to_text(g))
+        msgs = khe.copy_object(src, "d3_kalyxo_sewer", ["001"], root=self.root)
+        self.assertTrue(any("also draws" in m for m in msgs), msgs)  # shared chars are called out
+        _, dw = khe._kit_words(self.root, "d3_kalyxo_sewer")
+        d_sheets = khe._kit_slot_sheets(self.root, "d3_kalyxo_sewer")
+        for a, b in zip(sw["001"], dw["001"]):
+            cs, cd = int(a[1:], 16) & 0x3FF, int(b[1:], 16) & 0x3FF
+            self.assertEqual(self.sheet_cell(d_sheets[cd >> 6], cd & 0x3F),
+                             self.sheet_cell(s_sheets[cs >> 6], cs & 0x3F))
+        self.assertTrue(any("copied and pinned" in m for m in msgs), msgs)  # pinned like a yaze edit
+        self.assertTrue(json.loads((self.root / khe.LEDGER_REL).read_text())["chars"])
+        self.assertEqual(khe.enforce(self.root, check=True), [])
+        with self.assertRaises(SystemExit):  # different char reuse: refuse, do it by hand in yaze
+            khe.copy_object(src, "d3_kalyxo_sewer", ["104"], root=self.root, dry_run=True)
 
 
 class RepoInvariantTest(unittest.TestCase):

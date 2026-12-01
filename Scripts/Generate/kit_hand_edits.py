@@ -25,6 +25,9 @@ Commands:
                          run it after editing patterns in Yaze's Wall Kit Studio.
   unpin --sheet S [--char $0C7 ...] | --words W [--cls 100 ...]
                          Release pins so a generator (or agent) may change them.
+  copy-object --from K1 --to K2 --cls 100 [--cls 101 ...] [--dry-run]
+                         Copy an object's art between kits that draw it with the same
+                         word layout; the result is pinned like a yaze edit.
   status                 List pins and unbound yaze pages.
 """
 from __future__ import annotations
@@ -116,6 +119,34 @@ def _write_sheet(root: Path, sheet: str, grid) -> None:
             kj.write_text(json.dumps(doc, indent=1) + "\n")
 
 
+# gen_wall_profiles verify-rom refuses these in any kit sheet (animated $5D chars); native
+# floor chars of a kit's rooms and slot-6 door chars are refused too, but need the ROM to list.
+PROTECTED = set(range(0x1B0, 0x1D0))
+
+
+def _claim(root: Path, led: dict, check: bool) -> list[str]:
+    """A pinned char is owned by the kit whose sheet holds it (its `in_place`), so
+    verify-rom accepts the changed glyph, as it does for generator-placed chars."""
+    msgs: list[str] = []
+    for kj in sorted((root / KITS_REL).glob("*.kit.json")):
+        doc = json.loads(kj.read_text())
+        want = set()
+        for s in doc.get("sheets") or []:
+            want |= {int(k.lstrip("$"), 16) for k in led["chars"].get(s.get("source"), {})}
+        have = {int(c, 16) for c in doc.get("in_place") or []}
+        missing = sorted(want - have)
+        if not missing:
+            continue
+        keys = " ".join(f"${c:03X}" for c in missing)
+        if check:
+            msgs.append(f"{KITS_REL}/{kj.name}: pinned char(s) {keys} not in in_place")
+            continue
+        doc["in_place"] = sorted(f"{c:03X}" for c in have | want)
+        kj.write_text(json.dumps(doc, indent=1) + "\n")
+        msgs.append(f"{kj.name}: in_place claims hand-edited {keys}")
+    return msgs
+
+
 def _manifest(root: Path) -> dict:
     return json.loads((root / MANIFEST_REL).read_text())
 
@@ -176,6 +207,9 @@ def enforce(root: Path = REPO, check: bool = False) -> list[str]:
         if bad:
             raise SystemExit(f"{asset['id']} page {i}: indices {bad} are not 3bpp (use 0-7)")
         keys = " ".join(_char_key(name, c) for c in hand)
+        prot = [_char_key(name, c) for c in hand if _slot_of(name) * 0x40 + c in PROTECTED]
+        if prot:
+            msgs.append(f"{name}: {' '.join(prot)} are animated chars; the ROM build refuses kit edits there")
         if check:
             msgs.append(f"{asset['yaze_4bpp_bin']} page {i}: yaze edit {keys} not synced into {name}; "
                         f"run kit_hand_edits.py yaze-sync {asset['id']}")
@@ -204,6 +238,7 @@ def enforce(root: Path = REPO, check: bool = False) -> list[str]:
             dirty_sheets.add(name)
     for name in sorted(dirty_sheets):
         _write_sheet(root, name, sheets[name])
+    msgs += _claim(root, led, check)
     # 3. pinned words
     for wf, classes in led["words"].items():
         p = root / WORDS_REL / wf
@@ -278,6 +313,81 @@ def yaze_sync(asset_id: str, root: Path = REPO, build: bool = True) -> list[str]
     return msgs
 
 
+# ---------------------------------------------------------------- mix and match
+def _kit_words(root: Path, kit: str) -> tuple[dict, dict]:
+    k = json.loads((root / KITS_REL / f"{kit}.kit.json").read_text())
+    cfg = json.loads((root / WORDS_REL / "wall_profiles.json").read_text())
+    prof = next(p for p in cfg["profiles"] if p["name"] == k["profile"])
+    return k, json.loads((root / WORDS_REL / prof["words"]).read_text())["classes"]
+
+
+def _kit_slot_sheets(root: Path, kit: str) -> dict[int, str]:
+    k = json.loads((root / KITS_REL / f"{kit}.kit.json").read_text())
+    out = _kit_slot_sheets(root, k["share_row_kit"]) if k.get("share_row_kit") else {}
+    for s in k.get("sheets") or []:
+        out[int(s["slot"])] = s["source"]
+    for ss in k.get("sync_streams") or []:
+        sym = ss.get("symbol", "")
+        if sym.startswith("WallSel_KitRemap_") and "_slot" in sym:
+            owner, slot = sym[len("WallSel_KitRemap_"):].rsplit("_slot", 1)
+            out.setdefault(int(slot), f"{owner}.slot{slot}.txt")
+    return out
+
+
+def copy_object(src: str, dst: str, classes: list[str], root: Path = REPO, dry_run: bool = False) -> list[str]:
+    """Copy the art of object classes from kit src into kit dst, cell for cell.
+
+    Works when both kits draw the class with the same word layout (same char reuse and
+    flips). The pixels land on dst's yaze pages as if painted there, then enforce() pins
+    them, so dst keeps its own palette rows and every hand-edit rule applies."""
+    msgs: list[str] = []
+    _sk, sw = _kit_words(root, src)
+    _dk, dw = _kit_words(root, dst)
+    s_sheets, d_sheets = _kit_slot_sheets(root, src), _kit_slot_sheets(root, dst)
+    pages = {sheet: (a, i) for a, i, sheet in bound_pages(root)}
+    writes: dict[str, dict[int, list[str]]] = {}
+    classes = [c.upper().lstrip("$") for c in classes]
+    shared: set[int] = set()
+    for cls in classes:
+        if cls not in sw or cls not in dw:
+            raise SystemExit(f"${cls}: not authored by both {src} and {dst}")
+        pairs = []
+        for a, b in zip(sw[cls], dw[cls]):
+            va, vb = int(a[1:], 16), int(b[1:], 16)
+            if (va & 0xC000) != (vb & 0xC000):
+                raise SystemExit(f"${cls}: {src} and {dst} flip a cell differently; copy it by hand in yaze")
+            pairs.append((va & 0x3FF, vb & 0x3FF))
+        if len({p[1] for p in pairs}) != len({p for p in pairs}) or len({p[0] for p in pairs}) != len({p for p in pairs}):
+            raise SystemExit(f"${cls}: {src} and {dst} reuse chars differently; copy it by hand in yaze")
+        others = {int(w[1:], 16) & 0x3FF for c, ws in dw.items() if c not in classes for w in ws}
+        for cs, cd in sorted(set(pairs)):
+            ss, sd = s_sheets.get(cs >> 6), d_sheets.get(cd >> 6)
+            if ss is None or sd is None or sd not in pages:
+                raise SystemExit(f"${cls}: char ${cs:03X}/${cd:03X} is not on a kit page of both kits")
+            rows = _cell(_read_grid(root, ss), cs & 0x3F)
+            writes.setdefault(sd, {})[cd & 0x3F] = rows
+            if cd in others:
+                shared.add(cd)
+        msgs.append(f"${cls}: {len(set(pairs))} char(s) {src} -> {dst}")
+    if shared:
+        users = sorted({c for c, ws in dw.items() if c not in classes
+                        for w in ws if int(w[1:], 16) & 0x3FF in shared})
+        msgs.append(f"note: {dst} also draws {' '.join(f'${c:03X}' for c in sorted(shared))} in "
+                    f"object(s) {' '.join('$' + c for c in users)}; they change too")
+    if dry_run:
+        return msgs
+    for sheet, cells in writes.items():
+        a, i = pages[sheet]
+        binp = root / a["yaze_4bpp_bin"]
+        g = k4.decode_yaze_4bpp_sheet(binp.read_bytes())
+        page = g[i * PAGE_H:(i + 1) * PAGE_H]
+        for idx, rows in cells.items():
+            _put_cell(page, idx, rows)
+        g[i * PAGE_H:(i + 1) * PAGE_H] = page
+        binp.write_bytes(k4.encode_yaze_4bpp_sheet(g))  # what a yaze page save writes
+    return msgs + enforce(root)
+
+
 # ---------------------------------------------------------------- words pins
 def pin_words(root: Path = REPO, rev: str = "HEAD") -> list[str]:
     led = _ledger(root)
@@ -345,6 +455,11 @@ def main(argv: list[str] | None = None) -> int:
     up.add_argument("--char", action="append", default=[])
     up.add_argument("--words")
     up.add_argument("--cls", action="append", default=[])
+    co = sub.add_parser("copy-object")
+    co.add_argument("--from", dest="src", required=True)
+    co.add_argument("--to", dest="dst", required=True)
+    co.add_argument("--cls", action="append", required=True, help="object class, e.g. 100")
+    co.add_argument("--dry-run", action="store_true")
     sub.add_parser("status")
     a = ap.parse_args(argv)
     if a.cmd == "yaze-sync":
@@ -354,6 +469,8 @@ def main(argv: list[str] | None = None) -> int:
         for m in msgs:
             print(m)
         return 1 if (a.check and msgs) else 0
+    elif a.cmd == "copy-object":
+        msgs = copy_object(a.src, a.dst, a.cls, dry_run=a.dry_run)
     elif a.cmd == "pin-words":
         msgs = pin_words(rev=a.rev)
     elif a.cmd == "unpin":
