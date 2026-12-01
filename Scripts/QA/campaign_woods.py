@@ -1,7 +1,7 @@
 """Informed controller for the Lost Woods on the first visit to Mushroom Grotto."""
 from __future__ import annotations
 
-from campaign_intro import HARBOR_MAKU_SHA256, control
+from campaign_intro import HARBOR_MAKU_ROMS, HARBOR_MAKU_SHA256, control
 from campaign_woods_approach import approach
 
 # Native controller measurements on the eastern approach to the northwest stump.
@@ -54,7 +54,7 @@ def reached(exit_name, capture, memory):
 
 
 def first_visit(rom, state, flags, target):
-    return (rom == HARBOR_MAKU_SHA256 and state.get("game_state") == 2
+    return (rom in HARBOR_MAKU_ROMS and state.get("game_state") == 2
             and not state.get("saved_world") and not state["indoors"]
             and bool(flags.get("maku_tree", 0) & 1) and not state.get("crystals", 0) & 2
             and (target[0] == "woods" or target in (

@@ -20,6 +20,8 @@ HARBOR_MAKU_SHA256 = "fc242b826243749e067b6d816035d197c22f1ee5dc3f8d0a84ef5d9871
 EXTRA_HARBOR_ROMS = frozenset(h.strip().lower() for h in
                               os.environ.get("OOS_CAMPAIGN_HARBOR_ROMS", "").split(",") if h.strip())
 HARBOR_R7_ROMS = frozenset((HARBOR_R7_SHA256, HARBOR_MAKU_SHA256)) | EXTRA_HARBOR_ROMS
+# Maku-era routes (woods, grotto, respawn) accept the same opt-in builds.
+HARBOR_MAKU_ROMS = frozenset((HARBOR_MAKU_SHA256,)) | EXTRA_HARBOR_ROMS
 DOCKS_ROUTE_ROMS = HARBOR_R7_ROMS | {B72_SHA256}
 VILLAGE = 0x23
 HOLE_ROOM = 0x00FE
