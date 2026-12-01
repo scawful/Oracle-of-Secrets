@@ -80,6 +80,7 @@ LAUNCHER = REPO / "Scripts" / "Mesen2" / "mesen2_launch_instance.sh"
 REGISTRY_ENV = "OOS_NATIVE_SESSION_REGISTRY"
 INSTANCE_ENV = "OOS_NATIVE_SESSION_INSTANCE"
 RECORD_ENV = "OOS_NATIVE_SESSION_RECORD_ID"
+LANE_ENV = "OOS_NATIVE_SESSION_LANE"
 CANCEL_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 PROCESS_NAME = "mesen"  # a registered PID's executable name must contain this
 TERM_WAIT = 5.0  # seconds between SIGTERM and SIGKILL for an owned PID
@@ -575,6 +576,8 @@ class NativeSession:
         self.lane = _effective_lane(lane)
         inherited = os.environ.get(REGISTRY_ENV)
         self.nested = inherited is not None
+        if self.nested and os.environ.get(LANE_ENV) == "lakesnes":
+            self.lane = "lakesnes"
         # The wrapper that takes the mesen lock enforces the lane's run cap on its own run.
         self.cap_note = None
         if not self.nested:
@@ -690,6 +693,8 @@ class NativeSession:
     def launch_mesen(self, rom, home=None, launcher_args=(), env=None, timeout: float = 40.0):
         """Start a headless Mesen through the shared launcher and register it.
         Returns (pid, socket)."""
+        if self.lane == "lakesnes" or os.environ.get(LANE_ENV) == "lakesnes":
+            raise LaunchError("Mesen launch is refused under the lakesnes lane (use --lane mesen)")
         self._launches += 1
         name = f"{self.instance}-{self._launches}"
         socket = Path(f"/tmp/mesen2-{name}.sock")
@@ -853,6 +858,7 @@ def cmd_run(args) -> int:
             env = dict(os.environ, **{REGISTRY_ENV: str(session.registry.path),
                                       INSTANCE_ENV: session.instance,
                                       RECORD_ENV: session.record_id,
+                                      LANE_ENV: session.lane,
                                       RUN_DIR_ENV: str(session.run_dir.resolve()),
                                       "OOS_NATIVE_SESSION_OWNER_PID": str(os.getpid())})
             child = subprocess.Popen(command, env=env, start_new_session=True)
@@ -874,6 +880,10 @@ def cmd_run(args) -> int:
 
 
 def cmd_register(args) -> int:
+    if os.environ.get(LANE_ENV) == "lakesnes":
+        print("register refused: Mesen registration is not allowed under the lakesnes lane",
+              file=sys.stderr)
+        return 1
     instance = os.environ.get(INSTANCE_ENV, "unknown")
     since = args.since if args.since is not None else time.time() - args.timeout
     try:

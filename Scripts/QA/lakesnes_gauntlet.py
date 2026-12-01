@@ -190,6 +190,13 @@ class GauntletFrameStats(C.Structure):
         ("range_over", C.c_uint8),
         ("time_over", C.c_uint8),
         ("reserved1", C.c_uint8 * 3),
+        ("end_pc", C.c_uint32),
+        ("wild_pc", C.c_uint32),
+        ("oam_overflow_pc", C.c_uint32),
+        ("oam_overflow_addr", C.c_uint16),
+        ("reserved2", C.c_uint16),
+        ("spc_wait_ops", C.c_uint32),
+        ("active_ops", C.c_uint32),
     ]
 
 
@@ -385,6 +392,11 @@ def _configure_shim_signatures(lib: C.CDLL) -> C.CDLL:
         C.c_void_p, C.POINTER(GauntletDmaEvent), C.c_int, C.POINTER(C.c_uint32)
     ]
     lib.gauntlet_get_dma_log.restype = C.c_int
+
+    lib.gauntlet_get_pc_trail.argtypes = [
+        C.c_void_p, C.POINTER(C.c_uint32), C.c_int, C.POINTER(C.c_uint32)
+    ]
+    lib.gauntlet_get_pc_trail.restype = C.c_int
     return lib
 
 
@@ -942,18 +954,29 @@ class LakeSnesRuntime:
         symbols: dict[str, int] | None = None,
         lakesnes_dir: Path | None = None,
         artifacts_dir: Path | None = None,
+        tripwires: Any = None,
     ):
         self.lib = compile_shim(lakesnes_dir)
         self.rom_bytes = rom_bytes
         self.rom_sha256 = sha256_bytes(rom_bytes)
         self.sym_index = SymbolIndex(symbols)
         self.artifacts_dir = artifacts_dir
+        self.tripwires = None
         self._ctx: int | None = None
         self._px_buf = (C.c_uint8 * (256 * 224 * 4))()
         self._boot_state: bytes | None = None
         self.frames_run = 0
         self.wall_seconds = 0.0
         self.open()
+        if tripwires is not None:
+            self.attach_tripwires(tripwires)
+
+    def attach_tripwires(self, monitor: Any | None) -> None:
+        self.tripwires = monitor
+        if monitor is not None and hasattr(monitor, "config"):
+            banks = min(128, (len(self.rom_bytes) + 0x7FFF) // 0x8000)
+            if banks > 0:
+                monitor.config.rom_bank_count = banks
 
     def open(self) -> "LakeSnesRuntime":
         if self._ctx is not None:
@@ -987,6 +1010,8 @@ class LakeSnesRuntime:
 
     def reset(self, *, hard: bool = True) -> None:
         self.lib.gauntlet_reset(self._check_open(), 1 if hard else 0)
+        if self.tripwires is not None and hasattr(self.tripwires, "reset"):
+            self.tripwires.reset()
 
     def load_sram(self, sram_bytes: bytes) -> bool:
         buf = (C.c_uint8 * len(sram_bytes)).from_buffer_copy(sram_bytes)
@@ -1015,6 +1040,8 @@ class LakeSnesRuntime:
         buf = (C.c_uint8 * len(state_blob)).from_buffer_copy(state_blob)
         if not self.lib.gauntlet_load_state(ctx, buf, len(state_blob)):
             raise RuntimeError("gauntlet_load_state failed")
+        if self.tripwires is not None and hasattr(self.tripwires, "notify_discontinuity"):
+            self.tripwires.notify_discontinuity()
 
     def u8(self, addr: int) -> int:
         return int(self.lib.gauntlet_read_wram8(self._check_open(), addr))
@@ -1139,6 +1166,12 @@ class LakeSnesRuntime:
             })
         return events
 
+    def pc_trail(self, max_pcs: int = 256) -> list[int]:
+        buf = (C.c_uint32 * max_pcs)()
+        total = C.c_uint32(0)
+        n = self.lib.gauntlet_get_pc_trail(self._check_open(), buf, max_pcs, C.byref(total))
+        return [int(buf[i]) for i in range(n)]
+
     def set_buttons(self, buttons: str | list[str] | tuple[str, ...], player: int = 1) -> None:
         mask = parse_buttons_mask(buttons)
         self.lib.gauntlet_set_buttons_mask(self._check_open(), player, mask)
@@ -1147,15 +1180,37 @@ class LakeSnesRuntime:
         if frames <= 0:
             return []
         ctx = self._check_open()
+        if self.tripwires is None:
+            self.set_buttons(buttons)
+            arr = (GauntletFrameStats * frames)()
+            t0 = time.monotonic()
+            self.lib.gauntlet_run_frames(ctx, frames, arr)
+            self.wall_seconds += time.monotonic() - t0
+            self.frames_run += frames
+            if buttons:
+                self.set_buttons("")
+            return [arr[i] for i in range(frames)]
+
+        if self.tripwires.tripped:
+            return []
+
+        out: list[GauntletFrameStats] = []
         self.set_buttons(buttons)
-        arr = (GauntletFrameStats * frames)()
-        t0 = time.monotonic()
-        self.lib.gauntlet_run_frames(ctx, frames, arr)
-        self.wall_seconds += time.monotonic() - t0
-        self.frames_run += frames
-        if buttons:
-            self.set_buttons("")
-        return [arr[i] for i in range(frames)]
+        try:
+            for _ in range(frames):
+                st = GauntletFrameStats()
+                t0 = time.monotonic()
+                self.lib.gauntlet_run_frame(ctx, C.byref(st))
+                self.wall_seconds += time.monotonic() - t0
+                self.frames_run += 1
+                out.append(st)
+                hit = self.tripwires.check_runtime(self, st)
+                if hit is not None:
+                    break
+        finally:
+            if buttons:
+                self.set_buttons("")
+        return out
 
     def tap(self, button: str, hold_frames: int = 4, settle_frames: int = 8) -> list[GauntletFrameStats]:
         out = self.step(2)
@@ -1205,11 +1260,15 @@ class LakeSnesRuntime:
     def _until(self, pred: Callable[[], bool], max_frames: int, step_size: int = 8) -> int:
         spent = 0
         while spent < max_frames:
+            if self.tripwires is not None and self.tripwires.tripped:
+                return spent
             if pred():
                 return spent
             chunk = min(step_size, max_frames - spent)
             self.step(chunk)
             spent += chunk
+            if self.tripwires is not None and self.tripwires.tripped:
+                return spent
         return spent
 
     def _is_settled_playable(self) -> bool:
