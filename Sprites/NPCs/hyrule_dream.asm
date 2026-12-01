@@ -251,7 +251,7 @@ Sprite_HyruleDream_Draw:
     dw -8, 4
     dw 240
     dw -12, -12, 4, 4, 20, 20
-    dw -20, -4
+    dw -12, -4 ; the sheet's body tile repeats the head's lower 8 rows
   .chr
   db $A8, $A8, $84
   db $8E, $8E, $AE, $AE
