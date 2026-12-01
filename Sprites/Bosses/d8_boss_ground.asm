@@ -834,6 +834,47 @@ Manta_GaleTarget:
     CLC : ADC.l Manta_OriginX : STA.b $00
     SEP #$20
   .out
+  JMP Manta_GaleClearLink
+}
+
+; The Gale never parks over Link where he stands (the pad or the Mother's
+; back): it draws in front of him there (region A), so he vanished under it at
+; the Gale-solo start (scawful 2026-12-01: "A: Gale keeps clear"). The dive
+; pass, the departure tell and the stagger spot set their own paths. Its body is 64x48: the
+; target keeps >= 44 px across or 36 px up/down from his centre, on the side
+; the Gale is on (mirrored inside the arena).
+; In/out: $00/$02 = Gale target (world); $04 kept; scratch $0A. M=8.
+!Manta_GaleClearX = 44
+!Manta_GaleClearY = 36
+Manta_GaleClearLink:
+{
+  LDA.l Manta_RideState : BEQ .out
+  CMP.b #$02 : BEQ .out
+  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BEQ .out
+  ; Staggered: she comes alongside at 34 px so the sword reaches her core
+  ; (Manta_GaleStaggerSpot_Long); that spot is the one place she may be close.
+  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BEQ .out
+  REP #$20
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #!Manta_GaleClearY : BCS .out16
+  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A ; Link's centre X
+  LDA.b $00 : SEC : SBC.b $0A
+  BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #!Manta_GaleClearX : BCS .out16
+  LDA.l Manta_GPosX : SEC : SBC.b $0A : BMI .left
+    LDA.b $0A : CLC : ADC.w #!Manta_GaleClearX : BRA .set
+  .left
+    LDA.b $0A : SEC : SBC.w #!Manta_GaleClearX
+  .set
+  STA.b $00
+  SEC : SBC.l Manta_OriginX : CMP.w #24 : BCC .flip
+  CMP.w #233 : BCC .out16
+  .flip
+  LDA.b $0A : ASL A : SEC : SBC.b $00 : STA.b $00 ; the mirror side of Link
+  .out16
+  SEP #$20
+  .out
   RTS
 }
 
