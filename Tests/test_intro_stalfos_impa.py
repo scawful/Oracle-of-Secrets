@@ -12,9 +12,8 @@ Covers:
        records in the OW sprite list are skipped cleanly (Y+=3 -> $09C510),
        while Part00_StageBeachImpa on $33 remains unaffected.
   2. Sprites/NPCs/impa_hints.asm:
-     - Default (!ENABLE_INTRO_IMPA_BEATS = 0): existing 4 boxes fire once each
-       and Harbor ($30) beats stay disabled.
-     - With !ENABLE_INTRO_IMPA_BEATS = 1:
+     - Existing 4 boxes fire once each; Harbor ($30) beats (text batch 2,
+       0x24E/0x24F) shipped 2026-11-30, so the old READY flag is gone:
        * Beat A ($30 pre-boat cave exit (552, 3208)) fires once (bit $10) only
          when FollowerId == 1, GameState < 2, and !Part00_BoatExited == 0.
        * Beat B ($30 post-boat east exit (960, 3300)) fires once (bit $20) only
@@ -43,7 +42,7 @@ def _cell_key(tx: int, ty: int) -> int:
     return ((((ty >> 4) << 2) + (tx >> 4)) << 8) | ((ty & 0x0F) << 4) | (tx & 0x0F)
 
 
-def _assemble_intro_module(tmp: Path, *, enable_impa_beats: int) -> tuple[bytes, dict[str, int]]:
+def _assemble_intro_module(tmp: Path) -> tuple[bytes, dict[str, int]]:
     tmp.mkdir(parents=True, exist_ok=True)
     rom_path = tmp / "intro_stalfos_impa.sfc"
     asm_path = tmp / "intro_stalfos_impa.asm"
@@ -65,7 +64,6 @@ def _assemble_intro_module(tmp: Path, *, enable_impa_beats: int) -> tuple[bytes,
 
     asm_path.write_text(
         f"""lorom
-!IMPA_HARBOR_BEATS_READY = {enable_impa_beats}
 !PART00_POLISH_DEFINED = 1
 incsrc "Util/macros.asm"
 incsrc "Config/feature_flags.asm"
@@ -152,8 +150,8 @@ class IntroStalfosAndImpaTests(unittest.TestCase):
         tmp = Path(cls._td.name)
         cls._lib = load_lakesnes_lib(root=ROOT, cpu_cls=Cpu)
         assert cls._lib is not None
-        cls._rom_off, cls._labels_off = _assemble_intro_module(tmp / "off", enable_impa_beats=0)
-        cls._rom_on, cls._labels_on = _assemble_intro_module(tmp / "on", enable_impa_beats=1)
+        cls._rom_on, cls._labels_on = _assemble_intro_module(tmp / "on")
+        cls._rom_off, cls._labels_off = cls._rom_on, cls._labels_on
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -281,26 +279,8 @@ class IntroStalfosAndImpaTests(unittest.TestCase):
             finally:
                 fx.close()
 
-    def test_impa_harbor_beats_disabled_by_default_and_gated_when_enabled(self) -> None:
-        # 1. Default build (!ENABLE_INTRO_IMPA_BEATS=0): Harbor $30 does NOT trigger
-        fx = TraceFixture(self._lib, self._rom_off, self._labels_off)
-        try:
-            fx.write(0x7EF3CC, 0x01)  # Impa following
-            fx.write(0x7EF3C5, 0x00)  # GameState = 0
-            fx.write(0x7EF30F, 0x10)  # Pre-boat
-            fx.write(0x10, 0x09)
-            fx.write(0x11, 0x00)
-            fx.write(0x1B, 0x00)
-            fx.write(0x8A, 0x30)
-            fx.write_w(0x22, 552)
-            fx.write_w(0x20, 3208)
-            fx.call_jsl(self._labels_off["ImpaHint_FollowerTrigger"], m16=False, x16=False, db=0x09)
-            self.assertEqual(fx.read(0x1FF5), 0)
-            self.assertEqual(fx.read(0x7FF340), 0x00)
-        finally:
-            fx.close()
-
-        # 2. Enabled build (!ENABLE_INTRO_IMPA_BEATS=1): Beat A (pre-boat cave exit) & Beat B (post-boat east exit)
+    def test_impa_harbor_beats_gated(self) -> None:
+        # Beat A (pre-boat cave exit) & Beat B (post-boat east exit)
         fx = TraceFixture(self._lib, self._rom_on, self._labels_on)
         try:
             fx.write(0x7EF3CC, 0x01)

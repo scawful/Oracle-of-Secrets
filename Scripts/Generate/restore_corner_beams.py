@@ -55,23 +55,26 @@ DONOR_DIR = Path("/Users/scawful/Zelda/ReferenceLibrary/sources/documents-zelda/
 DONORS = {  # sheet -> sha256
     "minish_castle_01.png": "ffb7b1f58ebfa1ae5af9e2af59335169f73fefe7183737855e16d4618fc95d39",
     "minish_dungeon_02.png": "7f73ad56602ce1373dad1eb5ee3c8ef2a695c2fd782870063f384acbc3152f38",
+    "MinishDarkHyruleCastle.png": "2787ab7a03941f1812bdde78e87eb9e7e89105cf3c6382574d0fa384c89f213e",
 }
 VARIANTS = {  # name -> (sheet, x, y) of the NW outer corner (32x32)
     "knob": ("minish_castle_01.png", 256, 0),   # Hyrule Castle pearl knob + beam
     "wood": ("minish_dungeon_02.png", 192, 80),  # Cave of Flames wood bolt + beam
+    "darkcap": ("MinishDarkHyruleCastle.png", 192, 96),  # Dark Hyrule Castle cap + brace (ff51e3b87)
 }
 # donor colour rank (dark -> light) -> wall index 1..7; without it the variant maps by linear
 # luminance. The knob's pearl uses four close light shades: linear luminance folds them into one
 # flat blob (scawful 2026-11-30: "outer corner on zora is still broken"), so rank keeps its rim.
-RANKS = {"knob": (1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 7)}
+RANKS = {"knob": (1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 7), "darkcap": (1, 2, 3, 4, 5, 6, 7)}
 # variant -> darkest index allowed in the inner-end cell (3,3): the knob donor's beam runs into the
 # cross's black hub there, which drew a black notch where the beam meets the room corner
 LIFT = {"knob": 3}
-# kit -> beam variant (scawful 2026-11-30: minish castle for castle/prison, smoothed for Zora/Wisdom,
-# Cave of Flames wood for the barracks and the D6 Goron timber)
+# kit -> beam variant (scawful 2026-11-30: keep the dark cap on D3 castle/main/throne/sewer, minish
+# castle knob in the prison, smoothed knob for Zora/Wisdom, Cave of Flames wood for the barracks and
+# D6 Goron timber). Further beam art is hand-edited in yaze: re-running `apply` overwrites these chars.
 KIT_VARIANT = {
-    "d3_kalyxo_main": "knob", "d3_kalyxo_castle": "knob", "d3_kalyxo_throne_059": "knob",
-    "d3_kalyxo_prison": "knob", "d3_kalyxo_prison_4f": "knob", "d3_kalyxo_sewer": "knob",
+    "d3_kalyxo_main": "darkcap", "d3_kalyxo_castle": "darkcap", "d3_kalyxo_throne_059": "darkcap",
+    "d3_kalyxo_prison": "knob", "d3_kalyxo_prison_4f": "knob", "d3_kalyxo_sewer": "darkcap",
     "d3_kalyxo_sewer_072": "wood", "s1_shrine_wisdom": "knob_smooth", "zora_dark_v10": "knob_smooth",
     "d6_goron_timber": "wood",
 }
