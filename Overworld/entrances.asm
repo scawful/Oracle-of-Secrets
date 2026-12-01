@@ -647,7 +647,7 @@ if !OOSX_EntNeedsInit == 1
     ; returns here). Dungeon-style tree door: the Root Nexus door check in
     ; Overworld_UseEntrance routes the cell here. Replaces the OW $22 burrow
     ; (scawful 2026-11-30: potion shop moves to $22).
-    ; OW $90 Sea Zora temple gate (tile16 (15,6), index $031E) -> Ent $88 -> Zora hall room $0140.
+    ; OW $90 Sea Zora temple gate (tile16 (15,6), index $031E) -> Ent $88 -> Zora hall room $0145.
     ; Fishing village $A1 hut door (wide $A0 x39 y17, cell $08CE) -> Ent $47
     ; (room $106 bottom-left house; no exit row, so leaving uses the cached
     ; OW position). Entered by the village door case in Overworld_UseEntrance.

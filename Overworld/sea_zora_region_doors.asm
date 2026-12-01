@@ -5,7 +5,7 @@
 ;        carry set, A=0 = enter: Y = registered cell, caller JMPs FindEntrance.
 SeaZoraRegion_DoorCell:
 {
-  ; Sea Zora temple gate (OW $90, Ent $88 -> room $0140, cell $031E): key on
+  ; Sea Zora temple gate (OW $90, Ent $88 -> room $0145, cell $031E): key on
   ; the cell so it does not depend on ValidDoorTypesExpanded. A Link cell one
   ; tile right of the gate resolves to the registered cell.
   LDA.w $040A : CMP.w #$0090 : BNE .not_gate

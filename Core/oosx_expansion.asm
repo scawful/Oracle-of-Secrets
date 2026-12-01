@@ -30,7 +30,8 @@
 
 !OOSX_VANILLA_EXITS  = 79
 ; Appended exit rows (matched by room id in OOSX_CheckExpandedExit).
-; Row 79: Sea Zora hall room $0140 -> OW $90 gate (Ent $88, tile16 (15,6)).
+; Row 79: Sea Zora hall room $0145 -> OW $90 gate (Ent $88, tile16 (15,6)).
+; Not $0140: rooms $0140..$0144 are Jabu-Jabu B1 (JabuWater_IsJabuRoom).
 !OOSX_SEA_ZORA_HALL_EXIT = 79
 !OOSX_VANILLA_HOLES  = 19
 
@@ -105,7 +106,7 @@ if read4(!OOSX_META_ADDR) != !OOSX_MAGIC_32
     endwhile
     while !oosx_i < !OOSX_EXIT_CAP
       if !oosx_i == !OOSX_SEA_ZORA_HALL_EXIT
-        dw $0140
+        dw $0145
       else
         dw $FFFF
       endif

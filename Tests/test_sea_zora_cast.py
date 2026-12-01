@@ -7,8 +7,8 @@
     -> WaywardNpc -> SeaZoraCast), DBR=$00 / $4304=$7E / $4302=$0ADC preservation
   - Mutual exclusion on Slot 1 ($5400-$57FF) between SeaZoraCast, WaywardNpc, HylianGuard
   - OAM emission, per-piece mirror flags ($40), and facing H-flip across all 10 poses
-    ($07 Elder F/S, $08 Guitarist F0/F1 strum, $09 Citizen F/S, $0A Sentinel/Swimmer,
-    $0B Docker F/S) on Oracle universal LW SP2 ($25 / $65 H-flip)
+    ($08 Guitarist F0/F1 strum, $09 Citizen F/S, $0A Sentinel/Swimmer,
+    $0B Docker F/S, $0C Elder F/S) on Oracle universal LW SP2 ($25 / $65 H-flip)
   - Overworld selector table (SeaZoraCast_OwAreaTable) + regression preservation
     ($0105 Zora Princess, $009A Flippers Keeper, unlisted $B8 Subtype 0 passthrough)
   - Staged proposal dry-run safety guards (apply_lane_c_wisdom_coast_20261121.py)
@@ -61,7 +61,7 @@ HG_VRAM_STATE = 0x7F57D8
 WW_VRAM_STATE = 0x7F57EA
 DB_VRAM_STATE = 0x7F57F2
 
-SUB_ELDER = 0x07
+SUB_ELDER = 0x0C
 SUB_GUITAR = 0x08
 SUB_CITIZEN = 0x09
 SUB_SENTINEL = 0x0A

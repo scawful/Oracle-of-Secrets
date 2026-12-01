@@ -1,11 +1,11 @@
 ; ==============================================================================
-; Sea Zora + Shipyard Docker Cast (Bank $67, Slot 1 NMI 4BPP Streamer, $B8 Sub $07-$0B)
+; Sea Zora + Shipyard Docker Cast (Bank $67, Slot 1 NMI 4BPP Streamer, $B8 Sub $08-$0C)
 ;
 ; Implements re-paletted Majora's Mask Sea Zora cast + Minish Cap Shipyard Docker
-; as Sprite $B8 (Zora) subtypes $07..$0B while leaving existing D4 Zoras, Room
+; as Sprite $B8 (Zora) subtypes $08..$0C while leaving existing D4 Zoras, Room
 ; $0105 Zora Princess, Room $009A Flippers Keeper, SW $90 LyraTempleZora ($E7),
 ; and vanilla LW $1E / unlisted OW $B8 actors 100% untouched:
-;   - $07 = Tall Zora Elder     (Front/Side, 20x21)        [Placeholder Msg $01A4]
+;   - $0C = Tall Zora Elder     (Front/Side, 20x21)        [Placeholder Msg $01A4]
 ;   - $08 = Indigo-Go Guitarist (Animated Strum F0/F1)     [Placeholder Msg $01A5]
 ;   - $09 = Sea Zora Citizen    (Front/Side, 16x20)        [Placeholder Msg $01A6]
 ;   - $0A = Deep-Sea Sentinel   (Patrol Front / Swimmer)   [Placeholder Msg $01A4]
@@ -27,11 +27,17 @@
 !SEA_ZORA_CAST_NMI_UPLOAD  = 1
 !SEA_ZORA_CAST_NMI_DEFINED = 1
 
-!Sub_SeaZora_Elder     = $07
+; Elder is $0C, not $07: in a dungeon sprite list, subtype low bits %111
+; (byte 1 bits 5-7) mark an overlord, so a $07 room sprite spawned an
+; out-of-range overlord and crashed the Sea Zora hall (BRK in Overlord_Main).
 !Sub_SeaZora_Guitarist = $08
 !Sub_SeaZora_Citizen   = $09
 !Sub_SeaZora_Sentinel  = $0A
 !Sub_SeaZora_Docker    = $0B
+!Sub_SeaZora_Elder     = $0C
+!Sub_SeaZora_First     = $08
+!Sub_SeaZora_Last      = $0C
+assert (!Sub_SeaZora_Elder&$07) != $07 && (!Sub_SeaZora_Guitarist&$07) != $07, "Hall cast subtypes must not use overlord bits %111"
 
 !SeaZoraCast_PropRight = $25 ; prio=2 ($20) | SP2 ($04) | OBJ page 1 ($01)
 !SeaZoraCast_PropLeft  = $65 ; H-flip ($40) | $25
@@ -96,7 +102,7 @@ endif
 }
 
 ; ------------------------------------------------------------------------------
-; Overworld Subtype Selector (Area $8A + World X/Y -> Subtype $07..$0B).
+; Overworld Subtype Selector (Area $8A + World X/Y -> Subtype $08..$0C).
 ; Entry: X = sprite slot, DBR = $00, M=8, X=8.
 ; Table row (7 B): db area_id, subtype, facing_and_flags : dw world_x, world_y
 ;   facing_and_flags: bits 0..1 = default facing (0=F, 1=R, 2=L), bit 7 = Swimmer
@@ -143,13 +149,13 @@ SeaZoraCast_ResolveOwSubtype:
   SEP #$20
   BCS .next
 
-  ; Match found: clamp subtype cleanly to $07..$0B
+  ; Match found: clamp subtype cleanly to $08..$0C
   LDA.l SeaZoraCast_OwAreaTable+1, X : STA.b $00
   LDA.l SeaZoraCast_OwAreaTable+2, X : STA.b $01
   PLX
   LDA.b $00
-  CMP.b #!Sub_SeaZora_Elder : BCC .none
-  CMP.b #!Sub_SeaZora_Docker+1 : BCS .none
+  CMP.b #!Sub_SeaZora_First : BCC .none
+  CMP.b #!Sub_SeaZora_Last+1 : BCS .none
   STA.w SprSubtype, X
   LDA.b $01 : AND.b #$03 : STA.w SprMiscA, X
   LDA.b $01 : AND.b #$80 : LSR #7 : STA.w SprMiscB, X
@@ -169,7 +175,7 @@ SeaZoraCast_ResolveOwSubtype:
 
 ; Per-subtype OAM slot reservations (max body pieces + 1 shadow slot)
 SeaZoraCast_SubOamCount:
-  db $06, $08, $04, $04, $0A ; $07 Elder, $08 Guitar, $09 Citizen, $0A Sentinel, $0B Docker
+  db $08, $04, $04, $0A, $06 ; $08 Guitar, $09 Citizen, $0A Sentinel, $0B Docker, $0C Elder
 
 ; Byte offsets into SeaZoraCast_PieceTable for poses 0..9
 SeaZoraCast_PoseOffsets:
@@ -177,7 +183,7 @@ SeaZoraCast_PoseOffsets:
 
 ; ------------------------------------------------------------------------------
 ; Hook called from Sprite_ZoraPrincess_Prep / Sprite_Zora_Prep (Bank $2C) via JML/JSL.
-; Handles Subtypes $07..$0B (and OW table hits) directly; returns C=1 when
+; Handles Subtypes $08..$0C (and OW table hits) directly; returns C=1 when
 ; claimed so Sprite_ZoraPrincess_Prep skips Room $0105/$7EF302 checks, else C=0.
 ; ------------------------------------------------------------------------------
 SeaZoraCast_PrepHook:
@@ -186,8 +192,8 @@ SeaZoraCast_PrepHook:
   SEP #$30
 
   LDA.w SprSubtype, X
-  CMP.b #!Sub_SeaZora_Elder : BCC .try_ow
-  CMP.b #!Sub_SeaZora_Docker+1 : BCS .not_cast
+  CMP.b #!Sub_SeaZora_First : BCC .try_ow
+  CMP.b #!Sub_SeaZora_Last+1 : BCS .not_cast
     STZ.w SprMiscA, X
     STZ.w SprMiscB, X
     BRA .handle
@@ -197,7 +203,7 @@ SeaZoraCast_PrepHook:
   JSR SeaZoraCast_ResolveOwSubtype : BCC .not_cast
 
 .handle
-  LDA.w SprSubtype, X : SEC : SBC.b #!Sub_SeaZora_Elder
+  LDA.w SprSubtype, X : SEC : SBC.b #!Sub_SeaZora_First
   PHX : TAX : LDA.l SeaZoraCast_SubOamCount, X : PLX
   STA.b $00
   LDA.w SprNbrOAM, X : AND.b #$E0 : ORA.b $00 : STA.w SprNbrOAM, X
@@ -221,7 +227,7 @@ SeaZoraCast_PrepHook:
 }
 
 ; ------------------------------------------------------------------------------
-; Hook called from Sprite_Zora_Long when SprSubtype is in $07..$0B.
+; Hook called from Sprite_Zora_Long when SprSubtype is in $08..$0C.
 ; Streams Slot 1 VRAM, emits OAM + shadow, runs NPC animation/facing & dialogue.
 ; ------------------------------------------------------------------------------
 SeaZoraCast_LongHook:
@@ -230,8 +236,8 @@ SeaZoraCast_LongHook:
   SEP #$30
 
   LDA.w SprSubtype, X
-  CMP.b #!Sub_SeaZora_Elder : BCC .exit
-  CMP.b #!Sub_SeaZora_Docker+1 : BCS .exit
+  CMP.b #!Sub_SeaZora_First : BCC .exit
+  CMP.b #!Sub_SeaZora_Last+1 : BCS .exit
 
   JSR SeaZoraCast_EnsureVram
   JSR SeaZoraCast_Draw : BCC .skip_shadow
@@ -318,7 +324,7 @@ SeaZoraCast_Main:
   %ShowSolicitedMessage($01A6) ; $09 Sea Zora Citizen
   RTS
 .msg_1a4
-  %ShowSolicitedMessage($01A4) ; $07 Elder / $0A Deep-Sea Sentinel
+  %ShowSolicitedMessage($01A4) ; $0C Elder / $0A Deep-Sea Sentinel
   RTS
 .msg_1a5
   %ShowSolicitedMessage($01A5) ; $08 Guitarist / $0B Docker
@@ -400,7 +406,7 @@ SeaZoraCast_SelectPoseAndFlip:
   LDA.b #$08
   RTS
 
-.elder ; $07: Front=0, Side=1 (raw $42 faces RIGHT so Left=2 flips!)
+.elder ; $0C: Front=0, Side=1 (raw $42 faces RIGHT so Left=2 flips!)
   LDA.w SprMiscA, X : AND.b #$03 : BEQ .elder_front
   CMP.b #$02 : BEQ .elder_flip_left
     STZ.b $04
