@@ -413,3 +413,4 @@ assert pc() <= $45F000, "Estate door art and draw routines exceed bank $45 alloc
 
 pullpc
 incsrc "Dungeons/estate_straight_stair.asm"
+incsrc "Dungeons/estate_sealed_decor.asm"
