@@ -328,6 +328,43 @@ class RoomTagMappingTest(unittest.TestCase):
         self.assertEqual(manifest["room_tags"]["tags"][0]["tag_id"], "0x20")
 
 
+class GraphicsRelocationHolesTest(unittest.TestCase):
+    def setUp(self):
+        self.rom = bytearray(0x300000)
+
+    def point_at(self, sheet, addr):
+        for base, shift in [(0x4F80, 16), (0x505F, 8), (0x513E, 0)]:
+            self.rom[base + sheet] = (addr >> shift) & 0xFF
+
+    def test_compressed_and_raw_with_exact_alias(self):
+        from generate_hack_manifest import _bank5d_relocation_holes
+        from lz2 import stored
+
+        self.point_at(0x0F, 0x5DA002)
+        self.point_at(0x10, 0x5DA002)
+        self.point_at(0x73, 0x5DE000)
+        stream = stored(bytes(0x600))
+        self.rom[0x2EA002:0x2EA002 + len(stream)] = stream
+        self.assertEqual(_bank5d_relocation_holes(self.rom), [
+            {"start": "0x5DA000", "end": "0x5DA002"},
+            {"start": f"0x{0x5DA002 + len(stream):06X}", "end": "0x5DC000"},
+            {"start": "0x5DE600", "end": "0x5DFC00"},
+        ])
+
+    def test_bad_stream_and_overlapping_raw_sheets_fail(self):
+        from generate_hack_manifest import _bank5d_relocation_holes
+
+        self.point_at(0x0F, 0x5DA000)
+        self.rom[0x2EA000] = 0xFF
+        with self.assertRaisesRegex(ManifestGenerationError, "Invalid relocated"):
+            _bank5d_relocation_holes(self.rom)
+        self.point_at(0x0F, 0)
+        self.point_at(0x73, 0x5DA000)
+        self.point_at(0x74, 0x5DA200)
+        with self.assertRaisesRegex(ManifestGenerationError, "spans overlap"):
+            _bank5d_relocation_holes(self.rom)
+
+
 class LoRomConversionTest(unittest.TestCase):
     def test_wram_fastrom_mirrors_are_rejected(self) -> None:
         for address in (0xFE8000, 0xFF8000):

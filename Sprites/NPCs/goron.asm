@@ -1,41 +1,10 @@
 ; =========================================================
 ; Goron NPCs (Kalyxo & Eon Abyss Variants)
 ;
-; NARRATIVE ROLE: Dual-world Goron NPCs. In Kalyxo (Light World), Gorons
-;   guard the mines and require Rock Meat trade to open access. In the
-;   Eon Abyss (Dark World), the Eon Gorons give Shrine of Power hints
-;   (beat 19; decisions.org "Beat sheet crux 5").
-;
-; TERMINOLOGY: "Goron" = Goron
-;   - "Kalyxo Goron" - Light World variant, mine guards
-;   - "Eon Goron" - Dark World variant (Shrine of Power hints)
-;
-; CONTEXT-DEPENDENT BEHAVIOR:
-;   - WORLDFLAG = 0 (Kalyxo): Uses KalyxoGoron_Draw, open-mines talk
-;   - WORLDFLAG = 1 (Eon Abyss): Uses EonGoron_Draw, lore dialogue
-;
-; STATES (Kalyxo):
-;   0/1: Main/OpenMines - retired meat gate; fall through to MinesOpened
-;   2: MinesOpened - Idle + GoronCast_OutsideMinesTalk (Prep starts here)
-;
-; STATES (Eon Abyss):
-;   3: Main - Default dialogue (0x1B0)
-;   4: Sing - Singing animation, area 0x55 (0x1B2)
-;   5: Punch - Punching animation (0x1B1)
-;
-; MESSAGES:
-;   0x1B0 - Eon: Default lore dialogue
-;   0x1B1 - Eon: Punch animation dialogue
-;   0x1B2 - Eon: Singing dialogue (area 0x55)
-;
-; FLAGS READ:
-;   WORLDFLAG - Determines Kalyxo vs Eon variant
-;   AreaIndex - Special behavior at 0x55 (singing)
-;
-; RELATED:
-;   - Sprites/Objects/collectible.asm (Rock Meat pickup)
-;   - goron_mines (D6 dungeon)
-;   - Docs/Planning/Status/decisions.org (story rulings)
+; Red Rock: subtype 0 stands beside the open entrance. Actions 0..2
+; share his talk routine so earlier loaded sprite states remain valid.
+; Eon Abyss: actions 3..5 handle Lupo Mountain villagers, singing and
+; punching Gorons. The cook and chief use the feast in eon_goron_feast.asm.
 ; =========================================================
 
 !SPRID              = $F2
@@ -148,7 +117,7 @@ Sprite_Goron_Prep:
     ; Broken Greatblade gift (HeavySword_LupoGoronTalk) — always start in
     ; Action 3 (EonGoron_Main) so the gift check never randomly skips!
     CMP.b #$5E : BNE .eon_rand
-    LDA.w SprYH, X : CMP.b #$07 : BCS .eon_rand
+    JSL EonGoron_LupoRole : NOP : BEQ .eon_rand
       LDA.b #$03 : STA.w SprAction, X
       JMP ++
     .eon_rand
@@ -162,8 +131,6 @@ Sprite_Goron_Prep:
   LDA.b #$04 : JSR Goron_SetOamSlots
   STZ.w SprMiscC, X
   STZ.w SprMiscD, X
-  ; Open mines (decisions.org 2026-11-24 item 3, 2026-11-28): the $36 door is
-  ; drawn open in the map, so the Kalyxo Goron always starts in MinesOpened.
   LDA.b #$02 : STA.w SprAction, X
   ++
   PLB
@@ -199,35 +166,18 @@ Sprite_Goron_Main:
   LDA.w SprAction, X
   JSL JumpTableLocal
 
-  dw KalyxoGoron_Main
-  dw KalyxoGoron_OpenMines
-  dw KalyxoGoron_MinesOpened
+  ; Older in-room states may still carry either of the two former gate actions.
+  dw KalyxoGoron_Foreman
+  dw KalyxoGoron_Foreman
+  dw KalyxoGoron_Foreman
   dw EonGoron_Main
   dw EonGoron_Sing
   dw EonGoron_Punch
   dw KalyxoGoron_Punching
 
-  ; Actions 0/1 are kept for jump-table order only. The 5 Rock Meat gate and
-  ; the $04C6=4 door animation are retired: the Rock Meat feast moved to Lupo
-  ; Mountain ($5E), and the animation would stamp pre-restyle tiles over the
-  ; Red Rock v7 door art.
-  KalyxoGoron_Main:
-  KalyxoGoron_OpenMines:
+  KalyxoGoron_Foreman:
   {
-    STZ.w SprMiscD, X
-    LDA.b #$02 : STA.w SprAction, X
-  }
-
-  KalyxoGoron_MinesOpened:
-  {
-    ; Face Link warmly with celebration cheer while opening, then steady idle bob
-    ; and post-open solicited response (never replays $01A9 or re-triggers $04C6).
     STZ.w SprFrame, X
-    LDA.w SprMiscD, X : BEQ .post_idle
-      DEC A : STA.w SprMiscD, X
-      LDA.b $1A : LSR #2 : AND.b #$01 : ASL A : STA.w SprMiscC, X
-      RTS
-    .post_idle
     LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprMiscC, X
     if defined("GORON_CAST_NMI_UPLOAD")
       JSL GoronCast_OutsideMinesTalk

@@ -459,10 +459,12 @@ endif
   STA.l ExtraMask_WramStart, X
   DEX : BPL .clr
   LDA.b #$FF : STA.l FrogTongue_GrabSlot
-  LDX.w #$000F
+  ; Rings only: Goron_Frame..Goron_PunchDir follow at RingsPolish_WramEnd, and
+  ; Goron_ClearState above has already set Goron_UploadedFrame to $FF.
+  LDX.w #(RingsPolish_WramEnd-RingsPolish_WramStart-1)
   LDA.b #$00
 .clr_rings
-  STA.l $7ECF40, X
+  STA.l RingsPolish_WramStart, X
   DEX : BPL .clr_rings
   REP #$30 : PLX : PLA : PLP
   RTL
@@ -2835,6 +2837,9 @@ FrogTongueGfx:
 FrogTongueGfxEnd:
 assert FrogTongueGfxEnd-FrogTongueGfx == $0080, "frog_tongue.4bpp must be 128 B (4x 8x8)"
 assert (FrogTongueGfx>>16) == ((FrogTongueGfxEnd-1)>>16), "ExtraMasks 4BPP DMA source crossed Bank $6C"
+
+; Goron ore wagon draw + rubble helpers (out of the full Bank $7B Goron tail).
+incsrc "Sprites/Objects/goron_ore_wagon.asm"
 
 ExtraMasks_Bank6CEnd:
 assert pc() <= $6D0000, "Masks/extra_masks.asm exceeded Bank $6C slice ($6CD000..$6CFFFF)"

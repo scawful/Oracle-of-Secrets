@@ -1281,6 +1281,9 @@ incsrc "Dungeons/estate_sealed_decor.asm"
 
 ExpandedObj_Bank73_End:
 print "ExpandedObjects Bank73 Free Space ($73D000): ", dec($73D000-ExpandedObj_Bank73_End), " bytes"
+incsrc "Dungeons/d3_prison_objects.asm"
+incsrc "Dungeons/Objects/loose_rubble.asm"
+
 assert pc() <= $73D000, "ExpandedObjects exceeded Bank $73 OOSO slice ($739000-$73CFFF)"
 if defined("CatsCuccos4Bpp_Bank73Start")
   assert pc() <= CatsCuccos4Bpp_Bank73Start, "ExpandedObjects overlapped CatsCuccos4Bpp Bank $73 slice"

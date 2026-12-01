@@ -285,6 +285,8 @@ assert MagicBean_WramEnd <= $7ECE60
 ; and strictly below TimeState ($7EE000). Cleared on boot, unmask, and Save & Quit; not saved to SRAM.
 !EXTRA_MASK_WRAM_DEFINED    = 1
 ExtraMask_WramStart         = $7ECF00
+; Room $099 uses chest 0. Reserve native chest flag 2 for the ore express.
+GoronOreExpressFlag         = $0400 ; $0402 live word; packed right four on room exit
 Goron_PunchTimer            = $7ECF00 ; 0=idle, 14..1 active punch countdown
 Goron_PunchHand             = $7ECF01 ; bit 0: 0=L hand, 1=R hand alternating combo
 Goron_PunchCombo            = $7ECF02 ; window frames (26..0) to chain 2nd stronger punch
@@ -372,7 +374,7 @@ Ring_BlastBurstXHi          = $7ECF47
 Ring_BlastBurstYLo          = $7ECF48 ; 16-bit world Y of exploding Bomb/Bombchu
 Ring_BlastBurstYHi          = $7ECF49
 Ring_ChargeReadyChime       = $7ECF4A ; 1-shot latch once $79 >= #$30
-RingsPolish_WramEnd         = $7ECF4B ; Cleared $7ECF40..$7ECF4F by ExtraMasks_ClearAll
+RingsPolish_WramEnd         = $7ECF4B ; ExtraMasks_ClearAll clears $7ECF40..$7ECF4A; Goron_ClearState owns the tail
 Goron_Frame                 = $7ECF4B ; selected pose frame 0..53
 Goron_UploadedFrame         = $7ECF4C ; NMI DMA cache tag ($FF = force upload)
 Goron_StallCount            = $7ECF4D ; consecutive stalled roll frames (>= 2 -> bonk)
@@ -592,6 +594,19 @@ MinishOosr_X                = $7ED23A ; 2B: target OOSR Link X
 MinishOosr_Y                = $7ED23C ; 2B: target OOSR Link Y
 MinishTinyRoom_Active       = $7ED23E ; 1B: 1 while a Minish tiny-room box grew Link (Masks/minish_tiny_room.asm)
 MinishReturn_WramEnd        = $7ED23F
+
+; One bit per native interactive slot in each of 512 dungeon rooms, per visit.
+; Both a cracked face and a cleared space survive an interior room transition.
+; $7ED300..$7ED4FF belongs to the D8 sky rooms (MirrorLight_HdmaTable, Twin Mantas).
+LooseRubble_VisitMask       = $7ED500
+LooseRubble_VisitBytes      = $0400
+assert LooseRubble_VisitMask >= $7ED500 && LooseRubble_VisitMask >= MinishReturn_WramEnd
+LooseRubble_CrackedMask     = LooseRubble_VisitMask+LooseRubble_VisitBytes
+LooseRubble_RoomAttrs       = LooseRubble_CrackedMask+LooseRubble_VisitBytes ; 16 slots x 4 cells
+; One word per route, indexed with the native room/X/Y table offset.
+; Low byte = $80 | heading for a temporary rubble stop, high byte = floor.
+Minecart_RubbleParking = LooseRubble_RoomAttrs+$40
+assert Minecart_RubbleParking+$40 <= $7EE000
 assert MinishReturn_WramStart == Lens_HdmaTableEnd && MinishReturn_WramEnd <= $7EE000
 
 ; Map page: the map request made on the page, run once by Menu_Exit.

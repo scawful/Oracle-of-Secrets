@@ -434,6 +434,8 @@ HeavySword_Reforge_Bank6A:
   RTL
 }
 
+incsrc "../Sprites/NPCs/eon_goron_feast.asm"
+
 ; Called from Sprites/NPCs/goron.asm EonGoron_Main (X=sprite slot).
 HeavySword_LupoGoronTalk:
 {
@@ -443,7 +445,14 @@ HeavySword_LupoGoronTalk:
   LDA.b #$00 : PHA : PLB              ; ensure $0000-$1FFF WRAM mirror (SprYH)
 
   LDA.b $8A : CMP.b #$5E : BNE .default_talk
-  LDA.w SprYH, X : CMP.b #$07 : BCS .default_talk
+  JSL EonGoron_LupoRole
+  CMP.b #!LupoRole_Cook  : BNE +
+    JSR EonGoron_FeastCook : BRA .exit
+  +
+  CMP.b #!LupoRole_Chief : BNE +
+    JSR EonGoron_FeastChief : BRA .exit
+  +
+  CMP.b #!LupoRole_Greatblade : BNE .default_talk
 
   ; Already owns Greatblade (broken or reforged): never re-grant/downgrade.
   LDA.l SwordSlotFlags : AND.b #!SwordSlot_HeavyOwned : BNE .already_owned

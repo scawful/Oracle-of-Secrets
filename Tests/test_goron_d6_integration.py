@@ -471,13 +471,16 @@ class TestGoronD6Integration(unittest.TestCase):
         self.assertEqual(f.get(colmap + (48 * 64 + 52)), 0x01)
         self.assertEqual(f.get(colmap + (45 * 64 + 42)), 0x00)
 
-        # Room $00B9 NE shrine (48..51, 9..13) with M=8, X=8 caller preservation check
+        # Wave 10 quarry small-key chest and its approach stay cool.
         reset_colmap(0x00B9)
         f.put(colmap + (10 * 64 + 49), 0x01)  # chest solid
         res8 = _call_jsl(f, "D6HotFloor_OnRoomLoad", a=0x5A, x=0x12, y=0x34,
                          dbr=0x01, m8=True, x8=True)
         self.assertEqual(res8, (0x5A, 0x12, 0x34, 0x01, True, True))
-        self.assertEqual(f.get(colmap + (12 * 64 + 48)), 0xDE)
+        for y in range(9, 14):
+            for x in range(48, 52):
+                if (x, y) != (49, 10):
+                    self.assertEqual(f.get(colmap + (y * 64 + x)), 0x00)
         self.assertEqual(f.get(colmap + (10 * 64 + 49)), 0x01)
         self.assertEqual(f.get(colmap + (14 * 64 + 48)), 0x00)
 
@@ -545,12 +548,12 @@ class TestGoronD6Integration(unittest.TestCase):
         h.run_jsl(self.cast_labels["GoronCast_D6CrewMainHook"], x=0, dbr=0x2C)
         self.assertEqual(h.msg_log[-1], 0x01E1)
 
-        # 3) Outside Mines Talk: $0B shows $01B2
+        # The outdoor foreman explains cart controls in Goron form as well.
         setup_common(0x00D8, mask=0x0B)
         h.put(0x1B, 0x00)
         h.put(0x8A, 0x36)
         h.run_jsl(self.cast_labels["GoronCast_OutsideMinesTalk"], x=0, dbr=0x2C)
-        self.assertEqual(h.msg_log[-1], 0x01B2)
+        self.assertEqual(h.msg_log[-1], 0x0032)
 
         # 4) Village Elder role in GoronCast_LongHook: $0B shows $01E2
         setup_common(0x00D8, mask=0x0B)

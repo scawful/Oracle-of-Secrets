@@ -83,6 +83,20 @@ Oracle_DrawDoorWithSurrounds:
   PLA : STA.b $00
   PLY : PLX : PLA : PLP
 
+  ; Only the east railhead shutter changes type. Passing a normal door word
+  ; to the native dispatcher updates its graphics, attributes and traversal.
+  CMP.w #$1883 : BNE .draw
+  LDX.b $A0 : CPX.w #$0098 : BNE .draw
+  LDA.l RMFLG099 : BIT.w #(GoronOreExpressFlag>>4) : BEQ .closed
+  LDA.w #$0083 : STA.b $00
+  BRA .draw
+.closed
+  ; Vanilla initializes door slots 4..7 open in $068C even when drawn shut.
+  ; Clear only this stored door's bit so its native solid contact is installed.
+  LDX.w $0460
+  LDA.l $0098C0,X : TRB.w $068C
+  LDA.b $00
+.draw
   JSL Oracle_DoorSurrounds_VanillaBridge
   INC.b $BA
   INC.b $BA

@@ -506,8 +506,7 @@ GoronCast_D6CrewMainHook:
 }
 
 ; ------------------------------------------------------------------------------
-; OW $36 Entrance Foreman post-open progression reactions (called from
-; KalyxoGoron_MinesOpened .post_idle in Bank $2C).
+; OW $36 foreman beside the entrance. React to current equipment and D6 progress.
 ; ------------------------------------------------------------------------------
 GoronCast_OutsideMinesTalk:
 {
@@ -1314,8 +1313,7 @@ assert (GoronCast_GfxStart>>16) == ((GoronCast_GfxEnd-1)>>16), "GoronCast DMA so
 ; Format: db area_id, subtype, facing, role_id : dw world_x, world_y
 ; Coordinates synced 1:1 with redesigned OW $36/$37/$3E/$3F (origin $0C00,$0C00)
 ; and SW $B0/$B1/$B8/$B9 (origin $0000,$0C00) walkable clearings.
-; NOTE: OW $36 Mine Foreman (16,34) = ($0D00,$0E20) is intentionally UNLISTED so
-; he keeps native Subtype 0 ($85 Kalyxo Goron Rock-Meat Keeper) untouched!
+; NOTE: The OW $36 mine foreman is deliberately unlisted to use native subtype 0.
 ; ==============================================================================
 GoronCast_OwAreaTable:
   ; --- OW $36/$37/$3E/$3F: Goron Desert & Amphitheater (5 cast NPCs) ---

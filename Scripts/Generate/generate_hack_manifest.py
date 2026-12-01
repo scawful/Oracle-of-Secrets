@@ -1201,10 +1201,13 @@ def _base_rom_extended_sheet_pc_extents(dev_data: bytes) -> list[tuple[str, int,
         start_pc = sheet_pc(snes)
         if start_pc >= len(dev_data):
             continue
-        try:
-            _, consumed = decomp(dev_data, snes)
-        except (IndexError, ValueError):
-            consumed = 1
+        if 0x73 <= sid <= 0x7E:
+            consumed = 0x600
+        else:
+            try:
+                _, consumed = decomp(dev_data, snes)
+            except (IndexError, ValueError):
+                consumed = 1
         extents.append((f"base_rom_bank5d_sheet_${sid:02X}", start_pc, start_pc + max(1, consumed)))
 
     matches = 0
@@ -1238,6 +1241,48 @@ def _base_rom_extended_sheet_pc_extents(dev_data: bytes) -> list[tuple[str, int,
             consumed = 1
         extents.append((f"base_rom_ext_sheet_${sid:02X}", start_pc, start_pc + max(1, consumed)))
     return extents
+
+
+def _bank5d_relocation_holes(dev_data: bytes) -> list[dict[str, str]]:
+    """Exclude validated legacy sheets already written into the editor's pools."""
+    from lz2 import decompress
+    regions = []
+    live = _base_rom_extended_sheet_pc_extents(dev_data)
+    for pool in YAZE_GFX_RELOCATION_BANK5D_REGIONS:
+        start, end = (_snes_to_pc(int(pool[key], 16)) for key in ("start", "end"))
+        occupied = {}
+        for name, addr, stop in live:
+            if addr >= end or stop <= start:
+                continue
+            if addr < start or not name.startswith("base_rom_bank5d_sheet_"):
+                raise ManifestGenerationError(f"graphics_sheet_regions overlap: {name} enters relocation pool")
+            sid = int(name.rsplit("$", 1)[1], 16)
+            size = 0x400 if sid in (0x71, 0x72) or sid >= 0xDA else 0x600
+            if 0x73 <= sid <= 0x7E:
+                consumed = size
+            else:
+                try:
+                    raw, consumed = decompress(dev_data[addr:end], max_output=size)
+                    if len(raw) != size:
+                        raise ValueError(f"expected {size} decoded bytes, got {len(raw)}")
+                except ValueError as exc:
+                    raise ManifestGenerationError(f"Invalid relocated {name}: {exc}") from exc
+            stop = addr + consumed
+            if stop > min(end, len(dev_data)):
+                raise ManifestGenerationError(f"Relocated {name} exceeds its pool")
+            occupied.setdefault((addr, stop), name)  # Exact aliases occupy one span.
+        _validate_disjoint_named_ranges(
+            [(name, addr, stop) for (addr, stop), name in occupied.items()],
+            "Relocated graphics sheet spans",
+        )
+        cursor = start
+        for addr, stop in sorted(occupied):
+            if cursor < addr:
+                regions.append(_editor_range(cursor, addr))
+            cursor = stop
+        if cursor < end:
+            regions.append(_editor_range(cursor, end))
+    return regions
 
 
 def _validate_graphics_relocation_regions(
@@ -2996,6 +3041,14 @@ def generate_manifest(
             if gid_hex not in reserved:
                 reserved.append(gid_hex)
 
+    if use_bank5d_relocation and dev_data is not None:
+        # The full pools must be disjoint from external owners even when a
+        # live sheet inside a pool would mask such a collision from the holes.
+        _validate_graphics_relocation_regions(
+            manifest, banks, has_gfx_sheet_table=True,
+            has_dungeon_bg_sheets=has_dungeon_bg_sheets,
+        )
+        manifest["graphics_sheet_regions"]["allocation_regions"] = _bank5d_relocation_holes(dev_data)
     _validate_graphics_relocation_regions(
         manifest,
         banks,

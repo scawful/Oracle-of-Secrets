@@ -118,6 +118,32 @@ def emit_profile(rom: Path, *, profile_name: str | None = None) -> tuple[dict, l
     return profile_doc, asm_lines
 
 
+def bind_project_rosters(rom: Path, manifest: Path, output: Path) -> None:
+    """Bind the two known night rosters to the saved project's current Bank 09 lists."""
+    profile, lines = emit_profile(rom)
+    known = json.loads(manifest.read_text())["profiles"].values()
+    def roster(p):
+        return [(m["map_id"], m["entries"]) for m in p["maps"]]
+    if not any(roster(profile) == roster(p)
+               and all(actual["before_sprite_ids"] in (old["before_sprite_ids"], old["after_sprite_ids"])
+                       for actual, old in zip(profile["maps"], p["maps"]))
+               for p in known):
+        raise ValueError("Unrecognized night sprite roster; review its placements before rebuilding")
+    # Yaze may share identical lists, including across phases. Every edited
+    # night list must be independent of the other Bank 09 sprite readers.
+    data = rom.read_bytes()
+    touched = {int(m["map_id"], 16): range(int(m["list_pc"], 16),
+               int(m["list_pc"], 16) + 3 * len(m["entries"]) + 1) for m in profile["maps"]}
+    for phase in range(3):
+        for area in range(0xA0):
+            _, pc = st._decode_ow_sprite_list_pc(data, area, phase)
+            stop = pc + len(st._read_ow_sprite_entries(data, pc)) * 3 + 1
+            for owner, span in touched.items():
+                if (area, phase) != (owner, 2) and pc < span.stop and span.start < stop:
+                    raise ValueError(f"Night sprite list ${owner:02X} overlaps ${area:02X} phase {phase}")
+    output.write_text("\n".join(["; Generated for this isolated project build.", "pushpc", *lines, "pullpc", ""]))
+
+
 def emit_dual(yaze_rom: Path, base_rom: Path) -> tuple[dict, str]:
     rev5_doc, rev5_lines = emit_profile(yaze_rom, profile_name="yazeproj_rev5")
     base_doc, base_lines = emit_profile(base_rom, profile_name="base_oos168")
@@ -172,7 +198,16 @@ def main() -> int:
     ap.add_argument("--yaze-rom", type=Path, default=None, help="Rev5 .yazeproj ROM path")
     ap.add_argument("--base-rom", type=Path, default=None, help="Base oos168.sfc path")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--bind-project-rosters", type=Path, metavar="SAVED_ROM",
+                    help="Bind this isolated compiler snapshot to a saved project ROM")
+    ap.add_argument("--output", type=Path, help="Generated snapshot ASM for --bind-project-rosters")
     args = ap.parse_args()
+
+    if args.bind_project_rosters is not None:
+        if args.output is None:
+            ap.error("--bind-project-rosters requires --output")
+        bind_project_rosters(args.bind_project_rosters, OUT_JSON, args.output)
+        return 0
 
     if args.rom is not None:
         if not args.rom.is_file():

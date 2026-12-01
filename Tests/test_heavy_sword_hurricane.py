@@ -279,6 +279,10 @@ class HeavySwordHurricaneCompiledCpuTest(unittest.TestCase):
             f"""lorom
 Sword                      = $7EF359
 Armor                      = $7EF35B
+CastleAmbushFlags          = $7EF306
+!CastleAmbush_HasBeenCaptured = $01
+!CastleAmbush_HasEscaped = $02
+!CastleAmbush_BladeReclaimed = $08
 Crystals                   = $7EF37A
 !Crystal_D6_GoronMines     = $01
 SwordStoryBlade            = $7EF3BC
@@ -290,7 +294,15 @@ SwordSlotFlags             = $7EF3BD
 HeavySword_HurricaneActive = $7FF3D0
 HeavySword_HurricaneRevs   = $7FF3D1
 HeavySword_DizzyTimer      = $7FF3D2
+SprY                       = $0D00
+SprX                       = $0D10
 SprYH                      = $0D20
+SprXH                      = $0D30
+SprMiscE                   = $0EB0
+EonGoronQuest              = $7EF3BE
+Gloves                     = $7EF354
+RockMeat                   = $7EF38F
+Link_ReceiveItem           = $0799AD
 Sprite_ShowSolicitedMessage = $05E1A7
 Tunic_SetWorn              = $2B8000
 

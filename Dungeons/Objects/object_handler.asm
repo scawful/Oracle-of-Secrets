@@ -118,6 +118,13 @@ CustomObjectHandler:
     BRA --
 
   .Done
+  ; Fixed suspended straights share their graphics with real junctions.
+  ; Arm the same post-draw collision pass as $57/$58 for these two forms.
+  LDA.b $B2 : BNE .restore
+  LDA.b $B4 : CMP.w #$0002 : BCS .restore
+  LDA.w #$5452 : STA.l MinecartTrack_Magic
+  LDA.b $A0 : STA.l MinecartTrack_RoomTag
+.restore
 
   PLA : STA $02
   PLA : STA $00 ;Not sure if needed

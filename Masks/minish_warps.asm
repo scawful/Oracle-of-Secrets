@@ -625,10 +625,20 @@ MinishWarp_CheckProximityGlint:
   CMP.b $06 : BEQ + : BCS .done : +
   LDA.l MinishDoor_WarpTable+6, X : CLC : ADC.b #$04 : BCC + : LDA.b #$FF : +
   CMP.b $06 : BCC .done
+  ; AncillaAdd_SwordSwingSparkle takes A = ancilla ID, Y = last slot, and
+  ; overwrites $00-$03 (the scan's source mask and area). Without the LDA the
+  ; stale bbox byte became the ancilla type ($72 on $58 -> wild JMP, freeze).
   PHX : PHY
+  REP #$20
+  LDA.b $00 : PHA
+  LDA.b $02 : PHA
   SEP #$30
+  LDY.b #$04 : LDA.b #$26
   JSL $0993C2 ; Minish doorway proximity sparkle glint
-  REP #$10
+  REP #$30
+  PLA : STA.b $02
+  PLA : STA.b $00
+  SEP #$20
   PLY : PLX
 .done
   RTS

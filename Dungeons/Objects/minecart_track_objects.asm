@@ -133,6 +133,7 @@ MinecartTrack_LoopTail:
   JML $01B8FA
 .loop_done:
   LDA.b $B4 : CMP.w #$2000 : BNE .done
+  JSL LooseRubble_PrimeCollision
   LDA.l MinecartTrack_Magic : CMP.w #$5452 : BNE .done
   LDA.b $A0 : CMP.l MinecartTrack_RoomTag : BNE .disarm
   JSL MinecartTrack_ApplyCollision
@@ -189,6 +190,10 @@ MinecartTrack_ApplyCollision:
   INY
   CMP.w #$00F7 : BEQ .expanded_obj             ; Type 1 $F7 (5-byte expanded object)
   CMP.w #$00F8 : BCS .stream_next              ; Type 3 (b2 >= $F8)
+  CMP.w #$0031 : BNE .resizable
+    JSR MinecartTrack_StampFixedStraight
+    BRA .stream_next
+.resizable
   SEC : SBC.w #$0057
   CMP.w #$0004 : BCS .stream_next
   PHY
@@ -227,7 +232,7 @@ MinecartTrack_ApplyCollision:
   BRA .stream_next
 .layer2_base
   LDA.w #$2000 : STA.b $06  ; layer 2 base ($7F2000)
-  BRA .stream_next
+  BRL .stream_next
 
 .finish_layers
   JSL ExpandedObjPlacement_StampCollision ; ASM placement lists (expanded_object_placements.asm)
@@ -242,6 +247,34 @@ MinecartTrack_ApplyCollision:
   PLA : STA.b $02 : PLA : STA.b $00
   PLB
   RTL
+}
+
+; Fixed $31 size 0/1 draws a single 2x2 suspended straight. Goron group
+; 04 gives its four graphics $BB/$BC, also used by actual T-junctions.
+; Only normalize an entire matching straight. Intersecting graphics can
+; replace part of a stamp (a true T uses mixed attributes). Explicit room
+; collision is applied later and stays authoritative. DBR=$7F, M/X=16.
+MinecartTrack_StampFixedStraight:
+{
+  ; Size = (b0 low 2 bits << 2) | b1 low 2 bits. Only 0 and 1 qualify.
+  LDA.b $08 : AND.w #$0203 : BNE .done
+  LDA.b $08 : AND.w #$00FC : LSR #2
+  CMP.w #$003F : BEQ .done
+  STA.b $0A
+  LDA.b $08 : XBA : AND.w #$00FC : CMP.w #$00FC : BEQ .done
+  ASL #4 : ORA.b $0A : CLC : ADC.b $06 : TAX
+  LDA.b $08 : AND.w #$0100 : BEQ .horizontal
+  LDA.w #$BCBC : CMP.w $0000,X : BNE .done
+  CMP.w $0040,X : BNE .done
+  LDA.w #$B1B1 : BRA .stamp
+.horizontal
+  LDA.w #$BBBB : CMP.w $0000,X : BNE .done
+  CMP.w $0040,X : BNE .done
+  LDA.w #$B0B0
+.stamp
+  STA.w $0000,X : STA.w $0040,X
+.done
+  RTS
 }
 
 ; =============================================================================

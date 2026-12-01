@@ -13,6 +13,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 from PIL import Image, ImageDraw
 
@@ -126,6 +127,43 @@ class PairedReplayTest(unittest.TestCase):
         self.assertEqual(norm["input_steps"][2]["warp"]["kind"], "chute_drop")
         self.assertEqual(norm["input_steps"][2]["warp"]["prev_room_id"], 0xDB)
         self.assertEqual(norm["input_steps"][2]["warp"]["room_id"], 0xAC)
+
+    def test_walked_entrance_and_camera_regression(self):
+        scenario = {
+            "mode": "dungeon", "title": "Red Rock on foot",
+            "setup": {"from_file_select": True},
+            "input_steps": [{"kind": "walk_dungeon_entrance", "room": "$98", "entrance": "$27"},
+                            {"kind": "check_dungeon_camera", "room": "$89"}],
+        }
+        steps = pr.validate_scenario(scenario)["input_steps"]
+        self.assertEqual((steps[0]["entrance"], steps[0]["button"]), (0x27, "Up"))
+        scenario["setup"]["writes"] = [{"addr": "0x7E0020", "value": 0}]
+        with self.assertRaises(pr.ScenarioValidationError):
+            pr.validate_scenario(scenario)
+
+        scenario["input_steps"].append({"kind": "write", **scenario["setup"].pop("writes")[0]})
+        with self.assertRaisesRegex(pr.ScenarioValidationError, "controller input throughout"):
+            pr.validate_scenario(scenario)
+
+        bridge = Mock()
+        memory = {0x10: 7, 0x1B: 1, 0xA0: 0x89, 0x010E: 0x27,
+                  0x20: 0x1530, 0xE8: 0x1202, 0x22: 0, 0xE2: 0xFFFE}
+        def read(addr):
+            return memory.get(addr & 0xFFFF, 0)
+        bridge.read_memory.side_effect = read
+        bridge.read_memory16.side_effect = read
+        sample = pr.dungeon_camera_sample(bridge)
+        self.assertEqual((sample["screen_x"], sample["screen_y"]), (2, 814))
+        self.assertFalse(pr._camera_settled_in(sample, 0x89))
+        with self.assertRaisesRegex(ValueError, "must start outside"):
+            pr.walk_dungeon_entrance(bridge, 0x27, 0x98, "Up", 2)
+        memory.update({0x10: 9, 0x1B: 0, 0xE8: 0x1500})
+        def enter(*args):
+            memory.update({0x10: 7, 0x1B: 1, 0xA0: 0x98, 0x010E: 0x28})
+        with patch.object(pr, "_step_frames", side_effect=enter):
+            with self.assertRaisesRegex(RuntimeError, "Wrong entrance"):
+                pr.walk_dungeon_entrance(bridge, 0x27, 0x98, "Up", 2)
+        self.assertTrue(pr._camera_settled_in(pr.dungeon_camera_sample(bridge), 0x98))
 
     def test_validate_scenario_rejects_mode_mismatches_and_bad_inputs(self) -> None:
         bad_cases = [
