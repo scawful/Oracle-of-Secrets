@@ -310,6 +310,7 @@ class ShowcaseContext:
         self._prev_st0 = 0
         self._prev_ecl_tmr = 0
         self._prev_orb_states = [0, 0, 0]
+        self._prev_puff_modes = [0, 0, 0, 0, 0, 0]
         self._prev_flash0 = 0
         self._prev_flash1 = 0
         self._prev_iframes = 0
@@ -483,23 +484,24 @@ class ShowcaseContext:
                         ev["combat_damage_spikes"].append({"vf": vf, "phase": self.s.phase, "iframes": ifr})
                     self._prev_iframes = ifr
 
-                    # Round-5: Weakspot puff clustering distances (orbiting mode==0 only)
-                    if m["hp0"] > 0 and m["st0"] != 5 and m["withdraw"] != 2 and m["mpat"] in (0, 1, 2) and m["pm0"] != 0:
+                    # Round-5: Weakspot puff clustering distances (steady-state orbiting mode==0, excluding 1f Gust release/recover snap-back)
+                    if m["hp0"] > 0 and m["st0"] in (0, 1) and m["withdraw"] != 2 and m["mpat"] in (0, 1, 2) and m["pm0"] != 0:
                         for i in range(3):
                             p = m["puffs"][i]
-                            if (m["pm0"] & p["bit"]) and p["mode"] == 0:
+                            if (m["pm0"] & p["bit"]) and p["mode"] == 0 and self._prev_puff_modes[i] == 0:
                                 d = math.hypot(p["x"] - m["mx"], p["y"] - m["my"])
                                 v5["mother_puff_samples"] += 1
                                 if d > v5["mother_puff_max_dist_from_eye"]:
                                     v5["mother_puff_max_dist_from_eye"] = round(d, 2)
-                    if m["hp1"] > 0 and m["st1"] not in (5, 6) and m["pm1"] != 0:
+                    if m["hp1"] > 0 and m["st1"] in (0, 1) and m["pm1"] != 0:
                         for i in range(3, 6):
                             p = m["puffs"][i]
-                            if (m["pm1"] & p["bit"]) and p["mode"] == 0:
+                            if (m["pm1"] & p["bit"]) and p["mode"] == 0 and self._prev_puff_modes[i] == 0:
                                 d = math.hypot(p["x"] - m["gx"], p["y"] - m["gy"])
                                 v5["gale_puff_samples"] += 1
                                 if d > v5["gale_puff_max_dist_from_core"]:
                                     v5["gale_puff_max_dist_from_core"] = round(d, 2)
+                    self._prev_puff_modes = [p["mode"] for p in m["puffs"]]
                     # Record armored puff pop moments (puff bit cleared while still >=1 puff or just cleared, with no flash)
                     if (
                         (m["pm0"] != self._prev_pm0 and (m["pm0"] & self._prev_pm0) == m["pm0"] and m["pm0"] != 0 and m["flash0"] == 0)
@@ -1646,19 +1648,19 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                     report["cape_glides"] += 1
                     continue
 
-        # If we still need to showcase Gale bank-slide escape OR throw-off reaction, board Gale while >=2 HP!
+        # If we still need to showcase Gale bank-slide escape OR throw-off reaction, board Gale while alive!
         if (
             (not gale_slide_escape_done or not gale_throw_showcase_done)
             and m["ride"] == 3
-            and m["hp1"] >= 2
+            and m["hp1"] >= 1
             and m["st1"] == 0
             and m["gale_flip"] == 0
             and m["bank_throw"] == 0
-            and tick > 15
-            and tick % 18 == 0
+            and tick > 10
+            and tick % 12 == 0
         ):
             lbl = "pad_to_gale_for_bank_slide" if not gale_slide_escape_done else "pad_to_gale_for_bank_throw"
-            if _do_cape_glide_to(ctx, 2, label=lbl, max_dist=96):
+            if _do_cape_glide_to(ctx, 2, label=lbl, max_dist=104):
                 report["cape_glides"] += 1
                 continue
 
@@ -1688,8 +1690,16 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             milestones_seen.add("storm_gale_pad")
             ctx.milestone("boss_storm_gale_cloud_pad", "Storm Gale solo from wider 4x2 drifting Cloud Pad")
 
-        # If Gale is staggered, Roc's Cape onto Gale (if on Cloud Pad) and slash B!
+        # If Gale is staggered: if we still need the Gale throw-off showcase & Gale is low HP, board Gale and wait for recover instead of killing her prematurely!
         if m["st1"] == 2:
+            if gale_slide_escape_done and not gale_throw_showcase_done and m["hp1"] <= 3:
+                if m["ride"] != 2:
+                    if _do_cape_glide_to(ctx, 2, label="board_gale_for_bank_throw", max_dist=112):
+                        report["cape_glides"] += 1
+                else:
+                    nudge = _button_to_keep_centered(ctx, m, deadzone=6)
+                    ctx.step(nudge, 2, step_size=2)
+                continue
             _sword_punish_staggered(ctx, 1, milestones_seen=milestones_seen)
             continue
 
@@ -1699,9 +1709,10 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx.step("", 6, step_size=2)
             continue
 
-        # Handle Eclipse Beam & orbs! (Note: from Cloud Pad `ride==3`, fired Mirror Light ALWAYS homes on Gale!)
-        if _handle_mirror_light_and_orbs(ctx, m, preferred_target=1, milestones_seen=milestones_seen):
-            continue
+        # Handle Eclipse Beam & orbs! (Hold off staggering Gale while actively waiting to board Gale for the throw-off showcase)
+        if not (gale_slide_escape_done and not gale_throw_showcase_done and m["hp1"] <= 3 and tick < 1200):
+            if _handle_mirror_light_and_orbs(ctx, m, preferred_target=1, milestones_seen=milestones_seen):
+                continue
 
         # If riding Gale and Gale has puffs, strip with Gust Jar; if minis active, suck & blast!
         if m["pm1"] != 0 and tick % 12 == 0:
@@ -1811,7 +1822,14 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 continue
 
         # Stay on drifting 4x2 Cloud Pad during Aggro Mother so Mirror Light homes cleanly onto distant HIGH/LOW Mother!
-        if m["ride"] == 1 and m["pad_state"] == 0 and m["st0"] != 2 and (not high_seen or m["pm0"] == 0):
+        # (Wait out Mother's Recover state if we haven't showcased her pre-HIGH surge warning yet so she triggers Manta_BankSlide bit6=1!)
+        waiting_for_mother_surge = (
+            not high_seen
+            and m["ride"] == 1
+            and m["hp0"] == 1
+            and (m["st0"] in (3, 4) or (m["aggro_sep"] & 0x40) != 0)
+        )
+        if m["ride"] == 1 and m["pad_state"] == 0 and m["st0"] != 2 and not waiting_for_mother_surge and (not high_seen or m["pm0"] == 0):
             if _do_cape_glide_to(ctx, 3, label="aggro_mother_to_pad", max_dist=104):
                 report["cape_glides"] += 1
                 continue
@@ -2255,17 +2273,26 @@ def build_r5_mechanics_and_feel_strip(
 
     r96_rows = [r for r in rows if r.get("wram", {}).get("room") == 0x0096 and r.get("video_frame") is not None]
 
+    wanted: list[tuple[str, int]] = []
+    seen_vf: set[int] = set()
+
     def _first_vf(pred) -> int | None:
         for r in r96_rows:
-            if pred(r):
-                return int(r["video_frame"])
+            vf = int(r["video_frame"])
+            if vf not in seen_vf and pred(r):
+                return vf
         return None
 
     def _pick(lst: list[int], idx: int = 0) -> int | None:
-        return int(lst[idx]) if lst and len(lst) > idx else None
-
-    wanted: list[tuple[str, int]] = []
-    seen_vf: set[int] = set()
+        if not lst:
+            return None
+        # Try requested idx first, then any unused vf in the list so panels never collide!
+        if len(lst) > idx and int(lst[idx]) not in seen_vf:
+            return int(lst[idx])
+        for v in lst:
+            if int(v) not in seen_vf:
+                return int(v)
+        return None
 
     def _add(tag: str, vf: int | None) -> None:
         if vf is None or vf < 0 or vf in seen_vf:
@@ -2276,23 +2303,23 @@ def build_r5_mechanics_and_feel_strip(
     # Row 1: Tight Weakspot Puffs, Armored Pop (No Flash), 4x2 Plush Cloud Pad & Clean Gale->Pad Glide
     _add(
         "Tight Eye Puffs",
-        _first_vf(lambda r: r.get("phase") == "boss_calm_phase" and r["wram"].get("manta_pm0", 0) == 7),
+        _first_vf(lambda r: r.get("phase") == "boss_calm_phase" and r["wram"].get("manta_pm0", 0) == 7 and r["wram"].get("manta_ride") == 1),
     )
     _add(
         "Armored Pop(NoFl)",
         _pick(v5_audit.get("armored_puff_pop_vfs", []), 0)
         or _first_vf(lambda r: r.get("phase") == "boss_calm_phase" and r["wram"].get("manta_pm0", 0) in (3, 5, 6)),
     )
+    _add("Gale->Pad Glide", _pick(v5_audit.get("gale_to_pad_glide_vfs", []), 0))
+    _add("Pad Touchdown", _pick(v5_audit.get("gale_to_pad_land_vfs", []), 0))
     _add(
         "4x2 Plush Pad",
         _first_vf(
-            lambda r: r.get("phase") == "boss_storm_gale_solo"
+            lambda r: r.get("phase") in ("boss_storm_gale_solo", "boss_aggro_mother")
             and r["wram"].get("manta_ride") == 3
             and not (1 <= r["wram"].get("manta_bolt_tmr", 0) <= 8)
         ),
     )
-    _add("Gale->Pad Glide", _pick(v5_audit.get("gale_to_pad_glide_vfs", []), 0))
-    _add("Pad Touchdown", _pick(v5_audit.get("gale_to_pad_land_vfs", []), 0))
     _add(
         "Stagger Reticle",
         _pick(v4_events.get("stagger_mother_vfs", []), 1)
@@ -2647,15 +2674,20 @@ def main(argv: list[str] | None = None) -> int:
         v5["cape_glide_landed"] = glide_landed
         v5["cape_glide_success_pct"] = ctx.v4_events["cape_glide_success_pct"]
         aggro_casts = v5.get("solo_aggro_casts", [])
-        if aggro_casts:
-            v5["solo_aggro_min_dist_on_cast"] = min(c["dist_from_link"] for c in aggro_casts)
-            v5["solo_aggro_min_pad_dist_on_cast"] = min(c["dist_from_pad"] for c in aggro_casts)
-            hi_casts = [c for c in aggro_casts if c["stance"] == 1]
+        fire_casts = [c for c in aggro_casts if c["kind"] in ("eclipse_beam", "orb")]
+        if fire_casts:
+            v5["solo_aggro_min_dist_on_cast"] = min(c["dist_from_link"] for c in fire_casts)
+            v5["solo_aggro_min_pad_dist_on_cast"] = min(c["dist_from_pad"] for c in fire_casts)
+            hi_casts = [c for c in fire_casts if c["stance"] == 1]
             if hi_casts:
+                v5["solo_aggro_high_min_dist_on_cast"] = min(c["dist_from_link"] for c in hi_casts)
                 v5["solo_aggro_high_cast_rel_y_range"] = [
                     min(c["mother_rel_y"] for c in hi_casts),
                     max(c["mother_rel_y"] for c in hi_casts),
                 ]
+        elif aggro_casts:
+            v5["solo_aggro_min_dist_on_cast"] = min(c["dist_from_link"] for c in aggro_casts)
+            v5["solo_aggro_min_pad_dist_on_cast"] = min(c["dist_from_pad"] for c in aggro_casts)
         summary["v5_r5_audit"] = v5
         summary["milestones"] = ctx.milestones
         summary["actions"] = ctx.action_log
