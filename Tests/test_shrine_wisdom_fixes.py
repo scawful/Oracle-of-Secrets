@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Targeted tests for Beta 3 Group 1b Shrine of Wisdom (0x00CA..0x007A) fixes:
+  1. Keeper 0xB8 (!Statis=01 -> $0DB44C+$B8 bit 6 set) so tag1=0x0A clears in 0x009A
+     without breaking D4Zora_Prep / D4Refuge_Prep overrides or Flippers ($1E) grant.
+  2. s1_shrine_wisdom Carpet Trim char $077 tile_type=0x00 (walkable floor) in
+     build_wave2b_dungeon_kits.py, s1_shrine_wisdom.kit.json, s1_shrine_wisdom.words.json,
+     and compiled 65816 WallSel_SyncStyleTileAttr ($7EFE77 == $00 for Room $009A).
+  3. Spriteset / enemy-sheet compatibility rules and built-ROM verification when
+     OOS_TEST_ROM is set (0 mismatches on 0x00CA..0x007A, 0x00CA doorway clear,
+     shared global SpriteBlockset rows $6C/$72 untouched for non-Shrine dungeons).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TESTS_DIR = Path(__file__).resolve().parent
+BUILD_SCRIPTS = ROOT / "Scripts" / "Build"
+TOOLS_SCRIPTS = ROOT / "Scripts" / "Tools"
+GEN_SCRIPTS = ROOT / "Scripts" / "Generate"
+for _p in (ROOT, TESTS_DIR, BUILD_SCRIPTS, TOOLS_SCRIPTS, GEN_SCRIPTS):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+import check_sprite_sheet_compat as compat  # noqa: E402
+from dungeon_room_layout import RoomLayout  # noqa: E402
+import scene_intent_common as sic  # noqa: E402
+from test_wsr3_dfr1_unification import Cpu, Fixture, _run_call, _snes_to_pc  # noqa: E402
+from _lakesnes_cache import load_lakesnes_lib  # noqa: E402
+
+SHRINE_ROOMS = (0x00CA, 0x00BA, 0x00AA, 0x009A, 0x008A, 0x007A)
+SPRITE_PROPS5_SNES = 0x0DB44C
+
+
+def _run_asar(asar: str, asm_path: Path, rom_path: Path, sym_path: Path | None = None) -> subprocess.CompletedProcess[str]:
+    cmd = [asar, "--no-title-check"]
+    if sym_path is not None:
+        cmd.extend(["--symbols=wla", f"--symbols-path={sym_path}"])
+    cmd.extend([f"-I{ROOT}", str(asm_path), str(rom_path)])
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+
+
+def _parse_sym(sym_path: Path) -> dict[str, int]:
+    labels: dict[str, int] = {}
+    for line in sym_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        m = re.match(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$", line.strip())
+        if m and ":" not in m.group(3):
+            labels[m.group(3)] = (int(m.group(1), 16) << 16) | int(m.group(2), 16)
+    return labels
+
+
+ZORA_PRINCESS_HARNESS_ASM = r"""
+lorom
+incsrc "Util/macros.asm"
+incsrc "Config/feature_flags.asm"
+incsrc "Config/module_flags.asm"
+!DISABLE_ITEMS = 0
+!SPECIAL_OVERWORLD_NATIVE = 0
+incsrc "Core/sram.asm"
+incsrc "Core/structs.asm"
+incsrc "Core/symbols.asm"
+incsrc "Core/sprite_macros.asm"
+incsrc "Sprites/sprite_registry_ids.asm"
+
+ROOM        = $A0
+
+D4Refuge_IsActor                = $30FE40
+D4Refuge_Prep                   = $30FE48
+D4Zora_IsRescueActor            = $30FE50
+D4Zora_Prep                     = $30FE58
+Sprite_CheckActive              = $30FE00
+Link_ReceiveItem                = $30FE6C
+EonJabu_PrepareVillageActor     = $30FE88
+SeaZoraCast_PrepHook            = $30FE8C
+Sprite_Zora_Long                = $30FE90
+NewMainSprFunction              = $30FE94
+NewSprPrepFunction              = $30FE98
+NewSprRoutinesLong              = $30E000
+NewSprPrepRoutinesLong          = $30E800
+
+org $30FE00 : CLC : RTL
+org $30FE40 : CLC : RTL
+org $30FE48 : RTL
+org $30FE50 : CLC : RTL
+org $30FE58 : RTL
+org $30FE6C : RTL
+org $30FE88 : CLC : RTL
+org $30FE8C : CLC : RTL
+org $30FE90 : RTL
+org $30FE94 : RTL
+org $30FE98 : RTL
+
+org $2C8000
+incsrc "Sprites/NPCs/zora_princess.asm"
+"""
+
+
+class ShrineWisdomSourceAndCpuTests(unittest.TestCase):
+    def test_zora_princess_statis_flag_and_compiled_table(self) -> None:
+        zp_text = (ROOT / "Sprites/NPCs/zora_princess.asm").read_text(encoding="utf-8")
+        reg_text = (ROOT / "Sprites/sprite_registry_ids.asm").read_text(encoding="utf-8")
+        self.assertRegex(zp_text, r"!SPRID\s*=\s*Sprite_ZoraPrincess\b")
+        self.assertRegex(reg_text, r"Sprite_ZoraPrincess\s*=\s*\$B8\b")
+        self.assertRegex(zp_text, r"!Statis\s*=\s*01\b")
+        self.assertNotRegex(zp_text, r"!Statis\s*=\s*00\b")
+
+        # Keep D4 explicit SprHitbox overrides and Room $009A Flippers grant intact.
+        d4_text = (ROOT / "Sprites/Bosses/d4_pressure_warden.asm").read_text(encoding="utf-8")
+        self.assertIn("D4Zora_Prep:", d4_text)
+        self.assertIn("D4Refuge_Prep:", d4_text)
+        self.assertIn("LDA.b #$42 : STA.w SprHitbox, X", d4_text)
+        self.assertIn("LDA.b #$43 : STA.w SprHitbox, X", d4_text)
+
+        zora_text = (ROOT / "Sprites/NPCs/zora.asm").read_text(encoding="utf-8")
+        self.assertIn("CMP.w #$009A", zora_text)
+        self.assertIn("LDY.b #$1E", zora_text)
+
+        # Assemble real Sprites/NPCs/zora_princess.asm and verify $0DB44C+$B8 bit 6 ($40).
+        asar = shutil.which("asar")
+        self.assertIsNotNone(asar, "asar binary required")
+        with tempfile.TemporaryDirectory(prefix="oos-shrine-zp-") as tmp:
+            td = Path(tmp)
+            rom_path = td / "zp.sfc"
+            asm_path = td / "main.asm"
+            rom_path.write_bytes(bytearray(0x200000))
+            asm_path.write_text(ZORA_PRINCESS_HARNESS_ASM, encoding="utf-8")
+            res = _run_asar(asar, asm_path, rom_path)
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            rom = rom_path.read_bytes()
+            prop5 = rom[_snes_to_pc(SPRITE_PROPS5_SNES) + 0xB8]
+            self.assertNotEqual(
+                prop5 & 0x40,
+                0,
+                f"Expected $0DB44C+$B8 bit 6 (!Statis) set, got 0x{prop5:02X}",
+            )
+
+    def test_s1_shrine_wisdom_trim_char_077_walkable_in_kit_and_65816(self) -> None:
+        gen_text = (ROOT / "Scripts/Generate/build_wave2b_dungeon_kits.py").read_text(encoding="utf-8")
+        self.assertRegex(
+            gen_text,
+            r"s1_words\s*=\s*_build_walls_for_kit\([^\n]*trim_tile_type=0x00\)",
+        )
+
+        kit_data = json.loads((ROOT / "Dungeons/Data/kits/s1_shrine_wisdom.kit.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            kit_data["tile_types"].get("077"),
+            "0x00",
+            "Char $077 (0x034/0x071 Carpet Trim) must be walkable 0x00",
+        )
+
+        words_data = json.loads(
+            (ROOT / "Dungeons/Data/wall_profiles/s1_shrine_wisdom.words.json").read_text(encoding="utf-8")
+        )
+        words = words_data["classes"]
+        self.assertEqual(words["034"], ["$1477"])
+        self.assertEqual(words["071"], ["$1477"])
+        for obj_key, vals in words.items():
+            if obj_key in ("034", "071"):
+                continue
+            for v in vals:
+                char_idx = int(v.lstrip("$"), 16) & 0x03FF
+                self.assertNotEqual(char_idx, 0x077, f"Unexpected $077 usage in s1 object {obj_key}: {v}")
+
+        # Compile wall_profiles.asm standalone and execute WallSel_SyncStyleTileAttr for Room $009A.
+        asar = shutil.which("asar")
+        self.assertIsNotNone(asar, "asar binary required to verify compiled WallSel_SyncStyleTileAttr")
+        lib = load_lakesnes_lib(root=ROOT, cpu_cls=Cpu)
+        self.assertIsNotNone(lib, "LakeSnes C CPU library required")
+        with tempfile.TemporaryDirectory(prefix="oos-shrine-wp-") as tmp:
+            td = Path(tmp)
+            rom_path = td / "wp.sfc"
+            sym_path = td / "wp.sym"
+            asm_path = td / "main.asm"
+            rom_path.write_bytes(bytearray(0x280000))
+            asm_path.write_text(
+                'lorom\n'
+                'WallSel_RowRemapTable = $44F000\n'
+                'WallSel_SyncRemapTable = $44F010\n'
+                'WallSel_ExpandedPalTable = $44F020\n'
+                'WallSel_SyncStreamTable = $44F030\n'
+                'WallSel_DoorFrameStyleTable = $44F040\n'
+                'org $448000\n'
+                'incsrc "Dungeons/Data/wall_profiles/wall_profiles.asm"\n',
+                encoding="utf-8",
+            )
+            res = _run_asar(asar, asm_path, rom_path, sym_path)
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            syms = _parse_sym(sym_path)
+            fx = Fixture(lib, rom_path.read_bytes(), syms)
+            for i in range(0x100):
+                fx.put(0x7EFE00 + i, 0xAA)
+            fx.put(0x7E00A0, 0x9A)
+            fx.put(0x7E00A1, 0x00)
+            _run_call(fx, "WallSel_SyncStyleTileAttr", a=0x9A, m8=True, x8=True)
+            self.assertEqual(
+                fx.get(0x7EFE77),
+                0x00,
+                f"Expected $7EFE77 == $00 for Shrine room $009A, got 0x{fx.get(0x7EFE77):02X}",
+            )
+            self.assertEqual(fx.get(0x7EFE01), 0x01, "Expected wall char $7EFE01 to remain solid $01")
+
+    def test_shrine_spriteset_rule_safety(self) -> None:
+        # Spritesets 0x2C (eff 0x6C) and 0x32 (eff 0x72) use 0x92/0x91/0x95 in slots 0..2;
+        # RedBari (0x23) and BlueBari (0x24) use slot 0 0x92, WaterBug (0x81) uses slot 2 0x95,
+        # SeaUrchin (0xAE) and Keeper (0xB8) use slot 3 0xC9, CrystalSwitch (0x1E) uses slot 3 0xC5.
+        for sid, expected_slot, expected_sheet in (
+            (0x23, 0, 0x92),
+            (0x24, 0, 0x92),
+            (0x81, 2, 0x95),
+            (0xAE, 3, 0xC9),
+            (0xB8, 3, 0xC9),
+            (0x1E, 3, 0xC5),
+        ):
+            rule = compat.SPRITE_SHEET_RULES[sid]
+            self.assertEqual(rule["slot"], expected_slot)
+            self.assertIn(expected_sheet, rule["sheets"])
+
+
+class ShrineBuiltRomTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("OOS_TEST_ROM"), "Set OOS_TEST_ROM to verify a built Shrine ROM")
+    def test_built_rom_shrine_contracts(self) -> None:
+        rom_path = Path(os.environ["OOS_TEST_ROM"])
+        rom = rom_path.read_bytes()
+
+        # 1) Keeper 0xB8 !Statis bit ($40) set in ROM sprite property table ($0DB44C + $B8).
+        prop5 = rom[_snes_to_pc(SPRITE_PROPS5_SNES) + 0xB8]
+        self.assertNotEqual(prop5 & 0x40, 0, f"Built ROM $0DB44C+$B8 missing $40 (!Statis): 0x{prop5:02X}")
+
+        # 2) Global SpriteBlocksets $6C (ss 0x2C) and $72 (ss 0x32) unchanged.
+        self.assertEqual(compat.decode_sprite_blockset(rom, 0x6C), [0x92, 0x91, 0x95, 0xC5])
+        self.assertEqual(compat.decode_sprite_blockset(rom, 0x72), [0x92, 0x91, 0x95, 0xC9])
+
+        # 3) Shrine rooms 0x00CA..0x007A spritesets and exclusive usage of 0x2C / 0x32.
+        layout = RoomLayout.read(rom)
+        expected_ss = {0x00CA: 0x32, 0x00BA: 0x2C, 0x00AA: 0x2C, 0x009A: 0x32, 0x008A: 0x2C, 0x007A: 0x32}
+        for rid in range(layout.count):
+            rh = sic.read_room_header(rom, rid, layout)
+            if not rh:
+                continue
+            if rid in expected_ss:
+                self.assertEqual(rh["spriteset"], expected_ss[rid], f"Room 0x{rid:04X} wrong spriteset")
+            else:
+                self.assertNotIn(
+                    rh["spriteset"],
+                    (0x2C, 0x32),
+                    f"Non-Shrine room 0x{rid:04X} uses Shrine spriteset 0x{rh['spriteset']:02X}",
+                )
+
+        # 4) Zero Shrine sprite compat findings across 0x00CA..0x007A.
+        report = compat.scan_rom_sprite_compat(rom)
+        shrine_hex = {f"0x{r:04X}" for r in SHRINE_ROOMS}
+        shrine_mismatches = [m for m in report["dungeon_sheet_mismatches"] if m.get("room_id") in shrine_hex]
+        self.assertEqual(shrine_mismatches, [], f"Expected 0 Shrine mismatches, got: {shrine_mismatches}")
+
+        # 5) 0x00CA Carpet Trim (0x034) south doorway corridor (x=27..36, y=49..54) is clear via z3ed.
+        z3ed = shutil.which("z3ed")
+        self.assertIsNotNone(z3ed, "z3ed required for object extents check")
+        out = subprocess.run(
+            [z3ed, "dungeon-object-extents", "--room=0x00CA", f"--rom={rom_path}", "--format=json"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        objs = json.loads(out.stdout[out.stdout.find("{"):])["Dungeon Object Extents"]["objects"]
+        south_trims = [o for o in objs if o["id_hex"] == "0x034" and 49 <= o["y"] <= 54]
+        for o in south_trims:
+            x0, x1 = o["x"], o["x"] + o["w"] - 1
+            self.assertTrue(
+                x1 < 27 or x0 > 36,
+                f"0x00CA 0x034 object still overlaps south doorway x=27..36: {o}",
+            )
+
+        # 6) 0x00BA Small Key chest (0x24) is directly reachable without layer=1 water blocks (tag1=0).
+        rh_ba = sic.read_room_header(rom, 0x00BA, layout)
+        self.assertIsNotNone(rh_ba)
+        self.assertEqual(rh_ba["tag1"], 0, f"Expected 0x00BA tag1=0, got {rh_ba['tag1']}")
+
+        # 7) 0x00AA Big Key chest (0x32): tag1=50 and zero unkillable 0x26 Hardhat Beetles (4x Baris + 2x Moldorm).
+        rh_aa = sic.read_room_header(rom, 0x00AA, layout)
+        self.assertIsNotNone(rh_aa)
+        self.assertEqual(rh_aa["tag1"], 50, f"Expected 0x00AA tag1=50, got {rh_aa['tag1']}")
+        aa_spr_out = subprocess.run(
+            [z3ed, "dungeon-list-sprites", "--room=0x00AA", f"--rom={rom_path}", "--format=json"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        aa_sprs = json.loads(aa_spr_out.stdout[aa_spr_out.stdout.find("{"):])["Dungeon Room Sprites"]["sprites"]
+        self.assertEqual(
+            [s for s in aa_sprs if s["sprite_id"].lower() == "0x26"],
+            [],
+            f"Unkillable 0x26 Hardhat Beetles still present in 0x00AA: {aa_sprs}",
+        )
+        self.assertEqual(len([s for s in aa_sprs if s["sprite_id"].lower() in ("0x23", "0x24")]), 4)
+
+        # 8) 0x008A alternating peg puzzle fixed: PegSwitch relocated to Middle Island (15,14) and y=21 pegs Orange (0x0FD3).
+        spr8a_out = subprocess.run(
+            [z3ed, "dungeon-list-sprites", "--room=0x008A", f"--rom={rom_path}", "--format=json"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        spr8a = json.loads(spr8a_out.stdout[spr8a_out.stdout.find("{"):])["Dungeon Room Sprites"]["sprites"]
+        peg_coords = {(s["x"], s["y"]) for s in spr8a if s["sprite_id"].lower() == "0x1e"}
+        self.assertIn((3, 11), peg_coords)
+        self.assertIn((15, 14), peg_coords)
+        self.assertNotIn((24, 14), peg_coords)
+
+        obj8a_out = subprocess.run(
+            [z3ed, "dungeon-list-objects", "--room=0x008A", f"--rom={rom_path}", "--format=json"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        obj8a = json.loads(obj8a_out.stdout[obj8a_out.stdout.find("{"):])["Dungeon Room Objects"]["objects"]
+        y21_pegs = {(o["x"], o["y"]): o["id_hex"].upper() for o in obj8a if o["y"] == 21 and o["x"] in (13, 41) and o["id_hex"].upper() in ("0X0FD2", "0X0FD3")}
+        self.assertEqual(y21_pegs, {(13, 21): "0X0FD3", (41, 21): "0X0FD3"})
+
+        # 9) 0x00CA Compass (0x25) chest (31,41) is accessible without Kill-All gate against unreachable 0x81/0xAE (tag2=0).
+        rh_ca = sic.read_room_header(rom, 0x00CA, layout)
+        self.assertIsNotNone(rh_ca)
+        self.assertEqual(rh_ca["tag2"], 0, f"Expected 0x00CA tag2=0, got {rh_ca['tag2']}")
+
+
+if __name__ == "__main__":
+    unittest.main()
