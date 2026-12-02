@@ -7,12 +7,19 @@ channel_root="${OOS_YAZE_HOME:-$HOME/.local/yaze}"
 release="$prefix/share/oracle-render/releases/$(git -C "$scripts" rev-parse HEAD)"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/oracle-render.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-mkdir -p "$stage/Scripts/Tools" "$stage/Scripts/QA" "$prefix/bin" "$(dirname "$release")"
-install -m 755 "$scripts/Tools/oracle_render.py" "$stage/Scripts/Tools/"
-install -m 755 "$scripts/QA/qualify_render_channel.py" "$stage/Scripts/QA/"
+mkdir -p "$prefix/bin" "$(dirname "$release")"
+files=(
+  Tools/oracle_render.py Tools/overworld_region_board.py Tools/scene_intent_common.py
+  Rooms/render_review_sheet.py QA/qualify_render_channel.py Generate/dungeon_room_layout.py
+  Build/check_overworld_seams.py Build/check_tile16_pins.py Build/lyra_native_loaders.py
+  Build/native_overworld_authoring_metadata.py
+)
+for file in "${files[@]}"; do
+  mkdir -p "$stage/Scripts/$(dirname "$file")"
+  install -m 755 "$scripts/$file" "$stage/Scripts/$file"
+done
 if [[ -d "$release" ]]; then
-  cmp "$stage/Scripts/Tools/oracle_render.py" "$release/Scripts/Tools/oracle_render.py"
-  cmp "$stage/Scripts/QA/qualify_render_channel.py" "$release/Scripts/QA/qualify_render_channel.py"
+  for file in "${files[@]}"; do cmp "$stage/Scripts/$file" "$release/Scripts/$file"; done
 else
   mv "$stage" "$release"
 fi

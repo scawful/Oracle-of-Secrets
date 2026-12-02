@@ -193,8 +193,16 @@ def native_rom(rom):
 
 
 def main():
+    exporters = {"region-board": "Tools/overworld_region_board.py",
+                 "room-review": "Rooms/render_review_sheet.py"}
+    if len(sys.argv) > 1 and sys.argv[1] in exporters:
+        name, *flags = sys.argv[1:]
+        script = Path(__file__).resolve().parents[1] / exporters[name]
+        if name == "region-board" and not any(arg == "--rom" or arg.startswith("--rom=") for arg in flags):
+            flags.append(f"--rom={BUNDLE / 'rom'}")
+        os.execv(sys.executable, [sys.executable, str(script), *flags])
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("command", choices=[*CAPABILITIES, "sprite-render", "status", "check-index", "which"])
+    parser.add_argument("command", choices=[*CAPABILITIES, *exporters, "sprite-render", "status", "check-index", "which"])
     parser.add_argument("--rom", type=Path, default=BUNDLE / "rom")
     parser.add_argument("--project-context", type=Path)
     parser.add_argument("--z3ed", type=Path)

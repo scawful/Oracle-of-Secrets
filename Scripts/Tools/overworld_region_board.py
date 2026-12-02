@@ -353,6 +353,9 @@ def build_region_board(
 ) -> tuple[Image.Image, dict[str, Any]]:
     """Render side-by-side collaborative region board image + structured metadata."""
     rom = sic.load_rom_bytes(rom_path)
+    if use_z3ed and oracle_render.native_rom(rom_path):
+        project_context, cfg = oracle_render.matched_project(rom_path, project_context)
+        root = (project_context.parent / cfg.get("files", "code_folder")).resolve(strict=True)
     ctx = cos.OverworldContext(rom, root=root)
     rom_sha = hashlib.sha256(rom).hexdigest()[:12]
 
