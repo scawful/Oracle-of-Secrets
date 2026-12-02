@@ -946,11 +946,13 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
     words_classes["063"] = reg_wall_block(lw, 4, lambda r, c: 0x00 if c == 3 else (0x2A if c == 2 else 0x01), col_major=False)
     words_classes["064"] = reg_wall_block(le, 4, lambda r, c: 0x00 if c == 0 else (0x2A if c == 1 else 0x01), col_major=False)
 
-    # Solid exterior fill ($034, $071)
-    solid = [[4] * 8 for _ in range(8)]
-    solid_w = alloc.alloc_tile(solid, 5, "wall", (1, 3, 2), tile_type=0x01)
-    words_classes["034"] = [solid_w]
-    words_classes["071"] = [solid_w]
+    # Tail Palace keeps the native square border of the horizontal and vertical carpet trim.
+    trim = [[4] * 8 for _ in range(8)]
+    if spec.kit_id == "d2_tail_palace":
+        trim = mck.load_rom_sheet_3bpp(rom, spec.slot_sources[5])[0x33]
+    trim_word = alloc.alloc_tile(trim, 5, "wall", (1, 3, 2), tile_type=0x01)
+    words_classes["034"] = [trim_word]
+    words_classes["071"] = [trim_word]
 
     # Seamless 4x4 outer & inner corners ($100..$10F)
     # _wall_motifs yields [NW=(F,F), SW=(F,T), NE=(T,F), SE=(T,T)]
@@ -1072,7 +1074,8 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
         lz2_path = KITS_DIR / lz2_name
         txt_path.write_text(mck.tiles_to_txt(tiles), encoding="utf-8")
         raw_3bpp = mck.tiles_to_3bpp_bytes(tiles)
-        comp = lz2.compress(raw_3bpp)
+        compact_stream = spec.kit_id == "d2_tail_palace" and slot == 1
+        comp = (lz2.compress_optimal if compact_stream else lz2.compress)(raw_3bpp)
         lz2_path.write_bytes(comp)
         lz2_total_bytes += len(comp)
         sheets_meta.append({
@@ -1081,6 +1084,7 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
             "remap_from": f"0x{spec.slot_sources[slot]:02X}",
             "copy_of": f"0x{spec.slot_sources[slot]:02X}",
             "source": txt_name,
+            **({"compact_stream": True} if compact_stream else {}),
             "decoded_sha256": hashlib.sha256(raw_3bpp).hexdigest(),
         })
 

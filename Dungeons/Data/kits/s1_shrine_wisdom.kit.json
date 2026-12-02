@@ -34,7 +34,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "s1_shrine_wisdom.slot1.txt",
-   "decoded_sha256": "290e759c0ae33e7c9290ee05e95bafa8e6b1093f5689f3e2aa08c69a6eb3a6cf"
+   "decoded_sha256": "3e8c842eaa275f7bc2792a77922ccea7aebc0d2f49d9d6e5a8af04a4b6ede2d6"
   },
   {
    "slot": 3,

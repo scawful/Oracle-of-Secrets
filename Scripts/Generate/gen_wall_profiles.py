@@ -1878,7 +1878,8 @@ def kit_streams() -> dict[Path, bytes]:
                 sheet_codec.text_to_grid((KITS_DIR / s["source"]).read_text())))
             if hashlib.sha256(raw).hexdigest() != s["decoded_sha256"]:
                 raise SystemExit(f"{s['source']}: decoded sheet does not match decoded_sha256")
-            comp = bytes(lz2.compress(raw))
+            compressor = lz2.compress_optimal if s.get("compact_stream") else lz2.compress
+            comp = bytes(compressor(raw))
             dec, used = lz2.decompress(comp)
             if dec != raw or used != len(comp):
                 raise SystemExit(f"{s['source']}: lz2 round trip failed")

@@ -453,68 +453,6 @@ def _corner_tile_type(cid: str, row: int, col: int, east: bool, south: bool) -> 
     return 0x00 if (r_lip or c_lip if is_inner else r_lip and c_lip) else 0x01
 
 
-def _opt_lz2_compress(data: bytes) -> bytes:
-    """Exact shortest-path DP LC-LZ2 compressor (round-trips through lz2.decompress)."""
-    n = len(data)
-    inf = 10**9
-    edges: list[list[tuple[int, bytes]]] = [[] for _ in range(n)]
-    for i in range(n):
-        ln = 1
-        while i + ln < n and ln < 1024 and data[i + ln] == data[i]:
-            ln += 1
-        for s in range(2, ln + 1):
-            edges[i].append((s, lz2._hdr(1, s) + bytes([data[i]])))
-        if i + 1 < n:
-            ln = 2
-            while i + ln < n and ln < 1024 and data[i + ln] == data[i + (ln & 1)]:
-                ln += 1
-            for s in range(3, ln + 1):
-                edges[i].append((s, lz2._hdr(2, s) + data[i:i + 2]))
-        ln = 1
-        while i + ln < n and ln < 1024 and data[i + ln] == (data[i] + ln) & 0xFF:
-            ln += 1
-        for s in range(2, ln + 1):
-            edges[i].append((s, lz2._hdr(3, s) + bytes([data[i]])))
-        best_at_len: dict[int, int] = {}
-        for j in range(i):
-            if data[j] == data[i]:
-                ln = 1
-                while i + ln < n and ln < 1024 and data[j + ln] == data[i + ln]:
-                    ln += 1
-                for s in range(3, ln + 1):
-                    if s not in best_at_len:
-                        best_at_len[s] = j
-        for s, j in best_at_len.items():
-            edges[i].append((s, lz2._hdr(4, s) + bytes([j & 0xFF, j >> 8])))
-    dp = [inf] * (n + 1)
-    choice: list[tuple[int, bytes] | None] = [None] * (n + 1)
-    dp[n] = 1  # $FF terminator
-    for i in range(n - 1, -1, -1):
-        for ln, tok in edges[i]:
-            cost = len(tok) + dp[i + ln]
-            if cost < dp[i]:
-                dp[i] = cost
-                choice[i] = (i + ln, tok)
-        for k in range(i + 1, min(n, i + 1024) + 1):
-            hdr = lz2._hdr(0, k - i)
-            cost = len(hdr) + (k - i) + dp[k]
-            if cost < dp[i]:
-                dp[i] = cost
-                choice[i] = (k, hdr + data[i:k])
-    out = bytearray()
-    pos = 0
-    while pos < n:
-        step = choice[pos]
-        assert step is not None
-        nxt, tok = step
-        out += tok
-        pos = nxt
-    out.append(0xFF)
-    res = bytes(out)
-    assert lz2.decompress(res)[0] == data, "opt LZ2 round-trip failed"
-    return res
-
-
 def _compact_lower_ledges(wn: TileGrid, ws: TileGrid, ww: TileGrid, we: TileGrid) -> tuple[TileGrid, TileGrid, TileGrid, TileGrid]:
     """Derive 4-tile lower ledges reusing upper inner tiles so Pal 4 handles shading cleanly."""
     full_ln, full_ls, full_lw, full_le = w1._build_lower_ledges(wn, ws, ww, we)
@@ -535,6 +473,7 @@ def _build_walls_for_kit(
     include_lower_and_diags: bool = True,
     include_lower_diags: bool = True,
     trim_tile_type: int = 0x01,
+    trim_tile: Tile8 | None = None,
 ) -> dict[str, list[str]]:
     ln, ls, lw, le = _compact_lower_ledges(wn, ws, ww, we)
     floor_tile = [[3] * 8 for _ in range(8)]
@@ -563,9 +502,10 @@ def _build_walls_for_kit(
 
     # 034/071 are vanilla carpet trim: floor in rooms that use it as a dais rim (D3 $56
     # Meadow Blade chest), so kits with such rooms pass trim_tile_type=0x00.
-    solid_w = alloc.alloc_tile([[4] * 8 for _ in range(8)], 5, "wall", wall_slots, tile_type=trim_tile_type, allowed_chars=allowed_wall_chars)
-    words["034"] = [solid_w]
-    words["071"] = [solid_w]
+    trim = trim_tile if trim_tile is not None else [[4] * 8 for _ in range(8)]
+    trim_word = alloc.alloc_tile(trim, 5, "wall", wall_slots, tile_type=trim_tile_type, allowed_chars=allowed_wall_chars)
+    words["034"] = [trim_word]
+    words["071"] = [trim_word]
 
     # Upper 4x4 outer & inner corners (100..107)
     _emit_corner_group(alloc, words, [
@@ -711,7 +651,7 @@ def _write_kit_files(
             lz2_name = f"{kit_id}.slot{slot}.lz2"
             (KITS_DIR / txt_name).write_text(mck.tiles_to_txt(tiles), encoding="utf-8")
             raw_3bpp = mck.tiles_to_3bpp_bytes(tiles)
-            comp = _opt_lz2_compress(raw_3bpp)
+            comp = lz2.compress_optimal(raw_3bpp)
             (KITS_DIR / lz2_name).write_bytes(comp)
             lz2_bytes += len(comp)
             sheets_meta.append({
@@ -1251,7 +1191,10 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     s1_ww = w1._crop_md01(md01, 224, 0, 4, 2, w1.MD01_WALL_RGB, clean_moss=False)
     s1_we = w1._crop_md01(md01, 192, 0, 4, 2, w1.MD01_WALL_RGB, clean_moss=False)
     # Walls/corners/diags strictly in high-half Slots 1 & 3; Pal-2 DFR1 doors (Pal 2 LO == HI) prefer Slot 6 then 3/1/5
-    s1_words = _build_walls_for_kit(s1_alloc, s1_wn, s1_ws, s1_ww, s1_we, (1, 3), floor_pal_idx=3)
+    s1_words = _build_walls_for_kit(
+        s1_alloc, s1_wn, s1_ws, s1_ww, s1_we, (1, 3), floor_pal_idx=3,
+        trim_tile=mck.load_rom_sheet_3bpp(rom, s1_slots[5])[0x33],
+    )
     # S1/S2 south exits (0CA, 083, 084) keep master's native ornate fancy exit (obj2656):
     # no Grandexit_S stamp, and the pools above leave its chars untouched.
     shrine_skip = {"Sealed_N", "Sealed_S", "Blasted_N", "Blasted_S"}
@@ -1323,7 +1266,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
         ("s1_shrine_wisdom", s1_alloc),
         ("shrine_power_lava", s2_alloc),
     ):
-        comp_sz = sum(len(_opt_lz2_compress(mck.tiles_to_3bpp_bytes(t))) for t in al.sheets.values())
+        comp_sz = sum(len(lz2.compress_optimal(mck.tiles_to_3bpp_bytes(t))) for t in al.sheets.values())
         print(
             f"[{name}] alloc={len(al.allocated_chars)} "
             f"rem={ {s: len(p) for s, p in al.slot_pools.items()} } est_lz2={comp_sz} B"

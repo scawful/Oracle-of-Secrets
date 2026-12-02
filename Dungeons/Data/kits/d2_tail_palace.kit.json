@@ -44,7 +44,8 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "d2_tail_palace.slot1.txt",
-   "decoded_sha256": "850e9f27862f41562bbe0f79637f3d9313f35aa8fb4feb8e0cff094d54a0082b"
+   "compact_stream": true,
+   "decoded_sha256": "8ad49f923db0d0dd1ac138dd6ab130f89d9b99316b2d029d9bb451e6e8c1c7e1"
   },
   {
    "slot": 2,
