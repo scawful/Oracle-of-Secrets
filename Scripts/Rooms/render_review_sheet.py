@@ -22,21 +22,10 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 
-def find_default_z3ed() -> Path | None:
-    """Locate z3ed via $YAZE_Z3ED, PATH, or ~/.local/bin/z3ed."""
-    env_z3ed = os.environ.get("YAZE_Z3ED")
-    if env_z3ed:
-        return Path(env_z3ed)
-    which_z3ed = shutil.which("z3ed")
-    if which_z3ed:
-        return Path(which_z3ed)
-    local_bin = Path.home() / ".local" / "bin" / "z3ed"
-    if local_bin.is_file() and os.access(local_bin, os.X_OK):
-        return local_bin
-    return None
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+import oracle_render
 
 
-DEFAULT_Z3ED = find_default_z3ed()
 ROLES = ("lower", "upper", "mouth", "arrival")
 ROLE_COLORS = {"lower": (40, 120, 255), "upper": (255, 140, 0),
                "mouth": (230, 30, 200), "arrival": (0, 200, 90)}
@@ -53,23 +42,18 @@ class ReviewError(RuntimeError):
     pass
 
 
+def find_default_z3ed() -> Path | None:
+    try:
+        return oracle_render.resolve_tool(os.getenv("YAZE_Z3ED"))
+    except FileNotFoundError:
+        return None
+
+
 def resolve_z3ed(explicit: str | Path | None) -> Path:
-    """Resolve z3ed binary or raise ReviewError with guidance."""
-    if explicit:
-        candidate = Path(explicit)
-        if candidate.is_file():
-            return candidate
-        resolved = shutil.which(str(explicit))
-        if resolved:
-            return Path(resolved)
-        raise ReviewError(f"z3ed executable not found: {explicit}")
-    found = find_default_z3ed()
-    if found is None or not found.is_file():
-        raise ReviewError(
-            "z3ed executable not found on PATH or at ~/.local/bin/z3ed; "
-            "pass --z3ed or set YAZE_Z3ED"
-        )
-    return found
+    try:
+        return oracle_render.resolve_tool(explicit or os.getenv("YAZE_Z3ED"))
+    except (OSError, ValueError) as exc:
+        raise ReviewError(str(exc)) from exc
 
 
 def sha256(path: Path) -> str:
@@ -326,6 +310,10 @@ def build(args: argparse.Namespace) -> dict:
     z3ed = resolve_z3ed(args.z3ed) if needs_z3ed else None
     if needs_z3ed:
         manifest["z3ed"] = {"path": str(z3ed), "sha256": sha256(z3ed)}
+    if needs_z3ed and oracle_render.native_rom(args.rom):
+        descriptor, _ = oracle_render.matched_project(args.rom, args.project_context)
+        args.project_context = str(descriptor)
+        oracle_render.check_capabilities(z3ed, "dungeon-render")
     if args.project_context:
         manifest["project_context"] = {"path": args.project_context,
                                        "sha256": sha256(Path(args.project_context))}
@@ -344,8 +332,11 @@ def build(args: argparse.Namespace) -> dict:
 
     def z_render(rom: str, name: str, use_entrance: bool) -> tuple[Image.Image, dict]:
         png = out / f"{name}.png"
+        render_context = pc
+        if name == "before" and oracle_render.native_rom(rom):
+            render_context, _ = oracle_render.matched_project(rom, args.before_project_context)
         info = render(z3ed, Path(rom), room, png, entrance=entrance if use_entrance else None,
-                      entrance_room=ent_room, project_context=pc)
+                      entrance_room=ent_room, project_context=render_context)
         return Image.open(png).convert("RGB"), info
 
     def given(png: str, tiles: str | None) -> tuple[Image.Image, dict, dict | None]:
@@ -485,6 +476,7 @@ def main(argv: list[str] | None = None) -> int:
                    "other room -> --graphics-entrance")
     p.add_argument("--after-png"), p.add_argument("--after-tiles")
     p.add_argument("--before-png"), p.add_argument("--before-tiles")
+    p.add_argument("--before-project-context", help="descriptor matched to --before-rom")
     p.add_argument("--before-rom", help="render BEFORE from this ROM with the same entrance")
     p.add_argument("--before-header", action="store_true",
                    help="BEFORE = same ROM rendered with header/default graphics (wrong-graphics control)")

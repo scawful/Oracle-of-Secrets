@@ -19,7 +19,7 @@ from package_beta_bps import run_isolated_rev5_build
 
 BUILD_ENV_KEYS = (
     "PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE",
-    "ASAR_BIN", "OOS_Z3ED_BIN",
+    "ASAR_BIN", "OOS_Z3ED_BIN", "OOS_YAZE_CHANNEL", "OOS_YAZE_HOME",
 )
 
 

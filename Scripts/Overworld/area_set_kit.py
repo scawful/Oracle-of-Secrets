@@ -553,11 +553,12 @@ def render_kit_plates(
     ctx: cos.OverworldContext,
     kit: dict[str, Any],
     out_dir: Path,
+    project_context: Path | None = None,
 ) -> tuple[Path, Path]:
     """Render pixel-accurate 2x Tile16 Atlas and Stamp Reference Plates via z3ed overworld-render."""
     slug = kit["slug"]
     maps: list[int] = kit["area_set"]["maps"]
-    screen_imgs = orb.render_grid_screens(rom_path, ctx, [maps], cell_px=512, use_z3ed=True)
+    screen_imgs = orb.render_grid_screens(rom_path, ctx, [maps], cell_px=512, use_z3ed=True, project_context=project_context)
 
     font_title = orb._load_font(16)
     font_sub = orb._load_font(11)
@@ -1172,7 +1173,7 @@ def _cmd_extract(args: argparse.Namespace) -> int:
     print(f"Wrote {kit_json} ({kit['summary']['distinct_tile16_total']} tiles, {kit['summary']['adjacency_pair_count']} legal pairs, {len(kit['stamps'])} stamps)")
 
     if args.render_plates:
-        atlas_p, stamps_p = render_kit_plates(rom_path, ctx, kit, out_dir)
+        atlas_p, stamps_p = render_kit_plates(rom_path, ctx, kit, out_dir, args.project_context)
         print(f"Rendered {atlas_p} and {stamps_p}")
     return 0
 
@@ -1278,6 +1279,7 @@ def build_parser() -> argparse.ArgumentParser:
     pe.add_argument("--rom", required=True)
     pe.add_argument("--set", required=True)
     pe.add_argument("--out-dir", required=True)
+    pe.add_argument("--project-context", type=Path, help="Descriptor matched to a scratch Oracle ROM")
     pe.add_argument("--render-plates", action="store_true")
     pe.set_defaults(func=_cmd_extract)
 

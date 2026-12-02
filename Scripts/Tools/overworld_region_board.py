@@ -44,6 +44,7 @@ for _rel in ("Scripts/Build", "Scripts/Tools"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import oracle_render
 import check_overworld_seams as cos  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
 
@@ -207,6 +208,10 @@ def render_grid_screens(
         project_context = rom_path.with_name("project.yaze")
     if project_context is None and ctx.native_tables:
         raise ValueError("Native Oracle terrain requires a matching --project-context to resolve graphics and palettes.")
+    if ctx.native_tables:
+        project_context, cfg = oracle_render.matched_project(rom_path, project_context)
+        oracle_render.check_overworld_binding(project_context, cfg)
+        oracle_render.check_capabilities(resolved_z3ed, "overworld-render")
     context_args = [f"--project-context={project_context.resolve(strict=True)}"] if project_context else []
     parents: dict[int, list[int]] = {}
     for m in unique_maps:
@@ -230,6 +235,8 @@ def render_grid_screens(
             label, cols, rows = footprints[size]
             expected_pages = [parent + y * 8 + x for y in range(rows) for x in range(cols)]
             info = json.loads(proc.stdout)
+            if info.get("warnings"):
+                raise ValueError(f"z3ed parent ${parent:02X}: {info['warnings']}")
             with Image.open(png) as image:
                 expected_size = (512 * cols, 512 * rows)
                 if (image.size != expected_size or (info["width"], info["height"]) != expected_size
@@ -356,6 +363,12 @@ def build_region_board(
     tile_px = cell_px / 32.0
     sub_px = tile_px / 2.0
 
+    if use_z3ed:
+        z3ed_bin = oracle_render.resolve_tool(z3ed_bin)
+        if project_context is None and rom_path.name == "rom" and rom_path.parent.suffix == ".yazeproj":
+            project_context = rom_path.with_name("project.yaze")
+    else:
+        title += " (diagnostic Python preview)"
     screens = render_grid_screens(
         rom_path, ctx, grid_ids, cell_px=cell_px, use_z3ed=use_z3ed, z3ed_bin=z3ed_bin,
         project_context=project_context, area_overlay=area_overlay,
@@ -770,6 +783,10 @@ def build_region_board(
         "rom": str(rom_path),
         "rom_sha256_prefix": rom_sha,
         "terrain_renderer": "z3ed" if use_z3ed else "python-preview",
+        "z3ed": str(z3ed_bin) if use_z3ed else None,
+        "z3ed_sha256": oracle_render.digest(z3ed_bin) if use_z3ed else None,
+        "project_context": str(project_context.resolve()) if project_context and use_z3ed else None,
+        "project_sha256": oracle_render.digest(project_context) if project_context and use_z3ed else None,
         "subscreen_layers": use_z3ed and area_overlay,
         "grid": [[f"0x{m:02X}" for m in row] for row in grid_ids],
         "image_size": list(board.size),

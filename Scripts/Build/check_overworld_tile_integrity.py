@@ -1112,40 +1112,11 @@ def render_collision_overlay_sheet(
     f_hdr = load_font(15, bold=True)
     f_lbl = load_font(12, bold=False)
 
-    rendered: dict[int, Image.Image] = {}
-    with tempfile.TemporaryDirectory(prefix="oos_col_proof_") as td:
-        tdir = Path(td)
-        # Render Wide $84+$85 together if present
-        remaining = list(map_ids)
-        if 0x84 in remaining and 0x85 in remaining:
-            p84 = tdir / "map_84_wide.png"
-            subprocess.run(
-                [
-                    str(z3ed_bin), "overworld-render", f"--rom={rom_path}",
-                    f"--project-context={project_context}", "--screen=0x84",
-                    f"--out={p84}", "--quiet",
-                ],
-                check=True,
-                capture_output=True,
-            )
-            w_im = Image.open(p84).convert("RGBA")
-            rendered[0x84] = w_im.crop((0, 0, 512, 512))
-            rendered[0x85] = w_im.crop((512, 0, 1024, 512))
-            remaining = [m for m in remaining if m not in (0x84, 0x85)]
-
-        for m in remaining:
-            pm = tdir / f"map_{m:02X}.png"
-            subprocess.run(
-                [
-                    str(z3ed_bin), "overworld-render", f"--rom={rom_path}",
-                    f"--project-context={project_context}", f"--screen=0x{m:02X}",
-                    f"--out={pm}", "--quiet",
-                ],
-                check=True,
-                capture_output=True,
-            )
-            im = Image.open(pm).convert("RGBA")
-            rendered[m] = im.crop((0, 0, 512, 512))
+    import overworld_region_board as board
+    rendered = board.render_grid_screens(
+        rom_path, auditor.ctx, [map_ids], cell_px=512,
+        z3ed_bin=z3ed_bin, project_context=project_context,
+    )
 
     # Build overlaid 512x512 tiles
     overlaid: dict[int, Image.Image] = {}
@@ -1335,7 +1306,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--strict-warnings", action="store_true", help="Exit non-zero if any warnings are emitted")
     ap.add_argument("--render-collision-overlay", type=Path, default=None, help="Optional PNG output for color-coded collision-over-graphics board")
     ap.add_argument("--before-rom", type=Path, default=None, help="Optional unfixed ROM for zoomed Before/After callout on overlay sheet")
-    ap.add_argument("--z3ed", type=Path, default=Path("/Users/scawful/.local/bin/z3ed"), help="Path to z3ed binary for --render-collision-overlay")
+    ap.add_argument("--z3ed", type=Path, default=None, help="Path to z3ed binary for --render-collision-overlay")
     ap.add_argument("--project-context", type=Path, default=None, help="Path to .yaze project context for Bank $45 z3ed rendering")
     args = ap.parse_args(argv)
 
@@ -1352,8 +1323,6 @@ def main(argv: list[str] | None = None) -> int:
     report = auditor.audit_maps(map_ids)
 
     if args.render_collision_overlay is not None:
-        if args.project_context is None:
-            ap.error("--project-context is required with --render-collision-overlay")
         render_collision_overlay_sheet(
             args.rom,
             auditor,

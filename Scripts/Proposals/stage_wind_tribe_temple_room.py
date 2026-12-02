@@ -169,23 +169,9 @@ def write_snes24(buf: bytearray, off: int, snes: int) -> None:
 
 
 def find_z3ed_bin(explicit: str | None = None) -> Path:
-    candidates: list[Path] = []
-    if explicit:
-        candidates.append(Path(explicit))
-    env_bin = os.environ.get("Z3ED_BIN")
-    if env_bin:
-        candidates.append(Path(env_bin))
-    candidates.extend([
-        Path("/Users/scawful/.local/bin/z3ed"),
-        Path("/usr/local/bin/z3ed"),
-    ])
-    which = shutil.which("z3ed")
-    if which:
-        candidates.append(Path(which))
-    for c in candidates:
-        if c.is_file() and os.access(c, os.X_OK):
-            return c
-    raise FileNotFoundError("Could not find executable z3ed binary")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+    import oracle_render
+    return oracle_render.resolve_tool(explicit or os.getenv("OOS_Z3ED_BIN") or os.getenv("Z3ED_BIN"))
 
 
 def assert_not_protected_path(path: Path) -> None:

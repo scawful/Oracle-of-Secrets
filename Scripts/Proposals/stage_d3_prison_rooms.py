@@ -142,23 +142,9 @@ def assert_safe_out_path(path: Path, *, allow_live_rom: bool) -> None:
 
 
 def find_z3ed(explicit: str | None) -> str:
-    if explicit:
-        return explicit
-    env = os.environ.get("OOS_Z3ED_BIN") or os.environ.get("Z3ED_BIN")
-    if env:
-        return env
-    oracle_app = Path.home() / ".yaze/oracle/yaze.app"
-    if oracle_app.is_dir():
-        paired_cli = oracle_app.resolve().parent / "z3ed"
-        if os.access(paired_cli, os.X_OK) and paired_cli.is_file():
-            return str(paired_cli)
-    local_bin = Path.home() / ".local/bin/z3ed"
-    if local_bin.is_file():
-        return str(local_bin)
-    found = shutil.which("z3ed")
-    if not found:
-        raise FileNotFoundError("Could not locate z3ed binary")
-    return found
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+    import oracle_render
+    return str(oracle_render.resolve_tool(explicit or os.getenv("OOS_Z3ED_BIN") or os.getenv("Z3ED_BIN")))
 
 
 def run_z3ed_json(z3ed: str, args: list[str]) -> dict[str, Any]:

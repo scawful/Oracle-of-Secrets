@@ -95,22 +95,9 @@ GOTHIC_UNIFY_AREAS: tuple[tuple[int, int, int, int], ...] = (
 
 
 def find_z3ed() -> str:
-    env = os.environ.get("OOS_Z3ED_BIN", "").strip()
-    if env and Path(env).is_file():
-        return env
-    res = subprocess.run(
-        ["bash", "-c", f'source "{ROOT / "Scripts/Build/z3ed_locator.sh"}" && oos_find_z3ed "{ROOT}"'],
-        capture_output=True, text=True, check=False,
-    )
-    cand = res.stdout.strip().splitlines()[-1].strip() if res.stdout.strip() else ""
-    if cand and Path(cand).is_file():
-        return cand
-    for p in sorted(Path("/Users/scawful/.yaze/qualified").glob("*/z3ed")):
-        return str(p)
-    found = shutil.which("z3ed")
-    if found:
-        return found
-    raise FileNotFoundError("z3ed binary not found (set OOS_Z3ED_BIN or install qualified z3ed)")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+    import oracle_render
+    return str(oracle_render.resolve_tool(None))
 
 
 def validate_safe_output(target: Path) -> Path:
