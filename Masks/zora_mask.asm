@@ -612,6 +612,13 @@ pullpc
   ; Check if the player is actually diving
   LDA !ZoraDiving : BEQ .return_default
 
+  ; Keep Zora dive intact on $012B shutter/doorway tiles ($80..$FF) so Link can
+  ; bump the closed gate or walk through the open pos-7 shutter without ejecting.
+  LDA.b $A1 : CMP.b #$01 : BNE .not_12b_door
+  LDA.b $A0 : CMP.b #$2B : BNE .not_12b_door
+  LDA $0114 : CMP.b #$80 : BCS .return_default
+.not_12b_door
+
   ; Check precise tile types for interaction
   LDA $0114 : CMP #$85 : BEQ .player_is_falling
               CMP #$09 : BEQ .player_is_falling

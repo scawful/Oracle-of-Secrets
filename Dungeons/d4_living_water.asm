@@ -375,28 +375,42 @@ D4Rotunda_Tick:
   JMP .done
 
 .valve
-  ; Keep the underwater blend ($9A=$72) and slow walk ($5E=$08) after $11=$15 reloads
+  ; Keep the underwater blend ($9A=$72) and slow walk ($5E=$08)
   LDA.b #$72 : STA.b $9A
   LDA.b #$08 : STA.b $5E
-  LDA.b $F6 : AND.b #$80 : BEQ .done
+  LDA.b $F6 : AND.b #$80 : BEQ .sync_shutter
   REP #$20
-  ; Drain valve bbox tile8 (27,23)..(35,32)
-  LDA.b $00 : CMP.w #$00D8 : BCC .done16 : CMP.w #$0120 : BCS .done16
-  LDA.b $02 : CMP.w #$00B8 : BCC .done16 : CMP.w #$0104 : BCS .done16
+  ; Drain valve bbox tile8 (27,18)..(35,27) around pedestal at (30,19)
+  LDA.b $00 : CMP.w #$00D8 : BCC .sync_shutter16 : CMP.w #$0120 : BCS .sync_shutter16
+  LDA.b $02 : CMP.w #$0090 : BCC .sync_shutter16 : CMP.w #$00E0 : BCS .sync_shutter16
   SEP #$20
   LDA.l WaterGateStates : EOR.b #!D4Water_Plug36Drained : STA.l WaterGateStates
   LDA.b #$25 : STA.w $012F            ; SFX3.25 pressure switch
   LDA.b #$38 : STA.w $012E
-  REP #$30
-  LDA.b $A0 : ASL : TAX
-  LDA.w $0402 : LSR #4 : PHA
-  LDA.w $0400 : AND.w #$F000 : ORA.w $0408
-  ORA $01,S : JSL OOSR2_WriteRoomFlags
-  PLA
-  LDA.b $A0 : STA.b $A2
+  BRA .sync_shutter
+
+.sync_shutter16
   SEP #$20
-  STZ.b $B0 : STZ.w $0200
-  LDA.b #$15 : STA.b $11
+.sync_shutter
+  ; Option B1: persistently sync $012B pos 7 0x18 shutter (door 0 -> $8000 in $068C)
+  ; with WaterGateStates & !D4Water_Plug36Drained via OperateShutterDoors ($11=$05).
+  LDA.l WaterGateStates : AND.b #!D4Water_Plug36Drained : BEQ .want_closed
+  REP #$20
+  LDA.w $068C : AND.w #$8000 : BNE .done16
+  STZ.w $0468
+  STZ.w $068E
+  STZ.w $0690
+  SEP #$20
+  LDA.b #$05 : STA.b $11
+  BRA .done
+.want_closed
+  REP #$20
+  LDA.w $068C : AND.w #$8000 : BEQ .done16
+  LDA.w #$0001 : STA.w $0468
+  STZ.w $068E
+  STZ.w $0690
+  SEP #$20
+  LDA.b #$05 : STA.b $11
   BRA .done
 
 .done16

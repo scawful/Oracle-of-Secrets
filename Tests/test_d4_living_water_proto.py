@@ -731,6 +731,105 @@ class D4LivingWaterProtoCompiledTest(unittest.TestCase):
         finally:
             f.close()
 
+    def test_rotunda_room12b_option_b1_shutter_sync(self) -> None:
+        f = self._fresh()
+        try:
+            f.put(0x1B, 1)
+            f.put(0x10, 7)
+            f.put(0x11, 0)
+            f.word(0x02E4, 0)
+            f.word(0x0FFC, 0)
+            f.word(0xA0, 0x012B)
+            f.put(0x0AAB, 1)
+            f.word(0x22, 0x00F0)  # probe x=$00F8 in valve bbox
+            f.word(0x20, 0x00C0)  # probe y=$00CC in valve bbox
+
+            # 1. Drained bit clear & shutter closed ($068C=0): stays closed ($11=0), sets underwater FX
+            f.put(0x7EF411, 0x00)
+            f.word(0x068C, 0x0000)
+            f.word(0x0468, 0x0001)
+            f.put(0xF6, 0x00)
+            f.call("D4Rotunda_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x11), 0x00)
+            self.assertEqual(f.get(0x9A), 0x72)
+            self.assertEqual(f.get(0x5E), 0x08)
+
+            # 2. Press [A] at valve -> sets drain bit $20, cues SFX, triggers OperateShutterDoors open ($11=$05, $0468=0)
+            f.put(0xF6, 0x80)
+            f.call("D4Rotunda_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7EF411) & 0x20, 0x20)
+            self.assertEqual(f.get(0x012F), 0x25)
+            self.assertEqual(f.get(0x012E), 0x38)
+            self.assertEqual(f.get(0x0468) | (f.get(0x0469) << 8), 0x0000)
+            self.assertEqual(f.get(0x068E) | (f.get(0x068F) << 8), 0x0000)
+            self.assertEqual(f.get(0x0690) | (f.get(0x0691) << 8), 0x0000)
+            self.assertEqual(f.get(0x11), 0x05)
+
+            # 3. Re-enter $012B with drain bit $20 set while shutter starts closed ($068C=0) -> auto-opens ($11=$05)
+            f.put(0x11, 0x00)
+            f.put(0xF6, 0x00)
+            f.word(0x22, 0x0080)  # outside valve bbox
+            f.word(0x20, 0x0080)
+            f.word(0x068C, 0x0000)
+            f.word(0x0468, 0x0001)
+            f.call("D4Rotunda_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x0468) | (f.get(0x0469) << 8), 0x0000)
+            self.assertEqual(f.get(0x11), 0x05)
+
+            # 4. Once shutter is already open ($068C=$8000), D4Rotunda_Tick stays idle ($11=0)
+            f.put(0x11, 0x00)
+            f.word(0x068C, 0x8000)
+            f.call("D4Rotunda_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x11), 0x00)
+
+            # 5. Press [A] again at valve -> clears drain bit $20 & triggers close ($0468=1, $11=$05)
+            f.word(0x22, 0x00F0)
+            f.word(0x20, 0x00C0)
+            f.put(0xF6, 0x80)
+            f.call("D4Rotunda_Tick", long_return=True, m8=True)
+            self.assertEqual(f.get(0x7EF411) & 0x20, 0x00)
+            self.assertEqual(f.get(0x0468) | (f.get(0x0469) << 8), 0x0001)
+            self.assertEqual(f.get(0x11), 0x05)
+        finally:
+            f.close()
+
+    def test_zora_dive_preserves_room12b_shutter_doorway(self) -> None:
+        f = self._fresh()
+        try:
+            keep_addr = f.addr("LinkState_UsingZoraMask_return_default")
+            eject_addr = f.addr("LinkState_UsingZoraMask_remove_dive")
+            assert keep_addr is not None and eject_addr is not None
+            targets = {keep_addr, eject_addr}
+
+            f.put(0x1B, 1)
+            f.put(0x0AAB, 1)
+
+            # In $012B, shutter/doorway tile types ($80..$FF) keep Zora dive intact
+            f.word(0xA0, 0x012B)
+            for tile_type in (0x82, 0x85, 0x90, 0xF0, 0xF8):
+                f.put(0x0114, tile_type)
+                hit = self._run_to_targets(
+                    f, "LinkState_UsingZoraMask_dungeon_resurface", targets, db=0x07
+                )
+                self.assertEqual(hit, keep_addr, f"$012B $0114=${tile_type:02X} should stay diving")
+
+            # Non-door solid tile ($01) in $012B still ejects to surface
+            f.put(0x0114, 0x01)
+            hit = self._run_to_targets(
+                f, "LinkState_UsingZoraMask_dungeon_resurface", targets, db=0x07
+            )
+            self.assertEqual(hit, eject_addr)
+
+            # Other rooms (e.g. $012A) do NOT exempt $0114=$F0
+            f.word(0xA0, 0x012A)
+            f.put(0x0114, 0xF0)
+            hit = self._run_to_targets(
+                f, "LinkState_UsingZoraMask_dungeon_resurface", targets, db=0x07
+            )
+            self.assertEqual(hit, eject_addr)
+        finally:
+            f.close()
+
 
 if __name__ == "__main__":
     unittest.main()
