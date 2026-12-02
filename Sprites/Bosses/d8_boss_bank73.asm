@@ -13,8 +13,13 @@
 ; A, X, Y and P kept.
 Manta_CarryRiderOrbs_Long:
 {
-  PHP : PHA : PHX : PHY
+  PHP : PHA
   SEP #$30
+  LDA.l Manta_OrbState+0 : ORA.l Manta_OrbState+1 : ORA.l Manta_OrbState+2 : BNE .active
+    PLA : PLP
+    RTL
+  .active
+  PHX : PHY
   JSR Manta_GustOrbs
   LDA.l Manta_RideState : DEC A : CMP.b #$02 : BCS .out ; A = carrier 0 Mother / 1 Gale
   STA.b $0E
@@ -49,6 +54,10 @@ Manta_CarryRiderOrbs_Long:
 ; pad (3) clears it, open sky (0) leaves it. M=8; A = 0 on exit, X/Y kept.
 Manta_RideReset_Long:
 {
+  LDA.l Manta_BankThrow : BEQ .normal
+    LDA.b #$00 : STA.l Manta_AirFrom : STA.l Manta_RideState
+    RTL
+  .normal
   LDA.l Manta_RideState : BEQ .free
   CMP.b #$03 : BCC + : LDA.b #$00 : +
   STA.l Manta_AirFrom
@@ -57,33 +66,7 @@ Manta_RideReset_Long:
   RTL
 }
 
-; Link in the air (Cape jump/glide, pad updraft): he moves with the Manta he
-; jumped from (her carry delta this frame, as when he stands on her), unless she
-; is down or the Mother is parked off screen; the D-pad steers him off her.
-; Then the floor patch follows him (Manta_WriteGroundBlock). M=8 X=8 on entry
-; and exit; scratch $0A/$0C.
-Manta_AirCarry_Long:
-{
-  PHP : SEP #$30 : PHX
-  JSL Manta_PadAirBoost_Long           ; Cape over the cloud pad: its updraft
-  LDA.l Manta_AirFrom : DEC A : CMP.b #$02 : BCS .floor
-  TAX
-  LDA.l Manta_HP, X : BEQ .floor
-  CPX.b #$00 : BNE +
-    LDA.l Manta_MPat : CMP.b #$04 : BEQ .floor
-  +
-  TXA : ASL A : TAX
-  REP #$20
-  LDA.l Manta_X, X : STA.b $0A
-  LDA.l Manta_Y, X : STA.b $0C
-  TXA : ASL A : TAX
-  LDA.b $0A : SEC : SBC.l Manta_MotherPrevX, X : CLC : ADC.b $22 : STA.b $22
-  LDA.b $0C : SEC : SBC.l Manta_MotherPrevY, X : CLC : ADC.b $20 : STA.b $20
-  .floor
-  SEP #$30
-  PLX : PLP
-  JML Manta_WriteGroundBlock
-}
+; Manta_AirCarry_Long lives in Sprites/Bosses/d8_boss_bank7a.asm (Bank $7A tail).
 
 ; Mini contact with Link's body center ($22+8, $20+12): |dx|,|dy| < 12. A mini
 ; in the first 24 of its 90 circling frames has just been sent from under Link's
@@ -187,7 +170,7 @@ Manta_OpenSky_Long:
     LDA.l Manta_X+0 : SEC : SBC.w #$0008 : STA.b $22
     LDA.l Manta_Y+0 : SEC : SBC.w #$0010 : STA.b $20
     SEP #$20
-    JML Manta_WriteGroundBlock
+    JML Manta_WriteGroundBlock|$800000
   .combat
   ; Killing Gale while riding her (AirFrom==2, HP+1==0, Flash+1!=0 from killing blow):
   ; bounce Link cleanly onto the Cloud Pad once instead of punishing the kill with a pit fall.
@@ -202,7 +185,7 @@ Manta_OpenSky_Long:
     SEP #$20
     LDA.b #$10 : STA.b $24             ; crisp hop onto Cloud Pad
     LDA.b #$03 : STA.l Manta_RideState
-    JML Manta_WriteGroundBlock
+    JML Manta_WriteGroundBlock|$800000
   .chk_stale
   DEC A : CMP.b #$02 : BCS .out
   PHX
@@ -236,9 +219,14 @@ Manta_OpenSky_Long:
 ; A changed; X, Y, $00/$02 kept; scratch $04/$06/$0A/$0C/$0E.
 Manta_OnBody_Long:
 {
+  ; Throw-off / no-reattach grace timer active: reject footing so thrown Link never re-glues!
+  LDA.l Manta_BankThrow : AND.w #$00FF : BEQ +
+    CLC
+    RTL
+  +
   CPY.b #$01 : BNE +
     LDA.l Manta_GaleFlip : AND.w #$00FF : BEQ +
-    CLC                                 ; the Gale rolled / belly-up: no footing
+    CLC                                 ; the Gale rolled / belly-up / side-turning: no footing
     RTL
   +
   PHX
@@ -794,78 +782,8 @@ Manta_PatternsReset_Long:
   RTL
 }
 
-; Entry M=8 X=8, A = X = manta (0 Mother, 1 Gale), from the orbit state when
-; its timer is out. Exit: carry set = charge an orb now. Carry clear: either a
-; dive pass started (Gale) or wait (Manta_Timer,X = 30). X kept.
-Manta_MayCharge_Long:
-{
-  JSL Manta_CoolFrozen_Long|$800000 : BCS .no
-  CPX.b #$01 : BEQ .gale
-  LDA.l Manta_Phase2 : BNE .yes
-  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCC .yes
-  BRA .no
-  .gale
-  LDA.l Manta_GaleFlip : BNE .no       ; belly-up calling the light
-  LDA.l Manta_Phase2 : BNE .g_pick
-  LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCS .g_pick
-    ; Mother here: the Gale only dives (no Gale orbs while she is here).
-    JSR Manta_TryDive : BCS .started
-    BRA .no
-  .g_pick
-  ; Free to attack: orb and dive pass in turn (an orb when no pass is possible).
-  LDA.l Manta_GaleNext : BEQ .yes
-  JSR Manta_TryDive : BCS .started
-  .yes
-  SEC
-  RTL
-  .started
-  CLC
-  RTL
-  .no
-  LDA.b #50 : STA.l Manta_Timer, X
-  CLC
-  RTL
-}
-
-; Starts a dive pass on Link's row (X = 1). Not while he rides the Gale (she
-; fires orbs then) or another spotlight/breather/stagger is live. Carry set = started. M=8.
-Manta_TryDive:
-{
-  LDA.l Manta_RideState : CMP.b #$02 : BEQ .no
-  JSL Manta_CanArmSpotlight_Long|$800000 : BCC .no
-  JSL BossKit_CanSpend|$800000 : BCC .no
-  LDA.l Manta_State+0 : CMP.b #!MState_Charge : BEQ .no
-  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BEQ .no
-  JSR Manta_DiveRow
-  ; From the far side of the arena, so the pass comes at him.
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_OriginX : CMP.w #$0080
-  SEP #$20
-  LDA.b #$FF : BCC + : LDA.b #$01 : +
-  STA.l Manta_DiveDir
-  LDA.l Manta_Phase2 : STA.l Manta_DiveLeft ; storm: one pass back after this
-  LDA.l Manta_Phase2 : BEQ + : LDA.b #!Dive_TellStorm : BRA ++ : + : LDA.b #!Dive_Tell : ++
-  STA.l Manta_DiveT
-  LDA.b #!MState_Dive : STA.l Manta_State+1
-  LDA.b #$1E : STA.w $012F             ; SFX3.1E wing flapping
-  SEC
-  RTS
-  .no
-  CLC
-  RTS
-}
-
-; Manta_DiveY = Link's centre row, kept inside the arena. M=8 in/out.
-Manta_DiveRow:
-{
-  REP #$20
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.l Manta_OriginY
-  CMP.w #!Dive_RowLo : BCS + : LDA.w #!Dive_RowLo : +
-  CMP.w #!Dive_RowHi : BCC + : LDA.w #!Dive_RowHi : +
-  CLC : ADC.l Manta_OriginY : STA.l Manta_DiveY
-  SEP #$20
-  RTS
-}
+; Manta_MayCharge_Long, Manta_TryDive, and Manta_DiveRow_Long live in
+; Sprites/Bosses/d8_boss_bank7a.asm (Bank $7A tail).
 
 ; The Gale's dive state (Manta_TickOne, X = 1, M=8). Tell (Manta_DiveT > 0):
 ; she runs to the start edge on the dive row, banked, while three markers
@@ -908,7 +826,7 @@ Manta_DiveTick_Long:
   LDA.l Manta_DiveLeft : AND.b #$7F : BEQ .done
     DEC A : STA.l Manta_DiveLeft       ; also clears the hit bit
     LDA.l Manta_DiveDir : EOR.b #$FF : INC A : STA.l Manta_DiveDir
-    JSR Manta_DiveRow
+    JSL Manta_DiveRow_Long|$800000
     LDA.b #!Dive_TellChain : STA.l Manta_DiveT
     LDA.b #$1E : STA.w $012F
     BRA .out
@@ -942,14 +860,14 @@ Manta_DiveHitsLink:
   LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
   LDA.b $20 : CLC : ADC.w #$000C : STA.b $02
   LDY.b #$01
-  LDA.w #!Manta_Slack : JSL Manta_PointHitsBody_Long
+  LDA.w #!Manta_Slack : JSL Manta_PointHitsBody_Long|$800000
   SEP #$20
   BCC .out
     LDA.l Manta_DiveLeft : ORA.b #$80 : STA.l Manta_DiveLeft
     LDX.w $0FA0
     LDA.b #$04 : STA.w SprBump, X      ; bump class 4: one heart (as the orbs)
     JSL Sprite_AttemptDamageToPlayerPlusRecoil
-    JSL Manta_KeepLinkOnCarrier_Long
+    JSL Manta_KeepLinkOnCarrier_Long|$800000
   .out
   RTS
 }
@@ -1094,6 +1012,7 @@ Manta_CueBlink:
 Manta_EyeProps_Long:
 {
   LDA.l Manta_Flash+0 : BEQ +
+  LDA.l Manta_PuffMask+0 : BNE +       ; armor-gated: never flash while armor clouds are up
     LDA.b $1A : AND.b #$02 : BNE .flash
     BRA .solar
   +
@@ -1239,6 +1158,11 @@ Manta_Tink_Long:
 ; ---------------------------------------------------------
 Manta_DrawHazardCues_Long:
 {
+  LDA.l Manta_State+0 : CMP.b #!MState_Charge : BEQ .run
+  LDA.l Manta_State+1 : CMP.b #!MState_Charge : BEQ .run
+  CMP.b #!MState_Dive : BEQ .run
+  RTL
+  .run
   PHX : PHY
   LDY.b #$00
   .chg
@@ -1265,7 +1189,7 @@ Manta_DrawHazardCues_Long:
     REP #$20
     LDA.l Manta_X, X : STA.b $00
     LDA.l Manta_Y, X : CLC : ADC.w #$0008 : STA.b $02
-    JSL Manta_OrbSpawnPoint_Long
+    JSL Manta_OrbSpawnPoint_Long|$800000
     LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
     LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
     SEP #$20
@@ -1312,6 +1236,12 @@ Manta_DrawHazardCues_Long:
 ; ---------------------------------------------------------
 Manta_DrawCosmetic_Long:
 {
+  LDA.l Manta_OrbState+0 : CMP.b #$02 : BCS .run
+  LDA.l Manta_OrbState+1 : CMP.b #$02 : BCS .run
+  LDA.l Manta_OrbState+2 : CMP.b #$02 : BCS .run
+  LDA.l Manta_TinkTmr : BNE .run
+  RTL
+  .run
   PHX : PHY
   LDA.b #$02 : STA.b $09
   LDY.b #$02
@@ -1403,7 +1333,7 @@ Manta_CoolFrozen_Long:
 ; charge/recover/roll/flash animation currently queued or playing).
 Manta_CanArmSpotlight_Long:
 {
-  LDA.l Manta_Breather : BNE .no
+  LDA.l Manta_Breather : ORA.l Manta_BankSlide : ORA.l Manta_BankThrow : BNE .no
   JSL Manta_CoolFrozen_Long|$800000 : BCS .no
   LDA.l Manta_State+0 : CMP.b #!MState_Charge : BEQ .no
   CMP.b #!MState_Recover : BEQ .no

@@ -84,6 +84,9 @@ MANTA_STANCE_TMR = 0x7ED4F7
 MANTA_STANCE_PAL = 0x7ED4F9
 MANTA_PAD_PHASE = 0x7ED4FA
 MANTA_BREATHER = 0x7ED4FC
+MANTA_BANK_SLIDE = 0x7ED4FD
+MANTA_BANK_THROW = 0x7ED4FE
+MANTA_AGGRO_SEP = 0x7ED4FF
 MANTA_MINI_STATE = 0x7ED490
 MANTA_MINI_TMR = 0x7ED492
 MANTA_MINI_X = 0x7ED49E
@@ -215,7 +218,7 @@ incsrc "Dungeons/sky_d8_award.asm"
 org $2CE000
 incsrc "Dungeons/sky_d8_eighth_essence.asm"
 
-; Real Twin Cloud Mantas (Bank $2E) + wardrobe-tail helpers (Banks $75/$76/$77/$79, matching Oracle_main.asm)
+; Real Twin Cloud Mantas (Bank $2E) + wardrobe-tail helpers (Banks $75/$76/$77/$79/$7A, matching Oracle_main.asm)
 org $2CF000
 incsrc "Sprites/Bosses/d8_boss.asm"
 org $75F060
@@ -226,6 +229,8 @@ org $76F060
 incsrc "Sprites/Bosses/d8_boss_bank73.asm"
 org $79F060
 incsrc "Sprites/Bosses/d8_boss_storm.asm"
+org $7AF060
+incsrc "Sprites/Bosses/d8_boss_bank7a.asm"
 
 ; Real KORL Mount (Bank $60)
 org $608000
@@ -664,7 +669,7 @@ class TestTwinCloudMantas(unittest.TestCase):
             h.put(MANTA_TIMER + 0, 250)
             self._tick_boss(h, 1)
         high_y = self._get16(h, MANTA_Y + 0) - 0x1200
-        self.assertTrue(88 <= high_y <= 100, f"HIGH stance local Y={high_y} out of [88..100] (horns clear of HUD & tail clear of pad)")
+        self.assertTrue(82 <= high_y <= 96, f"HIGH stance local Y={high_y} out of [82..96] ($52..$60, clear of HUD & pad)")
 
         # 3. Stance countdown pauses while Mirror Light is active, and CastBias keeps
         # Mother's 160 px wings strictly inside [80..176] even when Link stands near center.
@@ -678,9 +683,10 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(self._get16(h, MANTA_STANCE_TMR), tmr_before, "Stance timer must pause during Mirror Light")
         bias_x = self._get16(h, MANTA_X + 0) - 0x0C00
         self.assertTrue(80 <= bias_x <= 176, f"HIGH Mirror Light CastBias X={bias_x} must keep 160 px wings inside [80..176]")
-        # Mirror Shield left/right shot from center X=128 at HIGH Mother (X=80, Y~94) must home cleanly
+        # Mirror Shield left/right shot from center X=128 at HIGH Mother (X=80, Y~88) must home cleanly
         self._put16(h, LINK_X, 0x0C00 + 120)  # Link centre = 128
         self._put16(h, MANTA_X + 0, 0x0C00 + 80)
+        self._put16(h, 0x7ED4C6, 0x0C00 + 80)  # Manta_MPosX synced with Manta_X+0
         h.put(0x7ED4EC, 60)   # Manta_ShieldChg > 0
         h.put(0x7ED4ED, 0)    # Manta_ShieldDir = Up (absorbed column)
         h.put(0x7ED4EE, 0)    # Manta_ShieldTgt = Mother

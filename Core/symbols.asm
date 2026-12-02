@@ -1852,12 +1852,15 @@ Manta_BankPrevX          = $7ED4F3 ; 2B: the Mother's X last storm frame (Manta_
 Manta_Withdraw           = $7ED4F5 ; 1B: Mother at her HP floor: 0 no, 1 leaving, 2 away (Gale solo), 3 back
 Manta_Stance             = $7ED4F6 ; 1B: aggro Mother stance (0 = LOW warm gold, 1 = HIGH crimson flare)
 Manta_StanceTmr          = $7ED4F7 ; 2B: frames left in current aggro Mother stance
-Manta_StancePal          = $7ED4F9 ; 1B: currently loaded Mother BG2 Row 5 palette (0 = gold, 1 = crimson flare)
+Manta_StancePal          = $7ED4F9 ; 1B: currently loaded Mother BG2 Row 5 palette (0=gold, 1=crimson, 2=flash, 3=windup)
 Manta_PadPhase           = $7ED4FA ; 1B: cloud pad lower-sky wave drift phase (0..255)
 Manta_PadSubTick         = $7ED4FB ; 1B: fractional tick for 0.5x cloud pad drift
 Manta_Breather           = $7ED4FC ; 1B: global inter-attack breather countdown (Option A pacing)
-TwinMantas_WramEnd       = $7ED4FD
-assert TwinMantas_WramEnd <= $7EE000, "Twin Cloud Mantas WRAM exceeded $7ED400..$7EDFFF"
+Manta_BankSlide          = $7ED4FD ; 1B: 0=normal; bits 0-5 countdown, bit 6 (0=Gale bank, 1=Mother HIGH surge), bit 7 (0=Right/+X, 1=Left/-X toward Cloud Pad)
+Manta_BankThrow          = $7ED4FE ; 1B: 0=none; bits 0-6 no-reattach grace frames, bit 7 throw dir toward Cloud Pad (0=Right/+X, 1=Left/-X)
+Manta_AggroSep           = $7ED4FF ; 1B: Solo Aggro separation/retreat state & surge timer (bits 0-5 climb timer, bit 6 recover->HIGH latch)
+TwinMantas_WramEnd       = $7ED500
+assert TwinMantas_WramEnd <= $7ED500, "Twin Cloud Mantas WRAM exceeded $7ED400..$7ED4FF"
 
 ; Desert Garo NPC ($57 OW $36) VRAM streamer & duel visual state ($7F5F7C..$7F5F81,
 ; inside the post-Beta-1 block $7F5F62..$7F5F81 cleared by CrescentThieves_OnFileLoad).
