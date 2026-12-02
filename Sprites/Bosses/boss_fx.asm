@@ -222,18 +222,26 @@ BossFx_PalFlash:
   STA.l BossFx_PalStep : STA.l BossFx_PalTick
   LDA.l BossFx_PalCount : BEQ .done
   REP #$30
-  AND.w #$00FF : TAY
+  AND.w #$00FF : ASL A : STA.b $00         ; byte count = count * 2
   LDA.l BossFx_PalIdx : AND.w #$00FF : ASL A : TAX
-  .white
-    LDA.w #$7FFF : STA.l $7EC500, X : STA.l $7EC300, X
-    INX #2
-    DEY : BNE .white
+  LDY.w #$0000
+  .flash_loop
+    ; 3-tier high-contrast electric lightning flash (sky/mid/rim) so clouds stay
+    ; readable during Storm flashes without flat-white palette blowout.
+    LDA.w #$7FFF
+    CPY.w #$0006 : BCS +
+      TYA : PHX : TAX : LDA.l BossFx_FlashPal, X : PLX
+    +
+    STA.l $7EC500, X : STA.l $7EC300, X
+    INX #2 : INY #2
+    CPY.b $00 : BCC .flash_loop
   SEP #$30
   INC.b $15
   .done
   PLY : PLX
   RTL
 }
+BossFx_FlashPal: dw $6E52, $7B7B, $7FFF
 
 BossFx_MosaicPulse:
 {
@@ -395,15 +403,19 @@ BossFx_WaveFrame:
   STY.b $04
   PEA.w $7F7F : PLB : PLB
   LDA.b $08 : BEQ + : BRL .twist : +
-  ; Plain wave, unrolled (about 18 cycles an entry; the sky scroll moves
-  ; every frame in D8, so the table cannot be cached).
+  ; Plain wave, unrolled 4x28 = 112 entries (saves ~730 B in Bank $75 for ~0.5 scanlines).
+  LDA.w #$0004 : STA.b $02
+  .w28
   !BossFx_k = 0
-  while !BossFx_k < !BossFx_Entries
+  while !BossFx_k < 28
     LDA.w (BossFx_Row3+(!BossFx_k*3))&$FFFF, X : CLC : ADC.b $00
     STA.w (BossFx_TblA+1+(!BossFx_k*3))&$FFFF, Y
     !BossFx_k #= !BossFx_k+1
   endwhile
-  BRA .built
+  DEC.b $02 : BEQ .built
+    TXA : CLC : ADC.w #(28*3) : TAX
+    TYA : CLC : ADC.w #(28*3) : TAY
+    BRL .w28
   .twist
   ; Top entry starts E px against the twist; each carry out of the 16-bit
   ; error steps the base 1 px with it ($0E = 0 adds 1, $FFFE takes 1).
@@ -672,10 +684,12 @@ BossFx_ColWinBits: db $00, $08, $80, $88 ; W12SEL window-2 enable: BG1 $08, BG2 
 BossFx_RoomLoaded:
   PHA
   LDA.b #$00 : STA.l BossFx_HostStage
+  JSR D8Fx_ClearWram
   PLA
 BossFx_Release:
 {
   PHX
+  JSR D8Fx_ClearWram
   REP #$20
   LDA.l BossFx_Marker : CMP.w #!BossFx_MarkerVal
   SEP #$20
@@ -698,3 +712,460 @@ BossFx_Release:
   PLX
   RTL
 }
+
+; =========================================================
+; D8 Twin Cloud Mantas Visual Telegraphing, Hit-Flash & Death FX (Bank $75 tail)
+; All routines use .l for WRAM/$7E/$7F and Bank $75 tables (DBR-independent).
+; Every emitted OAM piece stays inside Region A with OBJ priority 2 (never < 2);
+; SP-4 ($7EC480/$7EC680, Link shadow + Gust Jar) is never written.
+; =========================================================
+
+; Spare BossFx WRAM slice ($7FA1B0..$7FA1BF; BossFx_ShearTarget begins at $7FA2B2).
+D8Fx_GalePalState  = $7FA1B0 ; 1B: 0 = normal D8Boss_GalePal, 1 = white-gold hit-flash
+D8Fx_GaleDeathTmr  = $7FA1B1 ; 1B: 48 -> 0 multi-beat Gale defeat strobe + radial bursts
+D8Fx_GaleDeathX    = $7FA1B2 ; 2B: Gale world X at defeat
+D8Fx_GaleDeathY    = $7FA1B4 ; 2B: Gale world Y at defeat
+D8Fx_PopSparkTmr   = $7FA1B6 ; 1B: 12 -> 0 puff-strip radial spark timer
+D8Fx_PopSparkX     = $7FA1B7 ; 2B: popped puff world X
+D8Fx_PopSparkY     = $7FA1B9 ; 2B: popped puff world Y
+D8Fx_HitSparkTmr   = $7FA1BB ; 1B: 12 -> 0 sword/orb impact starburst timer
+D8Fx_HitSparkX     = $7FA1BC ; 2B: impact world X
+D8Fx_HitSparkY     = $7FA1BE ; 2B: impact world Y
+D8Fx_WramEnd       = $7FA1C0
+assert D8Fx_WramEnd <= BossFx_ShearTarget, "D8Fx WRAM overlapped BossFx_ShearTarget"
+
+; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1BF). M=8 X=8 in/out; preserves A/X/Y.
+D8Fx_ClearWram:
+{
+  PHA : PHX
+  LDX.b #(D8Fx_WramEnd-D8Fx_GalePalState)-1
+  LDA.b #$00
+  .clr
+    STA.l D8Fx_GalePalState, X
+    DEX : BPL .clr
+  PLX : PLA
+  RTS
+}
+
+D8Fx_Reset_Long:
+{
+  JSR D8Fx_ClearWram
+  RTL
+}
+
+; Syncs BG2 scroll shadows immediately before Sprite_D8Boss_Draw runs so lag frames
+; after $02:87FC cannot flash Solar Mother's top-left horn in the bottom-right corner.
+; Any M/X; P preserved.
+D8Fx_SetArenaCamAndBg2_Long:
+{
+  PHP
+  REP #$20
+  LDA.l Manta_OriginX : STA.b $E2
+  LDA.l Manta_OriginY : STA.b $E8
+  LDA.l Manta_Bg2ScrollActive : AND.w #$00FF : BEQ .done
+  LDA.b $10 : CMP.w #$0207 : BEQ .done     ; never hijack Module07_02 door fade
+    LDA.l Manta_Bg2Hofs : CLC : ADC.l $7E011A : STA.l $7E011E
+    LDA.l Manta_Bg2Vofs : CLC : ADC.l $7E011C : STA.l $7E0122
+  .done
+  PLP
+  RTL
+}
+
+; Gale SP-3 hit-flash & restore ($7EC464..$7EC477 / $7EC664..$7EC677, indices 2..11 ONLY).
+; Keeps index 0-1, indices 12..15 (Green Mini Gyorgs), and SP-4 ($7EC480/$7EC680) 100% untouched!
+; Entry/exit: M=8 X=8, X = boss sprite slot (preserved); Y preserved.
+D8Fx_SyncGalePal_Long:
+{
+  PHX
+  LDA.l $7E0000+SprAction, X : CMP.b #!MACT_Combat : BNE .want_norm
+  LDA.l D8Fx_GaleDeathTmr : CMP.b #24 : BCS .chk_phase
+  LDA.l Manta_State+1 : CMP.b #!MState_Dead : BEQ .want_norm
+  LDA.l Manta_Flash+1 : BEQ .want_norm
+  .chk_phase
+  LDA.b $1A : AND.b #$02 : BEQ .want_norm
+    LDA.b #$01 : BRA .apply
+  .want_norm
+  LDA.b #$00
+  .apply
+  CMP.l D8Fx_GalePalState : BEQ .done
+  STA.l D8Fx_GalePalState
+  TAX : BNE .load_flash
+    REP #$20
+    LDX.b #$12
+    .norm_loop
+      LDA.l D8Boss_GalePal+4, X
+      STA.l $7EC464, X : STA.l $7EC664, X
+      DEX #2 : BPL .norm_loop
+    BRA .commit
+  .load_flash
+    REP #$20
+    LDX.b #$12
+    .flash_loop
+      LDA.l D8Fx_GaleFlashPal, X
+      STA.l $7EC464, X : STA.l $7EC664, X
+      DEX #2 : BPL .flash_loop
+  .commit
+  SEP #$20
+  INC.b $15
+  .done
+  PLX
+  RTL
+}
+
+; SP-3 indices 2..11 white-gold hit-flash ramp (outline, 5 azure steps, 3 silver steps, eye).
+D8Fx_GaleFlashPal:
+  dw $3A5F, $7FFF, $7FFF, $67FF, $4BFF, $2F3F, $7FFF, $7BFF, $5F9F, $7FFF
+
+; Arms 12f puff-strip pop burst from Manta_UpdatePuffs (M=16 X=8, X=puff*2 kept, M=16 out).
+D8Fx_ArmPopSpark_Long:
+{
+  LDA.l Manta_PuffX, X : STA.l D8Fx_PopSparkX
+  LDA.l Manta_PuffY, X : STA.l D8Fx_PopSparkY
+  SEP #$20
+  LDA.b #12 : STA.l D8Fx_PopSparkTmr
+  REP #$20
+  RTL
+}
+
+; Arms 10f impact starburst at Manta X (0/1) center (M=8 X=8 in/out, X/Y kept).
+D8Fx_ArmHitSpark_Long:
+{
+  PHX
+  TXA : ASL A : TAX
+  REP #$20
+  LDA.l Manta_X, X : STA.l D8Fx_HitSparkX
+  LDA.l Manta_Y, X : STA.l D8Fx_HitSparkY
+  SEP #$20
+  LDA.b #10 : STA.l D8Fx_HitSparkTmr
+  PLX
+  RTL
+}
+
+; Arms 48f multi-beat Gale defeat strobe & radial explosion FX when X == 1 (M=8 X=8, X/Y kept).
+D8Fx_ArmGaleDeath_Long:
+{
+  CPX.b #$01 : BNE .done
+    LDA.b #$00 : STA.l Manta_Flash+1       ; keeps Gale visible during Beat-1 strobe
+    LDA.b #48 : STA.l D8Fx_GaleDeathTmr
+    REP #$20
+    LDA.l Manta_X+2 : STA.l D8Fx_GaleDeathX
+    LDA.l Manta_Y+2 : STA.l D8Fx_GaleDeathY
+    SEP #$20
+  .done
+  RTL
+}
+
+; Per-frame combat FX tick (from Manta_RunCombat). M=8 X=8; preserves X/Y.
+D8Fx_TickCombatFx_Long:
+{
+  LDA.l D8Fx_PopSparkTmr : BEQ + : DEC A : STA.l D8Fx_PopSparkTmr : +
+  LDA.l D8Fx_HitSparkTmr : BEQ + : DEC A : STA.l D8Fx_HitSparkTmr : +
+  LDA.l D8Fx_GaleDeathTmr : BEQ .done
+    CMP.b #24 : BEQ .big_boom
+    CMP.b #36 : BEQ .boom
+    CMP.b #12 : BEQ .boom
+    CMP.b #30 : BEQ .crackle
+    CMP.b #18 : BNE .dec
+    .crackle : LDA.b #$21 : BRA .sfx
+    .big_boom : LDA.b #$1E : BRA .qb
+    .boom : LDA.b #$12
+    .qb : STA.l BossKit_Quake : LDA.b #$0C
+    .sfx : STA.l $7E012E
+    .dec : LDA.l D8Fx_GaleDeathTmr : DEC A : STA.l D8Fx_GaleDeathTmr
+  .done
+  RTL
+}
+
+; Shared world-space OAM emitters (M=8 X=8).
+; In: $00/$02 = world center (16b), $0A/$0B = signed dx/dy (8b), $08 = tile, $0C = props.
+; Preserves X, Y, $00-$03, $0A-$0B, $0E-$0F. Clobbers A, $04-$07, $09.
+D8Fx_EmitWorld8:
+  STZ.b $09
+  LDA.b #$04 : BRA D8Fx_EmitWorldCommon
+D8Fx_EmitWorld16:
+  LDA.b #$02 : STA.b $09
+  LDA.b #$08
+D8Fx_EmitWorldCommon:
+{
+  PHY
+  REP #$20
+  AND.w #$00FF : STA.b $06
+  LDA.b $0A : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+  CLC : ADC.b $00 : SEC : SBC.b $E2 : SEC : SBC.b $06 : STA.b $04
+  LDA.b $0B : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+  CLC : ADC.b $02 : SEC : SBC.b $E8 : SEC : SBC.b $06 : STA.b $06
+  SEP #$20
+  JSL Manta_EmitOamSized_Long|$800000
+  PLY
+  RTS
+}
+
+; Emits symmetric pair (+$0A,+$0B) and (-$0A,-$0B) as 8x8 or 16x16.
+D8Fx_EmitPair8:
+  JSR D8Fx_EmitWorld8
+  JSR D8Fx_NegAB
+  JMP D8Fx_EmitWorld8
+D8Fx_EmitPair16:
+  JSR D8Fx_EmitWorld16
+  JSR D8Fx_NegAB
+  JMP D8Fx_EmitWorld16
+D8Fx_NegAB:
+  LDA.b $0A : EOR.b #$FF : INC A : STA.b $0A
+  LDA.b $0B : EOR.b #$FF : INC A : STA.b $0B
+  RTS
+
+; Emits 4 diagonal 16x16 pieces at (±$0F, ±$0F/2) using $00/$02, $08, $0C.
+D8Fx_EmitRadial4Diag:
+  LDA.b $0F : STA.b $0A : LSR A : STA.b $0B
+  JSR D8Fx_EmitPair16                      ; (+r,+ry), (-r,-ry)
+  LDA.b $0A : EOR.b #$FF : INC A : STA.b $0A
+  JMP D8Fx_EmitPair16                      ; (+r,-ry), (-r,+ry)
+
+; Emits center 16x16 !MTile_StrikeFlash alternating gold/cyan every 2f.
+D8Fx_EmitCenterFlash:
+  STZ.b $0A : STZ.b $0B
+  LDA.b #!MTile_StrikeFlash : STA.b $08
+  LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #!MProp_Strike : BRA ++ : + : LDA.b #!MProp_Solar : ++
+  STA.b $0C
+  JMP D8Fx_EmitWorld16
+
+; Shared cascading explosion loop (DBR-independent). In: A=table base (0 Gale, 8 Mother),
+; X=count (4 or 8), $0F=phase (0..7). Uses $0A-$0C, $0E, Y.
+D8Fx_EmitCascade:
+{
+  STA.b $0E                                ; table base (0 or 8)
+  PHX                                      ; $01,S = count (4 or 8)
+  LDY.b #$00
+  .loop
+    TYA
+    CPX.b #$04 : BNE + : ASL A : +         ; 4-pt strides by 2, 8-pt strides by 1
+    CLC : ADC.b $0F : AND.b #$07 : ORA.b $0E : TAX
+    LDA.l D8Fx_BurstDX, X : STA.b $0A
+    LDA.l D8Fx_BurstDY, X : STA.b $0B
+    TYA : AND.b #$03 : TAX
+    LDA.l D8Fx_BurstTiles, X : STA.b $08
+    TYA : EOR.b $1A : AND.b #$02 : ASL #5 : ORA.l D8Fx_BurstProps, X : STA.b $0C
+    JSR D8Fx_EmitWorld16
+    LDA $01, S : TAX
+    INY : TYA : CMP $01, S : BCC .loop
+  PLX
+  RTS
+}
+
+; Emits one 8x8 reticle corner bracket X (0=TL, 1=TR, 2=BL, 3=BR) at radius $0E, props $0F.
+D8Fx_EmitCorner:
+{
+  LDA.b $0E : STA.b $0A : STA.b $0B
+  TXA : AND.b #$01 : BNE + : LDA.b $0E : EOR.b #$FF : INC A : STA.b $0A : +
+  TXA : AND.b #$02 : BNE + : LDA.b $0E : EOR.b #$FF : INC A : STA.b $0B : +
+  LDA.b #!MTile_StrikeCorner : STA.b $08
+  LDA.l D8Fx_CornerFlip, X : ORA.b $0F : STA.b $0C
+  JMP D8Fx_EmitWorld8
+}
+
+; Target Signifiers ("tell what I need to hit") in Region A (prio 2). M=8 X=8; keeps X/Y.
+;   - Staggered Manta: 4-corner pulsing reticle (radius 12<->16 every 8f, gold/cyan swap).
+;   - Mother HP-floor (Withdraw==1 -> Gale) / Caster / Shield-Charged target:
+;     pulsing !MTile_StrikeRing + 2 spinning diagonal corner brackets!
+D8Fx_DrawTargetSignifiers_Long:
+{
+  PHX : PHY
+  LDY.b #$00
+  .loop
+    TYX
+    LDA.l Manta_HP, X : BNE + : BRL .next : +
+    LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRL .next : +
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.l Manta_X, X : STA.b $00
+    LDA.l Manta_Y, X : STA.b $02
+    SEP #$20
+    TYX
+    LDA.l Manta_State, X : CMP.b #!MState_Staggered : BNE .chk_lock
+      LDA.l Manta_Timer, X : CMP.b #40 : BCS +
+        LDA.b $1A : AND.b #$04 : BNE + : BRL .next
+      +
+      LDA.b $1A : LSR #3 : AND.b #$03 : TAX
+      LDA.l D8Fx_ReticleR, X : STA.b $0E
+      LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #!MProp_Strike : BRA ++ : + : LDA.b #!MProp_Solar : ++
+      STA.b $0F
+      LDX.b #$03
+      .c4 : JSR D8Fx_EmitCorner : DEX : BPL .c4
+      BRA .next
+
+    .chk_lock
+    CPY.b #$01 : BNE .chk_cast
+      LDA.l Manta_Withdraw : CMP.b #$01 : BEQ .do_lock
+    .chk_cast
+    TYA : JSL Manta_CasterGlow_Long|$800000 : BCC .next
+    .do_lock
+    LDA.b #!MProp_Solar
+    CPY.b #$01 : BEQ .have_lp
+      LDA.b $1A : AND.b #$04 : BEQ .have_lp
+      LDA.b #!MProp_Strike
+    .have_lp
+    STA.b $0F
+    LDA.l Manta_ShieldChg : BEQ .ring_pulse
+    TYA : CMP.l Manta_ShieldTgt : BEQ .emit_ring
+    .ring_pulse
+    LDA.b $1A : AND.b #$08 : BEQ .spin_corners
+    .emit_ring
+      STZ.b $0A : STZ.b $0B
+      LDA.b #!MTile_StrikeRing : STA.b $08
+      LDA.b $0F : STA.b $0C
+      JSR D8Fx_EmitWorld16
+    .spin_corners
+    LDA.b #13 : STA.b $0E
+    LDA.b $1A : AND.b #$04 : BNE .diag_b
+      LDX.b #$00 : JSR D8Fx_EmitCorner
+      LDX.b #$03 : JSR D8Fx_EmitCorner
+      BRA .next
+    .diag_b
+      LDX.b #$01 : JSR D8Fx_EmitCorner
+      LDX.b #$02 : JSR D8Fx_EmitCorner
+    .next
+    INY : CPY.b #$02 : BCS .done
+    BRL .loop
+  .done
+  PLY : PLX
+  RTL
+}
+
+; Combat impact & Gale multi-beat death OAM FX (Region A, prio 2). M=8 X=8; keeps X/Y.
+D8Fx_DrawCombatFx_Long:
+{
+  PHX : PHY
+  ; 1. Gale multi-beat death burst (48 -> 0)
+  LDA.l D8Fx_GaleDeathTmr : BEQ .chk_pop
+  STA.b $0E
+  REP #$20
+  LDA.l D8Fx_GaleDeathX : STA.b $00
+  LDA.l D8Fx_GaleDeathY : STA.b $02
+  SEP #$20
+  LDA.b $0E : CMP.b #25 : BCC .gale_radial
+    LSR #2 : AND.b #$07 : STA.b $0F
+    LDA.b #$00 : LDX.b #$04 : JSR D8Fx_EmitCascade
+    BRA .chk_pop
+  .gale_radial
+    CMP.b #$07 : BCS + : LDA.b $1A : AND.b #$01 : BEQ .chk_pop : +
+    LDA.b #25 : SEC : SBC.b $0E : ASL A : STA.b $0F ; r = 2..48 px
+    LDA.b $0E : CMP.b #13 : BCC .gale_dissip
+      LDA.b #!MTile_Blast : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
+      JSR D8Fx_EmitRadial4Diag
+      STZ.b $0A : LDA.b $0F : STA.b $0B
+      LDA.b #!MTile_StrikeFlash : STA.b $08 : LDA.b #!MProp_Strike : STA.b $0C
+      JSR D8Fx_EmitPair16
+      BRA .chk_pop
+    .gale_dissip
+      LDA.b #!MTile_PuffB : STA.b $08 : LDA.b #!MProp_Gale : STA.b $0C
+      JSR D8Fx_EmitRadial4Diag
+      STZ.b $0A : LDA.b $0F : STA.b $0B
+      LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
+      JSR D8Fx_EmitPair8
+
+  .chk_pop
+  ; 2. Puff-strip radial pop sparks (12 -> 0)
+  LDA.l D8Fx_PopSparkTmr : BEQ .chk_hit
+    STA.b $0E
+    REP #$20
+    LDA.l D8Fx_PopSparkX : STA.b $00 : LDA.l D8Fx_PopSparkY : STA.b $02
+    SEP #$20
+    LDA.b #13 : SEC : SBC.b $0E : ASL A : STA.b $0A : STA.b $0B
+    LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
+    JSR D8Fx_EmitPair8
+
+  .chk_hit
+  ; 3. Sword / orb impact starburst (12 -> 0)
+  LDA.l D8Fx_HitSparkTmr : BEQ .chk_tink
+    STA.b $0E
+    REP #$20
+    LDA.l D8Fx_HitSparkX : STA.b $00 : LDA.l D8Fx_HitSparkY : STA.b $02
+    SEP #$20
+    LDA.b $0E : CMP.b #$07 : BCC + : JSR D8Fx_EmitCenterFlash : +
+    LDA.b #13 : SEC : SBC.b $0E : ASL A : STA.b $0A
+    EOR.b #$FF : INC A : STA.b $0B
+    LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
+    JSR D8Fx_EmitPair8
+
+  .chk_tink
+  ; 4. Upgraded guarded/armored deflect clink ring + spark (Manta_TinkTmr > 10)
+  LDA.l Manta_TinkTmr : CMP.b #11 : BCC .done
+    STA.b $0E
+    REP #$20
+    LDA.l Manta_TinkX : STA.b $00 : LDA.l Manta_TinkY : STA.b $02
+    SEP #$20
+    STZ.b $0A : STZ.b $0B
+    LDA.b #!MTile_StrikeRing : STA.b $08 : LDA.b #!MProp_Strike : STA.b $0C
+    JSR D8Fx_EmitWorld16
+    LDA.b #21 : SEC : SBC.b $0E : ASL A : STA.b $0A
+    EOR.b #$FF : INC A : STA.b $0B
+    LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
+    JSR D8Fx_EmitWorld8
+  .done
+  PLY : PLX
+  RTL
+}
+
+; Mother Finale multi-beat cascading explosions & dissipation (Region A, prio 2).
+; Called in Sprite_D8Boss_Draw .draw_sanctuary BEFORE allocating Region B for Sanctuary Cloud.
+; Entry: M=8 X=8, A = SprAction, X. Preserves X/Y.
+D8Fx_DrawFinaleBursts_Long:
+{
+  PHX : PHY
+  CMP.b #!MACT_Hold : BNE + : BRL .done : +
+  STA.b $0F
+  LDA.l Manta_BlowTimer : BNE + : BRL .done : +
+  STA.b $0E
+  REP #$20
+  LDA.l Manta_X+0 : STA.b $00
+  LDA.l Manta_Y+0 : SEC : SBC.l Manta_OriginY
+  CMP.w #$0030 : BCS + : LDA.w #$0030 : +
+  CMP.w #$00B8 : BCC + : LDA.w #$00B8 : +
+  CLC : ADC.l Manta_OriginY : STA.b $02
+  SEP #$20
+
+  LDA.b $0F : CMP.b #!MACT_Sanctuary : BEQ .beat1
+  LDA.b $0E : CMP.b #100 : BCS .beat1
+  CMP.b #40 : BCS .beat2
+    ; Beat 3 (39..1): expanding radiant golden-white nova -> cloud dissipation
+    CMP.b #$09 : BCS + : LDA.b $1A : AND.b #$02 : BEQ .done : +
+    LDA.b #40 : SEC : SBC.b $0E : ASL A
+    CMP.b #64 : BCC + : LDA.b #64 : +
+    STA.b $0F
+    LDA.b $0E : CMP.b #20 : BCC .dissip
+      JSR D8Fx_EmitCenterFlash
+      LDA.b #!MTile_Blast : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
+      JSR D8Fx_EmitRadial4Diag
+      LDA.b $0F : STA.b $0A : STZ.b $0B
+      LDA.b #!MTile_PuffB : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
+      JSR D8Fx_EmitPair16
+      BRA .done
+    .dissip
+      LDA.b #!MTile_PuffB : STA.b $08 : LDA.b #!MProp_Gale : STA.b $0C
+      JSR D8Fx_EmitRadial4Diag
+      LDA.b $0F : STA.b $0A : STZ.b $0B
+      LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
+      JSR D8Fx_EmitPair8
+      BRA .done
+  .beat1
+    LDA.b $0E : LSR #2 : AND.b #$07 : STA.b $0F
+    LDA.b #$08 : LDX.b #$04 : JSR D8Fx_EmitCascade
+    BRA .done
+  .beat2
+    LDA.b $0E : LSR A : AND.b #$07 : STA.b $0F
+    LDA.b #$08 : LDX.b #$08 : JSR D8Fx_EmitCascade
+  .done
+  PLY : PLX
+  RTL
+}
+
+D8Fx_CornerFlip: db $00, $40, $80, $C0
+D8Fx_ReticleR:   db 12, 14, 16, 14
+D8Fx_BurstTiles: db !MTile_Blast, !MTile_StrikeFlash, !MTile_PuffB, !MTile_Debris
+D8Fx_BurstProps: db !MProp_Solar, !MProp_Strike, !MProp_Solar, !MProp_Solar
+D8Fx_BurstDX:    db -20, 20, -12, 14,  0, -24, 24,  0 ; +0 Gale 64x48
+                 db -52, 52, -28, 28,  0, -44, 44,  0 ; +8 Mother 160x96
+D8Fx_BurstDY:    db -14,-12,  14, 12,-16,   4,  4, 16 ; +0 Gale
+                 db  -8, -8, -22,-22,  0,  18, 18,-12 ; +8 Mother
+
+print "Bank75 BossFx+D8Fx End:          ", pc, " (", dec($760000-pc()), " B free in Bank $75 tail)"
