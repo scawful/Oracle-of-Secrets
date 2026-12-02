@@ -9,6 +9,11 @@
 
 ; !MPose_* / !MTile_* / !MProp_* defines live in d8_boss_tables.asm (included first).
 
+; Round-5 shared WRAM contract (matches Core/symbols.asm in sibling d8-ai-pad-bank7a)
+!D8R5_BankSlide = $7ED4FD ; bits 0..5: countdown; bit 6: 0=Gale bank->pad, 1=Mother HIGH surge; bit 7: dir (0=+X, 1=-X)
+!D8R5_BankThrow = $7ED4FE ; bits 0..6: throw/no-reattach grace frames; bit 7: throw dir (0=+X, 1=-X)
+!D8R5_Reserved  = $7ED4FF
+
 ; ---------------------------------------------------------
 ; Initialization on Room $0096 Entry
 ; ---------------------------------------------------------
@@ -33,8 +38,9 @@ Manta_InitArenaAndTwins:
   REP #$20
   LDA.w #$FFFF : STA.l Manta_GroundBlk
   LDA.w #$0000 : STA.l Manta_IslandX : STA.l Manta_IslandY
+  STA.l !D8R5_BankSlide                  ; clears $7ED4FD (BankSlide) and $7ED4FE (BankThrow)
   SEP #$20
-  LDA.b #$00 : STA.l Manta_FellFlag
+  LDA.b #$00 : STA.l Manta_FellFlag : STA.l !D8R5_Reserved
   INC A : STA.l Manta_IntroStep          ; 1 = entry cinematic armed (bank $73)
 
   JSL Manta_StartBossTheme|$800000
@@ -179,7 +185,10 @@ Manta_TickOne:
   .st_orbit
     TXA : JSR Manta_UpdateOrbitPos
     JSL Manta_StormOrbit_Long|$800000    ; storm Gale: figure-8
-    LDA.l Manta_Angle, X : AND.b #$3F : BNE .no_draft
+    ; Frame-split secondary wing-draft spawn check onto even frames (Gale only).
+    CPX.b #$01 : BNE .no_draft
+    LDA.b $1A : LSR A : BCS .no_draft
+    LDA.l Manta_Angle, X : AND.b #$3E : BNE .no_draft
       TXA : JSR Manta_SpawnWingDraft
     .no_draft
     LDA.l Manta_Timer, X : BEQ .orbit_ready
@@ -299,30 +308,25 @@ Manta_ApproachDeckAnchor:
   LDA.l Manta_TargetDeck, X : AND.b #$03 : ASL A : TAY ; Y = deck word index
   TXA : ASL A : TAX ; X = manta word index 0/2
   REP #$20
-  LDA.w Manta_DeckLocalX, Y : CLC : ADC.l Manta_OriginX : STA.b $00
-  LDA.w Manta_DeckLocalY, Y : CLC : ADC.l Manta_OriginY : STA.b $02
-
-  LDA.b $00 : SEC : SBC.l Manta_X, X : BEQ .x_done : BPL .x_pos
-    CMP.w #-4 : BPL .x_snap
-    LDA.l Manta_X, X : SEC : SBC.w #$0004 : STA.l Manta_X, X : BRA .x_done
-  .x_pos
-    CMP.w #5 : BCC .x_snap
-    LDA.l Manta_X, X : CLC : ADC.w #$0004 : STA.l Manta_X, X : BRA .x_done
-  .x_snap
-    LDA.b $00 : STA.l Manta_X, X
-  .x_done
-
-  LDA.b $02 : SEC : SBC.l Manta_Y, X : BEQ .y_done : BPL .y_pos
-    CMP.w #-4 : BPL .y_snap
-    LDA.l Manta_Y, X : SEC : SBC.w #$0004 : STA.l Manta_Y, X : BRA .y_done
-  .y_pos
-    CMP.w #5 : BCC .y_snap
-    LDA.l Manta_Y, X : CLC : ADC.w #$0004 : STA.l Manta_Y, X : BRA .y_done
-  .y_snap
-    LDA.b $02 : STA.l Manta_Y, X
-  .y_done
+  LDA.w Manta_DeckLocalX, Y : CLC : ADC.l Manta_OriginX : SEC : SBC.l Manta_X, X
+  JSR Manta_Clamp4 : CLC : ADC.l Manta_X, X : STA.l Manta_X, X
+  LDA.w Manta_DeckLocalY, Y : CLC : ADC.l Manta_OriginY : SEC : SBC.l Manta_Y, X
+  JSR Manta_Clamp4 : CLC : ADC.l Manta_Y, X : STA.l Manta_Y, X
   SEP #$20
   PLY : PLX
+  RTS
+}
+
+; M=16 in/out: clamps signed 16-bit delta in A to [-4, +4]. Preserves X, Y.
+Manta_Clamp4:
+{
+  BPL .pos
+    CMP.w #-4 : BCS .ok
+    LDA.w #-4 : RTS
+  .pos
+    CMP.w #5 : BCC .ok
+    LDA.w #4
+  .ok
   RTS
 }
 
@@ -369,70 +373,63 @@ Manta_ResetMantaPuffs:
   RTS
 }
 
+; Cluster offsets: Mother puffs 0..2 sit tightly over her dorsal weakspot eye
+; (Manta_X+0, Manta_Y+0, radius ~5..9px with subtle breathing bob, keeping her
+; walking wings clear); Gale puffs 3..5 stay compact around Gale's core.
+Manta_PuffBaseX: db -6,  6,  0, -8,  8,  0
+Manta_PuffBaseY: db -4, -4,  6, -4, -4,  7
+Manta_PuffBob:   db -2,  0,  2,  0, -2 ; 4-phase gentle breathing flutter: dx=[p], dy=[p+1]
+
 Manta_UpdatePuffOrbitPositions:
 {
   PHX : PHY
-  LDY.b #$00 ; Y = puff index 0..5
-  .loop
+  LDA.b $1A : LSR #3 : AND.b #$03 : STA.b $08
+  LDX.b #$00 : LDY.b #$00 : JSR .do_owner
+  LDX.b #$01 : LDY.b #$03 : JSR .do_owner
+  PLY : PLX
+  RTS
+
+  ; X = owner (0 Mother, 1 Gale), Y = first puff index (0/3). Anchors every frame (0 lag).
+  .do_owner
+  LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .owner_done
+  LDA.l Manta_PuffMask, X : BEQ .owner_done
+  STA.b $07
+  TXA : ASL A : TAX
+  REP #$20
+  LDA.l Manta_X, X : STA.b $00
+  LDA.l Manta_Y, X : STA.b $02
+  SEP #$20
+  LDA.b #$03 : STA.b $06
+  .ploop
+    LSR.b $07 : BCC .pnext
     TYX
-    LDA.l Manta_PuffMode, X : BEQ + : BRL .next : +
-    TYA : CMP.b #$03 : BCS .o1
-      LDA.b #$00 : BRA .have_o
-    .o1
-      LDA.b #$01
-    .have_o
-    STA.b $06 ; owner 0/1
-    TAX
-    LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRL .next : +
-
-    ; Check PuffMask bit
-    TYA : CMP.b #$03 : BCC + : SEC : SBC.b #$03 : +
-    PHA ; local bit index 0..2
-    PHX ; save owner
-    PLX : LDA.l Manta_PuffMask, X : STA.b $07
-    PLA : TAX
-    LDA.w Manta_BitMask, X : AND.b $07 : BNE + : BRL .next : +
-
-    ; Orbit phase = (Manta_Angle[owner] + Manta_PuffPhaseOff[puff]) >> 2 & $3F
-    LDX.b $06
-    LDA.l Manta_Angle, X : CLC : ADC.w Manta_PuffPhaseOff, Y
-    LSR #2 : AND.b #$3F : STA.b $07
-
-    ; Load owner X/Y into $00/$02
-    LDA.b $06 : ASL A : TAX
+    LDA.l Manta_PuffMode, X : BNE .pnext
+    TYA : CLC : ADC.b $08 : AND.b #$03 : TAX
+    LDA.w Manta_PuffBaseX, Y : CLC : ADC.w Manta_PuffBob, X : STA.b $04
+    LDA.w Manta_PuffBaseY, Y : CLC : ADC.w Manta_PuffBob+1, X : STA.b $05
+    TYA : ASL A : TAX
     REP #$20
-    LDA.l Manta_X, X : STA.b $00
-    LDA.l Manta_Y, X : STA.b $02
-    SEP #$20
-
-    ; Write PuffX/Y[puff]
-    PHY ; save puff Y
-    TYA : ASL A : TAX ; X = word offset of puff
-    LDY.b $07         ; Y = 64-entry phase
-    LDA.w Manta_PuffOrbitX, Y
-    REP #$20
-    AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    LDA.b $04 : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
     CLC : ADC.b $00 : STA.l Manta_PuffX, X
-    SEP #$20
-    LDA.w Manta_PuffOrbitY, Y
-    REP #$20
-    AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+    LDA.b $05 : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
     CLC : ADC.b $02 : STA.l Manta_PuffY, X
     SEP #$20
-    PLY
-
-    .next
-    INY : CPY.b #$06 : BCS .done
-    BRL .loop
-  .done
-  PLY : PLX
+    .pnext
+    INY
+    DEC.b $06 : BNE .ploop
+  .owner_done
   RTS
 }
 
 Manta_UpdatePuffs:
 {
+  LDA.l Manta_PuffMask+0 : ORA.l Manta_PuffMask+1 : BNE + : RTS : +
   JSR Manta_UpdatePuffOrbitPositions
-
+  ; Keep Gust Jar suction 60 Hz when inhaling; frame-split idle release sweep onto even frames.
+  LDA.w !Manta_GustState : CMP.b #$01 : BEQ .run_gust
+  LDA.b $1A : LSR A : BCC .run_gust
+    RTS
+  .run_gust
   PHX : PHY
   LDY.b #$00
   .loop
@@ -473,33 +470,20 @@ Manta_UpdatePuffs:
     LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
     LDA.b $20 : CLC : ADC.w #$000C : STA.b $02
 
-    LDA.b $00 : SEC : SBC.l Manta_PuffX, X : BPL .px_pos
-      CMP.w #-4 : BPL .px_hit
-      LDA.l Manta_PuffX, X : SEC : SBC.w #$0004 : STA.l Manta_PuffX, X : BRA .py_step
-    .px_pos
-      CMP.w #5 : BCC .px_hit
-      LDA.l Manta_PuffX, X : CLC : ADC.w #$0004 : STA.l Manta_PuffX, X : BRA .py_step
-    .px_hit
-      LDA.b $00 : STA.l Manta_PuffX, X
-    .py_step
-    LDA.b $02 : SEC : SBC.l Manta_PuffY, X : BPL .py_pos
-      CMP.w #-4 : BPL .py_hit
-      LDA.l Manta_PuffY, X : SEC : SBC.w #$0004 : STA.l Manta_PuffY, X : BRA .chk_pop
-    .py_pos
-      CMP.w #5 : BCC .py_hit
-      LDA.l Manta_PuffY, X : CLC : ADC.w #$0004 : STA.l Manta_PuffY, X : BRA .chk_pop
-    .py_hit
-      LDA.b $02 : STA.l Manta_PuffY, X
-    .chk_pop
+    LDA.b $00 : SEC : SBC.l Manta_PuffX, X : JSR Manta_Clamp4
+    CLC : ADC.l Manta_PuffX, X : STA.l Manta_PuffX, X
+    LDA.b $02 : SEC : SBC.l Manta_PuffY, X : JSR Manta_Clamp4
+    CLC : ADC.l Manta_PuffY, X : STA.l Manta_PuffY, X
+
     LDA.b $00 : SEC : SBC.l Manta_PuffX, X : BPL + : EOR.w #$FFFF : INC A : +
     CMP.w #17 : BCS .not_popped
     LDA.b $02 : SEC : SBC.l Manta_PuffY, X : BPL + : EOR.w #$FFFF : INC A : +
     CMP.w #17 : BCS .not_popped
+      ; Armored puff pop: spark + SFX only (never flash boss body palette while stripping armor).
       JSL D8Fx_ArmPopSpark_Long|$800000
       SEP #$20
       LDX.b $06
       LDA.l Manta_PuffMask, X : EOR.b $07 : STA.l Manta_PuffMask, X
-      LDA.b #12 : STA.l Manta_Flash, X
       TYX
       LDA.b #$02 : STA.l Manta_PuffMode, X
       LDA.b #$1F : STA.w $012E
@@ -525,37 +509,29 @@ Manta_IsPuffInGustCone:
   SEP #$20
 }
 ; Entry: M=8, $00/$02 = target minus Link's centre ($22+8, $20+12), 16-bit.
-; Out: Carry set if inside the 104x44 Gust Jar cone. Preserves X/Y; any DBR.
+; Out: Carry set if inside the 104x44 Gust Jar cone. Preserves X/Y/$00/$02/$06+; any DBR.
 Manta_InGustCone:
 {
-  LDA.w !Manta_GustDir : AND.b #$06
-  BEQ .dir_up
-  CMP.b #$02 : BEQ .dir_down
-  CMP.b #$04 : BEQ .dir_left
-
+  LDA.w !Manta_GustDir : AND.b #$06 : CMP.b #$04
   REP #$20
-  LDA.b $00 : BMI .no : CMP.w #105 : BCS .no
-  LDA.b $02 : BPL + : EOR.w #$FFFF : INC A : + : CMP.w #45 : BCS .no
+  BCS .horiz
+    LDA.b $00 : STA.b $04
+    LDA.b $02
+    BRA .chk_sign
+  .horiz
+    LDA.b $02 : STA.b $04
+    LDA.b $00
+  .chk_sign
+  PHA
+  LDA.w !Manta_GustDir : BIT.w #$0002 : BNE .pos_dir
+    PLA : BPL .no : EOR.w #$FFFF : INC A : BRA .chk_len
+  .pos_dir
+    PLA : BMI .no
+  .chk_len
+  CMP.w #105 : BCS .no
+  LDA.b $04 : BPL + : EOR.w #$FFFF : INC A : +
+  CMP.w #45 : BCS .no
   SEP #$20 : SEC : RTS
-
-  .dir_up
-  REP #$20
-  LDA.b $02 : BPL .no : EOR.w #$FFFF : INC A : CMP.w #105 : BCS .no
-  LDA.b $00 : BPL + : EOR.w #$FFFF : INC A : + : CMP.w #45 : BCS .no
-  SEP #$20 : SEC : RTS
-
-  .dir_down
-  REP #$20
-  LDA.b $02 : BMI .no : CMP.w #105 : BCS .no
-  LDA.b $00 : BPL + : EOR.w #$FFFF : INC A : + : CMP.w #45 : BCS .no
-  SEP #$20 : SEC : RTS
-
-  .dir_left
-  REP #$20
-  LDA.b $00 : BPL .no : EOR.w #$FFFF : INC A : CMP.w #105 : BCS .no
-  LDA.b $02 : BPL + : EOR.w #$FFFF : INC A : + : CMP.w #45 : BCS .no
-  SEP #$20 : SEC : RTS
-
   .no
   SEP #$20 : CLC : RTS
 }
@@ -591,35 +567,32 @@ Manta_SpawnOrbAtLink:
   SEP #$20
   TYX ; X = orb byte index
 
-  LDA.b #$00
-  LDY.b $05 : BMI .vx_neg
-    REP #$20 : LDA.b $04 : CMP.w #20 : SEP #$20 : BCC .set_vx
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #$03 : BRA .set_vx : + : LDA.b #$02 : BRA .set_vx
-  .vx_neg
-    REP #$20 : LDA.b $04 : CMP.w #-20 : SEP #$20 : BCS .set_vx
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #-3 : BRA .set_vx : + : LDA.b #-2
-  .set_vx
-  STA.l Manta_OrbVX, X
-
-  LDA.b #$00
-  LDY.b $07 : BMI .vy_neg
-    REP #$20 : LDA.b $06 : CMP.w #20 : SEP #$20 : BCC .set_vy
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #$03 : BRA .set_vy : + : LDA.b #$02 : BRA .set_vy
-  .vy_neg
-    REP #$20 : LDA.b $06 : CMP.w #-20 : SEP #$20 : BCS .set_vy
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #-3 : BRA .set_vy : + : LDA.b #-2
-  .set_vy
-  STA.l Manta_OrbVY, X
+  LDY.b #$04 : JSR .vel : STA.l Manta_OrbVX, X
+  LDY.b #$06 : JSR .vel : STA.l Manta_OrbVY, X
   ORA.l Manta_OrbVX, X : BNE .sfx
     LDA.b #$02 : STA.l Manta_OrbVY, X
   .sfx
   LDA.b #$1D : STA.w $012E
   PLY : PLX
   RTS
+
+  .vel
+  REP #$20 : LDA.b $00, Y : BPL .vpos
+    CMP.w #-20 : SEP #$20 : BCS .vzero
+    LDA.l Manta_Phase2 : EOR.b #$FF : SEC : ADC.b #-2 ; 0 -> -2, 1 -> -3
+    RTS
+  .vpos
+    CMP.w #20 : SEP #$20 : BCC .vzero
+    LDA.l Manta_Phase2 : CLC : ADC.b #$02             ; 0 -> +2, 1 -> +3
+    RTS
+  .vzero
+  LDA.b #$00
+  RTS
 }
 
 Manta_UpdateOrbs:
 {
+  LDA.l Manta_OrbState+0 : ORA.l Manta_OrbState+1 : ORA.l Manta_OrbState+2 : BNE + : RTS : +
   JSL Manta_CarryRiderOrbs_Long|$800000 ; orbs at a rider fly in his carrier's frame
   PHX : PHY
   LDY.b #$00 ; Y = orb index 0..2
@@ -715,24 +688,20 @@ Manta_AimReflectedOrb:
   SEP #$20
 
   LDX.b $08
-  LDA.b #$00 : LDY.b $01 : BMI .rx_neg
-    REP #$20 : LDA.b $00 : CMP.w #6 : SEP #$20 : BCC .rx_set
-    LDA.b #$05 : BRA .rx_set
-  .rx_neg
-    REP #$20 : LDA.b $00 : CMP.w #-6 : SEP #$20 : BCS .rx_set
-    LDA.b #-5
-  .rx_set
-  STA.l Manta_OrbVX, X
-
-  LDA.b #$00 : LDY.b $03 : BMI .ry_neg
-    REP #$20 : LDA.b $02 : CMP.w #6 : SEP #$20 : BCC .ry_set
-    LDA.b #$05 : BRA .ry_set
-  .ry_neg
-    REP #$20 : LDA.b $02 : CMP.w #-6 : SEP #$20 : BCS .ry_set
-    LDA.b #-5
-  .ry_set
-  STA.l Manta_OrbVY, X
+  LDY.b #$00 : JSR .rvel : STA.l Manta_OrbVX, X
+  LDY.b #$02 : JSR .rvel : STA.l Manta_OrbVY, X
   PLY : PLX
+  RTS
+
+  .rvel
+  REP #$20 : LDA.b $00, Y : BPL .rpos
+    CMP.w #-6 : SEP #$20 : BCS .rzero
+    LDA.b #-5 : RTS
+  .rpos
+    CMP.w #6 : SEP #$20 : BCC .rzero
+    LDA.b #$05 : RTS
+  .rzero
+  LDA.b #$00
   RTS
 }
 
@@ -781,7 +750,7 @@ Manta_ReflectHitApply:
   JSL D8Fx_ArmHitSpark_Long|$800000
   LDA.l Manta_PuffMask, X : BEQ .stagger
     DEC : AND.l Manta_PuffMask, X : STA.l Manta_PuffMask, X
-    LDA.b #14 : STA.l Manta_Flash, X
+    LDA.b #$00 : STA.l Manta_Flash, X    ; armored puff strip: never flash boss body palette
     LDA.b #$08 : STA.l BossKit_Quake
     LDA.b #$05 : STA.w $012E
     RTS
@@ -843,6 +812,7 @@ Manta_SpawnWingDraft:
 
 Manta_UpdateWingDrafts:
 {
+  LDA.l Manta_DraftTmr+0 : ORA.l Manta_DraftTmr+1 : BNE + : RTS : +
   PHX : PHY
   LDY.b #$00
   .loop
@@ -1060,20 +1030,25 @@ Manta_UpdateRidePhysics:
   .bounds_ok
   ; Clamp Link inside NW sky viewport bounds [+$14..+$E4, +$1C..+$C4]
   LDA.b $22 : SEC : SBC.l Manta_OriginX
-  BPL + : LDA.l Manta_OriginX : CLC : ADC.w #$0014 : STA.b $22 : BRA .y_clamp : +
-  CMP.w #$0014 : BCS + : LDA.l Manta_OriginX : CLC : ADC.w #$0014 : STA.b $22 : BRA .y_clamp : +
-  CMP.w #$00E4 : BCC .y_clamp
-    LDA.l Manta_OriginX : CLC : ADC.w #$00E4 : STA.b $22
+  BMI .x_lo : CMP.w #$0014 : BCS .x_hi
+  .x_lo : LDA.w #$0014 : BRA .x_st
+  .x_hi : CMP.w #$00E4 : BCC .y_clamp
+  LDA.w #$00E4
+  .x_st : CLC : ADC.l Manta_OriginX : STA.b $22
   .y_clamp
   LDA.b $20 : SEC : SBC.l Manta_OriginY
-  BPL + : LDA.l Manta_OriginY : CLC : ADC.w #$001C : STA.b $20 : BRA .clamped : +
-  CMP.w #$001C : BCS + : LDA.l Manta_OriginY : CLC : ADC.w #$001C : STA.b $20 : BRA .clamped : +
-  CMP.w #$00C4 : BCC .clamped
-    LDA.l Manta_OriginY : CLC : ADC.w #$00C4 : STA.b $20
+  BMI .y_lo : CMP.w #$001C : BCS .y_hi
+  .y_lo : LDA.w #$001C : BRA .y_st
+  .y_hi : CMP.w #$00C4 : BCC .clamped
+  LDA.w #$00C4
+  .y_st : CLC : ADC.l Manta_OriginY : STA.b $20
   .clamped
 
   SEP #$20
   LDA.l Manta_Sanctuary : BEQ + : BRL .store_prev : +
+  ; Check !D8R5_BankThrow BEFORE Manta_RideReset_Long so a Gale side-bank/roll
+  ; (or Mother surge) launches a still-riding Link airborne before footing drops.
+  JSR Manta_CheckBankThrow
   JSL Manta_RideReset_Long|$800000
   JSL Manta_RestoreGroundBlock|$800000
   LDA.b $5B : BEQ + : BRL .store_prev : +
@@ -1109,6 +1084,7 @@ Manta_UpdateRidePhysics:
     CLC : ADC.b $20 : STA.b $20
     SEP #$20
     LDA.b #$01 : STA.l Manta_RideState
+    LDA.b #$40 : JSR Manta_ApplyBankSlide ; HIGH-surge slippery-ice slide toward Cloud Pad
     JSL Manta_WriteGroundBlock|$800000
     BRL .store_prev
 
@@ -1122,6 +1098,7 @@ Manta_UpdateRidePhysics:
     CLC : ADC.b $20 : STA.b $20
     SEP #$20
     LDA.b #$02 : STA.l Manta_RideState
+    LDA.b #$00 : JSR Manta_ApplyBankSlide ; Gale side-bank slippery-ice slide toward Cloud Pad
     JSL Manta_WriteGroundBlock|$800000
     BRL .store_prev
 
@@ -1140,6 +1117,68 @@ Manta_UpdateRidePhysics:
   LDA.l Manta_X+2 : STA.l Manta_GalePrevX
   LDA.l Manta_Y+2 : STA.l Manta_GalePrevY
   SEP #$20
+  RTS
+}
+
+; Round-5 slippery-ice lateral slide while !D8R5_BankSlide ($7ED4FD) is active
+; for the current carrier (A = $40 Mother HIGH surge, $00 Gale side-bank).
+; Pushes Link +-1 px/f toward bit-7 Cloud Pad direction without locking D-pad or Cape.
+; Entry/Exit: M=8 X=8, X preserved; clobbers A, Y, $04.
+Manta_ApplyBankSlide:
+{
+  STA.b $04
+  LDA.l !D8R5_BankSlide : BEQ .out
+  TAY
+  AND.b #$3F : BEQ .out
+  TYA : AND.b #$40 : CMP.b $04 : BNE .out
+  TYA : BMI .left
+    REP #$20 : INC.b $22 : SEP #$20 : RTS
+  .left
+  REP #$20 : DEC.b $22 : SEP #$20
+  .out
+  RTS
+}
+
+; Round-5 throw-off launch when !D8R5_BankThrow ($7ED4FE) is armed while Link is
+; still riding Mother/Gale (Manta_RideState 1/2), plus 1 px/f airborne toss drift
+; while detached during the grace window. Leaves $46=0 so Link can pop Roc's Cape.
+; Entry/Exit: M=8 X=8, X preserved; clobbers A, Y.
+Manta_CheckBankThrow:
+{
+  LDA.l !D8R5_BankThrow : BEQ .out
+  TAY
+  AND.b #$7F : BEQ .out
+  LDA.b $5B : BNE .out
+  LDA.l Manta_RideState : BEQ .chk_air
+  DEC A : CMP.b #$02 : BCS .out        ; only 1 (Mother) / 2 (Gale), never 3 (Cloud Pad)
+  LDA.b $24 : BMI .do_throw            ; grounded ($FF) -> throw
+  CMP.b #$06 : BCS .out                ; already airborne (Cape jump) -> preserve jump
+  .do_throw
+    LDA.b #$00
+    STA.l Manta_RideState
+    STA.l Manta_AirFrom
+    STA.l !D8R5_BankSlide
+    LDA.b #$08 : STA.b $24 : STZ.b $25 ; crisp airborne Z pop
+    LDA.b #$12 : STA.b $29             ; upward arc (keeps $46=0 for Roc's Cape!)
+    STZ.b $27
+    LDA.b #$20 : STA.w $012E           ; SFX2.$20 toss whoosh
+    TYA : BMI .throw_left
+      LDA.b #$18 : STA.b $28
+      REP #$20 : LDA.b $22 : CLC : ADC.w #$0004 : STA.b $22 : SEP #$20
+      RTS
+    .throw_left
+    LDA.b #$E8 : STA.b $28
+    REP #$20 : LDA.b $22 : SEC : SBC.w #$0004 : STA.b $22 : SEP #$20
+    RTS
+
+  .chk_air
+  LDA.l Manta_AirFrom : BNE .out
+  LDA.b $24 : BMI .out : CMP.b #$06 : BCC .out
+  TYA : BMI .air_left
+    REP #$20 : INC.b $22 : SEP #$20 : RTS
+  .air_left
+  REP #$20 : DEC.b $22 : SEP #$20
+  .out
   RTS
 }
 
@@ -1232,7 +1271,7 @@ Sprite_D8Boss_Draw:
 }
 
 ; Draws the Manta_BehindId part into region B (after Link's OAM, as the
-; Sanctuary cloud): eye 1, Gale 10 (+ its core while staggered), pad 6 of its 12 slots.
+; Sanctuary cloud): eye 1, Gale 10 (+ its core while staggered), pad 8 of its 12 slots.
 Manta_DrawCarrierBehindLink:
 {
   JSR Manta_BehindId : BNE .carrier
@@ -1255,7 +1294,7 @@ Manta_DrawCarrierBehindLink:
   .puffs
   PLA
   JMP Manta_DrawPuffsBehindLink
-  .bytes : db $04, $2C, $18                ; eye 1, Gale 10 + core 1, pad 6
+  .bytes : db $04, $2C, $20                ; eye 1, Gale 10 + core 1, pad 8 (64x32)
 }
 
 Manta_DrawBothMantas:
@@ -1348,31 +1387,38 @@ Manta_DrawMotherDorsalEye:
   RTS
 }
 
-; Draws the West open-sky Buoyant Cloud-Puff spring pad (48x32 full closed-outline SP-3 cumulus island)
-; Uses OBJ priority 2 ($27/$67, matching Gale) so Region-A fallback never punches a priority-1 OAM hole through Link.
+; Draws the Buoyant Cloud-Puff spring pad (64x32 plush 4x2 SP-3 cumulus platform:
+; ~56-60 px scalloped white top matching widened !Pad_HalfW ~28-30 px & !Pad_TopY ~24 px).
+; Uses OBJ priority 2 ($27/$67, matching Gale) so Region-A fallback never punches a prio-1 hole through Link.
 Manta_DrawCloudPad:
 {
   JSL Manta_PadVisible_Long|$800000 : BCS + : RTS : +
+  PHX
   REP #$20
-  LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #24 : STA.b $04
-  LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #12 : STA.b $06
+  LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #32 : STA.b $00
+  LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #14 : STA.b $06
   SEP #$20
-  LDA.b #!MTile_SancTL : STA.b $08 : LDA.b #$27 : STA.b $0C : JSR Manta_EmitOam16
-  REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
-  LDA.b #!MTile_SancTC : STA.b $08 : LDA.b #$27 : STA.b $0C : JSR Manta_EmitOam16
-  REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
-  LDA.b #!MTile_SancTL : STA.b $08 : LDA.b #$67 : STA.b $0C : JSR Manta_EmitOam16
-
-  REP #$20
-  LDA.b $04 : SEC : SBC.w #32 : STA.b $04
-  LDA.b $06 : CLC : ADC.w #16 : STA.b $06
-  SEP #$20
-  LDA.b #!MTile_SancBL : STA.b $08 : LDA.b #$27 : STA.b $0C : JSR Manta_EmitOam16
-  REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
-  LDA.b #!MTile_SancBC : STA.b $08 : LDA.b #$27 : STA.b $0C : JSR Manta_EmitOam16
-  REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
-  LDA.b #!MTile_SancBL : STA.b $08 : LDA.b #$67 : STA.b $0C : JSR Manta_EmitOam16
+  LDX.b #$00 : JSR .row
+  REP #$20 : LDA.b $06 : CLC : ADC.w #16 : STA.b $06 : SEP #$20
+  LDX.b #$04 : JSR .row
+  PLX
   RTS
+
+  .row
+  REP #$20 : LDA.b $00 : STA.b $04 : SEP #$20
+  LDA.b #$04 : STA.b $0E
+  .col
+    LDA.w .chr, X : STA.b $08
+    LDA.w .prop, X : STA.b $0C
+    JSR Manta_EmitOam16
+    REP #$20 : LDA.b $04 : CLC : ADC.w #16 : STA.b $04 : SEP #$20
+    INX
+    DEC.b $0E : BNE .col
+  RTS
+  .chr  : db !MTile_SancTL, !MTile_SancTC, !MTile_SancTC, !MTile_SancTL
+          db !MTile_SancBL, !MTile_SancBC, !MTile_SancBC, !MTile_SancBL
+  .prop : db $27, $27, $67, $67
+          db $27, $27, $67, $67
 }
 
 ; Entry: X = manta index. Out: A = !MPose_* id.
@@ -1406,6 +1452,7 @@ Manta_DrawActivePuffs:
 ; $0B bit 7 set = region-B pass: only puffs over Link, at most $0A of them.
 Manta_DrawPuffsPass:
 {
+  LDA.l Manta_PuffMask+0 : ORA.l Manta_PuffMask+1 : BNE + : RTS : +
   PHX : PHY
   LDY.b #$00
   .loop
@@ -1496,6 +1543,7 @@ Manta_DrawPuffsBehindLink:
 
 Manta_DrawActiveOrbs:
 {
+  LDA.l Manta_OrbState+0 : ORA.l Manta_OrbState+1 : ORA.l Manta_OrbState+2 : BNE + : RTS : +
   PHX : PHY
   LDY.b #$00
   .loop
@@ -1530,19 +1578,14 @@ Manta_DrawActiveOrbs:
 
 Manta_DrawActiveDrafts:
 {
+  LDA.l Manta_DraftTmr+0 : ORA.l Manta_DraftTmr+1 : BNE + : RTS : +
   PHX : PHY
   LDY.b #$00
   .loop
     TYX
     LDA.l Manta_DraftTmr, X : BEQ .next
     LDA.b #!MTile_WingDraft : STA.b $08
-    LDA.b #!MProp_Draft
-    BIT.b $1A ; preserve spin parity below
-    PHA
-    LDA.b $1A : AND.b #$08 : BEQ + : PLA : ORA.b #$40 : BRA .p_ok : +
-    PLA
-    .p_ok
-    STA.b $0C
+    LDA.b $1A : AND.b #$08 : ASL #3 : ORA.b #!MProp_Draft : STA.b $0C
     TYA : ASL A : TAX
     REP #$20
     LDA.l Manta_DraftX, X : SEC : SBC.w #8 : SEC : SBC.b $E2 : STA.b $04
