@@ -161,7 +161,7 @@ def check_overworld_binding(descriptor, cfg):
 
 def dungeon_input_digest(descriptor, cfg):
     root = (descriptor.parent / cfg.get("files", "code_folder")).resolve()
-    inputs = {Path(__file__).resolve(), root / "Data/graphics/dungeon_bg_sheets.json"}
+    inputs = {root / "Data/graphics/dungeon_bg_sheets.json"}
     dirs = [root / folder for folder in ("Dungeons/Data/wall_profiles", "Dungeons/Data/kits",
             "Dungeons/Data/mc_kits", "Dungeons/Data/abyss_gbc", "Data/graphics/dungeon_bg",
             "Core/Generated/dungeon_bg_sheets/sheets")]
@@ -182,6 +182,7 @@ def dungeon_input_digest(descriptor, cfg):
         inputs.update(f for f in folder.rglob("*") if f.is_file() and
                       f.suffix in (".json", ".bin", ".lz2", ".pal", ".asm", ".txt", ".3bpp", ".4bpp"))
     hashes = {str(f): digest(f) if f.is_file() else None for f in inputs}
+    hashes["room_policy"] = digest(__file__)
     return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
 
