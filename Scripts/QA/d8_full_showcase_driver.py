@@ -280,6 +280,7 @@ class ShowcaseContext:
         self.bgset1_baseline: int | None = None
         self.bgset1_drift_events: list[dict[str, Any]] = []
         self.room96_floor_banner_events: list[dict[str, Any]] = []
+        self.room96_intro_holewarp_banner_events: list[dict[str, Any]] = []
         self.action_log: list[dict[str, Any]] = []
         self.keep_alive = False
 
@@ -336,14 +337,18 @@ class ShowcaseContext:
                 extra_wram["floor_banner_04a0"] = floor_banner
                 if m["blow_timer"] == 0 and m["sanctuary"] == 0:
                     if floor_banner != 0:
-                        self.room96_floor_banner_events.append({
+                        ev = {
                             "emu_frame": self.s.frame_count,
                             "video_frame": self._video_frame(),
                             "phase": self.s.phase,
                             "floor_banner_04a0": floor_banner,
                             "pit": self.s.last["pit"],
                             "fell": m["fell"],
-                        })
+                        }
+                        if self.s.phase == "boss_intro_cinematic":
+                            self.room96_intro_holewarp_banner_events.append(ev)
+                        else:
+                            self.room96_floor_banner_events.append(ev)
                     if self.bgset1_baseline is None:
                         self.bgset1_baseline = bgset1
                     elif bgset1 != self.bgset1_baseline:
@@ -1378,6 +1383,7 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
     farore_dialog_snapped = False
     plunge_snapped = False
     msg_hold = 0
+    mod0e_hold = 0
     plunge_start_emu: int | None = None
     plunge_fadeout_emu: int | None = None
 
@@ -1419,7 +1425,11 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
         # Handle text boxes (Heart Container pickup or Farore ceremony hint): let viewer read, then tap A
         if mod == 0x0E or (rphase == 3 and ctx.s.r8(0x7E0200) != 0):
             msg_hold += 4
-            if not farore_dialog_snapped and mod == 0x0E and rphase >= 3 and msg_hold >= 36:
+            if mod == 0x0E:
+                mod0e_hold += 4
+            else:
+                mod0e_hold = 0
+            if not farore_dialog_snapped and mod == 0x0E and rphase >= 3 and mod0e_hold >= 48:
                 ctx.milestone("ending_farore_ceremony_msg", "8th Essence Fortress barrier message box on Sanctuary Cloud")
                 farore_dialog_snapped = True
             if msg_hold >= 48 and (msg_hold % 20 == 0):
@@ -1432,6 +1442,7 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
             continue
         else:
             msg_hold = 0
+            mod0e_hold = 0
 
         # Before ceremony starts (module 7/0 on Sanctuary Cloud), steer smoothly toward any falling
         # Heart Container or 8th Essence ancilla ($29) if Link isn't already touching it
@@ -1653,11 +1664,14 @@ def build_transition_audit_strip(video_src: Path, telemetry_path: Path, out_path
     if vf_a6_nw is not None and vf_a6_nw_end is not None:
         anchors.append(("A6-SW->NW", [vf_a6_nw - 2, vf_a6_nw + 8, vf_a6_nw_end, vf_a6_nw_end + 8]))
 
-    # 4. $A6 NW hole drop -> $0096 intro
+    # 4. $A6 NW hole drop -> $0096 holewarp fade-in & intro
     vf_drop_ms = _first_vf(lambda r: r.get("label") == "milestone:walkup_a6_nw_hole_drop")
     vf_96_start = _first_vf(lambda r: r["wram"].get("room") == 0x0096)
+    vf_96_sub7 = _first_vf(lambda r: r["wram"].get("room") == 0x0096 and r["wram"].get("submodule") == 7)
     if vf_drop_ms is not None and vf_96_start is not None:
         anchors.append(("A6-hole->96", [vf_drop_ms - 6, vf_drop_ms, vf_drop_ms + 8, vf_96_start, vf_96_start + 12, vf_96_start + 32]))
+    if vf_96_sub7 is not None:
+        anchors.append(("A6->96-fade", [vf_96_sub7 + 16, vf_96_sub7 + 40, vf_96_sub7 + 64, vf_96_sub7 + 96, vf_96_sub7 + 120, vf_96_sub7 + 144]))
 
     # 5. Sanctuary Cloud plunge (around ending_plunge_sky milestone)
     vf_plunge = _first_vf(lambda r: r.get("label") == "milestone:ending_plunge_sky")
@@ -1915,6 +1929,7 @@ def main(argv: list[str] | None = None) -> int:
         summary["room96_floor_banner_invariant"] = {
             "banner_events": len(ctx.room96_floor_banner_events),
             "events": ctx.room96_floor_banner_events[:20],
+            "intro_holewarp_banner_events": len(ctx.room96_intro_holewarp_banner_events),
         }
         summary["hp_refills"] = ctx.hp_refills
         summary["milestones"] = ctx.milestones
