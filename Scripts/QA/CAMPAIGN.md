@@ -168,6 +168,16 @@ python3 Scripts/QA/campaign_sessions.py --find ChuChu --rom-hash "$ROM_HASH" --j
 
 The recorder follows checked SRAM and LakeSnes checkpoint links. Record any external lookahead controller or cross-build seed explicitly in the beta row. Reaching the same room on a boss fixture and on an earned segment leaves the intervening fight open.
 
+For a custom LakeSnes driver, the usual `native_session.py run --lane lakesnes` records the ROM bytes accepted by each console, the initial SRAM or state it loads, its first subsequent load, its first driver WRAM write and its first write touching Link’s current HP. The session log names the `*.inputs.jsonl` receipt. To check a report, supply the cartridge it names.
+
+```sh
+python3 Scripts/Agents/native_session.py check-inputs "$INPUT_LOG" --rom "$REPORTED_ROM" --no-wram-writes
+```
+
+A ROM mismatch, observed WRAM write or missing completed receipt returns nonzero. Omit `--no-wram-writes` when inspecting a deliberately prepared or assisted run. Initial saves and subsequent loads are listed with their hashes and local frame numbers. A prepared SRAM can pass the no-write check. Its items still have the ancestry of that SRAM. The check covers calls through the recording LakeSnes Python wrapper across the consoles in this command. Use the main console’s evidence when a driver also runs lookahead consoles. Custom drivers that use an older checkout or call the C shim directly can leave inputs unobserved.
+
+New campaign receipts and bookmarks keep the main console’s inputs under `runtime_inputs`. Bookmark search shows driver writes for the episode. A driver WRAM write on a natural route changes its bookmark to fixture and follows its verified descendants. Older bookmarks retain their existing provenance and show driver writes as unrecorded.
+
 Open a LakeSnes bookmark with
 `python3 Scripts/QA/campaign_series.py --rom "$ROM" --mode informed --until credits --resume-bookmark "$BOOKMARK"`.
 The command checks the ROM, runtime, receipt, state and screenshot. For Mesen,

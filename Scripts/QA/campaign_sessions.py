@@ -36,14 +36,39 @@ def start(owner, purpose, directory, deadline, recording):
     return session
 
 
+def _observed_origin(run):
+    start = run["start"]
+    if "runtime_inputs" not in run:
+        return start  # Existing receipts predate runtime input recording.
+    inputs = run["runtime_inputs"]
+    if (not isinstance(inputs, dict) or not isinstance(inputs.get("rom"), dict)
+            or inputs["rom"].get("sha256") != run["rom"]["sha256"] or "first_reload" in inputs):
+        return None
+    if not isinstance(start, dict):
+        return None
+    kind = start.get("kind")
+    if kind in ("resumed_lakesnes_checkpoint", "cold_boot_supplied_sram"):
+        checkpoint = kind == "resumed_lakesnes_checkpoint"
+        expected = start.get("checkpoint" if checkpoint else "sram") or {}
+        seed = inputs.get("seed") or {}
+        if (not isinstance(seed, dict) or not isinstance(expected, dict)
+                or seed.get("kind") != ("state" if checkpoint else "sram")
+                or not seed.get("sha256") or seed["sha256"] != expected.get("sha256")):
+            return None
+    elif kind == "cold_boot_blank_sram" and "seed" in inputs:
+        return None
+    return start
+
+
 def provenance(run, cache):
     """Follow pinned parents to the actual boot. A loose SRAM has unknown history."""
     if __package__:
         from .campaign_play import matches_sram_export
     else:
         from campaign_play import matches_sram_export
-    origin = run["start"]
-    verified = set()
+    origin = _observed_origin(run)
+    # Each key describes the parent, so apply the child's writes after caching it.
+    verified = {}
     result = "unknown"
     while isinstance(origin, dict) and origin.get("kind") in ("resumed_lakesnes_checkpoint", "cold_boot_supplied_sram"):
         is_sram = origin["kind"] == "cold_boot_supplied_sram"
@@ -66,23 +91,27 @@ def provenance(run, cache):
                     break
             elif previous["checkpoint"]["sha256"] != artifact["sha256"]:
                 break
+            verified[key] = "first_wram_write" in run.get("runtime_inputs", {})
             if key in cache:
                 result = cache[key]
                 break
-            origin = previous["start"]
-            verified.add(key)
+            run = previous
+            origin = _observed_origin(run)
         except (KeyError, OSError, TypeError, ValueError):
             break
     else:
         if not isinstance(origin, dict):
             return "unknown"
         if origin.get("kind") == "cold_boot_blank_sram":
-            result = "natural"
+            result = "fixture" if "first_wram_write" in run.get("runtime_inputs", {}) else "natural"
         elif origin.get("kind") == "placed_lakesnes_fixture":
             placement = origin.get("placement", {})
             result = "warp" if placement.get("provenance") == "warp" else "fixture"
     if result != "unknown":
-        cache.update(dict.fromkeys(verified, result))
+        for key, assisted in reversed(verified.items()):
+            cache[key] = result
+            if assisted and result == "natural":
+                result = "fixture"
     return result
 
 
@@ -230,6 +259,8 @@ def publish(session, path, run, output, cache, label=None, first_unproven=None):
                 "stop_reason": run.get("stop_reason"),
                 "recording": str(path), "receipt_sha256": digest, "start": run["start"],
                 "decisions": run["decision_count"], **telemetry(run)}
+    if "runtime_inputs" in run:
+        manifest["runtime_inputs"] = run["runtime_inputs"]
     if run.get("sram_export"):
         manifest["cartridge_sram"] = {**run["sram_export"], "path": str(path.parent / run["sram_export"]["path"])}
     with output.open("x", encoding="utf-8") as stream:
@@ -413,6 +444,7 @@ def find_bookmarks(query: str, *, provenance: str | None = None,
                             "start": manifest.get("start"), "control": manifest.get("control"),
                             "last_transition": manifest.get("last_transition"),
                             "first_unproven": manifest.get("first_unproven"),
+                            "runtime_inputs": manifest.get("runtime_inputs"),
                             "audit": manifest.get("audit") if isinstance(manifest.get("audit"), dict) else None})
             if len(matches) == limit:
                 break
@@ -435,6 +467,19 @@ def print_bookmarks(matches: list[dict], *, as_json: bool) -> None:
         if identity["path"]:
             print(f"  {identity['path']}")
         print(f"  Session owner: {row.get('session_owner') or 'unrecorded'} · control: {row.get('control') or 'unrecorded'}")
+        if row["engine"].casefold() == "lakesnes":
+            inputs = row.get("runtime_inputs") or {}
+            if inputs:
+                write = inputs.get("first_hp_write") or inputs.get("first_wram_write")
+                if write:
+                    print(f"  Driver WRAM write at ${write['address']:06X}, frame {write['frame']}")
+                else:
+                    print("  No driver WRAM write observed in this episode")
+                if "first_reload" in inputs:
+                    print(f"  Driver reloaded {inputs['first_reload']['kind']} "
+                          f"at frame {inputs['first_reload']['frame']}")
+            else:
+                print("  Driver WRAM writes unrecorded")
         start = row["start"] if isinstance(row.get("start"), dict) else {}
         parent = start.get("prior_run") or start.get("sram")
         parent = parent if isinstance(parent, dict) else {}

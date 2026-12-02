@@ -61,6 +61,31 @@ class CampaignPlayTest(unittest.TestCase):
                 "limits": {"decisions": 4, "max_frames": 100, "model_timeout": 3} | overrides,
                 "steps": [], "frames_run": 0, "decision_count": 0}
 
+    def test_runtime_records_only_successful_loads_and_writes_touching_hp(self):
+        import lakesnes_gauntlet as gauntlet
+        lib = Mock()
+        with patch.object(gauntlet, "compile_shim", return_value=lib):
+            with gauntlet.LakeSnesRuntime(b"cartridge") as runtime:
+                lib.gauntlet_load_sram.return_value = 0
+                self.assertFalse(runtime.load_sram(b"wrong size"))
+                self.assertNotIn("seed", runtime.input_evidence)
+                lib.gauntlet_load_sram.return_value = 1
+                self.assertTrue(runtime.load_sram(b"prepared"))
+                runtime.frames_run = 8
+                runtime.w8(0x7EF36C, 24)
+                self.assertNotIn("first_hp_write", runtime.input_evidence)
+                runtime.w16(0xF36C, 0x2028)  # Upper byte aliases current HP.
+                runtime.w8(0x7EF36D, 48)
+                self.assertEqual(runtime.input_evidence["first_hp_write"],
+                                 {"frame": 8, "address": 0xF36C, "value": 0x2028, "width": 2})
+                runtime.load_state(b"replacement")
+                self.assertEqual(runtime.input_evidence["seed"]["kind"], "sram")
+                self.assertEqual(runtime.input_evidence["first_reload"]["frame"], 8)
+            with runtime:
+                runtime.load_state(b"fresh console")
+                self.assertEqual(runtime.input_evidence["seed"]["frame"], 0)
+                self.assertNotIn("first_wram_write", runtime.input_evidence)
+
     def test_scripted_inputs_order_and_frame_cap(self):
         run = self.run_fixture(max_frames=17)
         play.execute_loop(self.runtime, self.out, run, script=("right", "a"),
