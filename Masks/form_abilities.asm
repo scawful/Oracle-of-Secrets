@@ -65,10 +65,12 @@ FormAbilities_ShockQuadY:
   db $FF, $FF, $01, $01
 
 ; 4 cardinal foliage probe offsets relative to Link ($22, $20)
+; Down is +$1C: Link blocked by a bush below stands at Y = bush_top - 24,
+; so +$14 landed 4px above it and never cut (Tail Pond/$15 ledge, 2026-12-02).
 FormAbilities_BushProbeX:
   dw $0008, $0008, $FFFC, $0014
 FormAbilities_BushProbeY:
-  dw $FFFC, $0014, $000A, $000A
+  dw $FFFC, $001C, $000A, $000A
 
 ; BG priority lookup indexed by layer ($EE & 3)
 FormAbilities_OamPrioTbl:
@@ -358,7 +360,10 @@ FormAbilities_CutBushAt:
   PHB
   LDA.l $7E0301 : PHA
   LDA.l $7E037A : PHA
-  LDA.w #$0002 : STA.l $7E0301
+  ; $0301 = 0 takes the default branch of $1BBD7A, which cuts $0036/$072A
+  ; bushes and $037E grass. Bit $02 (hammer) only handles pegs there and
+  ; plays the hammer SFX, so the spin never cut anything (2026-12-02).
+  LDA.w #$0000 : STA.l $7E0301
   LDA.w #$0000 : STA.l $7E037A
   SEP #$30
   LDA.b #$00 : PHA : PLB
