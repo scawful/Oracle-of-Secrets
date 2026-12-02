@@ -176,7 +176,7 @@ POT_DATA_REGIONS_BY_BANK = {
 }
 CUSTOM_COLLISION_POINTER_TABLE_PC = 0x128090
 CUSTOM_COLLISION_DATA_START_PC = 0x128450
-CUSTOM_COLLISION_DATA_END_PC = 0x12E000
+CUSTOM_COLLISION_DATA_END_PC = 0x12F000
 CUSTOM_COLLISION_MAP_WIDTH = 64
 CUSTOM_COLLISION_MAP_HEIGHT = 64
 CUSTOM_COLLISION_MAP_TILES = (
@@ -2830,7 +2830,7 @@ def generate_manifest(
                 "Exact yaze-owned dungeon metadata, custom-collision and "
                 "native-overworld authoring-metadata (table 412) ranges "
                 "derived from the editable dev ROM. The WaterFill "
-                "tail beginning at $25:E000 remains ASM-owned, and protected "
+                "tail beginning at $25:F000 remains ASM-owned, and protected "
                 "hooks still take precedence."
             ),
             "regions": editor_regions,

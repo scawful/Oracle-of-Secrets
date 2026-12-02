@@ -3,7 +3,7 @@
 
 This script reads room custom-collision streams from ROM (table at $25:8090),
 collects offsets with a marker tile value (default: 0xF5), and emits an ASM
-include that writes WaterFillTable data into bank $25 at $E000.
+include that writes WaterFillTable data into bank $25 at $F000.
 
 Runtime consumer:
   Dungeons/Collision/water_collision.asm (WaterFill_FindRoomInTable)
@@ -18,9 +18,10 @@ from typing import Dict, List, Sequence
 
 ROOM_COUNT = 296  # 0x00..0x127
 ROOM_POINTER_SNES = 0x258090
-WATER_FILL_TABLE_SNES = 0x25E000
+WATER_FILL_TABLE_SNES = 0x25F000
+WATER_FILL_TABLE_RESERVED_SIZE = 0x1000  # $25:F000-$25:FFFF; matches yaze
 CUSTOM_COLLISION_DATA_PC_START = 0x128450
-CUSTOM_COLLISION_DATA_PC_END = 0x12E000  # reserved WaterFill table starts here
+CUSTOM_COLLISION_DATA_PC_END = 0x12F000  # reserved WaterFill table starts here
 
 
 def snes_to_pc(addr: int) -> int:
@@ -222,13 +223,18 @@ def build_layout(
         running += count_bytes + (len(offsets) * 2)
 
     table_span = running
-    if table_span > 0x2000:
-        raise ValueError(f"WaterFillTable span {table_span:#06x} exceeds reserved bank region 0x2000")
+    if table_span > WATER_FILL_TABLE_RESERVED_SIZE:
+        raise ValueError(
+            f"WaterFillTable span {table_span:#06x} exceeds reserved bank region "
+            f"{WATER_FILL_TABLE_RESERVED_SIZE:#06x}"
+        )
 
     # Keep this check tied to runtime assumptions in WaterFill_FindRoomInTable.
     max_off = max(data_offsets.values(), default=0)
-    if max_off > 0x1FFF:
-        raise ValueError(f"Data offset {max_off:#06x} exceeds 0x1FFF")
+    if max_off > WATER_FILL_TABLE_RESERVED_SIZE - 1:
+        raise ValueError(
+            f"Data offset {max_off:#06x} exceeds {WATER_FILL_TABLE_RESERVED_SIZE - 1:#06x}"
+        )
 
     # Sanity: ensure all rooms have masks.
     for room_id in rooms:
@@ -257,7 +263,7 @@ def write_asm(
     lines.append("; Source ROM: editor-authored base ROM")
     lines.append(f"; Marker tile: {fmt_hex(marker_tile)}")
     lines.append(f"; Count width: {count_width}-bit")
-    lines.append("; Format at $25E000:")
+    lines.append(f"; Format at {fmt_hex(WATER_FILL_TABLE_SNES, 6)}:")
     lines.append(";   db zone_count")
     lines.append(";   repeat zone_count: db room_id, mask, dw data_offset")
     count_dir = "dw tile_count" if count_width == 16 else "db tile_count"

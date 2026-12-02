@@ -27,7 +27,7 @@ PC_CC_PTRS = 0x128090
 PC_CC_PROTECTED_START = 0x12C800
 PC_CC_PROTECTED_END = 0x12CD31
 PC_CC_WINDOW_START = 0x12CE00
-PC_CC_WINDOW_END = 0x12E000
+PC_CC_WINDOW_END = 0x12F000  # WaterFill tail moved to $25:F000 (2026-12-02)
 
 PC_SHEET_BANK = 0x4F80
 PC_SHEET_MID = 0x505F
@@ -84,13 +84,13 @@ def decode_collision_stream(rom: bytes, snes_ptr: int) -> tuple[dict[int, int], 
         if w == 0 or h == 0:
             raise AssertionError(f"Zero-dimension collision rect {w}x{h}")
         if cur + w * h > PC_CC_WINDOW_END:
-            raise AssertionError("Collision rect crosses PC 0x12E000")
+            raise AssertionError("Collision rect crosses PC 0x12F000")
         for r in range(h):
             base_off = word + r * 64
             for c in range(w):
                 tiles[base_off + c] = rom[cur]
                 cur += 1
-    raise AssertionError("Unterminated custom collision stream before 0x12E000")
+    raise AssertionError("Unterminated custom collision stream before 0x12F000")
 
 
 def z3ed_json(args: list[str]) -> dict:
@@ -173,7 +173,7 @@ class TestD3PrisonStaging(unittest.TestCase):
         staged = STAGED_ROM.read_bytes()
         self.assertEqual(len(base), len(staged))
 
-        # 1. Protected collision/GFX slice 0x12C800..0x12CD31 & water-fill 0x12E000..0x130000 untouched
+        # 1. Protected collision/GFX slice 0x12C800..0x12CD31 & water-fill 0x12F000..0x130000 untouched
         self.assertEqual(
             staged[PC_CC_PROTECTED_START:PC_CC_PROTECTED_END],
             base[PC_CC_PROTECTED_START:PC_CC_PROTECTED_END],
@@ -182,7 +182,7 @@ class TestD3PrisonStaging(unittest.TestCase):
         self.assertEqual(
             staged[PC_CC_WINDOW_END:0x130000],
             base[PC_CC_WINDOW_END:0x130000],
-            "Water-fill tail 0x12E000..0x130000 was modified!",
+            "Water-fill tail 0x12F000..0x130000 was modified!",
         )
 
         # 2. Only rooms $54 and $65 changed collision pointers, both strictly in 0x12CE00..0x12DFFF

@@ -26,8 +26,10 @@
 ; Yaze serializes painted water fill zones into the ZScream expanded custom
 ; collision bank and the runtime consumes it directly.
 ;
-; ROM location (SNES): $25:E000..$25:FFFF (reserved 0x2000 bytes)
-; ROM location (PC):   $12E000..$12FFFF
+; ROM location (SNES): $25:F000..$25:FFFF (reserved 0x1000 bytes)
+; ROM location (PC):   $12F000..$12FFFF
+; (Moved from $25:E000 on 2026-12-02 so custom collision can use $25:E000-$25:EFFF.
+;  The table is well under 1 KiB; yaze kWaterFillTableReservedSize must match.)
 ;
 ; Format:
 ;   db zone_count
@@ -40,7 +42,7 @@
 ;     else: db tile_count
 ;     dw offsets...
 ;
-Oracle_WaterFillTable = $25E000
+Oracle_WaterFillTable = $25F000
 
 ; =========================================================
 ; Water Fill Completion Hook
@@ -221,13 +223,13 @@ WaterFill_FindRoomInTable:
     ; SRAM bit mask for this room.
     LDA.l Oracle_WaterFillTable+2, X : STA.b $03
 
-    ; Data pointer: $25:(E000 + data_off)
+    ; Data pointer: bank:(table_base + data_off)
     LDA.l Oracle_WaterFillTable+4, X
-    CLC : ADC.b #$E0
+    CLC : ADC.b #(Oracle_WaterFillTable>>8)&$FF
     STA.b $01
     LDA.l Oracle_WaterFillTable+3, X
     STA.b $00
-    LDA.b #$25 : STA.b $02
+    LDA.b #(Oracle_WaterFillTable>>16)&$FF : STA.b $02
 
     SEP #$10
     SEC
