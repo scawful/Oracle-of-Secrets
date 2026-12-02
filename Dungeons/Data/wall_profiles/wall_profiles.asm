@@ -3085,6 +3085,8 @@ WallSel_SyncStyleTileAttr:
 .sync_tt_next_10
   CMP.b #$A6 : BEQ + : BRL .sync_tt_next_11 : +
   PHX
+  LDA.b #$00
+  STA.l $7EFE00+$0CD
   LDA.b #$01
   LDX.b #$08
   -
@@ -3102,9 +3104,12 @@ WallSel_SyncStyleTileAttr:
   LDX.b #$05
   -
   STA.l $7EFE00+$0C0,X : DEX : BPL -
-  LDX.b #$0A
+  LDX.b #$05
   -
   STA.l $7EFE00+$0C7,X : DEX : BPL -
+  LDX.b #$03
+  -
+  STA.l $7EFE00+$0CE,X : DEX : BPL -
   LDX.b #$0C
   -
   STA.l $7EFE00+$0D4,X : DEX : BPL -
@@ -3346,13 +3351,17 @@ WallSel_SyncStyleTileAttr:
 .sync_tt_next_16
   CMP.b #$A5 : BEQ + : BRL .sync_tt_next_17 : +
   PHX
+  LDA.b #$00
+  STA.l $7EFE00+$0A8
   LDA.b #$01
   LDX.b #$07
   -
   STA.l $7EFE00+$080,X : DEX : BPL -
-  LDX.b #$20
+  LDX.b #$1D
   -
   STA.l $7EFE00+$08A,X : DEX : BPL -
+  STA.l $7EFE00+$0A9
+  STA.l $7EFE00+$0AA
   STA.l $7EFE00+$0B8
   PLX
   RTL
@@ -3448,6 +3457,8 @@ WallSel_SyncStyleTileAttr:
 .sync_tt_next_18
   CMP.b #$A3 : BEQ + : BRL .sync_tt_next_19 : +
   PHX
+  LDA.b #$00
+  STA.l $7EFE00+$0CB
   LDA.b #$01
   LDX.b #$34
   -
@@ -3456,9 +3467,10 @@ WallSel_SyncStyleTileAttr:
   -
   STA.l $7EFE00+$0C0,X : DEX : BPL -
   STA.l $7EFE00+$0C7
-  LDX.b #$05
+  STA.l $7EFE00+$0CA
+  LDX.b #$03
   -
-  STA.l $7EFE00+$0CA,X : DEX : BPL -
+  STA.l $7EFE00+$0CC,X : DEX : BPL -
   STA.l $7EFE00+$0D1
   LDX.b #$03
   -

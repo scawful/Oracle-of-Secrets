@@ -203,6 +203,8 @@ def build_zora_jabu(rom: bytes, md03: Image.Image, md04: Image.Image) -> tuple[d
 
     in_place = sorted({f"{c:03X}" for sl in (2, 3) for c in atlas.allocated[sl]})
     tt = atlas.build_tile_types(wall_slots=[2, 3])
+    # DFR1 Passage_* open doorway throat char must remain walkable (0x00).
+    tt["0CB"] = "0x00"
     kdoc = {
         "kit": "zora_jabu_chambers",
         "inventory_id": "ZORA_J",
@@ -395,6 +397,8 @@ def build_triforce_sanctuary(rom: bytes, mc01: Image.Image) -> int:
     in_place = sorted(f"{c:03X}" for c in atlas.allocated[2])
     tt = atlas.build_tile_types(wall_slots=[2])
     tt.setdefault("0B8", "0x01")  # preserve test_wsr3_dfr1_unification $0B8 wall-attr probe in safe free cell
+    # DFR1 Passage_* open doorway throat char must remain walkable (0x00).
+    tt["0A8"] = "0x00"
     kdoc = {
         "kit": "triforce_sanctuary",
         "inventory_id": "TRIF",

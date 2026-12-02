@@ -688,6 +688,8 @@ def build_wing2() -> dict[str, object]:
 
     g_in_place = sorted({f"{c:03X}" for sl in (1, 3) for c in g_atlas.allocated[sl]})
     g_tt = g_atlas.build_tile_types(wall_slots=[1, 3])
+    # DFR1 Passage_* open doorway throat char must remain walkable (0x00), else South/N/E/W exits softlock.
+    g_tt["0CD"] = "0x00"
     g_kit = {
         "kit": "graveyard_cavern",
         "inventory_id": "GRVC",

@@ -316,28 +316,28 @@ EstateDoor_Finish:
   +
     PLA : PLB
   endif
-  ; For a breakable wall, the room-facing pair of cells belongs to walking
-  ; floor in both states. The native door attributes still gate the throat.
-  CMP.w #$281E : BEQ .northLip : CMP.w #$290E : BEQ .northLip
-  CMP.w #$2AE0 : BEQ .southLip : CMP.w #$2BD0 : BEQ .southLip
-  CMP.w #$2D2A : BEQ .westLip  : CMP.w #$2E1A : BEQ .westLip
-  CMP.w #$2F2A : BEQ .eastLip  : CMP.w #$301A : BEQ .eastLip
-  JMP .done
-.eastLip
-  LDX.b $04 : LDA.w #$00EC
-  STA.l !EstateDoor_Records-96+32,X : STA.l !EstateDoor_Records-96+48,X : BRA .done
-.westLip
-  LDX.b $04 : LDA.w #$00EC
-  STA.l !EstateDoor_Records-96+44,X : STA.l !EstateDoor_Records-96+60,X : BRA .done
-.southLip
-  LDX.b $04 : LDA.w #$00EC
-  STA.l !EstateDoor_Records-96+8,X : STA.l !EstateDoor_Records-96+12,X : BRA .done
-.northLip
-  LDX.b $04 : LDA.w #$00EC
-  STA.l !EstateDoor_Records-96+80,X : STA.l !EstateDoor_Records-96+84,X
+  ; Room-facing lip pair (N/S/W/E): 4-tile MC kits whose room-facing wall
+  ; row/col has tile_type $01 leave a solid wall orig in those 2 cells,
+  ; sealing exits (e.g. $0113 Royal Crypt, Hall of Secrets $0011..$0042) and
+  ; breakable walls. Clear solid ($01) lip orig to $01EF (walkable $00);
+  ; native door attributes on the inner throat row/col still gate locks.
+  LDA $0F,S : JSR EstateDoor_ClearSolidLip
 .done
   %estate_restore_dp()
   PLA : PLY : PLX : RTS
+
+EstateDoor_ClearSolidLip:
+  AND.w #$0003 : ASL #2 : TAX
+  LDA.b $04 : SEC : SBC.l EstateDoor_LipNegOffsets,X : JSR .one
+  LDA.b $04 : SEC : SBC.l EstateDoor_LipNegOffsets+2,X
+.one
+  PHX : PHA : TAX
+  LDA.l !EstateDoor_Records,X : AND.w #$03FF : TAX
+  LDA.l $7EFE00,X : AND.w #$00FF : CMP.w #$0001 : BNE +
+    PLA : TAX : LDA.w #$01EF : STA.l !EstateDoor_Records,X : PLX : RTS
++ PLA : PLX : RTS
+EstateDoor_LipNegOffsets:
+  dw 16, 12, 88, 84, 52, 36, 64, 48 ; face 0=N, 1=S, 2=W, 3=E
 
 ; Relative to the native post-copy cursor. Horizontal faces have a 32px
 ; depth, vertical faces a 48px span. Dynamic east already adds +2 on store.
