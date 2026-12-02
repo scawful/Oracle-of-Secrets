@@ -18,7 +18,7 @@ Features:
     before committing placements to a ROM.
   - Optionally renders an annotated contact-sheet PNG (`--contact-sheet`) of
     `16x16`-tile neighborhoods around audited sprites (using `z3ed
-    overworld-render` on a staged read-only ROM copy with pure-Python fallback)
+    overworld-render` on a staged read-only ROM copy with a matched project)
     so agents visually verify placements before presenting them to scawful.
 
 Usage:
@@ -582,6 +582,7 @@ def _render_area_images(
     *,
     use_z3ed: bool = True,
     z3ed_bin: Path | None = None,
+    project_context: Path | None = None,
 ) -> dict[int, Image.Image]:
     """Render full parent-area RGBA images (512x512, 1024x512, 512x1024, or 1024x1024)."""
     area_images: dict[int, Image.Image] = {}
@@ -612,6 +613,7 @@ def _render_area_images(
         cell_px=512,
         use_z3ed=use_z3ed,
         z3ed_bin=z3ed_bin,
+        project_context=project_context,
     )
     for par, (sz, members) in parent_members.items():
         w = 1024 if sz in (1, 2) else 512
@@ -620,8 +622,7 @@ def _render_area_images(
         for m in members:
             dx = (m - par) % 8
             dy = (m - par) // 8
-            if m in screens:
-                canvas.paste(screens[m], (dx * 512, dy * 512))
+            canvas.paste(screens[m], (dx * 512, dy * 512))
         area_images[par] = canvas
     return area_images
 
@@ -637,6 +638,7 @@ def render_contact_sheet(
     columns: int = 4,
     use_z3ed: bool = True,
     z3ed_bin: Path | None = None,
+    project_context: Path | None = None,
 ) -> Path:
     """Render an annotated contact-sheet PNG of NxN-tile crops around audited sprites."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -660,7 +662,7 @@ def render_contact_sheet(
         return out_path
 
     parents = [int(p["parent_id"], 16) for p in placements]
-    area_images = _render_area_images(rom_path, ctx, parents, use_z3ed=use_z3ed, z3ed_bin=z3ed_bin)
+    area_images = _render_area_images(rom_path, ctx, parents, use_z3ed=use_z3ed, z3ed_bin=z3ed_bin, project_context=project_context)
 
     cols = max(1, min(columns, len(placements)))
     rows = math.ceil(len(placements) / cols)
@@ -672,6 +674,8 @@ def render_contact_sheet(
         f"Placement Ground Crops ({crop_tiles}x{crop_tiles} tiles) | "
         f"{len(placements)} shown: {n_err} ERR, {n_warn} WARN, {n_ok} OK"
     )
+    if not use_z3ed:
+        title_text += " | Diagnostic Python render"
     probe_draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     title_bbox = probe_draw.textbbox((0, 0), title_text, font=font_hdr)
     min_title_w = (title_bbox[2] - title_bbox[0]) + pad * 2 + 8
@@ -839,7 +843,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-md", type=Path, default=None, help="Write Markdown report")
     parser.add_argument("--fail-on", choices=("error", "warn", "none"), default="error", help="Exit 1 when active findings meet threshold (default: error)")
     parser.add_argument("--z3ed", type=Path, default=None, help="Explicit z3ed binary path")
-    parser.add_argument("--no-z3ed", action="store_true", help="Disable z3ed subprocess calls (pure-Python fallback)")
+    parser.add_argument("--project-context", type=Path, help="Descriptor matched to a scratch Oracle ROM")
+    parser.add_argument("--no-z3ed", action="store_true", help="Use the diagnostic Python renderer")
     parser.add_argument("--json", action="store_true", dest="print_json", help="Print JSON report to stdout")
     args = parser.parse_args(argv)
 
@@ -890,6 +895,7 @@ def main(argv: list[str] | None = None) -> int:
             columns=args.columns,
             use_z3ed=not args.no_z3ed,
             z3ed_bin=args.z3ed,
+            project_context=args.project_context,
         )
         report["contact_sheet"] = str(args.contact_sheet)
 

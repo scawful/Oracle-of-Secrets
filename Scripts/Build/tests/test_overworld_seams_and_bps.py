@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[3]
 for _rel in ("Scripts/Build", "Scripts/Tools", "Scripts/Agents"):
@@ -376,6 +377,32 @@ class TestOverworldRegionBoard(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             orb._parse_custom_grid("90,91;98")
+
+    def test_z3ed_failure_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "native.sfc"
+            rom.write_bytes(b"fixture")
+            ctx = Mock(native_tables={}, parent_and_size=lambda _: (0, 0))
+            failure = subprocess.CompletedProcess([], 1, "", "unbound palette")
+            with patch.object(orb.subprocess, "run", return_value=failure):
+                with self.assertRaisesRegex(RuntimeError, "unbound palette"):
+                    orb.render_grid_screens(rom, ctx, [[0]], z3ed_bin=Path("/mock/z3ed"))
+
+    def test_wrong_parent_footprint_cannot_duplicate_top_left(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "native.sfc"
+            rom.write_bytes(b"fixture")
+            ctx = Mock(native_tables={}, parent_and_size=lambda _: (0, 2))
+
+            def short_render(argv, **_kwargs):
+                output = next(arg[6:] for arg in argv if arg.startswith("--out="))
+                orb.Image.new("RGB", (512, 512)).save(output)
+                meta = dict(width=512, height=512, parent_screen="0x00", area_size="small", screens=["0x00"])
+                return subprocess.CompletedProcess(argv, 0, json.dumps(meta), "")
+
+            with patch.object(orb.subprocess, "run", side_effect=short_render):
+                with self.assertRaisesRegex(ValueError, "geometry disagrees"):
+                    orb.render_grid_screens(rom, ctx, [[1]], z3ed_bin=Path("/mock/z3ed"))
 
     def test_board_render_and_diff_panel_python_fallback(self) -> None:
         g0_prev = [[0] * 32 for _ in range(32)]

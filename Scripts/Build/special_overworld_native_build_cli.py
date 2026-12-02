@@ -48,8 +48,7 @@ def _remove_generated(path, source_path):
 def _export_source(rom, command, project_context=None, *, experimental_page_tile16=False):
     resolved = shutil.which(command or 'z3ed')
     native.require(resolved is not None,
-                   'Native resource compilation requires z3ed; none found on PATH, '
-                   'in the Yaze Nightly bundle or ~/.local/yaze. '
+                   'Native resource compilation requires the selected channel z3ed. '
                    'Set OOS_Z3ED_BIN to a z3ed binary')
     arguments = [resolved, 'overworld-export-native-source', '--rom',
                  str(rom.resolve()), '--format', 'json']

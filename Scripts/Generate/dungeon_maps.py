@@ -79,8 +79,12 @@ QUADS = ("NW", "NE", "SW", "SE")
 MATCH, CLOSE = 0.85, 0.70
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+import oracle_render
+
+
 def z3ed(*args: str) -> str:
-    out = subprocess.run(["z3ed", *args], capture_output=True, text=True)
+    out = subprocess.run([str(oracle_render.resolve_tool()), *args], capture_output=True, text=True)
     if out.returncode:
         raise RuntimeError(f"z3ed {' '.join(args)}: {out.stderr.strip()[:200]}")
     return out.stdout
@@ -212,11 +216,11 @@ def links(occ) -> set[tuple[int, int]]:
     return joined
 
 
-def room_footprint(rom: Path, room: int, outdir: Path) -> dict:
+def room_footprint(rom: Path, room: int, outdir: Path, render_args=()) -> dict:
     desc = z3ed_json("dungeon-describe-room", "--rom", str(rom), "--room", f"0x{room:02X}", "--include-objects")
     sprites = z3ed_json("dungeon-list-sprites", "--rom", str(rom), "--room", f"0x{room:02X}")
     png = outdir / f"room_{room:03X}.png"
-    z3ed("dungeon-render", f"--rom={rom}", f"--room=0x{room:02X}", f"--output={png}", "--scale=1")
+    z3ed("dungeon-render", f"--rom={rom}", f"--room=0x{room:02X}", f"--output={png}", "--scale=1", *render_args)
     occ = occupancy(png)
     content = set()
     for o in desc.get("objects", []):
@@ -432,6 +436,11 @@ def cmd_inventory(args) -> int:
     registry = json.loads(REGISTRY.read_text())["dungeons"]
     sil = silhouettes(args.rom.read_bytes(), args.gfx)
     in_use = [i for i, words in enumerate(MapRom(args.rom.read_bytes()).templates()) if any(words)]
+    render_args = []
+    if oracle_render.native_rom(args.rom) or args.project_context:
+        descriptor, _ = oracle_render.matched_project(args.rom, args.project_context)
+        oracle_render.check_capabilities(oracle_render.resolve_tool(), "dungeon-render")
+        render_args.append(f"--project-context={descriptor}")
     rows, clusters = [], []  # clusters: [footprint grid, [rooms]]
     for dng in registry:
         cur = MapRom(args.rom.read_bytes()).dungeon(SLOTS[dng["id"]]) if dng["id"] in SLOTS else None
@@ -444,7 +453,7 @@ def cmd_inventory(args) -> int:
             room = int(r["id"], 16)
             if room > 0xFF:
                 continue
-            fp = room_footprint(args.rom, room, out)
+            fp = room_footprint(args.rom, room, out, render_args)
             grid = [[int(c) for c in row] for row in fp["footprint"]]
             scores = sorted(((iou(grid, sil[i]), i) for i in in_use), reverse=True)
             best, tmpl = scores[0]
@@ -1040,6 +1049,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     inv = sub.add_parser("inventory", help="measure room shapes and match templates")
+    inv.add_argument("--project-context", type=Path, help="Matched descriptor for a scratch ROM")
     inv.add_argument("--rom", type=Path, required=True, help="a COPY of the ROM")
     inv.add_argument("--gfx", type=Path, default=MAP_GFX, help="map shape art (default: %(default)s)")
     inv.add_argument("--out", required=True)

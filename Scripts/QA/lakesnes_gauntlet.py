@@ -287,15 +287,13 @@ def find_asar(explicit: str | None = None) -> Path:
 
 
 def find_z3ed() -> Path | None:
-    if os.environ.get("OOS_Z3ED_BIN") and Path(os.environ["OOS_Z3ED_BIN"]).is_file():
-        return Path(os.environ["OOS_Z3ED_BIN"])
-    found = shutil.which("z3ed")
-    if found:
-        return Path(found)
-    home_bin = Path.home() / ".local" / "bin" / "z3ed"
-    if home_bin.is_file():
-        return home_bin
-    return None
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+    from oracle_render import resolve_tool
+    try:
+        return resolve_tool()
+    except FileNotFoundError:
+        return None
 
 
 def _configure_shim_signatures(lib: C.CDLL) -> C.CDLL:

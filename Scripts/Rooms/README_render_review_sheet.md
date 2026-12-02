@@ -4,8 +4,7 @@ Read-only review sheet for a dungeon room proposal. It renders the room with the
 graphics of the entrance the player actually uses, so wall and floor art match the
 game, and puts before/after, contact crops, plane views and a self-check on one PNG.
 
-It never writes a ROM or project. It runs the existing z3ed `dungeon-render`
-(yaze 352456580 or later for `--graphics-entrance`); it is not a second renderer.
+The sheet uses the channel selected by `oracle-render which`. A bundle ROM uses its adjacent project. Supply the matching `--project-context` for a scratch copy. A compiled Build/Test ROM uses the build’s project and `--compiled-build-receipt <output.build.json>`. The manifest records the actual z3ed and inputs.
 
 ## Outputs (in `--out`)
 
@@ -56,7 +55,7 @@ pre-rendered sheet without a successful bind says `UNBOUND`.
 ## Example
 
 ```bash
-python3 Scripts/Rooms/render_review_sheet.py --room 0xCD --rom <base.sfc> \
+python3 Scripts/Rooms/render_review_sheet.py --room 0xCD --rom <base.sfc> --project-context <matched.yaze> \
   --graphics-entrance 0x34 --before-png CD-control.png --before-tiles CD-control.tiles.json \
   --after-png CD-preview03.png --after-tiles CD-preview03.tiles.json --bind before \
   --callout lower:13,47 --callout upper:10,24:basin --callout mouth:12,37:stair \

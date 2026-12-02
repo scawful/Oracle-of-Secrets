@@ -4,7 +4,7 @@
 Generates high-contrast side-by-side diagnostic PNG boards for Oracle of Secrets
 rev5 OOSOW192 overworld regions:
   - Left Panel:  True-color stitched region render (via z3ed overworld-render
-                 deduplicated per parent area, or pure-Python fallback) with
+                 deduplicated per parent area, or explicitly selected Python preview) with
                  map ID badges, parent/cross-world dividers, and tile rulers.
   - Right Panel: Dimmed map + OverworldTileTypes collision overlay (walkable
                  green, shallow cyan, deep blue, solid/cliff amber, ledge gold,
@@ -21,8 +21,8 @@ Named presets:
   deku-swamp   : 5x2 ($2D-$2F/$A8-$A9 + $35-$37/$B0-$B1)
 
 Usage:
-  python3 Scripts/Tools/overworld_region_board.py --rom <rom> --region zora-coast --out board.png
-  python3 Scripts/Tools/overworld_region_board.py --rom <rom> --all-regions --out-dir /tmp/boards
+  python3 Scripts/Tools/overworld_region_board.py --rom <rom> --project-context <project.yaze> --region zora-coast --out board.png
+  python3 Scripts/Tools/overworld_region_board.py --rom <rom> --project-context <project.yaze> --all-regions --out-dir /tmp/boards
   python3 Scripts/Tools/overworld_region_board.py --rom <new> --diff-rom <prev> --region goron-coast --out diff.png
 """
 from __future__ import annotations
@@ -44,6 +44,7 @@ for _rel in ("Scripts/Build", "Scripts/Tools"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import oracle_render
 import check_overworld_seams as cos  # noqa: E402
 import scene_intent_common as sic  # noqa: E402
 
@@ -185,59 +186,73 @@ def render_grid_screens(
     cell_px: int = 256,
     use_z3ed: bool = True,
     z3ed_bin: Path | None = None,
+    project_context: Path | None = None,
+    area_overlay: bool = True,
 ) -> dict[int, Image.Image]:
     """Render every physical map in grid_ids to a cell_px x cell_px RGBA image."""
     unique_maps = sorted({m for row in grid_ids for m in row})
     renders: dict[int, Image.Image] = {}
 
-    resolved_z3ed = (z3ed_bin or sic.find_z3ed_bin()) if use_z3ed else None
-    if resolved_z3ed is not None:
-        # Deduplicate z3ed overworld-render calls by parent area ID
-        parents_needed: dict[int, list[int]] = {}
+    if not use_z3ed:
+        needed = set()
         for m in unique_maps:
-            par, _sz = ctx.parent_and_size(m)
-            parents_needed.setdefault(par, []).append(m)
+            needed.update(sic.load_area_static_graphics(ctx.rom, m))
+            needed.add(sic.load_area_animated_sheet(ctx.rom, m))
+        sheets = sic.decode_sheet_chars(ctx.rom, needed)
+        return {m: _render_screen_python(ctx, m, sheets, cell_px) for m in unique_maps}
 
-        with sic.staged_ro_rom(rom_path) as (ro_copy, _sha):
-            with tempfile.TemporaryDirectory(prefix="oos_ow_board_") as tmp:
-                tmp_dir = Path(tmp)
-                for par, members in sorted(parents_needed.items()):
-                    out_png = tmp_dir / f"area_{par:02X}.png"
-                    proc = subprocess.run(
-                        [
-                            str(resolved_z3ed),
-                            "overworld-render",
-                            f"--rom={ro_copy}",
-                            f"--screen=0x{par:02X}",
-                            f"--out={out_png}",
-                        ],
-                        capture_output=True,
-                        text=True,
-                    )
-                    if proc.returncode == 0 and out_png.is_file():
-                        full_im = Image.open(out_png).convert("RGBA")
-                        fw, fh = full_im.size
-                        for m in members:
-                            dx = (m - par) % 8
-                            dy = (m - par) // 8
-                            x0, y0 = dx * 512, dy * 512
-                            if x0 + 512 <= fw and y0 + 512 <= fh:
-                                crop = full_im.crop((x0, y0, x0 + 512, y0 + 512))
-                            else:
-                                crop = full_im.crop((0, 0, min(512, fw), min(512, fh)))
-                            if crop.size != (cell_px, cell_px):
-                                crop = crop.resize((cell_px, cell_px), Image.Resampling.NEAREST)
-                            renders[m] = crop
+    resolved_z3ed = z3ed_bin or sic.find_z3ed_bin()
+    if resolved_z3ed is None:
+        raise RuntimeError("z3ed is unavailable. Use --no-z3ed for the diagnostic Python preview.")
+    if project_context is None and rom_path.name == "rom" and rom_path.parent.suffix == ".yazeproj":
+        project_context = rom_path.with_name("project.yaze")
+    if project_context is None and ctx.native_tables:
+        raise ValueError("Native Oracle terrain requires a matching --project-context to resolve graphics and palettes.")
+    if ctx.native_tables:
+        project_context, cfg = oracle_render.matched_project(rom_path, project_context)
+        oracle_render.check_overworld_binding(project_context, cfg)
+        oracle_render.check_capabilities(resolved_z3ed, "overworld-render")
+    context_args = [f"--project-context={project_context.resolve(strict=True)}"] if project_context else []
+    parents: dict[int, list[int]] = {}
+    for m in unique_maps:
+        parent, _ = ctx.parent_and_size(m)
+        parents.setdefault(parent, []).append(m)
 
-    missing = [m for m in unique_maps if m not in renders]
-    if missing:
-        needed_sheets: set[int] = set()
-        for m in missing:
-            needed_sheets.update(sic.load_area_static_graphics(ctx.rom, m))
-            needed_sheets.add(sic.load_area_animated_sheet(ctx.rom, m))
-        all_sheets = sic.decode_sheet_chars(ctx.rom, needed_sheets)
-        for m in missing:
-            renders[m] = _render_screen_python(ctx, m, all_sheets, cell_px)
+    footprints = {0: ("small", 1, 1), 1: ("large", 2, 2), 2: ("wide", 2, 1), 3: ("tall", 1, 2)}
+    with sic.staged_ro_rom(rom_path) as (ro_copy, _sha), tempfile.TemporaryDirectory(prefix="oos_ow_board_") as tmp:
+        for parent, members in sorted(parents.items()):
+            png = Path(tmp) / f"area_{parent:02X}.png"
+            proc = subprocess.run(
+                [str(resolved_z3ed), "overworld-render", f"--rom={ro_copy}", *context_args,
+                 f"--screen=0x{parent:02X}", f"--out={png}", "--format=json", "--scale=1",
+                 f"--area-overlay={'on' if area_overlay else 'off'}"],
+                capture_output=True, text=True,
+            )
+            if proc.returncode or not png.is_file():
+                raise RuntimeError(f"z3ed parent ${parent:02X} returned {proc.returncode} "
+                                   f"(PNG present={png.is_file()}): {proc.stderr.strip()}")
+            _, size = ctx.parent_and_size(parent)
+            label, cols, rows = footprints[size]
+            expected_pages = [parent + y * 8 + x for y in range(rows) for x in range(cols)]
+            info = json.loads(proc.stdout)
+            if info.get("warnings"):
+                raise ValueError(f"z3ed parent ${parent:02X}: {info['warnings']}")
+            with Image.open(png) as image:
+                expected_size = (512 * cols, 512 * rows)
+                if (image.size != expected_size or (info["width"], info["height"]) != expected_size
+                        or int(info["parent_screen"], 16) != parent or info["area_size"] != label
+                        or [int(item, 16) for item in info["screens"]] != expected_pages):
+                    raise ValueError(f"z3ed geometry disagrees with ROM for parent ${parent:02X}; "
+                                     f"expected {label} {expected_size}, received {image.size}, {info.get('screens')}")
+                for m in members:
+                    dx, dy = m % 8 - parent % 8, m // 8 - parent // 8
+                    if not (0 <= dx < cols and 0 <= dy < rows):
+                        raise ValueError(f"Physical screen ${m:02X} falls outside parent ${parent:02X}")
+                    x, y = dx * 512, dy * 512
+                    crop = image.crop((x, y, x + 512, y + 512)).convert("RGBA")
+                    if cell_px != 512:
+                        crop = crop.resize((cell_px, cell_px), Image.Resampling.NEAREST)
+                    renders[m] = crop
 
     return renders
 
@@ -331,11 +346,16 @@ def build_region_board(
     phase: int = 1,
     use_z3ed: bool = True,
     z3ed_bin: Path | None = None,
+    project_context: Path | None = None,
+    area_overlay: bool = True,
     diff_rom_path: Path | None = None,
     root: Path = ROOT,
 ) -> tuple[Image.Image, dict[str, Any]]:
     """Render side-by-side collaborative region board image + structured metadata."""
     rom = sic.load_rom_bytes(rom_path)
+    if use_z3ed and oracle_render.native_rom(rom_path):
+        project_context, cfg = oracle_render.matched_project(rom_path, project_context)
+        root = (project_context.parent / cfg.get("files", "code_folder")).resolve(strict=True)
     ctx = cos.OverworldContext(rom, root=root)
     rom_sha = hashlib.sha256(rom).hexdigest()[:12]
 
@@ -346,8 +366,15 @@ def build_region_board(
     tile_px = cell_px / 32.0
     sub_px = tile_px / 2.0
 
+    if use_z3ed:
+        z3ed_bin = oracle_render.resolve_tool(z3ed_bin)
+        if project_context is None and rom_path.name == "rom" and rom_path.parent.suffix == ".yazeproj":
+            project_context = rom_path.with_name("project.yaze")
+    else:
+        title += " (diagnostic Python preview)"
     screens = render_grid_screens(
-        rom_path, ctx, grid_ids, cell_px=cell_px, use_z3ed=use_z3ed, z3ed_bin=z3ed_bin
+        rom_path, ctx, grid_ids, cell_px=cell_px, use_z3ed=use_z3ed, z3ed_bin=z3ed_bin,
+        project_context=project_context, area_overlay=area_overlay,
     )
 
     # Load readable map names
@@ -758,6 +785,12 @@ def build_region_board(
         "title": title,
         "rom": str(rom_path),
         "rom_sha256_prefix": rom_sha,
+        "terrain_renderer": "z3ed" if use_z3ed else "python-preview",
+        "z3ed": str(z3ed_bin) if use_z3ed else None,
+        "z3ed_sha256": oracle_render.digest(z3ed_bin) if use_z3ed else None,
+        "project_context": str(project_context.resolve()) if project_context and use_z3ed else None,
+        "project_sha256": oracle_render.digest(project_context) if project_context and use_z3ed else None,
+        "subscreen_layers": use_z3ed and area_overlay,
         "grid": [[f"0x{m:02X}" for m in row] for row in grid_ids],
         "image_size": list(board.size),
         "seam_error_count": error_seam_count,
@@ -791,7 +824,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--diff-rom", type=Path, help="Optional previous ROM to render a 3rd Yaze diff panel")
     ap.add_argument("--cell-px", type=int, default=256, help="Rendered pixel size per 32x32 map screen (default: 256)")
     ap.add_argument("--phase", type=int, choices=(0, 1, 2), default=1, help="Sprite phase to overlay (default: 1)")
-    ap.add_argument("--no-z3ed", action="store_true", help="Force pure-Python renderer instead of z3ed")
+    ap.add_argument("--project-context", type=Path, help="Matching .yaze descriptor (inferred for a project bundle ROM)")
+    ap.add_argument("--area-overlay", choices=("on", "off"), default="on", help="Composite z3ed subscreen layers; off exports terrain only")
+    ap.add_argument("--no-z3ed", action="store_true", help="Use the approximate Python diagnostic renderer")
     ap.add_argument("--z3ed", type=Path, help="Explicit path to z3ed binary")
     ap.add_argument("--out-json", type=Path, help="Optional JSON metadata summary path")
     args = ap.parse_args(argv)
@@ -812,6 +847,8 @@ def main(argv: list[str] | None = None) -> int:
                 phase=args.phase,
                 use_z3ed=not args.no_z3ed,
                 z3ed_bin=args.z3ed,
+                project_context=args.project_context,
+                area_overlay=args.area_overlay == "on",
                 diff_rom_path=args.diff_rom,
             )
             img.save(out_path)
@@ -850,6 +887,8 @@ def main(argv: list[str] | None = None) -> int:
         phase=args.phase,
         use_z3ed=not args.no_z3ed,
         z3ed_bin=args.z3ed,
+        project_context=args.project_context,
+        area_overlay=args.area_overlay == "on",
         diff_rom_path=args.diff_rom,
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)

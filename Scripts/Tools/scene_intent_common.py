@@ -705,39 +705,12 @@ def load_resource_labels(repo_root: Path = REPO_ROOT) -> dict[str, dict[str, str
 
 
 def find_z3ed_bin(explicit: str | Path | None = None, repo_root: Path = REPO_ROOT) -> Path | None:
-    """Use the requested tool or daily install before looking for development builds."""
-    requested = explicit or os.environ.get("OOS_Z3ED_BIN")
-    if requested:
-        binary = Path(requested).expanduser()
-        if not binary.is_file() or not os.access(binary, os.X_OK):
-            raise ValueError(f"Requested z3ed is not executable: {binary}")
-        return binary.resolve()
-    on_path = shutil.which("z3ed")
-    for binary in (Path.home() / ".local/bin/z3ed", Path(on_path) if on_path else None):
-        if binary and binary.is_file() and os.access(binary, os.X_OK):
-            return binary.resolve()
-    discovered: list[Path] = []
-    qual_dir = Path.home() / ".yaze" / "qualified"
-    if qual_dir.is_dir():
-        discovered.extend(p for p in qual_dir.glob("*/z3ed") if p.is_file())
-    for wt_root in (repo_root.parent / "yaze-worktrees", Path.home() / "src/hobby/yaze-worktrees"):
-        if wt_root.is_dir():
-            discovered.extend(p for p in wt_root.glob("*/build*/**/z3ed") if p.is_file())
-    discovered.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    candidates = discovered
-    # Standard z3ed_locator.sh order fallback
-    candidates.extend([
-        repo_root.parent / "yaze/scripts/z3ed",
-        Path.home() / "src/hobby/yaze/scripts/z3ed",
-        Path.home() / "Applications/Yaze Nightly.app/Contents/MacOS/z3ed",
-        Path.home() / ".local/yaze/nightly/current/z3ed",
-        Path.home() / ".local/yaze/bin/z3ed",
-        Path.home() / ".local/yaze/z3ed",
-    ])
-    for c in candidates:
-        if c.is_file() and os.access(c, os.X_OK):
-            return c
-    return None
+    """Resolve the same executable as Oracle Build/Run."""
+    from oracle_render import resolve_tool
+    try:
+        return resolve_tool(explicit)
+    except FileNotFoundError:
+        return None
 
 
 def z3ed_supported_commands(z3ed_bin: Path | None) -> set[str]:
