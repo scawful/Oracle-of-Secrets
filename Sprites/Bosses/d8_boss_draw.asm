@@ -10,82 +10,21 @@
 ; !MPose_* / !MTile_* / !MProp_* defines live in d8_boss_tables.asm (included first).
 
 ; Round-5 shared WRAM contract (matches Core/symbols.asm in sibling d8-ai-pad-bank7a)
-!D8R5_BankSlide = $7ED4FD ; bits 0..5: countdown; bit 6: 0=Gale bank->pad, 1=Mother HIGH surge; bit 7: dir (0=+X, 1=-X)
-!D8R5_BankThrow = $7ED4FE ; bits 0..6: throw/no-reattach grace frames; bit 7: throw dir (0=+X, 1=-X)
-!D8R5_Reserved  = $7ED4FF
+!D8R5_BankSlide  = $7ED4FD ; bits 0..5: countdown; bit 6: 0=Gale bank->pad, 1=Mother HIGH surge; bit 7: dir (0=+X, 1=-X)
+!D8R5_BankThrow  = $7ED4FE ; bits 0..6: throw/no-reattach grace frames; bit 7: throw dir (0=+X, 1=-X)
+!D8R5_Reserved   = $7ED4FF
+!D8Fx_BehindCache = $7FA1C6 ; 1B: cached per-frame Manta_BehindId result (matches boss_fx.asm)
 if not(defined("MPat_Tell"))
   !MPat_Tell = 2 ; matches d8_boss_ground.asm (included later in Oracle_main.asm)
 endif
 
 ; ---------------------------------------------------------
-; Initialization on Room $0096 Entry
+; Initialization on Room $0096 Entry (relocated to Bank $79)
 ; ---------------------------------------------------------
 
 Manta_InitArenaAndTwins:
 {
-  PHX
-  REP #$20
-  LDX.b #$00
-  LDA.w #$0000
-  .clr
-    STA.l Manta_OriginX, X
-    INX #2
-    CPX.b #$80 : BCC .clr             ; clears $7ED400..$7ED47F (preserves $7ED480..$7ED48B!)
-  SEP #$20
-  PLX
-  JSL D8Fx_Reset_Long|$800000
-  LDA.b #$01 : STA.l Manta_Bg2ScrollActive
-  REP #$20
-  LDA.w #$FFFF : STA.l Manta_GroundBlk
-  LDA.w #$0000 : STA.l Manta_IslandX : STA.l Manta_IslandY
-  STA.l !D8R5_BankSlide                  ; clears $7ED4FD (BankSlide) and $7ED4FE (BankThrow)
-  SEP #$20
-  STA.l Manta_RideState : STA.l Manta_FellFlag : STA.l !D8R5_Reserved
-  INC A : STA.l Manta_IntroStep          ; 1 = entry cinematic armed (bank $73)
-
-  JSL Manta_StartBossTheme|$800000
-
-  LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
-  STZ.w SprAction, X
-  STZ.w SprGfx, X
-  STZ.w SprFrame, X
-  STZ.w SprFlash, X
-  STZ.w D8Boss_Revive, X
-
-  ; Derive exact Room $0096 512x512 pixel origin from placed sprite coords.
-  LDA.b #$00 : STA.l Manta_OriginX : STA.l Manta_OriginY
-  LDA.w SprXH, X : AND.b #$FE : STA.l Manta_OriginX+1
-  LDA.w SprYH, X : AND.b #$FE : STA.l Manta_OriginY+1
-
-  ; Initial Solar Mother Manta 0 right beneath arrival ($0080,$0094 matches OrbitPos(0)); Gale Manta 1 wingman ($00C8,$0060);
-  ; Buoyant Cloud-Puff spring pad on West open sky ($002C,$00A4) clear of Gale wingman.
-  REP #$20
-  LDA.l Manta_OriginX : STA.b $00
-  LDA.l Manta_OriginY : STA.b $02
-  LDA.b $00 : CLC : ADC.w #$0080
-  STA.l Manta_X+0 : STA.l Manta_MotherPrevX
-  LDA.b $02 : CLC : ADC.w #$0094
-  STA.l Manta_Y+0 : STA.l Manta_MotherPrevY
-
-  LDA.b $00 : CLC : ADC.w #$00C8
-  STA.l Manta_X+2 : STA.l Manta_GalePrevX
-  LDA.b $02 : CLC : ADC.w #$0060
-  STA.l Manta_Y+2 : STA.l Manta_GalePrevY
-
-  LDA.b $00 : CLC : ADC.w #$0040 : STA.l Manta_CloudPadX
-  LDA.b $02 : CLC : ADC.w #$00A4 : STA.l Manta_CloudPadY
-  SEP #$20
-
-  LDA.b #$05
-  STA.l Manta_HP+0
-  STA.l Manta_HP+1
-  LDA.b #$07
-  STA.l Manta_PuffMask+0
-  STA.l Manta_PuffMask+1
-  LDA.b #$80 : STA.l Manta_Angle+1
-  LDA.b #60 : STA.l Manta_Timer+0
-  LDA.b #92 : STA.l Manta_Timer+1
-  LDA.b #12 : STA.l Manta_BlowTimer
+  JSL Manta_InitArenaAndTwins_Long|$800000
   RTS
 }
 
@@ -406,9 +345,9 @@ Manta_UpdatePuffOrbitPositions:
     LDA.w Manta_PuffBaseY, Y : CLC : ADC.w Manta_PuffBob+1, X : STA.b $05
     TYA : ASL A : TAX
     REP #$20
-    LDA.b $04 : JSR Manta_DrawSext8
+    LDA.b $04 : AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
     CLC : ADC.b $00 : STA.l Manta_PuffX, X
-    LDA.b $05 : JSR Manta_DrawSext8
+    LDA.b $05 : AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
     CLC : ADC.b $02 : STA.l Manta_PuffY, X
     SEP #$20
     .pnext
@@ -957,10 +896,8 @@ Manta_SyncOpenSkyFrame:
   LDA.l Manta_MPat : CMP.b #$04 : BEQ .hide_mother
   .show_mother
     REP #$20
-    LDA.l Manta_X+0 : SEC : SBC.l Manta_OriginX : STA.b $00
-    LDA.w #$0100 : SEC : SBC.b $00 : STA.l Manta_Bg2Hofs
-    LDA.l Manta_Y+0 : SEC : SBC.l Manta_OriginY : STA.b $02
-    LDA.w #$0100 : SEC : SBC.b $02 : STA.l Manta_Bg2Vofs
+    LDA.l Manta_OriginX : SEC : SBC.l Manta_X+0 : CLC : ADC.w #$0100 : STA.l Manta_Bg2Hofs
+    LDA.l Manta_OriginY : SEC : SBC.l Manta_Y+0 : CLC : ADC.w #$0100 : STA.l Manta_Bg2Vofs
     SEP #$20
     LDA.l Manta_IntroStep : CMP.b #$03 : BCC + : LDA.b $1C : ORA.b #$02 : STA.b $1C : +
     REP #$20
@@ -1209,11 +1146,8 @@ Sprite_D8Boss_Draw:
   LDA.b #!Manta_OamSlots : JSR Manta_HideTailOam
 
   LDA.w SprAction, X
-  CMP.b #!MACT_IntroSeal : BEQ .draw_intro_seal
-  CMP.b #!MACT_Blowout   : BEQ .draw_intro_seal
-  CMP.b #!MACT_Sanctuary : BEQ .draw_sanctuary
-  CMP.b #!MACT_Explode   : BEQ .draw_sanctuary
-  CMP.b #!MACT_Hold      : BEQ .draw_sanctuary
+  CMP.b #!MACT_Blowout+1 : BCC .draw_intro_seal
+  CMP.b #!MACT_Hold+1    : BCC .draw_sanctuary
   BRL .draw_combat
 
   .draw_intro_seal
@@ -1259,15 +1193,16 @@ Sprite_D8Boss_Draw:
     JSL Manta_DrawHazardCues_Long|$800000
     JSL D8Fx_DrawTargetSignifiers_Long|$800000
     JSL D8Fx_DrawCombatFx_Long|$800000
-    JSR Manta_BehindId : CMP.b #$01 : BEQ + : LDA.b #$00 : JSR Manta_DrawOneManta : +
-    JSR Manta_BehindId : CMP.b #$02 : BEQ + : LDA.b #$01 : JSR Manta_DrawOneManta : +
-    JSR Manta_BehindId : CMP.b #$03 : BEQ + : JSR Manta_DrawCloudPad : +
+    JSR Manta_BehindId : STA.l !D8Fx_BehindCache
+    CMP.b #$01 : BEQ + : LDA.b #$00 : JSR Manta_DrawOneManta : +
+    LDA.l !D8Fx_BehindCache : CMP.b #$02 : BEQ + : LDA.b #$01 : JSR Manta_DrawOneManta : +
+    LDA.l !D8Fx_BehindCache : CMP.b #$03 : BEQ + : JSR Manta_DrawCloudPad : +
     JSR Manta_DrawActiveOrbs
     JSR Manta_DrawActivePuffs
     JSR Manta_DrawActiveDrafts
     JSL Manta_DrawCosmetic_Long|$800000
     LDA.b #!Manta_OamSlots : JSR Manta_HideTailOam
-    JSR Manta_DrawCarrierBehindLink
+    JSR Manta_DrawCarrierBehindLink_Cached
     PLY : PLX
     RTS
 }
@@ -1293,10 +1228,12 @@ Manta_RegionBAvail:
 ; Sanctuary cloud): eye 1, Gale 10 (+ its core while staggered), pad 8 of its 12 slots,
 ; clamped to remaining Region-B $0FE2 headroom before $0200 ($0AA0 MAINGFX/BGSET1 guard).
 Manta_DrawCarrierBehindLink:
+  JSR Manta_BehindId : STA.l !D8Fx_BehindCache
+Manta_DrawCarrierBehindLink_Cached:
 {
   JSR Manta_RegionBAvail : BEQ .out_ret
   PHA                                  ; available Region-B bytes
-  JSR Manta_BehindId : BNE .carrier
+  LDA.l !D8Fx_BehindCache : BNE .carrier
     PLA : LSR #2 : JMP Manta_DrawPuffsBehindLink
   .out_ret
   RTS
@@ -1311,13 +1248,10 @@ Manta_DrawCarrierBehindLink:
   LDA.b $0E : JSL $0DBA84|$800000      ; SpriteDraw_AllocateOAMFromRegionB
   STZ.b $0D
   PLY
-  TYA : DEC A : BEQ .eye
-  DEC A : BEQ .gale
-    JSR Manta_DrawCloudPad : BRA .puffs
-  .gale
-    LDA.b #$01 : JSR Manta_DrawOneManta : BRA .puffs
-  .eye
-    LDA.b #$00 : JSR Manta_DrawOneManta
+  TYA : CMP.b #$03 : BEQ +
+    DEC A : JSR Manta_DrawOneManta : BRA .puffs
+  +
+  JSR Manta_DrawCloudPad
   .puffs
   PLA
   JMP Manta_DrawPuffsBehindLink
@@ -1365,9 +1299,9 @@ Manta_DrawOneManta:
   LDX.b $0E
   .piece
     REP #$20
-    LDA.w Manta_PieceDX, X : JSR Manta_DrawSext8
+    LDA.w Manta_PieceDX, X : AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
     CLC : ADC.b $00 : STA.b $04
-    LDA.w Manta_PieceDY, X : JSR Manta_DrawSext8
+    LDA.w Manta_PieceDY, X : AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
     BIT.b $0A : BPL +                  ; props V-flip (belly-up Gale): DY -> -DY-16
       EOR.w #$FFFF : SEC : SBC.w #$000F
     +
@@ -1487,25 +1421,47 @@ Manta_DrawPuffsPass:
 {
   LDA.l Manta_PuffMask+0 : ORA.l Manta_PuffMask+1 : BNE + : RTS : +
   PHX : PHY
+  ; $0B preserves bit 7 ($00=Region A, $80=Region B); bits 0..1 = near_owner, bit 2 = pull_any.
+  LDA.b $0B : AND.b #$80 : STA.b $0B
+  LDA.l Manta_PuffMode+0 : ORA.l Manta_PuffMode+1 : ORA.l Manta_PuffMode+2
+  ORA.l Manta_PuffMode+3 : ORA.l Manta_PuffMode+4 : ORA.l Manta_PuffMode+5
+  AND.b #$01 : BEQ + : LDA.b #$04 : TSB.b $0B : +
+  LDX.b #$00 : JSR .chk_near_owner
+  LDX.b #$01 : JSR .chk_near_owner
+  BIT.b $0B : BPL +
+    LDA.b $0B : AND.b #$07 : BNE +
+      PLY : PLX : RTS                  ; Region-B fast-exit when no puff can overlap Link
+  +
+
   ; Pass 1: tracked puffs 0..5 (priority in Region B & Region A so active puffs never drop).
   LDY.b #$00
   .loop
     LDA.w Manta_PuffSlotBit, Y : STA.b $0F
     CPY.b #$03 : LDA.b #$00 : ROL A : STA.b $0E : TAX
-    LDA.l Manta_PuffMask, X : AND.b $0F : BEQ .next
-    LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .next
+    LDA.l Manta_PuffMask, X : AND.b $0F : BEQ .next_tr
+    LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .next_tr
 
-    ; Pulled puff (Mode == 1) always renders normally even during Recover condensation.
+    ; Pulled puff (Mode == 1) always checks exact point-vs-Link regardless of near_owner.
     TYX
     LDA.l Manta_PuffMode, X : CMP.b #$01 : BNE .not_pulled
       LDA.b #!MTile_PuffPull : STA.b $08
-      LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #!MProp_Solar : BRA .prop_ok : +
-      LDA.b #!MProp_Strike : BRA .prop_ok
+      LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #!MProp_Solar : BRA .pulled_p : +
+      LDA.b #!MProp_Strike
+      .pulled_p
+      STA.b $0C
+      TYA : ASL A : TAX
+      JSR Manta_PuffNearLink
+      JSR .emit_checked
+      .next_tr
+      BRL .next
     .not_pulled
-    ; Condensation on !MState_Recover (first 16f: Timer 30..23 flickering wisp, 22..15 thickening).
     LDX.b $0E
+    LDA.w Manta_PuffSlotBit, X : AND.b $0B : BNE +
+      BIT.b $0B : BMI .next_tr          ; Region B & far unpulled puff: skip completely
+    +
+    ; Condensation on !MState_Recover (first 16f: Timer 30..23 flickering wisp, 22..15 thickening).
     LDA.l Manta_State, X : CMP.b #!MState_Recover : BNE .norm_tile
-      LDA.l Manta_Timer, X : CMP.b #23 : BCS .next
+      LDA.l Manta_Timer, X : CMP.b #23 : BCS .next_tr
       CMP.b #15 : BCC .norm_tile
         CMP.b #19 : BCC + : LDA.b #!MTile_PuffPull : BRA .tile_ok : +
         LDA.b #!MTile_PuffB : BRA .tile_ok
@@ -1521,7 +1477,17 @@ Manta_DrawPuffsPass:
     STA.b $0C
 
     TYA : ASL A : TAX
-    JSR Manta_PuffNearLink
+    REP #$20
+    LDA.l Manta_PuffX, X : STA.b $00
+    LDA.l Manta_PuffY, X : STA.b $02
+    SEP #$20
+    LDX.b $0E
+    LDA.w Manta_PuffSlotBit, X : AND.b $0B : BNE .near_chk
+      CLC                               ; Region A & far: skip Manta_PointNearLink
+      BRA .do_emit
+    .near_chk
+    JSR Manta_PointNearLink
+    .do_emit
     JSR .emit_checked
     .next
     INY : CPY.b #$06 : BCS + : BRL .loop : +
@@ -1531,6 +1497,9 @@ Manta_DrawPuffsPass:
   LDY.b #$00
   .oloop
     TYX
+    LDA.w Manta_PuffSlotBit, X : AND.b $0B : BNE +
+      BIT.b $0B : BMI .onext_tr         ; Region B & far owner: skip Pass 2 completely
+    +
     LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .onext_tr
     LDA.l Manta_PuffMask, X : BNE + : .onext_tr : BRL .onext : +
     PHY : AND.b #$07 : TAX : LDA.w Manta_PuffCountTab, X : STA.b $0F : PLY
@@ -1578,15 +1547,44 @@ Manta_DrawPuffsPass:
   PLY : PLX
   RTS
 
+  ; Sets bit X ($01 Mother, $02 Gale) in $0B if owner's face center is within |dx|<56, |dy|<68 of Link.
+  .chk_near_owner
+  LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .cno_done
+  LDA.l Manta_PuffMask, X : BEQ .cno_done
+  PHX
+  TXA : ASL A : TAX
+  REP #$20
+  LDA.l Manta_X, X : SEC : SBC.b $22 : SEC : SBC.w #$0008
+  CLC : ADC.w #55 : CMP.w #111 : BCS .cno_far
+  LDA.l Manta_Y, X : SEC : SBC.b $20
+  CLC : ADC.w #33
+  CPX.b #$00 : BEQ + : CLC : ADC.w #12 : +
+  CMP.w #135 : BCS .cno_far
+  SEP #$20
+  PLX
+  LDA.w Manta_PuffSlotBit, X : TSB.b $0B
+  RTS
+  .cno_far
+  SEP #$20
+  PLX
+  .cno_done
+  RTS
+
   .emit_owner_off
   TYX
   LDA.w Manta_FaceOffY, X : CLC : ADC.b $05 : STA.b $05
   TYA : ASL A : TAX
   REP #$20
-  LDA.b $04 : JSR Manta_DrawSext8 : CLC : ADC.l Manta_X, X : STA.b $00
-  LDA.b $05 : JSR Manta_DrawSext8 : CLC : ADC.l Manta_Y, X : STA.b $02
+  LDA.b $04 : AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  CLC : ADC.l Manta_X, X : STA.b $00
+  LDA.b $05 : AND.w #$00FF : ORA.w #$FF00 ; face_Y + dome DY is always negative (-24..-8)
+  CLC : ADC.l Manta_Y, X : STA.b $02
   SEP #$20
   .emit_world
+  TYX
+  LDA.w Manta_PuffSlotBit, X : AND.b $0B : BNE .owner_near_pt
+    CLC : BRA .emit_checked             ; Region A & far owner: skip Manta_PointNearLink
+  .owner_near_pt
   JSR Manta_PointNearLink
   .emit_checked
   LDA.b #$00 : ROR A                   ; $80 = over Link
