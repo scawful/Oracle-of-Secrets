@@ -61,19 +61,19 @@ class OverlapCheckTest(unittest.TestCase):
         self.assertEqual(overlap.check_overlaps(path, self.ranges), [])
 
     def test_generated_source_owned_region_is_allowed(self):
-        path = self.symbols("25:E000", "Dungeons/generated/water_fill_table.asm")
+        path = self.symbols("25:F000", "Dungeons/generated/water_fill_table.asm")
         self.assertEqual(overlap.check_overlaps(path, self.ranges), [])
 
     def test_absolute_repository_source_is_normalized_for_ownership(self):
         source = (ROOT / "Dungeons/generated/water_fill_table.asm").as_posix()
-        path = self.symbols("25:E000", source)
+        path = self.symbols("25:F000", source)
         self.assertEqual(overlap.check_overlaps(path, self.ranges), [])
 
     def test_other_source_at_owned_address_is_rejected(self):
-        self.assertEqual(len(overlap.check_overlaps(self.symbols("25:E000"), self.ranges)), 1)
+        self.assertEqual(len(overlap.check_overlaps(self.symbols("25:F000"), self.ranges)), 1)
 
     def test_owned_source_outside_its_allocation_is_rejected(self):
-        path = self.symbols("25:DFFF", "Dungeons/generated/water_fill_table.asm")
+        path = self.symbols("25:EFFF", "Dungeons/generated/water_fill_table.asm")
         self.assertEqual(len(overlap.check_overlaps(path, self.ranges)), 1)
 
     def test_all_declared_ownership_requires_source_and_bounds(self):

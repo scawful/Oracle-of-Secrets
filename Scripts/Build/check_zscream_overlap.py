@@ -44,7 +44,7 @@ OWNED_REGIONS = (
     # generate_water_fill_table.py reserves this tail of custom collision data
     # and rejects tables that exceed it. The collision source contract excludes
     # this area from the editor's per-room collision streams.
-    ("Dungeons/generated/water_fill_table.asm", 0x12E000, 0x12FFFF),
+    ("Dungeons/generated/water_fill_table.asm", 0x12F000, 0x12FFFF),
     # Relocated graphics sheet pointer arrays and their readers' helpers, at the
     # top of bank $23 (global $00..$DE) and OOSG window tables in bank $5D
     # ($5DFC00-$5DFD7F, PC 0x2EFC00-0x2EFD7F for $DF..$FE per-world).
