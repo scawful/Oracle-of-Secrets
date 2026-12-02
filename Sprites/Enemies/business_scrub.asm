@@ -79,6 +79,13 @@ Sprite_BusinessScrub_Prep:
   LDA.w SprSubtype, X : CMP.b #$01 : BEQ .pea_shot
     LDA.b #$FF : STA.w SprMiscE, X ; No active PeaShot child yet
     STZ.w SprMiscF, X              ; Not subdued yet
+    ; Indoors, keep the scrub alive off-camera. The template sets $0CAA bit 6
+    ; (die indoors), and Sprite_PrepOAMCoord ($06E485) kills a sprite that is
+    ; more than $40 px off-screen horizontally unless $0CAA bit 7 is set, so in
+    ; a 4-quadrant room ($19) the scrub died on its first frame whenever Link
+    ; entered another quadrant. Overworld scrubs keep the vanilla despawn.
+    LDA.b $1B : BEQ .done
+      LDA.w $0CAA, X : ORA.b #$80 : STA.w $0CAA, X
     BRA .done
   .pea_shot
     LDA.b #$06 : STA.w SprAction, X ; Pea Shot State
@@ -127,6 +134,7 @@ Sprite_BusinessScrub_Main:
     LDA.w SprState, X : CMP.b #$09 : BNE .done
     JSR CheckForPeaShotRedirect
     LDA.w SprAction, X : BNE .done
+    LDA.w $0F00, X : BNE .done ; off-camera (kept alive by $0CAA bit 7): stay hidden
 
     JSL Sprite_IsBelowPlayer : TYA
     BNE .done
