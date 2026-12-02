@@ -159,6 +159,32 @@ def check_overworld_binding(descriptor, cfg):
 
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
+def dungeon_input_digest(descriptor, cfg):
+    root = (descriptor.parent / cfg.get("files", "code_folder")).resolve()
+    inputs = {Path(__file__).resolve(), root / "Data/graphics/dungeon_bg_sheets.json"}
+    dirs = [root / folder for folder in ("Dungeons/Data/wall_profiles", "Dungeons/Data/kits",
+            "Dungeons/Data/mc_kits", "Dungeons/Data/abyss_gbc", "Data/graphics/dungeon_bg",
+            "Core/Generated/dungeon_bg_sheets/sheets")]
+    for key in ("dungeon_tile_patterns", "hack_manifest_file", "palette_catalog_file"):
+        location = cfg.get("files", key, fallback="")
+        if location:
+            path = (descriptor.parent / location).resolve(strict=True)
+            inputs.add(path)
+            if key == "hack_manifest_file":
+                section = json.loads(path.read_text()).get("expanded_objects") or {}
+                catalog = section.get("catalog_path")
+                if catalog:
+                    inputs.update({root / catalog, path.parent / catalog})
+    objects = cfg.get("files", "custom_objects_folder", fallback="")
+    if objects:
+        dirs.append((descriptor.parent / objects).resolve())
+    for folder in dirs:
+        inputs.update(f for f in folder.rglob("*") if f.is_file() and
+                      f.suffix in (".json", ".bin", ".lz2", ".pal", ".asm", ".txt", ".3bpp", ".4bpp"))
+    hashes = {str(f): digest(f) if f.is_file() else None for f in inputs}
+    return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+
+
 def native_rom(rom):
     with Path(rom).open("rb") as stream:
         stream.seek(0x147000)
@@ -201,6 +227,7 @@ def main():
                           "rom": str(args.rom.resolve()), "rom_sha1": digest(args.rom, "sha1"),
                           "project": str(descriptor), "project_sha256": digest(descriptor),
                           "render_inputs_sha256": resources_hash,
+                          "dungeon_inputs_sha256": dungeon_input_digest(descriptor, cfg),
                           "code_folder": str((descriptor.parent / cfg.get("files", "code_folder")).resolve())}
         if args.command == "check-index":
             results = {}
