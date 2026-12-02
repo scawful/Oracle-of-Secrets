@@ -21,7 +21,7 @@ Covers:
      persistence (resume kneeling in State 6), Wolf Link Healing refusal,
      Human Link Song of Healing flame vanish + GaroMaskOwned + Save/Reload hide.
   5. Equipped Garo Mask mechanics regression (Parry -> Counter -> Lunge ->
-     CapeHop -> Cape Glide) executed directly against the full compiled ROM.
+     combat hop without the Roc's Cape glide) executed directly against the full compiled ROM.
 """
 from __future__ import annotations
 
@@ -431,7 +431,7 @@ class GaroMaskSequenceTests(unittest.TestCase):
         self.assertEqual(c.rb(0x7E07EF), 0x80)
         self.assertEqual(c.rb(0x7E00F4) & 0x80, 0x80)
 
-        # Reset cooldown/counter -> Walk Right + Y -> Lunge ($5D=$11) -> Y -> CapeHop ($5D=$02) -> Glide!
+        # Reset cooldown/counter -> Walk Right + Y -> Lunge ($5D=$11) -> Y -> combat hop ($5D=$02).
         c.wb(0x7E07EF, 0x00)
         c.wb(0x7E07F0, 0x00)
         c.wb(0x7E00F0, 0x41)
@@ -446,15 +446,14 @@ class GaroMaskSequenceTests(unittest.TestCase):
         self.assertEqual(c.rb(0x7E005D), 0x02)
         self.assertEqual(c.rb(0x7E004D), 0x02)
 
-        # At hop apex ($24=$10, $29=$02) while holding Y -> Cape Glide engages!
+        # A Garo combat hop alone must not activate the Roc's Cape glide at the apex.
         c.wb(0x7E0024, 0x10)
         c.wb(0x7E0029, 0x02)
         c.wb(0x7E00F4, 0x00)
         c.wb(0x7E00F0, 0x40)
         c.jsl(self.labels["GaroMask_FrameTick"], db=0x07)
-        self.assertEqual(c.rb(0x7E0271), 52, "Garo Cape Glide must engage at hop apex")
-        self.assertEqual(c.rb(0x7E0029), 0xFE)
-        self.assertEqual(c.rb(0x7E0028), 0x16)
+        self.assertEqual(c.rb(0x7E0271), 0)
+        self.assertEqual(c.rb(0x7E0029), 0x02)
 
 
 if __name__ == "__main__":
