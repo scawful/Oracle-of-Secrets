@@ -796,10 +796,11 @@ D8Fx_TinkKind      = $7FA1C0 ; 1B: 0=metal/ward clink, 1=armored cloud bounce
 D8Fx_BreakTmr      = $7FA1C1 ; 1B: 16 -> 0 radial shield-break shatter timer
 D8Fx_BreakX        = $7FA1C2 ; 2B: shield-break world X
 D8Fx_BreakY        = $7FA1C4 ; 2B: shield-break world Y
-D8Fx_WramEnd       = $7FA1C6
+D8Fx_BehindCache   = $7FA1C6 ; 1B: cached per-frame Manta_BehindId result (shared with Bank $2E)
+D8Fx_WramEnd       = $7FA1C7
 assert D8Fx_WramEnd <= BossFx_WaveLastStage, "D8Fx WRAM overlapped BossFx wave/twist state"
 
-; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1BF). M=8 X=8 in/out; preserves A/X/Y.
+; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1C6). M=8 X=8 in/out; preserves A/X/Y.
 D8Fx_ClearWram:
 {
   PHA : PHX
@@ -1065,6 +1066,7 @@ D8Fx_DrawTargetSignifiers_Long:
   LDA.l Manta_Withdraw : CMP.b #$01 : BEQ .run
   LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .run
   LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BEQ .run
+  .chk_bare
   LDA.l Manta_PuffMask+0 : BEQ .bare_only
   LDA.l Manta_PuffMask+1 : BEQ .bare_only
     RTL
@@ -1132,16 +1134,16 @@ D8Fx_DrawTargetSignifiers_Long:
     BRL .loop
   .done
   PLY : PLX : PLB
-  JML D8Fx_DrawBareSignifiers_Bank7A_Long|$800000
+  BRL .chk_bare
 }
 
 ; Combat impact, Gale multi-beat death & banking-to-Pad warning OAM FX (Region A, prio 2).
-; M=8 X=8; preserves X/Y/DBR. Delegates Tink / ShieldBreak / R6 cues to Bank $7A.
+; M=8 X=8; preserves X/Y/DBR. Delegates Tink / ShieldBreak / R6 cues to Bank $7A only when active.
 D8Fx_DrawCombatFx_Long:
 {
   LDA.l D8Fx_GaleDeathTmr : ORA.l D8Fx_PopSparkTmr : ORA.l D8Fx_HitSparkTmr
   ORA.l !D8R5_BankSlide : BNE .run
-    JML D8Fx_DrawR6CombatFx_Bank7A_Long|$800000
+    BRL .chk_r6
   .run
   PHB : PHX : PHY
   LDA.b #$7E : PHA : PLB
@@ -1244,6 +1246,21 @@ D8Fx_DrawCombatFx_Long:
   SEP #$20
   .done
   PLY : PLX : PLB
+  .chk_r6
+  LDA.l D8Fx_BreakTmr : BNE .go_r6
+  LDA.l Manta_TinkTmr : CMP.b #11 : BCS .go_r6
+  LDA.l Manta_MPat : CMP.b #$02 : BNE + ; !MPat_Tell (defined later in d8_boss_ground.asm:122)
+    LDA.l Manta_RideState : CMP.b #$01 : BEQ .go_r6
+    .ret_r6
+    RTL
+  +
+  BCS .ret_r6
+  LDA.l Manta_Stance : BNE +
+    LDA.l Manta_PuffMask+0 : ORA.l Manta_HP+1 : BNE .ret_r6
+    LDA.l Manta_Phase2 : BEQ .ret_r6
+  +
+  LDA.l Manta_RideState : CMP.b #$03 : BEQ .ret_r6
+  .go_r6
   JML D8Fx_DrawR6CombatFx_Bank7A_Long|$800000
 }
 

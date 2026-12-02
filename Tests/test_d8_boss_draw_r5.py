@@ -45,6 +45,7 @@ D8FX_TINK_KIND = 0x7FA1C0
 D8FX_BREAK_TMR = 0x7FA1C1
 D8FX_BREAK_X = 0x7FA1C2
 D8FX_BREAK_Y = 0x7FA1C4
+D8FX_BEHIND_CACHE = 0x7FA1C6
 
 LINK_Z = 0x0024
 LINK_Z_HI = 0x0025
@@ -1314,6 +1315,117 @@ class TestD8BossDrawR5(unittest.TestCase):
             self._tick(h, 1, frame=0x04)
             self.assertEqual(rb_calls, [], f"$0FE2={full_bh:#06x} must make 0 Region-B allocations")
             self.assertEqual((h.get(0x0AA0), h.get(0x0AA1)), (0x00, 0x08))
+
+    # ------------------------------------------------------------------
+    # 15. R6 Step 2: near_owner / pull_any puff fast-path & D8Fx_BehindCache
+    # ------------------------------------------------------------------
+    def test_r6_step2_puffs_near_owner_fast_path_and_behind_cache(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        puff_tiles = {0xA0, 0xA2, 0xA4}
+
+        def _alloc_b_stub() -> list[int]:
+            rb_calls = []
+
+            def _alloc(harness: MidframeDmaHarness) -> None:
+                nbytes = harness.cpu.a & 0xFF
+                offset = sum(rb_calls)
+                rb_calls.append(nbytes)
+                ptr = 0x09D0 + offset
+                ext = 0x0A74 + (offset >> 2)
+                harness.put(0x0090, ptr & 0xFF)
+                harness.put(0x0091, (ptr >> 8) & 0xFF)
+                harness.put(0x0092, ext & 0xFF)
+                harness.put(0x0093, (ext >> 8) & 0xFF)
+                lo = harness.ram[harness.cpu.sp + 1]
+                hi = harness.ram[harness.cpu.sp + 2]
+                bk = harness.ram[harness.cpu.sp + 3]
+                harness.cpu.sp = (harness.cpu.sp + 3) & 0xFFFF
+                harness.cpu.pc = (((hi << 8) | lo) + 1) & 0xFFFF
+                harness.cpu.k = bk
+
+            h.stubs[0x0DBA84] = _alloc
+            h.stubs[0x8DBA84] = _alloc
+            return rb_calls
+
+        rb_calls = _alloc_b_stub()
+
+        # (a) Region A far fast-path vs Region B near-owner parity across 3/3, 2/3, 1/3 masks
+        for owner, near_lx, near_ly, far_lx, far_ly in (
+            (0, 0x0C80 - 8, 0x1270 - 22 - 12, 0x0C10, 0x1220),  # Mother face at (0x0C80, 0x125A)
+            (1, 0x0CC0 - 8, 0x12A0 - 10 - 12, 0x0C10, 0x1220),  # Gale head at (0x0CC0, 0x1296)
+        ):
+            for mask, expect_total in ((0x07, 5), (0x03, 3), (0x01, 1)):
+                for mode_name, lx, ly in (("far", far_lx, far_ly), ("near", near_lx, near_ly)):
+                    with self.subTest(owner=owner, mask=hex(mask), pos=mode_name):
+                        self._pin_manta(h, 0, 0x0C80, 0x1270)
+                        self._pin_manta(h, 1, 0x0CC0, 0x12A0)
+                        h.put(tcm.MANTA_STATE + 0, 5 if owner == 1 else 0)
+                        h.put(tcm.MANTA_STATE + 1, 5 if owner == 0 else 0)
+                        h.put(tcm.MANTA_PUFF_MASK + 0, mask if owner == 0 else 0)
+                        h.put(tcm.MANTA_PUFF_MASK + 1, mask if owner == 1 else 0)
+                        h.put(tcm.MANTA_PAD_STATE, 2)
+                        h.put(tcm.MANTA_RIDE_STATE, 0)
+                        h.put(LINK_Z, 0)
+                        for i in range(6):
+                            h.put(tcm.MANTA_PUFF_MODE + i, 0)
+                        self._put16(h, tcm.LINK_X, lx)
+                        self._put16(h, tcm.LINK_Y, ly)
+                        # Settle puff orbit coordinates onto pinned owner
+                        self._tick(h, 1, frame=0x04)
+                        self._pin_manta(h, 0, 0x0C80, 0x1270)
+                        self._pin_manta(h, 1, 0x0CC0, 0x12A0)
+                        h.put(tcm.MANTA_STATE + 0, 5 if owner == 1 else 0)
+                        h.put(tcm.MANTA_STATE + 1, 5 if owner == 0 else 0)
+                        h.put(tcm.MANTA_RIDE_STATE, 0)
+                        self._put16(h, tcm.LINK_X, lx)
+                        self._put16(h, tcm.LINK_Y, ly)
+                        h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+                        h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+                        rb_calls.clear()
+                        self._tick(h, 1, frame=0x04)
+                        ra = [e for e in self._read_oam(h, 0x0800, 0x0A20, 32) if e[3] in puff_tiles]
+                        rb = [e for e in self._read_oam(h, 0x09D0, 0x0A74, 12) if e[3] in puff_tiles]
+                        if mode_name == "far":
+                            self.assertEqual(len(ra), expect_total, f"far Region A count mismatch: {ra}")
+                            self.assertEqual(len(rb), 0, f"far Region B fast-exit must emit 0 puffs, got {rb}")
+                        else:
+                            self.assertEqual(len(ra), 0, f"near owner must route puffs to Region B, got {ra}")
+                            self.assertEqual(len(rb), expect_total, f"near Region B count mismatch: {rb}")
+
+        # (b) When far from both owners EXCEPT PuffMode+0 == 1 (pulled) sits on Link, Region B emits that $A4 puff!
+        self._pin_manta(h, 0, 0x0C80, 0x1270)
+        self._pin_manta(h, 1, 0x0CC0, 0x12A0)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_STATE + 1, 5)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0x00)
+        for i in range(6):
+            h.put(tcm.MANTA_PUFF_MODE + i, 1 if i == 0 else 0)
+        self._put16(h, tcm.LINK_X, 0x0C10)
+        self._put16(h, tcm.LINK_Y, 0x1220)
+        self._put16(h, tcm.MANTA_PUFF_X + 0, 0x0C18)
+        self._put16(h, tcm.MANTA_PUFF_Y + 0, 0x122C)
+        h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+        h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+        rb_calls.clear()
+        self._tick(h, 1, frame=0x04)
+        rb_pull = [e for e in self._read_oam(h, 0x09D0, 0x0A74, 12) if e[3] in puff_tiles]
+        self.assertEqual([e[3] for e in rb_pull], [0xA4], "Pulled puff at Link must render in Region B even when owners far")
+
+        # (c) D8Fx_BehindCache tracks Manta_BehindId once per combat draw frame
+        h.put(tcm.MANTA_HP + 0, 5)
+        h.put(tcm.MANTA_HP + 1, 4)
+        for i in range(6):
+            h.put(tcm.MANTA_PUFF_MODE + i, 0)
+        for ride_state, expect_id in ((0, 0), (1, 1), (2, 2), (3, 3)):
+            h.put(tcm.MANTA_RIDE_STATE, ride_state)
+            h.put(LINK_Z, 0)
+            h.put(tcm.MANTA_PAD_STATE, 2 if ride_state == 1 else 0)
+            h.put(D8FX_BEHIND_CACHE, 0xEE)
+            self._tick(h, 1, frame=0x04)
+            self.assertEqual(h.get(D8FX_BEHIND_CACHE), expect_id, f"RideState={ride_state} must cache BehindId={expect_id}")
 
 
 if __name__ == "__main__":

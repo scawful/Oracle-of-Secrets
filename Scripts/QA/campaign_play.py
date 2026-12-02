@@ -499,6 +499,9 @@ def worker(args: argparse.Namespace, out: Path) -> int:
         monitor = tripwires_mod.make_monitor(getattr(args, "tripwires", False), dump_dir=out / "tripwire")
         runtime = LakeSnesRuntime(args.rom.read_bytes(), lakesnes_dir=args.lakesnes, tripwires=monitor)
         with runtime:
+            run["runtime_inputs"] = runtime.input_evidence
+            if runtime.rom_sha256 != run["rom"]["sha256"]:
+                raise ValueError("Loaded LakeSnes ROM differs from the campaign cartridge")
             if run.get("runtime_sha256") and fingerprint_runtime(find_lakesnes(args.lakesnes)) != run["runtime_sha256"]:
                 raise ValueError("LakeSnes sources changed while preparing the checkpoint")
             if args.resume_from:
@@ -513,6 +516,10 @@ def worker(args: argparse.Namespace, out: Path) -> int:
                 if args.sram and not runtime.load_sram(args.sram.read_bytes()):
                     raise ValueError("LakeSnes rejected the supplied SRAM size or cartridge type")
                 runtime.reset(hard=True)
+            if args.resume_from or args.sram:
+                expected = run["start"]["checkpoint" if args.resume_from else "sram"]
+                if runtime.input_evidence["seed"]["sha256"] != expected["sha256"]:
+                    raise ValueError("Loaded LakeSnes seed differs from the campaign start")
             initial_sram = runtime.read_sram() if args.export_sram else None
             pictures = {}
             hard_deadline = args._wall_deadline if args._wall_deadline is not None else started + args.timeout

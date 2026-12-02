@@ -1,6 +1,7 @@
 """Tests for the LakeSnes lane split (Lane T2): heavy_lock, native_session, swarm_health."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -27,6 +28,32 @@ def _load(name: str):
 hl = _load("heavy_lock")
 ns = _load("native_session")
 sh = _load("swarm_health")
+
+
+class LakeSnesInputTests(unittest.TestCase):
+    def test_completed_control_mismatch_assist_and_partial_log(self):
+        with tempfile.TemporaryDirectory() as temp:
+            rom = Path(temp) / "test.sfc"
+            rom.write_bytes(b"selected cartridge")
+            log = Path(temp) / "inputs.jsonl"
+            opened = {"event": "rom", "runtime": "one", "sha256": hashlib.sha256(rom.read_bytes()).hexdigest()}
+            seed = {"event": "seed", "runtime": "one", "kind": "sram", "sha256": "supplied", "frame": 0}
+            write = {"event": "first_wram_write", "runtime": "one", "address": 0x7EF36D,
+                     "value": 32, "width": 1, "frame": 1633}
+            done = {"event": "command_exit", "code": 0}
+            command = ["check-inputs", str(log), "--rom", str(rom)]
+            for events, strict, normal in (
+                ([opened, seed, done], 0, 0),
+                ([opened, seed, write, done], 1, 0),
+                ([opened, {**opened, "runtime": "other", "sha256": "different"}, done], 1, 1),
+                ([opened, seed], 1, 1),
+                ([opened, {**done, "code": 2}], 1, 1),
+                ([done], 1, 1),
+            ):
+                log.write_text("".join(json.dumps(event) + "\n" for event in events))
+                with self.subTest(events=events), mock.patch("builtins.print"):
+                    self.assertEqual(ns.main(command + ["--no-wram-writes"]), strict)
+                    self.assertEqual(ns.main(command), normal)
 
 
 class LakeSnesHeavyLockTests(unittest.TestCase):

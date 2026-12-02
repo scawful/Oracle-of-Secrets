@@ -1079,8 +1079,9 @@ class TestD8BossFeel(unittest.TestCase):
         h.put(tcm.MANTA_HP + 1, 4)
         h.put(tcm.MANTA_BANK_THROW, 0)
 
-        # RideState != 0 returns RideState when clear of Cloud Pad, and preserves X/Y;
+        # Grounded ($24 == 0): RideState != 0 returns RideState when clear of Cloud Pad, preserving X/Y;
         # RideState == 1 (Mother is BG2) overlapping Cloud Pad (PadState < 2) returns 3!
+        h.put(0x0024, 0)
         self._put16(h, tcm.LINK_X, 0x0C20)
         self._put16(h, tcm.LINK_Y, 0x1220)
         for ride in (1, 2, 3):
@@ -1109,10 +1110,19 @@ class TestD8BossFeel(unittest.TestCase):
             self.assertTrue(h.cpu.z)
             self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF), (0x11, 0x22))
 
-        # Airborne ($24 == 10) inside widened Cloud Pad overlap bounds (|dx|<=52, PadY-36<=ly<=PadY+18, PadState<2) -> 3!
+        # Takeoff/descent with stale RideState == 2 while airborne ($24 == 6, lx = PadX+39, ly = PadY-25) -> 3!
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(0x0024, 6)
+        self._put16(h, tcm.LINK_X, 0x0C80 + 39 - 8)
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 25 - 12)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "Takeoff over Cloud Pad with stale RideState==2 must return 3 (Pad behind Link)")
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+
+        # Airborne ($24 == 10) inside widened Cloud Pad overlap bounds (|dx|<=52, PadY-40<=ly<=PadY+18, PadState<2) -> 3!
         h.put(0x0024, 10)
         self._put16(h, tcm.LINK_X, 0x0C80 + 52 - 8)   # lx = PadX + 52 (!Pad_HalfW + 23)
-        self._put16(h, tcm.LINK_Y, 0x12A6 - 36 - 12)  # ly = PadY - 36
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 40 - 12)  # ly = PadY - 40 (-!Pad_TopY - 16)
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 3, "Airborne inside Cloud Pad top-left descent rim must return 3 (Pad behind Link)")
 
@@ -1128,7 +1138,7 @@ class TestD8BossFeel(unittest.TestCase):
         self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne outside Cloud Pad X descent zone must return 2 (Gale)")
 
         self._put16(h, tcm.LINK_X, 0x0C80 - 8)
-        self._put16(h, tcm.LINK_Y, 0x12A6 - 37 - 12)  # ly = PadY - 37
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 41 - 12)  # ly = PadY - 41
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne above Cloud Pad Y descent zone must return 2 (Gale)")
 

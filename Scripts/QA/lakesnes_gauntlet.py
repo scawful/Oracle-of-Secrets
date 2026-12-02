@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -957,8 +958,7 @@ class LakeSnesRuntime:
         tripwires: Any = None,
     ):
         self.lib = compile_shim(lakesnes_dir)
-        self.rom_bytes = rom_bytes
-        self.rom_sha256 = sha256_bytes(rom_bytes)
+        self.rom_bytes = bytes(rom_bytes)
         self.sym_index = SymbolIndex(symbols)
         self.artifacts_dir = artifacts_dir
         self.tripwires = None
@@ -990,7 +990,40 @@ class LakeSnesRuntime:
             self.lib.gauntlet_destroy(ctx)
             raise RuntimeError("gauntlet_load_rom failed")
         self._ctx = ctx
+        self.rom_sha256 = sha256_bytes(self.rom_bytes)
+        self._opened_at = self.frames_run
+        self.input_evidence = {}
+        self._input_log = os.environ.get("OOS_LAKESNES_INPUT_LOG")
+        self._runtime_id = uuid.uuid4().hex if self._input_log else None
+        try:
+            self._record_input("rom", sha256=self.rom_sha256, bytes=len(self.rom_bytes))
+        except OSError:
+            self.close()
+            raise
         return self
+
+    def _record_input(self, event_name: str, **details) -> None:
+        """One observation per kind and console, including drivers that never call close()."""
+        event = {"frame": self.frames_run - self._opened_at, **details}
+        self.input_evidence[event_name] = event
+        if self._input_log:
+            # One append per event, shared by nested workers and independent search consoles.
+            line = json.dumps({"runtime": self._runtime_id, "event": event_name, **event}) + "\n"
+            with open(self._input_log, "ab", buffering=0) as log:
+                log.write(line.encode())
+
+    def _record_load(self, kind: str, data: bytes) -> None:
+        key = "seed" if self.frames_run == self._opened_at and "seed" not in self.input_evidence else "first_reload"
+        if key not in self.input_evidence:
+            self._record_input(key, kind=kind, sha256=sha256_bytes(data), bytes=len(data))
+
+    def _record_write(self, addr: int, val: int, width: int) -> None:
+        if "first_wram_write" not in self.input_evidence:
+            self._record_input("first_wram_write", address=addr, value=val, width=width)
+        # gauntlet_write_wram8 aliases addresses into the 128 KiB WRAM buffer.
+        if ("first_hp_write" not in self.input_evidence
+                and ((SRAM_CUR_HP - addr) & 0x1FFFF) < width):
+            self._record_input("first_hp_write", address=addr, value=val, width=width)
 
     def close(self) -> None:
         if self._ctx is not None:
@@ -1020,7 +1053,10 @@ class LakeSnesRuntime:
 
     def load_sram(self, sram_bytes: bytes) -> bool:
         buf = (C.c_uint8 * len(sram_bytes)).from_buffer_copy(sram_bytes)
-        return bool(self.lib.gauntlet_load_sram(self._check_open(), buf, len(sram_bytes)))
+        loaded = bool(self.lib.gauntlet_load_sram(self._check_open(), buf, len(sram_bytes)))
+        if loaded:
+            self._record_load("sram", sram_bytes)
+        return loaded
 
     def read_sram(self) -> bytes:
         ctx = self._check_open()
@@ -1045,6 +1081,7 @@ class LakeSnesRuntime:
         buf = (C.c_uint8 * len(state_blob)).from_buffer_copy(state_blob)
         if not self.lib.gauntlet_load_state(ctx, buf, len(state_blob)):
             raise RuntimeError("gauntlet_load_state failed")
+        self._record_load("state", state_blob)
         if self.tripwires is not None and hasattr(self.tripwires, "notify_discontinuity"):
             self.tripwires.notify_discontinuity()
 
@@ -1056,9 +1093,11 @@ class LakeSnesRuntime:
 
     def w8(self, addr: int, val: int) -> None:
         self.lib.gauntlet_write_wram8(self._check_open(), addr, val & 0xFF)
+        self._record_write(addr, val & 0xFF, 1)
 
     def w16(self, addr: int, val: int) -> None:
         self.lib.gauntlet_write_wram16(self._check_open(), addr, val & 0xFFFF)
+        self._record_write(addr, val & 0xFFFF, 2)
 
     def apply_writes(self, writes: list[dict[str, Any]]) -> None:
         for item in writes:

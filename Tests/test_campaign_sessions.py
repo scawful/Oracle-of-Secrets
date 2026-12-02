@@ -59,6 +59,36 @@ class BookmarkEvidenceTest(unittest.TestCase):
                     start["checkpoint"] = {"sha256": "wrong"}
                     self.assertEqual(sessions.provenance(child, cache), "unknown")
 
+    def test_assisted_parent_cannot_become_natural_on_resume(self):
+        with tempfile.TemporaryDirectory() as folder:
+            receipt = Path(folder) / "run.json"
+            rom = {"sha256": "rom"}
+            parent = {"rom": rom, "start": {"kind": "cold_boot_blank_sram"},
+                      "checkpoint": {"sha256": "state"},
+                      "runtime_inputs": {"rom": rom, "first_wram_write": {"address": 0x7EF36D}}}
+            raw = json.dumps(parent).encode()
+            receipt.write_bytes(raw)
+            start = {"kind": "resumed_lakesnes_checkpoint", "checkpoint": parent["checkpoint"],
+                     "prior_run": campaign_play.source_record(receipt, raw)}
+            inputs = {"rom": rom, "seed": {"sha256": "state", "kind": "state"}}
+            child = {"rom": rom, "start": start, "runtime_inputs": inputs}
+            cache = {}
+            self.assertEqual(sessions.provenance(child, cache), "fixture")
+            # A child assist must not change the cached origin for a clean sibling.
+            del parent["runtime_inputs"]["first_wram_write"]
+            raw = json.dumps(parent).encode()
+            receipt.write_bytes(raw)
+            start["prior_run"] = campaign_play.source_record(receipt, raw)
+            inputs["first_wram_write"] = {"address": 0x7EF36D}
+            self.assertEqual(sessions.provenance(child, cache), "fixture")
+            del inputs["first_wram_write"]
+            self.assertEqual(sessions.provenance(child, cache), "natural")
+            inputs["seed"]["sha256"] = "wrong"
+            self.assertEqual(sessions.provenance(child, cache), "unknown")
+            inputs["seed"]["sha256"] = "state"
+            inputs["first_reload"] = {"kind": "sram"}
+            self.assertEqual(sessions.provenance(child, cache), "unknown")
+
     def test_cartridge_save_carries_only_verified_ancestry(self):
         with tempfile.TemporaryDirectory() as directory:
             save = Path(directory) / "cartridge.srm"

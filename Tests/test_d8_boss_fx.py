@@ -1060,9 +1060,11 @@ class TestD8BossFx(unittest.TestCase):
         self.assertEqual(len([e for e in entries_brk if e[3] == 0x8B]), 1, "Shield break must emit center !MTile_StrikeFlash ($8B)")
         self.assertEqual(len([e for e in entries_brk if e[3] == 0xA2]), 4, "Shield break must emit 4 expanding cloud-shatter wisps ($A2)")
 
-        # D8Fx_Reset_Long clears Round-6 BossFx WRAM
+        # D8Fx_Reset_Long clears Round-6 BossFx WRAM + D8Fx_BehindCache ($7FA1C6)
+        behind_cache = self.labels["D8Fx_BehindCache"]
+        h.put(behind_cache, 0x03)
         self._call_jsl_raw(h, "D8Fx_Reset_Long")
-        self.assertEqual((h.get(D8FX_TINK_KIND), h.get(D8FX_BREAK_TMR)), (0, 0))
+        self.assertEqual((h.get(D8FX_TINK_KIND), h.get(D8FX_BREAK_TMR), h.get(behind_cache)), (0, 0, 0))
 
         # (c) Bare-Core Open Signifiers (face-anchored dy=-22 Mother / -10 Gale):
         #     Gale (PuffMask+1==0, Orbit/Charge) shows $A8 glowing core pulsing $2D/$27 + 2 diagonal $9F glints at face Y!

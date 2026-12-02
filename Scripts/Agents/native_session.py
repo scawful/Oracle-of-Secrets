@@ -64,6 +64,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import fcntl
+import hashlib
 import importlib.util
 import json
 import os
@@ -861,6 +862,11 @@ def cmd_run(args) -> int:
                                       LANE_ENV: session.lane,
                                       RUN_DIR_ENV: str(session.run_dir.resolve()),
                                       "OOS_NATIVE_SESSION_OWNER_PID": str(os.getpid())})
+            if session.lane == "lakesnes":
+                inherited_log = env.get("OOS_LAKESNES_INPUT_LOG") if session.nested else None
+                input_log = (Path(inherited_log) if inherited_log
+                             else session.run_dir.resolve() / f"{session.instance}.inputs.jsonl")
+                env["OOS_LAKESNES_INPUT_LOG"] = str(input_log)
             child = subprocess.Popen(command, env=env, start_new_session=True)
             try:
                 session.log(f"command started: pid {child.pid}")
@@ -871,12 +877,65 @@ def cmd_run(args) -> int:
                 session.group_clean = _stop_group(child, session.log)
                 code = child.poll()
                 session.exit_code = code
+            if session.lane == "lakesnes":
+                if input_log.is_file():
+                    session.log(f"LakeSnes runtime inputs: {input_log}")
+                else:
+                    session.log("LakeSnes runtime inputs unrecorded by this driver")
             session.log(f"command exited: {code}")
+        if session.lane == "lakesnes" and not inherited_log and input_log.is_file():
+            with input_log.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps({"event": "command_exit", "code": code}) + "\n")
         return code
     except CleanupError:
         return code or 1
     except SessionInterrupted as interrupted:
         return interrupted.exit_code
+
+
+def cmd_check_inputs(args) -> int:
+    """Check the runtime observations from a completed LakeSnes command."""
+    try:
+        with args.rom.open("rb") as rom:
+            expected = hashlib.file_digest(rom, "sha256").hexdigest()
+        consoles = set()
+        complete = False
+        matched = True
+        with args.log.open(encoding="utf-8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                event = row["event"]
+                if complete:
+                    raise ValueError("Unexpected data after command exit")
+                if event == "command_exit":
+                    if row["code"] != 0:
+                        raise ValueError(f"Producer exited with {row['code']}")
+                    complete = True
+                    continue
+                console = row["runtime"]
+                if event == "rom":
+                    consoles.add(console)
+                    print(f"{console} loaded ROM {row['sha256']}")
+                    if row["sha256"] != expected:
+                        print(f"ROM mismatch: {args.rom} is {expected}", file=sys.stderr)
+                        matched = False
+                elif console not in consoles:
+                    raise ValueError("Missing ROM load for runtime")
+                elif event in ("seed", "first_reload"):
+                    print(f"{console} {event} {row['kind']} {row['sha256']} at frame {row['frame']}")
+                elif event in ("first_wram_write", "first_hp_write"):
+                    print(f"{console} {event} ${row['address']:06X} = {row['value']} "
+                          f"({row['width']} byte(s), frame {row['frame']})")
+                    if args.no_wram_writes:
+                        matched = False
+                else:
+                    raise ValueError(f"Unknown LakeSnes input event {event!r}")
+        if not consoles or not complete:
+            raise ValueError("No completed LakeSnes runtime input log")
+        return 0 if matched else 1
+    except (OSError, KeyError, ValueError, TypeError) as error:
+        print(f"check-inputs: {error}", file=sys.stderr)
+        return 1
 
 
 def cmd_register(args) -> int:
@@ -1008,13 +1067,17 @@ def main(argv: list[str] | None = None) -> int:
     bookmark.add_argument("name")
     bookmark.add_argument("--provenance", choices=evidence.PROVENANCE, default="unknown")
     bookmark.add_argument("--rom", type=Path, help="Verify the live ROM hash against this local ROM file")
+    check = sub.add_parser("check-inputs", help="Compare a LakeSnes session's observed inputs with a ROM")
+    check.add_argument("log", type=Path, help="The *.inputs.jsonl named in session.log")
+    check.add_argument("--rom", type=Path, required=True, help="Cartridge named in the claim or report")
+    check.add_argument("--no-wram-writes", action="store_true", help="Fail on any observed driver WRAM write")
     q = sub.add_parser("queue", help="Lane holders and the waiting line, in order")
     q.add_argument("--lane", choices=heavy_lock.LANES, default="mesen")
     q.add_argument("--json", action="store_true")
     gc = sub.add_parser("gc", help="Find stale Mesen status/socket files and orphaned session records")
     gc.add_argument("--apply", action="store_true")
     args = ap.parse_args(argv)
-    return {"run": cmd_run, "register": cmd_register, "teardown": cmd_teardown,
+    return {"run": cmd_run, "check-inputs": cmd_check_inputs, "register": cmd_register, "teardown": cmd_teardown,
             "list": cmd_list, "gc": cmd_gc, "queue": cmd_queue, "progress": cmd_progress, "bookmark": cmd_bookmark}[args.cmd](args)
 
 

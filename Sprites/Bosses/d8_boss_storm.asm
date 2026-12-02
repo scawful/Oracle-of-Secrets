@@ -1253,3 +1253,76 @@ Manta_HighPal:
 Manta_FlashPal:
   dw $0000, $1D5F, $2E3F, $3EFF, $5BFF, $6BFF, $77FF, $7FFF
   dw $6BFF, $77FF, $7FFF, $7FFF, $7FFF, $622B, $7F97, $7FFF
+
+; Cold arena & Twin Cloud Mantas initialization (relocated from Bank $2E draw
+; to Bank $79 for Bank $2E headroom).
+; Entry/exit: M=8 X=8, DBR = $2E (caller sprite bank), X = boss slot (preserved).
+Manta_InitArenaAndTwins_Long:
+{
+  PHX
+  REP #$20
+  LDX.b #$00
+  LDA.w #$0000
+  .clr
+    STA.l Manta_OriginX, X
+    INX #2
+    CPX.b #$80 : BCC .clr             ; clears $7ED400..$7ED47F (preserves $7ED480..$7ED48B!)
+  STA.l Manta_CloudPadX
+  STA.l Manta_CloudPadY
+  SEP #$20
+  PLX
+  JSL D8Fx_Reset_Long|$800000
+  LDA.b #$00 : STA.l Manta_RideState
+  LDA.b #$01 : STA.l Manta_Bg2ScrollActive
+  REP #$20
+  LDA.w #$FFFF : STA.l Manta_GroundBlk
+  LDA.w #$0000 : STA.l Manta_IslandX : STA.l Manta_IslandY
+  STA.l Manta_BankSlide                ; clears $7ED4FD (BankSlide) and $7ED4FE (BankThrow)
+  SEP #$20
+  LDA.b #$00 : STA.l Manta_FellFlag : STA.l Manta_AggroSep
+  INC A : STA.l Manta_IntroStep        ; 1 = entry cinematic armed (bank $73)
+
+  JSL Manta_StartBossTheme|$800000
+
+  LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
+  STZ.w SprAction, X
+  STZ.w SprGfx, X
+  STZ.w SprFrame, X
+  STZ.w SprFlash, X
+  STZ.w D8Boss_Revive, X
+
+  ; Derive exact Room $0096 512x512 pixel origin from placed sprite coords.
+  LDA.b #$00 : STA.l Manta_OriginX : STA.l Manta_OriginY
+  LDA.w SprXH, X : AND.b #$FE : STA.l Manta_OriginX+1
+  LDA.w SprYH, X : AND.b #$FE : STA.l Manta_OriginY+1
+
+  ; Initial Solar Mother Manta 0 right beneath arrival ($0080,$0094 matches OrbitPos(0)); Gale Manta 1 wingman ($00C8,$0060);
+  ; Buoyant Cloud-Puff spring pad on West open sky ($0040,$00A4) clear of Gale wingman.
+  REP #$20
+  LDA.l Manta_OriginX : CLC : ADC.w #$0080
+  STA.l Manta_X+0 : STA.l Manta_MotherPrevX
+  LDA.l Manta_OriginY : CLC : ADC.w #$0094
+  STA.l Manta_Y+0 : STA.l Manta_MotherPrevY
+
+  LDA.l Manta_OriginX : CLC : ADC.w #$00C8
+  STA.l Manta_X+2 : STA.l Manta_GalePrevX
+  LDA.l Manta_OriginY : CLC : ADC.w #$0060
+  STA.l Manta_Y+2 : STA.l Manta_GalePrevY
+
+  LDA.l Manta_OriginX : CLC : ADC.w #$0040 : STA.l Manta_CloudPadX
+  LDA.l Manta_OriginY : CLC : ADC.w #$00A4 : STA.l Manta_CloudPadY
+  SEP #$20
+
+  LDA.b #$05
+  STA.l Manta_HP+0
+  STA.l Manta_HP+1
+  LDA.b #$07
+  STA.l Manta_PuffMask+0
+  STA.l Manta_PuffMask+1
+  LDA.b #$80 : STA.l Manta_Angle+1
+  LDA.b #60 : STA.l Manta_Timer+0
+  LDA.b #92 : STA.l Manta_Timer+1
+  LDA.b #12 : STA.l Manta_BlowTimer
+  LDA.b #!MACT_IntroSeal : STA.w SprAction, X
+  RTL
+}
