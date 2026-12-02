@@ -179,7 +179,12 @@ Sprite_StretchMushroom_Main:
 StretchMushroom_Idle:
 {
   STZ.w SprMiscB, X
+  ; Never wall airborne Link (catapult launch / ledge-hop / jump) in midair.
+  LDA.b $5D : CMP.b #$02 : BEQ .skip_solid
+  LDA.b $24 : BEQ .do_solid : BPL .skip_solid
+.do_solid
   JSL Sprite_PlayerCantPassThrough
+.skip_solid
 
   ; 1. Check Gust Jar inhale (!GustJarState == 1 && (!GustJarFlags & $01))
   JSR StretchMushroom_CheckGustCone : BCC .check_hand
@@ -365,21 +370,23 @@ StretchMushroom_DoFling:
   LDA.b #$08 : STA.w $0340 : STA.b $67
   STZ.b $31 : STZ.b $30
   STZ.b $27 : STZ.b $28
+  STZ.w $02C6
 
   ; Scale jump length/height/speed by Tier & stretch stage.
-  ; Speed $27/$28 is 1/16 px per frame and never decays; airtime ~= $29 frames
-  ; (gravity -2/frame) + bounce, so distance ~= airtime * speed / 16:
-  ;   Tier 0 Red (or light pull < 24 px): $46=$22, $29/$02C7=$24, spd=$14 (~43 px, 2.7 tiles)
-  ;   Tier 1 Blue full stretch (>= 24 px, Gust Jar): $46=$2E, $29/$02C7=$2C, spd=$30
-  ;     (~150 px from the snapped cap = ~7 tiles past the root; D1 $3A pads need 7)
+  ; Note: vanilla Link_HandleRecoilVelocity ($07:8813) throttles Link to 1/3 speed
+  ; while $46 >= #$21, so keep $46 <= #$20; .delay ($07:8723) keeps Link airborne
+  ; until touchdown ($24 <= 1 and $29 < 0).
+  ;   Tier 0 Red (or light pull < 24 px): $46=$20, $29/$02C7=$24, spd=$14 (~56 px, 3.5 tiles)
+  ;   Tier 1 Blue full stretch (>= 24 px, Gust Jar): $46=$20, $29/$02C7=$32, spd=$30
+  ;     (~144 px from the snapped cap = ~6.75 tiles past the root; clears D1 $09 & $1A cleanly)
   LDA.w SprMiscC, X : BEQ .tier0_arc
   LDA.w SprMiscB, X : CMP.b #$18 : BCC .tier0_arc
-    LDA.b #$2E : STA.b $46
-    LDA.b #$2C : STA.b $29 : STA.w $02C7
+    LDA.b #$20 : STA.b $46
+    LDA.b #$32 : STA.b $29 : STA.w $02C7
     LDA.b #$30 : STA.b $00
     BRA .apply_link_vel
 .tier0_arc
-  LDA.b #$22 : STA.b $46
+  LDA.b #$20 : STA.b $46
   LDA.b #$24 : STA.b $29 : STA.w $02C7
   LDA.b #$14 : STA.b $00
 
@@ -607,9 +614,11 @@ StretchMushroom_TurnstileCarry:
   LDA.l StretchMushroom_TurnstilePath+1, X : STA.b $05
   PLX
 
-  ; Old position for the $30/$31 deltas
+  ; Old position for the $30/$31 deltas and $40/$41 quadrant crossing checks
   LDA.b $22 : STA.b $3F
+  LDA.b $23 : STA.b $41
   LDA.b $20 : STA.b $3E
+  LDA.b $21 : STA.b $40
 
   ; $22 = SprX16 + sext(dx)
   LDA.b $04 : JSR StretchMushroom_Sext : STA.b $06 : XBA : STA.b $07
@@ -678,11 +687,14 @@ StretchMushroom_DrawTurnstile:
   LDA.b #$02 : STA.b $0E
   JSR StretchMushroom_EmitPiece
 
-  ; angle step: 4 (diagonal) +/- frame/2 while carrying
+  ; angle step: 4 (diagonal) +/- frame/2 while carrying (preserve Y = OAM offset!)
   LDA.w SprMiscE, X : LSR A
-  LDY.w SprMiscC, X : BEQ +
-    EOR.b #$FF : INC A
-  +
+  PHA
+  LDA.w SprMiscC, X : BEQ .turn_cw
+    PLA : EOR.b #$FF : INC A : BRA .turn_ang
+.turn_cw
+  PLA
+.turn_ang
   CLC : ADC.b #$04 : AND.b #$1F : STA.b $02
   LDA.b #$03 : STA.b $03                  ; 4 knobs
   STZ.b $0E
@@ -837,31 +849,31 @@ StretchMushroom_CheckGustCone:
   CMP.b #$02 : BEQ .g_down
   CMP.b #$04 : BEQ .g_left
   ; Gust facing Right (6): fwd = +dx, perp = dy -> mushroom pulls Left (2)
+  LDY.b #$02
   REP #$20
   LDA.b $08 : STA.b $04
   LDA.b $0A
-  LDY.b #$02
   BRA .check_cone
 .g_up
   ; Gust facing Up (0): fwd = -dy, perp = dx -> mushroom pulls Down (1)
+  LDY.b #$01
   REP #$20
   LDA.w #$0000 : SEC : SBC.b $0A : STA.b $04
   LDA.b $08
-  LDY.b #$01
   BRA .check_cone
 .g_down
   ; Gust facing Down (2): fwd = +dy, perp = dx -> mushroom pulls Up (0)
+  LDY.b #$00
   REP #$20
   LDA.b $0A : STA.b $04
   LDA.b $08
-  LDY.b #$00
   BRA .check_cone
 .g_left
   ; Gust facing Left (4): fwd = -dx, perp = dy -> mushroom pulls Right (3)
+  LDY.b #$03
   REP #$20
   LDA.w #$0000 : SEC : SBC.b $08 : STA.b $04
   LDA.b $0A
-  LDY.b #$03
 
 .check_cone
   BPL + : EOR.w #$FFFF : INC A : +
@@ -937,10 +949,14 @@ StretchMushroom_DetectHandPullDir:
 ; Computes stretched cap world center into $0C/$0D (X) and $0E/$0F (Y).
 ; Link $22/$20 -> the Blue full-stretch cap ($24 px from the root along SprMiscA).
 ; Link's centre is $22/$20 + 8, the root centre is SprX/SprY + 8, so Link = Spr +/- $24.
-; Leaves $00-$0F alone (DoFling still needs the cap centre in $0C-$0F).
+; Syncs dungeon quadrant/camera bounds ($A9/$AA, $0608..$060F) via ApplyLinksMovementToCamera
+; so snapping across a $100 room midline (e.g. D1 $09 x=248 -> 256) never inverts $A9/$AA.
+; Leaves $0C-$0F alone (DoFling still needs the cap centre in $0C-$0F).
 ; In/Out: M=8, X=8, X = sprite slot.
 StretchMushroom_SnapLinkToCap:
 {
+  LDA.b $21 : STA.b $40
+  LDA.b $23 : STA.b $41
   LDA.w SprXH, X : XBA : LDA.w SprX, X
   REP #$20 : STA.b $22 : SEP #$20
   LDA.w SprYH, X : XBA : LDA.w SprY, X
@@ -950,15 +966,23 @@ StretchMushroom_SnapLinkToCap:
   CMP.b #$01 : BEQ .down
   CMP.b #$02 : BEQ .left
   REP #$20 : LDA.b $22 : CLC : ADC.w #$0024 : STA.b $22 : SEP #$20
-  RTS
+  BRA .sync_quadrant
 .left
   REP #$20 : LDA.b $22 : SEC : SBC.w #$0024 : STA.b $22 : SEP #$20
-  RTS
+  BRA .sync_quadrant
 .down
   REP #$20 : LDA.b $20 : CLC : ADC.w #$0024 : STA.b $20 : SEP #$20
-  RTS
+  BRA .sync_quadrant
 .up
   REP #$20 : LDA.b $20 : SEC : SBC.w #$0024 : STA.b $20 : SEP #$20
+.sync_quadrant
+  LDA.b $1B : BEQ .done
+    PHX : PHY
+    JSL ApplyLinksMovementToCamera
+    PLY : PLX
+.done
+  LDA.b $21 : STA.b $40
+  LDA.b $23 : STA.b $41
   RTS
 }
 
