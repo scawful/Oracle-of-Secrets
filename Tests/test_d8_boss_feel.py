@@ -572,6 +572,41 @@ class TestD8BossFeel(unittest.TestCase):
                 gx = self._get16(h, 0x0000) - 0x0C00
                 self.assertTrue(34 <= gx <= 222, f"CastBias mode={mode} lx={lx} produced Gale X={gx} outside [34..222]")
 
+        # 1b. Gale Dive tell + dash + orbit exit stay strictly inside [34..222] (both Calm +-5 & Storm +-6)
+        MANTA_DIVE_T = 0x7ED4D8
+        MANTA_DIVE_Y = 0x7ED4D9
+        MANTA_DIVE_DIR = 0x7ED4DB
+        MANTA_DIVE_LEFT = 0x7ED4DC
+        for phase2 in (0, 1):
+            for dive_dir in (0x01, 0xFF):
+                with self.subTest(phase2=phase2, dive_dir=dive_dir):
+                    h.put(tcm.MANTA_PHASE2, phase2)
+                    h.put(tcm.MANTA_STATE + 1, 6)  # !MState_Dive
+                    h.put(MANTA_DIVE_T, 3)
+                    self._put16(h, MANTA_DIVE_Y, 0x1278)
+                    h.put(MANTA_DIVE_DIR, dive_dir)
+                    h.put(MANTA_DIVE_LEFT, 0)
+                    h.put(tcm.MANTA_RIDE_STATE, 0)
+                    self._put16(h, tcm.LINK_X, 0x0C80)
+                    self._put16(h, tcm.LINK_Y, 0x1220)  # off dive row so no hit
+                    dash_frames = 0
+                    for step in range(80):
+                        was_dash = h.get(MANTA_DIVE_T) == 0
+                        self._call_jsl(h, "Manta_DiveTick_Long", x=1)
+                        gx = self._get16(h, tcm.MANTA_X + 2) - 0x0C00
+                        self.assertTrue(
+                            34 <= gx <= 222,
+                            f"Dive phase2={phase2} dir={dive_dir:#x} step={step}: Gale X={gx} escaped [34..222]",
+                        )
+                        if was_dash:
+                            dash_frames += 1
+                        if h.get(tcm.MANTA_STATE + 1) == 0:  # !MState_Orbit
+                            break
+                    self.assertEqual(h.get(tcm.MANTA_STATE + 1), 0, "Dive must exit cleanly to !MState_Orbit")
+                    self.assertGreaterEqual(
+                        dash_frames, 25, f"Dive must cross arena (not frame-1 abort), got {dash_frames} dash frames"
+                    )
+
         # 2. Mother parked Away (Withdraw == 2) hides BG2 ($1C bit 1 == 0); Gale death restores BG2 on return
         h.put(0x001C, 0x17)
         h.put(tcm.MANTA_WITHDRAW, 1)
