@@ -8,7 +8,7 @@ Tests the real compiled ASM routines in:
     `D8Boss_LoadDeathGfx`, `D8Boss_Open`, `D8Boss_Recoil`, `D8Boss_Break2Gfx`,
     `D8Boss_DeathGfx`)
   - Items/goldstar.asm (`LinkItem_BallChain_GfxTransfer`, `GoldstarHandleGfx`)
-  - Oracle_main.asm Bank $69 NMI streamer (`MidframeGuards_NmiDispatch`,
+  - Core/nmi_uploads.asm Bank $69 NMI streamer (`MidframeGuards_NmiDispatch`,
     `Goldstar_NmiUpload`, `Wolfos_NmiUpload`, `D8Boss_NmiUpload`, hook `$008B25`)
   - Core/symbols.asm ($7F5F22..$7F5F41 WRAM slice)
   - Items/jump_feather.asm (dead guard fix at line 85)
@@ -97,16 +97,6 @@ def find_lakesnes() -> Path:
     raise AssertionError("Could not locate lakesnes/snes/cpu.c")
 
 
-def _extract_bank69_nmi_block() -> str:
-    txt = (ROOT / "Oracle_main.asm").read_text(encoding="utf-8").replace("\r\n", "\n")
-    marker = 'if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8BOSS_NMI_UPLOAD")'
-    start = txt.index(marker)
-    end_marker = 'assert pc() <= $69C000, "MidframeGuards Bank $69 NMI streamer overlapped ColorSub LUT ($69C000)"'
-    end = txt.index(end_marker, start)
-    tail = txt.index("endif", end) + len("endif")
-    return txt[start:tail]
-
-
 def _extract_goldstar_gfx_transfer_block() -> str:
     txt = (ROOT / "Items/goldstar.asm").read_text(encoding="utf-8")
     start = txt.index("!GOLDSTAR_NMI_UPLOAD = 1")
@@ -117,7 +107,6 @@ def _extract_goldstar_gfx_transfer_block() -> str:
 
 def _build_compiled_rom() -> tuple[bytes, dict[str, int]]:
     asar = find_asar()
-    bank69_block = _extract_bank69_nmi_block()
     goldstar_block = _extract_goldstar_gfx_transfer_block()
 
     asm_source = f"""
@@ -157,6 +146,12 @@ NewSprPrepFunction                        = $308010
 NewSprRoutinesLong                        = $309000
 NewSprPrepRoutinesLong                    = $309400
 
+org $30FEA0
+AbyssGbc_CopyBgRows_Long: RTL
+BossKit_Reset: RTL
+BossKit_CanSpend: SEC : RTL
+BossKit_FrameEnd: RTL
+
 org JumpTableLocal
   REP #$30
   AND.w #$00FF : ASL A : TAY
@@ -184,6 +179,7 @@ Test_CallWolfosApply:
 ; Real Sprites/Bosses/d8_boss.asm (places code $2EB800..$2EBFFF, static 8 KiB art $2EC000..$2EE03F, helpers/draw $2EE040..$2EFFFF)
 org $2C8000
 incsrc "Sprites/Bosses/d8_boss.asm"
+incsrc "Sprites/Bosses/boss_bank_tails.asm"
 pushpc
 org $2EBEE0
 Test_CallD8LoadPalettes:
@@ -194,8 +190,8 @@ Test_CallD8LoadPalettes:
 assert pc() <= $2EC000
 pullpc
 
-; Real Oracle_main.asm Bank $69 NMI streamer + $008B25 hook
-{bank69_block}
+; Real Core/nmi_uploads.asm Bank $69 NMI streamer + $008B25 hook
+incsrc "Core/nmi_uploads.asm"
 """
 
     with tempfile.TemporaryDirectory(prefix="oos-midframe-asm-") as td:
@@ -210,6 +206,12 @@ pullpc
         rom[lorom_pc(0x00F870) : lorom_pc(0x00F870) + 6] = bytes.fromhex(
             "8D2401E2206B"
         )
+        # Vanilla call sites guarded by the D8 boss and its bank-tail helpers.
+        for addr, preimage in ((0x028852, "228EA10D"), (0x028EE0, "22209507"),
+                               (0x029633, "20C98E9C7B03")):
+            start = lorom_pc(addr)
+            data = bytes.fromhex(preimage)
+            rom[start:start + len(data)] = data
         rom_path.write_bytes(rom)
 
         src_path = tmp / "main.asm"
@@ -665,10 +667,10 @@ class TestMidframeNmiUploads(unittest.TestCase):
         self.assertEqual(h.get(WOLFOS_VRAM_STATE), 0x01)
 
     def test_d8boss_loadgfx_restores_inidispq_and_clears_nmi_state(self) -> None:
-        sheet_expected = (ROOT / "Sprites/Bosses/twin_cloud_mantas.4bpp").read_bytes()
-        bg2_expected = (ROOT / "Sprites/Bosses/solar_manta_bg2.4bpp").read_bytes()
-        self.assertEqual(len(sheet_expected), 8192)
-        self.assertEqual(len(bg2_expected), 1792)
+        sheet_expected = (ROOT / "Sprites/Bosses/d8_gyorg_obj.4bpp").read_bytes()[:0x1C00]
+        bg2_expected = (ROOT / "Sprites/Bosses/d8_solar_mother_bg2.4bpp").read_bytes()
+        self.assertEqual(len(sheet_expected), 0x1C00)
+        self.assertEqual(len(bg2_expected), 0x0F00)
         for shadow in (0x06, 0x0F, 0x80):
             h = self.make()
             h.put(INIDISPQ, shadow)
@@ -678,15 +680,18 @@ class TestMidframeNmiUploads(unittest.TestCase):
             h.call_jsl("D8Boss_LoadGfx")
             self.assertEqual(h.inidisp_writes, [0x80, shadow])
             self.assertEqual(h.get(D8BOSS_NMI_STATE), 0x00)
-            self.assertEqual(len(h.dma_transfers), 2)
+            self.assertEqual(len(h.dma_transfers), 3)
             vmadd, _, count = h.dma_transfers[0]
             self.assertEqual(vmadd, 0x5000)
-            self.assertEqual(count, 8192)
-            self.assertEqual(bytes(h.vram[0xA000:0xC000]), sheet_expected)
+            self.assertEqual(count, 0x1C00)
+            self.assertEqual(bytes(h.vram[0xA000:0xBC00]), sheet_expected)
             vmadd2, _, count2 = h.dma_transfers[1]
             self.assertEqual(vmadd2, 0x3400)
-            self.assertEqual(count2, 1792)
-            self.assertEqual(bytes(h.vram[0x6800:0x6F00]), bg2_expected)
+            self.assertEqual(count2, 0x0E00)
+            self.assertEqual(bytes(h.vram[0x6800:0x7600]), bg2_expected[:0x0E00])
+            vmadd3, _, count3 = h.dma_transfers[2]
+            self.assertEqual((vmadd3, count3), (0x3D00, 0x0100))
+            self.assertEqual(bytes(h.vram[0x7A00:0x7B00]), bg2_expected[0x0E00:])
 
         # Non-boss room ($95) is a clean no-op
         h2 = self.make()

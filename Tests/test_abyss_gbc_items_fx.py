@@ -338,7 +338,9 @@ class AbyssGbcItemsFxTests(unittest.TestCase):
             self.assertNotIn(f"org {forbidden}", src)
         oracle_src = ORACLE_MAIN.read_text(encoding="utf-8")
         self.assertIn('incsrc "Items/abyss_gbc_items_fx.asm"', oracle_src)
-        self.assertIn("AbyssGbc_ItemsFx_NmiUpload", oracle_src)
+        self.assertIn('incsrc "Core/nmi_uploads.asm"', oracle_src)
+        uploads = (ROOT / "Core/nmi_uploads.asm").read_text(encoding="utf-8")
+        self.assertIn("AbyssGbc_ItemsFx_NmiUpload", uploads)
 
     def test_raw_and_lz2_sheet_remapping_with_world_and_module_gates(self) -> None:
         fx = self._fx()

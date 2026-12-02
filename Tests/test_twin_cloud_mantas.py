@@ -221,16 +221,7 @@ incsrc "Dungeons/sky_d8_eighth_essence.asm"
 ; Real Twin Cloud Mantas (Bank $2E) + wardrobe-tail helpers (Banks $75/$76/$77/$79/$7A, matching Oracle_main.asm)
 org $2CF000
 incsrc "Sprites/Bosses/d8_boss.asm"
-org $75F060
-incsrc "Sprites/Bosses/boss_fx.asm"
-org $77F060
-incsrc "Sprites/Bosses/d8_boss_ground.asm"
-org $76F060
-incsrc "Sprites/Bosses/d8_boss_bank73.asm"
-org $79F060
-incsrc "Sprites/Bosses/d8_boss_storm.asm"
-org $7AF060
-incsrc "Sprites/Bosses/d8_boss_bank7a.asm"
+incsrc "Sprites/Bosses/boss_bank_tails.asm"
 
 ; Real KORL Mount (Bank $60)
 org $608000
