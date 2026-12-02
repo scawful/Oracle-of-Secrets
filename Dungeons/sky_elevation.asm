@@ -1090,8 +1090,13 @@ SkyElev_InitRoom0096_Near:
   SEP #$20
   LDA.b #$01 : STA.l Manta_Bg2ScrollActive
   REP #$20
-  LDA.w #$0088 : STA.l Manta_Bg2Hofs : STA.l Manta_Bg2Vofs
-  LDA.w #$0000 : STA.l Manta_SkyScrollX : STA.l Manta_SkyScrollY
+  LDA.w #$0000 : STA.l Manta_Bg2Hofs : STA.l Manta_SkyScrollX : STA.l Manta_SkyScrollY
+  LDA.w #$0180 : STA.l Manta_Bg2Vofs
+  ; Commit blank-row BG2 scroll shadows immediately except during Module07_02 ($0207) door fade.
+  LDA.b $10 : CMP.w #$0207 : BEQ +
+    LDA.w #$0000 : STA.l $7E011E
+    LDA.w #$0180 : STA.l $7E0122
+  +
 
   PLA : STA.b $08 : PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
   RTS

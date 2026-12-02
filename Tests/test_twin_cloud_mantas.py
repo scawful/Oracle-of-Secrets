@@ -1426,13 +1426,63 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(self._get16(h, 0x0124), 0x0034, "Manta_FinishNmiScroll must lock $0124 during sub=0")
 
         # 6. Manta_IntroCine_Long .wait fades $13 from $0F -> $00 in 8 frames (2/f) during sub=2
+        #    and leaves $011E/$0122 untouched during sub=2 door fade.
         h.put(MANTA_INTRO_STEP, 1)
         h.put(GAMEMODE, 0x07)
         h.put(SUBMODULE, 0x02)
         h.put(0x0013, 0x0F)
+        self._put16(h, 0x011E, 0x0C00)
+        self._put16(h, 0x0122, 0x1500)
         for _ in range(8):
             call_jsl(self.labels["Manta_IntroCine_Long"], db=0x2E, x=0)
         self.assertEqual(h.get(0x0013), 0x00, "Door fade-out must reach $13==0 within 8 frames (before $B0=$08 scroll)")
+        self.assertEqual(self._get16(h, 0x011E), 0x0C00, "Manta_IntroPark must not touch $011E during sub=2")
+        self.assertEqual(self._get16(h, 0x0122), 0x1500, "Manta_IntroPark must not touch $0122 during sub=2")
+
+        # 7. Manta_IntroCine_Long .wait during Module07_07 holewarp ($10=$07, $11=$07, $B0 < $10)
+        #    commits $7E011E=$0000 / $7E0122=$0180 AND clears $1C bit 1 (BG2 off) so Palette_FadeIn
+        #    lag frames cannot expose Mother's BG2 curl; .start_fly ($B0=$10) re-enables $1C bit 1.
+        h.put(MANTA_INTRO_STEP, 1)
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x07)
+        h.put(0x00B0, 0x04)
+        h.put(0x001C, 0x16)
+        self._put16(h, 0x011E, 0x0000)
+        self._put16(h, 0x0122, 0x0000)
+        call_jsl(self.labels["Manta_IntroCine_Long"], db=0x2E, x=0)
+        self.assertEqual(self._get16(h, 0x011E), 0x0000, "Manta_IntroPark must commit $7E011E=$0000 on sub=7 holewarp")
+        self.assertEqual(self._get16(h, 0x0122), 0x0180, "Manta_IntroPark must commit $7E0122=$0180 on sub=7 holewarp")
+        self.assertEqual(h.get(0x001C), 0x14, "Holewarp fade-in ($B0 < $10) must mask BG2 bit 1 in $1C")
+
+        h.put(0x00B0, 0x10)
+        call_jsl(self.labels["Manta_IntroCine_Long"], db=0x2E, x=0)
+        self.assertEqual(h.get(0x001C), 0x16, ".start_fly ($B0=$10) must re-enable BG2 bit 1 in $1C")
+        self.assertEqual(h.get(MANTA_INTRO_STEP), 3, ".start_fly must advance Manta_IntroStep to !Intro_Fly (3)")
+
+        # 8. D8Boss_GuardIntroPalettes_Long during Module07_07 fade-in ($B0 < $10) writes ONLY
+        #    target rows ($7EC3A0/$7EC4xx) and returns C=0 without blasting live $7EC5A0/$7EC6xx;
+        #    once $B0 == $10 (fade-in complete), returns C=1 when live rows lag target.
+        guard_pal = self.labels["D8Boss_GuardIntroPalettes_Long"]
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x07)
+        h.put(0x00B0, 0x04)
+        self._put16(h, 0x7EC3A4, 0x0000)  # stale target BG2 row 5
+        self._put16(h, 0x7EC5A4, 0x0123)  # mid-fade live BG2 row 5 (nonzero!)
+        self._put16(h, 0x7EC6C4, 0x0123)
+        call_jsl(guard_pal, db=0x2E, x=0)
+        self.assertFalse(h.cpu.c, "GuardIntroPalettes must return C=0 during sub=7 fade-in ($B0 < $10)")
+        self.assertNotEqual(self._get16(h, 0x7EC3A4), 0x0000, "GuardIntroPalettes must populate target BG2 row 5")
+        self.assertEqual(self._get16(h, 0x7EC5A4), 0x0123, "GuardIntroPalettes must not overwrite live $7EC5A4 during sub=7 fade-in")
+
+        # Target rows now match, live still mid-fade at $B0=$08 -> still C=0!
+        h.put(0x00B0, 0x08)
+        call_jsl(guard_pal, db=0x2E, x=0)
+        self.assertFalse(h.cpu.c, "GuardIntroPalettes must skip live compare while sub=7 $B0 < $10")
+
+        # Once $B0 == $10 (fade-in complete, .start_fly), mismatched live row triggers C=1 reload!
+        h.put(0x00B0, 0x10)
+        call_jsl(guard_pal, db=0x2E, x=0)
+        self.assertTrue(h.cpu.c, "GuardIntroPalettes must return C=1 once sub=7 reaches $B0=$10")
 
 
 if __name__ == "__main__":
