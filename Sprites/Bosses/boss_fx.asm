@@ -1040,13 +1040,16 @@ D8Fx_EmitCorner:
   JMP D8Fx_EmitWorld8
 }
 
-; Loads Manta_X[Y]/Manta_Y[Y] into $00/$02 under DBR=$7E. M=8 X=8 in/out; preserves Y.
+; Loads Manta_X[Y] and face-anchored Y (Manta_Y - 22 Mother, -10 Gale) into $00/$02
+; under DBR=$7E. M=8 X=8 in/out; preserves Y.
 D8Fx_LoadMantaXY:
 {
   TYA : ASL A : TAX
   REP #$20
   LDA.w Manta_X&$FFFF, X : STA.b $00
-  LDA.w Manta_Y&$FFFF, X : STA.b $02
+  LDA.w Manta_Y&$FFFF, X : SEC : SBC.w #10
+  CPX.b #$00 : BNE + : SEC : SBC.w #12 : +
+  STA.b $02
   SEP #$20
   RTS
 }

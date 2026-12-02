@@ -982,7 +982,7 @@ Manta_GaleCore_Long:
   .show
   REP #$20
   LDA.b $00 : SEC : SBC.w #$0008 : STA.b $04
-  LDA.b $02 : SEC : SBC.w #$0008 : STA.b $06
+  LDA.b $02 : SEC : SBC.w #18 : STA.b $06 ; anchored at Gale front face/eyes (dy = -10)
   SEP #$20
   LDA.b #!MTile_OrbRefl : STA.b $08
   LDA.b #$02 : STA.b $09

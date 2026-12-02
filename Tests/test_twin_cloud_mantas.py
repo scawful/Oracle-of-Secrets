@@ -661,7 +661,7 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(self._get16(h, 0x7EC5B8), 0x1BBF, "HIGH stance must load blazing molten-gold eye iris")
         self.assertEqual(self._get16(h, 0x7EC5BE), 0x7FFF, "HIGH stance must keep crisp white cloud highlight")
 
-        # Let her finish climbing to HIGH altitude (Option A hover cap = 2 px/f)
+        # Let her finish climbing to HIGH altitude (Y=$4E, bob -3..+2 -> $4B..$50 = 75..80 px, clear of HUD & pad)
         for _ in range(45):
             h.put(0x7ED4B9, 250)
             h.put(0x7ED4AF, 250)
@@ -669,7 +669,22 @@ class TestTwinCloudMantas(unittest.TestCase):
             h.put(MANTA_TIMER + 0, 250)
             self._tick_boss(h, 1)
         high_y = self._get16(h, MANTA_Y + 0) - 0x1200
-        self.assertTrue(82 <= high_y <= 96, f"HIGH stance local Y={high_y} out of [82..96] ($52..$60, clear of HUD & pad)")
+        self.assertTrue(74 <= high_y <= 82, f"HIGH stance local Y={high_y} out of [74..82] ($4A..$52, upper sky clear of HUD)")
+
+        # Verify HIGH stance glides across Left/Center/Right upper-sky perches strictly inside [80..176]
+        seen_xs = []
+        for _ in range(300):
+            h.put(0x7ED4B9, 250)
+            h.put(0x7ED4AF, 250)
+            h.put(0x7ED4B6, 250)
+            h.put(MANTA_TIMER + 0, 250)
+            self._tick_boss(h, 1)
+            lx = self._get16(h, MANTA_X + 0) - 0x0C00
+            self.assertTrue(80 <= lx <= 176, f"HIGH perch glide X={lx} clipped outside [80..176]")
+            seen_xs.append(lx)
+        self.assertLessEqual(min(seen_xs), 90, f"HIGH perch cycle must visit Left ($50=80), min={min(seen_xs)}")
+        self.assertGreaterEqual(max(seen_xs), 166, f"HIGH perch cycle must visit Right ($B0=176), max={max(seen_xs)}")
+        self.assertTrue(any(118 <= x <= 138 for x in seen_xs), "HIGH perch cycle must traverse Center ($80=128)")
 
         # 3. Stance countdown pauses while Mirror Light is active, and CastBias keeps
         # Mother's 160 px wings strictly inside [80..176] even when Link stands near center.
@@ -1534,6 +1549,13 @@ class TestTwinCloudMantas(unittest.TestCase):
         tiles = [h.get(0x0800 + s * 4 + 2) for s in range(32) if h.get(0x0800 + s * 4 + 1) != 0xF0]
         self.assertIn(0xA8, tiles, "Bare orbiting Gale must emit $A8 core cue")
         self.assertGreaterEqual(tiles.count(0x9F), 4, "Both bare orbiting Mantas must emit 2+2 $9F glints")
+
+        # Bare non-staggered Manta ward clink (Mirror-stagger-only sword rule): Manta_Tink_Long sets TinkKind=0 + SFX2.$05
+        h.put(0x7ED4DF, 0)  # Manta_TinkTmr
+        h.put(0x7E012E, 0)
+        h.call_jsl("Manta_Tink_Long", x=0)
+        self.assertEqual(h.get(0x7FA1C0), 0, "Bare/ward Manta_Tink_Long must record metal ward TinkKind = 0")
+        self.assertEqual(h.get(0x7E012E), 0x05, "Bare/ward Manta_Tink_Long must play metal clink SFX2.$05")
 
 
 if __name__ == "__main__":
