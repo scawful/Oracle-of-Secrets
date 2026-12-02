@@ -21,6 +21,7 @@ sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "Tests" / "native"))
 import suite_runner as sr  # noqa: E402
+from seed_save import DEFAULT_SEED, require_seed  # noqa: E402
 
 ADDR = {
     "MODULE": 0x7E0010,
@@ -81,8 +82,9 @@ def require(ok: bool, msg: str) -> None:
 
 
 class TwinrovaProofRuntime(sr.MesenRuntime):
-    def __init__(self, rom: Path, work: Path, artifacts_dir: Path, syms: dict[str, int], deadline: float = 600.0):
-        super().__init__(rom, work, None, deadline)
+    def __init__(self, rom: Path, work: Path, artifacts_dir: Path, syms: dict[str, int],
+                 deadline: float = 600.0, *, seed: Path = DEFAULT_SEED):
+        super().__init__(rom, work, require_seed(seed, what="the Twinrova proof"), deadline)
         self.artifacts_dir = artifacts_dir
         self.syms = syms
         self.captures: dict[str, bytes] = {}
@@ -238,7 +240,8 @@ def make_montage(panels: list[tuple[str, bytes]], out_path: Path, cols: int = 2)
     canvas.save(out_path)
 
 
-def run_proof(rom: Path, work: Path, artifacts_dir: Path, dry_run: bool = False) -> dict:
+def run_proof(rom: Path, work: Path, artifacts_dir: Path, dry_run: bool = False,
+              *, seed: Path = DEFAULT_SEED) -> dict:
     syms = sr.discover_symbols(rom, sr.sha256_file(rom))
     plan = [
         "1. Boot cold house 0x104 -> Entrance $34 ($00DB) -> Fall into $00AC (Light World Glacia)",
@@ -250,7 +253,7 @@ def run_proof(rom: Path, work: Path, artifacts_dir: Path, dry_run: bool = False)
     if dry_run:
         return {"dry_run": True, "rom": str(rom), "artifacts_dir": str(artifacts_dir), "plan": plan}
 
-    rt = TwinrovaProofRuntime(rom, work, artifacts_dir, syms, deadline=480.0)
+    rt = TwinrovaProofRuntime(rom, work, artifacts_dir, syms, deadline=480.0, seed=seed)
     shots = []
     report: dict = {"rom": str(rom), "rom_sha256": sr.sha256_file(rom), "steps": {}, "screenshots": []}
     try:
@@ -575,11 +578,13 @@ def run_proof(rom: Path, work: Path, artifacts_dir: Path, dry_run: bool = False)
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, default=REPO / "Roms/oos168x.sfc")
+    ap.add_argument("--seed", type=Path, default=DEFAULT_SEED, help="Battery save with an existing file in slot 1")
     ap.add_argument("--work", type=Path, default=Path("/tmp/twinrova_gbc_warp_proof_work"))
     ap.add_argument("--artifacts-dir", type=Path, required=True)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
-    result = run_proof(args.rom.resolve(), args.work.resolve(), args.artifacts_dir.resolve(), dry_run=args.dry_run)
+    result = run_proof(args.rom.resolve(), args.work.resolve(), args.artifacts_dir.resolve(),
+                       dry_run=args.dry_run, seed=args.seed)
     print(json.dumps(result, indent=2))
     return 0
 

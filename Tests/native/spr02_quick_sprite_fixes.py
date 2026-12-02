@@ -21,13 +21,13 @@ sys.dont_write_bytecode = True
 
 REPO = Path(__file__).resolve().parents[2]
 AFS = Path.home() / ".context/projects/oracle-of-secrets"
-DEFAULT_SEED = AFS / "scratchpad/handoffs/boss_art_workflow_2026-10-22/d8_native_2026-11-03/rl52/fixture.srm"
 AFS_OUT = AFS / "scratchpad/auto_runs/20261125T142526Z/SPR-02/native"
 
 sys.path.insert(0, str(REPO / "Scripts/Agents"))
 sys.path.insert(0, "/Users/scawful/src/hobby/mesen2-oos/tools/oos_client")
 os.environ.setdefault("MESEN2_OOS_ROOT", "/Users/scawful/src/hobby/mesen2-oos")
 
+from seed_save import DEFAULT_SEED, require_seed  # noqa: E402
 from native_session import NativeSession  # noqa: E402
 from mesen2_client_lib.bridge import MesenBridge  # noqa: E402
 
@@ -172,7 +172,7 @@ def main() -> int:
 
     rom_path = args.rom.resolve()
     sym_path = (args.sym or rom_path.with_suffix(".sym")).resolve()
-    seed_path = args.seed.resolve()
+    seed_path = require_seed(args.seed, what="the SPR-02 proof").resolve()
     out_dir = args.out.resolve()
     rom_bytes = rom_path.read_bytes()
     sym_text = sym_path.read_text(encoding="utf-8", errors="replace")
