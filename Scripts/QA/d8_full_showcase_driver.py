@@ -1730,7 +1730,7 @@ class _HumanPilot:
                 self.ctx.step("Y", chunk, step_size=chunk, force_telemetry=near_break)
                 spent += chunk
                 if (
-                    spent >= 10
+                    spent >= 4
                     and self.ctx.s.phase == "boss_calm_phase"
                     and "gust_jar_puffs" not in self.milestones_seen
                 ):
@@ -2216,6 +2216,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             if "gust_jar_puffs" not in milestones_seen:
                 milestones_seen.add("gust_jar_puffs")
                 ctx.milestone("boss_gust_jar_puffs", "Gust Jar stripping face clouds with SP-4 intact")
+                ctx.step("", 4, step_size=2)
             if "after_gust_jar" not in report["palette_check"]:
                 report["palette_check"]["after_gust_jar"] = read_obj_pal_cf(ctx.s)
             continue
@@ -2301,16 +2302,18 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 ctx.step("", 4, step_size=2)
                 continue
             elif not gale_throw_showcase_done:
-                # 2nd bank cue: Link stays actively vacuuming/tracking on Gale's back and gets naturally tossed toward the Pad!
-                puff = _find_active_puff(ctx, m, 1)
-                if puff is not None and gust_cooldown == 0:
-                    lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-                    pilot.gust_jar_burst(_dir_toward(lx, ly, puff["x"], puff["y"]), hold_frames=16, owner_hint=1)
-                    gust_cooldown = 4
+                # 2nd bank cue: Link keeps footing near Gale's center while vacuuming/watching until Gale commits throw-off!
+                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                if abs(m["gx"] - lx) > 10 or abs(m["gy"] - ly) > 8:
+                    pilot.move_hold(_diag_toward(lx, ly, m["gx"], m["gy"]), 6)
                 else:
-                    lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-                    pilot.face_dir(_dir_toward(lx, ly, m["gx"], m["gy"] - 10), hold=4)
-                    ctx.step("", 4, step_size=2)
+                    puff = _find_active_puff(ctx, m, 1)
+                    if puff is not None and gust_cooldown == 0:
+                        pilot.gust_jar_burst(_dir_toward(lx, ly, puff["x"], puff["y"]), hold_frames=14, owner_hint=1)
+                        gust_cooldown = 4
+                    else:
+                        pilot.face_dir(_dir_toward(lx, ly, m["gx"], m["gy"] - 10), hold=4)
+                        ctx.step("", 4, step_size=2)
                 m_after = read_manta_state(ctx.s)
                 if (m_after["bank_throw"] & 0x7F) > 0:
                     if "gale_bank_throw" not in milestones_seen:
@@ -2582,13 +2585,17 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             and high_seen
             and high_x_span < 44
             and high_ticks < 200
-            and m["ecl_tmr"] == 0
             and m["shield_chg"] == 0
         )
         if wait_for_perch_shift:
+            lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+            if m["ecl_tmr"] > 0 and m["ecl_mode"] in (0, 1):
+                want_x = m["pad_x"] + (-20 if m["ecl_x"] >= m["pad_x"] else 20)
+                if abs(want_x - lx) > 6:
+                    pilot.move_hold("Right" if want_x > lx else "Left", 8)
+                    continue
             orb = _find_incoming_orb(ctx, m)
             if orb is not None:
-                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
                 dodge_x = "Left" if lx >= m["pad_x"] else "Right"
                 pilot.move_hold(dodge_x, 8)
                 continue
@@ -3587,7 +3594,7 @@ def main(argv: list[str] | None = None) -> int:
         summary["passed"] = True
         summary["duration_s"] = round(time.monotonic() - t0, 2)
         log(f"COMPLETE in {summary['duration_s']}s! frames={pa_rep.get('video_frames_decoded')}, "
-            f"cpu_lag={cpu_summary.get('lag_frames')}, pixel_errors={pa_rep['summary'].get('errors')}, "
+            f"cpu_lag={cpu_summary.get('total_lag_frames')}, pixel_errors={pa_rep['summary'].get('errors')}, "
             f"mean_move_hold={v6['mean_move_hold_frames']}, max_idle_stall={v6['max_idle_stall_frames']}")
         return 0
 
