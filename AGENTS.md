@@ -10,6 +10,8 @@ Inherit `~/src/AGENTS.md`. AFS: `~/.context/projects/oracle-of-secrets` (`scratc
 5. **Lease & Repo-ROM Lockstep:** `lane_lease.py claim` first; commit `Data/dungeons/custom_collision.json`/manifests with live writes; no ASM `*-remix.bin`/collision swaps.
 6. **One Task Per Session:** `<=40`-line handoff (`scratchpad/handoffs/<lane>/`); stop at land, **1st compaction**, or `2h`.
 
+For a disputed room or campaign handoff, follow AFS `memory/agent_rules.md` § Gameplay scene entry and the [room inspection and checkpoint commands](Scripts/QA/CAMPAIGN.md#inspect-a-reported-obstruction). Put the last observed crossing and first unresolved action on the current steward’s existing row.
+
 ## Gates & Build
 - **Need OK:** base/live ROM writes, shared `Roms/`, playtest staging, installs, Discord, PR merges, story/dialogue/canon, deletions (no canned phrase). **Pre-auth:** yaze/`z3ed` (`daily`/`dev`) <1.0; RP5 (`4ecb9f77`) `~/src/hobby/oos-rg353p/oos_retroid.sh` (no `--force` <30m; APKs gated). Never touch `oos-rc-play` or `project.*.private.yaze`.
 - **Build:** `0` pushes; `<repo>-worktrees/<topic>` swarms; prune merged worktrees; SHA-256+rollback on shared assets. `oos168.sfc`=base, `oos168x.sfc`=patched (no edits). `./Scripts/Build/build_rom.sh 168` + `check_zscream_overlap.py`; Mesen `native_session.py run`; keep `rc`. Canon: AFS only.

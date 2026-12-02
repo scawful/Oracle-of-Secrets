@@ -2,7 +2,10 @@
 """Unit tests for Scripts/QA/prewalk.py, Data/routes/*.json, and impact_router T0 wiring."""
 from __future__ import annotations
 
+from contextlib import redirect_stdout
+from io import StringIO
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -45,6 +48,24 @@ def _make_room(room_hex: str, pairs: list[tuple[str, str, str]], findings: list[
         ],
         "findings": findings or [],
     }
+
+
+@unittest.skipUnless(os.environ.get("OOS_ACT1_INSPECT_PROJECT"), "requires the retained Act I authoring bundle")
+class TestOracleFootTile(unittest.TestCase):
+    def test_saved_key_block_and_big_chest(self):
+        project = Path(os.environ["OOS_ACT1_INSPECT_PROJECT"])
+        for room, x, y, object_id, handler in (
+                ("3B", "6", "24", "0xF98", "small key"),
+                ("7F", "30", "29", "0xFB1", "$01EC19")):
+            with self.subTest(room=room), redirect_stdout(StringIO()) as output:
+                self.assertEqual(prewalk.main(["--inspect", room, x, y, "--rom", str(project.with_name("rom")),
+                                               "--project-context", str(project), "--format", "json",
+                                               "--z3ed", str(Path.home() / ".local/bin/z3ed")]), 0)
+                report = json.loads(output.getvalue())
+                self.assertIn(object_id, [obj["id"] for obj in report["object_bounds_at_tile"]])
+                self.assertIn(handler, " ".join(report["oracle_source_handlers"]))
+                self.assertEqual(report["collision"]["COLMAPA $7F2000"], "58")
+                self.assertEqual([c["item_id"] for c in report["room_chests"]], [] if room == "3B" else ["0x21"])
 
 
 class TestPrewalkHelpers(unittest.TestCase):
