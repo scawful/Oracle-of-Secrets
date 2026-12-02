@@ -20,6 +20,7 @@ Read-only tool: never writes to any ROM.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -842,6 +843,52 @@ def _run_route(
     )
 
 
+def inspect_tile(args, room: str, x: int, y: int) -> dict:
+    """Read the saved room at the reported foot tile. Bounds are candidate objects."""
+    common = [f"--rom={args.rom}", f"--room={room}", "--format=json"]
+    project = [f"--project-context={args.project_context}"] if args.project_context else []
+    digest = hashlib.sha256(args.rom.read_bytes()).hexdigest()
+    desc = run_z3ed_json(args.z3ed, ["dungeon-describe-room", *common, *project, "--include-objects"])
+    geometry = run_z3ed_json(args.z3ed, ["dungeon-object-extents", *common])["Dungeon Object Extents"]
+    grid = run_z3ed_json(args.z3ed, ["dungeon-tile-types", *common, *project, "--layer=both"])
+    objects = {int(obj["stream_index"]): obj for obj in desc["objects"]}
+    candidates = []
+    for rect in geometry["objects"]:
+        if rect["x"] <= x < rect["x"] + rect["w"] and rect["y"] <= y < rect["y"] + rect["h"]:
+            obj = objects[rect["index"]]
+            if int(obj["object_id"], 16) != rect["id"]:
+                raise ValueError("z3ed object streams disagree at the inspected tile")
+            candidates.append({"id": obj["object_id"], "catalog_name": obj["name"], "layer": rect["layer"],
+                               "anchor": [obj["x"], obj["y"]], "size": obj["size"], "index": rect["index"]})
+    doors = []
+    pixel_x, pixel_y = 8 * x, 8 * y
+    for door in desc["doors"]:
+        bounds = door.get("bounds_px") or {}
+        if ("x" in bounds and bounds["x"] <= pixel_x < bounds["x"] + bounds["width"]
+                and bounds["y"] <= pixel_y < bounds["y"] + bounds["height"]):
+            doors.append(door)
+    ids = {int(obj["id"], 16) for obj in candidates}
+    handlers = []
+    if 0xF98 in ids:
+        handlers.append("Oracle Key Block: face up or down with a small key ($7EF36F). "
+                        "Dungeons/d3_prison_checkpoint.asm also checks capture state in $65.")
+    if 0xFB1 in ids:
+        handlers.append("Oracle big chest: Treasure Key (Compass bit), Dungeons/keyblock.asm "
+                        "at $01EC19 calls OOSD_CheckCompass_Long. Check the compiled cartridge.")
+    if hashlib.sha256(args.rom.read_bytes()).hexdigest() != digest:
+        raise ValueError("ROM changed during inspection")
+    return {"room": room, "room_name": desc["room_name"], "tile8": [x, y], "rom_sha256": digest, "project": str(args.project_context or ""),
+            "reported_approach": args.approach, "reported_inventory": args.inventory,
+            "room_header": desc["properties"], "object_bounds_at_tile": candidates,
+            "doors_at_tile": doors, "room_chests": desc["chests"], "oracle_source_handlers": handlers,
+            "load_state": grid["load_state"], "collision_model": grid["model"],
+            "tile_types_replayed": grid["tile_types_replayed"], "tile_type_source": grid["custom_tile_types"],
+            "collision": {layer["map"]: layer["rows"][y].split()[x] for layer in grid["layers"]},
+            "limit": "Static bounds can overlap. Saved flags, runtime door state, Link's footprint "
+                     "and Oracle handler execution require a recording of this approach. Chest names carry "
+                     "their catalog source. Verify Oracle rewards by receipt ID on the compiled cartridge."}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--route", help="Route spec path or name (e.g. Data/routes/d5_glacia.json or d5_glacia), or 'all' for every Data/routes spec")
@@ -859,12 +906,44 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--vanilla", action="store_true", help="Vanilla ALTTP profile (foot-only capabilities; no Roc's Feather or minecarts)")
     parser.add_argument("--dungeon", help="Vanilla dungeon stop ID (e.g. EP, IP, TR) when using --vanilla without --route")
     parser.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
+    parser.add_argument("--inspect", nargs=3, metavar=("ROOM_HEX", "TILE_X", "TILE_Y"),
+                        help="Inspect an Oracle obstruction at a room-local 8px foot tile")
+    parser.add_argument("--project-context", type=Path, help="Yaze project for tile inspection")
+    parser.add_argument("--approach", help="Observed direction of travel for --inspect")
+    parser.add_argument("--inventory", help="Observed equipment and key state for --inspect")
     args = parser.parse_args(argv)
 
     rooms_list = _parse_hex_list(args.rooms)
     rooms_filter = set(rooms_list) if rooms_list else None
 
     try:
+        if args.inspect:
+            if not args.rom or args.diff or args.audit_json or args.route or args.vanilla:
+                parser.error("--inspect needs an Oracle --rom and runs separately from route scoring")
+            room, x, y = args.inspect
+            x, y = int(x), int(y)
+            if not (0 <= x < 64 and 0 <= y < 64):
+                parser.error("foot tile must be inside the 64 x 64 room")
+            result = inspect_tile(args, normalize_hex(room), x, y)
+            if args.format == "json":
+                print(json.dumps(result, indent=2))
+            else:
+                print(f"{result['room_name']} at Tile8 ({x}, {y}) · ROM {result['rom_sha256']}")
+                print(f"Approach: {args.approach or 'unrecorded'} · inventory: {args.inventory or 'unrecorded'}")
+                for obj in result["object_bounds_at_tile"]:
+                    print(f"Object {obj['id']} {obj['catalog_name']} · layer {obj['layer']} · anchor {obj['anchor']}")
+                for door in result["doors_at_tile"]:
+                    print(f"Door {door['direction']} {door['position']} · {door['type']} ({door['type_id']})")
+                for chest in result["room_chests"]:
+                    print(f"Room chest {chest['item_id']} · {chest['item_name']} ({chest['item_name_source']})")
+                print(result["collision_model"], result["collision"], result["load_state"])
+                print(f"Tile types: {result['tile_type_source']} · replayed: {result['tile_types_replayed']}")
+                for handler in result["oracle_source_handlers"]:
+                    print(handler)
+                print(result["limit"])
+            return 0
+        if args.project_context or args.approach or args.inventory:
+            parser.error("--project-context, --approach and --inventory require --inspect")
         if args.diff:
             old_rom, new_rom = Path(args.diff[0]), Path(args.diff[1])
             diff_rooms = rooms_list

@@ -37,18 +37,21 @@ def start(owner, purpose, directory, deadline, recording):
 
 
 def provenance(run, cache):
-    """Follow pinned parents to the actual boot. A supplied SRAM has unknown history."""
+    """Follow pinned parents to the actual boot. A loose SRAM has unknown history."""
+    if __package__:
+        from .campaign_play import matches_sram_export
+    else:
+        from campaign_play import matches_sram_export
     origin = run["start"]
     verified = set()
     result = "unknown"
-    while isinstance(origin, dict) and origin.get("kind") == "resumed_lakesnes_checkpoint":
+    while isinstance(origin, dict) and origin.get("kind") in ("resumed_lakesnes_checkpoint", "cold_boot_supplied_sram"):
+        is_sram = origin["kind"] == "cold_boot_supplied_sram"
         try:
             parent = origin["prior_run"]
             sha = parent["sha256"]
-            key = (run["rom"]["sha256"], sha, origin["checkpoint"]["sha256"])
-            if key in cache:
-                result = cache[key]
-                break
+            artifact = origin["sram" if is_sram else "checkpoint"]
+            key = (run["rom"]["sha256"], sha, origin["kind"], artifact["sha256"], artifact.get("bytes"))
             if key in verified or len(verified) >= 256:
                 break
             with Path(parent["source"]).open("rb") as stream:
@@ -58,7 +61,13 @@ def provenance(run, cache):
             previous = json.loads(raw)
             if previous["rom"]["sha256"] != run["rom"]["sha256"]:
                 break
-            if previous["checkpoint"]["sha256"] != origin["checkpoint"]["sha256"]:
+            if is_sram:
+                if not matches_sram_export(previous, artifact, run["rom"]["sha256"]):
+                    break
+            elif previous["checkpoint"]["sha256"] != artifact["sha256"]:
+                break
+            if key in cache:
+                result = cache[key]
                 break
             origin = previous["start"]
             verified.add(key)
@@ -166,7 +175,23 @@ def telemetry(run):
     return {"metrics": metrics, "moments": moments}
 
 
-def publish(session, path, run, output, cache, label=None):
+def last_transition(run):
+    """Compare settled locations across sampled frames, including doorway fades."""
+    previous = run["initial"]
+    transition = None
+    for step in run["steps"]:
+        after = step.get("after")
+        destination = campaign_progression.location(after) if after else None
+        if not destination:
+            continue
+        origin = campaign_progression.location(previous)
+        if origin and origin != destination:
+            transition = {"from": location_label(previous), "to": location_label(after), "step": step["step"]}
+        previous = after
+    return transition
+
+
+def publish(session, path, run, output, cache, label=None, first_unproven=None):
     """Reference original session artifacts. Reuse the exporter's digest and size checks."""
     if __package__:
         from .campaign_play import CHECKPOINT_LIMIT, verified_artifact
@@ -183,10 +208,20 @@ def publish(session, path, run, output, cache, label=None):
     name = label or location_label(tail)
     source = provenance(run, cache)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    cache[(run["rom"]["sha256"], digest, checkpoint["sha256"])] = source
     artifact = {"path": str(path.parent / checkpoint["path"]), "format": checkpoint["format"],
                 "sha256": checkpoint["sha256"], "bytes": len(state_data)}
-    manifest = {"schema": "oracle.playtest-bookmark.v1", "name": name, "provenance": source,
+    transition = last_transition(run)
+    policy = run.get("policy") or {}
+    if not first_unproven and (run.get("policy_result") or {}).get("status") != "reached":
+        route = policy.get("route") or []
+        index = (run.get("policy_memory") or {}).get("route_index", 0)
+        if 0 <= index < len(route):
+            goal = route[index]
+            first_unproven = goal.get("name") or goal.get("until") or f"Route step {index + 1}"
+        else:
+            first_unproven = policy.get("until")
+    manifest = {"control": policy.get("mode") or run.get("mode"), "last_transition": transition,
+                "first_unproven": first_unproven, "schema": "oracle.playtest-bookmark.v1", "name": name, "provenance": source,
                 "session": session, "engine": "LakeSnes", "rom": run["rom"],
                 "runtime_sha256": run["runtime_sha256"], "frame": checkpoint["timeline_frame"],
                 "state": artifact, "screenshot": {"path": str(path.parent / picture["image"]),
@@ -325,11 +360,11 @@ def find_bookmarks(query: str, *, provenance: str | None = None,
                 stamp = datetime.fromisoformat(time_text).timestamp()
             except (ValueError, TypeError, OSError):
                 stamp = 0
-            refs.append((stamp, manifest, entry, time_text))
+            refs.append((stamp, manifest, entry, time_text, record.get("owner")))
 
     matches = []
     seen = set()
-    for _, path_text, entry, at in sorted(refs, key=lambda ref: (ref[0], ref[1]), reverse=True):
+    for _, path_text, entry, at, owner in sorted(refs, key=lambda ref: (ref[0], ref[1]), reverse=True):
         try:
             path = Path(path_text).resolve(strict=True)
         except (OSError, ValueError, RuntimeError):
@@ -374,7 +409,10 @@ def find_bookmarks(query: str, *, provenance: str | None = None,
             identity = {"path": next((rom[key] for key in ("source", "path", "filename", "name")
                                       if isinstance(rom.get(key), str) and rom[key]), None), **hashes}
             matches.append({"name": name, "location": location, "engine": engine, "provenance": source,
-                            "rom": identity, "manifest": str(path), "at": at,
+                            "rom": identity, "manifest": str(path), "at": at, "session_owner": owner,
+                            "start": manifest.get("start"), "control": manifest.get("control"),
+                            "last_transition": manifest.get("last_transition"),
+                            "first_unproven": manifest.get("first_unproven"),
                             "audit": manifest.get("audit") if isinstance(manifest.get("audit"), dict) else None})
             if len(matches) == limit:
                 break
@@ -396,6 +434,15 @@ def print_bookmarks(matches: list[dict], *, as_json: bool) -> None:
         print(f"  ROM {key.upper()} {identity[key]}")
         if identity["path"]:
             print(f"  {identity['path']}")
+        print(f"  Session owner: {row.get('session_owner') or 'unrecorded'} · control: {row.get('control') or 'unrecorded'}")
+        start = row["start"] if isinstance(row.get("start"), dict) else {}
+        parent = start.get("prior_run") or start.get("sram")
+        parent = parent if isinstance(parent, dict) else {}
+        print(f"  Start: {start.get('kind', 'unrecorded')} {parent.get('source', '')}")
+        move = row.get("last_transition")
+        if isinstance(move, dict) and {"from", "to", "step"} <= move.keys():
+            print(f"  Last observed transition: {move['from']} -> {move['to']} (step {move['step']})")
+        print(f"  First unproven: {row.get('first_unproven') or 'unrecorded'}")
         audit = row.get("audit")
         if audit:
             print(f"  save check: {audit.get('stop')} {'PASS' if audit.get('ok') else 'FAIL'}"
@@ -408,6 +455,7 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--find", metavar="PLACE", help="Find available bookmarks by name or location")
     action.add_argument("--bookmark", nargs=2, metavar=("LABEL", "RUN_JSON"), action="append")
+    parser.add_argument("--first-unproven", help="First unresolved action for one named checkpoint")
     parser.add_argument("--owner")
     parser.add_argument("--out", type=Path, help="Fresh AFS directory for the index")
     parser.add_argument("--provenance", choices=BOOKMARK_PROVENANCES, help="Filter --find by checkpoint provenance")
@@ -415,6 +463,8 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, help="Max --find results (default 10, max 50)")
     parser.add_argument("--json", action="store_true", help="Print --find results as JSON")
     args = parser.parse_args(argv)
+    if args.first_unproven and len(args.bookmark or []) != 1:
+        parser.error("--first-unproven requires one --bookmark")
     if args.find is not None:
         if args.owner or args.out:
             parser.error("--find cannot be combined with --owner or --out")
@@ -444,7 +494,7 @@ def main(argv=None):
             if run["status"] != "complete" or not run.get("checkpoint"):
                 raise ValueError(f"No resumable checkpoint in {path}")
             output = out / f"bookmark-{number:03}.json"
-            publish(session, path, run, output, cache, label)
+            publish(session, path, run, output, cache, label, args.first_unproven)
             entries.append({"name": label, "manifest": str(output)})
         index.write_text(json.dumps({"session": session, "bookmarks": entries}, indent=2) + "\n")
     except (OSError, ValueError, KeyError) as error:

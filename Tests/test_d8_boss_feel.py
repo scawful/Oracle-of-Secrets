@@ -1,0 +1,642 @@
+#!/usr/bin/env python3
+"""Compiled 65816 (LakeSnes) unit tests for Round-4 Twin Cloud Mantas combat feel,
+footing/boarding forgiveness, timing delays & animation queueing, Mother BG2 Row 5
+hit-flash & 3-beat finale orchestration, and Gale viewport/BG2/banner visual fixes.
+
+Covers our owned files:
+  - Sprites/Bosses/d8_boss_ground.asm  (Bank $77)
+  - Sprites/Bosses/d8_boss_bank73.asm  (Bank $76)
+  - Sprites/Bosses/d8_boss_storm.asm   (Bank $79)
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "Tests") not in sys.path:
+    sys.path.insert(0, str(ROOT / "Tests"))
+
+import test_twin_cloud_mantas as tcm  # noqa: E402
+from test_midframe_nmi_uploads import MidframeDmaHarness  # noqa: E402
+
+MANTA_FLASH = 0x7ED41A
+MANTA_GALE_FLIP = 0x7ED4F2
+MANTA_DIVE_T = 0x7ED4D8
+MANTA_VOLLEY = 0x7ED4DE
+MANTA_MPOS_X = 0x7ED4C6
+MANTA_MPOS_Y = 0x7ED4C8
+MANTA_GPOS_X = 0x7ED4CA
+MANTA_GPOS_Y = 0x7ED4CC
+MANTA_MOTHER_PREV_X = 0x7ED478
+MANTA_MOTHER_PREV_Y = 0x7ED47A
+MANTA_GALE_PREV_X = 0x7ED47C
+MANTA_GALE_PREV_Y = 0x7ED47E
+MANTA_MPAT_TMR = 0x7ED4C4
+BOSSFX_MOS_PEAK = 0x7FA3EA
+BOSSFX_MOS_LEVEL = 0x7FA3E9
+BOSSFX_MARKER = 0x7FA3E0
+BOSSFX_PAL_COUNT = 0x7FA3EC
+
+
+class TestD8BossFeel(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.rom, cls.labels = tcm._build_mantas_test_rom()
+
+    def make(self) -> MidframeDmaHarness:
+        h = MidframeDmaHarness(self.rom, self.labels)
+        for sym in (
+            "Sprite_PrepOamCoord",
+            "Sprite_CheckActive",
+            "Sprite_SetSpawnedCoordinates",
+        ):
+            if sym in self.labels:
+                h.stubs.pop(self.labels[sym], None)
+        self.addCleanup(h.close)
+        return h
+
+    def _put16(self, h: MidframeDmaHarness, addr: int, val: int) -> None:
+        h.put(addr, val & 0xFF)
+        h.put(addr + 1, (val >> 8) & 0xFF)
+
+    def _get16(self, h: MidframeDmaHarness, addr: int) -> int:
+        return h.get(addr) | (h.get(addr + 1) << 8)
+
+    def _call_jsl(
+        self,
+        h: MidframeDmaHarness,
+        sym: str,
+        *,
+        a: int = 0,
+        x: int = 0,
+        y: int = 0,
+        db: int = 0x2E,
+        mf: bool = True,
+        xf: bool = True,
+    ) -> None:
+        entry = h.addr(sym)
+        sp = h.cpu.sp
+        h.ram[sp] = 0x00
+        h.ram[sp - 1] = 0x6F
+        h.ram[sp - 2] = 0xFF
+        h.cpu.sp = sp - 3
+        h.cpu.k = (entry >> 16) & 0xFF
+        h.cpu.pc = entry & 0xFFFF
+        h.cpu.db = db
+        h.cpu.dp = 0
+        h.cpu.mf = mf
+        h.cpu.xf = xf
+        h.cpu.a = a & 0xFFFF
+        h.cpu.x = x & 0xFFFF
+        h.cpu.y = y & 0xFFFF
+        for _ in range(120000):
+            pc = (h.cpu.k << 16) | h.cpu.pc
+            if pc == 0x007000:
+                return
+            if pc in h.stubs:
+                h.stubs[pc](h)
+            h.lib.cpu_runOpcode(h.p)
+        raise AssertionError(f"Instruction ceiling in {sym}")
+
+    def _tick_boss(self, h: MidframeDmaHarness, steps: int = 1) -> None:
+        for _ in range(steps):
+            h.put(tcm.FRAME_CTR, (h.get(tcm.FRAME_CTR) + 1) & 0xFF)
+            h.call_jsl("Sprite_D8Boss_Long", x=0)
+
+    def _init_combat(self, h: MidframeDmaHarness) -> None:
+        h.put(tcm.GAMEMODE, 0x07)
+        h.put(tcm.SUBMODULE, 0x00)
+        h.put(tcm.INDOORS, 0x01)
+        h.put(tcm.ROOM_LO, 0x96)
+        h.put(tcm.ROOM_HI, 0x00)
+        h.put(tcm.SPR_STATE + 0, 0x09)
+        h.put(tcm.SPR_TYPE + 0, 0xC3)
+        h.put(tcm.SPR_XL + 0, 0x00)
+        h.put(tcm.SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(tcm.SPR_YL + 0, 0x00)
+        h.put(tcm.SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(tcm.CURRENT_HP, 0x20)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(tcm.MANTA_INTRO_STEP, 5)
+        h.put(tcm.SPR_ACTION + 0, 2)  # !MACT_Combat
+        self._tick_boss(h, 1)
+
+    def test_mother_bg2_row5_hit_flash_in_calm_and_aggro_and_exact_restore(self) -> None:
+        h = self.make()
+        sp4_sentinel = bytes((0x41 + i * 5) & 0xFF for i in range(30))
+        h.ram[0xC482:0xC4A0] = sp4_sentinel
+        h.ram[0xC682:0xC6A0] = sp4_sentinel
+        self._init_combat(h)
+
+        # Keep attacks quiet while checking palette transitions
+        h.put(tcm.MANTA_ECL_COOL, 250)
+        h.put(tcm.MANTA_BOLT_COOL, 250)
+        h.put(tcm.MANTA_VORTEX_COOL, 250)
+        h.put(tcm.MANTA_TIMER + 0, 250)
+        h.put(tcm.MANTA_TIMER + 1, 250)
+
+        # 1. Calm Phase (Phase 1, LOW gold): Manta_Flash+0 > 0 strobes BG2 Row 5 every 2f
+        h.put(MANTA_FLASH + 0, 10)
+        h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02 (& 2 != 0 -> flash!)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 2, "Calm hit flash must switch BG2 Row 5 to flash palette (id 2)")
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x5BFF, "Live BG2 Row 5 idx 4 must flash blazing solar-gold $5BFF")
+        self.assertEqual(self._get16(h, 0x7EC3A8), 0x5BFF, "Target BG2 Row 5 idx 4 must match $5BFF")
+        self.assertEqual(self._get16(h, 0x7EC5B8), 0x7FFF, "Hit flash eye iris (idx 12) must flash pure white $7FFF")
+        self.assertEqual(self._get16(h, 0x7EC5BA), 0x622B, "Underside cloud idx 13 must stay crisp ($622B)")
+        self.assertEqual(self._get16(h, 0x7EC5BC), 0x7F97, "Underside cloud idx 14 must stay crisp ($7F97)")
+
+        # Off-beat (($1A & 2) == 0) alternates back to LOW gold cleanly
+        h.put(tcm.FRAME_CTR, 0x03)  # next tick -> $04 (& 2 == 0 -> gold)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 0)
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x1097, "Off-beat frame must restore warm gold $1097")
+
+        # Decay to 0 restores exact LOW gold even on ($1A & 2) != 0
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 0)
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x1097)
+
+        # 2. Aggro HIGH stance (Phase 2, Gale dead, Stance == 1): flashes solar-white and restores crimson
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(tcm.MANTA_STATE + 1, 5)
+        h.put(tcm.MANTA_HP + 0, 3)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_WITHDRAW, 3)
+        h.put(tcm.MANTA_MPAT, 0)
+        h.put(tcm.MANTA_STANCE, 1)
+        self._put16(h, tcm.MANTA_STANCE_TMR, 200)
+        h.put(MANTA_FLASH + 0, 10)
+        h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 2)
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x5BFF, "HIGH stance hit must still flash solar-white $5BFF")
+
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 1, "When Flash+0 == 0 in HIGH stance, must restore HIGH crimson")
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x0C55, "HIGH crimson wing color $0C55 must restore cleanly")
+        self.assertEqual(self._get16(h, 0x7EC5B8), 0x1BBF, "HIGH molten-gold iris $1BBF must restore cleanly")
+
+        # SP-4 must remain 100% untouched throughout
+        self.assertEqual(bytes(h.ram[0xC482:0xC4A0]), sp4_sentinel)
+        self.assertEqual(bytes(h.ram[0xC682:0xC6A0]), sp4_sentinel)
+
+    def test_three_beat_mother_finale_strobe_mosaic_quake_sfx_and_clean_release(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+        # Enter finale directly at BlowTimer = 160 (SprAction == 4)
+        h.put(tcm.SPR_ACTION + 0, 4)
+        h.put(tcm.MANTA_BLOW_TIMER, 160)
+        h.put(tcm.MANTA_HP + 0, 0)
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(tcm.MANTA_SANCTUARY, 2)
+        self._put16(h, tcm.MANTA_Y + 0, 0x1280)
+        self._put16(h, 0x7ED4AA, 0x0C80)  # Manta_IslandX
+        self._put16(h, 0x7ED4AC, 0x1290)  # Manta_IslandY
+        h.put(0x001C, 0x17)
+        h.put(0x001D, 0x17)
+        h.put(self.labels["Test_HeartSpawnCount"], 0)
+        h.put(tcm.FRAME_CTR, 0)
+
+        beat1_pals = set()
+        beat2_pals = set()
+        beat3_pals = set()
+        mosaic_peaks_seen = set()
+        quake_by_beat = {1: 0, 2: 0, 3: 0}
+        sfx2_booms = 0
+        sfx3_thunder = 0
+        y_start = self._get16(h, tcm.MANTA_Y + 0)
+        y_at_100 = None
+
+        for _ in range(165):
+            if h.get(tcm.SPR_ACTION + 0) == 5:
+                break
+            bt = h.get(tcm.MANTA_BLOW_TIMER)
+            h.put(0x012E, 0)
+            h.put(0x012F, 0)
+            self._tick_boss(h, 1)
+            pal_w = self._get16(h, 0x7EC5A8)
+            mp = h.get(BOSSFX_MOS_PEAK)
+            if mp:
+                mosaic_peaks_seen.add(mp)
+            qk = h.get(tcm.BOSSKIT_QUAKE)
+            if h.get(0x012E) == 0x0C:
+                sfx2_booms += 1
+            if h.get(0x012F) == 0x26:
+                sfx3_thunder += 1
+            if bt >= 100:
+                beat1_pals.add(pal_w)
+                quake_by_beat[1] = max(quake_by_beat[1], qk)
+                if bt == 100:
+                    y_at_100 = self._get16(h, tcm.MANTA_Y + 0)
+            elif bt >= 41:
+                beat2_pals.add(pal_w)
+                quake_by_beat[2] = max(quake_by_beat[2], qk)
+            elif bt >= 20:
+                beat3_pals.add(pal_w)
+                quake_by_beat[3] = max(quake_by_beat[3], qk)
+
+        self.assertEqual(h.get(tcm.SPR_ACTION + 0), 5, "3-beat finale must complete within 165 ticks into !MACT_Hold")
+        self.assertEqual(h.get(self.labels["Test_HeartSpawnCount"]), 1, "Finale must spawn Heart Container on Link")
+        self.assertEqual(h.get(0x001C) & 0x02, 0, "BG2 must be hidden at finale completion")
+        self.assertEqual(h.get(0x001D) & 0x02, 0, "BG2 sub must be hidden at finale completion")
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x1097, "Finale end must cleanly restore gold BG2 Row 5")
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 0)
+        self.assertEqual(h.get(tcm.BOSSKIT_QUAKE), 0)
+        self.assertEqual(self._get16(h, BOSSFX_MARKER), 0, "BossFx must be cleanly released at finale end")
+
+        # Verify 3-beat palette strobe, escalating quakes, mosaic pulses, slow Beat 1 sink, & audio cadence
+        self.assertEqual(beat1_pals, {0x1097, 0x5BFF}, f"Beat 1 must strobe gold <-> solar-white, got {beat1_pals}")
+        self.assertEqual(beat2_pals, {0x0C55, 0x5BFF}, f"Beat 2 must strobe crimson <-> solar-white, got {beat2_pals}")
+        self.assertEqual(beat3_pals, {0x5BFF}, f"Beat 3 (40..20) must lock blazing solar-white, got {beat3_pals}")
+        self.assertTrue({4, 6, 8}.issubset(mosaic_peaks_seen), f"Expected mosaic pulses 4/6/8, saw {mosaic_peaks_seen}")
+        self.assertLess(quake_by_beat[1], quake_by_beat[2], "Quakes must escalate from Beat 1 to Beat 2")
+        self.assertLess(quake_by_beat[2], quake_by_beat[3], "Quakes must peak at Beat 3 climax detonation")
+        self.assertGreaterEqual(quake_by_beat[3], 0x28)
+        self.assertGreaterEqual(sfx2_booms, 10, "Finale must fire multiple explosion booms")
+        self.assertGreaterEqual(sfx3_thunder, 4, "Finale must layer thunder crackles in Beat 2/3")
+        assert y_at_100 is not None
+        self.assertTrue(25 <= (y_at_100 - y_start) <= 35, f"Beat 1 should sink ~1px/2f (~30px), got {y_at_100 - y_start}")
+
+    def test_gale_props_stay_visible_during_flash_and_gale_death_rescues_link_to_cloud_pad(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # 1. Manta_GaleProps_Long stays visible (C=1) on BOTH ($1A & 2) phases while Manta_Flash+1 > 0
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(MANTA_FLASH + 1, 16)
+        for f in (0x00, 0x02, 0x04, 0x06):
+            h.put(tcm.FRAME_CTR, f)
+            self._call_jsl(h, "Manta_GaleProps_Long")
+            self.assertTrue(h.cpu.c, f"Gale must remain visible (no hide-blink) during Flash+1 at frame {f}")
+
+        # 2. Killing Gale while riding Gale (AirFrom==2, HP+1==0, Flash+1==22) bounces Link safely onto Cloud Pad
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C60)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12A6)
+        h.put(tcm.MANTA_AIR_FROM, 2)
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(MANTA_FLASH + 1, 22)
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+        h.put(0x0024, 0)
+        self._put16(h, tcm.LINK_X, 0x0CC0)
+        self._put16(h, tcm.LINK_Y, 0x1260)
+        self._call_jsl(h, "Manta_OpenSky_Long", x=0)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 3, "Killing Gale on her back must rescue Link onto Cloud Pad")
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0, "Rescue triggers once and clears AirFrom")
+        self.assertEqual(h.get(0x0024), 0x10, "Rescue sets celebratory $10 hop onto Cloud Pad")
+        self.assertEqual(self._get16(h, tcm.LINK_X), 0x0C60 - 8)
+        self.assertEqual(self._get16(h, tcm.LINK_Y), 0x12A6 - 0x16)
+        self.assertNotEqual(self._get16(h, tcm.MANTA_GROUND_BLK), 0xFFFF)
+
+        # 3. Stale dead-Gale state (Flash+1 == 0) does NOT grant midair floor or move Link
+        h.put(tcm.MANTA_AIR_FROM, 2)
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(MANTA_FLASH + 1, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+        self._put16(h, tcm.MANTA_GROUND_BLK, 0xFFFF)
+        self._put16(h, tcm.LINK_X, 0x0CC0)
+        self._put16(h, tcm.LINK_Y, 0x1260)
+        self._call_jsl(h, "Manta_OpenSky_Long", x=0)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 0)
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0)
+        self.assertEqual(self._get16(h, tcm.MANTA_GROUND_BLK), 0xFFFF)
+        self.assertEqual(self._get16(h, tcm.LINK_X), 0x0CC0)
+
+    def test_footing_forgiveness_pad_width_stagger_spacing_and_knockback_clamp(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # 1. Mother footing: widened Manta_BodyHalfW + +3px slack holds wingtip shoulder, drops far off-wing
+        self._put16(h, MANTA_MOTHER_PREV_X, 0x0C80)
+        self._put16(h, MANTA_MOTHER_PREV_Y, 0x1298)
+        # Row 6 (dy_feet = +4 -> row 6, halfW=70 + 3 = 73): dx=72 is ON, dx=76 is OFF
+        self._put16(h, 0x0000, 0x0C80 + 72)
+        self._put16(h, 0x0002, 0x1298 - 2)  # feet = Y+4 -> row 6
+        self._call_jsl(h, "Manta_OnBody_Long", y=0, mf=False)
+        self.assertTrue(h.cpu.c, "Mother widened wingtip (dx=72, halfW=70+3) must hold footing")
+
+        self._put16(h, 0x0000, 0x0C80 + 76)
+        self._call_jsl(h, "Manta_OnBody_Long", y=0, mf=False)
+        self.assertFalse(h.cpu.c, "Past Mother wingtip (dx=76) must drop cleanly")
+
+        # 2. Gale footing: widened Hover (+2 + 3 slack -> 27 at row 4) holds, narrow Bank stays narrow
+        self._put16(h, MANTA_GALE_PREV_X, 0x0C80)
+        self._put16(h, MANTA_GALE_PREV_Y, 0x1270)
+        h.put(MANTA_GALE_FLIP, 0)
+        h.put(tcm.MANTA_STATE + 1, 0)  # Hover
+        self._put16(h, 0x0000, 0x0C80 + 25)
+        self._put16(h, 0x0002, 0x1270 + 4)  # feet = Y+10 -> row 4 (halfW=24+3=27)
+        self._call_jsl(h, "Manta_OnBody_Long", y=1, mf=False)
+        self.assertTrue(h.cpu.c, "Gale Hover widened footing (dx=25) must hold")
+
+        h.put(tcm.MANTA_STATE + 1, 1)  # !MState_Charge (Bank pose: right extent 8 + 3 = 11)
+        self._put16(h, 0x0000, 0x0C80 + 18)
+        self._call_jsl(h, "Manta_OnBody_Long", y=1, mf=False)
+        self.assertFalse(h.cpu.c, "Gale Bank pose must remain narrow when tilted")
+
+        # 3. Cloud Pad widened footing (!Pad_HalfW=23, !Pad_TopY=21)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C80)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12A6)
+        self._put16(h, 0x0000, 0x0C80 + 22)
+        self._put16(h, 0x0002, 0x12A6 - 20)
+        self._call_jsl(h, "Manta_PadStand_Long")
+        self.assertTrue(h.cpu.c, "Widened Cloud Pad (dx=22, dy=-20) must hold footing")
+        self._put16(h, 0x0000, 0x0C80 + 26)
+        self._call_jsl(h, "Manta_PadStand_Long")
+        self.assertFalse(h.cpu.c, "Outside widened Cloud Pad (dx=26) must drop")
+
+        # 4. Staggered Gale tight 30px spacing + [34..222] clamp
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        self._put16(h, tcm.LINK_X, 0x0C60)  # center = $0C68 (local 104 < 128 -> +30 = 134)
+        self._put16(h, tcm.LINK_Y, 0x1280)
+        self._call_jsl(h, "Manta_GaleStaggerSpot_Long")
+        self.assertEqual(self._get16(h, tcm.MANTA_X + 2), 0x0C00 + 134, "Staggered Gale must park 30px beside Link")
+
+        self._put16(h, tcm.LINK_X, 0x0C00 + 240)  # right edge -> left by 30 = 218 <= 222
+        self._call_jsl(h, "Manta_GaleStaggerSpot_Long")
+        gx_local = self._get16(h, tcm.MANTA_X + 2) - 0x0C00
+        self.assertTrue(34 <= gx_local <= 222, f"Staggered Gale local X={gx_local} must stay in [34..222]")
+
+        # 5. Knockback clamp zeroes $27/$28 both on carrier AND during air hop (AirFrom != 0)
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+        h.put(tcm.MANTA_AIR_FROM, 1)
+        h.put(0x0027, 0x18)
+        h.put(0x0028, 0xE8)
+        self._call_jsl(h, "Manta_KeepLinkOnCarrier_Long")
+        self.assertEqual((h.get(0x0027), h.get(0x0028)), (0, 0), "Air-hop hit must zero recoil $27/$28")
+
+        h.put(tcm.MANTA_AIR_FROM, 0)
+        h.put(0x0027, 0x14)
+        h.put(0x0028, 0x14)
+        self._call_jsl(h, "Manta_KeepLinkOnCarrier_Long")
+        self.assertEqual((h.get(0x0027), h.get(0x0028)), (0x14, 0x14), "Free open-sky recoil stays untouched")
+
+        # 6. Steady carrier glide caps: Mother slow-cap 1 px/f while slashing / inhaling / airborne
+        h.put(tcm.MANTA_MPAT, 1)  # !MPat_Sweep
+        self._put16(h, MANTA_MPAT_TMR, 100)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_ECL_TMR, 0)
+        h.put(tcm.MANTA_VORTEX_TMR, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        h.put(tcm.GUST_JAR_STATE, 0)
+        h.put(0x0024, 0)
+        self._put16(h, MANTA_MPOS_X, 0x0C80)
+        self._put16(h, MANTA_MPOS_Y, 0x1288)
+        self._put16(h, tcm.MANTA_X + 0, 0x0C80)
+        self._put16(h, tcm.MANTA_Y + 0, 0x1288)
+        # Call via Manta_Director_Long with far target to inspect actual step cap
+        self._call_jsl(h, "Manta_Director_Long", x=0)
+        dx_ride_sweep = abs(self._get16(h, MANTA_MPOS_X) - 0x0C80)
+        self.assertLessEqual(dx_ride_sweep, 2, "Riding Mother during Sweep must cap speed <= 2 px/f")
+
+        self._put16(h, MANTA_MPOS_X, 0x0C40)
+        self._put16(h, tcm.MANTA_X + 0, 0x0CA0)
+        h.put(tcm.MANTA_MPAT, 0)
+        h.put(tcm.LINK_SWORD_TMR, 2)  # slashing -> 1 px/f cap
+        self._call_jsl(h, "Manta_Director_Long", x=0)
+        self.assertEqual(abs(self._get16(h, MANTA_MPOS_X) - 0x0C40), 1, "Slashing must steady Mother glide to 1 px/f")
+
+        # 7. Storm Vortex push eases to 0.5 px/f on narrow Gale (RideState == 2) vs 0.75 px/f on Mother
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.BOSSFX_HOST_STAGE, 2)
+        h.put(tcm.MANTA_VORTEX_TMR, 60)
+        h.put(tcm.MANTA_VORTEX_DIR, 1)
+        h.put(tcm.MANTA_RIDE_STATE, 2)  # narrow Gale
+        h.put(0x005B, 0)
+        h.put(0x0024, 0)
+        self._put16(h, tcm.LINK_X, 0x0C80)
+        for f in range(8):
+            h.put(tcm.FRAME_CTR, f)
+            h.put(tcm.MANTA_VORTEX_TMR, 60)
+            self._call_jsl(h, "Manta_FxCombat_Long", x=0)
+        gale_push = self._get16(h, tcm.LINK_X) - 0x0C80
+        self.assertEqual(gale_push, 4, f"Vortex on narrow Gale must push 4/8 frames (0.5 px/f), got {gale_push}")
+
+    def test_timing_delays_animation_queueing_and_eclipse_stagger_fade(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # 1. Gale barrel-roll anticipation: !Gale_RollF == 10 frames of Bank before Under ($80)
+        h.put(tcm.MANTA_HP + 1, 3)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(tcm.MANTA_ECL_TMR, 50)
+        h.put(tcm.MANTA_LIGHT_CASTER, 1)
+        h.put(MANTA_GALE_FLIP, 0)
+        # First tick initiates roll with !Gale_RollF = 10
+        h.put(tcm.MANTA_BREATHER, 0)
+        self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(MANTA_GALE_FLIP), 10, "Gale roll must start at !Gale_RollF == 10 frames")
+        # Mid-roll pose must be !MPose_Bank (2), and CoolFrozen/CanArmSpotlight must freeze/block
+        self._call_jsl(h, "Manta_GaleFlipPose_Long", x=1)
+        self.assertTrue(h.cpu.c)
+        self.assertEqual(h.cpu.a & 0xFF, 2, "Mid-roll Gale pose must be !MPose_Bank (2)")
+
+        h.put(tcm.MANTA_ECL_TMR, 0)
+        self._call_jsl(h, "Manta_CoolFrozen_Long")
+        self.assertTrue(h.cpu.c, "Active Gale roll (GaleFlip & $7F != 0) must freeze cooldowns")
+        self._call_jsl(h, "Manta_CanArmSpotlight_Long")
+        self.assertFalse(h.cpu.c, "Active Gale roll must queue/block new spotlights")
+
+        # Tick 10 more roll frames -> flips cleanly to belly-up $80 (!MPose_Under = 3)
+        h.put(tcm.MANTA_ECL_TMR, 50)
+        for _ in range(10):
+            self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(MANTA_GALE_FLIP), 0x80, "After 10 roll frames Gale must finish belly-up ($80)")
+        self._call_jsl(h, "Manta_GaleFlipPose_Long", x=1)
+        self.assertEqual(h.cpu.a & 0xFF, 3, "Belly-up Gale pose must be !MPose_Under (3)")
+
+        # 2. Flash and Charge/Recover states cleanly queue spotlights
+        h.put(tcm.MANTA_ECL_TMR, 0)
+        h.put(MANTA_GALE_FLIP, 0)
+        h.put(tcm.MANTA_BREATHER, 0)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(MANTA_FLASH + 0, 8)
+        self._call_jsl(h, "Manta_CoolFrozen_Long")
+        self.assertTrue(h.cpu.c, "Active Mother hit-flash must freeze cooldowns")
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(tcm.MANTA_STATE + 0, 1)  # !MState_Charge
+        self._call_jsl(h, "Manta_CanArmSpotlight_Long")
+        self.assertFalse(h.cpu.c, "Active orb charge must queue new spotlights")
+        h.put(tcm.MANTA_STATE + 0, 4)  # !MState_Recover
+        self._call_jsl(h, "Manta_CanArmSpotlight_Long")
+        self.assertFalse(h.cpu.c, "Active stagger recovery must queue new spotlights")
+        h.put(tcm.MANTA_STATE + 0, 0)
+        self._call_jsl(h, "Manta_CanArmSpotlight_Long")
+        self.assertTrue(h.cpu.c, "Idle arena with breather=0 must allow spotlight arming")
+
+        # 3. Mirror Light fades IMMEDIATELY to !Ecl_Fade (32) when caster is staggered or hurt
+        h.put(tcm.MANTA_HP + 0, 3)
+        h.put(tcm.MANTA_LIGHT_CASTER, 0)
+        h.put(tcm.MANTA_STATE + 0, 2)  # !MState_Staggered!
+        h.put(tcm.MANTA_ECL_TMR, 70)   # active beam
+        self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(tcm.MANTA_ECL_TMR), 32, "Staggering caster must fade Mirror Light immediately to !Ecl_Fade (32)")
+
+        # Verify beam color alternates cleanly between RGB (31,29,18) and (31,27,12) (no dim-tell leak)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_ECL_TMR, 60)
+        h.put(tcm.FRAME_CTR, 0x00)
+        self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
+        self.assertEqual((h.get(0x009C) & 0x1F, h.get(0x009D) & 0x1F, h.get(0x009E) & 0x1F), (31, 29, 18))
+        h.put(tcm.MANTA_ECL_TMR, 60)
+        h.put(tcm.FRAME_CTR, 0x02)
+        self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
+        self.assertEqual((h.get(0x009C) & 0x1F, h.get(0x009D) & 0x1F, h.get(0x009E) & 0x1F), (31, 27, 12))
+
+        # 4. Aggro Mother 20f pre-switch anticipation windup (holds altitude, rumbles at 20, shimmers 4f)
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(tcm.MANTA_STATE + 1, 5)
+        h.put(tcm.MANTA_HP + 0, 3)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_WITHDRAW, 3)
+        h.put(tcm.MANTA_MPAT, 0)
+        h.put(tcm.MANTA_STANCE, 0)
+        h.put(tcm.MANTA_ECL_TMR, 0)
+        h.put(tcm.MANTA_BOLT_TMR, 0)
+        h.put(tcm.MANTA_VORTEX_TMR, 0)
+        h.put(tcm.MANTA_SHIELD_CHG, 0)
+        h.put(MANTA_FLASH + 0, 0)
+        self._put16(h, tcm.MANTA_STANCE_TMR, 21)
+        self._put16(h, MANTA_MPOS_Y, 0x1298)
+        h.put(0x012E, 0)
+        h.put(tcm.FRAME_CTR, 0x04)  # (& 4 != 0 -> opposite crimson shimmer!)
+        self._call_jsl(h, "Manta_Director_Long", x=0)
+        self.assertEqual(self._get16(h, tcm.MANTA_STANCE_TMR), 20)
+        self.assertEqual(h.get(tcm.MANTA_STANCE), 0, "Stance must NOT flip during 20f windup")
+        self.assertEqual(h.get(0x012E), 0x2D, "Stance windup t=20 must trigger low rumble SFX2.$2D")
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x0C55, "Windup shimmer must flash opposite crimson on ($1A & 4)")
+        self.assertEqual(self._get16(h, MANTA_MPOS_Y), 0x1298, "Mother must hold altitude during windup")
+
+        # 5. Storm Bolt tell totals (52 single / 68 line) & Gale Dive tells (48 calm / 42 storm) & 30f volley + 24f breather
+        h.put(tcm.MANTA_HP + 1, 2)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        h.put(tcm.MANTA_BREATHER, 0)
+        h.put(tcm.MANTA_BOLT_TMR, 0)
+        h.put(tcm.MANTA_BOLT_COOL, 0)
+        self._call_jsl(h, "Manta_BoltStep_Long", x=0)
+        self.assertEqual(h.get(tcm.MANTA_BOLT_TMR), 52, "Single Storm Bolt must arm with !Bolt_Total == 52")
+
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(tcm.MANTA_BOLT_TMR, 0)
+        h.put(tcm.MANTA_BOLT_COOL, 0)
+        self._call_jsl(h, "Manta_BoltStep_Long", x=0)
+        self.assertEqual(h.get(tcm.MANTA_BOLT_TMR), 68, "Line Storm Bolt must arm with !BoltL_Total == 68")
+
+        # AfterOrb: storm Gale 2nd volley = 30f; finishing orb sets 24f post-orb breather
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(MANTA_VOLLEY, 0)
+        h.put(tcm.MANTA_BREATHER, 0)
+        self._call_jsl(h, "Manta_AfterOrb_Long", x=1)
+        self.assertTrue(h.cpu.c)
+        self.assertEqual(h.get(tcm.MANTA_TIMER + 1), 30, "Storm Gale 2nd-orb volley must telegraph 30f")
+        self._call_jsl(h, "Manta_AfterOrb_Long", x=1)
+        self.assertFalse(h.cpu.c)
+        self.assertEqual(h.get(tcm.MANTA_BREATHER), 24, "Completed orb must arm 24f post-orb breather")
+
+    def test_gale_viewport_clamp_bg2_away_hide_and_intro_banner_suppress(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # 1. Gale viewport clamp [34..222] across extreme Link/target coordinates (0 viewport_clip!)
+        for link_local_x, raw_local_x in ((10, 2), (245, 250), (120, 245), (130, 5), (40, 160)):
+            with self.subTest(link=link_local_x, raw=raw_local_x):
+                self._put16(h, 0x000A, 0x0C00 + link_local_x)
+                self._put16(h, 0x0000, 0x0C00 + raw_local_x)
+                self._call_jsl(h, "Manta_ClampGaleX_Long", a=(0x0C00 + raw_local_x), mf=False)
+                clamped = self._get16(h, 0x0000) - 0x0C00
+                self.assertTrue(34 <= clamped <= 222, f"Clamped Gale X={clamped} escaped [34..222]")
+
+        # Verify Manta_CastBias_Long keeps Gale in [34..222] even near right/left screen edge
+        h.put(tcm.MANTA_ECL_TMR, 40)
+        h.put(tcm.MANTA_LIGHT_CASTER, 1)
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+        for mode in (0, 2, 3):
+            h.put(tcm.MANTA_ECL_MODE, mode)
+            for lx in (12, 232):
+                self._put16(h, tcm.LINK_X, 0x0C00 + lx)
+                self._put16(h, tcm.LINK_Y, 0x12A0)
+                self._put16(h, 0x0000, 0x0C00 + lx)
+                self._put16(h, 0x0002, 0x1240)
+                self._call_jsl(h, "Manta_CastBias_Long", x=4)
+                gx = self._get16(h, 0x0000) - 0x0C00
+                self.assertTrue(34 <= gx <= 222, f"CastBias mode={mode} lx={lx} produced Gale X={gx} outside [34..222]")
+
+        # 1b. Gale Dive tell + dash + orbit exit stay strictly inside [34..222] (both Calm +-5 & Storm +-6)
+        MANTA_DIVE_T = 0x7ED4D8
+        MANTA_DIVE_Y = 0x7ED4D9
+        MANTA_DIVE_DIR = 0x7ED4DB
+        MANTA_DIVE_LEFT = 0x7ED4DC
+        for phase2 in (0, 1):
+            for dive_dir in (0x01, 0xFF):
+                with self.subTest(phase2=phase2, dive_dir=dive_dir):
+                    h.put(tcm.MANTA_PHASE2, phase2)
+                    h.put(tcm.MANTA_STATE + 1, 6)  # !MState_Dive
+                    h.put(MANTA_DIVE_T, 3)
+                    self._put16(h, MANTA_DIVE_Y, 0x1278)
+                    h.put(MANTA_DIVE_DIR, dive_dir)
+                    h.put(MANTA_DIVE_LEFT, 0)
+                    h.put(tcm.MANTA_RIDE_STATE, 0)
+                    self._put16(h, tcm.LINK_X, 0x0C80)
+                    self._put16(h, tcm.LINK_Y, 0x1220)  # off dive row so no hit
+                    dash_frames = 0
+                    for step in range(80):
+                        was_dash = h.get(MANTA_DIVE_T) == 0
+                        self._call_jsl(h, "Manta_DiveTick_Long", x=1)
+                        gx = self._get16(h, tcm.MANTA_X + 2) - 0x0C00
+                        self.assertTrue(
+                            34 <= gx <= 222,
+                            f"Dive phase2={phase2} dir={dive_dir:#x} step={step}: Gale X={gx} escaped [34..222]",
+                        )
+                        if was_dash:
+                            dash_frames += 1
+                        if h.get(tcm.MANTA_STATE + 1) == 0:  # !MState_Orbit
+                            break
+                    self.assertEqual(h.get(tcm.MANTA_STATE + 1), 0, "Dive must exit cleanly to !MState_Orbit")
+                    self.assertGreaterEqual(
+                        dash_frames, 25, f"Dive must cross arena (not frame-1 abort), got {dash_frames} dash frames"
+                    )
+
+        # 2. Mother parked Away (Withdraw == 2) hides BG2 ($1C bit 1 == 0); Gale death restores BG2 on return
+        h.put(0x001C, 0x17)
+        h.put(tcm.MANTA_WITHDRAW, 1)
+        h.put(tcm.MANTA_MPAT, 4)  # !MPat_Away
+        h.put(tcm.MANTA_HP + 1, 2)
+        h.put(tcm.MANTA_HP + 0, 2)
+        self._call_jsl(h, "Manta_Director_Long", x=0)
+        self.assertEqual(h.get(tcm.MANTA_WITHDRAW), 2)
+        self.assertEqual(h.get(0x001C) & 0x02, 0, "Parking Mother offscreen (Withdraw==2) must clear BG2 bit in $1C")
+
+        h.put(tcm.MANTA_HP + 1, 0)  # Gale dies -> Mother returns & re-enables BG2
+        self._call_jsl(h, "Manta_Director_Long", x=0)
+        self.assertEqual(h.get(tcm.MANTA_WITHDRAW), 3)
+        self.assertEqual(h.get(0x001C) & 0x02, 0x02, "Mother return must re-enable BG2 bit in $1C")
+
+        # 3. Intro cinematic .wait & .fly clear $7E04A0 (0 B1 floor banner over sky intro)
+        h.put(tcm.MANTA_INTRO_STEP, 1)  # !Intro_Wait
+        h.put(tcm.GAMEMODE, 0x07)
+        h.put(tcm.SUBMODULE, 0x07)
+        h.put(tcm.SUBSUBMODULE, 0x04)
+        h.put(0x04A0, 0x01)
+        self._call_jsl(h, "Manta_IntroCine_Long", x=0)
+        self.assertEqual(h.get(0x04A0), 0x00, "Intro .wait must clear $7E04A0 (suppress B1 banner)")
+
+        h.put(tcm.MANTA_INTRO_STEP, 3)  # !Intro_Fly
+        h.put(0x7ED4D7, 10)
+        h.put(0x04A0, 0x01)
+        self._call_jsl(h, "Manta_IntroCine_Long", x=0)
+        self.assertEqual(h.get(0x04A0), 0x00, "Intro .fly must keep $7E04A0 cleared")
+
+
+if __name__ == "__main__":
+    unittest.main()

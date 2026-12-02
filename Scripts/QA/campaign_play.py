@@ -20,8 +20,12 @@ import time
 
 from PIL import Image, ImageChops
 
-import campaign_journal
-from lakesnes_gauntlet import BUTTON_BITS, LakeSnesRuntime, find_lakesnes
+if __package__:
+    from . import campaign_journal
+    from .lakesnes_gauntlet import BUTTON_BITS, LakeSnesRuntime, find_lakesnes
+else:
+    import campaign_journal
+    from lakesnes_gauntlet import BUTTON_BITS, LakeSnesRuntime, find_lakesnes
 
 SCHEMA = "oracle.campaign-play.v1"
 ACTIONS = frozenset(("neutral", *(name.lower() for name in BUTTON_BITS)))
@@ -50,6 +54,27 @@ def read_source(path: Path, byte_limit: int) -> bytes:
     if not contents or len(contents) > byte_limit:
         raise ValueError(f"Invalid source file length: {path}")
     return contents
+
+
+def matches_sram_export(run: dict, record: dict, rom_hash: str) -> bool:
+    export = run["sram_export"]
+    return (run["schema"] == SCHEMA and run["status"] == "complete"
+            and run["rom"]["sha256"] == rom_hash
+            and export["path"] == Path(record["source"]).name
+            and export["bytes"] == record["bytes"] and export["sha256"] == record["sha256"])
+
+
+def sram_parent(sram: Path, record: dict, rom_hash: str) -> dict | None:
+    """Bind a campaign export to its producing receipt. Loose SRAM stays usable."""
+    receipt = sram.resolve().with_name("run.json")
+    try:
+        raw = read_source(receipt, 32 * 1024 * 1024)
+        parent = json.loads(raw)
+        if matches_sram_export(parent, record, rom_hash):
+            return source_record(receipt, raw)
+    except (OSError, KeyError, TypeError, ValueError):
+        pass
+    return None
 
 
 def write_journal(out: Path, run: dict) -> None:
@@ -567,7 +592,8 @@ def worker(args: argparse.Namespace, out: Path) -> int:
 def supervisor(args: argparse.Namespace, original: list[str]) -> int:
     started = time.monotonic()
     rom_bytes = read_source(args.rom, 16 * 1024 * 1024)
-    if args.expected_rom_sha256 and hashlib.sha256(rom_bytes).hexdigest() != args.expected_rom_sha256:
+    rom_record = source_record(args.rom, rom_bytes)
+    if args.expected_rom_sha256 and rom_record["sha256"] != args.expected_rom_sha256:
         raise ValueError("The input ROM changed after pin verification")
     sram_bytes = read_source(args.sram, 1024 * 1024) if args.sram else None
     from campaign_director import options, policy_key
@@ -586,6 +612,9 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
              "warmup_frames": args.warmup_frames, "timeline_frame": 0}
     if args.sram:
         start["sram"] = source_record(args.sram, sram_bytes)
+        parent = sram_parent(args.sram, start["sram"], rom_record["sha256"])
+        if parent:
+            start["prior_run"] = parent
     if args.export_checkpoint or args.resume_from:
         lakesnes = find_lakesnes(args.lakesnes).resolve()
         runtime_sha = fingerprint_runtime(lakesnes)
@@ -608,7 +637,7 @@ def supervisor(args: argparse.Namespace, original: list[str]) -> int:
            "mode": {"model": "model_control", "first-time": "model_control", "informed": "informed_control",
                     "scripted": "scripted_control"}[args.mode],
            "runtime": "LakeSnes headless controller",
-           "rom": source_record(args.rom, rom_bytes), "start": start,
+           "rom": rom_record, "start": start,
            "limits": {"decisions": args.decisions, "max_frames": args.max_frames,
                       "wall_timeout": args.timeout, "model_timeout": args.model_timeout},
            "initial": None, "steps": [], "frames_run": 0, "decision_count": 0,

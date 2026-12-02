@@ -27,6 +27,7 @@ Manta_InitArenaAndTwins:
   STA.l Manta_CloudPadY
   SEP #$20
   PLX
+  JSL D8Fx_Reset_Long|$800000
   LDA.b #$00 : STA.l Manta_RideState
   LDA.b #$01 : STA.l Manta_Bg2ScrollActive
   REP #$20
@@ -135,6 +136,7 @@ Manta_RunCombat:
   JSR Manta_UpdateRidePhysics
   JSR Manta_CheckSwordAndContact
   JSR Manta_UpdateMinis
+  JSL D8Fx_TickCombatFx_Long|$800000
   JSL Manta_FxCombat_Long|$800000
 
   LDA.l Manta_HP+0 : ORA.l Manta_HP+1 : BNE .continue
@@ -194,7 +196,7 @@ Manta_TickOne:
     ; Every damaging attack tells >= 30 f: the mouth charge grows over the
     ; whole charge (Manta_DrawHazardCues_Long), with a rising chime.
     LDA.b #!MState_Charge : STA.l Manta_State, X
-    LDA.l Manta_Phase2 : BEQ + : LDA.b #32 : BRA .set_chg : + : LDA.b #40
+    LDA.l Manta_Phase2 : BEQ + : LDA.b #38 : BRA .set_chg : + : LDA.b #40
     .set_chg
     STA.l Manta_Timer, X
     LDA.b #$37 : STA.w $012E             ; SFX2.37 spin charged
@@ -493,9 +495,11 @@ Manta_UpdatePuffs:
     CMP.w #17 : BCS .not_popped
     LDA.b $02 : SEC : SBC.l Manta_PuffY, X : BPL + : EOR.w #$FFFF : INC A : +
     CMP.w #17 : BCS .not_popped
+      JSL D8Fx_ArmPopSpark_Long|$800000
       SEP #$20
       LDX.b $06
       LDA.l Manta_PuffMask, X : EOR.b $07 : STA.l Manta_PuffMask, X
+      LDA.b #12 : STA.l Manta_Flash, X
       TYX
       LDA.b #$02 : STA.l Manta_PuffMode, X
       LDA.b #$1F : STA.w $012E
@@ -774,8 +778,11 @@ Manta_ReflectHitApply_Long:
 Manta_ReflectHitApply:
 {
   JSL Manta_GuardHit_Long|$800000 : BCC + : RTS : + ; the Mother leaving at her floor
+  JSL D8Fx_ArmHitSpark_Long|$800000
   LDA.l Manta_PuffMask, X : BEQ .stagger
     DEC : AND.l Manta_PuffMask, X : STA.l Manta_PuffMask, X
+    LDA.b #14 : STA.l Manta_Flash, X
+    LDA.b #$08 : STA.l BossKit_Quake
     LDA.b #$05 : STA.w $012E
     RTS
   .stagger
@@ -783,8 +790,8 @@ Manta_ReflectHitApply:
   LDA.b #!MState_Staggered : STA.l Manta_State, X
   LDA.b #200 : STA.l Manta_Timer, X
   LDA.b #$00 : STA.l Manta_StunHits, X
-  LDA.b #18 : STA.l Manta_Flash, X
-  LDA.b #$10 : STA.l BossKit_Quake
+  LDA.b #20 : STA.l Manta_Flash, X
+  LDA.b #$14 : STA.l BossKit_Quake
   LDA.b #$21 : STA.w $012E
   RTS
 }
@@ -898,20 +905,23 @@ Manta_CheckSwordAndContact:
     SEP #$20
 
     TYX
+    JSL D8Fx_ArmHitSpark_Long|$800000
     LDA.b #22 : STA.l Manta_Flash, X
     LDA.l Manta_StunHits, X : INC : STA.l Manta_StunHits, X
     LDA.l Manta_HP, X : DEC : STA.l Manta_HP, X
     BEQ .kill_this_manta
+      LDA.b #$0A : STA.l BossKit_Quake
       LDA.b #$21 : STA.w $012E
       LDA.b #!MState_Hurt : STA.l Manta_State, X
-      LDA.b #18 : STA.l Manta_Timer, X
+      LDA.b #24 : STA.l Manta_Timer, X
       BRA .next_sw
     .kill_this_manta
       LDA.b #!MState_Dead : STA.l Manta_State, X
       LDA.b #$00 : STA.l Manta_PuffMask, X
-      LDA.b #$20 : STA.l BossKit_Quake
+      LDA.b #$24 : STA.l BossKit_Quake
       LDA.b #$0C : STA.w $012E
       LDA.b #$01 : STA.l Manta_Phase2
+      JSL D8Fx_ArmGaleDeath_Long|$800000
       BRA .next_sw
     .miss_sw
     SEP #$20
@@ -929,6 +939,8 @@ Manta_CheckSwordAndContact:
 Manta_RunSanctuary:
 {
   JSL Manta_PinLinkToIsland|$800000
+  ; Keep Mother visible during the 52f Sanctuary beat (eliminates pop-out before Action 4 finale).
+  LDA.b #$02 : STA.l Manta_Sanctuary
   JSR Manta_SyncOpenSkyFrame
   LDA.l Manta_BlowTimer : BEQ .to_finale
     DEC : STA.l Manta_BlowTimer
@@ -958,19 +970,27 @@ Manta_SyncOpenSkyFrame:
   JSL Manta_PadUpdate_Long|$800000
   REP #$20
 
-  ; Manta_Sanctuary: 0 = fight, 1 = Mother hidden, 2 = Mother shown (death flicker)
+  ; Manta_Sanctuary: 0 = fight, 1 = Mother hidden, 2 = Mother shown (Sanctuary/finale).
+  ; Also hide BG2 ($1C bit 1) whenever Mother is parked away (Withdraw==2 / MPat==4) or dead
+  ; so lag frames after $02:87FC can never flash her corner horn at (232, 208).
   LDA.l Manta_Sanctuary : AND.w #$00FF : CMP.w #$0002 : BEQ .show_mother
   CMP.w #$0001 : BEQ .hide_mother
   LDA.l Manta_HP+0 : AND.w #$00FF : BEQ .hide_mother
+  LDA.l Manta_Withdraw : AND.w #$00FF : CMP.w #$0002 : BEQ .hide_mother
+  LDA.l Manta_MPat : AND.w #$00FF : CMP.w #$0004 : BEQ .hide_mother
   .show_mother
     LDA.l Manta_X+0 : SEC : SBC.l Manta_OriginX : STA.b $00
     LDA.w #$0100 : SEC : SBC.b $00 : STA.l Manta_Bg2Hofs
     LDA.l Manta_Y+0 : SEC : SBC.l Manta_OriginY : STA.b $02
     LDA.w #$0100 : SEC : SBC.b $02 : STA.l Manta_Bg2Vofs
+    SEP #$20
+    LDA.l Manta_IntroStep : CMP.b #$03 : BCC + : LDA.b $1C : ORA.b #$02 : STA.b $1C : +
+    REP #$20
     BRA .commit_scroll
   .hide_mother
   LDA.w #$0000 : STA.l Manta_Bg2Hofs
   LDA.w #$0180 : STA.l Manta_Bg2Vofs
+  SEP #$20 : LDA.b $1C : AND.b #$FD : STA.b $1C : REP #$20
   .commit_scroll
   LDA.l Manta_Bg2Hofs    : CLC : ADC.l $7E011A : STA.l $7E011E
   LDA.l Manta_Bg2Vofs    : CLC : ADC.l $7E011C : STA.l $7E0122
@@ -1157,9 +1177,9 @@ Sprite_D8Boss_Draw:
     RTS
 
   .draw_sanctuary
-    ; SNES sprite order is OAM index (lower = in front), not priority bits.
-    ; Region B ($01D0+, 12 entries) sits after Link's OAM, so the cloud
-    ; stays under his boots.
+    ; Emit Region-A (prio 2) Mother finale cascading explosions BEFORE allocating
+    ; Region B ($01D0+, 12 entries) for the Sanctuary Cloud under Link's boots.
+    JSL D8Fx_DrawFinaleBursts_Long|$800000
     LDA.b #$30 : JSL $0DBA84            ; SpriteDraw_AllocateOAMFromRegionB
     STZ.b $0D
     JSR Manta_DrawSanctuaryUnderLink
@@ -1189,6 +1209,8 @@ Sprite_D8Boss_Draw:
     JSR Manta_DrawMinisAndCharge
     JSL Manta_DrawBolt_Long|$800000
     JSL Manta_DrawHazardCues_Long|$800000
+    JSL D8Fx_DrawTargetSignifiers_Long|$800000
+    JSL D8Fx_DrawCombatFx_Long|$800000
     JSR Manta_BehindId : CMP.b #$01 : BEQ + : LDA.b #$00 : JSR Manta_DrawOneManta : +
     JSR Manta_BehindId : CMP.b #$02 : BEQ + : LDA.b #$01 : JSR Manta_DrawOneManta : +
     JSR Manta_BehindId : CMP.b #$03 : BEQ + : JSR Manta_DrawCloudPad : +
@@ -1247,7 +1269,12 @@ Manta_DrawOneManta:
 {
   PHX
   TAX
-  LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : PLX : RTS : +
+  LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE +
+    CPX.b #$01 : BNE .ret_dead
+    LDA.l D8Fx_GaleDeathTmr : CMP.b #25 : BCS +
+    .ret_dead
+    PLX : RTS
+  +
   CPX.b #$00 : BNE .draw_oam_gale
     ; Mother Manta 0 body is rendered natively on BG2: emit its Dorsal Weakpoint Eye / Stun Core!
     PLX
@@ -1294,14 +1321,22 @@ Manta_DrawOneManta:
 Manta_DrawMotherDorsalEye:
 {
   LDA.l Manta_HP+0 : BEQ .done
-  LDA.b #!MTile_OrbRefl : STA.b $08
-  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .show
-  LDA.b #!MTile_Blast : STA.b $08
-  LDA.l Manta_State+0 : CMP.b #!MState_Hurt : BEQ .show
-  LDA.b #!MTile_OrbA : STA.b $08
-  LDA.l Manta_Flash+0 : BNE .show
-  LDA.b #$00 : JSL Manta_CasterGlow_Long|$800000 : BCC .done ; calling the light / its target
-  .show
+  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BNE .not_stag
+    LDA.b $1A : AND.b #$04 : BEQ + : LDA.b #!MTile_StrikeFlash : BRA .use_t : +
+    LDA.b #!MTile_OrbRefl : BRA .use_t
+  .not_stag
+  CMP.b #!MState_Hurt : BNE .not_hurt
+    LDA.b #!MTile_Blast : BRA .use_t
+  .not_hurt
+  LDA.l Manta_Flash+0 : BEQ .chk_cast
+    LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #!MTile_Blast : BRA .use_t : +
+    LDA.b #!MTile_OrbA : BRA .use_t
+  .chk_cast
+  LDA.b #$00 : JSL Manta_CasterGlow_Long|$800000 : BCC .done
+    LDA.b $1A : AND.b #$04 : BEQ + : LDA.b #!MTile_StrikeFlash : BRA .use_t : +
+    LDA.b #!MTile_OrbRefl
+  .use_t
+  STA.b $08
   JSL Manta_EyeProps_Long|$800000 : BCC .done ; stagger pulse, blink before she recovers
   STA.b $0C
   REP #$20
@@ -1384,27 +1419,25 @@ Manta_DrawPuffsPass:
     TAX
     LDA.w Manta_BitMask, X : STA.b $0F
     LDX.b $0E
-    LDA.l Manta_PuffMask, X : AND.b $0F : BEQ .next
-    LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRA .next : +
+    LDA.l Manta_PuffMask, X : AND.b $0F : BNE + : BRL .next : +
+    LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRL .next : +
 
-    ; Render all 6 armor puffs as clean white/sky-blue SP-3 cumulus at OBJ prio 2 ($27/$67):
-    ; Region-B puffs still layer strictly behind Link via SNES OAM index order, while
-    ; Region-A puffs never punch a prio-1 BG2 hole through Link if his sword/body clips them.
-    ; Armor tell ("pull these with the Gust Jar"): the puffs pulse A/B and each
-    ; shimmers (mirrors, same SP-3 colours) 6 of every 64 frames, one after
-    ; another round her. (SP-5 is the room's vanilla green/red row: never here.)
-    LDA.b #$27 : STA.b $0C
-    TYA : ASL #3 : ADC.b $1A : AND.b #$3F : CMP.b #$06 : BCS +
-      LDA.b #$67 : STA.b $0C
-    +
+    ; Render all 6 armor puffs as clean prio-2 cumulus ($27/$67/$2D) with 8f breathing pulse,
+    ; 8/32f gold/cyan glint sweep, and crisp 2/2 Gust-Jar pull flicker (SP-4 untouched).
     TYX
     LDA.l Manta_PuffMode, X : CMP.b #$01 : BNE .not_pulled
-      LDA.b #!MTile_PuffPull : BRA .tile_ok
+      LDA.b #!MTile_PuffPull : STA.b $08
+      LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #!MProp_Solar : BRA .prop_ok : +
+      LDA.b #!MProp_Strike : BRA .prop_ok
     .not_pulled
-    LDA.b $1A : AND.b #$10 : BEQ + : LDA.b #!MTile_PuffB : BRA .tile_ok : +
-    LDA.b #!MTile_PuffA
-    .tile_ok
+    LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #!MTile_PuffB : BRA ++ : + : LDA.b #!MTile_PuffA : ++
     STA.b $08
+    TYA : ASL #2 : CLC : ADC.b $1A : AND.b #$1F
+    CMP.b #$04 : BCS + : LDA.b #!MProp_Solar : BRA .prop_ok : +
+    CMP.b #$08 : BCS + : LDA.b #!MProp_Strike|$40 : BRA .prop_ok : +
+    LDA.b #!MProp_Gale
+    .prop_ok
+    STA.b $0C
 
     TYA : ASL A : TAX
     JSR Manta_PuffNearLink
@@ -1518,52 +1551,6 @@ Manta_DrawActiveDrafts:
     PHY : JSR Manta_EmitOam16 : PLY
     .next
     INY : CPY.b #$02 : BCC .loop
-  PLY : PLX
-  RTS
-}
-
-Manta_DrawCrackedFloor:
-{
-  PHX
-  LDX.b #$00
-  .loop
-    REP #$20
-    LDA.w .dx, X : AND.w #$00FF : CLC : ADC.l Manta_OriginX : SEC : SBC.b $E2 : STA.b $04
-    LDA.w .dy, X : AND.w #$00FF : CLC : ADC.l Manta_OriginY : SEC : SBC.b $E8 : STA.b $06
-    SEP #$20
-    LDA.b #!MTile_Debris : STA.b $08
-    LDA.b #!MProp_SancLeft : STA.b $0C
-    JSR Manta_EmitOam16
-    INX : CPX.b #$06 : BCC .loop
-  PLX
-  RTS
-.dx: db $E0, $F0, $00, $E0, $F0, $00
-.dy: db $F8, $F8, $F8, $08, $08, $08
-}
-
-Manta_DrawDebrisAndBlast:
-{
-  PHX : PHY
-  LDA.l Manta_BlowTimer : CMP.b #20 : BCC .shards
-    REP #$20
-    LDA.l Manta_OriginX : CLC : ADC.w #$00F8 : SEC : SBC.b $E2 : STA.b $04
-    LDA.l Manta_OriginY : CLC : ADC.w #$0100 : SEC : SBC.b $E8 : STA.b $06
-    SEP #$20
-    LDA.b #!MTile_Blast : STA.b $08
-    LDA.b #!MProp_Gale : STA.b $0C
-    JSR Manta_EmitOam16
-  .shards
-  LDY.b #$00
-  .loop
-    TYA : ASL A : TAX
-    REP #$20
-    LDA.l Manta_DebrisX, X : SEC : SBC.w #8 : SEC : SBC.b $E2 : STA.b $04
-    LDA.l Manta_DebrisY, X : SEC : SBC.w #8 : SEC : SBC.b $E8 : STA.b $06
-    SEP #$20
-    LDA.b #!MTile_Debris : STA.b $08
-    LDA.b #!MProp_Solar : STA.b $0C
-    PHY : JSR Manta_EmitOam16 : PLY
-    INY : CPY.b #$04 : BCC .loop
   PLY : PLX
   RTS
 }

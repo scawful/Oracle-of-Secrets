@@ -218,6 +218,8 @@ Sprite_D8Boss_Long:
       JSL D8Boss_GuardIntroPalettes_Long|$800000 : BCC +
       JSR D8Boss_LoadPalettes
     +
+    ; Sync Gale SP-3 hit-flash palette (combat/death strobe only; SP-4 untouched).
+    JSL D8Fx_SyncGalePal_Long|$800000
     ; Place the boss OAM against the arena origin, not the quadrant camera.
     JSR Manta_SetArenaCamera
     JSR Sprite_D8Boss_Draw
@@ -229,16 +231,11 @@ Sprite_D8Boss_Long:
   RTL
 }
 
-; Sets the sprite camera $E2/$E8 to the arena origin (Manta_OriginX/Y). Any M/X; P preserved.
-; Runs before Sprite_D8Boss_Draw so a bottom/right-quadrant dungeon camera cannot push
-; the Gale Manta and props off screen; Link's OAM is drawn later against the same origin.
+; Sets the sprite camera $E2/$E8 to the arena origin and immediately re-commits BG2 scroll
+; shadows ($011E/$0122) before Sprite_D8Boss_Draw runs so lag frames cannot leak Mother's horn.
 Manta_SetArenaCamera:
 {
-  PHP
-  REP #$20
-  LDA.l Manta_OriginX : STA.b $E2
-  LDA.l Manta_OriginY : STA.b $E8
-  PLP
+  JSL D8Fx_SetArenaCamAndBg2_Long|$800000
   RTS
 }
 

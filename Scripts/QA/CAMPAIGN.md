@@ -55,7 +55,7 @@ python3 Scripts/QA/campaign_series.py --rom "$OOS_CAMPAIGN_ROM" \
 
 Open `coverage.md` in the output directory to see visited locations, unvisited stops, the input the player chose, its prediction, and the corresponding frame pair. A directory named `episode-001` contains the first receipt. The area and dungeon rows report captured visits. A dungeon clear, a quest outcome, and a cleared file loaded after the credits each need their own evidence.
 
-Use `--sram /path/to/private.srm` for a cartridge-save starting point, or `--resume-from /path/to/episode/run.json` for an exact exported checkpoint. Supplied SRAM has its own provenance. A walk that begins with equipment or crystals already saved cannot establish how the player earned them. A checkpoint ties the ROM digest, runtime fingerprint, emulator state and final keyframe to the next episode.
+Use `--sram /path/to/private.srm` for a cartridge-save starting point, or `--resume-from /path/to/episode/run.json` for an exact exported checkpoint. An unchanged campaign SRAM export alongside its completed `run.json` inherits that run’s origin on the same cartridge. A loose or unmatched SRAM boots with unknown ancestry. Keep both files together. A walk that begins with equipment or crystals already saved cannot establish how the player earned them. A checkpoint ties the ROM digest, runtime fingerprint, emulator state and final keyframe to the next episode.
 
 For a single episode, use `campaign_play.py` with `--mode model --perception vision --export-checkpoint`. It also accepts `--fresh-memory` when resuming for a new first-time experiment, or `--mode scripted --script down,down,a` for a reproducible control. OCR perception uses local Tesseract English data and transcribes text only. LakeSnes can be supplied with `--lakesnes` or `OOS_LAKESNES`.
 
@@ -156,7 +156,17 @@ the ROM and runtime before it resumes. Mesen uses its own native save-state form
 Find a bookmark by place with
 `python3 Scripts/QA/campaign_sessions.py --find "Ranch"`.
 Add `--provenance natural` or `--rom-hash fc242b82` to narrow the results. The
-newest available matches show the engine, provenance, ROM and manifest path.
+newest available matches include session owner, engine, control mode, cartridge digest, starting receipt, last observed change between settled rooms or maps, and first unresolved objective when recorded. Older bookmarks remain searchable. The session owner identifies who registered the bookmark. The release board identifies the current journey steward.
+
+Record the next action at handoff with a single named checkpoint. Set `RUN` to the completed episode’s `run.json` and `INDEX` to a fresh AFS folder.
+
+```sh
+python3 Scripts/QA/campaign_sessions.py --owner "$OWNER" --out "$INDEX" \
+  --bookmark "D1 ChuChu arrival" "$RUN" --first-unproven "Defeat ChuChu and collect the Boss Key."
+python3 Scripts/QA/campaign_sessions.py --find ChuChu --rom-hash "$ROM_HASH" --json
+```
+
+The recorder follows checked SRAM and LakeSnes checkpoint links. Record any external lookahead controller or cross-build seed explicitly in the beta row. Reaching the same room on a boss fixture and on an earned segment leaves the intervening fight open.
 
 Open a LakeSnes bookmark with
 `python3 Scripts/QA/campaign_series.py --rom "$ROM" --mode informed --until credits --resume-bookmark "$BOOKMARK"`.
@@ -170,3 +180,19 @@ This indexes the existing state and screenshot without copying them.
 Each play session owns its temporary ROM and process group. Episode inputs and observations append to a recovery journal. On completion the runner writes one final receipt and removes the journal. Repeated identical pictures reuse an image within an episode. Decision, frame and wall-time limits bound each run. The 128 MiB default storage threshold stops the series before it starts another episode. `retained_bytes` gives the measured size of its output. A managed local model uses links to cached weights and the runner releases its instance on exit.
 
 `series.json` distinguishes an observed objective, exhausted budget, a blocked policy, and a worker error. `resume_receipt` points to the last completed checkpoint. A navigation block is evidence about this player at this save. Inspect `coverage.md`, `review.md`, and the controller replay before recording a design issue.
+
+
+## Inspect a reported obstruction
+
+Use the player’s room, travel direction, inventory and room-local **8-pixel** foot tile. Room IDs are hexadecimal and coordinates are decimal. Set `ROM` to the cartridge or authoring copy under review and `PROJECT` to its matching Yaze descriptor.
+
+```sh
+python3 Scripts/QA/prewalk.py --rom "$ROM" --project-context "$PROJECT" --z3ed ~/.local/bin/z3ed \
+  --inspect 3B 6 24 --approach north --inventory "0 small keys" --format json
+python3 Scripts/QA/prewalk.py --rom "$ROM" --project-context "$PROJECT" --z3ed ~/.local/bin/z3ed \
+  --inspect 7F 30 29 --approach north --inventory "Treasure Key"
+```
+
+On the December 2 authoring snapshot, the first tile intersects the `$F98` key block and the room chest list is empty. It accepts a small key from above or below. The second intersects several object bounds including the `$FB1` big chest. Its reward ID is `$21` (Oracle’s Roc’s Feather). The `$01EC19` big-chest check uses the dungeon Compass bit, set by the Treasure Key in `$4E`. The Big Key in `$8F` serves the boss door.
+
+Read the layer, blockset, tags, catalog label source and collision replay state together. For changed art, compare entrance-bound `dungeon-render --graphics-entrance` kit and donor at player scale. Bring the matching successful and failed approaches to the room owner. Only a recording can establish Link’s equipment, shutter state and the outcome on that attempt.
