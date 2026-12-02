@@ -2,9 +2,9 @@
 
 E2 3x3 places 4 visual rows inside the unchanged menu_frame interior (rows 9..23):
   Row 0 (Gear, row 10):       Story(24), Heavy(25) | Green(26), Blue(27), Red(28)
-  Row 1 (Top,  row 14):       Deku(0), Zora(1), Wolf(2) | Power(6), Armor(7), Heart(8)
-  Row 2 (Mid,  row 17):       Bunny(3), Stone(4), Garo(5) | Light(9), Blast(10), Steadfast(11)
-  Row 3 (Bot,  row 20):       Goron(29), Frog(30), FierceDeity(31) | Mana(32), Charge(33), Whisp(34)
+  Row 1 (Top,  row 14):       Deku(0), Zora(1), Goron(29) | Power(6), Armor(7), Heart(8)
+  Row 2 (Mid,  row 17):       Wolf(2), Stone(4), Garo(5) | Light(9), Blast(10), Steadfast(11)
+  Row 3 (Bot,  row 20):       Bunny(3), Frog(30), FierceDeity(31) | Mana(32), Charge(33), Whisp(34)
 Horizontal moves step through Menu_Equipment_VisualOrder inside each visual row
 (.starts/.ends) and turn the page at the row edge. Pos, Columns, and Rows are
 slot-indexed (0..34); legacy Menu_Equipment_Gfx covers 0..28 while Bank $6C
@@ -96,17 +96,17 @@ class EquipmentCellTables(unittest.TestCase):
                          [(10, 7), (10, 11), (10, 18), (10, 21), (10, 24)])
         # Row 1 Top: 3 Masks (6,9,12) | 3 Rings (18,21,24) at abs row 14
         top = self.vorder[self.starts[1]:self.ends[1]]
-        self.assertEqual(top, [0, 1, 2, 6, 7, 8])
+        self.assertEqual(top, [0, 1, 29, 6, 7, 8])
         self.assertEqual([(self.pos[s][0] + 4, self.cols[s]) for s in top],
                          [(14, 6), (14, 9), (14, 12), (14, 18), (14, 21), (14, 24)])
         # Row 2 Mid: 3 Masks (6,9,12) | 3 Rings (18,21,24) at abs row 17
         mid = self.vorder[self.starts[2]:self.ends[2]]
-        self.assertEqual(mid, [3, 4, 5, 9, 10, 11])
+        self.assertEqual(mid, [2, 4, 5, 9, 10, 11])
         self.assertEqual([(self.pos[s][0] + 4, self.cols[s]) for s in mid],
                          [(17, 6), (17, 9), (17, 12), (17, 18), (17, 21), (17, 24)])
-        # Row 3 Bot: 3 Extra Masks (6,9,12) | 3 Extra Rings (18,21,24) at abs row 20
+        # Row 3 Bot: 3 Masks (6,9,12) | 3 Extra Rings (18,21,24) at abs row 20
         bot = self.vorder[self.starts[3]:self.ends[3]]
-        self.assertEqual(bot, [29, 30, 31, 32, 33, 34])
+        self.assertEqual(bot, [3, 30, 31, 32, 33, 34])
         self.assertEqual([(self.pos[s][0] + 4, self.cols[s]) for s in bot],
                          [(20, 6), (20, 9), (20, 12), (20, 18), (20, 21), (20, 24)])
 
