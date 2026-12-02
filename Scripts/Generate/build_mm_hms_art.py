@@ -75,7 +75,7 @@ BUILTIN_PALETTE_WORDS: tuple[int, ...] = (
 )
 
 # Literal MM.png HMS F0 (x=0..23), HMS F1 (x=32..55), Giant Pack (x=64..95);
-# columns 96..127 stay empty (0) spare tiles.
+# The lesson uses the first spare tile, at (96, 0).
 _BUILTIN_ACTIVE_96X32: tuple[str, ...] = (
     "000000000011110000000000000000000000000000111100000000000000000000000000000000000000000000000000",  # y=00
     "000000001122221100000000000000000000000011222211000000000000000000000000000000000000000000000000",  # y=01
@@ -120,6 +120,11 @@ def builtin_grid() -> kit.Grid:
         row = [int(ch, 16) for ch in row_str]
         row.extend([0] * (SHEET_W - 96))
         grid.append(row)
+    # A gold eighth note, with the same dark outline as the Salesman.
+    note = ("00011000", "0001D100", "0001DD10", "0001D010",
+            "0111D000", "1D66D000", "1DDD1000", "01110000")
+    for y, pixels in enumerate(note):
+        grid[y][96:104] = [int(pixel, 16) for pixel in pixels]
     return grid
 
 

@@ -47,7 +47,7 @@ class TailPondScene(unittest.TestCase):
         f.put(0x10, 7)
         f.put(0x9A, 0xB3)
         f.put(f.addr("SprSubtype") + self.x, 1)
-        f.put(f.addr("Crystals"), 2)
+        f.put(f.addr("MagicPowder"), 1)  # the D1 mushroom arms the Tail Pond curse
         f.put(f.addr("SprX") + self.x, 100)
         f.put(f.addr("SprY") + self.x, 80)
         f.put(f.addr("DekuVillageQuestFlags"), 0x14)
@@ -88,8 +88,7 @@ class TailPondScene(unittest.TestCase):
     def test_preconditions_leave_control_free(self):
         f = self.f
         for addr, value in [
-            (f.addr("Crystals"), 0),
-            (f.addr("Crystals"), 0x12),
+            (f.addr("MagicPowder"), 0),
             (f.addr("DekuMask"), 1),
             (f.addr("DekuMaskQuestDone"), 1),
             (f.addr("DekuVillageQuestFlags"), 0x20),
@@ -196,6 +195,39 @@ class TailPondScene(unittest.TestCase):
         )
         self.run_long("TailPond_OnHealingCast")
         self.assertEqual([a for a, *_ in f.calls].count("ResetToLinkGraphics"), 1)
+
+    def test_salesman_waits_for_the_phrase_then_presents_mask_once(self):
+        f, slot = self.f, self.x
+        f.put16(0xA0, 0x011F)
+        f.put(f.addr("DekuVillageQuestFlags"), 0x34)
+        f.put(f.addr("CurrentSong"), 1)
+        f.put(f.addr("SprState") + slot, 9)
+        f.put(f.addr("SprType") + slot, 0xE8)
+        f.put(f.addr("SprSubtype") + slot, 0)
+        f.put16(0x22, 100)
+        f.put16(0x20, 98)
+        f.add_stub(f.addr("Link_ReceiveItem"), "receive_mask")
+        self.run_long("TailPond_OnHealingCast")
+        timer = f.addr("SprTimerD") + slot
+        action = f.addr("SprAction") + slot
+        self.assertEqual((f.get(action), f.get(timer), f.get(0x02E4)), (11, 160, 1))
+        f.call_jsr(f.addr("HealingPerformance"), x=slot)
+        self.assertEqual(f.get(f.addr("DekuMask")), 0)
+        f.put(timer, 0)
+        f.call_jsr(f.addr("HealingPerformance"), x=slot)
+        self.assertEqual((f.get(action), f.get(timer), f.get(f.addr("DekuMask"))), (12, 24, 1))
+        f.call_jsr(f.addr("ShowDekuMask"), x=slot)
+        self.assertNotIn("receive_mask", [name for name, *_ in f.calls])
+        f.put(timer, 0)
+        f.call_jsr(f.addr("ShowDekuMask"), x=slot)
+        self.assertEqual((f.get(action), f.get(0x02E4)), (13, 0))
+        f.add_stub(f.addr("Sprite_ShowMessageUnconditional"), "mask_instructions")
+        f.put(timer, 0)
+        f.call_jsr(f.addr("ExplainDekuMask"), x=slot)
+        self.assertEqual([name for name, *_ in f.calls].count("mask_instructions"), 1)
+        self.run_long("TailPond_OnHealingCast")
+        self.assertEqual([name for name, *_ in f.calls].count("receive_mask"), 1)
+        self.assertEqual(f.get(action), 0)
 
     def test_r_and_equipped_ocarina_through_item_dispatch(self):
         f = self.f
