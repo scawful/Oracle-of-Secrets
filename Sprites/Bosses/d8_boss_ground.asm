@@ -132,6 +132,7 @@ Manta_RespawnOnCarrier:
   .hop
   SEP #$20
   STZ.b $24                            ; set down on the back (no hop: a hop could land in open sky)
+  LDA.b #$00 : STA.l $7E04A0           ; defense-in-depth: never show 1F floor banner on $0096 carrier respawn
   LDA.b #$3C : STA.w $031F
   RTL
 }

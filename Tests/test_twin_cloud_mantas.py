@@ -193,6 +193,7 @@ org $07983A : RTL
 org $079520 : RTL
 org $0091D3 : RTL
 org $00913F : RTL
+org $02B8CB : PHP : SEP #$20 : PHA : LDA.l $7F5FFA : INC A : STA.l $7F5FFA : PLA : PLP : RTL
 org $0DBB67 : RTL
 org $0DA18E : RTL
 org $30FE40 : PHP : SEP #$20 : PHA : LDA.l Test_RocsCapeBoostCount : INC : STA.l Test_RocsCapeBoostCount : PLA : PLP : RTL
@@ -257,6 +258,7 @@ SkyD8_BossExit_Tramp:
         seed(0x00F870, bytes.fromhex("8D2401E2206B"))
         seed(0x028852, bytes.fromhex("228EA10D"))
         seed(0x028EE0, bytes.fromhex("22209507"))
+        seed(0x029633, bytes.fromhex("20C98E9C7B03"))
         seed(0x00E33A, bytes.fromhex("6B"))
         seed(0x00E772, bytes.fromhex("B90000"))
         seed(0x00DFB8, bytes.fromhex("840C"))
@@ -1305,6 +1307,132 @@ class TestTwinCloudMantas(unittest.TestCase):
         self._tick_boss(h, 1)
         self.assertEqual(h.get(MANTA_MINI_STATE + 0), 1, "Active Mini swoop must cancel immediately to Circle on Cloud Pad")
         self.assertEqual(h.get(MANTA_MINI_TMR + 0), 95, "Cancelled Storm Mini swoop must reset re-swoop timer to 95f")
+
+    def test_07_pit_floor_banner_suppression_and_door_transition_guards(self) -> None:
+        """Room $0096 pit falls leave $04A0=0 (no 1F spam), other rooms keep vanilla $04A0=1, and $A6->$96 sub=2 guards block premature VRAM/scroll corruption."""
+        h = self.make()
+        QUAD_CALL_CTR = 0x7F5FFA
+
+        def call_jsl(addr: int, *, db: int = 0x02, mf: bool = True, xf: bool = True, a: int = 0, x: int = 0) -> None:
+            ret = 0x30FEFF
+            h.put(0x0001FF, (ret >> 16) & 0xFF)
+            h.put(0x0001FE, (ret >> 8) & 0xFF)
+            h.put(0x0001FD, ret & 0xFF)
+            h.cpu.sp = 0x01FC
+            h.cpu.k = (addr >> 16) & 0xFF
+            h.cpu.pc = addr & 0xFFFF
+            h.cpu.a = a
+            h.cpu.x = x
+            h.cpu.y = 0
+            h.cpu.mf = mf
+            h.cpu.xf = xf
+            h.cpu.db = db
+            h.cpu.dp = 0
+            for _ in range(5000):
+                if (((h.cpu.k & 0xFF) << 16) | (h.cpu.pc & 0xFFFF)) == 0x30FF00:
+                    return
+                h.lib.cpu_runOpcode(h.p)
+            raise AssertionError(f"JSL ${addr:06X} did not return")
+
+        # 1. D8Boss_PitRecoverFloorBanner ($02:9633): Room $0096 suppresses $04A0 & $012F, still calls $02:B8CB & clears $037B!
+        banner_fn = self.labels["D8Boss_PitRecoverFloorBanner"]
+        h.put(INDOORS, 1)
+        self._put16(h, ROOM_LO, 0x0096)
+        h.put(0x04A0, 0x05)  # pre-seeded stale value must be cleared to 0
+        h.put(0x012F, 0x00)
+        h.put(0x037B, 0x01)
+        h.put(QUAD_CALL_CTR, 0)
+        call_jsl(banner_fn, db=0x02)
+        self.assertEqual(h.get(0x04A0), 0x00, "Room $0096 pit recovery must keep floor-banner timer $04A0 == 0")
+        self.assertEqual(h.get(0x012F), 0x00, "Room $0096 pit recovery must suppress floor-change SFX3.24 blip")
+        self.assertEqual(h.get(0x037B), 0x00, "Room $0096 pit recovery must still clear $037B")
+        self.assertEqual(h.get(QUAD_CALL_CTR), 1, "Room $0096 pit recovery must still call SetAndSaveVisitedQuadrantFlags ($02:B8CB)")
+
+        # 2. Other dungeon rooms ($0091, $00A6) and Overworld ($1B=0) keep exact vanilla $04A0=1 & $012F=$24!
+        for indoors, room_id in ((1, 0x0091), (1, 0x00A6), (1, 0x0196), (0, 0x0096)):
+            h.put(INDOORS, indoors)
+            self._put16(h, ROOM_LO, room_id)
+            h.put(0x04A0, 0x00)
+            h.put(0x012F, 0x00)
+            h.put(0x037B, 0x01)
+            prev_q = h.get(QUAD_CALL_CTR)
+            call_jsl(banner_fn, db=0x02)
+            self.assertEqual(h.get(0x04A0), 0x01, f"Non-$0096 indoors={indoors} room=${room_id:04X} must keep vanilla $04A0=1")
+            self.assertEqual(h.get(0x012F), 0x24, f"Non-$0096 indoors={indoors} room=${room_id:04X} must keep vanilla SFX3.24")
+            self.assertEqual(h.get(0x037B), 0x00)
+            self.assertEqual(h.get(QUAD_CALL_CTR), prev_q + 1)
+
+        # 3. Manta_RespawnOnCarrier defense-in-depth clears stale $7E04A0 == 0
+        self._put16(h, ROOM_LO, 0x0096)
+        h.put(INDOORS, 1)
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_TYPE + 0, 0xC3)
+        h.put(SPR_XH + 0, 0x0C)
+        h.put(SPR_YH + 0, 0x12)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(0x04A0, 0x01)
+        call_jsl(self.labels["Manta_RespawnOnCarrier"], db=0x2E)
+        self.assertEqual(h.get(0x04A0), 0x00, "Manta_RespawnOnCarrier must clear $7E04A0")
+
+        # 4. D8Boss_LoadGfx skips mid-frame forced blank ($2100=$80) / DMA during sub=2 while $13 != 0,
+        #    and executes cleanly once $13 == 0 (or on hole drop sub=7).
+        load_gfx = self.labels["D8Boss_LoadGfx"]
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x02)
+        h.put(0x0013, 0x0F)
+        self._put16(h, ROOM_LO, 0x0096)
+        h.put(0x7F5F25, 0x77)  # D8Boss_NmiState sentinel (cleared to 0 iff LoadGfx actually runs)
+        call_jsl(load_gfx, db=0x2E)
+        self.assertEqual(h.get(0x7F5F25), 0x77, "D8Boss_LoadGfx must skip while sub=2 has $13 != 0 ($A6 still visible)")
+
+        h.put(0x0013, 0x00)
+        call_jsl(load_gfx, db=0x2E)
+        self.assertEqual(h.get(0x7F5F25), 0x00, "D8Boss_LoadGfx must run once $13 == 0")
+
+        h.put(SUBMODULE, 0x07)
+        h.put(0x0013, 0x0F)
+        h.put(0x7F5F25, 0x77)
+        call_jsl(load_gfx, db=0x2E)
+        self.assertEqual(h.get(0x7F5F25), 0x00, "D8Boss_LoadGfx must run normally on hole-drop sub=7")
+
+        # 5. Manta_FinishNmiScroll does NOT hijack $011E/$0122/$0120/$0124 during sub=2 door fade,
+        #    and DOES lock scroll during sub=0 / sub=7.
+        finish_scroll = self.labels["Manta_FinishNmiScroll"]
+        h.put(self.labels["Manta_Bg2ScrollActive"], 1)
+        h.put(INDOORS, 1)
+        self._put16(h, ROOM_LO, 0x0096)
+        self._put16(h, self.labels["Manta_Bg2Hofs"], 0x0088)
+        self._put16(h, self.labels["Manta_Bg2Vofs"], 0x0180)
+        self._put16(h, self.labels["Manta_SkyScrollX"], 0x0012)
+        self._put16(h, self.labels["Manta_SkyScrollY"], 0x0034)
+        self._put16(h, 0x011A, 0x0000)
+        self._put16(h, 0x011C, 0x0000)
+        self._put16(h, 0x011E, 0x0C00)
+        self._put16(h, 0x0122, 0x1500)
+        self._put16(h, 0x0120, 0x0C00)
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x02)
+        call_jsl(finish_scroll, db=0x00, mf=False, xf=True, a=0x1500)
+        self.assertEqual(self._get16(h, 0x011E), 0x0C00, "Manta_FinishNmiScroll must not hijack $011E during sub=2")
+        self.assertEqual(self._get16(h, 0x0122), 0x1500, "Manta_FinishNmiScroll must not hijack $0122 during sub=2")
+        self.assertEqual(self._get16(h, 0x0124), 0x1500, "Manta_FinishNmiScroll must store caller A to $0124 during sub=2")
+
+        h.put(SUBMODULE, 0x00)
+        call_jsl(finish_scroll, db=0x00, mf=False, xf=True, a=0x1500)
+        self.assertEqual(self._get16(h, 0x011E), 0x0088, "Manta_FinishNmiScroll must lock $011E during sub=0")
+        self.assertEqual(self._get16(h, 0x0122), 0x0180, "Manta_FinishNmiScroll must lock $0122 during sub=0")
+        self.assertEqual(self._get16(h, 0x0124), 0x0034, "Manta_FinishNmiScroll must lock $0124 during sub=0")
+
+        # 6. Manta_IntroCine_Long .wait fades $13 from $0F -> $00 in 8 frames (2/f) during sub=2
+        h.put(MANTA_INTRO_STEP, 1)
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x02)
+        h.put(0x0013, 0x0F)
+        for _ in range(8):
+            call_jsl(self.labels["Manta_IntroCine_Long"], db=0x2E, x=0)
+        self.assertEqual(h.get(0x0013), 0x00, "Door fade-out must reach $13==0 within 8 frames (before $B0=$08 scroll)")
 
 
 if __name__ == "__main__":

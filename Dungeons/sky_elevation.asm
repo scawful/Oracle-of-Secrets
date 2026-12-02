@@ -1212,8 +1212,15 @@ SkyElev_D8Pipe_IsActiveRoomLong:
 SkyElev_D8Pipe_IsActiveRoomNear:
 {
   LDA.b $1B : BEQ .no
-  LDA.b $A1 : BNE .no
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .no
+  ; Once a sprite slot is initialized by SkyElev_D8Pipe_PrepLong (SprNbrOAM=$80,
+  ; SprGfxProps=$C3, SprHitbox=$1B), keep it in vanilla pipe mode ($1E8B11) even
+  ; after $A0 flips to a non-pipe destination room (e.g. $A6 -> $96) during sub=2!
+  LDA.l $7E0E40, X : CMP.b #$80 : BNE .chk_room
+  LDA.l $7E0E60, X : CMP.b #$C3 : BNE .chk_room
+  LDA.l $7E0F60, X : CMP.b #$1B : BEQ .yes
+.chk_room
+  LDA.b $A1 : BNE .no
   LDA.b $A0
   CMP.b #$91 : BEQ .yes
   CMP.b #$94 : BEQ .yes

@@ -198,6 +198,9 @@ class PpuMirrorRig(MirrorLightRig):
     def __init__(self, lib, rom: bytes, labels: dict[str, int]):
         super().__init__(lib, rom, labels)
         self.dma0_regs = {r: 0 for r in range(7)}
+        self.dma_bytes_total = 0
+        self.last_steps = 0
+        self.oam_alloc_calls = 0
 
     def write(self, a: int, v: int) -> None:
         bank = (a >> 16) & 0xFF
@@ -221,11 +224,13 @@ class PpuMirrorRig(MirrorLightRig):
                     self.vram[bpos + 1] = hi_b
                     vaddr = (vaddr + 1) & 0x7FFF
                 self.dma_count += 1
+                self.dma_bytes_total += size
                 return
         super().write(a, v)
 
     def stub(self, name: str) -> None:
         if name == "OAM_AllocateFromRegionA":
+            self.oam_alloc_calls += 1
             self.write16(0x90, 0x0800)
             self.write16(0x92, 0x0A00)
 
@@ -248,6 +253,7 @@ class PpuMirrorRig(MirrorLightRig):
         while steps < 250000:
             pc24 = ((self.cpu.k & 0xFF) << 16) | (self.cpu.pc & 0xFFFF)
             if pc24 == done_addr:
+                self.last_steps = steps
                 return self.cpu
             if pc24 in self.stubs:
                 self.stub(self.stubs[pc24])
@@ -256,7 +262,7 @@ class PpuMirrorRig(MirrorLightRig):
         pc24 = ((self.cpu.k & 0xFF) << 16) | (self.cpu.pc & 0xFFFF)
         raise AssertionError(f"{label} did not stop within {steps} opcodes (pc=${pc24:06X}, sp=${self.cpu.sp:04X})")
 
-    def step_nmi_stages(self, max_frames: int = 10) -> int:
+    def step_nmi_stages(self, max_frames: int = 20) -> int:
         ran = 0
         for _ in range(max_frames):
             stage = self.read(self.labels["MirrorLight_NmiStage"])
@@ -354,8 +360,8 @@ class MirrorShieldLightTests(unittest.TestCase):
         self.assertEqual(rig.read(self.labels["MirrorLight_QuadTop"]), 32)
         self.assertEqual(rig.read(self.labels["MirrorLight_SourceLit"]), 1)
 
-        ran = rig.step_nmi_stages(10)
-        self.assertEqual(ran, 7)  # Stage 1 + Clear 2..5 + Half 6 + Half 7
+        ran = rig.step_nmi_stages(20)
+        self.assertEqual(ran, 17)  # Stage 1 tiles + 16x512B direct BG1 quarter-quadrants ($02..$07,$09..$12)
         self.assertEqual(rig.read(self.labels["MirrorLight_NmiStage"]), 0x80)
 
         # Cross-quadrant seam at row 32 (quad_top): tx=31 is SW quad ($1800), tx=32..35 is SE quad ($1C00)!
@@ -378,7 +384,7 @@ class MirrorShieldLightTests(unittest.TestCase):
         self._seed_bg1_room_state(rig2, 0x0092, link_x=0x0174, link_y=0x00B4)
         rig2.run_proc("Test_InvokeFrameTick")
         self.assertEqual(rig2.read(self.labels["MirrorLight_QuadTop"]), 0)
-        self.assertEqual(rig2.step_nmi_stages(10), 7)
+        self.assertEqual(rig2.step_nmi_stages(20), 17)
         # At row 7: col_base = 46 - (22 - 7) = 31 -> !ML_DL in NW ($1000), rest in NE ($1400)!
         self.assertEqual(rig2.vram_word(0x1000 + 7 * 32 + 31), 0x1D32)
         self.assertEqual(rig2.vram_word(0x1400 + 7 * 32 + 0), 0x1D3D)
@@ -389,7 +395,7 @@ class MirrorShieldLightTests(unittest.TestCase):
         self._seed_bg1_room_state(rig, 0x0090, link_x=0x0170, link_y=0x0170)
 
         rig.run_proc("Test_InvokeFrameTick")
-        rig.step_nmi_stages(10)
+        rig.step_nmi_stages(20)
 
         # $7EBD40..$7EBDBF untouched!
         for i in range(0x80):
@@ -501,7 +507,7 @@ Test_InvokeNmiUpload_Done:
         self.assertEqual(rig.read(ext_labels["MirrorLight_RoomIdx"]), 10)
         self.assertEqual(rig.read(ext_labels["MirrorLight_SourceLit"]), 0)
         self.assertEqual(rig.read(ext_labels["MirrorLight_Active"]), 0)
-        self.assertEqual(rig.step_nmi_stages(10), 7)
+        self.assertEqual(rig.step_nmi_stages(20), 17)
         self.assertEqual(rig.vram_word(0x1000 + 8 * 32 + 6), 0x01E9)
 
         # Bomb wall blows open ($0400 |= $0080): SourceLit flips 0->1, diagonal shaft starts strictly at src_ty=8 (row 7 stays blank!)
@@ -510,7 +516,7 @@ Test_InvokeNmiUpload_Done:
         self.assertEqual(rig.read(ext_labels["MirrorLight_SourceLit"]), 1)
         self.assertEqual(rig.read(ext_labels["MirrorLight_Active"]), 1)  # shaft_layer=2 accepts $EE=1
         self.assertEqual(rig.read(ext_labels["MirrorLight_NmiStage"]), 2)
-        self.assertEqual(rig.step_nmi_stages(10), 6)  # Clear 2..5 + Half 6 + Half 7
+        self.assertEqual(rig.step_nmi_stages(20), 16)  # 16x512B quarter-quadrants ($02..$07,$09..$12)
         self.assertEqual(rig.vram_word(0x1000 + 7 * 32 + 5), 0x01E9)   # row 7 above Blind window blank!
         self.assertEqual(rig.vram_word(0x1000 + 8 * 32 + 6), 0x1D32)   # !ML_DL starts at (src_tx=6, src_ty=8)
 
@@ -524,7 +530,7 @@ Test_InvokeNmiUpload_Done:
         rig2.run_proc("Test_InvokeFrameTick")
         self.assertEqual(rig2.read(ext_labels["MirrorLight_RoomIdx"]), 11)
         self.assertEqual(rig2.read(ext_labels["MirrorLight_SourceLit"]), 1)
-        self.assertEqual(rig2.step_nmi_stages(10), 7)
+        self.assertEqual(rig2.step_nmi_stages(20), 17)
         self.assertEqual(rig2.vram_word(0x1000 + 6 * 32 + 12), 0x01E9)  # row 6 above src_ty=7 blank
         self.assertEqual(rig2.vram_word(0x1000 + 7 * 32 + 12), 0x1D39)  # !ML_LW vertical shaft
         self.assertEqual(rig2.vram_word(0x1000 + 7 * 32 + 13), 0x1D3A)  # !ML_PC
@@ -649,15 +655,21 @@ Test_InvokeNmiUpload_Done:
         self.assertIn("MirrorLight_NmiUpload", src[idx_active:idx_ret])
 
     def test_08_enclosed_1f_mode1_receptors_0093_case3_and_parallax_clear(self) -> None:
-        """$0090-$0092 use Mode $01 with reachable $0178/$00B8 receptors, clear ElevFlag_ParallaxSky, and $0093 stays Case 3."""
-        # 1) $0090: Mode 1, clears ElevFlag_ParallaxSky ($20) while preserving $04, and sun-pool East hits ($01B0, $0178).
+        """$0090-$0092 use Mode $01 with reachable $0178/$00B8 receptors, clear ElevFlag_ParallaxSky, gate TS/CGADSUB on NmiStage==$80, and keep $0093 Case 3."""
+        # 1) $0090: Mode 1, clears ElevFlag_ParallaxSky ($20) while preserving $04, keeps TS=$00/CGADSUB=$20 until NmiStage==$80 (zero white flash), then arms Case 1 PPU.
         rig = self._new_rig()
         self._seed_bg1_room_state(rig, 0x0090, link_x=0x016C, link_y=0x016C, ee=0)
         rig.write(0x7F5FB3, 0x24)  # ElevFlag_ParallaxSky ($20) | ElevFlag_AscentPending ($04)
-        for _ in range(24):
-            rig.run_proc("Test_InvokeFrameTick")
+        rig.run_proc("Test_InvokeFrameTick")
         self.assertEqual(rig.read(self.labels["MirrorLight_Mode"]), 1)
         self.assertEqual(rig.read(0x7F5FB3), 0x04)  # ParallaxSky cleared, AscentPending preserved
+        self.assertEqual(rig.read(0x1C), 0x16)
+        self.assertEqual(rig.read(0x1D), 0x00, "TS must stay 0 before BG1 VRAM finishes streaming (no white flash)")
+        self.assertEqual(rig.read(0x9A), 0x20, "CGADSUB must stay $20 before NmiStage==$80")
+        self.assertEqual(rig.step_nmi_stages(20), 17)
+        self.assertEqual(rig.read(self.labels["MirrorLight_NmiStage"]), 0x80)
+        for _ in range(23):
+            rig.run_proc("Test_InvokeFrameTick")
         self.assertEqual(rig.read(0x1C), 0x16)
         self.assertEqual(rig.read(0x1D), 0x01)
         self.assertEqual(rig.read(0x99), 0x02)
@@ -687,11 +699,59 @@ Test_InvokeNmiUpload_Done:
         rig3.write(0x7F5FB3, 0x20)  # ElevFlag_ParallaxSky
         rig3.run_proc("Test_InvokeFrameTick")
         self.assertEqual(rig3.read(self.labels["MirrorLight_Mode"]), 3)
-        self.assertEqual(rig3.step_nmi_stages(10), 1)  # Stage 1 OBJ only -> $80 (no BG1 clear Stages 2..7)
+        self.assertEqual(rig3.step_nmi_stages(10), 1)  # Stage 1 OBJ only -> $80 (no BG1 clear Stages 2..$0A)
         self.assertEqual(rig3.read(self.labels["MirrorLight_NmiStage"]), 0x80)
         self.assertEqual(rig3.read(0x99), 0x02)
         self.assertEqual(rig3.read(0x9A), 0x20)
         self.assertEqual(rig3.read(0x7F5FB3), 0x20)
+
+    def test_09_transition_oam_guard_left_clip_intra_scroll_and_vblank_budget(self) -> None:
+        """RenderOam suppresses inter-room OAM, clips left-edge X<8 without wrapping, intra-scroll keeps NmiStage==$80, and every NMI stage fits VBlank."""
+        rig = self._new_rig()
+        self._seed_bg1_room_state(rig, 0x0090, link_x=0x0170, link_y=0x0170)
+        rig.run_proc("Test_InvokeFrameTick")
+
+        # 1. VBlank budget: every single NMI stage must run <= 512 DMA bytes and < 350 CPU opcodes (0 scanline overrun!)
+        stages_run = 0
+        while True:
+            st = rig.read(self.labels["MirrorLight_NmiStage"])
+            if st == 0 or (st & 0x80):
+                break
+            prev_bytes = rig.dma_bytes_total
+            rig.run_proc("Test_InvokeNmiUpload", m8=True, x8=False, db=0x00)
+            stage_bytes = rig.dma_bytes_total - prev_bytes
+            self.assertLessEqual(stage_bytes, 512, f"NMI stage ${st:02X} exceeded 512 B DMA ({stage_bytes} B)")
+            self.assertLess(rig.last_steps, 350, f"NMI stage ${st:02X} exceeded 350 CPU opcodes ({rig.last_steps})")
+            stages_run += 1
+        self.assertEqual(stages_run, 17)
+        self.assertEqual(rig.read(self.labels["MirrorLight_NmiStage"]), 0x80)
+
+        # 2. Intra-room scroll ($11 == $01) preserves RoomLo/Hi & NmiStage == $80 (no redundant re-upload)
+        rig.write(0x11, 0x01)
+        rig.run_proc("Test_InvokeFrameTick")
+        self.assertEqual(rig.read(self.labels["MirrorLight_RoomLo"]), 0x90)
+        self.assertEqual(rig.read(self.labels["MirrorLight_NmiStage"]), 0x80)
+
+        # 3. RenderOam runs on same-room submodules ($00, $01, $05, $16) and skips inter-room transitions ($02, $07, $14, $15)
+        for sub in (0x02, 0x07, 0x14, 0x15):
+            rig.write(0x11, sub)
+            before = rig.oam_alloc_calls
+            rig.run_proc("Test_InvokeRenderOam", db=0x0D)
+            self.assertEqual(rig.oam_alloc_calls, before, f"RenderOam must not allocate OAM during submodule ${sub:02X}")
+
+        for sub in (0x00, 0x01, 0x05, 0x16):
+            rig.write(0x11, sub)
+            before = rig.oam_alloc_calls
+            rig.run_proc("Test_InvokeRenderOam", db=0x0D)
+            self.assertEqual(rig.oam_alloc_calls, before + 1, f"RenderOam should draw on same-room submodule ${sub:02X}")
+
+        # 4. Left-edge clip: receptor at $01B0 with cam_x=$01AC -> rec_sx=4 (<8); NW/SW must NOT wrap to X=252!
+        rig.write(0x11, 0x01)
+        rig.write16(0xE2, 0x01AC)
+        rig.write16(0xE8, 0x0110)
+        rig.run_proc("Test_InvokeRenderOam", db=0x0D)
+        vis_xs = [rig.read(0x0800 + s * 4) for s in range(36) if rig.read(0x0800 + s * 4 + 1) != 0xF0]
+        self.assertEqual(vis_xs, [4, 4], f"Only NE/SE should emit at X=4 when rec_sx=4 (no wrap to 252); got {vis_xs}")
 
 
 if __name__ == "__main__":

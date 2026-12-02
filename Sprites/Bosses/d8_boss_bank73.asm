@@ -345,8 +345,11 @@ Manta_IntroCine_Long:
     BRL .start_fly
   .not_fall
   CMP.b #$02 : BNE .not_door
-    LDA.b $13 : BEQ .out                 ; door scroll: fade the old room out
-    DEC.b $13 : BRA .out
+    ; Door scroll ($A6->$96): fade $A6 cleanly to black before $B0=$08 scroll starts
+    ; (2/f reaches $13=0 in 8 frames; prevents $A6 VRAM/scroll/OAM glitches).
+    LDA.b $13 : BEQ .out
+    SEC : SBC.b #$02 : BPL + : LDA.b #$00 : +
+    STA.b $13 : BRA .out
   .not_door
   CMP.b #$00 : BNE .out                  ; warp fade etc.: wait for control
     STZ.b $13
@@ -374,7 +377,7 @@ Manta_IntroCine_Long:
   ++
   PLB
   LDA.l Manta_IntroT : INC A : STA.l Manta_IntroT
-  BRA .out
+  BRL .out
   .to_fall
   ; Door/warp entry ($A6->$96): Module07_02's LoadNewSpriteGFXSet + $0412 upload
   ; and any outgoing $A6 Puffstool NMI streamer ($5C00-$5DFF) ran/armed after
@@ -384,6 +387,7 @@ Manta_IntroCine_Long:
   LDA.b #$10 : STA.w $0412
   PHX
   JSL D8Boss_LoadGfx|$800000
+  JSL AbyssGbc_CopyBgRows_Long|$800000
   PLX
   ; Snap room camera bounds & scroll to the NW arena quadrant (Manta_OriginX/Y).
   ; Entering from $A6 through the boss door lands in $96's South quadrant
@@ -578,6 +582,38 @@ D8Intro_LandGate:
   .hold
   PLX
   LDA.b #$0C : STA.b $4B
+  RTL
+}
+
+; RecoverPositionAfterDrowning ($02:9633, 6 bytes): replaces
+; JSR Underworld_PlayBlipAndCacheQuadrantVisits : STZ $037B.
+; In Room $0096 (Twin Cloud Mantas open-sky boss arena, indoors $1B != 0), an
+; in-room sky fall recovers onto a carrier on the same floor: still cache
+; visited quadrants ($02:B8CB) and clear $037B, but suppress the 1F floor banner
+; ($04A0) and floor-change blip ($012F=$24). All other rooms and legitimate
+; dungeon stair / inter-floor fall banners keep exact vanilla behavior.
+; Entry/Exit: M=8, X=8, DBR=$02 preserved.
+pushpc
+assert read3($029633) == $8EC920 && read3($029636) == $037B9C, "RecoverPositionAfterDrowning floor-blip site moved"
+org $029633 ; @hook module=Sprites name=D8Boss_PitRecoverFloorBanner kind=jsl target=D8Boss_PitRecoverFloorBanner expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL D8Boss_PitRecoverFloorBanner|$800000
+  NOP #2
+assert pc() == $029639
+pullpc
+
+D8Boss_PitRecoverFloorBanner:
+{
+  LDA.b $1B : BEQ .vanilla
+  LDA.b $A0 : CMP.b #$96 : BNE .vanilla
+  LDA.b $A1 : BNE .vanilla
+    LDA.b #$00 : STA.l $7E04A0
+    BRA .cache_quads
+.vanilla
+  LDA.b #$01 : STA.l $7E04A0
+  LDA.b #$24 : STA.l $7E012F
+.cache_quads
+  JSL $02B8CB                          ; SetAndSaveVisitedQuadrantFlags (M=8, X=8, DBR=$02)
+  LDA.b #$00 : STA.l $7E037B
   RTL
 }
 
