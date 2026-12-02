@@ -47,9 +47,11 @@ def assemble(folder, enabled, source=None):
         helper.write_text(source)
     draw = (ROOT/'Sprites/NPCs/farore.asm').read_text().split('Sprite_Farore_Draw:',1)[1]
     draw_source = 'Sprite_Farore_Draw:'+draw
+    form_src = (ROOT/'Masks/farore_form.asm').read_text()
+    link_overlay = form_src[form_src.index('FaroreSwap_OverlayLinkBuffer:'):form_src.index('assert pc()-FaroreSwap_LinkTilesRow1 == $0180')] + 'assert pc()-FaroreSwap_LinkTilesRow1 == $0180\n'
     fields = '\n'.join(m[0] for m in re.finditer(r'(?m)^(?:Spr[A-Z]|D8Farore_|FaroreSwap_)\w*\s*=\s*\$[0-9a-fA-F]+', (ROOT/'Core/symbols.asm').read_text()))
     asm.write_text(fields+'\nSprite_Farore = $73\nInCutScene = $7EF303\nSprite_GetTileAttr = $06E87B\nSprite_ShowMessageUnconditional = $05E219\n'+f'lorom\n!ENABLE_D8_FARORE_GRAPHICS = {enabled}\n'+
-                   ('org $308000\nIceBlock_OverlayBuffer: RTL\nIceBlock_OverlayVram: RTL\nincsrc "'+str(helper)+'"\nSprite_PrepOamCoord = $018000\nSprite_OAM_AllocateDeferToPlayer = $018010\n'+draw_source+'\nincsrc "'+str(ROOT/'Sprites/NPCs/farore_d8_follow.asm')+'"\n'
+                   ('org $308000\nIceBlock_OverlayBuffer: RTL\nIceBlock_OverlayVram: RTL\nincsrc "'+str(helper)+'"\nSprite_PrepOamCoord = $018000\nSprite_OAM_AllocateDeferToPlayer = $018010\n'+draw_source+'\nincsrc "'+str(ROOT/'Sprites/NPCs/farore_d8_follow.asm')+'"\norg $61F000\n'+link_overlay+'\n'
                     if enabled else f'org $308000\nincsrc "{helper}"\n'))
     result = subprocess.run(['asar', '-I'+str(ROOT), '--no-title-check', '--fix-checksum=off',
                              '--symbols=wla', str(asm), str(image)], capture_output=True, text=True)
@@ -114,14 +116,17 @@ def setup(f, room=0x90, indoor=1, crystal=0):
     f.put(0x7EC2FE,0x29); f.put(0x7EC2FF,0x52)
 
 
-def buffer_expected(blob, selected):
+def buffer_expected(blob, selected, link_rows=None):
     expected=bytearray((i*17+43) & 255 for i in range(8192))
     if selected:
         for row,dst in enumerate(ROWS): expected[dst:dst+64]=blob[row*64:(row+1)*64]
+        if link_rows is not None:
+            expected[0x1800:0x1980]=link_rows[0]
+            expected[0x1A00:0x1B80]=link_rows[1]
     return expected
 
 
-def check(lib, rom, labels, blob):
+def check(lib, rom, labels, blob, link_rows=None):
     cases=[]
     for room in list(range(0x128))+[0x190,0x1A0]:
         f=GraphicsFixture(lib,rom,labels)
@@ -154,16 +159,19 @@ def check(lib, rom, labels, blob):
                 assert result==0xA75D and f.cpu.c, 'post-native CPU state changed'
                 if name=='D8Farore_LoadSet':
                     assert f.calls==['convert']
-                    assert f.ram[0x10000:0x12000]==buffer_expected(blob,selected)
+                    assert f.ram[0x10000:0x12000]==buffer_expected(blob,selected,link_rows)
                     assert not f.dma
                 else:
                     assert f.calls==['full_load']
                     expected=bytearray((i*7+31)&255 for i in range(65536))
                     if selected:
                         for row,dst in enumerate(ROWS):expected[0xA000+dst:0xA000+dst+64]=blob[row*64:(row+1)*64]
+                        if link_rows is not None:
+                            expected[0xB800:0xB980]=link_rows[0]
+                            expected[0xBA00:0xBB80]=link_rows[1]
                     assert f.vram==expected, 'VRAM write outside selected rows or wrong bytes'
-                    assert len(f.dma)==(20 if selected else 0)
-                    assert all(size==64 for _,_,size in f.dma)
+                    assert len(f.dma)==(22 if selected else 0)
+                    assert [size for _,_,size in f.dma]==([64]*20+[384,384] if selected else [])
                 assert [f.get(a) for a in (0x412,0xAB1,0x7EC2FE,0x7EC2FF)]==[9,10,0x29,0x52]
                 allowed=set(range(0x100,0x200))
                 assert all((addr&0xFFFFFF) in allowed or 0x7F1000<=addr<0x7F2000 or addr in (0xA0,0xA1,0x1B,0x40C,0x7EF37A,0x13,0x412,0xAB1,0x7EC2FE,0x7EC2FF) for addr,_ in f.writes)
@@ -180,7 +188,7 @@ def check(lib, rom, labels, blob):
         f=GraphicsFixture(lib,rom,labels)
         try:
             setup(f);f.put(0x9B,hdma);call(f,'D8Farore_OverlayVram')
-            assert len(f.dma)==(0 if hdma&1 else 20)
+            assert len(f.dma)==(0 if hdma&1 else 22)
             assert f.get(0x9B)==hdma
         finally:f.close()
     cases.append('HDMA0 refuses; unrelated channels remain owned by engine')
@@ -252,8 +260,16 @@ def main():
         for t in range(12):
             tile=side_blob[t*32:(t+1)*32]
             assert all(tile[16+k*2+1]==0 for k in range(8)), 'side-body tile bitplane 3 must be 0 (OBJ6 colors 1..7)'
+        link_r0=rom[pc(labels['FaroreSwap_LinkTilesRow0']):pc(labels['FaroreSwap_LinkTilesRow0'])+384]
+        link_r1=rom[pc(labels['FaroreSwap_LinkTilesRow1']):pc(labels['FaroreSwap_LinkTilesRow1'])+384]
+        assert len(link_r0)==384 and len(link_r1)==384 and any(link_r0) and any(link_r1)
+        for row_blob in (link_r0, link_r1):
+            for t in range(12):
+                tile=row_blob[t*32:(t+1)*32]
+                assert all(tile[16+k*2+1]==0 for k in range(8)), 'parked link tile bitplane 3 must be 0 (OBJ6 colors 1..7)'
+        link_rows=(link_r0, link_r1)
         full_blob=blob+side_blob
-        cases=check(lib,rom,labels,full_blob)
+        cases=check(lib,rom,labels,full_blob,link_rows)
         size=labels['D8Farore_GraphicsEnd']-labels['D8Farore_GraphicsStart']
         support_size=labels['D8Farore_SupportEnd']-labels['D8Farore_GraphicsStart']
         assert support_size<=2048
@@ -264,7 +280,7 @@ def main():
         controls=[];source=(ROOT/'Sprites/NPCs/farore_d8_graphics.asm').read_text()
         for name,old,new in [('member96','CMP.w #$0096','CMP.w #$0097'),('row-destination','dw $5A80,$5B80','dw $5AA0,$5B80'),('side-row-destination','dw $5A60,$5B60','dw $5AA0,$5B60')]:
             mutant,mutlabels,_=assemble(p/name,1,source.replace(old,new,1))
-            try:check(lib,mutant,mutlabels,full_blob)
+            try:check(lib,mutant,mutlabels,full_blob,link_rows)
             except AssertionError:controls.append(name)
             else:raise AssertionError('mutation not detected: '+name)
     result={'status':'PASS','source_sha256':hashlib.sha256(source.encode()).hexdigest(),'blob_sha256':hashlib.sha256(blob).hexdigest(),'slot_bytes':support_size,'graphics_bytes':size,'slot_capacity':2048,'checks':cases,'mutation_controls':controls,'scope':'compiled CPU, stubbed native load, emulated DMA registers; no native PPU/render or whole-game build'}

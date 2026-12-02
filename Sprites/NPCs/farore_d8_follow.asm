@@ -133,7 +133,7 @@ D8Farore_Follow:
     JMP .done
 
   .follow_check_idle
-  LDA.b $5D : BEQ + : JMP .hold : +   ; hold natural facing pose during special Link states/pit fall
+  LDA.b $5D : ORA.b $5B : BEQ + : JMP .hold : + ; hold safe idle pose during pit pull/fall or special Link state
   LDA.l $7EF3CC : BEQ + : JMP .catchup_check : + ; defensive guard: never touch ring if vanilla follower active
   LDA.w SprMiscA,X : BNE .trail_active
     JMP .catchup_check
@@ -224,16 +224,29 @@ D8Farore_Follow:
   LDA.w $1A00,Y : STA.b $0A
   LDA.w $1A14,Y : STA.b $0B
 
-  ; Pit-only safety probe at center foot (Tx+8, Ty+16) on Tfloor so Farore never
-  ; steps onto a freshly crumbled pit ($20), while trusting Link's recorded
-  ; walkable stairs, doorways, bridges, and wall-adjacent tiles.
+  ; Pit-only safety probe at lower foot (Tx+8, Ty+16) AND mid-foot (Tx+8, Ty+12)
+  ; on Tfloor so Farore never steps onto or overhangs a vanilla pit ($20) or a
+  ; ForcedDropPit ($E3, e.g. Room $A6's NW top-left boss drop hole), while keeping
+  ; 16px bridges and doorways walkable.
   REP #$20
   LDA.b $08 : CLC : ADC.w #$0008 : STA.b $02
   LDA.b $0A : CLC : ADC.w #$0010 : STA.b $00
   SEP #$20
   LDA $02,S : LSR #2 : AND.b #$03     ; Tfloor
   PHX : JSL Sprite_GetTileAttr : PLX
-  LDA.w $0FA5 : CMP.b #$20 : BNE .trail_commit
+  LDA.w $0FA5
+  CMP.b #$20 : BEQ .trail_pit_blocked
+  CMP.b #$E3 : BEQ .trail_pit_blocked
+  REP #$20
+  LDA.b $08 : CLC : ADC.w #$0008 : STA.b $02
+  LDA.b $0A : CLC : ADC.w #$000C : STA.b $00
+  SEP #$20
+  LDA $02,S : LSR #2 : AND.b #$03     ; Tfloor
+  PHX : JSL Sprite_GetTileAttr : PLX
+  LDA.w $0FA5
+  CMP.b #$20 : BEQ .trail_pit_blocked
+  CMP.b #$E3 : BNE .trail_commit
+.trail_pit_blocked
     PLY : PLA
     JSR D8Farore_ApplyIdlePose
     JMP .stuck_tick
@@ -836,8 +849,31 @@ D8Farore_JoinBehind:
   RTS
 }
 
+; Called from D8Farore_Frame .wait during non-settled submodules ($11 != 0).
+; On intra-room quadrant door scrolls ($10==$07, $11==$01 Module07_01_IntraroomTransition,
+; e.g. $91 SW->SE or $A6 SW->NW) while actively following (not holding a plate,
+; not L-swapped), hide Farore cleanly inside the doorway so she never freezes on
+; the old side and immediately rejoins behind Link on the first settled frame in
+; the new quadrant. Pit holewarp fades ($11==$06/$07/$08 in $A6) keep her visibly
+; waiting at the safe edge of the hole until $A0 changes to $0096.
+D8Farore_OnTransitionWait:
+{
+  PHP : PHB : PEA $0000 : PLB : PLB
+  SEP #$30
+  LDA.b $10 : CMP.b #$07 : BNE .done
+  LDA.b $11 : CMP.b #$01 : BNE .done
+  LDA.l D8Farore_HoldActive : BNE .done
+  LDA.l $7F5F6F : BNE .done           ; FaroreSwap_Active: keep Parked Link at saved spot
+    STZ.w SprMiscB,X
+    STZ.w SprMiscA,X
+    LDA.b #$00 : STA.l D8Farore_StuckTimer
+.done
+  PLB : PLP : RTL
+}
+
 ; Mirror Playable Farore's live facing ($2F) into D8Farore_LastDir while L-swapped
 ; and arm D8Farore_Reserved + clear SprMiscA so conversion back to companion is seamless.
+; Preserves Parked Link pose ($10..$13) in SprGfx,X (defaulting to $11 Down if unset).
 D8Farore_SyncFromPlayable:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
@@ -847,6 +883,12 @@ D8Farore_SyncFromPlayable:
   STA.w SprMiscC,X
   STZ.w SprMiscA,X
   STZ.w SprHeight,X
+  STZ.w SprFrame,X
+  LDA.w SprGfx,X : CMP.b #$10 : BCC .default_link_pose
+  CMP.b #$14 : BCC .pose_ok
+.default_link_pose
+  LDA.b #$11 : STA.w SprGfx,X         ; Parked Link Down Idle fallback
+.pose_ok
   LDA.b #$01 : STA.l D8Farore_Reserved
   PLB : PLP : RTL
 }
@@ -894,11 +936,14 @@ D8Farore_Draw:
 {
   PHP : PHB : PEA $0000 : PLB : PLB
   SEP #$30
+  JSL D8Farore_IsMember : BCC .done
   JSL D8Farore_HideInBossArena : BCS .done
   JSL Sprite_PrepOamCoord : BCS .done
   JSL Sprite_OAM_AllocateDeferToPlayer
 
-  LDA.w SprGfx,X : CLC : ADC.w SprFrame,X : AND.b #$0F : STA.b $06
+  LDA.w SprGfx,X : CLC : ADC.w SprFrame,X
+  CMP.b #$14 : BCC + : LDA.b #$00 : +
+  STA.b $06
   LDA.b $05 : AND.b #$30 : STA.b $07  ; layer-matched OAM priority ($20 floor 0 / $10 floor 1)
 
   PHX : PHY
@@ -1030,16 +1075,17 @@ D8Farore_JoinDx:
 D8Farore_JoinDy:
   dw  24,  16,  24,  24,  32,  16,   0,   0 ; Link facing Up    ($2F=0)
   dw -24, -16, -24, -24, -32, -16,   0,   0 ; Link facing Down  ($2F=2)
-  dw   0,   0, -16,  16,   0, -16, -16,  16 ; Link facing Left  ($2F=4)
-  dw   0,   0, -16,  16,   0, -16, -16,  16 ; Link facing Right ($2F=6)
+  dw   0,   0, -16,  16,   0, -16, -24,  24 ; Link facing Left  ($2F=4, +-24px clears 24px sprite height)
+  dw   0,   0, -16,  16,   0, -16, -24,  24 ; Link facing Right ($2F=6, +-24px clears 24px sprite height)
 
-; 16-entry D8 Farore OAM pose tables:
+; 20-entry D8 Farore ($00..$0F) + Parked Idle Link ($10..$13) OAM pose tables:
 ;   Slot 2 ($5800..$5BFF):
 ;     $A8=FrontHead, $AA=FrontStand, $AC=BackStand,
 ;     $80=SideHead(L, v8), $82=FrontStep, $84=BackHead, $A0=BackStep,
 ;     $A6=SideStand(L, v8 MC7), $AE=SideStrideA(L, v8 MC7)
 ;   Slot 3 ($5C00..$5FFF):
 ;     $E8=SideStrideB(L, v8 MC7)
+;     $C0/$C2=LinkDown Head/Body, $C4/$C6=LinkUp Head/Body, $C8/$CA=LinkSide(R) Head/Body
 ; Props omit priority bits ($0D = OBJ6+Page1, $4D = H-flip+OBJ6+Page1);
 ; D8Farore_Draw ORs ($05 & #$30) for layer-accurate priority.
 D8Farore_HeadChr:
@@ -1048,6 +1094,7 @@ D8Farore_HeadChr:
   db $80, $80, $80 ; $06-$08 Left (Idle, WalkA, WalkB)
   db $80, $80, $80 ; $09-$0B Right(Idle, WalkA, WalkB)
   db $A8, $84, $80, $80 ; $0C-$0F Sit/Hold (D, U, L, R)
+  db $C4, $C0, $C8, $C8 ; $10-$13 Parked Link Idle (U, D, L, R)
 
 D8Farore_HeadProp:
   db $0D, $0D, $0D
@@ -1055,12 +1102,14 @@ D8Farore_HeadProp:
   db $0D, $0D, $0D
   db $4D, $4D, $4D
   db $0D, $0D, $0D, $4D
+  db $0D, $0D, $4D, $0D ; Link Side tiles face Right ($0D), H-flipped ($4D) for Left
 
 D8Farore_HeadDx:
   db  0,  0,  0
   db  0,  0,  0
   db  0,  0,  0
   db  0,  0,  0
+  db  0,  0,  0,  0
   db  0,  0,  0,  0
 
 D8Farore_HeadDy:
@@ -1069,6 +1118,7 @@ D8Farore_HeadDy:
   db -1,  0,  0
   db -1,  0,  0
   db  1,  1,  1,  1
+  db  0,  0,  0,  0 ; Exact LinkOAM idle head Y+0
 
 D8Farore_BodyChr:
   db $AA, $82, $82 ; $00-$02 Down (Stand, StepR, StepL)
@@ -1076,6 +1126,7 @@ D8Farore_BodyChr:
   db $A6, $AE, $E8 ; $06-$08 Left (SideStand, SideStrideA, SideStrideB)
   db $A6, $AE, $E8 ; $09-$0B Right(SideStand, SideStrideA, SideStrideB)
   db $AA, $AC, $A6, $A6 ; $0C-$0F Sit/Hold (D, U, L, R)
+  db $C6, $C2, $CA, $CA ; $10-$13 Parked Link Idle (U, D, L, R)
 
 D8Farore_BodyProp:
   db $0D, $0D, $4D ; $00-$02 Down (Stand, StepR, StepL H-flip)
@@ -1083,12 +1134,14 @@ D8Farore_BodyProp:
   db $0D, $0D, $0D ; $06-$08 Left (unflipped facing Left)
   db $4D, $4D, $4D ; $09-$0B Right(H-flipped facing Right)
   db $0D, $0D, $0D, $4D ; $0C-$0F Sit/Hold (D, U, L unflipped, R H-flipped)
+  db $0D, $0D, $4D, $0D ; $10-$13 Parked Link (U, D, R unflipped, L H-flipped)
 
 D8Farore_BodyDx:
   db  0,  0,  0
   db  0,  0,  0
   db  0,  0,  0
   db  0,  0,  0
+  db  0,  0,  0,  0
   db  0,  0,  0,  0
 
 D8Farore_BodyDy:
@@ -1097,6 +1150,7 @@ D8Farore_BodyDy:
   db 11, 11, 11
   db 11, 11, 11
   db 12, 12, 12, 12
+  db  8,  8,  8,  8 ; Exact LinkOAM idle body Y+8 (boots align with $6C shadow at Y+17)
 
 ; 3 x 16x16 (384 B, 6 x 64 B rows) v8 MC7 side-profile body tiles facing Left,
 ; quantized from Masks/gfx/farore_link.4bpp (v8 MC15 -> colors 1..7, plane 3 = 0)

@@ -50,6 +50,11 @@ UpdateFarorePalette:
     TYX : STA.l $7EC6B2, X
     DEY : DEY : BPL .sword_loop
   SEP #$20
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  LDA.l FaroreSwap_Active : BEQ .no_parked_pal
+    JSL FaroreSwap_ApplyParkedLinkPalette
+  .no_parked_pal
+endif
   INC.b $15
   REP #$10 : PLY : PLX : PLD : PLP
   RTL
@@ -252,14 +257,30 @@ FaroreSwap_SwapActorPositions:
 ; Requires DBR=$00, M/X=8. Out: C=1 swapped, C=0 kept unchanged.
 FaroreSwap_Toggle:
 {
-  LDA.w !CurrentMask : CMP.b #!FaroreSwap_MaskId : BEQ .to_link
+  LDA.w !CurrentMask : CMP.b #!FaroreSwap_MaskId : BNE .enter_farore
+    BRL .to_link
+.enter_farore
 
   ; --- Enter Playable Farore ($0A) ---
   STA.l FaroreSwap_SavedMask
   LDA.b !LinkGraphics : STA.l FaroreSwap_SavedGfx
 
   JSR FaroreSwap_FindPartnerSlot : BCC .no_slot_enter
+    LDA.w SprMiscB, Y : BEQ .swap_pos
+      ; Preserve Link's facing ($2F: 0=U, 2=D, 4=L, 6=R) as Parked Link pose ($10..$13)
+      ; on the companion slot so Link remains visibly standing idle at his saved spot.
+      LDA.b $2F : AND.b #$06 : LSR A : ORA.b #$10 : STA.w SprGfx, Y
+      LDA.b #$00 : STA.w SprFrame, Y
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+      ; Adopt Companion Farore's facing for Playable Farore (zero turn pop).
+      LDA.l D8Farore_LastDir : AND.b #$03 : ASL A : STA.b $2F
+endif
+  .swap_pos
     JSL FaroreSwap_SwapActorPositions
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+    LDA.w SprMiscB, Y : BEQ .apply_farore
+      PHX : TYX : JSL D8Farore_SyncRenderState : PLX
+endif
     BRA .apply_farore
 .no_slot_enter
   LDA.b $22 : STA.l FaroreSwap_AnchorX
@@ -296,13 +317,30 @@ FaroreSwap_RestoreLink:
 {
   LDA.l FaroreSwap_Active : BEQ .apply_reset
   JSR FaroreSwap_FindPartnerSlot : BCC .apply_reset
+    ; Capture Parked Link's saved facing ($10..$13 in SprGfx,Y) before
+    ; D8Farore_CheckPlateAutoLatch overwrites SprGfx,Y with Farore's pose.
+    LDA.w SprMiscB, Y : BEQ .use_cur_dir
+    LDA.w SprGfx, Y : CMP.b #$10 : BCC .use_cur_dir
+    CMP.b #$14 : BCS .use_cur_dir
+      AND.b #$03 : ASL A
+      BRA .have_link_dir
+  .use_cur_dir
+    LDA.b $2F
+  .have_link_dir
+    PHA
     JSL FaroreSwap_SwapActorPositions
 if !ENABLE_D8_FARORE_GRAPHICS == 1
-    LDA.w SprMiscB, Y : BEQ .apply_reset
+    LDA.w SprMiscB, Y : BEQ .pop_dir
       JSL D8Farore_CheckPlateAutoLatch
 endif
+  .pop_dir
+    PLA : STA.b $2F
+    LDA.b #$00 : STA.w SprFrame, Y
 .apply_reset
   LDA.b #$00 : STA.l FaroreSwap_Active
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+  JSL FaroreSwap_RestoreFaroreAuxPalette
+endif
   JSL ResetToLinkGraphics
   JSL Palette_ArmorAndGloves
   RTL
@@ -368,5 +406,169 @@ FaroreSwap_FrameTick:
   PLB : PLP
   RTL
 }
+
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+; ==============================================================================
+; Parked Idle Link Sprite Support (Bank $61, Slot 3 CHR $C0..$CB / $D0..$DB)
+; ==============================================================================
+; While Playable Farore (!CurrentMask == #$0A) is active in a D8 partner room,
+; Link's dynamic OBJ Page 0 VRAM ($4000..$43FF) holds farore_link.4bpp and SP-7
+; holds FaroreLinkPalette. To keep Link visibly standing idle at his saved spot
+; with zero runtime NMI DMA and zero pot bleed, D8 rooms statically overlay 6 x
+; 16x16 7-color (plane 3 == 0) Minish Cap Link idle blocks into unused Slot 3
+; VRAM ($5C00..$5CBF / $5D00..$5DBF: $C0/$C2 Down, $C4/$C6 Up, $C8/$CA Side),
+; and sync SP-6 colors 1..7 ($7EC4C2/$7EC6C2, exclusively owned by D8 Farore
+; Aux2[3] while swapped) to Link's current mail ($7EF35B: Green/Blue/Red).
+; ==============================================================================
+
+; Called by D8Farore_OverlayBuffer with M=16, X=16, DBR=$7F.
+; Copies Row0 (384 B -> $7F:1800 = VRAM $5C00) and Row1 (384 B -> $7F:1A00 = $5D00).
+FaroreSwap_OverlayLinkBuffer:
+{
+  LDX.w #$017E
+.loop
+  LDA.l FaroreSwap_LinkTilesRow0, X : STA.w $1800, X
+  LDA.l FaroreSwap_LinkTilesRow1, X : STA.w $1A00, X
+  DEX : DEX : BPL .loop
+  RTL
+}
+
+; Called by D8Farore_OverlayVram with M=16, X=16 under forced blank & HDMA0 clear
+; ($2115=$80, $4300=$1801 already configured).
+FaroreSwap_OverlayLinkVram:
+{
+  SEP #$20
+  LDA.b #FaroreSwap_LinkTilesRow0>>16 : STA.l $004304
+  REP #$20
+  LDA.w #$5C00 : STA.l $002116
+  LDA.w #FaroreSwap_LinkTilesRow0 : STA.l $004302
+  LDA.w #$0180 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+  REP #$20
+  LDA.w #$5D00 : STA.l $002116
+  LDA.w #FaroreSwap_LinkTilesRow1 : STA.l $004302
+  LDA.w #$0180 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+  REP #$20
+  RTL
+}
+
+; Writes Link's mail-matched 7 colors to SP-6 colors 1..7 (aux $7EC4C2 + live $7EC6C2)
+; in D8 partner rooms. Never touches SP-6 colors 8..15 (dungeon pots/switches).
+; Safe from any M/X/DBR/D; preserves A/X/Y/P.
+FaroreSwap_ApplyParkedLinkPalette:
+{
+  PHP : REP #$30 : PHA : PHX
+  JSL D8Farore_IsMember : BCC .done
+  ; Base colors 1..5: White, Blond Hair/Trim, Brown Boots/Belt, Link Peach Skin, Outline
+  LDX.w #$0008
+.base_loop
+  LDA.l FaroreSwap_ParkedLinkBasePal, X
+  STA.l $7EC4C2, X : STA.l $7EC6C2, X
+  DEX : DEX : BPL .base_loop
+  ; Mail tunic bright/dark colors 6..7 from SRAM Armor ($7EF35B: 0=Green, 1=Blue, 2=Red)
+  SEP #$20
+  LDA.l $7EF35B : CMP.b #$03 : BCC + : LDA.b #$00 : +
+  ASL A : ASL A
+  REP #$20
+  AND.w #$00FF : TAX
+  LDA.l FaroreSwap_ParkedLinkMailPal, X
+  STA.l $7EC4CC : STA.l $7EC6CC
+  LDA.l FaroreSwap_ParkedLinkMailPal+2, X
+  STA.l $7EC4CE : STA.l $7EC6CE
+  SEP #$20
+  LDA.l $7E0015 : INC A : STA.l $7E0015
+.done
+  REP #$30 : PLX : PLA : PLP
+  RTL
+}
+
+; Restores Companion Farore's exact Aux2[3] ($1BD50A) colors 1..7 to SP-6 aux + live.
+; Safe from any M/X/DBR/D; preserves A/X/Y/P.
+FaroreSwap_RestoreFaroreAuxPalette:
+{
+  PHP : REP #$30 : PHA : PHX
+  JSL D8Farore_IsMember : BCC .done
+  LDX.w #$000C
+.loop
+  LDA.l $1BD50A, X
+  STA.l $7EC4C2, X : STA.l $7EC6C2, X
+  DEX : DEX : BPL .loop
+  SEP #$20
+  LDA.l $7E0015 : INC A : STA.l $7E0015
+.done
+  REP #$30 : PLX : PLA : PLP
+  RTL
+}
+
+FaroreSwap_ParkedLinkBasePal:
+  ; Slots 1..5: White ($7FFF), Gold Hair ($237E), Brown Boots/Belt ($1571),
+  ; Link Peach Skin ($5F9F), Charcoal Outline ($14A5)
+  dw $7FFF, $237E, $1571, $5F9F, $14A5
+
+FaroreSwap_ParkedLinkMailPal:
+  ; Slots 6..7 per mail ($7EF35B): bright tunic, dark tunic
+  dw $0340, $0E06 ; 0 = Green Mail
+  dw $7E00, $4100 ; 1 = Blue Mail
+  dw $1CFF, $0014 ; 2 = Red Mail
+
+; 6 x 16x16 (768 B, 2 x 384 B contiguous rows) 7-color Minish Cap Link idle tiles
+; quantized from Bank $10 ($0040/$04C0 Down, $0080/$0840 Up, $0000/$0400 Side-Right),
+; plane 3 == 0 guaranteed (OBJ6 colors 1..7, zero pot bleed).
+FaroreSwap_LinkTilesRow0:
+  db $00, $00, $07, $03, $18, $0F, $30, $1F, $28, $1F, $70, $3F, $60, $7F, $A8, $BF
+  db $00, $00, $07, $00, $1F, $00, $3F, $00, $30, $00, $60, $00, $80, $00, $40, $00
+  db $00, $00, $E0, $C0, $18, $F0, $0C, $F8, $14, $F8, $0E, $FC, $26, $FE, $55, $DD
+  db $00, $00, $E0, $00, $F8, $00, $FC, $00, $0C, $00, $06, $00, $01, $00, $22, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $10, $00, $28, $18, $4F, $3F, $9F, $07
+  db $00, $00, $00, $00, $00, $00, $00, $00, $10, $00, $30, $00, $7F, $00, $FF, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $08, $00, $14, $18, $F2, $FC, $F9, $E0
+  db $00, $00, $00, $00, $00, $00, $00, $00, $08, $00, $0C, $00, $FE, $00, $FF, $00
+  db $00, $00, $04, $03, $08, $07, $10, $0F, $30, $1F, $30, $1F, $B8, $BF, $38, $3F
+  db $00, $00, $04, $00, $0B, $00, $1F, $00, $3F, $00, $3F, $00, $7F, $00, $FF, $00
+  db $00, $00, $08, $F8, $04, $FC, $02, $FE, $0C, $FA, $0C, $F8, $1D, $FD, $1C, $FC
+  db $00, $00, $00, $00, $E0, $00, $F8, $00, $FC, $00, $FC, $00, $FE, $00, $FF, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $10, $00, $28, $10, $4F, $3F
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $10, $00, $38, $00, $7F, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $08, $00, $14, $08, $F2, $FC
+  db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $08, $00, $1C, $00, $FE, $00
+  db $00, $00, $00, $07, $18, $1F, $30, $3F, $78, $7F, $78, $7F, $FF, $FF, $FF, $FF
+  db $00, $00, $07, $00, $1F, $00, $3F, $00, $7F, $00, $7F, $00, $FF, $00, $FE, $00
+  db $00, $00, $70, $F0, $04, $FC, $02, $FE, $91, $FF, $09, $EF, $26, $E6, $04, $C0
+  db $00, $00, $C0, $00, $C0, $00, $80, $00, $80, $00, $10, $00, $18, $00, $3C, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $1F, $0F, $1F, $0D, $1C, $0B, $3C, $1B
+  db $00, $00, $00, $00, $00, $00, $00, $00, $1F, $00, $1F, $00, $1F, $00, $37, $00
+  db $00, $00, $00, $00, $00, $00, $00, $00, $E0, $C0, $F0, $E0, $E8, $70, $E8, $70
+  db $00, $00, $00, $00, $00, $00, $00, $00, $E0, $00, $F0, $00, $E8, $00, $88, $00
+assert pc()-FaroreSwap_LinkTilesRow0 == $0180
+FaroreSwap_LinkTilesRow1:
+  db $B0, $BF, $53, $3F, $5E, $36, $5E, $32, $36, $00, $18, $08, $0C, $0C, $00, $00
+  db $40, $00, $40, $00, $49, $00, $45, $00, $3D, $00, $17, $00, $03, $00, $00, $00
+  db $95, $9D, $0A, $0C, $3A, $2C, $7A, $4C, $6C, $00, $18, $10, $30, $30, $00, $00
+  db $62, $00, $F2, $00, $D2, $00, $A2, $00, $BC, $00, $E8, $00, $C0, $00, $00, $00
+  db $D6, $5F, $72, $0F, $1C, $07, $3F, $18, $3E, $1C, $1C, $00, $00, $00, $00, $00
+  db $B8, $00, $7E, $00, $1F, $00, $27, $00, $22, $00, $1C, $00, $00, $00, $00, $00
+  db $6B, $FA, $4E, $F0, $38, $E0, $FC, $18, $7C, $38, $38, $00, $00, $00, $00, $00
+  db $1D, $00, $7E, $00, $F8, $00, $E4, $00, $44, $00, $38, $00, $00, $00, $00, $00
+  db $BC, $BF, $7E, $77, $5F, $37, $2F, $17, $1F, $03, $0F, $0B, $07, $05, $01, $00
+  db $7F, $00, $1F, $00, $4F, $00, $2F, $00, $1F, $00, $0F, $00, $07, $00, $01, $00
+  db $3D, $FD, $7E, $EE, $FA, $EC, $F4, $E8, $F8, $C0, $F0, $D0, $E0, $A0, $80, $00
+  db $FE, $00, $F8, $00, $F2, $00, $F4, $00, $F8, $00, $F0, $00, $E0, $00, $80, $00
+  db $9F, $07, $B7, $3F, $70, $0F, $3C, $17, $1F, $0E, $0E, $00, $00, $00, $00, $00
+  db $FF, $00, $D8, $00, $7F, $00, $2F, $00, $11, $00, $0E, $00, $00, $00, $00, $00
+  db $F2, $EC, $EC, $F8, $08, $F0, $3C, $E8, $F8, $70, $70, $00, $00, $00, $00, $00
+  db $FE, $00, $1C, $00, $F8, $00, $F4, $00, $88, $00, $70, $00, $00, $00, $00, $00
+  db $FF, $6F, $F1, $61, $E9, $48, $ED, $44, $47, $08, $05, $00, $00, $00, $00, $00
+  db $FE, $00, $FE, $00, $E7, $00, $EB, $00, $47, $00, $05, $00, $00, $00, $00, $00
+  db $9C, $C8, $5A, $C0, $5A, $C0, $44, $C0, $48, $C0, $70, $A0, $00, $00, $00, $00
+  db $34, $00, $2E, $00, $2E, $00, $3C, $00, $38, $00, $70, $00, $00, $00, $00, $00
+  db $34, $1B, $14, $08, $0C, $00, $07, $00, $03, $00, $00, $00, $00, $00, $00, $00
+  db $3F, $00, $1F, $00, $0F, $00, $07, $00, $03, $00, $00, $00, $00, $00, $00, $00
+  db $88, $70, $90, $60, $E0, $00, $F0, $E0, $F0, $E0, $E0, $00, $00, $00, $00, $00
+  db $F8, $00, $F0, $00, $E0, $00, $10, $00, $10, $00, $E0, $00, $00, $00, $00, $00
+assert pc()-FaroreSwap_LinkTilesRow1 == $0180
+endif
 
 assert pc() <= $620000, "Masks/farore_form.asm exceeded Bank $61"
