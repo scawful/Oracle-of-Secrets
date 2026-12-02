@@ -879,9 +879,9 @@ Manta_DiveTick_Long:
   LDA.l Manta_DiveT : BEQ .dash
     DEC A : STA.l Manta_DiveT
     LDA.l Manta_DiveDir : BMI .from_right
-      REP #$20 : LDA.w #$0018 : BRA .edge
+      REP #$20 : LDA.w #$0024 : BRA .edge ; 36: +5 Calm step -> 41 >= 40 (no frame-1 abort)
     .from_right
-      REP #$20 : LDA.w #$00E8
+      REP #$20 : LDA.w #$00DC             ; 220: -5 Calm step -> 215 < 216 (strictly in [34..222])
     .edge
     CLC : ADC.l Manta_OriginX : STA.l Manta_X+2
     LDA.l Manta_DiveY : STA.l Manta_Y+2
@@ -898,8 +898,8 @@ Manta_DiveTick_Long:
   LDA.l Manta_X+2 : CLC : ADC.b $00 : STA.l Manta_X+2
   LDA.l Manta_DiveY : STA.l Manta_Y+2
   LDA.l Manta_X+2 : SEC : SBC.l Manta_OriginX
-  CMP.w #$0010 : BCC .far_edge         ; (left of the arena wraps high)
-  CMP.w #$00F0 : BCS .far_edge
+  CMP.w #$0028 : BCC .far_edge         ; 40..216: even +-6 storm dash stops inside [34..221]
+  CMP.w #$00D8 : BCS .far_edge
   SEP #$20
   JSR Manta_DiveHitsLink
   BRA .out
