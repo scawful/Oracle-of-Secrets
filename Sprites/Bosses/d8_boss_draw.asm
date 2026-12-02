@@ -14,6 +14,12 @@
 !D8R5_BankThrow  = $7ED4FE ; bits 0..6: throw/no-reattach grace frames; bit 7: throw dir (0=+X, 1=-X)
 !D8R5_Reserved   = $7ED4FF
 !D8Fx_BehindCache = $7FA1C6 ; 1B: cached per-frame Manta_BehindId result (matches boss_fx.asm)
+!D8Fx_RegBPuffCnt = $7FA1C7 ; 1B: single-pass Region-B puff queue count (matches boss_fx.asm)
+!D8Fx_RegBPuffX   = $7FA1C8 ; 10B: queued screen X
+!D8Fx_RegBPuffY   = $7FA1D2 ; 10B: queued screen Y
+!D8Fx_RegBPuffT   = $7FA1DC ; 10B: queued OAM tile
+!D8Fx_RegBPuffP   = $7FA1E6 ; 10B: queued OAM props
+!D8Fx_RegBPuffE   = $7FA1F0 ; 10B: queued OAM ext ($02/$03)
 if not(defined("MPat_Tell"))
   !MPat_Tell = 2 ; matches d8_boss_ground.asm (included later in Oracle_main.asm)
 endif
@@ -345,9 +351,9 @@ Manta_UpdatePuffOrbitPositions:
     LDA.w Manta_PuffBaseY, Y : CLC : ADC.w Manta_PuffBob+1, X : STA.b $05
     TYA : ASL A : TAX
     REP #$20
-    LDA.b $04 : AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+    LDA.b $04 : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
     CLC : ADC.b $00 : STA.l Manta_PuffX, X
-    LDA.b $05 : AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+    LDA.b $05 : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
     CLC : ADC.b $02 : STA.l Manta_PuffY, X
     SEP #$20
     .pnext
@@ -361,9 +367,13 @@ Manta_UpdatePuffs:
 {
   LDA.l Manta_PuffMask+0 : ORA.l Manta_PuffMask+1 : BNE + : RTS : +
   JSR Manta_UpdatePuffOrbitPositions
-  ; Keep Gust Jar suction 60 Hz when inhaling; frame-split idle release sweep onto even frames.
+  ; Keep Gust Jar suction 60 Hz when inhaling; skip completely when idle (all PuffMode bit0 == 0).
   LDA.w !Manta_GustState : CMP.b #$01 : BEQ .run_gust
-  LDA.b $1A : LSR A : BCC .run_gust
+  REP #$20
+  LDA.l Manta_PuffMode+0 : ORA.l Manta_PuffMode+2 : ORA.l Manta_PuffMode+4
+  BIT.w #$0101
+  SEP #$20
+  BNE .run_gust
     RTS
   .run_gust
   PHX : PHY
@@ -603,11 +613,7 @@ Manta_AimReflectedOrb:
   STX.b $08 ; save orb byte index
   LDA.l Manta_OrbOwner, X : AND.b #$01 : TAX
   LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE .tgt_ok
-    TXA : EOR.b #$01 : TAX
-    STX.b $09
-    LDX.b $08
-    LDA.b $09 : STA.l Manta_OrbOwner, X
-    TAX
+    TXA : EOR.b #$01 : LDX.b $08 : STA.l Manta_OrbOwner, X : TAX
   .tgt_ok
   TXA : ASL A : TAX
   REP #$20
@@ -1113,12 +1119,13 @@ Manta_CheckBankThrow:
     STZ.b $27
     LDA.b #$20 : STA.w $012E           ; SFX2.$20 toss whoosh
     TYA : BMI .throw_left
-      LDA.b #$18 : STA.b $28
-      REP #$20 : LDA.b $22 : CLC : ADC.w #$0004 : STA.b $22 : SEP #$20
-      RTS
+      LDA.b #$18 : PHA : LDA.b #$04 : BRA .throw_x
     .throw_left
-    LDA.b #$E8 : STA.b $28
-    REP #$20 : LDA.b $22 : SEC : SBC.w #$0004 : STA.b $22 : SEP #$20
+      LDA.b #$E8 : PHA : LDA.b #$FC
+    .throw_x
+    REP #$20 : JSR Manta_DrawSext8
+    CLC : ADC.b $22 : STA.b $22 : SEP #$20
+    PLA : STA.b $28
     RTS
 
   .chk_air
@@ -1408,30 +1415,21 @@ Manta_PickPoseTile:
   LDA.b #!MPose_Hover : RTS
 }
 
-; Armor puffs draw at OBJ priority 1 (behind Link). One over Link waits for
-; the region-B pass after his OAM (Manta_DrawPuffsBehindLink): drawn here in
-; region A it would win the sprite-vs-sprite test over him and then lose to
-; the Mother's BG2 tiles, so her deck showed through his body (scawful
-; 2026-12-01: "little invisible sprite action over links head").
+; Armor puffs draw at OBJ priority 1 (behind Link). Single pass: puffs clear of Link
+; emit directly to Region A, while overlapping puffs clip and queue into
+; !D8Fx_RegBPuff* so Manta_DrawPuffsBehindLink can flush them into Region B
+; (drawn in region A over Link, they'd beat him on OBJ priority then lose to
+; the Mother's BG2 deck).
 Manta_DrawActivePuffs:
-  STZ.b $0B                            ; region A: puffs clear of Link
-; $0B bit 7 set = region-B pass: only puffs over Link, at most $0A of them.
+  LDA.b #$00 : STA.l !D8Fx_RegBPuffCnt
 ; Scales density by remaining Manta_PuffMask bits + smoothly condenses on !MState_Recover.
 Manta_DrawPuffsPass:
 {
   LDA.l Manta_PuffMask+0 : ORA.l Manta_PuffMask+1 : BNE + : RTS : +
   PHX : PHY
-  ; $0B preserves bit 7 ($00=Region A, $80=Region B); bits 0..1 = near_owner, bit 2 = pull_any.
-  LDA.b $0B : AND.b #$80 : STA.b $0B
-  LDA.l Manta_PuffMode+0 : ORA.l Manta_PuffMode+1 : ORA.l Manta_PuffMode+2
-  ORA.l Manta_PuffMode+3 : ORA.l Manta_PuffMode+4 : ORA.l Manta_PuffMode+5
-  AND.b #$01 : BEQ + : LDA.b #$04 : TSB.b $0B : +
+  STZ.b $0B                            ; bits 0..1 = near_owner (Mother=$01, Gale=$02)
   LDX.b #$00 : JSR .chk_near_owner
   LDX.b #$01 : JSR .chk_near_owner
-  BIT.b $0B : BPL +
-    LDA.b $0B : AND.b #$07 : BNE +
-      PLY : PLX : RTS                  ; Region-B fast-exit when no puff can overlap Link
-  +
 
   ; Pass 1: tracked puffs 0..5 (priority in Region B & Region A so active puffs never drop).
   LDY.b #$00
@@ -1449,16 +1447,11 @@ Manta_DrawPuffsPass:
       LDA.b #!MProp_Strike
       .pulled_p
       STA.b $0C
-      TYA : ASL A : TAX
-      JSR Manta_PuffNearLink
-      JSR .emit_checked
+      BRA .emit_puff_near
       .next_tr
       BRL .next
     .not_pulled
     LDX.b $0E
-    LDA.w Manta_PuffSlotBit, X : AND.b $0B : BNE +
-      BIT.b $0B : BMI .next_tr          ; Region B & far unpulled puff: skip completely
-    +
     ; Condensation on !MState_Recover (first 16f: Timer 30..23 flickering wisp, 22..15 thickening).
     LDA.l Manta_State, X : CMP.b #!MState_Recover : BNE .norm_tile
       LDA.l Manta_Timer, X : CMP.b #23 : BCS .next_tr
@@ -1476,19 +1469,20 @@ Manta_DrawPuffsPass:
     .prop_ok
     STA.b $0C
 
+    LDX.b $0E
+    LDA.w Manta_PuffSlotBit, X : AND.b $0B : BEQ .emit_far
+      .emit_puff_near
+      TYA : ASL A : TAX
+      JSR Manta_PuffNearLink
+      JSR .emit_checked
+      BRA .next
+    .emit_far
     TYA : ASL A : TAX
     REP #$20
     LDA.l Manta_PuffX, X : STA.b $00
     LDA.l Manta_PuffY, X : STA.b $02
     SEP #$20
-    LDX.b $0E
-    LDA.w Manta_PuffSlotBit, X : AND.b $0B : BNE .near_chk
-      CLC                               ; Region A & far: skip Manta_PointNearLink
-      BRA .do_emit
-    .near_chk
-    JSR Manta_PointNearLink
-    .do_emit
-    JSR .emit_checked
+    JSR Manta_EmitWorld16
     .next
     INY : CPY.b #$06 : BCS + : BRL .loop : +
 
@@ -1497,9 +1491,6 @@ Manta_DrawPuffsPass:
   LDY.b #$00
   .oloop
     TYX
-    LDA.w Manta_PuffSlotBit, X : AND.b $0B : BNE +
-      BIT.b $0B : BMI .onext_tr         ; Region B & far owner: skip Pass 2 completely
-    +
     LDA.l Manta_State, X : CMP.b #!MState_Dead : BEQ .onext_tr
     LDA.l Manta_PuffMask, X : BNE + : .onext_tr : BRL .onext : +
     PHY : AND.b #$07 : TAX : LDA.w Manta_PuffCountTab, X : STA.b $0F : PLY
@@ -1515,10 +1506,7 @@ Manta_DrawPuffsPass:
       .two_puffs
       ; 2/3 puffs (or early Recover wisp): 1 thinning center wisp
       LDA.b #!MTile_PuffPull : STA.b $08
-      LDA.b $1A : AND.b #$04 : BEQ + : LDA.b #!MProp_Gale|$40 : BRA .w2_p : +
-      LDA.b #!MProp_Gale
-      .w2_p
-      STA.b $0C
+      LDA.b $1A : AND.b #$04 : ASL #4 : ORA.b #!MProp_Gale : STA.b $0C
       STZ.b $04 : STZ.b $05
       JSR .emit_owner_off
       BRA .onext
@@ -1528,16 +1516,12 @@ Manta_DrawPuffsPass:
     .dt_ok
     STA.b $08
     LDA.b $1A : LSR #3 : AND.b #$03 : STA.b $0E
-    LDA.b $1A : AND.b #$10 : BEQ + : LDA.b #!MProp_Gale|$40 : BRA .cp_ok : + : LDA.b #!MProp_Gale
-    .cp_ok
-    STA.b $0C
+    LDA.b $1A : AND.b #$10 : ASL #2 : ORA.b #!MProp_Gale : STA.b $0C
     LDX.b $0E
     LDA.w Manta_DomeCrownDX, X : STA.b $04
     LDA.w Manta_DomeCrownDY, X : STA.b $05
     JSR .emit_owner_off
-    LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #!MProp_Gale|$C0 : BRA .bp_ok : + : LDA.b #!MProp_Gale|$80
-    .bp_ok
-    STA.b $0C
+    LDA.b $1A : AND.b #$08 : ASL #3 : ORA.b #!MProp_Gale|$80 : STA.b $0C
     LDX.b $0E
     LDA.w Manta_DomeBillowDX, X : STA.b $04
     LDA.w Manta_DomeBillowDY, X : STA.b $05
@@ -1575,26 +1559,32 @@ Manta_DrawPuffsPass:
   LDA.w Manta_FaceOffY, X : CLC : ADC.b $05 : STA.b $05
   TYA : ASL A : TAX
   REP #$20
-  LDA.b $04 : AND.w #$00FF : BIT.w #$0080 : BEQ + : ORA.w #$FF00 : +
+  LDA.b $04 : JSR Manta_DrawSext8
   CLC : ADC.l Manta_X, X : STA.b $00
   LDA.b $05 : AND.w #$00FF : ORA.w #$FF00 ; face_Y + dome DY is always negative (-24..-8)
   CLC : ADC.l Manta_Y, X : STA.b $02
   SEP #$20
   .emit_world
   TYX
-  LDA.w Manta_PuffSlotBit, X : AND.b $0B : BNE .owner_near_pt
-    CLC : BRA .emit_checked             ; Region A & far owner: skip Manta_PointNearLink
-  .owner_near_pt
+  LDA.w Manta_PuffSlotBit, X : AND.b $0B : BEQ .emit_reg_a
   JSR Manta_PointNearLink
   .emit_checked
-  LDA.b #$00 : ROR A                   ; $80 = over Link
-  EOR.b $0B : BMI .skip_emit           ; the other pass draws it
-  BIT.b $0B : BPL +
-    LDA.b $0D : CMP.b $0A : BCS .skip_emit ; region B used up: hidden behind him
-  +
-  JSR Manta_EmitWorld16
-  .skip_emit
-  RTS
+  BCC .emit_reg_a
+    JSR Manta_WorldToScreen
+    LDA.l !D8Fx_RegBPuffCnt : CMP.b #$0A : BCS .skip_emit
+    TAX
+    LDA.b #$02 : STA.b $09
+    JSR Manta_ClipAndExt : BCC .skip_emit
+    STA.l !D8Fx_RegBPuffE, X
+    LDA.b $04 : STA.l !D8Fx_RegBPuffX, X
+    LDA.b $06 : STA.l !D8Fx_RegBPuffY, X
+    LDA.b $08 : STA.l !D8Fx_RegBPuffT, X
+    LDA.b $0C : STA.l !D8Fx_RegBPuffP, X
+    INX : TXA : STA.l !D8Fx_RegBPuffCnt
+    .skip_emit
+    RTS
+  .emit_reg_a
+  JMP Manta_EmitWorld16
 }
 
 ; X = puff index * 2. Carry set = puff overlaps Link's body/reach. Also loads $00/$02.
@@ -1617,18 +1607,26 @@ Manta_PointNearLink:
   SEP #$20 : CLC : RTS
 }
 
-; A = region-B slots left after the carrier. Draws the armor puffs over Link
-; there (after his OAM, so he stays in front) and hides the slots it took but
-; did not fill. M=8 X=8.
+; A = region-B slots left after the carrier. Flushes queued puffs over Link
+; directly into Region B without re-running Manta_DrawPuffsPass. M=8 X=8.
 Manta_DrawPuffsBehindLink:
 {
-  STA.b $0A : BEQ .out
+  BEQ .out
+  STA.b $0A
+  LDA.l !D8Fx_RegBPuffCnt : BEQ .out
+  CMP.b $0A : BCC + : LDA.b $0A : +
+  STA.b $0A                            ; $0A = min(queue_cnt, avail)
   ASL #2
   JSL $0DBA84|$800000                  ; SpriteDraw_AllocateOAMFromRegionB
-  STZ.b $0D
-  LDA.b #$80 : STA.b $0B
-  JSR Manta_DrawPuffsPass
-  LDA.b $0A : JSR Manta_HideTailOam
+  LDX.b $0A : DEX
+  .flush
+    TXA : TAY : LDA.l !D8Fx_RegBPuffE, X : STA.b ($92), Y
+    TXA : ASL #2 : TAY
+    LDA.l !D8Fx_RegBPuffX, X : STA.b ($90), Y : INY
+    LDA.l !D8Fx_RegBPuffY, X : STA.b ($90), Y : INY
+    LDA.l !D8Fx_RegBPuffT, X : STA.b ($90), Y : INY
+    LDA.l !D8Fx_RegBPuffP, X : STA.b ($90), Y
+    DEX : BPL .flush
   .out
   RTS
 }
@@ -1704,13 +1702,20 @@ Manta_DrawActiveDrafts:
   RTS
 }
 
-; $00/$02 = world center (16b), $08 = tile, $0C = props. M=8 in/out, preserves Y.
-Manta_EmitWorld16:
+; $00/$02 = world center (16b) -> $04/$06 = screen top-left (16b). M=8 in/out, preserves X/Y.
+Manta_WorldToScreen:
 {
   REP #$20
   LDA.b $00 : SEC : SBC.w #8 : SEC : SBC.b $E2 : STA.b $04
   LDA.b $02 : SEC : SBC.w #8 : SEC : SBC.b $E8 : STA.b $06
   SEP #$20
+  RTS
+}
+
+; $00/$02 = world center (16b), $08 = tile, $0C = props. M=8 in/out, preserves Y.
+Manta_EmitWorld16:
+{
+  JSR Manta_WorldToScreen
   PHY : JSR Manta_EmitOam16 : PLY
   RTS
 }
@@ -1737,6 +1742,21 @@ Manta_DrawSanctuaryUnderLink:
   RTS
 }
 
+; Viewport clip ($04/$06 = screen pos, $09 = size bit). Out: Carry set + A = ext byte if visible. Preserves X/Y.
+Manta_ClipAndExt:
+{
+  REP #$20
+  LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .clip
+  LDA.b $04
+  CMP.w #$0100 : BCC .x_pos
+  CMP.w #$FFF1 : BCC .clip
+    SEP #$20 : LDA.b $09 : INC A : SEC : RTS
+  .x_pos
+    SEP #$20 : LDA.b $09 : SEC : RTS
+  .clip
+  SEP #$20 : CLC : RTS
+}
+
 ; Writes one 16x16 OAM sprite using $04,$05=screenX, $06,$07=screenY, $08=chr, $0C=props, $0D=slot.
 ; Increments $0D if slot < !Manta_OamSlots (32). Preserves X.
 Manta_EmitOamSized_Long:
@@ -1748,16 +1768,7 @@ Manta_EmitOam16:
 Manta_EmitOamSized:
 {
   LDA.b $0D : CMP.b #!Manta_OamSlots : BCC + : RTS : +
-  REP #$20
-  LDA.b $06 : CLC : ADC.w #$0010 : CMP.w #$0100 : BCS .clip
-  LDA.b $04
-  CMP.w #$0100 : BCC .x_pos
-  CMP.w #$FFF1 : BCC .clip
-    SEP #$20 : LDA.b $09 : INC A : BRA .x_ext
-  .x_pos
-    SEP #$20 : LDA.b $09
-  .x_ext
-  PHA
+  JSR Manta_ClipAndExt : BCS + : RTS : +
   LDY.b $0D
   STA.b ($92), Y
   TYA : ASL #2 : TAY
@@ -1765,11 +1776,7 @@ Manta_EmitOamSized:
   LDA.b $06 : STA.b ($90), Y : INY
   LDA.b $08 : STA.b ($90), Y : INY
   LDA.b $0C : STA.b ($90), Y
-  PLA
   INC.b $0D
-  RTS
-  .clip
-  SEP #$20
   RTS
 }
 
