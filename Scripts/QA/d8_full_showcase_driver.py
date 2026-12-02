@@ -80,6 +80,7 @@ ADDR_MENU_Y = 0x7E02B7
 ADDR_CURRENT_MASK = 0x7E02B2
 ADDR_GUST_STATE = 0x7E0273
 ADDR_SHUTTER = 0x7E0468
+ADDR_FLOOR_BANNER = 0x7E04A0
 ADDR_SWITCH_FLAG = 0x7E0642
 ADDR_BGSET1 = 0x7E0AA1
 ADDR_IRQ_THREAD = 0x7E012A
@@ -278,6 +279,7 @@ class ShowcaseContext:
         self.hp_refills = 0
         self.bgset1_baseline: int | None = None
         self.bgset1_drift_events: list[dict[str, Any]] = []
+        self.room96_floor_banner_events: list[dict[str, Any]] = []
         self.action_log: list[dict[str, Any]] = []
         self.keep_alive = False
 
@@ -328,9 +330,20 @@ class ShowcaseContext:
                 extra_wram["manta_ride"] = m["ride"]
                 extra_wram["manta_stance"] = m["stance"]
                 extra_wram["manta_withdraw"] = m["withdraw"]
-                # Track $7E0AA1 BGSET1 invariant in Room $96
+                # Track $7E0AA1 BGSET1 invariant and $7E04A0 floor-banner suppression in Room $96
                 bgset1 = self.s.r8(ADDR_BGSET1)
+                floor_banner = self.s.r8(ADDR_FLOOR_BANNER)
+                extra_wram["floor_banner_04a0"] = floor_banner
                 if m["blow_timer"] == 0 and m["sanctuary"] == 0:
+                    if floor_banner != 0:
+                        self.room96_floor_banner_events.append({
+                            "emu_frame": self.s.frame_count,
+                            "video_frame": self._video_frame(),
+                            "phase": self.s.phase,
+                            "floor_banner_04a0": floor_banner,
+                            "pit": self.s.last["pit"],
+                            "fell": m["fell"],
+                        })
                     if self.bgset1_baseline is None:
                         self.bgset1_baseline = bgset1
                     elif bgset1 != self.bgset1_baseline:
@@ -602,10 +615,10 @@ def room_fade_warp(ctx: ShowcaseContext, room: int, local_x: int, local_y: int,
         (0x7E00E2, "u16", cx),
         (0x7E00E6, "u16", cy),
         (0x7E00E8, "u16", cy),
-        (0x7E00A6, "u8", 0),
-        (0x7E00A7, "u8", 0),
+        (0x7E00A6, "u8", qy * 2),
+        (0x7E00A7, "u8", qx * 2),
         (0x7E00A9, "u8", qx),
-        (0x7E00AA, "u8", qy),
+        (0x7E00AA, "u8", qy * 2),
         (0x7E002F, "u8", facing),
         (0x7E00A2, "u8", room & 0xFF),
         (0x7E00A0, "u8", room & 0xFF),
@@ -677,11 +690,14 @@ def run_act1_walkup(ctx: ShowcaseContext) -> dict[str, Any]:
         "parallax_sky_bit": bool(ctx.s.r8(ADDR_ELEV_FLAGS) & 0x20),
     }
 
-    # L-swap into Playable Farore
+    # L-swap into Playable Farore (leaving parked idle Link + shadow standing behind!)
     ctx.tap("L", hold=4, settle=32)
     mask_pf = ctx.s.r8(ADDR_CURRENT_MASK)
     sd_runner.require(mask_pf == 0x0A, f"L-swap to Playable Farore failed: mask={mask_pf:#02x}")
-    ctx.milestone("walkup_playable_farore", "Playable Farore after L-swap in room $91")
+    # Step Playable Farore halfway toward the SE plate so BOTH Playable Farore and parked Link + shadow are clearly framed
+    steer_to_world(ctx, bx91 + 398, by91 + 402, tol=3, max_frames=160)
+    ctx.step("", 6)
+    ctx.milestone("walkup_playable_farore", "Playable Farore with parked idle Link and shadow standing behind")
 
     # Walk Playable Farore onto the SE pressure plate
     steer_to_world(ctx, bx91 + 416, by91 + 412, tol=2, max_frames=240)
@@ -713,35 +729,77 @@ def run_act1_walkup(ctx: ShowcaseContext) -> dict[str, Any]:
     ctx.step("", 10)
     report["room91_released_hold"] = ctx.s.r8(ADDR_D8_HOLD_ACTIVE)
 
-    # Act 1C: Clean in-engine room fade to $A6 SW boss approach -> North Boss Door -> $96 intro
+    # Act 1C: Clean fade to $A6 SW -> walk through North Big Key Door into $A6 NW ->
+    #         Farore waits safely in $A6 NW while Link walks into the top-left hole -> $96 intro!
     ctx.s.phase = "walkup_a6_summit_drop"
-    log("Act 1C: Room $00A6 boss door walkup -> $0096 Twin Cloud Mantas intro")
+    log("Act 1C: Room $00A6 SW -> Big Key Door -> $00A6 NW top-left hole (Farore waiting) -> $0096 intro")
     sd_runner._pause_settled(ctx.s.b)
     sd_runner._poke(
         ctx.s,
-        [(0x7EF14C, "u16", 0xF000), (0x7E0402, "u16", 0xF000)],
+        [
+            (0x7EF14C, "u16", 0xF000),
+            (0x7E0402, "u16", 0xF000),
+            (0x7EF366, "u8", 0xFF),
+            (0x7EF367, "u8", 0xFF),
+        ],
         "a6_boss_doors_open",
     )
-    room_fade_warp(ctx, 0x00A6, local_x=120, local_y=336, qx=0, qy=1, facing=0)
-    ctx.step("", 12, step_size=4)
-    f_a6 = read_farore_sprite(ctx.s)
-    report["roomA6_farore"] = f_a6
+    room_fade_warp(ctx, 0x00A6, local_x=88, local_y=392, qx=0, qy=1, facing=0)
+    ctx.step("", 16, step_size=4)
+    f_a6_sw = read_farore_sprite(ctx.s)
+    report["roomA6_sw_farore"] = f_a6_sw
 
-    # Walk North through the $A6 boss door into $0096 (exact d8_play_ab_calm entry route!)
-    for _ in range(36):
+    # Walk North around the left torch to x=120, then straight through the North Big Key Door into $A6 NW!
+    bx_a6, by_a6 = (0xA6 & 0x0F) << 9, (0xA6 & 0xF0) << 5
+    steer_to_world(ctx, bx_a6 + 88, by_a6 + 356, tol=4, max_frames=160)
+    steer_to_world(ctx, bx_a6 + 120, by_a6 + 356, tol=4, max_frames=160)
+    for _ in range(48):
         ctx.step("Up", 4, step_size=4)
+        if ctx.s.last["submodule"] != 0 or ctx.s.last["ly"] < 256 or ctx.s.last["room"] != 0x00A6:
+            break
+    wait_playable(ctx, indoors=1, room=0x00A6, max_frames=400)
+    sd_runner.require(
+        ctx.s.last["room"] == 0x00A6 and ctx.s.last["ly"] < 256,
+        f"Expected $A6 NW top-left quadrant, got room=${ctx.s.last['room']:04X} lxy=({ctx.s.last['lx']},{ctx.s.last['ly']})",
+    )
+
+    # Walk slightly North into $A6 NW and pause so Farore joins & waits cleanly beside Link before the hole!
+    ctx.step("Up", 28, step_size=2)
+    ctx.step("", 48, step_size=4)
+    f_a6_nw = read_farore_sprite(ctx.s)
+    report["roomA6_nw_farore_before_drop"] = f_a6_nw
+    sd_runner.require(
+        f_a6_nw is not None and (f_a6_nw["y"] - by_a6) < 256,
+        f"Farore did not join/wait in $A6 NW: farore={f_a6_nw}",
+    )
+    ctx.milestone("walkup_a6_nw_farore_waiting", "Room $A6 NW top-left hole with Farore waiting beside Link")
+
+    # Walk Link genuinely North into the $A6 NW center hole (x=112..144, y=120..152) while Farore waits!
+    fell_shot = False
+    for _ in range(45):
+        s_now = ctx.s.last
+        btn = "Right" if s_now["lx"] < 116 else ("Left" if s_now["lx"] > 128 else "Up")
+        ctx.step(btn, 2, step_size=2)
         if ctx.s.last["room"] == 0x0096:
             break
-    if ctx.s.last["room"] != 0x0096:
-        for _ in range(60):
-            if ctx.s.last["room"] == 0x0096:
-                break
-            ctx.step("", 4, step_size=4)
-    sd_runner.require(ctx.s.last["room"] == 0x0096, f"Did not enter $96 from $A6 boss door (room=${ctx.s.last['room']:04X})")
+        if ctx.s.last["pit"] >= 2 and not fell_shot:
+            report["roomA6_nw_farore_during_drop"] = read_farore_sprite(ctx.s)
+            ctx.milestone("walkup_a6_nw_hole_drop", "Link dropping into $A6 NW top-left hole while Farore waits")
+            fell_shot = True
+            break
+    # Wait for the natural holewarp fall transition into Boss Room $0096
+    for _ in range(120):
+        if ctx.s.last["room"] == 0x0096:
+            break
+        ctx.step("", 4, step_size=4)
+    sd_runner.require(
+        ctx.s.last["room"] == 0x0096,
+        f"Did not enter $96 from $A6 NW top-left hole (room=${ctx.s.last['room']:04X}, lxy=({ctx.s.last['lx']},{ctx.s.last['ly']}))",
+    )
+    ctx.s.phase = "boss_intro_cinematic"
     wait_playable(ctx, indoors=1, room=0x0096, max_frames=600)
 
     # Wait out the Mother rise + Gale sweep-in + Link landing cinematic
-    ctx.s.phase = "boss_intro_cinematic"
     for _ in range(180):
         m = read_manta_state(ctx.s)
         if m["ride"] == 1 and m["blow_timer"] == 0 and m["intro_step"] in (0, 5):
@@ -1555,6 +1613,102 @@ def fast_cold_boot(session: sd_runner.SceneSession) -> None:
     raise RuntimeError(f"fast_cold_boot timed out: {s}")
 
 
+def build_transition_audit_strip(video_src: Path, telemetry_path: Path, out_path: Path) -> Path | None:
+    """Build a labeled contact sheet auditing TotT room transitions and Sanctuary Cloud plunge."""
+    import subprocess as _sp
+    from PIL import Image, ImageDraw
+
+    if not video_src.is_file() or not telemetry_path.is_file():
+        return None
+    rows = [json.loads(line) for line in telemetry_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not rows:
+        return None
+
+    # Locate exact transition anchors from telemetry
+    anchors: list[tuple[str, list[int]]] = []
+
+    def _first_vf(pred) -> int | None:
+        for r in rows:
+            vf = r.get("video_frame")
+            if vf is not None and pred(r):
+                return int(vf)
+        return None
+
+    # 1. $90 -> $91 arrival (end of sub=2 into sub=0)
+    vf_91_scroll = _first_vf(lambda r: r["wram"].get("room") == 0x0091 and r["wram"].get("submodule") == 2)
+    vf_91_land = _first_vf(lambda r: r["wram"].get("room") == 0x0091 and r["wram"].get("submodule") == 0)
+    if vf_91_scroll is not None and vf_91_land is not None:
+        anchors.append(("90->91", [vf_91_scroll - 2, vf_91_scroll + 4, vf_91_land - 4, vf_91_land - 1, vf_91_land, vf_91_land + 2, vf_91_land + 4, vf_91_land + 6]))
+
+    # 2. $91 SW -> SE quad scroll (sub=1 -> sub=0)
+    vf_q_start = _first_vf(lambda r: r["wram"].get("room") == 0x0091 and r["wram"].get("submodule") == 1)
+    vf_q_end = _first_vf(lambda r: vf_q_start is not None and (r.get("video_frame") or 0) > vf_q_start and r["wram"].get("room") == 0x0091 and r["wram"].get("submodule") == 0)
+    if vf_q_start is not None and vf_q_end is not None:
+        mid = (vf_q_start + vf_q_end) // 2
+        anchors.append(("91-quad", [vf_q_start - 2, vf_q_start + 8, mid, vf_q_end - 2, vf_q_end, vf_q_end + 4]))
+
+    # 3. $A6 SW -> $A6 NW Big Key Door (sub=1 -> sub=0)
+    vf_a6_nw = _first_vf(lambda r: r["wram"].get("room") == 0x00A6 and r["wram"].get("submodule") == 1)
+    vf_a6_nw_end = _first_vf(lambda r: vf_a6_nw is not None and (r.get("video_frame") or 0) > vf_a6_nw and r["wram"].get("room") == 0x00A6 and r["wram"].get("submodule") == 0)
+    if vf_a6_nw is not None and vf_a6_nw_end is not None:
+        anchors.append(("A6-SW->NW", [vf_a6_nw - 2, vf_a6_nw + 8, vf_a6_nw_end, vf_a6_nw_end + 8]))
+
+    # 4. $A6 NW hole drop -> $0096 intro
+    vf_drop_ms = _first_vf(lambda r: r.get("label") == "milestone:walkup_a6_nw_hole_drop")
+    vf_96_start = _first_vf(lambda r: r["wram"].get("room") == 0x0096)
+    if vf_drop_ms is not None and vf_96_start is not None:
+        anchors.append(("A6-hole->96", [vf_drop_ms - 6, vf_drop_ms, vf_drop_ms + 8, vf_96_start, vf_96_start + 12, vf_96_start + 32]))
+
+    # 5. Sanctuary Cloud plunge (around ending_plunge_sky milestone)
+    vf_plunge = _first_vf(lambda r: r.get("label") == "milestone:ending_plunge_sky")
+    if vf_plunge is not None:
+        anchors.append(("Plunge", [vf_plunge - 10, vf_plunge - 6, vf_plunge - 2, vf_plunge, vf_plunge + 4, vf_plunge + 8, vf_plunge + 14, vf_plunge + 20]))
+
+    wanted: list[tuple[str, int]] = []
+    seen_vf: set[int] = set()
+    for tag, vfs in anchors:
+        for vf in vfs:
+            if vf >= 0 and vf not in seen_vf:
+                seen_vf.add(vf)
+                wanted.append((tag, vf))
+    if not wanted:
+        return None
+
+    tmp_dir = out_path.parent / "_trans_strip_tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        expr = "+".join(f"eq(n\\,{vf})" for _, vf in wanted)
+        _sp.run(
+            [
+                "ffmpeg", "-y", "-v", "error", "-i", str(video_src),
+                "-vf", f"select='{expr}'", "-fps_mode", "passthrough",
+                str(tmp_dir / "f_%04d.png"),
+            ],
+            check=True,
+        )
+        extracted = sorted(tmp_dir.glob("f_*.png"))
+        ordered = sorted(wanted, key=lambda x: x[1])
+        pairs = list(zip(ordered, extracted))
+        if not pairs:
+            return None
+        cols = 6
+        tw, th, pad = 256, 224, 16
+        nrows = (len(pairs) + cols - 1) // cols
+        sheet = Image.new("RGB", (cols * tw, nrows * (th + pad)), (18, 20, 26))
+        draw = ImageDraw.Draw(sheet)
+        for idx, ((tag, vf), fp) in enumerate(pairs):
+            r, c = divmod(idx, cols)
+            im = Image.open(fp).convert("RGB")
+            if im.size != (tw, th):
+                im = im.resize((tw, th), Image.NEAREST)
+            sheet.paste(im, (c * tw, r * (th + pad) + pad))
+            draw.text((c * tw + 4, r * (th + pad) + 2), f"{tag} vf={vf}", fill=(255, 240, 120))
+        sheet.save(out_path)
+        return out_path
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, required=True, help="Path to combined private patched ROM (oos168x.sfc)")
@@ -1564,7 +1718,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ready-dir", type=Path, default=None, help="ReadyToPost mirror directory")
     ap.add_argument("--afs-dir", type=Path, default=None, help="AFS headless_runs mirror directory")
     ap.add_argument("--brain-dir", type=Path, default=None, help="Artifact brain dir for milestone PNG copies")
-    ap.add_argument("--video-name", default="d8_farore_walkup_boss_ending_3x.mp4", help="Output MP4 filename")
+    ap.add_argument("--brain-prefix", default="d8_v3_", help="Filename prefix for brain milestone PNG copies")
+    ap.add_argument("--video-name", default="d8_farore_walkup_boss_ending_v3_3x.mp4", help="Output MP4 filename")
     ap.add_argument("--telemetry-every", type=int, default=2, help="Telemetry snapshot cadence in step chunks (default 2)")
     ap.add_argument("--cpu-sample-every", type=int, default=2, help="CPU PC hotspot sample cadence in step chunks (default 2)")
     args = ap.parse_args(argv)
@@ -1673,6 +1828,8 @@ def main(argv: list[str] | None = None) -> int:
                     (0x7EF000 + 0x96 * 2, "u16", 0),
                     (0x7EF14C, "u16", 0xF000), # $A6 doors open
                     (0x7E0402, "u16", 0xF000),
+                    (0x7EF366, "u8", 0xFF),    # Big Keys owned
+                    (0x7EF367, "u8", 0xFF),
                 ],
                 "d8_loadout",
             )
@@ -1748,12 +1905,16 @@ def main(argv: list[str] | None = None) -> int:
             "summary": cpu_summary,
         }
 
-        # Write OAM Monitor & $7E0AA1 invariant summary
+        # Write OAM Monitor, $7E0AA1 BGSET1 invariant, & $7E04A0 floor-banner suppression summary
         summary["oam_monitor"] = oam_monitor.report()
         summary["bgset1_invariant"] = {
             "baseline": ctx.bgset1_baseline,
             "drift_count": len(ctx.bgset1_drift_events),
             "drifts": ctx.bgset1_drift_events[:20],
+        }
+        summary["room96_floor_banner_invariant"] = {
+            "banner_events": len(ctx.room96_floor_banner_events),
+            "events": ctx.room96_floor_banner_events[:20],
         }
         summary["hp_refills"] = ctx.hp_refills
         summary["milestones"] = ctx.milestones
@@ -1780,6 +1941,15 @@ def main(argv: list[str] | None = None) -> int:
             "telemetry_frames_matched": pa_rep.get("telemetry_frames_matched"),
         }
 
+        # Build labeled TotT transition & Sanctuary Cloud plunge audit strip
+        log("Building TotT transition & plunge audit strip...")
+        trans_strip = build_transition_audit_strip(
+            video_src,
+            work / "telemetry.jsonl",
+            work / "transition_audit_strip.png",
+        )
+        summary["transition_audit_strip"] = str(trans_strip) if trans_strip else None
+
         # Mirror deliverables to ReadyToPost, AFS headless_runs, and brain artifact dir
         artifacts_to_copy = [
             mp4_path,
@@ -1790,6 +1960,8 @@ def main(argv: list[str] | None = None) -> int:
         ]
         if pa_rep.get("milestone_contact_sheet"):
             artifacts_to_copy.append(Path(pa_rep["milestone_contact_sheet"]))
+        if trans_strip is not None and trans_strip.is_file():
+            artifacts_to_copy.append(trans_strip)
         for cs in pa_rep.get("contact_sheets", []):
             artifacts_to_copy.append(Path(cs))
 
@@ -1812,18 +1984,23 @@ def main(argv: list[str] | None = None) -> int:
         if args.brain_dir is not None:
             bdir = args.brain_dir.resolve()
             bdir.mkdir(parents=True, exist_ok=True)
+            pfx = args.brain_prefix
             for ms in ctx.milestones:
                 src = Path(ms["path"])
                 if src.is_file():
-                    dst = bdir / f"d8_v2_{src.name}"
+                    dst = bdir / f"{pfx}{src.name}"
                     shutil.copy2(src, dst)
                     brain_milestones.append({"path": str(dst), "caption": ms["caption"]})
             if pa_rep.get("milestone_contact_sheet"):
                 ms_sheet = Path(pa_rep["milestone_contact_sheet"])
                 if ms_sheet.is_file():
-                    dst = bdir / "d8_v2_milestone_contact_sheet.png"
+                    dst = bdir / f"{pfx}milestone_contact_sheet.png"
                     shutil.copy2(ms_sheet, dst)
-                    brain_milestones.append({"path": str(dst), "caption": "Round-2 v2 milestone contact sheet"})
+                    brain_milestones.append({"path": str(dst), "caption": "Milestone contact sheet"})
+            if trans_strip is not None and trans_strip.is_file():
+                dst = bdir / f"{pfx}transition_audit_strip.png"
+                shutil.copy2(trans_strip, dst)
+                brain_milestones.append({"path": str(dst), "caption": "TotT transition and plunge audit strip"})
         summary["mirrored"] = mirrored
         summary["brain_milestones"] = brain_milestones
         summary["passed"] = True
