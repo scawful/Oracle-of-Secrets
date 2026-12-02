@@ -257,6 +257,10 @@ Manta_TickOne:
       RTS
     .hurt_done
     LDA.l Manta_StunHits, X : CMP.b #$02 : BCS .recover_now
+    CPX.b #$00 : BNE +
+    LDA.l Manta_HP+1 : BEQ +
+    LDA.l Manta_HP+0 : CMP.b #$03 : BCC .recover_now ; Mother HP floor (2) while Gale lives: recover/withdraw instead of re-staggering
+    +
       LDA.b #!MState_Staggered : STA.l Manta_State, X
       LDA.b #70 : STA.l Manta_Timer, X
       RTS
@@ -857,6 +861,10 @@ Manta_CheckSwordAndContact:
       SEP #$20
       .stag_hit
       TYX
+      BNE +
+      LDA.l Manta_HP+1 : BEQ +
+      LDA.l Manta_HP+0 : CMP.b #$03 : BCC .do_tink
+      +
       LDA.l Manta_StunHits, X : INC : STA.l Manta_StunHits, X
       BRA .apply_sw_hit
       .miss_sw
@@ -869,6 +877,7 @@ Manta_CheckSwordAndContact:
       LDA.w #!Manta_Slack : JSL Manta_PointHitsBody_Long|$800000
       SEP #$20
       BCC .next_sw
+      .do_tink
       JSL Manta_Tink_Long|$800000
       BRA .next_sw
     .apply_sw_hit
@@ -876,6 +885,11 @@ Manta_CheckSwordAndContact:
     LDA.b #22 : STA.l Manta_Flash, X
     LDA.l Manta_HP, X : DEC : STA.l Manta_HP, X
     BEQ .kill_this_manta
+      CPX.b #$00 : BNE +
+      CMP.b #$03 : BCS +
+      LDA.l Manta_HP+1 : BEQ +
+        LDA.b #$02 : STA.l Manta_StunHits+0 ; cap punish at HP=2 so 24f Hurt flows to Recover + Withdraw
+      +
       LDA.b #$0A : STA.l BossKit_Quake
       LDA.b #$21 : STA.w $012E
       LDA.b #!MState_Hurt : STA.l Manta_State, X

@@ -1131,6 +1131,66 @@ class TestD8BossDrawR5(unittest.TestCase):
         h.call_jsl("SkyD8_EssenceDraw", x=0)
         self.assertEqual(ra_calls, [0x28], "Stage 3 with $0412 >= $10 must enter .ceremony_active cleanly")
 
+    # ------------------------------------------------------------------
+    # 13. R6 Regression: Mother HP floor == 2 preserved across stagger combo while Gale lives
+    # ------------------------------------------------------------------
+    def test_r6_mother_hp_floor_two_across_stagger_combo(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        mx, my = 0x0C70, 0x1270
+
+        def _slash_mother() -> None:
+            self._pin_manta(h, 0, mx, my)
+            self._put16(h, tcm.LINK_X, mx - 8)
+            self._put16(h, tcm.LINK_Y, my + 2)
+            h.put(tcm.LINK_FACING, 0)
+            h.put(tcm.LINK_SWORD_TMR, 2)
+
+        # Hit #1 drops Mother 3 -> 2 while Gale lives (HP+1=4): must cap StunHits=2 so 24f Hurt flows to Recover/Withdraw
+        h.put(tcm.MANTA_HP + 0, 3)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_STATE + 0, 2)  # !MState_Staggered
+        h.put(tcm.MANTA_TIMER + 0, 70)
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(MANTA_STUN_HITS + 0, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0)
+        h.put(tcm.MANTA_WITHDRAW, 0)
+        _slash_mother()
+        self._tick(h, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(tcm.MANTA_HP + 0), 2)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 0), 3, "Hit #1 must enter !MState_Hurt (3)")
+        self.assertEqual(h.get(MANTA_STUN_HITS + 0), 2, "Floor hit (3->2) must cap StunHits=2")
+
+        # Tick 30 frames past 24f Hurt: Mother MUST enter Recover/Orbit (NOT re-enter Staggered) and withdraw!
+        for _ in range(30):
+            self._pin_manta(h, 0, mx, my)
+            self._tick(h, 1)
+            self.assertNotEqual(h.get(tcm.MANTA_STATE + 0), 2, "Floor Mother must not re-enter Staggered after 24f Hurt")
+        self.assertEqual(h.get(tcm.MANTA_WITHDRAW), 1, "Floor Mother must trigger Withdraw=1")
+
+        # Follow-up sword slash (e.g. punish_staggered max_hits=2) keeps Mother HP == 2
+        _slash_mother()
+        self._tick(h, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(tcm.MANTA_HP + 0), 2, "2nd staggered combo slash must NEVER breach HP floor below 2")
+
+        # Defense-in-depth: even if directly in !MState_Staggered at HP+0 == 2 while Gale lives, slash tinks & keeps HP == 2
+        h.put(tcm.MANTA_STATE + 0, 2)
+        h.put(tcm.MANTA_TIMER + 0, 70)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0)  # bare Mother (Recover regrew puffs above)
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(0x7ED4DF, 0)
+        h.put(D8FX_TINK_KIND, 99)
+        h.put(SFX2, 0)
+        _slash_mother()
+        self._tick(h, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(tcm.MANTA_HP + 0), 2, "Direct stagger guard at HP=2 must deflect and preserve HP=2")
+        self.assertEqual(h.get(D8FX_TINK_KIND), 0)
+        self.assertEqual(h.get(SFX2), 0x05)
+
 
 if __name__ == "__main__":
     unittest.main()
