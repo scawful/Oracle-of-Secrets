@@ -561,6 +561,8 @@ class ShowcaseContext:
                 extra_wram["manta_origin_y"] = m["origin_y"]
                 extra_wram["d8fx_tink_kind"] = d8fx["tink_kind"]
                 extra_wram["d8fx_break_tmr"] = d8fx["break_tmr"]
+                extra_wram["d8fx_break_x"] = d8fx["break_x"]
+                extra_wram["d8fx_break_y"] = d8fx["break_y"]
                 extra_wram["d8fx_gale_death_tmr"] = d8fx["gale_death_tmr"]
                 extra_wram["link_pit"] = self.s.last.get("pit", 0)
 
@@ -960,8 +962,11 @@ class ShowcaseContext:
             cam_x = int(wram.get("cam_x", 0))
             cam_y = int(wram.get("cam_y", 0))
 
-            # 1a. 3/3 Cloud Puff OAM density (when Mantas are separated >= 56px or Gale down, and no shatter/death FX)
-            if wram.get("d8fx_break_tmr", 0) == 0 and wram.get("d8fx_gale_death_tmr", 0) == 0:
+            # 1a. 3/3 Cloud Puff OAM density (when Mantas are separated >= 56px or Gale down, and no shatter/death FX near that Manta)
+            if wram.get("d8fx_gale_death_tmr", 0) == 0:
+                brk_tmr = int(wram.get("d8fx_break_tmr", 0))
+                brk_x = int(wram.get("d8fx_break_x", 0))
+                brk_y = int(wram.get("d8fx_break_y", 0))
                 puff_entries = [
                     e for e in entries
                     if e.visible and e.region in ("A", "B") and e.name_table == 1 and e.tile in PUFF_OAM_TILES
@@ -972,8 +977,10 @@ class ShowcaseContext:
                                   wram.get("manta_my", 0) - wram.get("manta_gy", 0)) >= 56
                 )
                 if sep_ok:
+                    m_brk_clear = brk_tmr == 0 or math.hypot(brk_x - wram.get("manta_mx", 0), brk_y - (wram.get("manta_my", 0) - 22)) >= 48
                     if (
-                        wram.get("manta_hp0", 0) > 0
+                        m_brk_clear
+                        and wram.get("manta_hp0", 0) > 0
                         and wram.get("manta_pm0", 0) == 7
                         and wram.get("manta_st0", 0) in (0, 1)
                         and wram.get("manta_withdraw", 0) != 2
@@ -987,8 +994,10 @@ class ShowcaseContext:
                             v6["mother_3_puff_oam_max"] = cnt
                         if cnt > v6["cloud_shield_3_puff_oam_max"]:
                             v6["cloud_shield_3_puff_oam_max"] = cnt
+                    g_brk_clear = brk_tmr == 0 or math.hypot(brk_x - wram.get("manta_gx", 0), brk_y - (wram.get("manta_gy", 0) - 10)) >= 48
                     if (
-                        wram.get("manta_hp1", 0) > 0
+                        g_brk_clear
+                        and wram.get("manta_hp1", 0) > 0
                         and wram.get("manta_pm1", 0) == 7
                         and wram.get("manta_st1", 0) in (0, 1)
                     ):
@@ -2373,12 +2382,11 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         if pilot.handle_mirror_light_and_orbs(m, preferred_target=1):
             continue
 
-        # 5. Strip Gale front-head puffs (wait once for full 3/3 5-OAM crown if currently regrowing 1/3..2/3) or inhale Mini Gyorgs
+        # 5. Strip Gale front-head puffs or inhale nearby Mini Gyorgs with Gust Jar (no stall waiting on 3/3)
         if m["pm1"] == 7 and m["st1"] in (0, 1) and ctx.v6_audit["gale_3_puff_oam_max"] < 5:
-            ctx.step("", 4, step_size=1, force_telemetry=True)
+            ctx.step("", 2, step_size=1, force_telemetry=True)
             m = read_manta_state(ctx.s)
-        wait_gale_3 = (ctx.v6_audit["gale_3_puff_oam_max"] < 5 and 0 < m["pm1"] < 7 and m["hp1"] >= 2 and tick < 260)
-        if not wait_gale_3 and m["pm1"] != 0 and gust_cooldown == 0:
+        if m["pm1"] != 0 and gust_cooldown == 0:
             puff = _find_active_puff(ctx, m, 1)
             if puff is not None:
                 lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
@@ -2408,8 +2416,8 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 board_cooldown = 16
                 continue
 
-        # 7. Proactively board Gale via Roc's Cape only when Gale is within clean glide range & not diving
-        want_gale_board = (m["pm1"] != 0 or not gale_slide_escape_done or not gale_throw_showcase_done)
+        # 7. Proactively board Gale via Roc's Cape to showcase bank slide & throw-off when Gale is closing cleanly
+        want_gale_board = (not gale_slide_escape_done or not gale_throw_showcase_done)
         if (
             m["ride"] == 3
             and m["hp1"] >= 1
@@ -2426,13 +2434,17 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
             gdx = abs(m["gx"] - lx)
             gdy = abs(m["gy"] - ly)
-            if gdx <= 68 and gdy <= 42 and (gdx + gdy) <= 88:
-                lbl = "pad_to_gale_slide" if not gale_slide_escape_done else "pad_to_gale_combat"
-                if pilot.cape_glide_to(2, label=lbl, max_dist=96):
-                    report["cape_glides"] += 1
-                    board_cooldown = 22
-                    continue
-                board_cooldown = 16
+            if gdx <= 58 and gdy <= 38 and (gdx + gdy) <= 80:
+                ctx.step("", 2, step_size=2)
+                m2 = read_manta_state(ctx.s)
+                lx2, ly2 = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                if (abs(m2["gx"] - lx2) + abs(m2["gy"] - ly2)) <= (gdx + gdy) + 2:
+                    lbl = "pad_to_gale_slide" if not gale_slide_escape_done else "pad_to_gale_combat"
+                    if pilot.cape_glide_to(2, label=lbl, max_dist=88):
+                        report["cape_glides"] += 1
+                        board_cooldown = 22
+                        continue
+                    board_cooldown = 16
             else:
                 # Edge smoothly toward Gale's side of the 4x2 Cloud Pad while waiting for her orbit pass
                 edge_x = m["pad_x"] + (18 if m["gx"] > m["pad_x"] + 12 else (-18 if m["gx"] < m["pad_x"] - 12 else 0))
@@ -2529,7 +2541,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
 
         mother_active = m["withdraw"] == 3 and m["mpat"] in (0, 1)
         if mother_active:
-            if m["stance"] == 0 and m["st0"] == 0 and not low_seen and tick > 6:
+            if m["stance"] == 0 and m["st0"] == 0 and not low_seen and tick >= 1:
                 low_seen = True
                 ctx.milestone("boss_aggro_mother_low", "Aggro Mother LOW stance with face clouds off Cloud Pad")
             elif m["stance"] == 1 and m["st0"] == 0 and (m["my"] - m["origin_y"]) <= 84:
@@ -2606,7 +2618,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx._active_combat_action_flag = False
             continue
 
-        # 5. In HIGH stance, showcase L/C/R perch cycling (high_x_span >= 44) before landing the crashing reflect!
+        # 5. Wait for HIGH Y=$4E + L/C/R perch cycling (high_x_span >= 44) before landing the crashing HIGH Pad reflect!
         high_x_span = ctx.v6_audit.get("mother_aggro_high_x_span", 0)
         wait_for_perch_shift = (
             m["stance"] == 1
@@ -2615,7 +2627,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             and high_ticks < 200
             and m["shield_chg"] == 0
         )
-        if wait_for_perch_shift:
+        if wait_for_perch_shift or (not high_seen and m["ride"] == 3):
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
             if m["ecl_tmr"] > 0 and m["ecl_mode"] in (0, 1):
                 want_x = m["pad_x"] + (-20 if m["ecl_x"] >= m["pad_x"] else 20)
@@ -2627,7 +2639,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 dodge_x = "Left" if lx >= m["pad_x"] else "Right"
                 pilot.move_hold(dodge_x, 8)
                 continue
-        elif high_seen or m["stance"] == 1 or (m["pm0"] == 0 and m["ride"] == 3):
+        elif high_seen or m["stance"] == 1:
             if pilot.handle_mirror_light_and_orbs(m, preferred_target=0):
                 if m["stance"] == 1 and m["ride"] == 3 and "aggro_high_pad_reflect" not in milestones_seen and m["shield_chg"] > 0:
                     milestones_seen.add("aggro_high_pad_reflect")
