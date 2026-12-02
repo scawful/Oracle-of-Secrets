@@ -168,6 +168,35 @@ JumpTableLocal_Guard:
   JML $008786
 }
 
+; The death iris reveals CGRAM color 0 outside its window. Vanilla copies
+; filtered BG color 32 there every frame. Keep only the backdrop black,
+; starting with the first window upload. HUD, sprites and room colors retain
+; their own palette entries. The following death phase installs its own red.
+org $09F343 ; @hook module=Core name=GameOver_CloseBlackIris kind=jsl target=GameOver_CloseBlackIris
+  JSL GameOver_CloseBlackIris
+assert pc() == $09F347
+
+org $09F354 ; @hook module=Core name=GameOver_IrisBackdrop kind=patch protected_size=6
+  JSR GameOver_ClearBackdrop
+  JMP.w $F364                   ; resume after vanilla's color 32 -> 0 copy
+assert pc() <= $09F364
+
+; Vanilla free bytes between GameOver_FadeAndRevive's final caller and
+; Polyhedral_InitializeThread. Death dispatch enters with 8-bit A and X/Y.
+org $09F7C0
+GameOver_CloseBlackIris:
+  JSR GameOver_ClearBackdrop
+  JML $00F28B                   ; IrisSpotlight_close, returns to death logic
+
+GameOver_ClearBackdrop:
+  LDA.b #$00
+  STA.l $7EC500
+  STA.l $7EC501
+  LDA.b #$20 : TRB.b $9A        ; backdrop is exempt from room color math
+  INC.b $15                     ; upload the backdrop with the iris window
+  RTS
+assert pc() <= $09F7DE, "Game Over iris reached Polyhedral_InitializeThread"
+
 ; UnderworldTransition_ScrollRoom
 org $02BE5E ; @hook module=Core name=Graphics_Transfer kind=jsl target=Graphics_Transfer
   JSL Graphics_Transfer
