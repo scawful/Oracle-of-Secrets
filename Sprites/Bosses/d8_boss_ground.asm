@@ -1294,30 +1294,31 @@ Manta_VortexStep:
 ; What Link stands on draws behind him in Region B (relocated from Bank $7A to
 ; Bank $77 for headroom; called from Manta_BehindId).
 ; Entry/exit: M=8 X=8, preserves X/Y, A = 0/1/2/3 (Z flag matches A == 0).
+; Note: checks airborne $24 BEFORE Manta_RideState so frames right after takeoff
+; from Gale ($24 in 1..$7F while Manta_RideState still holds stale 2 until
+; Manta_UpdateRidePhysics runs) still catch Cloud Pad overlaps.
 Manta_BehindId_Long:
 {
-  LDA.l Manta_RideState : BEQ .chk_air
+  LDA.b $24 : BEQ .grounded : BMI .grounded ; $24 in 1..$7F: airborne (Cape)
+    LDA.l Manta_HP+1 : BEQ .pad
+    LDA.l Manta_BankThrow : BNE .pad
+    JSR Manta_BehindPadOverlap : BCS .pad
+    LDA.b #$02 : RTL
+  .grounded
+  LDA.l Manta_RideState : BEQ .out
   CMP.b #$01 : BNE .out
     ; Mother is BG2 (needs no Region B); draw Cloud Pad in Region B when Link overlaps it!
     JSR Manta_BehindPadOverlap : BCS .pad
     LDA.b #$01
     .out
     RTL
-  .chk_air
-  LDA.b $24 : BEQ .none : BMI .none    ; $24 in 1..$7F: airborne (Cape)
-    LDA.l Manta_HP+1 : BEQ .pad
-    LDA.l Manta_BankThrow : BNE .pad
-    JSR Manta_BehindPadOverlap : BCS .pad
-    LDA.b #$02 : RTL
   .pad
   LDA.b #$03 : RTL
-  .none
-  LDA.b #$00 : RTL
 }
 
 ; Carry SET if Link centre ($22+8, $20+12) overlaps active Cloud Pad bounds:
 ; PadState < 2, |lx - CloudPadX| <= !Pad_HalfW + 23 (52 px),
-; CloudPadY - !Pad_TopY - 12 <= ly <= CloudPadY + 18. M=8 X=8; preserves X/Y.
+; CloudPadY - !Pad_TopY - 16 <= ly <= CloudPadY + 18. M=8 X=8; preserves X/Y.
 Manta_BehindPadOverlap:
 {
   LDA.l Manta_PadState : CMP.b #$02 : BCS .no8
@@ -1325,8 +1326,8 @@ Manta_BehindPadOverlap:
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_CloudPadX
   JSR Manta_GndAbs16
   CMP.w #!Pad_HalfW+24 : BCS .no       ; |lx - CloudPadX| <= !Pad_HalfW + 23
-  LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY+12 : SEC : SBC.l Manta_CloudPadY
-  CMP.w #!Pad_TopY+31 : BCS .no        ; CloudPadY - !Pad_TopY - 12 <= ly <= CloudPadY + 18
+  LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY+16 : SEC : SBC.l Manta_CloudPadY
+  CMP.w #!Pad_TopY+35 : BCS .no        ; CloudPadY - !Pad_TopY - 16 <= ly <= CloudPadY + 18
   SEP #$20
   SEC
   RTS

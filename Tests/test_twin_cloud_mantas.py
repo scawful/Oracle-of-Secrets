@@ -1557,6 +1557,19 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(0x7FA1C0), 0, "Bare/ward Manta_Tink_Long must record metal ward TinkKind = 0")
         self.assertEqual(h.get(0x7E012E), 0x05, "Bare/ward Manta_Tink_Long must play metal clink SFX2.$05")
 
+        # Bank $79 Manta_InitArenaAndTwins_Long cold init contract (preserves X, sets HP/Puffs/Origin/Pad/Cache)
+        h.put(self.labels["D8Fx_BehindCache"], 0x02)
+        h.put(SPR_XH + 1, 0x0D)
+        h.put(SPR_YH + 1, 0x13)
+        h.call_jsl("Manta_InitArenaAndTwins_Long", x=1, db=0x2E)
+        self.assertEqual(h.cpu.x & 0xFF, 1, "Manta_InitArenaAndTwins_Long must preserve boss slot X")
+        self.assertEqual((h.get(MANTA_HP + 0), h.get(MANTA_HP + 1)), (5, 5))
+        self.assertEqual((h.get(MANTA_PUFF_MASK + 0), h.get(MANTA_PUFF_MASK + 1)), (7, 7))
+        self.assertEqual(h.get(MANTA_INTRO_STEP), 1)
+        self.assertEqual(h.get(self.labels["D8Fx_BehindCache"]), 0)
+        self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_X), 0x0C40)
+        self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_Y), 0x12A4)
+
 
 if __name__ == "__main__":
     unittest.main()
