@@ -232,7 +232,7 @@ Sprite_BusinessScrub_Main:
 
     LDA.w SprMiscF, X : BNE .no_talk
       JSR BusinessScrub_ShowSubduedMessage : BCC .no_talk
-        JSR DekuScrub_GiveRandomPrize
+        JSR BusinessScrub_GivePrize
         LDA.b #$01 : STA.w SprMiscF, X
         STZ.w SprPrize, X
         LDA.b #$06 : STA.w SprState, X
@@ -297,6 +297,23 @@ BusinessScrub_ShowSubduedMessage:
   .shown
   PLA : STA.w SprHitbox, X
   SEC : RTS
+}
+
+; D1 Mushroom Grotto's Secret Scroll (scawful 2026-12-02, "A: Business Scrub"):
+; the room $0019 scrub gives receipt $33 until ScrollsFound bit 0 is set
+; (ItemReceipt_SecretScroll sets it); afterwards, and everywhere else, the
+; usual random prize. Entry/Exit: M=8, X=8, X = sprite slot (Link_ReceiveItem
+; keeps X, as DekuScrub_GiveRandomPrize already relies on).
+BusinessScrub_GivePrize:
+{
+  LDA.b $A1 : BNE .random                       ; room ID high byte
+  LDA.b $A0 : CMP.b #$19 : BNE .random          ; room ID low byte
+  LDA.l ScrollsFound : AND.b #!Scroll_D1_MushroomGrotto : BNE .random
+    LDY.b #$33 : STZ $02E9
+    JSL Link_ReceiveItem
+    RTS
+  .random
+  JMP DekuScrub_GiveRandomPrize
 }
 
 DekuScrub_GiveRandomPrize:
