@@ -1717,7 +1717,8 @@ class _HumanPilot:
             self.face_dir(direction, hold=4)
             m_now = read_manta_state(self.ctx.s)
             near_break = (
-                (owner_hint == 0 and bin(m_now["pm0"]).count("1") <= 1)
+                self.ctx.s.phase == "boss_calm_phase"
+                or (owner_hint == 0 and bin(m_now["pm0"]).count("1") <= 1)
                 or (owner_hint == 1 and bin(m_now["pm1"]).count("1") <= 1)
                 or (bin(m_now["pm0"]).count("1") <= 1)
                 or (bin(m_now["pm1"]).count("1") <= 1)
@@ -3066,7 +3067,13 @@ def build_r6_mechanics_and_feel_strip(
          or _pick(v4_events.get("stagger_mother_vfs", []), 0))
     _add("Pad Descent Behind", _pick(v6_audit.get("pad_descent_clean_vfs", []), 0)
          or _pick(v5_audit.get("gale_to_pad_glide_vfs", []), 0))
-    _add("Pad Touchdown", _pick(v5_audit.get("gale_to_pad_land_vfs", []), 0))
+    _add("Pad Touchdown", _pick(v5_audit.get("gale_to_pad_land_vfs", []), 0)
+         or _first_vf(
+             r96_rows,
+             lambda r: r.get("phase") == "boss_storm_gale_solo"
+             and r["wram"].get("manta_ride") == 3
+             and r["wram"].get("link_z") == 0,
+         ))
     _add("4x2 Plush Pad", _first_vf(
         r96_rows,
         lambda r: r.get("phase") in ("boss_storm_gale_solo", "boss_aggro_mother")
