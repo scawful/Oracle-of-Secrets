@@ -916,6 +916,7 @@ def main(argv: list[str] | None = None) -> int:
                     "rooms": [f"0x{r:02X}" for r in vd.rooms],
                     "legs": [],
                 }
+                args.strict_findings = True
                 route_path = Path(f"<vanilla:{vd.stop_id}>")
             else:
                 parser.error("Provide --route <spec>, --diff OLD NEW, or --vanilla --dungeon <ID>")

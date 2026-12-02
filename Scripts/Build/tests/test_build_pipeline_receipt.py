@@ -57,10 +57,13 @@ class BuildPipelineReceiptTest(unittest.TestCase):
         self.write('Scripts/Generate/gen_wall_profiles.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_zscream_overlap.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_bank_overlap.py', 'import sys\nsys.exit(0)\n')
+        self.write('Scripts/Build/check_org_overlap.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_rom_pack_overlap.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_yaze_owned_writes.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_overlay_tile16.py', 'import sys\nsys.exit(0)\n')
+        self.write('Scripts/Build/check_tile16_pins.py', 'import sys\nsys.exit(0)\n')
         self.write('Scripts/Build/check_vram_layout.py', 'import sys\nsys.exit(0)\n')
+        self.write('Scripts/Validate/check_window_sheet_claims.py', 'import sys\nsys.exit(0)\n')
         self.assembler = self.write('tools/fake-asar', f'#!{sys.executable}\n' + '''import json,hashlib,os,pathlib,sys
 sys.exit(int(os.environ['FIXTURE_ASM_EXIT'])) if os.getenv('FIXTURE_ASM_EXIT') else None
 rom=pathlib.Path(sys.argv[-1]); rom.write_bytes(rom.read_bytes()+b' assembled')
@@ -556,6 +559,27 @@ if '--constants' in args:
         result = self.build()
         self.assertEqual(result.returncode, 7, result.stderr)
         check = self.check('yaze_owned_writes')
+        self.assertTrue(check['required'])
+        self.assertEqual(check['status'], 'failed')
+        self.assertEqual(output.read_text(), 'previous candidate')
+        self.assertEqual(self.check('output_rollback')['status'], 'passed')
+
+    def test_tile16_pins_failure_fails_build_before_assembly(self):
+        output = self.write('Roms/oos999x.sfc', 'previous candidate')
+        self.write('Scripts/Build/check_tile16_pins.py', 'import sys\nsys.exit(8)\n')
+        result = self.build()
+        self.assertEqual(result.returncode, 8, result.stderr)
+        check = self.check('tile16_pins')
+        self.assertTrue(check['required'])
+        self.assertEqual(check['status'], 'failed')
+        self.assertEqual(output.read_text(), 'previous candidate')
+
+    def test_org_overlap_failure_fails_build_and_rolls_back(self):
+        output = self.write('Roms/oos999x.sfc', 'previous candidate')
+        self.write('Scripts/Build/check_org_overlap.py', 'import sys\nsys.exit(9)\n')
+        result = self.build()
+        self.assertEqual(result.returncode, 9, result.stderr)
+        check = self.check('org_overlap')
         self.assertTrue(check['required'])
         self.assertEqual(check['status'], 'failed')
         self.assertEqual(output.read_text(), 'previous candidate')

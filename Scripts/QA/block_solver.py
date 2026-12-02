@@ -211,8 +211,13 @@ def _load_room_export_json(
 ) -> Optional[dict]:
     """Run `z3ed dungeon-export-room` for pot_items and liftable pushable blocks.
 
-    Returns None for expanded rooms (>0x127) where pot_items export is unavailable.
+    Returns None only for expanded rooms (>0x127) where vanilla pot_items tables
+    do not apply. Raises RuntimeError if z3ed fails or emits invalid JSON for a
+    standard room (0x00..0x127), so pot switches (0x88) and pushable blocks can
+    never vanish silently.
     """
+    if room_id > 0x127:
+        return None
     cmd = [
         str(z3ed_path),
         "dungeon-export-room",
@@ -225,11 +230,17 @@ def _load_room_export_json(
     ]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
     if proc.returncode != 0:
-        return None
+        detail = (proc.stderr or proc.stdout).strip()[:240]
+        raise RuntimeError(
+            f"z3ed dungeon-export-room failed for room 0x{room_id:02X} "
+            f"(rc={proc.returncode}): {detail}"
+        )
     try:
         return _extract_json_object(proc.stdout)
-    except ValueError:
-        return None
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise RuntimeError(
+            f"z3ed dungeon-export-room returned invalid JSON for room 0x{room_id:02X}: {exc}"
+        ) from exc
 
 
 def parse_pot_switches_from_export(export_payload: Optional[dict]) -> list[tuple[int, int, int]]:
@@ -513,6 +524,38 @@ def slide_ice_block(
     return (cx, cy, "slide")
 
 
+STAIR_AND_WARP_TILE_TYPES: frozenset[int] = frozenset({
+    0x1D, 0x1E, 0x1F, 0x22, 0x3D, 0x3E, 0x3F, 0x4B,
+})
+# Link can walk through open doorway thresholds (0x80..0x8F) and lift normal room pots (0x70..0x7F)
+LINK_TRAVERSABLE_EXTRA_TYPES: frozenset[int] = frozenset({
+    *range(0x70, 0x80),
+    *range(0x80, 0x90),
+})
+
+
+def _link_push_positions(bx: int, by: int, dx: int, dy: int) -> tuple[tuple[int, int], ...]:
+    """Candidate 2x2 Link top-left Tile8 positions to push block at (bx, by) in (dx, dy)."""
+    if dx == 1:
+        return ((bx - 2, by), (bx - 2, by - 1), (bx - 2, by + 1))
+    if dx == -1:
+        return ((bx + 2, by), (bx + 2, by - 1), (bx + 2, by + 1))
+    if dy == 1:
+        return ((bx, by - 2), (bx - 1, by - 2), (bx + 1, by - 2))
+    return ((bx, by + 2), (bx - 1, by + 2), (bx + 1, by + 2))
+
+
+def _link_pull_positions(bx: int, by: int, dx: int, dy: int) -> tuple[tuple[int, int], tuple[int, int]]:
+    """(stand_pos, step_back_pos) 2x2 Link top-left Tile8 positions to pull a $1C statue in (dx, dy)."""
+    if dx == 1:
+        return ((bx + 2, by), (bx + 3, by))
+    if dx == -1:
+        return ((bx - 2, by), (bx - 3, by))
+    if dy == 1:
+        return ((bx, by + 2), (bx, by + 3))
+    return ((bx, by - 2), (bx, by - 3))
+
+
 def _link_walkable(
     grid: Sequence[Sequence[int]],
     x: int,
@@ -521,11 +564,74 @@ def _link_walkable(
     by: int,
     sibling_cells: frozenset[tuple[int, int]],
 ) -> bool:
-    if bx <= x < bx + 2 and by <= y < by + 2:
-        return False
-    if (x, y) in sibling_cells:
-        return False
-    return _tile_at(grid, x, y) in WALKABLE_TILE_TYPES
+    """True when Link's full 2x2 (16x16 px) body at top-left (x, y) is walkable."""
+    for dy in (0, 1):
+        cy = y + dy
+        for dx in (0, 1):
+            cx = x + dx
+            if bx <= cx < bx + 2 and by <= cy < by + 2:
+                return False
+            if (cx, cy) in sibling_cells:
+                return False
+            t = _tile_at(grid, cx, cy)
+            if t not in WALKABLE_TILE_TYPES and t not in LINK_TRAVERSABLE_EXTRA_TYPES:
+                return False
+    return True
+
+
+def _extract_room_entry_starts(
+    room: RoomData,
+    grid: Sequence[Sequence[int]],
+    layer: int,
+) -> tuple[list[tuple[int, int]], bool]:
+    """Derive 2x2 Link entry positions from room doors and stair/warp tiles.
+
+    Returns `(candidate_starts, has_room_entries)`. When `has_room_entries` is True,
+    the solver MUST NOT fall back to seeding next to a walled-off block.
+    """
+    starts: list[tuple[int, int]] = []
+    seen: set[tuple[int, int]] = set()
+
+    def _add(lx: int, ly: int) -> None:
+        if 0 <= lx < COLMAP_SIZE - 1 and 0 <= ly < COLMAP_SIZE - 1 and (lx, ly) not in seen:
+            seen.add((lx, ly))
+            starts.append((lx, ly))
+
+    layer_doors = [
+        d for d in room.doors
+        if (1 if d.is_lower_layer else 0) == layer
+    ]
+    for d in layer_doors:
+        direction = d.direction.lower()
+        if direction == "north":
+            for step in range(2, 6):
+                for ox in (0, 1, 2):
+                    _add(d.tile_x + ox, d.tile_y + step)
+        elif direction == "south":
+            for step in range(1, 5):
+                for ox in (0, 1, 2):
+                    _add(d.tile_x + ox, d.tile_y - step)
+        elif direction == "west":
+            for step in range(2, 6):
+                for oy in (0, 1, 2):
+                    _add(d.tile_x + step, d.tile_y + oy)
+        elif direction == "east":
+            for step in range(1, 5):
+                for oy in (0, 1, 2):
+                    _add(d.tile_x - step, d.tile_y + oy)
+
+    has_stairs = False
+    for y in range(COLMAP_SIZE - 1):
+        row = grid[y]
+        for x in range(COLMAP_SIZE - 1):
+            if row[x] in STAIR_AND_WARP_TILE_TYPES:
+                has_stairs = True
+                for oy in (-1, 0, 1):
+                    for ox in (-1, 0, 1):
+                        _add(x + ox, y + oy)
+
+    has_entries = bool(room.doors) or has_stairs
+    return starts, has_entries
 
 
 def _link_component(
@@ -567,20 +673,32 @@ def _seed_link_components(
     sibling_cells: frozenset[tuple[int, int]],
     cache: dict[tuple[int, int, int, int], frozenset[tuple[int, int]]],
     extra_link_starts: Sequence[tuple[int, int]] = (),
+    room_entry_starts: Sequence[tuple[int, int]] = (),
+    has_room_entries: bool = False,
 ) -> list[tuple[int, int]]:
-    """Find canonical Link component representatives adjacent to block's spawn."""
+    """Find canonical 2x2 Link component representatives from doors/stairs/explicit starts.
+
+    Falls back to adjacent 2x2 walkable positions around the block ONLY for synthetic
+    doorless/stairless unit-test grids with no explicit starts.
+    """
     reps: set[tuple[int, int]] = set()
-    if extra_link_starts:
-        for lx, ly in extra_link_starts:
+    explicit_or_entry = list(extra_link_starts) + list(room_entry_starts)
+    if explicit_or_entry or has_room_entries:
+        for lx, ly in explicit_or_entry:
             comp = _link_component(grid, (lx, ly), block.x, block.y, sibling_cells, cache)
             if comp:
                 reps.add(min(comp))
-    if not reps:
-        for _, dx, dy in CARDINAL_DIRS:
-            for px, py in _push_side_cells(block.x, block.y, dx, dy):
-                comp = _link_component(grid, (px, py), block.x, block.y, sibling_cells, cache)
-                if comp:
-                    reps.add(min(comp))
+        return sorted(reps)
+
+    for _, dx, dy in CARDINAL_DIRS:
+        for px, py in _link_push_positions(block.x, block.y, dx, dy):
+            comp = _link_component(grid, (px, py), block.x, block.y, sibling_cells, cache)
+            if comp:
+                reps.add(min(comp))
+        stand_xy, _ = _link_pull_positions(block.x, block.y, dx, dy)
+        comp = _link_component(grid, stand_xy, block.x, block.y, sibling_cells, cache)
+        if comp:
+            reps.add(min(comp))
     return sorted(reps)
 
 
@@ -598,6 +716,8 @@ def _solve_block_against_switches(
     cross_floor_drop: bool,
     sibling_cells: frozenset[tuple[int, int]],
     extra_link_starts: Sequence[tuple[int, int]] = (),
+    room_entry_starts: Sequence[tuple[int, int]] = (),
+    has_room_entries: bool = False,
     max_states: int = 20000,
 ) -> tuple[BlockReachSummary, dict[int, tuple[PushStep, ...]]]:
     """Run BFS for one block and return reachability + shortest path per switch."""
@@ -609,7 +729,15 @@ def _solve_block_against_switches(
             switch_cell_map.setdefault(cell, []).append(sw.index)
 
     comp_cache: dict[tuple[int, int, int, int], frozenset[tuple[int, int]]] = {}
-    seed_reps = _seed_link_components(grid, block, sibling_cells, comp_cache, extra_link_starts)
+    seed_reps = _seed_link_components(
+        grid,
+        block,
+        sibling_cells,
+        comp_cache,
+        extra_link_starts=extra_link_starts,
+        room_entry_starts=room_entry_starts,
+        has_room_entries=has_room_entries,
+    )
 
     visited_positions: set[tuple[int, int]] = {spawn}
     pit_resets = 0
@@ -634,8 +762,8 @@ def _solve_block_against_switches(
 
         if block.kind == "ice_block":
             for dname, dx, dy in CARDINAL_DIRS:
-                spots = _push_side_cells(bx, by, dx, dy)
-                if not all(p in comp for p in spots):
+                valid_spots = [p for p in _link_push_positions(bx, by, dx, dy) if p in comp]
+                if not valid_spots:
                     continue
                 nbx, nby, outcome = slide_ice_block(
                     grid,
@@ -670,17 +798,18 @@ def _solve_block_against_switches(
                     if sw_idx not in solutions:
                         solutions[sw_idx] = npath
 
-                # Link remains at the push spot after the push
-                link_pos = spots[0]
-                if not _link_walkable(grid, link_pos[0], link_pos[1], nbx, nby, sibling_cells):
-                    link_pos = spots[1]
-                ncomp = _link_component(grid, link_pos, nbx, nby, sibling_cells, comp_cache)
-                if ncomp:
-                    nrep = min(ncomp)
-                    nst = (nbx, nby, nrep)
-                    if nst not in seen:
-                        seen.add(nst)
-                        q.append((nbx, nby, nrep, npath))
+                # Link remains at a valid 2x2 push spot after the push
+                for link_pos in valid_spots:
+                    if not _link_walkable(grid, link_pos[0], link_pos[1], nbx, nby, sibling_cells):
+                        continue
+                    ncomp = _link_component(grid, link_pos, nbx, nby, sibling_cells, comp_cache)
+                    if ncomp:
+                        nrep = min(ncomp)
+                        nst = (nbx, nby, nrep)
+                        if nst not in seen:
+                            seen.add(nst)
+                            q.append((nbx, nby, nrep, npath))
+                        break
 
         elif block.kind == "statue":
             # $1C movable statue: Link can push OR pull 1 Tile8 per step
@@ -693,9 +822,9 @@ def _solve_block_against_switches(
                 ):
                     continue
 
-                # Push from opposite side
-                push_spots = _push_side_cells(bx, by, dx, dy)
-                if all(p in comp for p in push_spots):
+                # Push from opposite side (2x2 Link footprint)
+                push_spots = [p for p in _link_push_positions(bx, by, dx, dy) if p in comp]
+                if push_spots:
                     center = (nbx + 1, nby + 1)
                     outcome = "switch" if _tile_at(grid, center[0], center[1]) in SWITCH_TILE_TYPES else "step"
                     visited_positions.add((nbx, nby))
@@ -705,19 +834,20 @@ def _solve_block_against_switches(
                     for sw_idx in switch_cell_map.get(center, ()):
                         if sw_idx not in solutions:
                             solutions[sw_idx] = npath
-                    ncomp = _link_component(grid, push_spots[0], nbx, nby, sibling_cells, comp_cache)
-                    if ncomp:
-                        nrep = min(ncomp)
-                        nst = (nbx, nby, nrep)
-                        if nst not in seen:
-                            seen.add(nst)
-                            q.append((nbx, nby, nrep, npath))
+                    for pspot in push_spots:
+                        ncomp = _link_component(grid, pspot, nbx, nby, sibling_cells, comp_cache)
+                        if ncomp:
+                            nrep = min(ncomp)
+                            nst = (nbx, nby, nrep)
+                            if nst not in seen:
+                                seen.add(nst)
+                                q.append((nbx, nby, nrep, npath))
+                            break
 
-                # Pull from leading side (Link stands on lead and steps back to pull_back)
-                pull_back = _pull_back_cells(bx, by, dx, dy)
-                if all(p in comp for p in lead) and all(
-                    _link_walkable(grid, px, py, nbx, nby, sibling_cells)
-                    for px, py in pull_back
+                # Pull from leading side (2x2 Link stands on stand_pos and steps back to pull_back_pos)
+                stand_pos, pull_back_pos = _link_pull_positions(bx, by, dx, dy)
+                if stand_pos in comp and _link_walkable(
+                    grid, pull_back_pos[0], pull_back_pos[1], nbx, nby, sibling_cells
                 ):
                     center = (nbx + 1, nby + 1)
                     outcome = "switch" if _tile_at(grid, center[0], center[1]) in SWITCH_TILE_TYPES else "step"
@@ -728,7 +858,7 @@ def _solve_block_against_switches(
                     for sw_idx in switch_cell_map.get(center, ()):
                         if sw_idx not in solutions:
                             solutions[sw_idx] = npath
-                    ncomp = _link_component(grid, pull_back[0], nbx, nby, sibling_cells, comp_cache)
+                    ncomp = _link_component(grid, pull_back_pos, nbx, nby, sibling_cells, comp_cache)
                     if ncomp:
                         nrep = min(ncomp)
                         nst = (nbx, nby, nrep)
@@ -741,8 +871,8 @@ def _solve_block_against_switches(
             if len(path) >= 1:
                 continue
             for dname, dx, dy in CARDINAL_DIRS:
-                spots = _push_side_cells(bx, by, dx, dy)
-                if not all(p in comp for p in spots):
+                spots = [p for p in _link_push_positions(bx, by, dx, dy) if p in comp]
+                if not spots:
                     continue
                 nbx, nby = bx + dx * 2, by + dy * 2
                 dest_fp = _block_footprint(nbx, nby)
@@ -828,6 +958,10 @@ def solve_room(
         0: build_effective_grid(colmaps, 0, pot_switches=pot_switches),
         1: build_effective_grid(colmaps, 1, pot_switches=pot_switches),
     }
+    entry_starts_by_layer = {
+        layer: _extract_room_entry_starts(room, grids[layer], layer)
+        for layer in (0, 1)
+    }
 
     reach_summaries: list[BlockReachSummary] = []
     # per_switch_attempts[sw.index] -> list[BlockSwitchAttempt]
@@ -842,6 +976,7 @@ def solve_room(
             and other.kind in ("ice_block", "statue")
             for cell in other.footprint()
         )
+        room_starts, has_entries = entry_starts_by_layer[blk.layer]
         summary, sol_map = _solve_block_against_switches(
             grids[blk.layer],
             blk,
@@ -850,6 +985,8 @@ def solve_room(
             cross_floor_drop=is_cross_floor,
             sibling_cells=siblings,
             extra_link_starts=extra_link_starts,
+            room_entry_starts=room_starts,
+            has_room_entries=has_entries,
         )
         reach_summaries.append(summary)
         for sw in switches:

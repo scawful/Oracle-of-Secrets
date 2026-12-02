@@ -487,10 +487,12 @@ def evaluate_room(
             if eff_registry is not None
             else None
         )
+        is_hazard_exempt = False
         if meta is not None:
             name = str(meta.get("oracle_name") or name)
-            if meta.get("harmless") or meta.get("hazard_exempt"):
+            if meta.get("harmless") or meta.get("category") in ("decor", "utility", "npc"):
                 continue
+            is_hazard_exempt = bool(meta.get("hazard_exempt"))
             if meta.get("damage_class") is not None:
                 dclass = int(meta["damage_class"])
 
@@ -518,7 +520,7 @@ def evaluate_room(
                 )
             )
 
-        is_hazard_type = sid_int in eff_hazard_ids
+        is_hazard_type = (sid_int in eff_hazard_ids) and not is_hazard_exempt
         if is_hazard_type or is_one_hit:
             for p in placements:
                 best_anchor = min(anchors, key=lambda a: abs(p["x"] - a[0]) + abs(p["y"] - a[1]))
@@ -603,6 +605,49 @@ def evaluate_room(
     )
 
 
+def read_room_raw_sprites_from_rom(
+    rom_bytes: bytes | None,
+    room_id: int,
+    props: list[SpriteProperties],
+) -> list[dict[str, Any]]:
+    """Decode a dungeon room's raw sprite list (including 0-HP traps) directly from ROM."""
+    if rom_bytes is None or len(rom_bytes) < 0x04C29A or not (0 <= room_id <= 0x1FF):
+        return []
+    tbl_addr = int.from_bytes(rom_bytes[0x04C298:0x04C29A], "little")
+    if tbl_addr == 0:
+        return []
+    tbl_pc = (((0x090000 | tbl_addr) & 0x7F0000) >> 1) | ((0x090000 | tbl_addr) & 0x7FFF)
+    if tbl_pc + room_id * 2 + 2 > len(rom_bytes):
+        return []
+    spr_addr = int.from_bytes(rom_bytes[tbl_pc + room_id * 2:tbl_pc + room_id * 2 + 2], "little")
+    if spr_addr == 0:
+        return []
+    p = ((((0x090000 | spr_addr) & 0x7F0000) >> 1) | ((0x090000 | spr_addr) & 0x7FFF)) + 1
+    out: list[dict[str, Any]] = []
+    limit = min(len(rom_bytes), p + 256)
+    while p + 2 < limit and rom_bytes[p] != 0xFF:
+        b0, b1, sid = rom_bytes[p], rom_bytes[p + 1], rom_bytes[p + 2]
+        p += 3
+        if b1 in (0xFE, 0xFD) and sid == 0xE4:
+            continue
+        y = b0 & 0x1F
+        x = b1 & 0x1F
+        subtype = ((b0 & 0x60) >> 3) | ((b1 & 0x60) >> 5)
+        overlord = (b0 & 0x60) == 0x60 and (b1 & 0x60) == 0x60
+        prop = props[sid] if 0 <= sid < len(props) else SpriteProperties(0, 0, 0)
+        out.append({
+            "sprite_id": f"0x{sid:02X}",
+            "name": f"Sprite_{sid:02X}",
+            "subtype": 7 if overlord else subtype,
+            "x": x,
+            "y": y,
+            "hp": prop.hp,
+            "damage": prop.damage_class,
+            "overlord": overlord,
+        })
+    return out
+
+
 def run_difficulty_census(
     *,
     rom_path: Path | None = None,
@@ -621,6 +666,16 @@ def run_difficulty_census(
     rom_bytes: bytes | None = rom_path.read_bytes() if rom_path else None
     damage_groups = read_bump_damage_groups(rom_bytes)
     portals_by_room = parse_path_audit_portals(path_audit_json)
+    eff_registry = (
+        None
+        if vanilla
+        else (
+            sprite_registry
+            if sprite_registry is not None
+            else oracle_sprite_registry.load_oracle_sprite_registry()
+        )
+    )
+    rom_props = read_sprite_properties(rom_bytes) if rom_bytes is not None else []
 
     data_source = "provided_json"
     z3ed_census_error: str | None = None
@@ -649,6 +704,16 @@ def run_difficulty_census(
     else:
         assert census_json is not None
         census_rooms = list(census_json.get("rooms") or [])
+        if rom_bytes is not None:
+            enriched_rooms: list[dict[str, Any]] = []
+            for entry in census_rooms:
+                if "all_sprites" not in entry:
+                    rid_tmp = parse_hex_int(entry["room"])
+                    raw_sp = read_room_raw_sprites_from_rom(rom_bytes, rid_tmp, rom_props)
+                    if raw_sp:
+                        entry = {**entry, "all_sprites": raw_sp}
+                enriched_rooms.append(entry)
+            census_rooms = enriched_rooms
 
     stops_table = vanilla_profile.VANILLA_STOPS if vanilla else stop_saves.STOPS
     hearts_table = vanilla_profile.VANILLA_HEARTS if vanilla else stop_saves.HEARTS
@@ -676,7 +741,7 @@ def run_difficulty_census(
             portal_anchors=portals_by_room.get(rid),
             stop_hearts_override=hearts_table[sid],
             vanilla=vanilla,
-            sprite_registry=sprite_registry,
+            sprite_registry=eff_registry,
         )
         room_results.append(res)
 

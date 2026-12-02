@@ -138,7 +138,7 @@ class BuildOverlapDispatchTest(unittest.TestCase):
         # no assembler, ROM writes, symbol exports, or emulator are involved.
         source = (ROOT / "Scripts/Build/build_rom.sh").read_text()
         block = source.split("# Run ZScream overlap check\n", 1)[1].split(
-            "# Generate annotations.json", 1)[0]
+            "# Verify built-vs-base diffs inside yaze-owned tables", 1)[0]
         script = (
             'set -euo pipefail\n'
             'repo_root="/fixture repo"\n'
@@ -164,6 +164,9 @@ class BuildOverlapDispatchTest(unittest.TestCase):
             "ARG:/fixture repo/Scripts/Build/check_bank_overlap.py",
             "ARG:--symbols",
             "ARG:/fixture repo/Roms/oos999x.sym",
+            "ARG:/fixture repo/Scripts/Build/check_org_overlap.py",
+            "ARG:--symbols",
+            "ARG:/fixture repo/Roms/oos999x.sym",
             "ARG:/fixture repo/Scripts/Build/check_rom_pack_overlap.py",
             "ARG:--rom",
             "ARG:/fixture repo/Roms/oos999x.sfc",
@@ -181,7 +184,7 @@ class BuildOverlapDispatchTest(unittest.TestCase):
         self.assertNotIn("ARG:", result.stdout)
         self.assertEqual(
             result.stdout.count("Skipping ZScream overlap check: --no-symbols requested"),
-            3,
+            4,
         )
 
 
