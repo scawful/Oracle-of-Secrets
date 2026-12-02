@@ -842,10 +842,10 @@ D8Fx_ArmHitSpark_Long:
 }
 
 ; Arms 48f multi-beat Gale defeat strobe & radial explosion FX when X == 1 (M=8 X=8, X/Y kept).
+; Leaves Manta_Flash+1 (>0 from killing blow) intact so Manta_OpenSky_Long rescues Link onto Pad!
 D8Fx_ArmGaleDeath_Long:
 {
   CPX.b #$01 : BNE .done
-    LDA.b #$00 : STA.l Manta_Flash+1       ; keeps Gale visible during Beat-1 strobe
     LDA.b #48 : STA.l D8Fx_GaleDeathTmr
     REP #$20
     LDA.l Manta_X+2 : STA.l D8Fx_GaleDeathX
@@ -860,6 +860,10 @@ D8Fx_TickCombatFx_Long:
 {
   LDA.l D8Fx_PopSparkTmr : BEQ + : DEC A : STA.l D8Fx_PopSparkTmr : +
   LDA.l D8Fx_HitSparkTmr : BEQ + : DEC A : STA.l D8Fx_HitSparkTmr : +
+  ; Decay dead Gale's killing-blow Manta_Flash+1 (22 -> 0) since Manta_TickOne skips !MState_Dead.
+  LDA.l Manta_State+1 : CMP.b #!MState_Dead : BNE .chk_gd
+    LDA.l Manta_Flash+1 : BEQ .chk_gd : DEC A : STA.l Manta_Flash+1
+  .chk_gd
   LDA.l D8Fx_GaleDeathTmr : BEQ .done
     CMP.b #24 : BEQ .big_boom
     CMP.b #36 : BEQ .boom

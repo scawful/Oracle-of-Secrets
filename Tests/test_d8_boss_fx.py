@@ -466,6 +466,7 @@ class TestD8BossFx(unittest.TestCase):
         self.assertEqual(h.get(MANTA_HP + 1), 0)
         self.assertEqual(h.get(MANTA_STATE + 1), 5, "Killed Gale must enter !MState_Dead")
         self.assertEqual(h.get(MANTA_PHASE2), 1, "Killed Gale must trigger Phase 2")
+        self.assertGreater(h.get(MANTA_FLASH + 1), 0, "Gale kill must keep Manta_Flash+1 > 0 for Cloud Pad rescue")
         self.assertEqual(h.get(D8FX_GALE_DEATH_TMR), 47, "Gale death must arm 48f burst timer (47 after first tick)")
 
         # Beat 1 (t=47..25): SP-3 strobes white-gold, Gale body stays visible under 4 cascading explosions!
@@ -475,9 +476,10 @@ class TestD8BossFx(unittest.TestCase):
         burst_b1 = [e for e in entries_b1 if e[3] in (0xC8, 0x8B, 0xA2, 0xAE)]
         self.assertGreaterEqual(len(burst_b1), 4, f"Gale Beat 1 must emit 4 cascading explosions, got {len(burst_b1)}")
 
-        # Advance to Beat 2 detonation (t ~ 20): 6 expanding radial bursts ($C8 x4 + $8B x2)
+        # Advance to Beat 2 detonation (t ~ 20): 6 expanding radial bursts ($C8 x4 + $8B x2), Flash+1 decayed to 0
         self._tick(h, 26)
         self.assertTrue(15 <= h.get(D8FX_GALE_DEATH_TMR) <= 22)
+        self.assertEqual(h.get(MANTA_FLASH + 1), 0, "Dead Gale Manta_Flash+1 must decay cleanly to 0 after Beat 1")
         entries_b2 = self._assert_region_a_discipline(h, "gale_death_beat2_radial")
         self.assertGreaterEqual(len([e for e in entries_b2 if e[3] == 0xC8]), 4, "Gale Beat 2 must emit 4 diagonal $C8 blasts")
         self.assertGreaterEqual(len([e for e in entries_b2 if e[3] == 0x8B]), 2, "Gale Beat 2 must emit 2 vertical $8B flashes")
