@@ -894,6 +894,11 @@ else
 endif
     .not_moosh
     CMP.b #$01 : BNE .recoil
+      ; Elevate airborne Deku Link to OBJ Priority 3 on overworld ($1B == 0)
+      ; so body + petals render above high-priority BG1 bog water (SW $A8/$A9).
+      LDA.b $1B : BNE .prio_done
+        LDA.b $65 : ORA.b #$30 : STA.b $65
+      .prio_done
       ; Dropped freefall ($03) removes overhead wings and shows startled recoil pose ($05).
       LDA.w DekuFloating : CMP.b #$03 : BEQ .recoil
         JSL DekuWings_DrawHoverOam
@@ -1141,11 +1146,10 @@ DekuHover_TickDrop:
 ; Resets Link state, spin/hover latches, subpixel Z, and restores grounded sentinel ($FF).
 DekuHover_CancelCleanup:
 {
-  ; Reset LinkState to Default
+  ; Reset LinkState to Default; DekuWings_NmiUpload restores $4070/$4170 cleanly.
   JSL Moosh_EndHover
   STZ.b DekuFloating
 
-  LDA.b #$01 : STA.w $0AAA
   STZ.w $0324 : STZ.w $031C : STZ.w $031D
   STZ.b $50 : STZ.b $3D : STZ.b $4D
   STZ.w SprFreeze

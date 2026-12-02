@@ -300,10 +300,14 @@ endif
   .profile_changed
   ; Existing native profile loader owns C2 restoration outside the Ranch.
 if !ENABLE_HORSE_PARK_ANYWHERE == 1
-  JSL Horse_OffRestore ; parked off-Ranch NPC cells -> saved native copy
+  JSL Horse_OffRestore ; parked off-Ranch NPC cells -> saved native copy (2x512B staged)
+  BNE .profile_restore_wait
+  LDA.l Horse_OffState : CMP.b #$A2 : BCS .profile_restore_wait
 endif
   LDA.b #$FF : STA.w Horse_NpcUploadedFrame&$FFFF
   BRA .upload_mounted
+  .profile_restore_wait
+  BRL .replay_skip_anim
   .restore_and_upload
   JSR Horse_RestoreNpcCells
   BRA .upload_mounted
@@ -328,10 +332,10 @@ endif
   BRL .replay
 
   .upload_mounted
-  ; Defer 1KB+ mounted upload by 1 frame whenever CGRAM refresh ($15 != 0) runs
-  ; this VBlank (e.g. cold-mount alongside $16 HUD upload), leaving
+  ; Defer 1KB+ mounted upload by 1 frame whenever CGRAM refresh ($15 != 0) or
+  ; HUD clock/carrot upload ($16 != 0) runs this VBlank, leaving
   ; Horse_UploadedFrame untouched so the very next NMI uploads immediately.
-  LDA.b $15 : BEQ +
+  LDA.b $15 : ORA.b $16 : BEQ +
     BRL .replay_skip_anim
   +
   ; Clamp frame -> $06 (16-bit, hi=0) and compute $04 = frame * 12 (word table offset).

@@ -173,7 +173,11 @@ DrawClockToHud:
     LDA.b #$FF : STA.l HudClockLastMinutes
     BRA .done
   .upload
+if defined("NMI_ARBITER_DEFINED")
+  JSL HUD_RequestClockOnly_Long|$800000
+else
   LDA.b #$01 : STA.b $16
+endif
 
   .done
   REP #$10 : PLY : PLX

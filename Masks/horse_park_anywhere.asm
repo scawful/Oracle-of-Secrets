@@ -212,6 +212,7 @@ Horse_FrameEndScan:
   ; Hide Epona's 8 OAM slots before NMI so garbled native tiles never flash!
   .leaving
   LDA.l Horse_OffState : CMP.b #$A2 : BEQ .leaving_hide
+  CMP.b #$A3 : BEQ .leaving_hide
   LDA.l Horse_NpcUploadedFrame : CMP.b #$FF : BNE .leaving_hide
     LDA.l Horse_OffClear : ORA.l Horse_OffOam : ORA.l Horse_OffOam+1
     BEQ .done
@@ -331,52 +332,136 @@ Horse_OffRanchNpc:
   LDA.l Horse_NpcFrame
   CMP.b #12 : BCC .unwant
   CMP.b #16 : BCS .unwant
-  LDA.l $7EC2FC : CMP.l Horse_OffSheet : BNE .save
+  LDA.l $7EC2FC : CMP.l Horse_OffSheet : BNE .reset_and_save
   LDA.l Horse_OffState : CMP.b #$A2 : BEQ .uploaded
-  CMP.b #$A1 : BNE .save
-  LDA.b #$A2 : STA.l Horse_OffState
-  LDA.b #$FF : STA.l Horse_NpcUploadedFrame
-  .uploaded
-  LDA.l Horse_NpcFrame : CMP.l Horse_NpcUploadedFrame : BEQ .none
-  SEC : RTL
+  CMP.b #$A1 : BNE .chk_stage
+    LDA.b #$A2 : STA.l Horse_OffState
+    LDA.b #$FF : STA.l Horse_NpcUploadedFrame
+    .uploaded
+    LDA.l Horse_NpcFrame : CMP.l Horse_NpcUploadedFrame : BEQ .none
+    SEC : RTL
 
-  .save
+  .reset_and_save
+  LDA.b #$00 : STA.l Horse_OffState
+  BRA .save_gate
+
+  .chk_stage
+  CMP.b #$A0 : BEQ .save_gate
+  LDA.b #$00 : STA.l Horse_OffState
+
+  .save_gate
+  LDA.b $14 : ORA.b $15 : ORA.b $16 : ORA.b $17 : ORA.b $18 : ORA.b $19
+  if defined("NMI_ARBITER_DEFINED")
+    ORA.l Nmi_CustomDmaUsed
+  endif
+  BEQ +
+  .none
+    LDA.b #$00 : CLC : RTL                        ; no DMA ran
+  +
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #$0202
+    JSL NmiArbiter_TrySpend|$800000
+    SEP #$20
+    BCS .none
+    LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+  endif
+
+  LDA.l Horse_OffState : CMP.b #$A0 : BEQ .save_lo
+
+  .save_hi
   LDA.b #$81 : STA.w $4300                        ; B->A, $2139/$213A
   LDA.b #$39 : STA.w $4301
-  ; A VRAM read returns the first word twice (the latch reloads before the
-  ; address increments), so read $0402 bytes and drop the leading word.
-  LDX.w #Horse_OffDma : STX.w $4302
-  LDA.b #Horse_OffDma>>16 : STA.w $4304
-  LDX.w #$0402 : STX.w $4305
-  LDX.w #$5000 : STX.w $2116                      ; address write prefetches
+  ; A VRAM read returns the first word twice, so read $0202 bytes at +$0200
+  ; (hi half first); valid bytes land at Horse_OffBuf+$0200..+$03FF.
+  LDX.w #Horse_OffDma+$0200 : STX.w $4302
+  LDA.b #(Horse_OffDma+$0200)>>16 : STA.w $4304
+  LDX.w #$0202 : STX.w $4305
+  LDX.w #$5100 : STX.w $2116                      ; address write prefetches
   LDA.b #$01 : STA.w $420B
   STA.w $4300                                     ; native DMA0: A->B, $2118/9
   LDA.b #$18 : STA.w $4301
   LDA.b #$7E : STA.w $4304
   LDA.l $7EC2FC : STA.l Horse_OffSheet
+  LDA.b #$A0 : STA.l Horse_OffState
+  LDA.b #$FF : STA.l Horse_NpcUploadedFrame
+  LDA.b #$01 : CLC : RTL                          ; 514B VRAM read ran
+
+  .save_lo
+  LDA.b #$81 : STA.w $4300                        ; B->A, $2139/$213A
+  LDA.b #$39 : STA.w $4301
+  LDX.w #Horse_OffDma : STX.w $4302
+  LDA.b #Horse_OffDma>>16 : STA.w $4304
+  LDX.w #$0202 : STX.w $4305
+  LDX.w #$5000 : STX.w $2116                      ; address write prefetches
+  LDA.b #$01 : STA.w $420B
+  STA.w $4300                                     ; native DMA0: A->B, $2118/9
+  LDA.b #$18 : STA.w $4301
+  LDA.b #$7E : STA.w $4304
   LDA.b #$A1 : STA.l Horse_OffState
   LDA.b #$FF : STA.l Horse_NpcUploadedFrame
-  LDA.b #$01 : CLC : RTL                          ; 1KB VRAM read ran
-  .none
-  LDA.b #$00 : CLC : RTL                          ; no DMA ran
+  LDA.b #$01 : CLC : RTL                          ; 514B VRAM read ran
 }
 
-; NMI, M8/X16. Write the copy back if Epona's cells are in VRAM and slot
-; $7EC2FC still holds the copied sheet (a reload already replaced them).
-; Out: A=1 if 1KB restore DMA ran, A=0 if no DMA ran.
+; NMI, M8/X16. Write the copy back in two 512B VBlank-safe halves if Epona's
+; cells are in VRAM and slot $7EC2FC still holds the copied sheet.
+; Out: A=1 if a 512B restore DMA ran, A=0 if deferred or nothing to restore.
 Horse_OffRestore:
 {
-  LDA.l Horse_OffState : CMP.b #$A2 : BNE .clear_none
-  LDA.l $7EC2FC : CMP.l Horse_OffSheet : BNE .clear_none
+  LDA.l Horse_OffState
+  CMP.b #$A2 : BEQ .check_sheet
+  CMP.b #$A3 : BEQ .check_sheet
+  JMP .clear_none
+
+  .check_sheet
+  LDA.l $7EC2FC : CMP.l Horse_OffSheet : BEQ .chk_gates
+  JMP .clear_none
+
+  .chk_gates
+  LDA.b $14 : ORA.b $15 : ORA.b $16 : ORA.b $17 : ORA.b $18 : ORA.b $19
+  if defined("NMI_ARBITER_DEFINED")
+    ORA.l Nmi_CustomDmaUsed
+  endif
+  BEQ .chk_budget
+    LDA.b #$00
+    RTL
+
+  .chk_budget
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #$0200
+    JSL NmiArbiter_TrySpend|$800000
+    SEP #$20
+    BCC .budget_ok
+      LDA.b #$00
+      RTL
+    .budget_ok
+    LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+  endif
+
+  LDA.b #$01 : STA.w $4300
+  LDA.b #$18 : STA.w $4301
+  LDA.l Horse_OffState : CMP.b #$A3 : BEQ .restore_hi
+
   LDX.w #Horse_OffBuf : STX.w $4302
   LDA.b #Horse_OffBuf>>16 : STA.w $4304
-  LDX.w #$0400 : STX.w $4305
+  LDX.w #$0200 : STX.w $4305
   LDX.w #$5000 : STX.w $2116
+  LDA.b #$01 : STA.w $420B
+  LDA.b #$7E : STA.w $4304
+  LDA.b #$A3 : STA.l Horse_OffState
+  LDA.b #$01
+  RTL
+
+  .restore_hi
+  LDX.w #Horse_OffBuf+$0200 : STX.w $4302
+  LDA.b #(Horse_OffBuf+$0200)>>16 : STA.w $4304
+  LDX.w #$0200 : STX.w $4305
+  LDX.w #$5100 : STX.w $2116
   LDA.b #$01 : STA.w $420B
   LDA.b #$7E : STA.w $4304
   LDA.b #$00 : STA.l Horse_OffState
   LDA.b #$01
   RTL
+
   .clear_none
   LDA.b #$00 : STA.l Horse_OffState
   RTL

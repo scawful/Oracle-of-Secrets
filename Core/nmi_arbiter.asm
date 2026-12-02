@@ -835,6 +835,44 @@ Horse_NpcDmaStaged_Long:
 }
 endif
 
+; Pure clock-minute HUD request (called from DrawClockToHud .upload in Bank $34).
+; Sets $16 = #$02 only when no full HUD ($01) is already pending, keeping Bank $34 +0 B.
+HUD_RequestClockOnly_Long:
+{
+  LDA.b $16 : BNE .already
+    LDA.b #$02 : STA.b $16
+  .already
+  RTL
+}
+
+; NMI $008B82 dispatcher (M=8, X=16, DBR=$00).
+; When $16 == #$02 (pure clock-minute tick, minutes != 0, HUD rows 0-4 & mode/hide/CHR clean),
+; stream ONLY the 12-byte HudClockBuffer ($7EC858 -> VRAM $634D), saving 344 B + 3 CHR JSLs.
+HUD_NMIUpload_Dispatch:
+{
+  LDA.b $16 : CMP.b #$02 : BNE .full
+if defined("HUD_DIRTY_WRAM_DEFINED")
+  LDA.l HudBufferDirty : BNE .full
+  LDA.b $10 : CMP.l HudNmiLastMode : BNE .full
+  LDA.b $11 : CMP.l HudNmiLastSub  : BNE .full
+  LDA.l $7EC73A : CMP.l HudNmiLastHide : BNE .full
+endif
+  LDA.l HudChrCache : BEQ .full
+  LDA.l TimeState.Minutes : BEQ .full
+  LDA.b $10 : CMP.b #$0E : BEQ .full
+              CMP.b #$15 : BEQ .full
+  LDA.b $17 : CMP.b #$0C : BCS .full
+  LDA.l $7EC73A : CMP.b #$7F : BEQ .full
+    LDX.w #HudClockBuffer&$FFFF : STX.w $4302
+    LDA.b #$7E : STA.w $4304
+    LDY.w #$634D : STY.w $2116
+    LDY.w #$000C : STY.w $4305
+    LDA.b #$01 : STA.w $420B
+    RTL
+  .full
+  JML HUD_NMIUpload|$800000
+}
+
 !NMI_ARBITER_CODE_END_DEFINED = 1
 NmiArbiter_Bank68End:
 assert pc() <= $68F000, "NmiArbiter Bank $68 code overlapped ColorSub LUT dispatcher ($68F000)"

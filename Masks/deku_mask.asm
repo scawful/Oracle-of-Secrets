@@ -54,33 +54,72 @@ pullpc
 
 ; Chained at the tail of Horse_NmiUpload ($008B5C).
 ; Entry: M=8, X=16, DBR=$00; DMA0=$1801, VMAIN=$80.
-; Fast-exits unless DekuFloating is $01 (hover) or $02 (launch rise).
+; Saves native VRAM $4070/$4170 into UNUSED_7F5975/$7F59F5 on first hover frame,
+; caches DekuWings_LastFrame for 0-DMA steady frames, yields cleanly on crowded VBlanks,
+; and restores the saved 128 B on touchdown/idle without triggering $0AAA GFXSTEAL.
 ; Exit: X, Y, P, DBR preserved; $4304=#$7E & $4302=$0ADC restored.
 !DEKU_WINGS_NMI_DEFINED = 1
+DekuWings_SaveTopDma = $7F5975 ; $0042 B: 2B prefetch + 64B saved VRAM $4070-$408F
+DekuWings_SaveTopBuf = $7F5977
+DekuWings_LastFrame  = $7F59B7 ; cached petal frame (0..11), $FF = none
+DekuWings_SavedFlag  = $7F59B8 ; 1 = native $4070/$4170 saved, 0 = clean
+DekuWings_SaveBotDma = $7F59F5 ; $0042 B: 2B prefetch + 64B saved VRAM $4170-$418F
+DekuWings_SaveBotBuf = $7F59F7
+
 DekuWings_NmiUpload:
 {
-  LDA.b DekuFloating : BEQ .ret
-  CMP.b #$03 : BCC .chk_mask
+  LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+  CMP.b #$0B : BEQ .mod_ok
+  .clear_state
+    LDA.b #$00 : STA.l DekuWings_SavedFlag
+    LDA.b #$FF : STA.l DekuWings_LastFrame
+    RTL
+  .mod_ok
+  LDA.b $11 : BNE .clear_state
+
+  LDA.b DekuFloating : BEQ .maybe_restore
+  CMP.b #$03 : BCS .maybe_restore
+  LDA.w !CurrentMask : CMP.b #$01 : BNE .maybe_restore
+  LDA.b $5D : CMP.b #$0A : BNE .maybe_restore
+  BRL .active
+
+  .maybe_restore
+  LDA.l DekuWings_SavedFlag : BNE .do_restore
   .ret
     RTL
-  .chk_mask
-  LDA.w !CurrentMask : CMP.b #$01 : BEQ .chk_state
-    RTL
-  .chk_state
-  LDA.b $5D : CMP.b #$0A : BEQ .chk_mod
-    RTL
-  .chk_mod
-  LDA.b $10 : CMP.b #$07 : BEQ .upload
-  CMP.b #$09 : BEQ .upload
-  CMP.b #$0B : BEQ .upload
-    RTL
 
-  .upload
-  PHP
-  SEP #$20 : REP #$10
+  .do_restore
+  LDA.b $14 : ORA.b $15 : ORA.b $16 : ORA.b $17 : ORA.b $18 : ORA.b $19
+  if defined("NMI_ARBITER_DEFINED")
+    ORA.l Nmi_CustomDmaUsed
+  endif
+  BNE .ret
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #128 : JSL NmiArbiter_TrySpend|$800000 : SEP #$20
+    BCS .ret
+    LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+  endif
+  PHP : SEP #$20 : REP #$10
   PHX : PHY
+  LDA.b #DekuWings_SaveTopBuf>>16 : STA.w $4304
+  LDX.w #DekuWings_SaveTopBuf : STX.w $4302
+  LDX.w #$4070 : STX.w $2116
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+  LDX.w #DekuWings_SaveBotBuf : STX.w $4302
+  LDX.w #$4170 : STX.w $2116
+  LDX.w #$0040 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+  LDA.b #$00 : STA.l DekuWings_SavedFlag
+  LDA.b #$FF : STA.l DekuWings_LastFrame
+  LDA.b #$7E : STA.w $4304
+  REP #$20 : LDA.w $0ADC : STA.w $4302 : SEP #$20
+  PLY : PLX
+  PLP
+  RTL
 
-  LDA.b #DekuFlowerWingsGfx>>16 : STA.w $4304
+  .active
   ; 2-phase frame selection (0..5), strictly mirrored in DekuWings_DrawHoverOam:
   ;   DekuFloating == $02 (launch rise) or FallTimer >= $50 -> spin frames 0..3: ($1A >> 1) & 3
   ;   FallTimer $20..$4F -> flap frames 4..5: 4 + (($1A >> 2) & 1)
@@ -105,6 +144,60 @@ DekuWings_NmiUpload:
   PLA
 
   .have_frame
+  PHA                                   ; 1,S = desired wing frame index (0..11)
+  LDA.l DekuWings_SavedFlag : BEQ .need_dma
+  LDA 1, S : CMP.l DekuWings_LastFrame : BNE .need_dma
+    PLA                                 ; cached same petal frame: 0 B DMA
+    RTL
+
+  .need_dma
+  LDA.b $14 : ORA.b $15 : ORA.b $16 : ORA.b $17 : ORA.b $18 : ORA.b $19
+  if defined("NMI_ARBITER_DEFINED")
+    ORA.l Nmi_CustomDmaUsed
+  endif
+  BEQ .gate_ok
+    PLA : RTL
+  .gate_ok
+  if defined("NMI_ARBITER_DEFINED")
+    LDA.l DekuWings_SavedFlag : BEQ .budget_save_and_up
+      REP #$20 : LDA.w #128 : BRA .try_spend
+    .budget_save_and_up
+      REP #$20 : LDA.w #260
+    .try_spend
+    JSL NmiArbiter_TrySpend|$800000
+    SEP #$20
+    BCC .budget_ok
+      PLA : RTL
+    .budget_ok
+    LDA.b #$01 : STA.l Nmi_CustomDmaUsed
+  endif
+
+  PLA                                   ; A = desired wing frame index (0..11)
+  PHP
+  SEP #$20 : REP #$10
+  PHX : PHY
+  PHA                                   ; save frame_idx while saving native VRAM
+
+  LDA.l DekuWings_SavedFlag : BNE .already_saved
+    LDA.b #$81 : STA.w $4300
+    LDA.b #$39 : STA.w $4301
+    LDA.b #DekuWings_SaveTopDma>>16 : STA.w $4304
+    LDX.w #DekuWings_SaveTopDma : STX.w $4302
+    LDX.w #$0042 : STX.w $4305
+    LDX.w #$4070 : STX.w $2116
+    LDA.b #$01 : STA.w $420B
+    LDX.w #DekuWings_SaveBotDma : STX.w $4302
+    LDX.w #$0042 : STX.w $4305
+    LDX.w #$4170 : STX.w $2116
+    LDA.b #$01 : STA.w $420B
+    LDA.b #$01 : STA.w $4300
+    LDA.b #$18 : STA.w $4301
+    LDA.b #$01 : STA.l DekuWings_SavedFlag
+  .already_saved
+
+  LDA.b #DekuFlowerWingsGfx>>16 : STA.w $4304
+  PLA                                   ; A = desired wing frame index (0..11)
+  STA.l DekuWings_LastFrame
   REP #$20
   AND.w #$00FF : ASL #7
   CLC : ADC.w #DekuFlowerWingsGfx : TAY
@@ -123,12 +216,6 @@ DekuWings_NmiUpload:
   LDA.w #$0040 : STA.w $4305
   SEP #$20
   LDA.b #$01 : STA.w $420B
-
-if defined("NMI_ARBITER_DEFINED")
-  REP #$20
-  LDA.w #128 : JSL NmiArbiter_ForceSpend|$800000
-  SEP #$20
-endif
 
   ; Cleanly restore DMA0 bank ($7E) and animated BG tile source ($0ADC)
   LDA.b #$7E : STA.w $4304
@@ -233,9 +320,12 @@ DekuWings_DrawHoverOam:
   STA.b $02
   SEP #$20
 
-  ; Base BG priority from $EE + Deku SP-7 ($0E), NT=0 -> $04
-  LDA.b $EE : AND.b #$03 : TAX
-  LDA.w .prio_tbl, X : ORA.b #$0E : STA.b $04
+  ; Match Link's finalized BG priority ($65 & $30), fallback to layer $EE table when $65==0.
+  LDA.b $65 : AND.b #$30 : BNE .prio_ok
+    LDA.b $EE : AND.b #$03 : TAX
+    LDA.w .prio_tbl, X
+  .prio_ok
+  ORA.b #$0E : STA.b $04
 
   ; Overhead Y16 ($02/$03) = BaseSY16 + signext(.dir_dy[dir] + carry_dy + bob_y)
   ; Precomputed BEFORE OAM_AllocateFromRegionC, because vanilla $0DBB0A clobbers $0C..$0F.

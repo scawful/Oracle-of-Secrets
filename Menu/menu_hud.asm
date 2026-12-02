@@ -682,7 +682,11 @@ pushpc
 
 org $008B82 ; @hook module=Menu name=HUD_NMIUploadHook kind=jsl target=HUD_NMIUpload expected_m=8 expected_x=16
   assert read1($008B82) == $A9 && read1($008B83) == $01 && read1($008B84) == $8D && read2($008B85) == $420B, "Expected HUD DMA trigger at $008B82"
+if defined("NMI_ARBITER_DEFINED")
+  JSL HUD_NMIUpload_Dispatch|$800000 : NOP
+else
   JSL HUD_NMIUpload : NOP
+endif
 assert pc() == $008B87
 
 if !DISABLE_ITEMS == 0
