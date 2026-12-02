@@ -67,8 +67,8 @@ Sprite_Zora_Long:
 
   if defined("SEA_ZORA_CAST_NMI_UPLOAD")
     LDA.w SprSubtype, X
-    CMP.b #$07 : BCC .not_sea_zora_cast
-    CMP.b #$0C : BCS .not_sea_zora_cast
+    CMP.b #!Sub_SeaZora_First : BCC .not_sea_zora_cast
+    CMP.b #!Sub_SeaZora_Last+1 : BCS .not_sea_zora_cast
       PLB
       JML SeaZoraCast_LongHook
     .not_sea_zora_cast
