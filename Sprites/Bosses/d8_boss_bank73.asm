@@ -93,9 +93,9 @@ Manta_AirCarry_Long:
 ; Carry set = contact. Exit M=8 or 16 (the caller sets it); X/Y kept.
 Manta_MiniContact_Long:
 {
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00 : BPL + : EOR.w #$FFFF : INC A : +
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00 : JSR Manta_B76Abs16
   CMP.w #12 : BCS .no
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : BPL + : EOR.w #$FFFF : INC A : +
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : JSR Manta_B76Abs16
   CMP.w #12 : BCS .no
   SEP #$20
   JSL Manta_MiniHoldOff_Long|$800000 : BCS .no    ; harmless during spotlights, staggers, or Cloud Pad
@@ -137,9 +137,9 @@ Manta_GustOrbs:
       LDA.b $04 : EOR.w #$FFFF : INC A : STA.b $04
     .cone
     LDA.b $04 : CLC : ADC.w #$0008 : BMI .out16 : CMP.w #113 : BCS .out16
-    LDA.b $06 : BPL + : EOR.w #$FFFF : INC A : + : CMP.w #45 : BCS .out16
-    LDA.b $00 : BPL + : EOR.w #$FFFF : INC A : + : CMP.w #24 : BCS .pull
-    LDA.b $02 : BPL + : EOR.w #$FFFF : INC A : + : CMP.w #24 : BCS .pull
+    LDA.b $06 : JSR Manta_B76Abs16 : CMP.w #45 : BCS .out16
+    LDA.b $00 : JSR Manta_B76Abs16 : CMP.w #24 : BCS .pull
+    LDA.b $02 : JSR Manta_B76Abs16 : CMP.w #24 : BCS .pull
       SEP #$20
       TYX
       LDA.b #$00 : STA.l Manta_OrbState, X
@@ -164,10 +164,14 @@ Manta_GustOrbs:
     EOR.w #$FFFF : INC A
     RTS
   .tneg
-    EOR.w #$FFFF : INC A
+    JSR Manta_B76Abs16
     CMP.w #3 : BCC + : LDA.w #3 : +
     RTS
 }
+; M=16 in/out: A = |A|.
+Manta_B76Abs16:
+  BPL + : EOR.w #$FFFF : INC A : +
+  RTS
 
 ; Link over open sky (from Manta_UpdateRidePhysics; M=8, X = boss slot, DBR as
 ; the boss code). Before combat (arrival) he is set down on the Mother's back.
@@ -185,7 +189,22 @@ Manta_OpenSky_Long:
     SEP #$20
     JML Manta_WriteGroundBlock
   .combat
-  LDA.l Manta_AirFrom : DEC A : CMP.b #$02 : BCS .out
+  ; Killing Gale while riding her (AirFrom==2, HP+1==0, Flash+1!=0 from killing blow):
+  ; bounce Link cleanly onto the Cloud Pad once instead of punishing the kill with a pit fall.
+  ; Stale dead-carrier state (Flash+1==0) still clears AirFrom and falls natively (0 midair floor).
+  LDA.l Manta_AirFrom : CMP.b #$02 : BNE .chk_stale
+  LDA.l Manta_HP+1 : BNE .out
+  LDA.l Manta_Flash+1 : BEQ .clear_air
+    LDA.b #$00 : STA.l Manta_AirFrom
+    REP #$20
+    LDA.l Manta_CloudPadX : SEC : SBC.w #$0008 : STA.b $22
+    LDA.l Manta_CloudPadY : SEC : SBC.w #$0016 : STA.b $20
+    SEP #$20
+    LDA.b #$10 : STA.b $24             ; crisp hop onto Cloud Pad
+    LDA.b #$03 : STA.l Manta_RideState
+    JML Manta_WriteGroundBlock
+  .chk_stale
+  DEC A : CMP.b #$02 : BCS .out
   PHX
   TAX
   LDA.l Manta_HP, X : BNE .keep
@@ -193,6 +212,9 @@ Manta_OpenSky_Long:
   .keep
   PLX
   .out
+  RTL
+  .clear_air
+  LDA.b #$00 : STA.l Manta_AirFrom
   RTL
 }
 
@@ -224,7 +246,7 @@ Manta_OnBody_Long:
   LDA.b $00 : SEC : SBC.l Manta_MotherPrevX, X : STA.b $0C
   LDA.b $02 : CLC : ADC.w #$0006 : SEC : SBC.l Manta_MotherPrevY, X : STA.b $0E
   PLX
-  STZ.b $0A                             ; no slack: stand only on her drawn body
+  LDA.w #$0003 : STA.b $0A              ; +3 px wingtip/shoulder footing forgiveness (strictly on body)
   JSR Manta_ShapeHit
   RTL
 }
@@ -295,15 +317,15 @@ Manta_ShapeHit:
 ; Half-widths per 8 px row from the body's top: Mother rows -48..+47 (12).
 ; 0 = no ground in that row (head, tail tip).
 Manta_BodyHalfW:
-  db  0,  0, 22, 24, 32, 46, 68, 60, 54, 32, 10,  0 ; Mother (BG2, 160x96)
+  db  0,  0, 24, 28, 36, 50, 70, 62, 56, 36, 16,  0 ; Mother (BG2, 160x96)
 
 ; Gale (OAM, 64x48): per pose, 6 left extents then 6 right extents, one per 8 px
-; row -24..+23, measured from each pose's solid pixels in d8_gyorg_obj.4bpp with
-; ~2-4 px edge inset. Rows with 0/0 have no ground (horns).
+; row -24..+23, measured from each pose's solid pixels in d8_gyorg_obj.4bpp.
+; Hover/Under widened +2 px for easier boarding; Bank stays narrow when tilted.
 Manta_GaleBodyW:
-  db  0, 10, 15, 18, 22, 12 : db  0, 10, 15, 18, 22, 12 ; +0  Hover/Spread
+  db  0, 12, 17, 20, 24, 15 : db  0, 12, 17, 20, 24, 15 ; +0  Hover/Spread
   db  0,  5,  9, 10,  9,  4 : db  0,  2,  4,  6,  8,  9 ; +12 Bank (tilted, narrow)
-  db  0, 10, 14, 18, 22, 18 : db  0, 10, 14, 18, 22, 18 ; +24 Under (belly up, rows widened toward Hover)
+  db  0, 12, 16, 20, 24, 20 : db  0, 12, 16, 20, 24, 20 ; +24 Under (belly up)
 
 ; =========================================================
 ; Entry cinematic (scawful 2026-11-30: "have link fall and then show cinematic
@@ -338,6 +360,7 @@ Manta_IntroCine_Long:
   .steps : dw .wait, .upload, .fly, .drop
 
   .wait
+  LDA.b #$00 : STA.l $7E04A0             ; suppress B1 floor banner over open-sky intro
   JSR Manta_IntroPark
   LDA.b $10 : CMP.b #$07 : BNE .out
   LDA.b $11 : CMP.b #$07 : BNE .not_fall
@@ -400,14 +423,7 @@ Manta_IntroCine_Long:
   ; ($0600/$0602 = $1300); Manta_LockArenaCamera_Long then keeps $E2/$E8/$0600..
   ; pinned outside Sprite_Main's stack save/restore ($02:87F2-$02:884E).
   REP #$20
-  LDA.l Manta_OriginY
-  STA.w $0600 : STA.w $0602 : STA.b $E6 : STA.b $E8
-  CLC : ADC.w #$0010 : STA.w $0604 : STA.w $0606
-  LDA.l Manta_OriginX
-  STA.w $0608 : STA.w $060A : STA.w $060C : STA.w $060E
-  STA.b $E0 : STA.b $E2
-  SEP #$20
-  STZ.b $A9 : STZ.b $AA
+  JSR Manta_SnapArenaCamera
   ; Same state the hole drop arrives in (Module11_02 / pit fall values).
   ; $0200 = 0: Module07_07 reloads the tile attributes in its stages (0-5)
   ; and its last step waits for 5; another value would index past them.
@@ -426,6 +442,7 @@ Manta_IntroCine_Long:
   BRL .out
 
   .fly
+  LDA.b #$00 : STA.l $7E04A0             ; keep B1 banner cleared across sky fly-in
   LDA.b $13 : CMP.b #$0F : BCS + : INC.b $13 : +   ; door route fades in here
   LDA.l Manta_IntroT : INC A : STA.l Manta_IntroT
   CMP.b #64 : BNE +
@@ -497,16 +514,23 @@ Manta_LockArenaCamera_Long:
   REP #$20
   LDA.l Manta_IntroStep : AND.w #$00FF
   CMP.w #!Intro_Fly : BCC .done
-    LDA.l Manta_OriginY
-    STA.b $E6 : STA.b $E8 : STA.w $0600 : STA.w $0602
-    CLC : ADC.w #$0010 : STA.w $0604 : STA.w $0606
-    LDA.l Manta_OriginX
-    STA.b $E0 : STA.b $E2 : STA.w $0608 : STA.w $060A : STA.w $060C : STA.w $060E
-    SEP #$20
-    STZ.b $A9 : STZ.b $AA
+    JSR Manta_SnapArenaCamera
   .done
   PLP
   RTL
+}
+
+; Entry M=16, Exit M=8. Pins camera scroll & quadrant bounds to NW arena origin.
+Manta_SnapArenaCamera:
+{
+  LDA.l Manta_OriginY
+  STA.b $E6 : STA.b $E8 : STA.w $0600 : STA.w $0602
+  CLC : ADC.w #$0010 : STA.w $0604 : STA.w $0606
+  LDA.l Manta_OriginX
+  STA.b $E0 : STA.b $E2 : STA.w $0608 : STA.w $060A : STA.w $060C : STA.w $060E
+  SEP #$20
+  STZ.b $A9 : STZ.b $AA
+  RTS
 }
 
 ; Mother below the screen, Gale off its right edge (start of the fly-in). M=8.
@@ -655,10 +679,7 @@ D8Boss_GuardIntroPalettes_Long:
   LDA.l D8Boss_GalePal+4         : CMP.l $7EC464 : BNE .wrong
   LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC418 : BNE .wrong
   LDA.l D8Boss_SolarBg2Pal+4     : CMP.l $7EC3A4 : BNE .wrong
-  LDA.b $10 : CMP.w #$1507 : BEQ .ok        ; $10/$11 = module 7, warp $15
-  CMP.w #$0707 : BNE +
-    LDA.b $B0 : AND.w #$00FF : CMP.w #$0010 : BCC .ok ; Module07_07 holewarp fade-in ($B0 < $10)
-  +
+  JSR .is_fade : BCS .ok
   LDA.l D8Boss_SolarPal+4        : CMP.l $7EC6C4 : BNE .reload
   LDA.l D8Boss_GalePal+4         : CMP.l $7EC664 : BNE .reload
   LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC618 : BNE .reload
@@ -666,16 +687,19 @@ D8Boss_GuardIntroPalettes_Long:
   .ok
   PLP : CLC : RTL
   .wrong
-  LDA.b $10 : CMP.w #$1507 : BEQ .targets
-  CMP.w #$0707 : BNE +
-    LDA.b $B0 : AND.w #$00FF : CMP.w #$0010 : BCC .targets ; leave live rows to holewarp fade-in
-  +
+  JSR .is_fade : BCS .targets
   LDA.l $7EC6C4 : ORA.l $7EC664 : ORA.l $7EC5A4 : BEQ .targets
   .reload
   PLP : SEC : RTL
   .targets
   PLP
   JML D8Boss_LoadTargetPalettes_Long
+  .is_fade
+  LDA.b $10 : CMP.w #$1507 : BEQ .fy
+  CMP.w #$0707 : BNE .fn
+  LDA.b $B0 : AND.w #$00FF : CMP.w #$0010 : BCC .fy
+  .fn : CLC : RTS
+  .fy : SEC : RTS
 }
 
 ;---------------------------------------------------------
@@ -688,10 +712,10 @@ D8Boss_GuardIntroPalettes_Long:
 Manta_OrbSpawnPoint_Long:
 {
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_B76Abs16
   CMP.w #24 : BCS .out
   LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_B76Abs16
   CMP.w #32 : BCS .out
     LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
     LDA.b $20 : SEC : SBC.w #28 : STA.b $02 ; centre ($20+12) - 40
@@ -728,7 +752,7 @@ Manta_KeepLinkOnCarrier_Long:
 {
   PHP : PHA
   SEP #$20
-  LDA.l Manta_RideState : BEQ +
+  LDA.l Manta_RideState : ORA.l Manta_AirFrom : BEQ +
     STZ.b $27 : STZ.b $28
   +
   PLA : PLP
@@ -750,9 +774,9 @@ Manta_KeepLinkOnCarrier_Long:
 ; Every damaging attack tells >= 30 f and shows where it lands.
 ; ---------------------------------------------------------
 
-!Dive_Tell      = 40                   ; calm: run to the edge, bank, row markers
-!Dive_TellStorm = 32
-!Dive_TellChain = 30                   ; the storm's pass back
+!Dive_Tell      = 48                   ; calm: run to the edge, bank, coiled windup hold
+!Dive_TellStorm = 42                   ; storm: >= 18f coiled anticipation at edge
+!Dive_TellChain = 38                   ; storm pass back
 !Dive_RowLo     = $0030                ; dive row limits (local Y)
 !Dive_RowHi     = $00B8
 
@@ -896,12 +920,9 @@ Manta_DiveTick_Long:
   LDA.l Manta_Phase2 : BEQ .cd_calm
     LDA.b #110 : BRA .set_cd
   .cd_calm
-  LDA.b #60
-  PHA
-  LDA.l Manta_MPat : CMP.b #!MPat_Exit : BCS +
-    PLA : LDA.b #150 : PHA
-  +
-  PLA
+  LDA.l Manta_MPat : CMP.b #!MPat_Exit
+  LDA.b #60 : BCS .set_cd
+  LDA.b #150
   .set_cd
   STA.l Manta_Timer+1
   .out
@@ -941,14 +962,16 @@ Manta_AfterOrb_Long:
   CPX.b #$01 : BNE .no
   LDA.b #$01 : STA.l Manta_GaleNext
   LDA.l Manta_Phase2 : BEQ .no
+  .volley
   LDA.l Manta_Volley : BNE .second
     LDA.b #$01 : STA.l Manta_Volley
-    LDA.b #24 : STA.l Manta_Timer+1
+    LDA.b #30 : STA.l Manta_Timer+1    ; 30f crisp telegraph for 2nd storm volley orb
     SEC
     RTL
   .second
   LDA.b #$00 : STA.l Manta_Volley
   .no
+  LDA.b #24 : JSL Manta_SetBreather_Long|$800000 ; 0.4s beat before any spotlight arms
   CLC
   RTL
 }
@@ -963,7 +986,7 @@ Manta_StormOrbit_Long:
   LDA.l Manta_Angle+1 : LSR #2 : ASL A : AND.b #$3F : TAX ; 2p
   LDA.l Manta_OrbitDX, X
   REP #$20
-  AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080 ; -104..104
+  JSR Manta_B76Sext8 ; -104..104
   CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A : STA.b $00 ; /4
   CMP.w #$8000 : ROR A : CLC : ADC.b $00                ; 3/8: -39..39
   CLC : ADC.w #$0078
@@ -987,28 +1010,24 @@ Manta_GaleStaggerSpot_Long:
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_OriginX
   CMP.w #$0080 : BCS .left
-    CLC : ADC.w #34 : BRA .clamp
+    CLC : ADC.w #30 : BRA .clamp       ; 30 px spacing: crisp sword reach + 1-hop boarding
   .left
-    SEC : SBC.w #34
+    SEC : SBC.w #30
   .clamp
-  CMP.w #$0028 : BCS + : LDA.w #$0028 : +
-  CMP.w #$00D8 : BCC + : LDA.w #$00D8 : +
+  CMP.w #34 : BCS + : LDA.w #34 : +    ; strictly inside [34..222] (0 viewport_clip)
+  CMP.w #223 : BCC + : LDA.w #222 : +
   CLC : ADC.l Manta_OriginX : STA.l Manta_X+2
   LDA.b $20 : CLC : ADC.w #$000A : STA.l Manta_Y+2
   SEP #$20
   RTL
 }
 
-; Gale body props (Manta_DrawOneManta, M=8). The body keeps its own SP-3
-; colours in every state (no palette swap): a hit blinks it 2/2, and a stagger
-; blinks it 4/4 for the last 40 f before she recovers (the core shows the
-; stagger). Belly-up (Manta_GaleFlip = $80, the roll done): V-flipped.
+; Gale body props (Manta_DrawOneManta, M=8). Keeps Gale visible every frame during
+; Manta_Flash+1 > 0 so @d8-visual-fx's SP-3 palette hit-flash reads cleanly (no vanish!).
+; Stagger blinks 4/4 for the last 40 f before recovery. Belly-up: V-flipped.
 ; Out: carry set + A = props; carry clear = hidden this frame. X/Y kept.
 Manta_GaleProps_Long:
 {
-  LDA.l Manta_Flash+1 : BEQ .stag
-    LDA.b $1A : AND.b #$02 : BNE .hide
-  .stag
   LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BNE .plain
   LDA.l Manta_Timer+1 : CMP.b #40 : BCS .plain
     LDA.b $1A : AND.b #$04 : BNE .hide
@@ -1135,11 +1154,11 @@ Manta_OrbVsLink_Long:
 {
   REP #$20
   LDA.l Manta_OrbX, X : SEC : SBC.b $22 : SEC : SBC.w #$0008
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_B76Abs16
   CMP.w #!Manta_OrbR+!Manta_Slack+!Manta_ShieldR : BCS .none
   STA.b $0A
   LDA.l Manta_OrbY, X : SEC : SBC.b $20 : SEC : SBC.w #$000C
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_B76Abs16
   CMP.w #!Manta_OrbR+!Manta_Slack+!Manta_ShieldR : BCS .none
   STA.b $0C
   SEP #$20
@@ -1256,10 +1275,10 @@ Manta_DrawHazardCues_Long:
     .chg_next
     INY : CPY.b #$02 : BCS + : BRL .chg : +
 
-  ; Dive row markers (tell only).
+  ; Dive row markers (tell only; solid locked for last 18f coiled anticipation).
   LDA.l Manta_State+1 : CMP.b #!MState_Dive : BNE .done
   LDA.l Manta_DiveT : BEQ .done
-  CMP.b #12 : BCC .steady
+  CMP.b #18 : BCC .steady
     LDA.b $1A : AND.b #$04 : BEQ .done
   .steady
   LDA.b #!MTile_WingDraft : STA.b $08
@@ -1309,13 +1328,13 @@ Manta_DrawCosmetic_Long:
       LDA.b #!MTile_OrbCharge : STA.b $08
       LDA.b #!MProp_Draft : STA.b $0C
     .trail
-    LDA.l Manta_OrbVX, X : JSR .twice : STA.b $0A
-    LDA.l Manta_OrbVY, X : JSR .twice : STA.b $0E
+    LDA.l Manta_OrbVX, X : ASL A : STA.b $0A
+    LDA.l Manta_OrbVY, X : ASL A : STA.b $0E
     TYA : ASL A : TAX
     REP #$20
-    LDA.b $0A : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080 : STA.b $0A
+    LDA.b $0A : JSR Manta_B76Sext8 : STA.b $0A
     LDA.l Manta_OrbX, X : SEC : SBC.b $0A : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
-    LDA.b $0E : AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080 : STA.b $0E
+    LDA.b $0E : JSR Manta_B76Sext8 : STA.b $0E
     LDA.l Manta_OrbY, X : SEC : SBC.b $0E : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
     SEP #$20
     PHY
@@ -1339,12 +1358,11 @@ Manta_DrawCosmetic_Long:
   .done
   PLY : PLX
   RTL
-
-  ; M=8: A = signed px/f -> twice that (signed byte).
-  .twice
-  ASL A
-  RTS
 }
+; M=16 in/out: sign-extend low byte of A to 16-bit.
+Manta_B76Sext8:
+  AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
+  RTS
 
 ; =========================================================
 ; Option A Single-Spotlight Director + Breather Gate (scawful 2026-12-01)
@@ -1368,23 +1386,29 @@ Manta_AnyStaggered_Long:
 }
 
 ; Carry SET = parallel spotlight cooldowns stay frozen (spotlight, charged shield,
-; or stagger/hurt currently live). M=8, X/Y kept.
+; stagger/hurt, active Gale barrel-roll, or active boss hit-flash). M=8, X/Y kept.
 Manta_CoolFrozen_Long:
 {
   JSL Manta_AnyStaggered_Long|$800000 : BCS .yes
   LDA.l Manta_EclTmr : ORA.l Manta_BoltTmr : ORA.l Manta_VortexTmr : BNE .yes
-  LDA.l Manta_ShieldChg : BNE .yes
+  LDA.l Manta_ShieldChg : ORA.l Manta_Flash+0 : ORA.l Manta_Flash+1 : BNE .yes
+  LDA.l Manta_GaleFlip : AND.b #$7F : BNE .yes
   LDA.l Manta_State+1 : CMP.b #!MState_Dive : BEQ .yes
   CLC : RTL
   .yes
   SEC : RTL
 }
 
-; Carry SET = clear to arm a new spotlight attack (no breather, no spotlight/stagger/charge).
+; Carry SET = clear to arm a new spotlight attack (no breather, no spotlight/stagger/
+; charge/recover/roll/flash animation currently queued or playing).
 Manta_CanArmSpotlight_Long:
 {
   LDA.l Manta_Breather : BNE .no
   JSL Manta_CoolFrozen_Long|$800000 : BCS .no
+  LDA.l Manta_State+0 : CMP.b #!MState_Charge : BEQ .no
+  CMP.b #!MState_Recover : BEQ .no
+  LDA.l Manta_State+1 : CMP.b #!MState_Charge : BEQ .no
+  CMP.b #!MState_Recover : BEQ .no
   SEC : RTL
   .no
   CLC : RTL
@@ -1441,4 +1465,41 @@ Manta_RecoverPuffsAndGap_Long:
   .two
   LDA.b #$03
   RTL
+}
+
+; Entry/exit: M=16 X=8, A = $00 = Gale target world X, $0A = Link centre world X.
+; Mirrors across Link if outside [34..222], then clamps strictly inside [34..222]
+; (zero Gale viewport_clip across both Manta_GaleClearLink & Manta_CastBias_Long). X/Y kept.
+Manta_ClampGaleX_Long:
+{
+  SEC : SBC.l Manta_OriginX
+  CMP.w #34 : BCC .flip
+  CMP.w #223 : BCC .ok
+  .flip
+  LDA.b $0A : ASL A : SEC : SBC.b $00 : STA.b $00
+  SEC : SBC.l Manta_OriginX
+  BMI .lo
+  CMP.w #34 : BCC .lo
+  CMP.w #223 : BCC .ok
+    LDA.w #222 : BRA .store
+  .lo
+    LDA.w #34
+  .store
+  CLC : ADC.l Manta_OriginX : STA.b $00
+  .ok
+  RTL
+}
+
+; Carry SET when Mirror Light caster is dead, staggered, or hurt (fade beam at once). M=8; X/Y kept.
+Manta_EclCasterBad_Long:
+{
+  PHX
+  LDA.l Manta_LightCaster : TAX
+  LDA.l Manta_HP, X : BEQ .bad
+  LDA.l Manta_State, X
+  CMP.b #!MState_Staggered : BEQ .bad
+  CMP.b #!MState_Hurt : BEQ .bad
+  PLX : CLC : RTL
+  .bad
+  PLX : SEC : RTL
 }
