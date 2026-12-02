@@ -548,10 +548,10 @@ class FeatherFlipTests(unittest.TestCase):
 
     def test_16bit_mc_link_somersault_lifecycle_all_4_directions(self) -> None:
         dir_cases = [
-            ("Down",  0x02, 0,  0x04, False, 0x00,  0x10),
-            ("Up",    0x00, 10, 0x08, False, 0x00,  0xF0),
-            ("Left",  0x04, 5,  0x02, False, 0xF0,  0x00),
-            ("Right", 0x06, 5,  0x01, True,  0x10,  0x00),
+            ("Down",  0x02, 0,  0x04, False, 0x00,  0x17),
+            ("Up",    0x00, 10, 0x08, False, 0x00,  0xE9),
+            ("Left",  0x04, 5,  0x02, False, 0xE9,  0x00),
+            ("Right", 0x06, 5,  0x01, True,  0x17,  0x00),
         ]
 
         for dir_name, facing, dir_base, dpad_bit, expect_hflip, exp_vx, exp_vy in dir_cases:
@@ -721,7 +721,7 @@ class FeatherFlipTests(unittest.TestCase):
                 self.assertEqual(fx.get(0x4D), 0x02)
                 self.assertEqual(fx.get(0x46), 0x20)
                 self.assertEqual(fx.get(0x29), 0x24)
-                self.assertEqual(fx.get(0x27), 0x10)
+                self.assertEqual(fx.get(0x27), 0x17)
 
                 # Somersault flip MUST be bypassed!
                 self.assertEqual(fx.get(FEATHER_TIMER), 0, f"{label}: timer must remain 0")
@@ -987,6 +987,70 @@ class FeatherFlipTests(unittest.TestCase):
         self.assertIn("JSL FeatherFlip_FrameTick", mask_txt)
         self.assertIn("JSL FeatherFlip_IsActive : BCS .no_shield", mask_txt)
         self.assertIn("JML FeatherFlip_LinkDmaPrefix", korl_txt)
+
+    def test_pegasus_boots_sprint_dash_jump_y_and_x_and_charge_guard(self) -> None:
+        # 1. Active Pegasus Boots sprint ($5D=$11, $0372=1, $0374=0) with Feather on Y and NO D-pad
+        #    held -> FeatherFlip_FrameTick intercepts, launches dash jump with $1E in facing direction
+        #    ($2F), clears stale dash latches, and arms MC somersault flip.
+        for label, facing, exp_vx, exp_vy in [
+            ("Up",    0x00, 0x00, 0xE2),
+            ("Down",  0x02, 0x00, 0x1E),
+            ("Left",  0x04, 0xE2, 0x00),
+            ("Right", 0x06, 0x1E, 0x00),
+        ]:
+            with self.subTest(dash_dir=label):
+                fx = self.make_fx()
+                fx.init_mc_link_gameplay(facing=facing, module=0x07)
+                fx.put(0x5D, 0x11)
+                fx.put(0x0372, 0x01)
+                fx.put(0x0374, 0x00)
+                fx.put(0x036C, 0x02)
+                fx.put(0x0306, 0x02)
+                fx.put(0x5E, 0x04)
+                fx.put(0x3A, 0x80)
+                fx.put(0x7EF34D, 0x01)  # Roc's Feather owned
+                fx.put(0x0202, 0x11)    # Bound on Y
+                fx.put(0xF0, 0x00)      # No D-pad held — only A+Y
+                fx.put(0xF4, 0x40)      # Fresh Y press
+                fx.run_jsl("FeatherFlip_FrameTick", db=0x07)
+                self.assertEqual(fx.get(0x5D), 0x02, "Dash jump must enter airborne recoil $5D=$02")
+                self.assertEqual(fx.get(0x4D), 0x02)
+                self.assertEqual(fx.get(0x28), exp_vx, f"{label}: expected Boots+Feather vx=${exp_vx:02X}")
+                self.assertEqual(fx.get(0x27), exp_vy, f"{label}: expected Boots+Feather vy=${exp_vy:02X}")
+                self.assertEqual(fx.get(0x0372), 0x00, "Must clear $0372 dash flag")
+                self.assertEqual(fx.get(0x036C), 0x00, "Must clear $036C dash state")
+                self.assertEqual(fx.get(0x5E), 0x00, "Must clear $5E dash speed")
+                self.assertEqual(fx.get(0x3A) & 0x80, 0x00, "Must clear $3A bit 7")
+                self.assertEqual(fx.get(FEATHER_ACTIVE), 1, "Must arm MC somersault flip")
+
+        # 2. Feather bound to X ($7EF3B9=1, $7EF3BB=$11) + fresh X press ($F6=$40) launches too!
+        fx_x = self.make_fx()
+        fx_x.init_mc_link_gameplay(facing=0x04, module=0x07)
+        fx_x.put(0x5D, 0x11); fx_x.put(0x0372, 0x01); fx_x.put(0x0374, 0x00)
+        fx_x.put(0x7EF34D, 0x01)
+        fx_x.put(0x7EF3B9, 0x01); fx_x.put(0x7EF3BB, 0x11)
+        fx_x.put(0xF6, 0x40)  # Fresh X press
+        fx_x.run_jsl("FeatherFlip_FrameTick", db=0x07)
+        self.assertEqual(fx_x.get(0x5D), 0x02)
+        self.assertEqual(fx_x.get(0x28), 0xE2)
+        self.assertEqual(fx_x.get(0x02B5), 0x11)
+        self.assertEqual(fx_x.get(0x02B6), 0x01)
+
+        # 3. Guards: stationary charge ($0374 > 0), unowned ($7EF34D=0), wrong item, or Deku mask must NOT trigger!
+        for guard_name, mut in [
+            ("charging_in_place", lambda f: f.put(0x0374, 0x10)),
+            ("feather_unowned",   lambda f: f.put(0x7EF34D, 0x00)),
+            ("wrong_y_item",      lambda f: f.put(0x0202, 0x05)),
+            ("deku_mask_active",  lambda f: f.put(0x02B2, 0x01)),
+        ]:
+            with self.subTest(guard=guard_name):
+                fx_g = self.make_fx()
+                fx_g.init_mc_link_gameplay(facing=0x04, module=0x07)
+                fx_g.put(0x5D, 0x11); fx_g.put(0x0372, 0x01); fx_g.put(0x0374, 0x00)
+                fx_g.put(0x7EF34D, 0x01); fx_g.put(0x0202, 0x11); fx_g.put(0xF4, 0x40)
+                mut(fx_g)
+                fx_g.run_jsl("FeatherFlip_FrameTick", db=0x07)
+                self.assertEqual(fx_g.get(0x5D), 0x11, f"{guard_name}: must stay in $5D=$11")
 
 
 if __name__ == "__main__":

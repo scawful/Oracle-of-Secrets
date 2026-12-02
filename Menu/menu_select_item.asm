@@ -507,7 +507,7 @@ Menu_CustomGridTryPageTurn:
   db 0,1,2,3,4,5,6, 0,1,2,3,4,5,6, 0,1,2,3,4,5,6, 0,1,2,3,4,5,6
 }
 
-; A = +1/-1/+7/-7. The vertical empty-cell fallback remains a forward scan.
+; A = +1/-1/+7/-7. Vertical empty-cell fallback scans +1 for DOWN and -1 for UP.
 ; Search is bounded to 28 cells; an empty inventory leaves selection intact.
 ; Uses $00-$01, destroys X/Y; entry and exit M/X=8 like the old helpers.
 Menu_CustomGridMove:
@@ -532,9 +532,11 @@ Menu_CustomGridMove:
   .candidate
   TAX
   JSR Menu_CustomGridOwned : BCS .found
-  LDA.b $00 : CMP.b #$07 : BEQ .horizontal
+  LDA.b $00 : CMP.b #$07 : BEQ .fallback_fwd
   CMP.b #$F9 : BNE .again
-  .horizontal
+  LDA.b #$FF : STA.b $00
+  BRA .again
+  .fallback_fwd
   LDA.b #$01 : STA.b $00
   .again
   DEY : BNE .scan
