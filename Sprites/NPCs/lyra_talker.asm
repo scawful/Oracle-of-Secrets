@@ -185,8 +185,7 @@ LyraTalker_Messages:
   dw $0165                                 ; T2 (vanilla shop clerk line)
   dw $0160                                 ; T3 (vanilla chest-game offer)
   dw $017E                                 ; T4 (vanilla thief line)
-  ; V1-V5: vanilla placeholders; drafts await review (IDs $241-$246 claimed
-  ; in AFS handoffs IDS.md).
+  ; V1-V5 await dialogue approval. Allocate IDs in Data/dialogue/message_registry.json.
   dw $0165                                 ; V1 ferry boatman
   dw $0165                                 ; V2 cartographer
   dw $0165                                 ; V3 net-mender
