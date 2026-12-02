@@ -238,6 +238,68 @@ class DifficultyCensusTest(unittest.TestCase):
         self.assertEqual(report["total_rooms_checked"], 1)
         self.assertEqual(report["coverage_errors"], ["selected stop D6 checked 0 rooms"])
 
+    def test_z3ed_census_loads_key_balance_for_enemy_free_anchor_rooms(self) -> None:
+        """Primary z3ed_census path must still load dungeon-key-balance so enemy-free anchor rooms map."""
+        rom_buf = bytearray(dc.SPRITE_PRIZE_PACK_PC + 256)
+        for i, (g, b, r) in enumerate(dc.VANILLA_BUMP_DAMAGE_GROUPS):
+            rom_buf[dc.BUMP_DAMAGE_GROUPS_PC + i * 3 : dc.BUMP_DAMAGE_GROUPS_PC + i * 3 + 3] = bytes([g, b, r])
+        with tempfile.TemporaryDirectory() as td:
+            rom_file = Path(td) / "fake.sfc"
+            rom_file.write_bytes(bytes(rom_buf))
+
+            fake_census = {
+                "dungeons": [
+                    {"owner_id": "ID12", "rooms": ["0x0BF"]},
+                ],
+                "rooms": [
+                    {
+                        "room": "0x0BF",
+                        "enemies": [
+                            {
+                                "sprite_id": "0xA1",
+                                "name": "IceMan",
+                                "count": 1,
+                                "damage": 6,
+                                "placements": [{"x": 24, "y": 4}],
+                            }
+                        ],
+                    },
+                    {
+                        "room": "0x0DC",
+                        "enemies": [
+                            {
+                                "sprite_id": "0x99",
+                                "name": "Pengator",
+                                "count": 1,
+                                "damage": 5,
+                                "placements": [{"x": 15, "y": 15}],
+                            }
+                        ],
+                    },
+                ],
+            }
+            fake_keys = {
+                "Dungeon Key Balance": {
+                    "dungeons": [
+                        {"owner": "ID12", "interior": False, "rooms": ["0x0DB", "0x0BF", "0x0DC"]},
+                    ]
+                }
+            }
+
+            with mock.patch.object(dc, "run_z3ed_encounter_census", return_value=(fake_census, None)), \
+                 mock.patch.object(dc, "run_z3ed_key_balance", return_value=fake_keys) as mock_keys:
+                report = dc.run_difficulty_census(
+                    rom_path=rom_file,
+                    selected_stops={"D5"},
+                    mail="green",
+                )
+
+        mock_keys.assert_called_once()
+        self.assertEqual(report["data_source"], "z3ed_census")
+        self.assertIsNone(report["z3ed_census_error"])
+        self.assertEqual(report["total_rooms_checked"], 2)
+        self.assertEqual({f["room"] for f in report["flagged"]}, {"0x0BF", "0x0DC"})
+
 
 if __name__ == "__main__":
     unittest.main()
