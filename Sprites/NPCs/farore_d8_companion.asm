@@ -143,6 +143,7 @@ D8Farore_Frame:
   SEP #$20
   PLA
 .wait
+  JSL D8Farore_OnTransitionWait
   LDA.w SprMiscB,X : BEQ .hidden
   PLB : SEC : RTL
 .stale

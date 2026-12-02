@@ -538,28 +538,56 @@ class TestFaroreD8Follower(unittest.TestCase):
 
     def test_lswap_playable_to_sprite_conversion_and_plate_sitting(self) -> None:
         # Step 1: While L-swapped into Playable Farore ($0A), Sprite_Farore_Long
-        # parks companion, mirrors $2F facing into D8Farore_LastDir, arms Reserved=1,
-        # and does not draw a duplicate sprite.
-        f = self._new_fixture()
-        _setup_d8_room(f, link_x=0x120, link_y=0x1320)
-        _stage_companion(f, x=0x100, y=0x1300, placed=1)
-        f.put(0x7F5F6F, 1)      # FaroreSwap_Active
-        f.put(0x7E02B2, 0x0A)   # CurrentMask = Playable Farore
-        f.put(0x2F, 4)          # Playable Farore facing Left
-        f.put(0x0F76, 6)        # Stale height cleared by SyncFromPlayable
-        f.word(0x90, 0x0800)
-        f.word(0x92, 0x0A00)
-        f.ram[0x0800:0x0810] = bytes([0xAA] * 16)
+        # keeps Link visibly standing idle at his saved spot (poses $10..$13,
+        # exact LinkOAM head_dy=0 / body_dy=+8, floor priority, grounded $6C shadow)
+        # while mirroring Playable Farore's $2F into D8Farore_LastDir and arming Reserved=1.
+        parked_cases = [
+            ("up", 0x10, 0xCE, 0xEA, 0x0D),
+            ("down", 0x11, 0xCA, 0xCC, 0x0D),
+            ("left", 0x12, 0xEC, 0xEE, 0x4D),
+            ("right", 0x13, 0xEC, 0xEE, 0x0D),
+        ]
+        for pname, pose, h_chr, b_chr, base_prop in parked_cases:
+            with self.subTest(parked_link_dir=pname):
+                f = self._new_fixture()
+                _setup_d8_room(f, link_x=0x120, link_y=0x1320)
+                _stage_companion(f, x=0x100, y=0x1300, placed=1, floor=0)
+                f.put(0x7F5F6F, 1)      # FaroreSwap_Active
+                f.put(0x7E02B2, 0x0A)   # CurrentMask = Playable Farore
+                f.put(0x2F, 4)          # Playable Farore facing Left
+                f.put(0x0DC6, pose)     # Saved Link facing pose ($10..$13)
+                f.put(0x0F76, 6)        # Stale height cleared by SyncFromPlayable
+                f.word(0x0FD8, 0x0000)  # Stale render coords must be synced
+                f.word(0x0FDA, 0x0000)
 
-        f.call("Sprite_Farore_Long", long_return=True)
-        self.assertEqual(f.get(0x7F5F70), 1, "FaroreSwap_PartnerReady must stay 1")
-        self.assertEqual(f.get(0x7F5FA0), 2, "LastDir mirrored from Playable Farore Left")
-        self.assertEqual(f.get(0x7F5FA1), 1, "D8Farore_Reserved armed for handoff")
-        self.assertEqual(f.get(0x0F76), 0, "SprHeight zeroed while parked")
-        self.assertEqual(bytes(f.ram[0x0800:0x0810]), bytes([0xAA] * 16), "must not draw while parked")
+                f.call("Sprite_Farore_Long", long_return=True)
+                self.assertEqual(f.get(0x7F5F70), 1, "FaroreSwap_PartnerReady must stay 1")
+                self.assertEqual(f.get(0x7F5FA0), 2, "LastDir mirrored from Playable Farore Left")
+                self.assertEqual(f.get(0x7F5FA1), 1, "D8Farore_Reserved armed for handoff")
+                self.assertEqual(f.get(0x0DC6), pose, "Parked Link pose must remain stable")
+                self.assertEqual(f.get(0x0F76), 0, "SprHeight zeroed while parked")
+                # Screen coords: (0x100 - 0xA0, 0x1300 - 0x12B0) = (0x60, 0x50)
+                self.assertEqual(_oam_entry(f, 0), (0x60, 0x50 + 0, h_chr, base_prop | 0x20, 0x02))
+                self.assertEqual(_oam_entry(f, 1), (0x60, 0x50 + 8, b_chr, base_prop | 0x20, 0x02))
+                self.assertEqual(_oam_entry(f, 2), (0x60, 0x50 + 17, 0x6C, 0x28, 0x02))
+
+        # Unplaced companion (SprMiscB == 0) while swapped must draw NOTHING (no (0,0) ghost).
+        fu = self._new_fixture()
+        _setup_d8_room(fu, link_x=0x120, link_y=0x1320)
+        _stage_companion(fu, x=0, y=0, placed=0)
+        fu.put(0x7F5F6F, 1)
+        fu.put(0x7E02B2, 0x0A)
+        fu.word(0x90, 0x0800)
+        fu.word(0x92, 0x0A00)
+        fu.ram[0x0800:0x0810] = bytes([0xAA] * 16)
+        fu.call("Sprite_Farore_Long", long_return=True)
+        self.assertEqual(bytes(fu.ram[0x0800:0x0810]), bytes([0xAA] * 16), "unplaced swap must not emit OAM")
 
         # Step 2: Restore onto a pressure plate ($24) via D8Farore_CheckPlateAutoLatch
         # (slot passed in Y, matching FaroreSwap_RestoreLink ABI).
+        f = self._new_fixture()
+        _setup_d8_room(f, link_x=0x120, link_y=0x1320)
+        _stage_companion(f, x=0x120, y=0x1320, placed=1)
         f.put(0x0D16, 0x20)
         f.put(0x0D36, 0x01)
         f.put(0x0D06, 0x20)
@@ -594,6 +622,92 @@ class TestFaroreD8Follower(unittest.TestCase):
         self.assertEqual(f2.get(0x7F5F92), 0)
         self.assertEqual(f2.get(0x0DC6), 0x03, "must enter Up Idle ($03) off plate")
         self.assertEqual(f2.get(0x0F76), 0)
+
+    def test_intra_room_scroll_quadrant_rejoin_and_a6_pit_wait(self) -> None:
+        # 1. Intra-room quadrant scroll ($10=7, $11=1 Module07_01, e.g. $91 SW->SE or $A6 SW->NW):
+        #    active follower clears SprMiscB cleanly and rejoins on frame 1 settled!
+        f = self._new_fixture()
+        _setup_d8_room(f, room=0xA6, link_x=0x0C78, link_y=0x14D0)
+        _stage_companion(f, room=0xA6, x=0x0C78, y=0x1550, placed=1)
+        f.put(0x11, 1)  # Module07_01_IntraroomTransition
+        f.cpu.db = 0x30
+        f.call("D8Farore_Frame", long_return=True)
+        self.assertFalse(f.cpu.c, "active follower should hide during $11=1 intra-room scroll")
+        self.assertEqual(f.get(0x0DB6), 0, "SprMiscB cleared so new quadrant rejoins immediately")
+
+        # Very first settled frame ($11=0) in $A6 NW -> immediately joins behind Link!
+        f.put(0x11, 0)
+        f.put(0x2F, 0)  # Facing Up
+        f.call("D8Farore_Frame", long_return=True)
+        self.assertTrue(f.cpu.c, "must immediately appear in $A6 NW on frame 1 settled")
+        self.assertEqual(f.get(0x0DB6), 1)
+        self.assertEqual(_pos(f), (0x0C78, 0x14E8))
+
+        # 2. Plate-holding Farore (HoldActive=1) MUST stay seated across $11=1!
+        fh = self._new_fixture()
+        _setup_d8_room(fh, room=0x91, link_x=0x0320, link_y=0x1380)
+        _stage_companion(fh, room=0x91, x=0x03A0, y=0x139C, placed=1)
+        fh.put(0x7F5F92, 1)  # HoldActive
+        fh.put(0x11, 1)
+        fh.cpu.db = 0x30
+        fh.call("D8Farore_Frame", long_return=True)
+        self.assertTrue(fh.cpu.c, "plate-holding Farore must remain visible during $11=1")
+        self.assertEqual(fh.get(0x0DB6), 1)
+
+        # 3. Pit-pull ($5B != 0) & holewarp fade ($11=7) in Room $A6:
+        #    Farore freezes immediately on solid marble at the pit edge and stays visible!
+        fa = self._new_fixture()
+        _setup_d8_room(fa, room=0xA6, link_x=0x0C78, link_y=0x1498)
+        _stage_companion(fa, room=0xA6, x=0x0C78, y=0x14B0, placed=1)
+        fa.put(0x2F, 0)
+        fa.put(0x7F5FA0, 0)
+        fa.put(0x5B, 1)  # Link slipping into $A6 NW top-left hole
+        fa.cpu.db = 0x30
+        fa.call("D8Farore_Follow", long_return=True)
+        self.assertEqual(_pos(fa), (0x0C78, 0x14B0), "must stop on pit pull $5B != 0")
+        self.assertEqual(fa.get(0x0DC6), 0x03, "must hold Up Idle facing the hole")
+
+        # Holewarp fade ($11=7) in $A6 keeps Farore visibly waiting at the edge.
+        fa.put(0x11, 7)
+        fa.call("D8Farore_Frame", long_return=True)
+        self.assertTrue(fa.cpu.c, "Farore must stay visible during $A6 holewarp fade-out")
+        self.assertEqual(fa.get(0x0DB6), 1)
+
+        # Mid-foot (Tx+8, Ty+12) pit probe stops Farore before overhanging BOTH vanilla
+        # pit ($20) and Room $A6 NW ForcedDropPit ($E3) from South!
+        for pit_attr in (0x20, 0xE3):
+            with self.subTest(pit_attr=hex(pit_attr)):
+                fp = self._new_fixture()
+                _setup_d8_room(fp, room=0xA6, link_x=0x0C78, link_y=0x14B0)
+                _stage_companion(fp, room=0xA6, x=0, y=0, placed=0)
+                fp.put(0x2F, 0)
+                fp.cpu.db = 0x30
+                fp.call("D8Farore_Frame", long_return=True)
+                # Walk north toward pit band y <= 0x14B8
+                ly = 0x14B0
+                fp.tile = lambda tx, ty, pa=pit_attr: pa if ty <= 0x14B8 else 0
+                for _ in range(16):
+                    ly -= 2
+                    fp.word(0x20, ly)
+                    fp.call("D8Farore_Follow", long_return=True)
+                _, fy = _pos(fp)
+                self.assertGreater(fy + 12, 0x14B8, f"mid-foot (y+12) must never enter pit {hex(pit_attr)}")
+                # CheckFootprintLong also strictly rejects $20 and $E3!
+                fp.word(8, 0x0C78)
+                fp.word(10, 0x14A0)
+                fp.call("D8Farore_CheckFootprintLong", long_return=True)
+                self.assertTrue(fp.cpu.c, f"CheckFootprintLong must reject pit {hex(pit_attr)}")
+
+        # 4. West-doorway side fallback (Link facing Right): clears 24px sprite height (dy=-24, not -16).
+        fd = self._new_fixture()
+        _setup_d8_room(fd, room=0x91, link_x=0x236, link_y=0x1378)
+        _stage_companion(fd, room=0x91, x=0, y=0, placed=0)
+        fd.put(0x2F, 6)  # Facing Right
+        fd.tile = lambda tx, ty: 0x8E if tx < 0x236 else 0  # west doorway wall behind Link
+        fd.cpu.db = 0x30
+        fd.call("D8Farore_Frame", long_return=True)
+        self.assertEqual(fd.get(0x0DB6), 1)
+        self.assertEqual(_pos(fd), (0x236, 0x1378 - 24), "Right doorway fallback must clear 24px sprite height")
 
     def test_manual_a_plate_sit_and_touch_release(self) -> None:
         f = self._new_fixture()
@@ -842,6 +956,206 @@ class TestFaroreD8Follower(unittest.TestCase):
             hashlib.sha256(blob).hexdigest(),
             "7d9e2f91a589d57981a7a43e78e85c56bc4f9788a80b156cfedf49cee02b298e",
         )
+
+
+    # ------------------------------------------------------------------
+    # 5. Compiled Bank $61 FaroreSwap Toggle / RestoreLink / Mail SP-6A Palette
+    # ------------------------------------------------------------------
+    def test_compiled_swap_toggle_restore_facing_and_mail_sp6a_palette(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="oos-farore-swap-b61-") as td:
+            folder = Path(td)
+            symbols_src = (ROOT / "Core/symbols.asm").read_text(encoding="utf-8")
+            defs = "\n".join(
+                m[0]
+                for m in re.finditer(
+                    r"(?m)^(?:Spr|D8Farore_|FaroreSwap_)\w+\s*=\s*\$[0-9a-fA-F]+",
+                    symbols_src,
+                )
+            )
+            graphics_src = (ROOT / "Sprites/NPCs/farore_d8_graphics.asm").read_text(encoding="utf-8")
+            membership = graphics_src[
+                graphics_src.index("D8Farore_IsMember:") : graphics_src.index("; Header ABI")
+            ]
+            form_src = (ROOT / "Masks/farore_form.asm").read_text(encoding="utf-8")
+            swap_defs = "\n".join(
+                m[0]
+                for m in re.finditer(r"(?m)^\s*FaroreSwap_\w+\s*=\s*\$[0-9a-fA-F]+", form_src)
+            )
+            # Strip pushpc/org $1BED05 & $078005 hooks so we execute Bank $61 routines standalone.
+            body = form_src[form_src.index("FaroreSwap_FindPartnerSlot:") :]
+            pal_routines = (
+                form_src[
+                    form_src.index("FaroreSwap_OverlayLinkBuffer:") : form_src.index(
+                        "assert pc()-FaroreSwap_LinkTilesRow1 == $0180"
+                    )
+                ]
+                + "assert pc()-FaroreSwap_LinkTilesRow1 == $0180\n"
+            )
+            body = body[: body.index("if !ENABLE_D8_FARORE_GRAPHICS == 1\n; ==============================================================================\n; Parked Idle Link")]
+
+            initial = bytearray(b"\xff" * 0x400000)
+            # Populate vanilla Farore Aux2[3] ($1BD50A) with real 7 BGR555 words.
+            aux3_words = (0x7FFF, 0x237E, 0x1175, 0x369E, 0x14A5, 0x1B71, 0x1E60)
+            aux3_pc = _pc(0x1BD50A)
+            for idx, w in enumerate(aux3_words):
+                initial[aux3_pc + idx * 2] = w & 0xFF
+                initial[aux3_pc + idx * 2 + 1] = w >> 8
+            rom_path = folder / "swap_b61.sfc"
+            rom_path.write_bytes(initial)
+
+            asm_path = folder / "swap_b61.asm"
+            asm_path.write_text(
+                "lorom\n"
+                "!ENABLE_D8_FARORE_GRAPHICS = 1\n"
+                "!CurrentMask = $02B2\n"
+                "!LinkGraphics = $BC\n"
+                "!FaroreSwap_MaskId = $0A\n"
+                "!FaroreSwap_GfxBank = $61\n"
+                "!FaroreSwap_SpriteId = $73\n"
+                "!FaroreSwap_CooldownFrames = $10\n"
+                "InCutScene = $7EF303\n"
+                "Crystals = $7EF37A\n"
+                "Sprite_Farore = $73\n"
+                f"{defs}\n"
+                f"{swap_defs}\n"
+                "org $3A9800\n"
+                f"{membership}\n"
+                "org $308000\n"
+                "LinkGraphics_IsD8: SEC : RTL\n"
+                "PlayerTransform: INC.w $1FE0 : RTL\n"
+                "Palette_ArmorAndGloves: INC.w $1FE1 : RTL\n"
+                "ResetToLinkGraphics: STZ.w $02B2 : LDA.b #$10 : STA.b $BC : INC.w $1FE2 : RTL\n"
+                "D8Farore_SyncRenderState: INC.w $1FE3 : RTL\n"
+                "D8Farore_CheckPlateAutoLatch: LDA.b $2F : AND.b #$06 : LSR A : STA.l D8Farore_LastDir : STA.w SprGfx, Y : INC.w $1FE4 : RTL\n"
+                "org $61F000\n"
+                f"{body}\n"
+                f"{pal_routines}\n",
+                encoding="utf-8",
+            )
+            proc = subprocess.run(
+                ["asar", "--no-title-check", "--fix-checksum=off", "--symbols=wla", str(asm_path), str(rom_path)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            sym_text = rom_path.with_suffix(".sym").read_text(encoding="utf-8")
+            labels = {
+                m[3]: int(m[1] + m[2], 16)
+                for m in re.finditer(r"(?m)^([\da-fA-F]{2}):([\da-fA-F]{4}) (\S+)$", sym_text)
+            }
+            f = Fixture(self.lib, rom_path.read_bytes(), labels)
+            self.addCleanup(f.close)
+
+            # 1. Test SP-6A mail-synced palette write (Green=0, Blue=1, Red=2) + pot colors 8..15 untouched!
+            mail_expected = {
+                0: (0x7FFF, 0x237E, 0x1571, 0x5F9F, 0x14A5, 0x0340, 0x0E06),
+                1: (0x7FFF, 0x237E, 0x1571, 0x5F9F, 0x14A5, 0x7E00, 0x4100),
+                2: (0x7FFF, 0x237E, 0x1571, 0x5F9F, 0x14A5, 0x1CFF, 0x0014),
+            }
+            for mail, exp_words in mail_expected.items():
+                f.word(0xA0, 0x0091)
+                f.put(0x1B, 1)
+                f.put(0x040C, 4)
+                f.put(0x7EF37A, 0)
+                f.put(0x7EF35B, mail)
+                # Sentinel in SP-6 colors 0 and 8..15 (pots/switches must NEVER be touched!)
+                for off in (0x00, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E):
+                    f.word(0x7EC4C0 + off, 0x5A5A)
+                    f.word(0x7EC6C0 + off, 0x5A5A)
+                f.put(0x15, 0)
+                f.call("FaroreSwap_ApplyParkedLinkPalette", long_return=True)
+                self.assertEqual(f.get(0x15), 1, "must trigger CGRAM NMI upload")
+                for idx, ew in enumerate(exp_words):
+                    aux_v = f.get(0x7EC4C2 + idx * 2) | (f.get(0x7EC4C3 + idx * 2) << 8)
+                    live_v = f.get(0x7EC6C2 + idx * 2) | (f.get(0x7EC6C3 + idx * 2) << 8)
+                    self.assertEqual((aux_v, live_v), (ew, ew), f"mail={mail} slot={idx+1}")
+                for off in (0x00, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E):
+                    self.assertEqual(f.get(0x7EC6C0 + off) | (f.get(0x7EC6C1 + off) << 8), 0x5A5A)
+                    self.assertEqual(f.get(0x7EC4C0 + off) | (f.get(0x7EC4C1 + off) << 8), 0x5A5A)
+
+            # 2. RestoreFaroreAuxPalette restores exact $1BD50A words without touching colors 8..15.
+            f.call("FaroreSwap_RestoreFaroreAuxPalette", long_return=True)
+            for idx, ew in enumerate(aux3_words):
+                aux_v = f.get(0x7EC4C2 + idx * 2) | (f.get(0x7EC4C3 + idx * 2) << 8)
+                live_v = f.get(0x7EC6C2 + idx * 2) | (f.get(0x7EC6C3 + idx * 2) << 8)
+                self.assertEqual((aux_v, live_v), (ew, ew), f"aux3 restore slot={idx+1}")
+            for off in (0x00, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E):
+                self.assertEqual(f.get(0x7EC6C0 + off) | (f.get(0x7EC6C1 + off) << 8), 0x5A5A)
+
+            # 3. Full FaroreSwap_Toggle (Link -> Farore) + FaroreSwap_RestoreLink (Farore -> Link):
+            #    Link at (0x130, 0x1310) facing Left ($2F=4), Farore at (0x110, 0x1310) facing Right (LastDir=3).
+            f.word(0x22, 0x0130)
+            f.word(0x20, 0x1310)
+            f.put(0xEE, 0)
+            f.put(0x2F, 4)          # Link facing Left
+            f.put(0x02B2, 0)        # Human Link
+            f.put(0xBC, 0x10)
+            f.put(0x7F5F6F, 0)      # FaroreSwap_Active = 0
+            f.put(0x7F5FA0, 3)      # Farore LastDir = Right
+            f.put(0x0DD6, 9)        # Slot 6 active
+            f.put(0x0E26, 0x73)     # Sprite_Farore
+            f.put(0x0DB6, 1)        # SprMiscB = placed
+            f.put(0x0D16, 0x10)
+            f.put(0x0D36, 0x01)
+            f.put(0x0D06, 0x10)
+            f.put(0x0D26, 0x13)
+            f.put(0x0F26, 1)        # Farore on Floor 1
+            f.cpu.db = 0x00
+            f.call("FaroreSwap_Toggle", long_return=True)
+            # Player (Playable Farore) is now at Farore's spot (0x110, 0x1310), Floor 1, facing Right ($2F=6)!
+            self.assertEqual(f.get(0x02B2), 0x0A)
+            self.assertEqual(f.get(0x7F5F6F), 1)
+            self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)), (0x0110, 0x1310))
+            self.assertEqual(f.get(0xEE), 1)
+            self.assertEqual(f.get(0x2F), 6, "Playable Farore should adopt companion facing Right")
+            # Companion slot 6 now holds Parked Link at (0x130, 0x1310), Floor 0, Pose $12 (Parked Link Left)!
+            self.assertEqual((f.get(0x0D16) | (f.get(0x0D36) << 8), f.get(0x0D06) | (f.get(0x0D26) << 8)), (0x0130, 0x1310))
+            self.assertEqual(f.get(0x0F26), 0)
+            self.assertEqual(f.get(0x0DC6), 0x12, "Parked Link pose must be $12 (Left)")
+            self.assertEqual(f.get(0x0D96), 0)
+            self.assertEqual(f.get(0x1FE3), 1, "D8Farore_SyncRenderState called on swap frame")
+
+            # Playable Farore walks to (0x140, 0x1320) facing Down ($2F=2), then presses L to swap back!
+            f.word(0x22, 0x0140)
+            f.word(0x20, 0x1320)
+            f.put(0x2F, 2)          # Playable Farore facing Down
+            f.call("FaroreSwap_RestoreLink", long_return=True)
+            self.assertEqual(f.get(0x7F5F6F), 0)
+            self.assertEqual(f.get(0x02B2), 0)
+            self.assertEqual((f.get(0x22) | (f.get(0x23) << 8), f.get(0x20) | (f.get(0x21) << 8)), (0x0130, 0x1310))
+            self.assertEqual(f.get(0xEE), 0)
+            self.assertEqual(f.get(0x2F), 4, "Link must restore his exact pre-swap Left facing ($2F=4)")
+            self.assertEqual(f.get(0x7F5FA0), 1, "Companion Farore must preserve Playable Farore Down facing (1)")
+            self.assertEqual(f.get(0x1FE4), 1, "D8Farore_CheckPlateAutoLatch called on restore")
+
+            # 4. External mask switch (e.g. Deku Mask $01 while FaroreSwap_Active==1):
+            #    FaroreSwap_FrameTick must clear FaroreSwap_Active, restore SP-6A Aux3
+            #    (leaving pots 8..15 untouched), and reset companion SprGfx $10..$13 -> $00.
+            f.word(0xA0, 0x0091)
+            f.put(0x1B, 1)
+            f.put(0x040C, 4)
+            f.put(0x7EF37A, 0)
+            f.put(0x10, 7)
+            f.put(0x11, 0)
+            f.put(0x7EF35B, 1)  # Blue Mail applied to SP-6A
+            f.call("FaroreSwap_ApplyParkedLinkPalette", long_return=True)
+            self.assertEqual(f.get(0x7EC6CC) | (f.get(0x7EC6CD) << 8), 0x7E00)
+            f.put(0x7F5F6F, 1)  # FaroreSwap_Active was 1
+            f.put(0x02B2, 0x01) # External switch to Deku Mask (!= $0A)
+            f.put(0x0DD6, 9)
+            f.put(0x0E26, 0x73)
+            f.put(0x0DC6, 0x12) # Companion slot still held Parked Link Left pose
+            f.put(0x0D96, 1)
+            f.call("FaroreSwap_FrameTick", long_return=True)
+            self.assertEqual(f.get(0x7F5F6F), 0, "FaroreSwap_Active must clear on external mask switch")
+            self.assertEqual(f.get(0x0DC6), 0x00, "Parked Link SprGfx $10..$13 must reset to Farore Down Idle")
+            self.assertEqual(f.get(0x0D96), 0x00, "SprFrame must clear on external mask reset")
+            for idx, ew in enumerate(aux3_words):
+                aux_v = f.get(0x7EC4C2 + idx * 2) | (f.get(0x7EC4C3 + idx * 2) << 8)
+                live_v = f.get(0x7EC6C2 + idx * 2) | (f.get(0x7EC6C3 + idx * 2) << 8)
+                self.assertEqual((aux_v, live_v), (ew, ew), f"external reset Aux3 restore slot={idx+1}")
+            for off in (0x00, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E):
+                self.assertEqual(f.get(0x7EC6C0 + off) | (f.get(0x7EC6C1 + off) << 8), 0x5A5A)
 
 
 if __name__ == "__main__":
