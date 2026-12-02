@@ -1055,22 +1055,25 @@ def _find_active_puff(m: dict[str, Any], owner: int) -> dict[str, Any] | None:
     return None
 
 
-def _do_cape_glide_to(ctx: ShowcaseContext, target_ride: int, *, label: str, max_frames: int = 75) -> bool:
+def _do_cape_glide_to(
+    ctx: ShowcaseContext,
+    target_ride: int,
+    *,
+    label: str,
+    max_frames: int = 80,
+    max_dist: int | None = None,
+) -> bool:
     """Use Roc's Cape (X) to leap/glide smoothly to target carrier (1=Mother, 2=Gale, 3=CloudPad)."""
     m = read_manta_state(ctx.s)
     pos = _carrier_center(m, target_ride)
     if pos is None:
         return False
     lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-    # Start near the edge of current carrier facing target
+    if max_dist is not None and (abs(pos[0] - lx) + abs(pos[1] - ly)) > max_dist:
+        return False
+    # Jump immediately on frame 0 (never walk off the carrier edge before pressing X!)
     btn = _dir_toward(lx, ly, pos[0], pos[1])
     _face_dir(ctx, btn)
-    # Walk 4f toward target to build takeoff momentum without stepping off prematurely
-    for _ in range(4):
-        m = read_manta_state(ctx.s)
-        if m["ride"] == 0 or ctx.s.last["pit"] != 0:
-            break
-        ctx.step(btn, 1)
 
     landed = False
     gliding_frames = 0
@@ -1086,13 +1089,13 @@ def _do_cape_glide_to(ctx: ShowcaseContext, target_ride: int, *, label: str, max
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
             dx, dy = pos[0] - lx, pos[1] - ly
             steer_parts: list[str] = []
-            if abs(dx) > 6:
+            if abs(dx) > 5:
                 steer_parts.append("Right" if dx > 0 else "Left")
-            if abs(dy) > 6:
+            if abs(dy) > 5:
                 steer_parts.append("Down" if dy > 0 else "Up")
-            # Hold X to stay aloft in glide until right over the target carrier
-            close = abs(dx) <= 18 and abs(dy) <= 16
-            if not close and gliding_frames < 42:
+            # Hold X to stay aloft in glide until squarely over the target carrier
+            close = abs(dx) <= 10 and abs(dy) <= 10
+            if not close and gliding_frames < 50:
                 steer_parts.insert(0, "X")
                 gliding_frames += 1
             combo = ",".join(steer_parts) if steer_parts else ""
@@ -1302,8 +1305,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
     m = read_manta_state(ctx.s)
     if m["ride"] == 1:
         _face_dir(ctx, "Down")
-        ctx.step("X,Down", 6)
-        ctx.step("X", 14)
+        ctx.step("X", 20)
         ctx.milestone("boss_rocs_cape_glide", "Roc's Cape glide in D8 Room $96")
         for _ in range(30):
             ctx.step("", 1)
@@ -1318,12 +1320,20 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         _record_boss_pacing(m)
         if m["sanctuary"] != 0 or m["withdraw"] >= 2 or m["phase2"] != 0:
             break
-        # If Mother is departing (withdraw==1 or mpat==2), Roc's Cape over to Gale!
+        # If Mother is departing (withdraw==1 or mpat==2), Roc's Cape over to Gale (or Cloud Pad if closer)!
         if m["withdraw"] == 1 or m["mpat"] in (2, 3):
             if m["ride"] == 1:
-                log(f"Mother departing (withdraw={m['withdraw']} mpat={m['mpat']}): Roc's Cape to Gale!")
-                _do_cape_glide_to(ctx, 2, label="calm_mother_to_gale")
-                report["cape_glides"] += 1
+                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                dg = abs(m["gx"] - lx) + abs(m["gy"] - ly)
+                dp = abs(m["pad_x"] - lx) + abs(m["pad_y"] - ly) if m["pad_state"] == 0 else 999
+                tgt_r = 2 if dg <= dp + 24 else 3
+                if min(dg, dp) <= 96 or m["mpat"] == 3:
+                    log(f"Mother departing (withdraw={m['withdraw']} mpat={m['mpat']}): Roc's Cape to ride={tgt_r}!")
+                    _do_cape_glide_to(ctx, tgt_r, label="calm_mother_to_gale")
+                    report["cape_glides"] += 1
+                else:
+                    nudge = _button_to_keep_centered(ctx, m, deadzone=6)
+                    ctx.step(nudge, 2, step_size=2)
             else:
                 nudge = _button_to_keep_centered(ctx, m, deadzone=6)
                 ctx.step(nudge, 2, step_size=2)
@@ -1384,9 +1394,9 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx.step("", 4, step_size=4)
             continue
 
-        # Make sure we visibly showcase riding the drifting Cloud Pad & gliding via Roc's Cape!
+        # Make sure we visibly showcase riding the drifting Cloud Pad & gliding via Roc's Cape (when within glide range)!
         if not pad_visited and m["pad_state"] == 0 and m["ride"] != 3 and m["st1"] != 2 and tick > 20:
-            if _do_cape_glide_to(ctx, 3, label="gale_to_cloud_pad"):
+            if _do_cape_glide_to(ctx, 3, label="gale_to_cloud_pad", max_dist=84):
                 pad_visited = True
                 report["cape_glides"] += 1
                 ctx.step("", 8, step_size=4)
@@ -1433,11 +1443,11 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 _do_gust_jar_burst(ctx, _dir_toward(lx, ly, active_mini["x"], active_mini["y"]), hold_frames=18)
                 continue
 
-        # Prefer standing on the Cloud Pad when Gale is armored/not staggered so Mirror Light homes on Gale!
+        # Prefer standing on the Cloud Pad when Gale is armored/not staggered & within clean jump range!
         if m["ride"] == 2 and m["pad_state"] == 0 and m["pm1"] == 0 and m["st1"] != 2 and tick % 45 == 0:
-            _do_cape_glide_to(ctx, 3, label="gale_to_pad_for_light")
-            report["cape_glides"] += 1
-            continue
+            if _do_cape_glide_to(ctx, 3, label="gale_to_pad_for_light", max_dist=84):
+                report["cape_glides"] += 1
+                continue
 
         nudge = _button_to_keep_centered(ctx, m, deadzone=6)
         if nudge:
@@ -1491,19 +1501,19 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             if m["stance"] == 1:
                 was_high_before_stagger = True
 
-        # Detect stagger crash (especially from HIGH -> LOW!)
+        # Detect stagger crash (especially from HIGH -> LOW!); hold the finishing blow if HIGH crimson flare hasn't been showcased yet
         if m["st0"] == 2:
-            if not crash_seen:
+            if not crash_seen and (high_seen or m["hp0"] > 1):
                 crash_seen = True
-                # Let Mother drop a few frames toward LOW beside the pad for dramatic crash still
                 ctx.step("", 8, step_size=4)
                 ctx.milestone("boss_aggro_stagger_crash", "Aggro Mother stagger crash down to LOW")
-            _sword_punish_staggered(ctx, 0, milestones_seen=milestones_seen)
-            continue
+            if high_seen or m["hp0"] > 1:
+                _sword_punish_staggered(ctx, 0, milestones_seen=milestones_seen)
+                continue
 
         # Stay on drifting Cloud Pad during Aggro Mother so Mirror Light homes cleanly onto HIGH/LOW Mother!
         if m["ride"] == 1 and m["pad_state"] == 0 and m["st0"] != 2 and (not high_seen or m["pm0"] == 0):
-            if _do_cape_glide_to(ctx, 3, label="aggro_mother_to_pad"):
+            if _do_cape_glide_to(ctx, 3, label="aggro_mother_to_pad", max_dist=88):
                 report["cape_glides"] += 1
                 continue
 
@@ -1513,11 +1523,13 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx.step("", 6, step_size=2)
             continue
 
-        if _handle_mirror_light_and_orbs(ctx, m, preferred_target=0, milestones_seen=milestones_seen):
-            continue
+        # Once Mother is down to 1 HP before HIGH stance, wait safely on Cloud Pad to showcase the 20f windup + HIGH crimson flare!
+        if high_seen or m["hp0"] > 1 or m["stance"] == 1:
+            if _handle_mirror_light_and_orbs(ctx, m, preferred_target=0, milestones_seen=milestones_seen):
+                continue
 
         # Strip Mother's puffs with Gust Jar whenever she is LOW and close!
-        if m["pm0"] != 0 and m["stance"] == 0 and tick % 12 == 0:
+        if (high_seen or m["hp0"] > 1) and m["pm0"] != 0 and m["stance"] == 0 and tick % 12 == 0:
             puff = _find_active_puff(m, 0)
             if puff is not None:
                 lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
@@ -1560,6 +1572,7 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
     report: dict[str, Any] = {"ring_phases_seen": []}
 
     seen_ring: set[int] = set()
+    seen_act4_finale = False
     mother_finale_snapped = False
     essence_ring_snapped = False
     farore_dialog_snapped = False
@@ -1580,12 +1593,14 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
         if indoors == 0 and area == 0xA4:
             break
 
-        # Capture Mother's 3-beat death crescendo (160 -> 0) densely before Sanctuary Cloud!
+        # Capture Mother's 3-beat Action-4 death crescendo (160 -> 0) densely before Sanctuary Cloud!
         if indoors == 1 and ctx.s.last["room"] == 0x0096 and mod == 7 and sub == 0:
             blow_t = ctx.s.r8(ADDR_MANTA_BASE + 0x04)
             if blow_t > 0:
-                if not mother_finale_snapped and 40 <= blow_t <= 96:
-                    ctx.milestone("boss_mother_finale_burst", "Mother 3-beat finale strobe and cascading explosions")
+                if blow_t >= 100:
+                    seen_act4_finale = True
+                if seen_act4_finale and not mother_finale_snapped and 48 <= blow_t <= 92:
+                    ctx.milestone("boss_mother_finale_burst", "Mother 3-beat Action-4 finale strobe and cascading explosions")
                     mother_finale_snapped = True
                 ctx.step("", 2, step_size=2)
                 continue
@@ -1975,16 +1990,17 @@ def build_fx_and_telegraph_strip(
     if m_fl_on is not None:
         _add("Mother Pre-Hit", max(0, m_fl_on - 6))
         _add("Mother BG2 Flash", m_fl_on)
-        _add("Mother Restore", m_fl_on + 16)
-    g_fl_on = _pick(v4_events.get("gale_flash_on_vfs", []), 0) or _first_vf(
+        _add("Mother Restore", m_fl_on + 32)
+    g_fl_list = v4_events.get("gale_flash_on_vfs", [])
+    g_fl_on = _pick(g_fl_list, 3) or _pick(g_fl_list, 1) or _pick(g_fl_list, 0) or _first_vf(
         lambda r: r["wram"].get("manta_flash1", 0) > 0
     )
     if g_fl_on is not None:
-        _add("Gale Pre-Hit", max(0, g_fl_on - 6))
+        _add("Gale Pre-Hit", max(0, g_fl_on - 16))
         _add("Gale SP3 Flash", g_fl_on)
-        _add("Gale Restore", g_fl_on + 16)
+        _add("Gale Restore", g_fl_on + 32)
 
-    # Row 4: Multi-Beat Death FX (Gale 48f radial bursts + Mother 3-beat finale)
+    # Row 4: Multi-Beat Death FX (Gale 48f radial bursts + Mother 3-beat Action-4 finale)
     gd_vf = v4_events.get("gale_death_vf")
     if gd_vf is not None:
         _add("Gale Death +4f", gd_vf + 4)
@@ -1992,17 +2008,21 @@ def build_fx_and_telegraph_strip(
         _add("Gale Death +30f", gd_vf + 30)
 
     mf_samples = v4_events.get("mother_finale_samples") or []
+    # Filter to Action-4 160f finale (after blow_timer reloads >= 100, skipping Action-3's 52->0 prep!)
+    act4_vf = next((int(s["vf"]) for s in mf_samples if s.get("blow", 0) >= 100), None)
+    act4_samples = [s for s in mf_samples if act4_vf is None or int(s["vf"]) >= act4_vf]
+
     def _near_blow(lo: int, hi: int) -> int | None:
-        for s in mf_samples:
+        for s in act4_samples:
             if lo <= s.get("blow", 0) <= hi:
                 return int(s["vf"])
         return None
 
-    mf_start = v4_events.get("mother_finale_start_vf")
-    _add("Mother Beat1", _near_blow(115, 155) or (mf_start + 20 if mf_start else None))
-    _add("Mother Beat2", _near_blow(55, 95) or (mf_start + 80 if mf_start else None))
-    _add("Mother Detonate", _near_blow(28, 42) or (mf_start + 122 if mf_start else None))
-    _add("Mother Dissolve", _near_blow(10, 24) or (mf_start + 142 if mf_start else None))
+    mf_base = act4_vf or v4_events.get("mother_finale_start_vf")
+    _add("Mother Beat1", _near_blow(115, 155) or (mf_base + 20 if mf_base else None))
+    _add("Mother Beat2", _near_blow(55, 95) or (mf_base + 80 if mf_base else None))
+    _add("Mother Detonate", _near_blow(28, 41) or (mf_base + 122 if mf_base else None))
+    _add("Mother Dissolve", _near_blow(10, 24) or (mf_base + 142 if mf_base else None))
     _add("Sanctuary Cloud", _first_vf(lambda r: r["wram"].get("manta_hp0") == 0 and r["wram"].get("manta_blow_timer") == 0 and r["wram"].get("manta_sanctuary") == 1))
 
     if not wanted:
