@@ -10,7 +10,10 @@ Inherit `~/src/AGENTS.md`. AFS: `~/.context/projects/oracle-of-secrets` (`scratc
 5. **Lease & Repo-ROM Lockstep:** `lane_lease.py claim` first; commit `Data/dungeons/custom_collision.json`/manifests with live writes; no ASM `*-remix.bin`/collision swaps.
 6. **One Task Per Session:** `<=40`-line handoff (`scratchpad/handoffs/<lane>/`); stop at land, **1st compaction**, or `2h`.
 
-For a disputed room or campaign handoff, follow AFS `memory/agent_rules.md` § Gameplay scene entry and the [room inspection and checkpoint commands](Scripts/QA/CAMPAIGN.md#inspect-a-reported-obstruction). Put the last observed crossing and first unresolved action on the current steward’s existing row.
+## Room and campaign handoffs
+
+- On the current steward’s beta row, record source/base, compiled cartridge, starting save and ancestry, controls (including lookahead), last observed crossing and first unresolved action. Carry ancestry across SRAM exports. Credit a boss fixture and an earned segment separately until a recorded play connects them. See [campaign bookmarks](Scripts/QA/CAMPAIGN.md) and AFS `memory/agent_rules.md` § Gameplay scene entry.
+- For a disputed obstruction, inspect the actual [foot tile](Scripts/QA/CAMPAIGN.md#inspect-a-reported-obstruction), door, chest ID, collision layers and Oracle handler against the observed approach and kit. For a room proposal, identify the donor and protected hand edits. Show the incoming camera, changed action, return and cost of a wrong try at player scale. Continue from the designer’s saved draft in the normal Yaze Save, reopen, Build and Test workflow.
 
 ## Gates & Build
 - **Need OK:** base/live ROM writes, shared `Roms/`, playtest staging, installs, Discord, PR merges, story/dialogue/canon, deletions (no canned phrase). **Pre-auth:** yaze/`z3ed` (`daily`/`dev`) <1.0; RP5 (`4ecb9f77`) `~/src/hobby/oos-rg353p/oos_retroid.sh` (no `--force` <30m; APKs gated). Never touch `oos-rc-play` or `project.*.private.yaze`.
