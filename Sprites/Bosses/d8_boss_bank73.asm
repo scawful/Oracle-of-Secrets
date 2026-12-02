@@ -341,8 +341,14 @@ Manta_IntroCine_Long:
   JSR Manta_IntroPark
   LDA.b $10 : CMP.b #$07 : BNE .out
   LDA.b $11 : CMP.b #$07 : BNE .not_fall
-    LDA.b $B0 : CMP.b #$10 : BNE .out    ; hole: fade-in done, landing held
+    LDA.b $B0 : CMP.b #$10 : BNE .fall_hide_bg2 ; hole: fade-in done, landing held
     BRL .start_fly
+  .fall_hide_bg2
+    ; Hide BG2 (TM bit 1) across Module07_07 fade-in ($B0 < $10) so Palette_FadeIn
+    ; lag frames where $02:87FC writes $0122=$1200 before Sprite_Main can never
+    ; expose Solar Mother's top-left BG2 curl in the bottom-right corner.
+    LDA.b $1C : AND.b #$FD : STA.b $1C
+    BRA .out
   .not_fall
   CMP.b #$02 : BNE .not_door
     ; Door scroll ($A6->$96): fade $A6 cleanly to black before $B0=$08 scroll starts
@@ -413,6 +419,7 @@ Manta_IntroCine_Long:
   LDA.b #$07 : STA.b $11
 
   .start_fly
+  LDA.b $1C : ORA.b #$02 : STA.b $1C     ; re-enable BG2 for Solar Mother's rise
   LDA.b #!Intro_Fly : STA.l Manta_IntroStep
   LDA.b #$00 : STA.l Manta_IntroT
   LDA.b #$2D : STA.w $012E               ; low wind rumble (SFX2.2D)
@@ -514,6 +521,12 @@ Manta_IntroPark:
   LDA.l Manta_OriginY : CLC : ADC.w #$0010 : STA.l Manta_Y+2
   LDA.w #$0000 : STA.l Manta_Bg2Hofs     ; body off screen ($96 BG2 is blank there)
   LDA.w #$0180 : STA.l Manta_Bg2Vofs
+  ; Module07_07 holewarp fade-in doesn't run Manta_FinishNmiScroll, so commit
+  ; BG2 NMI scroll shadows directly except during Module07_02 ($0207) door fade.
+  LDA.b $10 : CMP.w #$0207 : BEQ .no_shadow
+    LDA.w #$0000 : STA.l $7E011E
+    LDA.w #$0180 : STA.l $7E0122
+  .no_shadow
   SEP #$20
   RTS
 }
@@ -643,6 +656,9 @@ D8Boss_GuardIntroPalettes_Long:
   LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC418 : BNE .wrong
   LDA.l D8Boss_SolarBg2Pal+4     : CMP.l $7EC3A4 : BNE .wrong
   LDA.b $10 : CMP.w #$1507 : BEQ .ok        ; $10/$11 = module 7, warp $15
+  CMP.w #$0707 : BNE +
+    LDA.b $B0 : AND.w #$00FF : CMP.w #$0010 : BCC .ok ; Module07_07 holewarp fade-in ($B0 < $10)
+  +
   LDA.l D8Boss_SolarPal+4        : CMP.l $7EC6C4 : BNE .reload
   LDA.l D8Boss_GalePal+4         : CMP.l $7EC664 : BNE .reload
   LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC618 : BNE .reload
@@ -651,6 +667,9 @@ D8Boss_GuardIntroPalettes_Long:
   PLP : CLC : RTL
   .wrong
   LDA.b $10 : CMP.w #$1507 : BEQ .targets
+  CMP.w #$0707 : BNE +
+    LDA.b $B0 : AND.w #$00FF : CMP.w #$0010 : BCC .targets ; leave live rows to holewarp fade-in
+  +
   LDA.l $7EC6C4 : ORA.l $7EC664 : ORA.l $7EC5A4 : BEQ .targets
   .reload
   PLP : SEC : RTL
