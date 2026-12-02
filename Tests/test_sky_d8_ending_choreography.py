@@ -158,8 +158,8 @@ org $1BECC5
     LDA.w #$27A5 : STA.l $7EC4A0, X
     DEX #2 : BPL .fill_sp5
   PLX : PLP : RTL
-org $0DBA80 : REP #$20 : LDA.w #$0800 : STA.b $90 : LDA.w #$0A00 : STA.b $92 : SEP #$20 : RTL
-org $0DBA84 : REP #$20 : LDA.w #$09D0 : STA.b $90 : LDA.w #$0A74 : STA.b $92 : SEP #$20 : RTL
+org $0DBA80 : REP #$20 : LDA.w #$0800 : STA.b $90 : LDA.w #$0A20 : STA.b $92 : SEP #$20 : RTL
+org $0DBA84 : REP #$20 : LDA.w #$09D0 : STA.b $90 : LDA.w #$0A94 : STA.b $92 : SEP #$20 : RTL
 org $05E219 : RTL
 org $07983A : RTL
 org $0DBB67 : LDA.b #$00 : RTL
@@ -391,41 +391,131 @@ class TestSkyD8EndingChoreography(unittest.TestCase):
         self.assertEqual(h.get(0x7F3000 + 0x0F), 0x00)
 
         h.put(SKYD8_RING_PHASE, 0x04)
+        h.put(LINK_FACING, 0x00)
+        start_y = self._get16(h, LINK_Y)
         brightness_curve = []
+        rumble_sfx_frame = None
         leap_sfx_frame = None
+        first_drop_frame = None
         hidden_frame = None
         for t in range(1, 65):
             h.put(SKYD8_RING_TIMER, t)
             h.put(SFX2, 0x00)
             h.call_jsl("Test_PlungeStep")
+            if h.get(SFX2) == 0x2D and rumble_sfx_frame is None:
+                rumble_sfx_frame = t
             if h.get(SFX2) == 0x20 and leap_sfx_frame is None:
                 leap_sfx_frame = t
+            cur_y = self._get16(h, LINK_Y)
+            if cur_y > start_y and first_drop_frame is None:
+                first_drop_frame = t
+            if t < 8:
+                self.assertEqual(cur_y, start_y, f"Link must stay grounded during rumble t={t}")
+            if t == 8:
+                self.assertEqual(h.get(LINK_FACING), 0x02, "Link must visibly turn DOWN on drop frame t=8")
             if h.get(LINK_HIDDEN) == 0x0C and hidden_frame is None:
                 hidden_frame = t
+                self.assertGreaterEqual(cur_y - self._get16(h, CAM_Y), 186)
             brightness_curve.append(h.get(BRIGHTNESS))
 
+        self.assertEqual(rumble_sfx_frame, 1, "Low wind rumble SFX2.2D must trigger at t=1")
         self.assertEqual(leap_sfx_frame, 8, "Leap SFX2.20 must trigger at t=8")
-        self.assertIsNotNone(hidden_frame, "Link must hide below screen Y 200 during plunge")
+        self.assertEqual(first_drop_frame, 8, "Link must start dropping at exact frame t=8")
+        self.assertIsNotNone(hidden_frame, "Link must hide cleanly above bottom status bar during plunge")
         self.assertLess(hidden_frame, 48, "Link must vanish off-bottom before fade-out begins")
         self.assertEqual(h.get(COLDATA_B), 0x9F, "Backdrop must deepen into full ocean blue")
         self.assertEqual(brightness_curve[47], 0x0F, "Brightness starts fade from 15 at t=48")
         self.assertEqual(brightness_curve[62], 0x00, "Brightness must reach exact 0 (not 1) at t=63")
         self.assertEqual(brightness_curve[63], 0x00, "Brightness stays 0 at t=64")
 
-        # Sanctuary Cloud must emit pieces at t=4 and be 100% dissolved (0 pieces) at t=24
-        for t, expect_visible in ((4, True), (24, False)):
+        # Regression: Sanctuary Cloud MUST stay 100% solid & closed across t=0..7 (no premature split!),
+        # burst into 12 cumulus puffs ($C8) at exact drop frame t=8, shrink into wisps ($E0), and
+        # monotonically evaporate with 0 pieces by t=28.
+        intact_tiles = {0xC0, 0xC2, 0xC4, 0xC6, 0xCA, 0xCC}
+        burst_tiles = {0xC8, 0xE0}
+        for t in range(0, 8):
             self._clear_oam(h)
             self._put16(h, 0x0090, 0x09D0)
-            self._put16(h, 0x0092, 0x0A74)
+            self._put16(h, 0x0092, 0x0A94)
             self._put16(h, 0x0000, 0x0080)
             self._put16(h, 0x0002, 0x0080)
             h.put(SKYD8_RING_TIMER, t)
             h.call_jsl("Test_DrawSanctCloud")
-            vis = [e for e in self._visible_oam(h) if e[3] in (0xC0, 0xC2, 0xC4, 0xC6, 0xCA, 0xCC)]
-            if expect_visible:
-                self.assertEqual(len(vis), 12, f"Expected 12 Sanctuary Cloud pieces at t={t}")
+            self.assertEqual(self._get16(h, 0x0000), 0x0080, f"Base screen X $00 must be preserved at t={t}")
+            vis = self._visible_oam(h)
+            self.assertEqual(len(vis), 12, f"Expected all 12 intact Sanctuary Cloud pieces at t={t}")
+            self.assertTrue(all(e[3] in intact_tiles for e in vis), f"Only intact cloud tiles allowed before drop t={t}")
+            # Verify all 3 rows stay tightly locked at exact 16px column pitch (zero center crack!)
+            for row_idx, expected_y in enumerate((0x80 + 4, 0x80 + 20, 0x80 + 36)):
+                row = vis[row_idx * 4 : row_idx * 4 + 4]
+                xs = [e[1] for e in row]
+                ys = [e[2] for e in row]
+                self.assertEqual(ys, [expected_y] * 4, f"Row {row_idx} Y must stay flat at t={t}")
+                self.assertEqual(
+                    [xs[1] - xs[0], xs[2] - xs[1], xs[3] - xs[2]],
+                    [16, 16, 16],
+                    f"Premature cloud split detected in row {row_idx} at t={t}: xs={xs}",
+                )
+            # Whole-cloud shudder offset stays within [-1, +1] (0 at t=0)
+            shudder = vis[0][1] - (0x80 - 24)
+            if t == 0:
+                self.assertEqual(shudder, 0, "t=0 (speech open) must have zero shudder")
             else:
+                self.assertIn(shudder, (-1, 0, 1), f"Shudder must stay subtle +/-1px at t={t}")
+
+        prev_count = 12
+        saw_wisp = False
+        center_gap_t8 = None
+        center_gap_t15 = None
+        for t in range(8, 30):
+            self._clear_oam(h)
+            self._put16(h, 0x0090, 0x09D0)
+            self._put16(h, 0x0092, 0x0A94)
+            self._put16(h, 0x0000, 0x0080)
+            self._put16(h, 0x0002, 0x0080)
+            h.put(SKYD8_RING_TIMER, t)
+            h.call_jsl("Test_DrawSanctCloud")
+            vis = self._visible_oam(h)
+            self.assertTrue(all(e[3] in burst_tiles for e in vis), f"Only soft puff/wisp tiles allowed during burst t={t}")
+            self.assertLessEqual(len(vis), prev_count, f"Cloud puff count must never flicker back up at t={t}")
+            prev_count = len(vis)
+            if any(e[3] == 0xE0 for e in vis):
+                saw_wisp = True
+            if t == 8:
+                self.assertEqual(len(vis), 12, "All 12 puffs must emit on drop onset t=8")
+                self.assertTrue(all(e[3] == 0xC8 for e in vis), "All 12 pieces start as full cumulus puffs ($C8) at t=8")
+                # Center gap between mid-left (#5) and mid-right (#6) starts tight (<=14px) right under Link
+                center_gap_t8 = vis[6][1] - vis[5][1]
+                self.assertLessEqual(center_gap_t8, 14, f"Cloud should open gently at t=8 (got gap={center_gap_t8})")
+            if t == 15:
+                # Outer puffs still billowing wider apart than at t=8
+                left_x = min(e[1] for e in vis)
+                right_x = max(e[1] for e in vis)
+                center_gap_t15 = right_x - left_x
+                self.assertGreater(center_gap_t15, 64, f"Puffs must billow outward smoothly by t=15 (span={center_gap_t15})")
+            if t >= 28:
                 self.assertEqual(len(vis), 0, f"Sanctuary Cloud must be 100% dissolved by t={t}")
+        self.assertTrue(saw_wisp, "Burst puffs must shrink into soft wisps ($E0) before disappearing")
+
+        # Verify boss->ceremony art & palette parity (prevents stale tile/row-swap regressions!)
+        gyorg_4bpp = (ROOT / "Sprites" / "Bosses" / "d8_gyorg_obj.4bpp").read_bytes()
+        gale_pal = (ROOT / "Sprites" / "Bosses" / "d8_gyorg_obj_gale_sp3.pal").read_bytes()
+        top_pc = lorom_pc(self.labels["SkyD8_SanctCloudTop"])
+        bot_pc = lorom_pc(self.labels["SkyD8_SanctCloudBot"])
+        pal_pc = lorom_pc(self.labels["SkyD8_SanctCloudPal"])
+        self.assertEqual(self.rom[pal_pc : pal_pc + 32], gale_pal, "SkyD8_SanctCloudPal must match D8Boss_GalePal")
+        for tile_idx in (0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13):  # $C0..$C7, $CA..$CD ($C8/$C9 is cumulus puff)
+            off = tile_idx * 32
+            self.assertEqual(
+                self.rom[top_pc + off : top_pc + off + 32],
+                gyorg_4bpp[(0xC0 + tile_idx) * 32 : (0xC0 + tile_idx + 1) * 32],
+                f"SkyD8_SanctCloudTop tile ${0xC0 + tile_idx:02X} must match d8_gyorg_obj.4bpp",
+            )
+            self.assertEqual(
+                self.rom[bot_pc + off : bot_pc + off + 32],
+                gyorg_4bpp[(0xD0 + tile_idx) * 32 : (0xD0 + tile_idx + 1) * 32],
+                f"SkyD8_SanctCloudBot tile ${0xD0 + tile_idx:02X} must match d8_gyorg_obj.4bpp",
+            )
 
     def test_02_lyra_sea_drop_exit_heals_and_enters_module16_sub04_1f_teardown(self) -> None:
         h = self.make()
@@ -750,11 +840,11 @@ class TestSkyD8EndingChoreography(unittest.TestCase):
         self.assertEqual(h.get(LINK_HIDDEN), 0x00)
 
     def test_06_bank4d_resident_fastrom_small32_bit_exact_and_faster_than_master(self) -> None:
-        """Compare optimized Bank $4D resident kernel against master in LakeSnes:
+        """Compare optimized Bank $4D resident kernel against pre-FastROM baseline (9ef125a1b) in LakeSnes:
         100% bit-exact outputs + measurable master-cycle speedup on OW $A4 Small 32x32!
         """
         master_asm = subprocess.check_output(
-            ["git", "show", "master:Overworld/special_overworld_resident.asm"],
+            ["git", "show", "9ef125a1b:Overworld/special_overworld_resident.asm"],
             cwd=str(ROOT),
             text=True,
         )
