@@ -25,6 +25,7 @@ from test_midframe_nmi_uploads import MidframeDmaHarness  # noqa: E402
 
 # Additional WRAM addresses (shared Round-5 contract + D8 boss state)
 MANTA_FLASH = 0x7ED41A
+MANTA_STUN_HITS = 0x7ED41E
 MANTA_MOTHER_PREV_X = 0x7ED478
 MANTA_MOTHER_PREV_Y = 0x7ED47A
 MANTA_GALE_PREV_X = 0x7ED47C
@@ -40,6 +41,10 @@ D8R5_RESERVED = 0x7ED4FF
 
 D8FX_POP_SPARK_TMR = 0x7FA1B6
 D8FX_HIT_SPARK_TMR = 0x7FA1BB
+D8FX_TINK_KIND = 0x7FA1C0
+D8FX_BREAK_TMR = 0x7FA1C1
+D8FX_BREAK_X = 0x7FA1C2
+D8FX_BREAK_Y = 0x7FA1C4
 
 LINK_Z = 0x0024
 LINK_Z_HI = 0x0025
@@ -191,33 +196,37 @@ class TestD8BossDrawR5(unittest.TestCase):
                 px = self._get16(h, tcm.MANTA_PUFF_X + p * 2)
                 py = self._get16(h, tcm.MANTA_PUFF_Y + p * 2)
                 dx = px - mx0
-                dy = py - my0
+                dy = py - (my0 - 22)
                 dist = math.hypot(dx, dy)
                 max_mother_dist = max(max_mother_dist, dist)
                 mother_rel_positions[p].add((dx, dy))
                 self.assertLessEqual(
-                    dist, 10.0,
-                    f"step {step} Mother puff {p} drifted too far from dorsal eye: dx={dx}, dy={dy} (dist={dist:.2f})",
+                    dist, 12.5,
+                    f"step {step} Mother puff {p} drifted too far from front face (my0-22): dx={dx}, dy={dy} (dist={dist:.2f})",
                 )
                 self.assertLessEqual(
-                    abs(dx), 9,
-                    f"Mother puff {p} dx={dx} must stay over dorsal eye, leaving outer walking deck clear",
+                    abs(dx), 12,
+                    f"Mother puff {p} dx={dx} must stay over front face, leaving outer wings & mid-back clear",
+                )
+                self.assertLessEqual(
+                    py, my0 - 15,
+                    f"Mother puff {p} y={py:#x} must stay forward of open mid-back (my0={my0:#x})",
                 )
 
             for p in range(3, 6):
                 px = self._get16(h, tcm.MANTA_PUFF_X + p * 2)
                 py = self._get16(h, tcm.MANTA_PUFF_Y + p * 2)
                 dx = px - mx1
-                dy = py - my1
+                dy = py - (my1 - 10)
                 dist = math.hypot(dx, dy)
                 max_gale_dist = max(max_gale_dist, dist)
                 self.assertLessEqual(
-                    dist, 12.0,
-                    f"step {step} Gale puff {p} too wide: dx={dx}, dy={dy} (dist={dist:.2f})",
+                    dist, 10.5,
+                    f"step {step} Gale puff {p} too wide from head (my1-10): dx={dx}, dy={dy} (dist={dist:.2f})",
                 )
 
-        self.assertGreaterEqual(max_mother_dist, 5.0, "Mother puffs should form a visible ~5-9px cluster")
-        self.assertLessEqual(max_mother_dist, 9.5)
+        self.assertGreaterEqual(max_mother_dist, 8.0, "Mother face puffs should form a visible ~9-12px canopy over front eyes")
+        self.assertLessEqual(max_mother_dist, 12.5)
         for p in range(3):
             self.assertGreaterEqual(
                 len(mother_rel_positions[p]), 4,
@@ -234,8 +243,8 @@ class TestD8BossDrawR5(unittest.TestCase):
             actual_my = self._get16(h, tcm.MANTA_Y + 0)
             for p in range(3):
                 dx = self._get16(h, tcm.MANTA_PUFF_X + p * 2) - actual_mx
-                dy = self._get16(h, tcm.MANTA_PUFF_Y + p * 2) - actual_my
-                self.assertLessEqual(math.hypot(dx, dy), 9.5, f"frame {f}: puff {p} lagged behind moving Mother")
+                dy = self._get16(h, tcm.MANTA_PUFF_Y + p * 2) - (actual_my - 22)
+                self.assertLessEqual(math.hypot(dx, dy), 12.5, f"frame {f}: puff {p} lagged behind moving Mother")
 
     # ------------------------------------------------------------------
     # 3. No Manta_Flash while stripping armor puffs (Puffs > 0); bare hits DO flash
@@ -261,20 +270,31 @@ class TestD8BossDrawR5(unittest.TestCase):
         self.assertGreater(h.get(D8FX_POP_SPARK_TMR), 0, "Gust Jar puff strip must keep pop spark FX")
         self.assertEqual(h.get(SFX2), 0x1F, "Gust Jar puff strip must keep pop SFX")
 
-        # Stripping final puff via Gust Jar ($01 -> $00) also keeps Manta_Flash == 0 (no HP/stagger damage yet)
+        # Stripping final puff via Gust Jar ($01 -> $00) fires Shield-Break payoff (chime $22, BreakTmr=16, quake=$0A)
+        # while STILL keeping Manta_Flash == 0 (no body flash!)
         h.put(tcm.MANTA_PUFF_MASK + 0, 0x01)
         h.put(tcm.MANTA_PUFF_MODE + 0, 1)
+        h.put(D8FX_BREAK_TMR, 0)
+        h.put(tcm.BOSSKIT_QUAKE, 0)
+        h.put(SFX2, 0)
         self._put16(h, tcm.MANTA_PUFF_X + 0, lx + 8)
         self._put16(h, tcm.MANTA_PUFF_Y + 0, ly + 12)
         self._tick(h, 1)
         self.assertEqual(h.get(tcm.MANTA_PUFF_MASK + 0), 0x00)
         self.assertEqual(h.get(MANTA_FLASH + 0), 0, "Gust Jar final puff strip must NOT flash body palette")
+        self.assertEqual(h.get(SFX2), 0x22, "Final puff strip must trigger Shield-Break chime ($22)")
+        self.assertEqual(h.get(D8FX_BREAK_TMR), 15, "Final puff strip must arm D8Fx_BreakTmr = 16 (ticks -> 15 at end of combat frame)")
+        self.assertEqual(h.get(tcm.BOSSKIT_QUAKE), 0x0A, "Final puff strip must trigger quake = $0A")
         h.put(tcm.GUST_JAR_STATE, 0)
 
         # (b) Reflected orb stripping armor puff while Puffs > 0 ($03 -> $02, and Gale $01 -> $00): NO Manta_Flash!
+        # Non-final ($03 -> $02) keeps SFX2=$05; final ($01 -> $00) triggers Shield-Break payoff ($22, BreakTmr=16 -> 15).
         self._pin_manta(h, 0, 0x0C50, 0x1248)
         self._pin_manta(h, 1, 0x0CB8, 0x1288)
-        for idx, start_mask, expect_mask in ((0, 0x03, 0x02), (1, 0x01, 0x00)):
+        for idx, start_mask, expect_mask, expect_sfx, expect_break in (
+            (0, 0x03, 0x02, 0x05, 0),
+            (1, 0x01, 0x00, 0x22, 15),
+        ):
             with self.subTest(reflect_armored_manta=idx):
                 self._pin_manta(h, 0, 0x0C50, 0x1248)
                 self._pin_manta(h, 1, 0x0CB8, 0x1288)
@@ -282,6 +302,8 @@ class TestD8BossDrawR5(unittest.TestCase):
                 h.put(tcm.MANTA_PUFF_MASK + idx, start_mask)
                 h.put(tcm.MANTA_WITHDRAW, 0)
                 h.put(D8FX_HIT_SPARK_TMR, 0)
+                h.put(D8FX_BREAK_TMR, 0)
+                h.put(tcm.BOSSKIT_QUAKE, 0)
                 h.put(SFX2, 0)
                 mx = self._get16(h, tcm.MANTA_X + idx * 2)
                 my = self._get16(h, tcm.MANTA_Y + idx * 2)
@@ -295,7 +317,10 @@ class TestD8BossDrawR5(unittest.TestCase):
                 self.assertEqual(h.get(tcm.MANTA_PUFF_MASK + idx), expect_mask)
                 self.assertEqual(h.get(MANTA_FLASH + idx), 0, f"Armored reflected orb on manta {idx} must NOT arm Manta_Flash")
                 self.assertGreater(h.get(D8FX_HIT_SPARK_TMR), 0, "Armored reflected orb must keep impact spark")
-                self.assertEqual(h.get(SFX2), 0x05)
+                self.assertEqual(h.get(SFX2), expect_sfx)
+                self.assertEqual(h.get(D8FX_BREAK_TMR), expect_break)
+                if expect_break:
+                    self.assertEqual(h.get(tcm.BOSSKIT_QUAKE), 0x0A)
 
         # (c) Bare boss (Puffs == 0): reflected orb staggers AND DOES arm Manta_Flash == 20!
         h.put(MANTA_FLASH + 0, 0)
@@ -703,6 +728,468 @@ class TestD8BossDrawR5(unittest.TestCase):
         h.put(tcm.GUST_JAR_STATE, 0)
         self._tick(h, 1, frame=0x06)
         self.assertEqual(h.get(tcm.MANTA_PUFF_MODE + 0), 0, "Idle Gust release sweep must restore PuffMode = 0 on even frame")
+
+    # ------------------------------------------------------------------
+    # 8. R6: Layered Cloud Puff dome density, Recover condensation & Region-B sort
+    # ------------------------------------------------------------------
+    def test_r6_layered_cloud_puff_dome_density_and_recover_condensation(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        puff_tiles = {0xA0, 0xA2, 0xA4}
+        sp4_shadow = bytes(h.ram[0x7EC480 - 0x7E0000 : 0x7EC4A0 - 0x7E0000])  # capture SP-4 region baseline
+
+        def _render_mother_puffs(mask: int, *, state: int = 0, timer: int = 250, frame: int = 0x04, over_link: bool = False):
+            # First settle Manta_PuffX/Y onto pinned Manta_X/Y (Sprite_D8Boss_Draw runs before Manta_RunCombat)
+            self._pin_manta(h, 0, 0x0C80, 0x1270)
+            self._pin_manta(h, 1, 0x0CC0, 0x12A0)
+            h.put(tcm.MANTA_STATE + 0, 0)
+            h.put(tcm.MANTA_STATE + 1, 5)
+            h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
+            h.put(tcm.MANTA_PUFF_MASK + 1, 0x00)
+            for i in range(6):
+                h.put(tcm.MANTA_PUFF_MODE + i, 0)
+            self._tick(h, 1, frame=frame)
+
+            self._pin_manta(h, 0, 0x0C80, 0x1270)
+            self._pin_manta(h, 1, 0x0CC0, 0x12A0)
+            h.put(tcm.MANTA_STATE + 0, state)
+            h.put(tcm.MANTA_TIMER + 0, timer)
+            h.put(tcm.MANTA_STATE + 1, 5)  # Dead Gale so puff OAMs come purely from Mother
+            h.put(tcm.MANTA_PUFF_MASK + 0, mask)
+            h.put(tcm.MANTA_PUFF_MASK + 1, 0x00)
+            h.put(tcm.MANTA_PAD_STATE, 2)
+            h.put(tcm.MANTA_ECL_COOL, 250)
+            h.put(tcm.MANTA_BOLT_COOL, 250)
+            h.put(tcm.MANTA_VORTEX_COOL, 250)
+            for i in range(6):
+                h.put(tcm.MANTA_PUFF_MODE + i, 0)
+            if over_link:
+                self._put16(h, tcm.LINK_X, 0x0C80 - 8)
+                self._put16(h, tcm.LINK_Y, 0x1270 - 22 - 12)
+            else:
+                self._put16(h, tcm.LINK_X, 0x0C10)
+                self._put16(h, tcm.LINK_Y, 0x1220)
+            h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+            h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+            rb_calls = []
+
+            def region_b_alloc(harness: MidframeDmaHarness) -> None:
+                nbytes = harness.cpu.a & 0xFF
+                offset = sum(rb_calls)
+                rb_calls.append(nbytes)
+                ptr = 0x09D0 + offset
+                ext = 0x0A74 + (offset >> 2)
+                harness.put(0x0090, ptr & 0xFF)
+                harness.put(0x0091, (ptr >> 8) & 0xFF)
+                harness.put(0x0092, ext & 0xFF)
+                harness.put(0x0093, (ext >> 8) & 0xFF)
+                lo = harness.ram[harness.cpu.sp + 1]
+                hi = harness.ram[harness.cpu.sp + 2]
+                bk = harness.ram[harness.cpu.sp + 3]
+                harness.cpu.sp = (harness.cpu.sp + 3) & 0xFFFF
+                addr = ((hi << 8) | lo) + 1
+                harness.cpu.pc = addr & 0xFFFF
+                harness.cpu.k = bk
+
+            h.stubs[0x0DBA84] = region_b_alloc
+            h.stubs[0x8DBA84] = region_b_alloc
+            self._tick(h, 1, frame=frame)
+            ra = [e for e in self._read_oam(h, 0x0800, 0x0A20, 32) if e[3] in puff_tiles]
+            rb = [e for e in self._read_oam(h, 0x09D0, 0x0A74, 12) if e[3] in puff_tiles]
+            return ra, rb
+
+        # 3/3 intact: 3 tracked + 2 inner cumulus dome puffs = 5 tiles anchored over Mother's front face (Manta_Y - 22)
+        ra, rb = _render_mother_puffs(0x07, frame=0x04)
+        self.assertEqual(len(ra), 5, f"3/3 puffs must emit 5 dome OAM tiles, got {ra}")
+        self.assertEqual(len(rb), 0)
+        for slot, x, y, tile, attr, hi in ra:
+            self.assertEqual((attr >> 4) & 3, 2, f"Puff tile ${tile:02X} must have prio 2")
+            self.assertNotEqual((attr >> 1) & 7, 4, "Cloud dome must never touch SP-4")
+            self.assertLessEqual(abs((x + 8) - 0x80), 12, f"3/3 puff X={x+8:#x} must stay over front face")
+            self.assertLessEqual(abs((y + 8) - (0x70 - 22)), 6, f"3/3 puff Y={y+8:#x} must anchor around Manta_Y-22")
+
+        # 2/3 intact: 2 active + 1 thinning center wisp ($A4 at face anchor) = 3 tiles
+        ra, _ = _render_mother_puffs(0x03, frame=0x04)
+        self.assertEqual(len(ra), 3, f"2/3 puffs must emit 3 tiles (2+wisp), got {ra}")
+        wisps_2 = [e for e in ra if e[3] == 0xA4]
+        self.assertEqual(len(wisps_2), 1, "2/3 puffs must include thinning center wisp ($A4)")
+        self.assertLessEqual(abs((wisps_2[0][2] + 8) - (0x70 - 22)), 1)
+
+        # 1/3 intact: 1 clinging puff only
+        ra, _ = _render_mother_puffs(0x01, frame=0x04)
+        self.assertEqual(len(ra), 1, f"1/3 puff must emit 1 clinging puff only, got {ra}")
+
+        # !MState_Recover smooth condensation (Timer 30..23 flickering center wisp, 22..15 thickening, <=14 dome)
+        ra_off, _ = _render_mother_puffs(0x07, state=4, timer=27, frame=0x04)  # timer->26 (>=23), frame&2 == 0 -> 0 tiles
+        self.assertEqual(len(ra_off), 0, "Early Recover (Timer 30..23) even flicker phase must blink off cleanly")
+        ra_on, _ = _render_mother_puffs(0x07, state=4, timer=27, frame=0x06)   # frame&2 == 2 -> 1 center wisp ($A4)
+        self.assertEqual([e[3] for e in ra_on], [0xA4], "Early Recover (Timer 30..23) odd flicker phase emits 1 wisp")
+        ra_thick, _ = _render_mother_puffs(0x07, state=4, timer=21, frame=0x04)  # timer->20 (19..22) -> 3 tracked $A4
+        self.assertEqual([e[3] for e in ra_thick], [0xA4, 0xA4, 0xA4], "Mid Recover (19..22) thickens 3 $A4 wisps")
+        ra_dome, _ = _render_mother_puffs(0x07, state=4, timer=14, frame=0x04)   # timer->13 (<=14) -> full 5 dome tiles
+        self.assertEqual(len(ra_dome), 5, "Recover <= 14 restores full 5-tile cloud dome")
+
+        # Behind-Link Region-B sort preserves 5 dome puffs cleanly inside 12-slot Region B & leaves SP-4 untouched
+        ra_over, rb_over = _render_mother_puffs(0x07, frame=0x04, over_link=True)
+        self.assertEqual(len(ra_over), 0, "Puffs overlapping Link must sort into Region B, not Region A")
+        self.assertEqual(len(rb_over), 5, f"Region B must hold all 5 overlapping dome puffs, got {rb_over}")
+        self.assertEqual(bytes(h.ram[0x7EC480 - 0x7E0000 : 0x7EC4A0 - 0x7E0000]), sp4_shadow)
+
+    # ------------------------------------------------------------------
+    # 9. R6: Gust Jar -10px point-blank cone forgiveness (all 4 facings)
+    # ------------------------------------------------------------------
+    def test_r6_gust_jar_point_blank_minus_10px_overlap(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+        lx, ly = self._get16(h, tcm.LINK_X), self._get16(h, tcm.LINK_Y)
+        cx, cy = lx + 8, ly + 12
+
+        # Link center = (cx, cy). Facing vectors for GustDir 0=Up, 2=Down, 4=Left, 6=Right:
+        # Mother puff 0 sits at BaseX=-10, BaseY=-24; frame=0x00 gives dy_bob=0, frame=0x10 gives dx_bob=0.
+        for gdir, dx_in, dy_in, dx_out, dy_out, f_test in (
+            (0, 0, +10, 0, +11, 0x00),   # Up: forward=-dy, dy=+10 is -10px inside, +11 is outside
+            (2, 0, -10, 0, -11, 0x00),   # Down: forward=+dy
+            (4, +10, 0, +11, 0, 0x10),   # Left: forward=-dx
+            (6, -10, 0, -11, 0, 0x10),   # Right: forward=+dx
+        ):
+            with self.subTest(gust_dir=gdir, case="inside_-10px"):
+                self._pin_manta(h, 0, cx + dx_in + 10, cy + dy_in + 24)
+                h.put(tcm.MANTA_STATE + 0, 0)
+                h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
+                h.put(tcm.MANTA_PUFF_MODE + 0, 0)
+                h.put(tcm.GUST_JAR_STATE, 1)
+                h.put(tcm.GUST_JAR_DIR, gdir)
+                self._tick(h, 1, frame=f_test)
+                self.assertEqual(h.get(tcm.MANTA_PUFF_MODE + 0), 1, f"Dir {gdir} point-blank -10px must pull puff")
+
+            with self.subTest(gust_dir=gdir, case="outside_-11px"):
+                # Offset by +-3 to guarantee outside [-10..+104] even across any lateral/wobble step
+                off = 3 if (gdir in (0, 4)) else -3
+                ox = (dx_out + off) if gdir in (4, 6) else 0
+                oy = (dy_out + off) if gdir in (0, 2) else 0
+                self._pin_manta(h, 0, cx + ox + 10, cy + oy + 24)
+                h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
+                h.put(tcm.MANTA_PUFF_MODE + 0, 0)
+                h.put(tcm.GUST_JAR_STATE, 1)
+                h.put(tcm.GUST_JAR_DIR, gdir)
+                self._tick(h, 1, frame=f_test)
+                self.assertEqual(h.get(tcm.MANTA_PUFF_MODE + 0), 0, f"Dir {gdir} behind nozzle must not pull puff")
+
+    # ------------------------------------------------------------------
+    # 10. R6 Option A: Master Sword STRICTLY during Staggered; face-anchored eye (dy=-22)
+    # ------------------------------------------------------------------
+    def test_r6_sword_stagger_only_deflect_and_face_anchored_eye(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Sword offsets for facing 0=Up: (+0, -14). Putting Link at (tx - 8, ty + 2) places tip on (tx, ty).
+        def _slash_at(tx: int, ty: int) -> None:
+            self._put16(h, tcm.LINK_X, tx - 8)
+            self._put16(h, tcm.LINK_Y, ty + 2)
+            h.put(tcm.LINK_FACING, 0)
+            h.put(tcm.LINK_SWORD_TMR, 2)
+
+        mx, my = 0x0C70, 0x1270
+
+        # (a) All non-staggered sword hits on Mother deflect via Manta_Tink_Long (whether armored OR bare!)
+        for case_name, mstate, mask, stance, hp1, expect_tink_kind, expect_sfx in (
+            ("orbit_armored", 0, 0x07, 0, 4, 1, 0x25),
+            ("orbit_bare_low", 0, 0x00, 0, 4, 0, 0x05),
+            ("charge_bare_low", 1, 0x00, 0, 4, 0, 0x05),
+            ("orbit_bare_high", 0, 0x00, 1, 0, 0, 0x05),
+            ("recover_bare", 4, 0x00, 0, 4, 0, 0x05),
+        ):
+            with self.subTest(deflect_case=case_name):
+                self._pin_manta(h, 0, mx, my)
+                h.put(tcm.MANTA_STATE + 0, mstate)
+                h.put(tcm.MANTA_TIMER + 0, 200)
+                h.put(tcm.MANTA_PUFF_MASK + 0, mask)
+                h.put(tcm.MANTA_STANCE, stance)
+                h.put(tcm.MANTA_PHASE2, 1 if hp1 == 0 else 0)
+                h.put(tcm.MANTA_STANCE_TMR, 60 if stance else 0)
+                h.put(tcm.MANTA_HP + 0, 4)
+                h.put(tcm.MANTA_HP + 1, hp1)
+                h.put(tcm.MANTA_STATE + 1, 5 if hp1 == 0 else 0)
+                h.put(MANTA_FLASH + 0, 0)
+                h.put(0x7ED4DF, 0)  # reset Manta_TinkTmr 20f cooldown
+                h.put(D8FX_TINK_KIND, 99)
+                h.put(SFX2, 0)
+                _slash_at(mx, my)
+                self._tick(h, 1)
+                h.put(tcm.LINK_SWORD_TMR, 0)
+                self.assertEqual(h.get(tcm.MANTA_HP + 0), 4, f"{case_name} must NOT deal HP damage (sword only during Staggered)")
+                self.assertEqual(h.get(D8FX_TINK_KIND), expect_tink_kind)
+                self.assertEqual(h.get(SFX2), expect_sfx)
+
+        # (b) Riding bare Gale while Orbiting also deflects cleanly (metal ward tink)
+        gx, gy = 0x0CA8, 0x1288
+        self._pin_manta(h, 1, gx, gy)
+        h.put(tcm.MANTA_PHASE2, 0)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0x00)
+        h.put(MANTA_FLASH + 1, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(0x7ED4DF, 0)
+        h.put(D8FX_TINK_KIND, 99)
+        h.put(SFX2, 0)
+        _slash_at(gx, gy)
+        self._tick(h, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(tcm.MANTA_HP + 1), 4, "Bare orbiting Gale must deflect sword until Mirror-Staggered")
+        self.assertEqual(h.get(D8FX_TINK_KIND), 0)
+        self.assertEqual(h.get(SFX2), 0x05)
+
+        # (c) !MState_Staggered permits the 2-hit wide-open punish cleanly!
+        h.put(tcm.MANTA_STATE + 1, 2)
+        h.put(tcm.MANTA_TIMER + 1, 200)
+        h.put(MANTA_STUN_HITS + 1, 0)
+        h.put(MANTA_FLASH + 1, 0)
+        _slash_at(gx, gy)
+        self._tick(h, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(tcm.MANTA_HP + 1), 3, "Staggered Gale must take sword damage")
+        self.assertEqual(h.get(MANTA_FLASH + 1), 22)
+        self.assertEqual(h.get(MANTA_STUN_HITS + 1), 1)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 1), 3)
+        self.assertEqual(h.get(SFX2), 0x21)
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+        h.put(tcm.MANTA_STANCE, 0)
+        h.put(tcm.MANTA_STANCE_TMR, 0)
+
+        # (d) Face-anchored Mother Weakpoint Eye at (Manta_X+0, Manta_Y+0 - 22) in BOTH LOW and HIGH stance
+        def _eye_drawn(mask: int, stance: int, withdraw: int, mpat: int, frame: int) -> list:
+            self._pin_manta(h, 0, mx, my)
+            h.put(tcm.MANTA_STATE + 0, 0)
+            h.put(tcm.MANTA_STATE + 1, 5)
+            h.put(tcm.MANTA_HP + 0, 4)
+            h.put(tcm.MANTA_HP + 1, 0 if stance else 4)
+            h.put(tcm.MANTA_PHASE2, 1 if stance else 0)
+            h.put(tcm.MANTA_PUFF_MASK + 0, mask)
+            h.put(tcm.MANTA_STANCE, stance)
+            h.put(tcm.MANTA_STANCE_TMR, 60 if stance else 0)
+            h.put(tcm.MANTA_WITHDRAW, withdraw)
+            h.put(tcm.MANTA_MPAT, mpat)
+            h.put(MANTA_FLASH + 0, 0)
+            h.put(tcm.MANTA_PAD_STATE, 2)
+            self._put16(h, tcm.LINK_X, 0x0C10)
+            self._put16(h, tcm.LINK_Y, 0x1220)
+            h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+            self._tick(h, 1, frame=frame)
+            return [e for e in self._read_oam(h, 0x0800, 0x0A20, 32) if e[3] == 0xA8]
+
+        eye_low_f0 = _eye_drawn(0x00, 0, 0, 0, 0x00)
+        eye_low_f8 = _eye_drawn(0x00, 0, 0, 0, 0x08)
+        eye_high_f0 = _eye_drawn(0x00, 1, 0, 0, 0x00)
+        self.assertEqual(len(eye_low_f0), 1, "Bare LOW non-retreating Mother must show face weakspot eye ($A8)")
+        self.assertEqual(len(eye_high_f0), 1, "Bare HIGH non-retreating Mother must ALSO show face weakspot eye ($A8)")
+        self.assertEqual({eye_low_f0[0][4], eye_low_f8[0][4]}, {0x2D, 0x27}, "Bare face eye must pulse gold ($2D) / cyan ($27)")
+        # Screen Y of OAM emitted at (mx, my - 22) with Manta_EmitWorld16 (center-8): (0x70 - 22) - 8 = 0x52
+        self.assertEqual(eye_low_f0[0][2], (0x70 - 22) - 8, "Mother weakspot eye must anchor at Manta_Y - 22")
+        self.assertEqual(eye_high_f0[0][2], (0x70 - 22) - 8, "HIGH Mother weakspot eye must anchor at Manta_Y - 22")
+        self.assertEqual(_eye_drawn(0x01, 0, 0, 0, 0x00), [], "Armored Mother must hide bare face eye")
+        self.assertEqual(_eye_drawn(0x00, 0, 1, 0, 0x00), [], "Withdrawing Mother (Withdraw=1) must hide bare face eye")
+        self.assertEqual(_eye_drawn(0x00, 0, 0, 2, 0x00), [], "Departing Mother (MPat>=2) must hide bare face eye")
+
+    # ------------------------------------------------------------------
+    # 11. R6 Followup A: Manta_BehindId calls Manta_BehindId_Long in Bank $2E
+    # ------------------------------------------------------------------
+    def test_r6_followup_a_behind_id_wrapper_routes_region_b(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0)
+        h.put(tcm.MANTA_HP + 0, 5)
+        h.put(tcm.MANTA_HP + 1, 4)
+
+        for ride_state, expect_alloc in ((0, 0x30), (1, 0x04), (2, 0x2C), (3, 0x20)):
+            with self.subTest(ride_state=ride_state):
+                rb_calls = []
+
+                def region_b_alloc(harness: MidframeDmaHarness) -> None:
+                    rb_calls.append(harness.cpu.a & 0xFF)
+                    harness.put(0x0090, 0xD0)
+                    harness.put(0x0091, 0x09)
+                    harness.put(0x0092, 0x74)
+                    harness.put(0x0093, 0x0A)
+                    lo = harness.ram[harness.cpu.sp + 1]
+                    hi = harness.ram[harness.cpu.sp + 2]
+                    bk = harness.ram[harness.cpu.sp + 3]
+                    harness.cpu.sp = (harness.cpu.sp + 3) & 0xFFFF
+                    harness.cpu.pc = (((hi << 8) | lo) + 1) & 0xFFFF
+                    harness.cpu.k = bk
+
+                h.stubs[0x0DBA84] = region_b_alloc
+                h.stubs[0x8DBA84] = region_b_alloc
+                h.put(tcm.MANTA_RIDE_STATE, ride_state)
+                h.put(D8R5_BANK_THROW, 0)
+                self._tick(h, 1)
+                self.assertEqual(rb_calls[0], expect_alloc, f"RideState {ride_state} Region-B head alloc mismatch")
+
+    # ------------------------------------------------------------------
+    # 12. R6 Followup C: SkyD8_EssenceDraw renders Sanctuary Cloud on EVERY $0412 upload frame
+    # ------------------------------------------------------------------
+    def test_r6_followup_c_sanctuary_cloud_zero_blink_during_vram_upload(self) -> None:
+        h = self.make()
+        h.put(tcm.GAMEMODE, 0x07)
+        h.put(tcm.ROOM_LO, 0x96)
+        h.put(tcm.ROOM_HI, 0x00)
+        self._put16(h, tcm.LINK_X, 0x0C80)
+        self._put16(h, tcm.LINK_Y, 0x1280)
+        self._put16(h, 0x00E2, 0x0C00)
+        self._put16(h, 0x00E8, 0x1200)
+        h.put(0x0014, 0)
+        h.put(0x0016, 0)
+        h.put(0x7EC462, 0x34)
+        h.put(0x7EC463, 0x12)
+
+        def _rtl_at(harness: MidframeDmaHarness) -> None:
+            lo = harness.ram[harness.cpu.sp + 1]
+            hi = harness.ram[harness.cpu.sp + 2]
+            bk = harness.ram[harness.cpu.sp + 3]
+            harness.cpu.sp = (harness.cpu.sp + 3) & 0xFFFF
+            harness.cpu.pc = (((hi << 8) | lo) + 1) & 0xFFFF
+            harness.cpu.k = bk
+
+        def _inc_vram(harness: MidframeDmaHarness) -> None:
+            v = harness.get(0x0412)
+            harness.put(0x0412, (v + 1) & 0xFF)
+            _rtl_at(harness)
+
+        rb_calls = []
+
+        def _rb_alloc(harness: MidframeDmaHarness) -> None:
+            rb_calls.append(harness.cpu.a & 0xFF)
+            harness.put(0x0090, 0xD0)
+            harness.put(0x0091, 0x09)
+            harness.put(0x0092, 0x74)
+            harness.put(0x0093, 0x0A)
+            _rtl_at(harness)
+
+        ra_calls = []
+
+        def _ra_alloc(harness: MidframeDmaHarness) -> None:
+            ra_calls.append(harness.cpu.a & 0xFF)
+            harness.put(0x0090, 0x00)
+            harness.put(0x0091, 0x08)
+            harness.put(0x0092, 0x20)
+            harness.put(0x0093, 0x0A)
+            _rtl_at(harness)
+
+        exits = []
+
+        def _exit_1ece26(harness: MidframeDmaHarness) -> None:
+            exits.append(0x1ECE26)
+            harness.cpu.k = 0x00
+            harness.cpu.pc = 0xE33A  # execute real ROM $6B (RTL) -> pops call_jsl sentinel $007000
+
+        def _exit_1ece38(harness: MidframeDmaHarness) -> None:
+            exits.append(0x1ECE38)
+            harness.cpu.k = 0x00
+            harness.cpu.pc = 0xE33A
+
+        for a in (0x00DEFF, 0x80DEFF):
+            h.stubs[a] = _inc_vram
+        for a in (0x0DBA84, 0x8DBA84):
+            h.stubs[a] = _rb_alloc
+        for a in (0x0DBA80, 0x8DBA80):
+            h.stubs[a] = _ra_alloc
+        for a in (0x1ECE26, 0x9ECE26):
+            h.stubs[a] = _exit_1ece26
+        for a in (0x1ECE38, 0x9ECE38):
+            h.stubs[a] = _exit_1ece38
+
+        # Stages 0..2 across $0412 = $0C, $0D, $0E, $0F must EVERY frame draw all 12 Sanctuary Cloud tiles (0 blink)
+        for stage in (0, 1, 2):
+            h.put(0x0D80, stage)
+            h.put(0x0412, 0x0C)
+            for chunk in (0x0C, 0x0D, 0x0E, 0x0F):
+                rb_calls.clear()
+                exits.clear()
+                h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+                h.call_jsl("SkyD8_EssenceDraw", x=0)
+                self.assertEqual(h.get(0x0412), chunk + 1, "Incremental VRAM upload must advance cleanly")
+                self.assertEqual(rb_calls, [0x30], f"stage={stage} chunk={chunk:#x} must render Sanctuary Cloud")
+                cloud = self._read_oam(h, 0x09D0, 0x0A74, 12)
+                self.assertEqual(len(cloud), 12, f"stage={stage} chunk={chunk:#x} dropped Sanctuary Cloud tiles!")
+                self.assertEqual(exits, [0x1ECE26])
+
+        # Stage 3+ also keeps Sanctuary Cloud visible while $0412 < $10, then switches cleanly to .ceremony_active at $10
+        h.put(0x0D80, 3)
+        h.put(0x0412, 0x0E)
+        rb_calls.clear()
+        ra_calls.clear()
+        h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+        h.call_jsl("SkyD8_EssenceDraw", x=0)
+        self.assertEqual(len(self._read_oam(h, 0x09D0, 0x0A74, 12)), 12)
+        self.assertEqual(ra_calls, [], "Stage 3 with $0412 < $10 must keep cloud up without ceremony ring yet")
+
+        h.put(0x0412, 0x10)
+        ra_calls.clear()
+        rb_calls.clear()
+        h.call_jsl("SkyD8_EssenceDraw", x=0)
+        self.assertEqual(ra_calls, [0x28], "Stage 3 with $0412 >= $10 must enter .ceremony_active cleanly")
+
+    # ------------------------------------------------------------------
+    # 13. R6 Regression: Mother HP floor == 2 preserved across stagger combo while Gale lives
+    # ------------------------------------------------------------------
+    def test_r6_mother_hp_floor_two_across_stagger_combo(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        mx, my = 0x0C70, 0x1270
+
+        def _slash_mother() -> None:
+            self._pin_manta(h, 0, mx, my)
+            self._put16(h, tcm.LINK_X, mx - 8)
+            self._put16(h, tcm.LINK_Y, my + 2)
+            h.put(tcm.LINK_FACING, 0)
+            h.put(tcm.LINK_SWORD_TMR, 2)
+
+        # Hit #1 drops Mother 3 -> 2 while Gale lives (HP+1=4): must cap StunHits=2 so 24f Hurt flows to Recover/Withdraw
+        h.put(tcm.MANTA_HP + 0, 3)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_STATE + 0, 2)  # !MState_Staggered
+        h.put(tcm.MANTA_TIMER + 0, 70)
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(MANTA_STUN_HITS + 0, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0)
+        h.put(tcm.MANTA_WITHDRAW, 0)
+        _slash_mother()
+        self._tick(h, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(tcm.MANTA_HP + 0), 2)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 0), 3, "Hit #1 must enter !MState_Hurt (3)")
+        self.assertEqual(h.get(MANTA_STUN_HITS + 0), 2, "Floor hit (3->2) must cap StunHits=2")
+
+        # Tick 30 frames past 24f Hurt: Mother MUST enter Recover/Orbit (NOT re-enter Staggered) and withdraw!
+        for _ in range(30):
+            self._pin_manta(h, 0, mx, my)
+            self._tick(h, 1)
+            self.assertNotEqual(h.get(tcm.MANTA_STATE + 0), 2, "Floor Mother must not re-enter Staggered after 24f Hurt")
+        self.assertEqual(h.get(tcm.MANTA_WITHDRAW), 1, "Floor Mother must trigger Withdraw=1")
+
+        # Follow-up sword slash (e.g. punish_staggered max_hits=2) keeps Mother HP == 2
+        _slash_mother()
+        self._tick(h, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(tcm.MANTA_HP + 0), 2, "2nd staggered combo slash must NEVER breach HP floor below 2")
+
+        # Defense-in-depth: even if directly in !MState_Staggered at HP+0 == 2 while Gale lives, slash tinks & keeps HP == 2
+        h.put(tcm.MANTA_STATE + 0, 2)
+        h.put(tcm.MANTA_TIMER + 0, 70)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0)  # bare Mother (Recover regrew puffs above)
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(0x7ED4DF, 0)
+        h.put(D8FX_TINK_KIND, 99)
+        h.put(SFX2, 0)
+        _slash_mother()
+        self._tick(h, 1)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(tcm.MANTA_HP + 0), 2, "Direct stagger guard at HP=2 must deflect and preserve HP=2")
+        self.assertEqual(h.get(D8FX_TINK_KIND), 0)
+        self.assertEqual(h.get(SFX2), 0x05)
 
 
 if __name__ == "__main__":

@@ -187,30 +187,31 @@ SkyD8_EssenceDraw:
     PLX
   .vram_done
 
-  ; Wait until vanilla CrystalMaiden_WaitForCrystalGrowth reaches stage 3+.
-  LDA.w $0D80, X : CMP.b #$03 : BCS .ceremony_active
-    ; Crystal growth (stages 0..2): the boss sprite is gone, so keep the
-    ; Sanctuary Cloud under Link once its tiles are uploaded ($0412 >= $10).
-    LDA.w $0412 : CMP.b #$10 : BCC .growth_done
-      PHX
-      REP #$30
-      LDA.l SkyD8_SanctCloudPal+2 : CMP.l $7EC462 : BEQ .pal_ok
-        LDX.w #$001E
-        .growth_pal
-          LDA.l SkyD8_SanctCloudPal, X
-          STA.l $7EC460, X : STA.l $7EC660, X
-          DEX #2 : BPL .growth_pal
-        INC.b $15                         ; CGRAM upload
-      .pal_ok
-      SEP #$30
-      LDA.b #$30 : JSL $0DBA84          ; SpriteDraw_AllocateOAMFromRegionB
-      REP #$20
-      LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
-      LDA.b $20 : SEC : SBC.b $E8 : STA.b $02
-      SEP #$20
-      JSR SkyD8_DrawSanctuaryCloud
-      PLX
-    .growth_done
+  ; Wait until vanilla CrystalMaiden_WaitForCrystalGrowth reaches stage 3+ AND sheet $55 finishes ($0412 >= $10).
+  ; Tiles $C0..$DD are already resident in VRAM from D8Boss_LoadGfx, so stages 0..2 render the
+  ; Sanctuary Cloud every frame without blinking during the 4f $0412=$0C..$0F upload.
+  LDA.w $0D80, X : CMP.b #$03 : BCC .growth_draw
+  LDA.w $0412 : CMP.b #$0C : BCC .ceremony_active
+  CMP.b #$10 : BCS .ceremony_active
+  .growth_draw
+    PHX
+    REP #$30
+    LDA.l SkyD8_SanctCloudPal+2 : CMP.l $7EC462 : BEQ .pal_ok
+      LDX.w #$001E
+      .growth_pal
+        LDA.l SkyD8_SanctCloudPal, X
+        STA.l $7EC460, X : STA.l $7EC660, X
+        DEX #2 : BPL .growth_pal
+      INC.b $15                         ; CGRAM upload
+    .pal_ok
+    SEP #$30
+    LDA.b #$30 : JSL $0DBA84          ; SpriteDraw_AllocateOAMFromRegionB
+    REP #$20
+    LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
+    LDA.b $20 : SEC : SBC.b $E8 : STA.b $02
+    SEP #$20
+    JSR SkyD8_DrawSanctuaryCloud
+    PLX
     PLB
     JML $1ECE26
 
