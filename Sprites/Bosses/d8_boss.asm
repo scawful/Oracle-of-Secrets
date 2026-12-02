@@ -495,6 +495,8 @@ Manta_UpdateMinis:
         DEC.w Manta_MiniTimer, X
         BRL .next
       .try_spawn
+      ; Frame-split resting spawn checks by slot parity ((Y ^ $1A) & 1 == 0) to halve calm-phase JSLs.
+      TYA : EOR.b $1A : AND.b #$01 : BEQ + : BRL .next : +
       ; Stage gate + spawn point (calm: from the Gale while the Mother is away;
       ; storm: from the Mother while Link rides her). See Manta_MiniMaySpawn_Long.
       JSL Manta_MiniMaySpawn_Long|$800000 : BCS + : BRL .next : +
@@ -530,6 +532,9 @@ Manta_UpdateMinis:
       JSR Manta_MiniSwoopStep
       BRA .hits
     .circle
+      ; Frame-split circling orbit/aim math by slot parity ((Y ^ $1A) & 1 == 0);
+      ; hit/contact checks (Manta_MiniCheckHits) and OAM drawing remain 60 Hz!
+      TYA : EOR.b $1A : AND.b #$01 : BNE .hits
       JSR Manta_MiniCircleStep
     .hits
     JSR Manta_MiniCheckHits
@@ -541,12 +546,15 @@ Manta_UpdateMinis:
   RTS
 }
 
-; Entry: Y = mini index, DBR=$7E. Steps toward Link's center + half the Manta orbit offset (52x28 px),
-; then turns into a swoop at Link when the timer runs out.
+; Entry: Y = mini index, DBR=$7E. Runs at 30 Hz per mini (slot-interleaved by (Y ^ $1A) & 1).
+; Steps toward Link's center + half (or full on holdoff) Manta orbit offset, then turns into a swoop.
 Manta_MiniCircleStep:
 {
+  ; Query Manta_MiniHoldOff_Long ONCE per step (was 3x/frame!) and cache carry in $05 bit 7.
+  JSL Manta_MiniHoldOff_Long|$800000
+  LDA.b #$00 : ROR A : STA.b $05
   TYX
-  LDA.w Manta_MiniAngle, X : INC A : AND.b #$3F : STA.w Manta_MiniAngle, X
+  LDA.w Manta_MiniAngle, X : CLC : ADC.b #$02 : AND.b #$3F : STA.w Manta_MiniAngle, X
   TAX
   REP #$20
   LDA.l Manta_OrbitDX, X : JSR Manta_MiniOrbitOffset : CLC : ADC.b $22 : CLC : ADC.w #$0008 : STA.b $00
@@ -557,9 +565,9 @@ Manta_MiniCircleStep:
   JSR Manta_MiniMove
   SEP #$20
   TYX
-  JSL Manta_MiniHoldOff_Long|$800000 : BCS .wait ; hold off during spotlights, staggers, or Cloud Pad
-  LDA.w Manta_MiniTimer, X : BEQ .swoop
-    DEC.w Manta_MiniTimer, X
+  BIT.b $05 : BMI .wait              ; hold off during spotlights, staggers, or Cloud Pad
+  LDA.w Manta_MiniTimer, X : SEC : SBC.b #$02 : BCC .swoop
+    STA.w Manta_MiniTimer, X
   .wait
     RTS
   .swoop
@@ -577,44 +585,28 @@ Manta_MiniCircleStep:
   RTS
 }
 
-; M=16, DBR=$7E. A = orbit table byte (signed) -> the circle offset: half the Manta
-; orbit, or the full orbit while the light is live so the minis hold off Link (he
-; is busy at the shield; one threat at a time) and do not hide him.
+; M=16, DBR=$7E, $05 bit 7 = cached Manta_MiniHoldOff_Long (0 = half orbit, $80 = full orbit).
+; A = orbit table byte (signed) -> sign-extended 16-bit offset. Preserves X/Y.
 Manta_MiniOrbitOffset:
 {
-  PHA
-  SEP #$20
-  JSL Manta_MiniHoldOff_Long|$800000
-  REP #$20
-  BCC .half
-    PLA
-    AND.w #$00FF : CMP.w #$0080 : BCC .out : ORA.w #$FF00
-    .out
-    RTS
-  .half
-  PLA
-  BRA Manta_MiniHalfSigned
-}
-
-; M=16. A = table byte (signed) -> A = sign-extended value / 2.
-Manta_MiniHalfSigned:
-{
   AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-  CMP.w #$8000 : ROR A
+  BIT.b $04 : BMI .out
+    CMP.w #$8000 : ROR A
+  .out
   RTS
 }
 
-; M=16. A = signed delta -> clamped to [-2, +2].
+; M=16. A = signed delta -> clamped to [-3, +3] (1.5 px/f avg at 30 Hz).
 Manta_MiniClamp:
 {
   BMI .neg
-    CMP.w #$0003 : BCC .ok
-    LDA.w #$0002
+    CMP.w #$0004 : BCC .ok
+    LDA.w #$0003
     .ok
     RTS
   .neg
-    CMP.w #$FFFE : BCS .ok
-    LDA.w #$FFFE
+    CMP.w #$FFFD : BCS .ok
+    LDA.w #$FFFD
     RTS
 }
 
