@@ -124,12 +124,17 @@ def native_rom(rom):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("command", choices=[*CAPABILITIES, "sprite-render", "status", "which"])
+    parser.add_argument("command", choices=[*CAPABILITIES, "sprite-render", "status", "check-index", "which"])
     parser.add_argument("--rom", type=Path, default=BUNDLE / "rom")
     parser.add_argument("--project-context", type=Path)
     parser.add_argument("--z3ed", type=Path)
+    parser.add_argument("--index", type=Path, action="append", help="published board index to check")
     parser.add_argument("--compiled-build-receipt", type=Path)
     args, flags = parser.parse_known_args()
+    if args.command == "check-index" and not args.index:
+        parser.error("check-index needs --index <published index.json>")
+    if args.index and args.command != "check-index":
+        parser.error("--index is only valid with check-index")
     binary = resolve_tool(args.z3ed)
     if args.command == "which":
         print(binary)
@@ -143,17 +148,25 @@ def main():
         flags.append(f"--compiled-build-receipt={args.compiled_build_receipt.resolve(strict=True)}")
     else:
         descriptor, cfg = matched_project(args.rom, args.project_context)
-    if args.command in ("overworld-render", "status"):
+    if args.command in ("overworld-render", "status", "check-index"):
         resources_hash = check_overworld_binding(descriptor, cfg)
-    for cmd in CAPABILITIES if args.command == "status" else [args.command]:
+    for cmd in CAPABILITIES if args.command in ("status", "check-index") else [args.command]:
         check_capabilities(binary, cmd)
-    if args.command == "status":
-        print(json.dumps({"z3ed": str(binary), "sha256": digest(binary),
+    if args.command in ("status", "check-index"):
+        binding = {"z3ed": str(binary), "sha256": digest(binary),
                           "version": subprocess.check_output([str(binary), "--version"], text=True).split("Version ")[-1].splitlines()[0],
                           "rom": str(args.rom.resolve()), "rom_sha1": digest(args.rom, "sha1"),
                           "project": str(descriptor), "project_sha256": digest(descriptor),
                           "render_inputs_sha256": resources_hash,
-                          "code_folder": str((descriptor.parent / cfg.get("files", "code_folder")).resolve())}, indent=2))
+                          "code_folder": str((descriptor.parent / cfg.get("files", "code_folder")).resolve())}
+        if args.command == "check-index":
+            results = {}
+            for path in args.index:
+                indexed = json.loads(path.read_text()).get("render_binding") or {}
+                results[str(path)] = [key for key, value in binding.items() if indexed.get(key) != value]
+            print(json.dumps({"binding": binding, "drift": results}, indent=2))
+            sys.exit(1 if any(results.values()) else 0)
+        print(json.dumps(binding, indent=2))
         return
     os.execv(binary, [str(binary), args.command, f"--rom={args.rom.resolve()}",
                       f"--project-context={descriptor}", *flags])
