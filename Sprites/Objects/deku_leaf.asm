@@ -65,6 +65,11 @@ Sprite_DekuLeaf_Prep:
     LDA.b #$01 : STA.w SprAction, X
     BRA .done
   .not_whirlpool
+    ; Indoors ($1B != 0), keep Deku Flowers alive across horizontal room quadrants
+    ; (Sprite_PrepOamCoord X-offscreen calls Sprite_KillSelf unless SprDefl bit 7 is set).
+    LDA.b $1B : BEQ +
+      LDA.w SprDefl, X : ORA.b #$80 : STA.w SprDefl, X
+    +
     STZ.w SprMiscE, X
     JSL DekuLeaf_EnsureVramLoaded
   .done

@@ -618,6 +618,27 @@ DekuHover_FilterWaterEdge:
   RTL
 }
 
+; Sprite_5D..60 Roller ($058DF6) hook — M=8, X=8, DBR=$05.
+; Replaces JSR Sprite_CheckDamageToAndFromLink_Bank05 : LDA.w SprTimerA, X (6 B).
+; Skips ground-level Roller contact damage when Deku Link is hovering high
+; ($5D == #$0A, DekuFloating != 0, Z >= #$0C) or burrowed inside a Deku Flower
+; (!CurrentMask == #$01, $4B == #$0C), preserving full ground damage & clink.
+DekuHover_RollerCheckDamage:
+{
+  LDA.b $5D : CMP.b #$0A : BNE .chk_burrow
+  LDA.b DekuFloating : BEQ .chk_burrow
+  LDA.b $24 : CMP.b #$0C : BCS .skip_damage
+.chk_burrow
+  LDA.w !CurrentMask : CMP.b #$01 : BNE .do_damage
+  LDA.b $4B : CMP.b #$0C : BEQ .skip_damage
+.do_damage
+  JSL $06F2AA ; Sprite_CheckDamageFromLink_long
+  JSL $06F121 ; Sprite_CheckDamageToLink_long
+.skip_damage
+  LDA.w SprTimerA, X
+  RTL
+}
+
 print "End of Masks/deku_mask.asm        ", pc
 assert pc() >= $358000 && pc() <= $35F800, "Deku mask reached the Booki/Pols Voice sprite slot in bank $35"
 
@@ -766,3 +787,9 @@ org $07DDCF ; @hook module=Masks name=DekuHover_TileBehavior_SpikeFloor kind=jsl
   JSL DekuHover_TileBehavior_SpikeFloor
   NOP #2
 assert pc() == $07DDD5
+
+org $058DF6 ; @hook module=Masks name=DekuHover_RollerCheckDamage kind=jsl target=DekuHover_RollerCheckDamage expected_m=8 expected_x=8 protected_size=6
+  assert read4($058DF6) == $BDAB9320 && read2($058DFA) == $0DF0, "Expected Roller damage+timer at $058DF6"
+  JSL DekuHover_RollerCheckDamage
+  NOP #2
+assert pc() == $058DFC

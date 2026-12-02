@@ -158,6 +158,10 @@ CNT_VEL_DRAG = 0x7E1F0B
 CNT_COLL = 0x7E1F0C
 COLL_AFTER_VEL = 0x7E1F0D
 COLL_DYX_NZ = 0x7E1F0E
+CNT_ROLLER_FROM_LINK = 0x7E1F0F
+CNT_ROLLER_TO_LINK = 0x7E1F10
+CAPTURED_CAM_40 = 0x7E1F11
+CAPTURED_CAM_41 = 0x7E1F12
 
 
 def _assemble_combined_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
@@ -230,6 +234,10 @@ def _assemble_combined_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
     # Extract real SkyTileType from Overworld/sky_tile_types.asm
     sky_tt = _extract_block(ROOT / "Overworld/sky_tile_types.asm", "SkyTileType:")
     (folder / "sky_tt.asm").write_text(sky_tt)
+
+    # Extract real DekuLeaf_NmiUpload from Sprites/Objects/deku_flower_gfx.asm
+    nmi_upload = _extract_block(ROOT / "Sprites/Objects/deku_flower_gfx.asm", "DekuLeaf_NmiUpload:")
+    (folder / "deku_flower_nmi.asm").write_text("DekuLeaf_PadGfxStart = $32C000\n" + nmi_upload)
 
     asm = folder / "deku_hover_fixture.asm"
     asm.write_text(
@@ -402,7 +410,16 @@ org ${STUB_VEL_DRAG:06X}
   LDA.l ${CNT_VEL_DRAG:06X} : INC A : STA.l ${CNT_VEL_DRAG:06X}
   PLB
   RTL
-org ${STUB_INDOOR_CAM:06X} : RTL
+org ${STUB_INDOOR_CAM:06X}
+  LDA.b $40 : STA.l ${CAPTURED_CAM_40:06X}
+  LDA.b $41 : STA.l ${CAPTURED_CAM_41:06X}
+  RTL
+org $06F2AA
+  LDA.l ${CNT_ROLLER_FROM_LINK:06X} : INC A : STA.l ${CNT_ROLLER_FROM_LINK:06X}
+  RTL
+org $06F121
+  LDA.l ${CNT_ROLLER_TO_LINK:06X} : INC A : STA.l ${CNT_ROLLER_TO_LINK:06X}
+  RTL
 org ${STUB_CANCEL_DASH:06X} : RTL
 org ${STUB_RESET_SWIM:06X} : RTL
 org ${STUB_DASH_DUST:06X}
@@ -468,6 +485,10 @@ incsrc "{folder / 'sky_tt.asm'}"
 org $318000
 incsrc "{folder / 'check_on.asm'}"
 incsrc "{ROOT / 'Sprites/Objects/deku_leaf.asm'}"
+
+; Assemble real Bank $32 Sprites/Objects/deku_flower_gfx.asm NMI uploader
+org $32B000
+incsrc "{folder / 'deku_flower_nmi.asm'}"
 """
     )
 
@@ -1115,6 +1136,107 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
         for hook_addr in ("$07C729", "$07BCEE", "$07BECC", "$07C903"):
             self.assertIn(f"org {hook_addr}", src, f"Missing pit-slip hook at {hook_addr}")
         self.assertIn("LDA.b DekuFloating : BEQ +", src, "Missing LinkMain_FrameHook anti-stuck guard")
+
+    def test_roller_damage_hook_skips_high_hover_and_burrowed_preserves_ground(self) -> None:
+        roller_addr = self.syms["DekuHover_RollerCheckDamage"]
+
+        def run_case(*, link_state: int = 0, floating: int = 0, z: int = 0, mask: int = 1, hide: int = 0) -> tuple[Fixture, dict[str, int]]:
+            def setup(fx: Fixture) -> None:
+                fx.ram[0x005D] = link_state
+                fx.ram[0x0070] = floating
+                fx.ram[0x0024] = z
+                fx.ram[0x02B2] = mask
+                fx.ram[0x004B] = hide
+                fx.ram[0x0DF0 + 2] = 0x37  # SprTimerA[slot=2]
+            return _run_jsl(self.lib, self.rom, self.syms, roller_addr, x=2, dbr=0x05, setup=setup)
+
+        # Hovering high (Z >= $0C): skips damage, returns SprTimerA[X]
+        fx_hi, r_hi = run_case(link_state=0x0A, floating=1, z=0x0C)
+        self.assertEqual((fx_hi.ram[CNT_ROLLER_FROM_LINK & 0xFFFF], fx_hi.ram[CNT_ROLLER_TO_LINK & 0xFFFF]), (0, 0))
+        self.assertEqual(r_hi["a"] & 0xFF, 0x37)
+
+        # Hovering low (Z = $0B < $0C): resumes ground contact damage
+        fx_lo, r_lo = run_case(link_state=0x0A, floating=1, z=0x0B)
+        self.assertEqual((fx_lo.ram[CNT_ROLLER_FROM_LINK & 0xFFFF], fx_lo.ram[CNT_ROLLER_TO_LINK & 0xFFFF]), (1, 1))
+        self.assertEqual(r_lo["a"] & 0xFF, 0x37)
+
+        # Burrowed inside Deku Flower (mask=1, $4B=$0C): skips damage
+        fx_bur, r_bur = run_case(mask=1, hide=0x0C)
+        self.assertEqual((fx_bur.ram[CNT_ROLLER_FROM_LINK & 0xFFFF], fx_bur.ram[CNT_ROLLER_TO_LINK & 0xFFFF]), (0, 0))
+        self.assertEqual(r_bur["a"] & 0xFF, 0x37)
+
+        # Grounded Deku (mask=1, $4B=0) and non-Deku hidden ($4B=$0C, mask=0): takes damage
+        fx_gnd, _ = run_case(mask=1, hide=0x00)
+        self.assertEqual((fx_gnd.ram[CNT_ROLLER_FROM_LINK & 0xFFFF], fx_gnd.ram[CNT_ROLLER_TO_LINK & 0xFFFF]), (1, 1))
+        fx_non, _ = run_case(mask=0, hide=0x0C)
+        self.assertEqual((fx_non.ram[CNT_ROLLER_FROM_LINK & 0xFFFF], fx_non.ram[CNT_ROLLER_TO_LINK & 0xFFFF]), (1, 1))
+
+    def test_hover_and_moosh_cache_pre_move_high_bytes_for_quadrant_camera(self) -> None:
+        hover_addr = self.syms["DekuLink_HoverBasedOnInput"]
+
+        # Place Link at ($01FF, $02FF) with stale $40/$41=0 and move Right+Down across
+        # a 256px indoor quadrant boundary ($01FF -> $0200, $02FF -> $0300).
+        # HandleIndoorCameraAndDoors MUST observe pre-move high bytes $40=$02, $41=$01!
+        def setup_cross(fx: Fixture) -> None:
+            fx.ram[0x005D] = 0x0A
+            fx.ram[0x0070] = 0x01
+            fx.ram[0x005C] = 0x80
+            fx.ram[0x0024] = 0x16
+            fx.ram[0x0022] = 0xFF
+            fx.ram[0x0023] = 0x01  # LinkX = $01FF
+            fx.ram[0x0020] = 0xFF
+            fx.ram[0x0021] = 0x02  # LinkY = $02FF
+            fx.ram[0x0040] = 0x00  # stale high bytes before frame
+            fx.ram[0x0041] = 0x00
+            fx.ram[0x00F0] = 0x05  # Right + Down (diagonal +1/+1)
+
+        fx, _ = _run_jsl(self.lib, self.rom, self.syms, hover_addr, dbr=0x3A, setup=setup_cross)
+        self.assertEqual(fx.ram[0x0023], 0x02, "LinkX high byte must advance to $02")
+        self.assertEqual(fx.ram[0x0021], 0x03, "LinkY high byte must advance to $03")
+        self.assertEqual(fx.ram[CAPTURED_CAM_40 & 0xFFFF], 0x02, "Pre-move LinkYH must be cached in $40 for camera")
+        self.assertEqual(fx.ram[CAPTURED_CAM_41 & 0xFFFF], 0x01, "Pre-move LinkXH must be cached in $41 for camera")
+
+        # Verify Moosh_AirStateTick .state_flutter applies the same $40/$41 pre-move cache
+        moosh_src = (ROOT / "Masks/form_abilities.asm").read_text()
+        self.assertIn("LDA.b $21 : STA.b $40", moosh_src, "Moosh flutter must cache $21 -> $40 before camera")
+        self.assertIn("LDA.b $23 : STA.b $41", moosh_src, "Moosh flutter must cache $23 -> $41 before camera")
+
+    def test_indoor_deku_leaf_prep_sets_sprdefl_bit7_overworld_preserves(self) -> None:
+        prep_addr = self.syms["Sprite_DekuLeaf_Prep"]
+
+        def setup_prep(indoors: int):
+            def _s(fx: Fixture) -> None:
+                fx.ram[0x001B] = indoors
+                fx.ram[0x008A] = 0x2D  # non-whirlpool area
+                fx.ram[0x0CAA + 3] = 0x04  # existing SprDefl bits
+            return _s
+
+        fx_in, _ = _run_jsl(self.lib, self.rom, self.syms, prep_addr, x=3, dbr=0x31, setup=setup_prep(1))
+        self.assertEqual(fx_in.ram[0x0CAA + 3], 0x84, "Indoor Deku Flower must set SprDefl bit 7 to survive quadrant spawn")
+
+        fx_ow, _ = _run_jsl(self.lib, self.rom, self.syms, prep_addr, x=3, dbr=0x31, setup=setup_prep(0))
+        self.assertEqual(fx_ow.ram[0x0CAA + 3], 0x04, "Overworld Deku Flower must preserve SprDefl without bit 7")
+
+    def test_deku_leaf_nmi_upload_defers_during_door_transition_submodules(self) -> None:
+        nmi_addr = self.syms["DekuLeaf_NmiUpload"]
+
+        # Mid-transition ($10=$07, $11=$02): must fast-exit without flipping DekuLeaf_VramState $80 -> $81
+        def setup_nmi(submod: int):
+            def _s(fx: Fixture) -> None:
+                fx.ram[0x0010] = 0x07
+                fx.ram[0x0011] = submod
+                fx.ram[0x0ADC] = 0x00
+                fx.ram[0x0ADD] = 0x10
+                # DekuLeaf_VramState is at $7F57F5 -> offset 0x157F5 in 128KB WRAM
+                fx.ram[0x157F5] = 0x80
+            return _s
+
+        fx_mid, _ = _run_jsl(self.lib, self.rom, self.syms, nmi_addr, x16=True, dbr=0x00, setup=setup_nmi(0x02))
+        self.assertEqual(fx_mid.ram[0x157F5], 0x80, "NMI uploader must defer while $11 != 0 (dungeon door transition)")
+
+        # Settled gameplay ($10=$07, $11=$00): runs Stage 1 and advances DekuLeaf_VramState $80 -> $81
+        fx_ok, _ = _run_jsl(self.lib, self.rom, self.syms, nmi_addr, x16=True, dbr=0x00, setup=setup_nmi(0x00))
+        self.assertEqual(fx_ok.ram[0x157F5], 0x81, "NMI uploader must advance Stage 1 ($80 -> $81) once $11 == 0")
 
     # ------------------------------------------------------------------
     # 5. Overworld/sky_tile_types.asm: Deku Swamp Bog Tile8 $0153 -> $08

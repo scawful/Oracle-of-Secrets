@@ -2001,6 +2001,12 @@ Moosh_AirStateTick:
 
   ; --- State 1: Tap-to-Flutter ---
   .state_flutter
+    ; Cache pre-move coordinates for Link_HandleVelocityAndSandDrag ($00/$01)
+    ; and ApplyLinksMovementToCamera ($3E/$3F low bytes, $40/$41 high bytes).
+    LDA.b $20 : STA.b $3E : STA.b $00
+    LDA.b $21 : STA.b $40
+    LDA.b $22 : STA.b $3F : STA.b $01
+    LDA.b $23 : STA.b $41
     STZ.b $2A : STZ.b $2B : STZ.b $6B : STZ.b $48
     LDA.b #$FF : STA.b FallTimer
 

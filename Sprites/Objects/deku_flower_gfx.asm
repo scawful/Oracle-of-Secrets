@@ -66,7 +66,10 @@ DekuLeaf_NmiUpload:
   PHP : PHA
   LDA.l DekuLeaf_VramState : BPL .fast_exit
 
-  ; Upload only during active gameplay modules ($07 Indoors, $09 OW, $0B Special OW).
+  ; Upload only during active settled gameplay ($11 == 0 in $07 Indoors, $09 OW,
+  ; $0B Special OW) so dungeon door-transition spriteset DMA cannot overwrite
+  ; $5800 after Stage 1 flips DekuLeaf_VramState from $80 to $81/$01.
+  LDA.b $11 : BNE .fast_exit
   LDA.b $10 : CMP.b #$07 : BEQ .mod_ok
   CMP.b #$09 : BEQ .mod_ok
   CMP.b #$0B : BEQ .mod_ok
