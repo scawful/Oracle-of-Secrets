@@ -915,10 +915,8 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
 # Per-Area Opt-In 4BPP Sea Zora `bg4` -> SharedGraphics22B Compilation
 # ---------------------------------------------------------------------------
 
-EXTENDED_BG_VRAM_WORD_MIN = 0x2000
-EXTENDED_BG_VRAM_WORD_SPLIT = 0x4000
-EXTENDED_BG_VRAM_WORD_LIMIT = 0x5000
-SEA_ZORA_BG4_DEFAULT_START_CH = 512
+BG_VRAM_WORD_MIN = 0x2000
+OBJ_VRAM_WORD_START = 0x4000
 SHARED_GRAPHICS_22B_HEADER_SIZE = 22
 SHARED_GRAPHICS_NORMAL_RECORD_SIZE = 7
 SHARED_GRAPHICS_STAGING_RECORD_SIZE = 8
@@ -1006,19 +1004,19 @@ def compile_area_4bpp_bg4_records(
     area_id,
     pack_dirs,
     *,
-    start_ch=SEA_ZORA_BG4_DEFAULT_START_CH,
-    source_base_address=0x4E8000,
-    vram_word_limit=EXTENDED_BG_VRAM_WORD_LIMIT,
+    start_ch,
+    source_base_address=0x4F8000,
+    vram_word_limit=OBJ_VRAM_WORD_START,
     area_count=192,
-    directory_origin=None,
+    directory_origin=0x4E8000,
 ):
     """Compile selected `bg4` packs into opt-in `SharedGraphics22B` records for one Special OW area.
 
     Only `area_id` (`$80..$BF`) receives populated transfer records; all other
     areas keep `0x0000` directory entries so unrelated maps stay untouched/3bpp.
-    Extended tiles (`ch >= 512`, VRAM `$4000..$4FFF`) emit blanked DMA
-    `normal_records` (7 B) and leave `staging_records` empty (`0` B) so WRAM
-    `DECOMPB` (`$7F:4000+`) is never touched.
+    Supply the first free character from the area's resident allocation. These
+    records cover the blanked load. Seam staging and palette installation are
+    the responsibility of the resident profile that incorporates this pack.
     """
     _require(type(area_id) is int and 0x80 <= area_id < 0xC0,
              f'AREA_ID_NOT_SPECIAL_OVERWORLD:{area_id}')
@@ -1026,7 +1024,7 @@ def compile_area_4bpp_bg4_records(
              f'START_CH_INVALID:{start_ch}')
     _require(type(area_count) is int and area_id < area_count <= 256,
              f'AREA_COUNT_INVALID:{area_count}')
-    _require(EXTENDED_BG_VRAM_WORD_MIN < vram_word_limit <= EXTENDED_BG_VRAM_WORD_LIMIT,
+    _require(BG_VRAM_WORD_MIN < vram_word_limit <= OBJ_VRAM_WORD_START,
              f'VRAM_LIMIT_INVALID:{vram_word_limit}')
     _require(type(source_base_address) is int and 0x8000 <= (source_base_address & 0xFFFF) <= 0xFFFF,
              f'SOURCE_BASE_INVALID:{source_base_address}')
@@ -1043,11 +1041,13 @@ def compile_area_4bpp_bg4_records(
         for res in pack['resources']:
             raw = res['raw_4bpp']
             chars = res['characters']
-            vram_word = EXTENDED_BG_VRAM_WORD_MIN + cur_ch * 16
+            vram_word = BG_VRAM_WORD_MIN + cur_ch * 16
             end_vram = vram_word + len(raw) // 2
-            _require(vram_word >= EXTENDED_BG_VRAM_WORD_MIN and end_vram <= vram_word_limit,
+            _require(vram_word >= BG_VRAM_WORD_MIN and end_vram <= vram_word_limit,
                      f'BG4_VRAM_OVERFLOW:ch={cur_ch}..{cur_ch + chars} '
                      f'vram=${vram_word:04X}..${end_vram:04X} limit=${vram_word_limit:04X}')
+            _require(cur_ch + chars <= ANIMATED_SLOTS[0] or cur_ch > ANIMATED_SLOTS[-1],
+                     f'BG4_ANIMATION_OVERLAP:ch={cur_ch}..{cur_ch + chars}')
             allocations.append(dict(
                 asset_id=pack['asset_id'],
                 resource_id=res['resource_id'],
@@ -1085,7 +1085,7 @@ def compile_area_4bpp_bg4_records(
             cur_ch += chars
 
     if directory_origin is None:
-        directory_origin = ((source_base_address & 0xFF0000) | 0x8000)
+        directory_origin = (source_base_address & 0xFF0000) | 0x8000
     _require((directory_origin & 0xFFFF) >= 0x8000, 'DIRECTORY_ORIGIN_INVALID')
 
     profile_offset = area_count * 2
@@ -1094,6 +1094,11 @@ def compile_area_4bpp_bg4_records(
     total_dir_bytes = staging_offset
     _require((directory_origin & 0xFFFF) + total_dir_bytes <= 0x10000,
              'TRANSFER_DIRECTORY_BANK_CROSSING')
+
+    dir_pc = native.pc(directory_origin)
+    src_pc = native.pc(source_base_address)
+    _require(dir_pc + total_dir_bytes <= src_pc or src_pc + len(payload) <= dir_pc,
+             'BG4_DIRECTORY_PAYLOAD_OVERLAP')
 
     directory_blob = bytearray(area_count * 2)
     struct.pack_into('<H', directory_blob, area_id * 2,
@@ -1135,8 +1140,9 @@ def main(argv=None):
     c4 = sub.add_parser('compile-bg4', help='Compile Sea Zora bg4 packs into SharedGraphics22B records for one area')
     c4.add_argument('--area', required=True, type=lambda s: int(s, 0), help='Target Special OW area ID ($80..$BF)')
     c4.add_argument('--pack', action='append', required=True, dest='packs', help='Path to <asset>/bg4 directory (repeatable)')
-    c4.add_argument('--start-ch', type=lambda s: int(s, 0), default=SEA_ZORA_BG4_DEFAULT_START_CH)
-    c4.add_argument('--source-addr', type=lambda s: int(s, 0), default=0x4E8000)
+    c4.add_argument('--start-ch', type=lambda s: int(s, 0), required=True,
+                    help="First verified free character in this area's BG allocation")
+    c4.add_argument('--source-addr', type=lambda s: int(s, 0), default=0x4F8000)
     c4.add_argument('--directory-origin', type=lambda s: int(s, 0), default=0x4E8000)
     c4.add_argument('--json-out', type=Path, default=None)
     args = ap.parse_args(argv)

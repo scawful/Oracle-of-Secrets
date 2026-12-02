@@ -186,25 +186,25 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
             lib.cpu_runOpcode(ptr)
         raise AssertionError(f'{label_name} exceeded step limit')
 
-    def test_normal_load_supports_ch512_vram4000_and_guards_bounds(self):
+    def test_normal_load_accepts_bg_and_protects_both_obj_pages(self):
         with tempfile.TemporaryDirectory() as directory:
             result, _, image, labels = assemble(directory, constants())
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             rom = bytearray(image)
             # Build SharedGraphics22B directory in Bank $4E ($4E:8000) for area $90:
-            # 2 valid records ($4000..$47FF and $4800..$4FFF) + 5 out-of-bounds/bad records
             origin = 0x4E8000
             pc0 = N.pc(origin)
             profile_off = 192 * 2
             normal_off = profile_off + 22
             records = [
-                (0x4F8000, 0x4000, 0x1000),  # valid ch=512..639 ($4000..$47FF)
-                (0x4F9000, 0x4800, 0x1000),  # valid ch=640..767 ($4800..$4FFF)
+                (0x4F8000, 0x2000, 0x1000),  # first BG character
+                (0x4F9000, 0x3800, 0x1000),  # ends exactly at OBJ page 0
                 (0x4FA000, 0x1FF0, 0x0020),  # < $2000 tilemap protected -> skip
-                (0x4FA000, 0x4F00, 0x0400),  # overflows >= $5000 OBJ CHR -> skip
+                (0x4FA000, 0x3FFF, 0x0004),  # crosses into OBJ page 0
+                (0x4FA000, 0x4000, 0x0020),  # starts in OBJ page 0
                 (0x4FA000, 0x5000, 0x0100),  # >= $5000 OBJ CHR protected -> skip
-                (0x4FA000, 0x4000, 0x0000),  # zero-length (would DMA 64KB) -> skip
-                (0x4FA000, 0x4000, 0x0003),  # odd byte length -> skip
+                (0x4FA000, 0x2000, 0x0000),  # zero-length (would DMA 64KB) -> skip
+                (0x4FA000, 0x2000, 0x0003),  # odd byte length -> skip
             ]
             struct.pack_into('<H', rom, pc0 + 0x90 * 2, (origin + profile_off) & 0xFFFF)
             header = bytearray(22)
@@ -221,7 +221,7 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
                 'Oracle_SpecialOverworldGraphicsNormalLoad',
                 ram_init={0x7E001B: 0x00, 0x7E008A: 0x90, 0x7E0000: 0x42, 0x7E0005: 0x99},
             )
-            self.assertEqual(dmas, [(0x4000, 0x4F8000, 0x1000), (0x4800, 0x4F9000, 0x1000)])
+            self.assertEqual(dmas, [(0x2000, 0x4F8000, 0x1000), (0x3800, 0x4F9000, 0x1000)])
             self.assertEqual(cpu.a, 0xB55A)
             self.assertEqual(cpu.x, 0x1234)
             self.assertEqual(cpu.y, 0x5678)
@@ -235,7 +235,7 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
                 ram_init={0x7E001B: 0x00, 0x7E008A: 0x90, 0x7E0000: 0x42, 0x7E0005: 0x99},
                 x8=True,
             )
-            self.assertEqual(dmas8, [(0x4000, 0x4F8000, 0x1000), (0x4800, 0x4F9000, 0x1000)])
+            self.assertEqual(dmas8, [(0x2000, 0x4F8000, 0x1000), (0x3800, 0x4F9000, 0x1000)])
             self.assertEqual(cpu8.a, 0xB55A)
             self.assertEqual(cpu8.x, 0x0034)
             self.assertEqual(cpu8.y, 0x0078)
@@ -284,23 +284,29 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
         sz_root = ROOT / 'Data/graphics/sea_zora_domain/imports'
         packs_90 = [sz_root / 'fish_house/bg4', sz_root / 'sluice/bg4', sz_root / 'lake_ladder/bg4']
         compiled = R.compile_area_4bpp_bg4_records(
-            0x90, packs_90, start_ch=512, source_base_address=0x4F8000, directory_origin=0x4E8000
+            0x90, packs_90, start_ch=180, source_base_address=0x4F8000, directory_origin=0x4E8000
         )
         self.assertEqual(compiled['total_characters'], 254)
         self.assertEqual(compiled['total_bytes'], 254 * 32)
         self.assertEqual(compiled['staging_records'], [])
         self.assertEqual([a['resource_id'] for a in compiled['allocations']],
                          ['hut', 'stone', 'hut', 'lock', 'wood'])
-        self.assertEqual(compiled['allocations'][0]['vram_word_address'], 0x4000)
-        self.assertEqual(compiled['end_ch'], 512 + 254)
+        self.assertEqual(compiled['allocations'][0]['vram_word_address'], 0x2B40)
+        self.assertEqual(compiled['end_ch'], 180 + 254)
 
-        # Overflow > 256 extended tiles ($5000+) must fail cleanly
+        # Reject even a single allocated character on OBJ page 0.
         with self.assertRaisesRegex(ValueError, 'BG4_VRAM_OVERFLOW'):
             R.compile_area_4bpp_bg4_records(
                 0x98,
-                [sz_root / 'silver_gate/bg4', sz_root / 'lavender_shop/bg4', sz_root / 'blue_shop/bg4'],
+                [sz_root / 'silver_gate/bg4'],
                 start_ch=512,
             )
+
+        with self.assertRaisesRegex(ValueError, 'BG4_ANIMATION_OVERLAP'):
+            R.compile_area_4bpp_bg4_records(0x90, [sz_root / 'fish_house/bg4'], start_ch=400)
+        with self.assertRaisesRegex(ValueError, 'BG4_DIRECTORY_PAYLOAD_OVERLAP'):
+            R.compile_area_4bpp_bg4_records(0x90, packs_90, start_ch=180,
+                                            source_base_address=0xCE8000, directory_origin=0x4E8000)
 
         # Assemble real graphics driver and verify area $90 DMAs all 254 4bpp tiles while $91 skips
         with tempfile.TemporaryDirectory() as directory:
@@ -318,8 +324,8 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
             )
             self.assertEqual(len(dmas_90), len(compiled['normal_records']))
             self.assertEqual(sum(sz for _, _, sz in dmas_90), 254 * 32)
-            self.assertEqual(dmas_90[0][0], 0x4000)
-            self.assertEqual(dmas_90[-1][0] + dmas_90[-1][2] // 2, 0x2000 + (512 + 254) * 16)
+            self.assertEqual(dmas_90[0][0], 0x2B40)
+            self.assertEqual(dmas_90[-1][0] + dmas_90[-1][2] // 2, 0x2000 + (180 + 254) * 16)
 
             _, _, dmas_91 = self._run_routine(
                 bytes(rom), labels, 'Oracle_SpecialOverworldGraphicsNormalLoad',

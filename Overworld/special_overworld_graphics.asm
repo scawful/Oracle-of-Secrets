@@ -65,9 +65,8 @@ SpecialGraphicsLookup:
 
 ; Existing blanked normal-load callback owns channel0 and VRAM. No additional
 ; NMI transfer is introduced. Preserve full A/P/X/Y, including hidden B; DB/D
-; are untouched. Validates each 7-byte record against BG VRAM ($2000..$4FFF,
-; covering both ch < 512 at $2000..$3FFF and extended 4bpp ch >= 512 at $4000..$4FFF)
-; while refusing zero-length, odd-length, or >= $5000 OBJ/tilemap overwrites.
+; are untouched. BG1/BG2 characters occupy VRAM words $2000..$3FFF.
+; OBSEL selects $4000 for the first OBJ table and $5000 for the second.
 SpecialOverworldGraphicsNormalLoad:
 {
   PHP : REP #$30 : PHA : PHX : PHY : CLD
@@ -82,7 +81,7 @@ SpecialOverworldGraphicsNormalLoad:
   BIT.w #$0001 : BNE .skip_rec
   LSR A
   CLC : ADC.l !SpecialGraphicsDataBank+3, X : BCS .skip_rec
-  CMP.w #$5001 : BCS .skip_rec
+  CMP.w #$4001 : BCS .skip_rec
   LDA.l !SpecialGraphicsDataBank+3, X
   CMP.w #$2000 : BCC .skip_rec
   SEP #$20
