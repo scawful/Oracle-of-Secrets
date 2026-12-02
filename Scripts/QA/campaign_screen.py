@@ -55,6 +55,10 @@ def visible_controls(png: bytes) -> tuple[str, tuple[str, ...]] | None:
         return "Blank screen", ("neutral",)
     heading = _letter_pixels(image, (38, 23, 152, 37))
     if hashlib.sha256(heading).hexdigest() == _FILE_HEADING:
+        # The heading draws before the file rows. Moving the cursor then wraps it
+        # from file 1 past ERASE/COPY to file 3 and opens an empty file.
+        if not any(_letter_pixels(image, (60, 72, 76, 148))):
+            return "PLAYER SELECT, file rows still drawing", ("neutral",)
         # The blue cursor wings sit next to the active row. Confirm only a numbered file.
         for slot, y in enumerate((72, 104, 136), 1):
             colors = image.crop((25, y, 45, y + 20)).getcolors(400)
