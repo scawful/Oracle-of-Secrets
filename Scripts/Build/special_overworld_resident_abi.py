@@ -11,7 +11,7 @@ import re
 import struct
 
 from special_overworld_resources import (
-    ANIMATED_SLOTS, PLAN_SCHEMA, EXPERIMENTAL_PLAN_SCHEMA,
+    ANIMATED_SLOTS, NATIVE_SHEET_BUFFERS, PLAN_SCHEMA, EXPERIMENTAL_PLAN_SCHEMA,
     PAGE_TILE16_RUNTIME_REQUIREMENTS, STATIC_SLOTS,
     resident_overlay_context_supported,
     _digest, _json_bytes, _payload, _require, _sha,
@@ -66,13 +66,11 @@ def _native_static_runs(tile_count):
     _require(type(tile_count) is int and 0 <= tile_count <= len(STATIC_SLOTS),
              'NATIVE_STATIC_EXTENT_INVALID')
     runs = []
-    native_bases = (0x7F2000, 0x7F2800, 0x7F3000, 0x7F0000,
-                    0x7F0800, 0x7F1000, 0x7F1800, 0x7F3800)
     for index, slot in enumerate(STATIC_SLOTS[:tile_count]):
         sheet, tile_in_sheet = divmod(slot, 64)
         record = dict(source_offset=index * 32, byte_count=32,
                       vram_word_address=0x2000 + slot * 16,
-                      wram_address=native_bases[sheet] + tile_in_sheet * 32,
+                      wram_address=NATIVE_SHEET_BUFFERS[sheet] + tile_in_sheet * 32,
                       native_sheet=sheet)
         previous = runs[-1] if runs else None
         if previous is not None and previous['native_sheet'] == sheet and all(

@@ -288,7 +288,12 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
         )
         self.assertEqual(compiled['total_characters'], 254)
         self.assertEqual(compiled['total_bytes'], 254 * 32)
-        self.assertEqual(compiled['staging_records'], [])
+        self.assertEqual(compiled['cache_mask'], 0b01111100)
+        # ch 180..191 occupy the tail of the third main sheet. ch 192 starts
+        # the first auxiliary sheet at a different, noncontiguous WRAM base.
+        first, second = compiled['staging_records'][:2]
+        self.assertEqual((first['wram_address'], first['byte_count']), (0x7F3680, 12 * 32))
+        self.assertEqual(second['wram_address'], 0x7F0000)
         self.assertEqual([a['resource_id'] for a in compiled['allocations']],
                          ['hut', 'stone', 'hut', 'lock', 'wood'])
         self.assertEqual(compiled['allocations'][0]['vram_word_address'], 0x2B40)
@@ -326,6 +331,19 @@ class SpecialOverworldGraphicsTest(unittest.TestCase):
             self.assertEqual(sum(sz for _, _, sz in dmas_90), 254 * 32)
             self.assertEqual(dmas_90[0][0], 0x2B40)
             self.assertEqual(dmas_90[-1][0] + dmas_90[-1][2] // 2, 0x2000 + (180 + 254) * 16)
+
+            for stage, lower, upper in (('StageMain', 0x7F2000, 0x7F4000),
+                                        ('StageAux', 0x7F0000, 0x7F2000)):
+                _, ram, _ = self._run_routine(
+                    bytes(rom), labels, 'Oracle_SpecialOverworldGraphics' + stage,
+                    ram_init={0x7E001B: 0, 0x7E008A: 0x90})
+                for record in compiled['staging_records']:
+                    dest = record['wram_address']
+                    if lower <= dest < upper:
+                        count = record['byte_count']
+                        src = N.pc(record['source_address'])
+                        self.assertEqual(ram[dest - 0x7E0000:dest - 0x7E0000 + count],
+                                         rom[src:src + count])
 
             _, _, dmas_91 = self._run_routine(
                 bytes(rom), labels, 'Oracle_SpecialOverworldGraphicsNormalLoad',

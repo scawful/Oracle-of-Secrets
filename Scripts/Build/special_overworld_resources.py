@@ -44,6 +44,8 @@ def resident_overlay_context_supported(host, overlay):
 SKY_OVERLAY_SOURCE_FLAG = 'ENABLE_SKY_OVERLAY_SOURCE_PROFILE'
 STATIC_SLOTS = tuple(range(448)) + tuple(range(480, 512))
 ANIMATED_SLOTS = tuple(range(448, 480))
+NATIVE_SHEET_BUFFERS = (0x7F2000, 0x7F2800, 0x7F3000, 0x7F0000,
+                        0x7F0800, 0x7F1000, 0x7F1800, 0x7F3800)
 UNKNOWNS = (
     'mutable_event_tile_closure', 'overlay_and_shared_bg_resources',
     'active_obj_follower_ancilla_resources', 'external_scroll_coexistence',
@@ -1014,9 +1016,9 @@ def compile_area_4bpp_bg4_records(
 
     Only `area_id` (`$80..$BF`) receives populated transfer records; all other
     areas keep `0x0000` directory entries so unrelated maps stay untouched/3bpp.
-    Supply the first free character from the area's resident allocation. These
-    records cover the blanked load. Seam staging and palette installation are
-    the responsibility of the resident profile that incorporates this pack.
+    Supply the first free character from the area's resident allocation. Use
+    the normal and seam-staging records together when extending an existing
+    area profile. Palette installation belongs to that profile.
     """
     _require(type(area_id) is int and 0x80 <= area_id < 0xC0,
              f'AREA_ID_NOT_SPECIAL_OVERWORLD:{area_id}')
@@ -1034,8 +1036,11 @@ def compile_area_4bpp_bg4_records(
     payload = bytearray()
     allocations = []
     normal_records = []
+    staging_records = []
+    cache_mask = 0
     cur_ch = start_ch
     cur_src = source_base_address
+    src_pc = native.pc(source_base_address)
 
     for pack in packs:
         for res in pack['resources']:
@@ -1066,10 +1071,15 @@ def compile_area_4bpp_bg4_records(
                 if bank_room <= 1:
                     cur_src = ((cur_src >> 16) + 1) << 16 | 0x8000
                     bank_room = 0x8000
-                chunk_len = min(len(remaining), bank_room & ~1)
+                # Native main and auxiliary sheets occupy different WRAM buffers.
+                byte_offset = (rec_vram - BG_VRAM_WORD_MIN) * 2
+                sheet, in_sheet = divmod(byte_offset, 0x800)
+                chunk_len = min(len(remaining), bank_room & ~1, 0x800 - in_sheet)
                 _require(chunk_len > 0 and chunk_len % 2 == 0, 'BG4_CHUNK_ALIGN_ERROR')
                 chunk = remaining[:chunk_len]
                 payload_offset = len(payload)
+                _require(native.pc(cur_src) == src_pc + payload_offset,
+                         'BG4_SOURCE_NOT_CONTIGUOUS')
                 payload.extend(chunk)
                 normal_records.append(dict(
                     source_address=cur_src,
@@ -1077,6 +1087,12 @@ def compile_area_4bpp_bg4_records(
                     vram_word_address=rec_vram,
                     byte_count=chunk_len,
                 ))
+                staging_records.append(dict(
+                    source_address=cur_src,
+                    wram_address=NATIVE_SHEET_BUFFERS[sheet] + in_sheet,
+                    byte_count=chunk_len,
+                ))
+                cache_mask |= 1 << sheet
                 remaining = remaining[chunk_len:]
                 rec_vram += chunk_len // 2
                 cur_src += chunk_len
@@ -1091,12 +1107,11 @@ def compile_area_4bpp_bg4_records(
     profile_offset = area_count * 2
     normal_offset = profile_offset + SHARED_GRAPHICS_22B_HEADER_SIZE
     staging_offset = normal_offset + len(normal_records) * SHARED_GRAPHICS_NORMAL_RECORD_SIZE
-    total_dir_bytes = staging_offset
+    total_dir_bytes = staging_offset + len(staging_records) * SHARED_GRAPHICS_STAGING_RECORD_SIZE
     _require((directory_origin & 0xFFFF) + total_dir_bytes <= 0x10000,
              'TRANSFER_DIRECTORY_BANK_CROSSING')
 
     dir_pc = native.pc(directory_origin)
-    src_pc = native.pc(source_base_address)
     _require(dir_pc + total_dir_bytes <= src_pc or src_pc + len(payload) <= dir_pc,
              'BG4_DIRECTORY_PAYLOAD_OVERLAP')
 
@@ -1106,12 +1121,16 @@ def compile_area_4bpp_bg4_records(
 
     header = bytearray(SHARED_GRAPHICS_22B_HEADER_SIZE)
     normal_ptr = (directory_origin + normal_offset) & 0xFFFF if normal_records else 0
-    struct.pack_into('<HHBB', header, 0, len(normal_records), normal_ptr, 0, 3)
-    struct.pack_into('<HH', header, 13, 0, 0)
+    struct.pack_into('<HHBB', header, 0, len(normal_records), normal_ptr, cache_mask, 3)
+    struct.pack_into('<HH', header, 13, len(staging_records), (directory_origin + staging_offset) & 0xFFFF)
     directory_blob.extend(header)
     for rec in normal_records:
         directory_blob.extend(rec['source_address'].to_bytes(3, 'little'))
         directory_blob.extend(struct.pack('<HH', rec['vram_word_address'], rec['byte_count']))
+    for rec in staging_records:
+        directory_blob.extend(rec['source_address'].to_bytes(3, 'little'))
+        directory_blob.extend(rec['wram_address'].to_bytes(3, 'little'))
+        directory_blob.extend(struct.pack('<H', rec['byte_count']))
 
     return dict(
         schema='yaze.special-overworld-bg4-area.v1',
@@ -1125,7 +1144,8 @@ def compile_area_4bpp_bg4_records(
         source_base_address=source_base_address,
         allocations=allocations,
         normal_records=normal_records,
-        staging_records=[],
+        staging_records=staging_records,
+        cache_mask=cache_mask,
         payload_bytes=bytes(payload),
         payload_sha256=_sha(bytes(payload)),
         directory_bytes=bytes(directory_blob),
