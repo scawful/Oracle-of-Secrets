@@ -21,10 +21,11 @@
 ; Mirror light helpers (Manta_EclipseStep_Long, below).
 ; ---------------------------------------------------------
 
-; Carry set = the beam may arm (no breather, spotlight, stagger, or charged shield). M=8.
+; Carry set = the beam may arm (no breather, spotlight, stagger, charged shield,
+; bank/throw warning, Mother-rider self-blast, or unspaced Solo Aggro Mother). M=8.
 Manta_EclMayArm_Long:
 {
-  JML Manta_CanArmSpotlight_Long|$800000
+  JML Manta_EclMayArm_Bank7A_Long|$800000
 }
 
 ; At arm (Manta_EclX = 48 px beside Link, away from the caster).
@@ -232,9 +233,16 @@ Manta_EclipseStep_Long:
   STA.l Manta_PadTime
   LDA.l Manta_ShieldCue : AND.b #!Cue_Absorb : ASL #2 : STA.b $00 ; -> !Cue_Held
   LDA.l Manta_ShieldCue : AND.b #!Cue_Tick|!Cue_Fired : ORA.b $00 : STA.l Manta_ShieldCue
-  JSR Manta_ShieldTick                 ; release first: a turn that fires is not a burn
+  LDA.l Manta_ShieldImm : ORA.l Manta_ShieldChg : BEQ +
+    JSR Manta_ShieldTick               ; release first: a turn that fires is not a burn
+  +
   JSR Manta_EclipseCore
-  JSR Manta_GaleFlipTick
+  LDA.l Manta_BankThrow : ORA.l Manta_BankSlide : ORA.l Manta_GaleFlip
+  ORA.l Manta_EclTmr : ORA.l Manta_ShieldChg : ORA.l Manta_State+1 : BNE .do_gflip
+  LDA.l Manta_HP+1 : BNE .skip_gflip
+  .do_gflip
+    JSL Manta_GaleFlipTick_Long|$800000
+  .skip_gflip
   PLY
   RTL
 }
@@ -243,8 +251,8 @@ Manta_EclipseCore:
 {
   LDA.l Manta_EclTmr : BEQ + : BRL .live : +
   LDA.l Manta_EclCool : BEQ .arm
+    LDA.b $1A : LSR A : BCS .wait      ; check odd-frame skip BEFORE CoolFrozen JSL (50% CPU save!)
     JSL Manta_CoolFrozen_Long|$800000 : BCS .wait
-    LDA.b $1A : LSR A : BCS .wait
     LDA.l Manta_EclCool : DEC A : STA.l Manta_EclCool
   .wait
   RTS
@@ -253,7 +261,7 @@ Manta_EclipseCore:
   JSR Manta_PickCaster : BCC .wait
   STA.l Manta_LightCaster
   LDA.l BossFx_PalCount : BNE .wait
-  JSL Manta_EclMayArm_Long : BCC .wait ; one demand at a time (strike, vortex, dive)
+  JSL Manta_EclMayArm_Long|$800000 : BCC .wait ; one demand at a time (strike, vortex, dive)
   PHY
   LDA.b #$02 : LDY.b #$01              ; cut the Mother (main BG2) and the sky (sub BG1)
   JSL BossFx_ColumnStart|$800000
@@ -279,7 +287,7 @@ Manta_EclipseCore:
   STA.l Manta_EclX
   SEP #$20
   PLX
-  JSL Manta_EclPickMode_Long           ; tracking / sweeping beam, in turn
+  JSL Manta_EclPickMode_Long|$800000   ; tracking / sweeping beam, in turn
   LDA.b #$00 : STA.l Manta_EclFlags : STA.l Manta_ShieldAbs : STA.l Manta_ShieldCue
   LDA.b #!Ecl_Total : STA.l Manta_EclTmr
   LDA.b #$01 : LDY.b #$00 : JSR Manta_EclSeekSky
@@ -295,7 +303,7 @@ Manta_EclipseCore:
     LDA.b #!Ecl_Fade : STA.l Manta_EclTmr
     BRL .fade
   +
-  JSL Manta_EclMove_Long
+  JSL Manta_EclMove_Long|$800000
   JSR Manta_EclFullSpan                ; full height unless absorbed below
   LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+1 : BCC .beam
     ; Tell: 2 px gold line, pulsing; steady and bright once it locks.
@@ -465,7 +473,9 @@ Manta_PickCaster:
     BRA .gale
   .mother_only
   JSR .on_pad : BCC .no
+  LDA.l Manta_Stance : BEQ .no         ; Solo Aggro: Mother casts Mirror Light only from HIGH distance
   .mother
+  LDA.l Manta_RideState : CMP.b #$01 : BEQ .no ; NEVER cast Mother Mirror Light while Link rides Mother!
   LDA.l Manta_State+0 : BNE .no        ; orbiting only (never cast while staggered/hurt/charging)
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCS .no ; leaving or away
   LDA.b #$00
@@ -792,7 +802,10 @@ Manta_LightBoltStep_Long:
   LDX.b $08
   LDA.b #$00 : STA.l Manta_OrbState, X
   TYX
-  LDA.b #20 : STA.l Manta_Flash, X
+  ; Armor-gated flash: never flash body palette while armor puffs are still up!
+  LDA.l Manta_PuffMask, X : BNE +
+    LDA.b #20 : STA.l Manta_Flash, X
+  +
   LDA.b #$21 : STA.w $012F             ; SFX3.21 damage to boss: the light hits
   LDA.b #$14 : STA.l BossKit_Quake
   JSL Manta_ReflectHitApply_Long|$800000 ; strip a puff or stagger (X = manta)
@@ -833,183 +846,20 @@ Manta_CasterGlow_Long:
   RTL
 }
 
-; Director (Manta_Director_Long): while manta X/4 casts or is the held light's
-; target, its target ($00/$02) keeps out of the light's direction: for a column
-; out of the cone above Link (|dx| >= up + 40, where up = how far above his
-; centre it is), on its side of him (the other side near the arena edge); for
-; a band 32 px or more on the side away from its source. A weak spot inside
-; the light's direction could never be fired at. While the light is live the
-; orbiting Manta Link rides hovers instead (carrier stall). M=8; X kept;
-; scratch $0A-$0F.
-Manta_CastBias_Long:
-{
-  PHX
-  ; Carrier stall: while the light is live, an orbiting Manta that Link rides
-  ; hovers, so the other Manta's light can reach him (and he can answer it).
-  LDA.l Manta_EclTmr : BEQ .not_carrier
-  TXA : LSR #2 : STA.b $0F : INC A
-  CMP.l Manta_RideState : BNE .not_carrier
-  LDX.b $0F : LDA.l Manta_State, X : BNE .not_carrier_x
-    PLX : PHX
-    REP #$20
-    LDA.l Manta_MPosX, X : STA.b $00
-    LDA.l Manta_MPosY, X : STA.b $02
-    SEP #$20
-    PLX
-    RTL
-  .not_carrier_x
-  PLX : PHX
-  .not_carrier
-  TXA : LSR #2
-  JSL Manta_CasterGlow_Long : BCS + : BRL .out : +
-  LDA.l Manta_EclMode : CMP.b #$02 : BCC + : BRL .band : +
-  REP #$20
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : STA.b $0C ; up (> 0: above him)
-  CLC : ADC.w #$0010 : BMI .out16      ; well below his row: clear
-  LDA.b $0C : BPL + : LDA.w #$0000 : +
-  CLC : ADC.w #40
-  ; D1: the 84 px cap applies only to the Mother (X=0) in the HIGH stance; the
-  ; Gale and LOW/calm casts keep |dx| >= up+40 (outside Link's 45-degree up cone).
-  CMP.w #85 : BCC .dx_ready
-  CPX.b #$00 : BNE .dx_ready
-  STA.b $0E
-  LDA.l Manta_Stance : AND.w #$00FF : BEQ .dx_uncapped
-  LDA.w #84 : BRA .dx_ready            ; HIGH stance: keep |dx| > |dy| inside [44..212]
-  .dx_uncapped
-  LDA.b $0E
-  .dx_ready
-  STA.b $0E                            ; |dx| it needs
-  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A ; Link's centre X
-  LDA.b $00 : SEC : SBC.b $0A : BPL .right
-    EOR.w #$FFFF : INC A : CMP.b $0E : BCS .out16
-    LDA.b $0A : SEC : SBC.b $0E : BRA .set
-  .right
-    CMP.b $0E : BCS .out16
-    LDA.b $0A : CLC : ADC.b $0E
-  .set
-  STA.b $00
-  CPX.b #$00 : BEQ .mother_col
-  JSL Manta_ClampGaleX_Long|$800000    ; mirror & strictly clamp Gale inside [34..222]
-  .out16
-  SEP #$20
-  .out
-  PLX
-  RTL
-
-  .band
-  ; A band: it keeps 32 px or more on the side away from the light's source.
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A
-  LDA.l Manta_EclMode : AND.w #$0001 : BEQ .src_left
-    LDA.b $0A : SEC : SBC.w #32 : CMP.b $00 : BCS .band_chk
-    STA.b $00 : BRA .band_chk
-  .src_left
-    LDA.b $0A : CLC : ADC.w #32 : CMP.b $00 : BCC .band_chk : BEQ .band_chk
-    STA.b $00
-  .band_chk
-  CPX.b #$00 : BEQ .band_m
-    LDA.b $00 : JSL Manta_ClampGaleX_Long|$800000 : BRA .out16
-  .band_m
-  LDA.b $00 : BRA .mother_clamp
-
-  .mother_col
-  ; Mother is 160 px wide (+-80 px): keep [80..176] so wings never clip the
-  ; 256 px viewport, choosing the roomier side of Link if needed.
-  SEC : SBC.l Manta_OriginX
-  CMP.w #80 : BCC .mother_side
-  CMP.w #177 : BCC .out16
-  .mother_side
-  LDA.b $0A : SEC : SBC.l Manta_OriginX : CMP.w #128 : BCS .mother_left
-    LDA.b $0A : CLC : ADC.b $0E : BRA .mother_clamp
-  .mother_left
-    LDA.b $0A : SEC : SBC.b $0E
-  .mother_clamp
-  SEC : SBC.l Manta_OriginX
-  BPL + : LDA.w #80 : +
-  CMP.w #80 : BCS + : LDA.w #80 : +
-  CMP.w #177 : BCC + : LDA.w #176 : +
-  CLC : ADC.l Manta_OriginX : STA.b $00
-  SEP #$20
-  PLX
-  RTL
-}
-
-; The Gale rolls belly-up (its core faces the sky) while it casts or is the
-; held light's target, then rolls back. Manta_GaleFlip: bit 7 = belly-up,
-; bits 0-6 = roll frames left (bank pose, no footing). M=8; X kept.
-!Gale_RollF = 10                       ; 10f (167ms) readable bank-pose barrel roll before flip
-Manta_GaleFlipTick:
-{
-  LDA.l Manta_HP+1 : BNE +
-    LDA.b #$00 : STA.l Manta_GaleFlip
-    RTS
-  +
-  STZ.b $00
-  LDA.l Manta_State+1 : BNE +          ; orbiting only (not staggered, charging, diving)
-  LDA.b #$01 : JSL Manta_CasterGlow_Long : BCC +
-    LDA.b #$80 : STA.b $00
-  +
-  JSL Manta_GaleDiveFlip_Long : BCC +   ; storm dive passes are belly-up too
-    LDA.b #$80 : STA.b $00
-  +
-  LDA.l Manta_GaleFlip : AND.b #$7F : BEQ .settled
-    DEC A : BEQ .rolled
-    STA.b $01
-    LDA.l Manta_GaleFlip : AND.b #$80 : ORA.b $01 : STA.l Manta_GaleFlip
-    RTS
-  .rolled
-    LDA.l Manta_GaleFlip : AND.b #$80 : EOR.b #$80 : STA.l Manta_GaleFlip
-    RTS
-  .settled
-  LDA.l Manta_GaleFlip : CMP.b $00 : BEQ .out
-  ORA.b #!Gale_RollF : STA.l Manta_GaleFlip ; roll: bank pose first
-  LDA.b #$13 : STA.w $012D             ; SFX1.13 large wing swoosh
-  .out
-  RTS
-}
-
-; Pose override for the Gale (Manta_PickPoseTile, X = 1). Carry set = A is
-; the pose: rolling = Bank, belly-up = Under (drawn V-flipped). M=8.
-Manta_GaleFlipPose_Long:
-{
-  CPX.b #$01 : BNE .no
-  LDA.l Manta_GaleFlip : BEQ .no
-  AND.b #$7F : BEQ .under
-  LDA.b #!MPose_Bank
-  SEC
-  RTL
-  .under
-  LDA.b #!MPose_Under
-  SEC
-  RTL
-  .no
-  CLC
-  RTL
-}
-
-; Storm dive passes: the Gale rolls belly-up for the pass (2 f bank tell, V-flip,
-; no footing, mirrored hurtbox) and rolls back when it ends. Carry set = flip.
-Manta_GaleDiveFlip_Long:
-{
-  LDA.l Manta_Phase2 : BEQ .no
-  LDA.l Manta_State+1 : CMP.b #!MState_Dive : BNE .no
-  SEC
-  RTL
-  .no
-  CLC
-  RTL
-}
+; Manta_CastBias_Long, Manta_GaleFlipTick_Long, Manta_GaleFlipPose_Long, and
+; Manta_GaleDiveFlip_Long live in Sprites/Bosses/d8_boss_bank7a.asm (Bank $7A tail).
 
 ; Storm, the Mother up: she banks as she glides - the sky rocks with her speed
 ; (BossFx_ShearSet twist |vx| x2, up to 4, slow swing). Still while a vortex
 ; owns the twist, and level while the light is live (the column / band reads
-; clean). M=8; X/Y kept. From Manta_FxCombat_Long (storm).
+; clean). Frame-split on ($1A & 1) to match 30 Hz HDMA rebuild. M=8; X/Y kept.
 Manta_MotherBank_Long:
 {
   LDA.l Manta_VortexTmr : BNE .out
   LDA.l Manta_HP+0 : BEQ .level
   LDA.l Manta_EclTmr : BNE .level
   LDA.l BossFx_ColOn : BNE .level
+  LDA.b $1A : AND.b #$01 : BNE .out    ; 30 Hz shear update (matches alternate-frame HDMA rebuild)
   REP #$20
   LDA.l Manta_X+0 : PHA : SEC : SBC.l Manta_BankPrevX
   STA.b $00 : PLA : STA.l Manta_BankPrevX
@@ -1063,53 +913,8 @@ Manta_DrawShieldCue:
 Manta_ShieldCueDX: db  4,  4, -3, 11
 Manta_ShieldCueDY: db -4, 14,  8,  8
 
-; ---------------------------------------------------------
-; Cloud pad footing (Manta_UpdateRidePhysics step 3). Link stands with his
-; feet in the pad's white top (no hover): on while his centre is within
-; !Pad_HalfW of its X and 0..!Pad_TopY px above its Y, so he falls once his
-; feet pass the top's edge (never on the blue cliff or the air beside it).
-; In: $00/$02 = Link's centre (X+8, Y+12). M=8. Carry set = on the pad.
-; ---------------------------------------------------------
-Manta_PadStand_Long:
-{
-  REP #$20
-  LDA.b $00 : SEC : SBC.l Manta_CloudPadX : JSR Manta_StormAbs16
-  CMP.w #!Pad_HalfW+1 : BCS .off
-  LDA.b $02 : CLC : ADC.w #!Pad_TopY : SEC : SBC.l Manta_CloudPadY
-  CMP.w #!Pad_TopY+1 : BCS .off
-  SEP #$20
-  LDA.b #$03 : STA.l Manta_RideState
-  STZ.b $24                            ; feet on the top (no hover)
-  LDA.l Manta_AirFrom : BEQ +          ; landed from a Manta (a Cape jump)
-    LDA.b #$21 : STA.w $012F
-  +
-  JSL Manta_WriteGroundBlock|$800000
-  SEC
-  RTL
-  .off
-  SEP #$20
-  CLC
-  RTL
-}
-
-; Link in the air over the pad's top (a Cape jump or glide): the pad's updraft
-; boosts the glide, as a wing draft does. M=8 X=8 in/out; keeps X/Y.
-Manta_PadAirBoost_Long:
-{
-  REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_CloudPadX
-  JSR Manta_StormAbs16
-  CMP.w #!Pad_HalfW+1 : BCS .out
-  LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY : SEC : SBC.l Manta_CloudPadY
-  CMP.w #!Pad_TopY+1 : BCS .out
-  SEP #$20
-  if defined("ROCS_CAPE_MANTLE_TAG_DEFINED")
-    JSL RocsCape_ApplyUpdraftBoost|$800000
-  endif
-  .out
-  SEP #$20
-  RTL
-}
+; Manta_PadStand_Long and Manta_PadAirBoost_Long live in
+; Sprites/Bosses/d8_boss_bank7a.asm (Bank $7A tail).
 
 ; ---------------------------------------------------------
 ; Storm strike (stage 2, moved from d8_boss_ground.asm). The Mother calls
@@ -1198,7 +1003,7 @@ Manta_BoltStep_Long:
   .k_done
   PLY
   LDA.l Manta_BoltTmr : CMP.b #!Bolt_Strike-4 : BNE +
-    JSL Manta_SkyFlash_Long            ; the bolt shows on the dark sky first
+    JSL Manta_SkyFlash_Long|$800000    ; the bolt shows on the dark sky first
   +
   RTL
   .cool
@@ -1258,7 +1063,7 @@ Manta_BoltHitsLink:
   PHX
   JSL Sprite_AttemptDamageToPlayerPlusRecoil
   PLX
-  JSL Manta_KeepLinkOnCarrier_Long
+  JSL Manta_KeepLinkOnCarrier_Long|$800000
   RTS
   .miss16
   SEP #$20
@@ -1271,6 +1076,10 @@ Manta_BoltHitsLink:
 ; burst + 3 spine pieces and the 2 rings still to come).
 Manta_DrawBolt_Long:
 {
+  LDA.l Manta_ShieldCue : AND.b #!Cue_Absorb|!Cue_Armed
+  ORA.l Manta_ShieldChg : ORA.l Manta_BoltTmr : BNE .run
+  RTL
+  .run
   PHX : PHY
   JSR Manta_DrawShieldCue              ; Mirror Shield glint first (in front)
   PLY : PLX
