@@ -1,19 +1,15 @@
 # Oracle of Secrets agent router
 
-Inherit `~/src/AGENTS.md`. AFS: `~/.context/projects/oracle-of-secrets`. Read these when your task needs them: `scratchpad/inbox.md` (line 1 = scawful's goal), `scratchpad/agent_handoff.md`, `memory/agent_rules.md` (full rules, checks, tiers), `memory/design_taste.md`, `knowledge/planning/decisions.org`.
+Inherit `~/src/AGENTS.md`. AFS: `~/.context/projects/oracle-of-secrets` (`scratchpad/{inbox,agent_handoff}.md`, `memory/{agent_rules,design_taste}.md`, `knowledge/planning/decisions.org`; L1=goal).
 
-## Gates
-- **Need scawful's OK:** base/live ROM writes; shared `Roms/` builds; playtest staging; installs; Discord posts (exact text); PR merges; story/dialogue/canon text; destructive actions. Ask with a readable image. Never prescribe an approval phrase.
-- **Pre-authorized:** yaze / z3ed installs until yaze 1.0; Retroid Pocket 5 (`4ecb9f77`) deploys via `~/src/hobby/oos-rg353p/oos_retroid.sh` (no `--force` within 30 min of input; APK installs gated).
-- Never launch, stop, or alter `oos-rc-play`.
-- Commit locally, 0 pushes. Parallel work uses `<repo>-worktrees/<topic>`; never edit dirty `master`. Preserve dirty work. Remove clean merged worktrees.
-- Shared asset/settings changes: before/after SHA-256 + rollback.
+## 6 Non-Negotiable Rules
+1. **Native Yaze/`z3ed` Only — ZERO Python Stagers:** Never write `stage_*.py`/`apply_*.py`, `python3 -c` patches, or procedural batchers (incl. scratch). `build_rom.sh` Python is frozen legacy — never copy. Missing op -> **stop & add/report `z3ed` C++ handler**.
+2. **Kit/Stamp-First & Holistic Progression:** No unapproved map/room rewrites or route decor; default to donor 3bpp/4bpp sheets, Tile16 stamps, & ASM for Yaze. On edits: trace **whole progression, tags, & neighbors (`±0x10, ±1`) first**, keep anchors (`dungeon-room-diff`/`overworld-map-diff`), keep decor off lanes/doors/secrets, & **1-room/screen** OK first.
+3. **Never Steal Overlay/Event/Door/Reveal/Shared Tile16s or Sheets:** `0` static uses != free. Allocate via `check_tile16_pins.py` + `z3ed overworld-tile16-refs --free --asm-root . --pins Data/tile16_pins.json`; never `--update` pins; keep Tile8 `OverworldTileTypes` (`$0E9459`); prove `0 px` diff on foreign maps (`$00-$BF`).
+4. **Slow Down & Double-Check (`>=2x` Image Gate):** Check PNGs via `read_file` at `>=2x`/`3x` vs MC/SePH/ALTTP donors & neighbors: N/S & W/E flips, 8px shifts, inner/outer corners, 4-wall trim shade, BG1 idx-0 black boxes, 2x2 (`16x16px`) Link clearance, closed bounds, `dungeon-doctor --all`, & real door/stair entry + OAM `0..255 x 24..216`. Asks: `<=4`-panel `>=2x` (`>=768px`) cropped/boxed PNGs (ROM-font text).
+5. **Lease & Repo-ROM Lockstep:** `lane_lease.py claim` first; commit `Data/dungeons/custom_collision.json`/manifests with live writes; no ASM `*-remix.bin`/collision swaps.
+6. **One Task Per Session:** `<=40`-line handoff (`scratchpad/handoffs/<lane>/`); stop at land, **1st compaction**, or `2h`.
 
-## Build & verify
-- `Roms/oos168.sfc` = edit target; `Roms/oos168x.sfc` = patched image (never edit). Build `./Scripts/Build/build_rom.sh 168`, then `python3 Scripts/Build/check_zscream_overlap.py`.
-- Tiers T0–T3 and landing steps: `memory/agent_rules.md`. Headless Mesen only through `Scripts/Agents/native_session.py run`.
-- Keep exit status: `CMD > /tmp/oos-check.log 2>&1; rc=$?; tail -30 /tmp/oos-check.log; (exit $rc)`.
-- Never create `project.*.private.yaze` inside `Oracle-of-Secrets.yazeproj/`.
-
-## Routes
-Domain skills (`alttp-*`, `oos-*`) and `Docs/` cover design and terminology. Canon lives in AFS only, never commit it; preserve quoted user text verbatim.
+## Gates & Build
+- **Need OK:** base/live ROM writes, shared `Roms/`, playtest staging, installs, Discord, PR merges, story/dialogue/canon, deletions (no canned phrase). **Pre-auth:** yaze/`z3ed` (`daily`/`dev`) <1.0; RP5 (`4ecb9f77`) `~/src/hobby/oos-rg353p/oos_retroid.sh` (no `--force` <30m; APKs gated). Never touch `oos-rc-play` or `project.*.private.yaze`.
+- **Build:** `0` pushes; `<repo>-worktrees/<topic>` swarms; prune merged worktrees; SHA-256+rollback on shared assets. `oos168.sfc`=base, `oos168x.sfc`=patched (no edits). `./Scripts/Build/build_rom.sh 168` + `check_zscream_overlap.py`; Mesen `native_session.py run`; keep `rc`. Canon: AFS only.

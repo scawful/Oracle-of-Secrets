@@ -361,6 +361,48 @@ class TestCheckOrgOverlap(unittest.TestCase):
             combined = res.stdout + res.stderr
             self.assertIn("SpecialSoaring_CodeEnd overruns FeatherFlip Bank $5F slot ($5FE800)", combined)
 
+    def test_asar_bare_hex_incbin_slice_and_debt_cap_growth_guard(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="oos-org-incbin-hex-") as td:
+            wd = Path(td)
+            _, sym = _assemble_fixture(
+                wd,
+                {
+                    "main.asm": (
+                        "lorom\n"
+                        "org $73DC00\n"
+                        "  incbin \"lava.pal\":2-0E ; 12 B ($02..$0E) -> $73DC00..$73DC0B\n"
+                        "  dw $5F9F\n"
+                    ),
+                    "lava.pal": bytes(32),
+                },
+            )
+            _, violations = check_org_overlap.check_org_overlaps(sym, root=wd)
+            self.assertEqual(violations, [], [v.format_diagnostic() for v in violations])
+
+            # Verify PENDING_LIVE_OVERLAP_DEBT fails if overlap grows by even 1 byte past cap
+            _, sym_debt = _assemble_fixture(
+                wd,
+                {
+                    "debt_main.asm": (
+                        "lorom\n"
+                        'incsrc "Sprites/NPCs/maple_event.asm"\n'
+                        'incsrc "Sprites/Objects/minecart_4bpp.asm"\n'
+                    ),
+                    "Sprites/NPCs/maple_event.asm": (
+                        "org $74D1F0\n"
+                        "  fill 39 ; 39 B -> $74D1F0..$74D216 (23 B overlap > 22 B cap!)\n"
+                    ),
+                    "Sprites/Objects/minecart_4bpp.asm": (
+                        "org $74D200\n"
+                        "  fill 32\n"
+                    ),
+                },
+                entry="debt_main.asm",
+            )
+            _, debt_violations = check_org_overlap.check_org_overlaps(sym_debt, root=wd)
+            self.assertEqual(len(debt_violations), 1)
+            self.assertIn("23 B", debt_violations[0].format_diagnostic())
+
     def test_clean_full_rom_symbols_pass_when_base_rom_available(self) -> None:
         env_sym = os.environ.get("OOS_BUILT_SYM", "").strip()
         if env_sym and Path(env_sym).is_file():

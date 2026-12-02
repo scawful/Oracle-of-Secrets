@@ -417,7 +417,7 @@ class CustomCollisionSourceContractTest(unittest.TestCase):
             rom_path = self.write_raw_rom(root, {})
             data = bytearray(rom_path.read_bytes())
             reserved_pointer = (
-                ((0x12E000 >> 15) << 16) | (0x12E000 & 0x7FFF) | 0x8000
+                ((0x12F000 >> 15) << 16) | (0x12F000 & 0x7FFF) | 0x8000
             )
             pointer_offset = POINTER_TABLE_START + (0x25 * 3)
             data[pointer_offset : pointer_offset + 3] = (

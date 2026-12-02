@@ -3,13 +3,13 @@
 ; Source ROM: editor-authored base ROM
 ; Marker tile: $F5
 ; Count width: 8-bit
-; Format at $25E000:
+; Format at $25F000:
 ;   db zone_count
 ;   repeat zone_count: db room_id, mask, dw data_offset
 ;   data: db tile_count, dw offsets...
 
 pushpc
-org $25E000
+org $25F000
 WaterFillTable_Generated:
 {
   db $02

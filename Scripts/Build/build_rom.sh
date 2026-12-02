@@ -370,9 +370,11 @@ echo "[*] Validating expanded message source contract..."
 run_check message_source 1 python3 "$repo_root/Scripts/Generate/validate_expanded_message_source.py" \
   --root "$repo_root"
 
-# Overlays draw Tile16 IDs by number. Fail when new map art has rewritten one.
-echo "[*] Validating overlay Tile16 pins..."
+# Overlays and engine/ASM consumers draw or match Tile16 IDs by number.
+echo "[*] Validating overlay and engine Tile16 pins..."
 run_check overlay_tile16 "$(check_required overlay_tile16 1)" python3 "$repo_root/Scripts/Build/check_overlay_tile16.py" \
+  --rom "$base_rom"
+run_check tile16_pins "$(check_required tile16_pins 1)" python3 "$repo_root/Scripts/Build/check_tile16_pins.py" \
   --rom "$base_rom"
 
 # Validate ROM-free graphics manifest, 3BPP/4BPP indices, wall-kit slots, OOSG layouts, and protected shared global sheets.
@@ -777,11 +779,13 @@ fi
 if [[ $emit_symbols -eq 1 ]]; then
   run_check overlap 1 python3 "$repo_root/Scripts/Build/check_zscream_overlap.py" --symbols "$symbols_path"
   run_check bank_overlap 1 python3 "$repo_root/Scripts/Build/check_bank_overlap.py" --symbols "$symbols_path"
+  run_check org_overlap 1 python3 "$repo_root/Scripts/Build/check_org_overlap.py" --symbols "$symbols_path"
   run_check rom_pack_overlap 1 python3 "$repo_root/Scripts/Build/check_rom_pack_overlap.py" \
     --rom "$patched_rom" --base-rom "$base_rom" --symbols "$symbols_path" --root "$repo_root"
 else
   omit_check overlap skipped "$(check_required overlap 0)" "--no-symbols requested; no fresh emission map"
   omit_check bank_overlap skipped "$(check_required bank_overlap 0)" "--no-symbols requested; no fresh emission map"
+  omit_check org_overlap skipped "$(check_required org_overlap 0)" "--no-symbols requested; no fresh emission map"
   omit_check rom_pack_overlap skipped "$(check_required rom_pack_overlap 0)" "--no-symbols requested; no fresh emission map"
 fi
 
