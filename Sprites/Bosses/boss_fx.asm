@@ -797,10 +797,17 @@ D8Fx_BreakTmr      = $7FA1C1 ; 1B: 16 -> 0 radial shield-break shatter timer
 D8Fx_BreakX        = $7FA1C2 ; 2B: shield-break world X
 D8Fx_BreakY        = $7FA1C4 ; 2B: shield-break world Y
 D8Fx_BehindCache   = $7FA1C6 ; 1B: cached per-frame Manta_BehindId result (shared with Bank $2E)
-D8Fx_WramEnd       = $7FA1C7
+D8Fx_RegBPuffCnt   = $7FA1C7 ; 1B: 0..10 queued Region-B puffs overlapping Link this frame
+D8Fx_RegBPuffX     = $7FA1C8 ; 10B: queued OAM X low bytes
+D8Fx_RegBPuffY     = $7FA1D2 ; 10B: queued OAM Y bytes
+D8Fx_RegBPuffT     = $7FA1DC ; 10B: queued OAM tile bytes
+D8Fx_RegBPuffP     = $7FA1E6 ; 10B: queued OAM props bytes
+D8Fx_RegBPuffE     = $7FA1F0 ; 10B: queued OAM size/high-X ext bytes ($02/$03)
+D8Fx_WramEnd       = $7FA1FA
 assert D8Fx_WramEnd <= BossFx_WaveLastStage, "D8Fx WRAM overlapped BossFx wave/twist state"
+assert (D8Fx_WramEnd-D8Fx_GalePalState) <= $80, "D8Fx_ClearWram DEX:BPL range exceeded 128 B"
 
-; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1C6). M=8 X=8 in/out; preserves A/X/Y.
+; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1F9). M=8 X=8 in/out; preserves A/X/Y.
 D8Fx_ClearWram:
 {
   PHA : PHX
