@@ -156,6 +156,33 @@ class SyntheticRomBuilder:
 
 
 class TestSpriteSheetCompat(unittest.TestCase):
+    def test_roller_art_on_shared_set_and_with_runtime_uploaders(self):
+        rom = SyntheticRomBuilder()
+        sheets = [0x92, 0x93, 0x9A, 0xC5]
+        rom.set_spriteset(0x59, sheets)
+        rollers = [(7, 20, 0x5D), (20, 20, 0x5F)]
+        rom.set_room(0x8E, 0x19, rollers + [(24, 4, 0x86)])
+        rom.set_room(0x8F, 0x19, rollers + [(4, 4, 0x77)])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        hits = report["dungeon_runtime_vram_collisions"]
+        self.assertEqual([(row["room_id"], row["victim_sprite_id"], row["overlapping_tiles"])
+                          for row in hits], [
+            ("0x008E", "0x5D", ["0x88", "0x89", "0x8A", "0x98", "0x99", "0x9A"]),
+            ("0x008E", "0x5F", ["0x8E", "0x8F", "0x9E", "0x9F"]),
+        ])
+        self.assertFalse(report["dungeon_sheet_mismatches"])
+
+        # Changing one blockset row breaks static art in both consuming rooms.
+        rom.set_spriteset(0x59, [0x92, 0x93, 0xB8, 0xC5])
+        report = cssc.scan_rom_sprite_compat(bytes(rom.rom), root=ROOT)
+        self.assertEqual({(row["room_id"], row["sprite_id"])
+                          for row in report["dungeon_sheet_mismatches"]},
+                         {(room, sid) for room in ("0x008E", "0x008F")
+                          for sid in ("0x5D", "0x5F")})
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(cssc.report_dungeon_art(report), 1)
+        self.assertIn("loaded 0xB8 in rooms 0x008E, 0x008F", output.getvalue())
+
     def test_mini_helmasaur_uses_cart_sheet_slot(self):
         rom = SyntheticRomBuilder()
         rom.set_spriteset(0x48, [0x92, 0x82, 0xA1, 0xC5])

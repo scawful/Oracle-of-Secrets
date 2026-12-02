@@ -814,6 +814,12 @@ if [[ "${OOS_GENERATE_ANNOTATIONS:-0}" == "1" || "$(check_required annotations 0
   receipt artifact --name annotations --path "$annotations_out"
 fi
 
+# Room headers, shared spritesets and runtime uploaders all affect the final art.
+# Surface existing content conflicts on ordinary builds. Release lanes can gate
+# the same findings with OOS_REQUIRE_CHECKS=dungeon_sprite_art.
+run_check dungeon_sprite_art "$(check_required dungeon_sprite_art 0)" python3 \
+  "$repo_root/Scripts/Build/check_sprite_sheet_compat.py" --rom "$patched_rom" --check-dungeon-art
+
 validate_on_build="${OOS_VALIDATE_ON_BUILD:-0}"
 if [[ "$asar_bin" != *"z3asm"* && ( "${OOS_VALIDATE_HOOKS:-0}" == "1" || "$validate_on_build" == "1" ) ]]; then
   run_check hooks_source 1 python3 "$repo_root/Scripts/Validate/verify_hooks_json.py" \

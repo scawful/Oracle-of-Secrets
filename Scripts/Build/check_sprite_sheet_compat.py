@@ -158,7 +158,11 @@ DYNAMIC_VRAM_SPRITES: dict[int, dict[str, Any]] = {
         0xA0, 0xA1, 0xA2, 0xA3, 0xB0, 0xB1, 0xB2, 0xB3,
     }},
     0x7A: {"name": "Kydreeok",        "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
-    0x86: {"name": "DekuBaba",        "reads_slots": set(), "vram_slots": {2}, "tiles": set(range(0x84, 0xC0))},
+    0x86: {"name": "DekuBaba",        "reads_slots": set(), "vram_slots": {2}, "tiles": (
+        # Four 256-byte stages in DekuBaba_NmiUpload. Each DMA row is two CHRs.
+        set(range(0x84, 0x90)) | set(range(0x94, 0xA0))
+        | set(range(0xAA, 0xAE)) | set(range(0xBA, 0xBE))
+    )},
     0x88: {"name": "Manhandla",       "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
     0x9C: {"name": "PigMoblin",       "reads_slots": set(), "vram_slots": {3}, "tiles": (
         set(range(0xC0, 0xE8)) | set(range(0xF0, 0xF8))
@@ -691,6 +695,12 @@ def _sprite_consumed_slots_and_tiles(
 
 def _specific_tiles_for_sprite(sid: int, slot: int, scope: str, context_id: int, spr_gfx: int) -> set[int] | None:
     """Return exact Page 1 tile numbers for sprites whose OAM table is known, else None (whole slot)."""
+    # SpriteDraw_Roller ($05:8EA1). The moving bar is perpendicular to
+    # its travel. Each 16x16 OAM entry reads chr, +1, +$10 and +$11.
+    if slot == 2 and sid in (0x5D, 0x5E):
+        return {0x88, 0x89, 0x8A, 0x98, 0x99, 0x9A}
+    if slot == 2 and sid in (0x5F, 0x60):
+        return {0x8E, 0x8F, 0x9E, 0x9F, 0xAE, 0xAF}
     if sid == 0x0A and slot == 3:
         # EonOwl standing ($C2/$D2) and flight ($C3/$C4/$D3/$D4, $C7/$C8/$D7/$D8, $C9/$CA/$D9/$DA).
         return {0xC2, 0xD2, 0xC3, 0xC4, 0xD3, 0xD4, 0xC7, 0xC8, 0xD7, 0xD8, 0xC9, 0xCA, 0xD9, 0xDA}
@@ -817,7 +827,12 @@ def parse_runtime_vram_contracts(root: Path = ROOT) -> dict[str, Any]:
         if m_clear and 0 <= i_clear < i_load:
             cleared = {
                 int(x, 16)
-                for x in re.findall(r"CMP\.b\s+#\$([0-9A-Fa-f]{2})", m_clear.group(1))
+                # A comparison that hides a sprite leaves its state active.
+                for x in re.findall(
+                    r"CMP\.b\s+#\$([0-9A-Fa-f]{2})\s*:\s*"
+                    r"(?:BEQ\s+\.clear\b|BNE\s+\.next\s+\.clear\s+STZ\.w\s+SprState)",
+                    m_clear.group(1),
+                )
             }
         contracts["kydrog_ambush_cleared"] = cleared
 
@@ -1017,6 +1032,8 @@ def _detect_runtime_vram_collisions(
                     "vram_targets": w["targets"],
                     "victim_sprite_id": f"0x{sid:02X}",
                     "victim_sprite_name": v_name,
+                    **({"overlapping_tiles": [f"0x{t:02X}" for t in sorted(w["tiles"] & v_tiles)]}
+                       if w["tiles"] is not None and v_tiles is not None else {}),
                     "colliding_slot": slot,
                     "overwritten_with": (
                         f"0x{new_sheet:02X}"
@@ -1870,11 +1887,31 @@ def format_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def report_dungeon_art(report: dict[str, Any]) -> int:
+    """Group identical art requirements, keeping every affected room visible."""
+    rooms_by_issue: dict[str, set[str]] = {}
+    for row in report["dungeon_sheet_mismatches"]:
+        issue = (f"{row['sprite_name']} ({row['sprite_id']}) needs slot {row['required_slot']} "
+                 f"{'/'.join(row['expected_sheets'])}, loaded {row['loaded_sheet']}")
+        rooms_by_issue.setdefault(issue, set()).add(row["room_id"])
+    for row in report["dungeon_runtime_vram_collisions"]:
+        issue = (f"{row['writer']} overwrites {row['victim_sprite_name']} "
+                 f"({row['victim_sprite_id']}) slot {row['colliding_slot']}")
+        if row.get("overlapping_tiles"):
+            issue += " CHR " + ",".join(row["overlapping_tiles"])
+        rooms_by_issue.setdefault(issue, set()).add(row["room_id"])
+    for issue, rooms in sorted(rooms_by_issue.items()):
+        print(f"[sprite art] {issue} in rooms {', '.join(sorted(rooms))}")
+    return int(bool(rooms_by_issue))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--rom", required=True, type=Path)
+    ap.add_argument("--check-dungeon-art", action="store_true",
+                    help="print affected dungeon rooms and exit 1 for sheet or runtime VRAM conflicts")
     ap.add_argument("--emit-sheet-catalog", action="store_true", help="write z3ed ROM-bound scene/slot JSON to stdout")
     ap.add_argument("--out-json", type=Path, help="write full JSON audit report")
     ap.add_argument("--out-md", type=Path, help="write Markdown audit report")
@@ -1906,6 +1943,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.out_md:
         args.out_md.parent.mkdir(parents=True, exist_ok=True)
         args.out_md.write_text(format_markdown(report), encoding="utf-8")
+
+    if args.check_dungeon_art:
+        return report_dungeon_art(report)
 
     s = report["summary"]
     print(
