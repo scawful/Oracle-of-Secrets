@@ -453,6 +453,16 @@ class ShowcaseContext:
             "max_idle_stall_frames": 0,
             "max_no_input_frames": 0,
             "hp_refills": 0,
+            "mother_aggro_high_min_y": None,
+            "mother_aggro_high_min_x": None,
+            "mother_aggro_high_max_x": None,
+            "mother_aggro_high_x_span": 0,
+            "mother_puff_face_anchor_dy": None,
+            "gale_puff_face_anchor_dy": None,
+            "_mother_puff_dy_sum": 0.0,
+            "_mother_puff_dy_cnt": 0,
+            "_gale_puff_dy_sum": 0.0,
+            "_gale_puff_dy_cnt": 0,
             "dome_3_vfs": [],
             "dome_2_vfs": [],
             "dome_1_vfs": [],
@@ -581,6 +591,29 @@ class ShowcaseContext:
                         ev["combat_damage_spikes"].append({"vf": vf, "phase": self.s.phase, "iframes": ifr})
                     self._prev_iframes = ifr
 
+                    # Track Option A Solo Aggro HIGH altitude (Y <= 82) and L/C/R perch horizontal span
+                    if (
+                        self.s.phase == "boss_aggro_mother"
+                        and m["hp1"] == 0
+                        and m["hp0"] > 0
+                        and m["withdraw"] == 3
+                        and m["mpat"] in (0, 1)
+                        and m["stance"] == 1
+                        and m["st0"] in (0, 1)
+                    ):
+                        rel_y = m["my"] - m["origin_y"]
+                        rel_x = m["mx"] - m["origin_x"]
+                        if v6["mother_aggro_high_min_y"] is None or rel_y < v6["mother_aggro_high_min_y"]:
+                            v6["mother_aggro_high_min_y"] = rel_y
+                        if rel_y <= 84:
+                            if v6["mother_aggro_high_min_x"] is None or rel_x < v6["mother_aggro_high_min_x"]:
+                                v6["mother_aggro_high_min_x"] = rel_x
+                            if v6["mother_aggro_high_max_x"] is None or rel_x > v6["mother_aggro_high_max_x"]:
+                                v6["mother_aggro_high_max_x"] = rel_x
+                            v6["mother_aggro_high_x_span"] = (
+                                v6["mother_aggro_high_max_x"] - v6["mother_aggro_high_min_x"]
+                            )
+
                     # Track Dome 3->2->1 & Bare visual timestamps for R6 strip
                     if m["blow_timer"] == 0 and m["hp0"] > 0 and m["st0"] in (0, 1) and m["withdraw"] != 2 and m["mpat"] in (0, 1, 2):
                         if m["pm0"] == 7 and m["ride"] == 1 and len(v6["dome_3_vfs"]) < 8:
@@ -589,7 +622,7 @@ class ShowcaseContext:
                             v6["dome_2_vfs"].append(vf)
                         elif m["pm0"] in (1, 2, 4) and len(v6["dome_1_vfs"]) < 8:
                             v6["dome_1_vfs"].append(vf)
-                        elif m["pm0"] == 0 and m["flash0"] == 0 and m["stance"] == 0 and len(v6["bare_mother_eye_vfs"]) < 12:
+                        elif m["pm0"] == 0 and m["flash0"] == 0 and len(v6["bare_mother_eye_vfs"]) < 12:
                             v6["bare_mother_eye_vfs"].append(vf)
 
                     if m["blow_timer"] == 0 and m["hp1"] > 0 and m["st1"] in (0, 1) and m["pm1"] == 0 and m["flash1"] == 0:
@@ -639,23 +672,27 @@ class ShowcaseContext:
                             if len(v6["bare_core_hit_vfs"]) < 16:
                                 v6["bare_core_hit_vfs"].append(vf)
 
-                    # Round-5 weakspot puff clustering distances
+                    # Round-5/6 weakspot puff clustering distances anchored at front face (dy=-22 Mother, dy=-10 Gale)
                     if m["hp0"] > 0 and m["st0"] in (0, 1) and m["withdraw"] != 2 and m["mpat"] in (0, 1, 2) and m["pm0"] != 0:
                         for i in range(3):
                             p = m["puffs"][i]
                             if (m["pm0"] & p["bit"]) and p["mode"] == 0 and self._prev_puff_modes[i] == 0:
-                                d = math.hypot(p["x"] - m["mx"], p["y"] - m["my"])
+                                d = math.hypot(p["x"] - m["mx"], p["y"] - (m["my"] - 22))
                                 v5["mother_puff_samples"] += 1
                                 if d > v5["mother_puff_max_dist_from_eye"]:
                                     v5["mother_puff_max_dist_from_eye"] = round(d, 2)
+                                v6["_mother_puff_dy_sum"] += (p["y"] - m["my"])
+                                v6["_mother_puff_dy_cnt"] += 1
                     if m["hp1"] > 0 and m["st1"] in (0, 1) and m["pm1"] != 0:
                         for i in range(3, 6):
                             p = m["puffs"][i]
                             if (m["pm1"] & p["bit"]) and p["mode"] == 0 and self._prev_puff_modes[i] == 0:
-                                d = math.hypot(p["x"] - m["gx"], p["y"] - m["gy"])
+                                d = math.hypot(p["x"] - m["gx"], p["y"] - (m["gy"] - 10))
                                 v5["gale_puff_samples"] += 1
                                 if d > v5["gale_puff_max_dist_from_core"]:
                                     v5["gale_puff_max_dist_from_core"] = round(d, 2)
+                                v6["_gale_puff_dy_sum"] += (p["y"] - m["gy"])
+                                v6["_gale_puff_dy_cnt"] += 1
                     self._prev_puff_modes = [p["mode"] for p in m["puffs"]]
 
                     if (
@@ -932,8 +969,9 @@ class ShowcaseContext:
                         and wram.get("manta_withdraw", 0) != 2
                         and wram.get("manta_mpat", 0) in (0, 1, 2)
                     ):
+                        # Option A: Mother cloud canopy anchors on her front face (dy ~ -22)
                         msx = wram.get("manta_mx", 0) - cam_x
-                        msy = wram.get("manta_my", 0) - cam_y
+                        msy = (wram.get("manta_my", 0) - 22) - cam_y
                         cnt = sum(1 for e in puff_entries if abs((e.x + 8) - msx) <= 32 and abs((e.y + 8) - msy) <= 28)
                         if cnt > v6["mother_3_puff_oam_max"]:
                             v6["mother_3_puff_oam_max"] = cnt
@@ -944,9 +982,10 @@ class ShowcaseContext:
                         and wram.get("manta_pm1", 0) == 7
                         and wram.get("manta_st1", 0) in (0, 1)
                     ):
+                        # Option A: Gale cloud canopy anchors on her front head (dy ~ -10)
                         gsx = wram.get("manta_gx", 0) - cam_x
-                        gsy = wram.get("manta_gy", 0) - cam_y
-                        cnt = sum(1 for e in puff_entries if abs((e.x + 8) - gsx) <= 32 and abs((e.y + 8) - gsy) <= 28)
+                        gsy = (wram.get("manta_gy", 0) - 10) - cam_y
+                        cnt = sum(1 for e in puff_entries if abs((e.x + 8) - gsx) <= 30 and abs((e.y + 8) - gsy) <= 26)
                         if cnt > v6["gale_3_puff_oam_max"]:
                             v6["gale_3_puff_oam_max"] = cnt
                         if cnt > v6["cloud_shield_3_puff_oam_max"]:
@@ -1901,45 +1940,6 @@ class _HumanPilot:
                 self.ctx.step("", 4, step_size=2)
         return True
 
-    def try_bare_core_slash(self, target_idx: int) -> bool:
-        """Attempt a deliberate bare-core sword hit when Manta is bare (`pm == 0`, unstaggered)."""
-        m = read_manta_state(self.ctx.s)
-        want_ride = target_idx + 1
-        if m["ride"] != want_ride:
-            return False
-        pm = m["pm0"] if target_idx == 0 else m["pm1"]
-        st = m["st0"] if target_idx == 0 else m["st1"]
-        flash = m["flash0"] if target_idx == 0 else m["flash1"]
-        if pm != 0 or st not in (0, 1) or flash != 0:
-            return False
-        if target_idx == 0:
-            if m["stance"] != 0 or m["mpat"] >= 2 or (m["withdraw"] in (1, 2)):
-                return False
-            if m["hp1"] != 0 and m["hp0"] <= 2:
-                return False
-            tx, ty = m["mx"], m["my"]
-            lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
-            if abs(tx - lx) > 20 or abs(ty - ly) > 18:
-                btn = _diag_toward(lx, ly, tx, ty + 8, diag_thresh=5)
-                self.move_hold(btn, 8)
-                m = read_manta_state(self.ctx.s)
-                if m["ride"] != 1 or m["pm0"] != 0 or m["st0"] not in (0, 1):
-                    return False
-                lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
-                tx, ty = m["mx"], m["my"]
-            self.face_dir(_dir_toward(lx, ly, tx, ty), hold=4)
-        else:
-            tx, ty = m["gx"], m["gy"]
-            lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
-            self.face_dir(_dir_toward(lx, ly, tx, ty), hold=4)
-
-        hp_before = m["hp0"] if target_idx == 0 else m["hp1"]
-        self.swing_sword(follow_frames=10)
-        m_after = read_manta_state(self.ctx.s)
-        hp_after = m_after["hp0"] if target_idx == 0 else m_after["hp1"]
-        return hp_after < hp_before
-
-
 def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
     ctx.keep_alive = True
     milestones_seen: set[str] = set()
@@ -1986,32 +1986,30 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
     }
     pilot = _HumanPilot(ctx, report, milestones_seen)
 
-    # --- Stage 2A: Calm Twin Phase (Organic Discovery: Armored Tink -> Gust Jar 3->2->1->Shatter -> Bare Hit -> Stagger -> Floor 2) ---
+    # --- Stage 2A: Calm Twin Phase (Option A: Clouded Face Tink -> Gust Jar Up 3->2->1->Shatter -> Leap Off & Mirror Stagger -> 2-Hit Punish) ---
     ctx.s.phase = "boss_calm_phase"
-    log("Act 2A: Calm Twin Phase — Exploratory armored slash -> Gust Jar 3->2->1->shatter -> bare eye hit -> stagger punish")
+    log("Act 2A: Calm Twin Phase — Exploratory face slash -> Gust Jar Up on front face -> leap to Pad/Gale -> Mirror stagger -> 2-hit punish")
 
-    # Initial natural orientation beat on Mother's 3/3 dense cloud dome
+    # Initial natural orientation beat on Mother's 3/3 dense face cloud dome
     ctx.step("", 8, step_size=2)
     m = read_manta_state(ctx.s)
     pilot.update_threat_clocks(m)
     if m["ride"] == 1 and m["pm0"] == 7:
-        ctx.milestone("boss_mother_cloud_dome", "Mother dense 3/3 billowing cloud dome over dorsal eye")
-        # Step near center & perform 1 natural exploratory sword slash -> armored cloud deflect wind-swirl!
+        ctx.milestone("boss_mother_cloud_dome", "Mother dense 3/3 billowing cloud canopy over front face")
+        # Step onto open mid-back & swing Up at clouded front face -> captures armored cloud-deflect wind-swirl cue!
         lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-        if abs(m["mx"] - lx) > 16 or abs(m["my"] - ly) > 14:
-            pilot.move_hold(_diag_toward(lx, ly, m["mx"], m["my"] + 10), 8)
-            lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-        pilot.face_dir(_dir_toward(lx, ly, m["mx"], m["my"]), hold=4)
+        if abs(m["mx"] - lx) > 14 or abs((m["my"] + 4) - ly) > 10:
+            pilot.move_hold(_diag_toward(lx, ly, m["mx"], m["my"] + 4), 8)
+        pilot.face_dir("Up", hold=4)
         pilot.swing_sword(follow_frames=8)
         m_tink = read_manta_state(ctx.s)
         if m_tink["tink_tmr"] > 0:
             ctx.milestone("boss_armored_cloud_tink", "Armored cloud-deflect wind swirl with zero body flash")
 
-    # Organic calm combat loop: strip Mother's canopy, test bare-core sword hit, stagger & reach Mother floor 2
-    calm_budget = 950
+    # Organic calm combat loop: vacuum clouds off Mother's face, leap to Pad/Gale when bare so Mother casts/fires, stagger & punish to HP floor 2
+    calm_budget = 1100
     gust_cooldown = 0
-    bare_hit_done = False
-    gust_angle_step = 0
+    board_cooldown = 0
     for tick in range(calm_budget):
         m = read_manta_state(ctx.s)
         _record_boss_pacing(m)
@@ -2020,6 +2018,8 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             break
         if gust_cooldown > 0:
             gust_cooldown -= 1
+        if board_cooldown > 0:
+            board_cooldown -= 1
 
         if m["withdraw"] == 1 or m["mpat"] in (2, 3):
             if m["ride"] == 1:
@@ -2039,7 +2039,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx.step("", 4, step_size=4)
             continue
 
-        # Staggered Mother or Gale? Punish with natural sword combo!
+        # Staggered Mother or Gale? Punish strictly during !MState_Staggered!
         if m["st0"] == 2:
             pilot.punish_staggered(0, max_hits=2)
             continue
@@ -2051,59 +2051,63 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         if pilot.handle_mirror_light_and_orbs(m, preferred_target=0):
             continue
 
-        # If Mother is bare & unstaggered in Calm and we haven't shown bare-core dorsal eye hit yet:
-        if (
-            m["ride"] == 1
-            and m["pm0"] == 0
-            and m["st0"] in (0, 1)
-            and m["hp0"] > 2
-            and not bare_hit_done
-        ):
+        # When Mother is bare on her back (`pm0 == 0`), capture her bare glowing face & leap to Pad/Gale so SHE fires orbs/light to stagger!
+        if m["ride"] == 1 and m["pm0"] == 0 and m["st0"] in (0, 1):
             if "bare_eye" not in milestones_seen and m["flash0"] == 0:
                 milestones_seen.add("bare_eye")
-                ctx.milestone("boss_bare_dorsal_eye", "Mother bare glowing dorsal weakspot eye exposed")
-            if pilot.try_bare_core_slash(0):
-                bare_hit_done = True
-                if "bare_hit" not in milestones_seen:
-                    milestones_seen.add("bare_hit")
-                    ctx.milestone("boss_bare_core_sword_hit", "Direct bare-core sword hit on exposed dorsal eye")
+                ctx.milestone("boss_bare_dorsal_eye", "Mother bare glowing front face uncovered for Mirror stagger")
+            if board_cooldown == 0:
+                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                dp = abs(m["pad_x"] - lx) + abs((m["pad_y"] - 10) - ly) if m["pad_state"] == 0 else 999
+                dg = abs(m["gx"] - lx) + abs(m["gy"] - ly) if m["hp1"] > 0 else 999
+                tgt_r = 3 if (m["pad_state"] == 0 and dp <= 128) else (2 if dg <= 120 else 3)
+                if pilot.cape_glide_to(tgt_r, label="calm_bare_mother_to_vantage", max_dist=132):
+                    report["cape_glides"] += 1
+                    board_cooldown = 20
+                    continue
+                board_cooldown = 10
+
+        # If on Pad/Gale while Mother has regrown clouds (pm0 != 0) and is active, leap back onto Mother's open mid-back to vacuum her face!
+        if m["ride"] != 1 and m["pm0"] != 0 and m["st0"] == 0 and m["mpat"] in (0, 1) and board_cooldown == 0:
+            if pilot.cape_glide_to(1, label="calm_board_mother_for_puffs", max_dist=124):
+                report["cape_glides"] += 1
+                board_cooldown = 16
                 continue
 
-        # Strip active puffs on current carrier (vary inward approach subtly so gust_dirs_tested stays organic!)
+        # Strip active face puffs on current carrier: walk onto Mother's mid-back & aim Up at front face (dy ~ -22)
         cur_owner = 0 if m["ride"] == 1 else (1 if m["ride"] == 2 else 0)
         puff = _find_active_puff(ctx, m, cur_owner)
         if puff is not None and gust_cooldown == 0:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-            if m["ride"] == 1 and gust_angle_step % 3 == 1 and abs(puff["x"] - lx) < 12:
-                pilot.move_hold("Left" if lx >= m["mx"] else "Right", 6)
-                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-            elif m["ride"] == 1 and gust_angle_step % 3 == 2 and abs(puff["y"] - ly) < 12:
-                pilot.move_hold("Up" if ly >= m["my"] else "Down", 6)
-                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-            pdir = _dir_toward(lx, ly, puff["x"], puff["y"])
-            pilot.gust_jar_burst(pdir, hold_frames=22, owner_hint=cur_owner)
-            gust_angle_step += 1
+            if m["ride"] == 1:
+                if abs(m["mx"] - lx) > 16 or ly < m["my"] - 6 or ly > m["my"] + 18:
+                    pilot.move_hold(_diag_toward(lx, ly, m["mx"], m["my"] + 4), 8)
+                    lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                pdir = _dir_toward(lx, ly, puff["x"], puff["y"])
+                pilot.gust_jar_burst(pdir if puff["y"] < ly else "Up", hold_frames=22, owner_hint=0)
+            else:
+                pdir = _dir_toward(lx, ly, puff["x"], puff["y"])
+                pilot.gust_jar_burst(pdir, hold_frames=22, owner_hint=cur_owner)
             gust_cooldown = 4
             if "gust_jar_puffs" not in milestones_seen:
                 milestones_seen.add("gust_jar_puffs")
-                ctx.milestone("boss_gust_jar_puffs", "Gust Jar stripping cloud armor with SP-4 intact")
+                ctx.milestone("boss_gust_jar_puffs", "Gust Jar stripping face clouds with SP-4 intact")
             if "after_gust_jar" not in report["palette_check"]:
                 report["palette_check"]["after_gust_jar"] = read_obj_pal_cf(ctx.s)
             continue
 
-        # Comfort-zone movement (deadzone=14 on Mother, 10 on Gale/Pad) + smooth 6..12f holds
+        # Comfort-zone movement (deadzone=14 on Mother, 10 on Gale/Pad) + smooth 6..14f holds
         move_btn = pilot.comfort_center_step(m)
         if move_btn:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
             pos = _carrier_center(m, m["ride"])
             dist = int(math.hypot(pos[0] - lx, pos[1] - ly)) if pos else 16
-            hold = min(14, max(6, dist // 2))
-            pilot.move_hold(move_btn, hold)
+            pilot.move_hold(move_btn, min(14, max(6, dist // 2)))
         else:
-            # Face other Manta cleanly to guard incoming orbs, then hold steady 8..10f
-            other_x, other_y = (m["gx"], m["gy"]) if m["ride"] == 1 else (m["mx"], m["my"])
+            # Watch the active caster (Mother when off her back, Gale when riding Mother)
+            tgt_x, tgt_y = (m["gx"], m["gy"]) if m["ride"] == 1 else (m["mx"], m["my"])
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-            want_dir = _dir_toward(lx, ly, other_x, other_y)
+            want_dir = _dir_toward(lx, ly, tgt_x, tgt_y)
             if (ctx.s.last["dir"] & 0x06) != BUTTON_TO_DIR[want_dir]:
                 pilot.face_dir(want_dir, hold=4)
             ctx.step("", 8, step_size=2)
@@ -2116,9 +2120,9 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
 
     # --- Stage 2B: Gale Solo Storm (Stall-Free Proactive Fight + Natural Bank Slide & Throw-Off) ---
     ctx.s.phase = "boss_storm_gale_solo"
-    log("Act 2B: Storm Gale Solo — Stall-free proactive combat, Cape glides, Gust Jar, Mirror Light, natural bank slide & throw")
+    log("Act 2B: Storm Gale Solo — Stall-free proactive combat, Cape glides, Gust Jar, Mirror Light -> Stagger -> Sword finish")
 
-    storm_gale_budget = 1400
+    storm_gale_budget = 1500
     gale_slide_escape_done = False
     gale_throw_showcase_done = False
     gust_cooldown = 0
@@ -2150,10 +2154,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         gale_slide_rem = (m["bank_slide"] & 0x3F) if (m["bank_slide"] & 0x40) == 0 else 0
         if m["ride"] == 2 and gale_slide_rem > 0:
             if not gale_slide_escape_done:
-                if (
-                    pilot.bank_ready_at is not None
-                    and pilot.now_f() >= pilot.bank_ready_at
-                ):
+                if pilot.bank_ready_at is not None and pilot.now_f() >= pilot.bank_ready_at:
                     if "gale_bank_slide" not in milestones_seen:
                         milestones_seen.add("gale_bank_slide")
                         ctx.milestone("boss_gale_bank_slide_warning", "Gale banking toward Cloud Pad with chevron and slide")
@@ -2172,17 +2173,15 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 ctx.step("", 4, step_size=2)
                 continue
             elif not gale_throw_showcase_done:
-                # 2nd bank cue: Link keeps fighting on Gale's back (Gust Jar / sword exchange) and naturally gets tossed!
+                # 2nd bank cue: Link stays actively vacuuming/tracking on Gale's back and gets naturally tossed toward the Pad!
                 puff = _find_active_puff(ctx, m, 1)
                 if puff is not None and gust_cooldown == 0:
                     lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
                     pilot.gust_jar_burst(_dir_toward(lx, ly, puff["x"], puff["y"]), hold_frames=16, owner_hint=1)
                     gust_cooldown = 4
-                elif m["pm1"] == 0 and m["hp1"] > 1:
-                    pilot.try_bare_core_slash(1)
                 else:
                     lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-                    pilot.face_dir(_dir_toward(lx, ly, m["gx"], m["gy"]), hold=4)
+                    pilot.face_dir(_dir_toward(lx, ly, m["gx"], m["gy"] - 10), hold=4)
                     ctx.step("", 4, step_size=2)
                 m_after = read_manta_state(ctx.s)
                 if (m_after["bank_throw"] & 0x7F) > 0:
@@ -2203,7 +2202,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             milestones_seen.add("storm_gale_pad")
             ctx.milestone("boss_storm_gale_cloud_pad", "Storm Gale solo from 4x2 drifting Cloud Pad")
 
-        # 2. Always punish staggered Gale immediately (ZERO artificial stall!)
+        # 2. Always punish staggered Gale immediately (Mirror-stagger-only sword rule, ZERO stall!)
         if m["st1"] == 2:
             pilot.punish_staggered(1, max_hits=2)
             continue
@@ -2224,7 +2223,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         if pilot.handle_mirror_light_and_orbs(m, preferred_target=1):
             continue
 
-        # 5. Strip Gale puffs or inhale nearby Mini Gyorgs with Gust Jar
+        # 5. Strip Gale front-head puffs or inhale nearby Mini Gyorgs with Gust Jar
         if m["pm1"] != 0 and gust_cooldown == 0:
             puff = _find_active_puff(ctx, m, 1)
             if puff is not None:
@@ -2241,14 +2240,21 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 gust_cooldown = 8
                 continue
 
-        # 6. Proactive bare-core sword exchange on Gale when riding bare Gale!
-        if m["ride"] == 2 and m["pm1"] == 0 and m["st1"] in (0, 1) and m["flash1"] == 0:
-            # Keep last 1 HP exciting (allow throw or finish cleanly)
-            if m["hp1"] >= 2 or gale_throw_showcase_done:
-                if pilot.try_bare_core_slash(1):
-                    continue
+        # 6. Once bare Gale is ready to reflect-stagger, return cleanly to Cloud Pad if riding Gale (unless waiting for 2nd bank throw)
+        if (
+            m["ride"] == 2
+            and m["pm1"] == 0
+            and gale_slide_escape_done
+            and gale_throw_showcase_done
+            and m["pad_state"] == 0
+            and board_cooldown == 0
+        ):
+            if pilot.cape_glide_to(3, label="gale_to_pad_for_reflect", max_dist=112):
+                report["cape_glides"] += 1
+                board_cooldown = 16
+                continue
 
-        # 7. Proactively board Gale via Roc's Cape to fight her puffs / engage directly (also naturally triggers slide/throw!)
+        # 7. Proactively board Gale via Roc's Cape to strip puffs or engage until bank slide & throw-off naturally happen
         if (
             m["ride"] == 3
             and m["hp1"] >= 1
@@ -2293,16 +2299,18 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
     log(f"After Stage 2B: hp=[{m_gale_down['hp0']},{m_gale_down['hp1']}] withdraw={m_gale_down['withdraw']} ride={m_gale_down['ride']}")
     report["phases_reached"].append({"stage": "2B_end", "hp": [m_gale_down["hp0"], m_gale_down["hp1"]]})
 
-    # --- Stage 2C: Aggro Solo Mother (LOW Warm Gold -> Pre-HIGH Surge -> HIGH Crimson Flare -> Crash & Finish) ---
+    # --- Stage 2C: Aggro Solo Mother (LOW Face Strip -> Strip-Then-Surge -> Upper Screen Y=$4E L/C/R Perches -> Pad Reflect -> Crash & Finish) ---
     ctx.s.phase = "boss_aggro_mother"
-    log("Act 2C: Aggro Solo Mother — LOW gold, pre-HIGH surge leap, HIGH crimson flare, Pad reflect, crash & finish")
+    log("Act 2C: Aggro Solo Mother — LOW face strip -> Strip-Then-Surge -> Y=$4E L/C/R perches -> Pad reflect -> crash & finish")
 
-    aggro_budget = 1400
+    aggro_budget = 1600
     low_seen = False
     high_seen = False
     crash_seen = False
     was_high_before_stagger = False
     gust_cooldown = 0
+    board_cooldown = 0
+    high_ticks = 0
 
     for tick in range(aggro_budget):
         m = read_manta_state(ctx.s)
@@ -2312,6 +2320,8 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             break
         if gust_cooldown > 0:
             gust_cooldown -= 1
+        if board_cooldown > 0:
+            board_cooldown -= 1
 
         if m["fell"] != 0 or m["ride"] == 0:
             if (m["bank_throw"] & 0x7F) > 0 and m["fell"] == 0 and m["pad_state"] == 0:
@@ -2321,7 +2331,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx.step("", 4, step_size=4)
             continue
 
-        # Mother pre-HIGH surge warning (`bank_slide` bit 6 == 1) while riding Mother: feel slide -> leap to Pad!
+        # 1. Mother pre-HIGH surge warning (`bank_slide` bit 6 == 1) while riding Mother: feel slide -> leap back to Cloud Pad!
         mother_surge_rem = (m["bank_slide"] & 0x3F) if (m["bank_slide"] & 0x40) != 0 else 0
         if m["ride"] == 1 and mother_surge_rem > 0:
             if "mother_surge_warn" not in milestones_seen and mother_surge_rem <= 22:
@@ -2333,8 +2343,9 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 and pilot.bank_ready_at is not None
                 and pilot.now_f() >= pilot.bank_ready_at
             ):
-                if pilot.cape_glide_to(3, label="mother_surge_to_pad", max_dist=128):
+                if pilot.cape_glide_to(3, label="mother_surge_to_pad", max_dist=132):
                     report["cape_glides"] += 1
+                    board_cooldown = 20
                     continue
             ctx.step("", 4, step_size=2)
             continue
@@ -2343,40 +2354,70 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         if mother_active:
             if m["stance"] == 0 and m["st0"] == 0 and not low_seen and tick > 6:
                 low_seen = True
-                ctx.milestone("boss_aggro_mother_low", "Aggro Mother LOW gold stance spaced off Cloud Pad")
-            elif m["stance"] == 1 and m["st0"] == 0 and not high_seen:
-                high_seen = True
-                ctx.milestone("boss_aggro_mother_high", "Aggro Mother HIGH crimson flare at distant Y=$54..$5C")
+                ctx.milestone("boss_aggro_mother_low", "Aggro Mother LOW stance with face clouds off Cloud Pad")
+            elif m["stance"] == 1 and m["st0"] == 0 and (m["my"] - m["origin_y"]) <= 84:
+                high_ticks += 1
+                if not high_seen:
+                    high_seen = True
+                    ctx.milestone("boss_aggro_mother_high", "Aggro Mother HIGH crimson flare at upper sky Y=$4E")
             if m["stance"] == 1:
                 was_high_before_stagger = True
 
-        # Stagger crash handling: if HIGH already seen (or hp0 > 1), punish! If LOW at hp0==2 before HIGH, land 1 hit to cue HIGH surge
+        # 2. Stagger crash handling: punish strictly during !MState_Staggered!
         if m["st0"] == 2:
-            if high_seen:
-                if not crash_seen:
+            if high_seen or m["pm0"] == 0:
+                if high_seen and not crash_seen:
                     crash_seen = True
                     ctx.step("", 6, step_size=2)
-                    ctx.milestone("boss_aggro_stagger_crash", "Aggro Mother stagger crash from HIGH down to LOW")
-                pilot.punish_staggered(0, max_hits=2)
-                continue
-            elif m["hp0"] >= 2:
-                # 1 hit drops hp0 -> 1 cleanly, then let her recover -> surge HIGH!
-                pilot.punish_staggered(0, max_hits=1)
+                    ctx.milestone("boss_aggro_stagger_crash", "Aggro Mother stagger crash from upper sky to LOW")
+                max_h = 2 if high_seen else 1
+                pilot.punish_staggered(0, max_hits=max_h)
                 continue
 
-        # Stay on Mother only if we just dropped her to 1 HP and she's about to trigger Recover -> pre-HIGH surge!
-        waiting_for_mother_surge = (
-            not high_seen
-            and m["ride"] == 1
-            and m["hp0"] == 1
-            and (m["st0"] in (3, 4) or (m["aggro_sep"] & 0x40) != 0)
-        )
-        if m["ride"] == 1 and m["pad_state"] == 0 and m["st0"] != 2 and not waiting_for_mother_surge:
-            if pilot.cape_glide_to(3, label="aggro_mother_to_pad", max_dist=112):
+        # 3. Leap onto LOW Mother's open mid-back when she has face cloud cover -> aim Up to strip clouds -> triggers Strip-Then-Surge!
+        if (
+            m["ride"] == 3
+            and m["stance"] == 0
+            and m["pm0"] != 0
+            and m["st0"] == 0
+            and m["mpat"] in (0, 1)
+            and m["withdraw"] == 3
+            and m["ecl_tmr"] == 0
+            and m["bolt_tmr"] == 0
+            and board_cooldown == 0
+        ):
+            if pilot.cape_glide_to(1, label="aggro_pad_to_low_mother", max_dist=132):
                 report["cape_glides"] += 1
+                board_cooldown = 16
+                continue
+            board_cooldown = 8
+
+        # While riding LOW Mother with face clouds, aim Up with Gust Jar to vacuum clouds off her front face!
+        if m["ride"] == 1 and m["stance"] == 0 and m["pm0"] != 0 and gust_cooldown == 0:
+            puff = _find_active_puff(ctx, m, 0)
+            if puff is not None:
+                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                if abs(m["mx"] - lx) > 16 or ly < m["my"] - 6 or ly > m["my"] + 18:
+                    pilot.move_hold(_diag_toward(lx, ly, m["mx"], m["my"] + 4), 8)
+                    lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                pdir = _dir_toward(lx, ly, puff["x"], puff["y"])
+                pilot.gust_jar_burst(pdir if puff["y"] < ly else "Up", hold_frames=22, owner_hint=0)
+                gust_cooldown = 4
                 continue
 
-        # Hop lightning strikes cleanly
+        # Once bare on LOW Mother (waiting for Strip-Then-Surge <= 32f), wait briefly for surge slide or hop back to Pad if already HIGH
+        if m["ride"] == 1 and m["pad_state"] == 0 and m["st0"] != 2:
+            if m["stance"] == 1 or m["pm0"] != 0:
+                if pilot.cape_glide_to(3, label="aggro_mother_to_pad", max_dist=124):
+                    report["cape_glides"] += 1
+                    board_cooldown = 16
+                    continue
+            elif m["pm0"] == 0 and m["stance"] == 0 and (m["stance_tmr"] > 48 or m["st0"] == 0):
+                # Strip-Then-Surge clamps StanceTmr <= 32 -> wait calmly 6f for surge slide!
+                ctx.step("", 6, step_size=2)
+                continue
+
+        # 4. Hop lightning strikes cleanly
         if (
             0 < m["bolt_tmr"] <= 13
             and pilot.bolt_ready_at is not None
@@ -2388,24 +2429,31 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx._active_combat_action_flag = False
             continue
 
-        # Reflect HIGH Mirror Light / orbs from the Cloud Pad
-        if high_seen or m["hp0"] >= 2 or m["stance"] == 1:
+        # 5. In HIGH stance, showcase L/C/R perch cycling (high_x_span >= 44) before landing the crashing reflect!
+        high_x_span = ctx.v6_audit.get("mother_aggro_high_x_span", 0)
+        wait_for_perch_shift = (
+            m["stance"] == 1
+            and high_seen
+            and high_x_span < 44
+            and high_ticks < 200
+            and m["ecl_tmr"] == 0
+            and m["shield_chg"] == 0
+        )
+        if wait_for_perch_shift:
+            orb = _find_incoming_orb(ctx, m)
+            if orb is not None:
+                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                dodge_x = "Left" if lx >= m["pad_x"] else "Right"
+                pilot.move_hold(dodge_x, 8)
+                continue
+        elif high_seen or m["stance"] == 1 or (m["pm0"] == 0 and m["ride"] == 3):
             if pilot.handle_mirror_light_and_orbs(m, preferred_target=0):
                 if m["stance"] == 1 and m["ride"] == 3 and "aggro_high_pad_reflect" not in milestones_seen and m["shield_chg"] > 0:
                     milestones_seen.add("aggro_high_pad_reflect")
                     ctx.milestone("boss_aggro_high_pad_reflect", "Link reflecting HIGH Mother blast from 4x2 Cloud Pad")
                 continue
 
-        # Strip Mother's puffs with Gust Jar when LOW and within reach
-        if m["pm0"] != 0 and m["stance"] == 0 and gust_cooldown == 0:
-            puff = _find_active_puff(ctx, m, 0)
-            if puff is not None:
-                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-                if abs(puff["x"] - lx) + abs(puff["y"] - ly) <= 104:
-                    pilot.gust_jar_burst(_dir_toward(lx, ly, puff["x"], puff["y"]), hold_frames=20, owner_hint=0)
-                    gust_cooldown = 6
-                    continue
-
+        # 6. Comfort-zone movement + steady watch toward Mother
         move_btn = pilot.comfort_center_step(m)
         if move_btn:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
@@ -2848,21 +2896,21 @@ def build_r6_mechanics_and_feel_strip(
         seen_vf.add(vf)
         wanted.append((tag, int(vf)))
 
-    # Row 1: 3/3 -> Cloud Deflect Cue -> 2/3 -> 1/3 -> Shatter -> Bare Open Dorsal Eye
-    _add("3/3 Cloud Dome", _pick(v6_audit.get("dome_3_vfs", []), 0)
+    # Row 1: 3/3 Face Dome -> Cloud Deflect Cue -> 2/3 -> 1/3 -> Shatter -> Bare Glowing Front Face
+    _add("3/3 Face Dome", _pick(v6_audit.get("dome_3_vfs", []), 0)
          or _first_vf(r96_rows, lambda r: r.get("phase") == "boss_calm_phase" and r["wram"].get("manta_pm0") == 7))
     _add("Cloud Deflect Cue", _pick(v6_audit.get("armored_cloud_tink_vfs", []), 0))
-    _add("2/3 Cloud Dome", _pick(v6_audit.get("dome_2_vfs", []), 0)
+    _add("2/3 Face Dome", _pick(v6_audit.get("dome_2_vfs", []), 0)
          or _first_vf(r96_rows, lambda r: r["wram"].get("manta_pm0") in (3, 5, 6)))
-    _add("1/3 Cloud Dome", _pick(v6_audit.get("dome_1_vfs", []), 0)
+    _add("1/3 Face Dome", _pick(v6_audit.get("dome_1_vfs", []), 0)
          or _first_vf(r96_rows, lambda r: r["wram"].get("manta_pm0") in (1, 2, 4)))
-    _add("Shield Shatter!", _pick(v6_audit.get("shield_break_vfs", []), 0))
-    _add("Bare Dorsal Eye", _pick(v6_audit.get("bare_mother_eye_vfs", []), 0)
+    _add("Face Shield Shatter", _pick(v6_audit.get("shield_break_vfs", []), 0))
+    _add("Bare Glowing Face", _pick(v6_audit.get("bare_mother_eye_vfs", []), 0)
          or _first_vf(r96_rows, lambda r: r["wram"].get("manta_pm0") == 0 and r["wram"].get("manta_st0") in (0, 1) and r["wram"].get("manta_flash0", 0) == 0))
 
-    # Row 2: Direct Bare Hit, Gale Bare Core, Stagger Reticle, Clean Pad Descent Behind Link, Touchdown, 4x2 Pad
-    _add("Direct Bare Hit", _pick(v6_audit.get("bare_core_hit_vfs", []), 0))
-    _add("Gale Bare Core", _pick(v6_audit.get("bare_gale_core_vfs", []), 0)
+    # Row 2: Stagger Punish, Gale Bare Core, Stagger Reticle, Clean Pad Descent Behind Link, Touchdown, 4x2 Pad
+    _add("Stagger Sword Hit", _pick(v6_audit.get("stagger_sword_hit_vfs", []), 0))
+    _add("Gale Bare Face", _pick(v6_audit.get("bare_gale_core_vfs", []), 0)
          or _first_vf(r96_rows, lambda r: r["wram"].get("manta_pm1") == 0 and r["wram"].get("manta_st1") in (0, 1)))
     _add("Stagger Reticle", _pick(v4_events.get("stagger_mother_vfs", []), 1)
          or _pick(v4_events.get("stagger_gale_vfs", []), 1)
@@ -2877,7 +2925,7 @@ def build_r6_mechanics_and_feel_strip(
         and not (1 <= r["wram"].get("manta_bolt_tmr", 0) <= 8),
     ))
 
-    # Row 3: Gale Bank Slide + Natural Throw-Off & Solo Aggro HIGH Spacing / Pad Reflect
+    # Row 3: Gale Bank Slide + Natural Throw-Off, Strip->Surge & Upper-Sky HIGH Perches / Pad Reflect
     gale_slides = v5_audit.get("gale_bank_slide_vfs", [])
     _add("Gale Bank Cue", _pick(gale_slides, 1) or _pick(gale_slides, 0))
     _add("Slide->Pad Leap", _pick(v5_audit.get("gale_bank_escape_vfs", []), 0))
@@ -2888,7 +2936,7 @@ def build_r6_mechanics_and_feel_strip(
     else:
         _add("Gale Dive Tell", _pick(v4_events.get("gale_dive_tell_vfs", []), 0))
         _add("Storm Bolt Warn", _pick(v4_events.get("storm_bolt_warn_vfs", []), 0))
-    _add("Solo Aggro HIGH", _pick(v5_audit.get("solo_aggro_high_cast_vfs", []), 0)
+    _add("Upper Sky Y=$4E", _pick(v5_audit.get("solo_aggro_high_cast_vfs", []), 0)
          or _first_vf(r96_rows, lambda r: r.get("phase") == "boss_aggro_mother" and r["wram"].get("manta_stance") == 1))
     _add("HIGH Pad Reflect", _pick(v5_audit.get("solo_aggro_pad_reflect_vfs", []), 0)
          or _pick(v4_events.get("shield_chg_vfs", []), 0))
@@ -2970,7 +3018,7 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
         "",
         f"- **ROM SHA-256:** `{summary.get('rom_sha256', '')}`",
         f"- **Video:** `{Path(summary.get('video', '')).name}` (`{rec.get('mp4_size', '768x672')}` @ `60.099 fps`, `{tot_fr:,}` frames, `{tot_s:.2f}s`)",
-        f"- **Natural Playstyle & Round-6 Fixes:** Dense `5`-OAM 3/3 Cloud Dome (`3->2->1->shatter`), armored cloud-deflect wind-swirl cue, direct bare-core sword vulnerability & always-visible dorsal eye, Region-B Cloud Pad descent behind Link, Solo Aggro `Manta_MPosX` >= 48 px spacing, zero-blink Sanctuary Cloud Sheet `$55` upload, and stall-free human controller rhythm.",
+        f"- **Natural Playstyle & Round-6 Option-A Fixes:** Face-anchored `5`-OAM 3/3 Cloud Canopy (`dy=-22/-10`, `3->2->1->shatter`), armored cloud-deflect wind-swirl cue, Mirror-stagger-only Master Sword loop, upper-sky Solo Aggro `Y=$4E` L/C/R perches + Strip-Then-Surge, Region-B Cloud Pad descent behind Link, Solo Aggro `Manta_MPosX` >= 48 px spacing, zero-blink Sanctuary Cloud Sheet `$55` upload, and stall-free human controller rhythm.",
         "",
         "## 1. SNES CPU Lag & Hardware Budget (v3 -> v4 -> v5 -> v6)",
         "",
@@ -2989,10 +3037,11 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
         "| Metric | v3 | v4 | v5 | v6 (Measured) | Target / Notes |",
         "|---|---:|---:|---:|---:|---|",
         f"| Video Duration | `145.73s` (`8,758` f) | `131.95s` (`7,930` f) | `139.30s` (`8,372` f) | **`{tot_s:.2f}s` (`{tot_fr:,}` f)** | Stall-free natural full run |",
-        f"| `cloud_shield_3_puff_oam_max` | `3` | `3` | `3` | **`{v6.get('cloud_shield_3_puff_oam_max')}`** | `5` OAMs (3 tracked + 2 inner dome puffs) |",
+        f"| `cloud_shield_3_puff_oam_max` | `3` | `3` | `3` | **`{v6.get('cloud_shield_3_puff_oam_max')}`** | `>= 4` (`5` OAMs face-anchored `dy={v6.get('mother_puff_face_anchor_dy')}/{v6.get('gale_puff_face_anchor_dy')}`) |",
         f"| `shield_break_events` | — | — | — | **`{v6.get('shield_break_events')}`** | Radial cloud shatter (`D8Fx_BreakTmr`), 0 flash |",
         f"| `armored_cloud_tink_events` | — | — | — | **`{v6.get('armored_cloud_tink_events')}`** | Cloud-bounce wind-swirl cue on armored sword hit |",
-        f"| `bare_core_sword_hits` / `stagger_sword_hits` | `0 / -` | `0 / -` | `0 / -` | **`{v6.get('bare_core_sword_hits')} / {v6.get('stagger_sword_hits')}`** | Direct bare-core dorsal hit + stagger punishes |",
+        f"| `stagger_sword_hits` / `bare_core_sword_hits` | `0 / 0` | `— / 0` | `— / 0` | **`{v6.get('stagger_sword_hits')} / {v6.get('bare_core_sword_hits')}`** | Mirror-stagger-only Master Sword (`>= 4` stagger, `0` bare-orbit) |",
+        f"| `mother_aggro_high_min_y` / `x_span` | — | — | `84 / -` | **`{v6.get('mother_aggro_high_min_y')}` / `{v6.get('mother_aggro_high_x_span')}` px** | Upper-sky `Y=$4E` (`<=82`) + L/C/R perches (`>=40`) |",
         f"| `pad_descent_front_of_link_frames` | — | — | `>0` (Region A) | **`{v6.get('pad_descent_front_of_link_frames')}`** | `0` frames: Region-B Pad stays behind Link |",
         f"| `solo_aggro_charge_start_min_dx` | — | — | `32` px | **`{v6.get('solo_aggro_charge_start_min_dx')}` px** | `>= 44` px (`Manta_MPosX` >= 48 px spacing) |",
         f"| `sanctuary_cloud_upload_blink_frames` | `3` | `3` | `3` | **`{v6.get('sanctuary_cloud_upload_blink_frames')}`** | `0` frames during Sheet `$55` upload (`$0412 < $10`) |",
@@ -3244,6 +3293,12 @@ def main(argv: list[str] | None = None) -> int:
         ctx.flush_move_hold()
         holds = ctx.move_hold_lengths
         v6 = ctx.v6_audit
+        if v6.get("_mother_puff_dy_cnt", 0) > 0:
+            v6["mother_puff_face_anchor_dy"] = round(v6["_mother_puff_dy_sum"] / v6["_mother_puff_dy_cnt"], 2)
+        if v6.get("_gale_puff_dy_cnt", 0) > 0:
+            v6["gale_puff_face_anchor_dy"] = round(v6["_gale_puff_dy_sum"] / v6["_gale_puff_dy_cnt"], 2)
+        for priv_k in ("_mother_puff_dy_sum", "_mother_puff_dy_cnt", "_gale_puff_dy_sum", "_gale_puff_dy_cnt"):
+            v6.pop(priv_k, None)
         v6["mean_move_hold_frames"] = round(sum(holds) / max(1, len(holds)), 2) if holds else 0.0
         v6["min_move_hold_frames"] = min(holds) if holds else 0
         v6["short_nudge_holds_le2"] = sum(1 for h in holds if h <= 2)
