@@ -94,6 +94,7 @@ EXPLICIT_PROTECTED_CHARS: frozenset[int] = (
     SPIRAL_STAIR_CHARS
     | {0x0D0}
     | {0x0E6, 0x0E7, 0x0F6, 0x0F7}  # sconces/torches ($0E6..$0F7 2x2)
+    | {0x0E9, 0x0EA, 0x0F9, 0x0FA}  # 0x0FF4 FloorLight crest mat ($6A Boss Key Door / $017; must stay walkable 0x00)
     | {0x0EE, 0x0EF, 0x0FE, 0x0FF}  # checkered floor ($0EE..$0FF 2x2)
     | {0x0EC, 0x0ED, 0x0FC, 0x0FD}  # 0x0E0 floor edge ($0EC..$0FD 2x2)
 )
@@ -475,7 +476,12 @@ def audit_d1_used_slot03_chars(rom: bytes) -> set[int]:
                 n = 16 if oid >= 0x100 else gwp.span_words(oid)
             elif 0xF80 <= oid <= 0xFFF:
                 pc = gwp.OBJ_TABLE_PC + gwp.rom_word(rom, 0x8470 + (oid - 0xF80) * 2)
-                n = 16
+                if oid in (0x0FF1, 0x0FF4, 0x0FF8):
+                    n = 64  # RoomDraw_FloorLight / BigLightBeamOnFloor / GanonTriforceFloorDecor: 4x 4x4 blocks
+                elif oid == 0x0FF0:
+                    n = 48  # RoomDraw_LightBeamOnFloor: 3x 4x4 blocks
+                else:
+                    n = 16
             else:
                 continue
             ws = [gwp.rom_word(rom, pc + 2 * i) for i in range(n)]
