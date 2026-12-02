@@ -212,5 +212,10 @@ class MenuV5OverhaulTest(unittest.TestCase):
         self.assertTrue(all(0 <= v <= 5 for v in tvals))
 
 
+        # Menu_CustomGridMove UP ($F9) empty-cell fallback must scan backward (-1 / $FF),
+        # never forward (+1), so sparse Act I inventories cannot get trapped on Powder ($05).
+        self.assertIn("CMP.b #$F9 : BNE .again", SELECT)
+        self.assertIn("LDA.b #$FF : STA.b $00", SELECT)
+
 if __name__ == "__main__":
     unittest.main()

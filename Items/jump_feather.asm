@@ -27,7 +27,8 @@
 !FEATHER_FLIP_MAGIC        = $464C  ; 'FL' cold-init sentinel
 !FEATHER_FLIP_DURATION     = 29     ; $1D active somersault frames (fits $46=$20 arc)
 !FEATHER_FLIP_FRAME_COUNT  = 15     ; 3 dirs (Down 0..4, Side 5..9, Up 10..14) x 5 frames
-!FeatherJumpSpeed          = $10
+!FeatherJumpSpeed          = $17    ; Normal jump (~54 px / 3.4 tiles: clears 3-tile pits, blocks 4-tile pits)
+!FeatherDashJumpSpeed      = $1E    ; Pegasus Boots dash jump (~69 px / 4.3 tiles: clears 4-tile pits, blocks 5-tile pits)
 !FlipRoll_UploadedTag      = $7FF3BB ; shared 1-byte dedup cache: $FF=vanilla, $00-$0E=Flip, $20-$2E=FD Flip, $80-$94=Roll, $A0-$B4=FD Roll
 
 ; Fallback transient WRAM equates for standalone assembly fixtures
@@ -45,6 +46,11 @@ endif
 !FEATHER_KORL_MOUNTED = $7FF3D4
 !FEATHER_KORL_MARKER  = $7FF3E2
 !FEATHER_FD_OWNED     = $7EF468
+!FEATHER_BIND_ACTION  = $7E02B5
+!FEATHER_BIND_BUTTON  = $7E02B6
+!FEATHER_BIND_VER     = $7EF3B9
+!FEATHER_BIND_Y       = $7EF3BA
+!FEATHER_BIND_X       = $7EF3BB
 if defined("KORL_MOUNT_DEFINED")
   assert KORL_Mounted == !FEATHER_KORL_MOUNTED, "KORL_Mounted address drifted from FeatherFlip guard"
   assert KORL_Marker  == !FEATHER_KORL_MARKER,  "KORL_Marker address drifted from FeatherFlip guard"
@@ -102,54 +108,140 @@ FeatherFlip_Bank5FStart:
 LinkItem_JumpFeather:
 {
   JSL Link_ResetSwimmingState
-  LDA $46 : BNE .cant_use_it
+  LDA $46 : BEQ + : RTL : +
     if defined("ROCS_CAPE_DEFINED")
       JSL RocsCape_OnTakeoff
     endif
-    LDA #$02 : STA $5D ; set link state recoil
-    LDA #$02 : STA $4D ; set jumping state (ledge hop)
-    LDA #$20 : STA $46 ; length of the jump
-    LDA #$24 ; Height of the jump
+    ; Detect active Pegasus Boots sprint ($0372 != 0 or $5D == $11, charge timer $0374 == 0)
+    ; BEFORE overwriting $5D = #$02. Preserves normal jump when charging in place ($0374 > 0).
+    LDA.l $7E0374 : BNE .normal_takeoff
+    LDA.l $7E0372 : BNE .dash_takeoff
+    LDA.b $5D : CMP.b #$11 : BNE .normal_takeoff
+    .dash_takeoff
+      ; Clear Pegasus Boots dash latches cleanly so Link enters clean airborne recoil.
+      LDA.b #$00
+      STA.l $7E0372 : STA.l $7E036C : STA.l $7E0306
+      STA.l $7E030A : STA.l $7E030B : STA.l $7E030D : STA.l $7E02F1
+      STZ.b $5E
+      LDA.b $3B : AND.b #$7F : STA.b $3B
+      LDA.b $50 : AND.b #$FE : STA.b $50
+      LDA.b $3A : AND.b #$7F : STA.b $3A
+      ; Use held D-pad if present, else default to Link's dash facing ($2F) so A + Y/X
+      ; launches forward cleanly even when D-pad is released during a Boots sprint.
+      LDA.b $F0 : AND.b #$0F : BNE .dash_have_dir
+        PHX
+        LDA.b $2F : AND.b #$06 : LSR A : TAX
+        LDA.l Feather_FacingToDpad, X
+        PLX
+      .dash_have_dir
+      PHA                              ; 1,S = dir_mask
+      LDA.b #!FeatherDashJumpSpeed     ; A = +dash speed
+      BRA .launch_body
+    .normal_takeoff
+      ; Read held directions ($F0), not only new presses ($F4). With $F4,
+      ; holding a direction and then pressing Y gave a hop in place.
+      LDA.b $F0 : AND.b #$0F : PHA     ; 1,S = dir_mask
+      LDA.b #!FeatherJumpSpeed         ; A = +normal speed
+    .launch_body
+      PHA                              ; 1,S = +spd, 2,S = dir_mask
+      EOR.b #$FF : INC A : PHA         ; 1,S = -spd, 2,S = +spd, 3,S = dir_mask
 
-    ; Set vertical resistance
-    STA $29
-    STA $02C7
+      LDA #$02 : STA $5D ; set link state recoil
+      LDA #$02 : STA $4D ; set jumping state (ledge hop)
+      LDA #$20 : STA $46 ; length of the jump
+      LDA #$24 ; Height of the jump
 
-    ; Set Links direction to right(?)
-    LDA #$08 : STA $0340 : STA $67
+      ; Set vertical resistance
+      STA $29
+      STA $02C7
 
-    ; Reset Link movement offsets and leftover recoil speed
-    STZ $31 : STZ $30
-    STZ $27 : STZ $28
+      ; Set Links direction to right(?)
+      LDA #$08 : STA $0340 : STA $67
 
-    ; Read held directions ($F0), not only new presses ($F4). With $F4,
-    ; holding a direction and then pressing Y gave a hop in place.
-    LDA $F0 : AND #$08 : BEQ .no_up
-      LDA.b #-!FeatherJumpSpeed
-      STA $27 ; Vertical recoil
-    .no_up
-    LDA $F0 : AND #$04 : BEQ .no_down
-      LDA.b #!FeatherJumpSpeed
-      STA $27
-    .no_down
-    LDA $F0 : AND #$02 : BEQ .no_left
-      LDA.b #-!FeatherJumpSpeed
-      STA $28 ; Horizontal recoil
-    .no_left
-    LDA $F0 : AND #$01 : BEQ .no_right
-      LDA.b #!FeatherJumpSpeed
-      STA $28
-    .no_right
+      ; Reset Link movement offsets and leftover recoil speed
+      STZ $31 : STZ $30
+      STZ $27 : STZ $28
 
-    ; Arm Minish Cap somersault flip (16-bit MC Link only; GBC/Masks/Mounts bypass!)
-    JSR FeatherFlip_Start
+      LDA 3, S : AND.b #$08 : BEQ .no_up
+        LDA 1, S : STA.b $27 ; Vertical recoil (Up)
+      .no_up
+      LDA 3, S : AND.b #$04 : BEQ .no_down
+        LDA 2, S : STA.b $27 ; Vertical recoil (Down)
+      .no_down
+      LDA 3, S : AND.b #$02 : BEQ .no_left
+        LDA 1, S : STA.b $28 ; Horizontal recoil (Left)
+      .no_left
+      LDA 3, S : AND.b #$01 : BEQ .no_right
+        LDA 2, S : STA.b $28 ; Horizontal recoil (Right)
+      .no_right
+      PLA : PLA : PLA
+
+      ; Arm Minish Cap somersault flip (16-bit MC Link only; GBC/Masks/Mounts bypass!)
+      JSR FeatherFlip_Start
 if defined("MINECART_WAVE2_BANK6C")
-    LDA.b $35 : BEQ .no_cart_dismount
-      JSL Minecart_OnPlayerFeatherJump
-    .no_cart_dismount
+      LDA.b $35 : BEQ .no_cart_dismount
+        JSL Minecart_OnPlayerFeatherJump
+      .no_cart_dismount
 endif
   .cant_use_it
   RTL
+}
+
+; Maps ($2F >> 1) facing index (0=Up, 1=Down, 2=Left, 3=Right) to $F0 D-pad mask.
+Feather_FacingToDpad:
+  db $08, $04, $02, $01
+
+; Allows Roc's Feather / Roc's Cape launch directly out of an active Pegasus Boots sprint
+; ($5D == $11, $0372 != 0, $0374 == 0), since vanilla LinkState_Dashing skips Y-item dispatch.
+; Entry: M=8, X=any (does not rely on X width), DBR=any. Preserves X, Y, DBR; clobbers A.
+Feather_TryBootsDashJump:
+{
+  LDA.b $10
+  CMP.b #$07 : BEQ .mod_ok
+  CMP.b #$09 : BEQ .mod_ok
+  CMP.b #$0B : BEQ .mod_ok
+.ret_early
+  RTS
+.mod_ok
+  LDA.b $11 : ORA.b $6C : ORA.b $46 : BNE .ret_early
+  LDA.l $7E02E4 : ORA.l $7E0FFC : ORA.l $7E02E0 : ORA.l InCutScene : BNE .ret_early
+  ; Require active sprint (not stationary Boots charge while $0374 > 0).
+  LDA.l $7E0372 : BEQ .ret_early
+  LDA.l $7E0374 : BNE .ret_early
+  ; Require Feather/Cape owned and eligible form (Human $00, GBC $06, Farore $0A, FD $0D).
+  LDA.l $7EF34D : BEQ .ret_early
+  LDA.l $7E02B2
+  BEQ .form_ok
+  CMP.b #$06 : BEQ .form_ok
+  CMP.b #$0A : BEQ .form_ok
+  CMP.b #$0D : BNE .ret_early
+.form_ok
+  LDA.l !FEATHER_KORL_MARKER   : CMP.b #$4C : BNE .korl_ok
+  LDA.l !FEATHER_KORL_MARKER+1 : CMP.b #$4B : BNE .korl_ok
+  LDA.l !FEATHER_KORL_MOUNTED  : BNE .ret_early
+.korl_ok
+  ; Check fresh Y press ($F4 & $40) when Feather ($11) is on Y ($0202 or SavedY).
+  LDA.b $F4 : AND.b #$40 : BEQ .chk_x
+    LDA.l $7E0202 : CMP.b #$11 : BEQ .do_y
+    LDA.l !FEATHER_BIND_VER : CMP.b #$01 : BNE .chk_x
+    LDA.l !FEATHER_BIND_Y : CMP.b #$11 : BNE .chk_x
+  .do_y
+    LDA.b #$11 : STA.l !FEATHER_BIND_ACTION
+    LDA.b #$00 : STA.l !FEATHER_BIND_BUTTON
+    BRA .launch
+.chk_x
+  ; Check fresh X press ($F6 & $40) when Feather ($11) is bound to X (SavedX).
+  LDA.b $F6 : AND.b #$40 : BEQ .ret
+    LDA.l !FEATHER_BIND_VER : CMP.b #$01 : BNE .ret
+    LDA.l !FEATHER_BIND_X : CMP.b #$11 : BNE .ret
+    LDA.b #$11 : STA.l !FEATHER_BIND_ACTION
+    LDA.b #$01 : STA.l !FEATHER_BIND_BUTTON
+.launch
+  PHP : REP #$30 : PHX : PHY : SEP #$30
+  JSL LinkItem_JumpFeather
+  REP #$30 : PLY : PLX : PLP
+.ret
+  RTS
 }
 
 ; =========================================================
@@ -348,7 +440,13 @@ FeatherFlip_IsActive:
 FeatherFlip_FrameTick:
 {
   PHP : REP #$20 : PHA
+  ; Allow Roc's Feather / Cape takeoff directly out of a Pegasus Boots sprint ($5D == $11).
+  SEP #$20
+  LDA.b $5D : CMP.b #$11 : BNE .not_dash_jump
+    JSR Feather_TryBootsDashJump
+.not_dash_jump
   ; Fast idle exit before saving X/Y when initialized & inactive; tail-call RocsCape cleanly.
+  REP #$20
   LDA.l FeatherFlip_Marker : CMP.w #!FEATHER_FLIP_MAGIC : BNE .full
   SEP #$20
   LDA.l FeatherFlip_Timer : ORA.l FeatherFlip_Active : BNE .full
