@@ -443,6 +443,8 @@ class ShowcaseContext:
             "pad_descent_front_of_link_samples": [],
             "pad_descent_clean_vfs": [],
             "solo_aggro_charge_start_min_dx": None,
+            "solo_aggro_low_charge_start_min_dx": None,
+            "solo_aggro_high_charge_start_min_dist": None,
             "solo_aggro_charge_starts": [],
             "sanctuary_cloud_upload_blink_frames": 0,
             "sanctuary_cloud_upload_blink_samples": [],
@@ -736,15 +738,23 @@ class ShowcaseContext:
                                 "link_ride": m["ride"],
                             })
                             if mother_charge_start:
+                                eff_dx = min(dx_mx, dx_mpos) if dx_mpos > 0 else dx_mx
+                                dist_round = round(d_link, 1)
                                 v6["solo_aggro_charge_starts"].append({
                                     "vf": vf,
                                     "stance": m["stance"],
                                     "dx_mx": dx_mx,
                                     "dx_mpos": dx_mpos,
+                                    "dist": dist_round,
                                 })
                                 cur_min = v6["solo_aggro_charge_start_min_dx"]
-                                eff_dx = min(dx_mx, dx_mpos) if dx_mpos > 0 else dx_mx
                                 v6["solo_aggro_charge_start_min_dx"] = eff_dx if cur_min is None else min(cur_min, eff_dx)
+                                if m["stance"] == 0:
+                                    cur_low = v6["solo_aggro_low_charge_start_min_dx"]
+                                    v6["solo_aggro_low_charge_start_min_dx"] = eff_dx if cur_low is None else min(cur_low, eff_dx)
+                                else:
+                                    cur_hi = v6["solo_aggro_high_charge_start_min_dist"]
+                                    v6["solo_aggro_high_charge_start_min_dist"] = dist_round if cur_hi is None else min(cur_hi, dist_round)
                             if m["stance"] == 1 and len(v5["solo_aggro_high_cast_vfs"]) < 16:
                                 v5["solo_aggro_high_cast_vfs"].append(vf)
 
@@ -1098,7 +1108,7 @@ class ShowcaseContext:
     def _record_combat_cadence(self, button: str, actual: int) -> None:
         if self.s.phase not in COMBAT_PHASES:
             return
-        if self.s.last is not None and self.s.last.get("pit", 0) >= 2:
+        if self.s.last is not None and self.s.last.get("pit", 0) != 0:
             self.flush_move_hold()
             self._cur_idle_stall = 0
             self._cur_no_input = 0
@@ -1296,7 +1306,13 @@ def steer_to_world(ctx: ShowcaseContext, tx: int, ty: int, *, tol: int = 4, max_
             return lx, ly
         dist = max(abs(dx), abs(dy))
         if prefer_axis:
-            btn = ("Down" if dy > 0 else "Up") if abs(dy) >= abs(dx) else ("Right" if dx > 0 else "Left")
+            # Sidestep using secondary axis first on corner stall if non-negligible.
+            if abs(dy) >= abs(dx) and abs(dx) > 2:
+                btn = "Right" if dx > 0 else "Left"
+            elif abs(dx) > abs(dy) and abs(dy) > 2:
+                btn = "Down" if dy > 0 else "Up"
+            else:
+                btn = ("Down" if dy > 0 else "Up") if abs(dy) >= abs(dx) else ("Right" if dx > 0 else "Left")
         else:
             btn = _diag_toward(lx, ly, tx, ty, diag_thresh=max(4, tol))
         hold = min(12, max(6, dist // 2)) if dist >= 10 else min(4, max(2, dist))
@@ -1468,8 +1484,8 @@ def run_act1_walkup(ctx: ShowcaseContext) -> dict[str, Any]:
     report["roomA6_sw_farore"] = read_farore_sprite(ctx.s)
 
     bx_a6, by_a6 = (0xA6 & 0x0F) << 9, (0xA6 & 0xF0) << 5
-    steer_to_world(ctx, bx_a6 + 88, by_a6 + 356, tol=4, max_frames=160)
-    steer_to_world(ctx, bx_a6 + 120, by_a6 + 356, tol=4, max_frames=160)
+    steer_to_world(ctx, bx_a6 + 88, by_a6 + 344, tol=4, max_frames=160)
+    steer_to_world(ctx, bx_a6 + 120, by_a6 + 344, tol=4, max_frames=160)
     for _ in range(48):
         ctx.step("Up", 4, step_size=4)
         if ctx.s.last["submodule"] != 0 or ctx.s.last["ly"] < 256 or ctx.s.last["room"] != 0x00A6:
@@ -1662,15 +1678,31 @@ class _HumanPilot:
             return None
         return _diag_toward(lx, ly, pos[0], pos[1], diag_thresh=6)
 
+    def _wait_action_ready(self, max_frames: int = 14) -> None:
+        """Wait for sword timer ($3C), airborne recoil ($5D/$4D), or mid-hop Z to settle before fresh B/X/Y press."""
+        for _ in range(max_frames):
+            sw = self.ctx.s.r8(0x7E003C)
+            st5d = self.ctx.s.r8(ADDR_LINK_STATE)
+            st4d = self.ctx.s.r8(0x7E004D)
+            z = self.ctx.s.last["z"]
+            if sw == 0 and st5d == 0 and st4d == 0 and z in (0, 255):
+                return
+            self.ctx.step("", 1, step_size=1)
+
     def swing_sword(self, *, follow_frames: int = 10) -> None:
-        """Natural human sword cadence: B held 4f + 8..12f follow-through (1f telemetry on hit frames)."""
+        """Natural human sword cadence: wait idle, B held 4f + follow-through until $3C clears (1f telemetry on hit frames)."""
         self.ctx._active_combat_action_flag = True
         try:
+            self._wait_action_ready(max_frames=14)
             self.ctx.step("B", 4, step_size=1, force_telemetry=True)
             first = min(6, follow_frames)
             self.ctx.step("", first, step_size=1, force_telemetry=True)
             if follow_frames > first:
                 self.ctx.step("", follow_frames - first, step_size=2)
+            for _ in range(8):
+                if self.ctx.s.r8(0x7E003C) == 0:
+                    break
+                self.ctx.step("", 1, step_size=1)
         finally:
             self.ctx._active_combat_action_flag = False
 
@@ -1680,6 +1712,8 @@ class _HumanPilot:
             self.report["gust_dirs_tested"].append(direction)
         self.ctx._active_combat_action_flag = True
         try:
+            if (self.ctx.s.r8(ADDR_MANTA_BASE + 0xFE) & 0x7F) == 0:
+                self._wait_action_ready(max_frames=10)
             self.face_dir(direction, hold=4)
             m_now = read_manta_state(self.ctx.s)
             near_break = (
@@ -1694,6 +1728,17 @@ class _HumanPilot:
                 chunk = min(step_sz, hold_frames - spent)
                 self.ctx.step("Y", chunk, step_size=chunk, force_telemetry=near_break)
                 spent += chunk
+                if (
+                    spent >= 10
+                    and self.ctx.s.phase == "boss_calm_phase"
+                    and "gust_jar_puffs" not in self.milestones_seen
+                ):
+                    m_pull = read_manta_state(self.ctx.s)
+                    if m_pull["pm0"] != 0:
+                        self.milestones_seen.add("gust_jar_puffs")
+                        self.ctx.milestone("boss_gust_jar_puffs", "Gust Jar stripping face clouds with SP-4 intact")
+                        if "after_gust_jar" not in self.report["palette_check"]:
+                            self.report["palette_check"]["after_gust_jar"] = read_obj_pal_cf(self.ctx.s)
                 if (self.ctx.s.r8(ADDR_MANTA_BASE + 0xFE) & 0x7F) != 0:
                     return
             for _ in range(28):
@@ -1710,10 +1755,10 @@ class _HumanPilot:
         target_ride: int,
         *,
         label: str,
-        max_frames: int = 76,
+        max_frames: int = 62,
         max_dist: int | None = None,
     ) -> bool:
-        """Roc's Cape leap with smooth 4..8f steering holds & 1f telemetry for Pad-descent OAM proof."""
+        """Roc's Cape leap with carrier-edge pre-approach, velocity-lead steering & clean drop-in touchdown."""
         m = read_manta_state(self.ctx.s)
         pos = _carrier_center(m, target_ride)
         if pos is None:
@@ -1730,13 +1775,53 @@ class _HumanPilot:
         steer_y = 0
         hold_rem = 0
         cur_combo = ""
+        prev_pos = pos
+        vel_x = 0.0
+        vel_y = 0.0
 
         try:
+            if start_ride != 0:
+                self._wait_action_ready(max_frames=12)
+                m = read_manta_state(self.ctx.s)
+                pos = _carrier_center(m, target_ride)
+                if pos is None:
+                    return False
+                lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
+                # Step cleanly toward the near edge of current carrier before jumping when far away.
+                if start_ride != target_ride and (abs(pos[0] - lx) > 34 or abs(pos[1] - ly) > 24):
+                    cur_c = _carrier_center(m, start_ride)
+                    if cur_c is not None:
+                        edge_x = cur_c[0] + (18 if pos[0] > cur_c[0] + 10 else (-18 if pos[0] < cur_c[0] - 10 else 0))
+                        edge_y = cur_c[1] + (8 if pos[1] > cur_c[1] + 10 else (-8 if pos[1] < cur_c[1] - 10 else 0))
+                        if abs(edge_x - lx) > 8 or abs(edge_y - ly) > 6:
+                            self.move_hold(_diag_toward(lx, ly, edge_x, edge_y), 7)
+                            m = read_manta_state(self.ctx.s)
+                            pos = _carrier_center(m, target_ride)
+                            if pos is None:
+                                return False
+                            if max_dist is not None:
+                                lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
+                                if (abs(pos[0] - lx) + abs(pos[1] - ly)) > max_dist:
+                                    return False
+                            lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
+                prev_pos = pos
             self.face_dir(_dir_toward(lx, ly, pos[0], pos[1]), hold=3)
             for f in range(max_frames):
                 m = read_manta_state(self.ctx.s)
                 pos = _carrier_center(m, target_ride)
+                if pos is not None:
+                    vel_x = 0.6 * vel_x + 0.4 * (pos[0] - prev_pos[0])
+                    vel_y = 0.6 * vel_y + 0.4 * (pos[1] - prev_pos[1])
+                    prev_pos = pos
                 if m["ride"] == target_ride and f >= 6:
+                    # Wait briefly for airborne Z/$5D to settle cleanly on target deck (so immediate B/Y never gets eaten).
+                    for _ in range(8):
+                        m_settle = read_manta_state(self.ctx.s)
+                        if m_settle["ride"] != target_ride:
+                            break
+                        if self.ctx.s.last["z"] in (0, 255) and self.ctx.s.r8(ADDR_LINK_STATE) == 0:
+                            break
+                        self.ctx.step("", 1, step_size=1, force_telemetry=True)
                     landed = True
                     if start_ride == 2 and target_ride == 3:
                         vf_land = self.ctx._video_frame()
@@ -1749,16 +1834,24 @@ class _HumanPilot:
                 if hold_rem <= 0 or pos is None:
                     if pos is not None:
                         lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
-                        dx, dy = pos[0] - lx, pos[1] - ly
-                        # Hysteresis prevents 1-frame left/right flutter mid-glide
-                        if steer_x == 0:
-                            steer_x = 1 if dx > 8 else (-1 if dx < -8 else 0)
-                        elif abs(dx) < 3 or (steer_x > 0 and dx < -4) or (steer_x < 0 and dx > 4):
-                            steer_x = 1 if dx > 6 else (-1 if dx < -6 else 0)
-                        if steer_y == 0:
-                            steer_y = 1 if dy > 8 else (-1 if dy < -8 else 0)
-                        elif abs(dy) < 3 or (steer_y > 0 and dy < -4) or (steer_y < 0 and dy > 4):
-                            steer_y = 1 if dy > 6 else (-1 if dy < -6 else 0)
+                        raw_dx, raw_dy = pos[0] - lx, pos[1] - ly
+                        dist_raw = abs(raw_dx) + abs(raw_dy)
+                        if dist_raw > 26 and f < 34:
+                            lead = min(7.0, dist_raw / 12.0)
+                            aim_x = pos[0] + int(round(vel_x * lead))
+                            aim_y = pos[1] + int(round(vel_y * lead))
+                        else:
+                            aim_x, aim_y = pos[0], pos[1]
+                        dx, dy = aim_x - lx, aim_y - ly
+                        # Hysteresis with neutral drop-in window inside +/-7 px so Link lands instead of overshooting
+                        if abs(dx) <= 7:
+                            steer_x = 0
+                        elif steer_x == 0 or (steer_x > 0 and dx < -4) or (steer_x < 0 and dx > 4):
+                            steer_x = 1 if dx > 7 else -1
+                        if abs(dy) <= 6:
+                            steer_y = 0
+                        elif steer_y == 0 or (steer_y > 0 and dy < -4) or (steer_y < 0 and dy > 4):
+                            steer_y = 1 if dy > 6 else -1
 
                         steer_parts: list[str] = []
                         if steer_x > 0:
@@ -1770,15 +1863,15 @@ class _HumanPilot:
                         elif steer_y < 0:
                             steer_parts.append("Up")
 
-                        tol_x = 16 if target_ride == 3 else 11
+                        tol_x = 14 if target_ride == 3 else 11
                         tol_y = 10
-                        close = abs(dx) <= tol_x and abs(dy) <= tol_y
-                        if not close and gliding_frames < 52:
+                        close = abs(raw_dx) <= tol_x and abs(raw_dy) <= tol_y
+                        if (not close or gliding_frames < 10) and gliding_frames < 38:
                             steer_parts.insert(0, "X")
                         cur_combo = ",".join(steer_parts)
-                        hold_rem = 3 if (abs(dx) <= 22 and abs(dy) <= 18) else 5
+                        hold_rem = 3 if dist_raw <= 26 else 5
                     else:
-                        cur_combo = "X" if gliding_frames < 24 else ""
+                        cur_combo = "X" if gliding_frames < 22 else ""
                         hold_rem = 4
 
                 if "X" in cur_combo:
@@ -1898,7 +1991,11 @@ class _HumanPilot:
         return False
 
     def punish_staggered(self, target_idx: int, *, max_hits: int = 2) -> bool:
-        """Glide onto staggered Manta if needed and land natural sword combo (`B` 4f + 10f)."""
+        """Punish staggered Manta strictly during !MState_Staggered:
+        - Mother (0): glide onto Mother's back (`ride == 1`) if needed and slash.
+        - Gale (1): if on Cloud Pad (`ride == 3`), slash from Pad edge (`Manta_GaleStaggerSpot_Long` places Gale 30 px beside Link);
+          if already on Gale (`ride == 2`), wait grounded idle and slash in place.
+        """
         m = read_manta_state(self.ctx.s)
         st = m["st0"] if target_idx == 0 else m["st1"]
         if st != 2:
@@ -1907,29 +2004,51 @@ class _HumanPilot:
             self.milestones_seen.add("stagger_reticle")
             who = "Mother" if target_idx == 0 else "Gale"
             self.ctx.milestone("boss_stagger_reticle", f"Pulsing 4-corner reticle on staggered {who}")
-        want_ride = target_idx + 1
-        if m["ride"] != want_ride:
-            self.cape_glide_to(want_ride, label=f"board_staggered_m{target_idx}")
-            m = read_manta_state(self.ctx.s)
-        if m["ride"] != want_ride:
-            return False
+
+        if target_idx == 0:
+            if m["ride"] != 1:
+                self.cape_glide_to(1, label="board_staggered_m0")
+                m = read_manta_state(self.ctx.s)
+            if m["ride"] != 1:
+                return False
+            allowed_rides = (1,)
+        else:
+            if m["ride"] == 0:
+                for _ in range(10):
+                    self.ctx.step("", 2, step_size=1)
+                    m = read_manta_state(self.ctx.s)
+                    if m["ride"] != 0:
+                        break
+            if m["ride"] == 1 and m["pad_state"] == 0:
+                self.cape_glide_to(3, label="mother_to_pad_for_gale_punish")
+                m = read_manta_state(self.ctx.s)
+            if m["ride"] not in (2, 3):
+                return False
+            allowed_rides = (m["ride"],)
 
         hits_landed = 0
-        for _ in range(12):
+        for _ in range(14):
             m = read_manta_state(self.ctx.s)
             st_now = m["st0"] if target_idx == 0 else m["st1"]
-            if st_now == 5 or m["ride"] != want_ride or hits_landed >= max_hits:
+            if st_now == 5 or m["ride"] not in allowed_rides or hits_landed >= max_hits:
                 break
             if st_now in (0, 4):
                 break
             flash = m["flash0"] if target_idx == 0 else m["flash1"]
             if st_now == 2 and flash == 0:
+                self._wait_action_ready(max_frames=14)
+                m = read_manta_state(self.ctx.s)
+                if (m["st0"] if target_idx == 0 else m["st1"]) != 2:
+                    break
                 tx, ty = (m["mx"], m["my"]) if target_idx == 0 else (m["gx"], m["gy"])
                 lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
                 if target_idx == 0 and (abs(tx - lx) > 18 or abs(ty - ly) > 18):
                     self.move_hold(_diag_toward(lx, ly, tx, ty), 6)
                     lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
-                self.face_dir(_dir_toward(lx, ly, tx, ty), hold=3)
+                elif target_idx == 1 and m["ride"] == 3 and abs(tx - lx) > 36:
+                    self.move_hold("Right" if tx > lx else "Left", 6)
+                    lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
+                self.face_dir(_dir_toward(lx, ly, tx, ty), hold=2)
                 hp_before = m["hp0"] if target_idx == 0 else m["hp1"]
                 self.swing_sword(follow_frames=10)
                 m_after = read_manta_state(self.ctx.s)
@@ -2054,14 +2173,18 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         # When Mother is bare on her back (`pm0 == 0`), capture her bare glowing face & leap to Pad/Gale so SHE fires orbs/light to stagger!
         if m["ride"] == 1 and m["pm0"] == 0 and m["st0"] in (0, 1):
             if "bare_eye" not in milestones_seen and m["flash0"] == 0:
-                milestones_seen.add("bare_eye")
-                ctx.milestone("boss_bare_dorsal_eye", "Mother bare glowing front face uncovered for Mirror stagger")
+                if read_d8fx_state(ctx.s)["break_tmr"] > 0:
+                    ctx.step("", 4, step_size=2)
+                    m = read_manta_state(ctx.s)
+                if m["pm0"] == 0 and m["flash0"] == 0:
+                    milestones_seen.add("bare_eye")
+                    ctx.milestone("boss_bare_dorsal_eye", "Mother bare glowing front face uncovered for Mirror stagger")
             if board_cooldown == 0:
                 lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
                 dp = abs(m["pad_x"] - lx) + abs((m["pad_y"] - 10) - ly) if m["pad_state"] == 0 else 999
                 dg = abs(m["gx"] - lx) + abs(m["gy"] - ly) if m["hp1"] > 0 else 999
-                tgt_r = 3 if (m["pad_state"] == 0 and dp <= 128) else (2 if dg <= 120 else 3)
-                if pilot.cape_glide_to(tgt_r, label="calm_bare_mother_to_vantage", max_dist=132):
+                tgt_r = 3 if (m["pad_state"] == 0 and dp <= dg + 16 and dp <= 104) else (2 if dg <= 100 else 3)
+                if min(dp, dg) <= 104 and pilot.cape_glide_to(tgt_r, label="calm_bare_mother_to_vantage", max_dist=104):
                     report["cape_glides"] += 1
                     board_cooldown = 20
                     continue
@@ -2069,9 +2192,9 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
 
         # If on Pad/Gale while Mother has regrown clouds (pm0 != 0) and is active, leap back onto Mother's open mid-back to vacuum her face!
         if m["ride"] != 1 and m["pm0"] != 0 and m["st0"] == 0 and m["mpat"] in (0, 1) and board_cooldown == 0:
-            if pilot.cape_glide_to(1, label="calm_board_mother_for_puffs", max_dist=124):
+            if pilot.cape_glide_to(1, label="calm_board_mother_for_puffs", max_dist=108):
                 report["cape_glides"] += 1
-                board_cooldown = 16
+                board_cooldown = 18
                 continue
 
         # Strip active face puffs on current carrier: walk onto Mother's mid-back & aim Up at front face (dy ~ -22)
@@ -2110,7 +2233,11 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             want_dir = _dir_toward(lx, ly, tgt_x, tgt_y)
             if (ctx.s.last["dir"] & 0x06) != BUTTON_TO_DIR[want_dir]:
                 pilot.face_dir(want_dir, hold=4)
-            ctx.step("", 8, step_size=2)
+            if tick % 10 == 0 and m["ride"] != 0:
+                sh_btn = "Left" if ((tick // 10) % 2 == 0) else "Right"
+                pilot.move_hold(sh_btn, 6)
+            else:
+                ctx.step("", 8, step_size=2)
 
     if "after_gust_jar" not in report["palette_check"]:
         report["palette_check"]["after_gust_jar"] = read_obj_pal_cf(ctx.s)
@@ -2254,24 +2381,38 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 board_cooldown = 16
                 continue
 
-        # 7. Proactively board Gale via Roc's Cape to strip puffs or engage until bank slide & throw-off naturally happen
+        # 7. Proactively board Gale via Roc's Cape only when Gale is within clean glide range & not diving
+        want_gale_board = (m["pm1"] != 0 or not gale_slide_escape_done or not gale_throw_showcase_done)
         if (
             m["ride"] == 3
             and m["hp1"] >= 1
             and m["st1"] == 0
             and m["gale_flip"] == 0
+            and m["dive_t"] == 0
             and m["bank_throw"] == 0
+            and (m["bank_slide"] & 0x3F) == 0
             and m["ecl_tmr"] == 0
             and m["bolt_tmr"] == 0
             and board_cooldown == 0
-            and (m["pm1"] != 0 or not gale_slide_escape_done or not gale_throw_showcase_done)
+            and want_gale_board
         ):
-            lbl = "pad_to_gale_slide" if not gale_slide_escape_done else "pad_to_gale_combat"
-            if pilot.cape_glide_to(2, label=lbl, max_dist=112):
-                report["cape_glides"] += 1
+            lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+            gdx = abs(m["gx"] - lx)
+            gdy = abs(m["gy"] - ly)
+            if gdx <= 68 and gdy <= 42 and (gdx + gdy) <= 88:
+                lbl = "pad_to_gale_slide" if not gale_slide_escape_done else "pad_to_gale_combat"
+                if pilot.cape_glide_to(2, label=lbl, max_dist=96):
+                    report["cape_glides"] += 1
+                    board_cooldown = 22
+                    continue
                 board_cooldown = 16
-                continue
-            board_cooldown = 10
+            else:
+                # Edge smoothly toward Gale's side of the 4x2 Cloud Pad while waiting for her orbit pass
+                edge_x = m["pad_x"] + (18 if m["gx"] > m["pad_x"] + 12 else (-18 if m["gx"] < m["pad_x"] - 12 else 0))
+                edge_y = (m["pad_y"] - 10) + (4 if m["gy"] > m["pad_y"] else (-4 if m["gy"] < m["pad_y"] - 20 else 0))
+                if abs(edge_x - lx) > 8 or abs(edge_y - ly) > 6:
+                    pilot.move_hold(_diag_toward(lx, ly, edge_x, edge_y), 7)
+                    continue
 
         # 8. Comfort-zone movement + steady watch toward Gale
         move_btn = pilot.comfort_center_step(m)
@@ -2285,7 +2426,11 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             want_dir = _dir_toward(lx, ly, m["gx"], m["gy"])
             if (ctx.s.last["dir"] & 0x06) != BUTTON_TO_DIR[want_dir]:
                 pilot.face_dir(want_dir, hold=4)
-            ctx.step("", 8, step_size=2)
+            if tick % 10 == 0 and m["ride"] != 0:
+                sh_btn = "Left" if ((tick // 10) % 2 == 0) else "Right"
+                pilot.move_hold(sh_btn, 6)
+            else:
+                ctx.step("", 8, step_size=2)
 
     m_gale_down = read_manta_state(ctx.s)
     if m_gale_down["hp1"] == 0:
@@ -2405,12 +2550,12 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 gust_cooldown = 4
                 continue
 
-        # Once bare on LOW Mother (waiting for Strip-Then-Surge <= 32f), wait briefly for surge slide or hop back to Pad if already HIGH
+        # Once bare on LOW Mother (waiting for Strip-Then-Surge <= 32f), wait calmly for surge slide; return to Pad only on HIGH/withdraw
         if m["ride"] == 1 and m["pad_state"] == 0 and m["st0"] != 2:
-            if m["stance"] == 1 or m["pm0"] != 0:
-                if pilot.cape_glide_to(3, label="aggro_mother_to_pad", max_dist=124):
+            if m["stance"] == 1 or m["withdraw"] != 3:
+                if pilot.cape_glide_to(3, label="aggro_mother_to_pad", max_dist=116):
                     report["cape_glides"] += 1
-                    board_cooldown = 16
+                    board_cooldown = 18
                     continue
             elif m["pm0"] == 0 and m["stance"] == 0 and (m["stance_tmr"] > 48 or m["st0"] == 0):
                 # Strip-Then-Surge clamps StanceTmr <= 32 -> wait calmly 6f for surge slide!
@@ -2465,7 +2610,11 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             want_dir = _dir_toward(lx, ly, m["mx"], m["my"])
             if (ctx.s.last["dir"] & 0x06) != BUTTON_TO_DIR[want_dir]:
                 pilot.face_dir(want_dir, hold=4)
-            ctx.step("", 8, step_size=2)
+            if tick % 10 == 0 and m["ride"] != 0:
+                sh_btn = "Left" if ((tick // 10) % 2 == 0) else "Right"
+                pilot.move_hold(sh_btn, 6)
+            else:
+                ctx.step("", 8, step_size=2)
 
     ctx.flush_move_hold()
     m_end = read_manta_state(ctx.s)
@@ -2972,8 +3121,19 @@ def build_r6_mechanics_and_feel_strip(
 def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -> Path:
     """Generate `d8_fun_factor_comparison.md` (v3 -> v4 -> v5 -> v6) directly from measured telemetry."""
     rec = summary.get("record", {})
-    cpu = summary.get("cpu_profile", {}).get("summary", {})
-    by_phase = cpu.get("by_phase", {})
+    cpu_root = summary.get("cpu_profile", {})
+    cpu = cpu_root.get("summary", {})
+    by_phase = cpu_root.get("phases") or cpu.get("by_phase") or {}
+    if not by_phase and cpu_root.get("json"):
+        cp_path = Path(cpu_root["json"])
+        if cp_path.is_file():
+            try:
+                cp_data = json.loads(cp_path.read_text(encoding="utf-8"))
+                by_phase = cp_data.get("phases", {})
+                if not cpu:
+                    cpu = cp_data.get("summary", {})
+            except (OSError, ValueError):
+                pass
     pa = summary.get("pixel_audit", {}).get("summary", {})
     oam = summary.get("oam_monitor", {})
     v4 = summary.get("v4_feel_and_fx", {})
@@ -2985,7 +3145,7 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
     def _p_lag(name: str) -> tuple[int, int, str]:
         d = by_phase.get(name, {})
         lf = int(d.get("lag_frames", 0))
-        fr = int(d.get("frames", 0))
+        fr = int(d.get("emu_frames", d.get("frames", 0)))
         pct = f"{(100.0 * lf / fr):.2f}%" if fr else "0.00%"
         return lf, fr, pct
 
@@ -2998,16 +3158,23 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
 
     tot_fr = int(rec.get("captured_frames", 0))
     tot_s = float(rec.get("video_seconds", 0.0))
-    tot_lag = int(cpu.get("lag_frames", 0))
-    emu_fr = max(1, int(cpu.get("total_frames", 1)))
-    tot_lag_pct = f"{(100.0 * tot_lag / emu_fr):.2f}%"
-    eff_fps = f"{60.0 * (1.0 - tot_lag / emu_fr):.2f}"
-    bk = cpu.get("bosskit", {})
+    tot_lag = int(cpu.get("total_lag_frames", cpu.get("lag_frames", 0)))
+    emu_fr = max(1, int(cpu.get("total_emu_frames", cpu.get("total_frames", 1))))
+    tot_lag_pct = f"{float(cpu.get('lag_pct', 100.0 * tot_lag / emu_fr)):.2f}%"
+    eff_fps = f"{float(cpu.get('effective_fps', 60.0 * (1.0 - tot_lag / emu_fr))):.2f}"
+    bk_legacy = cpu.get("bosskit", {})
+    bk_mean = cpu.get("bosskit_load_mean", bk_legacy.get("mean", 0))
+    bk_p95 = cpu.get("bosskit_load_p95", bk_legacy.get("p95", 0))
+    bk_max = cpu.get("bosskit_load_max", bk_legacy.get("max", 0))
+    bk_over = cpu.get("bosskit_over_soft_frames", bk_legacy.get("over_soft", 0))
+    bk_wrap = cpu.get("bosskit_wrapped_frames", bk_legacy.get("wrapped", 0))
 
     solo_hi_dist = v5.get("solo_aggro_high_min_dist_on_cast")
     solo_all_dist = v5.get("solo_aggro_min_dist_on_cast")
     by_kind = pa.get("by_kind", {})
     vclip = int(by_kind.get("viewport_clip", 0))
+    oam_ovf = int(by_kind.get("oam_overflow", 0))
+    oam_hole = int(by_kind.get("oam_hole", 0))
     banners = int(summary.get("room96_floor_banner_invariant", {}).get("banner_events", 0))
     bg_drift = int(summary.get("bgset1_invariant", {}).get("drift_count", 0))
     a4 = act3.get("a4_arrival", {})
@@ -3025,8 +3192,8 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
         "| CPU Metric / Phase | v3 (`11d3158a`) | v4 (`644196d4`) | v5 (`e92e3d67`) | v6 (`Round-6`) |",
         "|---|---:|---:|---:|---:|",
         f"| **Total Lag % (`eff. fps`)** | `5.63%` (`56.62`) | `9.46%` (`54.32`) | `6.51%` (`56.09`) | **`{tot_lag_pct}` (`{eff_fps}`)** |",
-        f"| **BossKit Load Line (mean / p95 / max)** | `173.8 / 208.0 / 242` | `178.8 / 224.0 / 253` | `168.5 / 215.0 / 254` | **`{bk.get('mean', 0)} / {bk.get('p95', 0)} / {bk.get('max', 0)}`** |",
-        f"| **BossKit Over-Soft (>205) / Wrapped** | `429 / 0` | `1,346 / 0` | `632 / 0` | **`{bk.get('over_soft', 0)} / {bk.get('wrapped', 0)}`** |",
+        f"| **BossKit Load Line (mean / p95 / max)** | `173.8 / 208.0 / 242` | `178.8 / 224.0 / 253` | `168.5 / 215.0 / 254` | **`{bk_mean} / {bk_p95} / {bk_max}`** |",
+        f"| **BossKit Over-Soft (>205) / Wrapped** | `429 / 0` | `1,346 / 0` | `632 / 0` | **`{bk_over} / {bk_wrap}`** |",
         f"| `boss_calm_phase` Lag % | `1.41%` (`31/2206`) | `15.37%` (`146/950`) | `2.90%` (`41/1412`) | **`{c_pct}` (`{c_lf}/{c_fr}`)** |",
         f"| `boss_storm_gale_solo` Lag % | `1.44%` (`24/1662`) | `6.99%` (`109/1559`) | `1.35%` (`26/1925`) | **`{s_pct}` (`{s_lf}/{s_fr}`)** |",
         f"| `boss_aggro_mother` Lag % | `1.79%` (`12/669`) | `5.22%` (`63/1206`) | `5.43%` (`45/828`) | **`{a_pct}` (`{a_lf}/{a_fr}`)** |",
@@ -3043,7 +3210,7 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
         f"| `stagger_sword_hits` / `bare_core_sword_hits` | `0 / 0` | `— / 0` | `— / 0` | **`{v6.get('stagger_sword_hits')} / {v6.get('bare_core_sword_hits')}`** | Mirror-stagger-only Master Sword (`>= 4` stagger, `0` bare-orbit) |",
         f"| `mother_aggro_high_min_y` / `x_span` | — | — | `84 / -` | **`{v6.get('mother_aggro_high_min_y')}` / `{v6.get('mother_aggro_high_x_span')}` px** | Upper-sky `Y=$4E` (`<=82`) + L/C/R perches (`>=40`) |",
         f"| `pad_descent_front_of_link_frames` | — | — | `>0` (Region A) | **`{v6.get('pad_descent_front_of_link_frames')}`** | `0` frames: Region-B Pad stays behind Link |",
-        f"| `solo_aggro_charge_start_min_dx` | — | — | `32` px | **`{v6.get('solo_aggro_charge_start_min_dx')}` px** | `>= 44` px (`Manta_MPosX` >= 48 px spacing) |",
+        f"| `solo_aggro_charge_start` (all / LOW dx / HIGH dist) | — | — | `32` px | **`{v6.get('solo_aggro_charge_start_min_dx')}` / `{v6.get('solo_aggro_low_charge_start_min_dx')}` px / `{v6.get('solo_aggro_high_charge_start_min_dist')}`** | LOW `dx >= 48` px; HIGH `dy >= 40` from perches |",
         f"| `sanctuary_cloud_upload_blink_frames` | `3` | `3` | `3` | **`{v6.get('sanctuary_cloud_upload_blink_frames')}`** | `0` frames during Sheet `$55` upload (`$0412 < $10`) |",
         f"| `mean_move_hold_frames` | ~2f TAS | ~2f TAS | ~2f TAS | **`{v6.get('mean_move_hold_frames')} f`** | Smooth human 6..14f directional holds |",
         f"| `max_idle_stall_frames` | — | — | ~1,150f stall | **`{v6.get('max_idle_stall_frames')} f`** | No artificial 1,150f stall (`no_input={v6.get('max_no_input_frames')}f`) |",
@@ -3054,7 +3221,7 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
         f"| `gale_bank_slide_events` / `gale_bank_throw_events` | `0 / 0` | `0 / 0` | `3 / 1` | **`{v5.get('gale_bank_slide_events')} / {v5.get('gale_bank_throw_events')}`** | Natural slide escape + mid-exchange throw recovery |",
         f"| Armored body flashes (Mother / Gale) | — | flashed | `0 / 0` | **`{v5.get('mother_flash_while_armored')} / {v5.get('gale_flash_while_armored')}`** | Bare flashes: M=`{v5.get('mother_flash_bare')}`, G=`{v5.get('gale_flash_bare')}` |",
         f"| `sp4_untouched` | `True` | `True` | `True` | **`{v5.get('sp4_untouched')}`** | Shadow & emerald/gold Gust Jar 100% intact |",
-        f"| `pixel_audit` `viewport_clip` / `1F-B1` / `bgset1` | `2 / 1 / 0` | `0 / 0 / 0` | `0 / 0 / 0` | **`{vclip} / {banners} / {bg_drift}`** | Zero clipping, banners, or BGSET1 drift |",
+        f"| `pixel_audit` `clip / ovf / hole / 1F-B1 / bgset1` | `2 / 0 / 0 / 1 / 0` | `0 / 0 / 0 / 0 / 0` | `0 / 0 / 0 / 0 / 0` | **`{vclip} / {oam_ovf} / {oam_hole} / {banners} / {bg_drift}`** | Zero clipping, OAM ovf/hole, banners, or BGSET1 drift |",
         f"| `oam_monitor` (`issues / max_vis / line_spr / slv`) | `1 / 31` | `0 / 34 / 18 / 26` | `0 / 35 / 18 / 28` | **`{oam.get('issue_count', 0)} / {oam.get('max_visible_oam', 0)} / {oam.get('max_scanline_sprites', 0)} / {oam.get('max_scanline_slivers', 0)}`** | Zero OAM holes or overflow |",
         f"| Lyra Sea `$A4` arrival | `2.463s` | `2.429s` | `2.363s` | **`{tr.get('black_transition_seconds')}s`**, `{a4.get('stages_seen')}`, `dx={a4.get('post_release_dx')}` | KoRL mounted=`{a4.get('post_release_mounted')}` |",
         "",
@@ -3236,11 +3403,13 @@ def main(argv: list[str] | None = None) -> int:
 
         log("Writing CPU profile report...")
         cpu_json, cpu_md = session.cpu_profiler.write_reports(work)
-        cpu_summary = session.cpu_profiler.report(include_timeline=False)["summary"]
+        cpu_rep = session.cpu_profiler.report(include_timeline=False)
+        cpu_summary = cpu_rep["summary"]
         summary["cpu_profile"] = {
             "json": str(cpu_json),
             "md": str(cpu_md),
             "summary": cpu_summary,
+            "phases": cpu_rep.get("phases", {}),
         }
 
         summary["oam_monitor"] = oam_monitor.report()
