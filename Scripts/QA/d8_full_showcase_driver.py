@@ -2010,8 +2010,19 @@ class _HumanPilot:
             self.ctx.milestone("boss_stagger_reticle", f"Pulsing 4-corner reticle on staggered {who}")
 
         if target_idx == 0:
-            if m["ride"] != 1:
-                self.cape_glide_to(1, label="board_staggered_m0")
+            if m["ride"] == 0:
+                for _ in range(10):
+                    self.ctx.step("", 2, step_size=1)
+                    m = read_manta_state(self.ctx.s)
+                    if m["ride"] != 0:
+                        break
+            for _ in range(8):
+                if m["my"] - m["origin_y"] >= 118 or m["st0"] != 2:
+                    break
+                self.ctx.step("", 2, step_size=1)
+                m = read_manta_state(self.ctx.s)
+            if m["ride"] != 1 and m["st0"] == 2:
+                self.cape_glide_to(1, label="board_staggered_m0", max_dist=128)
                 m = read_manta_state(self.ctx.s)
             if m["ride"] != 1:
                 return False
@@ -2271,12 +2282,17 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             board_cooldown -= 1
 
         if m["fell"] != 0 or m["ride"] == 0:
-            if (m["bank_throw"] & 0x7F) > 0 and m["fell"] == 0 and m["pad_state"] == 0:
+            bt_rem = m["bank_throw"] & 0x7F
+            if bt_rem > 0 and m["fell"] == 0 and m["pad_state"] == 0:
                 if "gale_bank_throw" not in milestones_seen:
                     milestones_seen.add("gale_bank_throw")
                     ctx.milestone("boss_gale_bank_throw_reaction", "Gale natural throw-off launching Link toward Cloud Pad")
                 gale_throw_showcase_done = True
-                if pilot.cape_glide_to(3, label="gale_throw_recovery_to_pad", max_frames=55):
+                if bt_rem > 5:
+                    lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                    steer = _diag_toward(lx, ly, m["pad_x"], m["pad_y"] - 10, diag_thresh=8)
+                    ctx.step(steer, 2, step_size=1, force_telemetry=True)
+                elif pilot.cape_glide_to(3, label="gale_throw_recovery_to_pad", max_frames=44, max_dist=120):
                     report["cape_glides"] += 1
                 continue
             ctx.step("", 4, step_size=4)
@@ -2357,11 +2373,12 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
         if pilot.handle_mirror_light_and_orbs(m, preferred_target=1):
             continue
 
-        # 5. Strip Gale front-head puffs or inhale nearby Mini Gyorgs with Gust Jar
+        # 5. Strip Gale front-head puffs (wait once for full 3/3 5-OAM crown if currently regrowing 1/3..2/3) or inhale Mini Gyorgs
         if m["pm1"] == 7 and m["st1"] in (0, 1) and ctx.v6_audit["gale_3_puff_oam_max"] < 5:
             ctx.step("", 4, step_size=1, force_telemetry=True)
             m = read_manta_state(ctx.s)
-        if m["pm1"] != 0 and gust_cooldown == 0:
+        wait_gale_3 = (ctx.v6_audit["gale_3_puff_oam_max"] < 5 and 0 < m["pm1"] < 7 and m["hp1"] >= 2 and tick < 260)
+        if not wait_gale_3 and m["pm1"] != 0 and gust_cooldown == 0:
             puff = _find_active_puff(ctx, m, 1)
             if puff is not None:
                 lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
@@ -2479,8 +2496,13 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             board_cooldown -= 1
 
         if m["fell"] != 0 or m["ride"] == 0:
-            if (m["bank_throw"] & 0x7F) > 0 and m["fell"] == 0 and m["pad_state"] == 0:
-                if pilot.cape_glide_to(3, label="mother_surge_throw_to_pad", max_frames=55):
+            bt_rem = m["bank_throw"] & 0x7F
+            if bt_rem > 0 and m["fell"] == 0 and m["pad_state"] == 0:
+                if bt_rem > 5:
+                    lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                    steer = _diag_toward(lx, ly, m["pad_x"], m["pad_y"] - 10, diag_thresh=8)
+                    ctx.step(steer, 2, step_size=1, force_telemetry=True)
+                elif pilot.cape_glide_to(3, label="mother_surge_throw_to_pad", max_frames=44, max_dist=120):
                     report["cape_glides"] += 1
                 continue
             ctx.step("", 4, step_size=4)
@@ -2748,7 +2770,7 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
                     continue
 
         # Step 1f with force_telemetry while Sheet $55 uploads ($0412 < $10 after Crystals bit 7 sets)
-        if (crystals_7a & 0x80) != 0 and rphase == 0 and upload_done_frames < 20:
+        if (crystals_7a & 0x80) != 0 and rphase <= 1 and upload_done_frames < 24:
             if vram_0412 >= 0x10:
                 upload_done_frames += 1
             ctx.step("", 1, step_size=1, force_telemetry=True)
