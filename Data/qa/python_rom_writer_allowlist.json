@@ -72,11 +72,6 @@
       "port_target": "yaze project export"
     },
     {
-      "path": "Scripts/Generate/gen_abyss_gbc.py",
-      "reason": "Art generator: writes a patched preview ROM for Eon Abyss GBC interiors.",
-      "port_target": "yaze graphics editor + z3ed render"
-    },
-    {
       "path": "Scripts/Generate/stage_d1_enemies_and_miniboss.py",
       "reason": "One-off D1 stager; still pending on live (64 bytes differ 2026-12-02); keep until scawful decides apply-in-yaze or drop.",
       "port_target": "yaze dungeon editor / z3ed dungeon-place-sprite"

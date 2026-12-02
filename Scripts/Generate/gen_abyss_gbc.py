@@ -31,6 +31,8 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+import oracle_render
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import abyss_gbc_custom_styles as custom_styles  # noqa: E402
 import gen_wall_profiles as gw  # noqa: E402
@@ -2177,20 +2179,6 @@ def cmd_check(a: argparse.Namespace) -> int:
     return 0
 
 
-def _find_z3ed(explicit: str | None) -> Path | None:
-    if explicit:
-        p = Path(explicit)
-        return p if p.is_file() else None
-    env = os.environ.get("YAZE_Z3ED")
-    if env and Path(env).is_file():
-        return Path(env)
-    which = shutil.which("z3ed")
-    if which:
-        return Path(which)
-    cand = Path.home() / ".local/bin/z3ed"
-    return cand if cand.is_file() else None
-
-
 def _load_font(size: int):
     from PIL import ImageFont
     for candidate in (
@@ -2231,44 +2219,14 @@ def _render_sheet_strip_fallback(rom: bytes, slots: list[int], pal_words: list[i
     return img.resize((384, 384), Image.NEAREST)
 
 
-def _render_room_z3ed(z3ed: Path, rom_path: Path, room: int, out_png: Path) -> None:
+def _render_room_z3ed(z3ed: Path, rom_path: Path, room: int, out_png: Path, flags: list[str]) -> None:
     proc = subprocess.run(
-        [str(z3ed), "dungeon-render", f"--rom={rom_path}", f"--room=0x{room:03X}", f"--output={out_png}", "--format=json"],
+        [str(z3ed), "dungeon-render", f"--rom={rom_path}", f"--room=0x{room:03X}", f"--output={out_png}", "--format=json", *flags],
         capture_output=True,
         text=True,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"z3ed dungeon-render failed for 0x{room:03X}: {(proc.stderr or proc.stdout).strip()[:300]}")
-
-
-def _patch_scratch_rom(rom: bytes, room: int, pal_words: list[int], sheet_lz2: dict[int, bytes]) -> bytes:
-    """Create an in-memory scratch ROM copy with GBC sheets + palette patched for preview rendering."""
-    buf = bytearray(rom)
-    pc = 0x2D0000  # Bank $5A in unheadered 4MB LoROM
-    for s, blob in sheet_lz2.items():
-        bank = pc >> 15
-        addr = 0x8000 | (pc & 0x7FFF)
-        if addr + len(blob) > 0x10000:
-            bank += 1
-            pc = bank << 15
-            addr = 0x8000
-        buf[pc:pc + len(blob)] = blob
-        if s < st.N:
-            buf[st.pc(st.TBL_BANK) + s] = bank
-            buf[st.pc(st.TBL_HIGH) + s] = (addr >> 8) & 0xFF
-            buf[st.pc(st.TBL_LOW) + s] = addr & 0xFF
-        if st.relocated(rom) or s >= st.N:
-            buf[st.pc(st.NEW_BANK) + s] = bank
-            buf[st.pc(st.NEW_HIGH) + s] = (addr >> 8) & 0xFF
-            buf[st.pc(st.NEW_LOW) + s] = addr & 0xFF
-        pc += len(blob)
-
-    _, pid = gw.room_blockset_palette(rom, room)
-    off = gw.rom_word(rom, gw.snes_pc(gw.PAL_INDEX) + pid)
-    pal_pc = gw.snes_pc(gw.PAL_DATA) + off
-    for i, w in enumerate(pal_words):
-        struct.pack_into("<H", buf, pal_pc + 2 * i, w)
-    return bytes(buf)
 
 
 def cmd_preview_room(a: argparse.Namespace) -> int:
@@ -2305,7 +2263,19 @@ def cmd_preview_room(a: argparse.Namespace) -> int:
         for r in style["rooms"] + style["more_rooms"]:
             room_to_style[r] = (sid, style)
 
-    z3ed = None if a.no_z3ed else _find_z3ed(a.z3ed)
+    z3ed = None if a.no_z3ed else oracle_render.resolve_tool(a.z3ed or os.getenv("YAZE_Z3ED"))
+    flags = []
+    binding = None
+    if z3ed:
+        oracle_render.check_capabilities(z3ed, "dungeon-render")
+        if oracle_render.native_rom(rom_path):
+            project, _ = oracle_render.matched_project(rom_path, a.project_context)
+            flags.append(f"--project-context={project}")
+            binding = {"project": str(project), "project_sha256": oracle_render.digest(project)}
+        binding = dict(binding or {}, z3ed=str(z3ed), cli_sha256=oracle_render.digest(z3ed),
+                       rom_sha256=oracle_render.digest(rom_path))
+        if a.graphics_entrance:
+            flags.append(f"--graphics-entrance={a.graphics_entrance}")
     panel_size = a.panel_size
     sidebar_w = 340
     gap = 12
@@ -2365,12 +2335,10 @@ def cmd_preview_room(a: argparse.Namespace) -> int:
             if z3ed is not None:
                 v_png = tdir / f"v_{rid:03X}.png"
                 g_png = tdir / f"g_{rid:03X}.png"
-                _render_room_z3ed(z3ed, rom_path, rid, v_png)
+                _render_room_z3ed(z3ed, rom_path, rid, v_png, flags)
                 if sid > 0:
-                    patched = _patch_scratch_rom(rom, rid, pal_words, sheet_lz2)
-                    patched_rom = tdir / f"gbc_{rid:03X}.sfc"
-                    patched_rom.write_bytes(patched)
-                    _render_room_z3ed(z3ed, patched_rom, rid, g_png)
+                    _render_room_z3ed(z3ed, rom_path, rid, g_png,
+                                      [*flags, f"--abyss-dir={out_dir}", f"--abyss-style={sname}"])
                 else:
                     shutil.copy(v_png, g_png)
                 im_vanilla = Image.open(v_png).convert("RGB").resize((panel_size, panel_size), Image.NEAREST)
@@ -2481,7 +2449,7 @@ def cmd_preview_room(a: argparse.Namespace) -> int:
     out_png = Path(a.out) if a.out else Path(f"/tmp/abyss_gbc_preview_{'_'.join(f'{r:03X}' for r in room_ids)}.png")
     out_png.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out_png)
-    print(json.dumps({"out": str(out_png), "rooms": summary}, indent=2))
+    print(json.dumps({"out": str(out_png), "render_binding": binding, "rooms": summary}, indent=2))
     return 0
 
 
@@ -2498,7 +2466,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--out-dir", default=str(OUT), help="Output/checked-in abyss_gbc directory")
     ap.add_argument("--out", help="Output PNG path for --preview-room")
     ap.add_argument("--z3ed", help="Explicit z3ed binary path for --preview-room")
-    ap.add_argument("--no-z3ed", action="store_true", help="Force pure-Python sheet-strip preview fallback")
+    ap.add_argument("--project-context", type=Path, help="Matching project descriptor for a scratch ROM preview")
+    ap.add_argument("--graphics-entrance", help="Regular entrance used for both room views")
+    ap.add_argument("--no-z3ed", action="store_true", help="Render a labeled diagnostic sheet strip")
     ap.add_argument("--panel-size", type=int, default=320, help="Square pixel size of each room render panel")
     ap.add_argument("--diagonal", choices=sorted(DIAGONAL_STYLES), default=None)
     ap.add_argument("--deep", choices=sorted(DEEP_STYLES), default=None)

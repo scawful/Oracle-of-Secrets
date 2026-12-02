@@ -14,11 +14,13 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+import oracle_render
 
 PREVIEW_SCHEMA = "yaze.proposal-preview.v1"
 WAITING_STATES = ("queued", "in_review", "later")
@@ -277,6 +279,8 @@ def _invoke_render(
     out_png: Path,
     project_path: Path,
     graphics_entrance: int | None = None,
+    binding: dict | None = None,
+    explicit_context: Path | None = None,
 ) -> tuple[bool, str]:
     sibling_project = rom_path.parent / "project.yaze"
     ctx_project: Path | None = None
@@ -287,6 +291,23 @@ def _invoke_render(
         ):
             ctx_project = sibling_project
 
+    native = oracle_render.native_rom(rom_path)
+    if native:
+        try:
+            ctx_project, cfg = oracle_render.matched_project(
+                rom_path, explicit_context or ctx_project or project_path)
+            binary = oracle_render.resolve_tool(z3ed_bin)
+            oracle_render.check_capabilities(binary, "dungeon-render" if kind == "room" else "overworld-render")
+            inputs = (oracle_render.dungeon_input_digest(ctx_project, cfg) if kind == "room"
+                      else oracle_render.check_overworld_binding(ctx_project, cfg))
+            z3ed_bin = str(binary)
+            if binding is not None:
+                binding.update(z3ed=z3ed_bin, cli_sha256=oracle_render.digest(binary),
+                               rom_sha256=oracle_render.digest(rom_path), project=str(ctx_project),
+                               project_sha256=oracle_render.digest(ctx_project), inputs_sha256=inputs)
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            return False, str(exc)
+    z3ed_bin = z3ed_bin or "z3ed"
     if kind == "room":
         cmd = [
             z3ed_bin,
@@ -309,12 +330,29 @@ def _invoke_render(
         ]
         if ctx_project is not None:
             cmd.append(f"--project-context={ctx_project}")
+    if native:
+        cmd.append("--format=json")
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
         return False, err[:300]
     if not out_png.is_file() or out_png.stat().st_size <= 0:
         return False, "renderer produced empty output"
+    if native:
+        from PIL import Image
+        try:
+            data = json.loads(proc.stdout)
+            with Image.open(out_png) as png:
+                if png.size != (data["width"], data["height"]) or data.get("warnings"):
+                    return False, "Invalid render geometry or renderer warnings"
+                if kind != "room":
+                    expected = {"small": (512,512), "wide": (1024,512), "tall": (512,1024),
+                                "large": (1024,1024)}.get(data["area_size"])
+                    if png.size != expected or int(hex_arg, 16) not in [int(i,16) for i in data["screens"]]:
+                        return False, "Unexpected physical area geometry"
+                png.verify()
+        except (KeyError, ValueError, OSError) as exc:
+            return False, str(exc)
     return True, ""
 
 
@@ -329,7 +367,6 @@ def run_render_missing_previews(
 ) -> dict[str, Any]:
     entries = load_queue_entries(queue_file)
     live_resolved = live_rom.resolve() if live_rom.exists() else live_rom
-    resolved_z3ed = shutil.which(z3ed_bin) or z3ed_bin
 
     rendered: list[dict[str, Any]] = []
     planned: list[dict[str, Any]] = []
@@ -408,15 +445,22 @@ def run_render_missing_previews(
             failed = False
             for idx_job, (role, rpath) in enumerate(jobs):
                 out_png = tmp_dir / f"{idx_job}_{role.lower()}.png"
-                ge = graphics_entrance if role == "Candidate" or base_path is None else graphics_entrance
+                binding = {}
+                key = role.lower() + "_project_context"
+                descriptor = resolve_queue_path(e[key], project_path) if e.get(key) else None
+                expected = str(e.get(role.lower() + "_sha256") or "").lower()
+                if expected and sha256_file(rpath) != expected:
+                    errors.append({"id": eid, "role": role, "error": "ROM differs from queue hash"})
+                    failed = True
+                    break
                 ok, err = _invoke_render(
-                    resolved_z3ed,
+                    z3ed_bin,
                     kind,
                     hex_arg,
                     rpath,
                     out_png,
                     project_path,
-                    graphics_entrance=ge,
+                    graphics_entrance=graphics_entrance, binding=binding, explicit_context=descriptor,
                 )
                 if not ok:
                     errors.append({"id": eid, "role": role, "error": err})
@@ -431,6 +475,7 @@ def run_render_missing_previews(
                     "file": f"media/{png_sha}.png",
                     "sha256": png_sha,
                     "label": f"{role} · {target_lbl}",
+                    "render_binding": binding,
                 })
             if not failed and images_meta:
                 sidecar = previews_dir / f"{rev_sha}.json"
@@ -625,7 +670,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--extract-taste", action="store_true", help="Summarize taste signals from feedback-ledger.jsonl and review boards")
     parser.add_argument("--check-admission", nargs="?", const="__ALL__", default=None, metavar="PROPOSAL_ID", help="Enforce Queue Owner admission gate on one proposal or all active entries")
     parser.add_argument("--allow-blank-sketchpad", action="store_true", help="Allow baseline==candidate in --check-admission for empty user sketchpads")
-    parser.add_argument("--z3ed", default="z3ed", help="Path to z3ed binary")
+    parser.add_argument("--z3ed", default=None, help="Path to z3ed binary")
     parser.add_argument("--dry-run", action="store_true", help="Validate without writing previews")
     parser.add_argument("--limit", type=int, default=0, help="Max waiting entries to process during preview render")
     parser.add_argument("--since", default="", help="ISO timestamp lower bound for --extract-taste")
