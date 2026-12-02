@@ -917,10 +917,12 @@ MinishDoor_WarpTable:
   ; Link lands on plain floor 2+ tiles clear of each hole (decisions.org 2026-11-30, v4).
   ; $4B Lamp room (NW) east-wall arch (x25-26, rows 17-18) <-> NE west-wall arch (x38-39, rows 17-18).
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,25,26,17,18,$06,!MINISH_WARP_DST_OOSR,$004B,$1740,$0880,$06)
-  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,38,39,17,18,$04,!MINISH_WARP_DST_OOSR,$004B,$16A8,$0880,$04)
+  ; NE -> NW lands at x=184 (cols 23-24, east of the shrink pot); x=168 put Minish Link inside the pot (cols 19-22) = stuck.
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,38,39,17,18,$04,!MINISH_WARP_DST_OOSR,$004B,$16B8,$0880,$04)
   ; $4B NE -> SE Magic Mushroom chamber, and back (Link is full size in the chamber, so the way back fits both).
   %MinishWarpEntry(!MINISH_WARP_SRC_UW,$004B,46,49,25,26,$02,!MINISH_WARP_DST_OOSR,$004B,$1770,$0938,$02)
-  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$004B,46,49,39,40,$00,!MINISH_WARP_DST_OOSR,$004B,$1770,$08B0,$00)
+  ; Lands at y=184 (feet in the open row 24 below the NE centre block; y=176 put the feet in solid row 23 = softlock).
+  %MinishWarpEntry(!MINISH_WARP_SRC_UW|!MINISH_WARP_NORMAL_DOOR,$004B,46,49,39,40,$00,!MINISH_WARP_DST_OOSR,$004B,$1770,$08B8,$00)
   ; $3B NE roots -> Giant Helmet ChuChu arena in its own room $5B (east hall, lands at x47 y52 facing up).
   ; The UW->UW warp blacks out and loads $5B, so the arena can load its own props sheet. Walking down
   ; into the arena's bottom wall (x46-49, rows 56-58; full-size feet stop at ty=56 against row 57 arch)

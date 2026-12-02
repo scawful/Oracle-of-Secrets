@@ -5,9 +5,9 @@
  "profile": "d1_a3052e1d",
  "stream_bank": "0x74",
  "sync_style": "0x8F",
- "source_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
- "origin_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
- "base_rom_sha256": "bd071cefcdb270a5f068ce146ea7db1a078dfe1680a6ecbf49cff3c4a6e46063",
+ "source_rom_sha256": "0a459e770c7b31fbe80aa55b83809734de6047ab1ea8433736172423a543ded4",
+ "origin_rom_sha256": "0a459e770c7b31fbe80aa55b83809734de6047ab1ea8433736172423a543ded4",
+ "base_rom_sha256": "0a459e770c7b31fbe80aa55b83809734de6047ab1ea8433736172423a543ded4",
  "rooms": [
   "009",
   "00A",
@@ -36,7 +36,7 @@
    "remap_from": "0x00",
    "copy_of": "0x00",
    "source": "d1_grotto_v6.slot0.txt",
-   "decoded_sha256": "83a21a9c64172cb3d8db5ddfe5287f0739f34ce25936ac07574f1bf4018f934e"
+   "decoded_sha256": "e9b0e0d18e09182283294db9971ea3c867f2be3a4d6aed4e2b7d038f63d31d6c"
   },
   {
    "slot": 1,
@@ -44,7 +44,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "d1_grotto_v6.slot1.txt",
-   "decoded_sha256": "7f72384da0a3ed28bc44abd65fe666d17e5b44679a58f4de22c674d7570a5580"
+   "decoded_sha256": "cffde705c64d9aab9939bc341fd20550c5f78844c626d06fa4deee702158f886"
   },
   {
    "slot": 2,
@@ -52,7 +52,7 @@
    "remap_from": "0x11",
    "copy_of": "0x11",
    "source": "d1_grotto_v6.slot2.txt",
-   "decoded_sha256": "e815cb8881d8ee8d09d815301e3105f16de39a517a00e29726280174e41ed9f9"
+   "decoded_sha256": "e11de1ba4c6504e549dc9556cf4e5a8a7e10d2ec8d9ea36d45a8d371a8a26ce1"
   },
   {
    "slot": 3,
@@ -60,7 +60,7 @@
    "remap_from": "0x0C",
    "copy_of": "0x0C",
    "source": "d1_grotto_v6.slot3.txt",
-   "decoded_sha256": "a90c849d545f72dc62d4d2b07f5ade2dd210f5781e7304f723db9626a63e2ad0"
+   "decoded_sha256": "4496bb5a341825ecb9370d527520b4ce13b808fb9f7f11d83965baf9c7b79236"
   }
  ],
  "char_map": {},
@@ -85,6 +85,10 @@
   "022",
   "023",
   "024",
+  "025",
+  "026",
+  "027",
+  "028",
   "049",
   "04A",
   "04B",
@@ -186,17 +190,13 @@
   "0E4",
   "0E5",
   "0E8",
-  "0E9",
-  "0EA",
   "0F0",
   "0F1",
   "0F2",
   "0F3",
   "0F4",
   "0F5",
-  "0F8",
-  "0F9",
-  "0FA"
+  "0F8"
  ],
  "tile_types": {
   "049": "0x01",
@@ -221,10 +221,10 @@
   "068": "0x01",
   "06F": "0x01",
   "072": "0x01",
-  "073": "0x00",
-  "074": "0x00",
-  "075": "0x00",
-  "076": "0x00",
+  "073": "0x01",
+  "074": "0x01",
+  "075": "0x01",
+  "076": "0x01",
   "077": "0x00",
   "078": "0x00",
   "079": "0x00",
@@ -232,10 +232,14 @@
   "083": "0x00",
   "084": "0x00",
   "085": "0x00",
-  "086": "0x28",
-  "087": "0x28",
-  "088": "0x2A",
-  "089": "0x2A",
+  "086": "0x00",
+  "087": "0x00",
+  "088": "0x00",
+  "089": "0x00",
+  "08A": "0x28",
+  "08B": "0x28",
+  "08C": "0x2A",
+  "08E": "0x2A",
   "0C0": "0x01",
   "0C2": "0x01",
   "0C3": "0x01",
@@ -254,12 +258,8 @@
   "0DE": "0x01",
   "0DF": "0x01",
   "0E8": "0x01",
-  "0E9": "0x01",
-  "0EA": "0x01",
   "0F5": "0x01",
-  "0F8": "0x01",
-  "0F9": "0x01",
-  "0FA": "0x01"
+  "0F8": "0x01"
  },
  "palette": {
   "id": "0x22",
@@ -365,7 +365,7 @@
   ]
  },
  "blocked": [],
- "free_chars_left": 19,
+ "free_chars_left": 15,
  "note": "D1 Mushroom Grotto 4-tile md03 Toadstool Crimson Stone + un-clipped DFR1 doors.",
  "classes": [
   "034",

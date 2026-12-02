@@ -634,7 +634,7 @@ def run_difficulty_census(
         else:
             data_source = "rom_fallback"
 
-    if not vanilla and keys_json is None and rom_path is not None and (data_source == "rom_fallback" or not (census_json or {}).get("dungeons")):
+    if not vanilla and keys_json is None and rom_path is not None:
         keys_json = run_z3ed_key_balance(z3ed_path, rom_path)
 
     room_to_stop = build_stop_room_map(

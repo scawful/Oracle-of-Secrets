@@ -13583,7 +13583,7 @@
         "sunken": "Data/graphics/editable/mc_kits/d1_grotto_v6/sunken_row4.pal"
       },
       "generator_script": "Scripts/Generate/build_d1_grotto_kit.py",
-      "sync_command": "python3 Scripts/Generate/kit_hand_edits.py yaze-sync d1_grotto_v6",
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import d1_grotto_v6 --from-png",
       "palette_spec": {
         "primary": "d1_grotto_v6_row5",
         "bgr555_words": [
@@ -13655,41 +13655,25 @@
             "offset": 0,
             "hex": "0x0000",
             "palette": "doors",
-            "label": "Slot 0 ($00 remap) \u2014 d1_grotto_v6 Doors, Stairs & Key Plates",
-            "kit_sheet": "d1_grotto_v6.slot0.txt",
-            "kit_users": [
-              "d1_grotto_v6"
-            ]
+            "label": "Slot 0 ($00 remap) \u2014 d1_grotto_v6 Doors, Stairs & Key Plates"
           },
           {
             "offset": 2048,
             "hex": "0x0800",
             "palette": "primary",
-            "label": "Slot 1 ($01 remap) \u2014 d1_grotto_v6 Walls & Corners",
-            "kit_sheet": "d1_grotto_v6.slot1.txt",
-            "kit_users": [
-              "d1_grotto_v6"
-            ]
+            "label": "Slot 1 ($01 remap) \u2014 d1_grotto_v6 Walls & Corners"
           },
           {
             "offset": 4096,
             "hex": "0x1000",
             "palette": "doors",
-            "label": "Slot 2 ($11 remap) \u2014 d1_grotto_v6 Door Arches, Grandexit & Overflows",
-            "kit_sheet": "d1_grotto_v6.slot2.txt",
-            "kit_users": [
-              "d1_grotto_v6"
-            ]
+            "label": "Slot 2 ($11 remap) \u2014 d1_grotto_v6 Door Arches, Grandexit & Overflows"
           },
           {
             "offset": 6144,
             "hex": "0x1800",
             "palette": "primary",
-            "label": "Slot 3 ($0C remap) \u2014 d1_grotto_v6 Walls, Ledges & Banisters",
-            "kit_sheet": "d1_grotto_v6.slot3.txt",
-            "kit_users": [
-              "d1_grotto_v6"
-            ]
+            "label": "Slot 3 ($0C remap) \u2014 d1_grotto_v6 Walls, Ledges & Banisters"
           }
         ]
       },
