@@ -380,6 +380,24 @@ class GaroMaskSequenceTests(unittest.TestCase):
         self.assertEqual(c.rb(0x7E012F), 0x2D)
         self.assertEqual(c.rb(0x7E0DD0 + 0), 0x00)
 
+    def test_kneeling_garo_accepts_x_ocarina_with_lens_on_y(self):
+        c = self.client
+        self._setup_ow36_garo()
+        c.wb(0x7F5F67, 0x06)  # Duel won, waiting for healing
+        c.wb(0x7E0202, 0x21)
+        c.wb(self.labels["ItemBindingButton"], 2)
+        c.wb(self.labels["ItemBindingLogical"], 0x0D)
+        c.wb(self.labels["ItemBindingAction"], 0x08)
+        c.wb(0x7E0303, 0x08)
+        c.wb(0x7E0304, 0x08)
+        c.wb(0x7E030F, 0x01)
+        c.wb(0x7E00FE, 0x01)
+        c.wb(0x7E003A, 0x40)
+        c.wb(0x7E03F0, 0x80)
+        c.jsl(self.labels["GaroDuel_Tick"], x=0)
+        self.assertEqual(c.rb(0x7EF3AF), 1)
+        self.assertEqual(c.rb(0x7E0DD0), 0)
+
     # ------------------------------------------------------------------
     # 5. Equipped Garo Mask Mechanics on Full Compiled ROM
     # ------------------------------------------------------------------

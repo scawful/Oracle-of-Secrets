@@ -813,7 +813,12 @@ GoronCast_CheckHealingSong:
 .mode_ok
   LDA.w SprFloor, X : CMP.b $EE : BNE .no
   LDA.w $02B2 : CMP.b #$03 : BEQ .no    ; Wolf cannot perform Song of Healing
-  LDA.w $0202 : CMP.b #$0D : BNE .no    ; Ocarina equipped
+if !DISABLE_ITEMS == 0
+  JSL ItemBindings_EffectiveItem        ; item driving this cast on X or Y
+else
+  LDA.w $0202
+endif
+  CMP.b #$0D : BNE .no
   LDA.w $0304 : CMP.b #$08 : BNE .no    ; active flute action
   LDA.w CurrentSong : CMP.b #$01 : BNE .no ; Song 01 = Song of Healing
   LDA.b SongFlag : CMP.b #$01 : BNE .no

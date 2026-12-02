@@ -592,7 +592,12 @@ GaroDuel_CheckHealingSong:
   LDA.b $10 : CMP.b #$09 : BNE .no
   LDA.w SprFloor, X : CMP.b $EE : BNE .no
   LDA.w $02B2 : CMP.b #$03 : BEQ .no      ; Wolf cannot perform Healing
-  LDA.w $0202 : CMP.b #$0D : BNE .no      ; Ocarina equipped
+if !DISABLE_ITEMS == 0
+  JSL ItemBindings_EffectiveItem        ; item driving this cast on X or Y
+else
+  LDA.w $0202
+endif
+  CMP.b #$0D : BNE .no
   LDA.w $0304 : CMP.b #$08 : BNE .no      ; effective flute action
   LDA.w CurrentSong : CMP.b #$01 : BNE .no
   LDA.b SongFlag : CMP.b #$01 : BNE .no
