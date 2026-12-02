@@ -1090,8 +1090,13 @@ SkyElev_InitRoom0096_Near:
   SEP #$20
   LDA.b #$01 : STA.l Manta_Bg2ScrollActive
   REP #$20
-  LDA.w #$0088 : STA.l Manta_Bg2Hofs : STA.l Manta_Bg2Vofs
-  LDA.w #$0000 : STA.l Manta_SkyScrollX : STA.l Manta_SkyScrollY
+  LDA.w #$0000 : STA.l Manta_Bg2Hofs : STA.l Manta_SkyScrollX : STA.l Manta_SkyScrollY
+  LDA.w #$0180 : STA.l Manta_Bg2Vofs
+  ; Commit blank-row BG2 scroll shadows immediately except during Module07_02 ($0207) door fade.
+  LDA.b $10 : CMP.w #$0207 : BEQ +
+    LDA.w #$0000 : STA.l $7E011E
+    LDA.w #$0180 : STA.l $7E0122
+  +
 
   PLA : STA.b $08 : PLA : STA.b $06 : PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
   RTS
@@ -1212,8 +1217,15 @@ SkyElev_D8Pipe_IsActiveRoomLong:
 SkyElev_D8Pipe_IsActiveRoomNear:
 {
   LDA.b $1B : BEQ .no
-  LDA.b $A1 : BNE .no
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .no
+  ; Once a sprite slot is initialized by SkyElev_D8Pipe_PrepLong (SprNbrOAM=$80,
+  ; SprGfxProps=$C3, SprHitbox=$1B), keep it in vanilla pipe mode ($1E8B11) even
+  ; after $A0 flips to a non-pipe destination room (e.g. $A6 -> $96) during sub=2!
+  LDA.l $7E0E40, X : CMP.b #$80 : BNE .chk_room
+  LDA.l $7E0E60, X : CMP.b #$C3 : BNE .chk_room
+  LDA.l $7E0F60, X : CMP.b #$1B : BEQ .yes
+.chk_room
+  LDA.b $A1 : BNE .no
   LDA.b $A0
   CMP.b #$91 : BEQ .yes
   CMP.b #$94 : BEQ .yes

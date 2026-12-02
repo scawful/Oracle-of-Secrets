@@ -341,12 +341,21 @@ Manta_IntroCine_Long:
   JSR Manta_IntroPark
   LDA.b $10 : CMP.b #$07 : BNE .out
   LDA.b $11 : CMP.b #$07 : BNE .not_fall
-    LDA.b $B0 : CMP.b #$10 : BNE .out    ; hole: fade-in done, landing held
+    LDA.b $B0 : CMP.b #$10 : BNE .fall_hide_bg2 ; hole: fade-in done, landing held
     BRL .start_fly
+  .fall_hide_bg2
+    ; Hide BG2 (TM bit 1) across Module07_07 fade-in ($B0 < $10) so Palette_FadeIn
+    ; lag frames where $02:87FC writes $0122=$1200 before Sprite_Main can never
+    ; expose Solar Mother's top-left BG2 curl in the bottom-right corner.
+    LDA.b $1C : AND.b #$FD : STA.b $1C
+    BRA .out
   .not_fall
   CMP.b #$02 : BNE .not_door
-    LDA.b $13 : BEQ .out                 ; door scroll: fade the old room out
-    DEC.b $13 : BRA .out
+    ; Door scroll ($A6->$96): fade $A6 cleanly to black before $B0=$08 scroll starts
+    ; (2/f reaches $13=0 in 8 frames; prevents $A6 VRAM/scroll/OAM glitches).
+    LDA.b $13 : BEQ .out
+    SEC : SBC.b #$02 : BPL + : LDA.b #$00 : +
+    STA.b $13 : BRA .out
   .not_door
   CMP.b #$00 : BNE .out                  ; warp fade etc.: wait for control
     STZ.b $13
@@ -374,7 +383,7 @@ Manta_IntroCine_Long:
   ++
   PLB
   LDA.l Manta_IntroT : INC A : STA.l Manta_IntroT
-  BRA .out
+  BRL .out
   .to_fall
   ; Door/warp entry ($A6->$96): Module07_02's LoadNewSpriteGFXSet + $0412 upload
   ; and any outgoing $A6 Puffstool NMI streamer ($5C00-$5DFF) ran/armed after
@@ -384,6 +393,7 @@ Manta_IntroCine_Long:
   LDA.b #$10 : STA.w $0412
   PHX
   JSL D8Boss_LoadGfx|$800000
+  JSL AbyssGbc_CopyBgRows_Long|$800000
   PLX
   ; Snap room camera bounds & scroll to the NW arena quadrant (Manta_OriginX/Y).
   ; Entering from $A6 through the boss door lands in $96's South quadrant
@@ -409,6 +419,7 @@ Manta_IntroCine_Long:
   LDA.b #$07 : STA.b $11
 
   .start_fly
+  LDA.b $1C : ORA.b #$02 : STA.b $1C     ; re-enable BG2 for Solar Mother's rise
   LDA.b #!Intro_Fly : STA.l Manta_IntroStep
   LDA.b #$00 : STA.l Manta_IntroT
   LDA.b #$2D : STA.w $012E               ; low wind rumble (SFX2.2D)
@@ -510,6 +521,12 @@ Manta_IntroPark:
   LDA.l Manta_OriginY : CLC : ADC.w #$0010 : STA.l Manta_Y+2
   LDA.w #$0000 : STA.l Manta_Bg2Hofs     ; body off screen ($96 BG2 is blank there)
   LDA.w #$0180 : STA.l Manta_Bg2Vofs
+  ; Module07_07 holewarp fade-in doesn't run Manta_FinishNmiScroll, so commit
+  ; BG2 NMI scroll shadows directly except during Module07_02 ($0207) door fade.
+  LDA.b $10 : CMP.w #$0207 : BEQ .no_shadow
+    LDA.w #$0000 : STA.l $7E011E
+    LDA.w #$0180 : STA.l $7E0122
+  .no_shadow
   SEP #$20
   RTS
 }
@@ -581,6 +598,38 @@ D8Intro_LandGate:
   RTL
 }
 
+; RecoverPositionAfterDrowning ($02:9633, 6 bytes): replaces
+; JSR Underworld_PlayBlipAndCacheQuadrantVisits : STZ $037B.
+; In Room $0096 (Twin Cloud Mantas open-sky boss arena, indoors $1B != 0), an
+; in-room sky fall recovers onto a carrier on the same floor: still cache
+; visited quadrants ($02:B8CB) and clear $037B, but suppress the 1F floor banner
+; ($04A0) and floor-change blip ($012F=$24). All other rooms and legitimate
+; dungeon stair / inter-floor fall banners keep exact vanilla behavior.
+; Entry/Exit: M=8, X=8, DBR=$02 preserved.
+pushpc
+assert read3($029633) == $8EC920 && read3($029636) == $037B9C, "RecoverPositionAfterDrowning floor-blip site moved"
+org $029633 ; @hook module=Sprites name=D8Boss_PitRecoverFloorBanner kind=jsl target=D8Boss_PitRecoverFloorBanner expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=6
+  JSL D8Boss_PitRecoverFloorBanner|$800000
+  NOP #2
+assert pc() == $029639
+pullpc
+
+D8Boss_PitRecoverFloorBanner:
+{
+  LDA.b $1B : BEQ .vanilla
+  LDA.b $A0 : CMP.b #$96 : BNE .vanilla
+  LDA.b $A1 : BNE .vanilla
+    LDA.b #$00 : STA.l $7E04A0
+    BRA .cache_quads
+.vanilla
+  LDA.b #$01 : STA.l $7E04A0
+  LDA.b #$24 : STA.l $7E012F
+.cache_quads
+  JSL $02B8CB                          ; SetAndSaveVisitedQuadrantFlags (M=8, X=8, DBR=$02)
+  LDA.b #$00 : STA.l $7E037B
+  RTL
+}
+
 ; BGR15. Room sky: $7EAF, $7FD3, $7FF7 (!SKY_ROOM_COLOR1-3).
 Manta_EclipseSky: dw $2866, $34A9, $450D ; dim violet
 Manta_StormSky:  dw $38E6, $4D8B, $5E51 ; navy, slate, grey-blue
@@ -607,6 +656,9 @@ D8Boss_GuardIntroPalettes_Long:
   LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC418 : BNE .wrong
   LDA.l D8Boss_SolarBg2Pal+4     : CMP.l $7EC3A4 : BNE .wrong
   LDA.b $10 : CMP.w #$1507 : BEQ .ok        ; $10/$11 = module 7, warp $15
+  CMP.w #$0707 : BNE +
+    LDA.b $B0 : AND.w #$00FF : CMP.w #$0010 : BCC .ok ; Module07_07 holewarp fade-in ($B0 < $10)
+  +
   LDA.l D8Boss_SolarPal+4        : CMP.l $7EC6C4 : BNE .reload
   LDA.l D8Boss_GalePal+4         : CMP.l $7EC664 : BNE .reload
   LDA.l D8Boss_MiniVioletPal+$18 : CMP.l $7EC618 : BNE .reload
@@ -615,6 +667,9 @@ D8Boss_GuardIntroPalettes_Long:
   PLP : CLC : RTL
   .wrong
   LDA.b $10 : CMP.w #$1507 : BEQ .targets
+  CMP.w #$0707 : BNE +
+    LDA.b $B0 : AND.w #$00FF : CMP.w #$0010 : BCC .targets ; leave live rows to holewarp fade-in
+  +
   LDA.l $7EC6C4 : ORA.l $7EC664 : ORA.l $7EC5A4 : BEQ .targets
   .reload
   PLP : SEC : RTL

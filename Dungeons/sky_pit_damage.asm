@@ -165,8 +165,12 @@ assert read2($009972) == $010B, "Base RoomsWithPitDamage entry 51 changed; updat
 
 assert read2($0794A6) == $0070, "Unexpected RoomsWithPitDamage scan length"
 assert read2($0794A8) == $A0A5, "Unexpected RoomsWithPitDamage room load"
-org $0794A5 ; @hook module=Dungeons name=D6HubGate_PitRule kind=jml target=D6HubGate_PitRule expected_m=16 expected_x=16
-  JML D6HubGate_PitRule
+org $0794A5 ; @hook module=Dungeons name=SkyElev_PitRule kind=jml target=SkyElev_PitRule expected_m=16 expected_x=16 protected_size=5
+  if !DISABLE_ITEMS == 0
+    JML SkyElev_PitRule
+  else
+    JML D6HubGate_PitRule
+  endif
   NOP
 assert pc() == $0794AA
 assert read4($0794AA) == $00990CDF, "Unexpected RoomsWithPitDamage scan compare"

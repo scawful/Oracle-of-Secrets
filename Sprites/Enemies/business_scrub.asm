@@ -79,6 +79,13 @@ Sprite_BusinessScrub_Prep:
   LDA.w SprSubtype, X : CMP.b #$01 : BEQ .pea_shot
     LDA.b #$FF : STA.w SprMiscE, X ; No active PeaShot child yet
     STZ.w SprMiscF, X              ; Not subdued yet
+    ; Indoors, keep the scrub alive off-camera. The template sets $0CAA bit 6
+    ; (die indoors), and Sprite_PrepOAMCoord ($06E485) kills a sprite that is
+    ; more than $40 px off-screen horizontally unless $0CAA bit 7 is set, so in
+    ; a 4-quadrant room ($19) the scrub died on its first frame whenever Link
+    ; entered another quadrant. Overworld scrubs keep the vanilla despawn.
+    LDA.b $1B : BEQ .done
+      LDA.w $0CAA, X : ORA.b #$80 : STA.w $0CAA, X
     BRA .done
   .pea_shot
     LDA.b #$06 : STA.w SprAction, X ; Pea Shot State
@@ -127,6 +134,7 @@ Sprite_BusinessScrub_Main:
     LDA.w SprState, X : CMP.b #$09 : BNE .done
     JSR CheckForPeaShotRedirect
     LDA.w SprAction, X : BNE .done
+    LDA.w $0F00, X : BNE .done ; off-camera (kept alive by $0CAA bit 7): stay hidden
 
     JSL Sprite_IsBelowPlayer : TYA
     BNE .done
@@ -232,7 +240,7 @@ Sprite_BusinessScrub_Main:
 
     LDA.w SprMiscF, X : BNE .no_talk
       JSR BusinessScrub_ShowSubduedMessage : BCC .no_talk
-        JSR DekuScrub_GiveRandomPrize
+        JSR BusinessScrub_GivePrize
         LDA.b #$01 : STA.w SprMiscF, X
         STZ.w SprPrize, X
         LDA.b #$06 : STA.w SprState, X
@@ -297,6 +305,23 @@ BusinessScrub_ShowSubduedMessage:
   .shown
   PLA : STA.w SprHitbox, X
   SEC : RTS
+}
+
+; D1 Mushroom Grotto's Secret Scroll (scawful 2026-12-02, "A: Business Scrub"):
+; the room $0019 scrub gives receipt $33 until ScrollsFound bit 0 is set
+; (ItemReceipt_SecretScroll sets it); afterwards, and everywhere else, the
+; usual random prize. Entry/Exit: M=8, X=8, X = sprite slot (Link_ReceiveItem
+; keeps X, as DekuScrub_GiveRandomPrize already relies on).
+BusinessScrub_GivePrize:
+{
+  LDA.b $A1 : BNE .random                       ; room ID high byte
+  LDA.b $A0 : CMP.b #$19 : BNE .random          ; room ID low byte
+  LDA.l ScrollsFound : AND.b #!Scroll_D1_MushroomGrotto : BNE .random
+    LDY.b #$33 : STZ $02E9
+    JSL Link_ReceiveItem
+    RTS
+  .random
+  JMP DekuScrub_GiveRandomPrize
 }
 
 DekuScrub_GiveRandomPrize:

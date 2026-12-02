@@ -94,6 +94,10 @@ if !ENABLE_D8_FARORE_GRAPHICS == 1
       LDA.w SprMiscE,X : CMP.b $A1 : BNE .d8_follow
         LDA.b #$01 : STA.l $7F5F70      ; FaroreSwap_PartnerReady
         JSL D8Farore_SyncFromPlayable
+        LDA.w SprMiscB,X : BEQ .SpriteIsNotActive
+        JSL D8Farore_SyncRenderState
+        JSR Sprite_Farore_Draw
+        JSL D8Farore_DrawGroundShadow
         BRA .SpriteIsNotActive
     .d8_follow
     JSL D8Farore_Frame : BCC .SpriteIsNotActive

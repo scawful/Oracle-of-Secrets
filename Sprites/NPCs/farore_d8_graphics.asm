@@ -131,6 +131,8 @@ D8Farore_OverlayBuffer:
   LDA $01,S : INC A : INC A : STA $01,S
   CMP.w #$000C : BNE .side_row
   PLA
+  ; Parked idle Link 7-color tiles (6 x 16x16 = 768 B -> Slot 3 $5CA0/$5DA0/$5EA0/$5FA0)
+  JSL FaroreSwap_OverlayLinkBuffer
 .done
   PLB : PLY : PLX : PLA : PLP
   JSL IceBlock_OverlayBuffer
@@ -182,6 +184,7 @@ D8Farore_OverlayVram:
   REP #$20
   TYA : CLC : ADC.w #$0040 : TAY
   INX : INX : CPX.w #$000C : BNE .side_row
+  JSL FaroreSwap_OverlayLinkVram
 .done
   REP #$30 : PLY : PLX : PLA : PLP
   JSL IceBlock_OverlayVram

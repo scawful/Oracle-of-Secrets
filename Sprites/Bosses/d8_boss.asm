@@ -199,16 +199,11 @@ Sprite_D8Boss_Long:
     LDA.w SprAction, X : BNE +
       JSL Manta_IntroCine_Long|$800000
     +
-    ; Door entry: until the scroll starts ($B0 < 8) the old room is still on
-    ; screen, so no boss OAM or palette rows yet (they would land on it). From
-    ; the scroll on, the room's BG rows go live here (the Abyss GBC palette
-    ; wrapper leaves them to this room, see AbyssGbc_PalWrap).
+    ; Door entry: skip boss OAM and live palette writes for all of Module07_02
+    ; ($11 == $02) while the old room fades out to black; Manta_IntroCine_Long
+    ; .to_fall copies BG rows and loads boss GFX once $13 == 0.
     LDA.b $10 : CMP.b #$07 : BNE +
     LDA.b $11 : CMP.b #$02 : BNE +
-    LDA.b $B0 : CMP.b #$08 : BCC .door_hold
-      JSL AbyssGbc_CopyBgRows_Long|$800000
-      BRA +
-    .door_hold
       BRL .skip_draw
     +
     LDA.l CurrentHealth : BNE .link_alive
@@ -366,8 +361,19 @@ D8Boss_LoadGfx:
   PHP
   PHB : PHK : PLB
   SEP #$30
-  LDA.b $A0 : CMP.b #$96 : BNE .done
-  LDA.b $A1 : BNE .done
+  LDA.b $A0 : CMP.b #$96 : BNE .early_done
+  LDA.b $A1 : BNE .early_done
+  ; Never mid-frame force-blank ($2100=$80) or overwrite $A6's BG2/OBJ VRAM while
+  ; Module07_02 ($10=$07, $11=$02) still has the outgoing room visible ($13 != 0).
+  ; Manta_IntroCine_Long .to_fall calls D8Boss_LoadGfx once $13 == 0.
+  LDA.b $10 : CMP.b #$07 : BNE .do_load
+  LDA.b $11 : CMP.b #$02 : BNE .do_load
+  LDA.b $13 : BEQ .do_load
+.early_done
+  PLB
+  PLP
+  RTL
+.do_load
   REP #$20
   LDX.b #$80 : STX.w $2100
   LDX.b #$80 : STX.w $2115
@@ -440,6 +446,8 @@ Manta_FinishNmiScroll:
   LDA.l Manta_Bg2ScrollActive : AND.w #$00FF : BEQ .done
   LDA.b $1B : AND.w #$00FF : BEQ .clear_done
   LDA.b $A0 : CMP.w #$0096 : BNE .clear_done
+  ; Do not hijack outgoing room scroll during Module07_02 ($10=$07, $11=$02) door fade!
+  LDA.b $10 : CMP.w #$0207 : BEQ .done
     LDA.l Manta_Bg2Hofs  : CLC : ADC.w $011A : STA.w $011E
     LDA.l Manta_Bg2Vofs  : CLC : ADC.w $011C : STA.w $0122
     LDA.l Manta_SkyScrollX : CLC : ADC.w $011A : STA.w $0120
