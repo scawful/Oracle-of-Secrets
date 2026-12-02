@@ -1009,6 +1009,48 @@ class TestItemsOamRuntimeAudit(unittest.TestCase):
         finally:
             fx_g.close()
 
+    def test_goron_mask_right_and_bottom_edge_no_wrap(self) -> None:
+        # C. Right edge in normal room ($22=$01FA, $E2=$0100, delta +250): left half draws at X=242, right half hides, never wraps to left wall!
+        fx_r = self.make_fx()
+        try:
+            fx_r.init_oam_frame(d8_boss=True)
+            fx_r.setup_link(x=0x01FA, y=0x0180, cam_x=0x0100, cam_y=0x0100, facing=0x04, prio65=0x20, mask=0x0B)
+            fx_r.put(self.sym("Goron_Frame"), 0x02)
+
+            res = fx_r.run_jsl(self.sym("FeatherFlip_DrawPoseHook"), db=0x0D, stop_addrs=(0x0DAA18,))
+            self.assertEqual(res, 0x0DAA18)
+            fx_r.assert_oam_guards_intact(self, check_boss_a=True, check_d8_carrier=True)
+            base_slot = (0x0190 + 0x10) // 4
+            goron_slots = [fx_r.slot(base_slot + i) for i in range(4)]
+            # Slots 0 & 2 are left column (dx=0 -> x=242), slots 1 & 3 are right column (dx=16 -> 258, clipped).
+            for i in (0, 2):
+                x, y, _, _, hi = goron_slots[i]
+                self.assertNotEqual(y, 0xF0, f"Right-edge left half tile {i} must stay visible")
+                self.assertEqual(x, 242, f"Tile {i} wrapped off right edge (got x={x})")
+                self.assertEqual(hi, 0x02)
+            for i in (1, 3):
+                _, y, _, _, _ = goron_slots[i]
+                self.assertEqual(y, 0xF0, f"Right-edge clipped tile {i} must hide cleanly")
+        finally:
+            fx_r.close()
+
+        # D. Bottom edge in normal room ($20=$01F4, $E8=$0100, delta +244): hides cleanly instead of wrapping to top edge!
+        fx_b = self.make_fx()
+        try:
+            fx_b.init_oam_frame(d8_boss=True)
+            fx_b.setup_link(x=0x0180, y=0x01F4, cam_x=0x0100, cam_y=0x0100, facing=0x02, prio65=0x20, mask=0x0B)
+            fx_b.put(self.sym("Goron_Frame"), 0x00)
+
+            res = fx_b.run_jsl(self.sym("FeatherFlip_DrawPoseHook"), db=0x0D, stop_addrs=(0x0DAA18,))
+            self.assertEqual(res, 0x0DAA18)
+            fx_b.assert_oam_guards_intact(self, check_boss_a=True, check_d8_carrier=True)
+            base_slot = (0x0190 + 0x10) // 4
+            for i in range(4):
+                _, y, _, _, _ = fx_b.slot(base_slot + i)
+                self.assertEqual(y, 0xF0, f"Bottom-edge tile {i} must hide instead of wrapping to top")
+        finally:
+            fx_b.close()
+
 
 if __name__ == "__main__":
     unittest.main()

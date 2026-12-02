@@ -924,11 +924,11 @@ class TestNmiArbiterPerf(unittest.TestCase):
         self.assertEqual(fx.get(HORSE_ANIM_VALID), 0x00, "Yielded AnimBG must clear Horse_AnimCacheValid")
         self.assertLessEqual(r1["spent"], 2560)
 
-        # Scenario 2: Crowded Priority-1 frame ($15=1 CGRAM 512 + $16=1 HUD 356 + $17=$03 Scroll 256).
-        # Mandatory = 1824 + 512 + 356 + 256 = 2948 B -> over 2560 B budget!
+        # Scenario 2: Crowded Priority-1 frame ($15=1 CGRAM 512 + $16=1 HUD 356 + $17=$03 Scroll 512).
+        # Mandatory = 1824 + 512 + 356 + 512 = 3204 B -> over 2560 B budget!
         # Slot-1 stage 1 MUST yield (leaving HG_VRAM_STATE == $81), then resume cleanly next clear frame!
         r2 = self._run_simulated_vblank(fx, cgram15=1, hud16=1, mode17=3)
-        self.assertEqual(r2["mandatory"], 2948)
+        self.assertEqual(r2["mandatory"], 3204)
         self.assertEqual(fx.get(HG_VRAM_STATE), 0x81, "Crowded frame must yield Slot-1 without dropping stage")
         self.assertEqual(fx.get(SLOT1_STAGE), 0x81)
         self.assertTrue(r2["yield_mask"] & 0x02, "YieldMask bit 1 should record Slot-1 yield")

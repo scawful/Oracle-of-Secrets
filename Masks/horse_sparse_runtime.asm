@@ -528,10 +528,6 @@ if defined("KORL_MOUNT_DEFINED")
 endif
   LDA.w Horse_DismountCooldown&$FFFF : BNE .replay_skip_anim
   JSL Horse_AnimBgShouldSkip
-if defined("NMI_ARBITER_DEFINED")
-  BCS .replay_skip_anim
-  JSL NmiArbiter_TrySpendAnimBg
-endif
   BRA .replay_epilogue
   .replay_skip_anim
   SEC
@@ -539,8 +535,13 @@ endif
   REP #$20 : PLA : STA.b $04 : PLA : STA.b $06 : SEP #$20
   LDA.b #$7E : STA.w $4304
   LDX.w $0ADC : STX.w $4302
+  if defined("DEKU_WINGS_NMI_DEFINED")
+    PHP : JSL DekuWings_NmiUpload : PLP
+  endif
   BCS .replay_done
 if defined("NMI_ARBITER_DEFINED")
+  JSL NmiArbiter_TrySpendAnimBg
+  BCS .replay_done
   JSL Horse_AnimBgEmitStaged_Long|$800000
 else
   LDX.w $0134 : STX.w $2116
@@ -548,11 +549,6 @@ else
   LDA.b #1 : STA.w $420B
 endif
   .replay_done
-  ; Preserve Nmi_CustomDmaUsed set by MidframeGuards_NmiDispatch ($008B25) this VBlank
-  ; so NmiArbiter_RunSlot1 keeps yielding on contending custom DMA frames.
-  if defined("DEKU_WINGS_NMI_DEFINED")
-    JSL DekuWings_NmiUpload
-  endif
   PLY : PLB : RTL
 }
 

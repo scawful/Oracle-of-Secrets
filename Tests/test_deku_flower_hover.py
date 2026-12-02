@@ -865,6 +865,65 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
         self.assertEqual(fx_scg.ram[0x03F2], 0x10)
         self.assertEqual(fx_scg.ram[0x0341], 0x04)
 
+    def test_hover_passes_water_edge_tile02_but_blocks_cliffs_and_grounded(self) -> None:
+        ow_tt_addr = self.syms["DekuHover_FilterWaterEdge"]
+
+        def run_case(tile8: int, tiletype: int, hovering: bool, *, indoors: int = 0, area: int = 0x2D) -> int:
+            def setup_tile(fx: Fixture) -> None:
+                fx.ram[0x001B] = indoors
+                fx.ram[0x008A] = area
+                fx.ram[0x005D] = 0x0A if hovering else 0x00
+                fx.ram[0x0070] = 0x01 if hovering else 0x00
+                fx.ram[0x0006] = tile8 & 0xFF
+                fx.ram[0x0007] = (tile8 >> 8) & 0xFF
+
+            _, regs = _run_jsl(
+                self.lib,
+                self.rom,
+                self.syms,
+                ow_tt_addr,
+                a=tiletype,
+                m16=False,
+                x16=False,
+                dbr=0x07,
+                setup=setup_tile,
+            )
+            return regs["a"] & 0xFF
+
+        # Water-bank shoreline Tile8s ($01C6..$01D5 with TileType $02) become passable ($00) while hovering
+        for tile8 in (0x01C6, 0x01C8, 0x01CC, 0x01D5, 0x1DC8, 0x5DCC):
+            self.assertEqual(
+                run_case(tile8, 0x02, hovering=True),
+                0x00,
+                f"Hovering over water-edge Tile8 ${tile8:04X} (type $02) must pass as $00",
+            )
+            self.assertEqual(
+                run_case(tile8, 0x02, hovering=False),
+                0x02,
+                f"Grounded walk at water-edge Tile8 ${tile8:04X} must keep solid $02",
+            )
+
+        # Top water-bank lip Tile8 ($01CE with TileType $1A/$1B on 0x31D) passes as $00 while hovering, keeps cliffs ($01B6) solid
+        for tt in (0x1A, 0x1B):
+            self.assertEqual(run_case(0x1DCE, tt, hovering=True), 0x00)
+            self.assertEqual(run_case(0x1DCE, tt, hovering=False), tt)
+            self.assertEqual(run_case(0x01B6, tt, hovering=True), tt)
+
+        # Deku Village ($A8/$A9) island shoreline Tile8 ($0142) passes ONLY outdoors on $A8/$A9 while hovering
+        for area in (0xA8, 0xA9):
+            self.assertEqual(run_case(0x0142, 0x02, hovering=True, area=area), 0x00)
+            self.assertEqual(run_case(0x0142, 0x02, hovering=False, area=area), 0x02)
+        self.assertEqual(run_case(0x0142, 0x02, hovering=True, area=0x2D), 0x02)
+        self.assertEqual(run_case(0x0142, 0x02, hovering=True, indoors=1, area=0xA8), 0x02)
+
+        # Cliffs/walls/houses ($0114, $00C8) and TileType $01 stay solid while hovering
+        for tile8, tt in ((0x0114, 0x02), (0x00C8, 0x02), (0x01C8, 0x01)):
+            self.assertEqual(
+                run_case(tile8, tt, hovering=True),
+                tt,
+                f"Hovering at solid Tile8 ${tile8:04X} (type ${tt:02X}) must keep collision",
+            )
+
     # ------------------------------------------------------------------
     # 4. Masks/mask_routines.asm: Hover Loop, Single-Tap Bomb, Pit Slip, Seam
     # ------------------------------------------------------------------
@@ -976,6 +1035,8 @@ class DekuFlowerHoverCpuTests(unittest.TestCase):
         dx_card = (fx_card.ram[0x0022] | (fx_card.ram[0x0023] << 8)) - 0x0100
         self.assertEqual(dx_card, 15, "Cardinal hover speed must advance 15 px in 10 frames (1.5 px/f)")
         self.assertEqual(fx_card.ram[0x002F], 0x06)
+        self.assertEqual(fx_card.ram[0x0040], 0x01, "High byte $40 must cache LinkY high ($21) for indoor camera")
+        self.assertEqual(fx_card.ram[0x0041], 0x01, "High byte $41 must cache LinkX high ($23) for indoor camera")
         self.assertEqual(bytes(fx_card.ram[0x0B7C:0x0B80]), b"\x00\x00\x00\x00", "Must clear $0B7C..$0B7F after apply")
         self.assertEqual(fx_card.ram[COLL_AFTER_VEL & 0xFFFF], 1, "Link_HandleVelocityAndSandDrag must precede collision")
         self.assertNotEqual(fx_card.ram[COLL_DYX_NZ & 0xFFFF], 0, "$30/$31 must be nonzero entering CardinalCollision")

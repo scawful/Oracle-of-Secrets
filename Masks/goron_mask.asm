@@ -972,17 +972,23 @@ Goron_DrawPose:
     LDA.b #$00
 .z_ok
   STA.b $0E : STZ.b $0F
-  ; LinkOAM low-byte camera delta (immune to D8 camera hi-byte offset; X=16 here).
+  ; Base 16-bit screen coords: preserve genuine [-32..255] delta so right-edge
+  ; (+248..+255) and bottom-edge (+240..+255) never wrap onto the left/top wall,
+  ; while falling back to LinkOAM low-byte delta on D8 hi-byte camera mismatch.
+  REP #$20
   LDA.b $22 : SEC : SBC.b $E2
-  REP #$20
-  AND.w #$00FF
-  CMP.w #$00F8 : BCC + : ORA.w #$FF00 : +
+  CMP.w #$FFE0 : BCS .sx_ok
+  CMP.w #$0100 : BCC .sx_ok
+    AND.w #$00FF
+    CMP.w #$00F8 : BCC .sx_ok : ORA.w #$FF00
+.sx_ok
   SEC : SBC.w #$0008 : STA.b $0A            ; BaseSX16
-  SEP #$20
   LDA.b $20 : SEC : SBC.b $E8
-  REP #$20
-  AND.w #$00FF
-  CMP.w #$00F0 : BCC + : ORA.w #$FF00 : +
+  CMP.w #$FFE0 : BCS .sy_ok
+  CMP.w #$0100 : BCC .sy_ok
+    AND.w #$00FF
+    CMP.w #$00F0 : BCC .sy_ok : ORA.w #$FF00
+.sy_ok
   SEC : SBC.w #$0008
   SEC : SBC.b $0E : STA.b $06               ; BaseSY16
   SEP #$20

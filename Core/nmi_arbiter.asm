@@ -140,7 +140,7 @@ NmiArbiter_Mode17Bytes:
   dw 0                                  ; $00 NMI_NoTileUpdates
   dw 2048                               ; $01 NMI_UploadTilemap
   dw 2016                               ; $02 NMI_UploadBG3Text ($07E0)
-  dw 256                                ; $03 NMI_UpdateOWScroll
+  dw 512                                ; $03 NMI_UpdateOWScroll (header/strip + tiles)
   dw 2048                               ; $04 NMI_UpdateSubscreenOverlay
   dw 1024                               ; $05 NMI_UpdateBG1Wall
   dw 0                                  ; $06 NMI_TilemapNothing

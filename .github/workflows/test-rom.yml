@@ -343,6 +343,7 @@ jobs:
           # Vanilla Bank $07 hover immunity & OW pit-slip preimages (Masks/deku_mask.asm, Masks/mask_routines.asm).
           printf '\xA5\x5D\xC9\x05' | dd of=test.sfc bs=1 seek=$((0x3BECC)) conv=notrunc 2>/dev/null  # $07BECC OW vertical pit-slip check
           printf '\xA5\x5D\xC9\x05' | dd of=test.sfc bs=1 seek=$((0x3C903)) conv=notrunc 2>/dev/null  # $07C903 OW horizontal pit-slip check
+          printf '\x22\x2E\x88\x00' | dd of=test.sfc bs=1 seek=$((0x3DC2A)) conv=notrunc 2>/dev/null  # $07DC2A TileDetection_Execute_overworld JSL $00882E
           printf '\xA5\x0A\x0C\x41\x03\x60' | dd of=test.sfc bs=1 seek=$((0x3DCB6)) conv=notrunc 2>/dev/null  # $07DCB6 TileBehavior_DeepWater
           printf '\xAD\x03\x04\x29\x80\x00' | dd of=test.sfc bs=1 seek=$((0x3DDCF)) conv=notrunc 2>/dev/null  # $07DDCF TileBehavior_SpikeFloor
 

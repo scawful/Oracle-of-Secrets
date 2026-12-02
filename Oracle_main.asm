@@ -823,8 +823,9 @@ if !DISABLE_OVERWORLD == 0
     SEP #$30
     CMP.b #$10 : BCC .exit
     CMP.b #$1C : BCS .exit
-    STA.b $06 : LDA.b $07 : AND.b #$40
-    ASL : ROL : ROL : ORA.b $06
+    PHA : LDA.b $07 : AND.b #$40
+    ASL : ROL : ROL : ORA $01, S
+    PLX : AND.b #$FF
   .exit
     RTL
   .maybe_swamp_bog
@@ -833,13 +834,24 @@ if !DISABLE_OVERWORLD == 0
     LDA.w #$0008
     BRA .have_tt
   }
+  Link_LookupTileType_Fast:
+  {
+    JSL Overworld_GetTileTypeAtLocation_Fast|$800000
+    CMP.b #$02 : BEQ .filter
+    CMP.b #$1A : BEQ .filter
+    CMP.b #$1B : BNE .done
+  .filter
+    JML Oracle_DekuHover_FilterWaterEdge|$800000
+  .done
+    RTL
+  }
   Overworld_GetTileTypeAtLocation_Fast_End:
   print "Bank68 GetTileTypeFast End:       ", pc, " (used ", dec(Overworld_GetTileTypeAtLocation_Fast_End-Overworld_GetTileTypeAtLocation_Fast), " B, free ", dec($689000-Overworld_GetTileTypeAtLocation_Fast_End), " B before $689000)"
   assert pc() <= $689000, "Overworld_GetTileTypeAtLocation_Fast overlapped Slingshot ($689000)"
 
   assert read4($07DC2A) == $00882E22, "Link Overworld_GetTileTypeAtLocation call moved"
-  org $07DC2A ; @hook module=Overworld name=Link_LookupTileType_Fast kind=jsl target=Overworld_GetTileTypeAtLocation_Fast
-    JSL Overworld_GetTileTypeAtLocation_Fast|$800000
+  org $07DC2A ; @hook module=Overworld name=Link_LookupTileType_Fast kind=jsl target=Link_LookupTileType_Fast
+    JSL Link_LookupTileType_Fast|$800000
   assert pc() == $07DC2E
 
   assert read4($06E8CA) == $00882E22, "Sprite Overworld_GetTileTypeAtLocation call moved"

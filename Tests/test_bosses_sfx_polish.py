@@ -1108,5 +1108,84 @@ incsrc "Sprites/Bosses/boss_director.asm"
         self.assertEqual(h.get(h.addr("SongFlag")), 0, "SongFlag consumed")
 
 
+class Q333GrottoManhandlaBossMusicTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lib = get_lakesnes_lib()
+        if cls.lib is None or find_asar() is None:
+            return
+        harness = f"""
+lorom
+incsrc "Util/macros.asm"
+incsrc "Core/symbols.asm"
+incsrc "Core/sprite_macros.asm"
+incsrc "Sprites/sprite_registry_ids.asm"
+{JUMP_TABLE_LOCAL_ASM}
+NmiArbiter_TrySpend = $318020
+PALB_SPR3A = $7EC460
+PAL_SPR3A = $7EC660
+Sprite_CheckActive = $318000
+Sprite_Move = $318004
+Sprite_DamageFlash_Long = $318008
+incsrc "Sprites/Bosses/manhandla_grotto.asm"
+"""
+        cls.rom, cls.labels = assemble_snippet(harness)
+
+    def test_intro_starts_boss_music_on_fourth_head_spawn_once(self):
+        if self.lib is None or find_asar() is None:
+            self.skipTest("LakeSnes or asar unavailable")
+        h = CpuHarness(self.lib, self.rom, self.labels, default_db=0x3C)
+        song_writes: list[int] = []
+        orig_write = h.write
+
+        def track_write(a: int, v: int):
+            orig_write(a, v)
+            off = CpuHarness.ram_offset(a)
+            if off == 0x012C:
+                song_writes.append(v & 0xFF)
+
+        h._write_cb = C.CFUNCTYPE(None, C.c_void_p, C.c_uint32, C.c_uint8)(lambda _, a, v: track_write(a, v))
+        h.lib.cpu_free(h.p)
+        h.p = h.lib.cpu_init(None, h._read_cb, h._write_cb, h._idle_cb)
+        h.cpu = h.p.contents
+
+        next_slot = [15]
+
+        def stub_spawn(fx):
+            slot = next_slot[0]
+            next_slot[0] -= 1
+            fx.put(0x0DD0 + slot, 9)
+            fx.cpu.y = slot
+            fx.cpu.n = False
+
+        h.add_stub(h.addr("Sprite_SpawnDynamically"), "Sprite_SpawnDynamically", stub_spawn)
+        h.add_stub(h.addr("Sound_SetSfx3PanLong"), "Sound_SetSfx3PanLong", lambda fx: fx.sfx3.append(fx.cpu.a & 0xFF))
+
+        # Prep in room $005A (body uses SprGfxProps #$C0 which hides it from vanilla CheckIfScreenIsClear)
+        h.put(0x1B, 1)
+        h.put16(0xA0, 0x005A)
+        h.put16(0x20, 0x0BA0)
+        h.put16(0x0FD8, 0x1500)
+        h.put16(0x0FDA, 0x0B00)
+        h.call_jsl(h.addr("GrottoManhandla_TryPrep"), x=0, db=0x3C)
+        self.assertEqual(h.get(0x0E90), 0)
+        self.assertEqual(song_writes, [], "TryPrep must not write $012C early")
+
+        # First 3 intro ticks spawn heads 1..3 without triggering boss music yet
+        for step in range(3):
+            h.call_jsr(h.addr("GrottoManhandla_Intro"), x=0, db=0x3C)
+            self.assertEqual(h.get(0x0E90), step + 1)
+            self.assertEqual(song_writes, [])
+
+        # 4th head spawn sets SprMiscD == 4 and starts vanilla Boss Battle theme ($15 -> $012C)
+        h.call_jsr(h.addr("GrottoManhandla_Intro"), x=0, db=0x3C)
+        self.assertEqual(h.get(0x0E90), 4)
+        self.assertEqual(song_writes, [0x15], "4th head spawn must trigger Song $15 (Boss theme)")
+
+        # Subsequent delay frames waiting for Link ($20 >= $0B88) do not re-trigger $012C
+        h.call_jsr(h.addr("GrottoManhandla_Intro"), x=0, db=0x3C)
+        self.assertEqual(song_writes, [0x15])
+
+
 if __name__ == "__main__":
     unittest.main()

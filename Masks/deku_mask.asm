@@ -124,6 +124,12 @@ DekuWings_NmiUpload:
   SEP #$20
   LDA.b #$01 : STA.w $420B
 
+if defined("NMI_ARBITER_DEFINED")
+  REP #$20
+  LDA.w #128 : JSL NmiArbiter_ForceSpend|$800000
+  SEP #$20
+endif
+
   ; Cleanly restore DMA0 bank ($7E) and animated BG tile source ($0ADC)
   LDA.b #$7E : STA.w $4304
   REP #$20
@@ -475,6 +481,50 @@ DekuHover_TileBehavior_SpikeFloor:
   RTL
   .skip
   LDA.w #$0080
+  RTL
+}
+
+; Called via JML from Link_LookupTileType_Fast ($07DC2A -> Bank $68) when TileType is $02, $1A, or $1B.
+; Entry: M=8, X=8, A=TileType, DP $06/$07 = raw Map16 Tile8 word (preserved by Fast lookup).
+; Exit:  M=8, X=8, A=$00 (passable air) when hovering ($5D == #$0A and DekuFloating != 0) over:
+;          - Overworld water-bank shoreline Tile8s ($01C6..$01D5, TileType $02)
+;          - Overworld top water-bank lip Tile8 ($01CE, TileType $1A/$1B on 0x31D)
+;          - Deku Village ($A8/$A9) twilight bog shoreline Tile8 ($0142, TileType $02)
+;        Else A unchanged (preserving original TileType).
+DekuHover_FilterWaterEdge:
+{
+  CMP.b #$02 : BEQ .chk_02
+  CMP.b #$1A : BEQ .chk_1a
+  CMP.b #$1B : BNE .done
+.chk_1a
+  PHA
+  LDA.b $5D : CMP.b #$0A : BNE .restore_a
+  LDA.b DekuFloating : BEQ .restore_a
+    LDA.b $07 : AND.b #$01 : BEQ .restore_a
+    LDA.b $06 : CMP.b #$CE : BNE .restore_a
+      PLA
+      LDA.b #$00
+      RTL
+.chk_02
+  LDA.b $5D : CMP.b #$0A : BNE .ret_02
+  LDA.b DekuFloating : BEQ .ret_02
+    LDA.b $07 : AND.b #$01 : BEQ .ret_02
+    LDA.b $06 : CMP.b #$C6 : BCC .chk_dv_shore
+                CMP.b #$D6 : BCS .chk_dv_shore
+      LDA.b #$00
+      RTL
+  .chk_dv_shore
+    CMP.b #$42 : BNE .ret_02
+    LDA.b $1B : BNE .ret_02
+    LDA.b $8A : AND.b #$FE : CMP.b #$A8 : BNE .ret_02
+      LDA.b #$00
+      RTL
+.restore_a
+  PLA
+.done
+  RTL
+.ret_02
+  LDA.b #$02
   RTL
 }
 

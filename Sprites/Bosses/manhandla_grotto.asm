@@ -130,6 +130,9 @@ GrottoManhandla_Intro:
     JSR GrottoManhandla_PlaceHead
     PLX
     LDA.b #$28 : STA.w SprTimerD, X
+    LDA.w SprMiscD, X : CMP.b #$04 : BNE .spawning
+      LDA.b #$15 : STA.w $012C ; Boss Battle theme (SprGfxProps #$C0 hides body from CheckIfScreenIsClear)
+    .spawning
     RTS
   .delay
   ; Let Link get out of the south entrance and see the plant before it wakes.

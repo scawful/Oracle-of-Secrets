@@ -1001,9 +1001,11 @@ DekuLink_HoverBasedOnInput:
 {
   PHB : PHK : PLB
 
-  ; Cache pre-move coordinates for Link_HandleVelocityAndSandDrag ($00/$01) and camera ($3E/$3F).
+  ; Cache pre-move 16-bit coordinates for Link_HandleVelocityAndSandDrag ($00..$03) and camera ($3E..$41).
   LDA.b $20 : STA.b $3E : STA.b $00
   LDA.b $22 : STA.b $3F : STA.b $01
+  LDA.b $21 : STA.b $40 : STA.b $02
+  LDA.b $23 : STA.b $41 : STA.b $03
   STZ.b $2A : STZ.b $2B : STZ.b $6B : STZ.b $48
 
   JSR HandleMovement
