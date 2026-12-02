@@ -295,6 +295,119 @@ D4DiveZone_CanSurface:
 }
 
 ; ---------------------------------------------------------
+; D4Rotunda_Tick (layout A, scawful 2026-12-02)
+; Rotunda $012A dive chute -> Main Drain $012B; resurfacing in $012B returns to
+; the $012A basin; [A] while diving at the $012B valve toggles the Drain bit ($20).
+; Runs only once $012A/$012B are staged in Bank $22. Independent of
+; !ENABLE_D4_LIVING_WATER_ROOMS (no currents or dive zones in $036-$038).
+; Called every frame from D4Water_PlayerControl. Preserves P, A, X, Y, D, DBR.
+; ---------------------------------------------------------
+D4Rotunda_Tick:
+{
+  PHP : REP #$30
+  PHA : PHX : PHY : PHB : PHD
+  LDA.w #$0000 : TCD
+  SEP #$20
+  LDA.b #$7E : PHA : PLB
+  LDA.b $1B : BEQ .done_near
+  LDA.b $10 : CMP.b #$07 : BNE .done_near
+  LDA.b $11 : ORA.w $02E4 : ORA.w $0FFC : BEQ .active
+.done_near
+  JMP .done
+
+.active
+  REP #$20
+  LDA.b $22 : AND.w #$01FF : STA.b $00
+  LDA.b $20 : AND.w #$01FF : STA.b $02
+  LDA.b $A0
+  CMP.w #$012A : BEQ .room12a
+  CMP.w #$012B : BNE .done_near16
+  JMP .room12b
+.done_near16
+  SEP #$20
+  JMP .done
+
+.room12a
+  ; Chute: Zora Diving inside tile8 (28,15)..(35,21) of the North Dive Basin
+  LDA.l $228000+($012B*2) : CMP.w #$8000 : BCC .done_near16
+  SEP #$20
+  LDA.l !D4LW_ZoraDiving : BEQ .done_near
+  REP #$20
+  LDA.b $00 : CMP.w #$00E0 : BCC .done_near16 : CMP.w #$0120 : BCS .done_near16
+  LDA.b $02 : CMP.w #$0078 : BCC .done_near16 : CMP.w #$00B0 : BCS .done_near16
+  ; Land clear of $012B's north feed conduit (px 248..263)
+  LDA.b $00 : CMP.w #$00EA : BCC .chute_x_ok : CMP.w #$0108 : BCS .chute_x_ok
+    LDA.b $22 : AND.w #$FE00 : ORA.w #$00E2 : STA.b $22
+.chute_x_ok
+  LDA.w #$012A : STA.b $A2
+  LDA.w #$012B : STA.b $A0
+  SEP #$20
+  LDA.b #$38 : STA.w $012E            ; SFX2.38 water rush
+  STZ.b $B0 : STZ.w $0200
+  LDA.b #$15 : STA.b $11
+  JMP .done
+
+.room12b
+  SEP #$20
+  LDA.l !D4LW_ZoraDiving : BEQ + : JMP .valve : +
+  LDA.b $5D : CMP.b #$04 : BEQ .resurface
+  JMP .done
+.resurface
+  REP #$20
+  LDA.l $228000+($012A*2) : CMP.w #$8000 : BCS + : JMP .done16 : +
+  ; Back to the $012A North Dive Basin (x=$F8, y=$90), NW quadrant camera
+  LDA.b $22 : AND.w #$FE00 : ORA.w #$00F8 : STA.b $22
+  LDA.b $20 : AND.w #$FE00 : ORA.w #$0090 : STA.b $20
+  LDA.b $E2 : AND.w #$FE00 : ORA.w #$0080 : STA.b $E2 : STA.b $E0
+  LDA.b $E8 : AND.w #$FE00 : ORA.w #$0024 : STA.b $E8 : STA.b $E6
+  LDA.w #$009C : STA.w $0618
+  LDA.w #$009E : STA.w $061A
+  LDA.w #$00FF : STA.w $061C
+  LDA.w #$0101 : STA.w $061E
+  LDA.w #$012B : STA.b $A2
+  LDA.w #$012A : STA.b $A0
+  SEP #$20
+  STZ.b $AA : STZ.b $A9 : STZ.w $0476
+  LDA.b #$01 : STA.b $EE              ; basin is layer-1 water, matches $5D=$04 swim
+  LDA.b #$38 : STA.w $012E
+  STZ.b $B0 : STZ.w $0200
+  LDA.b #$15 : STA.b $11
+  JMP .done
+
+.valve
+  ; Keep the underwater blend ($9A=$72) and slow walk ($5E=$08) after $11=$15 reloads
+  LDA.b #$72 : STA.b $9A
+  LDA.b #$08 : STA.b $5E
+  LDA.b $F6 : AND.b #$80 : BEQ .done
+  REP #$20
+  ; Drain valve bbox tile8 (27,23)..(35,32)
+  LDA.b $00 : CMP.w #$00D8 : BCC .done16 : CMP.w #$0120 : BCS .done16
+  LDA.b $02 : CMP.w #$00B8 : BCC .done16 : CMP.w #$0104 : BCS .done16
+  SEP #$20
+  LDA.l WaterGateStates : EOR.b #!D4Water_Plug36Drained : STA.l WaterGateStates
+  LDA.b #$25 : STA.w $012F            ; SFX3.25 pressure switch
+  LDA.b #$38 : STA.w $012E
+  REP #$30
+  LDA.b $A0 : ASL : TAX
+  LDA.w $0402 : LSR #4 : PHA
+  LDA.w $0400 : AND.w #$F000 : ORA.w $0408
+  ORA $01,S : JSL OOSR2_WriteRoomFlags
+  PLA
+  LDA.b $A0 : STA.b $A2
+  SEP #$20
+  STZ.b $B0 : STZ.w $0200
+  LDA.b #$15 : STA.b $11
+  BRA .done
+
+.done16
+  SEP #$20
+.done
+  REP #$30
+  PLD : PLB : PLY : PLX : PLA : PLP
+  RTL
+}
+
+; ---------------------------------------------------------
 ; D4LivingWater_Tick
 ; Called every frame from D4Water_PlayerControl.
 ; Preserves full P, A, X, Y, D, DBR.

@@ -337,6 +337,156 @@ ExpandedRooms_SyncRoomCopy:
   RTL
 }
 
+;------------------------------------------------------------------------------
+; OOSR_ResolveCardinalDoor & OOSR_DoorOverrides ($6C:A800..$6C:AFFF slice)
+; Hooked at the 4 unhooked Bank $02 cardinal door scroll sites:
+;   East  $02:B67E (dir=0), West $02:B71F (dir=1),
+;   South $02:B7C8 (dir=2), North $02:B869 (dir=3).
+; Preserves $02:B670/$02:B711 (StraightUp/Down).
+; Entry: M=8 X=8 D=$0000 DBR=$02, A(low) = dir (0=E, 1=W, 2=S, 3=N).
+; Exit:  M=8 X=8 D=$0000 DBR=$02 preserved, X/Y/P preserved.
+;------------------------------------------------------------------------------
+!OOSR_DOOR_EAST       = $00
+!OOSR_DOOR_WEST       = $01
+!OOSR_DOOR_SOUTH      = $02
+!OOSR_DOOR_NORTH      = $03
+!OOSR_DOOR_QUAD_HI    = $04 ; Lower (E/W $AA!=0) or Right (N/S $A9!=0)
+!OOSR_DOOR_ANY_QUAD   = $80 ; Wildcard quadrant half (centered N1/S7 doors)
+
+; 7-byte records: dw src_room16 : db dir_quad : dw dst_room16 : dw flags
+; Terminated by dw $FFFF. Pre-populated >= $0128 entries auto-activate once staged in Bank $22.
+OOSR_DoorOverrides:
+  dw $012A : db !OOSR_DOOR_EAST                      : dw $0038 : dw $0000 ; 0x12A E6 Upper -> 0x038 W0
+  dw $0038 : db !OOSR_DOOR_WEST                      : dw $012A : dw $0000 ; 0x038 W0 Upper -> 0x12A E6 (keeps W2->0x037)
+  ; 13 reserved expansion slots + terminator (93 bytes)
+  fillbyte $FF : fill 93
+
+OOSR_ResolveCardinalDoor:
+{
+  PHP : PHB : PHK : PLB
+  REP #$30 : PHX : PHY
+  AND.w #$0003 : STA.b $02          ; $02 = dir (0..3)
+
+  LDX.w #$0000
+  CMP.w #$0002 : BCS .ns_quad
+  LDA.b $AA : AND.w #$00FF : BRA .chk_q
+.ns_quad
+  LDA.b $A9 : AND.w #$00FF
+.chk_q
+  BEQ +
+  LDX.w #$0004
++
+  TXA : ORA.b $02 : STA.b $00       ; $00 = dir_quad (dir | $00/$04)
+
+  LDX.w #$0000
+.scan
+  LDA.w OOSR_DoorOverrides,X
+  CMP.w #$FFFF : BEQ .unmatched
+  CMP.b $A0 : BNE .next
+  LDA.w OOSR_DoorOverrides+2,X
+  AND.w #$00FF
+  BIT.w #!OOSR_DOOR_ANY_QUAD : BNE .any_quad
+  CMP.b $00 : BEQ .matched
+.next
+  TXA : CLC : ADC.w #$0007 : TAX
+  BRA .scan
+.any_quad
+  AND.w #$0003 : CMP.b $02 : BNE .next
+
+.matched
+  LDA.w OOSR_DoorOverrides+3,X      ; 16-bit dst_room
+  CMP.w #!EXPANDED_ROOMS_BASE : BCC .apply_override
+  PHA
+  ASL A : PHX : TAX
+  LDA.l $228000,X                   ; Bank $22 staging gate for $0128+
+  PLX
+  CMP.w #$8000
+  PLA
+  BCC .unmatched
+
+.apply_override
+  STA.b $04                         ; $04 = 16-bit dst_room
+  LDA.l $7E048E : STA.b $A2         ; 16-bit old room ($048E/$048F)
+  LDY.b $02                         ; dir bias (0=E, 1=W, 2=S, 3=N)
+  JSR OOSR_DoorAdjustCamera
+  REP #$20
+  LDA.b $04 : STA.b $A0             ; full 16-bit $A0/$A1 (clears $A1 when dst < $0100)
+  REP #$30 : PLY : PLX : PLB : PLP
+  RTL
+
+.unmatched
+  SEP #$20
+  LDA.l $7E048E : CMP.b $A0 : BEQ .unmatched_step
+  STA.b $A2                         ; preserve $A3; old room lo -> $A2 (8-bit write)
+  REP #$20
+  LDA.b $A0 : AND.w #$00FF : STA.b $04
+  LDY.w #$0004                      ; dir=4 => zero directional bias (vanilla AdjustCameraArbitrary)
+  JSR OOSR_DoorAdjustCamera
+  SEP #$20
+.unmatched_step
+  ; Preserve $A1 for vanilla $0100..$0127 caves; clear $A1 if leaving $0128..$014F unmatched.
+  LDA.b $02
+  BEQ .step_east
+  CMP.b #$01 : BEQ .step_west
+  CMP.b #$02 : BEQ .step_south
+  LDA.b $A0 : SEC : SBC.b #$10 : STA.b $A0
+  BRA .done_unmatched
+.step_east
+  INC.b $A0
+  BRA .done_unmatched
+.step_west
+  DEC.b $A0
+  BRA .done_unmatched
+.step_south
+  LDA.b $A0 : CLC : ADC.b #$10 : STA.b $A0
+.done_unmatched
+  REP #$30 : PLY : PLX : PLB : PLP
+  RTL
+}
+
+; Adjusts $23/$E3/$0609..$060F and $21/$E9/$0601..$0607 from $A2 (old) to $04 (dst).
+; Entry: M=16 X=16 DBR=$6C, $02 = dir (0=E, 1=W, 2=S, 3=N, 4=none), $04 = dst, $A2 = old.
+OOSR_DoorAdjustCamera:
+{
+  LDA.b $A2 : AND.w #$000F : STA.b $06
+  LDA.b $04 : AND.w #$000F : SEC : SBC.b $06
+  LDY.b $02
+  CPY.w #$0000 : BNE + : DEC A : BRA .dx_ready
++ CPY.w #$0001 : BNE .dx_ready : INC A
+.dx_ready
+  ASL A
+  SEP #$20
+  STA.b $06
+  BEQ .skip_dx
+  CLC : LDA.b $23 : ADC.b $06 : STA.b $23
+  CLC : LDA.b $E3 : ADC.b $06 : STA.b $E3
+  CLC : LDA.l $7E0609 : ADC.b $06 : STA.l $7E0609
+  CLC : LDA.l $7E060B : ADC.b $06 : STA.l $7E060B
+  CLC : LDA.l $7E060D : ADC.b $06 : STA.l $7E060D
+  CLC : LDA.l $7E060F : ADC.b $06 : STA.l $7E060F
+.skip_dx
+  REP #$20
+  LDA.b $A2 : AND.w #$00F0 : LSR #4 : STA.b $06
+  LDA.b $04 : AND.w #$00F0 : LSR #4 : SEC : SBC.b $06
+  LDY.b $02
+  CPY.w #$0002 : BNE + : DEC A : BRA .dy_ready
++ CPY.w #$0003 : BNE .dy_ready : INC A
+.dy_ready
+  ASL A
+  SEP #$20
+  STA.b $06
+  BEQ .skip_dy
+  CLC : LDA.b $21 : ADC.b $06 : STA.b $21
+  CLC : LDA.b $E9 : ADC.b $06 : STA.b $E9
+  CLC : LDA.l $7E0601 : ADC.b $06 : STA.l $7E0601
+  CLC : LDA.l $7E0603 : ADC.b $06 : STA.l $7E0603
+  CLC : LDA.l $7E0605 : ADC.b $06 : STA.l $7E0605
+  CLC : LDA.l $7E0607 : ADC.b $06 : STA.l $7E0607
+.skip_dy
+  REP #$20
+  RTS
+}
+
 OOSR2_Bank6C_End:
 print "OOSR2 Core Bank6C Free Space ($6CB000): ", dec($6CB000-OOSR2_Bank6C_End), " bytes"
 assert pc() <= $6CB000, "OOSR2 Core exceeded $6C:A800..$6C:AFFF slice"
@@ -469,8 +619,10 @@ OOSR_StairOverrides:
   dw $013B : db $00 : dw $012E ; Wind Tribe 3F hole -> 2F (0x13B hole -> 0x12E safety)
   dw $00CC : db $02 : dw $012F ; Glacia Fire Rod Gallery (0x0CC stair1 -> 0x12F)
   dw $00BB : db $01 : dw $012F ; Glacia Maiden Threshold (0x0BB stair0 -> 0x12F)
-  ; 7 reserved expansion slots + terminator (37 bytes)
-  fillbyte $FF : fill 37
+  dw $0028 : db $01 : dw $012A ; Zora Temple Entrance (0x028 stair0 0x139@(30,34) -> 0x12A Rotunda)
+  dw $012A : db $00 : dw $012B ; 0x12A Rotunda holewarp chute -> 0x12B Main Drain (when staged)
+  ; 5 reserved expansion slots + terminator (27 bytes)
+  fillbyte $FF : fill 27
 
 OOSR_Stairs_Bank6C_End:
 print "OOSR Stairs Bank6C Free Space ($6CA000): ", dec($6CA000-OOSR_Stairs_Bank6C_End), " bytes"
@@ -718,5 +870,34 @@ assert read4($029431) == $8E8DA0A5 && read1($029435) == $04, "Straight stair roo
 org $029431 ; @hook module=Dungeons name=ExpandedRooms_SyncRoomCopy_Straight kind=jsl target=ExpandedRooms_SyncRoomCopy expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
   JSL ExpandedRooms_SyncRoomCopy : NOP
 assert pc() == $029436
+
+; 16-bit OOSR cardinal door scroll hooks (preserve $02:B670/$02:B711 StraightUp/Down)
+assert read4($02B67E) == $C5048EAD && read2($02B68A) == $A0E6, "East door scroll bytes at $02:B67E moved"
+org $02B67E ; @hook module=Dungeons name=OOSR_DoorScroll_East kind=jsl target=OOSR_ResolveCardinalDoor expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=14
+  LDA.b #$00
+  JSL OOSR_ResolveCardinalDoor
+  NOP #8
+assert pc() == $02B68C
+
+assert read4($02B71F) == $C5048EAD && read2($02B72B) == $A0C6, "West door scroll bytes at $02:B71F moved"
+org $02B71F ; @hook module=Dungeons name=OOSR_DoorScroll_West kind=jsl target=OOSR_ResolveCardinalDoor expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=14
+  LDA.b #$01
+  JSL OOSR_ResolveCardinalDoor
+  NOP #8
+assert pc() == $02B72D
+
+assert read4($02B7C8) == $C5048EAD && read2($02B7D9) == $A085, "South door scroll bytes at $02:B7C8 moved"
+org $02B7C8 ; @hook module=Dungeons name=OOSR_DoorScroll_South kind=jsl target=OOSR_ResolveCardinalDoor expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=19
+  LDA.b #$02
+  JSL OOSR_ResolveCardinalDoor
+  NOP #13
+assert pc() == $02B7DB
+
+assert read4($02B869) == $C5048EAD && read2($02B87A) == $A085, "North door scroll bytes at $02:B869 moved"
+org $02B869 ; @hook module=Dungeons name=OOSR_DoorScroll_North kind=jsl target=OOSR_ResolveCardinalDoor expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=19
+  LDA.b #$03
+  JSL OOSR_ResolveCardinalDoor
+  NOP #13
+assert pc() == $02B87C
 
 pullpc
