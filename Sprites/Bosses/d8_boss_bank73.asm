@@ -962,9 +962,9 @@ Manta_GaleProps_Long:
   RTL
 }
 
-; Staggered Gale, or the Gale calling the light / holding a charge's aim: her
-; weak-point core (gold / white, 8 f each) over her centre in front of the
-; body: "strike here". Staggered, it blinks 4/4 for the last 40 f.
+; Staggered Gale, bare-core Gale (PuffMask+1==0 & Orbit/Charge), or the Gale calling
+; the light / holding a charge's aim: her weak-point core (gold / cyan-white, 8 f each)
+; over her centre in front of the body: "strike here". Staggered, it blinks 4/4 for the last 40 f.
 ; $00/$02 = her screen centre (kept). Uses $04-$09/$0C; Y changed.
 Manta_GaleCore_Long:
 {
@@ -972,7 +972,11 @@ Manta_GaleCore_Long:
   LDA.l Manta_Withdraw : CMP.b #$01 : BNE +
     LDA.b $1A : AND.b #$08 : BNE .show   ; the Mother leaves at her floor: strike the Gale
   +
-  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BNE .out
+  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BEQ .stag
+    CMP.b #!MState_Charge+1 : BCS .out   ; Orbit ($00) or Charge ($01) only
+    LDA.l Manta_PuffMask+1 : BNE .out
+    BRA .show
+  .stag
   LDA.l Manta_Timer+1 : CMP.b #40 : BCS .show
     LDA.b $1A : AND.b #$04 : BEQ .out
   .show
@@ -1024,8 +1028,14 @@ Manta_EyeProps_Long:
   BRA .solar
   .glow
   ; Calling the light / a held light's target: gold, white as the light lands.
-  LDA.b #$00 : JSL Manta_CasterGlow_Long|$800000 : BCC .solar
+  LDA.b #$00 : JSL Manta_CasterGlow_Long|$800000 : BCC .chk_bare
   LDA.b #$00 : JSR Manta_CueBlink : BNE .flash
+  BRA .solar
+  .chk_bare
+  ; Bare open dorsal eye (PuffMask+0 == 0, non-Hurt): gentle 8f gold/cyan pulse.
+  LDA.l Manta_PuffMask+0 : BNE .solar
+  LDA.l Manta_State+0 : CMP.b #!MState_Hurt : BEQ .solar
+  LDA.b $1A : AND.b #$08 : BNE .flash
   .solar
   LDA.b #!MProp_Solar
   SEC
@@ -1099,6 +1109,10 @@ Manta_OrbVsLink_Long:
   RTL
 }
 
+Manta_CanMirrorReflect_Long:
+  JSR Manta_CanMirrorReflect
+  RTL
+
 ; Entry: X = orb*2, M=8. Out: carry set if the Mirror Shield ($7EF35A == 3)
 ; faces the orb: it is on his shield side of his centre, with a few px of
 ; tolerance (so one coming in at an angle still bounces). Not while swinging,
@@ -1107,7 +1121,7 @@ Manta_CanMirrorReflect:
 {
   LDA.l $7EF35A : CMP.b #$03 : BNE .no
   LDA.b $3C : ORA.b $4B : ORA.b $4D : BNE .no
-  LDA.w !Manta_GustState : BNE .no
+  LDA.l $7E0000+!Manta_GustState : BNE .no
   LDA.b $2F : AND.b #$06
   BEQ .face_up
   CMP.b #$02 : BEQ .face_down
@@ -1131,9 +1145,10 @@ Manta_CanMirrorReflect:
   RTS
 }
 
-; Sword on an armored or unstaggered Manta (Manta_CheckSwordAndContact, X =
-; manta, $00/$02 = blade tip, M=8): a clink and a spark at the tip, at most
-; once per 20 f. X/Y kept.
+; Sword on an armored or guarded Manta (Manta_CheckSwordAndContact / Manta_GuardHit_Long,
+; X = manta 0/1, $00/$02 = impact point, M=8): records armored cloud bounce (1 + SFX2.$25)
+; when Manta_PuffMask, X != 0, else metal/ward clink (0 + SFX2.$05), at most once per 20 f.
+; Preserves X/Y.
 Manta_Tink_Long:
 {
   LDA.l Manta_TinkTmr : BNE .out
@@ -1142,7 +1157,13 @@ Manta_Tink_Long:
   LDA.b $00 : STA.l Manta_TinkX
   LDA.b $02 : STA.l Manta_TinkY
   SEP #$20
-  LDA.b #$05 : STA.w $012E             ; SFX2.05 clink
+  LDA.l Manta_PuffMask, X : BEQ .metal
+    LDA.b #$01 : STA.l D8Fx_TinkKind
+    LDA.b #$25 : STA.l $7E012E          ; SFX2.25 gusty puff-bounce
+    RTL
+  .metal
+  LDA.b #$00 : STA.l D8Fx_TinkKind
+  LDA.b #$05 : STA.l $7E012E            ; SFX2.05 metal/ward clink
   .out
   RTL
 }

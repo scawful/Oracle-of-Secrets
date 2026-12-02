@@ -237,6 +237,7 @@ Manta_EclipseStep_Long:
     JSR Manta_ShieldTick               ; release first: a turn that fires is not a burn
   +
   JSR Manta_EclipseCore
+  JSR Manta_OrbArmedCue
   LDA.l Manta_BankThrow : ORA.l Manta_BankSlide : ORA.l Manta_GaleFlip
   ORA.l Manta_EclTmr : ORA.l Manta_ShieldChg : ORA.l Manta_State+1 : BNE .do_gflip
   LDA.l Manta_HP+1 : BNE .skip_gflip
@@ -245,6 +246,45 @@ Manta_EclipseStep_Long:
   .skip_gflip
   PLY
   RTL
+}
+
+; Incoming enemy orb (Manta_OrbState == 1) within 60 px while Link has Mirror
+; Shield facing the orb and is free: set !Cue_Armed on Manta_ShieldCue so his
+; shield glints before impact. Zero-push fast exit when idle. M=8 X=8; X kept.
+Manta_OrbArmedCue:
+{
+  LDA.l Manta_ShieldCue : AND.b #!Cue_Armed : BNE .out
+  LDA.l Manta_OrbState+0 : CMP.b #$01 : BEQ .chk_link
+  LDA.l Manta_OrbState+1 : CMP.b #$01 : BEQ .chk_link
+  LDA.l Manta_OrbState+2 : CMP.b #$01 : BNE .out
+  .chk_link
+  LDA.l $7EF35A : CMP.b #$03 : BNE .out
+  LDA.b $5B : CMP.b #$02 : BCS .out
+  PHX : PHY
+  LDY.b #$02
+  .orb
+    TYX
+    LDA.l Manta_OrbState, X : CMP.b #$01 : BNE .next
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.l Manta_OrbX, X : SEC : SBC.b $22 : SEC : SBC.w #$0008
+    JSR Manta_StormAbs16
+    CMP.w #61 : BCS .next16
+    LDA.l Manta_OrbY, X : SEC : SBC.b $20 : SEC : SBC.w #$000C
+    JSR Manta_StormAbs16
+    CMP.w #61 : BCS .next16
+    SEP #$20
+    JSL Manta_CanMirrorReflect_Long|$800000 : BCC .next
+      LDA.l Manta_ShieldCue : ORA.b #!Cue_Armed : STA.l Manta_ShieldCue
+      PLY : PLX
+      RTS
+    .next16
+    SEP #$20
+    .next
+    DEY : BPL .orb
+  PLY : PLX
+  .out
+  RTS
 }
 
 Manta_EclipseCore:

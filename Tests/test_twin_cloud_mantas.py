@@ -1490,6 +1490,51 @@ class TestTwinCloudMantas(unittest.TestCase):
         call_jsl(guard_pal, db=0x2E, x=0)
         self.assertTrue(h.cpu.c, "GuardIntroPalettes must return C=1 once sub=7 reaches $B0=$10")
 
+    def test_armored_vs_bare_core_tink_and_open_signifiers(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)
+        h.put(CURRENT_HP, 0x20)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)
+
+        # Armored Mother (PuffMask+0 == $07) deflects sword with cloud-bounce TinkKind == 1 & Flash == 0
+        h.put(MANTA_PUFF_MASK + 0, 0x07)
+        h.put(0x7ED41A, 0)  # Manta_Flash+0
+        h.put(0x7ED4DF, 0)  # Manta_TinkTmr
+        mx0, my0 = self._get16(h, MANTA_X + 0), self._get16(h, MANTA_Y + 0)
+        self._put16(h, LINK_X, mx0 - 8)
+        self._put16(h, LINK_Y, my0 + 8)
+        h.put(LINK_FACING, 0)
+        h.put(LINK_SWORD_TMR, 2)
+        self._tick_boss(h, 1)
+        h.put(LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(0x7FA1C0), 1, "Sword vs armored Manta must set D8Fx_TinkKind = 1")
+        self.assertEqual(h.get(0x7ED41A), 0, "Armored bounce must keep Manta_Flash+0 == 0")
+
+        # Stripping armor bare (PuffMask == 0) in Orbit shows bare-core diagonal glints ($9F) & Gale core ($A8)
+        h.put(0x7ED4DF, 0)
+        h.put(MANTA_PUFF_MASK + 0, 0x00)
+        h.put(MANTA_PUFF_MASK + 1, 0x00)
+        h.put(MANTA_STATE + 0, 0)
+        h.put(MANTA_STATE + 1, 0)
+        self._put16(h, LINK_X, 0x0C20)
+        self._put16(h, LINK_Y, 0x1220)
+        h.put(FRAME_CTR, 0x07)
+        self._tick_boss(h, 1)
+        tiles = [h.get(0x0800 + s * 4 + 2) for s in range(32) if h.get(0x0800 + s * 4 + 1) != 0xF0]
+        self.assertIn(0xA8, tiles, "Bare orbiting Gale must emit $A8 core cue")
+        self.assertGreaterEqual(tiles.count(0x9F), 4, "Both bare orbiting Mantas must emit 2+2 $9F glints")
+
 
 if __name__ == "__main__":
     unittest.main()
