@@ -909,6 +909,7 @@ class TestD8BossFx(unittest.TestCase):
         self.assertEqual(chev_l[0][4] & 0x0F, 0x0D, "Frame $04 must pulse gold SP-6 ($2D)")
 
         # (d) Cloud Pad gone (Manta_PadState == 2): still emits Link chevron+spark, omits pad ring
+        h.put(D8R5_BANK_SLIDE, 0xDC)
         h.put(MANTA_PAD_STATE, 2)
         self._tick(h, 1, frame=0x04)
         entries_nopad = self._assert_region_a_discipline(h, "bank_slide_pad_gone")

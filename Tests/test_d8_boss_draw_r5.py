@@ -442,6 +442,7 @@ class TestD8BossDrawR5(unittest.TestCase):
 
         # (a) Riding Gale (RideState==2): bit6=0, bit7=0 -> slides Right (+1 px/f)
         #     bit6=0, bit7=1 -> slides Left (-1 px/f); bit6=1 (Mother flag) -> NO slide on Gale!
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0CE8)  # Cloud Pad to the Right of Gale (matches bit7=0)
         self._pin_manta(h, 0, 0x0C50, 0x1230)  # Mother away
         self._pin_manta(h, 1, 0x0CA0, 0x1278)  # Gale centered at ($0CA0, $1278)
         self._put16(h, tcm.LINK_X, 0x0C98)
@@ -462,7 +463,8 @@ class TestD8BossDrawR5(unittest.TestCase):
             self.assertEqual(h.get(tcm.LINK_STATE), 0, "Slippery slide must NOT lock $5D Link state")
         self.assertEqual(self._get16(h, tcm.LINK_X) - start_x, 6, "Gale BankSlide bit7=0 must slide Link +1 px/f Right")
 
-        # Flip bit 7 -> Left (-1 px/f)
+        # Flip bit 7 -> Left (-1 px/f) with Cloud Pad on the Left (matches dynamic Manta_PadDirBit7)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C28)
         h.put(D8R5_BANK_SLIDE, 0x9E)  # 30f, bit6=0 (Gale), bit7=1 (Left/-X)
         mid_x = self._get16(h, tcm.LINK_X)
         for _ in range(6):
@@ -495,6 +497,9 @@ class TestD8BossDrawR5(unittest.TestCase):
         self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 1)
         self.assertEqual(self._get16(h, tcm.LINK_X), x0, "Mother rider must ignore Gale bit6=0 BankSlide")
 
+        # Solo Aggro active (Phase2=1, Gale HP=0, StanceTmr paused by EclTmr) so Mother surge BankSlide stays active
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.MANTA_HP + 1, 0)
         h.put(D8R5_BANK_SLIDE, 0x5C)  # Mother HIGH surge Right (+X)
         for _ in range(5):
             self._pin_manta(h, 0, 0x0C80, 0x1288)
@@ -539,7 +544,7 @@ class TestD8BossDrawR5(unittest.TestCase):
         self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 0, "BankThrow must detach Manta_RideState = 0")
         self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0, "BankThrow must clear Manta_AirFrom = 0 so Gale cannot drag Link back")
         self.assertEqual(h.get(D8R5_BANK_SLIDE), 0, "BankThrow must clear warning BankSlide")
-        self.assertEqual(h.get(D8R5_BANK_THROW), 0x12, "BankThrow grace byte must stay intact for sibling no-reattach guard")
+        self.assertEqual(h.get(D8R5_BANK_THROW), 0x11, "BankThrow grace byte must stay active (18->17 after same-tick GaleFlipTick decrement)")
         self.assertEqual(h.get(LINK_Z), 0x08, "BankThrow must pop Link airborne ($24 = $08)")
         self.assertEqual(h.get(LINK_Z_HI), 0x00)
         self.assertEqual(h.get(LINK_Z_VEL), 0x12, "BankThrow must give upward Z velocity arc ($29 = $12)")
