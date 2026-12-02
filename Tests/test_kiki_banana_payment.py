@@ -40,6 +40,7 @@ def _extract_block(path: Path, label: str) -> str:
 
 def _assemble(folder: Path):
     body = _extract_block(ROOT / "Sprites/NPCs/followers.asm", "Kiki_TryBananaPayment")
+    mark_body = _extract_block(ROOT / "Sprites/NPCs/followers.asm", "Kiki_MarkFollowPaid")
     src = (ROOT / "Sprites/NPCs/followers.asm").read_text(encoding="utf-8", errors="replace")
     follow = int(re.search(r"!Kiki_BananaCost_Follow\s*=\s*\$([0-9A-Fa-f]+)", src).group(1), 16)
     open_cost = int(re.search(r"!Kiki_BananaCost_Open\s*=\s*\$([0-9A-Fa-f]+)", src).group(1), 16)
@@ -47,9 +48,13 @@ def _assemble(folder: Path):
     asm.write_text(
         f"""lorom
 Bananas = ${BANANAS:06X}
+DekuVillageQuestFlags = $7EF456
+!DekuVillage_Cursed = $20
 org $308000
 Kiki_TryBananaPayment:
 {{{body}}}
+Kiki_MarkFollowPaid:
+{{{mark_body}}}
 """
     )
     image = folder / "fixture.sfc"
@@ -116,6 +121,15 @@ class TestKikiBananaPayment(unittest.TestCase):
         self.assertFalse(ok)
         self.assertEqual(left, self.open_cost - 1)
         self.assertEqual(self.fx.get(RUPEES) | (self.fx.get(RUPEES + 1) << 8), 999)
+
+    def test_mark_follow_paid_persists_ow_flag_and_preserves_x(self):
+        self.fx.put(0x7E02F2, 0x00)
+        self.fx.put(0x7E008A, 0x2F)
+        self.fx.put(0x7EF280 + 0x2F, 0x00)
+        self.fx.call("Kiki_MarkFollowPaid", x=0x07, long_return=True)
+        self.assertEqual(self.fx.get(0x7E02F2), 0x03)
+        self.assertEqual(self.fx.get(0x7EF280 + 0x2F), 0x01)
+        self.assertEqual(self.fx.cpu.x & 0xFF, 0x07)
 
 
 if __name__ == "__main__":

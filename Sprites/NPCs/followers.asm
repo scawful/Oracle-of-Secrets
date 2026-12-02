@@ -939,6 +939,26 @@ Kiki_ShowOfferMessage:
   RTL
 }
 
+; Persist Kiki's initial follow fee in $7EF280[area] bit $01 (checked by
+; Follower_HandleTrigger at $09A6BC) as well as $02F2 bits 0-1. Because Kiki
+; spawns on OW $2F NW and Link must cross $2E -> $2F to reach Tail Palace,
+; $02F2 resets on the screen transition; without bit $01 set, the south $2F
+; trigger ($0B37, $0F40) re-charges a second Banana before Tail Palace.
+; In/Out: M=8, X=8, preserves X (sprite slot for STZ $0DD0,X at $1EE412).
+Kiki_MarkFollowPaid:
+{
+  LDA.w $02F2
+  ORA.b #$03
+  STA.w $02F2
+  PHX
+  LDX.b $8A
+  LDA.l $7EF280, X
+  ORA.b #$01
+  STA.l $7EF280, X
+  PLX
+  RTL
+}
+
 pushpc
 
 ; Kiki_OfferToFollow: LDA #$1E / LDY #$01 / JSL Sprite_ShowMessageUnconditional
@@ -969,6 +989,15 @@ org $1EE3F9 ; @hook module=Sprites name=Kiki_BananaFollow kind=inline target=Kik
   JSL Kiki_TryBananaPayment
   NOP ; keep BCC .cant_afford at $1EE400
 
+; Kiki_OfferToFollowTransaction ($1EE40A..$1EE411): LDA $02F2 / ORA #$03 / STA $02F2
+; Persist follow payment in $7EF280[$8A] bit $01 so crossing $2F -> $2E -> $2F
+; does not re-trigger the 1-Banana follow prompt on the south approach.
+org $1EE40A ; @hook module=Sprites name=Kiki_MarkFollowPaid kind=jsl target=Kiki_MarkFollowPaid expected_m=8 expected_x=8 protected_size=8
+  assert read3($1EE40A) == $02F2AD && read2($1EE40D) == $0309, "Kiki follow paid store moved"
+  JSL Kiki_MarkFollowPaid
+  NOP #4
+assert pc() == $1EE412
+
 ; Kiki_VerifyPurchase (opens Tail Palace): LDA #$64 / LDY #$00 / JSR ShopKeeper_TryToGetPaid
 ; Lands at $1EE51C (after the cant_afford block's RTS at $1EE51B).
 org $1EE51C ; @hook module=Sprites name=Kiki_BananaOpen kind=inline target=Kiki_TryBananaPayment expected_m=8 expected_x=8
@@ -977,7 +1006,10 @@ org $1EE51C ; @hook module=Sprites name=Kiki_BananaOpen kind=inline target=Kiki_
   JSL Kiki_TryBananaPayment
   NOP ; keep BCC .cant_afford at $1EE523
 
-; TODO: Update Kiki jump pos
+; Tail Palace (OW $2F: X=$0E00..$0FFF, Y=$0A00..$0BFF) Kiki roof hop + switch walk.
+; Door trigger is ($0F41, $0A88); roof switch ($02A2) is at ($0F10, $0A50).
+; Hop 2 lands at ($0F3E, $0A48), then Kiki_WalkOnRoof_Ext walks 82f @ -9 subpx/f
+; (-46px left) straight to ($0F10, $0A48) above the switch and slams it ($04C6=$03).
 org $1EE2E9
 Kiki_WalkOnRoof:
 .speed_x ; bleeds into next
@@ -989,14 +1021,14 @@ Kiki_WalkOnRoof:
 org $1EE576
 Kiki_HopToSpot:
 .target_y
-  dw $0661
-  dw $064C
-  dw $0624
+  dw $0A84
+  dw $0A68
+  dw $0A48
 
 .target_x
-  dw $0F4F
-  dw $0F70
-  dw $0F5D
+  dw $0F41
+  dw $0F56
+  dw $0F3E
 
 org $1EE5E9
 Kiki_WalkOnRoof_Ext:
