@@ -254,15 +254,23 @@ org $75F060 ; @manifest-org-bank=$75
 org $77F060 ; @manifest-org-bank=$77
   ; Twin Cloud Mantas ground rule + Sanctuary Cloud finale (JSL from bank $2E). Defines !MPat_*, so it comes first.
   incsrc "Sprites/Bosses/d8_boss_ground.asm"
+  print "Bank77 D8 ground End:            ", hex(pc()), " (", dec($780000-pc()), " B free in Bank $77 tail)"
   assert pc() <= $780000, "D8 ground exceeded the Bank $77 tail ($77F060..$77FFFF)"
 org $76F060 ; @manifest-org-bank=$76
   ; Twin Cloud Mantas helpers (the D8 bank $2E slots are full).
   incsrc "Sprites/Bosses/d8_boss_bank73.asm"
+  print "Bank76 D8 helpers End:           ", hex(pc()), " (", dec($770000-pc()), " B free in Bank $76 tail)"
   assert pc() <= $770000, "D8 helpers exceeded the Bank $76 tail ($76F060..$76FFFF)"
 org $79F060 ; @manifest-org-bank=$79
   ; Twin Cloud Mantas eclipse helpers + storm strike (the $76/$77 tails are full).
   incsrc "Sprites/Bosses/d8_boss_storm.asm"
+  print "Bank79 D8 storm End:             ", hex(pc()), " (", dec($7A0000-pc()), " B free in Bank $79 tail)"
   assert pc() <= $7A0000, "D8 storm exceeded the Bank $79 tail ($79F060..$79FFFF)"
+org $7AF060 ; @manifest-org-bank=$7A
+  ; Twin Cloud Mantas Round-5 AI, Solo Aggro spacing, CGRAM cache, Cloud Pad/glide & Gale bank helpers (Bank $7A tail).
+  incsrc "Sprites/Bosses/d8_boss_bank7a.asm"
+  print "Bank7A D8 bank7a End:            ", hex(pc()), " (", dec($7B0000-pc()), " B free in Bank $7A tail)"
+  assert pc() <= $7B0000, "D8 bank7a exceeded the Bank $7A tail ($7AF060..$7AFFFF)"
 endif
 pullpc
   else

@@ -59,7 +59,10 @@
 
 ; WRAM $7FA000-$7FA3FF (vanilla UNUSED_7F74D8 block, Core/ram.asm).
 BossFx_Row3      = $7FA000 ; 144 x 3 B: amp * sin(k) words at the tables' 3-byte stride
-; $7FA1B0-$7FA2B1 spare.
+; $7FA1B0-$7FA2AE spare (D8Fx uses $7FA1B0-$7FA1BF).
+BossFx_WaveLastStage = $7FA2AF ; last seen BossFx_HostStage (forces immediate rebuild on change)
+BossFx_WaveTick      = $7FA2B0 ; 30 Hz alternate-frame counter (odd = rebuild, even = skip)
+BossFx_WaveDirty     = $7FA2B1 ; nonzero = force immediate HDMA wave rebuild this frame
 BossFx_ShearTarget = $7FA2B2 ; twist target (0-16)
 BossFx_ShearPeak   = $7FA2B3 ; current twist peak
 BossFx_ShearSpeed  = $7FA2B4 ; swing phase step per frame
@@ -107,7 +110,7 @@ BossFx_TblB      = $7FA580 ; 337 B
 !BossFx_Entries   = 112
 !BossFx_TblSize   = ((!BossFx_Entries*3)+1)
 !BossFx_RowWords  = (!BossFx_Entries+32)
-assert BossFx_Row3+(!BossFx_RowWords*3) <= BossFx_ShearTarget, "BossFx row cache overlaps the twist state"
+assert BossFx_Row3+(!BossFx_RowWords*3) <= BossFx_WaveLastStage, "BossFx row cache overlaps the wave/twist state"
 assert BossFx_TblA+!BossFx_TblSize <= BossFx_TblB, "BossFx table A overlaps B"
 assert BossFx_TblB+!BossFx_TblSize <= $7FA6E0, "BossFx table B left $7FA420-$7FA6DF"
 assert BossFx_PalTarget+16 == $7FA400, "BossFx state left $7FA000-$7FA3FF"
@@ -139,6 +142,8 @@ BossFx_WaveStart:
   STA.l BossFx_Amp : STA.l BossFx_Phase : STA.l BossFx_RampTick : STA.l BossFx_Buf
   STA.l BossFx_ShearPeak : STA.l BossFx_ShearTarget : STA.l BossFx_ShearPhase
   STA.l BossFx_DriftVel : STA.l BossFx_Drift : STA.l BossFx_Drift+1
+  STA.l BossFx_WaveTick
+  LDA.l BossFx_HostStage : STA.l BossFx_WaveLastStage
   SEP #$30
   JSR BossFx_BuildRows
   LDA.b #$02 : STA.l $004360             ; write twice, direct, A -> B
@@ -146,16 +151,22 @@ BossFx_WaveStart:
   LDA.b #BossFx_TblA>>16 : STA.l $004364
   LDA.b #BossFx_TblA>>0  : STA.l $004362
   LDA.b #BossFx_TblA>>8  : STA.l $004363
-  LDA.b #$01 : STA.l BossFx_WaveOn
+  LDA.b #$01 : STA.l BossFx_WaveOn : STA.l BossFx_WaveDirty
   LDA.b $9B : ORA.b #$40 : STA.b $9B
   .ours
   PLX : PLY : PLA
 }
 BossFx_WaveSet:
 {
-  STA.l BossFx_AmpTarget
+  CMP.l BossFx_AmpTarget : BEQ +
+    STA.l BossFx_AmpTarget
+    JSR BossFx_MarkDirty
+  +
   PHA
-  TYA : STA.l BossFx_Speed
+  TYA : CMP.l BossFx_Speed : BEQ +
+    STA.l BossFx_Speed
+    JSR BossFx_MarkDirty
+  +
   PLA
   SEC
   RTL
@@ -164,17 +175,32 @@ BossFx_WaveSet:
 BossFx_ShearSet:
 {
   CMP.b #$11 : BCC + : LDA.b #$10 : +
-  STA.l BossFx_ShearTarget
+  CMP.l BossFx_ShearTarget : BEQ +
+    STA.l BossFx_ShearTarget
+    JSR BossFx_MarkDirty
+  +
   PHA
-  TYA : STA.l BossFx_ShearSpeed
+  TYA : CMP.l BossFx_ShearSpeed : BEQ +
+    STA.l BossFx_ShearSpeed
+    JSR BossFx_MarkDirty
+  +
   PLA
   RTL
 }
 
 BossFx_DriftSet:
 {
-  STA.l BossFx_DriftVel
+  CMP.l BossFx_DriftVel : BEQ +
+    STA.l BossFx_DriftVel
+    JSR BossFx_MarkDirty
+  +
   RTL
+}
+
+BossFx_MarkDirty:
+{
+  PHA : LDA.b #$01 : STA.l BossFx_WaveDirty : PLA
+  RTS
 }
 
 ; Marks BossFx as owner (cold WRAM is garbage: the marker gates every release).
@@ -190,6 +216,7 @@ BossFx_Claim:
     STA.l BossFx_AmpTarget : STA.l BossFx_Speed : STA.l BossFx_Amp
     STA.l BossFx_ShearPeak : STA.l BossFx_ShearTarget : STA.l BossFx_ShearSpeed
     STA.l BossFx_DriftVel : STA.l BossFx_Drift : STA.l BossFx_Drift+1
+    STA.l BossFx_WaveTick : STA.l BossFx_WaveDirty : STA.l BossFx_WaveLastStage
     STA.l BossFx_ColOn
     RTS
   .have
@@ -294,18 +321,23 @@ BossFx_Tick:
 }
 
 ; One seek step for every colour; stops the seek once nothing moved. M=8 X=8 in/out.
+; Fast-exits when BossFx_PalCount == 0, skips already-converged colours, and only
+; triggers $15 CGRAM refresh when at least one RGB channel actually moved.
 BossFx_PalStepAll:
 {
+  LDA.l BossFx_PalCount : BNE + : RTS : +
   REP #$30
+  AND.w #$00FF : STA.b $08
   LDA.l BossFx_PalIdx : AND.w #$00FF : ASL A : STA.b $0A   ; CGRAM byte offset
-  LDA.l BossFx_PalCount : AND.w #$00FF : STA.b $08
   STZ.b $06                                                ; components moved
   STZ.b $0C                                                ; target byte offset
   .colour
     LDX.b $0A
     LDA.l $7EC500, X : STA.b $00
     LDX.b $0C
-    LDA.l BossFx_PalTarget, X : STA.b $02
+    LDA.l BossFx_PalTarget, X
+    CMP.b $00 : BEQ .col_next                              ; colour already converged
+    STA.b $02
     LDX.w #$0000
     .comp
       LDA.b $00 : AND.l BossFx_CompMask, X : STA.b $04
@@ -323,23 +355,32 @@ BossFx_PalStepAll:
       INX #2 : CPX.w #$0006 : BCC .comp
     LDX.b $0A
     LDA.b $00 : STA.l $7EC500, X : STA.l $7EC300, X
-    INX #2 : STX.b $0A
+    .col_next
+    INC.b $0A : INC.b $0A
     INC.b $0C : INC.b $0C
     DEC.b $08 : BNE .colour
   SEP #$30
-  INC.b $15
-  LDA.b $06 : BNE .still
-    STA.l BossFx_PalCount
-  .still
+  LDA.b $06 : BEQ .stop
+    INC.b $15
+    RTS
+  .stop
+  STA.l BossFx_PalCount
   RTS
 }
 
 BossFx_CompMask: dw $001F, $03E0, $7C00
 BossFx_CompStep: dw $0001, $0020, $0400
 
-; Amplitude ramp, row rebuild on change, table into the back buffer, flip. M=8 X=8 in/out.
+; Amplitude ramp, row rebuild on change, 30 Hz alternate-frame HDMA table build + flip.
+; Rebuilds immediately on start, amplitude/twist ramp, target/speed change, stage change,
+; or ch6 re-enable; skips odd-parity live rebuilds while keeping active HDMA table intact.
+; M=8 X=8 in/out.
 BossFx_WaveFrame:
 {
+  LDA.l BossFx_HostStage : CMP.l BossFx_WaveLastStage : BEQ +
+    STA.l BossFx_WaveLastStage
+    LDA.b #$01 : STA.l BossFx_WaveDirty
+  +
   LDA.l BossFx_RampTick : INC A : AND.b #$03 : STA.l BossFx_RampTick : BNE .ramped
   LDA.l BossFx_Amp : CMP.l BossFx_AmpTarget : BEQ .ramped
     BCC .up
@@ -349,6 +390,7 @@ BossFx_WaveFrame:
     .set
     STA.l BossFx_Amp
     JSR BossFx_BuildRows
+    LDA.b #$01 : STA.l BossFx_WaveDirty
   .ramped
   LDA.l BossFx_RampTick : BNE .twist_ramped
   LDA.l BossFx_ShearPeak : CMP.l BossFx_ShearTarget : BEQ .twist_ramped
@@ -358,6 +400,7 @@ BossFx_WaveFrame:
       INC A
     ++
     STA.l BossFx_ShearPeak
+    LDA.b #$01 : STA.l BossFx_WaveDirty
   .twist_ramped
 
   ; Drift: slide, or settle 1 px/frame to the nearest multiple of 32.
@@ -388,6 +431,16 @@ BossFx_WaveFrame:
     RTS
   .live
 
+  ; 30 Hz frame-split: rebuild on odd WaveTick or whenever dirty / ch6 waking up;
+  ; on skipped frames the active double-buffered HDMA table stays live and intact.
+  LDA.l BossFx_WaveTick : INC A : STA.l BossFx_WaveTick
+  LDA.l BossFx_WaveDirty : BNE .do_build
+  LDA.b $9B : AND.b #$40 : BEQ .do_build
+  LDA.l BossFx_WaveTick : AND.b #$01 : BNE .do_build
+    RTS
+  .do_build
+  LDA.b #$00 : STA.l BossFx_WaveDirty
+
   LDA.l BossFx_Phase : CLC : ADC.l BossFx_Speed : AND.b #$1F : STA.l BossFx_Phase
   LDA.l BossFx_ShearPhase : CLC : ADC.l BossFx_ShearSpeed : STA.l BossFx_ShearPhase
   JSR BossFx_TwistSetup                  ; $0A/$0C/$0E, $08 = 0 when there is no twist
@@ -403,19 +456,19 @@ BossFx_WaveFrame:
   STY.b $04
   PEA.w $7F7F : PLB : PLB
   LDA.b $08 : BEQ + : BRL .twist : +
-  ; Plain wave, unrolled 4x28 = 112 entries (saves ~730 B in Bank $75 for ~0.5 scanlines).
-  LDA.w #$0004 : STA.b $02
-  .w28
+  ; Plain wave, unrolled 8x14 = 112 entries (saves 126 B in Bank $75 for ~0.07 scanlines at 30 Hz).
+  LDA.w #$0008 : STA.b $02
+  .w14
   !BossFx_k = 0
-  while !BossFx_k < 28
+  while !BossFx_k < 14
     LDA.w (BossFx_Row3+(!BossFx_k*3))&$FFFF, X : CLC : ADC.b $00
     STA.w (BossFx_TblA+1+(!BossFx_k*3))&$FFFF, Y
     !BossFx_k #= !BossFx_k+1
   endwhile
   DEC.b $02 : BEQ .built
-    TXA : CLC : ADC.w #(28*3) : TAX
-    TYA : CLC : ADC.w #(28*3) : TAY
-    BRL .w28
+    TXA : CLC : ADC.w #(14*3) : TAX
+    TYA : CLC : ADC.w #(14*3) : TAY
+    BRL .w14
   .twist
   ; Top entry starts E px against the twist; each carry out of the 16-bit
   ; error steps the base 1 px with it ($0E = 0 adds 1, $FFFE takes 1).
@@ -720,8 +773,16 @@ BossFx_Release:
 ; SP-4 ($7EC480/$7EC680, Link shadow + Gust Jar) is never written.
 ; =========================================================
 
-; Spare BossFx WRAM slice ($7FA1B0..$7FA1BF; BossFx_ShearTarget begins at $7FA2B2).
-D8Fx_GalePalState  = $7FA1B0 ; 1B: 0 = normal D8Boss_GalePal, 1 = white-gold hit-flash
+; Shared Round-5 WRAM contract (read-only for this lane; defined in Core/symbols.asm by sibling lane).
+if not(defined("D8R5_BankSlide"))
+  !D8R5_BankSlide = $7ED4FD ; bits 0..5 countdown, bit 6: 0=Gale bank / 1=Mother HIGH surge, bit 7: 0=+X / 1=-X to Pad
+endif
+if not(defined("D8R5_BankThrow"))
+  !D8R5_BankThrow = $7ED4FE ; throw-off grace active when nonzero
+endif
+
+; Spare BossFx WRAM slice ($7FA1B0..$7FA1BF; BossFx_WaveLastStage begins at $7FA2AF).
+D8Fx_GalePalState  = $7FA1B0 ; 1B: cached Gale SP-3 state (0 = normal D8Boss_GalePal, 1 = white-gold hit-flash)
 D8Fx_GaleDeathTmr  = $7FA1B1 ; 1B: 48 -> 0 multi-beat Gale defeat strobe + radial bursts
 D8Fx_GaleDeathX    = $7FA1B2 ; 2B: Gale world X at defeat
 D8Fx_GaleDeathY    = $7FA1B4 ; 2B: Gale world Y at defeat
@@ -732,7 +793,7 @@ D8Fx_HitSparkTmr   = $7FA1BB ; 1B: 12 -> 0 sword/orb impact starburst timer
 D8Fx_HitSparkX     = $7FA1BC ; 2B: impact world X
 D8Fx_HitSparkY     = $7FA1BE ; 2B: impact world Y
 D8Fx_WramEnd       = $7FA1C0
-assert D8Fx_WramEnd <= BossFx_ShearTarget, "D8Fx WRAM overlapped BossFx_ShearTarget"
+assert D8Fx_WramEnd <= BossFx_WaveLastStage, "D8Fx WRAM overlapped BossFx wave/twist state"
 
 ; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1BF). M=8 X=8 in/out; preserves A/X/Y.
 D8Fx_ClearWram:
@@ -772,14 +833,21 @@ D8Fx_SetArenaCamAndBg2_Long:
 }
 
 ; Gale SP-3 hit-flash & restore ($7EC464..$7EC477 / $7EC664..$7EC677, indices 2..11 ONLY).
+; Strictly gated on armor stripped (Manta_PuffMask+1 == 0) OR Gale defeat burst (D8Fx_GaleDeathTmr >= 24).
+; CGRAM dirty-flag cached in D8Fx_GalePalState: skips CGRAM writes & $15 when desired == cached.
 ; Keeps index 0-1, indices 12..15 (Green Mini Gyorgs), and SP-4 ($7EC480/$7EC680) 100% untouched!
 ; Entry/exit: M=8 X=8, X = boss sprite slot (preserved); Y preserved.
 D8Fx_SyncGalePal_Long:
 {
+  ; Fast exit (98%+ of frames): already normal, not flashing, not in death strobe.
+  LDA.l D8Fx_GalePalState : ORA.l Manta_Flash+1 : ORA.l D8Fx_GaleDeathTmr : BNE .eval
+    RTL
+  .eval
   PHX
   LDA.l $7E0000+SprAction, X : CMP.b #!MACT_Combat : BNE .want_norm
   LDA.l D8Fx_GaleDeathTmr : CMP.b #24 : BCS .chk_phase
   LDA.l Manta_State+1 : CMP.b #!MState_Dead : BEQ .want_norm
+  LDA.l Manta_PuffMask+1 : BNE .want_norm ; armored (puffs > 0): never flash Gale SP-3
   LDA.l Manta_Flash+1 : BEQ .want_norm
   .chk_phase
   LDA.b $1A : AND.b #$02 : BEQ .want_norm
@@ -967,28 +1035,42 @@ D8Fx_EmitCorner:
   JMP D8Fx_EmitWorld8
 }
 
-; Target Signifiers ("tell what I need to hit") in Region A (prio 2). M=8 X=8; keeps X/Y.
+; Loads Manta_X[Y]/Manta_Y[Y] into $00/$02 under DBR=$7E. M=8 X=8 in/out; preserves Y.
+D8Fx_LoadMantaXY:
+{
+  TYA : ASL A : TAX
+  REP #$20
+  LDA.w Manta_X&$FFFF, X : STA.b $00
+  LDA.w Manta_Y&$FFFF, X : STA.b $02
+  SEP #$20
+  RTS
+}
+
+; Target Signifiers ("tell what I need to hit") in Region A (prio 2). M=8 X=8; keeps X/Y/DBR.
 ;   - Staggered Manta: 4-corner pulsing reticle (radius 12<->16 every 8f, gold/cyan swap).
 ;   - Mother HP-floor (Withdraw==1 -> Gale) / Caster / Shield-Charged target:
 ;     pulsing !MTile_StrikeRing + 2 spinning diagonal corner brackets!
+; Optimized with zero-push idle fast-exit, DBR=$7E .w reads, deferred X/Y loads, and inlined caster check.
 D8Fx_DrawTargetSignifiers_Long:
 {
-  PHX : PHY
+  LDA.l Manta_EclTmr : ORA.l Manta_ShieldChg : BNE .run
+  LDA.l Manta_Withdraw : CMP.b #$01 : BEQ .run
+  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .run
+  LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BEQ .run
+    RTL
+  .run
+  PHB : PHX : PHY
+  LDA.b #$7E : PHA : PLB
   LDY.b #$00
   .loop
     TYX
-    LDA.l Manta_HP, X : BNE + : BRL .next : +
-    LDA.l Manta_State, X : CMP.b #!MState_Dead : BNE + : BRL .next : +
-    TYA : ASL A : TAX
-    REP #$20
-    LDA.l Manta_X, X : STA.b $00
-    LDA.l Manta_Y, X : STA.b $02
-    SEP #$20
-    TYX
-    LDA.l Manta_State, X : CMP.b #!MState_Staggered : BNE .chk_lock
-      LDA.l Manta_Timer, X : CMP.b #40 : BCS +
+    LDA.w Manta_HP&$FFFF, X : BNE + : BRL .next : +
+    LDA.w Manta_State&$FFFF, X : CMP.b #!MState_Dead : BNE + : BRL .next : +
+    CMP.b #!MState_Staggered : BNE .chk_lock
+      LDA.w Manta_Timer&$FFFF, X : CMP.b #40 : BCS +
         LDA.b $1A : AND.b #$04 : BNE + : BRL .next
       +
+      JSR D8Fx_LoadMantaXY
       LDA.b $1A : LSR #3 : AND.b #$03 : TAX
       LDA.l D8Fx_ReticleR, X : STA.b $0E
       LDA.b $1A : AND.b #$08 : BEQ + : LDA.b #!MProp_Strike : BRA ++ : + : LDA.b #!MProp_Solar : ++
@@ -999,18 +1081,24 @@ D8Fx_DrawTargetSignifiers_Long:
 
     .chk_lock
     CPY.b #$01 : BNE .chk_cast
-      LDA.l Manta_Withdraw : CMP.b #$01 : BEQ .do_lock
+      LDA.w Manta_Withdraw&$FFFF : CMP.b #$01 : BEQ .do_lock
     .chk_cast
-    TYA : JSL Manta_CasterGlow_Long|$800000 : BCC .next
+    TYA : STA.b $0F
+    LDA.w Manta_EclTmr&$FFFF : BEQ .chk_sh
+      LDA.w Manta_LightCaster&$FFFF : CMP.b $0F : BEQ .do_lock
+    .chk_sh
+    LDA.w Manta_ShieldChg&$FFFF : BEQ .next
+    LDA.w Manta_ShieldTgt&$FFFF : CMP.b $0F : BNE .next
     .do_lock
+    JSR D8Fx_LoadMantaXY
     LDA.b #!MProp_Solar
     CPY.b #$01 : BEQ .have_lp
       LDA.b $1A : AND.b #$04 : BEQ .have_lp
       LDA.b #!MProp_Strike
     .have_lp
     STA.b $0F
-    LDA.l Manta_ShieldChg : BEQ .ring_pulse
-    TYA : CMP.l Manta_ShieldTgt : BEQ .emit_ring
+    LDA.w Manta_ShieldChg&$FFFF : BEQ .ring_pulse
+    TYA : CMP.w Manta_ShieldTgt&$FFFF : BEQ .emit_ring
     .ring_pulse
     LDA.b $1A : AND.b #$08 : BEQ .spin_corners
     .emit_ring
@@ -1031,14 +1119,20 @@ D8Fx_DrawTargetSignifiers_Long:
     INY : CPY.b #$02 : BCS .done
     BRL .loop
   .done
-  PLY : PLX
+  PLY : PLX : PLB
   RTL
 }
 
-; Combat impact & Gale multi-beat death OAM FX (Region A, prio 2). M=8 X=8; keeps X/Y.
+; Combat impact, Gale multi-beat death & banking-to-Pad warning OAM FX (Region A, prio 2).
+; M=8 X=8; preserves X/Y/DBR. Zero-push fast exit when no active FX/warning timers are armed.
 D8Fx_DrawCombatFx_Long:
 {
-  PHX : PHY
+  LDA.l D8Fx_GaleDeathTmr : ORA.l D8Fx_PopSparkTmr : ORA.l D8Fx_HitSparkTmr
+  ORA.l Manta_TinkTmr : ORA.l !D8R5_BankSlide : BNE .run
+    RTL
+  .run
+  PHB : PHX : PHY
+  LDA.b #$7E : PHA : PLB
   ; 1. Gale multi-beat death burst (48 -> 0)
   LDA.l D8Fx_GaleDeathTmr : BEQ .chk_pop
   STA.b $0E
@@ -1093,10 +1187,10 @@ D8Fx_DrawCombatFx_Long:
 
   .chk_tink
   ; 4. Upgraded guarded/armored deflect clink ring + spark (Manta_TinkTmr > 10)
-  LDA.l Manta_TinkTmr : CMP.b #11 : BCC .done
+  LDA.w Manta_TinkTmr&$FFFF : CMP.b #11 : BCC .chk_bank
     STA.b $0E
     REP #$20
-    LDA.l Manta_TinkX : STA.b $00 : LDA.l Manta_TinkY : STA.b $02
+    LDA.w Manta_TinkX&$FFFF : STA.b $00 : LDA.w Manta_TinkY&$FFFF : STA.b $02
     SEP #$20
     STZ.b $0A : STZ.b $0B
     LDA.b #!MTile_StrikeRing : STA.b $08 : LDA.b #!MProp_Strike : STA.b $0C
@@ -1105,8 +1199,54 @@ D8Fx_DrawCombatFx_Long:
     EOR.b #$FF : INC A : STA.b $0B
     LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
     JSR D8Fx_EmitWorld8
+
+  .chk_bank
+  ; 5. Banking / HIGH-Surge Jump-to-Pad Warning Cue (!D8R5_BankSlide != 0):
+  ;    Pulsing directional chevron ($8F) + trailing spark ($9F) beside Link toward bit-7 Pad side,
+  ;    plus a flashing target ring ($8D) on the Cloud Pad (all Region A, prio 2).
+  LDA.w !D8R5_BankSlide&$FFFF : BNE + : BRL .done : +
+    STA.b $0E                              ; bit 7: 0 = slide Right/+X, 1 = slide Left/-X
+    LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #!MProp_Strike : BRA ++ : + : LDA.b #!MProp_Solar : ++
+    STA.b $0F
+    REP #$20
+    LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
+    LDA.b $20 : CLC : ADC.w #$0004 : STA.b $02
+    SEP #$20
+    ; Step 0, 3, 6, 9 px outward every 2f -> lead 12..21 px, trail 6..15 px
+    LDA.b $1A : LSR A : AND.b #$03 : STA.b $0A
+    ASL A : CLC : ADC.b $0A : CLC : ADC.b #12
+    BIT.b $0E : BPL .bank_r
+      EOR.b #$FF : INC A : STA.b $0A       ; Slide Left (-X): chevron ($00 flip) at -lead
+      LDA.b $0F : STA.b $0C
+      BRA .bank_chev
+    .bank_r
+      STA.b $0A                            ; Slide Right (+X): H-flip chevron ($40) at +lead
+      LDA.b $0F : ORA.b #$40 : STA.b $0C
+    .bank_chev
+    LDA.b #-4 : STA.b $0B
+    LDA.b #!MTile_StrikeCorner : STA.b $08
+    JSR D8Fx_EmitWorld8
+    LDA.b $0A : BIT.b $0E : BPL + : CLC : ADC.b #$06 : BRA ++ : + : SEC : SBC.b #$06 : ++
+    STA.b $0A
+    LDA.b #!MTile_ShieldSpark : STA.b $08
+    LDA.b $0F : STA.b $0C
+    JSR D8Fx_EmitWorld8
+    ; Cloud Pad beacon ring ($8D) while pad is up/fading (Manta_PadState < 2)
+    LDA.w Manta_PadState&$FFFF : CMP.b #$02 : BCS .done
+    REP #$20
+    LDA.w Manta_CloudPadX&$FFFF : BEQ .done16
+    STA.b $00
+    LDA.w Manta_CloudPadY&$FFFF : SEC : SBC.w #$0006 : STA.b $02
+    SEP #$20
+    STZ.b $0A : STZ.b $0B
+    LDA.b #!MTile_StrikeRing : STA.b $08
+    LDA.b $0F : STA.b $0C
+    JSR D8Fx_EmitWorld16
+    BRA .done
+  .done16
+  SEP #$20
   .done
-  PLY : PLX
+  PLY : PLX : PLB
   RTL
 }
 

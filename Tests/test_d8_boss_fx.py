@@ -76,10 +76,20 @@ MANTA_FLASH = 0x7ED41A
 MANTA_BG2_HOFS = 0x7ED484
 MANTA_BG2_VOFS = 0x7ED486
 MANTA_BG2_SCROLL_ACTIVE = 0x7ED488
+MANTA_CLOUD_PAD_X = 0x7ED48C
+MANTA_CLOUD_PAD_Y = 0x7ED48E
+MANTA_MINI_STATE = 0x7ED490
+MANTA_MINI_TMR = 0x7ED492
+MANTA_MINI_ANGLE = 0x7ED494
+MANTA_MINI_X = 0x7ED49E
+MANTA_MINI_Y = 0x7ED4A2
+MANTA_PAD_STATE = 0x7ED4D1
 MANTA_TINK_TMR = 0x7ED4DF
 MANTA_TINK_X = 0x7ED4E0
 MANTA_TINK_Y = 0x7ED4E2
 MANTA_SHIELD_TGT = 0x7ED4EE
+D8R5_BANK_SLIDE = 0x7ED4FD
+D8R5_BANK_THROW = 0x7ED4FE
 
 D8FX_GALE_PAL_STATE = 0x7FA1B0
 D8FX_GALE_DEATH_TMR = 0x7FA1B1
@@ -89,8 +99,17 @@ D8FX_POP_SPARK_TMR = 0x7FA1B6
 D8FX_HIT_SPARK_TMR = 0x7FA1BB
 
 BOSSFX_ROW3 = 0x7FA000
+BOSSFX_WAVE_LAST_STAGE = 0x7FA2AF
+BOSSFX_WAVE_TICK = 0x7FA2B0
+BOSSFX_WAVE_DIRTY = 0x7FA2B1
+BOSSFX_SHEAR_TARGET = 0x7FA2B2
+BOSSFX_SHEAR_PEAK = 0x7FA2B3
 BOSSFX_BUF = 0x7FA3E2
+BOSSFX_AMP = 0x7FA3E3
+BOSSFX_AMP_TARGET = 0x7FA3E4
+BOSSFX_PHASE = 0x7FA3E6
 BOSSFX_PAL_COUNT = 0x7FA3EC
+BOSSFX_HOST_STAGE = 0x7FA3EF
 BOSSFX_TBL_A = 0x7FA420
 BOSSFX_TBL_B = 0x7FA580
 
@@ -231,7 +250,16 @@ class TestD8BossFx(unittest.TestCase):
         sp3_idx1_before = bytes(h.ram[0xC662:0xC664])
         sp3_minis_before = bytes(h.ram[0xC678:0xC680])
 
-        # Flash ON frame: Manta_Flash+1 > 0 and (FrameCtr & 2) != 0
+        # Armored Gale (Manta_PuffMask+1 > 0) MUST refuse SP-3 flash even if Manta_Flash+1 is poked!
+        h.put(MANTA_PUFF_MASK + 1, 0x07)
+        h.put(MANTA_FLASH + 1, 16)
+        h.put(0x0015, 0)
+        self._tick(h, 1, frame=0x02)
+        self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 0, "Armored Gale (PuffMask+1 > 0) must NOT flash SP-3")
+        self.assertEqual(bytes(h.ram[0xC664:0xC678]), gale_pal[4:24], "Armored Gale SP-3 must remain normal")
+
+        # Vulnerable Gale (Manta_PuffMask+1 == 0): Flash ON frame latches SP-3 to white-gold
+        h.put(MANTA_PUFF_MASK + 1, 0x00)
         h.put(MANTA_FLASH + 1, 16)
         self._tick(h, 1, frame=0x02)
         self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 1, "Gale SP-3 flash state must latch to 1 on flash-on frame")
@@ -263,13 +291,13 @@ class TestD8BossFx(unittest.TestCase):
         self.assertEqual(bytes(h.ram[0xC680:0xC6A0]), sp4_sentinel)
 
     # ------------------------------------------------------------------
-    # 2. Every damage & puff-strip event triggers Manta_Flash + impact FX
+    # 2. Damage & puff-strip events trigger impact FX (armor strips pop sparks)
     # ------------------------------------------------------------------
     def test_every_damage_and_puff_strip_triggers_flash_and_sparks(self) -> None:
         h = self.make()
         self._init_combat(h)
 
-        # (a) Gust Jar puff strip on Mother sets Manta_Flash+0 = 12 & PopSparkTmr = 12 -> emits $9F sparks
+        # (a) Gust Jar puff strip on Mother strips puff 0 & arms PopSparkTmr = 12 -> emits $9F sparks
         h.put(MANTA_FLASH + 0, 0)
         h.put(MANTA_PUFF_MASK + 0, 0x07)
         h.put(MANTA_PUFF_MODE + 0, 1)  # actively pulled
@@ -280,7 +308,6 @@ class TestD8BossFx(unittest.TestCase):
         h.put(GUST_JAR_DIR, 0)
         self._tick(h, 1)
         self.assertEqual(h.get(MANTA_PUFF_MASK + 0), 0x06, "Gust Jar must strip puff 0")
-        self.assertEqual(h.get(MANTA_FLASH + 0), 12, "Gust Jar puff strip must trigger Manta_Flash+0 = 12")
         self.assertGreater(h.get(D8FX_POP_SPARK_TMR), 0, "Gust Jar puff strip must arm radial pop sparks")
         h.put(GUST_JAR_STATE, 0)
         self._tick(h, 1)
@@ -288,7 +315,7 @@ class TestD8BossFx(unittest.TestCase):
         spark_tiles = [e for e in entries if e[3] == 0x9F]
         self.assertGreaterEqual(len(spark_tiles), 2, "Puff pop burst must emit 2 expanding $9F sparks in Region A")
 
-        # (b) Reflected orb puff strip sets Manta_Flash+0 = 14 & HitSparkTmr > 0
+        # (b) Reflected orb puff strip strips one puff & arms HitSparkTmr > 0
         h.put(MANTA_FLASH + 0, 0)
         h.put(MANTA_PUFF_MASK + 0, 0x03)
         h.put(MANTA_WITHDRAW, 0)
@@ -301,7 +328,6 @@ class TestD8BossFx(unittest.TestCase):
         h.put(MANTA_ORB_VY + 0, 0)
         self._tick(h, 1)
         self.assertEqual(h.get(MANTA_PUFF_MASK + 0), 0x02, "Reflected orb must strip one puff")
-        self.assertEqual(h.get(MANTA_FLASH + 0), 14, "Reflected orb puff strip must set Manta_Flash+0 = 14")
         self.assertGreater(h.get(D8FX_HIT_SPARK_TMR), 0, "Reflected orb puff strip must arm impact spark")
 
         # (c) Sword slash on staggered Mother sets Manta_Flash+0 = 22, Hurt timer = 24, HitSparkTmr > 0
@@ -650,6 +676,286 @@ class TestD8BossFx(unittest.TestCase):
             actual = self._get16(h, tbl + k * 3 + 1)
             self.assertEqual(actual, expected, f"4x28 HDMA wave entry {k} mismatch: {actual:#06x} != {expected:#06x}")
         self.assertEqual(h.get(tbl + 112 * 3), 0x00, "HDMA table must terminate with $00 after entry 111")
+
+
+    # ------------------------------------------------------------------
+    # 7. Round 5: Gale SP-3 CGRAM dirty-flag cache & strict armor gate
+    # ------------------------------------------------------------------
+    def test_r5_gale_sp3_cgram_cache_and_armor_gate(self) -> None:
+        h = self.make()
+        sp4_sentinel = bytes((0x33 + i * 7) & 0xFF for i in range(32))
+        h.ram[0xC480:0xC4A0] = sp4_sentinel
+        h.ram[0xC680:0xC6A0] = sp4_sentinel
+        self._init_combat(h)
+
+        gale_pal = (ROOT / "Sprites/Bosses/d8_gyorg_obj_gale_sp3.pal").read_bytes()
+        expected_flash = b"".join(struct.pack("<H", w) for w in GALE_FLASH_WORDS)
+        h.ram[0xC460:0xC480] = gale_pal
+        h.ram[0xC660:0xC680] = gale_pal
+
+        # (a) Idle normal frame: cached == 0 -> fast-exit skips CGRAM writes & $15 bump!
+        h.put(MANTA_FLASH + 1, 0)
+        h.put(D8FX_GALE_DEATH_TMR, 0)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "D8Fx_SyncGalePal_Long", x=0)
+        self.assertEqual(h.get(0x0015), 0, "Idle cached normal Gale SP-3 must NOT bump $15")
+        self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 0)
+
+        # (b) Armored Gale (Manta_PuffMask+1 > 0) with Manta_Flash+1 poked: refuses flash, $15 stays 0!
+        h.put(MANTA_PUFF_MASK + 1, 0x05)
+        h.put(MANTA_FLASH + 1, 16)
+        h.put(FRAME_CTR, 0x02)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "D8Fx_SyncGalePal_Long", x=0)
+        self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 0, "Armored Gale must NEVER latch SP-3 flash")
+        self.assertEqual(h.get(0x0015), 0, "Armored Gale refused flash must skip redundant $15 bump")
+        self.assertEqual(bytes(h.ram[0xC664:0xC678]), gale_pal[4:24])
+
+        # (c) Strip armor -> frame $02 transitions 0 -> 1 (bumps $15 once), frame $03 stays 1 (skips $15!)
+        h.put(MANTA_PUFF_MASK + 1, 0x00)
+        h.put(FRAME_CTR, 0x02)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "D8Fx_SyncGalePal_Long", x=0)
+        self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 1)
+        self.assertEqual(h.get(0x0015), 1, "State transition 0 -> 1 must bump $15 once")
+        self.assertEqual(bytes(h.ram[0xC664:0xC678]), expected_flash)
+
+        # Consecutive flash-on frame ($03 also has ($1A & 2) != 0): cached == 1 -> ZERO CGRAM write / $15!
+        h.put(FRAME_CTR, 0x03)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "D8Fx_SyncGalePal_Long", x=0)
+        self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 1)
+        self.assertEqual(h.get(0x0015), 0, "Consecutive same-state flash frame must skip redundant $15 write")
+
+        # (d) If armor returns while cached == 1, D8Fx_SyncGalePal_Long MUST immediately force normal restore!
+        h.put(MANTA_PUFF_MASK + 1, 0x03)
+        h.put(FRAME_CTR, 0x02)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "D8Fx_SyncGalePal_Long", x=0)
+        self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 0, "Regained armor must force Gale SP-3 back to normal")
+        self.assertEqual(h.get(0x0015), 1, "Restoring normal SP-3 after armor return must bump $15 once")
+        self.assertEqual(bytes(h.ram[0xC664:0xC678]), gale_pal[4:24])
+
+        # Subsequent armored frame skips $15 again
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "D8Fx_SyncGalePal_Long", x=0)
+        self.assertEqual(h.get(0x0015), 0)
+
+        # (e) Gale defeat burst (D8Fx_GaleDeathTmr >= 24) STILL flashes SP-3 even if dead/puffs nonzero
+        h.put(MANTA_STATE + 1, 5)
+        h.put(D8FX_GALE_DEATH_TMR, 36)
+        h.put(FRAME_CTR, 0x02)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "D8Fx_SyncGalePal_Long", x=0)
+        self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 1, "Gale defeat burst Beat 1 must strobe SP-3 white-gold")
+        self.assertEqual(h.get(0x0015), 1)
+
+        # (f) D8Fx_Reset_Long resets cached Gale palette state back to 0; SP-4 untouched throughout
+        self._call_jsl_raw(h, "D8Fx_Reset_Long")
+        self.assertEqual(h.get(D8FX_GALE_PAL_STATE), 0, "D8Fx_Reset_Long must clear cached Gale palette state")
+        self.assertEqual(bytes(h.ram[0xC480:0xC4A0]), sp4_sentinel, "Aux SP-4 must stay 100% untouched")
+        self.assertEqual(bytes(h.ram[0xC680:0xC6A0]), sp4_sentinel, "Live SP-4 must stay 100% untouched")
+
+    # ------------------------------------------------------------------
+    # 8. Round 5: BossFx_WaveFrame 30 Hz split & BossFx_PalStepAll skips
+    # ------------------------------------------------------------------
+    def test_r5_wave_30hz_split_and_pal_step_fast_exit(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # (a) BossFx_WaveFrame 30 Hz alternate-frame split in steady state
+        self._put16(h, 0x7E0120, 0x0040)
+        self._call_jsl_raw(h, "BossFx_WaveStart", a=4, y=2)
+        # Ramp Amp from 0 -> 4 (16 ticks) + settle into steady state
+        for _ in range(18):
+            self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertEqual(h.get(BOSSFX_AMP), 4)
+        self.assertEqual(h.get(BOSSFX_WAVE_DIRTY), 0)
+
+        # Advance until next tick will be an EVEN WaveTick (skipped frame)
+        if (h.get(BOSSFX_WAVE_TICK) & 1) == 0:
+            self._call_jsl_raw(h, "BossFx_Tick")
+        # Now WaveTick is odd -> next Tick makes it even (SKIP), tick after makes it odd (REBUILD)
+        buf_before_skip = h.get(BOSSFX_BUF)
+        phase_before_skip = h.get(BOSSFX_PHASE)
+        tbl_live = BOSSFX_TBL_B if buf_before_skip else BOSSFX_TBL_A
+        tbl_live_snapshot = bytes(h.ram[tbl_live - 0x7E0000 : tbl_live - 0x7E0000 + 337])
+        # Change $0120 so any unexpected rebuild would visibly mutate the back buffer
+        self._put16(h, 0x7E0120, 0x0055)
+        self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertEqual(h.get(BOSSFX_BUF), buf_before_skip, "30 Hz skipped frame must NOT flip BossFx_Buf")
+        self.assertEqual(h.get(BOSSFX_PHASE), phase_before_skip, "30 Hz skipped frame must keep phase in sync with active table")
+        self.assertEqual(
+            bytes(h.ram[tbl_live - 0x7E0000 : tbl_live - 0x7E0000 + 337]),
+            tbl_live_snapshot,
+            "Active HDMA table must remain 100% intact across skipped frame",
+        )
+        self.assertEqual(h.get(0x009B) & 0x40, 0x40, "HDMA ch6 must remain enabled on skipped frame")
+
+        # Next tick (odd WaveTick) MUST rebuild back buffer with new $0120 and flip BossFx_Buf!
+        self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertNotEqual(h.get(BOSSFX_BUF), buf_before_skip, "Rebuild frame must flip BossFx_Buf")
+        self.assertEqual(h.get(BOSSFX_PHASE), (phase_before_skip + 2) & 0x1F)
+
+        # Idempotent BossFx_ShearSet (same target/speed) must NOT force dirty rebuild on a skip frame!
+        self._call_jsl_raw(h, "BossFx_ShearSet", a=0, y=0)
+        self.assertEqual(h.get(BOSSFX_WAVE_DIRTY), 0, "Idempotent BossFx_ShearSet must not dirty wave")
+        buf_before_idemp = h.get(BOSSFX_BUF)
+        self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertEqual(h.get(BOSSFX_BUF), buf_before_idemp, "Unchanged ShearSet must preserve 30 Hz skip")
+
+        # Advance one rebuild so next tick would be skipped, then change ShearSet -> MUST rebuild immediately!
+        self._call_jsl_raw(h, "BossFx_Tick")
+        buf_before_dirty = h.get(BOSSFX_BUF)
+        self._call_jsl_raw(h, "BossFx_ShearSet", a=4, y=2)
+        self.assertEqual(h.get(BOSSFX_WAVE_DIRTY), 1, "Changed ShearSet must set BossFx_WaveDirty=1")
+        self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertNotEqual(h.get(BOSSFX_BUF), buf_before_dirty, "Dirty wave must rebuild immediately even on skip parity")
+        self.assertEqual(h.get(BOSSFX_WAVE_DIRTY), 0)
+
+        # (b) BossFx_PalStepAll: fast-exit on PalCount==0, and NO $15 bump when 0 RGB channels move!
+        h.put(BOSSFX_PAL_COUNT, 0)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertEqual(h.get(0x0015), 0, "BossFx_PalCount==0 must not bump $15")
+
+        # Set target colors identical to current CGRAM -> 0 channels move -> PalCount clears to 0 with $15 == 0!
+        storm_addr = self.labels["Manta_StormSky"]
+        self._put16(h, 0x7EC500 + 113 * 2, 0x38E6)
+        self._put16(h, 0x7EC500 + 114 * 2, 0x4D8B)
+        self._put16(h, 0x7EC500 + 115 * 2, 0x5E51)
+        h.put(0x00, storm_addr & 0xFF)
+        h.put(0x01, (storm_addr >> 8) & 0xFF)
+        h.put(0x02, (storm_addr >> 16) & 0xFF)
+        h.put(0x03, 1)
+        self._call_jsl_raw(h, "BossFx_PalSeek", a=113, y=3)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertEqual(h.get(BOSSFX_PAL_COUNT), 0, "Already-converged PalSeek must stop immediately")
+        self.assertEqual(h.get(0x0015), 0, "BossFx_PalStepAll must NOT bump $15 when 0 RGB channels moved")
+
+        # Differ by 1 channel -> step 1 moves & bumps $15, step 2 sees 0 moved & clears PalCount WITHOUT $15!
+        self._put16(h, 0x7EC500 + 113 * 2, 0x38E7)
+        h.put(0x00, storm_addr & 0xFF)
+        h.put(0x01, (storm_addr >> 8) & 0xFF)
+        h.put(0x02, (storm_addr >> 16) & 0xFF)
+        h.put(0x03, 1)
+        self._call_jsl_raw(h, "BossFx_PalSeek", a=113, y=3)
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertEqual(self._get16(h, 0x7EC500 + 113 * 2), 0x38E6)
+        self.assertEqual(h.get(0x0015), 1, "Moving an RGB channel must bump $15")
+        h.put(0x0015, 0)
+        self._call_jsl_raw(h, "BossFx_Tick")
+        self.assertEqual(h.get(BOSSFX_PAL_COUNT), 0)
+        self.assertEqual(h.get(0x0015), 0, "Settling step with 0 channel delta must NOT bump $15")
+
+    # ------------------------------------------------------------------
+    # 9. Round 5: Banking/Surge Warning Cue (!D8R5_BankSlide) & Minis Split
+    # ------------------------------------------------------------------
+    def test_r5_banking_warning_cue_and_minis_frame_split(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Park Link centrally and Cloud Pad clearly on-screen; clear other signifiers/FX
+        self._put16(h, LINK_X, 0x0C80)
+        self._put16(h, LINK_Y, 0x1278)
+        self._put16(h, MANTA_CLOUD_PAD_X, 0x0C40)
+        self._put16(h, MANTA_CLOUD_PAD_Y, 0x12A0)
+        h.put(MANTA_PAD_STATE, 0)
+        h.put(MANTA_STATE + 0, 0)
+        h.put(MANTA_STATE + 1, 0)
+        h.put(MANTA_WITHDRAW, 0)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(MANTA_ECL_TMR, 0)
+        h.put(D8R5_BANK_SLIDE, 0)
+
+        # (a) BankSlide == 0 -> no banking warning chevron/spark/pad-ring emitted
+        self._tick(h, 1, frame=0x02)
+        entries_off = self._assert_region_a_discipline(h, "bank_slide_off")
+        self.assertEqual([e for e in entries_off if e[3] in (0x8D, 0x8F, 0x9F)], [])
+
+        # (b) BankSlide = $1C (Gale bank, bit 7=0 -> slide Right/+X toward Pad)
+        h.put(D8R5_BANK_SLIDE, 0x1C)
+        self._tick(h, 1, frame=0x02)
+        link_sx = (self._get16(h, LINK_X) + 8) - self._get16(h, MANTA_ORIGIN_X)
+        entries_r = self._assert_region_a_discipline(h, "bank_slide_right")
+        chev_r = [e for e in entries_r if e[3] == 0x8F]
+        sparks_r = [e for e in entries_r if e[3] == 0x9F]
+        rings_r = [e for e in entries_r if e[3] == 0x8D]
+        self.assertEqual(len(chev_r), 1, "BankSlide right must emit 1 directional $8F chevron")
+        self.assertEqual(len(sparks_r), 1, "BankSlide right must emit 1 trailing $9F spark")
+        self.assertEqual(len(rings_r), 1, "BankSlide active with Pad up must emit 1 $8D Cloud Pad beacon ring")
+        self.assertEqual(chev_r[0][4] & 0x40, 0x40, "Right-slide chevron must be H-flipped ($40)")
+        self.assertGreater(chev_r[0][1], link_sx, "Right-slide chevron must appear to the right of Link")
+        self.assertGreater(chev_r[0][1], sparks_r[0][1], "Trailing spark must sit behind right-pointing chevron")
+
+        # (c) BankSlide = $DC (Mother HIGH surge bit 6=1, bit 7=1 -> slide Left/-X toward Pad)
+        h.put(D8R5_BANK_SLIDE, 0xDC)
+        self._tick(h, 1, frame=0x04)
+        link_sx = (self._get16(h, LINK_X) + 8) - self._get16(h, MANTA_ORIGIN_X)
+        entries_l = self._assert_region_a_discipline(h, "bank_slide_left")
+        chev_l = [e for e in entries_l if e[3] == 0x8F]
+        sparks_l = [e for e in entries_l if e[3] == 0x9F]
+        rings_l = [e for e in entries_l if e[3] == 0x8D]
+        self.assertEqual(len(chev_l), 1, "BankSlide left must emit 1 directional $8F chevron")
+        self.assertEqual(len(sparks_l), 1, "BankSlide left must emit 1 trailing $9F spark")
+        self.assertEqual(len(rings_l), 1, "BankSlide left with Pad up must emit 1 $8D Cloud Pad beacon ring")
+        self.assertEqual(chev_l[0][4] & 0x40, 0x00, "Left-slide chevron must NOT be H-flipped")
+        self.assertLess(chev_l[0][1], link_sx, "Left-slide chevron must appear to the left of Link")
+        self.assertLess(chev_l[0][1], sparks_l[0][1], "Trailing spark must sit behind left-pointing chevron")
+        # Color pulse: frame $02 uses cyan ($27/$67), frame $04 uses gold ($2D)
+        self.assertEqual(chev_r[0][4] & 0x0F, 0x07, "Frame $02 must pulse cyan SP-3 ($27/$67)")
+        self.assertEqual(chev_l[0][4] & 0x0F, 0x0D, "Frame $04 must pulse gold SP-6 ($2D)")
+
+        # (d) Cloud Pad gone (Manta_PadState == 2): still emits Link chevron+spark, omits pad ring
+        h.put(D8R5_BANK_SLIDE, 0xDC)
+        h.put(MANTA_PAD_STATE, 2)
+        self._tick(h, 1, frame=0x04)
+        entries_nopad = self._assert_region_a_discipline(h, "bank_slide_pad_gone")
+        self.assertEqual(len([e for e in entries_nopad if e[3] == 0x8F]), 1)
+        self.assertEqual(len([e for e in entries_nopad if e[3] == 0x8D]), 0)
+        h.put(D8R5_BANK_SLIDE, 0)
+        h.put(MANTA_PAD_STATE, 0)
+
+        # (e) Manta_UpdateMinis slot-interleaved frame-split: 30 Hz orbit math, 60 Hz OAM & hit checks
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_MINI_STATE + 0, 1)  # !MiniSt_Circle
+        h.put(MANTA_MINI_STATE + 1, 1)  # !MiniSt_Circle
+        h.put(MANTA_MINI_TMR + 0, 60)
+        h.put(MANTA_MINI_TMR + 1, 60)
+        h.put(MANTA_MINI_ANGLE + 0, 0)
+        h.put(MANTA_MINI_ANGLE + 1, 32)
+        self._put16(h, MANTA_MINI_X + 0, 0x0C50)
+        self._put16(h, MANTA_MINI_Y + 0, 0x1260)
+        self._put16(h, MANTA_MINI_X + 2, 0x0CB0)
+        self._put16(h, MANTA_MINI_Y + 2, 0x1260)
+        # Keep Link riding Mother so Manta_MiniHoldOff is clear
+        mx0, my0 = self._get16(h, MANTA_X + 0), self._get16(h, MANTA_Y + 0)
+        self._put16(h, LINK_X, mx0 - 8)
+        self._put16(h, LINK_Y, my0 - 16)
+        h.put(MANTA_RIDE_STATE, 1)
+
+        # Even frame ($02): Mini 0 runs orbit math (+2 angle, -2 timer), Mini 1 skips orbit math; BOTH draw!
+        self._tick(h, 1, frame=0x02)
+        self.assertEqual(h.get(MANTA_MINI_ANGLE + 0), 2, "Even frame must step Mini 0 orbit angle (+2)")
+        self.assertEqual(h.get(MANTA_MINI_TMR + 0), 58, "Even frame must step Mini 0 timer (-2)")
+        self.assertEqual(h.get(MANTA_MINI_ANGLE + 1), 32, "Even frame must skip Mini 1 orbit math")
+        self.assertEqual(h.get(MANTA_MINI_TMR + 1), 60, "Even frame must skip Mini 1 timer decrement")
+        entries_me = self._assert_region_a_discipline(h, "minis_even_draw")
+        self.assertGreaterEqual(len([e for e in entries_me if 0x60 <= e[3] <= 0x77]), 6, "Both minis must draw on even frame")
+
+        # Odd frame ($03): Mini 1 runs orbit math, Mini 0 skips orbit math; BOTH draw AND Mini 0 STILL pops on sword hit!
+        lx, ly = self._get16(h, LINK_X), self._get16(h, LINK_Y)
+        self._put16(h, MANTA_MINI_X + 0, lx + 8)
+        self._put16(h, MANTA_MINI_Y + 0, ly + 12 - 18)  # right on Up sword tip
+        h.put(LINK_FACING, 0)
+        h.put(LINK_SWORD_TMR, 2)
+        self._tick(h, 1, frame=0x03)
+        h.put(LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(MANTA_MINI_ANGLE + 1), 34, "Odd frame must step Mini 1 orbit angle (+2)")
+        self.assertEqual(h.get(MANTA_MINI_TMR + 1), 58, "Odd frame must step Mini 1 timer (-2)")
+        self.assertEqual(h.get(MANTA_MINI_STATE + 0), 3, "60 Hz sword hit check must pop Mini 0 even on its skipped odd frame!")
 
 
 if __name__ == "__main__":

@@ -17,8 +17,8 @@
 ; blue cliff below). Link's feet ($20+20) stand on it while his centre
 ; ($22+8, $20+12) is within !Pad_HalfW of the pad's X and 0..!Pad_TopY px
 ; above its Y (feet Y-10..Y+8).
-!Pad_HalfW = 23
-!Pad_TopY  = 21
+!Pad_HalfW = 29
+!Pad_TopY  = 24
 
 ; Writes the 4x4 floor patch at Link's feet and remembers its offset.
 Manta_WriteGroundBlock:
@@ -189,7 +189,7 @@ Manta_RunFinale_Long:
     ; Beat 1 (160..100): mosaic 4 at t=156, gold <-> flash 4f, boom every 16f.
     CMP.b #156 : BNE + : LDA.b #$04 : JSL BossFx_MosaicPulse|$800000 : +
     LDA.b $1A : AND.b #$04 : BEQ + : LDA.b #$02 : +
-    JSR Manta_SetMotherPalRaw
+    JSL Manta_SetMotherPalRaw_Long|$800000
     LDA.b $1A : AND.b #$0F : BNE .step
       LDA.b #$0C : STA.w $012E : STA.l BossKit_Quake
     BRA .step
@@ -200,7 +200,7 @@ Manta_RunFinale_Long:
     CMP.b #56 : BNE +
     .mos6 : LDA.b #$06 : JSL BossFx_MosaicPulse|$800000 : +
     LDA.b $1A : AND.b #$02 : LSR A : INC A ; 1 (crimson) <-> 2 (flash) every 2f
-    JSR Manta_SetMotherPalRaw
+    JSL Manta_SetMotherPalRaw_Long|$800000
     LDA.b $1A : AND.b #$07 : BNE .b2_th
       LDA.b #$0C : STA.w $012E : LDA.b #$14 : STA.l BossKit_Quake : BRA .step
     .b2_th
@@ -217,12 +217,12 @@ Manta_RunFinale_Long:
       LDA.b #$01 : JSL BossFx_PalFlash|$800000
     .b3_vis
     LDA.l Manta_BlowTimer : CMP.b #20 : BCC .step
-      LDA.b #$02 : JSR Manta_SetMotherPalRaw
+      LDA.b #$02 : JSL Manta_SetMotherPalRaw_Long|$800000
   .step
   LDA.l Manta_BlowTimer : DEC : STA.l Manta_BlowTimer
   RTL
   .heart
-  LDA.b #$00 : JSR Manta_SetMotherPalRaw ; cleanly restore gold BG2 Row 5 & Manta_StancePal
+  LDA.b #$00 : JSL Manta_SetMotherPalRaw_Long|$800000 ; cleanly restore gold BG2 Row 5 & Manta_StancePal
   LDA.b #$01 : STA.l Manta_Sanctuary
   JSR Manta_HideBg2Both                ; Mother gone: hide BG2 before $0122 restores
   STZ.w $02E4                          ; vanilla releases Link when the heart spawns
@@ -447,7 +447,8 @@ Manta_FxGolden:
   PHY
   JSR Manta_EclipseAbort
   LDA.b #$00 : STA.l Manta_BoltTmr : STA.l Manta_Stance
-  JSR Manta_ApplyMotherPal
+  STA.l Manta_BankSlide : STA.l Manta_BankThrow : STA.l Manta_AggroSep
+  JSL Manta_ApplyMotherPal_Long|$800000
   LDA.b #$03 : STA.l BossFx_HostStage
   LDA.l Manta_VortexTmr : BEQ +
     LDA.b #$00 : STA.l Manta_VortexTmr
@@ -530,18 +531,22 @@ Manta_Director_Long:
     LDA.b #!MPat_Glide : STA.l Manta_MPat
     LDA.b #$00 : STA.l Manta_MCycle
   .run
-  JSR Manta_MotherFloor                 ; HP floor: she leaves, the Gale fights alone
+  LDA.l Manta_Withdraw : CMP.b #$03 : BCS + : JSR Manta_MotherFloor : + ; HP floor: she leaves, Gale fights alone
   LDA.l Manta_HP+0 : BEQ .gale          ; dead: the room hides her BG2
   LDA.l Manta_Withdraw : CMP.b #$02 : BEQ .gale ; parked off screen until the Gale is down
   JSR Manta_MotherPattern               ; $00/$02 target, $04 cap
   LDX.b #$00
-  JSL Manta_CastBias_Long|$800000      ; caster: out of the cone above Link
+  LDA.l Manta_EclTmr : ORA.l Manta_ShieldChg : BEQ +
+    JSL Manta_CastBias_Long|$800000     ; caster: out of the cone above Link
+  +
   JSR Manta_EaseTo
   .gale
   LDA.l Manta_HP+1 : BEQ .out
   JSR Manta_GaleTarget
   LDX.b #$04
-  JSL Manta_CastBias_Long|$800000      ; caster: out of the cone above Link
+  LDA.l Manta_EclTmr : ORA.l Manta_ShieldChg : BEQ +
+    JSL Manta_CastBias_Long|$800000     ; caster: out of the cone above Link
+  +
   JSR Manta_EaseTo
   .out
   PLY : PLX
@@ -686,11 +691,12 @@ Manta_MotherPattern:
   LDA.l Manta_MPat : ASL A : TAX
   JSR Manta_MPatDispatch
   .post_disp
-  JSR Manta_AggroStanceStep
+  JSL Manta_AggroStanceStep_Long|$800000
   ; Steady Mother's glide to 1 px/f while Link slashes, inhales, or glides in
-  ; to board (only during Glide/Sweep when Mother is not stagger-crashing).
+  ; to board (only during Glide/Sweep when Mother is not stagger-crashing or HIGH-surging).
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCS .cap_ok
   LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .cap_ok
+  LDA.l Manta_AggroSep : AND.b #$3F : BNE .cap_ok
   JSR Manta_LinkBusy : BCS .slow_cap
   JSR Manta_LinkAir : BCC .cap_ok
   .slow_cap
@@ -718,181 +724,8 @@ Manta_MPatJump:
   dw Manta_MPat_Glide, Manta_MPat_Sweep, Manta_MPat_Tell
   dw Manta_MPat_Exit, Manta_MPat_Away, Manta_MPat_Return
 
-; ---------------------------------------------------------
-; Aggro Mother HIGH / LOW stances (Options A + 1, scawful 2026-12-01).
-; Active only in the final solo-Mother storm phase (Manta_Phase2 != 0,
-; Gale down, Mother alive in Glide/Sweep).
-;   LOW  (0, warm sunlit gold, Y~$98): deck flush with the drifting cloud pad
-;        for boarding, 3-ring storm strikes, and vortex push (~5.0 s).
-;   HIGH (1, crimson-ember flare BG2 Row 5, Y~$5E): perched cleanly below the
-;        top HUD (horns >= y=45) with open sky above the pad for Mirror Light +
-;        orbs (~5.5 s).
-; Staggering her from HIGH crashes her straight down to LOW (warm gold) beside
-; the cloud pad at 4 px/f. Stance switches pause while a beam/strike/vortex runs.
-; In/out: M=8 X=8, $00/$02 = Mother target, $04 = speed cap.
-; ---------------------------------------------------------
-!Stance_InitLow = 240
-!Stance_HighDur = 390
-!Stance_LowDur  = 360
-!Stance_HighY   = $005E
-!Stance_LowY    = $0098
-!Stance_MinX    = $0050
-!Stance_MaxX    = $00B0
-
-Manta_AggroStanceStep:
-{
-  LDA.l Manta_Phase2 : BEQ .inactive
-  LDA.l Manta_HP+1 : BNE .inactive
-  LDA.l Manta_HP+0 : BEQ .inactive
-  LDA.l Manta_Sanctuary : BNE .inactive
-  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCC .active
-  .inactive
-  LDA.b #$00 : STA.l Manta_Stance
-  JMP Manta_ApplyMotherPal
-
-  .active
-  LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .stagger
-  CMP.b #!MState_Hurt : BEQ + : BRL .not_stag : +
-    LDA.b #$00 : STA.l Manta_Stance
-    JMP Manta_ApplyMotherPal
-
-  .stagger
-  LDA.l Manta_Stance : BEQ .stag_pos
-    ; Stagger from HIGH crashes her straight down into LOW.
-    LDA.b #$00 : STA.l Manta_Stance
-    REP #$20 : LDA.w #!Stance_LowDur : STA.l Manta_StanceTmr : SEP #$20
-    LDA.b #$13 : STA.w $012D           ; SFX1.13 large wing swoosh
-    LDA.b #$18 : STA.l BossKit_Quake
-  .stag_pos
-  REP #$20
-  LDA.l Manta_OriginY : CLC : ADC.w #!Stance_LowY : STA.b $02
-  LDA.w #$0004 : STA.b $04
-  LDA.l Manta_RideState : AND.w #$00FF : CMP.w #$0001 : BNE .beside_pad
-    LDA.l Manta_MPosX : BRA .clamp_stag_x
-  .beside_pad
-  LDA.l Manta_CloudPadX : SEC : SBC.l Manta_OriginX : CMP.w #$0080 : BCS .pad_right
-    LDA.l Manta_OriginX : CLC : ADC.w #$009C : BRA .clamp_stag_x
-  .pad_right
-    LDA.l Manta_OriginX : CLC : ADC.w #$0064
-  .clamp_stag_x
-  JSR Manta_ClampStanceX
-  SEP #$20
-  LDA.b #$00 : JMP Manta_ApplyMotherPal
-
-  .not_stag
-  REP #$20
-  LDA.l Manta_StanceTmr : BNE .have_tmr
-    LDA.w #!Stance_InitLow : STA.l Manta_StanceTmr
-    SEP #$20
-    LDA.b #$00 : STA.l Manta_Stance
-    BRL .apply_pos
-  .have_tmr
-  SEP #$20
-  LDA.l Manta_EclTmr : ORA.l Manta_BoltTmr : ORA.l Manta_VortexTmr : ORA.l Manta_ShieldChg : ORA.l Manta_Flash+0 : BNE .apply_pos
-  LDA.l Manta_State+0 : CMP.b #!MState_Charge : BEQ .apply_pos
-  CMP.b #!MState_Recover : BEQ .apply_pos
-  REP #$20
-  LDA.l Manta_StanceTmr : DEC A : STA.l Manta_StanceTmr
-  SEP #$20
-  BEQ .do_flip
-    ; 20f pre-switch anticipation windup: hold altitude, rumble at t=20, shimmer gold <-> crimson every 4f.
-    REP #$20 : LDA.l Manta_StanceTmr : CMP.w #21 : SEP #$20 : BCS .apply_pos
-    CMP.b #20 : BNE +
-      LDA.b #$2D : STA.w $012E : LDA.b #$08 : STA.l BossKit_Quake
-    +
-    JSR Manta_MotherHold
-    LDA.b $1A : AND.b #$04 : BNE + : BRL .sync_pal : +
-      LDA.l Manta_Stance : EOR.b #$01 : JMP Manta_ApplyMotherPal
-  .do_flip
-    LDA.l Manta_Stance : EOR.b #$01 : STA.l Manta_Stance
-    REP #$20
-    BNE + : LDA.w #!Stance_LowDur : BRA ++ : + : LDA.w #!Stance_HighDur : ++
-    STA.l Manta_StanceTmr
-    SEP #$20
-    LDA.b #$13 : STA.w $012D           ; SFX1.13 large wing swoosh
-    LDA.b #$10 : STA.l BossKit_Quake
-
-  .apply_pos
-  ; While an eclipse or vortex holds her in place, keep Manta_MotherHold's X/Y.
-  LDA.l Manta_EclTmr : ORA.l Manta_VortexTmr : BNE .sync_pal
-  REP #$20
-  LDA.b $00 : JSR Manta_ClampStanceX
-  SEP #$20
-  LDA.l Manta_Angle+0 : LSR #2 : AND.b #$3F : TAX
-  LDA.l Manta_PuffOrbitY, X
-  REP #$20
-  JSR Manta_Sext8
-  CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A ; gentle +-5 px hover bob
-  STA.b $06
-  LDA.l Manta_Stance : AND.w #$00FF : BEQ + : LDA.w #!Stance_HighY : BRA ++ : + : LDA.w #!Stance_LowY : ++
-  CLC : ADC.b $06 : ADC.l Manta_OriginY : STA.b $02
-  LDA.w #$0002 : STA.b $04
-  SEP #$20
-  .sync_pal
-  LDA.l Manta_Stance
-  JMP Manta_ApplyMotherPal
-}
-; M=16 in/out: clamps world X in A to [OriginX+MinX .. OriginX+MaxX] -> $00.
-Manta_ClampStanceX:
-{
-  SEC : SBC.l Manta_OriginX
-  CMP.w #!Stance_MinX : BCS + : LDA.w #!Stance_MinX : +
-  CMP.w #!Stance_MaxX : BCC + : LDA.w #!Stance_MaxX : +
-  CLC : ADC.l Manta_OriginX : STA.b $00
-  RTS
-}
-
-; Syncs BG2 Row 5 ($7EC3A0/$7EC5A0) to A = 0 (warm gold) or 1 (HIGH crimson flare),
-; overriding with 2 (blazing solar-white/amber hit-flash) on Manta_Flash+0 > 0 && ($1A & 2).
-; Runs in BOTH Calm (.inactive) and Aggro phases; restores exact stance pal when Flash==0.
-; Preserves X/Y and $00-$09 (target X/Y & cap live across Manta_MotherPattern!). M=8 X=8.
-Manta_ApplyMotherPal:
-{
-  PHA
-  LDA.l Manta_Flash+0 : BEQ .no_flash
-  LDA.b $1A : AND.b #$02 : BEQ .no_flash
-    PLA
-    LDA.b #$02
-    BRA Manta_SetMotherPalRaw
-  .no_flash
-  PLA
-}
-; Direct entry: A = 0 (gold), 1 (HIGH crimson), 2 (solar-white hit-flash). M=8 X=8; X/Y kept.
-Manta_SetMotherPalRaw:
-{
-  PHX : PHY
-  STA.b $0A
-  ASL A : CLC : ADC.b $0A : TAX        ; 0, 3, 6
-  LDA.l Manta_PalPtrs+0, X : STA.b $0C
-  LDA.l Manta_PalPtrs+1, X : STA.b $0D
-  LDA.l Manta_PalPtrs+2, X : STA.b $0E
-  LDA.b $0A : CMP.l Manta_StancePal : BNE .load
-    REP #$20
-    LDY.b #$08
-    LDA.b [$0C], Y : CMP.l $7EC5A8 : BEQ .ok16
-    SEP #$20
-  .load
-  LDA.b $0A : STA.l Manta_StancePal
-  REP #$20
-  LDY.b #$1E
-  .loop
-    LDA.b [$0C], Y
-    TYX
-    STA.l $7EC3A0, X
-    STA.l $7EC5A0, X
-    DEY #2
-    CPY.b #$02 : BCS .loop
-  SEP #$20
-  INC.b $15
-  PLY : PLX
-  RTS
-  .ok16
-  SEP #$20
-  PLY : PLX
-  RTS
-}
-Manta_PalPtrs:
-  dl D8Boss_SolarBg2Pal, Manta_HighPal, Manta_FlashPal ; High/Flash tables live in Bank $79 (d8_boss_storm.asm)
+; Manta_AggroStanceStep_Long, Manta_ApplyMotherPal_Long & Manta_SetMotherPalRaw_Long
+; live in Sprites/Bosses/d8_boss_bank7a.asm (Bank $7A tail).
 
 ; M=16 in/out: sign-extend low byte of A to 16-bit.
 Manta_Sext8:
@@ -928,7 +761,12 @@ Manta_MPat_Glide:
 {
   JSR Manta_MPatCount : BEQ + : RTS : +
   LDA.l Manta_MCycle : INC A : STA.l Manta_MCycle
-  LDA.l Manta_Phase2 : BNE .sweep       ; storm: she stays
+  LDA.l Manta_Phase2 : BEQ .calm_chk
+    ; Solo Aggro (Gale dead): hold !MPat_Glide so Sweep never crowds the Cloud Pad.
+    LDA.l Manta_HP+1 : BNE .sweep
+    REP #$20 : LDA.w #360 : STA.l Manta_MPatTmr : SEP #$20
+    RTS
+  .calm_chk
   LDA.l Manta_HP+1 : BEQ .sweep         ; no Gale to stand on
   LDA.l Manta_State+0 : BNE .sweep      ; busy (charge/stagger/hurt)
   LDA.l Manta_MCycle : AND.b #$01 : BEQ .sweep
@@ -1077,6 +915,10 @@ Manta_GaleTarget:
     LDA.b #$08 : STA.b $04
     RTS
   +
+  ; Gale banking toward Cloud Pad (30f slippery warning): steer smoothly beside pad!
+  JSL Manta_GaleBankSteer_Long|$800000 : BCC +
+    RTS
+  +
   LDA.l Manta_MPat : CMP.b #!MPat_Tell : BNE .out
     LDA.l Manta_MSide
     REP #$20
@@ -1169,17 +1011,18 @@ Manta_PadUpdate_Long:
   LDA.l Manta_CloudPadX : STA.b $04    ; before this frame's drift (Manta_PadCarry)
   LDA.l Manta_CloudPadY : STA.b $06
   SEP #$20
-  ; Mirror Light live or a Manta staggered: stall dead-still for steady shield & boarding.
+  ; Mirror Light live or a Manta staggered: stall dead-still (skip PadCarry too — 0 motion!).
   LDA.l Manta_EclTmr : BNE .stall_pad
   JSL Manta_AnyStaggered_Long|$800000 : BCC +
   .stall_pad
-    BRL .done_move
+    PLY : PLX
+    RTL
   +
   ; Advance wave phase at calm 0.5x in both calm and storm (Option A).
   LDA.l Manta_PadSubTick : INC A : AND.b #$01 : STA.l Manta_PadSubTick
-  BNE .target
+  BNE .target_x
   LDA.l Manta_PadPhase : INC A : STA.l Manta_PadPhase
-  .target
+  .target_x
   ; Target X = OriginX + $80 + 5/8 * OrbitDX[PadPhase >> 2] ($3F..$C1)
   LDA.l Manta_PadPhase : LSR #2 : AND.b #$3F : TAX
   LDA.l Manta_OrbitDX, X
@@ -1191,6 +1034,8 @@ Manta_PadUpdate_Long:
   CLC : ADC.w #$0080 : ADC.l Manta_OriginX
   LDX.b #$00 : JSR .step1
   SEP #$20
+  ; Frame-split Y bob recalc to even sub-ticks (max slope < 0.1 px/f -> 50% CPU save!)
+  LDA.l Manta_PadSubTick : BNE .chk_moved
   ; Target Y = OriginY + $A6 + PuffOrbitY[(PadPhase >> 1) & $3F] / 4 ($A1..$AB)
   LDA.l Manta_PadPhase : LSR A : AND.b #$3F : TAX
   LDA.l Manta_PuffOrbitY, X
@@ -1200,8 +1045,18 @@ Manta_PadUpdate_Long:
   CLC : ADC.w #!Pad_BaseY : ADC.l Manta_OriginY
   LDX.b #$02 : JSR .step1
   SEP #$20
-  .done_move
+  .chk_moved
+  ; Only run Manta_PadCarry when the pad actually stepped this frame!
+  REP #$20
+  LDA.l Manta_CloudPadX : CMP.b $04 : BNE .do_carry
+  LDA.l Manta_CloudPadY : CMP.b $06 : BEQ .no_carry
+  .do_carry
+  SEP #$20
   JSR Manta_PadCarry
+  PLY : PLX
+  RTL
+  .no_carry
+  SEP #$20
   PLY : PLX
   RTL
   .step1
@@ -1227,7 +1082,7 @@ Manta_PadCarry:
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $04 : JSR Manta_GndAbs16
   CMP.w #!Pad_HalfW+3 : BCS .out16
   LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY+2 : SEC : SBC.b $06 ; footing rows + 2 px either way
-  CMP.w #!Pad_TopY+5 : BCS .out16
+  CMP.w #!Pad_TopY+9 : BCS .out16
   LDX.b #$00 : JSR .chk_d : BCS .out16
   LDX.b #$02 : JSR .chk_d : BCS .out16
   LDA.b $22 : CLC : ADC.b $04 : STA.b $22
@@ -1354,8 +1209,8 @@ Manta_VortexStep:
 {
   LDA.l Manta_VortexTmr : BNE .live
   LDA.l Manta_VortexCool : BEQ .arm
+    LDA.b $1A : LSR A : BCS .wait      ; check odd-frame skip BEFORE CoolFrozen JSL (50% CPU save!)
     JSL Manta_CoolFrozen_Long|$800000 : BCS .wait
-    LDA.b $1A : LSR A : BCS .wait
     LDA.l Manta_VortexCool : DEC A : STA.l Manta_VortexCool
     RTS
   .arm

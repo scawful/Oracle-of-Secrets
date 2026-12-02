@@ -137,11 +137,30 @@ class TestD8BossFeel(unittest.TestCase):
         h.put(tcm.MANTA_TIMER + 0, 250)
         h.put(tcm.MANTA_TIMER + 1, 250)
 
-        # 1. Calm Phase (Phase 1, LOW gold): Manta_Flash+0 > 0 strobes BG2 Row 5 every 2f
+        # 1. Calm Phase (Phase 1, LOW gold): strictly armor-gated flash!
+        #    While Mother's armor clouds are up (PuffMask+0 == $07), Manta_Flash+0 MUST NOT flash BG2 Row 5!
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
+        h.put(0x0015, 0)
+        h.put(MANTA_FLASH + 0, 10)
+        h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02 (& 2 != 0)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 0, "Armored Mother (PuffMask+0 > 0) must NEVER switch to flash palette")
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x1097, "Armored Mother must stay warm gold $1097 even if Flash+0 > 0")
+        self.assertEqual(h.get(0x0015), 0, "CGRAM cache must skip redundant writes & $15 bump when palette unchanged")
+
+        # Cache-skip proof: sentinel in $7EC5A2 stays untouched when desired state == cached Manta_StancePal
+        self._put16(h, 0x7EC5A2, 0xBEEF)
+        h.put(0x0015, 0)
+        self._tick_boss(h, 1)
+        self.assertEqual(self._get16(h, 0x7EC5A2), 0xBEEF, "CGRAM cache hit must NOT rewrite $7EC5A0")
+        self.assertEqual(h.get(0x0015), 0, "CGRAM cache hit must NOT increment $15")
+
+        # Strip armor (PuffMask+0 == 0): now Manta_Flash+0 > 0 strobes BG2 Row 5 every 2f!
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x00)
         h.put(MANTA_FLASH + 0, 10)
         h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02 (& 2 != 0 -> flash!)
         self._tick_boss(h, 1)
-        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 2, "Calm hit flash must switch BG2 Row 5 to flash palette (id 2)")
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 2, "Bare Mother hit flash must switch BG2 Row 5 to flash palette (id 2)")
         self.assertEqual(self._get16(h, 0x7EC5A8), 0x5BFF, "Live BG2 Row 5 idx 4 must flash blazing solar-gold $5BFF")
         self.assertEqual(self._get16(h, 0x7EC3A8), 0x5BFF, "Target BG2 Row 5 idx 4 must match $5BFF")
         self.assertEqual(self._get16(h, 0x7EC5B8), 0x7FFF, "Hit flash eye iris (idx 12) must flash pure white $7FFF")
@@ -161,7 +180,7 @@ class TestD8BossFeel(unittest.TestCase):
         self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 0)
         self.assertEqual(self._get16(h, 0x7EC5A8), 0x1097)
 
-        # 2. Aggro HIGH stance (Phase 2, Gale dead, Stance == 1): flashes solar-white and restores crimson
+        # 2. Aggro HIGH stance (Phase 2, Gale dead, Stance == 1): armored refuses flash; bare flashes & restores crimson
         h.put(tcm.MANTA_PHASE2, 1)
         h.put(tcm.MANTA_HP + 1, 0)
         h.put(tcm.MANTA_STATE + 1, 5)
@@ -171,11 +190,19 @@ class TestD8BossFeel(unittest.TestCase):
         h.put(tcm.MANTA_MPAT, 0)
         h.put(tcm.MANTA_STANCE, 1)
         self._put16(h, tcm.MANTA_STANCE_TMR, 200)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x03)
+        h.put(MANTA_FLASH + 0, 10)
+        h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 1, "Armored HIGH Mother must refuse flash and stay crimson")
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x0C55)
+
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x00)
         h.put(MANTA_FLASH + 0, 10)
         h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02
         self._tick_boss(h, 1)
         self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 2)
-        self.assertEqual(self._get16(h, 0x7EC5A8), 0x5BFF, "HIGH stance hit must still flash solar-white $5BFF")
+        self.assertEqual(self._get16(h, 0x7EC5A8), 0x5BFF, "Bare HIGH stance hit must flash solar-white $5BFF")
 
         h.put(MANTA_FLASH + 0, 0)
         h.put(tcm.FRAME_CTR, 0x01)  # next tick -> $02
@@ -341,16 +368,21 @@ class TestD8BossFeel(unittest.TestCase):
         self._call_jsl(h, "Manta_OnBody_Long", y=1, mf=False)
         self.assertFalse(h.cpu.c, "Gale Bank pose must remain narrow when tilted")
 
-        # 3. Cloud Pad widened footing (!Pad_HalfW=23, !Pad_TopY=21)
+        # 3. Cloud Pad widened Round-5 footing (!Pad_HalfW=29, !Pad_TopY=24 + 4px bottom lip)
         self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C80)
         self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12A6)
-        self._put16(h, 0x0000, 0x0C80 + 22)
-        self._put16(h, 0x0002, 0x12A6 - 20)
+        self._put16(h, 0x0000, 0x0C80 + 29)
+        self._put16(h, 0x0002, 0x12A6 - 24)
         self._call_jsl(h, "Manta_PadStand_Long")
-        self.assertTrue(h.cpu.c, "Widened Cloud Pad (dx=22, dy=-20) must hold footing")
-        self._put16(h, 0x0000, 0x0C80 + 26)
+        self.assertTrue(h.cpu.c, "Widened Round-5 Cloud Pad (dx=29, dy=-24) must hold footing")
+        self._put16(h, 0x0000, 0x0C80 + 28)
+        self._put16(h, 0x0002, 0x12A6 + 4)
         self._call_jsl(h, "Manta_PadStand_Long")
-        self.assertFalse(h.cpu.c, "Outside widened Cloud Pad (dx=26) must drop")
+        self.assertTrue(h.cpu.c, "Cloud Pad front lip (dx=28, dy=+4) must hold footing")
+        self._put16(h, 0x0000, 0x0C80 + 31)
+        self._put16(h, 0x0002, 0x12A6 - 10)
+        self._call_jsl(h, "Manta_PadStand_Long")
+        self.assertFalse(h.cpu.c, "Outside widened Round-5 Cloud Pad (dx=31) must drop")
 
         # 4. Staggered Gale tight 30px spacing + [34..222] clamp
         h.put(tcm.MANTA_RIDE_STATE, 1)
@@ -515,7 +547,11 @@ class TestD8BossFeel(unittest.TestCase):
         self.assertEqual(h.get(tcm.MANTA_STANCE), 0, "Stance must NOT flip during 20f windup")
         self.assertEqual(h.get(0x012E), 0x2D, "Stance windup t=20 must trigger low rumble SFX2.$2D")
         self.assertEqual(self._get16(h, 0x7EC5A8), 0x0C55, "Windup shimmer must flash opposite crimson on ($1A & 4)")
+        self.assertEqual(h.get(tcm.MANTA_STANCE_PAL), 3, "Windup crimson shimmer must cache state 3 in Manta_StancePal")
         self.assertEqual(self._get16(h, MANTA_MPOS_Y), 0x1298, "Mother must hold altitude during windup")
+        # Clear any pre-HIGH surge Manta_BankSlide armed while Link rode Mother before testing Storm Bolt!
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_BANK_THROW, 0)
 
         # 5. Storm Bolt tell totals (52 single / 68 line) & Gale Dive tells (48 calm / 42 storm) & 30f volley + 24f breather
         h.put(tcm.MANTA_HP + 1, 2)
@@ -636,6 +672,336 @@ class TestD8BossFeel(unittest.TestCase):
         h.put(0x04A0, 0x01)
         self._call_jsl(h, "Manta_IntroCine_Long", x=0)
         self.assertEqual(h.get(0x04A0), 0x00, "Intro .fly must keep $7E04A0 cleared")
+
+    def test_r5_mother_no_mouth_blasts_on_back_and_solo_aggro_distance_surge(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # 0. Manta_PatternsReset_Long clears Manta_BankSlide, Manta_BankThrow, Manta_AggroSep
+        h.put(tcm.MANTA_BANK_SLIDE, 0xCC)
+        h.put(tcm.MANTA_BANK_THROW, 0x99)
+        h.put(tcm.MANTA_AGGRO_SEP, 0x77)
+        self._call_jsl(h, "Manta_PatternsReset_Long")
+        self.assertEqual(h.get(tcm.MANTA_BANK_SLIDE), 0, "PatternsReset must clear Manta_BankSlide")
+        self.assertEqual(h.get(tcm.MANTA_BANK_THROW), 0, "PatternsReset must clear Manta_BankThrow")
+        self.assertEqual(h.get(tcm.MANTA_AGGRO_SEP), 0, "PatternsReset must clear Manta_AggroSep")
+
+        # 1. Mother NEVER charges mouth orbs or arms Mirror Light while Link stands on her back (RideState == 1)
+        h.put(tcm.MANTA_PHASE2, 0)
+        h.put(tcm.MANTA_HP + 0, 4)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(tcm.MANTA_MPAT, 0)
+        h.put(tcm.MANTA_BREATHER, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 1)  # standing on Mother!
+        h.put(tcm.MANTA_TIMER + 0, 0)
+        self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
+        self.assertFalse(h.cpu.c, "Mother must NEVER charge mouth orb while Link rides her back (Calm)")
+        self.assertEqual(h.get(tcm.MANTA_TIMER + 0), 50)
+
+        # Mirror Light gate also blocks Mother (LightCaster == 0) while RideState == 1
+        h.put(tcm.MANTA_LIGHT_CASTER, 0)
+        self._call_jsl(h, "Manta_EclMayArm_Long")
+        self.assertFalse(h.cpu.c, "Manta_EclMayArm_Long must refuse Mother Mirror Light while Link rides Mother")
+
+        # Storm Solo Aggro: Mother still refuses mouth orb while RideState == 1
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(tcm.MANTA_STATE + 1, 5)
+        h.put(tcm.MANTA_WITHDRAW, 3)
+        h.put(tcm.MANTA_STANCE, 1)
+        self._put16(h, tcm.MANTA_X + 0, 0x0C50)
+        self._put16(h, tcm.MANTA_Y + 0, 0x1258)
+        self._put16(h, tcm.LINK_X, 0x0CC0)
+        self._put16(h, tcm.LINK_Y, 0x1298)
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
+        self.assertFalse(h.cpu.c, "Mother must NEVER charge mouth orb while RideState == 1 even in Solo Aggro HIGH")
+
+        # 2. Solo Aggro Mother refuses mouth orb & Mirror Light until she achieves real HIGH vertical + horizontal distance!
+        h.put(tcm.MANTA_RIDE_STATE, 3)  # Link safely on Cloud Pad
+        h.put(tcm.MANTA_PAD_TIME, 80)
+        # Too close horizontally (|dx| = 16 < 40) at HIGH Y -> blocked!
+        self._put16(h, tcm.LINK_X, 0x0C80)      # centre 0x0C88
+        self._put16(h, tcm.MANTA_X + 0, 0x0C98) # |dx| = 16
+        self._put16(h, tcm.MANTA_Y + 0, 0x1258)
+        h.put(tcm.MANTA_STANCE, 1)
+        self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
+        self.assertFalse(h.cpu.c, "Solo Aggro Mother must not fire mouth orb while crowding Link (|dx|<40)")
+        h.put(tcm.MANTA_LIGHT_CASTER, 0)
+        self._call_jsl(h, "Manta_EclMayArm_Long")
+        self.assertFalse(h.cpu.c, "Solo Aggro Mother must not arm Mirror Light while crowding Link (|dx|<40)")
+
+        # Still climbing vertically (local Y = $88 > $64) even with horizontal separation -> blocked!
+        self._put16(h, tcm.MANTA_X + 0, 0x0C50) # |dx| = 56
+        self._put16(h, tcm.MANTA_Y + 0, 0x1288)
+        self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
+        self.assertFalse(h.cpu.c, "HIGH Aggro Mother must reach HIGH altitude before firing mouth orb")
+        self._call_jsl(h, "Manta_EclMayArm_Long")
+        self.assertFalse(h.cpu.c, "HIGH Aggro Mother must reach HIGH altitude before arming Mirror Light")
+
+        # Once separated on opposite flank at HIGH Y ($58) with Link on Cloud Pad -> BOTH allowed!
+        self._put16(h, tcm.MANTA_Y + 0, 0x1258)
+        self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
+        self.assertTrue(h.cpu.c, "HIGH distant Solo Aggro Mother must be allowed to fire mouth orbs")
+        self._call_jsl(h, "Manta_EclMayArm_Long")
+        self.assertTrue(h.cpu.c, "HIGH distant Solo Aggro Mother must be allowed to arm Mirror Light")
+
+        # 3. Opposite-flank spacing: Pad left ($48) -> Mother HIGH target Right ($B0); Pad right ($B8) -> Mother Left ($50)
+        h.put(tcm.MANTA_ECL_TMR, 0)
+        h.put(tcm.MANTA_VORTEX_TMR, 0)
+        h.put(tcm.MANTA_BOLT_TMR, 0)
+        h.put(tcm.MANTA_SHIELD_CHG, 0)
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(tcm.MANTA_STANCE, 1)
+        self._put16(h, tcm.MANTA_STANCE_TMR, 200)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C48)  # Pad left
+        self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        tgt_x_right = self._get16(h, 0x0000) - 0x0C00
+        tgt_y_hi = self._get16(h, 0x0002) - 0x1200
+        self.assertTrue(160 <= tgt_x_right <= 176, f"Pad left -> HIGH Mother target X={tgt_x_right} must take right flank [160..176]")
+        self.assertTrue(82 <= tgt_y_hi <= 96, f"HIGH Mother target Y={tgt_y_hi} must be in $52..$60 (82..96)")
+
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0CB8)  # Pad right
+        self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        tgt_x_left = self._get16(h, 0x0000) - 0x0C00
+        self.assertTrue(80 <= tgt_x_left <= 96, f"Pad right -> HIGH Mother target X={tgt_x_left} must take left flank [80..96]")
+
+        # 4. Recover after stagger latches bit 6 of Manta_AggroSep -> exiting Recover immediately arms 28f pre-HIGH surge warning!
+        #    When Link rides Mother during pre-HIGH surge, Manta_BankSlide (bit6=1, bit7 toward Pad) counts down -> Manta_BankThrow!
+        h.put(tcm.MANTA_STANCE, 0)
+        self._put16(h, tcm.MANTA_STANCE_TMR, 350)
+        h.put(tcm.MANTA_STATE + 0, 4)  # !MState_Recover
+        h.put(tcm.MANTA_AGGRO_SEP, 0)
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_BANK_THROW, 0)
+        self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        self.assertEqual(h.get(tcm.MANTA_AGGRO_SEP) & 0x40, 0x40, "Recover in Solo Aggro must latch bit 6 of Manta_AggroSep")
+
+        # Exit Recover -> Orbit with Link riding Mother and Cloud Pad to Mother's Left (bit 7 = 1)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        self._put16(h, tcm.MANTA_X + 0, 0x0CA0)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C50)  # Pad Left -> bit 7 = $80
+        self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        slide_val = h.get(tcm.MANTA_BANK_SLIDE)
+        self.assertEqual(slide_val & 0x40, 0x40, "Mother pre-HIGH surge must set bit 6 = 1 in Manta_BankSlide")
+        self.assertEqual(slide_val & 0x80, 0x80, "Pad Left of Mother must set bit 7 = 1 (-X) in Manta_BankSlide")
+        self.assertEqual(slide_val & 0x3F, 28, "Recover->HIGH surge must start 28f warning countdown")
+
+        # Move Cloud Pad to Mother's Right -> next tick flips bit 7 = 0 (+X)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0CD0)
+        self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        slide_val2 = h.get(tcm.MANTA_BANK_SLIDE)
+        self.assertEqual(slide_val2 & 0xC0, 0x40, "Pad Right of Mother must set bit 6=1, bit 7=0 (+X)")
+        self.assertEqual(slide_val2 & 0x3F, 27)
+
+        # Tick remaining 27 frames with Link STILL ignoring warning on Mother -> flips to HIGH + arms Manta_BankThrow!
+        for _ in range(27):
+            self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        self.assertEqual(h.get(tcm.MANTA_STANCE), 1, "After 28f warning Mother must commit to HIGH Aggro")
+        self.assertEqual(h.get(tcm.MANTA_BANK_SLIDE), 0, "Committing HIGH surge must clear Manta_BankSlide")
+        self.assertEqual(h.get(tcm.MANTA_BANK_THROW), 18, "Ignoring surge warning on Mother must arm 18f Manta_BankThrow toward Right Pad")
+        self.assertGreater(h.get(tcm.MANTA_AGGRO_SEP) & 0x3F, 0, "Entering HIGH must arm rapid separation climb timer")
+
+        # Manta_OnBody_Long rejects Mother re-gluing while Manta_BankThrow != 0!
+        self._put16(h, MANTA_MOTHER_PREV_X, 0x0CA0)
+        self._put16(h, MANTA_MOTHER_PREV_Y, 0x1298)
+        self._put16(h, 0x0000, 0x0CA0)
+        self._put16(h, 0x0002, 0x1296)
+        self._call_jsl(h, "Manta_OnBody_Long", y=0, mf=False)
+        self.assertFalse(h.cpu.c, "Manta_OnBody_Long must reject re-attachment while Manta_BankThrow != 0")
+
+    def test_r5_air_carry_cancels_opposite_dpad_and_pad_glide_forgiveness(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Park Cloud Pad far away while testing pure Manta_AirCarry_Long D-pad logic
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C20)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12C0)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_BANK_THROW, 0)
+
+        # 1. Gale moving Right (+3 px), Link airborne holding LEFT ($F0=$02, opposite!) -> cancel AirFrom & zero drag!
+        self._put16(h, MANTA_GALE_PREV_X, 0x0C80)
+        self._put16(h, MANTA_GALE_PREV_Y, 0x1270)
+        self._put16(h, tcm.MANTA_X + 2, 0x0C83)
+        self._put16(h, tcm.MANTA_Y + 2, 0x1270)
+        self._put16(h, tcm.LINK_X, 0x0C70)
+        self._put16(h, tcm.LINK_Y, 0x1260)
+        h.put(tcm.MANTA_AIR_FROM, 2)
+        h.put(0x00F0, 0x02)  # Holding Left (opposite +3 carrier delta!)
+        self._call_jsl(h, "Manta_AirCarry_Long")
+        self.assertEqual(self._get16(h, tcm.LINK_X), 0x0C70, "Holding Left opposite Right-moving Gale must NOT drag Link right")
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0, "Opposing D-pad must cancel Manta_AirFrom")
+
+        # 2. Gale moving Left (-3 px), Link holding RIGHT ($F0=$01, opposite!) -> cancel AirFrom & zero drag!
+        self._put16(h, MANTA_GALE_PREV_X, 0x0C80)
+        self._put16(h, tcm.MANTA_X + 2, 0x0C7D)
+        self._put16(h, tcm.LINK_X, 0x0C90)
+        h.put(tcm.MANTA_AIR_FROM, 2)
+        h.put(0x00F0, 0x01)  # Holding Right (opposite -3 carrier delta!)
+        self._call_jsl(h, "Manta_AirCarry_Long")
+        self.assertEqual(self._get16(h, tcm.LINK_X), 0x0C90, "Holding Right opposite Left-moving Gale must NOT drag Link left")
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0)
+
+        # 3. Same-direction or vertical dodge hop ($F0=$00 / $01 with +3) preserves helpful carry!
+        self._put16(h, MANTA_GALE_PREV_X, 0x0C80)
+        self._put16(h, tcm.MANTA_X + 2, 0x0C83)
+        self._put16(h, tcm.LINK_X, 0x0C78)
+        h.put(tcm.MANTA_AIR_FROM, 2)
+        h.put(0x00F0, 0x00)  # Vertical hop (no horizontal input)
+        self._call_jsl(h, "Manta_AirCarry_Long")
+        self.assertEqual(self._get16(h, tcm.LINK_X), 0x0C7B, "Vertical hop must preserve helpful +3 carrier delta")
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 2)
+
+        # 4. Descending glide landing forgiveness in Manta_PadAirBoost_Long:
+        #    Grazing the outer right rim (dx=+31, $29=-2 descending) clears AirFrom AND cushions Link 1 px inward!
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C80)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12A6)
+        self._put16(h, tcm.LINK_X, 0x0C80 + 31 - 8)  # center = PadX + 31 (outer rim [24..33])
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 12)      # center = PadY
+        h.put(0x0024, 0x0A)  # airborne
+        h.put(0x0029, 0xFE)  # descending Z-velocity (-2)
+        h.put(tcm.MANTA_AIR_FROM, 2)
+        self._call_jsl(h, "Manta_PadAirBoost_Long")
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0, "Entering Cloud Pad air envelope must drop Manta_AirFrom drag")
+        self.assertEqual(self._get16(h, tcm.LINK_X), 0x0C80 + 30 - 8, "Descending rim glide must gently cushion Link 1px toward Cloud Pad")
+
+        # 5. Landing on Cloud Pad clears any active Manta_BankThrow & Manta_BankSlide
+        h.put(tcm.MANTA_BANK_THROW, 0x92)
+        h.put(tcm.MANTA_BANK_SLIDE, 0x8F)
+        self._put16(h, 0x0000, 0x0C80 + 28)
+        self._put16(h, 0x0002, 0x12A6 - 10)
+        self._call_jsl(h, "Manta_PadStand_Long")
+        self.assertTrue(h.cpu.c)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 3)
+        self.assertEqual(h.get(tcm.MANTA_BANK_THROW), 0, "Landing on Cloud Pad must clear Manta_BankThrow")
+        self.assertEqual(h.get(tcm.MANTA_BANK_SLIDE), 0, "Landing on Cloud Pad must clear Manta_BankSlide")
+
+    def test_r5_gale_bank_toward_pad_slide_throw_and_no_reglue(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Setup: Link riding Gale (RideState == 2), Gale on Right ($00C0), Cloud Pad on Left ($0050)
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.MANTA_HP + 1, 3)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(tcm.MANTA_GALE_FLIP, 0)
+        h.put(tcm.MANTA_BREATHER, 0)
+        h.put(tcm.MANTA_ECL_TMR, 0)
+        h.put(tcm.MANTA_BOLT_TMR, 0)
+        h.put(tcm.MANTA_VORTEX_TMR, 0)
+        h.put(tcm.MANTA_SHIELD_CHG, 0)
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(MANTA_FLASH + 1, 0)
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_BANK_THROW, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 2)  # riding Gale!
+        self._put16(h, tcm.MANTA_X + 2, 0x0CC0)
+        self._put16(h, tcm.MANTA_Y + 2, 0x1260)
+        self._put16(h, MANTA_GPOS_X, 0x0CC0)
+        self._put16(h, MANTA_GPOS_Y, 0x1260)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C50)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12A6)
+
+        # 1. Gale wants to attack while Link rides her -> Manta_MayCharge_Long arms 30f Bank-Toward-Pad warning
+        #    instead of casually entering !MState_Charge (!MPose_Bank)!
+        self._call_jsl(h, "Manta_MayCharge_Long", a=1, x=1)
+        self.assertFalse(h.cpu.c, "Gale must route through bank-toward-pad warning instead of sudden Charge/Bank")
+        slide = h.get(tcm.MANTA_BANK_SLIDE)
+        self.assertEqual(slide & 0x40, 0x00, "Gale bank warning must have bit 6 == 0")
+        self.assertEqual(slide & 0x80, 0x80, "Pad Left of Gale must set bit 7 == 1 (-X) in Manta_BankSlide")
+        self.assertEqual(slide & 0x3F, 30, "Gale bank warning must start at 30 frames")
+
+        # 2. During warning, Gale actively banks/steers toward Cloud Pad (+40 beside PadX, PadY-18) at 2 px/f!
+        self._call_jsl(h, "Manta_GaleBankSteer_Long")
+        self.assertTrue(h.cpu.c, "Manta_GaleBankSteer_Long must override target while Gale bank warning is active")
+        self.assertEqual(self._get16(h, 0x0000), 0x0C50 + 40, "Gale right of Pad must steer to PadX+40")
+        self.assertEqual(self._get16(h, 0x0002), 0x12A6 - 18, "Gale must steer to PadY-18 for easy glide drop")
+        self.assertEqual(self._get16(h, 0x0004), 2, "Gale bank approach must use smooth 2 px/f speed cap")
+
+        # 3. During warning, Gale pose uses Hover/Spread wing-tilt flutter (NEVER casual !MPose_Bank == 2!)
+        for f in (0x00, 0x04):
+            h.put(tcm.FRAME_CTR, f)
+            self._call_jsl(h, "Manta_GaleFlipPose_Long", x=1)
+            self.assertTrue(h.cpu.c)
+            self.assertIn(h.cpu.a & 0xFF, (0, 1), "Gale bank warning must flutter Hover/Spread, never casual Bank")
+
+        # Even if State+1 were !MState_Charge while RideState==2, casual !MPose_Bank is suppressed
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_STATE + 1, 1)  # !MState_Charge
+        self._call_jsl(h, "Manta_GaleFlipPose_Long", x=1)
+        self.assertTrue(h.cpu.c)
+        self.assertEqual(h.cpu.a & 0xFF, 1, "Riding Gale must suppress casual !MPose_Bank during Charge")
+        h.put(tcm.MANTA_STATE + 1, 0)
+
+        # Restore 30f warning and tick 29 frames -> still counting down (1 remaining), no throw yet
+        h.put(tcm.MANTA_BANK_SLIDE, 0x80 | 30)
+        for _ in range(29):
+            self._call_jsl(h, "Manta_GaleFlipTick_Long")
+        self.assertEqual(h.get(tcm.MANTA_BANK_SLIDE) & 0x3F, 1)
+        self.assertEqual(h.get(tcm.MANTA_BANK_THROW), 0)
+        self.assertEqual(h.get(tcm.MANTA_GALE_FLIP), 0)
+
+        # 4. 30th frame with Link STILL riding Gale -> commits to Manta_BankThrow (18 | $80) + full side-roll!
+        self._call_jsl(h, "Manta_GaleFlipTick_Long")
+        self.assertEqual(h.get(tcm.MANTA_BANK_SLIDE), 0, "Throw commit must clear Manta_BankSlide")
+        self.assertEqual(h.get(tcm.MANTA_BANK_THROW), 0x80 | 18, "Throw commit must arm 18f grace toward Left Cloud Pad")
+        self.assertEqual(h.get(tcm.MANTA_GALE_FLIP), 10, "Throw commit must start Gale side-roll (!Gale_RollF=10)")
+
+        # 5. No gluing to sideways Gale: Manta_OnBody_Long rejects footing while Manta_BankThrow != 0 OR GaleFlip != 0
+        self._put16(h, MANTA_GALE_PREV_X, 0x0CC0)
+        self._put16(h, MANTA_GALE_PREV_Y, 0x1260)
+        self._put16(h, 0x0000, 0x0CC0)
+        self._put16(h, 0x0002, 0x1260)
+        self._call_jsl(h, "Manta_OnBody_Long", y=1, mf=False)
+        self.assertFalse(h.cpu.c, "Manta_OnBody_Long must reject Gale footing while BankThrow & GaleFlip active")
+
+        # Even if GaleFlip were cleared early, Manta_BankThrow alone rejects re-gluing
+        h.put(tcm.MANTA_GALE_FLIP, 0)
+        self._call_jsl(h, "Manta_OnBody_Long", y=1, mf=False)
+        self.assertFalse(h.cpu.c, "Manta_OnBody_Long must reject Gale footing while Manta_BankThrow != 0")
+
+        # 6. Once detached (RideState == 0), Manta_BankThrow counts down 1/frame until 0 (clearing bit 7 too!)
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+        for expected in range(17, 0, -1):
+            self._call_jsl(h, "Manta_GaleFlipTick_Long")
+            self.assertEqual(h.get(tcm.MANTA_BANK_THROW), 0x80 | expected)
+        self._call_jsl(h, "Manta_GaleFlipTick_Long")
+        self.assertEqual(h.get(tcm.MANTA_BANK_THROW), 0, "Final decrement must clear entire Manta_BankThrow byte incl. bit 7")
+
+        # Once both BankThrow and GaleFlip are 0, Gale footing works cleanly again!
+        self._put16(h, 0x0000, 0x0CC0)
+        self._put16(h, 0x0002, 0x1260)
+        self._call_jsl(h, "Manta_OnBody_Long", y=1, mf=False)
+        self.assertTrue(h.cpu.c, "After BankThrow expires & Gale levels out, footing must restore")
+
+        # 7. Early jump-off mid-warning clears Manta_BankSlide immediately (no throw armed!)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(tcm.MANTA_BANK_SLIDE, 0x80 | 20)
+        h.put(tcm.MANTA_RIDE_STATE, 0)  # Link jumped off!
+        self._call_jsl(h, "Manta_GaleFlipTick_Long")
+        self.assertEqual(h.get(tcm.MANTA_BANK_SLIDE), 0, "Jumping off Gale mid-warning must clear Manta_BankSlide")
+        self.assertEqual(h.get(tcm.MANTA_BANK_THROW), 0, "Escaping mid-warning must not arm Manta_BankThrow")
+
+        # 8. Mirror Light bolt hitting armored Gale/Mother (PuffMask != 0) does NOT poke Manta_Flash!
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0x07)
+        h.put(MANTA_FLASH + 1, 0)
+        h.put(tcm.MANTA_ORB_STATE + 0, 3)
+        h.put(tcm.MANTA_ORB_OWNER + 0, 1)
+        self._put16(h, tcm.MANTA_X + 2, 0x0C80)
+        self._put16(h, tcm.MANTA_Y + 2, 0x1270)
+        self._put16(h, tcm.MANTA_ORB_X + 0, 0x0C80)
+        self._put16(h, tcm.MANTA_ORB_Y + 0, 0x1270)
+        h.put(tcm.MANTA_ORB_VX + 0, 0)
+        h.put(tcm.MANTA_ORB_VY + 0, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        # Note: d8_boss_draw.asm (owned by sibling Lane 2) still has Round-4 Manta_ReflectHitApply
+        # on this standalone branch, so test that LightBoltStep itself doesn't set Flash=20!
+        self._call_jsl(h, "Manta_LightBoltStep_Long", y=0)
+        self.assertNotEqual(h.get(MANTA_FLASH + 1), 20, "LightBoltStep must NOT set Flash=20 on armored Manta (PuffMask != 0)")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,709 @@
+#!/usr/bin/env python3
+"""Compiled 65816 (LakeSnes) unit tests for Round-5 Lane 2 (`d8_boss_draw.asm`):
+  1. Mother weakspot puff clustering (tight over dorsal eye, outer wings clear) + 60Hz anchor
+  2. No boss body palette flash (`Manta_Flash`) while stripping armor puffs (`Puffs > 0`);
+     bare stagger & sword hits (`Puffs == 0`) still arm `Manta_Flash`
+  3. Wider, plush 4x2 (64x32) Cloud Pad visual & Region-B OAM budget (prio 2, 0 leaks)
+  4. Slippery-ice lateral slide (`!D8R5_BankSlide`) & airborne throw-off (`!D8R5_BankThrow`)
+     entering ALTTP pit-safe airborne recoil/hop state (`$5D=$02/$4D=$02/$46=$12`),
+     preserving Roc's Cape takeoff frames 1-2, and clearing stale flags on pit-fall (`$5B>=2`)
+  5. CPU fast-exits & `$1A & 1` frame-splitting preserving 60Hz combat responsiveness
+"""
+from __future__ import annotations
+
+import math
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "Tests") not in sys.path:
+    sys.path.insert(0, str(ROOT / "Tests"))
+
+import test_twin_cloud_mantas as tcm  # noqa: E402
+from test_midframe_nmi_uploads import MidframeDmaHarness  # noqa: E402
+
+# Additional WRAM addresses (shared Round-5 contract + D8 boss state)
+MANTA_FLASH = 0x7ED41A
+MANTA_MOTHER_PREV_X = 0x7ED478
+MANTA_MOTHER_PREV_Y = 0x7ED47A
+MANTA_GALE_PREV_X = 0x7ED47C
+MANTA_GALE_PREV_Y = 0x7ED47E
+MANTA_MPOS_X = 0x7ED4C6
+MANTA_MPOS_Y = 0x7ED4C8
+MANTA_GPOS_X = 0x7ED4CA
+MANTA_GPOS_Y = 0x7ED4CC
+
+D8R5_BANK_SLIDE = 0x7ED4FD
+D8R5_BANK_THROW = 0x7ED4FE
+D8R5_RESERVED = 0x7ED4FF
+
+D8FX_POP_SPARK_TMR = 0x7FA1B6
+D8FX_HIT_SPARK_TMR = 0x7FA1BB
+
+LINK_Z = 0x0024
+LINK_Z_HI = 0x0025
+LINK_RECOIL_Y = 0x0027
+LINK_RECOIL_X = 0x0028
+LINK_Z_VEL = 0x0029
+LINK_JUMP_TMR = 0x0046
+LINK_RECOIL_STATE = 0x004D
+LINK_FALL_STATE = 0x005B
+SFX2 = 0x012E
+LINK_BOUNCE_CTR = 0x02C6
+LINK_Z_VEL_INIT = 0x02C7
+MANTA_FELL_FLAG = 0x7ED4A8
+
+
+class TestD8BossDrawR5(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.rom, cls.labels = tcm._build_mantas_test_rom()
+
+    def make(self) -> MidframeDmaHarness:
+        h = MidframeDmaHarness(self.rom, self.labels)
+        for sym in (
+            "Sprite_PrepOamCoord",
+            "Sprite_CheckActive",
+            "Sprite_SetSpawnedCoordinates",
+        ):
+            if sym in self.labels:
+                h.stubs.pop(self.labels[sym], None)
+        self.addCleanup(h.close)
+        return h
+
+    def _put16(self, h: MidframeDmaHarness, addr: int, val: int) -> None:
+        h.put(addr, val & 0xFF)
+        h.put(addr + 1, (val >> 8) & 0xFF)
+
+    def _get16(self, h: MidframeDmaHarness, addr: int) -> int:
+        return h.get(addr) | (h.get(addr + 1) << 8)
+
+    def _tick(self, h: MidframeDmaHarness, steps: int = 1, *, frame: int | None = None) -> None:
+        for _ in range(steps):
+            if frame is not None:
+                h.put(tcm.FRAME_CTR, frame & 0xFF)
+            else:
+                h.put(tcm.FRAME_CTR, (h.get(tcm.FRAME_CTR) + 1) & 0xFF)
+            h.call_jsl("Sprite_D8Boss_Long", x=0)
+
+    def _init_combat(self, h: MidframeDmaHarness) -> None:
+        h.put(tcm.GAMEMODE, 0x07)
+        h.put(tcm.SUBMODULE, 0x00)
+        h.put(tcm.INDOORS, 0x01)
+        h.put(tcm.ROOM_LO, 0x96)
+        h.put(tcm.ROOM_HI, 0x00)
+        h.put(tcm.SPR_STATE + 0, 0x09)
+        h.put(tcm.SPR_TYPE + 0, 0xC3)
+        h.put(tcm.SPR_XL + 0, 0x00)
+        h.put(tcm.SPR_XH + 0, 0x0D)  # Origin X = $0C00
+        h.put(tcm.SPR_YL + 0, 0x00)
+        h.put(tcm.SPR_YH + 0, 0x13)  # Origin Y = $1200
+        h.put(tcm.CURRENT_HP, 0x20)
+        h.put(tcm.MIRROR_SHIELD, 0x03)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(tcm.MANTA_INTRO_STEP, 5)
+        h.put(tcm.SPR_ACTION + 0, 2)  # !MACT_Combat
+        h.put(tcm.MANTA_ECL_COOL, 250)
+        h.put(tcm.MANTA_BOLT_COOL, 250)
+        h.put(tcm.MANTA_VORTEX_COOL, 250)
+        h.put(tcm.MANTA_TIMER + 0, 250)
+        h.put(tcm.MANTA_TIMER + 1, 250)
+        self._put16(h, tcm.LINK_X, 0x0C78)
+        self._put16(h, tcm.LINK_Y, 0x1284)
+        self._tick(h, 1)
+
+    def _pin_manta(self, h: MidframeDmaHarness, idx: int, x: int, y: int) -> None:
+        if idx == 0:
+            self._put16(h, tcm.MANTA_X + 0, x)
+            self._put16(h, tcm.MANTA_Y + 0, y)
+            self._put16(h, MANTA_MPOS_X, x)
+            self._put16(h, MANTA_MPOS_Y, y)
+            self._put16(h, MANTA_MOTHER_PREV_X, x)
+            self._put16(h, MANTA_MOTHER_PREV_Y, y)
+        else:
+            self._put16(h, tcm.MANTA_X + 2, x)
+            self._put16(h, tcm.MANTA_Y + 2, y)
+            self._put16(h, MANTA_GPOS_X, x)
+            self._put16(h, MANTA_GPOS_Y, y)
+            self._put16(h, MANTA_GALE_PREV_X, x)
+            self._put16(h, MANTA_GALE_PREV_Y, y)
+
+    def _read_oam(self, h: MidframeDmaHarness, base: int, ext_base: int, count: int) -> list[tuple[int, int, int, int, int, int]]:
+        out = []
+        for slot in range(count):
+            y = h.get(base + slot * 4 + 1)
+            if y != 0xF0:
+                out.append((
+                    slot,
+                    h.get(base + slot * 4 + 0),
+                    y,
+                    h.get(base + slot * 4 + 2),
+                    h.get(base + slot * 4 + 3),
+                    h.get(ext_base + slot),
+                ))
+        return out
+
+    # ------------------------------------------------------------------
+    # 1. Init clears Round-5 shared WRAM ($7ED4FD..$7ED4FF)
+    # ------------------------------------------------------------------
+    def test_init_clears_round5_bank_wram(self) -> None:
+        h = self.make()
+        h.put(D8R5_BANK_SLIDE, 0x9E)
+        h.put(D8R5_BANK_THROW, 0x92)
+        h.put(D8R5_RESERVED, 0xFF)
+        h.put(tcm.ROOM_LO, 0x96)
+        h.put(tcm.ROOM_HI, 0x00)
+        h.put(tcm.SPR_XH + 0, 0x0D)
+        h.put(tcm.SPR_YH + 0, 0x13)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        self.assertEqual(h.get(D8R5_BANK_SLIDE), 0, "Manta_InitArenaAndTwins must clear !D8R5_BankSlide ($7ED4FD)")
+        self.assertEqual(h.get(D8R5_BANK_THROW), 0, "Manta_InitArenaAndTwins must clear !D8R5_BankThrow ($7ED4FE)")
+        self.assertEqual(h.get(D8R5_RESERVED), 0, "Manta_InitArenaAndTwins must clear $7ED4FF")
+
+    # ------------------------------------------------------------------
+    # 2. Mother puffs cluster tightly over dorsal eye; Gale puffs compact; 0 lag
+    # ------------------------------------------------------------------
+    def test_mother_puffs_cluster_tightly_over_dorsal_eye_leaving_wings_clear(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0x07)
+        for i in range(6):
+            h.put(tcm.MANTA_PUFF_MODE + i, 0)
+
+        mother_rel_positions = [set() for _ in range(3)]
+        max_mother_dist = 0.0
+        max_gale_dist = 0.0
+
+        for step in range(48):
+            h.put(tcm.MANTA_ECL_COOL, 250)
+            h.put(tcm.MANTA_TIMER + 0, 250)
+            h.put(tcm.MANTA_TIMER + 1, 250)
+            self._tick(h, 1)
+
+            mx0 = self._get16(h, tcm.MANTA_X + 0)
+            my0 = self._get16(h, tcm.MANTA_Y + 0)
+            mx1 = self._get16(h, tcm.MANTA_X + 2)
+            my1 = self._get16(h, tcm.MANTA_Y + 2)
+
+            for p in range(3):
+                px = self._get16(h, tcm.MANTA_PUFF_X + p * 2)
+                py = self._get16(h, tcm.MANTA_PUFF_Y + p * 2)
+                dx = px - mx0
+                dy = py - my0
+                dist = math.hypot(dx, dy)
+                max_mother_dist = max(max_mother_dist, dist)
+                mother_rel_positions[p].add((dx, dy))
+                self.assertLessEqual(
+                    dist, 10.0,
+                    f"step {step} Mother puff {p} drifted too far from dorsal eye: dx={dx}, dy={dy} (dist={dist:.2f})",
+                )
+                self.assertLessEqual(
+                    abs(dx), 9,
+                    f"Mother puff {p} dx={dx} must stay over dorsal eye, leaving outer walking deck clear",
+                )
+
+            for p in range(3, 6):
+                px = self._get16(h, tcm.MANTA_PUFF_X + p * 2)
+                py = self._get16(h, tcm.MANTA_PUFF_Y + p * 2)
+                dx = px - mx1
+                dy = py - my1
+                dist = math.hypot(dx, dy)
+                max_gale_dist = max(max_gale_dist, dist)
+                self.assertLessEqual(
+                    dist, 12.0,
+                    f"step {step} Gale puff {p} too wide: dx={dx}, dy={dy} (dist={dist:.2f})",
+                )
+
+        self.assertGreaterEqual(max_mother_dist, 5.0, "Mother puffs should form a visible ~5-9px cluster")
+        self.assertLessEqual(max_mother_dist, 9.5)
+        for p in range(3):
+            self.assertGreaterEqual(
+                len(mother_rel_positions[p]), 4,
+                f"Mother puff {p} must exhibit subtle breathing bob across phases, saw {mother_rel_positions[p]}",
+            )
+
+        # Verify 60 Hz zero-lag anchoring on both even & odd frames as Mother moves rapidly
+        for f, mx, my in ((0x02, 0x0C60, 0x1270), (0x03, 0x0CA4, 0x1298)):
+            self._pin_manta(h, 0, mx, my)
+            h.put(tcm.MANTA_MPAT, 0)
+            h.put(tcm.FRAME_CTR, f - 1)
+            self._tick(h, 1, frame=f)
+            actual_mx = self._get16(h, tcm.MANTA_X + 0)
+            actual_my = self._get16(h, tcm.MANTA_Y + 0)
+            for p in range(3):
+                dx = self._get16(h, tcm.MANTA_PUFF_X + p * 2) - actual_mx
+                dy = self._get16(h, tcm.MANTA_PUFF_Y + p * 2) - actual_my
+                self.assertLessEqual(math.hypot(dx, dy), 9.5, f"frame {f}: puff {p} lagged behind moving Mother")
+
+    # ------------------------------------------------------------------
+    # 3. No Manta_Flash while stripping armor puffs (Puffs > 0); bare hits DO flash
+    # ------------------------------------------------------------------
+    def test_no_body_flash_while_armored_puff_strip_only_flashes_when_bare(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # (a) Gust Jar stripping Mother puff 0 ($07 -> $06): pop spark + SFX, NO Manta_Flash!
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
+        h.put(tcm.MANTA_PUFF_MODE + 0, 1)
+        h.put(D8FX_POP_SPARK_TMR, 0)
+        h.put(SFX2, 0)
+        lx, ly = self._get16(h, tcm.LINK_X), self._get16(h, tcm.LINK_Y)
+        self._put16(h, tcm.MANTA_PUFF_X + 0, lx + 8)
+        self._put16(h, tcm.MANTA_PUFF_Y + 0, ly + 12)
+        h.put(tcm.GUST_JAR_STATE, 1)
+        h.put(tcm.GUST_JAR_DIR, 0)
+        self._tick(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_PUFF_MASK + 0), 0x06, "Gust Jar must strip puff 0")
+        self.assertEqual(h.get(MANTA_FLASH + 0), 0, "Gust Jar puff strip must NOT arm Manta_Flash+0")
+        self.assertGreater(h.get(D8FX_POP_SPARK_TMR), 0, "Gust Jar puff strip must keep pop spark FX")
+        self.assertEqual(h.get(SFX2), 0x1F, "Gust Jar puff strip must keep pop SFX")
+
+        # Stripping final puff via Gust Jar ($01 -> $00) also keeps Manta_Flash == 0 (no HP/stagger damage yet)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x01)
+        h.put(tcm.MANTA_PUFF_MODE + 0, 1)
+        self._put16(h, tcm.MANTA_PUFF_X + 0, lx + 8)
+        self._put16(h, tcm.MANTA_PUFF_Y + 0, ly + 12)
+        self._tick(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_PUFF_MASK + 0), 0x00)
+        self.assertEqual(h.get(MANTA_FLASH + 0), 0, "Gust Jar final puff strip must NOT flash body palette")
+        h.put(tcm.GUST_JAR_STATE, 0)
+
+        # (b) Reflected orb stripping armor puff while Puffs > 0 ($03 -> $02, and Gale $01 -> $00): NO Manta_Flash!
+        self._pin_manta(h, 0, 0x0C50, 0x1248)
+        self._pin_manta(h, 1, 0x0CB8, 0x1288)
+        for idx, start_mask, expect_mask in ((0, 0x03, 0x02), (1, 0x01, 0x00)):
+            with self.subTest(reflect_armored_manta=idx):
+                self._pin_manta(h, 0, 0x0C50, 0x1248)
+                self._pin_manta(h, 1, 0x0CB8, 0x1288)
+                h.put(MANTA_FLASH + idx, 0)
+                h.put(tcm.MANTA_PUFF_MASK + idx, start_mask)
+                h.put(tcm.MANTA_WITHDRAW, 0)
+                h.put(D8FX_HIT_SPARK_TMR, 0)
+                h.put(SFX2, 0)
+                mx = self._get16(h, tcm.MANTA_X + idx * 2)
+                my = self._get16(h, tcm.MANTA_Y + idx * 2)
+                h.put(tcm.MANTA_ORB_STATE + 0, 2)  # reflected
+                h.put(tcm.MANTA_ORB_OWNER + 0, idx)
+                self._put16(h, tcm.MANTA_ORB_X + 0, mx)
+                self._put16(h, tcm.MANTA_ORB_Y + 0, my)
+                h.put(tcm.MANTA_ORB_VX + 0, 0)
+                h.put(tcm.MANTA_ORB_VY + 0, 0)
+                self._tick(h, 1)
+                self.assertEqual(h.get(tcm.MANTA_PUFF_MASK + idx), expect_mask)
+                self.assertEqual(h.get(MANTA_FLASH + idx), 0, f"Armored reflected orb on manta {idx} must NOT arm Manta_Flash")
+                self.assertGreater(h.get(D8FX_HIT_SPARK_TMR), 0, "Armored reflected orb must keep impact spark")
+                self.assertEqual(h.get(SFX2), 0x05)
+
+        # (c) Bare boss (Puffs == 0): reflected orb staggers AND DOES arm Manta_Flash == 20!
+        h.put(MANTA_FLASH + 0, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x00)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        mx0 = self._get16(h, tcm.MANTA_X + 0)
+        my0 = self._get16(h, tcm.MANTA_Y + 0)
+        h.put(tcm.MANTA_ORB_STATE + 0, 2)
+        h.put(tcm.MANTA_ORB_OWNER + 0, 0)
+        self._put16(h, tcm.MANTA_ORB_X + 0, mx0)
+        self._put16(h, tcm.MANTA_ORB_Y + 0, my0)
+        h.put(tcm.MANTA_ORB_VX + 0, 0)
+        h.put(tcm.MANTA_ORB_VY + 0, 0)
+        self._tick(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 0), 2, "Bare Mother hit by reflected orb must stagger")
+        self.assertEqual(h.get(MANTA_FLASH + 0), 20, "Stagger hit with Puffs == 0 MUST arm Manta_Flash = 20")
+
+        # (d) Sword slash on bare staggered Mother/Gale DOES arm Manta_Flash == 22!
+        for idx in (0, 1):
+            with self.subTest(sword_bare_manta=idx):
+                h.put(tcm.MANTA_HP + idx, 4)
+                h.put(tcm.MANTA_PUFF_MASK + idx, 0)
+                h.put(tcm.MANTA_STATE + idx, 2)
+                h.put(MANTA_FLASH + idx, 0)
+                mx = self._get16(h, tcm.MANTA_X + idx * 2)
+                my = self._get16(h, tcm.MANTA_Y + idx * 2)
+                self._put16(h, tcm.LINK_X, mx - 8)
+                self._put16(h, tcm.LINK_Y, my + 8)
+                h.put(tcm.LINK_FACING, 0)
+                h.put(tcm.LINK_SWORD_TMR, 2)
+                self._tick(h, 1)
+                h.put(tcm.LINK_SWORD_TMR, 0)
+                self.assertEqual(h.get(tcm.MANTA_HP + idx), 3)
+                self.assertEqual(h.get(MANTA_FLASH + idx), 22, f"Sword slash on bare manta {idx} MUST arm Manta_Flash = 22")
+
+    # ------------------------------------------------------------------
+    # 4. Plush 4x2 (64x32) Cloud Pad visual & Region-B OAM discipline
+    # ------------------------------------------------------------------
+    def test_plush_wider_cloud_pad_visual_and_region_b_oam_discipline(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Put Link standing on Cloud Pad so Manta_DrawCarrierBehindLink renders Cloud Pad in Region B ($09D0..)
+        # Keep puffs off Link so Region B shows the 8 Cloud Pad tiles cleanly without overlap overwrite.
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x00)
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0x00)
+        pad_x, pad_y = 0x0C80, 0x12A6
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, pad_x)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, pad_y)
+        self._put16(h, tcm.LINK_X, pad_x - 8)
+        self._put16(h, tcm.LINK_Y, pad_y - 20)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+
+        # Clear Region-B buffer ($09D0..$09FF) and Region-A buffer ($0800..$087F) before draw
+        h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+        h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+
+        # Call Sprite_D8Boss_Draw directly via a single combat frame (stall pad via EclTmr)
+        h.put(tcm.MANTA_ECL_TMR, 30)
+        self._tick(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 3)
+
+        # Note: in test harness, $0DBA84 always points $90=$09D0 (it doesn't bump a cursor), so
+        # Manta_DrawPuffsBehindLink's 4-slot hide ($09D0..$09DF) overlays slots 0..3 after the pad
+        # unless we invoke Manta_DrawCloudPad directly OR inspect with a real cursor-bumping Region-B stub!
+        # Verify BOTH: (1) direct Region-B bump allocator proving exact 8+4=12 slot discipline,
+        # and (2) full Sprite_D8Boss_Draw Region-A fallback when riding Mother.
+        rb_calls = []
+
+        def region_b_alloc(harness: MidframeDmaHarness) -> None:
+            nbytes = harness.cpu.a & 0xFF
+            offset = sum(rb_calls)
+            rb_calls.append(nbytes)
+            ptr = 0x09D0 + offset
+            ext = 0x0A74 + (offset >> 2)
+            harness.put(0x0090, ptr & 0xFF)
+            harness.put(0x0091, (ptr >> 8) & 0xFF)
+            harness.put(0x0092, ext & 0xFF)
+            harness.put(0x0093, (ext >> 8) & 0xFF)
+            # Simulate RTL
+            lo = harness.ram[harness.cpu.sp + 1]
+            hi = harness.ram[harness.cpu.sp + 2]
+            bk = harness.ram[harness.cpu.sp + 3]
+            harness.cpu.sp = (harness.cpu.sp + 3) & 0xFFFF
+            addr = ((hi << 8) | lo) + 1
+            harness.cpu.pc = addr & 0xFFFF
+            harness.cpu.k = bk
+
+        h.stubs[0x0DBA84] = region_b_alloc
+        h.stubs[0x8DBA84] = region_b_alloc
+        h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+        h.ram[0x0A74:0x0A80] = b"\x00" * 12
+        self._tick(h, 1)
+
+        # Region B must allocate $20 (8 pad slots) + $10 (4 puff slots) = $30 (12 slots total, 0 overflow!)
+        self.assertEqual(rb_calls, [0x20, 0x10], f"Expected Region B allocations [$20, $10], got {[hex(b) for b in rb_calls]}")
+        rb_entries = self._read_oam(h, 0x09D0, 0x0A74, 12)
+        self.assertEqual(len(rb_entries), 8, f"Plush Cloud Pad must emit 8 tiles (4x2), got {len(rb_entries)}")
+
+        xs = sorted(set(e[1] for e in rb_entries))
+        ys = sorted(set(e[2] for e in rb_entries))
+        # Pad screen center is (0x80, 0xA6): 4 columns at X-32, X-16, X+0, X+16 -> 64 px visual span!
+        self.assertEqual(xs, [0x80 - 32, 0x80 - 16, 0x80, 0x80 + 16], f"Expected 4-col 64px span, got {xs}")
+        self.assertEqual(ys, [0xA6 - 14, 0xA6 + 2], f"Expected 2 rows at Y-14 & Y+2, got {ys}")
+        visual_span = (max(xs) + 16) - min(xs)
+        self.assertEqual(visual_span, 64, "Cloud Pad visual span must be 64 px (matching !Pad_HalfW ~28-30)")
+
+        top_row = sorted([e for e in rb_entries if e[2] == 0xA6 - 14], key=lambda e: e[1])
+        bot_row = sorted([e for e in rb_entries if e[2] == 0xA6 + 2], key=lambda e: e[1])
+        self.assertEqual([e[3] for e in top_row], [0xC0, 0xC2, 0xC2, 0xC0], "Top row must be SancTL/TC/TC/TL")
+        self.assertEqual([e[4] for e in top_row], [0x27, 0x27, 0x67, 0x67], "Top row must use symmetric prio-2 $27/$67")
+        self.assertEqual([e[3] for e in bot_row], [0xC4, 0xC6, 0xC6, 0xC4], "Bottom row must be SancBL/BC/BC/BL")
+        self.assertEqual([e[4] for e in bot_row], [0x27, 0x27, 0x67, 0x67], "Bottom row must use symmetric prio-2 $27/$67")
+        for slot, x, y, tile, attr, hi in rb_entries:
+            self.assertEqual((attr >> 4) & 3, 2, f"Cloud Pad tile ${tile:02X} must have OBJ prio 2")
+            self.assertEqual(hi, 0x02, f"Cloud Pad tile ${tile:02X} must be 16x16 with clean hi bits")
+
+        # Remaining 4 Region-B slots (8..11) must be hidden ($F0), 0 leaks!
+        for slot in range(8, 12):
+            self.assertEqual(h.get(0x09D0 + slot * 4 + 1), 0xF0, f"Unused Region-B slot {slot} must be hidden $F0")
+
+        # Region-A fallback (riding Mother, BehindId == 1): pad emits 8 prio-2 tiles cleanly in Region A
+        h.stubs.pop(0x0DBA84, None)
+        h.stubs.pop(0x8DBA84, None)
+        self._pin_manta(h, 0, 0x0C80, 0x1270)
+        self._put16(h, tcm.LINK_X, 0x0C78)
+        self._put16(h, tcm.LINK_Y, 0x1264)
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        self._tick(h, 1)
+        ra_entries = self._read_oam(h, 0x0800, 0x0A00, 32)
+        ra_pad = [e for e in ra_entries if e[3] in (0xC0, 0xC2, 0xC4, 0xC6)]
+        self.assertEqual(len(ra_pad), 8, "Region-A Cloud Pad fallback must also emit all 8 plush tiles")
+        for e in ra_pad:
+            self.assertEqual((e[4] >> 4) & 3, 2, "Region-A Cloud Pad must keep OBJ prio 2")
+
+    # ------------------------------------------------------------------
+    # 5. Slippery-ice lateral slide on Gale & Mother (bit-6 carrier isolated)
+    # ------------------------------------------------------------------
+    def test_slippery_bank_slide_on_gale_and_mother_without_locking_controls(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0)
+        # Keep Cloud Pad away from test spots so it never intercepts footing
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C28)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12BC)
+        h.put(tcm.MANTA_ECL_TMR, 20)  # stalls Cloud Pad + holds carrier steady
+
+        # (a) Riding Gale (RideState==2): bit6=0, bit7=0 -> slides Right (+1 px/f)
+        #     bit6=0, bit7=1 -> slides Left (-1 px/f); bit6=1 (Mother flag) -> NO slide on Gale!
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0CE8)  # Cloud Pad to the Right of Gale (matches bit7=0)
+        self._pin_manta(h, 0, 0x0C50, 0x1230)  # Mother away
+        self._pin_manta(h, 1, 0x0CA0, 0x1278)  # Gale centered at ($0CA0, $1278)
+        self._put16(h, tcm.LINK_X, 0x0C98)
+        self._put16(h, tcm.LINK_Y, 0x126C)
+        h.put(LINK_Z, 0)
+        h.put(LINK_FALL_STATE, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(D8R5_BANK_THROW, 0)
+        h.put(D8R5_BANK_SLIDE, 0x1E)  # 30f, bit6=0 (Gale), bit7=0 (Right/+X)
+        start_x = self._get16(h, tcm.LINK_X)
+        for _ in range(6):
+            self._pin_manta(h, 1, 0x0CA0, 0x1278)
+            h.put(tcm.MANTA_ECL_TMR, 20)
+            self._tick(h, 1)
+            self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 2)
+            self.assertEqual(h.get(LINK_JUMP_TMR), 0, "Slippery slide must NOT lock $46 / Roc's Cape")
+            self.assertEqual(h.get(LINK_RECOIL_STATE), 0, "Slippery slide must NOT lock $4D controls")
+            self.assertEqual(h.get(tcm.LINK_STATE), 0, "Slippery slide must NOT lock $5D Link state")
+        self.assertEqual(self._get16(h, tcm.LINK_X) - start_x, 6, "Gale BankSlide bit7=0 must slide Link +1 px/f Right")
+
+        # Flip bit 7 -> Left (-1 px/f) with Cloud Pad on the Left (matches dynamic Manta_PadDirBit7)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C28)
+        h.put(D8R5_BANK_SLIDE, 0x9E)  # 30f, bit6=0 (Gale), bit7=1 (Left/-X)
+        mid_x = self._get16(h, tcm.LINK_X)
+        for _ in range(6):
+            self._pin_manta(h, 1, 0x0CA0, 0x1278)
+            h.put(tcm.MANTA_ECL_TMR, 20)
+            self._tick(h, 1)
+        self.assertEqual(self._get16(h, tcm.LINK_X) - mid_x, -6, "Gale BankSlide bit7=1 must slide Link -1 px/f Left")
+
+        # Mother bit6=1 flag MUST NOT slide a Gale rider, and countdown==0 ($80) MUST NOT slide!
+        for flag in (0x5C, 0xDC, 0x80, 0x00):
+            h.put(D8R5_BANK_SLIDE, flag)
+            x0 = self._get16(h, tcm.LINK_X)
+            self._pin_manta(h, 1, 0x0CA0, 0x1278)
+            h.put(tcm.MANTA_ECL_TMR, 20)
+            self._tick(h, 1)
+            self.assertEqual(self._get16(h, tcm.LINK_X), x0, f"Gale rider must not slide for BankSlide=${flag:02X}")
+
+        # (b) Riding Mother (RideState==1): bit6=1 slides Mother rider; bit6=0 does NOT!
+        self._pin_manta(h, 0, 0x0C80, 0x1288)
+        self._pin_manta(h, 1, 0x0CE0, 0x1230)
+        self._put16(h, tcm.LINK_X, 0x0C78)
+        self._put16(h, tcm.LINK_Y, 0x127C)
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+
+        h.put(D8R5_BANK_SLIDE, 0x1E)  # Gale flag -> ignored on Mother
+        x0 = self._get16(h, tcm.LINK_X)
+        self._pin_manta(h, 0, 0x0C80, 0x1288)
+        h.put(tcm.MANTA_ECL_TMR, 20)
+        self._tick(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 1)
+        self.assertEqual(self._get16(h, tcm.LINK_X), x0, "Mother rider must ignore Gale bit6=0 BankSlide")
+
+        # Solo Aggro active (Phase2=1, Gale HP=0, StanceTmr paused by EclTmr) so Mother surge BankSlide stays active
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(D8R5_BANK_SLIDE, 0x5C)  # Mother HIGH surge Right (+X)
+        for _ in range(5):
+            self._pin_manta(h, 0, 0x0C80, 0x1288)
+            h.put(tcm.MANTA_ECL_TMR, 20)
+            self._tick(h, 1)
+        self.assertEqual(self._get16(h, tcm.LINK_X) - x0, 5, "Mother BankSlide bit6=1,bit7=0 must slide +1 px/f Right")
+
+        h.put(D8R5_BANK_SLIDE, 0xDC)  # Mother HIGH surge Left (-X)
+        x1 = self._get16(h, tcm.LINK_X)
+        for _ in range(5):
+            self._pin_manta(h, 0, 0x0C80, 0x1288)
+            h.put(tcm.MANTA_ECL_TMR, 20)
+            self._tick(h, 1)
+        self.assertEqual(self._get16(h, tcm.LINK_X) - x1, -5, "Mother BankSlide bit6=1,bit7=1 must slide -1 px/f Left")
+
+    # ------------------------------------------------------------------
+    # 6. Throw-off detaches Link, clears AirFrom, launches airborne toward Cloud Pad
+    # ------------------------------------------------------------------
+    def test_bank_throw_detaches_and_launches_airborne_toward_cloud_pad(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C28)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12BC)
+
+        # (a) Throw Right (+X, bit7=0): $12 = 18f grace
+        self._pin_manta(h, 1, 0x0C80, 0x1278)
+        self._put16(h, tcm.LINK_X, 0x0C78)
+        self._put16(h, tcm.LINK_Y, 0x126C)
+        h.put(LINK_Z, 0x00)
+        h.put(LINK_Z_VEL, 0x00)
+        h.put(LINK_RECOIL_X, 0x00)
+        h.put(LINK_JUMP_TMR, 0x00)
+        h.put(LINK_RECOIL_STATE, 0x00)
+        h.put(tcm.LINK_STATE, 0x00)
+        h.put(LINK_BOUNCE_CTR, 0x00)
+        h.put(LINK_Z_VEL_INIT, 0x00)
+        h.put(LINK_FALL_STATE, 0x00)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(tcm.MANTA_AIR_FROM, 2)
+        h.put(D8R5_BANK_SLIDE, 0x01)
+        h.put(D8R5_BANK_THROW, 0x12)  # Right (+X), 18f grace
+        h.put(SFX2, 0x00)
+
+        x0 = self._get16(h, tcm.LINK_X)
+        self._tick(h, 1, frame=0x0F)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 0, "BankThrow must detach Manta_RideState = 0")
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0, "BankThrow must clear Manta_AirFrom = 0 so Gale cannot drag Link back")
+        self.assertEqual(h.get(D8R5_BANK_SLIDE), 0, "BankThrow must clear warning BankSlide")
+        self.assertEqual(h.get(D8R5_BANK_THROW), 0x11, "BankThrow grace byte must stay active (18->17 after same-tick GaleFlipTick decrement)")
+        self.assertEqual(h.get(tcm.LINK_STATE), 0x02, "BankThrow must enter LinkState_Recoil ($5D = $02) so bank_07 does not wipe $24/$29")
+        self.assertEqual(h.get(LINK_RECOIL_STATE), 0x02, "BankThrow must enter airborne hop substate ($4D = $02)")
+        self.assertEqual(h.get(LINK_JUMP_TMR), 0x12, "BankThrow must set $46 = $12 (<= $20 for full $28 vel)")
+        self.assertEqual(h.get(LINK_Z_VEL), 0x12, "BankThrow must give upward Z velocity arc ($29 = $12)")
+        self.assertEqual(h.get(LINK_Z_VEL_INIT), 0x12, "BankThrow must mirror Z vel to $02C7 = $12")
+        self.assertEqual(h.get(LINK_BOUNCE_CTR), 0x03, "BankThrow must set $02C6 = $03 to suppress triple mini-bounces")
+        self.assertEqual(h.get(LINK_Z), 0x08, "BankThrow must pop Link airborne ($24 = $08)")
+        self.assertEqual(h.get(LINK_Z_HI), 0x00)
+        self.assertEqual(h.get(LINK_RECOIL_Y), 0x00)
+        self.assertEqual(h.get(LINK_RECOIL_X), 0x18, "BankThrow Right must set +X impulse ($28 = $18)")
+        self.assertEqual(h.get(SFX2), 0x20, "BankThrow must trigger leap/toss SFX2.$20")
+        self.assertEqual(self._get16(h, tcm.LINK_X), x0 + 4, "BankThrow Right must immediately kick Link +4 px")
+
+        # Subsequent airborne grace frames drift 0.5 px/f ($1A & 1 == 0) Right with ZERO Gale drag even if Gale darts Left!
+        x_after_launch = self._get16(h, tcm.LINK_X)
+        for f in (0x10, 0x11, 0x12, 0x13):
+            self._put16(h, tcm.MANTA_X + 2, self._get16(h, tcm.MANTA_X + 2) - 6)
+            self._tick(h, 1, frame=f)
+            self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0)
+        self.assertEqual(self._get16(h, tcm.LINK_X), x_after_launch + 2, "Airborne BankThrow grace must drift 0.5 px/f Right (+2 over 4f)")
+
+        # (b) Throw Left (-X, bit7=1) from vanilla grounded $24 == $FF: $92 = Left, 18f grace
+        self._pin_manta(h, 1, 0x0C90, 0x1278)
+        self._put16(h, tcm.LINK_X, 0x0C88)
+        self._put16(h, tcm.LINK_Y, 0x126C)
+        h.put(LINK_Z, 0xFF)  # vanilla grounded Z = -1
+        h.put(LINK_JUMP_TMR, 0x00)
+        h.put(LINK_RECOIL_STATE, 0x00)
+        h.put(tcm.LINK_STATE, 0x00)
+        h.put(LINK_BOUNCE_CTR, 0x00)
+        h.put(LINK_Z_VEL_INIT, 0x00)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(tcm.MANTA_AIR_FROM, 2)
+        h.put(D8R5_BANK_THROW, 0x92)  # Left (-X), 18f grace
+        h.put(SFX2, 0x00)
+        x_left0 = self._get16(h, tcm.LINK_X)
+        self._tick(h, 1, frame=0x1F)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 0)
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0)
+        self.assertEqual(h.get(tcm.LINK_STATE), 0x02)
+        self.assertEqual(h.get(LINK_RECOIL_STATE), 0x02)
+        self.assertEqual(h.get(LINK_JUMP_TMR), 0x12)
+        self.assertEqual(h.get(LINK_Z_VEL_INIT), 0x12)
+        self.assertEqual(h.get(LINK_BOUNCE_CTR), 0x03)
+        self.assertEqual(h.get(LINK_Z), 0x08)
+        self.assertEqual(h.get(LINK_RECOIL_X), 0xE8, "BankThrow Left must set -X impulse ($28 = $E8)")
+        self.assertEqual(self._get16(h, tcm.LINK_X), x_left0 - 4, "BankThrow Left must immediately kick Link -4 px")
+        for f in (0x20, 0x21, 0x22, 0x23):
+            self._tick(h, 1, frame=f)
+        self.assertEqual(self._get16(h, tcm.LINK_X), x_left0 - 6, "Airborne BankThrow Left grace must drift -0.5 px/f (-2 over 4f)")
+
+        # (c) Safety guards: Cloud Pad rider (RideState==3), already-jumping Link ($24 >= 6),
+        #     and Roc's Cape takeoff frames 1-2 ($24 < 6 with $4D!=0 or $5D==$02) are NOT thrown/stomped!
+        pad_x, pad_y = 0x0C50, 0x12A6
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, pad_x)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, pad_y)
+        self._put16(h, tcm.LINK_X, pad_x - 8)
+        self._put16(h, tcm.LINK_Y, pad_y - 20)
+        h.put(LINK_Z, 0x00)
+        h.put(tcm.LINK_STATE, 0x00)
+        h.put(LINK_RECOIL_STATE, 0x00)
+        h.put(LINK_JUMP_TMR, 0x00)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        h.put(tcm.MANTA_ECL_TMR, 20)  # stall pad
+        h.put(D8R5_BANK_THROW, 0x12)
+        self._tick(h, 1)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 3, "BankThrow must NEVER throw Link off the Cloud Pad")
+        self.assertEqual(h.get(LINK_Z), 0x00)
+        self.assertEqual(h.get(tcm.LINK_STATE), 0x00)
+
+        # Already mid-Cape jump ($24 == $10) while RideState was 2 on previous frame: do NOT clobber $24/$29
+        self._put16(h, tcm.LINK_X, 0x0C80)
+        self._put16(h, tcm.LINK_Y, 0x1270)
+        h.put(LINK_Z, 0x10)
+        h.put(LINK_Z_VEL, 0x04)
+        h.put(tcm.LINK_STATE, 0x00)
+        h.put(LINK_RECOIL_STATE, 0x00)
+        h.put(LINK_JUMP_TMR, 0x00)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(D8R5_BANK_THROW, 0x12)
+        self._tick(h, 1)
+        self.assertEqual(h.get(LINK_Z), 0x10, "Already-airborne Cape jump must not be stomped by BankThrow")
+        self.assertEqual(h.get(LINK_Z_VEL), 0x04)
+
+        # Roc's Cape takeoff frame 1-2 ($24 == $02 < 6) with $4D == $02 and/or $5D == $02: MUST NOT stomp $46/$29/$24!
+        for case_name, st5d, st4d in (("cape_both", 0x02, 0x02), ("recoil_4d_only", 0x00, 0x02), ("recoil_5d_only", 0x02, 0x00)):
+            with self.subTest(takeoff_guard=case_name):
+                self._pin_manta(h, 1, 0x0C80, 0x1278)
+                self._put16(h, tcm.LINK_X, 0x0C78)
+                self._put16(h, tcm.LINK_Y, 0x126C)
+                h.put(LINK_Z, 0x02)
+                h.put(LINK_Z_VEL, 0x24)
+                h.put(LINK_JUMP_TMR, 0x20)
+                h.put(tcm.LINK_STATE, st5d)
+                h.put(LINK_RECOIL_STATE, st4d)
+                h.put(tcm.MANTA_RIDE_STATE, 2)
+                h.put(D8R5_BANK_THROW, 0x12)
+                self._tick(h, 1)
+                self.assertEqual(h.get(LINK_JUMP_TMR), 0x20, f"{case_name}: BankThrow must not overwrite $46=$20")
+                self.assertEqual(h.get(LINK_Z_VEL), 0x24, f"{case_name}: BankThrow must not overwrite $29=$24")
+                self.assertEqual(h.get(LINK_Z), 0x02, f"{case_name}: BankThrow must not overwrite takeoff $24=$02")
+
+        # (d) Pit-fall ($5B >= 2) clears stale !D8R5_BankSlide & !D8R5_BankThrow so post-respawn frame is clean
+        h.put(LINK_FALL_STATE, 0x02)
+        h.put(MANTA_FELL_FLAG, 0x00)
+        h.put(tcm.MANTA_AIR_FROM, 0x02)
+        h.put(D8R5_BANK_SLIDE, 0x1E)
+        h.put(D8R5_BANK_THROW, 0x12)
+        self._tick(h, 1)
+        self.assertEqual(h.get(MANTA_FELL_FLAG), 0x01, "Pit fall must latch Manta_FellFlag")
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0x00, "Pit fall must clear Manta_AirFrom")
+        self.assertEqual(h.get(D8R5_BANK_SLIDE), 0x00, "Pit fall ($5B>=2) must clear stale !D8R5_BankSlide")
+        self.assertEqual(h.get(D8R5_BANK_THROW), 0x00, "Pit fall ($5B>=2) must clear stale !D8R5_BankThrow")
+
+    # ------------------------------------------------------------------
+    # 7. CPU fast-exits & frame-splitting keep active gameplay 60 Hz
+    # ------------------------------------------------------------------
+    def test_cpu_fast_exits_and_frame_split_preserve_60hz_gameplay(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Active wing-draft boosts Roc's Cape on BOTH even and odd frames (60 Hz)
+        for f in (0x02, 0x03):
+            h.put(tcm.MANTA_DRAFT_TMR + 0, 30)
+            self._put16(h, tcm.MANTA_DRAFT_X + 0, self._get16(h, tcm.LINK_X) + 8)
+            self._put16(h, tcm.MANTA_DRAFT_Y + 0, self._get16(h, tcm.LINK_Y) + 12)
+            h.put(self.labels["Test_RocsCapeBoostCount"], 0)
+            self._tick(h, 1, frame=f)
+            self.assertEqual(
+                h.get(self.labels["Test_RocsCapeBoostCount"]), 1,
+                f"Active wing draft must boost Roc's Cape on frame {f:#x} (60 Hz)",
+            )
+
+        # Active Gust Jar inhale pulls puff on BOTH even and odd frames (60 Hz)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x01)
+        h.put(tcm.MANTA_PUFF_MODE + 0, 1)
+        lx, ly = self._get16(h, tcm.LINK_X), self._get16(h, tcm.LINK_Y)
+        self._put16(h, tcm.MANTA_PUFF_X + 0, lx + 48)
+        self._put16(h, tcm.MANTA_PUFF_Y + 0, ly + 12)
+        h.put(tcm.GUST_JAR_STATE, 1)
+        for f in (0x04, 0x05):
+            before_px = self._get16(h, tcm.MANTA_PUFF_X + 0)
+            self._tick(h, 1, frame=f)
+            after_px = self._get16(h, tcm.MANTA_PUFF_X + 0)
+            self.assertEqual(before_px - after_px, 4, f"Active Gust Jar must pull puff 4 px/f on frame {f:#x}")
+
+        # Releasing Gust Jar (GustState=0) resets PuffMode 1 -> 0 cleanly on even frame
+        h.put(tcm.GUST_JAR_STATE, 0)
+        self._tick(h, 1, frame=0x06)
+        self.assertEqual(h.get(tcm.MANTA_PUFF_MODE + 0), 0, "Idle Gust release sweep must restore PuffMode = 0 on even frame")
+
+
+if __name__ == "__main__":
+    unittest.main()

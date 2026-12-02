@@ -583,6 +583,10 @@
       "source_set": "shared",
       "path": "Sprites/Bosses/d8_boss_storm.asm"
     },
+    "shared:Sprites/Bosses/d8_boss_bank7a.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/d8_boss_bank7a.asm"
+    },
     "shared:Sprites/Bosses/d8_boss_ground.asm": {
       "source_set": "shared",
       "path": "Sprites/Bosses/d8_boss_ground.asm"
@@ -4630,7 +4634,7 @@
       "owner": "Wardrobe Slot 06 (CLASSIC ZELDA) 4BPP sheet + 3x32 B SP-7 mail palettes ($7A8000-$7AF05F)",
       "space": "snes_rom",
       "base": 8028160,
-      "size": 32768,
+      "size": 28768,
       "status": "shared",
       "condition": {
         "DISABLE_MENU": 0
@@ -5853,6 +5857,29 @@
       ]
     },
     {
+      "id": "d8_boss_bank7a_tail",
+      "owner": "Twin Cloud Mantas Round-5 AI, Solo Aggro spacing, CGRAM cache, Cloud Pad/glide & Gale bank helpers ($7AF060-$7AFFFF, wardrobe bank tail)",
+      "space": "snes_rom",
+      "base": 8056928,
+      "size": 4000,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only code in the unused tail of wardrobe Bank $7A after its sheet + mail palettes ($7AF000..$7AF05F).",
+      "reset": "Bounded by assert pc() <= $7B0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/d8_boss_bank7a.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $7AF060 ; @manifest-org-bank=$7A",
+        "Manta_AggroStanceStep_Long:"
+      ]
+    },
+    {
       "id": "d8_boss_ground_bank77_tail",
       "owner": "Twin Cloud Mantas ground rule + Sanctuary Cloud finale ($77F060-$77FFFF, wardrobe bank tail)",
       "space": "snes_rom",
@@ -6191,21 +6218,22 @@
     },
     {
       "id": "twin_cloud_mantas_wram_7ed400",
-      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4FC)",
+      "owner": "Twin Cloud Mantas ($C3, Room $0096) Runtime WRAM ($7ED400-$7ED4FF)",
       "space": "wram",
       "base": 8311808,
-      "size": 253,
+      "size": 256,
       "status": "shared",
       "condition": {
         "DISABLE_SPRITES": 0
       },
-      "lifetime": "Volatile 253-byte WRAM block inside UNUSED_7EC900 strictly after MirrorLight_HdmaTableEnd ($7ED400) and strictly below $7EE000.",
-      "reset": "Zero-initialized by Manta_InitArenaAndTwins on Room $0096 boss prep ($7ED400-$7ED47F); storm-strike bytes $7ED4AE-$7ED4B4 and Manta_Breather ($7ED4FC) by Manta_FxCombat_Long on the first combat frame.",
+      "lifetime": "Volatile 256-byte WRAM block inside UNUSED_7EC900 strictly after MirrorLight_HdmaTableEnd ($7ED400) and strictly below LooseRubble_VisitMask ($7ED500).",
+      "reset": "Zero-initialized by Manta_InitArenaAndTwins on Room $0096 boss prep ($7ED400-$7ED47F) and by Manta_PatternsReset_Long on first combat frame ($7ED4D8-$7ED4FF including Manta_Breather, Manta_BankSlide, Manta_BankThrow, Manta_AggroSep).",
       "save": "Volatile WRAM; blowout completion persists in SkyQuestFlags ($7EF484) and boss defeat in room flags.",
       "provenance": [
         "shared:Core/symbols.asm",
         "shared:Sprites/Bosses/d8_boss.asm",
-        "shared:Sprites/Bosses/d8_boss_draw.asm"
+        "shared:Sprites/Bosses/d8_boss_draw.asm",
+        "shared:Sprites/Bosses/d8_boss_bank7a.asm"
       ],
       "aliases": [
         "Manta_OriginY            = $7ED402",
@@ -6217,11 +6245,14 @@
         "Manta_OrbState           = $7ED43E",
         "Manta_DebrisVY           = $7ED474",
         "Manta_GroundBlk          = $7ED4A6",
-        "Manta_IslandY            = $7ED4AC"
+        "Manta_IslandY            = $7ED4AC",
+        "Manta_BankSlide          = $7ED4FD",
+        "Manta_BankThrow          = $7ED4FE",
+        "Manta_AggroSep           = $7ED4FF"
       ],
       "anchors": [
         "Manta_OriginX            = $7ED400",
-        "TwinMantas_WramEnd       = $7ED4FC"
+        "TwinMantas_WramEnd       = $7ED500"
       ],
       "binding": {
         "source": "shared:Core/symbols.asm",
