@@ -1511,7 +1511,7 @@ def run_act1_walkup(ctx: ShowcaseContext) -> dict[str, Any]:
         s_now = ctx.s.last
         if s_now["room"] == 0x0096:
             break
-        btn = "" if s_now["pit"] >= 3 else _diag_toward(s_now["lx"], s_now["ly"], 122, 134, diag_thresh=4)
+        btn = "" if s_now["pit"] >= 3 else _diag_toward(s_now["lx"], s_now["ly"], 120, 118, diag_thresh=4)
         ctx.step(btn, 4, step_size=2)
         if ctx.s.last["room"] == 0x0096:
             break
@@ -1523,7 +1523,7 @@ def run_act1_walkup(ctx: ShowcaseContext) -> dict[str, Any]:
         s_now = ctx.s.last
         if s_now["room"] == 0x0096:
             break
-        btn = "" if s_now["pit"] >= 2 else _diag_toward(s_now["lx"], s_now["ly"], 122, 134, diag_thresh=4)
+        btn = "" if s_now["pit"] >= 2 else _diag_toward(s_now["lx"], s_now["ly"], 120, 118, diag_thresh=4)
         ctx.step(btn, 4, step_size=4)
     sd_runner.require(
         ctx.s.last["room"] == 0x0096,
