@@ -55,16 +55,11 @@ Manta_EclPickMode_Long:
   LDA.b #$01 : STA.l Manta_EclMode
   .sweep
   JSR .dx
-  LDA.b $05 : BMI .left_of_her
-    LDA.b #$01 : STA.l Manta_EclDir
-    REP #$20
-    LDA.b $22 : SEC : SBC.w #72        ; centre - 80
-    BRA .start
-  .left_of_her
-    LDA.b #$FF : STA.l Manta_EclDir
-    REP #$20
-    LDA.b $22 : CLC : ADC.w #88        ; centre + 80
-  .start
+  LDA.b $05 : BPL + : LDA.b #$FF : BRA ++ : + : LDA.b #$01 : ++
+  STA.l Manta_EclDir
+  REP #$20
+  BPL + : LDA.w #88 : BRA ++ : + : LDA.w #-72 : ++ ; left_of_her: +88, right: -72
+  CLC : ADC.b $22
   STA.l Manta_EclStart : STA.l Manta_EclX
   SEP #$20
   RTL
@@ -102,8 +97,27 @@ Manta_LightAxisDelta:
   LDA.b $22 : CLC : ADC.w #$0008
   ++
   SEC : SBC.l Manta_EclX
+  JMP Manta_StormAbs16
+}
+; M=16 in/out: A = |A|.
+Manta_StormAbs16:
+{
   BPL + : EOR.w #$FFFF : INC A : +
   RTS
+}
+; M=16 in/out: sign-extend low byte of A to 16-bit.
+Manta_StormSext8:
+{
+  AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
+  RTS
+}
+; M=8 in/out: Carry SET if Link is grounded (not falling $5B<2 and not airborne $24<6 or $24<0).
+Manta_LinkOnGround:
+{
+  LDA.b $5B : CMP.b #$02 : BCS .no
+  LDA.b $24 : BMI .yes : CMP.b #$06 : BCS .no
+  .yes : SEC : RTS
+  .no  : CLC : RTS
 }
 
 ; Tell and beam frames (Manta_EclTmr in the tell or beam range). M=8.
@@ -162,21 +176,18 @@ Manta_EclMove_Long:
   ; The beam crosses 3 px/f from where the hold left it; a Mirror Shield that
   ; absorbed it last frame holds it in place (Manta_LightHit).
   LDA.l Manta_ShieldCue : AND.b #!Cue_Held : BNE .out
-  LDA.b #$03 : STA.b $04 : STZ.b $05
-  LDA.l Manta_EclDir : BPL +
-    REP #$20 : LDA.w #-3 : STA.b $04 : SEP #$20
-  +
+  LDA.l Manta_EclDir
   REP #$20
-  LDA.l Manta_EclX : CLC : ADC.b $04 : STA.l Manta_EclX
+  BMI + : LDA.w #3 : BRA ++ : + : LDA.w #-3 : ++
+  CLC : ADC.l Manta_EclX : STA.l Manta_EclX
   SEP #$20
   RTL
   .from_start
   STA.b $04 : STZ.b $05
-  LDA.l Manta_EclDir : BPL +
-    REP #$20 : LDA.b $04 : EOR.w #$FFFF : INC A : STA.b $04 : SEP #$20
-  +
+  LDA.l Manta_EclDir
   REP #$20
-  LDA.l Manta_EclStart : CLC : ADC.b $04 : STA.l Manta_EclX
+  BPL + : LDA.b $04 : EOR.w #$FFFF : INC A : BRA ++ : + : LDA.b $04 : ++
+  CLC : ADC.l Manta_EclStart : STA.l Manta_EclX
   SEP #$20
   RTL
 }
@@ -248,8 +259,7 @@ Manta_EclipseCore:
   JSL BossFx_ColumnStart|$800000
   PLY
   BCC .wait                            ; ch5/window 2 busy: no eclipse this time
-  LDA.b #$00 : LDY.b #224
-  JSL BossFx_ColumnSpan|$800000
+  JSR Manta_EclFullSpan
   LDA.b #$00 : TAY
   JSL BossFx_ColumnSet|$800000         ; hidden until the tell
   PHX
@@ -272,14 +282,7 @@ Manta_EclipseCore:
   JSL Manta_EclPickMode_Long           ; tracking / sweeping beam, in turn
   LDA.b #$00 : STA.l Manta_EclFlags : STA.l Manta_ShieldAbs : STA.l Manta_ShieldCue
   LDA.b #!Ecl_Total : STA.l Manta_EclTmr
-  PHY
-  LDA.b #Manta_EclipseSky>>0  : STA.b $00
-  LDA.b #Manta_EclipseSky>>8  : STA.b $01
-  LDA.b #Manta_EclipseSky>>16 : STA.b $02
-  LDA.b #$01 : STA.b $03
-  LDA.b #!Manta_SkyCgram : LDY.b #$03
-  JSL BossFx_PalSeek|$800000
-  PLY
+  LDA.b #$01 : LDY.b #$00 : JSR Manta_EclSeekSky
   LDA.b #$27 : STA.w $012F             ; SFX3.27 Agahnim charge
   RTS
 
@@ -287,27 +290,22 @@ Manta_EclipseCore:
   DEC A : STA.l Manta_EclTmr : BNE + : BRL .end : +
   CMP.b #!Ecl_Tell+1 : BCC + : RTS : +
   CMP.b #!Ecl_Fade+1 : BCS + : BRL .fade : +
-  ; The caster went down mid-cast: the light fades.
-  PHX
-  LDA.l Manta_LightCaster : TAX
-  LDA.l Manta_HP, X
-  PLX
-  CMP.b #$00 : BNE +
+  ; The caster died, staggered, or took a hit mid-cast: fade the light immediately.
+  JSL Manta_EclCasterBad_Long|$800000 : BCC +
     LDA.b #!Ecl_Fade : STA.l Manta_EclTmr
     BRL .fade
   +
   JSL Manta_EclMove_Long
-  LDA.b #$00 : LDY.b #224
-  JSL BossFx_ColumnSpan|$800000        ; full height unless absorbed below
+  JSR Manta_EclFullSpan                ; full height unless absorbed below
   LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+1 : BCC .beam
     ; Tell: 2 px gold line, pulsing; steady and bright once it locks.
-    LDA.b #14 : STA.b $00 : LDA.b #11 : STA.b $01 : LDA.b #4 : STA.b $02
-    LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+13 : BCC ++
-    LDA.b $1A : AND.b #$04 : BEQ +
-    ++
-      LDA.b #22 : STA.b $00 : LDA.b #17 : STA.b $01 : LDA.b #7 : STA.b $02
-    +
-    JSL BossFx_ColumnColor|$800000
+    LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam+13 : BCC .tell_hi
+    LDA.b $1A : AND.b #$04 : BNE .tell_hi
+      LDA.b #$00 : BRA .tell_col
+    .tell_hi
+    LDA.b #$03
+    .tell_col
+    JSR Manta_EclColRgb
     LDA.b #$FF : JSR Manta_BandSpan      ; a band's tell line crosses the screen
     LDA.b #$01 : STA.b $06
     JSR Manta_LightArmedCue
@@ -319,11 +317,8 @@ Manta_EclipseCore:
     LDA.b #$10 : STA.l BossKit_Quake
     ; The caster's weak spot flashes as it lands (Manta_CueBlink, bank $76).
   +
-  LDA.b #31 : STA.b $00 : LDA.b #29 : STA.b $01 : LDA.b #18 : STA.b $02
-  LDA.b $1A : AND.b #$02 : BEQ +
-    LDA.b #27 : STA.b $01 : LDA.b #12 : STA.b $02
-  +
-  JSL BossFx_ColumnColor|$800000
+  LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #$09 : BRA ++ : + : LDA.b #$06 : ++
+  JSR Manta_EclColRgb
   ; A band enters from its side, 40 px/f.
   LDA.b #!Ecl_Beam : SEC : SBC.l Manta_EclTmr : INC A
   CMP.b #$07 : BCC + : LDA.b #$06 : +
@@ -342,19 +337,10 @@ Manta_EclipseCore:
 
   .fade
   CMP.b #!Ecl_Fade : BNE +
-    PHY
-    LDA.b #Manta_EclSky>>0  : STA.b $00
-    LDA.b #Manta_EclSky>>8  : STA.b $01
-    LDA.b #Manta_EclSky>>16 : STA.b $02
-    LDA.b #$02 : STA.b $03
-    LDA.b #!Manta_SkyCgram : LDY.b #$03
-    JSL BossFx_PalSeek|$800000
-    PLY
+    LDA.b #$02 : LDY.b #$03 : JSR Manta_EclSeekSky
   +
-  LDA.b #$00 : LDY.b #224
-  JSL BossFx_ColumnSpan|$800000
-  LDA.b #24 : STA.b $00 : LDA.b #20 : STA.b $01 : LDA.b #10 : STA.b $02
-  JSL BossFx_ColumnColor|$800000
+  JSR Manta_EclFullSpan
+  LDA.b #$0C : JSR Manta_EclColRgb
   LDA.b #$FF : JSR Manta_BandSpan
   LDA.l Manta_EclTmr : LSR #2 : CMP.b #10 : BCC + : LDA.b #10 : +
   STA.b $06
@@ -367,6 +353,46 @@ Manta_EclipseCore:
   LDA.b #$00 : JSL Manta_SetBreather_Long|$800000
   LDA.b $1A : AND.b #$3F : CLC : ADC.b #180 : STA.l Manta_EclCool
   RTS
+}
+
+Manta_EclFullSpan:
+  LDA.b #$00 : LDY.b #224
+  JSL BossFx_ColumnSpan|$800000
+  RTS
+
+; A = RGB table offset (0, 3, 6, 9, 12). M=8 X=8; X/Y kept.
+Manta_EclColRgb:
+{
+  PHX
+  TAX
+  LDA.l .rgb+0, X : STA.b $00
+  LDA.l .rgb+1, X : STA.b $01
+  LDA.l .rgb+2, X : STA.b $02
+  PLX
+  JSL BossFx_ColumnColor|$800000
+  RTS
+  .rgb
+  db 14, 11,  4 ; +0  dim tell
+  db 22, 17,  7 ; +3  bright tell
+  db 31, 29, 18 ; +6  beam A
+  db 31, 27, 12 ; +9  beam B
+  db 24, 20, 10 ; +12 fade
+}
+
+; A = step, Y = 0 (Manta_EclipseSky) or 3 (Manta_EclSky). M=8 X=8; X/Y kept.
+Manta_EclSeekSky:
+{
+  STA.b $03
+  PHY : PHX
+  TYX
+  LDA.l .ptrs+0, X : STA.b $00
+  LDA.l .ptrs+1, X : STA.b $01
+  LDA.l .ptrs+2, X : STA.b $02
+  LDA.b #!Manta_SkyCgram : LDY.b #$03
+  JSL BossFx_PalSeek|$800000
+  PLX : PLY
+  RTS
+  .ptrs : dl Manta_EclipseSky, Manta_EclSky
 }
 
 ; Y = half width. Puts the column at Manta_EclX on screen (hidden off screen);
@@ -467,8 +493,7 @@ Manta_PickCaster:
 ; facing up (the column), not swinging, no Gust Jar. M=8.
 Manta_ShieldReady:
 {
-  LDA.b $5B : CMP.b #$02 : BCS .no     ; falling
-  LDA.b $24 : BMI + : CMP.b #$06 : BCS .no : + ; airborne
+  JSR Manta_LinkOnGround : BCC .no
   LDA.l $7EF35A : CMP.b #$03 : BNE .no
   JSR Manta_LightFacing : CMP.b $2F : BNE .no ; facing the light (column up, band its side)
   LDA.b $3C : ORA.b $4B : ORA.b $4D : BNE .no
@@ -502,8 +527,7 @@ Manta_LightArmedCue:
 ; the light. Absorb (the column stops at his shield) or burn. X = boss slot.
 Manta_LightHit:
 {
-  LDA.b $5B : CMP.b #$02 : BCC + : RTS : + ; falling
-  LDA.b $24 : BMI + : CMP.b #$06 : BCC + : RTS : + ; airborne (Cape jump/glide)
+  JSR Manta_LinkOnGround : BCS + : RTS : +
   LDA.b $06 : CLC : ADC.b #!Manta_Slack : STA.b $00 : STZ.b $01
   REP #$20
   JSR Manta_LightAxisDelta
@@ -550,7 +574,7 @@ Manta_LightCut:
   LDA.l Manta_EclMode : CMP.b #$02 : BCS .cut_band
   ; The light stops at the shield: lit rows 0 .. his shield (screen Y + 4).
   REP #$20
-  LDA.b $24 : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+  LDA.b $24 : JSR Manta_StormSext8
   STA.b $00
   LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $00 : CLC : ADC.w #$0004
   BPL + : LDA.w #$0000 : +
@@ -642,11 +666,11 @@ Manta_ShieldFire:
   LDA.b #$03 : STA.l Manta_OrbState, X
   LDA.b $2F : AND.b #$06 : LSR A : TAY ; 0 up, 1 down, 2 left, 3 right
   TAX
-  LDA.l Manta_LightBoltVX, X : STA.b $00
-  LDA.l Manta_LightBoltVY, X : STA.b $01
+  LDA.l Manta_LightBoltVX, X : PHA
+  LDA.l Manta_LightBoltVY, X
   LDX.b $0E
-  LDA.b $00 : STA.l Manta_OrbVX, X
-  LDA.b $01 : STA.l Manta_OrbVY, X
+  STA.l Manta_OrbVY, X
+  PLA : STA.l Manta_OrbVX, X
   LDA.b #$FF : STA.l Manta_OrbOwner, X ; default: straight off (a miss)
   TXA : ASL A : TAX
   REP #$20
@@ -694,7 +718,7 @@ Manta_InFacingCone:
     STA.b $04
     LDA.b $02
   .perp
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_StormAbs16
   STA.b $06
   ; HIGH Mother hovers ~62 px above the drifting pad while staying inside
   ; [80..176] (min |dx| = 48 px at arena centre); widen horizontal cone to
@@ -735,26 +759,24 @@ Manta_LightBoltStep_Long:
   LDA.l Manta_X, X : STA.b $00
   LDA.l Manta_Y, X : STA.b $02
   LDA.b $08 : AND.w #$00FF : ASL A : TAX
-  LDA.b $00 : SEC : SBC.l Manta_OrbX, X : STA.b $00
-  LDA.b $02 : SEC : SBC.l Manta_OrbY, X : STA.b $02
+  LDA.b $00 : SEC : SBC.l Manta_OrbX, X : JSR .clamp : STA.b $00
+  LDA.b $02 : SEC : SBC.l Manta_OrbY, X : JSR .clamp : STA.b $02
   SEP #$20
   LDX.b $08
-  LDA.b $00 : XBA : LDA.b $01 : XBA : JSR .clamp : STA.l Manta_OrbVX, X
-  LDA.b $02 : XBA : LDA.b $03 : XBA : JSR .clamp : STA.l Manta_OrbVY, X
+  LDA.b $00 : STA.l Manta_OrbVX, X
+  LDA.b $02 : STA.l Manta_OrbVY, X
   .move
   LDX.b $08
   LDA.l Manta_OrbVX, X : STA.b $00
   LDA.l Manta_OrbVY, X : STA.b $02
   TXA : ASL A : TAX
   REP #$20
-  LDA.b $00 : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-  CLC : ADC.l Manta_OrbX, X : STA.l Manta_OrbX, X
+  LDA.b $00 : JSR Manta_StormSext8
+  CLC : ADC.l Manta_OrbX, X : STA.l Manta_OrbX, X : STA.b $00
   SEC : SBC.l Manta_OriginX : CMP.w #504 : BCS .kill
-  LDA.b $02 : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-  CLC : ADC.l Manta_OrbY, X : STA.l Manta_OrbY, X
+  LDA.b $02 : JSR Manta_StormSext8
+  CLC : ADC.l Manta_OrbY, X : STA.l Manta_OrbY, X : STA.b $02
   SEC : SBC.l Manta_OriginY : CMP.w #504 : BCS .kill
-  LDA.l Manta_OrbX, X : STA.b $00
-  LDA.l Manta_OrbY, X : STA.b $02
   SEP #$20
   ; Hit: its target's body, never the Manta Link stands on.
   LDX.b $08
@@ -783,16 +805,13 @@ Manta_LightBoltStep_Long:
   LDA.b #$00 : STA.l Manta_OrbState, X
   BRA .out
 
-  ; A (16-bit via XBA pair) = signed delta: clamp to +-7. M=8 in/out.
+  ; M=16 in/out: signed 16-bit delta -> clamped to +-7.
   .clamp
-  REP #$20
-  CMP.w #$8000 : BCS .cneg
+  BMI .cneg
     CMP.w #!LightBolt_V+1 : BCC + : LDA.w #!LightBolt_V : +
-    SEP #$20
     RTS
   .cneg
     CMP.w #-!LightBolt_V : BCS + : LDA.w #-!LightBolt_V : +
-    SEP #$20
     RTS
 }
 
@@ -870,10 +889,7 @@ Manta_CastBias_Long:
   .set
   STA.b $00
   CPX.b #$00 : BEQ .mother_col
-  SEC : SBC.l Manta_OriginX : CMP.w #24 : BCC .flip
-  CMP.w #233 : BCC .out16
-  .flip
-  LDA.b $0A : ASL A : SEC : SBC.b $00 : STA.b $00 ; the mirror side of Link
+  JSL Manta_ClampGaleX_Long|$800000    ; mirror & strictly clamp Gale inside [34..222]
   .out16
   SEP #$20
   .out
@@ -891,7 +907,9 @@ Manta_CastBias_Long:
     LDA.b $0A : CLC : ADC.w #32 : CMP.b $00 : BCC .band_chk : BEQ .band_chk
     STA.b $00
   .band_chk
-  CPX.b #$00 : BNE .out16
+  CPX.b #$00 : BEQ .band_m
+    LDA.b $00 : JSL Manta_ClampGaleX_Long|$800000 : BRA .out16
+  .band_m
   LDA.b $00 : BRA .mother_clamp
 
   .mother_col
@@ -919,7 +937,7 @@ Manta_CastBias_Long:
 ; The Gale rolls belly-up (its core faces the sky) while it casts or is the
 ; held light's target, then rolls back. Manta_GaleFlip: bit 7 = belly-up,
 ; bits 0-6 = roll frames left (bank pose, no footing). M=8; X kept.
-!Gale_RollF = 2                        ; bank-pose frames before the flip
+!Gale_RollF = 10                       ; 10f (167ms) readable bank-pose barrel roll before flip
 Manta_GaleFlipTick:
 {
   LDA.l Manta_HP+1 : BNE +
@@ -996,7 +1014,7 @@ Manta_MotherBank_Long:
   LDA.l Manta_X+0 : PHA : SEC : SBC.l Manta_BankPrevX
   STA.b $00 : PLA : STA.l Manta_BankPrevX
   LDA.b $00
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_StormAbs16
   ASL A : CMP.w #$0005 : BCC + : LDA.w #$0004 : +
   SEP #$20
   BRA .set
@@ -1031,10 +1049,9 @@ Manta_DrawShieldCue:
   LDA.l Manta_ShieldCueDX, X : STA.b $04 : STZ.b $05
   LDA.l Manta_ShieldCueDY, X : STA.b $06 : STZ.b $07
   REP #$20
-  LDA.b $24 : AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
-  STA.b $0A
-  LDA.b $06 : EOR.w #$0080 : SEC : SBC.w #$0080 : CLC : ADC.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $0A : STA.b $06
-  LDA.b $04 : EOR.w #$0080 : SEC : SBC.w #$0080 : CLC : ADC.b $22 : SEC : SBC.b $E2 : STA.b $04
+  LDA.b $24 : JSR Manta_StormSext8 : STA.b $0A
+  LDA.b $06 : JSR Manta_StormSext8 : CLC : ADC.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $0A : STA.b $06
+  LDA.b $04 : JSR Manta_StormSext8 : CLC : ADC.b $22 : SEC : SBC.b $E2 : STA.b $04
   SEP #$20
   LDA.b #!MTile_ShieldSpark : STA.b $08
   LDA.b $1A : AND.b #$08 : ASL #3 : ORA.b #!MProp_Strike|$10 : STA.b $0C ; H-flip twinkle
@@ -1056,7 +1073,7 @@ Manta_ShieldCueDY: db -4, 14,  8,  8
 Manta_PadStand_Long:
 {
   REP #$20
-  LDA.b $00 : SEC : SBC.l Manta_CloudPadX : BPL + : EOR.w #$FFFF : INC A : +
+  LDA.b $00 : SEC : SBC.l Manta_CloudPadX : JSR Manta_StormAbs16
   CMP.w #!Pad_HalfW+1 : BCS .off
   LDA.b $02 : CLC : ADC.w #!Pad_TopY : SEC : SBC.l Manta_CloudPadY
   CMP.w #!Pad_TopY+1 : BCS .off
@@ -1081,7 +1098,7 @@ Manta_PadAirBoost_Long:
 {
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_CloudPadX
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_StormAbs16
   CMP.w #!Pad_HalfW+1 : BCS .out
   LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY : SEC : SBC.l Manta_CloudPadY
   CMP.w #!Pad_TopY+1 : BCS .out
@@ -1111,10 +1128,10 @@ Manta_PadAirBoost_Long:
 ; no beam or dive pass live.
 ; ---------------------------------------------------------
 
-!Bolt_Total  = 44
-!BoltL_Total = 60
+!Bolt_Total  = 52
+!BoltL_Total = 68
 !Bolt_Strike = 8
-!Bolt_Steady = 20
+!Bolt_Steady = 24
 !Bolt_Gap    = 28
 
 ; M=8 X=8, X = boss slot, DBR = the boss bank. From Manta_FxCombat_Long.
@@ -1227,15 +1244,14 @@ Manta_BoltCenterK:
 ; Y = marker, X = boss slot. M=8.
 Manta_BoltHitsLink:
 {
-  LDA.b $5B : CMP.b #$02 : BCS .miss    ; already falling
-  LDA.b $24 : BMI + : CMP.b #$06 : BCS .miss : + ; airborne (Cape jump/glide)
+  JSR Manta_LinkOnGround : BCC .miss
   JSR Manta_BoltCenterK
   REP #$20
   LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.b $00
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_StormAbs16
   CMP.w #!Manta_BoltR+!Manta_Slack : BCS .miss16
   LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02
-  BPL + : EOR.w #$FFFF : INC A : +
+  JSR Manta_StormAbs16
   CMP.w #!Manta_BoltR+!Manta_Slack : BCS .miss16
   SEP #$20
   LDA.b #$04 : STA.w SprBump, X         ; bump class 4: one heart (as the orbs)
@@ -1321,21 +1337,17 @@ Manta_DrawBoltK:
   .reticle
   ; Corner offset d = 8 + (frames to strike) / 2; four 8x8 corner brackets
   ; (one L tile, flipped per corner) close in on the ring.
-  LDA.b $0E : LSR A : CLC : ADC.b #$08 : STA.b $0A
+  LDA.b $0E : LSR A : CLC : ADC.b #$08
+  REP #$20
+  AND.w #$00FF : STA.b $0E
+  LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0004 : STA.b $00
+  LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0004 : STA.b $02
+  SEP #$20
   LDX.b #$03
   .corner
     REP #$20
-    LDA.b $00 : SEC : SBC.b $E2 : SEC : SBC.w #$0004 : STA.b $04
-    LDA.b $02 : SEC : SBC.b $E8 : SEC : SBC.w #$0004 : STA.b $06
-    LDA.b $0A : AND.w #$00FF : STA.b $0E
-    TXA : AND.w #$0001 : BNE +
-      LDA.b $04 : SEC : SBC.b $0E : BRA ++
-    + : LDA.b $04 : CLC : ADC.b $0E
-    ++ : STA.b $04
-    TXA : AND.w #$0002 : BNE +
-      LDA.b $06 : SEC : SBC.b $0E : BRA ++
-    + : LDA.b $06 : CLC : ADC.b $0E
-    ++ : STA.b $06
+    TXA : AND.w #$0001 : BNE + : LDA.b $00 : SEC : SBC.b $0E : BRA ++ : + : LDA.b $00 : CLC : ADC.b $0E : ++ : STA.b $04
+    TXA : AND.w #$0002 : BNE + : LDA.b $02 : SEC : SBC.b $0E : BRA ++ : + : LDA.b $02 : CLC : ADC.b $0E : ++ : STA.b $06
     SEP #$20
     LDA.b #!MTile_StrikeCorner : STA.b $08
     LDA.l Manta_BoltCornerFlip, X : ORA.b #!MProp_Strike : STA.b $0C
@@ -1356,3 +1368,39 @@ Manta_BoltEmit:
 Manta_BoltEmitSized:
   JSL Manta_EmitOamSized_Long|$800000
   RTS
+
+; Vanilla Explode_VerifyPrizing .not_agahnim heart container, spawned at Link (moved from Bank $77).
+Manta_SpawnHeartOnLink:
+{
+  LDA.b $22 : STA.w SprX, X
+  LDA.b $23 : STA.w SprXH, X
+  LDA.b $20 : STA.w SprY, X
+  LDA.b $21 : STA.w SprYH, X
+  LDA.b #$EA
+  LDY.b #$0E
+  JSL Sprite_SpawnDynamically_slot_limited : BMI .fail
+  JSL Sprite_SetSpawnedCoordinates
+  LDA.b #$20 : STA.w $0F80, Y
+  LDA.b $EE : STA.w $0F20, Y
+  LDA.b #$02
+  CPY.b #$09 : BEQ +
+    LDA.b #$06
+  +
+  STA.w $0D90, Y
+  LDA.b $02 : CLC : ADC.b #$03 : STA.w $0D00, Y
+  LDA.b $03 : ADC.b #$00 : STA.w $0D20, Y
+  .fail
+  RTL
+}
+
+; BG2 Row 5 HIGH crimson-ember flare (exact BGR555 match to approved Sheet 1 Option A).
+; Indices 13..15 keep cool underside clouds; index 12 shifts eye iris to molten gold.
+Manta_HighPal:
+  dw $0000, $0825, $0C4C, $082F, $0C55, $109B, $193E, $21FF
+  dw $119C, $125F, $233F, $67FF, $1BBF, $59EB, $7F77, $7FFF
+
+; BG2 Row 5 damage/finale hit-flash (blazing solar-white/amber on body & eye [1..12];
+; indices [13..15] keep cool underside clouds crisp). Index 4 ($5BFF) distinct for self-heal.
+Manta_FlashPal:
+  dw $0000, $1D5F, $2E3F, $3EFF, $5BFF, $6BFF, $77FF, $7FFF
+  dw $6BFF, $77FF, $7FFF, $7FFF, $7FFF, $622B, $7F97, $7FFF
