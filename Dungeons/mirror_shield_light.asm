@@ -46,7 +46,7 @@ if not(defined("MIRROR_SHIELD_LIGHT_WRAM_DEFINED"))
   MirrorLight_HitKind         = $7ECFD7 ; 1B: 0=none, 1=wall, 2=receptor
   MirrorLight_Charge          = $7ECFD8 ; 1B: receptor charge frames (0..24)
   MirrorLight_SolvedMask      = $7ECFD9 ; 1B: cached solved mask synced with $7EF000,X / OOSR2
-  MirrorLight_NmiStage        = $7ECFDA ; 1B: 0=idle, 1=tiles, 2..5=clear, 6..7=shaft, 8=restore OBJ, $80=live
+  MirrorLight_NmiStage        = $7ECFDA ; 1B: 0=idle, 1=tiles, 2..7/9..$12=16x512B BG1 quarter-quads, 8=restore OBJ, $80=live
   MirrorLight_PalLoaded       = $7ECFDB ; 1B: 1 when BG Pal 7 LOW C4..C6 synced
   MirrorLight_HdmaActive      = $7ECFDC ; 1B: 1 while Case-2 HDMA Ch4 ($10) is armed
   MirrorLight_RoomIdx         = $7ECFDD ; 1B: matched MirrorLight_RoomTable index ($FF=none)
@@ -534,6 +534,8 @@ MirrorLight_PopulateBg1Buffer:
 
 ; Enforce Case-1 S-PPU2 registers (TM=$16, TS=$01, CGWSEL=$02, CGADSUB=$22, COLDATA=$0000)
 ; and lock BG1 scroll 1:1 to BG2 ($0414=$06) unless Lens of Truth, Tempest Harp, or Lamp owns PPU.
+; Keeps BG1 off Subscreen (TS=$00, CGADSUB=$20) while NmiStage != $80 so stale incoming-room
+; BG1 VRAM tiles never flash solid white on room entry before all 16 quarter-quadrants stream!
 ; In/Out: M8/X8 or X16 preserved, DBR=$7E.
 MirrorLight_EnforceCase1Ppu:
 {
@@ -546,17 +548,24 @@ MirrorLight_EnforceCase1Ppu:
   endif
   LDA.w $0458 : BNE .skip
     LDA.b #$06 : STA.w $0414    ; promote layer mode -> 6 so camera syncs BG1=BG2
-    LDA.b #$16 : STA.b $1C      ; TM = BG2 | BG3 | OBJ (BG1 off Main)
-    LDA.b #$01 : STA.b $1D      ; TS = BG1 ONLY on Subscreen
-    LDA.b #$02 : STA.b $99      ; CGWSEL = Subscreen color math, no clip/prevent
-    LDA.b #$22 : STA.b $9A      ; CGADSUB = Add Backdrop | BG2 (OBJ=0, BG3=0, No-Half)
-    LDA.b #$20 : STA.b $9C      ; COLDATA R=0
-    LDA.b #$40 : STA.b $9D      ; COLDATA G=0
-    LDA.b #$80 : STA.b $9E      ; COLDATA B=0 (transparent BG1 $01E9 adds +0!)
     REP #$20
     LDA.b $E2 : STA.b $E0 : STA.w $0120
     LDA.b $E8 : STA.b $E6 : STA.w $0124
     SEP #$20
+    LDA.l MirrorLight_NmiStage : BPL .wait_vram
+      LDA.b #$16 : STA.b $1C    ; TM = BG2 | BG3 | OBJ (BG1 off Main)
+      LDA.b #$01 : STA.b $1D    ; TS = BG1 ONLY on Subscreen
+      LDA.b #$02 : STA.b $99    ; CGWSEL = Subscreen color math, no clip/prevent
+      LDA.b #$22 : STA.b $9A    ; CGADSUB = Add Backdrop | BG2 (OBJ=0, BG3=0, No-Half)
+      LDA.b #$20 : STA.b $9C    ; COLDATA R=0
+      LDA.b #$40 : STA.b $9D    ; COLDATA G=0
+      LDA.b #$80 : STA.b $9E    ; COLDATA B=0 (transparent BG1 $01E9 adds +0!)
+      RTS
+.wait_vram
+    LDA.b #$16 : STA.b $1C
+    STZ.b $1D                   ; keep BG1 off Subscreen until NmiStage == $80
+    LDA.b #$02 : STA.b $99
+    LDA.b #$20 : STA.b $9A      ; backdrop-only math while VRAM clears/streams
 .skip
   RTS
 }
@@ -929,8 +938,8 @@ MirrorLight_FrameTick:
     JSR MirrorLight_PopulateBg1Buffer
     SEP #$10
     JSR MirrorLight_LoadPalette
+    LDA.b #$01 : STA.l MirrorLight_NmiStage ; arm VBlank NMI Stages 1..$12 -> $80
     JSR MirrorLight_EnforceCase1Ppu
-    LDA.b #$01 : STA.l MirrorLight_NmiStage ; arm VBlank NMI Stages 1..7
     BRA .same_room
 
 .chk_mode2_init
@@ -1006,6 +1015,7 @@ MirrorLight_FrameTick:
 .transition_hold
   LDA.b #$00 : STA.l MirrorLight_Active
   LDA.b $11
+  CMP.b #$01 : BEQ .done        ; intra-room scroll stays in same room (no re-upload!)
   CMP.b #$05 : BEQ .done
   CMP.b #$16 : BEQ .done
     LDA.b #$FF : STA.l MirrorLight_RoomLo : STA.l MirrorLight_RoomHi
@@ -1037,9 +1047,9 @@ MirrorLight_FrameTick:
 ; Stage 1: Upload 128 B OBJ ($FA..$FD -> $4FA0) + 32 B sparkle ($DF -> $4DF0) cleanly
 ;          outside $7EBD40 (GFX_ITEMGET), plus 320 B BG1 skylight tiles ($3320/$3390/$33D0)
 ;          when Mode == 1.
-; Stage 2..5: DMA0 clears BG1 VRAM quadrants $1000/$1400/$1800/$1C00 to blank $01E9.
-; Stage 6..7: Quadrant-safe non-blank horizontal span streamer from $7E4000 -> VRAM
-;             for rows quad_top..+15 (Stage 6) and quad_top+16..+31 (Stage 7).
+; Stages 2..7, 9..$12: Direct 8-row x 64 B (= 512 B, ~4.8 scanlines, ZERO scan, 0 overrun!)
+;          DMA0 stream from $7E4000..$7E5FFF -> BG1 VRAM $1000..$1FFF (16 quarter-quadrants;
+;          skips stage $08 so $08 stays reserved for vanilla OBJ restore on exit).
 ; Stage 8: Restore exact vanilla 4bpp OBJ bytes ($FA..$FD -> $4FA0, $DF -> $4DF0) on exit.
 MirrorLight_NmiUpload:
 {
@@ -1063,9 +1073,7 @@ MirrorLight_NmiUpload:
   LDA.l MirrorLight_NmiStage
   CMP.b #$01 : BEQ .stage1_tiles
   CMP.b #$08 : BNE + : BRL .stage8_restore_obj : +
-  CMP.b #$06 : BNE + : BRL .stage6_half : +
-  CMP.b #$07 : BNE + : BRL .stage7_half : +
-  BRL .stage2_5_clear
+  BRL .stage_bg1_quarter_quad
 
 .stage1_tiles
   ; Upload custom static OBJ tiles: $FA..$FD (128 B -> $4FA0) and $DF sparkle (32 B -> $4DF0)
@@ -1114,31 +1122,46 @@ MirrorLight_NmiUpload:
   LDA.b #$02 : STA.l MirrorLight_NmiStage
   BRL .restore_dma
 
-.stage2_5_clear
-  SEC : SBC.b #$02
+.stage_bg1_quarter_quad
+  ; Map stage ($02..$07 -> slot 0..5, $09..$12 -> slot 6..15)
+  CMP.b #$02 : BCC .bad_stage
+  CMP.b #$08 : BCC .idx_low
+  CMP.b #$13 : BCS .bad_stage
+    DEC A                       ; $09..$12 -> $08..$11 -> after SBC #$02 becomes 6..15
+.idx_low
+  SEC : SBC.b #$02              ; A = slot 0..15
+  PHA                           ; save slot 0..15
   REP #$20
-  AND.w #$00FF : ASL A : TAX
-  LDA.l MirrorLight_QuadVramBases, X : STA.w $2116
+  AND.w #$00FF : ASL A : TAX    ; X16 = slot * 2
+  LDA.l MirrorLight_QuarterQuadVram, X : TAY ; Y16 = VRAM word base ($1000..$1F00)
+  LDA.l MirrorLight_QuarterQuadWram, X : TAX ; X16 = $7E WRAM byte base ($4000..$5C40)
   SEP #$20
-  LDA.b #$01 : STA.w $4300
-  LDA.b #$18 : STA.w $4301
-  LDA.b #(MirrorLight_BlankQuad>>16) : STA.w $4304
-  LDY.w #MirrorLight_BlankQuad : STY.w $4302
-  LDY.w #$0800 : STY.w $4305
+
+  LDA.b $00 : PHA               ; preserve caller DP $00
+  LDA.b #$01 : STA.w $4300      ; DMA0: 2-reg word write (VMDATAL/H)
+  LDA.b #$18 : STA.w $4301      ; $2118
+  LDA.b #$7E : STA.w $4304      ; bank $7E
+  LDA.b #$08 : STA.b $00        ; 8 rows x 64 B = 512 B (~4.8 scanlines, 0 overrun!)
+.qq_row
+  STY.w $2116
+  STX.w $4302
+  LDA.b #$40 : STA.w $4305
+  STZ.w $4306
   LDA.b #$01 : STA.w $420B
+  REP #$20
+  TXA : CLC : ADC.w #$0080 : TAX
+  TYA : CLC : ADC.w #$0020 : TAY
+  SEP #$20
+  DEC.b $00 : BNE .qq_row
 
-  LDA.l MirrorLight_NmiStage : INC A : STA.l MirrorLight_NmiStage
+  PLA : STA.b $00               ; restore DP $00
+  PLA                           ; restore slot 0..15
+  REP #$20 : AND.w #$00FF : TAX : SEP #$20
+  LDA.l MirrorLight_QuarterQuadNext, X
+  STA.l MirrorLight_NmiStage
   BRL .restore_dma
 
-.stage6_half
-  LDA.l MirrorLight_QuadTop
-  JSR MirrorLight_RunBg1HalfUpload
-  LDA.b #$07 : STA.l MirrorLight_NmiStage
-  BRL .restore_dma
-
-.stage7_half
-  LDA.l MirrorLight_QuadTop : CLC : ADC.b #$10
-  JSR MirrorLight_RunBg1HalfUpload
+.bad_stage
   LDA.b #$80 : STA.l MirrorLight_NmiStage
   BRL .restore_dma
 
@@ -1172,86 +1195,19 @@ MirrorLight_NmiUpload:
   RTL
 }
 
-; Save DP $00..$0B and stream 16 rows (start_row = A .. +15) across West/East VRAM quadrants.
-; In: M8, X16, DBR=$00, A=start_row (0, 16, 32, 48). Out: M8, X16, DBR=$00.
-MirrorLight_RunBg1HalfUpload:
-{
-  PHA
-  REP #$20
-  LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
-  LDA.b $06 : PHA : LDA.b $08 : PHA : LDA.b $0A : PHA
-  SEP #$20
-  LDA 13,S                      ; saved A = start_row (above 6 words = 12 bytes -> offset 13,S)
-  REP #$30
-  AND.w #$00FF : STA.b $00      ; $00 = current row r
-  CLC : ADC.w #$0010 : STA.b $02 ; $02 = end row
-  SEP #$20
-
-.row_loop
-  REP #$20
-  LDA.b $00 : ASL #7 : CLC : ADC.w #$4000 : STA.b $04 ; West WRAM offset in $7E
-  LDA.b $00 : AND.w #$001F : ASL #5 : CLC : ADC.w #$1000
-  LDX.b $00 : CPX.w #$0020 : BCC + : ORA.w #$0800 : +
-  STA.b $06                     ; West VRAM base
-  JSR MirrorLight_UploadBg1HalfRow
-
-  REP #$20
-  LDA.b $04 : CLC : ADC.w #$0040 : STA.b $04 ; East WRAM (+$40 B = +32 tiles)
-  LDA.b $06 : ORA.w #$0400 : STA.b $06 ; East VRAM (+$0400 words)
-  JSR MirrorLight_UploadBg1HalfRow
-
-  REP #$20
-  INC.b $00
-  LDA.b $00 : CMP.b $02 : BCC .row_loop
-
-  PLA : STA.b $0A : PLA : STA.b $08 : PLA : STA.b $06
-  PLA : STA.b $04 : PLA : STA.b $02 : PLA : STA.b $00
-  SEP #$20
-  PLA
-  RTS
-}
-
-; Scan a single 32-tile half-row at ($7E:$04) and DMA non-blank span [c_min..c_max] to VRAM ($06).
-; In: M16, X16, DBR=$00. Out: M8, X16. Clobbers $08, $0A, A, X, Y.
-MirrorLight_UploadBg1HalfRow:
-{
-  LDX.b $04
-  LDY.w #$0000
-.find_min
-  LDA.l $7E0000, X
-  CMP.w #$01E9 : BNE .got_min
-  INX : INX
-  INY
-  CPY.w #$0020 : BCC .find_min
-  SEP #$20
-  RTS                           ; entire half-row blank -> 0 bytes DMA
-
-.got_min
-  STY.b $08                     ; $08 = c_min (0..31)
-  LDA.b $04 : CLC : ADC.w #$003E : TAX ; end of half-row (+62 B)
-  LDY.w #$001F
-.find_max
-  LDA.l $7E0000, X
-  CMP.w #$01E9 : BNE .got_max
-  DEX : DEX
-  DEY
-  BRA .find_max                 ; guaranteed >= c_min
-
-.got_max
-  STY.b $0A                     ; $0A = c_max (c_min..31)
-  LDA.b $06 : CLC : ADC.b $08 : STA.w $2116
-  LDA.b $08 : ASL A : CLC : ADC.b $04 : STA.w $4302
-  LDA.b $0A : SEC : SBC.b $08 : INC A : ASL A : STA.w $4305
-  SEP #$20
-  LDA.b #$01 : STA.w $4300
-  LDA.b #$18 : STA.w $4301
-  LDA.b #$7E : STA.w $4304
-  LDA.b #$01 : STA.w $420B
-  RTS
-}
-
-MirrorLight_QuadVramBases:
-  dw $1000, $1400, $1800, $1C00
+MirrorLight_QuarterQuadVram:
+  dw $1000, $1100, $1200, $1300
+  dw $1400, $1500, $1600, $1700
+  dw $1800, $1900, $1A00, $1B00
+  dw $1C00, $1D00, $1E00, $1F00
+MirrorLight_QuarterQuadWram:
+  dw $4000, $4400, $4800, $4C00
+  dw $4040, $4440, $4840, $4C40
+  dw $5000, $5400, $5800, $5C00
+  dw $5040, $5440, $5840, $5C40
+MirrorLight_QuarterQuadNext:
+  db $03, $04, $05, $06, $07, $09, $0A, $0B
+  db $0C, $0D, $0E, $0F, $10, $11, $12, $80
 
 ; =============================================================================
 ; 8. POST-ANCILLA OAM RENDERER (RECEPTOR + CATCH FLARE + REFLECTED BEAM)
@@ -1264,7 +1220,16 @@ MirrorLight_RenderOam:
 {
   LDA.l MirrorLight_Magic : CMP.b #(!MirrorLight_MagicWord&$FF) : BNE .fast_exit
   LDA.l MirrorLight_Mode : BEQ .fast_exit
-  LDA.l $7E0010 : CMP.b #$07 : BEQ .draw_start
+  LDA.l $7E0010 : CMP.b #$07 : BNE .fast_exit
+  ; Only render in same-room submodules ($00 gameplay, $01 intra-room scroll,
+  ; $05 shutter, $16 pegs). Never emit stale/wrapped OAM or claim 36 Region-A
+  ; slots during inter-room transitions ($02 door, $06/$0E/$11 stairs, $07 fall,
+  ; $14 pit recovery, $15 warp).
+  LDA.l $7E0011
+  BEQ .draw_start
+  CMP.b #$01 : BEQ .draw_start
+  CMP.b #$05 : BEQ .draw_start
+  CMP.b #$16 : BEQ .draw_start
 .fast_exit
   RTL
 
@@ -1312,24 +1277,28 @@ MirrorLight_RenderOam:
   LDA.b $04 : STA.b $0D         ; save rec_sx
   LDA.b $05 : STA.b $0E         ; save rec_sy
 
-  ; Quadrant NW: (rec_sx - 8, rec_sy - 8), normal
-  LDA.b $0D : SEC : SBC.b #$08 : STA.b $04
-  LDA.b $0E : SEC : SBC.b #$08 : STA.b $05
-  LDA.b $0F : STA.b $06
-  LDA.b #$FC : JSR MirrorLight_EmitOam8
+  ; Quadrant NW: (rec_sx - 8, rec_sy - 8), normal (clip if rec_sx < 8 to prevent X wrap)
+  LDA.b $0D : CMP.b #$08 : BCC .rec_ne
+    SEC : SBC.b #$08 : STA.b $04
+    LDA.b $0E : SEC : SBC.b #$08 : STA.b $05
+    LDA.b $0F : STA.b $06
+    LDA.b #$FC : JSR MirrorLight_EmitOam8
 
+.rec_ne
   ; Quadrant NE: (rec_sx, rec_sy - 8), H-flip ($40)
   LDA.b $0D : STA.b $04
   LDA.b $0E : SEC : SBC.b #$08 : STA.b $05
   LDA.b $0F : ORA.b #$40 : STA.b $06
   LDA.b #$FC : JSR MirrorLight_EmitOam8
 
-  ; Quadrant SW: (rec_sx - 8, rec_sy), V-flip ($80)
-  LDA.b $0D : SEC : SBC.b #$08 : STA.b $04
-  LDA.b $0E : STA.b $05
-  LDA.b $0F : ORA.b #$80 : STA.b $06
-  LDA.b #$FC : JSR MirrorLight_EmitOam8
+  ; Quadrant SW: (rec_sx - 8, rec_sy), V-flip ($80) (clip if rec_sx < 8)
+  LDA.b $0D : CMP.b #$08 : BCC .rec_se
+    SEC : SBC.b #$08 : STA.b $04
+    LDA.b $0E : STA.b $05
+    LDA.b $0F : ORA.b #$80 : STA.b $06
+    LDA.b #$FC : JSR MirrorLight_EmitOam8
 
+.rec_se
   ; Quadrant SE: (rec_sx, rec_sy), HV-flip ($C0)
   LDA.b $0D : STA.b $04
   LDA.b $0E : STA.b $05
@@ -1356,13 +1325,15 @@ MirrorLight_RenderOam:
 
   LDA.l MirrorLight_Active : BNE .emit_active
     ; Center blazing solar core ($FD, shimmering HV-flip)
-    LDA.b $0D : SEC : SBC.b #$04 : STA.b $04
+    LDA.b $0D : CMP.b #$04 : BCC .emit_core_skip
+    SEC : SBC.b #$04 : STA.b $04
     LDA.b $0E : SEC : SBC.b #$04 : STA.b $05
     LDA.b #$32 : STA.b $06
     LDA.b $1A : AND.b #$04 : BEQ +
       LDA.b #$F2 : STA.b $06
 +
     LDA.b #$FD : JSR MirrorLight_EmitOam8
+.emit_core_skip
     LDA.b $1A : LSR #3 : AND.b #$03 : CLC : ADC.b #$06 : STA.b $0F ; radius 6..9 px
     LDA.b #$FD : STA.b $0C      ; golden starburst corona rays
     BRA .emit_corona
@@ -1372,25 +1343,26 @@ MirrorLight_RenderOam:
     LDA.b #$DF : STA.b $0C      ; clean golden altar sparkles ($DF static VRAM $4DF0!)
 
 .emit_corona
+  ; NW & SW flares (left x = emit_sx - radius - 4; skip on borrow to avoid right-edge wrap)
+  LDA.b $0D : SEC : SBC.b $0F : BCC .corona_right
+  SEC : SBC.b #$04 : BCC .corona_right
+  STA.b $04
   LDA.b #$32 : STA.b $06
-  ; NW flare
-  LDA.b $0D : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $04
   LDA.b $0E : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $05
   LDA.b $0C : JSR MirrorLight_EmitOam8
-  ; NE flare
-  LDA.b $0D : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $04
-  LDA.b $0E : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $05
-  LDA.b #$72 : STA.b $06
-  LDA.b $0C : JSR MirrorLight_EmitOam8
-  ; SW flare
-  LDA.b $0D : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $04
-  LDA.b $0E : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $05
   LDA.b #$B2 : STA.b $06
-  LDA.b $0C : JSR MirrorLight_EmitOam8
-  ; SE flare
-  LDA.b $0D : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $04
   LDA.b $0E : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $05
+  LDA.b $0C : JSR MirrorLight_EmitOam8
+.corona_right
+  ; NE & SE flares (right x = emit_sx + radius - 4; skip if >= $F8 or carry)
+  LDA.b $0D : CLC : ADC.b $0F : BCS .chk_beam
+  SEC : SBC.b #$04 : CMP.b #$F8 : BCS .chk_beam
+  STA.b $04
+  LDA.b #$72 : STA.b $06
+  LDA.b $0E : SEC : SBC.b $0F : SEC : SBC.b #$04 : STA.b $05
+  LDA.b $0C : JSR MirrorLight_EmitOam8
   LDA.b #$F2 : STA.b $06
+  LDA.b $0E : CLC : ADC.b $0F : SEC : SBC.b #$04 : STA.b $05
   LDA.b $0C : JSR MirrorLight_EmitOam8
 
   ; --- B. Draw Mirror Shield Catch-Flare + Continuous Golden Light Beam ---
@@ -1403,7 +1375,8 @@ MirrorLight_RenderOam:
   LDA.l MirrorLight_OriginYLo : STA.b $02
   SEP #$20
   JSR MirrorLight_RoomToScreen : BCC .beam_segs
-    LDA.b $04 : SEC : SBC.b #$04 : STA.b $04
+    LDA.b $04 : CMP.b #$04 : BCC .beam_segs
+    SEC : SBC.b #$04 : STA.b $04
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
     LDA.b #$32
     BIT.b $1A : BVC +
@@ -1441,7 +1414,8 @@ MirrorLight_RenderOam:
 
 .seg_emit
   JSR MirrorLight_RoomToScreen : BCC .seg_next
-    LDA.b $04 : SEC : SBC.b #$04 : STA.b $04
+    LDA.b $04 : CMP.b #$04 : BCC .seg_next
+    SEC : SBC.b #$04 : STA.b $04
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
     LDA.b $0C : CMP.b #$04 : BCC .seg_vert
       LDA.b #$32 : STA.b $06
@@ -1469,7 +1443,8 @@ MirrorLight_RenderOam:
   LDA.l MirrorLight_EndYLo : STA.b $02
   SEP #$20
   JSR MirrorLight_RoomToScreen : BCC .pad_rest
-    LDA.b $04 : SEC : SBC.b #$04 : STA.b $04
+    LDA.b $04 : CMP.b #$04 : BCC .pad_rest
+    SEC : SBC.b #$04 : STA.b $04
     LDA.b $05 : SEC : SBC.b #$04 : STA.b $05
     LDA.b #$32 : STA.b $06
     LDA.b $1A : AND.b #$02 : BEQ +
@@ -1620,12 +1595,6 @@ MirrorLight_VanillaObjRestore:
   db $00, $00, $00, $00, $04, $00, $40, $00, $00, $00, $00, $00, $08, $00, $00, $00
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 assert pc()-MirrorLight_VanillaObjRestore == 160, "MirrorLight_VanillaObjRestore must be 160 B"
-
-; 2048-byte (1024-word) blank $01E9 tilemap quadrant for incrementing DMAP0=$01 BG1 clears.
-MirrorLight_BlankQuad:
-  fillword $01E9 : fill $0800
-MirrorLight_BlankQuadEnd:
-assert MirrorLight_BlankQuadEnd-MirrorLight_BlankQuad == $0800, "MirrorLight_BlankQuad must be 2048 B"
 
 MirrorLight_Bank70End:
 assert pc() <= $64F000, "MirrorLight exceeded its Bank $64 slot ($64D000..$64EFFF)"

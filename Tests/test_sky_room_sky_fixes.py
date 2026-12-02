@@ -461,6 +461,172 @@ class SkyCrackTileAndCustomObjectTests(unittest.TestCase):
         )
         self.assertEqual(check.returncode, 0, check.stderr or check.stdout)
 
+    def test_d8_pipe_wrapper_keeps_prepped_pipe_instances_during_room_exit(self):
+        """SkyElev_D8Pipe_IsActiveRoomNear must keep prepped D8 pipes on $1E8B11 after $A0 flips (e.g. $A6->$96 sub=2)."""
+        elev = (ROOT / "Dungeons" / "sky_elevation.asm").read_text(encoding="utf-8")
+        body = elev.split("SkyElev_D8Pipe_IsActiveRoomNear:", 1)[1].split("SkyElev_D8SeaUrchin_Long:", 1)[0]
+        self.assertIn("LDA.l $7E0E40, X : CMP.b #$80", body)
+        self.assertIn("LDA.l $7E0E60, X : CMP.b #$C3", body)
+        self.assertIn("LDA.l $7E0F60, X : CMP.b #$1B : BEQ .yes", body)
+
+    def test_sky_pit_damage_wires_sky_elev_pit_rule_before_sky_elevation_include(self):
+        """Compile sky_pit_damage.asm BEFORE sky_elevation.asm (Oracle_main order) and execute $07:94A5."""
+        import shutil
+        import struct
+        import subprocess
+        import sys
+        import tempfile
+
+        if str(ROOT / "Tests") not in sys.path:
+            sys.path.insert(0, str(ROOT / "Tests"))
+        from d4_compiled_fight_check import Fixture, load_lakesnes_lib
+
+        asar = shutil.which("asar") or str(ROOT / "asar/asar")
+        if not Path(asar).exists():
+            self.skipTest("asar binary not available")
+
+        # Parse the 52 base RoomsWithPitDamage words from sky_pit_damage.asm asserts.
+        pit_src = (ROOT / "Dungeons" / "sky_pit_damage.asm").read_text(encoding="utf-8")
+        self.assertIn("if !DISABLE_ITEMS == 0", pit_src)
+        self.assertIn("JML SkyElev_PitRule", pit_src)
+
+        rom = bytearray(0x400000)
+
+        def write_snes(addr: int, data: bytes) -> None:
+            pc = ((addr >> 16) & 0x7F) * 0x8000 + (addr & 0x7FFF)
+            rom[pc : pc + len(data)] = data
+
+        # Base table $00:990C..$00:9973
+        for m in re.finditer(r"assert read2\(\$([0-9A-F]{6})\)\s*==\s*\$([0-9A-F]{4})", pit_src):
+            write_snes(int(m.group(1), 16), struct.pack("<H", int(m.group(2), 16)))
+        # $07:94A5..$07:94B3 vanilla pit-damage scan loop:
+        #   LDX #$0070 : LDA $A0 : CMP.l $00990C,X : BEQ $079502 : DEX : DEX : BPL $0794AA
+        write_snes(0x0794A5, bytes([0xA2, 0x70, 0x00, 0xA5, 0xA0, 0xDF, 0x0C, 0x99, 0x00, 0xF0, 0x52, 0xCA, 0xCA, 0x10, 0xF6]))
+
+        # Preimages required by Dungeons/d6_hub_gate.asm & Dungeons/sky_elevation.asm
+        for addr, data in (
+            (0x01BEAF, bytes([0x9F, 0x41, 0x20, 0x7F, 0x9F, 0x81, 0x20, 0x7F])),
+            (0x01BF47, bytes([0x9F, 0x41, 0x20, 0x7F])),
+            (0x02BB7B, bytes([0xC2, 0x20, 0xA5, 0xE2, 0x85, 0xE0, 0xA5, 0xE8, 0x85, 0xE6, 0xE2, 0x20, 0x60])),
+            (0x028EC3, bytes([0xC9, 0xA7, 0xF0, 0x11, 0xC6, 0xA4, 0xA9, 0x01, 0x8D, 0xA0, 0x04])),
+            (0x078867, bytes([0xA9, 0x01, 0x85, 0x5D, 0xA9, 0x04, 0x85, 0x5E])),
+            (0x079427, bytes([0x64, 0x50, 0x64, 0x46])),
+            (0x079520, bytes([0x8B, 0x4B, 0xAB, 0x22, 0x8E, 0xA1, 0x0D])),
+            (0x0987A0, bytes([0x22, 0xED, 0xD4, 0x00])),
+            (0x07D998, bytes([0x54, 0xDC, 0x54, 0xDC, 0x54, 0xDC, 0x54, 0xDC])),
+        ):
+            write_snes(addr, data)
+
+        wrapper = f"""lorom
+incsrc "{ROOT / 'Config/feature_flags.asm'}"
+!DISABLE_ITEMS = 0
+!ENABLE_D5_GLACIA_CHUTES = 0
+!ROCS_CAPE_BOOST_FRAMES = 52
+namespace Oracle
+{{
+incsrc "{ROOT / 'Core/link.asm'}"
+incsrc "{ROOT / 'Core/sram.asm'}"
+incsrc "{ROOT / 'Core/symbols.asm'}"
+incsrc "{ROOT / 'Core/sprite_macros.asm'}"
+incsrc "{ROOT / 'Sprites/sprite_registry_ids.asm'}"
+RocsCape_Bank65End = $65EB00
+ItemReceipt_KeepGoldstar = $098650
+org $098650 : RTL
+org $02B5DC : RTL
+org $0DA18E : RTL
+org $1E8B11 : RTL
+org $33F000
+SkyRoom_BlankOrPipe:
+  LDA.w #$1D00 : RTL
+SkyRoom_CliffRemap:
+  dw $0000
+SkyRoom_Clouds:
+  dw $0000, $0000
+SkyRoom_CloudsEnd:
+org $6C8000
+OOSR2_WriteRoomFlags:
+  RTL
+org $65E000
+RocsCape_ContextEligible_Long:
+RocsCape_IsActive:
+RocsCape_ApplyUpdraftBoost:
+RocsCape_Clear:
+  RTL
+org $34F000
+Sprite_SeaUrchin_Long:
+Sprite_SeaUrchin_Prep:
+Sprite_RotatingTrack_Long:
+Sprite_RotatingTrack_Prep:
+Sprite_LeverSwitch_Long:
+Sprite_LeverSwitch_Prep:
+  RTL
+org $0794B4 : LDA.w #$1111 : STA.l $7F5FF0 : STP ; holewarp marker
+org $079502 : LDA.w #$2222 : STA.l $7F5FF0 : STP ; pit-damage marker
+; Match Oracle_main.asm include order: dungeons (sky_pit_damage) BEFORE sky_elevation!
+incsrc "{ROOT / 'Dungeons/d6_hub_gate.asm'}"
+incsrc "{ROOT / 'Dungeons/sky_pit_damage.asm'}"
+incsrc "{ROOT / 'Dungeons/sky_elevation.asm'}"
+}}
+"""
+        with tempfile.TemporaryDirectory(prefix="oos-pit-rule-test-") as td:
+            rom_path = Path(td) / "test.sfc"
+            asm_path = Path(td) / "wrap.asm"
+            sym_path = Path(td) / "wrap.sym"
+            rom_path.write_bytes(rom)
+            asm_path.write_text(wrapper, encoding="utf-8")
+            proc = subprocess.run(
+                [asar, "--no-title-check", "--symbols=wla", f"--symbols-path={sym_path}", str(asm_path), str(rom_path)],
+                cwd=str(ROOT), capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 0, f"asar failed:\n{proc.stdout}\n{proc.stderr}")
+            out_rom = rom_path.read_bytes()
+            syms: dict[str, int] = {}
+            for line in sym_path.read_text(encoding="utf-8").splitlines():
+                m = re.match(r"^([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})\s+(\S+)$", line.strip())
+                if m:
+                    syms[m.group(3)] = (int(m.group(1), 16) << 16) | int(m.group(2), 16)
+
+            sky_pit_rule = syms["Oracle_SkyElev_PitRule"]
+            pc_94a5 = (0x07 * 0x8000) + (0x94A5 & 0x7FFF)
+            self.assertEqual(out_rom[pc_94a5], 0x5C, "$07:94A5 must be JML")
+            target = out_rom[pc_94a5 + 1] | (out_rom[pc_94a5 + 2] << 8) | (out_rom[pc_94a5 + 3] << 16)
+            self.assertEqual(target, sky_pit_rule, "$07:94A5 must target SkyElev_PitRule when !DISABLE_ITEMS == 0")
+
+            lib = load_lakesnes_lib()
+
+            def _run_pit_rule(room_id: int, elev_flags: int) -> tuple[int, int]:
+                fx = Fixture(lib, out_rom, {})
+                fx.write(0x7E00A0, room_id & 0xFF)
+                fx.write(0x7E00A1, (room_id >> 8) & 0xFF)
+                fx.write(0x7F5FB3, elev_flags)
+                fx.write(0x7F5FF0, 0x00)
+                fx.write(0x7F5FF1, 0x00)
+                fx.cpu.k = 0x07
+                fx.cpu.pc = 0x94A5
+                fx.cpu.mf = False  # M=16
+                fx.cpu.xf = False  # X=16
+                fx.cpu.db = 0x07
+                fx.cpu.dp = 0
+                fx.cpu.sp = 0x01FF
+                fx.cpu.e = False
+                fx.cpu.stopped = False
+                for _ in range(5000):
+                    if fx.cpu.stopped:
+                        break
+                    lib.cpu_runOpcode(fx.p)
+                self.assertTrue(fx.cpu.stopped, "Pit rule did not reach holewarp or pit-damage marker")
+                marker = fx.read(0x7F5FF0) | (fx.read(0x7F5FF1) << 8)
+                return marker, fx.read(0x7F5FB3)
+
+            # Case 1: Room $00A6 with ElevFlag_ForcedDropE3 ($08) set -> clears $08 and holewarps ($0794B4 -> $1111)
+            marker, flags_after = _run_pit_rule(0x00A6, 0x08)
+            self.assertEqual(marker, 0x1111, "$E3 forced drop in $A6 must reach $07:94B4 holewarp")
+            self.assertEqual(flags_after & 0x08, 0, "ElevFlag_ForcedDropE3 must be cleared")
+
+            # Case 2: Room $00A6 with ElevFlag_ForcedDropE3 == 0 -> pit damage ($079502 -> $2222)
+            marker2, _ = _run_pit_rule(0x00A6, 0x00)
+            self.assertEqual(marker2, 0x2222, "Regular $20 pit in $A6 must take pit-damage path")
+
 
 if __name__ == "__main__":
     unittest.main()
