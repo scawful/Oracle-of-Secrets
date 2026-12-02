@@ -97,6 +97,10 @@ D8FX_GALE_DEATH_X = 0x7FA1B2
 D8FX_GALE_DEATH_Y = 0x7FA1B4
 D8FX_POP_SPARK_TMR = 0x7FA1B6
 D8FX_HIT_SPARK_TMR = 0x7FA1BB
+D8FX_TINK_KIND = 0x7FA1C0
+D8FX_BREAK_TMR = 0x7FA1C1
+D8FX_BREAK_X = 0x7FA1C2
+D8FX_BREAK_Y = 0x7FA1C4
 
 BOSSFX_ROW3 = 0x7FA000
 BOSSFX_WAVE_LAST_STAGE = 0x7FA2AF
@@ -392,6 +396,9 @@ class TestD8BossFx(unittest.TestCase):
         for f in (0x00, 0x08, 0x10):  # (f >> 3) & 3 = 0, 1, 2 -> radius 12, 14, 16
             h.put(MANTA_STATE + 0, 2)
             h.put(MANTA_TIMER + 0, 150)
+            # Capture Manta_Y+0 right before draw (Manta_RunCombat eases Manta_Y+0 afterwards)
+            drawn_my0 = self._get16(h, MANTA_Y + 0)
+            drawn_cam_y = self._get16(h, 0x00E8)
             self._tick(h, 1, frame=f)
             entries = self._assert_region_a_discipline(h, f"stagger_reticle_f{f:02X}")
             corners = [e for e in entries if e[3] == 0x8F]
@@ -399,7 +406,12 @@ class TestD8BossFx(unittest.TestCase):
             flips = sorted((c[4] & 0xC0) for c in corners)
             self.assertEqual(flips, [0x00, 0x40, 0x80, 0xC0], "4 corners must have TL/TR/BL/BR flips")
             xs = sorted(c[1] for c in corners)
+            ys = sorted(c[2] for c in corners)
             radii.append((xs[-1] - xs[0]) // 2)
+            # 4 corners sit centered at face Y (Manta_Y+0 - 22); top-left corner Y of 8x8 tile => mean Y + 4 == face_screen_y
+            face_scr_y = (drawn_my0 - 22 - drawn_cam_y) & 0xFF
+            self.assertEqual((ys[0] + ys[-1]) // 2 + 4, face_scr_y,
+                             "Staggered Mother 4-corner reticle must center on face Y (Manta_Y - 22)")
         self.assertEqual(radii, [12, 14, 16], f"Stagger reticle must pulse 12 -> 14 -> 16 px, got {radii}")
 
         # Recovery warning blink: Manta_Timer+0 < 40 & (frame & 4) == 0 hides reticle
@@ -423,13 +435,22 @@ class TestD8BossFx(unittest.TestCase):
         self.assertEqual([c[4] & 0x0F for c in corners], [0x0D, 0x0D], "Gale lock brackets must use high-contrast SP-6 gold ($2D)")
 
         # (c) Mirror Shield Charged (Manta_ShieldChg > 0, ShieldTgt == 0): Mother gets steady $8D ring + 2 spinning $8F corners!
+        #     Verify BOTH frame=0x00 (($1A & 4)==0 -> $2D gold) and frame=0x04 (($1A & 4)!=0 -> $27 strike) keep prio==2 (no $00 hole!).
         h.put(MANTA_WITHDRAW, 0)
+        h.put(MANTA_MPAT, 0)
+        h.put(MANTA_RIDE_STATE, 3)
         h.put(MANTA_SHIELD_CHG, 120)
         h.put(MANTA_SHIELD_TGT, 0)
-        self._tick(h, 1, frame=0x04)  # ($1A & 8) == 0 yet ring stays STEADY when charged!
-        entries = self._assert_region_a_discipline(h, "shield_charged_target")
-        self.assertGreaterEqual(len([e for e in entries if e[3] == 0x8D]), 1, "Charged Mirror Shield must show steady $8D ring on target")
-        self.assertEqual(len([e for e in entries if e[3] == 0x8F]), 2, "Charged Mirror Shield must show 2 spinning $8F brackets on target")
+        for f, expected_pal in ((0x00, 0x2D), (0x04, 0x27)):
+            self._tick(h, 1, frame=f)  # ($1A & 8) == 0 yet ring stays STEADY when charged!
+            entries = self._assert_region_a_discipline(h, f"shield_charged_target_f{f:02X}")
+            rings_c = [e for e in entries if e[3] == 0x8D]
+            corners_c = [e for e in entries if e[3] == 0x8F]
+            self.assertGreaterEqual(len(rings_c), 1, f"Charged Mirror Shield (f={f:#04x}) must show steady $8D ring on target")
+            self.assertEqual(len(corners_c), 2, f"Charged Mirror Shield (f={f:#04x}) must show 2 spinning $8F brackets on target")
+            for c in corners_c:
+                self.assertEqual((c[4] >> 4) & 0x03, 2, f"Target $8F corner must keep prio==2 at f={f:#04x}")
+                self.assertEqual(c[4] & 0x3F, expected_pal, f"Mother target corner at f={f:#04x} must use props=${expected_pal:02X}")
         h.put(MANTA_SHIELD_CHG, 0)
 
         # (d) Armored puffs shimmer sweep (8/32f gold $2D -> cyan H-flip $67 -> cumulus $27) & Gust-pulled flicker
@@ -956,6 +977,224 @@ class TestD8BossFx(unittest.TestCase):
         self.assertEqual(h.get(MANTA_MINI_ANGLE + 1), 34, "Odd frame must step Mini 1 orbit angle (+2)")
         self.assertEqual(h.get(MANTA_MINI_TMR + 1), 58, "Odd frame must step Mini 1 timer (-2)")
         self.assertEqual(h.get(MANTA_MINI_STATE + 0), 3, "60 Hz sword hit check must pop Mini 0 even on its skipped odd frame!")
+
+    # ------------------------------------------------------------------
+    # 10. Round 6: Shield-Break Shatter, Cloud-Bounce Tink, Bare-Core Signifiers,
+    #     HIGH Solo Aggro Pad Beacon & Mother Departure Rumble Chevron
+    # ------------------------------------------------------------------
+    def test_r6_shield_break_cloud_tink_bare_signifiers_and_high_depart_cues(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Keep Link clear of mantas and idle timers quiet
+        self._put16(h, LINK_X, 0x0C20)
+        self._put16(h, LINK_Y, 0x1220)
+        h.put(MANTA_RIDE_STATE, 0)
+        h.put(MANTA_MPAT, 0)
+        h.put(0x7ED4F6, 0)  # Manta_Stance
+        h.put(D8R5_BANK_SLIDE, 0)
+        h.put(MANTA_ECL_TMR, 0)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(MANTA_WITHDRAW, 0)
+
+        # (a) Armored Cloud Bounce (PuffMask != 0) vs Metal/Ward Clink (PuffMask == 0) in Manta_Tink_Long
+        h.put(MANTA_TINK_TMR, 0)
+        h.put(MANTA_PUFF_MASK + 0, 0x07)
+        self._put16(h, 0x0000, 0x0C80)
+        self._put16(h, 0x0002, 0x1280)
+        h.put(0x7E012E, 0)
+        self._call_jsl_raw(h, "Manta_Tink_Long", x=0)
+        self.assertEqual(h.get(D8FX_TINK_KIND), 1, "Armored Manta tink must set D8Fx_TinkKind = 1")
+        self.assertEqual(h.get(MANTA_TINK_TMR), 20)
+        self.assertEqual(h.get(0x7E012E), 0x25, "Armored cloud bounce must play gusty puff-bounce SFX2.$25")
+        self._tick(h, 1, frame=0x02)
+        entries_cloud = self._assert_region_a_discipline(h, "cloud_tink_bounce")
+        self.assertTrue(any(e[3] == 0xAA for e in entries_cloud), "Cloud bounce must emit expanding !MTile_WingDraft ($AA)")
+        self.assertTrue(any(e[3] == 0xA4 for e in entries_cloud), "Cloud bounce must emit recoil !MTile_PuffPull ($A4)")
+        self.assertEqual([e for e in entries_cloud if e[3] == 0x8D], [], "Cloud bounce must NOT emit metal clink ring $8D")
+
+        h.put(MANTA_TINK_TMR, 0)
+        h.put(MANTA_PUFF_MASK + 0, 0x00)
+        h.put(0x7E012E, 0)
+        self._call_jsl_raw(h, "Manta_Tink_Long", x=0)
+        self.assertEqual(h.get(D8FX_TINK_KIND), 0, "Bare/ward tink must set D8Fx_TinkKind = 0")
+        self.assertEqual(h.get(0x7E012E), 0x05, "Metal/ward clink must play SFX2.$05")
+        self._tick(h, 1, frame=0x02)
+        entries_metal = self._assert_region_a_discipline(h, "metal_tink_clink")
+        self.assertTrue(any(e[3] == 0x8D for e in entries_metal), "Metal clink must emit $8D ring")
+        self.assertTrue(any(e[3] == 0x9F for e in entries_metal), "Metal clink must emit $9F spark")
+        h.put(MANTA_TINK_TMR, 0)
+
+        # (b) D8Fx_ArmShieldBreak_Long: arms 16f face-anchored break burst (dy=-22 Mother / -10 Gale),
+        #     quake=$0A, SFX2=$22, NEVER touches Manta_Flash
+        h.put(MANTA_FLASH + 0, 0)
+        self._put16(h, MANTA_X + 0, 0x0C84)
+        self._put16(h, MANTA_Y + 0, 0x1278)
+        self._call_jsl_raw(h, "D8Fx_ArmShieldBreak_Long", x=0, y=0x19)
+        self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF), (0, 0x19))
+        self.assertEqual(self._get16(h, D8FX_BREAK_X), 0x0C84)
+        self.assertEqual(self._get16(h, D8FX_BREAK_Y), 0x1278 - 22, "Mother shield-break burst must anchor at face Y (Manta_Y - 22)")
+        self.assertEqual(h.get(MANTA_FLASH + 0), 0)
+
+        h.put(MANTA_FLASH + 1, 0)
+        self._put16(h, MANTA_X + 2, 0x0CA8)
+        self._put16(h, MANTA_Y + 2, 0x1264)
+        h.put(0x7FF384, 0)  # BossKit_Quake
+        h.put(0x7E012E, 0)
+        self._call_jsl_raw(h, "D8Fx_ArmShieldBreak_Long", x=1, y=0x42)
+        self.assertEqual(h.cpu.x & 0xFF, 1)
+        self.assertEqual(h.cpu.y & 0xFF, 0x42)
+        self.assertEqual(h.get(D8FX_BREAK_TMR), 16)
+        self.assertEqual(self._get16(h, D8FX_BREAK_X), 0x0CA8)
+        self.assertEqual(self._get16(h, D8FX_BREAK_Y), 0x1264 - 10, "Gale shield-break burst must anchor at face Y (Manta_Y - 10)")
+        self.assertEqual(h.get(0x7FF384), 0x0A)
+        self.assertEqual(h.get(0x7E012E), 0x22)
+        self.assertEqual(h.get(MANTA_FLASH + 1), 0, "D8Fx_ArmShieldBreak_Long must NEVER touch Manta_Flash")
+
+        # Keep PuffMask == 0 (shield just broke!) so 3/3 Cloud Dome never emits extra $A2 alongside shatter wisps
+        h.put(MANTA_PUFF_MASK + 0, 0x00)
+        h.put(MANTA_PUFF_MASK + 1, 0x00)
+        self._tick(h, 1, frame=0x02)  # BreakTmr=16 drawn -> ticked to 15
+        self.assertEqual(h.get(D8FX_BREAK_TMR), 15)
+        entries_brk = self._assert_region_a_discipline(h, "shield_break_burst")
+        self.assertEqual(len([e for e in entries_brk if e[3] == 0x8B]), 1, "Shield break must emit center !MTile_StrikeFlash ($8B)")
+        self.assertEqual(len([e for e in entries_brk if e[3] == 0xA2]), 4, "Shield break must emit 4 expanding cloud-shatter wisps ($A2)")
+
+        # D8Fx_Reset_Long clears Round-6 BossFx WRAM + D8Fx_BehindCache ($7FA1C6)
+        behind_cache = self.labels["D8Fx_BehindCache"]
+        h.put(behind_cache, 0x03)
+        self._call_jsl_raw(h, "D8Fx_Reset_Long")
+        self.assertEqual((h.get(D8FX_TINK_KIND), h.get(D8FX_BREAK_TMR), h.get(behind_cache)), (0, 0, 0))
+
+        # (c) Bare-Core Open Signifiers (face-anchored dy=-22 Mother / -10 Gale):
+        #     Gale (PuffMask+1==0, Orbit/Charge) shows $A8 glowing core pulsing $2D/$27 + 2 diagonal $9F glints at face Y!
+        h.put(MANTA_PUFF_MASK + 0, 0x07)
+        h.put(MANTA_PUFF_MASK + 1, 0x00)
+        h.put(MANTA_STATE + 1, 0)  # !MState_Orbit
+        self._put16(h, MANTA_X + 2, 0x0CA0)
+        self._put16(h, MANTA_Y + 2, 0x1260)
+        gale_core_props = set()
+        glint_props = set()
+        for f in (0x00, 0x08):
+            h.put(MANTA_STATE + 1, 0)
+            self._put16(h, MANTA_X + 2, 0x0CA0)
+            self._put16(h, MANTA_Y + 2, 0x1260)
+            gale_face_scr_y = (0x1260 - 10 - self._get16(h, 0x00E8)) & 0xFF
+            self._tick(h, 1, frame=f)
+            entries_bare_g = self._assert_region_a_discipline(h, f"bare_gale_f{f:02X}")
+            cores = [e for e in entries_bare_g if e[3] == 0xA8]
+            glints = [e for e in entries_bare_g if e[3] == 0x9F]
+            self.assertEqual(len(cores), 1, f"Bare orbiting Gale must emit $A8 core on frame {f:#04x}")
+            self.assertEqual(len(glints), 2, f"Bare orbiting Gale must emit 2 diagonal $9F glints on frame {f:#04x}")
+            self.assertEqual(cores[0][2], (gale_face_scr_y - 8) & 0xFF, "Gale $A8 core must anchor at face Y (Manta_Y+2 - 10)")
+            self.assertEqual((glints[0][2] + glints[1][2]) // 2 + 4, gale_face_scr_y, "Gale $9F glints must center on face Y")
+            self.assertEqual([e for e in entries_bare_g if e[3] == 0x8F], [], "Bare non-staggered Gale must NOT emit Staggered $8F reticle")
+            gale_core_props.add(cores[0][4] & 0x0F)
+            glint_props.add(glints[0][4] & 0x0F)
+        self.assertEqual(gale_core_props, {0x0D, 0x07}, f"Bare Gale core must pulse gold ($2D) / cyan ($27), saw {gale_core_props}")
+        self.assertEqual(glint_props, {0x0D, 0x07}, f"Bare diagonal glints must pulse gold/cyan, saw {glint_props}")
+
+        # Gale in Charge (1) also shows $A8 + 2x $9F; Hurt (3), Recover (4), Dive (6) suppress both
+        h.put(MANTA_STATE + 1, 1)  # !MState_Charge
+        self._tick(h, 1, frame=0x00)
+        entries_chg = self._assert_region_a_discipline(h, "bare_gale_charge")
+        self.assertEqual(len([e for e in entries_chg if e[3] == 0x9F]), 2)
+        for st in (3, 4, 6):
+            h.put(MANTA_STATE + 1, st)
+            self._tick(h, 1, frame=0x00)
+            entries_off = self._assert_region_a_discipline(h, f"bare_gale_st{st}")
+            self.assertEqual([e for e in entries_off if e[3] in (0xA8, 0x9F)], [], f"Gale state {st} must suppress bare-core cues")
+
+        # Mother (PuffMask+0==0): Manta_EyeProps_Long pulses gold/cyan, and bare face signifier works in BOTH LOW and HIGH stance!
+        h.put(MANTA_PUFF_MASK + 1, 0x07)
+        h.put(MANTA_STATE + 1, 0)
+        h.put(MANTA_PUFF_MASK + 0, 0x00)
+        h.put(MANTA_STATE + 0, 0)
+        h.put(MANTA_FLASH + 0, 0)
+        eye_props = set()
+        for f in (0x00, 0x08):
+            h.put(FRAME_CTR, f)
+            self._call_jsl_raw(h, "Manta_EyeProps_Long")
+            self.assertTrue(h.cpu.c)
+            eye_props.add(h.cpu.a & 0xFF)
+        self.assertEqual(eye_props, {0x2D, 0x27}, "Manta_EyeProps_Long on bare non-Hurt Mother must pulse gold/cyan")
+
+        h.put(MANTA_WITHDRAW, 0)
+        h.put(MANTA_MPAT, 0)
+        self._put16(h, MANTA_X + 0, 0x0C80)
+        self._put16(h, MANTA_Y + 0, 0x1298)
+        for stance in (0, 1):
+            self._put16(h, MANTA_X + 0, 0x0C80)
+            self._put16(h, MANTA_Y + 0, 0x1298)
+            m_face_scr_y = (0x1298 - 22 - self._get16(h, 0x00E8)) & 0xFF
+            h.put(0x7ED4F6, stance)
+            h.put(MANTA_PAD_STATE, 2)
+            self._tick(h, 1, frame=0x00)
+            glints_m = [e for e in self._assert_region_a_discipline(h, f"bare_mother_st{stance}") if e[3] == 0x9F]
+            self.assertEqual(len(glints_m), 2, f"Bare Mother stance {stance} must emit 2 diagonal $9F glints")
+            self.assertEqual((glints_m[0][2] + glints_m[1][2]) // 2 + 4, m_face_scr_y,
+                             f"Mother bare $9F glints (stance {stance}) must center on face Y (Manta_Y - 22)")
+
+        # Suppressed when Withdraw==1/2 or MPat>=Tell
+        for w, mp, st in ((1, 0, 0), (2, 0, 0), (0, 2, 0), (0, 2, 1)):
+            h.put(MANTA_WITHDRAW, w)
+            h.put(MANTA_MPAT, mp)
+            h.put(0x7ED4F6, st)
+            h.put(MANTA_PAD_STATE, 2)  # suppress pad ring during signifier isolation
+            self._tick(h, 1, frame=0x00)
+            entries_m = self._assert_region_a_discipline(h, f"bare_mother_w{w}_m{mp}_s{st}")
+            self.assertEqual([e for e in entries_m if e[3] == 0x9F], [], f"Mother bare glints must hide for w={w}, mpat={mp}, stance={st}")
+
+        # (d) Solo Aggro Cloud Pad vantage ring ($8D): pulses when HIGH (Stance==1) OR bare Mother in Solo Aggro, if RideState != 3
+        h.put(MANTA_PUFF_MASK + 0, 0x07)
+        h.put(MANTA_WITHDRAW, 3)
+        h.put(MANTA_MPAT, 0)
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 0)
+        h.put(MANTA_STATE + 1, 5)
+        h.put(0x7ED4F6, 1)  # HIGH stance
+        h.put(MANTA_RIDE_STATE, 1)
+        h.put(MANTA_PAD_STATE, 0)
+        self._put16(h, MANTA_CLOUD_PAD_X, 0x0C48)
+        self._put16(h, MANTA_CLOUD_PAD_Y, 0x12A6)
+        self._tick(h, 1, frame=0x08)  # ($1A & $08) != 0 -> ring ON
+        self.assertEqual(len([e for e in self._assert_region_a_discipline(h, "high_pad_on") if e[3] == 0x8D]), 1)
+        h.put(MANTA_RIDE_STATE, 1)
+        self._tick(h, 1, frame=0x00)  # ($1A & $08) == 0 -> pulse OFF
+        self.assertEqual(len([e for e in self._assert_region_a_discipline(h, "high_pad_off") if e[3] == 0x8D]), 0)
+
+        # LOW Solo Aggro with bare Mother (PuffMask+0==0) ALSO pulses Cloud Pad vantage ring while RideState != 3, and hides on Pad (RideState==3)
+        h.put(0x7ED4F6, 0)  # LOW stance
+        h.put(MANTA_PUFF_MASK + 0, 0x00)
+        h.put(MANTA_RIDE_STATE, 1)
+        self._tick(h, 1, frame=0x08)
+        self.assertEqual(len([e for e in self._assert_region_a_discipline(h, "bare_low_pad_on") if e[3] == 0x8D]), 1)
+        h.put(MANTA_RIDE_STATE, 3)
+        self._tick(h, 1, frame=0x08)
+        self.assertEqual(len([e for e in self._assert_region_a_discipline(h, "bare_low_on_pad_off") if e[3] == 0x8D]), 0)
+
+        # (e) Mother departure rumble (!MPat_Tell & RideState==1): directional chevron pointing toward Gale
+        h.put(MANTA_PHASE2, 0)
+        h.put(0x7ED4F6, 0)
+        h.put(MANTA_HP + 1, 4)
+        h.put(MANTA_STATE + 1, 0)
+        h.put(MANTA_WITHDRAW, 0)
+        h.put(MANTA_MPAT, 2)  # !MPat_Tell
+        h.put(0x7ED4C4, 60)  # MPatTmr
+        h.put(0x7ED4C5, 0)
+        h.put(MANTA_RIDE_STATE, 1)
+        self._put16(h, MANTA_X + 0, 0x0C80)
+        self._put16(h, MANTA_Y + 0, 0x1290)
+        self._put16(h, 0x7ED4C6, 0x0C80)
+        self._put16(h, 0x7ED4C8, 0x1290)
+        self._put16(h, LINK_X, 0x0C78)  # center = 0x0C80
+        self._put16(h, LINK_Y, 0x1284)
+        self._put16(h, MANTA_X + 2, 0x0CC0)  # Gale right of Link -> H-flipped ($40) chevron right of Link
+        self._put16(h, MANTA_Y + 2, 0x1290)
+        self._tick(h, 1, frame=0x02)
+        chev = [e for e in self._assert_region_a_discipline(h, "depart_chevron_r") if e[3] == 0x8F]
+        self.assertEqual(len(chev), 1, "Departure Tell while riding Mother must emit 1 $8F directional chevron")
+        self.assertEqual(chev[0][4] & 0x40, 0x40, "Gale right of Link must emit H-flipped ($40) chevron")
 
 
 if __name__ == "__main__":

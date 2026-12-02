@@ -719,57 +719,102 @@ class TestD8BossFeel(unittest.TestCase):
         self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
         self.assertFalse(h.cpu.c, "Mother must NEVER charge mouth orb while RideState == 1 even in Solo Aggro HIGH")
 
-        # 2. Solo Aggro Mother refuses mouth orb & Mirror Light until she achieves real HIGH vertical + horizontal distance!
+        # 2. Solo Aggro Mother distance & HIGH altitude gating (reads Manta_MPosX/Y, >= 48 in LOW;
+        #    HIGH altitude Y <= $64 allows firing from all 3 upper-sky perches Left/Center/Right when Link is on Pad).
         h.put(tcm.MANTA_RIDE_STATE, 3)  # Link safely on Cloud Pad
         h.put(tcm.MANTA_PAD_TIME, 80)
-        # Too close horizontally (|dx| = 16 < 40) at HIGH Y -> blocked!
-        self._put16(h, tcm.LINK_X, 0x0C80)      # centre 0x0C88
-        self._put16(h, tcm.MANTA_X + 0, 0x0C98) # |dx| = 16
-        self._put16(h, tcm.MANTA_Y + 0, 0x1258)
-        h.put(tcm.MANTA_STANCE, 1)
+        # LOW stance crowding (|dx| = 44 < 48) blocked even if transient raw Manta_X+0 is far!
+        self._put16(h, tcm.LINK_X, 0x0C80)        # centre 0x0C88
+        self._put16(h, tcm.LINK_Y, 0x1298)        # centre 0x12A4 (on Cloud Pad)
+        self._put16(h, MANTA_MPOS_X, 0x0C88 + 44) # actual eased |dx| = 44 (< 48)
+        self._put16(h, MANTA_MPOS_Y, 0x1298)
+        self._put16(h, tcm.MANTA_X + 0, 0x0C30)   # transient orbit X far away (|dx|=88) must NOT fool gate!
+        self._put16(h, tcm.MANTA_Y + 0, 0x1298)
+        h.put(tcm.MANTA_STANCE, 0)
         self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
-        self.assertFalse(h.cpu.c, "Solo Aggro Mother must not fire mouth orb while crowding Link (|dx|<40)")
+        self.assertFalse(h.cpu.c, "Solo Aggro LOW Mother must not fire mouth orb while crowding Link (|dx|=44 < 48)")
+        self._put16(h, MANTA_MPOS_X, 0x0C88 - 48) # exact |dx| = 48 in LOW -> orb allowed, Mirror Light blocked
+        self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
+        self.assertTrue(h.cpu.c, "Solo Aggro LOW Mother with |dx|==48 must be allowed to fire mouth orbs")
         h.put(tcm.MANTA_LIGHT_CASTER, 0)
         self._call_jsl(h, "Manta_EclMayArm_Long")
-        self.assertFalse(h.cpu.c, "Solo Aggro Mother must not arm Mirror Light while crowding Link (|dx|<40)")
+        self.assertFalse(h.cpu.c, "LOW stance must NOT arm Mirror Light")
 
-        # Still climbing vertically (local Y = $88 > $64) even with horizontal separation -> blocked!
-        self._put16(h, tcm.MANTA_X + 0, 0x0C50) # |dx| = 56
-        self._put16(h, tcm.MANTA_Y + 0, 0x1288)
+        # HIGH stance still climbing (local Y = $88 > $64) even with horizontal separation -> blocked!
+        h.put(tcm.MANTA_STANCE, 1)
+        self._put16(h, MANTA_MPOS_X, 0x0C50)      # |dx| = 56
+        self._put16(h, MANTA_MPOS_Y, 0x1288)
+        self._put16(h, tcm.MANTA_X + 0, 0x0C50)
+        self._put16(h, tcm.MANTA_Y + 0, 0x124E)   # transient orbit Y=$4E must NOT fool gate!
         self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
         self.assertFalse(h.cpu.c, "HIGH Aggro Mother must reach HIGH altitude before firing mouth orb")
         self._call_jsl(h, "Manta_EclMayArm_Long")
         self.assertFalse(h.cpu.c, "HIGH Aggro Mother must reach HIGH altitude before arming Mirror Light")
 
-        # Once separated on opposite flank at HIGH Y ($58) with Link on Cloud Pad -> BOTH allowed!
-        self._put16(h, tcm.MANTA_Y + 0, 0x1258)
-        self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
-        self.assertTrue(h.cpu.c, "HIGH distant Solo Aggro Mother must be allowed to fire mouth orbs")
-        self._call_jsl(h, "Manta_EclMayArm_Long")
-        self.assertTrue(h.cpu.c, "HIGH distant Solo Aggro Mother must be allowed to arm Mirror Light")
+        # Once at HIGH upper-sky altitude (Y=$4E) while Link is on Cloud Pad (Y=$98): ALL 3 perches (Left $50, Center $80, Right $B0) allow BOTH!
+        self._put16(h, MANTA_MPOS_Y, 0x124E)
+        self._put16(h, tcm.MANTA_Y + 0, 0x124E)
+        for perch in (0x50, 0x80, 0xB0):
+            self._put16(h, MANTA_MPOS_X, 0x0C00 + perch)
+            self._put16(h, tcm.MANTA_X + 0, 0x0C00 + perch)
+            self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
+            self.assertTrue(h.cpu.c, f"HIGH upper-sky perch ${perch:02X} at Y=$4E must fire orbs at Link on Cloud Pad")
+            self._call_jsl(h, "Manta_EclMayArm_Long")
+            self.assertTrue(h.cpu.c, f"HIGH upper-sky perch ${perch:02X} at Y=$4E must arm Mirror Light at Link on Cloud Pad")
 
-        # 3. Opposite-flank spacing: Pad left ($48) -> Mother HIGH target Right ($B0); Pad right ($B8) -> Mother Left ($50)
+        # Eye-level crowding in HIGH (Link floating near Y=$4E with |dx|=44 < 48) stays blocked!
+        self._put16(h, tcm.LINK_Y, 0x124E)
+        self._put16(h, MANTA_MPOS_X, 0x0C88 - 44)
+        self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
+        self.assertFalse(h.cpu.c, "Eye-level crowding |dx|=44 at HIGH Y must stay blocked")
+        self._put16(h, tcm.LINK_Y, 0x1298)
+
+        # 3. Upper-screen Y=$4E & 3-perch cycling (Left $50 / Center $80 / Right $B0 strictly in [80..176])
         h.put(tcm.MANTA_ECL_TMR, 0)
         h.put(tcm.MANTA_VORTEX_TMR, 0)
         h.put(tcm.MANTA_BOLT_TMR, 0)
         h.put(tcm.MANTA_SHIELD_CHG, 0)
         h.put(MANTA_FLASH + 0, 0)
-        h.put(tcm.MANTA_STANCE, 1)
-        self._put16(h, tcm.MANTA_STANCE_TMR, 200)
-        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C48)  # Pad left
-        self._call_jsl(h, "Manta_AggroStanceStep_Long")
-        tgt_x_right = self._get16(h, 0x0000) - 0x0C00
-        tgt_y_hi = self._get16(h, 0x0002) - 0x1200
-        self.assertTrue(160 <= tgt_x_right <= 176, f"Pad left -> HIGH Mother target X={tgt_x_right} must take right flank [160..176]")
-        self.assertTrue(82 <= tgt_y_hi <= 96, f"HIGH Mother target Y={tgt_y_hi} must be in $52..$60 (82..96)")
+        h.put(tcm.MANTA_RIDE_STATE, 3)
 
-        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0CB8)  # Pad right
+        # Transition LOW -> HIGH with Pad left ($48): Right ($B0) -> Center ($80) -> Left ($50)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C48)
+        h.put(tcm.MANTA_STANCE, 0)
+        self._put16(h, tcm.MANTA_STANCE_TMR, 1)
         self._call_jsl(h, "Manta_AggroStanceStep_Long")
-        tgt_x_left = self._get16(h, 0x0000) - 0x0C00
-        self.assertTrue(80 <= tgt_x_left <= 96, f"Pad right -> HIGH Mother target X={tgt_x_left} must take left flank [80..96]")
+        self.assertEqual(h.get(tcm.MANTA_STANCE), 1)
+        self.assertEqual(h.get(tcm.MANTA_AGGRO_SEP) & 0x80, 0, "Pad left must choose Right->Center->Left perch order")
+        perch_coords = []
+        for tmr in (320, 200, 80):
+            self._put16(h, tcm.MANTA_STANCE_TMR, tmr)
+            self._call_jsl(h, "Manta_AggroStanceStep_Long")
+            tx = self._get16(h, 0x0000) - 0x0C00
+            ty = self._get16(h, 0x0002) - 0x1200
+            self.assertTrue(75 <= ty <= 81, f"HIGH Mother target Y={ty} must be in $4B..$51 (75..81)")
+            self.assertTrue(80 <= tx <= 176, f"Perch X={tx} must stay strictly inside [80..176]")
+            perch_coords.append(tx)
+        self.assertTrue(169 <= perch_coords[0] <= 176, f"Pad left bucket 0 must take Right ($B0), got {perch_coords[0]}")
+        self.assertTrue(121 <= perch_coords[1] <= 135, f"Pad left bucket 1 must take Center ($80), got {perch_coords[1]}")
+        self.assertTrue(80 <= perch_coords[2] <= 87, f"Pad left bucket 2 must take Left ($50), got {perch_coords[2]}")
+
+        # Transition LOW -> HIGH with Pad right ($B8): Left ($50) -> Center ($80) -> Right ($B0)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0CB8)
+        h.put(tcm.MANTA_STANCE, 0)
+        self._put16(h, tcm.MANTA_STANCE_TMR, 1)
+        self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        self.assertEqual(h.get(tcm.MANTA_AGGRO_SEP) & 0x80, 0x80, "Pad right must choose Left->Center->Right perch order")
+        perch_coords_r = []
+        for tmr in (320, 200, 80):
+            self._put16(h, tcm.MANTA_STANCE_TMR, tmr)
+            self._call_jsl(h, "Manta_AggroStanceStep_Long")
+            perch_coords_r.append(self._get16(h, 0x0000) - 0x0C00)
+        self.assertTrue(80 <= perch_coords_r[0] <= 87, f"Pad right bucket 0 must take Left ($50), got {perch_coords_r[0]}")
+        self.assertTrue(121 <= perch_coords_r[1] <= 135, f"Pad right bucket 1 must take Center ($80), got {perch_coords_r[1]}")
+        self.assertTrue(169 <= perch_coords_r[2] <= 176, f"Pad right bucket 2 must take Right ($B0), got {perch_coords_r[2]}")
 
         # 4. Recover after stagger latches bit 6 of Manta_AggroSep -> exiting Recover immediately arms 28f pre-HIGH surge warning!
         #    When Link rides Mother during pre-HIGH surge, Manta_BankSlide (bit6=1, bit7 toward Pad) counts down -> Manta_BankThrow!
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
         h.put(tcm.MANTA_STANCE, 0)
         self._put16(h, tcm.MANTA_STANCE_TMR, 350)
         h.put(tcm.MANTA_STATE + 0, 4)  # !MState_Recover
@@ -812,6 +857,26 @@ class TestD8BossFeel(unittest.TestCase):
         self._put16(h, 0x0002, 0x1296)
         self._call_jsl(h, "Manta_OnBody_Long", y=0, mf=False)
         self.assertFalse(h.cpu.c, "Manta_OnBody_Long must reject re-attachment while Manta_BankThrow != 0")
+
+        # 5. Strip-Then-Surge Prompt: in Solo Aggro LOW Orbit, stripping PuffMask+0 -> 0 clamps StanceTmr <= 32
+        #    and within 4 frames arms the 28f surge warning (SFX2.$2D + Manta_BankSlide) then climbs HIGH!
+        h.put(tcm.MANTA_STANCE, 0)
+        h.put(tcm.MANTA_STATE + 0, 0)  # !MState_Orbit
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_BANK_THROW, 0)
+        h.put(tcm.MANTA_AGGRO_SEP, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0)
+        self._put16(h, tcm.MANTA_STANCE_TMR, 220)
+        h.put(0x012E, 0)
+        self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        self.assertLessEqual(self._get16(h, tcm.MANTA_STANCE_TMR), 32, "Stripping Mother bare in LOW Solo Aggro must clamp StanceTmr <= 32")
+        for _ in range(4):
+            if h.get(tcm.MANTA_BANK_SLIDE) & 0x40:
+                break
+            self._call_jsl(h, "Manta_AggroStanceStep_Long")
+        self.assertEqual(h.get(tcm.MANTA_BANK_SLIDE) & 0x40, 0x40, "Strip-then-surge must trigger 28f surge warning within 4 frames")
+        self.assertEqual(h.get(0x012E), 0x2D, "Strip-then-surge warning must play rumble SFX2.$2D")
 
     def test_r5_air_carry_cancels_opposite_dpad_and_pad_glide_forgiveness(self) -> None:
         h = self.make()
@@ -1002,6 +1067,163 @@ class TestD8BossFeel(unittest.TestCase):
         # on this standalone branch, so test that LightBoltStep itself doesn't set Flash=20!
         self._call_jsl(h, "Manta_LightBoltStep_Long", y=0)
         self.assertNotEqual(h.get(MANTA_FLASH + 1), 20, "LightBoltStep must NOT set Flash=20 on armored Manta (PuffMask != 0)")
+
+    def test_r6_behind_id_pad_descent_and_orb_approach_shield_glint(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # 1. Manta_BehindId_Long smart Cloud Pad OAM descent priority (Followup A)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C80)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12A6)
+        h.put(tcm.MANTA_PAD_STATE, 0)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_BANK_THROW, 0)
+
+        # Grounded ($24 == 0): RideState != 0 returns RideState when clear of Cloud Pad, preserving X/Y;
+        # RideState == 1 (Mother is BG2) overlapping Cloud Pad (PadState < 2) returns 3!
+        h.put(0x0024, 0)
+        self._put16(h, tcm.LINK_X, 0x0C20)
+        self._put16(h, tcm.LINK_Y, 0x1220)
+        for ride in (1, 2, 3):
+            h.put(tcm.MANTA_RIDE_STATE, ride)
+            self._call_jsl(h, "Manta_BehindId_Long", x=0x5A, y=0x3C)
+            self.assertEqual(h.cpu.a & 0xFF, ride)
+            self.assertFalse(h.cpu.z)
+            self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF), (0x5A, 0x3C))
+
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        self._put16(h, tcm.LINK_X, 0x0C80 + 50 - 8)   # overlapping Cloud Pad edge (|dx|=50 <= 52)
+        self._put16(h, tcm.LINK_Y, 0x12A6 + 14 - 12)  # ly = PadY + 14 (<= PadY + 18)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "RideState==1 while overlapping Cloud Pad must draw Cloud Pad behind Link (3)")
+        h.put(tcm.MANTA_PAD_STATE, 2)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 1, "RideState==1 with faded Cloud Pad (PadState>=2) returns 1")
+        h.put(tcm.MANTA_PAD_STATE, 0)
+
+        # Grounded ($24 == 0 or $FF) with RideState == 0 -> returns 0 with Z=1
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+        for z in (0x00, 0xFF):
+            h.put(0x0024, z)
+            self._call_jsl(h, "Manta_BehindId_Long", x=0x11, y=0x22)
+            self.assertEqual(h.cpu.a & 0xFF, 0)
+            self.assertTrue(h.cpu.z)
+            self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF), (0x11, 0x22))
+
+        # Takeoff/descent with stale RideState == 2 while airborne ($24 == 6, lx = PadX+39, ly = PadY-25) -> 3!
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(0x0024, 6)
+        self._put16(h, tcm.LINK_X, 0x0C80 + 39 - 8)
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 25 - 12)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "Takeoff over Cloud Pad with stale RideState==2 must return 3 (Pad behind Link)")
+        h.put(tcm.MANTA_RIDE_STATE, 0)
+
+        # Airborne ($24 == 10) inside widened Cloud Pad overlap bounds (|dx|<=52, PadY-40<=ly<=PadY+18, PadState<2) -> 3!
+        h.put(0x0024, 10)
+        self._put16(h, tcm.LINK_X, 0x0C80 + 52 - 8)   # lx = PadX + 52 (!Pad_HalfW + 23)
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 40 - 12)  # ly = PadY - 40 (-!Pad_TopY - 16)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "Airborne inside Cloud Pad top-left descent rim must return 3 (Pad behind Link)")
+
+        self._put16(h, tcm.LINK_X, 0x0C80 - 52 - 8)   # lx = PadX - 52
+        self._put16(h, tcm.LINK_Y, 0x12A6 + 18 - 12)  # ly = PadY + 18
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "Airborne inside Cloud Pad bottom-right descent rim must return 3")
+
+        # 1 px outside horizontal/vertical descent zone -> returns 2 (Gale) while Gale alive & BankThrow == 0
+        self._put16(h, tcm.LINK_X, 0x0C80 + 53 - 8)   # |dx| = 53 > 52
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 12)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne outside Cloud Pad X descent zone must return 2 (Gale)")
+
+        self._put16(h, tcm.LINK_X, 0x0C80 - 8)
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 41 - 12)  # ly = PadY - 41
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne above Cloud Pad Y descent zone must return 2 (Gale)")
+
+        self._put16(h, tcm.LINK_Y, 0x12A6 + 19 - 12)  # ly = PadY + 19
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne below Cloud Pad Y descent zone must return 2 (Gale)")
+
+        # PadState >= 2 inside zone falls back to 2 (Gale); BankThrow != 0 or HP+1 == 0 forces 3!
+        h.put(tcm.MANTA_PAD_STATE, 2)
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 12)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 2, "Faded Cloud Pad (PadState>=2) must not steal Region B from Gale")
+        h.put(tcm.MANTA_PAD_STATE, 0)
+
+        h.put(tcm.MANTA_BANK_THROW, 0x8C)
+        self._put16(h, tcm.LINK_X, 0x0C20)  # far from pad
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "Active Manta_BankThrow must keep Cloud Pad behind Link in Region B")
+        h.put(tcm.MANTA_BANK_THROW, 0)
+
+        h.put(tcm.MANTA_HP + 1, 0)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "Gale dead (HP+1==0) while airborne must return 3")
+
+        # 2. Mirror Shield orb-approach glint (active enemy orb <= 60 px while facing it -> !Cue_Armed + $9F spark)
+        h.put(0x0024, 0)
+        h.put(0x005B, 0)
+        h.put(tcm.MIRROR_SHIELD, 0x03)
+        h.put(tcm.LINK_SWORD_TMR, 0)
+        h.put(0x004B, 0)
+        h.put(0x004D, 0)
+        h.put(tcm.GUST_JAR_STATE, 0)
+        shield_cue = h.addr("Manta_ShieldCue")
+        h.put(h.addr("Manta_EclCool"), 200)
+        h.put(tcm.MANTA_ECL_TMR, 0)
+        h.put(tcm.MANTA_SHIELD_CHG, 0)
+        h.put(shield_cue, 0)
+        self._put16(h, tcm.LINK_X, 0x0C80)  # center (0x0C88, 0x128C)
+        self._put16(h, tcm.LINK_Y, 0x1280)
+        h.put(tcm.LINK_FACING, 0)  # Up
+        h.put(tcm.MANTA_ORB_STATE + 0, 1)  # active enemy orb
+        self._put16(h, tcm.MANTA_ORB_X + 0, 0x0C88)
+        self._put16(h, tcm.MANTA_ORB_Y + 0, 0x128C - 60)  # exactly 60 px above Link center
+        h.put(tcm.MANTA_ORB_VX + 0, 0)
+        h.put(tcm.MANTA_ORB_VY + 0, 0)
+
+        # Set FrameCtr=$04 so Manta_DrawShieldCue renders !MTile_ShieldSpark ($9F) when !Cue_Armed is armed!
+        h.put(tcm.FRAME_CTR, 0x03)
+        self._tick_boss(h, 1)  # sets FRAME_CTR = $04; draw runs then main sets !Cue_Armed
+        self.assertEqual(h.get(shield_cue) & 0x04, 0x04, "Enemy orb within 60 px in front of Mirror Shield must set !Cue_Armed")
+        h.put(tcm.FRAME_CTR, 0x03)
+        self._tick_boss(h, 1)  # next frame draw sees !Cue_Armed at FRAME_CTR=$04 -> emits $9F at shield!
+        glints = [
+            (h.get(0x0800 + s * 4 + 2), h.get(0x0800 + s * 4 + 3))
+            for s in range(32)
+            if h.get(0x0800 + s * 4 + 1) != 0xF0 and h.get(0x0800 + s * 4 + 2) == 0x9F
+        ]
+        self.assertGreaterEqual(len(glints), 1, "Orb-approach !Cue_Armed must emit $9F Mirror Shield glint before impact")
+
+        # Facing away (Down) or > 60 px away or swinging sword must clear !Cue_Armed
+        h.put(tcm.LINK_FACING, 2)  # Down (orb is above!)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(shield_cue) & 0x04, 0, "Facing away from incoming orb must NOT arm shield glint")
+
+        h.put(tcm.LINK_FACING, 0)
+        self._put16(h, tcm.LINK_X, 0x0C80)
+        self._put16(h, tcm.LINK_Y, 0x1280)
+        self._put16(h, tcm.MANTA_ORB_X + 0, 0x0C88)
+        self._put16(h, tcm.MANTA_ORB_Y + 0, 0x128C - 61)  # exact 61 px > 60 px boundary
+        self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(shield_cue) & 0x04, 0, "Orb at exact 61 px (> 60 px) must NOT arm shield glint")
+
+        self._put16(h, tcm.MANTA_ORB_Y + 0, 0x128C - 64)  # beyond 60 px even after 1px draft nudge
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(shield_cue) & 0x04, 0, "Orb beyond 60 px must NOT arm shield glint on boss tick")
+
+        self._put16(h, tcm.MANTA_ORB_Y + 0, 0x128C - 30)
+        h.put(tcm.LINK_SWORD_TMR, 2)
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(shield_cue) & 0x04, 0, "Swinging sword must NOT arm shield glint")
+        h.put(tcm.LINK_SWORD_TMR, 0)
+
+        h.put(tcm.MIRROR_SHIELD, 2)  # not Mirror Shield
+        self._tick_boss(h, 1)
+        self.assertEqual(h.get(shield_cue) & 0x04, 0, "Non-Mirror shield must NOT arm shield glint")
 
 
 if __name__ == "__main__":
