@@ -85,18 +85,29 @@ def check_overworld_binding(descriptor, cfg):
         path = (source.parent / sheet["source"]).resolve(strict=True)
         inputs[str(path)] = digest(path)
     resources = {r["path"]: r for r in data.get("resources", {}).values()}
-    for row in data["areas"]:
-        for transfer in row["transfers"]:
-            path = (preview.parent / transfer["path"]).resolve(strict=True)
-            if str(path) not in inputs:
-                inputs[str(path)] = digest(path)
-            actual = inputs[str(path)]
-            named_hash = path.name.split(".", 1)[0]
-            expected = resources.get(transfer["path"], {}).get("sha256")
-            if not expected and re.fullmatch(r"[0-9a-f]{64}", named_hash):
-                expected = named_hash
-            if path.stat().st_size != transfer["byte_count"] or (expected and actual != expected):
-                raise ValueError(f"Preview transfer differs from manifest: {path}")
+    version = data.get("schema_version")
+    if version == 1:
+        transfers = [t for row in data["areas"] for t in row["transfers"]]
+    elif version == 2:
+        transfers = list(resources.values())
+    else:
+        raise ValueError(f"Unsupported graphics preview schema {version}")
+    root = (descriptor.parent / cfg.get("files", "code_folder")).resolve()
+    for relative in ("Config/module_flags.asm", "Config/feature_flags.asm", "Util/macros.asm",
+                     "Data/graphics/d4_zora_sprite_sheets.json"):
+        path = root / relative
+        inputs[str(path)] = digest(path) if path.exists() else None
+    for transfer in transfers:
+        path = (preview.parent / transfer["path"]).resolve(strict=True)
+        if str(path) not in inputs:
+            inputs[str(path)] = digest(path)
+        actual = inputs[str(path)]
+        named_hash = path.name.split(".", 1)[0]
+        expected = resources.get(transfer["path"], {}).get("sha256")
+        if not expected and re.fullmatch(r"[0-9a-f]{64}", named_hash):
+            expected = named_hash
+        if path.stat().st_size != transfer["byte_count"] or (expected and actual != expected):
+            raise ValueError(f"Preview transfer differs from manifest: {path}")
     for family in ("main_palette", "aux_palette", "anim_palette", "palette_set"):
         for field in ("pc", "count", "abi"):
             key = f"overworld_{family}_extension_{field}"

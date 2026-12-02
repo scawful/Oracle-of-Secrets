@@ -622,8 +622,7 @@ def _render_area_images(
         for m in members:
             dx = (m - par) % 8
             dy = (m - par) // 8
-            if m in screens:
-                canvas.paste(screens[m], (dx * 512, dy * 512))
+            canvas.paste(screens[m], (dx * 512, dy * 512))
         area_images[par] = canvas
     return area_images
 
@@ -675,6 +674,8 @@ def render_contact_sheet(
         f"Placement Ground Crops ({crop_tiles}x{crop_tiles} tiles) | "
         f"{len(placements)} shown: {n_err} ERR, {n_warn} WARN, {n_ok} OK"
     )
+    if not use_z3ed:
+        title_text += " | Diagnostic Python render"
     probe_draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     title_bbox = probe_draw.textbbox((0, 0), title_text, font=font_hdr)
     min_title_w = (title_bbox[2] - title_bbox[0]) + pad * 2 + 8

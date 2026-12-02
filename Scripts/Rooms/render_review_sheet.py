@@ -102,7 +102,7 @@ def entrance_info(z3ed: Path, rom: Path, entrance: int) -> dict:
 
 def render(z3ed: Path, rom: Path, room: int, out_png: Path, *,
            entrance: int | None, entrance_room: int | None,
-           project_context: Path | None) -> dict:
+           project_context: Path | None, compiled_receipt: Path | None = None) -> dict:
     """Render one room. Direct entrances use --entrance, others --graphics-entrance."""
     args = ["dungeon-render", f"--rom={rom}", f"--room=0x{room:02X}",
             f"--output={out_png}"]
@@ -116,9 +116,13 @@ def render(z3ed: Path, rom: Path, room: int, out_png: Path, *,
         args.append(f"--graphics-entrance=0x{entrance:02X}")
     if project_context:
         args.append(f"--project-context={project_context}")
+    if compiled_receipt:
+        args.append(f"--compiled-build-receipt={compiled_receipt}")
     data = z3ed_json(z3ed, args)
     return {"mode": mode, "png": str(out_png), "png_sha256": sha256(out_png),
             "rom": str(rom), "rom_sha256": sha256(rom),
+            "project_context": str(project_context) if project_context else None,
+            "compiled_receipt_sha256": sha256(compiled_receipt) if compiled_receipt else None,
             "main_blockset": data.get("main_blockset"),
             "entrance_id": data.get("entrance_id") or data.get("graphics_entrance_id"),
             "slots": [s.get("sheet") for s in data.get("slots", [])]}
@@ -310,7 +314,11 @@ def build(args: argparse.Namespace) -> dict:
     z3ed = resolve_z3ed(args.z3ed) if needs_z3ed else None
     if needs_z3ed:
         manifest["z3ed"] = {"path": str(z3ed), "sha256": sha256(z3ed)}
-    if needs_z3ed and oracle_render.native_rom(args.rom):
+    if args.compiled_build_receipt:
+        if not args.rom or not args.project_context:
+            raise ReviewError("--compiled-build-receipt needs --rom and its build project context")
+        oracle_render.check_capabilities(z3ed, "dungeon-render")
+    elif needs_z3ed and oracle_render.native_rom(args.rom):
         descriptor, _ = oracle_render.matched_project(args.rom, args.project_context)
         args.project_context = str(descriptor)
         oracle_render.check_capabilities(z3ed, "dungeon-render")
@@ -333,10 +341,16 @@ def build(args: argparse.Namespace) -> dict:
     def z_render(rom: str, name: str, use_entrance: bool) -> tuple[Image.Image, dict]:
         png = out / f"{name}.png"
         render_context = pc
-        if name == "before" and oracle_render.native_rom(rom):
+        receipt = args.compiled_build_receipt
+        if name == "before":
+            receipt = args.before_compiled_build_receipt
+            render_context = args.before_project_context
+            if receipt and not render_context:
+                raise ReviewError("--before-compiled-build-receipt needs --before-project-context")
+        if name == "before" and not receipt and oracle_render.native_rom(rom):
             render_context, _ = oracle_render.matched_project(rom, args.before_project_context)
         info = render(z3ed, Path(rom), room, png, entrance=entrance if use_entrance else None,
-                      entrance_room=ent_room, project_context=render_context)
+                      entrance_room=ent_room, project_context=render_context, compiled_receipt=receipt)
         return Image.open(png).convert("RGB"), info
 
     def given(png: str, tiles: str | None) -> tuple[Image.Image, dict, dict | None]:
@@ -477,6 +491,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--after-png"), p.add_argument("--after-tiles")
     p.add_argument("--before-png"), p.add_argument("--before-tiles")
     p.add_argument("--before-project-context", help="descriptor matched to --before-rom")
+    p.add_argument("--compiled-build-receipt", type=Path, help="Build/Test receipt for the compiled --rom")
+    p.add_argument("--before-compiled-build-receipt", type=Path, help="Build/Test receipt for --before-rom")
     p.add_argument("--before-rom", help="render BEFORE from this ROM with the same entrance")
     p.add_argument("--before-header", action="store_true",
                    help="BEFORE = same ROM rendered with header/default graphics (wrong-graphics control)")
@@ -492,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         manifest = build(args)
-    except ReviewError as error:
+    except (ReviewError, ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f"render_review_sheet: {error}", file=sys.stderr)
         return 2
     print(json.dumps({"sheet": manifest["sheet"]["png"], "binding": manifest["graphics_binding"]["status"],
