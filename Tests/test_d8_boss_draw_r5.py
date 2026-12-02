@@ -5,7 +5,8 @@
      bare stagger & sword hits (`Puffs == 0`) still arm `Manta_Flash`
   3. Wider, plush 4x2 (64x32) Cloud Pad visual & Region-B OAM budget (prio 2, 0 leaks)
   4. Slippery-ice lateral slide (`!D8R5_BankSlide`) & airborne throw-off (`!D8R5_BankThrow`)
-     without locking D-pad or Roc's Cape (`$46 == 0`)
+     entering ALTTP pit-safe airborne recoil/hop state (`$5D=$02/$4D=$02/$46=$12`),
+     preserving Roc's Cape takeoff frames 1-2, and clearing stale flags on pit-fall (`$5B>=2`)
   5. CPU fast-exits & `$1A & 1` frame-splitting preserving 60Hz combat responsiveness
 """
 from __future__ import annotations
@@ -49,6 +50,9 @@ LINK_JUMP_TMR = 0x0046
 LINK_RECOIL_STATE = 0x004D
 LINK_FALL_STATE = 0x005B
 SFX2 = 0x012E
+LINK_BOUNCE_CTR = 0x02C6
+LINK_Z_VEL_INIT = 0x02C7
+MANTA_FELL_FLAG = 0x7ED4A8
 
 
 class TestD8BossDrawR5(unittest.TestCase):
@@ -527,6 +531,10 @@ class TestD8BossDrawR5(unittest.TestCase):
         h.put(LINK_Z_VEL, 0x00)
         h.put(LINK_RECOIL_X, 0x00)
         h.put(LINK_JUMP_TMR, 0x00)
+        h.put(LINK_RECOIL_STATE, 0x00)
+        h.put(tcm.LINK_STATE, 0x00)
+        h.put(LINK_BOUNCE_CTR, 0x00)
+        h.put(LINK_Z_VEL_INIT, 0x00)
         h.put(LINK_FALL_STATE, 0x00)
         h.put(tcm.MANTA_RIDE_STATE, 2)
         h.put(tcm.MANTA_AIR_FROM, 2)
@@ -535,72 +543,124 @@ class TestD8BossDrawR5(unittest.TestCase):
         h.put(SFX2, 0x00)
 
         x0 = self._get16(h, tcm.LINK_X)
-        self._tick(h, 1)
+        self._tick(h, 1, frame=0x0F)
         self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 0, "BankThrow must detach Manta_RideState = 0")
         self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0, "BankThrow must clear Manta_AirFrom = 0 so Gale cannot drag Link back")
         self.assertEqual(h.get(D8R5_BANK_SLIDE), 0, "BankThrow must clear warning BankSlide")
         self.assertEqual(h.get(D8R5_BANK_THROW), 0x12, "BankThrow grace byte must stay intact for sibling no-reattach guard")
+        self.assertEqual(h.get(tcm.LINK_STATE), 0x02, "BankThrow must enter LinkState_Recoil ($5D = $02) so bank_07 does not wipe $24/$29")
+        self.assertEqual(h.get(LINK_RECOIL_STATE), 0x02, "BankThrow must enter airborne hop substate ($4D = $02)")
+        self.assertEqual(h.get(LINK_JUMP_TMR), 0x12, "BankThrow must set $46 = $12 (<= $20 for full $28 vel)")
+        self.assertEqual(h.get(LINK_Z_VEL), 0x12, "BankThrow must give upward Z velocity arc ($29 = $12)")
+        self.assertEqual(h.get(LINK_Z_VEL_INIT), 0x12, "BankThrow must mirror Z vel to $02C7 = $12")
+        self.assertEqual(h.get(LINK_BOUNCE_CTR), 0x03, "BankThrow must set $02C6 = $03 to suppress triple mini-bounces")
         self.assertEqual(h.get(LINK_Z), 0x08, "BankThrow must pop Link airborne ($24 = $08)")
         self.assertEqual(h.get(LINK_Z_HI), 0x00)
-        self.assertEqual(h.get(LINK_Z_VEL), 0x12, "BankThrow must give upward Z velocity arc ($29 = $12)")
         self.assertEqual(h.get(LINK_RECOIL_Y), 0x00)
         self.assertEqual(h.get(LINK_RECOIL_X), 0x18, "BankThrow Right must set +X impulse ($28 = $18)")
-        self.assertEqual(h.get(LINK_JUMP_TMR), 0x00, "BankThrow must leave $46 = 0 so Link can pop Roc's Cape midair")
         self.assertEqual(h.get(SFX2), 0x20, "BankThrow must trigger leap/toss SFX2.$20")
         self.assertEqual(self._get16(h, tcm.LINK_X), x0 + 4, "BankThrow Right must immediately kick Link +4 px")
 
-        # Subsequent airborne grace frames drift +1 px/f Right with ZERO Gale drag even if Gale darts Left!
+        # Subsequent airborne grace frames drift 0.5 px/f ($1A & 1 == 0) Right with ZERO Gale drag even if Gale darts Left!
         x_after_launch = self._get16(h, tcm.LINK_X)
-        for _ in range(4):
+        for f in (0x10, 0x11, 0x12, 0x13):
             self._put16(h, tcm.MANTA_X + 2, self._get16(h, tcm.MANTA_X + 2) - 6)
-            self._tick(h, 1)
+            self._tick(h, 1, frame=f)
             self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0)
-        self.assertEqual(self._get16(h, tcm.LINK_X), x_after_launch + 4, "Airborne BankThrow grace must drift +1 px/f Right")
+        self.assertEqual(self._get16(h, tcm.LINK_X), x_after_launch + 2, "Airborne BankThrow grace must drift 0.5 px/f Right (+2 over 4f)")
 
         # (b) Throw Left (-X, bit7=1) from vanilla grounded $24 == $FF: $92 = Left, 18f grace
         self._pin_manta(h, 1, 0x0C90, 0x1278)
         self._put16(h, tcm.LINK_X, 0x0C88)
         self._put16(h, tcm.LINK_Y, 0x126C)
         h.put(LINK_Z, 0xFF)  # vanilla grounded Z = -1
+        h.put(LINK_JUMP_TMR, 0x00)
+        h.put(LINK_RECOIL_STATE, 0x00)
+        h.put(tcm.LINK_STATE, 0x00)
+        h.put(LINK_BOUNCE_CTR, 0x00)
+        h.put(LINK_Z_VEL_INIT, 0x00)
         h.put(tcm.MANTA_RIDE_STATE, 2)
         h.put(tcm.MANTA_AIR_FROM, 2)
         h.put(D8R5_BANK_THROW, 0x92)  # Left (-X), 18f grace
         h.put(SFX2, 0x00)
         x_left0 = self._get16(h, tcm.LINK_X)
-        self._tick(h, 1)
+        self._tick(h, 1, frame=0x1F)
         self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 0)
         self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0)
+        self.assertEqual(h.get(tcm.LINK_STATE), 0x02)
+        self.assertEqual(h.get(LINK_RECOIL_STATE), 0x02)
+        self.assertEqual(h.get(LINK_JUMP_TMR), 0x12)
+        self.assertEqual(h.get(LINK_Z_VEL_INIT), 0x12)
+        self.assertEqual(h.get(LINK_BOUNCE_CTR), 0x03)
         self.assertEqual(h.get(LINK_Z), 0x08)
         self.assertEqual(h.get(LINK_RECOIL_X), 0xE8, "BankThrow Left must set -X impulse ($28 = $E8)")
         self.assertEqual(self._get16(h, tcm.LINK_X), x_left0 - 4, "BankThrow Left must immediately kick Link -4 px")
-        for _ in range(3):
-            self._tick(h, 1)
-        self.assertEqual(self._get16(h, tcm.LINK_X), x_left0 - 7, "Airborne BankThrow Left grace must drift -1 px/f")
+        for f in (0x20, 0x21, 0x22, 0x23):
+            self._tick(h, 1, frame=f)
+        self.assertEqual(self._get16(h, tcm.LINK_X), x_left0 - 6, "Airborne BankThrow Left grace must drift -0.5 px/f (-2 over 4f)")
 
-        # (c) Safety guards: Cloud Pad rider (RideState==3) & already-jumping Link ($24 >= 6) are NOT thrown!
+        # (c) Safety guards: Cloud Pad rider (RideState==3), already-jumping Link ($24 >= 6),
+        #     and Roc's Cape takeoff frames 1-2 ($24 < 6 with $4D!=0 or $5D==$02) are NOT thrown/stomped!
         pad_x, pad_y = 0x0C50, 0x12A6
         self._put16(h, tcm.MANTA_CLOUD_PAD_X, pad_x)
         self._put16(h, tcm.MANTA_CLOUD_PAD_Y, pad_y)
         self._put16(h, tcm.LINK_X, pad_x - 8)
         self._put16(h, tcm.LINK_Y, pad_y - 20)
         h.put(LINK_Z, 0x00)
+        h.put(tcm.LINK_STATE, 0x00)
+        h.put(LINK_RECOIL_STATE, 0x00)
+        h.put(LINK_JUMP_TMR, 0x00)
         h.put(tcm.MANTA_RIDE_STATE, 3)
         h.put(tcm.MANTA_ECL_TMR, 20)  # stall pad
         h.put(D8R5_BANK_THROW, 0x12)
         self._tick(h, 1)
         self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 3, "BankThrow must NEVER throw Link off the Cloud Pad")
         self.assertEqual(h.get(LINK_Z), 0x00)
+        self.assertEqual(h.get(tcm.LINK_STATE), 0x00)
 
         # Already mid-Cape jump ($24 == $10) while RideState was 2 on previous frame: do NOT clobber $24/$29
         self._put16(h, tcm.LINK_X, 0x0C80)
         self._put16(h, tcm.LINK_Y, 0x1270)
         h.put(LINK_Z, 0x10)
         h.put(LINK_Z_VEL, 0x04)
+        h.put(tcm.LINK_STATE, 0x00)
+        h.put(LINK_RECOIL_STATE, 0x00)
+        h.put(LINK_JUMP_TMR, 0x00)
         h.put(tcm.MANTA_RIDE_STATE, 2)
         h.put(D8R5_BANK_THROW, 0x12)
         self._tick(h, 1)
         self.assertEqual(h.get(LINK_Z), 0x10, "Already-airborne Cape jump must not be stomped by BankThrow")
         self.assertEqual(h.get(LINK_Z_VEL), 0x04)
+
+        # Roc's Cape takeoff frame 1-2 ($24 == $02 < 6) with $4D == $02 and/or $5D == $02: MUST NOT stomp $46/$29/$24!
+        for case_name, st5d, st4d in (("cape_both", 0x02, 0x02), ("recoil_4d_only", 0x00, 0x02), ("recoil_5d_only", 0x02, 0x00)):
+            with self.subTest(takeoff_guard=case_name):
+                self._pin_manta(h, 1, 0x0C80, 0x1278)
+                self._put16(h, tcm.LINK_X, 0x0C78)
+                self._put16(h, tcm.LINK_Y, 0x126C)
+                h.put(LINK_Z, 0x02)
+                h.put(LINK_Z_VEL, 0x24)
+                h.put(LINK_JUMP_TMR, 0x20)
+                h.put(tcm.LINK_STATE, st5d)
+                h.put(LINK_RECOIL_STATE, st4d)
+                h.put(tcm.MANTA_RIDE_STATE, 2)
+                h.put(D8R5_BANK_THROW, 0x12)
+                self._tick(h, 1)
+                self.assertEqual(h.get(LINK_JUMP_TMR), 0x20, f"{case_name}: BankThrow must not overwrite $46=$20")
+                self.assertEqual(h.get(LINK_Z_VEL), 0x24, f"{case_name}: BankThrow must not overwrite $29=$24")
+                self.assertEqual(h.get(LINK_Z), 0x02, f"{case_name}: BankThrow must not overwrite takeoff $24=$02")
+
+        # (d) Pit-fall ($5B >= 2) clears stale !D8R5_BankSlide & !D8R5_BankThrow so post-respawn frame is clean
+        h.put(LINK_FALL_STATE, 0x02)
+        h.put(MANTA_FELL_FLAG, 0x00)
+        h.put(tcm.MANTA_AIR_FROM, 0x02)
+        h.put(D8R5_BANK_SLIDE, 0x1E)
+        h.put(D8R5_BANK_THROW, 0x12)
+        self._tick(h, 1)
+        self.assertEqual(h.get(MANTA_FELL_FLAG), 0x01, "Pit fall must latch Manta_FellFlag")
+        self.assertEqual(h.get(tcm.MANTA_AIR_FROM), 0x00, "Pit fall must clear Manta_AirFrom")
+        self.assertEqual(h.get(D8R5_BANK_SLIDE), 0x00, "Pit fall ($5B>=2) must clear stale !D8R5_BankSlide")
+        self.assertEqual(h.get(D8R5_BANK_THROW), 0x00, "Pit fall ($5B>=2) must clear stale !D8R5_BankThrow")
 
     # ------------------------------------------------------------------
     # 7. CPU fast-exits & frame-splitting keep active gameplay 60 Hz
