@@ -1101,14 +1101,22 @@ class TestD8BossFeel(unittest.TestCase):
         self.assertEqual(h.cpu.a & 0xFF, 1, "RideState==1 with faded Cloud Pad (PadState>=2) returns 1")
         h.put(tcm.MANTA_PAD_STATE, 0)
 
-        # Grounded ($24 == 0 or $FF) with RideState == 0 -> returns 0 with Z=1
+        # Grounded ($24 == 0 or $FF) with RideState == 0: far returns 0 (Z=1), overlapping Pad returns 3!
         h.put(tcm.MANTA_RIDE_STATE, 0)
+        self._put16(h, tcm.LINK_X, 0x0C20)
+        self._put16(h, tcm.LINK_Y, 0x1220)
         for z in (0x00, 0xFF):
             h.put(0x0024, z)
             self._call_jsl(h, "Manta_BehindId_Long", x=0x11, y=0x22)
             self.assertEqual(h.cpu.a & 0xFF, 0)
             self.assertTrue(h.cpu.z)
             self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF), (0x11, 0x22))
+
+        h.put(0x0024, 0)
+        self._put16(h, tcm.LINK_X, 0x0C80 + 26 - 8)
+        self._put16(h, tcm.LINK_Y, 0x12A6 - 26 - 12)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "Grounded RideState==0 inside Cloud Pad bounds must return 3 (Pad behind Link)")
 
         # Takeoff/descent with stale RideState == 2 while airborne ($24 == 6, lx = PadX+39, ly = PadY-25) -> 3!
         h.put(tcm.MANTA_RIDE_STATE, 2)
@@ -1224,6 +1232,109 @@ class TestD8BossFeel(unittest.TestCase):
         h.put(tcm.MIRROR_SHIELD, 2)  # not Mirror Shield
         self._tick_boss(h, 1)
         self.assertEqual(h.get(shield_cue) & 0x04, 0, "Non-Mirror shield must NOT arm shield glint")
+
+    def test_r6_draw_cloud_pad_long_fast_path_and_clipped_fallback(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        def call_pad_counted(*, x: int = 0x33, y: int = 0x44, db: int = 0x2E) -> int:
+            entry = h.addr("Manta_DrawCloudPad_Long")
+            sp = h.cpu.sp
+            h.ram[sp] = 0x00
+            h.ram[sp - 1] = 0x6F
+            h.ram[sp - 2] = 0xFF
+            h.cpu.sp = sp - 3
+            h.cpu.k = (entry >> 16) & 0xFF
+            h.cpu.pc = entry & 0xFFFF
+            h.cpu.db = db
+            h.cpu.dp = 0
+            h.cpu.mf = True
+            h.cpu.xf = True
+            h.cpu.a = 0
+            h.cpu.x = x
+            h.cpu.y = y
+            ops = 0
+            for _ in range(10000):
+                pc = (h.cpu.k << 16) | h.cpu.pc
+                if pc == 0x007000:
+                    return ops
+                if pc in h.stubs:
+                    h.stubs[pc](h)
+                h.lib.cpu_runOpcode(h.p)
+                ops += 1
+            raise AssertionError("Instruction ceiling in Manta_DrawCloudPad_Long")
+
+        def setup_oam(start_slot: int = 0) -> None:
+            for s in range(32):
+                h.put(0x0800 + s * 4 + 1, 0xF0)
+                h.put(0x0A00 + s, 0)
+            self._put16(h, 0x0090, 0x0800)
+            self._put16(h, 0x0092, 0x0A00)
+            h.put(0x000D, start_slot)
+            self._put16(h, 0x00E2, 0x0C00)
+            self._put16(h, 0x00E8, 0x1200)
+
+        # 1. Hidden fast exit (IntroStep=1 or PadState!=0) emits 0 OAM & keeps $0D
+        h.put(tcm.MANTA_INTRO_STEP, 1)
+        h.put(tcm.MANTA_PAD_STATE, 0)
+        setup_oam(2)
+        ops_hidden = call_pad_counted()
+        self.assertEqual(h.get(0x000D), 2)
+        self.assertLessEqual(ops_hidden, 12)
+
+        # 2. On-screen fast path: matches expected 4x2 tiles, preserves X/Y/DBR, advances $0D by 8, <= 180 ops
+        h.put(tcm.MANTA_INTRO_STEP, 5)
+        h.put(tcm.MANTA_PAD_STATE, 0)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C80)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x12A6)
+        setup_oam(3)
+        ops_fast = call_pad_counted(x=0x33, y=0x44, db=0x2E)
+        self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF, h.cpu.db & 0xFF), (0x33, 0x44, 0x2E))
+        self.assertEqual(h.get(0x000D), 11, "On-screen fast path must advance $0D by 8 slots")
+        self.assertLessEqual(ops_fast, 180, f"On-screen Manta_DrawCloudPad_Long took {ops_fast} > 180 ops")
+
+        sx, sy = 0x80 - 32, 0xA6 - 14
+        expected = [
+            (sx + 0,  sy + 0,  0xC0, 0x27),
+            (sx + 16, sy + 0,  0xC2, 0x27),
+            (sx + 32, sy + 0,  0xC2, 0x67),
+            (sx + 48, sy + 0,  0xC0, 0x67),
+            (sx + 0,  sy + 16, 0xC4, 0x27),
+            (sx + 16, sy + 16, 0xC6, 0x27),
+            (sx + 32, sy + 16, 0xC6, 0x67),
+            (sx + 48, sy + 16, 0xC4, 0x67),
+        ]
+        for i, exp in enumerate(expected):
+            slot = 3 + i
+            actual = (
+                h.get(0x0800 + slot * 4 + 0),
+                h.get(0x0800 + slot * 4 + 1),
+                h.get(0x0800 + slot * 4 + 2),
+                h.get(0x0800 + slot * 4 + 3),
+            )
+            self.assertEqual(actual, exp, f"Fast path slot {i} mismatch")
+            self.assertEqual(h.get(0x0A00 + slot), 0x02)
+
+        # 3. Clipped edge fallback: Pad near left edge (PadX=$0C1C -> sx=-4) emits clipped left col ($03) + visible cols ($02)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C1C)
+        setup_oam(0)
+        call_pad_counted(x=0x19, y=0x2A, db=0x2E)
+        self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF, h.cpu.db & 0xFF), (0x19, 0x2A, 0x2E))
+        self.assertEqual(h.get(0x000D), 8)
+        self.assertEqual(h.get(0x0A00 + 0), 0x03, "Left clipped column (sx=-4) must set high-X ext=$03")
+        self.assertEqual(h.get(0x0A00 + 1), 0x02, "On-screen second column (sx=12) must set ext=$02")
+
+        # Far off-screen left (sx=-64) clips all 8 pieces cleanly ($0D unchanged)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0BE0)
+        setup_oam(0)
+        call_pad_counted()
+        self.assertEqual(h.get(0x000D), 0)
+
+        # Slot ceiling fallback ($0D=27 -> emits only 5 pieces up to cap 32)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C80)
+        setup_oam(27)
+        call_pad_counted()
+        self.assertEqual(h.get(0x000D), 32)
 
 
 if __name__ == "__main__":
