@@ -8,13 +8,15 @@ compares each overlay-referenced ID's 8-byte definition with
 Data/overlay_tile16_pins.json.
 
   check_overlay_tile16.py --rom <base.sfc>            check (exit 1 on a changed ID)
-  check_overlay_tile16.py --rom <base.sfc> --update   re-pin after an intended change
   check_overlay_tile16.py --rom <base.sfc> --free     list Tile16 IDs no overlay uses
+  OOS_ALLOW_PIN_REBASE='<approved reason>' check_overlay_tile16.py --rom <base.sfc> --update
 
-Before giving a Tile16 ID new art, pick one that no map and no overlay uses.
+Before giving a Tile16 ID new art, use check_tile16_pins.py --rom <base.sfc> --free-range N
+to pick IDs unused across all 192 maps AND all engine pins. Never run --update to silence drift.
 """
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -82,27 +84,45 @@ def definition(rom, t):
     return rom[TILE16 + t * 8:TILE16 + t * 8 + 8].hex()
 
 
-def main():
+PIN_REBASE_REFUSAL = (
+    "Refusing --update: never rubber-stamp Tile16 pin drift. Fix the overwritten Tile16 "
+    "or set OOS_ALLOW_PIN_REBASE='<approved reason>' after an intentional ASM/pin re-home."
+)
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rom", required=True, type=Path)
     ap.add_argument("--pins", type=Path, default=PINS)
-    ap.add_argument("--update", action="store_true", help="rewrite the pin file from --rom")
+    ap.add_argument(
+        "--update",
+        action="store_true",
+        help="rebase pin file after an approved ASM/pin re-home (requires OOS_ALLOW_PIN_REBASE)",
+    )
     ap.add_argument("--free", action="store_true", help="print Tile16 IDs no overlay references")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+
+    if args.update:
+        rebase_reason = os.environ.get("OOS_ALLOW_PIN_REBASE", "").strip()
+        if not rebase_reason:
+            print(PIN_REBASE_REFUSAL, file=sys.stderr)
+            return 2
+
     rom = args.rom.read_bytes()
     refs = all_refs(rom)
 
     if args.free:
         free = [t for t in range(TILE16_COUNT) if t not in refs]
         print(json.dumps({"overlay_free": ["%03X" % t for t in free]}))
-        print("[*] %d of %d Tile16 IDs have no overlay reference; also check map usage "
-              "(z3ed overworld-tile-stats) before reuse." % (len(free), TILE16_COUNT), file=sys.stderr)
+        print("[*] %d of %d Tile16 IDs have no overlay reference; run "
+              "check_tile16_pins.py --rom <rom> --free-range N before reuse."
+              % (len(free), TILE16_COUNT), file=sys.stderr)
         return 0
 
     if args.update:
         data = {
             "about": "8-byte Tile16 definitions drawn by overworld overlays. "
-                     "Regenerate: python3 Scripts/Build/check_overlay_tile16.py --rom <base> --update",
+                     "Protected build input; rebase only after an approved ASM/pin re-home.",
             "tile16": {"%03X" % t: {"def": definition(rom, t), "users": sorted(u)}
                        for t, u in sorted(refs.items())},
         }
@@ -124,8 +144,8 @@ def main():
         print("[-] %d Tile16 IDs drawn by overlays changed definition:" % len(changed))
         for t, users, old in changed[:40]:
             print("    %03X %s -> %s  used by %s" % (t, old, definition(rom, t), " ".join(sorted(users))))
-        print("    Fix: give the new art free Tile16 IDs and restore these, or move the overlay "
-              "to new IDs. If the change is intended, re-pin with --update.")
+        print("    Fix: move new art to free Tile16 IDs (check_tile16_pins.py --rom <rom> --free-range N) "
+              "and restore these pinned definitions. Never rubber-stamp drift with --update.")
         return 1
     print("[+] %d overlay Tile16 IDs match their pins." % len(refs))
     return 0

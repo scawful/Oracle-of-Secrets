@@ -265,6 +265,64 @@ class TestIceBlockPhysics(unittest.TestCase):
         self.assertEqual(seq[0].direction, "D")
         self.assertEqual(seq[-1].to_pos, (14, 12))
 
+    def test_door_seeding_rejects_walled_off_block(self) -> None:
+        # Door enters west foyer (4..10, 46..52); block + switch sit in a separate
+        # walled enclosure (20..30, 10..22) with no door or stair access.
+        cm = _make_colmaps(
+            room_id=0xDD,
+            upper_rects=[
+                (4, 46, 10, 52, 0x00),
+                (20, 10, 30, 22, 0x0E),
+                (22, 12, 24, 14, 0x24),
+            ],
+        )
+        room = ll.RoomData(
+            room_id=0xDD,
+            name="Walled Enclosure",
+            tag1=0x16,
+            tag2=0x00,
+            bg2_mode=0,
+            collision_mode=0,
+            layout=0,
+            sprites=(ll.SpriteEntry(0, 0xD5, "IceBlock", x=11, y=9, subtype=0, layer=0),),
+            doors=(ll.DoorEntry(0, "West", "Normal Door", 0, tile_x=2, tile_y=47),),
+        )
+        rep = bs.solve_room(room, cm)
+        self.assertEqual(rep.status, "unsolvable")
+        self.assertEqual(rep.block_reachability[0].visited_positions, 1)
+
+    def test_link_requires_2x2_walkable_footprint(self) -> None:
+        # Link enters above block at (14, 10) and can only reach south push spot (14, 18)
+        # via a 1-Tile8-wide (8px) squeeze at x=12, y=14..18 -> must be UNSOLVABLE for 16px Link!
+        cm_narrow = _make_colmaps(
+            room_id=0xDD,
+            upper_rects=[
+                (12, 10, 18, 16, 0x0E),  # north landing + slide lane
+                (12, 16, 13, 20, 0x00),  # 1-Tile8 (8px) crack around left side
+                (12, 18, 18, 22, 0x00),  # south push pocket
+                (14, 10, 16, 12, 0x24),  # switch above block
+            ],
+        )
+        room = _make_room(
+            room_id=0xDD,
+            sprites=(ll.SpriteEntry(0, 0xD5, "IceBlock", x=7, y=8, subtype=0, layer=0),),
+        )
+        rep_narrow = bs.solve_room(room, cm_narrow, extra_link_starts=[(16, 10)])
+        self.assertEqual(rep_narrow.status, "unsolvable")
+
+        # Widening the side passage to 2 Tile8s (16px, x=12..13) makes it SOLVABLE!
+        cm_wide = _make_colmaps(
+            room_id=0xDD,
+            upper_rects=[
+                (12, 10, 18, 16, 0x0E),
+                (12, 16, 14, 20, 0x00),  # 2-Tile8 (16px) corridor
+                (12, 18, 18, 22, 0x00),
+                (14, 10, 16, 12, 0x24),
+            ],
+        )
+        rep_wide = bs.solve_room(room, cm_wide, extra_link_starts=[(16, 10)])
+        self.assertEqual(rep_wide.status, "solvable")
+
 
 class TestExportParsers(unittest.TestCase):
     """Tests for pot-switch and vanilla pushable_block export JSON parsing."""
@@ -297,6 +355,17 @@ class TestExportParsers(unittest.TestCase):
         self.assertEqual(len(blocks), 1)
         self.assertEqual(blocks[0].kind, "pushable_block")
         self.assertEqual((blocks[0].x, blocks[0].y), (30, 21))
+
+    def test_failed_room_export_raises_for_standard_rooms(self) -> None:
+        from unittest import mock
+        import subprocess
+
+        bad_proc = subprocess.CompletedProcess(["z3ed"], returncode=1, stdout="", stderr="export crash")
+        with mock.patch.object(bs.subprocess, "run", return_value=bad_proc):
+            with self.assertRaisesRegex(RuntimeError, "dungeon-export-room failed"):
+                bs._load_room_export_json("/tmp/fake.sfc", 0xAE)
+            # Expanded rooms (>0x127) legitimately return None without calling z3ed
+            self.assertIsNone(bs._load_room_export_json("/tmp/fake.sfc", 0x128))
 
 
 class TestD5DDFixtureROMs(unittest.TestCase):

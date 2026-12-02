@@ -144,6 +144,7 @@ def _gate_command(
     if gate_rel in (
         "Scripts/Build/check_zscream_overlap.py",
         "Scripts/Build/check_bank_overlap.py",
+        "Scripts/Build/check_org_overlap.py",
     ):
         if dry_sym is None:
             return None, f"{gate_rel} requires --symbols (or sibling .sym of --rom)"
