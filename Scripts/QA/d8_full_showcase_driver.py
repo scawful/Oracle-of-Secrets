@@ -2355,6 +2355,9 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             continue
 
         # 5. Strip Gale front-head puffs or inhale nearby Mini Gyorgs with Gust Jar
+        if m["pm1"] == 7 and m["st1"] in (0, 1) and ctx.v6_audit["gale_3_puff_oam_max"] < 5:
+            ctx.step("", 4, step_size=1, force_telemetry=True)
+            m = read_manta_state(ctx.s)
         if m["pm1"] != 0 and gust_cooldown == 0:
             puff = _find_active_puff(ctx, m, 1)
             if puff is not None:
@@ -3218,7 +3221,7 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
         "| Metric | v3 | v4 | v5 | v6 (Measured) | Target / Notes |",
         "|---|---:|---:|---:|---:|---|",
         f"| Video Duration | `145.73s` (`8,758` f) | `131.95s` (`7,930` f) | `139.30s` (`8,372` f) | **`{tot_s:.2f}s` (`{tot_fr:,}` f)** | Stall-free natural full run |",
-        f"| `cloud_shield_3_puff_oam_max` | `3` | `3` | `3` | **`{v6.get('cloud_shield_3_puff_oam_max')}`** | `>= 4` (`5` OAMs face-anchored `dy={v6.get('mother_puff_face_anchor_dy')}/{v6.get('gale_puff_face_anchor_dy')}`) |",
+        f"| `cloud_shield_3_puff_oam_max` | `3` | `3` | `3` | **`{v6.get('cloud_shield_3_puff_oam_max')}` (`M={v6.get('mother_3_puff_oam_max')}, G={v6.get('gale_3_puff_oam_max')}`)** | `>= 5` (`5` OAMs face-anchored `dy={v6.get('mother_puff_face_anchor_dy')}/{v6.get('gale_puff_face_anchor_dy')}`) |",
         f"| `shield_break_events` | — | — | — | **`{v6.get('shield_break_events')}`** | Radial cloud shatter (`D8Fx_BreakTmr`), 0 flash |",
         f"| `armored_cloud_tink_events` | — | — | — | **`{v6.get('armored_cloud_tink_events')}`** | Cloud-bounce wind-swirl cue on armored sword hit |",
         f"| `stagger_sword_hits` / `bare_core_sword_hits` | `0 / 0` | `— / 0` | `— / 0` | **`{v6.get('stagger_sword_hits')} / {v6.get('bare_core_sword_hits')}`** | Mirror-stagger-only Master Sword (`>= 4` stagger, `0` bare-orbit) |",
