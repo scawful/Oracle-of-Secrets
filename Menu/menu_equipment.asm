@@ -191,12 +191,12 @@ Menu_Equipment_Move:
 ; Visual left-to-right slot order per 3x3 E2 row:
 ;   Row 0 (Gear):  Story(24), Heavy(25), Green(26), Blue(27), Red(28)
 ;   Row 1 (Top):   Deku(0), Zora(1), Goron(29) | Power(6), Armor(7), Heart(8)
-;   Row 2 (Mid):   Wolf(2), Stone(4), Garo(5) | Light(9), Blast(10), Steadfast(11)
+;   Row 2 (Mid):   Wolf(2), Garo(5), Stone(4) | Light(9), Blast(10), Steadfast(11)
 ;   Row 3 (Bot):   Bunny(3), Frog(30), FierceDeity(31) | Mana(32), Charge(33), Whisp(34)
 Menu_Equipment_VisualOrder:
   db 24,25,26,27,28
   db 0,1,29,6,7,8
-  db 2,4,5,9,10,11
+  db 2,5,4,9,10,11
   db 3,30,31,32,33,34
 ; Visual row (0=Gear, 1=Top, 2=Mid, 3=Bot) per logical slot 0..34.
 Menu_Equipment_Rows:
@@ -204,7 +204,7 @@ Menu_Equipment_Rows:
   db 1,3,3, 3,3,3
 ; Absolute tile column of each icon (menu_offset column + 4), for vertical moves.
 Menu_Equipment_Columns:
-  db 6,9,6,6,9,12, 18,21,24,18,21,24, 6,9,12,18,21,24, 6,9,12,18,21,24, 7,11,18,21,24
+  db 6,9,6,6,12,9, 18,21,24,18,21,24, 6,9,12,18,21,24, 6,9,12,18,21,24, 7,11,18,21,24
   db 12,9,12, 18,21,24
 
 Menu_Equipment_Select:
@@ -462,10 +462,10 @@ Menu_Equipment_Gfx:
   dw SwordGFX,SwordGFX,TunicGFX,TunicGFX,TunicGFX
 ; E2 3x3 layout (DrawMenuItem adds +4,+4):
 ;   Gear (row 10): Story (10,7), Heavy (10,11) | Green (10,18), Blue (10,21), Red (10,24)
-;   Masks 3x3 (rows 14, 17, 20; cols 6,9,12): Deku,Zora,Goron / Wolf,Stone,Garo / Bunny,Frog,FD
+;   Masks 3x3 (rows 14, 17, 20; cols 6,9,12): Deku,Zora,Goron / Wolf,Garo,Stone / Bunny,Frog,FD
 ;   Rings 3x3 (rows 14, 17, 20; cols 18,21,24): Power,Armor,Heart / Light,Blast,Steadfast / Mana,Charge,Whisp
 Menu_Equipment_Pos:
-  dw menu_offset(10,2),menu_offset(10,5),menu_offset(13,2),menu_offset(16,2),menu_offset(13,5),menu_offset(13,8)
+  dw menu_offset(10,2),menu_offset(10,5),menu_offset(13,2),menu_offset(16,2),menu_offset(13,8),menu_offset(13,5)
   dw menu_offset(10,14),menu_offset(10,17),menu_offset(10,20),menu_offset(13,14),menu_offset(13,17),menu_offset(13,20)
   dw menu_offset(17,2),menu_offset(17,5),menu_offset(17,8),menu_offset(17,14),menu_offset(17,17),menu_offset(17,20)
   dw menu_offset(19,2),menu_offset(19,5),menu_offset(19,8)
