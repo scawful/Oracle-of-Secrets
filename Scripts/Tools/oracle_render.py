@@ -16,6 +16,49 @@ CAPABILITIES = {"overworld-render": ("--source-root", "--graphics-preview", "--a
                 "dungeon-render": ("--graphics-entrance", "--compiled-build-receipt")}
 
 
+# Regular entrances used in the Oracle room graphics census. A room may also
+# have additional direct entrances that select different graphics.
+GROUP_GRAPHICS_ENTRANCES = {'d1': 0x26, 'd2_tail': 0x15, 'd3_kalyxo_castle': 0x04, 'd3_kalyxo_main': 0x28, 'd3_kalyxo_prison': 0x32,
+        'd3_kalyxo_prison_4f': 0x32, 'd3_kalyxo_throne_059': 0x2b, 'd3_kalyxo_sewer': 0x28, 'd3_kalyxo_sewer_072': 0x28,
+        'd6_goron_f1': 0x27, 'd6_goron_lower': 0x27, 'd8_aether_spire': 0x29, 'shrine_power': 0x03,
+        'd1_shrine23_extra': 0x0c, 'wind_tribe_temple': 0x71}
+
+def room_graphics_contexts(groups, entrances):
+    """Choose a labeled primary view and retain all actual direct entrances."""
+    direct = {}
+    by_id = {}
+    for row in entrances:
+        if row["x"] or row["y"]:
+            by_id[int(row["entrance"], 16)] = row
+            direct.setdefault(int(row["room"], 16), []).append(row)
+    group_entrances = dict(GROUP_GRAPHICS_ENTRANCES)
+    groups_by_room = {}
+    for group in groups:
+        members = [int(room, 16) for room in group["rooms"]]
+        for room in members:
+            if group.get("world") != "abyss":
+                groups_by_room.setdefault(room, group["name"])
+        candidates = [row for room in members for row in direct.get(room, [])]
+        if candidates and len({row["blockset"] for row in candidates}) == 1:
+            group_entrances.setdefault(group["name"], int(candidates[0]["entrance"], 16))
+    results = {}
+    for room in direct.keys() | groups_by_room.keys():
+        choices = sorted(direct.get(room, []), key=lambda e: int(e["entrance"], 16))
+        preferred = group_entrances.get(groups_by_room.get(room))
+        # Recorded route used for the Glacia CD room review.
+        if room == 0xCD and 0x34 in by_id:
+            preferred = 0x34
+        selected = next((row for row in choices if int(row["entrance"], 16) == preferred), None)
+        if selected is None and choices:
+            selected = choices[0]
+        mode = "direct" if selected else "group"
+        if selected is None:
+            selected = by_id.get(preferred)
+        results[room] = {"entry": int(selected["entrance"], 16) if selected else None,
+                         "mode": mode if selected else "default", "direct": choices}
+    return results
+
+
 def digest(path, algorithm="sha256"):
     return hashlib.new(algorithm, Path(path).read_bytes()).hexdigest()
 
