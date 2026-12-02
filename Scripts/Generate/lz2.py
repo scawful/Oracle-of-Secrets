@@ -105,3 +105,65 @@ if __name__ == '__main__':
         for enc in (stored, compress):
             e = enc(t); assert decompress(e)[0] == t, enc.__name__
     print('self-test ok')
+
+
+def compress_optimal(data: bytes) -> bytes:
+    """Exact shortest-path DP LC-LZ2 compressor (round-trips through decompress)."""
+    n = len(data)
+    inf = 10**9
+    edges: list[list[tuple[int, bytes]]] = [[] for _ in range(n)]
+    for i in range(n):
+        ln = 1
+        while i + ln < n and ln < 1024 and data[i + ln] == data[i]:
+            ln += 1
+        for s in range(2, ln + 1):
+            edges[i].append((s, _hdr(1, s) + bytes([data[i]])))
+        if i + 1 < n:
+            ln = 2
+            while i + ln < n and ln < 1024 and data[i + ln] == data[i + (ln & 1)]:
+                ln += 1
+            for s in range(3, ln + 1):
+                edges[i].append((s, _hdr(2, s) + data[i:i + 2]))
+        ln = 1
+        while i + ln < n and ln < 1024 and data[i + ln] == (data[i] + ln) & 0xFF:
+            ln += 1
+        for s in range(2, ln + 1):
+            edges[i].append((s, _hdr(3, s) + bytes([data[i]])))
+        best_at_len: dict[int, int] = {}
+        for j in range(i):
+            if data[j] == data[i]:
+                ln = 1
+                while i + ln < n and ln < 1024 and data[j + ln] == data[i + ln]:
+                    ln += 1
+                for s in range(3, ln + 1):
+                    if s not in best_at_len:
+                        best_at_len[s] = j
+        for s, j in best_at_len.items():
+            edges[i].append((s, _hdr(4, s) + bytes([j & 0xFF, j >> 8])))
+    dp = [inf] * (n + 1)
+    choice: list[tuple[int, bytes] | None] = [None] * (n + 1)
+    dp[n] = 1  # $FF terminator
+    for i in range(n - 1, -1, -1):
+        for ln, tok in edges[i]:
+            cost = len(tok) + dp[i + ln]
+            if cost < dp[i]:
+                dp[i] = cost
+                choice[i] = (i + ln, tok)
+        for k in range(i + 1, min(n, i + 1024) + 1):
+            hdr = _hdr(0, k - i)
+            cost = len(hdr) + (k - i) + dp[k]
+            if cost < dp[i]:
+                dp[i] = cost
+                choice[i] = (k, hdr + data[i:k])
+    out = bytearray()
+    pos = 0
+    while pos < n:
+        step = choice[pos]
+        assert step is not None
+        nxt, tok = step
+        out += tok
+        pos = nxt
+    out.append(0xFF)
+    res = bytes(out)
+    assert decompress(res)[0] == data, "opt LZ2 round-trip failed"
+    return res

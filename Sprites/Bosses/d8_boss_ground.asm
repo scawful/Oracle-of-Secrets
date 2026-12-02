@@ -1305,13 +1305,15 @@ Manta_BehindId_Long:
     JSR Manta_BehindPadOverlap : BCS .pad
     LDA.b #$02 : RTL
   .grounded
-  LDA.l Manta_RideState : BEQ .out
-  CMP.b #$01 : BNE .out
-    ; Mother is BG2 (needs no Region B); draw Cloud Pad in Region B when Link overlaps it!
-    JSR Manta_BehindPadOverlap : BCS .pad
-    LDA.b #$01
-    .out
+  LDA.l Manta_RideState : CMP.b #$02 : BCS .out_nz
+    PHA : JSR Manta_BehindPadOverlap : BCS .pad_pop
+    PLA
     RTL
+  .out_nz
+  ORA.b #$00
+  RTL
+  .pad_pop
+  PLA
   .pad
   LDA.b #$03 : RTL
 }
@@ -1337,3 +1339,69 @@ Manta_BehindPadOverlap:
   CLC
   RTS
 }
+
+; Draws the Buoyant Cloud-Puff spring pad (4x2 16x16 SP-3 cumulus platform, prio 2).
+; On-screen fast path (0<=sx<$C0, 0<=sy<$D0, $0D<=24) writes 8 16-bit OAM entries in ~169 ops;
+; clipped fallback uses Manta_EmitOamSized_Long when near a screen edge or slot ceiling.
+; Entry/exit: M=8 X=8; preserves X, Y, DBR.
+Manta_DrawCloudPad_Long:
+{
+  LDA.l Manta_IntroStep : DEC A : CMP.b #$02 : BCC .ret
+  LDA.l Manta_PadState : BEQ .vis
+  .ret
+  RTL
+
+  .vis
+  PHX : PHY : PHB
+  LDA.b #$7E : PHA : PLB               ; keep DBR=$7E so ($90)/($92) OAM writes hit WRAM, not Bank $77
+  REP #$20
+  LDA.l Manta_CloudPadX : SEC : SBC.b $E2 : SEC : SBC.w #32 : STA.b $00
+  LDA.l Manta_CloudPadY : SEC : SBC.b $E8 : SEC : SBC.w #14 : STA.b $02
+  CMP.w #$00D0 : BCS .slow
+  LDA.b $00 : CMP.w #$00C0 : BCS .slow
+  LDA.b $0D : AND.w #$00FF : CMP.w #25 : BCS .slow
+    ; Fast path (M=16, X=8): all 8 16x16 pieces sit cleanly on-screen with ext=$02.
+    STA.b $04                          ; $04 = old $0D (0..24)
+    TAY                                ; Y = old $0D (for ($92))
+    CLC : ADC.w #$0008
+    SEP #$20 : STA.b $0D : REP #$20
+    LDA.b $02 : XBA : ORA.b $00 : STA.b $06 ; $06 = (sy << 8) | sx
+    LDA.w #$0202
+    STA.b ($92), Y : INY : INY
+    STA.b ($92), Y : INY : INY
+    STA.b ($92), Y : INY : INY
+    STA.b ($92), Y
+    LDA.b $04 : ASL #2 : TAY           ; Y = old $0D * 4 (0..96)
+    LDX.b #$00
+    .fast_lp
+      LDA.b $06 : CLC : ADC.l Manta_PadFastXY, X : STA.b ($90), Y : INY : INY
+      LDA.l Manta_PadFastTP, X : STA.b ($90), Y : INY : INY
+      INX : INX : CPX.b #$10 : BCC .fast_lp
+    SEP #$20
+    PLB : PLY : PLX
+    RTL
+
+  .slow
+  SEP #$20
+  LDA.b #$02 : STA.b $09
+  LDX.b #$00
+  .slow_lp
+    REP #$20
+    LDA.l Manta_PadFastXY, X : AND.w #$00FF : CLC : ADC.b $00 : STA.b $04
+    LDA.l Manta_PadFastXY+1, X : AND.w #$00FF : CLC : ADC.b $02 : STA.b $06
+    SEP #$20
+    LDA.l Manta_PadFastTP, X : STA.b $08
+    LDA.l Manta_PadFastTP+1, X : STA.b $0C
+    PHX
+    JSL Manta_EmitOamSized_Long|$800000
+    PLX
+    INX : INX : CPX.b #$10 : BCC .slow_lp
+  PLB : PLY : PLX
+  RTL
+}
+
+Manta_PadFastXY:
+  dw $0000, $0010, $0020, $0030, $1000, $1010, $1020, $1030
+Manta_PadFastTP:
+  db !MTile_SancTL, $27, !MTile_SancTC, $27, !MTile_SancTC, $67, !MTile_SancTL, $67
+  db !MTile_SancBL, $27, !MTile_SancBC, $27, !MTile_SancBC, $67, !MTile_SancBL, $67

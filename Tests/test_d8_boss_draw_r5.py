@@ -1458,6 +1458,131 @@ class TestD8BossDrawR5(unittest.TestCase):
             self._tick(h, 1, frame=0x04)
             self.assertEqual(h.get(D8FX_BEHIND_CACHE), expect_id, f"RideState={ride_state} must cache BehindId={expect_id}")
 
+    def test_r6_step2_gale_draw_one_manta_fast_path_parity(self) -> None:
+        """Gale Manta_DrawOneManta fast path matches .slow_piece OAM bytes & enforces edge/V-flip/slot fallbacks."""
+        h = self.make()
+        gale_flip = self.labels["Manta_GaleFlip"]
+        manta_angle = self.labels["Manta_Angle"]
+
+        def call_draw_gale(start_slot: int = 0) -> tuple[int, int, list[tuple[int, int, int, int, int]]]:
+            entry = self.labels["Manta_DrawOneManta"]
+            sp = h.cpu.sp
+            h.ram[sp] = 0x6F
+            h.ram[sp - 1] = 0xFF
+            h.cpu.sp = sp - 2
+            h.cpu.k = (entry >> 16) & 0xFF
+            h.cpu.pc = entry & 0xFFFF
+            h.cpu.db = 0x2E
+            h.cpu.dp = 0
+            h.cpu.mf = True
+            h.cpu.xf = True
+            h.cpu.a = 0x0001
+            h.cpu.x = 0
+            h.cpu.y = 0
+            h.put(0x000D, start_slot & 0xFF)
+            h.put(0x0090, 0x00)
+            h.put(0x0091, 0x08)
+            h.put(0x0092, 0x20)
+            h.put(0x0093, 0x0A)
+            h.ram[0x0800:0x0884] = b"\xF0" * 0x84
+            h.ram[0x0A20:0x0A40] = b"\x00" * 0x20
+            ret_pc = (entry & 0xFF0000) | 0x7000
+            ops = 0
+            for _ in range(5000):
+                pc = (h.cpu.k << 16) | h.cpu.pc
+                if pc == ret_pc:
+                    if h.bad_hw_accesses:
+                        raise AssertionError(f"Bad hardware access: {h.bad_hw_accesses}")
+                    end_slot = h.get(0x000D)
+                    entries = self._read_oam(h, 0x0800 + start_slot * 4, 0x0A20 + start_slot, end_slot - start_slot)
+                    return ops, end_slot, entries
+                if pc in h.stubs:
+                    h.stubs[pc](h)
+                ops += 1
+                h.lib.cpu_runOpcode(h.p)
+            raise AssertionError("Manta_DrawOneManta did not return")
+
+        def setup_pose(pose: str, gx: int, gy: int) -> int:
+            self._init_combat(h)
+            h.ram[0x00E2] = 0x00
+            h.ram[0x00E3] = 0x0C
+            h.ram[0x00E8] = 0x00
+            h.ram[0x00E9] = 0x12
+            self._pin_manta(h, 0, 0x0C80, 0x1270)
+            self._pin_manta(h, 1, gx, gy)
+            h.put(tcm.MANTA_HP + 0, 10)
+            h.put(tcm.MANTA_HP + 1, 10)
+            h.put(tcm.MANTA_RIDE_STATE, 0)
+            h.put(tcm.MANTA_BANK_SLIDE, 0)
+            h.put(gale_flip, 0)
+            h.put(tcm.MANTA_ECL_TMR, 0)
+            h.put(tcm.FRAME_CTR, 0x10)
+            if pose == "Hover":
+                h.put(tcm.MANTA_STATE + 1, 0)
+                h.put(tcm.MANTA_PUFF_MASK + 1, 7)
+                h.put(manta_angle + 1, 0)
+                return 10
+            if pose == "Spread":
+                h.put(tcm.MANTA_STATE + 1, 0)
+                h.put(tcm.MANTA_PUFF_MASK + 1, 7)
+                h.put(manta_angle + 1, 8)
+                return 10
+            if pose == "Bank":
+                h.put(tcm.MANTA_STATE + 1, 6)  # !MState_Dive -> !MPose_Bank (6 pieces)
+                h.put(tcm.MANTA_PUFF_MASK + 1, 7)
+                return 6
+            if pose == "Under":
+                h.put(tcm.MANTA_STATE + 1, 2)  # !MState_Staggered -> 1 core + !MPose_Under (10 pieces)
+                h.put(tcm.MANTA_PUFF_MASK + 1, 0)
+                h.put(tcm.MANTA_TIMER + 1, 100)
+                return 11
+            raise ValueError(pose)
+
+        under_fast: list[tuple[int, int, int, int, int]] = []
+        for pose in ("Hover", "Spread", "Bank", "Under"):
+            expect = setup_pose(pose, 0x0C80, 0x1270)  # (sx=128, sy=112) fast path
+            ops_fast, slot_fast, oam_fast = call_draw_gale()
+            self.assertEqual(slot_fast, expect, f"{pose} fast slot count mismatch")
+            self.assertLessEqual(ops_fast, 280 if pose != "Under" else 360, f"{pose} fast op budget exceeded: {ops_fast}")
+
+            setup_pose(pose, 0x0C80, 0x12C8)  # (sx=128, sy=200) slow Y fallback, pieces all on-screen
+            ops_slow_y, slot_slow_y, oam_slow_y = call_draw_gale()
+            self.assertEqual(slot_slow_y, expect)
+            self.assertGreater(ops_slow_y, ops_fast, f"{pose} slow Y fallback should not hit fast path")
+            shifted_y = [(i, x, (y - 88) & 0xFF, t, p, ext) for (i, x, y, t, p, ext) in oam_slow_y]
+            self.assertEqual(oam_fast, shifted_y, f"{pose} fast path vs slow-Y OAM mismatch")
+
+            setup_pose(pose, 0x0CE0, 0x1270)  # (sx=224, sy=112) slow X fallback, pieces all in [192..240]
+            ops_slow_x, slot_slow_x, oam_slow_x = call_draw_gale()
+            self.assertEqual(slot_slow_x, expect)
+            self.assertGreater(ops_slow_x, ops_fast, f"{pose} slow X fallback should not hit fast path")
+            shifted_x = [(i, (x - 96) & 0xFF, y, t, p, ext) for (i, x, y, t, p, ext) in oam_slow_x]
+            self.assertEqual(oam_fast, shifted_x, f"{pose} fast path vs slow-X OAM mismatch")
+
+            if pose == "Under":
+                under_fast = oam_fast
+
+        # Left-edge clip fallback (sx=8 < 32): drops off-screen left pieces and sets ext=$03 for -15<=x<0
+        setup_pose("Hover", 0x0C08, 0x1270)
+        _, slot_edge, oam_edge = call_draw_gale()
+        self.assertLess(slot_edge, 10, f"Clipped left edge must drop off-screen pieces, got {slot_edge}")
+        self.assertTrue(any(ext == 0x03 for _, _, _, _, _, ext in oam_edge), f"Expected ext=$03 left wrap: {oam_edge}")
+
+        # Belly-up V-flip fallback ($0B & $80 != 0): forces .slow_piece8 with flipped Y = 2*112 - 16 - y
+        setup_pose("Under", 0x0C80, 0x1270)
+        h.put(gale_flip, 0x80)
+        _, slot_vflip, oam_vflip = call_draw_gale()
+        self.assertEqual(slot_vflip, 11)
+        flipped_expect = [(i, x, (208 - y) & 0xFF, t, p | 0x80, ext) for (i, x, y, t, p, ext) in under_fast[1:]]
+        self.assertEqual(oam_vflip[1:], flipped_expect, f"V-flip fallback mismatch: {oam_vflip[1:]} vs {flipped_expect}")
+
+        # Slot-ceiling fallback ($0D=23, 23+10>32): fills slots 23..31 without touching slot 32
+        setup_pose("Hover", 0x0C80, 0x1270)
+        _, slot_cap, oam_cap = call_draw_gale(start_slot=23)
+        self.assertEqual(slot_cap, 32)
+        self.assertEqual(len(oam_cap), 9)
+        self.assertEqual(h.get(0x0881), 0xF0, "Slot 32 Y must stay hidden at $F0")
+
 
 if __name__ == "__main__":
     unittest.main()

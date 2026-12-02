@@ -219,7 +219,8 @@ class DungeonMapAuditAndRepairTest(unittest.TestCase):
             for did in ("SOC", "D6"):
                 for r in dj[did]["rooms"]:
                     room = int(r["id"], 16)
-                    fp = dm.room_footprint(proj_cp, room, tdp)
+                    fp = dm.room_footprint(proj_cp, room, tdp,
+                                           [f"--project-context={PROJ_ROM.with_name('project.yaze')}"])
                     grid = [[int(c) for c in row] for row in fp["footprint"]]
                     best_iou, best_t = max(((dm.iou(grid, sil[i]), i) for i in in_use), default=(0.0, 0))
                     rows.append({

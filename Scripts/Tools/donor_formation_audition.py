@@ -13,6 +13,8 @@ edits exclusively on a /tmp copy and renders authentic z3ed PPU comparisons.
 from __future__ import annotations
 
 import argparse
+import subprocess
+import shutil
 from collections import Counter
 import json
 from pathlib import Path
@@ -412,31 +414,62 @@ def run_z3ed_scratch_preview(
     at_xy: tuple[int, int],
     z3ed_bin: Path,
     out_dir: Path,
+    project_context: Path | None = None,
 ) -> dict[str, Any] | None:
     """Copy target_rom to /tmp scratch, apply overworld-set-tile, and render PPU Before vs After."""
     cmds = C.z3ed_supported_commands(z3ed_bin)
     if "overworld-render" not in cmds or "overworld-set-tile" not in cmds:
-        return None
+        raise ValueError(f"{z3ed_bin} lacks the commands required for a scratch preview")
     out_dir.mkdir(parents=True, exist_ok=True)
     before_png = out_dir / f"ppu_preview_ow{target_ow:02X}_before.png"
     after_png = out_dir / f"ppu_preview_ow{target_ow:02X}_after.png"
     compare_png = out_dir / f"ppu_preview_ow{target_ow:02X}_compare.png"
 
+    import oracle_render
+    import configparser
+
+    is_native = oracle_render.native_rom(target_rom_path)
+    if is_native:
+        descriptor, cfg = oracle_render.matched_project(target_rom_path, project_context)
+        oracle_render.check_overworld_binding(descriptor, cfg)
+        oracle_render.check_capabilities(z3ed_bin, "overworld-render")
+
     with C.staged_ro_rom(target_rom_path) as (staged_rom, _sha):
-        C.run_z3ed_json(z3ed_bin, [
-            "overworld-render", f"--rom={staged_rom}", f"--screen=0x{target_ow:02X}", f"--out={before_png}"
-        ])
+        # Keep both intermediate PNGs private until every edit and render succeeds.
+        def draw(dst, descriptor_args):
+            command = [str(z3ed_bin), "overworld-render", f"--rom={staged_rom}",
+                       f"--screen=0x{target_ow:02X}", f"--out={dst}", *descriptor_args]
+            subprocess.run(command, check=True, capture_output=True)
+
+        first = staged_rom.with_suffix(".before.png")
+        last = staged_rom.with_suffix(".after.png")
+        draw(first, [f"--project-context={descriptor}"] if is_native else [])
         ax, ay = at_xy
         for dy, row in enumerate(tile16_grid):
             for dx, tid in enumerate(row):
-                C.run_z3ed_json(z3ed_bin, [
-                    "overworld-set-tile", f"--rom={staged_rom}",
-                    f"--map=0x{target_ow:02X}", f"--x={ax + dx}", f"--y={ay + dy}",
-                    f"--tile=0x{tid:04X}", "--write", "--allow-lyra-layout-writes",
-                ])
-        C.run_z3ed_json(z3ed_bin, [
-            "overworld-render", f"--rom={staged_rom}", f"--screen=0x{target_ow:02X}", f"--out={after_png}"
-        ])
+                subprocess.run([str(z3ed_bin), "overworld-set-tile", f"--rom={staged_rom}",
+                                f"--map=0x{target_ow:02X}", f"--x={ax + dx}", f"--y={ay + dy}",
+                                f"--tile=0x{tid:04X}", "--write", "--allow-lyra-layout-writes"],
+                               check=True, capture_output=True)
+        after_args = []
+        if is_native:
+            # Only this function changed this disposable ROM. Preserve the verified
+            # source and palette bindings and anchor relative paths at their origin.
+            scratch = configparser.ConfigParser(interpolation=None)
+            scratch["project"] = {"name": "Formation preview"}
+            scratch["files"] = {"rom_filename": str(staged_rom)}
+            for key in ("code_folder", "overworld_graphics_preview"):
+                scratch["files"][key] = str((descriptor.parent / cfg["files"][key]).resolve())
+            scratch["graphics_sheets"] = dict(cfg["graphics_sheets"])
+            scratch["rom_addresses"] = dict(cfg["rom_addresses"])
+            scratch["rom"] = {"expected_hash": oracle_render.digest(staged_rom, "sha1"), "write_policy": "block"}
+            derived = staged_rom.with_suffix(".yaze")
+            with derived.open("w") as f:
+                scratch.write(f, space_around_delimiters=False)
+            after_args = [f"--project-context={derived}"]
+        draw(last, after_args)
+        shutil.copyfile(first, before_png)
+        shutil.copyfile(last, after_png)
 
     if before_png.is_file() and after_png.is_file():
         b_im = Image.open(before_png).convert("RGB")
@@ -446,8 +479,8 @@ def run_z3ed_scratch_preview(
         cmp_im.paste(a_im, (b_im.width + 16, 40))
         dr = ImageDraw.Draw(cmp_im)
         f_h = _load_font(16)
-        dr.text((12, 10), f"Genuine PPU Before (OW 0x{target_ow:02X})", font=f_h, fill=UI_TEXT)
-        dr.text((b_im.width + 28, 10), f"Genuine PPU After (/tmp scratch @ {at_xy[0]},{at_xy[1]})", font=f_h, fill=UI_GREEN)
+        dr.text((12, 10), f"z3ed Before (OW 0x{target_ow:02X})", font=f_h, fill=UI_TEXT)
+        dr.text((b_im.width + 28, 10), f"z3ed After (/tmp scratch @ {at_xy[0]},{at_xy[1]})", font=f_h, fill=UI_GREEN)
         cmp_im.save(compare_png)
         return {
             "before_png": str(before_png),
@@ -465,6 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--box", action="append", default=[], help="Map Tile16 formation box x,y,w,h (repeatable)")
     ap.add_argument("--tile16s", help="Explicit comma-separated donor Tile16 IDs (hex or dec)")
     ap.add_argument("--cols", type=int, default=4, help="Grid width when using --tile16s")
+    ap.add_argument("--project-context", type=Path, help="Matched context for the original target ROM")
     ap.add_argument("--target-rom", type=Path, default=C.DEFAULT_PROJ_ROM, help="Target Oracle ROM (read-only)")
     ap.add_argument("--vanilla-rom", type=Path, default=C.DEFAULT_VANILLA_ROM, help="Vanilla ALTTP ROM for reuse dedupe")
     ap.add_argument("--target-ow", help="Target Overworld area ID in hex for palette & loaded Tile8s")
@@ -570,6 +604,7 @@ def main(argv: list[str] | None = None) -> int:
                 ax, ay = (int(x.strip(), 0) for x in args.z3ed_preview_at.split(","))
                 ppu_preview = run_z3ed_scratch_preview(
                     target_rom_path=args.target_rom,
+                    project_context=args.project_context,
                     target_ow=t_ow,
                     tile16_grid=grids[0][1],
                     at_xy=(ax, ay),

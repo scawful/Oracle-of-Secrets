@@ -77,7 +77,6 @@ sys.path.insert(0, str(ROOT / "Scripts/Generate"))
 import check_overworld_seams as cos  # noqa: E402
 
 LIVE_PROJECT_ROM = Path.home() / "Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"
-PINNED_Z3ED = Path.home() / ".yaze/qualified/c3281ef0e2e28389fb985bd39c84cf1bfe4b8b5d/z3ed"
 
 # ---------------------------------------------------------------------------
 # smithy03
@@ -454,15 +453,9 @@ def check29(ctx: cos.OverworldContext) -> list[str]:
 
 # ---------------------------------------------------------------------------
 def find_z3ed() -> str:
-    env = os.environ.get("OOS_Z3ED_BIN")
-    if env:
-        return env
-    if PINNED_Z3ED.exists():
-        return str(PINNED_Z3ED)
-    out = subprocess.run(
-        ["bash", "-c", f'source "{ROOT}/Scripts/Build/z3ed_locator.sh" && oos_find_z3ed "{ROOT}"'],
-        capture_output=True, text=True, check=True)
-    return out.stdout.strip().splitlines()[-1]
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+    import oracle_render
+    return str(oracle_render.resolve_tool(None))
 
 
 def guard(path: Path) -> None:

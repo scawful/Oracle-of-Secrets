@@ -66,10 +66,12 @@ class ParityError(ValueError):
     """Invalid input, missing dependency, or failed external CLI step."""
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+import oracle_render
+
+
 def default_z3ed(explicit: str | None = None) -> str:
-    if explicit:
-        return explicit
-    return os.environ.get("Z3ED") or shutil.which("z3ed") or "z3ed"
+    return str(oracle_render.resolve_tool(explicit or os.environ.get("Z3ED")))
 
 
 def extract_json(text: str, source: str = "z3ed output") -> dict[str, Any]:
@@ -402,6 +404,9 @@ def run_overlay_ab(
     src_bundle, src_yaze, src_rom = resolve_project_bundle(project_path, rom_override)
     wall_index = load_wall_profile_index(wall_profiles_path)
     z3ed = default_z3ed(z3ed_bin)
+    if oracle_render.native_rom(src_rom):
+        oracle_render.matched_project(src_rom, src_yaze)
+        oracle_render.check_capabilities(z3ed, "dungeon-render")
 
     tmp_base = Path("/tmp") if Path("/tmp").is_dir() else None
     with TemporaryDirectory(prefix="oos_kit_overlay_ab_", dir=tmp_base) as td:

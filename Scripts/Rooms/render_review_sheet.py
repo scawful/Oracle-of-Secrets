@@ -22,21 +22,10 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 
-def find_default_z3ed() -> Path | None:
-    """Locate z3ed via $YAZE_Z3ED, PATH, or ~/.local/bin/z3ed."""
-    env_z3ed = os.environ.get("YAZE_Z3ED")
-    if env_z3ed:
-        return Path(env_z3ed)
-    which_z3ed = shutil.which("z3ed")
-    if which_z3ed:
-        return Path(which_z3ed)
-    local_bin = Path.home() / ".local" / "bin" / "z3ed"
-    if local_bin.is_file() and os.access(local_bin, os.X_OK):
-        return local_bin
-    return None
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+import oracle_render
 
 
-DEFAULT_Z3ED = find_default_z3ed()
 ROLES = ("lower", "upper", "mouth", "arrival")
 ROLE_COLORS = {"lower": (40, 120, 255), "upper": (255, 140, 0),
                "mouth": (230, 30, 200), "arrival": (0, 200, 90)}
@@ -53,23 +42,18 @@ class ReviewError(RuntimeError):
     pass
 
 
+def find_default_z3ed() -> Path | None:
+    try:
+        return oracle_render.resolve_tool(os.getenv("YAZE_Z3ED"))
+    except FileNotFoundError:
+        return None
+
+
 def resolve_z3ed(explicit: str | Path | None) -> Path:
-    """Resolve z3ed binary or raise ReviewError with guidance."""
-    if explicit:
-        candidate = Path(explicit)
-        if candidate.is_file():
-            return candidate
-        resolved = shutil.which(str(explicit))
-        if resolved:
-            return Path(resolved)
-        raise ReviewError(f"z3ed executable not found: {explicit}")
-    found = find_default_z3ed()
-    if found is None or not found.is_file():
-        raise ReviewError(
-            "z3ed executable not found on PATH or at ~/.local/bin/z3ed; "
-            "pass --z3ed or set YAZE_Z3ED"
-        )
-    return found
+    try:
+        return oracle_render.resolve_tool(explicit or os.getenv("YAZE_Z3ED"))
+    except (OSError, ValueError) as exc:
+        raise ReviewError(str(exc)) from exc
 
 
 def sha256(path: Path) -> str:
@@ -118,7 +102,7 @@ def entrance_info(z3ed: Path, rom: Path, entrance: int) -> dict:
 
 def render(z3ed: Path, rom: Path, room: int, out_png: Path, *,
            entrance: int | None, entrance_room: int | None,
-           project_context: Path | None) -> dict:
+           project_context: Path | None, compiled_receipt: Path | None = None) -> dict:
     """Render one room. Direct entrances use --entrance, others --graphics-entrance."""
     args = ["dungeon-render", f"--rom={rom}", f"--room=0x{room:02X}",
             f"--output={out_png}"]
@@ -132,9 +116,13 @@ def render(z3ed: Path, rom: Path, room: int, out_png: Path, *,
         args.append(f"--graphics-entrance=0x{entrance:02X}")
     if project_context:
         args.append(f"--project-context={project_context}")
+    if compiled_receipt:
+        args.append(f"--compiled-build-receipt={compiled_receipt}")
     data = z3ed_json(z3ed, args)
     return {"mode": mode, "png": str(out_png), "png_sha256": sha256(out_png),
             "rom": str(rom), "rom_sha256": sha256(rom),
+            "project_context": str(project_context) if project_context else None,
+            "compiled_receipt_sha256": sha256(compiled_receipt) if compiled_receipt else None,
             "main_blockset": data.get("main_blockset"),
             "entrance_id": data.get("entrance_id") or data.get("graphics_entrance_id"),
             "slots": [s.get("sheet") for s in data.get("slots", [])]}
@@ -326,6 +314,14 @@ def build(args: argparse.Namespace) -> dict:
     z3ed = resolve_z3ed(args.z3ed) if needs_z3ed else None
     if needs_z3ed:
         manifest["z3ed"] = {"path": str(z3ed), "sha256": sha256(z3ed)}
+    if args.compiled_build_receipt:
+        if not args.rom or not args.project_context:
+            raise ReviewError("--compiled-build-receipt needs --rom and its build project context")
+        oracle_render.check_capabilities(z3ed, "dungeon-render")
+    elif needs_z3ed and oracle_render.native_rom(args.rom):
+        descriptor, _ = oracle_render.matched_project(args.rom, args.project_context)
+        args.project_context = str(descriptor)
+        oracle_render.check_capabilities(z3ed, "dungeon-render")
     if args.project_context:
         manifest["project_context"] = {"path": args.project_context,
                                        "sha256": sha256(Path(args.project_context))}
@@ -344,8 +340,17 @@ def build(args: argparse.Namespace) -> dict:
 
     def z_render(rom: str, name: str, use_entrance: bool) -> tuple[Image.Image, dict]:
         png = out / f"{name}.png"
+        render_context = pc
+        receipt = args.compiled_build_receipt
+        if name == "before":
+            receipt = args.before_compiled_build_receipt
+            render_context = args.before_project_context
+            if receipt and not render_context:
+                raise ReviewError("--before-compiled-build-receipt needs --before-project-context")
+        if name == "before" and not receipt and oracle_render.native_rom(rom):
+            render_context, _ = oracle_render.matched_project(rom, args.before_project_context)
         info = render(z3ed, Path(rom), room, png, entrance=entrance if use_entrance else None,
-                      entrance_room=ent_room, project_context=pc)
+                      entrance_room=ent_room, project_context=render_context, compiled_receipt=receipt)
         return Image.open(png).convert("RGB"), info
 
     def given(png: str, tiles: str | None) -> tuple[Image.Image, dict, dict | None]:
@@ -485,6 +490,9 @@ def main(argv: list[str] | None = None) -> int:
                    "other room -> --graphics-entrance")
     p.add_argument("--after-png"), p.add_argument("--after-tiles")
     p.add_argument("--before-png"), p.add_argument("--before-tiles")
+    p.add_argument("--before-project-context", help="descriptor matched to --before-rom")
+    p.add_argument("--compiled-build-receipt", type=Path, help="Build/Test receipt for the compiled --rom")
+    p.add_argument("--before-compiled-build-receipt", type=Path, help="Build/Test receipt for --before-rom")
     p.add_argument("--before-rom", help="render BEFORE from this ROM with the same entrance")
     p.add_argument("--before-header", action="store_true",
                    help="BEFORE = same ROM rendered with header/default graphics (wrong-graphics control)")
@@ -500,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     try:
         manifest = build(args)
-    except ReviewError as error:
+    except (ReviewError, ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f"render_review_sheet: {error}", file=sys.stderr)
         return 2
     print(json.dumps({"sheet": manifest["sheet"]["png"], "binding": manifest["graphics_binding"]["status"],

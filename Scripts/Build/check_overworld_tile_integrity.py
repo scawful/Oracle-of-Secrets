@@ -1089,6 +1089,7 @@ def render_collision_overlay_sheet(
     project_context: Path,
     title: str = "OVERWORLD COLLISION-OVER-GRAPHICS VERIFICATION SHEET",
     before_rom_path: Path | None = None,
+    before_project_context: Path | None = None,
 ) -> None:
     """Render high-res color-coded 8x8 collision-over-z3ed-graphics visual proof board."""
     from PIL import Image, ImageDraw, ImageFont
@@ -1112,40 +1113,11 @@ def render_collision_overlay_sheet(
     f_hdr = load_font(15, bold=True)
     f_lbl = load_font(12, bold=False)
 
-    rendered: dict[int, Image.Image] = {}
-    with tempfile.TemporaryDirectory(prefix="oos_col_proof_") as td:
-        tdir = Path(td)
-        # Render Wide $84+$85 together if present
-        remaining = list(map_ids)
-        if 0x84 in remaining and 0x85 in remaining:
-            p84 = tdir / "map_84_wide.png"
-            subprocess.run(
-                [
-                    str(z3ed_bin), "overworld-render", f"--rom={rom_path}",
-                    f"--project-context={project_context}", "--screen=0x84",
-                    f"--out={p84}", "--quiet",
-                ],
-                check=True,
-                capture_output=True,
-            )
-            w_im = Image.open(p84).convert("RGBA")
-            rendered[0x84] = w_im.crop((0, 0, 512, 512))
-            rendered[0x85] = w_im.crop((512, 0, 1024, 512))
-            remaining = [m for m in remaining if m not in (0x84, 0x85)]
-
-        for m in remaining:
-            pm = tdir / f"map_{m:02X}.png"
-            subprocess.run(
-                [
-                    str(z3ed_bin), "overworld-render", f"--rom={rom_path}",
-                    f"--project-context={project_context}", f"--screen=0x{m:02X}",
-                    f"--out={pm}", "--quiet",
-                ],
-                check=True,
-                capture_output=True,
-            )
-            im = Image.open(pm).convert("RGBA")
-            rendered[m] = im.crop((0, 0, 512, 512))
+    import overworld_region_board as renderer
+    rendered = renderer.render_grid_screens(
+        rom_path, auditor.ctx, [map_ids], cell_px=512,
+        z3ed_bin=z3ed_bin, project_context=project_context,
+    )
 
     # Build overlaid 512x512 tiles
     overlaid: dict[int, Image.Image] = {}
@@ -1177,7 +1149,7 @@ def render_collision_overlay_sheet(
     pad = 14
     hdr_h = 30
     top_h = 92
-    callout_h = 252 if (before_rom_path is not None and 0x8E in map_ids) else 0
+    callout_h = 280 if (before_rom_path is not None and 0x8E in map_ids) else 0
     total_w = cols * cell + (cols + 1) * pad
     total_h = top_h + rows * (cell + hdr_h + pad) + callout_h + pad
 
@@ -1237,21 +1209,24 @@ def render_collision_overlay_sheet(
         draw.rectangle([x0, y0, x0 + cell, y0 + hdr_h + cell], outline=(70, 85, 115), width=1)
 
     # Optional Before vs After 0x317 / 0x8EA / 0x8ED Bridge-Rail Fix Zoom Callout
-    if callout_h > 0 and before_rom_path is not None and before_rom_path.is_file():
+    if callout_h > 0 and before_rom_path is not None:
         bef_aud = OverworldTileIntegrityAuditor(before_rom_path.read_bytes(), root=auditor.root)
         cy0 = top_h + rows * (cell + hdr_h + pad) + pad
         draw.rectangle([pad, cy0, total_w - pad, cy0 + callout_h - pad], fill=(22, 28, 44), outline=(95, 125, 170), width=2)
         draw.text(
             (pad + 14, cy0 + 8),
-            "ZOOMED PROOF CALLOUT (4x): REAL BRIDGE-RAIL & BOLLARD COLLISION BUG CAUGHT & FIXED ($8E x=21..28, y=13..18 — 0x317 + 0x8E2/8EA)",
+            "Sky Crossroads collision · $8E · tiles x=20–28, y=13–18",
             fill=(255, 225, 120),
             font=f_hdr,
         )
         # Render $8E crop (x=21..29 -> px 336..464, y=13..19 -> px 208..304) = 128x96 -> 3x = 384x288 (fit 2x = 256x192? 1.6x)
         crop_box = (20 * 16, 13 * 16, 29 * 16, 19 * 16)  # 144x96 px
-        base_8e = rendered[0x8E]
+        before_8e = renderer.render_grid_screens(
+            before_rom_path, bef_aud.ctx, [[0x8E]], cell_px=512,
+            z3ed_bin=z3ed_bin, project_context=before_project_context,
+        )[0x8E]
 
-        def make_crop(aud: OverworldTileIntegrityAuditor) -> Image.Image:
+        def make_crop(aud: OverworldTileIntegrityAuditor, base: Image.Image) -> Image.Image:
             ov = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
             od = ImageDraw.Draw(ov)
             g = aud.ctx.screen_grid(0x8E)
@@ -1263,41 +1238,25 @@ def render_collision_overlay_sheet(
                         sx = tx * 16 + (q & 1) * 8
                         sy = ty * 16 + (q >> 1) * 8
                         od.rectangle([sx, sy, sx + 7, sy + 7], fill=_collision_rgba(tt))
-            comp = Image.alpha_composite(base_8e, ov).convert("RGB")
-            return comp.crop(crop_box).resize((288, 160), Image.Resampling.NEAREST)
+            comp = Image.alpha_composite(base, ov).convert("RGB")
+            return comp.crop(crop_box).resize((288, 192), Image.Resampling.NEAREST)
 
-        bef_crop = make_crop(bef_aud)
-        aft_crop = make_crop(auditor)
+        bef_crop = make_crop(bef_aud, before_8e)
+        aft_crop = make_crop(auditor, rendered[0x8E])
         bx1 = pad + 18
         bx2 = bx1 + 312
         bhdr_y = cy0 + 36
         by = bhdr_y + 24
 
         draw.rectangle([bx1, bhdr_y, bx1 + 288, by], fill=(55, 24, 30), outline=(255, 90, 90), width=1)
-        draw.text((bx1 + 8, bhdr_y + 5), "BEFORE: 0x317/0x8EA GREEN ($00->PIT)", fill=(255, 130, 130), font=f_lbl)
+        draw.text((bx1 + 8, bhdr_y + 5), f"Before · {before_rom_path.name}", fill=(255, 130, 130), font=f_lbl)
         board.paste(bef_crop, (bx1, by))
-        draw.rectangle([bx1, by, bx1 + 288, by + 160], outline=(255, 90, 90), width=2)
+        draw.rectangle([bx1, by, bx1 + 288, by + 192], outline=(255, 90, 90), width=2)
 
         draw.rectangle([bx2, bhdr_y, bx2 + 288, by], fill=(20, 52, 34), outline=(70, 235, 130), width=1)
-        draw.text((bx2 + 8, bhdr_y + 5), "AFTER: $030/$16C/$16D RED ($01 SOLID)", fill=(120, 255, 160), font=f_lbl)
+        draw.text((bx2 + 8, bhdr_y + 5), f"After · {rom_path.name}", fill=(120, 255, 160), font=f_lbl)
         board.paste(aft_crop, (bx2, by))
-        draw.rectangle([bx2, by, bx2 + 288, by + 160], outline=(70, 235, 130), width=2)
-
-        tx_info = bx2 + 318
-        notes = [
-            "REAL BUG CAUGHT BY GATE ON 6 SKY MAPS ($85, $86, $8C, $8D, $8E, $8F):",
-            "• 0x317 (43 tiles): North bridge rail $16C/$16D was $00 (walkable)",
-            "  directly abutting $0B6 ($20 pit) inside the SAME Tile16!",
-            "• 0x8EA/0x8ED (6 tiles) & 0x8E2/0x8E3 (6 tiles): Bridge-end twin",
-            "  stone bollards ($030) were $00 (walkable) directly over $20 pit!",
-            "FIX APPLIED IN Overworld/sky_tile_types.asm (3 bytes, 0B Bank $2B):",
-            "• $030, $16C, $16D -> $01 (SOLID) in SkyTileTypes & WestLanding.",
-            "• ZERO pixels altered on locked $8E/$8F bridge end art (decisions.org:5885).",
-            "• Gate status: BEFORE = 12 FAILs (6 maps) -> AFTER = 0 ERRORS / 0 WARNINGS!",
-        ]
-        for ni, line in enumerate(notes):
-            col = (255, 225, 130) if ni in (0, 5) else ((110, 255, 150) if ni == 8 else (215, 225, 240))
-            draw.text((tx_info, bhdr_y + ni * 20), line, fill=col, font=f_lbl)
+        draw.rectangle([bx2, by, bx2 + 288, by + 192], outline=(70, 235, 130), width=2)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     board.save(out_path)
@@ -1334,8 +1293,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-json", type=Path, default=None, help="Write JSON report to file")
     ap.add_argument("--strict-warnings", action="store_true", help="Exit non-zero if any warnings are emitted")
     ap.add_argument("--render-collision-overlay", type=Path, default=None, help="Optional PNG output for color-coded collision-over-graphics board")
+    ap.add_argument("--before-project-context", type=Path, help="Matching descriptor for the comparison ROM")
     ap.add_argument("--before-rom", type=Path, default=None, help="Optional unfixed ROM for zoomed Before/After callout on overlay sheet")
-    ap.add_argument("--z3ed", type=Path, default=Path("/Users/scawful/.local/bin/z3ed"), help="Path to z3ed binary for --render-collision-overlay")
+    ap.add_argument("--z3ed", type=Path, default=None, help="Path to z3ed binary for --render-collision-overlay")
     ap.add_argument("--project-context", type=Path, default=None, help="Path to .yaze project context for Bank $45 z3ed rendering")
     args = ap.parse_args(argv)
 
@@ -1352,8 +1312,6 @@ def main(argv: list[str] | None = None) -> int:
     report = auditor.audit_maps(map_ids)
 
     if args.render_collision_overlay is not None:
-        if args.project_context is None:
-            ap.error("--project-context is required with --render-collision-overlay")
         render_collision_overlay_sheet(
             args.rom,
             auditor,
@@ -1362,6 +1320,7 @@ def main(argv: list[str] | None = None) -> int:
             z3ed_bin=args.z3ed,
             project_context=args.project_context,
             before_rom_path=args.before_rom,
+            before_project_context=args.before_project_context,
         )
 
     if args.out_json is not None:

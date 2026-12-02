@@ -8,8 +8,7 @@
 ; WRAM: MenuFlow_* in Core/symbols.asm ($7E02BA-$7E02BF, not saved).
 
 ; Visual row (top to bottom) of each Equipment 3x3 E2 row:
-; 0 GEAR (top), 1 Row1 (Masks 0-2 | Rings 6-8), 2 Row2 (Masks 3-5 | Rings 9-11),
-; 3 Row3 (Masks 29-31 | Rings 32-34).
+; Gear is row 0. Mask and ring rows 1..3 follow Menu_Equipment_VisualOrder.
 MenuFlow_EquipOrd:
   db 0,1,2,3,0
 

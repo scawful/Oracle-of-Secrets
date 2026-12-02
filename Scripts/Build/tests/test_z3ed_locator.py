@@ -36,65 +36,30 @@ class Z3edLocatorTest(unittest.TestCase):
         return subprocess.run(["bash", "-c", script], env=env,
                               capture_output=True, text=True)
 
-    def test_override_is_returned_as_given(self):
+    def test_override(self):
+        explicit = make_exe(self.bin / "private-z3ed")
+        self.assertEqual(self.find(OOS_Z3ED_BIN=str(explicit)).stdout.strip(), str(explicit.resolve()))
+        self.assertNotEqual(self.find(OOS_Z3ED_BIN="/missing").returncode, 0)
+
+    def test_channel_advances_and_bad_receipt_fails_closed(self):
+        import hashlib
+        base = self.home / ".local/yaze/daily"
+        current = base / "current"
         make_exe(self.bin / "z3ed")
-        result = self.find(OOS_Z3ED_BIN="/explicit/z3ed")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "/explicit/z3ed")
+        for release in ("first", "second"):
+            exe = make_exe(base / release / "z3ed")
+            receipt = exe.parent / "BUILD_INFO.txt"
+            receipt.write_text("channel=daily\ndirty=false\ncli_sha256=" + hashlib.sha256(exe.read_bytes()).hexdigest())
+            if current.is_symlink():
+                current.unlink()
+            current.symlink_to(exe.parent)
+            self.assertEqual(self.find().stdout.strip(), str(exe.resolve()))
+        receipt.write_text("channel=dev\n")
+        self.assertNotEqual(self.find().returncode, 0)
 
-    def test_sibling_checkout_precedes_path(self):
-        sibling = make_exe(self.root / "work/yaze/scripts/z3ed")
-        make_exe(self.bin / "z3ed")
-        result = self.find()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(Path(result.stdout.strip()).resolve(), sibling.resolve())
-
-    def test_oracle_editor_companion_precedes_stale_checkout_and_path(self):
-        release = self.home / ".yaze/qualified/installed"
-        app = release / "yaze.app"
-        app.mkdir(parents=True)
-        pinned_app = self.home / ".yaze/oracle/yaze.app"
-        pinned_app.parent.mkdir(parents=True)
-        pinned_app.symlink_to(app)
-        companion = make_exe(release / "z3ed")
-        make_exe(self.root / "work/yaze/scripts/z3ed")
-        make_exe(self.bin / "z3ed")
-        result = self.find()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(Path(result.stdout.strip()).resolve(), companion.resolve())
-
-    def test_path_is_used(self):
-        on_path = make_exe(self.bin / "z3ed")
-        result = self.find()
-        self.assertEqual(result.stdout.strip(), str(on_path))
-
-    def test_nightly_bundle_without_path(self):
-        release = self.home / ".local/yaze/nightly/2026-11-10"
-        (release / "yaze.app/Contents/MacOS").mkdir(parents=True)
-        bundled = make_exe(release / "z3ed")
-        (self.home / "Applications").mkdir()
-        (self.home / "Applications/Yaze Nightly.app").symlink_to(release / "yaze.app")
-        result = self.find()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(Path(result.stdout.strip()).resolve(), bundled.resolve())
-
-    def test_local_yaze_current(self):
-        current = make_exe(self.home / ".local/yaze/nightly/current/z3ed")
-        result = self.find()
-        self.assertEqual(result.stdout.strip(), str(current))
-
-    def test_local_yaze_bin(self):
-        local_bin = make_exe(self.home / ".local/yaze/bin/z3ed")
-        result = self.find()
-        self.assertEqual(result.stdout.strip(), str(local_bin))
-
-    def test_missing_fails_with_checked_locations(self):
-        result = self.find()
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("z3ed not found", result.stderr)
-        self.assertIn(".local/yaze/nightly/current/z3ed", result.stderr)
-        self.assertIn("OOS_Z3ED_BIN", result.stderr)
+    def test_unmanaged_host_path(self):
+        exe = make_exe(self.bin / "z3ed")
+        self.assertEqual(self.find().stdout.strip(), str(exe.resolve()))
 
     def test_build_stages_use_locator(self):
         source = (ROOT / "Scripts/Build/build_rom.sh").read_text()

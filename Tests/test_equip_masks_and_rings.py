@@ -142,7 +142,7 @@ endmacro
 org $2DF000
 Menu_Equipment_Pos:
   fillword $0000 : fill 29*2
-  dw menu_offset(16,2), menu_offset(16,5), menu_offset(16,8)
+  dw menu_offset(10,8), menu_offset(16,5), menu_offset(16,8)
   dw menu_offset(16,14), menu_offset(16,17), menu_offset(16,20)
 
 ; Stubs for vanilla jump targets of WhispRing JML hooks
@@ -442,9 +442,9 @@ class TestEquipMasksAndRings(unittest.TestCase):
             self.assertEqual(a & 0xFF, 1)
             self.assertFalse(z)
 
-        # Icon draws write exact unique-corner tilemap words at Row 3 offsets
+        # Icon draws write the Goron and ring tilemap words at their Equipment positions
         fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x1D, db=0x2D)
-        self.assertEqual(fx.word16(0x1108 + (16 * 64) + (2 * 2)), 0x281C)   # Goron TL
+        self.assertEqual(fx.word16(0x1108 + (10 * 64) + (8 * 2)), 0x281C)   # Goron TL
         fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x20, db=0x2D)
         self.assertEqual(fx.word16(0x1108 + (16 * 64) + (14 * 2)), 0x3D48)  # Mana Ring TL ($148)
         fx.run_jsl("EquipExt_DrawSlotIcon", a=1, y=0x21, db=0x2D)
