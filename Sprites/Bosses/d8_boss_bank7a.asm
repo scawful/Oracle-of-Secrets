@@ -1059,36 +1059,8 @@ Manta_CastBias_Long:
 }
 
 ; =========================================================
-; Round 6: Smart Behind-Link Priority, Shield-Break & Bare-Core FX
+; Round 6: Shield-Break & Bare-Core FX (Manta_BehindId_Long in Bank $77)
 ; =========================================================
-
-; What Link stands on draws behind him in Region B (called from Manta_BehindId).
-; Entry/exit: M=8 X=8, preserves X/Y, A = 0/1/2/3 (Z flag matches A == 0).
-Manta_BehindId_Long:
-{
-  LDA.l Manta_RideState : BNE .out
-  LDA.b $24 : BEQ .none : BMI .none    ; $24 in 1..$7F: airborne (Cape)
-    LDA.l Manta_HP+1 : BEQ .pad
-    LDA.l Manta_BankThrow : BNE .pad
-    LDA.l Manta_PadState : CMP.b #$02 : BCS .gale
-    REP #$20
-    LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_CloudPadX
-    JSR Manta_B7AAbs16
-    CMP.w #!Pad_HalfW+11 : BCS .gale16 ; |lx - CloudPadX| <= !Pad_HalfW + 10
-    LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY+12 : SEC : SBC.l Manta_CloudPadY
-    CMP.w #!Pad_TopY+23 : BCS .gale16  ; CloudPadY - !Pad_TopY - 12 <= ly <= CloudPadY + 10
-    SEP #$20
-    .pad
-    LDA.b #$03 : RTL
-    .gale16
-    SEP #$20
-    .gale
-    LDA.b #$02 : RTL
-  .none
-  LDA.b #$00
-  .out
-  RTL
-}
 
 ; Arms 16f radial shield-break shatter at Manta X's face (0/1) when last armor puff breaks.
 ; Contract with @d8-shield-vuln: M=8 X=8 in/out, X = manta 0/1, preserves X/Y, never touches Manta_Flash.

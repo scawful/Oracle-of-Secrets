@@ -1191,6 +1191,130 @@ class TestD8BossDrawR5(unittest.TestCase):
         self.assertEqual(h.get(D8FX_TINK_KIND), 0)
         self.assertEqual(h.get(SFX2), 0x05)
 
+    # ------------------------------------------------------------------
+    # 14. R6 Stage 2 Fixes: Manta_UpdateRidePhysics preserves X & Region-B $0FE2 guard
+    # ------------------------------------------------------------------
+    def test_r6_update_ride_physics_preserves_x_and_region_b_headroom_guard(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # (a) Move boss sprite from slot 0 -> slot 1 (and also test slot 5):
+        # Sprite_D8Boss_Long -> Manta_RunCombat -> Manta_UpdateRidePhysics (.carry_manta) MUST preserve X!
+        for slot in (1, 5):
+            with self.subTest(boss_sprite_slot=slot):
+                for s in range(16):
+                    h.put(tcm.SPR_STATE + s, 0x00)
+                    h.put(tcm.SPR_TYPE + s, 0x00)
+                    h.put(tcm.SPR_ACTION + s, 0x00)
+                h.put(tcm.SPR_STATE + slot, 0x09)
+                h.put(tcm.SPR_TYPE + slot, 0xC3)
+                h.put(tcm.SPR_ACTION + slot, 0x02)  # !MACT_Combat
+                h.put(tcm.SPR_XL + slot, 0x00)
+                h.put(tcm.SPR_XH + slot, 0x0D)
+                h.put(tcm.SPR_YL + slot, 0x00)
+                h.put(tcm.SPR_YH + slot, 0x13)
+
+                # Ride Mother (idx=0) and Gale (idx=1): both enter .carry_manta!
+                for ride_case, mx, my, gx, gy, lx, ly, expect_ride in (
+                    ("mother", 0x0C80, 0x1270, 0x0CC0, 0x12A0, 0x0C78, 0x1264, 1),
+                    ("gale",   0x0C50, 0x1240, 0x0CA0, 0x1280, 0x0C98, 0x1274, 2),
+                ):
+                    self._pin_manta(h, 0, mx, my)
+                    self._pin_manta(h, 1, gx, gy)
+                    self._put16(h, tcm.LINK_X, lx)
+                    self._put16(h, tcm.LINK_Y, ly)
+                    h.put(tcm.LINK_STATE, 0x00)
+                    h.put(LINK_FALL_STATE, 0x00)
+                    h.put(LINK_Z, 0x00)
+                    h.put(tcm.MANTA_RIDE_STATE, 0)
+                    h.put(D8R5_BANK_THROW, 0)
+                    h.put(tcm.FRAME_CTR, (h.get(tcm.FRAME_CTR) + 1) & 0xFF)
+                    h.call_jsl("Sprite_D8Boss_Long", x=slot)
+                    self.assertEqual(
+                        h.cpu.x & 0xFF, slot,
+                        f"slot={slot} riding {ride_case}: Sprite_D8Boss_Long / .carry_manta clobbered X!",
+                    )
+                    self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), expect_ride)
+                    self.assertEqual(h.get(tcm.SPR_ACTION + slot), 0x02)
+                    self.assertEqual(h.get(tcm.SPR_ACTION + 0), 0x00, "Slot 0 must stay untouched")
+                    self.assertEqual(h.get(tcm.SPR_ACTION + 4), 0x00, "Slot 4 must stay untouched")
+
+        # (b) Region-B $0FE2 (OAMBH) headroom guard prevents $0AA0 MAINGFX / $0AA1 BGSET1 corruption
+        for s in range(16):
+            h.put(tcm.SPR_STATE + s, 0x00)
+        h.put(tcm.SPR_STATE + 0, 0x09)
+        h.put(tcm.SPR_TYPE + 0, 0xC3)
+        h.put(tcm.SPR_ACTION + 0, 0x02)
+
+        def _install_real_oambh_stub():
+            rb_calls = []
+
+            def _alloc_b(harness: MidframeDmaHarness) -> None:
+                nbytes = harness.cpu.a & 0xFF
+                rb_calls.append(nbytes)
+                oambh = harness.get(0x0FE2) | (harness.get(0x0FE3) << 8)
+                ptr = 0x0800 + oambh
+                ext = 0x0A20 + (oambh >> 2)
+                harness.put(0x0090, ptr & 0xFF)
+                harness.put(0x0091, (ptr >> 8) & 0xFF)
+                harness.put(0x0092, ext & 0xFF)
+                harness.put(0x0093, (ext >> 8) & 0xFF)
+                nxt = (oambh + nbytes) & 0xFFFF
+                harness.put(0x0FE2, nxt & 0xFF)
+                harness.put(0x0FE3, (nxt >> 8) & 0xFF)
+                lo = harness.ram[harness.cpu.sp + 1]
+                hi = harness.ram[harness.cpu.sp + 2]
+                bk = harness.ram[harness.cpu.sp + 3]
+                harness.cpu.sp = (harness.cpu.sp + 3) & 0xFFFF
+                harness.cpu.pc = (((hi << 8) | lo) + 1) & 0xFFFF
+                harness.cpu.k = bk
+
+            h.stubs[0x0DBA84] = _alloc_b
+            h.stubs[0x8DBA84] = _alloc_b
+            return rb_calls
+
+        rb_calls = _install_real_oambh_stub()
+        h.put(0x0AA0, 0x00)
+        h.put(0x0AA1, 0x08)
+
+        # Case 1: $0FE2 = $01D0 (48B free), RideState=3 (Pad 32B) + 5 overlapping puffs (clamped to 16B = 4 slots)
+        self._pin_manta(h, 0, 0x0C80, 0x1270)
+        self._pin_manta(h, 1, 0x0CC0, 0x12A0)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_X, 0x0C80)
+        self._put16(h, tcm.MANTA_CLOUD_PAD_Y, 0x1270)
+        self._put16(h, tcm.LINK_X, 0x0C78)
+        self._put16(h, tcm.LINK_Y, 0x1254)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
+        h.put(tcm.MANTA_PAD_STATE, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        self._put16(h, 0x0FE2, 0x01D0)
+        rb_calls.clear()
+        self._tick(h, 1, frame=0x04)
+        self.assertEqual(rb_calls, [0x20, 0x10])
+        self.assertEqual(self._get16(h, 0x0FE2), 0x0200)
+        self.assertEqual((h.get(0x0AA0), h.get(0x0AA1)), (0x00, 0x08))
+
+        # Case 2: Near-full $0FE2 = $01FC (only 4B / 1 slot left) with RideState=2 (Gale wants 44B): must clamp to 4B, 0 overflow!
+        self._pin_manta(h, 1, 0x0CA0, 0x1280)
+        self._put16(h, tcm.LINK_X, 0x0C98)
+        self._put16(h, tcm.LINK_Y, 0x1264)
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0x07)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        self._put16(h, 0x0FE2, 0x01FC)
+        rb_calls.clear()
+        self._tick(h, 1, frame=0x04)
+        self.assertEqual(rb_calls, [0x04], f"Near-full Region B must clamp to remaining 4B, got {rb_calls}")
+        self.assertEqual(self._get16(h, 0x0FE2), 0x0200)
+        self.assertEqual((h.get(0x0AA0), h.get(0x0AA1)), (0x00, 0x08), "$0AA0/$0AA1 must stay uncorrupted")
+
+        # Case 3: Full / past-end $0FE2 = $0200 or $0210 -> 0 allocations, $0AA0/$0AA1 untouched!
+        for full_bh in (0x0200, 0x0210):
+            self._put16(h, 0x0FE2, full_bh)
+            rb_calls.clear()
+            self._tick(h, 1, frame=0x04)
+            self.assertEqual(rb_calls, [], f"$0FE2={full_bh:#06x} must make 0 Region-B allocations")
+            self.assertEqual((h.get(0x0AA0), h.get(0x0AA1)), (0x00, 0x08))
+
 
 if __name__ == "__main__":
     unittest.main()

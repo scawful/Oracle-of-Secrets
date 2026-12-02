@@ -1103,12 +1103,12 @@ D8Fx_DrawTargetSignifiers_Long:
     LDA.w Manta_ShieldTgt&$FFFF : CMP.b $0F : BNE .next
     .do_lock
     JSR D8Fx_LoadMantaXY
-    LDA.b #!MProp_Solar
+    LDX.b #!MProp_Solar
     CPY.b #$01 : BEQ .have_lp
       LDA.b $1A : AND.b #$04 : BEQ .have_lp
-      LDA.b #!MProp_Strike
+      LDX.b #!MProp_Strike
     .have_lp
-    STA.b $0F
+    STX.b $0F
     LDA.w Manta_ShieldChg&$FFFF : BEQ .ring_pulse
     TYA : CMP.w Manta_ShieldTgt&$FFFF : BEQ .emit_ring
     .ring_pulse

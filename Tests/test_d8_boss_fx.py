@@ -435,15 +435,22 @@ class TestD8BossFx(unittest.TestCase):
         self.assertEqual([c[4] & 0x0F for c in corners], [0x0D, 0x0D], "Gale lock brackets must use high-contrast SP-6 gold ($2D)")
 
         # (c) Mirror Shield Charged (Manta_ShieldChg > 0, ShieldTgt == 0): Mother gets steady $8D ring + 2 spinning $8F corners!
+        #     Verify BOTH frame=0x00 (($1A & 4)==0 -> $2D gold) and frame=0x04 (($1A & 4)!=0 -> $27 strike) keep prio==2 (no $00 hole!).
         h.put(MANTA_WITHDRAW, 0)
         h.put(MANTA_MPAT, 0)
         h.put(MANTA_RIDE_STATE, 3)
         h.put(MANTA_SHIELD_CHG, 120)
         h.put(MANTA_SHIELD_TGT, 0)
-        self._tick(h, 1, frame=0x04)  # ($1A & 8) == 0 yet ring stays STEADY when charged!
-        entries = self._assert_region_a_discipline(h, "shield_charged_target")
-        self.assertGreaterEqual(len([e for e in entries if e[3] == 0x8D]), 1, "Charged Mirror Shield must show steady $8D ring on target")
-        self.assertEqual(len([e for e in entries if e[3] == 0x8F]), 2, "Charged Mirror Shield must show 2 spinning $8F brackets on target")
+        for f, expected_pal in ((0x00, 0x2D), (0x04, 0x27)):
+            self._tick(h, 1, frame=f)  # ($1A & 8) == 0 yet ring stays STEADY when charged!
+            entries = self._assert_region_a_discipline(h, f"shield_charged_target_f{f:02X}")
+            rings_c = [e for e in entries if e[3] == 0x8D]
+            corners_c = [e for e in entries if e[3] == 0x8F]
+            self.assertGreaterEqual(len(rings_c), 1, f"Charged Mirror Shield (f={f:#04x}) must show steady $8D ring on target")
+            self.assertEqual(len(corners_c), 2, f"Charged Mirror Shield (f={f:#04x}) must show 2 spinning $8F brackets on target")
+            for c in corners_c:
+                self.assertEqual((c[4] >> 4) & 0x03, 2, f"Target $8F corner must keep prio==2 at f={f:#04x}")
+                self.assertEqual(c[4] & 0x3F, expected_pal, f"Mother target corner at f={f:#04x} must use props=${expected_pal:02X}")
         h.put(MANTA_SHIELD_CHG, 0)
 
         # (d) Armored puffs shimmer sweep (8/32f gold $2D -> cyan H-flip $67 -> cumulus $27) & Gust-pulled flicker

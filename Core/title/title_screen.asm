@@ -13,7 +13,7 @@
 ;   BG1 (logo) edits still apply. Its BG2 half is the new map; yaze BG2
 ;   title edits are ignored while this flag is on.
 ; - Intro sub 2 ($0CC341) uploads the BG2 tiles into free BG/OBJ char
-;   slots and writes palette row 5 plus the SECRETS plate colours (row 2)
+;   slots and writes the BG2, SECRETS plate and BG1 lettering colours
 ;   into the fade target buffer $7EC300. IntroTitleCardPaletteFadeIn
 ;   brings $7EC500 up to them.
 ; - Intro subs 7 and 8 rotate row 5 colours 1-8 every 16 frames (smooth vortex).
@@ -97,6 +97,16 @@ OracleTitle_Load:
   LDX.b #$1E
   - : LDA.l OracleTitle_Pal,X : STA.l $7EC3A0,X : DEX : DEX : BPL -
 
+  ; BG1 lettering uses the upper halves of rows 6 and 7. The intro
+  ; inherits OW Aux2 $03, whose colours can change with the overworld art.
+  ; Set only the logo's ink colours, before the normal title fade.
+  LDX.b #$0C
+  - : LDA.l OracleTitle_ZeldaInk,X : STA.l $7EC3D2,X : DEX : DEX : BPL -
+  LDA.w #$7FFF : STA.l $7EC3F2        ; ORACLE OF face
+  LDA.w #$0000 : STA.l $7EC3FA        ; outline
+  LDA.w #$6318 : STA.l $7EC3FC
+  LDA.w #$4E73 : STA.l $7EC3FE
+
   ; SECRETS plate, row 2: green instead of blue.
   LDA.w #$7BFE : STA.l $7EC344        ; f0fff0 highlight
   LDA.w #$08A1 : STA.l $7EC34A        ; 0c2c14 outline
@@ -159,6 +169,9 @@ OracleTitle_RestoreForAttract:
   PLB : PLP
   RTL
 }
+
+OracleTitle_ZeldaInk:
+  dw $1499, $000B, $18DD, $56BF, $421F, $2DBF, $1094 ; CGRAM $69..$6F
 
 ; Bank $58 ledger: title code/data $588000-$58EFFF; attract actor choreography
 ; (Dungeons/attract_royal_scenes.asm) starts at $58F000.

@@ -1092,6 +1092,7 @@ Manta_UpdateRidePhysics:
   LDA.l Manta_HP+1 : AND.w #$00FF : BEQ .chk_pad
   LDY.b #$01 : JSL Manta_OnBody_Long|$800000 : BCC .chk_pad
   .carry_manta
+    PHX
     TYA : ASL A : TAX
     LDA.l Manta_X, X : PHA
     LDA.l Manta_Y, X : PHA
@@ -1099,6 +1100,7 @@ Manta_UpdateRidePhysics:
     PLA : SEC : SBC.l Manta_MotherPrevY, X : CLC : ADC.b $20 : STA.b $20
     PLA : SEC : SBC.l Manta_MotherPrevX, X : CLC : ADC.b $22 : STA.b $22
     SEP #$20
+    PLX
     INY : TYA : STA.l Manta_RideState
     DEY : BNE + : LDA.b #$40 : BRA ++ : + : LDA.b #$00 : ++
     JSR Manta_ApplyBankSlide
@@ -1270,20 +1272,45 @@ Sprite_D8Boss_Draw:
     RTS
 }
 
+; Returns A = available Region-B bytes before $0200 (0..$30; treats uninit <$01D0 as $30).
+; Preserves X/Y; M=8 X=8 in/out.
+Manta_RegionBAvail:
+{
+  REP #$20
+  LDA.w #$0200 : SEC : SBC.w $0FE2
+  BMI .zero
+  CMP.w #$0031 : BCC .ok
+    LDA.w #$0030 : BRA .ok
+  .zero
+  LDA.w #$0000
+  .ok
+  SEP #$20
+  CMP.b #$00
+  RTS
+}
+
 ; Draws the Manta_BehindId part into region B (after Link's OAM, as the
-; Sanctuary cloud): eye 1, Gale 10 (+ its core while staggered), pad 8 of its 12 slots.
+; Sanctuary cloud): eye 1, Gale 10 (+ its core while staggered), pad 8 of its 12 slots,
+; clamped to remaining Region-B $0FE2 headroom before $0200 ($0AA0 MAINGFX/BGSET1 guard).
 Manta_DrawCarrierBehindLink:
 {
+  JSR Manta_RegionBAvail : BEQ .out_ret
+  PHA                                  ; available Region-B bytes
   JSR Manta_BehindId : BNE .carrier
-    LDA.b #12 : JMP Manta_DrawPuffsBehindLink ; region B: 12 slots
+    PLA : LSR #2 : JMP Manta_DrawPuffsBehindLink
+  .out_ret
+  RTS
   .carrier
-  PHA                                  ; carrier id
-  TAY : LDA.w .bytes-1, Y : PHA
-  JSL $0DBA84|$800000                  ; SpriteDraw_AllocateOAMFromRegionB
-  STZ.b $0D
-  PLA : LSR #2 : EOR.b #$FF : SEC : ADC.b #12 ; slots left for puffs over Link
-  PLY
+  TAY : LDA.w .bytes-1, Y : STA.b $0E
+  PLA : CMP.b $0E : BCS .fit
+    LSR #2 : JMP Manta_DrawPuffsBehindLink ; less than carrier size left: puffs only
+  .fit
+  SEC : SBC.b $0E : LSR #2             ; slots left for puffs over Link
   PHA
+  PHY                                  ; carrier id
+  LDA.b $0E : JSL $0DBA84|$800000      ; SpriteDraw_AllocateOAMFromRegionB
+  STZ.b $0D
+  PLY
   TYA : DEC A : BEQ .eye
   DEC A : BEQ .gale
     JSR Manta_DrawCloudPad : BRA .puffs

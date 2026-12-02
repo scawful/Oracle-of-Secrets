@@ -1079,13 +1079,26 @@ class TestD8BossFeel(unittest.TestCase):
         h.put(tcm.MANTA_HP + 1, 4)
         h.put(tcm.MANTA_BANK_THROW, 0)
 
-        # RideState != 0 returns RideState and preserves X/Y
+        # RideState != 0 returns RideState when clear of Cloud Pad, and preserves X/Y;
+        # RideState == 1 (Mother is BG2) overlapping Cloud Pad (PadState < 2) returns 3!
+        self._put16(h, tcm.LINK_X, 0x0C20)
+        self._put16(h, tcm.LINK_Y, 0x1220)
         for ride in (1, 2, 3):
             h.put(tcm.MANTA_RIDE_STATE, ride)
             self._call_jsl(h, "Manta_BehindId_Long", x=0x5A, y=0x3C)
             self.assertEqual(h.cpu.a & 0xFF, ride)
             self.assertFalse(h.cpu.z)
             self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF), (0x5A, 0x3C))
+
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        self._put16(h, tcm.LINK_X, 0x0C80 + 50 - 8)   # overlapping Cloud Pad edge (|dx|=50 <= 52)
+        self._put16(h, tcm.LINK_Y, 0x12A6 + 14 - 12)  # ly = PadY + 14 (<= PadY + 18)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 3, "RideState==1 while overlapping Cloud Pad must draw Cloud Pad behind Link (3)")
+        h.put(tcm.MANTA_PAD_STATE, 2)
+        self._call_jsl(h, "Manta_BehindId_Long")
+        self.assertEqual(h.cpu.a & 0xFF, 1, "RideState==1 with faded Cloud Pad (PadState>=2) returns 1")
+        h.put(tcm.MANTA_PAD_STATE, 0)
 
         # Grounded ($24 == 0 or $FF) with RideState == 0 -> returns 0 with Z=1
         h.put(tcm.MANTA_RIDE_STATE, 0)
@@ -1096,20 +1109,20 @@ class TestD8BossFeel(unittest.TestCase):
             self.assertTrue(h.cpu.z)
             self.assertEqual((h.cpu.x & 0xFF, h.cpu.y & 0xFF), (0x11, 0x22))
 
-        # Airborne ($24 == 10) inside Cloud Pad landing/descent zone (|dx|<=39, PadY-36<=ly<=PadY+10, PadState<2) -> 3!
+        # Airborne ($24 == 10) inside widened Cloud Pad overlap bounds (|dx|<=52, PadY-36<=ly<=PadY+18, PadState<2) -> 3!
         h.put(0x0024, 10)
-        self._put16(h, tcm.LINK_X, 0x0C80 + 39 - 8)   # lx = PadX + 39
+        self._put16(h, tcm.LINK_X, 0x0C80 + 52 - 8)   # lx = PadX + 52 (!Pad_HalfW + 23)
         self._put16(h, tcm.LINK_Y, 0x12A6 - 36 - 12)  # ly = PadY - 36
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 3, "Airborne inside Cloud Pad top-left descent rim must return 3 (Pad behind Link)")
 
-        self._put16(h, tcm.LINK_X, 0x0C80 - 39 - 8)   # lx = PadX - 39
-        self._put16(h, tcm.LINK_Y, 0x12A6 + 10 - 12)  # ly = PadY + 10
+        self._put16(h, tcm.LINK_X, 0x0C80 - 52 - 8)   # lx = PadX - 52
+        self._put16(h, tcm.LINK_Y, 0x12A6 + 18 - 12)  # ly = PadY + 18
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 3, "Airborne inside Cloud Pad bottom-right descent rim must return 3")
 
         # 1 px outside horizontal/vertical descent zone -> returns 2 (Gale) while Gale alive & BankThrow == 0
-        self._put16(h, tcm.LINK_X, 0x0C80 + 40 - 8)   # |dx| = 40 > 39
+        self._put16(h, tcm.LINK_X, 0x0C80 + 53 - 8)   # |dx| = 53 > 52
         self._put16(h, tcm.LINK_Y, 0x12A6 - 12)
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne outside Cloud Pad X descent zone must return 2 (Gale)")
@@ -1119,7 +1132,7 @@ class TestD8BossFeel(unittest.TestCase):
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne above Cloud Pad Y descent zone must return 2 (Gale)")
 
-        self._put16(h, tcm.LINK_Y, 0x12A6 + 11 - 12)  # ly = PadY + 11
+        self._put16(h, tcm.LINK_Y, 0x12A6 + 19 - 12)  # ly = PadY + 19
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne below Cloud Pad Y descent zone must return 2 (Gale)")
 
