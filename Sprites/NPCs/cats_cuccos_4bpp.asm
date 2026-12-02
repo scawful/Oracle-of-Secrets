@@ -815,17 +815,23 @@ Cats_GfxStart:
   incbin "Data/graphics/npcs/village_cats_4bpp.4bpp"
 Cats_GfxEnd:
 
+assert Cats_GfxEnd-Cats_GfxStart == $2000, "village_cats_4bpp.4bpp must be 8192 bytes"
+assert (Cats_GfxStart>>16) == ((Cats_GfxEnd-1)>>16), "Cats GFX DMA source crossed bank"
+
+CatsCuccos4Bpp_Bank73End:
+print "CatsCuccos4Bpp Bank $73 end PC: ", pc, " (", dec(CatsCuccos4Bpp_Bank73End-CatsCuccos4Bpp_Bank73Start), " bytes)"
+assert pc() <= $73D000, "CatsCuccos4Bpp exceeded Bank $73 ($73A800..$73CFFF before Dodongo chamber $73D000)"
+
 ; 2,048 bytes: 128x32 linear 4BPP (White, Gold, Yellow, Red, Brown + Chicks + Feathers)
+; Placed in Bank $73 tail ($73F600..$73FDFF, strictly after D3Prison $73E000..$73F5FF)
+; so King Dodongo chamber ($73D000..$73DFFF) cannot overwrite Cuccos_GfxStart.
+org $73F600 ; @manifest-org-bank=$73
+assert read4($73F600) == $00000000 || read4($73F600) == $FFFFFFFF, "Bank $73 Cuccos_GfxStart ($73F600) preimage is non-empty"
 Cuccos_GfxStart:
   incbin "Data/graphics/npcs/village_cuccos_4bpp.4bpp"
 Cuccos_GfxEnd:
 
-assert Cats_GfxEnd-Cats_GfxStart == $2000, "village_cats_4bpp.4bpp must be 8192 bytes"
 assert Cuccos_GfxEnd-Cuccos_GfxStart == $0800, "village_cuccos_4bpp.4bpp must be 2048 bytes"
-assert (Cats_GfxStart>>16) == ((Cats_GfxEnd-1)>>16), "Cats GFX DMA source crossed bank"
 assert (Cuccos_GfxStart>>16) == ((Cuccos_GfxEnd-1)>>16), "Cuccos GFX DMA source crossed bank"
-
-CatsCuccos4Bpp_Bank73End:
-print "CatsCuccos4Bpp Bank $73 end PC: ", pc, " (", dec(CatsCuccos4Bpp_Bank73End-CatsCuccos4Bpp_Bank73Start), " bytes)"
-assert pc() <= $73E000, "CatsCuccos4Bpp exceeded Bank $73 ($739E00..$73DFFF before D3Prison $73E000)"
+assert pc() <= $740000, "Cuccos_GfxStart exceeded Bank $73 tail ($73F600..$73FFFF)"
 pullpc
