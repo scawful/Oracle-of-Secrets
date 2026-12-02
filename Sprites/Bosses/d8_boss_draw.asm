@@ -577,7 +577,7 @@ Manta_SpawnOrbAtLink:
   RTS
 
   .vel
-  REP #$20 : LDA.b $00, Y : BPL .vpos
+  REP #$20 : LDA.w $0000, Y : BPL .vpos
     CMP.w #-20 : SEP #$20 : BCS .vzero
     LDA.l Manta_Phase2 : EOR.b #$FF : SEC : ADC.b #-2 ; 0 -> -2, 1 -> -3
     RTS
@@ -694,7 +694,7 @@ Manta_AimReflectedOrb:
   RTS
 
   .rvel
-  REP #$20 : LDA.b $00, Y : BPL .rpos
+  REP #$20 : LDA.w $0000, Y : BPL .rpos
     CMP.w #-6 : SEP #$20 : BCS .rzero
     LDA.b #-5 : RTS
   .rpos
@@ -1007,6 +1007,8 @@ Manta_UpdateRidePhysics:
   LDA.b $5B : CMP.b #$02 : BCC .not_falling
     LDA.b #$01 : STA.l Manta_FellFlag
     LDA.b #$00 : STA.l Manta_AirFrom
+    STA.l !D8R5_BankSlide
+    STA.l !D8R5_BankThrow
     JSL Manta_RestoreGroundBlock|$800000
     BRL .store_prev
   .not_falling
@@ -1140,26 +1142,34 @@ Manta_ApplyBankSlide:
 }
 
 ; Round-5 throw-off launch when !D8R5_BankThrow ($7ED4FE) is armed while Link is
-; still riding Mother/Gale (Manta_RideState 1/2), plus 1 px/f airborne toss drift
-; while detached during the grace window. Leaves $46=0 so Link can pop Roc's Cape.
+; still riding Mother/Gale (Manta_RideState 1/2), plus 0.5 px/f airborne toss drift
+; while detached during the grace window. Uses ALTTP's pit-safe airborne recoil/hop
+; state ($5D=$02, $4D=$02, $46=$12, $29/$02C7=$12, $02C6=$03) so bank_07 executes
+; $28 (+-$18) cleanly instead of wiping $24/$25/$29 to $FF in LinkState_Default.
 ; Entry/Exit: M=8 X=8, X preserved; clobbers A, Y.
 Manta_CheckBankThrow:
 {
-  LDA.l !D8R5_BankThrow : BEQ .out
+  LDA.l !D8R5_BankThrow : BEQ .ret
   TAY
-  AND.b #$7F : BEQ .out
-  LDA.b $5B : BNE .out
+  AND.b #$7F : BEQ .ret
+  LDA.b $5B : BNE .ret
   LDA.l Manta_RideState : BEQ .chk_air
-  DEC A : CMP.b #$02 : BCS .out        ; only 1 (Mother) / 2 (Gale), never 3 (Cloud Pad)
+  DEC A : CMP.b #$02 : BCS .ret        ; only 1 (Mother) / 2 (Gale), never 3 (Cloud Pad)
+  LDA.b $4D : BNE .ret                 ; active jump/recoil (incl. Cape takeoff f1-2) -> preserve
+  LDA.b $5D : CMP.b #$02 : BEQ .ret    ; already in jump/recoil state -> preserve
   LDA.b $24 : BMI .do_throw            ; grounded ($FF) -> throw
-  CMP.b #$06 : BCS .out                ; already airborne (Cape jump) -> preserve jump
+  CMP.b #$06 : BCC .do_throw           ; already airborne (>=6) -> preserve
+  .ret
+  RTS
   .do_throw
     LDA.b #$00
     STA.l Manta_RideState
     STA.l Manta_AirFrom
     STA.l !D8R5_BankSlide
-    LDA.b #$08 : STA.b $24 : STZ.b $25 ; crisp airborne Z pop
-    LDA.b #$12 : STA.b $29             ; upward arc (keeps $46=0 for Roc's Cape!)
+    LDA.b #$02 : STA.b $5D : STA.b $4D ; ALTTP pit-safe airborne jump/recoil state
+    LDA.b #$12 : STA.b $46 : STA.b $29 : STA.w $02C7 ; <=$20 full $28 vel + clean ~22f arc
+    LDA.b #$03 : STA.w $02C6           ; suppress vanilla triple mini-bounces on touchdown
+    LDA.b #$08 : STA.b $24 : STZ.b $25 ; crisp airborne Z pop (>=6 for AirCarry)
     STZ.b $27
     LDA.b #$20 : STA.w $012E           ; SFX2.$20 toss whoosh
     TYA : BMI .throw_left
@@ -1174,6 +1184,7 @@ Manta_CheckBankThrow:
   .chk_air
   LDA.l Manta_AirFrom : BNE .out
   LDA.b $24 : BMI .out : CMP.b #$06 : BCC .out
+  LDA.b $1A : LSR A : BCS .out         ; 0.5 px/f supplement (+ 1.5 px/f bank_07 $28 = ~40 px arc)
   TYA : BMI .air_left
     REP #$20 : INC.b $22 : SEP #$20 : RTS
   .air_left
