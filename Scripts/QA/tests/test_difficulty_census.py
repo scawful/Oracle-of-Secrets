@@ -300,6 +300,71 @@ class DifficultyCensusTest(unittest.TestCase):
         self.assertEqual(report["total_rooms_checked"], 2)
         self.assertEqual({f["room"] for f in report["flagged"]}, {"0x0BF", "0x0DC"})
 
+    def test_hazard_exempt_still_checks_damage_and_z3ed_path_reads_0hp_traps(self) -> None:
+        """Review 2026-12-02 MEDIUM 14: hazard_exempt must not skip high-damage check,
+        and primary z3ed_census path must still flag 0-HP static traps from ROM bytes."""
+        # 1. Poltergeist 0xEF has hazard_exempt=True in Oracle registry; high damage must STILL flag!
+        res = dc.evaluate_room(
+            {
+                "room": "0x019",
+                "enemies": [
+                    {
+                        "sprite_id": "0xEF",
+                        "name": "Poltergeist",
+                        "count": 1,
+                        "damage": 6,
+                        "placements": [{"x": 15, "y": 15}],
+                    }
+                ],
+            },
+            "D1",
+            "D1 Mushroom Grotto",
+            mail="green",
+            stop_hearts_override=3,
+            sprite_registry={
+                "sprites": {
+                    "0xEF": {
+                        "oracle_name": "HostileTestEnemy",
+                        "category": "enemy",
+                        "harmless": False,
+                        "hazard_exempt": True,
+                        "damage_class": 6,
+                    }
+                }
+            },
+        )
+        self.assertTrue(res.one_hit_danger)
+        self.assertEqual(len(res.dangerous_enemies), 1)
+
+        # 2. Primary z3ed_census path enriches 0-HP SpikeBlock (0x8A) from ROM sprite table
+        rom_buf = bytearray(dc.SPRITE_PRIZE_PACK_PC + 256)
+        for i, (g, b, r) in enumerate(dc.VANILLA_BUMP_DAMAGE_GROUPS):
+            rom_buf[dc.BUMP_DAMAGE_GROUPS_PC + i * 3:dc.BUMP_DAMAGE_GROUPS_PC + i * 3 + 3] = bytes([g, b, r])
+        # Sprite pointer table at $09:8000 (PC 0x048000), room 0x0BF -> $09:8400 (PC 0x048400)
+        rom_buf[0x04C298:0x04C29A] = (0x8000).to_bytes(2, "little")
+        rom_buf[0x048000 + 0xBF * 2:0x048000 + 0xBF * 2 + 2] = (0x8400).to_bytes(2, "little")
+        # Sort byte 0x00, then SpikeBlock 0x8A at (x=15, y=3) beside north door anchor (15,2), then 0xFF
+        rom_buf[0x048400:0x048405] = bytes([0x00, 3, 15, 0x8A, 0xFF])
+
+        with tempfile.TemporaryDirectory() as td:
+            rom_file = Path(td) / "trap.sfc"
+            rom_file.write_bytes(bytes(rom_buf))
+            fake_census = {
+                "dungeons": [{"owner_id": "ID12", "rooms": ["0x0BF"]}],
+                "rooms": [{"room": "0x0BF", "enemies": []}],
+            }
+            fake_keys = {
+                "Dungeon Key Balance": {
+                    "dungeons": [{"owner": "ID12", "interior": False, "rooms": ["0x0DB", "0x0BF"]}]
+                }
+            }
+            with mock.patch.object(dc, "run_z3ed_encounter_census", return_value=(fake_census, None)), \
+                 mock.patch.object(dc, "run_z3ed_key_balance", return_value=fake_keys):
+                report = dc.run_difficulty_census(rom_path=rom_file, selected_stops={"D5"}, mail="green")
+
+        self.assertEqual(report["total_flagged_rooms"], 1)
+        self.assertEqual(report["flagged"][0]["path_hazards"][0]["sprite_id"], "0x8A")
+
 
 if __name__ == "__main__":
     unittest.main()

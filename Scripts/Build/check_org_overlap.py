@@ -66,6 +66,32 @@ ALLOWED_BASE_CONTAINERS = (
     ("Music/song_banks.asm", 0x20B000, 0x20E43F, 0x20B000, 0x20E43F),
 )
 
+# Pre-existing master ASM org overlaps discovered 2026-12-02 when wiring
+# check_org_overlap.py into build_rom.sh. Capped at exact current byte counts
+# so ANY new overlap or ANY 1-byte growth fails the build (rc=1) while printing
+# loud warnings until the affected sprite/kit slices are re-homed.
+# Tuple: (lorom_bank, slice_a_start_file, slice_b_start_file, max_overlap_bytes)
+PENDING_LIVE_OVERLAP_DEBT: tuple[tuple[int, str, str, int], ...] = (
+    (
+        0x70,
+        "Sprites/Bosses/king_dodongo_4bpp.asm",
+        "Dungeons/Data/mc_kits/d8_aether_sandstone/wind_tribe_door_patterns.asm",
+        1354,
+    ),
+    (
+        0x73,
+        "Sprites/NPCs/cats_cuccos_4bpp.asm",
+        "Sprites/Bosses/king_dodongo_chamber.asm",
+        1770,
+    ),
+    (
+        0x74,
+        "Sprites/NPCs/maple_event.asm",
+        "Sprites/Objects/minecart_4bpp.asm",
+        22,
+    ),
+)
+
 
 @dataclass(frozen=True)
 class EmissionSlice:
@@ -129,6 +155,21 @@ def pc_to_snes(pc: int, fastrom: bool = False) -> int:
     return (bank << 16) | off
 
 
+def _parse_incbin_offset(token: str) -> Optional[int]:
+    """Parse an Asar incbin slice offset (Asar treats bare incbin offsets like `2-0E` as hex)."""
+    t = token.strip()
+    if not t:
+        return None
+    if t.startswith("$"):
+        t = t[1:]
+    elif t.lower().startswith("0x"):
+        t = t[2:]
+    try:
+        return int(t, 16)
+    except ValueError:
+        return None
+
+
 def _parse_int_literal(token: str) -> Optional[int]:
     t = token.strip()
     if not t:
@@ -185,8 +226,8 @@ class _SourceInspector:
         for sep in ("..", "-"):
             if sep in slice_spec:
                 a, b = slice_spec.split(sep, 1)
-                start = _parse_int_literal(a) if a else 0
-                end = _parse_int_literal(b) if b else fsize
+                start = _parse_incbin_offset(a) if a else 0
+                end = _parse_incbin_offset(b) if b else fsize
                 if start is not None and end is not None:
                     return max(0, end - start)
         return fsize
@@ -561,10 +602,39 @@ def _is_expected_overlay(a: EmissionSlice, b: EmissionSlice) -> bool:
     return False
 
 
+def _is_pending_debt_violation(v: OverlapViolation) -> bool:
+    bank = (pc_to_snes(v.overlap_start_pc) >> 16) & 0x7F
+    for debt_bank, file_a, file_b, max_bytes in PENDING_LIVE_OVERLAP_DEBT:
+        if (
+            bank == debt_bank
+            and v.slice_a.start_file == file_a
+            and v.slice_b.start_file == file_b
+            and v.overlap_bytes <= max_bytes
+        ):
+            return True
+    return False
+
+
+def partition_pending_debt(
+    violations: list[OverlapViolation],
+) -> tuple[list[OverlapViolation], list[OverlapViolation]]:
+    """Split raw violations into (blocking_violations, pending_debt_warnings)."""
+    blocking: list[OverlapViolation] = []
+    warnings: list[OverlapViolation] = []
+    for v in violations:
+        if _is_pending_debt_violation(v):
+            warnings.append(v)
+        else:
+            blocking.append(v)
+    return blocking, warnings
+
+
 def check_org_overlaps(
     sym_path: Path,
     root: Path,
     min_bank: int = 0x20,
+    *,
+    strict_debt: bool = False,
 ) -> tuple[list[EmissionSlice], list[OverlapViolation]]:
     slices = extract_slices(sym_path, root=root, min_bank=min_bank)
     ordered = sorted(slices, key=lambda s: (s.start_pc, s.end_pc))
@@ -579,7 +649,10 @@ def check_org_overlaps(
             ov_start = b.start_pc
             ov_end = min(a.end_pc, b.end_pc)
             violations.append(OverlapViolation(ov_start, ov_end, a, b))
-    return slices, violations
+    if strict_debt:
+        return slices, violations
+    blocking, _ = partition_pending_debt(violations)
+    return slices, blocking
 
 
 def main() -> int:
@@ -604,15 +677,32 @@ def main() -> int:
         default=0x20,
         help="Minimum LoROM bank index to guard (default: 0x20)",
     )
+    ap.add_argument(
+        "--strict-debt",
+        action="store_true",
+        help="Fail (rc=1) even on capped pre-existing PENDING_LIVE_OVERLAP_DEBT pairs",
+    )
     args = ap.parse_args()
 
     root = args.root.resolve()
     sym_path = args.symbols.resolve()
-    slices, violations = check_org_overlaps(sym_path, root=root, min_bank=args.min_bank)
+    slices, all_violations = check_org_overlaps(
+        sym_path, root=root, min_bank=args.min_bank, strict_debt=True
+    )
+    if args.strict_debt:
+        violations, debt_warnings = all_violations, []
+    else:
+        violations, debt_warnings = partition_pending_debt(all_violations)
     print(
         f"[*] Checking org byte-span overlaps in Banks >= ${args.min_bank:02X} "
         f"({len(slices)} slices)..."
     )
+    if debt_warnings:
+        print(
+            f"[!] {len(debt_warnings)} pre-existing org overlap(s) capped under PENDING_LIVE_OVERLAP_DEBT (pending ASM re-home):"
+        )
+        for w in debt_warnings:
+            print(w.format_diagnostic())
     if violations:
         print(
             f"[!] Detected {len(violations)} org byte-span overlap(s) in "

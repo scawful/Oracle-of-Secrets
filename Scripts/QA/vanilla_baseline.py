@@ -660,8 +660,31 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--oracle-block-solver", type=Path, default=None, help="Precomputed full Oracle block_solver JSON")
     ap.add_argument("--oracle-key-balance", type=Path, default=None, help="Precomputed z3ed dungeon-key-balance JSON")
     ap.add_argument("--oracle-mini-damage", type=Path, default=None, help="Precomputed mini-dungeon damage JSON")
+    ap.add_argument("--allow-nonstandard", action="store_true", help="Allow a non-vanilla ROM on --vanilla-rom")
     ap.add_argument("--out-dir", type=Path, required=True, help="Output directory for JSON/CSV")
     args = ap.parse_args(argv)
+
+    for opt_name, opt_path in (
+        ("--vanilla-rom", args.vanilla_rom),
+        ("--oracle-rom", args.oracle_rom),
+        ("--vanilla-layer-lint", args.vanilla_layer_lint),
+        ("--vanilla-baseline-in", args.vanilla_baseline_in),
+        ("--oracle-scorer-dir", args.oracle_scorer_dir),
+        ("--oracle-scorer-all", args.oracle_scorer_all),
+        ("--oracle-scorer-extra", args.oracle_scorer_extra),
+        ("--oracle-layer-lint", args.oracle_layer_lint),
+        ("--oracle-block-solver", args.oracle_block_solver),
+        ("--oracle-key-balance", args.oracle_key_balance),
+        ("--oracle-mini-damage", args.oracle_mini_damage),
+    ):
+        if opt_path is not None and not opt_path.exists():
+            raise FileNotFoundError(f"{opt_name} path does not exist: {opt_path}")
+
+    if not args.allow_nonstandard and not vanilla_profile.is_vanilla_rom(args.vanilla_rom.read_bytes()):
+        raise ValueError(
+            f"--vanilla-rom {args.vanilla_rom} is not a standard vanilla ALTTP ROM "
+            "(pass --allow-nonstandard to override)"
+        )
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     v_fanout = round(

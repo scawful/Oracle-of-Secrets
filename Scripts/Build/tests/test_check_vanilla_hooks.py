@@ -675,6 +675,23 @@ Caller:
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("H1=1", proc.stdout)
 
+            # Duplicate allowlist entries and missing explicit paths must fail loudly
+            dup_al = Path(td) / "dup.json"
+            dup_entry = {
+                "address": "$02BB7B",
+                "span_len": 12,
+                "target": "$02BB85",
+                "sha256": "0" * 64,
+                "rule": "H1",
+                "reason": "dup",
+                "reviewed_by": "claude",
+            }
+            dup_al.write_text(json.dumps({"version": 1, "entries": [dup_entry, dup_entry]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate allowlist entry"):
+                cvh.analyze_vanilla_hooks(fx["sym"], fx["root"], fx["usdasm"], allowlist_path=dup_al)
+            with self.assertRaises(FileNotFoundError):
+                cvh.analyze_vanilla_hooks(fx["sym"], fx["root"], fx["usdasm"], rom_path=Path(td) / "missing.sfc")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1205,22 +1205,28 @@ def _check_h3(
 def apply_allowlist(
     hits: list[HookHit], allowlist_path: Optional[Path]
 ) -> None:
-    if not allowlist_path or not allowlist_path.is_file():
+    if not allowlist_path:
         return
+    if not allowlist_path.is_file():
+        raise FileNotFoundError(f"Allowlist file not found: {allowlist_path}")
     data = json.loads(allowlist_path.read_text(encoding="utf-8"))
     entries = data.get("entries", [])
-    by_key: dict[tuple[str, str, int], dict[str, Any]] = {}
+    by_key: dict[tuple[str, str, int, str], dict[str, Any]] = {}
     for e in entries:
         key = (
             str(e.get("rule", "")).upper(),
             str(e.get("address", "")).upper(),
             int(e.get("span_len", -1)),
+            str(e.get("target", "")).strip().upper(),
         )
+        if key in by_key:
+            raise ValueError(f"Duplicate allowlist entry for key {key}")
         by_key[key] = e
 
     for hit in hits:
-        key = (hit.rule.upper(), hit.address_hex.upper(), hit.span.size)
-        entry = by_key.get(key)
+        exact_key = (hit.rule.upper(), hit.address_hex.upper(), hit.span.size, hit.target_hex.upper())
+        wildcard_key = (hit.rule.upper(), hit.address_hex.upper(), hit.span.size, "")
+        entry = by_key.get(exact_key) or by_key.get(wildcard_key)
         if not entry:
             continue
         reviewed_by = str(entry.get("reviewed_by", "")).strip()
@@ -1249,17 +1255,30 @@ def analyze_vanilla_hooks(
     allowlist_path: Optional[Path] = None,
     base_rom_path: Optional[Path] = None,
 ) -> tuple[list[HookSpan], list[HookHit]]:
-    rom_bytes = rom_path.read_bytes() if rom_path and rom_path.is_file() else None
-    base_bytes = (
-        base_rom_path.read_bytes() if base_rom_path and base_rom_path.is_file() else None
-    )
+    if not sym_path.is_file():
+        raise FileNotFoundError(f"Symbols file not found: {sym_path}")
+    if hooks_json_path is not None and not hooks_json_path.is_file():
+        raise FileNotFoundError(f"hooks.json file not found: {hooks_json_path}")
+    if rom_path is not None and not rom_path.is_file():
+        raise FileNotFoundError(f"ROM file not found: {rom_path}")
+    if base_rom_path is not None and not base_rom_path.is_file():
+        raise FileNotFoundError(f"Base ROM file not found: {base_rom_path}")
+    if allowlist_path is not None and not allowlist_path.is_file():
+        raise FileNotFoundError(f"Allowlist file not found: {allowlist_path}")
+
+    rom_bytes = rom_path.read_bytes() if rom_path else None
+    base_bytes = base_rom_path.read_bytes() if base_rom_path else None
     usdasm = load_usdasm_index(usdasm_dir)
+    if not usdasm._insn_pcs:
+        raise ValueError(f"No vanilla instructions loaded from usdasm directory: {usdasm_dir}")
     spans, all_mappings, file_mappings = extract_vanilla_spans(
         sym_path=sym_path,
         root=root,
         hooks_json_path=hooks_json_path,
         rom_bytes=rom_bytes,
     )
+    if not spans:
+        raise ValueError(f"0 vanilla hook spans extracted from {sym_path}")
     wla_labels = parse_wla_labels(sym_path)
     inspector = _SourceInspector(root)
     patched = IntervalSet([(s.start_pc, s.end_pc) for s in spans])

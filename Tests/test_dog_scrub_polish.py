@@ -65,8 +65,10 @@ FIXTURE_ASM = """lorom
 Sprite_BusinessScrub = $14
 Sprite_VillageDog    = $25
 
-WORLDFLAG     = $7E0FFF
-Offspring1_Id = $7E1E84
+WORLDFLAG                 = $7E0FFF
+Offspring1_Id             = $7E1E84
+ScrollsFound              = $7EF3BF
+!Scroll_D1_MushroomGrotto = $01
 
 struct TimeState $7EE000
   .Hours: skip 1
@@ -319,6 +321,12 @@ EonScrub_MainWrap:
 CheckForPeaShotRedirect_Wrap:
   PHB : PHK : PLB
   JSR CheckForPeaShotRedirect
+  PLB
+  RTL
+
+BusinessScrub_GivePrize_Wrap:
+  PHB : PHK : PLB
+  JSR BusinessScrub_GivePrize
   PLB
   RTL
 """
@@ -1072,6 +1080,43 @@ def case_scrub_recoil_subdue_gift_and_poof_away(f: DogScrubFixture):
         assert "prep_oam" not in f.calls
 
 
+def case_scrub_scroll_requires_indoors_room_19(f: DogScrubFixture):
+    """D1 Secret Scroll ($33) only fires indoors ($1B != 0) in room $0019 while ScrollsFound bit 0 is clear."""
+    slot = 2
+    f.put(0x0FFF, 0x00)
+    f.put(0x7EF3BF, 0x00)
+
+    # Exiting D1 leaves $A0/$A1 = $0019 while $1B = 0 (outdoors): OW scrubs must still give random prize.
+    f.items_received.clear()
+    f.put(0x001B, 0x00)
+    f.put(0x00A0, 0x19)
+    f.put(0x00A1, 0x00)
+    f.call_jsl("BusinessScrub_GivePrize_Wrap", x=slot, db=0x30)
+    assert f.items_received == [0x43], f"Outdoors with stale $A0=$19 must give random prize, got {f.items_received}"
+
+    # Indoors room $0119 ($A1 != 0) also gives random prize.
+    f.items_received.clear()
+    f.put(0x001B, 0x01)
+    f.put(0x00A0, 0x19)
+    f.put(0x00A1, 0x01)
+    f.call_jsl("BusinessScrub_GivePrize_Wrap", x=slot, db=0x30)
+    assert f.items_received == [0x43], f"Room $0119 must give random prize, got {f.items_received}"
+
+    # Indoors room $0019 with ScrollsFound bit 0 clear awards Secret Scroll ($33).
+    f.items_received.clear()
+    f.put(0x001B, 0x01)
+    f.put(0x00A0, 0x19)
+    f.put(0x00A1, 0x00)
+    f.call_jsl("BusinessScrub_GivePrize_Wrap", x=slot, db=0x30)
+    assert f.items_received == [0x33], f"Indoors $0019 must award Secret Scroll $33, got {f.items_received}"
+
+    # Once ScrollsFound bit 0 is set, indoors $0019 reverts to random prize.
+    f.items_received.clear()
+    f.put(0x7EF3BF, 0x01)
+    f.call_jsl("BusinessScrub_GivePrize_Wrap", x=slot, db=0x30)
+    assert f.items_received == [0x43], f"Post-scroll $0019 must give random prize, got {f.items_received}"
+
+
 def case_scrub_per_slot_child_tracking_and_isolation(f: DogScrubFixture):
     boss_sentinel = 0x0D
     f.put(0x7E1E84, boss_sentinel)  # Offspring1_Id owned by a boss!
@@ -1440,6 +1485,7 @@ ALL_CASES = [
     ("scrub_no_lift_and_duck",                              case_scrub_no_lift_and_duck),
     ("scrub_direct_kill_early_return_all_active_states",    case_scrub_direct_kill_early_return_all_active_states),
     ("scrub_recoil_subdue_gift_and_poof_away",              case_scrub_recoil_subdue_gift_and_poof_away),
+    ("scrub_scroll_requires_indoors_room_19",               case_scrub_scroll_requires_indoors_room_19),
     ("scrub_per_slot_child_tracking_isolation",             case_scrub_per_slot_child_tracking_and_isolation),
     ("shield_reflects_both_lw_and_eon_peashots",            case_shield_reflects_both_lw_and_eon_peashots),
     ("eon_scrub_recoil_daze_and_animation_parity",          case_eon_scrub_recoil_daze_and_animation_parity),
@@ -1524,6 +1570,10 @@ def test_scrub_direct_kill_early_return_all_active_states():
 
 def test_scrub_recoil_subdue_gift_and_poof_away():
     _run_case("scrub_recoil_subdue_gift_and_poof_away")
+
+
+def test_scrub_scroll_requires_indoors_room_19():
+    _run_case("scrub_scroll_requires_indoors_room_19")
 
 
 def test_scrub_per_slot_child_tracking_isolation():

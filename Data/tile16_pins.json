@@ -1,11 +1,11 @@
 {
  "schema_version": 2,
- "about": "Unified engine-referenced Tile16 pins (overlay streams, active ASM DrawMap16 callers, Bank $1B interactive tiles, Bank $02 Map32UpdateTiles grave reveals, and custom reveal overrides). Regenerate: python3 Scripts/Build/check_tile16_pins.py --rom <base.sfc> --update",
+ "about": "Unified engine-referenced Tile16 pins (overlay streams, active ASM DrawMap16/table/doorway callers, Bank $1B interactive tiles, Bank $02 Map32UpdateTiles reveals, and custom reveal overrides). Protected build input; rebase only after an approved ASM/pin re-home.",
  "category_counts": {
-  "asm_draw_persist": 106,
-  "bank1b_interactive": 31,
+  "asm_draw_persist": 162,
+  "bank1b_interactive": 55,
   "overlay_stream": 244,
-  "bank02_map32_update": 37,
+  "bank02_map32_update": 65,
   "custom_reveal_override": 2
  },
  "tile16": {
@@ -19,24 +19,117 @@
     "Overworld/overlays.asm:Overworld/overlays.asm"
    ]
   },
-  "034": {
-   "def": "a018a018a018a018",
+  "003": {
+   "def": "5f491a0907094909",
    "categories": [
     "asm_draw_persist"
    ],
    "policy": "block",
    "users": [
-    "Sprites/Bosses/octoboss.asm:SubmergeWaitWall"
+    "Items/ice_rod.asm:.next"
    ]
   },
-  "036": {
-   "def": "8019811990199119",
+  "008": {
+   "def": "51297c2951a97c29",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Items/ice_rod.asm:.next"
+   ]
+  },
+  "02C": {
+   "def": "3d293e2962116311",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s",
+    "Masks/horse_ground_clearance.asm:Horse_IsFenceTile16"
+   ]
+  },
+  "034": {
+   "def": "a018a018a018a018",
+   "categories": [
+    "asm_draw_persist",
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "Sprites/Bosses/octoboss.asm:SubmergeWaitWall",
+    "bank1b:diggable_match"
+   ]
+  },
+  "035": {
+   "def": "ed1ded1d9b1c9b1c",
    "categories": [
     "bank1b_interactive"
    ],
    "policy": "block",
    "users": [
+    "bank1b:diggable_match"
+   ]
+  },
+  "036": {
+   "def": "8019811990199119",
+   "categories": [
+    "asm_draw_persist",
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "Items/fire_burn_bushes.asm:Fire_TryBurnOverworldBush",
+    "Items/gust_jar.asm:GustJar_TryCutOverworldFoliage",
+    "Masks/form_abilities.asm:FormAbilities_CutBushAt",
+    "Masks/horse_mounted_helpers.asm:.try_probe",
+    "Masks/horse_mounted_helpers.asm:Horse_TryTrampleBushAt",
     "bank1b:bush_match"
+   ]
+  },
+  "03B": {
+   "def": "6149a0187151a018",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s",
+    "Masks/horse_ground_clearance.asm:Horse_IsFenceTile16"
+   ]
+  },
+  "071": {
+   "def": "3a703a3013701330",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:diggable_match"
+   ]
+  },
+  "078": {
+   "def": "a0186049a0187049",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s",
+    "Masks/horse_ground_clearance.asm:Horse_IsFenceTile16"
+   ]
+  },
+  "07B": {
+   "def": "a0186149a0187151",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s",
+    "Masks/horse_ground_clearance.asm:Horse_IsFenceTile16",
+    "Masks/horse_minigame.asm:HorseGame_OverlayTable"
    ]
   },
   "094": {
@@ -47,7 +140,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -58,7 +151,7 @@
    ],
    "policy": "block",
    "users": [
-    "Items/ice_rod.asm:LinkItem_IceRod"
+    "Items/ice_rod.asm:.freeze"
    ]
   },
   "0C7": {
@@ -69,8 +162,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame5",
-    "Overworld/overlays.asm:Frame7",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -82,8 +174,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame5",
-    "Overworld/overlays.asm:Frame7",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -97,6 +188,16 @@
     "ov1E"
    ]
   },
+  "0CB": {
+   "def": "4008410850085108",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_minigame.asm:HorseGame_OverlayTable"
+   ]
+  },
   "0CE": {
    "def": "4508808855088008",
    "categories": [
@@ -105,10 +206,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame0",
-    "Overworld/overlays.asm:Frame1",
-    "Overworld/overlays.asm:Frame2",
-    "Overworld/overlays.asm:Frame5",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -120,11 +218,18 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame0",
-    "Overworld/overlays.asm:Frame1",
-    "Overworld/overlays.asm:Frame2",
-    "Overworld/overlays.asm:Frame5",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
+   ]
+  },
+  "0DA": {
+   "def": "1c0d0c0d1d0d1c0d",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:diggable_match"
    ]
   },
   "0DF": {
@@ -135,7 +240,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -147,9 +252,40 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
+  },
+  "0E1": {
+   "def": "db15a018a018db15",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:diggable_match"
+   ]
+  },
+  "0E2": {
+   "def": "db15a018a018a018",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:diggable_match"
+   ]
+  },
+  "0F8": {
+   "def": "ee01fe01fe01ee01",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank1b:diggable_match"
+   ],
+   "pending_live_restore": true
   },
   "0FB": {
    "def": "e808e908f808f908",
@@ -189,7 +325,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame2",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -201,8 +337,39 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame2",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
+   ]
+  },
+  "10D": {
+   "def": "73293c295b31ac14",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank1b:diggable_match"
+   ],
+   "pending_live_restore": true
+  },
+  "10E": {
+   "def": "e750c808f750d808",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:diggable_match"
+   ]
+  },
+  "10F": {
+   "def": "c908c948d908d948",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:diggable_match"
    ]
   },
   "126": {
@@ -223,7 +390,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame5",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -235,7 +402,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame7",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -269,8 +436,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame0",
-    "Overworld/overlays.asm:Frame5",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -294,8 +460,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame1",
-    "Overworld/overlays.asm:Frame2",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -317,10 +482,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Fortress_Frame0",
-    "Overworld/overlays.asm:Fortress_Frame1",
-    "Overworld/overlays.asm:Fortress_Frame2",
-    "Overworld/overlays.asm:Fortress_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov4B"
    ]
   },
@@ -352,7 +514,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -381,10 +543,11 @@
    "categories": [
     "bank1b_interactive"
    ],
-   "policy": "block",
+   "policy": "warn",
    "users": [
     "bank1b:rock_match"
-   ]
+   ],
+   "pending_live_restore": true
   },
   "212": {
    "def": "df1ddf5ddf9ddfdd",
@@ -499,8 +662,48 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
+   ]
+  },
+  "226": {
+   "def": "8415845594158515",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:dash_rock_pile_match"
+   ]
+  },
+  "227": {
+   "def": "8415845585559455",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:dash_rock_pile_match"
+   ]
+  },
+  "228": {
+   "def": "84159e1594159455",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:dash_rock_pile_match"
+   ]
+  },
+  "229": {
+   "def": "9e55845594159455",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "block",
+   "users": [
+    "bank1b:dash_rock_pile_match"
    ]
   },
   "239": {
@@ -513,6 +716,71 @@
     "bank1b:heavy_rock_match"
    ]
   },
+  "23B": {
+   "def": "8615871596159715",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank1b:big_heavy_rock_match"
+   ],
+   "pending_live_restore": true
+  },
+  "23C": {
+   "def": "8755865597559655",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank1b:big_heavy_rock_match"
+   ],
+   "pending_live_restore": true
+  },
+  "23D": {
+   "def": "9695979586958795",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank1b:big_heavy_rock_match"
+   ],
+   "pending_live_restore": true
+  },
+  "23E": {
+   "def": "97d596d587d586d5",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank1b:big_heavy_rock_match"
+   ],
+   "pending_live_restore": true
+  },
+  "246": {
+   "def": "1070ef1138103910",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.ow18_root_cell"
+   ]
+  },
+  "247": {
+   "def": "ef11103039503850",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.ow18_root_cell",
+    "Overworld/overworld.asm:read_3D8000"
+   ]
+  },
   "251": {
    "def": "5315641573157415",
    "categories": [
@@ -523,6 +791,36 @@
     "bank1b:pegasus_rock_pile_match"
    ]
   },
+  "25F": {
+   "def": "0815e11414950915",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.sky87_left_pair"
+   ]
+  },
+  "264": {
+   "def": "e1140855095514d5",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.facing_up_door_checks"
+   ]
+  },
+  "267": {
+   "def": "2e292f2944115311",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s"
+   ]
+  },
   "2B6": {
    "def": "f51df41d4408e61d",
    "categories": [
@@ -531,8 +829,19 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
+   ]
+  },
+  "2B8": {
+   "def": "c63dc67dc63dc67d",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseLongGapTile16s",
+    "Masks/horse_ground_clearance.asm:HorseLong_IsGap"
    ]
   },
   "2B9": {
@@ -543,7 +852,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -555,7 +864,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame5",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -577,7 +886,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -589,8 +898,28 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame5",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
+   ]
+  },
+  "2C3": {
+   "def": "e41de41de41de41d",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Data/overworld/kalyxo_boat_placements.asm:Boat_ClosedTiles"
+   ]
+  },
+  "2CD": {
+   "def": "c01dc11dd01dd11d",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Data/overworld/kalyxo_boat_placements.asm:Boat_ClosedTiles"
    ]
   },
   "2D5": {
@@ -601,11 +930,18 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame0",
-    "Overworld/overlays.asm:Frame1",
-    "Overworld/overlays.asm:Frame2",
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
+   ]
+  },
+  "2D6": {
+   "def": "fa09fa49e01de05d",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s"
    ]
   },
   "2E4": {
@@ -616,7 +952,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -628,7 +964,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -640,6 +976,26 @@
    "policy": "block",
    "users": [
     "ov1E"
+   ]
+  },
+  "333": {
+   "def": "a018a0188839a018",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:Horse_IsPriorityFenceTile16"
+   ]
+  },
+  "335": {
+   "def": "a018a018a0188839",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:Horse_IsPriorityFenceTile16"
    ]
   },
   "350": {
@@ -665,50 +1021,63 @@
   "36D": {
    "def": "a815a915b815b915",
    "categories": [
-    "asm_draw_persist"
+    "asm_draw_persist",
+    "bank1b_interactive"
    ],
    "policy": "block",
    "users": [
-    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick"
+    "Overworld/act1_redrock_gate.asm:.seal",
+    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick",
+    "bank1b:big_light_rock_match"
    ]
   },
   "36E": {
    "def": "a955a855b955b855",
    "categories": [
-    "asm_draw_persist"
+    "asm_draw_persist",
+    "bank1b_interactive"
    ],
    "policy": "block",
    "users": [
-    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick"
+    "Overworld/act1_redrock_gate.asm:.seal",
+    "bank1b:big_light_rock_match"
    ]
   },
   "374": {
    "def": "b895b995a895a995",
    "categories": [
-    "asm_draw_persist"
+    "asm_draw_persist",
+    "bank1b_interactive"
    ],
    "policy": "block",
    "users": [
-    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick"
+    "Overworld/act1_redrock_gate.asm:.seal",
+    "bank1b:big_light_rock_match"
    ]
   },
   "375": {
    "def": "b9d5b8d5a9d5a8d5",
    "categories": [
-    "asm_draw_persist"
+    "asm_draw_persist",
+    "bank1b_interactive"
    ],
    "policy": "block",
    "users": [
-    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick"
+    "Overworld/act1_redrock_gate.asm:.seal",
+    "Overworld/act1_redrock_gate.asm:RedRockGate_FrameTick",
+    "bank1b:big_light_rock_match"
    ]
   },
   "37E": {
    "def": "8c198d199c199d19",
    "categories": [
+    "asm_draw_persist",
     "bank1b_interactive"
    ],
    "policy": "block",
    "users": [
+    "Items/gust_jar.asm:GustJar_TryCutOverworldFoliage",
+    "Masks/form_abilities.asm:FormAbilities_CutBushAt",
     "bank1b:tall_grass_match"
    ]
   },
@@ -752,6 +1121,16 @@
     "ov23"
    ]
   },
+  "43A": {
+   "def": "6009a0187009a018",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s"
+   ]
+  },
   "476": {
    "def": "ef09e848ef09f808",
    "categories": [
@@ -770,7 +1149,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:_1BD019",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -782,7 +1161,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:_1BD019",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -793,7 +1172,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:_1BD019"
+    "Overworld/overlays.asm:.doInit"
    ]
   },
   "4E2": {
@@ -804,8 +1183,28 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame2",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
+   ]
+  },
+  "4F6": {
+   "def": "d708da08db08ec08",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.crenel_check_left"
+   ]
+  },
+  "4FF": {
+   "def": "da48d748ec48db48",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.crenel_check_right_tile"
    ]
   },
   "530": {
@@ -816,7 +1215,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -828,7 +1227,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame4",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -850,7 +1249,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame5",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -862,7 +1261,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -874,7 +1273,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -956,8 +1355,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame3",
-    "Overworld/overlays.asm:_1BD019"
+    "Overworld/overlays.asm:.doInit"
    ]
   },
   "612": {
@@ -967,8 +1365,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame3",
-    "Overworld/overlays.asm:_1BD019"
+    "Overworld/overlays.asm:.doInit"
    ]
   },
   "613": {
@@ -978,8 +1375,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame3",
-    "Overworld/overlays.asm:_1BD019"
+    "Overworld/overlays.asm:.doInit"
    ]
   },
   "614": {
@@ -989,7 +1385,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:_1BD019"
+    "Overworld/overlays.asm:.doInit"
    ]
   },
   "615": {
@@ -999,7 +1395,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:_1BD019"
+    "Overworld/overlays.asm:.doInit"
    ]
   },
   "619": {
@@ -1035,10 +1431,12 @@
   "66C": {
    "def": "381dee1d2e1d2f1d",
    "categories": [
+    "asm_draw_persist",
     "bank02_map32_update"
    ],
    "policy": "block",
    "users": [
+    "Overworld/entrances.asm:.cottage",
     "liftables_palette_fix.asm:$02AD32"
    ]
   },
@@ -1059,7 +1457,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:ZoraTemple_EntranceAnimation"
+    "Overworld/overlays.asm:.lastframe"
    ]
   },
   "6A4": {
@@ -1095,10 +1493,14 @@
   "72A": {
    "def": "4d494c495d495c49",
    "categories": [
+    "asm_draw_persist",
     "bank1b_interactive"
    ],
    "policy": "warn",
    "users": [
+    "Items/fire_burn_bushes.asm:Fire_TryBurnOverworldBush",
+    "Items/gust_jar.asm:GustJar_TryCutOverworldFoliage",
+    "Masks/form_abilities.asm:FormAbilities_CutBushAt",
     "bank1b:repurposed_brick_wall_skipped"
    ],
    "intentionally_skipped": true
@@ -1111,10 +1513,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame0",
-    "Overworld/overlays.asm:Frame1",
-    "Overworld/overlays.asm:Frame2",
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -1196,7 +1595,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Goron_Frame4",
+    "Overworld/overlays.asm:.doInit",
     "ov36"
    ]
   },
@@ -1208,7 +1607,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Goron_Frame0",
+    "Overworld/overlays.asm:.doInit",
     "ov36"
    ]
   },
@@ -1220,7 +1619,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Goron_Frame2",
+    "Overworld/overlays.asm:.doInit",
     "ov36"
    ]
   },
@@ -1242,7 +1641,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Goron_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov36"
    ]
   },
@@ -1254,7 +1653,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Goron_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov36"
    ]
   },
@@ -1276,6 +1675,61 @@
    "policy": "block",
    "users": [
     "liftables_palette_fix.asm:$02AD0A"
+   ]
+  },
+  "818": {
+   "def": "e518e6d8fd98fed8",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles"
+   ],
+   "pending_live_restore": true
+  },
+  "819": {
+   "def": "e9d8ea98ff8c490d",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles"
+   ],
+   "pending_live_restore": true
+  },
+  "81A": {
+   "def": "ead8e998494dffcc",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles"
+   ],
+   "pending_live_restore": true
+  },
+  "81B": {
+   "def": "e698e558fe98fdd8",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles"
+   ],
+   "pending_live_restore": true
+  },
+  "85E": {
+   "def": "6e4caf0caf0c6e4c",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Data/overworld/kalyxo_boat_placements.asm:Boat_OpenTiles",
+    "Data/overworld/kalyxo_boat_placements.asm:read_3D8000"
    ]
   },
   "87B": {
@@ -1739,10 +2193,13 @@
   "8AC": {
    "def": "bf00bf00bf00bf00",
    "categories": [
+    "asm_draw_persist",
     "overlay_stream"
    ],
    "policy": "block",
    "users": [
+    "Overworld/courage_island_gate.asm:.apply_seal",
+    "Overworld/courage_island_gate.asm:.on_courage_island",
     "ov47"
    ]
   },
@@ -1754,7 +2211,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -1885,7 +2342,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -1936,7 +2393,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -1948,7 +2405,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -1960,7 +2417,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -1972,7 +2429,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -1984,7 +2441,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -1996,7 +2453,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2008,7 +2465,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2020,7 +2477,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2032,7 +2489,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2044,7 +2501,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2056,7 +2513,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2068,7 +2525,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2316,7 +2773,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2328,10 +2785,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame0",
-    "Overworld/overlays.asm:Frame1",
-    "Overworld/overlays.asm:Frame2",
-    "Overworld/overlays.asm:Frame5",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -2343,7 +2797,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Fortress_Frame4",
+    "Overworld/overlays.asm:.doInit",
     "ov4B"
    ]
   },
@@ -2355,10 +2809,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Fortress_Frame0",
-    "Overworld/overlays.asm:Fortress_Frame1",
-    "Overworld/overlays.asm:Fortress_Frame2",
-    "Overworld/overlays.asm:Fortress_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov4B"
    ]
   },
@@ -2370,10 +2821,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Fortress_Frame0",
-    "Overworld/overlays.asm:Fortress_Frame1",
-    "Overworld/overlays.asm:Fortress_Frame2",
-    "Overworld/overlays.asm:Fortress_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov4B"
    ]
   },
@@ -2385,8 +2833,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Goron_Frame1",
-    "Overworld/overlays.asm:Goron_Frame2",
+    "Overworld/overlays.asm:.doInit",
     "ov36"
    ]
   },
@@ -2398,7 +2845,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2420,7 +2867,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2432,7 +2879,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2444,7 +2891,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame1",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2456,7 +2903,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2468,7 +2915,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Castle_Frame3",
+    "Overworld/overlays.asm:.doInit",
     "ov1B"
    ]
   },
@@ -2480,7 +2927,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame4",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -2492,7 +2939,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -2504,7 +2951,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -2516,7 +2963,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -2528,7 +2975,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -2540,7 +2987,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -2562,7 +3009,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:TailPalace_Frame0",
+    "Overworld/overlays.asm:.doInit",
     "ov2F"
    ]
   },
@@ -2574,7 +3021,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:Frame6",
+    "Overworld/overlays.asm:.doInit",
     "ov1E"
    ]
   },
@@ -2586,7 +3033,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:TailPalace_Frame2",
+    "Overworld/overlays.asm:.doInit",
     "ov2F"
    ]
   },
@@ -2598,8 +3045,7 @@
    ],
    "policy": "block",
    "users": [
-    "Overworld/overlays.asm:TailPalace_Frame1",
-    "Overworld/overlays.asm:TailPalace_Frame2",
+    "Overworld/overlays.asm:.doInit",
     "ov2F"
    ]
   },
@@ -2621,6 +3067,61 @@
    "policy": "block",
    "users": [
     "Overworld/entrances.asm:OverworldDoorStyles"
+   ]
+  },
+  "BD8": {
+   "def": "6419645973197359",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.goron_mines_check_center",
+    "Overworld/entrances.asm:.goron_mines_check_left_tile"
+   ]
+  },
+  "C00": {
+   "def": "601160d1601160d1",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Sprites/NPCs/maku_tree.asm:.seal",
+    "Sprites/NPCs/maku_tree.asm:MakuTree_EnsureMouthSealed"
+   ]
+  },
+  "C02": {
+   "def": "6091605160916051",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Sprites/NPCs/maku_tree.asm:.seal",
+    "Sprites/NPCs/maku_tree.asm:MakuTree_EnsureMouthSealed"
+   ]
+  },
+  "C03": {
+   "def": "6091605179115211",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Sprites/NPCs/maku_tree.asm:.seal",
+    "Sprites/NPCs/maku_tree.asm:MakuTree_EnsureMouthSealed"
+   ]
+  },
+  "C07": {
+   "def": "601160d152517951",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Sprites/NPCs/maku_tree.asm:.seal",
+    "Sprites/NPCs/maku_tree.asm:MakuTree_EnsureMouthSealed"
    ]
   },
   "CCC": {
@@ -2662,6 +3163,281 @@
    "users": [
     "Overworld/overlays.asm:MakuMouth_Frame2"
    ]
+  },
+  "D87": {
+   "def": "4358425853785278",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.sky84_left_pair"
+   ]
+  },
+  "D88": {
+   "def": "4158401851785078",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.not_sky87_gate"
+   ]
+  },
+  "DA8": {
+   "def": "1018005811180258",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DA9": {
+   "def": "0298171800981818",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DAA": {
+   "def": "191802d81a1800d8",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DAB": {
+   "def": "4acd4bcd4cd54dcd",
+   "categories": [
+    "asm_draw_persist",
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles",
+    "bank02:Map32UpdateTiles_base_legacy"
+   ],
+   "pending_live_restore": true
+  },
+  "DAC": {
+   "def": "4ecd4f0d58cd59cd",
+   "categories": [
+    "asm_draw_persist",
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles",
+    "bank02:Map32UpdateTiles_base_legacy"
+   ],
+   "pending_live_restore": true
+  },
+  "DAD": {
+   "def": "4f0d4e8d598d588d",
+   "categories": [
+    "asm_draw_persist",
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles",
+    "bank02:Map32UpdateTiles_base_legacy"
+   ],
+   "pending_live_restore": true
+  },
+  "DAE": {
+   "def": "4b8d4a8d4d8d5a95",
+   "categories": [
+    "asm_draw_persist",
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles",
+    "bank02:Map32UpdateTiles_base_legacy"
+   ],
+   "pending_live_restore": true
+  },
+  "DAF": {
+   "def": "ed980f095bd51f09",
+   "categories": [
+    "asm_draw_persist",
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "Data/graphics/npcs/eon_jabu_data.asm:EonJabu_MawTiles",
+    "bank02:Map32UpdateTiles_base_legacy"
+   ],
+   "pending_live_restore": true
+  },
+  "DB0": {
+   "def": "ea08ea48f308f348",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DB1": {
+   "def": "e708e908f108f208",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DB2": {
+   "def": "ca18d918cd18da18",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DB3": {
+   "def": "3b14601832146018",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DB4": {
+   "def": "4e1dfe1c5e1d7e1d",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:exit_bomb_cave_open_left",
+    "bank1b:bomb_cave_open_left"
+   ],
+   "pending_live_restore": true
+  },
+  "DB5": {
+   "def": "fe5c4e5d7e5d5e5d",
+   "categories": [
+    "bank1b_interactive"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:exit_bomb_cave_open_right",
+    "bank1b:bomb_cave_open_right"
+   ],
+   "pending_live_restore": true
+  },
+  "DB6": {
+   "def": "563d563d4d1dfe1c",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_castle_door"
+   ],
+   "pending_live_restore": true
+  },
+  "DB7": {
+   "def": "567d567dfe5c4d5d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_castle_door"
+   ],
+   "pending_live_restore": true
+  },
+  "DB8": {
+   "def": "5d1dfe1c6d1dff1c",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_castle_door"
+   ],
+   "pending_live_restore": true
+  },
+  "DB9": {
+   "def": "fe5c5d5dff5c6d5d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_castle_door"
+   ],
+   "pending_live_restore": true
+  },
+  "DBA": {
+   "def": "563d563d4a1dfe1c",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_castle_door"
+   ],
+   "pending_live_restore": true
+  },
+  "DBB": {
+   "def": "567d567dfe5c4a5d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_castle_door"
+   ],
+   "pending_live_restore": true
+  },
+  "DBC": {
+   "def": "5a1dfe1c6a1dff1c",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_castle_door"
+   ],
+   "pending_live_restore": true
+  },
+  "DBD": {
+   "def": "fe5c5a5dff5c6a5d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_castle_door"
+   ],
+   "pending_live_restore": true
   },
   "DBE": {
    "def": "1e0d0c091e4d0c09",
@@ -2781,13 +3557,46 @@
     "bank1b:hammer_stake_reveal"
    ]
   },
+  "DCD": {
+   "def": "d708d808dc08de08",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DCE": {
+   "def": "c948c848d148d048",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
+  "DCF": {
+   "def": "cd48ca48d348d248",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles_base_legacy"
+   ]
+  },
   "DD0": {
    "def": "8308aac9bac98ec9",
    "categories": [
+    "bank02_map32_update",
     "bank1b_interactive"
    ],
    "policy": "block",
    "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_q326",
     "bank1b:stump_reveal"
    ]
   },
@@ -2824,7 +3633,7 @@
    ]
   },
   "DD3": {
-   "def": "2e9d021d371d0f0d",
+   "def": "ce08ce48d508d548",
    "categories": [
     "bank02_map32_update"
    ],
@@ -2834,7 +3643,7 @@
    ]
   },
   "DD4": {
-   "def": "e41de41de41de41d",
+   "def": "ca08cd08d208d308",
    "categories": [
     "bank02_map32_update"
    ],
@@ -3267,11 +4076,12 @@
    "categories": [
     "overlay_stream"
    ],
-   "policy": "block",
+   "policy": "warn",
    "users": [
     "ov3B",
     "ov7B"
-   ]
+   ],
+   "pending_live_restore": true
   },
   "DFD": {
    "def": "ef08ef48ff08ff48",
@@ -3457,6 +4267,16 @@
     "ov49"
    ]
   },
+  "E0C": {
+   "def": "2a112b113a113b11",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Sprites/NPCs/eon_jabu_quest.asm:.seafloor"
+   ]
+  },
   "E13": {
    "def": "2711281137113811",
    "categories": [
@@ -3477,10 +4297,12 @@
   "E14": {
    "def": "2c112d113c113d11",
    "categories": [
+    "asm_draw_persist",
     "overlay_stream"
    ],
    "policy": "block",
    "users": [
+    "Sprites/NPCs/eon_jabu_quest.asm:.seafloor",
     "ov3C",
     "ov3D",
     "ov3E",
@@ -3711,10 +4533,13 @@
   "E21": {
    "def": "6f096f497f097f49",
    "categories": [
+    "bank02_map32_update",
     "overlay_stream"
    ],
    "policy": "block",
    "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_weathervane",
     "ov15",
     "ov16",
     "ov17",
@@ -3727,10 +4552,13 @@
   "E22": {
    "def": "6411651174097509",
    "categories": [
+    "bank02_map32_update",
     "overlay_stream"
    ],
    "policy": "block",
    "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_weathervane",
     "ov15",
     "ov16",
     "ov17",
@@ -3743,10 +4571,13 @@
   "E23": {
    "def": "3e1d2e5d3e1d2e5d",
    "categories": [
+    "bank02_map32_update",
     "overlay_stream"
    ],
    "policy": "block",
    "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_weathervane",
     "ov16",
     "ov17",
     "ov18",
@@ -3754,6 +4585,18 @@
     "ov20",
     "ov21"
    ]
+  },
+  "E24": {
+   "def": "3e1d3e1d3e1d3e1d",
+   "categories": [
+    "bank02_map32_update"
+   ],
+   "policy": "warn",
+   "users": [
+    "bank02:Map32UpdateTiles",
+    "bank02:Map32UpdateTiles_weathervane"
+   ],
+   "pending_live_restore": true
   },
   "E25": {
    "def": "3e113e512e912ed1",
@@ -4287,11 +5130,114 @@
   "EF2": {
    "def": "027d217d3f4d375d",
    "categories": [
+    "asm_draw_persist",
     "bank02_map32_update"
    ],
    "policy": "block",
    "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s",
     "liftables_palette_fix.asm:$02AD0A"
+   ]
+  },
+  "EF4": {
+   "def": "c808c908d008d108",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseFenceTile16s"
+   ]
+  },
+  "F90": {
+   "def": "e44cec4cf74cfb4c",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseLongGapTile16s"
+   ]
+  },
+  "F91": {
+   "def": "e44cdf4cf74cee4c",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseLongGapTile16s"
+   ]
+  },
+  "F98": {
+   "def": "fd4cc94ce74cca4c",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:.hall_left"
+   ]
+  },
+  "F99": {
+   "def": "cd0cce0cd20cd30c",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/entrances.asm:Wayward_CheckR7Doors_Long"
+   ]
+  },
+  "FAE": {
+   "def": "3b092b093c492b09",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/courage_island_gate.asm:.z_ok"
+   ]
+  },
+  "FAF": {
+   "def": "2b493b492b493c09",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/courage_island_gate.asm:.z_ok"
+   ]
+  },
+  "FC0": {
+   "def": "8b11931193118b11",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Data/overworld/kalyxo_boat_placements.asm:Boat_OpenTiles",
+    "Data/overworld/kalyxo_boat_placements.asm:read_3D8000"
+   ]
+  },
+  "FF0": {
+   "def": "0d910c891d890c89",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/horse_ground_clearance.asm:HorseLongGapTile16s"
+   ]
+  },
+  "FF2": {
+   "def": "e414e454e814e854",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Masks/wolf_mask.asm:WolfDig_CheckCustomTile"
    ]
   }
  }

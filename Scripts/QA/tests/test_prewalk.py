@@ -343,6 +343,21 @@ class TestPrewalkFailsOnEmptyInput(unittest.TestCase):
         ok = _make_audit([_make_room("0xC9", [("0xC9:a", "0xC9:b", "foot")])])
         self.assertTrue(prewalk.evaluate_route(spec, ok, vanilla=True)["passed"])
 
+    def test_cli_vanilla_dungeon_enforces_strict_findings(self) -> None:
+        import contextlib
+        import io
+
+        bad_room = _make_room("0xC9", [("0xC9:a", "0xC9:b", "foot")])
+        bad_room["findings"] = [
+            {"code": "unreachable_portal", "room_id_hex": "0xC9", "from_portal_id": "0xC9:door_N", "message": "blocked"}
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "audit.json"
+            p.write_text(json.dumps(_make_audit([bad_room])), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = prewalk.main(["--vanilla", "--dungeon", "EP", "--audit-json", str(p)])
+        self.assertEqual(rc, 1)
+
     def test_diff_with_empty_new_audit_reports_missing_rooms(self) -> None:
         old = _make_audit([_make_room("0xBF", [("0xBF:a", "0xBF:b", "foot")])])
         diff = prewalk.diff_dungeon_audits(old, _make_audit([]))

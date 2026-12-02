@@ -61,19 +61,19 @@ class OverlapCheckTest(unittest.TestCase):
         self.assertEqual(overlap.check_overlaps(path, self.ranges), [])
 
     def test_generated_source_owned_region_is_allowed(self):
-        path = self.symbols("25:E000", "Dungeons/generated/water_fill_table.asm")
+        path = self.symbols("25:F000", "Dungeons/generated/water_fill_table.asm")
         self.assertEqual(overlap.check_overlaps(path, self.ranges), [])
 
     def test_absolute_repository_source_is_normalized_for_ownership(self):
         source = (ROOT / "Dungeons/generated/water_fill_table.asm").as_posix()
-        path = self.symbols("25:E000", source)
+        path = self.symbols("25:F000", source)
         self.assertEqual(overlap.check_overlaps(path, self.ranges), [])
 
     def test_other_source_at_owned_address_is_rejected(self):
-        self.assertEqual(len(overlap.check_overlaps(self.symbols("25:E000"), self.ranges)), 1)
+        self.assertEqual(len(overlap.check_overlaps(self.symbols("25:F000"), self.ranges)), 1)
 
     def test_owned_source_outside_its_allocation_is_rejected(self):
-        path = self.symbols("25:DFFF", "Dungeons/generated/water_fill_table.asm")
+        path = self.symbols("25:EFFF", "Dungeons/generated/water_fill_table.asm")
         self.assertEqual(len(overlap.check_overlaps(path, self.ranges)), 1)
 
     def test_all_declared_ownership_requires_source_and_bounds(self):
@@ -138,7 +138,7 @@ class BuildOverlapDispatchTest(unittest.TestCase):
         # no assembler, ROM writes, symbol exports, or emulator are involved.
         source = (ROOT / "Scripts/Build/build_rom.sh").read_text()
         block = source.split("# Run ZScream overlap check\n", 1)[1].split(
-            "# Generate annotations.json", 1)[0]
+            "# Verify built-vs-base diffs inside yaze-owned tables", 1)[0]
         script = (
             'set -euo pipefail\n'
             'repo_root="/fixture repo"\n'
@@ -164,6 +164,9 @@ class BuildOverlapDispatchTest(unittest.TestCase):
             "ARG:/fixture repo/Scripts/Build/check_bank_overlap.py",
             "ARG:--symbols",
             "ARG:/fixture repo/Roms/oos999x.sym",
+            "ARG:/fixture repo/Scripts/Build/check_org_overlap.py",
+            "ARG:--symbols",
+            "ARG:/fixture repo/Roms/oos999x.sym",
             "ARG:/fixture repo/Scripts/Build/check_rom_pack_overlap.py",
             "ARG:--rom",
             "ARG:/fixture repo/Roms/oos999x.sfc",
@@ -181,7 +184,7 @@ class BuildOverlapDispatchTest(unittest.TestCase):
         self.assertNotIn("ARG:", result.stdout)
         self.assertEqual(
             result.stdout.count("Skipping ZScream overlap check: --no-symbols requested"),
-            3,
+            4,
         )
 
 

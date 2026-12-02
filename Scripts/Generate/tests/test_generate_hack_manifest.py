@@ -1120,7 +1120,7 @@ class ReachableSourceTest(unittest.TestCase):
         with self.assertRaisesRegex(
             ManifestGenerationError,
             r"expanded hook Core/active\.asm:1 at 0x258500 starts before "
-            r"editor-managed range 0x258450-0x25E000 ends in the same "
+            r"editor-managed range 0x258450-0x25F000 ends in the same "
             r"physical LoROM bank",
         ):
             generate_manifest(self.fixture.root, dev_rom_path=rom_path)
@@ -1139,7 +1139,7 @@ class ReachableSourceTest(unittest.TestCase):
         with self.assertRaisesRegex(
             ManifestGenerationError,
             r"expanded hook Core/active\.asm:1 at 0x258448 starts before "
-            r"editor-managed range 0x258450-0x25E000 ends in the same "
+            r"editor-managed range 0x258450-0x25F000 ends in the same "
             r"physical LoROM bank",
         ):
             generate_manifest(self.fixture.root, dev_rom_path=rom_path)
@@ -1150,7 +1150,7 @@ class ReachableSourceTest(unittest.TestCase):
         )
         self.fixture.write_text(
             "Core/active.asm",
-            "org $25E000\n"
+            "org $25F000\n"
             "JSL WaterFillHook\n",
         )
         rom_path = self.fixture.write_dev_rom()
@@ -1184,7 +1184,7 @@ class ReachableSourceTest(unittest.TestCase):
                 with self.assertRaisesRegex(
                     ManifestGenerationError,
                     r"expanded hook Core/active\.asm:2 at 0x258448 starts "
-                    r"before editor-managed range 0x258450-0x25E000",
+                    r"before editor-managed range 0x258450-0x25F000",
                 ):
                     generate_manifest(
                         self.fixture.root, dev_rom_path=rom_path
@@ -2228,7 +2228,7 @@ class DevRomProvenanceTest(unittest.TestCase):
                 {"start": "0x07F61D", "end": "0x07F86D"},
                 {"start": "0x238280", "end": "0x2392B0"},
                 {"start": "0x258090", "end": "0x258408"},
-                {"start": "0x258450", "end": "0x25E000"},
+                {"start": "0x258450", "end": "0x25F000"},
             ],
         )
 
@@ -2581,7 +2581,7 @@ class EditorManagedRegionsTest(unittest.TestCase):
                 {"start": "0x07F61D", "end": "0x07F86D"},
                 {"start": "0x228280", "end": "0x2292B0"},
                 {"start": "0x258090", "end": "0x258408"},
-                {"start": "0x258450", "end": "0x25E000"},
+                {"start": "0x258450", "end": "0x25F000"},
             ],
         )
 
@@ -2740,7 +2740,7 @@ class EditorManagedRegionsTest(unittest.TestCase):
                 {"start": "0x07F61D", "end": "0x07F86D"},
                 {"start": "0x228280", "end": "0x2292B0"},
                 {"start": "0x258090", "end": "0x258408"},
-                {"start": "0x258450", "end": "0x25E000"},
+                {"start": "0x258450", "end": "0x25F000"},
             ],
         )
 
@@ -3206,7 +3206,7 @@ class ExperimentalNativeManifestTest(unittest.TestCase):
         self.write_native(self.native.fixture.source)
         manifest=generate_manifest(self.fixture.root)
         raw=json.dumps(manifest,sort_keys=True,separators=(',',':')).encode()
-        self.assertEqual(hashlib.sha256(raw).hexdigest(),'92058a7e869effe704eac802bddefe111e5c44085452a2de46523635771fb3e5')
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),'cabeffdb4056e9e548674d228b1f720e70eeb4fb68c02928a8304cf03f538ebf')
 
     def test_source_attribute_tail_requires_exact_literal_513_byte_span(self):
         root=self.fixture.root

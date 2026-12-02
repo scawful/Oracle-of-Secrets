@@ -4,8 +4,10 @@
 Scans all 192 overworld maps ($00-$BF) in a ROM:
   Check A — Transitive Reveal-Char Corruption:
     Expands static Tile16 placements on each map to runtime-revealed Tile16s
-    (bushes $0036 -> $0DC7, signs $0101/$017D -> $0DC6, rocks $020F-$021B/$0239/$0251
-    -> $0DC5/$0DC9, tall grass $037E -> $0DC5, plus ROM overlay streams), resolves
+    (bushes $0036 -> $0DC7, signs $0101/$017D -> $0DC6, small/heavy rocks
+    $020F-$021A/$0239 -> $0DCA, hammer stake $021B -> $05D5, dig $0FF2 -> $05D3,
+    secret hole -> $0704, big-rock/rock-pile imprint -> $070C/$0932/$093B/$0DD0,
+    tall grass $037E -> $0DC5, plus ROM overlay streams), resolves
     every quadrant's (slot, local_char) on custom sheets ($DF-$FE), and flags
     reveal chars that are blanked or repurposed by unrelated static scenery on
     that custom sheet (respecting explicit ASM overrides such as DW $63 -> $0172).
@@ -36,33 +38,52 @@ import scene_intent_common as sic  # noqa: E402
 CUSTOM_SHEET_RANGE = range(0xDF, 0xFF)
 INTERACTIVE_TILE_TYPES = {0x40, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57}
 
-# Static interactive Tile16 -> list of runtime revealed Tile16s (Bank $1B)
-INTERACTIVE_REVEALS: dict[int, tuple[int, ...]] = {
+SECRET_HOLE_REVEAL = 0x0704
+BIG_ROCK_IMPRINT_REVEALS: tuple[int, ...] = (0x070C, 0x0932, 0x093B, 0x0DD0)
+
+# Static interactive Tile16 -> tuple of runtime revealed Tile16s
+# (Bank $1B + Overworld/liftables_palette_fix.asm live 2026-12-01 re-homed IDs).
+INTERACTIVE_MATCH_TO_REVEAL: dict[int, tuple[int, ...]] = {
     0x0036: (0x0DC7,),
     0x0101: (0x0DC6,),
     0x017D: (0x0DC6,),
-    0x020F: (0x0DC5, 0x0DC9),
-    0x0210: (0x0DC9,),
-    0x0211: (0x0DC9,),
-    0x0212: (0x0DC9,),
-    0x0213: (0x0DC9,),
-    0x0214: (0x0DC9,),
-    0x0215: (0x0DC9,),
-    0x0216: (0x0DC9,),
-    0x0217: (0x0DC9,),
-    0x0218: (0x0DC9,),
-    0x0219: (0x0DC9,),
-    0x021A: (0x0DC9,),
-    0x021B: (0x0DC9,),
-    0x0239: (0x0DC9,),
-    0x0251: (0x0DC9,),
+    0x020F: (0x0DCA,),
+    0x0210: (0x0DCA,),
+    0x0211: (0x0DCA,),
+    0x0212: (0x0DCA,),
+    0x0213: (0x0DCA,),
+    0x0214: (0x0DCA,),
+    0x0215: (0x0DCA,),
+    0x0216: (0x0DCA,),
+    0x0217: (0x0DCA,),
+    0x0218: (0x0DCA,),
+    0x0219: (0x0DCA,),
+    0x021A: (0x0DCA,),
+    0x021B: (0x05D5,),
+    0x0226: BIG_ROCK_IMPRINT_REVEALS,
+    0x0227: BIG_ROCK_IMPRINT_REVEALS,
+    0x0228: BIG_ROCK_IMPRINT_REVEALS,
+    0x0229: BIG_ROCK_IMPRINT_REVEALS,
+    0x0239: (0x0DCA,),
+    0x023B: BIG_ROCK_IMPRINT_REVEALS,
+    0x023C: BIG_ROCK_IMPRINT_REVEALS,
+    0x023D: BIG_ROCK_IMPRINT_REVEALS,
+    0x023E: BIG_ROCK_IMPRINT_REVEALS,
+    0x0251: BIG_ROCK_IMPRINT_REVEALS,
+    0x036D: BIG_ROCK_IMPRINT_REVEALS,
+    0x036E: BIG_ROCK_IMPRINT_REVEALS,
+    0x0374: BIG_ROCK_IMPRINT_REVEALS,
+    0x0375: BIG_ROCK_IMPRINT_REVEALS,
     0x037E: (0x0DC5,),
+    0x0FF2: (0x05D3,),
 }
+# Backwards-compatible alias for existing callers/tests.
+INTERACTIVE_REVEALS = INTERACTIVE_MATCH_TO_REVEAL
 
 # Known genuine interactive/reveal Tile16s that legitimately occupy interactive TileTypes
-LEGITIMATE_INTERACTIVE_TILES = set(INTERACTIVE_REVEALS.keys()) | {
-    0x0DC5, 0x0DC6, 0x0DC7, 0x0DC8, 0x0DC9, 0x0DCA, 0x0DCB,
-    0x0DCC, 0x0DCD, 0x0DCE, 0x0DCF, 0x0DD0,
+LEGITIMATE_INTERACTIVE_TILES = set(INTERACTIVE_MATCH_TO_REVEAL.keys()) | {
+    0x05D3, 0x05D5, SECRET_HOLE_REVEAL, 0x070C, 0x0932, 0x093B,
+    0x0DC5, 0x0DC6, 0x0DC7, 0x0DCA, 0x0DD0,
     # Standard grass/bush/peg/stump/flower/warp/sign tiles across LW/DW
     0x0034, 0x0035, 0x0037, 0x0038, 0x0039, 0x003A, 0x003B,
     0x0100, 0x0102, 0x0172, 0x020E, 0x0238, 0x0250, 0x037D,
