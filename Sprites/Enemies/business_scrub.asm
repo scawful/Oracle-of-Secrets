@@ -308,12 +308,13 @@ BusinessScrub_ShowSubduedMessage:
 }
 
 ; D1 Mushroom Grotto's Secret Scroll (scawful 2026-12-02, "A: Business Scrub"):
-; the room $0019 scrub gives receipt $33 until ScrollsFound bit 0 is set
-; (ItemReceipt_SecretScroll sets it); afterwards, and everywhere else, the
-; usual random prize. Entry/Exit: M=8, X=8, X = sprite slot (Link_ReceiveItem
-; keeps X, as DekuScrub_GiveRandomPrize already relies on).
+; the room $0019 scrub (indoors only) gives receipt $33 until ScrollsFound bit 0
+; is set (ItemReceipt_SecretScroll sets it); afterwards, and everywhere else,
+; the usual random prize. Entry/Exit: M=8, X=8, X = sprite slot
+; (Link_ReceiveItem keeps X, as DekuScrub_GiveRandomPrize already relies on).
 BusinessScrub_GivePrize:
 {
+  LDA.b $1B : BEQ .random                       ; indoors only ($A0/$A1 persists on OW exit)
   LDA.b $A1 : BNE .random                       ; room ID high byte
   LDA.b $A0 : CMP.b #$19 : BNE .random          ; room ID low byte
   LDA.l ScrollsFound : AND.b #!Scroll_D1_MushroomGrotto : BNE .random

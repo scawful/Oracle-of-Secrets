@@ -407,6 +407,29 @@ class RomWriteGateTests(unittest.TestCase):
         )
         self.assertEqual(json.loads(res_priv.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
 
+    def test_denies_unresolved_rom_vars_with_literal_path_retry_hint(self) -> None:
+        unresolved_cmds = [
+            'cp Roms/oos168.sfc "$WORK_ROM"',
+            'mv /tmp/work.sfc "$BACKUP_ROM"',
+            'dd if=/tmp/work.sfc of="$OUT" bs=1024',
+            'z3ed overworld-set-tile --write --rom "$WORK_ROM"',
+            'python3 Scripts/Build/apply_rom_byte_patch.py --write --rom "$WORK_ROM"',
+        ]
+        for host in ("codex", "claude"):
+            for cmd in unresolved_cmds:
+                with self.subTest(host=host, cmd=cmd):
+                    out = self._assert_blocked(cmd, host=host, expected_decision="deny")
+                    self.assertIn("Retry with literal paths", out["permissionDecisionReason"])
+
+        # Genuine protected targets still prompt scawful on Claude and deny on Codex
+        claude_live = self._assert_blocked(
+            "cp /tmp/x.sfc Roms/oos168.sfc",
+            host="claude",
+            expected_decision="ask",
+        )
+        self.assertNotIn("Retry with literal paths", claude_live["permissionDecisionReason"])
+        self._assert_blocked("cp /tmp/x.sfc Roms/oos168.sfc", host="codex", expected_decision="deny")
+
     def test_allows_scratch_and_readonly_commands(self) -> None:
         safe = [
             "z3ed overworld-validate --rom /Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom",
