@@ -71,6 +71,7 @@ incsrc "Core/sprite_macros.asm"
 incsrc "Sprites/sprite_registry_ids.asm"
 
 ROOM        = $A0
+INDOORS     = $7E001B
 
 D4Refuge_IsActor                = $30FE40
 D4Refuge_Prep                   = $30FE48
@@ -104,14 +105,7 @@ incsrc "Sprites/NPCs/zora_princess.asm"
 
 
 class ShrineWisdomSourceAndCpuTests(unittest.TestCase):
-    def test_zora_princess_statis_flag_and_compiled_table(self) -> None:
-        zp_text = (ROOT / "Sprites/NPCs/zora_princess.asm").read_text(encoding="utf-8")
-        reg_text = (ROOT / "Sprites/sprite_registry_ids.asm").read_text(encoding="utf-8")
-        self.assertRegex(zp_text, r"!SPRID\s*=\s*Sprite_ZoraPrincess\b")
-        self.assertRegex(reg_text, r"Sprite_ZoraPrincess\s*=\s*\$B8\b")
-        self.assertRegex(zp_text, r"!Statis\s*=\s*01\b")
-        self.assertNotRegex(zp_text, r"!Statis\s*=\s*00\b")
-
+    def test_only_indoor_shrine_keeper_is_exempt_from_room_clear(self) -> None:
         # Keep D4 explicit SprHitbox overrides and Room $009A Flippers grant intact.
         d4_text = (ROOT / "Sprites/Bosses/d4_pressure_warden.asm").read_text(encoding="utf-8")
         self.assertIn("D4Zora_Prep:", d4_text)
@@ -123,7 +117,7 @@ class ShrineWisdomSourceAndCpuTests(unittest.TestCase):
         self.assertIn("CMP.w #$009A", zora_text)
         self.assertIn("LDY.b #$1E", zora_text)
 
-        # Assemble real Sprites/NPCs/zora_princess.asm and verify $0DB44C+$B8 bit 6 ($40).
+        # Run the assembled prep with the unrelated actor dispatchers stubbed.
         asar = shutil.which("asar")
         self.assertIsNotNone(asar, "asar binary required")
         with tempfile.TemporaryDirectory(prefix="oos-shrine-zp-") as tmp:
@@ -132,15 +126,36 @@ class ShrineWisdomSourceAndCpuTests(unittest.TestCase):
             asm_path = td / "main.asm"
             rom_path.write_bytes(bytearray(0x200000))
             asm_path.write_text(ZORA_PRINCESS_HARNESS_ASM, encoding="utf-8")
-            res = _run_asar(asar, asm_path, rom_path)
+            sym_path = td / "zp.sym"
+            res = _run_asar(asar, asm_path, rom_path, sym_path)
             self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
             rom = rom_path.read_bytes()
-            prop5 = rom[_snes_to_pc(SPRITE_PROPS5_SNES) + 0xB8]
-            self.assertNotEqual(
-                prop5 & 0x40,
-                0,
-                f"Expected $0DB44C+$B8 bit 6 (!Statis) set, got 0x{prop5:02X}",
-            )
+            default = rom[_snes_to_pc(SPRITE_PROPS5_SNES) + 0xB8]
+            self.assertEqual(default, 0x02)
+            labels = _parse_sym(sym_path)
+            lib = load_lakesnes_lib(root=ROOT, cpu_cls=Cpu)
+            self.assertIsNotNone(lib)
+            slot = 4
+            for room, indoors, subtype, exempt in (
+                (0x009A, 1, 0, True),
+                (0x009A, 0, 0, False),
+                (0x019A, 1, 0, False),
+                (0x00AA, 1, 0, False),
+                (0x009A, 1, 1, False),
+                (0x0145, 1, 0x0C, False),
+            ):
+                with self.subTest(room=room, indoors=indoors, subtype=subtype):
+                    fx = Fixture(lib, rom, labels)
+                    fx.put(0x001B, indoors)
+                    fx.put(0x00A0, room & 0xFF)
+                    fx.put(0x00A1, room >> 8)
+                    fx.put(0x0E30 + slot, subtype)
+                    # Include a non-default bit to catch a clobbered hitbox.
+                    initial = default | 0x20
+                    fx.put(0x0F60 + slot, initial)
+                    _run_call(fx, "Sprite_ZoraPrincess_Prep", x=slot)
+                    self.assertEqual(fx.get(0x0F60 + slot), initial | (0x40 if exempt else 0))
+                    self.assertEqual(fx.cpu.x, slot)
 
     def test_s1_shrine_wisdom_trim_char_077_walkable_in_kit_and_65816(self) -> None:
         gen_text = (ROOT / "Scripts/Generate/build_wave2b_dungeon_kits.py").read_text(encoding="utf-8")
@@ -230,9 +245,9 @@ class ShrineBuiltRomTests(unittest.TestCase):
         rom_path = Path(os.environ["OOS_TEST_ROM"])
         rom = rom_path.read_bytes()
 
-        # 1) Keeper 0xB8 !Statis bit ($40) set in ROM sprite property table ($0DB44C + $B8).
+        # 1) Other $B8 actors retain the ordinary default hitbox and clear behavior.
         prop5 = rom[_snes_to_pc(SPRITE_PROPS5_SNES) + 0xB8]
-        self.assertNotEqual(prop5 & 0x40, 0, f"Built ROM $0DB44C+$B8 missing $40 (!Statis): 0x{prop5:02X}")
+        self.assertEqual(prop5, 0x02)
 
         # 2) Global SpriteBlocksets $6C (ss 0x2C) and $72 (ss 0x32) unchanged.
         self.assertEqual(compat.decode_sprite_blockset(rom, 0x6C), [0x92, 0x91, 0x95, 0xC5])

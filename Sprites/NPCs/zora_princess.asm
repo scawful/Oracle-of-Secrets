@@ -44,7 +44,7 @@
 !Palette            = 00  ; Unused in this template (can be 0 to 7)
 !Hitbox             = 02  ; 00 to 31, can be viewed in sprite draw tool
 !Persist            = 00  ; 01 = your sprite continue to live offscreen
-!Statis             = 01  ; 01 = sprite ignored by kill-all-enemies check ($0F60 bit 6)
+!Statis             = 00  ; Room-specific exemptions are applied during prep.
 !CollisionLayer     = 00  ; 01 = will check both layer for collision
 !CanFall            = 00  ; 01 sprite can fall in hole, 01 = can't fall
 !DeflectArrow       = 00  ; 01 = deflect arrows
@@ -102,6 +102,15 @@ Sprite_ZoraPrincess_Prep:
     STZ.w SprState, X ; Kill the sprite
   .doesnt_have_mask
 
+  ; Only the Shrine Keeper stays alive while the kill-room shutter opens.
+  LDA.l INDOORS : BEQ .ordinary_hitbox
+  LDA.w SprSubtype, X : BNE .ordinary_hitbox
+  REP #$20
+  LDA.w ROOM : CMP.w #$009A
+  SEP #$20
+  BNE .ordinary_hitbox
+    LDA.w SprHitbox, X : ORA.b #$40 : STA.w SprHitbox, X
+  .ordinary_hitbox
   LDA #$00 : STA.w SprDefl, X
   LDA #$00 : STA.w SprTileDie, X
   STZ.w SprMiscE, X ; Sea Zora Flippers gift pending flag (zora.asm)
