@@ -354,9 +354,18 @@ FaroreSwap_FrameTick:
   LDA.b #$00 : PHA : PLB
   SEP #$30
 
-  ; Keep AnchorRoom & FaroreSwap_Active synchronized if form was reset externally
+  ; Keep FaroreSwap_Active, SP-6 Aux3 palette, and companion SprGfx synchronized
+  ; if form was changed externally (e.g. player equipped Deku/Zora/Wolf/Minish).
   LDA.w !CurrentMask : CMP.b #!FaroreSwap_MaskId : BEQ .check_cooldown
-    LDA.b #$00 : STA.l FaroreSwap_Active
+    LDA.l FaroreSwap_Active : BEQ .check_cooldown
+      LDA.b #$00 : STA.l FaroreSwap_Active
+if !ENABLE_D8_FARORE_GRAPHICS == 1
+      JSL FaroreSwap_RestoreFaroreAuxPalette
+      JSR FaroreSwap_FindPartnerSlot : BCC .check_cooldown
+        LDA.w SprGfx, Y : CMP.b #$10 : BCC .check_cooldown
+        CMP.b #$14 : BCS .check_cooldown
+          LDA.b #$00 : STA.w SprGfx, Y : STA.w SprFrame, Y
+endif
 
 .check_cooldown
   LDA.l FaroreSwap_Cooldown : BEQ .check_d8_latch
@@ -409,26 +418,31 @@ FaroreSwap_FrameTick:
 
 if !ENABLE_D8_FARORE_GRAPHICS == 1
 ; ==============================================================================
-; Parked Idle Link Sprite Support (Bank $61, Slot 3 CHR $C0..$CB / $D0..$DB)
+; Parked Idle Link Sprite Support (Bank $61, Slot 3 CHR $CA/$CC/$CE & $EA/$EC/$EE)
 ; ==============================================================================
 ; While Playable Farore (!CurrentMask == #$0A) is active in a D8 partner room,
 ; Link's dynamic OBJ Page 0 VRAM ($4000..$43FF) holds farore_link.4bpp and SP-7
 ; holds FaroreLinkPalette. To keep Link visibly standing idle at his saved spot
-; with zero runtime NMI DMA and zero pot bleed, D8 rooms statically overlay 6 x
-; 16x16 7-color (plane 3 == 0) Minish Cap Link idle blocks into unused Slot 3
-; VRAM ($5C00..$5CBF / $5D00..$5DBF: $C0/$C2 Down, $C4/$C6 Up, $C8/$CA Side),
-; and sync SP-6 colors 1..7 ($7EC4C2/$7EC6C2, exclusively owned by D8 Farore
-; Aux2[3] while swapped) to Link's current mail ($7EF35B: Green/Blue/Red).
+; with zero runtime NMI DMA and zero pot/enemy bleed, D8 rooms statically overlay
+; 6 x 16x16 7-color (plane 3 == 0) Minish Cap Link idle blocks into collision-free
+; Slot 3 VRAM ($5CA0..$5CFF/$5DA0..$5DFF: $CA/$CC Down, $CE Up-Head;
+; $5EA0..$5EFF/$5FA0..$5FFF: $EA Up-Body, $EC/$EE Side) — preserving Room $94
+; EyeLaser ($C6..$C9/$D6..$D9) & LaserBeam ($C2/$D2/$E2/$F3), Room $93 CrystalSwitch
+; ($E4/$F4), and Farore SideStrideB ($E8/$F8) — and sync SP-6 colors 1..7
+; ($7EC4C2/$7EC6C2, exclusively owned by D8 Farore Aux2[3] while swapped) to
+; Link's current mail ($7EF35B: Green/Blue/Red).
 ; ==============================================================================
 
 ; Called by D8Farore_OverlayBuffer with M=16, X=16, DBR=$7F.
-; Copies Row0 (384 B -> $7F:1800 = VRAM $5C00) and Row1 (384 B -> $7F:1A00 = $5D00).
+; Copies 4 x 192 B ($00C0) contiguous chunks into $7F:1940/$1B40/$1D40/$1F40.
 FaroreSwap_OverlayLinkBuffer:
 {
-  LDX.w #$017E
+  LDX.w #$00BE
 .loop
-  LDA.l FaroreSwap_LinkTilesRow0, X : STA.w $1800, X
-  LDA.l FaroreSwap_LinkTilesRow1, X : STA.w $1A00, X
+  LDA.l FaroreSwap_LinkTilesRow0, X     : STA.w $1940, X ; VRAM $5CA0..$5CFF ($CA/$CC/$CE top)
+  LDA.l FaroreSwap_LinkTilesRow1, X     : STA.w $1B40, X ; VRAM $5DA0..$5DFF ($CA/$CC/$CE bot)
+  LDA.l FaroreSwap_LinkTilesRow0+$C0, X : STA.w $1D40, X ; VRAM $5EA0..$5EFF ($EA/$EC/$EE top)
+  LDA.l FaroreSwap_LinkTilesRow1+$C0, X : STA.w $1F40, X ; VRAM $5FA0..$5FFF ($EA/$EC/$EE bot)
   DEX : DEX : BPL .loop
   RTL
 }
@@ -440,15 +454,27 @@ FaroreSwap_OverlayLinkVram:
   SEP #$20
   LDA.b #FaroreSwap_LinkTilesRow0>>16 : STA.l $004304
   REP #$20
-  LDA.w #$5C00 : STA.l $002116
+  LDA.w #$5CA0 : STA.l $002116
   LDA.w #FaroreSwap_LinkTilesRow0 : STA.l $004302
-  LDA.w #$0180 : STA.l $004305
+  LDA.w #$00C0 : STA.l $004305
   SEP #$20
   LDA.b #$01 : STA.l $00420B
   REP #$20
-  LDA.w #$5D00 : STA.l $002116
+  LDA.w #$5DA0 : STA.l $002116
   LDA.w #FaroreSwap_LinkTilesRow1 : STA.l $004302
-  LDA.w #$0180 : STA.l $004305
+  LDA.w #$00C0 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+  REP #$20
+  LDA.w #$5EA0 : STA.l $002116
+  LDA.w #FaroreSwap_LinkTilesRow0+$C0 : STA.l $004302
+  LDA.w #$00C0 : STA.l $004305
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+  REP #$20
+  LDA.w #$5FA0 : STA.l $002116
+  LDA.w #FaroreSwap_LinkTilesRow1+$C0 : STA.l $004302
+  LDA.w #$00C0 : STA.l $004305
   SEP #$20
   LDA.b #$01 : STA.l $00420B
   REP #$20

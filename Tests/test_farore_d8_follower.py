@@ -542,10 +542,10 @@ class TestFaroreD8Follower(unittest.TestCase):
         # exact LinkOAM head_dy=0 / body_dy=+8, floor priority, grounded $6C shadow)
         # while mirroring Playable Farore's $2F into D8Farore_LastDir and arming Reserved=1.
         parked_cases = [
-            ("up", 0x10, 0xC4, 0xC6, 0x0D),
-            ("down", 0x11, 0xC0, 0xC2, 0x0D),
-            ("left", 0x12, 0xC8, 0xCA, 0x4D),
-            ("right", 0x13, 0xC8, 0xCA, 0x0D),
+            ("up", 0x10, 0xCE, 0xEA, 0x0D),
+            ("down", 0x11, 0xCA, 0xCC, 0x0D),
+            ("left", 0x12, 0xEC, 0xEE, 0x4D),
+            ("right", 0x13, 0xEC, 0xEE, 0x0D),
         ]
         for pname, pose, h_chr, b_chr, base_prop in parked_cases:
             with self.subTest(parked_link_dir=pname):
@@ -1127,6 +1127,35 @@ class TestFaroreD8Follower(unittest.TestCase):
             self.assertEqual(f.get(0x2F), 4, "Link must restore his exact pre-swap Left facing ($2F=4)")
             self.assertEqual(f.get(0x7F5FA0), 1, "Companion Farore must preserve Playable Farore Down facing (1)")
             self.assertEqual(f.get(0x1FE4), 1, "D8Farore_CheckPlateAutoLatch called on restore")
+
+            # 4. External mask switch (e.g. Deku Mask $01 while FaroreSwap_Active==1):
+            #    FaroreSwap_FrameTick must clear FaroreSwap_Active, restore SP-6A Aux3
+            #    (leaving pots 8..15 untouched), and reset companion SprGfx $10..$13 -> $00.
+            f.word(0xA0, 0x0091)
+            f.put(0x1B, 1)
+            f.put(0x040C, 4)
+            f.put(0x7EF37A, 0)
+            f.put(0x10, 7)
+            f.put(0x11, 0)
+            f.put(0x7EF35B, 1)  # Blue Mail applied to SP-6A
+            f.call("FaroreSwap_ApplyParkedLinkPalette", long_return=True)
+            self.assertEqual(f.get(0x7EC6CC) | (f.get(0x7EC6CD) << 8), 0x7E00)
+            f.put(0x7F5F6F, 1)  # FaroreSwap_Active was 1
+            f.put(0x02B2, 0x01) # External switch to Deku Mask (!= $0A)
+            f.put(0x0DD6, 9)
+            f.put(0x0E26, 0x73)
+            f.put(0x0DC6, 0x12) # Companion slot still held Parked Link Left pose
+            f.put(0x0D96, 1)
+            f.call("FaroreSwap_FrameTick", long_return=True)
+            self.assertEqual(f.get(0x7F5F6F), 0, "FaroreSwap_Active must clear on external mask switch")
+            self.assertEqual(f.get(0x0DC6), 0x00, "Parked Link SprGfx $10..$13 must reset to Farore Down Idle")
+            self.assertEqual(f.get(0x0D96), 0x00, "SprFrame must clear on external mask reset")
+            for idx, ew in enumerate(aux3_words):
+                aux_v = f.get(0x7EC4C2 + idx * 2) | (f.get(0x7EC4C3 + idx * 2) << 8)
+                live_v = f.get(0x7EC6C2 + idx * 2) | (f.get(0x7EC6C3 + idx * 2) << 8)
+                self.assertEqual((aux_v, live_v), (ew, ew), f"external reset Aux3 restore slot={idx+1}")
+            for off in (0x00, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E):
+                self.assertEqual(f.get(0x7EC6C0 + off) | (f.get(0x7EC6C1 + off) << 8), 0x5A5A)
 
 
 if __name__ == "__main__":

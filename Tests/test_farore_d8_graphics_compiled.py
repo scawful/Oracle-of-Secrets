@@ -121,8 +121,10 @@ def buffer_expected(blob, selected, link_rows=None):
     if selected:
         for row,dst in enumerate(ROWS): expected[dst:dst+64]=blob[row*64:(row+1)*64]
         if link_rows is not None:
-            expected[0x1800:0x1980]=link_rows[0]
-            expected[0x1A00:0x1B80]=link_rows[1]
+            expected[0x1940:0x1A00]=link_rows[0][:0xC0]
+            expected[0x1B40:0x1C00]=link_rows[1][:0xC0]
+            expected[0x1D40:0x1E00]=link_rows[0][0xC0:]
+            expected[0x1F40:0x2000]=link_rows[1][0xC0:]
     return expected
 
 
@@ -167,11 +169,13 @@ def check(lib, rom, labels, blob, link_rows=None):
                     if selected:
                         for row,dst in enumerate(ROWS):expected[0xA000+dst:0xA000+dst+64]=blob[row*64:(row+1)*64]
                         if link_rows is not None:
-                            expected[0xB800:0xB980]=link_rows[0]
-                            expected[0xBA00:0xBB80]=link_rows[1]
+                            expected[0xB940:0xBA00]=link_rows[0][:0xC0]
+                            expected[0xBB40:0xBC00]=link_rows[1][:0xC0]
+                            expected[0xBD40:0xBE00]=link_rows[0][0xC0:]
+                            expected[0xBF40:0xC000]=link_rows[1][0xC0:]
                     assert f.vram==expected, 'VRAM write outside selected rows or wrong bytes'
-                    assert len(f.dma)==(22 if selected else 0)
-                    assert [size for _,_,size in f.dma]==([64]*20+[384,384] if selected else [])
+                    assert len(f.dma)==(24 if selected else 0)
+                    assert [size for _,_,size in f.dma]==([64]*20+[192,192,192,192] if selected else [])
                 assert [f.get(a) for a in (0x412,0xAB1,0x7EC2FE,0x7EC2FF)]==[9,10,0x29,0x52]
                 allowed=set(range(0x100,0x200))
                 assert all((addr&0xFFFFFF) in allowed or 0x7F1000<=addr<0x7F2000 or addr in (0xA0,0xA1,0x1B,0x40C,0x7EF37A,0x13,0x412,0xAB1,0x7EC2FE,0x7EC2FF) for addr,_ in f.writes)
@@ -188,7 +192,7 @@ def check(lib, rom, labels, blob, link_rows=None):
         f=GraphicsFixture(lib,rom,labels)
         try:
             setup(f);f.put(0x9B,hdma);call(f,'D8Farore_OverlayVram')
-            assert len(f.dma)==(0 if hdma&1 else 22)
+            assert len(f.dma)==(0 if hdma&1 else 24)
             assert f.get(0x9B)==hdma
         finally:f.close()
     cases.append('HDMA0 refuses; unrelated channels remain owned by engine')

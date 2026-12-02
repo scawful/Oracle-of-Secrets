@@ -1085,7 +1085,7 @@ D8Farore_JoinDy:
 ;     $A6=SideStand(L, v8 MC7), $AE=SideStrideA(L, v8 MC7)
 ;   Slot 3 ($5C00..$5FFF):
 ;     $E8=SideStrideB(L, v8 MC7)
-;     $C0/$C2=LinkDown Head/Body, $C4/$C6=LinkUp Head/Body, $C8/$CA=LinkSide(R) Head/Body
+;     $CA/$CC=LinkDown Head/Body, $CE/$EA=LinkUp Head/Body, $EC/$EE=LinkSide(R) Head/Body
 ; Props omit priority bits ($0D = OBJ6+Page1, $4D = H-flip+OBJ6+Page1);
 ; D8Farore_Draw ORs ($05 & #$30) for layer-accurate priority.
 D8Farore_HeadChr:
@@ -1094,7 +1094,7 @@ D8Farore_HeadChr:
   db $80, $80, $80 ; $06-$08 Left (Idle, WalkA, WalkB)
   db $80, $80, $80 ; $09-$0B Right(Idle, WalkA, WalkB)
   db $A8, $84, $80, $80 ; $0C-$0F Sit/Hold (D, U, L, R)
-  db $C4, $C0, $C8, $C8 ; $10-$13 Parked Link Idle (U, D, L, R)
+  db $CE, $CA, $EC, $EC ; $10-$13 Parked Link Idle (U, D, L, R)
 
 D8Farore_HeadProp:
   db $0D, $0D, $0D
@@ -1126,7 +1126,7 @@ D8Farore_BodyChr:
   db $A6, $AE, $E8 ; $06-$08 Left (SideStand, SideStrideA, SideStrideB)
   db $A6, $AE, $E8 ; $09-$0B Right(SideStand, SideStrideA, SideStrideB)
   db $AA, $AC, $A6, $A6 ; $0C-$0F Sit/Hold (D, U, L, R)
-  db $C6, $C2, $CA, $CA ; $10-$13 Parked Link Idle (U, D, L, R)
+  db $EA, $CC, $EE, $EE ; $10-$13 Parked Link Idle (U, D, L, R)
 
 D8Farore_BodyProp:
   db $0D, $0D, $4D ; $00-$02 Down (Stand, StepR, StepL H-flip)
