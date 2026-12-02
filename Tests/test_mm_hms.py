@@ -131,6 +131,7 @@ incsrc "Config/feature_flags.asm"
 incsrc "Config/module_flags.asm"
 !DISABLE_ITEMS = 0
 !DISABLE_SPRITES = 0
+!OOS_UNITTEST_HYLIAN_GUARD = 1
 !SPECIAL_OVERWORLD_NATIVE = 0
 incsrc "Core/sram.asm"
 incsrc "Core/structs.asm"
@@ -151,6 +152,8 @@ org $008781
 ; Stub external vanilla targets intercepted by Python LakeSnes Harness
 Sprite_CheckActive = $30FE00
 Link_ReceiveItem = $0791B3
+Sprite_InvertSpeed_XY = $30FE70
+Sprite_BounceFromTileCollision = $30FE74
 SpriteDraw_RaceGameLady = $30FE04
 HouseVillager_Main = $30FE08
 Sprite_SetupHitBox = $30FE0C

@@ -251,7 +251,7 @@ Sprite_CheckIfActive_Bank1A = $1AF954
     ranch_chunk = ranch_src[ranch_src.index("RanchGirl_Message:") : ranch_src.index("pushpc")]
 
     ms_src = (ROOT / "Sprites" / "NPCs" / "mask_salesman.asm").read_text(encoding="utf-8")
-    ms_chunk = ms_src[ms_src.index("InquiryHandler:") : ms_src.index("; 0x04 - Offer Bunny Hood")]
+    ms_chunk = ms_src[ms_src.index("InquiryHandler:") : ms_src.index("  ; 0x05 - Offer Stone Mask")]
 
     wg_src = (ROOT / "Sprites" / "NPCs" / "windmill_guy.asm").read_text(encoding="utf-8")
     wg_chunk = wg_src[wg_src.index("Sprite_WindmillGuy_Main:") : wg_src.index("; =========================================================\n; Room $00C9")]
@@ -809,10 +809,13 @@ class TestOcarinaCooldownAndGrantsCompiled(unittest.TestCase):
             c.stub(ADDR_SPRITE_CANT_PASS, "CantPass")
             c.stub(c.sym("Link_ReceiveItem"), "ReceiveItem")
 
-            # --- 1) Song 6: Ranch Girl grants Ocarina + Epona's Song ---
+            # --- 1) The Ranch Girl gives the Ocarina, then teaches Epona on a return visit. ---
             c.put(WRAM_SPR_MISCD + 0, 0x01)
             c.call_jsl(c.sym("RanchGirl_TeachSong"), x=0, db=0x30)
             self.assertEqual(c.get(SRAM_FLUTE), 0x01)
+            self.assertFalse(self._is_song_learned(c, 6))
+            c.put(0x7EF301, 1)  # Deku Mask quest complete on the human return visit
+            c.call_jsl(c.sym("RanchGirl_Message"), x=0, db=0x30)
             self.assertEqual(c.get(SRAM_SIDEQUEST2) & 0x02, 0x02)
             self.assertEqual(c.get(SRAM_SONG_BITS), 0xA0)
             self.assertEqual([self._is_song_learned(c, s) for s in range(1, 7)],

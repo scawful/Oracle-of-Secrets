@@ -416,8 +416,8 @@ class TestD8BossDrawR5(unittest.TestCase):
         h.ram[0x0A74:0x0A80] = b"\x00" * 12
         self._tick(h, 1)
 
-        # Region B must allocate $20 (8 pad slots) + $10 (4 puff slots) = $30 (12 slots total, 0 overflow!)
-        self.assertEqual(rb_calls, [0x20, 0x10], f"Expected Region B allocations [$20, $10], got {[hex(b) for b in rb_calls]}")
+        # Region B allocates $20 (8 pad slots) only when 0 puffs overlap Link (skips puff $0DBA84 call).
+        self.assertEqual(rb_calls, [0x20], f"Expected Region B allocations [$20], got {[hex(b) for b in rb_calls]}")
         rb_entries = self._read_oam(h, 0x09D0, 0x0A74, 12)
         self.assertEqual(len(rb_entries), 8, f"Plush Cloud Pad must emit 8 tiles (4x2), got {len(rb_entries)}")
 
@@ -439,9 +439,28 @@ class TestD8BossDrawR5(unittest.TestCase):
             self.assertEqual((attr >> 4) & 3, 2, f"Cloud Pad tile ${tile:02X} must have OBJ prio 2")
             self.assertEqual(hi, 0x02, f"Cloud Pad tile ${tile:02X} must be 16x16 with clean hi bits")
 
-        # Remaining 4 Region-B slots (8..11) must be hidden ($F0), 0 leaks!
+        # Remaining 4 Region-B slots (8..11) must stay hidden ($F0), 0 leaks!
         for slot in range(8, 12):
             self.assertEqual(h.get(0x09D0 + slot * 4 + 1), 0xF0, f"Unused Region-B slot {slot} must be hidden $F0")
+
+        # When 1 pulled puff overlaps Link on Cloud Pad, Region B allocates exact [$20, $04] <= $30!
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x01)
+        h.put(tcm.MANTA_PUFF_MODE + 0, 1)
+        self._put16(h, tcm.MANTA_PUFF_X + 0, 0x0C80)
+        self._put16(h, tcm.MANTA_PUFF_Y + 0, 0x129E)
+        rb_calls.clear()
+        h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+        h.ram[0x0A74:0x0A80] = b"\x00" * 12
+        self._tick(h, 1, frame=0x04)
+        self.assertEqual(rb_calls, [0x20, 0x04], f"Expected [$20, $04] with 1 overlapping puff, got {[hex(b) for b in rb_calls]}")
+        self.assertLessEqual(sum(rb_calls), 0x30)
+        rb_with_puff = self._read_oam(h, 0x09D0, 0x0A74, 12)
+        self.assertEqual([e[3] for e in rb_with_puff[8:]], [0xA4], f"Slot 8 must hold overlapping $A4 puff: {rb_with_puff}")
+        for slot in range(9, 12):
+            self.assertEqual(h.get(0x09D0 + slot * 4 + 1), 0xF0, f"Unused Region-B slot {slot} must stay $F0")
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0)
+        h.put(tcm.MANTA_PUFF_MODE + 0, 0)
 
         # Region-A fallback (riding Mother, BehindId == 1): pad emits 8 prio-2 tiles cleanly in Region A
         h.stubs.pop(0x0DBA84, None)
@@ -1004,7 +1023,7 @@ class TestD8BossDrawR5(unittest.TestCase):
         h.put(tcm.MANTA_HP + 0, 5)
         h.put(tcm.MANTA_HP + 1, 4)
 
-        for ride_state, expect_alloc in ((0, 0x30), (1, 0x04), (2, 0x2C), (3, 0x20)):
+        for ride_state, expect_alloc in ((0, None), (1, 0x04), (2, 0x2C), (3, 0x20)):
             with self.subTest(ride_state=ride_state):
                 rb_calls = []
 
@@ -1026,7 +1045,10 @@ class TestD8BossDrawR5(unittest.TestCase):
                 h.put(tcm.MANTA_RIDE_STATE, ride_state)
                 h.put(D8R5_BANK_THROW, 0)
                 self._tick(h, 1)
-                self.assertEqual(rb_calls[0], expect_alloc, f"RideState {ride_state} Region-B head alloc mismatch")
+                if expect_alloc is None:
+                    self.assertEqual(rb_calls, [], f"RideState 0 with 0 puffs must skip Region-B $0DBA84, got {rb_calls}")
+                else:
+                    self.assertEqual(rb_calls, [expect_alloc], f"RideState {ride_state} Region-B alloc mismatch")
 
     # ------------------------------------------------------------------
     # 12. R6 Followup C: SkyD8_EssenceDraw renders Sanctuary Cloud on EVERY $0412 upload frame
@@ -1288,6 +1310,13 @@ class TestD8BossDrawR5(unittest.TestCase):
         h.put(tcm.MANTA_PUFF_MASK + 0, 0x07)
         h.put(tcm.MANTA_PAD_STATE, 0)
         h.put(tcm.MANTA_RIDE_STATE, 3)
+        # Settle puff orbit coordinates onto pinned owner before measuring clamped Region-B alloc
+        self._tick(h, 1, frame=0x04)
+        self._pin_manta(h, 0, 0x0C80, 0x1270)
+        self._pin_manta(h, 1, 0x0CC0, 0x12A0)
+        self._put16(h, tcm.LINK_X, 0x0C78)
+        self._put16(h, tcm.LINK_Y, 0x1254)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
         self._put16(h, 0x0FE2, 0x01D0)
         rb_calls.clear()
         self._tick(h, 1, frame=0x04)
@@ -1390,9 +1419,11 @@ class TestD8BossDrawR5(unittest.TestCase):
                         if mode_name == "far":
                             self.assertEqual(len(ra), expect_total, f"far Region A count mismatch: {ra}")
                             self.assertEqual(len(rb), 0, f"far Region B fast-exit must emit 0 puffs, got {rb}")
+                            self.assertEqual(rb_calls, [], f"far puffs must skip Region-B $0DBA84: {rb_calls}")
                         else:
                             self.assertEqual(len(ra), 0, f"near owner must route puffs to Region B, got {ra}")
                             self.assertEqual(len(rb), expect_total, f"near Region B count mismatch: {rb}")
+                            self.assertEqual(rb_calls, [expect_total * 4], f"near puffs must allocate exact {expect_total * 4}B: {rb_calls}")
 
         # (b) When far from both owners EXCEPT PuffMode+0 == 1 (pulled) sits on Link, Region B emits that $A4 puff!
         self._pin_manta(h, 0, 0x0C80, 0x1270)
