@@ -1507,21 +1507,24 @@ def run_act1_walkup(ctx: ShowcaseContext) -> dict[str, Any]:
     ctx.milestone("walkup_a6_nw_farore_waiting", "Room $A6 NW top-left hole with Farore waiting beside Link")
 
     fell_shot = False
-    for _ in range(18):
+    for _ in range(28):
         s_now = ctx.s.last
-        btn = _diag_toward(s_now["lx"], s_now["ly"], 122, 134, diag_thresh=4)
-        ctx.step(btn, 6, step_size=2)
+        if s_now["room"] == 0x0096:
+            break
+        btn = "" if s_now["pit"] >= 3 else _diag_toward(s_now["lx"], s_now["ly"], 122, 134, diag_thresh=4)
+        ctx.step(btn, 4, step_size=2)
         if ctx.s.last["room"] == 0x0096:
             break
         if ctx.s.last["pit"] >= 2 and not fell_shot:
             report["roomA6_nw_farore_during_drop"] = read_farore_sprite(ctx.s)
             ctx.milestone("walkup_a6_nw_hole_drop", "Link dropping into $A6 NW top-left hole while Farore waits")
             fell_shot = True
-            break
     for _ in range(120):
-        if ctx.s.last["room"] == 0x0096:
+        s_now = ctx.s.last
+        if s_now["room"] == 0x0096:
             break
-        ctx.step("", 4, step_size=4)
+        btn = "" if s_now["pit"] >= 2 else _diag_toward(s_now["lx"], s_now["ly"], 122, 134, diag_thresh=4)
+        ctx.step(btn, 4, step_size=4)
     sd_runner.require(
         ctx.s.last["room"] == 0x0096,
         f"Did not enter $96 from $A6 NW top-left hole (room=${ctx.s.last['room']:04X}, lxy=({ctx.s.last['lx']},{ctx.s.last['ly']}))",
