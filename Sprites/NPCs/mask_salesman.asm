@@ -97,6 +97,20 @@ Sprite_MaskSalesman_Prep:
 Sprite_MaskSalesman_Main:
 {
   JSL Sprite_PlayerCantPassThrough
+if defined("TAIL_POND_SCENE_ENABLED")
+  ; Room setup can replace SP7 while the Deku sheet remains selected. Restore
+  ; both copies once on the first playable frame in Deku form, after the fade.
+  LDA.b $10 : CMP.b #$07 : BNE .dispatch
+  LDA.b $11 : BNE .dispatch
+  LDA.w $02B2 : CMP.b #$01 : BEQ .deku
+    STZ.w SprMiscF,X
+    BRA .dispatch
+  .deku
+  LDA.w SprMiscF,X : BNE .dispatch
+  INC.w SprMiscF,X
+  PHX : JSL UpdateDekuPalette : PLX
+  .dispatch
+endif
 
   LDA.w SprAction, X
   JSL JumpTableLocal
@@ -112,11 +126,19 @@ Sprite_MaskSalesman_Main:
   dw InquiryHandler   ; 0x08 retired: Bunny Hood purchase (Sprites/NPCs/ranch_cucco_roundup.asm)
   dw BoughtStoneMask
   dw NotEnoughMoney
+if defined("TAIL_POND_SCENE_ENABLED")
+  dw HealingPerformance
+  dw ShowDekuMask
+  dw ExplainDekuMask
+endif
 
   ; 0x00
   InquiryHandler:
   {
     %PlayAnimation(0, 1, 16)
+if defined("TAIL_POND_SCENE_ENABLED")
+    LDA.w SprTimerD,X : BNE .didnt_converse
+endif
     ; Player owns the Ocarina ($7EF34C >= 1) and has not yet learned Song of Healing
     LDA.l $7EF34C : BEQ .shop_prompt
 if defined("OCARINA_SONGS_ENGINE_INCLUDED")
@@ -125,6 +147,12 @@ else
       CMP.b #$02 : BCC .has_ocarina
 endif
     .shop_prompt
+if defined("TAIL_POND_SCENE_ENABLED")
+    ; The lesson can be heard again until Link plays his answer.
+    LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BEQ +
+      LDA.l Flute : BNE .has_ocarina
+    +
+endif
       ; Player has no Ocarina or already knows Song of Healing
       ; Do you want to buy a mask?
       %ShowSolicitedMessage($E5) : BCC .didnt_converse
@@ -193,11 +221,50 @@ else
     .flute_ok
     LDA.l SideQuestProg2 : ORA.b #$04 : STA.l SideQuestProg2
 endif
+if defined("TAIL_POND_SCENE_ENABLED")
+    ; Let the demonstration finish before another conversation or ocarina cast.
+    LDA.l Ocarina_CooldownTable : STA.w SprTimerD,X : STA.l Ocarina_Cooldown
+    LDA.w $012C : BNE +
+      LDA.b #$F2 : STA.w $012C
+      LDA.b #$01 : STA.l Ocarina_BgmDucked
+    +
+endif
     LDA.b #$13 : STA.w $012E ; Centered Song of Healing learned sound
     %GotoAction(0)
     .wait_dialog
     RTS
   }
+
+if defined("TAIL_POND_SCENE_ENABLED")
+  ; Started only by Link playing Healing near the Salesman, including on a return visit.
+  HealingPerformance:
+    %PlayAnimation(0, 1, 13)
+    LDA.w SprTimerD,X : BNE .wait
+    PHX : JSL TailPond_HealCurse : PLX
+    LDA.b #24 : STA.w SprTimerD,X ; let the transformation cloud clear
+    %GotoAction($0C)
+    .wait
+    RTS
+
+  ShowDekuMask:
+    LDA.w SprTimerD,X : BNE .wait
+    STZ.w $02E4
+    LDA.b #24 : STA.w SprTimerD,X
+    %GotoAction($0D)
+    LDY.b #$11 : STZ.w $02E9
+    PHX : JSL Link_ReceiveItem : PLX
+    .wait
+    RTS
+
+  ExplainDekuMask:
+    ; Vanilla skips item text in shop $011F ($08C562). Show the existing mask
+    ; instructions after the player has had a moment to see the raised item.
+    LDA.w SprTimerD,X : BNE .wait
+    %GotoAction(0)
+    %ShowUnconditionalMessage($0065)
+    .wait
+    RTS
+endif
 
   ; 0x05 - Offer Stone Mask
   OfferStoneMask:
@@ -505,10 +572,49 @@ MmHms_Draw_Long:
   PLX : INX : CPX.b #$08 : BCC .tile_loop
 
   PLX ; restore sprite slot X
+if defined("TAIL_POND_SCENE_ENABLED")
+  JSR MmHms_DrawLessonNote
+endif
 .not_ready
   PLB
   RTL
 }
+
+; ---------------------------------------------------------
+if defined("TAIL_POND_SCENE_ENABLED")
+; One small OBJ in the existing pack upload. Each phrase rises from the
+; performer: the Salesman's mouth during the lesson, Link during the answer.
+MmHms_DrawLessonNote:
+{
+  LDA.w SprTimerD,X : BEQ .done
+  DEC : EOR.b #$FF : AND.b #$1F : LSR : STA.b $08
+  STZ.b $09
+  LDA.w SprAction,X : BEQ .teacher
+  CMP.b #$0B : BNE .done
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : STA.b $00
+  LDA.b $20 : SEC : SBC.b $E8 : STA.b $02
+  SEP #$20
+.teacher
+  REP #$20
+  LDA.b $00 : CLC : ADC.w #16 : CMP.w #249 : BCS .clip
+  STA.b $04
+  LDA.b $02 : SEC : SBC.w #12 : SEC : SBC.b $08 : CMP.w #217 : BCS .clip
+  STA.b $06
+  SEP #$20
+  LDA.b #4 : JSL OAM_AllocateFromRegionC
+  LDY.b #0
+  LDA.b $04 : STA ($90),Y : INY
+  LDA.b $06 : STA ($90),Y : INY
+  LDA.b #$4C : STA ($90),Y : INY
+  LDA.b #$2D : STA ($90),Y
+  LDY.b #0 : LDA.b #0 : STA ($92),Y
+.done
+  RTS
+.clip
+  SEP #$20 : RTS
+}
+endif
 
 ; ---------------------------------------------------------
 ; Curio Peddler interaction (OW $10 / outdoors OR SprSubtype != 0).

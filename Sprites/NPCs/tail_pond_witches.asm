@@ -144,6 +144,34 @@ TailPond_OnHealingCast:
 {
   ; The legacy flute dispatcher also lands here for unrecognized songs.
   LDA.w CurrentSong : CMP.b #$01 : BNE .sound
+  LDA.l DekuVillageQuestFlags : BIT.b #!DekuVillage_Cursed : BEQ .sound
+  ; Elsewhere the existing portable cure still resolves on the cast itself.
+  LDA.w $02E4 : BNE .heal_now ; leave other control locks with their owner
+  LDA.b $1B : BEQ .heal_now
+  REP #$20
+  LDA.b $A0 : CMP.w #$011F
+  SEP #$20 : BNE .heal_now
+  PHX
+  LDX.b #$0F
+.find_salesman
+  LDA.w SprState,X : CMP.b #$09 : BNE .next
+  LDA.w SprType,X : CMP.b #Sprite_MaskSalesman : BNE .next
+  LDA.w SprSubtype,X : BNE .next
+  ; Room $011F also contains the village shop. Use full world coordinates.
+  LDA.w SprXH,X : XBA : LDA.w SprX,X
+  REP #$20 : SEC : SBC.b $22 : CLC : ADC.w #48 : CMP.w #97
+  SEP #$20 : BCS .next
+  LDA.w SprYH,X : XBA : LDA.w SprY,X
+  REP #$20 : SEC : SBC.b $20 : CLC : ADC.w #48 : CMP.w #97
+  SEP #$20 : BCS .next
+  LDA.b #$0B : STA.w SprAction,X
+  LDA.l Ocarina_CooldownTable : STA.w SprTimerD,X
+  LDA.b #$01 : STA.w $02E4
+  PLX : BRA .sound
+.next
+  DEX : BPL .find_salesman
+  PLX
+.heal_now
   JSL TailPond_HealCurse
 .sound
   LDA.b #$13 : STA.w $012E
