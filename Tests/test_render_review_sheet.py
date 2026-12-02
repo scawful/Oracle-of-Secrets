@@ -142,8 +142,8 @@ class RenderReviewSheet(unittest.TestCase):
             os.environ.pop("YAZE_Z3ED", None)
             with mock.patch.object(sheet.shutil, "which", return_value=None):
                 with mock.patch.object(Path, "home", return_value=fake_home):
-                    self.assertEqual(sheet.find_default_z3ed(), local_z3ed)
-                    self.assertEqual(sheet.resolve_z3ed(None), local_z3ed)
+                    self.assertEqual(sheet.find_default_z3ed(), local_z3ed.resolve())
+                    self.assertEqual(sheet.resolve_z3ed(None), local_z3ed.resolve())
 
         empty_home = self.dir / "empty_home"
         empty_home.mkdir()

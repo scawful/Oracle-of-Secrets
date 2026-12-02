@@ -1449,35 +1449,11 @@ def resolve_z3ed(
     repo_root: Path | None = None,
     explicit: str | Path | None = None,
 ) -> Path | None:
-    """Locate the z3ed CLI mirroring Scripts/Build/z3ed_locator.sh."""
-    candidates: list[Path] = []
-    if explicit:
-        candidates.append(Path(explicit).expanduser())
-    if os.environ.get("OOS_Z3ED_BIN"):
-        candidates.append(Path(os.environ["OOS_Z3ED_BIN"]).expanduser())
-    if repo_root is not None:
-        candidates.append(repo_root.parent / "yaze" / "scripts" / "z3ed")
-    on_path = shutil.which("z3ed")
-    if on_path:
-        candidates.append(Path(on_path))
-    nightly = Path(
-        os.environ.get("OOS_YAZE_NIGHTLY_APP", "~/Applications/Yaze Nightly.app")
-    ).expanduser()
-    candidates.append(nightly / "Contents" / "MacOS" / "z3ed")
-    if nightly.exists():
-        try:
-            candidates.append(nightly.resolve().parent / "z3ed")
-        except OSError:
-            pass
-    yaze_home = Path(os.environ.get("OOS_YAZE_HOME", "~/.local/yaze")).expanduser()
-    candidates.extend(
-        [
-            yaze_home / "nightly" / "current" / "z3ed",
-            yaze_home / "bin" / "z3ed",
-            yaze_home / "z3ed",
-        ]
-    )
-    for cand in candidates:
-        if cand.is_file() and os.access(cand, os.X_OK):
-            return cand
-    return None
+    """Resolve the same CLI as Build/Run and the region board."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+    from oracle_render import resolve_tool
+    try:
+        return resolve_tool(explicit)
+    except FileNotFoundError:
+        return None

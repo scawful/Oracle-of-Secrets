@@ -3,7 +3,7 @@
 
 Generates Data/graphics/items/equip_masks_rings.2bpp (17 tiles x 16 B = 272 B)
 for the optional `equip_masks_rings_tiles` block in Data/graphics/menu_icons.json:
-  - Stalfos Mask (4t, Pal 2 Warm Ivory; AHE $066/$067/$076/$077): $01C, $028, $02D, $030
+  - Goron Mask (4t, Pal 2; scawful's menu.png at 144,368): $01C, $028, $02D, $030
   - Frog Mask (2t H-flip, Pal 7; original cute orig_frog):        $048, $050
   - Fierce Deity Mask (2t H-flip, Pal 3; bigger 14px Thunder Wool shape): $056, $061
   - 9 Unique Top-Left-Corner Ring Crests (1t each on shared $049/$04A band):

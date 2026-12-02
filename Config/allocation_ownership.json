@@ -199,6 +199,14 @@
       "source_set": "shared",
       "path": "Overworld/special_overworld_graphics.asm"
     },
+    "shared:Core/quest_bank6b.asm": {
+      "source_set": "shared",
+      "path": "Core/quest_bank6b.asm"
+    },
+    "shared:Sprites/Bosses/boss_bank_tails.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/boss_bank_tails.asm"
+    },
     "shared:Oracle_main.asm": {
       "source_set": "shared",
       "path": "Oracle_main.asm"
@@ -2372,7 +2380,7 @@
       "reset": "Immutable compiled ROM; no runtime allocation or SRAM format changes.",
       "save": "No new SRAM format; reuses existing $7EF220+/$7EF15A RoomSolvedBits and RAM room state.",
       "provenance": [
-        "shared:Oracle_main.asm",
+        "shared:Core/quest_bank6b.asm",
         "shared:Items/crescent_thieves.asm",
         "shared:Sprites/Objects/ice_block_gfx.asm",
         "shared:Dungeons/glacia_proto_gates.asm"
@@ -5801,7 +5809,7 @@
       "reset": "Bounded by assert pc() <= $760000.",
       "save": "Not persisted.",
       "provenance": [
-        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/boss_bank_tails.asm",
         "shared:Sprites/Bosses/boss_fx.asm"
       ],
       "aliases": [],
@@ -5824,7 +5832,7 @@
       "reset": "Bounded by assert pc() <= $770000.",
       "save": "Not persisted.",
       "provenance": [
-        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/boss_bank_tails.asm",
         "shared:Sprites/Bosses/d8_boss_bank73.asm"
       ],
       "aliases": [],
@@ -5847,7 +5855,7 @@
       "reset": "Bounded by assert pc() <= $7A0000.",
       "save": "Not persisted.",
       "provenance": [
-        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/boss_bank_tails.asm",
         "shared:Sprites/Bosses/d8_boss_storm.asm"
       ],
       "aliases": [],
@@ -5870,7 +5878,7 @@
       "reset": "Bounded by assert pc() <= $7B0000.",
       "save": "Not persisted.",
       "provenance": [
-        "shared:Oracle_main.asm",
+        "shared:Sprites/Bosses/boss_bank_tails.asm",
         "shared:Sprites/Bosses/d8_boss_bank7a.asm"
       ],
       "aliases": [],
