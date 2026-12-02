@@ -15,7 +15,8 @@ sys.path.insert(0, str(NATIVE))
 
 import seed_save  # noqa: E402
 
-SCRIPTS = ("dungeon_smoke", "dng01_softlock_proof", "special_soaring_bird", "whirlpool_goriya", "suite_runner")
+SCRIPTS = ("dungeon_smoke", "dng01_softlock_proof", "special_soaring_bird", "whirlpool_goriya", "suite_runner",
+           "spr02_quick_sprite_fixes", "twinrova_gbc_warp_proof")
 
 
 def _load(name: str):
@@ -55,7 +56,7 @@ class SeedSaveTests(unittest.TestCase):
 
 class ScriptDefaultsTests(unittest.TestCase):
     def test_default_seed_is_the_tracked_savestate(self):
-        for name in ("dungeon_smoke", "dng01_softlock_proof"):
+        for name in ("dungeon_smoke", "dng01_softlock_proof", "spr02_quick_sprite_fixes"):
             mod = _load(name)
             self.assertTrue(str(mod.DEFAULT_SEED).endswith(str(seed_save.SEED_REL)), name)
 
@@ -82,6 +83,28 @@ class ScriptDefaultsTests(unittest.TestCase):
             rom.with_suffix(".sym").write_text("")
             with self.assertRaisesRegex(seed_save.MissingSeedError, "name entry"):
                 mod.main(["--rom", str(rom), "--seed", str(Path(tmp) / "gone.srm")])
+
+    def test_spr02_rejects_missing_seed_before_preparing_output(self):
+        mod = _load("spr02_quick_sprite_fixes")
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "missing.srm"
+            out = Path(tmp) / "proof"
+            with patch.object(sys, "argv", ["spr02", "--rom", "unused.sfc", "--seed", str(missing), "--out", str(out)]):
+                with self.assertRaisesRegex(seed_save.MissingSeedError, "SPR-02"):
+                    mod.main()
+            self.assertFalse(out.exists())
+
+    def test_twinrova_runtime_uses_the_chosen_save(self):
+        mod = _load("twinrova_gbc_warp_proof")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = (root / "rom.sfc", root / "work", root / "artifacts", {})
+            with self.assertRaisesRegex(seed_save.MissingSeedError, "Twinrova"):
+                mod.TwinrovaProofRuntime(*args, seed=root / "missing.srm")
+            seed = root / "custom.srm"
+            seed.write_bytes(bytes(8192))
+            self.assertEqual(mod.TwinrovaProofRuntime(*args, seed=seed).seed, seed)
+            self.assertEqual(mod.DEFAULT_SEED, seed_save.resolve_default_seed())
 
     def test_soaring_bird_default_seed(self):
         mod = _load("special_soaring_bird")
