@@ -78,7 +78,7 @@ class DevBuildPublishTest(unittest.TestCase):
             output = root / "output/oos168x.sfc"
             incoming.parent.mkdir()
             output.parent.mkdir()
-            suffixes = (".sym", ".mlb", ".sfc")
+            suffixes = (".sym", ".mlb", ".build.json", ".sfc")
             incoming.with_suffix(".manifest.json").write_text("new ownership")
             manifest = output.parent / "hack_manifest.json"
             manifest.write_text("old ownership")
@@ -111,7 +111,7 @@ class DevBuildPublishTest(unittest.TestCase):
             output = root / "output/oos168x.sfc"
             incoming.parent.mkdir()
             output.parent.mkdir()
-            for suffix in (".sym", ".mlb", ".sfc"):
+            for suffix in (".sym", ".mlb", ".build.json", ".sfc"):
                 incoming.with_suffix(suffix).write_text(f"new {suffix}")
             original = root / "editing.sfc"
             original.write_text("editing ROM")

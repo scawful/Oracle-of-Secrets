@@ -34,7 +34,7 @@ def _cancel_publication(signum: int, _frame: object) -> None:
 def _publish(built: Path, output: Path, *, publish_manifest: bool = False) -> None:
     # Publish the cartridge last. Until that replace succeeds the previous
     # Run cartridge remains usable, including when any companion copy fails.
-    files = [(built.with_suffix(s), output.with_suffix(s)) for s in (".sym", ".mlb")]
+    files = [(built.with_suffix(s), output.with_suffix(s)) for s in (".sym", ".mlb", ".build.json")]
     if publish_manifest:
         files.append((built.with_suffix(".manifest.json"), output.parent / "hack_manifest.json"))
     files.append((built, output))
