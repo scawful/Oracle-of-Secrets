@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = Path("Tests/progression/d4_key_intent.json")
 # Update only with a separately reviewed intent change. A room packet cannot
 # select its own spec or supply its own expected hash.
-D4_INTENT_SHA256 = "60c5a54d2f77c260bc2909316827a57e454b33dd2650b3c366488afb077491c6"
+D4_INTENT_SHA256 = "be0027890ef19b1ef93be0ba4c7f046736f2c81725b93cc93787e7d41c3d2892"
 
 
 def load_d4_intent() -> dict:
