@@ -35,6 +35,9 @@ REPO_ROOT = QA_DIR.parents[1]
 if str(QA_DIR) not in sys.path:
     sys.path.insert(0, str(QA_DIR))
 
+sys.path.insert(0, str(REPO_ROOT / "Scripts/Agents"))
+from gameplay_cartridge import check_gameplay_sha, selection_path
+
 DEFAULT_LAKESNES_CANDIDATES = (
     REPO_ROOT.parent / "lakesnes",
     REPO_ROOT.parent.parent / "lakesnes",
@@ -955,8 +958,11 @@ class LakeSnesRuntime:
         artifacts_dir: Path | None = None,
         tripwires: Any = None,
     ):
-        self.lib = compile_shim(lakesnes_dir)
         self.rom_bytes = bytes(rom_bytes)
+        if (selection_path().parent.parent.exists() or "OOS_GAMEPLAY_SELECTION" in os.environ
+                or "OOS_NATIVE_SESSION_RECORD_ID" in os.environ):
+            check_gameplay_sha(sha256_bytes(self.rom_bytes))
+        self.lib = compile_shim(lakesnes_dir)
         self.sym_index = SymbolIndex(symbols)
         self.artifacts_dir = artifacts_dir
         self.tripwires = None
