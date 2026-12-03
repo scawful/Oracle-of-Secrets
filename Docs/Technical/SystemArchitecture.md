@@ -46,37 +46,9 @@
 
 ## 2. Namespace Organization
 
-### 2.1 Oracle Namespace
+The entry point opens the `Oracle` namespace for core and gameplay modules. When patches are enabled, it includes `Core/patches.asm` inside that namespace. The NMI arbiter, FastROM boot code and NMI uploads follow before the namespace closes.
 
-All custom Oracle of Secrets code lives inside the `Oracle` namespace:
-
-```asm
-namespace Oracle
-{
-  ; Core systems
-  incsrc "Core/link.asm"
-  incsrc "Core/sram.asm"
-  incsrc "Core/symbols.asm"
-
-  ; Content
-  incsrc "Music/all_music.asm"
-  incsrc "Sprites/all_sprites.asm"
-  incsrc "Items/all_items.asm"
-
-  ; Patches go last
-  incsrc "Core/patches.asm"
-}
-namespace off
-
-; ZScream code is OUTSIDE the namespace
-incsrc "Overworld/ZSCustomOverworld.asm"
-```
-
-### 2.2 Why This Matters
-
-- Labels inside `namespace Oracle` become `Oracle.LabelName`
-- ZScream uses its own conventions and must be outside
-- Patches at end to ensure all labels are defined
+ZSCustomOverworld assembles in global scope when the overworld is enabled. The entry point reopens `Oracle` for the OOSX expansion, then includes the relocated graphics sheet table in global scope. The sheet overrides follow so they can update the relocated pointer rows. [Assembly entry point](../../Oracle_main.asm)
 
 ---
 

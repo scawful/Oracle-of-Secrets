@@ -34,7 +34,8 @@ A full-scale *A Link to the Past* ROM hack featuring original overworlds, dungeo
 | Build the ROM | `Scripts/Build/build_rom.sh 168` (base `Roms/oos168.sfc` → patched `Roms/oos168x.sfc`) |
 | Package a `.bps` beta patch | `Scripts/Build/beta_patch.sh` (diffs against vanilla US ALTTP 1.0) |
 | Edit rooms, maps, graphics, text | Open `Oracle-of-Secrets.yaze` in [yaze](https://github.com/scawful/yaze) |
-| Look up RAM/SRAM, flags, tables | `Docs/Technical/` (`Flag_Ledger.md`, `MemoryMap.md`) |
+| Find code, graphics, or editor data by ROM bank | [ROM bank map](Docs/Technical/ROM_Bank_Map.md) |
+| Look up WRAM, SRAM, or progression flags | [Memory map](Docs/Technical/MemoryMap.md) · [Flag ledger](Docs/Technical/Flag_Ledger.md) |
 | Read dungeon & world references | `Docs/World/` |
 
 ### Repository Layout
