@@ -251,6 +251,7 @@ def _compute_cache_key(
     cflags: Sequence[str],
     extra_sources: Sequence[Path],
     extra_blobs: Mapping[str, bytes],
+    bind_toolchain: bool = False,
 ) -> str:
     cpu_c = lakesnes_dir / "snes" / "cpu.c"
     state_c = lakesnes_dir / "snes" / "statehandler.c"
@@ -303,6 +304,15 @@ def _compute_cache_key(
     feed("platform", sys.platform.encode("utf-8"))
     feed("machine", platform.machine().encode("utf-8"))
     feed("compiler", Path(compiler).name.encode("utf-8"))
+    if bind_toolchain:
+        # Keep existing CPU-test cache entries valid. The full emulator also
+        # binds the compiler and its SDK selection to the binary it loads.
+        exe = Path(compiler).resolve()
+        feed("compiler-path", os.fsencode(exe))
+        feed("compiler-version", subprocess.check_output([compiler, "--version"]))
+        for name in ("DEVELOPER_DIR", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET",
+                     "CPATH", "C_INCLUDE_PATH", "LIBRARY_PATH"):
+            feed(name, os.fsencode(os.environ.get(name, "")))
     for fl in norm_flags:
         feed("flag", fl.encode("utf-8"))
     feed("src:snes/cpu.c", cpu_bytes)
@@ -361,6 +371,7 @@ def get_lakesnes_path(
     extra_blobs: Mapping[str, bytes | str] | None = None,
     cache_dir: Path | str | None = None,
     force: bool = False,
+    bind_toolchain: bool = False,
 ) -> Path:
     """Return path to cached ``libcpu-<sha16>.dylib``, compiling atomically on miss."""
     src_root = find_lakesnes(root=root, explicit=lakesnes, required=True)
@@ -382,7 +393,7 @@ def get_lakesnes_path(
         cflags.append(f"-I{src_root}")
 
     sha16 = _compute_cache_key(
-        src_root, compiler, cflags, resolved_extra_sources, norm_blobs
+        src_root, compiler, cflags, resolved_extra_sources, norm_blobs, bind_toolchain
     )
     ext = _shared_lib_ext()
     target_path = resolved_cache_dir / f"libcpu-{sha16}{ext}"

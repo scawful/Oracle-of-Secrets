@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Reusable in-process LakeSnes headless QA gauntlet runner for Oracle of Secrets.
 
-Compiles Scripts/QA/gauntlet_shim.c against lakesnes/snes/*.c into a process-local
-shared library (zero Mesen2, zero /tmp locks, >300 fps), boots either an existing
+Compiles Scripts/QA/gauntlet_shim.c against lakesnes/snes/*.c into a cached
+shared library (zero Mesen2, >300 fps), boots either an existing
 --rom or an isolated TemporaryDirectory assembly of --assemble-from <base_rom>,
 runs deterministic gameplay scenarios from Scripts/QA/scenarios.py, verifies hardware
 PPU/VRAM/OAM/CGRAM/timing invariants, and emits 256x224 PNG keyframes, labeled
@@ -15,6 +15,7 @@ import atexit
 import bisect
 import ctypes as C
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -404,14 +405,35 @@ def _configure_shim_signatures(lib: C.CDLL) -> C.CDLL:
 
 def compile_shim(lakesnes_dir: Path | None = None, build_dir: Path | None = None) -> C.CDLL:
     global _SHIM_LIB, _SHIM_TMP_DIR
+    # Route drivers can preload a receipt-pinned library before opening a console.
     if build_dir is None and _SHIM_LIB is not None:
         return _SHIM_LIB
 
-    ls = find_lakesnes(lakesnes_dir)
+    ls = find_lakesnes(lakesnes_dir).resolve()
     snes_dir = ls / "snes"
     shim_c = QA_DIR / "gauntlet_shim.c"
     if not shim_c.is_file():
         raise FileNotFoundError(f"Missing C shim source: {shim_c}")
+
+    extra_sources = [shim_c] + [
+        snes_dir / f"{name}.c"
+        for name in ("snes", "snes_other", "apu", "spc", "dsp", "ppu", "dma", "cart", "input")
+    ]
+    # Packaged QA checkouts may omit Tests, and Windows lacks POSIX flock.
+    cache_module = REPO_ROOT / "Tests" / "_lakesnes_cache.py"
+    if build_dir is None and os.name == "posix" and cache_module.is_file():
+        # Drivers may import tools from several checkouts into the same Python.
+        spec = importlib.util.spec_from_file_location("_gauntlet_cache", cache_module)
+        cache = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cache)
+        # The cache supplies cpu.c and statehandler.c itself. Each process
+        # still creates independent consoles, memory, inputs and checkpoints.
+        so_path = cache.get_lakesnes_path(
+            ls, extra_sources=extra_sources, extra_cflags=("-O3", f"-I{snes_dir}"),
+            bind_toolchain=True,
+        )
+        _SHIM_LIB = _configure_shim_signatures(C.CDLL(str(so_path)))
+        return _SHIM_LIB
 
     if build_dir is None:
         _SHIM_TMP_DIR = tempfile.TemporaryDirectory(prefix="oos-lakesnes-shim-")
@@ -420,16 +442,9 @@ def compile_shim(lakesnes_dir: Path | None = None, build_dir: Path | None = None
     else:
         build_dir.mkdir(parents=True, exist_ok=True)
         out_dir = build_dir
-
     ext = ".dylib" if sys.platform == "darwin" else ".so"
     so_path = out_dir / f"libgauntlet_lakesnes{ext}"
-    c_sources = [str(shim_c)] + [
-        str(snes_dir / f"{name}.c")
-        for name in (
-            "snes", "snes_other", "cpu", "apu", "spc", "dsp",
-            "ppu", "dma", "cart", "input", "statehandler",
-        )
-    ]
+    c_sources = [*extra_sources, snes_dir / "cpu.c", snes_dir / "statehandler.c"]
     cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("clang") or "cc"
     subprocess.run(
         [cc, "-shared", "-fPIC", "-O3", f"-I{snes_dir}", *c_sources, "-o", str(so_path)],
