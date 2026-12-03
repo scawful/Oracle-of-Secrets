@@ -369,6 +369,10 @@ def cmd_submit(args) -> int:
     for f in [args.rom, args.battery, *args.file]:
         if f:
             shutil.copy(f, local / "inputs" / Path(f).name)
+    staged_rom = local / "inputs" / Path(args.rom).name
+    if sha256(staged_rom) != guard_entry["sha256"]:
+        print("submit: staged ROM differs from the preflight. Job was not dispatched.", file=sys.stderr)
+        return rom_guard.REFUSED
     job = {"id": job_id, "owner": args.owner, "purpose": args.purpose, "rom": Path(args.rom).name,
            "battery": Path(args.battery).name if args.battery else None, "command": command,
            "deadline_s": args.deadline, "stall_s": args.stall, "max_speed": not args.realtime,

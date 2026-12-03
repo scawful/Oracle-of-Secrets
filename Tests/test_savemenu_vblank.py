@@ -19,6 +19,11 @@ if str(QA_DIR) not in sys.path:
 import lakesnes_gauntlet as lg  # noqa: E402
 import scenarios as sc  # noqa: E402
 
+if __package__:
+    from .gameplay_negative_control import negative_control
+else:
+    from gameplay_negative_control import negative_control
+
 PROJECT_BUNDLE_ROM = Path(
     "/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom"
 )
@@ -130,10 +135,10 @@ class TestSaveMenuVBlank(unittest.TestCase):
         self._continue_to_ow23(rt)
 
     def test_03_unhooked_vanilla_stz_0710_reproduces_vblank_overrun(self) -> None:
-        unhooked = bytearray(self.built.rom_bytes)
         pc_hook = _pc_from_lorom(0x00FA06)
-        unhooked[pc_hook : pc_hook + 5] = bytes.fromhex("64169C1007")  # STZ $16 : STZ $0710
-        rt, _ = self._boot_ow23(bytes(unhooked))
+        # STZ $16 : STZ $0710
+        with negative_control(lg, self.built.rom_bytes, pc_hook, bytes.fromhex("64169C1007")) as unhooked:
+            rt, _ = self._boot_ow23(unhooked)
         rows = self._open_savemenu_and_measure(rt, force_dirty=False)
         self.assertTrue(
             any(row["vb"] > 253 and row["dma"] > 3450 for row in rows),

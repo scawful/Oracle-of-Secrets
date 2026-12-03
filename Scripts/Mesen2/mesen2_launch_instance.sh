@@ -13,7 +13,8 @@ OPTIONS:
   --owner NAME           Owner label for registry (default: $USER; used in default instance name)
   --title TITLE          Window title suffix (default: instance name)
   --source NAME          Agent source tag (default: agent; used in default instance name)
-  --rom PATH             ROM to load (default: Roms/oos168x.sfc)
+  --rom PATH             Exact cartridge file (default: verified gameplay selection)
+  --check-rom            Check selection and exit before creating a profile
   --load-state PATH      Load a .mss save-state once the socket becomes ready
   --seed-project-states  Seed F-key slots from Roms/SaveStates/<rom-base>/ into isolated SaveStates (opt-in).
   --no-seed-project-states
@@ -51,7 +52,8 @@ OWNER="${USER:-agent}"
 TITLE=""
 TITLE_DEFAULT=0
 SOURCE="agent"
-ROM_PATH="${ROOT_DIR}/Roms/oos168x.sfc"
+ROM_PATH=""
+CHECK_ROM=0
 STATE_SET="oos168x_current"
 STATE_MANIFEST=""
 NO_STATE_SET=1
@@ -86,6 +88,7 @@ while [[ $# -gt 0 ]]; do
     --owner) OWNER="$2"; shift 2 ;;
     --title) TITLE="$2"; shift 2 ;;
     --source) SOURCE="$2"; shift 2 ;;
+    --check-rom) CHECK_ROM=1; shift ;;
     --rom) ROM_PATH="$2"; shift 2 ;;
     --load-state) LOAD_STATE="$2"; shift 2 ;;
     --seed-project-states) SEED_PROJECT_STATES=1; shift ;;
@@ -156,19 +159,6 @@ resolve_rom_path() {
       input="$(cd "${ROOT_DIR}/$(dirname "${input}")" && pwd -P)/$(basename "${input}")"
     fi
   fi
-  if [[ -d "${input}" ]]; then
-    local found
-    found=$(ls "${input}"/oos*x.sfc 2>/dev/null | grep -E 'x\.sfc$' | sort -V | tail -n 1 || true)
-    if [[ -n "${found}" ]]; then
-      echo "${found}"
-      return
-    fi
-    found=$(ls "${input}"/*.sfc "${input}"/*.smc 2>/dev/null | head -n 1 || true)
-    if [[ -n "${found}" ]]; then
-      echo "${found}"
-      return
-    fi
-  fi
   echo "${input}"
 }
 
@@ -203,6 +193,9 @@ if [[ "${OOS_NATIVE_SESSION_LANE:-}" == "lakesnes" ]]; then
   exit 2
 fi
 
+if [[ -z "${ROM_PATH}" ]]; then
+  ROM_PATH="$(python3 "${ROOT_DIR}/Scripts/Agents/rom_guard.py" current)"
+fi
 ROM_PATH="$(resolve_rom_path "${ROM_PATH}")"
 if [[ ! -f "${ROM_PATH}" ]]; then
   echo "Error: ROM not found: ${ROM_PATH}" >&2
@@ -216,17 +209,9 @@ if [[ "${ROM_BASE}" == *test* || "${ROM_BASE}" == "oos91x" || "${ROM_BASE}" =~ ^
   exit 1
 fi
 
-# Inside an owned native session, refuse a ROM built before the test floor or
-# one whose owner's last runs on these exact bytes all failed
-# (Scripts/Agents/rom_guard.py; overrides need a reason in the environment).
-if [[ -n "${OOS_NATIVE_SESSION_RECORD_ID:-}${OOS_NATIVE_SESSION_INSTANCE:-}" ]]; then
-  guard_rc=0
-  python3 "${ROOT_DIR}/Scripts/Agents/rom_guard.py" check --rom "${ROM_PATH}" || guard_rc=$?
-  if [[ "${guard_rc}" -eq 4 ]]; then
-    exit 4
-  elif [[ "${guard_rc}" -ne 0 ]]; then
-    echo "rom_guard: check could not run (rc ${guard_rc}); launching anyway." >&2
-  fi
+python3 "${ROOT_DIR}/Scripts/Agents/rom_guard.py" check --rom "${ROM_PATH}"
+if [[ "${CHECK_ROM}" -eq 1 ]]; then
+  exit 0
 fi
 
 # Inside `native_session.py run` a profile without --home lives in the run folder,
@@ -252,6 +237,7 @@ fi
 
 if [[ -S "${SOCKET_PATH}" ]]; then
   if [[ "${REUSE}" -eq 1 ]]; then
+    python3 "${ROOT_DIR}/Scripts/Build/run_build_smoke.py" --verify-only --socket "${SOCKET_PATH}" --rom "${ROM_PATH}"
     echo "Socket already exists: ${SOCKET_PATH}"
     echo "Reusing existing instance."
   elif [[ "${SOCKET_FORCE}" -eq 1 ]]; then

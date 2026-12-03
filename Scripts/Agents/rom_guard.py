@@ -20,7 +20,11 @@ Overrides (each needs a reason; the reason is logged into the session record):
   OOS_ALLOW_STALE_ROM="pinned campaign fixture"     skip the base refusal
   OOS_ALLOW_REPEAT_RUN="driver now waits for $10"   skip the repeat refusal
 
+The shared gameplay selection binds the saved Yaze input and Run output to verified
+SHA-256s. A stale-base override does not override this content check.
+
 Commands:
+  rom_guard.py current     Print the verified Run path (or selected private lane).
   rom_guard.py check --rom ROM [--owner NAME] [--record ID]
       Exit 0 = launch (warnings go to stderr), 4 = refused.
       Inside `native_session.py run` the owner and record come from the
@@ -44,6 +48,9 @@ import zlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gameplay_cartridge
+
 REFUSED = 4
 REPEAT_LIMIT = 3
 REPEAT_WINDOW_HOURS = 24.0
@@ -188,6 +195,11 @@ def evaluate(rom: Path, owner: str | None, exclude: str | None = None, floor: di
     floor = load_floor() if floor is None else floor
     base = base_verdict(rom, identity, floor)
     refusals, overrides = [], {}
+    selected = None
+    try:
+        selected = gameplay_cartridge.check_gameplay_sha(identity["sha256"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        refusals.append(f"Game content check failed: {error}")
     if base["status"] == "stale":
         if env.get(STALE_ENV):
             overrides["stale"] = env[STALE_ENV]
@@ -211,10 +223,12 @@ def evaluate(rom: Path, owner: str | None, exclude: str | None = None, floor: di
                 f"{REPEAT_ENV}=\"<what changed>\".")
     entry = dict(identity, base=base["status"], base_detail=base["detail"],
                  checked_at=records._now(), refused=bool(refusals), overrides=overrides)
+    entry["gameplay_selection"] = str(selected) if selected else None
+    entry["refusal_reasons"] = refusals
     for message in refusals:
         log(f"REFUSED {message}")
     if not refusals:
-        log(f"ok {rom.name} sha256 {identity['sha256'][:12]} base {base['status']}")
+        log(f"ok {rom.name} sha256 {identity['sha256'][:12]} gameplay {selected} base {base['status']}")
     return (REFUSED if refusals else 0), entry
 
 
@@ -275,11 +289,20 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--rom", required=True)
     c.add_argument("--owner")
     c.add_argument("--record")
+    sub.add_parser("current", help="Print the verified playable path for this gameplay lane")
     f = sub.add_parser("floor")
     f.add_argument("--set", metavar="COMMIT")
     f.add_argument("--allow", metavar="SHA256")
     f.add_argument("--reason")
     args = parser.parse_args(argv)
+    if args.cmd == "current":
+        try:
+            path, _ = gameplay_cartridge.selected_cartridge()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"rom_guard: REFUSED {error}", file=sys.stderr)
+            return REFUSED
+        print(path)
+        return 0
     return cmd_check(args) if args.cmd == "check" else cmd_floor(args)
 
 

@@ -384,7 +384,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args.expected_rom_sha256 = None
     try:
         if args.pinned_rom:
-            args.rom, args.expected_rom_sha256 = bound_rom(Path(os.environ.get("BARISTA_ORACLE_BINDING", "~/.config/barista/oracle.json")).expanduser())
+            args.rom, args.expected_rom_sha256 = bound_rom(Path(os.environ.get("BARISTA_ORACLE_BINDING", "~/.config/barista/oracle-campaign.json")).expanduser())
         if args.resume_series:
             args.resume_from = resume_receipt(args.resume_series)
         if args.resume_bookmark:
@@ -460,6 +460,9 @@ def main(argv: list[str] | None = None) -> int:
     sigterm = signal.signal(signal.SIGTERM, interrupt)
     lock = None
     try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Agents"))
+        from gameplay_cartridge import check_gameplay_sha
+        check_gameplay_sha(hashlib.sha256(args.rom.read_bytes()).hexdigest())
         if args.check:
             from campaign_consult import config_from_args
             resolved = {"rom": str(args.rom), "mode": args.mode, "local_model": args.local_model,

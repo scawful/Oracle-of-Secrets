@@ -34,9 +34,11 @@ class GuardTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="rom-guard-")
         self.root = Path(self.tmp.name)
-        self.saved = {k: os.environ.get(k) for k in ("OOS_NATIVE_SESSIONS_DIR", "OOS_NATIVE_TEST_FLOOR")}
+        self.saved = {k: os.environ.get(k) for k in ("OOS_NATIVE_SESSIONS_DIR", "OOS_NATIVE_TEST_FLOOR", "OOS_GAMEPLAY_SELECTION", "OOS_GAMEPLAY_LANE")}
         os.environ["OOS_NATIVE_SESSIONS_DIR"] = str(self.root / "records")
         os.environ["OOS_NATIVE_TEST_FLOOR"] = str(self.root / "floor.json")
+        os.environ["OOS_GAMEPLAY_SELECTION"] = str(self.root / "selection.json")
+        os.environ.pop("OOS_GAMEPLAY_LANE", None)
         self.repo = self.root / "repo"
         self.repo.mkdir()
         git(self.repo, "init", "-q")
@@ -68,7 +70,53 @@ class GuardTests(unittest.TestCase):
             if commit:
                 data["git"] = {"commit": commit, "dirty": False}
             path.with_name(path.name + ".build.json").write_text(json.dumps(data))
+        self.select(path)
         return path
+
+    def select(self, path):
+        descriptor = self.root / "project.yaze"
+        descriptor.write_text(f"[files]\nrom_filename=editable\n[build]\nbuild_target={path.name}\n")
+        editable = self.root / "editable"
+        editable.write_bytes(b"saved project")
+        selected = {"project": str(descriptor), "playable": str(path), "editable": str(editable),
+                    "playable_sha256": guard.rom_identity(path)["sha256"],
+                    "editable_sha256": guard.rom_identity(editable)["sha256"]}
+        Path(os.environ["OOS_GAMEPLAY_SELECTION"]).write_text(json.dumps({"version": 1, "current": selected}))
+
+    def test_selected_bytes_required_even_with_matching_floor_receipt_and_override(self):
+        old = self.rom("frozen.sfc", b"old", self.commits[2])
+        current = self.rom("current.sfc", b"fresh", self.commits[2])
+        self.assertEqual(self.evaluate(old, env={"OOS_ALLOW_STALE_ROM": "historical"})[0], 4)
+        renamed = self.root / "copy.sfc"
+        renamed.write_bytes(current.read_bytes())
+        self.assertEqual(self.evaluate(renamed)[0], 0)
+        (self.root / "editable").write_bytes(b"later save")
+        self.assertEqual(self.evaluate(renamed)[0], 4)
+
+    def test_private_lane_requires_verified_parent_input_and_output(self):
+        rom = self.rom("shared.sfc", b"current")
+        play = self.root / "private.sfc"
+        play.write_bytes(b"private")
+        path = Path(os.environ["OOS_GAMEPLAY_SELECTION"])
+        policy = json.loads(path.read_text())
+        shared = policy["current"]
+        policy["lanes"] = {"route": dict(shared, based_on=shared["playable_sha256"],
+                                         playable=str(play), playable_sha256=guard.rom_identity(play)["sha256"])}
+        path.write_text(json.dumps(policy))
+        self.assertEqual(self.evaluate(play)[0], 0)
+        os.environ["OOS_GAMEPLAY_LANE"] = "route"
+        self.assertEqual(self.evaluate(rom)[0], 4)
+        self.assertEqual(self.evaluate(play)[0], 0)
+        policy["lanes"]["route"]["based_on"] = "0" * 64
+        path.write_text(json.dumps(policy))
+        self.assertEqual(self.evaluate(play)[0], 4)
+
+    def test_descriptor_change_and_missing_policy_fail_closed(self):
+        rom = self.rom("current.sfc", b"current")
+        (self.root / "project.yaze").write_text("[files]\nrom_filename=editable\n[build]\nbuild_target=old.sfc\n")
+        self.assertEqual(self.evaluate(rom)[0], 4)
+        Path(os.environ["OOS_GAMEPLAY_SELECTION"]).unlink()
+        self.assertEqual(self.evaluate(rom)[0], 4)
 
     def evaluate(self, rom, owner=None, session_records=(), env=None):
         return guard.evaluate(rom, owner, floor=self.floor, session_records=list(session_records),

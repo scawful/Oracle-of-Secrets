@@ -2,9 +2,15 @@
 
 Use the campaign player to watch what a first-time player can discover in Oracle of Secrets. It runs a private copy of the input ROM in LakeSnes. The player gets native screenshots, controller history, and a description of visible pixel changes. A separate observer records the game location and player coordinates for later verification.
 
+## Gameplay cartridge selection
+
+Run `python3 Scripts/Agents/rom_guard.py current` in the shared Oracle checkout to resolve the verified editor Run. Use `python3 Scripts/Agents/rom_guard.py check --rom "$rom"` before an agent test, including drivers in old worktrees. Stop on a nonzero exit. Native LakeSnes checks the actual bytes before creating the emulator. The Mesen launcher accepts `--check-rom` for a preflight with no emulator. Compare each battery or checkpoint with the route owner's provenance.
+
+The AFS file `scratchpad/operations/gameplay_cartridge.json` binds the descriptor's editable and Run paths to their verified SHA-256s. After a publication, the edit owner verifies the saved input, exact compilation, and relevant player camera and refreshes this record. Each private entry under `lanes` has an editable path and SHA-256, playable path and SHA-256, evidence, and `based_on` equal to the current shared playable SHA-256. Owners qualify private changes against the current source and saved edit delta before recording a candidate. An explicit private cartridge is recognized by its full digest. Set `OOS_GAMEPLAY_LANE` to its name to resolve it as the default for that process. Copies, renamed files and historical release archives retain their original identity. Release custody and staging remain with the release owner.
+
 ## Run or continue the campaign
 
-On this Mac use **Barista Dock → Oracle of Secrets → More → Campaign Playtester**. Its dedicated binding selects the private compiled harbor ROM with the redesigned ship and validates its SHA-256. The player starts a private headless LakeSnes instance and can use a cached local vision model. It continues the latest compatible unfinished campaign in AFS. A second click while that campaign is running leaves the existing run in charge. Terminal prints the path to the coverage report and the review.
+On this Mac use **Barista Dock → Oracle of Secrets → More → Campaign Playtester**. Its dedicated binding selects the verified gameplay cartridge and validates its SHA-256. The player starts a private headless LakeSnes instance and can use a cached local vision model. It continues the latest compatible unfinished campaign in AFS. A second click while that campaign is running leaves the existing run in charge. Terminal prints the path to the coverage report and the review.
 
 The equivalent developer invocation from the Oracle checkout is
 
@@ -41,7 +47,7 @@ Check one dialogue advance and one directional move. For movement, replay the sa
 
 ## Play consecutive episodes
 
-For an already running local endpoint, use the explicit model selection in [the local setup guide](CAMPAIGN_LOCAL_MODEL.md). From the Oracle checkout, set `OOS_CAMPAIGN_ROM` to an existing private ROM. This example creates a fresh AFS directory and plays two short episodes. The second begins at the exact frame where the first ended.
+For an already running local endpoint, use the explicit model selection in [the local setup guide](CAMPAIGN_LOCAL_MODEL.md). From the Oracle checkout, set `OOS_CAMPAIGN_ROM="$(python3 Scripts/Agents/rom_guard.py current)"`. This example creates a fresh AFS directory and plays two short episodes. The second begins at the exact frame where the first ended.
 
 ```sh
 campaign_runs="$HOME/.context/projects/oracle-of-secrets/scratchpad/campaign_play_runs"

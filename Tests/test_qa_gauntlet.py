@@ -17,6 +17,11 @@ sys.path.insert(0, str(ROOT / "Scripts" / "QA"))
 import lakesnes_gauntlet as lg  # noqa: E402
 import scenarios as sc  # noqa: E402
 
+if __package__:
+    from .gameplay_negative_control import negative_control
+else:
+    from gameplay_negative_control import negative_control
+
 PROJECT_BUNDLE_ROM = Path("/Users/scawful/Zelda/Projects/Oracle-of-Secrets/Oracle-of-Secrets.yazeproj/rom")
 # Same base selection as test_savemenu_vblank (eb623894): Roms/oos168.sfc predates the
 # installed special-overworld format the Lyra seal requires.
@@ -149,9 +154,8 @@ class TestQaGauntlet(unittest.TestCase):
         # D. Inject the Potion Shop Rm $0109 dark bit (hdr0 |= 0x01) into a ROM copy.
         # The old oos168 baseline shipped this bug; the project bundle base has it fixed.
         hdr_pc, hdr0 = sc._read_room_hdr0_from_rom(self.rom_bytes, 0x0109)
-        dark_rom = bytearray(self.rom_bytes)
-        dark_rom[hdr_pc] = hdr0 | 0x01
-        with lg.LakeSnesRuntime(bytes(dark_rom), symbols=self.symbols) as rt:
+        with (negative_control(lg, self.rom_bytes, hdr_pc, bytes([hdr0 | 0x01])) as dark_rom,
+              lg.LakeSnesRuntime(dark_rom, symbols=self.symbols) as rt):
             rt.boot_to_playable()
             rt.apply_writes(sc.DEFAULT_POST_INTRO_KALYXO)
             rt.load_overworld(0x00FE, 0x23)
