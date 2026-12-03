@@ -44,6 +44,7 @@ Overworld_GetTileTypeAtLocation_Fast:
   else
     LDA.l !OOST_WORLD0_MAP16_FAST, X
   endif
+  #Overworld_GetTileTypeAtLocation_special_word:
   STA.b $06 : AND.w #$01FF : TAX
   if !ENABLE_SKY_OVERWORLD_ROUTE == 1
     JSL Oracle_SkyTileType|$800000
@@ -92,6 +93,46 @@ Link_LookupTileType_Fast:
 .done
   RTL
 }
+if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1 && !DISABLE_MASKS == 0
+; Minish samples a strip ahead of Link. Small special-overworld areas always
+; resolve every valid terrain offset to the area's parent. Reuse that parent
+; and the live map-buffer offset once per pixel instead of recomputing both
+; inside the generic collision hook. All tile words and material rules remain
+; live; the same code serves moving pots and edited terrain.
+Overworld_MinishProbeTileType:
+{
+  ; Called only from MinishHop_ReadOWPixel, M16/X16, DBR=$00, DP=$0000.
+  ; Use the native path for decimal arithmetic or a non-small/unbound area.
+  PHP : SEP #$20 : PLA : BIT.b #$08 : BNE .native
+  REP #$30
+  LDA.b $1B : AND.w #$00FF : BNE .native
+  LDA.b $8A
+  CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native
+  CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native
+  TAX
+  LDA.l !LYRA_CURRENT_TABLE_area_size|$800000, X : AND.w #$00FF : BNE .native
+  LDA.l !LYRA_CURRENT_TABLE_parent|$800000, X : AND.w #$00FF
+  CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .native
+  CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native
+  PHA
+  LDA.b $00 : SEC : SBC.w $0708 : AND.w $070A : ASL #3 : STA.b $06
+  LDA.b $02 : SEC : SBC.w $070C : AND.w $070E : ORA.b $06
+  CMP.w #$2000 : BCC .terrain
+  PLA
+.native
+  JML $80882E
+.terrain
+  TAX
+  LDA.l $7E2000, X : ASL #2 : STA.b $06
+  LDA.b $00 : AND.w #$0008 : LSR #2 : TSB.b $06
+  LDA.b $02 : AND.w #$0001 : ORA.b $06 : ASL : TAX : TAY
+  LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X
+  PLX
+  JSL Lyra_SemanticSourceWord|$800000
+  JMP Overworld_GetTileTypeAtLocation_special_word
+}
+endif
+
 Overworld_GetTileTypeAtLocation_Fast_End:
 print "Bank68 GetTileTypeFast End:       ", pc, " (used ", dec(Overworld_GetTileTypeAtLocation_Fast_End-Overworld_GetTileTypeAtLocation_Fast), " B, free ", dec($689000-Overworld_GetTileTypeAtLocation_Fast_End), " B before $689000)"
 assert pc() <= $689000, "Overworld_GetTileTypeAtLocation_Fast overlapped Slingshot ($689000)"

@@ -539,7 +539,9 @@ while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT && pc()+$160 <= !SPECIAL_O
           !sem_group #= !sem_group+1
         endwhile
         !sem_group_count #= !sem_group-!sem_group_begin
-        if !sem_group_count >= 128
+        ; A populated page can split one landmark across several buckets.
+        ; Even a 16-row group costs four decisions on every quadrant probe.
+        if !sem_group_count >= 16
           if !sem_dense_pages == 0
 Lyra_SemanticSourceWord:
             PHP

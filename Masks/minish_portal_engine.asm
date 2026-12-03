@@ -640,7 +640,11 @@ MinishHop_ReadOWPixel:
   LDA.b $06 : PHA
   LDA.b $0A : AND.w #$FFF8 : STA.b $00
   LDA.b $08 : LSR #3 : STA.b $02
-  JSL MinishPortal_GetTileType       ; $00882E returns SEP #$30, clobbers DP $06
+if !SPECIAL_OVERWORLD_SEMANTIC_ENABLED == 1
+  JSL Overworld_MinishProbeTileType|$800000
+else
+  JSL MinishPortal_GetTileType
+endif
   REP #$30
   AND.w #$00FF
   STA.b $00
