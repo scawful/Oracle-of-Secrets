@@ -1800,15 +1800,19 @@ class _HumanPilot:
                 if pos is None:
                     return False
                 lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
-                # Step cleanly toward the near edge of current carrier before jumping when far away.
+                # Step cleanly toward a safe inner margin of current carrier before jumping when far away.
                 if start_ride != target_ride and (abs(pos[0] - lx) > 34 or abs(pos[1] - ly) > 24):
                     cur_c = _carrier_center(m, start_ride)
                     if cur_c is not None:
-                        edge_x = cur_c[0] + (18 if pos[0] > cur_c[0] + 10 else (-18 if pos[0] < cur_c[0] - 10 else 0))
-                        edge_y = cur_c[1] + (8 if pos[1] > cur_c[1] + 10 else (-8 if pos[1] < cur_c[1] - 10 else 0))
-                        if abs(edge_x - lx) > 8 or abs(edge_y - ly) > 6:
-                            self.move_hold(_diag_toward(lx, ly, edge_x, edge_y), 7)
+                        step_dx = 8 if start_ride == 3 else 10
+                        step_dy = 3 if start_ride == 3 else 4
+                        edge_x = cur_c[0] + (step_dx if pos[0] > cur_c[0] + 10 else (-step_dx if pos[0] < cur_c[0] - 10 else 0))
+                        edge_y = cur_c[1] + (step_dy if pos[1] > cur_c[1] + 10 else (-step_dy if pos[1] < cur_c[1] - 10 else 0))
+                        if abs(edge_x - lx) > 6 or abs(edge_y - ly) > 4:
+                            self.move_hold(_diag_toward(lx, ly, edge_x, edge_y), 5)
                             m = read_manta_state(self.ctx.s)
+                            if m["ride"] != start_ride or self.ctx.s.last["pit"] != 0:
+                                return False
                             pos = _carrier_center(m, target_ride)
                             if pos is None:
                                 return False
@@ -2442,19 +2446,23 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
             gdx = abs(m["gx"] - lx)
             gdy = abs(m["gy"] - ly)
-            if gdx <= 76 and gdy <= 48 and (gdx + gdy) <= 104:
-                lbl = "pad_to_gale_slide" if not gale_slide_escape_done else "pad_to_gale_combat"
-                if pilot.cape_glide_to(2, label=lbl, max_dist=104):
-                    report["cape_glides"] += 1
-                    board_cooldown = 22
-                    continue
-                board_cooldown = 12
+            if gdx <= 68 and gdy <= 42 and (gdx + gdy) <= 92:
+                ctx.step("", 2, step_size=2)
+                m2 = read_manta_state(ctx.s)
+                lx2, ly2 = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                if (abs(m2["gx"] - lx2) + abs(m2["gy"] - ly2)) <= (gdx + gdy) + 4:
+                    lbl = "pad_to_gale_slide" if not gale_slide_escape_done else "pad_to_gale_combat"
+                    if pilot.cape_glide_to(2, label=lbl, max_dist=94):
+                        report["cape_glides"] += 1
+                        board_cooldown = 22
+                        continue
+                    board_cooldown = 14
             else:
-                # Edge smoothly toward Gale's side of the 4x2 Cloud Pad while waiting for her orbit pass
-                edge_x = m["pad_x"] + (18 if m["gx"] > m["pad_x"] + 12 else (-18 if m["gx"] < m["pad_x"] - 12 else 0))
-                edge_y = (m["pad_y"] - 10) + (4 if m["gy"] > m["pad_y"] else (-4 if m["gy"] < m["pad_y"] - 20 else 0))
-                if abs(edge_x - lx) > 8 or abs(edge_y - ly) > 6:
-                    pilot.move_hold(_diag_toward(lx, ly, edge_x, edge_y), 7)
+                # Shift gently inside Cloud Pad's safe center-half toward Gale while waiting for her orbit pass
+                edge_x = m["pad_x"] + (8 if m["gx"] > m["pad_x"] + 14 else (-8 if m["gx"] < m["pad_x"] - 14 else 0))
+                edge_y = (m["pad_y"] - 10) + (2 if m["gy"] > m["pad_y"] else (-2 if m["gy"] < m["pad_y"] - 20 else 0))
+                if abs(edge_x - lx) > 6 or abs(edge_y - ly) > 5:
+                    pilot.move_hold(_diag_toward(lx, ly, edge_x, edge_y), 6)
                     continue
 
         # 8. Comfort-zone movement + steady watch toward Gale
