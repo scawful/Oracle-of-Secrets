@@ -10,6 +10,12 @@ Supports both:
   - dungeon scenarios (indoor room_id, floor/plane, chute drop landing room,
     water state, minecart track/dismount checks, SwitchRam & WRAM persistence).
 
+For a saved game, use --stop-bookmark to bind the cartridge battery and ROM
+to its recorded provenance. A raw SRM or an inventory audit alone has unknown
+ancestry. For a Mesen checkpoint use setup.checkpoint (a bookmark JSON, relative
+to the scenario or absolute). The runner restores its hash-checked MSS on the
+exact cartridge. Setup or input writes and warps carry through later bookmarks.
+
 Outputs:
   - `<out-dir>/paired_replay.json` (`schema: "oos.paired_replay.v1"`)
   - `<out-dir>/paired_comparison.png` (top row = start frames, bottom row = outcome frames)
@@ -24,7 +30,7 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
+import tempfile
 import subprocess
 import sys
 import time
@@ -504,18 +510,22 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
         _validate_write_entry(w, field=f"setup.writes[{i}]")
         for i, w in enumerate(raw_setup.get("writes") or [])
     ]
+    checkpoint = str(raw_setup.get("checkpoint") or "").strip() or None
+    if checkpoint and (raw_setup.get("from_file_select") or stop_bookmark or stop or srm_seed):
+        raise ScenarioValidationError("setup.checkpoint is an alternative to a file-select battery seed")
     warp = None
     if raw_setup.get("warp") is not None:
         warp = _validate_warp(raw_setup["warp"], mode=mode, field="setup.warp")
-    elif not writes and raw_setup.get("from_file_select") is not True:
-        raise ScenarioValidationError("setup requires from_file_select, warp, or explicit writes")
+    elif not writes and not checkpoint and raw_setup.get("from_file_select") is not True:
+        raise ScenarioValidationError("setup requires from_file_select, checkpoint, warp, or explicit writes")
     if raw_setup.get("from_file_select") is True and (writes or warp):
         raise ScenarioValidationError("from_file_select requires a controller-only setup")
 
     from_file_select = raw_setup.get("from_file_select") is True
-    default_provenance = "fixture" if from_file_select else "warp"
-    provenance = str(raw_setup.get("provenance") or default_provenance).strip().lower()
-    if provenance not in VALID_PROVENANCES:
+    provenance = raw_setup.get("provenance")
+    if provenance is not None:
+        provenance = str(provenance).strip().lower()
+    if provenance is not None and provenance not in VALID_PROVENANCES:
         raise ScenarioValidationError(
             f"setup.provenance '{provenance}' must be one of {VALID_PROVENANCES}"
         )
@@ -573,6 +583,7 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
         "deadline": deadline,
         "setup": {
             "from_file_select": from_file_select,
+            "checkpoint": checkpoint,
             "writes": writes,
             "warp": warp,
             "extra_probes": extra_probes,
@@ -587,7 +598,11 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
 
 def load_scenario(path: Path) -> dict[str, Any]:
     raw = json.loads(path.read_text(encoding="utf-8"))
-    return validate_scenario(raw)
+    scenario = validate_scenario(raw)
+    if scenario["setup"]["checkpoint"]:
+        checkpoint = Path(scenario["setup"]["checkpoint"]).expanduser()
+        scenario["setup"]["checkpoint"] = str((path.parent / checkpoint).resolve())
+    return scenario
 
 
 # ---------------------------------------------------------------------------
@@ -880,7 +895,22 @@ def _import_mesen_bridge():
         sys.path.insert(0, client_dir)
     from mesen2_client_lib.bridge import MesenBridge  # noqa: E402
 
-    return MesenBridge
+    class ReplayBridge(MesenBridge):
+        # The generic client's convenience reads substitute zero on error. A lost
+        # read of a key, mask or room byte cannot stand in for an observation.
+        def _read_exact(self, address, size):
+            block = self.read_block(address, size)
+            if len(block) != size:
+                raise RuntimeError(f"Incomplete {size}-byte replay observation at ${address:06X}")
+            return int.from_bytes(block, "little")
+
+        def read_memory(self, address):
+            return self._read_exact(address, 1)
+
+        def read_memory16(self, address):
+            return self._read_exact(address, 2)
+
+    return ReplayBridge
 
 
 def _is_paused(bridge) -> bool:
@@ -926,8 +956,8 @@ def _step_frames(bridge, count: int = 1, buttons: str = "") -> None:
         time.sleep(0.005)
     else:
         raise RuntimeError(f"FRAME({count}) timed out")
-    if buttons:
-        bridge.send_command("INPUT", {"buttons": "", "frames": "0", "player": "0"})
+    if buttons and not bridge.send_command("INPUT", {"buttons": "", "frames": "0", "player": "0"}).get("success"):
+        raise RuntimeError(f"Failed to release {buttons!r} after advancing {count} frames")
 
 
 def _tap(bridge, button: str, hold: int = 4, settle: int = 10) -> None:
@@ -1038,6 +1068,9 @@ def sample_state(
     }
 
     if scenario["mode"] == "dungeon":
+        from campaign_progression import capture_d4_observer
+
+        state["d4"] = capture_d4_observer(bridge.read_memory)
         track_cache = bridge.read_memory(WRAM["MINECART_TRACK_CACHE"])
         warp_cfg = (scenario.get("setup") or {}).get("warp") or {}
         track_idx = int(warp_cfg.get("minecart_track", track_cache)) & 0x1F
@@ -1351,6 +1384,75 @@ def _ns_bookmark(name: str, provenance: str, rom: Path) -> str | None:
     return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
 
 
+def _boot_to_gameplay(bridge) -> int | None:
+    _step_frames(bridge, 1)
+    _wait_until(
+        bridge,
+        lambda: (bridge.read_memory(WRAM["MOD"]), bridge.read_memory(WRAM["SUB"])) == (0, 8)
+        or bridge.read_memory(WRAM["MOD"]) in (1, 7, 9),
+        2700,
+        16,
+        "title",
+    )
+    if bridge.read_memory(WRAM["MOD"]) == 0:
+        _tap(bridge, "Start", 4, 12)
+    _wait_until(
+        bridge,
+        lambda: (bridge.read_memory(WRAM["MOD"]), bridge.read_memory(WRAM["SUB"])) == (1, 5)
+        or bridge.read_memory(WRAM["MOD"]) in (7, 9),
+        400,
+        8,
+        "file select",
+    )
+    selected_file = None
+    if (bridge.read_memory(WRAM["MOD"]), bridge.read_memory(WRAM["SUB"])) == (1, 5):
+        # Module01_FileSelect ($0C:CF72) indexes the save slot with $C8.
+        selected_file = bridge.read_memory(0x7E00C8) + 1
+        _tap(bridge, "Start", 4, 16)
+    _wait_until(
+        bridge,
+        lambda: bridge.read_memory(WRAM["MOD"]) in (7, 9) and bridge.read_memory(WRAM["SUB"]) == 0,
+        1800,
+        16,
+        "gameplay",
+    )
+    return selected_file
+
+
+def _restrict_provenance(inherited: str, *constraints: str | None) -> str:
+    # A scenario may identify assistance but can never vouch for its seed.
+    labels = (inherited, *constraints)
+    for label in ("warp", "fixture", "unknown"):
+        if label in labels:
+            return label
+    return "natural"
+
+
+def _checkpoint_seed(manifest: Path, rom_sha256: str, home: Path) -> tuple[Path, dict]:
+    raw = manifest.read_bytes()
+    bookmark = json.loads(raw)
+    if (bookmark.get("schema") != "oracle.playtest-bookmark.v1"
+            or (bookmark.get("state") or {}).get("format") != "Mesen2 MSS"):
+        raise ValueError(f"{manifest}: expected an oracle.playtest-bookmark.v1 Mesen2 MSS")
+    if (bookmark.get("rom") or {}).get("sha256") != rom_sha256:
+        raise ValueError(f"{manifest}: checkpoint does not match target ROM {rom_sha256}")
+    state = bookmark["state"]
+    if not isinstance(state.get("path"), str) or not state["path"]:
+        raise ValueError(f"{manifest}: checkpoint has no state path")
+    source = manifest.parent / state["path"]
+    blob = source.read_bytes()
+    digest = hashlib.sha256(blob).hexdigest()
+    if not blob or digest != state.get("sha256"):
+        raise ValueError(f"{source}: checkpoint state bytes do not match bookmark")
+    # Stage exactly the bytes that were verified for the target.
+    staged = home / "input.mss"
+    staged.write_bytes(blob)
+    provenance = bookmark.get("provenance")
+    return staged, {"bookmark": str(manifest), "bookmark_sha256": hashlib.sha256(raw).hexdigest(),
+                    "state_sha256": digest, "sram_sha256": None, "rom_sha256": rom_sha256,
+                    "provenance": provenance if provenance in VALID_PROVENANCES else "unknown"}
+
+
 def _run_single_target(
     *,
     label: str,
@@ -1358,15 +1460,43 @@ def _run_single_target(
     scenario: dict[str, Any],
     out_dir: Path,
     srm_seed: Path,
+    seed_audit: dict | None = None,
 ) -> dict[str, Any]:
     MesenBridge = _import_mesen_bridge()
     slug = slugify(label)
     inst_base = os.environ.get("OOS_NATIVE_SESSION_INSTANCE") or f"paired-{os.getpid()}"
     instance = f"{inst_base}-{slug}"
-    home = out_dir / "homes" / slug
-    (home / "Saves").mkdir(parents=True, exist_ok=True)
-    if srm_seed.is_file():
-        shutil.copy2(srm_seed, home / "Saves" / f"{rom_path.stem}.srm")
+    homes = out_dir / "homes"
+    homes.mkdir(parents=True, exist_ok=True)
+    home = Path(tempfile.mkdtemp(prefix=f"{slug}-", dir=homes))
+    (home / "Saves").mkdir()
+    rom_bytes = rom_path.read_bytes()
+    expected_sha1 = hashlib.sha1(rom_bytes).hexdigest()
+    rom_sha256 = hashlib.sha256(rom_bytes).hexdigest()
+    checkpoint_path = None
+    setup = scenario["setup"]
+    if setup["checkpoint"]:
+        checkpoint_path, seed = _checkpoint_seed(
+            Path(setup["checkpoint"]).expanduser().resolve(), rom_sha256, home)
+    else:
+        sram_sha256 = None
+        if srm_seed.is_file():
+            battery = srm_seed.read_bytes()
+            sram_sha256 = hashlib.sha256(battery).hexdigest()
+            (home / "Saves" / f"{rom_path.stem}.srm").write_bytes(battery)
+        elif srm_seed != DEFAULT_SRM_SEED or seed_audit:
+            raise ValueError(f"Seed SRM not found: {srm_seed}")
+        seed = {"bookmark": None, "bookmark_sha256": None, "rom_sha256": None,
+                "state_sha256": None, "sram_sha256": sram_sha256, "provenance": "unknown"}
+        if seed_audit:
+            if sram_sha256 != seed_audit["sram_sha256"]:
+                raise ValueError("Seed SRM changed since the stop audit")
+            if seed_audit.get("bookmark"):
+                seed.update(seed_audit["ancestry"])
+                if seed["rom_sha256"] != rom_sha256:
+                    seed["provenance"] = _restrict_provenance(seed["provenance"], "fixture")
+    provenance = _restrict_provenance(seed["provenance"], setup["provenance"])
+    route = {"schema": "oos.replay_route.v1", "seed": seed, "operations": []}
     sock = Path("/tmp") / f"mesen2-{instance}.sock"
 
     subprocess.run(
@@ -1392,9 +1522,6 @@ def _run_single_target(
     if not bridge.ensure_connected(retries=20, delay=0.4):
         raise RuntimeError(f"Could not connect to Mesen2 socket {sock}")
 
-    rom_bytes = rom_path.read_bytes()
-    expected_sha1 = hashlib.sha1(rom_bytes).hexdigest()
-    rom_sha256 = hashlib.sha256(rom_bytes).hexdigest()
     for _ in range(80):
         actual = str(bridge.get_rom_info().get("sha1", "")).lower()
         if actual == expected_sha1:
@@ -1413,47 +1540,45 @@ def _run_single_target(
     else:
         raise RuntimeError("Mesen debugger input unavailable")
 
-    _ns_progress(f"[{label}] Booting {rom_path.name} to gameplay")
-    _step_frames(bridge, 1)
-    _wait_until(
-        bridge,
-        lambda: (bridge.read_memory(WRAM["MOD"]), bridge.read_memory(WRAM["SUB"])) == (0, 8)
-        or bridge.read_memory(WRAM["MOD"]) in (1, 7, 9),
-        2700,
-        16,
-        "title",
-    )
-    if bridge.read_memory(WRAM["MOD"]) == 0:
-        _tap(bridge, "Start", 4, 12)
-    _wait_until(
-        bridge,
-        lambda: (bridge.read_memory(WRAM["MOD"]), bridge.read_memory(WRAM["SUB"])) == (1, 5)
-        or bridge.read_memory(WRAM["MOD"]) in (7, 9),
-        400,
-        8,
-        "file select",
-    )
-    if bridge.read_memory(WRAM["MOD"]) == 1:
-        _tap(bridge, "Start", 4, 16)
-    _wait_until(
-        bridge,
-        lambda: bridge.read_memory(WRAM["MOD"]) in (7, 9) and bridge.read_memory(WRAM["SUB"]) == 0,
-        1800,
-        16,
-        "gameplay",
-    )
+    if checkpoint_path:
+        if not bridge.load_state(path=str(checkpoint_path), allow_external=True):
+            raise RuntimeError(f"Mesen rejected checkpoint {checkpoint_path}")
+        _pause_wait(bridge)
+    else:
+        _ns_progress(f"[{label}] Booting {rom_path.name} to gameplay")
+        selected_file = _boot_to_gameplay(bridge)
+        route["selected_file"] = selected_file
+        if selected_file != seed.get("file") or selected_file is None:
+            provenance = _restrict_provenance(provenance, "unknown")
 
     extra_addrs = _collect_referenced_addrs(scenario)
-    setup = scenario["setup"]
+
+    def observe():
+        return sample_state(bridge, scenario, extra_addrs=extra_addrs)
+
+    current = observe()
+    if checkpoint_path:
+        route["operations"].append({"kind": "restore", "provenance": seed["provenance"],
+                                    "state_sha256": seed["state_sha256"], "rom_sha256": rom_sha256,
+                                    "bookmark_sha256": seed["bookmark_sha256"], "after": current})
     for w_entry in setup["writes"]:
         _apply_write(bridge, w_entry)
+        after = observe()
+        route["operations"].append({"kind": "write", **w_entry, "before": current, "after": after})
+        current = after
+        provenance = _restrict_provenance(provenance, "fixture")
     if setup.get("warp") is not None:
         _warp_target(bridge, setup["warp"])
+        after = observe()
+        route["operations"].append({"kind": "warp", "warp": setup["warp"], "before": current, "after": after})
+        current = after
+        provenance = "warp"
 
-    initial = sample_state(bridge, scenario, extra_addrs=extra_addrs)
+    initial = current
+    route["start_provenance"] = provenance
     _ns_progress(f"[{label}] Setup complete; running {len(scenario['input_steps'])} input step(s)")
     bookmarks: list[dict[str, str]] = []
-    start_bm = _ns_bookmark(f"{label}: {setup['bookmark_label']}", setup["provenance"], rom_path)
+    start_bm = _ns_bookmark(f"{label}: {setup['bookmark_label']}", provenance, rom_path)
     if start_bm:
         bookmarks.append({"phase": "start", "manifest": start_bm})
 
@@ -1499,8 +1624,10 @@ def _run_single_target(
             )
         elif kind == "write":
             _apply_write(bridge, step)
+            provenance = _restrict_provenance(provenance, "fixture")
         elif kind == "warp":
             _warp_target(bridge, step["warp"])
+            provenance = "warp"
         elif kind == "snapshot":
             snap_png = out_dir / f"{slug}-{slugify(step_label)}.png"
             snap_png.write_bytes(bridge.screenshot())
@@ -1541,14 +1668,18 @@ def _run_single_target(
             res = evaluate_assertion(step["check"], {"initial": initial, "final": cur_s, "phases": phases})
             step_checks.append({"label": step_label, "kind": kind, **res})
 
+        after = observe()
+        route["operations"].append({**step, "label": step_label, "before": current, "after": after,
+                                    "frames": after["frame"] - current["frame"]})
+        current = after
         if step.get("label"):
-            phases[step["label"]] = sample_state(bridge, scenario, extra_addrs=extra_addrs)
+            phases[step["label"]] = current
 
-    final = sample_state(bridge, scenario, extra_addrs=extra_addrs)
+    final = current
     end_png = out_dir / f"{slug}-end.png"
     end_png.write_bytes(bridge.screenshot())
-    walked = setup["from_file_select"] and any(check["kind"] == "walk_dungeon_entrance" for check in step_checks)
-    end_bm = _ns_bookmark(f"{label}: {scenario['title']} outcome", "natural" if walked else "fixture", rom_path)
+    route["end_provenance"] = provenance
+    end_bm = _ns_bookmark(f"{label}: {scenario['title']} outcome", provenance, rom_path)
     if end_bm:
         bookmarks.append({"phase": "end", "manifest": end_bm})
 
@@ -1565,7 +1696,13 @@ def _run_single_target(
     all_step_checks_ok = all(bool(sc.get("passed")) for sc in step_checks)
     passed = bool(pred_ok and all_step_checks_ok)
 
+    dungeon_items = {}
+    if scenario["mode"] == "dungeon":
+        from campaign_progression import read_d4_pot_item
+        dungeon_items["d4_pot_item"] = read_d4_pot_item(rom_bytes)
+
     return {
+        **dungeon_items,
         "label": label,
         "slug": slug,
         "rom_path": str(rom_path),
@@ -1578,6 +1715,7 @@ def _run_single_target(
         "step_checks": step_checks,
         "predicate_trace": pred_trace,
         "bookmarks": bookmarks,
+        "route": route,
         "start_png": str(start_png),
         "end_png": str(end_png),
         "start_subtitle": _format_subtitle(scenario["mode"], initial),
@@ -1617,14 +1755,31 @@ def resolve_and_audit_seed(
     else:
         srm_seed = DEFAULT_SRM_SEED
 
+    if scenario["setup"].get("checkpoint") and (cli_seed_resolved or bookmark_path or stop_id):
+        raise ValueError("A checkpoint restore cannot also use a battery seed or stop")
     if bookmark_path is None and stop_id is None:
         return srm_seed, None
 
     save_audit = _import_save_audit()
+    ancestry = None
     if bookmark_path is not None:
         if not bookmark_path.is_file():
             raise ValueError(f"Stop bookmark not found: {bookmark_path}")
-        bm_srm, bm_stop = save_audit.battery_from_bookmark(bookmark_path, sha256_file(landed_rom))
+        manifest_raw = bookmark_path.read_bytes()
+        manifest = json.loads(manifest_raw)
+        rom_sha = sha256_file(landed_rom)
+        bm_srm, bm_stop = save_audit.battery_from_bookmark(bookmark_path, rom_sha)
+        if manifest_raw != bookmark_path.read_bytes():
+            raise ValueError("Seed bookmark changed during validation")
+        if cli_seed_resolved and sha256_file(cli_seed_resolved) != manifest["cartridge_sram"]["sha256"]:
+            raise ValueError("Explicit SRM does not match the stop bookmark")
+        file_no = manifest["cartridge_sram"].get("file", 1)
+        if type(file_no) is not int or file_no not in (1, 2, 3):
+            raise ValueError("Seed bookmark names an invalid battery file slot")
+        provenance = manifest.get("provenance")
+        ancestry = {"bookmark": str(bookmark_path), "bookmark_sha256": hashlib.sha256(manifest_raw).hexdigest(),
+                    "rom_sha256": rom_sha, "file": file_no,
+                    "provenance": provenance if provenance in VALID_PROVENANCES else "unknown"}
         if cli_seed_resolved is None:
             srm_seed = bm_srm.expanduser().resolve()
         if stop_id is None:
@@ -1635,7 +1790,15 @@ def resolve_and_audit_seed(
         raise ValueError(f"Seed SRM not found for stop audit ({stop_id}): {srm_seed}")
 
     atlas_path = Path(audit_atlas).expanduser().resolve() if audit_atlas else save_audit.DEFAULT_ATLAS
-    report = save_audit.check_battery(srm_seed, stop_id, atlas=atlas_path)
+    sram_sha256 = sha256_file(srm_seed)
+    if ancestry and sram_sha256 != manifest["cartridge_sram"]["sha256"]:
+        raise ValueError("Seed SRM changed since bookmark validation")
+    report = save_audit.check_battery(srm_seed, stop_id, atlas=atlas_path,
+                                      file_no=ancestry["file"] if ancestry else 1)
+    if sram_sha256 != sha256_file(srm_seed):
+        raise ValueError("Seed SRM changed during the stop audit")
+    report["sram_sha256"] = sram_sha256
+    report["ancestry"] = ancestry
     if not report.get("ok"):
         summary = "; ".join(
             f"{err.get('field')} {err.get('addr')} ({err.get('why')})"
@@ -1679,6 +1842,7 @@ def _execute_worker(
                 scenario=scenario,
                 out_dir=out_dir,
                 srm_seed=srm_seed,
+                seed_audit=seed_audit,
             )
         )
 
