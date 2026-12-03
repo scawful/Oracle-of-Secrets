@@ -3581,31 +3581,28 @@ def build_r6b_review_and_skybeam_strip(
     if not rows:
         return None
     r96_rows = [r for r in rows if r.get("wram", {}).get("room") == 0x0096 and r.get("video_frame") is not None]
-    wanted: list[tuple[str, int]] = []
-    seen_vf: set[int] = set()
+    labels: dict[int, str] = {}
 
     def _pick(lst: list[int], idx: int = 0) -> int | None:
         if not lst:
             return None
-        if -len(lst) <= idx < len(lst) and int(lst[idx]) not in seen_vf:
+        if -len(lst) <= idx < len(lst) and int(lst[idx]) not in labels:
             return int(lst[idx])
         for v in lst:
-            if int(v) not in seen_vf:
+            if int(v) not in labels:
                 return int(v)
         return None
 
     def _first_vf(src_rows: list[dict[str, Any]], pred) -> int | None:
         for r in src_rows:
             vf = int(r["video_frame"])
-            if vf not in seen_vf and pred(r):
+            if vf not in labels and pred(r):
                 return vf
         return None
 
     def _add(tag: str, vf: int | None) -> None:
-        if vf is None or vf < 0 or vf in seen_vf:
-            return
-        seen_vf.add(vf)
-        wanted.append((tag, int(vf)))
+        if vf is not None and vf >= 0:
+            labels.setdefault(vf, tag)
 
     _add("P2#1 BoardNoOrb", _first_vf(
         r96_rows,
@@ -3641,9 +3638,14 @@ def build_r6b_review_and_skybeam_strip(
     _add("M3: Overhead UP+A", (up_vf + 1) if up_vf is not None else None)
     measure_sky_beam_flashes(video_src, v6_audit.get("sky_beam_hit_events", []), r96_rows)
     for hit_tag, hit_panel_vf in select_r6b_skybeam_hit_panels(v6_audit):
-        _add(hit_tag, hit_panel_vf)
+        # A one-frame flight can share its impact panel with the UP+A release art.
+        if hit_panel_vf in labels:
+            labels[hit_panel_vf] += " / " + hit_tag.removeprefix("M3: ")
+        else:
+            labels[hit_panel_vf] = hit_tag
     _add("M3: Sky Restored", (ray_vf + 45) if ray_vf is not None else None)
 
+    wanted = [(tag, vf) for vf, tag in labels.items()]
     return _render_labeled_strip(video_src, wanted, out_path, cols=6, label_rgb=(255, 230, 120))
 
 
