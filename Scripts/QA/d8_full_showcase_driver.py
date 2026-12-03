@@ -2258,9 +2258,9 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             want_dir = _dir_toward(lx, ly, tgt_x, tgt_y)
             if (ctx.s.last["dir"] & 0x06) != BUTTON_TO_DIR[want_dir]:
                 pilot.face_dir(want_dir, hold=4)
-            if tick % 10 == 0 and m["ride"] != 0:
-                sh_btn = "Left" if ((tick // 10) % 2 == 0) else "Right"
-                pilot.move_hold(sh_btn, 6)
+            if (ctx._cur_idle_stall >= 48 or tick % 8 == 0) and m["ride"] != 0:
+                sh_btn = "Left" if ((tick // 8) % 2 == 0) else "Right"
+                pilot.move_hold(sh_btn, 8)
             else:
                 ctx.step("", 8, step_size=2)
 
@@ -2378,8 +2378,17 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx._active_combat_action_flag = False
             continue
 
-        # 4. Handle Mirror Light & incoming orbs proactively
-        if pilot.handle_mirror_light_and_orbs(m, preferred_target=1):
+        # 4. Handle Mirror Light & incoming orbs proactively (never reflect-kill Gale while slide/throw showcases remain!)
+        want_gale_board = (not gale_slide_escape_done or not gale_throw_showcase_done)
+        if m["hp1"] <= 2 and want_gale_board and m["ride"] == 3:
+            orb = _find_incoming_orb(ctx, m)
+            if orb is not None:
+                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+                dodge_x = "Left" if lx >= m["pad_x"] else "Right"
+                pilot.move_hold(dodge_x, 8)
+                pilot.face_dir("Down", hold=2)
+                continue
+        elif pilot.handle_mirror_light_and_orbs(m, preferred_target=1):
             continue
 
         # 5. Strip Gale front-head puffs or inhale nearby Mini Gyorgs with Gust Jar (no stall waiting on 3/3)
@@ -2416,8 +2425,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 board_cooldown = 16
                 continue
 
-        # 7. Proactively board Gale via Roc's Cape to showcase bank slide & throw-off when Gale is closing cleanly
-        want_gale_board = (not gale_slide_escape_done or not gale_throw_showcase_done)
+        # 7. Proactively board Gale via Roc's Cape to showcase bank slide & throw-off when Gale sweeps near Cloud Pad
         if (
             m["ride"] == 3
             and m["hp1"] >= 1
@@ -2434,17 +2442,13 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
             gdx = abs(m["gx"] - lx)
             gdy = abs(m["gy"] - ly)
-            if gdx <= 58 and gdy <= 38 and (gdx + gdy) <= 80:
-                ctx.step("", 2, step_size=2)
-                m2 = read_manta_state(ctx.s)
-                lx2, ly2 = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-                if (abs(m2["gx"] - lx2) + abs(m2["gy"] - ly2)) <= (gdx + gdy) + 2:
-                    lbl = "pad_to_gale_slide" if not gale_slide_escape_done else "pad_to_gale_combat"
-                    if pilot.cape_glide_to(2, label=lbl, max_dist=88):
-                        report["cape_glides"] += 1
-                        board_cooldown = 22
-                        continue
-                    board_cooldown = 16
+            if gdx <= 76 and gdy <= 48 and (gdx + gdy) <= 104:
+                lbl = "pad_to_gale_slide" if not gale_slide_escape_done else "pad_to_gale_combat"
+                if pilot.cape_glide_to(2, label=lbl, max_dist=104):
+                    report["cape_glides"] += 1
+                    board_cooldown = 22
+                    continue
+                board_cooldown = 12
             else:
                 # Edge smoothly toward Gale's side of the 4x2 Cloud Pad while waiting for her orbit pass
                 edge_x = m["pad_x"] + (18 if m["gx"] > m["pad_x"] + 12 else (-18 if m["gx"] < m["pad_x"] - 12 else 0))
@@ -2462,12 +2466,12 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             pilot.move_hold(move_btn, min(12, max(6, dist // 2)))
         else:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-            want_dir = _dir_toward(lx, ly, m["gx"], m["gy"])
+            want_dir = "Down" if (m["hp1"] <= 2 and want_gale_board and m["ride"] == 3) else _dir_toward(lx, ly, m["gx"], m["gy"])
             if (ctx.s.last["dir"] & 0x06) != BUTTON_TO_DIR[want_dir]:
                 pilot.face_dir(want_dir, hold=4)
-            if tick % 10 == 0 and m["ride"] != 0:
-                sh_btn = "Left" if ((tick // 10) % 2 == 0) else "Right"
-                pilot.move_hold(sh_btn, 6)
+            if (ctx._cur_idle_stall >= 48 or tick % 8 == 0) and m["ride"] != 0:
+                sh_btn = "Left" if ((tick // 8) % 2 == 0) else "Right"
+                pilot.move_hold(sh_btn, 8)
             else:
                 ctx.step("", 8, step_size=2)
 
@@ -2552,16 +2556,14 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             if m["stance"] == 1:
                 was_high_before_stagger = True
 
-        # 2. Stagger crash handling: punish strictly during !MState_Staggered!
-        if m["st0"] == 2:
-            if high_seen or m["pm0"] == 0:
-                if high_seen and not crash_seen:
-                    crash_seen = True
-                    ctx.step("", 6, step_size=2)
-                    ctx.milestone("boss_aggro_stagger_crash", "Aggro Mother stagger crash from upper sky to LOW")
-                max_h = 2 if high_seen else 1
-                pilot.punish_staggered(0, max_hits=max_h)
-                continue
+        # 2. Stagger crash handling: punish strictly after HIGH stance (never kill LOW before Y=$4E HIGH!)
+        if m["st0"] == 2 and high_seen:
+            if not crash_seen:
+                crash_seen = True
+                ctx.step("", 6, step_size=2)
+                ctx.milestone("boss_aggro_stagger_crash", "Aggro Mother stagger crash from upper sky to LOW")
+            pilot.punish_staggered(0, max_hits=2)
+            continue
 
         # 3. Leap onto LOW Mother's open mid-back when she has face cloud cover -> aim Up to strip clouds -> triggers Strip-Then-Surge!
         if (
@@ -2633,11 +2635,13 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                 want_x = m["pad_x"] + (-20 if m["ecl_x"] >= m["pad_x"] else 20)
                 if abs(want_x - lx) > 6:
                     pilot.move_hold("Right" if want_x > lx else "Left", 8)
+                    pilot.face_dir("Down", hold=2)
                     continue
             orb = _find_incoming_orb(ctx, m)
             if orb is not None:
                 dodge_x = "Left" if lx >= m["pad_x"] else "Right"
                 pilot.move_hold(dodge_x, 8)
+                pilot.face_dir("Down", hold=2)
                 continue
         elif high_seen or m["stance"] == 1:
             if pilot.handle_mirror_light_and_orbs(m, preferred_target=0):
@@ -2646,7 +2650,7 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
                     ctx.milestone("boss_aggro_high_pad_reflect", "Link reflecting HIGH Mother blast from 4x2 Cloud Pad")
                 continue
 
-        # 6. Comfort-zone movement + steady watch toward Mother
+        # 6. Comfort-zone movement + steady watch toward Mother (face Down when waiting pre-HIGH or perch-shift)
         move_btn = pilot.comfort_center_step(m)
         if move_btn:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
@@ -2655,12 +2659,12 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             pilot.move_hold(move_btn, min(12, max(6, dist // 2)))
         else:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-            want_dir = _dir_toward(lx, ly, m["mx"], m["my"])
+            want_dir = "Down" if (wait_for_perch_shift or (not high_seen and m["ride"] == 3)) else _dir_toward(lx, ly, m["mx"], m["my"])
             if (ctx.s.last["dir"] & 0x06) != BUTTON_TO_DIR[want_dir]:
                 pilot.face_dir(want_dir, hold=4)
-            if tick % 10 == 0 and m["ride"] != 0:
-                sh_btn = "Left" if ((tick // 10) % 2 == 0) else "Right"
-                pilot.move_hold(sh_btn, 6)
+            if (ctx._cur_idle_stall >= 48 or tick % 8 == 0) and m["ride"] != 0:
+                sh_btn = "Left" if ((tick // 8) % 2 == 0) else "Right"
+                pilot.move_hold(sh_btn, 8)
             else:
                 ctx.step("", 8, step_size=2)
 
@@ -2721,7 +2725,10 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
                 if seen_act4_finale and not mother_finale_snapped and 48 <= blow_t <= 92:
                     ctx.milestone("boss_mother_finale_burst", "Mother 3-beat Action-4 finale strobe and explosions")
                     mother_finale_snapped = True
-                ctx.step("", 2, step_size=2)
+                if blow_t <= 10:
+                    ctx.step("", 1, step_size=1, force_telemetry=True)
+                else:
+                    ctx.step("", 2, step_size=2)
                 continue
 
         rphase = ctx.s.r8(ADDR_RING_PHASE)
@@ -2781,8 +2788,8 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
                     ctx.step(_diag_toward(lx, ly, ax, ay, diag_thresh=4), 4, step_size=2)
                     continue
 
-        # Step 1f with force_telemetry while Sheet $55 uploads ($0412 < $10 after Crystals bit 7 sets)
-        if (crystals_7a & 0x80) != 0 and rphase <= 1 and upload_done_frames < 24:
+        # Step 1f with force_telemetry while Sheet $55 uploads ($0412 < $10 after Mother finale / Crystals bit 7 sets)
+        if ((crystals_7a & 0x80) != 0 or vram_0412 < 0x10) and rphase <= 1 and upload_done_frames < 24:
             if vram_0412 >= 0x10:
                 upload_done_frames += 1
             ctx.step("", 1, step_size=1, force_telemetry=True)
