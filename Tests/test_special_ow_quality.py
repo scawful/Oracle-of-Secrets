@@ -249,9 +249,9 @@ namespace off
     return _assemble(tmp_dir, "quality", buf, asm_src)
 
 
-def _build_semantic_perf_harness(tmp_dir: Path) -> tuple[bytes, dict[str, int]]:
+def _build_semantic_perf_harness(tmp_dir: Path, *, terrace: bool = False) -> tuple[bytes, dict[str, int]]:
     """Compile real Overworld/special_overworld_semantic.asm with 1024-slot Record 413
-    matching the real ROM profile (rows only on $87 and $90; 0 rows on $A0/$99)."""
+    with sparse pages $87/$90 and optional dense terrace pages $B2/$BA."""
     buf = bytearray(0x600000)
 
     def put_u16(snes: int, val: int) -> None:
@@ -280,6 +280,15 @@ def _build_semantic_perf_harness(tmp_dir: Path) -> tuple[bytes, dict[str, int]]:
         put_u16(base + 8, 0x66D0 + i)
         put_u16(base + 10, 0x66E0 + i)
         row_idx += 1
+    if terrace:
+        for page in (0xB2, 0xBA):
+            for tile in range(0x800, 0x8FF):
+                base = 0x519000 + row_idx * 12
+                put_u16(base, page)
+                put_u16(base + 2, tile)
+                for quadrant in range(4):
+                    put_u16(base + 4 + quadrant * 2, (page << 8) + (tile - 0x800) * 4 + quadrant)
+                row_idx += 1
     while row_idx < 1024:
         base = 0x519000 + row_idx * 12
         for k in range(6):
@@ -619,6 +628,24 @@ class SpecialOverworldQualityTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # 5. Semantic Collision Fast-Path Correctness & CPU Performance Benchmark
     # ------------------------------------------------------------------
+
+    def test_terrace_quadrants_use_bounded_direct_lookup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rom, labels = _build_semantic_perf_harness(Path(tmp), terrace=True)
+        f = Fixture(self.lib, rom, labels)
+        lookup = labels["Oracle_Lyra_SemanticSourceWord"]
+        for page in (0xB2, 0xBA):
+            for tile in (0x7FF, 0x800, 0x87F, 0x8FE, 0x8FF):
+                for quadrant in range(4):
+                    y = tile * 8 + quadrant * 2
+                    f.cpu.d = True
+                    steps = _run_call(f, lookup, a=0x1234, x=page, y=y, db=0x27,
+                                      m16=True, x16=True, carry=True)
+                    expected = (page << 8) + (tile - 0x800) * 4 + quadrant
+                    self.assertEqual(f.cpu.a, expected if 0x800 <= tile < 0x8FF else 0x1234)
+                    self.assertEqual((f.cpu.x, f.cpu.y, f.cpu.db, f.cpu.d, f.cpu.c),
+                                     (page, y, 0x27, True, True))
+                    self.assertLess(steps, 40, (page, tile, quadrant))
 
     def test_semantic_collision_fast_path_correctness_and_perf(self) -> None:
         coll = self.s_labels["Oracle_Lyra_SemanticCollisionWord"]
