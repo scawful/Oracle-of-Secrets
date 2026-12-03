@@ -15195,7 +15195,7 @@
     {
       "id": "s2_shrine_power",
       "category": "dungeon_kits",
-      "label": "S2 Shrine of Power \u2014 MC Volcanic Crimson Walls & Bronze Doors",
+      "label": "S2 Shrine of Power \u2014 Volcanic Boulders & Rounded Cavern Doors",
       "compiled_4bpp": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_yaze_4bpp.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_editable.png",
@@ -15233,10 +15233,10 @@
             4163,
             4231,
             5356,
-            6513,
-            9750,
-            12986,
-            18205,
+            7538,
+            9751,
+            14012,
+            22431,
             0,
             0,
             0,
@@ -15265,7 +15265,7 @@
             0
           ]
         },
-        "label": "S2 Shrine of Power \u2014 MC Volcanic Crimson Walls & Bronze Doors",
+        "label": "S2 Shrine of Power \u2014 Volcanic Boulders & Rounded Cavern Doors",
         "editable_palette": false
       },
       "tile_layout": {

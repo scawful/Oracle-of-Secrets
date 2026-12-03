@@ -49,7 +49,7 @@
 ; lw_ranch_timber (W3_0xA1) [routed]: Wing 3 Ranch Interiors ($A1, rooms 101/108): sync_streams sharing $A0 Slots 1/2/3 (0 B ROM) + golden barn palette.
 ; s1_shrine_wisdom (S1W) [routed]: S1 Shrine of Wisdom — MC Deepwood Emerald-Slate 4-Tile Temple Walls & Doors
 ; s3_courage (S3) [routed]: S3 Shrine of Courage 4-tile md03 Deepwood Shrine emerald-limestone kit + un-clipped DFR1 doors (Bank $70).
-; shrine_power_lava (SPL1) [routed]: S2 Shrine of Power — MC Volcanic Crimson 4-Tile Walls, Bronze Doors & Molten $5D Lava
+; shrine_power_lava (SPL1) [routed]: S2 Shrine of Power — MinishCave2 Volcanic Boulders, Rounded Cavern Doors & Molten $5D Lava
 ; triforce_sanctuary (TRIF) [routed]: Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls and Passage_W; 010 S keeps the native fancy exit.
 ; zora_dark_v10 (D4A) [routed]: D4 Zora Temple — MC Cascade Jade 4-Tile Walls, Teal-Stone Doors & Grand Exit
 ; zora_jabu_chambers (ZORA_J) [routed]: Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors; 0x130 Cave Exit keeps native mouth art.
@@ -1179,9 +1179,9 @@ WallSel_ExpandedPal_s3_courage:
   dw read2($1BDD7C), read2($1BDD7E), read2($1BDD80), read2($1BDD82), read2($1BDD84), read2($1BDD86)
 assert read2($1BEC63) == $0870, "kit shrine_power_lava expanded palette source $18 offset moved"
 WallSel_ExpandedPal_shrine_power_lava:
-  dw $1043, $1087, $14EC, $1971, $2616, $32BA
-  dw $471D, read2($1BDFB2), $1043, $1087, $14EC, $1971
-  dw $2616, $32BA, $471D, read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
+  dw $1043, $1087, $14EC, $1D72, $2617, $36BC
+  dw $579F, read2($1BDFB2), $1043, $1087, $14EC, $1D72
+  dw $2617, $36BC, $579F, read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
   dw read2($1BDFC8), read2($1BDFCA), read2($1BDFCC), read2($1BDFCE), read2($1BDFD0), $0C43
   dw $1066, $1489, $18CC, $2110, $2D74, $3DF8
   dw read2($1BDFE0), read2($1BDFE2), read2($1BDFE4), read2($1BDFE6), read2($1BDFE8), read2($1BDFEA)
@@ -1721,28 +1721,28 @@ WallSel_KitRemap_dragon_ship_timber_slot3:  ; dragon_ship_timber slot 3
   incbin "Dungeons/Data/kits/dragon_ship_timber.slot3.lz2"
 assert pc() <= $71D600, "bank $71 slice 1 kit streams exceeded $71C000-$71D5FF"
 org $72C000
-WallSel_KitRemap_s1_shrine_wisdom_slot0:  ; s1_shrine_wisdom slot 0
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot0.lz2"
-WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
-  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
-assert pc() <= $72C800, "bank $72 slice 0 kit streams exceeded $72C000-$72C7FF"
-org $72CC80
-WallSel_KitRemap_s1_shrine_wisdom_slot1:  ; s1_shrine_wisdom slot 1
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot1.lz2"
-WallSel_KitRemap_s1_shrine_wisdom_slot3:  ; s1_shrine_wisdom slot 3
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot3.lz2"
-WallSel_KitRemap_s1_shrine_wisdom_slot5:  ; s1_shrine_wisdom slot 5
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot5.lz2"
 WallSel_KitRemap_s1_shrine_wisdom_slot6:  ; s1_shrine_wisdom slot 6
   incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot6.lz2"
 WallSel_KitRemap_shrine_power_lava_slot1:  ; shrine_power_lava slot 1
   incbin "Dungeons/Data/kits/shrine_power_lava.slot1.lz2"
+assert pc() <= $72C800, "bank $72 slice 0 kit streams exceeded $72C000-$72C7FF"
+org $72CC80
+WallSel_KitRemap_s1_shrine_wisdom_slot0:  ; s1_shrine_wisdom slot 0
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot0.lz2"
+WallSel_KitRemap_s1_shrine_wisdom_slot3:  ; s1_shrine_wisdom slot 3
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot3.lz2"
+WallSel_KitRemap_s1_shrine_wisdom_slot5:  ; s1_shrine_wisdom slot 5
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot5.lz2"
 WallSel_KitRemap_shrine_power_lava_slot3:  ; shrine_power_lava slot 3
   incbin "Dungeons/Data/kits/shrine_power_lava.slot3.lz2"
-assert pc() <= $72E600, "bank $72 slice 1 kit streams exceeded $72CC80-$72E5FF"
-org $649900
 WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
   incbin "Dungeons/Data/kits/shrine_power_lava.slot5.lz2"
+assert pc() <= $72E600, "bank $72 slice 1 kit streams exceeded $72CC80-$72E5FF"
+org $649900
+WallSel_KitRemap_s1_shrine_wisdom_slot1:  ; s1_shrine_wisdom slot 1
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot1.lz2"
+WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
+  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $64A000, "bank $72 slice 2 kit streams exceeded $649900-$649FFF"
 org $74DD00
 WallSel_KitRemap_d1_grotto_v6_slot0:  ; d1_grotto_v6 slot 0

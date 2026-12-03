@@ -554,7 +554,7 @@ if !EstateDoor_UseDfr1 == 1
   ; sync_style, 6x4 south-face stamp. Only built kits whose south cave exit
   ; reads as a rock mouth opt in; caves keep the native lit mouth.
   EstateDoor_CaveExitStamps:
-    db $8B : dl S2PowerArt_CaveExit_S
+    ; Shrine of Power uses the native illuminated cave mouth.
     db $00
 endif
 

@@ -36,6 +36,7 @@ import hashlib
 import json
 import struct
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -1836,21 +1837,31 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                         )
                     slice_bins[pinned].append((order, label, rel_path, comment))
                     slice_used[pinned] += sz
-                for order, label, rel_path, comment, pinned in indexed_items:
-                    if pinned is not None:
-                        continue
-                    sz = _stream_size(rel_path)
-                    placed = False
-                    for idx, (s_org, s_end) in enumerate(slices):
-                        if slice_used[idx] + sz <= s_end - s_org:
-                            slice_bins[idx].append((order, label, rel_path, comment))
-                            slice_used[idx] += sz
-                            placed = True
-                            break
-                    if not placed:
-                        raise SystemExit(
-                            f"bank ${sb:02X} stream {label} ({sz} B) exceeds all allocated slices"
-                        )
+                # Keep the first-fit layout when it fits. If a later whole sheet
+                # cannot fit, retry earlier choices within the same reserved slices.
+                movable = [item for item in indexed_items if item[-1] is None]
+                sizes = [_stream_size(item[2]) for item in movable]
+
+                @lru_cache(maxsize=None)
+                def place(index, remaining):
+                    if index == len(sizes):
+                        return ()
+                    size = sizes[index]
+                    for slot, space in enumerate(remaining):
+                        if size <= space:
+                            after = list(remaining)
+                            after[slot] -= size
+                            tail = place(index + 1, tuple(after))
+                            if tail is not None:
+                                return (slot,) + tail
+                    return None
+
+                capacity = tuple(end - start - used for (start, end), used in zip(slices, slice_used))
+                placement = place(0, capacity)
+                if placement is None:
+                    raise SystemExit(f"bank ${sb:02X} kit streams exceed all allocated slices")
+                for item, slot in zip(movable, placement):
+                    slice_bins[slot].append(item[:4])
                 for idx, ((s_org, s_end), bin_items) in enumerate(zip(slices, slice_bins)):
                     if not bin_items:
                         continue
