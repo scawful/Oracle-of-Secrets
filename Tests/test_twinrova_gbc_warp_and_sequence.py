@@ -400,6 +400,30 @@ class TwinrovaGbcWarpAndSequenceTest(unittest.TestCase):
                 self.assertEqual(h.get(0x0B6B) & 2, 2)
                 self.assertEqual(h.get(h.addr("Twinrova_PrismCool")), 180)
 
+    def test_heart_drop_at_south_wall(self):
+        # Enter at the native $CE-only tail with the allocated heart in Y.
+        # Source Y is the dying sprite's ground position before the +16 offset.
+        cases = (
+            (0x00AC, 0x1935, 0x15CF, 0x1978, 0x1588),  # stranded (309,479)
+            (0x00AC, 0x1943, 0x15B9, 0x1943, 0x15C9),  # reachable (323,457)
+            (0x00AC, 0x1935, 0x15C7, 0x1935, 0x15D7),  # last row before wall
+            (0x00AC, 0x1935, 0x15C8, 0x1978, 0x1588),  # first pixel in wall
+            (0x01AC, 0x1935, 0x15F8, 0x1935, 0x1608),  # room guard + carry
+        )
+        for room, x, y, expected_x, expected_y in cases:
+            with self.subTest(room=room, x=x, y=y):
+                h = self._harness(db=0x09)
+                slot = 10
+                h.put16(0xA0, room)
+                h.put16(0x02, y)
+                h.put(0x0D10 + slot, x & 0xFF)
+                h.put(0x0D30 + slot, x >> 8)
+                h.call_jsr(0x09EE86, x=3, y=slot, db=0x09)
+                actual_x = h.get(0x0D10 + slot) | h.get(0x0D30 + slot) << 8
+                actual_y = h.get(0x0D00 + slot) | h.get(0x0D20 + slot) << 8
+                self.assertEqual((actual_x, actual_y), (expected_x, expected_y))
+                self.assertEqual((h.cpu.x, h.cpu.y), (3, slot))
+
     def test_dual_witch_mirage_and_prism_sequence(self):
         h = self._harness(db=0x32)
         self._stub_common_engine(h)

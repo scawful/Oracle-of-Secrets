@@ -653,6 +653,7 @@ GlaciaLibrary_CheckMantleLamp:
   RTL
 
 incsrc "Sprites/Bosses/twinrova_prism_death.asm"
+incsrc "Sprites/Bosses/twinrova_heart_drop.asm"
 
 ; A file that orgs into a vanilla bank must pushpc/pullpc, or the next incsrc
 ; lands on vanilla code (fortune_teller.asm put ranch_girl/cloud_bridge on the
