@@ -13,6 +13,15 @@ older nonzero-only tools do not satisfy this contract.
 
 ## Current provenance
 
+The December 3 Snowpeak repair adds 259 floor and slope cells in the Old Man’s
+hallway (`$E5`). The other 41 rooms retain their previous collision maps.
+
+- source: 42 rooms, 5,593 explicit tiles
+- source SHA-256: `ee1c5df5cb56070c286a84fcef6c66538e468233d089405972e5b2855cc195a6`
+- matching editable ROM SHA-256: `bffc2a7dd97ac9f0280aaa1578c82568112b17a56c977130f26208667ef0ae12`
+
+## Earlier revisions
+
 The 2026-11-24 Batch 1 consolidation adds D7 Dragon Ship Room `$C4` stepped-hold
 timber-rail custom collision (16 cells: `$B0`/`$B6` along `[3484..3499]`) over
 the paired 2026-11-24 live project ROM base (`c3a3de2f` / `8a61f996`, `22 rooms, 3,526 tiles`
