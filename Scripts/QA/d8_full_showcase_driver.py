@@ -312,13 +312,76 @@ def match_sky_beam_impact(
     return False
 
 
+def is_high_mother_hit(phase: str, owner: int, stance: int | None) -> bool:
+    return phase == "boss_aggro_mother" and owner == 0 and stance == 1
+
+
+def measure_sky_beam_flashes(video: Path, events: list[dict], rows: list[dict]) -> None:
+    """Verify each hit against the owner's rendered body during its flash timer."""
+    from PIL import Image
+
+    # Two non-white colors from each body's ASM flash ramp, in native RGB.
+    # Requiring both inside the body excludes the white bolt, clouds and HUD.
+    colors = (((255, 255, 214), (255, 255, 239)),   # Manta_FlashPal $6BFF, $77FF
+              ((255, 255, 148), (255, 206, 90)))    # D8Fx_GaleFlashPal $4BFF, $2F3F
+    by_frame = {r["video_frame"]: r for r in rows}
+    frame_bytes = 256 * 224 * 3
+    for event in events:
+        hit, owner = event["vf"], event["owner"]
+        event["flash_vf"] = None
+        row = by_frame.get(hit, {})
+        wr = row.get("wram", {})
+        if "manta_stance" in wr:
+            event["stance"] = wr["manta_stance"]
+        timer = wr.get(f"manta_flash{owner}", 0)
+        if owner not in (0, 1) or not timer or wr.get(f"manta_pm{owner}") != 0:
+            continue
+        # One flash timer, advanced by gameplay frames. Scan past the first
+        # strobe cycle to allow for lag and sparse telemetry.
+        count = min(timer + 1, 21)
+        raw = subprocess.run([
+            "ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-vf",
+            f"trim=start_frame={hit}:end_frame={hit + count},scale=256:224:flags=neighbor",
+            "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
+        ], check=True, stdout=subprocess.PIPE).stdout
+        prefix = "m" if owner == 0 else "g"
+        for offset in range(len(raw) // frame_bytes):
+            vf = hit + offset
+            sample = by_frame.get(vf)
+            if sample is None:
+                continue
+            w = sample["wram"]
+            if (sample["phase"] != event["phase"] or not w.get(f"manta_flash{owner}")
+                    or w.get(f"manta_pm{owner}") != 0):
+                break
+            x = w[f"manta_{prefix}x"] - w["cam_x"]
+            y = w[f"manta_{prefix}y"] - w["cam_y"]
+            frame = Image.frombytes("RGB", (256, 224), raw[offset * frame_bytes:(offset + 1) * frame_bytes])
+            # Both Manta coordinates track the body centre. Sample the torso.
+            crop = frame.crop((x - 16, y - 20, x + 16, y + 4))
+            histogram = {color: n for n, color in crop.getcolors(32 * 24)}
+            if all(histogram.get(color, 0) >= 4 for color in colors[owner]):
+                event["flash_vf"] = vf
+                break
+
+
 def select_r6b_skybeam_hit_panels(v6_audit: dict[str, Any]) -> list[tuple[str, int]]:
     """Select (label, vf) Sky Beam hit panels only from observed impact events (never fabricate frames)."""
-    hit_vfs = v6_audit.get("sky_beam_high_mother_hit_vfs") or v6_audit.get("sky_beam_hit_vfs") or []
+    events = v6_audit.get("sky_beam_hit_events", [])
+    high_vfs = [e["vf"] for e in events
+                if is_high_mother_hit(e["phase"], e["owner"], e.get("stance"))]
+    hit_vfs = high_vfs or v6_audit.get("sky_beam_hit_vfs") or []
     if not hit_vfs:
         return []
     hit_vf = int(hit_vfs[0])
-    return [("M3: Hit State", hit_vf), ("M3: Hit Flash", hit_vf + 1)]
+    panels = [("M3: Hit State", hit_vf)]
+    for event in events:
+        if event["vf"] == hit_vf and event.get("flash_vf") is not None:
+            if event["flash_vf"] == hit_vf:
+                return [("M3: Hit State + Flash", hit_vf)]
+            panels.append(("M3: Hit Flash", event["flash_vf"]))
+            break
+    return panels
 
 
 def read_farore_sprite(session: sd_runner.SceneSession) -> dict[str, int] | None:
@@ -846,7 +909,7 @@ class ShowcaseContext:
                             if impact_now:
                                 v6["sky_beam_hit_events"].append({
                                     "vf": vf,
-                                    "art_vf": vf + 1,
+                                    "stance": m["stance"],
                                     "slot": orb["slot"],
                                     "owner": orb["owner"],
                                     "phase": self.s.phase,
@@ -854,8 +917,7 @@ class ShowcaseContext:
                                 if len(v6["sky_beam_hit_vfs"]) < 16 and vf not in v6["sky_beam_hit_vfs"]:
                                     v6["sky_beam_hit_vfs"].append(vf)
                                 if (
-                                    self.s.phase == "boss_aggro_mother"
-                                    and orb["owner"] == 0
+                                    is_high_mother_hit(self.s.phase, orb["owner"], m["stance"])
                                     and len(v6["sky_beam_high_mother_hit_vfs"]) < 16
                                     and vf not in v6["sky_beam_high_mother_hit_vfs"]
                                 ):
@@ -3577,6 +3639,7 @@ def build_r6b_review_and_skybeam_strip(
     up_vf = _pick(up_vfs, 0)
     _add("M3: Tap-A Ray", ray_vf)
     _add("M3: Overhead UP+A", (up_vf + 1) if up_vf is not None else None)
+    measure_sky_beam_flashes(video_src, v6_audit.get("sky_beam_hit_events", []), r96_rows)
     for hit_tag, hit_panel_vf in select_r6b_skybeam_hit_panels(v6_audit):
         _add(hit_tag, hit_panel_vf)
     _add("M3: Sky Restored", (ray_vf + 45) if ray_vf is not None else None)
@@ -4075,7 +4138,7 @@ def main(argv: list[str] | None = None) -> int:
             f"cpu_lag={cpu_summary.get('total_lag_frames')}, pixel_audit_passed={summary['pixel_audit_passed']}, "
             f"pixel_errors={pa_rep['summary'].get('errors')}, mean_move_hold={v6['mean_move_hold_frames']}, "
             f"max_idle_stall={v6['max_idle_stall_frames']}")
-        return 0
+        return 0 if summary["passed"] else 1
 
     finally:
         if telemetry is not None:
