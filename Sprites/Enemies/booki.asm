@@ -377,3 +377,18 @@ Sprite_Booki_Draw:
   db $0C
   db $0E
 }
+
+; Repair Shrine of Wisdom dungeon spritesets 50 ($32) and 51 ($33) without
+; mutating shared spriteset 44 ($2C), which rooms $00BA (RedBari $92) and
+; $00AA (MiniMoldorm/HardhatBeetle $92) require in Slot 0.
+;   $00:DD1F (spriteset 50 / $32 -> $00CA, $009A, $007A): $B0, $82, $95, $C9
+;   $00:DD23 (spriteset 51 / $33 -> $008A):               $B0, $82, $95, $C5
+pushpc
+  assert read4($00DD1F) == $56221E1F || read4($00DD1F) == $56220F3D, "Dungeon spriteset 50 moved"
+  assert read4($00DD23) == $00000000 || read4($00DD23) == $52220F3D, "Dungeon spriteset 51 already allocated"
+  org $00DD1F
+    db $3D, $0F, $22, $56
+    db $3D, $0F, $22, $52
+  assert pc() == $00DD27, "Dungeon spriteset 50-51 block size mismatch"
+pullpc
+
