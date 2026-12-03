@@ -295,6 +295,12 @@
    "name": "lw_fortune_teller_timber",
    "words": "lw_fortune_smith_timber.words.json",
    "kit": "lw_fortune_teller_timber"
+  },
+  {
+   "id": 45,
+   "name": "glacia_estate_first_floor",
+   "words": "glacia_estate_first_floor.words.json",
+   "kit": "glacia_estate_first_floor"
   }
  ],
  "groups": [
@@ -340,14 +346,7 @@
    "kind": "room_group",
    "profile": "glacia_frozen_timber",
    "rooms": [
-    "0DB",
-    "0CB",
-    "0BB",
-    "0BC",
-    "0BD",
-    "0AD",
-    "0AC",
-    "0CC"
+    "0AC"
    ]
   },
   {
@@ -963,6 +962,20 @@
    "rooms": [
     "000",
     "010"
+   ]
+  },
+  {
+   "name": "glacia_estate_first_floor",
+   "kind": "room_group",
+   "profile": "glacia_estate_first_floor",
+   "rooms": [
+    "0DB",
+    "0CB",
+    "0BB",
+    "0BC",
+    "0BD",
+    "0AD",
+    "0CC"
    ]
   }
  ]
