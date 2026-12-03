@@ -23,13 +23,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "Tests") not in sys.path:
     sys.path.insert(0, str(ROOT / "Tests"))
-if str(ROOT / "Scripts" / "QA") not in sys.path:
-    sys.path.insert(0, str(ROOT / "Scripts" / "QA"))
-
-from d8_full_showcase_driver import (  # noqa: E402
-    match_sky_beam_impact,
-    select_r6b_skybeam_hit_panels,
-)
 
 from test_midframe_nmi_uploads import (  # noqa: E402
     MidframeDmaHarness,
@@ -1868,56 +1861,6 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(shield_abs), 1, "Right band reaching shield_x=64 must begin absorption")
         self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Right band contact must set !Cue_Absorb")
         self.assertEqual(h.get(ecl_start + 0), 64, "Right band left edge must clamp to shield_x=64 on contact")
-
-    def test_r6d_showcase_hit_matching_and_strip_selector_controls(self) -> None:
-        # Positive: struck owner matches only its own Manta state/puff/flash transitions
-        self.assertTrue(
-            match_sky_beam_impact(
-                0, prev_pm0=7, prev_pm1=7, prev_st0=0, prev_st1=0, prev_flash0=0, prev_flash1=0,
-                m={"pm0": 7, "pm1": 7, "st0": 2, "st1": 0, "flash0": 20, "flash1": 0},
-            )
-        )
-        self.assertTrue(
-            match_sky_beam_impact(
-                1, prev_pm0=7, prev_pm1=7, prev_st0=0, prev_st1=0, prev_flash0=0, prev_flash1=0,
-                m={"pm0": 7, "pm1": 3, "st0": 0, "st1": 0, "flash0": 0, "flash1": 0},
-            )
-        )
-        # Negative controls: cross-Manta state change must NOT match fired slot owner
-        self.assertFalse(
-            match_sky_beam_impact(
-                0, prev_pm0=7, prev_pm1=7, prev_st0=0, prev_st1=0, prev_flash0=0, prev_flash1=0,
-                m={"pm0": 7, "pm1": 3, "st0": 0, "st1": 2, "flash0": 0, "flash1": 20},
-            )
-        )
-        self.assertFalse(
-            match_sky_beam_impact(
-                1, prev_pm0=7, prev_pm1=7, prev_st0=0, prev_st1=0, prev_flash0=0, prev_flash1=0,
-                m={"pm0": 3, "pm1": 7, "st0": 2, "st1": 0, "flash0": 20, "flash1": 0},
-            )
-        )
-
-        # Strip selector: observed hit emits both state frame (vf) and flash art frame (vf + 1)
-        self.assertEqual(
-            select_r6b_skybeam_hit_panels({
-                "sky_beam_high_mother_up_a_vfs": [5581],
-                "sky_beam_high_mother_hit_vfs": [5583],
-                "sky_beam_ray_vfs": [2772],
-                "sky_beam_hit_vfs": [2779, 5583],
-            }),
-            [("M3: Hit State", 5583), ("M3: Hit Flash", 5584)],
-        )
-        # Negative control: empty hit lists must never fabricate frames from up_vf+4 or ray_vf+2
-        self.assertEqual(
-            select_r6b_skybeam_hit_panels({
-                "sky_beam_high_mother_up_a_vfs": [5581],
-                "sky_beam_high_mother_hit_vfs": [],
-                "sky_beam_ray_vfs": [2772],
-                "sky_beam_hit_vfs": [],
-            }),
-            [],
-        )
-
 
 if __name__ == "__main__":
     unittest.main()

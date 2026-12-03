@@ -362,7 +362,7 @@ Manta_EclipseCore:
     LDA.b #$00 : TAY : JSL BossFx_ColumnMode_Long|$800000 ; solid 2px warning line
     LDA.b #$FF : JSR Manta_BandSpan      ; a band's tell line crosses the screen
     LDA.b #$01 : STA.b $06
-    JSR Manta_LightArmedCue
+    JSR Manta_LightArmedCue              ; full-screen tell already reaches the shield
     LDY.b #$01
     BRL Manta_LightPlace
   .beam
@@ -391,8 +391,11 @@ Manta_EclipseCore:
   CMP.b #10 : BCC + : LDA.b #10 : +
   STA.b $06
   PHA
+  ; The glint and damage/absorb logic see the same beam tip this tick.
+  JSR Manta_LightReachedLink : BCC .cut_held
   JSR Manta_LightArmedCue
   JSR Manta_LightHit
+  .cut_held
   JSR Manta_LightCutHeld
   ; Set translucent-edge column/band mode + advance descending sunlight pulse (+12 px/f)
   LDA.l Manta_EclTmr : CMP.b #!Ecl_Beam : BNE +
@@ -645,7 +648,6 @@ Manta_LightReachedLink:
 ; it: !Cue_Armed (the glint at his shield) and a soft tick once per cast. M=8.
 Manta_LightArmedCue:
 {
-  JSR Manta_LightReachedLink : BCC .out
   REP #$20
   JSR Manta_LightAxisDelta
   CMP.w #24
@@ -665,7 +667,6 @@ Manta_LightArmedCue:
 Manta_LightHit:
 {
   JSR Manta_LinkOnGround : BCS + : RTS : +
-  JSR Manta_LightReachedLink : BCS + : RTS : +
   LDA.b $06 : CLC : ADC.b #!Manta_Slack : STA.b $00 : STZ.b $01
   REP #$20
   JSR Manta_LightAxisDelta
