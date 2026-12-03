@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tests"))
@@ -248,6 +249,24 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
     image[_snes_to_pc(0x01A563):_snes_to_pc(0x01A569)] = bytes([0xA9, 0x04, 0x00, 0x20, 0x80, 0x8D])
     image[_snes_to_pc(0x01A583)] = 0x60
 
+    # Vanilla hook signatures and editable-base sheet IDs checked by the included wall kits.
+    for address, signature in (
+        (0x01AA42, "a2 f6 26 a9 0a 00 4c ed 97"),
+        (0x01852C, "a8 11 c8 11 e8 11 08 12"),
+        (0x018540, "68 12 88 12"),
+        (0x018464, "78 11 90 11"),
+        (0x01A65F, "c6 0e d0 d8 60"),
+        (0x01A796, "c6 0e d0 d4 a5 08"),
+        (0x01A5B1, "a9 04 00 20 80 8d"),
+        (0x01A5D1, "60"),
+        (0x0193FF, "a5 b2 85 0e"),
+        (0x00E0B3, "61"),
+        (0x00DDB5, "24"),
+    ):
+        expected = bytes.fromhex(signature)
+        start = _snes_to_pc(address)
+        image[start:start + len(expected)] = expected
+
     rom_path = folder / "d4_wallsel_fixture.sfc"
     rom_path.write_bytes(image)
 
@@ -265,6 +284,8 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
         "Oracle_EonOwl_ArrivalSheet: RTL\n"
         "Oracle_AbyssGbc_SprTail: LDA.b $02 : PLD : REP #$10 : PLX : PLP : RTL\n"
         "Oracle_RoomState_TestRoom_Long: CLC : RTL\n"
+        "Dodongo_LoadLavaPalette: RTL\n"
+        "SourceGlobalSheet_E6_w3 = $44A000\n"
         "org $02811E : db $5D, $5D, $5D, $5D, $5D, $5D, $5D, $5F\n"
         "namespace Oracle\n"
         f'incsrc "{(ROOT / "Dungeons" / "wall_profile_selector.asm").as_posix()}"\n'
@@ -315,6 +336,14 @@ class D4ZoraDarkWallsTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+
+    def test_solid_carpet_is_rejected_during_generation(self) -> None:
+        kits = gw.load_kits()
+        zora = next(kit for kit in kits if kit["kit"] == "zora_dark_v10")
+        zora["_types"][0x06C] = 0x01
+        with patch.object(gw, "load_kits", return_value=kits):
+            with self.assertRaisesRegex(SystemExit, "carpet edges must be walkable"):
+                gw.render()
 
     def test_profile_kit_partition_and_disjoint_resources(self) -> None:
         cfg = json.loads((PROFILES_DIR / "wall_profiles.json").read_text(encoding="utf-8"))
@@ -457,6 +486,7 @@ class D4ZoraDarkCompiledCpuTests(unittest.TestCase):
                 for ch in range(0x00, 0x180):
                     f.ram[0xFE00 + ch] = 0x77
                 _run_call(f, "WallSel_LoadTileAttr", m8=True, x8=True)
+                self.assertEqual(f.ram[0xFE6C], 0, f"room ${room:03X} carpet must be walkable")
                 untouched = min(set(range(0xC0, 0x100)) - set(self.tile_types))
                 self.assertEqual(f.ram[0xFE00 + untouched], 0xAA, f"room ${room:03X} untouched tile ${untouched:03X} changed")
                 for ch, expected_tt in self.tile_types.items():
