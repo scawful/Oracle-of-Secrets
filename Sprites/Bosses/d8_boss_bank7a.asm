@@ -1116,11 +1116,6 @@ D8B7A_NegAB:
   LDA.b $0A : EOR.b #$FF : INC A : STA.b $0A
   LDA.b $0B : EOR.b #$FF : INC A : STA.b $0B
   RTS
-D8B7A_EmitRadial4Diag16:
-  LDA.b $0F : STA.b $0A : LSR A : STA.b $0B
-  JSR D8B7A_EmitPair16
-  LDA.b $0A : EOR.b #$FF : INC A : STA.b $0A
-  JMP D8B7A_EmitPair16
 
 ; Bare non-staggered Manta diagonal face-open glints (Region A, prio 2).
 ; Emits 2 pulsing diagonal !MTile_ShieldSpark ($9F) glints around each bare,
@@ -1235,7 +1230,9 @@ D8Fx_DrawR6CombatFx_Bank7A_Long:
     JSR D8B7A_EmitWorld16
 
   .chk_break
-  ; 2. Shield-break radial shatter (D8Fx_BreakTmr 16 -> 1)
+  ; 2. Shield-break radial shatter (D8Fx_BreakTmr 16 -> 1, <= 6 slivers total to keep <= 34/line):
+  ;    - Phase 1 (BreakTmr >= 9): 1x16x16 !MTile_StrikeFlash + 2x16x16 !MTile_PuffB (+r,-r/2 & -r,+r/2)
+  ;    - Phase 2 (BreakTmr <  9): 2x16x16 !MTile_PuffB + 2x8x8 !MTile_ShieldSpark (+r/2,+r/2 & -r/2,-r/2)
   LDA.l D8Fx_BreakTmr : BEQ .chk_hi_pad
     STA.b $0E
     REP #$20
@@ -1250,10 +1247,17 @@ D8Fx_DrawR6CombatFx_Bank7A_Long:
       JSR D8B7A_EmitWorld16
     .break_wisps
     LDA.b #17 : SEC : SBC.b $0E : ASL A : STA.b $0F ; r = 2..32 px
+    STA.b $0A
+    LSR A : EOR.b #$FF : INC A : STA.b $0B            ; -(r >> 1)
     LDA.b #!MTile_PuffB : STA.b $08
     LDA.b $0E : CMP.b #13 : BCC + : LDA.b #!MProp_Solar : BRA ++ : + : LDA.b #!MProp_Gale : ++
     STA.b $0C
-    JSR D8B7A_EmitRadial4Diag16
+    JSR D8B7A_EmitPair16
+    LDA.b $0E : CMP.b #$09 : BCS .chk_hi_pad
+      LDA.b $0F : LSR A : STA.b $0A : STA.b $0B       ; opposite diagonal (+r/2,+r/2 & -r/2,-r/2)
+      LDA.b #!MTile_ShieldSpark : STA.b $08
+      LDA.b #!MProp_Solar : STA.b $0C
+      JSR D8B7A_EmitPair8
 
   .chk_hi_pad
   ; 3 & 4 defer to Bank $75's BankSlide draw when BankSlide != 0
