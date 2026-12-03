@@ -306,6 +306,16 @@ D3Prison_AllowMinishOrMooshTile:
 {
   CMP.w #$0005 : BEQ .allow
   CMP.w #$0007 : BNE .block
+if read2($1BBB71) == $069A ; Saved Shrine beach entrance.
+  LDA.b $1B : AND.w #$00FF : BNE .check_prison
+  LDA.b $8A : AND.w #$00FF : CMP.w #$0091 : BNE .allow
+  LDA.b $22 : CMP.w #$0258 : BCC .allow
+              CMP.w #$0290 : BCS .allow
+  LDA.b $20 : CMP.w #$04B4 : BCC .allow
+              CMP.w #$04E0 : BCC .block
+  BRA .allow
+  .check_prison
+endif
   JSL D3Prison_IsTinyPrisonGap : BCS .block
   .allow
   SEC : RTL

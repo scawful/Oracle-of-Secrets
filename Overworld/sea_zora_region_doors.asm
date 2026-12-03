@@ -5,6 +5,25 @@
 ;        carry set, A=0 = enter: Y = registered cell, caller JMPs FindEntrance.
 SeaZoraRegion_DoorCell:
 {
+if read2($1BBB71) == $069A ; Saved entrance $81, overworld map-position row 128.
+  ; The player approaches from the sand. Measure the foot center rather than
+  ; using the neighboring tile8 doorway pair; enter only on the drawn treads.
+  LDA.w $040A : CMP.w #$0091 : BNE .other_areas
+  ; Only intercept the three entrance-probe columns and rows around the mosaic.
+  CPY.w #$0618 : BCC .not_ours
+  CPY.w #$071E : BCS .not_ours
+  TYA : AND.w #$007F : CMP.w #$0018 : BCC .not_ours
+                        CMP.w #$001E : BCS .not_ours
+  LDA.b $22 : CMP.w #$02C8 : BCC .outside_treads
+              CMP.w #$02D8 : BCS .outside_treads
+  LDA.b $20 : CMP.w #$04BE : BCC .outside_treads
+              CMP.w #$04CD : BCS .outside_treads
+  LDY.w #$069A : BRA .enter
+  .outside_treads
+  ; An unregistered, out-of-map cell takes FindEntrance's ordinary no-match return.
+  LDY.w #$7FFE : BRA .enter
+  .other_areas
+endif
   ; Sea Zora temple gate (OW $90, Ent $88 -> room $0145, cell $031E): key on
   ; the cell so it does not depend on ValidDoorTypesExpanded. A Link cell one
   ; tile right of the gate resolves to the registered cell.

@@ -100,6 +100,24 @@ SpecialOverworldGraphicsNormalLoad:
   TXA : CLC : ADC.w #!GfxRT_NormalRecordSize : TAX
   DEY : BNE .next
 .invalidate
+  ; Room $CA returns with the native animation counter between uploads. Seed
+  ; the beach's full animation window during this already blanked DMA pass.
+  LDA.l $7E008A : CMP.w #$0091 : BNE .mark_cache
+  LDX.w #(($91-!SPECIAL_OVERWORLD_RESIDENT_FIRST)*11)
+  LDA.l !LYRA_CURRENT_RESIDENT_ANIMATION_DIRECTORY+9, X
+  CMP.w #$0400 : BNE .mark_cache
+  STA.l $004305
+  LDA.l !LYRA_CURRENT_RESIDENT_ANIMATION_DIRECTORY, X : STA.l $004302
+  LDA.w #$1801 : STA.l $004300
+  SEP #$20
+  LDA.l !LYRA_CURRENT_RESIDENT_ANIMATION_DIRECTORY+2, X : STA.l $004304
+  LDA.b #$80 : STA.l $002115
+  REP #$20
+  LDA.w #$3C00 : STA.l $002116
+  SEP #$20
+  LDA.b #$01 : STA.l $00420B
+  REP #$20
+.mark_cache
   JSR SpecialGraphicsMarkCache
 .done
   REP #$30 : PLY : PLX : PLA : PLP

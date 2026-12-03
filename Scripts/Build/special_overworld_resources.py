@@ -681,6 +681,43 @@ def _page_source_attributes(source, value, assets, areas, authenticated):
     return result
 
 
+def _apply_shrine_coast_art(areas, graphics_root, page_definitions):
+    # These page-local definitions distinguish the adopted coast from earlier
+    # projects that use the same physical pages and global tile IDs.
+    if (graphics_root is None or tuple(page_definitions.get((0x91, 0x7BE), ())) != (6, 6, 6, 29)
+            or tuple(page_definitions.get((0x91, 0x7AE), ())) != (75,) * 4):
+        return
+    directory = graphics_root / 'Data/graphics/sea_zora_domain/buildings'
+    for area in areas:
+        parent = area['parent_map_id']
+        if parent not in (0x91, 0x99):
+            continue
+        basename = 'wisdom-shore' if parent == 0x91 else 'coast-99'
+        art = json.loads((directory / (basename + '.json')).read_text())
+        patterns = (directory / (basename + '.4bpp')).read_bytes()
+        if parent == 0x99:
+            prefix = bytes.fromhex(area['static_chr']['payload_hex'])
+            _require(_sha(prefix) == art['prefix_sha256'] and area['palette']['words'] == art['palette_before'],
+                     'Coast 99 base terrain or palette changed. Recompose the ferry shore.')
+            patterns = prefix + patterns
+        for entry in area['remaps']:
+            key, quadrant = str(entry['tile16_id']), entry['quadrant']
+            if parent == 0x99 and key not in art['display_words']:
+                continue
+            _require(key in art['display_words'] and art['source_words'][key][quadrant] == entry['source_word'],
+                     f'Coast {parent:02X} needs artwork for Tile16 {entry["tile16_id"]:03X} quadrant {quadrant}')
+            entry['target_word'] = art['display_words'][key][quadrant]
+        count, partial = divmod(len(patterns), 32)
+        _require(not partial and count <= len(STATIC_SLOTS), 'Coast graphics exceed the resident tile bank')
+        palette = art['palette']
+        area.update(static_slots=list(STATIC_SLOTS[:count]), static_pattern_count=count,
+                    static_chr=_payload(patterns, tile_count=count, format='snes4bpp'),
+                    palette=dict(words=palette, **_payload(struct.pack('<128H', *palette),
+                                 format='bgr555_uint16le', hypothetical_rows=list(range(2, 8)))))
+        if parent == 0x91:
+            area.update(animation=art['animation'], animated_pattern_count=len(art['animation']['slots']))
+
+
 def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                               experimental_page_tile16=False, overlay_asset_contexts=None):
     """Reuse the retained packer with saved-ROM pages, never a terrain sidecar.
@@ -795,6 +832,7 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                           conditional_tiles=conditional_tiles, page_definitions=page_definitions,
                           overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts)
                for area in areas if area['resident_required']]
+    _apply_shrine_coast_art(planned, graphics_root, page_definitions)
     result = dict(schema=PLAN_SCHEMA, source_rom_sha256=_sha(source),
         materialized_map_count=value['materialized_map_count'],
         native_source_sha256=exported['native_source_sha256'],

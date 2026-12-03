@@ -560,8 +560,26 @@ def emit_native_resident_abi(native_plan, *, data_pc, capacity, preimage,
         bytes(page_count * NATIVE_ANIMATION_DIRECTORY_STRIDE), 'animation_directory')
     overlay_directory = (place('LyraResidentOverlayDirectory', bytes(page_count * 16),
                                'overlay_directory') if native_plan.get('overlay_pages') else None)
-    for blob in native_plan['blobs']:
-        place(blob['label'], by_label[blob['label']], blob['role'])
+    # The Shrine uses the full 1 KiB animation window. Its complete art pack
+    # needs bank-aware ordering to fit around the existing reserved ranges.
+    if any(area['parent_map_id'] == 0x91 and area['animation_byte_count'] == 0x400
+           for area in native_plan['areas']):
+        pending = sorted(native_plan['blobs'], key=lambda item: -item['byte_count'])
+        # Keep every resource inside its existing reserved bank. Fill the current
+        # interval with the largest remaining complete resource that fits.
+        while pending:
+            boundary = min(data_pc + capacity, (cursor // 0x8000 + 1) * 0x8000)
+            for first, last in exclusions:
+                if cursor < first:
+                    boundary = min(boundary, first)
+                    break
+            fit = next((i for i, item in enumerate(pending)
+                        if item['byte_count'] <= boundary - cursor), 0)
+            blob = pending.pop(fit)
+            place(blob['label'], by_label[blob['label']], blob['role'])
+    else:
+        for blob in native_plan['blobs']:
+            place(blob['label'], by_label[blob['label']], blob['role'])
     addresses = {row['label']: row['snes'] for row in placements}
     transfer_size = (end * 2 + sum(22 + len(area['static_runs']) * 15
                                   for area in native_plan['areas']))
