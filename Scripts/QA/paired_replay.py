@@ -1785,6 +1785,7 @@ def _run_single_target(
     if scenario["mode"] == "dungeon":
         from campaign_progression import read_d4_pot_item
         dungeon_items["d4_pot_item"] = read_d4_pot_item(rom_bytes)
+        dungeon_items["d4_warden_pot_item"] = read_d4_pot_item(rom_bytes, room=0x46)
 
     return {
         **dungeon_items,
