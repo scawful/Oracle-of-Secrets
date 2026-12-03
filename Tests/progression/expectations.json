@@ -906,7 +906,7 @@
         "D3",
         "S1"
       ],
-      "source": "QUEUE262 (Zora Mask acquired from Zora Princess right before D4 Zora Temple)"
+      "source": "QUEUE262 earlier-region check; see Tests/progression/d4_key_intent.json and D4Zora_ProtectorMain in Sprites/Bosses/d4_pressure_warden.asm for the Mask reward inside D4"
     },
     {
       "name": "no Fire Rod required before D5",

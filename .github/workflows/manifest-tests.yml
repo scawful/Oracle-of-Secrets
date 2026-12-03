@@ -26,6 +26,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # The PR merge commit and both parents are enough to compare with its base.
+          fetch-depth: 2
+
+      - name: Check independent review of D4 progression expectations
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 Scripts/QA/progression_intent.py --check-change "$BASE_SHA"
 
       - name: Set up Python
         uses: actions/setup-python@v5
