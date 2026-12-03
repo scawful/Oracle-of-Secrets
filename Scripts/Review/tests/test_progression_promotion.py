@@ -96,6 +96,11 @@ class ProgressionPromotionTest(unittest.TestCase):
         self.stage(surface_report(self.sha, provenance="fixture"))
         self.assert_blocked("unverified", "--skip-factory-gate")
 
+    def test_board_candidate_must_match_the_playback_or_its_build_receipt(self):
+        self.packet["subject"] = {"kind": "room", "candidate_sha256": "d" * 64}
+        self.stage(surface_report(self.sha))
+        self.assert_blocked("not bound to the board candidate")
+
     def test_replay_from_another_cartridge_keeps_draft(self):
         self.stage(surface_report("0" * 64))
         self.assert_blocked("unverified")

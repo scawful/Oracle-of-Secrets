@@ -283,6 +283,13 @@ def inspect_progression_claims(
     if lineage.get("rom_sha256_match") is not True:
         return ["progression_claims unverified: playtest ROM bytes must match playtest.rom_sha256"], []
 
+    subject = board.get("subject") or {}
+    candidate = subject.get("candidate_sha256") if isinstance(subject, dict) else None
+    if candidate and candidate != lineage["actual_rom_sha256"]:
+        if (lineage.get("receipt_base_rom_sha256") != candidate
+                or lineage.get("receipt_output_rom_sha256") != lineage["actual_rom_sha256"]):
+            return ["progression_claims unverified: replay cartridge is not bound to the board candidate"], []
+
     # Import the gameplay verifier only for boards making a progression claim.
     qa_dir = str(Path(__file__).resolve().parents[1] / "QA")
     if qa_dir not in sys.path:
