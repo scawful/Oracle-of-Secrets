@@ -151,7 +151,7 @@ endif
     LDA.l $7E001B : AND.w #$00FF : BNE .fast_world0
     PHP
     LDA.l $7E008A : AND.w #$00FF
-    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCC .fast_native
+    CMP.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : BCS + : BRL .fast_native : +
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .fast_native
     CLD : PHX : TAX
     LDA.l !LYRA_CURRENT_TABLE_parent|$800000, X : AND.w #$00FF
@@ -159,6 +159,14 @@ endif
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .fast_native_x
     SEC : SBC.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : TAX
     LDA.l Lyra_SemanticQuadNonEmpty|$800000, X : AND.w #$00FF : BEQ .fast_native_x
+if !SPECIAL_OVERWORLD_SEMANTIC_CODE_END-!SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE >= $1000
+    LDA $01,S : BIT.w #$8001 : BNE .resolve_page ; skip even the call for malformed offsets
+    JSR Lyra_SemanticSmallPageMiss : BCC .resolve_page
+    PLX : PLP
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X
+    RTL
+.resolve_page:
+endif
     PLX
     PHD : PHX : PHY
     PEA.w $0000 : PLD
@@ -202,6 +210,14 @@ Lyra_SemanticTerrainSourceWord:
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .fast_native_x
     SEC : SBC.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST : TAX
     LDA.l Lyra_SemanticQuadNonEmpty|$800000, X : AND.w #$00FF : BEQ .fast_native_x
+if !SPECIAL_OVERWORLD_SEMANTIC_CODE_END-!SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE >= $1000
+    LDA $01,S : BIT.w #$8001 : BNE .resolve_page ; skip even the call for malformed offsets
+    JSR Lyra_SemanticSmallPageMiss : BCC .resolve_page
+    PLX : PLA : PLP
+    LDA.l (!LYRA_CURRENT_MAP16_DEFINITIONS)|$800000, X
+    RTL
+.resolve_page:
+endif
     PLX
     PLA
     PHD : PHX : PHY : PHA
@@ -393,6 +409,44 @@ while !sem_p < 64
 endwhile
 
 if !SPECIAL_OVERWORLD_SEMANTIC_CODE_END-!SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE >= $1000
+if !SPECIAL_OVERWORLD_RESIDENT_ENABLED == 1
+; Both callers have pushed the original definition offset in X, then called
+; this routine. X now indexes the parent's semantic-mask table. A small
+; area's valid terrain offsets always resolve to that parent; a native ID
+; outside its authored range can therefore skip physical-page resolution.
+Lyra_SemanticSmallPageMiss:
+    PHX
+    LDA.l $7E008A : AND.w #$00FF : TAX
+    LDA.l !LYRA_CURRENT_TABLE_area_size|$800000, X : AND.w #$00FF : BEQ .small
+    PLX : CLC : RTS
+.small:
+    PLA : ASL #2 : TAX
+    LDA $03,S                       ; original Tile16*8 + quadrant*2
+    CMP.l Lyra_SemanticSmallPageBounds|$800000, X : BCC .missing
+    CMP.l (Lyra_SemanticSmallPageBounds+2)|$800000, X
+    RTS                             ; carry set at or above exclusive end
+.missing:
+    SEC : RTS
+
+Lyra_SemanticSmallPageBounds:
+!sem_cursor = 0
+!sem_bound_page = $80
+while !sem_bound_page < !SPECIAL_OVERWORLD_SEMANTIC_CAPACITY
+  !sem_bound_begin #= !sem_cursor
+  while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT && read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12)) == !sem_bound_page
+    !sem_cursor #= !sem_cursor+1
+  endwhile
+  if !sem_cursor == !sem_bound_begin
+    dw $0000, $0000
+  else
+    dw read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_bound_begin*12)+2)*8
+    dw (read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+((!sem_cursor-1)*12)+2)+1)*8
+  endif
+  !sem_bound_page #= !sem_bound_page+1
+endwhile
+
+endif
+
 ; Entry from sparse dispatch with the caller's P already on the stack.
 ; Block start indices have the same row units as the original page ranges.
 Lyra_SemanticBlockReader:

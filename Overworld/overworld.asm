@@ -348,6 +348,9 @@ Overworld_ClampScrollTarget:
 }
 
   incsrc "Overworld/door_pattern_lookup.asm"
+  if !DISABLE_MASKS == 0
+    incsrc "Overworld/minish_portal_tiles.asm"
+  endif
   assert pc() <= $6CA800, "Liftables/Bank6C overworld slice exceeded $6CA000-$6CA7FF"
 pullpc
 incsrc "Overworld/courage_island_gate.asm"
