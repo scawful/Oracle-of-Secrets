@@ -293,7 +293,7 @@ def _source_sheets(source, authenticated=None):
 
 
 def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_tiles=None,
-               page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None):
+               page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None, display_tiles=None):
     demands, references, claims = {}, [], {}
     for map_id in area['maps']:
         tiles = set(page_tiles[map_id])
@@ -308,8 +308,17 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                 words = native.effective_tile16_words(
                     definitions, page_definitions or {}, map_id if overlay is None else overlay, tile)
                 for quadrant, word in enumerate(words):
-                    references.append((map_id, overlay, tile, quadrant, word))
                     key = (map_id, source_page, word)
+                    artwork = display_tiles['tiles'].get((map_id, tile, quadrant)) if display_tiles and overlay is None else None
+                    if artwork is not None:
+                        expected, display_word, frames = artwork
+                        _require(word == expected, 'Fishing Village house collision words changed')
+                        key += (tile, quadrant)
+                        demands[key] = dict(animated=len(frames) > 1, colors=frames,
+                            color_set=frozenset(c for frame in frames for c in frame if c is not None))
+                    else:
+                        display_word = word
+                    references.append((map_id, overlay, tile, quadrant, word, display_word, key))
                     if key in demands:
                         continue
                     char, bank = word & 1023, (word >> 10) & 7
@@ -341,7 +350,8 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                         color_set=frozenset(value for frame in colors for value in frame if value is not None))
     sets = sorted({row['color_set'] for row in demands.values()},
                   key=lambda values: (-len(values), tuple(sorted(values))))
-    bins, assignment, refused = [], {}, []
+    bins = [set(row) for row in display_tiles['rows']] if display_tiles else []
+    assignment, refused = {}, []
     for colors in sets:
         choices = [(len(colors - existing), index) for index, existing in enumerate(bins)
                    if len(existing | colors) <= 15]
@@ -391,12 +401,11 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
     animated_ids = {pattern: ANIMATED_SLOTS[index] for index, pattern in enumerate(animated)}
     source_colors, reconstructed = hashlib.sha256(), hashlib.sha256()
     comparisons = 0
-    for map_id, overlay, tile, quadrant, word in references:
+    for map_id, overlay, tile, quadrant, word, display_word, key in references:
         source_page = (overlay_asset_contexts or {}).get((map_id, overlay), map_id)
-        key = (map_id, source_page, word)
         bank, patterns, pixels = encoded[key]
         char = animated_ids[patterns] if demands[key]['animated'] else static_ids[patterns[0]]
-        target_word = (word & 0xE000) | (bank << 10) | char
+        target_word = (display_word & 0xE000) | (bank << 10) | char
         row = dict(map_id=map_id, tile16_id=tile, quadrant=quadrant,
                    source_word=word, target_word=target_word)
         if overlay is None:
@@ -829,9 +838,12 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
     _require(all(0 <= tile < len(definitions) // 8
                  for values in conditional_tiles.values() for tile in values),
              'SKY_OVERLAY_TILE_INVALID')
+    from fishing_village_art import load_fish_house
+    fish_house = load_fish_house(graphics_root, source, page_definitions) if experimental_page_tile16 else {}
     planned = [_plan_area(area, tiles, assets, definitions, read_sheet,
                           conditional_tiles=conditional_tiles, page_definitions=page_definitions,
-                          overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts)
+                          overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
+                          display_tiles=fish_house if area['parent_map_id'] == 0xA0 else None)
                for area in areas if area['resident_required']]
     shrine_beach = _apply_shrine_coast_art(planned, graphics_root, page_definitions)
     result = dict(schema=PLAN_SCHEMA, source_rom_sha256=_sha(source),

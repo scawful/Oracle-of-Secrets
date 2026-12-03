@@ -37,6 +37,14 @@ endif
     CLC : RTL
   .not_gate
 
+  ; The saved entrance row selects the matching terrain revision.
+  if read2($5E800A) == $00A0 && read2($5E810A) == $0596 && read1($5E8205) == $47
+    !FishHouseLeft = $0596
+    !FishHouseRight = $0598
+  else
+    !FishHouseLeft = $08CE
+    !FishHouseRight = $08D0
+  endif
   ; Fishing village (wide $A0/$A1, parent $A0; cell = row*$80 + col*2).
   ; The $A1 hut door ($00FB/$00FC at wide x39-40 y17, cells $08CE/$08D0)
   ; enters straight through the closed door (expanded row -> Ent $47,
@@ -44,10 +52,10 @@ endif
   ; open-door draw, whose $0DA4/$0DA6 art is broken (entrance audit F4).
   ; Drop the village part once F4 lands.
   CMP.w #$00A0 : BNE .not_ours
-    CPY.w #$08D0 : BNE .hut_left
-      LDY.w #$08CE
+    CPY.w #!FishHouseRight : BNE .hut_left
+      LDY.w #!FishHouseLeft
     .hut_left
-    CPY.w #$08CE : BEQ .enter
+    CPY.w #!FishHouseLeft : BEQ .enter
   .not_ours
   CLC : RTL
 
