@@ -126,11 +126,13 @@ class InteriorsMc4TileTests(unittest.TestCase):
         # Wing 3: LW houses ($A0) strictly Slots 1+2 only, zero Slot 0/3 edits
         lw = json.loads((ROOT / "Dungeons/Data/kits/lw_houses_timber.kit.json").read_text(encoding="utf-8"))
         self.assertEqual([s["slot"] for s in lw["sheets"]], [1, 2])
-        self.assertEqual(sum((ROOT / f"Dungeons/Data/kits/lw_houses_timber.slot{s}.lz2").stat().st_size for s in (1, 2)), 2255)
+        # Both streams and the 90-word fortune-teller palette share $669C00..$66A6FF.
+        streams = [ROOT / f"Dungeons/Data/kits/lw_houses_timber.slot{s}.lz2" for s in (1, 2)]
+        self.assertLessEqual(sum(path.stat().st_size for path in streams) + 90 * 2, 0xB00)
         for ch in lw["in_place"]:
             val = int(ch, 16)
             self.assertTrue(0x040 <= val < 0x0C0, f"lw_houses_timber char {ch} outside Slots 1/2")
-        for sib in ("lw_ranch_timber", "lw_fortune_smith_timber"):
+        for sib in ("lw_ranch_timber", "lw_fortune_smith_timber", "lw_fortune_teller_timber"):
             sd = json.loads((ROOT / f"Dungeons/Data/kits/{sib}.kit.json").read_text(encoding="utf-8"))
             self.assertEqual(sd["sheets"], [])
             self.assertTrue(sd["sync_streams"])
@@ -148,6 +150,17 @@ class InteriorsMc4TileTests(unittest.TestCase):
         self.assertLessEqual(slice1_bytes, 4096)
         self.assertEqual(gor["sheets"], [])
         self.assertTrue(gor["sync_streams"])
+
+    def test_house_openings_keep_the_timber_threshold(self) -> None:
+        path = ROOT / "Dungeons/Data/mc_kits/lw_houses_timber/lw_houses_timber_door_frames.json"
+        stamps = json.loads(path.read_text())["stamps"]
+        for face, row, col, sill in (("N", 2, 2, 0x073), ("S", 0, 2, 0x073),
+                                    ("W", 2, 2, 0x074), ("E", 2, 0, 0x074)):
+            with self.subTest(face=face):
+                stamp = stamps[f"LwHouseArt_Passage_{face}"]
+                chars = [int(word[1:], 16) & 0x3FF for line in stamp[row:row + 2]
+                         for word in line[col:col + 2]]
+                self.assertCountEqual(chars, [0x072, 0x072, sill, sill])
 
     def test_door_patterns_wired_disjoint_and_selector_abyss_guard(self) -> None:
         edf = (ROOT / "Dungeons/estate_door_frames.asm").read_text(encoding="utf-8")

@@ -99,6 +99,43 @@ def _clear_throat_tiles(grid: list[list[list[list[int]]]], coords: list[tuple[in
     return out
 
 
+def finish_open_passages(
+    atlas: imc.TileAtlas,
+    donor: Image.Image,
+    ramp: list[tuple[int, int, int]],
+    passages: dict[str, list[list[str]]],
+) -> None:
+    """Paint the donor's shadow and sill over the four room-sampling cells."""
+    # Slot 1 is common to all four house styles. Pin these three donor glyphs
+    # after the original art allocation so the saved Yaze sheets stay stable.
+    north = imc.crop_patch_grid(donor, 256, 144, 2, 2, ramp)
+    west = imc.crop_patch_grid(donor, 208, 208, 2, 2, ramp)
+    glyphs = {}
+    for char, tile in [(0x072, north[0][0]), (0x073, north[1][0]), (0x074, west[0][1])]:
+        if char in atlas.allocated[1]:
+            raise ValueError(f"House threshold overlaps allocated tile ${char:03X}")
+        key, canonical, _, _ = imc.canonical_hv_tile(tile)
+        atlas.put_fixed_char(char, canonical)
+        glyphs[key] = char
+
+    # South reflects north vertically. East reflects west horizontally.
+    # Only fill floor-sample cells. Locks, shutters and stairs retain their
+    # own inserts, and unrelated furnishings keep their original tile words.
+    for face, cells, grid in [
+        ("N", (2, 2), north),
+        ("S", (0, 2), imc.crop_patch_grid(donor, 256, 144, 2, 2, ramp, vflip=True)),
+        ("W", (2, 2), west),
+        ("E", (2, 0), imc.crop_patch_grid(donor, 208, 208, 2, 2, ramp, hflip=True)),
+    ]:
+        row, col = cells
+        for dy, tiles in enumerate(grid):
+            for dx, tile in enumerate(tiles):
+                key, _, hf, vf = imc.canonical_hv_tile(tile)
+                if passages[face][row + dy][col + dx] != "$FFFF":
+                    raise ValueError(f"Unexpected {face} house threshold position")
+                passages[face][row + dy][col + dx] = mck.make_word(glyphs[key], 2, hf, vf)
+
+
 def _overlay_cracks(
     wall_grid: list[list[list[list[int]]]],
     cells: list[tuple[int, int]],
@@ -138,7 +175,7 @@ def build_wing3() -> dict[str, object]:
     pools = imc.compute_safe_free_pool(
         ALL_W3_ROOMS,
         [1, 2],
-        extra_reserve={0x09D, 0x0B8, 0x0B9},
+        extra_reserve={0x072, 0x073, 0x074, 0x09D, 0x0B8, 0x0B9},
         rom=rom,
     )
     print(f"[W3] Common intersection safe cells: S1={len(pools[1])}, S2={len(pools[2])}")
@@ -255,6 +292,10 @@ def build_wing3() -> dict[str, object]:
     # Touch-check unused key_n_full/key_w_full/key_e_full were only checked for magenta consistency; keep stamps clean!
     _ = (key_n_full, key_w_full, key_e_full, key_e_badge, e_cells)
 
+    finish_open_passages(atlas, mi04, ramp_wall, {
+        "N": w_pass_n, "S": w_pass_s, "W": w_pass_w, "E": w_pass_e,
+    })
+
     stamps = {
         "Passage_N": w_pass_n,
         "Passage_S": w_pass_s,
@@ -283,6 +324,11 @@ def build_wing3() -> dict[str, object]:
     }
     stair_up, stair_dn = imc.make_stair_door_grids(w_pass_n, wall_classes["001"])
     grand_s = imc.make_grandexit_s_from_passage_s(w_pass_s)
+    # The first two rows of a fancy exit extend onto the approach floor.
+    # Keep the six central approach cells at the room's floor phase, with
+    # one sill at the wall between the existing side rails.
+    for approach in grand_s[:2]:
+        approach[2:-2] = ["$FFFF"] * 6
     house_door_frames = imc.write_door_frames_bundle(
         "lw_houses_timber",
         "LwHouse",
@@ -313,7 +359,7 @@ def build_wing3() -> dict[str, object]:
     # solid 4th row blocks every south exit (Link's House $104 could not be
     # left). Their default type is $01, so they need an explicit $00.
     tile_types_w3 = atlas.build_tile_types(wall_slots=[1, 2])
-    for ch in ("09D", "0B8", "0B9"):
+    for ch in ("072", "073", "074", "09D", "0B8", "0B9"):
         tile_types_w3.pop(ch, None)
     tile_types_w3.update({"049": "0x00", "04A": "0x00"})
 
