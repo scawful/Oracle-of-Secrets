@@ -30,22 +30,13 @@
 ; Gates:
 ;   - LW $0B -> DW $4B (Kalyxo Castle -> Fortress of Secrets breach): requires
 ;     FinaleBreach_IsUnlocked (Maku Seed / Fortress opened / Fortress cleared).
-;   - LW $03 -> DW $43 and LW $07 -> DW $47 (volcano mouths): refuse.
-;     DW $43/$47 back to the Light World still warp (return-only).
-;   - DW $4B -> LW $0B and all other pads (e.g. LW $02 -> DW $42,
-;     LW $25 -> DW $65): always allowed.
-; 2026-09-27 pad ruling: remove the volcano entries or make them return-only.
-; The tiles stay until the map edit; this is the return-only code path.
+;   - Snowpeak $03/$07 and the Hall courtyard $02 use the ordinary pad path.
+;   - All return pads use the ordinary path.
 LupoPadGate_Check:
 {
   LDA.l NOWARP : BNE .no_warp                         ; vanilla: latched
   LDA.b $8A
-  CMP.b #$0B : BEQ .check_breach                      ; LW $0B -> DW $4B
-  CMP.b #$03 : BEQ .refuse                            ; LW $03 -> DW $43 volcano
-  CMP.b #$07 : BEQ .refuse                            ; LW $07 -> DW $47 volcano
-  BRA .warp                                           ; return pads and the kept shrines stay vanilla
-
-  .check_breach
+  CMP.b #$0B : BNE .warp                             ; only the Fortress breach is gated
   JSL FinaleBreach_IsUnlocked : BCS .warp
 
   .refuse
@@ -56,6 +47,7 @@ LupoPadGate_Check:
   JML $07D159
   .warp
   RTL
+  fillbyte $EA : fill 10                              ; preserve the frozen bank layout
 }
 
 pushpc
