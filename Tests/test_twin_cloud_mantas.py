@@ -23,6 +23,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "Tests") not in sys.path:
     sys.path.insert(0, str(ROOT / "Tests"))
+if str(ROOT / "Scripts" / "QA") not in sys.path:
+    sys.path.insert(0, str(ROOT / "Scripts" / "QA"))
+
+from d8_full_showcase_driver import (  # noqa: E402
+    match_sky_beam_impact,
+    select_r6b_skybeam_hit_panels,
+)
 
 from test_midframe_nmi_uploads import (  # noqa: E402
     MidframeDmaHarness,
@@ -1676,7 +1683,17 @@ class TestTwinCloudMantas(unittest.TestCase):
         col_bot = self.labels["BossFx_ColBot"]
         shield_abs = self.labels["Manta_ShieldAbs"]
         shield_cue = self.labels["Manta_ShieldCue"]
+        shield_dir = self.labels["Manta_ShieldDir"]
+        shield_tgt = self.labels["Manta_ShieldTgt"]
+        ecl_flags = self.labels["Manta_EclFlags"]
+        shield_imm = self.labels["Manta_ShieldImm"]
         ecl_x = self.labels["Manta_EclX"]
+        ecl_start = self.labels["Manta_EclStart"]
+
+        self.assertEqual(ecl_flags, 0x7ED4BC)
+        self.assertEqual(shield_imm, 0x7ED4EF)
+        self.assertEqual(shield_abs, 0x7ED4EB)
+        self.assertEqual(ecl_start, 0x7ED4E8)
 
         # A. Tap-A release before fade boundary (EclTmr >= !Ecl_Fade+1) must queue saved sky palette restore
         saved_sky = [0x14, 0x7A, 0x10, 0x6F, 0x0B, 0x5E]
@@ -1690,8 +1707,8 @@ class TestTwinCloudMantas(unittest.TestCase):
         h.put(MANTA_LIGHT_CASTER, 1)
         h.put(MANTA_ECL_TMR, 60)
         h.put(MANTA_SHIELD_CHG, 120)
-        h.put(0x7ED4ED, 0)  # Up
-        h.put(0x7ED4EE, 1)  # Gale
+        h.put(shield_dir, 0)  # Up
+        h.put(shield_tgt, 1)  # Gale
         h.put(LINK_FACING, 0)
         h.put(0x00F6, 0x80)
         h.call_jsl("Manta_EclipseStep_Long", x=0)
@@ -1728,8 +1745,8 @@ class TestTwinCloudMantas(unittest.TestCase):
         h.put(MANTA_SHIELD_CHG, 0)
         h.put(shield_abs, 0)
         h.put(shield_cue, 0)
-        h.put(0x7ED4EB, 0)  # Manta_EclFlags
-        h.put(0x7ED4E9, 0)  # Manta_ShieldImm
+        h.put(ecl_flags, 0)
+        h.put(shield_imm, 0)
         h.put(MANTA_ECL_TMR, 81)  # ticks 80..76 -> ColBot = 32, 64, 96, 128, 160 (< 168)
         for step in range(5):
             h.call_jsl("Manta_EclipseStep_Long", x=0)
@@ -1743,6 +1760,163 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(shield_abs), 1, "Beam reaching shield Y 168 must begin absorption")
         self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Beam contact must set !Cue_Absorb")
         self.assertEqual(h.get(col_bot), 168, "Beam bottom must clamp to shield Y 168 upon contact")
+
+    def test_r6d_sideways_sky_beam_gates_horizontal_reach_both_directions(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)
+        h.put(CURRENT_HP, 0x20)
+        h.put(MIRROR_SHIELD, 0x03)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)
+
+        pal_cnt = self.labels["BossFx_PalCount"]
+        shield_abs = self.labels["Manta_ShieldAbs"]
+        shield_cue = self.labels["Manta_ShieldCue"]
+        ecl_flags = self.labels["Manta_EclFlags"]
+        shield_imm = self.labels["Manta_ShieldImm"]
+        ecl_x = self.labels["Manta_EclX"]
+        ecl_start = self.labels["Manta_EclStart"]
+
+        cam_x = self._get16(h, 0x00E2)
+        cam_y = self._get16(h, 0x00E8)
+        h.put(0x0024, 0x00)  # grounded
+        h.put(0x005B, 0x00)
+        h.put(LINK_SWORD_TMR, 0)
+        h.put(0x004B, 0)
+        h.put(0x004D, 0)
+        h.put(GUST_JAR_STATE, 0)
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 3)
+        h.put(MANTA_STATE + 1, 0)
+        h.put(MANTA_LIGHT_CASTER, 1)
+        self._put16(h, LINK_Y, cam_y + 120)
+
+        # A. Left band (mode 2): Link screen X=180 -> shield_x=183; beam enters from X=0 at 40 px/f
+        self._put16(h, LINK_X, cam_x + 180)
+        self._put16(h, ecl_x, self._get16(h, LINK_Y) + 12)
+        h.put(LINK_FACING, 4)  # Left
+        h.put(MANTA_ECL_MODE, 2)
+        h.put(pal_cnt, 0)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(shield_abs, 0)
+        h.put(shield_cue, 0)
+        h.put(ecl_flags, 0)
+        h.put(shield_imm, 0)
+        # Tell tick still sets !Cue_Armed (warning glint along full-screen tell line)
+        h.put(MANTA_ECL_TMR, 90)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertNotEqual(h.get(shield_cue) & 0x04, 0, "Left-band tell tick must arm warning glint")
+
+        # Beam phase: ticks 1..4 reach 40, 80, 120, 160 (< 183) -> zero absorption/armed cue
+        h.put(shield_cue, 0)
+        h.put(shield_abs, 0)
+        h.put(MANTA_ECL_TMR, 81)
+        for step in range(4):
+            h.call_jsl("Manta_EclipseStep_Long", x=0)
+            self.assertEqual(h.get(ecl_start + 0), 0)
+            self.assertEqual(h.get(ecl_start + 1), (step + 1) * 40)
+            self.assertEqual(h.get(shield_abs), 0,
+                             f"Left band at X=0..{h.get(ecl_start + 1)} (< shield 183) must not absorb early")
+            self.assertEqual(h.get(shield_cue) & 0x06, 0,
+                             f"Left band at X=0..{h.get(ecl_start + 1)} (< shield 183) must not arm/absorb cue early")
+        # Tick 5: incoming reach 200 >= 183 -> absorbs frame 1 and clamps right edge to shield_x=183
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(shield_abs), 1, "Left band reaching shield_x=183 must begin absorption")
+        self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Left band contact must set !Cue_Absorb")
+        self.assertEqual(h.get(ecl_start + 1), 183, "Left band right edge must clamp to shield_x=183 on contact")
+
+        # B. Right band (mode 3): Link screen X=52 -> shield_x=64; beam enters from X=255 at 40 px/f
+        self._put16(h, LINK_X, cam_x + 52)
+        self._put16(h, ecl_x, self._get16(h, LINK_Y) + 12)
+        h.put(LINK_FACING, 6)  # Right
+        h.put(MANTA_ECL_MODE, 3)
+        h.put(pal_cnt, 0)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(shield_abs, 0)
+        h.put(shield_cue, 0)
+        h.put(ecl_flags, 0)
+        h.put(shield_imm, 0)
+        # Tell tick still sets !Cue_Armed
+        h.put(MANTA_ECL_TMR, 90)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertNotEqual(h.get(shield_cue) & 0x04, 0, "Right-band tell tick must arm warning glint")
+
+        # Beam phase: ticks 1..4 reach 215, 175, 135, 95 (> 64) -> zero absorption/armed cue
+        h.put(shield_cue, 0)
+        h.put(shield_abs, 0)
+        h.put(MANTA_ECL_TMR, 81)
+        for step in range(4):
+            h.call_jsl("Manta_EclipseStep_Long", x=0)
+            self.assertEqual(h.get(ecl_start + 1), 0xFF)
+            self.assertEqual(h.get(ecl_start + 0), 255 - (step + 1) * 40)
+            self.assertEqual(h.get(shield_abs), 0,
+                             f"Right band at X={h.get(ecl_start + 0)}..255 (> shield 64) must not absorb early")
+            self.assertEqual(h.get(shield_cue) & 0x06, 0,
+                             f"Right band at X={h.get(ecl_start + 0)}..255 (> shield 64) must not arm/absorb cue early")
+        # Tick 5: incoming reach 55 <= 64 -> absorbs frame 1 and clamps left edge to shield_x=64
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(shield_abs), 1, "Right band reaching shield_x=64 must begin absorption")
+        self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Right band contact must set !Cue_Absorb")
+        self.assertEqual(h.get(ecl_start + 0), 64, "Right band left edge must clamp to shield_x=64 on contact")
+
+    def test_r6d_showcase_hit_matching_and_strip_selector_controls(self) -> None:
+        # Positive: struck owner matches only its own Manta state/puff/flash transitions
+        self.assertTrue(
+            match_sky_beam_impact(
+                0, prev_pm0=7, prev_pm1=7, prev_st0=0, prev_st1=0, prev_flash0=0, prev_flash1=0,
+                m={"pm0": 7, "pm1": 7, "st0": 2, "st1": 0, "flash0": 20, "flash1": 0},
+            )
+        )
+        self.assertTrue(
+            match_sky_beam_impact(
+                1, prev_pm0=7, prev_pm1=7, prev_st0=0, prev_st1=0, prev_flash0=0, prev_flash1=0,
+                m={"pm0": 7, "pm1": 3, "st0": 0, "st1": 0, "flash0": 0, "flash1": 0},
+            )
+        )
+        # Negative controls: cross-Manta state change must NOT match fired slot owner
+        self.assertFalse(
+            match_sky_beam_impact(
+                0, prev_pm0=7, prev_pm1=7, prev_st0=0, prev_st1=0, prev_flash0=0, prev_flash1=0,
+                m={"pm0": 7, "pm1": 3, "st0": 0, "st1": 2, "flash0": 0, "flash1": 20},
+            )
+        )
+        self.assertFalse(
+            match_sky_beam_impact(
+                1, prev_pm0=7, prev_pm1=7, prev_st0=0, prev_st1=0, prev_flash0=0, prev_flash1=0,
+                m={"pm0": 3, "pm1": 7, "st0": 2, "st1": 0, "flash0": 20, "flash1": 0},
+            )
+        )
+
+        # Strip selector: observed hit emits both state frame (vf) and flash art frame (vf + 1)
+        self.assertEqual(
+            select_r6b_skybeam_hit_panels({
+                "sky_beam_high_mother_up_a_vfs": [5581],
+                "sky_beam_high_mother_hit_vfs": [5583],
+                "sky_beam_ray_vfs": [2772],
+                "sky_beam_hit_vfs": [2779, 5583],
+            }),
+            [("M3: Hit State", 5583), ("M3: Hit Flash", 5584)],
+        )
+        # Negative control: empty hit lists must never fabricate frames from up_vf+4 or ray_vf+2
+        self.assertEqual(
+            select_r6b_skybeam_hit_panels({
+                "sky_beam_high_mother_up_a_vfs": [5581],
+                "sky_beam_high_mother_hit_vfs": [],
+                "sky_beam_ray_vfs": [2772],
+                "sky_beam_hit_vfs": [],
+            }),
+            [],
+        )
 
 
 if __name__ == "__main__":

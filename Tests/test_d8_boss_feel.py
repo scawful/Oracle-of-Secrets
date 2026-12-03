@@ -105,6 +105,34 @@ class TestD8BossFeel(unittest.TestCase):
             h.put(tcm.FRAME_CTR, (h.get(tcm.FRAME_CTR) + 1) & 0xFF)
             h.call_jsl("Sprite_D8Boss_Long", x=0)
 
+    def _call_rts(self, h: MidframeDmaHarness, target: str | int, a: int = 0, x: int = 0, db: int | None = None) -> None:
+        entry = h.addr(target) if isinstance(target, str) else target
+        bank = (entry >> 16) & 0xFF
+        sp = h.cpu.sp
+        h.ram[sp] = 0x6F
+        h.ram[sp - 1] = 0xFF
+        h.cpu.sp = sp - 2
+        h.cpu.k = bank
+        h.cpu.pc = entry & 0xFFFF
+        h.cpu.db = bank if db is None else (db & 0xFF)
+        h.cpu.dp = 0
+        h.cpu.mf = True
+        h.cpu.xf = True
+        h.cpu.a = a & 0xFFFF
+        h.cpu.x = x & 0xFFFF
+        h.cpu.y = 0
+        sentinel_pc = (bank << 16) | 0x7000
+        for _ in range(120000):
+            pc = (h.cpu.k << 16) | h.cpu.pc
+            if pc == sentinel_pc:
+                if h.bad_hw_accesses:
+                    raise AssertionError(f"Bad hardware access: {h.bad_hw_accesses}")
+                return
+            if pc in h.stubs:
+                h.stubs[pc](h)
+            h.lib.cpu_runOpcode(h.p)
+        raise AssertionError(f"Instruction ceiling in {target}")
+
     def _init_combat(self, h: MidframeDmaHarness) -> None:
         h.put(tcm.GAMEMODE, 0x07)
         h.put(tcm.SUBMODULE, 0x00)
@@ -1448,13 +1476,17 @@ class TestD8BossFeel(unittest.TestCase):
         h = self.make()
         self._init_combat(h)
 
-        # Stage Mother parked away ($0C20,$1220) and Gale cleanly visible at ($0CA0,$1288)
+        bolt_cool = self.labels["Manta_BoltCool"]
+        self.assertEqual(bolt_cool, 0x7ED4AF)
+
+        # Stage Mother truly parked away (!MPat_Away=4 at $0C20,$1220) and Gale cleanly visible at ($0CA0,$1288)
         px, py = self._get16(h, tcm.MANTA_CLOUD_PAD_X), self._get16(h, tcm.MANTA_CLOUD_PAD_Y)
         h.put(tcm.MANTA_PHASE2, 1)
         h.put(tcm.MANTA_HP + 0, 2)
         h.put(tcm.MANTA_STATE + 0, 0)
         h.put(tcm.MANTA_TIMER + 0, 200)
-        h.put(tcm.MANTA_WITHDRAW, 2)
+        h.put(tcm.MANTA_MPAT, 4)          # !MPat_Away: Mother cannot claim Manta_RideState = 1
+        h.put(tcm.MANTA_WITHDRAW, 3)
         h.put(tcm.MANTA_BREATHER, 0)
         self._put16(h, tcm.MANTA_X + 0, 0x0C20)
         self._put16(h, tcm.MANTA_Y + 0, 0x1220)
@@ -1470,7 +1502,7 @@ class TestD8BossFeel(unittest.TestCase):
         h.put(tcm.MANTA_BANK_SLIDE, 0)
         h.put(tcm.MANTA_BANK_THROW, 0)
         h.put(MANTA_GALE_FLIP, 0)
-        h.put(0x7ED4CF, 200)            # Manta_BoltCool
+        h.put(bolt_cool, 200)
         h.put(tcm.MANTA_VORTEX_COOL, 200)
         h.put(tcm.MANTA_ECL_COOL, 200)
         self._put16(h, tcm.MANTA_X + 2, 0x0CA0)
@@ -1482,35 +1514,105 @@ class TestD8BossFeel(unittest.TestCase):
         for s in range(3):
             h.put(tcm.MANTA_ORB_STATE + s, 0)
 
-        # Link standing on Cloud Pad -> Release shot 1 of Storm 2-orb volley -> Manta_Volley=1
+        # Path A: Manta_TickOne (.cancel_orb in d8_boss_draw.asm) when boarding cancels Shot 2 directly
+        h.put(tcm.MANTA_PAD_STATE, 2)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        gx, gy = self._get16(h, tcm.MANTA_X + 2), self._get16(h, tcm.MANTA_Y + 2)
+        self._put16(h, 0x7ED47C, gx)
+        self._put16(h, 0x7ED47E, gy)
+        self._put16(h, tcm.LINK_X, gx - 8)
+        self._put16(h, tcm.LINK_Y, gy - 12)
+        h.put(tcm.MANTA_ORB_STATE + 0, 1)
+        h.put(tcm.MANTA_ORB_OWNER + 0, 1)
+        h.put(tcm.MANTA_ORB_STATE + 1, 0)
+        h.put(tcm.MANTA_ORB_STATE + 2, 0)
+        h.put(tcm.MANTA_STATE + 1, 1)
+        h.put(tcm.MANTA_TIMER + 1, 0)
+        h.put(MANTA_VOLLEY, 1)
+        self._call_rts(h, "Manta_TickOne", a=1, x=1)
+        self.assertEqual(h.get(tcm.MANTA_RIDE_STATE), 2, "Path A must hold Manta_RideState == 2 across release")
+        self.assertEqual(
+            sum(1 for s in range(3) if h.get(tcm.MANTA_ORB_STATE + s) == 1),
+            1,
+            "Path A: canceled 2nd Storm shot on Manta_TickOne must NOT spawn a 2nd orb",
+        )
+        self.assertEqual(
+            (h.get(tcm.MANTA_STATE + 1), h.get(tcm.MANTA_TIMER + 1), h.get(MANTA_VOLLEY)),
+            (0, 130, 0),
+            "Path A: canceling Storm Gale shot 2 in Manta_TickOne must enter 130f orbit CD and clear Manta_Volley=0",
+        )
+        # Subsequent off-ride Manta_TickOne charge must arm a fresh 2-shot volley
+        h.put(tcm.MANTA_PAD_STATE, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        px, py = self._get16(h, tcm.MANTA_CLOUD_PAD_X), self._get16(h, tcm.MANTA_CLOUD_PAD_Y)
+        self._put16(h, tcm.LINK_X, px - 8)
+        self._put16(h, tcm.LINK_Y, py - 12)
+        for s in range(3):
+            h.put(tcm.MANTA_ORB_STATE + s, 0)
+        h.put(tcm.MANTA_STATE + 1, 1)
+        h.put(tcm.MANTA_TIMER + 1, 0)
+        self._call_rts(h, "Manta_TickOne", a=1, x=1)
+        self.assertEqual(sum(1 for s in range(3) if h.get(tcm.MANTA_ORB_STATE + s) == 1), 1)
+        self.assertEqual(
+            (h.get(tcm.MANTA_STATE + 1), h.get(tcm.MANTA_TIMER + 1), h.get(MANTA_VOLLEY)),
+            (1, 30, 1),
+            "Path A: next off-ride Manta_TickOne shot must re-arm a full 2-orb volley (Volley=1)",
+        )
+
+        # Path B: Full combat _tick_boss (.divert_ride in d8_boss_bank7a.asm) when boarding cancels Shot 2
+        for s in range(3):
+            h.put(tcm.MANTA_ORB_STATE + s, 0)
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_BANK_THROW, 0)
+        h.put(MANTA_GALE_FLIP, 0)
         h.put(tcm.MANTA_PAD_STATE, 0)
         h.put(tcm.MANTA_RIDE_STATE, 3)
         self._put16(h, tcm.LINK_X, px - 8)
         self._put16(h, tcm.LINK_Y, py - 12)
+        h.put(MANTA_VOLLEY, 0)
+        h.put(tcm.MANTA_STATE + 1, 1)
+        h.put(tcm.MANTA_TIMER + 1, 1)
         self._tick_boss(h, 2)
+        self.assertEqual(
+            sum(1 for s in range(3) if h.get(tcm.MANTA_ORB_STATE + s) == 1),
+            1,
+            "Path B: first Storm shot must spawn exactly 1 active orb",
+        )
         self.assertEqual(
             (h.get(tcm.MANTA_STATE + 1), h.get(tcm.MANTA_TIMER + 1), h.get(MANTA_VOLLEY)),
             (1, 30, 1),
-            "First Storm shot must keep Manta_State=1, Timer=30, Volley=1",
+            "Path B: first Storm shot must keep Manta_State=1, Timer=30, Volley=1",
         )
 
-        # Board Gale between shots -> cancels shot 2 -> Orbit 130f cooldown AND clears Manta_Volley=0
+        # Board Gale between shots -> must stay ride=2, suppress 2nd orb, divert to BankSlide Orbit, and clear Manta_Volley=0
         h.put(tcm.MANTA_PAD_STATE, 2)
         h.put(tcm.MANTA_RIDE_STATE, 2)
         gx, gy = self._get16(h, tcm.MANTA_X + 2), self._get16(h, tcm.MANTA_Y + 2)
+        self._put16(h, 0x7ED47C, gx)
+        self._put16(h, 0x7ED47E, gy)
         self._put16(h, tcm.LINK_X, gx - 8)
         self._put16(h, tcm.LINK_Y, gy - 12)
         h.put(tcm.MANTA_TIMER + 1, 1)
         self._tick_boss(h, 2)
         self.assertEqual(
-            (h.get(tcm.MANTA_STATE + 1), h.get(tcm.MANTA_TIMER + 1), h.get(MANTA_VOLLEY)),
-            (0, 130, 0),
-            "Canceling Storm Gale shot 2 on boarding must clear Manta_Volley to 0",
+            h.get(tcm.MANTA_RIDE_STATE),
+            2,
+            "Path B: Link must genuinely remain riding Gale (Manta_RideState == 2) across the canceled shot-2 tick",
         )
+        self.assertEqual(
+            sum(1 for s in range(3) if h.get(tcm.MANTA_ORB_STATE + s) == 1),
+            1,
+            "Path B: canceled 2nd Storm shot while riding Gale must NOT spawn a 2nd active orb",
+        )
+        self.assertEqual(h.get(tcm.MANTA_STATE + 1), 0, "Path B: boarding must divert Gale back to Orbit (State=0)")
+        self.assertNotEqual(h.get(tcm.MANTA_BANK_SLIDE), 0, "Path B: boarding diversion must arm BankSlide warning")
+        self.assertEqual(h.get(MANTA_VOLLEY), 0, "Path B: boarding diversion in .divert_ride must clear Manta_Volley=0")
 
         # Next eligible Storm charge off-ride must still arm a full 2-orb volley (Volley 0 -> 1)
         h.put(tcm.MANTA_PAD_STATE, 0)
         h.put(tcm.MANTA_RIDE_STATE, 3)
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_BANK_THROW, 0)
         px, py = self._get16(h, tcm.MANTA_CLOUD_PAD_X), self._get16(h, tcm.MANTA_CLOUD_PAD_Y)
         self._put16(h, tcm.LINK_X, px - 8)
         self._put16(h, tcm.LINK_Y, py - 12)
@@ -1520,9 +1622,14 @@ class TestD8BossFeel(unittest.TestCase):
             h.put(tcm.MANTA_ORB_STATE + s, 0)
         self._tick_boss(h, 2)
         self.assertEqual(
+            sum(1 for s in range(3) if h.get(tcm.MANTA_ORB_STATE + s) == 1),
+            1,
+            "Path B: next Storm Gale attack after a boarded cancel must spawn 1 orb on shot 1",
+        )
+        self.assertEqual(
             (h.get(tcm.MANTA_STATE + 1), h.get(tcm.MANTA_TIMER + 1), h.get(MANTA_VOLLEY)),
             (1, 30, 1),
-            "Next Storm Gale attack after a boarded cancel must still arm shot 2 (Volley=1)",
+            "Path B: next Storm Gale attack after a boarded cancel must still arm shot 2 (Volley=1)",
         )
 
 

@@ -596,14 +596,47 @@ Manta_ShieldScreenY:
   RTS
 }
 
-; Carry SET if the light has reached Link's shield (band, full tell, or descending
-; vertical beam whose BossFx_ColBot >= shield screen Y). M=8; preserves X/Y.
+; Clamped screen X of Link's Mirror Shield for horizontal bands:
+; mode 2 (from left) -> screen X + 3, mode 3 (from right) -> screen X + 12,
+; clamped 0..255. Returns A = shield X (0..255), M=8 in/out; preserves X/Y, clobbers $00/$01.
+Manta_ShieldScreenX:
+{
+  LDA.l Manta_EclMode : CMP.b #$03 : BEQ .right
+    LDA.b #$03 : BRA .off
+  .right
+  LDA.b #$0C
+  .off
+  STA.b $00 : STZ.b $01
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : CLC : ADC.b $00
+  BPL + : LDA.w #$0000 : +
+  CMP.w #$0100 : BCC + : LDA.w #$00FF : +
+  SEP #$20
+  RTS
+}
+
+; Carry SET if the light has reached Link's shield:
+; - vertical column (mode 0/1): BossFx_ColBot >= shield screen Y (full tell sets 224)
+; - left band (mode 2):         Manta_EclStart+1 >= shield screen X (X + 3)
+; - right band (mode 3):        Manta_EclStart <= shield screen X (X + 12)
+; M=8; preserves X/Y, clobbers $00/$01.
 Manta_LightReachedLink:
 {
-  LDA.l Manta_EclMode : CMP.b #$02 : BCS .yes
+  LDA.l Manta_EclMode : CMP.b #$02 : BCS .band
   JSR Manta_ShieldScreenY
   CMP.l BossFx_ColBot : BCC .yes : BEQ .yes
   CLC : RTS
+  .band
+  JSR Manta_ShieldScreenX
+  STA.b $00
+  LDA.l Manta_EclMode : CMP.b #$03 : BEQ .from_right
+    LDA.b $00
+    CMP.l Manta_EclStart+1 : BCC .yes : BEQ .yes
+    CLC : RTS
+  .from_right
+  LDA.b $00
+  CMP.l Manta_EclStart               ; Carry SET iff shield_x >= Manta_EclStart
+  RTS
   .yes
   SEC : RTS
 }
@@ -687,16 +720,14 @@ Manta_LightCut:
   .cut_band
   ; A band stops at the shield on his side: from the left at his X + 3, from
   ; the right at his X + 12 (screen).
-  REP #$20
-  LDA.b $22 : SEC : SBC.b $E2
-  SEP #$20
+  JSR Manta_ShieldScreenX
   STA.b $00
   LDA.l Manta_EclMode : CMP.b #$03 : BEQ .from_right
-    LDA.b $00 : CLC : ADC.b #$03
+    LDA.b $00
     CMP.l Manta_EclStart+1 : BCS + : STA.l Manta_EclStart+1 : +
     RTS
   .from_right
-    LDA.b $00 : CLC : ADC.b #$0C
+    LDA.b $00
     CMP.l Manta_EclStart : BCC + : STA.l Manta_EclStart : +
     RTS
 }

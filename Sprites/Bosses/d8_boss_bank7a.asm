@@ -881,6 +881,7 @@ Manta_GaleFlipTick_Long:
   LDA.l Manta_State+1 : CMP.b #!MState_Charge : BEQ .divert_ride
   CMP.b #!MState_Dive : BNE .want_flip
   .divert_ride
+    LDA.b #$00 : STA.l Manta_Volley
     LDA.b #!MState_Orbit : STA.l Manta_State+1
     LDA.b #42 : STA.l Manta_Timer+1
     JSR Manta_StartGaleBankSlide

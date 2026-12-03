@@ -286,6 +286,41 @@ def read_bg2_row5_pal(session: sd_runner.SceneSession) -> list[str]:
     return [f"${_u16(b, i * 2):04X}" for i in range(16)]
 
 
+def match_sky_beam_impact(
+    orb_owner: int,
+    prev_pm0: int,
+    prev_pm1: int,
+    prev_st0: int,
+    prev_st1: int,
+    prev_flash0: int,
+    prev_flash1: int,
+    m: dict[str, Any],
+) -> bool:
+    """Match a cleared Sky Beam bolt (state 3->0) strictly against its own struck Manta owner."""
+    if orb_owner == 0:
+        return bool(
+            m.get("pm0") != prev_pm0
+            or (m.get("st0") == 2 and prev_st0 != 2)
+            or ((m.get("flash0") or 0) > 0 and prev_flash0 == 0)
+        )
+    if orb_owner == 1:
+        return bool(
+            m.get("pm1") != prev_pm1
+            or (m.get("st1") == 2 and prev_st1 != 2)
+            or ((m.get("flash1") or 0) > 0 and prev_flash1 == 0)
+        )
+    return False
+
+
+def select_r6b_skybeam_hit_panels(v6_audit: dict[str, Any]) -> list[tuple[str, int]]:
+    """Select (label, vf) Sky Beam hit panels only from observed impact events (never fabricate frames)."""
+    hit_vfs = v6_audit.get("sky_beam_high_mother_hit_vfs") or v6_audit.get("sky_beam_hit_vfs") or []
+    if not hit_vfs:
+        return []
+    hit_vf = int(hit_vfs[0])
+    return [("M3: Hit State", hit_vf), ("M3: Hit Flash", hit_vf + 1)]
+
+
 def read_farore_sprite(session: sd_runner.SceneSession) -> dict[str, int] | None:
     """Locate active D8 Farore companion sprite (type $73, subtype $D8, state $09, misc_b=1) in 1 READBLOCK."""
     buf = session.block(ADDR_SPR_YL, 0x280)
@@ -493,6 +528,7 @@ class ShowcaseContext:
             "sky_beam_ray_vfs": [],
             "sky_beam_hit_vfs": [],
             "sky_beam_high_mother_hit_vfs": [],
+            "sky_beam_hit_events": [],
         }
 
     def flush_move_hold(self) -> None:
@@ -797,15 +833,24 @@ class ShowcaseContext:
                                             if len(v6["sky_beam_high_mother_up_a_vfs"]) < 16:
                                                 v6["sky_beam_high_mother_up_a_vfs"].append(vf)
                         elif prev_s == 3 and orb["state"] == 0 and orb["owner"] in (0, 1):
-                            impact_now = (
-                                m["pm0"] != self._prev_pm0
-                                or m["pm1"] != self._prev_pm1
-                                or (m["st0"] == 2 and self._prev_st0 != 2)
-                                or (m["st1"] == 2 and self._prev_st1 != 2)
-                                or (m["flash0"] > 0 and self._prev_flash0 == 0)
-                                or (m["flash1"] > 0 and self._prev_flash1 == 0)
+                            impact_now = match_sky_beam_impact(
+                                orb["owner"],
+                                self._prev_pm0,
+                                self._prev_pm1,
+                                self._prev_st0,
+                                self._prev_st1,
+                                self._prev_flash0,
+                                self._prev_flash1,
+                                m,
                             )
                             if impact_now:
+                                v6["sky_beam_hit_events"].append({
+                                    "vf": vf,
+                                    "art_vf": vf + 1,
+                                    "slot": orb["slot"],
+                                    "owner": orb["owner"],
+                                    "phase": self.s.phase,
+                                })
                                 if len(v6["sky_beam_hit_vfs"]) < 16 and vf not in v6["sky_beam_hit_vfs"]:
                                     v6["sky_beam_hit_vfs"].append(vf)
                                 if (
@@ -3528,13 +3573,12 @@ def build_r6b_review_and_skybeam_strip(
     _add("M2: Shield Glint", _pick(v6_audit.get("sky_beam_glint_vfs", []), 0))
     ray_vfs = v6_audit.get("sky_beam_ray_vfs", [])
     up_vfs = v6_audit.get("sky_beam_high_mother_up_a_vfs", []) or v6_audit.get("sky_beam_overhead_up_a_vfs", [])
-    hit_vfs = v6_audit.get("sky_beam_high_mother_hit_vfs", []) or v6_audit.get("sky_beam_hit_vfs", [])
     ray_vf = _pick(ray_vfs, min(3, len(ray_vfs) - 1)) if ray_vfs else None
     up_vf = _pick(up_vfs, 0)
     _add("M3: Tap-A Ray", ray_vf)
     _add("M3: Overhead UP+A", (up_vf + 1) if up_vf is not None else None)
-    hit_vf = _pick(hit_vfs, 0) or ((up_vf + 4) if up_vf is not None else ((ray_vf + 2) if ray_vf is not None else None))
-    _add("M3: Ray Hits Face", hit_vf)
+    for hit_tag, hit_panel_vf in select_r6b_skybeam_hit_panels(v6_audit):
+        _add(hit_tag, hit_panel_vf)
     _add("M3: Sky Restored", (ray_vf + 45) if ray_vf is not None else None)
 
     return _render_labeled_strip(video_src, wanted, out_path, cols=6, label_rgb=(255, 230, 120))
@@ -3556,7 +3600,10 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
                     cpu = cp_data.get("summary", {})
             except (OSError, ValueError):
                 pass
-    pa = summary.get("pixel_audit", {}).get("summary", {})
+    pa_root = summary.get("pixel_audit", {})
+    pa = pa_root.get("summary", {})
+    pa_passed = bool(pa_root.get("passed"))
+    pa_errs = int(pa.get("errors", 0))
     oam = summary.get("oam_monitor", {})
     v4 = summary.get("v4_feel_and_fx", {})
     v5 = summary.get("v5_r5_audit", {})
@@ -3594,6 +3641,7 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
     solo_hi_dist = v5.get("solo_aggro_high_min_dist_on_cast")
     solo_all_dist = v5.get("solo_aggro_min_dist_on_cast")
     by_kind = pa.get("by_kind", {})
+    bk_str = ", ".join(f"{k}={v}" for k, v in sorted(by_kind.items())) or "none"
     vclip = int(by_kind.get("viewport_clip", 0))
     oam_ovf = int(by_kind.get("oam_overflow", 0))
     oam_hole = int(by_kind.get("oam_hole", 0))
@@ -3646,6 +3694,7 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
         f"| Armored body flashes (Mother / Gale) | — | flashed | `0 / 0` | **`{v5.get('mother_flash_while_armored')} / {v5.get('gale_flash_while_armored')}`** | Bare flashes: M=`{v5.get('mother_flash_bare')}`, G=`{v5.get('gale_flash_bare')}` |",
         f"| `sp4_untouched` | `True` | `True` | `True` | **`{v5.get('sp4_untouched')}`** | Shadow & emerald/gold Gust Jar 100% intact |",
         f"| `pixel_audit` `clip / ovf / hole / 1F-B1 / bgset1` | `2 / 0 / 0 / 1 / 0` | `0 / 0 / 0 / 0 / 0` | `0 / 0 / 0 / 0 / 0` | **`{vclip} / {oam_ovf} / {oam_hole} / {banners} / {bg_drift}`** | Zero clipping, OAM ovf/hole, banners, or BGSET1 drift |",
+        f"| `pixel_audit.json` overall | — | — | `passed=False, errors=614` | **`passed={pa_passed}, errors={pa_errs}`** | `{bk_str}` |",
         f"| `oam_monitor` (`issues / max_vis / line_spr / slv`) | `1 / 31` | `0 / 34 / 18 / 26` | `0 / 35 / 18 / 28` | **`{oam.get('issue_count', 0)} / {oam.get('max_visible_oam', 0)} / {oam.get('max_scanline_sprites', 0)} / {oam.get('max_scanline_slivers', 0)}`** | Zero OAM holes or overflow |",
         f"| Lyra Sea `$A4` arrival | `2.463s` | `2.429s` | `2.363s` | **`{tr.get('black_transition_seconds')}s`**, `{a4.get('stages_seen')}`, `dx={a4.get('post_release_dx')}` | KoRL mounted=`{a4.get('post_release_mounted')}` |",
         "",
@@ -4012,13 +4061,20 @@ def main(argv: list[str] | None = None) -> int:
                     dst = bdir / f"{pfx}{ep.name}"
                     shutil.copy2(ep, dst)
                     brain_milestones.append({"path": str(dst), "caption": cap})
+        oam_report = summary["oam_monitor"]
+        summary["showcase_completed"] = True
+        summary["oam_monitor_passed"] = bool(oam_report.get("passed"))
+        summary["pixel_audit_passed"] = bool(pa_rep.get("passed"))
+        summary["pixel_audit_errors"] = int(pa_rep["summary"].get("errors", 0))
+        summary["pixel_audit_by_kind"] = dict(pa_rep["summary"].get("by_kind", {}))
         summary["mirrored"] = mirrored
         summary["brain_milestones"] = brain_milestones
-        summary["passed"] = True
+        summary["passed"] = bool(oam_report.get("passed")) and bool(pa_rep.get("passed"))
         summary["duration_s"] = round(time.monotonic() - t0, 2)
         log(f"COMPLETE in {summary['duration_s']}s! frames={pa_rep.get('video_frames_decoded')}, "
-            f"cpu_lag={cpu_summary.get('total_lag_frames')}, pixel_errors={pa_rep['summary'].get('errors')}, "
-            f"mean_move_hold={v6['mean_move_hold_frames']}, max_idle_stall={v6['max_idle_stall_frames']}")
+            f"cpu_lag={cpu_summary.get('total_lag_frames')}, pixel_audit_passed={summary['pixel_audit_passed']}, "
+            f"pixel_errors={pa_rep['summary'].get('errors')}, mean_move_hold={v6['mean_move_hold_frames']}, "
+            f"max_idle_stall={v6['max_idle_stall_frames']}")
         return 0
 
     finally:
