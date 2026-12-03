@@ -100,6 +100,7 @@ SpecialOverworldGraphicsNormalLoad:
   TXA : CLC : ADC.w #!GfxRT_NormalRecordSize : TAX
   DEY : BNE .next
 .invalidate
+if defined("SHRINE_BEACH_ADOPTED")
   ; Room $CA returns with the native animation counter between uploads. Seed
   ; the beach's full animation window during this already blanked DMA pass.
   LDA.l $7E008A : CMP.w #$0091 : BNE .mark_cache
@@ -118,6 +119,7 @@ SpecialOverworldGraphicsNormalLoad:
   LDA.b #$01 : STA.l $00420B
   REP #$20
 .mark_cache
+endif
   JSR SpecialGraphicsMarkCache
 .done
   REP #$30 : PLY : PLX : PLA : PLP

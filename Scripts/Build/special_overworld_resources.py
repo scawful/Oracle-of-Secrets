@@ -686,7 +686,7 @@ def _apply_shrine_coast_art(areas, graphics_root, page_definitions):
     # projects that use the same physical pages and global tile IDs.
     if (graphics_root is None or tuple(page_definitions.get((0x91, 0x7BE), ())) != (6, 6, 6, 29)
             or tuple(page_definitions.get((0x91, 0x7AE), ())) != (75,) * 4):
-        return
+        return False
     directory = graphics_root / 'Data/graphics/sea_zora_domain/buildings'
     for area in areas:
         parent = area['parent_map_id']
@@ -716,6 +716,7 @@ def _apply_shrine_coast_art(areas, graphics_root, page_definitions):
                                  format='bgr555_uint16le', hypothetical_rows=list(range(2, 8)))))
         if parent == 0x91:
             area.update(animation=art['animation'], animated_pattern_count=len(art['animation']['slots']))
+    return True
 
 
 def plan_saved_native_terrain(source, exported, *, graphics_root=None,
@@ -832,7 +833,7 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                           conditional_tiles=conditional_tiles, page_definitions=page_definitions,
                           overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts)
                for area in areas if area['resident_required']]
-    _apply_shrine_coast_art(planned, graphics_root, page_definitions)
+    shrine_beach = _apply_shrine_coast_art(planned, graphics_root, page_definitions)
     result = dict(schema=PLAN_SCHEMA, source_rom_sha256=_sha(source),
         materialized_map_count=value['materialized_map_count'],
         native_source_sha256=exported['native_source_sha256'],
@@ -850,6 +851,8 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
     attributes = _page_source_attributes(source, value, assets, areas, authenticated)
     if attributes is not None:
         result['source_attributes'] = attributes
+    if shrine_beach:
+        result['shrine_beach'] = True
     result['plan_sha256'] = _sha(_json_bytes(result))
     return result
 
