@@ -1,4 +1,4 @@
-; hos_timber_a Minish Cap DFR1 door frames & lookup ($45B700..$45BFFF).
+; hos_timber_a Minish Cap DFR1 door frames & lookup ($45B700..$45BE00).
 pushpc
 org $45B700
 HosArt_Passage_N:
@@ -198,5 +198,5 @@ HosDoor_PatternLookup:
   dw $318A, HosArt_Key_E
   dw $31A2, HosArt_Shutter_E
   dw $FFFF
-assert pc() <= $45BFFF, "hos_timber_a DFR1 door patterns exceeded $45B700..$45BFFF"
+assert pc() <= $45BE00, "hos_timber_a DFR1 door patterns exceeded $45B700..$45BE00"
 pullpc

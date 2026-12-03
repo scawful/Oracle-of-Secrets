@@ -225,7 +225,7 @@ S1_LOWER = ["$0842", "$10A4", "$18E7", "$214A", "$29CE", "$3651", "$42D4"]
 S1_CEIL  = ["$0842", "$10C4", "$1948", "$21CC", "$2E50", "$0863", "$0863"]
 
 S2_WALLS = ["$0C43", "$0C6A", "$0CB1", "$1118", "$199D", "$263F", "$42FF"]
-S2_DOORS = ["$1043", "$1087", "$14EC", "$1971", "$2616", "$32BA", "$471D"]
+S2_DOORS = ["$1043", "$1087", "$14EC", "$1D72", "$2617", "$36BC", "$579F"]
 S2_LOWER = ["$0C43", "$1065", "$1488", "$18CB", "$210E", "$2952", "$35B6"]
 S2_BASALT = ["$0C43", "$1066", "$1489", "$18CC", "$2110", "$2D74", "$3DF8"]
 S2_LAVA  = ["$0849", "$086F", "$0CB6", "$0D1C", "$11DF", "$1A9F", "$2B5F"]
@@ -865,6 +865,82 @@ def _export_editable_asset(
     ysync.export_asset(entry, root=REPO)
 
 
+def _restore_caldera_walls(
+    alloc: StrictAllocator, template: StrictAllocator, template_words: dict[str, list[str]],
+) -> dict[str, list[str]]:
+    """Use the approved boulder pixels and preserve the collision at each wall cell."""
+    name = "shrine_power_earth_boulders"
+    source = REPO / "Data/graphics/editable/mc_kits" / name
+    patterns = json.loads((source / f"{name}.words.json").read_text())["classes"]
+    if set(template_words) - {"034", "071"} != set(patterns):
+        raise ValueError("S2 boulder classes and wall collision template differ")
+    pages = {}
+    for page in (1, 2, 3):
+        grid = sheet_codec.text_to_grid((source / f"{name}.slot{page}.txt").read_text())
+        pages[page] = swk.grid32_to_tiles64(grid, 0)
+
+    result = {}
+    for cls, original in template_words.items():
+        # $034 and $071 are the consolidation's solid coping filler.
+        donor_words = patterns.get(cls, original)
+        source_tiles = pages if cls in patterns else template.sheets
+        if len(donor_words) != len(original):
+            raise ValueError(f"S2 wall class ${cls} changed dimensions")
+        result[cls] = []
+        for donor_word, original_word in zip(donor_words, original):
+            donor = mck.parse_word(donor_word)
+            native = mck.parse_word(original_word)
+            tile = source_tiles[(donor & 0x3FF) // 64][donor & 63]
+            if donor & 0x4000:
+                tile = d6b._hflip_tile(tile)
+            if donor & 0x8000:
+                tile = d6b._vflip_tile(tile)
+            result[cls].append(alloc.alloc_tile(
+                tile, (donor >> 10) & 7, "wall", (1, 3),
+                tile_type=template.tile_types[native & 0x3FF], prio=(native >> 13) & 1,
+            ))
+    return result
+
+
+def _caldera_doors(
+    state_stamps: dict[str, tuple[list[list[Tile8 | None]], int]],
+) -> dict[str, tuple[list[list[Tile8 | None]], int]]:
+    """Apply the ex24 rounded casing and md04 key plates at the existing DFR1 anchors."""
+    import build_shrine_power_redrock_kit as caldera
+
+    ramp = [mck.bgr555_to_rgb(mck.parse_word(w)) for w in S2_DOORS]
+    with Image.open(caldera.MC_STYLE_DIR / "minish_example_24.png") as image:
+        ex24 = image.convert("RGB")
+    with Image.open(caldera.MC_STYLE_DIR / "minish_dungeon_04.png") as image:
+        md04 = image.convert("RGB")
+    # Mirror the casing only. Lock plates and stair treads stay upright on every face.
+    faces = {
+        "N": mck.crop_tiles(ex24, 208, 16, 6, 4, ramp),
+        "S": mck.crop_tiles(ex24, 208, 16, 6, 4, ramp, vflip=True),
+        "W": mck.crop_tiles(ex24, 272, 80, 4, 6, ramp, hflip=True),
+        "E": mck.crop_tiles(ex24, 272, 80, 4, 6, ramp),
+    }
+    keys = {
+        "N": mck.crop_iron_tiles(md04, 352, 144, 2, 2, preserve_bright_keyhole=True),
+        "W": mck.crop_iron_tiles(md04, 464, 96, 2, 2, preserve_bright_keyhole=True),
+    }
+    keys["S"] = keys["N"]
+    keys["E"] = [[d6b._hflip_tile(t) for t in reversed(row)] for row in keys["W"]]
+    center = {"N": (2, 2), "S": (0, 2), "W": (2, 2), "E": (2, 0)}
+    result = {}
+    for name, (state, pal) in state_stamps.items():
+        face = name.rsplit("_", 1)[1]
+        r0, c0 = center[face]
+        rounded = w1._mask_md01_door_corners(faces[face], face)
+        for dr in range(2):
+            for dc in range(2):
+                rounded[r0 + dr][c0 + dc] = (
+                    keys[face][dr][dc] if name.startswith("Key_") else state[r0 + dr][c0 + dc]
+                )
+        result[name] = rounded, pal
+    return result
+
+
 def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
     mc01 = Image.open(w1._donor_path("interiors_catalog.json", "_MC Style/minish_castle_01.png")).convert("RGB")
     md01 = Image.open(w1._donor_path("dungeons_catalog.json", "minish_dungeon_01.png")).convert("RGB")
@@ -1232,13 +1308,13 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
         for sl in (1, 2, 3, 5)
     }
     s2_alloc = StrictAllocator("shrine_power_lava", rom, s2_slots, s2_pools)
-    s2_words = _build_walls_for_kit(s2_alloc, md_wn, md_ws, md_ww, md_we, (1, 3, 2), floor_pal_idx=3)
+    template = StrictAllocator("s2_wall_collision", rom, s2_slots, s2_pools)
+    template_words = _build_walls_for_kit(template, md_wn, md_ws, md_ww, md_we, (1, 3, 2), floor_pal_idx=3)
+    s2_words = _restore_caldera_walls(s2_alloc, template, template_words)
     s2_skip = shrine_skip | {"Sealed_W", "Sealed_E", "Blasted_W", "Blasted_E"}
     s2_doors_raw = {k: v for k, v in _make_md01_door_dict(md_wn, md_ws, md_ww, md_we, True).items() if k not in s2_skip}
-    s2_stamps_json, s2_stamps_asm = _encode_stamps(s2_alloc, "S2PowerArt", s2_doors_raw, (3, 5, 2, 1), (1, 3, 2, 5))
-    # Not emitted here: S2PowerArt_CaveExit_S (md01 lit exit 416,48 6x4, unflipped,
-    # slot-5 chars $140-$149/$14B, row 3 priority) is appended to the committed
-    # pattern file for EstateDoor_CaveExitStamps. A regenerated S2 must re-add it.
+    s2_stamps_json, s2_stamps_asm = _encode_stamps(s2_alloc, "S2PowerArt", _caldera_doors(s2_doors_raw), (5, 3, 1), (1, 3))
+    # The volcanic caverns use the native south cave mouth.
     s2_splices = [
         {"first": 0, "words": S2_DOORS},
         {"first": 8, "words": S2_DOORS},
@@ -1492,7 +1568,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
         s2_written = {sl: sid for sl, sid in s2_slots.items() if any(c >> 6 == sl for c in s2_alloc.allocated_chars)}
         b72 += _write_kit_files(
             "shrine_power_lava", "shrine_power_lava", "SPL1",
-            "S2 Shrine of Power — MC Volcanic Crimson 4-Tile Walls, Bronze Doors & Molten $5D Lava",
+            "S2 Shrine of Power — MinishCave2 Volcanic Boulders, Rounded Cavern Doors & Molten $5D Lava",
             S2_ROOMS, 0x0D, 0x18, 0x0870, 0x8B, 0x72, None,
             s2_alloc, s2_written, [{"remap_from": "0x5D", "stream_file": lava_rel}],
             sorted(s2_alloc.allocated_chars), s2_alloc.tile_types,
@@ -1583,7 +1659,7 @@ def build_all(rom: bytes, *, write: bool) -> dict[str, Any]:
             s1_alloc.sheets, [1, 3, 5, 6], S1_WALLS, S1_DOORS, S1_LOWER, 0x72,
         )
         _export_editable_asset(
-            manifest, "s2_shrine_power", "S2 Shrine of Power — MC Volcanic Crimson Walls & Bronze Doors",
+            manifest, "s2_shrine_power", "S2 Shrine of Power — Volcanic Boulders & Rounded Cavern Doors",
             s2_alloc.sheets, sorted(s2_written), S2_WALLS, S2_DOORS, S2_LOWER, 0x72,
         )
         MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

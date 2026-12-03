@@ -87,7 +87,7 @@ BossFx_PalTick   = $7FA3EE
 BossFx_HostStage = $7FA3EF ; free for the owner (D8: storm stage)
 BossFx_PalTarget = $7FA3F0 ; 8 words
 
-; WRAM $7FA2C0-$7FA2DF: the column's two HDMA tables (16 B each).
+; WRAM $7FA2C0-$7FA2DF: legacy non-repeat column tables (now hosted in RepA/B).
 BossFx_ColTblA   = $7FA2C0
 BossFx_ColTblB   = $7FA2D0
 ; WRAM $7FA400-$7FA40F: the light column.
@@ -96,11 +96,18 @@ BossFx_ColL      = $7FA401 ; window 2 left
 BossFx_ColR      = $7FA402 ; window 2 right
 BossFx_ColBot    = $7FA403 ; last lit scanline + 1
 BossFx_ColBuf    = $7FA404 ; 0 = table A was built last, 1 = B
+BossFx_ColMode   = $7FA405 ; 0 = solid/tell, 1 = vertical translucent beam+pulse, 2 = horizontal translucent band
+BossFx_ColPulse  = $7FA406 ; screen scanline center of descending sunlight pulse (0 = off)
 BossFx_ColOn     = $7FA407 ; 1 = ch5 + window 2 are ours
 BossFx_ColMain   = $7FA408 ; TMW bits we set
 BossFx_ColSub    = $7FA409 ; TSW bits we set
 BossFx_ColFix    = $7FA40A ; 3 B: saved $9C-$9E
 assert BossFx_ColFix+3 <= $7FA410, "BossFx column state left $7FA400-$7FA40F"
+
+; WRAM $7FA700-$7FAAFF: double-buffered HDMA tables for window-2 light beams (512 B stride).
+BossFx_ColRepA   = $7FA700
+BossFx_ColRepB   = $7FA900
+assert BossFx_ColRepB+$0200 <= $7FB000, "BossFx column repeat tables left $7FA700-$7FAFFF"
 
 ; WRAM $7FA420-$7FA6DF: the wave tables (double buffered).
 BossFx_TblA      = $7FA420 ; 337 B: 112 x (hdr $02, lo, hi) + $00
@@ -587,6 +594,7 @@ BossFx_ColumnStart:
   LDA $01, S : AND.b #$03 : STA.l BossFx_ColMain
   TYA : AND.b #$03 : STA.l BossFx_ColSub
   LDA.b #$00 : STA.l BossFx_ColTop : STA.l BossFx_ColR : STA.l BossFx_ColBuf
+  STA.l BossFx_ColMode : STA.l BossFx_ColPulse
   LDA.b #224 : STA.l BossFx_ColBot
   LDA.b #$FF : STA.l BossFx_ColL
   LDA.b $9C : STA.l BossFx_ColFix
@@ -652,45 +660,44 @@ BossFx_ColumnLR:
   RTL
 }
 
-; Window table from ColTop/ColBot/ColL/ColR into the back buffer; ch5 points
-; at it from the next frame. M=8 X=8; uses X/Y, $00-$03.
+; Sets column mode (A: 0=solid, 1=vertical translucent beam, 2=horizontal translucent band)
+; and descending pulse scanline Y before BossFx_ColumnSet / BossFx_ColumnLR. M=8 X=8.
+BossFx_ColumnMode_Long:
+  STA.l BossFx_ColMode
+  TYA : STA.l BossFx_ColPulse
+  RTL
+
+; Window table from ColTop/ColBot/ColL/ColR into ColRepA/B (Modes 0/1/2, Bank $FE). M=8 X=8.
 BossFx_ColBuild:
-{
-  LDA.l BossFx_ColBuf : EOR.b #$01 : STA.l BossFx_ColBuf
-  ASL #4 : TAX                         ; X = 0 (A) or 16 (B)
-  TXY
-  LDA.l BossFx_ColTop : STA.b $00
-  LDA.b #$FF : STA.b $02 : STZ.b $03
-  JSR .seg                             ; hidden rows above
-  LDA.l BossFx_ColBot : CMP.b #225 : BCC + : LDA.b #224 : +
-  SEC : SBC.l BossFx_ColTop : BCS + : LDA.b #$00 : +
-  STA.b $00
-  LDA.l BossFx_ColL : STA.b $02
-  LDA.l BossFx_ColR : STA.b $03
-  JSR .seg                             ; lit rows
-  LDA.l BossFx_ColBot : CMP.b #225 : BCC + : LDA.b #224 : +
-  EOR.b #$FF : SEC : ADC.b #224 : STA.b $00 ; 224 - bottom
-  LDA.b #$FF : STA.b $02 : STZ.b $03
-  JSR .seg                             ; hidden rows below
-  LDA.b #$00 : STA.l BossFx_ColTblA, X ; end
-  TYA : CLC : ADC.b #BossFx_ColTblA : STA.l $004352
-  LDA.b #BossFx_ColTblA>>8 : STA.l $004353
+  JSL BossFx_ColBuild_BankFE_Long
   RTS
 
-  ; $00 lines (split at 112) of L $02 / R $03.
-  .seg
-  LDA.b $00 : BEQ .sdone
-  CMP.b #$71 : BCC + : LDA.b #$70 : +
-  STA.l BossFx_ColTblA, X : STA.b $01
-  LDA.b $02 : STA.l BossFx_ColTblA+1, X
-  LDA.b $03 : STA.l BossFx_ColTblA+2, X
-  INX #3
-  LDA.b $00 : SEC : SBC.b $01 : STA.b $00
-  BRA .seg
-  .sdone
-  RTS
+; A = region-B slots left after the carrier. Flushes queued puffs over Link
+; directly into Region B without re-running Manta_DrawPuffsPass. M=8 X=8.
+Manta_DrawPuffsBehindLink_Long:
+{
+  BEQ .out
+  STA.b $0A
+  LDA.l D8Fx_RegBPuffCnt : BEQ .out
+  CMP.b $0A : BCC + : LDA.b $0A : +
+  STA.b $0A                            ; $0A = min(queue_cnt, avail)
+  ASL #2
+  JSL $0DBA84|$800000                  ; SpriteDraw_AllocateOAMFromRegionB
+  LDX.b $0A : DEX
+  .ext
+    TXA : TAY : LDA.l D8Fx_RegBPuffE, X : STA.b ($92), Y
+    DEX : BPL .ext
+  PHB
+  REP #$30
+  LDA.b $0A : AND.w #$00FF : ASL #2 : DEC A
+  LDX.w #D8Fx_RegBPuffX&$FFFF
+  LDY.b $90
+  MVN $7E, $7F
+  SEP #$30
+  PLB
+  .out
+  RTL
 }
-assert (BossFx_ColTblA&$FF)+32 <= $100, "BossFx column tables cross a page"
 
 BossFx_ColumnColor:
 {
@@ -723,7 +730,7 @@ BossFx_ColumnOff:
   LDA.l BossFx_ColFix   : STA.b $9C
   LDA.l BossFx_ColFix+1 : STA.b $9D
   LDA.l BossFx_ColFix+2 : STA.b $9E
-  LDA.b #$00 : STA.l BossFx_ColOn
+  LDA.b #$00 : STA.l BossFx_ColOn : STA.l BossFx_ColMode : STA.l BossFx_ColPulse
   .done
   RTS
 }
@@ -792,10 +799,22 @@ D8Fx_PopSparkY     = $7FA1B9 ; 2B: popped puff world Y
 D8Fx_HitSparkTmr   = $7FA1BB ; 1B: 12 -> 0 sword/orb impact starburst timer
 D8Fx_HitSparkX     = $7FA1BC ; 2B: impact world X
 D8Fx_HitSparkY     = $7FA1BE ; 2B: impact world Y
-D8Fx_WramEnd       = $7FA1C0
+D8Fx_TinkKind      = $7FA1C0 ; 1B: 0=metal/ward clink, 1=armored cloud bounce
+D8Fx_BreakTmr      = $7FA1C1 ; 1B: 16 -> 0 radial shield-break shatter timer
+D8Fx_BreakX        = $7FA1C2 ; 2B: shield-break world X
+D8Fx_BreakY        = $7FA1C4 ; 2B: shield-break world Y
+D8Fx_BehindCache   = $7FA1C6 ; 1B: cached per-frame Manta_BehindId result (shared with Bank $2E)
+D8Fx_RegBPuffCnt   = $7FA1C7 ; 1B: 0..10 queued Region-B puffs overlapping Link this frame
+D8Fx_RegBPuffX     = $7FA1C8 ; 10B: queued OAM X low bytes
+D8Fx_RegBPuffY     = $7FA1D2 ; 10B: queued OAM Y bytes
+D8Fx_RegBPuffT     = $7FA1DC ; 10B: queued OAM tile bytes
+D8Fx_RegBPuffP     = $7FA1E6 ; 10B: queued OAM props bytes
+D8Fx_RegBPuffE     = $7FA1F0 ; 10B: queued OAM size/high-X ext bytes ($02/$03)
+D8Fx_WramEnd       = $7FA1FA
 assert D8Fx_WramEnd <= BossFx_WaveLastStage, "D8Fx WRAM overlapped BossFx wave/twist state"
+assert (D8Fx_WramEnd-D8Fx_GalePalState) <= $80, "D8Fx_ClearWram DEX:BPL range exceeded 128 B"
 
-; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1BF). M=8 X=8 in/out; preserves A/X/Y.
+; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1F9). M=8 X=8 in/out; preserves A/X/Y.
 D8Fx_ClearWram:
 {
   PHA : PHX
@@ -928,6 +947,7 @@ D8Fx_TickCombatFx_Long:
 {
   LDA.l D8Fx_PopSparkTmr : BEQ + : DEC A : STA.l D8Fx_PopSparkTmr : +
   LDA.l D8Fx_HitSparkTmr : BEQ + : DEC A : STA.l D8Fx_HitSparkTmr : +
+  LDA.l D8Fx_BreakTmr    : BEQ + : DEC A : STA.l D8Fx_BreakTmr    : +
   ; Decay dead Gale's killing-blow Manta_Flash+1 (22 -> 0) since Manta_TickOne skips !MState_Dead.
   LDA.l Manta_State+1 : CMP.b #!MState_Dead : BNE .chk_gd
     LDA.l Manta_Flash+1 : BEQ .chk_gd : DEC A : STA.l Manta_Flash+1
@@ -1035,13 +1055,16 @@ D8Fx_EmitCorner:
   JMP D8Fx_EmitWorld8
 }
 
-; Loads Manta_X[Y]/Manta_Y[Y] into $00/$02 under DBR=$7E. M=8 X=8 in/out; preserves Y.
+; Loads Manta_X[Y] and face-anchored Y (Manta_Y - 22 Mother, -10 Gale) into $00/$02
+; under DBR=$7E. M=8 X=8 in/out; preserves Y.
 D8Fx_LoadMantaXY:
 {
   TYA : ASL A : TAX
   REP #$20
   LDA.w Manta_X&$FFFF, X : STA.b $00
-  LDA.w Manta_Y&$FFFF, X : STA.b $02
+  LDA.w Manta_Y&$FFFF, X : SEC : SBC.w #10
+  CPX.b #$00 : BNE + : SEC : SBC.w #12 : +
+  STA.b $02
   SEP #$20
   RTS
 }
@@ -1057,7 +1080,12 @@ D8Fx_DrawTargetSignifiers_Long:
   LDA.l Manta_Withdraw : CMP.b #$01 : BEQ .run
   LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .run
   LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BEQ .run
+  .chk_bare
+  LDA.l Manta_PuffMask+0 : BEQ .bare_only
+  LDA.l Manta_PuffMask+1 : BEQ .bare_only
     RTL
+  .bare_only
+  JML D8Fx_DrawBareSignifiers_Bank7A_Long|$800000
   .run
   PHB : PHX : PHY
   LDA.b #$7E : PHA : PLB
@@ -1091,12 +1119,12 @@ D8Fx_DrawTargetSignifiers_Long:
     LDA.w Manta_ShieldTgt&$FFFF : CMP.b $0F : BNE .next
     .do_lock
     JSR D8Fx_LoadMantaXY
-    LDA.b #!MProp_Solar
+    LDX.b #!MProp_Solar
     CPY.b #$01 : BEQ .have_lp
       LDA.b $1A : AND.b #$04 : BEQ .have_lp
-      LDA.b #!MProp_Strike
+      LDX.b #!MProp_Strike
     .have_lp
-    STA.b $0F
+    STX.b $0F
     LDA.w Manta_ShieldChg&$FFFF : BEQ .ring_pulse
     TYA : CMP.w Manta_ShieldTgt&$FFFF : BEQ .emit_ring
     .ring_pulse
@@ -1120,16 +1148,16 @@ D8Fx_DrawTargetSignifiers_Long:
     BRL .loop
   .done
   PLY : PLX : PLB
-  RTL
+  BRL .chk_bare
 }
 
 ; Combat impact, Gale multi-beat death & banking-to-Pad warning OAM FX (Region A, prio 2).
-; M=8 X=8; preserves X/Y/DBR. Zero-push fast exit when no active FX/warning timers are armed.
+; M=8 X=8; preserves X/Y/DBR. Delegates Tink / ShieldBreak / R6 cues to Bank $7A only when active.
 D8Fx_DrawCombatFx_Long:
 {
   LDA.l D8Fx_GaleDeathTmr : ORA.l D8Fx_PopSparkTmr : ORA.l D8Fx_HitSparkTmr
-  ORA.l Manta_TinkTmr : ORA.l !D8R5_BankSlide : BNE .run
-    RTL
+  ORA.l !D8R5_BankSlide : BNE .run
+    BRL .chk_r6
   .run
   PHB : PHX : PHY
   LDA.b #$7E : PHA : PLB
@@ -1174,7 +1202,7 @@ D8Fx_DrawCombatFx_Long:
 
   .chk_hit
   ; 3. Sword / orb impact starburst (12 -> 0)
-  LDA.l D8Fx_HitSparkTmr : BEQ .chk_tink
+  LDA.l D8Fx_HitSparkTmr : BEQ .chk_bank
     STA.b $0E
     REP #$20
     LDA.l D8Fx_HitSparkX : STA.b $00 : LDA.l D8Fx_HitSparkY : STA.b $02
@@ -1184,21 +1212,6 @@ D8Fx_DrawCombatFx_Long:
     EOR.b #$FF : INC A : STA.b $0B
     LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
     JSR D8Fx_EmitPair8
-
-  .chk_tink
-  ; 4. Upgraded guarded/armored deflect clink ring + spark (Manta_TinkTmr > 10)
-  LDA.w Manta_TinkTmr&$FFFF : CMP.b #11 : BCC .chk_bank
-    STA.b $0E
-    REP #$20
-    LDA.w Manta_TinkX&$FFFF : STA.b $00 : LDA.w Manta_TinkY&$FFFF : STA.b $02
-    SEP #$20
-    STZ.b $0A : STZ.b $0B
-    LDA.b #!MTile_StrikeRing : STA.b $08 : LDA.b #!MProp_Strike : STA.b $0C
-    JSR D8Fx_EmitWorld16
-    LDA.b #21 : SEC : SBC.b $0E : ASL A : STA.b $0A
-    EOR.b #$FF : INC A : STA.b $0B
-    LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
-    JSR D8Fx_EmitWorld8
 
   .chk_bank
   ; 5. Banking / HIGH-Surge Jump-to-Pad Warning Cue (!D8R5_BankSlide != 0):
@@ -1247,7 +1260,22 @@ D8Fx_DrawCombatFx_Long:
   SEP #$20
   .done
   PLY : PLX : PLB
-  RTL
+  .chk_r6
+  LDA.l D8Fx_BreakTmr : BNE .go_r6
+  LDA.l Manta_TinkTmr : CMP.b #11 : BCS .go_r6
+  LDA.l Manta_MPat : CMP.b #$02 : BNE + ; !MPat_Tell (defined later in d8_boss_ground.asm:122)
+    LDA.l Manta_RideState : CMP.b #$01 : BEQ .go_r6
+    .ret_r6
+    RTL
+  +
+  BCS .ret_r6
+  LDA.l Manta_Stance : BNE +
+    LDA.l Manta_PuffMask+0 : ORA.l Manta_HP+1 : BNE .ret_r6
+    LDA.l Manta_Phase2 : BEQ .ret_r6
+  +
+  LDA.l Manta_RideState : CMP.b #$03 : BEQ .ret_r6
+  .go_r6
+  JML D8Fx_DrawR6CombatFx_Bank7A_Long|$800000
 }
 
 ; Mother Finale multi-beat cascading explosions & dissipation (Region A, prio 2).

@@ -1,0 +1,161 @@
+{
+  "rm0028_entry_xy": [
+    248,
+    472
+  ],
+  "rm012A_from_0028_xy": [
+    249,
+    302
+  ],
+  "rm0038_W0_entry_xy": [
+    25,
+    120
+  ],
+  "rm0038_west_colmap_2a_hits": [],
+  "rm0038_west_wall_checks": [
+    [
+      "y=96",
+      [
+        64,
+        96
+      ]
+    ],
+    [
+      "y=102",
+      [
+        64,
+        102
+      ]
+    ],
+    [
+      "exact_92_178",
+      [
+        64,
+        178
+      ]
+    ],
+    [
+      "y=200",
+      [
+        64,
+        200
+      ]
+    ],
+    [
+      "y=224",
+      [
+        64,
+        224
+      ]
+    ],
+    [
+      "y=256",
+      [
+        64,
+        255
+      ]
+    ],
+    [
+      "y=304",
+      [
+        64,
+        296
+      ]
+    ]
+  ],
+  "rm0038_key_pot_dry": {
+    "xy": [
+      88,
+      264
+    ],
+    "hp_before": 96,
+    "hp_after": 96,
+    "link_state_5d": 0
+  },
+  "rm0038_keys_after_pot": 1,
+  "rm012A_return_W0_xy": [
+    471,
+    120
+  ],
+  "rm0038_south_lip_pool_xy": [
+    104,
+    358
+  ],
+  "rm0038_south_lip_hp_delta": 0,
+  "rm0037_from_W2_zero_dmg_xy": [
+    471,
+    376
+  ],
+  "rm0037_from_W2_hp": 96,
+  "rm0038_north_spikes_green_mail": {
+    "hp_before": 96,
+    "hp_after": 72,
+    "damage_units": 24,
+    "damage_hearts": 3.0,
+    "end_xy": [
+      412,
+      88
+    ]
+  },
+  "rm0038_south_pool_5d": 4,
+  "rm0037_from_W2": {
+    "xy": [
+      448,
+      413
+    ],
+    "hp_via_north_spikes": 72
+  },
+  "rm012B_entry": {
+    "xy": [
+      226,
+      133
+    ],
+    "diving_0aab": 1,
+    "water_gate": 0,
+    "shutter_068c": "0x0F00",
+    "link_5d": 0
+  },
+  "rm012B_valve_opened": {
+    "water_gate": 32,
+    "shutter_068c": "0x8F80",
+    "diving_0aab": 1
+  },
+  "rm012B_south_chamber": {
+    "room": "0x012B",
+    "xy": [
+      248,
+      325
+    ],
+    "diving_0aab": 1,
+    "link_5d": 0
+  },
+  "rm012B_blue_mail": {
+    "armor_7ef35b": 1,
+    "sword_flags_7ef3bd": 0
+  },
+  "rm012A_resurface": {
+    "room": "0x012A",
+    "xy": [
+      248,
+      144
+    ],
+    "link_5d": 4,
+    "diving_0aab": 0
+  },
+  "rm012B_reentry_persistent": {
+    "water_gate": 32,
+    "shutter_068c": "0x8F80"
+  },
+  "rm0038_north_spikes_blue_mail": {
+    "hp_before": 96,
+    "hp_after": 72,
+    "damage_units": 24,
+    "damage_hearts": 3.0
+  },
+  "rm010B_chest0": {
+    "rupees_before": 0,
+    "rupees_target": 100,
+    "rupees_display": 100,
+    "delta": 100
+  }
+}

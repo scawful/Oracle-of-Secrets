@@ -35,24 +35,43 @@ EstateDoor_StraightStep:
   dw $0000, $4000, $0000, $4000, $0000, $4000
 }
 
-; Grand exit origin for the 10x6 kit frame (JSL from EstateDoor_GrandExit; Bank $45 is full).
-; Entry M=16, X=16, $08 = vanilla obj2656 tilemap offset. Exit $08 moved down 2 rows
-; (skips vanilla rows 0..1), or 4 rows for D3 Kalyxo castle ($92 main, $93 halls) so the
-; pillar tops meet the bottom wall's top edge (scawful 2026-12-01: "pull those forward").
-; Preserves X/Y.
+if !EstateDoor_UseDfr1 == 1
+; A = sync style, X = address of lower six rows, DBR = pattern bank,
+; M/X=16. The optional carpet precedes the main frame by 20 tile words.
 EstateDoor_GrandExitOrigin:
 {
+  PHX : PHA
+  pushns : namespace off
+  LDA.l WallSel_DoorApronCount
+  pullns
+  AND.w #$00FF : TAX : BEQ .regular
+.scan
+  DEX
+  pushns : namespace off
+  LDA.l WallSel_DoorApronStyles,X
+  pullns
+  AND.w #$00FF
+  CMP $01,S : BEQ .apron
+  CPX.w #0 : BNE .scan
+.regular
+  PLA : PLX
+  CMP.w #$0092 : BEQ .castle
+  CMP.w #$0093 : BNE .lower
+.castle
   LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
-  PHX : PHY
-  SEP #$30 : JSL WallSel_GetSyncStyle : REP #$30
-  PLY : PLX
-  AND.w #$00FF : CMP.w #$0092 : BEQ .drop
-  CMP.w #$0093 : BNE .done
-.drop
+  BRA .lower
+.apron
+  PLA : PLX : PHX
+  LDA.b $08 : PHA
+  TXA : SEC : SBC.w #40 : TAX
+  LDA.w #2 : STA.b $0C : LDA.w #1 : STA.b $06
+  JSL EstateDoor_StampLong
+  PLA : STA.b $08 : PLX
+.lower
   LDA.b $08 : CLC : ADC.w #$0100 : STA.b $08
-.done
   RTL
 }
+endif
 
 ; Called (JSL) from EstateDoor_SpiralStair in bank $45, which is full.
 ; The 6x4 frame fills the 4-deep kit wall (rows 0-3 from the stair origin),

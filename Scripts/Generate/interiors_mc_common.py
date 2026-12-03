@@ -314,7 +314,8 @@ def crop_patch_grid(
                         else:
                             best_i = 1
                             best_d = 1 << 30
-                            for idx, rc in enumerate(ramp_rgb[1:], 1):
+                            # The seven opaque colors occupy hardware indices 1 through 7.
+                            for idx, rc in enumerate(ramp_rgb, 1):
                                 d = (rgb[0] - rc[0]) ** 2 + (rgb[1] - rc[1]) ** 2 + (rgb[2] - rc[2]) ** 2
                                 if d < best_d:
                                     best_d = d

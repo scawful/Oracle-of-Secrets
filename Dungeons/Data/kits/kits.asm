@@ -33,6 +33,7 @@
 ;   blocked object 117: not a selector class: the candidate draws other words in rooms 0CE
 ;   blocked object FE7: not a selector class: the candidate draws other words in rooms 0AE
 ; glacia_cave_b2_red (N9_b2_red) [routed]: B2 Non-Puzzle Red Ice kit ($9E,$9F): keeps crimson-ruby rock & red ice on non-ice-puzzle B2 rooms while ice-puzzle rooms $AE/$AF use blue ice (glacia_cave_art17).
+; glacia_estate_first_floor (N8) [routed]: First-floor Castle timber ends and Temple of Droplets ice coping recovered from b00568755. The other Estate rooms retain their separate material.
 ; glacia_estate_timber (N8) [routed]: Glacia Estate MC-A Gothic Frosted Stone walls (MinishDarkHyruleCastle.png + MCGFX/TempleOfDroplets1.png icicle trim) + seamless 5-tile castle stone diagonals (190/191/1A6/1A7/1A8). Packed into 28 verified-free Slot-3 ($FE) + 17 free static Slot-6 ($F3, high_palette_chars) cells; Slot-6 animation $1B0-$1BF & all B1/B2 cave kits (glacia_cave_art17, glacia_cave_b2_red) preserved untouched.
 ; goron_storage (GORS) [routed]: Wing 4 Goron Storage ($A4, room 0x10D, 0 B streams): shares $8C Cave Slots 0/1/3 ($02/$03/$0B) & Cave DFR1 cleanly avoiding 049..04B/09C/0AB.
 ; graveyard_cavern (GRVC) [routed]: Wing 2 Below Graveyard ($A6, room 0x113, Bank $65 slice 0): MinishCave2 crypt walls + Graveyard DFR1 doors.
@@ -49,9 +50,9 @@
 ; lw_ranch_timber (W3_0xA1) [routed]: Wing 3 Ranch Interiors ($A1, rooms 101/108): sync_streams sharing $A0 Slots 1/2/3 (0 B ROM) + golden barn palette.
 ; s1_shrine_wisdom (S1W) [routed]: S1 Shrine of Wisdom — MC Deepwood Emerald-Slate 4-Tile Temple Walls & Doors
 ; s3_courage (S3) [routed]: S3 Shrine of Courage 4-tile md03 Deepwood Shrine emerald-limestone kit + un-clipped DFR1 doors (Bank $70).
-; shrine_power_lava (SPL1) [routed]: S2 Shrine of Power — MC Volcanic Crimson 4-Tile Walls, Bronze Doors & Molten $5D Lava
+; shrine_power_lava (SPL1) [routed]: S2 Shrine of Power — MinishCave2 Volcanic Boulders, Rounded Cavern Doors & Molten $5D Lava
 ; triforce_sanctuary (TRIF) [routed]: Wing 4 Triforce Sanctuary ($A5, 000/010 Light World, Bank $65 slice 1 Slot 2 $10): minish_castle_01 royal 4-tile stone walls and Passage_W; 010 S keeps the native fancy exit.
-; zora_dark_v10 (D4A) [routed]: D4 Zora Temple — MC Cascade Jade 4-Tile Walls, Teal-Stone Doors & Grand Exit
+; zora_dark_v10 (D4A) [routed]: D4 Zora Temple — Living Water pale-blue masonry with the selected room $044 turned rim, preserved mitres and blue-gray stone doors.
 ; zora_jabu_chambers (ZORA_J) [routed]: Wing 4 Zora Shrine + Jabu-Jabu Chambers ($A3, Bank $65 slice 1): 4-tile water-stone walls, DFR1 doors; 0x130 Cave Exit keeps native mouth art.
 
 ; ---- private ids: vanilla spare rows, palette offsets, no room uses them ----
@@ -331,15 +332,25 @@ pullpc
 assert read1(($220000|read2($228000+$13C))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$13C))+1)*4)) == $08, "room $09E header no longer matches kit glacia_cave_b2_red"
 assert read1(($220000|read2($228000+$13E))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$13E))+1)*4)) == $08, "room $09F header no longer matches kit glacia_cave_b2_red"
 
+; ---- kit glacia_estate_first_floor -> profile 45 glacia_estate_first_floor ----
+assert read1(($220000|read2($228000+$15A))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15A))+1)*4)) == $08, "room $0AD header no longer matches kit glacia_estate_first_floor"
+assert read1(($220000|read2($228000+$176))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$176))+1)*4)) == $08, "room $0BB header no longer matches kit glacia_estate_first_floor"
+assert read1(($220000|read2($228000+$178))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$178))+1)*4)) == $08, "room $0BC header no longer matches kit glacia_estate_first_floor"
+assert read1(($220000|read2($228000+$17A))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$17A))+1)*4)) == $08, "room $0BD header no longer matches kit glacia_estate_first_floor"
+assert read1(($220000|read2($228000+$196))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$196))+1)*4)) == $08, "room $0CB header no longer matches kit glacia_estate_first_floor"
+assert read1(($220000|read2($228000+$198))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$198))+1)*4)) == $08, "room $0CC header no longer matches kit glacia_estate_first_floor"
+assert read1(($220000|read2($228000+$1B6))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B6))+1)*4)) == $08, "room $0DB header no longer matches kit glacia_estate_first_floor"
+assert read1($00E0CB) == $61, "kit glacia_estate_first_floor slot 0 source is not sheet $61"
+assert read1($00E0CC) == $01, "kit glacia_estate_first_floor slot 1 source is not sheet $01"
+assert read1($00DDC3) == $0B, "kit glacia_estate_first_floor slot 3 source is not sheet $0B"
+assert read1($00DDC6) == $1D, "kit glacia_estate_first_floor slot 6 source is not sheet $1D"
+pushpc
+org $00DE03 ; @hook module=Dungeons kind=data protected_size=4
+  db $0B, read1($00DDC4), read1($00DDC5), $1D
+pullpc
+
 ; ---- kit glacia_estate_timber -> profile 2 glacia_frozen_timber ----
 assert read1(($220000|read2($228000+$158))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$158))+1)*4)) == $08, "room $0AC header no longer matches kit glacia_estate_timber"
-assert read1(($220000|read2($228000+$15A))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$15A))+1)*4)) == $08, "room $0AD header no longer matches kit glacia_estate_timber"
-assert read1(($220000|read2($228000+$176))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$176))+1)*4)) == $08, "room $0BB header no longer matches kit glacia_estate_timber"
-assert read1(($220000|read2($228000+$178))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$178))+1)*4)) == $08, "room $0BC header no longer matches kit glacia_estate_timber"
-assert read1(($220000|read2($228000+$17A))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$17A))+1)*4)) == $08, "room $0BD header no longer matches kit glacia_estate_timber"
-assert read1(($220000|read2($228000+$196))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$196))+1)*4)) == $08, "room $0CB header no longer matches kit glacia_estate_timber"
-assert read1(($220000|read2($228000+$198))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$198))+1)*4)) == $08, "room $0CC header no longer matches kit glacia_estate_timber"
-assert read1(($220000|read2($228000+$1B6))+2) == $0B && read1($0ED460+(read1(($220000|read2($228000+$1B6))+1)*4)) == $08, "room $0DB header no longer matches kit glacia_estate_timber"
 assert read1($00E0CC) == $01, "kit glacia_estate_timber slot 1 source is not sheet $01"
 assert read1($00DDC3) == $0B, "kit glacia_estate_timber slot 3 source is not sheet $0B"
 assert read1($00DDC6) == $1D, "kit glacia_estate_timber slot 6 source is not sheet $1D"
@@ -559,12 +570,12 @@ assert read1($00DDB5) == $24, "kit d1_giant_arena room $05B slot 5 source is not
 assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "gfx sheet arrays moved"
 assert GfxSheet_WindowBank == $5DFC00 && GfxSheet_WindowHigh == $5DFC80 && GfxSheet_WindowLow == $5DFD00, "OOSG window tables moved"
 pushpc
-org $62E000
-!WallSel_RowRemapTableBytes = 55
+org $62DF80
+!WallSel_RowRemapTableBytes = 75
 !WallSel_SyncRemapTableBytes = 24
 !WallSel_ExpandedPalTableBytes = 144
-!WallSel_SyncStreamTableBytes = 730
-!WallSel_DoorFrameStyleTableBytes = 520
+!WallSel_SyncStreamTableBytes = 740
+!WallSel_DoorFrameStyleTableBytes = 533
 !WallSel_RoomSheetTableBytes = 6
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
@@ -1179,9 +1190,9 @@ WallSel_ExpandedPal_s3_courage:
   dw read2($1BDD7C), read2($1BDD7E), read2($1BDD80), read2($1BDD82), read2($1BDD84), read2($1BDD86)
 assert read2($1BEC63) == $0870, "kit shrine_power_lava expanded palette source $18 offset moved"
 WallSel_ExpandedPal_shrine_power_lava:
-  dw $1043, $1087, $14EC, $1971, $2616, $32BA
-  dw $471D, read2($1BDFB2), $1043, $1087, $14EC, $1971
-  dw $2616, $32BA, $471D, read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
+  dw $1043, $1087, $14EC, $1D72, $2617, $36BC
+  dw $579F, read2($1BDFB2), $1043, $1087, $14EC, $1D72
+  dw $2617, $36BC, $579F, read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
   dw read2($1BDFC8), read2($1BDFCA), read2($1BDFCC), read2($1BDFCE), read2($1BDFD0), $0C43
   dw $1066, $1489, $18CC, $2110, $2D74, $3DF8
   dw read2($1BDFE0), read2($1BDFE2), read2($1BDFE4), read2($1BDFE6), read2($1BDFE8), read2($1BDFEA)
@@ -1221,8 +1232,8 @@ WallSel_ExpandedPal_zora_dark_v10:
   dw read2($1BDAF4), read2($1BDAF6), read2($1BDAF8), read2($1BDAFA), read2($1BDAFC), read2($1BDAFE)
   dw read2($1BDB00), read2($1BDB02), $0821, $1461, $20A2, $2D03
   dw $3566, $41C8, $460C, read2($1BDB12), read2($1BDB14), read2($1BDB16)
-  dw read2($1BDB18), read2($1BDB1A), read2($1BDB1C), read2($1BDB1E), read2($1BDB20), $1040
-  dw $1CA0, $2920, $31A4, $3E2A, $4EAF, $5B34
+  dw read2($1BDB18), read2($1BDB1A), read2($1BDB1C), read2($1BDB1E), read2($1BDB20), $28A7
+  dw $3108, $396A, $460C, $528E, $5EF2, $6B56
   dw read2($1BDB30), read2($1BDB32), read2($1BDB34), read2($1BDB36), read2($1BDB38), read2($1BDB3A)
   dw read2($1BDB3C), read2($1BDB3E), read2($1BDB40), read2($1BDB42), read2($1BDB44), read2($1BDB46)
   dw read2($1BDB48), read2($1BDB4A), read2($1BDB4C), read2($1BDB4E), read2($1BDB50), read2($1BDB52)
@@ -1261,9 +1272,7 @@ WallSel_LoadExpandedPal:
 .ep_found
   REP #$20
   LDA.b $00 : PHA : LDA.b $02 : PHA
-  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00
-  SEP #$20
-  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02
+  JSL WallSel_SelectBeachPalette
   REP #$20
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAX
   LDY.w #$0000
@@ -1293,6 +1302,10 @@ WallSel_RowRemapTable:  ; (row, remap_from, dl stream), 5 B/entry
   db $1A, $12 : dl WallSel_KitRemap_d6_goron_faceted_slot2
   db $1A, $09 : dl WallSel_KitRemap_d6_goron_faceted_slot3
   db $1A, $29 : dl WallSel_KitRemap_d6_goron_faceted_slot5
+  db $1B, $61 : dl WallSel_KitRemap_glacia_estate_first_floor_slot0
+  db $1B, $01 : dl WallSel_KitRemap_glacia_estate_first_floor_slot1
+  db $1B, $0B : dl WallSel_KitRemap_glacia_estate_first_floor_slot3
+  db $1B, $1D : dl WallSel_KitRemap_glacia_estate_first_floor_slot6
 WallSel_SyncRemapTable:  ; (sync_style, remap_from, target_sheet, world), 4 B/entry
   db $86, $0A, $E3, $03
   db $86, $01, $EC, $03
@@ -1440,6 +1453,8 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $89, $14 : dl Oracle_GlaciaCave_Slot2_14
   db $89, $27 : dl Oracle_GlaciaCave_Slot5_27
   db $89, $5D : dl Oracle_GlaciaCave_Anim_5D
+  db $A9, $14 : dl Oracle_GlaciaEstate_Slot2_14
+  db $A9, $27 : dl WallSel_SyncStream_glacia_estate_first_floor_27
   db $82, $61 : dl Oracle_GlaciaEstate_Slot0_61
   db $82, $14 : dl Oracle_GlaciaEstate_Slot2_14
   db $82, $27 : dl Oracle_GlaciaEstate_Slot5_27
@@ -1488,7 +1503,7 @@ WallSel_RoomSheetTable:  ; (dw room, remap_from, dl stream), 6 B/entry
   dw $005B : db $24 : dl WallSel_RoomSheet_d1_giant_arena_05B_24
 WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00
   db $8F : dl Oracle_D1GrottoDoor_PatternLookup, Oracle_D1GrottoArt_Grandexit_S, Oracle_D1GrottoArt_StairUp_N, Oracle_D1GrottoArt_StairDown_N
-  db $90 : dl Oracle_D2TailDoor_PatternLookup, Oracle_D2TailArt_Grandexit_S, Oracle_D2TailArt_StairUp_N, Oracle_D2TailArt_StairDown_N
+  db $90 : dl Oracle_D2TailDoor_PatternLookup, Oracle_D2TailArt_Grandexit_S+40, Oracle_D2TailArt_StairUp_N, Oracle_D2TailArt_StairDown_N
   db $93 : dl Oracle_D3CastleDoor_PatternLookup, Oracle_D3CastleArt_Grandexit_S, Oracle_D3CastleArt_StairUp_N, Oracle_D3CastleArt_StairDown_N
   db $92 : dl Oracle_D3CastleDoor_PatternLookup, Oracle_D3CastleArt_Grandexit_S, Oracle_D3CastleArt_StairUp_N, Oracle_D3CastleArt_StairDown_N
   db $94 : dl Oracle_D3DungeonDoor_PatternLookup, 0, Oracle_D3DungeonArt_StairUp_N, Oracle_D3DungeonArt_StairDown_N
@@ -1507,6 +1522,7 @@ WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, st
   db $A7 : dl Oracle_KalyxoCaveDoor_PatternLookup, Oracle_KalyxoCaveArt_Grandexit_S, Oracle_KalyxoCaveArt_StairUp_N, Oracle_KalyxoCaveArt_StairDown_N
   db $81 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
   db $89 : dl Oracle_CaveDoor_PatternLookup, 0, Oracle_CaveArt_StairUp_N, Oracle_CaveArt_StairDown_N
+  db $A9 : dl Oracle_UpperEstateDoor_PatternLookup, Oracle_UpperEstateArt_Grandexit_S, Oracle_EstateArt_StairUp_N, Oracle_EstateArt_StairDown_N
   db $82 : dl Oracle_EstateDoor_PatternLookup, Oracle_EstateArt_Grandexit_S, Oracle_EstateArt_StairUp_N, Oracle_EstateArt_StairDown_N
   db $A4 : dl Oracle_KalyxoCaveDoor_PatternLookup, Oracle_KalyxoCaveArt_Grandexit_S, Oracle_KalyxoCaveArt_StairUp_N, Oracle_KalyxoCaveArt_StairDown_N
   db $A6 : dl Oracle_GraveyardDoor_PatternLookup, Oracle_GraveyardArt_Grandexit_S, Oracle_GraveyardArt_StairUp_N, Oracle_GraveyardArt_StairDown_N
@@ -1527,13 +1543,18 @@ WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, st
   db $A5 : dl Oracle_TriforceDoor_PatternLookup, 0, Oracle_TriforceArt_StairUp_N, Oracle_TriforceArt_StairDown_N
   db $85 : dl Oracle_D4ZoraDoor_PatternLookup, Oracle_D4ZoraArt_Grandexit_S, Oracle_D4ZoraArt_StairUp_N, Oracle_D4ZoraArt_StairDown_N
   db $A3 : dl Oracle_ZoraJabuDoor_PatternLookup, Oracle_ZoraJabuArt_Grandexit_S, Oracle_ZoraJabuArt_StairUp_N, Oracle_ZoraJabuArt_StairDown_N
-  db $00
-assert pc() <= $630000, "bank $62 WSR3/kit streams exceeded $62E000-$62FFFF"
+  db $00, $41, $50, $52, $31  ; ASCII APR1, independent of the active text table
+WallSel_DoorApronCount: db 1
+WallSel_DoorApronStyles:
+  db $90
+assert pc() <= $630000, "bank $62 WSR3/kit streams exceeded $62DF80-$62FFFF"
 org $458000
 WallSel_KitSheet_FD:  ; glacia_cave_art17 slot 3
   incbin "Dungeons/Data/kits/glacia_cave_art17.slot3.lz2"
 WallSel_KitSheet_F4:  ; glacia_cave_art17 slot 6
   incbin "Dungeons/Data/kits/glacia_cave_art17.slot6.lz2"
+WallSel_KitRemap_glacia_estate_first_floor_slot6:  ; glacia_estate_first_floor slot 6
+  incbin "Dungeons/Data/kits/glacia_estate_first_floor.slot6.lz2"
 WallSel_KitRemap_glacia_estate_timber_slot1:  ; glacia_estate_timber slot 1
   incbin "Dungeons/Data/kits/glacia_estate_timber.slot1.lz2"
 WallSel_KitSheet_FE:  ; glacia_estate_timber slot 3
@@ -1546,20 +1567,22 @@ WallSel_KitRemap_hos_timber_a_slot1:  ; hos_timber_a slot 1
   incbin "Dungeons/Data/kits/hos_timber_a.slot1.lz2"
 WallSel_KitRemap_hos_timber_a_slot2:  ; hos_timber_a slot 2
   incbin "Dungeons/Data/kits/hos_timber_a.slot2.lz2"
+WallSel_SyncStream_glacia_estate_first_floor_27:  ; glacia_estate_first_floor sync_style $A9 $27
+  incbin "Dungeons/Data/mc_kits/glacia_estate_first_floor/upper_estate.slot5.lz2"
 assert pc() <= $45B100, "bank $45 kit streams exceeded $458000-$45B0FF"
 org $60E100
-WallSel_KitRemap_d2_tail_palace_slot0:  ; d2_tail_palace slot 0
-  incbin "Dungeons/Data/kits/d2_tail_palace.slot0.lz2"
 WallSel_KitRemap_d2_tail_palace_slot1:  ; d2_tail_palace slot 1
   incbin "Dungeons/Data/kits/d2_tail_palace.slot1.lz2"
 WallSel_KitRemap_d2_tail_palace_slot2:  ; d2_tail_palace slot 2
   incbin "Dungeons/Data/kits/d2_tail_palace.slot2.lz2"
 WallSel_KitRemap_d2_tail_palace_slot3:  ; d2_tail_palace slot 3
   incbin "Dungeons/Data/kits/d2_tail_palace.slot3.lz2"
-assert pc() <= $60F300, "bank $60 slice 0 kit streams exceeded $60E100-$60F2FF"
-org $649300
 WallSel_KitRemap_d2_tail_palace_slot5:  ; d2_tail_palace slot 5
   incbin "Dungeons/Data/kits/d2_tail_palace.slot5.lz2"
+assert pc() <= $60F300, "bank $60 slice 0 kit streams exceeded $60E100-$60F2FF"
+org $649300
+WallSel_KitRemap_d2_tail_palace_slot0:  ; d2_tail_palace slot 0
+  incbin "Dungeons/Data/kits/d2_tail_palace.slot0.lz2"
 assert pc() <= $649900, "bank $60 slice 1 kit streams exceeded $649300-$6498FF"
 org $638000
 WallSel_KitRemap_d6_goron_faceted_slot0:  ; d6_goron_faceted slot 0
@@ -1582,6 +1605,8 @@ WallSel_KitRemap_d6_goron_timber_slot3:  ; d6_goron_timber slot 3
   incbin "Dungeons/Data/kits/d6_goron_timber.slot3.lz2"
 WallSel_KitRemap_d6_goron_timber_slot5:  ; d6_goron_timber slot 5
   incbin "Dungeons/Data/kits/d6_goron_timber.slot5.lz2"
+WallSel_KitRemap_glacia_estate_first_floor_slot1:  ; glacia_estate_first_floor slot 1
+  incbin "Dungeons/Data/kits/glacia_estate_first_floor.slot1.lz2"
 assert pc() <= $63B800, "bank $63 kit streams exceeded $638000-$63B7FF"
 org $64A000
 WallSel_KitRemap_d3_kalyxo_throne_059_slot3:  ; d3_kalyxo_throne_059 slot 3
@@ -1596,13 +1621,45 @@ WallSel_KitRemap_kalyxo_regional_caves_slot1:  ; kalyxo_regional_caves slot 1
   incbin "Dungeons/Data/kits/kalyxo_regional_caves.slot1.lz2"
 WallSel_KitRemap_kalyxo_regional_caves_slot3:  ; kalyxo_regional_caves slot 3
   incbin "Dungeons/Data/kits/kalyxo_regional_caves.slot3.lz2"
+WallSel_SelectBeachPalette:
+  CPY.w #$008C : BNE .ordinary
+  LDA.l $7E00A0 : CMP.w #$00FD : BEQ .beach
+  CMP.w #$00FE : BNE .ordinary
+.beach
+  LDA.l $7EF3CA : AND.w #$00FF : BNE .ordinary
+  LDA.w #WallSel_BeachStonePalette : STA.b $00
+  SEP #$20 : LDA.b #bank(WallSel_BeachStonePalette) : STA.b $02 : RTL
+.ordinary
+  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00
+  SEP #$20
+  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02
+  RTL
+WallSel_BeachStonePalette:
+assert read2($1BEC63) == $0870, "kit beach_cave_stone expanded palette source $18 offset moved"
+WallSel_ExpandedPal_beach_cave_stone:
+  dw $0842, $10A5, $1908, $216A, $2DCE, $3E52
+  dw $52D6, read2($1BDFB2), $0842, $10A5, $1908, $216A
+  dw $2DCE, $3E52, $52D6, read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
+  dw read2($1BDFC8), read2($1BDFCA), read2($1BDFCC), read2($1BDFCE), read2($1BDFD0), $0842
+  dw $1485, $1D08, $298B, $3A2F, $4ED5, $677B
+  dw $0C63, $1908, $258B, $31EF, $2DCF, $216A
+  dw $1908, read2($1BDFEE), read2($1BDFF0), $1084, $14E6, $1D29
+  dw read2($1BDFF8), read2($1BDFFA), read2($1BDFFC), read2($1BDFFE), read2($1BE000), read2($1BE002)
+  dw read2($1BE004), read2($1BE006), read2($1BE008), read2($1BE00A), read2($1BE00C), $0842
+  dw $10A5, $1908, $216A, $2DCE, $4273, $677B
+  dw read2($1BE01C), read2($1BE01E), read2($1BE020), read2($1BE022), read2($1BE024), read2($1BE026)
+  dw read2($1BE028), read2($1BE02A), read2($1BE02C), read2($1BE02E), read2($1BE030), read2($1BE032)
+  dw read2($1BE034), read2($1BE036), read2($1BE038), read2($1BE03A), read2($1BE03C), read2($1BE03E)
+  dw read2($1BE040), read2($1BE042), read2($1BE044), read2($1BE046), read2($1BE048), read2($1BE04A)
+  dw read2($1BE04C), read2($1BE04E), read2($1BE050), read2($1BE052), read2($1BE054), read2($1BE056)
+  incsrc "beach_table_rock.asm"
 assert pc() <= $64C000, "bank $64 kit streams exceeded $64A000-$64BFFF"
 org $65A000
 WallSel_KitRemap_graveyard_cavern_slot1:  ; graveyard_cavern slot 1
   incbin "Dungeons/Data/kits/graveyard_cavern.slot1.lz2"
 WallSel_KitRemap_graveyard_cavern_slot3:  ; graveyard_cavern slot 3
   incbin "Dungeons/Data/kits/graveyard_cavern.slot3.lz2"
-assert pc() <= $65AA00, "bank $65 slice 0 kit streams exceeded $65A000-$65A9FF"
+assert pc() <= $65AA40, "bank $65 slice 0 kit streams exceeded $65A000-$65AA3F"
 org $65F000
 WallSel_KitRemap_triforce_sanctuary_slot2:  ; triforce_sanctuary slot 2
   incbin "Dungeons/Data/kits/triforce_sanctuary.slot2.lz2"
@@ -1635,6 +1692,10 @@ WallSel_ExpandedPal_lw_fortune_teller_timber:
   dw read2($1BE268), read2($1BE26A), read2($1BE26C), read2($1BE26E), read2($1BE270), read2($1BE272)
 assert pc() <= $66A700, "bank $66 kit streams exceeded $669C00-$66A6FF"
 org $6FD000
+WallSel_KitRemap_glacia_estate_first_floor_slot0:  ; glacia_estate_first_floor slot 0
+  incbin "Dungeons/Data/kits/glacia_estate_first_floor.slot0.lz2"
+WallSel_KitRemap_glacia_estate_first_floor_slot3:  ; glacia_estate_first_floor slot 3
+  incbin "Dungeons/Data/kits/glacia_estate_first_floor.slot3.lz2"
 WallSel_KitRemap_zora_dark_v10_slot0:  ; zora_dark_v10 slot 0
   incbin "Dungeons/Data/kits/zora_dark_v10.slot0.lz2"
 WallSel_KitRemap_zora_dark_v10_slot1:  ; zora_dark_v10 slot 1
@@ -1691,28 +1752,28 @@ WallSel_KitRemap_dragon_ship_timber_slot3:  ; dragon_ship_timber slot 3
   incbin "Dungeons/Data/kits/dragon_ship_timber.slot3.lz2"
 assert pc() <= $71D600, "bank $71 slice 1 kit streams exceeded $71C000-$71D5FF"
 org $72C000
-WallSel_KitRemap_s1_shrine_wisdom_slot0:  ; s1_shrine_wisdom slot 0
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot0.lz2"
-WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
-  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
-assert pc() <= $72C800, "bank $72 slice 0 kit streams exceeded $72C000-$72C7FF"
-org $72CC80
-WallSel_KitRemap_s1_shrine_wisdom_slot1:  ; s1_shrine_wisdom slot 1
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot1.lz2"
-WallSel_KitRemap_s1_shrine_wisdom_slot3:  ; s1_shrine_wisdom slot 3
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot3.lz2"
-WallSel_KitRemap_s1_shrine_wisdom_slot5:  ; s1_shrine_wisdom slot 5
-  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot5.lz2"
 WallSel_KitRemap_s1_shrine_wisdom_slot6:  ; s1_shrine_wisdom slot 6
   incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot6.lz2"
 WallSel_KitRemap_shrine_power_lava_slot1:  ; shrine_power_lava slot 1
   incbin "Dungeons/Data/kits/shrine_power_lava.slot1.lz2"
+assert pc() <= $72C800, "bank $72 slice 0 kit streams exceeded $72C000-$72C7FF"
+org $72CC80
+WallSel_KitRemap_s1_shrine_wisdom_slot0:  ; s1_shrine_wisdom slot 0
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot0.lz2"
+WallSel_KitRemap_s1_shrine_wisdom_slot3:  ; s1_shrine_wisdom slot 3
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot3.lz2"
+WallSel_KitRemap_s1_shrine_wisdom_slot5:  ; s1_shrine_wisdom slot 5
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot5.lz2"
 WallSel_KitRemap_shrine_power_lava_slot3:  ; shrine_power_lava slot 3
   incbin "Dungeons/Data/kits/shrine_power_lava.slot3.lz2"
-assert pc() <= $72E600, "bank $72 slice 1 kit streams exceeded $72CC80-$72E5FF"
-org $649900
 WallSel_KitRemap_shrine_power_lava_slot5:  ; shrine_power_lava slot 5
   incbin "Dungeons/Data/kits/shrine_power_lava.slot5.lz2"
+assert pc() <= $72E600, "bank $72 slice 1 kit streams exceeded $72CC80-$72E5FF"
+org $649900
+WallSel_KitRemap_s1_shrine_wisdom_slot1:  ; s1_shrine_wisdom slot 1
+  incbin "Dungeons/Data/kits/s1_shrine_wisdom.slot1.lz2"
+WallSel_SyncStream_shrine_power_lava_5d:  ; shrine_power_lava sync_style $8B $5D
+  incbin "Data/graphics/editable/mc_kits/shrine_power_earth_boulders/shrine_power_lava_anim.lz2"
 assert pc() <= $64A000, "bank $72 slice 2 kit streams exceeded $649900-$649FFF"
 org $74DD00
 WallSel_KitRemap_d1_grotto_v6_slot0:  ; d1_grotto_v6 slot 0

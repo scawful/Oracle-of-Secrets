@@ -88,44 +88,8 @@ This document contains conceptual diagrams of the project architecture and the `
 ---
 
 ## 3. Memory Map & Banking Strategy
-*Where things live in the SNES memory space (LoROM).*
 
-```text
-  SNES MEMORY MAP (LoROM Layout)
-  +-----------------------------------------+
-  | BANK $00 - $1F (Vanilla Code/Data)      |
-  |  - $00-$0F: Core Logic (Hooked by z3asm)|
-  |  - $10-$1F: Vanilla Graphics/Data       |
-  +-----------------------------------------+
-  | BANK $20 - $2F (Expanded Systems)       |
-  |  $20: Music (MSU-1 / SPC Data)          |
-  |  $21-$27: [RESERVED]                    |
-  |  $28: ZSCustomOverworld (The Tables)    | <--- HUGE TABLE LOOKUPS
-  |  $2B: Items (New Hookshots, etc.)       |
-  |  $2C: Dungeons (Level Data)             |
-  |  $2D: Menu                              |
-  |  $2E: HUD                               |
-  |  $2F: Expanded Dialog (Messages)        |
-  +-----------------------------------------+
-  | BANK $30 - $3F (Graphics & Forms)       |
-  |  $30-$32: Sprite Data                   |
-  |  $33: Moosh Form                        |
-  |  $34: Time System / Overlays            |
-  |  $35: Deku Form                         |
-  |  $36: Zora Form                         |
-  |  $37: Bunny Form                        |
-  |  $38: Wolf Form                         |
-  |  $39: Minish Form                       |
-  |  $3A: Mask Logic (State Machine)        | <--- THE BRAIN
-  |  $3B: GBC Form                          |
-  |  $3C: Unused                            |
-  |  $3D-$3F: ZS tile tables                |
-  +-----------------------------------------+
-  | BANK $40+ (Overworld Maps)              |
-  |  $40: LW World Map                      |
-  |  $41: Dark World Tilemaps               |
-  +-----------------------------------------+
-```
+For the LoROM layout, including vanilla patch sites and shared expansion banks, see the [ROM bank map](ROM_Bank_Map.md).
 
 ---
 

@@ -36,6 +36,7 @@ import hashlib
 import json
 import struct
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -131,10 +132,10 @@ PRIVATE_ROWS = {0x17: (0x09, 0x00, 0x24, 0x1B), 0x18: (0x08, 0x00, 0x22, 0x1B),
 PRIVATE_PALETTES = {0x1A: 0x0924, 0x22: 0x0BF4, 0x24: 0x0CA8, 0x26: 0x0D5C}
 KIT_SHEETS = frozenset(range(0xF3, 0xFF)) - {0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC}  # $F5 is Sky slot 1; $F6 is the map $22 pit sheet; $F7/$F8 are the Abyss $63 windmill; $F9 is the Shrine of Power door 5 sheet; $FA-$FC are Lyra/Tail OW sheets; $F3/$F4 remain Glacia-owned.
 KIT_SHEET_ORG, KIT_SHEET_END = 0x458000, 0x45C000
-SYNC_STYLE_ORG, SYNC_STYLE_END = 0x62C800, 0x62E000
-WSR3_BANK_ORG, WSR3_BANK_END = 0x62E000, 0x630000
-REMAP_BANK_ORG, REMAP_BANK_END = 0x638000, 0x63C000
-WALLSEL_DATA_ORG, WALLSEL_DATA_END = 0x63C000, 0x640000
+SYNC_STYLE_ORG, SYNC_STYLE_END = 0x62C800, 0x62DF80
+WSR3_BANK_ORG, WSR3_BANK_END = SYNC_STYLE_END, 0x630000
+REMAP_BANK_ORG, REMAP_BANK_END = 0x638000, 0x63B800
+WALLSEL_DATA_ORG, WALLSEL_DATA_END = 0x63BE00, 0x640000
 SLOT_TABLE_ORG, SLOT_TABLE_END = 0x68C000, 0x68F000
 SYNC_BANK_ORG, SYNC_BANK_END = 0x64A000, 0x64C000
 STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
@@ -150,7 +151,7 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # $63B800..$63BDFF = S3 Courage DFR1 door table (build_wave2a_kits.py).
     0x63: ((REMAP_BANK_ORG, 0x63B800),),
     0x64: ((SYNC_BANK_ORG, SYNC_BANK_END),),
-    0x65: ((0x65A000, 0x65AA00), (0x65F000, 0x660000)),  # $65AA00.. = graveyard DFR1 table
+    0x65: ((0x65A000, 0x65AA40), (0x65F000, 0x660000)),  # $65AA40.. = graveyard DFR1 table
     0x66: ((0x669C00, 0x66A700),),  # $66A700..$66BFFF = caves/LW/Jabu/Triforce DFR1 tables
     0x6F: ((0x6FD000, 0x6FF300),),  # $6FF300.. = D4 Zora DFR1 table
     # Reserved, never stream here: $64C000..$64FFFF and $67C000..$67FFFF (OOST tile16, editor-owned,
@@ -797,6 +798,19 @@ def load_kits() -> list[dict]:
             df_json = door_frames.get("json")
             if df_json is not None and not (REPO / str(df_json)).is_file():
                 raise SystemExit(f"{f.name}: door_frames json missing: {df_json}")
+            height = door_frames.get("grand_exit_height", 6)
+            if height not in (6, 8):
+                raise SystemExit(f"{f.name}: grand_exit_height must be 6 or 8 tile rows")
+            if height == 8:
+                if not df_json or not door_frames.get("grand_exit_s"):
+                    raise SystemExit(f"{f.name}: an eight-row exit needs a pattern and frame JSON")
+                frames = json.loads((REPO / df_json).read_text())
+                face = frames.get("south_fancy_exit", {})
+                stamp = frames.get("stamps", {}).get(face.get("stamp"), {})
+                if (face.get("origin") != [-3, -4] or face.get("size") != [10, 8]
+                        or stamp.get("height") != 8 or stamp.get("width") != 10
+                        or len(stamp.get("words", [])) != 80):
+                    raise SystemExit(f"{f.name}: eight-row exit must have 80 words at [-3,-4]")
         if row is not None and row not in PRIVATE_ROWS:
             raise SystemExit(f"{f.name}: private_row must be one of "
                              + ", ".join(f"${r:02X}" for r in PRIVATE_ROWS))
@@ -851,8 +865,9 @@ def load_kits() -> list[dict]:
             raise SystemExit(f"{f.name}: unsupported stream_bank ${sb:02X}")
         if sb in SYNC_ONLY_STREAM_BANKS and sync_st is None:
             raise SystemExit(f"{f.name}: stream_bank ${sb:02X} requires sync_style")
-        raw_slice = k.get("stream_slice")
-        if raw_slice is not None:
+        # A compressed sheet may occupy a different reserved slice than the kit default.
+        slice_pins = [k.get("stream_slice"), *(sheet.get("stream_slice") for sheet in k.get("sheets", []))]
+        for raw_slice in (pin for pin in slice_pins if pin is not None):
             if isinstance(raw_slice, bool) or not isinstance(raw_slice, int):
                 raise SystemExit(f"{f.name}: stream_slice must be an integer")
             eff_bank = sb if sb is not None else 0x45
@@ -907,6 +922,12 @@ def load_kits() -> list[dict]:
         kits.append(k)
     by_kit = {k["kit"]: k for k in kits}
     for k in kits:
+        palette_owner = k.get("share_palette_kit")
+        if palette_owner is not None:
+            owner = by_kit.get(palette_owner)
+            if k.get("palette") or not owner or not owner.get("palette"):
+                raise SystemExit(f"{k['kit']}: share_palette_kit needs a distinct physical palette owner")
+            k["_inherited_palette"] = owner["palette"]
         sr = k.get("share_row_kit")
         if sr is not None:
             src = by_kit.get(sr)
@@ -1101,8 +1122,8 @@ def render() -> str:
             else:
                 src.append(0xFFFF)
                 ln.append(0xFFFF)
-    if len(data) * 2 > 0x8000:
-        raise SystemExit("WallSel data exceeds $8000 bytes")
+    if len(data) * 2 > WALLSEL_DATA_END - WALLSEL_DATA_ORG:
+        raise SystemExit(f"WallSel data exceeds the ${WALLSEL_DATA_ORG:06X}-${WALLSEL_DATA_END - 1:06X} allocation")
     if (len(src) + len(ln)) * 2 > (SLOT_TABLE_END - SLOT_TABLE_ORG):
         raise SystemExit(
             f"WallSel_SlotSrc+WallSel_SlotLen ({(len(src) + len(ln)) * 2} B) exceeds "
@@ -1173,8 +1194,8 @@ def render() -> str:
         )
         if row_eff is not None:
             bs[p["id"] - 1] = row_eff
-        if k and k.get("palette"):
-            pl[p["id"] - 1] = hx(k["palette"]["id"])
+        if k and (pal := k.get("palette") or k.get("_inherited_palette")):
+            pl[p["id"] - 1] = hx(pal["id"])
     E("WallSel_ProfileBlockset:  ; private row per profile-1, $FF = keep the header blockset")
     E("  db " + ", ".join(f"${v:02X}" for v in bs))
     E("WallSel_ProfilePalette:  ; BG palette id*2 for $0AB6 per profile-1, $FF = keep")
@@ -1389,7 +1410,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
     for k in routed:
         sk = k.get("_shared_kit")
         base_bs = hx(k.get("base_blockset") or (sk.get("base_blockset") if sk else None))
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         base_pal = hx(pal_src["copy_of"]) if pal_src else None
         pid = pid_of[k["profile"]]
         E(f"; ---- kit {k['kit']} -> profile {pid} {k['profile']} ----")
@@ -1485,7 +1506,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
     ]
     sheets_by_bank: dict[int, list[tuple[dict, dict]]] = collections.defaultdict(list)
     for k, s in all_sheets:
-        sheets_by_bank[hx(k.get("stream_bank")) or 0x45].append((k, s))
+        sheets_by_bank[sheet_bank(k, s)].append((k, s))
     inline_sync_by_bank: dict[int, list[tuple[dict, dict, str]]] = collections.defaultdict(list)
     for k, ss in all_sync_streams:
         if not ss.get("symbol"):
@@ -1658,17 +1679,28 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             for k, s in all_room_sheets:
                 E(f"  dw ${hx(s['room']):04X} : db ${hx(s['remap_from']):02X} : dl {room_sheet_label(k, s)}")
             E("WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00")
+            apron_styles = []
             for k in door_frame_kits:
                 st = hx(k["sync_style"])
                 df = k["door_frames"]
+                grand_exit = df.get("grand_exit_s") or "0"
+                if df.get("grand_exit_height") == 8:
+                    # DFR1 readers still see the final six rows. APR1 readers
+                    # prepend the first two rows from forty bytes earlier.
+                    grand_exit += "+40"
+                    apron_styles.append(st)
                 ptrs = [
                     df["pattern_lookup"],
-                    df.get("grand_exit_s") or "0",
+                    grand_exit,
                     df.get("stair_up_n") or "0",
                     df.get("stair_down_n") or "0",
                 ]
                 E(f"  db ${st:02X} : dl " + ", ".join(ptrs))
-            E("  db $00")
+            E("  db $00, $41, $50, $52, $31  ; ASCII APR1, independent of the active text table")
+            E(f"WallSel_DoorApronCount: db {len(apron_styles)}")
+            E("WallSel_DoorApronStyles:")
+            if apron_styles:
+                E("  db " + ", ".join(f"${st:02X}" for st in apron_styles))
 
         def _stream_size(rel_path: str) -> int:
             nonlocal bins
@@ -1689,7 +1721,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                     _sheet_label(k, s),
                     f"Dungeons/Data/kits/{stream_name(k, s)}",
                     f"{k['kit']} slot {s['slot']}",
-                    k.get("stream_slice"),
+                    s.get("stream_slice", k.get("stream_slice")),
                 ))
             for k, s in all_room_sheets:
                 if hx(k["stream_bank"]) == sb:
@@ -1709,8 +1741,8 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             return items
 
         E("pushpc")
-        # WSR3 runtime, expanded palettes, and dispatch tables in Bank $62 ($62E000-$62FFFF),
-        # leaving Bank $63 ($638000-$63BFFF) purely for D6 kit streams and $63C000-$63FFFF for WallSel_Data.
+        # WSR3 runtime, expanded palettes, and dispatch tables in Bank $62 ($62DF80-$62FFFF),
+        # leaving Bank $63 for D6 streams, S3 door frames and $63BE00-$63FFFF for WallSel_Data.
         E(f"org ${WSR3_BANK_ORG:06X}")
         _emit_remap_bg()
         # Expanded 90-word palettes (used when PRIVATE_PALETTES $1A/$22/$24/$26 are exhausted)
@@ -1735,6 +1767,15 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
         for k in epal_kits:
             if _epal_bank(k) == 0x62:
                 _emit_expanded_pal(k)
+        # Beach Cave keeps the regional wall colors and shares a separate floor and rock palette.
+        beach = next(k for k in epal_kits if k["kit"] == "kalyxo_regional_caves")
+        beach_stone = dict(beach, kit="beach_cave_stone")
+        additions = [
+            {"first": 39, "words": ["$1084", "$14E6", "$1D29"]},
+            {"first": 30, "words": ["$0C63", "$1908", "$258B", "$31EF"]},
+            {"first": 35, "words": ["$216A", "$1908"]},
+        ]
+        beach_stone["expanded_palette"] = dict(beach["expanded_palette"], splices=beach["expanded_palette"]["splices"] + additions)
         E("; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.")
         E("WallSel_LoadExpandedPal:")
         if epal_kits:
@@ -1752,9 +1793,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             E(".ep_found")
             E("  REP #$20")
             E("  LDA.b $00 : PHA : LDA.b $02 : PHA")
-            E("  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00")
-            E("  SEP #$20")
-            E("  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02")
+            E("  JSL WallSel_SelectBeachPalette")
             E("  REP #$20")
             E("  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAX")
             E("  LDY.w #$0000")
@@ -1795,6 +1834,23 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                     E(f"  incbin \"{rel_path}\"")
                 for k in bank_epals:
                     _emit_expanded_pal(k)
+                if sb == 0x64:
+                    E("WallSel_SelectBeachPalette:")
+                    E("  CPY.w #$008C : BNE .ordinary")
+                    E("  LDA.l $7E00A0 : CMP.w #$00FD : BEQ .beach")
+                    E("  CMP.w #$00FE : BNE .ordinary")
+                    E(".beach")
+                    E("  LDA.l $7EF3CA : AND.w #$00FF : BNE .ordinary")
+                    E("  LDA.w #WallSel_BeachStonePalette : STA.b $00")
+                    E("  SEP #$20 : LDA.b #bank(WallSel_BeachStonePalette) : STA.b $02 : RTL")
+                    E(".ordinary")
+                    E("  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00")
+                    E("  SEP #$20")
+                    E("  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02")
+                    E("  RTL")
+                    E("WallSel_BeachStonePalette:")
+                    _emit_expanded_pal(beach_stone)
+                    E('  incsrc "beach_table_rock.asm"')
                 E(f"assert pc() <= ${s_end:06X}, \"bank ${sb:02X} kit streams exceeded ${s_org:06X}-${s_end - 1:06X}\"")
             else:
                 slice_bins: list[list[tuple[int, str, str, str]]] = [[] for _ in slices]
@@ -1812,21 +1868,31 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                         )
                     slice_bins[pinned].append((order, label, rel_path, comment))
                     slice_used[pinned] += sz
-                for order, label, rel_path, comment, pinned in indexed_items:
-                    if pinned is not None:
-                        continue
-                    sz = _stream_size(rel_path)
-                    placed = False
-                    for idx, (s_org, s_end) in enumerate(slices):
-                        if slice_used[idx] + sz <= s_end - s_org:
-                            slice_bins[idx].append((order, label, rel_path, comment))
-                            slice_used[idx] += sz
-                            placed = True
-                            break
-                    if not placed:
-                        raise SystemExit(
-                            f"bank ${sb:02X} stream {label} ({sz} B) exceeds all allocated slices"
-                        )
+                # Keep the first-fit layout when it fits. If a later whole sheet
+                # cannot fit, retry earlier choices within the same reserved slices.
+                movable = [item for item in indexed_items if item[-1] is None]
+                sizes = [_stream_size(item[2]) for item in movable]
+
+                @lru_cache(maxsize=None)
+                def place(index, remaining):
+                    if index == len(sizes):
+                        return ()
+                    size = sizes[index]
+                    for slot, space in enumerate(remaining):
+                        if size <= space:
+                            after = list(remaining)
+                            after[slot] -= size
+                            tail = place(index + 1, tuple(after))
+                            if tail is not None:
+                                return (slot,) + tail
+                    return None
+
+                capacity = tuple(end - start - used for (start, end), used in zip(slices, slice_used))
+                placement = place(0, capacity)
+                if placement is None:
+                    raise SystemExit(f"bank ${sb:02X} kit streams exceed all allocated slices")
+                for item, slot in zip(movable, placement):
+                    slice_bins[slot].append(item[:4])
                 for idx, ((s_org, s_end), bin_items) in enumerate(zip(slices, slice_bins)):
                     if not bin_items:
                         continue
@@ -1854,6 +1920,13 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                     E(f"  db WallSel_KitSheet_{sid:02X}>>{shift}" if shift else f"  db WallSel_KitSheet_{sid:02X}")
         E("pullpc")
     return "\n".join(out) + "\n"
+
+
+def sheet_bank(k: dict, s: dict) -> int:
+    bank = hx(s.get("stream_bank") or k.get("stream_bank")) or 0x45
+    if bank not in STREAM_BANK_RANGES or (bank in SYNC_ONLY_STREAM_BANKS and not k.get("sync_style")):
+        raise ValueError(f"{k['kit']} slot {s['slot']}: invalid stream bank ${bank:02X}")
+    return bank
 
 
 def stream_name(k: dict, s: dict) -> str:
@@ -2057,11 +2130,11 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
                     if aa2_byte != rf:
                         raise ValueError(f"kit {kit['kit']} row ${aa2_row:02X} slot {slot} is ${aa2_byte:02X} != remap_from ${rf:02X}")
                 comp = (KITS_DIR / stream_name(kit, sheet)).read_bytes()
-                sb = hx(kit.get("stream_bank")) or 0x45
+                sb = sheet_bank(kit, sheet)
                 spans = STREAM_BANK_RANGES.get(sb)
                 if not spans:
                     raise ValueError(f"kit {kit['kit']} unsupported stream_bank ${sb:02X}")
-                pinned = kit.get("stream_slice")
+                pinned = sheet.get("stream_slice", kit.get("stream_slice"))
                 if pinned is not None:
                     spans = (spans[pinned],)
                 if not any(comp in data[snes_pc(s):snes_pc(e)] for s, e in spans):

@@ -69,7 +69,7 @@ D6_GORON_ROOMS = (
     0x069, 0x0A8, 0x0A9, 0x0B8, 0x0B9, 0x0C8, 0x0D7, 0x0D8, 0x0D9, 0x0DA,
 )
 
-EXPECTED_WALLS_RAMP = ["$1040", "$1CA0", "$2920", "$31A4", "$3E2A", "$4EAF", "$5B34"]
+EXPECTED_WALLS_RAMP = ["$28A7", "$3108", "$396A", "$460C", "$528E", "$5EF2", "$6B56"]
 EXPECTED_DOORS_RAMP = ["$0CA5", "$28A7", "$396A", "$460C", "$528E", "$5AF3", "$6B56"]  # room palette $0A row 2 (master door ramp)
 EXPECTED_LOWER_RAMP = ["$0821", "$1461", "$20A2", "$2D03", "$3566", "$41C8", "$460C"]
 EXPECTED_CEIL_RAMP = ["$1040", "$1CA0", "$2920", "$31A4", "$3E2A", "$0842", "$0842"]
@@ -177,7 +177,7 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
         0x10: 0, 0x08: 1, 0x0A: 2, 0x00: 3, 0x0E: 4, 0x02: 5, 0x16: 6, 0x1C: 7, 0x18: 8,
     }
     for k in kits:
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         if pal_src is None:
             continue
         cp = gw.hx(pal_src["copy_of"])
@@ -197,7 +197,7 @@ def _assemble_d4_wallsel_and_gfx(folder: Path) -> tuple[bytes, dict[str, int], i
     for k in routed_kits:
         sk = k.get("_shared_kit")
         base_bs = gw.hx(k.get("base_blockset") or (sk.get("base_blockset") if sk else None))
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         base_pal = gw.hx(pal_src["copy_of"]) if pal_src else None
         if k["_row"] is not None or k.get("sheets"):
             for s in k.get("sheets") or []:

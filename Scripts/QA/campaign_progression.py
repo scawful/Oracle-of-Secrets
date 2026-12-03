@@ -52,6 +52,65 @@ def progression_graph() -> dict:
     return graph
 
 
+D4_POT_TILES = {0x38: (11, 36), 0x46: (45, 54)}
+
+
+def read_d4_pot_item(rom: bytes, room: int = 0x38) -> int | None:
+    """Decode the exact item RevealPotItem selects for the room's surveyed pot."""
+    if room not in D4_POT_TILES:
+        return None
+    tx, ty = D4_POT_TILES[room]
+    # $01:E6C1 loads the room pointer; $01:E6C7 supplies its data bank.
+    if len(rom) <= 0xE6C9 or rom[0xE6C1:0xE6C5] != bytes.fromhex("bf 69 db 01"):
+        return None
+    if rom[0xE6C7] != 0xA9 or rom[0xE6C9] != 0:
+        return None
+    bank = rom[0xE6C8] & 0x7F
+    table = 0xDB69 + 2 * room
+    ptr = int.from_bytes(rom[table:table + 2], "little")
+    if bank >= 0x7E or ptr < 0x8000:
+        return None
+    end = min(len(rom), (bank + 1) * 0x8000)
+    for offset in range(bank * 0x8000 + (ptr - 0x8000), end - 2, 3):
+        position = int.from_bytes(rom[offset:offset + 2], "little")
+        if position == 0xFFFF:
+            break
+        if position & 0x7FFF == (ty * 64 + tx) * 2:
+            return rom[offset + 2]
+    return None
+
+
+def capture_d4_observer(read8) -> dict:
+    """Native measurements used by the D4 replay check (no scenario probe aliases)."""
+    result = {name: read8(ITEMS[name][0]) for name in ("flippers", "hookshot")}
+    result.update(mask_owned=read8(ITEMS["zora_mask"][0]), glove=read8(ITEMS["power_glove"][0]),
+                  current_form=read8(FLAGS["current_form"]), diving=read8(0x7E0AAB),
+                  small_keys=read8(0x7EF36F), protector=read8(0x7EF302),
+                  carrying=read8(0x7E0308))
+    room = read8(0x7E00A0) | read8(0x7E00A1) << 8
+    if room in D4_POT_TILES:
+        tx, ty = D4_POT_TILES[room]
+        result.update(pot_tile=[tx, ty], pot_attr=read8(0x7F2000 + ty * 64 + tx), key_at_pot=False)
+        if room == 0x46:
+            result.update(warden_present=False, protector_healing=False)
+        for slot in range(16):
+            state = read8(0x7E0DD0 + slot)
+            if not state:
+                continue
+            kind = read8(0x7E0E20 + slot)
+            if room == 0x46 and kind == 0x11 and read8(0x7E0E30 + slot) == 3:
+                result["warden_present"] = True  # Includes the death poof.
+            if room == 0x46 and kind == 0xB8 and read8(0x7E0E30 + slot) == 2 and read8(0x7E0D80 + slot) == 1:
+                # D4Zora_ProtectorMain entered Healing after consuming SongFlag 1.
+                result["protector_healing"] = True
+            if kind == 0xE4 and state == 9:
+                x = read8(0x7E0D10 + slot) | (read8(0x7E0D30 + slot) << 8)
+                y = read8(0x7E0D00 + slot) | (read8(0x7E0D20 + slot) << 8)
+                if abs((x % 512) - 8 * tx) <= 16 and abs((y % 512) - 8 * ty) <= 16:
+                    result["key_at_pot"] = True
+    return result
+
+
 def capture_observer(runtime) -> dict:
     """Read SRAM/WRAM only. This sidecar is never a blind player's perception."""
     cache = {address: runtime.u8(address) for address in set(

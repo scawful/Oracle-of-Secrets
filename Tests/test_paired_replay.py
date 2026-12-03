@@ -279,6 +279,140 @@ class PairedReplayTest(unittest.TestCase):
         dg_dup_ok, _ = pr.evaluate_predicate(None, dg_ctx)
         self.assertFalse(dg_dup_ok)
 
+    def run_door_replay(self, rom, setup, steps=(), seed=None, atlas=None, candidate=None, **extra):
+        """Drive main's worker through launcher/bridge test doubles and inspect its disk receipt."""
+        scenario = self.tmp / "door.json"
+        door = {"kind": "walk_dungeon_entrance", "room": "$38", "entrance": "$25"}
+        scenario.write_text(json.dumps({"title": "door", "mode": "dungeon", "setup": setup,
+                                        "input_steps": [*steps, door], **extra}))
+        memory = {pr.WRAM["MOD"]: 1, pr.WRAM["SUB"]: 5}
+        loaded_rom = rom
+        bridge = Mock()
+        frame = 0
+        buttons = ""
+        bridge.read_memory.side_effect = lambda address: memory.get(address, 0)
+        bridge.read_memory16.side_effect = bridge.read_memory.side_effect
+        bridge.write_memory.side_effect = memory.__setitem__
+        bridge.write_memory16.side_effect = memory.__setitem__
+        def restore(**kwargs):
+            memory.update({pr.WRAM["MOD"]: 9, pr.WRAM["SUB"]: 0})
+            return True
+        bridge.load_state.side_effect = restore
+        bridge.get_rom_info.side_effect = lambda: {
+            "sha1": hashlib.sha1(loaded_rom.read_bytes()).hexdigest(), "frameCount": frame}
+        def command(kind, args=None):
+            nonlocal frame, buttons
+            if kind == "STATE":
+                return {"success": True, "data": {"paused": True}}
+            if kind == "INPUT":
+                buttons = args["buttons"]
+            elif kind == "FRAME":
+                frame += int(args["count"])
+                if buttons in ("Start", "Left"):
+                    memory.update({pr.WRAM["MOD"]: 9, pr.WRAM["INDOORS"]: 0, pr.WRAM["SUB"]: 0})
+                elif memory.get(pr.WRAM["SUB"]) == 0x0F:
+                    memory.update({pr.WRAM["MOD"]: 7, pr.WRAM["SUB"]: 0})
+                if buttons == "Up":
+                    memory.update({pr.WRAM["MOD"]: 7, pr.WRAM["INDOORS"]: 1,
+                                   pr.WRAM["ROOM"]: 0x38, pr.WRAM["ENTRANCE"]: 0x25})
+            return {"success": True}
+        bridge.send_command.side_effect = command
+        bridge.screenshot.return_value = _make_frame(self.tmp / "frame.png", (4, 5, 6)).read_bytes()
+        args = ["--_worker", "--scenario", str(scenario), "--landed-rom", str(rom),
+                "--out-dir", str(self.tmp / "run")]
+        if seed:
+            args += ["--srm-seed", str(seed)]
+        if atlas:
+            args += ["--audit-atlas", str(atlas)]
+        if candidate:
+            args += ["--candidate", f"candidate={candidate}"]
+        def launch(cmd, **kwargs):
+            nonlocal loaded_rom
+            if "--rom" in cmd:
+                loaded_rom = Path(cmd[cmd.index("--rom") + 1])
+                memory.update({pr.WRAM["MOD"]: 1, pr.WRAM["SUB"]: 5})
+        def emit_bookmark(name, provenance, source):
+            folder = self.tmp / "run/bookmarks" / name.replace(":", "")
+            folder.mkdir(parents=True, exist_ok=True)
+            state = folder / "scene.mss"
+            state.write_bytes(f"saved {frame}".encode())
+            path = folder / "bookmark.json"
+            path.write_text(json.dumps({"schema": "oracle.playtest-bookmark.v1", "name": name,
+                                        "provenance": provenance, "rom": {"sha256": pr.sha256_file(source)},
+                                        "state": {"path": state.name, "format": "Mesen2 MSS",
+                                                  "sha256": pr.sha256_file(state)}}))
+            return str(path)
+        with (patch.object(pr, "_import_mesen_bridge", return_value=Mock(return_value=bridge)),
+              patch.object(pr.subprocess, "run", side_effect=launch),
+              patch.object(pr, "_ns_bookmark", side_effect=emit_bookmark) as capture):
+            self.assertEqual(pr.main(args), 0)
+        target = json.loads((self.tmp / "run/paired_replay.json").read_text())["targets"][0]
+        self.assertEqual(target["step_checks"][-1]["camera"]["entrance"], 0x25)
+        route = target["route"]
+        self.assertEqual([a.args[1] for a in capture.call_args_list][:2],
+                         [route["start_provenance"], route["end_provenance"]])
+        door_op = route["operations"][-1]
+        self.assertEqual((door_op["kind"], door_op["button"], door_op["frames"]),
+                         ("walk_dungeon_entrance", "Up", 1))
+        self.assertEqual((door_op["before"]["module"], door_op["after"]["room_id"]), (9, 0x38))
+        return route, bridge
+
+    def test_replay_inherits_exact_checkpoint_and_counts_executed_operations(self):
+        rom = self.tmp / "d4.sfc"
+        rom.write_bytes(b"target")
+        mss = self.tmp / "scene.mss"
+        mss.write_bytes(b"owned checkpoint")
+        bookmark = {"schema": "oracle.playtest-bookmark.v1", "rom": {"sha256": pr.sha256_file(rom)},
+                    "state": {"format": "Mesen2 MSS", "path": mss.name, "sha256": pr.sha256_file(mss)}}
+        manifest = self.tmp / "checkpoint.json"
+        grant = {"kind": "write", "addr": "0x7EF36F", "value": 1}
+        for source, steps, outcome in (("natural", [], "unknown"), ("fixture", [], "fixture"),
+                                       ("warp", [], "warp"), ("unknown", [], "unknown"),
+                                       ("natural", [grant], "fixture")):
+            with self.subTest(source=source, steps=steps):
+                manifest.write_text(json.dumps({**bookmark, "provenance": source}))
+                route, bridge = self.run_door_replay(
+                    rom, {"checkpoint": manifest.name, "provenance": "natural"}, steps=steps)
+                self.assertEqual((route["start_provenance"], route["end_provenance"]),
+                                 ("unknown" if source == "natural" else source, outcome))
+                self.assertEqual(route["seed"]["bookmark_sha256"], pr.sha256_file(manifest))
+                self.assertEqual(route["operations"][0]["state_sha256"], pr.sha256_file(mss))
+                loaded = Path(bridge.load_state.call_args.kwargs["path"])
+                self.assertEqual(loaded.read_bytes(), mss.read_bytes())
+                if steps:
+                    self.assertEqual(route["operations"][1]["kind"], "write")
+                    bridge.write_memory.assert_called_with(0x7EF36F, 1)
+
+        manifest.write_text(json.dumps({**bookmark, "provenance": "natural"}))
+        warp = {"kind": "warp", "warp": {"kind": "dungeon_room", "room_id": 0x36}}
+        leave = {"kind": "hold", "button": "Left", "frames": 1}
+        route, _ = self.run_door_replay(rom, {"checkpoint": manifest.name}, steps=[warp, leave])
+        self.assertEqual((route["start_provenance"], route["end_provenance"]), ("unknown", "warp"))
+        self.assertEqual([op["kind"] for op in route["operations"]],
+                         ["restore", "warp", "hold", "walk_dungeon_entrance"])
+
+        # Changed bytes and another cartridge fail before an emulator can launch.
+        mss.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "state bytes do not match"):
+            self.run_door_replay(rom, {"checkpoint": manifest.name})
+        rom.write_bytes(b"other")
+        with self.assertRaisesRegex(ValueError, "does not match target ROM"):
+            self.run_door_replay(rom, {"checkpoint": manifest.name})
+
+    def test_raw_battery_and_setup_writes_cannot_become_natural_at_door(self):
+        rom = self.tmp / "d4.sfc"
+        rom.write_bytes(b"target")
+        battery = self.tmp / "test.srm"
+        battery.write_bytes(b"no documented ancestry")
+        route, _ = self.run_door_replay(rom, {"from_file_select": True, "provenance": "natural"},
+                                        seed=battery)
+        self.assertEqual(route["seed"]["sram_sha256"], pr.sha256_file(battery))
+        self.assertEqual(route["end_provenance"], "unknown")
+        route, _ = self.run_door_replay(rom, {"writes": [{"addr": "0x7EF36F", "value": 1}],
+                                               "provenance": "natural"}, seed=battery)
+        self.assertEqual(route["operations"][0]["kind"], "write")
+        self.assertEqual((route["start_provenance"], route["end_provenance"]), ("fixture", "fixture"))
+
     def test_compose_comparison_strip_layout_and_pixel_output(self) -> None:
         s0 = _make_frame(self.tmp / "landed-start.png", (30, 60, 120))
         e0 = _make_frame(self.tmp / "landed-end.png", (40, 140, 80))
@@ -446,8 +580,50 @@ class PairedReplayTest(unittest.TestCase):
         self.assertEqual(bm_seed, good_srm.resolve())
         self.assertEqual(bm_report["stop"], "D1")
 
+        with self.assertRaisesRegex(ValueError, "does not match the stop bookmark"):
+            pr.resolve_and_audit_seed(scenario=bm_scenario, landed_rom=landed_rom,
+                                      cli_stop_bookmark=bm, cli_srm_seed=bad_srm,
+                                      audit_atlas=atlas_path)
+
         other_rom = self.tmp / "other.sfc"
         other_rom.write_bytes(b"DIFFERENT-ROM")
+        for ancestry in ("fixture", "natural"):
+            manifest = json.loads(bm.read_text())
+            manifest["provenance"] = ancestry
+            bm.write_text(json.dumps(manifest))
+            route, _ = self.run_door_replay(landed_rom, {"from_file_select": True},
+                                            stop_bookmark=str(bm), atlas=atlas_path, candidate=other_rom)
+            self.assertEqual((route["selected_file"], route["end_provenance"]), (1, ancestry))
+            other = json.loads((self.tmp / "run/paired_replay.json").read_text())["targets"][1]
+            self.assertEqual(other["route"]["end_provenance"], "fixture")
+            self.assertNotEqual(other["rom_sha256"], other["route"]["seed"]["rom_sha256"])
+
+        # Move the natural outcome checkpoint and its producer report, then resume it.
+        producer = self.tmp / "run/paired_replay.json"
+        archive = self.tmp / "archived-report.json"
+        archive.write_bytes(producer.read_bytes())
+        generated = Path(json.loads(archive.read_bytes())["targets"][0]["bookmarks"][-1]["manifest"])
+        moved = self.tmp / "moved"
+        moved.mkdir()
+        moved_manifest = moved / "bookmark.json"
+        moved_manifest.write_bytes(generated.read_bytes())
+        (moved / "scene.mss").write_bytes((generated.parent / "scene.mss").read_bytes())
+        resume = {"checkpoint": str(moved_manifest), "checkpoint_receipt": str(archive)}
+        route, _ = self.run_door_replay(landed_rom, resume)
+        self.assertEqual(route["end_provenance"], "natural")
+        self.assertEqual(route["seed"]["parent_receipt_sha256"], pr.sha256_file(archive))
+        # The consumer must see an actual earlier grant even if both bookmark and end labels say natural.
+        tainted = json.loads(archive.read_bytes())
+        tainted["targets"][0]["route"]["operations"].insert(0, {"kind": "write", "addr": 0x7EF36F, "value": 1})
+        archive.write_text(json.dumps(tainted))
+        route, _ = self.run_door_replay(landed_rom, resume)
+        self.assertEqual(route["end_provenance"], "fixture")
+        changed = json.loads(moved_manifest.read_text())
+        changed["name"] = "different capture"
+        moved_manifest.write_text(json.dumps(changed))
+        route, _ = self.run_door_replay(landed_rom, resume)
+        self.assertEqual(route["end_provenance"], "unknown")
+
         with self.assertRaisesRegex(ValueError, "job ROM"):
             pr.resolve_and_audit_seed(
                 scenario=bm_scenario,

@@ -1,0 +1,62 @@
+{
+  "id": "d4_key_origin",
+  "sources": {
+    "layout": "AFS knowledge/planning/decisions.org, 2026-12-02, D4 Zora Temple layout",
+    "native_ledger": "AFS scratchpad/handoffs/gemini_t2_rerun_2026-11-16/REPORT.md, Key & Dungeon-Item Ledger and Paper-Audit Misses",
+    "baseline_surface": "AFS scratchpad/handoffs/act2_codex_review_2026-12-02/d4/verified-swim-interaction.json",
+    "baseline_pot": "AFS scratchpad/handoffs/act2_codex_review_2026-12-02/d4/pots.json",
+    "room_comparison": "AFS scratchpad/handoffs/d4_key_origin_2026-12-02/RESULT.md",
+    "rescue": "Sprites/Bosses/d4_pressure_warden.asm, D4Zora_ProtectorMain"
+  },
+  "checks": {
+    "pre_mask_surface": {
+      "description": "Surface-swimming Link with Flippers cannot collect the submerged Small Key pot before the rescue.",
+      "room": 56,
+      "pot_tile": [11, 36],
+      "pot_item": 8,
+      "mask_owned": 0,
+      "diving": 0,
+      "small_keys_delta": 0
+    },
+    "pre_mask_w0": {
+      "description": "On Layout A, the new Rotunda east door into W0 must preserve the same submerged-pot prerequisite.",
+      "from_room": 298,
+      "room": 56,
+      "entry_local_y": 120,
+      "entry_y_tolerance": 3,
+      "pot_tile": [11, 36],
+      "pot_item": 8,
+      "mask_owned": 0,
+      "diving": 0,
+      "small_keys_delta": 0
+    },
+    "zero_key_rescue": {
+      "description": "On a first visit, reach the Warden with zero Small Keys and earn the Zora Mask from the Protector after the fight.",
+      "room": 70,
+      "start_small_keys": 0,
+      "small_keys_spent": 0,
+      "start_mask_owned": 0,
+      "mask_owned": 1
+    },
+    "post_warden_pot": {
+      "description": "After the rescue, Link can lift the Warden-room Small Key pot with zero keys and collect one. This is an independent reachability probe.",
+      "room": 70,
+      "pot_tile": [45, 54],
+      "pot_item": 8,
+      "start_small_keys": 0,
+      "mask_owned": 1,
+      "protector": 1,
+      "small_keys_delta": 1
+    },
+    "earned_mask_dive": {
+      "description": "Return with the earned Mask, dive to the submerged pot and collect one Small Key.",
+      "room": 56,
+      "pot_tile": [11, 36],
+      "pot_item": 8,
+      "mask_owned": 1,
+      "diving": 1,
+      "small_keys_delta": 1
+    }
+  },
+  "reference_route": "The November playtest collected its first key at the $46 pot (45,54) after the fight, then the $37 chest, $44 dive pot, $38 dive pot and $45 pot. Other orders can satisfy the checks."
+}

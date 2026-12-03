@@ -17,7 +17,7 @@
 !Stance_InitLow   = 240
 !Stance_HighDur   = 390
 !Stance_LowDur    = 360
-!Stance_HighY     = $0058              ; 88 (+-4 bob -> $54..$5C, strictly in $52..$60, clear of HUD & Cloud Pad)
+!Stance_HighY     = $005F              ; 95 (-3..+2 bob -> $5C..$61 = 92..97, horns >= y=44 clear of HUD y<=43)
 !Stance_LowY      = $0098              ; 152 (+-4 bob -> 148..156)
 !Stance_MinX      = $0050              ; 80 (strictly inside [76..180], 0 BG2 wing viewport_clip)
 !Stance_MaxX      = $00B0              ; 176
@@ -87,8 +87,9 @@ Manta_ClampStanceX:
 
 ; M=8 X=8: Entry A = 0 (orb check) or 1 (Mirror Light check: requires HIGH stance).
 ; Out: Carry SET if Mother is allowed to fire a mouth blast (always true outside Solo Aggro;
-; in Solo Aggro requires real horizontal distance |MotherX - LinkCenterX| >= 40,
-; and if HIGH stance or Mirror Light also requires HIGH altitude localY <= $64). X/Y kept.
+; in Solo Aggro LOW requires real |MPosX - LinkCenterX| >= 48; in HIGH requires HIGH
+; altitude localY <= $67 AND either vertical clearance (LinkCenterY - MPosY >= 40) or
+; horizontal |dx| >= 48 so all 3 upper-sky perches Left/Center/Right can fire cleanly). X/Y kept.
 Manta_MotherHasDist:
 {
   PHA
@@ -102,23 +103,30 @@ Manta_MotherHasDist:
   LDA.l Manta_Stance : BEQ .chk_dx
   .chk_high_y
   REP #$20
-  LDA.l Manta_Y+0 : SEC : SBC.l Manta_OriginY
-  CMP.w #$0065                         ; local Y <= $64 (100)
+  LDA.l Manta_MPosY : SEC : SBC.l Manta_OriginY
+  CMP.w #$0068                         ; local Y <= $67 (103)
+  BCS .no16
+  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.l Manta_MPosY
+  BMI .chk_dx16                        ; Link above Mother -> fallback to |dx| >= 48
+  CMP.w #40 : BCS .yes16               ; Link safely below HIGH Mother (on Cloud Pad) -> fire from all 3 perches!
+  .chk_dx16
   SEP #$20
-  BCS .no
   .chk_dx
   REP #$20
-  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_X+0
+  LDA.b $22 : CLC : ADC.w #$0008 : SEC : SBC.l Manta_MPosX
   JSR Manta_B7AAbs16
-  CMP.w #40
+  CMP.w #48
+  BCC .no16
+  .yes16
   SEP #$20
-  BCC .no
   SEC
   RTS
   .ok_pop
   PLA
   SEC
   RTS
+  .no16
+  SEP #$20
   .no
   CLC
   RTS
@@ -209,6 +217,17 @@ Manta_AggroStanceStep_Long:
     BRL .apply_pos
   .have_tmr
   SEP #$20
+  ; Strip-Then-Surge: in Solo Aggro LOW Orbit, stripping Mother bare (PuffMask+0 == 0)
+  ; clamps StanceTmr <= 32 so she immediately enters her 28f pre-HIGH surge warning!
+  LDA.l Manta_Stance : BNE .not_bare_clamp
+  LDA.l Manta_State+0 : BNE .not_bare_clamp
+  LDA.l Manta_PuffMask+0 : BNE .not_bare_clamp
+    REP #$20
+    LDA.l Manta_StanceTmr : CMP.w #33 : BCC +
+      LDA.w #32 : STA.l Manta_StanceTmr
+    +
+    SEP #$20
+  .not_bare_clamp
   LDA.l Manta_EclTmr : ORA.l Manta_BoltTmr : ORA.l Manta_VortexTmr : ORA.l Manta_ShieldChg : ORA.l Manta_Flash+0 : BNE .pause_tmr
   LDA.l Manta_State+0 : CMP.b #!MState_Charge : BNE .dec_tmr
   .pause_tmr
@@ -292,7 +311,13 @@ Manta_AggroStanceStep_Long:
       LDX.b #$00 : JSR Manta_PadDirBit7
       ORA.b #!Bank_ThrowGrace : STA.l Manta_BankThrow
     .no_surge_throw
-    LDA.b #36 : STA.l Manta_AggroSep   ; 36f rapid climb & flank separation (3 px/f)
+    ; Latch initial opposite-flank cycle direction in Manta_AggroSep bit 7:
+    ; Pad left (< $80) -> Right ($B0)->Center ($80)->Left ($50); else Left->Center->Right.
+    REP #$20
+    LDA.l Manta_CloudPadX : SEC : SBC.l Manta_OriginX : CMP.w #$0080
+    SEP #$20
+    LDA.b #36 : BCC + : ORA.b #$80 : +
+    STA.l Manta_AggroSep               ; bit7=perch order, bits0..5=36f rapid climb (3 px/f)
     LDA.l Manta_EclCool : CMP.b #28 : BCC + : LDA.b #28 : STA.l Manta_EclCool : +
     REP #$20 : LDA.w #!Stance_HighDur : STA.l Manta_StanceTmr : SEP #$20
     BRA .flip_sfx
@@ -322,18 +347,30 @@ Manta_AggroStanceStep_Long:
   STA.b $06
   SEP #$20
 
-  LDA.l Manta_Stance : BEQ .pos_low
-    ; HIGH Aggro: real vertical distance ($58 +- 4 = $54..$5C) + opposite horizontal flank from Cloud Pad!
+  LDA.l Manta_Stance : BNE + : BRL .pos_low : +
+    ; HIGH Aggro: Y=$5F + bob/2 (-3..+2 -> $5C..$61 = 92..97 px, horns >= y=44 clear of HUD)
+    ; and ~130f cycling across Left ($50), Center ($80), Right ($B0) upper-sky perches.
+    REP #$20
+    LDA.b $06 : CMP.w #$8000 : ROR A : STA.b $06
+    SEP #$20
     LDA.l Manta_Angle+0 : LSR #2 : AND.b #$3F : TAX
     LDA.l Manta_OrbitDX, X
     REP #$20
     JSR Manta_B7ASext8
-    CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A ; /16 (-6..+6 sway)
+    CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A : CMP.w #$8000 : ROR A ; /16 (-7..+6 sway)
     STA.b $08
-    LDA.l Manta_CloudPadX : SEC : SBC.l Manta_OriginX : CMP.w #$0080 : BCS .hi_left
-      LDA.l Manta_OriginX : CLC : ADC.w #!Stance_MaxX : BRA .hi_x
+    LDA.l Manta_StanceTmr : CMP.w #260 : BCS .hi_flank_a
+    CMP.w #130 : BCS .hi_center
+      LDA.l Manta_AggroSep : AND.w #$0080 : BEQ .hi_left
+      BRA .hi_right
+    .hi_center
+      LDA.l Manta_OriginX : CLC : ADC.w #$0080 : BRA .hi_x
+    .hi_flank_a
+      LDA.l Manta_AggroSep : AND.w #$0080 : BEQ .hi_right
     .hi_left
-      LDA.l Manta_OriginX : CLC : ADC.w #!Stance_MinX
+      LDA.l Manta_OriginX : CLC : ADC.w #!Stance_MinX : BRA .hi_x
+    .hi_right
+      LDA.l Manta_OriginX : CLC : ADC.w #!Stance_MaxX
     .hi_x
     CLC : ADC.b $08
     JSR Manta_ClampStanceX
@@ -520,6 +557,27 @@ Manta_MayCharge_Long:
   .no
   LDA.b #50 : STA.l Manta_Timer, X
   CLC
+  RTL
+}
+
+; Release-time recheck from Manta_TickOne (.fire_orb). Entry: M=8 X=8, X = manta (0/1).
+; Cancels cleanly back to !MState_Orbit if Link boarded the caster during charge windup
+; or Solo Aggro distance/bank-slide gates invalidated the shot. Preserves X/Y.
+Manta_CanReleaseOrb_Long:
+{
+  LDA.l Manta_BankSlide : ORA.l Manta_BankThrow : BNE .no
+  CPX.b #$01 : BEQ .gale
+    LDA.l Manta_RideState : CMP.b #$01 : BEQ .no
+    LDA.l Manta_Phase2 : BEQ .yes
+    LDA.b #$00 : JSR Manta_MotherHasDist : BCS .yes
+  .no
+  CLC
+  RTL
+  .gale
+  LDA.l Manta_GaleFlip : BNE .no
+  LDA.l Manta_RideState : CMP.b #$02 : BEQ .no
+  .yes
+  SEC
   RTL
 }
 
@@ -823,6 +881,7 @@ Manta_GaleFlipTick_Long:
   LDA.l Manta_State+1 : CMP.b #!MState_Charge : BEQ .divert_ride
   CMP.b #!MState_Dive : BNE .want_flip
   .divert_ride
+    LDA.b #$00 : STA.l Manta_Volley
     LDA.b #!MState_Orbit : STA.l Manta_State+1
     LDA.b #42 : STA.l Manta_Timer+1
     JSR Manta_StartGaleBankSlide
@@ -946,34 +1005,14 @@ Manta_CastBias_Long:
   PLX : PHX
   .not_carrier
   TXA : LSR #2
-  JSL Manta_CasterGlow_Long|$800000 : BCS + : BRL .out : +
-  LDA.l Manta_EclMode : CMP.b #$02 : BCC + : BRL .band : +
+  JSL Manta_CasterGlow_Long|$800000 : BCC .out
+  LDA.l Manta_EclMode : CMP.b #$02 : BCS .band
   REP #$20
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : STA.b $0C ; up (> 0: above him)
-  CLC : ADC.w #$0010 : BMI .out16
-  LDA.b $0C : BPL + : LDA.w #$0000 : +
-  CLC : ADC.w #40
-  ; D1: 84 px cap applies ONLY to Mother (X=0) in HIGH stance; Gale & LOW/calm keep up+40.
-  CMP.w #85 : BCC .dx_ready
-  CPX.b #$00 : BNE .dx_ready
-  STA.b $0E
-  LDA.l Manta_Stance : AND.w #$00FF : BEQ .dx_uncapped
-  LDA.w #84 : BRA .dx_ready
-  .dx_uncapped
-  LDA.b $0E
-  .dx_ready
-  STA.b $0E
-  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A ; Link's centre X
-  LDA.b $00 : SEC : SBC.b $0A : BPL .right
-    EOR.w #$FFFF : INC A : CMP.b $0E : BCS .out16
-    LDA.b $0A : SEC : SBC.b $0E : BRA .set
-  .right
-    CMP.b $0E : BCS .out16
-    LDA.b $0A : CLC : ADC.b $0E
-  .set
-  STA.b $00
-  CPX.b #$00 : BEQ .mother_col
-  JSL Manta_ClampGaleX_Long|$800000
+  CPX.b #$00 : BEQ .col_m
+    LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A
+    LDA.b $00 : JSL Manta_ClampGaleX_Long|$800000 : BRA .out16
+  .col_m
+  LDA.b $00 : BRA .mother_clamp
   .out16
   SEP #$20
   .out
@@ -999,17 +1038,7 @@ Manta_CastBias_Long:
   CPX.b #$00 : BEQ .band_m
     LDA.b $00 : JSL Manta_ClampGaleX_Long|$800000 : BRA .out16
   .band_m
-  LDA.b $00 : BRA .mother_clamp
-
-  .mother_col
-  SEC : SBC.l Manta_OriginX
-  CMP.w #80 : BCC .mother_side
-  CMP.w #177 : BCC .out16
-  .mother_side
-  LDA.b $0A : SEC : SBC.l Manta_OriginX : CMP.w #128 : BCS .mother_left
-    LDA.b $0A : CLC : ADC.b $0E : BRA .mother_clamp
-  .mother_left
-    LDA.b $0A : SEC : SBC.b $0E
+  LDA.b $00
   .mother_clamp
   SEC : SBC.l Manta_OriginX
   BPL + : LDA.w #80 : +
@@ -1018,5 +1047,268 @@ Manta_CastBias_Long:
   CLC : ADC.l Manta_OriginX : STA.b $00
   SEP #$20
   PLX
+  RTL
+}
+
+; =========================================================
+; Round 6: Shield-Break & Bare-Core FX (Manta_BehindId_Long in Bank $77)
+; =========================================================
+
+; Arms 16f radial shield-break shatter at Manta X's face (0/1) when last armor puff breaks.
+; Contract with @d8-shield-vuln: M=8 X=8 in/out, X = manta 0/1, preserves X/Y, never touches Manta_Flash.
+D8Fx_ArmShieldBreak_Long:
+{
+  PHX
+  TXA : AND.b #$01 : ASL A : TAX
+  REP #$20
+  LDA.l Manta_X, X : STA.l D8Fx_BreakX
+  LDA.l Manta_Y, X : SEC : SBC.w #10
+  CPX.b #$00 : BNE + : SEC : SBC.w #12 : +
+  STA.l D8Fx_BreakY
+  SEP #$20
+  LDA.b #16 : STA.l D8Fx_BreakTmr
+  LDA.b #$0A : STA.l BossKit_Quake
+  LDA.b #$22 : STA.l $7E012E             ; SFX2.22 shield-break chime
+  PLX
+  RTL
+}
+
+; Shared Bank $7A world-space OAM emitters (M=8 X=8).
+; In: $00/$02 = world center (16b), $0A/$0B = signed dx/dy (8b), $08 = tile, $0C = props.
+; Preserves X, Y, $00-$03, $0A-$0B, $0E-$0F. Clobbers A, $04-$07, $09.
+D8B7A_EmitWorld8:
+  STZ.b $09
+  LDA.b #$04 : BRA D8B7A_EmitWorldCommon
+D8B7A_EmitWorld16:
+  LDA.b #$02 : STA.b $09
+  LDA.b #$08
+D8B7A_EmitWorldCommon:
+{
+  PHY
+  REP #$20
+  AND.w #$00FF : STA.b $06
+  LDA.b $0A : JSR Manta_B7ASext8
+  CLC : ADC.b $00 : SEC : SBC.b $E2 : SEC : SBC.b $06 : STA.b $04
+  LDA.b $0B : JSR Manta_B7ASext8
+  CLC : ADC.b $02 : SEC : SBC.b $E8 : SEC : SBC.b $06 : STA.b $06
+  SEP #$20
+  JSL Manta_EmitOamSized_Long|$800000
+  PLY
+  RTS
+}
+D8B7A_EmitPair8:
+  JSR D8B7A_EmitWorld8
+  JSR D8B7A_NegAB
+  JMP D8B7A_EmitWorld8
+D8B7A_EmitPair16:
+  JSR D8B7A_EmitWorld16
+  JSR D8B7A_NegAB
+  JMP D8B7A_EmitWorld16
+D8B7A_NegAB:
+  LDA.b $0A : EOR.b #$FF : INC A : STA.b $0A
+  LDA.b $0B : EOR.b #$FF : INC A : STA.b $0B
+  RTS
+
+; Bare non-staggered Manta diagonal face-open glints (Region A, prio 2).
+; Emits 2 pulsing diagonal !MTile_ShieldSpark ($9F) glints around each bare,
+; non-staggered Orbit/Charge Manta's face (Mother: dy=-22, Withdraw 0 or >=3, MPat < Tell,
+; allowed in both LOW & HIGH stance; Gale: dy=-10). Zero-push fast exit when armored. M=8 X=8; preserves X/Y/DBR.
+D8Fx_DrawBareSignifiers_Bank7A_Long:
+{
+  LDA.l Manta_PuffMask+0 : BEQ .run
+  LDA.l Manta_PuffMask+1 : BEQ .run
+    RTL
+  .run
+  PHB : PHX : PHY
+  LDA.b #$7E : PHA : PLB
+  LDY.b #$00
+  .loop
+    TYX
+    LDA.w Manta_HP&$FFFF, X : BEQ .next
+    LDA.w Manta_PuffMask&$FFFF, X : BNE .next
+    LDA.w Manta_State&$FFFF, X : CMP.b #!MState_Staggered : BCS .next ; Orbit ($00) or Charge ($01) only
+    CPY.b #$00 : BNE .emit
+      LDA.w Manta_Withdraw&$FFFF : BEQ .chk_pat
+      CMP.b #$03 : BCC .next
+      .chk_pat
+      LDA.w Manta_MPat&$FFFF : CMP.b #!MPat_Tell : BCS .next
+    .emit
+    TYA : ASL A : TAX
+    REP #$20
+    LDA.w Manta_X&$FFFF, X : STA.b $00
+    LDA.w Manta_Y&$FFFF, X : SEC : SBC.w #10
+    CPX.b #$00 : BNE + : SEC : SBC.w #12 : +
+    STA.b $02
+    SEP #$20
+    LDA.b #!MTile_ShieldSpark : STA.b $08
+    LDA.b #11 : STA.b $0A
+    LDA.b $1A : AND.b #$08 : BEQ .diag_a
+      LDA.b #-9 : STA.b $0B
+      LDA.b #!MProp_Strike : BRA .set_p
+    .diag_a
+      LDA.b #9 : STA.b $0B
+      LDA.b #!MProp_Solar
+    .set_p
+    STA.b $0C
+    LDA.b $1A : AND.b #$04 : BEQ +
+      LDA.b $0C : ORA.b #$40 : STA.b $0C
+    +
+    JSR D8B7A_EmitPair8
+    .next
+    INY : CPY.b #$02 : BCC .loop
+  PLY : PLX : PLB
+  RTL
+}
+
+; Round-6 combat FX (Bank $7A tail):
+;   1. Armored Cloud Bounce (!MTile_WingDraft + !MTile_PuffPull) vs Metal/Ward Clink ($8D + $9F)
+;   2. Shield-Break radial shatter (4x !MTile_PuffB wisps + center !MTile_StrikeFlash)
+;   3. Solo Aggro Cloud Pad vantage ring (!MTile_StrikeRing) when HIGH stance or bare Mother
+;   4. Mother departure rumble directional chevron (!MTile_StrikeCorner) beside Link
+; Zero-push fast exit when inactive. M=8 X=8; preserves X/Y/DBR.
+D8Fx_DrawR6CombatFx_Bank7A_Long:
+{
+  LDA.l Manta_TinkTmr : CMP.b #11 : BCS .run
+  LDA.l D8Fx_BreakTmr : BNE .run
+  LDA.l Manta_BankSlide : BNE .fast_out ; BankSlide already emits Pad ring & Link chevron
+  LDA.l Manta_Stance : CMP.b #$01 : BEQ .chk_pad_fast
+  LDA.l Manta_PuffMask+0 : BNE .chk_dep_fast
+  LDA.l Manta_Phase2 : BEQ .chk_dep_fast
+  LDA.l Manta_HP+1 : BEQ .chk_pad_fast
+  .chk_dep_fast
+  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BNE .fast_out
+  LDA.l Manta_RideState : CMP.b #$01 : BEQ .run
+  .fast_out
+  RTL
+  .chk_pad_fast
+  LDA.l Manta_HP+0 : BEQ .chk_dep_fast
+  LDA.l Manta_MPat : CMP.b #!MPat_Tell : BCS .chk_dep_fast
+  LDA.l Manta_RideState : CMP.b #$03 : BEQ .chk_dep_fast
+  LDA.l Manta_PadState : CMP.b #$02 : BCS .chk_dep_fast
+
+  .run
+  PHB : PHX : PHY
+  LDA.b #$7E : PHA : PLB
+
+  ; 1. Tink feedback (Manta_TinkTmr > 10): armored cloud bounce vs metal/ward clink
+  LDA.w Manta_TinkTmr&$FFFF : CMP.b #11 : BCC .chk_break
+    STA.b $0E
+    REP #$20
+    LDA.w Manta_TinkX&$FFFF : STA.b $00
+    LDA.w Manta_TinkY&$FFFF : STA.b $02
+    SEP #$20
+    LDA.l D8Fx_TinkKind : BNE .cloud_tink
+      STZ.b $0A : STZ.b $0B
+      LDA.b #!MTile_StrikeRing : STA.b $08
+      LDA.b #!MProp_Strike : STA.b $0C
+      JSR D8B7A_EmitWorld16
+      LDA.b #21 : SEC : SBC.b $0E : ASL A : STA.b $0A
+      EOR.b #$FF : INC A : STA.b $0B
+      LDA.b #!MTile_ShieldSpark : STA.b $08
+      LDA.b #!MProp_Solar : STA.b $0C
+      JSR D8B7A_EmitWorld8
+      BRA .chk_break
+    .cloud_tink
+    LDA.b #21 : SEC : SBC.b $0E : STA.b $0F ; step 1..10
+    ASL A : STA.b $0A                        ; +2..+20 px
+    LDA.b $0F : EOR.b #$FF : INC A : STA.b $0B ; -1..-10 px
+    LDA.b #!MTile_WingDraft : STA.b $08
+    LDA.b $1A : AND.b #$02 : ASL #5 : ORA.b #!MProp_Strike : STA.b $0C
+    JSR D8B7A_EmitWorld16
+    JSR D8B7A_NegAB                          ; (-2*step, +step)
+    LDA.b #!MTile_PuffPull : STA.b $08
+    LDA.b $0E : CMP.b #17 : BCC + : LDA.b #!MProp_Solar : BRA ++ : + : LDA.b #!MProp_Gale : ++
+    STA.b $0C
+    JSR D8B7A_EmitWorld16
+
+  .chk_break
+  ; 2. Shield-break radial shatter (D8Fx_BreakTmr 16 -> 1, <= 6 slivers total to keep <= 34/line):
+  ;    - Phase 1 (BreakTmr >= 9): 1x16x16 !MTile_StrikeFlash + 2x16x16 !MTile_PuffB (+r,-r/2 & -r,+r/2)
+  ;    - Phase 2 (BreakTmr <  9): 2x16x16 !MTile_PuffB + 2x8x8 !MTile_ShieldSpark (+r/2,+r/2 & -r/2,-r/2)
+  LDA.l D8Fx_BreakTmr : BEQ .chk_hi_pad
+    STA.b $0E
+    REP #$20
+    LDA.l D8Fx_BreakX : STA.b $00
+    LDA.l D8Fx_BreakY : STA.b $02
+    SEP #$20
+    LDA.b $0E : CMP.b #$09 : BCC .break_wisps
+      STZ.b $0A : STZ.b $0B
+      LDA.b #!MTile_StrikeFlash : STA.b $08
+      LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #!MProp_Strike : BRA ++ : + : LDA.b #!MProp_Solar : ++
+      STA.b $0C
+      JSR D8B7A_EmitWorld16
+    .break_wisps
+    LDA.b #17 : SEC : SBC.b $0E : ASL A : STA.b $0F ; r = 2..32 px
+    STA.b $0A
+    LSR A : EOR.b #$FF : INC A : STA.b $0B            ; -(r >> 1)
+    LDA.b #!MTile_PuffB : STA.b $08
+    LDA.b $0E : CMP.b #13 : BCC + : LDA.b #!MProp_Solar : BRA ++ : + : LDA.b #!MProp_Gale : ++
+    STA.b $0C
+    JSR D8B7A_EmitPair16
+    LDA.b $0E : CMP.b #$09 : BCS .chk_hi_pad
+      LDA.b $0F : LSR A : STA.b $0A : STA.b $0B       ; opposite diagonal (+r/2,+r/2 & -r/2,-r/2)
+      LDA.b #!MTile_ShieldSpark : STA.b $08
+      LDA.b #!MProp_Solar : STA.b $0C
+      JSR D8B7A_EmitPair8
+
+  .chk_hi_pad
+  ; 3 & 4 defer to Bank $75's BankSlide draw when BankSlide != 0
+  LDA.w Manta_BankSlide&$FFFF : BEQ + : BRL .done : +
+  LDA.w Manta_HP+0&$FFFF : BEQ .chk_depart
+  LDA.w Manta_RideState&$FFFF : CMP.b #$03 : BEQ .chk_depart
+  LDA.w Manta_PadState&$FFFF : CMP.b #$02 : BCS .chk_depart
+  LDA.w Manta_MPat&$FFFF : CMP.b #!MPat_Tell : BCS .chk_depart
+  LDA.w Manta_Stance&$FFFF : CMP.b #$01 : BEQ .pad_ring
+  LDA.w Manta_PuffMask+0&$FFFF : BNE .chk_depart
+  LDA.w Manta_Phase2&$FFFF : BEQ .chk_depart
+  LDA.w Manta_HP+1&$FFFF : BNE .chk_depart
+  .pad_ring
+  LDA.b $1A : AND.b #$08 : BEQ .chk_depart
+    REP #$20
+    LDA.w Manta_CloudPadX&$FFFF : BEQ .chk_depart16
+    STA.b $00
+    LDA.w Manta_CloudPadY&$FFFF : SEC : SBC.w #$0006 : STA.b $02
+    SEP #$20
+    STZ.b $0A : STZ.b $0B
+    LDA.b #!MTile_StrikeRing : STA.b $08
+    LDA.b $1A : AND.b #$04 : BEQ + : LDA.b #!MProp_Solar : BRA ++ : + : LDA.b #!MProp_Strike : ++
+    STA.b $0C
+    JSR D8B7A_EmitWorld16
+    BRA .chk_depart
+  .chk_depart16
+  SEP #$20
+
+  .chk_depart
+  ; 4. Mother departure rumble (!MPat_Tell while Link rides Mother): directional chevron toward Gale/Pad
+  LDA.w Manta_MPat&$FFFF : CMP.b #!MPat_Tell : BNE .done
+  LDA.w Manta_RideState&$FFFF : CMP.b #$01 : BNE .done
+    REP #$20
+    LDA.b $22 : CLC : ADC.w #$0008 : STA.b $00
+    LDA.b $20 : CLC : ADC.w #$0004 : STA.b $02
+    LDA.w Manta_X+2&$FFFF
+    LDX.w Manta_HP+1&$FFFF : BNE +
+      LDA.w Manta_CloudPadX&$FFFF
+    +
+    CMP.b $00
+    SEP #$20
+    LDA.b #$00 : ROR A : EOR.b #$80 : STA.b $0E ; bit 7: 0 = Right/+X, $80 = Left/-X
+    LDA.b $1A : AND.b #$02 : BEQ + : LDA.b #!MProp_Strike : BRA ++ : + : LDA.b #!MProp_Solar : ++
+    STA.b $0F
+    LDA.b $1A : LSR A : AND.b #$03 : STA.b $0A
+    ASL A : CLC : ADC.b $0A : CLC : ADC.b #12 ; lead 12..21 px
+    BIT.b $0E : BPL .dep_right
+      EOR.b #$FF : INC A : STA.b $0A
+      LDA.b $0F : STA.b $0C
+      BRA .dep_emit
+    .dep_right
+      STA.b $0A
+      LDA.b $0F : ORA.b #$40 : STA.b $0C
+    .dep_emit
+    LDA.b #-4 : STA.b $0B
+    LDA.b #!MTile_StrikeCorner : STA.b $08
+    JSR D8B7A_EmitWorld8
+
+  .done
+  PLY : PLX : PLB
   RTL
 }

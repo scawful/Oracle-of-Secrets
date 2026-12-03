@@ -541,7 +541,7 @@ LDA.l OOSPROG : AND.b #$01 : BEQ .not_complete
 1. **Read existing patterns** - Search for similar implementations
 2. **Check memory map** - Verify address usage won't conflict
 3. **Identify hook points** - Use Hyrule Historian to find vanilla code
-4. **Verify bank space** - Check MemoryMap.md for free space
+4. **Verify bank space** - Check the assembly bounds, editor reservations and ownership records linked in the [ROM bank map](ROM_Bank_Map.md)
 
 ### 10.2 When Modifying Code
 

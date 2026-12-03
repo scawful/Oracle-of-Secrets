@@ -35,7 +35,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "lw_houses_timber.slot1.txt",
-   "decoded_sha256": "ff5e888c18a19cfeb6c977f4423255cc8b43250c495db065952943407ec65573"
+   "decoded_sha256": "1e7b6e5023c04817c385d36c87d5bd1bb497c4e5dd8021d9e54f2efca2e02b77"
   },
   {
    "slot": 2,
@@ -89,6 +89,9 @@
   "06F",
   "070",
   "071",
+  "072",
+  "073",
+  "074",
   "080",
   "081",
   "082",

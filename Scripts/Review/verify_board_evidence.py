@@ -354,6 +354,9 @@ def audit_board_evidence(
         if live_rom.is_file():
             playtest_lineage["live_bundle_rom_sha256"] = factory_gate._sha256_file(live_rom)
 
+    claim_errors, progression_claims = factory_gate.inspect_progression_claims(board, playtest_lineage)
+    errors.extend(claim_errors)
+
     # (c): pixel-truth checks when landed & candidate renders are supplied
     px_errors, px_warnings, pixel_checks = run_pixel_checks(
         board,
@@ -381,6 +384,7 @@ def audit_board_evidence(
         "errors": errors,
         "warnings": warnings,
         "playtest_lineage": playtest_lineage,
+        "progression_claims": progression_claims,
         "pixel_checks": pixel_checks,
         "concept_flags": concept_flags,
     }

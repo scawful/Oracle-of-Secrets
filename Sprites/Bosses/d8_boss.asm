@@ -245,15 +245,7 @@ Manta_SetArenaCamera:
 ; 2 the Gale (riding it, or in the air off a carrier), 3 the cloud pad.
 Manta_BehindId:
 {
-  LDA.l Manta_RideState : BNE .out
-  LDA.b $24 : DEC A : BMI .none        ; $24 = 1..$7F: in the air (Cape)
-    LDA.l Manta_HP+1 : BEQ .pad        ; Gale down: keep Cloud Pad behind jumping Link
-    LDA.b #$02 : RTS
-  .pad
-    LDA.b #$03 : RTS
-  .none
-  LDA.b #$00
-  .out
+  JSL Manta_BehindId_Long|$800000
   RTS
 }
 
@@ -302,32 +294,12 @@ Sprite_D8Boss_Main:
   LDA.w SprAction, X
   JSL JumpTableLocal
 
-  dw Manta_ActionIntroSeal ; 0x00
-  dw Manta_ActionBlowout   ; 0x01
-  dw Manta_ActionCombat    ; 0x02
-  dw Manta_ActionSanctuary ; 0x03
+  dw Manta_RunIntroSeal    ; 0x00
+  dw Manta_RunBlowout      ; 0x01
+  dw Manta_RunCombat       ; 0x02
+  dw Manta_RunSanctuary    ; 0x03
   dw Manta_ActionExplode   ; 0x04 (finale: Mother sinks, heart spawns on Link)
   dw Manta_ActionHold      ; 0x05 (Link held on the Sanctuary Cloud until the essence)
-}
-
-Manta_ActionIntroSeal:
-{
-  JMP Manta_RunIntroSeal
-}
-
-Manta_ActionBlowout:
-{
-  JMP Manta_RunBlowout
-}
-
-Manta_ActionCombat:
-{
-  JMP Manta_RunCombat
-}
-
-Manta_ActionSanctuary:
-{
-  JMP Manta_RunSanctuary
 }
 
 Manta_ActionExplode:
@@ -499,16 +471,16 @@ Manta_UpdateMinis:
       TYA : EOR.b $1A : AND.b #$01 : BEQ + : BRL .next : +
       ; Stage gate + spawn point (calm: from the Gale while the Mother is away;
       ; storm: from the Mother while Link rides her). See Manta_MiniMaySpawn_Long.
-      JSL Manta_MiniMaySpawn_Long|$800000 : BCS + : BRL .next : +
+      JSL Manta_MiniMaySpawn_Long|$800000 : BCC .next
       INC.w Manta_MiniState, X           ; -> !MiniSt_Circle
       LDA.b #120 : STA.w Manta_MiniTimer, X
       TYA : ASL #5 : STA.w Manta_MiniAngle, X ; mini 1 starts half a turn away
-      BRL .next
+      BRA .next
     .live
     CMP.b #!MiniSt_Pop : BNE .flying
       LDA.w Manta_MiniTimer, X : BEQ +
         DEC.w Manta_MiniTimer, X
-        BRL .next
+        BRA .next
       +
       STZ.w Manta_MiniState, X
       LDA.b #180
@@ -589,12 +561,17 @@ Manta_MiniCircleStep:
 ; A = orbit table byte (signed) -> sign-extended 16-bit offset. Preserves X/Y.
 Manta_MiniOrbitOffset:
 {
-  AND.w #$00FF : CMP.w #$0080 : BCC + : ORA.w #$FF00 : +
+  JSR Manta_DrawSext8
   BIT.b $04 : BMI .out
     CMP.w #$8000 : ROR A
   .out
   RTS
 }
+
+; M=16 in/out: sign-extends low byte of A to 16-bit. Preserves X, Y.
+Manta_DrawSext8:
+  AND.w #$00FF : EOR.w #$0080 : SEC : SBC.w #$0080
+  RTS
 
 ; M=16. A = signed delta -> clamped to [-3, +3] (1.5 px/f avg at 30 Hz).
 Manta_MiniClamp:
@@ -778,7 +755,7 @@ Manta_DrawMinisAndCharge:
       LDA.b #!MTile_PuffB : JSR Manta_MiniEmit16
       BRA .mini_next
     .body
-    JSL Manta_MiniProps_Long|$800000 : BCS + : BRL .mini_next : + ; blinks before the swoop
+    JSL Manta_MiniProps_Long|$800000 : BCC .mini_next ; blinks before the swoop
     STA.b $0C
     LDA.b $1A : LSR #3 : AND.b #$03 : TAX
     LDA.w Manta_MiniFlapCol, X : STA.b $0A
@@ -818,6 +795,18 @@ Manta_MiniNudge:
 }
 
 Manta_MiniFlapCol:  db $00, $03, $06, $03 ; mini_a / mini_b / mini_c / mini_b wing flap
+
+; Compact cloud-puff lookup tables (read with .w under DBR=$2E by d8_boss_draw.asm).
+Manta_PuffCountTab: db $00, $01, $01, $02, $01, $02, $02, $03
+Manta_PuffSlotBit:  db $01, $02, $04, $01, $02, $04
+Manta_PuffBaseX:    db -10, 10,  0, -7,  7,  0
+Manta_PuffBaseY:    db -24, -24, -18, -12, -12, -6
+Manta_PuffBob:      db -2,  0,  2,  0, -2 ; 4-phase gentle breathing flutter: dx=[p], dy=[p+1]
+Manta_FaceOffY:     db -22, -10            ; Option A face/head Y anchor (Mother -22, Gale -10)
+Manta_DomeCrownDX:  db -5, -4, -5, -6
+Manta_DomeCrownDY:  db -1, -2, -1,  0
+Manta_DomeBillowDX: db  5,  4,  5,  6
+Manta_DomeBillowDY: db  1,  0,  1,  2
 
 D8Boss_CodeEnd:
 print "Bank2E D8 core slot End:         ", pc, " (", dec($2EC000-pc()), " B free before $2EC000)"

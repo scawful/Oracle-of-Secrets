@@ -12,7 +12,10 @@ CustomObjectHandler3:
 
   LDA $B2 : ASL #2 : ORA $B4
   CMP.w #$0002 : BCC .prison
-  CMP.w #$0004 : BCS .unused
+  CMP.w #$0004 : BCC .rubble
+  CMP.w #$0007 : BCS .unused
+  BRA .draw
+.rubble
   ; Registration returns the current visual subtype for this visit.
   JSL LooseRubble_Register : BCC .unused
   BRA .draw
@@ -68,12 +71,18 @@ CustomObjectHandler3:
   PLB
   RTL
 
+  pushpc
+  org $73F400 ; @manifest-org-bank=$73
   .ObjOffset
     dw .PrisonTable-.ObjData    ; 00: room $64 wood table
     dw .MinishWallHole-.ObjData ; 01: room $65 Minish wall hole
 
     dw .LooseRubble-.ObjData    ; 02: intact
     dw .CrackedRubble-.ObjData  ; 03: damage frame
+
+    dw .ZoraRimWest-.ObjData   ; 04: Zora Temple BG2 rim
+    dw .ZoraRimPlatform-.ObjData   ; 05: Zora Temple BG2 rim
+    dw .ZoraRimEast-.ObjData   ; 06: Zora Temple BG2 rim
 
   .ObjData
     .PrisonTable
@@ -84,5 +93,12 @@ CustomObjectHandler3:
       incbin Objects/Data/loose_rubble.bin
     .CrackedRubble
       incbin Objects/Data/cracked_rubble.bin
+    .ZoraRimWest
+      incbin Objects/Data/zora_rim_west.bin
+    .ZoraRimPlatform
+      incbin Objects/Data/zora_rim_platform.bin
+    .ZoraRimEast
+      incbin Objects/Data/zora_rim_east.bin
 }
-
+assert pc() <= $73F600
+pullpc

@@ -652,7 +652,7 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(self._get16(h, 0x7EC5B8), 0x1BBF, "HIGH stance must load blazing molten-gold eye iris")
         self.assertEqual(self._get16(h, 0x7EC5BE), 0x7FFF, "HIGH stance must keep crisp white cloud highlight")
 
-        # Let her finish climbing to HIGH altitude (Option A hover cap = 2 px/f)
+        # Let her finish climbing to HIGH altitude (Y=$5F, bob -3..+2 -> $5C..$61 = 92..97 px, clear below HUD)
         for _ in range(45):
             h.put(0x7ED4B9, 250)
             h.put(0x7ED4AF, 250)
@@ -660,7 +660,22 @@ class TestTwinCloudMantas(unittest.TestCase):
             h.put(MANTA_TIMER + 0, 250)
             self._tick_boss(h, 1)
         high_y = self._get16(h, MANTA_Y + 0) - 0x1200
-        self.assertTrue(82 <= high_y <= 96, f"HIGH stance local Y={high_y} out of [82..96] ($52..$60, clear of HUD & pad)")
+        self.assertTrue(91 <= high_y <= 98, f"HIGH stance local Y={high_y} out of [91..98] ($5B..$62, clear below HUD)")
+
+        # Verify HIGH stance glides across Left/Center/Right upper-sky perches strictly inside [80..176]
+        seen_xs = []
+        for _ in range(300):
+            h.put(0x7ED4B9, 250)
+            h.put(0x7ED4AF, 250)
+            h.put(0x7ED4B6, 250)
+            h.put(MANTA_TIMER + 0, 250)
+            self._tick_boss(h, 1)
+            lx = self._get16(h, MANTA_X + 0) - 0x0C00
+            self.assertTrue(80 <= lx <= 176, f"HIGH perch glide X={lx} clipped outside [80..176]")
+            seen_xs.append(lx)
+        self.assertLessEqual(min(seen_xs), 90, f"HIGH perch cycle must visit Left ($50=80), min={min(seen_xs)}")
+        self.assertGreaterEqual(max(seen_xs), 166, f"HIGH perch cycle must visit Right ($B0=176), max={max(seen_xs)}")
+        self.assertTrue(any(118 <= x <= 138 for x in seen_xs), "HIGH perch cycle must traverse Center ($80=128)")
 
         # 3. Stance countdown pauses while Mirror Light is active, and CastBias keeps
         # Mother's 160 px wings strictly inside [80..176] even when Link stands near center.
@@ -682,9 +697,11 @@ class TestTwinCloudMantas(unittest.TestCase):
         h.put(0x7ED4ED, 0)    # Manta_ShieldDir = Up (absorbed column)
         h.put(0x7ED4EE, 0)    # Manta_ShieldTgt = Mother
         h.put(0x7E002F, 4)    # Turn Left toward HIGH Mother
+        h.put(0x00F6, 0x80)    # Tap A to fire
         h.put(0x7ED43E, 0)    # Orb slot 0 free
         self._tick_boss(h, 1)
-        self.assertEqual(h.get(0x7ED43E), 3, "Turning Left with charged shield must fire light bolt")
+        h.put(0x00F6, 0x00)
+        self.assertEqual(h.get(0x7ED43E), 3, "Tapping A while facing Left with charged shield must fire light bolt")
         self.assertEqual(h.get(0x7ED441), 0, "Fired light bolt from X=128 toward HIGH Mother at X=80 must home on Mother")
         h.put(0x7ED43E, 0)
         h.put(MANTA_ECL_TMR, 0)
@@ -838,28 +855,31 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(0x00AA), 1, "Beaten $96: hook must not touch $AA")
 
     def test_cast_bias_cap_only_for_high_stance_mother(self) -> None:
-        # D1: up = 80 px above Link -> uncapped need is up+40 = 120 px; the 84 px cap is
-        # only for the Mother (X=0) in the HIGH stance.
+        # Sky Beam overhaul: vertical columns preserve overhead targets (Mother [80..176], Gale [34..222])
+        # so overhead UP+A shots remain centered, while out-of-bounds targets clamp and band pushes sideways.
         cases = (
-            ("Gale, calm", 4, 1, 0, 120),
-            ("Mother, LOW stance", 0, 0, 0, 120),
-            ("Mother, HIGH stance", 0, 0, 1, 84),
+            ("Gale, overhead column", 4, 1, 0, 0, 0x0C80, 0x0C80 + 10, 0x0C80 + 10),
+            ("Mother LOW, overhead column", 0, 0, 0, 0, 0x0C80, 0x0C80 + 10, 0x0C80 + 10),
+            ("Mother HIGH, overhead column", 0, 0, 1, 0, 0x0C80, 0x0C80 + 10, 0x0C80 + 10),
+            ("Mother HIGH, off-left clamp", 0, 0, 1, 0, 0x0C80, 0x0C10, 0x0C50),
+            ("Mother HIGH, horizontal band pushes >=64 px right", 0, 0, 1, 2, 0x0C50, 0x0C50 + 10, 0x0C58 + 64),
+            ("Mother HIGH, horizontal band clamps at $B0", 0, 0, 1, 2, 0x0C80, 0x0C80 + 10, 0x0CB0),
         )
-        for name, x_index, caster, stance, need in cases:
+        for name, x_index, caster, stance, ecl_mode, link_x, in_x, want_x in cases:
             with self.subTest(name):
                 h = self.make()
-                self._put16(h, MANTA_ORIGIN_X, 0x0000)
-                self._put16(h, LINK_X, 0x0020)          # centre X = $28 (no edge flip / Mother clamp)
-                self._put16(h, LINK_Y, 0x00A4)          # Link row (+12) = $B0
+                self._put16(h, MANTA_ORIGIN_X, 0x0C00)
+                self._put16(h, LINK_X, link_x)
+                self._put16(h, LINK_Y, 0x1298)          # Link row (+12) = $12A4
                 h.put(MANTA_ECL_TMR, 40)
                 h.put(MANTA_LIGHT_CASTER, caster)
-                h.put(MANTA_ECL_MODE, 0)
+                h.put(MANTA_ECL_MODE, ecl_mode)
                 h.put(MANTA_RIDE_STATE, 0)
                 h.put(MANTA_STANCE, stance)
-                self._put16(h, 0x0000, 0x0028 + 10)     # caster target 10 px right of Link
-                self._put16(h, 0x0002, 0x00B0 - 80)     # 80 px above his row
+                self._put16(h, 0x0000, in_x)
+                self._put16(h, 0x0002, 0x125F)
                 h.call_jsl("Manta_CastBias_Long", x=x_index, db=0x7E)
-                self.assertEqual(self._get16(h, 0x0000), 0x0028 + need, f"{name}: |dx| must be {need}")
+                self.assertEqual(self._get16(h, 0x0000), want_x, f"{name}: got X={self._get16(h, 0x0000):#06x}")
 
     def test_sanctuary_hold_disables_bg2_and_locks_0122_to_origin_y(self) -> None:
         h = self.make()
@@ -1481,6 +1501,366 @@ class TestTwinCloudMantas(unittest.TestCase):
         call_jsl(guard_pal, db=0x2E, x=0)
         self.assertTrue(h.cpu.c, "GuardIntroPalettes must return C=1 once sub=7 reaches $B0=$10")
 
+    def test_armored_vs_bare_core_tink_and_open_signifiers(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)
+        h.put(CURRENT_HP, 0x20)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)
+
+        # Armored Mother (PuffMask+0 == $07) deflects sword with cloud-bounce TinkKind == 1 & Flash == 0
+        h.put(MANTA_PUFF_MASK + 0, 0x07)
+        h.put(0x7ED41A, 0)  # Manta_Flash+0
+        h.put(0x7ED4DF, 0)  # Manta_TinkTmr
+        mx0, my0 = self._get16(h, MANTA_X + 0), self._get16(h, MANTA_Y + 0)
+        self._put16(h, LINK_X, mx0 - 8)
+        self._put16(h, LINK_Y, my0 + 8)
+        h.put(LINK_FACING, 0)
+        h.put(LINK_SWORD_TMR, 2)
+        self._tick_boss(h, 1)
+        h.put(LINK_SWORD_TMR, 0)
+        self.assertEqual(h.get(0x7FA1C0), 1, "Sword vs armored Manta must set D8Fx_TinkKind = 1")
+        self.assertEqual(h.get(0x7ED41A), 0, "Armored bounce must keep Manta_Flash+0 == 0")
+
+        # Stripping armor bare (PuffMask == 0) in Orbit shows bare-core diagonal glints ($9F) & Gale core ($A8)
+        h.put(0x7ED4DF, 0)
+        h.put(MANTA_PUFF_MASK + 0, 0x00)
+        h.put(MANTA_PUFF_MASK + 1, 0x00)
+        h.put(MANTA_STATE + 0, 0)
+        h.put(MANTA_STATE + 1, 0)
+        self._put16(h, LINK_X, 0x0C20)
+        self._put16(h, LINK_Y, 0x1220)
+        h.put(FRAME_CTR, 0x07)
+        self._tick_boss(h, 1)
+        tiles = [h.get(0x0800 + s * 4 + 2) for s in range(32) if h.get(0x0800 + s * 4 + 1) != 0xF0]
+        self.assertIn(0xA8, tiles, "Bare orbiting Gale must emit $A8 core cue")
+        self.assertGreaterEqual(tiles.count(0x9F), 4, "Both bare orbiting Mantas must emit 2+2 $9F glints")
+
+        # Bare non-staggered Manta ward clink (Mirror-stagger-only sword rule): Manta_Tink_Long sets TinkKind=0 + SFX2.$05
+        h.put(0x7ED4DF, 0)  # Manta_TinkTmr
+        h.put(0x7E012E, 0)
+        h.call_jsl("Manta_Tink_Long", x=0)
+        self.assertEqual(h.get(0x7FA1C0), 0, "Bare/ward Manta_Tink_Long must record metal ward TinkKind = 0")
+        self.assertEqual(h.get(0x7E012E), 0x05, "Bare/ward Manta_Tink_Long must play metal clink SFX2.$05")
+
+        # Bank $79 Manta_InitArenaAndTwins_Long cold init contract (preserves X, sets HP/Puffs/Origin/Pad/Cache)
+        h.put(self.labels["D8Fx_BehindCache"], 0x02)
+        h.put(SPR_XH + 1, 0x0D)
+        h.put(SPR_YH + 1, 0x13)
+        h.call_jsl("Manta_InitArenaAndTwins_Long", x=1, db=0x2E)
+        self.assertEqual(h.cpu.x & 0xFF, 1, "Manta_InitArenaAndTwins_Long must preserve boss slot X")
+        self.assertEqual((h.get(MANTA_HP + 0), h.get(MANTA_HP + 1)), (5, 5))
+        self.assertEqual((h.get(MANTA_PUFF_MASK + 0), h.get(MANTA_PUFF_MASK + 1)), (7, 7))
+        self.assertEqual(h.get(MANTA_INTRO_STEP), 1)
+        self.assertEqual(h.get(self.labels["D8Fx_BehindCache"]), 0)
+        self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_X), 0x0C40)
+        self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_Y), 0x12A4)
+
+    def test_sky_beam_tap_a_release_overhead_and_ray_fade(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)
+        h.put(CURRENT_HP, 0x20)
+        h.put(MIRROR_SHIELD, 0x03)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)
+
+        # Position HIGH Mother directly above Link on Cloud Pad (Y=$5F), shield held charged
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 0)
+        h.put(MANTA_STATE + 1, 5)
+        h.put(MANTA_HP + 0, 4)
+        h.put(MANTA_STATE + 0, 0)
+        h.put(MANTA_WITHDRAW, 3)
+        h.put(MANTA_STANCE, 1)
+        h.put(MANTA_RIDE_STATE, 3)
+        self._put16(h, MANTA_X + 0, 0x0C88)
+        self._put16(h, MANTA_Y + 0, 0x125F)
+        self._put16(h, LINK_X, 0x0C80)       # center 0x0C88 directly below Mother
+        self._put16(h, LINK_Y, 0x1298)
+        for s in range(3):
+            h.put(MANTA_ORB_STATE + s, 0)
+        h.put(MANTA_ECL_TMR, 60)
+        h.put(MANTA_ECL_MODE, 0)
+        h.put(MANTA_LIGHT_CASTER, 0)
+        h.put(0x7ED4ED, 0)                   # Manta_ShieldDir = Up
+        h.put(0x7ED4EE, 0)                   # Manta_ShieldTgt = Mother
+        h.put(MANTA_SHIELD_CHG, 120)
+
+        # 1. Turning away WITHOUT tapping A must NOT fire the held beam
+        h.put(LINK_FACING, 4)  # Left
+        h.put(0x00F6, 0x00)    # Joy1New A=0
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertGreater(h.get(MANTA_SHIELD_CHG), 0, "Turning away without pressing A must hold shield charge")
+        self.assertEqual([h.get(MANTA_ORB_STATE + s) for s in range(3)], [0, 0, 0], "Turn without A must not fire orb")
+
+        # 2. Stay facing UP overhead + tap A: fires OrbState==3, clears Boots, quick-fades beam (<=10f)
+        h.put(LINK_FACING, 0)  # Up (overhead Mother!)
+        h.put(0x0372, 0x01)
+        h.put(0x0374, 0x01)
+        h.put(LINK_STATE, 0x11)
+        h.put(0x00F6, 0x80)    # tap A!
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        h.put(0x00F6, 0x00)
+
+        fired_slot = next((s for s in range(3) if h.get(MANTA_ORB_STATE + s) == 3), None)
+        self.assertIsNotNone(fired_slot, "Tapping A while facing overhead UP cone must fire OrbState==3")
+        self.assertEqual(h.get(MANTA_ORB_OWNER + fired_slot), 0, "Fired overhead ray must lock onto Mother (owner 0)")
+        self.assertEqual(h.get(MANTA_SHIELD_CHG), 0, "Firing ray must consume Manta_ShieldChg")
+        self.assertEqual((h.get(0x0372), h.get(0x0374), h.get(LINK_STATE)), (0, 0, 0), "A tap must suppress Boots dash")
+        self.assertLessEqual(h.get(MANTA_ECL_TMR), 10, "Firing ray must quickly clamp incoming Sky Beam to <=10f fade")
+
+        # Held A past frame 1 still keeps Boots suppressed while Manta_ShieldImm > 0
+        h.put(0x0372, 0x01)
+        h.put(0x0374, 0x01)
+        h.put(LINK_STATE, 0x11)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertEqual((h.get(0x0372), h.get(0x0374), h.get(LINK_STATE)), (0, 0, 0),
+                         "Manta_ShieldImm must keep Boots dash suppressed across multi-frame A holds")
+
+        # 3. Light bolt steps upward toward Mother face weakspot (Manta_Y - 22 = $1249)
+        h.put(MANTA_TIMER + 0, 200)
+        h.put(MANTA_TIMER + 1, 200)
+        self._tick_boss(h, 1)
+        vy = h.get(MANTA_ORB_VY + fired_slot)
+        self.assertGreaterEqual(vy, 0x80, f"Overhead UP+A ray must acquire negative OrbVY toward face, got {vy:#04x}")
+
+        # 4. HIGH solo Mother always picks vertical overhead Sky Beam (Manta_EclMode == 0)
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 0)
+        h.put(MANTA_STANCE, 1)
+        h.put(MANTA_ECL_MODE, 2)
+        h.call_jsl("Manta_EclPickMode_Long", x=0)
+        self.assertEqual(h.get(MANTA_ECL_MODE), 0, "HIGH solo Mother must select vertical mode 0 overhead Sky Beam")
+
+    def test_r6c_tap_a_restores_sky_palette_and_gates_beam_reach(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)
+        h.put(CURRENT_HP, 0x20)
+        h.put(MIRROR_SHIELD, 0x03)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)
+
+        pal_cnt = self.labels["BossFx_PalCount"]
+        pal_tgt = self.labels["BossFx_PalTarget"]
+        ecl_sky = self.labels["Manta_EclSky"]
+        col_bot = self.labels["BossFx_ColBot"]
+        shield_abs = self.labels["Manta_ShieldAbs"]
+        shield_cue = self.labels["Manta_ShieldCue"]
+        shield_dir = self.labels["Manta_ShieldDir"]
+        shield_tgt = self.labels["Manta_ShieldTgt"]
+        ecl_flags = self.labels["Manta_EclFlags"]
+        shield_imm = self.labels["Manta_ShieldImm"]
+        ecl_x = self.labels["Manta_EclX"]
+        ecl_start = self.labels["Manta_EclStart"]
+
+        self.assertEqual(ecl_flags, 0x7ED4BC)
+        self.assertEqual(shield_imm, 0x7ED4EF)
+        self.assertEqual(shield_abs, 0x7ED4EB)
+        self.assertEqual(ecl_start, 0x7ED4E8)
+
+        # A. Tap-A release before fade boundary (EclTmr >= !Ecl_Fade+1) must queue saved sky palette restore
+        saved_sky = [0x14, 0x7A, 0x10, 0x6F, 0x0B, 0x5E]
+        for i, b in enumerate(saved_sky):
+            h.put(ecl_sky + i, b)
+            h.put(pal_tgt + i, 0x00)
+        h.put(pal_cnt, 0)
+        h.put(MANTA_HP + 1, 3)
+        h.put(MANTA_STATE + 1, 0)
+        h.put(MANTA_ECL_MODE, 0)
+        h.put(MANTA_LIGHT_CASTER, 1)
+        h.put(MANTA_ECL_TMR, 60)
+        h.put(MANTA_SHIELD_CHG, 120)
+        h.put(shield_dir, 0)  # Up
+        h.put(shield_tgt, 1)  # Gale
+        h.put(LINK_FACING, 0)
+        h.put(0x00F6, 0x80)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        h.put(0x00F6, 0x00)
+        self.assertLessEqual(h.get(MANTA_ECL_TMR), 10, "Tap-A release must enter shortened fade (<= 10f)")
+        self.assertEqual(h.get(pal_cnt), 3, "Shortened fade from active beam must queue 3-color sky restore")
+        self.assertEqual([h.get(pal_tgt + i) for i in range(6)], saved_sky,
+                         "BossFx_PalTarget must load all 6 saved Manta_EclSky bytes on Tap-A release")
+
+        # Already inside normal fade (EclTmr < !Ecl_Fade+1) does not re-queue palette seek
+        for i in range(6):
+            h.put(pal_tgt + i, 0x00)
+        h.put(pal_cnt, 0)
+        h.put(MANTA_ECL_TMR, 20)
+        h.put(MANTA_SHIELD_CHG, 120)
+        h.put(0x00F6, 0x80)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        h.put(0x00F6, 0x00)
+        self.assertEqual(h.get(pal_cnt), 0, "Firing during existing fade must not restart palette seek")
+
+        # B. Vertical descending beam must NOT arm/absorb until BossFx_ColBot reaches shield screen Y (168)
+        h.put(0x0024, 0x00)  # grounded
+        h.put(0x005B, 0x00)
+        h.put(LINK_SWORD_TMR, 0)
+        h.put(0x004B, 0)
+        h.put(0x004D, 0)
+        h.put(GUST_JAR_STATE, 0)
+        h.put(LINK_FACING, 0)  # Up
+        cam_y = self._get16(h, 0x00E8)
+        self._put16(h, LINK_Y, cam_y + 164)  # shield_y = 164 + 4 = 168
+        self._put16(h, LINK_X, self._get16(h, 0x00E2) + 120)
+        self._put16(h, ecl_x, self._get16(h, LINK_X) + 8)
+        h.put(MANTA_ECL_MODE, 0)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(shield_abs, 0)
+        h.put(shield_cue, 0)
+        h.put(ecl_flags, 0)
+        h.put(shield_imm, 0)
+        h.put(MANTA_ECL_TMR, 81)  # ticks 80..76 -> ColBot = 32, 64, 96, 128, 160 (< 168)
+        for step in range(5):
+            h.call_jsl("Manta_EclipseStep_Long", x=0)
+            self.assertEqual(h.get(col_bot), (step + 1) * 32)
+            self.assertEqual(h.get(shield_abs), 0,
+                             f"Descending beam at ColBot={h.get(col_bot)} (<168) must not absorb early")
+            self.assertEqual(h.get(shield_cue) & 0x06, 0,
+                             f"Descending beam at ColBot={h.get(col_bot)} (<168) must not arm/absorb cue early")
+        # Tick 6: sweep reaches 192 (>= 168) -> absorbs 1st frame and cuts ColBot cleanly to shield Y 168
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(shield_abs), 1, "Beam reaching shield Y 168 must begin absorption")
+        self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Beam contact must set !Cue_Absorb")
+        self.assertEqual(h.get(col_bot), 168, "Beam bottom must clamp to shield Y 168 upon contact")
+
+    def test_r6d_sideways_sky_beam_gates_horizontal_reach_both_directions(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)
+        h.put(CURRENT_HP, 0x20)
+        h.put(MIRROR_SHIELD, 0x03)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)
+
+        pal_cnt = self.labels["BossFx_PalCount"]
+        shield_abs = self.labels["Manta_ShieldAbs"]
+        shield_cue = self.labels["Manta_ShieldCue"]
+        ecl_flags = self.labels["Manta_EclFlags"]
+        shield_imm = self.labels["Manta_ShieldImm"]
+        ecl_x = self.labels["Manta_EclX"]
+        ecl_start = self.labels["Manta_EclStart"]
+
+        cam_x = self._get16(h, 0x00E2)
+        cam_y = self._get16(h, 0x00E8)
+        h.put(0x0024, 0x00)  # grounded
+        h.put(0x005B, 0x00)
+        h.put(LINK_SWORD_TMR, 0)
+        h.put(0x004B, 0)
+        h.put(0x004D, 0)
+        h.put(GUST_JAR_STATE, 0)
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 3)
+        h.put(MANTA_STATE + 1, 0)
+        h.put(MANTA_LIGHT_CASTER, 1)
+        self._put16(h, LINK_Y, cam_y + 120)
+
+        # A. Left band (mode 2): Link screen X=180 -> shield_x=183; beam enters from X=0 at 40 px/f
+        self._put16(h, LINK_X, cam_x + 180)
+        self._put16(h, ecl_x, self._get16(h, LINK_Y) + 12)
+        h.put(LINK_FACING, 4)  # Left
+        h.put(MANTA_ECL_MODE, 2)
+        h.put(pal_cnt, 0)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(shield_abs, 0)
+        h.put(shield_cue, 0)
+        h.put(ecl_flags, 0)
+        h.put(shield_imm, 0)
+        # Tell tick still sets !Cue_Armed (warning glint along full-screen tell line)
+        h.put(MANTA_ECL_TMR, 90)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertNotEqual(h.get(shield_cue) & 0x04, 0, "Left-band tell tick must arm warning glint")
+
+        # Beam phase: ticks 1..4 reach 40, 80, 120, 160 (< 183) -> zero absorption/armed cue
+        h.put(shield_cue, 0)
+        h.put(shield_abs, 0)
+        h.put(MANTA_ECL_TMR, 81)
+        for step in range(4):
+            h.call_jsl("Manta_EclipseStep_Long", x=0)
+            self.assertEqual(h.get(ecl_start + 0), 0)
+            self.assertEqual(h.get(ecl_start + 1), (step + 1) * 40)
+            self.assertEqual(h.get(shield_abs), 0,
+                             f"Left band at X=0..{h.get(ecl_start + 1)} (< shield 183) must not absorb early")
+            self.assertEqual(h.get(shield_cue) & 0x06, 0,
+                             f"Left band at X=0..{h.get(ecl_start + 1)} (< shield 183) must not arm/absorb cue early")
+        # Tick 5: incoming reach 200 >= 183 -> absorbs frame 1 and clamps right edge to shield_x=183
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(shield_abs), 1, "Left band reaching shield_x=183 must begin absorption")
+        self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Left band contact must set !Cue_Absorb")
+        self.assertEqual(h.get(ecl_start + 1), 183, "Left band right edge must clamp to shield_x=183 on contact")
+
+        # B. Right band (mode 3): Link screen X=52 -> shield_x=64; beam enters from X=255 at 40 px/f
+        self._put16(h, LINK_X, cam_x + 52)
+        self._put16(h, ecl_x, self._get16(h, LINK_Y) + 12)
+        h.put(LINK_FACING, 6)  # Right
+        h.put(MANTA_ECL_MODE, 3)
+        h.put(pal_cnt, 0)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(shield_abs, 0)
+        h.put(shield_cue, 0)
+        h.put(ecl_flags, 0)
+        h.put(shield_imm, 0)
+        # Tell tick still sets !Cue_Armed
+        h.put(MANTA_ECL_TMR, 90)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertNotEqual(h.get(shield_cue) & 0x04, 0, "Right-band tell tick must arm warning glint")
+
+        # Beam phase: ticks 1..4 reach 215, 175, 135, 95 (> 64) -> zero absorption/armed cue
+        h.put(shield_cue, 0)
+        h.put(shield_abs, 0)
+        h.put(MANTA_ECL_TMR, 81)
+        for step in range(4):
+            h.call_jsl("Manta_EclipseStep_Long", x=0)
+            self.assertEqual(h.get(ecl_start + 1), 0xFF)
+            self.assertEqual(h.get(ecl_start + 0), 255 - (step + 1) * 40)
+            self.assertEqual(h.get(shield_abs), 0,
+                             f"Right band at X={h.get(ecl_start + 0)}..255 (> shield 64) must not absorb early")
+            self.assertEqual(h.get(shield_cue) & 0x06, 0,
+                             f"Right band at X={h.get(ecl_start + 0)}..255 (> shield 64) must not arm/absorb cue early")
+        # Tick 5: incoming reach 55 <= 64 -> absorbs frame 1 and clamps left edge to shield_x=64
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(shield_abs), 1, "Right band reaching shield_x=64 must begin absorption")
+        self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Right band contact must set !Cue_Absorb")
+        self.assertEqual(h.get(ecl_start + 0), 64, "Right band left edge must clamp to shield_x=64 on contact")
 
 if __name__ == "__main__":
     unittest.main()

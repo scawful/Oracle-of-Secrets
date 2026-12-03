@@ -77,7 +77,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
         0x00: 0, 0x08: 1, 0x0E: 2, 0x10: 3, 0x0A: 4, 0x16: 5, 0x1C: 6, 0x02: 7, 0x18: 8,
     }
     for k in kits:
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         if pal_src is None:
             continue
         cp = gwp.hx(pal_src["copy_of"])
@@ -97,7 +97,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     for k in routed_kits:
         sk = k.get("_shared_kit")
         base_bs = gwp.hx(k.get("base_blockset") or (sk.get("base_blockset") if sk else None))
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         base_pal = gwp.hx(pal_src["copy_of"]) if pal_src else None
         if k["_row"] is not None or k.get("sheets"):
             for s in k.get("sheets") or []:
@@ -302,7 +302,8 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         df_tbl = int.from_bytes(self.rom[pc + 60:pc + 63], "little")
         self.assertEqual(df_tbl, self.labels["WallSel_DoorFrameStyleTable"])
         # df_count entries * 13 bytes + $00 terminator
-        self.assertEqual(self.rom[_snes_to_pc(df_tbl) + expected_df * 13], 0x00)
+        footer = _snes_to_pc(df_tbl) + expected_df * 13
+        self.assertEqual(self.rom[footer:footer + 7], b"\x00APR1\x01\x90")
 
         slot_src = self.labels["Oracle_WallSel_SlotSrc"]
         slot_len = self.labels["Oracle_WallSel_SlotLen"]
@@ -315,7 +316,7 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
         self.assertGreaterEqual(slot_src, 0x68C000)
         self.assertLess(slot_src, slot_len)
         self.assertLessEqual(slot_end, 0x68F000)
-        self.assertGreaterEqual(wall_data, 0x63C000)
+        self.assertGreaterEqual(wall_data, 0x63BE00)
         self.assertLessEqual(wall_data_end, 0x640000)
 
     def test_remap_bg_sync_streams_across_glacia_d3_and_shrine(self) -> None:
@@ -609,24 +610,22 @@ class Wsr3Dfr1CompiledTests(unittest.TestCase):
                 vanilla_y = f.get(0x7F5502) | (f.get(0x7F5503) << 8)
                 if expect_dfr1:
                     self.assertEqual((vanilla_a, vanilla_y), (0, 0), f"DFR1 room ${room:03X} ran vanilla GrandExit")
-                    # Rows 0..1 ($0600..$0612, $0680..$0692) remain untouched
-                    for row_off in (0x0600, 0x0680):
+                    source = _snes_to_pc(self.labels[ge_label_map[room]])
+                    # Tail has two extra rows of walkable cloth. Kalyxo pushes
+                    # its six-row frame two rows farther down the south wall.
+                    start_row = 0 if room == 0x005F else 4 if room == 0x0056 else 2
+                    for row in range(start_row + 3):
                         for col in range(10):
-                            got_top = f.get(0x7E2000 + row_off + col * 2) | (f.get(0x7E2000 + row_off + col * 2 + 1) << 8)
-                            self.assertEqual(got_top, seed_val, f"row above Grandexit_S overwritten at {row_off + col * 2:#x}")
-                    # Row 2 ($0700) begins Grandexit_S ($FFFF cells preserve room floor seed_val)
-                    ge_pc = _snes_to_pc(self.labels[ge_label_map[room]])
-                    for col in range(10):
-                        raw_w = struct.unpack_from("<H", self.rom, ge_pc + col * 2)[0]
-                        self.assertEqual(
-                            f.get(0x7E2700 + col * 2) | (f.get(0x7E2701 + col * 2) << 8),
-                            seed_val if raw_w == 0xFFFF else raw_w,
-                        )
-                    if struct.unpack_from("<H", self.rom, ge_pc)[0] == 0xFFFF:
-                        self.assertEqual(
-                            f.get(0x7E2800) | (f.get(0x7E2801) << 8),
-                            struct.unpack_from("<H", self.rom, ge_pc + 20 * 2)[0],
-                        )
+                            address = 0x7E2600 + 128 * row + 2 * col
+                            value = f.get(address) | f.get(address + 1) << 8
+                            expected = seed_val
+                            if row >= start_row:
+                                offset = 20 * (row - start_row) + 2 * col
+                                word = struct.unpack_from("<H", self.rom, source + offset)[0]
+                                if word not in (0xFFFE, 0xFFFF):
+                                    expected = word
+                            self.assertEqual(value, expected, (room, row, col))
+                    self.assertEqual(f.get(0x7FD901), 2 if room == 0x005F else 1)
                     self.assertEqual(f.get(0x0008) | (f.get(0x0009) << 8), 0x0600)
                 else:
                     self.assertEqual((vanilla_a, vanilla_y), (10, 0x2656), f"room ${room:03X} world ${world:02X} skipped .vanilla")

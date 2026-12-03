@@ -14372,7 +14372,7 @@
     {
       "id": "d4_zora_temple",
       "category": "dungeon_kits",
-      "label": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls & Doors (Pal 5/2 HI)",
+      "label": "D4 Zora Temple \u2014 Pale Blue Masonry & Stone Doors (Pal 5/2 HI)",
       "compiled_4bpp": "Data/graphics/editable/mc_kits/d4_zora_temple/d4_zora_temple_yaze_4bpp.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/mc_kits/d4_zora_temple/d4_zora_temple_editable.png",
@@ -14388,13 +14388,13 @@
         "primary": "zora_dark_v10_row5",
         "bgr555_words": [
           0,
-          4160,
-          7328,
-          10528,
-          12708,
-          15914,
-          20143,
-          23348,
+          10407,
+          12552,
+          14698,
+          17932,
+          21134,
+          24306,
+          27478,
           0,
           0,
           0,
@@ -15195,7 +15195,7 @@
     {
       "id": "s2_shrine_power",
       "category": "dungeon_kits",
-      "label": "S2 Shrine of Power \u2014 MC Volcanic Crimson Walls & Bronze Doors",
+      "label": "S2 Shrine of Power \u2014 Volcanic Boulders & Rounded Cavern Doors",
       "compiled_4bpp": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_yaze_4bpp.bin",
       "compiled_extra": [],
       "editable_png": "Data/graphics/editable/mc_kits/s2_shrine_power/s2_shrine_power_editable.png",
@@ -15233,10 +15233,10 @@
             4163,
             4231,
             5356,
-            6513,
-            9750,
-            12986,
-            18205,
+            7538,
+            9751,
+            14012,
+            22431,
             0,
             0,
             0,
@@ -15265,7 +15265,7 @@
             0
           ]
         },
-        "label": "S2 Shrine of Power \u2014 MC Volcanic Crimson Walls & Bronze Doors",
+        "label": "S2 Shrine of Power \u2014 Volcanic Boulders & Rounded Cavern Doors",
         "editable_palette": false
       },
       "tile_layout": {
@@ -15909,6 +15909,329 @@
         ],
         "dma_budget": "1x 3BPP LZ2 dungeon sheets (indices 0..7 only)",
         "strict_gutters": true
+      }
+    },
+    {
+      "id": "live_glacia_estate_first_floor",
+      "category": "dungeon_kits",
+      "label": "Glacia Estate 1F \u2014 matched doorway stone, ice coping and timber braces",
+      "compiled_4bpp": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/sheet.4bpp",
+      "compiled_extra": [],
+      "editable_png": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/sheet.png",
+      "yaze_4bpp_bin": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/sheet.4bpp",
+      "yaze_pal": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/walls.pal",
+      "companion_pals": {
+        "row2_low": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/row2_low.pal",
+        "row2_high": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/row2_high.pal",
+        "row3_high": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/row3_high.pal",
+        "row4_low": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/row4_low.pal",
+        "row5_low": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/row5_low.pal",
+        "row7_low": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/row7_low.pal",
+        "row7_high": "Data/graphics/editable/mc_kits/live_glacia_estate_first_floor/row7_high.pal"
+      },
+      "sync_command": "python3 Scripts/Generate/sync_yaze_editable_art.py --import live_glacia_estate_first_floor --from-yaze-4bpp",
+      "palette_spec": {
+        "primary": "live_glacia_estate_first_floor_walls",
+        "bgr555_words": [
+          0,
+          5218,
+          8356,
+          12551,
+          17802,
+          22062,
+          29459,
+          31675,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "secondary": {
+          "row2_low": [
+            0,
+            2115,
+            2183,
+            3307,
+            5424,
+            6582,
+            9818,
+            19326,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row2_high": [
+            0,
+            5218,
+            8356,
+            12551,
+            17802,
+            22062,
+            29459,
+            31675,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row3_high": [
+            0,
+            8389,
+            13673,
+            19982,
+            23153,
+            26324,
+            28437,
+            30584,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row4_low": [
+            0,
+            7299,
+            12516,
+            20870,
+            26153,
+            29422,
+            31605,
+            32733,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row5_low": [
+            0,
+            2083,
+            3208,
+            4333,
+            7539,
+            5230,
+            7349,
+            19261,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row7_low": [
+            0,
+            8322,
+            14564,
+            20837,
+            26152,
+            27241,
+            29421,
+            31603,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "row7_high": [
+            0,
+            3110,
+            4171,
+            5231,
+            8372,
+            11930,
+            30550,
+            32698,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "editable_palette": false,
+        "editable_keys": []
+      },
+      "tile_layout": {
+        "kind": "linear_4bpp",
+        "sheet_width": 128,
+        "sheet_height": 128,
+        "compiled_bytes": 8192,
+        "pages": [
+          {
+            "offset": 0,
+            "hex": "0x0000",
+            "palette": "primary",
+            "label": "Slot 1 \u2014 Estate 1F wall tiles"
+          },
+          {
+            "offset": 2048,
+            "hex": "0x0800",
+            "palette": "primary",
+            "label": "Slot 3 \u2014 Estate 1F wall tiles"
+          },
+          {
+            "offset": 4096,
+            "hex": "0x1000",
+            "palette": "primary",
+            "label": "Slot 6 \u2014 Estate 1F wall tiles"
+          },
+          {
+            "offset": 6144,
+            "hex": "0x1800",
+            "palette": "primary",
+            "label": "Slot 0 \u2014 carved frames and wall joins"
+          }
+        ]
+      },
+      "guardrails": {
+        "max_bytes": 8192,
+        "allowed_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "strict_gutters": true
+      },
+      "wall_kit": {
+        "name": "glacia_estate_first_floor",
+        "palette_owner": "glacia_estate_timber",
+        "pages": [
+          {
+            "owner": "glacia_estate_first_floor",
+            "slot": 1,
+            "decoded_sha256": "dd189246f34c3ff3d84e84b0a2a3b4dbb078621f450f8af5c3898298c1d96f7d",
+            "editable_tiles": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              24,
+              48,
+              49
+            ]
+          },
+          {
+            "owner": "glacia_estate_first_floor",
+            "slot": 3,
+            "decoded_sha256": "3136aaa2e420359971824a20140136baf475a6d1599e68a3bab1633110c8eb4a",
+            "editable_tiles": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              7,
+              8,
+              9,
+              10,
+              11,
+              16,
+              17,
+              18,
+              19,
+              21,
+              22,
+              23,
+              24,
+              37,
+              43,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              59
+            ]
+          },
+          {
+            "owner": "glacia_estate_first_floor",
+            "slot": 6,
+            "decoded_sha256": "75e8b34d7664ac9847b04974668ff542fe1a1aaf3f40324f503856b1d3a37b0f",
+            "editable_tiles": [
+              0,
+              1,
+              16,
+              17,
+              38,
+              39,
+              40,
+              41,
+              42
+            ]
+          },
+          {
+            "owner": "glacia_estate_first_floor",
+            "slot": 0,
+            "editable_tiles": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              7,
+              12,
+              16,
+              17,
+              18,
+              19,
+              22,
+              23,
+              29,
+              44
+            ],
+            "decoded_sha256": "dbd31d5785058ccb3492ebe5f5473f427aa29f10d7aedda8302909b99a0f8534"
+          }
+        ],
+        "palette_splices": {
+          "primary": [
+            8
+          ]
+        }
       }
     }
   ]

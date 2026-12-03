@@ -46,37 +46,9 @@
 
 ## 2. Namespace Organization
 
-### 2.1 Oracle Namespace
+The entry point opens the `Oracle` namespace for core and gameplay modules. When patches are enabled, it includes `Core/patches.asm` inside that namespace. The NMI arbiter, FastROM boot code and NMI uploads follow before the namespace closes.
 
-All custom Oracle of Secrets code lives inside the `Oracle` namespace:
-
-```asm
-namespace Oracle
-{
-  ; Core systems
-  incsrc "Core/link.asm"
-  incsrc "Core/sram.asm"
-  incsrc "Core/symbols.asm"
-
-  ; Content
-  incsrc "Music/all_music.asm"
-  incsrc "Sprites/all_sprites.asm"
-  incsrc "Items/all_items.asm"
-
-  ; Patches go last
-  incsrc "Core/patches.asm"
-}
-namespace off
-
-; ZScream code is OUTSIDE the namespace
-incsrc "Overworld/ZSCustomOverworld.asm"
-```
-
-### 2.2 Why This Matters
-
-- Labels inside `namespace Oracle` become `Oracle.LabelName`
-- ZScream uses its own conventions and must be outside
-- Patches at end to ensure all labels are defined
+ZSCustomOverworld assembles in global scope when the overworld is enabled. The entry point reopens `Oracle` for the OOSX expansion, then includes the relocated graphics sheet table in global scope. The sheet overrides follow so they can update the relocated pointer rows. [Assembly entry point](../../Oracle_main.asm)
 
 ---
 
@@ -84,26 +56,7 @@ incsrc "Overworld/ZSCustomOverworld.asm"
 
 ### 3.1 Bank Organization
 
-| Bank Range | Purpose | Notes |
-|------------|---------|-------|
-| $00-$1F | Vanilla ALTTP + small patches | Limited free space |
-| $20 | Expanded music (`Music/all_music.asm`) | |
-| $21-$27, $29-$2A | ZS reserved | |
-| $28 | ZSCustomOverworld (`Overworld/ZSCustomOverworld.asm`) | |
-| $2B | Items (`Items/all_items.asm`) | |
-| $2C | Underworld / dungeons (`Dungeons/dungeons.asm`) | |
-| $2D | Menu (`Menu/menu.asm`) | |
-| $2E | HUD (`Menu/menu_hud.asm`) | |
-| $2F | Expanded message bank (`Core/message.asm`) | |
-| $30-$32 | Sprites (`Sprites/all_sprites.asm`) | |
-| $33, $35-$39, $3B | Mask gfx and palettes (`Masks/all_masks.asm`) | |
-| $34 | Time System, custom overworld overlays, gfx (`Masks/all_masks.asm`) | |
-| $3A | Mask routines, custom ancillae; also opening, part00, P2 and Impa hints | `Masks/all_masks.asm`, `Core/Cutscene/opening.asm`, `Core/part00.asm`, `Sprites/Players/player2.asm`, `Sprites/NPCs/impa_hints.asm` |
-| $3C | Unused | |
-| $3D-$3F | ZS Tile16 / Tile32 tables | |
-| $40-$41 | World map (LW / DW) (`Overworld/overworld.asm`) | |
-
-Source of truth: `Oracle_main.asm:5-35` (header bank map). This table is a summary; check the source before relying on a bank.
+The [ROM bank map](ROM_Bank_Map.md) lists assembly sources and editor reservations by SNES bank.
 
 ### 3.2 RAM Regions
 

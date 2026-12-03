@@ -332,7 +332,7 @@ def build_wing1() -> dict[str, object]:
         "Hos",
         "87",
         "$45B700",
-        "$45BFFF",
+        "$45BE00",
         stamps,
         grand_exit_s=grand_exit_s,
         stair_up_n=stair_up_n,

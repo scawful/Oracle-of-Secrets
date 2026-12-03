@@ -1,9 +1,9 @@
 ; The Legend of Zelda: Oracle of Secrets
 ; Composed by Scawful
 ;
-; Assembly order matters: modules publish symbols for later hooks, and graphics
-; overrides patch the relocated sheet table. See Core/ZS ROM MAP.txt for editor
-; reservations and Config/allocation_ownership.json for tracked allocations.
+; This entry point assembles the core and enabled modules in dependency order.
+; Graphics overrides follow the relocated sheet table.
+; See Docs/Technical/ROM_Bank_Map.md for bank contents and editor reservations.
 
 incsrc "Util/macros.asm"
 incsrc "Config/module_flags.asm"

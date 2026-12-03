@@ -4,97 +4,97 @@ pushpc
 org $72E9AA
 
 S2PowerArt_Passage_N:
-  dw $FFFF, $28F7, $28EC, $28CA, $68F7, $FFFF
-  dw $08ED, $08FC, $08F6, $48F6, $48FC, $48ED
-  dw $08E6, $08F0, $08FD, $08FD, $48F0, $48E6
-  dw $08DA, $08DB, $FFFF, $FFFF, $48DB, $48DA
+  dw $FFFF, $295B, $2965, $2967, $294A, $FFFF
+  dw $096A, $097A, $096B, $097B, $094B, $496A
+  dw $095A, $0946, $0947, $0947, $4946, $495A
+  dw $0949, $0948, $FFFF, $FFFF, $4948, $4949
 S2PowerArt_Passage_S:
-  dw $88DA, $88DB, $FFFF, $FFFF, $C8DB, $C8DA
-  dw $88E6, $88F0, $08FD, $08FD, $C8F0, $C8E6
-  dw $88ED, $88FC, $88F6, $C8F6, $C8FC, $C8ED
-  dw $FFFF, $A8F7, $A8EC, $A8CA, $E8F7, $FFFF
+  dw $8949, $8948, $FFFF, $FFFF, $C948, $C949
+  dw $895A, $8946, $0947, $0947, $C946, $C95A
+  dw $896A, $897A, $896B, $897B, $894B, $C96A
+  dw $FFFF, $A95B, $A965, $A967, $A94A, $FFFF
 S2PowerArt_Passage_W:
-  dw $FFFF, $08EA, $08E9, $08E3
-  dw $28F1, $08E1, $08E0, $08FA
-  dw $28C1, $08E7, $08FD, $FFFF
-  dw $28F3, $88E7, $08FD, $FFFF
-  dw $A8F1, $88E1, $88E0, $88FA
-  dw $FFFF, $88EA, $88E9, $88E3
+  dw $FFFF, $0962, $0944, $0974
+  dw $2958, $0940, $0941, $0945
+  dw $2959, $0976, $0947, $FFFF
+  dw $2963, $0973, $0947, $FFFF
+  dw $2968, $0969, $8941, $8945
+  dw $FFFF, $8962, $8944, $8974
 S2PowerArt_Passage_E:
-  dw $48E3, $48E9, $48EA, $FFFF
-  dw $48FA, $48E0, $48E1, $68F1
-  dw $FFFF, $08FD, $48E7, $68C1
-  dw $FFFF, $08FD, $C8E7, $68F3
-  dw $C8FA, $C8E0, $C8E1, $E8F1
-  dw $C8E3, $C8E9, $C8EA, $FFFF
+  dw $4974, $4944, $4962, $FFFF
+  dw $4945, $4941, $4940, $6958
+  dw $FFFF, $0947, $4976, $6959
+  dw $FFFF, $0947, $4973, $6963
+  dw $C945, $C941, $4969, $6968
+  dw $C974, $C944, $C962, $FFFF
 S2PowerArt_Key_N:
-  dw $FFFF, $28F7, $28EC, $28CA, $68F7, $FFFF
-  dw $08ED, $08FC, $08F6, $48F6, $48FC, $48ED
-  dw $08E6, $08F0, $08E2, $48E2, $48F0, $48E6
-  dw $08DA, $08DB, $08F5, $48F5, $48DB, $48DA
+  dw $FFFF, $295B, $2965, $2967, $294A, $FFFF
+  dw $096A, $097A, $096B, $097B, $094B, $496A
+  dw $095A, $0946, $0978, $0975, $4946, $495A
+  dw $0949, $0948, $0972, $0977, $4948, $4949
 S2PowerArt_Key_S:
-  dw $88DA, $88DB, $88F5, $C8F5, $C8DB, $C8DA
-  dw $88E6, $88F0, $88E2, $C8E2, $C8F0, $C8E6
-  dw $88ED, $88FC, $88F6, $C8F6, $C8FC, $C8ED
-  dw $FFFF, $A8F7, $A8EC, $A8CA, $E8F7, $FFFF
+  dw $8949, $8948, $0978, $0975, $C948, $C949
+  dw $895A, $8946, $0972, $0977, $C946, $C95A
+  dw $896A, $897A, $896B, $897B, $894B, $C96A
+  dw $FFFF, $A95B, $A965, $A967, $A94A, $FFFF
 S2PowerArt_Key_W:
-  dw $FFFF, $08EA, $08E9, $08E3
-  dw $28F1, $08E1, $08E0, $08FA
-  dw $28C1, $08E7, $08E4, $08F9
-  dw $28F3, $88E7, $88E4, $88F9
-  dw $A8F1, $88E1, $88E0, $88FA
-  dw $FFFF, $88EA, $88E9, $88E3
+  dw $FFFF, $0962, $0944, $0974
+  dw $2958, $0940, $0941, $0945
+  dw $2959, $0976, $0979, $0953
+  dw $2963, $0973, $0955, $0964
+  dw $2968, $0969, $8941, $8945
+  dw $FFFF, $8962, $8944, $8974
 S2PowerArt_Key_E:
-  dw $48E3, $48E9, $48EA, $FFFF
-  dw $48FA, $48E0, $48E1, $68F1
-  dw $48F9, $48E4, $48E7, $68C1
-  dw $C8F9, $C8E4, $C8E7, $68F3
-  dw $C8FA, $C8E0, $C8E1, $E8F1
-  dw $C8E3, $C8E9, $C8EA, $FFFF
+  dw $4974, $4944, $4962, $FFFF
+  dw $4945, $4941, $4940, $6958
+  dw $4953, $4979, $4976, $6959
+  dw $4964, $4955, $4973, $6963
+  dw $C945, $C941, $4969, $6968
+  dw $C974, $C944, $C962, $FFFF
 S2PowerArt_Bigkey_N:
-  dw $FFFF, $28F7, $28EC, $28CA, $68F7, $FFFF
-  dw $08ED, $08FC, $08F6, $48F6, $48FC, $48ED
-  dw $08E6, $08F0, $08CB, $48CB, $48F0, $48E6
-  dw $08DA, $08DB, $08F4, $48F4, $48DB, $48DA
+  dw $FFFF, $295B, $2965, $2967, $294A, $FFFF
+  dw $096A, $097A, $096B, $097B, $094B, $496A
+  dw $095A, $0946, $0957, $4957, $4946, $495A
+  dw $0949, $0948, $0961, $4961, $4948, $4949
 S2PowerArt_Bigkey_S:
-  dw $88DA, $88DB, $08CB, $48CB, $C8DB, $C8DA
-  dw $88E6, $88F0, $08F4, $48F4, $C8F0, $C8E6
-  dw $88ED, $88FC, $88F6, $C8F6, $C8FC, $C8ED
-  dw $FFFF, $A8F7, $A8EC, $A8CA, $E8F7, $FFFF
+  dw $8949, $8948, $0957, $4957, $C948, $C949
+  dw $895A, $8946, $0961, $4961, $C946, $C95A
+  dw $896A, $897A, $896B, $897B, $894B, $C96A
+  dw $FFFF, $A95B, $A965, $A967, $A94A, $FFFF
 S2PowerArt_Shutter_N:
-  dw $FFFF, $28F7, $28EC, $28CA, $68F7, $FFFF
-  dw $08ED, $08FC, $08F6, $48F6, $48FC, $48ED
-  dw $08E6, $08F0, $08E5, $48E5, $48F0, $48E6
-  dw $08DA, $08DB, $08F2, $48F2, $48DB, $48DA
+  dw $FFFF, $295B, $2965, $2967, $294A, $FFFF
+  dw $096A, $097A, $096B, $097B, $094B, $496A
+  dw $095A, $0946, $0960, $4960, $4946, $495A
+  dw $0949, $0948, $0966, $4966, $4948, $4949
 S2PowerArt_Shutter_S:
-  dw $88DA, $88DB, $08E5, $48E5, $C8DB, $C8DA
-  dw $88E6, $88F0, $08F2, $48F2, $C8F0, $C8E6
-  dw $88ED, $88FC, $88F6, $C8F6, $C8FC, $C8ED
-  dw $FFFF, $A8F7, $A8EC, $A8CA, $E8F7, $FFFF
+  dw $8949, $8948, $0960, $4960, $C948, $C949
+  dw $895A, $8946, $0966, $4966, $C946, $C95A
+  dw $896A, $897A, $896B, $897B, $894B, $C96A
+  dw $FFFF, $A95B, $A965, $A967, $A94A, $FFFF
 S2PowerArt_Shutter_W:
-  dw $FFFF, $08EA, $08E9, $08E3
-  dw $28F1, $08E1, $08E0, $08FA
-  dw $28C1, $08E7, $08C7, $095B
-  dw $28F3, $88E7, $88C7, $895B
-  dw $A8F1, $88E1, $88E0, $88FA
-  dw $FFFF, $88EA, $88E9, $88E3
+  dw $FFFF, $0962, $0944, $0974
+  dw $2958, $0940, $0941, $0945
+  dw $2959, $0976, $0943, $0971
+  dw $2963, $0973, $8943, $8971
+  dw $2968, $0969, $8941, $8945
+  dw $FFFF, $8962, $8944, $8974
 S2PowerArt_Shutter_E:
-  dw $48E3, $48E9, $48EA, $FFFF
-  dw $48FA, $48E0, $48E1, $68F1
-  dw $08C7, $095B, $48E7, $68C1
-  dw $88C7, $895B, $C8E7, $68F3
-  dw $C8FA, $C8E0, $C8E1, $E8F1
-  dw $C8E3, $C8E9, $C8EA, $FFFF
+  dw $4974, $4944, $4962, $FFFF
+  dw $4945, $4941, $4940, $6958
+  dw $0943, $0971, $4976, $6959
+  dw $8943, $8971, $4973, $6963
+  dw $C945, $C941, $4969, $6968
+  dw $C974, $C944, $C962, $FFFF
 S2PowerArt_StairUp_N:
-  dw $FFFE, $28F7, $28EC, $28CA, $68F7, $FFFE
-  dw $FFFE, $08FC, $08F6, $48F6, $48FC, $FFFE
-  dw $FFFE, $08F0, $082E, $082F, $48F0, $FFFE
-  dw $FFFE, $08DB, $083E, $083F, $48DB, $FFFE
+  dw $FFFE, $295B, $2965, $2967, $294A, $FFFE
+  dw $FFFE, $097A, $096B, $097B, $094B, $FFFE
+  dw $FFFE, $0946, $082E, $082F, $4946, $FFFE
+  dw $FFFE, $0948, $083E, $083F, $4948, $FFFE
 S2PowerArt_StairDown_N:
-  dw $FFFE, $28F7, $28EC, $28CA, $68F7, $FFFE
-  dw $FFFE, $08FC, $08F6, $48F6, $48FC, $FFFE
-  dw $FFFE, $08F0, $09EF, $09EF, $48F0, $FFFE
-  dw $FFFE, $08DB, $0819, $081A, $48DB, $FFFE
+  dw $FFFE, $295B, $2965, $2967, $294A, $FFFE
+  dw $FFFE, $097A, $096B, $097B, $094B, $FFFE
+  dw $FFFE, $0946, $09EF, $09EF, $4946, $FFFE
+  dw $FFFE, $0948, $0819, $081A, $4948, $FFFE
 S2PowerDoor_PatternLookup:
   dw $2716, S2PowerArt_Passage_N
   dw $28F6, S2PowerArt_Passage_N
@@ -142,11 +142,3 @@ S2PowerDoor_PatternLookup:
 assert pc() <= $72F000, "s2_power_door_patterns.asm exceeded $72E9AA-$72EFFF"
 assert pc() <= $72ED54, "s2_power_door_patterns.asm runs into d3_kalyxo_throne_059"
 pullpc
-
-; The bank $72 block above is full; the south cave-exit stamp sits in the
-; estate door code bank and is listed in EstateDoor_CaveExitStamps.
-S2PowerArt_CaveExit_S:
-  dw $0940, $0941, $0942, $0942, $4941, $4940
-  dw $0943, $0944, $0942, $0942, $4944, $4943
-  dw $0945, $0946, $0947, $4947, $4946, $4945
-  dw $2948, $2949, $294B, $694B, $2949, $6948

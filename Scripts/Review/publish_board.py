@@ -6,6 +6,11 @@ Contract: scratchpad/handoffs/review_boards_v2_2026-11-17/SPEC.md (QUEUE238).
 - Copies PNG/MP4 media into <dest>/<id>/media/ with sha256 and PNG dimensions.
 - Updates superseded boards' status/superseded_by links.
 - Supports status-only updates via --set-status ID STATUS --reason TEXT.
+- To claim a verified D4 check on a playable board, set playtest.rom and
+  playtest.rom_sha256, and list {check_id, receipt, receipt_sha256} entries
+  in playtest.progression_claims. Use a durable absolute path to the original
+  replay JSON. To claim the full D4 route, also set playtest.progression_contract
+  to d4_key_origin. Each publish or promotion to current rechecks the evidence.
 - Writes rollback copies of modified board.json files under
   ~/src/hobby/oracle-of-secrets-scratch/review-boards-publish/<UTC stamp>/.
 - Writes board.json atomically via temp file + os.replace.
@@ -789,6 +794,7 @@ def build_and_validate_board(
         board_out["baseline_drift_receipt"] = dict(raw_board["baseline_drift_receipt"])
     if isinstance(raw_board.get("factory_gate"), dict):
         board_out["factory_gate"] = dict(raw_board["factory_gate"])
+        board_out["factory_gate"].pop("progression_claims", None)
     if subject_out and any(subject_out.values()):
         board_out["subject"] = subject_out
     if supersedes:
@@ -933,7 +939,8 @@ def run_set_status(
         raise BoardValidationError(f"{board_file} is not a JSON object")
 
     old_status = data.get("status", "")
-    if new_status == "current" and old_status != "current" and not skip_factory_gate:
+    requires_proof = factory_gate.has_progression_claims(data)
+    if new_status == "current" and (requires_proof or (old_status != "current" and not skip_factory_gate)):
         resolved_media: list[Path] = []
         for entry in data.get("media") or []:
             rel = entry.get("path") if isinstance(entry, dict) else (entry if isinstance(entry, str) else "")
@@ -949,6 +956,8 @@ def run_set_status(
             raise BoardValidationError(
                 "Factory gate failed while promoting board to current: " + "; ".join(gate_result["errors"])
             )
+        if requires_proof:
+            record_current_gate(data, gate_result, strict=True)
     data["status"] = new_status
     if reason:
         data["status_reason"] = reason
@@ -1000,6 +1009,23 @@ def _resolve_gate_media(
     return resolved
 
 
+def record_current_gate(board: dict[str, Any], gate: dict[str, Any], *, strict: bool) -> None:
+    meta = dict(board.get("factory_gate") or {})
+    meta.pop("draft", None)
+    meta.pop("pending_errors", None)
+    meta.update({
+        "passed": True,
+        "strict": strict,
+        "readiness_tier": gate["readiness_tier"],
+        "checked_at": utc_now_iso(),
+        "warnings": gate["warnings"],
+    })
+    if "progression_claims" in gate["checks"]:
+        meta["progression_claims"] = gate["checks"]["progression_claims"]
+    board["readiness_tier"] = gate["readiness_tier"]
+    board["factory_gate"] = meta
+
+
 def run_publish(
     board_json_path: Path,
     cli_media: list[Path],
@@ -1027,7 +1053,7 @@ def run_publish(
 
     gate_result: dict[str, Any] | None = None
     if board_out["status"] == "current":
-        if skip_factory_gate:
+        if skip_factory_gate and not factory_gate.has_progression_claims(board_out):
             print(
                 f"WARN [publish_board {board_id}]: --skip-factory-gate used on current board; prefer --draft for WIP packets",
                 file=sys.stderr,
@@ -1048,16 +1074,7 @@ def run_publish(
                 )
             for w in gate_result["warnings"]:
                 print(f"WARN [factory_gate {board_id}]: {w}", file=sys.stderr)
-            fg_meta = dict(board_out.get("factory_gate") or {})
-            fg_meta.update({
-                "passed": True,
-                "strict": strict_gate,
-                "readiness_tier": gate_result["readiness_tier"],
-                "checked_at": utc_now_iso(),
-                "warnings": gate_result["warnings"],
-            })
-            board_out["readiness_tier"] = gate_result["readiness_tier"]
-            board_out["factory_gate"] = fg_meta
+            record_current_gate(board_out, gate_result, strict=strict_gate)
     elif board_out["status"] == "draft" and not skip_factory_gate:
         resolved_media = _resolve_gate_media(
             board_out, copy_plan, target_dir, board_json_path.parent.resolve()

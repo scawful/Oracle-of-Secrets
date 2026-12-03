@@ -30,7 +30,8 @@
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 00  ; 00 = normal sprite, 01 = sprite is a boss
 
-%Set_Sprite_Properties(Sprite_Goriya_Prep, Sprite_Goriya_Long)
+; The body, projectile and their local ROM tables share the FastROM mirror.
+%Set_Sprite_Properties(Sprite_Goriya_Prep, Sprite_Goriya_Long|$800000)
 
 GoriyaMovementSpeed    = 12
 !Goriya_ChaseSpeed     = 16
@@ -185,7 +186,7 @@ Sprite_Goriya_Main:
 
     LDA.w SprMiscC, X : BNE .returning
       ; Outbound: turn back at a wall or at the end of the throw.
-      JSL Sprite_CheckTileCollision
+      JSL Sprite_CheckTileCollision|$800000
       LDA.w SprCollision, X : BNE .turn_back
       LDA.w SprTimerD, X : BNE .done
       .turn_back
@@ -286,7 +287,7 @@ Goriya_IsPlayerWithinRange:
 ; Updates SprAction, SprMiscB, SprMiscE, and SprTimerC on tile collision.
 Goriya_HandleTileCollision:
 {
-  JSL Sprite_CheckTileCollision
+  JSL Sprite_CheckTileCollision|$800000
   LDA.w SprCollision, X : BEQ .no_collision
     LDA.w SprMiscB, X : CMP.b #$04 : BEQ .no_collision   ; the throw stance does not turn
     JSL GetRandomInt : AND.b #$03
@@ -371,12 +372,22 @@ Sprite_Goriya_Move:
   .no_damage
   ; Sprite_CheckIfRecoiling moves the sprite itself while it is knocked back,
   ; so the normal movement below must not also run on those frames.
-  JSL Sprite_CheckIfRecoiling
-  LDA.w SprRecoil, X : BEQ +
-    RTS
-  +
-  JSL Sprite_Move
-  JSL Sprite_PlayerCantPassThrough
+  LDA.w SprRecoil, X : BEQ .move
+    JSL Sprite_CheckIfRecoiling
+    LDA.w SprRecoil, X : BEQ .move
+      RTS
+  .move
+  LDA.w SprXSpeed, X : ORA.w SprYSpeed, X : BEQ .barrier
+    JSL Sprite_Move
+  .barrier
+  ; The barrier forces hitbox 0, whose first test is |LinkX - cached X| <= 11.
+  ; Use its identical 16-bit X test before entering the long barrier routine.
+  REP #$20
+  LDA.b $22 : SEC : SBC.w SprCachedX : CLC : ADC.w #11 : CMP.w #23
+  SEP #$20
+  BCS .terrain
+    JSL Sprite_PlayerCantPassThrough
+  .terrain
   JSR Goriya_HandleTileCollision
 
   ; Alert when Link enters detection range.
@@ -603,7 +614,7 @@ Sprite_Goriya_Draw:
   CPY.b #$08 : BCC +
     LDY.b #$00
   +
-  LDA.w .start_index, Y : STA.b $06
+  TYA : ASL : INC : STA.b $06 ; head index; body immediately precedes it
 
   ; Combine per-instance OAM palette (SprMiscG) with damage flash cycling.
   ; Sprite_TimersAndOAM pre-shifts SprFlash during dying ($0DD0 == 6).
@@ -618,52 +629,36 @@ Sprite_Goriya_Draw:
   .apply_flash
   EOR.b $08 : AND.b #$0E : STA.b $08
 
+  ; Both 16x16 pieces share X. OAM order is head, then body.
   PHX
-  LDX.w .nbr_of_tiles, Y              ; amount of tiles - 1
+  LDX.b $06
   LDY.b #$00
-  .nextTile
-    PHX
-    TXA : CLC : ADC.b $06
-    PHA
-    ASL A : TAX
+  LDA.b $00 : STA ($90), Y
+  LDY.b #$04 : STA ($90), Y
+  LDA.b $01 : AND.b #$01 : ORA.b #$02
+  LDY.b #$00 : STA ($92), Y
+  INY : STA ($92), Y
 
-    REP #$20
-    LDA.b $00 : CLC : ADC.w .x_offsets, X : STA ($90), Y
-    AND.w #$0100 : STA.b $0E : INY
-    LDA.b $02 : CLC : ADC.w .y_offsets, X : STA ($90), Y
-    CLC : ADC.w #$0010 : CMP.w #$0100
-    SEP #$20
-    BCC .on_screen_y
-      LDA.b #$F0 : STA ($90), Y : STA.b $0E
-    .on_screen_y
-
-    PLX
-    INY
-    LDA.w .chr, X : STA ($90), Y : INY
-    LDA.w .properties, X : ORA.b $08 : STA ($90), Y
-
-    PHY
-    TYA : LSR #2 : TAY
-    LDA.b #$02 : ORA.b $0F : STA ($92), Y
-    PLY : INY
-    PLX : DEX : BPL .nextTile
+  LDY.b #$00
+.next_piece
+  INY
+  PHX
+  TXA : ASL : TAX
+  REP #$20
+  LDA.b $02 : CLC : ADC.w .y_offsets, X : STA ($90), Y
+  CLC : ADC.w #$0010 : CMP.w #$0100
+  SEP #$20
+  BCC .on_screen_y
+    LDA.b #$F0 : STA ($90), Y
+.on_screen_y
+  PLX : INY
+  LDA.w .chr, X : STA ($90), Y : INY
+  LDA.w .properties, X : ORA.b $08 : STA ($90), Y
+  DEX : INY : CPY.b #$08 : BCC .next_piece
   PLX
   CLC
   RTS
 
-  .start_index
-    db $00, $02, $04, $06, $08, $0A, $0C, $0E
-  .nbr_of_tiles
-    db 1, 1, 1, 1, 1, 1, 1, 1
-  .x_offsets
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
-    dw 0, 0
   .y_offsets
     dw 0, -9
     dw 0, -9

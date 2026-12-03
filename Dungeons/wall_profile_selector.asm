@@ -27,7 +27,7 @@
 ; !ENABLE_WALL_PROFILE_SELECTOR == 1. Flag 0 = no bytes emitted.
 ; Code and small tables own $44E000-$44FFFF at the end of bank $44,
 ; WallSel_SlotSrc/WallSel_SlotLen live in $68C000-$68EFFF, and WallSel_Data
-; lives in $63C000-$63FFFF so enabling the flag shifts no bank $2C stream code
+; lives in $63BE00-$63FFFF so enabling the flag shifts no bank $2C stream code
 ; and profile/kit tables can scale without touching the $2CF700 tail.
 ; All data reads are LDA.l; the only .w store relies on DBR=$00.
 ; =========================================================
@@ -439,6 +439,8 @@ WallSel_RowToMain:
   RTL
 
 endif
+
+incsrc "Dungeons/Collision/door_surround_overrides.asm"
 
 assert WallSel_Data_End-WallSel_Data <= $8000, "WallSel data too large"
 assert (WallSel_Data&$FF0000) == ((WallSel_Data_End-1)&$FF0000), "WallSel_Data crosses a bank"

@@ -896,6 +896,160 @@ def _build_wall_crest(
     return {"03A": north, "03B": south, "076": west, "077": east, "081": list(west), "082": list(east)}
 
 
+def compact_lilystone_exit(
+    alloc: PoolAllocator, stamps: dict[str, list[str]], classes: dict[str, list[str]],
+    md01: Image.Image,
+) -> list[str]:
+    """Tail Palace's native lit runner, lilypad seals and the kit's full Minish Cap south frame."""
+    import build_lily_pad_art as lily
+
+    # Reuse cells that belonged only to the old royal exit. Slot 0 takes
+    # the same lilystone colors as the arch. Slot 5 carries the outside light.
+    relief_char = 0x037
+    # The mirrored carpet cells use the same warm floor row, including
+    # the selvage, so the projected light crosses the woven field cleanly.
+    carpet_cells = (
+        (0x146, 0x147, 0x148, 0x149), (0x14C, 0x14D, 0x14F, 0x156),
+        (0x157, 0x158, 0x159, 0x15C), (0x168, 0x169, 0x16C, 0x16D),
+    )
+    # Left half of the 48x32 south-facing Minish Cap doorway. Both sides
+    # use the same masonry. The two central ray tiles use the cloth palette.
+    frame_cells = (
+        (0x038, 0x039, 0x15F), (0x03A, 0x03B, 0x166),
+        (0x03C, 0x03D, 0x08A), (0x08B, 0x094, 0x095),
+    )
+    reused = {relief_char, *(c for row in frame_cells + carpet_cells for c in row)}
+    exit_stamp = "D2TailArt_Grandexit_S"
+    other_patterns = [words for name, words in stamps.items() if name != exit_stamp]
+    other_chars = {int(word.lstrip("$"), 16) & 0x3FF
+                   for words in [*other_patterns, *classes.values()] for word in words}
+    if reused & other_chars or not reused <= {int(w, 16) & 0x3FF for w in stamps[exit_stamp]}:
+        raise ValueError("Tail Palace exit characters overlap another pattern or moved in the donor atlas")
+    south_wall = classes["002"]
+    rim = mck.load_rom_sheet_3bpp(alloc.rom, alloc.spec.slot_sources[3])
+    # Use the complete donor, including its two outer coping tiles. The
+    # ordinary open-door stamp masks those corners and substitutes a flat
+    # two-color shadow for the lock. Trace the actual door leaf instead.
+    door = md01.crop((432, 128, 480, 160))
+    stone = _crop_md01(md01, 432, 128, 6, 4, MD01_WALL_RGB, clean_moss=True)
+    wood = {(112, 48, 32), (176, 80, 56), (224, 104, 72), (248, 136, 88)}
+    for cy, cells in enumerate(frame_cells):
+        for cx, dest in enumerate(cells):
+            tile = [row[:] for row in stone[cy][cx]]
+            if cy < 2:
+                light = rim[(0xC5, 0xE8)[cy] - 0xC0]
+                for ty in range(8):
+                    sy = cy * 8 + ty
+                    # The first two lines show the floor lip and the leaf's
+                    # outline. The rest widen with the actual wooden insert.
+                    start = next((x for x in range(24) if door.getpixel((x, sy)) in wood),
+                                 16 if sy == 0 else 14)
+                    for tx in range(8):
+                        sx = cx * 8 + tx
+                        if sx < start:
+                            continue
+                        if cx == 2:
+                            # Continue the central woven ray across the lip.
+                            # Retain faint source diagonals inside the opening.
+                            edge = 1 + (light[ty][tx] <= 4)
+                            tile[ty][tx] = 3 if tx < edge else 4
+                        else:
+                            # The narrow return beside the ray reflects the
+                            # same pale green as the brightest bevel on the wall.
+                            tile[ty][tx] = 6 if sx == start else 7
+            alloc.write_in_place_tile(dest, tile)
+
+    # Sample the actual obj2656 weave at its full eight-column width. The
+    # light fans inward from the narrow sill; slanted-thread highlights fade
+    # across the approach. A small repeat in the selvedge marks its weave.
+    # Native palette 3 stores its warm ramp out of brightness order.
+    warm_ramp = (0, 1, 5, 7, 6, 3, 4, 4)
+    for cy, cell_row in enumerate(carpet_cells):
+        for cx, dest in enumerate(cell_row):
+            tile = []
+            for ty in range(8):
+                py = cy * 8 + ty
+                row = []
+                for tx in range(8):
+                    px = cx * 8 + tx
+                    distance = 31 - px
+                    source = 0xC0
+                    if cx == 3:
+                        source = (0xC0, 0xD1, 0xC3, 0xC5)[cy]
+                    elif cx == 2 and cy >= 2:
+                        source = 0xC2
+                    thread = rim[source - 0xC0][ty][tx]
+                    # Keep the feathered boundary and the mirrored rays
+                    # on the same diagonal as the source carpet's stitching.
+                    beam_width = 23 - (py // 2)
+                    level = max(0, beam_width - distance)
+                    color = 2 + (thread >= 3)
+                    if level:
+                        color += 1 + (py >= 10 and level > 3) + (py >= 21 and level > 5)
+                        color += thread >= 4
+                    if px <= 2 or py <= 2:
+                        edge = min(px, py)
+                        color = (1, 7 if (px + py) % 4 < 2 else 5, 4)[edge]
+                    elif px in (4, 5) or py in (4, 5):
+                        color = 4 if (px + py) % 4 < 2 else 3
+                    ink = warm_ramp[min(color, 7)]
+                    # Ease the optical center into the 16-pixel mouth. The
+                    # thread shows through farther from the wall, then fades
+                    # to the same silver edge and ivory core as the aperture.
+                    if py >= 21 and distance < 8:
+                        solid_depth = py - 21
+                        if solid_depth >= 7 or thread <= solid_depth:
+                            ink = 3 if distance >= 6 else 4
+                    row.append(ink)
+                tile.append(row)
+            alloc.write_in_place_tile(dest, tile)
+
+    # Reduce one 16x24 pad from the game's OBJ art to an 8x8 relief. The leaf
+    # is cut into the existing south wall so it keeps that mortar underneath.
+    top = [a + b for a, b in zip(lily.TILE_42, lily.TILE_43)]
+    mid = [a + b for a, b in zip(lily.TILE_52, lily.TILE_53)]
+    pad = top + mid + top[::-1]
+    mount_word = int(south_wall[1].lstrip("$"), 16)
+    mount = alloc.sheets[(mount_word & 0x3FF) >> 6][mount_word & 0x3F]
+    if mount_word & 0x8000:
+        mount = mount[::-1]
+    if mount_word & 0x4000:
+        mount = [row[::-1] for row in mount]
+    colors = {"k": 1, "g": 4, "l": 7}
+    relief = []
+    for y in range(8):
+        line = []
+        for x in range(8):
+            line.append(colors.get(pad[3 * y + 1][2 * x + 1], mount[y][x]))
+        relief.append(line)
+    alloc.write_in_place_tile(relief_char, relief)
+
+    # Eight rows, anchored four rows north of the door. The lower four
+    # retain the original opening and wall. Only the upper half is walk-on art.
+    # Add one repeat of the quiet outer weave on each side. The central
+    # beam stays aligned with the 16-pixel opening as the cloth reaches 80px.
+    carpet_columns = (0, 1, 1, 2, 3, 3, 2, 1, 1, 0)
+    words = []
+    for y in range(8):
+        for x in range(10):
+            if y < 4:
+                cell = carpet_cells[y][carpet_columns[x]]
+                word = f"{(0x4000 if x >= 5 else 0) | 0x0C00 | cell:04X}"
+            else:
+                word = south_wall[(x % 2) * 4 + y - 4].lstrip("$")
+                if 2 <= x <= 7:
+                    cx = min(x - 2, 7 - x)
+                    cell = frame_cells[y - 4][cx]
+                    palette = 3 if y < 6 and cx == 2 else 5
+                    # Keep the native foreground lip on the bottom course.
+                    priority = 0x2000 if y == 7 else 0
+                    word = f"{(0x4000 if x >= 5 else 0) | priority | palette << 10 | cell:04X}"
+                elif y == 5 and x in (1, 8):
+                    word = f"{(0x4000 if x == 8 else 0) | 0x1400 | relief_char:04X}"
+            words.append(word)
+    return words
+
+
 def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Image, dws1: Image.Image, *, write: bool) -> dict[str, Any]:
     """Generate and optionally write all artifacts for one Wave 1 dungeon."""
     # Compute exact unused free pools strictly avoiding floor_chars, nonwall_chars, and $1B0..$1CF
@@ -1034,6 +1188,15 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
     stamps_json, stamps_asm = _build_dfr1_stamps(
         md01, mdhc, dws1, alloc, spec, {"wn": wn, "ws": ws, "ww": ww, "we": we}
     )
+    if spec.kit_id == "d2_tail_palace":
+        # Compose after allocation so every other door, stair and breakable wall
+        # retains its existing character IDs, including hand-edited Studio pages.
+        prefix = spec.asm_prefix.removeprefix("Oracle_") + "Art"
+        exit_label = prefix + "_Grandexit_S"
+        words = compact_lilystone_exit(alloc, stamps_asm, words_classes, md01)
+        stamps_json[exit_label]["height"] = 8
+        stamps_json[exit_label]["words"] = words
+        stamps_asm[exit_label] = words
     for ch in spec.blank_chars:
         alloc.write_in_place_tile(ch, [[0] * 8 for _ in range(8)])
 
@@ -1080,6 +1243,7 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
         lz2_total_bytes += len(comp)
         sheets_meta.append({
             "slot": slot,
+            **({"stream_slice": 1} if spec.kit_id == "d2_tail_palace" and slot == 0 else {}),
             "sheet": None,
             "remap_from": f"0x{spec.slot_sources[slot]:02X}",
             "copy_of": f"0x{spec.slot_sources[slot]:02X}",
@@ -1112,8 +1276,8 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
         "south_fancy_exit": {
             "door_type": "0A",
             "stamp": f"{art_prefix}_Grandexit_S",
-            "origin": [-3, -2],
-            "size": [10, 6],
+            "origin": [-3, 4 - stamps_json[f"{art_prefix}_Grandexit_S"]["height"]],
+            "size": [10, stamps_json[f"{art_prefix}_Grandexit_S"]["height"]],
         },
         "native_patterns": native_patterns,
         "stamps": stamps_json,
@@ -1177,6 +1341,7 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
         "door_frames": {
             "pattern_lookup": lookup_label,
             "grand_exit_s": f"Oracle_{art_prefix}_Grandexit_S",
+            **({"grand_exit_height": 8} if spec.kit_id == "d2_tail_palace" else {}),
             "stair_up_n": f"Oracle_{art_prefix}_StairUp_N",
             "stair_down_n": f"Oracle_{art_prefix}_StairDown_N",
             "json": str(dfr_json_path.relative_to(REPO)),
