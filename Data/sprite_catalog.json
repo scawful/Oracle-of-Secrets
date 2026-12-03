@@ -3,11 +3,11 @@
   "schema_version": 1,
   "generated_from": "Sprites/registry.csv",
   "summary": {
-    "base_sprite_ids": 72,
-    "total_entries": 227,
-    "multi_variant_ids": 46,
+    "base_sprite_ids": 73,
+    "total_entries": 229,
+    "multi_variant_ids": 47,
     "parameterized_ids": 3,
-    "subtype_constants": 177
+    "subtype_constants": 179
   },
   "sprites": {
     "$03": {
@@ -1853,6 +1853,49 @@
           "subtype_const": "!Sub_DekuBaba_StickDrop",
           "notes": "Bouncing Deku Stick pickup dropped by defeated Deku Baba (sub 1 -> $7EF395)",
           "placement_notes": "Harmless bouncing pickup; Page-0 resident tile $1A (0 VRAM); adds +1 to $7EF395 (cap 10)"
+        }
+      ]
+    },
+    "$87": {
+      "id_hex": "$87",
+      "id_dec": 135,
+      "primary_name": "Sprite_BladeBrother",
+      "asm_names": [
+        "Sprite_BladeBrother"
+      ],
+      "yaze_label": "Swiftblade / Waveblade",
+      "group": "blade_brothers",
+      "paths": [
+        "Sprites/NPCs/blade_brothers.asm"
+      ],
+      "parameterized": false,
+      "dispatch_axes": [
+        "subtype",
+        "world",
+        "room_or_area"
+      ],
+      "variants": [
+        {
+          "name": "Sprite_BladeBrother",
+          "subtype": 0,
+          "subtype_hex": "$00",
+          "world_scope": "LW",
+          "room_scope": "OW $23",
+          "display_label": "Swiftblade",
+          "subtype_const": "!Sub_Blade_Swift",
+          "notes": "Outdoor sword demonstration",
+          "placement_notes": "Map selects the trainer; single spin"
+        },
+        {
+          "name": "Sprite_BladeBrother",
+          "subtype": 1,
+          "subtype_hex": "$01",
+          "world_scope": "SpecialOW",
+          "room_scope": "OW $A0",
+          "display_label": "Waveblade",
+          "subtype_const": "!Sub_Blade_Wave",
+          "notes": "Outdoor sword demonstration",
+          "placement_notes": "Map selects the trainer; moving second spin"
         }
       ]
     },
@@ -4769,6 +4812,26 @@
       "world_scope": "Any",
       "room_scope": "Any"
     },
+    "!Sub_Blade_Swift": {
+      "value_hex": "$00",
+      "value_dec": 0,
+      "sprite_id": "$87",
+      "sprite_id_dec": 135,
+      "sprite_name": "Sprite_BladeBrother",
+      "display_label": "Swiftblade",
+      "world_scope": "LW",
+      "room_scope": "OW $23"
+    },
+    "!Sub_Blade_Wave": {
+      "value_hex": "$01",
+      "value_dec": 1,
+      "sprite_id": "$87",
+      "sprite_id_dec": 135,
+      "sprite_name": "Sprite_BladeBrother",
+      "display_label": "Waveblade",
+      "world_scope": "SpecialOW",
+      "room_scope": "OW $A0"
+    },
     "!Sub_PigMoblin_Green": {
       "value_hex": "$00",
       "value_dec": 0,
@@ -5703,6 +5766,7 @@
     "122": "Kydreeok (Body)",
     "123": "Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos",
     "134": "Deku Baba (Kalyxo Bush) / Deku Stick Drop",
+    "135": "Swiftblade / Waveblade",
     "136": "Manhandla (D1 Boss)",
     "142": "Swap Diamond",
     "156": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",
@@ -5777,6 +5841,7 @@
     "0x7A": "Kydreeok (Body)",
     "0x7B": "Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos",
     "0x86": "Deku Baba (Kalyxo Bush) / Deku Stick Drop",
+    "0x87": "Swiftblade / Waveblade",
     "0x88": "Manhandla (D1 Boss)",
     "0x8E": "Swap Diamond",
     "0x9C": "Pig Moblin (Green Fortress Guard / Blue Elite Captain)",

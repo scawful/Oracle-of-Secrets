@@ -75,6 +75,9 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     if defined("D1BOSS_GFX_NMI_UPLOAD")
       LDA.l D1BossGfx_VramState : BMI .check_module
     endif
+    if defined("BLADE_BROTHERS_NMI")
+      LDA.l Blade_Pending : BNE .check_module
+    endif
   .vanilla_continue
     LDA.w $0AF4 : BNE .bird
       JML $008B50
@@ -114,7 +117,7 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     if defined("ABYSS_GBC_ITEMS_FX_NMI_UPLOAD")
       LDA.l AbyssGbc_ItemsFx_NmiPending : BPL .try_abyss_boss
         JSL AbyssGbc_ItemsFx_NmiUpload|$800000
-        BCS .done_custom_dma
+        BCC + : BRL .done_custom_dma : +
     endif
   .try_abyss_boss
     if defined("ABYSS_MINIBOSS_NMI_UPLOAD")
@@ -182,6 +185,12 @@ if defined("GOLDSTAR_NMI_UPLOAD") || defined("WOLFOS_NMI_UPLOAD") || defined("D8
     if defined("PUFFSTOOL_NMI_UPLOAD")
       LDA.l Puffstool_VramState : BPL +
         JSL Puffstool_NmiUpload|$800000
+        BCS .done_custom_dma
+      +
+    endif
+    if defined("BLADE_BROTHERS_NMI")
+      LDA.l Blade_Pending : BEQ +
+        JSL Blade_NmiUpload|$800000
         BCS .done_custom_dma
       +
     endif

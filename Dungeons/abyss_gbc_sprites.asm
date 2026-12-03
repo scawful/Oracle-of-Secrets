@@ -138,7 +138,7 @@ AbyssGbcSpr_Ptrs:
   dl AbyssGbcSpr_Sheet_AD
 
 AbyssGbcSpr_Bank6BEnd:
-assert pc() <= $6C0000, "AbyssGbcSpr exceeded $6B:F000..$6B:FFFF"
+assert pc() <= $6BF200, "AbyssGbcSpr overlapped Waveblade art"
 
 pullpc
 

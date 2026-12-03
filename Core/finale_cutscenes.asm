@@ -18,6 +18,6 @@ org $6DE000 ; @manifest-org-bank=$6D
   incsrc "Core/finale_seed_raise.asm"
 
   print "End of Finale Cutscenes (bank $6D) ", pc
-  assert pc() <= $6DF800, "Core/finale_cutscenes.asm exceeded Bank $6D slice ($6DE000..$6DF7FF before LostWoodsSquirrel)"
+  assert pc() <= $6DE300, "Core/finale_cutscenes.asm exceeded Bank $6D slice ($6DE000..$6DE2FF before Blade Brothers)"
 
 pullpc
