@@ -74,10 +74,9 @@ Lyra_SemanticCodeStart:
 ; Invalid query/missing row returns the supplied original word exactly.
 ; Uses O(1) compile-time page range [low, high) so empty pages exit in 0
 ; iterations and populated pages binary-search only their own ID slice.
-Lyra_SemanticSourceWord:
+Lyra_SemanticSparseSourceWord:
     PHP
-    BRL Lyra_SemanticDensePages
-.sparse:
+.dispatch:
     PHX : PHY : PHA : CLD
     TYA : AND.w #$8001 : BNE .restore
     TXA : CMP.w #$0080 : BCC .restore
@@ -108,7 +107,7 @@ Lyra_SemanticSourceWord:
     PLA : INC : STA $05,S : BRA .search
 .lower:
     PLA : STA $03,S : BRA .search
-Lyra_SemanticSourceWord_End:
+!sem_sparse_end #= pc()
 
 ; Adapter for the guarded native $008864 hook (M16/X16, native D=0).
 ; It reconstitutes the terrain offset lost when X became Tile16*8+quadrant*2. $00 is pixelY while
@@ -411,7 +410,7 @@ macro SemanticDensePage(page, first, count, row)
 ?next:
 endmacro
 
-Lyra_SemanticDensePages:
+!sem_dense_pages = 0
 !sem_cursor = 0
 while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT
   !sem_page #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12))
@@ -426,11 +425,22 @@ while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT
     !sem_first #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_begin*12)+2)
     !sem_last #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+((!sem_cursor-1)*12)+2)
     if !sem_count >= 128 && !sem_last-!sem_first+1 == !sem_count && pc()+48 <= !SPECIAL_OVERWORLD_SEMANTIC_CODE_END
+      if !sem_dense_pages == 0
+Lyra_SemanticSourceWord:
+        PHP
+      endif
+      !sem_dense_pages #= !sem_dense_pages+1
       %SemanticDensePage(!sem_page, !sem_first, !sem_count, !sem_begin)
     endif
   endif
 endwhile
-    BRL Lyra_SemanticSourceWord_sparse
+if !sem_dense_pages > 0
+    BRL Lyra_SemanticSparseSourceWord_dispatch
+Lyra_SemanticSourceWord_End:
+else
+Lyra_SemanticSourceWord = !SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE
+Lyra_SemanticSourceWord_End = !sem_sparse_end
+endif
 
 Lyra_SemanticCodeEnd:
 assert pc() <= !SPECIAL_OVERWORLD_SEMANTIC_CODE_END, "Semantic code exceeds explicit bound"
