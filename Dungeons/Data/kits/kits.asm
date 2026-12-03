@@ -1261,9 +1261,7 @@ WallSel_LoadExpandedPal:
 .ep_found
   REP #$20
   LDA.b $00 : PHA : LDA.b $02 : PHA
-  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00
-  SEP #$20
-  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02
+  JSL WallSel_SelectBeachPalette
   REP #$20
   LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAX
   LDY.w #$0000
@@ -1596,6 +1594,38 @@ WallSel_KitRemap_kalyxo_regional_caves_slot1:  ; kalyxo_regional_caves slot 1
   incbin "Dungeons/Data/kits/kalyxo_regional_caves.slot1.lz2"
 WallSel_KitRemap_kalyxo_regional_caves_slot3:  ; kalyxo_regional_caves slot 3
   incbin "Dungeons/Data/kits/kalyxo_regional_caves.slot3.lz2"
+WallSel_SelectBeachPalette:
+  CPY.w #$008C : BNE .ordinary
+  LDA.l $7E00A0 : CMP.w #$00FD : BEQ .beach
+  CMP.w #$00FE : BNE .ordinary
+.beach
+  LDA.l $7EF3CA : AND.w #$00FF : BNE .ordinary
+  LDA.w #WallSel_BeachStonePalette : STA.b $00
+  SEP #$20 : LDA.b #bank(WallSel_BeachStonePalette) : STA.b $02 : RTL
+.ordinary
+  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00
+  SEP #$20
+  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02
+  RTL
+WallSel_BeachStonePalette:
+assert read2($1BEC63) == $0870, "kit beach_cave_stone expanded palette source $18 offset moved"
+WallSel_ExpandedPal_beach_cave_stone:
+  dw $0842, $10A5, $1908, $216A, $2DCE, $3E52
+  dw $52D6, read2($1BDFB2), $0842, $10A5, $1908, $216A
+  dw $2DCE, $3E52, $52D6, read2($1BDFC2), read2($1BDFC4), read2($1BDFC6)
+  dw read2($1BDFC8), read2($1BDFCA), read2($1BDFCC), read2($1BDFCE), read2($1BDFD0), $0842
+  dw $1485, $1D08, $298B, $3A2F, $4ED5, $677B
+  dw $0C63, $1908, $258B, $31EF, $2DCF, $216A
+  dw $1908, read2($1BDFEE), read2($1BDFF0), $1084, $14E6, $1D29
+  dw read2($1BDFF8), read2($1BDFFA), read2($1BDFFC), read2($1BDFFE), read2($1BE000), read2($1BE002)
+  dw read2($1BE004), read2($1BE006), read2($1BE008), read2($1BE00A), read2($1BE00C), $0842
+  dw $10A5, $1908, $216A, $2DCE, $4273, $677B
+  dw read2($1BE01C), read2($1BE01E), read2($1BE020), read2($1BE022), read2($1BE024), read2($1BE026)
+  dw read2($1BE028), read2($1BE02A), read2($1BE02C), read2($1BE02E), read2($1BE030), read2($1BE032)
+  dw read2($1BE034), read2($1BE036), read2($1BE038), read2($1BE03A), read2($1BE03C), read2($1BE03E)
+  dw read2($1BE040), read2($1BE042), read2($1BE044), read2($1BE046), read2($1BE048), read2($1BE04A)
+  dw read2($1BE04C), read2($1BE04E), read2($1BE050), read2($1BE052), read2($1BE054), read2($1BE056)
+  incsrc "beach_table_rock.asm"
 assert pc() <= $64C000, "bank $64 kit streams exceeded $64A000-$64BFFF"
 org $65A000
 WallSel_KitRemap_graveyard_cavern_slot1:  ; graveyard_cavern slot 1

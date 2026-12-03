@@ -1735,6 +1735,15 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
         for k in epal_kits:
             if _epal_bank(k) == 0x62:
                 _emit_expanded_pal(k)
+        # Beach Cave keeps the regional wall colors and shares a separate floor and rock palette.
+        beach = next(k for k in epal_kits if k["kit"] == "kalyxo_regional_caves")
+        beach_stone = dict(beach, kit="beach_cave_stone")
+        additions = [
+            {"first": 39, "words": ["$1084", "$14E6", "$1D29"]},
+            {"first": 30, "words": ["$0C63", "$1908", "$258B", "$31EF"]},
+            {"first": 35, "words": ["$216A", "$1908"]},
+        ]
+        beach_stone["expanded_palette"] = dict(beach["expanded_palette"], splices=beach["expanded_palette"]["splices"] + additions)
         E("; Entry/exit M=8 X=8, A=Y=sync_style ($80+); loads 90 words into $7EC300+$42+$0AA8.")
         E("WallSel_LoadExpandedPal:")
         if epal_kits:
@@ -1752,9 +1761,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             E(".ep_found")
             E("  REP #$20")
             E("  LDA.b $00 : PHA : LDA.b $02 : PHA")
-            E("  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00")
-            E("  SEP #$20")
-            E("  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02")
+            E("  JSL WallSel_SelectBeachPalette")
             E("  REP #$20")
             E("  LDA.l $7E0AA8 : CLC : ADC.w #$0042 : TAX")
             E("  LDY.w #$0000")
@@ -1795,6 +1802,23 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                     E(f"  incbin \"{rel_path}\"")
                 for k in bank_epals:
                     _emit_expanded_pal(k)
+                if sb == 0x64:
+                    E("WallSel_SelectBeachPalette:")
+                    E("  CPY.w #$008C : BNE .ordinary")
+                    E("  LDA.l $7E00A0 : CMP.w #$00FD : BEQ .beach")
+                    E("  CMP.w #$00FE : BNE .ordinary")
+                    E(".beach")
+                    E("  LDA.l $7EF3CA : AND.w #$00FF : BNE .ordinary")
+                    E("  LDA.w #WallSel_BeachStonePalette : STA.b $00")
+                    E("  SEP #$20 : LDA.b #bank(WallSel_BeachStonePalette) : STA.b $02 : RTL")
+                    E(".ordinary")
+                    E("  LDA.l WallSel_ExpandedPalTable+1,X : STA.b $00")
+                    E("  SEP #$20")
+                    E("  LDA.l WallSel_ExpandedPalTable+3,X : STA.b $02")
+                    E("  RTL")
+                    E("WallSel_BeachStonePalette:")
+                    _emit_expanded_pal(beach_stone)
+                    E('  incsrc "beach_table_rock.asm"')
                 E(f"assert pc() <= ${s_end:06X}, \"bank ${sb:02X} kit streams exceeded ${s_org:06X}-${s_end - 1:06X}\"")
             else:
                 slice_bins: list[list[tuple[int, str, str, str]]] = [[] for _ in slices]
