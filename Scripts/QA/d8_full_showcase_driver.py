@@ -1010,9 +1010,11 @@ class ShowcaseContext:
                         if cnt > v6["cloud_shield_3_puff_oam_max"]:
                             v6["cloud_shield_3_puff_oam_max"] = cnt
 
-            # 1b. Cloud Pad descent priority check: while airborne (0 < z < $80), Pad must NOT draw in Region A in front of Link
+            # 1b. Cloud Pad descent priority check: while airborne (0 < z < $80) on ride in (0, 1, 3), Pad must NOT
+            # draw in Region A in front of Link. Region B holds 12 slots ($30 bytes), which holds Gale (10 slots)
+            # whenever Link is actively riding Gale (ride == 2), so Pad cannot share Region B during a 1f takeoff graze.
             link_z = int(wram.get("link_z", 0))
-            if 0 < link_z < 0x80:
+            if 0 < link_z < 0x80 and int(wram.get("manta_ride", 0)) != 2:
                 lsx = int(wram.get("link_x", 0)) - cam_x
                 lsy = int(wram.get("link_y", 0)) - cam_y
                 link_e = qa_pix._identify_link_oam(entries, (lsx, lsy))
