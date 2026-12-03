@@ -1917,7 +1917,9 @@ def _bounded_before_oost(root, hook, physical, start, end, defines):
     """Verify the terminal assembly bound on a known lower-half emitter."""
     source, _, line = hook.source.rpartition(":")
     bounds = {
-        ("Sprites/NPCs/goron_villager_cast.asm", 0x648000): 0x64A000,
+        ("Sprites/NPCs/goron_villager_cast.asm", 0x648000): 0x649300,
+        ("Dungeons/Data/kits/kits.asm", 0x649300): 0x649900,
+        ("Dungeons/Data/kits/kits.asm", 0x649900): 0x64A000,
         ("Dungeons/Data/kits/kits.asm", 0x64A000): 0x64C000,
         ("Sprites/NPCs/sea_zora_cast.asm", 0x678000): 0x67B800,
         ("Sprites/NPCs/sky_wind_tribe.asm", 0x679610): 0x67A000,

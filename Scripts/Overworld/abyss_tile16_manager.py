@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 import struct
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -942,20 +943,60 @@ def cmd_stats(args: argparse.Namespace) -> int:
 def cmd_unused(args: argparse.Namespace) -> int:
     rom = args.rom.read_bytes()
     oost = read_oost_header(rom)
+    if oost["world1_active"]:
+        # The compiled Oracle readers address these two physical half-banks.
+        if (oost["version"] != OOST_VERSION or oost["tile16_count"] != 4096 or
+                oost["flags"] != OOST_FLAG_WORLD1_ACTIVE | OOST_FLAG_WORLD1_SPLIT or
+                oost["world_count"] != 3 or oost["world0_pc"] != ctp.tile16_table_pc(rom) or
+                oost["world1_lo_pc"] != snes_to_pc(OOST_WORLD1_LO_SNES) or
+                oost["world1_hi_pc"] != snes_to_pc(OOST_WORLD1_HI_SNES) or
+                oost["world1_hi_pc"] + 0x4000 > len(rom)):
+            raise ValueError("Unsupported active OOST layout for the Oracle bank readers")
     capacity, usage = ctp.decode_all_maps_usage(rom)
-    pins = ctp.collect_all_pins(rom, ROOT)
+    # Ask the same scanner used by the editor tooling for ASM constants,
+    # overlays and source presets. These can be live without a map placement.
+    source = args.asm_root.resolve()
+    command = [args.z3ed, "overworld-tile-catalog", f"--rom={args.rom}",
+               f"--asm-root={source}", "--experimental-page-tile16",
+               "--top=8192", "--format=json"]
+    if args.project:
+        command.append(f"--project-context={args.project}")
+    output = subprocess.check_output(command)
+    catalog = json.loads(output)["Overworld Tile Abstraction Catalog"]
+    rows = catalog["tile16"]
+    if (catalog["screens_scanned"] != capacity or
+            not catalog["overlay_streams_available"] or
+            not catalog["asm_files_scanned"] or
+            len(rows) != catalog["global_tile16_count"] + catalog["page_tile16_row_count"] or
+            {int(row["tile16"], 16) for row in rows} != set(range(4096))):
+        raise ValueError("Tile16 catalog is incomplete")
 
-    if args.world == "dw" and oost["world1_active"]:
-        occupied = {tid for tid, rec in usage.items() if rec["dw"] > 0}
+    protected = set(ctp.collect_all_pins(rom, source)) | set(INTERACTIVE_NAMES)
+    for name in ("tile16_pins.json", "overlay_tile16_pins.json"):
+        ledger = json.loads((source / "Data" / name).read_text())
+        protected.update(int(key, 16) for key in ledger["tile16"])
+    protected.update(int(row["tile16"], 16) for row in rows
+                     if row["asm_pinned"] or row.get("overlay_users") or row["preset_refs"])
+    if not (oost["world1_active"] and args.world == "dw"):
+        directory = lnl.read_native_directory(rom, experimental_page_tile16=True)
+        if directory and 413 in directory[2]:
+            address, count = directory[2][413]
+            begin = snes_to_pc(address)
+            overrides = lnl.decode_page_tile16(rom[begin:begin + count * 12], capacity)
+            protected.update(tid for _, tid in overrides)
+    if args.rom.read_bytes() != rom:
+        raise ValueError("Source ROM changed during the allocation census")
+    if oost["world1_active"] and args.world == "dw":
+        placed = {tid for tid, rec in usage.items() if rec["dw"]}
         mode = "world1_dedicated_bank"
-    elif args.world == "dw":
-        # Inside shared $3D:8000, show globally free (unoccupied & unpinned)
-        occupied = set(usage.keys()) | set(pins.keys())
-        mode = "shared_3d8000_global_free"
+    elif oost["world1_active"] and args.world in ("lw", "sw"):
+        placed = {tid for tid, rec in usage.items()
+                  if rec["lw"] or rec["sw_base"] or rec["sw_tail"]}
+        mode = "shared_light_and_special_worlds"
     else:
-        occupied = set(usage.keys()) | set(pins.keys())
-        mode = "global_all_192_maps"
-
+        placed = set(usage)
+        mode = "shared_3d8000_global_free" if args.world == "dw" else "global_all_192_maps"
+    occupied = placed | protected
     free_ids = [t for t in range(0x1000) if t not in occupied]
     runs = []
     i = 0
@@ -974,6 +1015,8 @@ def cmd_unused(args: argparse.Namespace) -> int:
         "mode": mode,
         "oost_world1_active": oost["world1_active"],
         "total_free": len(free_ids),
+        "free_ids": [f"0x{tid:03X}" for tid in free_ids],
+        "source_rom_sha256": hashlib.sha256(rom).hexdigest(),
         "min_run": args.min_run,
         "run_count": len(runs),
         "runs": runs[:40],
@@ -1132,14 +1175,15 @@ def cmd_migrate_world1(args: argparse.Namespace) -> int:
 
     # Verify target 16K half-banks are empty unless already active OOST
     existing_oost = read_oost_header(orig_rom)
-    if not existing_oost["world1_active"]:
-        lo_nz = sum(1 for x in orig_rom[lo_pc : lo_pc + 0x4000] if x not in (0x00, 0xFF))
-        hi_nz = sum(1 for x in orig_rom[hi_pc : hi_pc + 0x4000] if x not in (0x00, 0xFF))
-        if lo_nz or hi_nz:
-            raise SystemExit(
-                f"ABORT: World-1 half-banks not empty before migration "
-                f"(lo=0x{lo_pc:06X} nz={lo_nz}, hi=0x{hi_pc:06X} nz={hi_nz})"
-            )
+    if existing_oost["world1_active"]:
+        raise SystemExit("World 1 already has its own definitions; migrate an unsplit source")
+    lo_nz = sum(1 for x in orig_rom[lo_pc : lo_pc + 0x4000] if x not in (0x00, 0xFF))
+    hi_nz = sum(1 for x in orig_rom[hi_pc : hi_pc + 0x4000] if x not in (0x00, 0xFF))
+    if lo_nz or hi_nz:
+        raise SystemExit(
+            f"ABORT: World-1 half-banks not empty before migration "
+            f"(lo=0x{lo_pc:06X} nz={lo_nz}, hi=0x{hi_pc:06X} nz={hi_nz})"
+        )
 
     write_oost_header(rom, active=True, split_16k=True)
     new_oost = read_oost_header(bytes(rom))
@@ -1186,24 +1230,25 @@ def cmd_migrate_world1(args: argparse.Namespace) -> int:
     # Verify 100% Tile8 pixel-definition equivalence across all 65,536 Abyss cells!
     map32_old = ctp.decode_map32_table(orig_rom)
     _, nt_old = ctp._native_table_addresses(orig_rom)
-    map32_new = ctp.decode_map32_table(bytes(rom))
-    _, nt_new = ctp._native_table_addresses(bytes(rom))
+    migrated = bytes(rom)
+    map32_new = ctp.decode_map32_table(migrated)
+    _, nt_new = ctp._native_table_addresses(migrated)
     mismatches = 0
     for m in range(0x40, 0x80):
         g_old = ctp.decode_map16_grid(orig_rom, m, map32_old, nt_old)
-        g_new = ctp.decode_map16_grid(bytes(rom), m, map32_new, nt_new)
+        g_new = ctp.decode_map16_grid(migrated, m, map32_new, nt_new)
         for y in range(32):
             for x in range(32):
                 b_old = read_tile16_bytes(orig_rom, g_old[y][x], world=0)
-                b_new = read_tile16_bytes(bytes(rom), g_new[y][x], world=1, oost=new_oost)
+                b_new = read_tile16_bytes(migrated, g_new[y][x], world=1, oost=new_oost)
                 if b_old != b_new:
                     mismatches += 1
     if mismatches:
         raise RuntimeError(f"MIGRATION VERIFICATION FAILED: {mismatches} Tile8 mismatches across $40..$7F!")
 
     # Compute reclaimed $3D:8000 headroom
-    _, new_usage = ctp.decode_all_maps_usage(bytes(rom))
-    pins = ctp.collect_all_pins(bytes(rom), ROOT)
+    _, new_usage = ctp.decode_all_maps_usage(migrated)
+    pins = ctp.collect_all_pins(migrated, ROOT)
     w0_occupied = {t for t, r in new_usage.items() if r["lw"] > 0 or r["sw_base"] > 0 or r["sw_tail"] > 0} | set(pins.keys())
     w0_free_after = 4096 - len(w0_occupied)
 
@@ -1259,7 +1304,10 @@ def main(argv: list[str] | None = None) -> int:
 
     p_unused = sub.add_parser("unused", help="List unused Tile16 slots & contiguous free runs")
     p_unused.add_argument("--rom", required=True, type=Path)
-    p_unused.add_argument("--world", default="dw", choices=("dw", "all"))
+    p_unused.add_argument("--world", default="dw", choices=("lw", "dw", "sw", "all"))
+    p_unused.add_argument("--asm-root", type=Path, default=ROOT)
+    p_unused.add_argument("--z3ed", default="z3ed", help="Matching z3ed executable")
+    p_unused.add_argument("--project", type=Path, help="Yaze project for this ROM")
     p_unused.add_argument("--min-run", type=int, default=4)
     p_unused.add_argument("--json", action="store_true")
 

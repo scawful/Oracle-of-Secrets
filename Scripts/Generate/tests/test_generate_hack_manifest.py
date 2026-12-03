@@ -2608,6 +2608,9 @@ class EditorManagedRegionsTest(unittest.TestCase):
         path = "Dungeons/Data/kits/kits.asm"
         regions = [{"start": "0x64C000", "end": "0x658000"}]
         for org, tail, ok in [
+            (0x649300, 'assert pc() <= $649900, "kit slice one"', True),
+            (0x649900, 'assert pc() <= $64A000, "kit slice two"', True),
+            (0x649900, 'assert pc() <= $64C100, "overlaps table"', False),
             (0x64A000, 'assert pc() <= $64C000, "kit limit"', True),
             (0x64C000, 'assert pc() <= $64F000, "old placement"', False),
             (0x64A000, 'assert pc() <= $64C000, "kit limit"\ndb $01', False),
