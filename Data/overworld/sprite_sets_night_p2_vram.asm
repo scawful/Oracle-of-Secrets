@@ -102,7 +102,11 @@ elseif read2($2896EC) == $CF0D
     assert read2($289722) == $D013, "Map $35 p2 Syrup roster drifted"
   endif
   assert read1($090012+read2($28971C)) == $FF, "Map $32 p2 list terminator drifted"
-  org $090000+read2($28971C) ; @manifest-org-bank=$09
+  if read2($28971C) == $CFE4
+    org $09CFE4
+  else
+    org $09CFE7
+  endif
     db $0D, $13, $41
     db $04, $10, $41
     db $19, $06, $55
@@ -112,7 +116,11 @@ elseif read2($2896EC) == $CF0D
     db $FF
 
   assert read1($09000F+read2($289722)) == $FF, "Map $35 p2 list terminator drifted"
-  org $090000+read2($289722) ; @manifest-org-bank=$09
+  if read2($289722) == $D010
+    org $09D010
+  else
+    org $09D013
+  endif
     db $05, $12, $BA
     db $0E, $0A, $41
     db $18, $15, $58
