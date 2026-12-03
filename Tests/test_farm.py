@@ -1,4 +1,5 @@
 """Farm slot locking and host config merge (no ssh, no emulator)."""
+import hashlib
 import importlib.util
 import json
 import os
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -267,6 +269,12 @@ class ChooseHostTests(unittest.TestCase):
 
 
 class SubmitRecordTests(unittest.TestCase):
+    def setUp(self):
+        # Dispatch-only tests use the three-byte cartridge below on a fake host.
+        farm = load("farm_fixture", REPO / "Scripts/Farm/farm.py")
+        self.enterContext(patch.object(farm.rom_guard.gameplay_cartridge, "selected_cartridge",
+                                      return_value=(Path("t.sfc"), hashlib.sha256(b"rom").hexdigest())))
+
     def test_auto_spreads_a_burst_across_hosts(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.environ["OOS_NATIVE_SESSIONS_DIR"] = str(Path(tmp) / "records")
