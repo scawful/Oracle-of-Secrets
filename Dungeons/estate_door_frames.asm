@@ -216,7 +216,7 @@ EstateDoor_RestoreTerrain:
   PHA : LDA.b $06 : XBA : LSR #6 : AND.w #3 : ORA $01,S : STA $01,S : PLA
 .write
   PHA : LDA.b $02 : LSR : TAX : PLA
-  SEP #$20 : STA.l $7F2000,X : REP #$20
+  JSL DoorFrame_StoreTerrain
   BRA .next
 .skip_restore
   PLX

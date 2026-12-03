@@ -440,6 +440,8 @@ WallSel_RowToMain:
 
 endif
 
+incsrc "Dungeons/Collision/door_surround_overrides.asm"
+
 assert WallSel_Data_End-WallSel_Data <= $8000, "WallSel data too large"
 assert (WallSel_Data&$FF0000) == ((WallSel_Data_End-1)&$FF0000), "WallSel_Data crosses a bank"
 assert (WallSel_SlotSrc&$FF0000) == ((WallSel_SlotTables_End-1)&$FF0000), "WallSel_SlotSrc/SlotLen crosses a bank"
