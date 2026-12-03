@@ -5,7 +5,7 @@
 ;        carry set, A=0 = enter: Y = registered cell, caller JMPs FindEntrance.
 SeaZoraRegion_DoorCell:
 {
-if defined("SHRINE_BEACH_ADOPTED")
+if defined("SPECIAL_OVERWORLD_SHRINE_BEACH")
 if read2($1BBB71) == $069A ; Saved entrance $81, overworld map-position row 128.
   ; The player approaches from the sand. Measure the foot center rather than
   ; using the neighboring tile8 doorway pair; enter only on the drawn treads.

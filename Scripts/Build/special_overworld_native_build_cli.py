@@ -137,7 +137,7 @@ def _constants(source, prepared, *, experimental_page_tile16=False):
         text += '!SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 1\n'
         text += compiler.source_attribute_constants(prepared)
         if prepared['resource_plan'].get('shrine_beach'):
-            text += '!SHRINE_BEACH_ADOPTED = 1\n'
+            text += '!SPECIAL_OVERWORLD_SHRINE_BEACH = 1\n'
     return text
 
 
