@@ -37,6 +37,8 @@ OWNED_REGIONS = (
     # The codec, compiled-output verifier and generated end assertion bound it.
     (".cache/special_overworld_native_data.asm", 0x147000, 0x1473FF),
     ("Overworld/lost_woods.asm", 0x107000, 0x107FFF),
+    # Zero-checked input between the fixed UW music upload chain and Bunny Hood.
+    ("Dungeons/mirror_shield_light.asm", 0x100900, 0x1028FF),
     ("Masks/bunny_hood.asm", 0x102F20, 0x102F6F),
     ("Masks/bunny_hood.asm", 0x102F70, 0x102F8D),
     # Bounded NMI song-alias handler between OW music data and the cold loader.

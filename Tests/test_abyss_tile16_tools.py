@@ -5,6 +5,7 @@ Read-only on live ROMs; every write test operates exclusively inside TemporaryDi
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -22,6 +23,7 @@ Z3ED = shutil.which("z3ed")
 
 sys.path.insert(0, str(ROOT / "Scripts" / "Build"))
 import check_abyss_tile16_catalog as cat_check  # noqa: E402
+import check_tile16_pins as pins  # noqa: E402
 import lyra_native_loaders as lnl  # noqa: E402
 
 
@@ -37,12 +39,24 @@ def run_py(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
 class TestAbyssTile16CatalogValidator(unittest.TestCase):
     def test_01_live_catalog_passes_current_mode(self) -> None:
         self.assertTrue(CATALOG.exists(), f"Missing {CATALOG}")
-        cmd = ["--catalog", str(CATALOG), "--json"]
-        if LIVE_ROM.exists():
-            cmd += ["--rom", str(LIVE_ROM)]
-        r = run_py(VALIDATOR, *cmd)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        data = json.loads(r.stdout)
+        snapshot = json.loads(CATALOG.read_bytes())
+        with tempfile.TemporaryDirectory() as td:
+            args = ["--catalog", str(CATALOG), "--mode", "current", "--json"]
+            result = run_py(VALIDATOR, *args)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            if LIVE_ROM.exists():
+                # The committed catalog names its source SHA. Keep checking it
+                # against that ROM whenever available. For a newer live project,
+                # exercise export and validation on the same saved bytes.
+                if hashlib.sha256(LIVE_ROM.read_bytes()).hexdigest() != snapshot["source_rom_sha256"]:
+                    catalog = Path(td) / "live-catalog.json"
+                    exported = run_py(MANAGER, "export-catalog", "--rom", str(LIVE_ROM),
+                                      "--out", str(catalog))
+                    self.assertEqual(exported.returncode, 0, exported.stderr)
+                    args[1] = str(catalog)
+                result = run_py(VALIDATOR, *args, "--rom", str(LIVE_ROM))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            data = json.loads(result.stdout)
         self.assertTrue(data["ok"])
         self.assertEqual(data["error_count"], 0)
         self.assertGreaterEqual(data["catalog_tiles"], 600)
@@ -120,7 +134,13 @@ class TestAbyssTile16Manager(unittest.TestCase):
         r2 = run_py(MANAGER, "unused", "--rom", str(LIVE_ROM), "--world", "all", "--min-run", "4", "--json")
         self.assertEqual(r2.returncode, 0, r2.stderr)
         d2 = json.loads(r2.stdout)
-        self.assertGreaterEqual(d2["total_free"], 100)
+        free = {int(tid, 16) for tid in d2["free_ids"]}
+        self.assertEqual(d2["total_free"], len(free))
+        presets = json.loads((ROOT / "Overworld/shape_presets.json").read_text())
+        used = {tile for preset in presets["presets"] for row in preset["tiles"]
+                for tile in row if tile >= 0}
+        self.assertTrue(free.isdisjoint(used))
+        self.assertNotIn(0x10D, free)
 
     def test_02_refuses_protected_output_pinned_swap_and_hazard_replace(self) -> None:
         # 1. Protected live path refusal
@@ -186,7 +206,11 @@ class TestAbyssTile16Manager(unittest.TestCase):
             dc = json.loads(rc.stdout)
             self.assertEqual(dc["tile8_equivalence_mismatches"], 0)
             self.assertEqual(dc["oost"]["flags"], 0x0005)
-            self.assertEqual(dc["shared_3d8000_free_after_reclaim"], 666)
+            _, usage = pins.decode_all_maps_usage(LIVE_ROM.read_bytes())
+            shared = {tid for tid, row in usage.items()
+                      if row["lw"] or row["sw_base"] or row["sw_tail"]}
+            occupied = shared | set(pins.collect_all_pins(LIVE_ROM.read_bytes(), ROOT))
+            self.assertEqual(dc["shared_3d8000_free_after_reclaim"], 4096 - len(occupied))
 
             # migrate-world1 clean-sheet
             rn = run_py(
@@ -196,7 +220,7 @@ class TestAbyssTile16Manager(unittest.TestCase):
             self.assertEqual(rn.returncode, 0, rn.stderr)
             dn = json.loads(rn.stdout)
             self.assertEqual(dn["tile8_equivalence_mismatches"], 0)
-            self.assertEqual(dn["world1_populated_entries"], 634)
+            self.assertEqual(dn["world1_populated_entries"], sum(bool(row["dw"]) for row in usage.values()))
             self.assertEqual(dn["oost"]["flags"], 0x0005)
             lnl.read_native_directory(out_clean.read_bytes(), experimental_page_tile16=True)
 

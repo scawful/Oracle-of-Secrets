@@ -1,5 +1,5 @@
 ; ==============================================================================
-; Sky Elevation Engine + Tower of Hera-Style Parallaxing Pit Masking (Bank $65)
+; Sky Elevation Engine + Tower of Hera-Style Parallaxing Pit Masking (Bank $58)
 ; ==============================================================================
 ; Owns:
 ;   1. Tower of Hera-style half-rate BG1 sky/cloud parallax masked cleanly
@@ -21,13 +21,13 @@
 ;      $7EF34D >= 1 upgrades $7EF34D -> $02 without touching Bank $2B).
 ;
 ; Resource budget:
-;   - 0 B in Bank $2B or Bank $2C (all code/tables in Bank $64 $C000..$CFFF,
-;     after the Bank $64 kit streams; Bank $65 $F000 is a kit-stream slice).
+;   - 0 B in Bank $2B or Bank $2C (all code/tables in Bank $58 $E000..$EFFF,
+;     between title data and attract choreography).
 ;   - 8 volatile WRAM bytes at $7F5FB3..$7F5FBA (Core/symbols.asm).
 ;   - 20 B Bank $07 bridges at $07:FFC0..$07:FFD3 (past HotFloor $07:FFA0..$FFBF).
 ;
-; DBR INVARIANT: Bank $64 (>= $40) does NOT mirror $0000-$1FFF or hardware I/O.
-; Never run PHK : PLB here; access WRAM/SRAM/ROM tables via 24-bit .l or DP .b.
+; DBR INVARIANT: Bank $58 (>= $40) does NOT mirror $0000-$1FFF or hardware I/O.
+; With DBR set to the code bank, access WRAM/SRAM/ROM tables via 24-bit .l or DP .b.
 ; ==============================================================================
 
 !SKY_ELEV_Z_PROMOTE     = $1A   ; 26 px — strictly above Roc's Feather $15 (21.3 px) apex
@@ -140,10 +140,15 @@ SkyElev_Bridge_ForcedDropPit:
 assert pc() == $07FFD4
 
 ; ==============================================================================
-; Bank $64 Code & Tables ($64C000..$64CFFF; kit streams own $64A000..$64BFFF)
+; Bank $58 Code & Tables ($58E000..$58EFFF)
 ; ==============================================================================
-org $64C000 ; @manifest-org-bank=$64
-SkyElev_Bank65Start:
+!SkyElev_InputOffset = 0
+while !SkyElev_InputOffset < $1000
+  assert read4($58E000+!SkyElev_InputOffset) == 0, "SkyElev allocation is occupied in the editable ROM"
+  !SkyElev_InputOffset #= !SkyElev_InputOffset+4
+endwhile
+org $58E000 ; @manifest-org-bank=$58
+SkyElev_CodeStart:
 
 ; ------------------------------------------------------------------------------
 ; SkyRoom_DualTierList — rooms with BOTH authored Layer-2 BG1 lower deck AND
@@ -1137,7 +1142,7 @@ SkyElev_TickD8A0Bridge_Near:
 
   REP #$30
   PHX : PHY : PHB
-  PHK : PLB                           ; DBR = Bank $65 for .col_row_off table
+  PHK : PLB                           ; DBR = code bank for .col_row_off table
   LDY.w #$0000
   .col_row
     LDX.w .col_row_off, Y
@@ -1207,7 +1212,7 @@ SkyElev_TickD8A0Bridge_Near:
 }
 
 ; Shared D8 Sky-Pipe room gate + vanilla pipe property initializer for sprites $AE/$AF/$B0/$B1.
-; Lives in Bank $65 to avoid Bank $30-$32 duplication and keep $30 under $30F800.
+; Lives in the elevation code bank to avoid Bank $30-$32 duplication and keep $30 under $30F800.
 SkyElev_D8Pipe_IsActiveRoomLong:
 {
   JSR SkyElev_D8Pipe_IsActiveRoomNear
@@ -1307,7 +1312,7 @@ SkyElev_D8Pipe_PrepLong:
   RTL
 }
 
-SkyElev_Bank65End:
-print "Bank64 SkyElevation End:         ", pc, " (", dec($64D000-pc()), " B free in slot, used ", dec(SkyElev_Bank65End-SkyElev_Bank65Start), " B)"
-assert pc() <= $64D000, "Dungeons/sky_elevation.asm exceeded its Bank $64 slot ($64C000..$64CFFF)"
+SkyElev_CodeEnd:
+print "Bank58 SkyElevation End:         ", pc, " (", dec($58F000-pc()), " B free in slot, used ", dec(SkyElev_CodeEnd-SkyElev_CodeStart), " B)"
+assert pc() <= $58F000, "Dungeons/sky_elevation.asm exceeded its Bank $58 slot ($58E000..$58EFFF)"
 pullpc

@@ -59,7 +59,7 @@ Test_InvokeRenderOam:
   JSL MirrorLight_RenderOam
 Test_InvokeRenderOam_Done:
   NOP
-org $64F100 ; same bank as MirrorLight ($64D000), so JSR reaches it
+org $20C000 ; fixture-only, same bank as MirrorLight ($208900), so JSR reaches it
 Test_InvokeApplyCase2:
   PHB : LDA.b #$7E : PHA : PLB
   JSR MirrorLight_ApplyCase2Hdma

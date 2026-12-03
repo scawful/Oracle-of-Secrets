@@ -51,8 +51,8 @@ class TestToadstool4bppActors(unittest.TestCase):
 
     def test_stretch_mushroom_asm_contracts(self) -> None:
         src = (ROOT / "Sprites" / "Objects" / "stretch_mushroom.asm").read_text(encoding="utf-8")
-        self.assertIn("org $68C000", src)
-        self.assertIn("assert pc() <= $68E000", src)
+        self.assertIn("org $6FA900", src)
+        self.assertIn("assert pc() <= $6FC000", src)
         # Bank >= $40 must never use PHK : PLB
         self.assertNotIn("PHK : PLB", src)
         # Slot 2 ($5800) only; never OW Slot 1 ($5400)
@@ -109,7 +109,7 @@ class TestToadstool4bppActors(unittest.TestCase):
         for rel in (
             "Core/symbols.asm",
             "Core/nmi_arbiter.asm",
-            "Oracle_main.asm",
+            "Core/nmi_uploads.asm",
             "Overworld/ZSCustomOverworld.asm",
             "Dungeons/Collision/water_collision.asm",
         ):

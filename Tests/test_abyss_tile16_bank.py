@@ -150,7 +150,14 @@ class AbyssWorld1Tile16BankTests(unittest.TestCase):
         py = ctx / "project.yaze"
         txt = py.read_text(encoding="utf-8")
         txt = re.sub(r"expected_hash=.*", f"expected_hash={sha1}", txt)
-        txt = re.sub(r"code_folder=.*", f"code_folder={ROOT}", txt)
+        # This synthetic fixture assembles ROOT with its own graphics catalog.
+        # Bind the copied descriptor to that same source before reader export.
+        txt = re.sub(r"^code_folder=.*$", f"code_folder={ROOT}", txt, flags=re.MULTILINE)
+        txt = re.sub(r"^custom_objects_folder=.*$", f"custom_objects_folder={ROOT / 'Dungeons/Objects/Data'}",
+                     txt, flags=re.MULTILINE)
+        spec = ROOT / "Data/graphics/source_sprite_sheets.json"
+        txt = re.sub(r"^source_spec_sha1=.*$", f"source_spec_sha1={hashlib.sha1(spec.read_bytes()).hexdigest()}",
+                     txt, flags=re.MULTILINE)
         py.write_text(txt, encoding="utf-8")
 
         shadow = tdir / f"src_{out_rom.stem}"
@@ -417,6 +424,17 @@ class AbyssWorld1Tile16BankTests(unittest.TestCase):
                         self.assertEqual((emu.cpu.x, emu.cpu.y, emu.cpu.db, emu.cpu.sp), (dst_off, off, 0xBD, 0x01FF))
                         self.assertTrue(emu.cpu.c)
                         self.assertFalse(emu.cpu.v)
+
+                    # Enter through the item so a hard-coded shared-bank load
+                    # in either its resident or direct path fails this check.
+                    for quadrant, word in enumerate(expected):
+                        emu.clear_ram()
+                        emu.word(0x7E008A, area)
+                        emu.call("IceRod_ReadTerrainWord", x=0x102, y=off + quadrant * 2,
+                                 db=8, m8=False, x8=False, long_call=False)
+                        self.assertEqual(emu.cpu.a, word)
+                        self.assertEqual((emu.cpu.x, emu.cpu.y, emu.cpu.sp), (0x102, 0xFFFF, 0x01FF))
+                        self.assertFalse(emu.cpu.c)
         finally:
             emu.close()
 

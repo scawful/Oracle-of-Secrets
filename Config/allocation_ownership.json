@@ -5965,31 +5965,31 @@
       ]
     },
     {
-      "id": "sky_elevation_bank64",
-      "owner": "Sky Elevation & Hera-Parallax engine code/tables ($64C000-$64CFFF)",
+      "id": "sky_elevation_bank58",
+      "owner": "Sky Elevation & Hera-Parallax engine code/tables ($58E000-$58EFFF)",
       "space": "snes_rom",
-      "base": 6602752,
+      "base": 5824512,
       "size": 4096,
       "status": "shared",
       "condition": {
         "DISABLE_DUNGEON": 0,
         "DISABLE_ITEMS": 0
       },
-      "lifetime": "Read-only 65816 Bank $64 slot ($64C000-$64CFFF) after the Bank $64 kit streams ($64A000-$64BFFF); Bank $65 $F000 is a kit-stream slice.",
-      "reset": "Bounded by assert pc() <= $64D000.",
+      "lifetime": "Read-only code and tables between title data and attract choreography.",
+      "reset": "Input checked for zero padding and output bounded at $58F000.",
       "save": "ROM code and tables.",
       "provenance": [
         "shared:Dungeons/sky_elevation.asm"
       ],
       "aliases": [],
       "anchors": [
-        "org $64C000 ; @manifest-org-bank=$64",
-        "SkyElev_Bank65Start:",
-        "SkyElev_Bank65End:"
+        "org $58E000 ; @manifest-org-bank=$58",
+        "SkyElev_CodeStart:",
+        "SkyElev_CodeEnd:"
       ],
       "binding": {
         "source": "shared:Dungeons/sky_elevation.asm",
-        "symbol": "SkyElev_Bank65Start",
+        "symbol": "SkyElev_CodeStart",
         "bank00_mirror": false
       }
     },
@@ -6188,30 +6188,30 @@
       }
     },
     {
-      "id": "mirror_shield_light_bank64",
-      "owner": "D8 Mirror Shield Light-Beam & Color-Math Engine ($64D000-$64EFFF)",
+      "id": "mirror_shield_light_bank20",
+      "owner": "D8 Mirror Shield Light-Beam & Color-Math Engine ($208900-$20A8FF)",
       "space": "snes_rom",
-      "base": 6606848,
+      "base": 2132224,
       "size": 8192,
       "status": "shared",
       "condition": {
         "DISABLE_DUNGEON": 0
       },
-      "lifetime": "Read-only 65816 Bank $64 slot ($64D000-$64EFFF) after Sky Elevation ($64C000-$64CFFF); Bank $70 $C000 is King Dodongo's 4bpp. 0 B Bank $2B/$2C delta.",
-      "reset": "Bounded by assert pc() <= $64F000.",
+      "lifetime": "Read-only code and tables between the underworld music extension and Bunny Hood.",
+      "reset": "Input checked for zero padding and output bounded at $20A900.",
       "save": "ROM code and tables.",
       "provenance": [
         "shared:Dungeons/mirror_shield_light.asm"
       ],
       "aliases": [],
       "anchors": [
-        "org $64D000 ; @manifest-org-bank=$64",
-        "MirrorLight_Bank70Start:",
-        "MirrorLight_Bank70End:"
+        "org $208900 ; @manifest-org-bank=$20",
+        "MirrorLight_CodeStart:",
+        "MirrorLight_CodeEnd:"
       ],
       "binding": {
         "source": "shared:Dungeons/mirror_shield_light.asm",
-        "symbol": "MirrorLight_Bank70Start",
+        "symbol": "MirrorLight_CodeStart",
         "bank00_mirror": false
       }
     },

@@ -321,13 +321,13 @@ incsrc "{ROOT / 'Dungeons/sky_elevation.asm'}"
 org $7D8000
 Drive_TriggerUpdraft:
   SEP #$30
-  JSL Bank65_Tramp_Updraft
+  JSL SkyElev_Tramp_Updraft
 Drive_TriggerUpdraft_Done:
   NOP
 
 Drive_TryAscentShaft:
   SEP #$30
-  JSL Bank65_Tramp_Ascent
+  JSL SkyElev_Tramp_Ascent
 Drive_TryAscentShaft_Done:
   NOP
 
@@ -414,11 +414,11 @@ Drive_QuestGetStage:
 Drive_QuestGetStage_Done:
   NOP
 
-org $64CF00
-Bank65_Tramp_Updraft:
+org $58EF00
+SkyElev_Tramp_Updraft:
   JSR SkyElev_TriggerUpdraft_Near
   RTL
-Bank65_Tramp_Ascent:
+SkyElev_Tramp_Ascent:
   JSR SkyElev_TryAscentShaft_Near
   RTL
 }}

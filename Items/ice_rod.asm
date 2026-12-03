@@ -79,7 +79,13 @@ if !SPECIAL_OVERWORLD_RESIDENT_ENABLED == 1
   JSL Lyra_ResidentReadTerrainWord
 else
   PHX
-  TYX : LDA.l $BD8000, X : PHA
+  TYX
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+  JSL AbyssTile16_Read0|$800000
+else
+  LDA.l $BD8000, X
+endif
+  PHA
   LDA.l $7E008A : AND.w #$00FF
   CMP.w #$0080 : BCC .native
   CMP.w #$00C0 : BCC .page

@@ -1,5 +1,5 @@
 ; =============================================================================
-; Mirror Shield Light-Beam & SNES Color-Math Engine (MECH-07, Bank $70)
+; Mirror Shield Light-Beam & SNES Color-Math Engine (MECH-07, Bank $20)
 ; =============================================================================
 ; Implements the verified 3-Case S-PPU2 Color-Math Matrix for D8 Tower of the
 ; Triforce ($0090-$0092) and future multi-tier / open-sky light puzzles:
@@ -18,11 +18,11 @@
 ;       Preserves CGWSEL=$02, CGADSUB=$20 cleanly (zero cloud bleed); supports
 ;       OAM Sun-Crystal emitters & viewport-clipped OAM reflected beams.
 ;
-; Resides in verified-free Bank $70:C000..$70:EFFF (0 B Bank $2B/$2C delta).
-; High LoROM bank (>= $40) does NOT mirror low WRAM or PPU/DMA hardware regs:
+; Resides in Bank $20:8900..$20:A8FF after the underworld music extension (0 B Bank $2B/$2C delta).
+; Bank $20 mirrors low WRAM and hardware. Entries keep explicit data-bank handling:
 ;   - Every entry saves/restores caller DBR, uses DBR=$7E for .w low-WRAM,
 ;     24-bit .l for PPU/DMA regs ($002115/$004300..$004344/$00420B), and 24-bit
-;     .l for all Bank $70 tables and high WRAM/SRAM.
+;     .l for all code-bank tables and high WRAM/SRAM.
 ; =============================================================================
 
 !MIRROR_SHIELD_LIGHT_DEFINED = 1
@@ -82,10 +82,15 @@ endif
 !MirrorLight_Col6       = $2675 ; luminous solar core glow   (R=21, G=19, B=9)
 
 pushpc
-; Bank $64 $D000..$EFFF (Bank $70 $C000 is King Dodongo's 4bpp on master).
-org $64D000 ; @manifest-org-bank=$64
+; Bank $20 $8900..$A8FF, between underworld music and Bunny Hood.
+!MirrorLight_InputOffset = 0
+while !MirrorLight_InputOffset < $2000
+  assert read4($208900+!MirrorLight_InputOffset) == 0, "MirrorLight allocation is occupied in the editable ROM"
+  !MirrorLight_InputOffset #= !MirrorLight_InputOffset+4
+endwhile
+org $208900 ; @manifest-org-bank=$20
 
-MirrorLight_Bank70Start:
+MirrorLight_CodeStart:
 
 ; =============================================================================
 ; 1. ROOM CONFIGURATION TABLE (32 BYTES PER ENTRY, TERMINATED BY $FFFF)
@@ -1596,7 +1601,7 @@ MirrorLight_VanillaObjRestore:
   db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 assert pc()-MirrorLight_VanillaObjRestore == 160, "MirrorLight_VanillaObjRestore must be 160 B"
 
-MirrorLight_Bank70End:
-assert pc() <= $64F000, "MirrorLight exceeded its Bank $64 slot ($64D000..$64EFFF)"
-print "MirrorLight Bank $64 end:         ", pc
+MirrorLight_CodeEnd:
+assert pc()-MirrorLight_CodeStart <= $2000, "MirrorLight exceeded its Bank $20 slot ($208900..$20A8FF)"
+print "MirrorLight Bank $20 end:         ", pc
 pullpc

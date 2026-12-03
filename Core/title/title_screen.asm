@@ -173,8 +173,8 @@ OracleTitle_RestoreForAttract:
 OracleTitle_ZeldaInk:
   dw $1499, $000B, $18DD, $56BF, $421F, $2DBF, $1094 ; CGRAM $69..$6F
 
-; Bank $58 ledger: title code/data $588000-$58EFFF; attract actor choreography
+; Bank $58 ledger: title code/data through $58DFFF, then Sky elevation; attract choreography
 ; (Dungeons/attract_royal_scenes.asm) starts at $58F000.
-assert pc() <= $58F000
+assert pc() <= $58E000, "Title data overlaps Sky elevation"
 
 pullpc

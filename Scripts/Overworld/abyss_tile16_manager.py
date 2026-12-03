@@ -16,6 +16,7 @@ Supports BOTH shared `$3D:8000` (PC 0x1E8000) and OOST v1 World-1 storage:
 from __future__ import annotations
 
 import argparse
+import configparser
 import hashlib
 import json
 import struct
@@ -959,24 +960,40 @@ def cmd_unused(args: argparse.Namespace) -> int:
     command = [args.z3ed, "overworld-tile-catalog", f"--rom={args.rom}",
                f"--asm-root={source}", "--experimental-page-tile16",
                "--top=8192", "--format=json"]
+    presets = {source / "Overworld/shape_presets.json"}
     if args.project:
         command.append(f"--project-context={args.project}")
-    output = subprocess.check_output(command)
-    catalog = json.loads(output)["Overworld Tile Abstraction Catalog"]
-    rows = catalog["tile16"]
-    if (catalog["screens_scanned"] != capacity or
-            not catalog["overlay_streams_available"] or
-            not catalog["asm_files_scanned"] or
-            len(rows) != catalog["global_tile16_count"] + catalog["page_tile16_row_count"] or
-            {int(row["tile16"], 16) for row in rows} != set(range(4096))):
-        raise ValueError("Tile16 catalog is incomplete")
-
+        config = configparser.ConfigParser(interpolation=None)
+        with args.project.open() as project_file:
+            config.read_file(project_file)
+        path = config.get("files", "overworld_shape_presets", fallback="")
+        if path:
+            presets.add((args.project.parent / path).resolve())
+    # Formations may be saved before any map uses their tiles. The catalog
+    # needs --presets explicitly even when it also receives a project.
     protected = set(ctp.collect_all_pins(rom, source)) | set(INTERACTIVE_NAMES)
     for name in ("tile16_pins.json", "overlay_tile16_pins.json"):
         ledger = json.loads((source / "Data" / name).read_text())
         protected.update(int(key, 16) for key in ledger["tile16"])
-    protected.update(int(row["tile16"], 16) for row in rows
-                     if row["asm_pinned"] or row.get("overlay_users") or row["preset_refs"])
+    scanned_presets = set()
+    for path in sorted(presets):
+        data = path.read_bytes()
+        if data in scanned_presets:
+            continue
+        scanned_presets.add(data)
+        output = subprocess.check_output([*command, f"--presets={path}"])
+        catalog = json.loads(output)["Overworld Tile Abstraction Catalog"]
+        rows = catalog["tile16"]
+        if (catalog["screens_scanned"] != capacity or
+                not catalog["overlay_streams_available"] or
+                not catalog["asm_files_scanned"] or
+                len(rows) != catalog["global_tile16_count"] + catalog["page_tile16_row_count"] or
+                {int(row["tile16"], 16) for row in rows} != set(range(4096)) or
+                {f["id"] for f in catalog.get("formations", [])}
+                != {f["id"] for f in json.loads(data)["presets"]}):
+            raise ValueError(f"Tile16 catalog is incomplete for {path}")
+        protected.update(int(row["tile16"], 16) for row in rows
+                         if row["asm_pinned"] or row.get("overlay_users") or row["preset_refs"])
     if not (oost["world1_active"] and args.world == "dw"):
         directory = lnl.read_native_directory(rom, experimental_page_tile16=True)
         if directory and 413 in directory[2]:

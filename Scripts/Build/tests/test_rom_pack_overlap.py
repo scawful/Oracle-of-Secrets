@@ -252,15 +252,36 @@ class RomPackOverlapTest(unittest.TestCase):
         self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$5DE000..$5DFC00"]), 0)
         self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$DDC000..$DDDFFF"]), 0)
 
-    def test_colorsub_split_lut_guards_bank6d_low_and_frees_reclaimed_banks(self) -> None:
-        # Bank $6D:$8000-$CAFF (PC 0x368000..0x36CB00) hosts the 19,008 B Split-Channel LUT.
-        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$ED8000..$EDCA40"]), 1)
-        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-range", "0x368000..0x36CB00"]), 1)
-        # Reclaimed regions ($6D:CB00..FFFF, $6E..$7D, $69:C000..FFFF, $6C:C000..FFFF) are ASM-free!
-        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$EDCB00..$EDFFFF"]), 0)
-        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-range", "0x370000..0x3F0000"]), 0)
-        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$69C000..$69FFFF"]), 0)
-        self.assertEqual(crpo.main(["--root", str(REPO_ROOT), "--check-snes", "$6CC000..$6CFFFF"]), 0)
+    def test_colorsub_and_later_bank6d_owners(self) -> None:
+        # The split LUT ends before the newer weather and finale code.
+        for region, owner in [("$ED8000..$EDCA40", "Overworld/colorsub_lut.asm"),
+                              ("$EDDF00..$EDE000", "Overworld/weather_dynamic.asm"),
+                              ("$EDE000..$EDF800", "Core/finale_cutscenes.asm")]:
+            with self.subTest(region=region):
+                start, end = crpo.parse_range_spec(region, is_snes=True)
+                with self.assertRaises(crpo.RomPackOverlapError) as blocked:
+                    crpo.assert_pack_range_safe(start, end, root=REPO_ROOT)
+                self.assertIn(owner, str(blocked.exception))
+
+    def test_colorsub_only_reserves_its_compact_lut(self) -> None:
+        # Later owners may use ColorSub's former regions. Verify the LUT's
+        # own footprint separately from the whole-repository pre-write check.
+        spans = [span for span in crpo.collect_asm_owned_spans(root=REPO_ROOT)
+                 if span.source == "Overworld/colorsub_lut.asm"]
+        self.assertTrue(spans)
+        for start, end in [(0x36CB00, 0x370000), (0x370000, 0x3F0000),
+                           (0x34C000, 0x350000), (0x364000, 0x368000)]:
+            self.assertFalse(any(s.start_pc < end and start < s.end_pc for s in spans))
+
+    def test_sky_and_mirror_reserved_padding_is_protected(self) -> None:
+        for pc, owner in [(0x100900, "Dungeons/mirror_shield_light.asm"),
+                          (0x1028FF, "Dungeons/mirror_shield_light.asm"),
+                          (0x2C6000, "Dungeons/sky_elevation.asm"),
+                          (0x2C6FFF, "Dungeons/sky_elevation.asm")]:
+            with self.subTest(pc=hex(pc)):
+                with self.assertRaises(crpo.RomPackOverlapError) as blocked:
+                    crpo.assert_pack_range_safe(pc, pc + 1, root=REPO_ROOT)
+                self.assertIn(owner, str(blocked.exception))
 
 
 if __name__ == "__main__":

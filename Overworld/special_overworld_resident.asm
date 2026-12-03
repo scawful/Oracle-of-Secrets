@@ -444,7 +444,13 @@ Lyra_ResidentReadTerrainWord:
     PHP : PHD : PEA.w $0000 : PLD : CLD
     PHY : PHX
     LDA.w #$0000 : PHA                 ; explicit-row result
-    TYX : LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS|$800000, X : PHA
+    TYX
+if defined("ABYSS_TILE16_BANK_ACTIVE")
+    JSL AbyssTile16_Read0|$800000
+else
+    LDA.l !LYRA_CURRENT_MAP16_DEFINITIONS|$800000, X
+endif
+    PHA
     LDA $05,S                         ; terrain offset
     JSR Lyra_ResidentLookup
     BCC .fallback

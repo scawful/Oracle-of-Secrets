@@ -102,7 +102,7 @@ assert pc() <= $2085C8+!UWExtMainSize, "UW ext main songs overrun ARAM $FFC0"
 padbyte $00 : pad $2085C8+!UWExtMainSize
 UWExtSongChainEnd:
   dw $0000, $0800
-assert pc() <= $20AF20, "UW extension chain overruns the bunny hood code"
+assert pc() <= $208900, "UW extension chain overlaps Mirror Shield lighting"
 
 org $1B8004+$12 : dw uwextaux_aram(BossSkyMother)         ; UW $0A
 org $1B8004+$10 : dw uwextaux_aram(BossSpireGale)         ; UW $09

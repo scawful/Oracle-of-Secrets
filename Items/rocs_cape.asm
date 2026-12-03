@@ -107,7 +107,7 @@ RocsCape_IsActive:
   REP #$20 : PLA : PLP : CLC : RTL
 }
 
-; Long entry for Dungeons/sky_elevation.asm (Bank $64).
+; Long entry for Dungeons/sky_elevation.asm (Bank $58).
 RocsCape_ContextEligible_Long:
   JSR RocsCape_ContextEligible_Near
   RTL
