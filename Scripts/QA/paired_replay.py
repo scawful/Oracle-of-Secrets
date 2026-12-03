@@ -14,7 +14,10 @@ For a saved game, use --stop-bookmark to bind the cartridge battery and ROM
 to its recorded provenance. A raw SRM or an inventory audit alone has unknown
 ancestry. For a Mesen checkpoint use setup.checkpoint (a bookmark JSON, relative
 to the scenario or absolute). The runner restores its hash-checked MSS on the
-exact cartridge. Setup or input writes and warps carry through later bookmarks.
+exact cartridge. Its producing paired_replay.json must corroborate a natural
+MSS. Normally it is beside the bookmarks directory. If you move the checkpoint,
+set setup.checkpoint_receipt to its producer report. Missing ancestry is unknown.
+Setup or input writes and warps carry through later bookmarks.
 
 Outputs:
   - `<out-dir>/paired_replay.json` (`schema: "oos.paired_replay.v1"`)
@@ -511,6 +514,9 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
         for i, w in enumerate(raw_setup.get("writes") or [])
     ]
     checkpoint = str(raw_setup.get("checkpoint") or "").strip() or None
+    checkpoint_receipt = str(raw_setup.get("checkpoint_receipt") or "").strip() or None
+    if checkpoint_receipt and not checkpoint:
+        raise ScenarioValidationError("setup.checkpoint_receipt requires a checkpoint")
     if checkpoint and (raw_setup.get("from_file_select") or stop_bookmark or stop or srm_seed):
         raise ScenarioValidationError("setup.checkpoint is an alternative to a file-select battery seed")
     warp = None
@@ -584,6 +590,7 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
         "setup": {
             "from_file_select": from_file_select,
             "checkpoint": checkpoint,
+            "checkpoint_receipt": checkpoint_receipt,
             "writes": writes,
             "warp": warp,
             "extra_probes": extra_probes,
@@ -599,9 +606,10 @@ def validate_scenario(raw: Any) -> dict[str, Any]:
 def load_scenario(path: Path) -> dict[str, Any]:
     raw = json.loads(path.read_text(encoding="utf-8"))
     scenario = validate_scenario(raw)
-    if scenario["setup"]["checkpoint"]:
-        checkpoint = Path(scenario["setup"]["checkpoint"]).expanduser()
-        scenario["setup"]["checkpoint"] = str((path.parent / checkpoint).resolve())
+    for field in ("checkpoint", "checkpoint_receipt"):
+        if scenario["setup"][field]:
+            source = Path(scenario["setup"][field]).expanduser()
+            scenario["setup"][field] = str((path.parent / source).resolve())
     return scenario
 
 
@@ -1428,7 +1436,76 @@ def _restrict_provenance(inherited: str, *constraints: str | None) -> str:
     return "natural"
 
 
-def _checkpoint_seed(manifest: Path, rom_sha256: str, home: Path) -> tuple[Path, dict]:
+def _producer_provenance(target: dict, phase: str, rom_sha256: str) -> str:
+    route = target["route"]
+    if route["schema"] != "oos.replay_route.v1":
+        return "unknown"
+    seed = route["seed"]
+    operations = route["operations"]
+    setup_count = route["setup_operations"]
+    if (type(setup_count) is not int or not 0 <= setup_count <= len(operations)
+            or phase not in ("start", "end") or seed["provenance"] not in VALID_PROVENANCES):
+        return "unknown"
+    provenance = seed["provenance"]
+    if seed["rom_sha256"] != rom_sha256 or not re.fullmatch(r"[0-9a-f]{64}", seed["bookmark_sha256"] or ""):
+        provenance = _restrict_provenance(provenance, "unknown")
+    if seed.get("state_sha256"):
+        # The producer admitted this MSS against its own bound producer receipt.
+        if (not re.fullmatch(r"[0-9a-f]{64}", seed.get("parent_receipt_sha256") or "")
+                or setup_count < 1 or operations[0].get("kind") != "restore"
+                or any(operations[0].get(k) != seed.get(k) for k in
+                       ("rom_sha256", "state_sha256", "bookmark_sha256", "provenance"))):
+            provenance = _restrict_provenance(provenance, "unknown")
+    elif (not re.fullmatch(r"[0-9a-f]{64}", seed.get("sram_sha256") or "")
+          or route.get("selected_file") not in (1, 2, 3) or route.get("selected_file") != seed.get("file")):
+        provenance = _restrict_provenance(provenance, "unknown")
+    labels = [route["start_provenance"]]
+    if phase == "end":
+        labels.append(route["end_provenance"])
+    if any(label not in VALID_PROVENANCES for label in labels):
+        return "unknown"
+    for i, op in enumerate(operations if phase == "end" else operations[:setup_count]):
+        kind = op["kind"]
+        if kind == "warp":
+            labels.append("warp")
+        elif kind == "write":
+            labels.append("fixture")
+        elif kind == "restore":
+            if i or not seed.get("state_sha256"):
+                labels.append("unknown")
+        elif kind not in VALID_STEP_KINDS:
+            labels.append("unknown")
+    return _restrict_provenance(provenance, *labels)
+
+
+def _checkpoint_origin(report_path: Path, manifest_sha256: str, state_sha256: str, rom_sha256: str):
+    if not report_path.is_file():
+        return "unknown", None
+    encoded = report_path.read_bytes()
+    report = json.loads(encoded)
+    if report.get("schema") != SCHEMA_REPORT:
+        return "unknown", None
+    matches = [(target, bm) for target in report.get("targets", []) if target.get("rom_sha256") == rom_sha256
+               for bm in target.get("bookmarks", []) if bm.get("manifest_sha256") == manifest_sha256
+               and bm.get("state_sha256") == state_sha256]
+    if len(matches) != 1:
+        return "unknown", None
+    target, bm = matches[0]
+    try:
+        provenance = _producer_provenance(target, bm["phase"], rom_sha256)
+    except (KeyError, TypeError, AttributeError):
+        return "unknown", None
+    return provenance, hashlib.sha256(encoded).hexdigest()
+
+
+def _bookmark_record(manifest_path: str, phase: str) -> dict:
+    data = Path(manifest_path).read_bytes()
+    manifest = json.loads(data)
+    return {"phase": phase, "manifest": manifest_path, "manifest_sha256": hashlib.sha256(data).hexdigest(),
+            "state_sha256": manifest["state"]["sha256"]}
+
+
+def _checkpoint_seed(manifest: Path, rom_sha256: str, home: Path, receipt: str | None) -> tuple[Path, dict]:
     raw = manifest.read_bytes()
     bookmark = json.loads(raw)
     if (bookmark.get("schema") != "oracle.playtest-bookmark.v1"
@@ -1447,10 +1524,17 @@ def _checkpoint_seed(manifest: Path, rom_sha256: str, home: Path) -> tuple[Path,
     # Stage exactly the bytes that were verified for the target.
     staged = home / "input.mss"
     staged.write_bytes(blob)
-    provenance = bookmark.get("provenance")
-    return staged, {"bookmark": str(manifest), "bookmark_sha256": hashlib.sha256(raw).hexdigest(),
-                    "state_sha256": digest, "sram_sha256": None, "rom_sha256": rom_sha256,
-                    "provenance": provenance if provenance in VALID_PROVENANCES else "unknown"}
+    manifest_sha256 = hashlib.sha256(raw).hexdigest()
+    declared = bookmark.get("provenance")
+    if declared not in VALID_PROVENANCES:
+        declared = "unknown"
+    report_path = Path(receipt) if receipt else manifest.parent.parent.parent / "paired_replay.json"
+    origin, parent_hash = _checkpoint_origin(report_path, manifest_sha256, digest, rom_sha256)
+    provenance = _restrict_provenance(declared, origin)
+    return staged, {"bookmark": str(manifest), "bookmark_sha256": manifest_sha256,
+                    "parent_receipt": str(report_path) if parent_hash else None,
+                    "parent_receipt_sha256": parent_hash, "state_sha256": digest,
+                    "sram_sha256": None, "rom_sha256": rom_sha256, "provenance": provenance}
 
 
 def _run_single_target(
@@ -1477,7 +1561,7 @@ def _run_single_target(
     setup = scenario["setup"]
     if setup["checkpoint"]:
         checkpoint_path, seed = _checkpoint_seed(
-            Path(setup["checkpoint"]).expanduser().resolve(), rom_sha256, home)
+            Path(setup["checkpoint"]).expanduser().resolve(), rom_sha256, home, setup["checkpoint_receipt"])
     else:
         sram_sha256 = None
         if srm_seed.is_file():
@@ -1576,11 +1660,12 @@ def _run_single_target(
 
     initial = current
     route["start_provenance"] = provenance
+    route["setup_operations"] = len(route["operations"])
     _ns_progress(f"[{label}] Setup complete; running {len(scenario['input_steps'])} input step(s)")
     bookmarks: list[dict[str, str]] = []
     start_bm = _ns_bookmark(f"{label}: {setup['bookmark_label']}", provenance, rom_path)
     if start_bm:
-        bookmarks.append({"phase": "start", "manifest": start_bm})
+        bookmarks.append(_bookmark_record(start_bm, "start"))
 
     start_png = out_dir / f"{slug}-start.png"
     start_png.write_bytes(bridge.screenshot())
@@ -1681,7 +1766,7 @@ def _run_single_target(
     route["end_provenance"] = provenance
     end_bm = _ns_bookmark(f"{label}: {scenario['title']} outcome", provenance, rom_path)
     if end_bm:
-        bookmarks.append({"phase": "end", "manifest": end_bm})
+        bookmarks.append(_bookmark_record(end_bm, "end"))
 
     # Gracefully stop this Mesen instance before launching the next target.
     try:

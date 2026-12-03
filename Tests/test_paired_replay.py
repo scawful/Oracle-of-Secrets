@@ -331,9 +331,20 @@ class PairedReplayTest(unittest.TestCase):
             if "--rom" in cmd:
                 loaded_rom = Path(cmd[cmd.index("--rom") + 1])
                 memory.update({pr.WRAM["MOD"]: 1, pr.WRAM["SUB"]: 5})
+        def emit_bookmark(name, provenance, source):
+            folder = self.tmp / "run/bookmarks" / name.replace(":", "")
+            folder.mkdir(parents=True, exist_ok=True)
+            state = folder / "scene.mss"
+            state.write_bytes(f"saved {frame}".encode())
+            path = folder / "bookmark.json"
+            path.write_text(json.dumps({"schema": "oracle.playtest-bookmark.v1", "name": name,
+                                        "provenance": provenance, "rom": {"sha256": pr.sha256_file(source)},
+                                        "state": {"path": state.name, "format": "Mesen2 MSS",
+                                                  "sha256": pr.sha256_file(state)}}))
+            return str(path)
         with (patch.object(pr, "_import_mesen_bridge", return_value=Mock(return_value=bridge)),
               patch.object(pr.subprocess, "run", side_effect=launch),
-              patch.object(pr, "_ns_bookmark", return_value="manifest") as capture):
+              patch.object(pr, "_ns_bookmark", side_effect=emit_bookmark) as capture):
             self.assertEqual(pr.main(args), 0)
         target = json.loads((self.tmp / "run/paired_replay.json").read_text())["targets"][0]
         self.assertEqual(target["step_checks"][-1]["camera"]["entrance"], 0x25)
@@ -355,14 +366,15 @@ class PairedReplayTest(unittest.TestCase):
                     "state": {"format": "Mesen2 MSS", "path": mss.name, "sha256": pr.sha256_file(mss)}}
         manifest = self.tmp / "checkpoint.json"
         grant = {"kind": "write", "addr": "0x7EF36F", "value": 1}
-        for source, steps, outcome in (("natural", [], "natural"), ("fixture", [], "fixture"),
+        for source, steps, outcome in (("natural", [], "unknown"), ("fixture", [], "fixture"),
                                        ("warp", [], "warp"), ("unknown", [], "unknown"),
                                        ("natural", [grant], "fixture")):
             with self.subTest(source=source, steps=steps):
                 manifest.write_text(json.dumps({**bookmark, "provenance": source}))
                 route, bridge = self.run_door_replay(
                     rom, {"checkpoint": manifest.name, "provenance": "natural"}, steps=steps)
-                self.assertEqual((route["start_provenance"], route["end_provenance"]), (source, outcome))
+                self.assertEqual((route["start_provenance"], route["end_provenance"]),
+                                 ("unknown" if source == "natural" else source, outcome))
                 self.assertEqual(route["seed"]["bookmark_sha256"], pr.sha256_file(manifest))
                 self.assertEqual(route["operations"][0]["state_sha256"], pr.sha256_file(mss))
                 loaded = Path(bridge.load_state.call_args.kwargs["path"])
@@ -375,7 +387,7 @@ class PairedReplayTest(unittest.TestCase):
         warp = {"kind": "warp", "warp": {"kind": "dungeon_room", "room_id": 0x36}}
         leave = {"kind": "hold", "button": "Left", "frames": 1}
         route, _ = self.run_door_replay(rom, {"checkpoint": manifest.name}, steps=[warp, leave])
-        self.assertEqual((route["start_provenance"], route["end_provenance"]), ("natural", "warp"))
+        self.assertEqual((route["start_provenance"], route["end_provenance"]), ("unknown", "warp"))
         self.assertEqual([op["kind"] for op in route["operations"]],
                          ["restore", "warp", "hold", "walk_dungeon_entrance"])
 
@@ -585,6 +597,32 @@ class PairedReplayTest(unittest.TestCase):
             other = json.loads((self.tmp / "run/paired_replay.json").read_text())["targets"][1]
             self.assertEqual(other["route"]["end_provenance"], "fixture")
             self.assertNotEqual(other["rom_sha256"], other["route"]["seed"]["rom_sha256"])
+
+        # Move the natural outcome checkpoint and its producer report, then resume it.
+        producer = self.tmp / "run/paired_replay.json"
+        archive = self.tmp / "archived-report.json"
+        archive.write_bytes(producer.read_bytes())
+        generated = Path(json.loads(archive.read_bytes())["targets"][0]["bookmarks"][-1]["manifest"])
+        moved = self.tmp / "moved"
+        moved.mkdir()
+        moved_manifest = moved / "bookmark.json"
+        moved_manifest.write_bytes(generated.read_bytes())
+        (moved / "scene.mss").write_bytes((generated.parent / "scene.mss").read_bytes())
+        resume = {"checkpoint": str(moved_manifest), "checkpoint_receipt": str(archive)}
+        route, _ = self.run_door_replay(landed_rom, resume)
+        self.assertEqual(route["end_provenance"], "natural")
+        self.assertEqual(route["seed"]["parent_receipt_sha256"], pr.sha256_file(archive))
+        # The consumer must see an actual earlier grant even if both bookmark and end labels say natural.
+        tainted = json.loads(archive.read_bytes())
+        tainted["targets"][0]["route"]["operations"].insert(0, {"kind": "write", "addr": 0x7EF36F, "value": 1})
+        archive.write_text(json.dumps(tainted))
+        route, _ = self.run_door_replay(landed_rom, resume)
+        self.assertEqual(route["end_provenance"], "fixture")
+        changed = json.loads(moved_manifest.read_text())
+        changed["name"] = "different capture"
+        moved_manifest.write_text(json.dumps(changed))
+        route, _ = self.run_door_replay(landed_rom, resume)
+        self.assertEqual(route["end_provenance"], "unknown")
 
         with self.assertRaisesRegex(ValueError, "job ROM"):
             pr.resolve_and_audit_seed(
