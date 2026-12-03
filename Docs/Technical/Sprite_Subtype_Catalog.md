@@ -8,11 +8,11 @@
 
 | Metric | Count |
 |---|---:|
-| Tracked Custom / Hooked Sprite IDs | 72 |
-| Total Tracked Sprite + Subtype / World Entries | 227 |
-| Multi-Variant / Multi-World / Parameterized IDs | 46 |
+| Tracked Custom / Hooked Sprite IDs | 73 |
+| Total Tracked Sprite + Subtype / World Entries | 229 |
+| Multi-Variant / Multi-World / Parameterized IDs | 47 |
 | Parameterized Encounter-Index Sprites (`subtype=*`) | 3 |
-| Named ASM Subtype Constants (`!Sub_*`) | 177 |
+| Named ASM Subtype Constants (`!Sub_*`) | 179 |
 
 ## Multi-Variant & Subtype Families (Quick Lookup)
 
@@ -44,6 +44,7 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$77` (119) | Deku Flower / Beach Whirlpool (OW $3D) | `world`, `room_or_area` | `$00` Deku Flower<br>`$00` Beach Whirlpool (OW $3D) [LW / OW $3D] |
 | `$7B` (123) | Kydrog (Cutscene NPC) / Kydrog Glade Ambush Stalfos / Kydrog Glade Patrol Stalfos | `subtype`, `world`, `room_or_area` | `$00` Kydrog (Cutscene NPC) (`!Sub_KydrogNPC_Default`)<br>`$01` Kydrog Glade Ambush Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladeStalfos`)<br>`$02` Kydrog Glade Patrol Stalfos [SpecialOW / OW $80] (`!Sub_KydrogNPC_GladePatrol`) |
 | `$86` (134) | Deku Baba (Kalyxo Bush) / Deku Stick Drop | `subtype` | `$00` Deku Baba (Kalyxo Bush) (`!Sub_DekuBaba_Enemy`)<br>`$01` Deku Stick Drop (`!Sub_DekuBaba_StickDrop`) |
+| `$87` (135) | Swiftblade / Waveblade | `subtype`, `world`, `room_or_area` | `$00` Swiftblade [LW / OW $23] (`!Sub_Blade_Swift`)<br>`$01` Waveblade [SpecialOW / OW $A0] (`!Sub_Blade_Wave`) |
 | `$9C` (156) | Pig Moblin (Green Fortress Guard / Blue Elite Captain) | `subtype` | `$00` Pig Moblin (Green Fortress Guard) (`!Sub_PigMoblin_Green`)<br>`$01` Pig Moblin (Blue Elite Captain) (`!Sub_PigMoblin_Blue`) |
 | `$A0` (160) | Deku Scrub (Withering) / Deku Butler / Deku Princess (+6 more) | `subtype` | `$00` Deku Scrub (Withering) (`!Sub_DekuScrub_Withering`)<br>`$01` Deku Butler (`!Sub_DekuScrub_Butler`)<br>`$02` Deku Princess (`!Sub_DekuScrub_Princess`)<br>`$03` Deku King (MM Royal) (`!Sub_DekuScrub_King`)<br>`$04` Deku Butler (Village) (`!Sub_DekuScrub_VillageButler`)<br>`$05` Deku Princess (Village) (`!Sub_DekuScrub_VillagePrincess`)<br>`$06` Deku Citizen (Village) (`!Sub_DekuScrub_Citizen`)<br>`$07` Deku Merchant (Village) (`!Sub_DekuScrub_Merchant`)<br>`$08` Deku Scout (Village) (`!Sub_DekuScrub_Scout`) |
 | `$A3` (163) | Minecart / Ore Wagon (Track 19) | `subtype_parameter` | `*` Minecart / Ore Wagon (Track 19) [UW] |
@@ -181,6 +182,8 @@ Every sprite ID with multiple subtypes, Light World / Eon Abyss splits, room ove
 | `$7B` | 123 | `Sprite_KydrogNPC` | `$02` | `!Sub_KydrogNPC_GladePatrol` | `SpecialOW` | OW $80 | Kydrog Glade Patrol Stalfos | Code-spawned patrol Stalfos in Forest Glade ($80) |
 | `$86` | 134 | `Sprite_DekuBaba` | `$00` | `!Sub_DekuBaba_Enemy` | `Any` | Any | Deku Baba (Kalyxo Bush) | 6 HP; Gust Jar pullable; universal SP1 bush + SP4 head; NMI SP2 $84-$8E/$AA-$BB; 0 CGRAM writes |
 | `$86` | 134 | `Sprite_DekuStickDrop` | `$01` | `!Sub_DekuBaba_StickDrop` | `Any` | Any | Deku Stick Drop | Harmless bouncing pickup; Page-0 resident tile $1A (0 VRAM); adds +1 to $7EF395 (cap 10) |
+| `$87` | 135 | `Sprite_BladeBrother` | `$00` | `!Sub_Blade_Swift` | `LW` | OW $23 | Swiftblade | Map selects the trainer; single spin |
+| `$87` | 135 | `Sprite_BladeBrother` | `$01` | `!Sub_Blade_Wave` | `SpecialOW` | OW $A0 | Waveblade | Map selects the trainer; moving second spin |
 | `$88` | 136 | `Sprite_Manhandla` | `$00` | — | `UW` | Room $005A | Manhandla (D1 Boss) | Room $005A streams its Manhandla OBJ atlas via VBlank; place only subtype $00 |
 | `$8E` | 142 | `Sprite_SwapDiamond` | `$00` | — | `Any` | Any | Swap Diamond | Fixed Switch Hook swap target; solid and indestructible |
 | `$9C` | 156 | `Sprite_PigMoblin` | `$00` | `!Sub_PigMoblin_Green` | `Any` | Any | Pig Moblin (Green Fortress Guard) | 12 HP; half-heart bump; universal Pal 4; NMI SP3 $C0-$CE/$E0-$E6; invariant LW/UW/Eon |
@@ -392,6 +395,8 @@ Defined automatically in `Sprites/sprite_registry_ids.asm` (included at the top 
 | `!Sub_KydrogNPC_GladePatrol` | `$02` | `$7B` (`Sprite_KydrogNPC`) | Kydrog Glade Patrol Stalfos | SpecialOW / OW $80 |
 | `!Sub_DekuBaba_Enemy` | `$00` | `$86` (`Sprite_DekuBaba`) | Deku Baba (Kalyxo Bush) | Any |
 | `!Sub_DekuBaba_StickDrop` | `$01` | `$86` (`Sprite_DekuStickDrop`) | Deku Stick Drop | Any |
+| `!Sub_Blade_Swift` | `$00` | `$87` (`Sprite_BladeBrother`) | Swiftblade | LW / OW $23 |
+| `!Sub_Blade_Wave` | `$01` | `$87` (`Sprite_BladeBrother`) | Waveblade | SpecialOW / OW $A0 |
 | `!Sub_PigMoblin_Green` | `$00` | `$9C` (`Sprite_PigMoblin`) | Pig Moblin (Green Fortress Guard) | Any |
 | `!Sub_PigMoblin_Blue` | `$01` | `$9C` (`Sprite_BlueMoblin`) | Pig Moblin (Blue Elite Captain) | Any |
 | `!Sub_DekuScrub_Withering` | `$00` | `$A0` (`Sprite_DekuScrubNPCs`) | Deku Scrub (Withering) | Any |

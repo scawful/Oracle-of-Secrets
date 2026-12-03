@@ -83,6 +83,7 @@ Sprite_TheyGhost = $4D ; Eon Abyss They / Ghost spectral ambusher (floating purs
 Sprite_MapleEvent = $EA ; World-aware Overworld Maple Event (MC Maple in LW / GBC True Colors + UFO in Eon Abyss)
 Sprite_GlaciaWitches = $2E ; Light World Koume & Kotake Glacia Estate Courtyard interception (Bank $6D; Slot 2 $A0-$A6 NMI streamer; universal LW SP3/SP4)
 Sprite_StretchMushroom = $66 ; Minish Cap Stretch-Mushroom Red/Orange 4-way (Hand-grab A+pull or Gust Jar -> 3-4 tile chasm launch; Slot 2 $80-$9F LW SP4)
+Sprite_BladeBrother = $87 ; Outdoor sword demonstration
 
 ; ---------------------------------------------------------
 ; Named Subtype Constants (SprSubtype, X)
@@ -175,6 +176,8 @@ Sprite_StretchMushroom = $66 ; Minish Cap Stretch-Mushroom Red/Orange 4-way (Han
 !Sub_KydrogNPC_GladePatrol = $02 ; $7B Kydrog Glade Patrol Stalfos [SpecialOW / OW $80]
 !Sub_DekuBaba_Enemy = $00 ; $86 Deku Baba (Kalyxo Bush)
 !Sub_DekuBaba_StickDrop = $01 ; $86 Deku Stick Drop
+!Sub_Blade_Swift = $00 ; $87 Swiftblade [LW / OW $23]
+!Sub_Blade_Wave = $01 ; $87 Waveblade [SpecialOW / OW $A0]
 !Sub_PigMoblin_Green = $00 ; $9C Pig Moblin (Green Fortress Guard)
 !Sub_PigMoblin_Blue = $01 ; $9C Pig Moblin (Blue Elite Captain)
 !Sub_DekuScrub_Withering = $00 ; $A0 Deku Scrub (Withering)

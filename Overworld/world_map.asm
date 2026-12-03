@@ -404,6 +404,9 @@ FixMaskPaletteOnExit:
     ; sheets; clear the loaded flag so a Korok reloads them (korok.asm).
     PHP : SEP #$20 : PHA
     LDA.b #$00 : STA.l $7E0AA5
+    if !DISABLE_SPRITES == 0
+      STA.l Blade_Pending : STA.l Blade_Resident : STA.l Blade_Cursor
+    endif
     PLA : PLP
   JSL Palette_ArmorAndGloves
   LDA.l $7EC229

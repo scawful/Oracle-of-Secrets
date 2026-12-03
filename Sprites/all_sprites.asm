@@ -573,6 +573,7 @@ incsrc "Sprites/Objects/stretch_mushroom.asm"
 %log_start("puffstool", !LOG_SPRITES)
 incsrc "Sprites/Enemies/puffstool.asm"
 incsrc "Sprites/NPCs/syrup_hut.asm"
+incsrc "Sprites/NPCs/blade_brothers.asm"
 %log_end("puffstool", !LOG_SPRITES)
 
 ; Sky Islands NPCs: The Loomi ($2F, OOSG W2/3 $F7 Slot 1) & The Wind Tribe ($3E, OOSG W2/3 $F8 Slot 2).
