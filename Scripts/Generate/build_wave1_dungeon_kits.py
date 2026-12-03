@@ -1104,7 +1104,7 @@ def build_spec(spec: DungeonSpec, rom: bytes, md01: Image.Image, mdhc: Image.Ima
     trim = [[4] * 8 for _ in range(8)]
     if spec.kit_id == "d2_tail_palace":
         trim = mck.load_rom_sheet_3bpp(rom, spec.slot_sources[5])[0x33]
-    trim_word = alloc.alloc_tile(trim, 5, "wall", (1, 3, 2), tile_type=0x01)
+    trim_word = alloc.alloc_tile(trim, 5, "wall", (1, 3, 2), tile_type=0x00)
     words_classes["034"] = [trim_word]
     words_classes["071"] = [trim_word]
 

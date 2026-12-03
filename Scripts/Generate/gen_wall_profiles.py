@@ -1056,6 +1056,18 @@ def render() -> str:
         if eff_cmap:
             cls = {o: [(w & ~0x3FF) | eff_cmap.get(w & 0x3FF, w & 0x3FF) for w in vals]
                    for o, vals in cls.items()}
+        if kit:
+            collision_kit = kit.get("_shared_kit") or kit
+            for obj in CARPET_TRIM:
+                for word in cls.get(obj, ()):
+                    char = word & 0x3FF
+                    # $173 is the native carpet edge; remapped glyphs need an explicit floor type.
+                    attr = collision_kit["_types"].get(char, 0 if char == 0x173 else None)
+                    if attr != 0:
+                        raise SystemExit(
+                            f"{p['name']}: carpet trim object ${obj:03X} uses CHR ${char:03X} "
+                            f"with tile type {attr!r}; carpet edges must be walkable ($00)"
+                        )
         words_by_profile.append((p, doc, cls, kit))
 
     out: list[str] = []
