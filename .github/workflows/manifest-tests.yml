@@ -68,6 +68,9 @@ jobs:
           -p 'test_*.py'
           -v
 
+      - name: Run review-board publication and evidence tests
+        run: python3 -m unittest discover -s Scripts/Review/tests -v
+
       - name: Run offline fixture control tests (no emulator)
         run: >-
           python3 -m unittest discover

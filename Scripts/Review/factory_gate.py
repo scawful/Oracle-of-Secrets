@@ -262,6 +262,55 @@ def inspect_playtest_lineage(
     return errors, warnings, info
 
 
+def has_progression_claims(board: dict[str, Any]) -> bool:
+    playtest = board.get("playtest")
+    return isinstance(playtest, dict) and "progression_claims" in playtest
+
+
+def inspect_progression_claims(
+    board: dict[str, Any],
+    lineage: dict[str, Any],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Re-evaluate each declared check against the playable ROM and pinned replay bytes."""
+    if not has_progression_claims(board):
+        return [], []
+    claims = board["playtest"]["progression_claims"]
+    if not isinstance(claims, list) or not claims:
+        return ["progression_claims unverified: expected a nonempty list of checks"], []
+    if lineage.get("rom_sha256_match") is not True:
+        return ["progression_claims unverified: playtest ROM bytes must match playtest.rom_sha256"], []
+
+    # Import the gameplay verifier only for boards making a progression claim.
+    qa_dir = str(Path(__file__).resolve().parents[1] / "QA")
+    if qa_dir not in sys.path:
+        sys.path.insert(0, qa_dir)
+    from d4_route_regression import evaluate
+
+    errors = []
+    results = []
+    for index, claim in enumerate(claims):
+        check_id = claim.get("check_id") if isinstance(claim, dict) else None
+        try:
+            if not isinstance(check_id, str) or not check_id:
+                raise ValueError("missing check_id")
+            receipt_path = claim.get("receipt")
+            if not isinstance(receipt_path, str) or not Path(receipt_path).is_absolute():
+                raise ValueError("expected an absolute replay receipt path")
+            receipt_bytes = Path(receipt_path).read_bytes()
+            if hashlib.sha256(receipt_bytes).hexdigest() != claim.get("receipt_sha256"):
+                raise ValueError("replay receipt bytes differ from receipt_sha256")
+            receipt = json.loads(receipt_bytes)
+            if not isinstance(receipt, dict):
+                raise ValueError("expected a replay receipt object")
+            verdict = evaluate(check_id, lineage["actual_rom_sha256"], receipt)
+        except (OSError, ValueError) as exc:
+            verdict = {"status": "unverified", "reason": str(exc)}
+        results.append({"check_id": check_id, **verdict})
+        if verdict["status"] != "passed":
+            errors.append(f"progression_claims[{index}] {check_id}: {verdict['status']}: {verdict['reason']}")
+    return errors, results
+
+
 def _sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as handle:
@@ -755,6 +804,10 @@ def evaluate_board(
     errors.extend(pt_errors)
     warnings.extend(pt_warnings)
     checks["playtest_lineage"] = pt_lineage
+
+    if has_progression_claims(board):
+        claim_errors, checks["progression_claims"] = inspect_progression_claims(board, pt_lineage)
+        errors.extend(claim_errors)
 
     # Prose, formatting & readability gate
     prose_errors, prose_warnings, prose_metrics = lint_prose_and_format(
