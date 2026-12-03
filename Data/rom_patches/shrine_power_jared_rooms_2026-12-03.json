@@ -1,0 +1,91 @@
+{
+  "base_sha1": "11f0ef0ad6f27c5ccd7292471b8698292555b8fa",
+  "task": "Restore Jared Brian’s Shrine of Power final trial and make the Lamp and Pendant reachable with the early inventory.",
+  "note": "Native editable project migration for the December 3 Glacia landing base. Apply with Scripts/Build/apply_rom_byte_patch.py. The paired Data/dungeons/custom_collision.json contains two floor overrides on the otherwise solid carpet edge. Other Shrine rooms retain their authored streams.",
+  "edits": [
+    {
+      "id": "room-object-table",
+      "pc": "0x00874C",
+      "before": "00 80 1F",
+      "after": "00 80 1F",
+      "why": "Verify the native room object pointer table."
+    },
+    {
+      "id": "shrine-room-streams",
+      "pc": "0x0F8159",
+      "before": "79 A4 A7 DC B3 A7",
+      "after": "79 A4 A7 DC B3 A7",
+      "why": "Verify the room $073 and $074 object stream owners."
+    },
+    {
+      "id": "door-table",
+      "pc": "0x00B6CC",
+      "before": "C0 83 1F",
+      "after": "C0 83 1F",
+      "why": "Verify the native room door pointer table."
+    },
+    {
+      "id": "native-sprite-table",
+      "pc": "0x04C298",
+      "before": "B2 D2",
+      "after": "B2 D2",
+      "why": "Verify the native room sprite pointer table."
+    },
+    {
+      "id": "trial-sprite-pointer",
+      "pc": "0x04D398",
+      "before": "E1 DC",
+      "after": "E1 DC",
+      "why": "Verify the room $073 sprite stream owner."
+    },
+    {
+      "id": "trial-enemies",
+      "pc": "0x04DCE1",
+      "before": "00 1B E7 0B 16 16 5D 07 07 9C 08 17 9C 0D 0A 1D FF",
+      "after": "00 1B E7 0B 16 16 5D 07 07 9C 0D 0A 1D 08 F7 18 FF",
+      "why": "Restore the four-Stalfos ambush controller. Keep the collapsing bridge controller and the other enemies."
+    },
+    {
+      "id": "trial-carpet",
+      "pc": "0x13A479",
+      "before": "B0 0C 38 A3 C4 B1 4C 34 B0 25 33",
+      "after": "B0 0C 38 A3 C4 B0 29 33 B0 25 33",
+      "why": "Restore the second original carpet strip under the Pendant chest."
+    },
+    {
+      "id": "trial-and-lamp-doors",
+      "pc": "0x0F8519",
+      "before": "C7 A6 A7 A8 B6 A7",
+      "after": "C7 A6 A7 B1 B6 A7",
+      "why": "Keep the trial door pointer and move the Lamp-room door pointer with the insertion in its object stream."
+    },
+    {
+      "id": "trial-shutter",
+      "pc": "0x13A6C7",
+      "before": "81 1E 80 00 FF FF",
+      "after": "81 1E 80 38 FF FF",
+      "why": "Restore the top-sided shutter for the Stalfos trial."
+    },
+    {
+      "id": "lamp-stones",
+      "pc": "0x13B69C",
+      "before": "8C 44 71 7D 46 F9 FF FF FF FF F0 FF 71 00 FF FF DC BC 5C DC BC FF FF FF FF",
+      "after": "7D 46 F9 35 47 C4 35 86 C4 AD 47 C4 AD 86 C4 FF FF FF FF F0 FF 71 00 FF FF",
+      "why": "Open the east edge of the Glove chest and extend four existing torch approaches with stone."
+    },
+    {
+      "id": "trial-collision-pointer",
+      "pc": "0x1281E9",
+      "before": "00 00 00",
+      "after": "0D E4 25",
+      "why": "Load the room-local walkable carpet edge."
+    },
+    {
+      "id": "trial-carpet-footing",
+      "pc": "0x12E40D",
+      "before": "00 00 00 00 00 00 00 00 00 00",
+      "after": "F0 F0 6F 03 00 70 03 00 FF FF",
+      "why": "Explicit floor at (47,13) and (48,13) opens a Link-width approach through the original carpet trim."
+    }
+  ]
+}
