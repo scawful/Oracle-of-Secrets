@@ -80,12 +80,26 @@ class TestToadstool4bppActors(unittest.TestCase):
         # Gameplay state machine preserved
         for label in ("Puffstool_Walking:", "Puffstool_Stunned:", "Puffstool_Spores:", "Puffstool_SpawnSpores:"):
             self.assertIn(label, src)
-        # The high half is available only to Syrup on the outdoor hut screen.
-        self.assertIn("CMP.b #$88 : BCS .abort_near", src)
+        # $80-$87 upload resident tiles. Only $90-$93 may request a stirring pose.
+        self.assertIn(
+            "LDA.l Puffstool_VramState\n"
+            "  BPL .idle_near\n"
+            "  CMP.b #$88 : BCC +\n"
+            "  CMP.b #$90 : BCC .abort_near\n"
+            "  CMP.b #$94 : BCS .abort_near\n+",
+            src,
+        )
+        self.assertIn(
+            "CMP.b #$90 : BCC .check_budget\n  JML Syrup_UploadStir|$800000", src
+        )
+        # Ordinary areas finish after the first four tile uploads.
         self.assertRegex(src, r"(?s)CMP\.b #\$84 : BCC \+.*?LDA\.b \$1B : BNE \.ordinary\s+LDA\.b \$8A : CMP\.b #\$22 : BNE \.ordinary")
         self.assertEqual((ROOT / "Data/graphics/syrup_hut/syrup.4bpp").stat().st_size, 1024)
         self.assertIn('incbin "Data/graphics/enemies/puffstool_4bpp.4bpp":0..$400', src)
-        self.assertIn("Puffstool_VramState : CMP.b #$01 : BEQ .vram_ready", src)
+        self.assertIn(
+            "Puffstool_VramState : CMP.b #$90 : BCS .vram_ready\n"
+            "  CMP.b #$01 : BEQ .vram_ready", src
+        )
         self.assertIn("db $39, $39, $39", src)
         # Never reference high-half Slot-3 CHR ($E0..$FF) in Puffstool OAM table
         chr_block = src.split(".chr", 1)[1].split(".properties", 1)[0]
