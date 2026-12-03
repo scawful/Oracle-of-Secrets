@@ -591,23 +591,27 @@ MinishHop_QueueOWFromTick:
 {
   PHB : PEA.w $0000 : PLB : PLB
   PHP : SEP #$30 : PHX : PHY
-  LDA.b $1B : BNE .done_fast
+  LDA.b $1B : BNE .reject_area
   LDA.b $8A
-  CMP.b #$90 : BEQ .done_fast
-  CMP.b #$AD : BEQ .done_fast
-  LDA.l MinishHop_State : BNE .done_fast
-  LDA.w MinishPortalTimer : BNE .done_fast
+  CMP.b #$90 : BEQ .reject_area
+  CMP.b #$AD : BEQ .reject_area
+  LDA.l MinishHop_State : BNE .reject_area
+  LDA.w MinishPortalTimer : BEQ .sample
+  .reject_area
+  BRL .done_fast
+  .sample
 
   REP #$30
   LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
   LDA.b $06 : PHA : LDA.b $08 : PHA : LDA.b $0A : PHA
 
 if defined("SPECIAL_OVERWORLD_SHRINE_BEACH")
-  ; $07:DC47 dispatched a real $64 sample. Outdoor $00 is pixel Y and $02
-  ; is Tile8 X. The leading sample can be beyond the current feet box.
+  ; Outdoor $00 is pixel Y and $02 is Tile8 X. Recheck the one contact
+  ; pixel because item-action callers also use the tile dispatcher.
   LDA.b $8A : AND.w #$00FF : CMP.w #$0091 : BNE .scan_body
   LDA.b $02 : ASL #3 : STA.b $08
   LDA.b $00 : STA.b $0A
+  JSR MinishHop_ReadOWPixel : CMP.w #$0064 : BNE .pop_done
   BRA .found
   .scan_body
 endif
