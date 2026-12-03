@@ -152,10 +152,18 @@ def check_overworld_binding(descriptor, cfg):
         if path.stat().st_size != transfer["byte_count"] or (expected and actual != expected):
             raise ValueError(f"Preview transfer differs from manifest: {path}")
     for family in ("main_palette", "aux_palette", "anim_palette", "palette_set"):
-        for field in ("pc", "count", "abi"):
-            key = f"overworld_{family}_extension_{field}"
-            if int(cfg.get("rom_addresses", key), 0) <= 0:
-                raise ValueError(f"Invalid project palette binding {key}")
+        keys = [f"overworld_{family}_extension_{field}" for field in ("pc", "count", "abi")]
+        # Historical projects bind the three palette tables and use legacy set selectors.
+        # Once any set field is declared its complete ABI is required.
+        if family == "palette_set" and not any(cfg.has_option("rom_addresses", k) for k in keys):
+            continue
+        pc, count, abi = (int(cfg.get("rom_addresses", k), 0) for k in keys)
+        if pc <= 0 or count <= 0 or abi != 1:
+            raise ValueError(f"Invalid project palette binding for {family}: PC, count and ABI 1 required")
+        if family == "palette_set":
+            # Yaze ABI 1 extends selectors $1F..$7F with four bytes per set in one LoROM bank.
+            if count > 0x80 - 0x1F or not 0x200000 <= pc < 0x3F0000 or (pc & 0x7FFF) + 4 * count > 0x8000:
+                raise ValueError("Invalid project palette-set extension bounds")
 
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
@@ -235,6 +243,8 @@ def main():
                           "version": subprocess.check_output([str(binary), "--version"], text=True).split("Version ")[-1].splitlines()[0],
                           "rom": str(args.rom.resolve()), "rom_sha1": digest(args.rom, "sha1"),
                           "project": str(descriptor), "project_sha256": digest(descriptor),
+                          "palette_set_extension_declared": cfg.has_option(
+                              "rom_addresses", "overworld_palette_set_extension_pc"),
                           "render_inputs_sha256": resources_hash,
                           "dungeon_inputs_sha256": dungeon_input_digest(descriptor, cfg),
                           "code_folder": str((descriptor.parent / cfg.get("files", "code_folder")).resolve())}
