@@ -234,12 +234,26 @@ def import_asset(
     from_png: Path | None = None,
     from_yaze_4bpp: Path | None = None,
     palette_override: Path | None = None,
+    palette_key: str | None = None,
+    palette_words: str | None = None,
+    expected_palette_words: str | None = None,
     root: Path = ROOT,
 ) -> dict[str, Any]:
     """Import an edited PNG, Yaze 4BPP .bin, or editable .pal; validate guardrails & sync siblings."""
     if from_png is not None and from_yaze_4bpp is not None:
         raise ValueError("Specify at most one of from_png or from_yaze_4bpp.")
 
+    if entry.get("wall_kit"):
+        import wall_kit_edit
+        if palette_override:
+            raise ValueError("Use a named palette and its previously displayed colors for a wall kit")
+        changed = wall_kit_edit.apply_edit(
+            root, entry["id"], png=from_png, binary=from_yaze_4bpp,
+            palette_key=palette_key, colors=palette_words, expected=expected_palette_words)
+        return {"id": entry["id"], "compiled_bytes": entry["tile_layout"]["compiled_bytes"],
+                "detail": f"synced {changed} source and build files"}
+    if any(v is not None for v in (palette_key, palette_words, expected_palette_words)):
+        raise ValueError("This asset has no runtime wall-kit palette binding")
     layout = entry["tile_layout"]
     editable_pal = bool(entry.get("palette_spec", {}).get("editable_palette"))
     if from_png is None and from_yaze_4bpp is None and not (palette_override is not None or editable_pal):
@@ -487,6 +501,12 @@ def check_asset(entry: dict[str, Any], *, root: Path = ROOT) -> tuple[bool, str]
         if sec_path.read_bytes() != expected_sec:
             return False, f"{aid}: {sec_path.name} companion palette mismatch"
 
+    if entry.get("wall_kit"):
+        import wall_kit_edit
+        try:
+            wall_kit_edit.verify_binding(entry, bin_grid, root)
+        except (OSError, KeyError, ValueError, StopIteration) as exc:
+            return False, f"{aid}: runtime binding mismatch: {exc}"
     pages = sheet_h // kit.YAZE_PAGE_HEIGHT
     return True, (
         f"{aid}: {len(raw_4bpp)} B compiled 4BPP <-> {len(actual_bin)} B Yaze 4BPP "
@@ -760,6 +780,9 @@ def main(argv: list[str] | None = None) -> int:
         help="Import from an edited Yaze 4BPP .bin (omit PATH to use the asset's canonical yaze_4bpp_bin)",
     )
     ap.add_argument("--palette", type=Path, default=None, help="Optional palette file override (editable-palette assets like korl)")
+    ap.add_argument("--palette-key", help="Wall kit palette to update")
+    ap.add_argument("--palette-words", help="16 comma-separated BGR555 words")
+    ap.add_argument("--expected-palette-words", help="Previously displayed BGR555 words")
     ap.add_argument("--preview", nargs=2, metavar=("ID", "OUT_PNG"), default=None, help="Render zoomed true-palette preview PNG")
     ap.add_argument("--scale", type=int, default=4, help="Integer zoom factor for --preview (default: 4)")
     ap.add_argument("--check", action="store_true", help="Verify 100%% bit-exact round-trip parity across all registered assets")
@@ -767,7 +790,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     root = args.root.resolve()
-    manifest = load_manifest(args.manifest)
+    manifest_path = args.manifest if args.manifest != DEFAULT_MANIFEST else root / "Data/graphics/yaze_editable_manifest.json"
+    manifest = load_manifest(manifest_path)
 
     did_action = False
 
@@ -844,11 +868,15 @@ def main(argv: list[str] | None = None) -> int:
                 from_png=png_src,
                 from_yaze_4bpp=bin_src,
                 palette_override=args.palette,
+                palette_key=args.palette_key, palette_words=args.palette_words,
+                expected_palette_words=args.expected_palette_words,
                 root=root,
             )
         except Exception as exc:
             print(f"ERROR: import failed for '{entry['id']}': {exc}", file=sys.stderr)
             return 1
+        if entry.get("wall_kit"):
+            manifest = load_manifest(manifest_path)
         print(f"[ok] Imported {res['id']}: wrote {res['compiled_bytes']} B compiled 4BPP ({res['detail']})")
         did_action = True
 

@@ -99,7 +99,7 @@ CANONICAL_ASM_OWNED_SPANS: tuple[tuple[int, int, str, str], ...] = (
     (0x2E8000, 0x2EA000, "Core/Generated/dungeon_bg_sheets/bg_sheet_overrides.asm", "Bank $5D Dungeon BG sheets ($5D8000-$5D9FFF)"),
     (0x2EFC00, 0x2EFD80, "Core/gfx_sheet_table.asm", "Bank $5D OOSG v1 per-world $DF-$FE window tables ($5DFC00-$5DFD7F)"),
     (0x310000, 0x318000, "Masks/all_masks.asm", "Bank $62 Shrine of Origins ($628000-$62BFFF) & ship_c3_somaria_chest ($62C000+)"),
-    (0x318000, 0x320000, "Dungeons/Data/kits/kits.asm", "Bank $63 WallSel kit streams ($638000-$63BFFF) & WallSel_Data ($63C000-$63FFFF)"),
+    (0x318000, 0x320000, "Dungeons/Data/kits/kits.asm", "Bank $63 WallSel kit streams, S3 DFR1 and WallSel_Data ($63BE00-$63FFFF)"),
     (0x344000, 0x347000, "Dungeons/Data/wall_profiles/wall_profiles.asm", "Bank $68 WallSel_SlotSrc + WallSel_SlotLen ($68C000-$68EFFF)"),
     (0x368000, 0x36CB00, "Overworld/colorsub_lut.asm", "Bank $6D ColorSub Split-Channel (BG10+R5) LUT ($ED8000-$EDCAFF; $6DCB00-$6DFFFF, $6E-$7D, $69C000-$69FFFF, $6CC000-$6CFFFF reclaimed free)"),
 )
