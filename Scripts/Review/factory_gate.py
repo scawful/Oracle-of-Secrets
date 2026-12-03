@@ -320,7 +320,11 @@ def inspect_progression_claims(
         if verdict["status"] != "passed":
             errors.append(f"progression_claims[{index}] {check_id}: {verdict['status']}: {verdict['reason']}")
     if "progression_contract" in playtest:
-        intent = load_d4_intent()
+        try:
+            intent = load_d4_intent()
+        except (OSError, ValueError) as exc:
+            errors.append(f"progression_contract unverified: {exc}")
+            return errors, results
         if playtest["progression_contract"] != intent["id"]:
             errors.append("progression_contract unverified: unknown progression contract")
         else:
