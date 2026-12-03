@@ -61,7 +61,8 @@ Syrup_Entry:
 }
 Syrup_OffsetsX: dw -7,9,-7,9,-7,9
 Syrup_OffsetsY: dw -34,-34,-18,-18,-2,-2
-Syrup_Characters: db $E0,$23,$E2,$23,$E4,$2B,$E6,$2D,$E8,$2D,$EA,$2D
+; The cauldron uses OBJ4 copper and brown. OBJ6 high changes with the woods palette.
+Syrup_Characters: db $E0,$23,$E2,$23,$E4,$2B,$E6,$2D,$E8,$29,$EA,$29
 
 ; Full room-entry graphics load has already calculated collision from the
 ; original tilemap. Write only PPU graphics during the enclosing force blank.
