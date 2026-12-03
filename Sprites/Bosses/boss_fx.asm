@@ -792,10 +792,22 @@ D8Fx_PopSparkY     = $7FA1B9 ; 2B: popped puff world Y
 D8Fx_HitSparkTmr   = $7FA1BB ; 1B: 12 -> 0 sword/orb impact starburst timer
 D8Fx_HitSparkX     = $7FA1BC ; 2B: impact world X
 D8Fx_HitSparkY     = $7FA1BE ; 2B: impact world Y
-D8Fx_WramEnd       = $7FA1C0
+D8Fx_TinkKind      = $7FA1C0 ; 1B: 0=metal/ward clink, 1=armored cloud bounce
+D8Fx_BreakTmr      = $7FA1C1 ; 1B: 16 -> 0 radial shield-break shatter timer
+D8Fx_BreakX        = $7FA1C2 ; 2B: shield-break world X
+D8Fx_BreakY        = $7FA1C4 ; 2B: shield-break world Y
+D8Fx_BehindCache   = $7FA1C6 ; 1B: cached per-frame Manta_BehindId result (shared with Bank $2E)
+D8Fx_RegBPuffCnt   = $7FA1C7 ; 1B: 0..10 queued Region-B puffs overlapping Link this frame
+D8Fx_RegBPuffX     = $7FA1C8 ; 10B: queued OAM X low bytes
+D8Fx_RegBPuffY     = $7FA1D2 ; 10B: queued OAM Y bytes
+D8Fx_RegBPuffT     = $7FA1DC ; 10B: queued OAM tile bytes
+D8Fx_RegBPuffP     = $7FA1E6 ; 10B: queued OAM props bytes
+D8Fx_RegBPuffE     = $7FA1F0 ; 10B: queued OAM size/high-X ext bytes ($02/$03)
+D8Fx_WramEnd       = $7FA1FA
 assert D8Fx_WramEnd <= BossFx_WaveLastStage, "D8Fx WRAM overlapped BossFx wave/twist state"
+assert (D8Fx_WramEnd-D8Fx_GalePalState) <= $80, "D8Fx_ClearWram DEX:BPL range exceeded 128 B"
 
-; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1BF). M=8 X=8 in/out; preserves A/X/Y.
+; Clears D8Fx runtime WRAM ($7FA1B0..$7FA1F9). M=8 X=8 in/out; preserves A/X/Y.
 D8Fx_ClearWram:
 {
   PHA : PHX
@@ -928,6 +940,7 @@ D8Fx_TickCombatFx_Long:
 {
   LDA.l D8Fx_PopSparkTmr : BEQ + : DEC A : STA.l D8Fx_PopSparkTmr : +
   LDA.l D8Fx_HitSparkTmr : BEQ + : DEC A : STA.l D8Fx_HitSparkTmr : +
+  LDA.l D8Fx_BreakTmr    : BEQ + : DEC A : STA.l D8Fx_BreakTmr    : +
   ; Decay dead Gale's killing-blow Manta_Flash+1 (22 -> 0) since Manta_TickOne skips !MState_Dead.
   LDA.l Manta_State+1 : CMP.b #!MState_Dead : BNE .chk_gd
     LDA.l Manta_Flash+1 : BEQ .chk_gd : DEC A : STA.l Manta_Flash+1
@@ -1035,13 +1048,16 @@ D8Fx_EmitCorner:
   JMP D8Fx_EmitWorld8
 }
 
-; Loads Manta_X[Y]/Manta_Y[Y] into $00/$02 under DBR=$7E. M=8 X=8 in/out; preserves Y.
+; Loads Manta_X[Y] and face-anchored Y (Manta_Y - 22 Mother, -10 Gale) into $00/$02
+; under DBR=$7E. M=8 X=8 in/out; preserves Y.
 D8Fx_LoadMantaXY:
 {
   TYA : ASL A : TAX
   REP #$20
   LDA.w Manta_X&$FFFF, X : STA.b $00
-  LDA.w Manta_Y&$FFFF, X : STA.b $02
+  LDA.w Manta_Y&$FFFF, X : SEC : SBC.w #10
+  CPX.b #$00 : BNE + : SEC : SBC.w #12 : +
+  STA.b $02
   SEP #$20
   RTS
 }
@@ -1057,7 +1073,12 @@ D8Fx_DrawTargetSignifiers_Long:
   LDA.l Manta_Withdraw : CMP.b #$01 : BEQ .run
   LDA.l Manta_State+0 : CMP.b #!MState_Staggered : BEQ .run
   LDA.l Manta_State+1 : CMP.b #!MState_Staggered : BEQ .run
+  .chk_bare
+  LDA.l Manta_PuffMask+0 : BEQ .bare_only
+  LDA.l Manta_PuffMask+1 : BEQ .bare_only
     RTL
+  .bare_only
+  JML D8Fx_DrawBareSignifiers_Bank7A_Long|$800000
   .run
   PHB : PHX : PHY
   LDA.b #$7E : PHA : PLB
@@ -1091,12 +1112,12 @@ D8Fx_DrawTargetSignifiers_Long:
     LDA.w Manta_ShieldTgt&$FFFF : CMP.b $0F : BNE .next
     .do_lock
     JSR D8Fx_LoadMantaXY
-    LDA.b #!MProp_Solar
+    LDX.b #!MProp_Solar
     CPY.b #$01 : BEQ .have_lp
       LDA.b $1A : AND.b #$04 : BEQ .have_lp
-      LDA.b #!MProp_Strike
+      LDX.b #!MProp_Strike
     .have_lp
-    STA.b $0F
+    STX.b $0F
     LDA.w Manta_ShieldChg&$FFFF : BEQ .ring_pulse
     TYA : CMP.w Manta_ShieldTgt&$FFFF : BEQ .emit_ring
     .ring_pulse
@@ -1120,16 +1141,16 @@ D8Fx_DrawTargetSignifiers_Long:
     BRL .loop
   .done
   PLY : PLX : PLB
-  RTL
+  BRL .chk_bare
 }
 
 ; Combat impact, Gale multi-beat death & banking-to-Pad warning OAM FX (Region A, prio 2).
-; M=8 X=8; preserves X/Y/DBR. Zero-push fast exit when no active FX/warning timers are armed.
+; M=8 X=8; preserves X/Y/DBR. Delegates Tink / ShieldBreak / R6 cues to Bank $7A only when active.
 D8Fx_DrawCombatFx_Long:
 {
   LDA.l D8Fx_GaleDeathTmr : ORA.l D8Fx_PopSparkTmr : ORA.l D8Fx_HitSparkTmr
-  ORA.l Manta_TinkTmr : ORA.l !D8R5_BankSlide : BNE .run
-    RTL
+  ORA.l !D8R5_BankSlide : BNE .run
+    BRL .chk_r6
   .run
   PHB : PHX : PHY
   LDA.b #$7E : PHA : PLB
@@ -1174,7 +1195,7 @@ D8Fx_DrawCombatFx_Long:
 
   .chk_hit
   ; 3. Sword / orb impact starburst (12 -> 0)
-  LDA.l D8Fx_HitSparkTmr : BEQ .chk_tink
+  LDA.l D8Fx_HitSparkTmr : BEQ .chk_bank
     STA.b $0E
     REP #$20
     LDA.l D8Fx_HitSparkX : STA.b $00 : LDA.l D8Fx_HitSparkY : STA.b $02
@@ -1184,21 +1205,6 @@ D8Fx_DrawCombatFx_Long:
     EOR.b #$FF : INC A : STA.b $0B
     LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
     JSR D8Fx_EmitPair8
-
-  .chk_tink
-  ; 4. Upgraded guarded/armored deflect clink ring + spark (Manta_TinkTmr > 10)
-  LDA.w Manta_TinkTmr&$FFFF : CMP.b #11 : BCC .chk_bank
-    STA.b $0E
-    REP #$20
-    LDA.w Manta_TinkX&$FFFF : STA.b $00 : LDA.w Manta_TinkY&$FFFF : STA.b $02
-    SEP #$20
-    STZ.b $0A : STZ.b $0B
-    LDA.b #!MTile_StrikeRing : STA.b $08 : LDA.b #!MProp_Strike : STA.b $0C
-    JSR D8Fx_EmitWorld16
-    LDA.b #21 : SEC : SBC.b $0E : ASL A : STA.b $0A
-    EOR.b #$FF : INC A : STA.b $0B
-    LDA.b #!MTile_ShieldSpark : STA.b $08 : LDA.b #!MProp_Solar : STA.b $0C
-    JSR D8Fx_EmitWorld8
 
   .chk_bank
   ; 5. Banking / HIGH-Surge Jump-to-Pad Warning Cue (!D8R5_BankSlide != 0):
@@ -1247,7 +1253,22 @@ D8Fx_DrawCombatFx_Long:
   SEP #$20
   .done
   PLY : PLX : PLB
-  RTL
+  .chk_r6
+  LDA.l D8Fx_BreakTmr : BNE .go_r6
+  LDA.l Manta_TinkTmr : CMP.b #11 : BCS .go_r6
+  LDA.l Manta_MPat : CMP.b #$02 : BNE + ; !MPat_Tell (defined later in d8_boss_ground.asm:122)
+    LDA.l Manta_RideState : CMP.b #$01 : BEQ .go_r6
+    .ret_r6
+    RTL
+  +
+  BCS .ret_r6
+  LDA.l Manta_Stance : BNE +
+    LDA.l Manta_PuffMask+0 : ORA.l Manta_HP+1 : BNE .ret_r6
+    LDA.l Manta_Phase2 : BEQ .ret_r6
+  +
+  LDA.l Manta_RideState : CMP.b #$03 : BEQ .ret_r6
+  .go_r6
+  JML D8Fx_DrawR6CombatFx_Bank7A_Long|$800000
 }
 
 ; Mother Finale multi-beat cascading explosions & dissipation (Region A, prio 2).
