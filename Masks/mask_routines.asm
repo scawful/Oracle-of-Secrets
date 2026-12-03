@@ -2163,6 +2163,14 @@ MinishPortal_Maintain:
     JSR MinishPortal_StopMotion
     RTL
   .sample
+if defined("SPECIAL_OVERWORLD_SHRINE_BEACH")
+  ; The beach pot has a walkable rim. Its native $64 collision starts the
+  ; hop; free walking never needs a directional search for a nearby portal.
+  LDA.b $1B : BNE .check_actions
+  LDA.b $8A : CMP.b #$91 : BNE .check_actions
+  LDA.w MinishPortalTimer : BEQ .exit
+  .check_actions
+endif
   JSR MinishPortal_CanAct : BCC .exit
   LDA.w MinishPortalTimer : BPL .try_pre_probe
   ; An older save state can contain the former $FF latch. Keep it latched.

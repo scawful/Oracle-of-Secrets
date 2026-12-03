@@ -602,6 +602,15 @@ MinishHop_QueueOWFromTick:
   LDA.b $00 : PHA : LDA.b $02 : PHA : LDA.b $04 : PHA
   LDA.b $06 : PHA : LDA.b $08 : PHA : LDA.b $0A : PHA
 
+if defined("SPECIAL_OVERWORLD_SHRINE_BEACH")
+  ; $07:DC47 dispatched a real $64 sample. Outdoor $00 is pixel Y and $02
+  ; is Tile8 X. The leading sample can be beyond the current feet box.
+  LDA.b $8A : AND.w #$00FF : CMP.w #$0091 : BNE .scan_body
+  LDA.b $02 : ASL #3 : STA.b $08
+  LDA.b $00 : STA.b $0A
+  BRA .found
+  .scan_body
+endif
   ; Check body center first, then 4 corners of feet box [X..X+15, Y+8..Y+23]
   LDX.w #$0000
   .scan
@@ -654,41 +663,6 @@ endif
   RTS
 }
 
-; The far strip only asks whether its live pixel has material $64. For the
-; standalone beach with static materials, rule out impossible Tile16 IDs
-; before running the full collision query. The bitset comes from the same
-; saved definitions as gameplay; a possible hit still uses the exact pixel.
-if defined("MINISH_BEACH_FAR_PORTAL_TABLE")
-MinishHop_ReadFarOWPixel:
-{
-  ; The two callers are in ProbeOW with DBR/DP zero, M16/X16 and outdoors.
-  LDA.b $8A : CMP.w #$0091 : BNE .full
-  LDA.l (!LYRA_CURRENT_TABLE_parent+$91)|$800000 : AND.w #$00FF : CMP.w #$0091 : BNE .full
-  LDA.l (!LYRA_CURRENT_TABLE_area_size+$91)|$800000 : AND.w #$00FF : BNE .full
-  PHP : SEP #$20 : PLA : BIT.b #$08 : REP #$20 : BNE .full
-  PHX
-  LDA.b $0A : AND.w #$FFF8 : SEC : SBC.w $0708 : AND.w $070A : ASL #3 : PHA
-  LDA.b $08 : LSR #3 : SEC : SBC.w $070C : AND.w $070E : ORA $01,S : TAX : PLA
-  CPX.w #$2000 : BCS .restore_full
-  LDA.l $7E2000, X : CMP.w #$1000 : BCS .restore_full
-  PHA : AND.w #$0007 : TAX
-  LDA.l .mask|$800000, X : AND.w #$00FF : PHA
-  LDA $03,S : LSR #3 : TAX
-  LDA.l MinishHop_FarPortalTiles91|$800000, X : AND $01,S : TAX : PLA : PLA
-  CPX.w #$0000 : BNE .restore_full
-  PLX : LDA.w #$0000 : RTS
-.restore_full:
-  PLX
-.full:
-  JMP MinishHop_ReadOWPixel
-.mask:
-  db $01,$02,$04,$08,$10,$20,$40,$80
-
-}
-else
-MinishHop_ReadFarOWPixel = MinishHop_ReadOWPixel
-endif
-
 ; Probe ahead along held D-pad on OW. M=16, X=16, DBR=$00.
 ; When both horizontal and vertical directions are held simultaneously (diagonal),
 ; alternate axes per frame via $1A bit 0 so diagonal probes match cardinal cost.
@@ -740,10 +714,10 @@ MinishHop_ProbeOW:
   .h_far
     LDA.b $04 : CLC : ADC.b $06 : STA.b $08
     LDA.b $20 : CLC : ADC.l .h_far_dy, X : STA.b $0A
-    JSR MinishHop_ReadFarOWPixel
+    JSR MinishHop_ReadOWPixel
     CMP.w #$0064 : BEQ .h_found
     LDA.b $04 : CLC : ADC.b $06 : CLC : ADC.b $06 : STA.b $08
-    JSR MinishHop_ReadFarOWPixel
+    JSR MinishHop_ReadOWPixel
     CMP.w #$0064 : BEQ .h_found
     INX #2
     CPX.w #$0006 : BNE .h_far
@@ -790,13 +764,13 @@ MinishHop_ProbeOW:
   .v_far
     LDA.b $22 : CLC : ADC.l .v_far_dx, X : STA.b $08
     LDA.b $04 : STA.b $0A
-    JSR MinishHop_ReadFarOWPixel
+    JSR MinishHop_ReadOWPixel
     CMP.w #$0064 : BEQ .v_found
     LDA.b $04 : CLC : ADC.b $06 : STA.b $0A
-    JSR MinishHop_ReadFarOWPixel
+    JSR MinishHop_ReadOWPixel
     CMP.w #$0064 : BEQ .v_found
     LDA.b $04 : CLC : ADC.b $06 : CLC : ADC.b $06 : STA.b $0A
-    JSR MinishHop_ReadFarOWPixel
+    JSR MinishHop_ReadOWPixel
     CMP.w #$0064 : BEQ .v_found
     INX #2
     CPX.w #$000A : BNE .v_far
