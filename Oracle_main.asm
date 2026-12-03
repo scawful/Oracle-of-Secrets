@@ -100,6 +100,7 @@ namespace Oracle
   if !DISABLE_SPRITES == 0
     %log_section("Sprites", !LOG_SPRITES)
     incsrc "Sprites/all_sprites.asm"
+    incsrc "Sprites/Bosses/tail_gallery.asm"
     incsrc "Sprites/NPCs/abyss_gbc_npcs.asm"
   else
     print "*** SPRITES DISABLED ***"

@@ -1,0 +1,48 @@
+{
+  "task": "Tail Palace room $5E. Replace the two knights with the Four Swords Moldorm and award the existing Small Key chest on the third cut.",
+  "note": "Apply to the editable with Scripts/Build/apply_rom_byte_patch.py before Build Project. Unconverted rooms keep their two original knights.",
+  "edits": [
+    {
+      "id": "sprite-pointer-table",
+      "pc": "0x4c298",
+      "before": "B2 D2",
+      "after": "B2 D2"
+    },
+    {
+      "id": "gallery-sprite-list",
+      "pc": "0x4d36e",
+      "before": "34 DB",
+      "after": "34 DB"
+    },
+    {
+      "id": "header-pointer-table",
+      "pc": "0xb5dd",
+      "before": "00 80 22",
+      "after": "00 80 22"
+    },
+    {
+      "id": "header-bank",
+      "pc": "0xb5e7",
+      "before": "22",
+      "after": "22"
+    },
+    {
+      "id": "gallery-header-pointer",
+      "pc": "0x1100bc",
+      "before": "A4 87",
+      "after": "A4 87"
+    },
+    {
+      "id": "keep-one-gallery-guardian",
+      "pc": "0x4db34",
+      "before": "00 0A 12 91 07 1B 91 FF",
+      "after": "00 0A 12 91 FF 1B 91 FF"
+    },
+    {
+      "id": "reveal-chest-on-clear",
+      "pc": "0x1107a9",
+      "before": "00 00",
+      "after": "32 00"
+    }
+  ]
+}
