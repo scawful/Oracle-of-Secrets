@@ -52,15 +52,21 @@ def progression_graph() -> dict:
     return graph
 
 
-def read_d4_pot_item(rom: bytes) -> int | None:
-    """Decode the exact upper-plane (11,36) item RevealPotItem would select."""
+D4_POT_TILES = {0x38: (11, 36), 0x46: (45, 54)}
+
+
+def read_d4_pot_item(rom: bytes, room: int = 0x38) -> int | None:
+    """Decode the exact item RevealPotItem selects for the room's surveyed pot."""
+    if room not in D4_POT_TILES:
+        return None
+    tx, ty = D4_POT_TILES[room]
     # $01:E6C1 loads the room pointer; $01:E6C7 supplies its data bank.
     if len(rom) <= 0xE6C9 or rom[0xE6C1:0xE6C5] != bytes.fromhex("bf 69 db 01"):
         return None
     if rom[0xE6C7] != 0xA9 or rom[0xE6C9] != 0:
         return None
     bank = rom[0xE6C8] & 0x7F
-    table = 0xDB69 + 2 * 0x38
+    table = 0xDB69 + 2 * room
     ptr = int.from_bytes(rom[table:table + 2], "little")
     if bank >= 0x7E or ptr < 0x8000:
         return None
@@ -69,7 +75,7 @@ def read_d4_pot_item(rom: bytes) -> int | None:
         position = int.from_bytes(rom[offset:offset + 2], "little")
         if position == 0xFFFF:
             break
-        if position & 0x7FFF == (36 * 64 + 11) * 2:
+        if position & 0x7FFF == (ty * 64 + tx) * 2:
             return rom[offset + 2]
     return None
 
@@ -82,28 +88,26 @@ def capture_d4_observer(read8) -> dict:
                   small_keys=read8(0x7EF36F), protector=read8(0x7EF302),
                   carrying=read8(0x7E0308))
     room = read8(0x7E00A0) | read8(0x7E00A1) << 8
-    if room == 0x46:
-        result.update(warden_present=False, protector_healing=False)
+    if room in D4_POT_TILES:
+        tx, ty = D4_POT_TILES[room]
+        result.update(pot_tile=[tx, ty], pot_attr=read8(0x7F2000 + ty * 64 + tx), key_at_pot=False)
+        if room == 0x46:
+            result.update(warden_present=False, protector_healing=False)
         for slot in range(16):
-            if not read8(0x7E0DD0 + slot):
+            state = read8(0x7E0DD0 + slot)
+            if not state:
                 continue
             kind = read8(0x7E0E20 + slot)
-            if kind == 0x11 and read8(0x7E0E30 + slot) == 3:
+            if room == 0x46 and kind == 0x11 and read8(0x7E0E30 + slot) == 3:
                 result["warden_present"] = True  # Includes the death poof.
-            if kind == 0xB8 and read8(0x7E0E30 + slot) == 2 and read8(0x7E0D80 + slot) == 1:
+            if room == 0x46 and kind == 0xB8 and read8(0x7E0E30 + slot) == 2 and read8(0x7E0D80 + slot) == 1:
                 # D4Zora_ProtectorMain entered Healing after consuming SongFlag 1.
                 result["protector_healing"] = True
-    if room == 0x38:
-        # The stake is a particular upper-plane pot, not a key from elsewhere in the room.
-        result["pot_attr"] = read8(0x7F2000 + 36 * 64 + 11)
-        result["key_at_pot"] = False
-        for slot in range(16):
-            if read8(0x7E0E20 + slot) == 0xE4 and read8(0x7E0DD0 + slot) == 9:
+            if kind == 0xE4 and state == 9:
                 x = read8(0x7E0D10 + slot) | (read8(0x7E0D30 + slot) << 8)
                 y = read8(0x7E0D00 + slot) | (read8(0x7E0D20 + slot) << 8)
-                if abs((x % 512) - 88) <= 16 and abs((y % 512) - 288) <= 16:
+                if abs((x % 512) - 8 * tx) <= 16 and abs((y % 512) - 8 * ty) <= 16:
                     result["key_at_pot"] = True
-                    break
     return result
 
 

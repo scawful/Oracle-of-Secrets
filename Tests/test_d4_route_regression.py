@@ -147,6 +147,38 @@ class D4RouteTests(unittest.TestCase):
         self.assertEqual(self.status("zero_key_rescue", report), "unverified")
         self.assertEqual(self.status("zero_key_rescue", surface_report()), "unverified")
 
+    def test_independent_post_warden_pot(self):
+        report = surface_report()
+        target = start_route(report, room_id=0x46, lx=360, ly=408, layer=0, link_state=0, room_flags=0x80)
+        target["d4_warden_pot_item"] = 8
+        target["initial"]["d4"].update(mask_owned=1, protector=1, warden_present=False, pot_tile=[45, 54])
+        step(target, "A", observation=dict(carrying=1, pot_attr=0, key_at_pot=True))
+        step(target, "Down", ly=432, observation=dict(carrying=0, small_keys=1, key_at_pot=False))
+        self.assertEqual(self.status("post_warden_pot", report), "passed")
+        self.assertEqual(self.status("zero_key_rescue", report), "unverified")
+        for field, value in (("warden_present", True), ("mask_owned", 0), ("protector", 0),
+                             ("pot_tile", [11, 36]), ("small_keys", 1)):
+            changed = copy.deepcopy(report)
+            changed["targets"][0]["initial"]["d4"][field] = value
+            self.assertEqual(self.status("post_warden_pot", changed), "unverified", field)
+        for field, value in (("room_flags", 0), ("lx", 88), ("layer", 1)):
+            changed = copy.deepcopy(report)
+            changed["targets"][0]["initial"][field] = value
+            self.assertEqual(self.status("post_warden_pot", changed), "unverified", field)
+        target["d4_warden_pot_item"] = 11
+        self.assertEqual(self.status("post_warden_pot", report), "unverified")
+
+    def test_earned_restore_needs_the_producer_receipt(self):
+        report = surface_report()
+        target = report["targets"][0]
+        seed = target["route"]["seed"]
+        seed.update(state_sha256="e"*64, sram_sha256=None)
+        provenance = {k: seed[k] for k in ("state_sha256", "bookmark_sha256", "rom_sha256", "provenance")}
+        target["route"]["operations"].insert(0, dict(kind="restore", after=target["initial"], **provenance))
+        self.assertEqual(self.status("pre_mask_surface", report), "unverified")
+        seed["parent_receipt_sha256"] = "d"*64
+        self.assertEqual(self.status("pre_mask_surface", report), "passed")
+
     def test_observer_and_room_item_readback(self):
         memory = {0x7e00a0: 56, 0x7ef36f: 3, 0x7e0aab: 1, 0x7ef347: 1, 0x7e02b2: 2}
         self.assertEqual(capture_d4_observer(lambda a: memory.get(a, 0))["small_keys"], 3)
@@ -157,6 +189,10 @@ class D4RouteTests(unittest.TestCase):
         rom[0x10000:0x10008] = bytes.fromhex("16 32 01 16 12 08 ff ff")
         self.assertEqual(read_d4_pot_item(rom), 8)
         self.assertIsNone(read_d4_pot_item(b""))
+        rom[0xdbf5:0xdbf7] = bytes.fromhex("10 80")
+        rom[0x10010:0x10015] = bytes.fromhex("5a 1b 08 ff ff")
+        self.assertEqual(read_d4_pot_item(rom, room=0x46), 8)
+        self.assertIsNone(read_d4_pot_item(rom, room=0x47))
 
 
 if __name__ == "__main__":

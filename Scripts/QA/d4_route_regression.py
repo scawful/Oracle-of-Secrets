@@ -96,6 +96,7 @@ def earned_operations(target, rom):
     if ops[0]["kind"] == "restore":
         restore = ops[0]
         require(restore["provenance"] == "natural" and digest(seed["state_sha256"])
+                and digest(seed.get("parent_receipt_sha256"))
                 and all(restore[k] == seed[k] for k in ("state_sha256", "bookmark_sha256", "rom_sha256"))
                 and restore["after"] == target["initial"], "restore does not match earned checkpoint")
         ops = ops[1:]
@@ -163,6 +164,9 @@ def rescue(spec, ops):
 
 def correct_kit(state, spec):
     d4 = state["d4"]
+    if spec["room"] == 0x46:
+        return (d4["mask_owned"] == spec["mask_owned"] and d4["protector"] == spec["protector"]
+                and state["room_flags"] & 0x80 != 0 and d4["warden_present"] is False)
     if d4["mask_owned"] != spec["mask_owned"] or d4["diving"] != spec["diving"]:
         return False
     if spec["mask_owned"]:
@@ -207,6 +211,9 @@ def pot_check(check_id, spec, ops):
         if check_id == "pre_mask_surface" and (before["link_state"], before["layer"]) != (4, 1):
             continue
         start = before["d4"]
+        if check_id == "post_warden_pot" and (start["small_keys"] != spec["start_small_keys"]
+                or start.get("pot_tile") != spec["pot_tile"] or before["layer"] != 0):
+            continue
         if not (0x70 <= start["pot_attr"] <= 0x7F and start["carrying"] == 0 and start["key_at_pot"] is False
                 and before["room_flags"] & 0x60 == 0):
             continue
@@ -223,7 +230,10 @@ def pot_check(check_id, spec, ops):
             if delta == 1 and lifted and d4["key_at_pot"] is False:
                 if delta != spec["small_keys_delta"]:
                     return verdict("failed", f"Observed the pot drop a Small Key and Link collect it (key delta {delta:+}).")
-                conforming = verdict("passed", "Earned Zora form dived, lifted the pot and collected its Small Key (+1).")
+                if check_id == "post_warden_pot":
+                    conforming = verdict("passed", "After the rescue Link lifted the $46 pot at (45,54) and collected its key (0 to 1).")
+                else:
+                    conforming = verdict("passed", "Earned Zora form dived, lifted the pot and collected its Small Key (+1).")
                 break
             if delta:
                 unattributed_change = True
@@ -235,7 +245,7 @@ def pot_check(check_id, spec, ops):
     require(not unattributed_change, "unattributed key change at the tested pot")
     if conforming:
         return conforming
-    raise Unverified("missing qualified approach, lift attempt, or settled outcome for the $38 pot")
+    raise Unverified(f"missing qualified approach, lift attempt, or settled outcome for the ${spec['room']:02X} pot")
 
 
 def evaluate(check_id: str, rom_sha256: str, receipt: dict) -> dict:
@@ -254,7 +264,8 @@ def evaluate(check_id: str, rom_sha256: str, receipt: dict) -> dict:
         spec = checks[check_id]
         if check_id == "zero_key_rescue":
             return rescue(spec, ops)
-        require(targets[0]["d4_pot_item"] == spec["pot_item"], "upper pot item on this cartridge is unverified")
+        pot_field = "d4_warden_pot_item" if check_id == "post_warden_pot" else "d4_pot_item"
+        require(targets[0][pot_field] == spec["pot_item"], "upper pot item on this cartridge is unverified")
         result = pot_check(check_id, spec, ops)
         if check_id == "pre_mask_w0" and rom_sha256 in DRY_CONTROLS.values() and result["status"] == "passed":
             return verdict("failed", "Another corroborated W0 approach on these same bytes collected the dry key.")

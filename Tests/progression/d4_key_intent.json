@@ -38,6 +38,16 @@
       "start_mask_owned": 0,
       "mask_owned": 1
     },
+    "post_warden_pot": {
+      "description": "After the rescue, Link can lift the Warden-room Small Key pot with zero keys and collect one. This is an independent reachability probe.",
+      "room": 70,
+      "pot_tile": [45, 54],
+      "pot_item": 8,
+      "start_small_keys": 0,
+      "mask_owned": 1,
+      "protector": 1,
+      "small_keys_delta": 1
+    },
     "earned_mask_dive": {
       "description": "Return with the earned Mask, dive to the submerged pot and collect one Small Key.",
       "room": 56,
