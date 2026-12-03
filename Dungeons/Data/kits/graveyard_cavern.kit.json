@@ -19,7 +19,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "graveyard_cavern.slot1.txt",
-   "decoded_sha256": "a6161f4a804cb728aea177cf3bfcca7841e0bfba81f602b36fba18de5456fff6"
+   "decoded_sha256": "9df7722e1981a1bb9a8fe85d82508a0873ec551117c4c8f1d2e29b0ef1edee5e"
   },
   {
    "slot": 3,
@@ -27,7 +27,7 @@
    "remap_from": "0x07",
    "copy_of": "0x07",
    "source": "graveyard_cavern.slot3.txt",
-   "decoded_sha256": "f2e2dcdaf639298d9eb3eb272b13bc5f57514772f3382abb269b0971daaa5a07"
+   "decoded_sha256": "fae8bdbd8229381003012ba420e498588a3918ed0801271c55c9b349013b0ad2"
   }
  ],
  "sync_streams": [],

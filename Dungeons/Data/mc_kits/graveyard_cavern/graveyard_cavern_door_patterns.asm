@@ -1,6 +1,6 @@
-; graveyard_cavern Minish Cap DFR1 door frames & lookup ($65AA00..$65B000).
+; graveyard_cavern Minish Cap DFR1 door frames & lookup ($65AA40..$65B000).
 pushpc
-org $65AA00
+org $65AA40
 GraveyardArt_Passage_N:
   dw $08C0, $08C1, $48C2, $08C3, $88C4, $48C0
   dw $88C5, $C8C7, $C8C8, $88C9, $88CA, $C8C5
@@ -198,5 +198,5 @@ GraveyardDoor_PatternLookup:
   dw $318A, GraveyardArt_Key_E
   dw $31A2, GraveyardArt_Shutter_E
   dw $FFFF
-assert pc() <= $65B000, "graveyard_cavern DFR1 door patterns exceeded $65AA00..$65B000"
+assert pc() <= $65B000, "graveyard_cavern DFR1 door patterns exceeded $65AA40..$65B000"
 pullpc

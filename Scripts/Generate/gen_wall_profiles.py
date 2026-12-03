@@ -150,7 +150,7 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # $63B800..$63BDFF = S3 Courage DFR1 door table (build_wave2a_kits.py).
     0x63: ((REMAP_BANK_ORG, 0x63B800),),
     0x64: ((SYNC_BANK_ORG, SYNC_BANK_END),),
-    0x65: ((0x65A000, 0x65AA00), (0x65F000, 0x660000)),  # $65AA00.. = graveyard DFR1 table
+    0x65: ((0x65A000, 0x65AA40), (0x65F000, 0x660000)),  # $65AA40.. = graveyard DFR1 table
     0x66: ((0x669C00, 0x66A700),),  # $66A700..$66BFFF = caves/LW/Jabu/Triforce DFR1 tables
     0x6F: ((0x6FD000, 0x6FF300),),  # $6FF300.. = D4 Zora DFR1 table
     # Reserved, never stream here: $64C000..$64FFFF and $67C000..$67FFFF (OOST tile16, editor-owned,

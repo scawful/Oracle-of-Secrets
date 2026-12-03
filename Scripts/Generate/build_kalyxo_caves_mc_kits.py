@@ -2,6 +2,7 @@
 """Build Wing 2 MC 4-tile kits: Kalyxo Caves ($8C-$8E, $9D-$9F) + Graveyard Cavern ($A6)."""
 from __future__ import annotations
 
+import argparse
 from collections import deque
 import hashlib
 import json
@@ -117,84 +118,13 @@ GRAVEYARD_ROW5_HI = [0x0C62, 0x14C5, 0x2148, 0x31CC, 0x4250, 0x56F5, 0x739B]
 GRAVEYARD_ROW7_DARK_HI = [0x0842, 0x1084, 0x14C6, 0x1D08, 0x214A, 0x0842, 0x0842]  # dark crypt void for $015 Ceiling (fixes green #84ad73)
 CAVE_ROW3_LO_METALLIC = [0x18C6, 0x2D6B, 0x5294, 0x77BD, 0x252F, 0x1AD5, 0x29F5]
 CAVE2_EXTERIOR_BG = {(255, 239, 114)}
-
-
-def _clean_cave2_exterior(grid: list[list[list[list[int]]]]) -> list[list[list[list[int]]]]:
-    """Strip exterior MinishCave2 grass-lip fringe (>=4 touching index 0) and 1px seam spurs."""
-    rows_n, cols_n = len(grid), len(grid[0])
-    w_px, h_px = cols_n * 8, rows_n * 8
-    buf = [[grid[y // 8][x // 8][y % 8][x % 8] for x in range(w_px)] for y in range(h_px)]
-    q = deque((y, x) for y in range(h_px) for x in range(w_px) if buf[y][x] == 0)
-    while q:
-        y, x = q.popleft()
-        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            ny, nx = y + dy, x + dx
-            if 0 <= ny < h_px and 0 <= nx < w_px and buf[ny][nx] >= 4:
-                buf[ny][nx] = 0
-                q.append((ny, nx))
-    for _ in range(4):
-        rm = [
-            (y, x)
-            for y in range(h_px)
-            for x in range(w_px)
-            if buf[y][x] != 0
-            and sum(
-                1
-                for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1))
-                if 0 <= y + dy < h_px and 0 <= x + dx < w_px and buf[y + dy][x + dx] != 0
-            )
-            <= 1
-        ]
-        if not rm:
-            break
-        for y, x in rm:
-            buf[y][x] = 0
-    # Close narrow 1-4px crevice notches along outer rock silhouette seams
-    for _ in range(4):
-        fills = []
-        for y in range(h_px):
-            for x in range(w_px):
-                if buf[y][x] != 0:
-                    continue
-                h_bridge = any(0 <= x - d and buf[y][x - d] != 0 for d in (1, 2)) and any(x + d < w_px and buf[y][x + d] != 0 for d in (1, 2))
-                v_bridge = any(0 <= y - d and buf[y - d][x] != 0 for d in (1, 2)) and any(y + d < h_px and buf[y + d][x] != 0 for d in (1, 2))
-                if h_bridge or v_bridge:
-                    fills.append((y, x))
-        if not fills:
-            break
-        for y, x in fills:
-            buf[y][x] = 1
-    # Replace any remaining exterior index-0 with dark outline/shadow (idx 1) so BG1/BG2 wall
-    # overlaps (e.g. 0x0DF 0x004/0x10D/0x063 over 0x002/0x105/0x061 and 0x0E0 outer bends) never punch (0,0,0) black holes.
-    for y in range(h_px):
-        for x in range(w_px):
-            if buf[y][x] == 0:
-                buf[y][x] = 1
-    return [[[[buf[tr * 8 + py][tc * 8 + px] for px in range(8)] for py in range(8)] for tc in range(cols_n)] for tr in range(rows_n)]
-
-
-def _shift_grid_up(grid: list[list[list[list[int]]]], dy: int = 4) -> list[list[list[list[int]]]]:
-    """Trim outer plateau padding on North MinishCave2 wall so tier-1/tier-2 boundaries sit flush."""
-    rows_n, cols_n = len(grid), len(grid[0])
-    w_px, h_px = cols_n * 8, rows_n * 8
-    buf = [[grid[y // 8][x // 8][y % 8][x % 8] for x in range(w_px)] for y in range(h_px)]
-    # Keep y=dy..27 rock face at y=0..(27-dy), and keep dark base rim y=25..31 at bottom
-    out = [[1] * w_px for _ in range(h_px)]
-    for y in range(h_px - dy):
-        out[y] = list(buf[y + dy])
-    return [[[[out[tr * 8 + py][tc * 8 + px] for px in range(8)] for py in range(8)] for tc in range(cols_n)] for tr in range(rows_n)]
-
-
-def _shift_grid_left(grid: list[list[list[list[int]]]], dx: int = 2) -> list[list[list[list[int]]]]:
-    """Trim left plateau padding on West MinishCave2 wall so tier-1/tier-2 boundaries sit flush."""
-    rows_n, cols_n = len(grid), len(grid[0])
-    w_px, h_px = cols_n * 8, rows_n * 8
-    buf = [[grid[y // 8][x // 8][y % 8][x % 8] for x in range(w_px)] for y in range(h_px)]
-    out = [[1] * w_px for _ in range(h_px)]
-    for y in range(h_px):
-        for x in range(w_px - dx):
-            out[y][x] = buf[y][x + dx]
-    return [[[[out[tr * 8 + py][tc * 8 + px] for px in range(8)] for py in range(8)] for tc in range(cols_n)] for tr in range(rows_n)]
+# Authored NW-facing floor speckle and cast shadow from the regional $009 fill.
+REGIONAL_DIAGONAL_FLOOR = [
+    [1, 1, 2, 3, 2, 3, 4, 3], [1, 2, 3, 3, 2, 3, 3, 4],
+    [2, 3, 4, 4, 3, 3, 3, 3], [4, 4, 3, 3, 3, 3, 3, 3],
+    [3, 3, 3, 3, 2, 3, 3, 3], [2, 2, 3, 4, 3, 2, 3, 3],
+    [4, 4, 3, 4, 3, 2, 3, 3], [3, 3, 3, 3, 4, 3, 3, 3],
+]
 
 
 def _crop_ex24_sculpted(
@@ -251,17 +181,28 @@ def _crop_cave2(
     hflip: bool = False,
     vflip: bool = False,
 ) -> list[list[list[list[int]]]]:
-    """Crop MinishCave2 patch with exterior plateau flood-mask, grass-fringe cleanup, and flush edge shift."""
-    # Always clean in canonical unflipped orientation, shift flush if straight N/W wall, then flip cleanly!
-    raw = imc.crop_patch_grid(
+    """Keep the donor face at native size and back its exterior lip with opaque stone."""
+    cleaned = imc.crop_patch_grid(
         cave2, x, y, cols, rows, ramp,
         transparent_colors=CAVE2_EXTERIOR_BG, flood_exterior=True, exterior_tol=18,
     )
-    cleaned = _clean_cave2_exterior(raw)
-    if (x, y, cols, rows) == (288, 64, 2, 4):
-        cleaned = _shift_grid_up(cleaned, 4)
-    elif (x, y, cols, rows) == (192, 64, 4, 2):
-        cleaned = _shift_grid_left(cleaned, 2)
+    # The donor's yellow plateau and its connected grass fringe fall outside the rock.
+    # Use an intact 16x8 strip from the same rock face to back that silhouette where
+    # dungeon BG layers overlap. Leave the textured foot and side in donor coordinates.
+    backing = imc.crop_patch_grid(cave2, 288, 80, 2, 1, ramp)
+    width, height = cols * 8, rows * 8
+    exterior = {(px, py) for py in range(height) for px in range(width)
+                if cleaned[py // 8][px // 8][py % 8][px % 8] == 0}
+    queue = deque(exterior)
+    while queue:
+        px, py = queue.popleft()
+        for nx, ny in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)):
+            if 0 <= nx < width and 0 <= ny < height and (nx, ny) not in exterior:
+                if cleaned[ny // 8][nx // 8][ny % 8][nx % 8] >= 5:
+                    exterior.add((nx, ny))
+                    queue.append((nx, ny))
+    for px, py in exterior:
+        cleaned[py // 8][px // 8][py % 8][px % 8] = backing[0][(px // 8) % 2][py % 8][px % 8]
     if vflip:
         cleaned = [[imc.flip_tile8(t, False, True) for t in row] for row in reversed(cleaned)]
     if hflip:
@@ -506,6 +447,7 @@ def build_wing2() -> dict[str, object]:
         sw_outer_4x4=c_swo,
         nw_inner_4x4=c_nwi,
         diag_pal=3,
+        diag_floor_tile=REGIONAL_DIAGONAL_FLOOR,
         include_timber_trims=False,
     )
 
@@ -658,7 +600,6 @@ def build_wing2() -> dict[str, object]:
         nw_inner_4x4=g_nwi,
         diag_pal=5,
         include_timber_trims=False,
-        stair_in_wall=False,
     )
     g_door_frames = _build_cave_dfr1(
         g_atlas,
@@ -666,7 +607,7 @@ def build_wing2() -> dict[str, object]:
         "graveyard_cavern",
         "Graveyard",
         "A6",
-        "$65AA00",
+        "$65AA40",
         "$65B000",
         r_g_door,
         r_g_key,
@@ -684,7 +625,7 @@ def build_wing2() -> dict[str, object]:
         f"[W2 $A6] Graveyard 0x113 slots: S1={len(g_atlas.allocated[1])}/{len(g_pools[1])}, "
         f"S3={len(g_atlas.allocated[3])}/{len(g_pools[3])}, Bank $65 slice0={lz2_a6} B"
     )
-    assert lz2_a6 <= 4096, f"Bank $65 slice 0 overrun: {lz2_a6} B"
+    assert lz2_a6 <= 0xA40, f"Bank $65 slice 0 overrun: {lz2_a6} B"
 
     g_in_place = sorted({f"{c:03X}" for sl in (1, 3) for c in g_atlas.allocated[sl]})
     g_tt = g_atlas.build_tile_types(wall_slots=[1, 3])
@@ -739,5 +680,65 @@ def build_wing2() -> dict[str, object]:
     return {"caves_lz2_bytes": lz2_8c, "graveyard_lz2_bytes": lz2_a6}
 
 
+def refresh_wall_art() -> None:
+    """Re-cut the donor into the existing placements, retaining Yaze edits to adjacent art."""
+    import kit_hand_edits as edits
+
+    donor = Image.open(imc.resolve_donor("MinishCave2.png"))
+    for kit, colors in (("kalyxo_regional_caves", CAVE_PALS["kalyxo_regional_caves"]["row5_hi"]),
+                        ("graveyard_cavern", GRAVEYARD_ROW5_HI)):
+        manifest, words = edits._kit_words(imc.REPO, kit)
+        ramp = swk.ramp_rgb_from_words(colors)
+        north = _crop_cave2(donor, 288, 64, 2, 4, ramp)
+        west = _crop_cave2(donor, 192, 64, 4, 2, ramp)
+        corner = _crop_cave2(donor, 192, 0, 4, 4, ramp)
+        miter = _build_cave2_inner_corner(north, west)
+        placements = []
+        for key, rows in (("001", zip(*north)), ("061", west),
+                          ("100", zip(*corner)), ("104", zip(*miter))):
+            placements.extend(zip(words[key], (tile for row in rows for tile in row), strict=True))
+
+        diagonal = imc.build_interior_4tile_diagonals(north)
+        # Word five carries the hand-painted floor and its contact shadow.
+        placements.extend(zip(words["009"][:4], diagonal[:4], strict=True))
+        if kit == "kalyxo_regional_caves":
+            # The first three source chars of $05D are shared with the authored Veil Falls
+            # bombable plug. Only the last divider tile still belongs to the donor cut.
+            divider = _crop_cave2(donor, 288, 64, 2, 2, ramp)
+            placements.append((words["05D"][6], divider[1][1]))
+        else:
+            frames = json.loads((imc.REPO / manifest["door_frames"]["json"]).read_text())
+            stamp = frames["stamps"]["GraveyardArt_Cracked_N"]
+            door_face = _crop_cave2(donor, 288, 64, 2, 4, swk.ramp_rgb_from_words(GRAVEYARD_ROW2))
+            center = [(r, c) for r in (2, 3) for c in (2, 3)]
+            cracked = _overlay_cracks([row * 3 for row in door_face], center, vertical=True)
+            placements.extend((stamp[r][c], cracked[r][c]) for r, c in center)
+
+        cells = {}
+        protected = {int(words["009"][-1][1:], 16) & 0x3FF}
+        if kit == "kalyxo_regional_caves":
+            protected.update(imc.CAVEMOUTH_TOP_CHARS)
+        for word, tile in placements:
+            value = int(word[1:], 16)
+            char = value & 0x3FF
+            stored = imc.flip_tile8(tile, bool(value & 0x4000), bool(value & 0x8000))
+            if char in protected or (char in cells and cells[char] != stored):
+                raise ValueError(f"{kit} wall placements conflict at char ${char:03X}")
+            cells[char] = stored
+        sheets = {s["slot"]: s["source"] for s in manifest["sheets"]}
+        for slot in sorted({char // 64 for char in cells}):
+            grid = edits._read_grid(imc.REPO, sheets[slot])
+            for char, tile in cells.items():
+                if char // 64 == slot:
+                    edits._put_cell(grid, char % 64, ["".join(map(str, row)) for row in tile])
+            edits._write_sheet(imc.REPO, sheets[slot], grid)
+
+
 if __name__ == "__main__":
-    build_wing2()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh-wall-art", action="store_true",
+                        help="Refresh the authored wall cells only. Then run gen_wall_profiles.py build.")
+    if parser.parse_args().refresh_wall_art:
+        refresh_wall_art()
+    else:
+        build_wing2()

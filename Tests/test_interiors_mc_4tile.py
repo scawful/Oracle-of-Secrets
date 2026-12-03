@@ -39,6 +39,28 @@ ABYSS_SHARED_ROOMS = {"01F", "102", "107", "122", "10E", "114", "11E", "124"}
 
 
 class InteriorsMc4TileTests(unittest.TestCase):
+    def test_masked_ramp_and_cave_face_edges(self) -> None:
+        from PIL import Image
+        import build_kalyxo_caves_mc_kits as caves
+        import interiors_mc_common as common
+
+        ramp = [(v, v, v) for v in range(20, 141, 20)]
+        swatch = Image.new("RGB", (8, 8))
+        mask = (255, 239, 114)
+        swatch.putdata(([mask] + ramp) * 8)
+        tile = common.crop_patch_grid(swatch, 0, 0, 1, 1, ramp, transparent_colors={mask})
+        self.assertEqual(tile[0][0][0], list(range(8)))
+
+        # Distinct tones on each border expose both shifts and any solid padding.
+        donor = Image.new("RGB", (304, 96))
+        donor.putdata([ramp[(x + y) % 7] for y in range(96) for x in range(304)])
+        for x, y, width, height in ((288, 64, 2, 4), (192, 64, 4, 2)):
+            wall = caves._crop_cave2(donor, x, y, width, height, ramp)
+            for py in range(height * 8):
+                for px in range(width * 8):
+                    self.assertEqual(wall[py // 8][px // 8][py % 8][px % 8],
+                                     (x + px + y + py) % 7 + 1)
+
     def test_profiles_bound_and_abyss_strictly_isolated(self) -> None:
         wp = json.loads((ROOT / "Dungeons/Data/wall_profiles/wall_profiles.json").read_text(encoding="utf-8"))
         by_name = {p["name"]: p for p in wp["profiles"]}
@@ -131,7 +153,7 @@ class InteriorsMc4TileTests(unittest.TestCase):
         edf = (ROOT / "Dungeons/estate_door_frames.asm").read_text(encoding="utf-8")
         expected_orgs = {
             "hos_timber_a": "$45B700",
-            "graveyard_cavern": "$65AA00",
+            "graveyard_cavern": "$65AA40",
             "kalyxo_regional_caves": "$66A700",
             "lw_houses_timber": "$66AE00",
             "zora_jabu_chambers": "$66B500",

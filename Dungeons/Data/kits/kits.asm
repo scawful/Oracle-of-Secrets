@@ -1602,7 +1602,7 @@ WallSel_KitRemap_graveyard_cavern_slot1:  ; graveyard_cavern slot 1
   incbin "Dungeons/Data/kits/graveyard_cavern.slot1.lz2"
 WallSel_KitRemap_graveyard_cavern_slot3:  ; graveyard_cavern slot 3
   incbin "Dungeons/Data/kits/graveyard_cavern.slot3.lz2"
-assert pc() <= $65AA00, "bank $65 slice 0 kit streams exceeded $65A000-$65A9FF"
+assert pc() <= $65AA40, "bank $65 slice 0 kit streams exceeded $65A000-$65AA3F"
 org $65F000
 WallSel_KitRemap_triforce_sanctuary_slot2:  ; triforce_sanctuary slot 2
   incbin "Dungeons/Data/kits/triforce_sanctuary.slot2.lz2"

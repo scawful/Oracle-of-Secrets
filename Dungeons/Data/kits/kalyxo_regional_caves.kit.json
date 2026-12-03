@@ -49,7 +49,7 @@
    "remap_from": "0x03",
    "copy_of": "0x03",
    "source": "kalyxo_regional_caves.slot1.txt",
-   "decoded_sha256": "b87c48215223fb3e2097a7c27bfc927b20046d73a8c98b6aa0c7e699384752f2"
+   "decoded_sha256": "708158963f975ea25f6ebc3343302887b011f625af9252d51587d1d62de7257b"
   },
   {
    "slot": 3,
@@ -57,7 +57,7 @@
    "remap_from": "0x0B",
    "copy_of": "0x0B",
    "source": "kalyxo_regional_caves.slot3.txt",
-   "decoded_sha256": "54d70ca696a65c3484759e2e84961315f8ff8bee294a9aea804b98806b524c1d"
+   "decoded_sha256": "758b52615ad1273a5f6839f7c4cfbe761b0f52e2e5d87d5672255188bd8432da"
   }
  ],
  "sync_streams": [
