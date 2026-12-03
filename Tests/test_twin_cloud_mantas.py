@@ -1652,6 +1652,98 @@ class TestTwinCloudMantas(unittest.TestCase):
         h.call_jsl("Manta_EclPickMode_Long", x=0)
         self.assertEqual(h.get(MANTA_ECL_MODE), 0, "HIGH solo Mother must select vertical mode 0 overhead Sky Beam")
 
+    def test_r6c_tap_a_restores_sky_palette_and_gates_beam_reach(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)
+        h.put(CURRENT_HP, 0x20)
+        h.put(MIRROR_SHIELD, 0x03)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)
+
+        pal_cnt = self.labels["BossFx_PalCount"]
+        pal_tgt = self.labels["BossFx_PalTarget"]
+        ecl_sky = self.labels["Manta_EclSky"]
+        col_bot = self.labels["BossFx_ColBot"]
+        shield_abs = self.labels["Manta_ShieldAbs"]
+        shield_cue = self.labels["Manta_ShieldCue"]
+        ecl_x = self.labels["Manta_EclX"]
+
+        # A. Tap-A release before fade boundary (EclTmr >= !Ecl_Fade+1) must queue saved sky palette restore
+        saved_sky = [0x14, 0x7A, 0x10, 0x6F, 0x0B, 0x5E]
+        for i, b in enumerate(saved_sky):
+            h.put(ecl_sky + i, b)
+            h.put(pal_tgt + i, 0x00)
+        h.put(pal_cnt, 0)
+        h.put(MANTA_HP + 1, 3)
+        h.put(MANTA_STATE + 1, 0)
+        h.put(MANTA_ECL_MODE, 0)
+        h.put(MANTA_LIGHT_CASTER, 1)
+        h.put(MANTA_ECL_TMR, 60)
+        h.put(MANTA_SHIELD_CHG, 120)
+        h.put(0x7ED4ED, 0)  # Up
+        h.put(0x7ED4EE, 1)  # Gale
+        h.put(LINK_FACING, 0)
+        h.put(0x00F6, 0x80)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        h.put(0x00F6, 0x00)
+        self.assertLessEqual(h.get(MANTA_ECL_TMR), 10, "Tap-A release must enter shortened fade (<= 10f)")
+        self.assertEqual(h.get(pal_cnt), 3, "Shortened fade from active beam must queue 3-color sky restore")
+        self.assertEqual([h.get(pal_tgt + i) for i in range(6)], saved_sky,
+                         "BossFx_PalTarget must load all 6 saved Manta_EclSky bytes on Tap-A release")
+
+        # Already inside normal fade (EclTmr < !Ecl_Fade+1) does not re-queue palette seek
+        for i in range(6):
+            h.put(pal_tgt + i, 0x00)
+        h.put(pal_cnt, 0)
+        h.put(MANTA_ECL_TMR, 20)
+        h.put(MANTA_SHIELD_CHG, 120)
+        h.put(0x00F6, 0x80)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        h.put(0x00F6, 0x00)
+        self.assertEqual(h.get(pal_cnt), 0, "Firing during existing fade must not restart palette seek")
+
+        # B. Vertical descending beam must NOT arm/absorb until BossFx_ColBot reaches shield screen Y (168)
+        h.put(0x0024, 0x00)  # grounded
+        h.put(0x005B, 0x00)
+        h.put(LINK_SWORD_TMR, 0)
+        h.put(0x004B, 0)
+        h.put(0x004D, 0)
+        h.put(GUST_JAR_STATE, 0)
+        h.put(LINK_FACING, 0)  # Up
+        cam_y = self._get16(h, 0x00E8)
+        self._put16(h, LINK_Y, cam_y + 164)  # shield_y = 164 + 4 = 168
+        self._put16(h, LINK_X, self._get16(h, 0x00E2) + 120)
+        self._put16(h, ecl_x, self._get16(h, LINK_X) + 8)
+        h.put(MANTA_ECL_MODE, 0)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(shield_abs, 0)
+        h.put(shield_cue, 0)
+        h.put(0x7ED4EB, 0)  # Manta_EclFlags
+        h.put(0x7ED4E9, 0)  # Manta_ShieldImm
+        h.put(MANTA_ECL_TMR, 81)  # ticks 80..76 -> ColBot = 32, 64, 96, 128, 160 (< 168)
+        for step in range(5):
+            h.call_jsl("Manta_EclipseStep_Long", x=0)
+            self.assertEqual(h.get(col_bot), (step + 1) * 32)
+            self.assertEqual(h.get(shield_abs), 0,
+                             f"Descending beam at ColBot={h.get(col_bot)} (<168) must not absorb early")
+            self.assertEqual(h.get(shield_cue) & 0x06, 0,
+                             f"Descending beam at ColBot={h.get(col_bot)} (<168) must not arm/absorb cue early")
+        # Tick 6: sweep reaches 192 (>= 168) -> absorbs 1st frame and cuts ColBot cleanly to shield Y 168
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertEqual(h.get(shield_abs), 1, "Beam reaching shield Y 168 must begin absorption")
+        self.assertNotEqual(h.get(shield_cue) & 0x02, 0, "Beam contact must set !Cue_Absorb")
+        self.assertEqual(h.get(col_bot), 168, "Beam bottom must clamp to shield Y 168 upon contact")
+
 
 if __name__ == "__main__":
     unittest.main()

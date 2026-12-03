@@ -138,6 +138,7 @@ Manta_TickOne:
     TXA : JSR Manta_SpawnOrbAtLink
     JSL Manta_AfterOrb_Long|$800000 : BCC + : RTS : + ; storm Gale: 2-orb volley
     .cancel_orb
+    CPX.b #$01 : BNE + : LDA.b #$00 : STA.l Manta_Volley : + ; clear Gale's pending 2nd Storm volley shot
     LDA.b #!MState_Orbit : STA.l Manta_State, X
     LDA.l Manta_Phase2 : BEQ + : LDA.b #130 : BRA .set_cd : + : LDA.b #105 ; Option A post-orb CD
     .set_cd

@@ -1444,6 +1444,87 @@ class TestD8BossFeel(unittest.TestCase):
         self.assertEqual(sum(1 for s in range(3) if h.get(tcm.MANTA_ORB_STATE + s) == 1), 1,
                          "Eligible unboarded Manta must release 1 orb on timer expiry")
 
+    def test_r6c_gale_storm_volley_clears_on_board_cancel(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Stage Mother parked away ($0C20,$1220) and Gale cleanly visible at ($0CA0,$1288)
+        px, py = self._get16(h, tcm.MANTA_CLOUD_PAD_X), self._get16(h, tcm.MANTA_CLOUD_PAD_Y)
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.MANTA_HP + 0, 2)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_TIMER + 0, 200)
+        h.put(tcm.MANTA_WITHDRAW, 2)
+        h.put(tcm.MANTA_BREATHER, 0)
+        self._put16(h, tcm.MANTA_X + 0, 0x0C20)
+        self._put16(h, tcm.MANTA_Y + 0, 0x1220)
+        self._put16(h, MANTA_MPOS_X, 0x0C20)
+        self._put16(h, MANTA_MPOS_Y, 0x1220)
+        self._put16(h, 0x7ED478, 0x0C20)
+        self._put16(h, 0x7ED47A, 0x1220)
+
+        h.put(tcm.MANTA_HP + 1, 3)
+        h.put(tcm.MANTA_STATE + 1, 1)   # !MState_Charge
+        h.put(tcm.MANTA_TIMER + 1, 1)
+        h.put(MANTA_VOLLEY, 0)
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_BANK_THROW, 0)
+        h.put(MANTA_GALE_FLIP, 0)
+        h.put(0x7ED4CF, 200)            # Manta_BoltCool
+        h.put(tcm.MANTA_VORTEX_COOL, 200)
+        h.put(tcm.MANTA_ECL_COOL, 200)
+        self._put16(h, tcm.MANTA_X + 2, 0x0CA0)
+        self._put16(h, tcm.MANTA_Y + 2, 0x1288)
+        self._put16(h, MANTA_GPOS_X, 0x0CA0)
+        self._put16(h, MANTA_GPOS_Y, 0x1288)
+        self._put16(h, 0x7ED47C, 0x0CA0)
+        self._put16(h, 0x7ED47E, 0x1288)
+        for s in range(3):
+            h.put(tcm.MANTA_ORB_STATE + s, 0)
+
+        # Link standing on Cloud Pad -> Release shot 1 of Storm 2-orb volley -> Manta_Volley=1
+        h.put(tcm.MANTA_PAD_STATE, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        self._put16(h, tcm.LINK_X, px - 8)
+        self._put16(h, tcm.LINK_Y, py - 12)
+        self._tick_boss(h, 2)
+        self.assertEqual(
+            (h.get(tcm.MANTA_STATE + 1), h.get(tcm.MANTA_TIMER + 1), h.get(MANTA_VOLLEY)),
+            (1, 30, 1),
+            "First Storm shot must keep Manta_State=1, Timer=30, Volley=1",
+        )
+
+        # Board Gale between shots -> cancels shot 2 -> Orbit 130f cooldown AND clears Manta_Volley=0
+        h.put(tcm.MANTA_PAD_STATE, 2)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        gx, gy = self._get16(h, tcm.MANTA_X + 2), self._get16(h, tcm.MANTA_Y + 2)
+        self._put16(h, tcm.LINK_X, gx - 8)
+        self._put16(h, tcm.LINK_Y, gy - 12)
+        h.put(tcm.MANTA_TIMER + 1, 1)
+        self._tick_boss(h, 2)
+        self.assertEqual(
+            (h.get(tcm.MANTA_STATE + 1), h.get(tcm.MANTA_TIMER + 1), h.get(MANTA_VOLLEY)),
+            (0, 130, 0),
+            "Canceling Storm Gale shot 2 on boarding must clear Manta_Volley to 0",
+        )
+
+        # Next eligible Storm charge off-ride must still arm a full 2-orb volley (Volley 0 -> 1)
+        h.put(tcm.MANTA_PAD_STATE, 0)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        px, py = self._get16(h, tcm.MANTA_CLOUD_PAD_X), self._get16(h, tcm.MANTA_CLOUD_PAD_Y)
+        self._put16(h, tcm.LINK_X, px - 8)
+        self._put16(h, tcm.LINK_Y, py - 12)
+        h.put(tcm.MANTA_STATE + 1, 1)
+        h.put(tcm.MANTA_TIMER + 1, 1)
+        for s in range(3):
+            h.put(tcm.MANTA_ORB_STATE + s, 0)
+        self._tick_boss(h, 2)
+        self.assertEqual(
+            (h.get(tcm.MANTA_STATE + 1), h.get(tcm.MANTA_TIMER + 1), h.get(MANTA_VOLLEY)),
+            (1, 30, 1),
+            "Next Storm Gale attack after a boarded cancel must still arm shot 2 (Volley=1)",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

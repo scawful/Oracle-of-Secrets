@@ -582,10 +582,37 @@ Manta_ShieldReady:
   RTS
 }
 
+; Clamped screen Y of Link's Mirror Shield (screen Y + 4, clamped 0..224).
+; Returns A = shield Y (0..224), M=8 in/out; preserves X/Y, clobbers $00/$01.
+Manta_ShieldScreenY:
+{
+  REP #$20
+  LDA.b $24 : JSR Manta_StormSext8
+  STA.b $00
+  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $00 : CLC : ADC.w #$0004
+  BPL + : LDA.w #$0000 : +
+  CMP.w #224 : BCC + : LDA.w #224 : +
+  SEP #$20
+  RTS
+}
+
+; Carry SET if the light has reached Link's shield (band, full tell, or descending
+; vertical beam whose BossFx_ColBot >= shield screen Y). M=8; preserves X/Y.
+Manta_LightReachedLink:
+{
+  LDA.l Manta_EclMode : CMP.b #$02 : BCS .yes
+  JSR Manta_ShieldScreenY
+  CMP.l BossFx_ColBot : BCC .yes : BEQ .yes
+  CLC : RTS
+  .yes
+  SEC : RTS
+}
+
 ; Tell/beam: the light is in reach (|line - Link| < 24) and Link would absorb
 ; it: !Cue_Armed (the glint at his shield) and a soft tick once per cast. M=8.
 Manta_LightArmedCue:
 {
+  JSR Manta_LightReachedLink : BCC .out
   REP #$20
   JSR Manta_LightAxisDelta
   CMP.w #24
@@ -605,6 +632,7 @@ Manta_LightArmedCue:
 Manta_LightHit:
 {
   JSR Manta_LinkOnGround : BCS + : RTS : +
+  JSR Manta_LightReachedLink : BCS + : RTS : +
   LDA.b $06 : CLC : ADC.b #!Manta_Slack : STA.b $00 : STZ.b $01
   REP #$20
   JSR Manta_LightAxisDelta
@@ -650,13 +678,7 @@ Manta_LightCut:
 {
   LDA.l Manta_EclMode : CMP.b #$02 : BCS .cut_band
   ; The light stops at the shield: lit rows 0 .. his shield (screen Y + 4).
-  REP #$20
-  LDA.b $24 : JSR Manta_StormSext8
-  STA.b $00
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $00 : CLC : ADC.w #$0004
-  BPL + : LDA.w #$0000 : +
-  CMP.w #224 : BCC + : LDA.w #224 : +
-  SEP #$20
+  JSR Manta_ShieldScreenY
   CMP.l BossFx_ColBot : BCS .out
   TAY : LDA.b #$00
   JSL BossFx_ColumnSpan|$800000
@@ -779,6 +801,9 @@ Manta_ShieldFire:
     LDA.b #!Shield_Immune : STA.l Manta_ShieldImm ; the light is still on
   +
   LDA.l Manta_EclTmr : CMP.b #11 : BCC +
+    CMP.b #!Ecl_Fade+1 : BCC ++
+      LDA.b #$01 : LDY.b #$03 : JSR Manta_EclSeekSky ; restore saved sky palette on shortened fade
+    ++
     LDA.b #10 : STA.l Manta_EclTmr     ; rapidly fade incoming column once player fires
   +
   LDA.b #$29 : STA.w $012F             ; SFX3.29 Agahnim shot: the light flies

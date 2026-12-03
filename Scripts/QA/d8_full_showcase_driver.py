@@ -459,6 +459,9 @@ class ShowcaseContext:
             "mother_aggro_high_min_x": None,
             "mother_aggro_high_max_x": None,
             "mother_aggro_high_x_span": 0,
+            "mother_aggro_high_min_x_vf": None,
+            "mother_aggro_high_max_x_vf": None,
+            "mother_aggro_high_perch_samples": [],
             "mother_puff_face_anchor_dy": None,
             "gale_puff_face_anchor_dy": None,
             "_mother_puff_dy_sum": 0.0,
@@ -478,13 +481,18 @@ class ShowcaseContext:
             "gale_boarded_armored_vfs": [],
             "mother_aggro_high_vfs": [],
             "sanctuary_cloud_upload_observed": False,
+            "sanctuary_cloud_upload_states_seen": [],
             "sky_beam_tap_a_shots": 0,
             "sky_beam_overhead_up_a_shots": 0,
             "sky_beam_overhead_up_a_vfs": [],
+            "sky_beam_high_mother_up_a_shots": 0,
+            "sky_beam_high_mother_up_a_vfs": [],
             "sky_beam_warning_vfs": [],
             "sky_beam_pulse_vfs": [],
             "sky_beam_glint_vfs": [],
             "sky_beam_ray_vfs": [],
+            "sky_beam_hit_vfs": [],
+            "sky_beam_high_mother_hit_vfs": [],
         }
 
     def flush_move_hold(self) -> None:
@@ -632,10 +640,26 @@ class ShowcaseContext:
                         if rel_y <= 99:
                             if len(v6["mother_aggro_high_vfs"]) < 16:
                                 v6["mother_aggro_high_vfs"].append(vf)
+                            if len(v6["mother_aggro_high_perch_samples"]) < 48:
+                                v6["mother_aggro_high_perch_samples"].append({"vf": vf, "mx": rel_x, "my": rel_y})
                             if v6["mother_aggro_high_min_x"] is None or rel_x < v6["mother_aggro_high_min_x"]:
                                 v6["mother_aggro_high_min_x"] = rel_x
+                                v6["mother_aggro_high_min_x_vf"] = vf if m["ride"] == 3 else None
+                            elif (
+                                m["ride"] == 3
+                                and v6["mother_aggro_high_min_x_vf"] is None
+                                and rel_x <= v6["mother_aggro_high_min_x"] + 2
+                            ):
+                                v6["mother_aggro_high_min_x_vf"] = vf
                             if v6["mother_aggro_high_max_x"] is None or rel_x > v6["mother_aggro_high_max_x"]:
                                 v6["mother_aggro_high_max_x"] = rel_x
+                                v6["mother_aggro_high_max_x_vf"] = vf if m["ride"] == 3 else None
+                            elif (
+                                m["ride"] == 3
+                                and v6["mother_aggro_high_max_x_vf"] is None
+                                and rel_x >= v6["mother_aggro_high_max_x"] - 2
+                            ):
+                                v6["mother_aggro_high_max_x_vf"] = vf
                             v6["mother_aggro_high_x_span"] = (
                                 v6["mother_aggro_high_max_x"] - v6["mother_aggro_high_min_x"]
                             )
@@ -758,10 +782,39 @@ class ShowcaseContext:
                                         if orb["owner"] == 1
                                         else (m["mx"], m["my"] - 22)
                                     )
-                                    if ty < ly_c and abs(tx - lx_c) <= 56:
+                                    if ty < ly_c and abs(tx - lx_c) <= 64:
                                         v6["sky_beam_overhead_up_a_shots"] += 1
                                         if len(v6["sky_beam_overhead_up_a_vfs"]) < 16:
                                             v6["sky_beam_overhead_up_a_vfs"].append(vf)
+                                        if (
+                                            self.s.phase == "boss_aggro_mother"
+                                            and orb["owner"] == 0
+                                            and m["ride"] == 3
+                                            and m["stance"] == 1
+                                            and m["ecl_mode"] in (0, 1)
+                                        ):
+                                            v6["sky_beam_high_mother_up_a_shots"] += 1
+                                            if len(v6["sky_beam_high_mother_up_a_vfs"]) < 16:
+                                                v6["sky_beam_high_mother_up_a_vfs"].append(vf)
+                        elif prev_s == 3 and orb["state"] == 0 and orb["owner"] in (0, 1):
+                            impact_now = (
+                                m["pm0"] != self._prev_pm0
+                                or m["pm1"] != self._prev_pm1
+                                or (m["st0"] == 2 and self._prev_st0 != 2)
+                                or (m["st1"] == 2 and self._prev_st1 != 2)
+                                or (m["flash0"] > 0 and self._prev_flash0 == 0)
+                                or (m["flash1"] > 0 and self._prev_flash1 == 0)
+                            )
+                            if impact_now:
+                                if len(v6["sky_beam_hit_vfs"]) < 16 and vf not in v6["sky_beam_hit_vfs"]:
+                                    v6["sky_beam_hit_vfs"].append(vf)
+                                if (
+                                    self.s.phase == "boss_aggro_mother"
+                                    and orb["owner"] == 0
+                                    and len(v6["sky_beam_high_mother_hit_vfs"]) < 16
+                                    and vf not in v6["sky_beam_high_mother_hit_vfs"]
+                                ):
+                                    v6["sky_beam_high_mother_hit_vfs"].append(vf)
                     if mother_charge_start or mother_ecl_start or mother_orb_start:
                         kind = "eclipse_beam" if mother_ecl_start else ("orb" if mother_orb_start else "charge")
                         if m["ride"] == 1:
@@ -920,9 +973,9 @@ class ShowcaseContext:
                     if m["shield_chg"] > 0 and len(ev["shield_chg_vfs"]) < 24:
                         ev["shield_chg_vfs"].append(vf)
                     col_mode = int(extra_wram.get("bossfx_col_mode", 0))
-                    if m["ecl_tmr"] > 88 and col_mode == 0 and len(v6["sky_beam_warning_vfs"]) < 24:
+                    if 80 < m["ecl_tmr"] <= 116 and col_mode == 0 and len(v6["sky_beam_warning_vfs"]) < 24:
                         v6["sky_beam_warning_vfs"].append(vf)
-                    elif 0 < m["ecl_tmr"] <= 88 and col_mode in (1, 2) and m["shield_chg"] == 0 and len(v6["sky_beam_pulse_vfs"]) < 24:
+                    elif 0 < m["ecl_tmr"] <= 80 and col_mode in (1, 2) and m["shield_chg"] == 0 and len(v6["sky_beam_pulse_vfs"]) < 24:
                         v6["sky_beam_pulse_vfs"].append(vf)
                     if m["shield_chg"] > 0 and len(v6["sky_beam_glint_vfs"]) < 24:
                         v6["sky_beam_glint_vfs"].append(vf)
@@ -1137,7 +1190,12 @@ class ShowcaseContext:
                 ]
                 in_upload_win = (crystals_7a & 0x80) != 0 and (0x0C <= vram_0412 < 0x10)
                 if in_upload_win:
-                    v6["sanctuary_cloud_upload_observed"] = True
+                    if vram_0412 not in v6["sanctuary_cloud_upload_states_seen"]:
+                        v6["sanctuary_cloud_upload_states_seen"].append(vram_0412)
+                        v6["sanctuary_cloud_upload_states_seen"].sort()
+                    v6["sanctuary_cloud_upload_observed"] = (
+                        {0x0C, 0x0D, 0x0E, 0x0F} <= set(v6["sanctuary_cloud_upload_states_seen"])
+                    )
                     if vf is not None and len(v6["sanctuary_cloud_upload_vfs"]) < 16:
                         v6["sanctuary_cloud_upload_vfs"].append(vf)
                 # Blink check during Sheet-$55 upload window or any pre-plunge growth frame
@@ -1997,7 +2055,13 @@ class _HumanPilot:
         finally:
             self.ctx._active_combat_action_flag = False
 
-    def handle_mirror_light_and_orbs(self, m: dict[str, Any], *, preferred_target: int) -> bool:
+    def handle_mirror_light_and_orbs(
+        self,
+        m: dict[str, Any],
+        *,
+        preferred_target: int,
+        delay_fire: bool = False,
+    ) -> bool:
         """Deliberate Mirror Shield cadence:
         - Walk smoothly into beam lane after 6..10f reaction beat, hold shield steady
         - Hold absorbed charge visibly for 8..12f, then pivot cleanly and fire
@@ -2009,7 +2073,7 @@ class _HumanPilot:
         if m["shield_chg"] > 0:
             held_for = now - (self.shield_chg_seen_at if self.shield_chg_seen_at is not None else now)
             tgt = m["shield_tgt"]
-            if held_for < 10:
+            if held_for < 10 or (delay_fire and m["shield_chg"] > 24):
                 self.ctx._active_combat_action_flag = True
                 self.ctx.step("", 2, step_size=2)
                 self.ctx._active_combat_action_flag = False
@@ -2018,7 +2082,8 @@ class _HumanPilot:
                 tx, ty = (m["mx"], m["my"] - 22) if tgt == 0 else (m["gx"], m["gy"] - 10)
                 lx, ly = self.ctx.s.last["x"] + 8, self.ctx.s.last["y"] + 12
                 dx, dy = tx - lx, ty - ly
-                if dy < -16 and abs(dx) <= 56:
+                overhead_cone = 64 if (tgt == 0 and m["stance"] == 1) else 56
+                if dy < -16 and abs(dx) <= overhead_cone:
                     want_btn = "Up"
                 else:
                     y_thresh = (abs(dy) // 2) if (tgt == 0 and m["stance"] == 1) else abs(dy)
@@ -2734,84 +2799,126 @@ def run_act2_boss_fight(ctx: ShowcaseContext) -> dict[str, Any]:
             ctx._active_combat_action_flag = False
             continue
 
-        # 5. Wait for HIGH Y=$5F + L/C/R perch cycling (high_x_span >= 44) before landing the crashing HIGH Pad reflect!
+        def _dodge_or_hop_orb_facing_down(orb_obj: dict[str, Any]) -> None:
+            lx_o, ly_o = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+            pilot.face_dir("Down", hold=1)
+            if abs(orb_obj["x"] - lx_o) <= 44 and abs(orb_obj["y"] - ly_o) <= 44:
+                ctx._active_combat_action_flag = True
+                ctx.step("X", 10, step_size=1, force_telemetry=True)
+                ctx.step("", 4, step_size=1, force_telemetry=True)
+                ctx._active_combat_action_flag = False
+                pilot.face_dir("Down", hold=1)
+            else:
+                if orb_obj["x"] < lx_o and lx_o < m["pad_x"] + 12:
+                    pilot.move_hold("Right", 4)
+                    pilot.face_dir("Down", hold=1)
+                elif orb_obj["x"] > lx_o and lx_o > m["pad_x"] - 12:
+                    pilot.move_hold("Left", 4)
+                    pilot.face_dir("Down", hold=1)
+                else:
+                    ctx.step("", 4, step_size=2)
+
+        # 5. Wait for HIGH Y=$5F + L/C/R perch cycling (high_x_span >= 44) and HIGH Mother UP+A beam!
         high_x_span = ctx.v6_audit.get("mother_aggro_high_x_span", 0)
         wait_for_perch_shift = (
             m["stance"] == 1
             and high_seen
             and high_x_span < 44
-            and high_ticks < 220
-            and m["shield_chg"] == 0
+            and high_ticks < 240
         )
         need_overhead_beam = (
-            ctx.v6_audit.get("sky_beam_overhead_up_a_shots", 0) == 0
+            ctx.v6_audit.get("sky_beam_high_mother_up_a_shots", 0) == 0
             and m["stance"] == 1
             and m["hp0"] <= 3
-            and high_ticks < 360
-            and m["ecl_tmr"] == 0
-            and m["shield_chg"] == 0
+            and high_ticks < 640
         )
-        if wait_for_perch_shift or (not high_seen and m["ride"] == 3):
+        if not high_seen and m["ride"] == 3:
             lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
             if m["ecl_tmr"] > 0 and m["ecl_mode"] in (0, 1):
                 want_x = m["pad_x"] + (-20 if m["ecl_x"] >= m["pad_x"] else 20)
                 if abs(want_x - lx) > 6:
-                    pilot.face_dir("Down", hold=2)
+                    pilot.face_dir("Down", hold=1)
                     pilot.move_hold("Right" if want_x > lx else "Left", 8)
-                    pilot.face_dir("Down", hold=2)
+                    pilot.face_dir("Down", hold=1)
                     continue
             orb = _find_incoming_orb(ctx, m)
             if orb is not None:
-                pilot.face_dir("Down", hold=2)
-                if abs(orb["x"] - lx) <= 28 and abs(orb["y"] - ly) <= 32:
-                    ctx._active_combat_action_flag = True
-                    ctx.step("X", 8, step_size=1, force_telemetry=True)
-                    ctx.step("", 4, step_size=1, force_telemetry=True)
-                    ctx._active_combat_action_flag = False
-                else:
-                    want_x = m["pad_x"] + (-14 if orb["x"] >= m["pad_x"] else 14)
-                    if abs(want_x - lx) > 4:
-                        pilot.move_hold("Right" if want_x > lx else "Left", 6)
-                        pilot.face_dir("Down", hold=2)
+                _dodge_or_hop_orb_facing_down(orb)
                 continue
-        elif need_overhead_beam:
+        elif wait_for_perch_shift and m["ride"] == 3 and m["ecl_tmr"] > 0 and m["ecl_mode"] in (0, 1):
+            lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+            want_x = m["pad_x"] + (-16 if m["ecl_x"] >= m["pad_x"] else 16)
+            pilot.face_dir("Down", hold=1)
+            if abs(want_x - lx) > 6:
+                pilot.move_hold("Right" if want_x > lx else "Left", 6)
+                pilot.face_dir("Down", hold=1)
+            else:
+                ctx.step("", 4, step_size=2)
+            continue
+        elif (wait_for_perch_shift or need_overhead_beam) and m["ecl_tmr"] == 0 and m["shield_chg"] == 0:
             orb = _find_incoming_orb(ctx, m)
             if orb is not None:
-                lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-                pilot.face_dir("Down", hold=2)
-                if abs(orb["x"] - lx) <= 28 and abs(orb["y"] - ly) <= 32:
-                    ctx._active_combat_action_flag = True
-                    ctx.step("X", 8, step_size=1, force_telemetry=True)
-                    ctx.step("", 4, step_size=1, force_telemetry=True)
-                    ctx._active_combat_action_flag = False
-                else:
-                    want_x = m["pad_x"] + (-14 if orb["x"] >= m["pad_x"] else 14)
-                    if abs(want_x - lx) > 4:
-                        pilot.move_hold("Right" if want_x > lx else "Left", 6)
-                        pilot.face_dir("Down", hold=2)
+                _dodge_or_hop_orb_facing_down(orb)
                 continue
-        if high_seen or m["stance"] == 1:
-            if pilot.handle_mirror_light_and_orbs(m, preferred_target=0):
+        elif high_seen or m["stance"] == 1:
+            delay_high_fire = (
+                m["stance"] == 1
+                and abs(m["mx"] - (ctx.s.last["x"] + 8)) > 64
+                and m["shield_chg"] > 24
+            )
+            if pilot.handle_mirror_light_and_orbs(m, preferred_target=0, delay_fire=delay_high_fire):
                 if m["stance"] == 1 and m["ride"] == 3 and "aggro_high_pad_reflect" not in milestones_seen and m["shield_chg"] > 0:
                     milestones_seen.add("aggro_high_pad_reflect")
                     ctx.milestone("boss_aggro_high_pad_reflect", "Link reflecting HIGH Mother blast from 4x2 Cloud Pad")
                 continue
 
-        # 6. Comfort-zone movement + steady watch toward Mother (face Down when waiting pre-HIGH or perch-shift)
+        # 6. Comfort-zone movement + steady watch toward Mother (face Down while dodging perch/beam wait)
+        hold_down_wait = (
+            (m["ecl_tmr"] == 0 and m["shield_chg"] == 0 and (wait_for_perch_shift or need_overhead_beam))
+            or (not high_seen and m["ride"] == 3)
+        )
+        orb_active = any(o["state"] == 1 for o in m["orbs"])
+        lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
+        if m["ride"] == 3:
+            dx_pad = m["pad_x"] - lx
+            dy_pad = (m["pad_y"] - 12) - ly
+            if abs(dy_pad) > 6:
+                step_btn = "Down" if dy_pad > 0 else "Up"
+                step_hold = min(8, max(3, abs(dy_pad)))
+                pilot.move_hold(step_btn, step_hold)
+                if hold_down_wait:
+                    pilot.face_dir("Down", hold=1)
+                continue
+            elif abs(dx_pad) > 10 and not (hold_down_wait and orb_active):
+                step_btn = "Right" if dx_pad > 0 else "Left"
+                step_hold = min(8, max(3, abs(dx_pad)))
+                pilot.move_hold(step_btn, step_hold)
+                if hold_down_wait:
+                    pilot.face_dir("Down", hold=1)
+                continue
         move_btn = pilot.comfort_center_step(m)
         if move_btn:
-            lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
             pos = _carrier_center(m, m["ride"])
             dist = int(math.hypot(pos[0] - lx, pos[1] - ly)) if pos else 14
             pilot.move_hold(move_btn, min(12, max(6, dist // 2)))
+            if hold_down_wait:
+                pilot.face_dir("Down", hold=1)
         else:
-            lx, ly = ctx.s.last["x"] + 8, ctx.s.last["y"] + 12
-            want_dir = "Down" if (wait_for_perch_shift or (not high_seen and m["ride"] == 3)) else _dir_toward(lx, ly, m["mx"], m["my"])
+            want_dir = "Down" if hold_down_wait else _dir_toward(lx, ly, m["mx"], m["my"])
             if (ctx.s.last["dir"] & 0x06) != BUTTON_TO_DIR[want_dir]:
-                pilot.face_dir(want_dir, hold=4)
+                pilot.face_dir(want_dir, hold=1 if want_dir == "Down" else 4)
             if (ctx._cur_idle_stall >= 48 or tick % 8 == 0) and m["ride"] != 0:
-                sh_btn = "Left" if ((tick // 8) % 2 == 0) else "Right"
-                pilot.move_hold(sh_btn, 8)
+                if hold_down_wait and orb_active:
+                    ctx.step("", 4, step_size=2)
+                    pilot.face_dir("Down", hold=1)
+                elif m["ride"] == 3:
+                    sh_btn = "Right" if m["pad_x"] >= lx else "Left"
+                    pilot.move_hold(sh_btn, 4)
+                else:
+                    sh_btn = "Left" if ((tick // 8) % 2 == 0) else "Right"
+                    pilot.move_hold(sh_btn, 8)
+                if hold_down_wait and not orb_active:
+                    pilot.face_dir("Down", hold=1)
             else:
                 ctx.step("", 8, step_size=2)
 
@@ -2893,11 +3000,15 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
         if plunge_start_emu is not None and plunge_fadeout_emu is None and bright == 0:
             plunge_fadeout_emu = ctx.s.frame_count
 
-        # Step 1f with force_telemetry while Sheet $55 uploads ($0412=$0C..$0F)
-        if vram_0412 < 0x10:
+        # Step 1f with force_telemetry from Essence pickup submodule $18 through all $0412=$0C..$0F upload states
+        if 0x0C <= vram_0412 < 0x10:
             seen_0412_low = True
-        if seen_0412_low and (vram_0412 < 0x10 or (rphase <= 1 and upload_done_frames < 12)):
-            if vram_0412 >= 0x10:
+        if (
+            (mod == 7 and sub == 0x18)
+            or (0x0C <= vram_0412 < 0x10)
+            or (seen_0412_low and (vram_0412 < 0x10 or (rphase <= 1 and upload_done_frames < 12)))
+        ):
+            if seen_0412_low and vram_0412 >= 0x10:
                 upload_done_frames += 1
             ctx.step("", 1, step_size=1, force_telemetry=True)
             continue
@@ -2942,18 +3053,18 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
                 ax = ctx.s.r8(0x7E0C04 + anc_idx) | (ctx.s.r8(0x7E0C18 + anc_idx) << 8)
                 ay = ctx.s.r8(0x7E0BFA + anc_idx) | (ctx.s.r8(0x7E0C0E + anc_idx) << 8)
                 lx, ly = ctx.s.last["x"], ctx.s.last["y"]
-                near_pendant = abs(ax - lx) <= 18 and abs(ay - ly) <= 18
+                near_pendant = abs(ax - lx) <= 36 and abs(ay - ly) <= 36
                 if abs(ax - lx) > 6 or abs(ay - ly) > 6:
                     if near_pendant:
                         ctx.step(_diag_toward(lx, ly, ax, ay, diag_thresh=4), 1, step_size=1, force_telemetry=True)
                     else:
                         ctx.step(_diag_toward(lx, ly, ax, ay, diag_thresh=4), 4, step_size=2)
                     continue
-                if not seen_0412_low and upload_wait_frames < 60:
+                if not seen_0412_low and upload_wait_frames < 120:
                     upload_wait_frames += 1
                     ctx.step("", 1, step_size=1, force_telemetry=True)
                     continue
-        if (crystals_7a & 0x80) != 0 and not seen_0412_low and rphase == 0 and upload_wait_frames < 60:
+        if (crystals_7a & 0x80) != 0 and not seen_0412_low and rphase == 0 and upload_wait_frames < 120:
             upload_wait_frames += 1
             ctx.step("", 1, step_size=1, force_telemetry=True)
             continue
@@ -3395,23 +3506,36 @@ def build_r6b_review_and_skybeam_strip(
     ) or _first_vf(r96_rows, lambda r: r["wram"].get("manta_ride") == 1 and r["wram"].get("manta_hp0", 0) > 0))
     _add("P2#2 Gale 5-Puff", _pick(v6_audit.get("gale_boarded_armored_vfs", []), 0)
          or _first_vf(r96_rows, lambda r: r["wram"].get("manta_ride") == 2 and r["wram"].get("manta_pm1") == 7))
-    hi_vfs = v6_audit.get("mother_aggro_high_vfs", [])
-    _add("P2#3 Y=$5F Perch1", _pick(hi_vfs, 0))
-    _add("P2#3 Y=$5F Perch2", _pick(hi_vfs, len(hi_vfs) - 1) if len(hi_vfs) > 1 else None)
+    p1_vf = v6_audit.get("mother_aggro_high_min_x_vf")
+    p2_vf = v6_audit.get("mother_aggro_high_max_x_vf")
+    if p1_vf is not None and p2_vf is not None and p2_vf != p1_vf:
+        _add("P2#3 Y=$5F Perch1", p1_vf)
+        _add("P2#3 Y=$5F Perch2", p2_vf)
+    else:
+        perches = v6_audit.get("mother_aggro_high_perch_samples", [])
+        if len(perches) >= 2:
+            p_min = min(perches, key=lambda d: (d["mx"], d["vf"]))
+            p_max = max(perches, key=lambda d: (d["mx"], d["vf"]))
+            _add("P2#3 Y=$5F Perch1", p_min["vf"])
+            _add("P2#3 Y=$5F Perch2", p_max["vf"] if p_max["vf"] != p_min["vf"] else perches[-1]["vf"])
+        else:
+            hi_vfs = v6_audit.get("mother_aggro_high_vfs", [])
+            _add("P2#3 Y=$5F Perch1", _pick(hi_vfs, 0))
+            _add("P2#3 Y=$5F Perch2", _pick(hi_vfs, len(hi_vfs) - 1) if len(hi_vfs) > 1 else None)
     _add("P2#4 Sanc $0412", _pick(v6_audit.get("sanctuary_cloud_upload_vfs", []), 0))
     _add("M1: Thin Warning", _pick(v6_audit.get("sky_beam_warning_vfs", []), 0))
     _add("M1: Pulse+Fringe", _pick(v6_audit.get("sky_beam_pulse_vfs", []), 0))
     _add("M2: Shield Glint", _pick(v6_audit.get("sky_beam_glint_vfs", []), 0))
     ray_vfs = v6_audit.get("sky_beam_ray_vfs", [])
-    up_vfs = v6_audit.get("sky_beam_overhead_up_a_vfs", [])
+    up_vfs = v6_audit.get("sky_beam_high_mother_up_a_vfs", []) or v6_audit.get("sky_beam_overhead_up_a_vfs", [])
+    hit_vfs = v6_audit.get("sky_beam_high_mother_hit_vfs", []) or v6_audit.get("sky_beam_hit_vfs", [])
     ray_vf = _pick(ray_vfs, min(3, len(ray_vfs) - 1)) if ray_vfs else None
     up_vf = _pick(up_vfs, 0)
     _add("M3: Tap-A Ray", ray_vf)
-    _add("M3: Overhead UP+A", (up_vf + 2) if up_vf is not None else None)
-    hit_vf = (up_vf + 4) if up_vf is not None else ((ray_vf + 2) if ray_vf is not None else None)
+    _add("M3: Overhead UP+A", (up_vf + 1) if up_vf is not None else None)
+    hit_vf = _pick(hit_vfs, 0) or ((up_vf + 4) if up_vf is not None else ((ray_vf + 2) if ray_vf is not None else None))
     _add("M3: Ray Hits Face", hit_vf)
-    _add("Stagger Punish", _pick(v6_audit.get("stagger_sword_hit_vfs", []), 0)
-         or _pick(v4_events.get("stagger_mother_vfs", []), 0))
+    _add("M3: Sky Restored", (ray_vf + 45) if ray_vf is not None else None)
 
     return _render_labeled_strip(video_src, wanted, out_path, cols=6, label_rgb=(255, 230, 120))
 
@@ -3509,9 +3633,9 @@ def build_d8_fun_factor_comparison_md(summary: dict[str, Any], out_path: Path) -
         f"| `mother_aggro_high_min_y` / `x_span` | — | — | `84 / -` | **`{v6.get('mother_aggro_high_min_y')}` / `{v6.get('mother_aggro_high_x_span')}` px** | Upper-sky `Y=$5F` (`91..98`, horns below HUD) + L/C/R (`>=40`) |",
         f"| `pad_descent_front_of_link_frames` | — | — | `>0` (Region A) | **`{v6.get('pad_descent_front_of_link_frames')}`** | `0` frames: Region-B Pad stays behind Link |",
         f"| `solo_aggro_charge_start` (all / LOW dx / HIGH dist) | — | — | `32` px | **`{v6.get('solo_aggro_charge_start_min_dx')}` / `{v6.get('solo_aggro_low_charge_start_min_dx')}` px / `{v6.get('solo_aggro_high_charge_start_min_dist')}`** | LOW `dx >= 48` px; HIGH `dy >= 40` from perches |",
-        f"| `sanctuary_cloud_upload` (`observed` / `blink`) | `unobs / 3` | `unobs / 3` | `unobs / 3` | **`{v6.get('sanctuary_cloud_upload_observed')}` / `{v6.get('sanctuary_cloud_upload_blink_frames')}`** | Real `$0412=$0C..$0F` observed (`0` blink) |",
+        f"| `sanctuary_cloud_upload` (`observed` / `states` / `blink`) | `unobs / 3` | `unobs / 3` | `unobs / 3` | **`{v6.get('sanctuary_cloud_upload_observed')}` / `{[hex(x) for x in v6.get('sanctuary_cloud_upload_states_seen', [])]}` / `{v6.get('sanctuary_cloud_upload_blink_frames')}`** | All `$0412=$0C..$0F` observed (`0` blink) |",
         f"| `mother_orb_while_riding` / `gale_boarded_min_puffs` | — | — | `>0 / 1` | **`{v6.get('mother_orb_while_riding_count')}` / `{v6.get('gale_boarded_armored_min_puffs')}`** | `0` mid-charge boarded orbs; `>=4` puffs when riding armored Gale |",
-        f"| `sky_beam_tap_a_shots` / `overhead_up_a` | turn-fire | turn-fire | turn-fire | **`{v6.get('sky_beam_tap_a_shots')}` / `{v6.get('sky_beam_overhead_up_a_shots')}`** | Tap-`A` release + overhead `UP+A` from Cloud Pad |",
+        f"| `sky_beam_tap_a` / `up_a` / `high_mother_up_a` | turn-fire | turn-fire | turn-fire | **`{v6.get('sky_beam_tap_a_shots')}` / `{v6.get('sky_beam_overhead_up_a_shots')}` / `{v6.get('sky_beam_high_mother_up_a_shots')}`** | Tap-`A` release + overhead `UP+A` on HIGH Mother |",
         f"| `mean_move_hold_frames` | ~2f TAS | ~2f TAS | ~2f TAS | **`{v6.get('mean_move_hold_frames')} f`** | Smooth human 6..14f directional holds |",
         f"| `max_idle_stall_frames` | — | — | ~1,150f stall | **`{v6.get('max_idle_stall_frames')} f`** | No artificial 1,150f stall (`no_input={v6.get('max_no_input_frames')}f`) |",
         f"| `hp_refills` / pit falls / damage spikes | `3 / 18 / 17` | `0 / 9 / 11` | `1 / 9 / 14` | **`{v6.get('hp_refills')}` / `{v4.get('combat_pit_fall_count')}` / `{v4.get('combat_damage_spike_count')}`** | `hp_refills == 0` |",
