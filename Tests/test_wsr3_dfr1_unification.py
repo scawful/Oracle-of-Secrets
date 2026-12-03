@@ -77,7 +77,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
         0x00: 0, 0x08: 1, 0x0E: 2, 0x10: 3, 0x0A: 4, 0x16: 5, 0x1C: 6, 0x02: 7, 0x18: 8,
     }
     for k in kits:
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         if pal_src is None:
             continue
         cp = gwp.hx(pal_src["copy_of"])
@@ -97,7 +97,7 @@ def _seed_vanilla_hooks(image: bytearray) -> None:
     for k in routed_kits:
         sk = k.get("_shared_kit")
         base_bs = gwp.hx(k.get("base_blockset") or (sk.get("base_blockset") if sk else None))
-        pal_src = k.get("palette") or k.get("expanded_palette")
+        pal_src = k.get("palette") or k.get("_inherited_palette") or k.get("expanded_palette")
         base_pal = gwp.hx(pal_src["copy_of"]) if pal_src else None
         if k["_row"] is not None or k.get("sheets"):
             for s in k.get("sheets") or []:
