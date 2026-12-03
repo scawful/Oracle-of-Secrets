@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "room": 68,
+  "rom_sha256": "3b887b90c9167bc18cbec8783c4ae30282998e3ada461e0f5fb2187c6cc7cee9",
+  "edits": [
+    {
+      "op": "append",
+      "object": {
+        "id": 110,
+        "size": 4,
+        "x": 5,
+        "y": 45,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 110,
+        "size": 5,
+        "x": 41,
+        "y": 43,
+        "list": 0
+      }
+    },
+    {
+      "op": "append",
+      "object": {
+        "id": 110,
+        "size": 6,
+        "x": 57,
+        "y": 45,
+        "list": 0
+      }
+    }
+  ]
+}

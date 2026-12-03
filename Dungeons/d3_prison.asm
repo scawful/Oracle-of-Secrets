@@ -11,5 +11,5 @@ org $73E000 ; @manifest-org-bank=$73
   incsrc "Dungeons/d3_prison_boss_gate.asm"
   incsrc "Dungeons/d3_prison_patrol.asm"
   incsrc "Dungeons/d3_prison_thief.asm"
-assert pc() <= $73F600, "D3 prison exceeded bank $73 slice ($73E000-$73F5FF before Cuccos_GfxStart)"
+assert pc() <= $73F400, "D3 prison exceeded bank $73 slice ($73E000-$73F3FF before the Zora rim stamp data)"
 pullpc

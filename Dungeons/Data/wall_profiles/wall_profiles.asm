@@ -1895,7 +1895,11 @@ WallSel_RestoreExtra:
   LDA.l read3($0E97F6)-$C0+$02B : STA.l $7EFE00+$02B
   LDA.l read3($0E97F6)-$C0+$02C : STA.l $7EFE00+$02C
   LDA.l read3($0E97F6)-$C0+$02D : STA.l $7EFE00+$02D
+  LDA.l read3($0E97F6)-$C0+$030 : STA.l $7EFE00+$030
   LDA.l read3($0E97F6)-$C0+$034 : STA.l $7EFE00+$034
+  LDA.l read3($0E97F6)-$C0+$035 : STA.l $7EFE00+$035
+  LDA.l read3($0E97F6)-$C0+$036 : STA.l $7EFE00+$036
+  LDA.l read3($0E97F6)-$C0+$037 : STA.l $7EFE00+$037
   LDA.l read3($0E97F6)-$C0+$038 : STA.l $7EFE00+$038
   LDA.l read3($0E97F6)-$C0+$03C : STA.l $7EFE00+$03C
   LDA.l read3($0E97F6)-$C0+$03D : STA.l $7EFE00+$03D
@@ -3401,6 +3405,10 @@ WallSel_SyncStyleTileAttr:
   LDA.b #$01
   STA.l $7EFE00+$026
   STA.l $7EFE00+$027
+  STA.l $7EFE00+$02C
+  STA.l $7EFE00+$030
+  STA.l $7EFE00+$035
+  STA.l $7EFE00+$036
   STA.l $7EFE00+$038
   STA.l $7EFE00+$03C
   LDX.b #$02
@@ -3445,6 +3453,10 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$0EB
   STA.l $7EFE00+$0F5
   STA.l $7EFE00+$0F7
+  LDA.b #$02
+  STA.l $7EFE00+$037
+  STA.l $7EFE00+$0A7
+  STA.l $7EFE00+$0A8
   LDA.b #$10
   STA.l $7EFE00+$086
   STA.l $7EFE00+$089
@@ -3452,9 +3464,12 @@ WallSel_SyncStyleTileAttr:
   STA.l $7EFE00+$085
   STA.l $7EFE00+$088
   LDA.b #$28
+  STA.l $7EFE00+$034
   STA.l $7EFE00+$05B
   STA.l $7EFE00+$062
   LDA.b #$2A
+  STA.l $7EFE00+$02B
+  STA.l $7EFE00+$02D
   STA.l $7EFE00+$065
   STA.l $7EFE00+$06A
   PLX

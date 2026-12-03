@@ -36,7 +36,7 @@
    "remap_from": "0x0A",
    "copy_of": "0x0A",
    "source": "zora_dark_v10.slot0.txt",
-   "decoded_sha256": "7be8dca30466cb1a8902de122b89c184dcad0d38fd9079bd4435018e5ff7b2a2"
+   "decoded_sha256": "ae5cee75ca8d8a2c5f01b71fe7496aac734e5de0e36a040e7235b4f5c912975c"
   },
   {
    "slot": 1,
@@ -44,7 +44,7 @@
    "remap_from": "0x01",
    "copy_of": "0x01",
    "source": "zora_dark_v10.slot1.txt",
-   "decoded_sha256": "a470c509320bb7f3020153a70f60cc2cd458897551fc2561f8c7b98aa3faedd0"
+   "decoded_sha256": "45b54835312dc567b611d6a7060bdf291e5685a1b63f291e84c86d715d704532"
   },
   {
    "slot": 2,
@@ -52,7 +52,7 @@
    "remap_from": "0x15",
    "copy_of": "0x15",
    "source": "zora_dark_v10.slot2.txt",
-   "decoded_sha256": "121127ecd3fee1b97a6c3eb97678fca0a4823df5fba56927717a7be0ed3a5130"
+   "decoded_sha256": "d36b194b25fb6cff97380e2c0b62ca36c940609e374cf5da7e07d0489a609d3f"
   },
   {
    "slot": 3,
@@ -195,6 +195,8 @@
   "0A2",
   "0A3",
   "0A6",
+  "0A7",
+  "0A8",
   "0BA",
   "0C1",
   "0C2",
@@ -307,7 +309,17 @@
   "03D": "0x00",
   "026": "0x01",
   "027": "0x01",
-  "0BA": "0x00"
+  "0BA": "0x00",
+  "02B": "0x2A",
+  "02C": "0x01",
+  "02D": "0x2A",
+  "030": "0x01",
+  "034": "0x28",
+  "035": "0x01",
+  "036": "0x01",
+  "037": "0x02",
+  "0A7": "0x02",
+  "0A8": "0x02"
  },
  "palette": null,
  "expanded_palette": {
@@ -353,13 +365,13 @@
    {
     "first": 53,
     "words": [
-     "$1040",
-     "$1CA0",
-     "$2920",
-     "$31A4",
-     "$3E2A",
-     "$4EAF",
-     "$5B34"
+     "$28A7",
+     "$3108",
+     "$396A",
+     "$460C",
+     "$528E",
+     "$5EF2",
+     "$6B56"
     ]
    },
    {
@@ -378,7 +390,7 @@
  },
  "blocked": [],
  "free_chars_left": 191,
- "note": "D4 Zora Temple \u2014 MC Cascade Jade 4-Tile Walls, Teal-Stone Doors & Grand Exit",
+ "note": "D4 Zora Temple \u2014 Living Water pale-blue masonry with the selected room $044 turned rim, preserved mitres and blue-gray stone doors.",
  "classes": [
   "001",
   "002",
