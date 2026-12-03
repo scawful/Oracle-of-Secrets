@@ -132,6 +132,7 @@ IceBlock_LoadSet:
 
 IceBlock_InitializeTilesets:
   JSL $00E19B
+  JSL Syrup_ShopVram
   JSL IceBlock_OverlayVram
   RTL
 endif

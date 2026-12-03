@@ -150,4 +150,5 @@ OracleFS_LoadGfx:
   RTL
 }
 
+assert pc() <= $59AB00, "File Select overlaps the Syrup room pages"
 pullpc

@@ -110,12 +110,13 @@ BANK_CLAIMS = [
                  "Core/Generated/source_sprite_sheets/sheet_overrides.asm"]},
     {"owner": "masks / bestiary", "lo": 0x42, "hi": 0x42,
      "sources": ["Masks/all_masks.asm", "Menu/rings/bestiary.asm"]},
-    {"owner": "menu icons / OOSG sheet overflow", "lo": 0x43, "hi": 0x43,
+    {"owner": "menu icons / OOSG sheet overflow / Syrup hut", "lo": 0x43, "hi": 0x43,
      "sources": [
          "Core/Generated/menu_icons/menu_icon_overrides.asm",
          "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
+         "Sprites/NPCs/syrup_hut.asm",
      ],
-     "note": "Partitioned: menu_icon_overrides.asm owns $43:8000-$43:9FFF; sheet_overrides.asm owns overflow $43:A000-$43:DFFF."},
+     "note": "Partitioned: menu_icon_overrides.asm owns $43:8000-$43:9FFF; sheet_overrides.asm owns overflow $43:A000-$43:DFFF; Syrup owns $43:E000-$43:FFFF."},
     {"owner": "sheet overflow + docks + wall_profile_selector", "lo": 0x44, "hi": 0x44,
      "sources": ["Overworld/custom_gfx.asm", "Overworld/docks_profile.asm",
                  "Core/Generated/source_sprite_sheets/sheet_overrides.asm",
@@ -778,8 +779,9 @@ def check_bank43_partition(
     repo_root: Path = REPO_ROOT,
     bank43_entries: list[tuple[str, int, int]] | None = None,
 ) -> list[str]:
-    """Verify Bank $43 writers stay disjoint: menu icons in $43:8000-$9FFF, OOSG in $43:A000-$DFFF."""
+    """Verify Bank $43 writers stay disjoint: menu icons in $43:8000-$9FFF, OOSG in $43:A000-$DFFF, Syrup room graphics in $43:E000-$FFFF."""
     bounds = {
+        "Sprites/NPCs/syrup_hut.asm": (0x43E000, 0x440000, "Syrup room graphics"),
         "Core/Generated/menu_icons/menu_icon_overrides.asm": (0x438000, 0x43A000, "menu_icon_overrides.asm"),
         "Core/Generated/source_sprite_sheets/sheet_overrides.asm": (0x43A000, 0x43E000, "sheet_overrides.asm overflow"),
     }

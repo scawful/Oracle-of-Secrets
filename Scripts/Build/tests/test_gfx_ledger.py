@@ -46,6 +46,9 @@ class BankChecks(unittest.TestCase):
             [],
         )
         self.assertEqual(g.check_bank43_partition(g.REPO_ROOT), [])
+        syrup = "Sprites/NPCs/syrup_hut.asm"
+        self.assertEqual(g.source_conflicts(g.BANK_CLAIMS, [(syrup, 1, 0x43)]), [])
+        self.assertTrue(g.check_bank43_partition(g.REPO_ROOT, [(syrup, 1, 0x43DFFF)]))
         bad_menu = g.check_bank43_partition(
             g.REPO_ROOT,
             bank43_entries=[("Core/Generated/menu_icons/menu_icon_overrides.asm", 10, 0x43A000)],

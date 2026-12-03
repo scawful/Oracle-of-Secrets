@@ -143,7 +143,9 @@ def validate_reservation(root, rom):
                 address = int(match[1], 16) & 0x7FFFFF
                 if address >> 16 == 0x43:
                     sheets = (root/'Core/Generated/source_sprite_sheets/sheet_overrides.asm').resolve()
-                    require(source == sheets and 0x43A000 <= address < 0x43E000,
+                    syrup = (root/'Sprites/NPCs/syrup_hut.asm').resolve()
+                    require((source == sheets and 0x43A000 <= address < 0x43E000)
+                            or (source == syrup and address == 0x43E000),
                             'another reachable source owns bank $43: '+str(source))
     for global_id in range(N):
         address = ptr(rom, global_id)

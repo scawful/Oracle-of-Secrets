@@ -141,6 +141,7 @@ D8Farore_OverlayBuffer:
 
 D8Farore_InitializeTilesets:
   JSL $00E19B
+  JSL Syrup_ShopVram
 D8Farore_OverlayVram:
 {
   PHP : REP #$30 : PHA : PHX : PHY

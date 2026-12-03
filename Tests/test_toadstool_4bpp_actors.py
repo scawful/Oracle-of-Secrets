@@ -70,8 +70,8 @@ class TestToadstool4bppActors(unittest.TestCase):
 
     def test_puffstool_asm_4bpp_contracts(self) -> None:
         src = (ROOT / "Sprites" / "Enemies" / "puffstool.asm").read_text(encoding="utf-8")
-        self.assertIn("org $68E000", src)
-        self.assertIn("assert pc() <= $68F000", src)
+        self.assertIn("org $6BE400", src)
+        self.assertIn("assert pc() <= $6BF000", src)
         # Slot 3 ($5C00) only + $19/$0412 deferral + NMI arbiter
         self.assertIn("ADC.w #$5C00 : STA.w $2116", src)
         self.assertIn("$7E0019", src)
@@ -80,8 +80,10 @@ class TestToadstool4bppActors(unittest.TestCase):
         # Gameplay state machine preserved
         for label in ("Puffstool_Walking:", "Puffstool_Stunned:", "Puffstool_Spores:", "Puffstool_SpawnSpores:"):
             self.assertIn(label, src)
-        # Low-half Slot 3 ($5C00..$5DFF, 1024 B = 4 stages) so $E0..$FF stays untouched ($1E/$8A/$BB safe)
-        self.assertIn("CMP.b #$84 : BCS .abort_near", src)
+        # The high half is available only to Syrup on the outdoor hut screen.
+        self.assertIn("CMP.b #$88 : BCS .abort_near", src)
+        self.assertRegex(src, r"(?s)CMP\.b #\$84 : BCC \+.*?LDA\.b \$1B : BNE \.ordinary\s+LDA\.b \$8A : CMP\.b #\$22 : BNE \.ordinary")
+        self.assertEqual((ROOT / "Data/graphics/syrup_hut/syrup.4bpp").stat().st_size, 1024)
         self.assertIn('incbin "Data/graphics/enemies/puffstool_4bpp.4bpp":0..$400', src)
         self.assertIn("Puffstool_VramState : CMP.b #$01 : BEQ .vram_ready", src)
         self.assertIn("db $39, $39, $39", src)

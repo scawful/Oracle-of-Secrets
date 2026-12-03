@@ -169,7 +169,10 @@ def validate_reservation(root, rom):
                 address = int(match[1], 16) & 0x7FFFFF
                 if address >> 16 == 0x43:
                     menu = (root/'Core/Generated/menu_icons/menu_icon_overrides.asm').resolve()
-                    require(source == menu and address == 0x438000, 'another reachable source owns bank $43: '+str(source))
+                    syrup = (root/'Sprites/NPCs/syrup_hut.asm').resolve()
+                    require((source == menu and address == 0x438000)
+                            or (source == syrup and address == 0x43E000),
+                            'another reachable source owns bank $43: '+str(source))
                 require(address >> 16 != 0x40 or (source == (root/'Overworld/world_map.asm').resolve() and address == 0x408000), 'another reachable source owns bank $40: '+str(source))
                 require(address >> 16 != GLOBAL_START >> 16, 'another reachable source owns bank $47: '+str(source))
                 require(

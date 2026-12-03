@@ -333,7 +333,7 @@ Sprite_Puffstool_Draw_Long:
     db $00
 }
 
-; Arms 8-stage 4BPP Slot-3 DMA on room/area entry or invalidation.
+; Arms 4-stage 4BPP Slot-3 DMA (8 stages at the outdoor hut) on room/area entry or invalidation.
 ; Preserves full 16-bit A, X, Y, caller P, and DBR.
 Puffstool_EnsureVramLoaded:
 {
@@ -393,7 +393,7 @@ Puffstool_NmiUpload:
 .ctx_ok
   LDA.l Puffstool_VramState
   BPL .idle_near
-  CMP.b #$84 : BCS .abort_near
+  CMP.b #$88 : BCS .abort_near
   ; Defer across vanilla Graphics_IncrementalVRAMUpload ($19 / $0412)
   LDA.b $19 : BNE .yield_near
   LDA.w $0412 : BEQ +
@@ -422,16 +422,16 @@ Puffstool_NmiUpload:
   LDA.b #$80 : STA.w $2115
   LDA.b #Puffstool_GfxStart>>16 : STA.w $4304
 
-  ; Stage s = Puffstool_VramState & #$03 (0..3 -> low half $5C00..$5DFF ONLY!)
+  ; Stages 0..3 fill Puffstool tiles. Outdoor map $22 also uses stages 4..7.
   ; DMA source = Puffstool_GfxStart + (s * 256), VRAM word = $5C00 + (s * 128)
   REP #$20
   LDA.w #$1801 : STA.w $4300
-  LDA.l Puffstool_VramState : AND.w #$0003
-  XBA                                      ; s << 8 ($0000..$0300)
+  LDA.l Puffstool_VramState : AND.w #$0007
+  XBA                                      ; s << 8 ($0000..$0700)
   PHA
   CLC : ADC.w #Puffstool_GfxStart&$FFFF : STA.w $4302
   PLA
-  LSR A                                    ; s << 7 ($0000..$0180)
+  LSR A                                    ; s << 7 ($0000..$0380)
   CLC : ADC.w #$5C00 : STA.w $2116
   LDA.w #$0100 : STA.w $4305               ; 256 B linear burst
   SEP #$20
@@ -439,7 +439,15 @@ Puffstool_NmiUpload:
 
   LDA.l Puffstool_VramState : INC A
   CMP.b #$84 : BCC +
-    LDA.b #$01                             ; Stage 3 complete -> live!
+  CMP.b #$88 : BCS .loaded
+  ; Only the hut uses the high half of slot 3 for Syrup's cauldron.
+  PHA : LDA.b $1B : BNE .ordinary
+  LDA.b $8A : CMP.b #$22 : BNE .ordinary
+  PLA : BRA +
+.ordinary
+  PLA
+.loaded
+    LDA.b #$01                             ; All stages for this area are resident.
   +
   STA.l Puffstool_VramState
 
@@ -461,10 +469,11 @@ Puffstool_NmiUpload:
 }
 
 ; 1,024 bytes: Low-half 128x16 linear 4BPP sheet -> Slot 3 CHR $C0..$DF ($5C00..$5DFF ONLY)
-; High half ($E0..$FF, $5E00..$5FFF) is NEVER written (preserves $1E/$8A/$BB!)
+; Only outdoor map $22 uses the next 1024 bytes for Syrup in $E0..$FF.
 Puffstool_GfxStart:
   incbin "Data/graphics/enemies/puffstool_4bpp.4bpp":0..$400
 Puffstool_GfxEnd:
+  incbin "Data/graphics/syrup_hut/syrup.4bpp"
 
 assert Puffstool_GfxEnd-Puffstool_GfxStart == $0400, "Puffstool low-half 4BPP GFX must be 1024 bytes"
 assert (Puffstool_GfxStart>>16) == ((Puffstool_GfxEnd-1)>>16), "Puffstool GFX crossed bank"
