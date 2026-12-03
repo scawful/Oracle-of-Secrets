@@ -798,6 +798,19 @@ def load_kits() -> list[dict]:
             df_json = door_frames.get("json")
             if df_json is not None and not (REPO / str(df_json)).is_file():
                 raise SystemExit(f"{f.name}: door_frames json missing: {df_json}")
+            height = door_frames.get("grand_exit_height", 6)
+            if height not in (6, 8):
+                raise SystemExit(f"{f.name}: grand_exit_height must be 6 or 8 tile rows")
+            if height == 8:
+                if not df_json or not door_frames.get("grand_exit_s"):
+                    raise SystemExit(f"{f.name}: an eight-row exit needs a pattern and frame JSON")
+                frames = json.loads((REPO / df_json).read_text())
+                face = frames.get("south_fancy_exit", {})
+                stamp = frames.get("stamps", {}).get(face.get("stamp"), {})
+                if (face.get("origin") != [-3, -4] or face.get("size") != [10, 8]
+                        or stamp.get("height") != 8 or stamp.get("width") != 10
+                        or len(stamp.get("words", [])) != 80):
+                    raise SystemExit(f"{f.name}: eight-row exit must have 80 words at [-3,-4]")
         if row is not None and row not in PRIVATE_ROWS:
             raise SystemExit(f"{f.name}: private_row must be one of "
                              + ", ".join(f"${r:02X}" for r in PRIVATE_ROWS))
@@ -852,8 +865,9 @@ def load_kits() -> list[dict]:
             raise SystemExit(f"{f.name}: unsupported stream_bank ${sb:02X}")
         if sb in SYNC_ONLY_STREAM_BANKS and sync_st is None:
             raise SystemExit(f"{f.name}: stream_bank ${sb:02X} requires sync_style")
-        raw_slice = k.get("stream_slice")
-        if raw_slice is not None:
+        # A compressed sheet may occupy a different reserved slice than the kit default.
+        slice_pins = [k.get("stream_slice"), *(sheet.get("stream_slice") for sheet in k.get("sheets", []))]
+        for raw_slice in (pin for pin in slice_pins if pin is not None):
             if isinstance(raw_slice, bool) or not isinstance(raw_slice, int):
                 raise SystemExit(f"{f.name}: stream_slice must be an integer")
             eff_bank = sb if sb is not None else 0x45
@@ -1659,17 +1673,28 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
             for k, s in all_room_sheets:
                 E(f"  dw ${hx(s['room']):04X} : db ${hx(s['remap_from']):02X} : dl {room_sheet_label(k, s)}")
             E("WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00")
+            apron_styles = []
             for k in door_frame_kits:
                 st = hx(k["sync_style"])
                 df = k["door_frames"]
+                grand_exit = df.get("grand_exit_s") or "0"
+                if df.get("grand_exit_height") == 8:
+                    # DFR1 readers still see the final six rows. APR1 readers
+                    # prepend the first two rows from forty bytes earlier.
+                    grand_exit += "+40"
+                    apron_styles.append(st)
                 ptrs = [
                     df["pattern_lookup"],
-                    df.get("grand_exit_s") or "0",
+                    grand_exit,
                     df.get("stair_up_n") or "0",
                     df.get("stair_down_n") or "0",
                 ]
                 E(f"  db ${st:02X} : dl " + ", ".join(ptrs))
-            E("  db $00")
+            E("  db $00, $41, $50, $52, $31  ; ASCII APR1, independent of the active text table")
+            E(f"WallSel_DoorApronCount: db {len(apron_styles)}")
+            E("WallSel_DoorApronStyles:")
+            if apron_styles:
+                E("  db " + ", ".join(f"${st:02X}" for st in apron_styles))
 
         def _stream_size(rel_path: str) -> int:
             nonlocal bins
@@ -1690,7 +1715,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                     _sheet_label(k, s),
                     f"Dungeons/Data/kits/{stream_name(k, s)}",
                     f"{k['kit']} slot {s['slot']}",
-                    k.get("stream_slice"),
+                    s.get("stream_slice", k.get("stream_slice")),
                 ))
             for k, s in all_room_sheets:
                 if hx(k["stream_bank"]) == sb:
@@ -2096,7 +2121,7 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
                 spans = STREAM_BANK_RANGES.get(sb)
                 if not spans:
                     raise ValueError(f"kit {kit['kit']} unsupported stream_bank ${sb:02X}")
-                pinned = kit.get("stream_slice")
+                pinned = sheet.get("stream_slice", kit.get("stream_slice"))
                 if pinned is not None:
                     spans = (spans[pinned],)
                 if not any(comp in data[snes_pc(s):snes_pc(e)] for s, e in spans):

@@ -36,7 +36,8 @@
    "remap_from": "0x61",
    "copy_of": "0x61",
    "source": "d2_tail_palace.slot0.txt",
-   "decoded_sha256": "e6fcc86a4f01fdb05bd2d5eceb9669d8939380476716720c367071c7b59bf97e"
+   "decoded_sha256": "554bb245c9d6209a897bc4d891807016bd83931e7928a874c2f461790077e00a",
+   "stream_slice": 1
   },
   {
    "slot": 1,
@@ -53,7 +54,7 @@
    "remap_from": "0x10",
    "copy_of": "0x10",
    "source": "d2_tail_palace.slot2.txt",
-   "decoded_sha256": "fc916017de29e86d4d65085cdb2bc1b22ed9ed68d63bb47dacef5f5485576272"
+   "decoded_sha256": "60bfc018924fda646c05a4441ebb3ba48e81868422589b2bc6997b17ec897365"
   },
   {
    "slot": 3,
@@ -69,7 +70,7 @@
    "remap_from": "0x20",
    "copy_of": "0x20",
    "source": "d2_tail_palace.slot5.txt",
-   "decoded_sha256": "0dd5ce47a170dd53471116c227bd74e230a4d4bbf57ee9a1b052c3945ef5d8eb"
+   "decoded_sha256": "8dcba825e82cbba70ccbc050fe747e5919cb64b80176072cd96f5c717c4f3b7c"
   }
  ],
  "char_map": {},
@@ -477,6 +478,7 @@
   "grand_exit_s": "Oracle_D2TailArt_Grandexit_S",
   "stair_up_n": "Oracle_D2TailArt_StairUp_N",
   "stair_down_n": "Oracle_D2TailArt_StairDown_N",
-  "json": "Dungeons/Data/mc_kits/d2_tail_palace/d2_tail_door_frames.json"
+  "json": "Dungeons/Data/mc_kits/d2_tail_palace/d2_tail_door_frames.json",
+  "grand_exit_height": 8
  }
 }

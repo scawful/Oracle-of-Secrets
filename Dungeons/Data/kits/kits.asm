@@ -1486,7 +1486,7 @@ WallSel_RoomSheetTable:  ; (dw room, remap_from, dl stream), 6 B/entry
   dw $005B : db $24 : dl WallSel_RoomSheet_d1_giant_arena_05B_24
 WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00
   db $8F : dl Oracle_D1GrottoDoor_PatternLookup, Oracle_D1GrottoArt_Grandexit_S, Oracle_D1GrottoArt_StairUp_N, Oracle_D1GrottoArt_StairDown_N
-  db $90 : dl Oracle_D2TailDoor_PatternLookup, Oracle_D2TailArt_Grandexit_S, Oracle_D2TailArt_StairUp_N, Oracle_D2TailArt_StairDown_N
+  db $90 : dl Oracle_D2TailDoor_PatternLookup, Oracle_D2TailArt_Grandexit_S+40, Oracle_D2TailArt_StairUp_N, Oracle_D2TailArt_StairDown_N
   db $93 : dl Oracle_D3CastleDoor_PatternLookup, Oracle_D3CastleArt_Grandexit_S, Oracle_D3CastleArt_StairUp_N, Oracle_D3CastleArt_StairDown_N
   db $92 : dl Oracle_D3CastleDoor_PatternLookup, Oracle_D3CastleArt_Grandexit_S, Oracle_D3CastleArt_StairUp_N, Oracle_D3CastleArt_StairDown_N
   db $94 : dl Oracle_D3DungeonDoor_PatternLookup, 0, Oracle_D3DungeonArt_StairUp_N, Oracle_D3DungeonArt_StairDown_N
@@ -1525,7 +1525,10 @@ WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, st
   db $A5 : dl Oracle_TriforceDoor_PatternLookup, 0, Oracle_TriforceArt_StairUp_N, Oracle_TriforceArt_StairDown_N
   db $85 : dl Oracle_D4ZoraDoor_PatternLookup, Oracle_D4ZoraArt_Grandexit_S, Oracle_D4ZoraArt_StairUp_N, Oracle_D4ZoraArt_StairDown_N
   db $A3 : dl Oracle_ZoraJabuDoor_PatternLookup, Oracle_ZoraJabuArt_Grandexit_S, Oracle_ZoraJabuArt_StairUp_N, Oracle_ZoraJabuArt_StairDown_N
-  db $00
+  db $00, $41, $50, $52, $31  ; ASCII APR1, independent of the active text table
+WallSel_DoorApronCount: db 1
+WallSel_DoorApronStyles:
+  db $90
 assert pc() <= $630000, "bank $62 WSR3/kit streams exceeded $62E000-$62FFFF"
 org $458000
 WallSel_KitSheet_FD:  ; glacia_cave_art17 slot 3
@@ -1546,18 +1549,18 @@ WallSel_KitRemap_hos_timber_a_slot2:  ; hos_timber_a slot 2
   incbin "Dungeons/Data/kits/hos_timber_a.slot2.lz2"
 assert pc() <= $45B100, "bank $45 kit streams exceeded $458000-$45B0FF"
 org $60E100
-WallSel_KitRemap_d2_tail_palace_slot0:  ; d2_tail_palace slot 0
-  incbin "Dungeons/Data/kits/d2_tail_palace.slot0.lz2"
 WallSel_KitRemap_d2_tail_palace_slot1:  ; d2_tail_palace slot 1
   incbin "Dungeons/Data/kits/d2_tail_palace.slot1.lz2"
 WallSel_KitRemap_d2_tail_palace_slot2:  ; d2_tail_palace slot 2
   incbin "Dungeons/Data/kits/d2_tail_palace.slot2.lz2"
 WallSel_KitRemap_d2_tail_palace_slot3:  ; d2_tail_palace slot 3
   incbin "Dungeons/Data/kits/d2_tail_palace.slot3.lz2"
-assert pc() <= $60F300, "bank $60 slice 0 kit streams exceeded $60E100-$60F2FF"
-org $649300
 WallSel_KitRemap_d2_tail_palace_slot5:  ; d2_tail_palace slot 5
   incbin "Dungeons/Data/kits/d2_tail_palace.slot5.lz2"
+assert pc() <= $60F300, "bank $60 slice 0 kit streams exceeded $60E100-$60F2FF"
+org $649300
+WallSel_KitRemap_d2_tail_palace_slot0:  ; d2_tail_palace slot 0
+  incbin "Dungeons/Data/kits/d2_tail_palace.slot0.lz2"
 assert pc() <= $649900, "bank $60 slice 1 kit streams exceeded $649300-$6498FF"
 org $638000
 WallSel_KitRemap_d6_goron_faceted_slot0:  ; d6_goron_faceted slot 0

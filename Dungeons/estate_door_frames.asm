@@ -344,6 +344,9 @@ EstateDoor_LipNegOffsets:
 EstateDoor_Origins:
   dw $FFF6,$FFF6,$FF7A,$FF78,$FFF6,$FFF6,$FF7A,$FF7A
 
+EstateDoor_StampLong:
+  JSR EstateDoor_Stamp : RTL
+
 EstateDoor_Stamp:
   ; Stack while painting (16-bit words): column counter, roomward sample
   ; offset, total rows, face (0 N, 1 S, 2 W, 3 E; bit 15 = V-flip: X points
@@ -404,6 +407,8 @@ EstateDoor_Stamp:
 EstateDoor_LintelPriority:
   JSL EstateDoor_StraightStep
   PHA
+  ; The two-row APR1 carpet is walkable floor beneath Link.
+  LDA $09,S : CMP.w #2 : BEQ .keep
   LDA $0B,S : AND.w #3 : BEQ .north
   CMP.w #1 : BEQ .south
   CMP.w #2 : BEQ .west
@@ -421,6 +426,7 @@ EstateDoor_LintelPriority:
 .north
   ; First two rows (rows left + 1 >= total rows).
   LDA.b $0C : INC : CMP $09,S : BCS .set
+.keep
   PLA : RTS
 .set
   PLA : ORA.w #$2000
@@ -448,21 +454,22 @@ EstateDoor_GrandExit:
     pullns
     BNE + : JMP .vanilla
   +
-    ; Skip vanilla 10x8 obj2656 so rows 0..1 never stamp remapped vanilla tiles above our 10x6 frame.
+    ; APR1 styles prepend a two-row carpet to the six-row wall stamp.
+    ; Keep each stamp within its own 256-byte terrain record.
     PHP : PHX : PHY : PHA
     %estate_save_dp()
     LDA.b $BF : STA.b $00 : LDA.b $C1 : STA.b $02
-    JSL EstateDoor_GrandExitOrigin ; $08 += 2 rows (4 for D3 Kalyxo), Bank $2C
-    LDA.w #10 : STA.b $0A : LDA.w #6 : STA.b $0C
-    LDA.w #1 : STA.b $06
-    JSR EstateDoor_GetStyle : JSR EstateDoor_FindStyleEntry
+    LDA.w #10 : STA.b $0A
     PHB
     pushns : namespace off
     SEP #$20
     LDA.l WallSel_DoorFrameStyleTable+6,X : PHA : PLB
     REP #$20
+    LDA.l WallSel_DoorFrameStyleTable,X : AND.w #$00FF : PHA
     LDA.l WallSel_DoorFrameStyleTable+4,X : TAX
     pullns
+    PLA : JSL EstateDoor_GrandExitOrigin
+    LDA.w #6 : STA.b $0C : LDA.w #1 : STA.b $06
     JSR EstateDoor_Stamp
     PLB
     %estate_restore_dp()
