@@ -17,8 +17,13 @@ if read2($1BBB71) == $069A ; Saved entrance $81, overworld map-position row 128.
                         CMP.w #$001E : BCS .not_ours
   LDA.b $22 : CMP.w #$02C8 : BCC .outside_treads
               CMP.w #$02D8 : BCS .outside_treads
+if defined("SPECIAL_OVERWORLD_SHRINE_RUINS")
+  LDA.b $20 : CMP.w #$04B0 : BCC .outside_treads
+              CMP.w #$04BD : BCS .outside_treads
+else
   LDA.b $20 : CMP.w #$04BE : BCC .outside_treads
               CMP.w #$04CD : BCS .outside_treads
+endif
   LDY.w #$069A : BRA .enter
   .outside_treads
   ; An unregistered, out-of-map cell takes FindEntrance's ordinary no-match return.

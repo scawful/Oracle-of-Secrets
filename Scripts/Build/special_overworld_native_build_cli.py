@@ -138,6 +138,8 @@ def _constants(source, prepared, *, experimental_page_tile16=False):
         text += compiler.source_attribute_constants(prepared)
         if prepared['resource_plan'].get('shrine_beach'):
             text += '!SPECIAL_OVERWORLD_SHRINE_BEACH = 1\n'
+        if prepared['resource_plan'].get('shrine_ruins'):
+            text += '!SPECIAL_OVERWORLD_SHRINE_RUINS = 1\n'
     return text
 
 

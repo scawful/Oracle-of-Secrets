@@ -77,6 +77,11 @@ Lyra_SemanticCodeStart:
 Lyra_SemanticSparseSourceWord:
     PHP
 .dispatch:
+    ; Large readers have room to index each page by the upper four Tile16 ID bits.
+    ; Small code reservations retain their existing page-only lookup.
+if !SPECIAL_OVERWORLD_SEMANTIC_CODE_END-!SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE >= $1000
+    BRL Lyra_SemanticBlockReader
+endif
     PHX : PHY : PHA : CLD
     TYA : AND.w #$8001 : BNE .restore
     TXA : CMP.w #$0080 : BCC .restore
@@ -386,6 +391,45 @@ while !sem_p < 64
   db !sem_hit
   !sem_p #= !sem_p+1
 endwhile
+
+if !SPECIAL_OVERWORLD_SEMANTIC_CODE_END-!SPECIAL_OVERWORLD_SEMANTIC_CODE_BASE >= $1000
+; Entry from sparse dispatch with the caller's P already on the stack.
+; Block start indices have the same row units as the original page ranges.
+Lyra_SemanticBlockReader:
+    PHX : PHY : PHA : CLD
+    TYA : AND.w #$8001 : BNE .restore
+    TXA : CMP.w #$0080 : BCC .restore
+    CMP.w #!SPECIAL_OVERWORLD_SEMANTIC_CAPACITY : BCS .restore
+    AND.w #$003F : ASL #5 : PHA
+    TYA : XBA : AND.w #$0078 : LSR #2 : ORA $01,S : TAX : PLA
+    LDA.l Lyra_SemanticBlockStart|$800000, X
+    CMP.l (Lyra_SemanticBlockStart+2)|$800000, X : BCS .restore
+    PHA
+    LDA.l (Lyra_SemanticBlockStart+2)|$800000, X : PHA
+    TYA : LSR #3 : PHA
+    BRL Lyra_SemanticSparseSourceWord_search
+.restore:
+    PLA : PLY : PLX : PLP : RTL
+
+Lyra_SemanticBlockStart:
+!sem_cursor = 0
+!sem_page = $80
+while !sem_page < !SPECIAL_OVERWORLD_SEMANTIC_CAPACITY
+  !sem_bucket = 0
+  while !sem_bucket < 16
+    dw !sem_cursor
+    while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT && read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12)) == !sem_page && (read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12)+2)>>8) == !sem_bucket
+      !sem_cursor #= !sem_cursor+1
+    endwhile
+    !sem_bucket #= !sem_bucket+1
+  endwhile
+  !sem_page #= !sem_page+1
+endwhile
+while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT && read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12)) < $FFFF
+  !sem_cursor #= !sem_cursor+1
+endwhile
+dw !sem_cursor
+endif
 
 ; Large consecutive runs (the terrace has 255 rows per physical page) can
 ; resolve a quadrant directly. Only specialize complete, validated pages.

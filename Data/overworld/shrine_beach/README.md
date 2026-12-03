@@ -12,3 +12,13 @@ shasum -a 256 shrine-beach.sfc
 ```
 
 Use the resulting editable in the native Yaze project with page-local Tile16 enabled. Save, Build and Run use the normal project controls. The resident compiler binds the two page-specific art packs under `Data/graphics/sea_zora_domain/buildings`. Subsequent layout changes belong in the saved editable. Keep the cracked-pot center and west opening definitions when moving those stamps.
+
+## Solid masonry and sand-covered descent
+
+Apply `ruins.bps` to the shared editable that contains the two Blade Brothers and the relocated Fishing Village house (SHA-256 `419db3ae3e71077956ce1b0fbdcbcdc6be02d503b5f0ef95821488fc1d96006e`). The result is the editable with those changes and the repaired Shrine beach (SHA-256 `ed30ca0976082dfa392a2615c485db0b1409faa36ec7ef9663ca000d6c630e6e`).
+
+```sh
+flips --apply Data/overworld/shrine_beach/ruins.bps blade-brothers.sfc shrine-ruins.sfc
+```
+
+On the repaired beach the masonry stops Link at the exposed faces. The original treads remain open and lead under the sand lintel to room $0CA. The regional compiler recognizes the solid mosaic in the saved layout and loads `wisdom-ruins` for that revision. Earlier beach layouts keep their original artwork and stair depth.
