@@ -323,6 +323,16 @@ SpriteDraw_RunningBoy:
   #_05EA3D: dw   0,  -7 : db $2E, $40, $00, $02
   #_05EA45: dw   0,   1 : db $CE, $4E, $00, $02
 
+; [W3 owner: Core] USDASM Sprite_Main ($068350): always clear Link drag offsets
+; ($0B7C..$0B7F) even while Submodule ($11) != 0. Replacing BNE +$0C with BNE +$00
+; preserves the exact 5-cycle $11==0 timing (zero OPHCT RNG drift) while ensuring
+; drag written on the frame Link triggers stairs (e.g., Anti-Kirby 0xA8 suction or
+; DebirandoPit 0x63 before $A9->$DA spiral stairs) cannot latch across transitions.
+assert read4($06834E) == $0CD011A5, "Sprite_Main drag-reset branch moved"
+org $068350 ; @hook module=Core name=SpriteMain_AlwaysResetDrag kind=patch expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=2
+  db $D0, $00
+assert pc() == $068352
+
 ; [W3 owner: Sprites] USDASM SpritePrep_AgahnimsBarrier ($06891B): NOP #12 over overworld check so Sword Barrier works indoors.
 org $06891B : NOP #12
 
