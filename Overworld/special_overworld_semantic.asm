@@ -454,6 +454,43 @@ macro SemanticDensePage(page, first, count, row)
 ?next:
 endmacro
 
+; A densely populated group of 256 local IDs can have holes. Map each ID
+; to its ordinal among the registered rows. A hole returns the input word.
+macro SemanticDenseBucket(page, bucket, count, begin)
+    CPX.w #<page> : BNE ?skip
+    CPY.w #(<bucket>*$0800) : BCC ?skip
+    CPY.w #((<bucket>+1)*$0800) : BCC ?lookup
+?skip:
+    BRL ?next
+?lookup:
+    PHX : PHA
+    TYA : LSR : BCS ?missing
+    LSR #2 : AND.w #$00FF : TAX
+    LDA.l ?table|$800000, X : AND.w #$00FF
+    CMP.w #<count> : BCS ?missing
+    CLD : ASL #2 : PHA : ASL : CLC : ADC $01,S : STA $01,S
+    TYA : AND.w #$0006 : CLC : ADC $01,S : TAX : PLA : PLA
+    !sem_group_words #= (!SPECIAL_OVERWORLD_SEMANTIC_ROWS|$800000)+4+(<begin>*12)
+    LDA.l !sem_group_words, X
+    PLX : PLP : RTL
+?missing:
+    PLA : PLX : PLP : RTL
+?table:
+    !sem_ordinal = 0
+    !sem_id = 0
+    while !sem_id < 256
+      if !sem_ordinal < <count> && read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+((<begin>+!sem_ordinal)*12)+2) == ((<bucket>*256)+!sem_id)
+        db !sem_ordinal
+        !sem_ordinal #= !sem_ordinal+1
+      else
+        db $FF
+      endif
+      !sem_id #= !sem_id+1
+    endwhile
+    assert !sem_ordinal == <count>
+?next:
+endmacro
+
 !sem_dense_pages = 0
 !sem_cursor = 0
 while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT
@@ -475,6 +512,42 @@ Lyra_SemanticSourceWord:
       endif
       !sem_dense_pages #= !sem_dense_pages+1
       %SemanticDensePage(!sem_page, !sem_first, !sem_count, !sem_begin)
+    endif
+  endif
+endwhile
+; Allocate direct bucket lookups after the cheaper consecutive-page readers.
+; Each candidate needs room for its code, 256 ordinal bytes and the dispatch.
+!sem_cursor = 0
+while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT && pc()+$160 <= !SPECIAL_OVERWORLD_SEMANTIC_CODE_END
+  !sem_page #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12))
+  if !sem_page == $FFFF
+    !sem_cursor #= !SPECIAL_OVERWORLD_SEMANTIC_COUNT
+  else
+    !sem_begin #= !sem_cursor
+    while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT && read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12)) == !sem_page
+      !sem_cursor #= !sem_cursor+1
+    endwhile
+    !sem_first #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_begin*12)+2)
+    !sem_last #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+((!sem_cursor-1)*12)+2)
+    ; Consecutive pages of this size already have a direct reader above.
+    if !sem_cursor-!sem_begin >= 128 && !sem_last-!sem_first+1 != !sem_cursor-!sem_begin
+      !sem_group #= !sem_begin
+      while !sem_group < !sem_cursor && pc()+$160 <= !SPECIAL_OVERWORLD_SEMANTIC_CODE_END
+        !sem_group_begin #= !sem_group
+        !sem_bucket #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_group*12)+2)>>8
+        while !sem_group < !sem_cursor && (read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_group*12)+2)>>8) == !sem_bucket
+          !sem_group #= !sem_group+1
+        endwhile
+        !sem_group_count #= !sem_group-!sem_group_begin
+        if !sem_group_count >= 128
+          if !sem_dense_pages == 0
+Lyra_SemanticSourceWord:
+            PHP
+          endif
+          !sem_dense_pages #= !sem_dense_pages+1
+          %SemanticDenseBucket(!sem_page, !sem_bucket, !sem_group_count, !sem_group_begin)
+        endif
+      endwhile
     endif
   endif
 endwhile

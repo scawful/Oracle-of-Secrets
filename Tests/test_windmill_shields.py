@@ -447,17 +447,20 @@ class WindmillGuyCompiledTests(unittest.TestCase):
 class WindmillDualArchAndShieldContractsTests(unittest.TestCase):
     def test_valid_door_types_expanded_includes_windmill_dual_arch_pairs(self) -> None:
         text = ENTRANCES_ASM.read_text(encoding="utf-8")
-        self.assertIn("LDX.w #$0068", text)
-        self.assertIn("assert ValidDoorTypesExpanded_high-ValidDoorTypesExpanded_low == $6A", text)
-        self.assertIn("assert ValidDoorTypesExpanded_end-ValidDoorTypesExpanded_high == $6A", text)
+        self.assertIn("assert ValidDoorTypesExpanded_high-ValidDoorTypesExpanded_low == $6C", text)
+        self.assertIn("assert ValidDoorTypesExpanded_end-ValidDoorTypesExpanded_high == $6C", text)
 
         lo_blk = text.split("ValidDoorTypesExpanded_low:")[1].split("ValidDoorTypesExpanded_high:")[0]
         hi_blk = text.split("ValidDoorTypesExpanded_high:")[1].split("ValidDoorTypesExpanded_end:")[0]
         lo = [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{4})", re.sub(r";[^\n]*", "", lo_blk))]
         hi = [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{4})", re.sub(r";[^\n]*", "", hi_blk))]
-        self.assertEqual(len(lo), 53)
-        self.assertEqual(len(hi), 53)
-        pairs = set(zip(lo, hi))
+        self.assertEqual(len(lo), 54)
+        self.assertEqual(len(hi), 54)
+        ordered = list(zip(lo, hi, strict=True))
+        self.assertEqual(ordered[0], (0x00FE, 0x014A))
+        self.assertEqual(ordered[1:], sorted(set(ordered[1:])))
+        pairs = set(ordered)
+        self.assertIn((0x011A, 0x011B), pairs)  # Docks boat door
         self.assertIn((0x0131, 0x0131), pairs)  # $035E -> neighbor $0FE7
         self.assertIn((0x01A4, 0x01A4), pairs)  # $035C/$0360 -> neighbor $0FE6/$0FE8
         self.assertIn((0x0139, 0x0138), pairs)  # $0362 -> neighbor $0FE9

@@ -10,9 +10,10 @@ class SemanticConsumersTest(unittest.TestCase):
   extra=''
   if entrances:
    path=R.ROOT/'Overworld/entrances.asm'
+   matcher=path.with_name('door_pattern_lookup.asm')
    # Old-reader control assembles the maintained OFF branch of this source.
    if old_entrances:extra+='!SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 0\n'
-   extra+='Overworld_DrawMap16_Persist = $1BC97C\norg $358000\nnamespace Oracle\n'+f'incsrc "{path}"\nnamespace off\n'
+   extra+='Overworld_DrawMap16_Persist = $1BC97C\norg $358000\nnamespace Oracle\n'+f'incsrc "{path}"\nincsrc "{matcher}"\nnamespace off\n'
    if old_entrances:extra+='!SPECIAL_OVERWORLD_SEMANTIC_ENABLED = 1\n'
    updates=tuple(updates)+((0x02EEF7,bytes.fromhex('a9a40d9f00207e')),(0x02EF1A,bytes.fromhex('9f02207e')),(0x02EF26,bytes.fromhex('9c9606')))
   # Actual displaced native prefixes with an explicit RTL probe boundary.

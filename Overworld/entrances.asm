@@ -70,6 +70,14 @@ Overworld_UseEntrance:
 
   ; Sea Zora region door cells ($90 temple gate, $A0 village huts).
   JSL SeaZoraRegion_DoorCell : BCC .not_sea_zora_region
+if defined("SPECIAL_OVERWORLD_SHRINE_BEACH")
+if read2($1BBB71) == $069A
+    BEQ .sea_zora_enter
+    ; Restore the carry of the final unsuccessful registration comparison.
+    CMP.l Overworld_ExpandedEntranceTileIndex : LDX.w #$FFFE : SEP #$30 : RTL
+    .sea_zora_enter
+endif
+endif
     JMP FindEntrance
   .not_sea_zora_region
 
@@ -471,17 +479,10 @@ endif
   ; Wayward Village ($23) R7 P4 doors: MC cottages ($44, $46) and Stone Civic Hall ($42).
   JSL Wayward_CheckR7Doors_Long : BCS .enter_found
 
-  ; Size of ValidDoorTypes
-  LDX.w #$006A
-
-  .check_next
-    LDA.b $00 : CMP.l ValidDoorTypesExpanded_low, X : BNE .low_byte_fail
-      LDA.b $02 : CMP.l ValidDoorTypesExpanded_high, X : BEQ .enter_found
-
-    .low_byte_fail
-    DEX
-    DEX
-  BPL .check_next
+  ; Negative X is the original no-match sentinel. FindEntrance initializes
+  ; X from the registered entrance table before using it.
+  JSL OverworldDoor_MatchPattern|$800000
+  BPL .enter_found
 
   .no_door
   STZ.w $04B8
@@ -782,37 +783,24 @@ pullpc
 
 ; $DB8BF-$DB916 - chr types indicating door entrances
 
+; Entry zero is the final comparison on a legacy miss. Keep all later
+; (low, high) pairs sorted lexicographically for the bounded matcher.
 ValidDoorTypesExpanded_low:
- dw $00FE, $00C5, $00FE, $0114 ; 00: ???, House Door, ???, ???
- dw $0115, $0175, $0156, $00F5 ; 01:
- dw $00E2, $01EF, $0119, $00FE ; 02: ???, ???, ???, Desert Door
- dw $0172, $0177, $013F, $0172 ; 03:
- dw $0112, $0161, $0172, $014C ; 04: ???, ???, Dam Door, ???
- dw $0156, $01EF, $00FE, $00FE ; 05:
- dw $00FE, $010B, $0173, $0143 ; 06: ???, ???, ???, Tower of Hera
- dw $0149, $0175, $0103, $0100 ; 07:
- dw $01C6, $015E, $0167, $0128 ; 08: Waterfall, ???, ???, ???
- dw $0131, $0112, $016D, $0163 ; 09:
- dw $0173, $00FE, $0113, $0177 ; 10:
- dw $00EA, $013B, $0174, $011B ; 11: Lava Land Large, Lava Land Small, Goron Mines, Docks Boat Door
-  dw $0114, $00C5, $00E9, $01A4  ; 12: Docks Deck Hatch 0x572, Wisdom 0x7CD, Power 0xFF6, Windmill Arch 0xFE6/0xFE8 (BL)
-  dw $0139, $011A                 ; 13: Windmill Right-Arch East Jamb 0xFE9 (BL), Docks Boat Door Left 0x4F2 (BL)
-
+  dw $00FE, $00C5, $00C5, $00E2, $00E9, $00EA, $00F5, $00FE
+  dw $00FE, $00FE, $00FE, $00FE, $00FE, $0100, $0103, $010B
+  dw $0112, $0112, $0113, $0114, $0114, $0115, $0119, $011A
+  dw $011B, $0128, $0131, $0139, $013B, $013F, $0143, $0149
+  dw $014C, $0156, $0156, $015E, $0161, $0163, $0167, $016D
+  dw $0172, $0172, $0172, $0173, $0173, $0174, $0175, $0175
+  dw $0177, $0177, $01A4, $01C6, $01EF, $01EF
 ValidDoorTypesExpanded_high:
- dw $014A, $00C4, $014F, $0115 ; ???, House Door, ???, ???
- dw $0114, $0174, $0155, $00F5 ; 01:
- dw $00EE, $01EB, $0118, $0146 ; ???, ???, ???, Desert Door
- dw $0171, $0155, $0137, $0174 ; 03:
- dw $0173, $0121, $0164, $0155 ; ???, ???, Dam Door, ???
- dw $0157, $0128, $0114, $0123 ; 05:
- dw $0113, $0109, $0118, $0161 ; ???, ???, ???, Tower of Hera
- dw $0149, $0117, $0174, $0101 ; 07:
- dw $01C6, $0131, $0051, $014E ; Waterfall, ???, ???, ???
- dw $0131, $0112, $017A, $0163 ; 09:
- dw $0172, $01BD, $0152, $0167 ; 10:
- dw $00EB, $013A, $0174, $011A
- dw $00FE, $00C5, $00EA, $01A4  ; 12: Docks Deck Hatch 0x572, Wisdom 0x7CD, Power 0xFF6, Windmill Arch 0xFE6/0xFE8 (BR)
- dw $0138, $011B                 ; 13: Windmill Right-Arch East Jamb 0xFE9 (BR), Docks Boat Door Left 0x4F2 (BR)
+  dw $014A, $00C4, $00C5, $00EE, $00EA, $00EB, $00F5, $0113
+  dw $0114, $0123, $0146, $014F, $01BD, $0101, $0174, $0109
+  dw $0112, $0173, $0152, $00FE, $0115, $0114, $0118, $011B
+  dw $011A, $014E, $0131, $0138, $013A, $0137, $0161, $0149
+  dw $0155, $0155, $0157, $0131, $0121, $0163, $0051, $017A
+  dw $0164, $0171, $0174, $0118, $0172, $0174, $0117, $0174
+  dw $0155, $0167, $01A4, $01C6, $0128, $01EB
 ValidDoorTypesExpanded_end:
 
 assert ValidDoorTypesExpanded_high-ValidDoorTypesExpanded_low == $6C

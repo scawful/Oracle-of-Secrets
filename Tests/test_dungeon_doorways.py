@@ -226,6 +226,7 @@ org $0FFDAA
 
 org $358000
 incsrc "{ROOT}/Overworld/entrances.asm"
+incsrc "{ROOT}/Overworld/door_pattern_lookup.asm"
 """
         cls.rom, cls.labels = _assemble(tmp_dir, "doorways", buf, asm_src)
         cls.lib = _compile_cpu(tmp_dir)

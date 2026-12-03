@@ -2,7 +2,8 @@
 ; (.up_input_ok) by JSL. Lives in Bank $6B because Bank $34 is full.
 ; Entry: M=16, X=16, Y = Link's Tile16 cell, DBR in WRAM-mirror range.
 ; Exit:  carry clear = not ours (Y unchanged).
-;        carry set, A=0 = enter: Y = registered cell, caller JMPs FindEntrance.
+;        carry set, Z set = enter: Y = registered cell.
+;        carry set, Z clear = the Shrine has rejected this approach.
 SeaZoraRegion_DoorCell:
 {
 if defined("SPECIAL_OVERWORLD_SHRINE_BEACH")
@@ -26,8 +27,9 @@ else
 endif
   LDY.w #$069A : BRA .enter
   .outside_treads
-  ; An unregistered, out-of-map cell takes FindEntrance's ordinary no-match return.
-  LDY.w #$7FFE : BRA .enter
+  ; An off-center foot cannot enter. Leave the same scratch cell and exhausted
+  ; index as a registration miss without searching both entrance tables.
+  LDY.w #$7FFE : TYA : STA.b $00 : SEC : RTL
   .other_areas
 endif
 endif

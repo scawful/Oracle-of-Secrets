@@ -492,6 +492,7 @@ SelectReactionMessage:
 
 org $358000
 incsrc "Overworld/entrances.asm"
+incsrc "Overworld/door_pattern_lookup.asm"
 org $34B100
 incsrc "Overworld/storm.asm"
 incsrc "Sprites/Enemies/stalfos_patrol.asm"

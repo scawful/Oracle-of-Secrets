@@ -195,6 +195,7 @@ org $0FFDAA
 
 org $358000
 incsrc "{ROOT}/Overworld/entrances.asm"
+incsrc "{ROOT}/Overworld/door_pattern_lookup.asm"
 """
         with tempfile.TemporaryDirectory() as td:
             rom, labels = _assemble(Path(td), "docks_doors", buf, asm_src)

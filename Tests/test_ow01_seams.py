@@ -215,6 +215,7 @@ D3Prison_WingEntranceAllowed:
 
 org $358000
 incsrc "{ROOT}/Overworld/entrances.asm"
+incsrc "{ROOT}/Overworld/door_pattern_lookup.asm"
 """
         cls.rom, cls.labels = _assemble(tmp_dir, "ow01_entrances", buf, asm_src)
         cls.lib = load_lakesnes_lib(lakesnes=LAKESNES_DIR, root=ROOT, cpu_cls=Cpu)

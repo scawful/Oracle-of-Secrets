@@ -276,6 +276,7 @@ incsrc "{ROOT / 'Dungeons/sky_d8_gate.asm'}"
 
 org $349500
 incsrc "{ROOT / 'Overworld/entrances.asm'}"
+incsrc "{ROOT / 'Overworld/door_pattern_lookup.asm'}"
 
 org $328000
 Sprite_HyruleDream_Draw:

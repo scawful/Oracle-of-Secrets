@@ -347,6 +347,7 @@ Overworld_ClampScrollTarget:
   RTL
 }
 
+  incsrc "Overworld/door_pattern_lookup.asm"
   assert pc() <= $6CA800, "Liftables/Bank6C overworld slice exceeded $6CA000-$6CA7FF"
 pullpc
 incsrc "Overworld/courage_island_gate.asm"
