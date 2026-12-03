@@ -24,8 +24,9 @@ int main(int argc, char** argv) try {
   image.version = PNG_IMAGE_VERSION;
   if (!png_image_begin_read_from_file(&image, path.c_str()))
     throw std::runtime_error(image.message);
-  if (image.width != 64 || image.height != 328 || !(image.format & PNG_FORMAT_FLAG_COLORMAP))
-    throw std::runtime_error("Expected ten stacked 64 x 32 indexed poses and eight swatch rows");
+  const int bands = image.height == 336 ? 2 : 1;
+  if (image.width != 64 || image.height != 320 + 8 * bands || !(image.format & PNG_FORMAT_FLAG_COLORMAP))
+    throw std::runtime_error("Expected ten stacked 64 x 32 indexed poses and a swatch strip per OBJ row");
   // libpng may reorder a simplified colormap. The bottom strip maps each returned
   // byte back to its actual OBJ index, including visually identical palette entries.
   image.format = PNG_FORMAT_RGBA_COLORMAP;
@@ -33,9 +34,12 @@ int main(int argc, char** argv) try {
   if (!png_image_finish_read(&image, nullptr, pixels.data(), 0, palette.data()))
     throw std::runtime_error(image.message);
   png_image_free(&image);
-  std::array<int,256> indices;
-  indices.fill(-1);
-  for (int i = 0; i < 16; ++i) indices[pixels[320 * 64 + i * 4]] = i;
+  std::array<std::array<int,256>,2> indices;
+  for (int band = 0; band < bands; ++band) {
+    indices[band].fill(-1);
+    for (int i = 0; i < 16; ++i) indices[band][pixels[(320 + 8 * band) * 64 + i * 4]] = i;
+    indices[band][pixels[320 * 64]] = 0;  // Both bands share the transparent PNG index.
+  }
   std::vector<std::array<uint8_t,64>> tiles;
   std::vector<uint8_t> poses;
   for (int y = 0; y < 320; y += 8) {
@@ -43,7 +47,8 @@ int main(int argc, char** argv) try {
       std::array<uint8_t,64> tile;
       for (int row = 0; row < 8; ++row)
         for (int col = 0; col < 8; ++col) {
-          int index = indices[pixels[(y + row) * 64 + x + col]];
+          const int band = bands == 2 ? (y % 32) / 16 : 0;
+          int index = indices[band][pixels[(y + row) * 64 + x + col]];
           if (index < 0) throw std::runtime_error("Pixel missing from palette strip");
           tile[row * 8 + col] = index;
         }
