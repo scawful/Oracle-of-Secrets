@@ -75,7 +75,10 @@ Lyra_SemanticCodeStart:
 ; Uses O(1) compile-time page range [low, high) so empty pages exit in 0
 ; iterations and populated pages binary-search only their own ID slice.
 Lyra_SemanticSourceWord:
-    PHP : PHX : PHY : PHA : CLD
+    PHP
+    BRL Lyra_SemanticDensePages
+.sparse:
+    PHX : PHY : PHA : CLD
     TYA : AND.w #$8001 : BNE .restore
     TXA : CMP.w #$0080 : BCC .restore
     CMP.w #!SPECIAL_OVERWORLD_SEMANTIC_CAPACITY : BCS .restore
@@ -384,6 +387,50 @@ while !sem_p < 64
   db !sem_hit
   !sem_p #= !sem_p+1
 endwhile
+
+; Large consecutive runs (the terrace has 255 rows per physical page) can
+; resolve a quadrant directly. Only specialize complete, validated pages.
+; Emit at the end so small code allocations can keep using the binary search.
+; Y = id*8 + quadrant*2. Add (Y >> 1) & $3FFC to obtain id*12 + quadrant*2.
+macro SemanticDensePage(page, first, count, row)
+    CPX.w #<page> : BNE ?next
+    CPY.w #(<first>*8) : BCC ?unchanged
+    CPY.w #((<first>+<count>)*8) : BCS ?unchanged
+    PHX : PHA
+    TYA : LSR : BCS ?odd
+    AND.w #$3FFC
+    PHY : CLD : ADC $01,S : TAX : PLY ; even Y left carry clear
+    PLA
+    !sem_word_bias #= (!SPECIAL_OVERWORLD_SEMANTIC_ROWS|$800000)+4+((<row>-<first>)*12)
+    LDA.l !sem_word_bias, X
+    PLX : PLP : RTL
+?odd:
+    PLA : PLX
+?unchanged:
+    PLP : RTL
+?next:
+endmacro
+
+Lyra_SemanticDensePages:
+!sem_cursor = 0
+while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT
+  !sem_page #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12))
+  if !sem_page == $FFFF
+    !sem_cursor #= !SPECIAL_OVERWORLD_SEMANTIC_COUNT
+  else
+    !sem_begin #= !sem_cursor
+    while !sem_cursor < !SPECIAL_OVERWORLD_SEMANTIC_COUNT && read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_cursor*12)) == !sem_page
+      !sem_cursor #= !sem_cursor+1
+    endwhile
+    !sem_count #= !sem_cursor-!sem_begin
+    !sem_first #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+(!sem_begin*12)+2)
+    !sem_last #= read2(!SPECIAL_OVERWORLD_SEMANTIC_ROWS+((!sem_cursor-1)*12)+2)
+    if !sem_count >= 128 && !sem_last-!sem_first+1 == !sem_count && pc()+48 <= !SPECIAL_OVERWORLD_SEMANTIC_CODE_END
+      %SemanticDensePage(!sem_page, !sem_first, !sem_count, !sem_begin)
+    endif
+  endif
+endwhile
+    BRL Lyra_SemanticSourceWord_sparse
 
 Lyra_SemanticCodeEnd:
 assert pc() <= !SPECIAL_OVERWORLD_SEMANTIC_CODE_END, "Semantic code exceeds explicit bound"
