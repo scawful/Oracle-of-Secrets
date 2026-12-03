@@ -48,6 +48,16 @@ def start_route(report, **state):
     return target
 
 
+def dry_pickup_report(rom_sha256=ROM):
+    report = surface_report(rom_sha256)
+    t = start_route(report, room_id=0x12a, lx=470, ly=120, layer=0, link_state=0)
+    step(t, "Right", room_id=56, lx=25)
+    step(t, "Down", lx=88, ly=264)
+    step(t, "A", observation=dict(carrying=1, pot_attr=0, key_at_pot=True))
+    step(t, "Down", ly=288, observation=dict(carrying=0, small_keys=1, key_at_pot=False))
+    return report
+
+
 class D4RouteTests(unittest.TestCase):
     def status(self, check, report, rom=ROM):
         return d4.evaluate(check, rom, report)["status"]
@@ -90,12 +100,8 @@ class D4RouteTests(unittest.TestCase):
         self.assertEqual(self.status("pre_mask_surface", report), "unverified")
 
     def test_dry_pickup_after_actual_w0_entry(self):
-        report = surface_report()
-        t = start_route(report, room_id=0x12a, lx=470, ly=120, layer=0, link_state=0)
-        step(t, "Right", room_id=56, lx=25)
-        step(t, "Down", lx=88, ly=264)
-        step(t, "A", observation=dict(carrying=1, pot_attr=0, key_at_pot=True))
-        step(t, "Down", ly=288, observation=dict(carrying=0, small_keys=1, key_at_pot=False))
+        report = dry_pickup_report()
+        t = report["targets"][0]
         self.assertEqual(self.status("pre_mask_w0", report), "failed")
         t["initial"]["room_id"] = 0x37
         self.assertEqual(self.status("pre_mask_w0", report), "unverified")

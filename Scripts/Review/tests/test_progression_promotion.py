@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Tests"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_review_board_scripts import write_png
-from test_d4_route_regression import surface_report
+from test_d4_route_regression import dry_pickup_report, surface_report
 
 
 class ProgressionPromotionTest(unittest.TestCase):
@@ -76,6 +76,11 @@ class ProgressionPromotionTest(unittest.TestCase):
             "--board", str(self.published), "--json",
         ], capture_output=True, text=True)
         return json.loads(cmd.stdout)
+
+    def test_observed_dry_pickup_keeps_draft(self):
+        self.claim["check_id"] = "pre_mask_w0"
+        self.stage(dry_pickup_report(self.sha))
+        self.assert_blocked("failed")
 
     def test_missing_evidence_keeps_draft(self):
         self.stage(None)
