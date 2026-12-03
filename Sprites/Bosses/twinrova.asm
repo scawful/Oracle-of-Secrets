@@ -33,7 +33,7 @@
 !ImperviousArrow    = 00  ; 01 = Impervious to arrows
 !ImpervSwordHammer  = 00  ; 01 = Impervious to sword and hammer attacks
 !Boss               = 01  ; 00 = normal sprite, 01 = sprite is a boss
-%Set_Sprite_Properties(Sprite_Twinrova_Prep, Sprite_Twinrova_Long)
+%Set_Sprite_Properties(Sprite_Twinrova_Prep, Twinrova_Dispatch)
 
 ; =========================================================
 
@@ -1888,7 +1888,7 @@ Twinrova_SpawnSubSprite:
     LDA.b $02 : STA.w SprY, Y : LDA.b $03 : STA.w SprYH, Y
     RTS
   .init_prism
-  LDA.b #$06 : STA.w SprHealth, Y
+  LDA.b #$06 : JSR Twinrova_InitPrismHealth
   LDA.b #$00 : STA.w SprTimerA, Y
   RTS
 .spawn_fail

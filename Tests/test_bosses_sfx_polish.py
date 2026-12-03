@@ -701,6 +701,7 @@ NewSprPrepRoutinesLong:
   fill $300
 org $329000
 {src}
+incsrc "Sprites/Bosses/twinrova_prism_death.asm"
 """
         cls.rom, cls.labels = assemble_snippet(
             harness,

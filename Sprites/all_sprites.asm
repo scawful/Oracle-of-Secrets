@@ -652,6 +652,8 @@ GlaciaLibrary_CheckMantleLamp:
   LDA.l $7EF34A
   RTL
 
+incsrc "Sprites/Bosses/twinrova_prism_death.asm"
+
 ; A file that orgs into a vanilla bank must pushpc/pullpc, or the next incsrc
 ; lands on vanilla code (fortune_teller.asm put ranch_girl/cloud_bridge on the
 ; vanilla fortune teller at $0DC92E until 2026-09-26).

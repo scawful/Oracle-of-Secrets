@@ -376,6 +376,30 @@ class TwinrovaGbcWarpAndSequenceTest(unittest.TestCase):
         h4.call_jsr(self.syms["Oracle_Twinrova_Init"], x=0, db=0x32, max_steps=500)
         self.assertNotIn("ApplyTwinrovaGraphics", [c[0] for c in h4.calls])
 
+    def test_native_lethal_hit_shatters_only_the_prism(self):
+        for subtype, parent_hp, expected_hp in ((2, 22, 20), (3, 38, 36), (3, 2, 2)):
+            with self.subTest(subtype=subtype, parent_hp=parent_hp):
+                h = self._harness()
+                self._stub_common_engine(h)
+                h.put(0x0DD0, 9)
+                h.put(0x0E20, 0xCE)
+                h.put(0x0E50, parent_hp)
+                h.put(0x0B6B, 2)
+                h.call_jsr(h.addr("Twinrova_SpawnSubSprite"), a=subtype)
+                slot = 15
+                self.assertEqual(h.get(0x0E30 + slot), subtype)
+                self.assertEqual(h.get(0x0B6B + slot) & 2, 0)
+                # Six HP, eight queued damage. Execute the native damage path.
+                h.put(0x0CE2 + slot, 8)
+                h.call_jsr(0x06EEC8, x=slot, db=6)
+                self.assertEqual(h.get(0x0DD0 + slot), 6)
+                h.call_jsl(h.addr("Twinrova_Dispatch"), x=slot)
+                self.assertEqual(h.get(0x0DD0 + slot), 0)
+                self.assertEqual(h.get(0x0E50), expected_hp)
+                self.assertEqual(h.get(0x0DD0), 9)
+                self.assertEqual(h.get(0x0B6B) & 2, 2)
+                self.assertEqual(h.get(h.addr("Twinrova_PrismCool")), 180)
+
     def test_dual_witch_mirage_and_prism_sequence(self):
         h = self._harness(db=0x32)
         self._stub_common_engine(h)
