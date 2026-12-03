@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x261",
-  "next_append_id": "0x262",
+  "current_expanded_end": "0x26B",
+  "next_append_id": "0x26C",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -397,6 +397,14 @@
       "expected_content": "authored",
       "owner": "act1-bunny-hood-roundup",
       "purpose": "Toto Ranch Bunny Hood Cucco roundup + Running Man rematch provisional text (scawful 2026-11-28, decisions.org): Ranch Hand ask 0x25D, progress 0x25E, reward 0x25F, thanks 0x260, Running Man rematch 0x261."
+    },
+    {
+      "start": "0x262",
+      "end": "0x26B",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "syrup-toadstool-hut",
+      "purpose": "Syrup $22 quest states, returns after D3/D6/D7, and the Toto Ranch fortune aliased by $0EC. Scawful approved the rendered text 2026-12-02."
     }
   ]
 }

@@ -7,6 +7,20 @@ org $05E3F3 ; @hook module=Sprites name=Syrup_Entry kind=jml target=Syrup_Entry 
   NOP #2
 assert pc() == $05E3F9
 
+; Keep vanilla idle, collision and Y-button handoff. Its discussion routine
+; is entered via an RTS jump table, so return via the original in-bank RTS.
+assert read2($05E460) == $0064 && read4($05E462) == $7EF344AF
+org $05E460 ; @hook module=Sprites name=Syrup_Discuss kind=jml target=Syrup_Discuss protected_size=6 expected_m=8 expected_x=8
+  JML Syrup_Discuss
+  NOP #2
+assert pc() == $05E466
+
+; Successful Y contact has already removed the Mushroom and set the trade bit.
+assert read4($05E4F7) == $00A04BA9
+org $05E4F7 ; @hook module=Sprites name=Syrup_AcceptText kind=data protected_size=4
+  LDA.b #$64 : LDY.b #$02
+assert pc() == $05E4FB
+
 ; The normal entrance sets room colours after InitializeTilesets returns.
 assert read3($028292) == $02E0AD && read2($028295) == $5605, "Entrance palette continuation moved"
 org $028292 ; @hook module=Sprites name=Syrup_EntrancePalette kind=jsl target=Syrup_EntrancePalette protected_size=5 expected_m=8 expected_x=8
@@ -33,9 +47,19 @@ Syrup_Entry:
   ; The vanilla .main returns through PLB/RTL at $05E3F9.
   PEA.w $E3F8
   LDA.b $1B : BNE .vanilla
-  LDA.b $8A : CMP.b #$22 : BNE .vanilla
+  LDA.b $8A : CMP.b #$22 : BEQ .hut
+.vanilla
+  JML $05E3FB
+.hut
   JSL Puffstool_EnsureVramLoaded
-  LDA.l Puffstool_VramState : CMP.b #$01 : BNE .ai
+  LDA.l Puffstool_VramState : CMP.b #$90 : BCS .draw
+  CMP.b #$01 : BNE .ai
+  ; Vanilla advances its eight-step stirring clock after drawing. Alternate
+  ; donor exposures use the same timing, including its random speed changes.
+  LDA.w $0DC0,X : AND.b #$06 : LSR
+  CMP.w SprMiscB,X : BEQ .draw
+  STA.w SprMiscB,X : ORA.b #$90 : STA.l Puffstool_VramState
+.draw
   JSL Sprite_OAM_AllocateDeferToPlayer
   JSL Sprite_PrepOamCoord : BCS .ai
   PHX
@@ -56,9 +80,48 @@ Syrup_Entry:
   PLX
 .ai
   JML $05E3FE
-.vanilla
-  JML $05E3FB
 }
+Syrup_Discuss:
+{
+  LDA.b $1B : BNE .stock
+  LDA.b $8A : CMP.b #$22 : BEQ .hut
+.stock
+  STZ.b $00 : LDA.l MagicPowder : JML $05E466
+.hut
+  LDA.l MagicPowder : CMP.b #$01 : BEQ .holding
+  CMP.b #$02 : BEQ .powder
+  LDA.l $7EF212 : BPL .empty
+  LDA.w $0ABF : BEQ .brewing
+  LDA.b #$66 : BRA .talk ; waiting inside
+.brewing
+  LDA.b #$65 : BRA .talk
+.empty
+  LDA.b #$62 : BRA .talk
+.holding
+  LDA.b $F0 : AND.b #$40 : BEQ .offer
+  JML $05E4A7             ; vanilla contact, selected Y item and handoff
+.offer
+  LDA.b #$63 : BRA .talk
+.powder
+  LDA.l DekuVillageQuestFlags : AND.b #!DekuVillage_Cursed : BEQ .returns
+  JML $05E484             ; original approved cursed-Link hint, $024C
+.returns
+  LDA.l SideQuestProg2 : AND.b #!SideQuest2_RanchGirl : BEQ .pinch
+  LDA.l Crystals : BIT.b #!Crystal_D7_DragonShip : BNE .farore
+  BIT.b #!Crystal_D6_GoronMines : BNE .coal
+  BIT.b #!Crystal_D3_KalyxoCastle : BNE .salt
+.pinch
+  LDA.b #$67 : BRA .talk
+.salt
+  LDA.b #$68 : BRA .talk
+.coal
+  LDA.b #$69 : BRA .talk
+.farore
+  LDA.b #$6A
+.talk
+  LDY.b #$02 : JSL Sprite_ShowSolicitedMessage : JML $05E48C
+}
+
 Syrup_OffsetsX: dw -7,9,-7,9,-7,9
 Syrup_OffsetsY: dw -34,-34,-18,-18,-2,-2
 ; The cauldron uses OBJ4 copper and brown. OBJ6 high changes with the woods palette.
@@ -133,5 +196,44 @@ Syrup_EntrancePalette:
 }
 Syrup_ShopMap: incbin "Data/graphics/syrup_hut/shop-6.lz2"
 Syrup_ShopColors: incbin "Data/graphics/syrup_hut/shop.pal"
+; Ten tiles in the first row and eight in the second span all changing pixels.
+; Submit both rows in one VBlank so hands and spoon change together.
+Syrup_UploadStir:
+{
+  if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #576 : JSL NmiArbiter_TrySpend|$800000
+    SEP #$20 : BCC +
+    CLC : RTL
+    +
+  endif
+  PHX
+  REP #$20
+  LDA.l Puffstool_VramState : AND.w #$0003 : ASL : TAX
+  LDA.w #$1801 : STA.w $4300
+  SEP #$20
+  LDA.b #$80 : STA.w $2115
+  LDA.l .banks,X : STA.w $4304
+  REP #$20
+  LDA.l .first,X : STA.w $4302
+  LDA.w #$5E10 : STA.w $2116
+  LDA.w #320 : STA.w $4305
+  SEP #$20 : LDA.b #$01 : STA.w $420B
+  REP #$20
+  LDA.l .second,X : STA.w $4302
+  LDA.w #$5F00 : STA.w $2116
+  LDA.w #256 : STA.w $4305
+  SEP #$20 : LDA.b #$01 : STA.w $420B
+  STA.l Puffstool_VramState
+  LDA.b #$7E : STA.w $4304
+  REP #$20 : LDA.w $0ADC : STA.w $4302
+  SEP #$20 : PLX : SEC : RTL
+.banks
+  dw Puffstool_GfxEnd>>16, Syrup_Stir>>16, Syrup_Stir>>16, Syrup_Stir>>16
+.first
+  dw Puffstool_GfxEnd+32, Syrup_Stir+32, Syrup_Stir+800, Syrup_Stir+1568
+.second
+  dw Puffstool_GfxEnd+512, Syrup_Stir+384, Syrup_Stir+1152, Syrup_Stir+1920
+}
+Syrup_Stir: incbin "Data/graphics/syrup_hut/stir.4bpp"
 assert pc() <= $440000, "Syrup room art exceeded the bank $43 tail"
 pullpc

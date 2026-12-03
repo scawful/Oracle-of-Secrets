@@ -204,7 +204,8 @@ Sprite_Puffstool_Draw_Long:
   PHB : LDA.b #$00 : PHA : PLB
   ; Hide cleanly during the 4-frame (66 ms) low-half Slot-3 NMI DMA so 3BPP
   ; props never draw over half-streamed 4BPP chars.
-  LDA.l Puffstool_VramState : CMP.b #$01 : BEQ .vram_ready
+  LDA.l Puffstool_VramState : CMP.b #$90 : BCS .vram_ready
+  CMP.b #$01 : BEQ .vram_ready
     PLB : CLC : RTL
   .vram_ready
   JSL Sprite_PrepOamCoord|$800000 : BCC .on_screen
@@ -393,13 +394,17 @@ Puffstool_NmiUpload:
 .ctx_ok
   LDA.l Puffstool_VramState
   BPL .idle_near
-  CMP.b #$88 : BCS .abort_near
+  CMP.b #$88 : BCC +
+  CMP.b #$90 : BCC .abort_near
+  CMP.b #$94 : BCS .abort_near
++
   ; Defer across vanilla Graphics_IncrementalVRAMUpload ($19 / $0412)
   LDA.b $19 : BNE .yield_near
   LDA.w $0412 : BEQ +
   CMP.b #$10 : BCC .yield_near
 +
-  BRA .check_budget
+  LDA.l Puffstool_VramState : CMP.b #$90 : BCC .check_budget
+  JML Syrup_UploadStir|$800000
 .abort_near
   JMP .abort
 .idle_near

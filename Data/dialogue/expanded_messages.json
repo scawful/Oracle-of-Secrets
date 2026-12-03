@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 213,
+    "expanded": 223,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1069,6 +1069,56 @@
       "bank": "expanded",
       "id": 212,
       "text": "Huff... huff...[2]You actually caught me![3]That hood's no joke.[K][V]Here, you earned these[V]rupees."
+    },
+    {
+      "bank": "expanded",
+      "id": 213,
+      "text": "Double, double, what's amiss?[2]A Mushroom for my brew[3]is all I wish!"
+    },
+    {
+      "bank": "expanded",
+      "id": 214,
+      "text": "Mmm... sweet, rotten fruit![2]Give me that Mushroom and[3]I'll finish my brew."
+    },
+    {
+      "bank": "expanded",
+      "id": 215,
+      "text": "In you go! Hear it hiss?[2]Take a walk while I stir."
+    },
+    {
+      "bank": "expanded",
+      "id": 216,
+      "text": "Bubble away, my little brew![2]Off with you, now. It needs[3]a few more turns."
+    },
+    {
+      "bank": "expanded",
+      "id": 217,
+      "text": "Done to a turn! My apprentice[2]has your Powder. Step inside."
+    },
+    {
+      "bank": "expanded",
+      "id": 218,
+      "text": "A pinch will do, my dear.[2]Even a curse can sneeze!"
+    },
+    {
+      "bank": "expanded",
+      "id": 219,
+      "text": "Sea salt from the ferry![2]Go on, smell the difference[3]one little pinch can make."
+    },
+    {
+      "bank": "expanded",
+      "id": 220,
+      "text": "A Goron brought me coal[2]from the Mines. Look at[3]that fire now! Hee hee!"
+    },
+    {
+      "bank": "expanded",
+      "id": 221,
+      "text": "Farore is free? Oh, my dear![2]Warm your hands. There's[3]tea enough for two."
+    },
+    {
+      "bank": "expanded",
+      "id": 222,
+      "text": "[P:01]Hocus pocus![2]A pot at Toto Ranch is[3]clucking! Lift it and see..."
     }
   ],
   "version": 1

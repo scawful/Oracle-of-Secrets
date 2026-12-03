@@ -18,6 +18,8 @@ MinishTutorialPointers:
   ; RenderText_ParseMessage reads the offset at +0 and bank at +2, then uses
   ; LDA [$04],Y ($0EC50B), so each override must replace all three bytes.
   PHA
+  ; Keep the Fortune Teller's original fortune index and window position.
+  LDA.l $7F71C0+($26B*3) : STA.l $7F71C0+($0EC*3)
   LDA.w #MinishTutorial_038 : STA.l $7F71C0+($038*3)
   LDA.w #EonOwl_0E6 : STA.l $7F71C0+($0E6*3)
   LDA.w #MinishTutorial_15B : STA.l $7F71C0+($15B*3)
@@ -26,6 +28,7 @@ MinishTutorialPointers:
   LDA.w #FinaleTriforceSpeech_173 : STA.l $7F71C0+($173*3) ; Core/finale_triforce_speech.asm
   LDA.w #FaroreMeadowBlade_070 : STA.l $7F71C0+($070*3) ; Core/farore_meadow_blade_070.asm
   SEP #$20
+  LDA.l $7F71C2+($26B*3) : STA.l $7F71C2+($0EC*3)
   LDA.b #MinishTutorial_038>>16 : STA.l $7F71C2+($038*3)
   LDA.b #EonOwl_0E6>>16 : STA.l $7F71C2+($0E6*3)
   LDA.b #MinishTutorial_15B>>16 : STA.l $7F71C2+($15B*3)

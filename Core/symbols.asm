@@ -2118,7 +2118,7 @@ assert StretchMushroom_LastInd+1 <= $7F5AC0, "StretchMushroom WRAM overlapped Sl
 
 ; Puffstool ($B1) Slot-3 linear 4BPP NMI VRAM cache ($7F5ABA..$7F5ABC inside UNUSED_7F5A58..$7F5AFF)
 !PUFFSTOOL_WRAM_DEFINED = 1
-Puffstool_VramState = $7F5ABA ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5C00..$5FFF, $01=live
+Puffstool_VramState = $7F5ABA ; 1B: 0=idle, $80..$87=8-stage 256B/f NMI DMA -> $5C00..$5FFF, $01=live, $90..$93=Syrup stir pose pending
 Puffstool_LastArea  = $7F5ABB ; 1B: cached $8A overworld area or $A0 room low byte
 Puffstool_LastInd   = $7F5ABC ; 1B: cached $00 outdoors or ($80|($A1&$01)) indoors
 assert Puffstool_LastInd+1 <= $7F5AC0, "Puffstool WRAM overlapped Slot1_LaneIndCache ($7F5AC0)"

@@ -754,9 +754,9 @@ Oh my, oh my! [L], my dear
 [2]You will find a magic mushroom
 [3]in the Toadstool Woods.
 
-[P:01]Abracadabra alakazam!
-[2]You will find a mushroom lover
-[3]at the mountain Magic Shop[...]
+[P:01]Hocus pocus!
+[2]A pot at Toto Ranch is
+[3]clucking! Lift it and see...
 
 [P:01]Hocus pocus!
 [2]You will cross bodies of water
