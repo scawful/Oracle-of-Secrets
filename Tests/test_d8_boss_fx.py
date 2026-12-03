@@ -1217,6 +1217,128 @@ class TestD8BossFx(unittest.TestCase):
         self.assertEqual(len(chev), 1, "Departure Tell while riding Mother must emit 1 $8F directional chevron")
         self.assertEqual(chev[0][4] & 0x40, 0x40, "Gale right of Link must emit H-flipped ($40) chevron")
 
+    def test_r6b_sky_beam_hdma_repeat_modes_glint_and_cohesive_ray(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # (a) Mode 1 vertical repeat-mode HDMA table ($7FA700/$7FA900): fringes + solid pulse + atomic $4352 swap
+        h.put(0x009B, 0)
+        h.put(0x0097, 0)
+        h.put(0x0096, 0)
+        self._call_jsl_raw(h, "BossFx_ColumnStart", a=0x03, y=0x00)
+        self._call_jsl_raw(h, "BossFx_ColumnSpan", a=0x00, y=128)
+        self._call_jsl_raw(h, "BossFx_ColumnMode_Long", a=1, y=64)
+        self._call_jsl_raw(h, "BossFx_ColumnSet", a=124, y=24)  # ColL=100, ColR=147
+
+        ptr16 = h.hw_regs.get(0x4352, 0) | (h.hw_regs.get(0x4353, 0) << 8)
+        rep_a = h.addr("BossFx_ColRepA")
+        rep_b = h.addr("BossFx_ColRepB")
+        buf_idx = h.get(h.addr("BossFx_ColBuf")) & 0x01
+        expected_ptr = (rep_b if buf_idx else rep_a) & 0xFFFF
+        self.assertEqual(ptr16, expected_ptr, "$004352 must point to newly completed double buffer")
+
+        # Decode Mode 1 repeat chunks and check alternating outer edges + solid pulse bar at Y=58..69
+        tbl_addr = rep_b if buf_idx else rep_a
+        off = 0
+        lines: list[tuple[int, int]] = []
+        while off < 512:
+            hdr = h.get(tbl_addr + off)
+            off += 1
+            if hdr == 0:
+                break
+            if hdr & 0x80:
+                cnt = hdr & 0x7F
+                for _ in range(cnt):
+                    lines.append((h.get(tbl_addr + off), h.get(tbl_addr + off + 1)))
+                    off += 2
+            else:
+                lval = h.get(tbl_addr + off)
+                rval = h.get(tbl_addr + off + 1)
+                off += 2
+                lines.extend([(lval, rval)] * hdr)
+        self.assertEqual(len(lines), 224, f"Mode 1 HDMA table must cover 224 scanlines, got {len(lines)}")
+        # Scanline 10 (outside pulse): alternates (100, 147) and inner (111, 136)
+        self.assertEqual(lines[10][0], 100)
+        self.assertGreater(lines[11][0], 100, "Mode 1 even/odd fringe must alternate inner scanline edge")
+        # Scanlines 58..69 (pulse around Y=64): both even & odd hold outer width 100..147
+        self.assertTrue(all(lines[y][0] == 100 and lines[y][1] == 147 for y in range(58, 70)),
+                        f"Pulse band 58..69 must solidify to (100, 147), got {lines[58:70]}")
+        # Scanline 160 (below ColBot=128): hidden ($FF, $00)
+        self.assertEqual(lines[160], (0xFF, 0x00))
+
+        # (b) Mode 2 horizontal band: 4 alternating top fringes, solid center, 4 bottom fringes
+        self._call_jsl_raw(h, "BossFx_ColumnSpan", a=80, y=120)
+        self._call_jsl_raw(h, "BossFx_ColumnMode_Long", a=2, y=0)
+        self._call_jsl_raw(h, "BossFx_ColumnSet", a=128, y=127)  # ColL=1, ColR=254
+        buf_idx2 = h.get(h.addr("BossFx_ColBuf")) & 0x01
+        tbl2 = rep_b if buf_idx2 else rep_a
+        ptr16_2 = h.hw_regs.get(0x4352, 0) | (h.hw_regs.get(0x4353, 0) << 8)
+        self.assertEqual(ptr16_2, tbl2 & 0xFFFF)
+        off2 = 0
+        lines2: list[tuple[int, int]] = []
+        while off2 < 512:
+            hdr = h.get(tbl2 + off2)
+            off2 += 1
+            if hdr == 0:
+                break
+            lines2.extend([(h.get(tbl2 + off2), h.get(tbl2 + off2 + 1))] * hdr)
+            off2 += 2
+        self.assertEqual(lines2[80:84], [(1, 254), (0xFF, 0), (1, 254), (0xFF, 0)], "Mode 2 top fringe must alternate")
+        self.assertEqual(lines2[90], (1, 254), "Mode 2 center band must be solid")
+        self.assertEqual(lines2[116:120], [(0xFF, 0), (1, 254), (0xFF, 0), (1, 254)], "Mode 2 bottom fringe must alternate")
+
+        # (c) Descending $8B pulse flare & steady white-gold shield glint (ShieldChg >= 32 never blinks off)
+        self._call_jsl_raw(h, "BossFx_ColumnStop")
+        self._put16(h, 0x0090, 0x0800)
+        self._put16(h, 0x0092, 0x0A00)
+        h.put(MANTA_ECL_TMR, 60)
+        h.put(0x7ED4E4, 0)             # vertical col
+        self._put16(h, 0x7ED4BA, 0x0C88)  # Manta_EclX
+        h.put(h.addr("BossFx_ColBot"), 128)
+        h.put(h.addr("BossFx_ColPulse"), 64)
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(FRAME_CTR, 0x04)
+        h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+        self._call_jsl_raw(h, "Manta_DrawBolt_Long", x=0)
+        entries_p = self._assert_region_a_discipline(h, "sky_beam_pulse_flare")
+        self.assertTrue(any(e[3] == 0x8B and 44 <= e[2] <= 68 for e in entries_p),
+                        f"Active vertical beam must emit $8B descending pulse flare near Y=64, got {entries_p}")
+
+        h.put(MANTA_ECL_TMR, 0)
+        h.put(h.addr("BossFx_ColPulse"), 0)
+        h.put(MANTA_SHIELD_CHG, 64)  # >= 32 -> steady every frame (no 2/2 blink)
+        for f in (0x00, 0x02):
+            h.put(FRAME_CTR, f)
+            self._put16(h, 0x0090, 0x0800)
+            self._put16(h, 0x0092, 0x0A00)
+            h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+            self._call_jsl_raw(h, "Manta_DrawBolt_Long", x=0)
+            glints = [e for e in self._assert_region_a_discipline(h, f"steady_glint_f{f:02X}") if e[3] == 0x9F]
+            self.assertGreaterEqual(len(glints), 1, f"ShieldChg>=32 must emit steady $9F glint on frame={f:#04x}")
+
+        # (d) Cohesive 3-segment reflected ray tail (OrbState==3) in Manta_DrawCosmetic_Long
+        h.put(MANTA_SHIELD_CHG, 0)
+        h.put(MANTA_ORB_STATE + 0, 3)
+        h.put(MANTA_ORB_OWNER + 0, 0)
+        self._put16(h, MANTA_ORB_X + 0, 0x0C80)
+        self._put16(h, MANTA_ORB_Y + 0, 0x1278)
+        h.put(MANTA_ORB_VX + 0, 0x00)
+        h.put(MANTA_ORB_VY + 0, 0xF9)  # -7 px/f
+        h.put(0x000D, 0)
+        self._put16(h, 0x0090, 0x0800)
+        self._put16(h, 0x0092, 0x0A00)
+        h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+        self._call_jsl_raw(h, "Manta_DrawCosmetic_Long", db=0x2E)
+        ray_entries = self._assert_region_a_discipline(h, "cohesive_ray_tail")
+        self.assertEqual(len(ray_entries), 3, f"OrbState==3 must emit 3 trailing ray segments, got {ray_entries}")
+        ray_tiles = {e[3] for e in ray_entries}
+        self.assertEqual(ray_tiles, {0x8B, 0x9F},
+                         f"OrbState==3 must draw 16x16 $8B flare + two 8x8 $9F sparkle glints, got {ray_entries}")
+        large_tiles = [e[3] for e in ray_entries if (e[5] & 0x02) != 0]
+        small_tiles = [e[3] for e in ray_entries if (e[5] & 0x02) == 0]
+        self.assertEqual(large_tiles, [0x8B], f"Trailing -1V segment must be 16x16 $8B, got {ray_entries}")
+        self.assertEqual(small_tiles, [0x9F, 0x9F], f"Trailing -2V/-3V glints must be two 8x8 $9F, got {ray_entries}")
+
 
 if __name__ == "__main__":
     unittest.main()

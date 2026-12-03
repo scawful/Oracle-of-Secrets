@@ -17,7 +17,7 @@
 !Stance_InitLow   = 240
 !Stance_HighDur   = 390
 !Stance_LowDur    = 360
-!Stance_HighY     = $004E              ; 78 (-3..+2 bob -> $4B..$50, upper sky while horns >= y=35 clear of HUD)
+!Stance_HighY     = $005F              ; 95 (-3..+2 bob -> $5C..$61 = 92..97, horns >= y=44 clear of HUD y<=43)
 !Stance_LowY      = $0098              ; 152 (+-4 bob -> 148..156)
 !Stance_MinX      = $0050              ; 80 (strictly inside [76..180], 0 BG2 wing viewport_clip)
 !Stance_MaxX      = $00B0              ; 176
@@ -88,7 +88,7 @@ Manta_ClampStanceX:
 ; M=8 X=8: Entry A = 0 (orb check) or 1 (Mirror Light check: requires HIGH stance).
 ; Out: Carry SET if Mother is allowed to fire a mouth blast (always true outside Solo Aggro;
 ; in Solo Aggro LOW requires real |MPosX - LinkCenterX| >= 48; in HIGH requires HIGH
-; altitude localY <= $64 AND either vertical clearance (LinkCenterY - MPosY >= 40) or
+; altitude localY <= $67 AND either vertical clearance (LinkCenterY - MPosY >= 40) or
 ; horizontal |dx| >= 48 so all 3 upper-sky perches Left/Center/Right can fire cleanly). X/Y kept.
 Manta_MotherHasDist:
 {
@@ -104,7 +104,7 @@ Manta_MotherHasDist:
   .chk_high_y
   REP #$20
   LDA.l Manta_MPosY : SEC : SBC.l Manta_OriginY
-  CMP.w #$0065                         ; local Y <= $64 (100)
+  CMP.w #$0068                         ; local Y <= $67 (103)
   BCS .no16
   LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.l Manta_MPosY
   BMI .chk_dx16                        ; Link above Mother -> fallback to |dx| >= 48
@@ -348,7 +348,7 @@ Manta_AggroStanceStep_Long:
   SEP #$20
 
   LDA.l Manta_Stance : BNE + : BRL .pos_low : +
-    ; HIGH Aggro: Y=$4E + bob/2 (-3..+2 -> $4B..$50 = 75..80 px, horns >= y=35 clear of HUD)
+    ; HIGH Aggro: Y=$5F + bob/2 (-3..+2 -> $5C..$61 = 92..97 px, horns >= y=44 clear of HUD)
     ; and ~130f cycling across Left ($50), Center ($80), Right ($B0) upper-sky perches.
     REP #$20
     LDA.b $06 : CMP.w #$8000 : ROR A : STA.b $06
@@ -557,6 +557,27 @@ Manta_MayCharge_Long:
   .no
   LDA.b #50 : STA.l Manta_Timer, X
   CLC
+  RTL
+}
+
+; Release-time recheck from Manta_TickOne (.fire_orb). Entry: M=8 X=8, X = manta (0/1).
+; Cancels cleanly back to !MState_Orbit if Link boarded the caster during charge windup
+; or Solo Aggro distance/bank-slide gates invalidated the shot. Preserves X/Y.
+Manta_CanReleaseOrb_Long:
+{
+  LDA.l Manta_BankSlide : ORA.l Manta_BankThrow : BNE .no
+  CPX.b #$01 : BEQ .gale
+    LDA.l Manta_RideState : CMP.b #$01 : BEQ .no
+    LDA.l Manta_Phase2 : BEQ .yes
+    LDA.b #$00 : JSR Manta_MotherHasDist : BCS .yes
+  .no
+  CLC
+  RTL
+  .gale
+  LDA.l Manta_GaleFlip : BNE .no
+  LDA.l Manta_RideState : CMP.b #$02 : BEQ .no
+  .yes
+  SEC
   RTL
 }
 
@@ -983,34 +1004,14 @@ Manta_CastBias_Long:
   PLX : PHX
   .not_carrier
   TXA : LSR #2
-  JSL Manta_CasterGlow_Long|$800000 : BCS + : BRL .out : +
-  LDA.l Manta_EclMode : CMP.b #$02 : BCC + : BRL .band : +
+  JSL Manta_CasterGlow_Long|$800000 : BCC .out
+  LDA.l Manta_EclMode : CMP.b #$02 : BCS .band
   REP #$20
-  LDA.b $20 : CLC : ADC.w #$000C : SEC : SBC.b $02 : STA.b $0C ; up (> 0: above him)
-  CLC : ADC.w #$0010 : BMI .out16
-  LDA.b $0C : BPL + : LDA.w #$0000 : +
-  CLC : ADC.w #40
-  ; D1: 84 px cap applies ONLY to Mother (X=0) in HIGH stance; Gale & LOW/calm keep up+40.
-  CMP.w #85 : BCC .dx_ready
-  CPX.b #$00 : BNE .dx_ready
-  STA.b $0E
-  LDA.l Manta_Stance : AND.w #$00FF : BEQ .dx_uncapped
-  LDA.w #84 : BRA .dx_ready
-  .dx_uncapped
-  LDA.b $0E
-  .dx_ready
-  STA.b $0E
-  LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A ; Link's centre X
-  LDA.b $00 : SEC : SBC.b $0A : BPL .right
-    EOR.w #$FFFF : INC A : CMP.b $0E : BCS .out16
-    LDA.b $0A : SEC : SBC.b $0E : BRA .set
-  .right
-    CMP.b $0E : BCS .out16
-    LDA.b $0A : CLC : ADC.b $0E
-  .set
-  STA.b $00
-  CPX.b #$00 : BEQ .mother_col
-  JSL Manta_ClampGaleX_Long|$800000
+  CPX.b #$00 : BEQ .col_m
+    LDA.b $22 : CLC : ADC.w #$0008 : STA.b $0A
+    LDA.b $00 : JSL Manta_ClampGaleX_Long|$800000 : BRA .out16
+  .col_m
+  LDA.b $00 : BRA .mother_clamp
   .out16
   SEP #$20
   .out
@@ -1036,17 +1037,7 @@ Manta_CastBias_Long:
   CPX.b #$00 : BEQ .band_m
     LDA.b $00 : JSL Manta_ClampGaleX_Long|$800000 : BRA .out16
   .band_m
-  LDA.b $00 : BRA .mother_clamp
-
-  .mother_col
-  SEC : SBC.l Manta_OriginX
-  CMP.w #80 : BCC .mother_side
-  CMP.w #177 : BCC .out16
-  .mother_side
-  LDA.b $0A : SEC : SBC.l Manta_OriginX : CMP.w #128 : BCS .mother_left
-    LDA.b $0A : CLC : ADC.b $0E : BRA .mother_clamp
-  .mother_left
-    LDA.b $0A : SEC : SBC.b $0E
+  LDA.b $00
   .mother_clamp
   SEC : SBC.l Manta_OriginX
   BPL + : LDA.w #80 : +

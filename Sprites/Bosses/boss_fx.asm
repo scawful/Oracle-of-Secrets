@@ -87,7 +87,7 @@ BossFx_PalTick   = $7FA3EE
 BossFx_HostStage = $7FA3EF ; free for the owner (D8: storm stage)
 BossFx_PalTarget = $7FA3F0 ; 8 words
 
-; WRAM $7FA2C0-$7FA2DF: the column's two HDMA tables (16 B each).
+; WRAM $7FA2C0-$7FA2DF: legacy non-repeat column tables (now hosted in RepA/B).
 BossFx_ColTblA   = $7FA2C0
 BossFx_ColTblB   = $7FA2D0
 ; WRAM $7FA400-$7FA40F: the light column.
@@ -96,11 +96,18 @@ BossFx_ColL      = $7FA401 ; window 2 left
 BossFx_ColR      = $7FA402 ; window 2 right
 BossFx_ColBot    = $7FA403 ; last lit scanline + 1
 BossFx_ColBuf    = $7FA404 ; 0 = table A was built last, 1 = B
+BossFx_ColMode   = $7FA405 ; 0 = solid/tell, 1 = vertical translucent beam+pulse, 2 = horizontal translucent band
+BossFx_ColPulse  = $7FA406 ; screen scanline center of descending sunlight pulse (0 = off)
 BossFx_ColOn     = $7FA407 ; 1 = ch5 + window 2 are ours
 BossFx_ColMain   = $7FA408 ; TMW bits we set
 BossFx_ColSub    = $7FA409 ; TSW bits we set
 BossFx_ColFix    = $7FA40A ; 3 B: saved $9C-$9E
 assert BossFx_ColFix+3 <= $7FA410, "BossFx column state left $7FA400-$7FA40F"
+
+; WRAM $7FA700-$7FAAFF: double-buffered HDMA tables for window-2 light beams (512 B stride).
+BossFx_ColRepA   = $7FA700
+BossFx_ColRepB   = $7FA900
+assert BossFx_ColRepB+$0200 <= $7FB000, "BossFx column repeat tables left $7FA700-$7FAFFF"
 
 ; WRAM $7FA420-$7FA6DF: the wave tables (double buffered).
 BossFx_TblA      = $7FA420 ; 337 B: 112 x (hdr $02, lo, hi) + $00
@@ -587,6 +594,7 @@ BossFx_ColumnStart:
   LDA $01, S : AND.b #$03 : STA.l BossFx_ColMain
   TYA : AND.b #$03 : STA.l BossFx_ColSub
   LDA.b #$00 : STA.l BossFx_ColTop : STA.l BossFx_ColR : STA.l BossFx_ColBuf
+  STA.l BossFx_ColMode : STA.l BossFx_ColPulse
   LDA.b #224 : STA.l BossFx_ColBot
   LDA.b #$FF : STA.l BossFx_ColL
   LDA.b $9C : STA.l BossFx_ColFix
@@ -652,45 +660,44 @@ BossFx_ColumnLR:
   RTL
 }
 
-; Window table from ColTop/ColBot/ColL/ColR into the back buffer; ch5 points
-; at it from the next frame. M=8 X=8; uses X/Y, $00-$03.
+; Sets column mode (A: 0=solid, 1=vertical translucent beam, 2=horizontal translucent band)
+; and descending pulse scanline Y before BossFx_ColumnSet / BossFx_ColumnLR. M=8 X=8.
+BossFx_ColumnMode_Long:
+  STA.l BossFx_ColMode
+  TYA : STA.l BossFx_ColPulse
+  RTL
+
+; Window table from ColTop/ColBot/ColL/ColR into ColRepA/B (Modes 0/1/2, Bank $FE). M=8 X=8.
 BossFx_ColBuild:
-{
-  LDA.l BossFx_ColBuf : EOR.b #$01 : STA.l BossFx_ColBuf
-  ASL #4 : TAX                         ; X = 0 (A) or 16 (B)
-  TXY
-  LDA.l BossFx_ColTop : STA.b $00
-  LDA.b #$FF : STA.b $02 : STZ.b $03
-  JSR .seg                             ; hidden rows above
-  LDA.l BossFx_ColBot : CMP.b #225 : BCC + : LDA.b #224 : +
-  SEC : SBC.l BossFx_ColTop : BCS + : LDA.b #$00 : +
-  STA.b $00
-  LDA.l BossFx_ColL : STA.b $02
-  LDA.l BossFx_ColR : STA.b $03
-  JSR .seg                             ; lit rows
-  LDA.l BossFx_ColBot : CMP.b #225 : BCC + : LDA.b #224 : +
-  EOR.b #$FF : SEC : ADC.b #224 : STA.b $00 ; 224 - bottom
-  LDA.b #$FF : STA.b $02 : STZ.b $03
-  JSR .seg                             ; hidden rows below
-  LDA.b #$00 : STA.l BossFx_ColTblA, X ; end
-  TYA : CLC : ADC.b #BossFx_ColTblA : STA.l $004352
-  LDA.b #BossFx_ColTblA>>8 : STA.l $004353
+  JSL BossFx_ColBuild_BankFE_Long
   RTS
 
-  ; $00 lines (split at 112) of L $02 / R $03.
-  .seg
-  LDA.b $00 : BEQ .sdone
-  CMP.b #$71 : BCC + : LDA.b #$70 : +
-  STA.l BossFx_ColTblA, X : STA.b $01
-  LDA.b $02 : STA.l BossFx_ColTblA+1, X
-  LDA.b $03 : STA.l BossFx_ColTblA+2, X
-  INX #3
-  LDA.b $00 : SEC : SBC.b $01 : STA.b $00
-  BRA .seg
-  .sdone
-  RTS
+; A = region-B slots left after the carrier. Flushes queued puffs over Link
+; directly into Region B without re-running Manta_DrawPuffsPass. M=8 X=8.
+Manta_DrawPuffsBehindLink_Long:
+{
+  BEQ .out
+  STA.b $0A
+  LDA.l D8Fx_RegBPuffCnt : BEQ .out
+  CMP.b $0A : BCC + : LDA.b $0A : +
+  STA.b $0A                            ; $0A = min(queue_cnt, avail)
+  ASL #2
+  JSL $0DBA84|$800000                  ; SpriteDraw_AllocateOAMFromRegionB
+  LDX.b $0A : DEX
+  .ext
+    TXA : TAY : LDA.l D8Fx_RegBPuffE, X : STA.b ($92), Y
+    DEX : BPL .ext
+  PHB
+  REP #$30
+  LDA.b $0A : AND.w #$00FF : ASL #2 : DEC A
+  LDX.w #D8Fx_RegBPuffX&$FFFF
+  LDY.b $90
+  MVN $7E, $7F
+  SEP #$30
+  PLB
+  .out
+  RTL
 }
-assert (BossFx_ColTblA&$FF)+32 <= $100, "BossFx column tables cross a page"
 
 BossFx_ColumnColor:
 {
@@ -723,7 +730,7 @@ BossFx_ColumnOff:
   LDA.l BossFx_ColFix   : STA.b $9C
   LDA.l BossFx_ColFix+1 : STA.b $9D
   LDA.l BossFx_ColFix+2 : STA.b $9E
-  LDA.b #$00 : STA.l BossFx_ColOn
+  LDA.b #$00 : STA.l BossFx_ColOn : STA.l BossFx_ColMode : STA.l BossFx_ColPulse
   .done
   RTS
 }

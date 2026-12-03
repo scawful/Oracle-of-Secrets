@@ -1299,9 +1299,9 @@ Manta_VortexStep:
 ; Manta_UpdateRidePhysics runs) still catch Cloud Pad overlaps.
 Manta_BehindId_Long:
 {
+  LDA.l Manta_BankThrow : BNE .pad     ; BankThrow launch/arc: keep Cloud Pad behind Link in Region B
   LDA.b $24 : BEQ .grounded : BMI .grounded ; $24 in 1..$7F: airborne (Cape)
     LDA.l Manta_HP+1 : BEQ .pad
-    LDA.l Manta_BankThrow : BNE .pad
     JSR Manta_BehindPadOverlap : BCS .pad
     LDA.b #$02 : RTL
   .grounded
@@ -1320,7 +1320,7 @@ Manta_BehindId_Long:
 
 ; Carry SET if Link centre ($22+8, $20+12) overlaps active Cloud Pad bounds:
 ; PadState < 2, |lx - CloudPadX| <= !Pad_HalfW + 23 (52 px),
-; CloudPadY - !Pad_TopY - 16 <= ly <= CloudPadY + 18. M=8 X=8; preserves X/Y.
+; CloudPadY - !Pad_TopY - 16 <= ly <= CloudPadY + 38. M=8 X=8; preserves X/Y.
 Manta_BehindPadOverlap:
 {
   LDA.l Manta_PadState : CMP.b #$02 : BCS .no8
@@ -1329,7 +1329,7 @@ Manta_BehindPadOverlap:
   JSR Manta_GndAbs16
   CMP.w #!Pad_HalfW+24 : BCS .no       ; |lx - CloudPadX| <= !Pad_HalfW + 23
   LDA.b $20 : CLC : ADC.w #$000C+!Pad_TopY+16 : SEC : SBC.l Manta_CloudPadY
-  CMP.w #!Pad_TopY+35 : BCS .no        ; CloudPadY - !Pad_TopY - 16 <= ly <= CloudPadY + 18
+  CMP.w #!Pad_TopY+55 : BCS .no        ; CloudPadY - !Pad_TopY - 16 <= ly <= CloudPadY + 38
   SEP #$20
   SEC
   RTS

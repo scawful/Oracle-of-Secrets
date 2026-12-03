@@ -1583,6 +1583,75 @@ class TestD8BossDrawR5(unittest.TestCase):
         self.assertEqual(len(oam_cap), 9)
         self.assertEqual(h.get(0x0881), 0xF0, "Slot 32 Y must stay hidden at $F0")
 
+    def test_p2_2_boarded_armored_gale_preserves_full_cloud_shield(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+
+        # Install real Region-B $0DBA84 OAMBH allocator
+        def _alloc_b(harness: MidframeDmaHarness) -> None:
+            nbytes = harness.cpu.a & 0xFF
+            oambh = harness.get(0x0FE2) | (harness.get(0x0FE3) << 8)
+            ptr = 0x0800 + oambh
+            ext = 0x0A20 + (oambh >> 2)
+            harness.put(0x0090, ptr & 0xFF)
+            harness.put(0x0091, (ptr >> 8) & 0xFF)
+            harness.put(0x0092, ext & 0xFF)
+            harness.put(0x0093, (ext >> 8) & 0xFF)
+            nxt = (oambh + nbytes) & 0xFFFF
+            harness.put(0x0FE2, nxt & 0xFF)
+            harness.put(0x0FE3, (nxt >> 8) & 0xFF)
+            lo = harness.ram[harness.cpu.sp + 1]
+            hi = harness.ram[harness.cpu.sp + 2]
+            bk = harness.ram[harness.cpu.sp + 3]
+            harness.cpu.sp = (harness.cpu.sp + 3) & 0xFFFF
+            harness.cpu.pc = (((hi << 8) | lo) + 1) & 0xFFFF
+            harness.cpu.k = bk
+
+        h.stubs[0x0DBA84] = _alloc_b
+        h.stubs[0x8DBA84] = _alloc_b
+
+        puff_tiles = {0xA0, 0xA2, 0xA4}
+        self._pin_manta(h, 0, 0x0C20, 0x1220)
+        self._pin_manta(h, 1, 0x0CA0, 0x1280)
+        h.put(tcm.MANTA_HP + 0, 5)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(tcm.MANTA_PUFF_MASK + 0, 0x00)
+        h.put(tcm.MANTA_PUFF_MASK + 1, 0x07)
+        h.put(tcm.MANTA_PAD_STATE, 2)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(D8R5_BANK_THROW, 0)
+        self._put16(h, tcm.LINK_X, 0x0C98)
+        self._put16(h, tcm.LINK_Y, 0x1274)
+        h.put(0x0024, 0)
+        for i in range(6):
+            h.put(tcm.MANTA_PUFF_MODE + i, 0)
+
+        # First tick settles Gale's puff orbit positions around her front head
+        self._put16(h, 0x0FE2, 0x01D0)
+        self._tick(h, 1, frame=0x04)
+
+        self._pin_manta(h, 0, 0x0C20, 0x1220)
+        self._pin_manta(h, 1, 0x0CA0, 0x1280)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        self._put16(h, tcm.LINK_X, 0x0C98)
+        self._put16(h, tcm.LINK_Y, 0x1274)
+        h.ram[0x0800:0x0880] = b"\xF0" * 0x80
+        h.ram[0x09D0:0x0A00] = b"\xF0" * 0x30
+        self._put16(h, 0x0FE2, 0x01D0)
+        self._tick(h, 1, frame=0x04)
+
+        ra = [e for e in self._read_oam(h, 0x0800, 0x0A20, 32) if e[3] in puff_tiles]
+        rb = [e for e in self._read_oam(h, 0x09D0, 0x0A74, 12) if e[3] in puff_tiles]
+        self.assertEqual(
+            len(ra) + len(rb), 5,
+            f"Boarded armored Gale must preserve all 5 cloud canopy OAMs (ra={len(ra)}, rb={len(rb)})",
+        )
+        self.assertLessEqual(len(rb), 1, f"BehindId=2 cap must hold at most 1 puff in Region B, got {len(rb)}")
+        self.assertGreaterEqual(len(ra), 4, f"Overflow puffs must emit into Region A instead of dropping, got {len(ra)}")
+
 
 if __name__ == "__main__":
     unittest.main()

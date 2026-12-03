@@ -126,7 +126,7 @@ Manta_TickOne:
   BNE + : BRL .st_orbit : +
   CMP.b #!MState_Charge : BEQ .st_charge
   CMP.b #!MState_Staggered : BEQ .st_staggered
-  CMP.b #!MState_Hurt : BEQ .st_hurt
+  CMP.b #!MState_Hurt : BNE + : BRL .st_hurt : +
   CMP.b #!MState_Dive : BNE .st_recover
     JSL Manta_DiveTick_Long|$800000
     RTS
@@ -134,8 +134,10 @@ Manta_TickOne:
   .st_charge
     LDA.l Manta_Timer, X : BNE .tick_dec
     .fire_orb
+    JSL Manta_CanReleaseOrb_Long|$800000 : BCC .cancel_orb
     TXA : JSR Manta_SpawnOrbAtLink
     JSL Manta_AfterOrb_Long|$800000 : BCC + : RTS : + ; storm Gale: 2-orb volley
+    .cancel_orb
     LDA.b #!MState_Orbit : STA.l Manta_State, X
     LDA.l Manta_Phase2 : BEQ + : LDA.b #130 : BRA .set_cd : + : LDA.b #105 ; Option A post-orb CD
     .set_cd
@@ -1585,7 +1587,8 @@ Manta_DrawPuffsPass:
   JSR Manta_PointNearLink
   BCC .emit_reg_a
   .queue_reg_b
-    LDA.l !D8Fx_RegBPuffCnt : CMP.b #$0A : BCS .skip_emit
+    LDA.l !D8Fx_BehindCache : AND.b #$03 : TAX
+    LDA.l !D8Fx_RegBPuffCnt : CMP.w .regb_cap, X : BCS .emit_reg_a
     TAX
     LDA.b #$02 : STA.b $09
     REP #$20
@@ -1601,6 +1604,7 @@ Manta_DrawPuffsPass:
     LDA.b $0C : STA.l !D8Fx_RegBPuffOam-1, X
     .skip_emit
     RTS
+  .regb_cap : db 10, 10, 1, 4
   .emit_reg_a
   JMP Manta_EmitWorld16
 }
@@ -1616,39 +1620,18 @@ Manta_PuffNearLink:
 Manta_PointNearLink:
 {
   REP #$20
-  LDA.b $00 : SEC : SBC.b $22 : CLC : ADC.w #20 : CMP.w #56 : BCS .no
-  LDA.b $02 : SEC : SBC.b $20 : CLC : ADC.w #28 : CMP.w #80 : BCS .no
+  LDA.b $00 : SEC : SBC.b $22 : CLC : ADC.w #12 : CMP.w #42 : BCS .no
+  LDA.b $02 : SEC : SBC.b $20 : CLC : ADC.w #12 : CMP.w #46 : BCS .no
   SEP #$20 : SEC : RTS
   .no
   SEP #$20 : CLC : RTS
 }
 
 ; A = region-B slots left after the carrier. Flushes queued puffs over Link
-; directly into Region B without re-running Manta_DrawPuffsPass. M=8 X=8.
+; directly into Region B without re-running Manta_DrawPuffsPass (Bank $75). M=8 X=8.
 Manta_DrawPuffsBehindLink:
-{
-  BEQ .out
-  STA.b $0A
-  LDA.l !D8Fx_RegBPuffCnt : BEQ .out
-  CMP.b $0A : BCC + : LDA.b $0A : +
-  STA.b $0A                            ; $0A = min(queue_cnt, avail)
-  ASL #2
-  JSL $0DBA84|$800000                  ; SpriteDraw_AllocateOAMFromRegionB
-  LDX.b $0A : DEX
-  .ext
-    TXA : TAY : LDA.l !D8Fx_RegBPuffE, X : STA.b ($92), Y
-    DEX : BPL .ext
-  PHB
-  REP #$30
-  LDA.b $0A : AND.w #$00FF : ASL #2 : DEC A
-  LDX.w #!D8Fx_RegBPuffOam&$FFFF
-  LDY.b $90
-  MVN $7E, $7F
-  SEP #$30
-  PLB
-  .out
+  JSL Manta_DrawPuffsBehindLink_Long|$800000
   RTS
-}
 ; Hides unused OAM slots [$0D .. A-1] with $F0. Entry: M=8 X=8, A = slot cap.
 Manta_HideTailOam:
 {
@@ -1679,8 +1662,13 @@ Manta_DrawActiveOrbs:
       LDA.b #!MTile_OrbGale : STA.b $08 : LDA.b #!MProp_Gale : BRA .prop_ok
     .refl
       BEQ +
-        ; Fired Mirror light: the white star, V-flipping 2/2.
-        LDA.b #!MTile_StrikeFlash : STA.b $08
+        ; Fired Mirror light: radiant white-cyan leading tip pulsing $A8/$8B every 2f.
+        LDA.b $1A : AND.b #$02 : BEQ .tip_a
+          LDA.b #!MTile_OrbRefl : BRA .tip_t
+        .tip_a
+        LDA.b #!MTile_StrikeFlash
+        .tip_t
+        STA.b $08
         LDA.b $1A : AND.b #$02 : ASL #6 : ORA.b #!MProp_Strike : BRA .prop_ok
       +
       LDA.b #!MTile_OrbRefl : STA.b $08

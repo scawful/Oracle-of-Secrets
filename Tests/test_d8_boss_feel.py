@@ -513,16 +513,16 @@ class TestD8BossFeel(unittest.TestCase):
         self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
         self.assertEqual(h.get(tcm.MANTA_ECL_TMR), 32, "Staggering caster must fade Mirror Light immediately to !Ecl_Fade (32)")
 
-        # Verify beam color alternates cleanly between RGB (31,29,18) and (31,27,12) (no dim-tell leak)
+        # Verify beam color alternates cleanly between warm gold RGB (31,29,20) and (31,27,14) (no dim-tell leak)
         h.put(tcm.MANTA_STATE + 0, 0)
         h.put(tcm.MANTA_ECL_TMR, 60)
         h.put(tcm.FRAME_CTR, 0x00)
         self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
-        self.assertEqual((h.get(0x009C) & 0x1F, h.get(0x009D) & 0x1F, h.get(0x009E) & 0x1F), (31, 29, 18))
+        self.assertEqual((h.get(0x009C) & 0x1F, h.get(0x009D) & 0x1F, h.get(0x009E) & 0x1F), (31, 29, 20))
         h.put(tcm.MANTA_ECL_TMR, 60)
         h.put(tcm.FRAME_CTR, 0x02)
         self._call_jsl(h, "Manta_EclipseStep_Long", x=0)
-        self.assertEqual((h.get(0x009C) & 0x1F, h.get(0x009D) & 0x1F, h.get(0x009E) & 0x1F), (31, 27, 12))
+        self.assertEqual((h.get(0x009C) & 0x1F, h.get(0x009D) & 0x1F, h.get(0x009E) & 0x1F), (31, 27, 14))
 
         # 4. Aggro Mother 20f pre-switch anticipation windup (holds altitude, rumbles at 20, shimmers 4f)
         h.put(tcm.MANTA_PHASE2, 1)
@@ -740,36 +740,36 @@ class TestD8BossFeel(unittest.TestCase):
         self._call_jsl(h, "Manta_EclMayArm_Long")
         self.assertFalse(h.cpu.c, "LOW stance must NOT arm Mirror Light")
 
-        # HIGH stance still climbing (local Y = $88 > $64) even with horizontal separation -> blocked!
+        # HIGH stance still climbing (local Y = $88 > $67) even with horizontal separation -> blocked!
         h.put(tcm.MANTA_STANCE, 1)
         self._put16(h, MANTA_MPOS_X, 0x0C50)      # |dx| = 56
         self._put16(h, MANTA_MPOS_Y, 0x1288)
         self._put16(h, tcm.MANTA_X + 0, 0x0C50)
-        self._put16(h, tcm.MANTA_Y + 0, 0x124E)   # transient orbit Y=$4E must NOT fool gate!
+        self._put16(h, tcm.MANTA_Y + 0, 0x125F)   # transient orbit Y=$5F must NOT fool gate!
         self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
         self.assertFalse(h.cpu.c, "HIGH Aggro Mother must reach HIGH altitude before firing mouth orb")
         self._call_jsl(h, "Manta_EclMayArm_Long")
         self.assertFalse(h.cpu.c, "HIGH Aggro Mother must reach HIGH altitude before arming Mirror Light")
 
-        # Once at HIGH upper-sky altitude (Y=$4E) while Link is on Cloud Pad (Y=$98): ALL 3 perches (Left $50, Center $80, Right $B0) allow BOTH!
-        self._put16(h, MANTA_MPOS_Y, 0x124E)
-        self._put16(h, tcm.MANTA_Y + 0, 0x124E)
+        # Once at HIGH upper-sky altitude (Y=$5F, clear below HUD) while Link is on Cloud Pad (Y=$98): ALL 3 perches allow BOTH!
+        self._put16(h, MANTA_MPOS_Y, 0x125F)
+        self._put16(h, tcm.MANTA_Y + 0, 0x125F)
         for perch in (0x50, 0x80, 0xB0):
             self._put16(h, MANTA_MPOS_X, 0x0C00 + perch)
             self._put16(h, tcm.MANTA_X + 0, 0x0C00 + perch)
             self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
-            self.assertTrue(h.cpu.c, f"HIGH upper-sky perch ${perch:02X} at Y=$4E must fire orbs at Link on Cloud Pad")
+            self.assertTrue(h.cpu.c, f"HIGH upper-sky perch ${perch:02X} at Y=$5F must fire orbs at Link on Cloud Pad")
             self._call_jsl(h, "Manta_EclMayArm_Long")
-            self.assertTrue(h.cpu.c, f"HIGH upper-sky perch ${perch:02X} at Y=$4E must arm Mirror Light at Link on Cloud Pad")
+            self.assertTrue(h.cpu.c, f"HIGH upper-sky perch ${perch:02X} at Y=$5F must arm Mirror Light at Link on Cloud Pad")
 
-        # Eye-level crowding in HIGH (Link floating near Y=$4E with |dx|=44 < 48) stays blocked!
-        self._put16(h, tcm.LINK_Y, 0x124E)
+        # Eye-level crowding in HIGH (Link floating near Y=$5F with |dx|=44 < 48) stays blocked!
+        self._put16(h, tcm.LINK_Y, 0x125F)
         self._put16(h, MANTA_MPOS_X, 0x0C88 - 44)
         self._call_jsl(h, "Manta_MayCharge_Long", a=0, x=0)
         self.assertFalse(h.cpu.c, "Eye-level crowding |dx|=44 at HIGH Y must stay blocked")
         self._put16(h, tcm.LINK_Y, 0x1298)
 
-        # 3. Upper-screen Y=$4E & 3-perch cycling (Left $50 / Center $80 / Right $B0 strictly in [80..176])
+        # 3. Upper-screen Y=$5F & 3-perch cycling (Left $50 / Center $80 / Right $B0 strictly in [80..176], horns clear below HUD)
         h.put(tcm.MANTA_ECL_TMR, 0)
         h.put(tcm.MANTA_VORTEX_TMR, 0)
         h.put(tcm.MANTA_BOLT_TMR, 0)
@@ -790,7 +790,7 @@ class TestD8BossFeel(unittest.TestCase):
             self._call_jsl(h, "Manta_AggroStanceStep_Long")
             tx = self._get16(h, 0x0000) - 0x0C00
             ty = self._get16(h, 0x0002) - 0x1200
-            self.assertTrue(75 <= ty <= 81, f"HIGH Mother target Y={ty} must be in $4B..$51 (75..81)")
+            self.assertTrue(92 <= ty <= 98, f"HIGH Mother target Y={ty} must be in $5C..$62 (92..98) below HUD")
             self.assertTrue(80 <= tx <= 176, f"Perch X={tx} must stay strictly inside [80..176]")
             perch_coords.append(tx)
         self.assertTrue(169 <= perch_coords[0] <= 176, f"Pad left bucket 0 must take Right ($B0), got {perch_coords[0]}")
@@ -1127,7 +1127,7 @@ class TestD8BossFeel(unittest.TestCase):
         self.assertEqual(h.cpu.a & 0xFF, 3, "Takeoff over Cloud Pad with stale RideState==2 must return 3 (Pad behind Link)")
         h.put(tcm.MANTA_RIDE_STATE, 0)
 
-        # Airborne ($24 == 10) inside widened Cloud Pad overlap bounds (|dx|<=52, PadY-40<=ly<=PadY+18, PadState<2) -> 3!
+        # Airborne ($24 == 10) inside widened Cloud Pad overlap bounds (|dx|<=52, PadY-40<=ly<=PadY+38, PadState<2) -> 3!
         h.put(0x0024, 10)
         self._put16(h, tcm.LINK_X, 0x0C80 + 52 - 8)   # lx = PadX + 52 (!Pad_HalfW + 23)
         self._put16(h, tcm.LINK_Y, 0x12A6 - 40 - 12)  # ly = PadY - 40 (-!Pad_TopY - 16)
@@ -1135,7 +1135,7 @@ class TestD8BossFeel(unittest.TestCase):
         self.assertEqual(h.cpu.a & 0xFF, 3, "Airborne inside Cloud Pad top-left descent rim must return 3 (Pad behind Link)")
 
         self._put16(h, tcm.LINK_X, 0x0C80 - 52 - 8)   # lx = PadX - 52
-        self._put16(h, tcm.LINK_Y, 0x12A6 + 18 - 12)  # ly = PadY + 18
+        self._put16(h, tcm.LINK_Y, 0x12A6 + 38 - 12)  # ly = PadY + 38
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 3, "Airborne inside Cloud Pad bottom-right descent rim must return 3")
 
@@ -1150,7 +1150,7 @@ class TestD8BossFeel(unittest.TestCase):
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne above Cloud Pad Y descent zone must return 2 (Gale)")
 
-        self._put16(h, tcm.LINK_Y, 0x12A6 + 19 - 12)  # ly = PadY + 19
+        self._put16(h, tcm.LINK_Y, 0x12A6 + 39 - 12)  # ly = PadY + 39
         self._call_jsl(h, "Manta_BehindId_Long")
         self.assertEqual(h.cpu.a & 0xFF, 2, "Airborne below Cloud Pad Y descent zone must return 2 (Gale)")
 
@@ -1335,6 +1335,114 @@ class TestD8BossFeel(unittest.TestCase):
         setup_oam(27)
         call_pad_counted()
         self.assertEqual(h.get(0x000D), 32)
+
+    def test_p2_1_mother_and_gale_cancel_orb_release_if_link_boards_mid_charge(self) -> None:
+        h = self.make()
+        self._init_combat(h)
+        h.put(tcm.MANTA_HP + 0, 4)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_WITHDRAW, 0)
+        h.put(tcm.MANTA_PHASE2, 0)
+        h.put(tcm.MANTA_ECL_COOL, 250)
+        h.put(tcm.MANTA_BOLT_COOL, 250)
+        h.put(tcm.MANTA_VORTEX_COOL, 250)
+
+        def _clear_orbs() -> None:
+            for s in range(3):
+                h.put(tcm.MANTA_ORB_STATE + s, 0)
+
+        # 1. Mother mid-charge (Timer 1->0 then .fire_orb) cancels cleanly when Link boarded her (RideState == 1)
+        _clear_orbs()
+        h.put(tcm.MANTA_STATE + 0, 1)  # !MState_Charge
+        h.put(tcm.MANTA_TIMER + 0, 1)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(tcm.MANTA_TIMER + 1, 200)
+        h.put(tcm.MANTA_RIDE_STATE, 1)
+        self._put16(h, tcm.MANTA_X + 0, 0x0C80)
+        self._put16(h, tcm.MANTA_Y + 0, 0x1278)
+        self._put16(h, MANTA_MPOS_X, 0x0C80)
+        self._put16(h, MANTA_MPOS_Y, 0x1278)
+        self._put16(h, tcm.LINK_X, 0x0C78)
+        self._put16(h, tcm.LINK_Y, 0x126C)
+        self._tick_boss(h, 2)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 0), 0, "Mother must cancel charge back to Orbit if Link boarded her")
+        self.assertEqual([h.get(tcm.MANTA_ORB_STATE + s) for s in range(3)], [0, 0, 0], "Boarded Mother must spawn 0 orbs")
+
+        # 2. Gale mid-charge (.fire_orb) cancels cleanly when Link boarded her (RideState == 2)
+        _clear_orbs()
+        self._put16(h, tcm.MANTA_X + 0, 0x0C20)
+        self._put16(h, tcm.MANTA_Y + 0, 0x1220)
+        self._put16(h, MANTA_MPOS_X, 0x0C20)
+        self._put16(h, MANTA_MPOS_Y, 0x1220)
+        self._put16(h, 0x7ED478, 0x0C20)  # Manta_MotherPrevX
+        self._put16(h, 0x7ED47A, 0x1220)  # Manta_MotherPrevY
+        h.put(tcm.MANTA_STATE + 0, 0)
+        h.put(tcm.MANTA_TIMER + 0, 200)
+        h.put(tcm.MANTA_STATE + 1, 1)  # !MState_Charge
+        h.put(tcm.MANTA_TIMER + 1, 1)
+        h.put(tcm.MANTA_PAD_STATE, 2)
+        h.put(tcm.MANTA_RIDE_STATE, 2)
+        self._put16(h, tcm.MANTA_X + 2, 0x0CA0)
+        self._put16(h, tcm.MANTA_Y + 2, 0x1288)
+        self._put16(h, MANTA_GPOS_X, 0x0CA0)
+        self._put16(h, MANTA_GPOS_Y, 0x1288)
+        self._put16(h, 0x7ED47C, 0x0CA0)  # Manta_GalePrevX
+        self._put16(h, 0x7ED47E, 0x1288)  # Manta_GalePrevY
+        self._put16(h, tcm.LINK_X, 0x0C98)
+        self._put16(h, tcm.LINK_Y, 0x127C)
+        self._tick_boss(h, 2)
+        h.put(tcm.MANTA_PAD_STATE, 0)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 1), 0, "Gale must cancel charge back to Orbit if Link boarded her")
+        self.assertEqual([h.get(tcm.MANTA_ORB_STATE + s) for s in range(3)], [0, 0, 0], "Boarded Gale must spawn 0 orbs")
+
+        # 3. Solo Aggro LOW distance check fails at release (|dx| = 20 < 48) -> cancel with 0 orbs
+        _clear_orbs()
+        h.put(tcm.MANTA_PHASE2, 1)
+        h.put(tcm.MANTA_HP + 1, 0)
+        h.put(tcm.MANTA_STATE + 1, 5)
+        h.put(tcm.MANTA_WITHDRAW, 3)
+        h.put(tcm.MANTA_STANCE, 0)
+        h.put(tcm.MANTA_STATE + 0, 1)
+        h.put(tcm.MANTA_TIMER + 0, 1)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        self._put16(h, tcm.LINK_X, 0x0C80)
+        self._put16(h, tcm.LINK_Y, 0x1298)
+        self._put16(h, MANTA_MPOS_X, 0x0C88 + 20)
+        self._put16(h, MANTA_MPOS_Y, 0x1298)
+        self._tick_boss(h, 2)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 0), 0, "Solo Aggro LOW crowding on release must cancel charge")
+        self.assertEqual([h.get(tcm.MANTA_ORB_STATE + s) for s in range(3)], [0, 0, 0])
+
+        # 4. Active BankSlide cancels orb release even when on Cloud Pad; clean unboarded release spawns 1 orb!
+        _clear_orbs()
+        h.put(tcm.MANTA_PHASE2, 0)
+        h.put(tcm.MANTA_HP + 1, 4)
+        h.put(tcm.MANTA_WITHDRAW, 0)
+        h.put(tcm.MANTA_BANK_SLIDE, 12)
+        h.put(tcm.MANTA_STATE + 0, 1)
+        h.put(tcm.MANTA_TIMER + 0, 1)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        self._tick_boss(h, 2)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 0), 0, "BankSlide != 0 must cancel orb release")
+        self.assertEqual([h.get(tcm.MANTA_ORB_STATE + s) for s in range(3)], [0, 0, 0])
+
+        _clear_orbs()
+        px, py = self._get16(h, tcm.MANTA_CLOUD_PAD_X), self._get16(h, tcm.MANTA_CLOUD_PAD_Y)
+        h.put(tcm.MANTA_BANK_SLIDE, 0)
+        h.put(tcm.MANTA_BANK_THROW, 0)
+        h.put(tcm.MANTA_FELL_FLAG, 0)
+        h.put(tcm.MANTA_STATE + 1, 0)
+        h.put(tcm.MANTA_STATE + 0, 1)
+        h.put(tcm.MANTA_TIMER + 0, 1)
+        h.put(tcm.MANTA_RIDE_STATE, 3)
+        self._put16(h, tcm.MANTA_X + 0, 0x0C50)
+        self._put16(h, tcm.MANTA_Y + 0, 0x125F)
+        self._put16(h, tcm.LINK_X, px - 8)
+        self._put16(h, tcm.LINK_Y, py - 12)
+        self._tick_boss(h, 2)
+        self.assertEqual(h.get(tcm.MANTA_STATE + 0), 0)
+        self.assertEqual(sum(1 for s in range(3) if h.get(tcm.MANTA_ORB_STATE + s) == 1), 1,
+                         "Eligible unboarded Manta must release 1 orb on timer expiry")
 
 
 if __name__ == "__main__":

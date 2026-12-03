@@ -1250,8 +1250,8 @@ Manta_DrawHazardCues_Long:
 ; that can fall past the 32-slot block). M=8 X=8.
 ;   reflected orb trail: 1 per Mirror-reflected orb (state 2), even frames
 ;     (flicker), 2 frames of travel behind it: the bounced light.
-;   fired Mirror light (state 3): a second white star 2 frames behind it,
-;     every frame (it reads larger and brighter than any orb).
+;   fired Mirror light (state 3): 3 overlapping luminous segments at -1V, -2V,
+;     -3V behind the leading tip, forming one cohesive bright reflected ray.
 ;   sword clink spark: 1, the first 8 of Manta_TinkTmr's 20 frames.
 ; Also counts Manta_TinkTmr down.
 ; ---------------------------------------------------------
@@ -1268,29 +1268,50 @@ Manta_DrawCosmetic_Long:
   LDY.b #$02
   .orb
     TYX
-    LDA.l Manta_OrbState, X : CMP.b #$02 : BCC .orb_next
-    BEQ .refl
-      ; Fired Mirror light: a second white star 2 frames behind, every frame.
-      LDA.b #!MTile_StrikeFlash : STA.b $08
-      LDA.b $1A : AND.b #$04 : ASL #4 : ORA.b #!MProp_Strike : STA.b $0C
-      BRA .trail
+    LDA.l Manta_OrbState, X : CMP.b #$02 : BCS + : BRL .orb_next : +
+    BNE + : BRL .refl : +
+      ; Fired Mirror light: 16x16 $8B flare (-1V) + two 8x8 $9F sparkle glints (-2V, -3V).
+      TYA : ASL A : TAX
+      REP #$20
+      LDA.l Manta_OrbX, X : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $00
+      LDA.l Manta_OrbY, X : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $02
+      SEP #$20
+      TYX
+      LDA.l Manta_OrbVX, X : REP #$20 : JSR Manta_B76Sext8 : STA.b $0A : SEP #$20
+      LDA.l Manta_OrbVY, X : REP #$20 : JSR Manta_B76Sext8 : STA.b $0E : SEP #$20
+      LDX.b #$02 : STX.b $09
+      .ray_seg
+        REP #$20
+        LDA.b $00 : SEC : SBC.b $0A : STA.b $00
+        CPX.b #$02 : BEQ + : CLC : ADC.w #$0004 : + : STA.b $04
+        LDA.b $02 : SEC : SBC.b $0E : STA.b $02
+        CPX.b #$02 : BEQ + : CLC : ADC.w #$0004 : + : STA.b $06
+        SEP #$20
+        CPX.b #$02 : BEQ + : STZ.b $09 : +
+        LDA.l .ray_tiles, X : STA.b $08
+        LDA.l .ray_props, X : STA.b $0C
+        PHY : PHX
+        JSL Manta_EmitOamSized_Long|$800000
+        PLX : PLY
+        DEX : BPL .ray_seg
+      BRA .orb_next
     .refl
+      LDA.b #$02 : STA.b $09
       LDA.b $1A : LSR A : BCS .orb_next ; reflected orb: even frames (flicker)
       LDA.b #!MTile_OrbCharge : STA.b $08
       LDA.b #!MProp_Draft : STA.b $0C
-    .trail
-    LDA.l Manta_OrbVX, X : ASL A : STA.b $0A
-    LDA.l Manta_OrbVY, X : ASL A : STA.b $0E
-    TYA : ASL A : TAX
-    REP #$20
-    LDA.b $0A : JSR Manta_B76Sext8 : STA.b $0A
-    LDA.l Manta_OrbX, X : SEC : SBC.b $0A : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
-    LDA.b $0E : JSR Manta_B76Sext8 : STA.b $0E
-    LDA.l Manta_OrbY, X : SEC : SBC.b $0E : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
-    SEP #$20
-    PHY
-    JSL Manta_EmitOamSized_Long|$800000
-    PLY
+      LDA.l Manta_OrbVX, X : ASL A : STA.b $0A
+      LDA.l Manta_OrbVY, X : ASL A : STA.b $0E
+      TYA : ASL A : TAX
+      REP #$20
+      LDA.b $0A : JSR Manta_B76Sext8 : STA.b $0A
+      LDA.l Manta_OrbX, X : SEC : SBC.b $0A : SEC : SBC.b $E2 : SEC : SBC.w #$0008 : STA.b $04
+      LDA.b $0E : JSR Manta_B76Sext8 : STA.b $0E
+      LDA.l Manta_OrbY, X : SEC : SBC.b $0E : SEC : SBC.b $E8 : SEC : SBC.w #$0008 : STA.b $06
+      SEP #$20
+      PHY
+      JSL Manta_EmitOamSized_Long|$800000
+      PLY
     .orb_next
     DEY : BMI .tink
     BRL .orb
@@ -1309,6 +1330,8 @@ Manta_DrawCosmetic_Long:
   .done
   PLY : PLX
   RTL
+  .ray_tiles : db !MTile_ShieldSpark, !MTile_ShieldSpark, !MTile_StrikeFlash
+  .ray_props : db !MProp_Solar,       !MProp_Strike,      !MProp_Solar
 }
 ; M=16 in/out: sign-extend low byte of A to 16-bit.
 Manta_B76Sext8:

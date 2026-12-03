@@ -652,7 +652,7 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(self._get16(h, 0x7EC5B8), 0x1BBF, "HIGH stance must load blazing molten-gold eye iris")
         self.assertEqual(self._get16(h, 0x7EC5BE), 0x7FFF, "HIGH stance must keep crisp white cloud highlight")
 
-        # Let her finish climbing to HIGH altitude (Y=$4E, bob -3..+2 -> $4B..$50 = 75..80 px, clear of HUD & pad)
+        # Let her finish climbing to HIGH altitude (Y=$5F, bob -3..+2 -> $5C..$61 = 92..97 px, clear below HUD)
         for _ in range(45):
             h.put(0x7ED4B9, 250)
             h.put(0x7ED4AF, 250)
@@ -660,7 +660,7 @@ class TestTwinCloudMantas(unittest.TestCase):
             h.put(MANTA_TIMER + 0, 250)
             self._tick_boss(h, 1)
         high_y = self._get16(h, MANTA_Y + 0) - 0x1200
-        self.assertTrue(74 <= high_y <= 82, f"HIGH stance local Y={high_y} out of [74..82] ($4A..$52, upper sky clear of HUD)")
+        self.assertTrue(91 <= high_y <= 98, f"HIGH stance local Y={high_y} out of [91..98] ($5B..$62, clear below HUD)")
 
         # Verify HIGH stance glides across Left/Center/Right upper-sky perches strictly inside [80..176]
         seen_xs = []
@@ -697,9 +697,11 @@ class TestTwinCloudMantas(unittest.TestCase):
         h.put(0x7ED4ED, 0)    # Manta_ShieldDir = Up (absorbed column)
         h.put(0x7ED4EE, 0)    # Manta_ShieldTgt = Mother
         h.put(0x7E002F, 4)    # Turn Left toward HIGH Mother
+        h.put(0x00F6, 0x80)    # Tap A to fire
         h.put(0x7ED43E, 0)    # Orb slot 0 free
         self._tick_boss(h, 1)
-        self.assertEqual(h.get(0x7ED43E), 3, "Turning Left with charged shield must fire light bolt")
+        h.put(0x00F6, 0x00)
+        self.assertEqual(h.get(0x7ED43E), 3, "Tapping A while facing Left with charged shield must fire light bolt")
         self.assertEqual(h.get(0x7ED441), 0, "Fired light bolt from X=128 toward HIGH Mother at X=80 must home on Mother")
         h.put(0x7ED43E, 0)
         h.put(MANTA_ECL_TMR, 0)
@@ -853,28 +855,31 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(0x00AA), 1, "Beaten $96: hook must not touch $AA")
 
     def test_cast_bias_cap_only_for_high_stance_mother(self) -> None:
-        # D1: up = 80 px above Link -> uncapped need is up+40 = 120 px; the 84 px cap is
-        # only for the Mother (X=0) in the HIGH stance.
+        # Sky Beam overhaul: vertical columns preserve overhead targets (Mother [80..176], Gale [34..222])
+        # so overhead UP+A shots remain centered, while out-of-bounds targets clamp and band pushes sideways.
         cases = (
-            ("Gale, calm", 4, 1, 0, 120),
-            ("Mother, LOW stance", 0, 0, 0, 120),
-            ("Mother, HIGH stance", 0, 0, 1, 84),
+            ("Gale, overhead column", 4, 1, 0, 0, 0x0C80, 0x0C80 + 10, 0x0C80 + 10),
+            ("Mother LOW, overhead column", 0, 0, 0, 0, 0x0C80, 0x0C80 + 10, 0x0C80 + 10),
+            ("Mother HIGH, overhead column", 0, 0, 1, 0, 0x0C80, 0x0C80 + 10, 0x0C80 + 10),
+            ("Mother HIGH, off-left clamp", 0, 0, 1, 0, 0x0C80, 0x0C10, 0x0C50),
+            ("Mother HIGH, horizontal band pushes >=64 px right", 0, 0, 1, 2, 0x0C50, 0x0C50 + 10, 0x0C58 + 64),
+            ("Mother HIGH, horizontal band clamps at $B0", 0, 0, 1, 2, 0x0C80, 0x0C80 + 10, 0x0CB0),
         )
-        for name, x_index, caster, stance, need in cases:
+        for name, x_index, caster, stance, ecl_mode, link_x, in_x, want_x in cases:
             with self.subTest(name):
                 h = self.make()
-                self._put16(h, MANTA_ORIGIN_X, 0x0000)
-                self._put16(h, LINK_X, 0x0020)          # centre X = $28 (no edge flip / Mother clamp)
-                self._put16(h, LINK_Y, 0x00A4)          # Link row (+12) = $B0
+                self._put16(h, MANTA_ORIGIN_X, 0x0C00)
+                self._put16(h, LINK_X, link_x)
+                self._put16(h, LINK_Y, 0x1298)          # Link row (+12) = $12A4
                 h.put(MANTA_ECL_TMR, 40)
                 h.put(MANTA_LIGHT_CASTER, caster)
-                h.put(MANTA_ECL_MODE, 0)
+                h.put(MANTA_ECL_MODE, ecl_mode)
                 h.put(MANTA_RIDE_STATE, 0)
                 h.put(MANTA_STANCE, stance)
-                self._put16(h, 0x0000, 0x0028 + 10)     # caster target 10 px right of Link
-                self._put16(h, 0x0002, 0x00B0 - 80)     # 80 px above his row
+                self._put16(h, 0x0000, in_x)
+                self._put16(h, 0x0002, 0x125F)
                 h.call_jsl("Manta_CastBias_Long", x=x_index, db=0x7E)
-                self.assertEqual(self._get16(h, 0x0000), 0x0028 + need, f"{name}: |dx| must be {need}")
+                self.assertEqual(self._get16(h, 0x0000), want_x, f"{name}: got X={self._get16(h, 0x0000):#06x}")
 
     def test_sanctuary_hold_disables_bg2_and_locks_0122_to_origin_y(self) -> None:
         h = self.make()
@@ -1560,6 +1565,92 @@ class TestTwinCloudMantas(unittest.TestCase):
         self.assertEqual(h.get(self.labels["D8Fx_BehindCache"]), 0)
         self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_X), 0x0C40)
         self.assertEqual(self._get16(h, MANTA_CLOUD_PAD_Y), 0x12A4)
+
+    def test_sky_beam_tap_a_release_overhead_and_ray_fade(self) -> None:
+        h = self.make()
+        h.put(GAMEMODE, 0x07)
+        h.put(SUBMODULE, 0x00)
+        h.put(ROOM_LO, 0x96)
+        h.put(ROOM_HI, 0x00)
+        h.put(SPR_STATE + 0, 0x09)
+        h.put(SPR_XL + 0, 0x00)
+        h.put(SPR_XH + 0, 0x0D)
+        h.put(SPR_YL + 0, 0x00)
+        h.put(SPR_YH + 0, 0x13)
+        h.put(CURRENT_HP, 0x20)
+        h.put(MIRROR_SHIELD, 0x03)
+        h.call_jsl("Sprite_D8Boss_Prep", x=0)
+        h.put(MANTA_INTRO_STEP, 5)
+        h.put(SPR_ACTION + 0, 2)
+        self._tick_boss(h, 1)
+
+        # Position HIGH Mother directly above Link on Cloud Pad (Y=$5F), shield held charged
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 0)
+        h.put(MANTA_STATE + 1, 5)
+        h.put(MANTA_HP + 0, 4)
+        h.put(MANTA_STATE + 0, 0)
+        h.put(MANTA_WITHDRAW, 3)
+        h.put(MANTA_STANCE, 1)
+        h.put(MANTA_RIDE_STATE, 3)
+        self._put16(h, MANTA_X + 0, 0x0C88)
+        self._put16(h, MANTA_Y + 0, 0x125F)
+        self._put16(h, LINK_X, 0x0C80)       # center 0x0C88 directly below Mother
+        self._put16(h, LINK_Y, 0x1298)
+        for s in range(3):
+            h.put(MANTA_ORB_STATE + s, 0)
+        h.put(MANTA_ECL_TMR, 60)
+        h.put(MANTA_ECL_MODE, 0)
+        h.put(MANTA_LIGHT_CASTER, 0)
+        h.put(0x7ED4ED, 0)                   # Manta_ShieldDir = Up
+        h.put(0x7ED4EE, 0)                   # Manta_ShieldTgt = Mother
+        h.put(MANTA_SHIELD_CHG, 120)
+
+        # 1. Turning away WITHOUT tapping A must NOT fire the held beam
+        h.put(LINK_FACING, 4)  # Left
+        h.put(0x00F6, 0x00)    # Joy1New A=0
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertGreater(h.get(MANTA_SHIELD_CHG), 0, "Turning away without pressing A must hold shield charge")
+        self.assertEqual([h.get(MANTA_ORB_STATE + s) for s in range(3)], [0, 0, 0], "Turn without A must not fire orb")
+
+        # 2. Stay facing UP overhead + tap A: fires OrbState==3, clears Boots, quick-fades beam (<=10f)
+        h.put(LINK_FACING, 0)  # Up (overhead Mother!)
+        h.put(0x0372, 0x01)
+        h.put(0x0374, 0x01)
+        h.put(LINK_STATE, 0x11)
+        h.put(0x00F6, 0x80)    # tap A!
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        h.put(0x00F6, 0x00)
+
+        fired_slot = next((s for s in range(3) if h.get(MANTA_ORB_STATE + s) == 3), None)
+        self.assertIsNotNone(fired_slot, "Tapping A while facing overhead UP cone must fire OrbState==3")
+        self.assertEqual(h.get(MANTA_ORB_OWNER + fired_slot), 0, "Fired overhead ray must lock onto Mother (owner 0)")
+        self.assertEqual(h.get(MANTA_SHIELD_CHG), 0, "Firing ray must consume Manta_ShieldChg")
+        self.assertEqual((h.get(0x0372), h.get(0x0374), h.get(LINK_STATE)), (0, 0, 0), "A tap must suppress Boots dash")
+        self.assertLessEqual(h.get(MANTA_ECL_TMR), 10, "Firing ray must quickly clamp incoming Sky Beam to <=10f fade")
+
+        # Held A past frame 1 still keeps Boots suppressed while Manta_ShieldImm > 0
+        h.put(0x0372, 0x01)
+        h.put(0x0374, 0x01)
+        h.put(LINK_STATE, 0x11)
+        h.call_jsl("Manta_EclipseStep_Long", x=0)
+        self.assertEqual((h.get(0x0372), h.get(0x0374), h.get(LINK_STATE)), (0, 0, 0),
+                         "Manta_ShieldImm must keep Boots dash suppressed across multi-frame A holds")
+
+        # 3. Light bolt steps upward toward Mother face weakspot (Manta_Y - 22 = $1249)
+        h.put(MANTA_TIMER + 0, 200)
+        h.put(MANTA_TIMER + 1, 200)
+        self._tick_boss(h, 1)
+        vy = h.get(MANTA_ORB_VY + fired_slot)
+        self.assertGreaterEqual(vy, 0x80, f"Overhead UP+A ray must acquire negative OrbVY toward face, got {vy:#04x}")
+
+        # 4. HIGH solo Mother always picks vertical overhead Sky Beam (Manta_EclMode == 0)
+        h.put(MANTA_PHASE2, 1)
+        h.put(MANTA_HP + 1, 0)
+        h.put(MANTA_STANCE, 1)
+        h.put(MANTA_ECL_MODE, 2)
+        h.call_jsl("Manta_EclPickMode_Long", x=0)
+        self.assertEqual(h.get(MANTA_ECL_MODE), 0, "HIGH solo Mother must select vertical mode 0 overhead Sky Beam")
 
 
 if __name__ == "__main__":

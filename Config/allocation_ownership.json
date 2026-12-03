@@ -595,6 +595,10 @@
       "source_set": "shared",
       "path": "Sprites/Bosses/d8_boss_bank7a.asm"
     },
+    "shared:Sprites/Bosses/d8_boss_bankfe.asm": {
+      "source_set": "shared",
+      "path": "Sprites/Bosses/d8_boss_bankfe.asm"
+    },
     "shared:Sprites/Bosses/d8_boss_ground.asm": {
       "source_set": "shared",
       "path": "Sprites/Bosses/d8_boss_ground.asm"
@@ -5888,6 +5892,32 @@
       ]
     },
     {
+      "id": "d8_boss_bankfe_tail",
+      "owner": "Twin Cloud Mantas FastROM Bank $FE tail (Wardrobe Slot 07 Tetra): Sky Beam HDMA builder, cold init & heart spawn ($FEF060-$FEFFFF)",
+      "space": "snes_rom",
+      "base": 16707680,
+      "size": 4000,
+      "status": "shared",
+      "condition": {
+        "DISABLE_SPRITES": 0
+      },
+      "lifetime": "Read-only FastROM code in the unused tail of wardrobe Bank $FE after the slot 07 sheet + mail palettes ($FE8000..$FEF05F).",
+      "reset": "Bounded by assert pc() <= $FF0000.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Sprites/Bosses/boss_bank_tails.asm",
+        "shared:Sprites/Bosses/d8_boss_bankfe.asm"
+      ],
+      "aliases": [
+        "Manta_InitArenaAndTwins_Long:",
+        "Manta_SpawnHeartOnLink:"
+      ],
+      "anchors": [
+        "org $FEF060 ; @manifest-org-bank=$FE",
+        "BossFx_ColBuild_BankFE_Long:"
+      ]
+    },
+    {
       "id": "d8_boss_ground_bank77_tail",
       "owner": "Twin Cloud Mantas ground rule + Sanctuary Cloud finale ($77F060-$77FFFF, wardrobe bank tail)",
       "space": "snes_rom",
@@ -6270,10 +6300,10 @@
     },
     {
       "id": "boss_fx_wram_7fa000",
-      "owner": "BossFx shared boss screen effects (HDMA ch6 BG1 wave/twist tables, palette seek, mosaic, ch5 window-2 light column) WRAM ($7FA000-$7FA6DF)",
+      "owner": "BossFx shared boss screen effects (HDMA ch6 BG1 wave/twist tables, palette seek, mosaic, ch5 window-2 light column + repeat beam tables) WRAM ($7FA000-$7FAAFF)",
       "space": "wram",
       "base": 8364032,
-      "size": 1760,
+      "size": 2816,
       "status": "shared",
       "condition": {
         "DISABLE_SPRITES": 0
