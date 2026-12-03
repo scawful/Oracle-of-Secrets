@@ -1054,11 +1054,25 @@ class TestD8BossFx(unittest.TestCase):
         # Keep PuffMask == 0 (shield just broke!) so 3/3 Cloud Dome never emits extra $A2 alongside shatter wisps
         h.put(MANTA_PUFF_MASK + 0, 0x00)
         h.put(MANTA_PUFF_MASK + 1, 0x00)
-        self._tick(h, 1, frame=0x02)  # BreakTmr=16 drawn -> ticked to 15
+        self._tick(h, 1, frame=0x02)  # Phase 1 (BreakTmr=16 -> 15): StrikeFlash + 2x PuffB (3 OAM, <= 6 slivers)
         self.assertEqual(h.get(D8FX_BREAK_TMR), 15)
-        entries_brk = self._assert_region_a_discipline(h, "shield_break_burst")
-        self.assertEqual(len([e for e in entries_brk if e[3] == 0x8B]), 1, "Shield break must emit center !MTile_StrikeFlash ($8B)")
-        self.assertEqual(len([e for e in entries_brk if e[3] == 0xA2]), 4, "Shield break must emit 4 expanding cloud-shatter wisps ($A2)")
+        entries_brk = self._assert_region_a_discipline(h, "shield_break_burst_p1")
+        self.assertEqual(len([e for e in entries_brk if e[3] == 0x8B]), 1, "Shield break phase 1 must emit 1 !MTile_StrikeFlash ($8B)")
+        self.assertEqual(len([e for e in entries_brk if e[3] == 0xA2]), 2, "Shield break phase 1 must emit 2 !MTile_PuffB shards ($A2)")
+        self.assertEqual(h.get(MANTA_FLASH + 1), 0)
+
+        h.put(D8FX_BREAK_TMR, 6)
+        self._tick(h, 1, frame=0x02)  # Phase 2 (BreakTmr=6 -> 5): 2x PuffB + 2x ShieldSpark (4 OAM, <= 6 slivers)
+        self.assertEqual(h.get(D8FX_BREAK_TMR), 5)
+        entries_brk2 = self._assert_region_a_discipline(h, "shield_break_burst_p2")
+        self.assertEqual(len([e for e in entries_brk2 if e[3] == 0x8B]), 0, "Shield break phase 2 must omit center $8B StrikeFlash")
+        self.assertEqual(len([e for e in entries_brk2 if e[3] == 0xA2]), 2, "Shield break phase 2 must emit 2 !MTile_PuffB shards ($A2)")
+        bx = (self._get16(h, D8FX_BREAK_X) - self._get16(h, 0x00E2) - 4) & 0xFF
+        by = (self._get16(h, D8FX_BREAK_Y) - self._get16(h, 0x00E8) - 4) & 0xFF
+        spark_coords = {(e[1], e[2]) for e in entries_brk2 if e[3] == 0x9F}
+        self.assertIn(((bx + 11) & 0xFF, (by + 11) & 0xFF), spark_coords, "Phase 2 must emit +r/2,+r/2 $9F trail")
+        self.assertIn(((bx - 11) & 0xFF, (by - 11) & 0xFF), spark_coords, "Phase 2 must emit -r/2,-r/2 $9F trail")
+        self.assertEqual(h.get(MANTA_FLASH + 1), 0)
 
         # D8Fx_Reset_Long clears Round-6 BossFx WRAM + D8Fx_BehindCache..D8Fx_RegBPuffE ($7FA1C6..$7FA1F9)
         behind_cache = self.labels["D8Fx_BehindCache"]
