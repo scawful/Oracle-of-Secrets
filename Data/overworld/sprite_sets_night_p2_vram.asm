@@ -93,10 +93,11 @@ elseif read2($2896EC) == $CF0D
     db $13, $16, $CC
     db $FF
 
-  ; Map $32 p2 ($09:CFE4 / PC $04CFE4)
-  assert read2($28971C) == $CFE4, "Map $32 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
-  assert read1($09CFF6) == $FF, "Map $32 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
-  org $09CFE4
+  ; Syrup's two native Yaze removals share the $1A anchor with the Sea Zora
+  ; layout. The $32 and $35 lists are three bytes later on the hut input.
+  assert (read2($28971C) == $CFE4 && read2($289722) == $D010) || (read2($28971C) == $CFE7 && read2($289722) == $D013), "Unrecognized $32/$35 night roster layout"
+  assert read1($090012+read2($28971C)) == $FF, "Map $32 p2 list terminator drifted"
+  org $090000+read2($28971C) ; @manifest-org-bank=$09
     db $0D, $13, $41
     db $04, $10, $41
     db $19, $06, $55
@@ -105,10 +106,8 @@ elseif read2($2896EC) == $CF0D
     db $04, $16, $CC
     db $FF
 
-  ; Map $35 p2 ($09:D010 / PC $04D010)
-  assert read2($289722) == $D010, "Map $35 p2 Bank $09 pointer drifted; regenerate sprite_sets_night_p2_vram.asm"
-  assert read1($09D01F) == $FF, "Map $35 p2 list terminator drifted; regenerate sprite_sets_night_p2_vram.asm"
-  org $09D010
+  assert read1($09000F+read2($289722)) == $FF, "Map $35 p2 list terminator drifted"
+  org $090000+read2($289722) ; @manifest-org-bank=$09
     db $05, $12, $BA
     db $0E, $0A, $41
     db $18, $15, $58

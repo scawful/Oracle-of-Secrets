@@ -451,6 +451,244 @@
           ]
         }
       ]
+    },
+    "act1_syrup_hut": {
+      "anchor_ptr_table_snes": "0x2896EC",
+      "anchor_ptr16": "0xCF0D",
+      "map_2f_p0_spr_pal": {
+        "pc": "0x007B70",
+        "snes": "0x00FB70",
+        "value": "0x13",
+        "status": "already_clean"
+      },
+      "maps": [
+        {
+          "map_id": "0x1A",
+          "phase": 2,
+          "ptr_snes": "$09:CF0D",
+          "list_pc": "0x04CF0D",
+          "list_snes": "0x09CF0D",
+          "before_sprite_ids": [
+            "0xA9",
+            "0xCD",
+            "0xCC",
+            "0xA9",
+            "0xCC"
+          ],
+          "after_sprite_ids": [
+            "0xA9",
+            "0xCD",
+            "0xCC",
+            "0xA9",
+            "0xCC"
+          ],
+          "entries": [
+            {
+              "y": 18,
+              "x": 47,
+              "id": "0xA9"
+            },
+            {
+              "y": 17,
+              "x": 6,
+              "id": "0xCD"
+            },
+            {
+              "y": 20,
+              "x": 17,
+              "id": "0xCC"
+            },
+            {
+              "y": 7,
+              "x": 22,
+              "id": "0xA9"
+            },
+            {
+              "y": 14,
+              "x": 10,
+              "id": "0xCC"
+            }
+          ]
+        },
+        {
+          "map_id": "0x1B",
+          "phase": 2,
+          "ptr_snes": "$09:CF1D",
+          "list_pc": "0x04CF1D",
+          "list_snes": "0x09CF1D",
+          "before_sprite_ids": [
+            "0xCC",
+            "0xA9"
+          ],
+          "after_sprite_ids": [
+            "0xCC",
+            "0xA9"
+          ],
+          "entries": [
+            {
+              "y": 25,
+              "x": 26,
+              "id": "0xCC"
+            },
+            {
+              "y": 18,
+              "x": 15,
+              "id": "0xA9"
+            }
+          ]
+        },
+        {
+          "map_id": "0x1C",
+          "phase": 2,
+          "ptr_snes": "$09:CF24",
+          "list_pc": "0x04CF24",
+          "list_snes": "0x09CF24",
+          "before_sprite_ids": [
+            "0xCC",
+            "0xA9",
+            "0xCD",
+            "0xA9",
+            "0xCC"
+          ],
+          "after_sprite_ids": [
+            "0xCC",
+            "0xA9",
+            "0xCD",
+            "0xA9",
+            "0xCC"
+          ],
+          "entries": [
+            {
+              "y": 19,
+              "x": 15,
+              "id": "0xCC"
+            },
+            {
+              "y": 15,
+              "x": 8,
+              "id": "0xA9"
+            },
+            {
+              "y": 28,
+              "x": 25,
+              "id": "0xCD"
+            },
+            {
+              "y": 25,
+              "x": 22,
+              "id": "0xA9"
+            },
+            {
+              "y": 19,
+              "x": 22,
+              "id": "0xCC"
+            }
+          ]
+        },
+        {
+          "map_id": "0x32",
+          "phase": 2,
+          "ptr_snes": "$09:CFE7",
+          "list_pc": "0x04CFE7",
+          "list_snes": "0x09CFE7",
+          "before_sprite_ids": [
+            "0x41",
+            "0x41",
+            "0x55",
+            "0x55",
+            "0x58",
+            "0xCC"
+          ],
+          "after_sprite_ids": [
+            "0x41",
+            "0x41",
+            "0x55",
+            "0x55",
+            "0x58",
+            "0xCC"
+          ],
+          "entries": [
+            {
+              "y": 13,
+              "x": 19,
+              "id": "0x41"
+            },
+            {
+              "y": 4,
+              "x": 16,
+              "id": "0x41"
+            },
+            {
+              "y": 25,
+              "x": 6,
+              "id": "0x55"
+            },
+            {
+              "y": 25,
+              "x": 27,
+              "id": "0x55"
+            },
+            {
+              "y": 22,
+              "x": 18,
+              "id": "0x58"
+            },
+            {
+              "y": 4,
+              "x": 22,
+              "id": "0xCC"
+            }
+          ]
+        },
+        {
+          "map_id": "0x35",
+          "phase": 2,
+          "ptr_snes": "$09:D013",
+          "list_pc": "0x04D013",
+          "list_snes": "0x09D013",
+          "before_sprite_ids": [
+            "0xBA",
+            "0x41",
+            "0x58",
+            "0x58",
+            "0xCD"
+          ],
+          "after_sprite_ids": [
+            "0xBA",
+            "0x41",
+            "0x58",
+            "0x58",
+            "0xCD"
+          ],
+          "entries": [
+            {
+              "y": 5,
+              "x": 18,
+              "id": "0xBA"
+            },
+            {
+              "y": 14,
+              "x": 10,
+              "id": "0x41"
+            },
+            {
+              "y": 24,
+              "x": 21,
+              "id": "0x58"
+            },
+            {
+              "y": 13,
+              "x": 19,
+              "id": "0x58"
+            },
+            {
+              "y": 13,
+              "x": 4,
+              "id": "0xCD"
+            }
+          ]
+        }
+      ]
     }
   },
   "map_2f_p0_spr_pal": {
