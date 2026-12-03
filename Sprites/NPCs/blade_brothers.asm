@@ -84,6 +84,7 @@ Blade_Prep:
 .setup
   STA.w SprSubtype,X
   STZ.w SprAction,X : STZ.w SprFrame,X : STZ.w SprMiscB,X
+  STZ.w SprMiscG,X  ; has seen this trainer during this visit
   LDA.b #$00 : STA.l Blade_Pending : STA.l Blade_Resident : STA.l Blade_Cursor
   RTL
 .remove
@@ -107,17 +108,17 @@ Blade_Main:
   SEP #$20
   JSL Sprite_CheckActive : BCS + : BRL .draw : +
   JSL Sprite_BehaveAsBarrier
-  LDA.w SprAction,X : BNE .demo
+  LDA.w SprAction,X : CMP.b #2 : BEQ .demo
+  DEC A : BEQ .watch
   LDA.b $1A : LSR #5 : AND.b #$01 : STA.w SprFrame,X
-  ; Only the trainer near Link responds to a newly pressed A.
-  LDA.b $F6 : BIT.b #$80 : BEQ .draw
-  JSL WaywardNpc_CalcScreenXY_Long
-  REP #$20
-  LDA.b $22 : SEC : SBC.b $E2 : SEC : SBC.b $00 : CLC : ADC.w #32 : CMP.w #65 : BCS .far
-  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $02 : CLC : ADC.w #40 : CMP.w #81 : BCS .far
-  SEP #$20
-  INC.w SprAction,X : STZ.w SprMiscB,X
+  JSR Blade_Talk : BRA .draw
+.watch
+  ; The greeting has closed and active overworld gameplay has resumed.
+  LDA.b $10 : CMP.b #$09 : BNE .draw
+  LDA.b $11 : BNE .draw
+  JSR Blade_StartWatch
 .demo
+  LDA.w SprTimerD,X : BEQ .abort
   ; Enter each step from an acknowledged pose, even across a congested VBlank.
   LDA.w SprFrame,X : INC A : LDY.w SprSubtype,X : BEQ + : CLC : ADC.b #10 : +
   CMP.l Blade_Resident : BNE .draw
@@ -132,13 +133,17 @@ Blade_Main:
   INC.w SprMiscB,X
   BRA .draw
 .finish
+  JSR Blade_Unlock
+  JSR Blade_EndLesson
+  BRA .idle
+.abort
+  JSR Blade_Unlock
+.idle
   STZ.w SprAction,X : STZ.w SprFrame,X : STZ.w SprMiscB,X
 .draw
   JSR Blade_Draw
 .return
   PLB : RTL
-.far
-  SEP #$20 : BRA .draw
 }
 
 Blade_Draw:
@@ -313,4 +318,58 @@ Blade_NmiUpload:
   dw $5A00,$5A10,$5A80,$5A90,$5B00,$5B10,$5B80,$5B90
 }
 assert pc() <= $6DF800, "Blade Brothers overlapped Lost Woods squirrel"
+
+; The upper end of the Lost Woods squirrel allocation is guarded at its source.
+org $6DFC00 ; @manifest-org-bank=$6D
+Blade_Talk:
+{
+  LDA.b $F6 : BPL .done
+  LDA.w $02E4 : ORA.w $0FFC : ORA.w $037B : ORA.b $5D : ORA.b $4D : ORA.b $6C : BNE .done
+  ; Leave a tile of grass between Link and the demonstrated sword.
+  JSL WaywardNpc_CalcScreenXY_Long
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $E2 : SEC : SBC.b $00 : CLC : ADC.w #24 : CMP.w #49 : BCS .far
+  LDA.b $20 : SEC : SBC.b $E8 : SEC : SBC.b $02 : CLC : ADC.w #32 : CMP.w #65 : BCS .far
+  SEP #$20
+  JSL Sprite_DirectionToFacePlayer
+  PHX : TYX : LDA.l .player_facing,X : PLX
+  CMP.b $2F : BNE .done
+  LDA.b #$6C : LDY.w SprSubtype,X : BEQ +
+  LDA.b #$6F
+  +
+  LDY.w SprMiscG,X : BEQ .show
+  CLC : ADC.b #2
+.show
+  LDY.b #$02 : JSL Sprite_ShowMessageUnconditional
+  INC.w SprAction,X
+.done
+  RTS
+.far
+  SEP #$20 : RTS
+.player_facing
+  db 4,6,0,2
+}
+Blade_StartWatch:
+{
+  ; The trainer owns these locks only between the greeting and the last pose.
+  LDA.b #1 : STA.w $02E4 : STA.w $0FFC : STA.w $037B
+  LDA.b #$FF : STA.w SprTimerD,X ; release even if pose transfers stall
+  INC.w SprAction,X : RTS
+}
+Blade_Unlock:
+{
+  STZ.w $02E4 : STZ.w $0FFC : STZ.w $037B : RTS
+}
+Blade_EndLesson:
+{
+  LDA.w SprMiscG,X : BNE .done
+  INC.w SprMiscG,X
+  LDA.b #$6D : LDY.w SprSubtype,X : BEQ .show
+  LDA.b #$70
+.show
+  LDY.b #$02 : JSL Sprite_ShowMessageUnconditional
+.done
+  RTS
+}
+assert pc() <= $6E0000
 pullpc

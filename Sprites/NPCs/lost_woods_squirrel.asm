@@ -359,5 +359,5 @@ LwSquirrel_Palette:
   dw $1199 ; 7: Rich chestnut squirrel fur (#cd6220)
 
 LostWoodsSquirrel_Bank6DEnd:
-assert pc() <= $6E0000, "LostWoodsSquirrel exceeded Bank $6D ($6DF800-$6DFFFF)"
+assert pc() <= $6DFC00, "Lost Woods squirrel overlapped Blade Brothers lessons"
 pullpc
