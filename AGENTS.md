@@ -12,6 +12,8 @@ Inherit `~/src/AGENTS.md`. AFS: `~/.context/projects/oracle-of-secrets` (`scratc
 
 ## Room and campaign handoffs
 
+- Before changing geometry, keys or progression to satisfy a failing test, compare the latest applicable scawful ruling, prior native play and the same action on the unchanged cartridge. Record any conflict and the first unproved action before editing. Review changes to [D4 key expectations](Tests/progression/d4_key_intent.json) separately from the room change, with the ruling that supports them.
+
 - On the current steward’s beta row, record source/base, compiled cartridge, starting save and ancestry, controls (including lookahead), last observed crossing and first unresolved action. Carry ancestry across SRAM exports. Credit a boss fixture and an earned segment separately until a recorded play connects them. See [campaign bookmarks](Scripts/QA/CAMPAIGN.md) and AFS `memory/agent_rules.md` § Gameplay scene entry.
 - For a disputed obstruction, inspect the actual [foot tile](Scripts/QA/CAMPAIGN.md#inspect-a-reported-obstruction), door, chest ID, collision layers and Oracle handler against the observed approach and kit. For a room proposal, identify the donor and protected hand edits. Show the incoming camera, changed action, return and cost of a wrong try at player scale. Continue from the designer’s saved draft in the normal Yaze Save, reopen, Build and Test workflow.
 

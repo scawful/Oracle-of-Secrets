@@ -695,7 +695,7 @@
       "requires": [
         "Ocarina"
       ],
-      "source": "Sprites/registry.csv:44 (Sprite_ZoraPrincess 0xB8); Docs/World/Guides/QuestFlow.md:208-211 (Healing Song / Ocarina heals Zora Princess before D4)"
+      "source": "Sprites/registry.csv (D4 Zora Protector, $B8 subtype $02); Sprites/Bosses/d4_pressure_warden.asm (D4Zora_ProtectorMain checks the Healing Song after the Warden fight)"
     },
     {
       "feature": "sprite:0xED",
@@ -906,7 +906,7 @@
         "D3",
         "S1"
       ],
-      "source": "QUEUE262 (Zora Mask acquired from Zora Princess right before D4 Zora Temple)"
+      "source": "QUEUE262 earlier-region check; see Tests/progression/d4_key_intent.json and D4Zora_ProtectorMain in Sprites/Bosses/d4_pressure_warden.asm for the Mask reward inside D4"
     },
     {
       "name": "no Fire Rod required before D5",
