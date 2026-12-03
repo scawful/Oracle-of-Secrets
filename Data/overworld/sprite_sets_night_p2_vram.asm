@@ -95,7 +95,12 @@ elseif read2($2896EC) == $CF0D
 
   ; Syrup's two native Yaze removals share the $1A anchor with the Sea Zora
   ; layout. The $32 and $35 lists are three bytes later on the hut input.
-  assert (read2($28971C) == $CFE4 && read2($289722) == $D010) || (read2($28971C) == $CFE7 && read2($289722) == $D013), "Unrecognized $32/$35 night roster layout"
+  if read2($28971C) == $CFE4
+    assert read2($289722) == $D010, "Map $35 p2 Sea Zora roster drifted"
+  else
+    assert read2($28971C) == $CFE7, "Map $32 p2 Syrup roster drifted"
+    assert read2($289722) == $D013, "Map $35 p2 Syrup roster drifted"
+  endif
   assert read1($090012+read2($28971C)) == $FF, "Map $32 p2 list terminator drifted"
   org $090000+read2($28971C) ; @manifest-org-bank=$09
     db $0D, $13, $41
