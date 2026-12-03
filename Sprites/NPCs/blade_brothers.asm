@@ -173,7 +173,7 @@ Blade_Draw:
   SEC : SBC.b #9 : PHX : TAX : LDA.l .travel,X : PLX
   REP #$20 : AND.w #$00FF : CLC : ADC.b $00 : STA.b $00 : SEP #$20
 .stationary
-  LDA.b #$29 : LDY.w SprSubtype,X : BEQ + : LDA.b #$23 : + : STA.b $05
+  LDA.w SprSubtype,X : STA.b $05
   STZ.b $04
   LDA.l Blade_Resident : CMP.b #10 : BEQ + : CMP.b #20 : BNE ++
   + LDA.b #16 : STA.b $04
@@ -184,7 +184,12 @@ Blade_Draw:
   LDA.b $00 : CLC : ADC.l .x,X : STA.b $08
   LDA.b $02 : CLC : ADC.l .y,X : STA.b $0A
   SEP #$20
-  LDA.l .palette,X : CMP.b #$FF : BNE + : LDA.b $05 : + : STA.b $0D
+  LDA.b $05 : BEQ .swift_row
+  LDA.l .wave_palette,X : BRA .set_row
+.swift_row
+  LDA.l .palette,X
+.set_row
+  STA.b $0D
   PHX : TXA : CLC : ADC.b $04 : TAX : LDA.l .chr,X : PLX : STA.b $0E
   JSL WaywardNpc_EmitOam_Long
   INX #2 : CPX.b #16 : BCC .loop
@@ -199,7 +204,9 @@ Blade_Draw:
   dw $84,$86,$8A,$8E,$A4,$A6,$AA,$AE
   dw $80,$86,$8A,$82,$A0,$A6,$AA,$A8
 .palette
-  dw $23,$FF,$FF,$23,$23,$FF,$FF,$23
+  dw $23,$29,$29,$23,$23,$29,$29,$23
+.wave_palette
+  dw $2D,$2D,$2D,$2D,$2B,$2B,$2B,$2B
 .travel
   db 3,6,9,12,12,9,6,3
 }

@@ -1,6 +1,6 @@
 {
   "counts": {
-    "expanded": 223,
+    "expanded": 229,
     "vanilla": 0
   },
   "format": "yaze-message-bundle",
@@ -1119,6 +1119,36 @@
       "bank": "expanded",
       "id": 222,
       "text": "[P:01]Hocus pocus![2]A pot at Toto Ranch is[3]clucking! Lift it and see..."
+    },
+    {
+      "bank": "expanded",
+      "id": 223,
+      "text": "I'm Swiftblade! See this grass?[2]I can cut a ring around me[3]in one swing. Watch my feet!"
+    },
+    {
+      "bank": "expanded",
+      "id": 224,
+      "text": "(Hold [B] till your sword[2]shines, then let go.)[3]Your turn, kid!"
+    },
+    {
+      "bank": "expanded",
+      "id": 225,
+      "text": "Missed a blade of grass?[2]Wait for the shine, then[3]let go!"
+    },
+    {
+      "bank": "expanded",
+      "id": 226,
+      "text": "Waveblade's the name.[2]My brother spins once.[3]I like to go around twice."
+    },
+    {
+      "bank": "expanded",
+      "id": 227,
+      "text": "With the reforged Greatblade,[2]start a spin. Hold [B] again[3]and steer into the next turn."
+    },
+    {
+      "bank": "expanded",
+      "id": 228,
+      "text": "Easy with that second turn.[2]It costs magic, and it'll[3]leave your head spinning."
     }
   ],
   "version": 1

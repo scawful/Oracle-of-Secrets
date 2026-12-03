@@ -2,8 +2,8 @@
   "format": "oos-message-registry",
   "version": 1,
   "expanded_base": "0x18D",
-  "current_expanded_end": "0x26B",
-  "next_append_id": "0x26C",
+  "current_expanded_end": "0x271",
+  "next_append_id": "0x272",
   "renumber_policy": "freeze-published-ids",
   "ranges": [
     {
@@ -405,6 +405,14 @@
       "expected_content": "authored",
       "owner": "syrup-toadstool-hut",
       "purpose": "Syrup $22 quest states, returns after D3/D6/D7, and the Toto Ranch fortune aliased by $0EC. Scawful approved the rendered text 2026-12-02."
+    },
+    {
+      "start": "0x26C",
+      "end": "0x271",
+      "status": "occupied",
+      "expected_content": "authored",
+      "owner": "blade-brothers",
+      "purpose": "Swiftblade and Waveblade greeting, lesson and repeat messages. Wording and line breaks approved by scawful on 2026-12-03."
     }
   ]
 }
