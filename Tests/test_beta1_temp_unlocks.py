@@ -211,6 +211,7 @@ Horse_OffRestore = ${STUB_OFF_RESTORE:06X}
 Horse_OffRanchNpc = ${STUB_OFF_RANCH_NPC:06X}
 Horse_FrameEndScan = ${STUB_FRAME_END_SCAN:06X}
 DekuWings_NmiUpload = ${STUB_DEKU_WINGS_NMI:06X}
+Slingshot_VramTier = $7F5F2A
 
 SprX = $0D10
 SprXH = $0D30
