@@ -264,7 +264,9 @@ def inspect_playtest_lineage(
 
 def has_progression_claims(board: dict[str, Any]) -> bool:
     playtest = board.get("playtest")
-    return isinstance(playtest, dict) and "progression_claims" in playtest
+    return isinstance(playtest, dict) and (
+        "progression_claims" in playtest or "progression_contract" in playtest
+    )
 
 
 def inspect_progression_claims(
@@ -274,7 +276,8 @@ def inspect_progression_claims(
     """Re-evaluate each declared check against the playable ROM and pinned replay bytes."""
     if not has_progression_claims(board):
         return [], []
-    claims = board["playtest"]["progression_claims"]
+    playtest = board["playtest"]
+    claims = playtest.get("progression_claims")
     if not isinstance(claims, list) or not claims:
         return ["progression_claims unverified: expected a nonempty list of checks"], []
     if lineage.get("rom_sha256_match") is not True:
@@ -285,6 +288,7 @@ def inspect_progression_claims(
     if qa_dir not in sys.path:
         sys.path.insert(0, qa_dir)
     from d4_route_regression import evaluate
+    from progression_intent import load_d4_intent
 
     errors = []
     results = []
@@ -308,6 +312,15 @@ def inspect_progression_claims(
         results.append({"check_id": check_id, **verdict})
         if verdict["status"] != "passed":
             errors.append(f"progression_claims[{index}] {check_id}: {verdict['status']}: {verdict['reason']}")
+    if "progression_contract" in playtest:
+        intent = load_d4_intent()
+        if playtest["progression_contract"] != intent["id"]:
+            errors.append("progression_contract unverified: unknown progression contract")
+        else:
+            named = {r["check_id"] for r in results if isinstance(r["check_id"], str)}
+            missing = sorted(intent["checks"].keys() - named)
+            if missing:
+                errors.append("progression_contract unverified: missing checks " + ", ".join(missing))
     return errors, results
 
 

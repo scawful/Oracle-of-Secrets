@@ -9,7 +9,8 @@ Contract: scratchpad/handoffs/review_boards_v2_2026-11-17/SPEC.md (QUEUE238).
 - To claim a verified D4 check on a playable board, set playtest.rom and
   playtest.rom_sha256, and list {check_id, receipt, receipt_sha256} entries
   in playtest.progression_claims. Use a durable absolute path to the original
-  replay JSON. Each publish or promotion to current rechecks the evidence.
+  replay JSON. To claim the full D4 route, also set playtest.progression_contract
+  to d4_key_origin. Each publish or promotion to current rechecks the evidence.
 - Writes rollback copies of modified board.json files under
   ~/src/hobby/oracle-of-secrets-scratch/review-boards-publish/<UTC stamp>/.
 - Writes board.json atomically via temp file + os.replace.

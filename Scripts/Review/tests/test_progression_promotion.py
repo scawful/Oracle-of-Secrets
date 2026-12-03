@@ -77,6 +77,12 @@ class ProgressionPromotionTest(unittest.TestCase):
         ], capture_output=True, text=True)
         return json.loads(cmd.stdout)
 
+    def test_surface_alone_cannot_promote_a_full_route_claim(self):
+        self.packet["playtest"]["progression_contract"] = "d4_key_origin"
+        self.stage(surface_report(self.sha))
+        self.assert_blocked("missing checks")
+        self.assertIn("zero_key_rescue", " ".join(self.audit()["errors"]))
+
     def test_observed_dry_pickup_keeps_draft(self):
         self.claim["check_id"] = "pre_mask_w0"
         self.stage(dry_pickup_report(self.sha))
