@@ -117,9 +117,9 @@ GFX_ROOM_BLOCKSETS_ALLOWLIST: tuple[AllowlistSpan, ...] = (
         "SkySecondaryGroup0A ($00:DDBF..$00:DDC2, build-owned Sky room blockset)",
     ),
     AllowlistSpan(
-        0x005DF3, 0x005E03,
+        0x005DF3, 0x005E07,
         "Dungeons/Data/kits/kits.asm",
-        "Wall-kit spare blockset rows $17-$1A ($00:DDF3..$00:DE02)",
+        "Wall-kit spare blockset rows $17-$1B ($00:DDF3..$00:DE06)",
     ),
 )
 
