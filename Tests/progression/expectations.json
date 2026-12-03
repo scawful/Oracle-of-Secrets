@@ -695,7 +695,7 @@
       "requires": [
         "Ocarina"
       ],
-      "source": "Sprites/registry.csv:44 (Sprite_ZoraPrincess 0xB8); Docs/World/Guides/QuestFlow.md:208-211 (Healing Song / Ocarina heals Zora Princess before D4)"
+      "source": "Sprites/registry.csv (D4 Zora Protector, $B8 subtype $02); Sprites/Bosses/d4_pressure_warden.asm (D4Zora_ProtectorMain checks the Healing Song after the Warden fight)"
     },
     {
       "feature": "sprite:0xED",
