@@ -1,20 +1,21 @@
 pushpc
 org $45BE00
 ; The upper Estate uses its own sealed faces and Grand Exit. Other frames share the timber bank.
+; The room-facing edge sits behind Link. Keep the inner jamb and lintel priority.
 UpperEstateArt_Sealed_W:
-  dw $68C9, $68CA, $68CB, $28D0
-  dw $68D1, $28D2, $68D3, $28D0
+  dw $68C9, $68CA, $68CB, $08D0
+  dw $68D1, $28D2, $68D3, $08D0
   dw $68C9, $68CA, $C82C, $C840
   dw $68D1, $28D2, $C841, $C842
-  dw $68C9, $68CA, $68CB, $28D0
-  dw $68D1, $28D2, $68D3, $28D0
+  dw $68C9, $68CA, $68CB, $08D0
+  dw $68D1, $28D2, $68D3, $08D0
 UpperEstateArt_Sealed_E:
-  dw $68D0, $28CB, $28CA, $28C9
-  dw $68D0, $28D3, $68D2, $28D1
+  dw $48D0, $28CB, $28CA, $28C9
+  dw $48D0, $28D3, $68D2, $28D1
   dw $4843, $0845, $28CA, $28C9
   dw $084A, $084B, $68D2, $28D1
-  dw $68D0, $28CB, $28CA, $28C9
-  dw $68D0, $28D3, $68D2, $28D1
+  dw $48D0, $28CB, $28CA, $28C9
+  dw $48D0, $28D3, $68D2, $28D1
 UpperEstateArt_Grandexit_S:
   dw $FFFF, $0C60, $0C61, $0C62, $0C63, $4C63, $4C62, $4C61, $4C60, $FFFF
   dw $FFFF, $0C64, $0C65, $0C66, $0C67, $4C67, $4C66, $4C65, $4C64, $FFFF
