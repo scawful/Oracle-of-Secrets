@@ -2924,12 +2924,19 @@ def run_act3_ending(ctx: ShowcaseContext) -> dict[str, Any]:
 
 def fast_cold_boot(session: sd_runner.SceneSession) -> None:
     """Fast title -> file select -> gameplay boot using 12-frame chunks."""
+    sd_runner._pause_settled(session.b)
+
     def _step(count: int, btn: str = "") -> dict[str, Any]:
         info = session.b.get_rom_info()
         before = sd_runner.native.number(info["frameCount"])
         session.input(btn)
         try:
-            sd_runner.require(session.b.send_command("FRAME", {"count": str(count)}).get("success"), "boot FRAME rejected")
+            resp = session.b.send_command("FRAME", {"count": str(count)})
+            if not resp.get("success"):
+                sd_runner._pause_settled(session.b)
+                time.sleep(0.05)
+                resp = session.b.send_command("FRAME", {"count": str(count)})
+            sd_runner.require(resp.get("success"), f"boot FRAME rejected: {resp}")
             until = time.monotonic() + 12.0
             while time.monotonic() < until:
                 after = sd_runner.native.number(session.b.get_rom_info()["frameCount"])
