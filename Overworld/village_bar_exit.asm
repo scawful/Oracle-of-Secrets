@@ -55,7 +55,8 @@ VillageBar_ExitPrecheck:
 
   .front_door
   ; South exit -> Front door $42 (village street)
-  LDA.w #$14DA : STA.w $0696
+  ; R24 raised the front door one row: entrance cell $13DA, closed pair $145A.
+  LDA.w #$145A : STA.w $0696
   STZ.w $0698
   LDX.b #$30
   .copy_front
@@ -119,9 +120,11 @@ SW80_MakuReturnCache:
   dw $0000
 
 ; Captured live $7EC140-$7EC171 (25 words / 50 bytes) on OW $23 -> room $0103.
+; R24: door one row higher, so scroll Y / Link Y / trigger Y are -$10 and the
+; tilemap origin ($84 = (vramY&$FFF0)<<3 | (vramX&$FFF0)>>3) is -$80.
 BarFrontdoor_Cache:
-  dw $0023, $0016, $0A28, $0860, $0A88, $08D8, $0023, $114C
-  dw $0A97, $08DF, $0800, $0B1E, $0600, $0900, $0720, $0C00
+  dw $0023, $0016, $0A18, $0860, $0A78, $08D8, $0023, $10CC
+  dw $0A87, $08DF, $0800, $0B1E, $0600, $0900, $0720, $0C00
   dw $0500, $0A00, $2000, $0A3F, $0000, $000B, $FFF5, $0000
   dw $0000
 
