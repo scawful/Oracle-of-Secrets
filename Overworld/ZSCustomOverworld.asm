@@ -2798,6 +2798,13 @@ ReadOverlayArray:
 ; pyramid area.
 BGControl:
 {
+    ; The summit uses its own world origin. Horizontal motion continues through
+    ; the original half-speed accumulator later in this same camera routine.
+    LDA.b $8A : CMP.w #$00B2 : BEQ .summit
+    CMP.w #$00BA : BNE .vanillaPyramid
+    .summit
+        JML RedRock_SkyVertical
+    .vanillaPyramid
     ; TODO: I'm pretty sure this part was AHE specific. Verify.
     ; Check link's Y position. This will need to be changed per area and per
     ; need.
@@ -2912,6 +2919,14 @@ OverworldScrollTransition_UpdateBG1:
 ; alternating alpine breeze sideways (+$2800 / +$5800) and zero thunder/flash.
 OverlayDrift_FogOrSnow:
 {
+    ; Both gameplay cameras reach this hook with their final foreground
+    ; viewport in E2/E8, M16/X8, and the actual overlay ID in X.
+    CPX.b #$96 : BNE .notSummit
+        LDA.b $8A : CMP.w #$00B2 : BEQ .summit
+        CMP.w #$00BA : BNE .done
+    .summit
+        JML RedRock_SkyPosition
+    .notSummit
     CPX.b #$97 : BNE .checkSnow
         LDA.w $0622 : CLC : ADC.w #$2000 : STA.w $0622
         LDA.b $E6   :       ADC.w #$0000 : STA.b $E6
@@ -4217,11 +4232,7 @@ endif
         LDA.w #$06C0 : STA.b $E6
     
     .subscreenOnAndReturn
-    
-    SEP #$30 ; Set A, X, and Y in 8bit mode.
-        
-    ; Put BG0 on the subscreen.
-    LDA.b #$01 : STA.b $1D
+    JSL RedRock_EnableSubscreen
 
     BRA .updatePaletteAndReturn
 
@@ -4313,6 +4324,30 @@ ReplaceBGColor:
 ; This sets the initial scroll offsets for the pyramid BG. It seems highly
 ; hardcoded and overly complicated. it could probably be changed to just a
 ; standard clamp function to keep it from being too high or too low.
+; Use the BG2 viewport in tall-parent coordinates: the B2 origin is $0400,$0C00.
+; $0082 centers the volcano in the opening to the right of Biggoron's hand.
+; The background is a wrapping 512px ring. Terrain/collision remain on BG2.
+RedRock_EnableSubscreen:
+    LDA.b $8C : AND.w #$00FF : CMP.w #$0096 : BNE .enable
+    LDA.b $8A : CMP.w #$00B2 : BEQ .summit
+    CMP.w #$00BA : BNE .enable
+.summit:
+    JSL RedRock_SkyPosition
+.enable:
+    SEP #$30 : LDA.b #$01 : STA.b $1D
+    RTL
+
+RedRock_SkyPosition:
+    LDA.b $E2 : SEC : SBC.w #$0400 : LSR : CLC : ADC.w #$0082 : STA.b $E0
+; Fall through to the vertical position with the same M16 camera contract.
+RedRock_SkyVertical:
+    LDA.b $E8 : SEC : SBC.w #$0C00 : LSR
+    CMP.w #$00C0 : BCC .store
+    LDA.w #$00C0
+.store:
+    STA.b $E6
+    RTL
+
 SpecialBgHorizOffsetAdjustment:
 {
     LDA.b $E2 : SEC : SBC.w #$0778 : LSR : TAY : AND.w #$4000 : BEQ .BRANCH_7

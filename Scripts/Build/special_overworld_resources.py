@@ -13,6 +13,7 @@ import re
 import struct
 import sys
 
+from area_graphics_transfers import resident_characters
 import lyra_native_loaders as native
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Generate'))
@@ -33,6 +34,13 @@ PAGE_TILE16_RUNTIME_REQUIREMENTS = (
 SKY_RESIDENT_HOSTS = (0x87, 0x8C, 0x8D, 0x8E, 0x8F)
 # Cloud overlay donor page. $9C is reserved for scawful's Fortress; clouds live on free $94.
 SKY_CLOUD_OVERLAY = 0x94
+RED_ROCK_SUMMIT_HOSTS = (0xB2, 0xBA)
+RED_ROCK_SKY = 0x96
+
+
+def resident_overlay_context_supported(host, overlay):
+    return ((host in SKY_RESIDENT_HOSTS and overlay in (SKY_CLOUD_OVERLAY, 0x9F))
+            or (host in RED_ROCK_SUMMIT_HOSTS and overlay == RED_ROCK_SKY))
 SKY_OVERLAY_SOURCE_FLAG = 'ENABLE_SKY_OVERLAY_SOURCE_PROFILE'
 STATIC_SLOTS = tuple(range(448)) + tuple(range(480, 512))
 ANIMATED_SLOTS = tuple(range(448, 480))
@@ -293,8 +301,12 @@ def _source_sheets(source, authenticated=None):
 
 
 def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_tiles=None,
-               page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None, display_tiles=None):
+               page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None, display_tiles=None,
+               region_chars=None):
     demands, references, claims = {}, [], {}
+    base_palette = assets[area['parent_map_id'], 0]['palette']['words'][:128]
+    own_palette = (tuple(area['maps']) == RED_ROCK_SUMMIT_HOSTS
+                   and all(RED_ROCK_SKY in (overlay_tiles or {}).get(m, {}) for m in area['maps']))
     for map_id in area['maps']:
         tiles = set(page_tiles[map_id])
         if conditional_tiles is not None:
@@ -304,9 +316,14 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
             source_page = (overlay_asset_contexts or {}).get((map_id, overlay), map_id)
             data = assets[source_page, 0]
             palette = data['palette']['words']
+            if own_palette:
+                _require(palette[:128] == base_palette, 'RED_ROCK_RESIDENT_PALETTE_MISMATCH')
+            definition_page = map_id if overlay is None else overlay
+            if overlay == RED_ROCK_SKY and map_id in RED_ROCK_SUMMIT_HOSTS:
+                definition_page = 0xB2
             for tile in sorted(context_tiles):
                 words = native.effective_tile16_words(
-                    definitions, page_definitions or {}, map_id if overlay is None else overlay, tile)
+                    definitions, page_definitions or {}, definition_page, tile)
                 for quadrant, word in enumerate(words):
                     key = (map_id, source_page, word)
                     artwork = display_tiles['tiles'].get((map_id, tile, quadrant)) if display_tiles and overlay is None else None
@@ -338,8 +355,11 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                     # including source index0: it becomes opaque palette index8.
                     # An absent slot stays transparent because no bias is applied.
                     present = animated or data['slots'][slot]['sheet_id'] is not None
-                    indices = tuple(bytes(value | 8 if high and present else value
+                    indices = tuple(bytes(value | 8 if high and present and (value or not own_palette) else value
                                           for value in frame) for frame in frames)
+                    if region_chars and (overlay is None or overlay == RED_ROCK_SKY) and char in region_chars:
+                        _require(not animated, 'REGION_TRANSFER_OVERLAPS_ANIMATION')
+                        indices = (region_chars[char],)
                     colors = tuple(tuple(None if value == 0 else palette[bank * 16 + value]
                                          for value in frame) for frame in indices)
                     for frame in indices:
@@ -347,12 +367,13 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                             if value:
                                 claims.setdefault(bank * 16 + value, set()).add(palette[bank * 16 + value])
                     demands[key] = dict(animated=animated, colors=colors,
+                        indices=indices if own_palette else None,
                         color_set=frozenset(value for frame in colors for value in frame if value is not None))
     sets = sorted({row['color_set'] for row in demands.values()},
                   key=lambda values: (-len(values), tuple(sorted(values))))
-    bins = [set(row) for row in display_tiles['rows']] if display_tiles else []
+    bins = [set(row) for row in display_tiles['rows']] if (display_tiles and not own_palette) else []
     assignment, refused = {}, []
-    for colors in sets:
+    for colors in ([] if own_palette else sets):
         choices = [(len(colors - existing), index) for index, existing in enumerate(bins)
                    if len(existing | colors) <= 15]
         if choices:
@@ -365,7 +386,6 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
             refused.append('TERRAIN_PALETTE_PACKING_UNKNOWN')
             break
         assignment[colors] = index
-    base_palette = assets[area['parent_map_id'], 0]['palette']['words'][:128]
     if any(assets[map_id, 0]['palette']['words'][:32] != base_palette[:32]
            for map_id in area['maps']):
         refused.append('HUD_PALETTE_CONFLICT')
@@ -379,9 +399,17 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
     if refused:
         result['status'] = 'TERRAIN_PACKING_UNQUALIFIED'
         return result
-    palettes = [sorted(values) for values in bins]
+    palettes = ([base_palette[start + 1:start + 16] for start in range(32, 128, 16)]
+                if own_palette else [sorted(values) for values in bins])
+    if own_palette:
+        result['palette_row_color_counts'] = [len(set(row)) for row in palettes]
     encoded = {}
     for key, demand in demands.items():
+        if own_palette:
+            bank = (key[2] >> 10) & 7
+            pixels = demand['indices']
+            encoded[key] = (bank, tuple(_four_bpp(frame) for frame in pixels), pixels)
+            continue
         row = assignment[demand['color_set']]
         lookup = {value: index + 1 for index, value in enumerate(palettes[row])}
         pixels = tuple(bytes(0 if value is None else lookup[value] for value in frame)
@@ -416,7 +444,8 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                 row['asset_source_map_id'] = source_page
             result.setdefault('overlay_remaps', []).append(row)
         for original, frame in zip(demands[key]['colors'], pixels):
-            restored = tuple(None if value == 0 else palettes[bank - 2][value - 1] for value in frame)
+            colors = base_palette[bank * 16 + 1:bank * 16 + 16] if own_palette else palettes[bank - 2]
+            restored = tuple(None if value == 0 else colors[value - 1] for value in frame)
             _require(original == restored, 'COLOR_RECONSTRUCTION_FAILED')
             source_colors.update(_color_bytes(original))
             reconstructed.update(_color_bytes(restored))
@@ -597,7 +626,7 @@ def _sky_overlay_closure(source, value, tiles, areas, *, experimental_page_tile1
     selects the same picture. Refuse disagreement before packing resources.
     """
     hosts = sorted({page for area in areas if area['resident_required']
-                    for page in area['maps'] if page in SKY_RESIDENT_HOSTS})
+                    for page in area['maps'] if page in SKY_RESIDENT_HOSTS + RED_ROCK_SUMMIT_HOSTS})
     conditional, overlays_by_host = {}, {}
     if not hosts:
         return conditional, overlays_by_host
@@ -608,12 +637,19 @@ def _sky_overlay_closure(source, value, tiles, areas, *, experimental_page_tile1
     profiles = {page['map_id']: page['source_profile'] for page in value['pages']}
     for host in hosts:
         selected = profiles[host]['subscreen_overlay']
-        _require(selected in (SKY_CLOUD_OVERLAY, 0xFF), 'SKY_OVERLAY_UNSUPPORTED')
-        address, width = tables['overlay']
-        start = native.pc(address) + host * width
+        if host in RED_ROCK_SUMMIT_HOSTS:
+            if selected != RED_ROCK_SKY:
+                continue
+            overlays = (RED_ROCK_SKY,)
+            start = native.pc(entries[5][0]) + host * 2
+            width = 2
+        else:
+            _require(selected in (SKY_CLOUD_OVERLAY, 0xFF), 'SKY_OVERLAY_UNSUPPORTED')
+            address, width = tables['overlay']
+            start = native.pc(address) + host * width
+            overlays = (SKY_CLOUD_OVERLAY, 0x9F) if selected == SKY_CLOUD_OVERLAY else (0x9F,)
         _require(int.from_bytes(source[start:start + width], 'little') == selected,
                  'SKY_OVERLAY_SELECTION_MISMATCH')
-        overlays = (SKY_CLOUD_OVERLAY, 0x9F) if selected == SKY_CLOUD_OVERLAY else (0x9F,)
         for overlay in overlays:
             for name, family in (('map32_high', 20), ('map32_low', 21)):
                 address, width = tables[name]
@@ -842,10 +878,12 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
              'SKY_OVERLAY_TILE_INVALID')
     from fishing_village_art import load_fish_house
     fish_house = load_fish_house(graphics_root, source, page_definitions) if experimental_page_tile16 else {}
+    transfers = resident_characters(graphics_root)
     planned = [_plan_area(area, tiles, assets, definitions, read_sheet,
                           conditional_tiles=conditional_tiles, page_definitions=page_definitions,
                           overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
-                          display_tiles=fish_house if area['parent_map_id'] == 0xA0 else None)
+                          display_tiles=fish_house if area['parent_map_id'] == 0xA0 else None,
+                          region_chars=transfers.get(area['parent_map_id']))
                for area in areas if area['resident_required']]
     beach_art = _apply_shrine_coast_art(planned, graphics_root, page_definitions)
     result = dict(schema=PLAN_SCHEMA, source_rom_sha256=_sha(source),

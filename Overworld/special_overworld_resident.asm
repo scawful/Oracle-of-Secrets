@@ -179,7 +179,10 @@ if !ENABLE_SKY_OVERWORLD_ROUTE == 1
     LDA.b $06 : AND.w #$00FF : CMP.w #$007E : BNE .native_near
     LDA.b $1B : AND.w #$00FF : BNE .native_near
     LDA.b $8A : CMP.w #!SKY_CLOUD_OVERLAY : BEQ .overlay
-    CMP.w #$009F : BNE .native_near
+    CMP.w #$009F : BEQ .overlay
+    CMP.w #$0096 : BNE .native_near
+    LDA.l $7EC213 : CMP.w #$00B2 : BEQ .overlay
+    CMP.w #$00BA : BNE .native_near
 .overlay:
     LDA $05,S : ORA $03,S : TAY
     TYA : CMP.w #(!LYRA_CURRENT_RESIDENT_TILE16_COUNT*8) : BCS .native_near
@@ -359,7 +362,7 @@ Lyra_ResidentOverlayLookup:
     CMP.w #!SPECIAL_OVERWORLD_RESIDENT_END : BCS .native
     SEC : SBC.w #!SPECIAL_OVERWORLD_RESIDENT_FIRST
     ASL #4 : TAX
-    LDA.b $8A : CMP.w #!SKY_CLOUD_OVERLAY : BEQ .selected_context
+    LDA.b $8A : CMP.w #$009F : BNE .selected_context
     TXA : CLC : ADC.w #$0008 : TAX
 .selected_context:
     LDA.l !_RES_OVL_DIR+7, X : AND.w #$00FF : BNE .has_rows

@@ -11,7 +11,16 @@ LyraOverlay_StaleHost:
   LDA.b $10 : AND.w #$00FF : CMP.w #$0009 : BNE .no
   LDA.b $11 : AND.w #$00FF : BEQ .no
   CMP.w #$0009 : BCS .no
-  LDA.b $8A : CMP.w #$0087 : BEQ .host
+  ; On the Red Rock border, reload the destination BG1 after its CHR arrives.
+  ; C213 retains the preceding host until ReloadSubscreenOverlay saves $8A.
+  LDA.l $7EC213 : CMP.w #$00B2 : BEQ .fromSummit
+  CMP.w #$00BA : BNE .currentHost
+.fromSummit:
+  LDA.b $8A : BRA .host
+.currentHost:
+  LDA.b $8A : CMP.w #$00B2 : BEQ .host
+  CMP.w #$00BA : BEQ .host
+  CMP.w #$0087 : BEQ .host
   CMP.w #$008C : BCC .no
   CMP.w #$0090 : BCS .no
 .host:

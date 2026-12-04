@@ -77,19 +77,19 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     0xA6: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
     0xA7: BIT_LEFT | BIT_DOWN,
     # Row 5 ($A8-$AF)
-    0xA8: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
-    0xA9: BIT_LEFT | BIT_DOWN,
-    0xAA: BIT_RIGHT | BIT_DOWN | BIT_UP,
+    0xA8: BIT_RIGHT | BIT_LEFT,
+    0xA9: BIT_LEFT,
+    0xAA: BIT_RIGHT | BIT_UP,
     0xAB: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xAC: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xAD: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xAE: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xAF: BIT_LEFT | BIT_DOWN | BIT_UP,
     # Row 6 ($B0-$B7)
-    0xB0: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
-    0xB1: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
-    0xB2: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
-    0xB3: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
+    0xB0: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
+    0xB1: BIT_RIGHT | BIT_LEFT | BIT_DOWN,
+    0xB2: BIT_LEFT,
+    0xB3: BIT_RIGHT | BIT_DOWN | BIT_UP,
     0xB4: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xB5: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
     0xB6: BIT_RIGHT | BIT_LEFT | BIT_DOWN | BIT_UP,
@@ -97,8 +97,8 @@ EXPECTED_PERMISSIONS: dict[int, int] = {
     # Row 7 ($B8-$BF)
     0xB8: BIT_RIGHT | BIT_LEFT | BIT_UP,
     0xB9: BIT_RIGHT | BIT_LEFT | BIT_UP,
-    0xBA: BIT_RIGHT | BIT_LEFT | BIT_UP,
-    0xBB: BIT_RIGHT | BIT_LEFT | BIT_UP,
+    0xBA: BIT_LEFT,
+    0xBB: BIT_RIGHT | BIT_UP,
     0xBC: BIT_RIGHT | BIT_LEFT | BIT_UP,
     0xBD: BIT_RIGHT | BIT_LEFT | BIT_UP,
     0xBE: BIT_RIGHT | BIT_LEFT | BIT_UP,
@@ -544,10 +544,8 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
             (0x99, DIR_RIGHT, 0x9A, DIR_LEFT),
             (0xA0, DIR_RIGHT, 0xA1, DIR_LEFT),
             (0xA1, DIR_RIGHT, 0xA2, DIR_LEFT),
-            # Deku Wide <-> Goron Desert Large <-> Lyra Sea Harbor
+            # Deku Wide <-> Goron Coast Large ($A8/$A9 <-> $B0/$B1 sealed) & Tropical Summit
             (0xA8, DIR_RIGHT, 0xA9, DIR_LEFT),
-            (0xA8, DIR_DOWN, 0xB0, DIR_UP),
-            (0xA9, DIR_DOWN, 0xB1, DIR_UP),
             (0xB1, DIR_RIGHT, 0xB2, DIR_LEFT),
             (0xB9, DIR_RIGHT, 0xBA, DIR_LEFT),
             # Sky Archipelago ($84-$87, $8C-$8F)
@@ -583,10 +581,14 @@ class SpecialOverworldEdgeGuardTests(unittest.TestCase):
             res, _ = self._call(area8a=0x83, phys_map=0x8B, direction=d)
             self.assertEqual(res["p"] & 1, 1)
 
-        # Standing on $A9 (parent=$A8): North into $A1 blocked, East into $AA blocked, South into $B1 allowed
+        # Standing on $A9 (parent=$A8): North ($A1), East ($AA), and South ($B1) all blocked; West ($A8) open
         self.assertEqual(self._call(area8a=0xA8, phys_map=0xA9, direction=DIR_UP)[0]["p"] & 1, 1)
         self.assertEqual(self._call(area8a=0xA8, phys_map=0xA9, direction=DIR_RIGHT)[0]["p"] & 1, 1)
-        self.assertEqual(self._call(area8a=0xA8, phys_map=0xA9, direction=DIR_DOWN)[0]["p"] & 1, 0)
+        self.assertEqual(self._call(area8a=0xA8, phys_map=0xA9, direction=DIR_DOWN)[0]["p"] & 1, 1)
+        self.assertEqual(self._call(area8a=0xA8, phys_map=0xA9, direction=DIR_LEFT)[0]["p"] & 1, 0)
+        # Deku <-> Goron Coast border sealed in both directions ($A8<->$B0, $A9<->$B1)
+        for src, sdir in ((0xA8, DIR_DOWN), (0xB0, DIR_UP), (0xA9, DIR_DOWN), (0xB1, DIR_UP)):
+            self.assertEqual(self._call(area8a=src & ~1, phys_map=src, direction=sdir)[0]["p"] & 1, 1)
 
     def test_outside_special_overworld_and_vanilla_passthrough(self) -> None:
         for area in (0x00, 0x3F, 0x40, 0x7F, 0xC0):

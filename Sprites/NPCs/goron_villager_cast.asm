@@ -5,9 +5,9 @@
 ; Boulder Goron as $F2 subtypes 3..7 (plus OW Subtype 2 Punching Trainer
 ; selector) while preserving Set A ($85 Kalyxo RockMeat guard, $8B Eon Goron,
 ; D6/D7 Bombchu, and explicit Subtype 2 Punching Goron 3BPP $FA) untouched:
-;   - $02 = MC Punching Trainer (resolved on SW $B0 -> Slot 3 $FA + OBJ5 Low)
+;   - $02 = MC Punching Trainer (indoor explicit Subtype 2 -> Slot 3 $FA + OBJ5 Low)
 ;   - $03 = Goron Elder         (24x31, padded 24x32)       [Default $01B0]
-;   - $04 = MM Kalyxo Goron     (24x32, villager/scouts!)   [Default $01B1]
+;   - $04 = MM Kalyxo Goron     (24x32, villager/scouts/OW PunchTrainer!) [Default $01B1]
 ;   - $05 = Weathered Veteran   (22x34, Darmani silhouette) [Default $01A7]
 ;   - $06 = Young Goron         (16x22, Elder's Son)        [Default $01A8]
 ;   - $07 = Curled Boulder      (24x24 MC scutes + $4E dust -> uncurls to $04!)
@@ -40,7 +40,7 @@
 ; Role 0 preserves direct-subtype defaults for indoor/test spawns.
 !GoronRole_Default      = $00
 !GoronRole_VillageElder = $01 ; Reacts to OW $36 Mines Opened ($7EF2B6 & $20)
-!GoronRole_PunchTrainer = $02 ; Sub 2 on SW $B0; reacts to Gloves ($7EF354)
+!GoronRole_PunchTrainer = $02 ; Sub 4 (Slot 1) on SW $B0; reacts to Goron Mask & Gloves ($7EF354)
 !GoronRole_YoungGoron   = $03 ; Bouncy hop near Link; reacts to RockMeat >= 5
 !GoronRole_BoulderNap   = $04 ; Sub 7 curled boulder; shakes/dusts/uncurls near Link
 !GoronRole_ScoutCliffs  = $05 ; Mt. Crenel cliff overlooks Rock Meat scout
@@ -402,21 +402,30 @@ GoronCast_PunchTalkHook:
   SEP #$30
 
   LDA.w SprMiscB, X : CMP.b #!GoronRole_PunchTrainer : BNE .default_punch
-    LDA.l $7E02B2 : CMP.b #$0B : BEQ .trainer_goron_mask
-    LDA.l Gloves : BEQ .no_glove
-      %ShowSolicitedMessage(!GoronMsg_TrainerHasGlove)
-      PLB : RTL
-.trainer_goron_mask
-    %ShowSolicitedMessage(!GoronMsg_TrainerGoronMask)
-    PLB : RTL
-.no_glove
-    %ShowSolicitedMessage(!GoronMsg_TrainerNoGlove)
+    JSR GoronCast_ShowPunchTrainerMsg
     PLB : RTL
 
 .default_punch
   %ShowSolicitedMessage($01B1)
   PLB
   RTL
+}
+
+; Shared Gloves/Goron-Mask-aware dialogue for !GoronRole_PunchTrainer
+; (called via JSR from GoronCast_PunchTalkHook and tail-JMP from ShowRoleMessage).
+; Requires DBR=$00, M=8, X=8, X=sprite slot.
+GoronCast_ShowPunchTrainerMsg:
+{
+  LDA.l $7E02B2 : CMP.b #$0B : BEQ .goron_mask
+  LDA.l Gloves : BEQ .no_glove
+    %ShowSolicitedMessage(!GoronMsg_TrainerHasGlove)
+    RTS
+.goron_mask
+  %ShowSolicitedMessage(!GoronMsg_TrainerGoronMask)
+  RTS
+.no_glove
+  %ShowSolicitedMessage(!GoronMsg_TrainerNoGlove)
+  RTS
 }
 
 ; ------------------------------------------------------------------------------
@@ -598,6 +607,7 @@ GoronCast_ShowRoleMessage:
   LDA.w SprMiscB, X
   BEQ .role_default
   CMP.b #!GoronRole_VillageElder : BNE + : JMP .role_elder : +
+  CMP.b #!GoronRole_PunchTrainer : BNE + : JMP GoronCast_ShowPunchTrainerMsg : +
   CMP.b #!GoronRole_YoungGoron   : BNE + : JMP .role_young : +
   CMP.b #!GoronRole_BoulderNap   : BNE + : JMP .role_boulder : +
   CMP.b #!GoronRole_ScoutCliffs  : BNE + : JMP .role_scout_cliffs : +
@@ -1317,19 +1327,19 @@ assert (GoronCast_GfxStart>>16) == ((GoronCast_GfxEnd-1)>>16), "GoronCast DMA so
 ; ==============================================================================
 GoronCast_OwAreaTable:
   ; --- OW $36/$37/$3E/$3F: Goron Desert & Amphitheater (5 cast NPCs) ---
-  db $36, !Sub_Goron_MmKalyxo, $00, !GoronRole_DesertGuide  : dw $0CC0, $0CD0 ; (12,13) NW Entry Trail Guide
+  db $36, !Sub_Goron_MmKalyxo, $00, !GoronRole_DesertGuide  : dw $0CC0, $0CD0 ; (12,13) $36 NW Entry Trail Guide
   db $36, !Sub_Goron_Elder,    $00, !GoronRole_VillageElder : dw $0CD0, $0E70 ; (13,39) $3E Amphitheater Elder
-  db $36, !Sub_Goron_Son,      $02, !GoronRole_YoungGoron   : dw $0D50, $0ED0 ; (21,45) $3E Young Desert Goron
+  db $36, !Sub_Goron_Son,      $02, !GoronRole_YoungGoron   : dw $0CE0, $0F40 ; (14,52) $3E Mines Shed Yard Young Goron
   db $36, !Sub_Goron_Boulder,  $00, !GoronRole_BoulderNap   : dw $0EC0, $0D50 ; (44,21) $37 Curled Boulder Mesa
   db $36, !Sub_Goron_MmKalyxo, $01, !GoronRole_GaroRumor    : dw $0DA0, $0EC0 ; (26,44) $3E Garo-Rumor Scout
 
   ; --- SW $B0/$B1/$B8/$B9: Goron Village, Coast & Shrine of Power (7 cast NPCs) ---
-  db $B0, !Sub_Goron_Elder,    $00, !GoronRole_VillageElder : dw $00B0, $0E40 ; (11,36) $B8 Canyon Town Elder
-  db $B0, !Sub_Goron_Punching, $00, !GoronRole_PunchTrainer : dw $0100, $0E40 ; (16,36) $B8 Punching Trainer (Slot 3 $FA)
-  db $B0, !Sub_Goron_Son,      $01, !GoronRole_YoungGoron   : dw $0080, $0E80 ; ( 8,40) $B8 Young Village Goron
-  db $B0, !Sub_Goron_MmKalyxo, $00, !GoronRole_ScoutShrine  : dw $00B0, $0D20 ; (11,18) $B0 Shrine Connoisseur
-  db $B0, !Sub_Goron_MmKalyxo, $02, !GoronRole_ScoutCliffs  : dw $0290, $0D30 ; (41,19) $B1 Mt. Crenel Cliff Scout
-  db $B0, !Sub_Goron_Boulder,  $00, !GoronRole_BoulderNap   : dw $0260, $0E80 ; (38,40) $B9 Caldera Curled Boulder
+  db $B0, !Sub_Goron_Elder,    $00, !GoronRole_VillageElder : dw $00B0, $0EC0 ; (11,44) $B8 Outpost Camp Elder
+  db $B0, !Sub_Goron_MmKalyxo, $00, !GoronRole_PunchTrainer : dw $00E0, $0F10 ; (14,49) $B8 Outpost Sparring Trainer (Slot 1, frees Slot 3)
+  db $B0, !Sub_Goron_Son,      $01, !GoronRole_YoungGoron   : dw $0060, $0F10 ; ( 6,49) $B8 SW Terrace Young Goron
+  db $B0, !Sub_Goron_MmKalyxo, $00, !GoronRole_ScoutShrine  : dw $00A0, $0D40 ; (10,20) $B0 Shrine Trail Overlook Scout
+  db $B0, !Sub_Goron_MmKalyxo, $02, !GoronRole_ScoutCliffs  : dw $02C0, $0D50 ; (44,21) $B1 Caldera Terrace Cliff Scout
+  db $B0, !Sub_Goron_Boulder,  $00, !GoronRole_BoulderNap   : dw $0260, $0EF0 ; (38,47) $B9 Caldera Trail Curled Boulder
   db $B0, !Sub_Goron_Darmani,  $00, !GoronRole_DarmaniSpirit : dw $0300, $0CC0 ; (48,12) $B1 NE Twin-Pillar Altar Darmani Spirit
 
   ; Terminator + 3 reserved expansion slots (total exactly 128 B = 96 B + 32 B)

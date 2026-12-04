@@ -227,9 +227,9 @@ SpecialOverworldEdgeGuard:
   db !EG_L|!EG_D                          ; $A7: Shrine of Courage NE <-> $A6, $AF ($9F overlay N / col 7 E blocked)
 
   ; Row 5 ($A8-$AF): Deku ($A8-$A9), Lyra Sea ($AA-$AF)
-  db !EG_R|!EG_L|!EG_D                    ; $A8: Deku W <-> $A9, $B0, and LW $2F West cross-world
-  db !EG_L|!EG_D                          ; $A9: Deku E <-> $A8, $B1 ($AA C80 wall E / $A1 N blocked)
-  db !EG_R|!EG_D|!EG_U                    ; $AA: Square Island <-> $A2, $AB, $B2 ($A9 C80 W blocked)
+  db !EG_R|!EG_L                          ; $A8: Deku W <-> $A9, and LW $2F West cross-world ($B0 S sealed)
+  db !EG_L                                ; $A9: Deku E <-> $A8 ($B1 S / $AA E / $A1 N sealed)
+  db !EG_R|!EG_U                          ; $AA: Square Island: north to $A2 or east to $AB for Crescent
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $AB: Hut Island <-> $A3, $AA, $AC, $B3
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $AC: Green Island W <-> $A4, $AB, $AD, $B4
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $AD: Green Island E <-> $A5, $AC, $AE, $B5
@@ -237,10 +237,10 @@ SpecialOverworldEdgeGuard:
   db !EG_L|!EG_D|!EG_U                    ; $AF: Shrine of Courage SE <-> $A7, $AE, $B7 (col 7 E blocked)
 
   ; Row 6 ($B0-$B7): Goron Desert N ($B0-$B1), Lyra Sea ($B2-$B7)
-  db !EG_ALL                              ; $B0: Goron Desert NW <-> $B1, $B8, $A8, and LW $37 West cross-world
-  db !EG_R|!EG_L|!EG_D|!EG_U              ; $B1: Goron Desert NE <-> $B0, $B9, $A9 (road), $B2 (overlook)
-  db !EG_R|!EG_L|!EG_D|!EG_U              ; $B2: Sea/Cliff <-> $AA, $B1, $B3, $BA
-  db !EG_R|!EG_L|!EG_D|!EG_U              ; $B3: Crescent NW <-> $AB, $B2, $B4, $BB
+  db !EG_R|!EG_L|!EG_D                    ; $B0: Goron Coast NW <-> $B1, $B8, and LW $37 West ($A8 N sealed)
+  db !EG_R|!EG_L|!EG_D                    ; $B1: Goron Coast NE <-> $B0, $B9, $B2 bridge ($A9 N sealed)
+  db !EG_L                                ; $B2: Biggoron ridge: west to $B1
+  db !EG_R|!EG_D|!EG_U                    ; $B3: Crescent NW: from $AB by sea, east to $B4 or south to $BB
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $B4: Crescent NE <-> $AC, $B3, $B5, $BC
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $B5: Tower Island N <-> $AD, $B4, $B6, $BD
   db !EG_R|!EG_L|!EG_D|!EG_U              ; $B6: Sandbar <-> $AE, $B5, $B7, $BE
@@ -249,8 +249,8 @@ SpecialOverworldEdgeGuard:
   ; Row 7 ($B8-$BF): Goron Desert S ($B8-$B9), Lyra Sea S ($BA-$BF)
   db !EG_R|!EG_L|!EG_U                    ; $B8: Goron Desert SW <-> $B0, $B9, and LW $3F West cross-world (row 7 S blocked)
   db !EG_R|!EG_L|!EG_U                    ; $B9: Goron Desert SE <-> $B1, $B8, $BA (Harbor stairs E)
-  db !EG_R|!EG_L|!EG_U                    ; $BA: Harbor/Sea <-> $B2, $B9 (stairs W), $BB
-  db !EG_R|!EG_L|!EG_U                    ; $BB: Crescent SW <-> $B3, $BA, $BC
+  db !EG_L                                ; $BA: Garo valley: west to $B9
+  db !EG_R|!EG_U                          ; $BB: Crescent SW: north to $B3 or east to $BC ($BA W blocked)
   db !EG_R|!EG_L|!EG_U                    ; $BC: Crescent SE <-> $B4, $BB, $BD
   db !EG_R|!EG_L|!EG_U                    ; $BD: Tower Island S <-> $B5, $BC, $BE
   db !EG_R|!EG_L|!EG_U                    ; $BE: Snow Island W <-> $B6, $BD, $BF

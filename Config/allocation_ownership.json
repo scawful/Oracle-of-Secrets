@@ -1883,12 +1883,12 @@
       "owner": "Native special-overworld format; Root selected source reservation",
       "space": "snes_rom",
       "base": 5013504,
-      "size": 32768,
+      "size": 4096,
       "status": "shared",
       "condition": {
         "DISABLE_OVERWORLD": 0
       },
-      "lifetime": "Reserved for installed revision3 special-overworld data/readers; inactive legacy builds emit no payload here.",
+      "lifetime": "Reserved for installed revision3 special-overworld data/readers (table 100 capped at 4 KiB $4C8000-$4C8FFF; current payload 388 B); inactive legacy builds emit no payload here.",
       "reset": "One-time import requires explicit authored data; subsequent Build preserves ROM-owned payload.",
       "save": "ROM data, not SRAM. Normal editor Save updates only its supported domains.",
       "provenance": [
@@ -1896,6 +1896,28 @@
       ],
       "anchors": [
         "def lower_actor_lists("
+      ],
+      "aliases": []
+    },
+    {
+      "id": "native_special_resident_page_tile16_spill0",
+      "owner": "Native special-overworld derived atlas; bank4C upper tail for 1536-row rev5",
+      "space": "snes_rom",
+      "base": 5017600,
+      "size": 28672,
+      "status": "proposed",
+      "condition": {
+        "SPECIAL_OVERWORLD_SEMANTIC_ENABLED": 1
+      },
+      "lifetime": "Derived Build storage for revision5-1536 resident atlas; Bank $4C $4C9000-$4CFFFF above the 4 KiB entry 100 actor reservation.",
+      "reset": "Editable source must retain all-00 or all-FF preimage. Bank-bound emission and allowed-gap checks remain mandatory.",
+      "save": "No SRAM or editor publication permission. Build owns derived data; normal Save preserves the editable source preimage.",
+      "provenance": [
+        "shared:Scripts/Build/lyra_native_loaders.py"
+      ],
+      "anchors": [
+        "RESIDENT_PAGE_TILE16_1536_SPILL0_PC = 0x261000",
+        "RESIDENT_PAGE_TILE16_1536_SPILL0_END = 0x268000"
       ],
       "aliases": []
     },
@@ -2707,8 +2729,8 @@
       "owner": "Authoritative per-map source Tile16 definitions, native record413",
       "space": "snes_rom",
       "base": 5345280,
-      "size": 12288,
-      "count": 1024,
+      "size": 18432,
+      "count": 1536,
       "stride": 12,
       "status": "proposed",
       "condition": {},
@@ -2720,20 +2742,21 @@
       ],
       "anchors": [
         "PAGE_TILE16_BASE = 0x519000",
-        "PAGE_TILE16_ROW_CAPACITY = 1024"
+        "PAGE_TILE16_ROW_CAPACITY = 1024",
+        "PAGE_TILE16_ROW_CAPACITY_1536 = 1536"
       ]
     },
     {
       "id": "native_special_resident_page_tile16_spill",
-      "owner": "Native special-overworld derived atlas; selected revision5-1024 bank51 tail",
+      "owner": "Native special-overworld derived atlas; selected revision5-1024/1536 bank51 tail",
       "space": "snes_rom",
-      "base": 5357568,
-      "size": 16384,
+      "base": 5363712,
+      "size": 10240,
       "status": "proposed",
       "condition": {
         "SPECIAL_OVERWORLD_SEMANTIC_ENABLED": 1
       },
-      "lifetime": "Derived Build storage only for explicitly admitted revision5 record413 at519000/count1024. Legacy revision4 and revision5-512 retain the original reservation. D4 lower bank50 and semantic code/source remain excluded.",
+      "lifetime": "Derived Build storage only for explicitly admitted revision5 record413 at519000/count1024 or count1536. Legacy revision4 and revision5-512 retain the original reservation. D4 lower bank50 and semantic code/source remain excluded.",
       "reset": "Complete selected editable tail must retain the measured zero preimage. Bank-bound emission and all allowed-gap checks remain mandatory.",
       "save": "No SRAM or editor publication permission. Build owns derived data; normal Save preserves the editable source preimage.",
       "provenance": [
@@ -2741,6 +2764,7 @@
       ],
       "anchors": [
         "RESIDENT_PAGE_TILE16_SPILL_PC = 0x28C000",
+        "RESIDENT_PAGE_TILE16_1536_SPILL_PC = 0x28D800",
         "RESIDENT_PAGE_TILE16_SPILL_END = 0x290000"
       ],
       "aliases": []

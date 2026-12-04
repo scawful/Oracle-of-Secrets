@@ -2088,6 +2088,7 @@ if defined("KORL_MOUNT_DEFINED")
 endif
 if defined("COURAGE_GATE_DEFINED")
   JSL CourageGate_FrameTick|$800000
+  JSL GaroValleyGate_FrameTick|$800000
 endif
   JSL GaroMask_FrameTick|$800000
 if defined("EXTRA_MASKS_DEFINED")

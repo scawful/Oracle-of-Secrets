@@ -139,6 +139,8 @@ CourageGate_FrameTick:
   RTL
 }
 
+incsrc "Overworld/garo_valley_gate.asm"
+
 CourageGate_Bank67End:
 print "CourageGate Bank $67 end PC: ", pc, " (", dec(CourageGate_Bank67End-CourageGate_Bank67Start), " bytes)"
 assert pc() <= $67C000, "CourageGate overlapped OOST World-1 Tile16 hi ($67C000)"

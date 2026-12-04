@@ -179,8 +179,19 @@ def prepare_native_compilation(source, exported, *, data_pc, capacity,
     _require(source[native.RESIDENT_SPILL_PC:native.RESIDENT_SPILL_END]
              == bytes(native.RESIDENT_SPILL_END-native.RESIDENT_SPILL_PC),
              'NATIVE_BUILD_RESIDENT_SPILL_PREIMAGE_CHANGED')
-    if extent == native.RESIDENT_PAGE_TILE16_CAPACITY:
-        first, end = (native.RESIDENT_PAGE_TILE16_SPILL_PC,
+    if extent in (native.RESIDENT_PAGE_TILE16_CAPACITY,
+                  native.RESIDENT_PAGE_TILE16_1536_CAPACITY):
+        is_1536 = extent == native.RESIDENT_PAGE_TILE16_1536_CAPACITY
+        if is_1536:
+            spill0 = source[native.RESIDENT_PAGE_TILE16_1536_SPILL0_PC:native.RESIDENT_PAGE_TILE16_1536_SPILL0_END]
+            _require(spill0 in (bytes(len(spill0)), b'\xFF' * len(spill0)),
+                     'NATIVE_BUILD_RESIDENT_PAGE_TILE16_SPILL0_PREIMAGE_CHANGED')
+        spill1_first = (
+            native.RESIDENT_PAGE_TILE16_1536_SPILL_PC
+            if is_1536 and entries.get(413) == (native.PAGE_TILE16_BASE, native.PAGE_TILE16_ROW_CAPACITY_1536)
+            else native.RESIDENT_PAGE_TILE16_SPILL_PC
+        )
+        first, end = (spill1_first,
                       native.RESIDENT_PAGE_TILE16_SPILL_END)
         _require(source[first:end] == bytes(end-first),
                  'NATIVE_BUILD_RESIDENT_PAGE_TILE16_SPILL_PREIMAGE_CHANGED')
