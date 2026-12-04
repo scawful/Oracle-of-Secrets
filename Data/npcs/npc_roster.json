@@ -138,10 +138,10 @@
         {
           "area": "$23",
           "start_hour": 10,
-          "end_hour": 16,
+          "end_hour": 13,
           "flags_req": "$01",
           "facing": 1,
-          "x": "$0900",
+          "x": "$0910",
           "y": "$0AC0"
         },
         {
@@ -223,10 +223,10 @@
         {
           "area": "$23",
           "start_hour": 10,
-          "end_hour": 16,
+          "end_hour": 13,
           "flags_req": "$01",
           "facing": 0,
-          "x": "$0930",
+          "x": "$0940",
           "y": "$0AC0"
         },
         {
@@ -286,7 +286,7 @@
       "subtype": 2,
       "subtype_hex": "$02",
       "subtype_const": "!Sub_Wayward_PackPeddler",
-      "active": false,
+      "active": true,
       "pack_id": 1,
       "asset_id": "wayward_wave2",
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
@@ -311,30 +311,21 @@
       "schedule": [
         {
           "area": "$23",
-          "start_hour": 6,
-          "end_hour": 9,
+          "start_hour": 10,
+          "end_hour": 13,
+          "flags_req": "$81",
+          "facing": 1,
+          "x": "$0750",
+          "y": "$09F0"
+        },
+        {
+          "area": "$23",
+          "start_hour": 14,
+          "end_hour": 17,
           "flags_req": "$00",
           "facing": 1,
-          "x": "$06F0",
-          "y": "$0930"
-        },
-        {
-          "area": "$12",
-          "start_hour": 10,
-          "end_hour": 16,
-          "flags_req": "$00",
-          "facing": 0,
-          "x": "$0500",
-          "y": "$0510"
-        },
-        {
-          "area": "$0A",
-          "start_hour": 17,
-          "end_hour": 5,
-          "flags_req": "$00",
-          "facing": 0,
-          "x": "$0510",
-          "y": "$0360"
+          "x": "$0750",
+          "y": "$09F0"
         }
       ],
       "notes": "Paused (active=false); upgraded to 1:1 Capcom MC Curio Peddler with .ped_fast right-edge OAM clamp (CMP #$00E0) and 8x8 shadows.",
@@ -376,7 +367,7 @@
       "subtype": 3,
       "subtype_hex": "$03",
       "subtype_const": "!Sub_Wayward_Postman",
-      "active": false,
+      "active": true,
       "pack_id": 1,
       "asset_id": "wayward_wave2",
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
@@ -400,26 +391,26 @@
       "schedule": [
         {
           "area": "$23",
-          "start_hour": 20,
-          "end_hour": 9,
-          "flags_req": "$00",
+          "start_hour": 10,
+          "end_hour": 13,
+          "flags_req": "$81",
           "facing": 0,
-          "x": "$06B0",
-          "y": "$0B00"
+          "x": "$06F0",
+          "y": "$09C0"
         },
         {
-          "area": "$11",
-          "start_hour": 10,
-          "end_hour": 14,
+          "area": "$23",
+          "start_hour": 14,
+          "end_hour": 17,
           "flags_req": "$00",
           "facing": 0,
-          "x": "$0388",
-          "y": "$0570"
+          "x": "$06F0",
+          "y": "$09C0"
         },
         {
           "area": "$1A",
-          "start_hour": 15,
-          "end_hour": 19,
+          "start_hour": 18,
+          "end_hour": 23,
           "flags_req": "$00",
           "facing": 0,
           "x": "$04E0",
@@ -464,7 +455,7 @@
       "subtype": 4,
       "subtype_hex": "$04",
       "subtype_const": "!Sub_Wayward_Carpenter",
-      "active": false,
+      "active": true,
       "pack_id": 1,
       "asset_id": "wayward_wave2",
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
@@ -486,31 +477,31 @@
       ],
       "schedule": [
         {
-          "area": "$12",
-          "start_hour": 6,
-          "end_hour": 9,
+          "area": "$23",
+          "start_hour": 10,
+          "end_hour": 13,
+          "flags_req": "$81",
+          "facing": 0,
+          "x": "$08A0",
+          "y": "$09B0"
+        },
+        {
+          "area": "$23",
+          "start_hour": 14,
+          "end_hour": 17,
           "flags_req": "$00",
           "facing": 0,
-          "x": "$0550",
-          "y": "$0520"
+          "x": "$08A0",
+          "y": "$09B0"
         },
         {
           "area": "$2A",
-          "start_hour": 10,
-          "end_hour": 16,
+          "start_hour": 18,
+          "end_hour": 23,
           "flags_req": "$00",
           "facing": 0,
           "x": "$0520",
           "y": "$0B00"
-        },
-        {
-          "area": "$23",
-          "start_hour": 17,
-          "end_hour": 5,
-          "flags_req": "$00",
-          "facing": 0,
-          "x": "$08E0",
-          "y": "$0AC0"
         }
       ],
       "notes": "Disabled legacy Wave 2 NPC (active=false); upgraded to 1:1 Capcom MC Red-Headband Overalls Carpenter.",
@@ -574,11 +565,11 @@
       "schedule": [
         {
           "area": "$23",
-          "start_hour": 17,
+          "start_hour": 18,
           "end_hour": 9,
           "flags_req": "$00",
           "facing": 0,
-          "x": "$08B0",
+          "x": "$08A0",
           "y": "$09C0"
         }
       ],
@@ -636,16 +627,16 @@
           "end_hour": 9,
           "flags_req": "$00",
           "facing": 0,
-          "x": "$0960",
+          "x": "$0950",
           "y": "$0AC0"
         },
         {
           "area": "$23",
-          "start_hour": 17,
+          "start_hour": 18,
           "end_hour": 5,
           "flags_req": "$00",
           "facing": 0,
-          "x": "$0740",
+          "x": "$0730",
           "y": "$0B00"
         }
       ],
@@ -675,7 +666,7 @@
       "subtype": 15,
       "subtype_hex": "$0F",
       "subtype_const": "!Sub_Wayward_WiseElder",
-      "active": false,
+      "active": true,
       "pack_id": 1,
       "asset_id": "wayward_wave2",
       "editable_png": "Data/graphics/npcs/wayward_wave2_editable.png",
@@ -693,7 +684,17 @@
       "message_ids": [
         "$0019"
       ],
-      "schedule": [],
+      "schedule": [
+        {
+          "area": "$23",
+          "start_hour": 14,
+          "end_hour": 17,
+          "flags_req": "$00",
+          "facing": 0,
+          "x": "$0770",
+          "y": "$0910"
+        }
+      ],
       "notes": "Disabled Wave 2 placeholder elder; upgraded art to 1:1 Capcom MC Staff Elder while $11 MC Elder ships in Pack 2.",
       "status": "paused",
       "region": "wayward_village",
@@ -736,7 +737,7 @@
       "schedule": [
         {
           "area": "$23",
-          "start_hour": 17,
+          "start_hour": 18,
           "end_hour": 9,
           "flags_req": "$00",
           "facing": 0,
@@ -817,12 +818,12 @@
       "schedule": [
         {
           "area": "$23",
-          "start_hour": 17,
+          "start_hour": 18,
           "end_hour": 9,
           "flags_req": "$00",
           "facing": 0,
-          "x": "$0930",
-          "y": "$0AC0"
+          "x": "$0790",
+          "y": "$09F0"
         }
       ],
       "notes": "Literal 1:1 Minish Cap Elder active in Pack 2 (Bank $6B); accepts Trade Step $02 (Velvet Cloak -> Pocket Watch).",

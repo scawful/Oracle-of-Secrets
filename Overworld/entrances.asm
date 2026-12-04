@@ -977,29 +977,30 @@ pullpc
 pushpc
 org $6DD780 ; @manifest-org-bank=$6D
 ; Input: M=16, X=16, Y=entrance cell offset ($7E2000 index).
-; Note: .check_right_neighbor loads $00/$02 from Y+2 (wall beside 1-tile cottages),
-; so inspect cell Y's own Tile16 in $7E2000 directly.
-; Output: C=1 if Wayward Village ($23) R7 P4 cottage/hall doorway matches
-; (normalizing Y=$145C -> $145A); C=0 otherwise (preserves Y).
+; Wayward Village ($23) R24 Minish Cap buildings use custom stone/timber arch
+; lintels above the standard $00FB/$00FC -> $0126/$01A9 house door pair, so the
+; arch row does not carry vanilla $00C4/$00C5 ValidDoorTypesExpanded words.
+; Match any Wayward arch cell directly above an opened house door pair
+; ($0126/$01A9 at Y+$80/Y+$82, or right-half Y+$7E/Y+$80 normalizing Y-=2).
+; Output: C=1 if matched; C=0 otherwise (preserves Y).
 Wayward_CheckR7Doors_Long:
 {
   LDA.l $7E040A : CMP.w #$0023 : BNE .miss
-    CPY.w #$154A : BEQ .cottage
-    CPY.w #$148C : BEQ .cottage
-    CPY.w #$145A : BEQ .hall_left
-    CPY.w #$145C : BNE .miss
-      TYX : LDA.l $7E2000, X : CMP.w #$0F99 : BNE .miss
-      LDY.w #$145A
-      SEC
-      RTL
-.hall_left
-    TYX : LDA.l $7E2000, X : CMP.w #$0F98 : BNE .miss
-      SEC
-      RTL
-.cottage
-    TYX : LDA.l $7E2000, X : CMP.w #$066C : BNE .miss
-      SEC
-      RTL
+  CPY.w #$1F7E : BCS .miss
+  TYX
+  LDA.l $7E2080, X
+  CMP.w #$0126 : BNE .right_half
+  TYA : AND.w #$007E : CMP.w #$007E : BEQ .miss ; col 63 has no right neighbor on same row
+    LDA.l $7E2082, X : CMP.w #$01A9 : BNE .miss
+    SEC
+    RTL
+.right_half
+  CMP.w #$01A9 : BNE .miss
+  TYA : AND.w #$007E : BEQ .miss ; col 0 has no left neighbor on same row
+    LDA.l $7E207E, X : CMP.w #$0126 : BNE .miss
+    DEY : DEY
+    SEC
+    RTL
 .miss
   CLC
   RTL

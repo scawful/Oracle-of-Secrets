@@ -1613,34 +1613,35 @@ WaywardTravel_ScheduleTable:
   db !Sub_Wayward_MilkCart,    $00,  0, 23, $81, $01 : dw $0220, $01E8
   db !Sub_Wayward_MilkCart,    $00,  6,  9, $01, $01 : dw $0220, $01E8
   db !Sub_Wayward_MilkCart,    $00, 20,  5, $01, $01 : dw $0220, $01E8
-  db !Sub_Wayward_MilkCart,    $23, 10, 16, $01, $01 : dw $0900, $0AC0
+  db !Sub_Wayward_MilkCart,    $23, 10, 13, $01, $01 : dw $0910, $0AC0
   db !Sub_Wayward_MilkCart,    $11, 17, 19, $01, $00 : dw $0380, $0568
   ; --- Malon (Wayward Milk Stand) ($01, Pack 0, active=true) ---
   db !Sub_Wayward_MalonMarket, $00,  6,  9, $01, $00 : dw $0248, $01E8
-  db !Sub_Wayward_MalonMarket, $23, 10, 16, $01, $00 : dw $0930, $0AC0
+  db !Sub_Wayward_MalonMarket, $23, 10, 13, $01, $00 : dw $0940, $0AC0
   db !Sub_Wayward_MalonMarket, $11, 17, 19, $01, $00 : dw $03A0, $0580
-  ; --- Pack Peddler ($02, Pack 1, active=false) ---
-  ; db !Sub_Wayward_PackPeddler, $23,  6,  9, $00, $01 : dw $06F0, $0930
-  ; db !Sub_Wayward_PackPeddler, $12, 10, 16, $00, $00 : dw $0500, $0510
-  ; db !Sub_Wayward_PackPeddler, $0A, 17,  5, $00, $00 : dw $0510, $0360
-  ; --- Postman ($03, Pack 1, active=false) ---
-  ; db !Sub_Wayward_Postman,     $23, 20,  9, $00, $00 : dw $06B0, $0B00
-  ; db !Sub_Wayward_Postman,     $11, 10, 14, $00, $00 : dw $0388, $0570
-  ; db !Sub_Wayward_Postman,     $1A, 15, 19, $00, $00 : dw $04E0, $0710
-  ; --- Master Carpenter ($04, Pack 1, active=false) ---
-  ; db !Sub_Wayward_Carpenter,   $12,  6,  9, $00, $00 : dw $0550, $0520
-  ; db !Sub_Wayward_Carpenter,   $2A, 10, 16, $00, $00 : dw $0520, $0B00
-  ; db !Sub_Wayward_Carpenter,   $23, 17,  5, $00, $00 : dw $08E0, $0AC0
+  ; --- Pack Peddler ($02, Pack 1, active=true) ---
+  db !Sub_Wayward_PackPeddler, $23, 10, 13, $81, $01 : dw $0750, $09F0
+  db !Sub_Wayward_PackPeddler, $23, 14, 17, $00, $01 : dw $0750, $09F0
+  ; --- Postman ($03, Pack 1, active=true) ---
+  db !Sub_Wayward_Postman,     $23, 10, 13, $81, $00 : dw $06F0, $09C0
+  db !Sub_Wayward_Postman,     $23, 14, 17, $00, $00 : dw $06F0, $09C0
+  db !Sub_Wayward_Postman,     $1A, 18, 23, $00, $00 : dw $04E0, $0710
+  ; --- Master Carpenter ($04, Pack 1, active=true) ---
+  db !Sub_Wayward_Carpenter,   $23, 10, 13, $81, $00 : dw $08A0, $09B0
+  db !Sub_Wayward_Carpenter,   $23, 14, 17, $00, $00 : dw $08A0, $09B0
+  db !Sub_Wayward_Carpenter,   $2A, 18, 23, $00, $00 : dw $0520, $0B00
   ; --- Anju (Cucco Keeper) ($06, Pack 2, active=true) ---
-  db !Sub_Wayward_Anju,        $23, 17,  9, $00, $00 : dw $08B0, $09C0
+  db !Sub_Wayward_Anju,        $23, 18,  9, $00, $00 : dw $08A0, $09C0
   ; --- Sweet Granny ($0B, Pack 2, active=true) ---
-  db !Sub_Wayward_SweetGranny, $23,  6,  9, $00, $00 : dw $0960, $0AC0
-  db !Sub_Wayward_SweetGranny, $23, 17,  5, $00, $00 : dw $0740, $0B00
+  db !Sub_Wayward_SweetGranny, $23,  6,  9, $00, $00 : dw $0950, $0AC0
+  db !Sub_Wayward_SweetGranny, $23, 18,  5, $00, $00 : dw $0730, $0B00
+  ; --- Wise Staff Elder ($0F, Pack 1, active=true) ---
+  db !Sub_Wayward_WiseElder,   $23, 14, 17, $00, $00 : dw $0770, $0910
   ; --- Talon (Lon Lon Ranch Owner) ($10, Pack 2, active=true) ---
-  db !Sub_Wayward_Talon,       $23, 17,  9, $00, $00 : dw $0900, $0AC0
+  db !Sub_Wayward_Talon,       $23, 18,  9, $00, $00 : dw $0900, $0AC0
   db !Sub_Wayward_Talon,       $00, 10, 19, $01, $00 : dw $0220, $01E8
   ; --- MC Elder (Village Elder) ($11, Pack 2, active=true) ---
-  db !Sub_Wayward_McElder,     $23, 17,  9, $00, $00 : dw $0930, $0AC0
+  db !Sub_Wayward_McElder,     $23, 18,  9, $00, $00 : dw $0790, $09F0
   ; --- Ranch Dairy Hand (Toto Ranch) ($12, Pack 3, active=true) ---
   db !Sub_Wayward_RanchHand,   $00, 10, 19, $01, $00 : dw $0248, $01E8
 ; === END GENERATED WAYWARD SCHEDULE (Data/npcs/npc_roster.json) ===

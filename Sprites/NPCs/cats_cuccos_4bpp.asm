@@ -6,9 +6,10 @@
 ;   - Uses Universal LW SP4 ($08, attr $29 / $69 H-flip) -> 0 B CGRAM DMA.
 ;   - Streams via NmiArbiter_TrySpend (256 B/f):
 ;       * Village Cuccos ($0B, Data/graphics/npcs/village_cuccos_4bpp.4bpp, 2,048 B):
-;           - OW $00 (Toto Ranch, coexisting w/ RunningMan Slot 3):
+;           - OW $00 (Toto Ranch, coexisting w/ RunningMan Slot 3) &
+;             OW $23 (Wayward Village, coexisting w/ OldSnitch/RichardLady $3D Slot 3):
 ;             1,024 B (4x256 B/f, Row 0+1) -> VRAM $5200..$53FF (CHR $20..$3F)
-;           - OW $22, OW $23, Room $0108, Room $0119:
+;           - OW $22, Room $0108, Room $0119:
 ;             2,048 B (8x256 B/f) -> VRAM $5C00..$5FFF (CHR $C0..$FF), or
 ;             1,024 B -> $5C00..$5DFF (CHR $C0..$DF) if co-located w/ Cat $28
 ;       * Village Cats ($28 Action 3, Data/graphics/npcs/village_cats_4bpp.4bpp, 8,192 B):
@@ -127,7 +128,7 @@ Cucco_IsActiveContext:
   LDA.l $7E008A
   CMP.b #$00 : BEQ .ow00
   CMP.b #$22 : BEQ .check_cat
-  CMP.b #$23 : BEQ .check_cat
+  CMP.b #$23 : BEQ .ow00
 .no
   CLC
   RTS
