@@ -165,7 +165,8 @@ DYNAMIC_VRAM_SPRITES: dict[int, dict[str, Any]] = {
     )},
     0x88: {"name": "Manhandla",       "reads_slots": set(), "vram_slots": {0, 1}, "boss_dma": True},
     0x9C: {"name": "PigMoblin",       "reads_slots": set(), "vram_slots": {3}, "tiles": (
-        set(range(0xC0, 0xE8)) | set(range(0xF0, 0xF8))
+        # Stages 1-3: $C0-$C7/$CC-$CF (bot $D0-$D7/$DC-$DF); Stages 4-5: $C8-$CB/$EA-$ED (bot $D8-$DB/$FA-$FD)
+        set(range(0xC0, 0xE0)) | {0xEA, 0xEB, 0xEC, 0xED, 0xFA, 0xFB, 0xFC, 0xFD}
     )},
     0xA9: {"name": "Wolfos",          "reads_slots": set(), "vram_slots": {2, 3}, "full_slots": {2, 3}},
     0xAB: {"name": "CheepCheep_Blooper", "reads_slots": set(), "vram_slots": {3}, "tiles": (
@@ -628,6 +629,12 @@ def _resolve_sprite_requirement(
         # SpritePrep_Shopkeeper routes $011E/$0124/$0125 to NiceThief (SpriteDraw_Thief, Slot 0 $81).
         return ("Shopkeeper_NiceThief", 0, {0x81}, None)
 
+    if sid == 0xA8 and scope == "dungeon":
+        if context_id == 0x00A8 and spr_gfx == 0x4A:
+            return ("AntiKirby", 3, {0xB2}, (0, {0xB2}))
+        if context_id == 0x00A9 and spr_gfx == 0x4A:
+            return ("AntiKirby", 1, {0xB2}, (0, {0xB2}))
+
     if sid == 0xF2 and scope == "ow" and context_id in {0x4D, 0x55}:
         # Eon Gorons include GoronCast / PunchingGoron subtypes as well as Slot 2 Goron.
         return ("Goron", 2, {0x85, 0x8A, 0x8B}, None)
@@ -708,6 +715,12 @@ def _specific_tiles_for_sprite(sid: int, slot: int, scope: str, context_id: int,
         return {0x84, 0x94, 0xA6, 0xB4, 0xB5}
     if sid == 0x7B and slot == 3:
         return {0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF, 0xD8, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF, 0xE8, 0xEA, 0xEC, 0xEE, 0xF8, 0xFA, 0xFC, 0xFE}
+    if sid == 0x1D and slot == 3:
+        # Darknut (.chr in Sprites/Enemies/darknut.asm): 16x16 $E0/$E2/$E4/$E6/$E8 + 8x8 $EF/$FF
+        return {
+            0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEF,
+            0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFF,
+        }
     if sid == 0x73 and slot == 2:
         return {0xA8, 0xA9, 0xAA, 0xAB, 0xB8, 0xB9, 0xBA, 0xBB}
     return None
@@ -870,6 +883,17 @@ def _compute_effective_sheets(
     arr = contracts["eon_owl_arrival"]
     if scope == "ow" and context_id == arr["area"] and spr_gfx == arr["spriteset"] and 0x0A in spr_ids:
         eff[arr["slot"]] = arr["sheet"]
+    # D6 Goron Mines AntiKirby ($B2) slot-isolated overrides (Core/part00.asm + Dungeons/d3_prison_blade.asm):
+    # $00A8 loads $B2 into unused Slot 3; $00A9 loads $B2 into unused Slot 1 (preserving Slot 0 $A2 for Debirando/Leever).
+    if scope == "dungeon" and spr_gfx == 0x4A:
+        if context_id == 0x00A8 and eff[3] == 0xC5:
+            eff[3] = 0xB2
+        elif context_id == 0x00A9 and eff[1] == 0x82:
+            eff[1] = 0xB2
+    # D4 Zora Temple $0131 (Sprites/NPCs/dream_power.asm): Slot 2 ($95 -> $8F) for Rat ($6D) + Keese ($6F)
+    # while preserving Slot 0 ($92 BlueBari) and Slot 3 ($C6 CrystalSwitch).
+    if scope == "dungeon" and context_id == 0x0131 and spr_gfx == 0x51:
+        eff[2] = 0x8F
     return eff
 
 
@@ -1631,9 +1655,10 @@ def scan_rom_sprite_compat(
         first_room, table = next(row for row in reversed(sprite_tables) if row[0] <= room_id)
         ptr = ctp.read_u16(rom, table + 2 * (room_id - first_room))
         p = ctp.snes_to_pc(0x090000 | ptr) + 1  # skip sort byte
+        eff_sheets = _compute_effective_sheets(sheets, "dungeon", room_id, effective_ss, set(), contracts)
         scene = {"scope": "dungeon", "area": room_id, "phase": -1, "spriteset": effective_ss,
                  "room_spriteset": ss,
-                 "loaded_sheets": sheets, "effective_sheets": sheets, "actors": []}
+                 "loaded_sheets": sheets, "effective_sheets": eff_sheets, "actors": []}
         seen_in_room = 0
         room_sprs: list[tuple[int, int, int]] = []
         while p + 2 < len(rom) and rom[p] != 0xFF and seen_in_room < 64:
@@ -1663,7 +1688,7 @@ def scan_rom_sprite_compat(
                     "all_loaded_sheets": [f"0x{x:02X}" for x in sheets],
                 })
                 continue
-            mm = _check_sprite_rule(sid, sheets, "dungeon", room_id, -1, effective_ss, contracts=contracts)
+            mm = _check_sprite_rule(sid, sheets, "dungeon", room_id, -1, effective_ss, effective_sheets=eff_sheets, contracts=contracts)
             if mm is not None:
                 dun_sheet_mismatches.append({
                     "room_id": f"0x{room_id:04X}",

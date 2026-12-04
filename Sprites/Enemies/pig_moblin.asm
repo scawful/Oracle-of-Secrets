@@ -27,9 +27,9 @@
 ;   Stage $80 -> $81: $5C00/$5D00 ($C0 UpHead)  & $5C20/$5D20 ($C2 UpBody0)
 ;   Stage $81 -> $82: $5C40/$5D40 ($C4 DnHead)  & $5C60/$5D60 ($C6 DnBody0)
 ;   Stage $82 -> $83: $5CC0/$5DC0 ($CC UpBody1) & $5CE0/$5DE0 ($CE DnBody1)
-;   Stage $83 -> $84: $5E00/$5F00 ($E0 RtHead)  & $5E20/$5F20 ($E2 RtBody0)
-;   Stage $84 -> $01: $5E40/$5F40 ($E4 RtBody1) & $5E60/$5F60 ($E6 Swords)
-; Leaves NightPoe ($EC/$EE), Cheep-Cheep ($E8/$EA), Blooper ($C8/$CA),
+;   Stage $83 -> $84: $5C80/$5D80 ($C8 RtHead)  & $5CA0/$5DA0 ($CA RtBody0)
+;   Stage $84 -> $01: $5EA0/$5FA0 ($EA RtBody1) & $5EC0/$5FC0 ($EC Swords)
+; Leaves Darknut ($E0-$E9/$EF/$F0-$F9/$FF), NightPoe ($EE/$FE), Cheep-Cheep ($E8),
 ; Epona ($5000/$5100), Gust Jar ($4070/$4090), Bombchu ($42E0/$43E0),
 ; Lily Pad ($4420/$4520/$47C0), and pickups ($4600-$47FF) completely untouched.
 ; ==============================================================================
@@ -601,12 +601,12 @@ Sprite_PigMoblin_Draw:
   JSR PigMoblin_EmitPiece
   ; Piece 2 & 3: Upward Sword behind shoulder (V-flip $80, dy=-9+bob-lunge)
   LDA.b $0A : ORA.b #$80 : STA.b $0A
-  LDA.b #$F7 : STA.b $0B ; blade tip (V-flipped)
+  LDA.b #$FD : STA.b $0B ; blade tip (V-flipped)
   LDA.b #$0C : STA.b $0C
   LDA.b #$F7 : CLC : ADC.b $0F : SEC : SBC.w SprMiscB, X : STA.b $0D
   STZ.b $0E
   JSR PigMoblin_EmitPiece
-  LDA.b #$F6 : STA.b $0B ; hilt (V-flipped)
+  LDA.b #$FC : STA.b $0B ; hilt (V-flipped)
   LDA.b $0D : CLC : ADC.b #$08 : STA.b $0D
   JSR PigMoblin_EmitPiece
   PLA
@@ -616,14 +616,14 @@ Sprite_PigMoblin_Draw:
 .dir_down
   PLA : PHA ; frame 0 -> bob 0, frame 1 -> bob -2
   ASL A : EOR.b #$FF : INC A : STA.b $0F ; $0F = bob (0 or -2)
-  ; Piece 0: Sword Hilt ($F6, 8x8, dx=-2, dy=+4+bob+lunge)
-  LDA.b #$F6 : STA.b $0B
+  ; Piece 0: Sword Hilt ($FC, 8x8, dx=-2, dy=+4+bob+lunge)
+  LDA.b #$FC : STA.b $0B
   LDA.b #$FE : STA.b $0C
   LDA.b #$04 : CLC : ADC.b $0F : CLC : ADC.w SprMiscB, X : STA.b $0D
   STZ.b $0E
   JSR PigMoblin_EmitPiece
-  ; Piece 1: Sword Tip ($F7, 8x8, dx=-2, dy=+12+bob+lunge)
-  LDA.b #$F7 : STA.b $0B
+  ; Piece 1: Sword Tip ($FD, 8x8, dx=-2, dy=+12+bob+lunge)
+  LDA.b #$FD : STA.b $0B
   LDA.b $0D : CLC : ADC.b #$08 : STA.b $0D
   JSR PigMoblin_EmitPiece
   ; Piece 2: DN Head ($C4, 16x16, dx=0, dy=-8+bob)
@@ -650,27 +650,27 @@ Sprite_PigMoblin_Draw:
   LDA.b $0A : ORA.b #$40 : STA.b $0A
   PLA : PHA
   EOR.b #$FF : INC A : STA.b $0F ; bob = 0 or -1
-  ; Piece 0: Sword Hilt ($E6, 8x8, dx=-3-lunge, dy=+8+bob)
-  LDA.b #$E6 : STA.b $0B
+  ; Piece 0: Sword Hilt ($EC, 8x8, dx=-3-lunge, dy=+8+bob)
+  LDA.b #$EC : STA.b $0B
   LDA.b #$FD : SEC : SBC.w SprMiscB, X : STA.b $0C
   LDA.b #$08 : CLC : ADC.b $0F : STA.b $0D
   STZ.b $0E
   JSR PigMoblin_EmitPiece
-  ; Piece 1: Sword Tip ($E7, 8x8, dx=-11-lunge, dy=+8+bob)
-  LDA.b #$E7 : STA.b $0B
+  ; Piece 1: Sword Tip ($ED, 8x8, dx=-11-lunge, dy=+8+bob)
+  LDA.b #$ED : STA.b $0B
   LDA.b $0C : SEC : SBC.b #$08 : STA.b $0C
   JSR PigMoblin_EmitPiece
-  ; Piece 2: RT Head H-flipped ($E0, 16x16, dx=0, dy=-4+bob)
-  LDA.b #$E0 : STA.b $0B
+  ; Piece 2: RT Head H-flipped ($C8, 16x16, dx=0, dy=-4+bob)
+  LDA.b #$C8 : STA.b $0B
   STZ.b $0C
   LDA.b #$FC : CLC : ADC.b $0F : STA.b $0D
   LDA.b #$02 : STA.b $0E
   JSR PigMoblin_EmitPiece
-  ; Piece 3: RT Body H-flipped ($E2 F0 / $E4 F1, 16x16, dx=0, dy=+2+bob)
+  ; Piece 3: RT Body H-flipped ($CA F0 / $EA F1, 16x16, dx=0, dy=+2+bob)
   PLA : BEQ .lf_b0
-    LDA.b #$E4 : BRA .lf_b_set
+    LDA.b #$EA : BRA .lf_b_set
 .lf_b0
-    LDA.b #$E2
+    LDA.b #$CA
 .lf_b_set
   STA.b $0B
   STZ.b $0C
@@ -683,27 +683,27 @@ Sprite_PigMoblin_Draw:
 .dir_right
   PLA : PHA
   EOR.b #$FF : INC A : STA.b $0F ; bob = 0 or -1
-  ; Piece 0: Sword Hilt ($E6, 8x8, dx=+11+lunge, dy=+8+bob)
-  LDA.b #$E6 : STA.b $0B
+  ; Piece 0: Sword Hilt ($EC, 8x8, dx=+11+lunge, dy=+8+bob)
+  LDA.b #$EC : STA.b $0B
   LDA.b #$0B : CLC : ADC.w SprMiscB, X : STA.b $0C
   LDA.b #$08 : CLC : ADC.b $0F : STA.b $0D
   STZ.b $0E
   JSR PigMoblin_EmitPiece
-  ; Piece 1: Sword Tip ($E7, 8x8, dx=+19+lunge, dy=+8+bob)
-  LDA.b #$E7 : STA.b $0B
+  ; Piece 1: Sword Tip ($ED, 8x8, dx=+19+lunge, dy=+8+bob)
+  LDA.b #$ED : STA.b $0B
   LDA.b $0C : CLC : ADC.b #$08 : STA.b $0C
   JSR PigMoblin_EmitPiece
-  ; Piece 2: RT Head ($E0, 16x16, dx=0, dy=-4+bob)
-  LDA.b #$E0 : STA.b $0B
+  ; Piece 2: RT Head ($C8, 16x16, dx=0, dy=-4+bob)
+  LDA.b #$C8 : STA.b $0B
   STZ.b $0C
   LDA.b #$FC : CLC : ADC.b $0F : STA.b $0D
   LDA.b #$02 : STA.b $0E
   JSR PigMoblin_EmitPiece
-  ; Piece 3: RT Body ($E2 F0 / $E4 F1, 16x16, dx=0, dy=+2+bob)
+  ; Piece 3: RT Body ($CA F0 / $EA F1, 16x16, dx=0, dy=+2+bob)
   PLA : BEQ .rt_b0
-    LDA.b #$E4 : BRA .rt_b_set
+    LDA.b #$EA : BRA .rt_b_set
 .rt_b0
-    LDA.b #$E2
+    LDA.b #$CA
 .rt_b_set
   STA.b $0B
   STZ.b $0C
@@ -865,20 +865,20 @@ endif
   BRA .restore
 
 .stage4
-  ; --- Stage 4 ($83 -> $84): RtHead ($E0) + RtBody0 ($E2) ---
-  LDX.w #$5E00 : LDY.w #PigMoblin_RtHeadTop  : JSR .dma_row
-  LDX.w #$5F00 : LDY.w #PigMoblin_RtHeadBot  : JSR .dma_row
-  LDX.w #$5E20 : LDY.w #PigMoblin_RtBody0Top : JSR .dma_row
-  LDX.w #$5F20 : LDY.w #PigMoblin_RtBody0Bot : JSR .dma_row
+  ; --- Stage 4 ($83 -> $84): RtHead ($C8) + RtBody0 ($CA) ---
+  LDX.w #$5C80 : LDY.w #PigMoblin_RtHeadTop  : JSR .dma_row
+  LDX.w #$5D80 : LDY.w #PigMoblin_RtHeadBot  : JSR .dma_row
+  LDX.w #$5CA0 : LDY.w #PigMoblin_RtBody0Top : JSR .dma_row
+  LDX.w #$5DA0 : LDY.w #PigMoblin_RtBody0Bot : JSR .dma_row
   LDA.b #$84 : STA.l PigMoblin_VramState
   BRA .restore
 
 .stage5
-  ; --- Stage 5 ($84 -> $01): RtBody1 ($E4) + Swords ($E6/$E7/$F6/$F7) ---
-  LDX.w #$5E40 : LDY.w #PigMoblin_RtBody1Top : JSR .dma_row
-  LDX.w #$5F40 : LDY.w #PigMoblin_RtBody1Bot : JSR .dma_row
-  LDX.w #$5E60 : LDY.w #PigMoblin_SwordsTop  : JSR .dma_row
-  LDX.w #$5F60 : LDY.w #PigMoblin_SwordsBot  : JSR .dma_row
+  ; --- Stage 5 ($84 -> $01): RtBody1 ($EA) + Swords ($EC/$ED/$FC/$FD) ---
+  LDX.w #$5EA0 : LDY.w #PigMoblin_RtBody1Top : JSR .dma_row
+  LDX.w #$5FA0 : LDY.w #PigMoblin_RtBody1Bot : JSR .dma_row
+  LDX.w #$5EC0 : LDY.w #PigMoblin_SwordsTop  : JSR .dma_row
+  LDX.w #$5FC0 : LDY.w #PigMoblin_SwordsBot  : JSR .dma_row
   LDA.b #$01 : STA.l PigMoblin_VramState
 
 .restore

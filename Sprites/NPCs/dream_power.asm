@@ -502,11 +502,22 @@ pullpc
 DreamPower_KingSheet:
 {
   PHA
-  JSL DreamReturn_IsDreaming : BCC .keep  ; A only
+  JSL DreamReturn_IsDreaming : BCC .check_d4 ; A only
   LDA.w CurrentDream : CMP.b #$01 : BNE .keep
-  LDA.b $A0 : ORA.b $A1 : BNE .keep       ; room $00 being loaded
+  LDA.b $A0 : ORA.b $A1 : BNE .keep          ; room $00 being loaded
     PLA
     LDA.b #!DP_KingSheet
+    BRA .store
+  .check_d4
+  ; D4 Zora Temple $0131 (sprset $11 -> $0AA3 == #$51): Slot 2 ($22 -> $95)
+  ; lacks Rat ($6D) and Keese ($6F). Load $1C ($8F, Rat + Keese) while keeping
+  ; Slot 0 ($92 BlueBari) and Slot 3 ($C6 CrystalSwitch) intact.
+  LDA.b $1B : BEQ .keep
+  LDA.b $A1 : CMP.b #$01 : BNE .keep
+  LDA.b $A0 : CMP.b #$31 : BNE .keep
+  LDA.w $0AA3 : CMP.b #$51 : BNE .keep
+    PLA
+    LDA.b #$1C
     BRA .store
   .keep
   PLA

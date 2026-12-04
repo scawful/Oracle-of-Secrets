@@ -226,10 +226,47 @@ HouseVillager_Main:
   RTL
 }
 
-; Override only the house slot, preserving the shared spriteset table.
+; Slot-3 extension for D3Prison_BladeSheet (.native path):
+; D6 Goron Mines $00A8 ($0AA3 == #$4A): Slot 3 ($52 -> $C5) is unused; load
+; $3F ($B2) for AntiKirby while keeping Slot 0 ($A2) intact for Debirando
+; ($63/$64) and Leever ($71), and Slot 1 ($82) for Minecart/PolsVoice.
+; In: M=8, X/Y=16, DB=$00, A=requested slot3 sheet, P_in on stack.
+D6AntiKirby_Slot3:
+{
+  CMP.b #$52 : BNE D6AntiKirby_Slot3_Store
+  PHA
+  LDA.b $1B : CMP.b #$01 : BNE .restore
+  LDA.b $A1 : BNE .restore
+  LDA.b $A0 : CMP.b #$A8 : BNE .restore
+  LDA.w $0AA3 : CMP.b #$4A : BNE .restore
+  PLA
+  LDA.b #$3F
+  BRA D6AntiKirby_Slot3_Store
+.restore
+  PLA
+}
+D6AntiKirby_Slot3_Store:
+  STA.l $7EC2FF
+  PLP
+  RTL
+
+; Override only the house slot (and D6 $00A9 unused Slot 1 for AntiKirby $B2),
+; preserving the shared spriteset table.
 HouseVillager_LoadSheet:
 {
-  CMP.b #$4D : BNE .store
+  CMP.b #$4D : BEQ .check_house
+  ; D6 Goron Mines $00A9 ($0AA3 == #$4A): Slot 1 ($0F -> $82) is unused; load $3F ($B2) for AntiKirby
+  ; while keeping Slot 0 ($A2) intact for Debirando ($63/$64) and Leever ($71).
+  CMP.b #$0F : BNE .store
+  PHA
+  LDA.w $0AA3 : CMP.b #$4A : BNE .unchanged
+  LDA.b $1B : BEQ .unchanged
+  LDA.b $A1 : BNE .unchanged
+  LDA.b $A0 : CMP.b #$A9 : BNE .unchanged
+  PLA
+  LDA.b #$3F
+  BRA .store
+.check_house
   PHA
   LDA.w $0AA3 : CMP.b #$4D : BNE .unchanged
   LDA.b $1B : BEQ .unchanged

@@ -328,6 +328,17 @@ Sprite_AntiKirby_Draw:
   AND.b #$0E : STA $08
   LDA.w SprMiscC, X : STA $09
 
+  ; Resolve which OBJ slot holds AntiKirby sheet $B2 (raw $3F):
+  ; Slot 0 ($00, OW default), Slot 1 ($40, D6 $00A9), or Slot 3 ($C0, D6 $00A8).
+  STZ $0A
+  LDA.l $7EC2FC : CMP.b #$3F : BEQ .slot_ok
+  LDA.l $7EC2FD : CMP.b #$3F : BNE .chk_s3
+    LDA.b #$40 : STA $0A : BRA .slot_ok
+.chk_s3
+  LDA.l $7EC2FF : CMP.b #$3F : BNE .slot_ok
+    LDA.b #$C0 : STA $0A
+.slot_ok
+
   PHX
   LDX .nbr_of_tiles, Y ;amount of tiles -1
   LDY.b #$00
@@ -363,7 +374,7 @@ Sprite_AntiKirby_Draw:
 
   PLX ; Pullback Animation Index Offset (without the *2 not 16bit anymore)
   INY
-  LDA .chr, X : STA ($90), Y
+  LDA .chr, X : ORA $0A : STA ($90), Y
   INY
   LDA .properties, X : EOR $08 : ORA $09 : STA ($90), Y
 

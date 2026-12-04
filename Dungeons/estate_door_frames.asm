@@ -562,6 +562,7 @@ if !EstateDoor_UseDfr1 == 1
   ; reads as a rock mouth opt in; caves keep the native lit mouth.
   EstateDoor_CaveExitStamps:
     ; Shrine of Power uses the native illuminated cave mouth.
+    db $A3 : dl ZoraJabuArt_Passage_S
     db $00
 endif
 

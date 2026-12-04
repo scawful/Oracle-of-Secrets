@@ -224,13 +224,11 @@ D3Prison_BladeSheet:
   LDA.w $0AA3 : CMP.b #$61 : BNE .native
     PLA
     LDA.b #$36
-    BRA .store
+  .store
+  JML D6AntiKirby_Slot3_Store
   .native
   PLA
-  .store
-  STA.l $7EC2FF
-  PLP
-  RTL
+  JML D6AntiKirby_Slot3
 }
 
 pushpc
