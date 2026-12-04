@@ -550,8 +550,13 @@ class SourceSheets(unittest.TestCase):
             self.assertIn('org $43A000', sheets.asm_text(expanded))
             self.assertIn('assert pc() <= $43E000', sheets.asm_text(expanded))
             with mock.patch.object(sheets, 'MENU_BANK_SPILL_CAPACITY', stream_size - 1):
-                with self.assertRaisesRegex(ValueError, 'spill are full'):
-                    sheets.build(self.spec_path, self.base)
+                _, extra = sheets.build(self.spec_path, self.base)
+                self.assertEqual(extra[-1]['snes'], sheets.EXTRA_SPILL_SLOTS[0][0])
+                self.assertIn('org $69B000', sheets.asm_text(extra))
+                self.assertIn('assert pc() <= $69C000', sheets.asm_text(extra))
+                with mock.patch.object(sheets, 'EXTRA_SPILL_SLOTS', ()):
+                    with self.assertRaisesRegex(ValueError, 'spill are full'):
+                        sheets.build(self.spec_path, self.base)
             self.spec['sheets'] = [*rows, legacy]
             self.write_spec()
             with self.assertRaisesRegex(ValueError, 'source sprite sheet allocation is full'):

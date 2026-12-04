@@ -157,9 +157,31 @@ SELF_LOOP_ONLY_SEAMS: frozenset[tuple[int, int, str]] = frozenset({
 })
 
 
+_WAYWARD_TILE_TYPES_CACHE: list[int] | None = None
+
+
+def _load_wayward_tile_types(root: Path = ROOT) -> list[int] | None:
+    """Load 512-byte WaywardTileTypes from Overworld/Generated/wayward_tile_types.inc if present."""
+    global _WAYWARD_TILE_TYPES_CACHE
+    if _WAYWARD_TILE_TYPES_CACHE is not None:
+        return _WAYWARD_TILE_TYPES_CACHE
+    inc = root / "Overworld" / "Generated" / "wayward_tile_types.inc"
+    if not inc.is_file():
+        return None
+    no_comments = "\n".join(line.split(";", 1)[0] for line in inc.read_text(encoding="utf-8").splitlines())
+    vals = [int(hx, 16) for hx in re.findall(r"\$([0-9A-Fa-f]{2})", no_comments)]
+    if len(vals) == 0x200:
+        _WAYWARD_TILE_TYPES_CACHE = vals
+    return _WAYWARD_TILE_TYPES_CACHE
+
+
 def effective_tile8_type(map_id: int, char_id: int, table: list[int]) -> int:
     """Apply Overworld/sky_tile_types.asm scoped overrides over table[char_id & 0x1FF]."""
     ch = char_id & 0x1FF
+    if map_id in (0x23, 0x24, 0x2B, 0x2C):
+        wtable = _load_wayward_tile_types()
+        if wtable is not None:
+            return wtable[ch]
     if ch == 0x0153 and map_id in (0x2E, 0x2F, 0xA8, 0xA9):
         return 0x08
     if 0x90 <= map_id < 0xC0:

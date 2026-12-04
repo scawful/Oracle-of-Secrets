@@ -43,13 +43,18 @@ if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
   LDA.l $7E001B : AND.w #$00FF : BEQ + : BRL .vanilla_table : +
   LDA.l $7E008A : AND.w #$00FF
   CMP.w #$0080 : BCS .upper
+  CMP.w #$0023 : BNE +
+  PLP
+  LDA.l WaywardTileTypes|$800000, X
+  RTL
++
   CPX.w #$0153 : BEQ + : BRL .vanilla_table : +
   AND.w #$00FE : CMP.w #$002E : BNE + : BRL .swamp_bog_water : +
   BRL .vanilla_table
 .upper
 endif
 if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 0
-  ; Fast no-PHP exit for Light World & Eon Abyss (< $80, except Swamp bog $0153)
+  ; Fast no-PHP exit for Light World & Eon Abyss (< $80, except Wayward $23 and Swamp bog $0153)
   ; and indoors ($1B != 0). Uses FastROM $8E9459; LDA supplies N/Z, preserves C/V/D/I.
   LDA.l $7E008A : AND.w #$0080 : BEQ .fast_lower
   LDA.l $7E001B : AND.w #$00FF : BEQ .need_p
@@ -57,11 +62,7 @@ if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 0
   LDA.l $8E9459, X
   RTL
 .fast_lower
-  TXA : EOR.w #$0153 : BNE .fast_vanilla
-  LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla
-  LDA.l $7E008A : AND.w #$00FE : EOR.w #$002E : BNE .fast_vanilla
-  LDA.w #$0008
-  RTL
+  JML SkyTileType_FastLower|$800000
 .need_p
   PHP
   LDA.l $7E008A : AND.w #$00FF
@@ -321,6 +322,38 @@ SkyTileType_GuardVoidDig:
 }
 
 endif ; Sky-only tables and dig behavior
+
+pushpc
+org $68F800 ; @manifest-org-bank=$68
+WaywardTileTypes_Bank68Start:
+if !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 0
+SkyTileType_FastLower:
+{
+  ; Preserves C/V/D/I without PHP/PLP (EOR never modifies Carry).
+  LDA.l $7E008A : AND.w #$00FF : EOR.w #$0023 : BEQ .fast_wayward
+  TXA : EOR.w #$0153 : BNE .fast_vanilla
+  LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla
+  LDA.l $7E008A : AND.w #$00FE : EOR.w #$002E : BNE .fast_vanilla
+  LDA.w #$0008
+  RTL
+.fast_wayward
+  LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla
+  LDA.l WaywardTileTypes|$800000, X
+  RTL
+.fast_vanilla
+  LDA.l $8E9459, X
+  RTL
+}
+endif
+WaywardTileTypes:
+  incsrc "Generated/wayward_tile_types.inc"
+WaywardTileTypesEnd:
+assert WaywardTileTypesEnd-WaywardTileTypes == $0200
+  db read1($0E9659)
+assert (WaywardTileTypes&$FFFF)+$0201 <= $10000
+WaywardTileTypes_Bank68End:
+assert pc() <= $690000, "WaywardTileTypes exceeded $68F800-$68FFFF"
+pullpc
 
 pushpc
 assert read4($00886E) == $0E9459BF, "GetTileType table read moved"

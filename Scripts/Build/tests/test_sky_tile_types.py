@@ -26,6 +26,7 @@ ASSEMBLER = os.environ.get("ASAR_BIN") or shutil.which("asar")
 TABLE_READ_HOOKS = (0x00886E, 0x1BBEFD, 0x1BBF2A, 0x1BC04E)
 TABLE_READ_PREIMAGE = bytes.fromhex("BF 59 94 0E")  # LDA.l $0E9459, X
 DIG_GATE_ADDR = 0x1BBE3E
+WAYWARD_BANK68_ADDR = 0x68F800
 # Vanilla TileInteract_DashLift ($1BBE3E..$1BBE48):
 #   AD 7A 03  LDA $037A
 #   29 FF 00  AND #$00FF
@@ -173,6 +174,8 @@ def _run_contract_routine(
     semantic_enabled: bool = False,
     native_tables: dict[str, int] | None = None,
     west_table: bytes | None = None,
+    wayward_table: bytes | None = None,
+    subroutines: dict[str, list[str]] | None = None,
 ) -> dict[str, object]:
     """Execute the parsed 65816 routine subset under explicit entry registers/stack."""
     labels = {}
@@ -264,6 +267,10 @@ def _run_contract_routine(
                 raise AssertionError("Native west table fixture required")
             reg_a = west_table[reg_x] | (west_table[reg_x + 1] << 8)
             update_nz16(reg_a)
+        elif op in ("LDA.l WaywardTileTypes, X", "LDA.l WaywardTileTypes|$800000, X"):
+            tbl = vanilla_table if wayward_table is None else wayward_table
+            reg_a = tbl[reg_x] | (tbl[reg_x + 1] << 8)
+            update_nz16(reg_a)
         elif op.startswith("LDA.l !") or op.startswith("LDA.l (!"):
             expression = op.removeprefix("LDA.l ").removesuffix("|$800000")
             if expression.startswith("(") and expression.endswith(")"):
@@ -341,6 +348,29 @@ def _run_contract_routine(
                 "stack": stk,
                 "sp_delta": len(stk) - sp_idx,
             }
+        elif op.startswith("JML "):
+            target = op.split()[1].removesuffix("|$800000")
+            if not subroutines or target not in subroutines:
+                raise AssertionError(f"Unhandled JML target in contract model: {op}")
+            sub_res = _run_contract_routine(
+                subroutines[target],
+                wram,
+                p=packed_p(),
+                a=reg_a,
+                x=reg_x,
+                y=reg_y,
+                stack=stk,
+                sky_table=sky_table,
+                vanilla_table=vanilla_table,
+                native_enabled=native_enabled,
+                semantic_enabled=semantic_enabled,
+                native_tables=native_tables,
+                west_table=west_table,
+                wayward_table=wayward_table,
+                subroutines=subroutines,
+            )
+            sub_res["sp_delta"] = len(sub_res["stack"]) - sp_idx
+            return sub_res
         elif op == "RTL":
             return {
                 "exit": "RTL",
@@ -378,7 +408,7 @@ class SkyTileTypesTest(unittest.TestCase):
                      "SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED": 0},
         )
         by_addr = {hook.address: hook for hook in enabled}
-        self.assertEqual(set(by_addr), set(TABLE_READ_HOOKS) | {DIG_GATE_ADDR})
+        self.assertEqual(set(by_addr), set(TABLE_READ_HOOKS) | {DIG_GATE_ADDR, WAYWARD_BANK68_ADDR})
         dig = by_addr[DIG_GATE_ADDR]
         self.assertEqual(dig.name, "SkyTileType_GuardVoidDig")
         self.assertEqual(dig.kind, "jml")
@@ -397,7 +427,7 @@ class SkyTileTypesTest(unittest.TestCase):
                 "ENABLE_SKY_OVERWORLD_GRAPHICS": 1, "ENABLE_SKY_OVERWORLD_ROUTE": route,
                 "SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED": 1})
             self.assertEqual({h.address for h in attrs},
-                             set(TABLE_READ_HOOKS) | ({DIG_GATE_ADDR} if route else set()))
+                             set(TABLE_READ_HOOKS) | {WAYWARD_BANK68_ADDR} | ({DIG_GATE_ADDR} if route else set()))
 
     def test_guard_void_dig_and_sky_selector_contracts(self):
         _, routines = _extract_macro_and_routines(SOURCE.read_text(encoding="utf-8"))
@@ -492,6 +522,7 @@ class SkyTileTypesTest(unittest.TestCase):
             self.assertEqual((res["x"], res["y"]), (0x0246, 0x0377))
 
         # 5. SkyTileType selector shares exact area range and preserves P/X/Y/stack.
+        wayward_table = bytes(((i * 5 + 3) & 0xFF) for i in range(512)) + b"\x5A"
         for area in range(0x100):
             for indoors in (0, 1):
                 wram = {0x7E001B: indoors, 0x7E008A: area}
@@ -505,8 +536,15 @@ class SkyTileTypesTest(unittest.TestCase):
                     stack=[0x01],
                     sky_table=sky_table,
                     vanilla_table=vanilla_table,
+                    wayward_table=wayward_table,
+                    subroutines=routines,
                 )
-                expected = sky_table if (indoors == 0 and area in SKY_AREAS) else vanilla_table
+                if indoors == 0 and area == 0x23:
+                    expected = wayward_table
+                elif indoors == 0 and area in SKY_AREAS:
+                    expected = sky_table
+                else:
+                    expected = vanilla_table
                 expected_word = expected[0x01FF] | (expected[0x0200] << 8)
                 self.assertEqual(res["exit"], "RTL")
                 self.assertEqual(res["a"], expected_word)
@@ -535,6 +573,7 @@ class SkyTileTypesTest(unittest.TestCase):
                                 p=0x45, a=0x1234, x=index, y=0x0377, stack=[0x01],
                                 sky_table=sky_table, vanilla_table=vanilla_table,
                                 native_enabled=native, west_table=west_table,
+                        subroutines=routines,
                                 native_tables={
                                     "!LYRA_CURRENT_TABLE_parent+$008C": 0xA500 | parent,
                                     "!LYRA_CURRENT_TABLE_area_size+$008C": 0x5A00 | size,
@@ -568,6 +607,7 @@ class SkyTileTypesTest(unittest.TestCase):
                         p=0x45, a=0x1234, x=index, y=0x0377, stack=[0x01],
                         sky_table=sky_table, vanilla_table=vanilla_table,
                         native_enabled=True, west_table=west_table,
+                        subroutines=routines,
                         native_tables={
                             "!LYRA_CURRENT_TABLE_parent+$008C": 0x008C,
                             "!LYRA_CURRENT_TABLE_area_size+$008C": 0x0000,
@@ -609,6 +649,9 @@ class SkyTileTypesTest(unittest.TestCase):
         self.assertLessEqual(
             (labels["SkyTileTypes"] & 0xFFFF) + 0x0201, 0x10000
         )
+        self.assertLessEqual(
+            (labels["WaywardTileTypes"] & 0xFFFF) + 0x0201, 0x10000
+        )
 
         # Verify compiled 11-byte JML + 7x NOP span at $1BBE3E and 4x JSL spans.
         expected_dig_hook = b"\x5C" + (guard_target | 0x800000).to_bytes(3, "little") + (b"\xEA" * 7)
@@ -616,7 +659,11 @@ class SkyTileTypesTest(unittest.TestCase):
         self.assertEqual(image[dig_pc:dig_pc + 11], expected_dig_hook)
 
         expected_jsl = b"\x22" + (sky_target | 0x800000).to_bytes(3, "little")
-        permitted = [(dig_pc, dig_pc + 11), (snes_to_pc(0x348000), snes_to_pc(module_end))]
+        permitted = [
+            (dig_pc, dig_pc + 11),
+            (snes_to_pc(0x348000), snes_to_pc(module_end)),
+            (snes_to_pc(labels["WaywardTileTypes_Bank68Start"]), snes_to_pc(labels["WaywardTileTypes_Bank68End"])),
+        ]
         for addr in TABLE_READ_HOOKS:
             pc = snes_to_pc(addr)
             self.assertEqual(image[pc:pc + 4], expected_jsl)

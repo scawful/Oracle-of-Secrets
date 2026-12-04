@@ -19,7 +19,7 @@ org $0DA319 ; @hook module=Sprites name=TailGalleryJumpOrder kind=jml target=Tai
 assert pc() == $0DA31D
 endif
 
-org $67D000
+org $FFF060 ; @manifest-org-bank=$FF
 TailGallery:
   LDA.b $1B : BEQ .vanilla
   REP #$20 : LDA.b $A0 : CMP.w #$005E : SEP #$20 : BEQ .gallery
@@ -329,5 +329,5 @@ TailGallery_JumpOrder:
   PLB : RTL                           ; finish LinkOAM_Main
 .draw_pose
   PHB : JML $0DA361                   ; native PLB/RTL returns to .jump with DBR=$0D
-assert pc() <= $67E000
+assert pc() <= $FFFFFF
 pullpc

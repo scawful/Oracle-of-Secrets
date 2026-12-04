@@ -64,6 +64,9 @@ Overworld_GetTileTypeAtLocation_Fast:
   LDA.l !OOST_WORLD0_MAP16_FAST, X
 .got_lower_word
   STA.b $06 : AND.w #$01FF : TAX
+  if !ENABLE_SKY_OVERWORLD_ROUTE == 1 || !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
+    LDA.l $7E008A : AND.w #$00FF : CMP.w #$0023 : BEQ .maybe_wayward
+  endif
   CPX.w #$0153 : BEQ .maybe_swamp_bog
 .fast_vanilla_tt
   LDA.l $8E9459, X
@@ -76,6 +79,12 @@ Overworld_GetTileTypeAtLocation_Fast:
   PLX : AND.b #$FF
 .exit
   RTL
+  if !ENABLE_SKY_OVERWORLD_ROUTE == 1 || !SPECIAL_OVERWORLD_SOURCE_ATTRIBUTES_ENABLED == 1
+.maybe_wayward
+  LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla_tt
+  LDA.l Oracle_WaywardTileTypes|$800000, X
+  BRA .have_tt
+  endif
 .maybe_swamp_bog
   LDA.l $7E001B : AND.w #$00FF : BNE .fast_vanilla_tt
   LDA.l $7E008A : AND.w #$00FE : CMP.w #$002E : BNE .fast_vanilla_tt

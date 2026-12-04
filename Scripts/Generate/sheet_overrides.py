@@ -36,6 +36,12 @@ GLOBAL_START, GLOBAL_CAPACITY = 0x478000, 0x8000
 GLOBAL_OVERFLOW_START, GLOBAL_OVERFLOW_CAPACITY = 0x448000, 0x6000
 # The menu icon generator owns $43:8000-$43:9FFF directly below this range.
 MENU_BANK_SPILL_START, MENU_BANK_SPILL_CAPACITY = 0x43A000, 0x4000
+# Audited zero-preimage overflow gaps in Banks $69/$6A ($69B000..BFFF, $6AB400..BFFF, $6AC400..CFFF).
+EXTRA_SPILL_SLOTS = (
+    (0x69B000, 0x1000),
+    (0x6AB400, 0x0C00),
+    (0x6AC400, 0x0C00),
+)
 D4_FRAME_START = 0x47C000
 D4_FRAME_END = 0x47D000
 # Relocated global pointer arrays (Core/gfx_sheet_table.asm); the base ROM table is only read.
@@ -154,6 +160,9 @@ def validate_reservation(root, rom):
     spill_begin = pc(MENU_BANK_SPILL_START)
     spill_end = spill_begin + MENU_BANK_SPILL_CAPACITY
     require(not any(rom[spill_begin:spill_end]), 'source sheet overflow bank $43 slot is occupied in the editable base')
+    for sp_start, sp_cap in EXTRA_SPILL_SLOTS:
+        sp_pc = pc(sp_start)
+        require(not any(rom[sp_pc:sp_pc + sp_cap]), f'extra sheet spill slot ${sp_start:06X} is occupied in the editable base')
     world = root/'Overworld/world_map'
     require(sum((world/name).stat().st_size for name in ('LwMapTileset.bin', 'LwMapGfx.bin')) <= 0x5000, 'Light World map overlaps the source sheet allocation')
     # The map starts at $408000. Other reachable bank-40 writers need an
@@ -183,6 +192,8 @@ def validate_reservation(root, rom):
                     ),
                     'another reachable source owns bank $44 overflow slot: '+str(source),
                 )
+                for sp_start, sp_cap in EXTRA_SPILL_SLOTS:
+                    require(not (sp_start <= address < sp_start + sp_cap), f'another reachable source owns extra sheet spill ${sp_start:06X}: '+str(source))
     # Check consumed stream extents, not just pointer starts, including aliases.
     for global_id in range(N):
         address = ptr(rom, global_id)
@@ -197,6 +208,9 @@ def validate_reservation(root, rom):
         require(not (begin < global_end and global_begin < begin+used), 'base graphics stream overlaps new global sheet bank $47')
         require(not (begin < ovf_end and ovf_begin < begin+used), 'base graphics stream overlaps new global sheet overflow bank $44 slot')
         require(not (begin < spill_end and spill_begin < begin+used), 'base graphics stream overlaps source sheet overflow bank $43 slot')
+        for sp_start, sp_cap in EXTRA_SPILL_SLOTS:
+            sp_pc = pc(sp_start)
+            require(not (begin < sp_pc + sp_cap and sp_pc < begin + used), f'base graphics stream overlaps extra spill ${sp_start:06X}')
 
 
 def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
@@ -212,6 +226,7 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
     # ends preserves legacy addresses, including specs with interleaved rows.
     tail_free_end = START + CAPACITY
     spill_cursor = MENU_BANK_SPILL_START
+    extra_cursors = [sp_start for sp_start, _ in EXTRA_SPILL_SLOTS]
     # Flagged streams pack last so flag-off addresses never move.
     for entry in sorted(spec['sheets'], key=lambda e: 'flag' in e):
         new_global = 'global_sheet' in entry
@@ -248,11 +263,18 @@ def build(spec_path, base_rom, root=None, *, rom_role="editable_base"):
                 if tail_free_end - len(stream) >= cursor[False]:
                     tail_free_end -= len(stream)
                     address = tail_free_end
-                else:
+                elif spill_cursor + len(stream) <= MENU_BANK_SPILL_START + MENU_BANK_SPILL_CAPACITY:
                     address = spill_cursor
                     spill_cursor += len(stream)
-                    require(spill_cursor <= MENU_BANK_SPILL_START + MENU_BANK_SPILL_CAPACITY,
-                            'source sheet banks $47/$44, shared $40 tail and $43 spill are full')
+                else:
+                    placed = False
+                    for idx, (sp_start, sp_cap) in enumerate(EXTRA_SPILL_SLOTS):
+                        if extra_cursors[idx] + len(stream) <= sp_start + sp_cap:
+                            address = extra_cursors[idx]
+                            extra_cursors[idx] += len(stream)
+                            placed = True
+                            break
+                    require(placed, 'source sheet banks $47/$44, shared $40 tail, $43 spill and $69/$6A spill are full')
             else:
                 cursor[True] = address + len(stream)
         else:
@@ -311,25 +333,39 @@ def asm_text(items):
     lines.append('assert pc() <= $410000 || pc() == $418000, "Source sprite sheets crossed bank $40"')
     # Nothing is written to bank $47/$44 until a new global exists, so ordinary
     # builds keep their size.
-    def bank_guard(snes_addr):
+    def region_key(snes_addr):
+        for idx, (sp_start, sp_cap) in enumerate(EXTRA_SPILL_SLOTS):
+            if sp_start <= snes_addr < sp_start + sp_cap:
+                return ('extra', idx, sp_start + sp_cap)
         bank = snes_addr >> 16
         if bank == MENU_BANK_SPILL_START >> 16:
-            return f'assert pc() <= ${MENU_BANK_SPILL_START + MENU_BANK_SPILL_CAPACITY:06X}, "New global sheets crossed bank $43 overflow slot"'
+            return ('menu', bank, MENU_BANK_SPILL_START + MENU_BANK_SPILL_CAPACITY)
         if bank == (GLOBAL_OVERFLOW_START >> 16):
-            limit = GLOBAL_OVERFLOW_START + GLOBAL_OVERFLOW_CAPACITY
+            return ('ovf', bank, GLOBAL_OVERFLOW_START + GLOBAL_OVERFLOW_CAPACITY)
+        return ('bank', bank, (bank + 1) << 16)
+
+    def bank_guard(snes_addr):
+        kind, param, limit = region_key(snes_addr)
+        bank = snes_addr >> 16
+        if kind == 'extra':
             return f'assert pc() <= ${limit:06X}, "New global sheets crossed bank ${bank:02X} overflow slot"'
-        hi = (bank + 1) << 16
-        return f'assert pc() <= ${hi:06X} || pc() == ${hi | 0x8000:06X}, "New global sheets crossed bank ${bank:02X}"'
+        if kind == 'menu':
+            return f'assert pc() <= ${limit:06X}, "New global sheets crossed bank $43 overflow slot"'
+        if kind == 'ovf':
+            return f'assert pc() <= ${limit:06X}, "New global sheets crossed bank ${bank:02X} overflow slot"'
+        return f'assert pc() <= ${limit:06X} || pc() == ${limit | 0x8000:06X}, "New global sheets crossed bank ${bank:02X}"'
 
     if new:
         lines.append(f'org ${new[0]["snes"]:06X}')
         address = new[0]['snes']
-        cur_bank = address >> 16
+        cur_region = region_key(address)
+        cur_anchor = address
         for item in new:
-            item_bank = item['snes'] >> 16
-            if item_bank != cur_bank:
-                lines.append(bank_guard(cur_bank << 16))
-                cur_bank = item_bank
+            item_region = region_key(item['snes'])
+            if item_region != cur_region:
+                lines.append(bank_guard(cur_anchor))
+                cur_region = item_region
+                cur_anchor = item['snes']
                 lines.append(f'org ${item["snes"]:06X}')
                 address = item['snes']
             elif item['snes'] != address:
@@ -338,7 +374,7 @@ def asm_text(items):
             dis = item_disambiguate(item)
             lines.append(f'{global_label(item, disambiguate_worlds=dis)}: incbin "sheets/{stream_name(item, disambiguate_worlds=dis)}.bin"')
             address = item['snes']+len(item['stream'])
-        lines.append(bank_guard(cur_bank << 16))
+        lines.append(bank_guard(cur_anchor))
     for item in flagged:
         dis = item_disambiguate(item)
         lines += [f'if !{item["flag"]}',
@@ -475,6 +511,7 @@ def source_metadata(root, *, rom_role="build_output", spec_path=SPEC,
                 global_region=dict(start='0x478000', end='0x480000', end_exclusive=True, pc_start='0x238000', pc_end='0x240000', size=GLOBAL_CAPACITY, global_sheet_ids='0xDF-0xFE'),
                 global_overflow_region=dict(start='0x448000', end='0x44E000', end_exclusive=True, pc_start='0x220000', pc_end='0x226000', size=GLOBAL_OVERFLOW_CAPACITY, global_sheet_ids='0xDF-0xFE'),
                 global_spill_region=dict(start='0x43A000', end='0x43E000', end_exclusive=True, pc_start='0x21A000', pc_end='0x21E000', size=MENU_BANK_SPILL_CAPACITY, global_sheet_ids='0xDF-0xFE'),
+                extra_spill_regions=[dict(start=f'0x{s:06X}', end=f'0x{s+c:06X}', end_exclusive=True, pc_start=f'0x{pc(s):06X}', pc_end=f'0x{pc(s)+c:06X}', size=c, global_sheet_ids='0xDF-0xFE') for s, c in EXTRA_SPILL_SLOTS],
                 window_region=dict(bank='0x5D', start='0x5DFC00', end='0x5DFD80', end_exclusive=True, pc_start='0x2EFC00', pc_end='0x2EFD80', size=WORLD_COUNT*WINDOW_COUNT*3),
                 generated_include=(Path(output)/'sheet_overrides.asm').as_posix())
 

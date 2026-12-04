@@ -705,6 +705,69 @@
       "source": "loom_beach/gEE_links_house.txt",
       "decoded_sha256": "a862255521364b1686782ca8acc08842d3260b0903f34bf1d35c2397bab56a98",
       "why": "Loom Beach ($33/$34/$3B/$3C) Slot 3 Minish Cap Link's House cottage art (exported verbatim from live yaze ROM $C6D000; World 0 only so W2 Sky and W3 Spire $EE stay isolated)."
+    },
+    {
+      "global_sheet": "0xFB",
+      "worlds": [
+        0
+      ],
+      "source": "wayward_village/gFB_slot0.txt",
+      "decoded_sha256": "bab05a3c565068ab2346c2b08f151cb9087cdd1e98c07ff47805562a17ce5dd0",
+      "why": "Wayward Village ($23/$24/$2B/$2C) Slot 0 HIGH MC bright 7H/slate extension + preserved exterior tiles."
+    },
+    {
+      "global_sheet": "0xF8",
+      "worlds": [
+        0
+      ],
+      "source": "wayward_village/gF8_slot1.txt",
+      "decoded_sha256": "5a7706bb5e5cb45f6a9b18b7becbd750841b7f6d6fe67fb1cdd2abdaad222388",
+      "why": "Wayward Village ($23/$24/$2B/$2C) Slot 1 LOW reserve extension + preserved exterior tiles."
+    },
+    {
+      "global_sheet": "0xF7",
+      "worlds": [
+        0
+      ],
+      "source": "wayward_village/gF7_slot2.txt",
+      "decoded_sha256": "5689f9c3cf3dbd52a843e987d8945446a0a58a6821819882f0149b0dfc7326ad",
+      "why": "Wayward Village ($23/$24/$2B/$2C) Slot 2 LOW MC red clay/cream stone/timber + bar sign + preserved exterior tiles."
+    },
+    {
+      "global_sheet": "0xF3",
+      "worlds": [
+        0
+      ],
+      "source": "wayward_village/gF3_slot3.txt",
+      "decoded_sha256": "b38fc0db8acdce23ed14f2f26bf2d70a178f93126c01d9132a51566bcb1844b3",
+      "why": "Wayward Village ($23/$24/$2B/$2C) Slot 3 HIGH locked R20 warm oak doors ($E8-$EA/$F8-$FA/$FE-$FF) + MC library/slate + preserved exterior tiles."
+    },
+    {
+      "global_sheet": "0xF0",
+      "worlds": [
+        0
+      ],
+      "source": "wayward_village/gF0_slot4.txt",
+      "decoded_sha256": "8530cf20f735a3a1959010cb3bbf27ee0c7a7d347e949b013b8a9047305394cf",
+      "why": "Wayward Village ($23/$24/$2B/$2C) Slot 4 HIGH MC library, unified bar & Mayor purple turret + preserved exterior tiles."
+    },
+    {
+      "global_sheet": "0xF1",
+      "worlds": [
+        0
+      ],
+      "source": "wayward_village/gF1_slot5.txt",
+      "decoded_sha256": "3f5f9fd66636dcc0da56e6ff18984a4d89f6b2fa1e5f458c33ce1f9ca61813eb",
+      "why": "Wayward Village ($23/$24/$2B/$2C) Slot 5 HIGH Mayor purple extension + preserved exterior tiles."
+    },
+    {
+      "global_sheet": "0xF5",
+      "worlds": [
+        0
+      ],
+      "source": "wayward_village/gF5_slot6.txt",
+      "decoded_sha256": "5fdbdcaa3b57aa923ae3609145a2fa8af29612147f2ef835d82793968cce1385",
+      "why": "Wayward Village ($23/$24/$2B/$2C) Slot 6 LOW MC red clay/cream stone/timber + reveal safety + preserved exterior tiles."
     }
   ]
 }

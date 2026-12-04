@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -155,10 +156,19 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
     map32_table = ctp.decode_map32_table(rom)
     tile16_table = sic.decode_tile16_table(rom)
     ow_tile_types = list(rom[sic.PC_TILETYPE:sic.PC_TILETYPE + 0x200])
+    wayward_inc = ROOT / "Overworld" / "Generated" / "wayward_tile_types.inc"
+    wayward_tile_types: list[int] | None = None
+    if wayward_inc.is_file():
+        no_comments = "\n".join(
+            line.split(";", 1)[0] for line in wayward_inc.read_text(encoding="utf-8").splitlines()
+        )
+        wvals = [int(hx, 16) for hx in re.findall(r"\$([0-9A-Fa-f]{2})", no_comments)]
+        if len(wvals) == 0x200:
+            wayward_tile_types = wvals
     sem_covered = _read_record413_semantic_tiles(rom)
 
     # Decode standard baseline slot-6 sheets ($3E LW, $45 DW) and any custom sheets ($DF-$FE)
-    # actually referenced by maps.
+    # actually referenced by maps, preferring per-world OOSG v1 pointers when present.
     map_sheets: dict[int, tuple[int, list[int]]] = {}
     referenced_custom: set[int] = set()
     for m in range(capacity):
@@ -170,6 +180,18 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
 
     decode_set = set(referenced_custom) | {0x3E, 0x45}
     sheet_chars = sic.decode_sheet_chars(rom, decode_set)
+    oosg_sheet_chars: dict[tuple[int, int], list[tuple[int, ...]]] = {}
+    if len(rom) >= 0x120000:
+        import gfx_ledger  # noqa: E402
+        try:
+            oosg_ptrs = gfx_ledger.read_oosg_window_ptrs(rom)
+        except ValueError:
+            oosg_ptrs = {}
+        for world_idx, wmap in oosg_ptrs.items():
+            for sh_id, pc in wmap.items():
+                if sh_id in CUSTOM_SHEET_RANGE and sh_id in referenced_custom and 0 <= pc < len(rom):
+                    raw, _ = sic.lz2_decompress(rom, pc)
+                    oosg_sheet_chars[(world_idx, sh_id)] = sic.decode_chars(raw, 3)
 
     # Pre-group overlay Tile16s per map
     overlay_by_map: dict[int, set[int]] = {}
@@ -215,12 +237,13 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
                     parent_scenery_chars.setdefault((parent, slot, local), set()).add(tid)
 
                 # Check B: Slot-6 interactive OverworldTileTypes bleed on custom sheets
+                eff_tt = wayward_tile_types[ch] if (parent == 0x23 and wayward_tile_types is not None) else ow_tile_types[ch]
                 if (
                     slot == 6
                     and sh in CUSTOM_SHEET_RANGE
                     and not is_legit_inter
                     and not is_sem_overridden
-                    and ow_tile_types[ch] in INTERACTIVE_TILE_TYPES
+                    and eff_tt in INTERACTIVE_TILE_TYPES
                 ):
                     key = (parent, sh, tid, ch)
                     if key not in seen_bleed_keys:
@@ -234,7 +257,7 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
                             "placements": cnt,
                             "vram_char": f"0x{ch:03X}",
                             "local_char": f"0x{local:02X}",
-                            "tile_type": f"0x{ow_tile_types[ch]:02X}",
+                            "tile_type": f"0x{eff_tt:02X}",
                         })
 
     # Pass 2: Check A — Transitive reveal-char corruption on custom sheets
@@ -257,7 +280,8 @@ def scan_sheet_reveal_safety(rom: bytes) -> dict[str, Any]:
                     sh = sheets[slot]
                     if sh not in CUSTOM_SHEET_RANGE:
                         continue
-                    px = sheet_chars.get(sh, [None] * 64)[local]
+                    chars_for_sh = oosg_sheet_chars.get((m >> 6, sh)) or sheet_chars.get(sh)
+                    px = chars_for_sh[local] if (chars_for_sh and local < len(chars_for_sh)) else None
                     is_blank = px is not None and not any(px)
                     base_px = (
                         sheet_chars.get(baseline_slot6, [None] * 64)[local]
