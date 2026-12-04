@@ -511,7 +511,9 @@ def source_metadata(root, *, rom_role="build_output", spec_path=SPEC,
                 global_region=dict(start='0x478000', end='0x480000', end_exclusive=True, pc_start='0x238000', pc_end='0x240000', size=GLOBAL_CAPACITY, global_sheet_ids='0xDF-0xFE'),
                 global_overflow_region=dict(start='0x448000', end='0x44E000', end_exclusive=True, pc_start='0x220000', pc_end='0x226000', size=GLOBAL_OVERFLOW_CAPACITY, global_sheet_ids='0xDF-0xFE'),
                 global_spill_region=dict(start='0x43A000', end='0x43E000', end_exclusive=True, pc_start='0x21A000', pc_end='0x21E000', size=MENU_BANK_SPILL_CAPACITY, global_sheet_ids='0xDF-0xFE'),
-                extra_spill_regions=[dict(start=f'0x{s:06X}', end=f'0x{s+c:06X}', end_exclusive=True, pc_start=f'0x{pc(s):06X}', pc_end=f'0x{pc(s)+c:06X}', size=c, global_sheet_ids='0xDF-0xFE') for s, c in EXTRA_SPILL_SLOTS],
+                # EXTRA_SPILL_SLOTS stay out of this section: yaze's strict
+                # source_sprite_sheets reader rejects unknown keys, and the
+                # slots are already declared through owned_banks (ASM orgs).
                 window_region=dict(bank='0x5D', start='0x5DFC00', end='0x5DFD80', end_exclusive=True, pc_start='0x2EFC00', pc_end='0x2EFD80', size=WORLD_COUNT*WINDOW_COUNT*3),
                 generated_include=(Path(output)/'sheet_overrides.asm').as_posix())
 
