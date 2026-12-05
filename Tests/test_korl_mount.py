@@ -160,6 +160,7 @@ HorseCharge_Tick_Long = ${STUB_FRAME_END_SCAN:06X}
 !KORL_MOUNT_DEFINED = 1
 
 InCutScene = $7EF303
+Slingshot_VramTier = $7F5F2A ; Core/symbols.asm
 SideQuestProg2 = $7EF3D8
 LoadDayNightPaletteEffect = ${STUB_LOAD_DAYNIGHT:06X}
 Palette_ArmorAndGloves = ${STUB_PAL_ARMOR:06X}
