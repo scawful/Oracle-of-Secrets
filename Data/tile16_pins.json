@@ -2,7 +2,7 @@
  "schema_version": 2,
  "about": "Unified engine-referenced Tile16 pins (overlay streams, active ASM DrawMap16/table/doorway callers, Bank $1B interactive tiles, Bank $02 Map32UpdateTiles reveals, and custom reveal overrides). Protected build input; rebase only after an approved ASM/pin re-home.",
  "category_counts": {
-  "asm_draw_persist": 162,
+  "asm_draw_persist": 163,
   "bank1b_interactive": 55,
   "overlay_stream": 244,
   "bank02_map32_update": 65,
@@ -1730,6 +1730,16 @@
    "users": [
     "Data/overworld/kalyxo_boat_placements.asm:Boat_OpenTiles",
     "Data/overworld/kalyxo_boat_placements.asm:read_3D8000"
+   ]
+  },
+  "85F": {
+   "def": "af0c6e4c6e4caf0c",
+   "categories": [
+    "asm_draw_persist"
+   ],
+   "policy": "block",
+   "users": [
+    "Overworld/garo_valley_gate.asm:GaroValleyGate_FrameTick"
    ]
   },
   "87B": {
