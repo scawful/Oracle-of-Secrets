@@ -104,7 +104,7 @@
     {
       "global_sheet": "0xE8",
       "source": "redrock_crenel/gE8_slot1_w2.txt",
-      "decoded_sha256": "e5d6e5c7bc97d1b8bfd5ead3bea7dca1fb62f3b06f4ad6b5721b98b258693c61",
+      "decoded_sha256": "2fa022ff9886a1477367868e623e301879b366cfb74fc87c08dc70b7c92bad36",
       "worlds": [
         2
       ],
@@ -113,7 +113,7 @@
     {
       "global_sheet": "0xE9",
       "source": "redrock_crenel/gE9_slot6_w2.txt",
-      "decoded_sha256": "ce9b570782b13ae0efb422149bced719d22032f1eb03a4fec45f7a96e30fd197",
+      "decoded_sha256": "717c310ded4bc6bacc76ebf9ef41c3eb7e6a5325309bc60c81ab0fd436df1d64",
       "worlds": [
         2
       ],
@@ -609,7 +609,7 @@
     {
       "global_sheet": "0xFC",
       "source": "redrock_crenel/gFC_slot1.txt",
-      "decoded_sha256": "e5d6e5c7bc97d1b8bfd5ead3bea7dca1fb62f3b06f4ad6b5721b98b258693c61",
+      "decoded_sha256": "2fa022ff9886a1477367868e623e301879b366cfb74fc87c08dc70b7c92bad36",
       "why": "Red Rock Desert ($36-$3F, world 0) own static slot-1 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3B at the same indices. Goron Coast W2 uses the same art as $E8.",
       "worlds": [
         0
@@ -672,7 +672,7 @@
     {
       "global_sheet": "0xF2",
       "source": "redrock_crenel/gF2_slot0.txt",
-      "decoded_sha256": "a4a2eb6a1a1c5ba4886603c05d5a32925392c93d2c2b2a73ece3b901a5cef8d9",
+      "decoded_sha256": "27f932a21bc288c9fbcafdf05bacbe02aefe64718cdef4e30131ce9cbfec18d5",
       "why": "Red Rock Desert ($36-$3F, world 0) + Goron Coast ($B0-$B9, world 2) own static slot-0 sheet: Mt Crenel kit (main-row tiles, true-lock solve) + 16 D6 door-overlay tiles copied from $3A at the same indices. W2 $F2 is Goron Coast only: Sky $87 slot 1 reads $F5 (same pixels on all 32 chars $87 draws).",
       "worlds": [
         0,
