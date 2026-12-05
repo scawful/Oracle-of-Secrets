@@ -25,6 +25,15 @@ cell), so most dungeon checkpoints cannot be resume points; those stretches stay
 long segments. ``--full`` replays the whole tape uninterrupted (and is the mode
 that writes lag baselines).
 
+Tape v2 (``--format v2``; routes with ``"format": "v2"``): the tape is a
+``Scripts/QA/route_tape.py`` document (one input per game frame, state-keyed
+rows, transitions run to completion) that starts from the route battery booted
+by state with the seed and frame counter zeroed. Checkpoint ``frame`` values
+count tape rows. v2 routes need an ``!ENABLE_RNG_PIN`` build; they are skipped
+unless ``--format v2`` or ``all`` is given, and they have no lag baseline (the
+report lists hardware/lag frames, transition length drift, RNG anchors and the
+first out-of-tolerance row as info).
+
 Lag: every emulated frame is attributed to a location key (``room:$XXX``,
 ``area:$XX`` or ``boot``) and counted as lag when the game-frame counter $1A did
 not advance (the same delta math as ``cpu_profiler.CpuProfiler.record_sample``).
@@ -69,6 +78,7 @@ from cpu_profiler import CpuProfiler, _percentile  # noqa: E402
 
 DEFAULT_REGISTRY = REPO_ROOT / "Tests" / "baselines" / "route_gate" / "routes.json"
 REGISTRY_SCHEMA = "oos.route-gate.v1"
+TAPE_FORMATS = ("v1", "v2")
 BASELINE_SCHEMA = "oos.route-gate.lag.v1"
 DEFAULT_TOLERANCE = 120          # checkpoint frame window half-width
 DEFAULT_LAG_PCT = 0.25
@@ -259,6 +269,9 @@ class Route:
     evidence: str = ""
     slot: int = 1
     resume_points: list["ResumePoint"] = field(default_factory=list)
+    format: str = "v1"
+    tolerance_px: int | None = None
+    rng_anchor: bool = True
 
 
 @dataclass
@@ -297,6 +310,13 @@ def parse_route(raw: dict[str, Any], defaults: dict[str, Any]) -> Route:
     where = f"route {rid}"
     tape = _require(raw, "tape", where)
     seed = _require(raw, "seed_sram", where)
+    fmt = raw.get("format", "v1")
+    if fmt not in TAPE_FORMATS:
+        raise RegistryError(f"{where}: format must be one of {TAPE_FORMATS}")
+    if fmt == "v2":
+        if raw.get("resume_points"):
+            raise RegistryError(f"{where}: v2 routes start from a booted battery; resume_points are v1 only")
+        tape = dict(tape, key="steps", frames=_require(tape, "rows", f"{where}.tape"))
     order = tape.get("order", "button_frames")
     if order not in ("button_frames", "frames_button"):
         raise RegistryError(f"{where}: tape.order must be button_frames or frames_button")
@@ -337,6 +357,8 @@ def parse_route(raw: dict[str, Any], defaults: dict[str, Any]) -> Route:
         evidence=raw.get("evidence", ""),
         slot=parse_int(raw.get("slot", final.get("slot", 1))),
         resume_points=parse_resume_points(raw.get("resume_points", []), frames, where),
+        format=fmt, tolerance_px=parse_int(tape["tolerance_px"]) if "tolerance_px" in tape else None,
+        rng_anchor=bool(tape.get("rng_anchor", True)),
     )
 
 
@@ -887,6 +909,79 @@ def replay_segment(route: Route, seg: Segment, rom_bytes: bytes, *, artifacts: P
     return out
 
 
+def replay_v2(route: Route, rom_bytes: bytes, *, artifacts: Path | None = None, trace: bool = False,
+              guard_env: dict[str, str] | None = None) -> dict[str, Any]:
+    """--format v2: boot the route battery by state, anchor seed/frame counter, play game-frame rows.
+
+    Checkpoint ``frame`` values are row counts (rows played so far). Key drift is
+    reported as info (``v2.first_divergence``); pass/fail stays semantic."""
+    import lakesnes_gauntlet as lg
+    import route_tape as rtp
+
+    t0 = time.monotonic()
+    out: dict[str, Any] = dict(route=route.id, rom_sha256=_sha(rom_bytes), frames=route.frames, format="v2")
+    doc = rtp.load_doc(route.tape_path, route.tape_sha256)
+    if len(doc["steps"]) != route.frames:
+        raise RouteRefused(f"tape {route.tape_path} has {len(doc['steps'])} rows, registry says {route.frames}")
+    seed = _read_seed(route.seed_path, route.seed_sha256, "seed")
+    out["seed_sha256"] = _sha(seed)
+    rt = _open_runtime(lg, rom_bytes, guard_env)
+    tracker = CheckpointTracker(route.checkpoints)
+    events: list[dict[str, Any]] = []
+    trace_rows: list[dict[str, Any]] = []
+    try:
+        rtp.boot_start(rt, seed, route.slot)
+        emu = rtp.LakeSnesEmu(rt)
+        rtp.start_anchor(emu)
+        engine = rtp.Engine(emu)
+
+        def read(name: str) -> int:
+            addr, width = FIELDS[name]
+            return emu.r8(addr) if width == 1 else emu.r16(addr)
+
+        last = [None]
+
+        def on_row(step: int) -> None:
+            module = emu.r8(0x7E0010)
+            if module == GAME_OVER_MODULE and not any(e["event"] == "game_over" for e in events):
+                events.append(dict(frame=step, event="game_over", key=engine.key().as_list()))
+            if trace:
+                k = engine.key()
+                loc = (k.indoors, k.loc)
+                if loc != last[0]:
+                    trace_rows.append(dict(frame=step, **{n: read(n) for n in TRACE_FIELDS}))
+                    last[0] = loc
+            if tracker.window_open(step):
+                before = {r["name"] for r in tracker.results}
+                tracker.observe(step, read)
+                for r in tracker.results:
+                    if r["name"] not in before and r["status"] == "fail" and artifacts is not None:
+                        artifacts.mkdir(parents=True, exist_ok=True)
+                        rt.save_screenshot(artifacts / f"{route.id}_{r['name']}_fail.png", scale=1)
+
+        tol = route.tolerance_px if route.tolerance_px is not None else int(doc.get("tolerance_px", rtp.DEFAULT_TOL_PX))
+        summary = rtp.replay_steps(engine, doc["steps"], tol=tol, rng_anchor=route.rng_anchor, on_row=on_row)
+        if summary["status"] != "complete":
+            events.append(dict(frame=summary["rows_played"], event="stalled", error=summary["error"]))
+        rt.frames_run += engine.hw_frames
+        out["checkpoints"] = tracker.finish(summary["rows_played"], read)
+        out["end_state"] = {n: read(n) for n in TRACE_FIELDS}
+        sram = rt.read_sram()
+        if artifacts is not None:
+            artifacts.mkdir(parents=True, exist_ok=True)
+            rt.save_screenshot(artifacts / f"{route.id}_end.png", scale=1)
+            (artifacts / f"{route.id}_end.srm").write_bytes(sram)
+    finally:
+        rt.close()
+    _finish_save_checks(out, lg, rom_bytes, sram, route, guard_env)
+    out["events"] = events
+    out["v2"] = summary
+    if trace:
+        out["trace"] = trace_rows
+    out["wall_seconds"] = round(time.monotonic() - t0, 1)
+    return out
+
+
 def _verify_resume(route: Route, registry: dict[str, Any], rom_bytes: bytes,
                    guard_env: dict[str, str] | None) -> dict[str, Any]:
     """Replay from a candidate resume point to the next checkpoint (or tape end) on the
@@ -1098,11 +1193,15 @@ def evaluate(route: Route, raw: dict[str, Any], baseline: dict[str, Any] | None,
                   expected_runtime_s=route.expected_runtime_s, checkpoints=raw["checkpoints"],
                   final=raw.get("final"), reopen=raw.get("reopen"), events=raw["events"],
                   info=dict(sram_sha256=raw["sram_sha256"], sram_hash_match=raw["sram_hash_match"],
-                            end_state=raw["end_state"], total_lag=raw["lag_record"]["total_lag"],
-                            max_lag_streak=raw["lag_record"]["max_streak"]))
+                            end_state=raw["end_state"]))
+    if raw.get("lag_record"):
+        result["info"].update(total_lag=raw["lag_record"]["total_lag"], max_lag_streak=raw["lag_record"]["max_streak"])
+    if raw.get("v2"):
+        result["mode"] = "v2"
+        result["v2"] = raw["v2"]
     if "trace" in raw:
         result["trace"] = raw["trace"]
-    if baseline is not None and baseline.get("schema") == BASELINE_SCHEMA:
+    if baseline is not None and baseline.get("schema") == BASELINE_SCHEMA and raw.get("lag_record"):
         lag = compare_lag(baseline, raw["lag_record"], pct=pct, abs_frames=abs_frames)
         lag["baseline_rom_sha256"] = baseline.get("rom_sha256")
         result["lag"] = lag
@@ -1193,6 +1292,10 @@ def _worker(args: tuple) -> dict[str, Any]:
     t0 = time.monotonic()
     try:
         rom_bytes, guard_env = _load_rom(route, rom_path, use_earned)
+        if route.format == "v2":
+            raw = replay_v2(route, rom_bytes, artifacts=artifacts, trace=trace, guard_env=guard_env)
+            return evaluate(route, raw, None, pct=pct, abs_frames=abs_frames, update=False,
+                            baseline_dir=baseline_dir)
         if seg_index is None:
             raw = replay_route(route, rom_bytes, artifacts=artifacts, trace=trace, guard_env=guard_env)
             baseline = None if update else _load_baseline(baseline_dir, route)
@@ -1201,7 +1304,7 @@ def _worker(args: tuple) -> dict[str, Any]:
         seg = plan_segments(route)[seg_index]
         raw = replay_segment(route, seg, rom_bytes, artifacts=artifacts, trace=trace, guard_env=guard_env)
         return evaluate_segment(route, raw, _load_baseline(baseline_dir, route), pct=pct, abs_frames=abs_frames)
-    except (RouteRefused, FileNotFoundError, KeyError) as error:
+    except (RouteRefused, FileNotFoundError, KeyError, ValueError) as error:
         status, reason = "refused", str(error)
     except Exception as error:  # noqa: BLE001 - report emulator/driver failures per route
         status, reason = "error", f"{type(error).__name__}: {error}"
@@ -1247,6 +1350,14 @@ def _format_body(lines: list[str], r: dict[str, Any], indent: str) -> None:
     if info:
         extra = f" total_lag={info['total_lag']} max_streak={info['max_lag_streak']}" if "total_lag" in info else ""
         lines.append(f"{indent}info: sram={info['sram_sha256'][:8]} hash_match={info['sram_hash_match']}{extra}")
+    v2 = r.get("v2")
+    if v2:
+        fd = v2["first_divergence"]
+        lines.append(f"{indent}v2: rows {v2['rows_played']}/{v2['rows']} {v2['status']}; key drift rows "
+                     f"{v2['mismatched_rows']}" + (f", first at row {fd['step']} {json.dumps(fd['diff'])}" if fd else "")
+                     + f"; transitions {v2['transitions']['count']} (length delta {v2['transitions']['length_delta']:+d},"
+                     f" max {v2['transitions']['max_abs_delta']}); rng anchors changed "
+                     f"{v2['rng_anchor']['changed']}/{v2['rng_anchor']['applied']}; lag {v2['lag_frames']}/{v2['hw_frames']} hw")
     for e in r.get("events") or []:
         lines.append(f"{indent}event: {e}")
     lag = r.get("lag")
@@ -1282,7 +1393,7 @@ def format_text(results: list[dict[str, Any]], rom_label: str) -> str:
                 _format_body(lines, s, "      ")
         else:
             _format_body(lines, r, "    ")
-            if not r.get("lag") and r["status"] not in ("refused", "error"):
+            if not r.get("lag") and r["status"] not in ("refused", "error") and mode != "v2":
                 lines.append("    lag: no baseline")
     return "\n".join(lines)
 
@@ -1294,6 +1405,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--routes", type=Path, default=DEFAULT_REGISTRY, help="route registry JSON")
     ap.add_argument("--only", default="", help="comma-separated route ids (default: all non-optional)")
     ap.add_argument("--include-optional", action="store_true", help="also run routes marked optional")
+    ap.add_argument("--format", choices=("v1", "v2", "all"), default="v1",
+                    help="which routes to run by tape format (default v1; v2 tapes need an RNG-pinned build)")
     ap.add_argument("--full", action="store_true",
                     help="replay each route as one uninterrupted tape (default: segmented at resume points)")
     ap.add_argument("--update-baseline", action="store_true",
@@ -1325,7 +1438,8 @@ def main(argv: list[str] | None = None) -> int:
     if wanted:
         routes = [r for r in routes if r.id in wanted]
     else:
-        routes = [r for r in routes if args.include_optional or not r.optional]
+        routes = [r for r in routes if (args.include_optional or not r.optional)
+                  and args.format in ("all", r.format)]
     use_earned = args.rom == "earned"
     if not use_earned and not Path(args.rom).is_file():
         print(f"route_gate: no ROM at {args.rom}", file=sys.stderr)
@@ -1339,7 +1453,7 @@ def main(argv: list[str] | None = None) -> int:
         if not use_earned:
             print("route_gate: --plan-segments needs --rom earned", file=sys.stderr)
             return 2
-        jobs = [(r, args.plan_segments) for r in routes]
+        jobs = [(r, args.plan_segments) for r in routes if r.format == "v1"]
         plans = _run(jobs, _plan_worker, args.jobs)
         for plan in plans:
             print(f"- {plan['route']}: kept {[(k['name'], k['frame']) for k in plan['kept']]}"
@@ -1362,12 +1476,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.full:
         jobs = [(r, None, *common) for r in routes]
     else:
-        jobs = [(r, seg.index, *common) for r in routes for seg in plan_segments(r)]
+        jobs = [(r, None if r.format == "v2" else seg.index, *common)
+                for r in routes for seg in (plan_segments(r)[:1] if r.format == "v2" else plan_segments(r))]
     raw_results = _run(jobs, _worker, args.jobs)
-    if args.full:
-        results = raw_results
-    else:
-        results = [combine_segments(r, [x for x in raw_results if x["route"] == r.id]) for r in routes]
+    results = []
+    for r in routes:
+        mine = [x for x in raw_results if x["route"] == r.id]
+        if args.full or r.format == "v2":
+            results += mine
+        else:
+            results.append(combine_segments(r, mine))
     rom_label = "earned cartridges" if use_earned else f"{args.rom} ({_sha(Path(args.rom).read_bytes())[:12]})"
     report = dict(schema="oos.route-gate.report.v1", rom=args.rom, rom_label=rom_label,
                   mode="full" if args.full else "segments",

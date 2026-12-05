@@ -544,6 +544,56 @@
     }
    ],
    "resume_points": []
+  },
+  {
+   "id": "d6_mines_entry_v2",
+   "format": "v2",
+   "title": "D6 v2 pilot segment: Link's house -> Goron Mines entry (room $098), File 1",
+   "evidence": "${AFS}/route_gate_v2_2026-12-05/",
+   "expected_runtime_s": 20,
+   "earned_rom": {
+    "path": "${AFS}/route_gate_v2_2026-12-05/earned_pin1.sfc",
+    "sha256": "96a6c2a825a145def44ceba072345989a3e06238d6f29185a0b8a8abe154df7f",
+    "guard_env": {
+     "OOS_GAMEPLAY_SELECTION": "/private/tmp/claude-501/s/077848368359/scratchpad/qa/rngpin/selection.json",
+     "OOS_GAMEPLAY_LANE": "rngpin-earned-1"
+    }
+   },
+   "tape": {
+    "path": "${REPO}/Tests/baselines/route_gate/d6_mines_entry.v2.json",
+    "rows": 2844,
+    "tolerance_px": 4,
+    "rng_anchor": true,
+    "sha256": "c5bec406a1e47378a2192c62e93ffc1ac832359f1bc2dc6f1265432706e3de19"
+   },
+   "seed_sram": {
+    "path": "${AFS}/beta2_rc2_verify_2026-12-03/d6/c169fb5e/upper-finish/big-key.srm",
+    "sha256": "a9d9e4299ce5f42b50c699f8e7551fd919b3544ad4202c572d662d5ba79909f0"
+   },
+   "slot": 1,
+   "checkpoints": [
+    {
+     "name": "mines_entry",
+     "frame": 2682,
+     "expect": {
+      "bigkey": "0x0580",
+      "hammer": 1,
+      "bombchu": 10,
+      "indoors": 1,
+      "room": "0x098"
+     }
+    },
+    {
+     "name": "segment_end",
+     "frame": 2844,
+     "tolerance": 0,
+     "expect": {
+      "indoors": 1,
+      "room": "0x098"
+     }
+    }
+   ],
+   "resume_points": []
   }
  ]
 }
