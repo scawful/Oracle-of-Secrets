@@ -237,6 +237,7 @@ incsrc "{ROOT / 'Menu' / 'menu_hud_codex.asm'}"
 assert pc()-HudCodex_SpanStart <= $200
 
 {menu_bind_input}
+incsrc "{ROOT / 'Items' / 'minish_item_size.asm'}"
 """
     asm_file = folder / "harness.asm"
     asm_file.write_text(asm_src, encoding="utf-8")
@@ -554,7 +555,7 @@ class TestExtendedXBindingsCompiled(unittest.TestCase):
     def test_fishing_rod_x_cast_hold_reel_and_portal_coexistence(self):
         # Verify Items/fishing_rod.asm routes both press sites through ItemBindings_UsePress
         rod_src = (ROOT / "Items" / "fishing_rod.asm").read_text(encoding="utf-8")
-        self.assertIn("JSL ItemBindings_UsePress : BEQ .exit", rod_src)
+        self.assertIn("JSL ItemBindings_UsePress : BNE .reel", rod_src)
         self.assertIn("JSL ItemBindings_UsePress : BEQ .fail", rod_src)
         self.assertNotIn("LDA.b $F4 : AND", rod_src)
 

@@ -2390,9 +2390,21 @@ class DungeonStreamRegionsTest(unittest.TestCase):
                 "pointer_bank": "0x5C",
                 "strategy": "repack_all",
                 "data_regions": [{"start": "0x5C8000", "end": "0x5CFFFE"}],
-                "allocation_regions": [{"start": "0x5C8000", "end": "0x5CFFFE"}],
+                "allocation_regions": [{"start": "0x5C8000", "end": "0x5CB000"}],
             },
         )
+
+    def test_pot_items_expanded_allocation_reserves_bank5c_ow_gfx(self) -> None:
+        rom = self.fixture.write_dev_rom(pot_bank=POT_EXPANDED_BANK)
+        data = bytearray(rom.read_bytes())
+        # Point room 0x000 into the reserved Bank $5C OW GFX window ($5C:B000 = PC 0x2E3000)
+        data[POT_POINTER_TABLE_PC : POT_POINTER_TABLE_PC + 2] = bytes.fromhex("00 B0")
+        data[0x2E3000 : 0x2E3002] = bytes.fromhex("FF FF")
+        rom.write_bytes(data)
+        with self.assertRaisesRegex(
+            ManifestGenerationError, "room 0x000.*outside pot-item allocation region"
+        ):
+            derive_dungeon_stream_regions(rom)
 
     def test_expanded_pot_slots_include_real_cellar_and_empty_sentinel(self) -> None:
         rom = self.fixture.write_dev_rom(pot_bank=POT_EXPANDED_BANK)
@@ -2417,7 +2429,7 @@ class DungeonStreamRegionsTest(unittest.TestCase):
                 pots = derive_dungeon_stream_regions(rom)["pot_items"]
                 self.assertEqual(pots["pointer_count"], V2_BASE)
                 self.assertEqual(pots["data_regions"][0]["end"], "0x5D8000")
-                self.assertEqual(pots["allocation_regions"][0]["end"], "0x5CFFFE")
+                self.assertEqual(pots["allocation_regions"][0]["end"], "0x5CB000")
 
         # The last room must be checked too. No stream may borrow the sentinel
         # as its own terminator when it starts inside the allocation pool.

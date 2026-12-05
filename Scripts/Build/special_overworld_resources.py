@@ -13,7 +13,7 @@ import re
 import struct
 import sys
 
-from area_graphics_transfers import resident_characters
+from area_graphics_transfers import resident_characters, resident_metadata
 import lyra_native_loaders as native
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Generate'))
@@ -44,6 +44,8 @@ def resident_overlay_context_supported(host, overlay):
 SKY_OVERLAY_SOURCE_FLAG = 'ENABLE_SKY_OVERLAY_SOURCE_PROFILE'
 STATIC_SLOTS = tuple(range(448)) + tuple(range(480, 512))
 ANIMATED_SLOTS = tuple(range(448, 480))
+NATIVE_SHEET_BUFFERS = (0x7F2000, 0x7F2800, 0x7F3000, 0x7F0000,
+                        0x7F0800, 0x7F1000, 0x7F1800, 0x7F3800)
 UNKNOWNS = (
     'mutable_event_tile_closure', 'overlay_and_shared_bg_resources',
     'active_obj_follower_ancilla_resources', 'external_scroll_coexistence',
@@ -302,9 +304,13 @@ def _source_sheets(source, authenticated=None):
 
 def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_tiles=None,
                page_definitions=None, overlay_tiles=None, overlay_asset_contexts=None, display_tiles=None,
-               region_chars=None):
+               region_chars=None, region_metadata=None):
     demands, references, claims = {}, [], {}
+    overrides = (region_metadata or {}).get('palette_overrides', {})
+    display_words = (region_metadata or {}).get('display_words', {})
     base_palette = assets[area['parent_map_id'], 0]['palette']['words'][:128]
+    for index, value in overrides.items():
+        base_palette[index] = value
     own_palette = (tuple(area['maps']) == RED_ROCK_SUMMIT_HOSTS
                    and all(RED_ROCK_SKY in (overlay_tiles or {}).get(m, {}) for m in area['maps']))
     for map_id in area['maps']:
@@ -315,7 +321,9 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
         for overlay, context_tiles in contexts:
             source_page = (overlay_asset_contexts or {}).get((map_id, overlay), map_id)
             data = assets[source_page, 0]
-            palette = data['palette']['words']
+            palette = list(data['palette']['words'])
+            for index, value in overrides.items():
+                palette[index] = value
             if own_palette:
                 _require(palette[:128] == base_palette, 'RED_ROCK_RESIDENT_PALETTE_MISMATCH')
             definition_page = map_id if overlay is None else overlay
@@ -334,11 +342,21 @@ def _plan_area(area, page_tiles, assets, definitions, read_sheet, conditional_ti
                         demands[key] = dict(animated=len(frames) > 1, colors=frames,
                             color_set=frozenset(c for frame in frames for c in frame if c is not None))
                     else:
-                        display_word = word
+                        display_word = display_words.get(tile, words)[quadrant] if overlay is None else word
+                        key += (display_word,)
                     references.append((map_id, overlay, tile, quadrant, word, display_word, key))
                     if key in demands:
                         continue
-                    char, bank = word & 1023, (word >> 10) & 7
+                    char, bank = display_word & 1023, (display_word >> 10) & 7
+                    if region_chars and (overlay is None or overlay == RED_ROCK_SKY) and char in region_chars:
+                        indices = (region_chars[char],)
+                        colors = tuple(tuple(None if value == 0 else palette[bank * 16 + value]
+                                             for value in frame) for frame in indices)
+                        demands[key] = dict(animated=False, colors=colors,
+                            indices=indices if own_palette else None,
+                            color_set=frozenset(value for frame in colors for value in frame if value is not None))
+                        continue
+                    char, bank = display_word & 1023, (display_word >> 10) & 7
                     slot, index = divmod(char, 64)
                     _require(slot < 8, 'TERRAIN_OBJ_REFERENCE_UNSUPPORTED')
                     animated = 448 <= char < 480
@@ -766,6 +784,52 @@ def _apply_shrine_coast_art(areas, graphics_root, page_definitions):
     return beach_art
 
 
+def _compact_invariant_animation(area):
+    """Keep identical animation frames once in the existing static namespace."""
+    if not area.get('terrain_plan_ready'):
+        return
+    static_raw = bytes.fromhex(area['static_chr']['payload_hex'])
+    static = [static_raw[i:i + 32] for i in range(0, len(static_raw), 32)]
+    frames = [bytes.fromhex(frame['payload_hex']) for frame in area['animation']['frame_payloads']]
+    patterns = [tuple(frame[i:i + 32] for frame in frames)
+                for i in range(0, len(frames[0]), 32)]
+    additions = list(dict.fromkeys(pattern[0] for pattern in patterns
+                     if len(set(pattern)) == 1 and pattern[0] not in static))
+    if not any(len(set(pattern)) == 1 for pattern in patterns) or len(static) + len(additions) > len(STATIC_SLOTS):
+        return
+    original = {slot: (pattern,) * 3 for slot, pattern in zip(area['static_slots'], static)}
+    original.update(zip(area['animation']['slots'], patterns))
+    static.extend(additions)
+    static_slots = list(STATIC_SLOTS[:len(static)])
+    lookup = dict(zip(static, static_slots))
+    changing, remap = [], {}
+    for slot, pattern in zip(area['animation']['slots'], patterns):
+        if len(set(pattern)) == 1:
+            remap[slot] = lookup[pattern[0]]
+        else:
+            remap[slot] = ANIMATED_SLOTS[len(changing)]
+            changing.append(pattern)
+    reconstructed = {slot: (pattern,) * 3 for slot, pattern in zip(static_slots, static)}
+    reconstructed.update(zip(ANIMATED_SLOTS, changing))
+    comparisons = 0
+    for row in area['remaps'] + area.get('overlay_remaps', []):
+        before = row['target_word']
+        char = before & 1023
+        after = (before & ~1023) | remap.get(char, char)
+        _require(original[char] == reconstructed[after & 1023], 'INVARIANT_ANIMATION_RECONSTRUCTION_FAILED')
+        row['target_word'] = after
+        comparisons += 3
+    area.update(static_slots=static_slots, static_pattern_count=len(static),
+                static_chr=_payload(b''.join(static), tile_count=len(static), format='snes4bpp'),
+                animated_pattern_count=len(changing),
+                animation=dict(slots=list(ANIMATED_SLOTS[:len(changing)]), frame_count=3,
+                    frame_payloads=[_payload(b''.join(pattern[frame] for pattern in changing),
+                        tile_count=len(changing), format='snes4bpp') for frame in range(3)]),
+                invariant_animation_compaction=dict(moved_patterns=len(patterns)-len(changing),
+                    saved_bytes=(len(patterns)-len(changing))*96-len(additions)*32,
+                    reconstructed_quadrant_frames=comparisons))
+
+
 def plan_saved_native_terrain(source, exported, *, graphics_root=None,
                               experimental_page_tile16=False, overlay_asset_contexts=None):
     """Reuse the retained packer with saved-ROM pages, never a terrain sidecar.
@@ -876,16 +940,23 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
     _require(all(0 <= tile < len(definitions) // 8
                  for values in conditional_tiles.values() for tile in values),
              'SKY_OVERLAY_TILE_INVALID')
-    from fishing_village_art import load_fish_house
+    from fishing_village_art import load_fish_house, load_silver_arch
     fish_house = load_fish_house(graphics_root, source, page_definitions) if experimental_page_tile16 else {}
+    silver_arch = load_silver_arch(graphics_root, page_definitions) if experimental_page_tile16 else {}
     transfers = resident_characters(graphics_root)
+    metadata = resident_metadata(graphics_root)
     planned = [_plan_area(area, tiles, assets, definitions, read_sheet,
                           conditional_tiles=conditional_tiles, page_definitions=page_definitions,
                           overlay_tiles=overlay_tiles, overlay_asset_contexts=overlay_asset_contexts,
-                          display_tiles=fish_house if area['parent_map_id'] == 0xA0 else None,
-                          region_chars=transfers.get(area['parent_map_id']))
+                          display_tiles=(fish_house if area['parent_map_id'] == 0xA0 else
+                                         silver_arch if area['parent_map_id'] == 0x90 else None),
+                          region_chars=transfers.get(area['parent_map_id']),
+                          region_metadata=metadata.get(area['parent_map_id']))
                for area in areas if area['resident_required']]
     beach_art = _apply_shrine_coast_art(planned, graphics_root, page_definitions)
+    if experimental_page_tile16:
+        for area in planned:
+            _compact_invariant_animation(area)
     result = dict(schema=PLAN_SCHEMA, source_rom_sha256=_sha(source),
         materialized_map_count=value['materialized_map_count'],
         native_source_sha256=exported['native_source_sha256'],
@@ -915,10 +986,8 @@ def plan_saved_native_terrain(source, exported, *, graphics_root=None,
 # Per-Area Opt-In 4BPP Sea Zora `bg4` -> SharedGraphics22B Compilation
 # ---------------------------------------------------------------------------
 
-EXTENDED_BG_VRAM_WORD_MIN = 0x2000
-EXTENDED_BG_VRAM_WORD_SPLIT = 0x4000
-EXTENDED_BG_VRAM_WORD_LIMIT = 0x5000
-SEA_ZORA_BG4_DEFAULT_START_CH = 512
+BG_VRAM_WORD_MIN = 0x2000
+OBJ_VRAM_WORD_START = 0x4000
 SHARED_GRAPHICS_22B_HEADER_SIZE = 22
 SHARED_GRAPHICS_NORMAL_RECORD_SIZE = 7
 SHARED_GRAPHICS_STAGING_RECORD_SIZE = 8
@@ -1006,19 +1075,19 @@ def compile_area_4bpp_bg4_records(
     area_id,
     pack_dirs,
     *,
-    start_ch=SEA_ZORA_BG4_DEFAULT_START_CH,
-    source_base_address=0x4E8000,
-    vram_word_limit=EXTENDED_BG_VRAM_WORD_LIMIT,
+    start_ch,
+    source_base_address=0x4F8000,
+    vram_word_limit=OBJ_VRAM_WORD_START,
     area_count=192,
-    directory_origin=None,
+    directory_origin=0x4E8000,
 ):
     """Compile selected `bg4` packs into opt-in `SharedGraphics22B` records for one Special OW area.
 
     Only `area_id` (`$80..$BF`) receives populated transfer records; all other
     areas keep `0x0000` directory entries so unrelated maps stay untouched/3bpp.
-    Extended tiles (`ch >= 512`, VRAM `$4000..$4FFF`) emit blanked DMA
-    `normal_records` (7 B) and leave `staging_records` empty (`0` B) so WRAM
-    `DECOMPB` (`$7F:4000+`) is never touched.
+    Supply the first free character from the area's resident allocation. Use
+    the normal and seam-staging records together when extending an existing
+    area profile. Palette installation belongs to that profile.
     """
     _require(type(area_id) is int and 0x80 <= area_id < 0xC0,
              f'AREA_ID_NOT_SPECIAL_OVERWORLD:{area_id}')
@@ -1026,7 +1095,7 @@ def compile_area_4bpp_bg4_records(
              f'START_CH_INVALID:{start_ch}')
     _require(type(area_count) is int and area_id < area_count <= 256,
              f'AREA_COUNT_INVALID:{area_count}')
-    _require(EXTENDED_BG_VRAM_WORD_MIN < vram_word_limit <= EXTENDED_BG_VRAM_WORD_LIMIT,
+    _require(BG_VRAM_WORD_MIN < vram_word_limit <= OBJ_VRAM_WORD_START,
              f'VRAM_LIMIT_INVALID:{vram_word_limit}')
     _require(type(source_base_address) is int and 0x8000 <= (source_base_address & 0xFFFF) <= 0xFFFF,
              f'SOURCE_BASE_INVALID:{source_base_address}')
@@ -1036,18 +1105,23 @@ def compile_area_4bpp_bg4_records(
     payload = bytearray()
     allocations = []
     normal_records = []
+    staging_records = []
+    cache_mask = 0
     cur_ch = start_ch
     cur_src = source_base_address
+    src_pc = native.pc(source_base_address)
 
     for pack in packs:
         for res in pack['resources']:
             raw = res['raw_4bpp']
             chars = res['characters']
-            vram_word = EXTENDED_BG_VRAM_WORD_MIN + cur_ch * 16
+            vram_word = BG_VRAM_WORD_MIN + cur_ch * 16
             end_vram = vram_word + len(raw) // 2
-            _require(vram_word >= EXTENDED_BG_VRAM_WORD_MIN and end_vram <= vram_word_limit,
+            _require(vram_word >= BG_VRAM_WORD_MIN and end_vram <= vram_word_limit,
                      f'BG4_VRAM_OVERFLOW:ch={cur_ch}..{cur_ch + chars} '
                      f'vram=${vram_word:04X}..${end_vram:04X} limit=${vram_word_limit:04X}')
+            _require(cur_ch + chars <= ANIMATED_SLOTS[0] or cur_ch > ANIMATED_SLOTS[-1],
+                     f'BG4_ANIMATION_OVERLAP:ch={cur_ch}..{cur_ch + chars}')
             allocations.append(dict(
                 asset_id=pack['asset_id'],
                 resource_id=res['resource_id'],
@@ -1066,10 +1140,15 @@ def compile_area_4bpp_bg4_records(
                 if bank_room <= 1:
                     cur_src = ((cur_src >> 16) + 1) << 16 | 0x8000
                     bank_room = 0x8000
-                chunk_len = min(len(remaining), bank_room & ~1)
+                # Native main and auxiliary sheets occupy different WRAM buffers.
+                byte_offset = (rec_vram - BG_VRAM_WORD_MIN) * 2
+                sheet, in_sheet = divmod(byte_offset, 0x800)
+                chunk_len = min(len(remaining), bank_room & ~1, 0x800 - in_sheet)
                 _require(chunk_len > 0 and chunk_len % 2 == 0, 'BG4_CHUNK_ALIGN_ERROR')
                 chunk = remaining[:chunk_len]
                 payload_offset = len(payload)
+                _require(native.pc(cur_src) == src_pc + payload_offset,
+                         'BG4_SOURCE_NOT_CONTIGUOUS')
                 payload.extend(chunk)
                 normal_records.append(dict(
                     source_address=cur_src,
@@ -1077,6 +1156,12 @@ def compile_area_4bpp_bg4_records(
                     vram_word_address=rec_vram,
                     byte_count=chunk_len,
                 ))
+                staging_records.append(dict(
+                    source_address=cur_src,
+                    wram_address=NATIVE_SHEET_BUFFERS[sheet] + in_sheet,
+                    byte_count=chunk_len,
+                ))
+                cache_mask |= 1 << sheet
                 remaining = remaining[chunk_len:]
                 rec_vram += chunk_len // 2
                 cur_src += chunk_len
@@ -1085,15 +1170,19 @@ def compile_area_4bpp_bg4_records(
             cur_ch += chars
 
     if directory_origin is None:
-        directory_origin = ((source_base_address & 0xFF0000) | 0x8000)
+        directory_origin = (source_base_address & 0xFF0000) | 0x8000
     _require((directory_origin & 0xFFFF) >= 0x8000, 'DIRECTORY_ORIGIN_INVALID')
 
     profile_offset = area_count * 2
     normal_offset = profile_offset + SHARED_GRAPHICS_22B_HEADER_SIZE
     staging_offset = normal_offset + len(normal_records) * SHARED_GRAPHICS_NORMAL_RECORD_SIZE
-    total_dir_bytes = staging_offset
+    total_dir_bytes = staging_offset + len(staging_records) * SHARED_GRAPHICS_STAGING_RECORD_SIZE
     _require((directory_origin & 0xFFFF) + total_dir_bytes <= 0x10000,
              'TRANSFER_DIRECTORY_BANK_CROSSING')
+
+    dir_pc = native.pc(directory_origin)
+    _require(dir_pc + total_dir_bytes <= src_pc or src_pc + len(payload) <= dir_pc,
+             'BG4_DIRECTORY_PAYLOAD_OVERLAP')
 
     directory_blob = bytearray(area_count * 2)
     struct.pack_into('<H', directory_blob, area_id * 2,
@@ -1101,12 +1190,16 @@ def compile_area_4bpp_bg4_records(
 
     header = bytearray(SHARED_GRAPHICS_22B_HEADER_SIZE)
     normal_ptr = (directory_origin + normal_offset) & 0xFFFF if normal_records else 0
-    struct.pack_into('<HHBB', header, 0, len(normal_records), normal_ptr, 0, 3)
-    struct.pack_into('<HH', header, 13, 0, 0)
+    struct.pack_into('<HHBB', header, 0, len(normal_records), normal_ptr, cache_mask, 3)
+    struct.pack_into('<HH', header, 13, len(staging_records), (directory_origin + staging_offset) & 0xFFFF)
     directory_blob.extend(header)
     for rec in normal_records:
         directory_blob.extend(rec['source_address'].to_bytes(3, 'little'))
         directory_blob.extend(struct.pack('<HH', rec['vram_word_address'], rec['byte_count']))
+    for rec in staging_records:
+        directory_blob.extend(rec['source_address'].to_bytes(3, 'little'))
+        directory_blob.extend(rec['wram_address'].to_bytes(3, 'little'))
+        directory_blob.extend(struct.pack('<H', rec['byte_count']))
 
     return dict(
         schema='yaze.special-overworld-bg4-area.v1',
@@ -1120,7 +1213,8 @@ def compile_area_4bpp_bg4_records(
         source_base_address=source_base_address,
         allocations=allocations,
         normal_records=normal_records,
-        staging_records=[],
+        staging_records=staging_records,
+        cache_mask=cache_mask,
         payload_bytes=bytes(payload),
         payload_sha256=_sha(bytes(payload)),
         directory_bytes=bytes(directory_blob),
@@ -1135,8 +1229,9 @@ def main(argv=None):
     c4 = sub.add_parser('compile-bg4', help='Compile Sea Zora bg4 packs into SharedGraphics22B records for one area')
     c4.add_argument('--area', required=True, type=lambda s: int(s, 0), help='Target Special OW area ID ($80..$BF)')
     c4.add_argument('--pack', action='append', required=True, dest='packs', help='Path to <asset>/bg4 directory (repeatable)')
-    c4.add_argument('--start-ch', type=lambda s: int(s, 0), default=SEA_ZORA_BG4_DEFAULT_START_CH)
-    c4.add_argument('--source-addr', type=lambda s: int(s, 0), default=0x4E8000)
+    c4.add_argument('--start-ch', type=lambda s: int(s, 0), required=True,
+                    help="First verified free character in this area's BG allocation")
+    c4.add_argument('--source-addr', type=lambda s: int(s, 0), default=0x4F8000)
     c4.add_argument('--directory-origin', type=lambda s: int(s, 0), default=0x4E8000)
     c4.add_argument('--json-out', type=Path, default=None)
     args = ap.parse_args(argv)

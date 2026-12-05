@@ -165,6 +165,12 @@ POT_VANILLA_BANK = 0x01
 POT_EXPANDED_BANK = 0x5C
 POT_EXPANDED_DATA_START_PC = 0x2E0000
 POT_EXPANDED_DATA_END_PC = 0x2E7FFE
+# Bank $5C holds relocated dungeon pot items (0x2E0000..0x2E0932) plus custom OW
+# graphics sheets packed in 0x2E3000..0x2E7FFD (Sea Zora 0x5F/0x60 at 0x2E3000,
+# Mt. Crenel at 0x2E4000, Courage Jungle at 0x2E5800, Deku at 0x2E7000).
+# Cap yaze's single-range pot-item repack pool at 0x2E3000 ($5C:B000, 12 KB) so
+# FindFirstFit / repack_all never overwrites Bank $5C OW graphics sheets.
+POT_EXPANDED_ALLOCATION_END_PC = 0x2E3000
 # The legacy bank migration reserves these words for empty streams. OOSR
 # reuses them as room pointers once the pot data has moved out of bank $01.
 POT_PAD_WORDS_PC = POT_POINTER_TABLE_PC + 296 * 2
@@ -173,6 +179,10 @@ POT_EXPANDED_PAD_SENTINEL_PC = 0x2E7FFE
 POT_DATA_REGIONS_BY_BANK = {
     POT_VANILLA_BANK: (POT_DATA_START_PC, POT_DATA_END_PC),
     POT_EXPANDED_BANK: (POT_EXPANDED_DATA_START_PC, POT_EXPANDED_DATA_END_PC),
+}
+POT_ALLOCATION_REGIONS_BY_BANK = {
+    POT_VANILLA_BANK: (POT_DATA_START_PC, POT_DATA_END_PC),
+    POT_EXPANDED_BANK: (POT_EXPANDED_DATA_START_PC, POT_EXPANDED_ALLOCATION_END_PC),
 }
 CUSTOM_COLLISION_POINTER_TABLE_PC = 0x128090
 CUSTOM_COLLISION_DATA_START_PC = 0x128450
@@ -1598,8 +1608,8 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
                 f"Pot-item pointer for room 0x{room_id:03X}",
             )
         )
-    pot_allocation_regions = (POT_DATA_REGIONS_BY_BANK[pot_bank],)
-    pot_regions = pot_allocation_regions
+    pot_regions = (POT_DATA_REGIONS_BY_BANK[pot_bank],)
+    pot_allocation_regions = (POT_ALLOCATION_REGIONS_BY_BANK[pot_bank],)
     pot_reserved_ranges: list[tuple[str, int, int]] = []
     if pot_bank == POT_EXPANDED_BANK:
         _require_rom_span(
@@ -1641,6 +1651,14 @@ def _derive_dungeon_stream_regions(data: bytes) -> dict:
             raise ManifestGenerationError(
                 f"pot-item pointer for room 0x{room_id:03X} resolves to PC "
                 f"0x{pointer_pc:X}, outside pot-item data region"
+            )
+        if pointer_pc != POT_EXPANDED_PAD_SENTINEL_PC and not _pointer_pc_in_regions(
+            pointer_pc, pot_allocation_regions
+        ):
+            raise ManifestGenerationError(
+                f"pot-item pointer for room 0x{room_id:03X} resolves to PC "
+                f"0x{pointer_pc:X}, outside pot-item allocation region "
+                "(reserved Bank $5C OW GFX window)"
             )
         _find_dungeon_stream_end(
             data,

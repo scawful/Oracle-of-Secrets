@@ -1054,6 +1054,8 @@ class TreeHouseCanopyOverlayByteTest(unittest.TestCase):
                     '!ENABLE_PART0_STORM = 1\n'
                     'Oracle_LyraOverlay_UseTablePath = $348000\n'
                     'Oracle_Part0Storm_CarryClearIfStorm = $348010\n'
+                    'Oracle_Weather_CarryClearIfRain = $6DD5BD\n'
+                    'Docks_ShouldHideSubscreen = $28A667\n'
                     'ReadOverlayArray = $288000\n'
                     'Pool_EnableRainMireEvent = $288010\n'
                     'Pool_EnableBeginningRain = $288020\n'

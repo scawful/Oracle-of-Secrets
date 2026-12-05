@@ -17,6 +17,45 @@ def _resolve_project(source_root):
     return None
 
 
+def resident_metadata(source_root):
+    """Read explicitly selected palette entries and display words for resident art."""
+    project = _resolve_project(source_root)
+    if project is None:
+        return {}
+    config = configparser.ConfigParser(interpolation=None, strict=False)
+    config.read(project)
+    relative = config.get('files', 'overworld_graphics_preview', fallback='')
+    if not relative:
+        return {}
+    manifest = project.parent / relative
+    document = json.loads(manifest.read_text())
+    result = {}
+    for area in document.get('areas', []):
+        if not area.get('compile_resident', False) or not area.get('metadata_path'):
+            continue
+        path = (manifest.parent / area['metadata_path']).resolve(strict=True)
+        if not path.is_relative_to(manifest.parent.resolve()):
+            raise ValueError(f'External resident graphics metadata {path}')
+        data = json.loads(path.read_text())
+        palette = data.get('palette', [])
+        indices = area.get('compile_palette_indices', [])
+        if (not isinstance(indices, list) or len(set(indices)) != len(indices)
+                or any(type(i) is not int or not 32 <= i < 128 for i in indices)
+                or (indices and (len(palette) != 128 or any(type(v) is not int or not 0 <= v <= 32767 for v in palette)))):
+            raise ValueError(f'Invalid resident palette selection {path}')
+        words = data.get('display_words', {})
+        if not isinstance(words, dict) or any(not k.isdecimal() or not 0 <= int(k) < 4096
+                or not isinstance(v, list) or len(v) != 4
+                or any(type(w) is not int or not 0 <= w <= 65535 for w in v) for k, v in words.items()):
+            raise ValueError(f'Invalid resident display words {path}')
+        parent = area['parent_map']
+        if type(parent) is not int or not 128 <= parent < 192 or parent in result:
+            raise ValueError(f'Invalid resident metadata parent {parent}')
+        result[parent] = dict(palette_overrides={i:palette[i] for i in indices},
+                              display_words={int(k):tuple(v) for k,v in words.items()})
+    return result
+
+
 def resident_characters(source_root):
     project = _resolve_project(source_root)
     if project is None:
@@ -49,7 +88,7 @@ def resident_characters(source_root):
                 raise ValueError(f"Invalid resident graphics transfer {path}")
             for offset in range(0, len(data), 32):
                 char = start // 16 + offset // 32
-                if char in tiles or not 0 <= char < 512 or 448 <= char < 480:
+                if char in tiles or not 0 <= char < 1024 or 448 <= char < 480:
                     raise ValueError(f"Invalid static character {char} in area {parent}")
                 pixels = bytearray()
                 for y in range(8):

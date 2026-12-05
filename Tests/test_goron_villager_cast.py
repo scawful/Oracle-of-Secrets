@@ -147,7 +147,6 @@ RanchGirl_SellMilk_Long = $30FE30
 TapRoll_IsRolling       = $30FE34
 Hook_ApplyOverworldSpeed = $30FE38
 HeavySword_LupoGoronTalk = $30FE60
-Link_ReceiveItem = $0799AD
 pushpc
 org $30F800
 incsrc "Sprites/NPCs/eon_goron_feast.asm"
@@ -171,6 +170,9 @@ LoadDayNightPaletteEffect:
   REP #$20 : PLA
   STA.l $7EC300, X
   RTL
+
+org $548000
+incsrc "Items/item_bindings.asm"
 
 org $308000
 incsrc "Core/sprite_new_table.asm"
@@ -1125,7 +1127,11 @@ class GoronVillagerCastTests(unittest.TestCase):
             self.assertEqual(hd7.msg_log, [exp_msg])
 
     def test_darmani_lens_reveal_and_song_of_healing(self):
-        """SW $B1 Darmani ($05 Role $09): unseen until Lens <= 44px, persists past Menu swap, Song of Healing -> $7EF466."""
+        for button in ("Y", "X"):
+            with self.subTest(ocarina=button):
+                self.check_darmani_reward(button)
+
+    def check_darmani_reward(self, button):
         h = self.make_h()
         h.put(0x10, 0x09)
         h.put(0x1B, 0x00)
@@ -1150,7 +1156,11 @@ class GoronVillagerCastTests(unittest.TestCase):
         h.put16(LINK_Y, 0x0CD4)
         h.talk_accept = True
         h.put(0x02B2, 0x00)
-        h.put(0x0202, 0x0D)
+        h.put(0x0202, 0x21 if button == "X" else 0x0D)  # Lens stays on Y for the X cast
+        h.put(self.labels["ItemBindingButton"], 2 if button == "X" else 1)
+        h.put(self.labels["ItemBindingLogical"], 0x0D)
+        h.put(self.labels["ItemBindingAction"], 0x08)
+        h.put(0x0303, 0x08)
         h.put(0x0304, 0x08)
         h.put(0x030F, 0x01)
         h.put(0xFE, 0x01)
