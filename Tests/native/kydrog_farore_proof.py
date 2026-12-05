@@ -311,14 +311,14 @@ def run(rom: Path, work: Path, out: Path, seed: Path, max_frames: int) -> dict:
                     "tag1": rt.u8(0x7E00AE), "tag2": rt.u8(0x7E00AF), "shutter_0468": rt.u16(0x7E0468)})
             # Walk toward any heart/crystal: step up-left toward room centre of lower-left quadrant.
             if mod == 0x07 and sub == 0 and "crystal" not in post:
-                # look for heart container ($EA) or crystal ancilla
+                # look for heart container ($EA) or the falling crystal (ancilla $29)
                 tgt = None
                 for s in range(16):
                     if rt.spr("KIND", s) == 0xEA and rt.spr("STATE", s) != 0:
                         tgt = (rt.spr16("X", "XH", s), rt.spr16("Y", "YH", s))
                 if tgt is None:
                     for a in range(10):
-                        if rt.u8(0x7E0C4A + a) == 0x3E:
+                        if rt.u8(0x7E0C4A + a) in (0x29, 0x3E):  # $29 milestone item (crystal)
                             tgt = (rt.u8(0x7E0C04 + a) | (rt.u8(0x7E0C18 + a) << 8),
                                    rt.u8(0x7E0BFA + a) | (rt.u8(0x7E0C0E + a) << 8))
                 if tgt is not None:
