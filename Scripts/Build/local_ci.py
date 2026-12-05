@@ -1,0 +1,684 @@
+#!/usr/bin/env python3
+"""Run GitHub workflow jobs from test-rom, manifest-tests, and sprite-pose-tests locally.
+
+Mirrors each workflow job step in a registry; fails drift if YAML gains uncovered steps.
+Uses a temp checkout copy so repo-owned paths (test.sfc, asar_output.txt, …) stay clean.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+MONITORED_WORKFLOWS = (
+    "test-rom.yml",
+    "manifest-tests.yml",
+    "sprite-pose-tests.yml",
+)
+
+LocalMode = Literal["skip", "run_yaml", "run_local", "run_if_env"]
+
+
+@dataclass(frozen=True)
+class StepReg:
+    workflow: str
+    job: str
+    step_name: str
+    mode: LocalMode
+    env_var: str | None = None
+    local_run: str | None = None
+    transforms: tuple[str, ...] = ()
+
+
+STEP_REGISTRY: tuple[StepReg, ...] = (
+    StepReg("test-rom.yml", "asm-check", "Checkout", "skip"),
+    StepReg("test-rom.yml", "asm-check", "Build Asar", "skip"),
+    StepReg(
+        "test-rom.yml",
+        "asm-check",
+        "Check ASM Syntax",
+        "run_yaml",
+        transforms=("./asar/asar", '"$LOCAL_CI_ASAR"'),
+    ),
+    StepReg("test-rom.yml", "lua-check", "Checkout", "skip"),
+    StepReg("test-rom.yml", "lua-check", "Build Lua compiler", "skip"),
+    StepReg(
+        "test-rom.yml",
+        "lua-check",
+        "Check Lua Syntax",
+        "run_yaml",
+        transforms=("luac5.4", '"$LOCAL_CI_LUAC"'),
+    ),
+    StepReg("test-rom.yml", "summary", "Check Results", "run_local", local_run=textwrap.dedent(
+        """\
+        set -e
+        echo "## Test Results (local)"
+        if [ "${LOCAL_CI_ASM_OK:-0}" != 1 ] || [ "${LOCAL_CI_LUA_OK:-0}" != 1 ]; then
+          exit 1
+        fi
+        """
+    )),
+    StepReg("manifest-tests.yml", "test", "Checkout", "skip"),
+    StepReg(
+        "manifest-tests.yml",
+        "test",
+        "Check independent review of D4 progression expectations",
+        "run_if_env",
+        env_var="LOCAL_CI_PR_BASE_SHA",
+        local_run='python3 Scripts/QA/progression_intent.py --check-change "$LOCAL_CI_PR_BASE_SHA"',
+    ),
+    StepReg("manifest-tests.yml", "test", "Set up Python", "skip"),
+    StepReg("manifest-tests.yml", "test", "Install map preview test dependency", "run_local", local_run='python3.11 -c "import PIL" 2>/dev/null || { echo "local_ci: Pillow missing for python3.11; installs need scawful OK (AGENTS.md), so install it yourself" >&2; exit 1; }'),
+    StepReg(
+        "manifest-tests.yml",
+        "test",
+        "No new Python ROM/map/room writers (shrink-only allowlist)",
+        "run_yaml",
+    ),
+    StepReg("manifest-tests.yml", "test", "Run manifest and source contract tests", "run_yaml"),
+    StepReg(
+        "manifest-tests.yml",
+        "test",
+        "Run build pipeline tests (mocked assembler and sockets)",
+        "run_yaml",
+    ),
+    StepReg("manifest-tests.yml", "test", "Run validation tool tests", "run_yaml"),
+    StepReg(
+        "manifest-tests.yml",
+        "test",
+        "Run review-board publication and evidence tests",
+        "run_yaml",
+    ),
+    StepReg(
+        "manifest-tests.yml",
+        "test",
+        "Run offline fixture control tests (no emulator)",
+        "run_yaml",
+    ),
+    StepReg("sprite-pose-tests.yml", "test", "Checkout", "skip"),
+    StepReg("sprite-pose-tests.yml", "test", "Set up Node", "skip"),
+    StepReg("sprite-pose-tests.yml", "test", "Run sprite pose tests", "run_yaml"),
+    StepReg("sprite-pose-tests.yml", "python", "Checkout", "skip"),
+    StepReg("sprite-pose-tests.yml", "python", "Set up Python", "skip"),
+    StepReg("sprite-pose-tests.yml", "python", "Install Pillow", "run_local", local_run='python3.11 -c "import PIL" 2>/dev/null || { echo "local_ci: Pillow missing for python3.11; installs need scawful OK (AGENTS.md), so install it yourself" >&2; exit 1; }'),
+    StepReg(
+        "sprite-pose-tests.yml",
+        "python",
+        "Run normalize, tile type and tile placement tests",
+        "run_yaml",
+    ),
+)
+
+
+def _registry_index() -> dict[tuple[str, str, str], StepReg]:
+    idx: dict[tuple[str, str, str], StepReg] = {}
+    for reg in STEP_REGISTRY:
+        key = (reg.workflow, reg.job, reg.step_name)
+        if key in idx:
+            raise RuntimeError(f"duplicate registry entry: {key}")
+        idx[key] = reg
+    return idx
+
+
+def _yaml_python() -> list[str]:
+    candidates = [sys.executable]
+    for name in ("python3.11", "python3.12", "python3"):
+        if name not in candidates and shutil.which(name):
+            candidates.append(name)
+    return candidates
+
+
+def load_workflow_yaml(path: Path) -> dict[str, Any]:
+    snippet = textwrap.dedent(
+        """\
+        import json, sys
+        from pathlib import Path
+        import yaml
+        data = yaml.safe_load(Path(sys.argv[1]).read_text())
+        json.dump(data, sys.stdout)
+        """
+    )
+    last_err = ""
+    for exe in _yaml_python():
+        try:
+            probe = subprocess.run(
+                [exe, "-c", "import yaml"],
+                capture_output=True,
+                text=True,
+            )
+            if probe.returncode != 0:
+                last_err = probe.stderr.strip() or "no PyYAML"
+                continue
+            proc = subprocess.run(
+                [exe, "-c", snippet, str(path)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            if proc.returncode != 0:
+                last_err = proc.stderr.strip()
+                continue
+            return json.loads(proc.stdout)
+        except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+            last_err = str(exc)
+    raise RuntimeError(
+        "Cannot parse workflow YAML (need PyYAML on python3.11+). "
+        f"Tried: {_yaml_python()}. Last error: {last_err}"
+    )
+
+
+def workflow_steps(data: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]]]:
+    jobs = data.get("jobs") or {}
+    out: list[tuple[str, str, dict[str, Any]]] = []
+    for job_id, job in jobs.items():
+        if not isinstance(job, dict):
+            continue
+        for step in job.get("steps") or []:
+            if isinstance(step, dict):
+                name = step.get("name") or ""
+                out.append((job_id, name, step))
+    return out
+
+
+def check_registry_drift(repo_root: Path) -> list[str]:
+    errors: list[str] = []
+    reg = _registry_index()
+    seen: set[tuple[str, str, str]] = set()
+    for wf in MONITORED_WORKFLOWS:
+        path = repo_root / ".github" / "workflows" / wf
+        if not path.is_file():
+            errors.append(f"missing workflow file: {path}")
+            continue
+        data = load_workflow_yaml(path)
+        for job_id, step_name, _step in workflow_steps(data):
+            key = (wf, job_id, step_name)
+            seen.add(key)
+            if key not in reg:
+                errors.append(f"uncovered step: {wf} job={job_id} step={step_name!r}")
+    for key in reg:
+        if key not in seen:
+            wf, job, name = key
+            errors.append(f"stale registry entry (not in YAML): {wf} job={job} step={name!r}")
+    return errors
+
+
+def get_step_run_script(
+    repo_root: Path,
+    workflow: str,
+    job: str,
+    step_name: str,
+    reg: StepReg,
+) -> str | None:
+    path = repo_root / ".github" / "workflows" / workflow
+    data = load_workflow_yaml(path)
+    for job_id, name, step in workflow_steps(data):
+        if job_id == job and name == step_name:
+            run = step.get("run")
+            if run is None:
+                return reg.local_run
+            script = run if isinstance(run, str) else str(run)
+            t = reg.transforms
+            for i in range(0, len(t) - 1, 2):
+                script = script.replace(t[i], t[i + 1])
+            if workflow in MONITORED_WORKFLOWS and workflow != "test-rom.yml":
+                script = script.replace("python3 ", "python3.11 ")
+                script = script.replace("python3\n", "python3.11\n")
+            return script
+    return None
+
+
+def find_asar() -> Path:
+    env = os.environ.get("LOCAL_CI_ASAR")
+    if env:
+        p = Path(env)
+        if p.is_file():
+            return p
+        raise SystemExit(f"LOCAL_CI_ASAR is not a file: {env}")
+    for cand in (
+        shutil.which("asar"),
+        "/usr/local/bin/asar",
+        "/opt/homebrew/bin/asar",
+    ):
+        if cand and Path(cand).is_file():
+            return Path(cand)
+    z3dk = Path.home() / "src/hobby/z3dk"
+    if z3dk.is_dir():
+        for path in z3dk.rglob("asar"):
+            if path.is_file() and os.access(path, os.X_OK):
+                return path
+    raise SystemExit(
+        "asar not found. Install asar (e.g. from z3dk) or set LOCAL_CI_ASAR to the binary."
+    )
+
+
+def find_luac() -> Path:
+    env = os.environ.get("LOCAL_CI_LUAC")
+    if env:
+        p = Path(env)
+        if p.is_file():
+            return p
+        raise SystemExit(f"LOCAL_CI_LUAC is not a file: {env}")
+    for cand in (shutil.which("luac5.4"), shutil.which("luac"), "/usr/local/bin/luac5.4"):
+        if cand and Path(cand).is_file():
+            return Path(cand)
+    raise SystemExit(
+        "luac not found (need luac5.4 or luac). Install Lua 5.4 or set LOCAL_CI_LUAC."
+    )
+
+
+def find_node() -> str:
+    node = shutil.which("node")
+    if not node:
+        raise SystemExit("node not found (required for sprite pose tests).")
+    return node
+
+
+@dataclass
+class JobSpec:
+    job_key: str
+    workflow: str
+    job_id: str
+    depends_on: tuple[str, ...] = ()
+
+
+def all_jobs() -> tuple[JobSpec, ...]:
+    return (
+        JobSpec("test-rom:asm-check", "test-rom.yml", "asm-check"),
+        JobSpec("test-rom:lua-check", "test-rom.yml", "lua-check"),
+        JobSpec(
+            "test-rom:summary",
+            "test-rom.yml",
+            "summary",
+            ("test-rom:asm-check", "test-rom:lua-check"),
+        ),
+        JobSpec("manifest-tests:test", "manifest-tests.yml", "test"),
+        JobSpec("sprite-pose-tests:test", "sprite-pose-tests.yml", "test"),
+        JobSpec("sprite-pose-tests:python", "sprite-pose-tests.yml", "python"),
+    )
+
+
+def steps_for_job(workflow: str, job_id: str) -> list[StepReg]:
+    return [r for r in STEP_REGISTRY if r.workflow == workflow and r.job == job_id]
+
+
+@dataclass
+class StepResult:
+    step_name: str
+    skipped: bool
+    returncode: int
+    first_error_line: str | None = None
+    log_tail: str = ""
+
+
+@dataclass
+class JobResult:
+    job_key: str
+    success: bool
+    steps: list[StepResult] = field(default_factory=list)
+    duration_s: float = 0.0
+
+
+def _first_error_line(log: str) -> str | None:
+    for line in log.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if " ... FAIL" in s or s.startswith("FAIL:") or s.startswith("ERROR:"):
+            return s
+        low = s.lower()
+        if "traceback (most recent" in low:
+            return s
+        if "::error" in low:
+            return s
+        if "error:" in low or "fatal error" in low:
+            return s
+        if "assertionerror" in low or "unittest fail" in low:
+            return s
+    for line in log.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        low = s.lower()
+        if "failed" in low and " ... ok" not in s:
+            return s
+    for line in log.splitlines():
+        if line.strip():
+            return line.strip()
+    return None
+
+
+def _run_shell(script: str, *, cwd: Path, env: dict[str, str]) -> tuple[int, str]:
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        suffix=".sh",
+        prefix="local-ci-",
+        delete=False,
+        encoding="utf-8",
+    ) as tf:
+        tf.write("#!/usr/bin/env bash\nset -euo pipefail\n")
+        tf.write(script)
+        if not script.endswith("\n"):
+            tf.write("\n")
+        script_path = tf.name
+    os.chmod(script_path, 0o755)
+    try:
+        proc = subprocess.run(
+            ["/bin/bash", script_path],
+            cwd=str(cwd),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        log = (proc.stdout or "") + (proc.stderr or "")
+        return proc.returncode, log
+    finally:
+        Path(script_path).unlink(missing_ok=True)
+
+
+def materialize_workspace(source: Path) -> Path:
+    dest = Path(tempfile.mkdtemp(prefix="oos-local-ci-"))
+    ignore = shutil.ignore_patterns(
+        ".git",
+        "__pycache__",
+        "*.pyc",
+        ".DS_Store",
+    )
+    if sys.platform == "darwin":
+        proc = subprocess.run(
+            ["cp", "-R", "-c", str(source) + "/.", str(dest)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            shutil.copytree(
+                source, dest, dirs_exist_ok=True, ignore=ignore, symlinks=True
+            )
+    else:
+        shutil.copytree(source, dest, dirs_exist_ok=True, ignore=ignore, symlinks=True)
+    return dest
+
+
+def run_job(
+    spec: JobSpec,
+    *,
+    workspace: Path,
+    source_root: Path,
+    env_base: dict[str, str],
+    keep_going: bool,
+) -> JobResult:
+    t0 = time.monotonic()
+    steps_out: list[StepResult] = []
+    job_ok = True
+
+    for reg in steps_for_job(spec.workflow, spec.job_id):
+        if reg.mode == "skip":
+            steps_out.append(StepResult(reg.step_name, skipped=True, returncode=0))
+            continue
+
+        if reg.mode == "run_if_env":
+            var = reg.env_var or ""
+            if not env_base.get(var):
+                steps_out.append(StepResult(reg.step_name, skipped=True, returncode=0))
+                continue
+            script = reg.local_run or ""
+        elif reg.mode == "run_local":
+            script = reg.local_run or ""
+        else:
+            script = get_step_run_script(source_root, spec.workflow, spec.job_id, reg.step_name, reg)
+            if not script:
+                steps_out.append(
+                    StepResult(
+                        reg.step_name,
+                        skipped=False,
+                        returncode=1,
+                        first_error_line=f"no run block for step {reg.step_name!r}",
+                    )
+                )
+                job_ok = False
+                if not keep_going:
+                    break
+                continue
+
+        rc, log = _run_shell(script, cwd=workspace, env=env_base)
+        err_line = None if rc == 0 else _first_error_line(log)
+        steps_out.append(
+            StepResult(
+                reg.step_name,
+                skipped=False,
+                returncode=rc,
+                first_error_line=err_line,
+                log_tail="\n".join(log.splitlines()[-30:]),
+            )
+        )
+        if rc != 0:
+            job_ok = False
+            if not keep_going:
+                break
+
+    return JobResult(
+        job_key=spec.job_key,
+        success=job_ok,
+        steps=steps_out,
+        duration_s=time.monotonic() - t0,
+    )
+
+
+def resolve_job_selection(selected: list[str] | None) -> list[JobSpec]:
+    by_key = {j.job_key: j for j in all_jobs()}
+    if not selected:
+        return list(all_jobs())
+    out: list[JobSpec] = []
+    for name in selected:
+        if name not in by_key:
+            known = ", ".join(sorted(by_key))
+            raise SystemExit(f"unknown job {name!r}; known: {known}")
+        out.append(by_key[name])
+    return out
+
+
+def execute_jobs(
+    jobs: list[JobSpec],
+    *,
+    workspace: Path,
+    source_root: Path,
+    env_base: dict[str, str],
+    parallel: int,
+    keep_going: bool,
+) -> list[JobResult]:
+    results: dict[str, JobResult] = {}
+    pending = list(jobs)
+
+    def deps_met(job: JobSpec) -> bool:
+        return all(d in results for d in job.depends_on)
+
+    while pending:
+        ready = [j for j in pending if deps_met(j)]
+        if not ready:
+            raise RuntimeError(
+                "unmet job dependencies: " + ", ".join(j.job_key for j in pending)
+            )
+
+        for j in ready:
+            if j.job_key == "test-rom:summary":
+                asm = results.get("test-rom:asm-check")
+                lua = results.get("test-rom:lua-check")
+                env_base["LOCAL_CI_ASM_OK"] = "1" if asm and asm.success else "0"
+                env_base["LOCAL_CI_LUA_OK"] = "1" if lua and lua.success else "0"
+
+        if parallel > 1 and len(ready) > 1:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=parallel) as pool:
+                futs = {
+                    pool.submit(
+                        run_job,
+                        j,
+                        workspace=workspace,
+                        source_root=source_root,
+                        env_base=env_base,
+                        keep_going=keep_going,
+                    ): j
+                    for j in ready
+                }
+                for fut in concurrent.futures.as_completed(futs):
+                    jr = fut.result()
+                    results[jr.job_key] = jr
+        else:
+            for j in ready:
+                results[j.job_key] = run_job(
+                    j,
+                    workspace=workspace,
+                    source_root=source_root,
+                    env_base=env_base,
+                    keep_going=keep_going,
+                )
+
+        pending = [j for j in pending if j.job_key not in results]
+
+    return [results[j.job_key] for j in jobs]
+
+
+def run_all(
+    *,
+    repo_root: Path,
+    jobs: list[JobSpec],
+    parallel: int,
+    keep_going: bool,
+    skip_drift: bool,
+) -> tuple[list[JobResult], list[str], Path | None]:
+    if not skip_drift:
+        drift_errors = check_registry_drift(repo_root)
+        if drift_errors:
+            return [], drift_errors, None
+
+    asar = find_asar()
+    luac = find_luac()
+    find_node()
+
+    workspace = materialize_workspace(repo_root)
+    path_parts = [os.environ.get("PATH", "")]
+    node = shutil.which("node")
+    if node:
+        path_parts.insert(0, str(Path(node).parent))
+    path_parts.insert(0, str(luac.parent))
+
+    env_base = os.environ.copy()
+    env_base.update(
+        {
+            "LOCAL_CI_ASAR": str(asar),
+            "LOCAL_CI_LUAC": str(luac),
+            "PATH": os.pathsep.join(path_parts),
+        }
+    )
+
+    results = execute_jobs(
+        jobs,
+        workspace=workspace,
+        source_root=repo_root,
+        env_base=env_base,
+        parallel=parallel,
+        keep_going=keep_going,
+    )
+    return results, [], workspace
+
+
+def print_human(results: list[JobResult]) -> None:
+    for jr in results:
+        mark = "PASS" if jr.success else "FAIL"
+        print(f"{jr.job_key}: {mark} ({jr.duration_s:.1f}s)")
+        for st in jr.steps:
+            if st.skipped:
+                print(f"  - {st.step_name}: skipped")
+                continue
+            sm = "ok" if st.returncode == 0 else f"exit {st.returncode}"
+            print(f"  - {st.step_name}: {sm}")
+            if st.returncode != 0 and st.first_error_line:
+                print(f"      first error: {st.first_error_line}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Local parity runner for Oracle GitHub CI workflows."
+    )
+    parser.add_argument("--jobs", nargs="+", metavar="JOB", help="Job keys (default: all)")
+    parser.add_argument("--list", action="store_true", help="List job keys and exit")
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable results")
+    parser.add_argument("--parallel", type=int, default=1, metavar="N")
+    parser.add_argument("--keep-going", action="store_true")
+    parser.add_argument("--skip-drift", action="store_true")
+    parser.add_argument(
+        "--keep-workspace",
+        action="store_true",
+        help="Keep the temp workspace clone for debugging (deleted by default)",
+    )
+    parser.add_argument("--root", type=Path, default=REPO_ROOT)
+    args = parser.parse_args(argv)
+
+    if args.list:
+        for j in all_jobs():
+            print(j.job_key)
+        return 0
+
+    jobs = resolve_job_selection(args.jobs)
+    results, drift_errors, workspace = run_all(
+        repo_root=args.root.resolve(),
+        jobs=jobs,
+        parallel=max(1, args.parallel),
+        keep_going=args.keep_going,
+        skip_drift=args.skip_drift,
+    )
+
+    if drift_errors:
+        if args.json:
+            print(json.dumps({"drift_errors": drift_errors}, indent=2))
+        else:
+            print("Registry drift:", file=sys.stderr)
+            for err in drift_errors:
+                print(f"  {err}", file=sys.stderr)
+        return 1
+
+    payload = {
+        "workspace": str(workspace) if args.keep_workspace else None,
+        "results": [
+            {
+                "job": jr.job_key,
+                "success": jr.success,
+                "duration_s": round(jr.duration_s, 2),
+                "steps": [
+                    {
+                        "name": st.step_name,
+                        "skipped": st.skipped,
+                        "returncode": st.returncode,
+                        "first_error_line": st.first_error_line,
+                    }
+                    for st in jr.steps
+                ],
+            }
+            for jr in results
+        ],
+    }
+
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print_human(results)
+        if workspace and args.keep_workspace:
+            print(f"temp workspace kept: {workspace}")
+    if workspace and not args.keep_workspace:
+        shutil.rmtree(workspace, ignore_errors=True)
+
+    return 0 if all(jr.success for jr in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

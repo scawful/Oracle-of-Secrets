@@ -58,6 +58,8 @@ CourageGate_FrameTick:
   PEA.w $0000 : PLB : PLB
   PEA.w $0000 : PLD
 
+  JSL CourageCrossing_Tick ; boardwalk over/under level, walls and deck priority
+
   LDA.l !CourageGate_FlagAddr : AND.w #$00FF
   BIT.w #!CourageGate_FlagBit : BNE .fast_exit ; once unsealed, ROM keeps stairs open
 
@@ -139,6 +141,7 @@ CourageGate_FrameTick:
   RTL
 }
 
+incsrc "Overworld/courage_crossing.asm"
 incsrc "Overworld/garo_valley_gate.asm"
 
 CourageGate_Bank67End:

@@ -98,13 +98,17 @@ Garo_Healing:
   RTL
 }
 
-; C=1 only for the existing outdoor Garo placement's area. No new placement,
-; dungeon/story flag write, or replacement of other vanilla desert statues.
+; C=1 for the Garo Watchman's two homes: the original OW $36 dojo, and the
+; Garo valley on the lower physical page ($BA) of tall special parent $B2
+; (decisions.org 2026-12-05; world Y >= $0E00). Other $57 statues stay vanilla.
 Garo_IsMinesNPC:
 {
   LDA.b $1B : BNE .no
   LDA.b $8B : BNE .no
-  LDA.b $8A : CMP.b #$36 : BNE .no
+  LDA.b $8A : CMP.b #$36 : BEQ .yes
+  CMP.b #$B2 : BNE .no
+  LDA.w SprYH, X : CMP.b #$0E : BCC .no
+.yes
   SEC
   RTS
   .no
@@ -150,6 +154,28 @@ org $6B9000 ; @manifest-org-bank=$6B
 !Garo_ArenaMaxX           = $0F38
 !Garo_ArenaMinY           = $0EB0
 !Garo_ArenaMaxY           = $0EF0
+
+; Garo valley (lower $B2 page): the same arena shape, translated so its corner
+; ($0EC0,$0EB0) lands at world ($0550,$0F38) = parent-local (336,824), on the
+; flat court east of the Spiked Roll gate. Native valley placement goes at
+; world ($0580,$0F48) = parent-local (384,840), tile (24,52).
+!GaroValley_DX            = (($10000+$0550-$0EC0)&$FFFF) ; -$0970
+!GaroValley_DY            = ($0F38-$0EB0)                 ; +$0088
+!GaroSpot_0               = 0
+!GaroSpot_1               = 1
+!GaroSpot_2               = 2
+!GaroSpot_Hit1            = 3
+!GaroSpot_Hit2            = 4
+
+; Valley roles (decisions.org 2026-12-05, Garo A). The $57 within 16 px of the
+; native Watchman spot is the Watchman; every other valley $57 is a cloaked
+; scout, A west of the Watchman and B east. SprSubtype holds the role
+; (0 Watchman, 1 scout A, 2 scout B), so the scout's RedRock bit is subtype << 2.
+; The Watchman stays hidden until both scouts are down.
+!GaroValley_WatchX        = $0580
+!GaroValley_WatchY        = $0F48
+!GaroScout_MaxHits        = 2
+!GaroScout_AmbushRange    = 40
 
 ; Garo 4BPP tile IDs in OBJ Page 1 Slot 0 bottom ($5200-$53FF, LW Global SP-4)
 !GaroChr_HeadDown         = $20
@@ -274,6 +300,12 @@ GaroDuel_Prep:
   LDA.b #$00 : PHA : PLB
   SEP #$30
 
+  JSR GaroValley_AssignRole
+  LDA.w SprSubtype, X : BEQ .watchman
+    JSR GaroScout_Prep
+    PLB : PLP : RTL
+
+.watchman
   JSL GaroDuel_IsCompleted : BCC .active
     STZ.w SprState, X
     PLB : PLP : RTL
@@ -288,8 +320,9 @@ GaroDuel_Prep:
   STA.l GaroDuel_Facing
   STA.w SprTimerE, X
   STA.w SprMiscE, X
-  LDA.b #$36 : STA.l GaroDuel_AreaStamp
+  LDA.b $8A : STA.l GaroDuel_AreaStamp
   LDA.b #$40 : STA.w SprHealth, X
+  LDA.b #$01 : STA.w SprBump, X          ; lunge contact: class 1 = 1/2 heart in every mail
 
   ; Allocate 6 OAM slots ($05 + 1 = 6: head, body, optional flame, shadow)
   ; while keeping bit 7 Harmless NPC set so ShowSolicitedMessage ($05E1A7) works.
@@ -313,26 +346,17 @@ GaroDuel_Prep:
   BRA .done
 
 .prep_spot1
-  LDA.b #!Garo_Spot1X&$FF : STA.w SprX, X
-  LDA.b #!Garo_Spot1X>>8  : STA.w SprXH, X
-  LDA.b #!Garo_Spot1Y&$FF : STA.w SprY, X
-  LDA.b #!Garo_Spot1Y>>8  : STA.w SprYH, X
+  LDA.b #!GaroSpot_1 : JSR GaroDuel_PlaceSpot
   LDA.b #$02 : STA.l GaroDuel_State
   BRA .done
 
 .prep_spot2
-  LDA.b #!Garo_Spot2X&$FF : STA.w SprX, X
-  LDA.b #!Garo_Spot2X>>8  : STA.w SprXH, X
-  LDA.b #!Garo_Spot2Y&$FF : STA.w SprY, X
-  LDA.b #!Garo_Spot2Y>>8  : STA.w SprYH, X
+  LDA.b #!GaroSpot_2 : JSR GaroDuel_PlaceSpot
   LDA.b #$04 : STA.l GaroDuel_State
   BRA .done
 
 .prep_defeated
-  LDA.b #!Garo_Spot0X&$FF : STA.w SprX, X
-  LDA.b #!Garo_Spot0X>>8  : STA.w SprXH, X
-  LDA.b #!Garo_Spot0Y&$FF : STA.w SprY, X
-  LDA.b #!Garo_Spot0Y>>8  : STA.w SprYH, X
+  LDA.b #!GaroSpot_0 : JSR GaroDuel_PlaceSpot
   LDA.b #$06 : STA.l GaroDuel_State
 
 .done
@@ -395,6 +419,13 @@ GaroDuel_Draw:
   LDA.b #$00 : PHA : PLB
   SEP #$30
 
+  LDA.w SprSubtype, X : BEQ .watchman
+    JSR GaroScout_Draw
+    JMP .exit
+.watchman
+  JSR GaroValley_WatchmanHidden : BCC .not_hidden
+    JMP .exit
+.not_hidden
   JSL GaroDuel_IsCompleted : BCC .alive
     JMP .exit
 .alive
@@ -568,19 +599,27 @@ GaroDuel_CalcDistances:
 ; ------------------------------------------------------------------------------
 GaroDuel_UpdateFacing:
 {
+  JSR GaroDuel_FacingToLink
+  STA.l GaroDuel_Facing
+  RTS
+}
+
+; A = facing toward Link (0=Down, 1=Up, 2=Left, 3=Right). Clobbers $00-$09.
+GaroDuel_FacingToLink:
+{
   JSR GaroDuel_CalcDistances
   REP #$20
   LDA.b $04 : CMP.b $06 : BCC .vertical
     ; Horizontal dominant: Right if LinkX >= GaroX else Left
     LDA.b $22 : CMP.b $00 : BCC .face_left
-      SEP #$20 : LDA.b #$03 : STA.l GaroDuel_Facing : RTS
+      SEP #$20 : LDA.b #$03 : RTS
 .face_left
-    SEP #$20 : LDA.b #$02 : STA.l GaroDuel_Facing : RTS
+    SEP #$20 : LDA.b #$02 : RTS
 .vertical
   LDA.b $20 : CMP.b $02 : BCC .face_up
-    SEP #$20 : LDA.b #$00 : STA.l GaroDuel_Facing : RTS
+    SEP #$20 : LDA.b #$00 : RTS
 .face_up
-  SEP #$20 : LDA.b #$01 : STA.l GaroDuel_Facing : RTS
+  SEP #$20 : LDA.b #$01 : RTS
 }
 
 ; ------------------------------------------------------------------------------
@@ -635,24 +674,277 @@ GaroDuel_StepTowardLink:
   JSR GaroDuel_CalcDistances
   REP #$20
   LDA.b $22 : CMP.b $00 : BEQ .step_y : BCC .move_left
-    LDA.b $00 : CMP.w #!Garo_ArenaMaxX : BCS .step_y
+    JSR GaroDuel_LocalX : CMP.w #!Garo_ArenaMaxX : BCS .step_y
     INC.b $00 : BRA .step_y
 .move_left
-  LDA.b $00 : CMP.w #!Garo_ArenaMinX : BCC .step_y
+  JSR GaroDuel_LocalX : CMP.w #!Garo_ArenaMinX : BCC .step_y
   BEQ .step_y
     DEC.b $00
 .step_y
   LDA.b $20 : CMP.b $02 : BEQ .commit_pos : BCC .move_up
-    LDA.b $02 : CMP.w #!Garo_ArenaMaxY : BCS .commit_pos
+    JSR GaroDuel_LocalY : CMP.w #!Garo_ArenaMaxY : BCS .commit_pos
     INC.b $02 : BRA .commit_pos
 .move_up
-  LDA.b $02 : CMP.w #!Garo_ArenaMinY : BCC .commit_pos
+  JSR GaroDuel_LocalY : CMP.w #!Garo_ArenaMinY : BCC .commit_pos
   BEQ .commit_pos
     DEC.b $02
 .commit_pos
   SEP #$20
   LDA.b $00 : STA.w SprX, X : LDA.b $01 : STA.w SprXH, X
   LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Area translation. The duel is authored in OW $36 dojo coordinates; in the Garo
+; valley ($8A = $B2) every position is shifted by (!GaroValley_DX, !GaroValley_DY).
+; GaroDuel_LocalX/Y: M=16 in/out; return $00 / $02 mapped back to $36 space.
+; ------------------------------------------------------------------------------
+GaroDuel_LocalX:
+{
+  LDA.b $8A : AND.w #$00FF : CMP.w #$00B2 : BNE .same
+    LDA.b $00 : SEC : SBC.w #!GaroValley_DX
+    RTS
+.same
+  LDA.b $00
+  RTS
+}
+
+GaroDuel_LocalY:
+{
+  LDA.b $8A : AND.w #$00FF : CMP.w #$00B2 : BNE .same
+    LDA.b $02 : SEC : SBC.w #!GaroValley_DY
+    RTS
+.same
+  LDA.b $02
+  RTS
+}
+
+; A = !GaroSpot_* index (0..4), X = sprite slot. M=8, X=8, DBR=$00.
+; Moves the Garo to that spot in the current area. Clobbers $00-$03. Preserves X.
+GaroDuel_PlaceSpot:
+{
+  PHX
+  ASL #2 : TAX
+  REP #$20
+  LDA.l GaroDuel_SpotTable+0, X : STA.b $00
+  LDA.l GaroDuel_SpotTable+2, X : STA.b $02
+  LDA.b $8A : AND.w #$00FF : CMP.w #$00B2 : BNE .same
+    LDA.b $00 : CLC : ADC.w #!GaroValley_DX : STA.b $00
+    LDA.b $02 : CLC : ADC.w #!GaroValley_DY : STA.b $02
+.same
+  SEP #$20
+  PLX
+  LDA.b $00 : STA.w SprX, X : LDA.b $01 : STA.w SprXH, X
+  LDA.b $02 : STA.w SprY, X : LDA.b $03 : STA.w SprYH, X
+  RTS
+}
+
+GaroDuel_SpotTable:
+  dw !Garo_Spot0X, !Garo_Spot0Y
+  dw !Garo_Spot1X, !Garo_Spot1Y
+  dw !Garo_Spot2X, !Garo_Spot2Y
+  dw !Garo_Hit1X,  !Garo_Hit1Y
+  dw !Garo_Hit2X,  !Garo_Hit2Y
+
+; Lunge contact: 1/2 heart (SprBump class 1) when the lunging Garo overlaps
+; Link's body and Link is not already recoiling or invulnerable.
+; Expects $00/$02 = Garo position (GaroDuel_StepTowardLink output). M=8, X=8.
+GaroDuel_LungeContact:
+{
+  LDA.b $46 : ORA.w $037B : BNE .done
+  LDA.b $4D : BNE .done                  ; Link already in a recoil/aux state
+  REP #$20
+  LDA.b $22 : SEC : SBC.b $00 : CLC : ADC.w #12 : CMP.w #24 : BCS .miss
+  LDA.b $20 : SEC : SBC.b $02 : CLC : ADC.w #12 : CMP.w #24
+.miss
+  SEP #$20
+  BCS .done
+  JSL Sprite_AttemptDamageToPlayerPlusRecoil
+.done
+  RTS
+}
+
+; ------------------------------------------------------------------------------
+; Garo valley roles and scouts (all M=8, X=8, DBR=$00, X = slot; preserve X).
+; ------------------------------------------------------------------------------
+; C=1 in the Garo valley. Garo_IsMinesNPC already limits $B2 to the lower page.
+GaroValley_IsHere:
+{
+  LDA.b $8A : CMP.b #$B2 : BNE .no
+  SEC
+  RTS
+.no
+  CLC
+  RTS
+}
+
+; C=1 while the valley Watchman waits for both scouts to fall.
+GaroValley_WatchmanHidden:
+{
+  JSR GaroValley_IsHere : BCC .done
+  LDA.l RedRockQuestFlags
+  AND.b #(!RedRock_ScoutA|!RedRock_ScoutB)
+  CMP.b #(!RedRock_ScoutA|!RedRock_ScoutB) : BEQ .shown
+  SEC
+  RTS
+.shown
+  CLC
+.done
+  RTS
+}
+
+; SprSubtype = 0 outside the valley and for the Watchman; 1/2 for scouts A/B.
+GaroValley_AssignRole:
+{
+  STZ.w SprSubtype, X
+  JSR GaroValley_IsHere : BCC .done
+  JSR GaroDuel_CalcDistances             ; $00/$02 = sprite position
+  REP #$20
+  LDA.b $00 : SEC : SBC.w #!GaroValley_WatchX : CLC : ADC.w #16 : CMP.w #32 : BCS .scout
+  LDA.b $02 : SEC : SBC.w #!GaroValley_WatchY : CLC : ADC.w #16 : CMP.w #32 : BCS .scout
+  SEP #$20
+  RTS
+.scout
+  LDA.b $00 : CMP.w #!GaroValley_WatchX
+  SEP #$20
+  LDA.b #$01 : BCC .store                ; west of the Watchman = scout A
+    INC A                                ; east = scout B
+.store
+  STA.w SprSubtype, X
+.done
+  RTS
+}
+
+GaroScout_Prep:
+{
+  LDA.w SprSubtype, X : ASL #2 : AND.l RedRockQuestFlags : BEQ .alive
+    STZ.w SprState, X                    ; this scout is already down
+    RTS
+.alive
+  STZ.w SprMiscB, X                      ; hits taken
+  STZ.w SprMiscD, X                      ; pause / i-frame counter
+  STZ.w SprMiscG, X                      ; 0 = cloaked, 1 = attacking
+  STZ.w SprMiscE, X                      ; facing
+  LDA.b #$40 : STA.w SprHealth, X
+  LDA.b #$01 : STA.w SprBump, X          ; class 1 = 1/2 heart in every mail
+  LDA.b #$85 : STA.w SprNbrOAM, X
+  LDA.w SprGfxProps, X : ORA.b #$50 : STA.w SprGfxProps, X ; impervious while cloaked
+  LDA.w SprDefl, X : AND.b #$7F : STA.w SprDefl, X
+  JSR GaroDuel_EnsureVram
+  RTS
+}
+
+; Cloaked until Link comes within !GaroScout_AmbushRange or the Lens finds it;
+; then stalks Link, hits for 1/2 heart on contact, and falls after two hits.
+GaroScout_Tick:
+{
+  LDA.b $10 : CMP.b #$09 : BNE .rts
+  LDA.w SprFloor, X : CMP.b $EE : BNE .rts
+  JSR GaroDuel_FacingToLink : STA.w SprMiscE, X
+  LDA.w SprMiscG, X : BNE .active
+
+if defined("LENS_TRUESIGHT_API")
+  JSL Lens_IsSpriteRevealed : BCS .reveal
+endif
+  JSR GaroDuel_CalcDistances
+  REP #$20
+  LDA.b $08 : CMP.w #!GaroScout_AmbushRange
+  SEP #$20
+  BCS .rts
+.reveal
+  LDA.b #$01 : STA.w SprMiscG, X
+  LDA.b #$10 : STA.w SprMiscD, X         ; materialize before moving
+  LDA.w SprGfxProps, X : AND.b #$BF : STA.w SprGfxProps, X
+  JSR GaroDuel_SpawnPoof
+.rts
+  RTS
+
+.active
+  LDA.b #$40 : STA.w SprHealth, X
+  LDA.w SprMiscD, X : BEQ .ready
+    DEC A : STA.w SprMiscD, X            ; hold still while flaring / recoiling
+    RTS
+.ready
+  JSR GaroScout_CheckHit : BCS .hit
+  LDA.b $1A : AND.b #$01 : BNE .rts      ; step every 2nd frame
+  JSR GaroDuel_StepTowardLink
+  JMP GaroDuel_LungeContact
+
+.hit
+  LDA.b #$40 : STA.w SprHealth, X
+  LDA.b #$08 : STA.w $012E               ; sword strike sfx
+  PHX : JSL Sprite_SpawnPoofGarnish : PLX
+  LDA.w SprMiscB, X : INC A : STA.w SprMiscB, X
+  CMP.b #!GaroScout_MaxHits : BCS .down
+  LDA.b #!GaroDuel_HitIFrames : STA.w SprMiscD, X
+  RTS
+.down
+  LDA.w SprSubtype, X : ASL #2
+  ORA.l RedRockQuestFlags : STA.l RedRockQuestFlags
+  LDA.b #$21 : STA.w $012E               ; flame-vanish
+  STZ.w SprState, X
+  RTS
+}
+
+; Same hit rules as the duel: engine damage, or a fresh sword swing in reach.
+GaroScout_CheckHit:
+{
+  JSL Sprite_CheckDamageFromPlayer : BCS .yes
+  LDA.w SprHealth, X : CMP.b #$40 : BCC .yes
+  LDA.l $7EF359 : BEQ .no
+  LDA.b $3C : BEQ .no
+  CMP.b #$09 : BCS .no
+  JSR GaroDuel_CalcDistances
+  REP #$20
+  LDA.b $08 : CMP.w #$001C
+  SEP #$20
+  BCC .yes
+.no
+  CLC
+  RTS
+.yes
+  SEC
+  RTS
+}
+
+GaroScout_Draw:
+{
+  LDA.w SprMiscG, X : BNE .visible
+if defined("LENS_TRUESIGHT_API")
+  JSL Lens_IsSpriteRevealed : BCS .visible
+endif
+  RTS
+.visible
+  JSR GaroDuel_EnsureVram
+  LDA.l Garo_VramState : CMP.b #$01 : BNE .rts
+  JSL Sprite_PrepOamCoord : BCS .rts
+  JSL Sprite_OAM_AllocateDeferToPlayer
+  LDA.w SprMiscD, X : AND.b #$06 : EOR.b #!GaroPal_Sp4
+  ORA.b #!GaroProp_Base : STA.b $08
+  LDY.b #$00
+
+  LDA.w SprMiscE, X : AND.b #$03 : PHX : TAX
+  LDA.l GaroDuel_HeadChrTable, X : STA.b $0C
+  LDA.l GaroDuel_FlipTable, X : ORA.b $08 : STA.b $0D
+  PLX
+  STZ.b $0A
+  LDA.b #$F9 : STA.b $0B
+  JSR GaroDuel_Emit16x16                 ; head
+
+  LDA.w SprMiscE, X : AND.b #$03 : PHX : TAX
+  LDA.l GaroDuel_BodyChrTable, X : STA.b $0C
+  LDA.l GaroDuel_FlipTable, X : ORA.b $08 : STA.b $0D
+  CPX.b #$02 : BCS .body_ready           ; stride flip on Down/Up only
+    LDA.b $1A : AND.b #$08 : BEQ .body_ready
+    LDA.b $0D : EOR.b #$40 : STA.b $0D
+.body_ready
+  PLX
+  STZ.b $0A
+  LDA.b #$01 : STA.b $0B
+  JSR GaroDuel_Emit16x16                 ; body
+  JSL Sprite_DrawShadow
+.rts
   RTS
 }
 
@@ -664,11 +956,24 @@ GaroDuel_Tick:
   PHB : LDA.b #$00 : PHA : PLB
   SEP #$30
 
+  LDA.w SprSubtype, X : BEQ .watchman
+    JSR GaroScout_Tick
+    JMP .exit
+.watchman
+  JSR GaroValley_WatchmanHidden : BCC .not_hidden
+    JMP .exit
+.not_hidden
   JSL GaroDuel_IsCompleted : BCC .not_done
     STZ.w SprState, X
     JMP .exit
 
 .not_done
+  ; First frame the valley Watchman is visible: latch the reveal and flare in.
+  JSR GaroValley_IsHere : BCC .reveal_done
+  LDA.l RedRockQuestFlags : AND.b #!RedRock_WatchmanShown : BNE .reveal_done
+    LDA.l RedRockQuestFlags : ORA.b #!RedRock_WatchmanShown : STA.l RedRockQuestFlags
+    JSR GaroDuel_SpawnPoof
+.reveal_done
   LDA.l GaroDuel_AnimTick : INC A : STA.l GaroDuel_AnimTick
 
   ; Keep alive only in OW gameplay $09 on same floor
@@ -703,10 +1008,7 @@ GaroDuel_Tick:
   SEP #$20
   BCS .s0_wait
     JSR GaroDuel_SpawnPoof
-    LDA.b #!Garo_Spot1X&$FF : STA.w SprX, X
-    LDA.b #!Garo_Spot1X>>8  : STA.w SprXH, X
-    LDA.b #!Garo_Spot1Y&$FF : STA.w SprY, X
-    LDA.b #!Garo_Spot1Y>>8  : STA.w SprYH, X
+    LDA.b #!GaroSpot_1 : JSR GaroDuel_PlaceSpot
     LDA.l GaroQuestFlags : AND.b #($FF^!GaroQuest_BlinkMask)
     ORA.b #$01 : STA.l GaroQuestFlags
     LDA.b #!GaroDuel_BlinkFrames : STA.l GaroDuel_Timer
@@ -737,10 +1039,7 @@ GaroDuel_Tick:
   SEP #$20
   BCS .s2_wait
     JSR GaroDuel_SpawnPoof
-    LDA.b #!Garo_Spot2X&$FF : STA.w SprX, X
-    LDA.b #!Garo_Spot2X>>8  : STA.w SprXH, X
-    LDA.b #!Garo_Spot2Y&$FF : STA.w SprY, X
-    LDA.b #!Garo_Spot2Y>>8  : STA.w SprYH, X
+    LDA.b #!GaroSpot_2 : JSR GaroDuel_PlaceSpot
     LDA.l GaroQuestFlags : AND.b #($FF^!GaroQuest_BlinkMask)
     ORA.b #$02 : STA.l GaroQuestFlags
     LDA.b #!GaroDuel_BlinkFrames : STA.l GaroDuel_Timer
@@ -827,12 +1126,10 @@ GaroDuel_Tick:
 
   ; Counter-blink position on hits 1 and 2, clamped to Ruined Desert Dojo plateau
   CMP.b #$01 : BNE .hit2_pos
-    LDA.b #!Garo_Hit1X&$FF : STA.w SprX, X : LDA.b #!Garo_Hit1X>>8 : STA.w SprXH, X
-    LDA.b #!Garo_Hit1Y&$FF : STA.w SprY, X : LDA.b #!Garo_Hit1Y>>8 : STA.w SprYH, X
+    LDA.b #!GaroSpot_Hit1 : JSR GaroDuel_PlaceSpot
     JMP .duel_motion
 .hit2_pos
-  LDA.b #!Garo_Hit2X&$FF : STA.w SprX, X : LDA.b #!Garo_Hit2X>>8 : STA.w SprXH, X
-  LDA.b #!Garo_Hit2Y&$FF : STA.w SprY, X : LDA.b #!Garo_Hit2Y>>8 : STA.w SprYH, X
+  LDA.b #!GaroSpot_Hit2 : JSR GaroDuel_PlaceSpot
   JMP .duel_motion
 
 .duel_won
@@ -840,10 +1137,7 @@ GaroDuel_Tick:
   LDA.b #$06 : STA.l GaroDuel_State
   LDA.b #$00 : STA.l GaroDuel_Facing : STA.l GaroDuel_SubPhase : STA.l GaroDuel_IFrames
   LDA.w SprGfxProps, X : ORA.b #$40 : STA.w SprGfxProps, X
-  LDA.b #!Garo_Spot0X&$FF : STA.w SprX, X
-  LDA.b #!Garo_Spot0X>>8  : STA.w SprXH, X
-  LDA.b #!Garo_Spot0Y&$FF : STA.w SprY, X
-  LDA.b #!Garo_Spot0Y>>8  : STA.w SprYH, X
+  LDA.b #!GaroSpot_0 : JSR GaroDuel_PlaceSpot
   PHX
   JSL Sprite_SpawnPoofGarnish
   LDA.b #!GaroMsg_Defeated&$FF : LDY.b #!GaroMsg_Defeated>>8
@@ -887,6 +1181,7 @@ GaroDuel_Tick:
   ; Burst 2px/frame toward Link inside arena plateau
   JSR GaroDuel_StepTowardLink
   JSR GaroDuel_StepTowardLink
+  JSR GaroDuel_LungeContact              ; 1/2 heart on contact (decisions.org 2026-12-05)
   LDA.l GaroDuel_Timer : CMP.b #!GaroDuel_LungeFrames : BCC .dm_done
     LDA.b #$03 : STA.l GaroDuel_SubPhase
     LDA.b #$00 : STA.l GaroDuel_Timer

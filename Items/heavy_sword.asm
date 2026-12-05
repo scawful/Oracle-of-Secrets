@@ -348,7 +348,8 @@ pullpc
 ; - Lupo Mountain (OW $5E north Goron) broken Greatblade gift,
 ;   gated on Abyss beach smith partner rescue ($7EF3C9 & $20).
 ; - Smiths Hut (Rm $0121) Dwarven Swordsmith reforge of Broken Greatblade,
-;   gated on beach rescue ($7EF3C9 & $20) AND D6 Goron Mines ($7EF37A & $01).
+;   gated on beach rescue ($7EF3C9 & $20), D6 Goron Mines ($7EF37A & $01) and
+;   Biggoron's Summit Ore (RedRockQuestFlags $7EF449 & !RedRock_SummitOre).
 ; =========================================================
 !HEAVY_SWORD_RESCUE_GATE_MSG = $01B0 ; placeholder until final story binding
 !HEAVY_SWORD_GRANT_MSG       = $01B2 ; placeholder until final story binding
@@ -491,11 +492,14 @@ HeavySword_LupoGoronTalk:
 
 ; Hooks Rm $0121 Sprite_Smith ($06:B404, M=8, X=8, X=sprite slot).
 ; Preserves vanilla Smith flows while adding Broken Greatblade -> L3 reforge
-; gated on both beach rescue ($7EF3C9 & $20) and D6 clear (Crystals & $01).
+; gated on beach rescue ($7EF3C9 & $20), D6 clear (Crystals & $01) and
+; Biggoron's Summit Ore (RedRockQuestFlags & !RedRock_SummitOre).
 HeavySword_SmithState0Hook:
 {
   LDA.l $7EF3C9 : AND.b #$20 : BEQ .not_rescued
   LDA.l Crystals : AND.b #!Crystal_D6_GoronMines : BEQ .vanilla_rescued
+  ; Biggoron's Summit Ore (decisions.org 2026-12-05) is the reforge material.
+  LDA.l RedRockQuestFlags : AND.b #!RedRock_SummitOre : BEQ .vanilla_rescued
   LDA.l SwordSlotFlags
   AND.b #!SwordSlot_HeavyOwned|!SwordSlot_HeavyReforged
   CMP.b #!SwordSlot_HeavyOwned
@@ -515,5 +519,68 @@ HeavySword_SmithState0Hook:
   .not_rescued
   JML $06B41D
 }
-assert pc() <= $6A9000
+
+; Biggoron voice on the $B2 summit (decisions.org 2026-12-05, Biggoron A).
+; Called from Sprites/NPCs/goron_villager_cast.asm GoronCast_BiggoronMain
+; (X = sprite slot, M=8/X=8). Invisible, solid talk point under his mouth:
+;   ore given               -> after line
+;   no Goron Mask           -> rumble Link cannot follow
+;   Goron Mask, no blade    -> greeting, sets !RedRock_MetBiggoron
+;   Goron Mask + Greatblade -> gives the Summit Ore (Met + SummitOre)
+; Takes nothing. Preserves X; returns with caller's DBR and P.
+; Placeholder messages until scawful approves the drafts
+; (handoffs/goron_region_sprites_2026-12-05/DIALOGUE_DRAFT.md).
+!BIGGORON_MSG_RUMBLE = $01B1
+!BIGGORON_MSG_GREET  = $01B0
+!BIGGORON_MSG_ORE    = $01B2
+!BIGGORON_MSG_AFTER  = $01E1
+
+HeavySword_BiggoronTalk:
+{
+  PHP : PHB
+  SEP #$30
+  LDA.b #$00 : PHA : PLB
+
+  JSL Sprite_PlayerCantPassThrough
+  STZ.w SprFrame, X
+  STZ.w SprMiscC, X
+
+  LDA.l RedRockQuestFlags : AND.b #!RedRock_SummitOre : BEQ .no_ore
+    LDY.b #(!BIGGORON_MSG_AFTER>>8) : LDA.b #(!BIGGORON_MSG_AFTER&$FF)
+    BRA .show_and_exit
+
+.no_ore
+  LDA.w $02B2 : CMP.b #$0B : BEQ .goron
+    LDY.b #(!BIGGORON_MSG_RUMBLE>>8) : LDA.b #(!BIGGORON_MSG_RUMBLE&$FF)
+    BRA .show_and_exit
+
+.goron
+  LDA.l SwordSlotFlags : AND.b #!SwordSlot_HeavyOwned : BNE .has_blade
+    LDY.b #(!BIGGORON_MSG_GREET>>8) : LDA.b #(!BIGGORON_MSG_GREET&$FF)
+    JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+    BCC .exit
+    LDA.l RedRockQuestFlags : ORA.b #!RedRock_MetBiggoron : STA.l RedRockQuestFlags
+    BRA .exit
+
+.has_blade
+  LDY.b #(!BIGGORON_MSG_ORE>>8) : LDA.b #(!BIGGORON_MSG_ORE&$FF)
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+  BCC .exit
+  LDA.l RedRockQuestFlags
+  ORA.b #!RedRock_MetBiggoron|!RedRock_SummitOre
+  STA.l RedRockQuestFlags
+  LDA.b #$2D : STA.w $012F              ; milestone jingle
+  BRA .exit
+
+.show_and_exit
+  JSL Sprite_ShowSolicitedMessageIfPlayerFacing
+.exit
+  PLB : PLP
+  RTL
+}
+; Bank $6A split (Act II coordinator, 2026-12-05): $6A82A0-$6A8FFF belongs to
+; the goron-region lane for Red Rock scout and role code; the escape lane
+; keeps $6AF800 and up. Code added here must end before $6A9000, where
+; SkyWatchLog_GrantFromGarrisonOwl starts.
+assert pc() <= $6A9000, "heavy_sword/goron-region code overran $6A8FFF"
 pullpc

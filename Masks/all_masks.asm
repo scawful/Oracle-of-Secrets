@@ -193,6 +193,7 @@ pushpc
 ; Shrine of Origins ($05 <-> $F7) & Unified Minish Portal Engine: Bank $62 low half ($628000..$6297FF).
 org $628000 ; @manifest-org-bank=$62
   incsrc "Masks/minish_portal_engine.asm"
+  incsrc "Masks/minish_stump_areas.asm"
   incsrc "Masks/shrine_origins.asm"
   incsrc "Sprites/NPCs/shrine_caretaker.asm"
 assert pc() <= $629800, "Shrine of Origins overlaps the side-door art slot ($629800-$62A7FF)"

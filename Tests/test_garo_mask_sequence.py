@@ -380,6 +380,176 @@ class GaroMaskSequenceTests(unittest.TestCase):
         self.assertEqual(c.rb(0x7E012F), 0x2D)
         self.assertEqual(c.rb(0x7E0DD0 + 0), 0x00)
 
+    def _setup_valley_garo(self, slot: int = 0, x: int = 0x0580, y: int = 0x0F48,
+                           redrock: int = 0x0C):
+        """Garo valley: lower physical page ($BA) of special tall parent $B2.
+
+        redrock seeds RedRockQuestFlags; the default $0C has both scouts down,
+        so the Watchman is out.
+        """
+        c = self.client
+        c.wb(0x7EF449, redrock)
+        c.wb(0x7E001B, 0x00)
+        c.wb(0x7E008B, 0x00)
+        c.wb(0x7E008A, 0xB2)
+        c.wb(0x7E0010, 0x09)
+        c.wb(0x7E00EE, 0x00)
+        c.ww(0x7E00E2, x - 0x78)
+        c.ww(0x7E00E8, y - 0x88)
+        c.ww(0x7E0022, x + 0x40)
+        c.ww(0x7E0020, y + 0x30)
+        c.wb(0x7E0DD0 + slot, 0x09)
+        c.wb(0x7E0E20 + slot, 0x57)
+        c.wb(0x7E0D10 + slot, x & 0xFF)
+        c.wb(0x7E0D30 + slot, (x >> 8) & 0xFF)
+        c.wb(0x7E0D00 + slot, y & 0xFF)
+        c.wb(0x7E0D20 + slot, (y >> 8) & 0xFF)
+        c.jsl(0x0DB818, x=slot)
+        c.jsl(self.labels["Garo_Prep"], x=slot, db=0x06)
+
+    def test_06_garo_valley_outpost_arena_and_lunge_damage(self):
+        """decisions.org 2026-12-05 Garo A: duel moves to the $BA valley, lunge hurts."""
+        c = self.client
+        dx, dy = 0x0550 - 0x0EC0, 0x0F38 - 0x0EB0
+
+        # Upper $B2 page (summit, y < $0E00): a $57 there stays a vanilla statue.
+        self._setup_valley_garo(x=0x0520, y=0x0D00)
+        self.assertEqual(c.rb(0x7F5F6B), 0x00, "summit $57 must not become the Watchman")
+
+        c.reset_all()
+        self._setup_valley_garo()
+        self.assertEqual(c.rb(0x7F5F6B), 0xB2)          # GaroDuel_AreaStamp
+        self.assertEqual(c.rb(0x7E0CD2), 0x01)          # SprBump class 1 (1/2 heart)
+        self.assertEqual(c.rb(0x7F5F67), 0x00)
+
+        # Duel clamps to the translated valley arena.
+        c.wb(0x7F5F67, 0x05)
+        for addr in (0x7F5F68, 0x7F5F69, 0x7F5F6A, 0x7F5F80):
+            c.wb(addr, 0x00)
+        c.ww(0x7E0022, 0x0700)
+        c.ww(0x7E0020, 0x0FF0)
+        c.wb(0x7E0046, 0x01)  # Link recoiling: lunge contact must skip
+        for _ in range(110):
+            c.jsl(self.labels["GaroDuel_Tick"], x=0)
+            gx = c.rb(0x7E0D10) | (c.rb(0x7E0D30) << 8)
+            gy = c.rb(0x7E0D00) | (c.rb(0x7E0D20) << 8)
+            self.assertGreaterEqual(gx, 0x0EC0 + dx)
+            self.assertLessEqual(gx, 0x0F38 + dx)
+            self.assertGreaterEqual(gy, 0x0EB0 + dy)
+            self.assertLessEqual(gy, 0x0EF0 + dy)
+
+        # Lunge contact on Link -> 1/2 heart (4/8) through the vanilla damage path.
+        c.wb(0x7E0046, 0x00)
+        c.wb(0x7E037B, 0x00)
+        c.wb(0x7E004D, 0x00)
+        c.wb(0x7E0373, 0x00)
+        c.wb(0x7EF35B, 0x00)  # Green Mail
+        c.wb(0x7F5F80, 0x02)  # SubPhase 2 = Lunge
+        c.wb(0x7F5F69, 0x00)
+        gx = c.rb(0x7E0D10) | (c.rb(0x7E0D30) << 8)
+        gy = c.rb(0x7E0D00) | (c.rb(0x7E0D20) << 8)
+        c.ww(0x7E0022, gx + 2)
+        c.ww(0x7E0020, gy + 2)
+        c.jsl(self.labels["GaroDuel_Tick"], x=0)
+        self.assertEqual(c.rb(0x7E0373), 0x04, "lunge contact must queue 1/2 heart")
+
+        # Three hits -> kneel at the translated Spot 0.
+        c.wb(0x7E0046, 0x00)
+        c.wb(0x7F5F67, 0x05)
+        c.wb(0x7F5F68, 0x00)
+        c.wb(0x7EF359, 0x01)
+        for hit in (1, 2, 3):
+            c.wb(0x7F5F6A, 0x00)
+            gx = c.rb(0x7E0D10) | (c.rb(0x7E0D30) << 8)
+            gy = c.rb(0x7E0D00) | (c.rb(0x7E0D20) << 8)
+            c.ww(0x7E0022, gx)
+            c.ww(0x7E0020, gy + 8)
+            c.wb(0x7E003C, 0x02)
+            c.jsl(self.labels["GaroDuel_Tick"], x=0)
+            self.assertEqual(c.rb(0x7F5F68), hit)
+        self.assertEqual(c.rb(0x7F5F67), 0x06)
+        gx = c.rb(0x7E0D10) | (c.rb(0x7E0D30) << 8)
+        gy = c.rb(0x7E0D00) | (c.rb(0x7E0D20) << 8)
+        self.assertEqual((gx, gy), (0x0EF8 + dx, 0x0EE8 + dy))
+
+    def test_07_garo_valley_scouts_gate_the_watchman(self):
+        """Garo A: two cloaked scouts ambush; the Watchman appears after both fall."""
+        c = self.client
+        SUBTYPE, MISC_B, MISC_D, MISC_G = 0x7E0E30, 0x7E0DB0, 0x7E0E90, 0x7E0ED0
+        REDROCK = 0x7EF449
+        scout_a = (0x0568, 0x0F50)   # valley Spot 1, west of the Watchman
+        scout_b = (0x05A8, 0x0F50)   # valley Spot 2, east
+
+        # Roles come from position: Watchman spot -> 0, west -> scout A, east -> scout B.
+        self._setup_valley_garo(redrock=0x00)
+        self.assertEqual(c.rb(SUBTYPE), 0x00)
+        c.reset_all()
+        self._setup_valley_garo(x=scout_b[0], y=scout_b[1], redrock=0x00)
+        self.assertEqual(c.rb(SUBTYPE), 0x02)
+
+        # With scouts standing, the Watchman stays hidden: no blink when Link is near.
+        c.reset_all()
+        self._setup_valley_garo(redrock=0x00)
+        c.ww(0x7E0022, 0x0580)
+        c.ww(0x7E0020, 0x0F48 + 0x10)
+        c.jsl(self.labels["GaroDuel_Tick"], x=0)
+        self.assertEqual(c.rb(0x7F5F67), 0x00, "hidden Watchman must not blink")
+        self.assertEqual(c.rb(REDROCK) & 0x10, 0x00)
+
+        # Scout A: cloaked while Link is far, ambushes inside 40 px.
+        c.reset_all()
+        sx, sy = scout_a
+        self._setup_valley_garo(x=sx, y=sy, redrock=0x00)
+        self.assertEqual(c.rb(SUBTYPE), 0x01)
+        self.assertEqual(c.rb(0x7E0CD2), 0x01, "scout contact is class 1 (1/2 heart)")
+        c.ww(0x7E0022, sx + 0x40)
+        c.ww(0x7E0020, sy + 0x30)
+        c.jsl(self.labels["GaroDuel_Tick"], x=0)
+        self.assertEqual(c.rb(MISC_G), 0x00, "scout stays cloaked out of range")
+        c.ww(0x7E0022, sx + 0x18)
+        c.ww(0x7E0020, sy)
+        c.jsl(self.labels["GaroDuel_Tick"], x=0)
+        self.assertEqual(c.rb(MISC_G), 0x01, "scout ambushes inside 40 px")
+        self.assertEqual(c.rb(MISC_D), 0x10)
+        for _ in range(0x10):
+            c.jsl(self.labels["GaroDuel_Tick"], x=0)
+        self.assertEqual(c.rb(MISC_D), 0x00)
+
+        # Contact while stalking -> 1/2 heart.
+        for addr in (0x7E0046, 0x7E037B, 0x7E004D, 0x7E0373, 0x7EF35B, 0x7E003C, 0x7E001A):
+            c.wb(addr, 0x00)
+        c.ww(0x7E0022, sx + 2)
+        c.ww(0x7E0020, sy + 2)
+        c.jsl(self.labels["GaroDuel_Tick"], x=0)
+        self.assertEqual(c.rb(0x7E0373), 0x04, "scout contact must queue 1/2 heart")
+
+        # Two sword hits -> scout A down, its bit latched, Watchman still hidden.
+        c.wb(0x7E0046, 0x00)
+        c.wb(0x7EF359, 0x01)
+        for hit in (1, 2):
+            c.wb(MISC_D, 0x00)
+            gx = c.rb(0x7E0D10) | (c.rb(0x7E0D30) << 8)
+            gy = c.rb(0x7E0D00) | (c.rb(0x7E0D20) << 8)
+            c.ww(0x7E0022, gx)
+            c.ww(0x7E0020, gy + 8)
+            c.wb(0x7E003C, 0x02)
+            c.jsl(self.labels["GaroDuel_Tick"], x=0)
+            if hit == 1:
+                self.assertEqual(c.rb(MISC_B), 0x01)
+        self.assertEqual(c.rb(0x7E0DD0), 0x00, "scout A must vanish after two hits")
+        self.assertEqual(c.rb(REDROCK) & 0x0C, 0x04)
+
+        # A fallen scout does not come back on reload.
+        c.reset_all()
+        self._setup_valley_garo(x=sx, y=sy, redrock=0x04)
+        self.assertEqual(c.rb(0x7E0DD0), 0x00)
+
+        # Both scouts down -> the Watchman shows and latches the reveal bit.
+        c.reset_all()
+        self._setup_valley_garo(redrock=0x0C)
+        c.jsl(self.labels["GaroDuel_Tick"], x=0)
+        self.assertEqual(c.rb(REDROCK) & 0x10, 0x10)
+
     def test_kneeling_garo_accepts_x_ocarina_with_lens_on_y(self):
         c = self.client
         self._setup_ow36_garo()

@@ -1079,6 +1079,18 @@ CrescentCustodyGuard      = $7EF447 ; $C7 = active custody, $CE = cleanly settle
   !Crescent_GuardActive     = $C7
   !Crescent_GuardDone       = $CE
 
+; $7EF448 stays reserved for D6CrewFlags (decisions.org 2026-11-27, D6 3-Goron rescue).
+; Red Rock region quests ($7EF449), decisions.org 2026-12-05 "Garo Outpost ... Biggoron".
+; Inside FreeBlock_Dreams and the five-page checksummed save; zero on new files.
+RedRockQuestFlags         = $7EF449
+  !RedRock_MetBiggoron    = $01 ; spoke to Biggoron while wearing the Goron Mask
+  !RedRock_SummitOre      = $02 ; Biggoron gave the Summit Ore (smith reforge needs it)
+  !RedRock_ScoutA         = $04 ; Garo valley scout A defeated
+  !RedRock_ScoutB         = $08 ; Garo valley scout B defeated
+  !RedRock_WatchmanShown  = $10 ; Watchman revealed in the valley
+  !RedRock_ContractRead   = $20 ; Garrison contract plaque read
+assert RedRockQuestFlags == $7EF449 && RedRockQuestFlags < $7EF44C, "RedRockQuestFlags overlapped ShipC3PlateFlags"
+
 ; Kydrog's Ship D7 ($C3) Persistent Somaria Boss-Key Plate ($7EF44C..$7EF44F)
 ; Allocated exclusively in FreeBlock_Dreams inside vanilla five-page save checksum ($7EF000-$7EF4FF).
 ShipC3PlateFlags          = $7EF44C
