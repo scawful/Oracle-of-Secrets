@@ -114,6 +114,12 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
                 break
         return "\n".join(mr_lines[st:en + 1])
 
+    # Real A4 origin capture shared by Mirror_TryToWarp and the $3D Whirlpool
+    sq_lines = (ROOT / "Overworld/special_overworld_quality.asm").read_text().splitlines()
+    sq_st = next(i for i, ln in enumerate(sq_lines) if ln.strip() == "AbyssVortex_CaptureOrigin:")
+    sq_en = next(i for i in range(sq_st + 2, len(sq_lines)) if sq_lines[i].strip() == "}")
+    capture_origin_src = "\n".join(sq_lines[sq_st:sq_en + 1])
+
     mask_pal_helper = _extract_mr_block("Mask_LoadSp7PaletteTimed:")
     deku_spin_or_recoil = _extract_mr_block("DekuLink_SpinOrRecoil:")
 
@@ -122,6 +128,7 @@ def _assemble_fixture(folder: Path) -> tuple[bytes, dict[str, int]]:
 !DEBUG = 0
 !LOG_SPRITES = 0
 !DISABLE_ITEMS = 0
+!DISABLE_OVERWORLD = 0
 !ENABLE_HORSE_FORM = 1
 !ENABLE_HORSE_PARK_ANYWHERE = 0
 !ENABLE_OCARINA_SONG_TINT = 0
@@ -319,6 +326,11 @@ RocsCape_TryDekuFlowerUpdraft:
 ; Bank $3A DekuLink_SpinOrRecoil slice
 org $3A8000
 {deku_spin_or_recoil}
+
+; Real Overworld/special_overworld_quality.asm AbyssVortex_CaptureOrigin (A4)
+SpecialOverworld_VortexWorld = $7EC138
+org $3A9000
+{capture_origin_src}
 
 ; Bank $35: real Masks/deku_mask.asm Bank-$35 code + Data/graphics/items/deku_flower_wings.4bpp
 org $35F000
@@ -1350,6 +1362,40 @@ class DekuPolishTests(unittest.TestCase):
         self.assertEqual([s[2] for s in slots], [0xE6, 0xE4, 0xC6, 0xC4])
         self.assertTrue(all(s[3] == 0x29 for s in slots))
         self.assertEqual(fx.get(0x7F57F5), 0x00, "Whirlpool ($3D) must never arm DekuLeaf VRAM upload")
+
+    def test_whirlpool_arms_return_vortex_both_directions(self):
+        """$3D Loom Beach -> $7D must arm VortexWorld=$40 and save the origin so $7D
+        spawns the $6C return vortex on the landing (beta3_jabu_route_2026-12-03)."""
+        cases = (
+            (0x3D, 0x00, 0x40),  # Kalyxo whirlpool -> Eon Abyss
+            (0x7D, 0x40, 0x01),  # Abyss whirlpool -> Kalyxo
+            (0x9D, 0x00, 0x00),  # Special overworld: no vortex
+        )
+        for area, want_7b, want_vortex in cases:
+            with self.subTest(area=f"${area:02X}"):
+                fx = self.make_fx()
+                fx.ram[0x10] = 0x09
+                fx.ram[0x11] = 0x00
+                fx.ram[0x8A] = area
+                fx.ram[0x0D80] = 1   # SprAction = Whirlpool
+                fx.ram[0x0DD0] = 0x09
+                fx.ram[0x0AAB] = 1   # swimming under / mask dive armed
+                fx.ram[0x02B2] = 0
+                fx.ram[0xC138] = 0x00
+                for addr, word in ((0x0FD8, 0x0B88), (0x0FDA, 0x0F15), (0x22, 0x0B88), (0x20, 0x0F15)):
+                    fx.ram[addr] = word & 0xFF
+                    fx.ram[addr + 1] = word >> 8
+                fx.run_jsl("Sprite_DekuLeaf_Long", x=0, db=0x31)
+                self.assertEqual(fx.ram[0x11], 0x23, "whirlpool must start the mirror-style warp")
+                self.assertEqual(fx.ram[0x5D], 0x14)
+                self.assertEqual(fx.ram[0x7B], want_7b)
+                self.assertEqual(fx.get(0x7EC138), want_vortex, "VortexWorld after whirlpool")
+                if want_vortex:
+                    self.assertEqual(
+                        (fx.ram[0x1ABF], fx.ram[0x1ACF], fx.ram[0x1ADF], fx.ram[0x1AEF]),
+                        (0x88, 0x0B, 0x15, 0x0F),
+                        "origin X/Y saved for Sprite_ReinitWarpVortex",
+                    )
 
     def test_deku_flower_mm_art_vram_streamer_and_bud_frame(self):
         import importlib.util
