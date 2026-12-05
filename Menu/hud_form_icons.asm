@@ -445,6 +445,112 @@ endif
   RTL
 }
 
+; -----------------------------------------------------------------------------
+; FormHud_DmaFast_Near (M=8, X=16, DBR=$00, VMAIN=$80, DMA0=$1801, $4304=#$66)
+; In: X = 16-bit source offset in Bank $66, Y = VRAM word dest, A = byte len (<256)
+; Fast .w I/O helper for staged HUD_NMIUpload_Dispatch (DBR=$00 guaranteed).
+; -----------------------------------------------------------------------------
+FormHud_DmaFast_Near:
+{
+  STA.w $4305
+  STZ.w $4306
+  STY.w $2116
+  STX.w $4302
+  LDA.b #$01 : STA.w $420B
+  RTS
+}
+
+; -----------------------------------------------------------------------------
+; FormHud_NmiUploadStep_Long (staged <= 64 B/frame FormHud CHR uploader)
+; Entry: M=8, X=16, DBR=$00, VMAIN=$80, DMA0=$1801.
+; Uploads AT MOST ONE dirty piece per VBlank:
+;   1. Headers ($7FF0, 32 B) if HudChrCache bit 2 clear, OR
+;   2. X-icon ($7908/$79D8, 64 B) if X nibble dirty & not 0/$E, OR
+;   3. Y-icon ($79C0/$79D0/$7990, 64 B) if Y nibble dirty & not 0.
+; Out: C=1 if a DMA ran, C=0 if all FormHud CHR is already resident.
+;      Preserves X, Y, DBR, caller P (except Carry); restores $4304=#$7E.
+; -----------------------------------------------------------------------------
+FormHud_NmiUploadStep_Long:
+{
+  PHP : REP #$10 : PHX : PHY : SEP #$20
+
+  ; 1. Upload contoured X & Y top-left header tiles ($1FE-$1FF -> VRAM $7FF0, 32 B).
+  LDA.l HudChrCache : BIT.b #$04 : BNE .headers_ok
+    ORA.b #$04 : STA.l HudChrCache
+    LDA.b #FormHud_HeaderXYChr>>16 : STA.w $4304
+    LDX.w #FormHud_HeaderXYChr&$FFFF
+    LDY.w #$7FF0
+    LDA.b #32
+    JSR FormHud_DmaFast_Near
+if defined("NMI_ARBITER_DEFINED")
+    REP #$20 : LDA.w #32 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+endif
+    BRL .did_dma
+
+.headers_ok
+  ; 2. Resolve packed (x_id << 4) | y_id.
+  SEP #$10
+  JSR FormHud_ResolveSlots_Near
+  REP #$10
+  CMP.l HudActionChrCache : BNE + : BRL .clean : +
+  TAX                                   ; X low = desired packed (x<<4)|y
+
+  ; 2a. Check X-box high nibble.
+  EOR.l HudActionChrCache : AND.b #$F0 : BEQ .chk_y
+    LDA.l HudActionChrCache : AND.b #$0F : STA.l HudActionChrCache
+    TXA : AND.b #$F0 : ORA.l HudActionChrCache : STA.l HudActionChrCache
+    TXA : LSR #4 : AND.b #$0F : BEQ .chk_y
+    CMP.b #$0E : BEQ .chk_y             ; Field Map reuses MapGFX (0 DMA)
+      REP #$20
+      AND.w #$000F : DEC : ASL #6
+      CLC : ADC.w #FormHud_ActionIconChr&$FFFF
+      PHA : TAX                         ; 1,S = 16-bit src
+      SEP #$20
+      LDA.b #FormHud_HeaderXYChr>>16 : STA.w $4304
+      LDY.w #$7908 : LDA.b #32 : JSR FormHud_DmaFast_Near
+      REP #$20 : PLA : CLC : ADC.w #32 : TAX : SEP #$20
+      LDY.w #$79D8 : LDA.b #32 : JSR FormHud_DmaFast_Near
+if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
+      LDA.b #$00 : STA.l JournalIconChrCache
+endif
+if defined("NMI_ARBITER_DEFINED")
+      REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+endif
+      BRL .did_dma
+
+.chk_y
+  ; 2b. Check Y-box low nibble (X low still holds desired packed byte).
+  TXA : EOR.l HudActionChrCache : AND.b #$0F : BEQ .clean
+    LDA.l HudActionChrCache : AND.b #$F0 : STA.l HudActionChrCache
+    TXA : AND.b #$0F : ORA.l HudActionChrCache : STA.l HudActionChrCache
+    TXA : AND.b #$0F : BEQ .clean
+      REP #$20
+      AND.w #$000F : DEC : ASL #6
+      CLC : ADC.w #FormHud_ActionIconChr&$FFFF
+      PHA : TAX                         ; 1,S = 16-bit src
+      SEP #$20
+      LDA.b #FormHud_HeaderXYChr>>16 : STA.w $4304
+      LDY.w #$79C0 : LDA.b #16 : JSR FormHud_DmaFast_Near
+      REP #$20 : LDA 1, S : CLC : ADC.w #16 : STA 1, S : TAX : SEP #$20
+      LDY.w #$79D0 : LDA.b #16 : JSR FormHud_DmaFast_Near
+      REP #$20 : PLA : CLC : ADC.w #16 : TAX : SEP #$20
+      LDY.w #$7990 : LDA.b #32 : JSR FormHud_DmaFast_Near
+if defined("NMI_ARBITER_DEFINED")
+      REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+endif
+
+.did_dma
+  SEP #$20
+  LDA.b #$7E : STA.w $4304
+  REP #$10 : PLY : PLX : PLP
+  SEC : RTL
+
+.clean
+  SEP #$20
+  REP #$10 : PLY : PLX : PLP
+  CLC : RTL
+}
+
 ; Per-quadrant BG3 palette/priority high words: ((pal << 10) | $2000)
 ; Generated alongside build_hud_form_icons.py (4 words per icon ID 1..14).
 FormHud_IconPalWords:

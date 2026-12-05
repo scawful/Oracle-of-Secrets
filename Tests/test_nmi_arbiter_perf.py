@@ -694,6 +694,8 @@ incsrc "Core/nmi_arbiter.asm"
 
     # 4 MB LoROM base image with vanilla bytes expected by hooks
     base = bytearray(0x400000)
+    # $00805D: STZ $12 : BRA MainGameLoop ($008034)
+    base[lorom_pc(0x00805D) : lorom_pc(0x008061)] = bytes([0x64, 0x12, 0x80, 0xD3])
     # $0089E0: REP #$10 : LDA #$80 : STA $2115
     base[lorom_pc(0x0089E0) : lorom_pc(0x0089E7)] = bytes([0xC2, 0x10, 0xA9, 0x80, 0x8D, 0x15, 0x21])
     # $008A0C: LDY #$4100 : STY $2116

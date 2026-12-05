@@ -409,6 +409,7 @@ if !ENABLE_HORSE_FORM == 1
 ; Two-tone 2-row OoT-tilt Epona HUD carrot 2bpp CHR bundles (Bank $34).
 ; Full Top ($0149, Pal 7 emerald leaf) + Full Bot ($014A, Pal 2 warm amber body)
 ; Empty Top ($0142, Pal 4 grey leaf) + Empty Bot ($0143, Pal 4 shaded grey silhouette)
+!HORSE_CARROT_CHR_DEFINED = 1
 Horse_CarrotFullChr:
   incbin "Menu/gfx/horse_carrots.2bpp":$0..$20
 Horse_CarrotEmptyChr:

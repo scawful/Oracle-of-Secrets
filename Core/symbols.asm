@@ -1698,12 +1698,15 @@ VBlank_MandatoryBytes     = $7E0234 ; 2B: Priority-1 mandatory DMA reserved at N
 VBlank_YieldMask          = $7E0236 ; 1B: bit0=AnimBG yielded, bit1=Slot1 yielded, bit2=KORL yielded
 VBlank_LinkAdjusted       = $7E0237 ; 1B: bit0=+$340 (+832B) shortened Link prefix credit applied
 Slot1_TransferBytes       = $7E0238 ; 2B: requested byte budget for active Slot-1 stage
-Slot1_ArbiterSpare        = $7E023A ; 6B reserved ($7E023A..$7E023F)
-assert Slot1_ArbiterSpare+6 <= $7E0268, "NMI arbiter LowRAM collided with switch_hook ($0268)"
+HudTransfer_Stage         = $7E023A ; 1B: 0=idle, $05=deferred clock ($16=2), $10=CHR, $11=upper1, $12=upper2, $13=row26+done
+HudTransfer_Repeat        = $7E023B ; 1B: non-zero if new $16=1 arrived mid-pass (coalesce next pass)
+HudTransfer_CgramPending  = $7E023C ; 1B: non-zero if $15 CGRAM deferred 1 frame off $17 scroll
+Slot1_ArbiterSpare        = $7E023D ; 3B reserved ($7E023D..$7E023F)
+assert Slot1_ArbiterSpare+3 <= $7E0268, "NMI arbiter LowRAM collided with switch_hook ($0268)"
 
 SwitchRam_Start           = $7E0240 ; 32B ($7E0240..$7E025F): D6 minecart switch channels 0..31
 SwitchRam_End             = $7E0260
-assert Slot1_ArbiterSpare+6 <= SwitchRam_Start, "NMI arbiter LowRAM overlapped SwitchRam ($0240)"
+assert Slot1_ArbiterSpare+3 <= SwitchRam_Start, "NMI arbiter LowRAM overlapped SwitchRam ($0240)"
 assert SwitchRam_End <= $7E0268, "SwitchRam overlapped switch_hook ($0268)"
 
 Slot1_LaneVramMirror      = $7F5F02 ; 12B ($7F5F02..$7F5F0D): per-owner stage/state mirror

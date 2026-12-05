@@ -20,6 +20,7 @@ if not(defined("TRADING_QUEST_CHR_CACHE_DEFINED"))
   !TRADING_QUEST_CHR_CACHE_DEFINED = 1
   TradingQuestChrCache = $7EC87C
 endif
+!TRADING_QUEST_NMI_DEFINED = 1
 
 pushpc
 org $668000 ; @manifest-org-bank=$66
@@ -441,6 +442,11 @@ TradingQuest_NmiMenuChr_Long:
 .jchr_active
   LDA.l JournalIconChrCache : BEQ + : BRL .done : +
   LDA.b #$01 : STA.l JournalIconChrCache
+if defined("FORM_HUD_CHR_CACHE_DEFINED")
+  ; Journal Book overwrites $121/$122/$13B/$13C (shared with FormHud X-icon),
+  ; so invalidate gameplay FormHud action cache for automatic reload on menu exit.
+  LDA.b #$00 : STA.l HudActionChrCache
+endif
   REP #$10
   PHY
   SEP #$20

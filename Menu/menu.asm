@@ -74,13 +74,17 @@ Menu_Entry:
   JSR (.vectors,X)
 
   SEP #$20
-  ; Any menu tilemap transfer ($17 = 1) runs 2 KB of VRAM DMA while world
-  ; actors are frozen. Setting $0710 skips Link/sprite DMA for that frame so
-  ; NMI finishes inside VBlank; NMI_UploadTilemap clears $0710 right after
-  ; its DMA. OAM, palettes, and HUD still upload normally.
-  LDA.b $17 : CMP.b #$01 : BNE .dma_ready
+  ; Keep $0710 nonzero on every frame inside Module $0E.01 (open, scroll,
+  ; pages, submenus) while world actors are frozen so Link/sprite NMI overhead
+  ; stays skipped. Clear $0710 when leaving $0E.01 unless leaving with a $17 DMA.
+  LDA.b $10 : CMP.b #$0E : BNE .leave_menu
+  LDA.b $11 : CMP.b #$01 : BNE .leave_menu
   LDA.w $0710 : BNE .dma_ready
   INC.w $0710
+  BRA .dma_ready
+.leave_menu
+  LDA.b $17 : BNE .dma_ready
+  STZ.w $0710
 .dma_ready
   PLB
   RTL
@@ -574,6 +578,16 @@ Menu_InitiateScrollDown:
     LDA.l HudClockBuffer, X : STA $169A, X
   DEX : BPL .loop_clock
 
+  ; $17 = 1 ($0116 = $24) uploads the entire 2 KiB HUD tilemap (rows 0-4 + row 26),
+  ; so clear RebuildHUD_long's redundant $16 DMA and re-arm mounted Epona carrots.
+  STZ.b $16
+if defined("ENABLE_HORSE_FORM")
+if !ENABLE_HORSE_FORM == 1
+  LDA.l Horse_HudState : BPL +
+    LDA.b #$8F : STA.l Horse_HudState
+  +
+endif
+endif
   LDA.b #$24 : STA.w $0116
   LDA.b #$01 : STA.b $17
   LDA.b #!MENU_STATE_SCROLL_UP : STA.w $0200

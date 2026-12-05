@@ -30,6 +30,13 @@ endif
 
 pushpc
 
+; Hook MainGameLoop frame-ready handoff ($00805D..$008060, 4 B: STZ $12 : BRA $008034).
+; Defers/stages gameplay HUD ($16) and scroll-colliding CGRAM ($15) across clean VBlanks.
+org $00805D ; @hook module=Core name=HudTransfer_FrameReadyHook kind=jml target=HudTransfer_FrameReady expected_m=8 expected_x=8 protected_size=4
+  assert read4($00805D) == $D3801264, "Main loop frame-ready handoff moved"
+  JML HudTransfer_FrameReady|$800000
+assert pc() == $008061
+
 ; Hook NMI_DoUpdates header ($0089E0..$0089E6, 7 B: REP #$10 : LDA #$80 : STA $2115).
 org $0089E0 ; @hook module=Core name=NmiArbiter_BeginVBlankHook kind=jsl target=NmiArbiter_BeginVBlank expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=16 protected_size=7
   assert read4($0089E0) == $80A910C2 && read3($0089E4) == $21158D, "Vanilla NMI_DoUpdates header moved"
@@ -846,10 +853,16 @@ HUD_RequestClockOnly_Long:
 }
 
 ; NMI $008B82 dispatcher (M=8, X=16, DBR=$00).
-; When $16 == #$02 (pure clock-minute tick, minutes != 0, HUD rows 0-4 & mode/hide/CHR clean),
-; stream ONLY the 12-byte HudClockBuffer ($7EC858 -> VRAM $634D), saving 344 B + 3 CHR JSLs.
+; 1. When HudTransfer_Stage >= $10 (visible gameplay staged pass): tail-call
+;    HUD_NMIUpload_Staged in Bank $6C ($6CB800..$6CBFFF, FastROM $EC).
+; 2. When HudTransfer_Stage == 0 and $16 == $02 (pure clock-minute tick, clean):
+;    stream ONLY the 12-byte HudClockBuffer ($7EC858 -> VRAM $634D).
+; 3. Otherwise (fades/overlays/unit tests): tail-call native HUD_NMIUpload.
 HUD_NMIUpload_Dispatch:
 {
+  LDA.l HudTransfer_Stage : CMP.b #$10 : BCC .unstaged
+    JML HUD_NMIUpload_Staged|$800000
+.unstaged
   LDA.b $16 : CMP.b #$02 : BNE .full
 if defined("HUD_DIRTY_WRAM_DEFINED")
   LDA.l HudBufferDirty : BNE .full
@@ -875,7 +888,368 @@ endif
 
 !NMI_ARBITER_CODE_END_DEFINED = 1
 NmiArbiter_Bank68End:
-assert pc() <= $68F000, "NmiArbiter Bank $68 code overlapped ColorSub LUT dispatcher ($68F000)"
-print "Bank68 NmiArbiter End:            ", pc, " (", dec($68F000-pc()), " B free in slice)"
+assert pc() <= $688800, "NmiArbiter Bank $68 code overlapped FastRom_BootInit ($688800)"
+print "Bank68 NmiArbiter End:            ", pc, " (", dec($688800-pc()), " B free before $688800)"
+
+; =========================================================
+; Staged HUD & CGRAM Transfer Scheduler (Bank $6C: $6CB800..$6CBFFF, FastROM $EC)
+; Strictly clear of Dungeons/jabu_water_control.asm (JabuWater_Bank6C_End) and Wardrobe ($6CC000).
+; Bank $6C does NOT mirror LowRAM/IO; always keep DBR=$00 or use .b/.l addressing.
+; =========================================================
+org $6CB800 ; @manifest-org-bank=$6C
+if defined("JABU_WATER_DEFINED")
+  assert JabuWater_Bank6C_End <= $6CB800, "JabuWater Bank $6C overlapped HudTransfer ($6CB800)"
+endif
+
+HudTransfer_Bank6CStart:
+
+; ---------------------------------------------------------
+; HudTransfer_FrameReady (hooked at $00805D before STZ $12 unlocks NMI).
+; Entry/Exit: M=8, X=8, any DBR. Returns to MainGameLoop ($008034) with $12=0.
+; Keeps visible gameplay VBlanks strictly inside VBlank by:
+;   1. Deferring CGRAM ($15) by 1 frame if $17 ($01..$0B, e.g. OW scroll) is active
+;      during steady gameplay ($11==0, $0710==0).
+;   2. Deferring HUD ($16) off any frame with $15/$14/$17/$18/$19 active.
+;   3. Staging full gameplay HUD refreshes across clean VBlanks (<= 170 B/frame:
+;      Stage $10 CHR <=64B/f -> $11 upper 160B -> $12 upper 170B -> $13 row26+done).
+; Idle frames exit in 4 instructions. Forced blank / fades / overlays / $0710!=0
+; flush immediately via native HUD_NMIUpload.
+; ---------------------------------------------------------
+HudTransfer_FrameReady:
+{
+  LDA.b $16 : ORA.l HudTransfer_Stage : ORA.l HudTransfer_CgramPending : BNE .active
+  LDA.b $15 : BEQ .ready
+  LDA.b $17 : BNE .active
+.ready
+  STZ.b $12
+  JML $008034
+
+.active
+  ; Immediate native path on forced blank / fade / heavy $17 / skipped sprites / non-gameplay.
+  LDA.b $13 : BEQ .immediate : BMI .immediate
+  LDA.b $17 : CMP.b #$0C : BCS .immediate
+  LDA.l $7E0710 : BNE .immediate
+  LDA.b $10 : CMP.b #$07 : BEQ .gameplay
+  CMP.b #$09 : BEQ .gameplay
+  CMP.b #$0B : BEQ .gameplay
+
+.immediate
+  LDA.l HudTransfer_CgramPending : BEQ .imm_hud
+    LDA.b #$00 : STA.l HudTransfer_CgramPending
+    LDA.b #$01 : STA.b $15
+.imm_hud
+  LDA.l HudTransfer_Stage : BEQ .ready
+  CMP.b #$05 : BEQ .imm_clock
+    LDA.b #$00 : STA.l HudTransfer_Stage : STA.l HudTransfer_Repeat
+if defined("HUD_DIRTY_WRAM_DEFINED")
+    LDA.b #$01 : STA.l HudBufferDirty
+endif
+    LDA.b $10 : CMP.b #$0E : BEQ .imm_inval_clock
+      LDA.b #$01 : STA.b $16
+      BRA .ready
+.imm_clock
+  LDA.b #$00 : STA.l HudTransfer_Stage
+  LDA.b $10 : CMP.b #$0E : BEQ .imm_inval_clock
+    LDA.b $16 : BNE .ready
+    LDA.b #$02 : STA.b $16
+    BRA .ready
+.imm_inval_clock
+  LDA.b #$FF : STA.l HudClockLastMinutes
+  BRA .ready
+
+.gameplay
+  ; Step A: Keep CGRAM ($15, 512 B) off $17 ($01..$0B) frames in steady play ($11==0).
+  LDA.b $11 : BNE .flush_cgram
+    LDA.l HudTransfer_CgramPending : BEQ .chk_new_cgram
+      LDA.b $17 : BNE .hold_cgram
+        LDA.b #$00 : STA.l HudTransfer_CgramPending
+        LDA.b #$01 : STA.b $15
+        BRA .after_cgram
+    .hold_cgram
+      STZ.b $15
+      BRA .after_cgram
+    .chk_new_cgram
+      LDA.b $15 : BEQ .after_cgram
+      LDA.b $17 : BEQ .after_cgram
+        LDA.b #$01 : STA.l HudTransfer_CgramPending
+        STZ.b $15
+        BRA .after_cgram
+.flush_cgram
+  LDA.l HudTransfer_CgramPending : BEQ .after_cgram
+    LDA.b #$00 : STA.l HudTransfer_CgramPending
+    LDA.b #$01 : STA.b $15
+.after_cgram
+
+  ; Step B: Pure clock-only ($16 == $02) or resuming deferred clock ($05).
+  LDA.l HudTransfer_Stage : BEQ .no_active_stage
+  CMP.b #$05 : BEQ .is_def_clock
+    BRL .full_hud
+.is_def_clock
+    ; Resuming deferred clock-only ($05): upgrade if full $16==1 arrived.
+    LDA.b $16 : CMP.b #$01 : BNE .resume_clock
+      LDA.b #$00 : STA.l HudTransfer_Stage
+      BRA .full_hud
+  .resume_clock
+    LDA.b $15 : ORA.b $14 : ORA.b $17 : ORA.b $18 : ORA.b $19 : BEQ .fire_clock
+      STZ.b $16
+      BRL .ready
+  .fire_clock
+    LDA.b #$00 : STA.l HudTransfer_Stage
+    LDA.b #$02 : STA.b $16
+    BRL .ready
+
+.no_active_stage
+  LDA.b $16 : BNE + : BRL .ready : +
+  CMP.b #$02 : BNE .full_hud
+if defined("HUD_DIRTY_WRAM_DEFINED")
+  LDA.l HudBufferDirty : BNE .full_hud
+  LDA.b $10 : CMP.l HudNmiLastMode : BNE .full_hud
+  LDA.b $11 : CMP.l HudNmiLastSub  : BNE .full_hud
+  LDA.l $7EC73A : CMP.l HudNmiLastHide : BNE .full_hud
+endif
+  LDA.l HudChrCache : BEQ .full_hud
+  LDA.l TimeState.Minutes : BEQ .full_hud
+  LDA.l $7EC73A : CMP.b #$7F : BEQ .full_hud
+  ; Eligible for 12-byte clock-only: defer 1 frame if crowded, else let $16=2 run.
+  LDA.b $15 : ORA.b $14 : ORA.b $17 : ORA.b $18 : ORA.b $19 : BNE +
+    BRL .ready
+  +
+  LDA.b #$05 : STA.l HudTransfer_Stage
+  STZ.b $16
+  BRL .ready
+
+  ; Step C: Full HUD staged pass ($10..$13). Defer off crowded frames; coalesce repeats.
+.full_hud
+  LDA.l HudTransfer_Stage : BNE .already_staged
+    LDA.b #$10 : STA.l HudTransfer_Stage
+    BRA .chk_crowded
+.already_staged
+  LDA.b $16 : BEQ .chk_crowded
+    LDA.b #$01 : STA.l HudTransfer_Repeat
+.chk_crowded
+  LDA.b $15 : ORA.b $14 : ORA.b $17 : ORA.b $18 : ORA.b $19 : BEQ .arm_stage
+    STZ.b $16
+    BRL .ready
+.arm_stage
+  LDA.b #$01 : STA.b $16
+  BRL .ready
+}
+
+; ---------------------------------------------------------
+; HUD_NMIUpload_Staged (tail-called from HUD_NMIUpload_Dispatch when Stage >= $10)
+; Entry: M=8, X=16, DBR=$00, VMAIN=$80, DMA0=$1801, A=HudTransfer_Stage.
+; Out:   A=$01, M=8, X=16, DBR=$00, $4304=#$7E.
+; ---------------------------------------------------------
+HUD_NMIUpload_Staged:
+{
+  CMP.b #$11 : BNE + : BRL .stage_upper1 : +
+  CMP.b #$12 : BNE + : BRL .stage_upper2 : +
+  CMP.b #$13 : BNE + : BRL .stage_row26  : +
+
+  ; --- Stage $10: Sync at most ONE dirty CHR group (<= 64 B) per VBlank ---
+  ; Invalidate CHR caches once on module ($10) or submodule ($11) change.
+  LDA.b $10 : CMP.l HudChrContext : BNE .inv_chr
+if defined("HUD_DIRTY_WRAM_DEFINED")
+  LDA.b $11 : CMP.l HudNmiLastSub : BEQ .chr_ctx_ok
+else
+  LDA.b $11 : BEQ .chr_ctx_ok
+endif
+.inv_chr
+  LDA.b #$00 : STA.l HudChrCache
+if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
+  STA.l HudTradeChrCache
+endif
+if defined("FORM_HUD_CHR_CACHE_DEFINED")
+  STA.l HudActionChrCache
+endif
+  LDA.b $10 : STA.l HudChrContext
+if defined("HUD_DIRTY_WRAM_DEFINED")
+  LDA.b $11 : STA.l HudNmiLastSub
+endif
+.chr_ctx_ok
+
+  ; Hidden HUD ($7EC73A == #$7F): force CHR reload on unhide, skip CHR DMA.
+  LDA.l $7EC73A : CMP.b #$7F : BNE .chr_visible
+    LDA.b #$00 : STA.l HudChrCache
+if defined("TRADING_QUEST_CHR_CACHE_DEFINED")
+    STA.l HudTradeChrCache
+endif
+if defined("FORM_HUD_CHR_CACHE_DEFINED")
+    STA.l HudActionChrCache
+endif
+    BRL .stage_upper1
+
+.chr_visible
+  ; 1. Sun/Moon 32 B CHR ($70A0)
+  LDY.w #HUD_StripAndMoonTiles&$FFFF
+  LDX.w #$0002
+  LDA.l TimeState.Hours
+  CMP.b #$06 : BCC .chk_sunmoon
+  CMP.b #$12 : BCS .chk_sunmoon
+    LDY.w #HUD_StripAndSunTiles&$FFFF
+    LDX.w #$0001
+.chk_sunmoon
+  TXA
+  EOR.l HudChrCache : AND.b #$03 : BEQ .sunmoon_ok
+    LDA.l HudChrCache : AND.b #$FC : STA.l HudChrCache
+    TXA : ORA.l HudChrCache : STA.l HudChrCache
+    LDX.w #$70A0 : STX.w $2116
+    STY.w $4302
+    LDA.b #HUD_StripAndSunTiles>>16 : STA.w $4304
+    LDY.w #$0020 : STY.w $4305
+    LDA.b #$01 : STA.w $420B
+    REP #$20 : LDA.w #32 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+    LDA.b #$7E : STA.w $4304
+    LDA.b #$01 : RTL
+.sunmoon_ok
+
+  ; 2. FormHud CHR Step (Headers 32 B OR X-icon 64 B OR Y-icon 64 B)
+if defined("FORM_HUD_ICONS_DEFINED")
+  JSL FormHud_NmiUploadStep_Long|$800000
+  BCC .form_ok
+    LDA.b #$01 : RTL
+.form_ok
+endif
+
+  ; 3. Trading Quest HUD CHR (64 B)
+if defined("TRADING_QUEST_NMI_DEFINED")
+  LDA.l TradingQuestStep : BEQ .trade_clr
+    LDA.l HudTradeChrCache : PHA
+    JSL TradingQuest_NmiHudChr_Long
+    PLA : CMP.l HudTradeChrCache : BEQ .trade_ok
+      LDA.b #$7E : STA.w $4304
+      LDA.b #$01 : RTL
+.trade_clr
+  LDA.b #$00 : STA.l HudTradeChrCache
+.trade_ok
+endif
+
+  ; 4. Roc's Cape HUD CHR (64 B)
+if defined("ROCS_CAPE_DEFINED")
+  LDA.l HudChrCache : PHA
+  JSL RocsCape_HudIconNmiUpload|$800000
+  PLA : EOR.l HudChrCache : BIT.b #$08 : BEQ .cape_ok
+    LDA.b #$01 : RTL
+.cape_ok
+endif
+
+  ; All CHR clean -> run Stage $11 immediately in this same VBlank!
+.stage_upper1
+  LDA.b #$80 : STA.w $2115
+  LDX.w #$1801 : STX.w $4300
+  LDA.b #$7E : STA.w $4304
+  LDX.w $0219 : STX.w $2116
+  LDX.w #$C700 : STX.w $4302
+  LDX.w #$00A0 : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+  LDA.b #$12 : STA.l HudTransfer_Stage
+  LDA.b #$01 : RTL
+
+.stage_upper2
+  REP #$20
+  LDA.w $0219 : CLC : ADC.w #$0050 : STA.w $2116
+  SEP #$20
+  LDA.b #$7E : STA.w $4304
+  LDX.w #$C7A0 : STX.w $4302
+  LDX.w #$00AA : STX.w $4305
+  LDA.b #$01 : STA.w $420B
+  LDA.b #$13 : STA.l HudTransfer_Stage
+  LDA.b #$01 : RTL
+
+.stage_row26
+  assert HudClockBuffer == HudCornerBufferEnd
+  LDX.w #HudCornerBuffer&$FFFF
+  LDA.l $7EC73A : CMP.b #$7F : BNE .r26_shown
+    LDX.w #$C700
+.r26_shown
+  STX.w $4302
+  LDA.b #$7E : STA.w $4304
+  LDY.w #$6342 : STY.w $2116                    ; BG3 row 26, cols 2-6 (rupees)
+  LDY.w #$000A : STY.w $4305
+  LDA.b #$01 : STA.w $420B
+  LDY.w #$635C : STY.w $2116                    ; BG3 row 26, cols 28-29 (keys)
+  LDY.w #$0004 : STY.w $4305
+  STA.w $420B
+  LDY.w #$634D : STY.w $2116                    ; BG3 row 26, cols 13-18 (clock)
+  LDY.w #$000C : STY.w $4305
+  STA.w $420B
+
+if defined("ENABLE_HORSE_FORM") && defined("HORSE_CARROT_CHR_DEFINED")
+if !ENABLE_HORSE_FORM == 1
+  CPX.w #$C700 : BNE + : BRL .r26_carrots_hidden : +
+  LDA.l Horse_HudState : BNE + : BRL .r26_done : +
+  BMI + : BRL .r26_carrots_blank : +
+  LDA.l $7E02B2 : CMP.b #$09 : BEQ + : BRL .r26_carrots_blank : +
+    LDA.b #$7E : STA.w $4304
+    LDY.w #HudCarrotTopBuffer&$FFFF : STY.w $4302
+    LDY.w #$630E : STY.w $2116
+    LDY.w #$000A : STY.w $4305
+    LDA.b #$01 : STA.w $420B
+    LDY.w #$632E : STY.w $2116
+    LDY.w #$000A : STY.w $4305
+    STA.w $420B
+    REP #$20 : LDA.w #20 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+    LDA.l HudChrCache : BPL + : BRL .r26_done : +
+      ORA.b #$80 : STA.l HudChrCache
+      LDA.b #Horse_CarrotFullChr>>16 : STA.w $4304
+      LDY.w #Horse_CarrotFullChr&$FFFF : STY.w $4302
+      LDY.w #$7A48 : STY.w $2116
+      LDY.w #$0020 : STY.w $4305
+      LDA.b #$01 : STA.w $420B
+      LDY.w #Horse_CarrotEmptyChr&$FFFF : STY.w $4302
+      LDY.w #$7A10 : STY.w $2116
+      LDY.w #$0020 : STY.w $4305
+      STA.w $420B
+      REP #$20 : LDA.w #64 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+      LDA.b #$7E : STA.w $4304
+    BRL .r26_done
+
+.r26_carrots_hidden
+  LDA.l Horse_HudState : BEQ .r26_done
+  BPL .r26_carrots_blank
+    LDA.b #$8F : STA.l Horse_HudState
+  BRA .r26_carrots_blank_keep
+
+.r26_carrots_blank
+  LDA.b #$00 : STA.l Horse_HudState
+.r26_carrots_blank_keep
+  LDA.b #$7E : STA.w $4304
+  LDY.w #$C700 : STY.w $4302
+  LDY.w #$630E : STY.w $2116
+  LDY.w #$000A : STY.w $4305
+  LDA.b #$01 : STA.w $420B
+  LDY.w #$C700 : STY.w $4302
+  LDY.w #$632E : STY.w $2116
+  LDY.w #$000A : STY.w $4305
+  STA.w $420B
+  REP #$20 : LDA.w #20 : JSL NmiArbiter_ForceSpend|$800000 : SEP #$20
+endif
+endif
+
+.r26_done
+if defined("HUD_DIRTY_WRAM_DEFINED")
+  LDA.b $10 : STA.l HudNmiLastMode
+  LDA.b $11 : STA.l HudNmiLastSub
+  LDA.l $7EC73A : STA.l HudNmiLastHide
+  LDA.b $1B : BNE .r26_timer_off
+  LDA.w $04B4 : BMI .r26_timer_off
+    LDA.b #$01 : BRA .r26_store_dirty
+.r26_timer_off
+  LDA.b #$00
+.r26_store_dirty
+  STA.l HudBufferDirty
+endif
+  LDA.l HudTransfer_Repeat : BEQ .r26_finish
+    LDA.b #$00 : STA.l HudTransfer_Repeat
+    LDA.b #$10 : STA.l HudTransfer_Stage
+    LDA.b #$01 : RTL
+.r26_finish
+  LDA.b #$00 : STA.l HudTransfer_Stage
+  LDA.b #$01 : RTL
+}
+
+HudTransfer_Bank6CEnd:
+assert pc() <= $6CC000, "HudTransfer Bank $6C slice overlapped Wardrobe ($6CC000)"
+print "Bank6C HudTransfer End:           ", pc, " (", dec($6CC000-pc()), " B free before $6CC000)"
 
 pullpc
