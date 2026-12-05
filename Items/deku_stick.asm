@@ -34,45 +34,6 @@ Deku_HitProbeWidth:
 Deku_HitProbeHeight:
   db 12, 12, 16, 16
 
-; ------------------------------------------------------------------------------
-; Tables for OAM Rendering (indexed by DIR/2: 0=Up, 1=Down, 2=Left, 3=Right)
-; ------------------------------------------------------------------------------
-; Held Poses:
-Deku_HeldStickX:
-  db 10, 2, -6, 14
-Deku_HeldStickY:
-  db -4, 12, 8, 8
-Deku_HeldStickTile:
-  db $09, $09, $19, $19
-Deku_HeldFlameX:
-  db 10, 2, -12, 20
-Deku_HeldFlameY:
-  db -10, 18, 8, 8
-
-; Active Swipe Poses (extended thrust):
-Deku_ActiveStickX:
-  db 8, 4, -10, 18
-Deku_ActiveStickY:
-  db -8, 16, 8, 8
-Deku_ActiveStickTile:
-  db $09, $09, $19, $19
-Deku_ActiveFlameX:
-  db 8, 4, -16, 24
-Deku_ActiveFlameY:
-  db -14, 22, 8, 8
-
-; Angled Swipe Poses (startup & recovery):
-Deku_AngledStickX:
-  db 10, 4, -4, 12
-Deku_AngledStickY:
-  db -2, 10, 6, 6
-Deku_AngledStickAttr:
-  db $72, $32, $B2, $32
-Deku_AngledFlameX:
-  db 10, 4, -10, 18
-Deku_AngledFlameY:
-  db -8, 16, 6, 6
-
 ; ==============================================================================
 ; DekuStick_CheckYPress: Intercepts Y press while Deku Stick is held
 ; ==============================================================================
@@ -422,6 +383,53 @@ DekuStick_CheckWallContact:
   RTS
 }
 
+; Deku Stick OAM renderer + pose tables: bank $2B is under its 516 B floor, so
+; they live in the tail of the Items Tap Roll slice ($5ECC00-$5ED0FF; TapRoll
+; asserts <= $5ECC00, FeatherFlip_FdGfx starts at $5ED100). Only entry is
+; DekuStick_RenderOam (JSL from GustJar_LinkPoseOamHook); tables are read .l.
+pushpc
+org $5ECC00 ; @manifest-org-bank=$5E
+DekuStick_OamBank5EStart:
+
+; ------------------------------------------------------------------------------
+; Tables for OAM Rendering (indexed by DIR/2: 0=Up, 1=Down, 2=Left, 3=Right)
+; ------------------------------------------------------------------------------
+; Held Poses:
+Deku_HeldStickX:
+  db 10, 2, -6, 14
+Deku_HeldStickY:
+  db -4, 12, 8, 8
+Deku_HeldStickTile:
+  db $09, $09, $19, $19
+Deku_HeldFlameX:
+  db 10, 2, -12, 20
+Deku_HeldFlameY:
+  db -10, 18, 8, 8
+
+; Active Swipe Poses (extended thrust):
+Deku_ActiveStickX:
+  db 8, 4, -10, 18
+Deku_ActiveStickY:
+  db -8, 16, 8, 8
+Deku_ActiveStickTile:
+  db $09, $09, $19, $19
+Deku_ActiveFlameX:
+  db 8, 4, -16, 24
+Deku_ActiveFlameY:
+  db -14, 22, 8, 8
+
+; Angled Swipe Poses (startup & recovery):
+Deku_AngledStickX:
+  db 10, 4, -4, 12
+Deku_AngledStickY:
+  db -2, 10, 6, 6
+Deku_AngledStickAttr:
+  db $72, $32, $B2, $32
+Deku_AngledFlameX:
+  db 10, 4, -10, 18
+Deku_AngledFlameY:
+  db -8, 16, 6, 6
+
 ; ==============================================================================
 ; DekuStick_RenderOam: Post-Ancilla OAM renderer called from GustJar_LinkPoseOamHook.
 ; Entry/Exit: M=8, X=8, DBR=$0D; preserves DBR and DP $00..$0F (caller keeps X/Y).
@@ -459,7 +467,8 @@ DekuStick_RenderOam:
 ; ==============================================================================
 DekuStick_DrawOAM:
 {
-  PHB : PHK : PLB
+  ; Bank $5E has no low-WRAM mirror: DBR $00 serves $0FE4/$0801,X and ($90)/($92),Y.
+  PHB : LDA.b #$00 : PHA : PLB
 
   ; AirZ height matching LinkOAM ($0DA97C)
   LDA.b $25 : BMI .z_neg
@@ -567,7 +576,7 @@ DekuStick_DrawOAM:
   RTS
 }
 
-; Bounded Region C ($0DBA88) allocator for Deku Stick (DBR=$2B, M=8/X=8).
+; Bounded Region C ($0DBA88) allocator for Deku Stick (DBR=$00, M=8/X=8).
 ; Preserves $00..$0B. Out: C=1 => ($90)/($92) inside $0800..$082F; C=0 => skip.
 DekuStick_AllocFrontOam:
 {
@@ -639,6 +648,11 @@ DekuStick_EmitOam8:
   INX
   RTS
 }
+
+DekuStick_OamBank5EEnd:
+print "Bank5E DekuStick OAM End:         ", pc, " (", dec($5ED100-pc()), " B free before $5ED100)"
+assert pc() <= $5ED100, "Deku Stick OAM slice exceeded $5ECC00-$5ED0FF (FeatherFlip_FdGfx at $5ED100)"
+pullpc
 
 ; ==============================================================================
 ; DekuStick_Stow: Stows intact stick, extinguishes fire, refunds 1 stick, saves wear

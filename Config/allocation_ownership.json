@@ -419,6 +419,10 @@
       "source_set": "shared",
       "path": "Sprites/Objects/dungeon_web.asm"
     },
+    "shared:Items/deku_stick.asm": {
+      "source_set": "shared",
+      "path": "Items/deku_stick.asm"
+    },
     "shared:Items/fire_burn_bushes.asm": {
       "source_set": "shared",
       "path": "Items/fire_burn_bushes.asm"
@@ -5145,6 +5149,34 @@
       "binding": {
         "source": "shared:Core/symbols.asm",
         "symbol": "Portal_WarpFxTimer",
+        "bank00_mirror": false
+      }
+    },
+    {
+      "id": "deku_stick_oam_bank5e",
+      "owner": "Deku Stick OAM renderer and pose tables (Items/deku_stick.asm, $5ECC00-$5ED0FF in the Items Tap Roll slice tail)",
+      "space": "snes_rom",
+      "base": 6212608,
+      "size": 1280,
+      "status": "shared",
+      "condition": {
+        "DISABLE_ITEMS": 0
+      },
+      "lifetime": "Read-only 65816 code and pose tables moved out of Bank $2B to restore its 516 B floor. TapRoll asserts <= $5ECC00; FeatherFlip_FdGfx starts at $5ED100. Sets DBR $00 for WRAM access and restores the caller's DBR.",
+      "reset": "Immutable ROM; bounded by assert pc() <= $5ED100.",
+      "save": "Not persisted.",
+      "provenance": [
+        "shared:Items/deku_stick.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "org $5ECC00",
+        "DekuStick_OamBank5EStart:",
+        "DekuStick_OamBank5EEnd:"
+      ],
+      "binding": {
+        "source": "shared:Items/deku_stick.asm",
+        "symbol": "DekuStick_OamBank5EStart",
         "bank00_mirror": false
       }
     },
