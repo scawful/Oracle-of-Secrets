@@ -141,7 +141,8 @@
      "essences": "0x53",
      "max_hp": 56
     }
-   }
+   },
+   "resume_points": []
   },
   {
    "id": "d2_tail_palace",
@@ -258,7 +259,8 @@
      "essences": "0x12",
      "max_hp": 40
     }
-   }
+   },
+   "resume_points": []
   },
   {
    "id": "d3_kalyxo_ferry",
@@ -443,7 +445,8 @@
      },
      "max_hp": 48
     }
-   }
+   },
+   "resume_points": []
   },
   {
    "id": "d4_two_visit",
@@ -539,7 +542,8 @@
       "room": "0x016"
      }
     }
-   ]
+   ],
+   "resume_points": []
   }
  ]
 }

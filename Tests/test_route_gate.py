@@ -235,5 +235,91 @@ class LagTests(unittest.TestCase):
         self.assertEqual(rg.exit_code([{"status": "fail"}, {"status": "refused"}]), 2)
 
 
+class SegmentTests(unittest.TestCase):
+    def make_route(self, resume_frames):
+        cps = [rg.Checkpoint(f"cp{f}", f, 10, {"room": {"eq": 1}}) for f in (100, 250, 400, 600, 1000)]
+        rps = [rg.ResumePoint(f"rp{f}", f, Path(f"/afs/rp{f}.srm"), None, {"room": {"eq": 1}}) for f in resume_frames]
+        return rg.Route(id="r", title="r", tape_path=Path("/t"), tape_key="k", tape_order="button_frames",
+                        tape_sha256=None, frames=1000, seed_path=Path("/s"), seed_sha256=None,
+                        checkpoints=cps, resume_points=rps, slot=3)
+
+    def test_plan_without_resume_points_is_one_cold_segment(self):
+        (seg,) = rg.plan_segments(self.make_route([]))
+        self.assertEqual((seg.name, seg.start, seg.end, seg.resume, seg.last), ("00_cold_boot", 0, 1000, None, True))
+        self.assertEqual(len(seg.checkpoints), 5)
+
+    def test_plan_splits_checkpoints_at_resume_frames(self):
+        segs = rg.plan_segments(self.make_route([250, 610]))
+        self.assertEqual([(s.name, s.start, s.end) for s in segs],
+                         [("00_cold_boot", 0, 250), ("01_rp250", 250, 610), ("02_rp610", 610, 1000)])
+        # A checkpoint on the resume frame closes the earlier segment.
+        self.assertEqual([[c.frame for c in s.checkpoints] for s in segs], [[100, 250], [400, 600], [1000]])
+        self.assertEqual([s.last for s in segs], [False, False, True])
+        self.assertEqual(segs[1].resume.name, "rp250")
+        # Overrun lets the 250 window (240..260) close; the last segment stops at the tape end.
+        self.assertEqual(rg.segment_play_end(segs[0], 1000), 260)
+        self.assertEqual(rg.segment_play_end(segs[2], 1000), 1000)
+
+    def test_slice_tape(self):
+        tape = [("", 100), ("A", 50), ("Up", 100)]
+        self.assertEqual(rg.slice_tape(tape, 0, 250), tape)
+        self.assertEqual(rg.slice_tape(tape, 120, 160), [("A", 30), ("Up", 10)])
+        self.assertEqual(rg.slice_tape(tape, 150, 250), [("Up", 100)])
+        self.assertEqual(sum(n for _, n in rg.slice_tape(tape, 37, 211)), 174)
+
+    def test_slice_record_keeps_active_location_and_clips_runs(self):
+        rec = dict(frames=1000, sequence=[[0, "boot"], [300, "room:098"], [700, "area:36"]],
+                   lag_runs=[[10, 5], [295, 10], [690, 20]])
+        cut = rg.slice_record(rec, 300, 700)
+        self.assertEqual(cut["sequence"], [[300, "room:098"]])
+        self.assertEqual(cut["lag_runs"], [[300, 5], [690, 10]])
+        self.assertEqual(cut["frames"], 700)
+        mid = rg.slice_record(rec, 500, 1000)
+        self.assertEqual(mid["sequence"], [[500, "room:098"], [700, "area:36"]])
+        rooms = rg.summarize_lag(mid["sequence"], mid["lag_runs"], mid["frames"])
+        self.assertEqual(rooms["room:098"]["frames"], 200)
+        self.assertEqual(rooms["room:098"]["lag_frames"], 10)
+
+    def test_spawn_spec_and_check(self):
+        state = dict(indoors=1, room=0x98, area=0x36, x=248, y=472)
+        spec = rg.spawn_spec(state)
+        self.assertEqual(spec, {"indoors": 1, "room": "0x098", "x": {"min": 244, "max": 252},
+                                "y": {"min": 468, "max": 476}})
+        parsed = rg.parse_expect(spec, "t")
+        self.assertEqual(rg.spawn_check(dict(state, x=250), parsed)["status"], "pass")
+        bad = rg.spawn_check(dict(state, room=0x104, x=2424), parsed)
+        self.assertEqual(set(bad["mismatch"]), {"room", "x"})
+        outdoor = rg.spawn_spec(dict(indoors=0, room=0x98, area=0x36, x=1, y=2))
+        self.assertNotIn("room", outdoor)
+        self.assertEqual(outdoor["area"], "0x36")
+
+    def test_registry_resume_points(self):
+        tmp = Path(tempfile.mkdtemp())
+        doc = route_doc(resume_points=[{"name": "entry", "frame": 50, "sram": {"path": "${AFS}/x.srm", "sha256": "ab"},
+                                        "spawn": {"room": "0x098", "x": {"min": 1, "max": 9}}}])
+        (tmp / "r.json").write_text(json.dumps({"schema": rg.REGISTRY_SCHEMA, "routes": [doc]}))
+        _, (route,) = rg.load_registry(tmp / "r.json")
+        self.assertEqual(route.slot, 1)  # from final.slot
+        self.assertEqual(route.resume_points[0].spawn["room"], {"eq": 0x98})
+        self.assertEqual([s.name for s in rg.plan_segments(route)], ["00_cold_boot", "01_entry"])
+        for bad in ([{"name": "a", "frame": 100, "sram": {"path": "p"}}],      # at the tape end
+                    [{"name": "a", "frame": 60, "sram": {"path": "p"}},
+                     {"name": "b", "frame": 40, "sram": {"path": "p"}}],     # not increasing
+                    [{"name": "a", "frame": 60}]):                           # no battery
+            (tmp / "b.json").write_text(json.dumps({"schema": rg.REGISTRY_SCHEMA,
+                                                    "routes": [route_doc(resume_points=bad)]}))
+            with self.assertRaises(rg.RegistryError):
+                rg.load_registry(tmp / "b.json")
+
+    def test_combine_segments_status_priority(self):
+        route = self.make_route([])
+        segs = [dict(index=1, segment="01", status="fail", reasons=["x"], wall_seconds=2),
+                dict(index=0, segment="00", status="lag_regression", reasons=[], wall_seconds=1)]
+        out = rg.combine_segments(route, segs)
+        self.assertEqual((out["status"], out["wall_seconds"]), ("fail", 3))
+        self.assertEqual([s["segment"] for s in out["segments"]], ["00", "01"])
+        self.assertEqual(rg.combine_segments(route, segs[1:])["status"], "lag_regression")
+
+
 if __name__ == "__main__":
     unittest.main()

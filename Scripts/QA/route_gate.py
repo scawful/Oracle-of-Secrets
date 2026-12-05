@@ -13,6 +13,18 @@ Pass/fail is semantic:
   * an optional cold reopen boots that battery in a fresh console.
 SRAM and checkpoint hash equality are reported as info only.
 
+Segments (default mode): each route is split at its ``resume_points``. A resume
+point is a game-written battery recorded on the earned cartridge (scripted Save
+and Quit branched at a checkpoint or dungeon arrival, ``--plan-segments``) and is
+kept only if a cold boot of it (title -> file select -> spawn) puts Link where the
+tape stands at that frame. Each later segment cold-boots the candidate from that
+battery, checks the spawn, and plays only its slice of the tape, so drift resets
+at every resume point and a failure names one segment. Oracle respawns every
+Save and Quit in Link's house (plus special cases such as the Kalyxo prison
+cell), so most dungeon checkpoints cannot be resume points; those stretches stay
+long segments. ``--full`` replays the whole tape uninterrupted (and is the mode
+that writes lag baselines).
+
 Lag: every emulated frame is attributed to a location key (``room:$XXX``,
 ``area:$XX`` or ``boot``) and counted as lag when the game-frame counter $1A did
 not advance (the same delta math as ``cpu_profiler.CpuProfiler.record_sample``).
@@ -245,6 +257,33 @@ class Route:
     expected_runtime_s: float | None = None
     optional: bool = False
     evidence: str = ""
+    slot: int = 1
+    resume_points: list["ResumePoint"] = field(default_factory=list)
+
+
+@dataclass
+class ResumePoint:
+    """A game-written battery recorded on the earned cartridge at tape frame `frame`.
+
+    Cold-booting that battery (title -> file select -> spawn) must put Link where
+    the tape is at `frame`; `spawn` lists the fields checked after the boot."""
+    name: str
+    frame: int
+    sram_path: Path
+    sram_sha256: str | None
+    spawn: dict[str, dict[str, Any]]
+    note: str = ""
+
+
+@dataclass
+class Segment:
+    index: int
+    name: str
+    start: int
+    end: int
+    resume: ResumePoint | None
+    checkpoints: list[Checkpoint]
+    last: bool
 
 
 def _require(obj: dict[str, Any], key: str, where: str) -> Any:
@@ -296,7 +335,25 @@ def parse_route(raw: dict[str, Any], defaults: dict[str, Any]) -> Route:
         reopen_expect=parse_expect(reopen.get("expect", {}), f"{where}.reopen") if reopen else {},
         expected_runtime_s=raw.get("expected_runtime_s"), optional=bool(raw.get("optional", False)),
         evidence=raw.get("evidence", ""),
+        slot=parse_int(raw.get("slot", final.get("slot", 1))),
+        resume_points=parse_resume_points(raw.get("resume_points", []), frames, where),
     )
+
+
+def parse_resume_points(raw: list[dict[str, Any]], frames: int, where: str) -> list[ResumePoint]:
+    points, last = [], 0
+    for i, rp in enumerate(raw):
+        rwhere = f"{where}.resume_points[{i}]"
+        frame = parse_int(_require(rp, "frame", rwhere))
+        if frame <= last or frame >= frames:
+            raise RegistryError(f"{rwhere}: resume frames must increase inside the tape ({frame})")
+        last = frame
+        sram = _require(rp, "sram", rwhere)
+        points.append(ResumePoint(
+            name=str(_require(rp, "name", rwhere)), frame=frame,
+            sram_path=expand_path(_require(sram, "path", f"{rwhere}.sram")), sram_sha256=sram.get("sha256"),
+            spawn=parse_expect(rp.get("spawn", {}), f"{rwhere}.spawn"), note=rp.get("note", "")))
+    return points
 
 
 def load_registry(path: Path) -> tuple[dict[str, Any], list[Route]]:
@@ -542,6 +599,81 @@ def compare_lag(baseline: dict[str, Any], current: dict[str, Any], *, pct: float
 
 
 # --------------------------------------------------------------------------------------
+# Segments
+
+
+def plan_segments(route: Route) -> list[Segment]:
+    """Split the tape at each resume point. A checkpoint belongs to the segment whose
+    (start, end] range holds its nominal frame; the last segment owns final/reopen."""
+    starts: list[tuple[int, ResumePoint | None]] = [(0, None)] + [(rp.frame, rp) for rp in route.resume_points]
+    segments = []
+    for i, (start, rp) in enumerate(starts):
+        end = starts[i + 1][0] if i + 1 < len(starts) else route.frames
+        cps = [cp for cp in route.checkpoints if (start < cp.frame <= end) or (i == 0 and cp.frame == 0)]
+        name = f"{i:02d}_{rp.name if rp else 'cold_boot'}"
+        segments.append(Segment(index=i, name=name, start=start, end=end, resume=rp, checkpoints=cps,
+                                last=i == len(starts) - 1))
+    return segments
+
+
+def segment_play_end(seg: Segment, route_frames: int) -> int:
+    """Frames to play: the segment, plus overrun so its checkpoint windows can close."""
+    hi = max([seg.end] + [cp.hi for cp in seg.checkpoints])
+    return min(route_frames, hi)
+
+
+def slice_tape(tape: list[tuple[str, int]], start: int, end: int) -> list[tuple[str, int]]:
+    """Inputs covering tape frame indices [start, end)."""
+    out, frame = [], 0
+    for buttons, count in tape:
+        lo, hi = max(frame, start), min(frame + count, end)
+        if hi > lo:
+            out.append((buttons, hi - lo))
+        frame += count
+        if frame >= end:
+            break
+    return out
+
+
+def slice_record(record: dict[str, Any], start: int, end: int) -> dict[str, Any]:
+    """Restrict a compressed lag record (sequence, lag_runs) to frames [start, end)."""
+    seq = record["sequence"]
+    active = None
+    sliced = []
+    for frame, key in seq:
+        if frame <= start:
+            active = key
+        elif frame < end:
+            sliced.append([frame, key])
+    if active is not None:
+        sliced.insert(0, [start, active])
+    runs = []
+    for first, length in record["lag_runs"]:
+        lo, hi = max(first, start), min(first + length, end)
+        if hi > lo:
+            runs.append([lo, hi - lo])
+    return dict(frames=min(end, record["frames"]), sequence=sliced, lag_runs=runs)
+
+
+def spawn_check(observed: dict[str, int], spawn: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    mismatch = {k: dict(expected=spec, observed=observed.get(k)) for k, spec in spawn.items()
+                if k not in observed or not spec_matches(observed[k], spec)}
+    return dict(status="fail" if mismatch else "pass", observed=observed, mismatch=mismatch)
+
+
+def spawn_spec(state: dict[str, int], slack: int = 4) -> dict[str, Any]:
+    """Registry spawn expectation from the tape's state at the resume frame."""
+    spec: dict[str, Any] = dict(indoors=state["indoors"])
+    if state["indoors"]:
+        spec["room"] = f"0x{state['room']:03X}"
+    else:
+        spec["area"] = f"0x{state['area']:02X}"
+    for axis in ("x", "y"):
+        spec[axis] = {"min": state[axis] - slack, "max": state[axis] + slack}
+    return spec
+
+
+# --------------------------------------------------------------------------------------
 # Emulator replay
 
 
@@ -566,74 +698,112 @@ class _GuardEnv:
                 os.environ[k] = v
 
 
+class _Player:
+    """Frame-by-frame tape playback with lag, checkpoint and trace bookkeeping."""
+
+    def __init__(self, lg: Any, rt: Any, *, tracker: CheckpointTracker, lag: LagRecorder, trace: bool,
+                 artifacts: Path | None, tag: str):
+        self.lg, self.rt = lg, rt
+        self.tracker, self.lag, self.trace, self.artifacts, self.tag = tracker, lag, trace, artifacts, tag
+        self.ctx = rt._check_open()
+        self.read8 = rt.lib.gauntlet_read_wram8
+        self.run_frame = rt.lib.gauntlet_run_frame
+        self.stats = lg.GauntletFrameStats()
+        self.events: list[dict[str, Any]] = []
+        self.trace_rows: list[dict[str, Any]] = []
+        self._last_key = None
+        self._game_over = False
+
+    def read(self, name: str) -> int:
+        addr, width = FIELDS[name]
+        v = self.read8(self.ctx, addr)
+        if width == 2:
+            v |= self.read8(self.ctx, addr + 1) << 8
+        return int(v)
+
+    def state(self, names: Iterable[str] = TRACE_FIELDS) -> dict[str, int]:
+        return {n: self.read(n) for n in names}
+
+    def play(self, tape: list[tuple[str, int]], frame: int, *, lag_until: int | None = None,
+             on_frame: Callable[[int], None] | None = None) -> int:
+        """Play `tape` starting at tape frame `frame`; returns the frame count after it."""
+        rt, ctx, read8 = self.rt, self.ctx, self.read8
+        for buttons, count in tape:
+            rt.set_buttons(buttons)
+            for _ in range(count):
+                self.run_frame(ctx, C.byref(self.stats))
+                module = read8(ctx, 0x7E0010)
+                key = location_key(module, read8(ctx, 0x7E001B),
+                                   read8(ctx, 0x7E00A0) | (read8(ctx, 0x7E00A1) << 8), read8(ctx, 0x7E008A))
+                if lag_until is None or frame < lag_until:
+                    self.lag.record(frame, key, read8(ctx, 0x7E001A))
+                if self.trace and key != self._last_key:
+                    self.trace_rows.append(dict(frame=frame, location=key, **self.state()))
+                self._last_key = key
+                if module == GAME_OVER_MODULE and not self._game_over:
+                    self._game_over = True
+                    self.events.append(dict(frame=frame, event="game_over", location=key))
+                frame += 1
+                if self.tracker.window_open(frame):
+                    before = {r["name"] for r in self.tracker.results}
+                    self.tracker.observe(frame, self.read)
+                    for r in self.tracker.results:
+                        if r["name"] not in before and r["status"] == "fail" and self.artifacts is not None:
+                            self.artifacts.mkdir(parents=True, exist_ok=True)
+                            rt.save_screenshot(self.artifacts / f"{self.tag}_{r['name']}_fail.png", scale=1)
+                if on_frame is not None:
+                    on_frame(frame)
+                    rt.set_buttons(buttons)  # a branch inside on_frame may have changed the pad
+            rt.set_buttons("")
+        return frame
+
+
+def _open_runtime(lg: Any, rom_bytes: bytes, guard_env: dict[str, str] | None) -> Any:
+    try:
+        with _GuardEnv(guard_env or {}):
+            return lg.LakeSnesRuntime(rom_bytes)
+    except ValueError as error:  # gameplay_cartridge guard
+        raise RouteRefused(f"cartridge guard refused {_sha(rom_bytes)[:12]}: {error}") from error
+
+
+def _read_seed(path: Path, sha: str | None, what: str) -> bytes:
+    data = path.read_bytes()
+    if sha and _sha(data) != sha:
+        raise RouteRefused(f"{what} {path} sha256 {_sha(data)} != {sha}")
+    return data
+
+
+def _finish_save_checks(out: dict[str, Any], lg: Any, rom_bytes: bytes, sram: bytes, route: Route,
+                        guard_env: dict[str, str] | None) -> None:
+    out["sram_sha256"] = _sha(sram)
+    out["sram_hash_match"] = (out["sram_sha256"] == route.final_sram_sha256) if route.final_sram_sha256 else None
+    if route.final_slot is not None and route.final_expect:
+        out["final"] = check_save_fields(sram, route.final_slot, route.final_expect)
+    if route.reopen_slot is not None:
+        out["reopen"] = _reopen(lg, rom_bytes, sram, route, guard_env or {})
+
+
 def replay_route(route: Route, rom_bytes: bytes, *, artifacts: Path | None = None,
                  trace: bool = False, guard_env: dict[str, str] | None = None) -> dict[str, Any]:
-    """Run one route on one cartridge and return the raw observations (no baseline)."""
+    """--full: run one whole route on one cartridge and return the raw observations."""
     import lakesnes_gauntlet as lg  # lazy: compiles/loads the C shim
 
     t0 = time.monotonic()
     out: dict[str, Any] = dict(route=route.id, rom_sha256=_sha(rom_bytes), frames=route.frames)
     tape = load_tape(route)
-    seed = route.seed_path.read_bytes()
+    seed = _read_seed(route.seed_path, route.seed_sha256, "seed")
     out["seed_sha256"] = _sha(seed)
-    if route.seed_sha256 and out["seed_sha256"] != route.seed_sha256:
-        raise RouteRefused(f"seed {route.seed_path} sha256 {out['seed_sha256']} != {route.seed_sha256}")
-    try:
-        with _GuardEnv(guard_env or {}):
-            rt = lg.LakeSnesRuntime(rom_bytes)
-    except ValueError as error:  # gameplay_cartridge guard
-        raise RouteRefused(f"cartridge guard refused {out['rom_sha256'][:12]}: {error}") from error
-    tracker = CheckpointTracker(route.checkpoints)
-    lag = LagRecorder()
-    events: list[dict[str, Any]] = []
-    trace_rows: list[dict[str, Any]] = []
+    rt = _open_runtime(lg, rom_bytes, guard_env)
+    tracker, lag = CheckpointTracker(route.checkpoints), LagRecorder()
     try:
         if not rt.load_sram(seed):
             raise RouteRefused("emulator rejected seed SRAM")
         rt.reset(hard=True)
-        ctx = rt._check_open()
-        lib = rt.lib
-        read8 = lib.gauntlet_read_wram8
-        stats = lg.GauntletFrameStats()
-        run_frame = lib.gauntlet_run_frame
-
-        def read(name: str) -> int:
-            addr, width = FIELDS[name]
-            v = read8(ctx, addr)
-            if width == 2:
-                v |= read8(ctx, addr + 1) << 8
-            return int(v)
-
-        frame = 0
-        last_key = None
-        game_over_seen = False
-        for buttons, count in tape:
-            rt.set_buttons(buttons)
-            for _ in range(count):
-                run_frame(ctx, C.byref(stats))
-                module = read8(ctx, 0x7E0010)
-                key = location_key(module, read8(ctx, 0x7E001B),
-                                   read8(ctx, 0x7E00A0) | (read8(ctx, 0x7E00A1) << 8), read8(ctx, 0x7E008A))
-                lag.record(frame, key, read8(ctx, 0x7E001A))
-                if trace and key != last_key:
-                    trace_rows.append(dict(frame=frame, location=key, **{n: read(n) for n in TRACE_FIELDS}))
-                last_key = key
-                if module == GAME_OVER_MODULE and not game_over_seen:
-                    game_over_seen = True
-                    events.append(dict(frame=frame, event="game_over", location=key))
-                frame += 1
-                if tracker.window_open(frame):
-                    before = {r["name"] for r in tracker.results}
-                    tracker.observe(frame, read)
-                    for r in tracker.results:
-                        if r["name"] not in before and r["status"] == "fail" and artifacts is not None:
-                            artifacts.mkdir(parents=True, exist_ok=True)
-                            rt.save_screenshot(artifacts / f"{route.id}_{r['name']}_fail.png", scale=1)
-            if buttons:
-                rt.set_buttons("")
+        player = _Player(lg, rt, tracker=tracker, lag=lag, trace=trace, artifacts=artifacts, tag=route.id)
+        frame = player.play(tape, 0)
         rt.frames_run += frame
-        out["checkpoints"] = tracker.finish(frame, read)
-        out["end_state"] = {n: read(n) for n in TRACE_FIELDS}
+        out["checkpoints"] = tracker.finish(frame, player.read)
+        out["end_state"] = player.state()
         sram = rt.read_sram()
         if artifacts is not None:
             artifacts.mkdir(parents=True, exist_ok=True)
@@ -641,19 +811,226 @@ def replay_route(route: Route, rom_bytes: bytes, *, artifacts: Path | None = Non
             (artifacts / f"{route.id}_end.srm").write_bytes(sram)
     finally:
         rt.close()
-    out["sram_sha256"] = _sha(sram)
-    out["sram_hash_match"] = (out["sram_sha256"] == route.final_sram_sha256) if route.final_sram_sha256 else None
-    if route.final_slot is not None and route.final_expect:
-        out["final"] = check_save_fields(sram, route.final_slot, route.final_expect)
-    if route.reopen_slot is not None:
-        out["reopen"] = _reopen(lg, rom_bytes, sram, route, guard_env or {})
-    out["events"] = events
+    _finish_save_checks(out, lg, rom_bytes, sram, route, guard_env)
+    out["events"] = player.events
     out["lag_record"] = dict(frames=lag.frames, sequence=lag.sequence, lag_runs=lag.lag_runs,
                              total_lag=lag.profiler.total_lag_frames, max_streak=lag.profiler.max_lag_streak)
     if trace:
-        out["trace"] = trace_rows
+        out["trace"] = player.trace_rows
     out["wall_seconds"] = round(time.monotonic() - t0, 1)
     return out
+
+
+def replay_segment(route: Route, seg: Segment, rom_bytes: bytes, *, artifacts: Path | None = None,
+                   trace: bool = False, guard_env: dict[str, str] | None = None) -> dict[str, Any]:
+    """Default mode: one segment. Segment 0 hard-resets from the route battery like --full;
+    later segments cold-boot the resume battery through title/file select to the spawn,
+    check the spawn, then play only this segment's slice of the tape."""
+    import lakesnes_gauntlet as lg
+
+    t0 = time.monotonic()
+    out: dict[str, Any] = dict(route=route.id, segment=seg.name, index=seg.index, start=seg.start, end=seg.end,
+                               rom_sha256=_sha(rom_bytes), resume=seg.resume.name if seg.resume else None)
+    tape = load_tape(route)
+    play_end = segment_play_end(seg, route.frames)
+    tracker, lag = CheckpointTracker(seg.checkpoints), LagRecorder()
+    rt = _open_runtime(lg, rom_bytes, guard_env)
+    tag = f"{route.id}_{seg.name}"
+    sram = b""
+    try:
+        player = _Player(lg, rt, tracker=tracker, lag=lag, trace=trace, artifacts=artifacts, tag=tag)
+        if seg.resume is None:
+            seed = _read_seed(route.seed_path, route.seed_sha256, "seed")
+            if not rt.load_sram(seed):
+                raise RouteRefused("emulator rejected seed SRAM")
+            rt.reset(hard=True)
+        else:
+            battery = _read_seed(seg.resume.sram_path, seg.resume.sram_sha256, "resume battery")
+            if not rt.load_sram(battery):
+                raise RouteRefused("emulator rejected resume SRAM")
+            try:
+                rt.boot_to_playable(slot=route.slot, use_cache=False, seed_sram=False)
+            except RuntimeError as error:
+                out["spawn"] = dict(status="fail", error=str(error))
+            else:
+                out["spawn"] = spawn_check(player.state(), seg.resume.spawn)
+            if out["spawn"]["status"] != "pass":
+                if artifacts is not None:
+                    artifacts.mkdir(parents=True, exist_ok=True)
+                    rt.save_screenshot(artifacts / f"{tag}_spawn_fail.png", scale=1)
+                out.update(checkpoints=[dict(name=cp.name, status="fail", frame=cp.frame, reason="not played: spawn mismatch")
+                                        for cp in seg.checkpoints], events=[], end_state=player.state(),
+                           lag_record=None, wall_seconds=round(time.monotonic() - t0, 1))
+                return out
+        if seg.start:
+            player._last_key = None
+        frame = player.play(slice_tape(tape, seg.start, play_end), seg.start, lag_until=seg.end)
+        rt.frames_run += frame - seg.start
+        out["checkpoints"] = tracker.finish(frame, player.read)
+        out["end_state"] = player.state()
+        if seg.last:
+            sram = rt.read_sram()
+            if artifacts is not None:
+                artifacts.mkdir(parents=True, exist_ok=True)
+                rt.save_screenshot(artifacts / f"{tag}_end.png", scale=1)
+                (artifacts / f"{route.id}_end.srm").write_bytes(sram)
+    finally:
+        rt.close()
+    if seg.last:
+        _finish_save_checks(out, lg, rom_bytes, sram, route, guard_env)
+    out["events"] = player.events
+    out["lag_record"] = dict(frames=min(lag.frames, seg.end), sequence=lag.sequence, lag_runs=lag.lag_runs,
+                             total_lag=lag.profiler.total_lag_frames, max_streak=lag.profiler.max_lag_streak)
+    if trace:
+        out["trace"] = player.trace_rows
+    out["wall_seconds"] = round(time.monotonic() - t0, 1)
+    return out
+
+
+def _verify_resume(route: Route, registry: dict[str, Any], rom_bytes: bytes,
+                   guard_env: dict[str, str] | None) -> dict[str, Any]:
+    """Replay from a candidate resume point to the next checkpoint (or tape end) on the
+    earned cartridge; the point is usable only if every checkpoint in that stretch passes."""
+    import dataclasses
+
+    rp = parse_resume_points([registry], route.frames, route.id)[0]
+    nxt = [cp for cp in route.checkpoints if cp.frame > rp.frame][:1]
+    end = nxt[0].frame if nxt else route.frames
+    seg = Segment(index=1, name=f"verify_{rp.name}", start=rp.frame, end=end, resume=rp, checkpoints=nxt,
+                  last=not nxt)
+    raw = replay_segment(dataclasses.replace(route, resume_points=[rp]), seg, rom_bytes, guard_env=guard_env)
+    failed = [c["name"] for c in raw.get("checkpoints", []) if c["status"] != "pass"]
+    if (raw.get("spawn") or {}).get("status") == "fail":
+        failed.append("spawn")
+    return dict(status="fail" if failed else "pass", until=end, failed=failed)
+
+
+# Save and Quit as the earned tapes do it: SELECT opens the save menu (module $0E),
+# cursor $1CE8 = 1 is "Save and Quit", A confirms, the game writes SRAM and returns to title.
+SAVE_MENU_CURSOR = 0x7E1CE8
+
+
+def _scripted_save_and_quit(rt: Any) -> bool:
+    rt.step(4, "SELECT")
+    for _ in range(120):
+        if rt.u8(0x7E0010) == 0x0E:
+            break
+        rt.step(1)
+    else:
+        return False
+    rt.step(30)
+    for _ in range(4):
+        if rt.u8(SAVE_MENU_CURSOR) == 1:
+            break
+        rt.step(4, "DOWN")
+        rt.step(12)
+    if rt.u8(SAVE_MENU_CURSOR) != 1:
+        return False
+    rt.step(4, "A")
+    for _ in range(900):
+        if rt.u8(0x7E0010) in (0x00, 0x01):
+            rt.step(60)
+            return True
+        rt.step(1)
+    return False
+
+
+def _settled(player: _Player) -> bool:
+    return (player.read8(player.ctx, 0x7E0010) in (0x07, 0x09) and player.read8(player.ctx, 0x7E0011) == 0
+            and player.read8(player.ctx, 0x7E0013) == 0x0F and player.read8(player.ctx, 0x7E1CD8) == 0)
+
+
+def plan_resume_points(route: Route, rom_bytes: bytes, out_dir: Path, *, guard_env: dict[str, str] | None,
+                       settle_limit: int = 600) -> dict[str, Any]:
+    """On the earned cartridge: at each checkpoint and each dungeon arrival, wait for the
+    first settled frame, branch a scripted Save and Quit, and keep the battery when a cold
+    boot of it spawns Link where the tape stands at that frame. The main replay is
+    restored after each branch (state and SRAM), so the tape itself is unaffected."""
+    import lakesnes_gauntlet as lg
+
+    tape = load_tape(route)
+    seed = _read_seed(route.seed_path, route.seed_sha256, "seed")
+    rt = _open_runtime(lg, rom_bytes, guard_env)
+    candidates: dict[int, str] = {cp.frame: cp.name for cp in route.checkpoints}
+    found: list[dict[str, Any]] = []
+    pending: list[tuple[int, str]] = []
+    prev_module = [None]
+    try:
+        rt.load_sram(seed)
+        rt.reset(hard=True)
+        player = _Player(lg, rt, tracker=CheckpointTracker([]), lag=LagRecorder(), trace=False, artifacts=None,
+                         tag=route.id)
+
+        def on_frame(frame: int) -> None:
+            module = player.read8(player.ctx, 0x7E0010)
+            if prev_module[0] == 0x06 and module == 0x07:
+                pending.append((frame, f"enter_{player.read('room'):03X}_f{frame}"))
+            prev_module[0] = module
+            if frame in candidates:
+                pending.append((frame, candidates[frame]))
+            if not pending or frame >= route.frames - 1:
+                return
+            first, name = pending[0]
+            if frame - first > settle_limit:
+                pending.pop(0)
+                return
+            if not _settled(player):
+                return
+            pending.clear()
+            if found and found[-1]["frame"] == frame:
+                return
+            state_at = player.state()
+            snap, sram_before = rt.save_state(), rt.read_sram()
+            ok = _scripted_save_and_quit(rt)
+            battery = rt.read_sram() if ok else b""
+            rt.load_state(snap)
+            rt.load_sram(sram_before)
+            if ok and battery != sram_before:
+                found.append(dict(name=name, frame=frame, state=state_at, battery=battery))
+
+        player.play(tape, 0, on_frame=on_frame)
+    finally:
+        rt.close()
+    kept, rejected = [], []
+    route_dir = out_dir / route.id
+    route_dir.mkdir(parents=True, exist_ok=True)
+    for cand in found:
+        rt = _open_runtime(lg, rom_bytes, guard_env)
+        try:
+            rt.load_sram(cand["battery"])
+            try:
+                rt.boot_to_playable(slot=route.slot, use_cache=False, seed_sram=False)
+                spawned = {n: (rt.u8(FIELDS[n][0]) if FIELDS[n][1] == 1 else rt.u16(FIELDS[n][0]))
+                           for n in TRACE_FIELDS}
+            except RuntimeError as error:
+                spawned = {"error": str(error)}
+        finally:
+            rt.close()
+        spec = spawn_spec(cand["state"])
+        check = spawn_check(spawned, parse_expect(spec, cand["name"])) if "error" not in spawned else \
+            dict(status="fail", mismatch=spawned)
+        row = dict(name=cand["name"], frame=cand["frame"], tape_state=cand["state"], spawned=spawned,
+                   check=check["status"], mismatch=check["mismatch"])
+        if check["status"] == "pass":
+            path = route_dir / f"{cand['name']}.srm"
+            path.write_bytes(cand["battery"])
+            row["registry"] = dict(name=cand["name"], frame=cand["frame"],
+                                   sram=dict(path=str(path), sha256=_sha(cand["battery"])), spawn=spec)
+            # The spawn matching is not enough: the boot leaves RNG ($0FA1, H/V-counter seeded)
+            # and $1A different from the original run, so the tape must still reach the next
+            # checkpoint on the earned cartridge before the point is kept.
+            row["determinism"] = _verify_resume(route, row["registry"], rom_bytes, guard_env)
+            if row["determinism"]["status"] != "pass":
+                path.unlink()
+                row["check"] = "tape_desync"
+                rejected.append(row)
+                continue
+            kept.append(row)
+        else:
+            rejected.append(row)
+    plan = dict(route=route.id, rom_sha256=_sha(rom_bytes), kept=kept, rejected=rejected)
+    (route_dir / "plan.json").write_text(json.dumps(plan, indent=1) + "\n")
+    return plan
 
 
 def _reopen(lg: Any, rom_bytes: bytes, sram: bytes, route: Route, guard_env: dict[str, str]) -> dict[str, Any]:
@@ -745,31 +1122,104 @@ def evaluate(route: Route, raw: dict[str, Any], baseline: dict[str, Any] | None,
     return result
 
 
+def evaluate_segment(route: Route, raw: dict[str, Any], baseline: dict[str, Any] | None, *, pct: float,
+                     abs_frames: float) -> dict[str, Any]:
+    reasons = []
+    if raw.get("spawn", {}).get("status") == "fail":
+        reasons.append(f"resume spawn mismatch {sorted(raw['spawn'].get('mismatch') or {}) or raw['spawn'].get('error')}")
+    reasons += [f"checkpoint {c['name']} (f{c['frame']})" for c in raw.get("checkpoints", []) if c["status"] != "pass"]
+    if (raw.get("final") or {}).get("status") == "fail":
+        reasons.append(f"final SRAM fields {sorted(raw['final']['mismatch'])}")
+    if (raw.get("reopen") or {}).get("status") == "fail":
+        reasons.append("cold reopen")
+    seg = dict(route=route.id, segment=raw["segment"], index=raw["index"], start=raw["start"], end=raw["end"],
+               resume=raw["resume"], status="fail" if reasons else "pass", reasons=reasons,
+               spawn=raw.get("spawn"), checkpoints=raw.get("checkpoints"), final=raw.get("final"),
+               reopen=raw.get("reopen"), events=raw.get("events"), end_state=raw.get("end_state"),
+               wall_seconds=raw.get("wall_seconds"), lag=None)
+    if "sram_sha256" in raw:
+        seg["info"] = dict(sram_sha256=raw["sram_sha256"], sram_hash_match=raw["sram_hash_match"])
+    if "trace" in raw:
+        seg["trace"] = raw["trace"]
+    if baseline is not None and raw.get("lag_record"):
+        base = slice_record(baseline, raw["start"], raw["end"])
+        lag = compare_lag(base, raw["lag_record"], pct=pct, abs_frames=abs_frames)
+        seg["lag"] = lag
+        if lag["regressions"]:
+            if seg["status"] == "pass":
+                seg["status"] = "lag_regression"
+            seg["reasons"] += [f"lag {r['location']} {r['failed_metrics']} {r['deltas']}" for r in lag["regressions"]]
+    return seg
+
+
+def combine_segments(route: Route, segs: list[dict[str, Any]]) -> dict[str, Any]:
+    segs = sorted(segs, key=lambda s: s.get("index", 0))
+    statuses = [s["status"] for s in segs]
+    if any(s in ("refused", "error") for s in statuses):
+        status = "refused" if "refused" in statuses else "error"
+    elif "fail" in statuses:
+        status = "fail"
+    elif "lag_regression" in statuses:
+        status = "lag_regression"
+    else:
+        status = "pass"
+    reasons = [f"{s.get('segment', '?')}: {r}" for s in segs for r in s.get("reasons", [])]
+    return dict(route=route.id, title=route.title, mode="segments", status=status, reasons=reasons,
+                wall_seconds=round(sum(s.get("wall_seconds") or 0 for s in segs), 1),
+                expected_runtime_s=route.expected_runtime_s, segments=segs)
+
+
+def _load_rom(route: Route, rom_path: str | None, use_earned: bool) -> tuple[bytes, dict[str, str]]:
+    if use_earned:
+        if route.earned_rom is None:
+            raise RouteRefused("route has no earned_rom")
+        rom_bytes = route.earned_rom.read_bytes()
+        if route.earned_rom_sha256 and _sha(rom_bytes) != route.earned_rom_sha256:
+            raise RouteRefused(f"earned ROM {route.earned_rom} sha256 changed")
+        return rom_bytes, route.earned_guard_env
+    return Path(rom_path).read_bytes(), {}
+
+
+def _load_baseline(baseline_dir: Path, route: Route) -> dict[str, Any] | None:
+    path = baseline_path(baseline_dir, route.id)
+    if not path.is_file():
+        return None
+    doc = json.loads(path.read_text())
+    return doc if doc.get("schema") == BASELINE_SCHEMA else None
+
+
 def _worker(args: tuple) -> dict[str, Any]:
-    (route, rom_path, use_earned, artifacts, trace, pct, abs_frames, update, baseline_dir) = args
+    (route, seg_index, rom_path, use_earned, artifacts, trace, pct, abs_frames, update, baseline_dir) = args
     t0 = time.monotonic()
     try:
-        if use_earned:
-            if route.earned_rom is None:
-                raise RouteRefused("route has no earned_rom")
-            rom_bytes = route.earned_rom.read_bytes()
-            if route.earned_rom_sha256 and _sha(rom_bytes) != route.earned_rom_sha256:
-                raise RouteRefused(f"earned ROM {route.earned_rom} sha256 changed")
-            guard_env = route.earned_guard_env
-        else:
-            rom_bytes = Path(rom_path).read_bytes()
-            guard_env = {}
-        raw = replay_route(route, rom_bytes, artifacts=artifacts, trace=trace, guard_env=guard_env)
-        bpath = baseline_path(baseline_dir, route.id)
-        baseline = json.loads(bpath.read_text()) if bpath.is_file() and not update else None
-        return evaluate(route, raw, baseline, pct=pct, abs_frames=abs_frames, update=update,
-                        baseline_dir=baseline_dir)
+        rom_bytes, guard_env = _load_rom(route, rom_path, use_earned)
+        if seg_index is None:
+            raw = replay_route(route, rom_bytes, artifacts=artifacts, trace=trace, guard_env=guard_env)
+            baseline = None if update else _load_baseline(baseline_dir, route)
+            return evaluate(route, raw, baseline, pct=pct, abs_frames=abs_frames, update=update,
+                            baseline_dir=baseline_dir)
+        seg = plan_segments(route)[seg_index]
+        raw = replay_segment(route, seg, rom_bytes, artifacts=artifacts, trace=trace, guard_env=guard_env)
+        return evaluate_segment(route, raw, _load_baseline(baseline_dir, route), pct=pct, abs_frames=abs_frames)
     except (RouteRefused, FileNotFoundError, KeyError) as error:
-        return dict(route=route.id, title=route.title, status="refused", reasons=[str(error)],
-                    wall_seconds=round(time.monotonic() - t0, 1), expected_runtime_s=route.expected_runtime_s)
+        status, reason = "refused", str(error)
     except Exception as error:  # noqa: BLE001 - report emulator/driver failures per route
-        return dict(route=route.id, title=route.title, status="error", reasons=[f"{type(error).__name__}: {error}"],
-                    wall_seconds=round(time.monotonic() - t0, 1), expected_runtime_s=route.expected_runtime_s)
+        status, reason = "error", f"{type(error).__name__}: {error}"
+    out = dict(route=route.id, title=route.title, status=status, reasons=[reason],
+               wall_seconds=round(time.monotonic() - t0, 1), expected_runtime_s=route.expected_runtime_s)
+    if seg_index is not None:
+        seg = plan_segments(route)[seg_index]
+        out.update(segment=seg.name, index=seg_index, start=seg.start, end=seg.end)
+    return out
+
+
+def _plan_worker(args: tuple) -> dict[str, Any]:
+    route, out_dir = args
+    try:
+        rom_bytes, guard_env = _load_rom(route, None, True)
+        return plan_resume_points(route, rom_bytes, out_dir, guard_env=guard_env)
+    except Exception as error:  # noqa: BLE001
+        return dict(route=route.id, error=f"{type(error).__name__}: {error}", kept=[], rejected=[])
 
 
 def exit_code(results: list[dict[str, Any]]) -> int:
@@ -781,42 +1231,59 @@ def exit_code(results: list[dict[str, Any]]) -> int:
     return 0
 
 
+def _format_body(lines: list[str], r: dict[str, Any], indent: str) -> None:
+    if r.get("spawn"):
+        sp = r["spawn"]
+        lines.append(f"{indent}spawn: {sp['status']} {json.dumps(sp.get('mismatch') or sp.get('error') or {})}")
+    for c in r.get("checkpoints") or []:
+        if c["status"] == "pass":
+            lines.append(f"{indent}ok   {c['name']} f{c['frame']} (matched f{c['matched_frame']}, d{c['delta']:+d})")
+        else:
+            lines.append(f"{indent}FAIL {c['name']} f{c['frame']} mismatch={json.dumps(c.get('mismatch') or c.get('reason'))}")
+    for label in ("final", "reopen"):
+        if r.get(label):
+            lines.append(f"{indent}{label}: {r[label]['status']} {json.dumps(r[label].get('mismatch') or {})}")
+    info = r.get("info")
+    if info:
+        extra = f" total_lag={info['total_lag']} max_streak={info['max_lag_streak']}" if "total_lag" in info else ""
+        lines.append(f"{indent}info: sram={info['sram_sha256'][:8]} hash_match={info['sram_hash_match']}{extra}")
+    for e in r.get("events") or []:
+        lines.append(f"{indent}event: {e}")
+    lag = r.get("lag")
+    if lag:
+        d = lag["divergence"]
+        if d:
+            lines.append(f"{indent}location sequence diverged at f{d['frame']}: baseline={d['baseline']} candidate={d['current']}")
+        lines.append(f"{indent}lag total {lag['total_lag']['baseline']} -> {lag['total_lag']['current']}"
+                     + (f" (compared until f{lag['compared_until']})" if lag["compared_until"] is not None else ""))
+        changed = [row for row in lag["rows"] if row["status"] == "ok" and any(row["deltas"].values())]
+        for row in lag["regressions"] + changed[:4]:
+            lines.append(f"{indent}lag {row['status']:9s} {row['location']}: base={row['baseline']} cur={row['current']}")
+    if r.get("baseline_written"):
+        lines.append(f"{indent}baseline written: {r['baseline_written']}")
+    for reason in r.get("reasons") or []:
+        lines.append(f"{indent}reason: {reason}")
+
+
 def format_text(results: list[dict[str, Any]], rom_label: str) -> str:
     lines = [f"route_gate on {rom_label}"]
     for r in results:
         exp = r.get("expected_runtime_s")
-        lines.append(f"- {r['route']}: {r['status'].upper()}  ({r.get('wall_seconds')}s"
+        mode = r.get("mode", "full")
+        lines.append(f"- {r['route']} [{mode}]: {r['status'].upper()}  ({r.get('wall_seconds')}s cpu"
                      + (f", expected ~{exp}s)" if exp else ")"))
-        for c in r.get("checkpoints") or []:
-            if c["status"] == "pass":
-                lines.append(f"    ok   {c['name']} f{c['frame']} (matched f{c['matched_frame']}, d{c['delta']:+d})")
-            else:
-                lines.append(f"    FAIL {c['name']} f{c['frame']} mismatch={json.dumps(c.get('mismatch') or c.get('reason'))}")
-        for label in ("final", "reopen"):
-            if r.get(label):
-                lines.append(f"    {label}: {r[label]['status']} {json.dumps(r[label].get('mismatch') or {})}")
-        info = r.get("info")
-        if info:
-            lines.append(f"    info: sram={info['sram_sha256'][:8]} hash_match={info['sram_hash_match']} "
-                         f"total_lag={info['total_lag']} max_streak={info['max_lag_streak']}")
-        for e in r.get("events") or []:
-            lines.append(f"    event: {e}")
-        lag = r.get("lag")
-        if lag:
-            d = lag["divergence"]
-            if d:
-                lines.append(f"    location sequence diverged at f{d['frame']}: baseline={d['baseline']} candidate={d['current']}")
-            lines.append(f"    lag total {lag['total_lag']['baseline']} -> {lag['total_lag']['current']}"
-                         + (f" (compared until f{lag['compared_until']})" if lag["compared_until"] is not None else ""))
-            changed = [row for row in lag["rows"] if row["status"] == "ok" and any(row["deltas"].values())]
-            for row in lag["regressions"] + changed[:8]:
-                lines.append(f"    lag {row['status']:9s} {row['location']}: base={row['baseline']} cur={row['current']}")
-        elif r["status"] not in ("refused", "error"):
-            lines.append("    lag: no baseline")
-        if r.get("baseline_written"):
-            lines.append(f"    baseline written: {r['baseline_written']}")
-        for reason in r.get("reasons") or []:
-            lines.append(f"    reason: {reason}")
+        if mode == "segments":
+            lines.append("    segment                         frames            status")
+            for s in r["segments"]:
+                lines.append(f"    {s.get('segment', '?'):30s}  {s.get('start', '?')!s:>6}-{s.get('end', '?')!s:<8}  "
+                             f"{s['status'].upper()}")
+            for s in r["segments"]:
+                lines.append(f"  * {s.get('segment', '?')}")
+                _format_body(lines, s, "      ")
+        else:
+            _format_body(lines, r, "    ")
+            if not r.get("lag") and r["status"] not in ("refused", "error"):
+                lines.append("    lag: no baseline")
     return "\n".join(lines)
 
 
@@ -827,11 +1294,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--routes", type=Path, default=DEFAULT_REGISTRY, help="route registry JSON")
     ap.add_argument("--only", default="", help="comma-separated route ids (default: all non-optional)")
     ap.add_argument("--include-optional", action="store_true", help="also run routes marked optional")
+    ap.add_argument("--full", action="store_true",
+                    help="replay each route as one uninterrupted tape (default: segmented at resume points)")
     ap.add_argument("--update-baseline", action="store_true",
-                    help="write lag_<route>.json for routes that pass semantically")
+                    help="with --full: write lag_<route>.json for routes that pass semantically")
+    ap.add_argument("--plan-segments", type=Path, default=None, metavar="DIR",
+                    help="with --rom earned: branch a Save and Quit at each checkpoint/dungeon arrival, keep "
+                         "batteries whose cold boot spawns where the tape stands, write DIR/<route>/plan.json")
+    ap.add_argument("--write-registry", action="store_true",
+                    help="with --plan-segments: replace each route's resume_points in --routes")
     ap.add_argument("--baseline-dir", type=Path, default=None, help="default: registry directory")
     ap.add_argument("--json", type=Path, default=None, help="write the full report here ('-' = stdout)")
-    ap.add_argument("--jobs", type=int, default=1, help="routes replayed in parallel processes")
+    ap.add_argument("--jobs", type=int, default=1, help="segments/routes replayed in parallel processes")
     ap.add_argument("--lag-pct", type=float, default=DEFAULT_LAG_PCT, help="relative lag threshold (0.25 = +25%%)")
     ap.add_argument("--lag-abs", type=float, default=DEFAULT_LAG_ABS, help="absolute lag threshold in frames")
     ap.add_argument("--artifacts", type=Path, default=None, help="save end/failed-checkpoint PNGs and end SRAM")
@@ -856,16 +1330,47 @@ def main(argv: list[str] | None = None) -> int:
     if not use_earned and not Path(args.rom).is_file():
         print(f"route_gate: no ROM at {args.rom}", file=sys.stderr)
         return 2
+    if args.update_baseline and not args.full:
+        print("route_gate: --update-baseline needs --full (lag baselines come from uninterrupted runs)",
+              file=sys.stderr)
+        return 2
+
+    if args.plan_segments is not None:
+        if not use_earned:
+            print("route_gate: --plan-segments needs --rom earned", file=sys.stderr)
+            return 2
+        jobs = [(r, args.plan_segments) for r in routes]
+        plans = _run(jobs, _plan_worker, args.jobs)
+        for plan in plans:
+            print(f"- {plan['route']}: kept {[(k['name'], k['frame']) for k in plan['kept']]}"
+                  + (f" error {plan['error']}" if plan.get("error") else ""))
+            for rej in plan["rejected"]:
+                print(f"    rejected {rej['name']} f{rej['frame']}: {json.dumps(rej['mismatch'])}")
+        if args.write_registry:
+            doc = json.loads(args.routes.read_text())
+            by_id = {p["route"]: p for p in plans if not p.get("error")}
+            for raw in doc["routes"]:
+                if raw["id"] in by_id:
+                    raw["resume_points"] = [k["registry"] for k in by_id[raw["id"]]["kept"]]
+            args.routes.write_text(json.dumps(doc, indent=1) + "\n")
+        return 2 if any(p.get("error") for p in plans) else 0
+
     baseline_dir = args.baseline_dir or args.routes.parent
-    jobs = [(r, None if use_earned else str(Path(args.rom).resolve()), use_earned, args.artifacts, args.trace,
-             args.lag_pct, args.lag_abs, args.update_baseline, baseline_dir) for r in routes]
-    if args.jobs > 1 and len(jobs) > 1:
-        with futures.ProcessPoolExecutor(max_workers=args.jobs) as pool:
-            results = list(pool.map(_worker, jobs))
+    rom_path = None if use_earned else str(Path(args.rom).resolve())
+    common = (rom_path, use_earned, args.artifacts, args.trace, args.lag_pct, args.lag_abs,
+              args.update_baseline, baseline_dir)
+    if args.full:
+        jobs = [(r, None, *common) for r in routes]
     else:
-        results = [_worker(j) for j in jobs]
+        jobs = [(r, seg.index, *common) for r in routes for seg in plan_segments(r)]
+    raw_results = _run(jobs, _worker, args.jobs)
+    if args.full:
+        results = raw_results
+    else:
+        results = [combine_segments(r, [x for x in raw_results if x["route"] == r.id]) for r in routes]
     rom_label = "earned cartridges" if use_earned else f"{args.rom} ({_sha(Path(args.rom).read_bytes())[:12]})"
     report = dict(schema="oos.route-gate.report.v1", rom=args.rom, rom_label=rom_label,
+                  mode="full" if args.full else "segments",
                   thresholds=dict(pct=args.lag_pct, abs_frames=args.lag_abs), results=results,
                   exit_code=exit_code(results))
     if args.json is not None:
@@ -878,6 +1383,13 @@ def main(argv: list[str] | None = None) -> int:
     if str(args.json) != "-":
         print(format_text(results, rom_label))
     return report["exit_code"]
+
+
+def _run(jobs: list[tuple], fn: Callable[[tuple], dict[str, Any]], workers: int) -> list[dict[str, Any]]:
+    if workers > 1 and len(jobs) > 1:
+        with futures.ProcessPoolExecutor(max_workers=workers) as pool:
+            return list(pool.map(fn, jobs))
+    return [fn(j) for j in jobs]
 
 
 if __name__ == "__main__":
