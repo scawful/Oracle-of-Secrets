@@ -222,6 +222,8 @@ def extract_mask_payload(
             "sword_gfx": None,
             "sword_pal": None,
             "vfx_gfx": None,
+            "omit_tail_fill": True,
+            "tail_owner": "Abyss GBC Jabu stream segment (Scripts/Generate/gen_abyss_gbc.py BANK7C_*)",
         }
 
     if kind == "mc_fierce_deity":
@@ -243,6 +245,8 @@ def extract_mask_payload(
             "sword_gfx": sword_path.read_bytes(),
             "sword_pal": list(fd_art.FD_SWORD_SP5_WORDS),
             "vfx_gfx": vfx_path.read_bytes(),
+            "omit_tail_fill": True,
+            "tail_owner": "Abyss GBC Jabu stream segment (Scripts/Generate/gen_abyss_gbc.py BANK7D_*)",
         }
 
     raise ValueError(f"Unsupported source_kind {kind!r} for {entry['slug']}")
@@ -263,7 +267,9 @@ def render_asm(roster: dict[str, Any], extracted: dict[int, dict[str, Any]]) -> 
         ";   $XX:8000..$XX:EFFF ($7000 B) -> Full 28 KiB 4BPP Link graphics sheet",
         f";   $XX:{pal_off:04X}..$XX:{pal_off + 0x1F:04X} ($0020 B) -> SP-7 palette (word 0 = $0000 + 15 BGR555)",
         ";   Bank $7B tail ($7B:F020..$7B:FFFF) -> Reserved for Masks/goron_mask.asm",
+        ";   Bank $7C tail ($7C:F020..$7C:FFFF) -> Abyss GBC Jabu stream segment (gen_abyss_gbc.py)",
         ";   Bank $7D tail ($7D:F020..$7D:F4BF) -> Double Helix Sword (24t) + SP-5 Pal + VFX (12t)",
+        ";   Bank $7D tail ($7D:F4C0..$7D:FFFF) -> Abyss GBC Jabu stream segment (gen_abyss_gbc.py)",
         "; Banks $6E..$74, $75..$7A, $FE..$FF, and $55 remain completely untouched.",
         "; ==============================================================================",
         "",
@@ -324,14 +330,19 @@ def render_asm(roster: dict[str, Any], extracted: dict[int, dict[str, Any]]) -> 
                     f"FierceDeity_VfxTempestArc = ${bank:02X}F3C0",
                     f"FierceDeity_VfxProps      = ${bank:02X}F440",
                     f"ExtraMaskTail_{mid:02d}_{slug}:",
-                    f"  fillbyte $00 : fill ${FD_TAIL_ZERO_BYTES:04X}",
                 ]
             )
+            if payload.get("omit_tail_fill"):
+                lines.append(
+                    f"  ; ${bank:02X}:F4C0..${bank:02X}:FFFF (${FD_TAIL_ZERO_BYTES:04X} B) owned by {payload['tail_owner']}"
+                )
+            else:
+                lines.append(f"  fillbyte $00 : fill ${FD_TAIL_ZERO_BYTES:04X}")
         elif payload.get("omit_tail_fill"):
             lines.extend(
                 [
                     f"ExtraMaskTail_{mid:02d}_{slug}:",
-                    f"  ; ${bank:02X}:F020..${bank:02X}:FFFF owned by Masks/goron_mask.asm",
+                    f"  ; ${bank:02X}:F020..${bank:02X}:FFFF owned by {payload.get('tail_owner', 'Masks/goron_mask.asm')}",
                 ]
             )
         else:

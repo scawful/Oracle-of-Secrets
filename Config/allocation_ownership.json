@@ -495,6 +495,10 @@
       "source_set": "shared",
       "path": "Masks/extra_masks.asm"
     },
+    "shared:Scripts/Generate/gen_abyss_gbc.py": {
+      "source_set": "shared",
+      "path": "Scripts/Generate/gen_abyss_gbc.py"
+    },
     "shared:Core/Generated/extra_mask_sheets.asm": {
       "source_set": "shared",
       "path": "Core/Generated/extra_mask_sheets.asm"
@@ -5189,10 +5193,10 @@
       "owner": "Extra Transformation Mask #8 (Frog) 4BPP sheet + SP-7 palette ($7C8000-$7CF01F)",
       "space": "snes_rom",
       "base": 8159232,
-      "size": 32768,
+      "size": 28704,
       "status": "shared",
       "condition": {},
-      "lifetime": "Dedicated 32 KiB ROM Bank $7C ($7C8000..$7CFFFF) via Core/Generated/extra_mask_sheets.asm.",
+      "lifetime": "ROM Bank $7C $7C8000..$7CF01F via Core/Generated/extra_mask_sheets.asm (fixed-size sheet + palette, assert ==). The tail $7CF020-$7CFFFF is abyss_gbc_jabu_bank7c_tail since 2026-12-05.",
       "reset": "Immutable ROM.",
       "save": "Not persisted.",
       "provenance": [
@@ -5205,13 +5209,13 @@
     },
     {
       "id": "equip_extra_mask_sheet_bank7d",
-      "owner": "Extra Transformation Mask #9 (Fierce Deity) 4BPP sheet + SP-7 palette ($7D8000-$7DF01F)",
+      "owner": "Extra Transformation Mask #9 (Fierce Deity) 4BPP sheet + SP-7 palette + Double Helix Sword/VFX ($7D8000-$7DF4BF)",
       "space": "snes_rom",
       "base": 8224768,
-      "size": 32768,
+      "size": 29888,
       "status": "shared",
       "condition": {},
-      "lifetime": "Dedicated 32 KiB ROM Bank $7D ($7D8000..$7DFFFF) via Core/Generated/extra_mask_sheets.asm.",
+      "lifetime": "ROM Bank $7D $7D8000..$7DF4BF via Core/Generated/extra_mask_sheets.asm (fixed-size sheet, palette, sword and VFX; assert ==). The tail $7DF4C0-$7DFFFF is abyss_gbc_jabu_bank7d_tail since 2026-12-05.",
       "reset": "Immutable ROM.",
       "save": "Not persisted.",
       "provenance": [
@@ -5220,6 +5224,50 @@
       "aliases": [],
       "anchors": [
         "ExtraMaskSheet_03_fierce_deity:"
+      ]
+    },
+    {
+      "id": "abyss_gbc_jabu_bank7c_tail",
+      "owner": "Abyss GBC interior LZ2 stream segment 5 (Jabu GBC overflow) in the Frog mask-bank tail ($7CF020-$7CFFFF)",
+      "space": "snes_rom",
+      "base": 8187936,
+      "size": 4064,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Read-only LZ2 sheet streams spilled by Scripts/Generate/gen_abyss_gbc.py after the $5A/$5B/$56/$72 segments fill; extra_mask_sheets.asm no longer zero-fills this tail.",
+      "reset": "Bounded by assert pc() <= $7D0000 in Dungeons/Data/abyss_gbc/abyss_gbc.asm when used.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Scripts/Generate/gen_abyss_gbc.py",
+        "shared:Core/Generated/extra_mask_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "BANK7C_START = 0x7CF020",
+        "BANK7C_END = 0x7D0000",
+        "ExtraMaskTail_02_frog:"
+      ]
+    },
+    {
+      "id": "abyss_gbc_jabu_bank7d_tail",
+      "owner": "Abyss GBC interior LZ2 stream segment 6 (Jabu GBC overflow) in the Fierce Deity mask-bank tail ($7DF4C0-$7DFFFF)",
+      "space": "snes_rom",
+      "base": 8254656,
+      "size": 2880,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Read-only LZ2 sheet streams spilled by Scripts/Generate/gen_abyss_gbc.py after the $7C tail fills; extra_mask_sheets.asm no longer zero-fills this tail.",
+      "reset": "Bounded by assert pc() <= $7E0000 in Dungeons/Data/abyss_gbc/abyss_gbc.asm when used.",
+      "save": "ROM data.",
+      "provenance": [
+        "shared:Scripts/Generate/gen_abyss_gbc.py",
+        "shared:Core/Generated/extra_mask_sheets.asm"
+      ],
+      "aliases": [],
+      "anchors": [
+        "BANK7D_START = 0x7DF4C0",
+        "BANK7D_END = 0x7E0000",
+        "ExtraMaskTail_03_fierce_deity:"
       ]
     },
     {

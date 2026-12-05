@@ -51,10 +51,22 @@ BANK56_START = 0x56B800
 BANK56_END = 0x570000
 BANK56_CAPACITY = BANK56_END - BANK56_START
 # 4th LZ2 overflow segment in Bank $72: strictly above AbyssGbcMiniBoss ($728000..$72BFFF + 2 KiB buffer)
-# and strictly below AbyssGbcSpr_Sheet_AC/AD ($72F000..$72FFFF). Zero base-ROM / ZScream / Bank $6D overlap.
+# and strictly below the wall-kit slice 1 streams (gen_wall_profiles STREAM_BANK_RANGES $72CC80..$72E5FF;
+# then S1/S2/D3 door tables from $72E600 and AbyssGbcSpr_Sheet_AC/AD from $72F000).
 BANK72_START = 0x72C800
-BANK72_END = 0x72F000
+BANK72_END = 0x72CC80
 BANK72_CAPACITY = BANK72_END - BANK72_START
+# 5th/6th LZ2 overflow segments: the dead tails of the Extra Mask sheet banks
+# (Core/Generated/extra_mask_sheets.asm). Frog ends at $7CF01F and Fierce Deity's
+# sword/VFX pack ends at $7DF4BF (both fixed-size `assert ==`); the packer no
+# longer zero-fills these tails. Claims: abyss_gbc_jabu_bank7c/7d_tail.
+BANK7C_START = 0x7CF020
+BANK7C_END = 0x7D0000
+BANK7C_CAPACITY = BANK7C_END - BANK7C_START
+BANK7D_START = 0x7DF4C0
+BANK7D_END = 0x7E0000
+BANK7D_CAPACITY = BANK7D_END - BANK7D_START
+BANK5A_FIRST_FIT_MARGIN = 0x80
 CODE_RESERVE = 0x0300  # headroom reserved for Dungeons/abyss_gbc_interiors.asm code in Bank $5A
 DUNG_ANIM_TABLE_SNES = 0x02811E
 SHARED_ANIM_SHEET = 0x5C
@@ -1438,44 +1450,41 @@ def render_abyss_asm(
     if len(streams) > 255:
         raise ValueError(f"Abyss GBC sheet_map 1-byte stream ID overflow: {len(streams)} > 255")
 
-    used_a, used_b, used_56, used_72 = 0, 0, 0, 0
-    cur_bank = 0x5A
+    # Ordered stream segments: (key, capacity, closing assert, org for the next segment).
+    segments = [
+        # 128 B margin: first fit backfills $5A, and the table/code estimate in
+        # bank_5a_stream_budget ran 35 B short (Jabu build crossed into $5B0023).
+        ("5a", budget_a - BANK5A_FIRST_FIT_MARGIN, 'assert pc() <= $5B0000, "Abyss GBC bank $5A overrun"'),
+        ("5b", BANK5B_CAPACITY, 'assert pc() <= $5BEE00, "Abyss GBC bank $5B overrun (GlaciaCave tail)"'),
+        ("56", BANK56_CAPACITY, f'assert pc() <= ${BANK56_END:06X}, "Abyss GBC bank $56 upper-tail overrun"'),
+        ("72", BANK72_CAPACITY, f'assert pc() <= ${BANK72_END:06X}, "Abyss GBC bank $72 overflow-segment overrun"'),
+        ("7c", BANK7C_CAPACITY, f'assert pc() <= ${BANK7C_END:06X}, "Abyss GBC bank $7C Frog-tail segment overrun ($7CF020-$7CFFFF)"'),
+        ("7d", BANK7D_CAPACITY, f'assert pc() <= ${BANK7D_END:06X}, "Abyss GBC bank $7D Fierce Deity-tail segment overrun ($7DF4C0-$7DFFFF)"'),
+    ]
+    seg_orgs = {"5b": 0x5B8000, "56": BANK56_START, "72": BANK72_START, "7c": BANK7C_START, "7d": BANK7D_START}
+    used = {key: 0 for key, _, _ in segments}
+    placed: dict[str, list[str]] = {key: [] for key, _, _ in segments}
+    # First fit in stream order: a stream that does not fit the remaining room of an
+    # earlier segment goes to the first later segment with room, so small streams can
+    # still fill the tail of an earlier segment.
     for stem in streams:
         size = stream_sizes[stem]
-        if cur_bank == 0x5A and used_a + size > budget_a:
-            lines += ['assert pc() <= $5B0000, "Abyss GBC bank $5A overrun"', "org $5B8000"]
-            cur_bank = 0x5B
-        if cur_bank == 0x5B and used_b + size > BANK5B_CAPACITY:
-            lines += ['assert pc() <= $5BEE00, "Abyss GBC bank $5B overrun (GlaciaCave tail)"', f"org ${BANK56_START:06X}"]
-            cur_bank = 0x56
-        if cur_bank == 0x56 and used_56 + size > BANK56_CAPACITY:
-            lines += [f'assert pc() <= ${BANK56_END:06X}, "Abyss GBC bank $56 upper-tail overrun"', f"org ${BANK72_START:06X}"]
-            cur_bank = 0x72
-        if cur_bank == 0x5A:
-            used_a += size
-        elif cur_bank == 0x5B:
-            used_b += size
-        elif cur_bank == 0x56:
-            used_56 += size
+        for key, cap, _ in segments:
+            if used[key] + size <= cap:
+                used[key] += size
+                placed[key].append(stem)
+                break
         else:
-            used_72 += size
-        lines.append(f'AbyssGbc_{stem.replace(".", "_")}: incbin "Dungeons/Data/abyss_gbc/{stem}.lz2"')
-
-    if cur_bank == 0x5A:
-        lines.append('assert pc() <= $5B0000, "Abyss GBC bank $5A overrun"')
-    elif cur_bank == 0x5B:
-        lines.append('assert pc() <= $5BEE00, "Abyss GBC bank $5B overrun (GlaciaCave tail)"')
-    elif cur_bank == 0x56:
-        lines.append(f'assert pc() <= ${BANK56_END:06X}, "Abyss GBC bank $56 upper-tail overrun"')
-    else:
-        lines.append(f'assert pc() <= ${BANK72_END:06X}, "Abyss GBC bank $72 overflow-segment overrun"')
-
-    if used_b > BANK5B_CAPACITY:
-        raise ValueError(f"Abyss GBC Bank $5B stream overflow: {used_b} > {BANK5B_CAPACITY}")
-    if used_56 > BANK56_CAPACITY:
-        raise ValueError(f"Abyss GBC Bank $56 upper-tail overflow: {used_56} > {BANK56_CAPACITY}")
-    if used_72 > BANK72_CAPACITY:
-        raise ValueError(f"Abyss GBC Bank $72 overflow-segment overflow: {used_72} > {BANK72_CAPACITY}")
+            raise ValueError(f"Abyss GBC stream {stem} ({size} B) fits no segment; free: "
+                             + ", ".join(f"${k.upper()}={c - used[k]}" for k, c, _ in segments))
+    last = max(i for i, (key, _, _) in enumerate(segments) if placed[key] or i == 0)
+    for i, (key, _, close) in enumerate(segments[:last + 1]):
+        if i:
+            lines.append(f"org ${seg_orgs[key]:06X}")
+        for stem in placed[key]:
+            lines.append(f'AbyssGbc_{stem.replace(".", "_")}: incbin "Dungeons/Data/abyss_gbc/{stem}.lz2"')
+        lines.append(close)
+    used_a, used_b, used_56, used_72 = used["5a"], used["5b"], used["56"], used["72"]
 
     metrics = {
         "bank5a_stream_budget": budget_a,
@@ -1486,7 +1495,11 @@ def render_abyss_asm(
         "bank56_free_bytes": BANK56_CAPACITY - used_56,
         "bank72_stream_bytes": used_72,
         "bank72_free_bytes": BANK72_CAPACITY - used_72,
-        "total_lz2_bytes": used_a + used_b + used_56 + used_72,
+        "bank7c_stream_bytes": used["7c"],
+        "bank7c_free_bytes": BANK7C_CAPACITY - used["7c"],
+        "bank7d_stream_bytes": used["7d"],
+        "bank7d_free_bytes": BANK7D_CAPACITY - used["7d"],
+        "total_lz2_bytes": sum(used.values()),
     }
     return "\n".join(lines) + "\n", metrics
 
@@ -2012,7 +2025,9 @@ def cmd_build(a: argparse.Namespace) -> int:
         f"bank5A_streams={metrics['bank5a_stream_bytes']}/{metrics['bank5a_stream_budget']} "
         f"bank5B_streams={metrics['bank5b_stream_bytes']}/{BANK5B_CAPACITY} "
         f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY} "
-        f"bank72_streams={metrics['bank72_stream_bytes']}/{BANK72_CAPACITY}"
+        f"bank72_streams={metrics['bank72_stream_bytes']}/{BANK72_CAPACITY} "
+        f"bank7C_streams={metrics.get('bank7c_stream_bytes', 0)}/{BANK7C_CAPACITY} "
+        f"bank7D_streams={metrics.get('bank7d_stream_bytes', 0)}/{BANK7D_CAPACITY}"
     )
     return 0
 
@@ -2174,7 +2189,9 @@ def cmd_check(a: argparse.Namespace) -> int:
         f"bank5A_streams={metrics['bank5a_stream_bytes']}/{metrics['bank5a_stream_budget']} "
         f"bank5B_streams={metrics['bank5b_stream_bytes']}/{BANK5B_CAPACITY} "
         f"bank56_streams={metrics['bank56_stream_bytes']}/{BANK56_CAPACITY} "
-        f"bank72_streams={metrics['bank72_stream_bytes']}/{BANK72_CAPACITY}"
+        f"bank72_streams={metrics['bank72_stream_bytes']}/{BANK72_CAPACITY} "
+        f"bank7C_streams={metrics.get('bank7c_stream_bytes', 0)}/{BANK7C_CAPACITY} "
+        f"bank7D_streams={metrics.get('bank7d_stream_bytes', 0)}/{BANK7D_CAPACITY}"
     )
     return 0
 
