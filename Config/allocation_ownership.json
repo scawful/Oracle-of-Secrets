@@ -135,6 +135,10 @@
       "source_set": "shared",
       "path": "Menu/menu_debug.asm"
     },
+    "shared:Core/crash_handler.asm": {
+      "source_set": "shared",
+      "path": "Core/crash_handler.asm"
+    },
     "shared:Core/Cutscene/experiment.asm": {
       "source_set": "shared",
       "path": "Core/Cutscene/experiment.asm"
@@ -4293,16 +4297,16 @@
     },
     {
       "id": "debug_console_bank6e",
-      "owner": "Native In-Game Debug, Cheat & Telemetry Console (Menu/menu_debug.asm, $6E8000-$6E9FFF)",
+      "owner": "Native In-Game Debug, Cheat & Telemetry Console (Menu/menu_debug.asm, $6E8000-$6E9BFF)",
       "space": "snes_rom",
       "base": 7241728,
-      "size": 8192,
+      "size": 7168,
       "status": "shared",
       "condition": {
         "DISABLE_MENU": 0
       },
-      "lifetime": "Read-only 65816 Bank $6E slice ($6E8000-$6E9FFF, inside ColorSub reclaimed banks $6E-$7D). Hidden behind L+R+Select inside Journal/Quest screen; 0 B Bank $2B/$2D delta.",
-      "reset": "Bounded by assert pc() <= $6EA000.",
+      "lifetime": "Read-only 65816 Bank $6E slice ($6E8000-$6E9BFF, inside ColorSub reclaimed banks $6E-$7D). Hidden behind L+R+Select inside Journal/Quest screen; 0 B Bank $2B/$2D delta.",
+      "reset": "Bounded by assert DebugMenu_Bank6EEnd <= $6E9C00 in Core/crash_handler.asm.",
       "save": "Not persisted.",
       "provenance": [
         "shared:Menu/menu_debug.asm"
@@ -4311,6 +4315,29 @@
         "org $6E8000 ; @manifest-org-bank=$6E",
         "DebugMenu_Bank6EStart:",
         "DebugMenu_Bank6EEnd:"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "crash_handler_bank6e",
+      "owner": "Native BRK/COP crash handler (Core/crash_handler.asm, $6E9C00-$6E9FFF)",
+      "space": "snes_rom",
+      "base": 7248896,
+      "size": 1024,
+      "status": "shared",
+      "condition": {
+        "ENABLE_CRASH_HANDLER": 1
+      },
+      "lifetime": "Read-only code + font slice in Bank $6E after the debug console; entered only from the native BRK/COP vectors via bank $00 stubs at $0089C2.",
+      "reset": "Bounded by Core/crash_handler.asm asserts (debug console end <= $6E9C00; handler end <= $6EA000).",
+      "save": "Writes the crash record at SRAM $701E00-$701E3F (FREESRAM); never touches save slots.",
+      "provenance": [
+        "shared:Core/crash_handler.asm"
+      ],
+      "anchors": [
+        "org $6E9C00 ; @manifest-org-bank=$6E",
+        "CrashHandler_Bank6EStart:",
+        "CrashHandler_Bank6EEnd:"
       ],
       "aliases": []
     },

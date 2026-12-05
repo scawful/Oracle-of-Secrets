@@ -102,13 +102,18 @@ CrashHandler_CopEntry:
 CrashHandler_Capture:
 {
   SEI
-  TYA : STA.l CrashRecord_Y
-  TSC : STA.l CrashRecord_SP
-  TDC : STA.l CrashRecord_D
+  ; Mask NMI first: an NMI taken here with an overflowed SP would RTI from
+  ; bank $00 ROM and never reach the capture (review 2026-12-05). A and X
+  ; are already saved; X (cause) survives the 8-bit stores.
   SEP #$20
   LDA.b #$00
   STA.l $004200 ; NMI, IRQ and auto-joypad off
   STA.l $00420C ; HDMA off
+  REP #$20
+  TYA : STA.l CrashRecord_Y
+  TSC : STA.l CrashRecord_SP
+  TDC : STA.l CrashRecord_D
+  SEP #$20
   LDA.b #$80 : STA.l $002100 ; force blank
   TXA : STA.l CrashRecord_Cause
   LDA $01,S : STA.l CrashRecord_P
@@ -117,6 +122,9 @@ CrashHandler_Capture:
   LDA $02,S : STA.l CrashRecord_PC
 
   ; Copy 16 bytes above the frame through a pointer at WRAM $00-$02.
+  ; Known limit: if the crashed SP is $FFFA-$FFFD the snapshot window covers
+  ; $0000-$0002, so those 3 stack bytes show the pointer instead. Registers,
+  ; P, PC and PB are unaffected (review 2026-12-05).
   LDA.w #$0000 : TCD
   TSC : CLC : ADC.w #$0005 : STA.b $00
   SEP #$20
