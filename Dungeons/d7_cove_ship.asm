@@ -270,7 +270,7 @@ D7Ship_Update:
   ; Starboard-notch trigger: Farore calls the King of Red Lions.
   LDA.l D7Cove_Flags : AND.b #!D7Cove_MetKoRL : BNE .done
   LDA.l SkyD8_ArriveStage : BNE .done
-  LDA.b $5D : CMP.b #$04 : BEQ .done    ; wading, not swimming
+  ; Wading or swimming: the notch water is swimmable on the native map.
   REP #$20
   LDA.b $22 : CMP.w #!D7Ship_NotchX0 : BCC .out16
   CMP.w #!D7Ship_NotchX1 : BCS .out16
