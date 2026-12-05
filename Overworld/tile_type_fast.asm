@@ -94,6 +94,12 @@ Overworld_GetTileTypeAtLocation_Fast:
 Link_LookupTileType_Fast:
 {
   JSL Overworld_GetTileTypeAtLocation_Fast|$800000
+if defined("COURAGE_CROSSING_DEFINED")
+  ; Courage boardwalk over/under: level walls beside and across the deck.
+  LDX.w $040A : CPX.b #$A6 : BNE .not_courage
+  JSL Oracle_CourageCrossing_FilterTileType|$800000
+.not_courage
+endif
   CMP.b #$02 : BEQ .filter
   CMP.b #$1A : BEQ .filter
   CMP.b #$1B : BNE .done
