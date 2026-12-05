@@ -3,6 +3,9 @@
 
 Detects engine crashes, wild execution, SPC hangs, OAM buffer overflows,
 unexpected BGSET1 ($0AA1) or layer ($EE) mutations, and sudden HP drops.
+Two opt-in rules (off by default, enabled by Scripts/QA/monkey_fuzz.py) catch
+softlocks: `stuck` (Link frozen in play while the pad pushes every direction)
+and `black_screen` (forced blank / zero brightness held too long).
 On the first hit, stops execution cleanly, saves an emulator state, dumps
 the recent 24-bit PC trail + 128 KiB WRAM snapshot, and reports the named
 tripwire.
@@ -27,6 +30,9 @@ WRAM_LAYER_EE = 0x7E00EE
 WRAM_TACT_AUTO_STAIR = 0x7E02C0
 WRAM_STAIR_STEP = 0x7E0464
 WRAM_BGSET1 = 0x7E0AA1
+WRAM_LINK_Y = 0x7E0020
+WRAM_LINK_X = 0x7E0022
+WRAM_MSG_SUB = 0x7E1CD8
 SRAM_MAX_HP = 0x7EF36C
 SRAM_CUR_HP = 0x7EF36D
 
@@ -42,6 +48,15 @@ TRIPWIRE_AA1_CHANGED = "aa1_changed"
 TRIPWIRE_OAM_OVERFLOW = "oam_overflow"
 TRIPWIRE_EE_UNEXPECTED_CHANGE = "ee_unexpected_change"
 TRIPWIRE_HP_DROP = "hp_drop"
+TRIPWIRE_STUCK = "stuck"
+TRIPWIRE_BLACK_SCREEN = "black_screen"
+
+# Controller direction bits (lakesnes BUTTON_BITS: UP=4, DOWN=5, LEFT=6, RIGHT=7).
+DIRECTION_BITS = {"UP": 1 << 4, "DOWN": 1 << 5, "LEFT": 1 << 6, "RIGHT": 1 << 7}
+
+# Modules where a dark screen is part of normal flow (title/intro, attract demo,
+# ending). Every other module must light the screen within the limit.
+BLACK_SCREEN_EXEMPT_MODULES = frozenset((0x00, 0x14, 0x1A))
 
 
 def is_known_code_pc(
@@ -85,6 +100,21 @@ class TripwireConfig:
     enable_ee_change: bool = True
     enable_hp_drop: bool = True
     max_hp_drop: int = 16  # 16 = 2 full hearts (8 = 1 heart)
+    # Softlock: Link's position, module/sub, room and area are unchanged for
+    # `stuck_frames` settled play frames (module $07/$09/$0B, sub 0, no text
+    # box) while the controller held each of Up/Down/Left/Right for at least
+    # `stuck_min_dir_frames` frames. Frames without a known input mask never
+    # count, so runners that do not report input cannot trip it. 1200 frames
+    # (20 s) is well beyond any scripted freeze seen in normal play.
+    enable_stuck: bool = False
+    stuck_frames: int = 1200
+    stuck_min_dir_frames: int = 16
+    # Black screen: forced blank or INIDISP brightness 0 for more than
+    # `black_screen_frames` consecutive frames after leaving the title, outside
+    # BLACK_SCREEN_EXEMPT_MODULES. Room/area loads blank for well under 120
+    # frames; 900 frames (15 s) leaves a wide margin for long fades.
+    enable_black_screen: bool = False
+    black_screen_frames: int = 900
     rom_bank_count: int = 64
     extra_code_ranges: tuple[tuple[int, int], ...] = ()
     dump_dir: Path | None = None
@@ -114,6 +144,13 @@ class FrameSnapshot:
     hdoor: int = 0
     hp: int = 0
     max_hp: int = 0
+    # Optional inputs for the stuck / black-screen rules (None = unknown).
+    link_x: int | None = None
+    link_y: int | None = None
+    msg_sub: int = 0
+    input_mask: int | None = None
+    forced_blank: bool | None = None
+    brightness: int | None = None
 
 
 @dataclass
@@ -152,6 +189,10 @@ class TripwireMonitor:
         self._has_left_title: bool = False
         self._spc_hang_streak: int = 0
         self.frames_checked: int = 0
+        self._stuck_key: tuple[int, ...] | None = None
+        self._stuck_streak: int = 0
+        self._stuck_dir_frames: dict[str, int] = {}
+        self._black_streak: int = 0
 
     @property
     def tripped(self) -> bool:
@@ -164,11 +205,98 @@ class TripwireMonitor:
         self._has_left_title = False
         self._spc_hang_streak = 0
         self.frames_checked = 0
+        self._reset_stuck()
+        self._black_streak = 0
+
+    def _reset_stuck(self) -> None:
+        self._stuck_key = None
+        self._stuck_streak = 0
+        self._stuck_dir_frames = {name: 0 for name in DIRECTION_BITS}
 
     def notify_discontinuity(self) -> None:
         """Clear previous-frame baselines after a state load or manual warp."""
         self._prev = None
         self._spc_hang_streak = 0
+        self._reset_stuck()
+        self._black_streak = 0
+
+    def _stuck_eligible(self, cur: FrameSnapshot) -> bool:
+        return (
+            cur.module in PLAYABLE_MODULES
+            and cur.sub == 0
+            and cur.msg_sub == 0
+            and cur.link_x is not None
+            and cur.link_y is not None
+            and cur.input_mask is not None
+        )
+
+    def _update_stuck(self, cur: FrameSnapshot) -> TripwireHit | None:
+        cfg = self.config
+        if not self._stuck_eligible(cur):
+            self._reset_stuck()
+            return None
+        key = (cur.module, cur.sub, cur.room, cur.area, cur.link_x, cur.link_y)
+        if key != self._stuck_key:
+            self._reset_stuck()
+            self._stuck_key = key
+        self._stuck_streak += 1
+        for name, bit in DIRECTION_BITS.items():
+            if cur.input_mask & bit:
+                self._stuck_dir_frames[name] += 1
+        if self._stuck_streak < cfg.stuck_frames:
+            return None
+        if min(self._stuck_dir_frames.values()) < cfg.stuck_min_dir_frames:
+            return None
+        return TripwireHit(
+            name=TRIPWIRE_STUCK,
+            frame=cur.frame,
+            reason=(
+                f"Link frozen at ({cur.link_x},{cur.link_y}) in module ${cur.module:02X} "
+                f"for {self._stuck_streak} frames while every direction was held"
+            ),
+            details={
+                "streak_frames": self._stuck_streak,
+                "limit_frames": cfg.stuck_frames,
+                "direction_frames": dict(self._stuck_dir_frames),
+                "link_x": cur.link_x,
+                "link_y": cur.link_y,
+                "module": cur.module,
+                "sub": cur.sub,
+                "room": cur.room,
+                "area": cur.area,
+                "pc": f"${cur.pc:06X}",
+            },
+        )
+
+    def _update_black_screen(self, cur: FrameSnapshot) -> TripwireHit | None:
+        cfg = self.config
+        if cur.forced_blank is None and cur.brightness is None:
+            self._black_streak = 0
+            return None
+        dark = bool(cur.forced_blank) or cur.brightness == 0
+        if not dark or not self._has_left_title or cur.module in BLACK_SCREEN_EXEMPT_MODULES:
+            self._black_streak = 0
+            return None
+        self._black_streak += 1
+        if self._black_streak <= cfg.black_screen_frames:
+            return None
+        return TripwireHit(
+            name=TRIPWIRE_BLACK_SCREEN,
+            frame=cur.frame,
+            reason=(
+                f"Screen black (forced_blank={bool(cur.forced_blank)}, brightness={cur.brightness}) "
+                f"for {self._black_streak} frames (limit {cfg.black_screen_frames})"
+            ),
+            details={
+                "streak_frames": self._black_streak,
+                "limit_frames": cfg.black_screen_frames,
+                "module": cur.module,
+                "sub": cur.sub,
+                "room": cur.room,
+                "area": cur.area,
+                "pc": f"${cur.pc:06X}",
+            },
+        )
 
     def _is_settled_same_context(self, prev: FrameSnapshot, cur: FrameSnapshot) -> bool:
         return (
@@ -383,6 +511,18 @@ class TripwireMonitor:
                         },
                     )
 
+        # 7. Softlock: Link frozen while the pad pushes every direction (opt-in)
+        if cfg.enable_stuck:
+            stuck_hit = self._update_stuck(cur)
+            if hit is None:
+                hit = stuck_hit
+
+        # 8. Black screen held too long (opt-in)
+        if cfg.enable_black_screen:
+            black_hit = self._update_black_screen(cur)
+            if hit is None:
+                hit = black_hit
+
         self._prev = cur
         if hit is not None:
             self.first_hit = hit
@@ -475,6 +615,8 @@ class TripwireMonitor:
             active_ops = int(getattr(stats, "active_ops", 0))
             oam_overflow_pc = int(getattr(stats, "oam_overflow_pc", 0))
             oam_overflow_addr = int(getattr(stats, "oam_overflow_addr", 0))
+            forced_blank = bool(stats.forced_blank) if hasattr(stats, "forced_blank") else None
+            brightness = int(stats.brightness) if hasattr(stats, "brightness") else None
         else:
             cpu = rt.cpu_state()
             end_pc = int(cpu["pc"])
@@ -483,7 +625,10 @@ class TripwireMonitor:
             active_ops = 0
             oam_overflow_pc = 0
             oam_overflow_addr = 0
+            forced_blank = None
+            brightness = None
 
+        input_mask = getattr(rt, "current_input_mask", None)
         snap = FrameSnapshot(
             frame=int(getattr(rt, "frames_run", self.frames_checked + 1)),
             module=rt.u8(WRAM_MODULE),
@@ -504,6 +649,12 @@ class TripwireMonitor:
             hdoor=rt.u8(WRAM_HDOOR),
             hp=rt.u8(SRAM_CUR_HP),
             max_hp=rt.u8(SRAM_MAX_HP),
+            link_x=rt.u16(WRAM_LINK_X),
+            link_y=rt.u16(WRAM_LINK_Y),
+            msg_sub=rt.u8(WRAM_MSG_SUB),
+            input_mask=int(input_mask) if input_mask is not None else None,
+            forced_blank=forced_blank,
+            brightness=brightness,
         )
 
         hit = self.check_frame(snap)
