@@ -9,6 +9,11 @@
 ; Guard_Main entry: native M8/X8, DP0, DB05, X=sprite slot.
 D3Prison_PatrolDispatch:
 {
+  ; Fast reject outside D3 Prison Room $0064 so castle/overworld $41-$43 guards
+  ; skip 4 stack pushes + 2 nested JSLs every frame.
+  LDA.b $A0 : CMP.b #$64 : BNE .fast_native
+  LDA.b $1B : BEQ .fast_native
+  LDA.b $A1 : BNE .fast_native
   PHP : PHX : PHY : PHB
   LDA.b #$00 : PHA : PLB
   JSL D3Prison_PatrolInit : BCC .native
@@ -18,6 +23,7 @@ D3Prison_PatrolDispatch:
   JML $05C226 ; native RTS, with its original caller still on the stack
   .native
   PLB : PLY : PLX : PLP
+  .fast_native
   LDA.w SprGfx, X : PHA
   JML $05C22B
 }
@@ -26,10 +32,10 @@ D3Prison_PatrolDispatch:
 D3Prison_PatrolContext:
 {
   PHP
-  LDA.l $7E001B : CMP.b #$01 : BNE .no
+  LDA.b $1B : CMP.b #$01 : BNE .no
   LDA.l $7E040C : CMP.b #$10 : BNE .no
-  LDA.l $7E00A1 : BNE .no
-  LDA.l $7E00A0 : CMP.b #$64 : BNE .no
+  LDA.b $A1 : BNE .no
+  LDA.b $A0 : CMP.b #$64 : BNE .no
   LDA.l $7E0E20, X : CMP.b #$41 : BNE .no
   LDA.l $7E0DD0, X : CMP.b #$09 : BNE .no
   LDA.l CastleAmbushFlags : AND.b #$0F
@@ -107,7 +113,7 @@ D3Prison_GuardMain:
   SEP #$30
   LDA.b #$00 : PHA : PLB
   LDA.w SprAction, X : BEQ .state_patrol
-  CMP.b #$03 : BNE + : JMP .state_alert : +
+  CMP.b #$03 : BEQ .state_alert
   CMP.b #$04 : BNE + : JMP .state_chase : +
   CMP.b #$05 : BNE + : JMP .state_commit : +
   STZ.w SprAction, X
@@ -389,18 +395,12 @@ D3Prison_PatrolCanSee:
   LDA.w SprYH, X : XBA : LDA.w SprY, X
   REP #$20
   STA.b $02
-  LDA.b $22 : CMP.w #$0830 : BCS +
-    BRL .no
-  +
-  CMP.w #$09D0 : BCC +
-    BRL .no
-  +
-  LDA.b $00 : CMP.w #$0830 : BCS +
-    BRL .no
-  +
-  CMP.w #$09D0 : BCC +
-    BRL .no
-  +
+  LDA.b $22 : SEC : SBC.w #$0830 : CMP.w #$01A0 : BCS .no_far
+  LDA.b $00 : SEC : SBC.w #$0830 : CMP.w #$01A0 : BCS .no_far
+  BRA .check_y
+  .no_far
+  BRL .no
+  .check_y
   SEP #$20
   LDA.w SprSubtype, X : CMP.b #!D3Prison_PatrolUpper : BNE .lower
   REP #$20

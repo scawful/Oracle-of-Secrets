@@ -71,21 +71,21 @@ pushpc
 ; $44 Draw ($05CCD8: LDY #$0C : JSR $B160 -> ends at $05CCE5 JMP $C68C)
 assert read4($05CCD8) == $60200CA0 && read1($05CCDC) == $B1, "Vanilla $44 guard draw moved"
 org $05CCD8 ; @hook module=Sprites name=HylianGuard_Draw44Hook kind=jsl target=HylianGuard_Draw44 expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
-  JSL HylianGuard_Draw44
+  JSL HylianGuard_Draw44|$800000
   NOP
 assert pc() == $05CCDD
 
 ; $48 Draw ($05D195: LDY #$0C : JSR $B160 -> ends at $05D1A9 JMP $C68C)
 assert read4($05D195) == $60200CA0 && read1($05D199) == $B1, "Vanilla $48 guard draw moved"
 org $05D195 ; @hook module=Sprites name=HylianGuard_Draw48Hook kind=jsl target=HylianGuard_Draw48 expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
-  JSL HylianGuard_Draw48
+  JSL HylianGuard_Draw48|$800000
   NOP
 assert pc() == $05D19A
 
 ; $4B Draw ($05BD81: LDA $0DC0, X : STA $06 -> ends at $05BE05 JSL $06DC54 : RTS)
 assert read4($05BD81) == $850DC0BD && read1($05BD85) == $06, "Vanilla $4B guard draw moved"
 org $05BD81 ; @hook module=Sprites name=HylianGuard_Draw4BHook kind=jsl target=HylianGuard_Draw4B expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=5
-  JSL HylianGuard_Draw4B
+  JSL HylianGuard_Draw4B|$800000
   NOP
 assert pc() == $05BD86
 
@@ -93,24 +93,24 @@ assert pc() == $05BD86
 ; ($41/$42/$43 reach HylianGuard_ParryWeapon through stalfos_patrol.asm.)
 assert read4($05CBE9) == $06EB5E22, "Vanilla $45 guard parry moved"
 org $05CBE9 ; @hook module=Sprites name=HylianGuard_Parry45Hook kind=jsl target=HylianGuard_ParryWeapon expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JSL HylianGuard_ParryWeapon
+  JSL HylianGuard_ParryWeapon|$800000
 assert read4($05CC6E) == $06EB5E22, "Vanilla $44 guard parry moved"
 org $05CC6E ; @hook module=Sprites name=HylianGuard_Parry44Hook kind=jsl target=HylianGuard_ParryWeapon expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JSL HylianGuard_ParryWeapon
+  JSL HylianGuard_ParryWeapon|$800000
 
 ; $45 / $44 body contact sites: skip Sprite_CheckDamageToLink_long when unarmed
 ; friendly NPC (SprSubtype & $08 on Sheet $BC), matching stalfos_patrol.asm ($41-$43).
 assert read4($05CBF6) == $06F12122, "Vanilla $45 guard contact moved"
 org $05CBF6 ; @hook module=Sprites name=HylianGuard_Contact45Hook kind=jsl target=HylianGuard_CheckContact expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JSL HylianGuard_CheckContact
+  JSL HylianGuard_CheckContact|$800000
 assert read4($05CC7B) == $06F12122, "Vanilla $44 guard contact moved"
 org $05CC7B ; @hook module=Sprites name=HylianGuard_Contact44Hook kind=jsl target=HylianGuard_CheckContact expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=4
-  JSL HylianGuard_CheckContact
+  JSL HylianGuard_CheckContact|$800000
 
 ; $06E812 (Sprite_CheckTileProperty): PHX : TYX : LDA.l $1DF6CF, X : PLX (7B)
 assert read4($06E812) == $CFBFBBDA && read3($06E816) == $FA1DF6, "Vanilla Sprite_CheckTileProperty table lookup moved"
 org $06E812 ; @hook module=Sprites name=HylianGuard_WaterCollisionHook kind=jsl target=HylianGuard_CheckTileSolid expected_m=8 expected_x=8 expected_exit_m=8 expected_exit_x=8 protected_size=7
-  JSL HylianGuard_CheckTileSolid
+  JSL HylianGuard_CheckTileSolid|$800000
   NOP #3
 assert pc() == $06E819
 
@@ -147,7 +147,7 @@ HylianGuard_IsHylianSheet:
   ASL #2
   TAX
   SEP #$20
-  LDA.l $00DB57+1, X
+  LDA.l $80DB57+1, X
   SEP #$10
   PLX
   CMP.b #$49 : BNE .no
@@ -199,6 +199,62 @@ HylianGuard_IsFriendlyNpc:
 }
 
 ; ------------------------------------------------------------------------------
+; Shared fast precondition + two-tier broad-phase check for weapon parry ($06EB5E):
+;   - Link idle ($44 == $80): $06EB5E jumps straight to $06F3CA, which skips odd
+;     frames ((X ^ $1A) & 1 != 0), Link invuln ($037B != 0), and only tests
+;     Link's 8x8 body [+4..+12, +8..+16] vs weapon [-11..+27, -14..+26]
+;     -> overlap requires dx in [-23..+23], dy in [-18..+30], strictly inside +-36px ($24/$48).
+;   - Link swinging ($44 != $80): max weapon + max sword/spin/Garo counter -> +-80px ($50/$A0).
+; Entry/exit: M=8, X=8; preserves X, Y, DBR. Out: C=1 eligible, C=0 guaranteed no-op.
+; ------------------------------------------------------------------------------
+HylianGuard_ParryInRange:
+{
+  LDA.b $EE : CMP.w SprFloor, X : BNE .no
+  LDA.b $46 : ORA.b $4D : BNE .no
+  LDA.w $0EF0, X : BMI .no
+  LDA.b $44 : CMP.b #$80 : BNE .swing_bounds
+    TXA : EOR.b $1A : LSR A : BCS .no
+    LDA.w $037B : BNE .no
+    LDA.b #$24 : BRA .check_box
+.swing_bounds
+  LDA.b #$50
+.check_box
+  STA.b $00 : ASL A : STA.b $02
+  STZ.b $01 : STZ.b $03
+  LDA.w SprXH, X : XBA : LDA.w SprX, X
+  REP #$20
+  SEC : SBC.b $22 : CLC : ADC.b $00 : CMP.b $02 : BCS .no_sep
+  SEP #$20
+  LDA.w SprYH, X : XBA : LDA.w SprY, X
+  REP #$20
+  SEC : SBC.b $20 : CLC : ADC.b $00 : CMP.b $02 : BCS .no_sep
+  SEP #$20
+  SEC
+  RTS
+.no_sep
+  SEP #$20
+.no
+  CLC
+  RTS
+}
+
+if !OOS_UNITTEST_HYLIAN_GUARD == 0
+; Darknut ($1D) two-point blade parry in FastROM Bank $DE (keeps Bank $30 lean).
+; Entry/exit: M=8, X=8, DBR=$30 (mirrors LowRAM + DarknutWeaponBoxX/Y), X=slot.
+Darknut_ParryWeapon:
+{
+  JSR HylianGuard_ParryInRange : BCC .skip
+  LDA.b #$00 : JSL Sprite_Darknut_WeaponHitbox
+  JSL $06EB5E
+  LDA.b $46 : ORA.b $4D : BNE .skip
+  LDA.b #$01 : JSL Sprite_Darknut_WeaponHitbox
+  JML $06EB5E
+.skip
+  RTL
+}
+endif
+
+; ------------------------------------------------------------------------------
 ; Two-point halberd parry (Darknut pattern). Replaces JSL Guard_ParrySwordAttacks
 ; for $41-$45. Not Sheet $BC: vanilla parry with the vanilla draw's sword point.
 ; Unarmed friendly (SprSubtype & $08): no parry, no weapon damage.
@@ -209,12 +265,13 @@ HylianGuard_IsFriendlyNpc:
 ; ------------------------------------------------------------------------------
 HylianGuard_ParryWeapon:
 {
+  JSR HylianGuard_ParryInRange : BCC .skip
   JSR HylianGuard_IsHylianSheet : BCS .hylian
   JML $06EB5E ; Guard_ParrySwordAttacks
-.hylian
-  LDA.w SprSubtype, X : AND.b #$08 : BEQ .armed
+.skip
   RTL
-.armed
+.hylian
+  LDA.w SprSubtype, X : AND.b #$08 : BNE .skip
   ; index = pose*8 + dir*2 (pose 0 patrol, 1 alert, 2 lunge; same rules as the draw)
   LDA.w SprMiscC, X : AND.b #$03 : ASL A : STA.b $00
   LDA.w SprType, X : CMP.b #$44 : BEQ .got_pose
@@ -228,18 +285,20 @@ HylianGuard_ParryWeapon:
   ORA.b $00 : STA.b $00
 .got_pose
   LDA.b $00 : PHA
-  JSR .set_point
-  JSL $06EB5E
-  PLA : INC A
-  JSR .set_point
-  JML $06EB5E
-
-.set_point ; A = table index; preserves X (sprite slot)
   PHX : TAX
-  LDA.l .box_x, X : STA.w $0FAB
-  LDA.l .box_y, X : STA.w $0FAA
+  LDA.l .box_x|$800000, X : STA.w $0FAB
+  LDA.l .box_y|$800000, X : STA.w $0FAA
   PLX
-  RTS
+  JSL $06EB5E
+  PLA
+  LDY.b $46 : BNE .skip
+  LDY.b $4D : BNE .skip
+  INC A
+  PHX : TAX
+  LDA.l .box_x|$800000, X : STA.w $0FAB
+  LDA.l .box_y|$800000, X : STA.w $0FAA
+  PLX
+  JML $06EB5E
 
 ; [pose][dir E,W,S,N][tip, middle]: 3x3 box top-left, signed px from SprX/SprY.
 .box_x
@@ -298,7 +357,7 @@ if defined("NMI_ARBITER_DEFINED")
   LDY.w #$0000
   SEP #$20
   LDA.b #!Slot1Owner_HylianGuard
-  JSL Slot1_Acquire
+  JSL Slot1_Acquire|$800000
   REP #$30 : PLY : PLX : PLP
 else
   LDA.b #$80 : STA.l HylianGuard_VramState
@@ -316,32 +375,31 @@ endif
 ; ------------------------------------------------------------------------------
 HylianGuard_SyncIndigoPalette:
 {
-  PHY
   ; Never write CGRAM or latch PalSynced while a scroll/transition or palette filter
   ; is active ($11 != 0 or $7EC005/$7EC007 != 0), otherwise ZSCustomOverworld transition
   ; blending overflows Indigo into Aux1. Once settled, self-heal both buffers via PalC7.
-  LDA.b $11 : BNE .early_exit
-  LDA.l $7EC005 : ORA.l $7EC007 : BEQ .settled
-.early_exit
-  PLY
-  RTS
-.settled
-  JSR HylianGuard_GetAreaKey
-  CMP.l HylianGuard_PalSynced : BNE .do_sync
-  TYA : CMP.l HylianGuard_PalInd : BNE .do_sync
-  LDA.b $1B : BNE .check_sentinel
-  LDA.l TimeState.Hours : CMP.l HylianGuard_PalHour : BNE .do_sync
+  LDA.b $11 : BNE .fast_exit
+  LDA.l $7EC005 : ORA.l $7EC007 : BNE .fast_exit
+  LDA.b $1B : BNE .chk_uw
+    LDA.l HylianGuard_PalInd : BNE .do_sync_push
+    LDA.b $8A : CMP.l HylianGuard_PalSynced : BNE .do_sync_push
+    LDA.l TimeState.Hours : CMP.l HylianGuard_PalHour : BNE .do_sync_push
+    BRA .check_sentinel
+.chk_uw
+  LDA.b $A0 : CMP.l HylianGuard_PalSynced : BNE .do_sync_push
+  LDA.b $A1 : AND.b #$01 : ORA.b #$80 : CMP.l HylianGuard_PalInd : BNE .do_sync_push
 
 .check_sentinel
   REP #$20
   LDA.l PALB_SPR5A+14 : CMP.l HylianGuard_PalC7 : BNE .resync_sep
   LDA.l PAL_SPR5A+14  : CMP.l HylianGuard_PalC7 : BNE .resync_sep
   SEP #$20
-  BRA .already_synced
+.fast_exit
+  RTS
 .resync_sep
   SEP #$20
-
-.do_sync
+.do_sync_push
+  PHY
   JSR HylianGuard_GetAreaKey
   STA.l HylianGuard_PalSynced
   TYA : STA.l HylianGuard_PalInd
@@ -352,7 +410,7 @@ HylianGuard_SyncIndigoPalette:
   LDY.w #$0000
 .pal_loop
   TYX
-  LDA.l HylianGuard_IndigoPal, X : PHA
+  LDA.l HylianGuard_IndigoPal|$800000, X : PHA
   TYA : CLC : ADC.w #$01A2 : TAX
   PLA
   JSL LoadDayNightPaletteEffect
@@ -364,8 +422,6 @@ HylianGuard_SyncIndigoPalette:
   SEP #$30
   PLX
   INC.b $15 ; NMICGRAM: request CGRAM DMA on next VBlank
-
-.already_synced
   PLY
   RTS
 }
@@ -383,14 +439,9 @@ HylianGuard_IndigoPal:
 ; ------------------------------------------------------------------------------
 HylianGuard_Draw44:
 {
-  JSR HylianGuard_TryDrawCore : BCC .fallback
+  JSR HylianGuard_TryDrawCore : BCC HylianGuard_Draw48_fallback
   PLA : PLA : PLA ; drop JSL return
   JML $05CCE5     ; JMP Guard_DrawShadow ($05C68C)
-.fallback
-  LDY.b #$0C
-  PHK : PER .ret44-1 : PEA.w $C67E : JML $05B160
-.ret44
-  RTL
 }
 
 HylianGuard_Draw48:
@@ -445,49 +496,59 @@ HylianGuard_TryDrawCore:
   ; 1. Fast gate: Slot 1 MUST be Sheet $BC ($49) — keeps all $80 Stalfos 100% untouched!
   JSR HylianGuard_IsHylianSheet : BCC .not_handled
 
-  ; 2. Resolve sprite ID ($41/$42/$43/$44/$45/$48/$4B) -> Tier bits ($00/$40/$80)
+  ; 2. Resolve sprite ID ($41..$4B) -> Tier bits ($00/$40/$80; $C0=unhandled)
   LDA.w SprType, X
-  CMP.b #$42 : BEQ .tier_emerald
-  CMP.b #$4B : BEQ .tier_emerald
-  CMP.b #$41 : BEQ .tier_cobalt
-  CMP.b #$44 : BEQ .tier_cobalt
-  CMP.b #$43 : BEQ .tier_indigo
-  CMP.b #$45 : BEQ .tier_indigo
-  CMP.b #$48 : BEQ .tier_indigo
+  SEC : SBC.b #$41
+  CMP.b #$0B : BCS .not_handled
+  STX.b $06
+  TAX
+  LDA.l .type_tier|$800000, X
+  LDX.b $06
+  CMP.b #$C0 : BNE .got_tier
 
 .not_handled
   CLC
   RTS
 
-.tier_emerald
-  LDA.b #$00 : BRA .got_tier
-.tier_cobalt
-  LDA.b #$40 : BRA .got_tier
-.tier_indigo
-  LDA.b #$80
+.type_tier
+  ; $41..$4B: $00=Emerald, $40=Cobalt, $80=Indigo, $C0=unhandled
+  db $40, $00, $80, $40, $80, $C0, $C0, $80, $C0, $C0, $00
 
 .got_tier
-  ; Save caller $04 and pack state flags in $04
-  PHA
-  LDA.b $04 : PHA
-  STX.b $06
-  ; Retrieve tier bits from stack (currently at 2,S; $04 is at 1,S)
-  LDA.b 2, S : STA.b $04
+  ; Save caller $04 on stack and pack state flags into $04 ($06 already holds X)
+  LDY.b $04 : PHY
+  STA.b $04
 
-  ; 3. Arm 8-stage NMI VRAM upload for current area/room
+  ; 3. Fast inline VRAM check (steady-state skips JSR EnsureVram + JSR GetAreaKey)
+  LDA.l HylianGuard_VramState : CMP.b #$01 : BNE .vram_slow
+if defined("NMI_ARBITER_DEFINED")
+  LDA.l Slot1_ActiveOwner : CMP.b #!Slot1Owner_HylianGuard : BNE .vram_slow
+endif
+  LDA.b $1B : BNE .vchk_uw
+    LDA.l HylianGuard_LastInd : BNE .vram_slow
+    LDA.b $8A : CMP.l HylianGuard_LastArea : BEQ .vram_live
+    BRA .vram_slow
+.vchk_uw
+  LDA.b $A0 : CMP.l HylianGuard_LastArea : BNE .vram_slow
+  LDA.b $A1 : AND.b #$01 : ORA.b #$80 : CMP.l HylianGuard_LastInd : BEQ .vram_live
+
+.vram_slow
   JSR HylianGuard_EnsureVram
-
-  ; If Tier 3 Indigo, sync SP5 Low C1..C7 once per area/room (skip in Abyss; uses DW SP1)
-  LDA.b $04 : AND.b #$C0 : CMP.b #$80 : BNE .skip_pal
-  LDA.l $7EF3CA : CMP.b #$40 : BEQ .skip_pal
+  BIT.b $04 : BPL .chk_vram_done
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .chk_vram_done
     JSR HylianGuard_SyncIndigoPalette
-.skip_pal
-
+.chk_vram_done
   ; Gate visual emission on completed 8-stage NMI DMA (zero half-uploaded tile flash!)
   LDA.l HylianGuard_VramState : CMP.b #$01 : BEQ .vram_ready
     LDY.b #$00
     JSR HylianGuard_HideRemainingSlots
     JMP .finish_ok
+
+.vram_live
+  ; Steady-state VRAM is live; only check Indigo SP5 if Tier 3 ($04 bit 7) and not Abyss
+  BIT.b $04 : BPL .vram_ready
+  LDA.l $7EF3CA : CMP.b #$40 : BEQ .vram_ready
+    JSR HylianGuard_SyncIndigoPalette
 
 .vram_ready
   ; 4. Pack facing direction (SprMiscC & 3: 0=E, 1=W, 2=S, 3=N) into $04[1:0]
@@ -504,7 +565,7 @@ HylianGuard_TryDrawCore:
   LDA.w SprSubtype, X : AND.b #$08 : BNE .set_unarmed
   LDA.w SprType, X : CMP.b #$48 : BNE .check_combat
   LDA.w $0DC0, X : CMP.b #$14 : BCS .set_unarmed
-  BRA .check_combat
+  BRA .build_prop_mask
 
 .set_unarmed
   LDA.b $04 : ORA.b #$08 : STA.b $04
@@ -512,9 +573,7 @@ HylianGuard_TryDrawCore:
 
 .check_combat
   ; Alert ($03) -> raise halberd ($10); Pursuit/Charge ($04) -> directional thrust ($20)
-  LDA.w SprType, X
   CMP.b #$44 : BEQ .build_prop_mask
-  CMP.b #$48 : BEQ .build_prop_mask
   LDA.w SprAction, X
   CMP.b #$03 : BEQ .set_alert
   CMP.b #$04 : BNE .build_prop_mask
@@ -530,15 +589,16 @@ HylianGuard_TryDrawCore:
     ASL A : AND.b #$0E : EOR.b $07 : STA.b $07
 .no_flash
 
-  ; 8. Emit OAM parts (SNES priority: lower OAM slot draws IN FRONT of higher OAM slot!)
-  ;    - Facing North (dir == 3): Helmet -> Body -> Halberd (behind!)
-  ;    - Facing E/W/S (dir != 3): Halberd (in front!) -> Helmet -> Body
-  ;    - Unarmed ($04 & $08):     Helmet -> Body (2 slots only!)
-  ; Save $92/$93 so EmitOam writes high-table bytes via STA.b ($92) directly
-  ; with zero PHY/TYA/LSR #2/TAY/PLY overhead, then restore before HideRemainingSlots.
+  ; 8. Set $06 bit 7 when fully on-screen ($01|$03==0, $00 in [12..235], $02 in [15..207]):
+  ;    Zero tiles can clip offscreen (X in [0..255], Y in [0..223], X9=0), so
+  ;    HylianGuard_EmitTile runs its 8-bit FastROM path with zero REP/SEP or clipping.
+  LDA.b $01 : ORA.b $03 : BNE .emit_tiles
+  LDA.b $00 : SEC : SBC.b #$0C : CMP.b #$E0 : BCS .emit_tiles
+  LDA.b $02 : SEC : SBC.b #$0F : CMP.b #$C1 : BCS .emit_tiles
+    LDA.b $06 : ORA.b #$80 : STA.b $06
+
+.emit_tiles
   LDY.b #$00
-  LDA.b $92 : PHA
-  LDA.b $93 : PHA
   LDA.b $04 : AND.b #$08 : BNE .emit_unarmed
   LDA.b $04 : AND.b #$03 : CMP.b #$03 : BEQ .emit_north_armed
 
@@ -546,41 +606,40 @@ HylianGuard_TryDrawCore:
   JSR HylianGuard_EmitHalberd
   JSR HylianGuard_EmitHelmet
   JSR HylianGuard_EmitBody
-  BRA .clear_rest
+  BRA .post_emit
 
 .emit_north_armed
   ; North Armed: Helmet + Body first (front), then Halberd (behind!)
   JSR HylianGuard_EmitHelmet
   JSR HylianGuard_EmitBody
   JSR HylianGuard_EmitHalberd
-  BRA .clear_rest
+  BRA .post_emit
 
 .emit_unarmed
   ; Unarmed NPC / $4B Recruit: Helmet + Body only (2 slots!)
   JSR HylianGuard_EmitHelmet
   JSR HylianGuard_EmitBody
 
-.clear_rest
-  PLA : STA.b $93
-  PLA : STA.b $92
-  JSR HylianGuard_HideRemainingSlots
-  ; Trim SprNbrOAM ($0E40,X, preserving top 3 flags $E0) to exact drawn count:
-  ;   2 slots unarmed ($4B / friendly NPC / $48 post-throw), 4 slots armed!
+.post_emit
+  ; Clear fast-path flag bit 7 from $06 and restore X = sprite slot
+  LDA.b $06 : AND.b #$0F : STA.b $06 : TAX
+  ; Single SprNbrOAM check: skip HideRemainingSlots & write once already trimmed!
   LDA.b $04 : AND.b #$08 : BEQ .oam_armed
     LDA.b #$02 : BRA .oam_apply
 .oam_armed
   LDA.b #$04
 .oam_apply
-  STA.b $0F
-  LDX.b $06
+  STA.b $0D ; preserve target count across HideRemainingSlots (which uses $0F)
   LDA.w SprNbrOAM, X : STA.b $0E
-  AND.b #$1F : CMP.b $0F : BEQ .finish_ok
-    LDA.b $0E : AND.b #$E0 : ORA.b $0F : STA.w SprNbrOAM, X
+  AND.b #$1F : CMP.b $0D : BEQ .finish_ok
+    BCC .trim_only
+    JSR HylianGuard_HideRemainingSlots
+.trim_only
+    LDA.b $0E : AND.b #$E0 : ORA.b $0D : STA.w SprNbrOAM, X
 
 .finish_ok
   LDX.b $06
   PLA : STA.b $04 ; restore caller $04
-  PLA             ; drop saved tier byte
   SEC
   RTS
 }
@@ -610,28 +669,26 @@ HylianGuard_HideRemainingSlots:
 }
 
 ; ------------------------------------------------------------------------------
-; Emit Shared SP1 Steel Helmet (16x16 at x=$00, y=$02 - 14 - walk_bob).
-; In/Out: Y advances by 4, $92/$93 advances by 1; preserves $00-$07, $90-$91.
+; Emit Shared SP1 Steel Helmet (16x16 at dx=0, dy=-14 - walk_bob).
+; In/Out: Y advances by 4; preserves $00-$07, $90-$93.
 ; ------------------------------------------------------------------------------
 HylianGuard_EmitHelmet:
 {
-  LDX.b #$0E
+  STZ.b $08
   LDA.b $04 : AND.b #$04 : BEQ .no_bob
-    INX
+    LDA.b #$F1 : BRA .set_y ; -15
 .no_bob
-  STX.b $0A : STZ.b $0B
-  REP #$20
-  LDA.b $00 : STA.b $08
-  LDA.b $02 : SEC : SBC.b $0A : STA.b $0A
-  SEP #$20
+  LDA.b #$F2                ; -14
+.set_y
+  STA.b $0A
 
   ; Lookup Helmet CHR ($42, $42, $40, $44) and Flip ($40, $00, $00, $00) by dir
   LDA.b $04 : AND.b #$03 : TAX
-  LDA.l .helm_chr, X : STA.b $0E
-  LDA.l .helm_flip, X
+  LDA.l .helm_chr|$800000, X : STA.b $0E
+  LDA.l .helm_flip|$800000, X
   ORA.b $07 : EOR.b #$02 : STA.b $0D ; SP1 pal bits ($02) EOR flash mask
   LDA.b #$02 : STA.b $0C             ; 16x16 size
-  JMP HylianGuard_EmitOam
+  JMP HylianGuard_EmitTile
 
 .helm_chr
   db $42, $42, $40, $44 ; E, W, S, N
@@ -640,19 +697,19 @@ HylianGuard_EmitHelmet:
 }
 
 ; ------------------------------------------------------------------------------
-; Emit Tier-Specific Body (16x16 at x=$00, y=$02 - walk_bob).
+; Emit Tier-Specific Body (16x16 at dx=0, dy=-walk_bob).
 ;   Tier 1 Emerald ($00 -> SP4 pal bits $08): Down=$4A, Side=$4C/$4E, Up=$60
 ;   Tier 2 Cobalt  ($40 -> SP2 pal bits $04): Down=$62, Side=$64/$66, Up=$68
 ;   Tier 3 Indigo  ($80 -> SP5 pal bits $0A): Down=$6A, Side=$6C/$6C, Up=$6E
-; In/Out: Y advances by 4, $92/$93 advances by 1; preserves $00-$07, $90-$91.
+; In/Out: Y advances by 4; preserves $00-$07, $90-$93.
 ; ------------------------------------------------------------------------------
 HylianGuard_EmitBody:
 {
-  LDA.b $04 : AND.b #$04 : LSR #2 : STA.b $0A : STZ.b $0B
-  REP #$20
-  LDA.b $00 : STA.b $08
-  LDA.b $02 : SEC : SBC.b $0A : STA.b $0A
-  SEP #$20
+  STZ.b $08
+  STZ.b $0A
+  LDA.b $04 : AND.b #$04 : BEQ .no_bob
+    DEC.b $0A ; -1 ($FF)
+.no_bob
 
   ; Compute table index = tier*8 + dir*2 + walk_step (0..23)
   ; $04 bits: [7:6]=tier (0..2), [2]=walk_step (0..1), [1:0]=dir (0..3)
@@ -662,7 +719,7 @@ HylianGuard_EmitBody:
     INC.b $0F
 .step0
   LDX.b $0F
-  LDA.l .body_chr, X : STA.b $0E
+  LDA.l .body_chr|$800000, X : STA.b $0E
 
   ; Compute H-flip: East (dir==0) always $40; South/North (dir>=2) flip on walk_step==1
   LDA.b $04 : AND.b #$03
@@ -678,13 +735,18 @@ HylianGuard_EmitBody:
   STA.b $0F
   ; Lookup tier palette bits ($08 SP4, $04 SP2, $0A SP5 -> $02 SP1 in Abyss)
   LDA.b $04 : LSR #6 : TAX
-  LDA.l .tier_pal, X
+  LDA.l .tier_pal|$800000, X
 if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
-  JSL AbyssGbcEnm_Guard_TierPal
+  CMP.b #$0A : BNE .pal_ok
+  LDA.l $7EF3CA : CMP.b #$40 : BNE .pal_ind
+    LDA.b #$02 : BRA .pal_ok
+.pal_ind
+  LDA.b #$0A
+.pal_ok
 endif
   EOR.b $07 : ORA.b $0F : STA.b $0D
   LDA.b #$02 : STA.b $0C ; 16x16 size
-  JMP HylianGuard_EmitOam
+  JMP HylianGuard_EmitTile
 
 .tier_pal
   db $08, $04, $0A, $08 ; T1=SP4 ($08), T2=SP2 ($04), T3=SP5 ($0A)
@@ -700,102 +762,102 @@ endif
 }
 
 ; ------------------------------------------------------------------------------
-; Emit Shared SP1 Halberd (2 OAM objects). Weapon hit points: HylianGuard_ParryWeapon.
-;   - Patrol / Alert: 16x16 Upright Top ($46) + 8x8 Lower Wood Shaft ($48)
-;     (raised -2px when Alert bit $10 is set!)
-;   - Pursuit Lunge ($04 & $20):
-;     - East / West:  8x8 Extended Spearhead Tip ($58) + 8x8 Axe/Shaft ($49)
-;     - South / North: 8x8 Thrust Tip ($59, V-flip South) + 8x8 Shaft ($48)
-; In/Out: Y advances by 8, $92/$93 advances by 2; preserves $00-$07, $90-$91.
+; Emit Shared SP1 Halberd (2 OAM objects, unified fast/clipped path).
+; Weapon hit points: HylianGuard_ParryWeapon.
+; In/Out: Y advances by 8; preserves $00-$07, $90-$93.
 ; ------------------------------------------------------------------------------
 HylianGuard_EmitHalberd:
 {
+  LDA.b $04 : AND.b #$03 : TAX
   LDA.b $04 : AND.b #$20 : BNE .lunge
 
   ; --- PATROL / ALERT UPRIGHT HALBERD ---
-  LDA.b $04 : AND.b #$03 : TAX
-  LDA.b $05 : AND.b #$30 : ORA.b #$03 : ORA.l .patrol_flip, X : STA.b $0D
-  TXA : ASL A : TAX ; X = dir * 2 for 16-bit coordinate offsets (preserved by EmitOam)
+  LDA.b $05 : AND.b #$30 : ORA.b #$03 : ORA.l .patrol_flip|$800000, X : STA.b $0D
 
   ; Part A: 16x16 Halberd Top ($46)
-  REP #$20
-  LDA.b $00 : CLC : ADC.l .patrol_top_dx, X : STA.b $08
-  LDA.b $02 : CLC : ADC.l .patrol_top_dy, X : STA.b $0A
-  LDA.w #$0010 : BIT.b $04 : BEQ .no_alert_a
+  LDA.l .patrol_top_dx8|$800000, X : STA.b $08
+  LDA.l .patrol_top_dy8|$800000, X : STA.b $0A
+  LDA.b $04 : AND.b #$10 : BEQ .no_alert
     DEC.b $0A : DEC.b $0A
-.no_alert_a
-  SEP #$20
+.no_alert
   LDA.b #$46 : STA.b $0E
   LDA.b #$02 : STA.b $0C ; 16x16
-  JSR HylianGuard_EmitOam
+  JSR HylianGuard_EmitTile
 
   ; Part B: 8x8 Halberd Lower Wood Shaft ($48, x = top_x + 4, y = top_y + 16)
-  REP #$20
-  LDA.b $00 : CLC : ADC.l .patrol_shaft_dx, X : STA.b $08
-  LDA.b $02 : CLC : ADC.l .patrol_shaft_dy, X : STA.b $0A
-  LDA.w #$0010 : BIT.b $04 : BEQ .no_alert_b
-    DEC.b $0A : DEC.b $0A
-.no_alert_b
-  SEP #$20
+  LDA.b $08 : CLC : ADC.b #$04 : STA.b $08
+  LDA.b $0A : CLC : ADC.b #$10 : STA.b $0A
   LDA.b #$48 : STA.b $0E
   STZ.b $0C ; 8x8
-  JMP HylianGuard_EmitOam
+  JMP HylianGuard_EmitTile
 
 .lunge
   ; --- DIRECTIONAL HALBERD LUNGE THRUST (SprAction == 4) ---
-  LDA.b $04 : AND.b #$03 : ASL A : TAX ; word index (dir * 2, preserved by EmitOam)
-
+  STZ.b $0C ; 8x8 for both tip & rear
   ; Part A: 8x8 Extended Spearhead Tip ($58 horiz / $59 vert)
-  LDA.l .lunge_tip_chr, X : STA.b $0E
-  LDA.b $05 : AND.b #$30 : ORA.b #$03 : ORA.l .lunge_tip_flip, X : STA.b $0D
-  STZ.b $0C ; 8x8
-  REP #$20
-  LDA.b $00 : CLC : ADC.l .lunge_tip_dx, X : STA.b $08
-  LDA.b $02 : CLC : ADC.l .lunge_tip_dy, X : STA.b $0A
-  SEP #$20
-  JSR HylianGuard_EmitOam
+  LDA.l .lunge_tip_chr8|$800000, X : STA.b $0E
+  LDA.b $05 : AND.b #$30 : ORA.b #$03 : ORA.l .lunge_tip_flip8|$800000, X : STA.b $0D
+  LDA.l .lunge_tip_dx8|$800000, X : STA.b $08
+  LDA.l .lunge_tip_dy8|$800000, X : STA.b $0A
+  JSR HylianGuard_EmitTile
 
   ; Part B: 8x8 Rear Axe/Shaft ($49 horiz / $48 vert)
-  LDA.l .lunge_rear_chr, X : STA.b $0E
-  LDA.b $05 : AND.b #$30 : ORA.b #$03 : ORA.l .lunge_rear_flip, X : STA.b $0D
-  STZ.b $0C ; 8x8
-  REP #$20
-  LDA.b $00 : CLC : ADC.l .lunge_rear_dx, X : STA.b $08
-  LDA.b $02 : CLC : ADC.l .lunge_rear_dy, X : STA.b $0A
-  SEP #$20
-  JMP HylianGuard_EmitOam
+  LDA.l .lunge_rear_chr8|$800000, X : STA.b $0E
+  LDA.b $05 : AND.b #$30 : ORA.b #$03 : ORA.l .lunge_rear_flip8|$800000, X : STA.b $0D
+  LDA.l .lunge_rear_dx8|$800000, X : STA.b $08
+  LDA.l .lunge_rear_dy8|$800000, X : STA.b $0A
+  JMP HylianGuard_EmitTile
 
-; Patrol / Alert tables (E, W, S, N)
+; Compact 8-bit signed offset & prop tables (E, W, S, N):
 .patrol_flip     db $40, $00, $00, $40
-.patrol_top_dx   dw   7,  -7,  -8,   6
-.patrol_top_dy   dw  -8,  -8,  -9,  -9
-.patrol_shaft_dx dw  11,  -3,  -4,  10
-.patrol_shaft_dy dw   8,   8,   7,   7
-
-; Lunge Thrust tables (word-aligned by dir*2 for E, W, S, N)
-.lunge_tip_dx    dw  20, -12,  -4,  10
-.lunge_tip_dy    dw   5,   5,  16, -14
-.lunge_rear_dx   dw  12,  -4,  -4,  10
-.lunge_rear_dy   dw   5,   5,   8,  -6
-.lunge_tip_chr   db $58, 0, $58, 0, $59, 0, $59, 0
-.lunge_tip_flip  db $40, 0, $00, 0, $80, 0, $40, 0
-.lunge_rear_chr  db $49, 0, $49, 0, $48, 0, $48, 0
-.lunge_rear_flip db $40, 0, $00, 0, $00, 0, $40, 0
+.patrol_top_dx8  db   7,  -7,  -8,   6
+.patrol_top_dy8  db  -8,  -8,  -9,  -9
+.lunge_tip_dx8   db  20, -12,  -4,  10
+.lunge_tip_dy8   db   5,   5,  16, -14
+.lunge_rear_dx8  db  12,  -4,  -4,  10
+.lunge_rear_dy8  db   5,   5,   8,  -6
+.lunge_tip_chr8  db $58, $58, $59, $59
+.lunge_tip_flip8 db $40, $00, $80, $40
+.lunge_rear_chr8 db $49, $49, $48, $48
+.lunge_rear_flip8 db $40, $00, $00, $40
 }
 
 ; ------------------------------------------------------------------------------
-; True 9-bit SNES OAM emitter (supports 16x16 and 8x8 tiles with exact offscreen clip).
-; In:  Y     = OAM buffer byte offset (0, 4, 8, ...); advances +4
-;      $92   = OAM high-table pointer at current slot; advances +1
-;      $08/9 = 16-bit signed screen X
-;      $0A/B = 16-bit signed screen Y
-;      $0C   = OAM high-table size bit ($02 = 16x16, $00 = 8x8)
-;      $0D   = OAM property byte (VHOOPPPN)
-;      $0E   = OAM tile CHR byte
-; Out: Y advanced by 4, $92/$93 advanced by 1; preserves X, DBR.
+; Unified OAM emitter: 8-bit unclipped fast path ($06 bit 7 = 1) or exact 9-bit
+; signed edge-clipped path ($06 bit 7 = 0). Never modifies $92/$93!
+; In:  Y   = OAM byte offset (0, 4, 8, 12); advances +4
+;      $08 = signed 8-bit X offset from $00/$01 (preserved!)
+;      $0A = signed 8-bit Y offset from $02/$03 (preserved!)
+;      $0C = OAM high-table size bit ($02 = 16x16, $00 = 8x8)
+;      $0D = OAM property byte (VHOOPPPN)
+;      $0E = OAM tile CHR byte
+; Out: Y advanced by 4; preserves X, DBR, $00-$08, $0A, $90-$93.
 ; ------------------------------------------------------------------------------
-HylianGuard_EmitOam:
+HylianGuard_EmitTile:
 {
+  BIT.b $06 : BPL .clipped
+  ; Fast unclipped path: X in [0..255] (X9=0), Y in [0..223] guaranteed by TryDrawCore.
+  LDA.b $00 : CLC : ADC.b $08 : STA.b ($90), Y : INY
+  LDA.b $02 : CLC : ADC.b $0A : STA.b ($90), Y : INY
+  LDA.b $0E : STA.b ($90), Y : INY
+  LDA.b $0D : STA.b ($90), Y
+  PHY
+  TYA : LSR #2 : TAY
+  LDA.b $0C : STA.b ($92), Y
+  PLY : INY
+  RTS
+
+.clipped
+  LDA.b $08 : PHA
+  LDA.b $0A : PHA
+  ; Sign-extend $08 -> $08/$09 and $0A -> $0A/$0B, then add 16-bit base ($00, $02)
+  STZ.b $09 : LDA.b $08 : BPL + : DEC.b $09 : +
+  STZ.b $0B : LDA.b $0A : BPL + : DEC.b $0B : +
+  REP #$20
+  LDA.b $00 : CLC : ADC.b $08 : STA.b $08
+  LDA.b $02 : CLC : ADC.b $0A : STA.b $0A
+  SEP #$20
+
   LDA.b $09 : BEQ .x_pos
   CMP.b #$FF : BNE .hide_tile
   ; Negative X clip: >= -15 ($F1) for 16x16, >= -7 ($F9) for 8x8
@@ -828,11 +890,12 @@ HylianGuard_EmitOam:
   LDA.b $0E : STA.b ($90), Y
   INY
   LDA.b $0D : STA.b ($90), Y
-  LDA.b $0F : STA.b ($92)
-  INC.b $92 : BNE .hi_ok
-    INC.b $93
-.hi_ok
-  INY
+  PHY
+  TYA : LSR #2 : TAY
+  LDA.b $0F : STA.b ($92), Y
+  PLY : INY
+  PLA : STA.b $0A
+  PLA : STA.b $08
   RTS
 }
 
@@ -924,26 +987,14 @@ else
   LDA.b #HylianGuard_GfxStart>>16 : STA.w $4304
 endif
 
-  ; Burst 1: Blk A top 64 B -> vbase + $0000
-  JSR .dma_row
-  ; Burst 2: Blk A bot 64 B -> vbase + $0100, src + $0040
-  REP #$20
-  TXA : CLC : ADC.w #$0100 : TAX
-  TYA : CLC : ADC.w #$0040 : TAY
-  SEP #$20
-  JSR .dma_row
-  ; Burst 3: Blk B top 64 B -> vbase + $0020, src + $0080
+  ; Burst 1+2: Blk A top 64 B -> vbase + $0000, bot 64 B -> vbase + $0100
+  JSR .dma_pair
+  ; Burst 3+4: Blk B top 64 B -> vbase + $0020, bot 64 B -> vbase + $0120
   REP #$20
   TXA : SEC : SBC.w #$00E0 : TAX
   TYA : CLC : ADC.w #$0040 : TAY
   SEP #$20
-  JSR .dma_row
-  ; Burst 4: Blk B bot 64 B -> vbase + $0120, src + $00C0
-  REP #$20
-  TXA : CLC : ADC.w #$0100 : TAX
-  TYA : CLC : ADC.w #$0040 : TAY
-  SEP #$20
-  JSR .dma_row
+  JSR .dma_pair
 
   ; Advance stage: $80..$86 -> +1, $87 (stage 7) -> $01 (live!)
   PLA
@@ -974,6 +1025,12 @@ else
   RTL
 endif
 
+.dma_pair
+  JSR .dma_row
+  REP #$20
+  TXA : CLC : ADC.w #$0100 : TAX
+  TYA : CLC : ADC.w #$0040 : TAY
+  SEP #$20
 .dma_row
   STX.w $2116
   STY.w $4302
@@ -998,7 +1055,7 @@ HylianGuard_CheckTileSolid:
 {
   PHX
   TYX
-  LDA.l $1DF6CF, X
+  LDA.l $9DF6CF, X ; FastROM mirror of $1DF6CF
   PLX               ; Note: PLX modifies N/Z flags! Must test A explicitly.
   CMP.b #$00 : BNE .done
   CPY.b #$08 : BEQ .check_guard

@@ -126,10 +126,14 @@ Sprite_Darknut_Main:
   ; The guard is down during the recover phase after a lunge (SprMiscA = 3).
   LDA.w SprRecoil, X : PHA
   LDA.w SprMiscA, X : CMP.b #$03 : BEQ .guard_down
+if defined("HYLIAN_GUARD_NMI_UPLOAD")
+    JSL Darknut_ParryWeapon|$800000
+else
     LDA.b #$00 : JSL Sprite_Darknut_WeaponHitbox
     JSL Guard_ParrySwordAttacks
     LDA.b #$01 : JSL Sprite_Darknut_WeaponHitbox
     JSL Guard_ParrySwordAttacks
+endif
   .guard_down
   PLA : BNE .no_clink
   LDA.w SprRecoil, X : BEQ .no_clink
@@ -632,6 +636,13 @@ else
   .apply_flash_no_mask
   AND.b #$0E : STA.b $08
 endif
+if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
+  ; Every Darknut .properties byte uses palette $08 (SP4); in Abyss ($7EF3CA==$40)
+  ; AbyssGbcEnm_Darknut_FixProp remaps $08 -> $02 (SP1) == EOR #$0A (hoisted out of tile loop).
+  LDA.l $7EF3CA : CMP.b #$40 : BNE .not_abyss_pal
+    LDA.b $08 : EOR.b #$0A : STA.b $08
+  .not_abyss_pal
+endif
 
   PHX
   LDX DarknutDrawTileCounts, Y ;amount of tiles -1
@@ -665,9 +676,6 @@ endif
   LDA .chr, X : STA ($90), Y
   INY
   LDA .properties, X
-if defined("ABYSS_GBC_ENEMIES_NMI_DEFINED")
-  JSL AbyssGbcEnm_Darknut_FixProp
-endif
   EOR $08 : STA ($90), Y
 
   PHY

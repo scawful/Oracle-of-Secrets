@@ -63,7 +63,7 @@ assert pc() == $0DA43A
 ; and freeze a sprite slot absorbed inside the Gust Jar while inhaling.
 org $0683A1 ; @hook module=Items name=GustJar_SpriteHideHook kind=jsl target=GustJar_SpriteHideHook expected_m=8 expected_x=8 protected_size=6
   assert read4($0683A1) == $200FA08E && read2($0683A5) == $84E2, "Sprite_Main loop moved"
-  JSL GustJar_SpriteHideHook
+  JSL GustJar_SpriteHideHook|$800000
   NOP : NOP
 assert pc() == $0683A7
 
@@ -71,7 +71,7 @@ assert pc() == $0683A7
 ; hide and pause a Bomb ($07) or Somaria Block ($2C) absorbed inside the Gust Jar.
 org $08832D ; @hook module=Items name=GustJar_AncillaHideHook kind=jsl target=GustJar_AncillaHideHook expected_m=8 expected_x=8 protected_size=6
   assert read4($08832D) == $BD0FA08E && read2($088331) == $0C4A, "Ancilla_ExecuteAll moved"
-  JSL GustJar_AncillaHideHook
+  JSL GustJar_AncillaHideHook|$800000
   NOP : NOP
 assert pc() == $088333
 pullpc
@@ -88,12 +88,22 @@ GustJar_CodeStart:
 GustJar_SpriteHideHook:
 {
   STX.w $0FA0
+  LDA.w SprState, X : BEQ .empty_slot
   LDA.w !GustJarState : CMP.b #$01 : BNE .run
   LDA.w !GustJarCapKind : CMP.b #$01 : BNE .run
   TXA : CMP.w !GustJarCapSlot : BNE .run
     RTL
 .run
   JML $0684DA ; vanilla Sprite_ExecuteSingle_Long (PHB:PHK:PLB : JSR $84E2 : PLB:RTL)
+.empty_slot
+  ; Exact vanilla $068510 empty-slot respawn clear in FastROM without PHB/JSR/PLB overhead.
+  LDA.b $1B : BNE .empty_uw
+    TXA : ASL A : TAY
+    LDA.b #$FF : STA.w $0BC0, Y : STA.w $0BC1, Y
+    RTL
+.empty_uw
+  LDA.b #$FF : STA.w $0BC0, X
+  RTL
 }
 
 ; ---------------------------------------------------------
@@ -104,10 +114,12 @@ GustJar_SpriteHideHook:
 GustJar_AncillaHideHook:
 {
   STX.w $0FA0
+  LDA.w $0C4A, X : BEQ .empty
   LDA.w !GustJarState : CMP.b #$01 : BNE .normal
   LDA.w !GustJarCapKind : CMP.b #$02 : BNE .normal
   TXA : CMP.w !GustJarCapSlot : BNE .normal
     LDA.b #$00
+.empty
     RTL
 .normal
   LDA.w $0C4A, X

@@ -61,26 +61,26 @@ IntroPatrol_ParrySwordAttacks = $06EB5E ; Guard_ParrySwordAttacks (RTL)
 
 pushpc
 org $05C1BF ; Probe .not_from_blind ; @hook module=Sprites name=IntroPatrol_ProbeSight kind=jsl target=IntroPatrol_ProbeSight expected_m=8 expected_x=8
-  JSL IntroPatrol_ProbeSight
+  JSL IntroPatrol_ProbeSight|$800000
 assert pc() == $05C1C3
 
 org $05C25F ; Guard_NotFalling parry/contact check ; @hook module=Sprites name=IntroPatrol_GuardParry kind=jsl target=IntroPatrol_GuardParry expected_m=8 expected_x=8
-  JSL IntroPatrol_GuardParry
+  JSL IntroPatrol_GuardParry|$800000
 assert pc() == $05C263
 
 org $05C263 ; Guard_NotFalling contact check ; @hook module=Sprites name=IntroPatrol_GuardContact kind=jsl target=IntroPatrol_GuardContact expected_m=8 expected_x=8
-  JSL IntroPatrol_GuardContact
+  JSL IntroPatrol_GuardContact|$800000
 assert pc() == $05C267
 
 org $05C520 ; Guard_InPursuit chase speed ; @hook module=Sprites name=IntroPatrol_ChaseSpeed kind=jsl target=IntroPatrol_ChaseSpeed expected_m=8 expected_x=8
-  JSL IntroPatrol_ChaseSpeed
+  JSL IntroPatrol_ChaseSpeed|$800000
   NOP #3
 assert pc() == $05C527
 
 ; Guard_HandleAllAnimation after Sprite_PrepOAMCoord_Bank05: the three part
 ; draws. Guard_DrawShadow ($05C68C) still follows.
 org $05C683 ; @hook module=Sprites name=IntroPatrol_DrawParts kind=jsl target=IntroPatrol_DrawParts expected_m=8 expected_x=8
-  JSL IntroPatrol_DrawParts
+  JSL IntroPatrol_DrawParts|$800000
   NOP #5
 assert pc() == $05C68C
 
@@ -181,7 +181,7 @@ IntroPatrol_GuardParry:
   LDA.w SprRoom, X : CMP.b #!IntroPatrol_Area : BEQ .patrol
   .vanilla
   if defined("HYLIAN_GUARD_NMI_UPLOAD")
-    JML HylianGuard_ParryWeapon
+    JML HylianGuard_ParryWeapon|$800000
   else
     JML IntroPatrol_ParrySwordAttacks
   endif
@@ -207,11 +207,10 @@ IntroPatrol_GuardContact:
   LDA.w SprRoom, X : CMP.b #!IntroPatrol_Area : BEQ .patrol
   .vanilla
   if defined("HYLIAN_GUARD_NMI_UPLOAD")
-    JSL HylianGuard_IsFriendlyNpc : BCC +
-      CLC : RTL
-    +
+    JML HylianGuard_CheckContact|$800000
+  else
+    JML Guard_CheckDamageToLink_CaptureWrapper
   endif
-  JML Guard_CheckDamageToLink_CaptureWrapper
 
   .patrol
   LDA.w $031F : ORA.w $037B : PHA                       ; 0 = Link can be hurt
@@ -365,7 +364,7 @@ IntroPatrol_DrawParts:
   LDA.w SprRoom, X : CMP.b #!IntroPatrol_Area : BEQ .pirate
   .vanilla
   if defined("HYLIAN_GUARD_NMI_UPLOAD")
-    JSL HylianGuard_TryDraw : BCC +
+    JSL HylianGuard_TryDraw|$800000 : BCC +
       RTL
     +
   endif

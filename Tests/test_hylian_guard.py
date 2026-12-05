@@ -1238,10 +1238,10 @@ class TestHylianGuard(unittest.TestCase):
         parry_weapon = self.labels["HylianGuard_ParryWeapon"]
 
         expected_contact_hook = bytes([
-            0x22, check_contact & 0xFF, (check_contact >> 8) & 0xFF, (check_contact >> 16) & 0xFF,
+            0x22, check_contact & 0xFF, (check_contact >> 8) & 0xFF, ((check_contact >> 16) & 0xFF) | 0x80,
         ])
         expected_parry_hook = bytes([
-            0x22, parry_weapon & 0xFF, (parry_weapon >> 8) & 0xFF, (parry_weapon >> 16) & 0xFF,
+            0x22, parry_weapon & 0xFF, (parry_weapon >> 8) & 0xFF, ((parry_weapon >> 16) & 0xFF) | 0x80,
         ])
         for hook_addr in (0x05CBF6, 0x05CC7B):
             pc = lorom_pc(hook_addr)
@@ -1446,6 +1446,166 @@ class TestHylianGuard(unittest.TestCase):
             rep = so.scan_spriteset_slot_ownership(bytes(staged))
             night = [c["key"] for c in rep["conflicts"] if c["kind"] == "night_hylianguard_vs_wolfos_slot1"]
             self.assertEqual(night, [], f"Night conflict remained on {rom_cand}")
+
+    def test_17_fast_oam_parity_and_parry_broadphase(self) -> None:
+        """Fast 8-bit OAM path matches clipped 9-bit path bit-for-bit; parry broad-phase is exact."""
+        h = self._harness()
+        h.put(0x001B, 0x01)
+        h.put(0x00A0, 0x49)
+        h.put(0x0AA3, 0x61)  # Sheet $BC
+        h.put(VRAM_STATE, 0x80)
+        h.put(LAST_AREA, 0x49)
+        h.put(LAST_IND, 0x80)
+        h.stream_all_vram()
+
+        # 1. Exhaustive OAM parity: fast path (sx=100) vs clipped path (sx=11, delta +89)
+        #    across all tiers, unarmed, all 4 directions, patrol/alert/lunge, walk steps, flash,
+        #    and $92 page-crossing ($0AFE -> $0B01).
+        draw_entry = self.labels["HylianGuard_TryDraw"] | 0x800000
+        for spr_type, subtype, expected_slots in (
+            (0x42, 0x00, 4),  # Tier 1 Emerald armed
+            (0x41, 0x00, 4),  # Tier 2 Cobalt armed
+            (0x43, 0x00, 4),  # Tier 3 Indigo armed
+            (0x4B, 0x00, 2),  # Tier 1 Recruit unarmed
+            (0x41, 0x08, 2),  # Friendly NPC unarmed
+        ):
+            actions = (1,) if expected_slots == 2 else (1, 3, 4)
+            for action in actions:
+                for direction in range(4):
+                    for step in (0, 1):
+                        for flash in (0, 3):
+                            with self.subTest(t=hex(spr_type), sub=subtype, act=action, d=direction, step=step, fl=flash):
+                                def run_draw(sx: int, sy: int, hi_base: int = OAM_HI_BUF) -> tuple[list[dict[str, int]], int]:
+                                    h.setup_oam(sx=sx, sy=sy, prop=0x20, slots=8)
+                                    h.put16(0x0092, hi_base)
+                                    for j in range(8):
+                                        h.put(hi_base + j, 0x00)
+                                    h.put(SPR_TYPE, spr_type)
+                                    h.put(SPR_SUBTYPE, subtype)
+                                    h.put(SPR_ACTION, action)
+                                    h.put(SPR_MISCC, direction)
+                                    h.put(SPR_XSPD, 16 if step else 0)
+                                    h.put(0x001A, 0x08 if step else 0x00)
+                                    h.put(SPR_FLASH, flash)
+                                    res = h.call_jsl(draw_entry, x=0, db=0x05)
+                                    self.assertEqual(res["c"], 1)
+                                    self.assertEqual(h.get16(0x0092), hi_base)
+                                    out = []
+                                    for idx in range(expected_slots):
+                                        b = OAM_BUF + idx * 4
+                                        hi = h.get(hi_base + idx)
+                                        x9 = h.get(b) | ((hi & 1) << 8)
+                                        if x9 >= 256:
+                                            x9 -= 512
+                                        out.append({
+                                            "x": x9, "y": h.get(b + 1),
+                                            "chr": h.get(b + 2), "prop": h.get(b + 3),
+                                            "size": (hi >> 1) & 1, "hi": hi,
+                                        })
+                                    return out, res["steps"]
+
+                                fast_oam, fast_steps = run_draw(100, 100, hi_base=0x0AFE)
+                                clip_oam, _ = run_draw(11, 100, hi_base=0x0AFE)
+                                for idx in range(expected_slots):
+                                    self.assertEqual(fast_oam[idx]["hi"] & 1, 0)
+                                    self.assertEqual(
+                                        (fast_oam[idx]["x"], fast_oam[idx]["y"], fast_oam[idx]["chr"], fast_oam[idx]["prop"], fast_oam[idx]["size"]),
+                                        (clip_oam[idx]["x"] + 89, clip_oam[idx]["y"], clip_oam[idx]["chr"], clip_oam[idx]["prop"], clip_oam[idx]["size"]),
+                                    )
+                                # Steady-state fast draw must stay lean and faster than clipped path
+                                if spr_type == 0x42 and action == 1 and direction == 2 and step == 0 and flash == 0:
+                                    h.setup_oam(sx=100, sy=100, prop=0x20, slots=4)
+                                    h.put(SPR_TYPE, spr_type)
+                                    h.put(SPR_SUBTYPE, subtype)
+                                    h.put(SPR_ACTION, action)
+                                    h.put(SPR_MISCC, direction)
+                                    h.put(SPR_XSPD, 0)
+                                    h.put(0x001A, 0x00)
+                                    h.put(SPR_FLASH, 0)
+                                    res_warm = h.call_jsl(draw_entry, x=0, db=0x05)
+                                    self.assertLess(res_warm["steps"], 350)
+                                    h.setup_oam(sx=11, sy=100, prop=0x20, slots=4)
+                                    res_clip = h.call_jsl(draw_entry, x=0, db=0x05)
+                                    self.assertLess(res_warm["steps"], res_clip["steps"] - 80)
+
+        # 2. Fast-path exact screen corners (12, 15) and (235, 207) never clip or wrap!
+        for sx, sy in ((12, 15), (235, 207)):
+            for action in (1, 3, 4):
+                for direction in range(4):
+                    h.setup_oam(sx=sx, sy=sy, prop=0x20, slots=4)
+                    h.put(SPR_TYPE, 0x43)
+                    h.put(SPR_SUBTYPE, 0x00)
+                    h.put(SPR_ACTION, action)
+                    h.put(SPR_MISCC, direction)
+                    h.put(SPR_XSPD, 16)
+                    h.put(0x001A, 0x08)
+                    h.put(SPR_FLASH, 0)
+                    h.call_jsl(draw_entry, x=0, db=0x05)
+                    for ent in h.read_oam_slots(4):
+                        self.assertGreaterEqual(ent["x"], 0)
+                        self.assertLessEqual(ent["x"], 255)
+                        self.assertLess(ent["y"], 0xE0)
+                        self.assertEqual(ent["hi"] & 1, 0)
+
+        # 3. HylianGuard_ParryWeapon two-tier broad-phase (idle $44==$80 vs swing) & preconditions
+        parry_entry = self.labels["HylianGuard_ParryWeapon"] | 0x800000
+        def run_parry(
+            dx: int,
+            dy: int,
+            *,
+            z44: int = 0x00,
+            frame: int = 0x00,
+            z037b: int = 0x00,
+            floor_diff: bool = False,
+            invuln: int = 0,
+            recoil: int = 0,
+            stun: int = 0,
+        ) -> list[str]:
+            lx, ly = 0x0180, 0x0180
+            sx_w, sy_w = (lx + dx) & 0xFFFF, (ly + dy) & 0xFFFF
+            h.put16(0x0022, lx)
+            h.put16(0x0020, ly)
+            h.put(0x0D10, sx_w & 0xFF)
+            h.put(0x0D30, (sx_w >> 8) & 0xFF)
+            h.put(0x0D00, sy_w & 0xFF)
+            h.put(0x0D20, (sy_w >> 8) & 0xFF)
+            h.put(0x0044, z44)
+            h.put(0x001A, frame)
+            h.put(0x037B, z037b)
+            h.put(0x00EE, 1 if floor_diff else 0)
+            h.put(0x0F20, 0)
+            h.put(0x0046, invuln)
+            h.put(0x004D, recoil)
+            h.put(0x0EF0, stun)
+            h.put(SPR_TYPE, 0x43)
+            h.put(SPR_SUBTYPE, 0x00)
+            h.put(SPR_ACTION, 4)
+            h.put(SPR_MISCC, 0)
+            h.calls.clear()
+            h.parry_points.clear()
+            res = h.call_jsl(parry_entry, x=0, db=0x05)
+            self.assertEqual(res["mf"], 1)
+            self.assertEqual(res["xf"], 1)
+            return list(h.calls)
+
+        # Swing ($44 != $80): exact [-80..+79] boundaries execute both parry probes
+        for dx, dy in ((0, 0), (79, 0), (-80, 0), (0, 79), (0, -80), (79, -80)):
+            self.assertEqual(run_parry(dx, dy, z44=0x00), ["Guard_ParrySwordAttacks", "Guard_ParrySwordAttacks"], f"swing({dx},{dy})")
+        for dx, dy in ((80, 0), (-81, 0), (0, 80), (0, -81), (120, 120)):
+            self.assertEqual(run_parry(dx, dy, z44=0x00), [], f"swing-far({dx},{dy})")
+        # Idle ($44 == $80): tight [-36..+35] box on even frames, skipped on odd frames & $037B
+        for dx, dy in ((0, 0), (35, 0), (-36, 0), (0, 35), (0, -36)):
+            self.assertEqual(run_parry(dx, dy, z44=0x80, frame=0), ["Guard_ParrySwordAttacks", "Guard_ParrySwordAttacks"], f"idle({dx},{dy})")
+        for dx, dy in ((36, 0), (-37, 0), (0, 36), (0, -37), (60, 0)):
+            self.assertEqual(run_parry(dx, dy, z44=0x80, frame=0), [], f"idle-far({dx},{dy})")
+        self.assertEqual(run_parry(0, 0, z44=0x80, frame=1), [])
+        self.assertEqual(run_parry(0, 0, z44=0x80, frame=0, z037b=1), [])
+        # Vanilla preconditions skip immediately
+        self.assertEqual(run_parry(0, 0, floor_diff=True), [])
+        self.assertEqual(run_parry(0, 0, invuln=5), [])
+        self.assertEqual(run_parry(0, 0, recoil=1), [])
+        self.assertEqual(run_parry(0, 0, stun=0x80), [])
+        self.assertEqual(h.illegal_bank_accesses, [])
 
 
 if __name__ == "__main__":
