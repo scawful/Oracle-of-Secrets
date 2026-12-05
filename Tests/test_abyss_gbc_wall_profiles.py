@@ -126,6 +126,7 @@ def _assemble_wall_selector(folder: Path) -> tuple[bytes, dict[str, int], int]:
         "WallSel_ExpandedPalTable = $0E9440\n"
         "WallSel_SyncStreamTable = $0E9440\n"
         "WallSel_DoorFrameStyleTable = $0E9440\n"
+        "WallSel_LoadExpandedPal = $0E9430\n"
         "org $0E9430 : RTL\n"
         f'incsrc "{(ROOT / "Dungeons" / "wall_profile_selector.asm").as_posix()}"\n',
         encoding="utf-8",

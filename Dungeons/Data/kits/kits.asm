@@ -571,6 +571,9 @@ assert read1($00DD9B) == $08, "kit zora_jabu_chambers slot 3 source is not sheet
 ; ---- kit d1_giant_arena -> room $05B slot 5 sheet $24 ----
 assert read1(($220000|read2($228000+$0B6))+2) == $07, "room $05B header no longer matches kit d1_giant_arena"
 assert read1($00DDB5) == $24, "kit d1_giant_arena room $05B slot 5 source is not sheet $24"
+; ---- kit zora_dark_v10 -> room $037 slot 5 sheet $22 ----
+assert read1(($220000|read2($228000+$06E))+2) == $01, "room $037 header no longer matches kit zora_dark_v10"
+assert read1($00DD9D) == $22, "kit zora_dark_v10 room $037 slot 5 source is not sheet $22"
 
 ; ---- kit sheet streams (3bpp LC-LZ2) and their pointer rows ----
 assert GfxSheet_Bank == $23FD00 && GfxSheet_High == $23FE00 && GfxSheet_Low == $23FF00, "gfx sheet arrays moved"
@@ -582,7 +585,7 @@ org $62DF80
 !WallSel_ExpandedPalTableBytes = 144
 !WallSel_SyncStreamTableBytes = 740
 !WallSel_DoorFrameStyleTableBytes = 533
-!WallSel_RoomSheetTableBytes = 6
+!WallSel_RoomSheetTableBytes = 12
 ; ---- WSR3 table-driven kit-row, OOSG, and sync-style stream remaps ----
 WallSel_RemapBg:
   LDA.l $7E001B : BNE .in_uw
@@ -1507,6 +1510,7 @@ WallSel_SyncStreamTable:  ; (sync_style, remap_from, dl stream), 5 B/entry
   db $8B, $5D : dl WallSel_SyncStream_shrine_power_lava_5d
 WallSel_RoomSheetTable:  ; (dw room, remap_from, dl stream), 6 B/entry
   dw $005B : db $24 : dl WallSel_RoomSheet_d1_giant_arena_05B_24
+  dw $0037 : db $22 : dl WallSel_RoomSheet_zora_dark_v10_037_22
 WallSel_DoorFrameStyleTable:  ; (sync_style, dl lookup, grand_exit, stair_up, stair_down), 13 B/entry + $00
   db $8F : dl Oracle_D1GrottoDoor_PatternLookup, Oracle_D1GrottoArt_Grandexit_S, Oracle_D1GrottoArt_StairUp_N, Oracle_D1GrottoArt_StairDown_N
   db $90 : dl Oracle_D2TailDoor_PatternLookup, Oracle_D2TailArt_Grandexit_S+40, Oracle_D2TailArt_StairUp_N, Oracle_D2TailArt_StairDown_N
@@ -1554,6 +1558,10 @@ WallSel_DoorApronCount: db 1
 WallSel_DoorApronStyles:
   db $90
 assert pc() <= $630000, "bank $62 WSR3/kit streams exceeded $62DF80-$62FFFF"
+org $44F700
+WallSel_RoomSheet_zora_dark_v10_037_22:  ; zora_dark_v10 room $037 slot 5
+  incbin "Dungeons/Data/kits/zora_dark_v10.room037.slot5.lz2"
+assert pc() <= $450000, "bank $44 kit streams exceeded $44F700-$44FFFF"
 org $458000
 WallSel_KitSheet_FD:  ; glacia_cave_art17 slot 3
   incbin "Dungeons/Data/kits/glacia_cave_art17.slot3.lz2"

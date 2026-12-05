@@ -62,6 +62,9 @@ incsrc "Dungeons/Data/wall_profiles/wall_profiles.asm"
 WallSel_Sub1:
 {
   PHP
+  LDA.b $A0 : CMP.w #$0037 : BNE .not_spillway
+    JMP WallSel_D4SpillwayCarpet
+  .not_spillway
   LDA.l $018000,X : PHA          ; vanilla offset
   TXA : LSR : TAX
   LDA.l WallSel_Sub1Class,X
@@ -141,6 +144,56 @@ WallSel_Common:
   RTL
 }
 
+; D4 $0037 Spillway: the original-placement carpet draws with the vanilla ALTTP
+; throne-room runner (decisions 2026-12-03, D4_CARPET.md). Trim objects $34/$71
+; use donor glyph $173 (room-only slot-5 sheet, kit zora_dark_v10 room_sheets);
+; fill objects $33/$70 use the solid char $0C6. Both on palette 6, whose words
+; AbyssGbc_D4SpillwayCarpetColors sets. Every other object takes WallSel_Common.
+; Entry: M=16, X=16, X = obj*2, DBR=$00, P pushed by WallSel_Sub1.
+WallSel_D4SpillwayCarpet:
+{
+  LDA.l $7EF3CA : AND.w #$00FF : CMP.w #$0040 : BEQ .other
+  CPX.w #$0068 : BEQ .trim       ; horizontal carpet border $34
+  CPX.w #$00E2 : BEQ .trim       ; vertical carpet border $71
+  CPX.w #$0066 : BEQ .fill       ; horizontal carpet $33
+  CPX.w #$00E0 : BNE .other      ; vertical carpet $70
+.fill
+  LDA.w #$18C6
+  LDY.w #$001E                   ; drawer reads a 4x4 word span
+  BRA .copy
+.trim
+  LDA.w #$1973
+  LDY.w #$0000
+.copy
+  STA.w WallSel_Buffer&$FFFF,Y
+  DEY : DEY : BPL .copy
+  LDA.w #!WallSel_BufferOffset
+  PLP
+  RTL
+.other
+  LDA.l $018000,X : PHA          ; vanilla offset
+  TXA : LSR : TAX
+  LDA.l WallSel_Sub1Class,X
+  JMP WallSel_Common
+}
+
+
+; Style tag for D4 $0037 (AbyssGbc_PalWrap and AbyssGbc_StyleForVram): the Zora
+; sync style $85 becomes $FB there, so a door or stair into or out of $0037
+; reloads its BG sheets (room-only slot 5) and its palette (carpet words).
+; Entry/Exit: M=8, X=8; A = style. Preserves X, Y.
+WallSel_D4SpillwayStyle:
+{
+  CMP.b #$85 : BNE .keep
+  LDA.l $7E00A1 : BNE .zora
+  LDA.l $7E00A0 : CMP.b #$37 : BNE .zora
+  LDA.b #$FB
+  RTL
+.zora
+  LDA.b #$85
+.keep
+  RTL
+}
 
 ; =========================================================
 ; Graphics kits (generated !WALLSEL_GFX == 1 only).
@@ -411,6 +464,28 @@ WallSel_RowToMain:
   RTL
 }
 
+; AbyssGbc_PalWrap's expanded-palette load. Style $FB is D4 $0037 (see
+; WallSel_D4SpillwayStyle): load the Zora kit palette ($85), then the three
+; vanilla throne-room carpet words (clean ALTTP room $51 donor) on BG row 6:
+; index 6 trim highlight, index 7 trim ground, index 13 solid centre.
+; Entry: M=8, X=8, Y = style. Exit: M=8, X=8.
+WallSel_LoadExpandedPalD4:
+{
+  CPY.b #$FB : BEQ .spillway
+  JML WallSel_LoadExpandedPal
+.spillway
+  LDY.b #$85
+  JSL WallSel_LoadExpandedPal
+  REP #$30
+  LDX.w $0AA8
+  LDA.w #$1CEE : STA.l $7EC3CC,X
+  LDA.w #$1089 : STA.l $7EC3CE,X
+  LDA.w #$18CD : STA.l $7EC3DA,X
+  SEP #$30
+  LDY.b #$FB
+  RTL
+}
+
 assert read1($0E97F5) == $BF && read1($0E97F9) == $9F && read3($0E97FA) == $7EFEC0, "LoadDefaultTileTypes slot-3 copy moved"
 assert !WALLSEL_KIT_COUNT >= 1, "a gfx route needs at least one kit row"
 
@@ -445,7 +520,7 @@ incsrc "Dungeons/Collision/door_surround_overrides.asm"
 assert WallSel_Data_End-WallSel_Data <= $8000, "WallSel data too large"
 assert (WallSel_Data&$FF0000) == ((WallSel_Data_End-1)&$FF0000), "WallSel_Data crosses a bank"
 assert (WallSel_SlotSrc&$FF0000) == ((WallSel_SlotTables_End-1)&$FF0000), "WallSel_SlotSrc/SlotLen crosses a bank"
-assert pc() <= $450000, "WallSel exceeded its 8 KiB slot $44E000-$44FFFF"
+assert pc() <= $44F700, "WallSel exceeded its slot $44E000-$44F6FF ($44F700.. = kit streams, gen_wall_profiles.py)"
 print "End of wall_profile_selector.asm  ", pc
 pullpc
 

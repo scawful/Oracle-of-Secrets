@@ -185,6 +185,7 @@ AbyssGbc_RemapBg:
 ; sharing it loaded the Dodongo lava palette into the Kalyxo Castle entrance.
 !AbyssGbc_DodongoStyle      = $FE
 !AbyssGbc_D1GiantArenaStyle = $FD ; D1 $005B Giant ChuChu arena (WallSel_RoomSheet Slot-5 swap)
+; $FB: D4 $0037 Spillway carpet (WallSel_D4SpillwayStyle, Dungeons/wall_profile_selector.asm)
 
 ; Replaces REP #$21 : LDX.w $0AB6 at $1BEE74. Pushes a long return to .tail so
 ; the vanilla RTL at $1BEEA7 lands here, then the caller's return is used.
@@ -200,6 +201,7 @@ AbyssGbc_PalWrap:
   PHP
   SEP #$30
   JSR AbyssGbc_GetStyle
+  JSL WallSel_D4SpillwayStyle              ; $85 in room $0037 -> $FB (carpet palette words)
   TAY
   EOR.l !AbyssGbc_PalStyle : PHA           ; nonzero = style changed since last load
   TYA : STA.l !AbyssGbc_PalStyle
@@ -213,11 +215,11 @@ AbyssGbc_PalWrap:
   +
   if defined("WALLSEL_GFX")
     if !WALLSEL_GFX == 1
-      JSL WallSel_LoadExpandedPal
+      JSL WallSel_LoadExpandedPalD4        ; = WallSel_LoadExpandedPal, plus the $0037 carpet words
     endif
   elseif defined("ENABLE_WALL_PROFILE_SELECTOR")
     if !ENABLE_WALL_PROFILE_SELECTOR == 1
-      JSL WallSel_LoadExpandedPal
+      JSL WallSel_LoadExpandedPalD4
     endif
   endif
   BRA .sync
@@ -349,6 +351,7 @@ GlaciaCave_RoomStyle:
 ; Entry/Exit: M=8, X=8; A = VRAM style tag.
 AbyssGbc_StyleForVram:
 {
+  JSL WallSel_D4SpillwayStyle              ; room $0037 reloads BG sheets on entry/exit
   PHA
   LDA.l $7EF3CA : CMP.b #$40 : BEQ .keep
   LDA.l $7E00A1 : BNE .keep

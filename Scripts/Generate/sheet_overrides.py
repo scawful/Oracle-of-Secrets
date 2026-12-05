@@ -169,6 +169,8 @@ def validate_reservation(root, rom):
     # explicit allocation review, even if they happen to write zero bytes.
     from generate_hack_manifest import collect_reachable_asm_sources, ORG_BANK_RE
     wall_profile_source = (root/'Dungeons/wall_profile_selector.asm').resolve()
+    # gen_wall_profiles.py streams room-only kit sheets after the selector code ($44F700..$44FFFF).
+    kit_streams_source = (root/'Dungeons/Data/kits/kits.asm').resolve()
     for source in collect_reachable_asm_sources(root):
         if source.is_relative_to((root/OUTPUT).resolve()):
             continue
@@ -189,7 +191,8 @@ def validate_reservation(root, rom):
                     or (
                         source == wall_profile_source
                         and GLOBAL_OVERFLOW_START + GLOBAL_OVERFLOW_CAPACITY <= address < (GLOBAL_OVERFLOW_START & 0xFF0000) + 0x10000
-                    ),
+                    )
+                    or (source == kit_streams_source and address == 0x44F700),
                     'another reachable source owns bank $44 overflow slot: '+str(source),
                 )
                 for sp_start, sp_cap in EXTRA_SPILL_SLOTS:

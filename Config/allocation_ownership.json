@@ -2337,10 +2337,10 @@
       "owner": "Per-dungeon wall-profile selector code and tables",
       "space": "snes_rom",
       "base": 4513792,
-      "size": 8192,
+      "size": 5888,
       "status": "shared",
       "condition": {},
-      "lifetime": "Compiled ROM code and generated profile/kit tables in the fixed 8 KiB slot $44E000-$44FFFF at the end of bank $44. Kit sheet streams live in wall_profile_kit_sheets. Banks $40/$43/$47 are exclusive to sheet tools.",
+      "lifetime": "Compiled ROM code and generated profile/kit tables in the slot $44E000-$44F6FF at the end of bank $44; $44F700-$44FFFF holds room-only kit sheet streams (wall_profile_room_sheet_tail). Other kit sheet streams live in wall_profile_kit_sheets. Banks $40/$43/$47 are exclusive to sheet tools.",
       "reset": "Build owns this slot; no runtime allocation or SRAM.",
       "save": "No saved data. Runtime span window is symbols_wram_block WallSel_Buffer.",
       "provenance": [
@@ -2348,6 +2348,25 @@
       ],
       "anchors": [
         "org $44E000"
+      ],
+      "aliases": []
+    },
+    {
+      "id": "wall_profile_room_sheet_tail",
+      "owner": "Room-only wall-kit sheet streams (D4 $0037 Spillway carpet)",
+      "space": "snes_rom",
+      "base": 4519680,
+      "size": 2304,
+      "status": "shared",
+      "condition": {},
+      "lifetime": "Generated 3bpp LC-LZ2 room-sheet streams ($44F700-$44FFFF) written by Dungeons/Data/kits/kits.asm for kit room_sheets entries with stream_bank 0x44 (gen_wall_profiles.py STREAM_BANK_RANGES).",
+      "reset": "Build owns this slot; no runtime allocation or SRAM.",
+      "save": "No saved data. WallSel_RemapBg selects a room sheet by room id when BG sheets load.",
+      "provenance": [
+        "shared:Dungeons/Data/kits/kits.asm"
+      ],
+      "anchors": [
+        "org $44F700"
       ],
       "aliases": []
     },

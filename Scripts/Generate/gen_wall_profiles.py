@@ -168,6 +168,9 @@ STREAM_BANK_RANGES: dict[int, tuple[tuple[int, int], ...]] = {
     # Bank $74: $74D200..$74DCFF = Minecart4Bpp (Sprites/Objects/minecart_4bpp.asm asserts its end),
     # $74F800..$74FFFF = D1 grotto DFR1 door art (d1_grotto_door_patterns.asm).
     0x74: ((0x74DD00, 0x74F800),),
+    # Bank $44 tail after the WallSel selector code (wall_profile_selector.asm asserts <= $44F700).
+    # Room-only sheets name it per entry (room_sheets[].stream_bank), e.g. the D4 $0037 carpet.
+    0x44: ((0x44F700, 0x450000),),
 }
 SYNC_ONLY_STREAM_BANKS = frozenset({0x64})
 VERDICTS = ("routed", "partial", "words_only", "in_base")
@@ -1736,7 +1739,7 @@ def render_kits(bins: dict[Path, bytes] | None = None) -> str:
                     s.get("stream_slice", k.get("stream_slice")),
                 ))
             for k, s in all_room_sheets:
-                if hx(k["stream_bank"]) == sb:
+                if sheet_bank(k, s) == sb:
                     items.append((
                         room_sheet_label(k, s),
                         f"Dungeons/Data/kits/{stream_name(k, s)}",
@@ -2180,7 +2183,7 @@ def verify_kit_glyph_ownership(data: bytes) -> dict:
             if aa2_byte != rf:
                 raise ValueError(f"kit {kit['kit']} row ${bs:02X} slot {slot} is ${aa2_byte:02X} != remap_from ${rf:02X}")
             comp = (KITS_DIR / stream_name(kit, rs)).read_bytes()
-            sb = hx(kit["stream_bank"])
+            sb = sheet_bank(kit, rs)
             if not any(comp in data[snes_pc(s):snes_pc(e)] for s, e in STREAM_BANK_RANGES[sb]):
                 raise ValueError(f"kit {kit['kit']} room stream {stream_name(kit, rs)} not in compiled bank ${sb:02X}")
             actual = bytes(lz2.decompress(comp)[0])

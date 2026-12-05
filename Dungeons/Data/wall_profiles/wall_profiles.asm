@@ -1861,7 +1861,7 @@ pullpc
 ; kit s3_courage [routed] profile s3_courage: expanded_palette (sync $9B), door_frames
 ; kit shrine_power_lava [routed] profile shrine_power_lava: expanded_palette (sync $8B), door_frames
 ; kit triforce_sanctuary [routed] profile triforce_sanctuary: expanded_palette (sync $A5), door_frames
-; kit zora_dark_v10 [routed] profile d4_zora_dark: expanded_palette (sync $85), door_frames
+; kit zora_dark_v10 [routed] profile d4_zora_dark: expanded_palette (sync $85), door_frames, room $037 slot 5 sheet $22 (kits.asm)
 ; kit zora_jabu_chambers [routed] profile zora_jabu_chambers: expanded_palette (sync $A3), door_frames
 !WALLSEL_GFX = 1
 !WALLSEL_KIT_ROW0 = $17

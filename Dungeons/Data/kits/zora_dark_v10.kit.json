@@ -71,6 +71,18 @@
    "decoded_sha256": "3541686d1dedd0e21b007c3df13fa9c71f375407e86df8b02735a6a5df2102f9"
   }
  ],
+ "room_sheets": [
+  {
+   "room": "037",
+   "slot": 5,
+   "remap_from": "0x22",
+   "copy_of": "0x22",
+   "source": "zora_dark_v10.room037.slot5.txt",
+   "stream_bank": "0x44",
+   "decoded_sha256": "17d586e9909b1284b861c3359500e6c8b8287c678d7ced4463e3a82736a33f84",
+   "note": "D4 Spillway original-placement carpet: local tile $33 (char $173) is the vanilla ALTTP throne-room trim (clean US donor sheet $1F local $33, room $51); see WallSel_D4SpillwayCarpet."
+  }
+ ],
  "char_map": {},
  "in_place": [
   "001",

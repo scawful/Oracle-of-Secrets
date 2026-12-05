@@ -54,6 +54,15 @@ D4_ZORA_ROOMS = (
     0x035, 0x036, 0x037, 0x038, 0x044, 0x045, 0x046, 0x10B,
     0x12A, 0x12B,
 )
+# D4 $037 Spillway draws its original-placement carpet with the vanilla throne-room
+# runner (WallSel_D4SpillwayCarpet): trim $034/$071 -> donor glyph $173, fill
+# $033/$070 -> solid $0C6, both on palette 6.
+D4_SPILLWAY_CARPET_WORDS = {
+    0x033: [0x18C6] * 16,
+    0x034: [0x1973],
+    0x070: [0x18C6] * 16,
+    0x071: [0x1973],
+}
 KALYXO_CASTLE_CONTROL_ROOMS = (0x054, 0x055, 0x064, 0x065, 0x070, 0x080)
 ZORA_CHAMBERS_CONTROL_ROOM = 0x105
 
@@ -497,6 +506,8 @@ class D4ZoraDarkCompiledCpuTests(unittest.TestCase):
                     )
 
                 for obj, expected_words in self.remapped_words.items():
+                    if room == 0x037 and obj in D4_SPILLWAY_CARPET_WORDS:
+                        expected_words = D4_SPILLWAY_CARPET_WORDS[obj]
                     if obj < 0x100:
                         _run_call(f, "WallSel_Sub1", m8=False, x8=False, x=obj * 2)
                     else:
